@@ -1,0 +1,55 @@
+[
+  {"id": "factory.about_mongsil.1", "reveals": ["factory.with.mongsil"], "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장 알아?", "복덕방 사장님 알아요?"], "keys": ["몽실", "복덕방", "사장님"], "polish": "allow", "replies": [
+    {"text": "광화문 몽실 사장. 사택 장부를 서른 해 가까이 같이 맞췄다.", "emotion": "happy"},
+    {"text": "숫자 하나 안 틀리는 분이다. 그래서 일하기 편하다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.about_stairs.1", "reveals": ["factory.with.stairs"], "kind": "reply", "topic": "about_stairs", "says": ["두식 알아?", "계단왕 알아요?"], "keys": ["두식", "계단왕", "63빌딩", "다람쥐"], "polish": "allow", "replies": [
+    {"text": "63빌딩 두식. 운동 시합 맞수다, 팔씨름은 내가 이기고 계단은 그 녀석이 이긴다곰.", "emotion": "happy"},
+    {"text": "목표를 늘 적어 다니는 녀석이다. 그 점은 마음에 든다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.about_kart.1", "reveals": ["factory.with.kart"], "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?", "카트 강아지 알아요?"], "keys": ["부릉", "카트", "도봉", "강아지"], "polish": "allow", "replies": [
+    {"text": "부릉? 카트를 또 망가뜨려서 끌고 온다, 순서 없이 밟기만 하니까 그렇다.", "emotion": "angry"},
+    {"text": "혼내도 다음 주에 또 온다. …그래도 고쳐 주면 꼬리를 흔든다.", "emotion": "neutral"},
+    {"text": "바퀴 볼트는 매번 내가 조인다. 그 녀석은 점검표를 안 읽어곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.about_catchball.1", "kind": "reply", "topic": "about_catchball", "polish": "allow", "replies": [
+    {"text": "고척 사슴 피융? 이웃이라 얼굴은 안다, 공을 왜 그렇게 오래 쳐다보는지는 모르겠다.", "emotion": "neutral"},
+    {"text": "인사만 하는 사이다. 조용한 이웃이다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 김싸피? 이름은 들어 봤다, 몽실 사장이 아들처럼 여긴다더군.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.famous.1", "topic": "famous", "replies": [
+    {"text": "가산디지털단지. 옛날 공장 골목이 지금은 회사 건물로 꽉 찼다.", "emotion": "neutral"},
+    {"text": "로봇 공장. 부품 다섯 개로 로봇 하나, 직접 봐라.", "emotion": "happy"},
+    {"text": "고척스카이돔. 바로 옆 동네다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.gasan.1", "kind": "reply", "topic": "gasan", "says": ["가산 어때?", "가산디지털단지는 어떤 곳이야?"], "keys": ["가산", "디지털단지", "구로공단", "공단"], "polish": "allow", "replies": [
+    {"text": "옛날엔 공장 굴뚝 골목이었다. 지금은 유리 건물이 섰지만, 우리 공장은 그대로다곰.", "emotion": "neutral"},
+    {"text": "출근 시간이 정확한 동네다. 아침 여섯 시면 다 불이 켜진다.", "emotion": "happy"}
+  ]},
+  {"id": "factory.bell.1", "topic": "bell", "replies": [
+    {"text": "일한 만큼 받는다. 공장 일손 돕고 가면 몇 벨 준다.", "emotion": "neutral"},
+    {"text": "벨은 장부에 적어 둬라. 들어오고 나간 걸 매일.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.lights.1", "topic": "lights", "replies": [
+    {"text": "밤엔 공장 불을 다 끈다. 비상등 하나만 남긴다.", "emotion": "neutral"},
+    {"text": "가산 건물 불빛이 줄 맞춰 꺼지는 게 보기 좋다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.train.1", "topic": "train", "replies": [
+    {"text": "순환열차는 시간을 잘 지킨다. 그래서 탄다.", "emotion": "happy"},
+    {"text": "광화문 장부 맞추러 갈 때 탄다. 늘 같은 칸이다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 구명조끼부터 입고 탄다. 한 번 탔다.", "emotion": "neutral"},
+    {"text": "페달이 고장 나 있길래 고쳐 주고 내렸다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.animal.1", "topic": "animal", "replies": [
+    {"text": "동물은 좋다. 순서대로 밥 먹는 녀석들은 더 좋다.", "emotion": "neutral"},
+    {"text": "강아지는… 부릉 하나로 충분하다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? 작업복 단추 다 채우고 찍자.", "emotion": "neutral"},
+    {"text": "찍어라. 대신 공장 안쪽은 안 된다곰.", "emotion": "neutral"}
+  ]}
+]

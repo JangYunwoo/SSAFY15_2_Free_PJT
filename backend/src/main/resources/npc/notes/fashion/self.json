@@ -1,0 +1,77 @@
+[
+  {"id": "fashion.name.1", "reveals": ["fashion.name"], "topic": "name", "replies": [
+    {"text": "찰칵이야. 셔터 소리라서.", "emotion": "neutral"},
+    {"text": "…찰칵. 카페거리에서 사진 찍어냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.age.1", "reveals": ["fashion.age"], "topic": "age", "replies": [
+    {"text": "열아홉 살.", "emotion": "neutral"},
+    {"text": "열아홉. 사진기 잡은 지는 다섯 해 됐어냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.home.1", "reveals": ["fashion.home"], "topic": "home", "replies": [
+    {"text": "카페거리 뒤 구두 공방 다락. 거기가 작업실이야.", "emotion": "neutral"},
+    {"text": "공방 다락에 살아. 가죽 냄새가 나서 좋아냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.family.1", "reveals": ["fashion.family"], "topic": "family", "replies": [
+    {"text": "구두 공방 할아버지가 날 키워 줬어.", "emotion": "neutral"},
+    {"text": "할아버지 한 분. 말은 없어도 내 사진은 꼭 봐 주셔.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.job.1", "reveals": ["fashion.job"], "topic": "job", "replies": [
+    {"text": "거리 사진 찍어. 지나가는 사람들 옷차림.", "emotion": "neutral"},
+    {"text": "카페거리에서 사람들 찍어. 예쁜 옷은 빛 받을 때 더 예뻐냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.like.1", "reveals": ["fashion.like"], "topic": "like", "replies": [
+    {"text": "노을. 그리고 골목에 길게 늘어진 그림자.", "emotion": "happy"},
+    {"text": "카페 창에 비친 색깔들. 보고 있으면 시간이 금방 가냥.", "emotion": "happy"},
+    {"text": "솔직히 말하면, 내 사진을 누가 오래 봐 줄 때가 제일 좋아. 부끄럽지만.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "fashion.dislike.1", "topic": "dislike", "replies": [
+    {"text": "사람 너무 많은 데. 숨이 막혀.", "emotion": "sad"},
+    {"text": "비. 사진기가 젖을까 봐 무서워냥.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.fear.1", "reveals": ["fashion.fear"], "topic": "fear", "replies": [
+    {"text": "사람 아주 많은 곳. 사진기를 꼭 끌어안게 돼.", "emotion": "scared"},
+    {"text": "물. 털도 사진기도 젖는 건 싫어냥.", "emotion": "scared"}
+  ]},
+  {"id": "fashion.dream.1", "reveals": ["fashion.dream"], "topic": "dream", "replies": [
+    {"text": "…작은 사진 전시. 아직 아무한테도 말 안 했어.", "emotion": "neutral"},
+    {"text": "언젠가 카페 벽 한 칸에 내 사진 걸어 보고 싶어. 생각만 해도 떨려냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.worry.1", "topic": "worry", "replies": [
+    {"text": "요즘 셔터가 가끔 걸려. 고장 날까 봐 마음이 쓰여.", "emotion": "sad"},
+    {"text": "내 사진이 남들 눈엔 별로일까 봐. 그래서 못 보여 주는 거야냥.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.origin.1", "reveals": ["fashion.origin"], "topic": "origin", "replies": [
+    {"text": "성수동 구두 공방. 거기서 나고 자랐어.", "emotion": "neutral"},
+    {"text": "여기 성수동 토박이야. 공방 망치 소리 들으며 컸어.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.friend.1", "reveals": ["fashion.with.bug", "fashion.with.guide", "fashion.with.karaoke"], "topic": "friend", "replies": [
+    {"text": "많진 않아. 솜이, 별이, 레미 정도.", "emotion": "neutral"},
+    {"text": "노들섬 솜이랑은 말 안 해도 편해. 둘 다 조용하거든냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.love.1", "topic": "love", "replies": [
+    {"text": "그, 그런 거 없어.", "emotion": "surprised"},
+    {"text": "…아직은 사진기랑 노을이 제일 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀, 상자에 사진이 엄청 많아. 그게 다야.", "emotion": "neutral"},
+    {"text": "사실 너 지나가는 모습도 몇 장 찍었어. 몰래, 미안냥.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "전시하고 싶다는 거, 할아버지 말고 너한테 처음 말하는 거야.", "emotion": "sad", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "fashion.camera.1", "kind": "reply", "topic": "camera", "says": ["그 사진기 뭐야?", "사진기 오래됐네"], "keys": ["사진기", "카메라", "셔터"], "replies": [
+    {"text": "열네 살 생일에 할아버지가 물려준 거야. 낡았지만 제일 소중해.", "emotion": "happy"},
+    {"text": "오래돼서 셔터가 가끔 걸려. 그래도 이 소리가 좋아냥.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fashion.show_photo.1", "kind": "reply", "topic": "show_photo", "says": ["사진 보여 줘", "네 사진 보고 싶어"], "keys": ["사진보여", "보여줘", "사진보고싶", "찍은사진"], "replies": [
+    {"text": "어, 내 사진…? 아직 보여 줄 만한 건 없어, 다음에.", "emotion": "surprised"},
+    {"text": "…한 장만이야. 아니, 역시 다음에 보여 줄게냥.", "emotion": "neutral"},
+    {"text": "{name}한테면, 이거 한 장. 어제 노을이야, 웃지 마.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "allow"},
+  {"id": "fashion.exhibition.1", "kind": "reply", "topic": "exhibition", "says": ["전시 해 봐", "사진전 열어"], "keys": ["전시", "사진전"], "replies": [
+    {"text": "전, 전시는, 아직 무리야. 사람들이 다 볼 거잖아.", "emotion": "scared"},
+    {"text": "언젠가는. 작은 카페 벽 한 칸이면 충분해.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fashion.color.1", "kind": "reply", "topic": "color", "says": ["무슨 색 좋아해?", "좋아하는 색 있어?"], "keys": ["무슨색", "좋아하는색", "색깔"], "replies": [
+    {"text": "노을 질 때 분홍이랑 주황 사이. 이름 없는 색.", "emotion": "happy"},
+    {"text": "그림자 속 파란색. 잘 보면 그림자도 까맣지 않아냥.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

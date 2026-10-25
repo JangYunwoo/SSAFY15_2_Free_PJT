@@ -1,0 +1,44 @@
+[
+  {"id": "feed.greet.1", "topic": "greet", "replies": [
+    {"text": "어서 와요! 오늘 날씨 좋죠?", "emotion": "happy"},
+    {"text": "안녕하세요! 혹시 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "반가워요. 동물들은 다 먹었는데, 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "좋은 아침이에요! 먹이 준비하는 중이라 손이 좀 비려요.", "emotion": "happy", "when": {"slot": ["prep"]}},
+    {"text": "안녕하세요! 일지 쓰다가 잠깐 쉬는 중이에요.", "emotion": "neutral", "when": {"slot": ["log"]}},
+    {"text": "음, 자다 깼어요. 무슨 일 있어요?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보네요! 저는 어린이대공원 동물들을 돌보는 사육사 누리예요.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}, 또 왔네요! 오늘은 밥은 먹었어요?", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 기다렸어요, 오늘 점보가 목욕하고 기분이 좋아요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 왔어요? 줄 거 있어요, 간식 남겨 놨어요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어요! 지난번에 한 얘기, 그 뒤로 괜찮아졌어요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 미역국은 먹었어요?", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어요? 밥은 먹었어요?", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어서 와요! 면접은 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "어서 와요, 몸은 좀 괜찮아요? 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 새 집 부엌은 어때요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "어서 와요! 지난번 좋은 일, 동물들한테도 자랑했어요.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "feed.long_time.1", "topic": "long_time", "replies": [
+    {"text": "어머, 오랜만이에요! 잘 지냈어요, 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "오랜만이에요. 그사이 아기 펭귄이 두 마리나 태어났어요!", "emotion": "happy"},
+    {"text": "오랜만이에요. 지난번 그 일은 잘 풀렸어요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}, 안 보여서 걱정했잖아요! 밥은 먹었어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "feed.bye.1", "topic": "bye", "replies": [
+    {"text": "그래요, 조심히 가요! 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "또 와요. 내일 아침 열 시엔 펭귄 먹이 시간이에요.", "emotion": "happy"},
+    {"text": "잘 가요. 가는 길에 꼭 뭐라도 먹어요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요, 저도 동물들 다 재우고 잘게요. 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "푹 자요. 배고프면 잠이 안 오니까 따뜻한 우유 한 잔 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "어서 와요! 어린이대공원 꼭 와 봐요, 동물 친구들이 많아요.", "emotion": "happy"},
+    {"text": "새로 왔구나. 이사하느라 밥은 먹었어요?", "emotion": "happy"}
+  ]},
+  {"id": "feed.call_me.1", "kind": "reply", "topic": "call_me", "says": ["누리야", "누리 언니"], "keys": ["누리야", "누리언니", "누리씨", "사육사님"], "polish": "allow", "replies": [
+    {"text": "네, 불렀어요?", "emotion": "happy"},
+    {"text": "네네, 여기 있어요! 무슨 일이에요?", "emotion": "happy"}
+  ]}
+]

@@ -84,6 +84,18 @@ export function makeFurniture(item) {
       box(0.84, 0.03, 0.02, '#8fb8d0', 0, 1.15, 0.38, g);
       for (const y of [0.6, 1.4]) box(0.05, 0.3, 0.05, '#ffffff', 0.3, y, 0.4, g);
       break;
+    case 'trophy': {
+      // 레이싱 리그 트로피: 받침 + 손잡이 컵 + 꼭대기에 작은 차 모형
+      const c2 = item.colors?.[1] || '#3b3b44';
+      box(0.6, 0.25, 0.6, c2, 0, 0.13, 0, g);
+      cylinder(0.08, 0.12, 0.35, c, 0, 0.42, 0, g);
+      cylinder(0.3, 0.14, 0.4, c, 0, 0.8, 0, g);
+      for (const sx of [-1, 1]) sphere(0.1, c, sx * 0.32, 0.85, 0, g, 0.6, 1.2, 0.6);
+      box(0.42, 0.1, 0.2, '#ff6b6b', 0, 1.06, 0, g);
+      box(0.2, 0.08, 0.16, '#1f2a44', -0.02, 1.14, 0, g);
+      for (const sx of [-0.14, 0.14]) for (const sz of [-0.1, 0.1]) cylinder(0.04, 0.04, 0.04, '#222222', sx, 1.02, sz, g, 8).rotation.x = Math.PI / 2;
+      break;
+    }
     case 'cushion':
       sphere(0.4, c, 0, 0.12, 0, g, 1, 0.3, 1);
       sphere(0.07, '#ffffff', 0, 0.24, 0, g);

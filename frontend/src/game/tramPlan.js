@@ -14,6 +14,7 @@ import { rasterizeRoad } from './roadData.js';
 import { selfCrossings, surfacesNearSample, PORTAL_H, STREAM_H } from './railPlan.js';
 import { BRIDGE_H, PIER_R, PIER_BANK_GAP } from './bridgePiers.js';
 import { RESIDENCES, residenceLotBounds } from '../data/residences.js';
+import { HAN_PARKS } from './hanParks.js';
 
 export const TRAM_STEP = 0.5;      // 샘플 간격 (칸)
 export const TRACK_OFFSET = 0.48;  // 경로 중심선 → 방향별 궤도 가운데
@@ -27,6 +28,10 @@ const STOP_R = 14;                     // 정류장: 실제 역에서 이 안의
 const STOP_CLEAR = 1.45;                // 승강장 판 가운데 선 ↔ 선로 중심선 최소 거리 (선로 바닥 반폭 1.1 + 승강장 반폭 0.4 - 틈)
 const STOP_OFF = 1.6;                  // 궤도 중심선 → 승강장 가운데 (궤도 바닥 반폭 1.15 + 승강장 반폭 0.4 + 틈)
 export const STAIR_RUN = 1.4;          // 고가 승강장 계단: 높이 1 당 바깥으로 나가는 길이
+export const STOP_TOP = 0.14;          // 승강장 바닥 두께 (밟는 높이 = 승강장 높이 + 이만큼)
+export const STOP_HALF_W = 0.4, STOP_HALF_L = 2.0; // 승강장 판 반폭 · 반길이
+export const STAIR_Z = -1.2, STAIR_HALF_W = 0.4;   // 고가 계단: 승강장 긴 쪽 가운데에서의 자리 · 반폭
+const STEP_UP = 0.5;                   // 걸어서 오르내릴 수 있는 높이 차 (넘으면 밑으로 지나가거나 막힘)
 const STOP_BEND = 0.35;                // 정류장 자리: 앞뒤 3칸 사이 방향이 이보다 덜 꺾인 곳 (라디안, 약 20°)
 const CURVE_STEP = 3;                  // 모서리를 둥글게 할 때 점 간격 (클수록 굽이가 완만 · 땅을 넓게 씀)
 const FAIR = 6, FAIR_ITER = 10;         // 마지막 다듬기: 앞뒤 샘플 수 · 되풀이 횟수
@@ -36,6 +41,14 @@ const FALLBACK = 100;                  // 비킬 자리 고를 때 도로 띠만
 const GRASS_PUSH = 9;                  // 잔디 궤도가 부지·물·도로 띠에서 옆으로 비키는 최대 거리 (칸, 코엑스처럼 큰 부지도 돌아가게)
 
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+// 한강 도로 다리(기울어진 띠, seoulMap bridgeInfo) 둘레: (x, z) 가 다리 띠에서 옆으로 BRIDGE_GAP + TRAM_HALF 안이면 near
+//  eastNear: 다리 동쪽 가장자리 바로 바깥(옆으로 hw - 1 ~ 한계) · pushX: 동쪽 바깥 한계까지 x 로 옮길 양 (옆 방향 v 의 x 성분으로 나눔)
+//  길이 방향은 상판 앞뒤 2칸까지만 (다리 끝 진입로 너머는 상관없음)
+function bridgeFrame(b, x, z) {
+  const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz, lim = b.hw + BRIDGE_GAP + TRAM_HALF;
+  const inS = s > b.s0 - 2 && s < b.s1 + 2;
+  return { near: inS && a > -lim && a < lim, eastNear: inS && a > b.hw - 1 && a < lim, pushX: Math.max(0, (lim - a) / Math.max(0.3, b.vx)) };
+}
 
 // 닫힌 선을 step 간격으로 (점마다 종류 kind 를 따라감)
 function resample(pts, step, closed = true) {
@@ -124,7 +137,7 @@ export function planTram(m, roads, src, stops, detours = []) {
       // 한강 트램 다리: 한강 도로 다리 상판과 BRIDGE_GAP 칸 넘게 (동쪽으로) · 비키는 양은 구간 끝으로 갈수록 줄여 이어지게
       const need = pts.map(([x, z]) => {
         let dx = 0;
-        for (const b of m.bridgeInfo) if (z > b.z0 - 2 && z < b.z1 + 2 && x > b.x0 - BRIDGE_GAP - TRAM_HALF && x < b.x1 + BRIDGE_GAP + TRAM_HALF) dx = Math.max(dx, b.x1 + BRIDGE_GAP + TRAM_HALF - x);
+        for (const b of m.bridgeInfo) { const f = bridgeFrame(b, x, z); if (f.near) dx = Math.max(dx, f.pushX); }
         return dx;
       });
       // 한강 물 구간(앞뒤 BANK 샘플까지)은 가장 많이 비켜야 하는 만큼 통째로 · 그 밖 땅 위 비탈에서만 줄여 이어지게
@@ -139,9 +152,9 @@ export function planTram(m, roads, src, stops, detours = []) {
     }
   }
   // 3) 잔디 궤도: 도로 띠(나란히 갈 때) 밖으로 · 부지·주거 단지·한강 물에서 비킴 (진행 방향 옆으로 가까운 빈자리)
-  const site = (k) => m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.PARK;
+  const site = (k) => m.zone[k] === ZN.LANDMARK || (m.zone[k] === ZN.PARK && !HAN_PARKS[m.hanParkOf?.[k]]?.open); // 탁 트인 한강공원(광나루) 잔디는 궤도가 지나감
   const lots = RESIDENCES.map(residenceLotBounds), inLot = (x, z) => lots.some((b) => x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5);
-  const nearRoadBridge = (x, z) => m.bridgeInfo.some((b) => z > b.z0 - 2 && z < b.z1 + 2 && x > b.x0 - BRIDGE_GAP - TRAM_HALF && x < b.x1 + BRIDGE_GAP + TRAM_HALF);
+  const nearRoadBridge = (x, z) => m.bridgeInfo.some((b) => bridgeFrame(b, x, z).near);
   // 칸 단위로 미리: 막힌 칸(부지·한강 물) · 주거 단지 근처 칸 (근처일 때만 정확히 잼)
   const blocked = new Uint8Array(NX * NZ), lotNear = new Uint8Array(NX * NZ);
   for (let k = 0; k < NX * NZ; k++) blocked[k] = site(k) || (m.tile[k] === T.WATER && m.wk[k] !== WK.STREAM) ? 1 : 0; // 개천(탄천 등)은 둑처럼 건넘
@@ -203,7 +216,7 @@ export function planTram(m, roads, src, stops, detours = []) {
   };
   pushGrass(line, (p) => p[2] === 'grass' || (p[2] === 'bridge' && !hanAt(p[0], p[1]))); // 잔디 궤도 + 트램 다리의 땅 위 비탈
   // 한강 위 트램 다리: 둥글게 깎으며 한강 도로 다리 쪽으로 붙은 점은 다시 BRIDGE_GAP 밖으로 (동쪽)
-  for (const p of line) if (hanAt(p[0], p[1])) for (const b of m.bridgeInfo) if (p[1] > b.z0 - 2 && p[1] < b.z1 + 2 && p[0] > b.x1 - 1 && p[0] < b.x1 + BRIDGE_GAP + TRAM_HALF) p[0] = b.x1 + BRIDGE_GAP + TRAM_HALF;
+  for (const p of line) if (hanAt(p[0], p[1])) for (const b of m.bridgeInfo) { const f = bridgeFrame(b, p[0], p[1]); if (f.eastNear) p[0] += f.pushX; }
   let smooth = cutLoops(resample(line, TRAM_STEP));
   // 마지막 다듬기: 잔디 궤도의 급한 꺾임(비킨 토막 끝 등)을 앞뒤 FAIR 샘플 평균으로 펴기 · 트램 다리는 그대로
   //  편 자리가 부지 등에 닿거나 도로와 나란히 붙으면 그 점은 그대로 둠
@@ -239,7 +252,7 @@ export function planTram(m, roads, src, stops, detours = []) {
       const a = (s0 + n) % M; if (!wet[a]) { n++; continue; }
       let L = 0; while (L < M && wet[(a + L) % M]) L++; n += L;
       let need = 0;
-      for (let k = 0; k < L; k++) { const p = smooth[(a + k) % M]; for (const b of m.bridgeInfo) if (p[1] > b.z0 - 2 && p[1] < b.z1 + 2 && p[0] > b.x1 - 1 && p[0] < b.x1 + BRIDGE_GAP + TRAM_HALF) need = Math.max(need, b.x1 + BRIDGE_GAP + TRAM_HALF - p[0]); }
+      for (let k = 0; k < L; k++) { const p = smooth[(a + k) % M]; for (const b of m.bridgeInfo) { const f = bridgeFrame(b, p[0], p[1]); if (f.eastNear) need = Math.max(need, f.pushX); } }
       if (need) for (let k = -EASE; k < L + EASE; k++) { const u = k < 0 ? 1 + k / EASE : k >= L ? 1 - (k - L + 1) / EASE : 1; smooth[(a + k + M) % M][0] += need * u * u * (3 - 2 * u); }
     } }
   smooth = cutLoops(resample(smooth, TRAM_STEP));
@@ -358,6 +371,30 @@ export function trackNear(samples) {
 export function tramJunctionAt(plan, head, trainLen, margin = 1.5) {
   const L = plan.samples.length * TRAM_STEP, wrap = (d) => ((d % L) + L) % L;
   return plan.junctions.filter((j) => { const back = wrap(head - j.s + margin); return back <= trainLen + 2 * margin; });
+}
+
+// 고가 승강장 밟는 높이: stop = { x, z, h, side, tx, tz } (tx, tz = 선로 방향) · 승강장 위면 { h, stair: false } · 계단 위면 비탈 높이 · 밖이면 null
+//  승강장 로컬: 긴 쪽 lz = 선로 방향 · lx 는 +side 쪽이 선로 · 계단은 바깥(-side)으로 h * STAIR_RUN 만큼 내려감 (tramLook.makeStop 과 같은 자리)
+export function stopSurfaceAt(stop, x, z) {
+  if (!(stop.h > 0)) return null;
+  const dx = x - stop.x, dz = z - stop.z, lx = dx * stop.tz - dz * stop.tx, lz = dx * stop.tx + dz * stop.tz, top = stop.h + STOP_TOP;
+  if (Math.abs(lx) <= STOP_HALF_W && Math.abs(lz) <= STOP_HALF_L) return { h: top, stair: false };
+  const run = stop.h * STAIR_RUN, u = -stop.side * lx - STOP_HALF_W;
+  if (u >= 0 && u <= run && Math.abs(lz - STAIR_Z) <= STAIR_HALF_W) return { h: top * (1 - u / run), stair: true };
+  return null;
+}
+// 걷는 높이: 지금 높이 y 에서 걸어 올라설 수 있는 가장 높은 면 (없으면 땅 ground) · 승강장 밑 길은 그대로 땅 높이로 지나감
+export function stopWalkY(stops, x, z, y, ground) {
+  let best = ground;
+  for (const st of stops) { const s = stopSurfaceAt(st, x, z); if (s && s.h > best && s.h <= y + STEP_UP) best = s.h; }
+  return best;
+}
+// (x, z) → (nx, nz) 로 걸어도 되는지: 승강장 가장자리에서 뛰어내리지 않음 · 땅에서 계단 옆면을 뚫고 들어가지 않음 (승강장 밑은 지나감)
+export function stopStepOk(stops, x, z, nx, nz, y, groundAt) {
+  const cur = stopWalkY(stops, x, z, y, groundAt(x, z)), next = stopWalkY(stops, nx, nz, cur, groundAt(nx, nz));
+  if (cur - next > STEP_UP) return false;
+  for (const st of stops) { const s = stopSurfaceAt(st, nx, nz); if (s?.stair && s.h > next + STEP_UP) return false; }
+  return true;
 }
 
 // 레이스 중 트램 멈춤 판정 (railway.js Railway.update 가 씀): 지금 앞·뒤가 코스 밖인데 look 칸 앞이 코스 위면 멈춤

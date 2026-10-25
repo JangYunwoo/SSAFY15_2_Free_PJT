@@ -1,0 +1,48 @@
+[
+  {"id": "claw.about_guide.1", "reveals": ["claw.with.guide"], "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
+    {"text": "별이? 계획 없이 놀러 다니는 짝꿍이야, 수첩은 꼼꼼한데 계획은 맨날 바뀐다냥.", "emotion": "happy"},
+    {"text": "별이가 '지금 가자!' 하면 나는 '왜 안 돼?' 하고 따라가. 그게 우리 방식이야.", "emotion": "happy"}
+  ]},
+  {"id": "claw.about_karaoke.1", "reveals": ["claw.with.karaoke"], "kind": "reply", "topic": "about_karaoke", "polish": "allow", "replies": [
+    {"text": "레미? 옆집 노래방 고양이, 만나기만 하면 투닥거리지.", "emotion": "neutral"},
+    {"text": "레미 노래 고음이 반 박자 늦어. …그래도 매일 들으러 가긴 해, 이론 확인하려고.", "emotion": "happy"}
+  ]},
+  {"id": "claw.about_catchball.1", "reveals": ["claw.with.catchball"], "kind": "reply", "topic": "about_catchball", "says": ["피융 알아?"], "keys": ["피융", "고척"], "replies": [
+    {"text": "피융은 고척 사슴인데, 공이 왜 튀는지로 나랑 한 시간씩 말싸움해. 최고의 맞수다냥.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "claw.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 지킴이? 이름은 들어 봤어, 레미가 첫 관객이라고 맨날 자랑하더라.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "polish": "allow", "replies": [
+    {"text": "광화문 복덕방 사장님? 이름은 들어 봤어, 별이가 보증금 상담하러 간대.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.about_fashion.1", "kind": "reply", "topic": "about_fashion", "polish": "allow", "replies": [
+    {"text": "성수동 찰칵? 레미 공연 사진 찍어 준다던데, 이름만 들어 봤어.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.famous.1", "topic": "famous", "replies": [
+    {"text": "홍대 골목이지! 노래방, 미용실, 그리고 내 인형뽑기 가게.", "emotion": "happy"},
+    {"text": "안 가 본 데 가 봐. 별이 말로는 흥인지문 쪽 골목이 그렇게 재밌대냥.", "emotion": "happy"}
+  ]},
+  {"id": "claw.bell.1", "topic": "bell", "replies": [
+    {"text": "인형뽑기 가게로 벌지. 반대로 내가 뽑느라 쓰는 벨도 꽤 돼.", "emotion": "neutral"},
+    {"text": "미니 놀이 해서 모아 봐. 큰돈은 섬 관리소 일이고 나는 잘 몰라.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.lights.1", "topic": "lights", "replies": [
+    {"text": "홍대는 밤에 진짜 밝아. 간판 불빛 세는 것도 내 취미다냥.", "emotion": "happy"},
+    {"text": "밤엔 기계 불빛이 제일 예뻐. 여섯 대가 다 반짝이거든.", "emotion": "happy"}
+  ]},
+  {"id": "claw.train.1", "topic": "train", "replies": [
+    {"text": "순환열차? 별이랑 즉흥으로 한 바퀴 탔어, 목적지 없이 타는 게 제맛이다냥.", "emotion": "happy"}
+  ]},
+  {"id": "claw.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배? 물 위잖아, 이론상 안 빠져도 나는 사양할래.", "emotion": "scared"}
+  ]},
+  {"id": "claw.animal.1", "topic": "animal", "replies": [
+    {"text": "동물? 나도 고양이인데 뭘, 강아지는 시끄러워서 반반이다냥.", "emotion": "happy"},
+    {"text": "좋아해. 특히 왜 그렇게 움직이는지 궁금한 애들.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? 인형뽑기 기계 앞에서 찍어, 그게 이 동네 명당이야.", "emotion": "happy"},
+    {"text": "좋아, 대신 각도는 내가 정한다냥.", "emotion": "happy"}
+  ]}
+]

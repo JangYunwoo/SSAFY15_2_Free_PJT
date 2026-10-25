@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# ============================================================
+#  서울섬 blue/green 활성화 + 게임방 drain 견본 — 서버 다듬기 S8, docs/designs/server-scale-and-admin.md D-2
+#
+#  운영 /usr/local/bin/seoulisland-activate.sh 는 저장소에 없다. 이 파일은 "바뀐 흐름" 의 견본이다.
+#  기존 스크립트의 컨테이너 띄우기 · 이미지 이름 · env 파일 줄은 운영 값 그대로 두고,
+#  아래 ★ 표시한 단계(APP_INSTANCE_COLOR · drain · 기다리기 · 옛 색 종료)만 옮겨 넣는다.
+#
+#  흐름:
+#   1. 새 색 컨테이너를 APP_INSTANCE_COLOR=<새 색> 으로 기동
+#   2. 준비 확인 (/actuator/health/readiness)
+#   3. nginx upstream seoulisland_backend 를 새 색으로 → reload (로비 · 섬 · REST 는 이제 새 색)
+#   4. ★ 옛 색에 drain: 새 방 거절, 돌던 방은 /ws/<옛 색>/ 로 끝까지 (nginx seoulisland-color-ws.conf)
+#   5. ★ 옛 색의 남은 방이 0 이 되거나 10분(+여유)이 지날 때까지 기다림 (10분이 되면 서버가 스스로
+#      "점검으로 판이 끝났어요" + 참가 보상으로 닫음)
+#   6. 옛 색 종료 (섬 소켓은 종료 신호 때 조용히 새 색으로 다시 붙음 — A-5)
+#
+#  필요: WORKER_ID · WORKER_SECRET (백엔드 WORKER_CREDENTIALS 의 한 쌍 — 내부 API 인증)
+#  쓰는 법: seoulisland-activate.sh <이미지 태그>
+# ============================================================
+set -euo pipefail
+
+TAG="${1:?이미지 태그}"
+UPSTREAM_CONF=/etc/nginx/conf.d/seoulisland-upstream.conf
+DRAIN_WAIT_SECONDS="${DRAIN_WAIT_SECONDS:-660}"   # app.rooms.drain-max(10분) + 1분 여유
+WORKER_ID="${WORKER_ID:?내부 API 용 worker id}"
+WORKER_SECRET="${WORKER_SECRET:?내부 API 용 worker secret}"
+
+port_of() { [ "$1" = blue ] && echo 8081 || echo 8082; }
+
+# 지금 켜진 색 = upstream 이 가리키는 포트
+if grep -q '127.0.0.1:8081' "$UPSTREAM_CONF"; then OLD=blue; NEW=green; else OLD=green; NEW=blue; fi
+OLD_PORT=$(port_of "$OLD"); NEW_PORT=$(port_of "$NEW")
+echo "활성화: $OLD($OLD_PORT) → $NEW($NEW_PORT), 이미지 $TAG"
+
+# 1. 새 색 기동 — ★ APP_INSTANCE_COLOR 를 색마다. 나머지 옵션은 운영 스크립트 값 그대로
+docker rm -f "seoulisland-backend-$NEW" >/dev/null 2>&1 || true
+docker run -d --name "seoulisland-backend-$NEW" \
+  --env-file /etc/seoulisland/backend.env \
+  -e APP_INSTANCE_COLOR="$NEW" \
+  -e SERVER_PORT=8080 \
+  -p "127.0.0.1:$NEW_PORT:8080" \
+  --stop-timeout 60 \
+  "seoulisland-backend:$TAG"
+
+# 2. 준비 확인 (최대 3분)
+for _ in $(seq 1 90); do
+  if curl -fsS "http://127.0.0.1:$NEW_PORT/actuator/health/readiness" >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+curl -fsS "http://127.0.0.1:$NEW_PORT/actuator/health/readiness" >/dev/null || { echo "새 색이 준비되지 않음 — 전환 안 함"; exit 1; }
+
+# 3. 기본 upstream 을 새 색으로
+sed -i "s/127.0.0.1:$OLD_PORT/127.0.0.1:$NEW_PORT/" "$UPSTREAM_CONF"
+nginx -t && systemctl reload nginx
+echo "기본 upstream → $NEW"
+
+# 4. ★ 옛 색 drain (nginx 를 거치지 않고 옛 색 포트로 직접)
+auth=(-H "X-Worker-Id: $WORKER_ID" -H "X-Worker-Secret: $WORKER_SECRET")
+if curl -fsS -X POST "${auth[@]}" "http://127.0.0.1:$OLD_PORT/api/internal/v1/drain"; then
+  echo
+  # 5. ★ 남은 방이 0 이 되거나 시간이 다 될 때까지
+  deadline=$(( $(date +%s) + DRAIN_WAIT_SECONDS ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    status=$(curl -fsS "${auth[@]}" "http://127.0.0.1:$OLD_PORT/api/internal/v1/drain/status" || echo '{}')
+    rooms=$(printf '%s' "$status" | sed -n 's/.*"rooms":\([0-9]*\).*/\1/p')
+    echo "$(date +%T) 옛 색 $OLD 남은 방: ${rooms:-?}  $status"
+    [ "${rooms:-1}" = 0 ] && break
+    sleep 10
+  done
+else
+  echo "옛 색이 drain API 를 모름(S8 이전 이미지) — 바로 종료"
+fi
+
+# 6. 옛 색 종료. 종료 신호 때도 남은 방이 있으면 서버가 점검 종료 + 보상으로 닫는다 (APP_ROOMS_SHUTDOWN_WAIT, 기본 0)
+docker stop -t 60 "seoulisland-backend-$OLD" || true
+echo "완료: $NEW 활성, $OLD 종료"

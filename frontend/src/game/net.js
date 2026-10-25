@@ -9,9 +9,25 @@
 //  - 차 색: 저장 API 가 커밋되면 서버가 vehicle-appearance { residentId, vehicleAssetId, app } 를 모두에게 보냄
 //  - 협동 건설 퀘스트: coop.* 를 보내고 받음 (coop.js)
 //  - 친구 차 같이 타기: ride · ride.req · ride.req.gone · ride.denied 를 받음 (rideAlong.js 가 ride.* 를 보냄)
+//  - 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
+//    · 공개 번호는 다시 붙어도 같음 (회원: 서버가 정함 · 손님: welcome 의 rt 를 sessionStorage 에 두었다가 hello 에 실음)
+//    · 이 탭에서 한 번 들어온 뒤의 hello 엔 resume:true → 서버가 그 자리에 조용히 이어 붙임 (입장 · 퇴장 알림 없음)
+//    · 탭이 숨으면 마지막 자세 + {t:away,on:true} 후 보내기 멈춤, 보이면 {t:away,on:false} + 자세 (다른 사람에겐 💤)
+//    · 서버 {t:reconnect,in} (배포 전환) → in ms 뒤 조용히 다시 붙음 · 내 "연결이 끊겼어요" 는 3초 넘게 못 붙을 때만
+//    · 끊길 때 마지막 자세를 hello 에 실음 (새 프로세스엔 이전 위치가 없음)
+//  - 바이너리 v2 (서버 다듬기 S6, 설계 B-2 · B-3 · netWire.js): hello 에 v:2 → 서버 welcome 에 v:2 가 오면
+//    state 는 바이너리 프레임(짧은 번호 · 양자화 · 바뀐 칸만)으로 받고, move 도 바이너리(9B)로 보냄. 장소가 바뀐 한 번은 JSON move.
+//    welcome 에 v 가 없으면(옛 서버 · 서버 플래그 끔) 예전 JSON 그대로. 이 브라우저만 끄기: localStorage 'seoulisland.proto' = '1'
 // ============================================================
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
+import { PROTO_V2, StateTable, encodeMove } from './netWire.js';
+
+// 바이너리 v2 를 청할지: 빌드 플래그 VITE_ISLAND_PROTO=1 이면 끔 · 이 브라우저에서만 끄기 localStorage seoulisland.proto=1
+function wantV2() {
+  if (import.meta.env?.VITE_ISLAND_PROTO === '1') return false;
+  try { return localStorage.getItem('seoulisland.proto') !== '1'; } catch { return true; }
+}
 
 function socketUrl() {
   const base = import.meta.env.VITE_WS_BASE || import.meta.env.VITE_API_BASE;
@@ -28,8 +44,15 @@ function guestKey() {
   } catch { return undefined; }
 }
 
+// 손님 다시 붙기 표 (서버 서명, 1시간). 탭마다 따로 — sessionStorage
+const RT_KEY = 'seoulisland.islandRt';
+function resumeToken() { try { return sessionStorage.getItem(RT_KEY) || undefined; } catch { return undefined; } }
+function keepResumeToken(rt) { try { if (rt) sessionStorage.setItem(RT_KEY, rt); } catch { /* 저장소 막힘: 다시 붙으면 새 번호 */ } }
+
 const SEND_EVERY = 100, KEEPALIVE = 2000;
 const CHAT_KEEP = 40;
+// 내 연결이 끊겼다는 알림 · 주민 목록 비우기는 이만큼 넘게 못 붙을 때만 (설계 A-4)
+const LOST_NOTICE_MS = 3000;
 
 export class IslandNet {
   // hello(): 들어갈 때 보낼 { playerId, name, look, x, z, pl, vehicle, car }
@@ -42,6 +65,14 @@ export class IslandNet {
     this.last = ''; this.lastAt = 0;
     this.offset = null; // 서버 시각 - 내 시각 (섬 시계를 모두 똑같이)
     this.chat = [];
+    this.wasIn = false;   // 이 탭에서 섬에 한 번 들어왔음 → 다시 붙을 때 resume
+    this.hidden = false;  // 탭이 뒤에 있음 (자리 비움)
+    this.sleeping = false; // 자리 비움이 길어 서버가 정리함 → 탭이 다시 보이면 다시 들어감
+    this.lostT = 0; this.moveT = 0;
+    this.v2 = false;            // 서버가 welcome 에 v:2 → state 바이너리 · move 바이너리
+    this.table = new StateTable(); // 짧은 번호 → 주민 마지막 값 (v2)
+    this.sentPl = null;         // 마지막으로 JSON move 로 보낸 장소 (바뀌면 JSON 으로 한 번)
+    this.onVisibility = () => this.visibility();
     this.status('off');
   }
 
@@ -50,14 +81,18 @@ export class IslandNet {
 
   open() {
     if (this.want) return;
-    this.want = true; this.retry = 0;
+    this.want = true; this.retry = 0; this.sleeping = false;
+    this.hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    globalThis.document?.addEventListener('visibilitychange', this.onVisibility);
     this.connect();
     this.sendT = setInterval(() => this.tick(), SEND_EVERY);
   }
 
   close() {
-    this.want = false;
-    clearInterval(this.sendT); clearTimeout(this.retryT);
+    this.want = false; this.wasIn = false; this.sleeping = false;
+    globalThis.document?.removeEventListener('visibilitychange', this.onVisibility);
+    clearInterval(this.sendT); clearTimeout(this.retryT); clearTimeout(this.lostT); clearTimeout(this.moveT);
+    this.send({ t: 'bye' }); // 직접 나감: 서버가 유예 없이 바로 퇴장시킴
     const ws = this.ws; this.ws = null; this.me = null;
     if (ws) { ws.onclose = null; ws.close(); }
     this.chat = [];
@@ -71,31 +106,85 @@ export class IslandNet {
     let ws;
     try { ws = new WebSocket(socketUrl()); } catch { this.later(); return; }
     this.ws = ws;
-    ws.onopen = () => { this.last = ''; this.send({ t: 'hello', gk: guestKey(), ...this.hello() }); };
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } this.receive(m); };
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      this.last = ''; this.v2 = false; this.sentPl = null;
+      // resume: 이 탭에서 들어와 있다가 다시 붙음 → 서버가 같은 번호로 조용히 이어 붙임 (옛 서버는 모르는 필드라 무시)
+      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, v: wantV2() ? PROTO_V2 : undefined, ...this.hello() });
+      if (this.hidden) this.send({ t: 'away', on: true });
+    };
+    ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') { // 바이너리 v2 state
+        if (!this.v2) return;
+        let ps; try { ps = this.table.decode(e.data); } catch { return; }
+        if (ps.length) this.on.state?.(ps);
+        return;
+      }
+      let m; try { m = JSON.parse(e.data); } catch { return; } this.receive(m);
+    };
     ws.onclose = () => {
       if (this.ws !== ws) return;
       const was = !!this.me;
       this.ws = null; this.me = null;
-      this.on.reset?.();
-      if (this.kicked) { this.want = false; clearInterval(this.sendT); this.status('kicked'); return; }
-      if (was) toast('서버와 연결이 끊겼어요. 다시 연결하는 중…');
-      this.later();
+      if (this.kicked) { this.on.reset?.(); this.want = false; clearInterval(this.sendT); this.status('kicked'); return; }
+      if (this.sleeping) { this.on.reset?.(); this.status('away'); return; } // 탭이 다시 보이면 visibility() 가 다시 붙음
+      // 잠깐 끊김은 조용히: 3초 안에 다시 붙으면 알림도 · 주민 목록 비우기도 없음 (서버가 그 자리에 이어 붙임)
+      if (was && !this.lostT) {
+        this.lostT = setTimeout(() => {
+          this.lostT = 0;
+          if (this.online) return;
+          this.on.reset?.();
+          toast('서버와 연결이 끊겼어요. 다시 연결하는 중…');
+        }, LOST_NOTICE_MS);
+      }
+      this.later(was);
     };
   }
 
-  // 1초 → 2초 → 4초 … 최대 15초
-  later() {
+  // 방금 끊김: 0.3초 뒤 바로 한 번 (서버 유예 20초 안) → 그다음 1초 → 2초 → 4초 … 최대 15초
+  later(fresh = false) {
     if (!this.want) return;
     this.status('offline');
-    const wait = Math.min(15000, 1000 * 2 ** this.retry++);
+    const wait = fresh && this.retry === 0 ? 300 + Math.random() * 400 : Math.min(15000, 1000 * 2 ** this.retry++);
     this.retryT = setTimeout(() => this.connect(), wait);
   }
+
+  // 배포 전환 (서버 {t:reconnect,in}): in ms 뒤 지금 소켓을 놓고 조용히 새로 붙음
+  moveLater(ms) {
+    clearTimeout(this.moveT);
+    const from = this.ws;
+    this.moveT = setTimeout(() => {
+      if (!this.want || this.ws !== from) return; // 그 사이 옛 서버가 먼저 닫아 이미 다시 붙었음
+      const ws = this.ws; this.ws = null; this.me = null;
+      if (ws) { ws.onclose = null; try { ws.close(); } catch { /* 이미 닫힘 */ } }
+      this.retry = 0;
+      this.connect();
+    }, Math.max(0, Math.min(5000, Number(ms) || 0)));
+  }
+
+  // 탭 숨김 · 보임 (설계 A-3)
+  visibility() {
+    const hidden = document.visibilityState === 'hidden';
+    if (hidden === this.hidden) return;
+    if (hidden) {
+      this.forcePose();
+      this.send({ t: 'away', on: true });
+      this.hidden = true;
+      return;
+    }
+    this.hidden = false;
+    if (this.sleeping) { this.sleeping = false; this.retry = 0; this.connect(); return; }
+    this.send({ t: 'away', on: false });
+    this.forcePose();
+    if (!this.ws && this.want) { clearTimeout(this.retryT); this.retry = 0; this.connect(); } // 숨어 있는 동안 늦춰진 다시 붙기
+  }
+
+  forcePose() { this.last = ''; this.lastAt = 0; const h = this.hidden; this.hidden = false; this.tick(); this.hidden = h; }
 
   send(m) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
 
   tick() {
-    if (!this.online) return;
+    if (!this.online || this.hidden) return; // 숨은 탭은 보내지 않음 (서버 ping/pong 으로 살아 있음)
     const p = this.pose();
     if (!p) return;
     const r = (v) => Math.round(v * 100) / 100;
@@ -105,23 +194,35 @@ export class IslandNet {
     const key = JSON.stringify(msg), now = performance.now();
     if (key === this.last && now - this.lastAt < KEEPALIVE) return;
     this.last = key; this.lastAt = now;
+    // v2: 장소가 그대로면 바이너리 9B (차 14B). 장소가 바뀐 한 번은 JSON (바이너리에는 장소 칸이 없음)
+    if (this.v2 && msg.pl === this.sentPl && this.ws?.readyState === WebSocket.OPEN) { this.ws.send(encodeMove(msg)); return; }
+    this.sentPl = msg.pl;
     this.send(msg);
   }
 
   receive(m) {
     switch (m.t) {
       case 'welcome':
-        this.me = m.you; this.retry = 0; this.kicked = false;
+        this.me = m.you; this.retry = 0; this.kicked = false; this.wasIn = true;
+        clearTimeout(this.lostT); this.lostT = 0;
+        keepResumeToken(m.rt);
         this.offset = m.now - Date.now();
+        this.v2 = m.v === PROTO_V2; this.sentPl = null;
+        this.table.reset();
+        for (const p of m.players || []) this.table.learn(p);
         this.chat = (m.chat || []).map((c) => this.chatLine(c, true));
         ui.set({ chat: this.chat });
         this.status('online', { max: m.max });
         this.on.welcome?.(m);
         gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
         break;
-      case 'join': this.on.join?.(m.p); break;
-      case 'leave': this.on.leave?.(m.id); break;
+      case 'join': this.table.learn(m.p); this.on.join?.(m.p, !!m.q); break;   // q: 배포 전환 뒤 다시 붙음 → 알림 없이
+      case 'leave': this.table.forget(m.id); this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
+      case 'pl': this.table.places(m.ps); break;         // v2: 장소 · 동승 바뀜 (같은 tick 의 바이너리 state 보다 먼저 옴)
+      case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
+      case 'reconnect': this.moveLater(m.in); break;     // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;
+      case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
@@ -142,7 +243,8 @@ export class IslandNet {
         break;
       }
       case 'bye':
-        this.kicked = ['duplicate', 'full', 'maintenance', 'banned'].includes(m.reason);
+        if (m.reason === 'away') { this.sleeping = true; break; } // 자리 비움이 길어 정리됨: 알림 없이, 탭이 보이면 다시
+        this.kicked = ['duplicate', 'full', 'maintenance', 'banned', 'admin_kick'].includes(m.reason); // admin_kick: 운영자가 내보냄 (다시 들어오기는 버튼으로)
         if (m.reason === 'maintenance') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
         else toast(m.message);
         break;

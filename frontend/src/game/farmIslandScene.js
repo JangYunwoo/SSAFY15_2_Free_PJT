@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { box } from './world.js';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
+import { Merger, vcMat } from './city.js';
+import { shopFront } from './shopFront.js';
 import { FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR } from './farmIsland.js';
 
 const WALL = '#f4efe2', TRIM = '#6E9E3A', GLASS = '#bfe6f7', FRAME = '#8a5a32';
@@ -40,22 +42,18 @@ export function buildFarmIsland(world) {
 function buildFarmShop(world) {
   const { x, z, w, d, h } = FARM_SHOP, s = world.scene;
   const g = new THREE.Group(); g.name = 'farm-shop'; g.position.set(x, 0, z); s.add(g);
-  box(w, h, d, '#f7e9cf', 0, h / 2, 0, g);
-  box(w + 0.1, 0.25, d + 0.1, '#b5523b', 0, 0.12, 0, g);                         // 아래 띠
-  for (const sz of [-1, 1]) {                                                     // 박공지붕 (용마루가 x 방향)
-    const r = box(w + 0.6, 0.22, d / 2 + 0.6, '#c8553d', 0, h + 0.75, sz * (d / 4 + 0.1), g);
-    r.rotation.x = sz * 0.55; // 바깥(±z)쪽이 낮게
-  }
-  for (const sx of [-1, 1]) {                                                     // 박공 벽 삼각형 대신 계단 상자
-    for (let i = 0; i < 3; i++) box(0.2, 0.32, d - 0.9 - i * 1.3, '#f7e9cf', sx * (w / 2 - 0.1), h + 0.16 + i * 0.32, 0, g);
-  }
+  // 동숲 상점 느낌 (shopFront.js): 크림 벽 · 빨간 금속 지붕 · 아치 간판 · 초록 줄무늬 차양 · 나무 데크 · 창에 채소
+  //  키트는 정면이 +z 라 90° 돌려 정면을 +x(광장 쪽)로 · 키트의 폭 = d(z 방향), 깊이 = w(x 방향)
+  const front = new THREE.Group(); front.rotation.y = Math.PI / 2; g.add(front);
+  const M = new Merger(), add = (o) => front.add(o);
+  shopFront(M, add, {
+    w: d, d: w, h: h - 0.2, wall: '#f7e9cf', wainscot: '#e6c99a', roof: '#c8553d', seam: '#9e3f2c', trim: '#fff8ec',
+    door: '#8a5a32', glass: '#cfe8f3', awnings: ['#6e9e3a', '#ffffff'],
+    sign: { text: '농장 상점', bg: '#fff6dc', fg: '#8a3f2a', rim: '#8a3f2a', deco: '✿ ❀ ✿', w: 2.8, h: 1.1 },
+    items: [[['#e8413a', 'ball'], ['#9ad65a', 'ball'], ['#ff9e3d', 'ball']], [['#9ad65a', 'box'], ['#e8413a', 'box'], ['#ffd166', 'ball']]],
+  });
+  front.add(M.build(vcMat()));
   const fx = w / 2;                                                               // 정면 = +x
-  box(0.1, 2.2, 1.8, '#8a5a32', fx + 0.02, 1.1, 0, g);
-  box(0.1, 2.0, 1.6, '#cfe9f5', fx + 0.06, 1.0, 0, g);
-  for (let i = 0; i < 5; i++) box(1.0, 0.1, 0.62, i % 2 ? '#ffffff' : '#6E9E3A', fx + 0.5, 2.45, -1.24 + i * 0.62, g); // 줄무늬 차양
-  for (const sz of [-1.9, 1.9]) { box(0.18, 1.4, 0.18, '#8a5a32', fx + 0.02, 1.0, sz, g); box(0.14, 0.7, 0.9, '#cfe9f5', fx + 0.04, 1.4, sz * 0.6, g); }
-  const sign = new THREE.Mesh(rbox(3.0, 0.55, 0.1), toonMat({ map: signTexture('🌾 농장 상점', { w: 200, h: 38, size: 20, bg: '#fff6dc', fg: '#8a3f2a' }) }));
-  sign.position.set(fx + 0.1, h - 0.15, 0); sign.rotation.y = Math.PI / 2; g.add(sign);
   // 문 옆 채소 상자 (밖에서 보이는 진열)
   for (const [sz, c] of [[-2.2, '#e8413a'], [2.2, '#9ad65a']]) {
     box(0.8, 0.45, 0.8, '#c98a5b', fx + 0.8, 0.22, sz, g);

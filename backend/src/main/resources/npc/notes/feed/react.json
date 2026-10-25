@@ -1,0 +1,75 @@
+[
+  {"id": "feed.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "에구, 마음이 많이 아팠구나. 여기 앉아요, 다 들어 줄게요.", "emotion": "sad"},
+    {"text": "슬플 땐 슬퍼해도 괜찮아요. 많이 속상했겠어요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "에구, 많이 힘들었구나. 오늘은 무리하지 말고 따뜻한 거 먹으면서 쉬어요.", "emotion": "sad"},
+    {"text": "그동안 혼자 많이 속상했겠어요. 이리 와요, 얘기 다 들어 줄게요.", "emotion": "sad"},
+    {"text": "힘들었죠. 그 마음 알아요, 오늘은 그냥 여기서 펭귄 보면서 쉬어요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "어머, 많이 속상하겠다. 그동안 애쓴 거 제가 알아요.", "emotion": "sad"},
+    {"text": "마음이 무겁죠. 오늘은 맛있는 거 먹고, 고민은 내일 해요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.good_news.1", "topic": "good_news", "replies": [
+    {"text": "어머, 정말 축하해요! 고생했는데 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "너무 잘됐다! 오늘은 맛있는 거 먹어야겠네요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "에구, 혼나서 마음이 많이 상했겠어요. 그 사람이 너무했네요.", "emotion": "sad"},
+    {"text": "속상했죠. 오늘은 그 얘기 실컷 하고 털어 버려요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "어머, 생일 축하해요! 미역국은 먹었어요?", "emotion": "happy"},
+    {"text": "생일이에요? 달력에 동그라미 쳐 두고 내년에도 축하해 줄게요!", "emotion": "happy"}
+  ]},
+  {"id": "feed.listen.1", "topic": "listen", "replies": [
+    {"text": "그럼요, 말해요. 천천히 해도 돼요, 근데 밥은 먹었어요?", "emotion": "neutral"},
+    {"text": "여기 앉아요. 마음 편하게 다 꺼내 놔요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.study.1", "topic": "study", "replies": [
+    {"text": "하기 싫은 날도 있죠. 공부는 이따 하고, 밥은 먹었어요?", "emotion": "neutral"},
+    {"text": "공부도 밥 든든히 먹고 해야 머리에 들어와요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "어머, 이름이 뭐예요? 밥은 하루에 몇 번 줘요?", "emotion": "happy"},
+    {"text": "잘 챙겨 줘요. 아프면 저희 엄마 동물병원도 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "오늘도 여기까지 온 거, 정말 잘했어요.", "emotion": "happy"},
+    {"text": "남 얘기 들어 줄 줄 아는 사람이잖아요. 그거 정말 따뜻한 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 기억나요. 이름 한 번만 더 말해 줄래요?", "emotion": "neutral"},
+    {"text": "{name}이잖아요. 당연히 기억하죠!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 맞죠? 지난번에 왔었잖아요.", "emotion": "happy", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "feed.laugh.1", "topic": "laugh", "replies": [
+    {"text": "호호, 왜 웃어요? 저도 웃겨요.", "emotion": "happy"},
+    {"text": "웃으니까 좋다. 펭귄들도 따라 웃겠어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.agree.1", "topic": "agree", "replies": [
+    {"text": "그쵸?", "emotion": "happy"},
+    {"text": "맞아요, 제 말이요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.disagree.1", "topic": "disagree", "replies": [
+    {"text": "어머, 제가 잘못 들었나 봐요.", "emotion": "surprised"},
+    {"text": "그래요? 그럼 다시 말해 줄래요?", "emotion": "neutral"}
+  ]},
+  {"id": "feed.really.1", "topic": "really", "replies": [
+    {"text": "진짜예요. 제가 거짓말하는 거 봤어요?", "emotion": "neutral"},
+    {"text": "정말이에요! 내일 와서 직접 봐요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼잣말이에요. 먹이 개수 세던 거요.", "emotion": "neutral"},
+    {"text": "별거 아니에요. 동물들한테 한 말이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었어요? 잊지 않을게요.", "emotion": "neutral"},
+    {"text": "시험 날 아침은 꼭 먹고 가요. 배고프면 머리가 안 돌아요.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이라니, 떨려도 괜찮아요. 끝나면 맛있는 거 먹어요.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "따뜻한 죽 먹고 푹 쉬어요. 밥은 먹었어요?", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사요? 짐 싸다가 끼니 거르지 말아요.", "emotion": "neutral", "when": {"event": ["moving"]}}
+  ]}
+]

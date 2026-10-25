@@ -1,6 +1,8 @@
+import ROADS from '../src/data/roads.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
+import { LANDMARK_SITES } from '../src/data/landmarkSites.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
 import { DECK, CLEARANCE, railSupports } from '../src/game/railPlan.js';
@@ -64,24 +66,35 @@ test('no tram bridge pier or collider stands on a road', () => {
 
 // 예전 커버리지(거주 땅 95% 가 도로 8칸 안) 대신: 출입구·역 출구가 모두 차도 옆 · 한 덩어리 · 연결로 길이 상한
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
-const CONNECTOR_LIMIT = 35; // 가장 긴 연결로 (칸, 지금 DDP 출입구 34.2 — 공원 부지를 돌아감)
+const CONNECTOR_LIMIT = 37; // 가장 긴 연결로 (칸, 지금 가양대교 북쪽 끝 36.6 — 하구 북쪽 강가는 강변북로뿐이라 가장 가까운 동네 길까지)
 test('every landmark door and station exit is next to a cement road', () => {
-  const doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).length;
-  assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
+  // 건물·부지 출입구까지 들어가는 짧은 차도는 내지 않음 (걸어서 들어감) · 레이스 출발 깃발 앞 출입구(carDoor · 운전면허시험장)만
+  assert.deepEqual(plan.targets.filter((t) => t.type === 'door').map((t) => t.name), LANDMARKS.filter((L) => L.door && LANDMARK_SITES[L.id]?.carDoor).map((L) => L.id));
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
-  for (const t of plan.targets) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
+  for (const t of plan.targets.filter((q) => q.type === 'door')) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
+  // 역(2호선 정류장)은 차도 진입로 없이 걸어서 (roadSource.trimStationStubs) · 그래도 도로망 근처
+  for (const t of plan.targets.filter((q) => q.type === 'station')) assert.ok(t.k >= 0 && t.dist <= 16, `station ${t.name} is ${t.dist} tiles from a road`);
+});
+
+// 역으로 가는 막다른 진입로가 없음: 역 출구 가까이에서 끝나는 짧은 막다른 토막 · 역 연결로
+test('no dead-end access roads lead to a station platform', () => {
+  const exits = plan.stationAnchors.map((s) => [s.exitX, s.exitZ]), key = (p) => p.map((v) => Math.round(v * 1000) / 1000).join();
+  const uses = new Map(); for (const r of ROADS.roads) for (const p of new Set(r.points.map(key))) uses.set(p, (uses.get(p) || 0) + 1);
+  const len = (pts) => pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  const stubs = ROADS.roads.filter((r) => [r.points[0], r.points.at(-1)].some((e) => uses.get(key(e)) === 1 && exits.some((x) => Math.hypot(e[0] - x[0], e[1] - x[1]) <= 4.5)) && len(r.points) <= 12);
+  assert.deepEqual(stubs.map((r) => r.name), []);
 });
 
 test('the road network is one piece (with the riverside expressway) and connectors stay short', () => {
   assert.equal(plan.metrics.mainlandComponentCount, 1);
   assert.equal(plan.metrics.unreachedTargets, 0);
   assert.ok(plan.metrics.maxConnector <= CONNECTOR_LIMIT, `longest connector ${plan.metrics.maxConnector}`);
-  assert.ok(plan.roadEdges.some((e) => e.class === RC.ARTERIAL) && plan.roadEdges.some((e) => e.class === RC.LOCAL));
+  assert.ok(plan.roadEdges.some((e) => e.class === RC.LOCAL)); // 차선 폭은 모두 2차선으로 통일 (한강 다리만 4차선)
 });
 
 test('cars reach every door and station from the spawn along roads', () => {
-  const start = plan.targets.find((t) => t.name === 'gwanghwamun');
-  assert.ok(start, 'gwanghwamun door');
+  const start = plan.targets.find((t) => t.type === 'station'); // 출입구 차도가 없어서 첫 역에서
+  assert.ok(start, 'a station target');
   for (const t of plan.targets) {
     const route = findDriveRoute(map, plan, start.k, t.k, { roadsOnly: true });
     assert.ok(route, `no drive route to ${t.type} ${t.name} (${t.x.toFixed(1)}, ${t.z.toFixed(1)})`);
@@ -116,7 +129,7 @@ test('every landmark door and station exit is walkable to the spawn', () => {
     return memo.get(key);
   };
   const targets = [
-    ...LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ name: L.id, x: L.x + L.door[0], z: L.z + L.door[1] })),
+    ...LANDMARKS.filter((L) => !L.island && L.door).map((L) => ({ name: L.id, x: L.x + L.door[0], z: L.z + L.door[1] })),
     ...plan.stationAnchors.map((s) => ({ name: `${s.name}역`, x: s.exitX, z: s.exitZ })),
   ];
   for (const t of targets) {

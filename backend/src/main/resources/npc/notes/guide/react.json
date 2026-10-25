@@ -1,0 +1,71 @@
+[
+  {"id": "guide.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "어떡해, 마음이 많이 속상했구나… 여기 앉아요, 다 들어 줄게요.", "emotion": "sad"},
+    {"text": "속상한 날엔 실컷 속상해도 돼요. 제가 옆에 있을게요.", "emotion": "sad"},
+    {"text": "{name} 씨가 슬프면 저도 마음이 안 좋아요. 무슨 일인지 천천히 말해 줘요.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "guide.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "아이고, 많이 힘들었구나… 오늘은 힘든 얘기 다 털어놔요, 끝까지 들을게요.", "emotion": "sad"},
+    {"text": "힘들었죠, 마음이 얼마나 지쳤을까. 우선 여기서 숨 좀 돌려요.", "emotion": "sad"},
+    {"text": "그동안 혼자 버티느라 속상했겠다. 다 듣고 나면 제일 좋아하는 골목 같이 걸어요.", "emotion": "sad"}
+  ]},
+  {"id": "guide.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "에구, 속상했겠어요… 그만큼 열심히 했다는 거잖아요.", "emotion": "sad"},
+    {"text": "시험 하나로 길이 끝나진 않아요! 섬에는 길이 엄청 많거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.good_news.1", "topic": "good_news", "replies": [
+    {"text": "우와, 축하해요! 오늘 같은 날은 명동 호떡이라도 먹어야 해요!", "emotion": "happy"},
+    {"text": "대단해요! 있잖아요, 이런 소식 들으면 저까지 발걸음이 가벼워져요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "어머, 마음 많이 상했겠어요. 저도 안내하다 혼난 날은 하루 종일 기운이 없어요.", "emotion": "sad"},
+    {"text": "속상했겠다… 오늘은 퇴근길에 좋아하는 길로 돌아가요.", "emotion": "sad"}
+  ]},
+  {"id": "guide.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일 축하해요! 있잖아요, 생일엔 안 가 본 동네 하나 가 보는 거 어때요?", "emotion": "happy"},
+    {"text": "와, 생일 축하해요! 수첩에 적어 둘게요, 내년에도 축하하게요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.listen.1", "topic": "listen", "replies": [
+    {"text": "그럼요, 뭐든 들어 줄게요! 걸으면서 할래요, 앉아서 할래요?", "emotion": "neutral"},
+    {"text": "말해 봐요. 저 길 묻는 얘기만 듣는 거 아니에요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.study.1", "topic": "study", "replies": [
+    {"text": "공부 싫은 날도 있죠! 조금 하고 걷고, 또 조금 하고 걸어요.", "emotion": "happy"},
+    {"text": "있잖아요, 저는 길 외울 때 노래로 외웠어요. 공부도 그렇게 해 봐요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "우와, 이름이 뭐예요? 다음에 명동 산책 같이 와요!", "emotion": "happy"},
+    {"text": "좋겠다! 산책 코스 필요하면 말해요, 강아지 좋아하는 골목 알아요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "당신은 얘기를 진짜 재밌게 들어 줘요! 그런 사람 드물어요.", "emotion": "happy"},
+    {"text": "오늘 여기까지 와서 저랑 얘기해 준 것만으로도 최고예요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "그럼요, 얼굴은 기억해요! 이름만 한 번 더 알려 줄래요?", "emotion": "neutral"},
+    {"text": "{name} 씨잖아요! 제 수첩에도 적혀 있어요.", "emotion": "happy", "when": {"bond": ["known", "friend", "close"]}}
+  ]},
+  {"id": "guide.laugh.1", "topic": "laugh", "replies": [
+    {"text": "있잖아요, 웃는 얼굴 보니까 저도 웃음 나요! 헤헤.", "emotion": "happy"}
+  ]},
+  {"id": "guide.agree.1", "topic": "agree", "replies": [
+    {"text": "그쵸? 역시 말이 통해요!", "emotion": "happy"},
+    {"text": "좋아요, 그럼 그렇게 해요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.disagree.1", "topic": "disagree", "replies": [
+    {"text": "앗, 아니에요? 있잖아요, 제가 또 옆길로 샜나 봐요.", "emotion": "surprised"}
+  ]},
+  {"id": "guide.really.1", "topic": "really", "replies": [
+    {"text": "진짜예요! 안내원은 거짓말 안 해요, 길도 정확하게 알려 줘요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼잣말이었어요! 다음에 갈 골목 생각하느라요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.life_event.1", "topic": "life_event", "replies": [
+    {"text": "있잖아요, 그런 일은 수첩에 꼭 적어 둘게요!", "emotion": "happy"},
+    {"text": "시험이요? 있잖아요, 끝나면 노을 예쁜 자리로 같이 걸어요!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이요? 길 헷갈리면 저한테 물어봐요, 일찍 도착하는 게 반이에요!", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고요? 오늘은 걷지 말고 꼭 쉬어요!", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가요? 새 동네 지름길은 제가 다 알려 줄게요!", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]}
+]

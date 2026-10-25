@@ -1,19 +1,22 @@
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
 import { npcApi } from '../api/npcApi.js';
+import { gaEvent } from '../lib/ga.js';
 import { routeTo } from './navigation.js';
 import { WALK_SPEED } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { NpcWalker } from './npcWalker.js';
+import { residentDef, hostCode } from './npcResidents.js';
 
 // ============================================================
 //  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 김싸피(파란 셔츠 청년) · 몽실 사장(복덕방 양)
 //  - 말을 걸면 대화창 아래 입력칸이 열림 → 서버(POST /api/v1/npcs/{code}/chat)가 이 PC 의 Ollama 로 대답을 만듦
 //  - 성격 설명은 서버(NpcPersonas)에만 있음. 여기는 생김새 · 자리 · 고정 대사 · 최근 대화 몇 줄만
 //  - 손님이거나 Ollama 가 꺼져 있으면 고정 대사로 대답 (게임은 그대로)
-//  - 대답의 행동(손 흔들기 · 명소로 걸어가기 · 따라가기 · 집으로)과 대사는 서버가 섬의 모두에게 알림
-//    → npcWalker 가 모든 화면에서 같이 걷게 하고, 근처 주민에게는 대사가 말풍선으로 보임
-//  - NPC 를 늘리려면: 서버 NpcPersonas 에 성격 · 예시, 여기 LLM_NPCS 에 생김새 · 자리 · 고정 대사
+//  - 말로는 주민이 움직이지 않음 (D5): 대답에는 의도에 맞는 제안 버튼만 오고, 걷기는 버튼(POST /act)을 눌러야 함
+//  - 대사는 서버가 섬의 모두에게 알려 근처 주민에게 말풍선으로 보이고, 같이 가기 · 따라가기는 누른 사람 화면에서만 걸음 (D10)
+//  - 주민을 늘리려면 (8단계): 미니 놀이 주인이면 서버 데이터만 (people/{code}.json · notes/{code}/) — 계획표의 people 목록에 오면
+//    adoptHostResident 가 그 주인을 걸어 다니는 주민으로 바꾸고 말 걸기 창에 [이야기하기] 를 단다. 새 생김새 · 새 자리가 필요한 주민만 여기 LLM_NPCS 에
 // ============================================================
 export const RANGI = {
   code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
@@ -26,6 +29,7 @@ export const RANGI = {
   queue: (n) => `지금 다른 주민이랑 얘기 중이야. 조금만 기다려 줄래? (대기 ${n}번째)`,
   resting: '음… 잠깐 숨 좀 돌릴게. 이따 다시 얘기하자!',
   missed: '바람 소리 때문에 잘 못 들었어. 한 번만 더 말해 줄래?',
+  stuck: '어? 잠깐, 발이 안 떨어지네. 조금 있다 다시 해 보자.', // 버튼 행동을 서버에 못 보냄
 };
 export const MONGSIL = {
   code: 'mongsil', name: '몽실 사장', tag: '#B0875A', offset: [-2.4, 1.2], pitch: 1.15,
@@ -37,48 +41,120 @@ export const MONGSIL = {
   queue: (n) => `지금 다른 손님 상담 중이에요. 조금만 기다려 주세요. (대기 ${n}번째)`,
   resting: '아이고, 잠깐 쉬었다 할게요. 조금 있다 다시 오세요.',
   missed: '어이쿠, 잘 못 들었어요. 한 번만 더 말씀해 주시겠어요?',
+  stuck: '어이쿠, 무릎이… 조금 있다 다시 해 봐요.',
 };
 export const LLM_NPCS = [RANGI, MONGSIL];
+
+// 대화창 늘 있는 버튼 줄 · 버튼 미리 상태 (회색 · 풀리는 시각 · 약속 잡기) — npcButtons.js (설계 14-2 9단계)
+export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT, npcRequestChip, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './npcButtons.js';
+// [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
+export const NPC_PLACES = ['gyeongbok', 'sungnyemun', 'myeongdong', 'dongnimmun', 'bugak', 'heunginjimun', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+// [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
+export const NPC_GAMES = [{ id: 'catchball', name: '야구' }, { id: 'kart', name: '카트' }, { id: 'karaoke', name: '노래방' }, { id: 'fish', name: '낚시' }];
 
 // 대답과 함께 이름표 옆에 보여 줄 감정
 export const EMOTION_ICON = { happy: '😆', surprised: '😲', scared: '😨', angry: '😤', sad: '😢', neutral: '' };
 const HISTORY = 6; // 서버에 같이 보내는 최근 대화 줄 수 (서버도 6줄까지만 씀)
 
-// 걸어 다니는 LLM NPC: 자리는 npcWalker 가 정하고, 말 걸기 자리도 같이 따라감
+// 하루 생활 걷기 빠르기 (npcLife 경로 위 시간 비례 · 따라잡기 기준) — 모든 화면이 같은 값
+export const NPC_WALK_SPEED = WALK_SPEED * ACTOR * 0.9;
+
+// 생활 동작 (5-2 anim): 다리 · 무릎 · 고개 각도와 몸을 내리는 정도(엉덩이 높이 비율). 눕기는 없음 → 자기도 앉아서 고개 숙임 + 💤 (npcMutter)
+const POSES = {
+  sit: { legs: -1.45, knee: 0.1, head: 0, drop: 0.78 },
+  crouch: { legs: -1.15, knee: 2.0, head: 0.3, drop: 0.45 },
+  doze: { legs: -1.45, knee: 0.1, head: 0.5, drop: 0.78 },
+  sleep: { legs: -1.45, knee: 0.1, head: 0.65, drop: 0.78 },
+};
+const mix = (a, b, w) => a + (b - a) * w;
+
+// 걸어 다니는 LLM NPC: 자리는 npcWalker 가 정하고 (하루 계획표 · 같이 다니기 · 대화 멈춤), 말 걸기 자리도 같이 따라감
 class WalkingNpc extends Villager {
-  constructor(world, def, x, z, face, { whereIs }) {
+  constructor(world, def, x, z, face, { whereIs, life }) {
     super(world, def, x, z, face, { solid: false });
     this.walker = new NpcWalker({
-      home: { x, z }, speed: WALK_SPEED * ACTOR * 0.9, canWalk: (px, pz) => world.canWalk(px, pz), route: routeTo,
+      home: { x, z }, speed: NPC_WALK_SPEED, canWalk: (px, pz) => world.canWalk(px, pz), route: routeTo,
       placeSpot: (id) => world.interactables.find((i) => i.at === id) || null, whereIs,
+      life: () => life?.(def.code) || null,
     });
+    this.whereIs = whereIs;
     this.it = null;
+    this.post = null; // 미니 놀이 주인이면 그 입구 (8단계) — 입구 옆에선 입구 말 걸기 창([이야기하기])으로 대화
+    this.poseW = 0; this.poseCur = null; this.hip = null;
+    this.lookBody = null; this.lookT = 0; // 내 화면 꾸미기 몸 (설계 14-3, npcLookBody.characterBody)
+  }
+
+  // 내 화면에서만 주민 몸을 내 그린 캐릭터로 (null 이면 원래 몸). 원래 몸은 숨기기만 (관절 · 앉기 계산은 그대로)
+  setLookBody(group) {
+    if (this.lookBody) this.av.root.remove(this.lookBody);
+    this.lookBody = group || null;
+    for (const c of this.av.root.children) c.visible = !group;
+    if (group) this.av.root.add(group);
+  }
+
+  // 팔다리 없는 몸: 걸으면 통통 튀며 좌우로 흔들고, 서 있으면 숨 쉬듯 부풀고, 자거나 졸면 살짝 숙임
+  animateLookBody(dt, t, moving, anim) {
+    const b = this.lookBody, k = 1 - Math.exp(-dt * 10);
+    this.lookT += dt * (moving ? 9 : 2.2);
+    const sway = moving ? Math.sin(this.lookT) * 0.12 : 0;
+    const hop = moving ? Math.abs(Math.sin(this.lookT)) * 0.14 : 0;
+    const nod = anim === 'sleep' || anim === 'doze' ? 0.22 : anim === 'sit' || anim === 'crouch' ? 0.08 : 0;
+    b.position.y += (hop - b.position.y) * k;
+    b.rotation.z += (sway - b.rotation.z) * k;
+    b.rotation.x += (nod - b.rotation.x) * k;
+    const breathe = moving ? 1 : 1 + Math.sin(t * 2.2 + this.ph) * 0.025;
+    b.scale.set(2 - breathe, breathe, 2 - breathe);
+  }
+
+  // 앉기 · 쪼그려 앉기 · 졸기 · 자기: animate 뒤에 다리 · 고개를 덮어쓰고, 몸을 내릴 높이를 돌려줌
+  applyPose(anim, dt) {
+    const J = this.av.joints, target = POSES[anim];
+    if (target) this.poseCur = target;
+    this.poseW += ((target ? 1 : 0) - this.poseW) * Math.min(1, dt * 5);
+    if (this.poseW < 0.001 || !this.poseCur || !J?.legL) return 0;
+    if (this.hip === null) { const v = J.legL.getWorldPosition(this.av.root.position.clone()); this.hip = Math.max(0, v.y - this.av.root.position.y); }
+    const P = this.poseCur, w = this.poseW;
+    for (const leg of [J.legL, J.legR]) leg.rotation.x = mix(leg.rotation.x, P.legs, w);
+    for (const knee of [J.kneeL, J.kneeR]) if (knee) knee.rotation.x = mix(knee.rotation.x, P.knee, w);
+    if (J.head) J.head.rotation.x = mix(J.head.rotation.x, P.head, w);
+    return P.drop * this.hip * w;
   }
 
   command(m) { return this.walker.command(m); }
+
+  // 미니 놀이 입구 옆 (입구 말 걸기 창이 대신 받음 — 같은 자리에 말 걸기가 둘 뜨지 않게)
+  atPost() {
+    const p = this.post;
+    return !!p && Math.hypot(p.x - this.walker.x, p.z - this.walker.z) < (p.r || 1.7) + 1.8;
+  }
 
   update(dt, t, p) {
     const w = this.walker;
     w.update(dt);
     this.x = w.x; this.z = w.z;
     this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
-    if (this.it) this.it.hidden = w.riding;
-    this.av.root.position.set(w.x, 0, w.z);
+    if (this.it) this.it.hidden = w.riding || this.atPost();
+    this.av.root.position.set(w.x, this.gy(w.x, w.z), w.z);
     if (this.it) { this.it.x = w.x; this.it.z = w.z; }
     const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
-    const yaw = w.heading ?? (near ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
+    const by = w.held && w.holdBy ? this.whereIs?.(w.holdBy) : null; // 멈춤: 말 건 사람 쪽을 봄
+    const anim = w.anim, still = !!anim && anim !== 'stand';
+    const yaw = w.heading ?? (by ? Math.atan2(by.x - w.x, by.z - w.z) : near && (!still || w.held) ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
     const close = p && Math.hypot(p.x - w.x, p.z - w.z) < 3;
-    this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving });
+    this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && !still && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving && !still });
+    if (this.lookBody) { this.animateLookBody(dt, t, w.moving, w.moving ? null : anim); this.av.root.position.y = this.gy(w.x, w.z); return; }
+    this.av.root.position.y = this.gy(w.x, w.z) - this.applyPose(w.moving ? null : anim, dt);
   }
 }
 
 // 시작 지점(world.spawn) 둘레에 세우고 말 걸기 자리를 만듦 → Map(code → { def, npc, it }). whereIs(섬 주민 id) → 그 주민 자리 (따라가기)
-export function buildLlmNpcs(world, { whereIs = () => null } = {}) {
+// life(code) → 하루 계획표 자리 (npcLife.js NpcLife.pose) — 계획표를 받기 전 · 못 받으면 제자리
+export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) {
   const out = new Map();
   for (const def of LLM_NPCS) {
     const x = world.spawn.x + def.offset[0], z = world.spawn.z + def.offset[1];
     const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
-    const npc = new WalkingNpc(world, def, x, z, face, { whereIs });
+    const npc = new WalkingNpc(world, def, x, z, face, { whereIs, life });
     world.villagers.push(npc);
     const it = { x, z, r: 1.8, label: `${def.name}에게 말 걸기`, kind: 'dialog', name: def.name, tag: def.tag, lines: def.lines, llm: def.code };
     world.interactables.push(it);
@@ -88,35 +164,154 @@ export function buildLlmNpcs(world, { whereIs = () => null } = {}) {
   return out;
 }
 
+// 미니 놀이 주인 → 걸어 다니는 주민 (8단계): 서버 주민 목록(계획표의 people)에 있는 code 만. 서 있던 그림 · 충돌체를 치우고 같은 자리에 걷는 주민을 세움.
+// 미니 놀이 입구는 그대로 (입구 말 걸기 창에 [이야기하기] 가 붙음, engine openDialog). 반환 { def, npc, it } | null (그런 주인이 없음)
+export function adoptHostResident(world, code, person, { whereIs = () => null, life = null } = {}) {
+  const post = world.interactables.find((i) => i.kind === 'minigame' && hostCode(i) === code && i.villager);
+  if (!post?.host || post.resident) return null;
+  const v = post.villager, def = residentDef(code, post.host, person);
+  world.scene.remove(v.av.root);
+  const at = world.villagers.indexOf(v);
+  if (at >= 0) world.villagers.splice(at, 1);
+  if (v.collider) world.removeCollider(v.collider);
+  const npc = new WalkingNpc(world, def, v.x, v.z, v.face, { whereIs, life });
+  npc.post = post;
+  world.villagers.push(npc);
+  const it = { x: v.x, z: v.z, r: 1.8, label: `${def.name}에게 말 걸기`, kind: 'dialog', name: def.name, tag: def.tag, lines: def.lines, llm: code, hidden: true };
+  world.interactables.push(it);
+  npc.it = it;
+  post.villager = npc; post.resident = code;
+  return { def, npc, it };
+}
+
 // 한 NPC 와 나누는 대화: 최근 몇 줄을 들고 있다가 서버에 같이 보냄
 export class NpcTalk {
-  constructor(def, { member }) {
-    this.def = def; this.member = member;
+  // onBond(code, stage): 대답에 온 친밀도 단계 (지나가며 인사가 이름을 부를지)
+  constructor(def, { member, onBond = null }) {
+    this.def = def; this.member = member; this.onBond = onBond;
     this.history = []; // { who: 'player' | 'npc', text }
     this.busy = false;
     this.miss = 0;
+    this.turns = 0; // 이번 대화창에서 한 말 수 (GA4 npc_turn · 대화 한 번에 몇 마디)
+    this.mode = null; // talk(대화 모드) · rest(쉬는 모드) · null(아직 모름)
+    this.status = null; // 버튼 미리 상태 { mode, now, buttons: { go_walk: { state, until, when, doing, speech } … }, promise } (없으면 같이 하기 버튼은 회색 자리만)
+    this.asking = false;
   }
 
-  // 말 한 마디 → { speech, emotion, action, place, followId, seq } (실패해도 고정 대사로 대답을 돌려줌)
+  // 대화창을 열 때마다: 말 수를 다시 세고, 지금 모드 · 버튼 상태를 물어 둔다 (지난 대화 줄은 그대로 들고 있음). 알면 onMode
+  begin(onMode) {
+    this.turns = 0;
+    this.status = null;
+    if (!this.member()) { this.mode = 'rest'; return; }
+    this.refresh(onMode);
+  }
+
+  // 버튼 상태 다시 묻기 (버튼 행동 뒤 · 모드가 바뀜 · 풀리는 시각이 지남)
+  refresh(done) {
+    if (!this.member() || this.asking) return;
+    this.asking = true;
+    npcApi.mode(this.def.code).then((r) => {
+      this.mode = r?.mode === 'talk' ? 'talk' : 'rest';
+      this.status = r?.buttons ? r : null;
+    }, () => { this.mode = 'rest'; }).finally(() => { this.asking = false; done?.(); });
+  }
+
+  // GA4 npc_turn: 말 한 번마다. mode llm(대화 모드) · notes(쉬는 모드, 노트) · limited(말 수 제한) · fallback(고정 대사) · action 칸은 의도
+  track(mode, action) {
+    this.turns++;
+    gaEvent('npc_turn', { npc_code: this.def.code, mode, turn: this.turns, action: action || 'none' });
+  }
+
+  // 말 한 마디 → { speech, emotion, intent, place, buttons, end } (실패해도 고정 대사로 대답을 돌려줌). 말로는 움직이지 않음
   // clock: 섬 시계 "HH:mm"
-  // trip: 같이 가기 고르기 { place, mode: walk | ride } (NPC 가 제안한 뒤 버튼으로 고른 것)
-  async say(text, clock, trip) {
+  async say(text, clock) {
     const message = text.trim().slice(0, 80);
     if (!message || this.busy) return null;
     if (!this.member()) return { speech: this.def.guest, emotion: 'sad' };
     this.busy = true;
     try {
-      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock, trip);
+      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
+      const mode = r.mode === 'rest' ? 'rest' : 'talk';
+      if (mode !== this.mode) this.stale = true; // 대화 중에 모드가 바뀜 → 버튼 상태를 다시 물음 (회색 · 다시 됨)
+      this.mode = mode;
+      this.track(r.mode === 'rest' ? 'notes' : 'llm', r.intent);
+      if (r.bond) this.onBond?.(this.def.code, r.bond);
       return r;
     } catch (e) {
-      if (e?.code === 'RATE_LIMITED') return { speech: this.def.busy, emotion: 'sad' };
-      // 자리가 꽉 참 → 줄 순서 (다시 말 걸면 순서대로 들어감) · GPU 가 버거워 쉼 → 대화를 맺음
-      if (e?.code === 'NPC_BUSY') return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' };
-      if (e?.code === 'NPC_RESTING') return { speech: this.def.resting, emotion: 'neutral', action: 'end' };
+      if (e?.code === 'RATE_LIMITED') { this.track('limited'); return { speech: this.def.busy, emotion: 'sad' }; }
+      // (예전 서버) 자리가 꽉 참 → 줄 순서 · GPU 가 버거워 쉼 → 대화를 맺음. 지금 서버는 둘 다 쉬는 모드로 대답한다
+      if (e?.code === 'NPC_BUSY') { this.track('busy'); return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' }; }
+      if (e?.code === 'NPC_RESTING') { this.track('resting', 'bye'); return { speech: this.def.resting, emotion: 'neutral', end: true }; }
       if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);
+      this.track('fallback');
       return { speech: this.def.fallback[this.miss++ % this.def.fallback.length], emotion: 'neutral' };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // 버튼 행동 { action, place, game } → { ok, walk, place, followId, seq, speech, emotion, buttons, end } (GA4 npc_action)
+  // 거절(ok=false)도 주민 대사로 옴. 서버에 못 보내면 주민다운 말로 대신 (움직이지 않음)
+  async act({ action, place = '', game = '' }, clock) {
+    if (this.busy) return null;
+    gaEvent('npc_action', { npc_code: this.def.code, action, place: place || game || '' });
+    if (!this.member()) return { ok: false, speech: this.def.guest, emotion: 'sad' };
+    this.busy = true;
+    try {
+      return await npcApi.act(this.def.code, { action, place, game, clock });
+    } catch (e) {
+      if (e?.code === 'RATE_LIMITED') return { ok: false, speech: this.def.busy, emotion: 'sad' };
+      console.warn('NPC 버튼 행동 실패', e?.code || e);
+      return { ok: false, speech: this.def.stuck, emotion: 'neutral', end: action === 'end' };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // [🙋 부탁 있어?] (설계 14-2 11단계) → { state, speech, emotion, label, bells, coinBalance, gift }. 벨은 서버가 정함
+  async request() {
+    if (this.busy) return null;
+    gaEvent('npc_action', { npc_code: this.def.code, action: 'request', place: '' });
+    if (!this.member()) return { state: 'none', speech: this.def.guest, emotion: 'sad' };
+    this.busy = true;
+    try {
+      return await npcApi.request(this.def.code);
+    } catch (e) {
+      if (e?.code === 'RATE_LIMITED') return { state: 'none', speech: this.def.busy, emotion: 'sad' };
+      console.warn('NPC 부탁 실패', e?.code || e);
+      return { state: 'none', speech: this.def.stuck, emotion: 'neutral' };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // [🚩 신고] 주민 대답 하나 (설계 14-2 11단계) → true 면 저장됨. reply: { speech, mode, note }
+  async report(reply, reason = '') {
+    if (!this.member() || !reply?.speech) return false;
+    gaEvent('npc_action', { npc_code: this.def.code, action: 'report', place: '' });
+    try {
+      await npcApi.report(this.def.code, { speech: reply.speech.slice(0, 200), mode: reply.mode === 'rest' ? 'rest' : 'talk', note: reply.note || null, reason: reason || null });
+      return true;
+    } catch (e) {
+      console.warn('NPC 신고 실패', e?.code || e);
+      return false;
+    }
+  }
+
+  // [🤙 약속 잡기 ▸ 장소] (설계 14-2 9단계) → { ok, speech, emotion, at, when }. 그 시각에 섬에 있으면 주민이 먼저 말 걸고 같이 감 (내 화면만)
+  async promise(place) {
+    if (this.busy) return null;
+    gaEvent('npc_action', { npc_code: this.def.code, action: 'promise', place });
+    if (!this.member()) return { ok: false, speech: this.def.guest, emotion: 'sad' };
+    this.busy = true;
+    try {
+      return { ok: true, ...(await npcApi.promise(this.def.code, { action: 'go_walk', place })) };
+    } catch (e) {
+      if (e?.code === 'RATE_LIMITED') return { ok: false, speech: this.def.busy, emotion: 'sad' };
+      if (e?.code !== 'NPC_NO_PROMISE') console.warn('NPC 약속 실패', e?.code || e);
+      return { ok: false, speech: this.def.stuck, emotion: 'neutral' };
     } finally {
       this.busy = false;
     }

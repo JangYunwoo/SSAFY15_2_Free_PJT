@@ -71,7 +71,7 @@ test('failure recovery: broken doc → rebuild from the original drawing → def
 });
 
 test('doc checks match the server limits', () => {
-  assert.ok(checkMeshDoc({ version: 2 }).includes('version'));
+  assert.ok(checkMeshDoc({ version: 9 }).includes('version'));
   assert.ok(checkMeshDoc({ version: 1, aspect: 2, parts: [{ polygon: [[0, 0], [2, 0], [0, 1]] }], paint: { width: 4, height: 2, regions: [{ id: 0, color: '#ffffff', soft: '#ffffff' }] } }).includes('parts.0'));
   assert.ok(checkMeshDoc({ version: 1, aspect: 2, parts: [{ polygon: [[0, 0], [1, 0], [0, 1]] }], paint: { width: 999, height: 2 } }).includes('paint.size'));
 });

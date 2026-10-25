@@ -1,0 +1,93 @@
+[
+  {"id": "stairs.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}요? 좋아요, 가는 데 몇 분 걸리나 재 봐요, 한 칸 더!", "emotion": "happy"},
+    {"text": "{place}까지 걸어서요? 좋아요, 한 시간 안에 다녀오는 걸 목표로 해요.", "emotion": "happy"},
+    {"text": "손님 줄 끝나면 바로요! 오 분만 기다려 줘요, {place} 가요.", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "stairs.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}요? 좋아요, 부릉보다 빨리 도착하나 볼래요!", "emotion": "happy"},
+    {"text": "{place}까지 태워 준다고요? 고마워요, 도착하면 계단은 제가 앞장설게요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "좋아요, 따라갈게요! 어디 가는지만 알려 줘요.", "emotion": "happy"},
+    {"text": "앞장서요! 걸음이 느리면 제가 옆에서 박자 맞춰 줄게요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "알았어요, 계단으로 돌아갈게요. 오늘 같이 간 거 기록해 둘게요!", "emotion": "happy"},
+    {"text": "그럼 저는 남은 목표 하러 가요. 재밌었어요!", "emotion": "happy"}
+  ]},
+  {"id": "stairs.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "잘 가요! 내일 같은 시간에 또 봐요.", "emotion": "happy"},
+    {"text": "조심히 가요. 밤에는 큰길로 가는 게 제일 빨라요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "stairs.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}요? 좋아요, 점수 남는 거면 언제든지요!", "emotion": "happy"},
+    {"text": "{game} 한 판! 목표 점수 정하고 한 칸 더!", "emotion": "happy"}
+  ]},
+  {"id": "stairs.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "음, 지금은 자는 시간이에요. 다섯 시에 일어나면 그때 가요.", "emotion": "sad"},
+    {"text": "{name}, 미안해요, 눈이 안 떠져요. 내일 아침 첫 일정으로 넣을게요.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음, 지금은 자는 시간이에요. {until}에 일어나면 그때 가요.", "emotion": "sad", "when": {"until": ["set"]}}
+  ]},
+  {"id": "stairs.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 오래 있으면 기록 연습을 못 해요. 다른 데로 가요!", "emotion": "neutral"},
+    {"text": "물 위는 계단이 없잖아요. 높은 데로 가요!", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 그럴 기분이 아니에요. 다음에 해요.", "emotion": "sad"},
+    {"text": "오늘은 점수 낼 힘이 없어요. 내일 다시 붙어요.", "emotion": "sad"}
+  ]},
+  {"id": "stairs.refuse.working.1", "topic": "refuse.working", "replies": [
+    {"text": "지금은 계단 손님 받는 중이에요. 여섯 시에 끝나니까 그때 가요!", "emotion": "neutral"},
+    {"text": "일하는 중이라 못 비워요. 저녁 달리기 시간에 같이 가요.", "emotion": "neutral"},
+    {"text": "{name}, 아쉽지만 여섯 시까지는 계단 지켜야 해요. 끝나면 바로 갈게요!", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 계단 손님 받는 중이에요. {until}에 끝나니까 그때 가요!", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "일할 땐 아직 못 빠져요. 조금 더 친해지면 쉬는 틈에 같이 가요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ]},
+  {"id": "stairs.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "처음 보는 사이에 따라가긴 좀 그래요. 얘기부터 조금 더 해요!", "emotion": "neutral"},
+    {"text": "아직은 서로 잘 몰라요. 조금 더 친해지면 따라갈게요, 한 칸 더!", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ]},
+  {"id": "stairs.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 하고 싶은데 지금은 준비가 안 돼요. 다음에 날 잡아요!", "emotion": "sad"},
+    {"text": "{game}은 연습 좀 하고 붙을래요. 다음 주 어때요?", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 기록이 안 남아서요. 그건 사양할게요.", "emotion": "neutral"},
+    {"text": "그건 제 분야가 아니에요. 점수 남는 놀이로 해요!", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "우리 지금 같이 다니는 중이잖아요. 여기서 먼저 헤어지고 말해요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘 일정은 벌써 꽉 찼어요. 내일로 잡아요!", "emotion": "sad"},
+    {"text": "먼저 약속한 손님들이 있어요. 그거 끝나면 갈게요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어요? 옆으로 와야 같이 가죠!", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 처음 듣는 곳이에요. 아는 데로 가요!", "emotion": "surprised"}
+  ]},
+  {"id": "stairs.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "저 계속 여기 있었어요! 계단 잘 지키고 있어요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 저는 계단으로 돌아갈게요. 오늘 재밌었어요!", "emotion": "happy"},
+    {"text": "여기까지! 남은 목표 하러 가야겠어요, 또 불러 줘요.", "emotion": "happy"},
+    {"text": "이제 마저 달릴게요. 다음에 또 같이 뛰어요!", "emotion": "happy", "when": {"doing": ["walk"]}},
+    {"text": "으아암, 이제 진짜 자야겠어요. 잘 가요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]},
+  {"id": "stairs.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 일정에 넣었어요! 시간 되면 제가 먼저 갈게요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "stairs.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요! {place}까지 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "stairs.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬어서 짧게만 얘기할게요. 같이 뛰는 건 다음에!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "stairs.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 줄 거예요? 좋아요, 한 계단 더 친해진 기분이에요!", "emotion": "happy"}
+  ], "polish": "never"}
+]

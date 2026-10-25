@@ -1,0 +1,11 @@
+[
+  {"id": "fashion.go_back.1", "topic": "go_back", "replies": [
+    {"text": "응, 나 다시 찍으러 갈게.", "emotion": "neutral"},
+    {"text": "그래, 빛 사라지기 전에 가 봐야겠다냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.resting.1", "topic": "resting", "replies": [
+    {"text": "오늘은 좀 피곤해서… 다음에 같이 가자.", "emotion": "sad"},
+    {"text": "지금은 사진 고르던 거 마저 해야 해. 다음에냥.", "emotion": "neutral"},
+    {"text": "오늘은 빛이 별로라서… 맑은 날 다시 말해 줘.", "emotion": "neutral"}
+  ]}
+]

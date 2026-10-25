@@ -1,0 +1,31 @@
+[
+  {"id": "kart.praise.1", "topic": "praise", "replies": [
+    {"text": "당연하지! 내가 좀 멋있지멍.", "emotion": "happy"},
+    {"text": "헤헤, 알아! 더 말해 줘도 돼.", "emotion": "happy"},
+    {"text": "{name}이 그러니까 꼬리가 멈추질 않네!", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "kart.thanks.1", "topic": "thanks", "replies": [
+    {"text": "에이, 별거 아냐! 다음에 한 판 같이 타 줘.", "emotion": "happy"},
+    {"text": "고맙긴! 그 정도는 쌩이지.", "emotion": "happy"}
+  ]},
+  {"id": "kart.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아! 벌써 잊었어.", "emotion": "happy"},
+    {"text": "됐어, 됐어. 대신 한 판 붙자멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.insult.1", "topic": "insult", "replies": [
+    {"text": "뭐라고?! 카트로 붙어, 누가 진짜 그런지 보자!", "emotion": "angry"},
+    {"text": "그런 말 하면 나 확 달려가 버린다멍!", "emotion": "angry"}
+  ]},
+  {"id": "kart.confess.1", "topic": "confess", "replies": [
+    {"text": "어어, 갑자기 왜! 귀가 뜨거워졌잖아.", "emotion": "surprised"},
+    {"text": "그, 그래? 고마워, 일단 한 바퀴 뛰고 올게멍!", "emotion": "happy"}
+  ]},
+  {"id": "kart.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋아, 오늘부터 친구! 출발!", "emotion": "happy"},
+    {"text": "친구면 번개 한 번 태워 준다멍. 특별히!", "emotion": "happy"}
+  ]},
+  {"id": "kart.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니야! 기록은 거짓말 안 해.", "emotion": "angry"},
+    {"text": "진짜야. 나 거짓말하면 귀부터 빨개져멍.", "emotion": "neutral"}
+  ]}
+]

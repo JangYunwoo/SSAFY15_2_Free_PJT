@@ -18,7 +18,7 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > input { flex: 1; min-width: 120px; }
-input, select, button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
+input, select, button, textarea { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
 button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 button.ghost { background: none; color: var(--accent); border-color: transparent; padding: 2px 6px; }
@@ -38,3 +38,52 @@ pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px
 .minus { color: var(--bad); }
 @media (max-width: 760px) { .admin { flex-direction: column; } nav { width: auto; flex-direction: row; flex-wrap: wrap; } nav a { margin-top: 0; } .split { grid-template-columns: 1fr; } }
 a.button { display: block; text-align: center; padding: 8px 10px; border-radius: 6px; background: #fc6d26; color: #fff; text-decoration: none; font-weight: 600; }
+.maint-banner { background: var(--bad); color: #fff; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.maint-banner button.ghost { color: #fff; text-decoration: underline; }
+textarea { font: inherit; resize: vertical; }
+/* 🐞 QA 보드 · 체크리스트 */
+.board { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; margin: 10px 0 16px; }
+.board-col { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 160px; display: flex; flex-direction: column; gap: 6px; }
+.board-col h3 { margin: 0 0 4px; font-size: 13px; }
+.board-col h3 small { color: var(--muted); font-weight: 400; }
+.ticket-card { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--bg); color: var(--ink); border: 1px solid var(--line); cursor: grab; }
+.ticket-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47, 111, 222, .25); }
+.ticket-card small, .ticket-meta { color: var(--muted); font-size: 12px; }
+.prio { display: inline-block; padding: 0 5px; border-radius: 4px; color: #fff; background: var(--muted); font-size: 11px; }
+.prio.P0 { background: var(--bad); } .prio.P1 { background: #e65100; } .prio.P2 { background: var(--accent); }
+.ticket-detail h2 { margin: 0; flex: 1; font-size: 17px; }
+.ticket-body { white-space: pre-wrap; max-height: none; }
+.ticket-shot { max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid var(--line); }
+.ticket-errors { font-size: 12px; }
+.note { border-radius: 8px; padding: 6px 10px; border: 1px solid var(--line); }
+.note p { margin: 2px 0 0; white-space: pre-wrap; }
+.note.internal { background: var(--warn); }
+.note.public { background: rgba(47, 111, 222, .08); }
+.qa-buttons { white-space: nowrap; }
+.qa-buttons button { margin-right: 4px; }
+tr.qa-pass td:first-child { border-left: 4px solid var(--good); }
+tr.qa-fail td:first-child { border-left: 4px solid var(--bad); }
+tr.qa-skip td:first-child { border-left: 4px solid var(--muted); }
+/* 🚨 신고함 */
+button.danger { background: var(--bad); border-color: var(--bad); }
+.report-group { gap: 4px; }
+.report-group table { margin: 4px 0 0; }
+.report-chat td { font-size: 13px; }
+.report-chat tr.target td { background: rgba(198, 40, 40, .08); }
+/* 📊 대시보드 (S11) */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 14px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }
+.tile b { font-size: 24px; }
+.tile span { color: var(--muted); font-size: 12px; }
+svg.chart { width: 100%; height: auto; color: var(--accent); background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.bars { display: flex; flex-direction: column; gap: 4px; }
+.bar-row { display: grid; grid-template-columns: 140px 1fr 80px; gap: 6px; align-items: center; font-size: 13px; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 12px; background: var(--accent); border-radius: 3px; }
+.bar-value { text-align: right; color: var(--muted); }
+/* 🗄️ DB 조회 · 🖍️ 콘텐츠 */
+.scroll-x { overflow-x: auto; }
+ul.plain { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+img.thumb { width: 100%; max-height: 160px; object-fit: contain; background: var(--bg); border-radius: 6px; }
+img.thumb.small { width: 80px; max-height: 60px; }

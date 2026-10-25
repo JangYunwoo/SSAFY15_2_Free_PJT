@@ -230,3 +230,27 @@ export function groundDetail() {
   };
   return DETAIL;
 }
+
+// 홍대 놀이터 그래피티 벽: 파스텔 바탕에 동글동글한 글자·별·하트·물방울 낙서 (씨앗마다 같은 그림)
+export function graffitiTexture(seed = 1, { w = 256, h = 96, words = ['HONGDAE', 'PLAY', '홍대'] } = {}) {
+  let sd = seed * 9301 + 49297; const r = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  const [c, ctx] = makeCanvas(w, h);
+  const BG = ['#ffd6e0', '#c8f0e0', '#d6e4ff', '#fff1b8'], INK = ['#ff5fa2', '#3fc1c9', '#8a63d2', '#ffb627', '#4caf50', '#ff7043', '#2f7fd8'];
+  ctx.fillStyle = BG[seed % BG.length]; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9; i++) { ctx.fillStyle = INK[(i + seed) % INK.length] + '55'; ctx.beginPath(); ctx.arc(r() * w, r() * h, 10 + r() * 26, 0, Math.PI * 2); ctx.fill(); } // 번진 물감 얼룩
+  for (let i = 0; i < 3; i++) {
+    const word = words[(i + seed) % words.length], x = 12 + r() * (w * 0.45), y = 28 + i * 26 + r() * 6, size = 20 + r() * 10;
+    ctx.save(); ctx.translate(x, y); ctx.rotate((r() - 0.5) * 0.35);
+    ctx.font = `bold ${size}px ${FONT}`; ctx.lineJoin = 'round';
+    ctx.lineWidth = 6; ctx.strokeStyle = '#2b2233'; ctx.strokeText(word, 0, 0);
+    ctx.fillStyle = INK[(i * 3 + seed) % INK.length]; ctx.fillText(word, 0, 0);
+    ctx.restore();
+  }
+  for (let i = 0; i < 6; i++) { // 별·하트 낙서
+    const x = r() * w, y = r() * h, s = 5 + r() * 7; ctx.fillStyle = INK[(i + 2) % INK.length]; ctx.strokeStyle = '#2b2233'; ctx.lineWidth = 2; ctx.beginPath();
+    if (i % 2) { for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 - Math.PI / 2, rr = k % 2 ? s * 0.45 : s; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } }
+    else { ctx.moveTo(x, y + s * 0.8); ctx.bezierCurveTo(x - s * 1.4, y - s * 0.2, x - s * 0.4, y - s * 1.2, x, y - s * 0.3); ctx.bezierCurveTo(x + s * 0.4, y - s * 1.2, x + s * 1.4, y - s * 0.2, x, y + s * 0.8); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  return canvasTexture(c);
+}

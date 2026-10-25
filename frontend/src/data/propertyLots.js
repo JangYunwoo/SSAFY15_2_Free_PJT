@@ -15,11 +15,13 @@ export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
 });
 
 export const PROPERTY_LOTS = Object.freeze([
-  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 18, z: -6.75, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -1, z: -57, rotY: 0 }),
-  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 2.5, z: -37.25, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: 6.25, z: -58.25, rotY: 0 }),
-  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 하늘아파트 301호', propertyClass: 'APARTMENT', x: 19.25, z: -13.5, rotY: 0 }),
+  // 101·301: 광화문광장 동쪽을 비우려고 경복궁 북쪽 102·202호 뒤 잔디로 (정면은 북쪽 빈 잔디) · 북쪽엔 문 앞 찻길 자리가 없어 걸어서 들어감 (walkIn · 택시는 문 앞으로 순간 이동)
+  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: -5, z: -62.75, rotY: Math.PI, walkIn: true }),
+  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -18, z: -42, rotY: 0 }), // 내부순환로를 2차선으로 줄이며 북악 팔각정 북쪽 자리에선 입구가 차도에 안 닿아 통일로 쪽으로 (팔각정 언덕과 떨어지게)
+  // 201 (정비소): 종로 큰길가에서 강동구 동쪽 빈 땅으로 (암사동 유적 남동쪽 · 정면은 서쪽 동네 길 · 이름·필지 코드는 그대로, 서버 district 는 마이그레이션으로 강동구)
+  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 154, z: 44.5, rotY: -Math.PI / 2, gu: '강동구' }),
+  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: 6.25, z: -57.25, rotY: 0 }), // 내부순환로를 2차선으로 줄이며 입구가 차도 칸에 닿게 한 칸 남쪽으로
+  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 하늘아파트 301호', propertyClass: 'APARTMENT', x: 3, z: -64.5, rotY: Math.PI, walkIn: true }),
 ]);
 
 export const PROPERTY_LOT_BY_CODE = new Map(PROPERTY_LOTS.map((lot) => [lot.parcelCode, lot]));
@@ -43,6 +45,15 @@ export function propertyLotDoor(lot, gap = 0.9) {
   const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass];
   return propertyLotPoint(lot, 0, layout.depth * PROPERTY_SCALE / 2 + gap);
 }
+
+// 길가 장식(가로등·나무·꽃·벤치·화분)을 비워 둘 자리: 필지 바닥 + 0.3 · 정면에서 출입구까지 앞마당 (폭 2.4)
+//  (주거 건물은 residences.js clearOfResidences — 필지를 옮기면 그 자리 장식이 건물 안에 박히지 않게)
+const rectOf = (pts) => ({ x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) });
+export const PROPERTY_CLEAR = Object.freeze(PROPERTY_LOTS.flatMap((lot) => {
+  const b = propertyLotBounds(lot), d = PROPERTY_CLASS_LAYOUTS[lot.propertyClass].depth * PROPERTY_SCALE / 2;
+  return [{ x0: b.x0 - 0.3, x1: b.x1 + 0.3, z0: b.z0 - 0.3, z1: b.z1 + 0.3 }, rectOf([propertyLotPoint(lot, -1.2, d), propertyLotPoint(lot, 1.2, d), propertyLotPoint(lot, 1.2, d + 1.2), propertyLotPoint(lot, -1.2, d + 1.2)])];
+}));
+export const clearOfLots = (x, z, pad = 0) => !PROPERTY_CLEAR.some((r) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad);
 
 export function mapParcelsToLots(parcels, warn = console.warn) {
   const mapped = [];

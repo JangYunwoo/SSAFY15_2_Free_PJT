@@ -8,6 +8,7 @@
 import { segDist } from './roadData.js';
 import { NX, NZ, HX, HZ, T, EX, ZN, WK } from './mapConst.js';
 import { RESIDENCES, residenceDoor } from '../data/residences.js';
+import { FIXED_ROADS } from '../data/roadCuts.js';
 
 export const TERMINUS_R = 3;       // 출입구·역 출구에서 이 안의 끝은 의도된 종점
 export const HAIRPIN_DEG = 120;
@@ -43,7 +44,7 @@ const inwardDir = (pts, first) => { const a = first ? pts[0] : pts.at(-1), b = f
 
 // 의도된 종점 자리: 랜드마크 출입구 · 역 출구
 // 의도된 종점: 랜드마크 출입구 · 역 출구 · 주거 건물 출입구 (src/data/residences.js)
-export const terminiOf = (map) => [...(map.doors || []).map((d) => [d.x, d.z]), ...(map.transport?.stationAnchors || []).map((s) => [s.exitX, s.exitZ]), ...RESIDENCES.map((b) => { const p = residenceDoor(b); return [p.x, p.z]; })];
+export const terminiOf = (map) => [...(map.doors || []).map((d) => [d.x, d.z]), ...(map.transport?.stationAnchors || []).map((s) => [s.exitX, s.exitZ]), ...RESIDENCES.map((b) => { const p = residenceDoor(b); return [p.x, p.z]; }), ...FIXED_ROADS.map((r) => r.points.at(-1))]; // 직접 놓는 길 끝 (강변도로에 이어 붙기 전)
 
 export function deadEnds(map, roads, termini = terminiOf(map)) {
   const out = [];
@@ -206,6 +207,7 @@ export function bridgeSideJoins(roads, side = 2.5, join = 6) {
     for (const r of roads) {
       if (r === br || r.kind === 'bridge') continue;
       for (const p of [r.points[0], r.points.at(-1)]) {
+        if (r.kind === 'connector' && p === r.points.at(-1)) continue; // 연결로 끝 = 출입구·역 자리 (다리에 붙는 끝이 아님 · 천호대교 남단 옆 암사 출입구)
         const dE = Math.min(Math.hypot(p[0] - a[0], p[1] - a[1]), Math.hypot(p[0] - b[0], p[1] - b[1]));
         if (dE < 0.05 || dE > join) continue;
         if (segDist(p[0], p[1], a[0], a[1], b[0], b[1]) <= br.halfWidth + side) out.push({ road: r, p, bridge: br.name });

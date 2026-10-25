@@ -1,0 +1,33 @@
+[
+  {"id": "flight.mutter.stars.1", "kind": "mutter", "topic": "mutter.stars", "replies": [
+    {"text": "북극성 고도 그대로. 내일도 맑겠습니다.", "emotion": "neutral"},
+    {"text": "저 너머엔 뭐가 있을까.", "emotion": "neutral"},
+    {"text": "바람 서풍, 초속 삼 미터. 적어 둡시다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음… 연료 확인 완료…", "emotion": "neutral"},
+    {"text": "…착륙, 이상입니다…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.mutter.prep.1", "kind": "mutter", "topic": "mutter.prep", "replies": [
+    {"text": "바퀴 확인, 날개 확인. 다음은 연료.", "emotion": "neutral"},
+    {"text": "구름이 낮습니다. 출발을 십 분 늦추는 게 좋겠습니다.", "emotion": "neutral"},
+    {"text": "점검 목록 열두 개, 모두 끝났습니다. 이상입니다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "flight.mutter.flight.1", "kind": "mutter", "topic": "mutter.flight", "replies": [
+    {"text": "다음 손님은 두 시 반 비행입니다.", "emotion": "neutral"},
+    {"text": "구름 흐름이 빨라졌습니다. 오후엔 바람이 돕니다.", "emotion": "neutral"},
+    {"text": "새 떼, 동쪽으로 이동 중.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.mutter.log.1", "kind": "mutter", "topic": "mutter.log", "replies": [
+    {"text": "착륙 오후 세 시 십이 분, 지연 없음. 이상입니다.", "emotion": "neutral"},
+    {"text": "오늘 기록, 열두 해 치 중 하루. 빠짐없이.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕하십니까.", "emotion": "neutral"},
+    {"text": "조심히 가십시오.", "emotion": "neutral"},
+    {"text": "밤길엔 불빛을 따라가십시오.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "근무 중입니다. 이따 봅시다.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name} 씨, 오늘 바람 좋습니다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 다섯 시 이후에 시간 됩니다.", "emotion": "neutral", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

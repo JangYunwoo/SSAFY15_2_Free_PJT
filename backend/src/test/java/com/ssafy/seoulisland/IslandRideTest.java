@@ -66,6 +66,7 @@ class IslandRideTest {
     void closeAll() throws Exception {
         for (Client c : clients) {
             if (c.session.isOpen()) {
+                c.session.sendMessage(new org.springframework.web.socket.TextMessage("{\"t\":\"bye\"}")); // 직접 나감: 퇴장 유예 없이
                 c.session.close();
             }
         }

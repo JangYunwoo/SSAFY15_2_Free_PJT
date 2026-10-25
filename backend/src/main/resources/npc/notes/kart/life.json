@@ -1,0 +1,45 @@
+[
+  {"id": "kart.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "쿨, 마지막 코너… 안쪽으로…", "emotion": "neutral"},
+    {"text": "음냐… 목욕은 싫어멍…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "kart.mutter.lazy.1", "kind": "mutter", "topic": "mutter.lazy", "replies": [
+    {"text": "하암, 오 분만 더… 아니 일어나자!", "emotion": "neutral"},
+    {"text": "우유 한 모금이면 시동 걸린다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "kart.mutter.course.1", "kind": "mutter", "topic": "mutter.course", "replies": [
+    {"text": "라바콘 하나, 둘… 좀 삐뚤어도 괜찮겠지?", "emotion": "neutral"},
+    {"text": "이번 코너는 좀 더 좁혀 볼까.", "emotion": "happy"},
+    {"text": "번개야, 오늘은 망가지지 마라. 공장장님 무섭다.", "emotion": "scared"}
+  ], "polish": "allow"},
+  {"id": "kart.mutter.host.1", "kind": "mutter", "topic": "mutter.host", "replies": [
+    {"text": "어서 오세요, 아니 어서 와! 레이싱 센터다멍!", "emotion": "happy"},
+    {"text": "오늘 기록판 일등이 누구더라… 또 나네.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "kart.mutter.snack.1", "kind": "mutter", "topic": "mutter.snack", "replies": [
+    {"text": "소시지 빵은 세 입이면 끝이지.", "emotion": "happy"},
+    {"text": "빨리 먹고 빨리 달리자.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "kart.mutter.dash.1", "kind": "mutter", "topic": "mutter.dash", "replies": [
+    {"text": "헥헥, 한 바퀴 더!", "emotion": "happy"},
+    {"text": "바람 좋다! 오늘 기록 나온다멍.", "emotion": "happy"},
+    {"text": "두식이 지금 계단 오르고 있겠지? 나도 질 수 없어.", "emotion": "angry"}
+  ], "polish": "allow"},
+  {"id": "kart.mutter.garage.1", "kind": "mutter", "topic": "mutter.garage", "replies": [
+    {"text": "반짝반짝. 이제 좀 빨라 보이네.", "emotion": "happy"},
+    {"text": "바퀴 바람이 또 빠졌네. 내가 너무 밟았나멍.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "kart.mutter.stars.1", "kind": "mutter", "topic": "mutter.stars", "replies": [
+    {"text": "별똥별도 저렇게 빠른데. 나도 언젠가.", "emotion": "happy"},
+    {"text": "다음 코스는 저 별자리 모양으로 꺾어 볼까멍.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "kart.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕! 쌩!", "emotion": "happy"},
+    {"text": "어, 왔어? 나중에 한 판 하자!", "emotion": "happy"},
+    {"text": "밤길 조심해! 나처럼 뛰지 말고.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "지금 손님 안내 중! 이따 봐.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}! 같이 뛸래?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 오늘 기록 깼다멍!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 출발선 비워 놨어!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

@@ -1,0 +1,58 @@
+[
+  {"id": "fish.about_rangi.1", "reveals": ["fish.with.rangi"], "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 김싸피? 물 무서워하는 녀석이야, 물 얘기만 하면 얼굴이 하얘져.", "emotion": "happy"},
+    {"text": "착한 녀석이야. 그래서 물가엔 오지 말라고 놀리는 거지.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.about_catchball.1", "reveals": ["fish.with.catchball"], "kind": "reply", "topic": "about_catchball", "says": ["피융 알아?"], "keys": ["피융", "고척", "사슴"], "polish": "allow", "replies": [
+    {"text": "피융은 가끔 와서 옆에 앉아. 둘 다 말이 없어, 그게 좋아.", "emotion": "happy"},
+    {"text": "공이 왜 튀는지 묻길래 물결 얘기 해 줬어. 한참 듣더라첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.about_kart.1", "reveals": ["fish.with.kart"], "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?"], "keys": ["부릉", "카트", "도봉"], "polish": "allow", "replies": [
+    {"text": "부릉은 시끄러워. 멀리서 보이면 나는 오두막 들어가.", "emotion": "angry"},
+    {"text": "나쁜 녀석은 아닌데, 그 소리에 물고기가 다 도망가첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.about_stairs.1", "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
+    {"text": "두식? 저녁마다 뛰다가 여기 들러, 시끄러운데 착한 다람쥐야.", "emotion": "neutral"},
+    {"text": "맨날 기록 자랑해. 무릎 아끼라고 해도 안 들어.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.about_bug.1", "kind": "reply", "topic": "about_bug", "polish": "allow", "replies": [
+    {"text": "노들섬 텃밭 양? 바로 옆 이웃이지, 노을 볼 때 가끔 보여.", "emotion": "neutral"},
+    {"text": "얼굴만 알아. 조용해서 좋은 이웃이야첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "polish": "allow", "replies": [
+    {"text": "광화문 복덕방 사장? 이름은 들어 봤어, 김싸피가 엄마처럼 따른다던데.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.famous.1", "topic": "famous", "replies": [
+    {"text": "노량진 강가. 새벽 물안개 보러 와 봐.", "emotion": "neutral"},
+    {"text": "수산시장. 아침에 가면 다 싱싱해첨벙.", "emotion": "happy"},
+    {"text": "노들섬 노을. 여기서 보면 잘 보여.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.noryangjin.1", "kind": "reply", "topic": "noryangjin", "says": ["노량진 어때?", "수산시장 가 봤어?"], "keys": ["노량진", "수산시장", "시장", "낚시터"], "polish": "allow", "replies": [
+    {"text": "시장은 시끄러워도 생선은 좋아. 국수도 있고.", "emotion": "neutral"},
+    {"text": "강가 낚시터는 조용해. 새벽에 와.", "emotion": "happy"}
+  ]},
+  {"id": "fish.bell.1", "topic": "bell", "replies": [
+    {"text": "낚시 손님 받고 조금씩. 많이 필요 없어.", "emotion": "neutral"},
+    {"text": "잡은 거 시장에 넘기면 몇 벨 돼. 큰돈은 관리소 일이야첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.lights.1", "topic": "lights", "replies": [
+    {"text": "밤엔 다리 불빛이 강에 비쳐. 그거 보면 하루가 끝나.", "emotion": "happy"},
+    {"text": "불빛은 강물에 비친 게 더 예뻐첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.train.1", "topic": "train", "replies": [
+    {"text": "순환열차? 몇 번 탔어, 창밖으로 강 보이는 칸이 좋아.", "emotion": "neutral"},
+    {"text": "잘 안 타. 걸어서 갈 데만 가.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 내 거였지. 열다섯 해 챔피언이야.", "emotion": "happy"},
+    {"text": "무릎 때문에 이젠 안 타. 친한 사이면 한 번쯤은 같이 타 줄게첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.animal.1", "topic": "animal", "replies": [
+    {"text": "물고기. 그리고 강가 오리들.", "emotion": "happy"},
+    {"text": "조용한 애들은 다 좋아. 시끄러운 강아지는 좀첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? …잡은 거 들고 찍을 때만.", "emotion": "neutral"},
+    {"text": "찍어. 대신 조용히, 셔터 소리에 물고기 놀라.", "emotion": "neutral"}
+  ]}
+]

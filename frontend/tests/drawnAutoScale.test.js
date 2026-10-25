@@ -7,6 +7,7 @@ import { chassisFor, COLLIDER_WIDTH, MAX_TOP, mountBody } from '../src/vehicle/d
 import { fromMeshDoc, toMeshDoc } from '../src/vehicle/drawing3d/meshDoc.js';
 
 // 그림 탈것 자동 확대: 높이 상한에 막혀 짧아진 몸통(공·피카츄)만 앞뒤·두께로 늘리고, 자동차는 그대로
+// (1판 압출 몸통 = 저장된 v1 문서가 계속 쓰는 길. 새 그림은 2판 부풀리기라 v1 문서로 바꿔 압출로 다시 만든다)
 function canvas(w, h) {
   const data = new Uint8ClampedArray(w * h * 4).fill(255);
   const img = { width: w, height: h, data };
@@ -15,7 +16,8 @@ function canvas(w, h) {
 }
 const YELLOW = [250, 210, 60, 255];
 const inE = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
-const draw = (w, h, ...shapes) => { const img = canvas(w, h); for (const s of shapes) img.fill(s, YELLOW); return generateVehicle(img); };
+const asV1 = ({ view, kind, puff, chassisClass, ...doc }) => ({ ...doc, version: 1 });
+const draw = async (w, h, ...shapes) => { const img = canvas(w, h); for (const s of shapes) img.fill(s, YELLOW); return fromMeshDoc(asV1(toMeshDoc(await generateVehicle(img)))); };
 const box = (o) => new THREE.Box3().setFromObject(o);
 const legacy = (aspect) => bodySize(aspect).length;   // 자동 확대 전 길이
 

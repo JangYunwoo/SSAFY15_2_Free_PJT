@@ -1,0 +1,81 @@
+[
+  {"id": "rangi.like.1", "reveals": ["rangi.like"], "kind": "reply", "topic": "like", "says": ["제일 좋아하는 게 뭐야?", "뭐 좋아해?"], "keys": ["좋아하는게", "좋아하는거", "뭘좋아", "뭐좋아", "취미"], "replies": [
+    {"text": "저녁에 광장 불이 하나둘 켜지는 거. 그거 보면 오늘도 무사히 지나갔구나 싶어.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.dislike.1", "kind": "reply", "topic": "dislike", "says": ["싫어하는 거 있어?"], "keys": ["싫어하는", "싫은거", "싫은게"], "replies": [
+    {"text": "천둥소리랑 깊은 물. 둘 다 생각만 해도 등이 오싹해.", "emotion": "scared"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.age.1", "reveals": ["rangi.age"], "kind": "reply", "topic": "age", "says": ["너 나이가 몇이야?", "몇 살이야?"], "keys": ["나이", "몇살", "살이야", "몇년생"], "replies": [
+    {"text": "스무 살쯤? 생일을 몰라서 광장 사람들이 대충 정해 줬어.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.family.1", "reveals": ["rangi.family"], "kind": "reply", "topic": "family", "says": ["부모님은 계셔?", "가족 있어?"], "keys": ["부모", "엄마", "아빠", "가족", "형제"], "replies": [
+    {"text": "진짜 부모님은 몰라. 대신 나를 키워 준 광장 사람들이랑 몽실 사장이 내 가족이야.", "emotion": "sad"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.looks.1", "kind": "reply", "topic": "looks", "says": ["인상이 좀 무섭다"], "keys": ["인상", "무섭게생", "무서워보"], "replies": [
+    {"text": "다들 처음엔 그러더라. 얘기해 보면 하나도 안 무섭다고들 해.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.friend.1", "kind": "reply", "topic": "friend", "says": ["친구는 있어?", "친구 있어?"], "keys": ["친구있", "친구는", "친구많"], "replies": [
+    {"text": "광장을 오가는 사람들이 다 친구지. 너도 이제 그중 하나고.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.dream.1", "reveals": ["rangi.dream"], "kind": "reply", "topic": "dream", "says": ["꿈이 뭐야?"], "keys": ["꿈이", "꿈은", "되고싶"], "replies": [
+    {"text": "섬 사람들한테 진짜 광장 지킴이로 인정받는 거. 아직 갈 길이 멀지만.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.origin.1", "reveals": ["rangi.origin"], "kind": "reply", "topic": "origin", "says": ["너는 원래 어디 출신이야?", "어디 출신이야?"], "keys": ["출신", "어디서왔", "고향", "태어났"], "replies": [
+    {"text": "나도 잘 몰라. 아주 어릴 때 경복궁 담장 아래서 발견됐대.", "emotion": "sad"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.job.1", "reveals": ["rangi.job"], "kind": "reply", "topic": "job", "says": ["너는 일 안 해?", "무슨 일 해?"], "keys": ["일안해", "무슨일해", "직업", "뭐하는사람", "일은"], "replies": [
+    {"text": "이게 내 일이야. 광장 돌면서 별일 없나 살피는 거.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.sleep_where.1", "kind": "reply", "topic": "sleep_where", "says": ["넌 밤에 어디서 자?"], "keys": ["어디서자", "잠은", "잘곳", "잠자리", "밤에어디"], "replies": [
+    {"text": "담장 밑에 바람 안 드는 자리가 있어. 거기가 내 잠자리야.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.looks.2", "kind": "reply", "topic": "looks", "says": ["얼굴이 진짜 험악하게 생겼네"], "keys": ["험악", "얼굴이", "무섭게"], "replies": [
+    {"text": "자주 듣는 말이야. 그래도 속은 순한 편이니까 너무 겁먹지 마.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.love.1", "kind": "reply", "topic": "love", "says": ["애인은 있어?", "여자친구 있어?"], "keys": ["애인", "여자친구", "여친", "남친", "남자친구", "연애"], "replies": [
+    {"text": "애인? 광장 지키느라 그런 생각 할 틈도 없었어.", "emotion": "surprised"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.childhood.1", "kind": "reply", "topic": "childhood", "says": ["어릴 때 기억나?"], "keys": ["어릴때", "어렸을", "꼬마때", "어린시절"], "replies": [
+    {"text": "흐릿해. 광장 아주머니들이 번갈아 가며 밥 먹여 준 것만 또렷해.", "emotion": "sad"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.secret.1", "kind": "reply", "topic": "secret", "says": ["비밀 하나 알려 줘", "비밀 알려 줘"], "keys": ["비밀"], "replies": [
+    {"text": "비밀? …사실 나 아직도 천둥 치면 몽실 사장네로 도망가.", "emotion": "surprised"},
+    {"text": "사실 내가 발견된 경복궁 담장 밑에 내 이름을 새겨 둔 돌이 있어. 너한테만 말하는 거야.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.dream.2", "reveals": ["rangi.dream"], "kind": "reply", "topic": "dream", "says": ["나중에 뭐 하고 싶어?"], "keys": ["나중에뭐", "하고싶어", "앞으로"], "replies": [
+    {"text": "지금처럼 광장 지키고 싶어. 대신 다들 나를 믿고 맡길 만큼 든든해지고 싶어.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.why_guard.1", "kind": "reply", "topic": "why_guard", "says": ["너는 왜 광장을 지켜?"], "keys": ["왜지켜", "지킴이", "왜광장"], "replies": [
+    {"text": "광장 사람들이 나를 키워 줬으니까. 그 은혜를 갚는 거야.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.gift.1", "kind": "reply", "topic": "gift", "says": ["선물 받고 싶은 거 있어?"], "keys": ["선물"], "replies": [
+    {"text": "받아 본 적이 별로 없어서 잘 모르겠네. 따뜻한 목도리면 좋겠다.", "emotion": "surprised"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.strong.1", "kind": "reply", "topic": "strong", "says": ["너 강해?"], "keys": ["강해", "힘세", "싸움", "싸워"], "replies": [
+    {"text": "힘은 세. 근데 싸우는 건 싫어해서 웬만하면 말로 풀어.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.name.1", "reveals": ["rangi.name"], "kind": "reply", "topic": "name", "says": ["이름이 뭐야?", "너 누구야?"], "keys": ["이름이뭐", "이름뭐", "누구야", "너누구", "이름은"], "replies": [
+    {"text": "김싸피. 이 광장 지킴이야.", "emotion": "neutral"},
+    {"text": "김싸피야. 광장 사람들은 그냥 싸피라고 불러.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.home.1", "reveals": ["rangi.home"], "kind": "reply", "topic": "home", "says": ["집이 어디야?", "어디 살아?"], "keys": ["집이어디", "어디살", "사는곳", "어디서살", "집은"], "replies": [
+    {"text": "여기 광화문광장이 내 집이야. 밤엔 담장 밑에서 자.", "emotion": "neutral"},
+    {"text": "집이라고 할 건 없고, 이 광장 전체가 내 집이지.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.fear.1", "reveals": ["rangi.fear"], "kind": "reply", "topic": "fear", "says": ["무서운 거 있어?", "뭐가 제일 무서워?"], "keys": ["무서운거", "무서워하는", "뭐가무서", "겁나는"], "replies": [
+    {"text": "천둥. 덩치는 이래도 천둥 치면 몽실 사장네로 뛰어가.", "emotion": "scared"},
+    {"text": "깊은 물. 그래서 수영을 못 해, 비밀이야.", "emotion": "scared"}
+  ], "polish": "allow"},
+  {"id": "rangi.worry.1", "kind": "reply", "topic": "worry", "says": ["고민 있어?", "요즘 걱정 있어?"], "keys": ["고민있", "걱정있", "걱정돼", "걱정거리", "요즘고민"], "replies": [
+    {"text": "가끔 내가 어디서 왔는지 궁금해서 밤에 잠이 안 와.", "emotion": "sad"},
+    {"text": "광장 사람들한테 진짜 지킴이로 인정받을 수 있을까, 그게 걱정이야.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "rangi.thunder.1", "kind": "reply", "topic": "thunder", "says": ["천둥 무서워?"], "keys": ["천둥", "번개"], "replies": [
+    {"text": "응… 천둥 치면 몽실 사장네 가게로 숨어, 비밀이야.", "emotion": "scared"},
+    {"text": "번개는 괜찮은데 그 우르릉 소리가 싫어.", "emotion": "scared"}
+  ], "polish": "allow"},
+  {"id": "rangi.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "replies": [
+    {"text": "광장엔 늘 누가 있어서 괜찮아. 가끔 밤에만 좀 그래.", "emotion": "sad"},
+    {"text": "몽실 사장이랑 광장 사람들이 있잖아. 그리고 지금은 너도 있고.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

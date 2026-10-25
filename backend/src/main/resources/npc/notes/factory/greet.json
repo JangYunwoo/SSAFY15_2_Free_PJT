@@ -1,0 +1,44 @@
+[
+  {"id": "factory.greet.1", "topic": "greet", "replies": [
+    {"text": "그래. 왔나.", "emotion": "neutral"},
+    {"text": "어, 왔군. 안전모 없으면 안쪽엔 들어오지 마라.", "emotion": "neutral"},
+    {"text": "왔나. 오늘 벨트는 순조롭다곰.", "emotion": "happy"},
+    {"text": "일찍 왔군. 여섯 시 출근 전이다.", "emotion": "neutral", "when": {"slot": ["ready"]}},
+    {"text": "점심시간이다. 열두 시 정각부터 한 시까지다.", "emotion": "neutral", "when": {"slot": ["lunch"]}},
+    {"text": "으음, 자다 깼다. 무슨 일이냐.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보는군. 가산 로봇 공장장 철이다곰.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name}, 또 왔군. 시간 잘 지켰다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 왔나. 의자 하나 내주마.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}. 오늘 올 줄 알았다, 네 몫 보리차도 있다.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔나. 지난번 그 일, 순서대로 풀렸나?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "왔나. 생일은 잘 보냈나.", "emotion": "neutral", "when": {"memo": ["birthday"]}},
+    {"text": "왔나. 시험 결과는 나왔나.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "왔나. 면접은 시간 맞춰 갔나.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 괜찮아졌나. 무리하지 마라곰.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "왔나. 이사는 순서대로 끝냈나.", "emotion": "neutral", "when": {"memo": ["moving"]}},
+    {"text": "왔나. 지난번 좋은 일, 잘했다곰.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "factory.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이다. 잘 지냈나.", "emotion": "happy"},
+    {"text": "어, 오랜만이군. 그사이 로봇을 이백 대 더 만들었다곰.", "emotion": "neutral"},
+    {"text": "오랜만이다. 지난번 얘기, 정리됐나?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}. 안 보여서 출석부에 물음표를 쳐 뒀다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "factory.bye.1", "topic": "bye", "replies": [
+    {"text": "그래. 조심히 가라.", "emotion": "neutral"},
+    {"text": "가 봐라. 다음엔 쉬는 날 오후에 와라.", "emotion": "neutral"},
+    {"text": "그래. 길 건널 땐 신호 보고.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자라. 난 자정에 눕고 다섯 시에 일어난다.", "emotion": "neutral"},
+    {"text": "그래, 푹 자라. 잠도 일정해야 몸이 안 고장 난다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "새로 왔군. 가산 공장에 와 봐라, 일손은 늘 모자라다.", "emotion": "neutral"},
+    {"text": "어서 와라. 섬도 공장처럼 순서만 알면 쉽다.", "emotion": "happy"}
+  ]},
+  {"id": "factory.call_me.1", "kind": "reply", "topic": "call_me", "says": ["철이야", "공장장님"], "keys": ["철이야", "공장장님", "철이씨", "철이공장장"], "replies": [
+    {"text": "그래. 무슨 일이냐.", "emotion": "neutral"},
+    {"text": "불렀나. 용건은 한 가지씩 말해라곰.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

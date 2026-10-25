@@ -1,0 +1,26 @@
+{
+  "_doc": "레이싱 리그 스탯 200 (docs/designs/racing-league.md 4-2장). 스탯 5개, 한 스탯 min~max, 합계 total. 배율 m = 1 + (스탯 - base) × slope × weight (weight 는 밸런스 검증으로 맞춘 스탯별 세기, 1 이하 → 끝까지 올려도 ±8% 안). physics = 배율이 바꾸는 물리 값 (frontend/src/racing/vehicle/catalog/build.ts buildPhysics). recommend = 그린 차 옆모습 → 추천 분배 규칙 (조건에 맞으면 base 40 에 delta 를 더하고 합계 200 으로 맞춤). 서버(4a racing_car_builds)도 이 파일을 읽는다.",
+  "total": 200,
+  "min": 20,
+  "max": 60,
+  "base": 40,
+  "slope": 0.004,
+  "stats": [
+    { "id": "topSpeed", "name": "최고속도", "weight": 0.6, "physics": "항력 ÷ m³ (최고속도 × m) · 속도 제한 × m" },
+    { "id": "acceleration", "name": "가속", "weight": 1, "physics": "출발 힘(engineForce) × m · 출력 × m^0.5 · 구동 견인(traction) × m" },
+    { "id": "cornering", "name": "코너링", "weight": 0.6, "physics": "타이어 마찰(mu) × m · 다운포스 × m" },
+    { "id": "braking", "name": "제동", "weight": 1, "physics": "제동력(brakeForce) × m · 제동 그립(braking) × m" },
+    { "id": "control", "name": "제어", "weight": 1, "physics": "무게중심 높이 ÷ m · 안티롤 × m · 조향 반응(steerRate) × m · 기계 그립 × m^0.5" }
+  ],
+  "_tierWeightsDoc": "티어별 세기 덮어쓰기 (밸런스 검증 결과). 실버 카트는 랩 대부분을 90 km/h 제한에 붙어 달려서 최고속도 몰빵이 그대로 랩타임이 됨 → 최고속도 세기를 줄임. 다이아 F1 은 다운포스가 커서 코너링 몰빵이 실버스톤에서 2.3% 빨라 → 코너링 세기를 줄임. 골드 세단도 3b 서울 '여의도 한 바퀴'(완만한 6.9 km, 180 km/h 제한에 오래 붙음)에서 최고속도+가속이 2.14% 빨라 → 최고속도 세기 0.6 → 0.3.",
+  "tierWeights": { "silver": { "topSpeed": 0.15 }, "gold": { "topSpeed": 0.3 }, "diamond": { "cornering": 0.35 } },
+  "_recommendDoc": "shape: lengthToHeight = 옆모습 길이 ÷ 높이, fill = 몸통 면적 ÷ 바운딩 상자 (통통하면 큼 — 옆모습만 있어 폭 대신 씀), rearBias = 몸통 무게중심이 뒤로 치우친 정도 (-0.5..0.5, +면 뒤). 규칙은 위에서부터 모두 적용(겹치면 더함).",
+  "recommend": [
+    { "when": { "shape": "lengthToHeight", "atLeast": 2.6 }, "delta": { "topSpeed": 10, "acceleration": -4, "control": -6 }, "why": "길고 낮음 → 최고속도" },
+    { "when": { "shape": "lengthToHeight", "atMost": 1.6 }, "delta": { "acceleration": 8, "cornering": 6, "topSpeed": -10, "control": -4 }, "why": "짧고 높음 → 가속 · 코너링" },
+    { "when": { "shape": "fill", "atLeast": 0.72 }, "delta": { "control": 8, "braking": 4, "topSpeed": -6, "cornering": -6 }, "why": "통통함 → 제어 · 제동" },
+    { "when": { "shape": "fill", "atMost": 0.5 }, "delta": { "cornering": 6, "acceleration": 4, "control": -10 }, "why": "날렵함 → 코너링 · 가속" },
+    { "when": { "shape": "rearBias", "atLeast": 0.06 }, "delta": { "acceleration": 4, "braking": -4 }, "why": "뒤가 무거움 → 가속" },
+    { "when": { "shape": "rearBias", "atMost": -0.06 }, "delta": { "braking": 4, "acceleration": -4 }, "why": "앞이 무거움 → 제동" }
+  ]
+}

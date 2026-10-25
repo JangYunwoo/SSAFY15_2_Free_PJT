@@ -1,0 +1,24 @@
+[
+  {"id": "mongsil.praise.1", "kind": "reply", "topic": "praise", "says": ["사장님 최고예요", "멋져요"], "keys": ["최고", "멋있", "멋지", "멋져", "대단", "친절", "짱", "예쁘", "귀엽"], "replies": [
+    {"text": "어머, 손님도 참. 칭찬은 장부에 안 적어도 오래 기억할게요.", "emotion": "happy"},
+    {"text": "좋지요~ 그런 말 들으면 무릎도 덜 아파요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.thanks.1", "kind": "reply", "topic": "thanks", "says": ["고마워요", "감사합니다"], "keys": ["고마", "고맙", "감사", "덕분", "도움"], "replies": [
+    {"text": "별말씀을요. 좋은 집 구하시면 그걸로 충분해요.", "emotion": "happy"},
+    {"text": "고맙긴요, 제 일인걸요. 또 물어보세요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.sorry.1", "kind": "reply", "topic": "sorry", "says": ["미안해요", "죄송해요"], "keys": ["미안", "죄송", "잘못했", "사과"], "replies": [
+    {"text": "괜찮아요, 손님. 삼십 년 장사하면 그런 일은 금방 잊어요.", "emotion": "neutral"},
+    {"text": "사과해 주시니 됐어요. 자, 다시 얘기해 봐요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.insult.1", "kind": "reply", "topic": "insult", "says": ["바보", "ㅋㅋ 바보"], "keys": ["바보", "멍청", "못생", "꺼져", "한심", "닥쳐", "늙"], "replies": [
+    {"text": "손님도 참. 삼십 년 장사하면서 그보다 센 말도 들었어요.", "emotion": "neutral"},
+    {"text": "말이 좀 거치시네요. 마음 풀리면 다시 오세요.", "emotion": "angry"}
+  ], "polish": "allow"},
+  {"id": "mongsil.confess.1", "kind": "reply", "topic": "confess", "says": ["좋아해요", "좋아해", "사장님 좋아해요"], "keys": ["너좋아", "사장님좋아", "사랑해", "반했"], "replies": [
+    {"text": "어머, 이 늙은 양한테요? 마음만 고맙게 받을게요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.friend_ask.1", "kind": "reply", "topic": "friend_ask", "says": ["우리 친구 해요"], "keys": ["친구하자", "친구할래", "친구해"], "replies": [
+    {"text": "좋지요~ 단골 손님이 친구 되는 거지요.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

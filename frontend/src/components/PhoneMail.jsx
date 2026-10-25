@@ -17,6 +17,7 @@ const KINDS = {
   PROPERTY_INCOME_FULL: { icon: '🏠', tone: 'green' },
   DESIGN_REVIEWED: { icon: '🎨', tone: 'coral' },
   ADMIN_NOTICE: { icon: '📢', tone: 'sky' },
+  TICKET_REPLY: { icon: '🐞', tone: 'coral' },
 };
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
 const why = (e) => (e?.status === 401 ? '로그인하면 볼 수 있어요' : e?.message || '불러오지 못했어요');
@@ -68,6 +69,7 @@ function Mailbox({ engine }) {
     await markRead(m);
     if (m.kind === 'FRIEND_REQUEST') engine.phoneApp('friends');
     else if (m.kind === 'FRIEND_ACCEPTED' && m.data?.playerId) engine.openDm({ playerId: m.data.playerId, nickname: m.data.nickname });
+    else if (m.kind === 'TICKET_REPLY') engine.phoneApp('feedback');
     else if (COINS.includes(m.kind)) engine.fromPhone(() => engine.openBag('coins'));
   };
   const readAll = async () => {

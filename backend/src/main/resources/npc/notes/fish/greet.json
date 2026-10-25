@@ -1,0 +1,44 @@
+[
+  {"id": "fish.greet.1", "topic": "greet", "replies": [
+    {"text": "…응. 왔어?", "emotion": "neutral"},
+    {"text": "어. 조용히 앉아도 돼.", "emotion": "neutral"},
+    {"text": "왔네. 오늘 물때 괜찮아.", "emotion": "happy"},
+    {"text": "쉿, 새벽 물안개야. 작게 말해첨벙.", "emotion": "neutral", "when": {"slot": ["dawn"]}},
+    {"text": "음, 낮잠 자던 중이야. 무슨 일이야.", "emotion": "neutral", "when": {"slot": ["nap"]}},
+    {"text": "으음, 자다 깼잖아. 왜.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보네. 난 첨벙이야, 여기 낚시터 지켜.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name}, 또 왔네첨벙.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 왔어? 옆에 앉아, 오늘은 입질이 좋아.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}. 기다렸어, 너 몫 낚싯대도 꺼내 놨다.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어. 지난번 그 얘기, 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "왔어. 생일은 잘 넘겼나.", "emotion": "neutral", "when": {"memo": ["birthday"]}},
+    {"text": "왔어. 시험은 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "왔네. 면접은 잘 봤냐첨벙.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "왔어. 몸은 좀 괜찮냐.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "왔어. 이사는 끝났냐첨벙.", "emotion": "neutral", "when": {"memo": ["moving"]}},
+    {"text": "왔네. 지난번 그 좋은 일, 아직 생각나첨벙.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "fish.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이네. 잘 지냈어?", "emotion": "happy"},
+    {"text": "어, 오랜만. 그사이 물이 좀 불었어첨벙.", "emotion": "neutral"},
+    {"text": "오랜만. 지난번 얘기, 잘 풀렸어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}. 안 보여서 좀 궁금했다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "fish.bye.1", "topic": "bye", "replies": [
+    {"text": "그래. 조심히 가.", "emotion": "neutral"},
+    {"text": "가 봐. 또 와첨벙.", "emotion": "neutral"},
+    {"text": "응. 다음엔 새벽에 와, 그때가 제일 잘 잡혀.", "emotion": "happy"}
+  ]},
+  {"id": "fish.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자. 난 새벽 네 시면 일어나.", "emotion": "neutral"},
+    {"text": "그래, 푹 자. 강물 소리 들으면 잠 잘 와.", "emotion": "happy"}
+  ]},
+  {"id": "fish.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "새로 왔구나. 노량진 강가 한번 와 봐, 조용해.", "emotion": "neutral"},
+    {"text": "어서 와. 낚시 하고 싶으면 내가 줄 묶는 법 알려 줄게첨벙.", "emotion": "happy"}
+  ]},
+  {"id": "fish.call_me.1", "kind": "reply", "topic": "call_me", "says": ["첨벙아", "첨벙 아저씨"], "keys": ["첨벙아", "첨벙아저씨", "첨벙씨"], "replies": [
+    {"text": "응. 왜.", "emotion": "neutral"},
+    {"text": "불렀어? 작게 불러, 물고기 놀라첨벙.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

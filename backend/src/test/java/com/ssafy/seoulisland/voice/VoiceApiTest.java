@@ -59,6 +59,7 @@ class VoiceApiTest {
     void close() throws Exception {
         for (WebSocketSession s : sockets) {
             if (s.isOpen()) {
+                s.sendMessage(new TextMessage("{\"t\":\"bye\"}")); // 직접 나감: 퇴장 유예 없이
                 s.close();
             }
         }
@@ -143,7 +144,7 @@ class VoiceApiTest {
     }
 
     @Test
-    @DisplayName("섬 profile 의 vk 는 회원의 토큰 identity 와 같고, 다시 접속해 resident id 가 바뀌어도 그대로다. 손님은 null")
+    @DisplayName("섬 profile 의 vk 는 회원의 토큰 identity 와 같고, 다른 창으로 다시 들어와도 그대로다 (공개 번호도 고정). 손님은 null")
     void 안정_identity_매핑() throws Exception {
         ApiClient api = new ApiClient(port);
         String cookie = api.newSession();
@@ -158,10 +159,10 @@ class VoiceApiTest {
         assertThat(join1.path("id").stringValue()).isEqualTo(firstId);
         assertThat(join1.path("vk").stringValue()).isEqualTo(identity);
 
-        // 같은 회원이 다른 창으로 다시 들어옴 → 예전 창은 나가고, 새 resident id 에 같은 vk
+        // 같은 회원이 다른 창으로 다시 들어옴 → 예전 창은 나가고, 같은 번호 · 같은 vk 로 다시 입장
         Island second = new Island().open(cookie);
         String secondId = second.await("welcome").path("you").stringValue();
-        assertThat(secondId).isNotEqualTo(firstId);
+        assertThat(secondId).as("공개 번호는 회원마다 고정 (S1)").isEqualTo(firstId);
         assertThat(watcher.await("leave").path("id").stringValue()).isEqualTo(firstId);
         JsonNode join2 = watcher.await("join").path("p");
         assertThat(join2.path("id").stringValue()).isEqualTo(secondId);

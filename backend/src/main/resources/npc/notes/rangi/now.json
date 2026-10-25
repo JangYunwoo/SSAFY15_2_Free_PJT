@@ -1,0 +1,81 @@
+[
+  {"id": "rangi.meal.1", "kind": "reply", "topic": "meal", "says": ["점심은 먹었어?", "밥 먹었어?", "식사했어?"], "keys": ["점심", "밥먹", "밥은", "식사", "저녁먹", "아침먹", "끼니"], "replies": [
+    {"text": "아직. 이따 몽실 사장네 들러서 보리차랑 떡 좀 얻어먹으려고.", "emotion": "neutral"},
+    {"text": "아직이야. 순찰 끝나면 국밥 한 그릇 하려고.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.hungry_me.1", "kind": "reply", "topic": "hungry_me", "says": ["나 배고파 죽겠어", "배고파"], "keys": ["배고파", "배고프", "출출", "허기"], "replies": [
+    {"text": "그럼 몽실 사장네 가 봐. 잔소리는 좀 듣겠지만 뭐라도 꼭 챙겨 줄 거야.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.tired_you.1", "kind": "reply", "topic": "tired_you", "says": ["눈이 반쯤 감겼네"], "keys": ["눈이감", "졸려보", "졸았", "졸고"], "replies": [
+    {"text": "티 나? 아까 볕 좋은 돌계단에서 깜빡 졸았거든.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.tired_you.2", "kind": "reply", "topic": "tired_you", "says": ["오늘 좀 피곤해 보인다", "피곤해 보여"], "keys": ["피곤해보", "지쳐보", "피곤하지", "피곤해"], "replies": [
+    {"text": "어젯밤에 천둥이 쳐서 잠을 설쳤어. 그래도 광장은 한 바퀴 다 돌았지.", "emotion": "sad"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "3번째 만남 · 마지막 대화 어제", "memory": ""}},
+  {"id": "rangi.today.1", "kind": "reply", "topic": "today", "says": ["오늘은 뭐 하면서 지냈어?", "오늘 뭐 했어?"], "keys": ["오늘뭐했", "하면서지냈", "하루어땠", "오늘어땠", "뭐했어"], "replies": [
+    {"text": "아침에 광장 한 바퀴 돌면서 밤새 별일 없었나 살폈어. 다행히 오늘은 조용했어.", "emotion": "neutral"},
+    {"text": "아까 누구랑 카트를 탔는데 내가 이겼어! 아직도 신나.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 누구랑 카트를 탔는데 졌어. 다음엔 꼭 이길 거야.", "emotion": "sad", "when": {"played": ["lost"]}}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.cold.1", "kind": "reply", "topic": "cold", "says": ["으 추워", "추워"], "keys": ["추워", "춥다", "추운", "쌀쌀"], "replies": [
+    {"text": "바람 불 땐 담장 쪽이 훨씬 덜 추워. 이쪽으로 와서 좀 서 있어.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.rain.1", "kind": "reply", "topic": "rain", "says": ["이따 비 온대", "비 온대"], "keys": ["비온", "비와", "비가", "비올", "소나기", "우산"], "replies": [
+    {"text": "비는 괜찮은데 천둥만 안 쳤으면 좋겠다. 그럼 오늘 밤은 몽실 사장네 가 있어야겠어.", "emotion": "scared"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.bored.1", "kind": "reply", "topic": "bored", "says": ["할 거 없어?"], "keys": ["할거없", "할게없", "뭐하지", "뭐할까"], "replies": [
+    {"text": "광장 분수 쪽 가 볼래? 거기 앉아 있으면 구경할 게 꽤 많아.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.what_doing.1", "kind": "reply", "topic": "what_doing", "says": ["낮에는 주로 뭐 해?"], "keys": ["낮에", "주로뭐"], "replies": [
+    {"text": "볕 좋은 돌계단에서 광장을 지켜보다가 꾸벅꾸벅 졸 때가 많아.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.meal.2", "kind": "reply", "topic": "meal", "says": ["저녁은 먹었어?"], "keys": ["저녁은", "저녁먹"], "replies": [
+    {"text": "응, 몽실 사장네서 국수 한 그릇 얻어먹었어. 넌 먹었어?", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "3번째 만남 · 마지막 대화 어제", "memory": ""}},
+  {"id": "rangi.weather.1", "kind": "reply", "topic": "weather", "says": ["날씨 진짜 좋다", "날씨 좋다"], "keys": ["날씨", "화창", "맑다", "하늘"], "replies": [
+    {"text": "그러게, 바람도 선선해서 광장 걷기 딱 좋은 날이야.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.bored.2", "kind": "reply", "topic": "bored", "says": ["할 일이 없네", "심심해"], "keys": ["할일이없", "심심"], "replies": [
+    {"text": "그럼 여기 앉아서 광장 구경이나 같이 하자. 사람 구경도 은근 재밌어.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.hot.1", "kind": "reply", "topic": "hot", "says": ["오늘 너무 더워", "더워"], "keys": ["더워", "덥다", "더운", "땀나"], "replies": [
+    {"text": "그늘진 담장 쪽으로 와. 거기는 한결 시원해.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.what_doing.2", "kind": "reply", "topic": "what_doing", "says": ["뭐 해?", "머해", "뭐 하고 있어?", "지금 뭐 해?"], "keys": ["뭐해", "뭐하고", "뭐하는중", "뭐하냐"], "replies": [
+    {"text": "그냥 돌계단에 앉아서 사람 구경. 이것도 지킴이 일이야.", "emotion": "neutral"},
+    {"text": "별일 없나 광장 둘러보는 중이야. 너는 뭐 하다 왔어?", "emotion": "neutral"},
+    {"text": "아침 순찰 중이야. 밤새 별일 없었나 보는 거지.", "emotion": "neutral", "when": {"doing": ["patrol"]}},
+    {"text": "방금 길고양이 밥 챙겨 주고 순찰 마저 도는 중이야.", "emotion": "happy", "when": {"doing": ["patrol"]}},
+    {"text": "…순찰. 졸려 죽겠는데 그래도 돌아야지.", "emotion": "neutral", "when": {"doing": ["patrol"], "energy": ["tired"]}},
+    {"text": "순찰 중! 오늘따라 광장 공기가 좋다, 너도 일찍 나왔네?", "emotion": "happy", "when": {"doing": ["patrol"], "mood": ["good", "great"]}},
+    {"text": "광장에서 길 안내하는 중이야. 낮엔 길 묻는 사람이 꽤 많아.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "몽실 사장 심부름 다녀오는 길이야. 보리차 배달.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "불빛 켜지는 거 보고 있었어. 이 시간 광장이 제일 예뻐.", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
+    {"text": "저녁 산책 중. 불빛 아래 걸으면 하루가 정리되는 기분이야.", "emotion": "neutral", "when": {"doing": ["watch_lights"]}},
+    {"text": "으음, 누구야 이 밤에… 담장 밑에서 자고 있었어.", "emotion": "surprised", "when": {"doing": ["sleep"]}},
+    {"text": "그냥 돌계단에 앉아 있었어. 오늘은 좀 기운이 안 나네.", "emotion": "sad", "when": {"mood": ["down"], "doing": ["patrol", "work", "watch_lights"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.busy.1", "kind": "reply", "topic": "busy", "says": ["바빠?", "지금 바빠?"], "keys": ["바빠", "바쁘", "시간있", "시간돼"], "replies": [
+    {"text": "조금? 그래도 너랑 얘기할 시간은 있어.", "emotion": "happy"},
+    {"text": "안 바빠. 순찰 중이긴 한데 얘기는 할 수 있어.", "emotion": "neutral", "when": {"doing": ["patrol"]}},
+    {"text": "길 안내하는 틈틈이 얘기할 수 있어. 말해 봐.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "하나도 안 바빠. 불빛 보면서 얘기하자.", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
+    {"text": "바쁘진 않은데 자다 깼어. 짧게 말해 줘.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.where_going.1", "kind": "reply", "topic": "where_going", "says": ["어디 가?", "어디 가는 길이야?"], "keys": ["어디가", "어디가는", "어디갈"], "replies": [
+    {"text": "광장 끝까지 한 바퀴. 늘 가는 길이야.", "emotion": "neutral"},
+    {"text": "몽실 사장네 심부름 가려던 참이었어.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "경복궁 담장 쪽으로 저녁 산책 가려고.", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
+    {"text": "어디 가긴, 담장 밑으로 자러 가지. 벌써 한밤이야.", "emotion": "neutral", "when": {"time": ["night"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.sleepy_me.1", "kind": "reply", "topic": "sleepy_me", "says": ["나 졸려", "졸려"], "keys": ["졸려", "졸리", "잠와", "자고싶"], "replies": [
+    {"text": "졸리면 저기 볕 드는 돌계단에서 잠깐 눈 붙여. 내가 지켜 줄게.", "emotion": "neutral"},
+    {"text": "나도 아까 깜빡 졸았어. 오늘 볕이 너무 좋더라.", "emotion": "happy", "when": {"time": ["noon", "afternoon"]}},
+    {"text": "나도 졸려. 이 시간엔 다들 자야지, 얼른 들어가.", "emotion": "neutral", "when": {"time": ["night"]}},
+    {"text": "나도 기운이 하나도 없어. 우리 둘 다 좀 쉬자.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.tomorrow.1", "kind": "reply", "topic": "tomorrow", "says": ["내일 뭐 해?", "주말엔 뭐 해?"], "keys": ["내일뭐", "주말", "내일은"], "replies": [
+    {"text": "내일도 똑같아. 아침에 광장 돌고, 낮엔 안내하고.", "emotion": "neutral"},
+    {"text": "아마 몽실 사장 심부름 하나쯤 있을걸. 늘 그래.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

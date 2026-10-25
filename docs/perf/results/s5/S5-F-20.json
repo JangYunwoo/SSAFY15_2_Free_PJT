@@ -1,0 +1,551 @@
+{
+  "label": "S5-F-20",
+  "scenario": "F",
+  "local": true,
+  "cpuCores": 22,
+  "users": 20,
+  "loggedIn": 20,
+  "moving": 1,
+  "spread": "clusters",
+  "rooms": [],
+  "slow": 0,
+  "silentS": 60,
+  "durationS": 110,
+  "elapsedS": 112.8,
+  "steadyWindowS": 91.8,
+  "tick": {
+    "island": {
+      "lagP99EndMs": 0,
+      "lagP99MaxMs": 0,
+      "timeP99EndMs": 1.1,
+      "timeP99MaxMs": 4.1
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 1146,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.49,
+      "timeMaxMs": 5.7
+    },
+    "soccer": {
+      "count": 2016,
+      "lagMaxMs": 20.7,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.3
+    },
+    "survival": {
+      "count": 2016,
+      "lagMaxMs": 20.8,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.2
+    },
+    "kart": {
+      "count": 1075,
+      "lagMaxMs": 20.7,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.5
+    },
+    "duckboat": {
+      "count": 2017,
+      "lagMaxMs": 20.8,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.2
+    },
+    "racing": {
+      "count": 2018,
+      "lagMaxMs": 20.8,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.2
+    },
+    "coop": {
+      "count": 1148,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.2
+    },
+    "poker": {
+      "count": 114,
+      "lagMaxMs": 15.5,
+      "timeMeanMs": 0.03,
+      "timeMaxMs": 0.5
+    },
+    "roulette": {
+      "count": 113,
+      "lagMaxMs": 16,
+      "timeMeanMs": 3.89,
+      "timeMaxMs": 93.3
+    }
+  },
+  "server": {
+    "islandSentKBps": 59.7,
+    "islandSentMsgsPerSec": 150.3,
+    "cpuAvgPct": 0.6,
+    "cpuMaxPct": 1.1,
+    "systemCpuAvgPct": 8.2,
+    "heapMaxMB": 129,
+    "liveDataAfterGcMB": 75,
+    "gcPauseCount": 12,
+    "gcPauseMaxMs": 4,
+    "wsOpenIslandMax": 20,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 20,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 2.87,
+    "statePerBotPerSecAvg": 5.77,
+    "statePerBotPerSecMin": 3.97,
+    "rosterPerBotPerMin": 11.7,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "windows": [
+    {
+      "at": 1792857440178,
+      "statePerBotPerSec": 4.06
+    },
+    {
+      "at": 1792857445894,
+      "statePerBotPerSec": 4.06
+    },
+    {
+      "at": 1792857450987,
+      "statePerBotPerSec": 4.08
+    },
+    {
+      "at": 1792857456076,
+      "statePerBotPerSec": 3.97
+    },
+    {
+      "at": 1792857461170,
+      "statePerBotPerSec": 4.14
+    },
+    {
+      "at": 1792857466266,
+      "statePerBotPerSec": 4.14
+    },
+    {
+      "at": 1792857471365,
+      "statePerBotPerSec": 4.06
+    },
+    {
+      "at": 1792857476473,
+      "statePerBotPerSec": 4.23
+    },
+    {
+      "at": 1792857481570,
+      "statePerBotPerSec": 4.18
+    },
+    {
+      "at": 1792857486667,
+      "statePerBotPerSec": 4.24
+    },
+    {
+      "at": 1792857491779,
+      "statePerBotPerSec": 4.15
+    },
+    {
+      "at": 1792857496899,
+      "statePerBotPerSec": 4.12
+    },
+    {
+      "at": 1792857502009,
+      "statePerBotPerSec": 4.09
+    },
+    {
+      "at": 1792857507110,
+      "statePerBotPerSec": 4.14
+    },
+    {
+      "at": 1792857512213,
+      "statePerBotPerSec": 6
+    },
+    {
+      "at": 1792857517310,
+      "statePerBotPerSec": 8.89
+    },
+    {
+      "at": 1792857522424,
+      "statePerBotPerSec": 8.41
+    },
+    {
+      "at": 1792857527521,
+      "statePerBotPerSec": 8.99
+    },
+    {
+      "at": 1792857532608,
+      "statePerBotPerSec": 8.51
+    },
+    {
+      "at": 1792857537692,
+      "statePerBotPerSec": 8.67
+    },
+    {
+      "at": 1792857542788,
+      "statePerBotPerSec": 8.91
+    }
+  ],
+  "samples": [
+    {
+      "at": 1792857440178,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.005766144
+      },
+      "sentBytes": 306023,
+      "live": 73488144,
+      "heap": 126549024,
+      "sentMsgs": 858,
+      "wsOpen": 20,
+      "sysCpu": -1,
+      "cpu": 0.04824703767820372
+    },
+    {
+      "at": 1792857445894,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.005766144
+      },
+      "sentBytes": 570106,
+      "wsOpen": 20,
+      "sysCpu": 0.08890055092231532,
+      "live": 73488144,
+      "sentMsgs": 1615,
+      "heap": 103101272,
+      "cpu": 0.00723957843260281
+    },
+    {
+      "at": 1792857450987,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.004062208
+      },
+      "sentMsgs": 2286,
+      "sysCpu": 0.07677661001744884,
+      "live": 73488144,
+      "heap": 127218520,
+      "sentBytes": 806484,
+      "wsOpen": 20,
+      "cpu": 0.007404006237702588
+    },
+    {
+      "at": 1792857456076,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.004062208
+      },
+      "heap": 100762064,
+      "sysCpu": 0.09808137387692473,
+      "wsOpen": 20,
+      "live": 73488144,
+      "sentMsgs": 2962,
+      "sentBytes": 1043400,
+      "cpu": 0.011429510711018439
+    },
+    {
+      "at": 1792857461170,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003668992
+      },
+      "sentMsgs": 3637,
+      "sysCpu": 0.07705581987186594,
+      "sentBytes": 1281419,
+      "live": 73488144,
+      "heap": 124879312,
+      "wsOpen": 20,
+      "cpu": 0.006969604493639137
+    },
+    {
+      "at": 1792857466266,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003668992
+      },
+      "sentBytes": 1512197,
+      "sentMsgs": 4305,
+      "live": 73488144,
+      "sysCpu": 0.09191040036540098,
+      "wsOpen": 20,
+      "heap": 93434944,
+      "cpu": 0.007372769340313525
+    },
+    {
+      "at": 1792857471365,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003406848
+      },
+      "wsOpen": 20,
+      "sentMsgs": 5002,
+      "sentBytes": 1755616,
+      "heap": 117552192,
+      "sysCpu": 0.07817651927319436,
+      "live": 73488144,
+      "cpu": 0.0065456012346622105
+    },
+    {
+      "at": 1792857476473,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003406848
+      },
+      "live": 73488144,
+      "heap": 86054464,
+      "sentMsgs": 5693,
+      "sentBytes": 1997926,
+      "sysCpu": 0.08138655191202758,
+      "wsOpen": 20,
+      "cpu": 0.006685251213414098
+    },
+    {
+      "at": 1792857481570,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003406848
+      },
+      "heap": 110171712,
+      "sentMsgs": 6381,
+      "sentBytes": 2234055,
+      "sysCpu": 0.08418802445617912,
+      "wsOpen": 20,
+      "live": 73488144,
+      "cpu": 0.00738429613376115
+    },
+    {
+      "at": 1792857486667,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003406848
+      },
+      "sentBytes": 2467481,
+      "sentMsgs": 7071,
+      "live": 73488144,
+      "wsOpen": 20,
+      "heap": 134288960,
+      "sysCpu": 0.08601372786103256,
+      "cpu": 0.005851125571196241
+    },
+    {
+      "at": 1792857491779,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001040384
+      },
+      "sentMsgs": 7750,
+      "wsOpen": 20,
+      "sysCpu": 0.07419534028430941,
+      "heap": 100389640,
+      "sentBytes": 2706618,
+      "live": 77491136,
+      "cpu": 0.005149114609420046
+    },
+    {
+      "at": 1792857496899,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001040384
+      },
+      "sentMsgs": 8426,
+      "live": 77491136,
+      "heap": 134992648,
+      "sysCpu": 0.09280927305245246,
+      "sentBytes": 2940615,
+      "wsOpen": 20,
+      "cpu": 0.008718857048632182
+    },
+    {
+      "at": 1792857502009,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001040384
+      },
+      "sysCpu": 0.07422804929298776,
+      "sentMsgs": 9097,
+      "wsOpen": 20,
+      "sentBytes": 3178789,
+      "heap": 103697600,
+      "live": 77491136,
+      "cpu": 0.0066687665041523245
+    },
+    {
+      "at": 1792857507110,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001040384
+      },
+      "sentMsgs": 9777,
+      "sentBytes": 3414795,
+      "live": 77491136,
+      "wsOpen": 20,
+      "heap": 126766272,
+      "sysCpu": 0.08580984210699494,
+      "cpu": 0.004733220349856376
+    },
+    {
+      "at": 1792857512213,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001007616
+      },
+      "wsOpen": 20,
+      "sentMsgs": 10555,
+      "live": 77491136,
+      "sysCpu": 0.07536504514292708,
+      "sentBytes": 3732581,
+      "heap": 98378744,
+      "cpu": 0.006706032148342581
+    },
+    {
+      "at": 1792857517310,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001007616
+      },
+      "sentBytes": 4184302,
+      "sysCpu": 0.08523914038775182,
+      "live": 77491136,
+      "sentMsgs": 11490,
+      "heap": 131933176,
+      "wsOpen": 20,
+      "cpu": 0.0049959935063062285
+    },
+    {
+      "at": 1792857522424,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.00110592
+      },
+      "sentBytes": 4626122,
+      "sentMsgs": 12400,
+      "sysCpu": 0.07389221085672826,
+      "live": 78927528,
+      "wsOpen": 20,
+      "heap": 109200256,
+      "cpu": 0.00334729482566686
+    },
+    {
+      "at": 1792857527521,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.00110592
+      },
+      "sentMsgs": 13334,
+      "live": 78927528,
+      "wsOpen": 20,
+      "heap": 87149272,
+      "sentBytes": 5076849,
+      "sysCpu": 0.08887481720653512,
+      "cpu": 0.006544287298574524
+    },
+    {
+      "at": 1792857532608,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.00110592
+      },
+      "heap": 119655128,
+      "wsOpen": 20,
+      "sentMsgs": 14245,
+      "sentBytes": 5525718,
+      "sysCpu": 0.07988494617770836,
+      "live": 78927528,
+      "cpu": 0.0026568720394670635
+    },
+    {
+      "at": 1792857537692,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.00110592
+      },
+      "live": 78927528,
+      "sentBytes": 5970000,
+      "wsOpen": 20,
+      "sysCpu": 0.08594905166861701,
+      "heap": 96600064,
+      "sentMsgs": 15160,
+      "cpu": 0.0038982542558899025
+    },
+    {
+      "at": 1792857542788,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001110016
+      },
+      "live": 78927528,
+      "wsOpen": 20,
+      "sentBytes": 6422625,
+      "sysCpu": 0.07431426012346443,
+      "heap": 129105920,
+      "sentMsgs": 16088,
+      "cpu": 0.003768027294274092
+    }
+  ]
+}

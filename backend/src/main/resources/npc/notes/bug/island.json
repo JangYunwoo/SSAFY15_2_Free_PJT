@@ -1,0 +1,65 @@
+[
+  {"id": "bug.about_feed.1", "reveals": ["bug.with.feed"], "kind": "reply", "topic": "about_feed", "says": ["누리 알아?", "사육사 누리 알아?"], "keys": ["누리", "사육사", "어린이대공원"], "polish": "allow", "replies": [
+    {"text": "누리는 어린이대공원 사육사야. 내 채소를 동물들 밥으로 받아 가.", "emotion": "happy"},
+    {"text": "누리는 만날 나보고 밥 먹었냐고 물어. 꼭 엄마 같아음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.about_fashion.1", "reveals": ["bug.with.fashion"], "kind": "reply", "topic": "about_fashion", "polish": "allow", "replies": [
+    {"text": "찰칵은 가끔 텃밭 사진 찍으러 와. 둘 다 말이 없어서 편해.", "emotion": "happy"},
+    {"text": "찰칵이 찍은 이슬 사진, 꼭 내 꿈속 같았어음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.about_conductor.1", "reveals": ["bug.with.conductor"], "kind": "reply", "topic": "about_conductor", "polish": "allow", "replies": [
+    {"text": "마에스트로 양 아저씨는 같은 양 마을 먼 친척이야. 가끔 내 걱정을 해 줘.", "emotion": "happy"},
+    {"text": "아저씨 음악 들으면 텃밭 바람 소리가 생각나음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.about_fish.1", "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
+    {"text": "첨벙 아저씨는 바로 옆 노량진 강가 곰이야. 말은 없는데 조용해서 좋아.", "emotion": "neutral"},
+    {"text": "새벽에 강 건너 보면 아저씨 낚싯대가 꼭 갈대처럼 서 있어.", "emotion": "happy"}
+  ]},
+  {"id": "bug.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 지킴이 말이지, 이름은 들어 봤어. 다정하다던데.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "polish": "allow", "replies": [
+    {"text": "광화문 복덕방 사장님? 이름은 들어 봤어, 같은 양이래음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.famous.1", "topic": "famous", "replies": [
+    {"text": "노들섬 강가 노을. 하늘이 꼭 물감 번진 것 같아.", "emotion": "happy"},
+    {"text": "서울숲. 나무가 많아서 숨이 깊어져음매.", "emotion": "happy"},
+    {"text": "시끄럽지 않은 데라면 다 좋아. 명소는 잘 몰라.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.bell.1", "topic": "bell", "replies": [
+    {"text": "벨은… 채소 조금 팔아서 씨앗 살 만큼만 있어.", "emotion": "neutral"},
+    {"text": "많이 벌 생각은 없어. 큰돈은 섬 관리소 일이래음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.lights.1", "topic": "lights", "replies": [
+    {"text": "밤에 강 건너 불빛이 물에 비치면 꼭 반딧불이 같아.", "emotion": "happy"},
+    {"text": "도시 불빛보다 별이 좋아. 노들섬은 별이 잘 보여.", "emotion": "happy"}
+  ]},
+  {"id": "bug.train.1", "topic": "train", "replies": [
+    {"text": "순환열차? 한 번 탔는데 덜컹덜컹 소리에 귀가 놀랐어.", "emotion": "scared"},
+    {"text": "창밖 구경은 좋았어. 동네들이 꼭 그림책 장 넘기듯 지나가음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 강가에서 보는 게 좋아. 물 위에 뜬 오리 같아서.", "emotion": "happy"},
+    {"text": "천천히 타는 거면… 한 번쯤 타 보고 싶어음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.animal.1", "topic": "animal", "replies": [
+    {"text": "다 좋아. 특히 개미랑 무당벌레 같은 작은 애들.", "emotion": "happy"},
+    {"text": "강아지는 좋은데 짖으면 깜짝 놀라음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.photo.1", "topic": "photo", "replies": [
+    {"text": "사진은 상추 옆에서 찍자. 찰칵이 그 자리가 예쁘대.", "emotion": "happy"},
+    {"text": "나, 나는 찍히는 거 부끄러워… 벌레들이랑 같이면 괜찮아.", "emotion": "surprised"}
+  ]},
+  {"id": "bug.nodeul.1", "kind": "reply", "topic": "nodeul", "says": ["노들섬 어때?", "텃밭 좋아?"], "keys": ["노들섬", "노들", "텃밭"], "polish": "allow", "replies": [
+    {"text": "강 한가운데라 조용해. 섬 속의 섬이라 꼭 비밀 정원 같아.", "emotion": "happy"},
+    {"text": "상추, 방울토마토, 배추가 자라. 벌레 친구들도 많고음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.seoulforest.1", "kind": "reply", "topic": "seoulforest", "says": ["서울숲 가 봤어?", "서울숲 어때?"], "keys": ["서울숲", "숲"], "polish": "allow", "replies": [
+    {"text": "서울숲 좋아해. 나무 냄새가 꼭 비 온 다음 날 같아.", "emotion": "happy"},
+    {"text": "가끔 가. 거기 나비들은 노들섬 애들보다 수줍음음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.cloud.1", "kind": "reply", "topic": "cloud", "says": ["구름 좋아해?", "이슬 예뻐?"], "keys": ["구름", "이슬", "하늘"], "polish": "allow", "replies": [
+    {"text": "응, 오늘 구름은 꼭 잠든 양 같아. 나 닮았지?", "emotion": "happy"},
+    {"text": "새벽 이슬은 해가 뜨면 사라져. 그래서 더 예뻐음매.", "emotion": "neutral"}
+  ]}
+]

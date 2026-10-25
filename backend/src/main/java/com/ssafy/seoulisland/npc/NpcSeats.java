@@ -60,6 +60,18 @@ final class NpcSeats {
         return OptionalInt.of(new ArrayList<>(waiting.keySet()).indexOf(player) + 1);
     }
 
+    /** 지금 말을 걸면 자리에 앉을 수 있나 (줄에 세우지도, 자리를 잡지도 않고 보기만 — 대화창을 열 때 모드를 미리 알려 줄 때) */
+    synchronized boolean wouldSeat(UUID player, int capacity) {
+        Instant now = clock.instant();
+        seated.values().removeIf(at -> at.isBefore(now.minus(IDLE)));
+        waiting.values().removeIf(at -> at.isBefore(now.minus(WAIT_GONE)));
+        if (seated.containsKey(player) || capacity == Integer.MAX_VALUE) {
+            return true;
+        }
+        List<UUID> line = new ArrayList<>(waiting.keySet());
+        return seated.size() < capacity && (line.isEmpty() || line.getFirst().equals(player));
+    }
+
     /** 대화를 맺었거나 대화창을 닫음 → 자리를 비운다 */
     synchronized void release(UUID player) {
         seated.remove(player);

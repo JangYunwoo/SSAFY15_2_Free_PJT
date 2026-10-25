@@ -1,0 +1,73 @@
+[
+  {"id": "kart.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "코스 보고 있었어!", "emotion": "happy"},
+    {"text": "가만히 있는 중이야. 이게 제일 힘들어멍.", "emotion": "neutral"},
+    {"text": "뒹굴뒹굴 잠 깨는 중. 우유 마시면 시동 걸려.", "emotion": "neutral", "when": {"slot": ["lazy"]}},
+    {"text": "라바콘 세우고 손님 받는 중이야! 바빠멍.", "emotion": "happy", "when": {"slot": ["course"]}},
+    {"text": "소시지 빵 먹는 중! 세 입이면 끝나.", "emotion": "happy", "when": {"slot": ["snack"]}},
+    {"text": "손님 안내하고 번개 시운전하는 중이야.", "emotion": "happy", "when": {"slot": ["race"]}},
+    {"text": "시험장 둘레 질주 중! 헥헥.", "emotion": "happy", "when": {"slot": ["dash"]}},
+    {"text": "차고에서 번개 닦는 중. 밤엔 이게 제일 좋아멍.", "emotion": "happy", "when": {"slot": ["garage"]}},
+    {"text": "자고 있었잖아… 아직 깜깜해.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "그냥 라바콘 세우고 있어. 오늘은 신이 안 나.", "emotion": "sad", "when": {"slot": ["course", "race"], "mood": ["down"]}},
+    {"text": "차고에 앉아만 있어. 번개 닦을 기분도 아니야.", "emotion": "sad", "when": {"slot": ["garage"], "mood": ["down"]}},
+    {"text": "뛰다 말았어. 다리가 안 나가멍.", "emotion": "sad", "when": {"slot": ["dash"], "mood": ["down"]}}
+  ]},
+  {"id": "kart.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘긴! 말할 시간은 늘 있어.", "emotion": "happy"},
+    {"text": "손님 줄 있는데… 짧게 말해 봐.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "안 바빠! 뭐 할 거 없어?", "emotion": "happy", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "kart.where_going.1", "topic": "where_going", "replies": [
+    {"text": "어디든! 일단 달리고 생각해.", "emotion": "happy"},
+    {"text": "출발선. 소시지 빵 먹으러멍.", "emotion": "happy", "when": {"time": ["noon"]}},
+    {"text": "시험장 한 바퀴 돌고 차고로 가.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "kart.today.1", "topic": "today", "replies": [
+    {"text": "손님 열 명 태우고, 코너 하나 기록 깼어!", "emotion": "happy"},
+    {"text": "라바콘 세우고, 달리고, 또 달렸지멍.", "emotion": "happy"},
+    {"text": "아까 누구랑 카트 탔는데 내가 이겼어! 당연하지멍.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 카트 탔는데 졌어, 아직도 분해. 다시 붙자!", "emotion": "angry", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "kart.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일은 그때 봐서! 아마 달리겠지.", "emotion": "happy"},
+    {"text": "내일 일은 내일 밟을래멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.meal.1", "topic": "meal", "replies": [
+    {"text": "소시지 빵 먹었어! 달리면서 먹는 게 제일 맛있어.", "emotion": "happy"},
+    {"text": "아직! 손님 받느라 깜빡했다.", "emotion": "surprised"}
+  ]},
+  {"id": "kart.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파? 노원 골목 떡꼬치 먹어 봐, 빨리 나와!", "emotion": "happy"},
+    {"text": "그럼 얼른 먹고 와. 배고프면 코너에서 미끄러져멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 운전 금지! 일단 자.", "emotion": "neutral"},
+    {"text": "그늘에서 오 분만 눈 붙여 봐. 금방 시동 걸려멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "하나도 안 피곤해! 조금 헥헥거리긴 해.", "emotion": "happy"},
+    {"text": "어제 밤늦게까지 번개 닦았거든멍.", "emotion": "neutral"},
+    {"text": "응, 오늘은 진짜 많이 뛰었어. 꼬리도 축 처졌다.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "kart.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 카트 한 판! 바로 해결이야.", "emotion": "happy"},
+    {"text": "시험장 한 바퀴 뛰어 봐. 심심할 틈 없어멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.weather.1", "topic": "weather", "replies": [
+    {"text": "날씨 좋다! 코스가 바싹 말라서 잘 나가.", "emotion": "happy"},
+    {"text": "이런 날은 기록 나와. 달리자멍!", "emotion": "happy"}
+  ]},
+  {"id": "kart.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 코스가 미끄러워. 천천히는 못 하는데멍.", "emotion": "sad"},
+    {"text": "털 젖는 거 싫어! 차고에 숨을래멍.", "emotion": "scared"}
+  ]},
+  {"id": "kart.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 뛰어! 금방 따뜻해져.", "emotion": "happy"},
+    {"text": "추운 날은 번개 시동도 늦게 걸려.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 그늘! 아니면 빨리 달려서 바람 맞기.", "emotion": "neutral"},
+    {"text": "혀가 쭉 나온다. 물 한 그릇 마셔야겠다.", "emotion": "sad"}
+  ]}
+]

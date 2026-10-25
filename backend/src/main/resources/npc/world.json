@@ -1,0 +1,391 @@
+{
+  "_about": "서울섬 주민 세계 사실 표 (설계 docs/designs/npc-life-companion.md 7-2 · 8-3). 금칙어 · 장소 꼬리표 · 주민 사실 · 관계표 · 생활 지점. 성격 글 · 노트는 이 사실과 어긋나면 안 된다 (검수 기준)",
+  "forbidden": {
+    "_about": "주민 대사(노트 · 고정 예시 · LLM 출력)에 나오면 안 되는 말. 묶음 이름 → 같은 뜻으로 보는 표기들. block: 막음 (상대가 이번에 그 말을 했고 대사가 되묻는 꼴이면 통과). record: 기록만 (섬 문화 안에서도 자연스러워서 막지 않고 로그로 모아 본다)",
+    "block": {
+      "NPC": ["NPC", "npc", "엔피시", "엔피씨"],
+      "AI": ["AI", "에이아이"],
+      "인공지능": ["인공지능"],
+      "서버": ["서버"],
+      "프롬프트": ["프롬프트"],
+      "플레이어": ["플레이어"],
+      "유저": ["유저"],
+      "로그인": ["로그인"],
+      "개발자": ["개발자"],
+      "시스템 메시지": ["시스템 메시지", "시스템메시지"]
+    },
+    "record": {
+      "게임": ["게임"],
+      "캐릭터": ["캐릭터"],
+      "레벨": ["레벨"],
+      "퀘스트": ["퀘스트"],
+      "버그": ["버그"]
+    }
+  },
+  "place_tags": {
+    "_about": "같이 가기 명소 · 놀이 id → 꼬리표 (거절 조건 place_tag, 설계 10-3). far: 광화문광장에서 멀어 오래 걸어야 함 · high: 높은 곳 · water: 물가",
+    "bugak": ["far", "high"],
+    "namsan": ["far", "high"],
+    "museum": ["far"],
+    "itaewon": ["far"],
+    "seoulforest": ["far"],
+    "ddp": ["far"],
+    "fish": ["water"],
+    "myeongdong": ["crowded"],
+    "itaewon": ["far", "crowded"],
+    "ddp": ["far", "crowded"]
+  },
+  "facts": {
+    "_about": "주민 사실 (설계 7-2 사실 표, 6-4 검수표 '다른 노트와 사실이 어긋나지 않나'). 나이 · 사는 곳 · 출신 · 가족 · 일. 성격 글 · 노트 · 고정 예시는 이걸 따른다",
+    "rangi": { "age": "스무 살", "home": "광화문광장 (밤엔 경복궁 담장 밑)", "origin": "아주 어릴 때 경복궁 담장 아래에서 혼자 발견됨", "family": "부모를 모름 · 광장 사람들이 밥을 나눠 주며 키움", "work": "광화문광장 지킴이 (순찰 · 길 안내 · 몽실 사장 심부름)" },
+    "mongsil": { "age": "복덕방 삼십 년째 (나이는 말하지 않음)", "home": "광화문 골목 복덕방 뒷방", "origin": "섬 동쪽 목장", "family": "남편은 몇 해 전 먼저 떠남 · 김싸피를 아들처럼", "work": "몽실 복덕방 (값은 지어내지 않음, 부동산 창이 정함)" },
+    "guide": { "age": "스물네 살", "home": "명동 골목 하숙집", "origin": "섬 동쪽 끝 바닷가 마을", "family": "부모님은 바닷가 마을에서 고깃배를 탐 · 사촌 언니가 김포 하늘 기장", "work": "명동 관광안내소 안내원 (열여덟에 시작, 여섯 해째)", "walked": "섬 스물다섯 동네 중 열아홉 곳을 걸어 봄 · 맛집 · 지름길 · 노을 자리를 적은 낡은 수첩", "money": "하숙집을 나오려고 보증금을 모으는 중 (몽실 복덕방에 상담)" },
+    "karaoke": { "age": "스물한 살", "home": "홍대 코인노래방 뒤 옥탑방", "origin": "홍대 골목", "family": "엄마는 홍대 골목 생선 가게 · 어린 동생 둘", "work": "홍대 코인노래방 밤 가게 (열일곱에 시작, 사장님 대신 밤을 맡음)", "first_audience": "노래를 처음 끝까지 들어 준 사람은 김싸피" },
+    "claw": { "age": "스물세 살", "home": "인형뽑기 가게 뒷방", "origin": "홍대 골목 오락실 집", "family": "오락실 집 막내 · 형 둘", "work": "홍대 인형뽑기 가게 (열아홉에 물려받음, 기계 여섯 대)", "notebooks": "집게 각도 · 확률 · 인형 무게중심을 적은 공책 세 권 · 황금 해치는 한 번도 못 뽑음" },
+    "fashion": { "age": "열아홉 살", "home": "성수동 카페거리 뒤 구두 공방 다락 (작업실)", "origin": "성수동 구두 공방", "family": "구두 공방 할아버지 (사진기를 물려줌)", "work": "카페거리 거리 사진 (오가는 사람들 옷차림)", "camera": "열네 살 생일에 받은 낡은 사진기 · 요즘 셔터가 가끔 걸림" },
+    "fish": { "age": "쉰여덟 살", "home": "노량진 수산시장 옆 강가 오두막", "origin": "노량진 나루터 집 (사십 년째 한강 물가)", "family": "혼자 삶 · 낚싯대 일곱 자루를 식구라 부름", "work": "노량진 한강 낚시터 (새벽 · 오후 낚시, 낚시 손님 받기, 그물 손질)", "past": "스물에서 서른다섯까지 오리배 경주 챔피언 · 서른다섯에 무릎을 다쳐 그만둠 (비 오기 전날 쑤심)", "big_fish": "'한강 대장' — 팔뚝 두 개만 한 잉어, 열두 해 전 줄이 끊겨 놓침" },
+    "bug": { "age": "스무 살", "home": "노들섬 텃밭 옆 창고 다락", "origin": "섬 남쪽 언덕 양 마을 (양털 공방 집)", "family": "부모님은 양 마을 양털 공방 · 마에스트로 양은 같은 마을 먼 친척 아저씨", "work": "노들섬 텃밭 (열여섯에 옴) · 채소를 어린이대공원 누리에게 동물 먹이로 나눔", "bugs": "무당벌레 점순이 · 지렁이 꿈틀이 · 달팽이 느림보 (텃밭 벌레마다 이름)", "dream": "텃밭 벌레 이야기 그림책 (그림이 늘 반쯤에서 멈춤)" },
+    "stairs": { "age": "스물여섯 살", "home": "여의도 63빌딩 뒤 직원 숙소", "origin": "남산 숲 다람쥐 마을", "family": "일곱 형제 중 첫째", "work": "63빌딩 계단 안내원 (스무 살, 엘리베이터가 멈춘 날 63층까지 뛰어 올라간 뒤로)", "record": "63층 계단 최고 기록 11분 42초 (석 달째 그대로) · 올해 목표 10분 안 · 기록은 수첩에" },
+    "flight": { "age": "서른두 살", "home": "김포 공항 옆 기장 숙소", "origin": "섬 동쪽 끝 바닷가 마을 등대지기 집", "family": "아버지는 바닷가 마을 등대지기 · 명동 별이가 사촌 동생", "work": "김포 비행 기장 (스무 살에 시작, 열두 해째 · 김포 하늘길)", "secret": "섬 밖 하늘 끝까지 계산해서 날아 보고 싶음 (아무한테도 말 안 함)" },
+    "conductor": { "age": "마흔세 살", "home": "예술의전당 뒤 작은 관사", "origin": "섬 남쪽 언덕 양 마을", "family": "혼자 삶 · 노들섬 솜이는 같은 마을 먼 친척 조카", "work": "예술의전당 오케스트라 지휘자 (스물여덟에 처음 지휘봉) · 감기 기운 있는 날엔 지휘 체험 손님에게 지휘봉을 맡겨 봄", "dream": "섬 사람들이 다 같이 부르는 노래 만들기" },
+    "factory": { "age": "쉰두 살", "home": "가산 로봇 공장 옆 사택", "origin": "가산 공구 골목 대장간 집", "family": "아내와 둘이 삶 · 다 큰 딸은 섬 북쪽 학교 선생님", "work": "가산 로봇 공장장 (스물두 살에 들어와 서른 해, 공장장은 열두 해째)", "record": "삼십 년 무사고 · 부품 상자는 색깔별 다섯 칸 · 점심은 정확히 열두 시", "dayoff": "섬 날짜 이레마다 하루 쉼 (그날도 오전엔 공장 한 바퀴, 오후만 비움)", "deals": "광화문 몽실 복덕방과 공장 사택 장부를 맞추는 오랜 거래처 · 도봉 부릉 카트를 고쳐 줌" },
+    "kpop": { "age": "스물두 살", "home": "강남역 뒤 연습생 숙소", "origin": "강동 골목 떡집", "family": "부모님은 강동 골목 떡집 · 고등학생 남동생 하나", "work": "강남역 무대 연습생 (열여섯에 시작, 여섯 해째) · 다섯 명 팀 '다섯별'의 센터", "dream": "데뷔 — 그래도 다섯 명이 다 같이", "junior": "홍대 레미는 무대 후배 (무대 공포를 다독여 줌)" },
+    "kart": { "age": "스물두 살", "home": "도봉 레이싱 센터 차고 옆 쪽방", "origin": "노원 골목 배달 오토바이 가게 집", "family": "아빠는 노원 배달 오토바이 가게 · 누나 하나", "work": "도봉 레이싱 센터 안내 · 카트 코스 관리 (열여덟부터)", "kart": "빨간 카트 '번개' — 자주 망가져서 가산 철이 공장장에게 고치러 감 (맨날 혼남)", "bet": "63빌딩 두식과 누가 더 빠른지 내기 (카트는 부릉, 계단은 두식이 이김)" },
+    "feed": { "age": "스물여덟 살", "home": "어린이대공원 옆 사육사 숙소", "origin": "광진 골목 동물병원 집", "family": "엄마는 광진 골목 동물병원 수의사 · 고양이 콩이 · 팥이", "work": "어린이대공원 사육사 (스무 살부터 여덟 해) · 코끼리 · 펭귄 · 기린 · 사자 · 원숭이", "birthdays": "동물 생일을 다 외움 (코끼리 점보는 봄에 열두 살) · 노들섬 솜이 텃밭 채소를 먹이로 받음" },
+    "catchball": { "age": "스물다섯 살", "home": "고척스카이돔 옆 관리인 숙소", "origin": "섬 서쪽 개화산 숲 사슴 마을", "family": "부모님은 개화산 숲 · 쌍둥이 누나", "work": "고척스카이돔 수비 연습 · 캐치볼 손님 받기 (스무 살부터)", "notebooks": "공 궤적을 적은 공책 열한 권 · 아직 '왜 튀는지' 답을 못 찾음" }
+  },
+  "relations": {
+    "_about": "관계표 (설계 8-3): 주민마다 가까운 사이 2~4명. how 는 사이의 결 (축 차이). 다른 주민 이야기 노트 about_<code> 는 이 표를 따른다. 표에 없는 주민은 '이름은 들어 봤어' 정도로만",
+    "rangi": [
+      { "with": "mongsil", "how": "엄마 같음" }, { "with": "guide", "how": "동생 같음 (별이는 '광장 오빠')" },
+      { "with": "fish", "how": "물 얘기로 놀리는 아저씨" }, { "with": "karaoke", "how": "레미의 첫 관객" }
+    ],
+    "mongsil": [
+      { "with": "rangi", "how": "아들 같음" }, { "with": "guide", "how": "보증금 모으는 단골 손님" },
+      { "with": "factory", "how": "장부 맞추는 오랜 거래처 (둘 다 J)" }
+    ],
+    "guide": [
+      { "with": "rangi", "how": "광장 오빠" }, { "with": "mongsil", "how": "집 상담 · 보증금" },
+      { "with": "claw", "how": "계획 없이 같이 놀러 다님 (둘 다 NP)" }, { "with": "flight", "how": "즉흥 여행을 말리는 사촌 언니 (J ↔ P)" }
+    ],
+    "fish": [
+      { "with": "rangi", "how": "물 얘기로 놀림" }, { "with": "catchball", "how": "말없이 같이 낚시 (둘 다 I)" }, { "with": "kart", "how": "시끄러워서 피함" }
+    ],
+    "karaoke": [
+      { "with": "rangi", "how": "첫 관객" }, { "with": "kpop", "how": "무대 선후배, 무대 공포를 다독여 줌" },
+      { "with": "claw", "how": "홍대 이웃, 맨날 투닥" }, { "with": "fashion", "how": "공연 사진 담당" }
+    ],
+    "bug": [
+      { "with": "feed", "how": "텃밭 채소를 동물 먹이로" }, { "with": "fashion", "how": "텃밭 사진, 둘 다 조용함" }, { "with": "conductor", "how": "같은 양, 먼 친척" }
+    ],
+    "conductor": [
+      { "with": "bug", "how": "먼 친척" }, { "with": "kpop", "how": "음악 얘기" }, { "with": "flight", "how": "둘 다 NJ, 말이 적어도 편함" }
+    ],
+    "factory": [
+      { "with": "mongsil", "how": "장부 거래처" }, { "with": "stairs", "how": "운동 시합 맞수" }, { "with": "kart", "how": "카트 고장 수리, 맨날 혼냄 (J ↔ P)" }
+    ],
+    "kpop": [
+      { "with": "karaoke", "how": "무대 후배" }, { "with": "conductor", "how": "음악 얘기" }, { "with": "feed", "how": "서로 남만 챙긴다고 걱정 (둘 다 F)" }
+    ],
+    "kart": [
+      { "with": "factory", "how": "카트 수리 · 잔소리" }, { "with": "fish", "how": "피함" }, { "with": "stairs", "how": "누가 더 빠른지 내기" }
+    ],
+    "feed": [
+      { "with": "bug", "how": "채소" }, { "with": "kpop", "how": "서로 걱정" }, { "with": "catchball", "how": "동물 행동이 왜 그런지 물어보러 옴" }
+    ],
+    "stairs": [
+      { "with": "factory", "how": "맞수" }, { "with": "kart", "how": "내기" }, { "with": "flight", "how": "꼭대기 얘기 (둘 다 NTJ)" }
+    ],
+    "flight": [
+      { "with": "guide", "how": "사촌 동생" }, { "with": "conductor", "how": "말이 적어도 편함" }, { "with": "stairs", "how": "꼭대기 얘기" }
+    ],
+    "fashion": [
+      { "with": "bug", "how": "텃밭 사진, 둘 다 조용함" }, { "with": "guide", "how": "사진 찍을 명소를 물어봄" }, { "with": "karaoke", "how": "공연 사진 담당" }
+    ],
+    "claw": [
+      { "with": "guide", "how": "같이 놀러 다님" }, { "with": "karaoke", "how": "홍대 이웃, 맨날 투닥" }, { "with": "catchball", "how": "이론 말싸움 상대 (둘 다 NT)" }
+    ],
+    "catchball": [
+      { "with": "fish", "how": "말없이 낚시" }, { "with": "feed", "how": "동물 행동 질문" }, { "with": "claw", "how": "이론 말싸움" }
+    ]
+  },
+  "spots": {
+    "_about": "주민 생활 지점 (설계 5-2 at, 이미 있는 장소 안의 자리만 — 새 건물 없음). near: [랜드마크 id, 넓히기 전 x, z] (frontend seoulMap.nearLandmark). 계획표와 같이 화면에 내려간다. 김싸피 · 몽실 사장 광장 지점은 frontend npcLife.js LIFE_SPOTS 에 있고, host.<code> 는 그 주민의 미니 놀이 입구 옆 원래 자리 · 같이 가기 명소 id 는 그 명소 입구",
+    "myeongdong.street_w": { "near": ["myeongdong", 4.6, 5.2] },
+    "myeongdong.street_e": { "near": ["myeongdong", 11.4, 5.2] },
+    "myeongdong.shops": { "near": ["myeongdong", 8.0, 5.6] },
+    "myeongdong.boarding": { "near": ["myeongdong", 11.2, 1.2] },
+    "hongdae.alley": { "near": ["karaoke", -33.0, 9.2] },
+    "hongdae.salon": { "near": ["salon", -31.8, 4.9] },
+    "karaoke.back": { "near": ["karaoke", -36.8, 5.2] },
+    "clawshop.side": { "near": ["clawshop", -29.4, 6.6] },
+    "seongsu.alley_w": { "near": ["seongsu", 43.8, 14.9] },
+    "seongsu.alley_e": { "near": ["seongsu", 51.2, 14.9] },
+    "seongsu.cafe": { "near": ["seongsu", 45.6, 15.0] },
+    "seongsu.workshop": { "near": ["seongsu", 47.5, 10.2] },
+    "noryangjin.pier": { "near": ["noryangjin", -14.0, 36.6] },
+    "noryangjin.hut": { "near": ["noryangjin", -14.2, 40.4] },
+    "noryangjin.market": { "near": ["noryangjin", -19.0, 41.2] },
+    "nodeul.garden": { "near": ["nodeul", -11.3, 33.3] },
+    "nodeul.shed": { "near": ["nodeul", -8.9, 33.8] },
+    "nodeul.edge": { "near": ["nodeul", -12.6, 33.9] },
+    "b63.west": { "near": ["b63", -25.8, 29.5] },
+    "b63.south": { "near": ["b63", -23.5, 31.8] },
+    "b63.dorm": { "near": ["b63", -21.2, 31.6] },
+    "yeouido.park": { "near": ["b63", -28.5, 25.5] },
+    "gimpo.gate": { "near": ["gimpo", -95.8, 4.0] },
+    "gimpo.office": { "near": ["gimpo", -95.8, 0.6] },
+    "gimpo.lookout": { "near": ["gimpo", -95.8, 7.6] },
+    "artscenter.front": { "near": ["artscenter", 23.0, 59.6] },
+    "artscenter.garden": { "near": ["artscenter", 27.0, 60.2] },
+    "artscenter.back": { "near": ["artscenter", 19.0, 65.6] },
+    "gasan.gate": { "near": ["gasan", -56.6, 64.6] },
+    "gasan.yard": { "near": ["gasan", -53.2, 64.4] },
+    "gasan.house": { "near": ["gasan", -52.4, 60.4] },
+    "gangnam.stage_side": { "near": ["gangnamstn", 29.2, 50.6] },
+    "gangnam.crossing": { "near": ["gangnamstn", 33.0, 51.2] },
+    "gangnam.dorm": { "near": ["gangnamstn", 29.4, 46.8] },
+    "gangnam.coex": { "near": ["coex", 49.0, 36.0] },
+    "license.start": { "near": ["license", 52.0, -73.8] },
+    "license.track_w": { "near": ["license", 50.6, -76.4] },
+    "license.track_e": { "near": ["license", 57.6, -76.6] },
+    "license.garage": { "near": ["license", 56.8, -79.2] },
+    "childrenpark.fountain": { "near": ["childrenpark", 63.9, 9.6] },
+    "childrenpark.zoo_w": { "near": ["childrenpark", 60.6, 7.0] },
+    "childrenpark.zoo_e": { "near": ["childrenpark", 66.9, 9.5] },
+    "childrenpark.office": { "near": ["childrenpark", 61.0, 11.4] },
+    "gocheok.front_w": { "near": ["gocheok", -67.6, 52.0] },
+    "gocheok.front_e": { "near": ["gocheok", -62.4, 52.0] },
+    "gocheok.lodge": { "near": ["gocheok", -68.6, 50.0] }
+  },
+  "known": {
+    "_about": "주민 수첩 '알게 된 것' 사실 표 (설계 14-2 10단계). id = {주민}.{칸} (자기 이야기) · {주민}.with.{상대} (관계표 사이). label 은 수첩 칸 이름(관계는 상대 이름), text 는 주민이 그 사실을 말한 노트 대사 하나. 노트 대답의 reveals 가 이 id 를 가리키고, 고른 노트가 말하면 npc_known_facts 에 남는다",
+    "rangi": [
+      {"id": "rangi.name", "label": "이름", "text": "김싸피. 이 광장 지킴이야."},
+      {"id": "rangi.age", "label": "나이", "text": "스무 살쯤? 생일을 몰라서 광장 사람들이 대충 정해 줬어."},
+      {"id": "rangi.home", "label": "사는 곳", "text": "여기 광화문광장이 내 집이야. 밤엔 담장 밑에서 자."},
+      {"id": "rangi.origin", "label": "고향", "text": "나도 잘 몰라. 아주 어릴 때 경복궁 담장 아래서 발견됐대."},
+      {"id": "rangi.family", "label": "가족", "text": "진짜 부모님은 몰라. 대신 나를 키워 준 광장 사람들이랑 몽실 사장이 내 가족이야."},
+      {"id": "rangi.job", "label": "하는 일", "text": "이게 내 일이야. 광장 돌면서 별일 없나 살피는 거."},
+      {"id": "rangi.like", "label": "좋아하는 것", "text": "저녁에 광장 불이 하나둘 켜지는 거. 그거 보면 오늘도 무사히 지나갔구나 싶어."},
+      {"id": "rangi.fear", "label": "무서운 것", "text": "천둥. 덩치는 이래도 천둥 치면 몽실 사장네로 뛰어가."},
+      {"id": "rangi.dream", "label": "꿈", "text": "섬 사람들한테 진짜 광장 지킴이로 인정받는 거. 아직 갈 길이 멀지만."},
+      {"id": "rangi.with.mongsil", "label": "몽실 사장", "text": "광장 옆 골목 복덕방에 계실 거야. 지금쯤 보리차 끓이고 계시겠다."},
+      {"id": "rangi.with.guide", "label": "안내원 별이", "text": "별이는 동생 같아. 섬 동네를 다 걸어 보겠다고 늘 수첩 들고 다녀."},
+      {"id": "rangi.with.fish", "label": "첨벙", "text": "첨벙 아저씨는 만날 물 얘기로 나를 놀려. 내가 물 무서워하는 걸 알거든."},
+      {"id": "rangi.with.karaoke", "label": "레미", "text": "레미 노래는 내가 처음 들은 관객이야. 언젠가 광장에서 공연했으면 좋겠어."}
+    ],
+    "mongsil": [
+      {"id": "mongsil.name", "label": "이름", "text": "몽실이에요. 다들 몽실 사장이라고 불러요."},
+      {"id": "mongsil.age", "label": "나이", "text": "나이는 비밀이에요. 복덕방 한 지 삼십 년이니까 짐작은 하시겠지요."},
+      {"id": "mongsil.home", "label": "사는 곳", "text": "가게 뒷방에서 살아요. 출근이 세 걸음이라 편해요."},
+      {"id": "mongsil.origin", "label": "고향", "text": "섬 동쪽 목장에서 왔어요. 젊을 때 남편이랑 이 골목에 가게를 열었지요."},
+      {"id": "mongsil.family", "label": "가족", "text": "남편은 몇 해 전에 먼저 떠났어요. 지금은 이 가게가 가족이에요."},
+      {"id": "mongsil.job", "label": "하는 일", "text": "집 사고파는 걸 도와드려요. 값이랑 계약은 집 문 앞 부동산 창에 다 나와요."},
+      {"id": "mongsil.like", "label": "좋아하는 것", "text": "볕 잘 드는 집에 손님이 이사 들어가는 걸 보는 게 제일 좋아요."},
+      {"id": "mongsil.fear", "label": "무서운 것", "text": "미끄러운 물가요. 이 무릎으로 넘어지면 큰일이에요."},
+      {"id": "mongsil.dream", "label": "꿈", "text": "섬 사람들이 다 볕 드는 집 한 칸씩 갖는 거요. 그게 제 꿈이에요."},
+      {"id": "mongsil.with.rangi", "label": "김싸피", "text": "싸피요? 꼬맹이 때부터 봐 와서 제 아들 같은 녀석이에요."},
+      {"id": "mongsil.with.guide", "label": "안내원 별이", "text": "별이는 보증금 모으는 중인 단골 손님이에요. 언젠가 집 장만할 거예요."},
+      {"id": "mongsil.with.factory", "label": "공장장 철이", "text": "철이는 장부를 저만큼 꼼꼼히 맞추는 사람이에요. 그래서 잘 맞지요."}
+    ],
+    "guide": [
+      {"id": "guide.name", "label": "이름", "text": "별이예요! 명동 관광안내소 안내원이라 다들 '안내원 별이'라고 불러요."},
+      {"id": "guide.age", "label": "나이", "text": "스물네 살이에요! 안내소 일은 열여덟에 시작해서 벌써 여섯 해째예요."},
+      {"id": "guide.home", "label": "사는 곳", "text": "명동 골목 안쪽 하숙집에 살아요. 창문은 작아도 아침 햇살이 잘 들어요!"},
+      {"id": "guide.origin", "label": "고향", "text": "섬 동쪽 끝 바닷가 마을이요! 파도 소리 들으며 자랐어요."},
+      {"id": "guide.family", "label": "가족", "text": "부모님은 섬 동쪽 끝 바닷가 마을에서 고깃배를 타세요. 가끔 편지가 와요!"},
+      {"id": "guide.job", "label": "하는 일", "text": "명동 관광안내소 안내원이에요! 길 잃은 사람 데려다주는 게 제일 좋아요."},
+      {"id": "guide.like", "label": "좋아하는 것", "text": "걷는 거요! 처음 가 보는 골목 모퉁이를 돌 때가 제일 두근거려요."},
+      {"id": "guide.fear", "label": "무서운 것", "text": "벌레요, 길 안내하다가도 날아오면 소리부터 질러요. 창피하지만요."},
+      {"id": "guide.dream", "label": "꿈", "text": "섬 스물다섯 동네를 다 걸어 보는 거요! 지금 열아홉 곳 걸었으니까 여섯 곳 남았어요."},
+      {"id": "guide.with.rangi", "label": "김싸피", "text": "광장 오빠요! 덩치는 큰데 마음은 엄청 여려서 친오빠 같아요."},
+      {"id": "guide.with.mongsil", "label": "몽실 사장", "text": "몽실 사장님은 제 보증금 상담해 주시는 분이에요. 언젠가 제 집 구해 주신댔어요!"},
+      {"id": "guide.with.claw", "label": "탕탕", "text": "탕탕은 같이 놀러 다니는 친구예요! 둘 다 계획이 없어서 늘 엉뚱한 데 도착해요."},
+      {"id": "guide.with.flight", "label": "하늘 기장", "text": "하늘 기장 언니는 제 사촌 언니예요! 제가 즉흥 여행 간다 하면 날씨부터 따져요."}
+    ],
+    "karaoke": [
+      {"id": "karaoke.name", "label": "이름", "text": "나는 레미! 홍대 코인노래방 지키는 하얀 고양이다냥."},
+      {"id": "karaoke.age", "label": "나이", "text": "스물한 살! 목소리는 아직 열일곱 같다는 소리 들어."},
+      {"id": "karaoke.home", "label": "사는 곳", "text": "노래방 뒤 옥탑방! 밤엔 별이 쏟아진다냥."},
+      {"id": "karaoke.origin", "label": "고향", "text": "홍대 골목 토박이야. 노래방 문틈 노래 들으면서 컸어."},
+      {"id": "karaoke.family", "label": "가족", "text": "엄마는 홍대 골목에서 생선 가게 하셔. 동생도 둘이나 있어."},
+      {"id": "karaoke.job", "label": "하는 일", "text": "코인노래방 밤 가게 맡고 있어. 사장님 대신 내가 지켜."},
+      {"id": "karaoke.like", "label": "좋아하는 것", "text": "노래랑 박수 소리! 그거면 하루가 꽉 차."},
+      {"id": "karaoke.fear", "label": "무서운 것", "text": "큰 무대… 사람이 아주 많으면 목소리가 떨려."},
+      {"id": "karaoke.dream", "label": "꿈", "text": "광화문 불빛 아래서 혼자 공연하는 거. 아직 아무한테도 말 안 했어."},
+      {"id": "karaoke.with.rangi", "label": "김싸피", "text": "싸피는 내 첫 관객이야! 내 노래를 처음 끝까지 들어 줬어."},
+      {"id": "karaoke.with.kpop", "label": "연습생 유나", "text": "유나 선배! 내가 무대 앞에서 떨 때마다 다독여 줘."},
+      {"id": "karaoke.with.claw", "label": "탕탕", "text": "탕탕은 옆 가게 말 많은 고양이야. 만나기만 하면 투닥거려."},
+      {"id": "karaoke.with.fashion", "label": "찰칵", "text": "찰칵은 내 공연 사진 찍어 주는 조용한 친구야. 사진이 진짜 예뻐."}
+    ],
+    "claw": [
+      {"id": "claw.name", "label": "이름", "text": "탕탕이야. 홍대 인형뽑기 가게 주인이다냥."},
+      {"id": "claw.age", "label": "나이", "text": "스물셋. 가게 물려받은 지는 사 년째야."},
+      {"id": "claw.home", "label": "사는 곳", "text": "인형뽑기 가게 뒷방에서 살아. 기계 소리 들으면서 자야 잠이 와."},
+      {"id": "claw.origin", "label": "고향", "text": "홍대 토박이야. 오락실 기계 소리 들으면서 자랐어."},
+      {"id": "claw.family", "label": "가족", "text": "홍대 오락실 집 막내야. 형이 둘인데 둘 다 나보다 말싸움을 못 해."},
+      {"id": "claw.job", "label": "하는 일", "text": "인형뽑기 가게 해. 기계 여섯 대를 내가 다 손봐."},
+      {"id": "claw.like", "label": "좋아하는 것", "text": "말싸움, 새 이론, 처음 가 보는 골목. 다 머리를 굴리게 하는 거지."},
+      {"id": "claw.fear", "label": "무서운 것", "text": "물. 털 젖는 건 이론으로도 못 견뎌."},
+      {"id": "claw.dream", "label": "꿈", "text": "내 이론으로 황금 해치를 뽑는 거. 그럼 공책 세 권이 다 증명되는 거다냥."},
+      {"id": "claw.with.guide", "label": "안내원 별이", "text": "별이? 계획 없이 놀러 다니는 짝꿍이야, 수첩은 꼼꼼한데 계획은 맨날 바뀐다냥."},
+      {"id": "claw.with.karaoke", "label": "레미", "text": "레미? 옆집 노래방 고양이, 만나기만 하면 투닥거리지."},
+      {"id": "claw.with.catchball", "label": "피융", "text": "피융은 고척 사슴인데, 공이 왜 튀는지로 나랑 한 시간씩 말싸움해. 최고의 맞수다냥."}
+    ],
+    "fashion": [
+      {"id": "fashion.name", "label": "이름", "text": "찰칵이야. 셔터 소리라서."},
+      {"id": "fashion.age", "label": "나이", "text": "열아홉 살."},
+      {"id": "fashion.home", "label": "사는 곳", "text": "카페거리 뒤 구두 공방 다락. 거기가 작업실이야."},
+      {"id": "fashion.origin", "label": "고향", "text": "성수동 구두 공방. 거기서 나고 자랐어."},
+      {"id": "fashion.family", "label": "가족", "text": "구두 공방 할아버지가 날 키워 줬어."},
+      {"id": "fashion.job", "label": "하는 일", "text": "거리 사진 찍어. 지나가는 사람들 옷차림."},
+      {"id": "fashion.like", "label": "좋아하는 것", "text": "노을. 그리고 골목에 길게 늘어진 그림자."},
+      {"id": "fashion.fear", "label": "무서운 것", "text": "사람 아주 많은 곳. 사진기를 꼭 끌어안게 돼."},
+      {"id": "fashion.dream", "label": "꿈", "text": "…작은 사진 전시. 아직 아무한테도 말 안 했어."},
+      {"id": "fashion.with.bug", "label": "솜이", "text": "솜이 텃밭 사진 찍어 주러 가끔 가. 둘 다 말이 없어서 편해."},
+      {"id": "fashion.with.guide", "label": "안내원 별이", "text": "별이는 명소를 다 알아. 사진 찍을 데 물어보면 수첩을 펼쳐 줘."},
+      {"id": "fashion.with.karaoke", "label": "레미", "text": "레미 공연 사진은 늘 내가 찍어. 무대 위 레미는 진짜 빛나."}
+    ],
+    "fish": [
+      {"id": "fish.name", "label": "이름", "text": "첨벙. 다들 첨벙 아저씨라고 해."},
+      {"id": "fish.age", "label": "나이", "text": "쉰여덟. 강가에서만 사십 년이야."},
+      {"id": "fish.home", "label": "사는 곳", "text": "수산시장 옆 강가 오두막."},
+      {"id": "fish.origin", "label": "고향", "text": "노량진 나루터 집. 여기서 태어났어."},
+      {"id": "fish.family", "label": "가족", "text": "혼자 살아. 낚싯대 일곱 자루가 식구야."},
+      {"id": "fish.job", "label": "하는 일", "text": "낚시터 지켜. 손님 오면 줄 묶어 주고."},
+      {"id": "fish.like", "label": "좋아하는 것", "text": "새벽 물안개. 찌가 쏙 들어가는 순간."},
+      {"id": "fish.fear", "label": "무서운 것", "text": "천둥. 물 위에서 번개 치면 끝이야."},
+      {"id": "fish.dream", "label": "꿈", "text": "한강 대장 다시 잡는 거. 그거 하나야."},
+      {"id": "fish.with.rangi", "label": "김싸피", "text": "광장 김싸피? 물 무서워하는 녀석이야, 물 얘기만 하면 얼굴이 하얘져."},
+      {"id": "fish.with.catchball", "label": "피융", "text": "피융은 가끔 와서 옆에 앉아. 둘 다 말이 없어, 그게 좋아."},
+      {"id": "fish.with.kart", "label": "부릉", "text": "부릉은 시끄러워. 멀리서 보이면 나는 오두막 들어가."}
+    ],
+    "bug": [
+      {"id": "bug.name", "label": "이름", "text": "솜이야. 노들섬 텃밭 돌보는 양이음매."},
+      {"id": "bug.age", "label": "나이", "text": "스무 살. 노들섬에 온 지는 네 해째야."},
+      {"id": "bug.home", "label": "사는 곳", "text": "텃밭 옆 창고 다락. 비 오면 지붕 소리가 꼭 자장가 같아."},
+      {"id": "bug.origin", "label": "고향", "text": "섬 남쪽 언덕 양 마을. 거긴 바람에 풀이 파도처럼 누워."},
+      {"id": "bug.family", "label": "가족", "text": "엄마 아빠는 남쪽 언덕 양 마을에서 양털 공방 해."},
+      {"id": "bug.job", "label": "하는 일", "text": "노들섬 텃밭 돌봐. 물 주고, 잡초 뽑고, 벌레들 안부 묻고."},
+      {"id": "bug.like", "label": "좋아하는 것", "text": "이슬, 구름, 노을. 그리고 느릿느릿 가는 달팽이."},
+      {"id": "bug.fear", "label": "무서운 것", "text": "천둥. 하늘이 꼭 화난 북 같아서 다락에 숨어."},
+      {"id": "bug.dream", "label": "꿈", "text": "텃밭 벌레들 이야기로 그림책 만드는 거. 점순이가 주인공이야."},
+      {"id": "bug.with.feed", "label": "사육사 누리", "text": "누리는 어린이대공원 사육사야. 내 채소를 동물들 밥으로 받아 가."},
+      {"id": "bug.with.fashion", "label": "찰칵", "text": "찰칵은 가끔 텃밭 사진 찍으러 와. 둘 다 말이 없어서 편해."},
+      {"id": "bug.with.conductor", "label": "마에스트로 양", "text": "마에스트로 양 아저씨는 같은 양 마을 먼 친척이야. 가끔 내 걱정을 해 줘."}
+    ],
+    "stairs": [
+      {"id": "stairs.name", "label": "이름", "text": "두식이에요! 다들 계단왕 두식이라고 불러요."},
+      {"id": "stairs.age", "label": "나이", "text": "스물여섯이에요. 계단 안내원 된 지는 육 년째고요."},
+      {"id": "stairs.home", "label": "사는 곳", "text": "63빌딩 뒤 직원 숙소에 살아요. 계단까지 걸어서 이 분이에요."},
+      {"id": "stairs.origin", "label": "고향", "text": "남산 숲 다람쥐 마을 출신이에요. 나무 타는 게 제 첫 계단이었죠."},
+      {"id": "stairs.family", "label": "가족", "text": "일곱 형제 중 첫째예요. 동생들 데리고 남산 오르던 게 제 첫 훈련이었어요."},
+      {"id": "stairs.job", "label": "하는 일", "text": "63빌딩 계단 안내원이에요. 계단 오르는 손님을 꼭대기까지 데려가요!"},
+      {"id": "stairs.like", "label": "좋아하는 것", "text": "높은 곳, 기록, 그리고 목표를 하나 지우는 순간이요!"},
+      {"id": "stairs.fear", "label": "무서운 것", "text": "좁은 엘리베이터요. 멈췄던 그날이 자꾸 생각나요."},
+      {"id": "stairs.dream", "label": "꿈", "text": "섬에서 제일 높은 곳들을 다 기록으로 남기는 거요. 63빌딩, 남산, 북악까지요!"},
+      {"id": "stairs.with.factory", "label": "공장장 철이", "text": "가산 철이 공장장님은 제 운동 맞수예요! 팔씨름은 지고, 계단은 제가 이겨요."},
+      {"id": "stairs.with.kart", "label": "부릉", "text": "부릉이랑은 누가 더 빠른지 매번 내기해요. 카트 타면 걔가, 계단이면 제가 이겨요!"},
+      {"id": "stairs.with.flight", "label": "하늘 기장", "text": "하늘 기장님이랑은 높은 데서 본 섬 얘기를 나눠요. 기장님은 하늘에서, 저는 꼭대기에서요."}
+    ],
+    "flight": [
+      {"id": "flight.name", "label": "이름", "text": "하늘입니다. 다들 하늘 기장이라고 부릅니다."},
+      {"id": "flight.age", "label": "나이", "text": "서른둘입니다. 비행은 열두 해째입니다, 이상입니다."},
+      {"id": "flight.home", "label": "사는 곳", "text": "김포 공항 옆 기장 숙소에 삽니다. 활주로까지 오 분입니다, 이상입니다."},
+      {"id": "flight.origin", "label": "고향", "text": "섬 동쪽 끝 바닷가 마을입니다. 등대지기 집에서 자랐습니다."},
+      {"id": "flight.family", "label": "가족", "text": "아버지는 섬 동쪽 끝 바닷가 마을에서 등대를 지키십니다."},
+      {"id": "flight.job", "label": "하는 일", "text": "김포에서 비행기를 몹니다. 김포 하늘길을 열두 해째 날고 있습니다."},
+      {"id": "flight.like", "label": "좋아하는 것", "text": "맑은 날 아침 하늘, 계산대로 맞아떨어지는 바람입니다."},
+      {"id": "flight.fear", "label": "무서운 것", "text": "천둥 번개 치는 먹구름입니다. 계산으로 피할 수 없는 날씨는 무섭습니다."},
+      {"id": "flight.dream", "label": "꿈", "text": "구름이 하나도 없는 날, 섬 전체를 한 번에 내려다보며 나는 것입니다."},
+      {"id": "flight.with.guide", "label": "안내원 별이", "text": "별이는 제 사촌 동생입니다. 즉흥 여행을 간다고 하면 저는 날씨부터 봅니다."},
+      {"id": "flight.with.conductor", "label": "마에스트로 양", "text": "마에스트로 양과는 말이 적어도 편합니다. 가끔 차 한 잔을 말없이 마십니다."},
+      {"id": "flight.with.stairs", "label": "계단왕 두식", "text": "두식은 63빌딩 꼭대기에서, 저는 그보다 높은 데서 섬을 봅니다. 그 얘기가 잘 통합니다."}
+    ],
+    "conductor": [
+      {"id": "conductor.name", "label": "이름", "text": "양이에요. 다들 마에스트로 양이라고 불러요."},
+      {"id": "conductor.age", "label": "나이", "text": "마흔셋이에요. 지휘봉을 잡은 지는 열다섯 해가 됐네요."},
+      {"id": "conductor.home", "label": "사는 곳", "text": "예술의전당 뒤 작은 관사에 살아요. 창문을 열면 연습 소리가 들려요."},
+      {"id": "conductor.origin", "label": "고향", "text": "섬 남쪽 언덕 양 마을에서 자랐어요. 풀 소리를 들으며 박자를 세던 아이였어요."},
+      {"id": "conductor.family", "label": "가족", "text": "혼자 살아요. 노들섬 솜이가 같은 마을 먼 친척 조카예요."},
+      {"id": "conductor.job", "label": "하는 일", "text": "예술의전당 오케스트라 지휘자예요. 여러 소리를 한 마음으로 묶는 일이에요."},
+      {"id": "conductor.like", "label": "좋아하는 것", "text": "곡 끝나고 박수 나오기 전의 고요요. 그 짧은 순간이 제일 좋아요."},
+      {"id": "conductor.fear", "label": "무서운 것", "text": "갑자기 터지는 큰 소리요. 귀가 예민해서 오래 남아요."},
+      {"id": "conductor.dream", "label": "꿈", "text": "섬 사람들이 다 같이 부를 수 있는 노래를 하나 만들고 싶어요."},
+      {"id": "conductor.with.bug", "label": "솜이", "text": "솜이는 같은 양 마을 먼 친척 조카예요. 벌레에게 이름 붙여 주는 마음이 참 고와요."},
+      {"id": "conductor.with.kpop", "label": "연습생 유나", "text": "강남역 유나요? 음악 이야기로 잘 통하는데, 남 챙기느라 자기 연습을 놓치는 게 걱정이에요."},
+      {"id": "conductor.with.flight", "label": "하늘 기장", "text": "하늘 기장이요? 말없이 차 한 잔 같이 마셔도 편한 분이에요."}
+    ],
+    "factory": [
+      {"id": "factory.name", "label": "이름", "text": "철이다. 가산 로봇 공장장이다."},
+      {"id": "factory.age", "label": "나이", "text": "쉰둘이다. 공장에서만 서른 해다."},
+      {"id": "factory.home", "label": "사는 곳", "text": "가산 공장 옆 사택이다."},
+      {"id": "factory.origin", "label": "고향", "text": "가산 공구 골목 대장간 집이다."},
+      {"id": "factory.family", "label": "가족", "text": "아내와 둘이 산다. 딸은 섬 북쪽 학교 선생님이다."},
+      {"id": "factory.job", "label": "하는 일", "text": "로봇 공장장이다. 벨트 보고, 부품 세고, 점검한다."},
+      {"id": "factory.like", "label": "좋아하는 것", "text": "칸이 꽉 찬 부품 상자. 정각에 울리는 점심 종."},
+      {"id": "factory.fear", "label": "무서운 것", "text": "사고. 기계에 손 끼는 것."},
+      {"id": "factory.dream", "label": "꿈", "text": "공장장 자리 넘겨줄 때까지 무사고. 그거 하나다."},
+      {"id": "factory.with.mongsil", "label": "몽실 사장", "text": "광화문 몽실 사장. 사택 장부를 서른 해 가까이 같이 맞췄다."},
+      {"id": "factory.with.stairs", "label": "계단왕 두식", "text": "63빌딩 두식. 운동 시합 맞수다, 팔씨름은 내가 이기고 계단은 그 녀석이 이긴다곰."},
+      {"id": "factory.with.kart", "label": "부릉", "text": "부릉? 카트를 또 망가뜨려서 끌고 온다, 순서 없이 밟기만 하니까 그렇다."}
+    ],
+    "kpop": [
+      {"id": "kpop.name", "label": "이름", "text": "유나예요! 강남역 무대 연습생이고요."},
+      {"id": "kpop.age", "label": "나이", "text": "스물두 살이에요. 연습생은 여섯 해째고요."},
+      {"id": "kpop.home", "label": "사는 곳", "text": "강남역 뒤 연습생 숙소요. 다섯 명이 같이 살아요."},
+      {"id": "kpop.origin", "label": "고향", "text": "강동 골목 떡집이요! 떡집 앞에서 춤추다가 연습생이 됐어요."},
+      {"id": "kpop.family", "label": "가족", "text": "부모님은 강동 골목에서 떡집 하세요. 고등학생 남동생도 하나 있어요."},
+      {"id": "kpop.job", "label": "하는 일", "text": "강남역 무대 연습생이에요. 포즈 챌린지 손님도 받고요!"},
+      {"id": "kpop.like", "label": "좋아하는 것", "text": "다섯 명 동작이 딱 맞는 순간이요! 소름 돋아요."},
+      {"id": "kpop.fear", "label": "무서운 것", "text": "팀을 실망시키는 거요… 제가 실수해서 다 같이 떨어질까 봐요."},
+      {"id": "kpop.dream", "label": "꿈", "text": "데뷔요! 근데 혼자 말고 다섯이 다 같이요, 다섯별 화이팅!"},
+      {"id": "kpop.with.karaoke", "label": "레미", "text": "레미요? 제 무대 후배인데, 노래 실력은 저보다 나은데도 큰 무대 앞에서 떨어요."},
+      {"id": "kpop.with.conductor", "label": "마에스트로 양", "text": "마에스트로 양 선생님이요? 음악 얘기로 정말 잘 통해요, 곡마다 숨은 마음을 알려 줘요."},
+      {"id": "kpop.with.feed", "label": "사육사 누리", "text": "누리 언니요? 만나면 서로 밥은 먹었냐고 물어요, 둘 다 남만 챙긴다고 걱정해요."}
+    ],
+    "kart": [
+      {"id": "kart.name", "label": "이름", "text": "부릉! 레이싱 센터 안내하는 강아지야."},
+      {"id": "kart.age", "label": "나이", "text": "스물두 살! 한창 달릴 때야."},
+      {"id": "kart.home", "label": "사는 곳", "text": "레이싱 센터 차고 옆 쪽방! 일어나면 바로 출발선이야."},
+      {"id": "kart.origin", "label": "고향", "text": "노원 골목 오토바이 가게 집! 엔진 소리 들으면서 컸어."},
+      {"id": "kart.family", "label": "가족", "text": "아빠는 노원에서 배달 오토바이 가게 해. 누나도 하나 있어."},
+      {"id": "kart.job", "label": "하는 일", "text": "레이싱 센터 안내랑 카트 코스 관리! 열여덟부터 했어."},
+      {"id": "kart.like", "label": "좋아하는 것", "text": "빠른 거! 출발 신호 떨어지는 그 순간!"},
+      {"id": "kart.fear", "label": "무서운 것", "text": "목욕… 물에 들어가면 온몸이 굳어."},
+      {"id": "kart.dream", "label": "꿈", "text": "섬 한 바퀴 최고 기록! 그리고 레이싱 리그 다이아!"},
+      {"id": "kart.with.factory", "label": "공장장 철이", "text": "철이 공장장님은 번개 망가지면 제일 먼저 달려가는 데야. 고쳐 주면서 맨날 혼내지만멍."},
+      {"id": "kart.with.fish", "label": "첨벙", "text": "첨벙 아저씨는 내가 가면 오두막으로 쏙 들어가. 왜 그러지멍?"},
+      {"id": "kart.with.stairs", "label": "계단왕 두식", "text": "두식이랑 누가 더 빠른지 매번 내기해! 카트는 내가 이겨멍."}
+    ],
+    "feed": [
+      {"id": "feed.name", "label": "이름", "text": "누리예요, 어린이대공원 사육사요. 혹시 밥은 먹었어요?"},
+      {"id": "feed.age", "label": "나이", "text": "스물여덟이에요. 사육사는 여덟 해째고요."},
+      {"id": "feed.home", "label": "사는 곳", "text": "어린이대공원 옆 사육사 숙소요."},
+      {"id": "feed.origin", "label": "고향", "text": "광진 골목 동물병원 집에서 태어났어요."},
+      {"id": "feed.family", "label": "가족", "text": "엄마는 광진 골목에서 동물병원 해요. 수의사예요."},
+      {"id": "feed.job", "label": "하는 일", "text": "사육사예요. 코끼리 · 펭귄 · 기린 · 사자 · 원숭이를 돌봐요."},
+      {"id": "feed.like", "label": "좋아하는 것", "text": "동물들이 밥 싹 비운 그릇이요. 그거 보면 행복해요."},
+      {"id": "feed.fear", "label": "무서운 것", "text": "동물이 아픈 거요. 밥을 안 먹으면 밤새 곁에 있어요."},
+      {"id": "feed.dream", "label": "꿈", "text": "동물들이 아프지 않고 오래오래 사는 거요."},
+      {"id": "feed.with.bug", "label": "솜이", "text": "솜이요? 노들섬 텃밭 채소를 우리 동물들 먹이로 나눠 줘요, 기린이 솜이 상추를 제일 좋아해요."},
+      {"id": "feed.with.kpop", "label": "연습생 유나", "text": "유나는 저처럼 남만 챙겨요. 그래서 서로 너나 잘 챙기라고 잔소리해요."},
+      {"id": "feed.with.catchball", "label": "피융", "text": "피융은 원숭이가 왜 먹이를 훔치는지 물어보러 와요. 대답하면 질문이 또 생겨요."}
+    ],
+    "catchball": [
+      {"id": "catchball.name", "label": "이름", "text": "피융. 공 날아가는 소리라서."},
+      {"id": "catchball.age", "label": "나이", "text": "스물다섯. 수비는 스무 살에 시작했어."},
+      {"id": "catchball.home", "label": "사는 곳", "text": "고척스카이돔 옆 관리인 숙소."},
+      {"id": "catchball.origin", "label": "고향", "text": "섬 서쪽 개화산 숲. 사슴 마을이야."},
+      {"id": "catchball.family", "label": "가족", "text": "부모님은 개화산 숲에 계셔. 쌍둥이 누나도 있어."},
+      {"id": "catchball.job", "label": "하는 일", "text": "수비 연습하고, 캐치볼 손님 받아."},
+      {"id": "catchball.like", "label": "좋아하는 것", "text": "왜 그런지 모르는 거. 그걸 알아내는 순간."},
+      {"id": "catchball.fear", "label": "무서운 것", "text": "사람이 너무 많은 곳. 어디를 봐야 할지 모르겠어."},
+      {"id": "catchball.dream", "label": "꿈", "text": "공이 왜 튀는지 답을 찾는 거. 열두 번째 공책 첫 장에 적을 거야."},
+      {"id": "catchball.with.fish", "label": "첨벙", "text": "첨벙 아저씨? 가끔 옆에 앉아서 말없이 낚시해, 그게 좋아."},
+      {"id": "catchball.with.feed", "label": "사육사 누리", "text": "누리? 펭귄이 왜 줄 서서 걷는지 물어보러 가, 다 알려 줘사슴."},
+      {"id": "catchball.with.claw", "label": "탕탕", "text": "탕탕? 집게 이론으로 한 시간씩 말싸움해, 걔 이론엔 구멍이 있어사슴."}
+    ]
+  }
+}

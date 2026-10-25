@@ -8,13 +8,24 @@ import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
+import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
+import { paintDowntown } from './gangnamCity.js';
+import { paintIndustrial } from './gasanIndustrial.js';
+import { paintChangpowon } from './changpowonGarden.js';
+import { paintLicenseYard } from './licenseYard.js';
+import { paintBotanicPark } from './botanicPark.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
+import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
+const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
 
 export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
 export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
+// 섬 위 사람·동물 크기: ACTOR 보다 크게 (주민 키 1.7 × 0.8 = 1.36 · 1.0배 가게 문 1.85 의 3/4 쯤)
+//  차·도로·걷는 속도(이동 시간)·카메라 거리 말고 몸 크기에 붙은 것만 (수상택시·트램 안에선 ACTOR 로 줄여 지붕 아래에)
+export const PERSON = 0.8;
 // 서울 본토 동쪽 외해. 교통 계획이 서울의 길·선로를 바꾸지 않도록 마지막에 그린다.
 export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
 // 강원 아일랜드는 출발지(강동 선착장)를 따라 한강 넓히기(RIVER_D)만큼 남쪽으로 — 항로 길이·방향은 그대로
@@ -29,21 +40,30 @@ const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
 const STREAMS = [
-  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
-  { name: '청계천', w: 0.6, xz: [[3.4, -1.4], [10, -0.8], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8], [43.6, 0.6]].map(WXZ) }, // 마지막 점: 넓힌 칸에서도 중랑천에 닿게 // 광화문광장 끝에서 시작 (랜드마크 확대에 맞춰 조금 남쪽으로)
+  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.0405, 37.539]] }, // 하구는 곧게 남쪽으로 (성수대교 북단 진입로 동쪽에 붙지 않게)
+  { name: '청계천', w: 1.0, xz: [[11.75, -0.6], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8], [43.6, 0.6]].map(WXZ) }, // 마지막 점: 넓힌 칸에서도 중랑천에 닿게 // 청계광장 동쪽 끝(2단 폭포)에서 시작
   { name: '안양천', w: 0.9, pts: [[126.889, 37.432], [126.888, 37.455], [126.884, 37.478], [126.878, 37.497], [126.873, 37.515], [126.872, 37.530], [126.869, 37.545], [126.862, 37.558]] },
-  { name: '탄천', w: 0.9, pts: [[127.112, 37.468], [127.103, 37.483], [127.091, 37.497], [127.078, 37.509], [127.071, 37.520], [127.068, 37.530]] },
+  // 탄천: 잠실야구장 북쪽에서 서쪽으로 꺾어 잠실한강공원 서쪽 끝(코엑스 동쪽)으로 한강에 들어감 — 공원을 가로지르지 않게 (실제보다 서쪽 · 섬 좌표 · 예전 경위도 [127.112, 37.468] [127.103, 37.483] [127.091, 37.497] [127.078, 37.509] [127.071, 37.520] [127.068, 37.530])
+  { name: '탄천', w: 0.9, xz: [[122.6, 131.1], [114.5, 114], [103.7, 98.1], [95, 88.3], [87, 86.6], [84.2, 84.6], [83.6, 78], [83.2, 70], [82.9, 36.6]] },
   { name: '양재천', w: 0.6, pts: [[127.020, 37.469], [127.040, 37.476], [127.058, 37.484], [127.076, 37.493], [127.090, 37.497]] },
   { name: '불광천', w: 0.6, pts: [[126.927, 37.615], [126.913, 37.600], [126.903, 37.585], [126.893, 37.572]] },
-  { name: '샛강', w: 1.0, pts: [[126.951, 37.5185], [126.938, 37.5148], [126.927, 37.5178], [126.917, 37.5238], [126.906, 37.5325]] },
+  // 샛강: 여의도를 넓히려고 가운데를 남쪽으로 6칸 (양 끝 한강 하구는 그대로 · 섬 좌표 · 예전 경위도 [126.951, 37.5185] [126.938, 37.5148] [126.927, 37.5178] [126.917, 37.5238] [126.906, 37.5325])
+  { name: '샛강', w: 1.0, xz: [[-22.6, 63.1], [-27.5, 75], [-34.3, 83.8], [-44.2, 80.4], [-53.2, 73.6], [-60, 64], [-63.1, 57.7]] },
 ];
 
-// 한강 다리 (이름, lon, 다리 중심 위도, 동서 타일 보정)
+// 한강 다리 (이름, lon, 다리 중심 위도, 동서 타일 보정, 기울기°)
 // 서울섬엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
+//  기울기: 남북선 기준 (+ 남쪽 끝이 동쪽) · 실제 방향(OSM, shared/seoul-han-bridges.src.json)을 강둑에 직각 ±15° 안으로 (src/game/bridgeAngles.js · tests/bridgeAngles.test.js)
+//  가운데는 예전 남북 다리 자리 그대로 (동서 타일 보정 열 · 그 열의 강 가운데)
 export const BRIDGES = [
-  ['양화대교', 126.9033, 37.546], ['마포대교', 126.9345, 37.533],
-  ['한강대교', 126.9595, 37.520, 4], // 노들섬 텃밭 동쪽으로 진입 공간 확보 · 6칸 다리의 서쪽 인도가 섬 동쪽 끝에 바로 붙음 (섬에 걸치면 상판이 끊김)
-  ['반포대교', 126.9963, 37.515], ['성수대교', 127.0345, 37.534], ['잠실대교', 127.0925, 37.526],
+  ['양화대교', 126.9033, 37.546, 0, -14.2], ['마포대교', 126.9345, 37.533, 0, -21.5],
+  ['한강대교', 126.9595, 37.520, 4, -9.2], // 노들섬 텃밭 동쪽으로 진입 공간 확보 · 6칸 다리의 서쪽 인도가 섬 동쪽 끝에 바로 붙음 (섬에 걸치면 상판이 끊김)
+  ['반포대교', 126.9963, 37.515, 0, 9.1],
+  ['성수대교', 127.0345, 37.534, 0, 0], // 실제 −2.9° ≈ 남북 · 북단 동쪽 서울숲 출입구가 진입로 옆구리에 붙지 않게 남북 그대로 (강둑 직각 −14° 에서 15° 안)
+  ['잠실대교', 127.0925, 37.526, 0, 10.3],
+  // 서쪽 끝 · 동쪽 끝 (가운데를 바로: 하구처럼 넓은 서쪽 · 강이 남북으로 굽는 동쪽은 남북 칸 줄로 강둑을 못 찾음) · 기울기는 강둑 직각 ±15° 안 (bridgeAngles.js)
+  ['가양대교', 126.8612, 37.5677, 0, -27.7, [-96, 10]],   // 하구처럼 넓은 서쪽 · 강둑이 북서 → 남동으로 비스듬함
+  ['천호대교', 127.1163, 37.5425, 0, 50.2, [128, 31]],     // 잠실대교 동쪽에서 북동(바다 쪽)으로 흘러 나가는 한강을 직각으로 · 잠실철교(2호선) 자리에서 북동쪽으로 12칸 (철교 자리는 그대로) · 암사 부지 남서쪽
 ];
 
 // 랜드마크 배치 (중심 x,z / 반폭 hw, hd) — 3D 모양은 landmarks.js
@@ -55,6 +75,7 @@ export const LANDMARKS = [
   { id: 'gyeongbok', gu: '종로구', x: 0.5, z: -15, hw: 6.5, hd: 7.5, zone: 1, ground: 'plaza', door: [0, 8] },
   { id: 'bugak', gu: '종로구', x: 11.0, z: -14.3, hw: 2.4, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },   // 북악스카이웨이 팔각정 (야경 전망대) — 경복궁 뒤에 가려져서 경복궁 동쪽(예전 내 집 자리)으로
   { id: 'gwanghwamun', gu: '종로구', x: 0.5, z: -4, hw: 2.4, hd: 3.2, zone: 1, ground: 'plaza', door: [0, 3.5] },
+  { id: 'cheonggye', gu: '종로구', x: 8.7, z: -1.3, hw: 4, hd: 3, zone: 1, ground: 'plaza', door: [-4.5, 0] },   // 청계광장 (청계천 시작) — 광화문광장 동쪽 · 출입구는 광장 쪽 틈
   { id: 'heunginjimun', gu: '종로구', x: 21, z: -5.5, hw: 2, hd: 1.4, zone: 1, door: [0, 2] },
   { id: 'ddp', gu: '중구', x: 20.5, z: 4.5, hw: 3.2, hd: 2.3, zone: 1, ground: 'plaza', door: [0, -2.8] },
   { id: 'sungnyemun', gu: '중구', x: -2.5, z: 6, hw: 1.8, hd: 1.4, zone: 1, door: [0, 2] },
@@ -64,9 +85,7 @@ export const LANDMARKS = [
   { id: 'seongsu', gu: '성동구', x: 47.5, z: 12.5, hw: 3, hd: 1.8, zone: 1, ground: 'plaza', door: [0, 2.1] },     // 성수동 카페거리 (스트리트 스냅)
   { id: 'childrenpark', gu: '광진구', x: 63.5, z: 8.5, hw: 4, hd: 3.5, zone: 2, door: [0, 3.5] },
   { id: 'gyeongdong', gu: '동대문구', x: 37.5, z: -13.5, hw: 3.4, hd: 2, zone: 1, ground: 'plaza', door: [0, 2.6] },
-  { id: 'rosepark', gu: '중랑구', x: 60.5, z: -34, hw: 1.8, hd: 5, zone: 1, ground: 'path', door: [1.8, 0] },
-  { id: 'korea_univ', gu: '성북구', x: 33.5, z: -21.5, hw: 3.2, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 3] },
-  { id: 'april19', gu: '강북구', x: 17, z: -62, hw: 3, hd: 3, zone: 1, ground: 'plaza', door: [0, 3.2] },
+  { id: 'rosepark', gu: '중랑구', x: 60.5, z: -34, hw: 1.8, hd: 5, zone: 1, door: [1.8, 0] }, // 장미 정원 (roseGarden.js): 바닥은 잔디 그대로 · 돌길은 모델이 깖 · 크기·출입구는 landmarkSites.js
   { id: 'changpowon', gu: '도봉구', x: 42, z: -93, hw: 3.5, hd: 3, zone: 2, door: [0, 3] },
   { id: 'hwarangdae', gu: '노원구', x: 70, z: -43, hw: 3.6, hd: 1.8, zone: 1, ground: 'path', door: [0, 2] },
   { id: 'eunpyeong_hanok', gu: '은평구', x: -22, z: -60, hw: 4, hd: 3, zone: 1, door: [0, 3.3] },
@@ -77,6 +96,7 @@ export const LANDMARKS = [
   { id: 'itaewon', gu: '용산구', x: 11.5, z: 21, hw: 2.6, hd: 1.7, zone: 1, ground: 'plaza', door: [0, -2] },     // 이태원 지구촌 축제 (퍼레이드)
   { id: 'karaoke', gu: '마포구', x: -34.5, z: 6.8, hw: 1.7, hd: 1.4, zone: 1, ground: 'plaza', door: [0, 1.6] },      // 홍대 코인노래방 (리듬게임)
   { id: 'clawshop', gu: '마포구', x: -31.2, z: 6.6, hw: 1.2, hd: 1.2, zone: 1, ground: 'plaza', door: [0, 1.4] },     // 홍대 인형뽑기 가게
+  { id: 'hongdaePark', gu: '마포구', x: -24.5, z: 13, hw: 3.5, hd: 3, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 홍대 놀이터 (홍대 거리 동쪽 끝 · 그래피티 벽 · 놀이 타워 · hongdaePlayground.js)
   { id: 'license', gu: '노원구', x: 54, z: -77, hw: 4.6, hd: 3.4, zone: 1, ground: 'plaza', door: [0, 3.6] },          // 도봉운전면허시험장 (카트 레이싱)
   { id: 'worldcup', gu: '마포구', x: -46, z: -4, hw: 4.8, hd: 4, zone: 1, ground: 'plaza', door: [0, 4.3] },
   // 상점·내 집 (가게 안으로 들어갈 수 있음 — interior.js)
@@ -95,7 +115,6 @@ export const LANDMARKS = [
   { id: 'assembly', gu: '영등포구', x: -36, z: 22.5, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },
   { id: 'b63', gu: '영등포구', x: -23.5, z: 29.5, hw: 1.8, hd: 1.8, zone: 1, ground: 'plaza', door: [-2, 0] },
   { id: 'noryangjin', gu: '동작구', x: -19, z: 38.5, hw: 4, hd: 2.1, zone: 1, ground: 'plaza', door: [0, 2] },
-  { id: 'snu', gu: '관악구', x: -15, z: 72, hw: 2.6, hd: 1.4, zone: 1, ground: 'plaza', door: [0, -1.6] },
   { id: 'artscenter', gu: '서초구', x: 23, z: 63, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, -2.8] },
   { id: 'coex', gu: '강남구', x: 50, z: 41, hw: 3.6, hd: 4.4, zone: 1, ground: 'plaza', door: [0, -4.6] }, // 봉은사와 띄우고 사이를 앞마당으로 (선로가 끼어들지 않게)
   { id: 'bongeunsa', gu: '강남구', x: 50, z: 33.5, hw: 2.2, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
@@ -120,8 +139,8 @@ export function nearLandmark(id, x, z) {
   return [L.x + (x - L.x0) * s, L.z + (z - L.z0) * s];
 }
 
-// 숲(산이 있던 자리 → 평지 숲)
-const FORESTS = [
+// 숲(산이 있던 자리 → 평지 숲 · 남산·북악산은 그 위에 낮은 언덕 높이를 따로 얹음: terrainHeight.js)
+export const FORESTS = [
   ['북한산', 126.985, 37.665, 13], ['도봉산', 127.018, 37.692, 7], ['수락산', 127.078, 37.688, 6], ['불암산', 127.093, 37.650, 5],
   ['관악산', 126.957, 37.447, 11], ['청계산', 127.040, 37.437, 7], ['우면산', 127.005, 37.468, 4], ['아차산', 127.104, 37.568, 4],
   ['인왕산', 126.958, 37.585, 3.5], ['북악산', 126.982, 37.597, 5.5], ['안산', 126.942, 37.578, 2.5], ['대모산', 127.080, 37.474, 4], ['봉산', 126.902, 37.613, 3], ['개화산', 126.808, 37.580, 3],
@@ -138,6 +157,8 @@ export const STYLE_RECTS = [
 
 const EXPRESS_MIN = Math.round(W(24)); // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
 const HAN_WIDEN = 1;
+// 한강공원 고가 진입로: 공원 위를 높게 건너 비탈(BRIDGE_RAMP 3칸)로 내려와 옮긴 강변도로(공원 깊이 칸)에서 땅에 닿음 · 그 너머 땅 위 진입로
+const VIADUCT_OVER = 1, VIADUCT_LAND = 2;
 export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차선) · 인도 1
 // 실제 위치로 옮김 (src/data/landmarkSites.js): 경위도 → geo · 다리 동쪽 규칙 · 개별 보정 dx·dz · 게임 전용은 anchor 옆
 //  x0·z0(넓히기 전 좌표)는 그대로 → nearLandmark 로 붙인 자리(NPC·과일·스폰)도 랜드마크가 옮겨 간 만큼 같이 옮겨짐
@@ -168,8 +189,45 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   }
   // 부지 서쪽·북쪽 끝을 칸 경계에 맞춤 (끝이 칸 중간이면 그 칸까지 부지로 칠해져 바로 밖의 출입구가 부지 안에 들어감)
   const snap = (c, h) => Math.round(c - h) + h;
-  for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island || L.inRiver ? p[0] : snap(p[0], L.hw); L.z = L.island || L.inRiver ? p[1] : snap(p[1], L.hd); } }
+  for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island ? p[0] : snap(p[0], L.hw); L.z = L.island ? p[1] : snap(p[1], L.hd); } } // 물 위 랜드마크(세빛섬)도 칸에 맞춤 (보행 다리·출입구가 칸 가운데)
 }
+// 물가가 안쪽으로 파여 그 옆 차도가 물 위로 끊겨 보이던 곳 (섬 좌표 타원): 땅 그림·물가 절벽·걷기 판정만 땅으로 (terrainSurface.visibleTerrain)
+//  칸(tile)은 그대로 둠 — 칸을 바꾸면 도로 원본을 섬에 맞춰 자르는 결과가 달라져 먼 곳 도로까지 바뀜 · 지천 물은 그대로
+//  고척돔 북동쪽 서해 물가: 안양천로 서쪽 가장자리가 물 위로 나가던 홈
+export const LAND_FILLS = [{ x: -89.7, z: 112, rx: 2.7, rz: 2.4 }];
+export const inLandFill = (x, z) => LAND_FILLS.some((f) => ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2 <= 1);
+// 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 — 살짝 기운 타원에 물결 진 둘레 (불규칙한 둥근 호수) · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로
+//  (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양) · 서호 = 매직아일랜드(롯데월드 성) · 동호 = 러버덕 · 동호 북쪽 끝은 롯데월드몰 바로 아래
+//  rot: 기운 각 (라디안) · w: 둘레 물결 [진폭, 위상] 셋
+export const SEOKCHON_LAKES = [
+  { x: -5.6, z: 0.7, rx: 4.0, rz: 6.6, rot: -0.14, w: [[0.07, 0.4], [0.05, 2.2], [0.03, 1.1]] },
+  { x: 5.6, z: -0.5, rx: 4.0, rz: 6.9, rot: 0.16, w: [[0.06, 1.7], [0.05, 0.3], [0.035, 2.6]] },
+];
+export const SEOKCHON_WALK = 1.12;
+export const SEOKCHON_ISLAND = [-5.6, 0.9]; // 서호 매직아일랜드 (성 · 자이로드롭) 가운데 · 북쪽 산책로에서 나무다리로 건너감
+// 호수 하나의 정규 거리 (1 = 물가) · 둘레 물결 · 기운 좌표
+const lakeEdge = (e, a) => 1 + e.w[0][0] * Math.sin(3 * a + e.w[0][1]) + e.w[1][0] * Math.sin(5 * a + e.w[1][1]) + e.w[2][0] * Math.sin(2 * a + e.w[2][1]);
+const lakeLocal = (e, lx, lz) => { const dx = lx - e.x, dz = lz - e.z, c = Math.cos(e.rot), s = Math.sin(e.rot); return [(dx * c + dz * s) / e.rx, (-dx * s + dz * c) / e.rz]; };
+export const seokchonLakeD = (e, lx, lz) => { const [u, v] = lakeLocal(e, lx, lz); return Math.hypot(u, v) / lakeEdge(e, Math.atan2(v, u)); };
+// 호수 e 둘레(각 a)를 k 배 한 자리 [x, z] (부지 가운데 기준 칸) · 바깥쪽 법선 [nx, nz]
+export function seokchonLakePoint(e, a, k = 1) {
+  const r = lakeEdge(e, a) * k, u = Math.cos(a) * e.rx * r, v = Math.sin(a) * e.rz * r, c = Math.cos(e.rot), s = Math.sin(e.rot);
+  const x = e.x + u * c - v * s, z = e.z + u * s + v * c, n = Math.hypot(x - e.x, z - e.z) || 1;
+  return [x, z, (x - e.x) / n, (z - e.z) / n];
+}
+// 석촌호수 물가를 칸 대신 타원 그대로 (terrainSurface.visibleTerrain · 땅 그림·물가 절벽·걷기 판정이 같은 모양): 부지 밖이면 null
+//  칸(tile)은 칸 가운데로 칠한 그대로 (길찾기·미니맵)
+let seokchonSite = null;
+export function seokchonWaterAt(x, z) {
+  const L = seokchonSite ??= LANDMARKS.find((l) => l.id === 'seokchon'); // 자리는 모듈을 읽을 때 칸에 맞춰 둔 뒤라 그대로
+  const lx = x - L.x, lz = z - L.z;
+  if (Math.abs(lx) >= L.hw || Math.abs(lz) >= L.hd) return null;
+  const [ix, iz] = SEOKCHON_ISLAND, island = ((lx - ix) / 1.3) ** 2 + ((lz - iz) / 3.2) ** 2 <= 1, walkway = Math.abs(lx - ix) < 0.6 && lz < iz;
+  return seokchonLake(lx, lz) <= 1 && !island && !walkway;
+}
+export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => seokchonLakeD(e, lx, lz)));
+// 중랑천 보행 다리 자리 (섬 좌표 · 물길 가운데): 동대문구 · 중랑구 사이 건널 곳이 없던 구간 (seoulMap.streamFootbridges)
+export const STREAM_FOOTBRIDGES = [[86, -36], [77, -17], [61, 8], [58, 15.5], [37, 0.2]]; // 동대문구·중랑구 사이 둘 · 서울숲 서쪽 둘 (예전 동부간선도로·잇는 길이 건너던 자리 · 차도는 roadCuts.js 로 뺌)
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
@@ -184,12 +242,15 @@ export class SeoulMap {
     this.wk = new Uint8Array(n);
     this.zone = new Uint8Array(n);
     this.bkind = new Uint8Array(n); // 1 한강다리 2 작은 다리
+    this.footOnly = new Uint8Array(n); // 사람만 건너는 다리 칸 (중랑천 보행 다리 · 잇는 길·연결로가 지나가지 않음)
+    this.viaduct = new Uint8Array(n); // 한강공원 고가 진입로 밑 땅 (공원 그대로 · 차도 칸 아님 · 위 상판은 차도 속도)
     this.bridgeInfo = [];
     // 1) 기반 지형: 해안·한강·지천·숲·랜드마크·한강 다리·강변도로 (교통망 없음)
     this.decode();
     this.widenHan();
     this.addIslands();
     this.paintStreams();
+    this.fillNodeul();
     this.paintZones();
     this.riverside();
     this.hanBridges();
@@ -199,31 +260,87 @@ export class SeoulMap {
     this.protectLandmarkGround();
     this.pruneDeadEndBridges();
     this.expressways();
+    this.reclaimHanParks();
+    this.paintHanParks();
     this.nodeulFootbridge();
-    // 교통 계획 입력: 비섬 랜드마크 출입구 · 구 중심
-    this.doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
+    // 교통 계획 입력: 구 중심 · 건물·부지 출입구까지 들어가는 짧은 차도는 내지 않음 (걸어서 들어감) · 레이스 출발 깃발이 출입구 앞인 곳(carDoor · 운전면허시험장)만
+    this.doors = LANDMARKS.filter((L) => L.door && LANDMARK_SITES[L.id]?.carDoor).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
     this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
     // 2) 교통 계획: 역 → 선로 → 예약대 → 시멘트 도로(roads.json)·입체교차 (transportPlan.js, 실패하면 오류를 던짐)
     this.transport = planTransport(this, roads, tramRoads);
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
+    if (roads) this.paintRoseTunnel(roads);
+    this.streamFootbridges();
+    if (roads) paintDowntown(this); // 강남 도심 블록 바닥 (gangnamCity.js · 도로를 깐 뒤)
+    if (roads) paintIndustrial(this); // 가산디지털단지 산업단지 바닥 (gasanIndustrial.js · 도로를 깐 뒤)
+    if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon'));
+    if (roads) paintBotanicPark(this, LANDMARKS.find((l) => l.id === 'botanic')); // 서울식물원 정원 (botanicPark.js · 도로를 깐 뒤)
+    if (roads) paintLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js · 창포원 정원 다음 · 도로를 깐 뒤) // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
+    if (roads) this.dropStrayStreamBridges();
+    if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
     paintFarmIsland(this);
   }
 
-  // 노들섬 보행교: 한강을 넓혀 섬이 강 가운데로 떨어졌으므로 섬 북쪽 끝에서 북쪽 강변까지 땅 높이의 나무 다리 (2칸 폭)
-  //  강변도로와 만나는 곳은 건널목으로 열어 걸어서 섬(벌레 잡기)까지 감
+  // 노들섬 보행교: 강 가운데 섬에서 북쪽·남쪽 강둑까지 땅 높이의 나무 다리 (2칸 폭 · 섬 가운데 줄)
+  //  북쪽 강둑에서 강변도로와 만나는 곳은 건널목으로 열어 걸어서 섬(벌레 잡기)까지 가고, 섬을 지나 강 건너편까지 감
   nodeulFootbridge() {
-    const L = LANDMARKS.find((l) => l.id === 'nodeul'), tx0 = Math.floor(L.x + HX), tzc = Math.floor(L.z + HZ);
-    for (const tx of [tx0, tx0 + 1]) {
+    const L = LANDMARKS.find((l) => l.id === 'nodeul'), tx0 = Math.floor(L.x + HX) - 1, tzc = Math.floor(L.z + HZ);
+    for (const dz of [-1, 1]) for (const tx of [tx0, tx0 + 1]) {
       let tz = tzc;
-      while (tz > 0 && this.tile[this.i(tx, tz)] !== T.WATER) tz--;           // 섬 북쪽 끝
+      while (tz > 0 && tz < NZ - 1 && this.tile[this.i(tx, tz)] !== T.WATER) tz += dz;   // 섬 끝
       const run = [];
-      while (tz > 0 && this.tile[this.i(tx, tz)] === T.WATER && this.wk[this.i(tx, tz)] === WK.HAN) run.push(this.i(tx, tz--));
-      if (!run.length || run.length > W(20) || this.tile[this.i(tx, tz)] === T.WATER) continue; // 강변에 못 닿으면 놓지 않음
+      while (tz > 0 && tz < NZ - 1 && this.tile[this.i(tx, tz)] === T.WATER && this.wk[this.i(tx, tz)] === WK.HAN) { run.push(this.i(tx, tz)); tz += dz; }
+      if (!run.length || run.length > W(28) || this.tile[this.i(tx, tz)] === T.WATER) continue; // 강둑에 못 닿으면 놓지 않음
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; }
-      this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5);
+      if (dz < 0) this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5); // 북쪽 강변도로만 건널목 (남쪽은 건널목을 열면 한강대교 남쪽 끝 연결로가 그리로 굽이침 · 사람은 강변도로를 그냥 걸어서 건넘)
     }
+  }
+
+  // 지천 보행 다리 (STREAM_FOOTBRIDGES): 건널 곳이 60칸 넘게 없던 구간(중랑천)·DDP 앞 청계천에 사람만 건너는 나무 다리 · 도로를 다 깐 뒤 (차도가 이 다리로 오지 않게)
+  //  자리에서 동서로 물 칸을 이어 깔고 양쪽 강둑에 닿으면 놓음 (모양·걷는 띠는 footBridges.js)
+  streamFootbridges() {
+    for (const [x, z] of STREAM_FOOTBRIDGES) {
+      const [tx0, tz0] = this.t(x, z);
+      if (this.tile[this.i(tx0, tz0)] !== T.WATER || this.wk[this.i(tx0, tz0)] !== WK.STREAM) continue;
+      // 동서로 건너는 짧은 물 칸 줄 · 너무 길면(동서로 흐르는 청계천) 남북으로
+      const span = (dx, dz) => {
+        const wet = (n) => { const X = tx0 + dx * n, Z = tz0 + dz * n; return this.inb(X, Z) && this.tile[this.i(X, Z)] === T.WATER && this.wk[this.i(X, Z)] === WK.STREAM; };
+        let a = 0, b = 0; while (a > -8 && wet(a - 1)) a--; while (b < 8 && wet(b + 1)) b++;
+        if (b - a > 6 || !this.isLand(this.i(tx0 + dx * (a - 1), tz0 + dz * (a - 1))) || !this.isLand(this.i(tx0 + dx * (b + 1), tz0 + dz * (b + 1)))) return null;
+        const out = []; for (let n = a; n <= b; n++) out.push(this.i(tx0 + dx * n, tz0 + dz * n)); return out;
+      };
+      const run = span(1, 0) || span(0, 1);
+      if (!run) continue;
+      for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; this.footOnly[k] = 1; }
+    }
+  }
+
+  // 판정 차도가 아닌데 차도로 남은 칸 (부지 밖 · 예전 출입구 연결로·다리 진입로 자리): 그림에서 둥근 네모 조각으로 튀어나와 잔디로 되돌림
+  clearStrayApron() {
+    for (let k = 0; k < NX * NZ; k++) if (this.tile[k] === T.ROAD && this.zone[k] === ZN.NONE && !this.roadClass[k] && this.express[k] === EX.NONE && !this.viaduct[k]) this.tile[k] = T.GRASS;
+  }
+
+  // 차도가 지나지 않는 작은 다리 칸이 차도 다리 바로 옆에 남으면 (차도 곡선이 비켜 간 칸) 물로 되돌림 → 차도 다리 밑에 나무 보행 다리 토막이 삐져나오지 않게 (중랑천 하구)
+  dropStrayStreamBridges() {
+    for (let k = 0; k < NX * NZ; k++) {
+      if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.roadClass[k] || this.footOnly[k]) continue;
+      const tx = k % NX, tz = (k / NX) | 0;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.inb(tx + dx, tz + dz) && this.tile[this.i(tx + dx, tz + dz)] === T.BRIDGE && this.bkind[this.i(tx + dx, tz + dz)] === 2 && this.roadClass[this.i(tx + dx, tz + dz)])) continue;
+      this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; this.bkind[k] = 0;
+    }
+  }
+
+  // 중랑 장미터널 (roseTunnelPlan.js): 도로가 정해진 뒤 터널 자리 잔디 칸을 랜드마크 구역으로 → 나무·꽃·길가 소품·가로등이 안 들어옴
+  //  도로를 만들 때(roads = null)는 칠하지 않음 (터널 자리가 도로를 따라 정해지므로)
+  paintRoseTunnel(roads) {
+    const L = LANDMARKS.find((l) => l.id === 'rosepark');
+    const plan = (this.roseTunnel = roseTunnelPlan(roads, LANDMARKS.filter((l) => !l.inRiver && !l.island), [L.x + L.door[0], L.z + L.door[1]]));
+    const pts = [...plan.spine, ...plan.spur].map((p) => [p.x, p.z]).concat(...(plan.walks || []).map((w) => w.pts)), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+    this.each(Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...zs) - 2, Math.max(...zs) + 2, (k, x, z) => {
+      if (this.tile[k] === T.GRASS && !this.roadClass[k] && this.zone[k] === ZN.NONE && onRoseTunnel(plan, x, z, ROSE_TUNNEL_CLEAR)) this.zone[k] = ZN.LANDMARK; // 둘레 여유까지 (나무 그늘이 터널·돌길을 덮지 않게)
+    });
   }
 
   paintGangwonIsland() {
@@ -312,6 +429,14 @@ export class SeoulMap {
     for (let tz = c; tz <= d; tz++) for (let tx = a; tx <= b; tx++) fn(this.i(tx, tz), tx + 0.5 - HX, tz + 0.5 - HZ, tx, tz);
   }
 
+  // 노들섬: 넓힌 한강 가운데 동서로 긴 타원 섬 (landmarkSites.js size 반지름)
+  fillNodeul() {
+    const L = LANDMARKS.find((l) => l.id === 'nodeul');
+    this.each(L.x - L.hw - 1, L.x + L.hw + 1, L.z - L.hd - 1, L.z + L.hd + 1, (k, x, z) => {
+      if (((x - L.x) / L.hw) ** 2 + ((z - L.z) / L.hd) ** 2 <= 1) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI['용산구']; }
+    });
+  }
+
   addIslands() {
     const isl = (lmId, rx, rz, guName) => {
       const L = LANDMARKS.find((l) => l.id === lmId);
@@ -319,7 +444,7 @@ export class SeoulMap {
         if (((x - L.x) / rx) ** 2 + ((z - L.z) / rz) ** 2 <= 1) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI[guName]; }
       });
     };
-    isl('nodeul', W(3.2), W(1.6), '용산구');
+    this.fillNodeul(); // 크기는 landmarkSites.js size (동서로 긴 타원) · 지천을 그린 뒤 한 번 더 (섬 위로 지천 물길이 지나가도 섬은 땅)
     // 밤섬(새들의 섬, 출입 불가) · 선유도
     const [bx, bz] = geo(126.9265, 37.5395);
     this.each(bx - W(3), bx + W(3), bz - W(2), bz + W(2), (k, x, z) => { if (((x - bx) / W(2.6)) ** 2 + ((z - bz) / W(0.9)) ** 2 <= 1 && this.wk[k] === WK.HAN) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI['영등포구']; this.zone[k] = ZN.FOREST; } });
@@ -342,14 +467,21 @@ export class SeoulMap {
         }
       }
     }
-    // 석촌호수
-    const L = LANDMARKS.find((l) => l.id === 'seokchon');
-    const ls = L.scale || 1; // 랜드마크 크기 배율만큼 호수도
-    this.each(L.x - 4 * ls, L.x + 4 * ls, L.z - 3 * ls, L.z + 3 * ls, (k, x, z) => {
-      const dx = (x - L.x) / (3.4 * ls), dz = (z - L.z) / (1.9 * ls);
-      if (dx * dx + dz * dz <= 1 && Math.abs(x - L.x) > 0.6 * ls) { this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; }
-    });
+    this.paintSeokchon();
     void r;
+  }
+
+  // 석촌호수: 부지(16×12칸)를 꽉 채운 서호·동호 + 둘레 산책로(황토 길) · 두 호수 사이 남북 산책로 (북쪽 출입구 · 롯데월드 쪽)
+  //  서호 매직아일랜드·나무다리 칸은 땅 (걸어서 건너감) · 산책로 밖 네 모서리는 잔디 (벚나무 · landmarks.js seokchon)
+  paintSeokchon() {
+    const L = LANDMARKS.find((l) => l.id === 'seokchon');
+    this.each(L.x - L.hw, L.x + L.hw - 0.01, L.z - L.hd, L.z + L.hd - 0.01, (k, x, z) => {
+      const lx = x - L.x, lz = z - L.z, d = seokchonLake(lx, lz);
+      if (this.tile[k] === T.WATER) return;
+      const [ix, iz] = SEOKCHON_ISLAND, island = ((lx - ix) / 1.3) ** 2 + ((lz - iz) / 3.2) ** 2 <= 1, walkway = Math.abs(lx - ix) < 0.6 && lz < iz;
+      if (d <= 1 && !island && !walkway) { this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; }
+      else if (d <= SEOKCHON_WALK || Math.abs(lx) < 1.2) this.tile[k] = T.PATH;
+    });
   }
 
   paintZones() {
@@ -381,7 +513,7 @@ export class SeoulMap {
     const bfs = (d, q) => {
       for (let h = 0; h < q.length; h++) {
         const k = q[h], tx = k % NX, tz = (k / NX) | 0;
-        if (d[k] >= 3) continue;
+        if (d[k] >= 12) continue; // 한강공원 깊이(hanParks.js)까지
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
           const nx = tx + dx, nz = tz + dz;
           if (!this.inb(nx, nz)) continue;
@@ -403,59 +535,94 @@ export class SeoulMap {
     this.dHan = dH;
   }
 
+  // 한강 다리: 가운데(지금 자리)에서 기울기 방향 u 로 강을 건너는 폭 BRIDGE_W 띠 (임의 방향)
+  //  상판 = 띠 안 한강 물 칸 (조금이라도 걸치면 다리 칸 · 실제로 걸을 수 있는지는 onHanDeck 이 정확한 띠로)
+  //  진입로 = 강둑 너머 APPROACH 칸 (땅은 차도 칸, 바로 앞 지천은 작은 다리) · 줄(차로 폭 0.5칸마다)마다 강둑까지 재서 끝이 물에 걸치지 않게
+  //  bridgeInfo: 틀(cx, cz, ux, uz, vx, vz, hw) · 상판 곡면 구간 s0..s1 (모든 줄이 함께 물 위) · 진입로 끝 sA..sB · 북·남 끝 · 묶음 상자 x0..z1 · 칸
   hanBridges() {
-    for (const [name, lon, lat, offsetX = 0] of BRIDGES) {
+    const APPROACH = 4, BANK_RUN = 6; // 강 가운데 섬(노들섬)은 BANK_RUN 칸 안 땅이라 건너뜀
+    const wet = (k) => (this.tile[k] === T.WATER && this.wk[k] === WK.HAN) || (this.tile[k] === T.BRIDGE && this.bkind[k] === 1);
+    for (const [name, lon, lat, offsetX = 0, tilt = 0, at = null] of BRIDGES) {
       const [bx, bz0] = geoRaw(lon, lat);
       const tx0 = Math.floor(bx + HX) + Math.round(W(offsetX)), bz = warpZ(tx0 + 0.5 - HX, bz0); // 다리가 놓이는 열 기준으로 한강 넓히기
       const tc = Math.floor(bz + HZ), reach = Math.round(W(25)) + RIVER_D; // 강을 넓힌 만큼 강변을 더 멀리까지 찾음
-      let zN = -1, zS = -1;
-      for (let tz = tc; tz >= Math.max(0, tc - reach); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
-      for (let tz = tc; tz < Math.min(NZ, tc + reach); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
-      if (zN < 0 || zS < 0) continue;
-      // 폭 6칸: 인도 1 · 차도 4 · 인도 1 (큰길 4차선이 그대로 건너감). 가운데 두 칸은 예전 2칸 다리와 같음
-      const tiles = [], nTop = {}, sBot = {};
-      const lay = (k, tx, tz) => { tiles.push(k); nTop[tx] = Math.min(nTop[tx] ?? tz, tz); sBot[tx] = Math.max(sBot[tx] ?? tz, tz); };
-      for (let tx = tx0 - 2; tx < tx0 - 2 + BRIDGE_W; tx++) {
-        // 바깥 칸은 물가 모양이 달라서, 다리 끝에 물 틈이 남지 않게 땅에 닿을 때까지 늘림
-        let n = zN, s = zS;
-        while (n > 0 && zN - n < 4 && this.tile[this.i(tx, n)] === T.WATER) n--;
-        while (s < NZ - 1 && s - zS < 4 && this.tile[this.i(tx, s)] === T.WATER) s++;
-        for (let tz = n + 1; tz < s; tz++) {
-          const k = this.i(tx, tz);
-          if (this.tile[k] === T.WATER) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; lay(k, tx, tz); }
-          else if (this.zone[k] !== ZN.LANDMARK) { this.tile[k] = T.ROAD; lay(k, tx, tz); }
-        }
-        // 진입로가 다리 끝 바로 앞 지천을 만나면 작은 다리로 건너서 땅까지 이어 감 (넓힌 다리 끝이 지천에 걸리는 곳: 양화대교 남단)
-        //  한강 물이면 멈춤. 지천 칸은 길이 수에 넣지 않음 (다리 끝에서 6칸 안의 지천만)
-        const crossStream = (k, step) => {
-          if (this.tile[k] !== T.WATER || this.wk[k] !== WK.STREAM || step > 6) return false;
-          this.tile[k] = T.BRIDGE; this.bkind[k] = 2; tiles.push(k);
-          return true;
-        };
-        // 남단·북단 진입로: 강변 모래·자전거길·강변도로를 지나 땅까지 (시멘트 간선도로의 시작)
-        //  강가 공원(서울숲) 안에 내려앉는 다리는 공원 밖까지 이어서 다른 도로와 만나게 함
-        for (let tz = s, made = 0, step = 0; made < 4 && tz < NZ; tz++) {
-          const k = this.i(tx, tz);
-          if (this.tile[k] === T.ROAD && tz > s + 1) break;
-          if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
-          if (this.zone[k] === ZN.PARK && this.tile[k] === T.WATER) break; // 공원 안 물길은 다리로 덮지 않음
-          if (crossStream(k, ++step)) continue;
-          if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.ROAD; lay(k, tx, tz); if (this.zone[k] !== ZN.PARK) made++;
-        }
-        for (let tz = n, made = 0, step = 0; made < 4 && tz >= 0; tz--) {
-          const k = this.i(tx, tz);
-          if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
-          if (this.zone[k] === ZN.PARK && this.tile[k] === T.WATER) break; // 공원 안 물길은 다리로 덮지 않음
-          if (crossStream(k, ++step)) continue;
-          if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.ROAD; lay(k, tx, tz); if (this.zone[k] !== ZN.PARK) made++;
-        }
+      let cx, cz;
+      if (at) [cx, cz] = at; // 가운데 자리를 바로 (강이 남북으로 흐르거나 하구처럼 넓어 남북 칸 줄로는 강둑을 못 찾는 다리 · 가양·천호대교)
+      else {
+        let zN = -1, zS = -1;
+        for (let tz = tc; tz >= Math.max(0, tc - reach); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
+        for (let tz = tc; tz < Math.min(NZ, tc + reach); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
+        if (zN < 0 || zS < 0) continue;
+        cx = tx0 + 1 - HX; cz = (zN + 1 + zS) / 2 - HZ;
       }
-      // 다리 양끝 (간선도로 앵커): 가운데 두 칸 진입로의 끝
-      const nEnd = this.i(tx0, Math.max(nTop[tx0], nTop[tx0 + 1])), sEnd = this.i(tx0, Math.min(sBot[tx0], sBot[tx0 + 1]) - 1);
-      this.bridgeInfo.push({ name, x0: tx0 - 2 - HX, x1: tx0 - 2 + BRIDGE_W - HX, z0: zN + 1 - HZ, z1: zS - HZ, tiles, nEnd, sEnd });
+      const t = (tilt * Math.PI) / 180, ux = Math.sin(t), uz = Math.cos(t), vx = uz, vz = -ux, hw = BRIDGE_W / 2;
+      const P = (s, a) => [cx + ux * s + vx * a, cz + uz * s + vz * a];
+      const tileAt = (s, a) => { const [x, z] = P(s, a), tx = Math.floor(x + HX), tz = Math.floor(z + HZ); return this.inb(tx, tz) ? this.i(tx, tz) : -1; };
+      const bank = (s, a, dir) => { for (let d = 0; d < BANK_RUN; d += 0.5) { const k = tileAt(s + dir * d, a); if (k < 0 || wet(k)) return false; } return true; };
+      // 줄마다 강둑까지 (가운데에서 바깥으로 · 강 가운데 섬은 건너뜀)
+      const lines = [];
+      for (let a = -hw + 0.25; a < hw; a += 0.5) {
+        let sN = 0, sS = 0;
+        while (sN > -reach && !bank(sN - 0.25, a, -1)) sN -= 0.25;
+        while (sS < reach && !bank(sS + 0.25, a, 1)) sS += 0.25;
+        lines.push({ a, sN, sS });
+      }
+      const s0 = Math.max(...lines.map((l) => l.sN)), s1 = Math.min(...lines.map((l) => l.sS)); // 상판 곡면: 모든 줄이 물 위
+      // 한강공원(hanParks.js)에 닿는 끝: 공원 위를 고가로 건너 옮긴 강변도로 자리에서 땅에 닿음 (높은 상판 구간 h0..h1 · 비탈 BRIDGE_RAMP 칸)
+      const sNmin = Math.min(...lines.map((l) => l.sN)), sSmax = Math.max(...lines.map((l) => l.sS));
+      const dN = hanRoadDist(...P(sNmin - 1, 0)), dS = hanRoadDist(...P(sSmax + 1, 0));
+      const vN = dN >= VIADUCT_MIN_D ? dN + VIADUCT_OVER : 0, vS = dS >= VIADUCT_MIN_D ? dS + VIADUCT_OVER : 0;
+      const h0 = vN ? sNmin - vN : s0, h1 = vS ? sSmax + vS : s1;
+      const sA = vN ? h0 - VIADUCT_LAND : sNmin - APPROACH, sB = vS ? h1 + VIADUCT_LAND : sSmax + APPROACH;
+      const lineOf = (a) => lines[Math.max(0, Math.min(lines.length - 1, Math.floor((a + hw) / 0.5)))];
+      // 칸: 띠 안 점(칸마다 4×4)이 하나라도 있으면 · 그 점이 강 위면 상판, 강둑 너머면 진입로
+      const tiles = [], kind = new Map(); // k → 'deck' | 'approach'
+      const xs = [P(sA, -hw), P(sA, hw), P(sB, -hw), P(sB, hw)];
+      const tx0b = Math.floor(Math.min(...xs.map((p) => p[0])) + HX), tx1b = Math.floor(Math.max(...xs.map((p) => p[0])) + HX);
+      const tz0b = Math.floor(Math.min(...xs.map((p) => p[1])) + HZ), tz1b = Math.floor(Math.max(...xs.map((p) => p[1])) + HZ);
+      for (let tz = tz0b; tz <= tz1b; tz++) for (let tx = tx0b; tx <= tx1b; tx++) {
+        if (!this.inb(tx, tz)) continue;
+        let deck = false, appr = false;
+        for (let j = 0; j < 4 && !deck; j++) for (let i = 0; i < 4; i++) {
+          const dx = tx + (i + 0.5) / 4 - HX - cx, dz = tz + (j + 0.5) / 4 - HZ - cz, s = dx * ux + dz * uz, a = dx * vx + dz * vz;
+          if (Math.abs(a) > hw || s < sA || s > sB) continue;
+          const l = lineOf(a);
+          if (s >= l.sN && s <= l.sS) { deck = true; break; }
+          if (s >= (vN ? sA : l.sN - APPROACH) && s <= (vS ? sB : l.sS + APPROACH)) appr = true;
+        }
+        const k = this.i(tx, tz);
+        if (deck && wet(k)) kind.set(k, 'deck');
+        else if ((deck || appr) && this.tile[k] !== T.BRIDGE) kind.set(k, 'approach');
+      }
+      for (const [k, kd] of kind) {
+        if (kd === 'deck') { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; tiles.push(k); continue; }
+        // 진입로 밑 물(강둑이 비스듬해 남은 한강 물 · 바로 앞 지천, 공원(서울숲) 안이어도)은 이 다리 칸 (땅 높이 · 곡면 밖은 높이 0 · 진입로 상판이 덮음)
+        //  작은 다리(2)로 두면 지천 양쪽 땅이 바로 옆에서 이어진 곳은 막다른 다리로 지워짐 (pruneDeadEndBridges) · 예전 남북 다리도 줄을 늘려 덮었음
+        if (this.tile[k] === T.WATER && this.wk[k] !== WK.OUT) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; tiles.push(k); continue; }
+        if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) continue;
+        // 고가(높은 상판·비탈 위쪽) 밑 땅은 차도로 깔지 않고 그대로 (공원이 이어짐) · 비탈이 땅에 닿는 끝만 땅 위 차도
+        const kx = (k % NX) + 0.5 - HX - cx, kz = ((k / NX) | 0) + 0.5 - HZ - cz, ks = kx * ux + kz * uz;
+        if ((vS && ks > s1 && ks < h1 - 1.5) || (vN && ks < s0 && ks > h0 + 1.5)) { this.viaduct[k] = 1; tiles.push(k); continue; }
+        this.tile[k] = T.ROAD; tiles.push(k);
+      }
+      // 양 끝 (간선도로 앵커): 가운데 줄 진입로 끝 칸
+      const nEnd = tileAt(sA + 0.5, 0), sEnd = tileAt(sB - 1.5, 0);
+      const box = [P(s0, -hw), P(s0, hw), P(s1, -hw), P(s1, hw)];
+      this.bridgeInfo.push({
+        name, tilt, cx, cz, ux, uz, vx, vz, hw, s0, s1, h0, h1, sA, sB, lines, north: P(s0, 0), south: P(s1, 0),
+        x0: Math.min(...box.map((p) => p[0])), x1: Math.max(...box.map((p) => p[0])), z0: Math.min(...box.map((p) => p[1])), z1: Math.max(...box.map((p) => p[1])),
+        tiles, nEnd, sEnd,
+      });
     }
+  }
+
+  // 한강 다리 상판 위인지 (다리 칸 안에서도 기울어진 띠 밖이면 물 위) · 다리 띠 좌표 (s 길이 방향, a 옆 방향)
+  hanDeckAt(x, z) {
+    for (const b of this.bridgeInfo) {
+      const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
+      if (Math.abs(a) <= b.hw && s >= b.sA && s <= b.sB) return { b, s, a };
+    }
+    return null;
   }
 
   // 북악스카이웨이: 창의문 → 북악산 숲 속 구불구불한 고갯길 → 아리랑고개
@@ -547,7 +714,7 @@ export class SeoulMap {
       this.bkind[k] = 0;
     }
     // 넓힌 칸에서는 물길이 비스듬히 두 줄로 지나가서 흥인지문 동쪽까지 z=0 줄을 물로 채움 (둑 사이 풀밭 띠가 남지 않게)
-    for (let x = Math.floor(W(9)); x <= Math.ceil(W(33)); x++) {
+    for (let x = Math.floor(W(11.75)); x <= Math.ceil(W(33)); x++) { // 청계광장 동쪽 끝(물길 시작)부터
       const [tx, tz] = this.t(x + 0.5, 0.5);
       const k = this.i(tx, tz);
       this.tile[k] = T.WATER;
@@ -570,7 +737,9 @@ export class SeoulMap {
     this.express = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const d = this.dHan[k], t = this.tile[k];
-      if ((d !== 2 && d !== 3) || this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.zone[k] === ZN.LANDMARK) continue;
+      // 한강공원 자리는 공원 너머로 (hanParks.js) · 깊이가 바뀌는 곳은 이웃 칸 깊이까지 띠를 두껍게 (네 방향으로 끊기지 않게)
+      const tx = k % NX, tz = (k / NX) | 0, Ds = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => hanRoadDist(tx + dx + 0.5 - HX, tz + dz + 0.5 - HZ));
+      if (d < Math.min(...Ds) || d > Math.max(...Ds) + 1 || this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.zone[k] === ZN.LANDMARK) continue;
       if (t === T.WATER && (this.wk[k] !== WK.STREAM || this.nextToHanBridge(k))) continue;
       band[k] = 1;
     }
@@ -598,11 +767,96 @@ export class SeoulMap {
     this.pruneDeadEndBridges();
     for (let k = 0; k < n; k++) if (this.tile[k] === T.WATER) this.express[k] = EX.NONE;
     // 한강 다리 진입로 = 건널목 (다리로 걸어서 건너갈 수 있게) · 다리 폭(인도 포함 6칸)에 딱 맞게
+    //  기울어진 다리 방향 그대로: 띠(옆으로 hw 안) 안 강둑 너머 6칸까지
     for (const b of this.bridgeInfo) {
-      for (let tx = Math.floor(b.x0 + HX); tx < Math.floor(b.x1 + HX); tx++) {
-        for (let tz = Math.floor(b.z0 + HZ) - 6; tz <= Math.floor(b.z1 + HZ) + 6; tz++) {
-          if (this.inb(tx, tz) && this.express[this.i(tx, tz)] === EX.ROAD) this.express[this.i(tx, tz)] = EX.CROSS;
-        }
+      const ends = [b.sA - 6, b.sB + 6].map((s) => [b.cx + b.ux * s, b.cz + b.uz * s]);
+      this.each(Math.min(...ends.map((e) => e[0])) - 4, Math.max(...ends.map((e) => e[0])) + 4, Math.min(...ends.map((e) => e[1])) - 4, Math.max(...ends.map((e) => e[1])) + 4, (k, x, z) => {
+        const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
+        if (Math.abs(a) < b.hw && s >= b.sA - 6 && s <= b.sB + 6 && this.express[k] === EX.ROAD) this.express[k] = EX.CROSS;
+      });
+    }
+  }
+
+  // 강을 메운 한강공원 (hanParks.js fill · 뚝섬): 강변도로를 깐 뒤 그 남쪽 한강 물 칸을 땅으로 (강변도로는 옛 강둑 그대로)
+  //  옛 강둑 모래도 잔디로 · 메운 땅의 한강까지 거리(dHan)는 새 물가에서 다시 · 새 물가 한 칸은 모래
+  reclaimHanParks() {
+    this.reclaimed = new Uint8Array(NX * NZ);
+    for (const p of HAN_PARKS) {
+      if (!p.fill) continue;
+      const f = p.fill, xs = [f.x - f.rx, f.x + f.rx, ...(f.rects || []).flatMap((r) => [r[0], r[1]])], zs = [f.z - f.rz, f.z + f.rz, ...(f.rects || []).flatMap((r) => [r[2], r[3]])];
+      this.each(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), (k, x, z, tx, tz) => {
+        if (!inParkFill(p, x, z)) return;
+        if (this.tile[k] === T.WATER && this.wk[k] === WK.HAN) {
+          let n = tz; while (n > 0 && this.gu[this.i(tx, n)] < 0) n--; // 북쪽 강둑 구
+          this.tile[k] = T.GRASS; this.wk[k] = WK.NONE; this.gu[k] = this.gu[this.i(tx, n)]; this.reclaimed[k] = 1;
+        } else if (this.tile[k] === T.SAND && !this.express[k] && this.zone[k] === ZN.NONE) { this.tile[k] = T.GRASS; this.reclaimed[k] = 1; }
+      });
+    }
+    const q = [];
+    for (let k = 0; k < NX * NZ; k++) {
+      if (!this.reclaimed[k]) continue;
+      const tx = k % NX, tz = (k / NX) | 0;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].some(([dx, dz]) => this.inb(tx + dx, tz + dz) && this.wk[this.i(tx + dx, tz + dz)] === WK.HAN)) { this.dHan[k] = 1; this.tile[k] = T.SAND; q.push(k); }
+      else this.dHan[k] = 99;
+    }
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h], tx = k % NX, tz = (k / NX) | 0;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        if (!this.inb(tx + dx, tz + dz)) continue;
+        const m = this.i(tx + dx, tz + dz);
+        if (this.reclaimed[m] && this.dHan[m] > this.dHan[k] + 1) { this.dHan[m] = this.dHan[k] + 1; q.push(m); }
+      }
+    }
+  }
+
+  // 한강공원 (hanParks.js): 물가 → 옮긴 강변도로 앞까지 땅을 공원 구역으로 (차도·랜드마크·다리 진입로는 그대로 · 공원 안으로 들어오는 차도는 없음, 걸어서)
+  //  물가 모래·자전거길(riverside)은 그대로 · 나머지는 잔디 · hanParkOf: 칸 → 공원 번호 (모양은 hanParkScene.js)
+  paintHanParks() {
+    this.hanParkOf = new Int8Array(NX * NZ).fill(-1);
+    // 한강 다리 땅 위 진입로 둘레 2칸도 비움 (다리 끝 갈림길 차도가 공원 칸을 덮지 않게 · 고가 구간 밑은 공원)
+    const nearApproach = (x, z) => this.bridgeInfo.some((b) => {
+      const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
+      return Math.abs(a) <= b.hw + 2 && ((s >= b.sA - 3 && s <= Math.min(b.s0, b.h0 + 3)) || (s >= Math.max(b.s1, b.h1 - 3) && s <= b.sB + 3));
+    });
+    for (let k = 0; k < NX * NZ; k++) {
+      if (!this.isLand(k) || this.zone[k] !== ZN.NONE || this.express[k] || this.tile[k] === T.ROAD) continue;
+      if (nearApproach((k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ)) continue;
+      const d = this.dHan[k], x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
+      const filled = this.reclaimed[k] ? HAN_PARKS.findIndex((p) => inParkFill(p, x, z)) : -1;
+      if (filled >= 0) { this.zone[k] = ZN.PARK; this.hanParkOf[k] = filled; continue; } // 메운 땅은 다 공원
+      if (d < 1 || d >= hanRoadDist(x, z)) continue;
+      const hit = hanParkAt(x, z);
+      if (!hit) continue;
+      this.zone[k] = ZN.PARK;
+      this.hanParkOf[k] = HAN_PARKS.indexOf(hit.park);
+    }
+    // 공원마다 틀: 가운데 · 강둑을 따라 u · 강 쪽 n (물가 칸 무게중심 - 안쪽 칸 무게중심) → 모양대로 길·광장 칸 (hanParkScene.js 가 같은 틀로 그림)
+    this.hanParkFrames = HAN_PARKS.map((p, i) => {
+      const ks = []; for (let k = 0; k < NX * NZ; k++) if (this.hanParkOf[k] === i) ks.push(k);
+      if (!ks.length) return null;
+      const P = (k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ], mean = (l) => l.reduce((a, k) => [a[0] + P(k)[0] / l.length, a[1] + P(k)[1] / l.length], [0, 0]);
+      const D = Math.max(...ks.map((k) => this.dHan[k])), wet = mean(ks.filter((k) => this.dHan[k] === 1)), dry = mean(ks.filter((k) => this.dHan[k] >= D - 1));
+      let nx = wet[0] - dry[0], nz = wet[1] - dry[1]; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+      const [cx, cz] = mean(ks), ux = -nz, uz = nx;
+      const us = ks.map((k) => (P(k)[0] - cx) * ux + (P(k)[1] - cz) * uz);
+      const nIn = Math.min(...ks.map((k) => (P(k)[0] - cx) * nx + (P(k)[1] - cz) * nz)); // 가장 안쪽 (강변도로 쪽)
+      return { id: p.id, name: p.name, style: p.style, cx, cz, ux, uz, nx, nz, D, nIn, u0: Math.min(...us), u1: Math.max(...us), tiles: ks };
+    });
+    for (const f of this.hanParkFrames) {
+      if (!f) continue;
+      for (const k of f.tiles) {
+        const d = this.dHan[k], x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ, u = (x - f.cx) * f.ux + (z - f.cz) * f.uz;
+        if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) continue;
+        if (f.style === 'terrace') { if (d <= 3) this.tile[k] = T.PLAZA; continue; }           // 물가 곡선 계단 · 산책 광장
+        if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
+        if (f.style === 'ttukseom') { if (d >= 2 && Math.hypot(u, (x - f.cx) * f.nx + (z - f.cz) * f.nz - f.nIn * 0.45) <= 3.6) this.tile[k] = T.PLAZA; continue; } // 음악분수 둥근 광장 (분수 자리는 hanParkScene 과 같게)
+        if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
+        if (f.style === 'nanji' || f.style === 'meadow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 난지(물놀이장·풀밭·흙길) · 강서(긴 풀밭) 바닥은 다 잔디 (보도블록·모래 없음 · 모양은 hanParkScene)
+        if (f.style === 'willow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 바닥은 다 잔디 (물가 돌 강둑 · 연회색 산책로는 hanParkScene 이 그림)
+        if (f.style === 'pool') { if (d >= 3 && d <= f.D - 1 && Math.abs(u) <= 6) this.tile[k] = T.PLAZA; continue; } // 야외 수영장 마당
+        // 잔디밭 사이 굽은 산책로 (자전거길과 나란히 물결치며 · 10칸마다 자전거길로 이어지는 샛길)
+        const mid = 2.5 + (f.D - 3) * 0.5 + 1.2 * Math.sin(u * 0.33);
+        if (d >= 3 && (Math.abs(d - mid) < 0.6 || Math.abs(((u % 10) + 10) % 10 - 5) < 0.5)) this.tile[k] = T.PATH;
       }
     }
   }

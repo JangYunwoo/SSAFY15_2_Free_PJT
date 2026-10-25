@@ -1,4 +1,7 @@
-import { NX, NZ, HX, HZ, T, WK, ZN, W } from './seoulMap.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, W, seokchonWaterAt, inLandFill } from './seoulMap.js';
+import { footBridges } from './footBridges.js';
+import { changpowonWaterAt } from './changpowonGarden.js';
+import { botanicWaterAt } from './botanicPark.js';
 
 // The ground texture, movement and minimap must all sample the same masks.
 export function field(pred, rad = 1) {
@@ -116,6 +119,13 @@ export function nearSmallBridge(map, x, z, reach) {
 export function visibleTerrain(map, land, stream, x, z) {
   if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
   if (wangsimniStreamWater(x, z)) return false;
+  if (inLandFill(x, z) && map.wk[map.i(...map.t(x, z))] !== WK.STREAM) return true; // 파인 물가 메움 (seoulMap LAND_FILLS)
+  const bw = botanicWaterAt(map, x, z); // 서울식물원 연못·물길: 곡선 물가
+  if (bw !== null) return !bw;
+  const cp = changpowonWaterAt(map, x, z); // 서울창포원 연못: 칸 계단 대신 물결 진 곡선 물가
+  if (cp !== null) return !cp;
+  const sk = seokchonWaterAt(x, z); // 석촌호수: 칸 계단 대신 타원 물가
+  if (sk !== null) return !sk;
   const [tx, tz] = map.t(x, z);
   const k = map.i(tx, tz), tile = map.tile[k];
   // 시설물 부지의 마른 타일은 해안선 블러에 깎이지 않게 그대로 그린다.
@@ -130,14 +140,22 @@ export function visibleTerrain(map, land, stream, x, z) {
 
 export function walkableSurface(map, land, stream, x, z) {
   if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
-  return visibleTerrain(map, land, stream, x, z) || map.tileAt(x, z) === T.BRIDGE;
+  // 보행 다리: 강둑 → 강둑 곧은 띠 (footBridges.js · city.js 가 그리는 상판과 같은 띠) · 띠 끝은 둑 가장자리 흐린 땅까지 덮음
+  const foot = map.bkind ? footBridges(map) : null;
+  if (foot?.at(x, z)) return true;
+  if (visibleTerrain(map, land, stream, x, z)) return true;
+  if (map.tileAt(x, z) !== T.BRIDGE) return false;
+  const [tx, tz] = map.t(x, z), k = map.i(tx, tz);
+  if (map.bkind[k] === 2 && foot?.of[k] >= 0) return false; // 띠 밖 다리 칸 (칸대로면 계단꼴 모서리)
+  // 한강 다리 칸: 기울어진 다리는 칸 일부만 상판이라 상판 띠 안만 (seoulMap.hanDeckAt · 다리 정보 없는 지도는 칸 그대로)
+  return map.bkind[k] !== 1 || !map.hanDeckAt || !!map.hanDeckAt(x, z);
 }
 
 // 걷기·운전 땅 판정 (World.passable 이 충돌체 검사 앞에 그대로 씀 · 테스트도 같은 규칙)
 //  vehicle 이면 강변도로(자동차 전용)도 지나감. World 는 섬을 다 지은 뒤 사람도 vehicle 로 넘겨 강변도로를 걷게 함
-//  (false 는 섬을 짓는 동안 예전 배치를 지키는 용도). walkRects 는 부두처럼 물 위에 깐 판
+//  (false 는 섬을 짓는 동안 예전 배치를 지키는 용도). walkRects 는 부두처럼 물 위에 깐 판 (inside 가 있으면 상자 안에서도 그 모양 안만 · 세빛섬)
 export function surfacePassable(map, land, stream, x, z, rad, vehicle, walkRects = []) {
-  if (walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1)) return true;
+  if (walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && (!w.inside || w.inside(x, z)))) return true;
   if (!vehicle && map.carOnly(x, z)) return false;
   if (!walkableSurface(map, land, stream, x, z)) return false;
   const [tx, tz] = map.t(x, z);

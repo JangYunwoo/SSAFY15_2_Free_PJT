@@ -7,6 +7,8 @@ import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
 import { walletApi } from '../api/walletApi.js';
 import { newKey } from '../api/v1.js';
+import { gameApi } from '../api/gameApi.js';
+import { MinigameTickets } from './minigameTickets.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
 import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
 import { prefs } from './prefs.js';
@@ -15,6 +17,7 @@ import { customizationApi } from '../api/customizationApi.js';
 import { CLINIC_PARTS, clinicItem } from '../data/customization.js';
 
 const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
+const SUBMIT_FAILED = '이번 판 기록을 서버에 보내지 못했어요. 잠시 뒤 다시 해 주세요.';
 const blank = () => ({ playerId: null, name: '', look: defaultLook(), coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null });
 const SAVE_DELAY = 1000; // 바뀐 칸을 이만큼 모았다가 한 번에 서버로
 
@@ -27,6 +30,7 @@ export class Save {
     this.member = false; this.authenticated = false; this.owner = 0;
     this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
     this.dirty = new Set(); this.timer = null;
+    this.tickets = new MinigameTickets(gameApi); // 섬 미니게임 판 티켓 (회원)
     prefs.onChange(() => this.store('settings'));
   }
   get playerId() { return this.data.playerId; }
@@ -154,29 +158,32 @@ export class Save {
     this.store('dex', 'look');
   }
 
-  // 미니게임 결과
+  // 미니게임 한 판 시작 (base.js start → engine onStart): 회원이면 서버 판 티켓을 받아 둠
+  startGame(gameId) {
+    if (this.member && this.authenticated) this.tickets.start(gameId);
+    else this.tickets.clear();
+  }
+
+  // 미니게임 결과. 회원: 티켓 + 점수를 서버로 → 서버가 벨 계산(하루 한도) · 검증. 손님: 이번 접속 메모리에만 (coins = 화면 공식)
   async submit(gameId, score, coins) {
     const d = this.data, prev = d.best[gameId] || 0;
-    if (this.member) { d.best[gameId] = Math.max(prev, score); this.store('best'); return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: LIMITED }; }
+    if (this.member) {
+      d.best[gameId] = Math.max(prev, score); this.store('best');
+      if (!this.authenticated) return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: '다시 로그인하면 미니게임 벨을 받을 수 있어요.' };
+      const owner = this.owner;
+      try {
+        const r = await this.tickets.submit(gameId, score);
+        if (owner !== this.owner) return { best: d.best[gameId], isBest: false, myRank: null, grantedCoins: 0 };
+        this.setCoins(r.coinBalance);
+        if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
+        return { best: Math.max(d.best[gameId], r.best || 0), isBest: score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null };
+      } catch {
+        return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: SUBMIT_FAILED };
+      }
+    }
     d.best[gameId] = Math.max(prev, score); d.coins += coins;
     this.publish();
     return { best: d.best[gameId], isBest: score > prev, myRank: null };
-  }
-
-  // 손님 카트 결과: 서버를 부르지 않고 이번 세션의 벨·최고 기록만 (KartRecorder 가 경기마다 한 번만 부름)
-  kartGuestResult({ reward, summary }) {
-    if (this.member) return null;
-    // 최고 기록은 트랙·모드마다 따로 (예전 손님 기록 kartBest 는 초보 코스 그랑프리 기록)
-    const d = this.data, key = `${summary.trackId ?? 'rookie'}:${summary.mode ?? 'GRAND_PRIX'}`, all = d.kartBests || (d.kartBests = {});
-    if (!all[key] && key === 'rookie:GRAND_PRIX' && d.kartBest) all[key] = d.kartBest;
-    const best = all[key] || (all[key] = { finishTime: null, lapTime: null });
-    const newBestFinish = summary.finishTime != null && (best.finishTime == null || summary.finishTime < best.finishTime);
-    const newBestLap = summary.bestLapTime != null && (best.lapTime == null || summary.bestLapTime < best.lapTime);
-    if (newBestFinish) best.finishTime = summary.finishTime;
-    if (newBestLap) best.lapTime = summary.bestLapTime;
-    d.coins += reward;
-    this.publish();
-    return { newBestFinish, newBestLap, best: { ...best } };
   }
 
   // 손님 도로 레이스: 서버 없이 이번 접속에서만 보상·코스별 최고 기록 (회원은 서버가 기준)

@@ -1,0 +1,91 @@
+[
+  {"id": "factory.name.1", "reveals": ["factory.name"], "topic": "name", "replies": [
+    {"text": "철이다. 가산 로봇 공장장이다.", "emotion": "neutral"},
+    {"text": "공장장 철이. 다들 철이 공장장이라 부른다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.age.1", "reveals": ["factory.age"], "topic": "age", "replies": [
+    {"text": "쉰둘이다. 공장에서만 서른 해다.", "emotion": "neutral"},
+    {"text": "쉰두 살이다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.home.1", "reveals": ["factory.home"], "topic": "home", "replies": [
+    {"text": "가산 공장 옆 사택이다.", "emotion": "neutral"},
+    {"text": "사택이다. 걸어서 공장까지 삼 분이다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.family.1", "reveals": ["factory.family"], "topic": "family", "replies": [
+    {"text": "아내와 둘이 산다. 딸은 섬 북쪽 학교 선생님이다.", "emotion": "neutral"},
+    {"text": "딸이 선생님이다. 출석부 쓰는 건 날 닮았다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.job.1", "reveals": ["factory.job"], "topic": "job", "replies": [
+    {"text": "로봇 공장장이다. 벨트 보고, 부품 세고, 점검한다.", "emotion": "neutral"},
+    {"text": "부품 다섯 개로 로봇 하나. 그걸 하루 쉰 번 한다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.like.1", "reveals": ["factory.like"], "topic": "like", "replies": [
+    {"text": "칸이 꽉 찬 부품 상자. 정각에 울리는 점심 종.", "emotion": "happy"},
+    {"text": "제자리에 걸린 공구. 그거면 된다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.dislike.1", "topic": "dislike", "replies": [
+    {"text": "늦는 거. 약속은 분 단위다.", "emotion": "angry"},
+    {"text": "부품 하나 빠진 거. 그건 못 참는다곰.", "emotion": "angry"}
+  ]},
+  {"id": "factory.fear.1", "reveals": ["factory.fear"], "topic": "fear", "replies": [
+    {"text": "사고. 기계에 손 끼는 것.", "emotion": "scared"},
+    {"text": "순서가 엉키는 거다. 그날 밤은 잠을 못 잔다곰.", "emotion": "scared"}
+  ]},
+  {"id": "factory.dream.1", "reveals": ["factory.dream"], "topic": "dream", "replies": [
+    {"text": "공장장 자리 넘겨줄 때까지 무사고. 그거 하나다.", "emotion": "happy"},
+    {"text": "무사고 서른 해를 마흔 해로. 숫자는 정해 뒀다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.worry.1", "topic": "worry", "replies": [
+    {"text": "기계가 빨라졌다. 손이 따라가는지 매일 재 본다.", "emotion": "sad"},
+    {"text": "문제는 속도다. 그래서 점검을 하루 한 번 더 한다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.origin.1", "reveals": ["factory.origin"], "topic": "origin", "replies": [
+    {"text": "가산 공구 골목 대장간 집이다.", "emotion": "neutral"},
+    {"text": "망치 소리 듣고 컸다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.friend.1", "reveals": ["factory.with.mongsil", "factory.with.stairs", "factory.with.kart"], "topic": "friend", "replies": [
+    {"text": "광화문 몽실 사장. 장부를 같이 맞춘다.", "emotion": "happy"},
+    {"text": "63빌딩 두식은 맞수고, 도봉 부릉은… 손 가는 녀석이다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.love.1", "topic": "love", "replies": [
+    {"text": "아내가 있다. 그 얘긴 그걸로 됐다.", "emotion": "neutral"},
+    {"text": "결혼기념일은 안 잊는다. 달력에 빨간 동그라미다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.secret.1", "topic": "secret", "replies": [
+    {"text": "공구함 맨 아래 칸에 사탕이 있다. 쉿.", "emotion": "happy"},
+    {"text": "딸 졸업식 날, 처음으로 지각했다. 안 후회한다.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "부릉 혼내는 거, 사실 다칠까 봐 그런다곰.", "emotion": "neutral", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "factory.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자 일해?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "아니다. 공장엔 기계 소리, 집엔 아내가 있다.", "emotion": "neutral"},
+    {"text": "저녁엔 두식이 시합하자고 온다. 심심할 틈 없다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.strong.1", "topic": "strong", "replies": [
+    {"text": "팔씨름은 아직 안 진다.", "emotion": "happy"},
+    {"text": "망치 하루 천 번. 그거면 충분하다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.no_accident.1", "kind": "reply", "topic": "no_accident", "says": ["무사고야?", "사고 난 적 있어?"], "keys": ["무사고", "사고", "안전"], "polish": "allow", "replies": [
+    {"text": "삼십 년 무사고다. 아침마다 점검표 열두 줄을 다 읽는다.", "emotion": "happy"},
+    {"text": "사고는 순서를 건너뛸 때 난다. 그래서 안 건너뛴다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.parts_box.1", "kind": "reply", "topic": "parts_box", "says": ["부품 상자 어떻게 정리해?", "정리 잘하는 법 알려 줘"], "keys": ["부품", "상자", "정리", "다섯칸", "정리법"], "polish": "allow", "replies": [
+    {"text": "색깔별로 다섯 칸. 빨강, 파랑, 노랑, 초록, 회색 순서다.", "emotion": "happy"},
+    {"text": "쓴 건 바로 제자리. 그거 하나만 지키면 된다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.robot_factory.1", "kind": "reply", "topic": "robot_factory", "says": ["로봇 공장은 뭐 해?", "로봇은 어떻게 만들어?"], "keys": ["로봇공장", "로봇", "벨트", "부품넣"], "polish": "allow", "replies": [
+    {"text": "벨트로 오는 부품을 같은 색 상자에 넣는다. 다섯 개면 로봇 하나다.", "emotion": "happy"},
+    {"text": "일손이 모자라다. 해 보고 싶으면 입구로 와라곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.day_off.1", "kind": "reply", "topic": "day_off", "says": ["쉬는 날 언제야?", "언제 쉬어?"], "keys": ["쉬는날", "휴일", "언제쉬", "쉬어", "휴가"], "polish": "allow", "replies": [
+    {"text": "섬 날짜 이레마다 하루. 그날도 오전엔 공장 한 바퀴 돈다.", "emotion": "neutral"},
+    {"text": "쉬는 날 오후 두 시부터 다섯 시까지는 비워 둔다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.lunch_noon.1", "kind": "reply", "topic": "lunch_noon", "says": ["점심은 몇 시에 먹어?", "왜 열두 시에 먹어?"], "keys": ["몇시에먹", "열두시", "정각", "점심시간"], "polish": "allow", "replies": [
+    {"text": "정확히 열두 시. 일 분도 안 늦는다.", "emotion": "neutral"},
+    {"text": "같은 시간에 먹어야 오후 일이 안 흔들린다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.daughter.1", "kind": "reply", "topic": "daughter", "says": ["딸 있어?", "딸은 뭐 해?"], "keys": ["딸", "선생님", "학교"], "polish": "allow", "replies": [
+    {"text": "섬 북쪽 학교 선생님이다. 아이들 출석부를 매일 쓴다더군.", "emotion": "happy"},
+    {"text": "어릴 땐 공장 놀러 와서 부품 칸을 같이 맞췄다곰.", "emotion": "happy"}
+  ]}
+]

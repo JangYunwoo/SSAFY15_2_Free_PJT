@@ -16,6 +16,19 @@ spring:
       initialize-schema: never
 
 app:
+  # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
+  qa:
+    gitlab:
+      sync-interval-ms: 3600000
+    todo:
+      cron: "-"
+  # 레이싱 리그 시즌 전환 · 오늘의 서킷 정산은 테스트가 직접 부른다 (정기 작업 끔)
+  racing:
+    season-job:
+      enabled: false
+  # 옛 카트 기록 쓰기(운영은 꺼짐 · 410)를 기존 카트 · 랭킹 · 시즌 테스트가 그대로 쓰도록 켠다
+  kart:
+    legacy-writes: true
   # 테스트는 한 IP 에서 수백 번 호출한다. 빈도 제한은 전용 테스트에서만 낮춰 확인한다.
   rate-limit:
     max-requests: 100000
@@ -54,6 +67,12 @@ app:
   analytics:
     # 테스트 고정값. 실제 비밀값이 아니다.
     actor-secret: test-analytics-secret
+  island:
+    # 테스트 고정값 (실제 비밀 아님). 유예 · ping 은 짧게 (기다리는 테스트가 오래 걸리지 않게)
+    resume-secret: test-island-resume-secret
+    leave-grace: 1500ms
+    ping-interval: 500ms
+    timeout: 3s
   ops:
     # 감시 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 check() 를 직접 부른다)
     monitor-interval-ms: 3600000

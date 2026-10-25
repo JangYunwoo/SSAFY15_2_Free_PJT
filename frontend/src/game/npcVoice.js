@@ -127,6 +127,18 @@ export class NpcSpeaker {
     if (token === this.token) { show(text.length, text.length / SPOKEN_CPS); this.browserSay(text, pitch); }
   }
 
+  // 미리 만든 목소리 파일 하나로 대사 전체 (쉬는 모드 노트 대답, 설계 6-5). 못 받으면(없음 · 끊김) 브라우저 목소리로
+  async sayFile(url, text, pitch = 1, { reveal } = {}) {
+    this.stop();
+    const token = ++this.token;
+    const show = (to, seconds) => { if (token === this.token) reveal?.(to, seconds); };
+    let blob = null;
+    try { blob = await npcApi.prebaked(url); } catch { /* 없으면 브라우저 목소리 */ }
+    if (token !== this.token) return;
+    if (!blob) { show(text.length, text.length / SPOKEN_CPS); this.browserSay(text, pitch); return; }
+    await this.play(blob, token, (seconds) => show(text.length, seconds ?? text.length / SPOKEN_CPS));
+  }
+
   // part 번째 문장 목소리 (없는 문장이면 null = 다 읽음)
   part(code, speechId, i) {
     return npcApi.speech(code, speechId, i).catch((e) => { if (e?.code === 'SPEECH_PART_NOT_FOUND') return null; throw e; });

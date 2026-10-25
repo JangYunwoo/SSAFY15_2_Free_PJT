@@ -1,0 +1,44 @@
+[
+  {"id": "bug.greet.1", "topic": "greet", "replies": [
+    {"text": "음냐, 안녕. 너 오는 소리가 꼭 바람 같았어음매.", "emotion": "happy"},
+    {"text": "안녕. 텃밭 구경하러 왔어?", "emotion": "neutral"},
+    {"text": "어, 안녕… 방금 무당벌레랑 눈 마주쳤는데, 너였구나.", "emotion": "happy"},
+    {"text": "이 새벽에 이슬 보러 왔어? 지금이 제일 반짝여음매.", "emotion": "surprised", "when": {"slot": ["dew"]}},
+    {"text": "음냐, 꾸벅 졸고 있었어. 안녕.", "emotion": "neutral", "when": {"slot": ["doze"]}},
+    {"text": "쉿, 자고 있었는데. 음, 안녕.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보는 얼굴이다… 나는 노들섬 텃밭 솜이야.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "어, {name}. 또 와 줬네음매.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 왔구나. 오늘은 점순이도 기분이 좋아 보여, 꼭 너 올 줄 안 것 같아.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 기다렸어. 네 자리 비워 뒀어, 상추 옆 그늘.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔구나. 지난번에 한 얘기, 그거 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "음냐, 생일은 잘 보냈어? 꿈에서 축하해 줬어음매.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어…? 계속 생각났어.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "음냐… 면접은 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 나았어…? 걱정했어음매.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 했어? 새 집은 조용해음매?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "음냐… 지난번 좋은 일, 생각만 해도 포근해져.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "bug.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이다… 그동안 상추가 두 번이나 자랐어.", "emotion": "happy"},
+    {"text": "어디 갔었어? 가끔 생각났어.", "emotion": "neutral"},
+    {"text": "오랜만… 지난번 얘기, 그 뒤로 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}… 안 와서 텃밭이 조금 심심했어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "bug.bye.1", "topic": "bye", "replies": [
+    {"text": "응, 잘 가. 가는 길에 달팽이 밟지 않게 조심해음매.", "emotion": "neutral"},
+    {"text": "벌써 가? 또 와.", "emotion": "neutral"},
+    {"text": "잘 가… 오늘 얘기는 꼭 민들레 씨앗 같았어, 오래 날아다닐 것 같아.", "emotion": "happy"}
+  ]},
+  {"id": "bug.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자… 나도 창고 다락으로 올라가야지음매.", "emotion": "neutral"},
+    {"text": "좋은 꿈 꿔. 나는 오늘 꿈에 구름 양이 나왔으면 좋겠어.", "emotion": "happy"}
+  ]},
+  {"id": "bug.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "처음 왔구나, 시끄러운 데 지치면 노들섬에 와. 여긴 조용해음매.", "emotion": "happy"},
+    {"text": "어서 와. 섬 처음이면 강가 노을부터 봐, 마음이 말랑해져.", "emotion": "happy"}
+  ]},
+  {"id": "bug.call_me.1", "kind": "reply", "topic": "call_me", "says": ["솜이야", "솜이"], "keys": ["솜이야", "솜이씨", "솜아"], "replies": [
+    {"text": "응, 불렀어? 나 여기 있어.", "emotion": "neutral"},
+    {"text": "음냐, 나? 무슨 일이야.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

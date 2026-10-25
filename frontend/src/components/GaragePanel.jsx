@@ -6,7 +6,7 @@ import DrawnRideActions from './DrawnRideActions.jsx';
 import VehicleModelShop from './VehicleModelShop.jsx';
 import DrawnVehicleList from './DrawnVehicleList.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
-import { SMALL_TEXT } from './drawGuide.js';
+import { SLOT_LABEL, SMALL_TEXT, VIEW_LABEL } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizationPanel.jsx';
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
@@ -46,6 +46,11 @@ const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 
 let lastAiSource = null;
 let drawnSeq = 0;
 const blobImage = (blob) => async () => { const r = await readImage(blob); if (!r.ok) throw new Error(r.code); return r.image; };
+// 그린 탈것을 어느 쪽에서 본 그림인지 (앞모습 · 옆모습 = 부풀린 몸, 앞+옆 = 두 장을 합친 몸). 다음 방문에도 남김 (실패해도 기본값: 앞모습)
+//  (자동차 차체에 그림 색 입히기는 2026-10-24 피드백으로 뺐다 — 저장된 것은 불러오기만 됨)
+const PICK_KEY = 'drawn:pick:v1';
+const readPick = () => { try { const v = JSON.parse(localStorage.getItem(PICK_KEY))?.view; return { view: v === 'side' || v === 'both' ? v : 'front' }; } catch { return { view: 'front' }; } };
+const savePick = (pick) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
 
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
@@ -58,9 +63,15 @@ export default function GaragePanel({ engine }) {
   const [small, setSmall] = useState(false);   // 그림이 권장 크기보다 작다는 경고 (막지는 않음)
   const [mine, setMine] = useState(null);
   const [painting, setPainting] = useState(null); // 색을 바꾸는 중인 내 차 (목록 항목)
-  const [upload, setUpload] = useState(null);     // 올린 그림 { blob, url, image } (판 대신 씀)
-  const [drawn, setDrawn] = useState(null);       // 그린 탈것 만들기 요청 { id, load, reason }
+  const [upload, setUpload] = useState(null);     // 올린 그림 { blob, url, image } (판 대신 씀) · 앞+옆이면 앞모습
+  const [sideBoard, setSideBoard] = useState(null);   // 앞+옆: 옆모습 판
+  const [sideUpload, setSideUpload] = useState(null); // 앞+옆: 옆모습 올린 그림
+  const [slot, setSlot] = useState('front');          // 앞+옆: 지금 그리는 판
+  const [drawn, setDrawn] = useState(null);       // 그린 탈것 만들기 요청 { id, load, reason, view }
+  const [{ view }, setPickState] = useState(readPick);  // { view: 'front' | 'side' }
+  const setView = (v) => { setPickState({ view: v }); savePick({ view: v }); };
   const fileRef = useRef(null);
+  const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
   const note = hint || jobNote;
 
   const open = !!garage;
@@ -103,6 +114,7 @@ export default function GaragePanel({ engine }) {
 
   // 올린 그림 미리보기 주소는 바뀌거나 창이 사라질 때 놓는다
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
+  useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
 
   if (!open) return null;
 
@@ -135,16 +147,27 @@ export default function GaragePanel({ engine }) {
     const head = await checkImageFile(file);
     const r = head.ok ? await readImage(file, { checked: head }) : head;
     if (!r.ok) { setHint(UPLOAD_ERRORS[r.code] || UPLOAD_ERRORS.decode); return; }
-    setUpload({ blob: file, url: URL.createObjectURL(file), image: r.image });
+    const picked = { blob: file, url: URL.createObjectURL(file), image: r.image };
+    if (view === 'both' && slot === 'side') setSideUpload(picked); else setUpload(picked);
   }
 
   // 그린 탈것 만들기 (브라우저에서 바로): 올린 그림이 있으면 그것, 없으면 판
   async function buildDrawn() {
-    if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob }); return; }
+    const what = { view };
+    if (view === 'both') {
+      // 앞+옆: 판마다 올린 그림이 있으면 그것, 없으면 그 판 그림. 둘 다 있어야 함
+      const take = async (up, bd) => (up ? { blob: up.blob, load: async () => up.image } : bd && !bd.isEmpty() ? (async (blob) => ({ blob, load: blobImage(blob) }))(await bd.toBlob()) : null);
+      const f = await take(upload, board), sd = await take(sideUpload, sideBoard);
+      if (!f || !sd) { setHint('앞모습과 옆모습을 둘 다 그리거나 올려 주세요.'); setSlot(f ? 'side' : 'front'); return; }
+      setHint(''); setSmall(false);
+      setDrawn({ id: ++drawnSeq, load: f.load, loadSide: sd.load, blob: f.blob, sideBlob: sd.blob, ...what });
+      return;
+    }
+    if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob, ...what }); return; }
     if (!board || board.isEmpty()) { setHint('먼저 탈것을 그리거나 그림을 올려 주세요.'); return; }
     setHint(''); setSmall(false);
     const blob = await board.toBlob();
-    setDrawn({ id: ++drawnSeq, load: blobImage(blob), blob });
+    setDrawn({ id: ++drawnSeq, load: blobImage(blob), blob, ...what });
   }
 
   // 그린 탈것에서 돌아가기: 판(그림)은 그대로. AI 실패에서 넘어왔으면 그 작업 화면도 닫음
@@ -186,10 +209,13 @@ export default function GaragePanel({ engine }) {
   }
 
   const artifact = job?.artifact;
+  // 그리기 판이 보이는 동안은 창 높이를 고정하고 판이 남은 칸에 맞춰 줄어든다 (창 안 스크롤 없음)
+  const drawFit = tab === 'draw' && !drawn && phase === 'idle';
+  const cells = view === 'both' ? ['front', 'side'] : ['front'];
 
   return (
     <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기">
-      <div className="panel garage">
+      <div className={`panel garage${drawFit ? ' draw-fit' : ''}`}>
         <div className="shop-head">
           <h2>🚗 내 차 만들기</h2>
           <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
@@ -212,7 +238,7 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && drawn && (
           <div className="garage-body">
             <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
-              <DrawnRideActions model={model} blob={drawn.blob} member={member}
+              <DrawnRideActions model={model} blob={drawn.blob} sideBlob={drawn.sideBlob} member={member}
                 onRide={(perf, savedId) => { if (engine?.rideDrawnVehicle?.(model, perf, savedId)) setDrawn(null); }} />
             )} />
           </div>
@@ -220,21 +246,65 @@ export default function GaragePanel({ engine }) {
 
         {/* 그린 탈것을 보는 동안에도 판은 숨기기만 한다 (다시 그리기로 돌아오면 그림이 그대로) */}
         {tab === 'draw' && (
-          <div className={`garage-body${drawn ? ' hidden' : ''}`}>
-            {phase === 'idle' && upload && (
-              <div className="drawn-upload">
-                <img src={upload.url} alt="올린 그림" />
-                <button type="button" className="btn" onClick={() => setUpload(null)}>올린 그림 빼고 판에 그리기</button>
-              </div>
+          <div className={`garage-body${drawn ? ' hidden' : ''}${phase === 'idle' ? ' garage-draw' : ''}`}>
+            {/* 판(넓은 화면: 왼쪽 · 앞+옆이면 두 장 나란히) | 보기 방향 · 도구 · 만들기(오른쪽). 폰은 한 줄 도구 + 판 + 버튼, 앞+옆은 탭 */}
+            {phase === 'idle' && (
+              <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}`}><div className="garage-draw-cells">
+                {cells.map((sl) => {
+                  const up = sl === 'side' ? sideUpload : upload;
+                  const on = view !== 'both' || slot === sl;
+                  return (
+                    <div key={sl} className={`garage-draw-cell${on ? ' on' : ''}`} onPointerDown={() => { if (view === 'both') setSlot(sl); }}>
+                      {up && (
+                        <div className="drawn-upload">
+                          <img src={up.url} alt="올린 그림" />
+                          <button type="button" className="btn" onClick={() => (sl === 'side' ? setSideUpload(null) : setUpload(null))}>올린 그림 빼고 판에 그리기</button>
+                        </div>
+                      )}
+                      <div className={up ? 'hidden' : 'garage-draw-pad'}>
+                        <DrawCanvas onReady={sl === 'side' ? setSideBoard : setBoard} view={sl === 'side' ? 'side' : view === 'both' ? 'front' : view}
+                          toolsTo={toolsEl} active={on && !up} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div></div>
             )}
-            {phase === 'idle' && <div className={upload ? 'hidden' : ''}><DrawCanvas onReady={setBoard} /></div>}
-            {phase === 'idle' && small && (
-              <div className="draw-warn" role="alert">
-                <p>{SMALL_TEXT}</p>
-                <div>
-                  <button type="button" className="btn" onClick={() => setSmall(false)}>다시 그리기</button>
-                  <button type="button" className="btn green" onClick={() => make(true)}>그대로 생성</button>
+            {phase === 'idle' && (
+              <div className="garage-draw-side">
+                <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
+                  <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
+                  {['front', 'side', 'both'].map((v) => (
+                    <button key={v} type="button" role="radio" aria-checked={view === v} className={`vc-chip${view === v ? ' sel' : ''}`} onClick={() => setView(v)}>{VIEW_LABEL[v]}</button>
+                  ))}
                 </div>
+                {view === 'both' && (
+                  <div className="vc-chips drawn-view" role="radiogroup" aria-label="지금 그리는 판">
+                    {['front', 'side'].map((sl) => (
+                      <button key={sl} type="button" role="radio" aria-checked={slot === sl} className={`vc-chip${slot === sl ? ' sel' : ''}`} onClick={() => setSlot(sl)}>
+                        {SLOT_LABEL[sl]}{(sl === 'front' ? upload || (board && !board.isEmpty()) : sideUpload || (sideBoard && !sideBoard.isEmpty())) ? ' ✓' : ''}
+                      </button>
+                    ))}
+                    <span className="vc-cap">앞에서 본 모양과 옆에서 본 모양을 합쳐 입체로 만들어요.</span>
+                  </div>
+                )}
+                <div ref={setToolsEl} className="garage-draw-tools" />
+                {small && (
+                  <div className="draw-warn" role="alert">
+                    <p>{SMALL_TEXT}</p>
+                    <div>
+                      <button type="button" className="btn" onClick={() => setSmall(false)}>다시 그리기</button>
+                      <button type="button" className="btn green" onClick={() => make(true)}>그대로 생성</button>
+                    </div>
+                  </div>
+                )}
+                <div className="garage-actions">
+                  <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label="그림 파일 고르기" />
+                  <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 그림 올리기</button>
+                  {view === 'side' && <button type="button" className="btn" onClick={() => make()}>AI로 정교하게 만들기</button>}
+                  <button type="button" className="btn green big" onClick={buildDrawn}>3D 탈것 만들기</button>
+                </div>
+                {note && <p className="garage-note">{note}</p>}
               </div>
             )}
 
@@ -266,13 +336,7 @@ export default function GaragePanel({ engine }) {
             {phase === 'cancelled' && <div className="garage-fail"><b>{jobNote}</b></div>}
             {phase === 'working' && notice && <p className="garage-note" role="alert">{notice}</p>}
 
-            <div className="garage-actions">
-              {phase === 'idle' && <>
-                <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label="그림 파일 고르기" />
-                <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 그림 올리기</button>
-                <button type="button" className="btn" onClick={() => make()}>AI로 정교하게 만들기</button>
-                <button type="button" className="btn green big" onClick={buildDrawn}>3D 탈것 만들기</button>
-              </>}
+            {phase !== 'idle' && <div className="garage-actions">
               {phase === 'working' && <>
                 <button type="button" className="btn" onClick={close}>창 닫기</button>
                 <button type="button" className="btn" disabled={cancelling} onClick={() => garageJob.cancel()}>
@@ -288,8 +352,8 @@ export default function GaragePanel({ engine }) {
                 <button type="button" className={`btn${retryable ? '' : ' green'}`} onClick={reset}>다시 그리기</button>
               )}
               {phase === 'error' && retryable && <button type="button" className="btn green" onClick={() => garageJob.retry()}>다시 시도</button>}
-            </div>
-            {note && !['uploading', 'error', 'cancelled'].includes(phase) && <p className="garage-note">{note}</p>}
+            </div>}
+            {note && !['idle', 'uploading', 'error', 'cancelled'].includes(phase) && <p className="garage-note">{note}</p>}
           </div>
         )}
 

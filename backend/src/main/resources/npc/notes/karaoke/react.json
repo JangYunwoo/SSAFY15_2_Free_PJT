@@ -1,0 +1,66 @@
+[
+  {"id": "karaoke.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "에구, 마음이 많이 아프구나… 이리 와, 옆에 있어 줄게냥.", "emotion": "sad"},
+    {"text": "속상했겠다. 다 털어놓고, 그다음에 신나는 노래 한 곡 불러 줄게.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "에구, 많이 힘들었구나냥… 이리 와, 오늘은 내가 제일 신나는 노래 불러 줄게.", "emotion": "sad"},
+    {"text": "많이 힘들었지, 마음 고생한 거 다 보여. 오늘은 아무 생각 말고 노래나 듣고 가.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "속상하겠다… 그래도 너 열심히 한 거 다 알아냥.", "emotion": "sad"},
+    {"text": "시험은 또 있어. 오늘은 노래방 와서 소리 한번 질러!", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.good_news.1", "topic": "good_news", "replies": [
+    {"text": "진짜 대박이다냥! 축하 노래 바로 간다!", "emotion": "happy"},
+    {"text": "우와, 해냈구나! 오늘은 탬버린 막 쳐 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "뭐야, 누가 그랬어? 너 마음 상한 거 내가 다 알아냥.", "emotion": "angry"},
+    {"text": "속상했겠다. 그런 날은 노래방 와서 소리 지르는 게 최고야.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일 축하 노래는 내 전문이다냥! 생일 축하합니다~", "emotion": "happy"},
+    {"text": "축하해! 오늘은 네가 주인공이야, 박수!", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.listen.1", "topic": "listen", "replies": [
+    {"text": "그럼, 말해 봐. 노래 듣듯이 끝까지 들어 줄게냥.", "emotion": "neutral"},
+    {"text": "무슨 일인데? 마음에 쌓인 거 다 꺼내 봐.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "너 웃는 얼굴 보면 나도 신나. 그게 제일 큰 재주야냥.", "emotion": "happy"},
+    {"text": "여기까지 와서 내 얘기 들어 주잖아. 그런 사람 흔치 않아!", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "당연하지! 관객 얼굴은 안 잊어냥.", "emotion": "happy"},
+    {"text": "얼굴은 기억나는데 이름이 가물가물해. 한 번만 더 알려 줘.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name}이잖아! 내가 그걸 어떻게 잊어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "karaoke.laugh.1", "topic": "laugh", "replies": [
+    {"text": "왜 웃어? 나도 웃기다냥, 헤헤.", "emotion": "happy"},
+    {"text": "웃음소리 좋다! 박자 딱 맞았어.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.agree.1", "topic": "agree", "replies": [
+    {"text": "그치? 역시 말이 통한다.", "emotion": "happy"},
+    {"text": "좋아좋아, 그럼 그렇게 하자!", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아니야? 내가 잘못 들었나 봐.", "emotion": "surprised"},
+    {"text": "에이, 아니면 말고.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.really.1", "topic": "really", "replies": [
+    {"text": "진짜지! 레미는 거짓말 안 해냥.", "emotion": "happy"},
+    {"text": "정말이야. 내 꼬리 걸고 말할게.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼자 흥얼거린 거야. 신경 쓰지 마.", "emotion": "neutral"},
+    {"text": "응? 노래 가사 중얼거린 거다냥.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었구나. 기억해 둘게냥.", "emotion": "neutral"},
+    {"text": "시험? 끝나면 노래방 와서 소리 한 번 질러냥!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이구나, 떨리면 숨 크게 쉬어. 무대 앞에서 나도 그래냥.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고? 목도 아끼고, 따뜻한 거 마셔.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 새 집에서도 노래 크게 불러도 되는지 꼭 봐냥.", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]}
+]

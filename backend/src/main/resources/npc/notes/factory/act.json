@@ -1,0 +1,99 @@
+[
+  {"id": "factory.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}. 좋다, 다섯 시 전엔 돌아온다곰.", "emotion": "neutral"},
+    {"text": "쉬는 날 오후니까 간다. {place}까지 길은 내가 안다.", "emotion": "happy"},
+    {"text": "{name}이랑 {place}라. 걸음은 일정하게 맞춰라.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "factory.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}? 안전띠부터 매라곰.", "emotion": "neutral"},
+    {"text": "{place}. 속도는 지켜라, 그럼 탄다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "앞장서라. 어디까지 가는지만 말해 둬.", "emotion": "neutral"},
+    {"text": "따라간다. 길 건널 땐 신호 보고.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그래. 공장으로 돌아간다.", "emotion": "neutral"},
+    {"text": "오늘 일정은 여기까지다곰. 수고했다.", "emotion": "happy"}
+  ]},
+  {"id": "factory.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "그래, 조심히 가라.", "emotion": "neutral"},
+    {"text": "어둡다. 큰길로 가라.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "factory.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game} 한 판. 규칙은 지키고 하자곰.", "emotion": "happy"},
+    {"text": "{game}? 좋다, 점수는 내가 적는다.", "emotion": "happy"}
+  ]},
+  {"id": "factory.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "자는 시간이다. 다섯 시에 일어난다곰.", "emotion": "sad"},
+    {"text": "{name}, 미안하다. 지금 자야 내일 일한다.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "자는 시간이다. {until}에 일어난다곰.", "emotion": "neutral", "when": {"until": ["set"]}}
+  ]},
+  {"id": "factory.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 안전 난간부터 봐야 한다. 거긴 안 간다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 놀 기분이 아니다. 다음에.", "emotion": "sad"}
+  ]},
+  {"id": "factory.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "일하는 중이다. 여섯 시에 끝난다곰.", "emotion": "neutral"},
+    {"text": "벨트 앞을 비울 순 없다. 쉬는 날은 이레에 한 번이다.", "emotion": "neutral"},
+    {"text": "{name}, 아쉽다. 그래도 일하는 날은 안 된다.", "emotion": "sad", "when": {"bond": ["known", "friend", "close"]}},
+    {"text": "일하는 중이다. {until}에 끝난다.", "emotion": "neutral", "when": {"until": ["set"]}}
+  ], "polish": "never"},
+  {"id": "factory.refuse.workday.1", "kind": "refuse", "topic": "refuse.workday", "replies": [
+    {"text": "오늘은 쉬는 날이 아니다. 내일 준비할 순서가 있다곰.", "emotion": "neutral"},
+    {"text": "쉬는 날 오후에 다시 물어라. 그날은 비워 둔다.", "emotion": "neutral"},
+    {"text": "오늘은 일하는 날이다. 쉬는 날 {until}부터 된다곰.", "emotion": "neutral", "when": {"until": ["set"]}}
+  ], "polish": "never"},
+  {"id": "factory.refuse.dayoff_hours.1", "kind": "refuse", "topic": "refuse.dayoff_hours", "replies": [
+    {"text": "쉬는 날이라도 오후 두 시부터 다섯 시까지만이다.", "emotion": "neutral"},
+    {"text": "지금은 시간 밖이다. 두 시에 다시 와라.", "emotion": "neutral"},
+    {"text": "쉬는 날이라도 {until}부터다. 그때 와라.", "emotion": "neutral", "when": {"until": ["set"]}}
+  ], "polish": "never"},
+  {"id": "factory.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "처음 보는 사이다. 서로 좀 알고 나서 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 아직 준비가 안 됐다. 다음에.", "emotion": "neutral"},
+    {"text": "{game}? 점검 끝나면 하자곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 할 줄 모른다. 캐치볼이면 해 준다곰.", "emotion": "neutral"},
+    {"text": "그건 규칙을 모른다. 모르는 건 안 한다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니는 중이다. 이거 먼저 끝내자.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘 약속은 다 찼다. 다음 순서에 넣어 주마.", "emotion": "neutral"},
+    {"text": "먼저 온 손님이 있다. 차례 지켜라.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있냐. 옆에 와야 같이 가지곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "그런 데는 지도에 없다. 아는 데로 가자.", "emotion": "surprised"}
+  ]},
+  {"id": "factory.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "난 계속 여기 있었다. 가산 공장이다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 난 공장으로 간다.", "emotion": "neutral"},
+    {"text": "여기까지다. 벨트 볼 시간이다곰.", "emotion": "neutral"},
+    {"text": "사택 가서 내일 순서 적는다. 또 와라.", "emotion": "neutral", "when": {"doing": ["rest"]}},
+    {"text": "이제 자야 한다. 잘 가라.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]},
+  {"id": "factory.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "알았다, {until}에 {place}. 시간 맞춰 간다곰.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "factory.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속 시간이다. {place} 가자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "factory.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬었다. 짧게 말하자곰.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "factory.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부르겠다고? 나쁘지 않네, 그렇게 불러.", "emotion": "neutral"}
+  ], "polish": "never"}
+]

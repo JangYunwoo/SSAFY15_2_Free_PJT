@@ -8,6 +8,8 @@ import { MailApp } from './PhoneMail.jsx';
 import { CabApp } from './PhoneCab.jsx';
 import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
+import { FeedbackApp } from './PhoneFeedback.jsx';
+import { AI_NOTICE } from '../game/npcButtons.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
@@ -15,6 +17,7 @@ import { FarmApp } from './PhoneFarm.jsx';
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
 const APPS = [
   { id: 'quest', label: '퀘스트', icon: '📖', tone: 'blue', run: (e) => e.fromPhone(() => e.openQuestLog()) },
+  { id: 'npcbook', label: '주민', icon: '🗒️', tone: 'teal', run: (e) => e.fromPhone(() => e.openNpcNotebook()) },
   { id: 'friends', label: '친구', icon: '👥', tone: 'sky', screen: true },
   { id: 'mail', label: '메일', icon: '✉️', tone: 'pink', screen: true },
   { id: 'cab', label: '택시', icon: '🚕', tone: 'yellow', outside: true, screen: true },
@@ -26,6 +29,7 @@ const APPS = [
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'farm', label: '농장', icon: '🌱', tone: 'green', screen: true },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
+  { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
 ];
 const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));
 
@@ -114,6 +118,7 @@ function AppScreen({ engine, app }) {
         {app === 'cab' && <CabApp engine={engine} />}
         {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
+        {app === 'feedback' && <FeedbackApp engine={engine} />}
       </div>
     </section>
   );
@@ -136,7 +141,7 @@ function CarApp({ engine }) {
 }
 
 const KEYS = [['WASD', '이동'], ['Shift', '초고속 달리기'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소 (끝까지 당기면 1인칭)'], ['F', '1인칭 · 3인칭'],
-  ['P', '폰'], ['Q', '퀘스트'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['R', '시점 처음대로'], ['Enter', '채팅'], ['Esc', '나가기']];
+  ['P', '폰'], ['Q', '퀘스트'], ['J', '주민 수첩'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['R', '시점 처음대로'], ['Enter', '채팅'], ['Esc', '나가기']];
 
 function SettingsApp({ engine }) {
   const [soundOff, setSoundOff] = useState(() => !!prefs.get(SOUND_OFF));
@@ -162,6 +167,9 @@ function SettingsApp({ engine }) {
       <dl className="phone-keys">
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      <h3 className="phone-sub">섬 주민 대화</h3>
+      {/* 캐릭터 밖 AI 고지 (설계 npc-life-companion 7-2 · 14-2 11단계) — 최종 문구는 17장 6번에서 정함, 지금은 초안 */}
+      <p className="phone-credit">🤖 {AI_NOTICE}<br /><small>이상한 대사는 대화창의 🚩 신고로 알려 주세요.</small></p>
       <h3 className="phone-sub">지도 데이터</h3>
       <p className="phone-credit">
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}

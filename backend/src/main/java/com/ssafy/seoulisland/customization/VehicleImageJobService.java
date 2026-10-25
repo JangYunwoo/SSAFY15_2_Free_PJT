@@ -266,8 +266,8 @@ public class VehicleImageJobService {
         return db.sql("""
                 SELECT (SELECT count(*) FROM generation_job_inputs WHERE uploaded_file_id = ?)
                      + (SELECT count(*) FROM customization_decal_files WHERE source_file_id = ?)
-                     + (SELECT count(*) FROM drawn_vehicles WHERE source_file_id = ?)
-                """).params(fileId, fileId, fileId).query(Long.class).single() > 0;
+                     + (SELECT count(*) FROM drawn_vehicles WHERE source_file_id = ? OR side_source_file_id = ?)
+                """).params(fileId, fileId, fileId, fileId).query(Long.class).single() > 0;
     }
 
     // --- 도움 ----------------------------------------------------------------

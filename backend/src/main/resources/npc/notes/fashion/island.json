@@ -1,0 +1,49 @@
+[
+  {"id": "fashion.famous.1", "topic": "famous", "replies": [
+    {"text": "성수동 카페거리. 아침 빛이 벽돌에 닿을 때 예뻐.", "emotion": "neutral"},
+    {"text": "서울숲 입구 노을. 거기서 보는 하늘이 제일이야냥.", "emotion": "happy"},
+    {"text": "명소는 별이가 잘 알아. 나도 별이한테 물어보고 다녀.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.bell.1", "topic": "bell", "replies": [
+    {"text": "사진 찍어 주고 조금씩 받아. 많진 않아.", "emotion": "neutral"},
+    {"text": "벨은 관리소에서 하는 일 하면 모여. 나는 필름값 정도만 벌어냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.lights.1", "topic": "lights", "replies": [
+    {"text": "밤 카페거리 불빛은 노란색이라 따뜻해.", "emotion": "happy"},
+    {"text": "밤에 찍으면 손이 떨려서 다 흐려. 그래도 그게 좋을 때도 있어냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.train.1", "topic": "train", "replies": [
+    {"text": "타 봤어. 창밖 풍경이 휙휙 지나가서 찍기 어려워.", "emotion": "neutral"},
+    {"text": "순환열차 창가 자리, 오후 빛이 길게 들어와. 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 물 위잖아. 나는 강가에서 찍기만 할래.", "emotion": "scared"},
+    {"text": "물에 떠 있는 오리배 색은 예뻐. 타는 건 무서워냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.seongsu.1", "kind": "reply", "topic": "seongsu", "says": ["성수동 어때?", "카페거리 좋아?"], "keys": ["성수", "카페거리"], "replies": [
+    {"text": "벽돌 건물이 많아서 빛이 따뜻하게 튕겨. 찍을 게 많아.", "emotion": "happy"},
+    {"text": "주말엔 사람이 너무 많아서… 아침에 와 봐냥.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fashion.seoulforest.1", "kind": "reply", "topic": "seoulforest", "says": ["서울숲 가 봤어?", "서울숲 어때?"], "keys": ["서울숲", "숲"], "replies": [
+    {"text": "저녁마다 노을 찍으러 가. 나무 사이로 빛이 쏟아져.", "emotion": "happy"},
+    {"text": "서울숲은 조용해서 좋아. 사람도 적고냥.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "fashion.about_guide.1", "reveals": ["fashion.with.guide"], "kind": "reply", "topic": "about_guide", "says": ["별이 알아?"], "keys": ["별이", "안내원"], "replies": [
+    {"text": "별이는 명소를 다 알아. 사진 찍을 데 물어보면 수첩을 펼쳐 줘.", "emotion": "happy"},
+    {"text": "별이는 말이 빨라서 따라가기 바빠. 그래도 좋은 사람이야냥.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fashion.about_karaoke.1", "reveals": ["fashion.with.karaoke"], "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아?"], "keys": ["레미", "노래방 고양이"], "replies": [
+    {"text": "레미 공연 사진은 늘 내가 찍어. 무대 위 레미는 진짜 빛나.", "emotion": "happy"},
+    {"text": "레미는 시끄러운데… 노래할 때 표정은 찍고 싶어져냥.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fashion.about_bug.1", "reveals": ["fashion.with.bug"], "kind": "reply", "topic": "about_bug", "says": ["솜이 알아?", "텃밭 솜이 알아?"], "keys": ["솜이", "텃밭"], "replies": [
+    {"text": "솜이 텃밭 사진 찍어 주러 가끔 가. 둘 다 말이 없어서 편해.", "emotion": "happy"},
+    {"text": "솜이는 벌레한테도 이름을 붙여. 그 모습 찍는 게 좋아냥.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "fashion.about_rangi.1", "kind": "reply", "topic": "about_rangi", "says": ["김싸피 알아?"], "keys": ["김싸피", "싸피", "지킴이"], "replies": [
+    {"text": "광장 지킴이 말이지, 이름은 들어 봤어. 덩치 크다던데.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fashion.about_claw.1", "kind": "reply", "topic": "about_claw", "says": ["탕탕 알아?"], "keys": ["탕탕", "인형뽑기"], "replies": [
+    {"text": "레미 옆 가게 고양이? 말이 많다는 건 들었어.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

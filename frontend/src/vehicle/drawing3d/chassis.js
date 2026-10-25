@@ -11,6 +11,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { DEFAULT_TEMPLATE } from '../../game/car.js';
+import { CHASSIS, chassisTemplate } from '../../game/vehicleChassis.js';
 import { fitBody } from './extrude.js';
 
 export const CHASSIS_CODE = 'drawn-silhouette';
@@ -22,6 +23,11 @@ export const TRACK = 0.72;                   // 바퀴 좌우 자리 (기본 차
 export const MAX_TOP = 1.36;                 // 몸통 + 띄움 상한 (고가 아래 통과 확인값)
 const COLUMNS = 48;
 const SEAT_SINK = 0.28;                      // 윗면에서 이만큼 파묻혀 앉음: 다리가 몸통에 가려 '타고 있는' 모습 (위에 서 있지 않게)
+
+// 앞모습 몸(2판)은 받침 · 바퀴 없이 몸 자체가 탈것 (그림이 그대로 입체 캐릭터가 되어 달린다)
+//  바퀴는 조향 계산에만 쓰고 보이지 않는다(hideWheels). 충돌 상자는 몸 크기 따라 짧게 — 기본 차보다 작으니 길은 다 간다
+export const FRONT_LIFT = 0.03;                  // 바닥에서 살짝 띄움 (풀 · 길 턱에 묻히지 않게)
+export const FRONT_COLLIDER = [1.5, 2.6];        // 충돌 길이: 몸 앞뒤 + 0.3, 이 범위
 
 const finite = (...v) => v.every((x) => Number.isFinite(x));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -65,6 +71,8 @@ export function centroid(parts) {
  * safe=false 면 계산을 못 해서 기본 차 배치를 쓴 것
  */
 export function layout(model) {
+  if (model?.kind === 'chassis') return carLayout(model);
+  if (model?.kind === 'inflate' && (model.view === 'front' || model.view === 'both')) return frontLayout(model);
   const D = DEFAULT_TEMPLATE.attachment;
   const fallback = { wheels: D.wheels.map((w) => [...w]), wheelRadius: D.wheelRadius, wheelbase: 1.7, comZ: 0, comY: 0.5, ride: 0.12, seat: [0, 0.9, -0.2], length: DEFAULT_TEMPLATE.size.length, safe: false };
   try {
@@ -95,8 +103,9 @@ export function layout(model) {
     const seatZ = clamp(seatTop.z - comZ, -0.6, 0.4);   // 몸통을 무게중심 기준으로 옮긴 뒤의 자리
     const seatY = clamp(ride + seatTop.y - SEAT_SINK, 0.3, MAX_TOP);
     const half = wheelbase / 2;
+    const track = model.kind === 'inflate' ? trackOf(model) : TRACK;
     const out = {
-      wheels: [[-TRACK, half], [TRACK, half], [-TRACK, -half], [TRACK, -half]],
+      wheels: [[-track, half], [track, half], [-track, -half], [track, -half]],
       wheelRadius, wheelbase, comZ, comY: ride + y(com.v), ride,
       seat: [0, seatY, seatZ],
       length: clamp(Math.max(front - back, wheelbase + wheelRadius * 2), ...COLLIDER_LENGTH),
@@ -109,6 +118,43 @@ export function layout(model) {
 }
 
 /**
+ * 부풀린 옆모습 몸의 바퀴 좌우 자리: 바닥 20% 높이에서의 몸 반폭 + 0.05 (몸이 좁으면 바퀴도 안쪽 → 떠 보이지 않음)
+ * 범위 0.45 ~ 0.72 (기본 차). 지오메트리가 없으면 기본 차 자리
+ */
+export function trackOf(model) {
+  const pos = model.mesh?.geometry?.attributes?.position, h = model.size?.height;
+  if (!pos || !(h > 0)) return TRACK;
+  let half = 0;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) <= h * 0.2) half = Math.max(half, Math.abs(pos.getX(i)));
+  return clamp(half + 0.05, 0.45, TRACK);
+}
+
+/** 자동차(차체 + 그림 색): 그 차종 차와 같은 바퀴 · 충돌 · 좌석 (슈퍼카는 받아 둔 실제 차 치수) */
+export function carLayout(model) {
+  const t = chassisTemplate(model.chassisClass);
+  const [, zf] = t.attachment.wheels[0], [, zb] = t.attachment.wheels[2];
+  return {
+    wheels: t.attachment.wheels.map((w) => [...w]), wheelRadius: t.attachment.wheelRadius, hub: t.attachment.hub, wheelbase: zf - zb,
+    comZ: 0, comY: 0.5, ride: 0, seat: [...t.attachment.seat], length: t.size.length, width: t.size.width, safe: true, car: true,
+  };
+}
+
+/** 앞모습 몸: 받침 없이 몸이 탈것. 바퀴(보이지 않음) · 좌석 높이는 기본 카트, 좌석은 몸 뒤, 충돌 길이는 몸 따라
+ *  model.wheels(꾸미기 바퀴 넣기)면 바퀴 4개를 보이고 몸을 바퀴만큼 띄운다 (몸 + 띄움은 MAX_TOP 안) */
+export function frontLayout(model) {
+  const K = CHASSIS.OPEN, h = model.size?.height ?? 1, depth = model.size?.length ?? 1;
+  const bb = model.mesh?.geometry?.boundingBox, mid = bb ? (bb.min.z + bb.max.z) / 2 : 0;
+  const shown = model.wheels === true;
+  const ride = shown ? clamp(MAX_TOP - h, FRONT_LIFT, K.wheelRadius * 1.5) : FRONT_LIFT;
+  return {
+    wheels: [[-K.wheelX, K.wheelZ[0]], [K.wheelX, K.wheelZ[0]], [-K.wheelX, K.wheelZ[1]], [K.wheelX, K.wheelZ[1]]],
+    wheelRadius: K.wheelRadius, wheelbase: K.wheelZ[0] - K.wheelZ[1], hideWheels: !shown,
+    comZ: mid, comY: ride + h * 0.45, ride,
+    seat: [0, K.seat[1], -depth / 2 - 0.1], length: clamp(depth + 0.3, ...FRONT_COLLIDER), safe: true, front: true,
+  };
+}
+
+/**
  * 그린 탈것 → 섀시 템플릿 (Car.setTemplate). physics 를 주면 그 성능 (차종 프리셋), 없으면 기본 차 성능
  * lean: 무게중심이 높을수록 돌 때 더 기울어 보이게 (car.js sync 의 기울기 배율, 주행값에는 영향 없음)
  */
@@ -118,9 +164,9 @@ export function chassisFor(model, { physics = DEFAULT_TEMPLATE.physics } = {}) {
     code: CHASSIS_CODE,
     version: 'v1',
     physics: { ...D.physics, ...physics },
-    size: { width: COLLIDER_WIDTH, length: g.length },
-    attachment: { seat: g.seat, wheels: g.wheels, wheelRadius: g.wheelRadius },
-    lean: clamp(0.6 + g.comY, 0.8, 1.8),
+    size: { width: g.width ?? COLLIDER_WIDTH, length: g.length },
+    attachment: { seat: g.seat, wheels: g.wheels, wheelRadius: g.wheelRadius, ...(g.hub ? { hub: g.hub } : {}), ...(g.hideWheels ? { hideWheels: true } : {}) },
+    lean: g.car ? 1 : clamp(0.6 + g.comY, 0.8, 1.8),
     layout: g,
   };
 }
@@ -129,6 +175,11 @@ export function chassisFor(model, { physics = DEFAULT_TEMPLATE.physics } = {}) {
 export function mountBody(model, template = chassisFor(model)) {
   const g = new THREE.Group();
   g.name = 'drawn-vehicle-body';
+  if (model.kind === 'chassis') {   // 차체는 그대로 (재질 · 지오메트리 공유)
+    g.add(model.body.clone());
+    g.userData.chassis = template.code;
+    return g;
+  }
   const body = model.mesh.clone();
   const lay = template.layout ?? layout(model);
   body.position.set(0, lay.ride, -lay.comZ);

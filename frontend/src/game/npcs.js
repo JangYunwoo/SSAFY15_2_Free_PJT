@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
-import { ACTOR } from './seoulMap.js';
+import { PERSON } from './seoulMap.js';
 import { PROP_ROAD_EDGE } from './props.js';
+import { hostCode } from './npcResidents.js';
 
 // ============================================================
 //  서울섬 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
@@ -20,7 +21,7 @@ export const HOSTS = {
   locks: { name: '하늘', tag: '#E0628A', look: L('bunny', '#f6e6ef', '#ffb7c8', { accent: '#ffd6e0' }), lines: ['남산서울타워 사랑의 자물쇠 울타리야깡총.', '카드랑 똑같은 자물쇠를 찾아 줘!\n색·모양·고리가 다 같아야 해깡총.'] },
   catchball: { name: '피융', tag: '#4E8A35', look: L('deer', '#c4834f', '#6ab04c', { accent: '#f6e6cf' }), lines: ['고척스카이돔 수비왕에 도전해 봐사슴!', '땅볼과 뜬공을 잡고 빛나는 베이스로 송구해사슴. Space로 다이빙도 할 수 있어사슴!'] },
   feed: { name: '사육사 누리', tag: '#5E9E4E', look: npcLook({ shirt: '#9ed39a', pants: '#8a6b45', hair: '#3b2416', skin: '#f6cba6' }), lines: ['어린이대공원 먹이 판매대예요!\n동물 친구들이 배고프대요.', '코끼리는 바나나, 펭귄은 물고기, 기린은 풀, 사자는 고기!\n원숭이가 먹이를 훔쳐 가면 쫓아 주세요.'] },
-  kart: { name: '부릉', tag: '#C9403F', look: L('dog', '#f0d2a8', '#e94b4b', { accent: '#9a6a43' }), lines: ['도봉운전면허시험장 카트 코스에 온 걸 환영한다멍!', '노란 화살표를 밟으면 부스터다멍. 커브에선 드리프트!'] },
+  kart: { name: '부릉', tag: '#C9403F', look: L('dog', '#f0d2a8', '#e94b4b', { accent: '#9a6a43' }), lines: ['도봉운전면허시험장 레이싱 센터에 온 걸 환영한다멍! 카트부터 F1까지 달려 보라멍.', '실버 아케이드에선 아이템 상자를 먹어 봐라멍. 랭크전엔 아이템이 없다멍!'] },
   karaoke: { name: '레미', tag: '#9B5DE5', look: L('cat', '#ffffff', '#c3a6ff', { accent: '#ffd6e0' }), lines: ['홍대 코인노래방에 왔다냥! 한 곡 뽑고 가라냥~', '내려오는 노트에 맞춰 D F J K를 누르면 노래가 된다냥.'] },
   guide: { name: '안내원 별이', tag: '#E8A33B', look: npcLook({ shirt: '#ffd166', pants: '#4a6fa5', hair: '#6b4226', skin: '#ffdcbf' }), lines: ['명동 관광안내소예요! 오늘따라 길 묻는 여행자가 많네요.', '여행자가 찾는 곳이 명동에서 어느 쪽인지 알려 주세요.\n모르겠으면 M으로 지도를 볼 수 있어요.'] },
   parade: { name: '삼바', tag: '#2FA88A', look: L('squirrel', '#e8a868', '#3fd0b0', { accent: '#fff0d8' }), lines: ['이태원 지구촌 축제 퍼레이드에 어서 와요!', '대장이 보여 주는 동작을 잘 외웠다가 내 차례에 똑같이!'] },
@@ -40,12 +41,14 @@ export class Villager {
   constructor(world, def, x, z, face, { solid = true } = {}) {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.7 }); // 내 캐릭터와 같은 키
-    this.av.root.position.set(x, 0, z);
-    this.av.root.scale.setScalar(ACTOR); // 내 캐릭터와 같은 비율
+    this.gy = (px, pz) => world.groundY?.(px, pz) || 0; // 언덕 위면 땅 높이에
+    this.av.root.position.set(x, this.gy(x, z), z);
+    this.av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 비율
     this.av.root.rotation.y = face;
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
-    if (solid) world.addCollider({ type: 'c', x, z, r: 0.45 * ACTOR });
+    this.collider = solid ? { type: 'c', x, z, r: 0.45 * PERSON } : null;
+    if (solid) world.addCollider(this.collider);
   }
   update(dt, t, p) {
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;
@@ -68,7 +71,7 @@ function nearRoad(m, x, z, r) {
 export function buildVillagers(world) {
   for (const it of world.interactables) {
     if (it.kind !== 'minigame') continue;
-    const def = HOSTS[it.game];
+    const def = HOSTS[hostCode(it)];
     if (!def) continue;
     // 입구 옆 걸을 수 있는 자리 (돌아오는 자리·입구 바로 앞은 피함) · 차도 위·바로 옆은 먼저 피함 (차가 걸리지 않게)
     let spot = null;
@@ -91,6 +94,8 @@ export function buildVillagers(world) {
     const face = Math.atan2(it.x - spot[0], it.z - spot[1]);
     const v = new Villager(world, def, spot[0], spot[1], face);
     world.villagers.push(v);
+    // 주민으로 올릴 때(8단계, llmNpc.js adoptHostResident) 이 자리 · 그림을 걸어 다니는 주민으로 바꾼다. 생활 지점 host.<code> = 이 자리
+    v.game = it.game; it.villager = v; it.hostSpot = { x: spot[0], z: spot[1] };
     it.host = def;
     it.title = it.label;
     it.label = `${def.name}에게 말 걸기 · ${it.title}`;

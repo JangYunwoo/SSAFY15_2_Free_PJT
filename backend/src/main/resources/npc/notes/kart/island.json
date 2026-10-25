@@ -1,0 +1,57 @@
+[
+  {"id": "kart.about_factory.1", "reveals": ["kart.with.factory"], "kind": "reply", "topic": "about_factory", "polish": "allow", "replies": [
+    {"text": "철이 공장장님은 번개 망가지면 제일 먼저 달려가는 데야. 고쳐 주면서 맨날 혼내지만멍.", "emotion": "happy"},
+    {"text": "순서 지켜라, 천천히 해라, 잔소리 대장이야. 그래도 섬에서 제일 믿어.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.about_fish.1", "reveals": ["kart.with.fish"], "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
+    {"text": "첨벙 아저씨는 내가 가면 오두막으로 쏙 들어가. 왜 그러지멍?", "emotion": "surprised"},
+    {"text": "인사하려고 뛰어가면 물고기 도망간대. 나 그렇게 시끄러워?", "emotion": "sad"}
+  ]},
+  {"id": "kart.about_stairs.1", "reveals": ["kart.with.stairs"], "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
+    {"text": "두식이랑 누가 더 빠른지 매번 내기해! 카트는 내가 이겨멍.", "emotion": "happy"},
+    {"text": "계단은 걔가 이기는데, 그건 다리가 짧아서 그런 거야. 다음엔 내가 이긴다!", "emotion": "angry"}
+  ]},
+  {"id": "kart.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 지킴이는 이름만 들어 봤어. 카트 타러 오면 좋겠다.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "polish": "allow", "replies": [
+    {"text": "광화문 복덕방 사장님은 이름만 들어 봤어. 철이 공장장님이랑 장부 맞춘대.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.famous.1", "topic": "famous", "replies": [
+    {"text": "도봉 레이싱 센터! 카트부터 섬에서 제일 빠른 차까지 다 있어.", "emotion": "happy"},
+    {"text": "시험장 둘레 길. 밤에 달리면 바람이 끝내줘.", "emotion": "happy"},
+    {"text": "노원 골목 떡꼬치! 우리 아빠 가게 앞에 있어.", "emotion": "happy"}
+  ]},
+  {"id": "kart.racing_center.1", "kind": "reply", "topic": "racing_center", "says": ["레이싱 센터가 뭐야?", "여기 뭐 하는 데야?"], "keys": ["레이싱센터", "레이싱", "운전면허", "시험장", "도봉", "리그"], "polish": "allow", "replies": [
+    {"text": "도봉 운전면허 시험장 안에 있는 레이싱 센터야! 카트부터 진짜 빠른 차까지 탈 수 있어.", "emotion": "happy"},
+    {"text": "레이싱 리그도 해. 난 다이아까지 가는 게 꿈이다.", "emotion": "happy"}
+  ]},
+  {"id": "kart.nowon.1", "kind": "reply", "topic": "nowon", "says": ["노원 어때?", "고향이 어때?"], "keys": ["노원", "상계", "배달가게", "오토바이"], "polish": "allow", "replies": [
+    {"text": "노원 골목은 오토바이 소리로 아침이 시작돼. 우리 아빠 가게도 거기 있어.", "emotion": "happy"},
+    {"text": "골목이 꼬불꼬불해서 운전 연습엔 최고였어.", "emotion": "happy"}
+  ]},
+  {"id": "kart.bell.1", "topic": "bell", "replies": [
+    {"text": "레이싱 센터 안내하고 코스 관리해서 벌어. 번개 수리비로 다 나가지만멍.", "emotion": "neutral"},
+    {"text": "일해서 벌지! 큰돈 얘기는 관리소에 물어봐.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.lights.1", "topic": "lights", "replies": [
+    {"text": "밤 코스 불빛 봤어? 달리면 줄처럼 길게 늘어나 보여!", "emotion": "happy"},
+    {"text": "불빛은 빨리 지나갈 때가 제일 예뻐.", "emotion": "happy"}
+  ]},
+  {"id": "kart.train.1", "topic": "train", "replies": [
+    {"text": "순환열차? 타 봤는데 내가 운전하고 싶더라.", "emotion": "neutral"},
+    {"text": "열차는 빠른데 내가 못 밟잖아. 그게 아쉬워.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 물 위잖아. 젖는 건 싫어멍.", "emotion": "scared"},
+    {"text": "페달은 자신 있는데 물이 문제야. 다리 위로 차 타고 가자.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.animal.1", "topic": "animal", "replies": [
+    {"text": "강아지는 당연히 좋지! 같이 뛰는 애들이면 다 좋아.", "emotion": "happy"},
+    {"text": "고양이는 너무 느긋해. 나랑 반대야.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.photo.1", "topic": "photo", "replies": [
+    {"text": "번개 옆에서 찍자! 이 각도가 제일 빨라 보여.", "emotion": "happy"},
+    {"text": "좋아, 근데 빨리 찍어! 가만히 있는 건 힘들어.", "emotion": "happy"}
+  ]}
+]

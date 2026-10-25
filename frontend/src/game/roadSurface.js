@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { terrainPlane, placePlane } from './terrainMesh.js';
 import { toonMat, soft } from './toon.js';
 import { rng } from './rng.js';
 import { NX, NZ, HX, HZ } from './mapConst.js';
@@ -50,7 +51,7 @@ const byte = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
 
 // baked: bakeRoads 결과 ({ e, c, dash, lane }, W×H, 1칸 = Q px) · block: 막는 정도 0~1 (물·다리 상판·강변도로)
 // junctions: 차선을 끊을 원 [x, z, r] (세계 좌표)
-export function buildRoadSurface(scene, { baked, block, junctions, W, H, Q }) {
+export function buildRoadSurface(scene, { baked, block, junctions, W, H, Q, terrain = null }) {
   const N = W * H, A = new Uint8Array(N * 4), B = new Uint8Array(N * 2);
   for (let i = 0; i < N; i++) {
     A[i * 4] = byte(128 + baked.e[i] * E_SCALE);
@@ -111,9 +112,7 @@ export function buildRoadSurface(scene, { baked, block, junctions, W, H, Q }) {
         }`);
   };
   m.customProgramCacheKey = () => 'seoulisland-road';
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, NX / 2, NZ / 2), m);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(NX / 2 - HX, 0.004, NZ / 2 - HZ);
+  const mesh = placePlane(new THREE.Mesh(terrainPlane(terrain), m), 0.004); // 땅 판과 같은 1칸 격자·언덕 높이 (terrainMesh.js)
   mesh.renderOrder = 1;
   scene.add(mesh);
   return mesh;

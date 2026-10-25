@@ -1,0 +1,45 @@
+[
+  {"id": "feed.music.1", "topic": "music", "replies": [
+    {"text": "잔잔한 노래요. 동물들도 조용한 노래를 좋아해요.", "emotion": "happy"},
+    {"text": "유나네 팀 노래요! 연습하는 거 몇 번 들었는데 정말 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.sing.1", "topic": "sing", "replies": [
+    {"text": "저 노래는 못해요. 펭귄들 재울 때 자장가만 불러요.", "emotion": "neutral"},
+    {"text": "한 소절만이에요. 자장자장, 우리 점보, 부끄럽다.", "emotion": "happy"}
+  ]},
+  {"id": "feed.food.1", "topic": "food", "replies": [
+    {"text": "엄마가 끓여 주던 된장국이요. 그게 제일 든든해요.", "emotion": "happy"},
+    {"text": "도시락이요, 바빠도 하나씩 집어 먹기 좋거든요. 혹시 밥은 먹었어요?", "emotion": "happy"}
+  ]},
+  {"id": "feed.movie.1", "topic": "movie", "replies": [
+    {"text": "동물 나오는 영화는 다 봐요. 근데 동물이 아프면 울어요.", "emotion": "sad"},
+    {"text": "요즘은 잘 못 봐요. 동물원이 더 재밌어요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.drama.1", "topic": "drama", "replies": [
+    {"text": "가족 드라마 좋아해요. 밥 먹는 장면 나오면 괜히 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.sport.1", "topic": "sport", "replies": [
+    {"text": "하루 종일 동물원을 걸으니까 그게 운동이에요.", "emotion": "neutral"},
+    {"text": "가끔 피융이 공 던지기 가르쳐 줘요. 잘은 못해요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.book.1", "topic": "book", "replies": [
+    {"text": "동물 돌보는 책이요. 엄마가 보던 거라 밑줄이 많아요.", "emotion": "neutral"},
+    {"text": "솜이가 그리는 그림책이요. 다 되면 제일 먼저 읽기로 했어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.season.1", "topic": "season", "replies": [
+    {"text": "봄이요. 점보 생일도 있고, 아기 동물도 많이 태어나요.", "emotion": "happy"},
+    {"text": "여름은 걱정돼요. 동물들이 더위를 먹을까 봐서요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.joke.1", "topic": "joke", "replies": [
+    {"text": "펭귄이 왜 줄을 잘 서는지 알아요? 생선을 먼저 받으려고요.", "emotion": "happy"},
+    {"text": "원숭이가 제 도시락을 훔쳐 간 얘기는 농담이 아니라 진짜예요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.game_play.1", "topic": "game_play", "replies": [
+    {"text": "먹이 주기 놀이 해 봤어요? 제 판매대에서 할 수 있어요!", "emotion": "happy"},
+    {"text": "공 던지기는 조금 해요. 같이 하면 재밌을 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮아요, 마음만으로 고마워요.", "emotion": "happy"},
+    {"text": "굳이라면, 동물들 간식 사과 몇 알이요. 저 말고 애들 거요.", "emotion": "happy"}
+  ]}
+]

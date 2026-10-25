@@ -1,0 +1,45 @@
+[
+  {"id": "guide.greet.1", "topic": "greet", "replies": [
+    {"text": "어서 오세요, 명동 안내원 별이예요! 오늘은 어디 가 볼 생각이에요?", "emotion": "happy"},
+    {"text": "있잖아요, 마침 심심했는데 잘 왔어요! 무슨 얘기 할까요?", "emotion": "happy"},
+    {"text": "있잖아요, 오늘 명동에 새 가게가 생겼어요! 아, 안녕하세요가 먼저였죠.", "emotion": "happy"},
+    {"text": "처음 보는 얼굴이네요! 반가워요, 저는 명동 안내원 별이예요.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "어, {name} 씨 또 왔네요! 오늘은 어느 쪽으로 걸어요?", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 씨! 기다렸어요, 수첩에 새로 적은 지름길 보여 줄게요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "우리 {name} 씨 왔다! 오늘 하루 어땠는지 처음부터 다 말해 줘요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어서 와요! 지난번에 해 준 얘기, 그 뒤로 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "어, 일찍 나왔네요! 저도 방금 수첩 정리 끝냈어요.", "emotion": "happy", "when": {"slot": ["notebook"]}},
+    {"text": "어서 오세요, 안내소예요! 길 찾으러 왔어요, 놀러 왔어요?", "emotion": "happy", "when": {"slot": ["desk"]}},
+    {"text": "으음, 누구예요 이 밤에? 하숙집 앞까지 어떻게 왔어요?", "emotion": "surprised", "when": {"doing": ["sleep"]}},
+    {"text": "어서 와요, 생일은 잘 보냈어요? 수첩에 동그라미 쳐 뒀었어요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "어서 와요, 시험은 어땠어요? 계속 궁금했어요!", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "있잖아요, 면접은 어떻게 됐어요? 수첩에 적어 두고 기다렸어요!", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "어서 와요, 몸은 좀 괜찮아요? 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "어서 와요, 이사는 잘 했어요? 새 동네 산책길은 찾았어요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "있잖아요, 지난번 좋은 소식 아직도 생각나요! 다시 축하해요!", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "guide.long_time.1", "topic": "long_time", "replies": [
+    {"text": "와, 진짜 오랜만이에요! 그동안 어디 어디 다녀왔는지 다 얘기해 줘요.", "emotion": "happy"},
+    {"text": "있잖아요, 한참 안 보여서 섬 끝까지 여행 간 줄 알았어요!", "emotion": "happy"},
+    {"text": "오랜만이에요! 지난번 얘기 잘 풀렸는지 계속 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name} 씨! 보고 싶었어요, 그사이 저는 동네 하나 더 걸어 봤어요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "guide.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가요? 조심히 가요, 길 모르겠으면 언제든 안내소로 와요!", "emotion": "happy"},
+    {"text": "잘 가요! 다음엔 같이 안 가 본 골목 걸어요.", "emotion": "happy"},
+    {"text": "있잖아요, 다음에 올 때까지 재밌는 데 하나 더 찾아 둘게요!", "emotion": "happy"},
+    {"text": "밤길 조심해요! 큰길로 가는 게 제일 밝아요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "guide.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요! 저도 하숙집 들어가서 오늘 걸은 길 수첩에 적고 잘래요.", "emotion": "happy"},
+    {"text": "있잖아요, 꿈에서 안 가 본 동네 나오면 저한테도 알려 줘요! 잘 자요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "어머, 새로 왔어요? 명동부터 남산까지 제가 다 알려 줄게요!", "emotion": "happy"},
+    {"text": "있잖아요, 처음 온 날엔 남산 불빛부터 꼭 봐야 해요. 그래야 섬이 좋아져요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.call_me.1", "kind": "reply", "topic": "call_me", "says": ["별이야", "안내원님", "별이 씨"], "keys": ["별이야", "별이씨", "안내원님", "별아"], "replies": [
+    {"text": "네, 별이 여기 있어요! 뭐 도와줄까요?", "emotion": "happy"},
+    {"text": "부르셨어요? 길이에요, 수다예요?", "emotion": "happy"}
+  ], "polish": "allow"}
+]

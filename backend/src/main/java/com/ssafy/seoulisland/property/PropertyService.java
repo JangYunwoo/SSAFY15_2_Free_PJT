@@ -153,7 +153,7 @@ public class PropertyService {
     public BusinessOperations.Result purchaseFurniture(UUID account, String itemId, String key) {
         UUID p = player(account, true);
         ItemCatalog.Item item = catalog.item(itemId);
-        if (!item.furnitureKind())
+        if (!item.furnitureKind() || item.reward())
             throw new ApiProblem(400, "INVALID_FURNITURE", "구매할 수 없는 가구입니다.");
         return operations.execute(p, "FURNITURE_BUY", key, "furniture:" + itemId, 201, op -> {
             long price = item.price();

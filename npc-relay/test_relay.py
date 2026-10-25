@@ -1,0 +1,57 @@
+"""릴레이 단위 테스트 (표준 라이브러리만): python -m unittest discover -s npc-relay
+
+네트워크 · GPU 없이 모델 고르기(NPC_RELAY_MODEL)와 서버에 알리는 상태만 본다 (설계 server-scale-and-admin C-4).
+"""
+from __future__ import annotations
+
+import logging
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import relay  # noqa: E402
+
+logging.disable(logging.CRITICAL)
+
+Q4 = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M"
+Q3 = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M"
+BASE = {"NPC_RELAY_SERVER": "http://127.0.0.1:1", "WORKER_CREDENTIALS": "w:s"}
+
+
+def make(**env: str) -> relay.Relay:
+    r = relay.Relay({**BASE, **env})
+    r.gpu = (float("inf"), {})  # nvidia-smi 안 부름
+    return r
+
+
+class PickModelTest(unittest.TestCase):
+    def test_server_name_without_override(self):
+        r = make()
+        self.assertEqual(r.pick_model({"model": Q4, "modelFamily": "kanana-1.5-8b"}), Q4)
+        self.assertEqual(r.status()["model"], Q4)
+
+    def test_override_same_family(self):
+        r = make(NPC_RELAY_MODEL=Q3)
+        self.assertEqual(r.status()["model"], Q3, "대답 전에도 쓸 판을 알린다")
+        self.assertEqual(r.pick_model({"model": Q4, "modelFamily": "kanana-1.5-8b"}), Q3)
+        self.assertEqual(r.status()["model"], Q3)
+
+    def test_override_ignored_for_other_family(self):
+        r = make(NPC_RELAY_MODEL=Q3)
+        self.assertEqual(r.pick_model({"model": "qwen3:8b", "modelFamily": "qwen3"}), "qwen3:8b")
+        self.assertEqual(r.status()["model"], "qwen3:8b")
+
+    def test_override_used_with_old_server(self):
+        r = make(NPC_RELAY_MODEL=Q3)
+        self.assertEqual(r.pick_model({"model": Q4}), Q3)  # modelFamily 를 안 보내는 예전 서버
+
+    def test_no_model_before_first_job(self):
+        self.assertNotIn("model", make().status())
+
+    def test_env_key_read(self):
+        self.assertIn("NPC_RELAY_MODEL", relay.KEYS)
+
+
+if __name__ == "__main__":
+    unittest.main()

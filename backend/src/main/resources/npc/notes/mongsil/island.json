@@ -1,0 +1,53 @@
+[
+  {"id": "mongsil.about_rangi.1", "reveals": ["mongsil.with.rangi"], "kind": "reply", "topic": "about_rangi", "says": ["싸피 알아요?", "싸피는 어떤 애예요?"], "keys": ["싸피", "김싸피", "지킴이"], "replies": [
+    {"text": "싸피요? 꼬맹이 때부터 봐 와서 제 아들 같은 녀석이에요.", "emotion": "happy"},
+    {"text": "덩치만 컸지 속은 여린 애예요. 천둥 치면 우리 가게로 뛰어와요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.about_guide.1", "reveals": ["mongsil.with.guide"], "kind": "reply", "topic": "about_guide", "says": ["별이 알아요?"], "keys": ["별이"], "replies": [
+    {"text": "별이는 보증금 모으는 중인 단골 손님이에요. 언젠가 집 장만할 거예요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.about_factory.1", "reveals": ["mongsil.with.factory"], "kind": "reply", "topic": "about_factory", "says": ["철이 알아요?"], "keys": ["철이", "공장장"], "replies": [
+    {"text": "철이는 장부를 저만큼 꼼꼼히 맞추는 사람이에요. 그래서 잘 맞지요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.famous.1", "kind": "reply", "topic": "famous", "says": ["여기 뭐가 유명해요?", "어디 가 볼 만해요?"], "keys": ["유명", "명소", "볼거리", "가볼만", "추천", "갈만한"], "replies": [
+    {"text": "경복궁 쪽이 제일 유명하지요. 골목마다 오래된 집도 많고요.", "emotion": "neutral"},
+    {"text": "명동 골목 구경이 재밌어요. 무릎만 괜찮으면 저도 자주 가는데.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.house_buy.1", "kind": "reply", "topic": "house_buy", "says": ["집 사고 싶어요", "집 어떻게 사요?"], "keys": ["집사", "집을사", "집살", "내집", "이사가고", "계약"], "replies": [
+    {"text": "마음에 드는 집 문 앞에서 부동산 창을 열어 보세요. 값이랑 계약이 거기 다 나와요.", "emotion": "neutral"},
+    {"text": "첫 집이면 볕부터 보세요. 아침 볕 드는 집이 오래 살기 좋아요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.house_price.1", "kind": "reply", "topic": "house_price", "says": ["집값 얼마예요?", "강남 집값 얼마예요?"], "keys": ["집값", "얼마", "가격", "비싸", "시세"], "replies": [
+    {"text": "값은 그때그때 달라서 숫자로는 말씀 못 드려요. 집 문 앞 부동산 창에 정확히 나와요.", "emotion": "neutral"},
+    {"text": "강남은 세고 골목 안쪽은 순해요. 정확한 값은 부동산 창에서 보세요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.house_where.1", "kind": "reply", "topic": "house_where", "says": ["어느 동네가 좋아요?"], "keys": ["어느동네", "동네추천", "살기좋", "어디가좋"], "replies": [
+    {"text": "조용한 게 좋으면 골목 안쪽, 북적이는 게 좋으면 명동 쪽이에요.", "emotion": "neutral"},
+    {"text": "출근길이 짧은 동네가 제일이에요. 어디서 일하세요?", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.bell.1", "kind": "reply", "topic": "bell", "says": ["돈 어떻게 벌어요?", "벨 어떻게 모아요?"], "keys": ["돈", "벨", "벌어", "모으"], "replies": [
+    {"text": "벨은 차곡차곡 모으는 거예요. 일하고 물건 팔면 금방 늘어요.", "emotion": "neutral"},
+    {"text": "집 사실 거면 벨부터 모으세요. 보증금이 있어야 시작하지요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.train.1", "kind": "reply", "topic": "train", "says": ["순환열차 타 봤어요?"], "keys": ["순환열차", "열차", "기차"], "replies": [
+    {"text": "순환열차 타면 섬을 한 바퀴 돌아요. 집 보러 다닐 때 편해요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.lights.1", "kind": "reply", "topic": "lights", "says": ["밤에 광장 예뻐요?"], "keys": ["불빛", "야경", "밤에", "조명"], "replies": [
+    {"text": "저녁에 광장 불이 켜지면 장부 덮을 시간이에요. 그 불빛 보면 하루가 끝났구나 싶어요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.gyeongbok.1", "kind": "reply", "topic": "gyeongbok", "says": ["경복궁 어때요?", "경복궁 가 봤어요?"], "keys": ["경복궁"], "neg": false, "replies": [
+    {"text": "경복궁은 삼십 년을 봐도 안 질려요. 담장 따라 천천히 걷기 좋지요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.namsan.1", "kind": "reply", "topic": "namsan", "says": ["남산 가 봤어요?"], "keys": ["남산", "서울타워"], "neg": false, "replies": [
+    {"text": "남산은 무릎 때문에 못 올라간 지 오래예요. 위에서 보는 불빛이 그립네요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.duckboat.1", "kind": "reply", "topic": "duckboat", "says": ["오리배 타 봤어요?"], "keys": ["오리배", "한강"], "replies": [
+    {"text": "오리배요? 물가는 미끄러워서 저는 구경만 해요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.animal.1", "kind": "reply", "topic": "animal", "says": ["동물 좋아해요?", "고양이 좋아해요?"], "keys": ["동물", "고양이", "강아지", "냥이"], "replies": [
+    {"text": "골목 고양이들은 싸피가 다 챙겨요. 저는 가게 앞 물그릇만 채워요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.photo.1", "kind": "reply", "topic": "photo", "says": ["사진 찍어요"], "keys": ["사진"], "replies": [
+    {"text": "사진이요? 안경 고쳐 쓰고 올게요, 잠깐만요.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

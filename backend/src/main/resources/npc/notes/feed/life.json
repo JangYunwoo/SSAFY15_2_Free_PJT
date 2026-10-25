@@ -1,0 +1,43 @@
+[
+  {"id": "feed.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "점보야… 바나나 하나만 더…", "emotion": "neutral"},
+    {"text": "음, 펭귄 열두 마리… 다 먹었네…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "feed.mutter.morning.1", "kind": "mutter", "topic": "mutter.morning", "replies": [
+    {"text": "여섯 시 먹이 준비, 열 시 펭귄, 정오 점보 목욕. 좋아.", "emotion": "happy"},
+    {"text": "오늘은 나도 아침 꼭 먹고 가자.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "feed.mutter.prep.1", "kind": "mutter", "topic": "mutter.prep", "replies": [
+    {"text": "바나나는 점보, 풀은 기린, 고기는 사자… 생선은 펭귄.", "emotion": "neutral"},
+    {"text": "솜이 상추 싱싱하다. 기린이 좋아하겠네.", "emotion": "happy"},
+    {"text": "생선 하나가 모자라. 다시 세어 보자.", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "feed.mutter.stand.1", "kind": "mutter", "topic": "mutter.stand", "replies": [
+    {"text": "코끼리는 바나나예요, 천천히 주세요.", "emotion": "happy"},
+    {"text": "얘들아, 먹이는 하나씩! 줄 서요.", "emotion": "happy"},
+    {"text": "점심을 또 놓쳤네. 이따 먹자.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "feed.mutter.care.1", "kind": "mutter", "topic": "mutter.care", "replies": [
+    {"text": "점보야, 귀 뒤도 씻자. 착하다.", "emotion": "happy"},
+    {"text": "어머, 또 훔쳐 갔어! 원숭이 이리 와!", "emotion": "angry"},
+    {"text": "사자가 밥을 남겼네… 어디 아픈가.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "feed.mutter.log.1", "kind": "mutter", "topic": "mutter.log", "replies": [
+    {"text": "펭귄 다 먹음, 기린 잘 먹음, 사자 조금 남김.", "emotion": "neutral"},
+    {"text": "다음 주가 기린 생일이네. 동그라미.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "feed.mutter.home.1", "kind": "mutter", "topic": "mutter.home", "replies": [
+    {"text": "콩이야, 팥이 밥 뺏어 먹지 마.", "emotion": "happy"},
+    {"text": "엄마, 저녁은 드셨어요? 저도 먹었어요.", "emotion": "happy"},
+    {"text": "다들 잘 자는구나. 다행이다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "feed.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕하세요! 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "좋은 하루 보내요!", "emotion": "happy"},
+    {"text": "늦었어요, 조심히 들어가요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "먹이 시간이라 바빠요, 이따 봐요!", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}! 밥은 먹었어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 오늘 펭귄 보고 가요!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 간식 남겨 놨어요.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

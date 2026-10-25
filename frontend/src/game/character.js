@@ -310,6 +310,8 @@ function faceAt(g, x, y, draw, k = 1) {
 }
 // 눈·눈썹 자리: 모양별 좌표(옛 얼굴 기준)를 서로 더 넓게 · 조금 아래로 · 크게 옮겨 그림
 const EYE = { spread: 1.18, drop: -0.3, k: 1.3 };
+// 사람 주민의 그려진 눈 높이 (m, 키 1.7 기준 · 콩알 눈 가운데) → 1인칭 눈높이 FP_EYE 가 이 값을 따라야 함 (tests/firstPerson.test.js)
+export const EYE_HEIGHT = (() => { const P = PROP.human; return (P.head + (P.hc - 0.45 + EYE.drop) * P.headK) * (1.7 / P.headTop); })();
 
 const LASH = '#24150e', TAU = Math.PI * 2, PI = Math.PI;
 function drawFace(g, look, closed) {
@@ -633,7 +635,7 @@ export class Avatar {
     if (top.style !== 'hoodie') add(body, torus(Math.PI * 2, 0.16), bodyMat, 0, NECKLINE_Y, 0, 1.55, 1.52 * torsoDepth(NECKLINE_Y), 1.2).rotation.x = Math.PI / 2; // 라운드넥 목둘레
     // 팔 · 손 (손 관절 = 소품 붙이는 자리)
     const sleeveMat = top.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol);
-    const longSleeve = ['hoodie', 'jacket', 'stripe'].includes(top.style);
+    const longSleeve = ['hoodie', 'jacket', 'stripe', 'racesuit'].includes(top.style);
     for (const [name, sx] of [['armL', -1], ['armR', 1]]) {
       const j = joint(name, this.torso, sx * P.arm[0], P.arm[1], 0);
       // 위팔 (어깨 관절) → 팔꿈치 관절 → 아래팔·손. 손 관절은 아래팔 끝 (소품 붙이는 자리)
@@ -683,6 +685,9 @@ export class Avatar {
     this.phase = 0; this.idleT = 0; this.blinkT = 2 + Math.random() * 3;
   }
 
+  // 1인칭: 머리(머리카락·모자·얼굴 장식 포함)만 숨김 → 내려다보면 내 몸·손·신발이 보임
+  setFirstPerson(on) { this.joints.head.visible = !on; }
+
   // 윗옷 모양 (몸 관절 기준, 칸 단위)
   buildTop(body, top, c1, c2) {
     const add = this.add;
@@ -696,6 +701,11 @@ export class Avatar {
       for (const sx of [-1.25, 1.25]) add(body, box(), c2, sx, 6.2, 0, 0.6, 2.0, 7.6);
       for (const sx of [-1.25, 1.25]) add(body, sph(8, 6), '#ffd166', sx, 5.2, 3.95, 0.35);
       add(body, cyl(0.95, 1, 16), c2, 0, 0.9, 0, 4.5, 2.2, 4.0);
+    } else if (top.style === 'racesuit') {
+      // 레이싱 슈트 (레이싱 리그 승급 보상): 가운데 지퍼 줄 + 양옆 줄 + 깃
+      add(body, box(), c2, 0, 3.8, 3.55, 1.2, 6.6, 0.3);
+      for (const sx of [-1, 1]) add(body, box(), c2, sx * 3.3, 3.6, 0, 0.5, 6.4, 6.6);
+      add(body, cyl(1, 1, 18), c2, 0, 7.0, 0, 2.6, 0.8, 2.4);
     } else if (top.style === 'jacket') {
       add(body, box(), c2, 0, 3.8, 3.55, 1.5, 6.6, 0.3);
       for (const sx of [-1, 1]) { const l = add(body, box(), c1, sx * 1.15, 6.0, 3.65, 0.9, 2.6, 0.35); l.rotation.z = sx * 0.35; }
@@ -717,6 +727,10 @@ export class Avatar {
         const p = torsoPoint(a, 3.75, 1.04);
         add(body, sph(8, 6), '#ffffff', p.x, p.y, p.z, 0.13, 0.17, 0.1);
       }
+    } else if (top.style === 'racesuit') {
+      // 레이싱 슈트: 가운데 지퍼 줄 · 가슴 띠 (몸통 겉면에 붙임)
+      add(body, torsoPatch('zip', 0.3, 6.15, () => [-0.09, 0.09], 1.016), c2, 0, 0, 0, 1);
+      add(body, torsoPatch('chest', 4.3, 5.0, () => [-0.75, 0.75], 1.02), c2, 0, 0, 0, 1);
     } else if (top.style === 'jacket') {
       // 열린 앞섶 사이로 보이는 안쪽 셔츠 + 양쪽 깃(V자로 벌어짐) + 단추
       add(body, torsoPatch('placket', 0.3, 6.15, () => [-0.2, 0.2], 1.016), c2, 0, 0, 0, 1);
@@ -876,6 +890,11 @@ export class Avatar {
       const g = new THREE.Group(); g.position.set(3.2 * this.s, (4.4 + lift) * this.s, 0.8 * this.s); g.rotation.z = -0.4; h.add(g);
       for (const sx of [-1, 1]) add(g, cone(4), c[0], sx * 1.1, 0, 0, 1.3, 2.0, 0.8).rotation.z = sx * Math.PI / 2;
       add(g, sph(8, 6), c[0], 0, 0, 0, 0.6);
+    } else if (it.style === 'helmet') {
+      // 레이싱 헬멧 (시즌 보상): 머리를 감싸는 반구 + 어두운 바이저 + 아랫단 띠
+      add(h, halfSph(), c[0], 0, 1.4 + lift, -0.2, 6.3, 6.0, 6.3);
+      add(h, halfSph(), '#1f2a44', 0, 2.2 + lift, 2.6, 4.4, 2.4, 3.2).rotation.x = -Math.PI / 2;
+      add(h, cyl(1, 1, 22), c[1] || '#ffffff', 0, 1.5 + lift, -0.2, 6.35, 0.5, 6.35); // 아랫단 띠
     } else if (it.style === 'crown') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(h, sph(8, 6), c[i % c.length], Math.cos(a) * 4.6, 3.4 + lift, Math.sin(a) * 4.6 - 0.2, 0.75); }
       add(h, torus(Math.PI * 2, 0.08), '#7fcb98', 0, 3.3 + lift, -0.2, 4.6, 4.6, 4.6).rotation.x = Math.PI / 2;
@@ -934,6 +953,24 @@ export class Avatar {
 
   // state: { moving, run, air, wave, yaw, armsUp, clap, fidget }
   //  fidget: 서 있을 때 가끔 귀여운 포즈를 섞음 (팔을 직접 덮어쓰는 미니게임에서는 넘기지 않음)
+  // 벤치에 앉기: animate 뒤에 다리를 앞으로 접음 (llmNpc POSES.sit 과 같은 각도) · 0..1 무게를 돌려줌 (on 이 꺼지면 천천히 폄)
+  seatPose(dt, on) {
+    const J = this.joints;
+    this.seatW = (this.seatW || 0) + ((on ? 1 : 0) - (this.seatW || 0)) * Math.min(1, dt * 8);
+    if (this.seatW < 0.001 || !J?.legL) return 0;
+    const w = this.seatW, mixTo = (o, v) => { o.rotation.x += (v - o.rotation.x) * w; };
+    mixTo(J.legL, -1.45); mixTo(J.legR, -1.45);
+    for (const knee of [J.kneeL, J.kneeR]) if (knee) mixTo(knee, 0.1);
+    return w;
+  }
+  // 서 있을 때 엉덩이(다리 관절) 높이 (발바닥 기준 · 앉을 때 몸을 내릴 만큼)
+  hipHeight() {
+    const J = this.joints;
+    if (!J?.legL) return 0;
+    this.root.updateMatrixWorld(true);
+    const v = J.legL.getWorldPosition(this.root.position.clone());
+    return Math.max(0, v.y - this.root.position.y);
+  }
   animate(dt, t, st = {}) {
     const k = 1 - Math.exp(-dt * 14);
     const J = this.joints;

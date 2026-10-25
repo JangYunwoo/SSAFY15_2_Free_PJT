@@ -1,0 +1,11 @@
+[
+  {"id": "bug.go_back.1", "topic": "go_back", "replies": [
+    {"text": "응, 텃밭으로 갈게. 상추들이 기다려음매.", "emotion": "neutral"},
+    {"text": "알았어, 돌아갈게. 또 와.", "emotion": "happy"}
+  ]},
+  {"id": "bug.resting.1", "topic": "resting", "replies": [
+    {"text": "오늘은 졸음이 많아서… 다음에 같이 가자음매.", "emotion": "sad"},
+    {"text": "지금은 텃밭을 못 비워. 다음에 조용한 데로 가자.", "emotion": "neutral"},
+    {"text": "오늘은 기운이 꼭 시든 잎 같아. 다음에 꼭 가자.", "emotion": "sad"}
+  ]}
+]

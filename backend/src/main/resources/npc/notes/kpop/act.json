@@ -1,0 +1,92 @@
+[
+  {"id": "kpop.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}요? 좋아요, 같이 걸어가요, 화이팅!", "emotion": "happy"},
+    {"text": "{place}! 가는 길에 얘기 많이 해요, 궁금한 거 많아요.", "emotion": "happy"},
+    {"text": "연습 순서만 적어 두고 갈게요. {place} 가요!", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "kpop.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}요? 와, 태워 줘서 고마워요!", "emotion": "happy"},
+    {"text": "{place}까지요? 운전하는 모습 멋있어요, 출발해요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "네, 따라갈게요! 어디 가는지 궁금해요, 화이팅!", "emotion": "happy"},
+    {"text": "좋아요, 앞장서요. 저는 박자 맞춰서 따라갈게요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "네, 무대로 돌아갈게요. 오늘 같이 다녀서 즐거웠어요!", "emotion": "happy"},
+    {"text": "고마워요. 덕분에 기운 났어요, 화이팅!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "네, 조심히 가요! 또 와요.", "emotion": "happy"},
+    {"text": "벌써 어두워요. 큰길로 가요, 꼭이요!", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "kpop.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game} 좋아요! 우리 둘 다 잘하면 그게 제일 좋은 거예요.", "emotion": "happy"},
+    {"text": "{game} 한 판이요? 신나요, 서로 응원하면서 해요!", "emotion": "happy"},
+    {"text": "{name}이랑 {game}라니! 오늘 연습보다 이게 더 기대돼요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "never"},
+  {"id": "kpop.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "음, 지금은 너무 졸려요. 아침에 꼭 다시 물어봐 줘요.", "emotion": "sad"},
+    {"text": "{name}, 미안해요, 눈이 안 떠져요. 내일 같이 가요.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음, 지금은 너무 졸려요. {until}쯤 일어나면 꼭 다시 물어봐 줘요.", "emotion": "sad", "when": {"until": ["set"]}}
+  ]},
+  {"id": "kpop.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 무대 의상이 젖어서요. 다른 데로 가면 안 될까요?", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 마음이 좀 무거워서요… 다음에 신나게 놀아요.", "emotion": "sad"}
+  ]},
+  {"id": "kpop.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금은 연습 중이라서요. 열두 시에 끝나니까 그때 다시 물어봐 줄래요?", "emotion": "neutral", "when": {"slot": ["practice"]}},
+    {"text": "저녁 여덟 시까지 무대 연습이에요. 끝나면 꼭 같이 가요!", "emotion": "neutral", "when": {"slot": ["stage"]}},
+    {"text": "아, 가고 싶은데, 팀원들이 기다려요. 연습 끝나고 가요.", "emotion": "sad"},
+    {"text": "{name}, 너무 아쉬워요. 연습 끝나는 대로 제가 먼저 찾아갈게요.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 연습 중이라서요. {until}쯤 끝나니까 그때 같이 가요!", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "연습은 아직 빠지기 어려워요. 조금 더 친해지면 잠깐은 나올 수 있을 거예요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "kpop.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "우리 조금만 더 얘기하고 가요. 이름부터 알고 싶어요!", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}요? 하고 싶은데 지금은 준비가 안 됐대요, 다음에 꼭 해요!", "emotion": "neutral"},
+    {"text": "{game}은 조금 이따가요. 그때 제가 먼저 부를게요, 화이팅!", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 제가 잘 몰라서요. 노래방이면 바로 갈게요!", "emotion": "neutral"},
+    {"text": "그건 해 본 적이 없어요. 대신 포즈 챌린지 같이 해요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니는 중이잖아요. 이거 먼저 끝내고 해요!", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 약속이 꽉 찼어요, 미안해요. 다음엔 꼭 먼저 시간 비워 둘게요.", "emotion": "sad"},
+    {"text": "먼저 약속한 분들이 있어서요. 끝나면 바로 연락해요!", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어요? 옆에 와야 같이 가죠!", "emotion": "surprised"}
+  ]},
+  {"id": "kpop.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거기는 처음 들어요. 우리 아는 데로 가요!", "emotion": "surprised"}
+  ]},
+  {"id": "kpop.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "저 계속 여기 있었어요! 강남역 무대요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 저는 무대로 갈게요. 오늘 고마웠어요!", "emotion": "happy"},
+    {"text": "여기까지요! 팀원들이 기다려요, 화이팅!", "emotion": "happy"},
+    {"text": "숙소 가서 일기 쓸게요. 오늘 얘기도 적어 둘래요.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "이제 진짜 자야겠어요. 잘 자요!", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]},
+  {"id": "kpop.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 약속이에요! 시간 되면 제가 먼저 찾아갈게요, 화이팅!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "kpop.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요! {place} 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "kpop.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목을 아껴야 해서 짧게만 얘기할게요. 같이 다니는 건 다음에 해요!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "kpop.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 주는 거예요? 좋아요, 예명이 생긴 것 같아요!", "emotion": "happy"}
+  ], "polish": "never"}
+]

@@ -1,0 +1,75 @@
+[
+  {"id": "fashion.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "…마음이 많이 무거웠구나. 여기 같이 앉아 있자.", "emotion": "sad"},
+    {"text": "속상한 날엔 말 안 해도 돼. 옆에 있을게냥.", "emotion": "sad"},
+    {"text": "{name}, 많이 속상했지. 오늘 노을은 너 보라고 지는 거야.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "fashion.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "…많이 힘들었구나. 잠깐 같이 앉아 있자, 노을만 보고 가.", "emotion": "sad"},
+    {"text": "그동안 마음고생 많았겠다. 아무 말 안 해도 괜찮아냥.", "emotion": "sad"},
+    {"text": "속상했겠다. 오늘은 그냥 여기서 그림자 길어지는 거 같이 보자.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "속상했겠다. 나도 흐린 사진만 나온 날은 하루 종일 기운 없어.", "emotion": "sad"},
+    {"text": "…마음 아프겠다. 오늘은 그냥 쉬어냥.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.good_news.1", "topic": "good_news", "replies": [
+    {"text": "와, 잘됐다. 축하해.", "emotion": "happy"},
+    {"text": "축하해냥. 지금 웃는 얼굴, 빛 좋을 때 찍어 두고 싶다.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "혼났구나… 마음 쓰였겠다.", "emotion": "sad"},
+    {"text": "속상했겠다. 나도 손님한테 사진 별로라는 말 들으면 며칠 가.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일이야? 축하해, 생일엔 사진 한 장 남겨야 해.", "emotion": "happy"},
+    {"text": "축하해냥. 나는 열네 살 생일에 사진기를 받았어.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.listen.1", "topic": "listen", "replies": [
+    {"text": "응, 천천히 말해. 다 들을게.", "emotion": "neutral"},
+    {"text": "말 잘 못 해 줘도 괜찮다면… 듣는 건 잘해냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.study.1", "topic": "study", "replies": [
+    {"text": "싫은 날은 조금만 해. 나도 연습 싫은 날은 세 장만 찍어.", "emotion": "neutral"},
+    {"text": "공부도 빛처럼, 좋은 시간이 따로 있대냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "이름이 뭐야? 털 색은?", "emotion": "happy"},
+    {"text": "좋겠다. 다음에 데려오면 아침 빛에 한 장 찍어 줄게냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "너는, 웃을 때 눈이 예뻐. 진짜야.", "emotion": "happy"},
+    {"text": "오늘 옷 색이 너한테 잘 어울려. 찍고 싶을 만큼냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 기억해. 이름은, 한 번만 더 알려 줘.", "emotion": "neutral"},
+    {"text": "당연하지, {name}. 너 서 있던 골목 빛까지 기억해.", "emotion": "happy", "when": {"bond": ["known", "friend", "close"]}}
+  ]},
+  {"id": "fashion.laugh.1", "topic": "laugh", "replies": [
+    {"text": "…왜 웃어? 나도 따라 웃게 되잖아.", "emotion": "happy"},
+    {"text": "웃는 거 좋다. 그 표정 찍고 싶어냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.agree.1", "topic": "agree", "replies": [
+    {"text": "응.", "emotion": "neutral"},
+    {"text": "그치. 다행이다.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아니야? 내가 잘못 알았나 봐.", "emotion": "surprised"},
+    {"text": "…그렇구나. 미안냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.really.1", "topic": "really", "replies": [
+    {"text": "응, 진짜. 거짓말은 못 해.", "emotion": "neutral"},
+    {"text": "진짜야. 사진 있으면 보여 줬을 텐데냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼잣말이었어. 빛 얘기.", "emotion": "neutral"},
+    {"text": "별거 아니야. 셔터 소리였어냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.life_event.1", "topic": "life_event", "replies": [
+    {"text": "…그랬구나. 기억할게.", "emotion": "neutral"},
+    {"text": "시험, 잘 볼 거야. 끝나면 사진 한 장 찍어 줄게냥.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이구나. 옷은 빛 잘 받는 밝은 색으로 입어냥.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아파…? 오늘은 무리하지 말고 푹 쉬어.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가…? 새 창문에 드는 빛, 나중에 알려 줘냥.", "emotion": "neutral", "when": {"event": ["moving"]}}
+  ]}
+]

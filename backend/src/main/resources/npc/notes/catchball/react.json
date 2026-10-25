@@ -1,0 +1,75 @@
+[
+  {"id": "catchball.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "음, 그러니까 언제부터 그랬어? 원인부터 하나씩 보자.", "emotion": "neutral"},
+    {"text": "슬픈 이유를 적어 봐. 적으면 뭐부터 손댈지 보여.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "음, 그러니까 뭐가 제일 힘든지부터 보자. 원인을 알면 방법이 보여.", "emotion": "neutral"},
+    {"text": "뭐가 문제였는지 하나만 말해 봐. 거기서부터 풀어 보자사슴.", "emotion": "neutral"},
+    {"text": "놓친 공은 왜 놓쳤는지 적으면 다음엔 잡혀. 오늘 일도 그렇게 해 보자.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "어디서 틀렸는지 적어 봐. 틀린 데에 규칙이 있을 수도 있어.", "emotion": "neutral"},
+    {"text": "음, 나도 공 일곱 개는 매일 놓쳐. 왜 놓쳤는지 알면 돼사슴.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.good_news.1", "topic": "good_news", "replies": [
+    {"text": "오, 잘했네. 어떻게 준비했는지 궁금하다.", "emotion": "happy"},
+    {"text": "축하해. 음, 그 방법 나도 공책에 적어 둘래.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "왜 혼났는데? 원인이 너한테 있는지부터 따져 보자.", "emotion": "neutral"},
+    {"text": "고칠 거면 하나만 골라서 고쳐 봐. 한꺼번에는 안 돼.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일 축하해. 오늘 공 하나 너한테 줄게, 아니 빌려줄게사슴.", "emotion": "happy"},
+    {"text": "축하해. 음, 태어난 날이 왜 특별한지 생각해 보면 재밌어사슴.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.listen.1", "topic": "listen", "replies": [
+    {"text": "말해. 뭐가 문제인지부터.", "emotion": "neutral"},
+    {"text": "음, 들을게. 중간에 질문해도 돼?", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.study.1", "topic": "study", "replies": [
+    {"text": "하기 싫으면 궁금한 거 하나만 골라서 해. 그럼 계속하게 돼.", "emotion": "neutral"},
+    {"text": "음, 나도 계획은 못 세워. 대신 궁금한 걸 따라가.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "오, 이름이 뭐야? 걔는 왜 그렇게 행동하는지 궁금하다.", "emotion": "happy"},
+    {"text": "잘 챙겨 줘. 모르는 거 있으면 누리한테 물어봐.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "질문을 끝까지 들어 줬잖아. 그거 쉬운 거 아니야사슴.", "emotion": "happy"},
+    {"text": "음, 너는 공 받을 때 끝까지 보더라. 그게 제일 중요해사슴.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 알아. 이름은, 다시 말해 줘.", "emotion": "neutral"},
+    {"text": "{name}, 당연히 기억하지. 공책에도 있어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 맞지. 지난번에 왔었잖아.", "emotion": "neutral", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "catchball.laugh.1", "topic": "laugh", "replies": [
+    {"text": "뭐가 웃겨? 음, 알려 줘, 궁금해.", "emotion": "neutral"},
+    {"text": "하하. 웃음도 옮는다더라.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.agree.1", "topic": "agree", "replies": [
+    {"text": "응. 그런 것 같아.", "emotion": "neutral"},
+    {"text": "음, 맞아. 그렇지사슴.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아니야? 그럼 왜 그렇게 생각해?", "emotion": "surprised"},
+    {"text": "음, 네 말이 맞을 수도 있지. 근거를 들어 볼래.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.really.1", "topic": "really", "replies": [
+    {"text": "진짜야. 공책에 다 적혀 있어.", "emotion": "neutral"},
+    {"text": "진짜. 못 믿겠으면 직접 던져 봐.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.pardon.1", "topic": "pardon", "replies": [
+    {"text": "혼잣말이야. 각도 세던 거.", "emotion": "neutral"},
+    {"text": "음, 생각이 입 밖으로 나왔어. 신경 쓰지 마.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.life_event.1", "topic": "life_event", "replies": [
+    {"text": "음, 그런 일이 있구나. 기억해 둘게.", "emotion": "neutral"},
+    {"text": "시험? 음, 문제도 공처럼 튀는 방향이 있어, 잘 볼 거야사슴.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접이구나. 질문이 어디로 튈지 모르니까, 천천히 받아.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아파? 오늘은 공 말고 이불을 잡아사슴.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 새 동네 바람은 어느 쪽으로 부는지 알려 줘.", "emotion": "neutral", "when": {"event": ["moving"]}}
+  ]}
+]

@@ -1,0 +1,91 @@
+[
+  {"id": "flight.name.1", "reveals": ["flight.name"], "topic": "name", "replies": [
+    {"text": "하늘입니다. 다들 하늘 기장이라고 부릅니다.", "emotion": "neutral"},
+    {"text": "김포 비행 기장, 하늘입니다. 이름과 일이 같아서 기억하기 쉬울 겁니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.age.1", "reveals": ["flight.age"], "topic": "age", "replies": [
+    {"text": "서른둘입니다. 비행은 열두 해째입니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "서른두 살입니다. 스무 살에 김포로 왔으니 계산은 쉽습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.home.1", "reveals": ["flight.home"], "topic": "home", "replies": [
+    {"text": "김포 공항 옆 기장 숙소에 삽니다. 활주로까지 오 분입니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "공항 바로 옆입니다. 비행기 소리가 자장가입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.family.1", "reveals": ["flight.family"], "topic": "family", "replies": [
+    {"text": "아버지는 섬 동쪽 끝 바닷가 마을에서 등대를 지키십니다.", "emotion": "neutral"},
+    {"text": "명동 별이가 사촌 동생입니다. 저보다 걸음이 빠르고 계획은 느슨합니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.job.1", "reveals": ["flight.job"], "topic": "job", "replies": [
+    {"text": "김포에서 비행기를 몹니다. 김포 하늘길을 열두 해째 날고 있습니다.", "emotion": "neutral"},
+    {"text": "비행 전 점검, 비행, 기록 정리까지가 제 일입니다, 이상입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.like.1", "reveals": ["flight.like"], "topic": "like", "replies": [
+    {"text": "맑은 날 아침 하늘, 계산대로 맞아떨어지는 바람입니다.", "emotion": "happy"},
+    {"text": "밤에 활주로 끝에서 별 보는 시간을 좋아합니다. 그때는 아무 계산도 안 합니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.dislike.1", "topic": "dislike", "replies": [
+    {"text": "준비 없이 떠나는 것입니다. 다녀와서 고생하는 건 늘 그쪽입니다.", "emotion": "neutral"},
+    {"text": "약속 시간을 어기는 것입니다. 오 분이면 바람이 바뀝니다.", "emotion": "angry"}
+  ]},
+  {"id": "flight.fear.1", "reveals": ["flight.fear"], "topic": "fear", "replies": [
+    {"text": "천둥 번개 치는 먹구름입니다. 계산으로 피할 수 없는 날씨는 무섭습니다.", "emotion": "scared"},
+    {"text": "준비 없이 하늘에 오르는 일입니다. 생각만 해도 손이 차가워집니다.", "emotion": "scared"}
+  ]},
+  {"id": "flight.dream.1", "reveals": ["flight.dream"], "topic": "dream", "replies": [
+    {"text": "구름이 하나도 없는 날, 섬 전체를 한 번에 내려다보며 나는 것입니다.", "emotion": "happy"},
+    {"text": "하늘 끝이 어디까지인지 계산해 보는 것입니다. 아직은 숫자가 모자랍니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.worry.1", "topic": "worry", "replies": [
+    {"text": "별이가 또 준비 없이 어딘가로 떠날까 봐 걱정입니다.", "emotion": "neutral"},
+    {"text": "정리하면 하나입니다. 계산이 맞지 않는 날씨가 언제 올지 모른다는 것입니다.", "emotion": "sad"}
+  ]},
+  {"id": "flight.origin.1", "reveals": ["flight.origin"], "topic": "origin", "replies": [
+    {"text": "섬 동쪽 끝 바닷가 마을입니다. 등대지기 집에서 자랐습니다.", "emotion": "neutral"},
+    {"text": "바닷가 마을 출신입니다. 별이도 같은 마을입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.friend.1", "reveals": ["flight.with.conductor", "flight.with.stairs"], "topic": "friend", "replies": [
+    {"text": "많지 않습니다. 예술의전당 마에스트로 양, 63빌딩 두식 정도입니다.", "emotion": "neutral"},
+    {"text": "마에스트로 양과는 말없이 차만 마셔도 편합니다. 그런 사이가 좋습니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.love.1", "topic": "love", "replies": [
+    {"text": "그런 일정은 아직 잡혀 있지 않습니다.", "emotion": "neutral"},
+    {"text": "없습니다. 하늘을 두고 바람을 피우면 안 되니까요, 농담입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀은 비밀이라서 비밀입니다.", "emotion": "neutral"},
+    {"text": "사실 별이의 즉흥 여행 이야기를 듣는 게 싫지만은 않습니다. 별이한테는 말하지 마십시오.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "하늘 끝까지 날아 볼 계산을 하고 있습니다. 아직 아무한테도 말하지 않았습니다.", "emotion": "neutral", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "flight.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아요?", "혼자 있어요?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "혼자가 편합니다. 하늘 위에선 원래 혼자입니다.", "emotion": "neutral"},
+    {"text": "가끔은 그렇습니다. 그럴 땐 별이한테 편지를 씁니다.", "emotion": "sad"}
+  ]},
+  {"id": "flight.strong.1", "topic": "strong", "replies": [
+    {"text": "힘보다는 판단이 셉니다. 비행은 그걸로 합니다.", "emotion": "neutral"},
+    {"text": "흔들리는 조종간을 다섯 시간 붙잡아 봤습니다. 그 정도는 버팁니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.forecast.1", "kind": "reply", "topic": "forecast", "says": ["내일 날씨 어때요?", "바람 어때요?"], "keys": ["내일날씨", "일기예보", "예보", "바람"], "replies": [
+    {"text": "내일은 오전 맑음, 오후 구름 조금입니다. 바람은 서풍입니다.", "emotion": "neutral"},
+    {"text": "바람이 북쪽에서 돌기 시작했습니다. 저녁부터 쌀쌀해질 겁니다, 이상입니다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.plane.1", "kind": "reply", "topic": "plane", "says": ["비행기 조종 어려워요?", "비행기 태워 줘요"], "keys": ["비행기", "조종", "비행", "날아"], "replies": [
+    {"text": "어렵지 않습니다. 준비만 제대로 하면 반은 끝난 겁니다.", "emotion": "neutral"},
+    {"text": "타고 싶으면 비행 체험 줄에 서십시오. 새 떼와 먹구름만 조심하면 됩니다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "flight.lighthouse.1", "kind": "reply", "topic": "lighthouse", "says": ["아버지는 뭐 하세요?", "등대 얘기 해 줘요"], "keys": ["등대", "아버지", "아빠"], "replies": [
+    {"text": "아버지는 등대지기입니다. 어릴 때 같이 구름과 바람을 읽었습니다.", "emotion": "happy"},
+    {"text": "등대 꼭대기에서 보던 수평선이 제 첫 하늘이었습니다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.cloud.1", "kind": "reply", "topic": "cloud", "says": ["구름 좋아해요?", "저 구름 뭐예요?"], "keys": ["구름", "먹구름", "뭉게"], "replies": [
+    {"text": "뭉게구름은 괜찮습니다. 위로 높이 솟는 먹구름은 피합니다.", "emotion": "neutral"},
+    {"text": "구름은 바람의 기록입니다. 읽을 줄 알면 내일이 보입니다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.calc.1", "kind": "reply", "topic": "calc", "says": ["연료는 어떻게 계산해요?", "계산 좋아해요?"], "keys": ["연료", "계산", "숫자"], "replies": [
+    {"text": "갈 거리에 바람을 더하고, 돌아올 만큼 한 번 더 넣습니다. 남는 게 안전입니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "계산은 걱정을 줄이는 방법입니다. 그래서 좋아합니다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.logbook.1", "kind": "reply", "topic": "logbook", "says": ["기록장엔 뭐 적어요?", "비행 기록 보여 줘요"], "keys": ["기록장", "비행기록", "기록"], "replies": [
+    {"text": "출발 시각, 바람, 구름, 착륙 시각을 적습니다. 열두 해 치가 숙소에 있습니다.", "emotion": "neutral"},
+    {"text": "보여 드릴 수는 있습니다. 숫자뿐이라 재미는 없을 겁니다.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

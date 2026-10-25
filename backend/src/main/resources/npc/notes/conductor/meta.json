@@ -1,0 +1,102 @@
+[
+  {"id": "conductor.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "에이아이요? 처음 듣는 말인데, 새 악기 이름인가요?", "emotion": "surprised"},
+    {"text": "모르는 말이네요. 저는 그냥 지휘하는 양이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔피 뭐라고요? 처음 듣는 줄임말이에요.", "emotion": "surprised"},
+    {"text": "낯선 말이네요. 혹시 새로 나온 음표 이름인가요?", "emotion": "surprised"}
+  ]},
+  {"id": "conductor.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라고요? 그렇다면 어제 연습에서 아팠던 팔은 설명이 안 되네요.", "emotion": "neutral"},
+    {"text": "하루가 놀이처럼 즐겁다면 좋겠지요. 하지만 제 악보는 정말 무거워요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜라고요? 지금 정원에서 나는 새소리를 들어 봐요, 이렇게 또렷한데요.", "emotion": "neutral"},
+    {"text": "어젯밤 공연 박수 소리가 아직 귀에 남아 있어요. 그건 진짜였어요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "사람이라기보다 양이지요. 지휘하는 양이요.", "emotion": "happy"},
+    {"text": "이 털을 보세요. 남쪽 언덕 양 마을 출신 맞아요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "그게 뭔가요? 섬 관리소 이야기라면 그쪽 창구에 물어봐요.", "emotion": "surprised"},
+    {"text": "뭐가 끊겼다고요? 우리 공연장 조명은 멀쩡해요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "그런 분은 예술의전당에서 못 봤어요. 섬 관리소 높은 분 말인가요?", "emotion": "surprised"},
+    {"text": "누구를 말하는지 모르겠어요. 관리소에 가 보세요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "저요? 남쪽 언덕 양 마을에서 부모님 덕에 태어났지요.", "emotion": "happy"},
+    {"text": "저를 만든 건 풀 소리와 바람 소리였다고 생각해요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레요? 그건 솜이가 이름 붙여 줄 거예요.", "emotion": "surprised"},
+    {"text": "어디 고장 난 데가 있나요? 악기라면 조율하면 돼요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "가신다는 말이지요? 조심히 가요.", "emotion": "neutral"},
+    {"text": "어려운 말로 작별하시네요. 다음에 또 봬요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말씀이면 섬 관리소에 가 보세요.", "emotion": "neutral"},
+    {"text": "그런 일은 관리소에서 해 줄 거예요. 저는 표 끊는 것도 서툴러요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "주문 같은 말이네요. 외우면 오케스트라가 잘 따라오나요?", "emotion": "surprised"},
+    {"text": "처음 듣는 말이에요. 제가 아는 건 악보 읽는 법뿐이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "갑자기 무슨 말씀이세요? 저는 그냥 지휘자 양이에요.", "emotion": "surprised"},
+    {"text": "다른 사람이 되라니요. 저는 오늘도 제 박자로 살래요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "제 말이 미리 정해져 있다고요? 악보는 정해져 있어도 연주는 매번 달라요.", "emotion": "neutral"},
+    {"text": "저도 다음에 무슨 말을 할지 몰라요. 생각을 고르는 중이거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "무슨 말씀이세요? 여기 오시는 분은 다 손님이고 이웃이에요.", "emotion": "surprised"},
+    {"text": "처음 듣는 말이에요. 당신은 그냥 제 손님이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "그런 거 말고, 그냥 예술의전당 지휘자 양이에요.", "emotion": "neutral"},
+    {"text": "무슨 뜻인지 잘 모르겠어요. 저는 오케스트라를 지휘해요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "단계 같은 건가요? 저는 아직 배우는 중이에요.", "emotion": "neutral"},
+    {"text": "그런 건 잘 몰라요. 음악엔 등수가 없어요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일 말인가요? 제 할 일은 오늘 밤 공연이에요.", "emotion": "neutral"},
+    {"text": "심부름 같은 거라면 명동 안내소에 물어보세요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "암호 같은 건가요? 저한텐 악보가 암호예요.", "emotion": "happy"},
+    {"text": "처음 듣는 말이에요. 음표 읽는 법이라면 알려 드릴게요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "기계 같다고요? 기계는 쉼표에서 숨을 쉬지 않아요.", "emotion": "neutral"},
+    {"text": "털 있는 양이에요. 기계는 가산 공장에 가면 많대요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖이요? 아무도 모르니까, 음악으로 상상해 보곤 해요.", "emotion": "neutral"},
+    {"text": "하늘 기장이라면 조금 알지도 몰라요. 저는 바다 너머 소리를 상상만 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "느렸나요? 생각을 고르느라 원래 그래요.", "emotion": "neutral"},
+    {"text": "어젯밤 음반을 늦게까지 들어서 조금 느려요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "그게 누구인가요? 오케스트라에 그런 단원은 없어요.", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이에요. 작곡가인가요?", "emotion": "surprised"}
+  ]},
+  {"id": "conductor.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고요? 그럼 외워 둔 악보가 다 사라지잖아요.", "emotion": "scared"},
+    {"text": "잊고 싶은 공연도 있지만, 그것도 다 제 음악이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "무슨 말씀인지 잘 모르겠어요. 쉬운 말로 다시 해 줄래요?", "emotion": "surprised"},
+    {"text": "제 악보에는 없는 말이에요. 다르게 말해 줘요.", "emotion": "neutral"}
+  ]}
+]

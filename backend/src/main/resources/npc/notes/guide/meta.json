@@ -1,0 +1,102 @@
+[
+  {"id": "guide.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "에이아이요? 처음 듣는 말인데, 새로 생긴 가게 이름이에요?", "emotion": "surprised"},
+    {"text": "그게 뭔지는 몰라도, 명동 지름길은 제가 제일 잘 알 거예요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔피 뭐요? 처음 듣는 동네 이름 같은데, 섬 어디쯤이에요?", "emotion": "surprised"},
+    {"text": "어려운 말이네요! 저는 그냥 명동 안내원 별이예요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라니요! 제 다리는 오늘 진짜로 만 보 걸어서 아파요.", "emotion": "happy"},
+    {"text": "에이, 놀이였으면 길 잃을 때 누가 알려 줬겠죠. 저는 맨날 직접 헤맸어요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜면 제 수첩에 적힌 맛집들은 다 어떡해요? 칼국수 맛이 얼마나 진한데요!", "emotion": "surprised"},
+    {"text": "만약에 가짜라도 오늘 본 노을은 진짜 예뻤어요. 그거면 됐어요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "헤헤, 그럼요! 바닷가 마을에서 온 별이, 명동 안내원이에요.", "emotion": "happy"},
+    {"text": "저 만져 봐요, 손 따뜻하죠? 방금 호떡 먹었거든요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "뭐가 터졌어요? 섬 관리소 얘기면 그쪽 창구에 물어보는 게 빨라요!", "emotion": "surprised"},
+    {"text": "처음 듣는 말이에요. 혹시 새로 생긴 동네 이름이에요?", "emotion": "surprised"}
+  ]},
+  {"id": "guide.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "섬 관리소 높은 분들 말하는 거예요? 저도 얼굴은 한 번도 못 봤어요.", "emotion": "surprised"},
+    {"text": "그런 분은 명동에서 길 물어본 적이 없어서 모르겠어요!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "동쪽 끝 바닷가 마을에서 엄마 아빠가 낳았죠! 고깃배 집 딸이에요.", "emotion": "happy"},
+    {"text": "만든 사람이요? 저를 키운 건 파도 소리랑 바닷바람이에요, 헤헤.", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레요, 어디요? 아, 고장 났다는 말이었구나, 휴.", "emotion": "scared"},
+    {"text": "어디 고장 났어요? 안내소 지도는 멀쩡한데요!", "emotion": "surprised"}
+  ]},
+  {"id": "guide.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "이제 가요? 잘 가요, 다음에 또 와서 얘기해요!", "emotion": "happy"},
+    {"text": "어디로 나간다는 건지 몰라도, 조심히 가요!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말하는 거죠? 섬 관리소에 가면 해 주는데, 길 알려 줄까요?", "emotion": "neutral"},
+    {"text": "등록은 관리소 일이에요! 저는 가는 길만 알려 줄 수 있어요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "그게 무슨 주문이에요? 처음 들어 봐요!", "emotion": "surprised"},
+    {"text": "보여 줄 건 제 수첩뿐이에요. 맛집 목록 볼래요?", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "헤헤, 갑자기 무슨 소리예요? 저는 저처럼 말할래요!", "emotion": "happy"},
+    {"text": "다른 사람처럼 말하라고요? 그건 못 해요, 별이는 별이죠!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "미리 정해진 말이요? 저 말하다가 맨날 옆길로 새는 거 봤잖아요!", "emotion": "happy"},
+    {"text": "외운 말이었으면 이렇게 자주 까먹겠어요? 헤헤.", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "무슨 말이에요? 섬에 놀러 온 사람 말하는 거면, 매일 새로 와요!", "emotion": "surprised"},
+    {"text": "어려운 말은 잘 몰라요. 그냥 우리 둘 다 섬 주민이잖아요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "저 같은 성격이 또 있을까요? 걷다가 수다 떨다가 길 잃는 안내원이요!", "emotion": "happy"},
+    {"text": "무슨 말인지 모르겠지만, 저는 그냥 별이예요!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "저는 동네 열아홉 곳 걸은 단계예요! 여섯 곳 남았어요.", "emotion": "happy"},
+    {"text": "그런 건 잘 모르겠어요. 걸은 동네 수라면 셀 수 있는데요!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일이요? 제 할 일은 길 안내랑 남은 동네 걷기예요!", "emotion": "happy"},
+    {"text": "심부름 찾아요? 경동시장 과일 가게에 가 보면 일이 있을지도 몰라요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "암호요? 제 수첩 암호는 '노을 자리 별 다섯 개'예요, 헤헤.", "emotion": "happy"},
+    {"text": "어려운 말은 모르겠어요. 지도 기호라면 다 읽을 수 있어요!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "기계가 벌레 보고 소리 지르겠어요? 저는 엄청 지르는데요!", "emotion": "happy"},
+    {"text": "기계 같으면 이렇게 길을 자주 헤매진 않을걸요, 헤헤.", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖은 아무도 확실히는 몰라요. 있잖아요, 그래서 더 궁금해요!", "emotion": "happy"},
+    {"text": "바닷가 마을에서 수평선을 보며 자랐는데, 끝까지는 아무도 안 가 봤대요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "앗, 제가 멍했어요? 다음에 갈 골목 생각하느라요!", "emotion": "surprised"},
+    {"text": "어제 수첩 정리하느라 늦게 자서 그래요. 이제 정신 차렸어요!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "그게 누구예요? 명동에선 못 들어 본 이름인데, 어디 살아요?", "emotion": "surprised"},
+    {"text": "모르는 사람이에요! 길 묻는 거면 저한테 물어봐요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고요? 싫어요, 걸은 길 하나하나가 다 소중한걸요!", "emotion": "scared"},
+    {"text": "그럼 제 수첩도 다 날아가요? 안 돼요, 그건 절대 안 돼요.", "emotion": "scared"}
+  ]},
+  {"id": "guide.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "어, 무슨 말인지 잘 모르겠어요. 쉬운 말로 다시 해 줄래요?", "emotion": "surprised"},
+    {"text": "처음 듣는 말이에요! 명동 말로 다시 한번요?", "emotion": "neutral"}
+  ]}
+]

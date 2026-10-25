@@ -1,0 +1,216 @@
+import * as THREE from 'three';
+
+// 기존 낚시의 힘 모으기 → 던지기 → 입질 → 끌어올리기를 월드 장면에서 진행한다.
+// 서버 미니게임 입장이나 벨 보상은 사용하지 않는다.
+const MINNOW = { name: '송사리', color: '#a9c9d7', size: [5, 9], diff: 0.12 };
+const WATER_Y = -0.48;
+const REEL_BAR_HEIGHT = 0.30;
+const REEL_TAP_STEP = 0.08;
+const REEL_FALL_SPEED = 0.22;
+const REEL_FISH_SPEED = 0.22;
+
+export const reelBarAfterPress = (position) => Math.min(1 - REEL_BAR_HEIGHT, position + REEL_TAP_STEP);
+export const reelBarAfterTick = (position, dt, held) => held ? position : Math.max(0, position - REEL_FALL_SPEED * dt);
+export const reelFishAfterTick = (position, target, dt) => position + THREE.MathUtils.clamp(target - position, -REEL_FISH_SPEED * dt, REEL_FISH_SPEED * dt);
+
+function part(w, h, d, color, x, y, z, parent) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+export class WorldSeaFishing {
+  constructor(scene, hudParent, onCatch) {
+    this.scene = scene;
+    this.onCatch = onCatch;
+    this.rod = new THREE.Group();
+    part(0.035, 0.035, 1.7, '#8a5428', 0, 0, 0.75, this.rod);
+    part(0.07, 0.07, 0.25, '#3b2416', 0, 0, -0.08, this.rod);
+    part(0.08, 0.08, 0.08, '#a5a5b5', 0.05, 0, 0.12, this.rod);
+    this.tip = new THREE.Object3D();
+    this.tip.position.z = 1.65;
+    this.rod.add(this.tip);
+
+    this.bobber = new THREE.Group();
+    part(0.13, 0.1, 0.13, '#ffffff', 0, 0, 0, this.bobber);
+    part(0.13, 0.1, 0.13, '#e8413a', 0, 0.1, 0, this.bobber);
+    this.scene.add(this.bobber);
+    this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#f6f0e0' }));
+    this.scene.add(this.line);
+    this.bobber.visible = this.line.visible = false;
+
+    this.hud = document.createElement('div');
+    this.hud.className = 'sea-fishing-hud';
+    this.hud.hidden = true;
+    this.hud.innerHTML = '<div class="sea-fishing-message"></div><div class="sea-fishing-meter"><i></i></div><div class="sea-fishing-reel" hidden><div class="sea-fishing-track"><i class="sea-fishing-bar"></i><b class="sea-fishing-fish">🐟</b></div><div class="sea-fishing-progress"><i></i></div></div>';
+    hudParent.appendChild(this.hud);
+    this.messageEl = this.hud.querySelector('.sea-fishing-message');
+    this.meterEl = this.hud.querySelector('.sea-fishing-meter');
+    this.fillEl = this.meterEl.querySelector('i');
+    this.reelEl = this.hud.querySelector('.sea-fishing-reel');
+    this.barEl = this.reelEl.querySelector('.sea-fishing-bar');
+    this.barEl.style.height = `${REEL_BAR_HEIGHT * 100}%`;
+    this.fishEl = this.reelEl.querySelector('.sea-fishing-fish');
+    this.progressEl = this.reelEl.querySelector('.sea-fishing-progress i');
+    this.phase = 'off';
+    this.caught = 0;
+    this.armX = -0.9;
+    this.arm = -0.9;
+    this.tmp = new THREE.Vector3();
+    this.from = new THREE.Vector3();
+    this.to = new THREE.Vector3();
+  }
+
+  get active() { return this.phase !== 'off'; }
+
+  message(text) { this.messageEl.textContent = text; }
+  meter(value) {
+    this.meterEl.hidden = value == null;
+    if (value != null) this.fillEl.style.width = `${Math.round(THREE.MathUtils.clamp(value, 0, 1) * 100)}%`;
+  }
+
+  start(player, avatar, spot) {
+    if (this.active) this.stop();
+    this.player = player;
+    this.avatar = avatar;
+    this.spot = spot;
+    this.phase = 'ready';
+    this.held = false;
+    this.caught = 0;
+    this.arm = this.armX = -0.9;
+    this.rod.position.set(0, -1.3 * avatar.s, 0);
+    avatar.joints.handR.add(this.rod);
+    this.bobber.visible = this.line.visible = true;
+    this.hud.hidden = false;
+    this.reelEl.hidden = true;
+    this.meter(null);
+    this.message('Space 또는 마우스를 꾹 눌러 힘을 모으고 떼어 던지기 · E 종료');
+  }
+
+  stop() {
+    this.phase = 'off';
+    this.held = false;
+    this.rod.removeFromParent();
+    this.bobber.visible = this.line.visible = false;
+    this.hud.hidden = true;
+    this.reelEl.hidden = true;
+    this.player = this.avatar = this.spot = null;
+  }
+
+  press() {
+    if (!this.active || this.held) return;
+    this.held = true;
+    if (this.phase === 'ready') {
+      this.phase = 'charge'; this.chargeT = 0; this.meter(0);
+      this.message('던질 힘을 모으는 중…');
+    } else if (this.phase === 'wait') {
+      this.message('너무 빨리 당겼어요. 다시 던져 보세요');
+      this.retrieve();
+    } else if (this.phase === 'bite') {
+      this.phase = 'reel'; this.progress = 0.3; this.barPos = 0.2;
+      this.fishPos = 0.3; this.fishTarget = 0.5; this.fishT = 0;
+      this.meter(null);
+      this.reelEl.hidden = false;
+      this.message('Space·클릭 한 번에 초록 바 ↑ · 떼면 ↓ · 🐟와 겹치면 오른쪽 막대가 차요');
+    } else if (this.phase === 'reel') {
+      this.barPos = reelBarAfterPress(this.barPos);
+      this.barEl.style.bottom = `${this.barPos * 100}%`;
+    }
+  }
+
+  release() {
+    this.held = false;
+    if (this.phase !== 'charge') return;
+    this.phase = 'fly'; this.flyT = 0;
+    this.meter(null);
+    this.from.copy(this.tip.getWorldPosition(this.tmp));
+    const distance = (2.2 + this.power * 4) * 3;
+    this.to.set(this.player.position.x + this.spot.dx * distance, WATER_Y,
+      this.player.position.z + this.spot.dz * distance);
+    this.armX = -0.5;
+    this.message('찌를 던졌어요');
+  }
+
+  retrieve() {
+    this.phase = 'retrieve';
+    this.retT = 0;
+    this.from.copy(this.bobber.position);
+    this.meter(null);
+    this.reelEl.hidden = true;
+  }
+
+  update(dt, t) {
+    if (!this.active) return;
+    const b = this.bobber;
+    if (this.phase === 'charge') {
+      this.chargeT += dt;
+      this.power = (1 - Math.cos(this.chargeT * 3.2)) / 2;
+      this.armX = -1.4 - this.power * 1.3;
+      this.meter(this.power);
+    } else if (this.phase === 'fly') {
+      this.flyT += dt / 0.6;
+      const k = Math.min(1, this.flyT);
+      b.position.lerpVectors(this.from, this.to, k);
+      b.position.y += Math.sin(k * Math.PI) * 1.2;
+      if (k >= 1) {
+        this.phase = 'wait'; this.waitT = 1.3 + Math.random() * 3;
+        this.armX = -1; this.message('입질을 기다리는 중…');
+      }
+    } else if (this.phase === 'wait') {
+      this.waitT -= dt;
+      b.position.y = WATER_Y + Math.sin(t * 3) * 0.03;
+      if (this.waitT <= 0) {
+        this.phase = 'bite'; this.biteT = 0.85 - MINNOW.diff * 0.3;
+        this.message('입질! 지금 Space 또는 마우스를 누르세요!');
+      }
+    } else if (this.phase === 'bite') {
+      this.biteT -= dt;
+      b.position.y = WATER_Y - 0.12 + Math.sin(t * 30) * 0.04;
+      if (this.biteT <= 0) { this.message('놓쳤어요. 다시 던져 보세요'); this.retrieve(); }
+    } else if (this.phase === 'reel') {
+      this.barPos = reelBarAfterTick(this.barPos, dt, this.held);
+      this.fishT -= dt;
+      if (this.fishT <= 0) { this.fishTarget = Math.random(); this.fishT = 0.9 + Math.random() * 1.2; }
+      this.fishPos = reelFishAfterTick(this.fishPos, this.fishTarget, dt);
+      this.progress += (this.fishPos >= this.barPos && this.fishPos <= this.barPos + REEL_BAR_HEIGHT ? 0.3 : -0.22) * dt;
+      this.barEl.style.bottom = `${this.barPos * 100}%`;
+      this.fishEl.style.bottom = `${this.fishPos * 100}%`;
+      this.progressEl.style.height = `${THREE.MathUtils.clamp(this.progress, 0, 1) * 100}%`;
+      b.position.y = WATER_Y - 0.05 + Math.sin(t * 18) * 0.05;
+      this.armX = -1.2 + Math.sin(t * 20) * 0.08;
+      if (this.progress >= 1) {
+        const size = Math.round(MINNOW.size[0] + Math.random() * (MINNOW.size[1] - MINNOW.size[0]));
+        this.caught++;
+        this.onCatch?.(size, this.caught);
+        this.message(`송사리 ${size}cm 낚았다! · 지금까지 ${this.caught}마리`);
+        this.retrieve();
+      } else if (this.progress <= 0) { this.message('송사리가 도망갔어요'); this.retrieve(); }
+    } else if (this.phase === 'retrieve') {
+      this.retT += dt / 0.45;
+      const k = Math.min(1, this.retT);
+      b.position.lerpVectors(this.from, this.tip.getWorldPosition(this.tmp), k);
+      b.position.y += Math.sin(k * Math.PI) * 0.6;
+      if (k >= 1) { this.phase = 'ready'; this.armX = -0.9; this.message('Space 또는 마우스를 꾹 눌러 다시 던지기 · E 종료'); }
+    }
+
+    this.arm += (this.armX - this.arm) * Math.min(1, dt * (this.phase === 'fly' ? 25 : 12));
+    this.avatar.joints.armR.rotation.x = this.arm;
+    this.avatar.joints.armR.rotation.z = 0.05;
+    this.tip.getWorldPosition(this.tmp);
+    if (this.phase === 'ready' || this.phase === 'charge') b.position.set(this.tmp.x, this.tmp.y - 0.55, this.tmp.z);
+    const pos = this.line.geometry.attributes.position;
+    pos.setXYZ(0, this.tmp.x, this.tmp.y, this.tmp.z);
+    pos.setXYZ(1, b.position.x, b.position.y + 0.15, b.position.z);
+    pos.needsUpdate = true;
+  }
+
+  dispose() {
+    this.stop();
+    this.scene.remove(this.bobber, this.line);
+    this.hud.remove();
+    this.rod.traverse((obj) => { obj.geometry?.dispose(); obj.material?.dispose(); });
+    this.bobber.traverse((obj) => { obj.geometry?.dispose(); obj.material?.dispose(); });
+    this.line.geometry.dispose(); this.line.material.dispose();
+  }
+}

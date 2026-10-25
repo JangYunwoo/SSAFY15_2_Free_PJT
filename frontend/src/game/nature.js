@@ -65,6 +65,7 @@ export function flowerGeometries() {
 //   basic: 받침 → 가는 기둥 → 육각 유리 등 하나 + 뾰족한 지붕 (구리색)
 //   rose:  짙은 철 기둥 + 팔 위에 등 셋 + 아래 가로대에 빨간 장미 넝쿨 화분 두 개
 //   hall:  구리색 기둥 + 등 셋 + 아래 가로대에 붉은·금색 제비꼬리 깃발 두 개
+//   garden: 하얀 정원 가로등 (중랑 장미공원) — 꽃잎 모양 받침 → 둥근 받침대 → 가는 기둥(마디 고리) → 꽃받침 → 육각 유리 등 + 뾰족 지붕
 //  body 는 정점색 한 덩어리, glass 는 유리 부분만 (밤에 불빛 색으로 바뀜), lights 는 [x, y] 불빛 자리
 // ============================================================
 let LAMPS = null;
@@ -153,8 +154,23 @@ export function lampGeometries() {
     }
     return out;
   };
+  // 하얀 정원 가로등: 기둥을 따로 만들고 등은 같은 육각 등을 하얗게 조금 크게
+  const garden = () => {
+    const WH = '#f4f0e7', WH_DK = '#d8d1c3', H = 2.0, body = [];
+    const foot = lathe([[0, 0], [0.24, 0], [0.24, 0.03], [0.2, 0.05], [0, 0.05]], 36), fp = foot.attributes.position;
+    for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), z = fp.getZ(i), k = 1 + 0.16 * Math.cos(6 * Math.atan2(z, x)); fp.setX(i, x * k); fp.setZ(i, z * k); } // 꽃잎 여섯 장
+    foot.computeVertexNormals();
+    body.push(solid(foot, WH_DK));
+    body.push(solid(lathe([[0, 0.05], [0.13, 0.05], [0.13, 0.09], [0.1, 0.12], [0.085, 0.2], [0.075, 0.42], [0.09, 0.47], [0.09, 0.51], [0.06, 0.56], [0, 0.56]], 16), WH));
+    body.push(solid(new THREE.CylinderGeometry(0.036, 0.042, H - 0.86, 12).translate(0, 0.56 + (H - 0.86) / 2, 0), WH));
+    for (const y of [0.95, 1.4]) body.push(solid(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 12).translate(0, y, 0), WH_DK)); // 마디 고리
+    body.push(solid(lathe([[0, H - 0.3], [0.045, H - 0.3], [0.06, H - 0.24], [0.11, H - 0.13], [0.12, H - 0.1], [0, H - 0.1]], 16), WH)); // 꽃받침
+    const l = lantern(0, H - 0.1, WH, WH_DK, 1.15);
+    return { body: mergeGeometries([...body, ...l.body]), glass: mergeGeometries([l.glass]), lights: [l.light] };
+  };
   LAMPS = {
     basic: build(2.3, COPPER, COPPER_DK, [lantern(0, 2.3, COPPER, COPPER_DK)]),
+    garden: garden(),
     rose: triple(IRON, IRON_DK, roses),
     hall: triple(COPPER, COPPER_DK, banners),
   };

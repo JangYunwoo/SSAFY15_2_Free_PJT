@@ -1,0 +1,9 @@
+[
+  {"id": "fish.fallback.1", "topic": "fallback", "replies": [
+    {"text": "…응? 찌 보느라 못 들었어, 다시 말해 줘.", "emotion": "neutral"},
+    {"text": "그건 잘 모르겠다. 쉽게 말해 봐첨벙.", "emotion": "neutral"},
+    {"text": "물소리에 놓쳤어. 한 번 더.", "emotion": "neutral", "when": {"slot": ["dawn", "fish"]}},
+    {"text": "으음, 잠결이라 못 들었어. 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "라디오 소리에 못 들었다첨벙. 다시.", "emotion": "neutral", "when": {"slot": ["hut"]}}
+  ]}
+]

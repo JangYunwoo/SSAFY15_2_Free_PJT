@@ -5,6 +5,8 @@ import SubwayPanel from './SubwayPanel.jsx';
 import ElevatorPanel from './ElevatorPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
+import NpcNotebook from './NpcNotebook.jsx';
+import NpcLookPicker from './NpcLookPicker.jsx';
 import QuestTracker from './QuestTracker.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
@@ -16,6 +18,7 @@ import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttr
 import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
+import ReportDialog from './ReportDialog.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
@@ -178,6 +181,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <CasinoPanel engine={engine} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
+      <NpcNotebook engine={engine} />
+      <NpcLookPicker engine={engine} />
       <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
@@ -193,6 +198,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span className="phone-mini-label">{phone ? '닫기' : '휴대폰'}</span>
       </button>
       <ExitConfirm engine={engine} />
+      <ReportDialog />
       {visible && engine && <ChatBox engine={engine} />}
       {placing && (
         <div id="placingBar" className="pill">

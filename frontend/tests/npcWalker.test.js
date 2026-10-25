@@ -113,12 +113,48 @@ test('ride: rides in the car of the driver (hidden, moves with them), gets out a
   assert.deepEqual([w.x, w.z], [0, -8], 'gets out in front of the place');
 });
 
-test('ride: driver left the island or took too long → back home', () => {
+test('ride: driver left the island or took too long → gets out and walks back home (no teleport)', () => {
   let driver = { x: 30, z: 30 };
   const w = walker({ whereIs: () => driver });
   w.command({ act: 'ride', place: 'gyeongbok', seq: 1, from: 'r-me' });
   run(w, RIDE_MAX_SECONDS + 1);
+  assert.equal(w.mode, 'return', 'walks back from where the car was');
+  assert.ok(Math.hypot(w.x, w.z) > 1);
+  run(w, 40);
   assert.equal(w.mode, 'home');
-  assert.deepEqual([w.x, w.z], [0, 0]);
+  assert.ok(Math.hypot(w.x, w.z) < 0.01);
   assert.equal(walker().command({ act: 'ride', place: 'gyeongbok', seq: 1 }), false, 'needs a driver');
+});
+
+test('companion: true while walking to / staying at a place, riding or following — not at home or on the way back', () => {
+  const w = walker({ whereIs: () => ({ x: 0, z: 6 }) });
+  assert.equal(w.companion, false);
+  w.command({ act: 'go_to', place: 'gyeongbok', seq: 1 });
+  assert.equal(w.companion, true);
+  run(w, 5);
+  assert.equal(w.mode, 'stay');
+  assert.equal(w.companion, true);
+  w.command({ act: 'go_home', seq: 2 });
+  assert.equal(w.mode, 'return');
+  assert.equal(w.companion, false);
+  w.command({ act: 'follow', follow: 'r1', seq: 3 });
+  assert.equal(w.companion, true);
+  assert.equal(w.command({ act: 'wave' }), false, 'island-wide notices (no seq) do not stop a companion walk');
+  assert.equal(w.mode, 'follow');
+});
+
+test('companion session (10-4): a party member who joins midway sees the clone next to the owner; end() sends it home once', () => {
+  const owner = { x: 3, z: 4 };
+  const w = walker({ whereIs: (id) => (id === 'r-a' ? owner : null) });
+  assert.equal(w.command({ act: 'follow', follow: 'r-a', from: 'r-a', seq: 10, join: true }), true);
+  assert.deepEqual([w.x, w.z], [3, 4], 'clone appears beside the owner');
+  assert.equal(w.companion, true);
+  assert.equal(w.hold(30), false, 'clone ignores the public hold');
+  assert.equal(w.end(11), true, 'server closed the session → walks back');
+  assert.equal(w.companion, false);
+  assert.equal(w.end(11), false, 'same end once');
+  const solo = walker();
+  solo.command({ act: 'go_to', place: 'gyeongbok', seq: 1 });
+  solo.command({ act: 'go_home', seq: 2 }); // owner pressed [그래, 가 봐] → HTTP reply first
+  assert.equal(solo.end(2), false, 'end broadcast with the same seq does nothing (no second leave line)');
 });

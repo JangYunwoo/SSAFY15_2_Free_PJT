@@ -1,0 +1,45 @@
+[
+  {"id": "catchball.music.1", "topic": "music", "replies": [
+    {"text": "음, 박자가 일정한 노래. 공 받는 리듬이랑 맞거든.", "emotion": "neutral"},
+    {"text": "빗소리. 빗방울이 튀는 소리가 다 달라서 재밌어사슴.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는… 음이 어디로 튈지 몰라서 안 해.", "emotion": "neutral"},
+    {"text": "흥얼거리는 정도는 해. 공 던질 때 박자 세면서.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.food.1", "topic": "food", "replies": [
+    {"text": "풀잎 비빔밥. 섞이는 게 재밌어.", "emotion": "happy"},
+    {"text": "도토리묵. 왜 그렇게 탱글하게 흔들리는지 궁금해.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.movie.1", "topic": "movie", "replies": [
+    {"text": "음, 끝에 수수께끼가 풀리는 이야기. 왜 그랬는지 알게 되는 거사슴.", "emotion": "happy"},
+    {"text": "공이 나오는 영화는 다 봐. 공이 이상하게 튀면 멈춰서 다시 봐.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 다음 회를 기다리는 게 어려워. 결론을 빨리 알고 싶거든.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.sport.1", "topic": "sport", "replies": [
+    {"text": "야구 수비. 공이 어디로 갈지 읽는 게 좋아.", "emotion": "happy"},
+    {"text": "음, 공 쓰는 건 다 좋아. 축구공은 왜 그렇게 휘는지 아직 몰라.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.book.1", "topic": "book", "replies": [
+    {"text": "왜 그런지 알려 주는 책. 바람 · 물결 · 소리 같은 거.", "emotion": "happy"},
+    {"text": "내 공책이 제일 많이 읽는 책이야. 열한 권.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.season.1", "topic": "season", "replies": [
+    {"text": "가을, 공기가 바뀌면 공도 다르게 날아. 그걸 재는 게 좋아사슴.", "emotion": "happy"},
+    {"text": "여름은 공이 잘 튀어. 왜 그런지는, 아직 공책에 물음표야사슴.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.joke.1", "topic": "joke", "replies": [
+    {"text": "공이 왜 학교에 안 가게? 튀는 애라서, …음, 생각보다 별로네.", "emotion": "happy"},
+    {"text": "농담은 탕탕이 잘해. 나는 농담이 왜 웃긴지가 더 궁금해.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.game_play.1", "topic": "game_play", "replies": [
+    {"text": "고척돔 수비왕. 땅볼 · 뜬공 잡아서 베이스로 던지는 거, 해 볼래?", "emotion": "happy"},
+    {"text": "음, 놀이는 공이 나오면 좋아. 다이빙 잡기도 할 수 있어.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮아. 마음만 받을게.", "emotion": "neutral"},
+    {"text": "굳이라면, 줄 쳐진 새 공책. 열두 번째가 필요하거든.", "emotion": "happy"}
+  ]}
+]

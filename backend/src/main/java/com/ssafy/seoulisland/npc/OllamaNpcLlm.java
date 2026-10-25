@@ -7,7 +7,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,16 +30,12 @@ class OllamaNpcLlm implements NpcLlm {
     static final Map<String, Object> FORMAT = Map.of(
             "type", "object",
             "properties", properties(),
-            "required", List.of("emotion", "action", "place", "speech", "memory"));
+            "required", List.of("emotion", "speech", "memory"));
 
-    /** 감정 · 행동을 먼저 고르고 그에 맞는 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다) */
+    /** 감정을 먼저 고르고 그에 맞는 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다). 행동 칸은 없다 — 행동은 버튼 (D5) */
     private static Map<String, Object> properties() {
-        List<String> places = new ArrayList<>(List.of(""));
-        places.addAll(NpcPersonas.PLACES.keySet());
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("emotion", Map.of("type", "string", "enum", NpcChatService.EMOTIONS));
-        p.put("action", Map.of("type", "string", "enum", NpcPersonas.ACTIONS));
-        p.put("place", Map.of("type", "string", "enum", places));
         p.put("speech", Map.of("type", "string"));
         p.put("memory", Map.of("type", "string"));
         return p;

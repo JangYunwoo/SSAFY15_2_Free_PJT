@@ -1,0 +1,71 @@
+[
+  {"id": "conductor.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "그냥 생각을 고르고 있었어요. 다음 곡의 첫 소리를요.", "emotion": "neutral"},
+    {"text": "귀를 열어 두고 있었어요. 주변 소리에도 박자가 있거든요.", "emotion": "neutral"},
+    {"text": "공연 끝나고 옛 음반 듣는 중이에요. 하루를 천천히 내려놓는 시간이에요.", "emotion": "happy", "when": {"slot": ["encore"]}},
+    {"text": "음, 자고 있었어요. 관사 창문으로 달빛이 들어와서요.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "정원을 한 바퀴 걷고 있어요. 아침 새소리 박자를 세면서요음매.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "악보를 펼쳐 놓고 작곡가가 숨겨 둔 마음을 찾는 중이에요.", "emotion": "neutral", "when": {"slot": ["score"]}},
+    {"text": "오케스트라 연습 중이에요. 바이올린이 아직 반 박자 서두르네요.", "emotion": "neutral", "when": {"slot": ["rehearsal"]}},
+    {"text": "곧 무대에 올라요. 오늘 밤 공연을 지휘해요.", "emotion": "happy", "when": {"slot": ["concert"]}},
+    {"text": "악보를 펼쳐 놓았는데, 오늘은 음표가 잘 안 들어오네요.", "emotion": "sad", "when": {"slot": ["score"], "mood": ["down"]}},
+    {"text": "연습은 하는데 소리가 마음에 닿지 않아요. 제 탓인 것 같아요.", "emotion": "sad", "when": {"slot": ["rehearsal"], "mood": ["down"]}}
+  ]},
+  {"id": "conductor.busy.1", "topic": "busy", "replies": [
+    {"text": "괜찮아요. 이야기 하나 들을 쉼표는 늘 있어요.", "emotion": "neutral"},
+    {"text": "연습 중이라 짧게만 이야기할 수 있어요. 여섯 시 넘으면 공연이거든요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "지금은 바쁘지 않아요. 천천히 하세요.", "emotion": "happy", "when": {"doing": ["rest", "walk"]}}
+  ]},
+  {"id": "conductor.where_going.1", "topic": "where_going", "replies": [
+    {"text": "정원을 한 바퀴 돌고 관사로 갈 거예요. 늘 같은 길이에요.", "emotion": "neutral"},
+    {"text": "연습실로 가요. 열두 시에 오케스트라가 모여요.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}},
+    {"text": "무대 뒤로 가요. 공연 전엔 꼭 혼자 숨을 고르거든요.", "emotion": "neutral", "when": {"time": ["evening"]}}
+  ]},
+  {"id": "conductor.today.1", "topic": "today", "replies": [
+    {"text": "아침엔 정원을 걷고, 오전엔 악보를 보고, 오후엔 연습했어요. 늘 같은 순서예요.", "emotion": "neutral"},
+    {"text": "오늘 악보에서 작은 쉼표 하나를 새로 발견했어요. 거기에 작곡가의 한숨이 있더라고요.", "emotion": "happy"},
+    {"text": "아까 노래 한 곡 같이 했는데 제가 이겼네요. 쑥스럽게도요.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 노래방에서 졌어요. 지휘와 노래는 다른 일이더군요음매.", "emotion": "neutral", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "conductor.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일도 아침 일곱 시 정원, 아홉 시 악보, 열두 시 연습이에요.", "emotion": "neutral"},
+    {"text": "내일 밤엔 새 곡을 처음 무대에 올려요. 조금 떨리네요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.meal.1", "topic": "meal", "replies": [
+    {"text": "네, 연습 전에 따뜻한 국 한 그릇 먹었어요.", "emotion": "neutral"},
+    {"text": "공연 날엔 저녁을 가볍게 먹어요. 배가 부르면 지휘봉이 무거워져요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "그럼 뭐라도 꼭 드세요. 배고픈 마음으로는 음악도 잘 안 들려요.", "emotion": "neutral"},
+    {"text": "예술의전당 앞 국숫집이 따뜻해요. 한번 가 봐요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 잠깐 눈 감아요. 쉼표도 음악의 일부예요.", "emotion": "neutral"},
+    {"text": "느린 곡 하나 들으면서 쉬어 봐요. 금방 잠들 거예요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티가 나나요? 어젯밤 음반을 너무 늦게까지 들었어요.", "emotion": "neutral"},
+    {"text": "공연 다음 날은 늘 이래요. 소리가 몸에 오래 남거든요.", "emotion": "neutral"},
+    {"text": "네, 조금 지쳤어요. 오늘은 말을 아껴야겠어요음매.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "conductor.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 눈을 감고 주변 소리를 세어 봐요. 생각보다 많을 거예요.", "emotion": "neutral"},
+    {"text": "저녁 공연 보러 오세요. 지루할 틈은 제가 안 드릴게요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.weather.1", "topic": "weather", "replies": [
+    {"text": "맑은 날은 소리가 멀리 가요. 정원 새소리가 또렷하게 들려요.", "emotion": "happy"},
+    {"text": "바람 있는 날은 나뭇잎이 현악기처럼 떨려요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.rain.1", "topic": "rain", "replies": [
+    {"text": "빗소리는 제일 오래된 타악기예요. 저는 좋아해요.", "emotion": "happy"},
+    {"text": "비 오는 날엔 객석이 조금 비어요. 그게 늘 마음에 걸려요음매.", "emotion": "sad"}
+  ]},
+  {"id": "conductor.cold.1", "topic": "cold", "replies": [
+    {"text": "추운 날엔 현이 잘 풀려요. 사람 마음처럼요.", "emotion": "neutral"},
+    {"text": "따뜻하게 입어요. 저도 공연 전엔 목도리부터 챙겨요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.hot.1", "topic": "hot", "replies": [
+    {"text": "더운 날엔 정원 그늘 벤치가 좋아요. 거기서 흥얼거리면 시원해져요.", "emotion": "neutral"},
+    {"text": "털이 두꺼워서 여름은 조금 힘들어요. 그래도 연습은 빼먹지 않아요.", "emotion": "sad"}
+  ]}
+]

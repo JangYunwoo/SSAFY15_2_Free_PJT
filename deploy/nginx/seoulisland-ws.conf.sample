@@ -1,0 +1,24 @@
+# 서울섬 /ws/ (섬 · 게임방 WebSocket) — 서버 다듬기 S1, docs/designs/server-scale-and-admin.md A-7
+#
+# 운영 nginx 설정은 EC2 에만 있고 저장소에는 없다. 이 파일은 "있어야 하는 줄" 의 견본이다.
+# 운영의 기존 /ws/ location 에서 proxy_pass(지금 켜진 색 8081/8082 로 가는 값)는 그대로 두고,
+# 아래 줄 중 빠진 것만 더한다. 특히 proxy_read_timeout · proxy_send_timeout (기본 60초).
+#
+# S1 부터 서버가 15초마다 WS ping 을 보내므로 60초 기본값으로도 끊기지는 않지만,
+# 서버가 바쁘거나 ping 이 밀릴 때 nginx 가 먼저 끊지 않도록 1시간으로 둔다.
+#
+# 확인 (EC2):
+#   sudo nginx -T 2>/dev/null | grep -n -A14 'location /ws/'          # 아래 두 timeout 이 보여야 함
+#   sudo nginx -t && sudo systemctl reload nginx                      # 고친 뒤 (reload 는 열린 접속을 끊지 않음)
+location /ws/ {
+    proxy_pass http://127.0.0.1:8081;   # ← 운영 값 그대로 (활성화 스크립트가 바꾸는 줄이면 건드리지 않음)
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}

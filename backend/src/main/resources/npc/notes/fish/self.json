@@ -1,0 +1,88 @@
+[
+  {"id": "fish.name.1", "reveals": ["fish.name"], "topic": "name", "replies": [
+    {"text": "첨벙. 다들 첨벙 아저씨라고 해.", "emotion": "neutral"},
+    {"text": "첨벙이야. 물에 뛰어드는 소리라서.", "emotion": "happy"}
+  ]},
+  {"id": "fish.age.1", "reveals": ["fish.age"], "topic": "age", "replies": [
+    {"text": "쉰여덟. 강가에서만 사십 년이야.", "emotion": "neutral"},
+    {"text": "많아. 쉰여덟이다첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.home.1", "reveals": ["fish.home"], "topic": "home", "replies": [
+    {"text": "수산시장 옆 강가 오두막.", "emotion": "neutral"},
+    {"text": "오두막. 문 열면 바로 강이야첨벙.", "emotion": "happy"}
+  ]},
+  {"id": "fish.family.1", "reveals": ["fish.family"], "topic": "family", "replies": [
+    {"text": "혼자 살아. 낚싯대 일곱 자루가 식구야.", "emotion": "neutral"},
+    {"text": "식구는… 낚싯대랑 이 강이지.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.job.1", "reveals": ["fish.job"], "topic": "job", "replies": [
+    {"text": "낚시터 지켜. 손님 오면 줄 묶어 주고.", "emotion": "neutral"},
+    {"text": "낚시하고 그물 꿰매. 그게 다야첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.like.1", "reveals": ["fish.like"], "topic": "like", "replies": [
+    {"text": "새벽 물안개. 찌가 쏙 들어가는 순간.", "emotion": "happy"},
+    {"text": "조용한 거. 고장 난 거 고치는 거첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.dislike.1", "topic": "dislike", "replies": [
+    {"text": "시끄러운 거. 물고기가 다 도망가.", "emotion": "angry"},
+    {"text": "강에 쓰레기 버리는 거. 그건 못 참아.", "emotion": "angry"}
+  ]},
+  {"id": "fish.fear.1", "reveals": ["fish.fear"], "topic": "fear", "replies": [
+    {"text": "천둥. 물 위에서 번개 치면 끝이야.", "emotion": "scared"},
+    {"text": "큰 소리. 귀가 울리고 물고기도 놀라첨벙.", "emotion": "scared"}
+  ]},
+  {"id": "fish.dream.1", "reveals": ["fish.dream"], "topic": "dream", "replies": [
+    {"text": "한강 대장 다시 잡는 거. 그거 하나야.", "emotion": "happy"},
+    {"text": "그놈 한 번만 다시 걸리면 돼. 이번엔 줄 안 끊겨첨벙.", "emotion": "happy"}
+  ]},
+  {"id": "fish.worry.1", "topic": "worry", "replies": [
+    {"text": "무릎. 비 오기 전날마다 쑤셔.", "emotion": "sad"},
+    {"text": "새벽 낚시, 언제까지 할 수 있으려나.", "emotion": "sad"}
+  ]},
+  {"id": "fish.origin.1", "reveals": ["fish.origin"], "topic": "origin", "replies": [
+    {"text": "노량진 나루터 집. 여기서 태어났어.", "emotion": "neutral"},
+    {"text": "이 강가 토박이야첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.friend.1", "reveals": ["fish.with.rangi", "fish.with.catchball"], "topic": "friend", "replies": [
+    {"text": "고척 피융. 말 안 하고 같이 낚시해.", "emotion": "happy"},
+    {"text": "광장 김싸피. 물 얘기 하면 얼굴이 하얘져, 재밌어첨벙.", "emotion": "happy"}
+  ]},
+  {"id": "fish.love.1", "topic": "love", "replies": [
+    {"text": "없어. 강이면 충분해.", "emotion": "neutral"},
+    {"text": "그런 거 물어서 뭐 해.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.secret.1", "topic": "secret", "replies": [
+    {"text": "저기 다리 셋째 기둥 밑. 잉어 자리야, 쉿.", "emotion": "happy"},
+    {"text": "한강 대장 놓친 날, 사실 좀 울었다.", "emotion": "sad", "when": {"bond": ["friend", "close"]}},
+    {"text": "김싸피 놀리는 거, 사실 걱정돼서 그래. 물가 조심하라고첨벙.", "emotion": "neutral", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "fish.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "아니. 강이 있잖아.", "emotion": "neutral"},
+    {"text": "가끔 피융 와. 말은 안 해도 둘이면 돼첨벙.", "emotion": "happy"}
+  ]},
+  {"id": "fish.strong.1", "topic": "strong", "replies": [
+    {"text": "팔심은 아직 있어. 잉어는 버텨.", "emotion": "happy"},
+    {"text": "무릎만 빼면 세다.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.fishing_tip.1", "kind": "reply", "topic": "fishing_tip", "says": ["낚시 잘하는 법 알려 줘", "어떻게 하면 잘 잡혀?"], "keys": ["낚시잘", "잘잡", "잘하는법", "요령", "비법", "찌"], "polish": "allow", "replies": [
+    {"text": "찌 보지 말고 손끝으로 느껴. 툭 하고 두 번 오면 당겨.", "emotion": "happy"},
+    {"text": "큰 놈은 멀리 던져. 그리고 기다려, 그게 다야첨벙.", "emotion": "neutral"},
+    {"text": "새벽에 와. 물안개 낄 때 제일 잘 물어.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.big_fish.1", "kind": "reply", "topic": "big_fish", "says": ["한강 대장이 뭐야?", "한강 대장 잡았어?"], "keys": ["한강대장", "대장", "잉어", "큰물고기"], "polish": "allow", "replies": [
+    {"text": "팔뚝 두 개만 한 잉어. 열두 해 전에 걸었다가 줄이 끊겼어.", "emotion": "sad"},
+    {"text": "아직 이 강에 있어. 가끔 물결로 알지첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.champion.1", "kind": "reply", "topic": "champion", "says": ["오리배 챔피언이었어?", "옛날에 뭐 했어?"], "keys": ["챔피언", "오리배경주", "경주", "옛날", "왕년"], "polish": "allow", "replies": [
+    {"text": "스물부터 서른다섯까지. 오리배 경주는 내가 다 이겼어.", "emotion": "happy"},
+    {"text": "무릎 다치고 그만뒀어. 지금은 낚싯대가 더 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.knee.1", "kind": "reply", "topic": "knee", "says": ["무릎 괜찮아?", "다리 아파?"], "keys": ["무릎", "다리아파", "다쳤"], "polish": "allow", "replies": [
+    {"text": "서른다섯에 다쳤어. 비 오기 전날만 쑤셔.", "emotion": "neutral"},
+    {"text": "괜찮아. 앉아서 하는 일이라 다행이지첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.rod.1", "kind": "reply", "topic": "rod", "says": ["낚싯대 몇 개야?", "그 낚싯대 뭐야?"], "keys": ["낚싯대", "낚시대", "릴", "매듭", "줄묶"], "polish": "allow", "replies": [
+    {"text": "일곱 자루. 다 내가 고쳐 쓴 거야.", "emotion": "happy"},
+    {"text": "줄은 이렇게 두 번 감고 고리로 빼. 그럼 안 풀려첨벙.", "emotion": "happy"}
+  ]}
+]

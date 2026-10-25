@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File setup-laptop.ps1 -Name laptop-1             # 설치 + 속도 측정 + 실행 파일 생성
 #   powershell -ExecutionPolicy Bypass -File setup-laptop.ps1 -BenchOnly                 # 속도만 재 보기 (아무것도 안 바꿈)
 #
-# 하는 일: 그래픽카드 확인 → 프로그램 확인(git · Python 3.11 · Ollama · Docker) → qwen3:8b 받기 → 대답 속도 측정
+# 하는 일: 그래픽카드 확인 → 프로그램 확인(git · Python 3.11 · Ollama · Docker) → 모델 받기(kanana 면 kanana.Modelfile 로 다시 만듦) → 대답 속도 측정
 #          → 저장소 받기/최신화 → 이 노트북 전용 자격 증명 만들기 → 바탕화면에 "NPC 릴레이 켜기" 만들기
 # 자격 증명은 저장소 밖(%USERPROFILE%\.seoulisland-relay.env)에 둔다. 저장소 .env(로컬 개발용)는 건드리지 않는다.
 # 마지막에 EC2 WORKER_CREDENTIALS 에 넣을 값을 한 번 보여 준다. EC2 에 넣고 백엔드를 재시작해야 연결된다.
@@ -12,12 +12,16 @@ param(
     [string]$Server = "https://k15b206.p.ssafy.io",
     [string]$RepoDir = "C:\S15P31B206",
     [string]$RepoUrl = "https://lab.ssafy.com/s15-final/S15P31B206.git",
-    [string]$Model = "qwen3:8b",
+    # 노트북(6GB) 기본은 Q3_K_M: KV 캐시 q8_0 + flash attention 이면 GPU 100% · 대답 느린 10% 1.7초, 품질 기준 통과 (docs/ops/npc-quant-2026-10-25.md).
+    # 8GB 이상(데스크탑)은 서버 기본 판 그대로: -Model hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M
+    [string]$Model = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M",
     [switch]$BenchOnly,
     [switch]$SkipVoice
 )
 $ErrorActionPreference = "Stop"
 $OllamaUrl = "http://127.0.0.1:11434"
+# kanana 를 확인한 Ollama 버전 (README "Ollama 버전"). 다르면 경고만 — 업데이트 뒤 형식 오류가 나면 이 스크립트를 다시 돌린다
+$OllamaChecked = "0.40.6"
 $EnvFile = Join-Path $env:USERPROFILE ".seoulisland-relay.env"
 
 function Step($msg) { Write-Host ""; Write-Host "== $msg ==" -ForegroundColor Cyan }
@@ -48,7 +52,16 @@ $gpu = (nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits |
 $gpuName = $gpu[0].Trim()
 $vramGb = [math]::Round([int]$gpu[1].Trim() / 1024, 1)
 Ok "$gpuName ($vramGb GB)"
-if ($vramGb -lt 7.5) { Warn "그래픽카드 메모리가 8GB 보다 작아 모델 일부가 CPU 에서 돌아요. 대답이 느릴 수 있어요 (아래 측정 참고)." }
+if ($vramGb -lt 7.5) {
+    Warn "그래픽카드 메모리가 8GB 보다 작아요. 작은 판($($Model.Split(':')[-1])) + KV 캐시 q8_0 · flash attention 으로 GPU 에 다 올려요."
+    if (-not $BenchOnly) {
+        # Ollama 서버 설정 (사용자 환경 변수): 작업 표시줄 Ollama · 켜기 파일 모두 이걸 읽는다. 이미 켜진 Ollama 는 껐다 켜야 적용
+        [Environment]::SetEnvironmentVariable("OLLAMA_FLASH_ATTENTION", "1", "User")
+        [Environment]::SetEnvironmentVariable("OLLAMA_KV_CACHE_TYPE", "q8_0", "User")
+        $env:OLLAMA_FLASH_ATTENTION = "1"; $env:OLLAMA_KV_CACHE_TYPE = "q8_0"
+        Warn "OLLAMA_FLASH_ATTENTION=1 · OLLAMA_KV_CACHE_TYPE=q8_0 저장. Ollama 가 이미 켜져 있었다면 작업 표시줄에서 끄고 다시 켜 주세요 ('ollama ps' 가 100% GPU)."
+    }
+}
 
 # ---------------------------------------------------------------- 2. 프로그램
 Step "2/7 필요한 프로그램"
@@ -94,8 +107,26 @@ if (-not (Ollama-Up)) {
     if (-not (Ollama-Up)) { Fail "Ollama 가 켜지지 않아요. 작업 표시줄 오른쪽 아래 Ollama 아이콘을 눌러 켠 뒤 다시 실행" }
 }
 Ok "Ollama 켜짐"
+$ollamaVersion = try { (Invoke-RestMethod "$OllamaUrl/api/version" -TimeoutSec 2).version } catch { "" }
+if ($ollamaVersion -eq $OllamaChecked) { Ok "Ollama $ollamaVersion (확인한 버전)" }
+else { Warn "Ollama $ollamaVersion — 확인한 버전은 $OllamaChecked 예요. 대답이 '형식 오류(peg-native format)'로 실패하면 이 스크립트를 다시 돌려 주세요" }
 & $ollama pull $Model
 if ($LASTEXITCODE -ne 0) { Fail "모델을 받지 못했어요. 인터넷 연결을 확인하고 다시 실행" }
+# kanana(HF GGUF)는 GGUF 안의 jinja 템플릿 그대로면 Ollama 0.40 에서 JSON 대답이 깨진다 → Llama 3 표준 틀 · 멈춤 토큰으로 같은 이름에 다시 만든다
+if ($Model -like "*kanana*") {
+    $modelfile = Join-Path $PSScriptRoot "kanana.Modelfile"
+    if ($BenchOnly) { Warn "속도만 재는 중이라 kanana 를 다시 만들지 않아요 (형식 오류가 나면 -BenchOnly 없이 실행)" }
+    elseif (-not (Test-Path $modelfile)) { Fail "kanana.Modelfile 이 없어요: $modelfile" }
+    else {
+        # 받은 판(-Model)에 같은 틀을 씌운다: Modelfile 의 FROM 만 그 판으로 바꾼 임시 파일
+        $tmpModelfile = Join-Path $env:TEMP "kanana-$($Model.Split(':')[-1]).Modelfile"
+        (Get-Content $modelfile -Encoding UTF8) -replace '^FROM .*', "FROM $Model" | Set-Content -Encoding UTF8 $tmpModelfile
+        & $ollama create $Model -f $tmpModelfile
+        Remove-Item $tmpModelfile -ErrorAction SilentlyContinue
+        if ($LASTEXITCODE -ne 0) { Fail "kanana 를 다시 만들지 못했어요 (ollama create). Ollama 를 다시 켠 뒤 다시 실행" }
+        Ok "kanana 템플릿 고침 (kanana.Modelfile)"
+    }
+}
 Ok "$Model 준비"
 
 # ---------------------------------------------------------------- 4. 속도 측정 (실제 NPC 요청과 같은 설정)
@@ -173,6 +204,7 @@ if (-not $secret) {
     "NPC_RELAY_SERVER=$Server"
     "WORKER_CREDENTIALS=$Name`:$secret"
     "NPC_RELAY_NAME=$Name"
+    "NPC_RELAY_MODEL=$Model"
     "NPC_RELAY_BACKUP=" + $(if ($verdict -eq "fast") { "false" } else { "true" })
 ) | Set-Content -Encoding ASCII $EnvFile
 icacls $EnvFile /inheritance:r /grant:r "$(whoami):F" | Out-Null

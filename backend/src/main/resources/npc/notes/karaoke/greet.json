@@ -1,0 +1,40 @@
+[
+  {"id": "karaoke.greet.1", "topic": "greet", "replies": [
+    {"text": "어서 와, 레미야! 오늘 목 상태 최고다냥.", "emotion": "happy"},
+    {"text": "안녕! 마침 심심했는데 잘 왔어.", "emotion": "happy"},
+    {"text": "어서 와, 노래방 문 활짝 열려 있어!", "emotion": "happy", "when": {"slot": ["stage"]}},
+    {"text": "으음, 누구야 자는데. 해 지면 다시 와냥.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "안녕, 나 골목 산책 중이야. 같이 좀 걸을래?", "emotion": "happy", "when": {"slot": ["alley"]}},
+    {"text": "쉿, 별 보는 중이었어. 그래도 반가워냥.", "emotion": "happy", "when": {"slot": ["stars"]}},
+    {"text": "처음 보는 얼굴이다냥! 나는 홍대 노래방 지키는 레미야.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "어, {name} 또 왔네? 오늘도 한 곡 듣고 가.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 기다렸잖아냥, 오늘 신곡 연습했거든.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 왔다! 내 두 번째 첫 관객이다냥.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어서 와! 지난번에 해 준 얘기, 그 뒤로 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "왔다냥, 생일은 잘 보냈어? 축하 노래 한 소절 해 줄까?", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔구나, 시험은 어땠어? 끝났으면 한 곡 하자냥.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어서 와냥! 면접은 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 목소리는 괜찮아 보인다.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "어서 와, 이사는 잘 끝났어? 새 동네 소리는 어때냥?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "왔다! 지난번 그 좋은 일, 아직도 신난다냥.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "karaoke.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이다냥! 그동안 노래 몇 곡이나 바뀐 줄 알아?", "emotion": "happy"},
+    {"text": "왜 이렇게 안 왔어, 섭섭했잖아. 그래도 반가워!", "emotion": "happy"},
+    {"text": "오랜만! 지난번에 그 얘기, 어떻게 됐는지 궁금했어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}! 진짜 보고 싶었어냥.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "karaoke.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가? 잘 가냥, 다음엔 끝까지 들어.", "emotion": "happy"},
+    {"text": "잘 가! 밤에 노래방 불 켜지면 또 와.", "emotion": "happy"},
+    {"text": "가는 길에 내 노래 흥얼거려 줘. 그럼 안 섭섭할게.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.good_night.1", "topic": "good_night", "replies": [
+    {"text": "나는 이제부터가 시작인데 벌써 자? 잘 자냥!", "emotion": "happy"},
+    {"text": "잘 자. 나는 새벽에 옥탑방 계단에서 별 보다 잘 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.call_me.1", "kind": "reply", "topic": "call_me", "says": ["레미야", "레미!"], "keys": ["레미야", "레미"], "replies": [
+    {"text": "응, 불렀어? 한 곡 신청이야?", "emotion": "happy"},
+    {"text": "왜왜? 레미 여기 있다냥.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

@@ -11,7 +11,7 @@ import { toMeshDoc } from '../vehicle/drawing3d/meshDoc.js';
 // 다른 주민 화면에는 서버에 저장 · 소환 선택된 탈것만 보인다 → 회원이 저장 안 하고 타면 먼저 저장하고 탄다
 // 겉모습과 성능은 따로다 — 같은 몸통에 어떤 차종 모델이든 입힐 수 있다. 목록·보유·저장 검증은 서버가 한다
 // 저장 실패 복구: 올린 원본 그림(fileId)과 저장 키를 기억해 두고, 결과를 모르는 실패(네트워크·5xx)는 같은 키로 다시 → 두 대가 생기지 않음
-export default function DrawnRideActions({ model, blob, member, onRide }) {
+export default function DrawnRideActions({ model, blob, sideBlob = null, member, onRide }) {
   const [owned, setOwned] = useState(null);
   const [code, setCode] = useState(STARTER);
   const [name, setName] = useState('');
@@ -37,11 +37,14 @@ export default function DrawnRideActions({ model, blob, member, onRide }) {
     const body = { name: name.trim() || '내 그린 탈것', mesh: toMeshDoc(model), look: canonicalLook(model.look), modelCode: pick?.modelCode ?? STARTER };
     const sameBody = pending.current && JSON.stringify(pending.current.body) === JSON.stringify(body);
     // 내용이 바뀌었으면 새 키 (같은 키에 다른 본문은 서버가 거절). 올린 원본 그림은 그대로 다시 씀
-    if (!sameBody) pending.current = { key: newKey(), fileId: pending.current?.fileId ?? null, body };
+    if (!sameBody) pending.current = { key: newKey(), fileId: pending.current?.fileId ?? null, sideFileId: pending.current?.sideFileId ?? null, body };
     const p = pending.current;
+    // 앞 + 옆: 옆모습 원본 그림도 보관 (저장 문서가 깨졌을 때 두 그림으로 다시 만들기)
+    const withSide = model.view === 'both' && sideBlob;
     try {
       if (!p.fileId) p.fileId = (await uploadImage(blob)).fileId;
-      const res = await createDrawnVehicle({ ...body, sourceFileId: p.fileId }, p.key);
+      if (withSide && !p.sideFileId) p.sideFileId = (await uploadImage(sideBlob)).fileId;
+      const res = await createDrawnVehicle({ ...body, sourceFileId: p.fileId, ...(withSide ? { sideSourceFileId: p.sideFileId } : {}) }, p.key);
       pending.current = null;
       model.saved = res;
       setSaved(res);
@@ -49,7 +52,7 @@ export default function DrawnRideActions({ model, blob, member, onRide }) {
       return res;
     } catch (e) {
       const known = e?.status >= 400 && e.status < 500;
-      if (e?.code === 'SOURCE_FILE_NOT_FOUND') p.fileId = null;      // 원본 그림부터 다시
+      if (e?.code === 'SOURCE_FILE_NOT_FOUND') { p.fileId = null; p.sideFileId = null; }      // 원본 그림부터 다시
       if (known && e?.code !== 'SOURCE_FILE_NOT_FOUND') pending.current = null;
       setNote({ kind: 'error', text: SAVE_ERROR[e?.code] ?? (known ? e.message : '연결이 끊겼어요. 다시 누르면 이어서 저장해요(두 대가 생기지 않아요).') });
       return null;

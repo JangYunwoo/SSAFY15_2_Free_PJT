@@ -6,6 +6,7 @@ import * as vehicleApi from '../api/vehicleApi.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from './vehicleAppearance.js';
 import { chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadProceduralBody } from '../vehicle/proceduralVehicle.js';
+import { withGoldLivery } from './racingF1.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -140,7 +141,7 @@ export function showTemplateWheels(wheels, policy) {
 // 미리보기용 템플릿 바퀴 한 벌 (섬에서 car.setTemplate 이 다는 것과 같은 자리·크기)
 export function templateWheels(tpl = DEFAULT_TEMPLATE) {
   const g = new THREE.Group(), r = tpl.attachment.wheelRadius;
-  for (const [x, z] of tpl.attachment.wheels) { const w = makeWheel(r); w.position.set(x, r, z); g.add(w); }
+  for (const [x, z] of tpl.attachment.wheels) { const w = makeWheel(r); w.position.set(x, r, z); w.visible = !tpl.attachment.hideWheels; g.add(w); }
   return g;
 }
 
@@ -176,7 +177,8 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
       // 시스템 기준 차: 차종 차체 + 차종 템플릿(크기·바퀴·좌석) + 서버 성능. 바퀴는 템플릿 바퀴 (차체만 그림)
       car.setTemplate(chassisTemplate(chassis.bodyClass, tpl, chassis.grade, chassis.realModel));
       try {
-        car.setBody(await procedural(detail));
+        // 레이싱 리그 F1(6b): 황금 리버리가 있으면 차체색만 금색 (racingF1.js)
+        car.setBody(await withGoldLivery(await procedural(detail), chassis));
         showTemplateWheels(car.wheels, 'template');
         return { applied: true, world, detail, procedural: true, chassis };
       } catch (e) {

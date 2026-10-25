@@ -234,4 +234,37 @@ class DrawnVehicleApiTest {
         assertThat(full.code()).isEqualTo("DRAWN_VEHICLE_LIMIT");
         assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?::uuid", me.id())).isEqualTo(DrawnVehicleRules.MAX_PER_PLAYER);
     }
+
+    @Test
+    @DisplayName("앞 + 옆 두 장: 옆모습 원본 그림도 보관 · 주소를 주고, 지우면 둘 다 정리 대상. 한 장 탈것 · 같은 그림은 거절")
+    void 앞_옆_원본() {
+        Player me = fx().newPlayer();
+        String front = drawing(me), side = drawing(me);
+        Map<String, Object> b = body(front, "open-common");
+        tools.jackson.databind.node.ObjectNode mesh = DrawnVehicleRulesTest.meshV2("inflate");
+        mesh.put("view", "both");
+        tools.jackson.databind.node.ObjectNode sideShape = JSON.createObjectNode();
+        sideShape.put("aspect", 1.8);
+        sideShape.set("parts", DrawnVehicleRulesTest.mesh().get("parts").deepCopy());
+        sideShape.set("paint", DrawnVehicleRulesTest.mesh().get("paint").deepCopy());
+        mesh.set("side", sideShape);
+        b.put("mesh", asMap(mesh));
+
+        Map<String, Object> same = new HashMap<>(b);
+        same.put("sideSourceFileId", front);
+        assertThat(create(me, same, key()).status()).isEqualTo(400);
+        Map<String, Object> lone = body(drawing(me), "open-common");
+        lone.put("sideSourceFileId", side);
+        assertThat(create(me, lone, key()).status()).isEqualTo(400);
+
+        b.put("sideSourceFileId", side);
+        Res made = create(me, b, key());
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        String id = (String) made.body().get("id");
+        assertThat(count("SELECT count(*) FROM uploaded_files WHERE id = ?::uuid AND expires_at IS NULL", side)).isEqualTo(1);
+        assertThat((String) fx().get(me, PATH + "/" + id).body().get("sideSourceUrl")).isNotBlank();
+
+        assertThat(fx().call(me, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(204);
+        assertThat(count("SELECT count(*) FROM uploaded_files WHERE id IN (?::uuid, ?::uuid) AND expires_at IS NOT NULL", front, side)).isEqualTo(2);
+    }
 }

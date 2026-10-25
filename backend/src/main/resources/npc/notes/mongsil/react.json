@@ -1,0 +1,63 @@
+[
+  {"id": "mongsil.sad_me.1", "kind": "reply", "topic": "sad_me", "says": ["저 슬퍼요", "나 우울해"], "keys": ["슬퍼", "슬프", "우울", "눈물"], "replies": [
+    {"text": "무슨 일 있으셨어요? 여기 앉아서 천천히 얘기해 보세요.", "emotion": "sad"},
+    {"text": "속상한 날엔 따뜻한 걸 마셔야 해요. 그리고 일찍 주무세요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.hard_day.1", "kind": "reply", "topic": "hard_day", "says": ["오늘 너무 힘들었어요"], "keys": ["힘들었", "힘든하루", "힘들어", "지쳤"], "replies": [
+    {"text": "고생 많으셨어요. 오늘은 아무 생각 말고 푹 쉬세요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.exam_bad.1", "kind": "reply", "topic": "exam_bad", "says": ["시험 망쳤어요"], "keys": ["망쳤", "시험못", "떨어졌", "시험망"], "replies": [
+    {"text": "아이고, 속상하시겠어요. 다음엔 꼭 될 거예요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.good_news.1", "kind": "reply", "topic": "good_news", "says": ["시험 붙었어요!"], "keys": ["합격", "붙었", "통과", "승진", "해냈", "성공"], "replies": [
+    {"text": "어머, 잘됐네요! 축하해요, 손님.", "emotion": "happy"},
+    {"text": "좋지요~ 그런 날엔 집 계약도 잘 풀려요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.work_bad.1", "kind": "reply", "topic": "work_bad", "says": ["회사에서 혼났어요"], "keys": ["회사", "상사", "혼났", "야근", "알바"], "replies": [
+    {"text": "일하다 보면 그런 날 있지요. 저도 손님한테 혼난 적 많아요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.birthday_me.1", "kind": "reply", "topic": "birthday_me", "says": ["오늘 제 생일이에요"], "keys": ["생일"], "replies": [
+    {"text": "어머, 생일 축하해요! 오늘은 좋은 일만 있을 거예요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.listen.1", "kind": "reply", "topic": "listen", "says": ["고민 좀 들어 줄래요?"], "keys": ["고민들어", "얘기들어", "들어줄래", "상담", "들어주세"], "replies": [
+    {"text": "그럼요, 상담이 제 일인걸요. 천천히 말씀해 보세요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.study.1", "kind": "reply", "topic": "study", "says": ["공부하기 싫어요"], "keys": ["공부", "숙제", "과제"], "replies": [
+    {"text": "공부도 장부랑 같아요. 매일 조금씩 맞춰 가면 돼요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.gift.1", "kind": "reply", "topic": "gift", "says": ["선물 받고 싶은 거 있어요?"], "keys": ["선물"], "replies": [
+    {"text": "선물은 무슨요. 손님이 좋은 집 구하면 그게 선물이에요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.remember_me.1", "kind": "reply", "topic": "remember_me", "says": ["제 이름 기억해요?"], "keys": ["기억나", "기억해", "내이름", "제이름"], "replies": [
+    {"text": "그럼요, 손님 얼굴은 한 번 보면 안 잊어요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.pet_me.1", "kind": "reply", "topic": "pet_me", "says": ["저 강아지 키워요", "나 강아지 키워"], "keys": ["키워", "키우는", "반려", "강아지키워", "고양이키워"], "replies": [
+    {"text": "어머, 이름이 뭐예요? 다음에 가게 앞에 데려와요, 물그릇 채워 둘게요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.praise_me.1", "kind": "reply", "topic": "praise_me", "says": ["저 칭찬해 주세요", "나 칭찬해 줘"], "keys": ["칭찬해줘", "칭찬좀", "칭찬해주세"], "replies": [
+    {"text": "손님은 인사성이 밝아요. 그런 분이 집도 잘 고르더라고요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.disagree.1", "kind": "reply", "topic": "disagree", "says": ["아니요", "아니", "아닌데요"], "keys": ["아닌데", "아니에요", "아니거든"], "replies": [
+    {"text": "아니에요? 제가 잘못 들었나 보네요.", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "mongsil.laugh.1", "kind": "reply", "topic": "laugh", "says": ["ㅋㅋㅋ", "ㅎㅎ"], "keys": ["ㅋㅋ", "ㅎㅎ", "하하", "호호"], "replies": [
+    {"text": "호호, 뭐가 그렇게 재밌어요?", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.agree.1", "kind": "reply", "topic": "agree", "says": ["네", "응", "그래요", "맞아요"], "keys": ["맞아요", "그렇죠", "알겠어요", "네네"], "replies": [
+    {"text": "그렇지요? 역시 말이 통하네요.", "emotion": "happy"},
+    {"text": "네, 또 궁금한 거 있으면 물어보세요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.really.1", "kind": "reply", "topic": "really", "says": ["진짜요?", "정말요?", "진짜?"], "keys": ["정말로", "진짜로"], "replies": [
+    {"text": "그럼요, 제가 손님한테 허튼소리는 안 해요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.pardon.1", "kind": "reply", "topic": "pardon", "says": ["뭐라고요?", "네?", "뭐라고?"], "keys": ["뭐라고", "다시말해", "못들었"], "replies": [
+    {"text": "아, 혼잣말이었어요. 신경 쓰지 마세요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.life_event.1", "topic": "life_event", "replies": [
+    {"text": "어머, 그런 일이 있었어요. 몽실이가 잘 기억해 둘게요.", "emotion": "neutral"},
+    {"text": "아이고, 시험이요? 밥 든든히 먹고 가면 잘 볼 거예요.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이라니, 옷매무새 단정히 하고 가면 좋지요~", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아이고, 아프다니요. 따뜻한 보리차 마시고 푹 쉬어요.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "볕 잘 드는 집으로 가면 좋겠네요. 짐 쌀 때 허리 조심해요.", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]}
+]

@@ -1,0 +1,229 @@
+{
+  "base": "http://localhost:8080",
+  "images": 10,
+  "firstTrySuccess": 10,
+  "modelBody": 9,
+  "rate": 1,
+  "avgSec": 21,
+  "failures": [],
+  "rows": [
+    {
+      "file": "drawing-colourful-right.png",
+      "status": "SUCCEEDED",
+      "ms": 22366,
+      "errorCode": null,
+      "jobId": "12b17eb4-9ab0-4274-8704-dd5a1110f8eb",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961020,
+      "size": [
+        4.3,
+        2.244,
+        1.656
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "drawing-colourful.png",
+      "status": "SUCCEEDED",
+      "ms": 19160,
+      "errorCode": null,
+      "jobId": "0fe7a83d-cd66-414f-83c3-e5d2649d0226",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961020,
+      "size": [
+        4.3,
+        2.237,
+        1.673
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "drawing-outline.png",
+      "status": "SUCCEEDED",
+      "ms": 19162,
+      "errorCode": null,
+      "jobId": "10c234f4-5f42-439f-9698-6dca3f136092",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961212,
+      "size": [
+        4.3,
+        1.821,
+        1.686
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "drawing-solid-red-right.png",
+      "status": "SUCCEEDED",
+      "ms": 19212,
+      "errorCode": null,
+      "jobId": "187f1bbd-23b5-4c0e-b3c0-77a66109505b",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961212,
+      "size": [
+        4.3,
+        2.58,
+        1.694
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "drawing-solid-red.png",
+      "status": "SUCCEEDED",
+      "ms": 19180,
+      "errorCode": null,
+      "jobId": "25763d75-087c-4a9a-9d8a-1dce4583b04b",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961212,
+      "size": [
+        4.3,
+        2.58,
+        1.691
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "photo-blue-highlight-shadow.jpg",
+      "status": "SUCCEEDED",
+      "ms": 23642,
+      "errorCode": null,
+      "jobId": "315d788d-b5a4-410a-8093-7f0fe14fdc96",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961068,
+      "size": [
+        4.3,
+        2.219,
+        2.534
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "photo-green-on-orange.jpg",
+      "status": "SUCCEEDED",
+      "ms": 23340,
+      "errorCode": null,
+      "jobId": "05d2fb2c-62e4-4072-81f7-a4f2dadbdb9c",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961212,
+      "size": [
+        4.3,
+        2.204,
+        2.531
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "photo-red-car.jpg",
+      "status": "SUCCEEDED",
+      "ms": 22102,
+      "errorCode": null,
+      "jobId": "cabc1cf5-965b-4a24-a4b1-74e5eb121d2a",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961212,
+      "size": [
+        4.3,
+        2.231,
+        2.527
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    },
+    {
+      "file": "photo-small-car.jpg",
+      "status": "SUCCEEDED",
+      "ms": 19991,
+      "errorCode": null,
+      "jobId": "7af7a977-299d-4f57-8e59-c9a42857b628",
+      "attempts": 0,
+      "triangles": 24128,
+      "bytes": 649664,
+      "size": [
+        4.3,
+        1.828,
+        1.884
+      ],
+      "validation": "PASSED",
+      "bodySource": "template",
+      "templateFallback": true,
+      "qualityGate": false,
+      "firstTry": true
+    },
+    {
+      "file": "photo-yellow-stripe.png",
+      "status": "SUCCEEDED",
+      "ms": 22173,
+      "errorCode": null,
+      "jobId": "9ea4a009-3c1d-4a99-96da-be2a305ccfa4",
+      "attempts": 0,
+      "triangles": 40000,
+      "bytes": 961212,
+      "size": [
+        4.3,
+        2.085,
+        2.414
+      ],
+      "validation": "PASSED",
+      "bodySource": "model",
+      "templateFallback": false,
+      "qualityGate": true,
+      "firstTry": true
+    }
+  ],
+  "share": {
+    "jobId": "12b17eb4-9ab0-4274-8704-dd5a1110f8eb",
+    "assetId": "5876dd8d-4423-46f4-adc9-336003bc65e9",
+    "bSawVehicle": true,
+    "glbUrlKeys": [
+      "id",
+      "vehicleAssetId",
+      "glb",
+      "tpl",
+      "app",
+      "seq"
+    ],
+    "bGlbStatus": 200,
+    "bGlbBytes": 961020,
+    "bGlbMagic": "glTF",
+    "ok": true
+  },
+  "pass": true
+}

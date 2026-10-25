@@ -1,0 +1,60 @@
+[
+  {"id": "flight.about_guide.1", "reveals": ["flight.with.guide"], "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
+    {"text": "별이는 제 사촌 동생입니다. 즉흥 여행을 간다고 하면 저는 날씨부터 봅니다.", "emotion": "neutral"},
+    {"text": "별이 수첩은 꼼꼼한데 계획은 늘 바뀝니다. 그래도 길 하나는 섬에서 제일 잘 압니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.about_conductor.1", "reveals": ["flight.with.conductor"], "kind": "reply", "topic": "about_conductor", "polish": "allow", "replies": [
+    {"text": "마에스트로 양과는 말이 적어도 편합니다. 가끔 차 한 잔을 말없이 마십니다.", "emotion": "happy"},
+    {"text": "그분 지휘는 박자가 정확합니다. 비행처럼 순서가 분명해서 좋습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.about_stairs.1", "reveals": ["flight.with.stairs"], "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
+    {"text": "두식은 63빌딩 꼭대기에서, 저는 그보다 높은 데서 섬을 봅니다. 그 얘기가 잘 통합니다.", "emotion": "happy"},
+    {"text": "두식은 목표를 숫자로 말합니다. 그 점은 마음에 듭니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 지킴이 말입니까. 별이가 '광장 오빠'라고 자주 말해서 이름은 압니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "polish": "allow", "replies": [
+    {"text": "광화문 복덕방 사장님은 이름만 압니다. 별이가 보증금 상담을 받는다고 들었습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.about_claw.1", "kind": "reply", "topic": "about_claw", "polish": "allow", "replies": [
+    {"text": "홍대 탕탕 말입니까. 별이를 계획 없이 데리고 다니는 친구라 조금 신경이 쓰입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.famous.1", "topic": "famous", "replies": [
+    {"text": "남산과 북악 팔각정입니다. 위에서 보면 섬이 지도처럼 보입니다.", "emotion": "neutral"},
+    {"text": "김포 활주로 끝 노을을 권합니다. 해 지는 각도가 정확히 활주로와 맞습니다.", "emotion": "happy"},
+    {"text": "자세한 건 명동 별이한테 물으십시오. 섬 길은 별이가 저보다 잘 압니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.gimpo.1", "kind": "reply", "topic": "gimpo", "says": ["김포 어때요?", "공항 구경해도 돼요?"], "keys": ["김포", "공항", "활주로"], "replies": [
+    {"text": "김포는 하늘이 넓습니다. 활주로 끝에 서면 바람이 어디서 오는지 바로 알 수 있습니다.", "emotion": "happy"},
+    {"text": "구경은 됩니다. 활주로 안쪽만 들어가지 마십시오, 이상입니다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.sky_edge.1", "kind": "reply", "topic": "sky_edge", "says": ["하늘 끝엔 뭐가 있어요?", "제일 높이 가 봤어요?"], "keys": ["하늘끝", "제일높이", "끝까지"], "replies": [
+    {"text": "아직 모릅니다. 연료가 허락하는 곳까지는 가 봤는데, 하늘은 그보다 넓었습니다.", "emotion": "neutral"},
+    {"text": "가끔 혼자 계산해 봅니다. 답은 아직 안 나왔습니다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.bell.1", "topic": "bell", "replies": [
+    {"text": "비행 일로 법니다. 쓰는 곳은 정해 두고, 남는 건 모읍니다.", "emotion": "neutral"},
+    {"text": "벨은 계획적으로 쓰면 모입니다. 큰돈 일은 섬 관리소에 물어보십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.lights.1", "topic": "lights", "replies": [
+    {"text": "위에서 보는 섬 밤 불빛은 길을 그린 지도 같습니다.", "emotion": "happy"},
+    {"text": "활주로 불빛은 일정한 간격으로 켜집니다. 그 정확함이 좋습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.train.1", "topic": "train", "replies": [
+    {"text": "순환열차는 시간표대로 와서 좋습니다. 일 분도 안 늦습니다.", "emotion": "happy"},
+    {"text": "타 봤습니다. 땅 위로 가는 것도 나름 계산할 게 많습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 바람에 약합니다. 바람이 초속 오 미터 넘는 날은 타지 마십시오.", "emotion": "neutral"},
+    {"text": "타 본 적은 없습니다. 날개 없는 건 제 분야가 아닙니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.animal.1", "topic": "animal", "replies": [
+    {"text": "새는 좋아합니다. 다만 비행기 근처로는 안 왔으면 합니다.", "emotion": "neutral"},
+    {"text": "동물은 날씨를 먼저 압니다. 강아지가 낮게 엎드리면 비가 옵니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.photo.1", "topic": "photo", "replies": [
+    {"text": "좋습니다. 해를 등지고 서십시오, 그래야 얼굴이 밝게 나옵니다.", "emotion": "neutral"},
+    {"text": "한 장만 찍겠습니다. 활주로가 배경이면 좋겠습니다.", "emotion": "happy"}
+  ]}
+]

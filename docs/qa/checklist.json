@@ -1,0 +1,70 @@
+{
+  "about": "배포 버전마다 사람이 눌러 보는 QA 확인 목록. 관리자 콘솔 [QA 체크리스트] 탭이 이 파일을 읽는다 (docs/designs/server-scale-and-admin.md F-1). 항목 id 는 결과가 DB 에 이 id 로 남으니 바꾸지 말고, 없앨 땐 지우고 새 id 로 추가한다.",
+  "sections": [
+    {
+      "id": "entry",
+      "title": "들어가기",
+      "items": [
+        { "id": "entry.signup", "text": "새 계정으로 가입하고 캐릭터를 만들어 섬에 들어간다" },
+        { "id": "entry.login", "text": "로그아웃 → 다시 로그인하면 벨 · 옷 · 위치가 그대로다" },
+        { "id": "entry.guest", "text": "손님(게스트)으로 섬에 들어가 걸어 다닐 수 있다" },
+        { "id": "entry.reconnect", "text": "와이파이를 10초 껐다 켜도 같은 자리로 조용히 다시 이어진다" }
+      ]
+    },
+    {
+      "id": "world",
+      "title": "섬 · 이동",
+      "items": [
+        { "id": "world.walk", "text": "WASD · 클릭 이동 · 점프 · 초고속 달리기가 된다" },
+        { "id": "world.car", "text": "V 로 내 차를 불러 타고 내릴 수 있다" },
+        { "id": "world.cab", "text": "폰 택시로 다른 구에 가고 벨이 빠진다" },
+        { "id": "world.map", "text": "M 지도에서 장소를 찾아 길 안내가 된다" }
+      ]
+    },
+    {
+      "id": "social",
+      "title": "같이 놀기",
+      "items": [
+        { "id": "social.see", "text": "두 브라우저로 들어가 서로 움직임이 보인다" },
+        { "id": "social.chat", "text": "섬 채팅 · 친구 1:1 메시지가 오간다" },
+        { "id": "social.mail", "text": "폰 메일에 새 메일 알림이 뜨고 읽음 처리가 된다" }
+      ]
+    },
+    {
+      "id": "economy",
+      "title": "벨 · 가게",
+      "items": [
+        { "id": "economy.quest", "text": "오늘의 퀘스트를 끝내고 보상을 받는다" },
+        { "id": "economy.shop", "text": "옷 가게에서 옷을 사고 옷장에서 갈아입는다" },
+        { "id": "economy.house", "text": "부동산에서 집을 보고 내 집에 들어간다" }
+      ]
+    },
+    {
+      "id": "games",
+      "title": "미니게임 · 레이스",
+      "items": [
+        { "id": "games.kart", "text": "카트 레이스를 한 판 끝내고 기록이 랭킹에 오른다" },
+        { "id": "games.casino", "text": "카지노 룰렛 한 판 → 벨이 맞게 늘거나 준다" },
+        { "id": "games.soccer", "text": "축구 방에 둘이 들어가 한 판 끝낸다" }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "만들기",
+      "items": [
+        { "id": "create.draw", "text": "차 그리기 → 3D 차로 저장하고 타 본다" },
+        { "id": "create.npc", "text": "주민에게 말을 걸어 대답을 듣는다" }
+      ]
+    },
+    {
+      "id": "ops",
+      "title": "운영",
+      "items": [
+        { "id": "ops.feedback", "text": "폰 [버그 · 의견] 으로 스크린샷과 함께 보내면 관리자 QA 보드에 뜬다" },
+        { "id": "ops.reply", "text": "QA 보드에서 공개 답장을 쓰면 유저 폰 메일로 간다" },
+        { "id": "ops.maintenance", "text": "점검을 켜면 일반 유저는 점검 화면, 관리자는 그대로 들어온다" },
+        { "id": "ops.mobile", "text": "휴대폰 브라우저에서 조이스틱으로 움직이고 폰 메뉴가 열린다" }
+      ]
+    }
+  ]
+}

@@ -13,11 +13,11 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @EnableScheduling
 public class IslandConfig implements WebSocketConfigurer {
 
-    private final IslandSocketHandler handler;
+    private final org.springframework.web.socket.WebSocketHandler handler;
     private final String[] allowedOrigins;
 
-    public IslandConfig(IslandSocketHandler handler, @Value("${app.cors.allowed-origins}") String[] allowedOrigins) {
-        this.handler = handler;
+    public IslandConfig(IslandSocketHandler handler, org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters, @Value("${app.cors.allowed-origins}") String[] allowedOrigins) {
+        this.handler = com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "island", handler);
         this.allowedOrigins = allowedOrigins;
     }
 

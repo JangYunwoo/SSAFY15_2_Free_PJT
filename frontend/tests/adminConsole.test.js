@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { call, invalidateSession } from '../src/api/v1.js';
+import { adminApi, campaignBody, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
+
+// 관리자 콘솔 (server-scale-and-admin.md S11): 로그인 가드 · 버튼이 부르는 API · CSV · 캠페인 입력
+
+const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
+
+/** 부른 것을 적어 두는 가짜 call */
+function recorder(reply = {}) {
+  const calls = [];
+  const fake = (method, path, body, key, timeout) => { calls.push({ method, path, body, key, timeout }); return Promise.resolve(reply); };
+  return { calls, api: adminApi(fake, () => 'key-1') };
+}
+
+test('로그인 가드: 관리자 확인이 401 이면 로그인, 403 이면 권한 없음 화면 (실제 call · fetch)', async () => {
+  invalidateSession();
+  const seen = [];
+  globalThis.fetch = async (url) => { seen.push(url); return response({ code: 'UNAUTHORIZED', message: '로그인' }, 401); };
+  const api = adminApi(call);
+  await assert.rejects(api.check(), (e) => gateFromError(e) === 'login');
+  assert.equal(seen[0], '/api/v1/admin/audit?limit=1');
+
+  invalidateSession();
+  globalThis.fetch = async () => response({ code: 'NOT_OWNER', message: '관리자 권한이 필요합니다.' }, 403);
+  await assert.rejects(adminApi(call).check(), (e) => gateFromError(e) === 'denied');
+
+  invalidateSession();
+  globalThis.fetch = async () => { throw new TypeError('offline'); };
+  await assert.rejects(adminApi(call).check(), (e) => gateFromError(e) === 'login');
+
+  invalidateSession();
+  globalThis.fetch = async () => response({ actions: [] });
+  assert.deepEqual(await adminApi(call).check(), { actions: [] });
+});
+
+test('관리자 쓰기 버튼은 CSRF 토큰을 붙여 보낸다 (캠페인 실행)', async () => {
+  invalidateSession();
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, ...options });
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 'admin-csrf' } : { status: 'DONE' });
+  };
+  const r = await adminApi(call).runCampaign('c1', 12);
+  assert.equal(r.status, 'DONE');
+  const sent = requests.at(-1);
+  assert.equal(sent.url, '/api/v1/admin/reward-campaigns/c1/run');
+  assert.equal(sent.method, 'POST');
+  assert.equal(sent.headers['X-CSRF-TOKEN'], 'admin-csrf');
+  assert.deepEqual(JSON.parse(sent.body), { expectedCount: 12 });
+});
+
+test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 · 디자인 숨기기 · 시즌', async () => {
+  const { calls, api } = recorder();
+  await api.previewCampaign('c1');
+  await api.runCampaign('c1', null);
+  await api.cancelCampaign('c1', '잘못 만듦');
+  await api.runQuery('coin-spikes', { days: 2, min: '', limit: 50 });
+  await api.sql('SELECT 1');
+  await api.hideDrawn('d1', '부적절한 그림');
+  await api.unhideDrawn('d1', '다시 봄');
+  await api.moderate('v1', 'SUSPENDED', '신고 확인', 'r1');
+  await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
+  await api.activateSeason('s1');
+  await api.dashboard();
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    'POST /admin/reward-campaigns/c1/preview',
+    'POST /admin/reward-campaigns/c1/run',
+    'POST /admin/reward-campaigns/c1/cancel',
+    'GET /admin/queries/coin-spikes?days=2&limit=50',
+    'POST /admin/sql-console',
+    'POST /admin/drawn-vehicles/d1/hide',
+    'POST /admin/drawn-vehicles/d1/unhide',
+    'POST /admin/design-versions/v1/moderation',
+    'GET /admin/drawn-vehicles?playerId=p1&hidden=true',
+    'POST /admin/race-seasons/s1/activate',
+    'GET /admin/dashboard',
+  ]);
+  assert.deepEqual(calls[1].body, { expectedCount: null });
+  assert.ok(calls[1].timeout >= 60000, '지급은 오래 걸릴 수 있어 긴 시간 제한');
+  assert.deepEqual(calls[2].body, { reason: '잘못 만듦' });
+  assert.deepEqual(calls[4].body, { sql: 'SELECT 1' });
+  assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
+  assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
+  assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
+});
+
+test('CSV: BOM · 쉼표 · 따옴표 · 줄바꿈 · 빈 값 · 객체', () => {
+  const csv = toCsv(['id', 'note', 'n'], [['a', 'x,y', 1], ['b', 'say "hi"\nok', null], ['c', { k: 1 }, 0]]);
+  assert.ok(csv.startsWith('﻿'));
+  assert.equal(csv.slice(1), 'id,note,n\r\na,"x,y",1\r\nb,"say ""hi""\nok",\r\nc,"{""k"":1}",0\r\n');
+});
+
+test('캠페인 입력: 제목 · 정수 금액 · 사유 필수, 최근 접속은 1~90일', () => {
+  assert.equal(campaignBody({ title: '', amount: '10', reason: 'x' }).error, '제목을 써 주세요.');
+  assert.ok(campaignBody({ title: 'a', amount: '1.5', reason: 'x' }).error);
+  assert.ok(campaignBody({ title: 'a', amount: '10', reason: ' ' }).error);
+  assert.ok(campaignBody({ title: 'a', amount: '10', reason: 'x', target: 'ACTIVE_SINCE', days: '0' }).error);
+  assert.deepEqual(campaignBody({ title: ' 점검 보상 ', amount: '500', reason: '점검', target: 'ACTIVE_SINCE', days: '7', mailBody: '' }).body,
+    { title: '점검 보상', mailBody: '', amount: 500, target: 'ACTIVE_SINCE', reason: '점검', days: 7 });
+  assert.equal(campaignBody({ title: 'a', amount: '5', reason: 'x', target: 'PLAYER_LIST' }).body.target, 'ALL_MEMBERS');
+});
+
+test('꺾은선: 가장 큰 값이 위, 0 은 아래', () => {
+  assert.equal(linePath([], 100, 50), '');
+  assert.equal(linePath([0, 10], 100, 50, 0), 'M0.0,50.0 L100.0,0.0');
+});

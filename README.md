@@ -116,7 +116,8 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
 | `WORKER_GPU_CHECK_TIMEOUT` · `WORKER_STARTUP_GRACE` | 로컬 기동 전 GPU 확인 제한 시간 · Worker 즉시 종료 감시 시간 | 기본 3분 / 15초 |
 | `WORKER_LEASE_DURATION` · `WORKER_HEARTBEAT_TIMEOUT` | 작업 임대·heartbeat 만료 | 기본 5분 / 2분 |
 | `APP_CORS_ORIGINS` | 프론트 주소 허용 목록 (쿠키를 쓰므로 `*` 금지) | 기본 Vite 주소 |
-| `ISLAND_MAX_PLAYERS` | 섬 최대 인원 | 기본 50 |
+| `ISLAND_MAX_PLAYERS` | 섬 최대 인원 | 기본 100 (2026-10-25 S12 부하 측정 뒤 50 → 100) |
+| `ISLAND_RESUME_SECRET` | 섬 공개 번호 · 손님 다시 붙기 표 서명 비밀. blue/green 두 프로세스가 같은 값 | 운영 필수 (없으면 프로세스마다 무작위 · 경고). 로컬 프로필은 개발용 기본값 |
 | `VOICE_ENABLED` | 🎙️ 근접 보이스 켜기 (끄면 secret 없이 기동, 토큰 API 503 `VOICE_DISABLED`) | 기본 false |
 | `LIVEKIT_URL` · `LIVEKIT_API_KEY` · `LIVEKIT_API_SECRET` | LiveKit 주소(프런트에 응답으로 전달) · 토큰 서명 키(백엔드 전용) | 보이스를 켜면 필수 |
 
@@ -145,7 +146,7 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
   - 🎙️ **근접 보이스 (회원):** 왼쪽 위 보이스 버튼으로 켜고 **B 를 누르는 동안** 말해요. 섬(밖)에서 가까운 주민(약 18m)만 들리고, 가게 · 미니게임 안에서는 꺼져요. 녹음하지 않고, 비밀 대화도 아니에요. 👥 목록에서 주민별 음소거. 음성은 LiveKit 서버로 따로 오가요 — [docs/voice-proximity-mvp.md](docs/voice-proximity-mvp.md)
   - 👥 주민 목록: 누가 어디 있는지 (📍 명소 · 🛍️ 가게 안 · 🎮 미니게임 중 · 🚃 열차 · 🚤 수상택시). 가게 안·미니게임·열차 안에 있는 주민은 섬에서는 안 보여요.
   - 섬 시계도 모두 같아요 (서버 시각 기준, 해 지는 때가 같음). 그래서 서버에 연결돼 있으면 택시·지하철을 타도 시간이 건너뛰지 않아요.
-  - 한 섬 최대 인원은 `ISLAND_MAX_PLAYERS`(기본 50명). 가게 안 · 미니게임은 아직 각자 따로예요.
+  - 한 섬 최대 인원은 `ISLAND_MAX_PLAYERS`(기본 100명). 가게 안 · 미니게임은 아직 각자 따로예요.
 - **맵:** 서울 구 경계를 따라 만든 섬, 한강과 다리 6개(양화·마포·한강·반포·성수·잠실), 지천과 석촌호수, 반포 달빛무지개분수, 명소 안내판 43곳.
 - **미니게임 23종:** 노란 별 옆 주민에게 말을 걸면 시작해요. 점수만큼 벨을 받고, 결과 화면과 🏆 랭킹 창에서 순위를 볼 수 있어요.
 - **교통:** 땅 위로 다니는 초록 순환열차(2호선 6개 역, 길 위로 깔린 선로 · 한강은 당산·잠실 철교 자리에서 고가로 건넘), 한강 수상택시 직접 운전, 벨을 내는 택시.
@@ -253,31 +254,42 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 
 | 방향 | t | 내용 |
 |---|---|---|
-| → 서버 | `hello` | `{ playerId?, name, look, x, y, z, yaw, a, pl, vehicle?, car? }` 들어가기. 저장된 주민이면 이름·모습은 DB 값을 씀. 로그인 세션 쿠키가 붙어 오면 이름은 세션 회원 기준 |
+| → 서버 | `hello` | `{ name, look, x, y, z, yaw, a, pl, vehicle?, car?, gk?, rt?, resume?, v? }` 들어가기. `v:2` = 바이너리 v2 를 원함 (아래, S6). 로그인 세션 쿠키가 붙어 오면 이름은 세션 회원 기준. `rt`: 손님 다시 붙기 표(welcome 에서 받음) · `resume`: 이 탭에서 들어와 있다가 다시 붙음 → 같은 번호로 조용히 이어 붙음 (S1) |
+| → 서버 | `away` · `bye` | `{ on }` 탭 숨김(💤) · 보임 / `{}` 직접 나감 (유예 없이 바로 퇴장) |
 | → 서버 | `move` | `{ x, y, z, yaw, a, pl, car }` 0.1초마다(바뀌었을 때만, 아니면 2초마다) · `a`: idle·walk·run·air·sit · `pl`: world·boat·train·tour·shop:가게·mini:게임 · `car`: 내 차 자리 `{ x, z, h, d(타는 중) }` 또는 `null` |
 | → 서버 | `vehicle` | `{ id }` 내 AI 차 자산 id (`null` = 기본 차). 서버가 로그인 회원 소유 · 서울섬 활성 차량 · ACTIVE 인지 DB로 확인. 아니면 보낸 사람에게만 `denied` |
 | → 서버 | `chat` | `{ text }` 80자까지, 0.5초에 한 번 |
 | → 서버 | `emote` | `{ e }` wave·heart·laugh·wow |
 | → 서버 | `look` | 모습이 바뀜 (저장된 주민은 서버가 DB에서 다시 읽음) |
-| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle }` · 주민 = `{ id, …위치, car, name, look, m, v }` (`m`: 로그인 회원의 전체 닉네임, 손님이면 `null` → 폰에서 친구 신청 · 찾아가기) |
-| ← 서버 | `join` · `leave` | `{ p: 주민 }` · `{ id }` (leave 면 그 주민의 차도 지움) |
-| ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl, car }] }` |
+| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle, rt?, v? }` (`v:2` = 이 접속은 바이너리 v2) · 주민 = `{ id, s, …위치, car, name, look, m, v, aw? }` (`s`: 섬 안 짧은 번호) (`id`: 공개 번호 — 회원은 늘 같고 손님은 `rt` 로 이어짐 · `aw`: 자리 비움) (`m`: 로그인 회원의 전체 닉네임, 손님이면 `null` → 폰에서 친구 신청 · 찾아가기) |
+| ← 서버 | `join` · `leave` | `{ p: 주민, q? }` · `{ id, q? }` (leave 면 그 주민의 차도 지움 · `q`: 알림 없이 목록만 — 배포 전환 뒤 다시 붙음 · 자리 비움 정리) |
+| ← 서버 | `away` · `reconnect` | `{ id, on }` 그 주민 💤 · `{ in }` 배포 전환: `in` ms 뒤 조용히 다시 붙기 |
+| ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl, car, hz? }] }` — 거리로 거르기: 80m 안은 0.1초마다, 200m 안은 0.5초마다(`hz:2`), 더 멀면 안 옴 · 같은 실내 장소끼리만 |
+| ← 서버 | `pl` | `{ ps: [{ id, pl, on }] }` — v2 접속에만: 장소 · 동승이 바뀐 주민 (같은 tick 의 바이너리 state 보다 먼저) |
+| ← 서버 | `roster` | `{ ps: [{ id, x, z, pl, c?: [x, z, h] }] }` — 5초마다, 나에게 먼 주민의 대강 자리 (화면은 사람을 숨기고 미니맵 · 목록만) |
 | ← 서버 | `vehicle` | `{ id, v }` 주민이 탈 차가 바뀜 · `v` = `{ id, glb, tpl }` 또는 `null`(기본 차). `glb` 는 보낼 때마다 새로 서명한 주소, 검사 통과 모델이 아니면 `null`(기본 차 모양) |
 | ← 서버 | `denied` | `{ what: vehicle, reason: not-owner·login·busy·invalid }` 차 바꿈 거절 (예전 차 유지) |
 | ← 서버 | `chat` · `emote` · `look` | `{ id, name, text, at }` · `{ id, e }` · `{ id, look }` |
-| ← 서버 | `bye` | `{ reason: duplicate·full, message }` 다음 연결 끊김 |
+| ← 서버 | `bye` | `{ reason: duplicate·full·maintenance·banned·away, message }` 다음 연결 끊김 (`away`: 자리 비움이 길어 정리 — 탭이 보이면 다시 들어옴) |
 | ← 서버 | `friend` | `{ kind: request·accept·remove, from: { playerId, nickname } }` 📱 친구 신청·수락·끊기 (그 회원에게만, 저장이 커밋된 뒤) |
 | ← 서버 | `mail` | `{ mail: { id, kind, title, body, data, at, read } }` 📱 새 메일 (그 회원에게만, 저장이 커밋된 뒤). 목록·읽음은 REST `/api/v1/me/mail` |
 | ← 서버 | `dm` | `{ from: { playerId, nickname }, msg: { id, mine, text, at } }` 📱 1:1 메시지 (받는 회원에게만). 친구·메시지 자체는 REST `/api/v1/me/friends` · `/api/v1/me/messages/{playerId}` |
 
-30초 동안 아무 메시지가 없으면 서버가 접속을 정리해요. 브라우저는 끊기면 1·2·4…최대 15초 간격으로 다시 접속해요.
+바이너리 v2 (서버 다듬기 S6, [설계 B-2 · B-3](docs/designs/server-scale-and-admin.md)): `hello` 에 `v:2` 를 실은 접속에는 `state` 를 **바이너리 프레임**으로 보내요
+(주민마다 짧은 번호 2B · 표시 1B · x·z int16 0.02m · y 1B 0.25m · yaw 1B · 상태 1B · 차 5B, 받는 사람이 이미 가진 값과 같은 칸은 뺌). 그 접속은 `move` 도 바이너리 9B(차 14B)로 보내고, 장소가 바뀐 한 번만 JSON `move`.
+모양은 `backend/.../island/IslandWire.java` · `frontend/src/game/netWire.js` 머리말. JSON(v1) 접속과 한 섬에서 섞여도 서로 보여요. 끄기: 서버 `ISLAND_PROTO_V2=false`(모두 JSON) · 브라우저 하나만 `localStorage['seoulisland.proto']='1'`.
+
+접속 안정 (서버 다듬기 S1, [설계 A장](docs/designs/server-scale-and-admin.md)): 서버가 15초마다 WS ping 을 보내고 pong 으로도 살아 있음을 봐요 (탭이 뒤에 있어도).
+메시지도 pong 도 45초 없으면 소켓을 닫지만, 소켓이 끊겨도 **20초 동안은 그 자리에 남겨** 두고 그 안에 다시 붙으면 같은 번호로 이어 붙어요 (다른 사람에게 입장 · 퇴장 알림 없음).
+탭을 숨긴 채 10분이 지나면 조용히 정리해요. 보내기는 접속마다의 줄로 따로 해서 받기가 느린 접속 하나가 섬 전체를 멈추지 않아요 (위치는 최신 하나만 남기고, 사건 메시지가 200개 넘게 밀리면 그 접속만 닫음).
+브라우저는 끊기면 0.3초 뒤 한 번, 그다음 1·2·4…최대 15초 간격으로 다시 접속해요. 값은 `app.island.*` (`ISLAND_LEAVE_GRACE` · `ISLAND_AWAY_CLEANUP` · `ISLAND_PING_INTERVAL` · `ISLAND_TIMEOUT`), 공개 번호 서명 비밀은 `ISLAND_RESUME_SECRET` (blue/green 이 같은 값).
 
 ## 배포
 
 - 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`(PostgreSQL), `STORAGE_*`(Object Storage), `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속과 쿠키도 이 주소만 허용), `ISLAND_MAX_PLAYERS`. AI Worker 를 붙이면 `WORKER_CREDENTIALS` 도 필요해요. 전체 목록은 위 [환경 변수](#환경-변수) 표 참고
 - 스키마는 배포할 때 Flyway 가 적용해요. 이미 적용된 마이그레이션 파일은 고치지 말고 새 파일을 추가하세요. 버전은 번호가 아니라 UTC 타임스탬프예요 — `./scripts/new-migration.sh <설명>` ([docs/db/README.md](docs/db/README.md#마이그레이션-버전-규칙))
 - 프론트: `VITE_API_BASE=https://백엔드주소 npm run build` → `frontend/dist/`를 정적 호스팅. WebSocket은 같은 주소의 `/ws/island`로 가요 (따로 두려면 `VITE_WS_BASE`)
-- nginx 같은 프록시 뒤에 두면 `/ws/` 경로에 WebSocket 업그레이드(`Upgrade`·`Connection` 헤더)를 넘겨 주세요
+- nginx 같은 프록시 뒤에 두면 `/ws/` 경로에 WebSocket 업그레이드(`Upgrade`·`Connection` 헤더)를 넘기고 `proxy_read_timeout` · `proxy_send_timeout` 을 넉넉히 (견본: [deploy/nginx/seoulisland-ws.conf.sample](deploy/nginx/seoulisland-ws.conf.sample))
 - 브라우저는 그림을 presigned URL 로 Object Storage 에 **직접** 올려요. 그래서 `STORAGE_PUBLIC_ENDPOINT` 는 브라우저가 닿는 **https** 주소여야 해요 (http 면 mixed content, 기본값 `localhost:9000` 이면 사용자 PC 로 감 → 저장이 "연결이 끊겼어요"로 실패). 운영은 nginx 가 `/storage/` 를 스토리지로 넘기고 `STORAGE_PUBLIC_ENDPOINT=https://<도메인>/storage` 로 둬요. 도메인을 추가하면 그 server 블록에도 같은 location 을 넣어 주세요
 
   ```nginx

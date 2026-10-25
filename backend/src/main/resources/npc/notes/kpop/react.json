@@ -1,0 +1,75 @@
+[
+  {"id": "kpop.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "많이 슬펐구나… 혼자 참느라 마음이 얼마나 무거웠어요.", "emotion": "sad"},
+    {"text": "울어도 괜찮아요. 저 여기 있을게요, 다 들어 줄게요.", "emotion": "sad"}
+  ]},
+  {"id": "kpop.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "많이 힘들었구나… 그동안 혼자 버틴 마음이 느껴져요.", "emotion": "sad"},
+    {"text": "오늘 정말 속상했겠어요. 여기 앉아요, 다 얘기해도 돼요.", "emotion": "sad"},
+    {"text": "그렇게 힘들었는데 여기까지 와 줬네요. 그 마음만으로도 대단해요.", "emotion": "sad"}
+  ]},
+  {"id": "kpop.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "많이 속상했겠어요… 그만큼 열심히 했다는 뜻이에요.", "emotion": "sad"},
+    {"text": "저도 평가에서 떨어진 적 많아요. 그 마음 알아요, 오늘은 맛있는 거 먹어요.", "emotion": "sad"}
+  ]},
+  {"id": "kpop.good_news.1", "topic": "good_news", "replies": [
+    {"text": "와, 정말 축하해요! 앞으로도 화이팅!", "emotion": "happy"},
+    {"text": "해낼 줄 알았어요! 오늘은 무대 앞에서 박수 쳐 줄게요, 화이팅!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "혼나서 마음 많이 상했죠… 그래도 당신 잘못만은 아닐 거예요.", "emotion": "sad"},
+    {"text": "속상했겠어요. 오늘은 그 얘기 다 털어놔요, 제가 편 들어 줄게요.", "emotion": "sad"}
+  ]},
+  {"id": "kpop.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일이에요? 축하해요, 생일 축하 노래 불러 줄게요!", "emotion": "happy"},
+    {"text": "와, 축하해요! 우리 집 떡이 있으면 하나 드릴 텐데요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.listen.1", "topic": "listen", "replies": [
+    {"text": "그럼요, 다 들어 줄게요. 천천히 말해요.", "emotion": "neutral"},
+    {"text": "여기 앉아요. 마음 편히 얘기해도 돼요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.study.1", "topic": "study", "replies": [
+    {"text": "하기 싫은 마음 알아요. 오늘 할 것 세 개만 정해서 해 봐요.", "emotion": "neutral"},
+    {"text": "저도 동작 외우기 싫은 날 있어요. 끝나면 꼭 칭찬해 줄게요, 화이팅!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "와, 이름이 뭐예요? 너무 귀엽겠어요!", "emotion": "happy"},
+    {"text": "잘 챙겨 줘요. 누리 언니가 그러는데 밥 시간 지키는 게 제일 중요하대요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "여기까지 와서 말 걸어 준 거, 그거 정말 용기 있는 거예요.", "emotion": "happy"},
+    {"text": "당신 웃는 얼굴이 정말 좋아요. 오늘 하루도 잘 해냈어요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 기억나요! 이름만 한 번 더 말해 줄래요?", "emotion": "neutral"},
+    {"text": "{name}! 당연히 기억하죠, 일기에도 적었어요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 맞죠? 지난번에 왔었잖아요.", "emotion": "happy", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "kpop.laugh.1", "topic": "laugh", "replies": [
+    {"text": "헤헤, 웃으니까 저도 기분 좋아요!", "emotion": "happy"},
+    {"text": "그 웃음소리 좋아요. 한 번 더 웃어 줘요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.agree.1", "topic": "agree", "replies": [
+    {"text": "그쵸! 저도 그렇게 생각해요.", "emotion": "happy"},
+    {"text": "맞아요, 역시 잘 아시네요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아, 제가 잘못 알았나 봐요. 알려 줘서 고마워요!", "emotion": "surprised"},
+    {"text": "그렇구나. 당신 생각도 듣고 싶어요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.really.1", "topic": "really", "replies": [
+    {"text": "진짜예요! 거짓말 안 해요.", "emotion": "happy"},
+    {"text": "정말이에요. 못 믿겠으면 팀원들한테 물어봐요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 동작 순서 혼자 세던 거예요.", "emotion": "neutral"},
+    {"text": "혼잣말이에요! 신경 쓰지 마요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었군요. 꼭 기억할게요!", "emotion": "neutral"},
+    {"text": "시험이요? 잘 볼 거예요, 화이팅!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이요? 웃으면서 인사하면 반은 된 거예요!", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고요? 오늘은 연습도 일도 쉬어요, 꼭이요.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가요? 새 집에서도 밥 잘 챙겨 먹어요!", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]}
+]

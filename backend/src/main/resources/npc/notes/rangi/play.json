@@ -1,0 +1,29 @@
+[
+  {"id": "rangi.accept.play.1", "kind": "accept", "topic": "accept.play", "replies": [
+    {"text": "{game} 좋지, 나 운전은 좀 하거든. 출발선에서 보자!", "emotion": "happy"},
+    {"text": "아싸, {game}라니! 지는 사람이 보리차 사기다?", "emotion": "happy", "when": {"mood": ["great"]}},
+    {"text": "너랑 {game}라니 좋지. 봐주는 거 없다!", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.play_no.1", "kind": "refuse", "topic": "refuse.play_no", "replies": [
+    {"text": "그건 내가 잘 몰라서. 다른 걸로 같이 놀자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "rangi.play.kart.start.1", "kind": "button", "topic": "play.kart.start", "replies": [
+    {"text": "간다, 출발! 앞서 가도 기다려 주진 않을 거야.", "emotion": "happy"},
+    {"text": "초록불이다! 천천히 따라와.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "rangi.play.kart.ahead.1", "kind": "button", "topic": "play.kart.ahead", "replies": [
+    {"text": "아싸, 먼저 간다!", "emotion": "happy"},
+    {"text": "앞자리는 내 거야, 미안!", "emotion": "happy"},
+    {"text": "코너는 이렇게 도는 거야. 잘 봐!", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "rangi.play.kart.behind.1", "kind": "button", "topic": "play.kart.behind", "replies": [
+    {"text": "어, 언제 거기까지 왔어? 잠깐만!", "emotion": "surprised"},
+    {"text": "와, 빠르다! 금방 따라잡을게.", "emotion": "surprised"},
+    {"text": "그렇게 나온다 이거지? 좋아, 진짜로 간다.", "emotion": "angry"}
+  ], "polish": "never"},
+  {"id": "rangi.play.kart.finish.1", "kind": "button", "topic": "play.kart.finish", "replies": [
+    {"text": "다 달렸다! 같이 타니까 진짜 재밌다.", "emotion": "happy"},
+    {"text": "아싸, 내가 이겼다! 다음엔 봐줄게, 아마도.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "졌다, 너 진짜 빠르네. 다음엔 안 질 거야!", "emotion": "sad", "when": {"played": ["lost"]}}
+  ], "polish": "never"}
+]

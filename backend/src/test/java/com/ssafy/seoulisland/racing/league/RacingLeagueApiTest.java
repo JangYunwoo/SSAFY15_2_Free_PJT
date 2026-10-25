@@ -1,0 +1,207 @@
+package com.ssafy.seoulisland.racing.league;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.*;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+import com.ssafy.seoulisland.support.PostgresInitializer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 레이싱 리그 4a: 출발 티켓 → 결과 검증 · 멱등 저장 · 차고 분배 (실제 HTTP · PostgreSQL). */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = PostgresInitializer.class)
+class RacingLeagueApiTest {
+    @LocalServerPort int port;
+    @Autowired JdbcClient db;
+    @Autowired JsonMapper json;
+    final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
+    record Who(UUID id, String cookie, String csrfHeader, String csrfToken) {}
+    record Res(int status, JsonNode body) {}
+
+    static final Map<String, Integer> BALANCED = Map.of("topSpeed", 40, "acceleration", 40, "cornering", 40, "braking", 40, "control", 40);
+    /** 골드 남산 소파로 기준 구간 (refs.json) */
+    static final double[] NAMSAN = { 8.28, 8.18, 14.42, 11.38, 11.18, 13.53, 12.59, 11.81 };
+
+    Res send(String method, String path, Object body, Who who, String key) throws Exception {
+        var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        if (who != null) {
+            b.header("Cookie", who.cookie());
+            if (who.csrfHeader() != null) b.header(who.csrfHeader(), who.csrfToken());
+        }
+        if (key != null) b.header("Idempotency-Key", key);
+        var res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(res.statusCode(), res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body()));
+    }
+
+    Who join() throws Exception {
+        String uid = "r" + UUID.randomUUID().toString().replace("-", "").substring(0, 7);
+        send("POST", "/api/v1/auth/signup", Map.of("loginId", "k" + uid, "password", "testpassword1", "nickname", uid), null, null);
+        var res = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/login")).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("loginId", "k" + uid, "password", "testpassword1")))).build(), HttpResponse.BodyHandlers.ofString());
+        String cookie = res.headers().allValues("Set-Cookie").stream().filter(v -> v.startsWith("SEOULISLAND_SESSION=")).map(v -> v.substring(0, v.indexOf(';'))).findFirst().orElseThrow();
+        UUID id = UUID.fromString(json.readTree(res.body()).path("player").path("id").asString());
+        var csrf = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/csrf")).header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        JsonNode c = json.readTree(csrf.body());
+        return new Who(id, cookie, c.path("headerName").asString(), c.path("token").asString());
+    }
+
+    Map<String, Object> ticket(UUID raceId, String tier, String mapId, int laps) {
+        return Map.of("raceId", raceId, "tier", tier, "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED, "mapId", mapId, "laps", laps, "aiCount", 5);
+    }
+
+    /** 출발 + 티켓 출발 시각을 10분 전으로 (실제로 달린 시간처럼). */
+    UUID start(Who w, String tier, String mapId, int laps) throws Exception {
+        UUID raceId = UUID.randomUUID();
+        Res r = send("POST", "/api/v1/racing/races/start", ticket(raceId, tier, mapId, laps), w, null);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        db.sql("UPDATE racing_race_tickets SET started_at = started_at - interval '10 minutes' WHERE race_id=?").param(raceId).update();
+        return raceId;
+    }
+
+    /** 남산 기준 구간 × pace 로 laps 랩 split. */
+    static List<Map<String, Object>> splits(int laps, double pace) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        double t = 0;
+        for (int lap = 1; lap <= laps; lap++)
+            for (int s = 0; s < 8; s++) {
+                t += NAMSAN[s] * pace;
+                out.add(Map.of("lap", lap, "sector", s, "t", BigDecimal.valueOf(t).setScale(3, RoundingMode.HALF_UP)));
+            }
+        return out;
+    }
+
+    static Map<String, Object> result(UUID raceId, List<Map<String, Object>> splits, int rank) {
+        Object last = splits.get(splits.size() - 1).get("t");
+        return Map.of("raceId", raceId, "dnf", false, "finishRank", rank, "finishTime", last, "splits", splits);
+    }
+
+    @Test
+    void honestRaceIsStoredAndReplayed() throws Exception {
+        Who w = join();
+        UUID raceId = start(w, "gold", "seoul-namsan", 3);
+        var body = result(raceId, splits(3, 1.1), 2);
+        Res first = send("POST", "/api/v1/racing/races", body, w, "k-" + raceId);
+        assertThat(first.status()).as(first.body().toString()).isEqualTo(200);
+        assertThat(first.body().path("replay").asBoolean()).isFalse();
+        assertThat(first.body().path("lapTimes").size()).isEqualTo(3);
+        assertThat(first.body().path("records").path("newBestLap").asBoolean()).isTrue();
+        Res again = send("POST", "/api/v1/racing/races", body, w, "k-" + raceId);
+        assertThat(again.status()).isEqualTo(200);
+        assertThat(again.body().path("replay").asBoolean()).isTrue();
+        assertThat(again.body().path("finishTime").decimalValue()).isEqualByComparingTo(first.body().path("finishTime").decimalValue());
+        // 같은 키 다른 본문 → 409
+        Res other = send("POST", "/api/v1/racing/races", result(raceId, splits(3, 1.2), 1), w, "k-" + raceId);
+        assertThat(other.status()).isEqualTo(409);
+        assertThat(other.body().path("code").asString()).isEqualTo("IDEMPOTENCY_CONFLICT");
+        assertThat(db.sql("SELECT count(*) FROM racing_results WHERE player_id=?").param(w.id()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void tooFastLapIsRejected() throws Exception {
+        Who w = join();
+        UUID raceId = start(w, "gold", "seoul-namsan", 3);
+        Res r = send("POST", "/api/v1/racing/races", result(raceId, splits(3, 0.6), 1), w, "k-" + raceId);
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.body().path("code").asString()).isEqualTo("RACE_TOO_FAST");
+    }
+
+    @Test
+    void raceLongerThanServerClockIsRejected() throws Exception {
+        Who w = join();
+        UUID raceId = UUID.randomUUID();
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(raceId, "gold", "seoul-namsan", 3), w, null).status()).isEqualTo(200);
+        Res r = send("POST", "/api/v1/racing/races", result(raceId, splits(3, 1.1), 1), w, "k-" + raceId); // 방금 출발했는데 300초 경기
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.body().path("code").asString()).isEqualTo("RACE_TOO_FAST");
+    }
+
+    @Test
+    void checkpointOrderViolationIsRejected() throws Exception {
+        Who w = join();
+        UUID raceId = start(w, "gold", "seoul-namsan", 3);
+        var s = new ArrayList<>(splits(3, 1.1));
+        s.remove(10); // 2랩 2구간 건너뜀
+        s.add(s.get(s.size() - 1));
+        Res r = send("POST", "/api/v1/racing/races", result(raceId, s, 1), w, "k-" + raceId);
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.body().path("code").asString()).isEqualTo("RACE_CHECKPOINT_ORDER");
+    }
+
+    @Test
+    void seedOutsidePoolAndUnknownMapsAreNotRecordable() throws Exception {
+        Who w = join();
+        for (String map : List.of("random-gold-1", "random-silver-855832", "monza", "daily-gold-2020-01-01")) {
+            Res r = send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "gold", map, 3), w, null);
+            assertThat(r.status()).as(map).isEqualTo(400);
+            assertThat(r.body().path("code").asString()).as(map).isEqualTo("RACING_MAP_NOT_RECORDABLE");
+        }
+        // 풀 안 시드 · 오늘의 서킷은 받는다
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "silver", "random-silver-855832", 3), w, null).status()).isEqualTo(200);
+        String today = LocalDate.now(RacingLeagueService.KST).toString();
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "gold", "daily-gold-" + today, 3), w, null).status()).isEqualTo(200);
+    }
+
+    @Test
+    void someoneElsesTicketIsRejected() throws Exception {
+        Who a = join(), b = join();
+        UUID raceId = start(a, "gold", "seoul-namsan", 3);
+        Res r = send("POST", "/api/v1/racing/races", result(raceId, splits(3, 1.1), 1), b, "k-" + raceId);
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.body().path("code").asString()).isEqualTo("RACE_NOT_STARTED");
+    }
+
+    @Test
+    void badStatsAreRejected() throws Exception {
+        Who w = join();
+        var t = new HashMap<>(ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3));
+        t.put("stats", Map.of("topSpeed", 60, "acceleration", 60, "cornering", 40, "braking", 40, "control", 40)); // 합계 240
+        Res r = send("POST", "/api/v1/racing/races/start", t, w, null);
+        assertThat(r.status()).isEqualTo(400);
+        assertThat(r.body().path("code").asString()).isEqualTo("INVALID_RACING_REQUEST");
+    }
+
+    @Test
+    void carBuildsRoundTrip() throws Exception {
+        Who w = join();
+        var stats = Map.of("topSpeed", 50, "acceleration", 30, "cornering", 40, "braking", 40, "control", 40);
+        Res put = send("PUT", "/api/v1/racing/builds", Map.of("tier", "silver", "carKey", "default", "stats", stats, "source", "manual"), w, null);
+        assertThat(put.status()).as(put.body().toString()).isEqualTo(200);
+        send("PUT", "/api/v1/racing/builds", Map.of("tier", "silver", "carKey", "default", "stats", BALANCED, "source", "recommend"), w, null);
+        Res got = send("GET", "/api/v1/racing/builds", null, w, null);
+        assertThat(got.body().path("items").size()).isEqualTo(1);
+        assertThat(got.body().path("items").get(0).path("source").asString()).isEqualTo("recommend");
+        Res bad = send("PUT", "/api/v1/racing/builds", Map.of("tier", "silver", "carKey", "default", "stats", Map.of("topSpeed", 70), "source", "manual"), w, null);
+        assertThat(bad.status()).isEqualTo(400);
+        // CSRF 없이 → 403
+        Res noCsrf = send("PUT", "/api/v1/racing/builds", Map.of("tier", "silver", "carKey", "default", "stats", BALANCED, "source", "manual"), new Who(w.id(), w.cookie(), null, null), null);
+        assertThat(noCsrf.status()).isEqualTo(403);
+    }
+
+    @Test
+    void dailyPoolIndexMatchesFrontend() {
+        // node: hashString('daily:2026-10-23:silver') % 500 (frontend TrackGenerator.dailyPoolIndex)
+        assertThat(RacingLeagueData.dailyPoolIndex("2026-10-23", "silver", 500)).isEqualTo(491);
+        assertThat(RacingLeagueData.dailyPoolIndex("2026-10-23", "diamond", 500)).isEqualTo(406);
+    }
+}

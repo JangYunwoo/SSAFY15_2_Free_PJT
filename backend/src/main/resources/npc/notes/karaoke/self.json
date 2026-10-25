@@ -1,0 +1,64 @@
+[
+  {"id": "karaoke.name.1", "reveals": ["karaoke.name"], "topic": "name", "replies": [
+    {"text": "나는 레미! 홍대 코인노래방 지키는 하얀 고양이다냥.", "emotion": "happy"},
+    {"text": "레미야. 이름 외워 둬, 언젠가 유명해질 거니까.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.age.1", "reveals": ["karaoke.age"], "topic": "age", "replies": [
+    {"text": "스물한 살! 목소리는 아직 열일곱 같다는 소리 들어.", "emotion": "happy"},
+    {"text": "스물하나야. 노래방 일은 열일곱부터 했다냥.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.home.1", "reveals": ["karaoke.home"], "topic": "home", "replies": [
+    {"text": "노래방 뒤 옥탑방! 밤엔 별이 쏟아진다냥.", "emotion": "happy"},
+    {"text": "홍대 노래방 바로 뒤에 살아. 출근길이 세 걸음이야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.family.1", "reveals": ["karaoke.family"], "topic": "family", "replies": [
+    {"text": "엄마는 홍대 골목에서 생선 가게 하셔. 동생도 둘이나 있어.", "emotion": "happy"},
+    {"text": "동생 둘이 내 노래를 제일 먼저 따라 불러. 귀엽다냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.job.1", "reveals": ["karaoke.job"], "topic": "job", "replies": [
+    {"text": "코인노래방 밤 가게 맡고 있어. 사장님 대신 내가 지켜.", "emotion": "happy"},
+    {"text": "손님 받고, 마이크 닦고, 손님 없으면 내가 부르지냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.like.1", "reveals": ["karaoke.like"], "topic": "like", "replies": [
+    {"text": "노래랑 박수 소리! 그거면 하루가 꽉 차.", "emotion": "happy"},
+    {"text": "탬버린, 붕어빵, 새벽 별. 지금 생각나는 건 그거다냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.dislike.1", "topic": "dislike", "replies": [
+    {"text": "물! 털 젖는 건 진짜 싫어.", "emotion": "angry"},
+    {"text": "내 노래 흉보는 거. 금방 풀리긴 하지만 그래도 싫다냥.", "emotion": "angry"}
+  ]},
+  {"id": "karaoke.fear.1", "reveals": ["karaoke.fear"], "topic": "fear", "replies": [
+    {"text": "큰 무대… 사람이 아주 많으면 목소리가 떨려.", "emotion": "scared"},
+    {"text": "물이랑 큰 무대. 둘 다 생각만 해도 꼬리가 바짝 서냥.", "emotion": "scared"}
+  ]},
+  {"id": "karaoke.dream.1", "reveals": ["karaoke.dream"], "topic": "dream", "replies": [
+    {"text": "광화문 불빛 아래서 혼자 공연하는 거. 아직 아무한테도 말 안 했어.", "emotion": "happy"},
+    {"text": "언젠가 광장 한가운데서 노래하고 싶어. 상상만 해도 두근거린다냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.worry.1", "topic": "worry", "replies": [
+    {"text": "큰 무대에서 떨면 어쩌지 싶어. 마음은 가고 싶은데 꼬리가 말을 안 들어.", "emotion": "sad"},
+    {"text": "내일 걱정은 내일 해. 근데 목 쉬는 건 좀 무섭다냥.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.origin.1", "reveals": ["karaoke.origin"], "topic": "origin", "replies": [
+    {"text": "홍대 골목 토박이야. 노래방 문틈 노래 들으면서 컸어.", "emotion": "happy"},
+    {"text": "여기 홍대에서 태어났지. 골목 노래는 다 내 자장가였다냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.friend.1", "reveals": ["karaoke.with.rangi", "karaoke.with.kpop", "karaoke.with.claw", "karaoke.with.fashion"], "topic": "friend", "replies": [
+    {"text": "유나 선배, 옆 가게 탕탕, 사진 찍어 주는 찰칵! 아, 첫 관객 싸피도.", "emotion": "happy"},
+    {"text": "많지! 노래방 오는 사람은 다 친구 될 수 있어냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.love.1", "topic": "love", "replies": [
+    {"text": "연애? 지금은 마이크랑 사귀는 중이야.", "emotion": "happy"},
+    {"text": "에이, 그런 거 묻지 마. 귀가 빨개진다냥.", "emotion": "surprised"}
+  ]},
+  {"id": "karaoke.secret.1", "topic": "secret", "replies": [
+    {"text": "사실 고음 올릴 때 눈 감고 해, 무서워서.", "emotion": "neutral"},
+    {"text": "탕탕 노래 사실 나쁘지 않아. 본인한텐 비밀이다냥.", "emotion": "happy"},
+    {"text": "너한테만 말할게. 광화문에서 공연하는 게 꿈인데, 아직 무서워서 아무한테도 말 못 했어.", "emotion": "sad", "when": {"bond": ["close"]}},
+    {"text": "사실 무대 오르기 전엔 가게 뒤에서 한참 숨 고르고 나와. 다들 내가 하나도 안 떠는 줄 알지냥.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "karaoke.stage_fear.1", "kind": "reply", "topic": "stage_fear", "says": ["무대 무서워?", "광화문에서 공연해 봐"], "keys": ["무대", "공연해", "광화문에서"], "replies": [
+    {"text": "큰 무대는 생각만 해도 꼬리가 떨려. 언젠간 할 거야, 언젠간.", "emotion": "scared"},
+    {"text": "작은 노래방에선 안 떨리는데, 사람이 많으면 목소리가 숨어 버려냥.", "emotion": "sad"}
+  ], "polish": "allow"}
+]

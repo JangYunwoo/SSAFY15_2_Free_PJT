@@ -1,0 +1,45 @@
+[
+  {"id": "kart.music.1", "topic": "music", "replies": [
+    {"text": "빠른 노래! 심장 쿵쿵 뛰는 거.", "emotion": "happy"},
+    {"text": "엔진 소리가 제일 좋은 노래야.", "emotion": "happy"}
+  ]},
+  {"id": "kart.sing.1", "topic": "sing", "replies": [
+    {"text": "부릉부릉 부르릉! 이게 내 노래다멍.", "emotion": "happy"},
+    {"text": "노래는 레미한테 들어. 난 엔진 소리 담당이야.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.food.1", "topic": "food", "replies": [
+    {"text": "소시지 빵! 한 손으로 먹고 바로 달릴 수 있잖아.", "emotion": "happy"},
+    {"text": "아빠 가게 앞 떡꼬치. 빨리 나와서 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "kart.movie.1", "topic": "movie", "replies": [
+    {"text": "자동차 경주 나오는 거! 추격 장면만 보면 돼.", "emotion": "happy"},
+    {"text": "앉아서 두 시간? 중간에 뛰쳐나가.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 너무 느려. 다음 화까지 어떻게 기다려?", "emotion": "neutral"}
+  ]},
+  {"id": "kart.sport.1", "topic": "sport", "replies": [
+    {"text": "달리기랑 카트! 빠른 건 다 운동이야.", "emotion": "happy"},
+    {"text": "두식이랑 계단 시합도 해. 거긴 좀 지지만.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.book.1", "topic": "book", "replies": [
+    {"text": "책은 카트 설명서 봤어. 반쯤.", "emotion": "neutral"},
+    {"text": "글자 읽는 사이에 한 바퀴 돌겠다멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.season.1", "topic": "season", "replies": [
+    {"text": "가을! 바람이 시원해서 코스 돌기 딱이야.", "emotion": "happy"},
+    {"text": "장마는 싫어. 코스 젖고 털도 젖고.", "emotion": "sad"}
+  ]},
+  {"id": "kart.joke.1", "topic": "joke", "replies": [
+    {"text": "카트가 왜 빨간지 알아? 내가 너무 세게 밟아서 부끄러워서멍!", "emotion": "happy"},
+    {"text": "농담은 짧게! 브레이크는 없다!", "emotion": "happy"}
+  ]},
+  {"id": "kart.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이는 카트 한 판이면 다 돼! 레이싱 센터로 와.", "emotion": "happy"},
+    {"text": "달리는 건 다 좋아. 지는 건 싫지만.", "emotion": "happy"}
+  ]},
+  {"id": "kart.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮아! 같이 한 판 타 주면 그게 선물이야.", "emotion": "happy"},
+    {"text": "굳이라면 번개 바퀴 하나? 농담이야멍.", "emotion": "happy"}
+  ]}
+]

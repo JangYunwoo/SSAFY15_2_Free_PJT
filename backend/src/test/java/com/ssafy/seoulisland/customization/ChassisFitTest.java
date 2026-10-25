@@ -81,7 +81,7 @@ class ChassisFitTest {
                 checked++;
             }
         }
-        assertThat(checked).isEqualTo(42); // 실제 차 모델 = 상점 슈퍼카 하나
+        assertThat(checked).isEqualTo(84); // 실제 차 모델 = 상점 슈퍼카 + 레이싱 리그 보상 F1 (42 × 2)
         assertThat(blocked).isPositive().isLessThan(checked);
     }
 

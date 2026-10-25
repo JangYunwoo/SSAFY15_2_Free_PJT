@@ -25,9 +25,11 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.ops.RealtimeMeters;
+
+import io.micrometer.core.instrument.MeterRegistry;
 import com.ssafy.seoulisland.player.PlayerService;
 
 import tools.jackson.databind.JsonNode;
@@ -50,8 +52,12 @@ class IslandSocketTest {
     final List<Client> clients = new ArrayList<>();
 
     /** 받은 메시지를 큐에 모아 두는 테스트용 접속 */
-    class Client extends TextWebSocketHandler {
+    class Client extends org.springframework.web.socket.handler.AbstractWebSocketHandler {
         final BlockingQueue<JsonNode> inbox = new LinkedBlockingQueue<>();
+        /** 받은 바이너리 v2 state 프레임 (S6) */
+        final BlockingQueue<byte[]> frames = new LinkedBlockingQueue<>();
+        /** 받은 모든 메시지 (await 가 건너뛴 것도) */
+        final List<JsonNode> all = new java.util.concurrent.CopyOnWriteArrayList<>();
         WebSocketSession session;
         volatile CloseStatus closed;
 
@@ -89,13 +95,31 @@ class IslandSocketTest {
 
         @Override
         protected void handleTextMessage(WebSocketSession s, TextMessage message) {
-            inbox.add(mapper.readTree(message.getPayload()));
+            JsonNode m = mapper.readTree(message.getPayload());
+            all.add(m);
+            inbox.add(m);
+        }
+
+        @Override
+        protected void handleBinaryMessage(WebSocketSession s, org.springframework.web.socket.BinaryMessage message) {
+            java.nio.ByteBuffer b = message.getPayload();
+            byte[] bytes = new byte[b.remaining()];
+            b.get(bytes);
+            frames.add(bytes);
         }
 
         @Override
         public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
             closed = status;
         }
+    }
+
+    @Autowired
+    MeterRegistry meterRegistry;
+
+    double serverClosed(String reason) {
+        var c = meterRegistry.find(RealtimeMeters.WS_SERVER_CLOSED).tag("game", "island").tag("reason", reason).counter();
+        return c == null ? 0 : c.count();
     }
 
     Client guest(String name) throws Exception {
@@ -108,7 +132,20 @@ class IslandSocketTest {
     void closeAll() throws Exception {
         for (Client c : clients) {
             if (c.session.isOpen()) {
+                c.send(Map.of("t", "bye")); // 직접 나감: 퇴장 유예 없이 바로 (다음 테스트의 인원 수에 남지 않게)
                 c.session.close();
+            }
+        }
+    }
+
+    /** 이 시간 동안 이 종류의 메시지가 오지 않았는지 (오면 실패) */
+    static void assertNone(Client c, long ms, String... types) throws Exception {
+        long until = System.currentTimeMillis() + ms;
+        java.util.Set<String> bad = java.util.Set.of(types);
+        while (System.currentTimeMillis() < until) {
+            JsonNode m = c.inbox.poll(50, TimeUnit.MILLISECONDS);
+            if (m != null && bad.contains(m.path("t").stringValue())) {
+                throw new AssertionError("오면 안 되는 메시지: " + m);
             }
         }
     }
@@ -138,6 +175,63 @@ class IslandSocketTest {
         b.session.close();
         JsonNode leave = a.await("leave");
         assertThat(leave.path("id").stringValue()).isEqualTo(wb.path("you").stringValue());
+    }
+
+    @Test
+    void 바이너리_v2_와_JSON_v1_주민이_한_섬에서_서로_움직임을_본다() throws Exception {
+        Client old = guest("옛날");
+        String oldId = old.await("welcome").path("you").stringValue();
+        Client neo = new Client().open();
+        neo.send(Map.of("t", "hello", "name", "새것", "look", Map.of(), "x", 3.0, "z", -2.0, "v", 2));
+        JsonNode welcome = neo.await("welcome");
+        assertThat(welcome.path("v").asInt()).as("서버가 v2 로 받음").isEqualTo(2);
+        String neoId = welcome.path("you").stringValue();
+        int oldSid = 0;
+        for (JsonNode p : welcome.path("players")) {
+            if (p.path("id").stringValue().equals(oldId)) {
+                oldSid = p.path("s").asInt();
+            }
+        }
+        assertThat(oldSid).as("welcome 의 짧은 번호").isPositive();
+
+        // v2 → 바이너리 move (9B) → v1 은 JSON state 로
+        neo.session.sendMessage(new org.springframework.web.socket.BinaryMessage(
+                new byte[] {2, 2, 0x02, 0x69, 0, 100, (byte) 0xFE, (byte) 0xED, 41})); // run · x 12.34 · y 1.00 · z −5.5 · yaw 41칸
+        JsonNode moved = null;
+        while (moved == null) {
+            for (JsonNode p : old.await("state").path("ps")) {
+                if (p.path("id").stringValue().equals(neoId)) {
+                    moved = p;
+                }
+            }
+        }
+        assertThat(moved.path("x").asDouble()).isEqualTo(12.34);
+        assertThat(moved.path("y").asDouble()).isEqualTo(1.0);
+        assertThat(moved.path("z").asDouble()).isEqualTo(-5.5);
+        assertThat(moved.path("a").stringValue()).isEqualTo("run");
+
+        // v1 → JSON move → v2 는 바이너리 state 로 (짧은 번호 · x 0.02m 단위)
+        old.send(Map.of("t", "move", "x", 7.5, "y", 0, "z", 8.25, "yaw", 0, "a", "walk", "pl", "world"));
+        int want = oldSid;
+        long until = System.currentTimeMillis() + 5_000;
+        boolean seen = false;
+        while (!seen && System.currentTimeMillis() < until) {
+            byte[] f = neo.frames.poll(100, TimeUnit.MILLISECONDS);
+            if (f == null) {
+                continue;
+            }
+            assertThat(f[0]).as("state 프레임").isEqualTo((byte) 1);
+            java.nio.ByteBuffer in = java.nio.ByteBuffer.wrap(f, 1, f.length - 1);
+            int sid = in.getShort() & 0xFFFF;
+            int flags = in.get() & 0xFF;
+            if (sid == want && (flags & 1) != 0) {
+                assertThat(in.getShort() * 0.02).isCloseTo(7.5, org.assertj.core.api.Assertions.within(0.011));
+                assertThat(in.getShort() * 0.02).isCloseTo(8.25, org.assertj.core.api.Assertions.within(0.011));
+                seen = true;
+            }
+        }
+        assertThat(seen).as("v2 가 v1 의 움직임을 바이너리로 받음").isTrue();
+        assertNone(neo, 300, "state");
     }
 
     @Test
@@ -195,11 +289,14 @@ class IslandSocketTest {
         JsonNode w = first.await("welcome");
         assertThat(w.path("name").stringValue()).isEqualTo(nickname);
 
+        double duplicatesBefore = serverClosed("duplicate");
         Client second = new Client().open(cookie);
         second.send(Map.of("t", "hello", "playerId", victim));
         assertThat(second.await("welcome").path("name").stringValue()).isEqualTo(nickname);
         JsonNode bye = first.await("bye");
         assertThat(bye.path("reason").stringValue()).isEqualTo("duplicate");
+        // 서버가 닫은 이유가 지표에 남는다 (S0)
+        assertThat(serverClosed("duplicate")).isEqualTo(duplicatesBefore + 1);
     }
 
     @Test
@@ -280,5 +377,207 @@ class IslandSocketTest {
                 .noneMatch(m -> "state".equals(m.path("t").stringValue()));
         assertThat(b.inbox).as("자기 위치를 자기에게 되돌려 보내지 않는다")
                 .noneMatch(m -> "state".equals(m.path("t").stringValue()));
+    }
+
+    // ---------- 접속 안정 (S1, 설계 A장) ----------
+
+    @Test
+    void 회원이_끊겼다가_유예_안에_다시_붙으면_같은_번호이고_다른_사람에게_입장_퇴장이_없다() throws Exception {
+        ApiClient api = new ApiClient(port);
+        String cookie = api.newSession();
+        Client watcher = guest("보는이");
+        watcher.await("welcome");
+
+        Client a = new Client().open(cookie);
+        a.send(Map.of("t", "hello", "look", Map.of(), "x", 5.0, "z", 6.0));
+        String id = a.await("welcome").path("you").stringValue();
+        assertThat(id).startsWith("m");
+        watcher.await("join");
+        double resumedBefore = counter(RealtimeMeters.RESUMED);
+
+        a.session.close(); // 망이 끊김 (bye 없음)
+        Thread.sleep(300);
+        Client again = new Client().open(cookie);
+        again.send(Map.of("t", "hello", "look", Map.of(), "x", 7.0, "z", 8.0, "resume", true));
+        assertThat(again.await("welcome").path("you").stringValue()).isEqualTo(id);
+        assertNone(watcher, 2_500, "join", "leave"); // 유예(1.5초)가 지나도 퇴장 없음
+        assertThat(counter(RealtimeMeters.RESUMED)).isEqualTo(resumedBefore + 1);
+
+        // 이어 붙은 뒤 움직임은 같은 번호로 간다
+        again.send(Map.of("t", "move", "x", 9.0, "y", 0, "z", 9.5, "yaw", 0, "a", "walk", "pl", "world"));
+        JsonNode moved = null;
+        while (moved == null) {
+            for (JsonNode p : watcher.await("state").path("ps")) {
+                if (p.path("id").stringValue().equals(id)) {
+                    moved = p;
+                }
+            }
+        }
+        assertThat(moved.path("x").asDouble()).isEqualTo(9.0);
+    }
+
+    @Test
+    void 손님은_welcome_의_표로_같은_번호를_되찾고_위조한_표는_새_번호를_받는다() throws Exception {
+        Client watcher = guest("지켜봄");
+        watcher.await("welcome");
+        String gk = java.util.UUID.randomUUID().toString();
+        Client a = new Client().open();
+        a.send(Map.of("t", "hello", "name", "손님가", "look", Map.of(), "gk", gk));
+        JsonNode w = a.await("welcome");
+        String id = w.path("you").stringValue();
+        String rt = w.path("rt").stringValue();
+        assertThat(id).startsWith("g");
+        assertThat(rt).isNotBlank();
+        watcher.await("join");
+
+        a.session.close();
+        Thread.sleep(200);
+        Client again = new Client().open();
+        again.send(Map.of("t", "hello", "name", "손님가", "look", Map.of(), "gk", gk, "rt", rt, "resume", true));
+        assertThat(again.await("welcome").path("you").stringValue()).isEqualTo(id);
+        assertNone(watcher, 500, "join", "leave");
+
+        Client forged = new Client().open();
+        forged.send(Map.of("t", "hello", "name", "가짜", "look", Map.of(), "rt", rt.substring(0, rt.indexOf('.')) + ".AAAA"));
+        assertThat(forged.await("welcome").path("you").stringValue()).isNotEqualTo(id);
+        assertThat(again.session.isOpen()).as("위조한 표로 남을 내보내지 못한다").isTrue();
+    }
+
+    @Test
+    void 유예가_지나면_그때_퇴장하고_bye_로_나가면_바로_퇴장한다() throws Exception {
+        Client watcher = guest("기다림");
+        watcher.await("welcome");
+        Client a = guest("끊김");
+        String aid = a.await("welcome").path("you").stringValue();
+        watcher.await("join");
+        long closedAt = System.currentTimeMillis();
+        a.session.close();
+        assertThat(watcher.await("leave").path("id").stringValue()).isEqualTo(aid);
+        assertThat(System.currentTimeMillis() - closedAt).as("유예(1.5초) 뒤에").isGreaterThanOrEqualTo(1_400);
+
+        Client b = guest("인사");
+        String bid = b.await("welcome").path("you").stringValue();
+        watcher.await("join");
+        long byeAt = System.currentTimeMillis();
+        b.send(Map.of("t", "bye"));
+        JsonNode leave = watcher.await("leave");
+        assertThat(leave.path("id").stringValue()).isEqualTo(bid);
+        assertThat(System.currentTimeMillis() - byeAt).isLessThan(1_000);
+    }
+
+    @Test
+    void 아무것도_안_보내도_pong_으로_살아_있고_서버가_닫지_않는다() throws Exception {
+        Client watcher = guest("깨어있음");
+        watcher.await("welcome");
+        Client quiet = guest("백그라운드");
+        quiet.await("welcome");
+        watcher.await("join");
+        double timeoutsBefore = serverClosed("timeout");
+        // 테스트 timeout 3초 · ping 0.5초. 메시지 없이 4.5초 — 클라이언트는 ping 에 pong 만 자동으로 답한다
+        assertNone(watcher, 4_500, "leave", "join");
+        assertThat(quiet.session.isOpen()).isTrue();
+        assertThat(quiet.closed).isNull();
+        assertThat(serverClosed("timeout")).isEqualTo(timeoutsBefore);
+    }
+
+    @Test
+    void 자리_비움은_다른_사람에게_가고_새로_온_사람도_본다() throws Exception {
+        Client a = guest("숨김");
+        String aid = a.await("welcome").path("you").stringValue();
+        Client b = guest("봄");
+        b.await("welcome");
+        a.send(Map.of("t", "away", "on", true));
+        JsonNode away = b.await("away");
+        assertThat(away.path("id").stringValue()).isEqualTo(aid);
+        assertThat(away.path("on").asBoolean()).isTrue();
+
+        Client late = guest("늦게옴");
+        JsonNode seen = null;
+        for (JsonNode p : late.await("welcome").path("players")) {
+            if (p.path("id").stringValue().equals(aid)) {
+                seen = p;
+            }
+        }
+        assertThat(seen).isNotNull();
+        assertThat(seen.path("aw").asBoolean()).isTrue();
+
+        a.send(Map.of("t", "away", "on", false));
+        assertThat(b.await("away").path("on").asBoolean()).isFalse();
+    }
+
+    @Test
+    void 이_서버에_없던_주민이_resume_으로_들어오면_조용한_입장이다() throws Exception {
+        Client watcher = guest("새서버");
+        watcher.await("welcome");
+        Client moved = new Client().open();
+        // 배포 전환 뒤 새 프로세스로 넘어옴: 마지막 자세를 싣고, 지도 밖 좌표는 믿지 않는다
+        moved.send(Map.of("t", "hello", "name", "이사옴", "look", Map.of(), "resume", true, "x", 12.0, "z", 3.0, "pl", "world"));
+        moved.await("welcome");
+        JsonNode join = watcher.await("join");
+        assertThat(join.path("q").asBoolean()).isTrue();
+        assertThat(join.path("p").path("x").asDouble()).isEqualTo(12.0);
+
+        Client far = new Client().open();
+        far.send(Map.of("t", "hello", "name", "바다밖", "look", Map.of(), "x", 900.0, "z", 3.0, "pl", "world"));
+        far.await("welcome");
+        JsonNode farJoin = watcher.await("join");
+        assertThat(farJoin.path("q").isMissingNode()).isTrue();
+        assertThat(farJoin.path("p").path("x").asDouble()).as("지도 밖 hello 좌표는 버림").isEqualTo(0.0);
+    }
+
+    // ---------- 거리로 거르기 (S5, 설계 B-1) ----------
+
+    @Test
+    void 멀리_떨어진_두_주민은_서로_위치를_안_받고_roster_로_대강의_자리만_받는다() throws Exception {
+        Client west = new Client().open();
+        west.send(Map.of("t", "hello", "name", "서쪽", "look", Map.of(), "x", -150.0, "z", 0.0));
+        String westId = west.await("welcome").path("you").stringValue();
+        Client east = new Client().open();
+        east.send(Map.of("t", "hello", "name", "동쪽", "look", Map.of(), "x", 150.0, "z", 0.0));
+        String eastId = east.await("welcome").path("you").stringValue();
+        west.await("join"); // 입장 알림 · 목록은 거리와 상관없이 모두에게
+
+        for (int i = 0; i < 8; i++) {
+            east.send(Map.of("t", "move", "x", 150.0 + i, "y", 0, "z", 0.0, "yaw", 0.0, "a", "walk", "pl", "world"));
+            Thread.sleep(120);
+        }
+        JsonNode roster = west.await("roster"); // 들어오고 1초 뒤 첫 roster
+        List<String> ids = new ArrayList<>();
+        JsonNode eastCoarse = null;
+        for (JsonNode p : roster.path("ps")) {
+            ids.add(p.path("id").stringValue());
+            if (eastId.equals(p.path("id").stringValue())) {
+                eastCoarse = p;
+            }
+        }
+        assertThat(eastCoarse).as("먼 주민은 roster 에").isNotNull();
+        assertThat(eastCoarse.path("x").asDouble()).isBetween(150.0, 158.0);
+        assertThat(ids).doesNotContain(westId);
+        for (JsonNode m : west.all) {
+            if ("state".equals(m.path("t").stringValue())) {
+                for (JsonNode p : m.path("ps")) {
+                    assertThat(p.path("id").stringValue()).as("300m 밖 주민의 위치는 안 온다").isNotEqualTo(eastId);
+                }
+            }
+        }
+
+        // 다가가면 (가까움 안) 바로 그 주민의 자세가 온다
+        west.send(Map.of("t", "move", "x", 100.0, "y", 0, "z", 0.0, "yaw", 0.0, "a", "run", "pl", "world"));
+        JsonNode seen = null;
+        long until = System.currentTimeMillis() + 3_000;
+        while (seen == null && System.currentTimeMillis() < until) {
+            for (JsonNode p : west.await("state").path("ps")) {
+                if (eastId.equals(p.path("id").stringValue())) {
+                    seen = p;
+                }
+            }
+        }
+        assertThat(seen).isNotNull();
+        assertThat(seen.path("x").asDouble()).isEqualTo(157.0);
+    }
+
+    double counter(String name) {
+        var c = meterRegistry.find(name).tag("game", "island").counter();
+        return c == null ? 0 : c.count();
     }
 }

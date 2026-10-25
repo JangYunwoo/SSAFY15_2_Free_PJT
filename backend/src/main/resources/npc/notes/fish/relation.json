@@ -1,0 +1,31 @@
+[
+  {"id": "fish.praise.1", "topic": "praise", "replies": [
+    {"text": "…뭘. 별거 아니야.", "emotion": "neutral"},
+    {"text": "그래? 고맙다첨벙.", "emotion": "happy"},
+    {"text": "{name}이 그러니까 좀 낫네.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "fish.thanks.1", "topic": "thanks", "replies": [
+    {"text": "됐어.", "emotion": "neutral"},
+    {"text": "고맙긴. 다음에 미끼나 사 와.", "emotion": "happy"}
+  ]},
+  {"id": "fish.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아. 잊었어.", "emotion": "neutral"},
+    {"text": "됐어. 다음엔 조용히만 해첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.insult.1", "topic": "insult", "replies": [
+    {"text": "그런 말은 강에 버려. 물은 깨끗하니까 안 받아.", "emotion": "angry"},
+    {"text": "시끄럽다. 할 말 없으면 가첨벙.", "emotion": "angry"}
+  ]},
+  {"id": "fish.confess.1", "topic": "confess", "replies": [
+    {"text": "…어. 갑자기 왜 그래.", "emotion": "surprised"},
+    {"text": "그래, 고맙다. 그 말은 받아 둘게.", "emotion": "happy"}
+  ]},
+  {"id": "fish.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "그래. 대신 조용한 친구로.", "emotion": "happy"},
+    {"text": "좋아. 친구면 새벽 자리 하나 내준다첨벙.", "emotion": "happy"}
+  ]},
+  {"id": "fish.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 안 해. 물고기 크기도 안 부풀려.", "emotion": "neutral"},
+    {"text": "진짜야. 낚시꾼은 말이 적어서 거짓말할 틈도 없어첨벙.", "emotion": "neutral"}
+  ]}
+]

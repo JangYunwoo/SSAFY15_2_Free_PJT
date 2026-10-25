@@ -303,4 +303,22 @@ public class SessionRecorder implements IslandActivity {
     public int onlineCount() {
         return live.size();
     }
+
+    /** 지금 섬: 회원 · 손님 수와 장소 종류별 사람 수 (대시보드 실시간 값, 섬 잠금 없이 읽는다) */
+    public LiveSummary liveSummary() {
+        int members = 0;
+        int guests = 0;
+        Map<String, Integer> byPlace = new TreeMap<>();
+        for (Live l : live.values()) {
+            if (l.member) {
+                members++;
+            } else {
+                guests++;
+            }
+            byPlace.merge(Place.of(l.place).kind(), 1, Integer::sum);
+        }
+        return new LiveSummary(members + guests, members, guests, byPlace);
+    }
+
+    public record LiveSummary(int online, int members, int guests, Map<String, Integer> byPlace) {}
 }

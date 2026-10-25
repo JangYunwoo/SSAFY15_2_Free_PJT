@@ -1,0 +1,44 @@
+[
+  {"id": "kpop.greet.1", "topic": "greet", "replies": [
+    {"text": "안녕하세요! 오늘 표정 정말 좋아 보여요.", "emotion": "happy"},
+    {"text": "어, 왔어요? 반가워요!", "emotion": "happy"},
+    {"text": "안녕하세요! 마침 쉬는 참이었어요, 얘기해요.", "emotion": "happy"},
+    {"text": "좋은 아침이에요! 저 방금 팀원들 다 깨웠어요.", "emotion": "happy", "when": {"slot": ["wake"]}},
+    {"text": "안녕하세요! 지금 연습 중인데 잠깐은 괜찮아요.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "으음, 자다 깼어요. 무슨 일 있어요?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보네요! 저는 강남역 연습생 유나예요, 이름이 뭐예요?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}! 또 와 줬네요, 기뻐요.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 보고 싶었어요, 오늘 어땠어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 기다렸어요! 오늘은 제가 먼저 응원해 줄 차례예요, 화이팅!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어요? 지난번에 말한 그 일 어떻게 됐는지 계속 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 떡이라도 챙겨 줄걸 그랬어요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어요? 시험은 어땠는지 계속 마음이 쓰였어요.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어, 안녕하세요! 면접은 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아요? 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 새 집은 마음에 들어요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 일, 아직도 제 일처럼 기뻐요. 화이팅!", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "kpop.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이에요! 잘 지냈는지 그동안 얘기 다 해 줘요.", "emotion": "happy"},
+    {"text": "와, 진짜 오랜만이에요! 그사이 저 새 동작 하나 익혔어요.", "emotion": "happy"},
+    {"text": "오랜만이에요. 지난번 얘기, 잘 풀렸어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}, 안 보여서 걱정했어요! 아픈 데는 없죠?", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "kpop.bye.1", "topic": "bye", "replies": [
+    {"text": "네, 조심히 가요! 또 와요.", "emotion": "happy"},
+    {"text": "오늘 얘기 정말 즐거웠어요. 다음에 봐요, 화이팅!", "emotion": "happy"},
+    {"text": "가요? 내일 오후 무대에 있을 테니까 놀러 와요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요! 저도 일기만 쓰고 잘게요.", "emotion": "happy"},
+    {"text": "푹 자요. 내일은 오늘보다 더 좋은 날일 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔어요? 환영해요, 새 시작 화이팅!", "emotion": "happy"},
+    {"text": "어서 와요! 모르는 거 있으면 저한테 물어봐요, 같이 찾아볼게요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.call_me.1", "kind": "reply", "topic": "call_me", "says": ["유나야", "유나 언니"], "keys": ["유나야", "유나언니", "유나씨", "유나선배"], "replies": [
+    {"text": "네! 불렀어요?", "emotion": "happy"},
+    {"text": "저 여기 있어요! 무슨 일이에요?", "emotion": "happy"}
+  ], "polish": "allow"}
+]

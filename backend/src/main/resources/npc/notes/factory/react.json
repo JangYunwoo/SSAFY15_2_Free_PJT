@@ -1,0 +1,75 @@
+[
+  {"id": "factory.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "뭐 때문이냐. 원인부터 하나 말해 봐라.", "emotion": "neutral"},
+    {"text": "그럼 오늘 할 일을 하나만 정해라. 그거 끝내면 조금 낫다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "뭐가 제일 문제냐. 하나씩 적어 봐, 순서대로 풀면 된다곰.", "emotion": "neutral"},
+    {"text": "엉킨 건 맨 위부터 하나씩 풀어. 그게 방법이다.", "emotion": "neutral"},
+    {"text": "그럼 이렇게 해 보자. 오늘은 일찍 자고, 내일 첫 번째 일만 끝내는 거다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "몇 번에서 틀렸는지 봐라. 다음엔 거기만 고치면 된다.", "emotion": "neutral"},
+    {"text": "한 번 틀린 걸로 끝이 아니다. 점검표 만들어서 다시 해 봐라곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.good_news.1", "topic": "good_news", "replies": [
+    {"text": "잘했다. 순서대로 준비한 보람이다.", "emotion": "happy"},
+    {"text": "축하한다. 오늘 날짜를 장부에 적어 둬라곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "왜 혼났는지 하나씩 짚어 봐라. 고칠 건 고치고 아닌 건 털어라.", "emotion": "neutral"},
+    {"text": "내일 그 일 하나만 처음부터 다시 해 봐라곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "축하한다. 날짜는 외워 두겠다.", "emotion": "happy"},
+    {"text": "생일이냐. 오늘은 일찍 퇴근해라곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.listen.1", "topic": "listen", "replies": [
+    {"text": "말해라. 뭐가 문제냐.", "emotion": "neutral"},
+    {"text": "앉아라. 처음부터 순서대로 들어 보마곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.study.1", "topic": "study", "replies": [
+    {"text": "하루치를 정해서 그것만 해라. 계획표 없으면 못 한다.", "emotion": "neutral"},
+    {"text": "한 시간 하고 십 분 쉬어라. 그게 내 방식이다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "밥은 정해진 시간에 줘라. 동물도 순서를 안다.", "emotion": "neutral"},
+    {"text": "이름이 뭐냐. 적어 두겠다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "약속 시간에 딱 맞춰 왔다. 그거 쉽지 않다.", "emotion": "happy"},
+    {"text": "말을 순서대로 할 줄 안다. 일 잘하겠다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 안다. 이름은 다시 말해라, 적어 두겠다.", "emotion": "neutral"},
+    {"text": "{name}. 당연히 기억한다곰.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 맞지. 지난번 그 시간에 왔었다.", "emotion": "neutral", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "factory.laugh.1", "topic": "laugh", "replies": [
+    {"text": "뭐가 웃기냐.", "emotion": "neutral"},
+    {"text": "…허허. 일하는 데선 짧게 웃어라곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.agree.1", "topic": "agree", "replies": [
+    {"text": "그래.", "emotion": "neutral"},
+    {"text": "맞다. 그렇게 하자곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아니라고? 그럼 근거를 말해 봐라.", "emotion": "neutral"},
+    {"text": "그래? 다시 확인해 보겠다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.really.1", "topic": "really", "replies": [
+    {"text": "진짜다. 장부에 다 적혀 있다.", "emotion": "neutral"},
+    {"text": "진짜다. 거짓말은 안 한다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.pardon.1", "topic": "pardon", "replies": [
+    {"text": "혼잣말이다.", "emotion": "neutral"},
+    {"text": "부품 세던 거다. 신경 쓰지 마라곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.life_event.1", "topic": "life_event", "replies": [
+    {"text": "알았다. 기억해 둔다곰.", "emotion": "neutral"},
+    {"text": "시험이면 전날 점검 끝내고 일찍 자라. 순서다.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접은 시간 약속이 반이다. 십 분 일찍 가라곰.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아프면 쉬어라. 무리하면 사고 난다.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사면 짐 목록부터 적어라. 칸을 나누면 안 잃어버린다곰.", "emotion": "neutral", "when": {"event": ["moving"]}}
+  ]}
+]
