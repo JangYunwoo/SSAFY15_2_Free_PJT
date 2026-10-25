@@ -1,5 +1,5 @@
 import { NX, HX, HZ, WK, W, RIVER_D } from './mapConst.js';
-import { T } from './seoulMap.js';
+import { T, inLandFill } from './seoulMap.js';
 
 /** 서울 동쪽 외해에서 강원 아일랜드 선착장까지 열린 항해 구역. */
 export function isNortheastSeaTile(m, k) {
@@ -13,5 +13,5 @@ export function boatWater(m, x, z) {
   const [tx, tz] = m.t(x, z);
   if (!m.inb(tx, tz)) return false;
   const t = m.tile[m.i(tx, tz)];
-  return t === T.WATER || t === T.BRIDGE;
+  return (t === T.WATER || t === T.BRIDGE) && !inLandFill(x, z); // 메운 물가(땅으로 그림)는 배가 못 지나감
 }

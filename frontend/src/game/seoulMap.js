@@ -186,6 +186,11 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   const snap = (c, h) => Math.round(c - h) + h;
   for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island ? p[0] : snap(p[0], L.hw); L.z = L.island ? p[1] : snap(p[1], L.hd); } } // 물 위 랜드마크(세빛섬)도 칸에 맞춤 (보행 다리·출입구가 칸 가운데)
 }
+// 물가가 안쪽으로 파여 그 옆 차도가 물 위로 끊겨 보이던 곳 (섬 좌표 타원): 땅 그림·물가 절벽·걷기 판정만 땅으로 (terrainSurface.visibleTerrain)
+//  칸(tile)은 그대로 둠 — 칸을 바꾸면 도로 원본을 섬에 맞춰 자르는 결과가 달라져 먼 곳 도로까지 바뀜 · 지천 물은 그대로
+//  고척돔 북동쪽 서해 물가: 안양천로 서쪽 가장자리가 물 위로 나가던 홈
+export const LAND_FILLS = [{ x: -89.7, z: 112, rx: 2.7, rz: 2.4 }];
+export const inLandFill = (x, z) => LAND_FILLS.some((f) => ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2 <= 1);
 // 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 타원 · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로 (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양)
 export const SEOKCHON_LAKES = [{ x: -5, z: 0.3, rx: 3.9, rz: 6.1 }, { x: 5, z: 0.3, rx: 3.9, rz: 6.1 }];
 export const SEOKCHON_WALK = 1.16;
