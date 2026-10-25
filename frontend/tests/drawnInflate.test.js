@@ -352,3 +352,69 @@ test('a solid drawing is not changed by the line-art fill', () => {
   assert.ok(sil.ok && sil.parts.length >= 1);
   assert.ok(sil.fill < 0.95);
 });
+
+// ---- 1025 #2: 꾸미기 모양 탭 — 두께 − / + · 바퀴 넣기 / 빼기 ----
+import { setThickness } from '../src/vehicle/drawing3d/inflate.js';
+import { stepThickness, THICKNESS, thicknessOf } from '../src/vehicle/drawing3d/thickness.js';
+import { FRONT_LIFT } from '../src/vehicle/drawing3d/chassis.js';
+
+test('thickness steps: 0.1 a click between 0.3 and 1.5, stops at the ends, bad values are 1', () => {
+  let t = 1, up = 0, down = 0;
+  while (stepThickness(t, 1) !== t) { t = stepThickness(t, 1); up++; }
+  assert.equal(t, THICKNESS.max);
+  while (stepThickness(t, -1) !== t) { t = stepThickness(t, -1); down++; }
+  assert.equal(t, THICKNESS.min);
+  assert.equal(up, 5); assert.equal(down, 12, 'about ten steps over the whole range');
+  for (const bad of [undefined, null, 'x', 0, 2, NaN]) assert.equal(thicknessOf(bad), 1);
+});
+
+test('thickness: + makes the front body deeper and wider, − thinner and narrower, rebuilt in place and closed', async () => {
+  const m = await front(ball());
+  assert.equal(m.thickness, 1);
+  const base = { ...m.size }, geo = m.mesh.geometry, copy = mountBody(m);
+  assert.equal(setThickness(m, 1.5), true);
+  assert.ok(m.size.length > base.length * 1.2 && m.size.width > base.width, `thick ${JSON.stringify(m.size)} vs ${JSON.stringify(base)}`);
+  assert.ok(m.size.width <= FRONT_MAX.width + 0.02, 'still inside the width limit');
+  assert.equal(m.mesh.geometry, geo, 'same geometry object');
+  assert.equal(copy.children[0].geometry, geo, 'mounted copies follow');
+  assert.equal(openEdges(geo), 0);
+  assert.equal(setThickness(m, 1.5), false, 'same value = no rebuild');
+  setThickness(m, 0.3);
+  assert.ok(m.size.length < base.length * 0.6 && m.size.width < base.width, `thin ${JSON.stringify(m.size)}`);
+  assert.ok(Math.abs(m.size.height - base.height) < 0.02, 'height stays');
+});
+
+test('wheels: shown under the front body (lifted, still under the height limit); hidden when off', async () => {
+  const m = await front(pikachu());
+  assert.equal(m.wheels, false);
+  m.wheels = true;
+  const tpl = chassisFor(m);
+  assert.equal(tpl.attachment.hideWheels, undefined, 'wheels are visible');
+  assert.ok(tpl.layout.ride > FRONT_LIFT, `body lifted ${tpl.layout.ride}`);
+  const bb = new THREE.Box3().setFromObject(mountBody(m, tpl));
+  assert.ok(bb.max.y <= MAX_TOP + 1e-6, `top ${bb.max.y}`);
+  m.wheels = false;
+  assert.equal(chassisFor(m).attachment.hideWheels, true);
+});
+
+test('thickness and wheels save in mesh v2 and load back; old docs without them load as 1 and no wheels', async () => {
+  const m = await front(pikachu());
+  setThickness(m, 1.3); m.wheels = true;
+  const doc = JSON.parse(JSON.stringify(toMeshDoc(m)));
+  assert.equal(doc.thickness, 1.3); assert.equal(doc.wheels, true);
+  assert.deepEqual(checkMeshDoc(doc), []);
+  const back = fromMeshDoc(doc);
+  assert.equal(back.thickness, 1.3); assert.equal(back.wheels, true);
+  assert.ok(Math.abs(back.size.length - m.size.length) < 1e-3);
+  assert.equal(chassisFor(back).attachment.hideWheels, undefined);
+  const { thickness, wheels, ...old } = doc;
+  assert.deepEqual(checkMeshDoc(old), []);
+  const oldModel = fromMeshDoc(old);
+  assert.equal(oldModel.thickness, 1); assert.equal(oldModel.wheels, false);
+  assert.ok(checkMeshDoc({ ...doc, thickness: 3 }).includes('thickness'));
+  assert.ok(checkMeshDoc({ ...doc, wheels: 'yes' }).includes('wheels'));
+  // 저장본이 깨져 원본 그림으로 다시 만들어도 두께 · 바퀴는 문서 값 그대로
+  const again = await modelFromSaved({ mesh: { ...doc, parts: [] }, look: null }, { loadSource: async () => pikachu() });
+  assert.equal(again.recovered, 'regenerated');
+  assert.equal(again.model.thickness, 1.3); assert.equal(again.model.wheels, true);
+});

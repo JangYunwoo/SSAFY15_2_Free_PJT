@@ -109,3 +109,28 @@ test('two views: a broken saved doc is rebuilt from both kept drawings (front + 
   const lone = await modelFromSaved({ mesh: doc, look: null }, { loadSource: async () => frontPic() });
   assert.equal(lone.model.view, 'front', 'no side source → front alone');
 });
+
+// ---- 1025 #2: 앞 + 옆도 같은 두께 − / + (폭 · 단면 지수) · 바퀴 넣기 ----
+import { setThickness } from '../src/vehicle/drawing3d/inflate.js';
+
+test('two views: thickness widens and fills the body, rebuilt closed; wheels show and save', async () => {
+  const model = await both();
+  const base = { ...model.size }, geo = model.mesh.geometry;
+  const volume = (g) => { const P = g.attributes.position, I = g.index.array; let v = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); for (let t = 0; t < I.length; t += 3) { a.fromBufferAttribute(P, I[t]); b.fromBufferAttribute(P, I[t + 1]); c.fromBufferAttribute(P, I[t + 2]); v += a.dot(b.cross(c)) / 6; } return Math.abs(v); };
+  const v0 = volume(geo);
+  assert.equal(setThickness(model, 1.5), true);
+  assert.equal(model.mesh.geometry, geo, 'same geometry object');
+  assert.equal(boundaryEdges(geo), 0);
+  assert.ok(model.size.width > base.width && model.size.width <= TWO_MAX.width + 0.05, `width ${model.size.width} vs ${base.width}`);
+  assert.ok(volume(geo) > v0 * 1.15, 'fuller body');
+  setThickness(model, 0.3);
+  assert.ok(model.size.width < base.width && volume(geo) < v0 * 0.8, 'thin body');
+  model.wheels = true;
+  assert.equal(chassisFor(model).attachment.hideWheels, undefined);
+  const doc = JSON.parse(JSON.stringify(toMeshDoc(model)));
+  assert.deepEqual([doc.thickness, doc.wheels], [0.3, true]);
+  assert.deepEqual(checkMeshDoc(doc), []);
+  const again = fromMeshDoc(doc);
+  assert.deepEqual([again.thickness, again.wheels], [0.3, true]);
+  assert.ok(Math.abs(again.size.width - model.size.width) < 0.02);
+});

@@ -15,6 +15,7 @@ import { composeLook } from './look.js';
 import { makeTexture } from './paintTexture.js';
 import { fitBody } from './extrude.js';
 import { applyTwoViewLook, twoViewGeometry } from './twoView.js';
+import { thicknessOf, widthScale } from './thickness.js';
 
 export const FRONT_MAX = { width: 1.40, height: 1.30, depth: 1.30 };   // 앞모습 몸 (받침 없이, 띄움 0.03 + 몸 ≤ 1.36 · 폭 < 충돌 폭 1.5)
 // 통통함: 두께 = k·d_max × (min(d / (r·d_max), 1))^0.5  (d = 윤곽까지 거리, d_max = 가장 안쪽의 거리)
@@ -78,9 +79,10 @@ export function signedDistance(polys, xs, ys) {
 /**
  * 부풀린 몸 지오메트리 (그림 평면 좌표 px · py · pz). 그룹 0 = 앞 장, 1 = 뒤 장
  * parts: [{ polygon:[[u,v]] }] (crop 0~1, v 아래로) · size { width, height } (m) · split [앞, 뒤] 두께 배율
+ * thickness: 꾸미기 두께 배율 (thickness.js, 부풀림 높이에 곱함 · 상한 maxHalf 는 그대로)
  * 반환 { geometry, depth(앞뒤 합 m), front, back(m), cells }
  */
-export function inflateGeometry(parts, { width: W, height: H }, { puff = 'normal', maxHalf = FRONT_MAX.depth / 2, split = [1, 1] } = {}) {
+export function inflateGeometry(parts, { width: W, height: H }, { puff = 'normal', maxHalf = FRONT_MAX.depth / 2, split = [1, 1], thickness = 1 } = {}) {
   const P = PUFF[puff] ?? PUFF.normal;
   const polys = parts.map(({ polygon }) => polygon.map(([u, v]) => [(u - 0.5) * W, (1 - v) * H]));
   let c = 0, nx = 0, ny = 0;
@@ -95,7 +97,7 @@ export function inflateGeometry(parts, { width: W, height: H }, { puff = 'normal
   let dmax = 0;
   for (const v of sd) if (v > dmax) dmax = v;
   if (!(dmax > 0)) throw new Error('inflate-empty');
-  const R = P.r * dmax, half = Math.min(maxHalf, P.k * dmax);
+  const R = P.r * dmax, half = Math.min(maxHalf, P.k * dmax * thicknessOf(thickness));
   const hAt = (d) => Math.max(MIN_HALF, half * profileAt(d / R));
 
   const pos = [], uv = [], front = [], idxF = [], idxB = [];
@@ -215,11 +217,19 @@ export function applyInflateLook(model, look, stock) {
 }
 
 // 어느 쪽 그림인지 → 그림 크기(m) · 한쪽 두께 상한 · (그림 쪽 : 반대쪽) 두께 배율
-function viewOpts(view, parts, aspect) {
-  if (view === 'front') return { size: frontSize(aspect), maxHalf: FRONT_MAX.depth / (FRONT_SPLIT[0] + FRONT_SPLIT[1]), split: FRONT_SPLIT };
+//  두께 배율(thickness): 앞모습은 앞뒤 두께(상한도 같이 늘림) + 좌우 몸 폭(widthScale, 폭 상한 안),
+//  옆모습은 부풀림이 곧 좌우 폭 — 충돌 폭 때문에 상한(SIDE_MAX_WIDTH)은 그대로
+function viewOpts(view, parts, aspect, thickness = 1) {
+  if (view === 'front') {
+    const s = frontSize(aspect), t = thicknessOf(thickness);
+    return {
+      size: { width: Math.min(FRONT_MAX.width, s.width * widthScale(t)), height: s.height },
+      maxHalf: (FRONT_MAX.depth / (FRONT_SPLIT[0] + FRONT_SPLIT[1])) * Math.max(1, t), split: FRONT_SPLIT, thickness: t,
+    };
+  }
   // 옆모습: 1판과 같은 길이 · 높이 (짧은 몸통은 앞뒤로 늘림 → 바퀴 · 충돌이 1판과 같은 범위)
   const { length, height } = fitBody(parts, aspect);
-  return { size: { width: length, height }, maxHalf: SIDE_MAX_WIDTH / 2, split: [1, 1] };
+  return { size: { width: length, height }, maxHalf: SIDE_MAX_WIDTH / 2, split: [1, 1], thickness: thicknessOf(thickness) };
 }
 // 옆모습은 Y 축 90°: (px, py, pz) → (pz, py, −px). 윤곽 보간으로 바닥이 살짝 뜨거나 묻히니 바닥을 y=0 에 맞춤
 const orient = (geometry, view) => {
@@ -234,9 +244,9 @@ const sizeOf = (geometry) => { const s = geometry.boundingBox.getSize(new THREE.
  * 부풀린 몸 Mesh 를 만든다. 반환 { mesh, backTexture, back, size, cells }
  * 몸 좌표: 바닥 y=0 · 좌우 가운데 x=0 · 앞 +z. 바퀴 · 좌석 · 충돌은 chassis.js 가 정한다 (앞모습은 바퀴를 숨긴 몸 자체)
  */
-export function inflateBody(parts, aspect, paint, texture, { puff = 'normal', view = 'front' } = {}) {
-  const o = viewOpts(view, parts, aspect);
-  const built = inflateGeometry(parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split });
+export function inflateBody(parts, aspect, paint, texture, { puff = 'normal', view = 'front', thickness = 1 } = {}) {
+  const o = viewOpts(view, parts, aspect, thickness);
+  const built = inflateGeometry(parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split, thickness: o.thickness });
   orient(built.geometry, view);
   const back = { ...paint, labels: backLabels(paint) };
   const backTexture = makeTexture(new Uint8ClampedArray(paint.width * paint.height * 4), paint.width, paint.height);
@@ -249,11 +259,23 @@ export function inflateBody(parts, aspect, paint, texture, { puff = 'normal', vi
 /** 통통함만 바꿔 같은 Mesh 의 지오메트리를 새로 채운다 (미리보기 · 섬에서 복제한 몸통도 같은 지오메트리라 같이 바뀜) */
 export function setPuff(model, puff) {
   if (model.kind !== 'inflate' || !PUFF[puff] || model.puff === puff) return false;
+  return reshape(model, puff, model.thickness);
+}
+
+/** 두께 배율만 바꿔 같은 Mesh 를 다시 채운다 (꾸미기 모양 탭 − / +). 범위 밖은 1 */
+export function setThickness(model, thickness) {
+  const t = thicknessOf(thickness);
+  if (model.kind !== 'inflate' || thicknessOf(model.thickness) === t) return false;
+  return reshape(model, model.puff ?? 'normal', t);
+}
+
+function reshape(model, puff, thickness) {
+  const t = thicknessOf(thickness);
   let built;
-  if (model.view === 'both') built = twoViewGeometry({ parts: model.parts, aspect: model.aspect }, model.side, { puff });
+  if (model.view === 'both') built = twoViewGeometry({ parts: model.parts, aspect: model.aspect }, model.side, { puff, thickness: t });
   else {
-    const o = viewOpts(model.view, model.parts, model.aspect);
-    built = inflateGeometry(model.parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split });
+    const o = viewOpts(model.view, model.parts, model.aspect, t);
+    built = inflateGeometry(model.parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split, thickness: o.thickness });
     orient(built.geometry, model.view);
   }
   const g = model.mesh.geometry;
@@ -265,6 +287,7 @@ export function setPuff(model, puff) {
   for (const gr of built.geometry.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
   g.boundingBox = built.geometry.boundingBox; g.boundingSphere = null; g.computeBoundingSphere();
   model.puff = puff;
+  model.thickness = t;
   model.size = sizeOf(built.geometry);
   return true;
 }

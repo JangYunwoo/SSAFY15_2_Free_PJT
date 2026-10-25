@@ -139,14 +139,17 @@ export function carLayout(model) {
   };
 }
 
-/** 앞모습 몸: 받침 없이 몸이 탈것. 바퀴(보이지 않음) · 좌석 높이는 기본 카트, 좌석은 몸 뒤, 충돌 길이는 몸 따라 */
+/** 앞모습 몸: 받침 없이 몸이 탈것. 바퀴(보이지 않음) · 좌석 높이는 기본 카트, 좌석은 몸 뒤, 충돌 길이는 몸 따라
+ *  model.wheels(꾸미기 바퀴 넣기)면 바퀴 4개를 보이고 몸을 바퀴만큼 띄운다 (몸 + 띄움은 MAX_TOP 안) */
 export function frontLayout(model) {
   const K = CHASSIS.OPEN, h = model.size?.height ?? 1, depth = model.size?.length ?? 1;
   const bb = model.mesh?.geometry?.boundingBox, mid = bb ? (bb.min.z + bb.max.z) / 2 : 0;
+  const shown = model.wheels === true;
+  const ride = shown ? clamp(MAX_TOP - h, FRONT_LIFT, K.wheelRadius * 1.5) : FRONT_LIFT;
   return {
     wheels: [[-K.wheelX, K.wheelZ[0]], [K.wheelX, K.wheelZ[0]], [-K.wheelX, K.wheelZ[1]], [K.wheelX, K.wheelZ[1]]],
-    wheelRadius: K.wheelRadius, wheelbase: K.wheelZ[0] - K.wheelZ[1], hideWheels: true,
-    comZ: mid, comY: FRONT_LIFT + h * 0.45, ride: FRONT_LIFT,
+    wheelRadius: K.wheelRadius, wheelbase: K.wheelZ[0] - K.wheelZ[1], hideWheels: !shown,
+    comZ: mid, comY: ride + h * 0.45, ride,
     seat: [0, K.seat[1], -depth / 2 - 0.1], length: clamp(depth + 0.3, ...FRONT_COLLIDER), safe: true, front: true,
   };
 }

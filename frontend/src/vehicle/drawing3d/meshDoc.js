@@ -6,6 +6,7 @@
 // ============================================================
 import { applyLook, assemble, fallbackModel, generateVehicle, GENERATOR_VERSION, INFLATE_VERSION, VIEWS } from './generate.js';
 import { PUFFS } from './inflate.js';
+import { THICKNESS, thicknessOf } from './thickness.js';
 import { CAR_BODIES } from './carBody.js';
 import { validateLook } from './look.js';
 import { MAX_REGIONS } from './paintTexture.js';
@@ -62,9 +63,9 @@ function decodePaint(d) {
   return paint;
 }
 
-/** model → 저장 문서. 부풀린 몸(2판)은 version 2 + 어느 쪽 그림 · 통통함, 앞 + 옆이면 옆 그림(side)도 */
+/** model → 저장 문서. 부풀린 몸(2판)은 version 2 + 어느 쪽 그림 · 통통함 · 두께 배율 · 바퀴, 앞 + 옆이면 옆 그림(side)도 */
 export function toMeshDoc(model) {
-  const v2 = model.kind === 'inflate' ? { view: model.view, kind: 'inflate', puff: model.puff ?? 'normal', chassisClass: null }
+  const v2 = model.kind === 'inflate' ? { view: model.view, kind: 'inflate', puff: model.puff ?? 'normal', chassisClass: null, ...shapeOf(model) }
     : model.kind === 'chassis' ? { view: model.view, kind: 'chassis', puff: null, chassisClass: model.chassisClass } : null;
   return {
     version: v2 ? INFLATE_VERSION : GENERATOR_VERSION,
@@ -77,6 +78,9 @@ export function toMeshDoc(model) {
     ...(model.view === 'both' && model.side ? { side: { aspect: r4(model.side.aspect), parts: encodeParts(model.side.parts), paint: encodePaint(model.side.paint) } } : {}),
   };
 }
+
+/** 꾸미기 모양 탭 값 { thickness, wheels } — 저장된 탈것 고치기에 같이 보냄 (서버 DrawnVehicleRules.withShape) */
+export const shapeOf = (model) => ({ thickness: thicknessOf(model.thickness), wheels: model.wheels === true });
 
 /** 저장 문서 검사 (서버와 같은 한도). 오류 목록 */
 export function checkMeshDoc(d) {
@@ -100,8 +104,16 @@ function checkShape(d, at) {
   if (d.version !== GENERATOR_VERSION && d.version !== INFLATE_VERSION) e.push('version');
   if (d.version === INFLATE_VERSION) {
     if (!VIEWS.includes(d.view)) e.push('view');
-    if (d.kind === 'inflate') { if (!PUFFS.includes(d.puff)) e.push('puff'); }
-    else if (d.kind === 'chassis') { if (!CAR_BODIES.includes(d.chassisClass)) e.push('chassisClass'); }
+    if (d.kind === 'inflate') {
+      if (!PUFFS.includes(d.puff)) e.push('puff');
+      // 두께 · 바퀴: 없으면 예전 저장본 (1 · 숨김)
+      if (d.thickness != null && !(typeof d.thickness === 'number' && d.thickness >= THICKNESS.min && d.thickness <= THICKNESS.max)) e.push('thickness');
+      if (d.wheels != null && typeof d.wheels !== 'boolean') e.push('wheels');
+    } else if (d.kind === 'chassis') {
+      if (!CAR_BODIES.includes(d.chassisClass)) e.push('chassisClass');
+      if (d.thickness != null) e.push('thickness');
+      if (d.wheels != null) e.push('wheels');
+    }
     else e.push('kind');
   }
   if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push('aspect');
@@ -132,7 +144,8 @@ export function fromMeshDoc(d) {
 /** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출 그대로. 원본 그림으로 다시 만들 때는 생성기가 언제나 부풀림) */
 function buildOptions(d) {
   if (d?.version !== INFLATE_VERSION) return { kind: 'extrude', view: 'side' };
-  return d.kind === 'chassis' ? { kind: 'chassis', category: 'car', view: d.view, chassisClass: d.chassisClass } : { kind: 'inflate', view: d.view, puff: d.puff };
+  return d.kind === 'chassis' ? { kind: 'chassis', category: 'car', view: d.view, chassisClass: d.chassisClass }
+    : { kind: 'inflate', view: d.view, puff: d.puff, thickness: thicknessOf(d.thickness), wheels: d.wheels === true };
 }
 
 /**

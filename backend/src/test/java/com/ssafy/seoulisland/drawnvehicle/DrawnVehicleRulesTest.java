@@ -112,6 +112,49 @@ class DrawnVehicleRulesTest {
     }
 
     @Test
+    void 부풀린_몸은_두께와_바퀴를_허용하고_없으면_예전_저장본이다() {
+        ObjectNode m = meshV2("inflate");
+        m.put("thickness", 1.3); m.put("wheels", true);
+        assertThat(check(m).errors()).isEmpty();
+        m.put("wheels", false); m.put("thickness", 0.3);
+        assertThat(check(m).errors()).isEmpty();
+        assertThat(check(meshV2("inflate")).errors()).isEmpty();   // 둘 다 없음 = 두께 1 · 바퀴 없음
+        ObjectNode bad = meshV2("inflate");
+        bad.put("thickness", 2.5); bad.put("wheels", "yes");
+        assertThat(check(bad).errors()).contains("mesh.thickness", "mesh.wheels");
+        ObjectNode car = meshV2("chassis");
+        car.put("thickness", 1.0); car.put("wheels", true);
+        assertThat(check(car).errors()).contains("mesh.thickness", "mesh.wheels");
+        ObjectNode v1 = mesh();
+        v1.put("wheels", true);
+        assertThat(check(v1).errors()).contains("mesh.unknown:wheels");
+    }
+
+    @Test
+    void 고치기에서는_부풀린_몸의_두께와_바퀴만_바꾼다() {
+        java.util.List<String> e = new java.util.ArrayList<>();
+        ObjectNode shape = JSON.createObjectNode();
+        shape.put("thickness", 0.7); shape.put("wheels", true);
+        ObjectNode saved = meshV2("inflate");
+        ObjectNode m = DrawnVehicleRules.withShape(saved, shape, e);
+        assertThat(e).isEmpty();
+        assertThat(m.get("thickness").asDouble()).isEqualTo(0.7);
+        assertThat(m.get("wheels").asBoolean()).isTrue();
+        assertThat(m.get("parts")).isEqualTo(saved.get("parts"));
+        assertThat(saved.has("wheels")).isFalse();   // 저장본은 그대로
+        e.clear();
+        shape.put("parts", 1); shape.put("thickness", 9);
+        DrawnVehicleRules.withShape(saved, shape, e);
+        assertThat(e).contains("shape.unknown:parts", "mesh.thickness");
+        e.clear();
+        DrawnVehicleRules.withShape(meshV2("chassis"), JSON.createObjectNode(), e);
+        assertThat(e).contains("shape.kind");
+        e.clear();
+        DrawnVehicleRules.withShape(mesh(), JSON.createObjectNode(), e);
+        assertThat(e).contains("shape.kind");
+    }
+
+    @Test
     void 일판_메시에는_이판_키가_없어야_하고_모르는_버전은_거절한다() {
         ObjectNode m = mesh();
         m.put("view", "front");
