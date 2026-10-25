@@ -12,6 +12,7 @@ import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './
 import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
 import { paintChangpowon } from './changpowonGarden.js';
+import { paintLicenseYard } from './licenseYard.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
 const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
@@ -257,7 +258,8 @@ export class SeoulMap {
     this.streamFootbridges();
     if (roads) paintDowntown(this); // 강남 도심 블록 바닥 (gangnamCity.js · 도로를 깐 뒤)
     if (roads) paintIndustrial(this); // 가산디지털단지 산업단지 바닥 (gasanIndustrial.js · 도로를 깐 뒤)
-    if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon')); // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
+    if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon'));
+    if (roads) paintLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js · 창포원 정원 다음 · 도로를 깐 뒤) // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
     if (roads) this.dropStrayStreamBridges();
     if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
