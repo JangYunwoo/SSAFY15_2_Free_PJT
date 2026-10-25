@@ -1472,7 +1472,25 @@ body.dusk .phone-screen { color: #3A3150; }
 .fb-form input:focus-visible, .fb-form textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .fb-form .btn { margin: 0; }
 .fb-shot { display: flex; align-items: center; gap: 8px; }
-.fb-shot img { width: 120px; border-radius: 10px; box-shadow: var(--shadow-sm); }
+.fb-shot img { width: 120px; border-radius: 10px; box-shadow: var(--shadow-sm); display: block; }
+.fb-shot-thumb { border: none; padding: 0; background: none; cursor: pointer; }
+.fb-shot-btns { display: flex; flex-direction: column; gap: 6px; }
+.fb-shot-btns .btn { font-size: 13px; padding: 6px 12px; }
+/* 캡처 표시 창 (ShotMarkup) — HUD 밖 body 에 띄움 */
+.shot-markup { width: min(1100px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; border: none; border-radius: 20px; padding: 12px; background: #FFF7E8; color: var(--fg); display: flex; flex-direction: column; gap: 8px; }
+.shot-markup:not([open]) { display: none; }
+.shot-markup::backdrop { background: #23362dcc; }
+.shot-markup-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.shot-markup-bar > button { border: none; border-radius: 999px; padding: 6px 12px; background: #fff; box-shadow: var(--shadow-sm); font-size: 14px; cursor: pointer; color: var(--fg); white-space: nowrap; }
+.shot-markup-bar > button.on { background: linear-gradient(160deg, #FFC0A3, #F08765); color: #fff; }
+.shot-markup-bar > button:disabled { opacity: .45; cursor: default; }
+.shot-markup-colors { display: flex; gap: 6px; padding: 0 4px; }
+.shot-markup-colors button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: var(--shadow-sm); cursor: pointer; padding: 0; }
+.shot-markup-colors button.on { outline: 3px solid var(--fg); outline-offset: 1px; }
+.shot-markup-canvas { display: block; align-self: center; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 190px); border-radius: 12px; background: #000; touch-action: none; cursor: crosshair; }
+.shot-markup-hint { margin: 0; font-size: 13px; color: var(--sub); }
+.shot-markup-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.shot-markup-actions .btn { margin: 0; }
 .fb-shot-note { display: block; opacity: 0.75; line-height: 1.4; }
 .fb-ctx-toggle { border: none; background: none; text-align: left; color: var(--sub); font-size: 13px; cursor: pointer; padding: 2px 4px; }
 .fb-ctx { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; background: #fff; border-radius: 12px; padding: 8px 10px; font-size: 12px; }

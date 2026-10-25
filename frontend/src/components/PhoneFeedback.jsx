@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { CATEGORIES, STATUS_LABEL, collectContext, feedbackApi, shotBlob } from '../api/feedbackApi.js';
+import ShotMarkup from './ShotMarkup.jsx';
 
 // 🐞 폰 [버그 · 의견 보내기] (회원만, docs/designs/admin-console.md §2)
-//  종류 · 제목 · 내용 · (선택) 지금 화면 스크린샷 + 자동 첨부(빌드 · 브라우저 · 장소 · 좌표 · FPS · 최근 콘솔 오류 20줄, 가려서)
+//  종류 · 제목 · 내용 · (선택) 화면 캡처 → 동그라미 · 체크 · 화살표로 표시(ShotMarkup) + 자동 첨부(빌드 · 브라우저 · 장소 · 좌표 · FPS · 최근 콘솔 오류 20줄, 가려서)
 //  자동 첨부는 보내기 전에 펼쳐서 볼 수 있다. [내 문의] 에서 처리 상태와 답장을 본다
 
 const why = (e) => (e?.status === 401 ? '로그인하면 보낼 수 있어요' : e?.message || '보내지 못했어요');
@@ -29,7 +30,10 @@ function SendForm({ engine, onSent }) {
   const [category, setCategory] = useState('BUG');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [shot, setShot] = useState(null); // dataURL
+  const [shot, setShot] = useState(null); // 보낼 dataURL (표시 합친 것)
+  const [base, setBase] = useState(null); // 캡처 원본 — 다시 열면 표시를 이어서 고친다
+  const [marks, setMarks] = useState([]);
+  const [editing, setEditing] = useState(false);
   const [context] = useState(() => collectContext(engine));
   const [showCtx, setShowCtx] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,8 +42,9 @@ function SendForm({ engine, onSent }) {
   const capture = () => {
     const url = engine.captureScreen?.();
     if (!url) { toast('지금은 화면을 찍을 수 없어요'); return; }
-    sfx.click(); setShot(url);
+    sfx.click(); setBase(url); setMarks([]); setEditing(true);
   };
+  const clearShot = () => { setShot(null); setBase(null); setMarks([]); };
   const submit = async (e) => {
     e.preventDefault();
     if (!valid || busy) return;
@@ -66,10 +71,20 @@ function SendForm({ engine, onSent }) {
         placeholder={category === 'BUG' ? '무엇을 하다가 어떻게 됐는지 알려 주세요' : '자유롭게 써 주세요'} aria-label="내용" />
       <div className="fb-shot">
         {shot ? <>
-          <img src={shot} alt="보낼 스크린샷" />
-          <button type="button" className="btn" onClick={() => setShot(null)}>빼기</button>
-        </> : <button type="button" className="btn" onClick={capture}>📷 지금 화면 붙이기</button>}
+          <button type="button" className="fb-shot-thumb" title="눌러서 표시 고치기" onClick={() => setEditing(true)}>
+            <img src={shot} alt="보낼 스크린샷 (눌러서 표시 고치기)" />
+          </button>
+          <span className="fb-shot-btns">
+            <button type="button" className="btn" onClick={() => setEditing(true)}>✏️ 표시 고치기</button>
+            <button type="button" className="btn" onClick={clearShot}>빼기</button>
+          </span>
+        </> : <button type="button" className="btn" onClick={capture}>📷 화면 캡처</button>}
       </div>
+      {editing && base && (
+        <ShotMarkup base={base} marks={marks}
+          onDone={(url, m) => { setShot(url); setMarks(m); setEditing(false); }}
+          onCancel={() => { setEditing(false); if (!shot) setBase(null); }} />
+      )}
       {shot && <small className="fb-shot-note">다른 사람 닉네임 · 채팅이 찍혔을 수 있어요. 운영진만 보고, GitLab 에는 올리지 않아요.</small>}
       <button type="button" className="fb-ctx-toggle" aria-expanded={showCtx} onClick={() => setShowCtx((v) => !v)}>
         {showCtx ? '▾' : '▸'} 같이 보내는 정보 (빌드 · 브라우저 · 장소 · 좌표 · FPS · 오류 {context.errors.length}줄)
