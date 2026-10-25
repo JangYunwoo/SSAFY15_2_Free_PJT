@@ -8,7 +8,7 @@ import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
 // 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 조용(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
 // 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 회색 `AI 대사` (캐릭터 밖 고지, 문구 초안)
-// 14-3: 이름표 끝 작은 🎨 = 내 화면에서만 주민 꾸미기 (버튼 줄 4칸은 그대로) · 별명이면 이름표에 작은 (원래 이름)
+// 14-3: 이름표 끝 작은 "편집" 칩 = 내 화면에서만 주민 꾸미기 (버튼 줄 4칸은 그대로) · 별명이면 이름표에 작은 (원래 이름)
 export default function Dialog({ engine, dialog }) {
   return (
     <div id="dialog">
@@ -20,7 +20,7 @@ export default function Dialog({ engine, dialog }) {
         {dialog.ai && <i className="ai-tag" title={AI_NOTICE}>AI 대사</i>}
         {dialog.look && (
           <button type="button" className="npc-look-btn" title="꾸미기 — 내 화면에서만 몸 · 별명 바꾸기" aria-label="주민 꾸미기"
-            onMouseDown={(e) => e.preventDefault()} onClick={() => engine.openNpcLook(dialog.look)}>🎨</button>
+            onMouseDown={(e) => e.preventDefault()} onClick={() => engine.openNpcLook(dialog.look)}>편집</button>
         )}
       </span>
       <button type="button" id="dialogText" onClick={() => engine.interact()}>{dialog.text}</button>
