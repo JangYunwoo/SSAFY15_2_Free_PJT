@@ -101,7 +101,6 @@ function SendForm({ engine, onSent }) {
         </dl>
       )}
       <button type="submit" className="btn green" disabled={!valid || busy}>{busy ? '보내는 중…' : '보내기'}</button>
-      <p className="phone-hint">한 시간에 5건까지 보낼 수 있어요</p>
     </form>
   );
 }

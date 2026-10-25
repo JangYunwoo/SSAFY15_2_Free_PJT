@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 게임 안 [🐞 버그 · 의견 보내기] (docs/designs/admin-console.md §2).
  *
  * <ul>
- *   <li>회원만 (세션 필요). 시간당 {@value #PER_HOUR}건 — DB 의 최근 1시간 건수로 센다 (재시작해도 유지)</li>
+ *   <li>회원만 (세션 필요). 보내는 건수 제한은 없다 (1025 TODO 11번). 스크린샷만 저장소 보호로 시간당 {@value #SHOTS_PER_HOUR}장</li>
  *   <li>스크린샷: PNG/JPEG · 2MB 이하. 업로드 URL 을 받고 {@value #ATTACH_MINUTES}분 안에 티켓에 붙여야 한다 (안 붙은 파일은 정리 배치가 지움)</li>
  *   <li>자동 첨부 정보는 {@link FeedbackContext} 로 다시 거른다</li>
  * </ul>
@@ -29,8 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class FeedbackService {
 
-    static final int PER_HOUR = 5;
-    static final int SHOTS_PER_HOUR = 10;
+    static final int SHOTS_PER_HOUR = 60;
     static final long ATTACH_MINUTES = 10;
     static final long SHOT_MAX_BYTES = 2 * 1024 * 1024;
     static final int TITLE_MAX = 80;
@@ -97,13 +96,8 @@ public class FeedbackService {
         if (title.isEmpty() || title.length() > TITLE_MAX || body.isEmpty() || body.length() > BODY_MAX) {
             throw new ApiProblem(400, "INVALID_REQUEST", "제목은 1~" + TITLE_MAX + "자, 내용은 1~" + BODY_MAX + "자로 써 주세요.");
         }
-        // 같은 사람의 동시 요청을 줄 세워 한도를 정확히 센다
+        // 같은 사람의 동시 요청을 줄 세운다 (같은 스크린샷을 두 티켓에 붙이지 않게)
         lockPlayer(player);
-        long recent = db.sql("SELECT count(*) FROM feedback_tickets WHERE player_id = ? AND created_at > now() - interval '1 hour'")
-                .param(player).query(Long.class).single();
-        if (recent >= PER_HOUR) {
-            throw new ApiProblem(429, "FEEDBACK_RATE_LIMITED", "한 시간에 " + PER_HOUR + "건까지 보낼 수 있어요. 잠시 뒤에 다시 보내 주세요.");
-        }
         UUID shot = in.screenshotId() == null ? null : attachable(player, in.screenshotId());
         UUID id = UUID.randomUUID();
         db.sql("""
@@ -179,11 +173,8 @@ public class FeedbackService {
                         return 0;
                     }).list();
         }
-        long recent = db.sql("SELECT count(*) FROM feedback_tickets WHERE player_id = ? AND created_at > now() - interval '1 hour'")
-                .param(player).query(Long.class).single();
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("items", items);
-        r.put("remainingThisHour", Math.max(0, PER_HOUR - recent));
         return r;
     }
 

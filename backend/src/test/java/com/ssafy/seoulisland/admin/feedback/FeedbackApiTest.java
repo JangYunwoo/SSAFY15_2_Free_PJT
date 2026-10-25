@@ -74,21 +74,15 @@ class FeedbackApiTest {
     }
 
     @Test
-    @DisplayName("한 시간에 5건까지, 6번째는 429 (DB 로 센다)")
-    void 시간당_5건() {
+    @DisplayName("보내는 건수 제한 없음: 한 시간에 8건도 다 받는다")
+    void 건수_제한_없음() {
         Who m = fx().member();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 8; i++) {
             ticketId(submit(m, bug("버그 " + i)));
         }
-        Res sixth = submit(m, bug("여섯 번째"));
-        assertThat(sixth.status()).isEqualTo(429);
-        assertThat(sixth.code()).isEqualTo("FEEDBACK_RATE_LIMITED");
         Res mine = api().send("GET", "/api/v1/me/feedback", null, m.cookie());
-        assertThat(mine.list("items")).hasSize(5);
-        assertThat(((Number) mine.body().get("remainingThisHour")).intValue()).isZero();
-        // 한 시간이 지나면 다시 된다
-        jdbc.update("UPDATE feedback_tickets SET created_at = now() - interval '61 minutes' WHERE player_id = ?", m.playerId());
-        ticketId(submit(m, bug("한 시간 뒤")));
+        assertThat(mine.list("items")).hasSize(8);
+        assertThat(mine.body()).doesNotContainKey("remainingThisHour");
     }
 
     @Test

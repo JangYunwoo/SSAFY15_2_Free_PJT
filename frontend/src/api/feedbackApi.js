@@ -1,7 +1,7 @@
 // ============================================================
 //  🐞 버그 · 의견 보내기 API (회원만) — backend admin/feedback/FeedbackController
 //  스크린샷: presign → 스토리지에 바로 PUT → 10분 안에 티켓에 붙임 (안 붙으면 서버가 지움)
-//  한 시간에 5건까지 (넘으면 429 FEEDBACK_RATE_LIMITED)
+//  보내는 건수 제한 없음. 스크린샷만 시간당 60장 (넘으면 429 FEEDBACK_RATE_LIMITED)
 // ============================================================
 import { call } from './v1.js';
 import { recentErrors } from '../lib/consoleRing.js';
@@ -57,6 +57,6 @@ export const feedbackApi = {
     const screenshotId = shot ? await uploadShot(shot) : null;
     return call('POST', '/feedback', { ...body, screenshotId }, null, 15000);
   },
-  // GET /me/feedback → { items: [{ id, category, title, body, status, createdAt, replies: [{ body, at }] }], remainingThisHour }
+  // GET /me/feedback → { items: [{ id, category, title, body, status, createdAt, replies: [{ body, at }] }] }
   mine: () => call('GET', '/me/feedback'),
 };
