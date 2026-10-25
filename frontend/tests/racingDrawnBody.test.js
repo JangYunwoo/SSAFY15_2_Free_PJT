@@ -39,3 +39,14 @@ for (const carId of ['kart-red', 'sedan-red', 'sports-red', 'f1-ferrari']) {
     assert.ok(r.avatarBottom < r.seatY, 'the rest is inside the body');
   });
 }
+
+for (const carId of ['kart-red', 'sedan-red', 'sports-red', 'f1-ferrari']) {
+  test(`${carId}: headOnly 면 머리 외 메시 숨김`, async () => {
+    const model = await generateVehicle(frontBlob(), { view: 'front' });
+    const r = R.seatedVisibility(carId, () => mountBody(model));
+    assert.equal(r.headOnly, true);
+    for (const name of ['head', 'hair', 'hat']) assert.equal(r.seated[name], true, `${name} shown`);
+    for (const name of ['body', 'arm-1', 'arm1', 'hand-1', 'hand1', 'leg-1', 'leg1']) assert.equal(r.seated[name], false, `${name} hidden`);
+    assert.ok(Object.values(r.reseated).every(Boolean), 'everything shown again off the drawn seat');
+  });
+}

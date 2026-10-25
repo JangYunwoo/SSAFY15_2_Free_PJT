@@ -773,6 +773,7 @@ export async function seatedAvatar(look: unknown, height: number): Promise<THREE
     // 앉은 자세의 맨 아래(엉덩이 · 다리)가 자리 높이에 오게
     const seat = new THREE.Group();
     seat.add(a.root);
+    seat.userData.head = J.head; // 그린 몸통(headOnly)이면 seatDriver 가 이 머리만 남김
     a.root.updateMatrixWorld(true);
     a.root.position.y = -new THREE.Box3().setFromObject(a.root).min.y;
     return seat;
