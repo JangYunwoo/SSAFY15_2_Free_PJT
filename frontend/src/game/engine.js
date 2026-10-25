@@ -97,6 +97,7 @@ import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpe
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels } from './minimapLabels.js';
+import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
 import { PeopleToasts } from './peopleToasts.js';
 
@@ -2097,7 +2098,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
     cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
-  const currentMapPlaces=()=>mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes);
+  const mapNpcDots = () => npcMapDots(llmNpcs, npcNick); // 지도의 주민 (걸어 다니니 부를 때마다 지금 자리)
+  const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots())];
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
   const MM_HI = 8;
@@ -2280,6 +2282,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (big) {
       for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2 });
     }
+    const npcDots = mapNpcDots();
+    if (mmv.target?.npc) { // 고른 주민이 걸어가면 빨간 표시도 따라감
+      const d = npcDots.find((n) => n.code === mmv.target.npc);
+      if (d) { mmv.target.x = d.x; mmv.target.z = d.z; }
+    }
     const mapTarget = mmv.target || navigation?.place;
     if (mapTarget) {
       const x = sx(mapTarget.x), y = sy(mapTarget.z);
@@ -2303,6 +2310,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = '#B57EDC'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (big ? 4.5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
       if (showNames) label(o.name, x, y - 8 * labelUnit, '#6E4A99');
+    }
+    // 섬 주민(NPC): 초록 사람 모양 (다른 플레이어 보라 점과 구별) · 이름은 큰 지도에서만
+    for (const d of npcDots) {
+      const x = sx(d.x), y = sy(d.z), r = (big ? 3 : 2.3) * dpr;
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      mctx.fillStyle = '#2E9E5B'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
+      mctx.beginPath(); mctx.arc(x, y - r * 0.9, r, 0, 7); mctx.fill(); mctx.stroke(); // 머리
+      mctx.beginPath(); mctx.ellipse(x, y + r * 1.3, r * 1.25, r * 1.1, 0, Math.PI, 0); mctx.closePath(); mctx.fill(); mctx.stroke(); // 어깨
+      if (big && mmv.target?.npc !== d.code) label(d.label, x, y - r * 2.4 - 4 * labelUnit, '#1F6E3F', { priority: 1 });
     }
     // 지도에서 보기: 콕 찍은 핀 + 이름 (살짝 콩콩)
     if (mapFocus) {
@@ -2859,6 +2875,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (result.ok) { ui.set({ questLog: null, npcBook: null, bag: null }); toast(`${name}까지 ${automatic ? '자동이동' : '길 안내'}를 시작해요`); }
     },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
+    // 주민 수첩 [지도에서 보기]: 큰 지도를 열고 그 주민에 초점 (걸어가면 표시가 따라감)
+    showNpcOnMap(code) {
+      ui.set({ questLog: null, npcBook: null, bag: null });
+      const d = mapNpcDots().find((n) => n.code === code);
+      if (!d) { toast('그 주민은 섬에서 아직 안 보여요'); return; }
+      if (mode !== 'world') { toast(`밖으로 나가면 지도에서 ${d.label} 자리를 볼 수 있어요`); return; }
+      if (!ui.get().mapBig) toggleMap();
+      api.focusMapPlace(npcPlaceId(code));
+    },
     showOnMap(x, z, label) {
       ui.set({ questLog: null, npcBook: null, bag: null });
       if (mode !== 'world') { toast(`밖으로 나가면 지도에서 ${label} 자리를 볼 수 있어요`); return; }
