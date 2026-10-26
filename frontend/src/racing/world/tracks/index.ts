@@ -1,3 +1,4 @@
+import VALIDATED from '../../../../../shared/racing-tracks/validated.json';
 import MAPS from '../../../../../shared/racing-tracks/maps.json';
 import type { TierId } from '../../tiers';
 import type { OsmData } from '../OsmScenery';
@@ -95,8 +96,13 @@ export const SEOUL_TRACKS: TrackEntry[] = (MAPS as RacingMaps).seoul.map((c) => 
 }));
 
 /** 티어별 실제 맵 (설계 3장): 실버 · 골드 = 서울 코스, 플래티넘 = 짧은 F1 서킷 8, 다이아 = F1 서킷 전부. */
+/**
+ * 그 티어(클래스) 실제 맵: maps.json 목록 중 노출 검증(shared/racing-tracks/validated.json — 화면 없이 그 클래스 차가
+ * 불러오기 · 출발 · 체크포인트 · 랩 완주)을 통과한 맵만. 서버(RacingLeagueData)도 같은 표로 기록 맵을 정한다.
+ */
 export function tierTracks(tier: TierId): TrackEntry[] {
-  const ids = (MAPS as RacingMaps).tiers[tier] ?? [];
+  const ok = new Set((VALIDATED as { tiers: Record<string, string[]> }).tiers[tier] ?? []);
+  const ids = ((MAPS as RacingMaps).tiers[tier] ?? []).filter((id) => ok.has(id));
   return ids.map((id) => SEOUL_TRACKS.find((t) => t.id === id) ?? TRACKS.find((t) => t.id === id)).filter((t): t is TrackEntry => !!t);
 }
 

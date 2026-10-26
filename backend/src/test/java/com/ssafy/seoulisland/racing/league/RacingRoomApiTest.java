@@ -125,6 +125,9 @@ class RacingRoomApiTest {
 
         // 다른 티어 차 · 스탯 합계 오류 · 다른 티어 사람은 못 들어옴
         assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", code, "carId", "f1-ferrari", "carKey", "default", "stats", BALANCED), ws.get(1)).status()).isEqualTo(400);
+        // 다른 클래스 주행 보조(실버 방에 F1 무보조) → 400
+        assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", code, "carId", "kart-red", "carKey", "default", "stats", BALANCED,
+                "assistProfile", "F1_RAW"), ws.get(1)).status()).isEqualTo(400);
         assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", code, "carId", "kart-red", "carKey", "default",
                 "stats", Map.of("topSpeed", 60, "acceleration", 60, "cornering", 40, "braking", 40, "control", 40)), ws.get(1)).status()).isEqualTo(400);
         Res wrongTier = send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), gold);

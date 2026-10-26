@@ -130,7 +130,15 @@ class ArtifactPreviewTest {
         assertThat(detail.body().toString()).doesNotContain("storageKey");
         // 경로 접두어가 그대로 보이면 키가 샌 것이다. signed URL 안의 경로는 예외 —
         // 그 쪽은 서명이 있어야만 쓸 수 있고 수명도 짧다.
-        assertThat(detail.body().get("inputs").toString()).doesNotContain("uploads/");
+        // 입력 그림 미리보기(previewUrl)도 signed URL 이라 같은 예외다. 그 밖의 입력 필드에는 경로가 없어야 한다
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> inputs = (List<Map<String, Object>>) detail.body().get("inputs");
+        for (Map<String, Object> in : inputs) {
+            Map<String, Object> rest = new java.util.LinkedHashMap<>(in);
+            Object preview = rest.remove("previewUrl");
+            assertThat(rest.toString()).doesNotContain("uploads/");
+            assertThat(String.valueOf(preview)).contains("X-Amz-Signature").contains("X-Amz-Expires");
+        }
     }
 
     @Test

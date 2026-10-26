@@ -10,6 +10,8 @@ export interface RoomPlayer {
   slot: number;
   carId: string | null;
   carKey: string;
+  /** 그 사람 디자인 색 · 무늬 (서버 검사, 없으면 기본 색). */
+  livery?: { color: number; accent?: number; pattern?: { kind: string; color: number; scale?: number } | null } | null;
   stats: Record<string, number> | null;
   ready: boolean;
   loaded: boolean;
@@ -135,6 +137,11 @@ export class RoomClient {
 
   ready(on: boolean): void {
     this.send({ t: 'ready', ready: on });
+  }
+
+  /** 방장: 대기 중에 맵 바꾸기 (서버가 검사 · 다른 사람 준비가 풀림). */
+  setMap(mapId: string): void {
+    this.send({ t: 'map', mapId });
   }
 
   start(): void {
