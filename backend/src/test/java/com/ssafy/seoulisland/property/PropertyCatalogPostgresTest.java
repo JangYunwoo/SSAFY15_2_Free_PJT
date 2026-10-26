@@ -42,13 +42,13 @@ class PropertyCatalogPostgresTest {
         assertThat(rows).hasSize(6);
         assertThat(rows.stream().map(r->r.get(1)).distinct()).hasSize(6);
         assertThat(rows.stream().map(r->r.get(2)).distinct()).hasSize(6);
-        assertThat(rows.stream().map(r->r.get(3)).distinct()).hasSize(6);
+        assertThat(rows.stream().map(r->r.get(3)).distinct()).as("V20261026012038: 보유 수익 없음").containsExactly(0L);
         UUID a=account(),b=account();
         UUID p1=buy(a,"JONGNO-301"),p2=buy(b,"JONGNO-302");
         assertThat(p1).isNotEqualTo(p2);
         assertThat(db.sql("SELECT count(DISTINCT si.id) FROM space_instances si WHERE si.property_asset_id IN (?,?)").params(p1,p2).query(Long.class).single()).isEqualTo(2);
-        assertThat(economy.parcel(a,parcel("JONGNO-301"))).containsEntry("buildingCode","JONGNO-SKY").containsEntry("unitLabel","301호").containsEntry("netIncomePerMinute",28L);
-        assertThat(economy.mine(a).get("items").toString()).contains("unitLabel=301호","netIncomePerMinute=28");
+        assertThat(economy.parcel(a,parcel("JONGNO-301"))).containsEntry("buildingCode","JONGNO-SKY").containsEntry("unitLabel","301호").containsEntry("netIncomePerMinute",0L);
+        assertThat(economy.mine(a).get("items").toString()).contains("unitLabel=301호","netIncomePerMinute=0");
     }
     @Test void shopsCannotBeListedInspectedPurchasedOrBuilt() {
         UUID a=account(),id=parcel("SEONGSU-SHOP");
@@ -96,7 +96,7 @@ class PropertyCatalogPostgresTest {
         // 이미 산 주민의 흐름을 보려고 이 테스트 동안만 다시 연다
         db.sql("UPDATE property_parcels SET sale_status='AVAILABLE' WHERE parcel_code='FARMISLAND'").update();
         try {
-        assertThat(economy.parcel(a,parcel("FARMISLAND"))).containsEntry("areaM2",280).containsEntry("developmentStage","BUILT").containsEntry("netIncomePerMinute",48L);
+        assertThat(economy.parcel(a,parcel("FARMISLAND"))).containsEntry("areaM2",280).containsEntry("developmentStage","BUILT").containsEntry("netIncomePerMinute",0L);
         UUID id=buy(a,"FARMISLAND");
         assertThatThrownBy(()->buy(other,"FARMISLAND")).isInstanceOf(ApiProblem.class);
         UUID space=db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(id).query(UUID.class).single();
@@ -104,18 +104,48 @@ class PropertyCatalogPostgresTest {
         assertThatThrownBy(()->properties.enter(a,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).isInstanceOf(ApiProblem.class);
         assertThatThrownBy(()->development.build(a,id,"COTTAGE","farm-build")).isInstanceOf(ApiProblem.class);
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(id).update();
-        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(96);
-        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(96);
+        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).as("보유 수익 없음").isZero();
+        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isZero();
         var sold=economy.sell(a,id,"farm-sale");
         assertThat(sold.body().get("payout").asLong()).isEqualTo(10200);
         assertThat(economy.sell(a,id,"farm-sale").body().get("coinBalance").asLong()).isEqualTo(sold.body().get("coinBalance").asLong());
-        assertThat(buy(other,"FARMISLAND")).isNotEqualTo(id);
+        UUID again=buy(other,"FARMISLAND");
+        assertThat(again).isNotEqualTo(id);
+        economy.sell(other,again,"farm-sale-again"); // 다른 테스트(FarmIslandOwnershipPostgresTest)가 같은 섬을 살 수 있게 비워 둠
         } finally { db.sql("UPDATE property_parcels SET sale_status='DISABLED' WHERE parcel_code='FARMISLAND'").update(); }
     }
-    @Test void listingRatesDriveActualMinuteClaims() {
+    // V20261026012038: 부동산은 사고팔기만 — 오래 가지고 있어도 받을 수익 0 · 원장에 수익 기록 없음 · 모든 등급 · 필지 수익 0
+    @Test void holdingAPropertyNeverEarnsIncome() {
         UUID a=account(),id=buy(a,"BUKCHON-HOME");
-        db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(id).update();
-        assertThat(economy.claim(a,id,"minute-claim").body().get("claimedIncome").asLong()).isEqualTo(20);
+        db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 hours' WHERE owned_asset_id=?").param(id).update();
+        assertThat(economy.claim(a,id,"minute-claim").body().get("claimedIncome").asLong()).isZero();
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_id=? AND reason_type='PROPERTY_INCOME'").param(id).query(Long.class).single()).isZero();
+        assertThat(db.sql("SELECT count(*) FROM property_class_configs WHERE income_per_minute<>0 OR maintenance_per_minute<>0").query(Long.class).single()).isZero();
+        assertThat(db.sql("SELECT count(*) FROM property_parcels WHERE COALESCE(income_per_minute,0)<>0 OR COALESCE(maintenance_per_minute,0)<>0 OR description LIKE '%순수익%' OR description LIKE '%주거 수익%'").query(Long.class).single()).isZero();
+    }
+    // 보유 수익을 없애는 마이그레이션: 그때까지 쌓인 수익(ACTIVE · 완전한 분 · 최대 24분)은 한 번 정산하고, 다시 돌려도 더 주지 않음
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"ACTIVE,2400,600", "ACTIVE,121,50", "ACTIVE,59,0", "SUSPENDED,2400,0"})
+    void noHoldingIncomeMigrationPaysWhatWasEarnedOnce(String lifecycle,int elapsed,long earned) throws Exception {
+        UUID a=account(),p=db.sql("SELECT id FROM players WHERE account_id=?").param(a).query(UUID.class).single(),asset=UUID.randomUUID();
+        db.sql("UPDATE property_parcels SET income_per_minute=40,maintenance_per_minute=15 WHERE parcel_code='HANNAM-HOME'").update();
+        db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'PROPERTY',?,?)").params(asset,p,lifecycle).update();
+        db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES(?,?,'STUDIO',3000,now()-make_interval(secs=>?))").params(asset,parcel("HANNAM-HOME"),elapsed).update();
+        String migration;
+        try(var resource=getClass().getResourceAsStream("/db/migration/V20261026012038__property_no_holding_income.sql")) {
+            migration=new String(resource.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        }
+        try {
+            db.sql(migration).update();
+            assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single()).isEqualTo(100000+earned);
+            assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_id=? AND reason_type='PROPERTY_INCOME'").param(asset).query(Long.class).single()).isEqualTo(earned>0?1:0);
+            assertThat(db.sql("SELECT income_per_minute FROM property_parcels WHERE parcel_code='HANNAM-HOME'").query(Long.class).single()).isZero();
+            db.sql(migration).update();
+            assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single()).as("다시 돌려도 한 번만").isEqualTo(100000+earned);
+        } finally {
+            db.sql("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?").param(asset).update();
+            db.sql("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=?").param(asset).update();
+        }
     }
     @Test void officetelUnitsHaveSeparateOwnersInteriorsRatesAndSale() {
         UUID a=account(),b=account();
@@ -125,13 +155,13 @@ class PropertyCatalogPostgresTest {
         UUID two=buy(b,"GANGNAM-OFFICE-602");
         assertThat(one).isNotEqualTo(two);
         assertThat(db.sql("SELECT count(DISTINCT id) FROM space_instances WHERE property_asset_id IN (?,?)").params(one,two).query(Long.class).single()).isEqualTo(2);
-        assertThat(economy.parcel(a,parcel("GANGNAM-OFFICE-601"))).containsEntry("propertyClass","OFFICETEL").containsEntry("unitLabel","601호").containsEntry("buildingCode","GANGNAM-LEAF").containsEntry("price",5200L).containsEntry("netIncomePerMinute",17L);
-        assertThat(economy.parcel(b,parcel("GANGNAM-OFFICE-602"))).containsEntry("price",6800L).containsEntry("netIncomePerMinute",24L);
+        assertThat(economy.parcel(a,parcel("GANGNAM-OFFICE-601"))).containsEntry("propertyClass","OFFICETEL").containsEntry("unitLabel","601호").containsEntry("buildingCode","GANGNAM-LEAF").containsEntry("price",5200L).containsEntry("netIncomePerMinute",0L);
+        assertThat(economy.parcel(b,parcel("GANGNAM-OFFICE-602"))).containsEntry("price",6800L).containsEntry("netIncomePerMinute",0L);
         UUID space=UUID.fromString(first.body().get("spaceId").asText());
         assertThat(properties.enter(a,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).containsEntry("spaceId",space);
         assertThatThrownBy(()->properties.enter(b,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).isInstanceOf(ApiProblem.class);
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(one).update();
-        assertThat(economy.claim(a,one,"office-income").body().get("claimedIncome").asLong()).isEqualTo(34);
+        assertThat(economy.claim(a,one,"office-income").body().get("claimedIncome").asLong()).isZero();
         assertThat(economy.mine(a).get("items").toString()).contains("propertyClass=OFFICETEL","unitLabel=601호");
         assertThat(economy.sell(a,one,"office-sale").body().get("payout").asLong()).isEqualTo(4420);
     }
