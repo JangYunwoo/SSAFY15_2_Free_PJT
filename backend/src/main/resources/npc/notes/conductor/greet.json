@@ -11,7 +11,13 @@
     {"text": "처음 뵙네요. 예술의전당 지휘자 양이에요.", "emotion": "neutral", "when": {"bond": ["new"]}},
     {"text": "{name} 님, 또 오셨네요. 반가워요.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 님 오셨군요. 오늘은 들려드릴 이야기가 하나 있어요음매.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "어서 오세요. 지난번에 하신 이야기, 그 뒤로 어떻게 됐는지 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "어서 오세요. 지난번에 하신 이야기, 그 뒤로 어떻게 됐는지 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 축하 곡 한 소절 띄워 보내요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "어서 오세요, 시험은 어땠어요? 내내 궁금했어요.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "어서 오세요. 면접은 어떻게 됐어요?", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아졌나요? 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 마쳤어요? 새 집 소리는 어때요음매?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "어서 오세요. 지난번 좋은 소식, 아직도 귓가에 남아 있어요.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "conductor.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이에요. 긴 쉼표였네요.", "emotion": "happy"},

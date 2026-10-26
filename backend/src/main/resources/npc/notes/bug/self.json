@@ -1,26 +1,26 @@
 [
-  {"id": "bug.name.1", "topic": "name", "replies": [
+  {"id": "bug.name.1", "reveals": ["bug.name"], "topic": "name", "replies": [
     {"text": "솜이야. 노들섬 텃밭 돌보는 양이음매.", "emotion": "neutral"},
     {"text": "솜이… 털이 꼭 솜 같다고 엄마가 지어 줬어.", "emotion": "happy"}
   ]},
-  {"id": "bug.age.1", "topic": "age", "replies": [
+  {"id": "bug.age.1", "reveals": ["bug.age"], "topic": "age", "replies": [
     {"text": "스무 살. 노들섬에 온 지는 네 해째야.", "emotion": "neutral"},
     {"text": "스물… 근데 마음은 가끔 아홉 살 같아음매.", "emotion": "happy"}
   ]},
-  {"id": "bug.home.1", "topic": "home", "replies": [
+  {"id": "bug.home.1", "reveals": ["bug.home"], "topic": "home", "replies": [
     {"text": "텃밭 옆 창고 다락. 비 오면 지붕 소리가 꼭 자장가 같아.", "emotion": "happy"},
     {"text": "노들섬이야. 강 한가운데라 밤엔 물소리만 들려.", "emotion": "neutral"}
   ]},
-  {"id": "bug.family.1", "topic": "family", "replies": [
+  {"id": "bug.family.1", "reveals": ["bug.family"], "topic": "family", "replies": [
     {"text": "엄마 아빠는 남쪽 언덕 양 마을에서 양털 공방 해.", "emotion": "neutral"},
     {"text": "가족은 멀리 있어. 대신 텃밭 벌레들이 식구 같아음매.", "emotion": "happy"},
     {"text": "예술의전당 마에스트로 양 아저씨가 먼 친척이야. 가끔 걱정해 줘.", "emotion": "neutral"}
   ]},
-  {"id": "bug.job.1", "topic": "job", "replies": [
+  {"id": "bug.job.1", "reveals": ["bug.job"], "topic": "job", "replies": [
     {"text": "노들섬 텃밭 돌봐. 물 주고, 잡초 뽑고, 벌레들 안부 묻고.", "emotion": "neutral"},
     {"text": "채소 키워서 어린이대공원 누리한테 보내. 동물들 밥이 돼음매.", "emotion": "happy"}
   ]},
-  {"id": "bug.like.1", "topic": "like", "replies": [
+  {"id": "bug.like.1", "reveals": ["bug.like"], "topic": "like", "replies": [
     {"text": "이슬, 구름, 노을. 그리고 느릿느릿 가는 달팽이.", "emotion": "happy"},
     {"text": "조용한 거. 잎사귀 스치는 소리는 꼭 누가 속삭이는 것 같아음매.", "emotion": "happy"}
   ]},
@@ -28,11 +28,11 @@
     {"text": "큰 소리… 귀가 쫑긋 서서 아무 생각도 안 나.", "emotion": "scared"},
     {"text": "벌레를 그냥 때리는 거. 다 이름이 있는데.", "emotion": "sad"}
   ]},
-  {"id": "bug.fear.1", "topic": "fear", "replies": [
+  {"id": "bug.fear.1", "reveals": ["bug.fear"], "topic": "fear", "replies": [
     {"text": "천둥. 하늘이 꼭 화난 북 같아서 다락에 숨어.", "emotion": "scared"},
     {"text": "사람 많은 데… 북적이면 숨이 작아져음매.", "emotion": "scared"}
   ]},
-  {"id": "bug.dream.1", "topic": "dream", "replies": [
+  {"id": "bug.dream.1", "reveals": ["bug.dream"], "topic": "dream", "replies": [
     {"text": "텃밭 벌레들 이야기로 그림책 만드는 거. 점순이가 주인공이야.", "emotion": "happy"},
     {"text": "만약에 그림책이 나오면… 아이들이 벌레를 덜 무서워할지도 몰라음매.", "emotion": "happy"}
   ]},
@@ -40,11 +40,11 @@
     {"text": "그림책이 맨날 반쯤에서 멈춰. 끝까지 그릴 수 있을까.", "emotion": "sad"},
     {"text": "다친 무당벌레가 있으면 하루 종일 마음이 가라앉아음매.", "emotion": "sad"}
   ]},
-  {"id": "bug.origin.1", "topic": "origin", "replies": [
+  {"id": "bug.origin.1", "reveals": ["bug.origin"], "topic": "origin", "replies": [
     {"text": "섬 남쪽 언덕 양 마을. 거긴 바람에 풀이 파도처럼 누워.", "emotion": "happy"},
     {"text": "양털 공방 집 딸이야. 열여섯에 조용한 데 찾아서 여기 왔어.", "emotion": "neutral"}
   ]},
-  {"id": "bug.friend.1", "topic": "friend", "replies": [
+  {"id": "bug.friend.1", "reveals": ["bug.with.feed", "bug.with.fashion"], "topic": "friend", "replies": [
     {"text": "찰칵이 가끔 사진 찍으러 와. 둘이 말없이 있어도 편해.", "emotion": "happy"},
     {"text": "누리한테 채소 보내. 그리고, 점순이, 꿈틀이, 느림보음매.", "emotion": "happy"}
   ]},

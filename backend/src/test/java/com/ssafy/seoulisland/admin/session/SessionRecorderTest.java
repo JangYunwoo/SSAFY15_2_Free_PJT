@@ -51,6 +51,7 @@ class SessionRecorderTest {
     void close() throws Exception {
         for (WebSocketSession s : sockets) {
             if (s.isOpen()) {
+                s.sendMessage(new TextMessage("{\"t\":\"bye\"}")); // 직접 나감: 퇴장 유예 없이
                 s.close();
             }
         }
@@ -128,6 +129,8 @@ class SessionRecorderTest {
         flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ?", me.playerId(), 1);
         open(me.cookie(), Map.of("t", "hello", "look", Map.of(), "pl", "world"));
         flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ? AND end_reason = 'KICK'", me.playerId(), 1);
+        // 예전 창의 KICK 이 먼저 기록될 수 있다. 새 창 세션이 쌓일 때까지 기다린다 (느린 CI 에서 0 으로 실패)
+        flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ? AND ended_at IS NULL", me.playerId(), 1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM play_sessions WHERE player_id = ? AND ended_at IS NULL",
                 Long.class, me.playerId())).isEqualTo(1);
     }

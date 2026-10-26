@@ -29,7 +29,8 @@
   {"id": "karaoke.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "으음, 지금 자는 시간이야. 해 지면 다시 와냥.", "emotion": "sad"},
     {"text": "밤새 노래해서 졸려 죽겠어. 이따 저녁에 가자.", "emotion": "sad"},
-    {"text": "{name}, 미안한데 지금은 눈이 안 떠져… 저녁에 꼭 가자.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안한데 지금은 눈이 안 떠져… 저녁에 꼭 가자.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "으음, 지금 자는 시간이야. {until}쯤 일어나면 놀자냥.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "karaoke.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가? 싫어, 털 젖는 거 진짜 질색이야.", "emotion": "angry"},
@@ -41,14 +42,18 @@
   ]},
   {"id": "karaoke.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "지금 가게 보는 중이라 못 비워. 손님 끊기면 가자.", "emotion": "neutral"},
-    {"text": "노래방 문 열어 놨거든. 새벽에 문 닫고 놀자냥.", "emotion": "neutral"}
+    {"text": "노래방 문 열어 놨거든. 새벽에 문 닫고 놀자냥.", "emotion": "neutral"},
+    {"text": "지금 가게 보는 중이야. {until}쯤 문 닫으면 놀자냥.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "karaoke.refuse.shy.1", "topic": "refuse.shy", "replies": [
-    {"text": "처음 보는데 바로 따라가긴 좀 그렇다. 노래 한 곡 같이 부르고 나서 생각해 볼게.", "emotion": "neutral"}
+    {"text": "처음 보는데 바로 따라가긴 좀 그렇다. 노래 한 곡 같이 부르고 나서 생각해 볼게.", "emotion": "neutral"},
+    {"text": "아직은 좀 어색해. 조금 더 친해지면 어디든 따라간다냥.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "karaoke.refuse.lazy.1", "kind": "refuse", "polish": "never", "topic": "refuse.lazy", "replies": [
     {"text": "지금은 뒹굴뒹굴하는 시간이야. 조금만 이따 가자냥.", "emotion": "neutral"},
-    {"text": "아직 목도 안 풀렸어. 오후에 골목에서 만나자.", "emotion": "neutral"}
+    {"text": "아직 목도 안 풀렸어. 오후에 골목에서 만나자.", "emotion": "neutral"},
+    {"text": "지금은 뒹굴뒹굴 시간이야. 조금 더 친해지면 벌떡 일어나 줄게냥.", "emotion": "neutral", "when": {"refused": ["chance"]}},
+    {"text": "지금은 뒹굴뒹굴 시간이야. {until}쯤 골목에서 만나자냥.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "karaoke.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game} 하고 싶은데 지금은 같이 할 준비가 안 됐어. 다음에 꼭 하자냥.", "emotion": "sad"},
@@ -79,5 +84,17 @@
     {"text": "여기까지! 마이크가 날 부르고 있어.", "emotion": "happy"},
     {"text": "이제 골목 산책 마저 할래. 또 놀자.", "emotion": "happy", "when": {"doing": ["walk"]}},
     {"text": "졸려서 이만 옥탑방 갈게냥… 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "karaoke.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}? 좋아, 시간 되면 내가 먼저 부를게냥!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "karaoke.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이야! {place} 가자냥.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "karaoke.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목 아껴야 해서 짧게만 얘기할게냥. 노는 건 다음에!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "karaoke.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나 부르는 거냥? 좋다냥, 노래 제목 같아서 마음에 든다냥!", "emotion": "happy"}
+  ], "polish": "never"}
 ]

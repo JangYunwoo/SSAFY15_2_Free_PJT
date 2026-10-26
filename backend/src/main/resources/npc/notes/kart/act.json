@@ -22,7 +22,8 @@
   ]},
   {"id": "kart.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "으음, 지금은 시동이 안 걸려. 아침에 와.", "emotion": "sad"},
-    {"text": "{name}, 미안. 눈꺼풀이 브레이크를 밟았어멍.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안. 눈꺼풀이 브레이크를 밟았어멍.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "으음, 시동이 안 걸려. {until}쯤 일어나면 가자멍.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "kart.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 싫어! 젖으면 목욕하는 거랑 똑같잖아멍.", "emotion": "scared"}
@@ -33,14 +34,17 @@
   {"id": "kart.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "지금 손님 줄 서 있어! 이거 끝나면, 음, 언젠가 가자멍.", "emotion": "neutral"},
     {"text": "코스 정리 중이라 못 가. 좀 이따 다시 물어봐!", "emotion": "neutral"},
-    {"text": "아깝다, 지금은 시운전 차례야. 다음엔 꼭 간다.", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "아깝다, 지금은 시운전 차례야. 다음엔 꼭 간다.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금 코스 보는 중이야! {until}쯤 끝나면 가자.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "손님 줄이 있어서 아직은 못 빠져. 조금 더 친해지면 몰래 빠져나올게!", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "kart.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "어, 처음 보는 얼굴인데? 한 판 타 보고 나서 따라갈게.", "emotion": "neutral"}
   ]},
   {"id": "kart.refuse.slow.1", "kind": "refuse", "topic": "refuse.slow", "replies": [
     {"text": "걸어서는 느려! 차 타고 가자멍.", "emotion": "angry"},
-    {"text": "{place}까지 걸어가면 해 지겠다. 바퀴 달린 걸로 가자!", "emotion": "neutral"}
+    {"text": "{place}까지 걸어가면 해 지겠다. 바퀴 달린 걸로 가자!", "emotion": "neutral"},
+    {"text": "걸어가는 건 아직 답답해. 조금 더 친해지면 천천히 걸어 줄게멍.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "kart.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}은 지금 준비가 안 됐대. 대신 카트 어때?", "emotion": "neutral"},
@@ -67,5 +71,17 @@
     {"text": "여기까지! 손님들 기다려.", "emotion": "neutral"},
     {"text": "차고 가서 번개 좀 닦을게. 또 봐!", "emotion": "neutral", "when": {"doing": ["rest"]}},
     {"text": "이제 진짜 자야겠다. 잘 가!", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "kart.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}! 시간 되면 내가 쌩 하고 찾아갈게멍.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "kart.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속 시간이다! {place}까지 가자!", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "kart.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬어서 짧게만 말할게멍. 달리는 건 다음에!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "kart.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부른다고? 좋아, 빠른 이름이라 마음에 든다!", "emotion": "happy"}
+  ], "polish": "never"}
 ]

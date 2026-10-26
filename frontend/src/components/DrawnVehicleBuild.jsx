@@ -5,7 +5,7 @@ import { disposeModel, FALLBACK_TEXT, generateVehicle, STEPS } from '../vehicle/
 
 // ============================================================
 //  그림 → 3D 탈것: 진행 단계 → (자동) 꾸미기 → 다 꾸민 모습
-//  - request = { id, load: () => Promise<ImageData 모양>, reason? } 가 바뀔 때마다 새로 만든다
+//  - request = { id, load: () => Promise<ImageData 모양>, reason?, view?, loadSide? } 가 바뀔 때마다 새로 만든다 (view 'front' = 부풀린 몸, 'both' = loadSide 옆 그림과 합침)
 //  - 실패해도 오류 화면으로 끝내지 않는다: 기본 3D 실루엣 + 왜 그렇게 됐는지 안내 → 그대로 꾸미기로
 //  - 생성 결과를 바로 확정하지 않는다: 만들어지면 꾸미기 화면으로 바로 넘어감
 //  - actions(model) 으로 다 꾸민 뒤의 다음 단계 버튼(타 보기 · 저장)을 붙인다
@@ -19,12 +19,13 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions })
     let made = null;
     setState({ step: 0, model: null, stage: 'build' });
     (async () => {
-      let image = null;
+      let image = null, sideImage = null;
       try { image = await request.load(); } catch { image = null; }
+      try { sideImage = request.loadSide ? await request.loadSide() : null; } catch { sideImage = null; }
       if (ac.signal.aborted) return;
       // 그림을 못 읽어도 (빈 이미지로) 진행 → 생성기가 기본 실루엣으로 바꾼다
       const model = await generateVehicle(image ?? { width: 1, height: 1, data: new Uint8ClampedArray(4) }, {
-        signal: ac.signal,
+        signal: ac.signal, view: request.view ?? 'side', sideImage, category: request.category ?? 'character', chassisClass: request.chassisClass ?? 'OPEN',
         onStep: (_, i) => setState((s) => ({ ...s, step: i })),
       });
       if (model.cancelled || ac.signal.aborted) { if (!model.cancelled) disposeModel(model); return; }
@@ -69,7 +70,7 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions })
     <div className="garage-done drawn-done">
       <DrawnVehiclePreview model={model} />
       <p className="garage-size">
-        길이 {model.size.length.toFixed(2)}m · 폭 {model.size.width.toFixed(2)}m · 높이 {model.size.height.toFixed(2)}m
+        {model.kind === 'inflate' ? '몸 ' : ''}길이 {model.size.length.toFixed(2)}m · 폭 {model.size.width.toFixed(2)}m · 높이 {model.size.height.toFixed(2)}m
         {' · '}드래그로 돌리고, 휠·두 손가락으로 확대해요
       </p>
       <div className="garage-actions">

@@ -183,6 +183,9 @@ target_spec JSONB, status DRAFT → RUNNING → DONE / CANCELLED, created_by, co
 
 **아이템 · 차량 회수** — mvp.md 에 `transfer_type ADMIN_RECOVERY` 가 설계돼 있다. MVP 에선 코인만, 자산 회수는 P4.
 
+**구현 (server-scale-and-admin S11)**: 위 규칙 그대로 `admin/campaign/CampaignService`. "캠페인 한도" 는 서버 하루 발행 예산(`app.admin.daily-issue-budget`) 하나로 — 단건 · 우편 첨부 · 실행 중 캠페인이 아직 안 준 몫을 합쳐 센다(`AdminBudget`).
+화면이 미리 본 인원(`expectedCount`)과 고정 인원이 다르면 0명 지급 409 `PREVIEW_CHANGED`. 운영 계정(role=ADMIN)은 대상에서 뺀다. 원장 줄은 `ADMIN_ADJUSTMENT` + `reason_id` = 캠페인 id.
+
 ### 4. 신고와 제재
 
 **신고 접수** — 다른 주민을 눌러 "신고".
@@ -239,7 +242,7 @@ issued_by, revoked_by NULL, revoked_at NULL, revoke_reason NULL
 - 동결이 정말 필요해지면 그때 "공통 코인 원장 서비스로 20곳을 먼저 모으는" 리팩터부터 한다 (NOT in scope 참고).
 
 - 해제: 관리자가 사유와 함께 해제 → 캐시 갱신, 메일.
-- 이의 제기: 정지된 사람은 로그인을 못 하니 인게임 접수는 불가. 로그인 화면의 거절 메시지에 "문의: <운영 메일>" 을 보여 준다. 접속 가능한 제재(경고·뮤트)는 QA 접수 `APPEAL` 종류로.
+- 이의 제기: 정지된 사람은 로그인을 못 하니 인게임 접수는 불가. 로그인 화면의 거절 메시지에 "문의: <운영 메일>" 을 보여 준다. 접속 가능한 제재(경고·뮤트)는 QA 접수 `APPEAL` 종류로. → 2026-10-25 QA 창에서 이의 신청 종류를 뺐다(1025 TODO 12번). 예전 `APPEAL` 티켓은 그대로 보이고, 새 이의는 버그 · 질문으로 받는다.
 
 ### 4.5 공지 · 점검 모드
 
@@ -321,11 +324,11 @@ GET  /api/v1/me/feedback                     내 접수 내역과 답장
 
 | 단계 | 내용 | 왜 이 순서 |
 |---|---|---|
-| **P0 수집 시작** | `play_sessions` · `place_visits` · `presence_snapshots` 테이블과 기록 코드, 90일 삭제. `AdminGuard` 통합, `admin_actions` | 데이터는 되돌아가 못 모은다. 화면 없이 먼저 배포 |
-| **P1 콘솔 뼈대 + 재화 + 공지·점검** | `admin-web/` 앱 뼈대(디자이너 시안 반영), nginx `/admin/`, 레이아웃, 기존 4개 관리자 API 화면, 유저 검색·상세, 코인 단건 지급·회수 + 한도 + 메일, 공지(TOAST·BANNER), 점검 모드 | 지금 psql 로 하는 일을 가장 먼저 없앤다. 점검 모드는 배포할 때마다 바로 쓴다 |
-| **P2 신고·제재** | 주민 신고 UI, 서버 증거 복사, 통합 신고함, 제재 3종(경고·뮤트·정지)과 정지 집행 4겹(`SanctionFilter` · 로그인 · 모든 소켓 `PlayerDisconnector` · 음성) | 공개 베타 전 필수 (정지해도 안 쫓겨나는 구멍) |
-| **P3 QA 접수** | 인게임 버그·의견, 티켓 관리, 공개 답장 메일 | 알파 테스터 피드백 창구 |
-| **P4 대시보드 · 캠페인** | daily_metrics 배치, 차트, 리텐션, 보상 캠페인, 자산 회수 | P0 데이터가 1~2주 쌓인 뒤라 그래프가 의미 있다 |
+| **P0 수집 시작** ✅ | `play_sessions` · `place_visits` · `presence_snapshots` 테이블과 기록 코드, 90일 삭제. `AdminGuard` 통합, `admin_actions` | 데이터는 되돌아가 못 모은다. 화면 없이 먼저 배포 |
+| **P1 콘솔 뼈대 + 재화 + 공지·점검** ✅ | `admin-web/` 앱 뼈대(디자이너 시안 반영), nginx `/admin/`, 레이아웃, 기존 4개 관리자 API 화면, 유저 검색·상세, 코인 단건 지급·회수 + 한도 + 메일, 공지(TOAST·BANNER), 점검 모드 | 지금 psql 로 하는 일을 가장 먼저 없앤다. 점검 모드는 배포할 때마다 바로 쓴다 |
+| **P2 신고·제재** ✅ | 주민 신고 UI, 서버 증거 복사, 통합 신고함, 제재 3종(경고·뮤트·정지)과 정지 집행 4겹(`SanctionFilter` · 로그인 · 모든 소켓 `PlayerDisconnector` · 음성) | 공개 베타 전 필수 (정지해도 안 쫓겨나는 구멍) |
+| **P3 QA 접수** ✅ | 인게임 버그·의견, 티켓 관리, 공개 답장 메일 — **완료** (server-scale-and-admin S3: QA 보드 · 체크리스트까지) | 알파 테스터 피드백 창구 |
+| **P4 대시보드 · 캠페인** ✅ | daily_metrics 배치, 차트, 리텐션, 보상 캠페인, 자산 회수 — **완료** (server-scale-and-admin S11: 대시보드 · daily_metrics · 캠페인 · DB 조회 · 읽기 전용 SQL · 콘텐츠 신고 · 레이스 시즌 탭). 자산 회수는 아직 | P0 데이터가 1~2주 쌓인 뒤라 그래프가 의미 있다 |
 
 ## Success Criteria
 
@@ -599,13 +602,13 @@ COVERAGE: 0/26 (계획 단계)  |  필요한 E2E 4개
 Lane A: P0 기록 / Lane B: AdminGuard → 코인 · 공지 · 점검 / Lane C: 콘솔 화면 (B 의 API 계약 확정 뒤). A 와 B 동시, C 는 B 다음. `island/` 는 A 와 P1 점검이 같이 건드리므로 순서대로.
 
 ### Implementation Tasks
-- [ ] **T1 (P1, human: ~1d / CC: ~30min)** — admin — `AdminGuard` 만들고 기존 관리자 컨트롤러 교체 + 권한 표 테스트 (E6, 회귀 계약)
-- [ ] **T2 (P1, human: ~2d / CC: ~1h)** — admin/session — 세션 · 방문 · 스냅샷 테이블(타임스탬프 버전), `SessionRecorder` 큐 배치, 기동 정리, 1분 보정 (E1, E5, E11, E12)
-- [ ] **T3 (P1, human: ~1d / CC: ~30min)** — admin — `admin_actions` 감사 로그 + 코인 조정 API(멱등 · 행 잠금 · 예산) (E10)
-- [ ] **T4 (P2, human: ~1d / CC: ~30min)** — admin/ops — 공지(`Island.announce` 재사용) · 점검 모드(DB 상태 + 필터 + `PlayerDisconnector`)
-- [ ] **T5 (P1, human: ~2d / CC: ~1h)** — admin/sanction — 제재 3종, `SanctionFilter`, 모든 소켓 `PlayerDisconnector`, LiveKit 내보내기 (E9)
-- [ ] **T6 (P2, human: ~1d / CC: ~30min)** — admin/report — `/api/v1/player-reports` + 장소별 채팅 버퍼 증거 (E4)
-- [ ] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반)
+- [x] **T1 (P1, human: ~1d / CC: ~30min)** — admin — `AdminGuard` 만들고 기존 관리자 컨트롤러 교체 + 권한 표 테스트 (E6, 회귀 계약)
+- [x] **T2 (P1, human: ~2d / CC: ~1h)** — admin/session — 세션 · 방문 · 스냅샷 테이블(타임스탬프 버전), `SessionRecorder` 큐 배치, 기동 정리, 1분 보정 (E1, E5, E11, E12)
+- [x] **T3 (P1, human: ~1d / CC: ~30min)** — admin — `admin_actions` 감사 로그 + 코인 조정 API(멱등 · 행 잠금 · 예산) (E10)
+- [x] **T4 (P2, human: ~1d / CC: ~30min)** — admin/ops — 공지(`Island.announce` 재사용) · 점검 모드(DB 상태 + 필터 + `PlayerDisconnector`)
+- [x] **T5 (P1, human: ~2d / CC: ~1h)** — admin/sanction — 제재 3종, `SanctionFilter`, 모든 소켓 `PlayerDisconnector`, LiveKit 내보내기 (E9)
+- [x] **T6 (P2, human: ~1d / CC: ~30min)** — admin/report — `/api/v1/player-reports` + 채팅 버퍼 증거 (E4) — server-scale-and-admin S4. 버퍼는 장소별 대신 **사람별 50줄**(`IslandChatLog`)로 하고 "장소 + 최근 2분" 을 모아 주변 대화를 만든다. 한도는 시간당 10건 · 같은 사람 10분 안은 합침 (설계의 24시간 1번 · 하루 20건 대신)
+- [x] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반) — **완료** (S11 에서 대시보드 · 보상 캠페인 · DB 조회 · 콘텐츠 신고 · 디자인 심사 · 레이스 시즌 탭 + 화면 기본 테스트 `adminConsole.test.js`). 그 전: `frontend/admin/` 앱 · 유저 한 화면 · 우편 · 감사 필터 · 점검 배너는 됨 (server-scale-and-admin S2). 버그 · 의견(QA 보드) · QA 체크리스트 탭도 됨 (S3). 신고함(주민 신고 + NPC 대사 신고 탭, 원클릭 제재)도 됨 (S4). 대시보드 · 디자인 심사(콘텐츠 신고) 탭은 S11 에서 됨
 
 ### TODO 제안 (TODOS.md 에는 아직 안 씀)
 - **공통 코인 원장 서비스로 20곳 통합** — What: `players.coin_balance` 를 직접 바꾸는 20곳을 한 서비스로. Why: 경제 동결 · 원장 감사를 한 곳에서 하려면 필요. Cons: 큰 리팩터, 회귀 위험. Depends on: 없음, 단 동결 기능의 선행 조건.

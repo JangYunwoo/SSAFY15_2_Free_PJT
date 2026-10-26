@@ -1,38 +1,49 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
+import DrawnRegionMap from './DrawnRegionMap.jsx';
 import { PALETTE } from './vehicleCustomization/ColorPanel.jsx';
 import { SWATCHES } from '../game/paintDraft.js';
-import { STOCK_URLS } from '../vehicle/template.js';
 import { applyLook } from '../vehicle/drawing3d/generate.js';
-import { FINISH_LABEL, FINISHES, MAX_STICKERS, PATTERN_LABEL, PATTERNS, PATTERN_SCALE, STICKER_IDS, STICKER_SIZE, edgeColor, regionColor, stickerInfo } from '../vehicle/drawing3d/look.js';
+import { setThickness } from '../vehicle/drawing3d/inflate.js';
+import { THICKNESS, stepThickness, thicknessOf } from '../vehicle/drawing3d/thickness.js';
+import { FINISH_LABEL, FINISHES, edgeColor, regionColor } from '../vehicle/drawing3d/look.js';
 import { canRedo, canUndo, initLookEditor, isChanged, lookReducer } from '../vehicle/drawing3d/lookEditor.js';
 import { sharedStickers } from '../vehicle/drawing3d/stickers.js';
 import '../styles/vehicleCustomization.css';
 
 // ============================================================
-//  그린 탈것 꾸미기: 영역 색칠 · 게임 팔레트 · 무늬 · 스티커 · 재질 + 되돌리기·다시·초기화
+//  그린 탈것 꾸미기: 모양(두께 · 바퀴) → 영역 색칠 · 게임 팔레트 → 재질 + 되돌리기·다시·초기화
 //  - 생성 직후 자동으로 여기로 온다 (생성 결과를 바로 확정하지 않음)
 //  - 3D 미리보기는 섬에서 탈 몸통과 같은 텍스처·재질을 실시간으로 바꾼다 (applyLook)
-//  - 몸통을 누르면: 색칠 탭은 그 영역 고르기, 스티커 탭은 그 자리에 붙이기(고른 스티커면 옮기기)
+//  - 몸통을 누르면 그 영역 고르기 (색칠 탭으로)
+//  - 무늬 · 스티커 탭은 뺐다 (1025 #2). 예전에 붙인 무늬 · 스티커는 look 에 남아 그대로 그려진다
+//  - 모양 탭(부풀린 몸만): 두께 − [값] + (한 번 = 한 단계, 꾹 누르면 연속 · 지오메트리만 다시 채움),
+//    바퀴 넣기 / 빼기 (앞모습 · 앞+옆 몸 — 옆모습 몸은 늘 바퀴가 있음). 값은 model.thickness · model.wheels → 저장 문서
 //  - 모양은 차 꾸미기(.vc-*) 그대로: 넓으면 미리보기 | 도구 두 칸, 좁으면(모바일) 한 칸
 // ============================================================
-const TABS = [['color', '색칠'], ['pattern', '무늬'], ['sticker', '스티커'], ['finish', '재질']];
+const TABS = [['shape', '모양'], ['color', '색칠'], ['finish', '재질']];   // 모양은 부풀린 몸만
+const HOLD_DELAY = 400, HOLD_EVERY = 110;   // 꾹 누르기: 이만큼 뒤부터 이 간격으로 한 단계씩 (ms)
 const hexOk = (c) => /^#[0-9a-f]{6}$/i.test(c);
 // 좁은 화면(모바일)은 미리보기를 낮게: 도구가 한 화면에 더 보이게
 const previewHeight = () => (typeof window !== 'undefined' && window.innerWidth < 720 ? 240 : 320);
 
 export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸미기 완료', children }) {
   const [s, dispatch] = useReducer(lookReducer, model, (m) => initLookEditor(m.look, m.initialLook ?? m.look));
-  const [tab, setTab] = useState('color');
-  const [target, setTarget] = useState(0);     // 색칠할 곳: 영역 번호 또는 'edge'
-  const [stock, setStock] = useState(null);    // 스티커 이미지 (처음 쓸 때 받음)
-  const [stockError, setStockError] = useState(false);
-  const [armed, setArmed] = useState(STICKER_IDS[0]); // 몸통을 누르면 붙일 스티커
-  const L = s.look, sel = s.selected, sticker = sel >= 0 ? L.stickers[sel] : null;
+  const inflated = model.kind === 'inflate';
+  const [tab, setTab] = useState(inflated ? 'shape' : 'color');
+  const [target, setTarget] = useState(model.kind === 'chassis' ? model.slots.body : 0);     // 색칠할 곳: 영역 번호 또는 'edge'
+  const [stock, setStock] = useState(null);    // 스티커 이미지: 예전에 붙인 스티커를 그대로 그리려고만 받음
+  const L = s.look;
+  const car = model.kind === 'chassis';   // 자동차: 차체 · 보조 색과 재질만
+  const tabs = inflated ? TABS : TABS.filter(([id]) => id !== 'shape');
+  const carChips = car ? [['body', '차체', model.slots.body], ...(model.slots.secondary === null ? [] : [['secondary', '보조', model.slots.secondary]])] : null;
+  const [thick, setThick] = useState(() => thicknessOf(model.thickness));
+  const [wheels, setWheels] = useState(model.wheels === true);
+  const canWheels = inflated && model.view !== 'side';   // 옆모습 몸은 늘 바퀴가 보임
 
   useEffect(() => {
     let live = true;
-    sharedStickers().then((m) => { if (live) setStock(m); }).catch(() => { if (live) setStockError(true); });
+    sharedStickers().then((m) => { if (live) setStock(m); }).catch(() => {});
     return () => { live = false; };
   }, []);
   // 문서가 바뀔 때마다 몸통에 바로 입힘 (스티커 이미지가 오면 한 번 더)
@@ -54,29 +65,41 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
   const targetColor = target === 'edge' ? edgeColor(model.paint, L) : regionColor(model.paint, L, target);
 
   const pick = useCallback((p) => {
-    if (tab === 'sticker') {
-      if (p.side !== 'face') return;
-      if (sel >= 0) dispatch({ type: 'updateSticker', index: sel, patch: { u: p.u, v: p.v } });
-      else dispatch({ type: 'addSticker', stockId: armed, at: { u: p.u, v: p.v } });
-      return;
-    }
     if (p.side === 'edge') { setTarget('edge'); setTab('color'); return; }
-    const { width: w, height: h, labels } = model.paint;
+    if (p.side === 'slot') { const id = p.slot === 'secondary' ? model.slots.secondary : model.slots.body; if (id !== null) { setTarget(id); setTab('color'); } return; }
+    const { width: w, height: h } = model.paint;
+    const labels = p.side === 'back' ? model.back.labels : model.paint.labels;   // 뒤 장은 작은 무늬를 지운 지도
     const x = Math.min(w - 1, Math.floor(p.u * w)), y = Math.min(h - 1, Math.floor(p.v * h));
     setTarget(labels[y * w + x]); setTab('color');
-  }, [tab, sel, armed, model]);
+  }, [model]);
 
-  // 슬라이더는 끄는 동안 한 번의 되돌리기로
-  const slider = (label, value, [lo, hi], step, onChange, fmt = (v) => v) => (
-    <label className="vc-slider">
-      <span>{label}</span>
-      <input type="range" min={lo} max={hi} step={step} value={value}
-        onPointerDown={() => dispatch({ type: 'gestureStart' })} onPointerUp={() => dispatch({ type: 'gestureEnd' })}
-        onKeyUp={() => dispatch({ type: 'gestureEnd' })} onBlur={() => dispatch({ type: 'gestureEnd' })}
-        onChange={(e) => onChange(Number(e.target.value))} />
-      <output>{fmt(value)}</output>
-    </label>
+  // 두께 − / +: 한 번 누르면 한 단계, 꾹 누르면 HOLD_DELAY 뒤부터 연속. 끝에 닿으면 멈춤
+  const thickRef = useRef(thick), hold = useRef(null);
+  const bump = (dir) => {
+    const t = stepThickness(thickRef.current, dir);
+    if (t === thickRef.current) return false;
+    setThickness(model, t);
+    thickRef.current = t; setThick(t);
+    return true;
+  };
+  const stopHold = () => { clearTimeout(hold.current); hold.current = null; };
+  const startHold = (dir) => (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    stopHold();
+    if (!bump(dir)) return;
+    const loop = (ms) => { hold.current = setTimeout(() => { if (bump(dir)) loop(HOLD_EVERY); else stopHold(); }, ms); };
+    loop(HOLD_DELAY);
+  };
+  useEffect(() => stopHold, []);
+  // 마우스 · 터치는 누르는 순간(pointerdown) 한 단계, 키보드(Enter · Space)는 click(detail 0)으로 한 단계
+  const stepper = (dir, label, text) => (
+    <button type="button" className="btn" aria-label={label} disabled={dir < 0 ? thick <= THICKNESS.min : thick >= THICKNESS.max}
+      onPointerDown={startHold(dir)} onPointerUp={stopHold} onPointerLeave={stopHold} onPointerCancel={stopHold}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => { if (e.detail === 0) bump(dir); }}>{text}</button>
   );
+  const toggleWheels = () => { model.wheels = !wheels; setWheels(!wheels); };
 
   return (
     <div className="vc drawn-custom">
@@ -87,30 +110,59 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
             <button type="button" className="btn" disabled={!canRedo(s)} onClick={() => dispatch({ type: 'redo' })} title="Ctrl+Y">↷ 다시</button>
             <button type="button" className="btn" disabled={!isChanged(s)} onClick={() => dispatch({ type: 'reset' })}>처음 모양으로</button>
           </div>
-          <DrawnVehiclePreview model={model} height={previewHeight()} onPick={pick} label="꾸미는 탈것 3D 미리보기" />
-          <p className="vc-cap">드래그로 돌리고 휠·두 손가락으로 확대해요. 몸통을 누르면 {tab === 'sticker' ? (sel >= 0 ? '고른 스티커가 그 자리로 옮겨져요' : '그 자리에 스티커가 붙어요') : '그 부분을 칠할 수 있어요'}.</p>
+          {/* 바퀴를 넣고 빼면 섀시(바퀴 · 띄움)가 바뀌어 미리보기를 다시 만든다 */}
+          <DrawnVehiclePreview key={wheels ? 'wheels' : 'bare'} model={model} height={previewHeight()} onPick={pick} label="꾸미는 탈것 3D 미리보기" />
+          <p className="vc-cap">드래그로 돌리고 휠·두 손가락으로 확대해요. 몸통을 누르면 그 부분을 칠할 수 있어요.</p>
         </div>
 
         <div className="vc-side">
           <div className="vc-chips" role="tablist" aria-label="꾸미기 도구">
-            {TABS.map(([id, label]) => (
+            {tabs.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={`vc-chip${tab === id ? ' sel' : ''}`} onClick={() => setTab(id)}>{label}</button>
             ))}
           </div>
+
+          {tab === 'shape' && inflated && (
+            <section className="vc-section" aria-label="모양">
+              <h3>두께 <small>{THICKNESS.min}× ~ {THICKNESS.max}×</small></h3>
+              <div className="vc-row drawn-stepper" role="group" aria-label="두께">
+                {stepper(-1, '얇게', '−')}
+                <output aria-live="polite">{thick.toFixed(1)}×</output>
+                {stepper(1, '두껍게', '+')}
+              </div>
+              <p className="vc-cap">한 번 누르면 한 단계, 꾹 누르면 계속 바뀌어요. {model.view === 'side' ? '좌우 몸 폭이' : '앞뒤 두께와 좌우 몸 폭이'} 같이 바뀌고 그림 · 색은 그대로예요.</p>
+              <h3>바퀴</h3>
+              {canWheels ? <>
+                <div className="vc-row" role="radiogroup" aria-label="바퀴">
+                  <button type="button" role="radio" aria-checked={wheels} className={`btn${wheels ? ' green' : ''}`} onClick={() => !wheels && toggleWheels()}>바퀴 넣기</button>
+                  <button type="button" role="radio" aria-checked={!wheels} className={`btn${!wheels ? ' green' : ''}`} onClick={() => wheels && toggleWheels()}>바퀴 빼기</button>
+                </div>
+                <p className="vc-cap">넣으면 몸 아래에 바퀴 4개가 보여요. 빼면 몸이 그대로 달려요.</p>
+              </> : <p className="vc-cap">옆모습으로 그린 몸은 늘 바퀴가 달려 있어요.</p>}
+            </section>
+          )}
 
           {tab === 'color' && (
             <section className="vc-section" aria-label="색칠">
               <h3>칠할 곳 <small>그림에서 찾은 색 영역</small></h3>
               <div className="vc-chips">
-                {model.paint.regions.map((r) => (
+                {car ? carChips.map(([key, label, id]) => (
+                  <button key={key} type="button" className={`vc-chip drawn-region${target === id ? ' sel' : ''}`} onClick={() => setTarget(id)}>
+                    <i style={{ background: regionColor(model.paint, L, id) }} />{label}
+                  </button>
+                )) : model.paint.regions.map((r) => (
                   <button key={r.id} type="button" className={`vc-chip drawn-region${target === r.id ? ' sel' : ''}`} onClick={() => setTarget(r.id)}>
                     <i style={{ background: regionColor(model.paint, L, r.id) }} />영역 {r.id + 1}
                   </button>
                 ))}
-                <button type="button" className={`vc-chip drawn-region${target === 'edge' ? ' sel' : ''}`} onClick={() => setTarget('edge')}>
+                {!inflated && !car && <button type="button" className={`vc-chip drawn-region${target === 'edge' ? ' sel' : ''}`} onClick={() => setTarget('edge')}>
                   <i style={{ background: edgeColor(model.paint, L) }} />두께 면
-                </button>
+                </button>}
               </div>
+              {!car && typeof target === 'number' && <>
+                <DrawnRegionMap model={model} look={L} target={target} />
+                <p className="vc-cap">고른 영역이 그림에서 진하게 보여요. 3D 몸통을 눌러도 그 부분 영역이 골라져요.</p>
+              </>}
               <h3>게임 팔레트</h3>
               <div className="vc-palette">
                 {SWATCHES.map((c) => (
@@ -121,87 +173,13 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
                 <label>직접 고르기 <input type="color" value={targetColor} onChange={(e) => hexOk(e.target.value) && paint(e.target.value.toLowerCase())} /></label>
                 {target === 'edge' && L.edge && <button type="button" className="btn" onClick={() => dispatch({ type: 'edgeColor', color: null })}>가장자리 색 따라가기</button>}
               </div>
-              <h3>한 벌로 칠하기 <small>넓은 영역부터</small></h3>
+              {!car && <><h3>한 벌로 칠하기 <small>넓은 영역부터</small></h3>
               <div className="vc-palette">
                 {PALETTE.map(([b, c]) => (
                   <button key={b + c} type="button" className="vc-swatch" style={{ background: `linear-gradient(135deg, ${b} 60%, ${c} 60%)` }} aria-label={`팔레트 ${b} ${c}`}
                     onClick={() => dispatch({ type: 'palette', colors: [b.toLowerCase(), c.toLowerCase()] })} />
                 ))}
-              </div>
-            </section>
-          )}
-
-          {tab === 'pattern' && (
-            <section className="vc-section" aria-label="무늬">
-              <h3>무늬</h3>
-              <div className="vc-chips">
-                <button type="button" className={`vc-chip${!L.pattern ? ' sel' : ''}`} onClick={() => dispatch({ type: 'pattern', pattern: null })}>없음</button>
-                {PATTERNS.map((k) => (
-                  <button key={k} type="button" className={`vc-chip${L.pattern?.kind === k ? ' sel' : ''}`}
-                    onClick={() => dispatch({ type: 'pattern', pattern: { color: '#ffffff', region: -1, scale: 1, ...L.pattern, kind: k } })}>{PATTERN_LABEL[k]}</button>
-                ))}
-              </div>
-              {L.pattern && <>
-                <h3>무늬 색</h3>
-                <div className="vc-palette">
-                  {SWATCHES.map((c) => (
-                    <button key={c} type="button" className={`vc-swatch${L.pattern.color === c.toLowerCase() ? ' sel' : ''}`} style={{ background: c }} aria-label={`무늬 색 ${c}`}
-                      onClick={() => dispatch({ type: 'pattern', pattern: { ...L.pattern, color: c.toLowerCase() } })} />
-                  ))}
-                </div>
-                <h3>무늬 넣을 곳</h3>
-                <div className="vc-chips">
-                  <button type="button" className={`vc-chip${L.pattern.region === -1 ? ' sel' : ''}`} onClick={() => dispatch({ type: 'pattern', pattern: { ...L.pattern, region: -1 } })}>전체</button>
-                  {model.paint.regions.map((r) => (
-                    <button key={r.id} type="button" className={`vc-chip drawn-region${L.pattern.region === r.id ? ' sel' : ''}`} onClick={() => dispatch({ type: 'pattern', pattern: { ...L.pattern, region: r.id } })}>
-                      <i style={{ background: regionColor(model.paint, L, r.id) }} />영역 {r.id + 1}
-                    </button>
-                  ))}
-                </div>
-                {slider('크기', L.pattern.scale, PATTERN_SCALE, 0.1, (v) => dispatch({ type: 'pattern', pattern: { ...L.pattern, scale: v } }), (v) => `${v.toFixed(1)}×`)}
-              </>}
-            </section>
-          )}
-
-          {tab === 'sticker' && (
-            <section className="vc-section" aria-label="스티커">
-              <h3>스티커 <small>{L.stickers.length}/{MAX_STICKERS}</small></h3>
-              {stockError && <p className="vc-notice error">스티커를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
-              <div className="vc-stock">
-                {STICKER_IDS.map((id) => (
-                  <button key={id} type="button" className={`vc-stock-item${armed === id ? ' drawn-armed' : ''}`} title={stickerInfo(id)?.label}
-                    disabled={L.stickers.length >= MAX_STICKERS}
-                    onClick={() => { setArmed(id); dispatch({ type: 'addSticker', stockId: id }); }}>
-                    <img src={STOCK_URLS[id]} alt={stickerInfo(id)?.label} className={stickerInfo(id)?.tint === 'secondary' ? 'tinted' : ''} />
-                  </button>
-                ))}
-              </div>
-              {s.error === 'MAX_STICKERS' && <p className="vc-notice warn">스티커는 {MAX_STICKERS}장까지 붙일 수 있어요.</p>}
-              {L.stickers.length > 0 && (
-                <ul className="vc-layers">
-                  {L.stickers.map((st, i) => (
-                    <li key={i}><button type="button" className={`vc-layer${sel === i ? ' sel' : ''}`} onClick={() => dispatch({ type: 'select', index: sel === i ? -1 : i })}>{i + 1}. {stickerInfo(st.stockId)?.label}</button></li>
-                  ))}
-                </ul>
-              )}
-              {sticker && <>
-                {slider('크기', sticker.size, STICKER_SIZE, 0.01, (v) => dispatch({ type: 'updateSticker', index: sel, patch: { size: v } }), (v) => `${Math.round(v * 100)}%`)}
-                {slider('회전', sticker.rotation, [-180, 180], 1, (v) => dispatch({ type: 'updateSticker', index: sel, patch: { rotation: v } }), (v) => `${v}°`)}
-                {slider('가로', sticker.u, [0, 1], 0.01, (v) => dispatch({ type: 'updateSticker', index: sel, patch: { u: v } }), (v) => `${Math.round(v * 100)}`)}
-                {slider('세로', sticker.v, [0, 1], 0.01, (v) => dispatch({ type: 'updateSticker', index: sel, patch: { v } }), (v) => `${Math.round(v * 100)}`)}
-                {sticker.color && (
-                  <div className="vc-palette">
-                    {SWATCHES.map((c) => (
-                      <button key={c} type="button" className={`vc-swatch${sticker.color === c.toLowerCase() ? ' sel' : ''}`} style={{ background: c }} aria-label={`스티커 색 ${c}`}
-                        onClick={() => dispatch({ type: 'updateSticker', index: sel, patch: { color: c.toLowerCase() } })} />
-                    ))}
-                  </div>
-                )}
-                <div className="vc-row">
-                  <button type="button" className="btn" onClick={() => dispatch({ type: 'updateSticker', index: sel, patch: { flip: !sticker.flip } })}>좌우 뒤집기</button>
-                  <button type="button" className="btn" onClick={() => dispatch({ type: 'removeSticker', index: sel })}>떼기</button>
-                </div>
-              </>}
+              </div></>}
             </section>
           )}
 

@@ -1,13 +1,13 @@
 [
-  {"id": "flight.about_guide.1", "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
+  {"id": "flight.about_guide.1", "reveals": ["flight.with.guide"], "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
     {"text": "별이는 제 사촌 동생입니다. 즉흥 여행을 간다고 하면 저는 날씨부터 봅니다.", "emotion": "neutral"},
     {"text": "별이 수첩은 꼼꼼한데 계획은 늘 바뀝니다. 그래도 길 하나는 섬에서 제일 잘 압니다.", "emotion": "happy"}
   ]},
-  {"id": "flight.about_conductor.1", "kind": "reply", "topic": "about_conductor", "polish": "allow", "replies": [
+  {"id": "flight.about_conductor.1", "reveals": ["flight.with.conductor"], "kind": "reply", "topic": "about_conductor", "polish": "allow", "replies": [
     {"text": "마에스트로 양과는 말이 적어도 편합니다. 가끔 차 한 잔을 말없이 마십니다.", "emotion": "happy"},
     {"text": "그분 지휘는 박자가 정확합니다. 비행처럼 순서가 분명해서 좋습니다.", "emotion": "neutral"}
   ]},
-  {"id": "flight.about_stairs.1", "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
+  {"id": "flight.about_stairs.1", "reveals": ["flight.with.stairs"], "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
     {"text": "두식은 63빌딩 꼭대기에서, 저는 그보다 높은 데서 섬을 봅니다. 그 얘기가 잘 통합니다.", "emotion": "happy"},
     {"text": "두식은 목표를 숫자로 말합니다. 그 점은 마음에 듭니다.", "emotion": "neutral"}
   ]},

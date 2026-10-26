@@ -64,5 +64,12 @@
   {"id": "fashion.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 혼잣말이었어. 빛 얘기.", "emotion": "neutral"},
     {"text": "별거 아니야. 셔터 소리였어냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.life_event.1", "topic": "life_event", "replies": [
+    {"text": "…그랬구나. 기억할게.", "emotion": "neutral"},
+    {"text": "시험, 잘 볼 거야. 끝나면 사진 한 장 찍어 줄게냥.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이구나. 옷은 빛 잘 받는 밝은 색으로 입어냥.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아파…? 오늘은 무리하지 말고 푹 쉬어.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가…? 새 창문에 드는 빛, 나중에 알려 줘냥.", "emotion": "neutral", "when": {"event": ["moving"]}}
   ]}
 ]

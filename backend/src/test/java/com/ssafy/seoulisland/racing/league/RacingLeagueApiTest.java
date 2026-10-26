@@ -67,7 +67,7 @@ class RacingLeagueApiTest {
     }
 
     Map<String, Object> ticket(UUID raceId, String tier, String mapId, int laps) {
-        return Map.of("raceId", raceId, "tier", tier, "carId", "sedan-red", "carKey", "default", "stats", BALANCED, "mapId", mapId, "laps", laps, "aiCount", 5);
+        return Map.of("raceId", raceId, "tier", tier, "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED, "mapId", mapId, "laps", laps, "aiCount", 5);
     }
 
     /** 출발 + 티켓 출발 시각을 10분 전으로 (실제로 달린 시간처럼). */

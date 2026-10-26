@@ -55,5 +55,12 @@
   {"id": "karaoke.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 혼자 흥얼거린 거야. 신경 쓰지 마.", "emotion": "neutral"},
     {"text": "응? 노래 가사 중얼거린 거다냥.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었구나. 기억해 둘게냥.", "emotion": "neutral"},
+    {"text": "시험? 끝나면 노래방 와서 소리 한 번 질러냥!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이구나, 떨리면 숨 크게 쉬어. 무대 앞에서 나도 그래냥.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고? 목도 아끼고, 따뜻한 거 마셔.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 새 집에서도 노래 크게 불러도 되는지 꼭 봐냥.", "emotion": "happy", "when": {"event": ["moving"]}}
   ]}
 ]

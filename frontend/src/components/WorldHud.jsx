@@ -1,10 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../game/casinoTutorial.js';
+import CasinoTutorial from './CasinoTutorial.jsx';
 import Dialog from './Dialog.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import ElevatorPanel from './ElevatorPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
+import NpcNotebook from './NpcNotebook.jsx';
+import NpcLookPicker from './NpcLookPicker.jsx';
 import QuestTracker from './QuestTracker.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
@@ -16,6 +20,7 @@ import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttr
 import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
+import ReportDialog from './ReportDialog.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
@@ -23,6 +28,7 @@ import RoadRaceHud from './RoadRaceHud.jsx';
 import RoadRoomPanel from './RoadRoomPanel.jsx';
 import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
+import TutorialCard from './TutorialCard.jsx';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
 function Joystick({ engine }) {
@@ -83,6 +89,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
   const coins = useUi((s) => s.player?.coins ?? 0);
+  const player = useUi((s) => s.player);
   const server = useUi((s) => s.server);
   const account = useUi((s) => s.account);
   const hint = useUi((s) => s.hint);
@@ -102,6 +109,31 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const propertyEditing = useUi((s) => s.propertyEditing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
+  const casino = useUi((s) => s.casino);
+  const promptedTutorials = useRef(new Set());
+  const [tutorial, setTutorial] = useState({ owner: null, open: false, game: 'slot' });
+  const casinoGame = !casino || casino.loading || casino.kind === 'poker' ? null : casino.kind === 'roulette' ? 'roulette' : 'slot';
+  const tutorialOwner = player?.nickname ? casinoTutorialKey(player, tutorial.game) : null;
+  const tutorialOpen = tutorial.open && tutorial.owner === tutorialOwner;
+
+  useEffect(() => {
+    if (!visible || !player?.nickname || !casinoGame) return;
+    const owner = casinoTutorialKey(player, casinoGame);
+    if (promptedTutorials.current.has(owner)) return;
+    promptedTutorials.current.add(owner);
+    if (!hasSeenCasinoTutorial(player, casinoGame)) setTutorial({ owner, open: true, game: casinoGame });
+  }, [visible, player?.nickname, player?.id, player?.member, casinoGame]);
+
+  useEffect(() => {
+    engine?.setCasinoTutorialOpen(tutorialOpen && show);
+    return () => engine?.setCasinoTutorialOpen(false);
+  }, [engine, tutorialOpen, show]);
+
+  const closeTutorial = () => {
+    markCasinoTutorialSeen(player, tutorial.game);
+    setTutorial({ owner: tutorialOwner, open: false, game: tutorial.game });
+  };
+  const openTutorial = (game) => setTutorial({ owner: casinoTutorialKey(player, game), open: true, game });
 
   // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
   useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
@@ -127,6 +159,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <nav className="hud-menu-items" aria-label="섬 메뉴">
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             <ResidentsPanel engine={engine} />
+            <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvival()}>🎯 그림 총 서바이벌 <small>테스트</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvivalCoop()}>👥 그림 총 협동 생존 <small>2~4인</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🏝️ 그림 총 배틀로얄 <small>4~8인 · 데모</small></button>}
@@ -146,6 +179,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </nav>
         </details>
         <VoiceControls engine={engine} />
+        <TutorialCard engine={engine} />
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
@@ -176,9 +210,11 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
       <ElevatorPanel engine={engine} />
-      <CasinoPanel engine={engine} />
+      <CasinoPanel engine={engine} onTutorial={openTutorial} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
+      <NpcNotebook engine={engine} />
+      <NpcLookPicker engine={engine} />
       <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
@@ -194,6 +230,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span className="phone-mini-label">{phone ? '닫기' : '휴대폰'}</span>
       </button>
       <ExitConfirm engine={engine} />
+      {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
+      <ReportDialog />
       {visible && engine && <ChatBox engine={engine} />}
       {placing && (
         <div id="placingBar" className="pill">

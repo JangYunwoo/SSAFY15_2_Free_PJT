@@ -67,7 +67,8 @@ test('a player can walk from the pier landing through the plaza to the farm towe
 });
 
 test('a water taxi can sail from the river to the farm pier through the northeast lane', () => {
-  const canSail = (k) => m.tile[k] === T.WATER && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k));
+  const hanDeck = (k) => m.tile[k] === T.BRIDGE && m.bkind[k] === 1; // 배는 한강 다리 밑으로 지나감 (gangwonNav.boatWater 와 같게 · 천호대교가 북동 물길을 가로지름)
+  const canSail = (k) => hanDeck(k) || (m.tile[k] === T.WATER && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k)));
   const { boatAt: [bx, bz], deckEnd } = islandPierLayout(FARM_PIER);
   assert.ok(deckEnd < z - rz, 'deck reaches past the north shore into the sea');
   const start = at(W(80), W(10) + RIVER_D), goal = at(bx, bz);

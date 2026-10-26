@@ -26,7 +26,8 @@
   ]},
   {"id": "factory.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "자는 시간이다. 다섯 시에 일어난다곰.", "emotion": "sad"},
-    {"text": "{name}, 미안하다. 지금 자야 내일 일한다.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안하다. 지금 자야 내일 일한다.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "자는 시간이다. {until}에 일어난다곰.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "factory.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 안전 난간부터 봐야 한다. 거긴 안 간다.", "emotion": "neutral"}
@@ -37,15 +38,18 @@
   {"id": "factory.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
     {"text": "일하는 중이다. 여섯 시에 끝난다곰.", "emotion": "neutral"},
     {"text": "벨트 앞을 비울 순 없다. 쉬는 날은 이레에 한 번이다.", "emotion": "neutral"},
-    {"text": "{name}, 아쉽다. 그래도 일하는 날은 안 된다.", "emotion": "sad", "when": {"bond": ["known", "friend", "close"]}}
+    {"text": "{name}, 아쉽다. 그래도 일하는 날은 안 된다.", "emotion": "sad", "when": {"bond": ["known", "friend", "close"]}},
+    {"text": "일하는 중이다. {until}에 끝난다.", "emotion": "neutral", "when": {"until": ["set"]}}
   ], "polish": "never"},
   {"id": "factory.refuse.workday.1", "kind": "refuse", "topic": "refuse.workday", "replies": [
     {"text": "오늘은 쉬는 날이 아니다. 내일 준비할 순서가 있다곰.", "emotion": "neutral"},
-    {"text": "쉬는 날 오후에 다시 물어라. 그날은 비워 둔다.", "emotion": "neutral"}
+    {"text": "쉬는 날 오후에 다시 물어라. 그날은 비워 둔다.", "emotion": "neutral"},
+    {"text": "오늘은 일하는 날이다. 쉬는 날 {until}부터 된다곰.", "emotion": "neutral", "when": {"until": ["set"]}}
   ], "polish": "never"},
   {"id": "factory.refuse.dayoff_hours.1", "kind": "refuse", "topic": "refuse.dayoff_hours", "replies": [
     {"text": "쉬는 날이라도 오후 두 시부터 다섯 시까지만이다.", "emotion": "neutral"},
-    {"text": "지금은 시간 밖이다. 두 시에 다시 와라.", "emotion": "neutral"}
+    {"text": "지금은 시간 밖이다. 두 시에 다시 와라.", "emotion": "neutral"},
+    {"text": "쉬는 날이라도 {until}부터다. 그때 와라.", "emotion": "neutral", "when": {"until": ["set"]}}
   ], "polish": "never"},
   {"id": "factory.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "처음 보는 사이다. 서로 좀 알고 나서 하자.", "emotion": "neutral"}
@@ -79,5 +83,17 @@
     {"text": "여기까지다. 벨트 볼 시간이다곰.", "emotion": "neutral"},
     {"text": "사택 가서 내일 순서 적는다. 또 와라.", "emotion": "neutral", "when": {"doing": ["rest"]}},
     {"text": "이제 자야 한다. 잘 가라.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "factory.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "알았다, {until}에 {place}. 시간 맞춰 간다곰.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "factory.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속 시간이다. {place} 가자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "factory.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬었다. 짧게 말하자곰.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "factory.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부르겠다고? 나쁘지 않네, 그렇게 불러.", "emotion": "neutral"}
+  ], "polish": "never"}
 ]

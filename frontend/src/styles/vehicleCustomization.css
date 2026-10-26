@@ -92,7 +92,14 @@
 .drawn-custom .veh-preview { width: 100%; }
 .drawn-region { display: inline-flex; align-items: center; gap: 6px; }
 .drawn-region i { width: 16px; height: 16px; border-radius: 50%; border: var(--edge); flex: none; }
+.drawn-region-maps { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 2px; }
+.drawn-region-map { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.drawn-region-map canvas { width: 140px; max-width: 42vw; height: auto; image-rendering: auto; border-radius: 10px; border: var(--edge); background: repeating-conic-gradient(#f1ede4 0 25%, #fffaf0 0 50%) 0 0 / 14px 14px; }
+.drawn-region-map figcaption { font-size: 12px; color: var(--sub); }
 .vc-stock-item.drawn-armed { border-color: var(--green); }
+.drawn-stepper { display: inline-flex; align-items: center; gap: 8px; }
+.drawn-stepper .btn { min-width: 44px; font-size: 20px; line-height: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.drawn-stepper output { min-width: 52px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .vc-stock-item:disabled { opacity: .5; cursor: not-allowed; }
 
 /* 🏁 성능 상점 (스펙 §5.3) — .vc-* 위에 카드 · 등급 배지 · 능력치 막대만 */
@@ -146,3 +153,16 @@
 .vc-market-item small.warn { color: #b45309; }
 .vc-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); display: inline-block; }
 .vc-price { font: inherit; width: 7em; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--chip); }
+/* 새 자동차 만들기 화면: 3D 미리보기 조작 · 차체 디자인 목록 */
+.vm-orbit { display: flex; flex-direction: column; gap: 6px; }
+.vm-orbit .vm-preview { cursor: grab; }
+.vm-orbit-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.vm-orbit-tools .btn { min-height: 44px; min-width: 44px; }
+.vc-bodies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.vc-bodies li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 6px 8px; border-radius: 12px; border: 1.5px solid transparent; }
+.vc-bodies li small { grid-column: 1; color: var(--sub); }
+.vc-bodies li > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+.vc-bodies li.now { border-color: var(--greenDk); }
+.vc-bodies li .btn { min-height: 44px; }
+/* 새 자동차 만들기 화면(차고 .vce-on): 꾸미기 저장 · 장착 단추도 손가락 크기 */
+.vce-on .vc-actions .btn, .vce-on .vc-actions .vc-name { min-height: 44px; }

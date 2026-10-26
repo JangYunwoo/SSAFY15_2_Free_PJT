@@ -14,8 +14,22 @@ spring:
   session:
     jdbc:
       initialize-schema: never
+  # 테스트가 끝나면 캐시된 컨텍스트 수십 개가 하나씩 닫힌다. 운영 값(30초)을 그대로 쓰면 스케줄러마다
+  # 30초씩 기다려 테스트 뒤 종료만 15분 넘게 걸린다 (CI 에서 확인). 테스트는 기다릴 일이 없다
+  lifecycle:
+    timeout-per-shutdown-phase: 1s
+  task:
+    scheduling:
+      shutdown:
+        await-termination-period: 0s  # 1s 여도 테스트 끝 종료에서 스케줄러마다 1초씩 (CI 34초)
 
 app:
+  # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
+  qa:
+    gitlab:
+      sync-interval-ms: 3600000
+    todo:
+      cron: "-"
   # 레이싱 리그 시즌 전환 · 오늘의 서킷 정산은 테스트가 직접 부른다 (정기 작업 끔)
   racing:
     season-job:
@@ -61,6 +75,12 @@ app:
   analytics:
     # 테스트 고정값. 실제 비밀값이 아니다.
     actor-secret: test-analytics-secret
+  island:
+    # 테스트 고정값 (실제 비밀 아님). 유예 · ping 은 짧게 (기다리는 테스트가 오래 걸리지 않게)
+    resume-secret: test-island-resume-secret
+    leave-grace: 1500ms
+    ping-interval: 500ms
+    timeout: 3s
   ops:
     # 감시 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 check() 를 직접 부른다)
     monitor-interval-ms: 3600000

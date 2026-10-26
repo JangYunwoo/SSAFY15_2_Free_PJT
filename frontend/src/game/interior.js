@@ -63,7 +63,7 @@ export const SHOP_INFO = {
   realty: {
     title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
     keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a', accent: '#3b3b44' }) },
-    lines: ['어서 오세요, 서울섬 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산의 수익 받기 · 팔기도 여기서 할 수 있어요.'],
+    lines: ['어서 오세요, 서울섬 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산을 팔 때도 여기로 오세요.'],
   },
   bank: {
     title: '서울섬 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
@@ -227,9 +227,9 @@ export class Interior {
       box(0.6, 0.06, 0.4, '#e9b98f', x, 1.0, -HALF_Z + 0.15, S);
       this.rect(x - 0.4, x + 0.4, -1.0, -0.2);
     }
-    // 샴푸대
-    box(1.2, 0.8, 0.8, '#ffffff', 0, 0.4, 1.8, S); box(0.8, 0.12, 0.5, '#bfe6f7', 0, 0.85, 1.8, S);
-    this.rect(-0.65, 0.65, 1.35, 2.25);
+    // 샴푸대 (문 앞 들어오는 자리를 비워 두려고 왼쪽 벽 옆)
+    box(1.2, 0.8, 0.8, '#ffffff', -3.4, 0.4, 1.8, S); box(0.8, 0.12, 0.5, '#bfe6f7', -3.4, 0.85, 1.8, S);
+    this.rect(-4.05, -2.75, 1.35, 2.25);
   }
   build_cardealer() {
     const S = this.scene;

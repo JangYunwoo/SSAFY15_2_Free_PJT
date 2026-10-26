@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import DrawnVehicleCustomizer from './DrawnVehicleCustomizer.jsx';
 import { deleteDrawnVehicle, getDrawnVehicle, listDrawnVehicles, SAVE_ERROR, updateDrawnVehicle } from '../api/drawnVehicleApi.js';
 import { canonicalLook } from '../vehicle/drawing3d/look.js';
+import { shapeOf } from '../vehicle/drawing3d/meshDoc.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
 
@@ -53,7 +54,9 @@ export default function DrawnVehicleList({ engine }) {
   async function saveLook(look) {
     const { saved } = editing;
     try {
-      const res = await updateDrawnVehicle(saved.id, { look: canonicalLook(look), revision: saved.revision });
+      // 부풀린 몸이면 꾸미기 모양 탭(두께 · 바퀴)도 같이 (서버는 mesh 의 그 두 값만 바꿈)
+      const shape = editing.model.kind === 'inflate' && saved.mesh?.kind === 'inflate' ? shapeOf(editing.model) : null;
+      const res = await updateDrawnVehicle(saved.id, { look: canonicalLook(look), revision: saved.revision, ...(shape ? { shape } : {}) });
       setNote({ kind: 'success', text: `'${res.name}' 꾸미기를 저장했어요.` });
       setEditing(null); load();
     } catch (e) {

@@ -351,9 +351,8 @@ export function flatOverlapTiles(m, samples) {
 // 고가 기둥·비탈 충돌 자리 (railway.js 가 그대로 씀). 지상 이동면 위(over)에는 기둥·충돌을 두지 않음 → 교각은 길 양옆에만
 // 고가 기둥: 땅·지천 위는 3칸마다 선로 양옆 한 쌍 · 한강 물 위는 한강 다리 교각과 같은 규칙 (bridgePiers.js)
 //  물 위 구간마다 강가에서 PIER_BANK_GAP 칸 넘게 · 기둥끼리 빈 물 PIER_CLEAR 칸 이상, 굵은 기둥 하나 (han: true)
-//  pierRows(bridgePierRows): 옆(RAIL_ALIGN_X 칸 안)에 한강 다리가 있으면 그 다리 교각 줄과 같은 z 에 세움 → 수상택시 물길이 한 줄로 이어짐
-const RAIL_ALIGN_X = 20;
-export function railSupports(samples, pierRows = []) {
+//  pierRows: 예전엔 옆 한강 다리 교각 줄과 같은 z 에 세웠음 · 다리가 강둑에 직각으로 기울어진 뒤로는 철교 길이를 고르게 나눔 (인자는 호환용)
+export function railSupports(samples, pierRows = []) { // eslint-disable-line no-unused-vars
   const pillars = [], colliders = [];
   const N = samples.length;
   for (let i = 0; i < N; i += 6) {
@@ -368,17 +367,9 @@ export function railSupports(samples, pierRows = []) {
     if (!samples[a].han) { n++; continue; }
     let len = 0; while (len < N && samples[(a + len) % N].han) len++;
     n += len;
-    const run = Array.from({ length: len }, (_, j) => (a + j) % N), mid = samples[run[len >> 1]];
-    const near = pierRows.find((b) => Math.abs((b.x0 + b.x1) / 2 - mid.x) < RAIL_ALIGN_X && b.water && mid.z > b.water[0] - 4 && mid.z < b.water[1] + 4);
-    let picks;
-    if (near) { // 다리 교각 줄마다 z 가 가장 가까운 샘플 (1.5칸 안에 있을 때만)
-      picks = [];
-      for (const z of near.rows) {
-        const i = run.reduce((best, j) => (Math.abs(samples[j].z - z) < Math.abs(samples[best].z - z) ? j : best), run[0]);
-        if (Math.abs(samples[i].z - z) < 1.5) picks.push(i);
-      }
-    }
-    else { const rows = Math.max(1, Math.min(PIER_ROWS_MAX, Math.floor((len * RAIL_STEP) / PIER_PITCH) - 1)); picks = Array.from({ length: rows }, (_, r) => run[Math.round(((r + 1) * len) / (rows + 1))]); }
+    const run = Array.from({ length: len }, (_, j) => (a + j) % N);
+    // 철교 길이를 고르게 나눈 자리 (한강 도로 다리는 강둑에 직각으로 기울어져 교각 줄을 맞추지 않음 · 줄 사이 빈 물은 PIER_PITCH 로 8칸 넘게)
+    const rows = Math.max(1, Math.min(PIER_ROWS_MAX, Math.floor((len * RAIL_STEP) / PIER_PITCH) - 1)), picks = Array.from({ length: rows }, (_, r) => run[Math.round(((r + 1) * len) / (rows + 1))]);
     for (let i of picks) {
       // 샘플에 pierOk(둘레가 다 물인지)가 있으면 강가에 붙은 자리는 물 가운데 쪽 가장 가까운 괜찮은 샘플로 옮김
       if (samples[i].pierOk === false) { const k0 = run.indexOf(i), dir = k0 < len / 2 ? 1 : -1; let k1 = k0; while (k1 >= 0 && k1 < len && samples[run[k1]].pierOk === false) k1 += dir; if (k1 < 0 || k1 >= len) continue; i = run[k1]; }

@@ -6,10 +6,10 @@
 //  진행은 WebSocket /ws/racing/{roomId} (racing/net/RoomClient.ts)
 // ============================================================
 import { call } from './v1.js';
+import { roomSocketUrl } from '../net/RoomSocket.js';
 
 export function racingSocketUrl(room, env = import.meta.env, loc = globalThis.location) {
-  const base = env?.VITE_WS_BASE || env?.VITE_API_BASE || `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}`;
-  return `${base.replace(/^http/, 'ws').replace(/\/$/, '')}/ws/racing/${encodeURIComponent(room)}`;
+  return roomSocketUrl('racing', room, env, loc);
 }
 
 export const racingRoomApi = {

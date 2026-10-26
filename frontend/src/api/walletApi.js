@@ -4,6 +4,8 @@
 // ============================================================
 import { call } from './v1.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
+import { ITEMS as SHOP_ITEMS, ITEM_ICON } from '../data/catalog.js';
+import { FARM_ITEMS } from '../game/farmView.js';
 
 export const walletApi = {
   // GET /api/v1/me/inventory → { items: [{ itemCode, quantity, name? }] }
@@ -18,11 +20,25 @@ export const walletApi = {
   rideTaxi: (destination, fare, key, parcelId, at) => call('POST', '/taxi-rides', { destination, fare, ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
 };
 
-// 아이템 코드 → 보여 줄 이름·그림 (서버가 name 을 주면 그걸 씀)
+// 아이템 코드 → 보여 줄 이름·그림. 서버 가방(/me/inventory)은 코드 · 수량만 주므로 화면 카탈로그에서 찾음 (서버가 name 을 주면 그걸 씀)
+//  찾는 순서: 여기 따로 둔 것 → 텃밭 씨앗 · 작물(shared/crops.json) → 옷 · 소품 · 가구 · 얼굴(shared/customization.json · items.json)
 export const ITEMS = {
   FRUIT: { name: '과일', icon: '🍎' },
+  VEHICLE_TEMPLATE_SEOUL_CAR: { name: '서울섬 자동차', icon: '🚗' },
 };
-export const itemInfo = (it) => ({ name: it.name || ITEMS[it.itemCode]?.name || CUSTOM_ITEMS[it.itemCode]?.name || it.itemCode, icon: ITEMS[it.itemCode]?.icon || '📦' });
+const KIND_ICON = { top: '👕', bottom: '👖', hat: '🧢', acc: '👓', furniture: '🛋️', hair: '💇', face: '🙂' };
+const FACE_ICON = { eyes: '👀', nose: '👃', mouth: '👄' }; // 성형외과 부위: eyes_sparkle → eyes
+function known(code) {
+  if (ITEMS[code]) return ITEMS[code];
+  if (FARM_ITEMS[code]) return FARM_ITEMS[code];
+  const it = CUSTOM_ITEMS[code] || SHOP_ITEMS[code];
+  if (!it) return null;
+  return { name: it.name, icon: ITEM_ICON[it.style] || (it.kind === 'face' && FACE_ICON[code.split('_')[0]]) || KIND_ICON[it.kind] || '📦' };
+}
+export const itemInfo = (it) => {
+  const k = known(it.itemCode);
+  return { name: it.name || k?.name || it.itemCode, icon: k?.icon || '📦' };
+};
 
 // 벨이 늘고 준 까닭 (coin_transactions.reason_type, docs/mvp.md)
 export const REASONS = {

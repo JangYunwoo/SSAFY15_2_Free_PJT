@@ -68,6 +68,8 @@ export interface RacePlan {
   time: TimeOfDay;
   tyre: Compound;
   slots: GridSlot[];
+  /** 서버 랩 교차 검증 판 id (방장이 회원일 때만, lapCheck.ts) */
+  raceId?: string;
 }
 
 export type Message =

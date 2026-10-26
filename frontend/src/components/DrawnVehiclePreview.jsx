@@ -66,7 +66,14 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
       ray.setFromCamera(ndc, camera);
       const hit = ray.intersectObject(pivot.children[0], true)[0];
       if (!hit) return;
-      if (hit.face?.materialIndex === 1) onPickRef.current({ side: 'edge' });
+      // 자동차(차체 + 그림 색): 차체 · 보조 조각만 고른다
+      if (model.kind === 'chassis') {
+        const tag = hit.object.userData.meshTag;
+        if (tag === 'body' || tag === 'secondary') onPickRef.current({ side: 'slot', slot: tag });
+        return;
+      }
+      // 부풀린 몸(2판)의 1번 재질은 뒤 장(뒷면 색), 압출 몸통은 두께 면
+      if (hit.face?.materialIndex === 1) onPickRef.current(model.kind === 'inflate' && hit.uv ? { side: 'back', u: hit.uv.x, v: hit.uv.y } : { side: 'edge' });
       else if (hit.uv) onPickRef.current({ side: 'face', u: hit.uv.x, v: hit.uv.y });
     };
     renderer.domElement.addEventListener('pointerdown', onDown);

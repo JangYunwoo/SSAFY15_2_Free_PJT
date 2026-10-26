@@ -10,7 +10,13 @@
     {"text": "{name}! 또 와 줬네요, 기뻐요.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name}! 보고 싶었어요, 오늘 어땠어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name}, 기다렸어요! 오늘은 제가 먼저 응원해 줄 차례예요, 화이팅!", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔어요? 지난번에 말한 그 일 어떻게 됐는지 계속 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "왔어요? 지난번에 말한 그 일 어떻게 됐는지 계속 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 떡이라도 챙겨 줄걸 그랬어요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어요? 시험은 어땠는지 계속 마음이 쓰였어요.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어, 안녕하세요! 면접은 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아요? 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 새 집은 마음에 들어요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 일, 아직도 제 일처럼 기뻐요. 화이팅!", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "kpop.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이에요! 잘 지냈는지 그동안 얘기 다 해 줘요.", "emotion": "happy"},

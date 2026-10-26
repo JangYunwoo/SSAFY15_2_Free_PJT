@@ -20,6 +20,11 @@ export interface Racer {
   lastPoint?: number;
   /** Time penalties to add to the race time (s), e.g. track limits. */
   penalty?: number;
+  /** PeerJS id of the human driving it (network races), for lap reports. */
+  peerId?: string;
+  /** Start/finish lines crossed (0 = first crossing) and the race time of the last one. */
+  linesCrossed?: number;
+  lineAt?: number;
 }
 
 export type RaceState = 'countdown' | 'racing' | 'finished';
@@ -42,6 +47,8 @@ export class RaceManager {
   time = 0;
   private readonly samples: number;
   private finishOrder = 0;
+  /** A car completed a lap (line to line, like LapTimer): server lap cross-check (lapCheck.ts). */
+  onLap: ((r: Racer, lapTime: number) => void) | null = null;
 
   constructor(
     private readonly track: Track,
@@ -82,6 +89,12 @@ export class RaceManager {
       if (r.finished) continue;
       const before = Math.floor(r.progress / TIMING_STEP);
       r.progress += delta;
+      const crossed = r.progress >= 0 ? Math.floor(r.progress / n) : -1;
+      if (crossed > (r.linesCrossed ?? -1)) {
+        if (r.lineAt !== undefined && crossed > 0) this.onLap?.(r, this.time - r.lineAt);
+        r.lineAt = this.time;
+        r.linesCrossed = crossed;
+      }
       // Timing points: remember when this car passed each one.
       const point = Math.floor(r.progress / TIMING_STEP);
       if (point > before && r.progress > 0) {

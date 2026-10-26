@@ -23,18 +23,21 @@ test('three islands of different sizes float on the Han just west of the Banpo B
   const [sebit, solbit, gabit] = ['sebit', 'solbit', 'gabit'].map(island);
   assert.ok(gabit.rx * gabit.rz > sebit.rx * sebit.rz && sebit.rx * sebit.rz > solbit.rx * solbit.rz, 'gabit > sebit > solbit');
   assert.ok(sebit.x > solbit.x && sebit.x > gabit.x && gabit.z > solbit.z, 'sebit nearest the bridge · solbit north-west · gabit south-west');
-  const east = sebit.x + sebit.rx;
-  assert.ok(east <= banpo.x0 - 4 && east >= banpo.x0 - 8, `sebit east edge ${east} vs bridge ${banpo.x0}`);
+  // 세빛섬 동쪽 끝에서 반포대교 상판(기울어진 띠)까지 4~8칸 (다리 바로 서쪽 · 분수 물줄기 밖)
+  const ex = sebit.x + sebit.rx, ez = sebit.z, dx = ex - banpo.cx, dz = ez - banpo.cz, s = dx * banpo.ux + dz * banpo.uz, a = dx * banpo.vx + dz * banpo.vz;
+  const gap = Math.hypot(Math.max(banpo.s0 - s, 0, s - banpo.s1), Math.max(Math.abs(a) - banpo.hw, 0));
+  assert.ok(a < 0 && gap >= 4 && gap <= 8, `sebit east edge is ${gap.toFixed(2)} tiles ${a < 0 ? 'west' : 'east'} of the bridge deck`);
   for (const i of parts.islands) for (const [x, z] of [[i.x, i.z], ...rim(i).filter((_, k) => k % 6 === 0)]) assert.ok(water(x, z), `${i.name} (${x.toFixed(1)}, ${z.toFixed(1)}) is not river water`);
 });
 
-test('footbridges link the three islands and reach the south bank; the door sits on the bank by a road', () => {
+test('footbridges link the three islands and reach the south bank; the door sits on the bank in the park', () => {
   for (const w of parts.walks.filter((q) => q.bank)) assert.ok(map.isLand(tileAt(w.b[0], w.b[1])), `bank end (${w.b}) on land`);
   let gap = 0; const g = island('gabit');
   for (let z = g.z + g.rz + 0.5; water(g.x, z); z++) gap++;
   assert.ok(gap >= 1 && gap <= 2, `gabit is ${gap} tiles off the bank`);
   const door = [L.x + L.door[0], L.z + L.door[1]];
-  assert.ok(map.isLand(tileAt(...door)) && map.doors.some((d) => d.id === 'sebitseom'), 'door on land and a road-network terminus');
+  // 반포한강공원 안 강둑 (공원을 걸어서 들어옴 · 차도 연결로 없음)
+  assert.ok(map.isLand(tileAt(...door)) && map.hanParkOf[tileAt(...door)] === map.hanParkFrames.findIndex((f) => f?.id === 'banpo'), 'door on land in Banpo Hangang park');
   assert.ok(parts.walks.some((w) => w.bank && Math.hypot(w.b[0] - door[0], w.b[1] - door[1]) < 0.5), 'door at the sebit footbridge end');
   // 출입구에서 걸어서 세 섬 모두 (걷는 판 안으로만)
   const key = (x, z) => `${Math.round(x / 0.25)},${Math.round(z / 0.25)}`, seen = new Set([key(...door)]), q = [[door[0], door[1] - 0.6]];

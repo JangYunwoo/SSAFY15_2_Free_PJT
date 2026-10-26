@@ -18,7 +18,10 @@ import { WORLD_SCALE } from './mapConst.js';
 const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c99468';
 const RAIL_FENCE_H = 0.6; // 이보다 높은 고가 구간에 난간
 const CAR_GAP = 3.1;       // 열차 칸 사이
+const TRAINS = 3;          // 선로 위 열차 수 (탈 수 있는 열차 하나 + 같은 간격으로 도는 열차들)
+const MIN_GAP = 0.75;      // 열차 사이 최소 간격 (선로를 TRAINS 등분한 길이의 비율) · 이보다 가까우면 뒤 열차가 기다림
 const TRAM_V = 11 * WORLD_SCALE;    // 달리는 속도
+const VIADUCT_CLIMB = 0.6; // 한 걸음에 오를 수 있는 높이 (계단·비탈은 조금씩 · 고가 밑에서 상판으로 뛰어오르지 않게)
 const COURSE_R = 2.5, LOOK = 8, AT_GRADE = 0.35; // 레이스 코스에서 이 안이면 코스 위 · 이만큼(칸) 앞을 보고 멈춤 · 이보다 낮으면 땅 높이
 
 // 레이스 코스 위 칸 (코스가 바뀔 때만 다시 셈)
@@ -38,6 +41,8 @@ export class Railway {
     this.win = basic({ color: TRAM.glassDay }); // 창 유리 (세 칸 같이 · 밤에 불 켜짐)
     this.cars = [0, 1, 2].map((i) => { const c = makeTramCar(i === 0, this.win); world.scene.add(c); return c; });
     this.head = 0; this.dir = 1;  // 맨 앞 칸 위치(거리)와 달리는 방향
+    // 그 밖의 열차: 선로를 TRAINS 등분한 간격으로 같은 방향 · 같은 속도로 늘 돎 (타는 열차가 승강장으로 옮겨 가도 그대로)
+    this.others = Array.from({ length: TRAINS - 1 }, (_, n) => ({ head: ((n + 1) * this.len) / TRAINS, cars: [0, 1, 2].map((i) => { const c = makeTramCar(i === 0, this.win); world.scene.add(c); return c; }) }));
     this.ride = null;
     this.held = false;            // 레이스 때문에 멈춤
   }
@@ -57,9 +62,13 @@ export class Railway {
   rideSeconds(fromId, toId) { return Math.round(5 + Math.max(5, this.route(fromId, toId).dist / TRAM_V)); }
 
   placeTrain() {
+    this.placeCars(this.cars, this.head, this.dir);
+    for (const o of this.others) this.placeCars(o.cars, o.head, this.dir);
+  }
+  placeCars(cars, head, dir) {
     for (let i = 0; i < 3; i++) {
-      const d = this.head - i * CAR_GAP * this.dir, p = this.at(d), q = this.at(d + 0.6 * this.dir);
-      const c = this.cars[i];
+      const d = head - i * CAR_GAP * dir, p = this.at(d), q = this.at(d + 0.6 * dir);
+      const c = cars[i];
       c.position.set(p.x, p.h + 0.04, p.z);
       c.rotation.set(0, Math.atan2(q.x - p.x, q.z - p.z), 0);
       c.rotateX(-Math.atan2(q.h - p.h, 0.6));
@@ -76,7 +85,15 @@ export class Railway {
   }
   // 평소: 경로를 천천히 빙글빙글
   update(dt) {
-    if (!this.ride) { const step = dt * 5; this.held = this.blockedByRace(step); if (!this.held) this.head = this.wrap(this.head + step * this.dir); }
+    const step = dt * 5;
+    // 열차 간격: 달리는 쪽으로 다른 열차(맨 앞 칸 기준)가 MIN_GAP 안이면 그 자리에서 기다림 → 역에 서는 탈 수 있는 열차를 뒤 열차가 따라붙지 않음
+    const minGap = this.len / TRAINS * MIN_GAP, heads = [this.head, ...this.others.map((o) => o.head)];
+    const gapAhead = (h, dir, self) => Math.min(...heads.filter((_, i) => i !== self).map((q) => this.wrap((q - h) * dir)));
+    if (!this.ride) { this.held = this.blockedByRace(step) || gapAhead(this.head, this.dir, 0) < minGap; if (!this.held) this.head = this.wrap(this.head + step * this.dir); }
+    this.others.forEach((o, n) => {
+      if (gapAhead(o.head, this.dir, n + 1) < minGap) return; // 다른 열차도 탈 수 있는 열차와 같은 방향 (엇갈려 서로 기다리다 멈추지 않게)
+      if (!tramHeldByRace((d) => this.at(d), o.head, this.dir, 2 * CAR_GAP, (x, z, h) => h < AT_GRADE && !!this.cells?.has(`${Math.floor(x)},${Math.floor(z)}`), step, LOOK)) o.head = this.wrap(o.head + step * this.dir);
+    });
     this.placeTrain();
   }
 
@@ -134,10 +151,17 @@ export function buildRailway(world) {
   for (const st of world.stations) { stationIdx[st.id] = st.sample; buildStop(world, st, samples[st.sample]); }
   // 고가 승강장·계단을 걸어서 밟음 (engine 이 플레이어 높이·이동에 씀 · 차는 groundY 그대로 → 밑 도로로 지나감)
   const raised = world.stations.filter((st) => st.h > 0).map((st) => ({ x: st.x, z: st.z, h: st.h, side: st.side, tx: samples[st.sample].tx, tz: samples[st.sample].tz }));
-  world.walkY = (x, z, y) => stopWalkY(raised, x, z, y, world.groundY(x, z));
-  world.walkStepOk = (x, z, nx, nz, y) => stopStepOk(raised, x, z, nx, nz, y, world.groundY);
+  world.walkY = (x, z, y) => stopWalkY(raised, x, z, y, world.levelY ? world.levelY(x, z, y) : world.groundY(x, z)); // 한강공원 고가 진입로 밑·위 (city.js levelY)
+  // 한강 다리 상판 → 공원 위 고가: 같은 층(levelY)으로 이어 걸음 (땅 높이로 재면 상판 끝이 낭떠러지라 막힘) · 고가 밑에서 상판으로 훌쩍 오르지 않음
+  const level = (y) => (gx, gz) => (world.levelY ? world.levelY(gx, gz, y) : world.groundY(gx, gz));
+  world.walkStepOk = (x, z, nx, nz, y) => {
+    if (!stopStepOk(raised, x, z, nx, nz, y, level(y))) return false;
+    const cur = world.walkY(x, z, y), next = world.walkY(nx, nz, cur);
+    return next - cur <= VIADUCT_CLIMB;
+  };
   const rail = new Railway(world, samples, stationIdx);
   rail.head = stationIdx[STATIONS[0].id] * STEP;
+  rail.others.forEach((o, n) => { o.head = rail.wrap(rail.head + ((n + 1) * rail.len) / TRAINS); }); // 다른 열차는 탈 수 있는 열차 자리에서 선로를 3등분한 곳부터
   rail.placeTrain();
   return rail;
 }

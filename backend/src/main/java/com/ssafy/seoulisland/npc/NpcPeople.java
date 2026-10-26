@@ -69,16 +69,27 @@ final class NpcPeople {
      * @param bond_below 친밀도가 이 단계보다 낮으면 (new &lt; known &lt; friend &lt; close)
      * @param action     {@link NpcAction} 이름
      * @param place_tag  같이 갈 명소 · 놀이의 꼬리표 (world.json place_tags)
-     * @param chance_by  거절 확률 식 (예: {@code 0.5 - ei/2}). 씨앗 난수로 정한다 — 같은 사람이 같은 칸에 연타해도 같은 결과
+     * @param chance_by  거절 확률 식 (예: {@code 0.5 - ei/2}). 씨앗 난수로 정한다 — 같은 사람이 같은 칸에 연타해도 같은 결과.
+     *                   결과는 {@link NpcState#CHANCE_CAP} 에서 자른다 (설계 14-2 R2). 늘 거절 · 늘 수락을 정하는 데는 쓰지 않는다 (→ dayoff)
+     * @param dayoff     true 면 쉬는 날만 · false 면 일하는 날만 ({@link NpcState#dayOff}, 섬 날짜 이레마다 하루 — 8-2 철이)
      */
     record Cond(List<String> doing, List<String> slot, List<String> time, List<String> mood, List<String> energy,
-            String bond_below, List<String> action, List<String> place_tag, String chance_by) {
+            String bond_below, List<String> action, List<String> place_tag, String chance_by, Boolean dayoff) {
+        /** 시간이 지나면 풀리는 조건인가 (하는 일 · 칸 · 시간대 · 쉬는 날) — 확률이 아니면 대화창이 미리 회색 + 풀리는 시각을 보인다 */
+        boolean timed() {
+            return doing != null || slot != null || time != null || dayoff != null;
+        }
     }
 
     /** 거절 조건 하나: 조건 · 고를 노트 주제 ({@code refuse.*}) · 싫은 걸 시킨 것인가 (기분 −0.1, 설계 4-3) */
     record Refuse(@JsonProperty("if") Cond cond, String note, Boolean dislike) {
         boolean disliked() {
             return Boolean.TRUE.equals(dislike);
+        }
+
+        /** 확률 거절인가 (처음 같이 하기 · 연속 거절 상한이면 건너뜀, 설계 14-2 9단계) */
+        boolean chance() {
+            return cond.chance_by() != null;
         }
     }
 
@@ -140,6 +151,8 @@ final class NpcPeople {
     static final Map<String, Object> SPOTS = section("spots");
     /** 관계표 (설계 8-3): 주민 → 가까운 사이 [{ with, how }] */
     static final Map<String, Object> RELATIONS = section("relations");
+    /** 주민 수첩 '알게 된 것' 사실 표 (설계 14-2 10단계): 주민 → [{ id, label, text }] ({@link NpcKnown}) */
+    static final Map<String, Object> KNOWN = section("known");
 
     private static Map<String, Person> readAll() {
         Map<String, Person> out = new LinkedHashMap<>();

@@ -17,26 +17,26 @@ export const RESIDENCE_TYPES = Object.freeze({
   officetel: type({ label: '오피스텔', icon: '🏙️', mw: 4.2, md: 3.4, floors: 6, unitsPerFloor: 2, firstUnitFloor: 2, floorHeight: 1.8, style: 'OFFICETEL' }), // 예전 3.4 폭은 탑처럼 날씬해 보여서 넓힘
 });
 
-// 건물: 코드(세대 필지 코드의 앞부분)·이름·종류·자리 (송파구 남쪽 단지 길 양옆, 위치 시험용)
+// 건물: 코드(세대 필지 코드의 앞부분)·이름·종류·자리 (송파구 남쪽 끝 단지 길 북쪽에 한 줄 · 석촌호수·롯데월드를 넓히면서 남쪽으로 옮김)
 export const RESIDENCES = Object.freeze([
-  Object.freeze({ code: 'SONGPA-APT1', name: '송파 햇살아파트', type: 'apartment', x: 127, z: 100.25, rotY: 0 }),
-  Object.freeze({ code: 'SONGPA-OFT1', name: '송파 별빛오피스텔', type: 'officetel', x: 135.6, z: 100.25, rotY: 0 }),
-  Object.freeze({ code: 'SONGPA-H1', name: '송파 단독주택 1', type: 'house', x: 126, z: 109.4, rotY: Math.PI }),
-  Object.freeze({ code: 'SONGPA-H2', name: '송파 단독주택 2', type: 'house', x: 132.4, z: 109.4, rotY: Math.PI }),
-  Object.freeze({ code: 'SONGPA-H3', name: '송파 단독주택 3', type: 'house', x: 138.8, z: 109.4, rotY: Math.PI }),
+  Object.freeze({ code: 'SONGPA-APT1', name: '송파 햇살아파트', type: 'apartment', x: 124.5, z: 116.25, rotY: 0 }),
+  Object.freeze({ code: 'SONGPA-OFT1', name: '송파 별빛오피스텔', type: 'officetel', x: 135, z: 116.25, rotY: 0 }),
+  Object.freeze({ code: 'SONGPA-H1', name: '송파 단독주택 1', type: 'house', x: 142.5, z: 114.6, rotY: 0 }),
+  Object.freeze({ code: 'SONGPA-H2', name: '송파 단독주택 2', type: 'house', x: 148.9, z: 114.6, rotY: 0 }),
+  Object.freeze({ code: 'SONGPA-H3', name: '송파 단독주택 3', type: 'house', x: 155.3, z: 114.6, rotY: 0 }),
 ]);
 
 // 주거 단지 안 길: 도로망(roads.json)에 같이 들어감 (roadSource.buildFromSource) · 끝은 건물 출입구 옆 종점
 export const RESIDENCE_LANES = Object.freeze([
-  Object.freeze({ name: '송파 주거단지 길', points: Object.freeze([[112.54, 104], [140, 104]]) }),
+  Object.freeze({ name: '송파 주거단지 길', points: Object.freeze([[123.3, 120], [156.5, 120]]) }),
 ]);
 
 // 단지 길 가로등: 비워 둘 자리(건물 바닥·출입구 앞마당) 밖, 단지 길 가장자리에서 0.6칸 (tests/residences.test.js)
-//  자동 배치(world.buildLamps)는 앞마당을 피하느라 단지 길에 하나만 남아서 직접 놓음
+//  자동 배치(world.buildLamps)는 앞마당을 피하느라 단지 길에 하나만 남아서 직접 놓음 · 건물이 모두 북쪽이라 길 남쪽에
 export const RESIDENCE_LAMPS = Object.freeze([
-  Object.freeze({ x: 123, z: 105.6 }),   // 단독주택 1 서쪽
-  Object.freeze({ x: 129.2, z: 105.6 }),  // 단독주택 1·2 사이
-  Object.freeze({ x: 131.15, z: 102.4 }),  // 아파트·오피스텔 사이 (길 건너 단독주택 3 앞마당 밖)
+  Object.freeze({ x: 129.5, z: 121.6 }),  // 아파트·오피스텔 사이
+  Object.freeze({ x: 138.8, z: 121.6 }),  // 오피스텔·단독주택 1 사이
+  Object.freeze({ x: 152.1, z: 121.6 }),  // 단독주택 2·3 사이
 ]);
 
 export const residenceType = (b) => RESIDENCE_TYPES[b.type];

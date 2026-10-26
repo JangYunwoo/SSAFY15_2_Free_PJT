@@ -40,11 +40,30 @@ export const npcApi = {
   // GET /api/v1/npcs/bonds → 200 { bonds: { rangi: 'friend', mongsil: 'new' } } (내 친밀도 단계, 회원만 — 친구 이상이면 지나가며 이름을 부름)
   bonds: () => call('GET', '/npcs/bonds', null, undefined, 10000),
 
+  // GET /api/v1/npcs/notebook → 200 { day, minute, now, residents: [{ code, name, doing, state, at, start, end, bond: { stage, next, progress, met }, facts: [{ id, label, known, text? }],
+  //  photo(아는 사이부터 수첩 사진), secret(친구부터 비밀 이야기), request: { label, state } | null (열린 부탁) }] }
+  //  🗒️ 주민 수첩 (회원만, 설계 14-2 10단계): 있는 곳은 계획표 칸 · 알게 된 것은 대화에서 주민이 말해 준 사실만 text 가 옴
+  notebook: () => call('GET', '/npcs/notebook', null, undefined, 10000),
+
   // POST /api/v1/npcs/{code}/hold → 200 { held, until } (대화창을 열면 모든 화면에서 주민이 멈춤, 설계 5-5). 한 사람 몫 3분 · 그 뒤 5분은 held=false
   hold: (code) => call('POST', `${npc(code)}/hold`, null, undefined, 5000),
 
-  // GET /api/v1/npcs/{code}/mode → 200 { mode: talk | rest }. 대화창을 열 때 같이 하기 버튼을 보일지 (자리는 안 잡음)
+  // GET /api/v1/npcs/{code}/mode → 200 { mode: talk | rest, now, buttons: { go_walk | go_ride | follow | play: { state: ok | soon | no, until, clock, when, doing, note, speech } }, promise,
+  //  request: { state: new | open | ready | done | gift, kind, label, item } }
+  //  대화창을 열 때 (자리는 안 잡음). soon: 잠 · 일 칸 → 회색 + 풀리는 시각 · no: GPU 쉼 등 → 회색 + 주민다운 이유 한 줄 (설계 14-2 9단계)
   mode: (code) => call('GET', `${npc(code)}/mode`, null, undefined, 5000),
+
+  // POST /api/v1/npcs/{code}/promise { action: 'go_walk', place } → 200 { action, place, at, clock, when, speech, emotion }
+  //  [🤙 약속 잡기 ▸ 장소]: 그 버튼이 soon 일 때만 (아니면 409 NPC_NO_PROMISE). 약속 시각에 섬에 있으면 주민이 먼저 말 걸고 같이 감
+  promise: (code, body) => call('POST', `${npc(code)}/promise`, body, undefined, 10000),
+
+  // POST /api/v1/npcs/{code}/request → 200 { state, speech, emotion, label, bells, coinBalance, gift, bond, speechId }
+  //  🙋 [부탁 있어?] (설계 14-2 11단계): asked 새 부탁 · wait 아직 · done 끝냄(벨 · 친밀도 +3) · none 오늘은 없음 · gift 단짝 선물.
+  //  벨은 서버가 정함 (본문 없음). 하루(섬 날짜) 한 번
+  request: (code) => call('POST', `${npc(code)}/request`, null, undefined, 15000),
+
+  // POST /api/v1/npcs/{code}/report { speech, mode, note?, reason? } → 200 { ok } (주민 대사 신고 → 운영팀 목록)
+  report: (code, body) => call('POST', `${npc(code)}/report`, body, undefined, 10000),
 
   // 미리 만든 노트 목소리 (대답의 voice 주소, "/api/v1/npcs/{code}/voice/{파일}") → Blob. 파일이 없으면 404
   prebaked: (url) => call('GET', String(url).replace(/^\/api\/v1/, ''), null, undefined, 10000, { responseType: 'blob' }),
@@ -61,4 +80,15 @@ export const npcApi = {
 
   // GET /api/v1/npcs/{code}/speech/{speechId}?part=n → audio/wav (방금 받은 대사의 n 번째 문장). 없는 문장 404 SPEECH_PART_NOT_FOUND · TTS 가 없으면 503
   speech: (code, speechId, part) => call('GET', `${npc(code)}/speech/${encodeURIComponent(speechId)}?part=${part}`, null, undefined, 30000, { responseType: 'blob' }),
+
+  // ---- 내 화면에서만 주민 꾸미기 (설계 14-3, 회원만 · 섬에 안 알림) ----
+  // GET /api/v1/npcs/looks → 200 { looks: [{ code, vehicleId, vehicleRevision, nickname }] } (꾸민 주민만)
+  looks: () => call('GET', '/npcs/looks', null, undefined, 10000),
+  // GET /api/v1/npcs/looks/vehicles → 200 { items: [{ id, name, revision, thumbUrl, colors }] } (주민 몸으로 고를 수 있는 내 앞모습 캐릭터 탈것)
+  lookVehicles: () => call('GET', '/npcs/looks/vehicles', null, undefined, 10000),
+  // PUT /api/v1/npcs/{code}/look { vehicleId, nickname } → 200 { look, reaction: { speech, emotion } | null } (처음 별명이면 주민 한마디)
+  //  400 INVALID_NPC_NICKNAME · 400 NPC_LOOK_NOT_CHARACTER · 404 DRAWN_VEHICLE_NOT_FOUND (남의 것 · 지운 것)
+  saveLook: (code, body) => call('PUT', `${npc(code)}/look`, body, undefined, 10000),
+  // DELETE /api/v1/npcs/{code}/look → 204 ([원래대로])
+  resetLook: (code) => call('DELETE', `${npc(code)}/look`, null, undefined, 10000),
 };

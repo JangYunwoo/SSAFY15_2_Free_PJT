@@ -17,6 +17,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.player.PlayerRepository;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -29,16 +30,15 @@ import tools.jackson.databind.json.JsonMapper;
 class PropertyApiTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper mapper;
+    @Autowired PlayerRepository players;
 
     private long player(String nickname, int coins) throws Exception {
         String body = mvc.perform(post("/api/players").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nickname\":\"" + nickname + "\",\"look\":{\"type\":\"human\"}}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         long id = mapper.readTree(body).get("id").asLong();
-        if (coins > 0) mvc.perform(post("/api/players/" + id + "/records")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"gameId\":\"fruit\",\"score\":1,\"coins\":" + coins + "}"))
-                .andExpect(status().isOk());
+        // 미니게임 기록은 이제 서버가 점수로 벨을 정한다 (S9) — 테스트 벨은 바로 넣는다
+        if (coins > 0) players.findById(id).orElseThrow().earn(coins);
         return id;
     }
 

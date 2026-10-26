@@ -1,6 +1,6 @@
 // ============================================================
 //  다른 주민들 (멀티플레이)
-//  - 서버가 0.1초마다 보내 주는 위치를 0.15초 늦게 따라가며 부드럽게 보여 줌 (보간)
+//  - 서버가 0.1초마다 보내 주는 위치를 0.25초 늦게 따라가며 부드럽게 보여 줌 (보간)
 //  - 머리 위 이름표 · 채팅 말풍선은 DOM(#nameTags)으로 그림 (글씨가 또렷하게)
 //    휘는 지평선 셰이더와 같은 식으로 화면 위치를 계산해서 캐릭터 머리에 딱 붙음
 //  - 가게 안 · 미니게임 · 열차 안에 있는 주민은 섬에서 안 보임 (주민 목록엔 나옴)
@@ -8,20 +8,23 @@
 //    주민이 나가면(leave · 연결 끊김 · 다시 접속) 차도 같이 지움 → 유령 차가 남지 않음
 //  - 주민이 그린 탈것을 소환 중이면(dv) 그 몸통으로 그림 (RemoteCar.setDrawn)
 //  - 친구 차에 동승 중인 주민(on = 운전자 id)은 숨기고, 운전자 이름표를 "🚗 운전자 · 동승자" 로 합침 (rideAlong.js)
-//  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐. 접속마다 바뀌는 id 와 달리 다시 접속해도 같음
+//  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐
+//  - id 는 공개 번호: 다시 붙어도 같음 (서버 다듬기 S1). 탭을 숨긴 주민(aw · away)은 이름표 앞에 💤
+//  - 거리로 거르기 (S5): 서버는 80m 안은 0.1초마다, 200m 안은 0.5초마다(hz:2 → 보간을 늦춰 끊김 없이), 그 밖은 안 보낸다.
+//    5초마다 오는 roster 에 있는 주민은 "멂" → 사람은 숨기고 대강 자리로 미니맵 · 목록만 (퇴장 알림 없음). 다시 state 가 오면 보임
 // ============================================================
 import * as THREE from 'three';
 import { Avatar } from './character.js';
 import { makeTaxiBoat } from './watertaxi.js';
-import { ACTOR } from './seoulMap.js';
+import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
-import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
+import { ModelCache, RemoteCar } from './remoteCars.js';
+import { pushPose, samplePose, markFar } from './remoteMotion.js';
 import { isRace, sameRaceSpace } from './raceSpace.js';
 import { racingTitleOf } from './racingTitles.js';
+import { bindReport } from './reportTarget.js';
 
-const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
-const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
 export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
@@ -50,9 +53,13 @@ export class Others {
   }
   add(p) {
     if (this.list.has(p.id)) this.remove(p.id);
-    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
+    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null, away: !!p.aw };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
+    if (r.member) { // 🚨 회원의 말풍선: 오른쪽 클릭 · 길게 누르기 → 신고
+      r.tag.el.classList.add('reportable');
+      bindReport(r.tag.bubble, () => (r.tag.bubble.textContent ? { id: r.id, name: r.name } : null));
+    }
     r.car = new RemoteCar(this.world.scene, this.models);
     r.car.setVehicle(p.v ?? null);
     r.car.setDrawn(p.dv ?? null);
@@ -69,6 +76,13 @@ export class Others {
     this.publish(true);
   }
   state(ps) { for (const p of ps) { const r = this.list.get(p.id); if (r) this.push(r, p); } }
+  // 먼 주민 { id, x, z, pl, c?: [x, z, h] } (서버 다듬기 S5): 위치 갱신이 끊긴 사람 — 사람은 숨기고 대강 자리에 세워 둠
+  roster(ps) {
+    if (!Array.isArray(ps)) return;
+    const now = performance.now();
+    for (const p of ps) { const r = this.list.get(p?.id); if (r) markFar(r, p, now); }
+    this.publish(false);
+  }
   look(id, look) {
     const r = this.list.get(id);
     if (!r) return;
@@ -78,6 +92,8 @@ export class Others {
     r.look = look; r.av = this.makeAvatar(look);
     r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
   }
+  // 자리 비움 💤 (그 주민 탭이 뒤로 감). 모르는 주민이면 무시
+  away(id, on) { const r = this.list.get(id); if (r) { r.away = !!on; this.publish(true); } }
   // 주민이 탈 차를 바꿈 (v: { id, glb, tpl } 또는 null = 기본 차). 모르는 주민이면 무시
   vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
   // 주민이 그린 탈것을 소환 · 내림 · 꾸밈 (dv: { id, r } 또는 null). 모르는 주민이면 무시
@@ -101,7 +117,7 @@ export class Others {
   makeAvatar(look) {
     const av = new Avatar(look, { height: 1.7 });
     av.root.visible = false;
-    av.root.scale.setScalar(ACTOR); // 내 캐릭터와 같은 크기
+    av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 크기
     this.world.scene.add(av.root);
     return av;
   }
@@ -133,59 +149,35 @@ export class Others {
     tag.until = performance.now() + secs * 1000;
   }
 
-  push(r, p) {
-    const now = performance.now(), last = r.buf[r.buf.length - 1];
-    if (last && Math.hypot(p.x - last.x, p.z - last.z) > SNAP) r.buf.length = 0;
-    // 한동안 가만히 있다가 움직이면, 멈춰 있던 자리에서부터 걸어가게 점 하나 더 넣음
-    else if (last && now - last.t > 300) r.buf.push({ ...last, t: now - 100 });
-    // 차 자리 { x, z, h, d } · null 이면 차 없음 · 예전 서버처럼 car 가 아예 없으면 직전 값 그대로
-    const c = 'car' in p ? p.car : (last?.c ?? null);
-    r.buf.push({ t: now, x: p.x, y: p.y, z: p.z, yaw: p.yaw, c: c && [c.x, c.z, c.h].every(Number.isFinite) ? c : null });
-    if (r.buf.length > 24) r.buf.splice(0, r.buf.length - 24);
-    if (p.a) r.anim = p.a;
-    if (p.pl) r.place = p.pl;
-    if ('on' in p) r.on = p.on ?? null;
-  }
-
-  sample(r, now) {
-    const b = r.buf, rt = now - DELAY;
-    if (!b.length) return null;
-    if (rt <= b[0].t) return b[0];
-    for (let i = 1; i < b.length; i++) {
-      if (b[i].t >= rt) {
-        const a = b[i - 1], c = b[i], k = (rt - a.t) / Math.max(1, c.t - a.t);
-        if (i > 2) b.splice(0, i - 2);
-        return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, z: a.z + (c.z - a.z) * k, yaw: c.yaw, c: lerpCar(a.c, c.c, k) };
-      }
-    }
-    return b[b.length - 1];
-  }
+  push(r, p) { pushPose(r, p, performance.now()); }
+  sample(r, now, dt = 0) { return samplePose(r, now, dt); }
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
   update(dt, t, camera, { show, me, meVisible = true, space = null, scene = this.world.scene }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
-    const riders = new Map(); // 운전자 id → 동승자 이름
-    for (const r of this.list.values()) if (r.on) riders.set(r.on, r.name);
+    const riders = new Map(); // 운전자 id → 동승자 이름들
+    for (const r of this.list.values()) if (r.on) riders.set(r.on, riders.has(r.on) ? `${riders.get(r.on)}, ${r.name}` : r.name);
     for (const r of this.list.values()) {
-      const s = this.sample(r, now), root = r.av.root;
+      const s = this.sample(r, now, dt), root = r.av.root;
       r.carNow = s?.c ?? null;
       if (root.parent !== scene) scene.add(root);
-      root.scale.setScalar(space ? 1 : ACTOR);
+      root.scale.setScalar(space ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = space ? r.place === `space:${space}` : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
-      root.visible = show && onIsland && !!s && !far;
+      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
       r.av.setRiderHidden(!!s?.c?.d || !!r.on);   // 차를 타고 가는 중(car.d) · 동승 중(on)이면 차만 보이게 · 내리면 바로 다시
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
+        r.av.seatPose(dt, r.anim === 'bench'); // 벤치에 앉은 주민 (자리 높이는 보내 온 y 그대로)
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
       const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
-      const label = (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
+      const label = (r.away ? '💤 ' : '') + (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
       this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!space);
@@ -210,14 +202,13 @@ export class Others {
   carFor(r, show, c, me) {
     const car = r.car;
     car.root.visible = !!(show && c && me && Math.hypot(c.x - me.x, c.z - me.z) <= HIDE_FAR);
-    if (car.root.visible) car.place(c.x, this.world.groundY(c.x, c.z), c.z, c.h);
+    if (car.root.visible) car.place(c.x, this.world.levelY ? this.world.levelY(c.x, c.z, car.root.position.y) : this.world.groundY(c.x, c.z), c.z, c.h); // 고가 진입로 밑·위 (city.js levelY)
   }
 
   // 같이 타기 (rideAlong.js): 지금 보이는 차 자리 { x, z, h } · 타기 후보 목록
   carOf(id) { return this.list.get(id)?.carNow ?? null; }
   rideCandidates() {
-    const taken = new Set([...this.list.values()].map((r) => r.on).filter(Boolean));
-    return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, hasRider: taken.has(r.id) || !!r.on }));
+    return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, riding: !!r.on }));
   }
 
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
@@ -237,7 +228,7 @@ export class Others {
     const showBubble = visible && talking && d < BUBBLE_FAR;
     if (!showName && !showBubble) { tag.el.style.display = 'none'; return; }
     // 휘는 지평선 셰이더와 같은 계산 (toon.js: mvPosition.y -= z² · uCurve)
-    v3.set(pos.x, pos.y + 2.0 * (inside ? 1 : ACTOR), pos.z).applyMatrix4(camera.matrixWorldInverse);
+    v3.set(pos.x, pos.y + 2.0 * (inside ? 1 : PERSON), pos.z).applyMatrix4(camera.matrixWorldInverse);
     if (v3.z > -0.5) { tag.el.style.display = 'none'; return; }
     if (!inside) v3.y -= v3.z * v3.z * U.uCurve.value;
     v3.applyMatrix4(camera.projectionMatrix);
@@ -254,7 +245,7 @@ export class Others {
     if (this.me.id) rows.push({ id: this.me.id, name: this.me.name, where: me ? this.where(me.place, me.x, me.z) : '', me: true });
     for (const r of this.list.values()) {
       const p = r.av.root.position;
-      rows.push({ id: r.id, name: r.name, member: r.member, vk: r.vk, where: this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
+      rows.push({ id: r.id, name: r.name, member: r.member, vk: r.vk, where: (r.away ? '💤 자리 비움 · ' : '') + this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
     }
     const key = JSON.stringify(rows);
     if (!force && key === this.listKey) return;

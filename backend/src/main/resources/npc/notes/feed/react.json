@@ -64,5 +64,12 @@
   {"id": "feed.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 혼잣말이에요. 먹이 개수 세던 거요.", "emotion": "neutral"},
     {"text": "별거 아니에요. 동물들한테 한 말이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었어요? 잊지 않을게요.", "emotion": "neutral"},
+    {"text": "시험 날 아침은 꼭 먹고 가요. 배고프면 머리가 안 돌아요.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이라니, 떨려도 괜찮아요. 끝나면 맛있는 거 먹어요.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "따뜻한 죽 먹고 푹 쉬어요. 밥은 먹었어요?", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사요? 짐 싸다가 끼니 거르지 말아요.", "emotion": "neutral", "when": {"event": ["moving"]}}
   ]}
 ]

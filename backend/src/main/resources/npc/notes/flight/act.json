@@ -26,7 +26,8 @@
   ]},
   {"id": "flight.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "지금은 잘 시간입니다. 여섯 시에 일어나야 합니다.", "emotion": "sad"},
-    {"text": "{name} 씨, 미안합니다. 내일 다섯 시 이후로 다시 말해 주십시오.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name} 씨, 미안합니다. 내일 다섯 시 이후로 다시 말해 주십시오.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "지금은 잘 시간입니다. {until}에 일어나니 그때 말씀해 주십시오.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "flight.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 바람이 불안정합니다. 다른 곳으로 합시다.", "emotion": "neutral"},
@@ -38,14 +39,18 @@
   {"id": "flight.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "지금은 근무 중입니다. 다섯 시 이후에 다시 말씀해 주십시오, 이상입니다.", "emotion": "neutral"},
     {"text": "비행 준비 중이라 자리를 비울 수 없습니다. 아홉 시 전엔 어렵습니다.", "emotion": "neutral"},
-    {"text": "{name} 씨, 아쉽지만 근무가 끝나는 다섯 시에 봅시다.", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "{name} 씨, 아쉽지만 근무가 끝나는 다섯 시에 봅시다.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 근무 중입니다. {until} 이후에 다시 말씀해 주십시오, 이상입니다.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "근무 중엔 아직 어렵습니다. 조금 더 친해지면 일정을 조정해 보겠습니다.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "flight.refuse.unplanned.1", "kind": "refuse", "topic": "refuse.unplanned", "replies": [
     {"text": "미리 정하지 않은 일정은 어렵습니다. 어디로, 몇 시까지인지 먼저 정합시다.", "emotion": "neutral"},
-    {"text": "갑자기는 곤란합니다. 내일 이 시간으로 미리 약속하면 가겠습니다.", "emotion": "neutral"}
+    {"text": "갑자기는 곤란합니다. 내일 이 시간으로 미리 약속하면 가겠습니다.", "emotion": "neutral"},
+    {"text": "갑작스러운 일정은 아직 어렵습니다. 조금 더 친해지면 즉흥 비행도 해 보겠습니다.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "flight.refuse.shy.1", "topic": "refuse.shy", "replies": [
-    {"text": "아직 서로 잘 모릅니다. 이야기를 조금 더 나눈 뒤에 따라가겠습니다.", "emotion": "neutral"}
+    {"text": "아직 서로 잘 모릅니다. 이야기를 조금 더 나눈 뒤에 따라가겠습니다.", "emotion": "neutral"},
+    {"text": "아직은 서로 잘 모릅니다. 조금 더 친해지면 따라가겠습니다.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "flight.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}은 지금 준비가 안 됐습니다. 다음에 시간을 정해서 합시다.", "emotion": "neutral"},
@@ -76,5 +81,17 @@
     {"text": "여기까지입니다. 기록 정리하러 가겠습니다, 이상입니다.", "emotion": "neutral"},
     {"text": "활주로 쪽으로 걷겠습니다. 또 봅시다.", "emotion": "neutral", "when": {"doing": ["walk"]}},
     {"text": "이제 정말 자야겠습니다. 안녕히 가십시오.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "flight.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}, {place}. 일정에 넣었습니다, 이상입니다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "flight.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시각입니다. {place}까지 동행하겠습니다.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "flight.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬어 짧게만 말씀드리겠습니다. 동행은 다음 일정으로 잡읍시다.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "flight.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 부르시겠다는 겁니까? 좋습니다, 기쁘게 받겠습니다.", "emotion": "happy"}
+  ], "polish": "never"}
 ]

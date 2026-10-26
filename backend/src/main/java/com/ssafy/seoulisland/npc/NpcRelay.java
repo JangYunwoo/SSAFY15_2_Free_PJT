@@ -70,10 +70,16 @@ class NpcRelay implements NpcLlm {
 
     /**
      * 릴레이가 claim 때 함께 보내는 PC 상태. slots 그 PC 가 감당하는 동시 대화 수 · chatMs/voiceMs 최근 평균 처리 시간 ·
-     * oom 최근 1분 안에 GPU 메모리 부족이 났나
+     * oom 최근 1분 안에 GPU 메모리 부족이 났나 · model 그 PC 가 실제로 부르는 Ollama 모델 (릴레이 NPC_RELAY_MODEL, 설계 server-scale C-4)
      */
     record Health(String gpu, Integer vramTotalMb, Integer vramUsedMb, Integer slots, Integer voiceSlots, Integer chatMs, Integer voiceMs,
-            Boolean oom) {
+            Boolean oom, String model) {
+        /** model 을 안 보내는 예전 릴레이 */
+        Health(String gpu, Integer vramTotalMb, Integer vramUsedMb, Integer slots, Integer voiceSlots, Integer chatMs, Integer voiceMs,
+                Boolean oom) {
+            this(gpu, vramTotalMb, vramUsedMb, slots, voiceSlots, chatMs, voiceMs, oom, null);
+        }
+
         /** 새 자리를 받아도 되나 */
         boolean healthy() {
             boolean vramOk = vramTotalMb == null || vramUsedMb == null || vramTotalMb - vramUsedMb >= MIN_FREE_VRAM_MB;
@@ -183,6 +189,7 @@ class NpcRelay implements NpcLlm {
             m.put("gpu", h == null ? null : h.gpu());
             m.put("vramUsedMb", h == null ? null : h.vramUsedMb());
             m.put("vramTotalMb", h == null ? null : h.vramTotalMb());
+            m.put("model", h == null || h.model() == null || h.model().isBlank() ? null : h.model());
             m.put("slots", online.contains("chat") ? (h == null ? DEFAULT_SLOTS : h.healthy() ? h.seats() : 0) : 0);
             m.put("voiceSlots", online.contains("tts") ? (h == null ? DEFAULT_VOICE_SLOTS : h.voiceSeats()) : 0);
             m.put("chatMs", h == null ? null : h.chatMs());
@@ -368,13 +375,27 @@ class NpcRelay implements NpcLlm {
         return job.result().completeExceptionally(new IllegalStateException(reason == null ? "릴레이 실패" : reason));
     }
 
+    /**
+     * 모델 계열: 저장소 · 판(양자화 태그) · instruct 꼬리를 뗀 이름. 릴레이는 자기 NPC_RELAY_MODEL 이 이 계열일 때만 그걸 쓴다
+     * (예: {@code hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M} → {@code kanana-1.5-8b}, {@code qwen3:8b} → {@code qwen3})
+     */
+    static String family(String model) {
+        String name = model.toLowerCase(java.util.Locale.ROOT);
+        name = name.substring(name.lastIndexOf('/') + 1);
+        int colon = name.indexOf(':');
+        name = colon < 0 ? name : name.substring(0, colon);
+        name = name.replaceFirst("-gguf$", "").replaceFirst("^[a-z0-9]+\\.(?=[a-z])", "").replaceFirst("-instruct.*$", "");
+        return name;
+    }
+
     /** 릴레이에게 보낼 작업 내용. chat 은 Ollama /api/chat 본문에 그대로 쓴다 */
     Map<String, Object> payload(Job job) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("jobId", job.id());
         m.put("kind", job.kind());
         if ("chat".equals(job.kind())) {
-            m.put("model", props.model());
+            m.put("model", props.model()); // 기본 이름. 릴레이 NPC_RELAY_MODEL 이 있으면 같은 계열의 다른 판(양자화)을 쓴다
+            m.put("modelFamily", family(props.model()));
             m.put("keepAlive", props.keepAlive());
             if (OllamaNpcLlm.structured(props.model())) {
                 m.put("format", OllamaNpcLlm.FORMAT);
@@ -391,7 +412,9 @@ class NpcRelay implements NpcLlm {
         for (String kind : kinds) {
             Instant before = seen.put(kind, now);
             if (before == null || before.isBefore(now.minus(ONLINE))) {
-                log.info("NPC 릴레이 연결됨: {} kind={} (model={})", relayId, kind, props.model());
+                Health h = health.get(relayId);
+                String model = h == null || h.model() == null || h.model().isBlank() ? props.model() : h.model();
+                log.info("NPC 릴레이 연결됨: {} kind={} (model={})", relayId, kind, model);
             }
         }
         Instant stale = now.minus(ONLINE.multipliedBy(10));

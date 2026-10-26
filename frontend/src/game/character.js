@@ -953,6 +953,24 @@ export class Avatar {
 
   // state: { moving, run, air, wave, yaw, armsUp, clap, fidget }
   //  fidget: 서 있을 때 가끔 귀여운 포즈를 섞음 (팔을 직접 덮어쓰는 미니게임에서는 넘기지 않음)
+  // 벤치에 앉기: animate 뒤에 다리를 앞으로 접음 (llmNpc POSES.sit 과 같은 각도) · 0..1 무게를 돌려줌 (on 이 꺼지면 천천히 폄)
+  seatPose(dt, on) {
+    const J = this.joints;
+    this.seatW = (this.seatW || 0) + ((on ? 1 : 0) - (this.seatW || 0)) * Math.min(1, dt * 8);
+    if (this.seatW < 0.001 || !J?.legL) return 0;
+    const w = this.seatW, mixTo = (o, v) => { o.rotation.x += (v - o.rotation.x) * w; };
+    mixTo(J.legL, -1.45); mixTo(J.legR, -1.45);
+    for (const knee of [J.kneeL, J.kneeR]) if (knee) mixTo(knee, 0.1);
+    return w;
+  }
+  // 서 있을 때 엉덩이(다리 관절) 높이 (발바닥 기준 · 앉을 때 몸을 내릴 만큼)
+  hipHeight() {
+    const J = this.joints;
+    if (!J?.legL) return 0;
+    this.root.updateMatrixWorld(true);
+    const v = J.legL.getWorldPosition(this.root.position.clone());
+    return Math.max(0, v.y - this.root.position.y);
+  }
   animate(dt, t, st = {}) {
     const k = 1 - Math.exp(-dt * 14);
     const J = this.joints;

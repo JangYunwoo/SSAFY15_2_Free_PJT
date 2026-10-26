@@ -41,22 +41,30 @@ final class NpcNotes {
     /** 노트 종류 (설계 6-1). example: LLM 예시로만 쓰고 쉬는 모드에선 안 고름 (버튼 누른 뒤 말 · 없는 곳 같은 대화 모드 장면) */
     static final List<String> KINDS = List.of("reply", "meta", "refuse", "accept", "button", "mutter", "passby", "fallback", "example");
     /** 조건 태그 (설계 4-4 + 시간표 칸). 노트 검사가 오타를 잡는다 */
-    static final Map<String, List<String>> TAGS = Map.of(
-            "time", List.of("dawn", "morning", "noon", "afternoon", "evening", "night"),
-            "doing", List.of("patrol", "work", "rest", "walk", "sleep", "watch_lights", "talk"),
+    static final Map<String, List<String>> TAGS = Map.ofEntries(
+            Map.entry("time", List.of("dawn", "morning", "noon", "afternoon", "evening", "night")),
+            Map.entry("doing", List.of("patrol", "work", "rest", "walk", "sleep", "watch_lights", "talk")),
             // 시간표 칸 이름 (주민마다 다름, people/{code}.json 에서 모음)
-            "slot", NpcPeople.CODES.stream().flatMap(c -> NpcPeople.of(c).day().stream().map(NpcPeople.Slot::slot)).distinct().toList(),
-            "mood", List.of("down", "calm", "good", "great"),
-            "energy", List.of("tired", "ok", "lively"),
-            "bond", List.of("new", "known", "friend", "close"),
-            "memo", List.of("has_memory"),
+            Map.entry("slot", NpcPeople.CODES.stream().flatMap(c -> NpcPeople.of(c).day().stream().map(NpcPeople.Slot::slot)).distinct().toList()),
+            Map.entry("mood", List.of("down", "calm", "good", "great")),
+            Map.entry("energy", List.of("tired", "ok", "lively")),
+            Map.entry("bond", List.of("new", "known", "friend", "close")),
+            // 기억 (설계 14-2 10단계): has_memory 아무 기억 · 사건 종류 = 아직 안 물어본 중요한 일 ({@link NpcIntent#LIFE_KINDS}, "시험은 어땠어?")
+            Map.entry("memo", java.util.stream.Stream.concat(java.util.stream.Stream.of("has_memory"), NpcIntent.LIFE_KINDS.stream()).toList()),
+            // 지금 듣는 중요한 일 (life_event 의도의 사건 종류) — life_event 노트 변형
+            Map.entry("event", NpcIntent.LIFE_KINDS),
             // 오늘 같이 놀이를 했나 · 이번 판 결과 (설계 12장, 주민 쪽에서 본 결과: won 주민이 이김 · lost 짐)
-            "played", List.of("won", "lost"));
+            Map.entry("played", List.of("won", "lost")),
+            // 버튼 거절 (설계 14-2 9단계): until 풀리는 섬 시각을 알 때 ({until} 자리표시 변형) · refused 확률 거절일 때 ("조금 더 친해지면…" 단서 변형)
+            Map.entry("until", List.of("set")),
+            Map.entry("refused", List.of("chance")));
     /** 의도 → 대답 주제 (의도가 잡히면 그 주제 노트에서만 고른다) */
     static final Map<String, String> INTENT_TOPIC = Map.of(
             NpcIntent.BYE, "bye", NpcIntent.GO_BACK, "go_back", NpcIntent.PRAISE, "praise", NpcIntent.THANKS, "thanks",
             NpcIntent.INSULT, "insult", NpcIntent.SORRY, "sorry",
             NpcIntent.GO_WITH, "resting", NpcIntent.GO_WITH_UNKNOWN, "resting", NpcIntent.FOLLOW_ME, "resting", NpcIntent.PLAY, "resting");
+    /** 중요한 일 → 대답 주제 (설계 14-2 10단계). 없는 종류는 {@code life_event} 노트 (변형 조건 {@code event}) */
+    static final Map<String, String> EVENT_TOPIC = Map.of("birthday", "birthday_me", "good_news", "good_news");
     /** 쉬는 모드 대답으로 안 고르는 종류 (LLM 예시 · 혼잣말 · 버튼 대사는 따로 쓴다) */
     static final Set<String> NOT_IN_REST = Set.of("example", "mutter", "passby", "accept", "button");
     /** 세계관 말인데 주제 키워드에 안 걸리면 */
@@ -81,7 +89,12 @@ final class NpcNotes {
      * @param neg null = 부정어와 상관없음 · true = 부정어가 있을 때만 · false = 부정어가 없을 때만
      */
     record Note(String id, String kind, String topic, List<String> says, List<String> keys, Boolean neg,
-            Map<String, List<String>> when, List<Reply> replies, Boolean memory, String polish, Ex ex) {
+            Map<String, List<String>> when, List<Reply> replies, Boolean memory, String polish, Ex ex, List<String> reveals) {
+        /** 이 노트 대답이 말하는 주민 사실 id ({@link NpcKnown}, 수첩 '알게 된 것'). 없으면 빈 목록 */
+        public List<String> reveals() {
+            return reveals == null ? List.of() : reveals;
+        }
+
         public List<String> says() {
             return says == null ? List.of() : says;
         }
@@ -162,7 +175,7 @@ final class NpcNotes {
                         Skeleton s = skeleton.get(n.topic());
                         out.add(s == null ? n : new Note(n.id(), n.kind() == null ? s.kind() : n.kind(), n.topic(),
                                 n.says == null ? s.says() : n.says(), n.keys == null ? s.keys() : n.keys(), n.neg() == null ? s.neg() : n.neg(),
-                                n.when(), n.replies(), n.memory(), n.polish() == null ? s.polish() : n.polish(), n.ex()));
+                                n.when(), n.replies(), n.memory(), n.polish() == null ? s.polish() : n.polish(), n.ex(), n.reveals));
                     }
                 }
             }
@@ -222,7 +235,8 @@ final class NpcNotes {
         List<Note> notes = all(code).stream().filter(n -> matches(n.when(), tags)).toList();
         String said = flat(message);
         boolean negated = NEGATION.matcher(NpcIntent.normalize(message == null ? "" : message)).find();
-        String topic = intent == null ? null : INTENT_TOPIC.get(intent.intent());
+        String topic = intent == null ? null : NpcIntent.LIFE_EVENT.equals(intent.intent())
+                ? EVENT_TOPIC.getOrDefault(intent.event(), NpcIntent.LIFE_EVENT) : INTENT_TOPIC.get(intent.intent());
         boolean meta = intent != null && NpcIntent.META.equals(intent.intent());
         List<Note> pool;
         String how = "keys";
@@ -302,9 +316,16 @@ final class NpcNotes {
         return true;
     }
 
-    /** 조건이 얼마나 구체적인가: 조건 칸 수 */
+    /**
+     * 조건이 얼마나 구체적인가: 조건 칸 수. 기억 조건이 중요한 일(memo: exam …)이면 하나 더 친다 —
+     * 친한 정도 · 시간 변형보다 "시험은 어땠어?" 가 먼저 나오게 (설계 14-2 10단계)
+     */
     static int specificity(Map<String, List<String>> when) {
-        return when == null ? 0 : when.size();
+        if (when == null) {
+            return 0;
+        }
+        List<String> memo = when.get("memo");
+        return when.size() + (memo != null && memo.stream().anyMatch(NpcIntent.LIFE_KINDS::contains) ? 1 : 0);
     }
 
     /** 최근에 안 쓴 변형 중 하나 (조건 없이) */

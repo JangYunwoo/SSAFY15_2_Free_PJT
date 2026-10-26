@@ -31,10 +31,10 @@ class NpcNotesTest {
 
     static final List<String> NPCS = NpcNotes.NPCS;
     /** 노트 칸 (이 밖의 칸은 오타) */
-    static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex");
+    static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex", "reveals");
     static final Set<String> REPLY_FIELDS = Set.of("text", "emotion", "when");
     /** 자리표시 (설계 6-1) */
-    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|npc:[a-z]+)}");
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|until|nick|npc:[a-z]+)}");
     /** 주민마다 꼭 있어야 할 주제 */
     static final List<String> REQUIRED = List.of("fallback", "resting", "bye", "greet", "praise", "thanks", "insult", "sorry", "go_back");
     /** 노트 초안 목표 수 (설계 14장 · 8-4): 김싸피 150 · 나머지는 핵심 80 */
@@ -42,7 +42,8 @@ class NpcNotesTest {
     static final int CORE_NOTES = 80;
     /** 버튼 수락 · 거절 대사 주제 (설계 10-3, 3단계에 NpcAction.LINES 에서 옮김). 주민 거절 조건의 note 도 있어야 한다 ({@link #actLines}) */
     static final List<String> ACT_TOPICS = List.of("accept.go_walk", "accept.go_ride", "accept.follow", "accept.go_back", "accept.end",
-            "accept.play", "refuse.sleepy", "refuse.water", "refuse.play", "refuse.play_no", "refuse.busy", "refuse.together", "button.leave", "refuse.away", "refuse.nowhere", "refuse.here", "resting");
+            "accept.play", "refuse.sleepy", "refuse.water", "refuse.play", "refuse.play_no", "refuse.busy", "refuse.together", "button.leave", "refuse.away", "refuse.nowhere", "refuse.here", "resting",
+            "accept.promise", "button.promise", "button.resting", "button.nickname");
 
     /** 예전 검사와 같은 모양 (NpcEvalTest 가 쓴다) */
     record Forbidden(Map<String, List<String>> block, Map<String, List<String>> record) {
@@ -184,6 +185,9 @@ class NpcNotesTest {
                         bad.add(id + " 한자 · 영어 낱말: " + t);
                     }
                     checkWhen(id, r.when(), bad);
+                    if ("refuse".equals(n.kind()) && t.contains("{until}") != (r.when() != null && r.when().containsKey("until"))) {
+                        bad.add(id + " 거절의 {until} 은 until 조건 변형에만 (시각을 모를 땐 안 고르게): " + t);
+                    }
                 }
             }
         }
@@ -219,6 +223,27 @@ class NpcNotesTest {
             Set<String> meta = new HashSet<>(notes.stream().filter(n -> "meta".equals(n.kind())).map(NpcNotes.Note::topic).toList());
             assertThat(meta).as(code + " 세계관 노트 = 공통 뼈대 25 주제").isEqualTo(skeleton);
             assertThat(notes.stream().filter(n -> "meta".equals(n.kind()) && !skeleton.contains(n.topic()))).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("9단계: 시간 거절(잠 · 일 칸 …) 노트엔 {until} 변형 · 확률 거절 노트엔 '조금 더 친해지면' 단서 변형 · 16명 모두")
+    void refusalsExplainThemselves() {
+        for (String code : NPCS) {
+            Map<String, List<NpcNotes.Reply>> replies = new java.util.HashMap<>();
+            NpcNotes.all(code).forEach(n -> replies.computeIfAbsent(n.topic(), k -> new java.util.ArrayList<>()).addAll(n.replies()));
+            assertThat(replies.get("refuse.sleepy")).as(code + " 잠 거절 '언제'").anyMatch(r -> r.text().contains("{until}"));
+            assertThat(replies.get("accept.promise")).as(code + " 약속 대답에 시각 · 장소").allMatch(r -> r.text().contains("{until}") && r.text().contains("{place}"));
+            for (NpcPeople.Refuse r : NpcPeople.of(code).refuse()) {
+                List<NpcNotes.Reply> rs = replies.get(r.note());
+                if (r.cond().timed()) {
+                    assertThat(rs).as(code + " " + r.note() + " {until}").anyMatch(x -> x.text().contains("{until}"));
+                }
+                if (r.chance()) {
+                    assertThat(rs).as(code + " " + r.note() + " 단서").anyMatch(x -> x.when() != null && x.when().containsKey("refused")
+                            && x.text().contains("친해지면"));
+                }
+            }
         }
     }
 

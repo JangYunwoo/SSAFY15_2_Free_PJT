@@ -62,7 +62,7 @@ test('the Han is crossed only on two straight tram bridges, high enough for the 
     if (!han(S[i])) continue;
     assert.equal(S[i].kind, 'bridge'); assert.ok(S[i].h >= 1.45, `deck too low over the Han at ${S[i].x.toFixed(1)}, ${S[i].z.toFixed(1)}`);
     if (!han(S[(i - 1 + S.length) % S.length])) runs++;
-    for (const b of map.bridgeInfo) if (S[i].z > b.z0 && S[i].z < b.z1) assert.ok(S[i].x < b.x0 - 3 || S[i].x > b.x1 + 3, `${b.name} too close to the tram bridge`);
+    for (const b of map.bridgeInfo) { const dx = S[i].x - b.cx, dz = S[i].z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz; if (s > b.s0 && s < b.s1) assert.ok(Math.abs(a) > b.hw + 3, `${b.name} too close to the tram bridge`); } // 기울어진 다리 틀 (상판 옆으로 3칸 넘게)
   }
   assert.equal(runs, 2);
 });

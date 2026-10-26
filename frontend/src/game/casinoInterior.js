@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Avatar } from './character.js';
-import { rbox, toonMat } from './toon.js';
+import { toonMat } from './toon.js';
 import { canvasTexture, signTexture } from './textures.js';
 import { isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { InteriorView } from './interiorCamera.js';
@@ -24,14 +24,11 @@ export function casinoSpotDistance(spot, x, z) {
   const { x0, x1, z0, z1 } = spot.area;
   return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
 }
-// Four connected three-station banks face the central aisle. The left-center
-// bay holds the roulette prop; the near-right bay stays clear of the doorway.
+// Keep the rear-left slot bank and the left-center roulette in their current bays.
+// The other bays stay open for future games.
 const SLOT_SCALE = 1.15 * 1.5;
 export const CASINO_SLOT_BANKS = Object.freeze([
   { x: -17.2, z: -8.5, turn: Math.PI / 2, scale: SLOT_SCALE },
-  { x: -9.4, z: -8.5, turn: -Math.PI / 2, scale: SLOT_SCALE },
-  { x: -9.4, z: 0, turn: -Math.PI / 2, scale: SLOT_SCALE },
-  { x: -17.2, z: 8.5, turn: Math.PI / 2, scale: SLOT_SCALE },
 ].map((bank) => Object.freeze(bank)));
 // The wheel faces the center aisle; its interaction point sits just beyond the cabinet.
 export const CASINO_ROULETTE = Object.freeze({ x: -17.2, z: 0, turn: Math.PI / 2, scale: 1.4 * 1.5 });
@@ -76,9 +73,6 @@ export const CASINO_TABLES = Object.freeze([
   // Keep only the table on the right; the two left-side tables are removed.
   { x: 7.5, z: -0.5, turn: 0.18, felt: '#185347' },
 ]);
-// In front of the middle slot bank, facing players entering from +Z.
-export const CASINO_SLOT_GUIDE = Object.freeze({ x: -9.4, z: 4.55, useZ: 5.4, radius: 1.4 });
-
 const _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3(), _oPos = new THREE.Vector3(), _oLook = new THREE.Vector3();
 // C 홀 전체 보기: 입구 쪽 높은 곳에서 홀 전체를 내려다봄
 const OVERVIEW = { position: [0, 30, 31], target: [0, 0, -1.5] };
@@ -153,26 +147,6 @@ function wallSign(text, width, height, x, y, z, scene) {
   return mesh;
 }
 
-function standingSign(text) {
-  // Match the Seoul map's two wooden posts and rounded cream board.
-  const sign = new THREE.Group();
-  const postGeometry = new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8);
-  const postMaterial = toonMat('#c99468');
-  for (const x of [-0.6, 0.6]) {
-    const post = new THREE.Mesh(postGeometry, postMaterial);
-    post.position.set(x, 0.55, 0);
-    post.castShadow = true;
-    sign.add(post);
-  }
-  const wood = toonMat('#e9b98f');
-  const face = toonMat({ map: signTexture(text, { w: 128, h: 64, size: 18 }) });
-  const board = new THREE.Mesh(rbox(1.6, 0.8, 0.12), [wood, wood, wood, wood, face, wood]);
-  board.position.set(0, 1.2, 0.04);
-  board.castShadow = true;
-  sign.add(board);
-  return sign;
-}
-
 export class CasinoInterior {
   constructor({ look }) {
     this.kind = 'casino';
@@ -196,13 +170,15 @@ export class CasinoInterior {
 
   // 따라가기 카메라가 알아야 할 홀 크기 · 천장이 없고 앞(입구)이 열려 있어 높이·앞으로 넉넉히 (예전 카메라는 22m 위 · 30m 앞)
   cameraRoom() { return { halfX: CASINO_ROOM.halfX, halfZ: CASINO_ROOM.halfZ, wallH: 5.4, above: 10, front: 14 }; }
-  // 잘라 낼 벽: 뒷벽 · 양옆 벽 (앞은 열려 있음) + 슬롯 구역 칸막이 (카메라와 캐릭터가 서로 다른 쪽이면)
+  // 잘라 낼 벽: 뒷벽 · 양옆 벽 · 출구 문 + 슬롯 구역 칸막이.
   cameraWalls() {
     const { halfX, halfZ } = CASINO_ROOM, { x } = CASINO_ZONE_WALL;
+    const doorZ = halfZ - 0.12;
     return [
       { id: 'back', axis: 'z', at: -halfZ, out: -1, slab: [-halfZ - 0.75, -halfZ + 0.12] },
       { id: 'left', axis: 'x', at: -halfX, out: -1, slab: [-halfX - 0.75, -halfX + 0.12] },
       { id: 'right', axis: 'x', at: halfX, out: 1, slab: [halfX - 0.12, halfX + 0.75] },
+      { id: 'front', axis: 'z', at: doorZ, out: 1, slab: [doorZ - 0.35, doorZ + 0.35] },
       { id: 'zone', axis: 'x', at: x, inner: true, slab: [x - 0.35, x + 0.35] },
     ];
   }
@@ -217,6 +193,7 @@ export class CasinoInterior {
     // Keep the central circulation area open; future games can occupy the unused bays.
     for (const x of [-20, 20]) box(0.18, 0.06, halfZ * 2, '#e0ad5b', x, 0.04, 0, scene);
     box(CASINO_EXIT_CARPET.width, 0.04, CASINO_EXIT_CARPET.depth, '#8d2931', 0, 0.04, CASINO_EXIT_CARPET.z, scene);
+    this.buildExitDoor();
 
     box(halfX * 2 + 0.6, 5.4, 0.4, '#eeddbd', 0, 2.7, -halfZ - 0.22, scene);
     for (const side of [-1, 1]) {
@@ -277,22 +254,23 @@ export class CasinoInterior {
     }
     this.colliders.push({ x0: -3.7, x1: 3.7, z0: -14.8, z1: -13.1 });
     this.buildMachine();
-    this.buildSlotGuide();
   }
 
-  buildSlotGuide() {
-    const { x, z, useZ, radius } = CASINO_SLOT_GUIDE;
-    const sign = standingSign('777 슬롯\nE 이용 안내');
-    sign.position.set(x, 0, z);
-    this.scene.add(sign);
-    this.colliders.push({ x0: x - 0.8, x1: x + 0.8, z0: z - 0.12, z1: z + 0.12 });
-    this.spots.push({ kind: 'dialog', x, z: useZ, r: radius, label: '777 슬롯 이용 안내 읽기',
-      name: '777 슬롯 이용 안내', tag: '#9f3c3b',
-      lines: [
-        '슬롯머신 앞에서 E를 눌러 게임창을 열고, 빨간 버튼을 누르면 숫자 세 개가 차례로 멈춰요.',
-        '숫자 세 개가 모두 7이면 잭팟이에요.\n한 판의 비용과 당첨금은 게임창 아래에서 확인해 주세요.',
-      ],
-    });
+  buildExitDoor() {
+    const z = CASINO_ROOM.halfZ - 0.12;
+    const scene = this.scene;
+    // 출구 카펫 끝에 닫힌 양문을 세우되, 카펫 중앙은 E 상호작용을 위해 비워 둔다.
+    for (const side of [-1, 1]) {
+      const x = side * 1.1;
+      box(2.15, 4.3, 0.18, '#651e2c', x, 2.15, z, scene);
+      box(1.84, 3.96, 0.04, '#cf9c50', x, 2.15, z - 0.12, scene);
+      box(1.72, 3.84, 0.05, '#842b37', x, 2.15, z - 0.16, scene);
+      box(0.09, 0.62, 0.12, '#f1cf80', side * 0.22, 2.05, z - 0.23, scene);
+      box(0.28, 4.68, 0.32, '#c99850', side * 2.4, 2.34, z, scene);
+    }
+    box(5.08, 0.38, 0.35, '#c99850', 0, 4.49, z, scene);
+    box(4.88, 0.1, 0.38, '#f3d58f', 0, 4.73, z, scene);
+    this.colliders.push({ x0: -2.28, x1: 2.28, z0: z - 0.08, z1: z + 0.08 });
   }
 
   buildZoneWall() {

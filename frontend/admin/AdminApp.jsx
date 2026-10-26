@@ -1,17 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
+import { QaBoard, QaChecklist } from './QaBoard.jsx';
+import Reports from './Reports.jsx';
+import Dashboard from './Dashboard.jsx';
+import Campaigns from './Campaigns.jsx';
+import Queries from './Queries.jsx';
+import Seasons from './Seasons.jsx';
+import { ContentReports, DesignReview, DrawnVehicles } from './Content.jsx';
+import { adminApi, gateFromError } from './adminApi.js';
 
 // ============================================================
 //  서울섬 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
 //  화면은 일단 단순하게 (디자인은 나중에). 데이터는 모두 /api/v1/admin/** 에서.
-//  로그인은 게임과 같은 세션. 관리자가 아니면 403 안내.
+//  로그인은 게임과 같은 세션. 관리자가 아니면(403) 로그인 화면.
 // ============================================================
 
 const TABS = [
+  ['dashboard', '대시보드'],
   ['players', '유저'],
+  ['reports', '신고함'],
+  ['content', '콘텐츠 신고'],
+  ['design', '디자인 심사'],
+  ['qa', '버그 · 의견'],
+  ['checklist', 'QA 체크리스트'],
+  ['campaigns', '보상 캠페인'],
   ['notices', '공지 · 점검'],
+  ['queries', 'DB 조회'],
+  ['seasons', '레이스 시즌'],
   ['audit', '감사 로그'],
   ['ops', '운영 상태'],
+  ['npc', '주민 (NPC)'],
 ];
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
@@ -20,18 +38,32 @@ const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function AdminApp() {
   const [gate, setGate] = useState('checking'); // checking · login · denied · ok
-  const [tab, setTab] = useState('players');
+  const [tab, setTab] = useState('dashboard');
+  const api = useMemo(() => adminApi(call, newKey), []);
+  const [ticket, setTicket] = useState(null); // 체크리스트에서 누른 티켓을 QA 보드에서 열기
+  const clearTicket = useCallback(() => setTicket(null), []);
+  const [player, setPlayer] = useState(null); // 신고함에서 누른 유저를 유저 화면에서 열기
 
   const check = useCallback(() => {
-    call('GET', '/admin/audit?limit=1')
+    api.check()
       .then(() => setGate('ok'))
-      .catch((e) => setGate(e.status === 401 ? 'login' : e.status === 403 ? 'denied' : 'login'));
-  }, []);
+      .catch((e) => setGate(gateFromError(e)));
+  }, [api]);
   useEffect(check, [check]);
 
+  // 점검 중이면 모든 관리자 화면 위에 빨간 띠 (30초마다 확인)
+  const [maint, setMaint] = useState(null);
+  useEffect(() => {
+    if (gate !== 'ok') return undefined;
+    const look = () => call('GET', '/status').then((r) => setMaint(r.maintenance?.active ? r.maintenance : null)).catch(() => {});
+    look();
+    const t = setInterval(look, 30_000);
+    return () => clearInterval(t);
+  }, [gate, tab]);
+
   if (gate === 'checking') return <main className="center">확인 중…</main>;
-  if (gate === 'login') return <Login onDone={check} />;
-  if (gate === 'denied') return <main className="center"><h1>관리자 권한이 없어요</h1><p>관리자 계정으로 로그인해 주세요.</p><Logout onDone={() => setGate('login')} /></main>;
+  // 게임에 일반 계정으로 로그인돼 있어도(403) 로그인 화면부터. 관리자로 로그인하면 세션이 바뀐다
+  if (gate === 'login' || gate === 'denied') return <Login onDone={check} />;
 
   return (
     <div className="admin">
@@ -44,10 +76,26 @@ export default function AdminApp() {
         <Logout onDone={() => setGate('login')} />
       </nav>
       <main>
-        {tab === 'players' && <Players />}
+        {maint && (
+          <div className="maint-banner" role="alert">
+            🛠️ 지금 점검 중이에요 · {when(maint.startsAt)} ~ {when(maint.endsAt)} (예상) · 관리자 말고는 섬에 못 들어와요.
+            <button type="button" className="ghost" onClick={() => setTab('notices')}>점검 화면으로</button>
+          </div>
+        )}
+        {tab === 'dashboard' && <Dashboard api={api} />}
+        {tab === 'players' && <Players focus={player} api={api} />}
+        {tab === 'content' && <ContentReports api={api} />}
+        {tab === 'design' && <DesignReview api={api} />}
+        {tab === 'campaigns' && <Campaigns api={api} />}
+        {tab === 'queries' && <Queries api={api} />}
+        {tab === 'seasons' && <Seasons api={api} />}
+        {tab === 'reports' && <Reports onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
+        {tab === 'qa' && <QaBoard focus={ticket} onFocused={clearTicket} />}
+        {tab === 'checklist' && <QaChecklist onOpenTicket={(id) => { setTicket(id); setTab('qa'); }} />}
         {tab === 'notices' && <Notices />}
         {tab === 'audit' && <Audit />}
         {tab === 'ops' && <Ops />}
+        {tab === 'npc' && <Npc />}
       </main>
     </div>
   );
@@ -104,88 +152,196 @@ function Logout({ onDone }) {
 
 // ---------- 유저 ----------
 
-function Players() {
+const PLAYER_FILTERS = [['', '전체'], ['online', '지금 접속'], ['new', '최근 7일 가입'], ['beta', '베타 테스터'], ['admin', '관리자'], ['suspended', '정지']];
+const PLAYER_SORTS = [['recent', '최근 가입순'], ['seen', '최근 접속순'], ['coin', '잔액 많은순'], ['oldest', '오래된 가입순']];
+const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : '-');
+
+// 들어오면 전체 목록 (최근 가입순 50명). 거르기 · 순서 · 검색어를 바꾸면 처음부터 다시, [더 보기]로 이어서
+function Players({ focus, api }) {
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState('recent');
   const [list, setList] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [selected, setSelected] = useState(focus || null);
+  useEffect(() => { if (focus) setSelected(focus); }, [focus]);
   const [error, setError] = useState('');
-  const search = (e) => {
-    e?.preventDefault();
+  const load = useCallback((offset = 0, query = q) => {
     setError('');
-    call('GET', `/admin/players?q=${encodeURIComponent(q)}`).then((r) => setList(r.players)).catch((err) => setError(why(err)));
-  };
+    const params = new URLSearchParams({ q: query, filter, sort, offset: String(offset) });
+    call('GET', `/admin/players?${params}`)
+      .then((r) => { setList((prev) => (offset ? [...(prev || []), ...r.players] : r.players)); setHasMore(r.hasMore); })
+      .catch((err) => setError(why(err)));
+  }, [q, filter, sort]);
+  // 거르기 · 순서가 바뀌면 바로 다시 (검색어는 [찾기]를 눌렀을 때만)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(0); }, [filter, sort]);
+  const search = (e) => { e?.preventDefault(); load(0); };
   return (
     <section className="split">
       <div>
         <form className="row" onSubmit={search}>
-          <input placeholder="닉네임 · 로그인 아이디 · 플레이어 ID" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder="닉네임 · 섬 공개 번호 · 플레이어 ID · 로그인/GitLab 아이디" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="submit">찾기</button>
+          {q && <button type="button" className="ghost" onClick={() => { setQ(''); load(0, ''); }}>지우기</button>}
         </form>
+        <div className="row">
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            {PLAYER_FILTERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            {PLAYER_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </div>
         {error && <p className="error">{error}</p>}
-        {list && list.length === 0 && <p className="muted">찾은 유저가 없어요.</p>}
+        {list === null && !error && <p className="muted">불러오는 중…</p>}
+        {list && list.length === 0 && <p className="muted">조건에 맞는 유저가 없어요.</p>}
         {list && list.length > 0 && (
           <table>
-            <thead><tr><th>닉네임</th><th>잔액</th><th>상태</th><th>접속</th></tr></thead>
+            <thead><tr><th>닉네임</th><th>잔액</th><th>가입</th><th>최근 접속</th><th>상태</th><th>접속</th></tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id} className={selected === p.id ? 'on' : ''} onClick={() => setSelected(p.id)}>
-                  <td>{p.nickname}{p.role === 'ADMIN' ? ' 🛡️' : ''}</td><td>{bell(p.coinBalance)}</td><td>{p.status}</td><td>{p.online ? '🟢' : ''}</td>
+                  <td>{p.nickname}{p.role === 'ADMIN' ? ' 🛡️' : ''}{p.betaTester ? ' 🧪' : ''}</td><td>{bell(p.coinBalance)}</td>
+                  <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{p.status}</td><td>{p.online ? '🟢' : ''}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+        {hasMore && <button type="button" className="ghost" onClick={() => load(list.length)}>더 보기</button>}
       </div>
-      <div>{selected ? <PlayerDetail id={selected} /> : <p className="muted">왼쪽에서 유저를 고르세요.</p>}</div>
+      <div>{selected ? <PlayerDetail id={selected} api={api} /> : <p className="muted">왼쪽에서 유저를 고르세요.</p>}</div>
     </section>
   );
 }
 
-function PlayerDetail({ id }) {
+const PLACE_LABEL = { world: '섬 바깥', boat: '배', train: '기차', tour: '관광', shop: '가게', space: '내 공간', mini: '미니게임', race: '레이스' };
+const placeName = (p) => {
+  if (!p) return '-';
+  const [kind, ...rest] = p.split(':');
+  return `${PLACE_LABEL[kind] || kind}${rest.length ? ` · ${rest.join(':')}` : ''}`;
+};
+const END_LABEL = { CLOSE: '직접 나감', TIMEOUT: '연결 끊김', KICK: '내보내짐', RECONCILED: '정리됨', SERVER_STOP: '서버 꺼짐' };
+const minutesSince = (iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+const GAME_LABEL = { kart: '카트', duckboat: '오리배', f1: 'F1 랩' };
+
+// 버튼 하나 = 사유 묻기 → 확인 → API. 결과 글은 위에 한 줄로
+function useAction(onDone) {
+  const [msg, setMsg] = useState('');
+  const run = (label, ask, fn) => {
+    const reason = window.prompt(`${label} — 사유 (기록용, 꼭 써 주세요)`, '');
+    if (reason === null) return;
+    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    if (ask && !window.confirm(ask)) return;
+    setMsg('');
+    fn(reason.trim()).then((m) => { setMsg(m); onDone?.(); }).catch((e) => setMsg(why(e)));
+  };
+  return [msg, run];
+}
+
+function PlayerDetail({ id, api }) {
   const [p, setP] = useState(null);
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
+  const [allLedger, setAllLedger] = useState(false);
   const load = useCallback(() => {
     setError('');
     call('GET', `/admin/players/${id}`).then(setP).catch((e) => setError(why(e)));
   }, [id]);
-  useEffect(() => { setIdentity(null); load(); }, [load]);
+  useEffect(() => { setIdentity(null); setAllLedger(false); load(); }, [load]);
+  const [actMsg, act] = useAction(load);
 
   const reveal = () => {
     const reason = window.prompt('로그인 아이디를 보는 이유 (비우면 "CS 조회")', '') ?? null;
     if (reason === null) return;
     call('POST', `/admin/players/${id}/identity`, { reason }).then((r) => setIdentity(r.identities)).catch((e) => setError(why(e)));
   };
+  const kick = () => {
+    const message = window.prompt('유저에게 보일 말 (선택, 예: 잠깐 쉬어 가세요)', '');
+    if (message === null) return;
+    act('지금 섬에서 내보내기', `${p.nickname} 님을 지금 섬에서 내보낼까요? 다시 들어오는 건 막지 않아요 (막으려면 이용 정지).`,
+      (reason) => call('POST', `/admin/players/${id}/kick`, { reason, message: message || null }).then(() => '섬에서 내보냈어요.'));
+  };
+  const resetNickname = () => act('닉네임 초기화', `${p.nickname} 님의 닉네임을 기본 이름(주민…)으로 바꿀까요? 유저에게 메일이 가고, 다시 로그인해야 해요.`,
+    (reason) => call('POST', `/admin/players/${id}/nickname-reset`, { reason }).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
+  const toggleBeta = () => act(p.betaTester ? '베타 테스터 끄기' : '베타 테스터 켜기',
+    p.betaTester ? `${p.nickname} 님을 베타 테스터에서 뺄까요? 이미 받은 보상은 그대로예요.` : `${p.nickname} 님을 베타 테스터로 할까요? QA 신고가 받아들여지면 보상을 받아요.`,
+    (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
+  const resetNpc = () => act('주민 별명 초기화', '이 유저가 주민에게 붙인 별명을 모두 지울까요? (그 유저 화면에서만 보이던 이름)',
+    (reason) => call('POST', `/admin/players/${id}/npc-nicknames-reset`, { reason }).then((r) => `별명 ${r.cleared}개를 지웠어요.`));
 
   if (error) return <p className="error">{error}</p>;
   if (!p) return <p className="muted">불러오는 중…</p>;
+  const live = p.live;
+  const ledger = allLedger ? p.ledger : p.ledger.slice(0, 10);
+  const a = p.assets;
   return (
     <div className="card">
-      <h2>{p.nickname} {p.online && <small>🟢 접속 중</small>}</h2>
+      <h2>{p.nickname} {live ? <small>🟢 접속 중</small> : p.online ? <small>🟡 방금까지 접속</small> : null}</h2>
+
+      <h3>지금</h3>
+      {live ? (
+        <dl>
+          <dt>있는 곳</dt><dd>{placeName(live.place)}</dd>
+          <dt>접속한 지</dt><dd>{minutesSince(live.joinedAt)}분 ({when(live.joinedAt)}부터)</dd>
+          <dt>상태</dt><dd>{live.reconnecting ? '연결 다시 잇는 중' : live.away ? '💤 자리 비움' : '활동 중'}</dd>
+        </dl>
+      ) : <p className="muted">지금 섬에 없어요.</p>}
+
+      <h3>기본</h3>
       <dl>
         <dt>플레이어 ID</dt><dd><code>{p.id}</code></dd>
+        <dt>섬 공개 번호</dt><dd><code>{p.publicId || '-'}</code></dd>
         <dt>로그인 아이디</dt>
-        <dd>{identity ? identity.map((i) => `${i.provider}: ${i.loginId}`).join(', ') : <>{p.loginId} <button type="button" className="ghost" onClick={reveal}>보기</button></>}</dd>
-        <dt>상태 · 권한</dt><dd>{p.status} · {p.role}</dd>
+        <dd>{identity ? identity.map((i) => `${i.provider}: ${i.loginId}`).join(', ') : <>{p.loginProvider === 'GITLAB' ? 'GitLab ' : ''}{p.loginId} <button type="button" className="ghost" onClick={reveal}>보기</button></>}</dd>
+        <dt>상태 · 권한</dt><dd>{p.status} · {p.role}{p.betaTester ? ' · 🧪 베타 테스터' : ''}</dd>
         <dt>가입</dt><dd>{when(p.createdAt)}</dd>
-        <dt>잔액</dt><dd><b>{bell(p.coinBalance)}</b></dd>
       </dl>
+
+      <h3>바로 조치</h3>
+      <div className="row">
+        <button type="button" onClick={kick} disabled={!live}>지금 섬에서 내보내기</button>
+        <button type="button" onClick={resetNickname}>닉네임 초기화</button>
+        <button type="button" onClick={toggleBeta}>{p.betaTester ? '🧪 베타 테스터 끄기' : '🧪 베타 테스터 켜기'}</button>
+        <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
+      </div>
+      {actMsg && <p className="muted">{actMsg}</p>}
       <CoinForm playerId={id} balance={p.coinBalance} onDone={load} />
+      <MailForm playerId={id} balance={p.coinBalance} onDone={load} />
       <Sanctions playerId={id} />
-      <h3>최근 벨 내역</h3>
+
+      <h3>지갑 · 잔액 {bell(p.coinBalance)}</h3>
       <table>
         <tbody>
-          {p.ledger.map((t) => <tr key={t.id}><td>{when(t.createdAt)}</td><td>{t.reasonType}</td><td className={t.amount < 0 ? 'minus' : 'plus'}>{t.amount > 0 ? '+' : ''}{bell(t.amount)}</td><td>{bell(t.balanceAfter)}</td></tr>)}
+          {ledger.map((t) => <tr key={t.id}><td>{when(t.createdAt)}</td><td>{t.reasonType}</td><td className={t.amount < 0 ? 'minus' : 'plus'}>{t.amount > 0 ? '+' : ''}{bell(t.amount)}</td><td>{bell(t.balanceAfter)}</td></tr>)}
         </tbody>
       </table>
       {p.ledger.length === 0 && <p className="muted">내역이 없어요.</p>}
-      <h3>최근 접속</h3>
+      {p.ledger.length > 10 && <button type="button" className="ghost" onClick={() => setAllLedger((v) => !v)}>{allLedger ? '10줄만 보기' : `${p.ledger.length}줄 모두 보기`}</button>}
+
+      <h3>활동</h3>
+      <p>오늘 받은 게임 보상: <b>{bell(p.todayGameRewards.total)}</b> ({p.todayGameRewards.count}번)</p>
+      {p.records.length > 0 && (
+        <table>
+          <thead><tr><th>게임</th><th>코스</th><th>최고 기록</th><th>판 수</th></tr></thead>
+          <tbody>{p.records.map((r, i) => <tr key={`${r.game}-${r.course}-${i}`}><td>{GAME_LABEL[r.game] || r.game}</td><td><small>{r.course || '-'}</small></td><td>{r.bestSeconds != null ? `${r.bestSeconds.toFixed(2)}초` : '-'}</td><td>{r.plays ?? '-'}</td></tr>)}</tbody>
+        </table>
+      )}
       <table>
+        <thead><tr><th>접속 시각</th><th>머문 시간</th><th>가장 오래 있던 곳</th><th>끝난 이유</th></tr></thead>
         <tbody>
-          {p.sessions.map((s) => <tr key={s.startedAt}><td>{when(s.startedAt)}</td><td>{Math.round(s.seconds / 60)}분</td><td>{s.endReason || '접속 중'}</td></tr>)}
+          {p.sessions.map((s) => <tr key={s.startedAt}><td>{when(s.startedAt)}</td><td>{Math.round(s.seconds / 60)}분</td><td>{placeName(s.place)}</td><td>{s.endReason ? END_LABEL[s.endReason] || s.endReason : '접속 중'}</td></tr>)}
         </tbody>
       </table>
       {p.sessions.length === 0 && <p className="muted">접속 기록이 없어요.</p>}
+
+      <h3>신고</h3>
+      <p>받은 신고 {p.reports.received}건 (처리 안 됨 {p.reports.open}) · 한 신고 {p.reports.filed}건</p>
+
+      <h3>자산</h3>
+      <p>AI 차 {a.aiCars} · 그린 차 {a.drawnCars} · 산 차 {a.boughtCars} · 집 {a.houses} · 아이템 {a.items}개</p>
+      {a.drawnCars > 0 && <DrawnVehicles api={api} playerId={id} compact />}
     </div>
   );
 }
@@ -216,10 +372,51 @@ function CoinForm({ playerId, balance, onDone }) {
         <input type="number" placeholder="+지급 / -회수" value={amount} onChange={(e) => setAmount(e.target.value)} />
         <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </div>
+      {Number.isInteger(n) && n !== 0 && (
+        <p className={balance + n < 0 ? 'error' : 'muted'}>잔액 {bell(balance)} → <b>{bell(balance + n)}</b>{balance + n < 0 ? ' (잔액보다 많이 회수할 수 없어요)' : ''}</p>
+      )}
       <div className="row">
         <input placeholder="유저에게 보일 사유 (선택)" value={publicReason} onChange={(e) => setPublicReason(e.target.value)} maxLength={100} />
         <label className="check"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} /> 폰 메일로 알림</label>
         <button type="submit" disabled={!valid || busy}>{busy ? '처리 중…' : '적용'}</button>
+      </div>
+      {msg && <p className="muted">{msg}</p>}
+    </form>
+  );
+}
+
+// 우편: 폰 메일 한 통 + (선택) 벨 첨부. 첨부는 벨 지급과 같은 한도 · 원장
+function MailForm({ playerId, balance, onDone }) {
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [coin, setCoin] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const n = coin === '' ? 0 : Number(coin);
+  const valid = title.trim() && body.trim() && reason.trim() && Number.isInteger(n) && n >= 0;
+  const submit = (e) => {
+    e.preventDefault();
+    if (!valid || busy) return;
+    if (!window.confirm(`우편을 보낼까요?${n > 0 ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(balance + n)})` : ''}`)) return;
+    setBusy(true); setMsg('');
+    call('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n || null, reason }, newKey())
+      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); onDone(); })
+      .catch((err) => setMsg(why(err)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <form className="card inner" onSubmit={submit}>
+      <h3>✉️ 우편 보내기</h3>
+      <div className="row">
+        <input placeholder="제목 (40자)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} />
+        <input type="number" min="0" placeholder="벨 첨부 (선택)" value={coin} onChange={(e) => setCoin(e.target.value)} />
+      </div>
+      <textarea placeholder="내용 (300자)" value={body} onChange={(e) => setBody(e.target.value)} maxLength={300} rows={3} />
+      {n > 0 && <p className="muted">잔액 {bell(balance)} → <b>{bell(balance + n)}</b></p>}
+      <div className="row">
+        <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <button type="submit" disabled={!valid || busy}>{busy ? '보내는 중…' : '보내기'}</button>
       </div>
       {msg && <p className="muted">{msg}</p>}
     </form>
@@ -257,6 +454,13 @@ function Sanctions({ playerId }) {
   return (
     <form className="card inner" onSubmit={submit}>
       <h3>제재</h3>
+      <div className="row">
+        <span className="muted">채팅 금지 빠르게:</span>
+        {[['60', '1시간'], ['1440', '1일'], ['10080', '7일']].map(([v, l]) => (
+          <button key={v} type="button" className={type === 'CHAT_MUTE' && minutes === v ? '' : 'ghost'} onClick={() => { setType('CHAT_MUTE'); setMinutes(v); }}>{l}</button>
+        ))}
+        <button type="button" className={type === 'WARNING' ? '' : 'ghost'} onClick={() => setType('WARNING')}>경고</button>
+      </div>
       <div className="row">
         <select value={type} onChange={(e) => setType(e.target.value)}>{Object.entries(SANCTION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {type !== 'WARNING' && <select value={minutes} onChange={(e) => setMinutes(e.target.value)}>{DURATIONS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>}
@@ -390,25 +594,70 @@ function MaintenanceForm({ open, onDone, act }) {
 
 // ---------- 감사 로그 · 운영 상태 ----------
 
+const ACTION_LABEL = {
+  COIN_ADJUST: '벨 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화',
+  NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제', REPORT_RESOLVE: '신고 처리', REPORT_DISMISS: '신고 기각',
+  ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
+  DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
+  TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', QA_TODO_RUN: 'qatodo 다시 만들기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',
+  RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
+  CAMPAIGN_CREATE: '보상 캠페인 만들기', CAMPAIGN_RUN: '보상 캠페인 실행', CAMPAIGN_DONE: '보상 캠페인 끝', CAMPAIGN_CANCEL: '보상 캠페인 취소',
+  SQL_CONSOLE: '읽기 전용 SQL', METRICS_REBUILD: '하루 숫자 다시 계산', DRAWN_VEHICLE_HIDE: '그린 차 숨기기', DRAWN_VEHICLE_UNHIDE: '그린 차 되돌리기',
+};
+const actionLabel = (a) => ACTION_LABEL[a] || a;
+
 function Audit() {
+  const [f, setF] = useState({ admin: '', target: '', action: '', from: '', to: '' });
+  const [actions, setActions] = useState([]);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
-  useEffect(() => { call('GET', '/admin/audit?limit=100').then((r) => setRows(r.actions)).catch((e) => setError(why(e))); }, []);
-  if (error) return <p className="error">{error}</p>;
-  if (!rows) return <p className="muted">불러오는 중…</p>;
-  if (rows.length === 0) return <p className="muted">기록이 없어요.</p>;
+  const load = useCallback((filter) => {
+    setError('');
+    const q = new URLSearchParams({ limit: '200' });
+    Object.entries(filter).forEach(([k, v]) => { if (v) q.set(k, v); });
+    call('GET', `/admin/audit?${q}`).then((r) => setRows(r.actions)).catch((e) => setError(why(e)));
+  }, []);
+  useEffect(() => {
+    load({});
+    call('GET', '/admin/audit/actions').then((r) => setActions(r.actions)).catch(() => {});
+  }, [load]);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const submit = (e) => { e.preventDefault(); load(f); };
+  const clear = () => { const empty = { admin: '', target: '', action: '', from: '', to: '' }; setF(empty); load(empty); };
   return (
-    <table>
-      <thead><tr><th>시각</th><th>관리자</th><th>행동</th><th>대상</th><th>사유</th><th>내용</th></tr></thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.id}>
-            <td>{when(r.createdAt)}</td><td>{r.adminNickname}</td><td>{r.action}</td><td><small>{r.targetType} {r.targetId}</small></td>
-            <td>{r.reason}</td><td><small>{JSON.stringify(r.payload)}</small></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <section>
+      <form className="card inner" onSubmit={submit}>
+        <div className="row">
+          <input placeholder="관리자 닉네임" value={f.admin} onChange={set('admin')} />
+          <input placeholder="대상 닉네임 · ID" value={f.target} onChange={set('target')} />
+          <select value={f.action} onChange={set('action')}>
+            <option value="">모든 종류</option>
+            {actions.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
+          </select>
+        </div>
+        <div className="row">
+          <label className="check">언제부터 <input type="date" value={f.from} onChange={set('from')} /></label>
+          <label className="check">언제까지 <input type="date" value={f.to} onChange={set('to')} /></label>
+          <button type="submit">거르기</button>
+          <button type="button" className="ghost" onClick={clear}>모두 보기</button>
+        </div>
+      </form>
+      {error && <p className="error">{error}</p>}
+      {!rows ? <p className="muted">불러오는 중…</p> : rows.length === 0 ? <p className="muted">기록이 없어요.</p> : (
+        <table>
+          <thead><tr><th>시각</th><th>관리자</th><th>한 일</th><th>대상</th><th>사유</th><th>내용</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{when(r.createdAt)}</td><td>{r.adminNickname}</td><td>{actionLabel(r.action)}</td>
+                <td>{r.targetNickname || <small>{r.targetType} {r.targetId}</small>}</td>
+                <td>{r.reason}</td><td><small>{JSON.stringify(r.payload)}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 
@@ -427,6 +676,96 @@ function Ops() {
       <pre>{ops ? JSON.stringify(ops, null, 2) : '불러오는 중…'}</pre>
       <h3>차량 생성 퍼널 (최근 7일)</h3>
       <pre>{funnel ? JSON.stringify(funnel.funnel, null, 2) : '불러오는 중…'}</pre>
+    </section>
+  );
+}
+
+// ---------- 주민 (NPC): 운영 숫자 · 대사 신고 (docs/designs/npc-life-companion.md 14-2 11단계) ----------
+
+const pct = (r) => `${Math.round(Number(r ?? 0) * 1000) / 10}%`;
+const MODE_LABEL = { llm: '대화 모드 (LLM)', notes: '쉬는 모드 (노트)', act: '버튼 수락', refused: '버튼 거절', promise: '약속', play: '같이 놀기', request: '부탁', limited: '말 수 제한', error: '오류' };
+
+function Npc() {
+  const [stats, setStats] = useState(null);
+  const [relays, setRelays] = useState(null);
+  const [reports, setReports] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    call('GET', '/admin/npc/stats').then(setStats).catch((e) => setError(why(e)));
+    call('GET', '/admin/npc/relays').then(setRelays).catch(() => setRelays(null));
+    call('GET', '/admin/npc/reports?limit=100').then((r) => setReports(r.reports)).catch((e) => setError(why(e)));
+  }, []);
+  useEffect(load, [load]);
+  return (
+    <section>
+      {error && <p className="error">{error}</p>}
+      <div className="row"><button type="button" className="ghost" onClick={load}>새로고침</button>
+        <span className="muted">최근 24시간 · 서버 메모리 집계 (서버를 다시 켜면 0 부터, npc.turn 로그와 같은 값)</span></div>
+      {!stats ? <p className="muted">불러오는 중…</p> : (
+        <>
+          <h3>한눈에</h3>
+          <table>
+            <thead><tr><th>무엇</th><th>값</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td>말 수</td><td>{stats.turns}</td><td>주민에게 건 말 (대화 모드 + 쉬는 모드)</td></tr>
+              <tr><td>모드 비율</td><td>대화 {stats.mode.talk} · 쉼 {stats.mode.rest} ({pct(stats.mode.talkRatio)} 대화 모드)</td><td>쉬는 모드가 많으면 GPU 릴레이가 모자람</td></tr>
+              <tr><td>fallback 비율</td><td>{stats.fallback.fallback} / {stats.fallback.rest} ({pct(stats.fallback.ratio)})</td><td>쉬는 모드에서 노트를 못 찾은 말 — 노트를 더 쓸 곳 (npc.rest 로그)</td></tr>
+              <tr><td>같이 하기 거절률</td><td>{stats.refusals.refused} / {stats.refusals.presses} ({pct(stats.refusals.rate)})</td><td>같이 가자 · 따라와 · 같이 놀자 버튼</td></tr>
+              <tr><td>대화당 말 수</td><td>{stats.conversations.avgTurns} (대화 {stats.conversations.count}번)</td><td>같은 주민과 말 사이가 10분 넘게 비면 새 대화</td></tr>
+              {relays && <tr><td>대화 자리</td><td>{relays.used} / {relays.capacity ?? '∞'} · 줄 {relays.waiting} · 릴레이 {relays.relays?.length ?? 0}대</td><td>지금 순간</td></tr>}
+            </tbody>
+          </table>
+          <h3>거절 까닭 (조건별)</h3>
+          {stats.refusals.byCondition.length === 0 ? <p className="muted">거절 없음</p> : (
+            <table>
+              <thead><tr><th>거절 노트</th><th>번</th><th>누른 것 중</th></tr></thead>
+              <tbody>{stats.refusals.byCondition.map((c) => <tr key={c.note}><td><code>{c.note}</code></td><td>{c.count}</td><td>{pct(c.rate)}</td></tr>)}</tbody>
+            </table>
+          )}
+          <h3>평균 지연 (모드별)</h3>
+          <table>
+            <thead><tr><th>모드</th><th>번</th><th>평균</th></tr></thead>
+            <tbody>{Object.entries(stats.latency).map(([m, v]) => <tr key={m}><td>{MODE_LABEL[m] || m}</td><td>{v.count}</td><td>{Math.round(v.avgMs)}ms</td></tr>)}</tbody>
+          </table>
+          <h3>주민별 말 수</h3>
+          <p className="muted">{Object.entries(stats.npcs).map(([c, n]) => `${c} ${n}`).join(' · ') || '없음'}</p>
+        </>
+      )}
+      {relays?.relays?.length > 0 && (
+        <>
+          <h3>릴레이 PC</h3>
+          <table>
+            <thead><tr><th>PC</th><th>하는 일</th><th>모델 (실제 판)</th><th>GPU · 메모리</th><th>자리 (대화 · 목소리)</th><th>최근 대답 · 목소리</th><th>상태</th></tr></thead>
+            <tbody>
+              {relays.relays.map((r) => (
+                <tr key={r.name}>
+                  <td><code>{r.name}</code></td><td>{r.kinds.join(' · ')}</td>
+                  <td>{r.model ? <code title={r.model}>{r.model.split(':').pop()}</code> : <span className="muted">서버 기본</span>}</td>
+                  <td>{r.gpu || '-'}{r.vramTotalMb ? ` · ${r.vramUsedMb}/${r.vramTotalMb}MB` : ''}</td>
+                  <td>{r.slots} · {r.voiceSlots}</td>
+                  <td>{r.chatMs != null ? `${(r.chatMs / 1000).toFixed(1)}초` : '-'} · {r.voiceMs != null ? `${(r.voiceMs / 1000).toFixed(1)}초` : '-'}</td>
+                  <td>{r.healthy ? '좋음' : '버거움'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      <h3>대사 신고 (최근 100)</h3>
+      {!reports ? <p className="muted">불러오는 중…</p> : reports.length === 0 ? <p className="muted">신고가 없어요.</p> : (
+        <table>
+          <thead><tr><th>시각</th><th>주민</th><th>모드</th><th>대사</th><th>노트</th><th>신고한 사람 · 까닭</th></tr></thead>
+          <tbody>
+            {reports.map((r) => (
+              <tr key={r.id}>
+                <td>{when(r.at)}</td><td>{r.name}</td><td>{r.mode === 'rest' ? '쉬는 모드' : '대화 모드'}</td><td>{r.speech}</td>
+                <td>{r.noteId ? <code>{r.noteId}</code> : '-'}</td><td>{r.nickname}{r.reason ? <><br /><small>{r.reason}</small></> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

@@ -1,0 +1,322 @@
+// ============================================================
+//  랜드마크 디테일 모양 (landmarks.js 의 빌더가 부름) — 실제 모양·특징을 살리되 서울섬 그림체(파스텔 · 둥근 상자)로
+//  모양만 그림: 충돌체·출입구·미니게임·안내판은 landmarks.js 빌더에 그대로 둠 (부지 크기·문 자리 바뀌지 않음)
+//  좌표는 랜드마크 가운데 기준(배율 전) · M = Merger(정점색 한 덩어리) · add = 따로 그리는 메시(글씨판·빛)
+//  창문: 연한 하늘색 얇은 판(isWindowPane)은 창틀·밤 불빛이 자동으로 붙음
+// ============================================================
+import * as THREE from 'three';
+import { basic, rbox, toonMat } from './toon.js';
+import { signTexture } from './textures.js';
+
+const WIN = '#b9e2f5';
+// 글씨판 (판 크기 w×h · 글씨 크기는 판 높이에 맞춤)
+function board(add, text, w, h, x, y, z, { ry = 0, bg = '#ffffff', fg = '#3a3e45' } = {}) {
+  const pw = 256, ph = Math.max(24, Math.round((pw * h) / w));
+  const m = new THREE.Mesh(rbox(w, h, 0.05), toonMat({ map: signTexture(text, { w: pw, h: ph, size: Math.round(ph * 0.58), bg, fg }) }));
+  m.position.set(x, y, z); m.rotation.y = ry; add(m);
+  return m;
+}
+// 한 면에 창 줄 (가로로 n 개 · 면 앞 z 또는 옆 x) — axis 'z': x 방향으로 늘어놓고 z=at 면, 'x': z 방향으로 늘어놓고 x=at 면
+function windowRow(M, axis, at, from, to, n, y, h = 0.5, w = 0.42) {
+  for (let i = 0; i < n; i++) {
+    const c = from + ((to - from) * (i + 0.5)) / n;
+    if (axis === 'z') M.box(w, h, 0.06, WIN, c, y, at); else M.box(0.06, h, w, WIN, at, y, c);
+  }
+}
+const cone = (r, h, seg = 10) => new THREE.ConeGeometry(r, h, seg).toNonIndexed();
+// 두 점을 잇는 각진 기둥 (Merger.box 를 그 방향으로 돌림)
+const UP = new THREE.Vector3(0, 1, 0), _bd = new THREE.Vector3(), _bq = new THREE.Quaternion(), _be = new THREE.Euler();
+function beam(M, p0, p1, w, color) {
+  _bd.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); const L = _bd.length();
+  _bq.setFromUnitVectors(UP, _bd.normalize()); _be.setFromQuaternion(_bq, 'XYZ');
+  M.box(w, L, w, color, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2, _be.y, _be.x, _be.z);
+}
+
+// ── 롯데월드타워: 롯데월드몰 받침 + 붓끝처럼 가늘어지는 몸통 · 면 가운데 세로 이음선 · 꼭대기 열린 왕관(다이아그리드) ──
+export function lotteTower({ M, add }) {
+  // 받침: 롯데월드몰 (계단식 옥상 정원 · 유리 띠 · 남쪽 입구 차양 + 이름)
+  M.box(4.2, 0.4, 4.2, '#e9e4da', 0, 0.2, 0);
+  M.box(3.9, 0.95, 3.9, '#dfe6ec', 0, 0.85, 0);
+  for (const s of [-1, 1]) { windowRow(M, 'z', s * 1.96, -1.6, 1.6, 6, 0.85, 0.55, 0.42); windowRow(M, 'x', s * 1.96, -1.6, 1.6, 6, 0.85, 0.55, 0.42); }
+  M.box(3.7, 0.1, 3.7, '#bfd59c', 0, 1.37, 0); // 옥상 정원
+  for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, -1.6], [-1.6, 0]]) M.sphere(0.22, '#7cc35c', x, 1.6, z, 1, 0.85, 1);
+  M.box(1.6, 0.08, 0.7, '#f4f1ea', 0, 1.0, 2.25); for (const x of [-0.7, 0.7]) M.box(0.06, 0.6, 0.06, '#c9d2da', x, 0.7, 2.5);
+  board(add, 'LOTTE WORLD MALL', 1.7, 0.22, 0, 1.15, 1.98, { bg: '#f7f3ec', fg: '#b4363a' });
+  // 몸통: 위로 갈수록 오목하게 가늘어지는 네모(모서리가 대각선) · 3층마다 옅은 띠
+  const H = 28, n = 28, y0 = 1.42, r = (t) => 1.45 * (1 - 0.68 * Math.pow(t, 1.25));
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n, h = H / n;
+    M.geom(new THREE.CylinderGeometry(r(t1), r(t0), h, 4).toNonIndexed(), i % 3 === 2 ? '#bccddb' : '#d3e1ec', 0, y0 + (i + 0.5) * h, 0, Math.PI / 4);
+    // 면 가운데 세로 이음선 (네 면 · 면까지 거리 = 반지름 × cos45°)
+    const ap = ((r(t0) + r(t1)) / 2) * Math.SQRT1_2 + 0.012, lean = Math.atan2((r(t0) - r(t1)) * Math.SQRT1_2, h);
+    M.box(0.07, h * 1.02, 0.03, '#8ea6ba', 0, y0 + (i + 0.5) * h, ap, 0, lean, 0); M.box(0.07, h * 1.02, 0.03, '#8ea6ba', 0, y0 + (i + 0.5) * h, -ap, 0, -lean, 0);
+    M.box(0.03, h * 1.02, 0.07, '#8ea6ba', ap, y0 + (i + 0.5) * h, 0, 0, 0, -lean); M.box(0.03, h * 1.02, 0.07, '#8ea6ba', -ap, y0 + (i + 0.5) * h, 0, 0, 0, lean);
+  }
+  // 꼭대기 왕관: 몸통 네 모서리가 그대로 가늘어지며 위로 열린 격자 (모서리 기둥 · 가로 고리 · 면마다 X 자 가새)
+  const top = y0 + H, rt = r(1), CH = 3.4, corner = (k, y, rr) => { const a = Math.PI / 4 + (k * Math.PI) / 2; return [Math.cos(a) * rr, y, Math.sin(a) * rr]; };
+  const rAt = (u) => rt * (1 - 0.45 * u), FR = '#eef4f8';
+  for (let k = 0; k < 4; k++) beam(M, corner(k, top, rt), corner(k, top + CH, rAt(1)), 0.09, FR);
+  for (const u of [0.5, 1]) for (let k = 0; k < 4; k++) beam(M, corner(k, top + CH * u, rAt(u)), corner((k + 1) % 4, top + CH * u, rAt(u)), 0.06, FR);
+  for (const [u0, u1] of [[0, 0.5], [0.5, 1]]) for (let k = 0; k < 4; k++) {
+    beam(M, corner(k, top + CH * u0, rAt(u0)), corner((k + 1) % 4, top + CH * u1, rAt(u1)), 0.04, FR);
+    beam(M, corner((k + 1) % 4, top + CH * u0, rAt(u0)), corner(k, top + CH * u1, rAt(u1)), 0.04, FR);
+  }
+  M.cyl(0.03, 0.05, 1.0, FR, 0, top + CH + 0.5, 0, 6);
+  // 모서리 불빛 줄 (몸통 모서리를 따라 마디마다 · 조명 영향 없이 밝아서 밤에 빛나 보임) + 꼭대기 경고등
+  const glow = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), basic({ color: '#fff3cf' }), n * 4), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), dv = new THREE.Vector3();
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
+    const p0 = corner(k, y0 + (i * H) / n, r(i / n) + 0.02), p1 = corner(k, y0 + ((i + 1) * H) / n, r((i + 1) / n) + 0.02);
+    dv.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); const L = dv.length(); q.setFromUnitVectors(UP, dv.normalize());
+    m4.compose(new THREE.Vector3((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2), q, new THREE.Vector3(0.06, L, 0.06));
+    glow.setMatrixAt(i * 4 + k, m4);
+  }
+  add(glow);
+  const beacon = new THREE.Mesh(rbox(0.26, 0.26, 0.26), basic({ color: '#ff4a3a' }));
+  beacon.position.set(0, top + CH + 1.1, 0); add(beacon);
+}
+
+// ── 롯데월드 어드벤처: 실내 놀이공원 (크림색 몸채 · 알록달록 띠 · 지붕 전체를 덮는 둥근 유리 돔 + 흰 갈비뼈) + 남쪽 정문 ──
+//  (x, z) 가운데 · w 동서 폭 · d 남북 깊이 (배율 전) · 돔은 남북으로 길게
+export function lotteAdventure({ M, add }, x, z, w, d) {
+  const H = 1.25, R = w / 2 - 0.15;
+  M.box(w, H, d, '#f6ecd9', x, H / 2, z);
+  for (const [y, c] of [[0.35, '#ff8fb1'], [0.55, '#ffd23f'], [0.75, '#7cc7f0']]) { M.box(w + 0.04, 0.07, d + 0.04, c, x, y, z); }
+  for (const sx of [-1, 1]) windowRow(M, 'x', x + sx * (w / 2 + 0.01), z - d / 2 + 0.3, z + d / 2 - 0.3, 6, 1.0, 0.3, 0.42);
+  M.box(w + 0.1, 0.1, d + 0.1, '#e9dcc4', x, H + 0.05, z);
+  // 유리 돔 (반원통 · 남북 축) + 흰 갈비뼈 + 양 끝 반원 벽
+  const dome = new THREE.CylinderGeometry(R, R, d - 0.3, 20, 1, true, Math.PI / 2, Math.PI).toNonIndexed();
+  M.geom(dome, '#bfe3f2', x, H + 0.1, z, 0, 1, 1, 0.62, Math.PI / 2);
+  const cap = new THREE.CircleGeometry(R, 20, 0, Math.PI).toNonIndexed();
+  for (const sz of [-1, 1]) M.geom(cap, '#d6eef7', x, H + 0.1, z + sz * (d - 0.3) / 2, sz < 0 ? Math.PI : 0, 1, 0.62, 1);
+  for (let i = 0; i <= 6; i++) {
+    const zz = z - (d - 0.3) / 2 + ((d - 0.3) * i) / 6;
+    for (let k = 0; k < 10; k++) {
+      const a0 = (k / 10) * Math.PI, a1 = ((k + 1) / 10) * Math.PI;
+      beam(M, [x + Math.cos(a0) * R, H + 0.1 + Math.sin(a0) * R * 0.62, zz], [x + Math.cos(a1) * R, H + 0.1 + Math.sin(a1) * R * 0.62, zz], 0.07, '#ffffff');
+    }
+  }
+  beam(M, [x, H + 0.1 + R * 0.62, z - (d - 0.3) / 2], [x, H + 0.1 + R * 0.62, z + (d - 0.3) / 2], 0.08, '#ffffff');
+  // 돔 안 열기구 (유리 너머로 보임)
+  for (const [bx, by, bz, c] of [[x - 0.4, H + 0.9, z - 0.6, '#ff6b6b'], [x + 0.45, H + 0.7, z + 0.7, '#ffd23f']]) { M.sphere(0.3, c, bx, by, bz, 1, 1.15, 1); M.box(0.18, 0.14, 0.18, '#a0703a', bx, by - 0.45, bz); }
+  // 남쪽 정문: 성 모양 탑 둘 + 아치 + 이름판
+  const gz = z + d / 2 + 0.05;
+  for (const sx of [-1, 1]) { M.cyl(0.22, 0.24, 1.9, '#fbf6fb', x + sx * 0.75, 0.95, gz, 10); M.geom(cone(0.3, 0.6), sx < 0 ? '#ff9cbf' : '#5b8fe6', x + sx * 0.75, 2.2, gz); M.sphere(0.05, '#f2c94c', x + sx * 0.75, 2.53, gz); }
+  M.box(1.3, 0.3, 0.3, '#fbf6fb', x, 1.55, gz); M.box(0.9, 0.95, 0.08, '#5a4a7a', x, 0.48, gz + 0.02);
+  board(add, 'LOTTE WORLD', 1.5, 0.26, x, 1.85, gz + 0.17, { bg: '#ffe9f1', fg: '#d6336c' });
+}
+
+// ── 자이로드롭: 높은 기둥 + 둥근 의자 고리 (매직아일랜드) ──
+export function gyroDrop(M, x, z, h = 6, y0 = 0.4) {
+  M.cyl(0.13, 0.18, h, '#f4f1ea', x, y0 + h / 2, z, 10);
+  for (let i = 1; i < 6; i++) M.cyl(0.15, 0.15, 0.05, i % 2 ? '#ff6b6b' : '#ffd23f', x, y0 + (h * i) / 6, z, 10);
+  M.cyl(0.55, 0.55, 0.2, '#5b8fe6', x, y0 + h * 0.72, z, 16); // 위로 올라간 의자 고리
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; M.box(0.14, 0.18, 0.14, '#ffd23f', x + Math.cos(a) * 0.5, y0 + h * 0.72 - 0.17, z + Math.sin(a) * 0.5); }
+  M.cyl(0.24, 0.16, 0.3, '#ff6b6b', x, y0 + h + 0.15, z, 10); M.sphere(0.08, '#ffffff', x, y0 + h + 0.38, z);
+}
+
+// ── 러버덕: 석촌호수에 떠 있던 커다란 노란 고무 오리 ──
+export function rubberDuck(M, x, z, s = 1, ry = 0) {
+  const c = Math.cos(ry), sn = Math.sin(ry), P = (lx, lz) => [x + lx * c * s + lz * sn * s, z - lx * sn * s + lz * c * s];
+  const [bx, bz] = P(0, 0); M.sphere(1.0 * s, '#ffd83a', bx, 0.25 * s, bz, 1.25, 0.6, 1.0);
+  const [hx, hz] = P(0, -0.55); M.sphere(0.62 * s, '#ffd83a', hx, 1.05 * s, hz);
+  const [kx, kz] = P(0, -1.12); M.sphere(0.28 * s, '#ff8a1e', kx, 0.95 * s, kz, 1, 0.45, 1.1);
+  for (const e of [-1, 1]) { const [ex, ez] = P(e * 0.3, -1.0); M.sphere(0.09 * s, '#1f1f1f', ex, 1.22 * s, ez); }
+  const [tx, tz] = P(0, 0.95); M.sphere(0.35 * s, '#ffd83a', tx, 0.6 * s, tz, 1, 0.8, 1);
+}
+
+// ── 석촌호수 매직아일랜드: 하얀 성(뾰족 파란·분홍 지붕 · 금빛 꼭지 · 깃발) + 물 위 둥근 섬 + 풍선 묶음 ──
+export function magicCastle({ M }) {
+  const WALL = '#fbf6fb', TRIM = '#e7dcef', BLUE = '#5b8fe6', PINK = '#ff9cbf', GOLD = '#f2c94c';
+  M.cyl(1, 1, 0.4, '#e8e2d6', 0, 0.2, 0, 20, 0.95, 2.0); // 섬
+  M.cyl(1, 1, 0.06, '#9fd78a', 0, 0.43, 0, 20, 0.85, 1.85);
+  // 본채 + 성가퀴
+  M.box(1.0, 1.1, 1.0, WALL, 0, 1.0, 0);
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { M.box(0.16, 0.16, 0.12, WALL, -0.38 + i * 0.25, 1.63, s * 0.46); M.box(0.12, 0.16, 0.16, WALL, s * 0.46, 1.63, -0.38 + i * 0.25); }
+  M.box(0.36, 0.55, 0.06, '#5a4a7a', 0, 0.72, 0.51); M.cyl(0.18, 0.18, 0.06, '#5a4a7a', 0, 1.0, 0.51, 10, 1, 0.35); // 아치 문
+  for (const x of [-0.3, 0.3]) M.box(0.12, 0.22, 0.05, '#7aa9e8', x, 1.15, 0.51);
+  // 가운데 높은 탑
+  M.cyl(0.32, 0.34, 1.6, WALL, 0, 2.2, 0, 12); M.cyl(0.36, 0.36, 0.1, TRIM, 0, 3.0, 0, 12);
+  M.geom(cone(0.46, 1.4), BLUE, 0, 3.75, 0); M.sphere(0.07, GOLD, 0, 4.5, 0);
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; M.box(0.08, 0.22, 0.04, '#7aa9e8', Math.sin(a) * 0.33, 2.4, Math.cos(a) * 0.33, a); }
+  // 본채 모서리 작은 탑 4
+  for (const [x, z, c] of [[-0.5, -0.5, PINK], [0.5, -0.5, BLUE], [-0.5, 0.5, BLUE], [0.5, 0.5, PINK]]) {
+    M.cyl(0.17, 0.18, 1.5, WALL, x, 1.05, z, 10); M.geom(cone(0.24, 0.7), c, x, 2.15, z); M.sphere(0.045, GOLD, x, 2.53, z);
+  }
+  // 남북 바깥 탑 + 성벽
+  for (const s of [-1, 1]) {
+    M.cyl(0.25, 0.27, 1.4, WALL, 0.35 * s, 0.9, -1.25 * s, 10); M.geom(cone(0.33, 0.85), PINK, 0.35 * s, 2.02, -1.25 * s); M.sphere(0.05, GOLD, 0.35 * s, 2.47, -1.25 * s);
+    M.box(0.16, 0.6, 0.62, WALL, 0.2 * s, 0.7, -0.82 * s);
+    for (let i = 0; i < 3; i++) M.box(0.16, 0.12, 0.12, WALL, 0.2 * s, 1.06, -0.62 * s - i * 0.2 * s);
+    // 깃발
+    M.cyl(0.015, 0.015, 0.5, '#d8d8d8', 0.35 * s, 2.7, -1.25 * s, 4); M.box(0.02, 0.14, 0.24, s > 0 ? '#ff6b6b' : '#ffd23f', 0.35 * s, 2.86, -1.25 * s + 0.12);
+  }
+  M.cyl(0.015, 0.015, 0.6, '#d8d8d8', 0, 4.8, 0, 4); M.box(0.02, 0.16, 0.3, '#ff6b6b', 0, 4.98, 0.15);
+  // 풍선 묶음 (섬 남쪽 가장자리)
+  for (const [x, y, z, c] of [[0.55, 1.75, 1.55, '#ff6b6b'], [0.75, 1.85, 1.45, '#ffd23f'], [0.62, 2.0, 1.35, '#5bc0eb'], [0.85, 1.7, 1.65, '#9b5de5'], [0.45, 1.95, 1.7, '#7cc35c']]) {
+    M.sphere(0.13, c, x, y, z, 1, 1.15, 1); M.box(0.01, y - 0.55, 0.01, '#ffffff', (x + 0.65) / 2, (y + 0.45) / 2, (z + 1.5) / 2);
+  }
+}
+
+// ── DDP: 은빛 곡면 앞 LED 장미 정원 (밤에도 하얗게 빛남) + DDP 글씨 조형 ──
+export function ddpGarden({ M, add }) {
+  const pts = [];
+  for (let row = 0; row < 3; row++) for (let x = -2.75; x <= 2.75 + 1e-6; x += 0.25) {
+    if (Math.abs(x + 0.35) < 0.95 && row < 2) continue; // 입구 앞은 비움
+    pts.push([x + (row % 2) * 0.12, 1.9 + row * 0.16]);
+  }
+  for (const [x, z] of pts) M.box(0.025, 0.2, 0.025, '#6f9c63', x, 0.1, z);
+  const roses = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), basic({ color: '#fff8fc' }), pts.length), m4 = new THREE.Matrix4();
+  pts.forEach(([x, z], i) => { m4.makeTranslation(x, 0.23, z); roses.setMatrixAt(i, m4); });
+  add(roses);
+  // 'DDP' 글씨 조형 (입구 동쪽)
+  board(add, 'DDP', 0.9, 0.36, 1.55, 0.36, 1.98, { bg: '#d9dde2', fg: '#4a5560' });
+  M.box(0.95, 0.12, 0.2, '#b9c0c8', 1.55, 0.06, 1.98);
+}
+
+// ── 이태원: 축제 거리 옆 서울중앙성원(하얀 몸채 · 청록 돔 · 첨탑 둘) + 세계 음식 푸드트럭 ──
+export function itaewonStreet({ M, add }) {
+  // 서울중앙성원 (남서쪽)
+  const mx = -2.05, mz = 0.95;
+  M.box(1.05, 0.62, 0.7, '#f6f2ea', mx, 0.31, mz); M.box(1.12, 0.08, 0.76, '#e3dccf', mx, 0.66, mz);
+  M.geom(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), '#55a7a8', mx, 0.68, mz, 0, 0.33, 0.4, 0.33);
+  M.cyl(0.02, 0.02, 0.18, '#f2c94c', mx, 1.16, mz, 4);
+  for (const x of [-0.3, 0, 0.3]) { M.box(0.14, 0.26, 0.04, '#4f8f9a', mx + x, 0.3, mz + 0.36); M.cyl(0.07, 0.07, 0.04, '#4f8f9a', mx + x, 0.43, mz + 0.36, 8, 1, 1); }
+  for (const x of [-0.52, 0.52]) { // 첨탑
+    M.cyl(0.07, 0.08, 1.35, '#f6f2ea', mx + x, 0.68, mz - 0.25, 8); M.cyl(0.11, 0.11, 0.06, '#e3dccf', mx + x, 1.05, mz - 0.25, 8);
+    M.geom(cone(0.09, 0.28, 8), '#55a7a8', mx + x, 1.5, mz - 0.25);
+  }
+  // 푸드트럭 둘 (남동쪽): 차체 · 바퀴 · 줄무늬 차양 · 메뉴판
+  for (const [x, body, awn, text] of [[1.42, '#ffb347', '#e8413a', 'TACO'], [2.25, '#7ccfd8', '#ffd23f', 'KEBAB']]) {
+    const z = 1.2;
+    M.box(0.78, 0.5, 0.44, body, x, 0.42, z); M.box(0.26, 0.36, 0.42, body, x + 0.46, 0.35, z); M.box(0.04, 0.16, 0.36, WIN, x + 0.6, 0.45, z);
+    for (const dx of [-0.25, 0.42]) M.cyl(0.09, 0.09, 0.46, '#3a3a3a', x + dx, 0.11, z, 10, 1, 1);
+    M.box(0.5, 0.22, 0.02, '#3a3030', x - 0.05, 0.5, z + 0.23); // 주문 창
+    for (let i = 0; i < 4; i++) M.box(0.16, 0.04, 0.22, i % 2 ? '#ffffff' : awn, x - 0.29 + i * 0.16, 0.72, z + 0.3, 0, -0.35, 0);
+    board(add, text, 0.5, 0.14, x - 0.05, 0.8, z + 0.225, { bg: '#fffaf0', fg: '#7a3b1c' });
+  }
+  // 거리 등불 줄 (아치 기둥 사이 · 무대 위)
+  const bulbs = ['#ff6b6b', '#ffd23f', '#7cc35c', '#5bc0eb', '#9b5de5'];
+  for (let i = 0; i < 15; i++) { const x = -2.0 + i * (4.0 / 14); M.sphere(0.05, bulbs[i % bulbs.length], x, 1.7 - Math.sin((i / 14) * Math.PI) * 0.18, -0.38); }
+}
+
+// ── 코엑스 (부지 12×9칸 · 배율 1.5 → 모델 ±4 × ±3 · 북쪽이 봉은사 쪽 정문 광장)
+//  가운데 낮고 긴 코엑스몰·전시장 (돌 벽 · 유리 띠 · 지붕 채광창 줄 · 별마당 아치 입구) · 북동쪽 무역센터(트레이드타워, 낮춤) + 남동쪽 아셈타워
+//  북서쪽 인터컨티넨탈 호텔 · 정문 광장 강남스타일 말춤 손목 조형물
+export function coexComplex({ M, add }) {
+  // 코엑스몰·전시장
+  M.box(5.2, 1.0, 3.4, '#e6e1d6', -1.1, 0.5, 0.95);
+  M.box(5.3, 0.1, 3.5, '#cfc8ba', -1.1, 1.05, 0.95);
+  M.box(5.22, 0.3, 0.04, '#9fc4dd', -1.1, 0.62, -0.77); // 북쪽 유리 띠
+  M.box(5.22, 0.3, 0.04, '#9fc4dd', -1.1, 0.62, 2.67);
+  for (let i = 0; i < 6; i++) M.box(0.06, 1.0, 0.05, '#cfc8ba', -3.5 + i * 0.95, 0.5, -0.79); // 정면 기둥 줄
+  for (let i = 0; i < 4; i++) { M.box(0.55, 0.12, 3.0, '#bfe0f2', -3.0 + i * 1.3, 1.16, 0.95); M.box(0.6, 0.04, 3.05, '#8fb4cc', -3.0 + i * 1.3, 1.1, 0.95); } // 전시장 지붕 채광창 줄
+  // 별마당 아치 입구 + 글씨
+  M.geom(new THREE.TorusGeometry(0.5, 0.07, 6, 14, Math.PI).toNonIndexed(), '#f4f1ea', -1.4, 0.5, -0.8);
+  M.box(0.92, 0.5, 0.05, '#5d7fa3', -1.4, 0.25, -0.78);
+  board(add, 'COEX', 1.2, 0.3, 0.3, 0.84, -0.8, { bg: '#ffffff', fg: '#2a6fb2' });
+  board(add, '별마당 도서관', 1.0, 0.2, -1.4, 1.2, -0.8, { bg: '#fff6dc', fg: '#8a5a2b' });
+  // 무역센터 (북동쪽): 푸른 유리 몸통 + 세로 날개 + 비스듬히 깎인 꼭대기 + 안테나 · 예전보다 낮게
+  const TX = 2.7, TZ = -1.6, TH = 6.2;
+  M.box(1.4, TH, 1.4, '#8fb0c9', TX, TH / 2, TZ);
+  for (let y = 0.8; y < TH; y += 0.8) M.box(1.44, 0.05, 1.44, '#6f8ea8', TX, y, TZ);
+  for (const t of [-0.45, -0.15, 0.15, 0.45]) { M.box(0.05, TH, 0.05, '#e7eef4', TX + t, TH / 2, TZ + 0.72); M.box(0.05, TH, 0.05, '#e7eef4', TX + t, TH / 2, TZ - 0.72); M.box(0.05, TH, 0.05, '#e7eef4', TX + 0.72, TH / 2, TZ + t); M.box(0.05, TH, 0.05, '#e7eef4', TX - 0.72, TH / 2, TZ + t); }
+  M.box(1.4, 0.7, 1.0, '#a9c2d6', TX, TH + 0.25, TZ + 0.2, 0, 0.45, 0); // 비스듬한 왕관
+  M.cyl(0.03, 0.05, 0.9, '#e7eef4', TX, TH + 1.0, TZ, 6);
+  board(add, 'KITA', 0.7, 0.18, TX, TH - 0.3, TZ - 0.73, { bg: '#2a4f73', fg: '#ffffff' });
+  // 아셈타워 (남동쪽 · 조금 낮은 은빛 탑)
+  M.box(1.2, 4.2, 1.2, '#c4d0db', 2.75, 2.1, 1.7);
+  for (let y = 0.7; y < 4.2; y += 0.7) M.box(1.24, 0.04, 1.24, '#9aaab8', 2.75, y, 1.7);
+  M.box(1.0, 0.3, 1.0, '#dde5ec', 2.75, 4.35, 1.7);
+  // 인터컨티넨탈 호텔 (북서쪽 · 베이지 판상 건물)
+  M.box(1.3, 3.0, 0.9, '#e7dcc6', -3.3, 1.5, -2.2);
+  for (let y = 0.5; y < 3.0; y += 0.5) M.box(1.32, 0.12, 0.92, '#a8c6db', -3.3, y + 0.15, -2.2);
+  M.box(1.4, 0.15, 1.0, '#cdbf9f', -3.3, 3.07, -2.2);
+  // 정문 광장: 강남스타일 말춤 손목 조형물 (엇갈린 두 손목 · 금빛 받침)
+  M.box(0.7, 0.15, 0.7, '#c9b27a', -0.6, 0.075, -2.4);
+  for (const s of [-1, 1]) { M.box(0.22, 1.3, 0.22, '#8a6a3a', -0.6 + s * 0.12, 0.85, -2.4, 0, 0, s * 0.35); M.sphere(0.17, '#8a6a3a', -0.6 + s * 0.35, 1.55, -2.4, 1, 0.8, 1.2); }
+  // 광장 화단·나무 그늘 벤치 줄
+  for (const x of [-2.4, 1.0]) { M.box(0.9, 0.18, 0.4, '#c9b28a', x, 0.09, -2.5); M.box(0.8, 0.06, 0.3, '#7cc35c', x, 0.2, -2.5); }
+}
+
+// ── 강남역 빌딩: 유리 커튼월(세로 날개) · 계단식 꼭대기 · 헬기 착륙장 H ──
+export function gangnamTower({ M, add }) {
+  M.box(2.2, 8, 2.2, '#7fa9cf', 0, 4, -0.2);
+  for (let y = 1.0; y < 8; y += 1.0) M.box(2.24, 0.05, 2.24, '#5c86ad', 0, y, -0.2);
+  for (const t of [-0.75, -0.25, 0.25, 0.75]) for (const [ax, az] of [[0, 0.91], [0, -1.31]]) M.box(0.05, 7.6, 0.05, '#e3edf5', t + ax, 3.8, az);
+  for (const t of [-0.75, -0.25, 0.25, 0.75]) for (const ax of [1.11, -1.11]) M.box(0.05, 7.6, 0.05, '#e3edf5', ax, 3.8, -0.2 + t);
+  M.box(1.8, 0.5, 1.8, '#9dbcd9', 0, 8.25, -0.2); M.box(1.4, 0.08, 1.4, '#6b7a86', 0, 8.54, -0.2);
+  board(add, 'H', 0.5, 0.5, 0, 8.59, -0.2, { bg: '#6b7a86', fg: '#ffd23f' }).rotation.x = -Math.PI / 2;
+  // 1층 상가 차양 (지하철 입구 반대편)
+  for (let i = 0; i < 4; i++) M.box(0.45, 0.04, 0.3, i % 2 ? '#ffffff' : '#ff8fa3', -0.85 + i * 0.5, 0.9, 0.95, 0, -0.3, 0);
+}
+
+// ── 63빌딩: 금빛 유리, 앞이 좁은 사다리꼴 평면 한 덩어리 · 층 띠 · 꼭대기 계단식 + 안테나 ──
+export function b63Building({ M }) {
+  const plan = (back, front, d) => { const s = new THREE.Shape(); s.moveTo(-back / 2, d / 2); s.quadraticCurveTo(0, d / 2 + 0.12, back / 2, d / 2); s.lineTo(front / 2, -d / 2); s.quadraticCurveTo(0, -d / 2 - 0.18, -front / 2, -d / 2); s.closePath(); return s; };
+  const prism = (back, front, d, h) => new THREE.ExtrudeGeometry(plan(back, front, d), { depth: h, bevelEnabled: false, curveSegments: 6 }).toNonIndexed();
+  // 아래 → 위 세 단 (실제 63빌딩처럼 위로 갈수록 뒤쪽이 계단처럼 줄어듦) · 모양은 x-y 평면 · 세우면 앞(-y)이 +z 쪽
+  let y = 0.25;
+  for (const [back, front, d, h, c] of [[2.6, 1.9, 1.6, 7.0, '#e8bf55'], [2.2, 1.65, 1.4, 5.0, '#eac45e'], [1.75, 1.35, 1.1, 3.4, '#ecc966']]) {
+    M.geom(prism(back, front, d, h), c, 0, y, 0, 0, 1, 1, 1, -Math.PI / 2);
+    for (let k = 0.5; k < h; k += 0.5) M.geom(prism(back + 0.04, front + 0.04, d + 0.04, 0.04), '#b98f2a', 0, y + k, 0, 0, 1, 1, 1, -Math.PI / 2);
+    for (const sg of [-1, 1]) M.box(0.1, h, 0.1, '#fbe7a6', sg * front * 0.48, y + h / 2, d / 2 + 0.05); // 앞 모서리 반짝임
+    M.geom(prism(back + 0.08, front + 0.08, d + 0.08, 0.1), '#c99f3a', 0, y + h, 0, 0, 1, 1, 1, -Math.PI / 2); // 단 띠
+    y += h;
+  }
+  M.geom(prism(1.2, 0.95, 0.75, 0.55), '#c99f3a', 0, y, 0, 0, 1, 1, 1, -Math.PI / 2);
+  M.cyl(0.04, 0.05, 1.4, '#ffffff', 0, y + 1.25, 0, 6); M.sphere(0.07, '#ff4a3a', 0, y + 2.0, 0);
+  M.box(2.9, 0.25, 1.9, '#e9e1cd', 0, 0.12, 0); // 받침
+}
+
+// ── 국회의사당: 기단 계단 · 정면·옆 열주 24개 · 청동 녹색 돔 · 태극기 ──
+export function assemblyHall({ M, add }) {
+  M.box(5.4, 0.3, 4.0, '#c9c1b2', 0, 0.15, 0);
+  for (let i = 0; i < 4; i++) M.box(3.2 - i * 0.2, 0.1, 0.25, '#ddd6c8', 0, 0.05 + i * 0.1, 2.05 + (3 - i) * 0.2); // 앞 계단
+  M.box(4.6, 1.8, 3.2, '#ece7dc', 0, 1.2, 0);
+  for (let i = 0; i < 8; i++) M.box(0.18, 1.9, 0.18, '#f6f3ec', -2.1 + i * 0.6, 1.25, 1.75);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) M.box(0.16, 1.9, 0.16, '#f6f3ec', s * 2.45, 1.25, -1.3 + i * 0.6);
+  for (let i = 0; i < 7; i++) M.box(0.4, 0.5, 0.05, WIN, -1.8 + i * 0.6, 1.3, 1.62);
+  M.box(4.8, 0.25, 3.6, '#ddd6c8', 0, 2.25, 0.1);
+  M.cyl(1.4, 1.5, 0.4, '#ddd6c8', 0, 2.55, 0, 16);
+  for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; M.box(0.08, 0.36, 0.08, '#f6f3ec', Math.sin(a) * 1.45, 2.55, Math.cos(a) * 1.45); }
+  M.geom(new THREE.SphereGeometry(1.4, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), '#73b59a', 0, 2.75, 0, 0, 1, 0.7, 1);
+  M.cyl(0.2, 0.25, 0.22, '#ddd6c8', 0, 3.8, 0, 10);
+  // 태극기 (앞마당 오른쪽)
+  M.cyl(0.03, 0.03, 2.2, '#e8e8e8', 2.2, 1.4, 2.1, 6);
+  board(add, '', 0.5, 0.33, 2.47, 2.3, 2.1, { bg: '#ffffff' });
+  const taeguk = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), toonMat('#d84a4a')); taeguk.position.set(2.47, 2.3, 2.13); add(taeguk);
+  const half = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16, Math.PI, Math.PI), toonMat('#3a5bb8')); half.position.set(2.47, 2.3, 2.135); add(half);
+}
+
+// ── 목동 아파트: 동마다 베란다 줄 · 창 · 옥상 기계실 · 동 번호 + 앞 놀이터 ──
+export function mokdongApts({ M, add }) {
+  for (let i = 0; i < 3; i++) {
+    const x = -1.8 + i * 1.8, h = 7.5 + i * 0.6;
+    M.box(1.2, h, 1.0, '#f4f1e8', x, h / 2, -0.4);
+    for (let f = 0; f < Math.floor((h - 0.6) / 0.5); f++) {
+      const y = 0.6 + f * 0.5;
+      M.box(1.24, 0.06, 0.16, '#e6e0d2', x, y, 0.16); // 베란다 바닥
+      M.box(1.22, 0.12, 0.02, '#cfd9e2', x, y + 0.1, 0.24); // 난간
+      if (f % 2 === 0) for (const dx of [-0.3, 0.3]) M.box(0.36, 0.3, 0.04, WIN, x + dx, y + 0.24, 0.1);
+    }
+    M.box(0.5, 0.45, 0.4, '#d8d2c4', x, h + 0.22, -0.5); // 옥상 기계실
+    board(add, `${10 + i}${i + 1}`, 0.5, 0.3, x, h - 0.45, 0.11, { bg: '#f4f1e8', fg: '#3f6f98' });
+  }
+  // 놀이터 (단지 앞)
+  M.box(1.4, 0.04, 0.8, '#f2cf86', 0, 0.02, 1.0);
+  M.box(0.08, 0.45, 0.08, '#e8413a', -0.35, 0.22, 0.8); M.box(0.3, 0.06, 0.3, '#e8413a', -0.35, 0.47, 0.8);
+  M.box(0.18, 0.04, 0.6, '#ffd23f', -0.35, 0.25, 1.1, 0, 0.6, 0); // 미끄럼틀
+  for (const x of [0.25, 0.55]) M.box(0.05, 0.55, 0.05, '#5bc0eb', x, 0.27, 1.0);
+  M.box(0.36, 0.05, 0.05, '#5bc0eb', 0.4, 0.55, 1.0); M.box(0.14, 0.03, 0.08, '#9b5de5', 0.4, 0.2, 1.0); // 그네
+}
+
+// ── 가산디지털단지: 유리 커튼월 탑 셋 (세로 날개·층 띠) · 옥상 · G밸리 글씨 ──
+export function gasanTowers({ M, add }, towers) {
+  for (const [x, z, w, h, c] of towers) {
+    M.box(w, h, w, c, x, h / 2, z);
+    for (let y = 1.0; y < h; y += 1.0) M.box(w + 0.03, 0.05, w + 0.03, '#3f6f98', x, y, z);
+    for (const t of [-0.3, 0, 0.3]) for (const s of [-1, 1]) { M.box(0.05, h - 0.4, 0.05, '#e3edf5', x + t * w, (h - 0.4) / 2 + 0.2, z + s * (w / 2 + 0.02)); M.box(0.05, h - 0.4, 0.05, '#e3edf5', x + s * (w / 2 + 0.02), (h - 0.4) / 2 + 0.2, z + t * w); }
+    M.box(w * 0.55, 0.45, w * 0.55, '#8d9299', x, h + 0.22, z); M.box(w * 0.3, 0.12, w * 0.3, '#ffd23f', x, h + 0.5, z);
+  }
+  board(add, 'G VALLEY', 1.0, 0.24, -1.1, 3.0, -0.28, { bg: '#ffffff', fg: '#2a6fb2' });
+}

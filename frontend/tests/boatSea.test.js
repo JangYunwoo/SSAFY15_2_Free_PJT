@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SeoulMap, T, WK, NX, NZ, HX, HZ } from '../src/game/seoulMap.js';
+import { SeoulMap, T, WK, NX, NZ, HX, HZ, inLandFill } from '../src/game/seoulMap.js';
 import { boatWater } from '../src/game/gangwonNav.js';
 
 const m = new SeoulMap();
@@ -10,7 +10,7 @@ test('수상택시는 지도 안 한강·지천·바다 물 칸 어디든 다닌
   let sea = 0;
   for (let k = 0; k < NX * NZ; k++) {
     const t = m.tile[k], [x, z] = center(k);
-    assert.equal(boatWater(m, x, z), t === T.WATER || t === T.BRIDGE, `칸 ${x},${z}`);
+    assert.equal(boatWater(m, x, z), (t === T.WATER || t === T.BRIDGE) && !inLandFill(x, z), `칸 ${x},${z}`); // 메운 물가(땅으로 그림)는 빼고
     if (t === T.WATER && m.wk[k] === WK.OUT) sea++;
   }
   assert.ok(sea > 1000, '바깥 바다 칸이 충분히 있음');

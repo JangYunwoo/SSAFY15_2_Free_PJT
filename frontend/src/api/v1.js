@@ -12,18 +12,21 @@ export function invalidateSession() { epoch++; csrf = null; csrfFlight = null; }
 export const sessionVersion = () => epoch;
 // 최신 main은 회원 정보를 브라우저 저장소에 두지 않는다. 탭 알림과 서버의 X-Player-ID 대조를 함께 사용한다.
 const authChannel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('seoul-island-auth') : null;
-if (authChannel) authChannel.onmessage = () => expireSession();
+if (authChannel) authChannel.onmessage = () => { if (!consoleHeaders) expireSession(); };
+// 관리자 콘솔은 게임과 다른 세션 쿠키를 쓴다 (백엔드 ConsoleSessionIdResolver). 콘솔 로그인 · 로그아웃은 게임 탭에 알리지 않는다
+let consoleHeaders = null;
+export function enableAdminConsoleSession() { consoleHeaders = { 'X-Seoulisland-Console': 'admin' }; }
 export function expireSession() { invalidateSession(); expired?.(); }
 export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
-  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
+  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
 
 async function request(method, path, body, key, timeout, token, options = {}) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
   try {
     const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
-    const headers = { ...(body != null && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...options.headers };
+    const headers = { ...(body != null && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...consoleHeaders, ...options.headers };
     if (token) headers[token.headerName] = token.token;
     options.beforeSend?.();
     const res = await fetch(BASE + path, { method, headers, body: multipart ? body : body != null ? JSON.stringify(body) : undefined, credentials: 'include', signal: ctrl.signal });
@@ -63,7 +66,7 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
       const data = await request(method, path, body, key, timeout, token, options);
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-      if (['/auth/login', '/auth/logout'].includes(path)) { invalidateSession(); authChannel?.postMessage('changed'); }
+      if (['/auth/login', '/auth/logout'].includes(path)) { invalidateSession(); if (!consoleHeaders) authChannel?.postMessage('changed'); }
       return data;
     } catch (e) {
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');

@@ -87,4 +87,109 @@ class DrawnVehicleRulesTest {
         l = look(); l.set("stickers", many);
         assertThat(DrawnVehicleRules.checkLook(l, 2, 300, STOCK::contains)).contains("look.stickers");
     }
+
+    static ObjectNode meshV2(String kind) {
+        ObjectNode m = mesh();
+        m.put("version", 2); m.put("view", "front"); m.put("kind", kind);
+        if (kind.equals("inflate")) { m.put("puff", "normal"); m.putNull("chassisClass"); }
+        else { m.putNull("puff"); m.put("chassisClass", "OPEN"); }
+        return m;
+    }
+
+    @Test
+    void 이판_메시는_쪽_종류_통통함_차체를_검사한다() {
+        assertThat(check(meshV2("inflate")).errors()).isEmpty();
+        assertThat(check(meshV2("chassis")).errors()).isEmpty();
+        ObjectNode bad = meshV2("inflate");
+        bad.put("view", "top"); bad.put("puff", "huge"); bad.put("chassisClass", "OPEN");
+        assertThat(check(bad).errors()).contains("mesh.view", "mesh.puff", "mesh.chassisClass");
+        ObjectNode car = meshV2("chassis");
+        car.put("chassisClass", "SUV"); car.put("puff", "round");
+        assertThat(check(car).errors()).contains("mesh.chassisClass", "mesh.puff");
+        ObjectNode kind = meshV2("inflate");
+        kind.put("kind", "blob");
+        assertThat(check(kind).errors()).contains("mesh.kind");
+    }
+
+    @Test
+    void 부풀린_몸은_두께와_바퀴를_허용하고_없으면_예전_저장본이다() {
+        ObjectNode m = meshV2("inflate");
+        m.put("thickness", 1.3); m.put("wheels", true);
+        assertThat(check(m).errors()).isEmpty();
+        m.put("wheels", false); m.put("thickness", 0.3);
+        assertThat(check(m).errors()).isEmpty();
+        assertThat(check(meshV2("inflate")).errors()).isEmpty();   // 둘 다 없음 = 두께 1 · 바퀴 없음
+        ObjectNode bad = meshV2("inflate");
+        bad.put("thickness", 2.5); bad.put("wheels", "yes");
+        assertThat(check(bad).errors()).contains("mesh.thickness", "mesh.wheels");
+        ObjectNode car = meshV2("chassis");
+        car.put("thickness", 1.0); car.put("wheels", true);
+        assertThat(check(car).errors()).contains("mesh.thickness", "mesh.wheels");
+        ObjectNode v1 = mesh();
+        v1.put("wheels", true);
+        assertThat(check(v1).errors()).contains("mesh.unknown:wheels");
+    }
+
+    @Test
+    void 고치기에서는_부풀린_몸의_두께와_바퀴만_바꾼다() {
+        java.util.List<String> e = new java.util.ArrayList<>();
+        ObjectNode shape = JSON.createObjectNode();
+        shape.put("thickness", 0.7); shape.put("wheels", true);
+        ObjectNode saved = meshV2("inflate");
+        ObjectNode m = DrawnVehicleRules.withShape(saved, shape, e);
+        assertThat(e).isEmpty();
+        assertThat(m.get("thickness").asDouble()).isEqualTo(0.7);
+        assertThat(m.get("wheels").asBoolean()).isTrue();
+        assertThat(m.get("parts")).isEqualTo(saved.get("parts"));
+        assertThat(saved.has("wheels")).isFalse();   // 저장본은 그대로
+        e.clear();
+        shape.put("parts", 1); shape.put("thickness", 9);
+        DrawnVehicleRules.withShape(saved, shape, e);
+        assertThat(e).contains("shape.unknown:parts", "mesh.thickness");
+        e.clear();
+        DrawnVehicleRules.withShape(meshV2("chassis"), JSON.createObjectNode(), e);
+        assertThat(e).contains("shape.kind");
+        e.clear();
+        DrawnVehicleRules.withShape(mesh(), JSON.createObjectNode(), e);
+        assertThat(e).contains("shape.kind");
+    }
+
+    @Test
+    void 일판_메시에는_이판_키가_없어야_하고_모르는_버전은_거절한다() {
+        ObjectNode m = mesh();
+        m.put("view", "front");
+        assertThat(check(m).errors()).contains("mesh.unknown:view");
+        ObjectNode v3 = meshV2("inflate");
+        v3.put("version", 3);
+        assertThat(check(v3).errors()).contains("mesh.version");
+    }
+
+    @Test
+    void 슈퍼카_차체만_보유_확인이_필요하다() {
+        ObjectNode car = meshV2("chassis");
+        assertThat(DrawnVehicleRules.needsSupercar(car)).isFalse();
+        car.put("chassisClass", "SPORTS");
+        assertThat(DrawnVehicleRules.needsSupercar(car)).isTrue();
+        assertThat(DrawnVehicleRules.needsSupercar(meshV2("inflate"))).isFalse();
+        assertThat(DrawnVehicleRules.needsSupercar(mesh())).isFalse();
+    }
+
+    @Test
+    void 앞_옆_두장은_옆그림도_같은_한도로_검사한다() {
+        ObjectNode both = meshV2("inflate");
+        both.put("view", "both");
+        assertThat(check(both).errors()).contains("mesh.side");
+        ObjectNode side = JSON.createObjectNode();
+        side.put("aspect", 1.8);
+        side.set("parts", mesh().get("parts").deepCopy());
+        side.set("paint", mesh().get("paint").deepCopy());
+        both.set("side", side);
+        assertThat(check(both).errors()).isEmpty();
+        ((ObjectNode) side.get("paint")).put("width", 4096);
+        side.put("evil", 1);
+        assertThat(check(both).errors()).contains("mesh.side.paint.size", "mesh.side.unknown:evil");
+        ObjectNode front = meshV2("inflate");
+        front.set("side", side);
+        assertThat(check(front).errors()).contains("mesh.side");
+    }
 }

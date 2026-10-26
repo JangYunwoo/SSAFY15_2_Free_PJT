@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
-import { ACTOR } from './seoulMap.js';
+import { PERSON } from './seoulMap.js';
 import { PROP_ROAD_EDGE } from './props.js';
 import { hostCode } from './npcResidents.js';
 
@@ -41,12 +41,13 @@ export class Villager {
   constructor(world, def, x, z, face, { solid = true } = {}) {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.7 }); // 내 캐릭터와 같은 키
-    this.av.root.position.set(x, 0, z);
-    this.av.root.scale.setScalar(ACTOR); // 내 캐릭터와 같은 비율
+    this.gy = (px, pz) => world.groundY?.(px, pz) || 0; // 언덕 위면 땅 높이에
+    this.av.root.position.set(x, this.gy(x, z), z);
+    this.av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 비율
     this.av.root.rotation.y = face;
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
-    this.collider = solid ? { type: 'c', x, z, r: 0.45 * ACTOR } : null;
+    this.collider = solid ? { type: 'c', x, z, r: 0.45 * PERSON } : null;
     if (solid) world.addCollider(this.collider);
   }
   update(dt, t, p) {

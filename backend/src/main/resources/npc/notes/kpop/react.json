@@ -64,5 +64,12 @@
   {"id": "kpop.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 동작 순서 혼자 세던 거예요.", "emotion": "neutral"},
     {"text": "혼잣말이에요! 신경 쓰지 마요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었군요. 꼭 기억할게요!", "emotion": "neutral"},
+    {"text": "시험이요? 잘 볼 거예요, 화이팅!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이요? 웃으면서 인사하면 반은 된 거예요!", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고요? 오늘은 연습도 일도 쉬어요, 꼭이요.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가요? 새 집에서도 밥 잘 챙겨 먹어요!", "emotion": "happy", "when": {"event": ["moving"]}}
   ]}
 ]

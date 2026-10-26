@@ -1,5 +1,7 @@
 # 동시 접속·성능 부하 테스트 (9/12)
 
+> 실시간(섬 · 게임방) 시나리오 A · C · D · F 는 `tools/perf/run-realtime.sh` 로 돈다 — [S0 기준 측정 (2026-10-24)](results/S0-baseline-2026-10-24.md).
+
 - 측정일: 2026-10-20
 - 비교 기준: 변경 전 = `main` `97f6c2b`, 변경 후 = `feat/concurrency-stability` (같은 `main` 위로 rebase)
 - 측정 뒤 `main` 에 8/12 운영·4/12 분석·거래소 등이 더 병합돼 MR 은 그 위로 다시 rebase 했다. 측정한 코드와

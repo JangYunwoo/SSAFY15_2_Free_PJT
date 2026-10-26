@@ -60,5 +60,12 @@
   ]},
   {"id": "guide.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 혼잣말이었어요! 다음에 갈 골목 생각하느라요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.life_event.1", "topic": "life_event", "replies": [
+    {"text": "있잖아요, 그런 일은 수첩에 꼭 적어 둘게요!", "emotion": "happy"},
+    {"text": "시험이요? 있잖아요, 끝나면 노을 예쁜 자리로 같이 걸어요!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이요? 길 헷갈리면 저한테 물어봐요, 일찍 도착하는 게 반이에요!", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고요? 오늘은 걷지 말고 꼭 쉬어요!", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가요? 새 동네 지름길은 제가 다 알려 줄게요!", "emotion": "happy", "when": {"event": ["moving"]}}
   ]}
 ]

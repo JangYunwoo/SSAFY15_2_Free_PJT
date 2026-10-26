@@ -10,7 +10,13 @@
     {"text": "어, {name}! 또 왔네, 이번엔 무슨 얘기로 붙어 볼까?", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 왔냥? 마침 새 이론 생겼는데 너한테 제일 먼저 말해 주려고 했어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name}, 오늘은 내가 말싸움 져 줄 수도 있어. 아마도.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "어, 왔네! 지난번에 한 얘기, 그거 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "어, 왔네! 지난번에 한 얘기, 그거 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어? 케이크는 몇 조각이었는지 궁금하다냥.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어? 내 이론이 맞았는지 확인해야겠다냥.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "면접 결과 나왔어? 첫 질문 뭐였는지도 말해 줘.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 나았어? 반박은 다 나은 다음에 받아 줄게냥.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 했어? 새 골목 지도는 그려 봤어?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "왔냥? 지난번 그 좋은 일, 운이 아니라 실력이었다는 게 내 결론이다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "claw.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이다냥! 그동안 재밌는 거 있었으면 다 말해 봐.", "emotion": "happy"},

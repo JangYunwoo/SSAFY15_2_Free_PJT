@@ -1,0 +1,76 @@
+package com.ssafy.seoulisland.admin.campaign;
+
+import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 보상 캠페인 (F-5, admin-console.md §3 · §6).
+ *
+ * <pre>
+ * GET  /api/v1/admin/reward-campaigns              최근 50개
+ * POST /api/v1/admin/reward-campaigns              {title, mailBody?, amount, target(ALL_MEMBERS|ACTIVE_SINCE), days?, reason} → DRAFT
+ * GET  /api/v1/admin/reward-campaigns/{id}
+ * POST /api/v1/admin/reward-campaigns/{id}/preview  "N명 · 총 X벨" + 오늘 남은 예산 (명단은 아직 안 고정)
+ * POST /api/v1/admin/reward-campaigns/{id}/run      {expectedCount} 명단 고정 → 지급. RUNNING 이면 남은 사람 이어서
+ * POST /api/v1/admin/reward-campaigns/{id}/cancel   {reason}
+ * </pre>
+ */
+@RestController
+public class CampaignController {
+
+    private final AdminGuard admins;
+    private final CampaignService campaigns;
+
+    public CampaignController(AdminGuard admins, CampaignService campaigns) {
+        this.admins = admins;
+        this.campaigns = campaigns;
+    }
+
+    @GetMapping("/api/v1/admin/reward-campaigns")
+    public Map<String, Object> list(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return Map.of("campaigns", campaigns.list());
+    }
+
+    @PostMapping("/api/v1/admin/reward-campaigns")
+    public Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) CampaignService.Create body,
+                                      HttpServletRequest request) {
+        admins.require(me.accountId());
+        return campaigns.create(me.playerId(), body, request.getRemoteAddr());
+    }
+
+    @GetMapping("/api/v1/admin/reward-campaigns/{id}")
+    public Map<String, Object> get(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        admins.require(me.accountId());
+        return campaigns.view(id);
+    }
+
+    @PostMapping("/api/v1/admin/reward-campaigns/{id}/preview")
+    public Map<String, Object> preview(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        admins.require(me.accountId());
+        return campaigns.preview(id);
+    }
+
+    @PostMapping("/api/v1/admin/reward-campaigns/{id}/run")
+    public Map<String, Object> run(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                   @RequestBody(required = false) CampaignService.Run body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return campaigns.run(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/reward-campaigns/{id}/cancel")
+    public Map<String, Object> cancel(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                      @RequestBody(required = false) CampaignService.Cancel body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return campaigns.cancel(me.playerId(), id, body, request.getRemoteAddr());
+    }
+}

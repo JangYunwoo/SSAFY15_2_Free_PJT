@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { toonMat, rbox } from './toon.js';
 import { signTexture } from './textures.js';
+import { treeGeometry, vcMat } from './city.js';
 
 const FLOWERS = ['#ff8fa3', '#ffd166', '#ffffff', '#c3a6ff', '#ff9f43'];
 
@@ -70,10 +71,12 @@ export class MakeStage {
 
   tree(x, z, s, kind) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); this.scene.add(g);
+    if (kind === 'pine') { // 섬과 같은 침엽수 (city.js treeGeometry · 줄기 포함) — 무대 나무 크기에 맞춰 조금 작게
+      const t = new THREE.Mesh(treeGeometry('pine'), vcMat()); t.scale.setScalar(0.72); g.add(t);
+      return;
+    }
     mesh(new THREE.CylinderGeometry(0.16, 0.22, 1, 8), '#9b6b43', 0, 0.5, 0, g);
-    if (kind === 'pine') {
-      for (const [y, r] of [[1.2, 1.1], [1.9, 0.85], [2.5, 0.6]]) mesh(new THREE.ConeGeometry(r, 1.1, 8), '#5fae7a', 0, y, 0, g);
-    } else {
+    {
       for (const [dx, y, r] of [[0, 1.7, 0.95], [-0.5, 1.35, 0.6], [0.55, 1.4, 0.65]]) mesh(new THREE.SphereGeometry(r, 14, 10), '#7fcb98', dx, y, 0, g);
     }
   }

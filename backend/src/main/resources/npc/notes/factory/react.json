@@ -64,5 +64,12 @@
   {"id": "factory.pardon.1", "topic": "pardon", "replies": [
     {"text": "혼잣말이다.", "emotion": "neutral"},
     {"text": "부품 세던 거다. 신경 쓰지 마라곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.life_event.1", "topic": "life_event", "replies": [
+    {"text": "알았다. 기억해 둔다곰.", "emotion": "neutral"},
+    {"text": "시험이면 전날 점검 끝내고 일찍 자라. 순서다.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접은 시간 약속이 반이다. 십 분 일찍 가라곰.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아프면 쉬어라. 무리하면 사고 난다.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사면 짐 목록부터 적어라. 칸을 나누면 안 잃어버린다곰.", "emotion": "neutral", "when": {"event": ["moving"]}}
   ]}
 ]

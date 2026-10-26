@@ -16,8 +16,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * 점수 규칙은 둘이 같은 {@link #apply} 를 쓴다:
  * <ul>
  *   <li>대화 +2 — 섬 하루({@link NpcState#day}) 1번까지. <b>대화 모드 · 쉬는 모드 똑같이</b> (GPU 상태가 관계를 바꾸지 않게). 이때 만남 수 +1</li>
- *   <li>동행 끝 +5 · 같이 놀이 +5 · 칭찬 +1 · 무례 −3 (0 아래로는 안 내려감)</li>
- *   <li>오르는 점수는 실제 하루(서울)에 +{@value #DAY_CAP} 까지</li>
+ *   <li>동행 끝 +5 · 같이 놀이 +5 · 부탁 들어줌 +3 · 약속 지킴 +2 · 칭찬 +1 · 무례 −3 (0 아래로는 안 내려감)</li>
+ *   <li>같이 하기 수락은 점수 없이 횟수만 센다 ({@code together}) — 0 이면 처음이라 확률 거절을 건너뛴다 (설계 14-2 9단계)</li>
+ *   <li>오르는 점수는 실제 하루(서울)에 +{@value #DAY_CAP} 까지 (11단계: 부탁이 생겨 +10 → +15, 친구 실제 3일 · 단짝 7일 목표)</li>
  *   <li>{@value #FADE_DAYS}일 만나지 않으면 단계 하나 내려감 (기억 지우기 {@link NpcMemories#KEEP_DAYS} 와 같은 날 수).
  *       읽을 때는 내려간 단계로 보이고, 다음 만남 때 점수를 내려간 단계의 바닥으로 맞춘다</li>
  * </ul>
@@ -27,13 +28,14 @@ interface NpcBondStore {
     /** 단계 (설계 4-4 · 9장) · 단계마다 바닥 점수 */
     List<String> STAGES = NpcPeople.BONDS;
     int[] FLOORS = {0, 10, 40, 100};
-    int DAY_CAP = 10;
+    int DAY_CAP = 15;
     int FADE_DAYS = 90;
     ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
-    /** 점수가 바뀌는 일 → 크기 */
-    String TALK = "talk", COMPANION = "companion", PLAY = "play", PRAISE = "praise", INSULT = "insult";
-    Map<String, Integer> POINTS = Map.of(TALK, 2, COMPANION, 5, PLAY, 5, PRAISE, 1, INSULT, -3);
+    /** 점수가 바뀌는 일 → 크기. together 는 점수 없이 같이 하기 수락 횟수만 (처음 같이 하기 판단) */
+    String TALK = "talk", COMPANION = "companion", PLAY = "play", PRAISE = "praise", INSULT = "insult", PROMISE = "promise",
+            TOGETHER = "together", REQUEST = "request";
+    Map<String, Integer> POINTS = Map.of(TALK, 2, COMPANION, 5, PLAY, 5, PRAISE, 1, INSULT, -3, PROMISE, 2, TOGETHER, 0, REQUEST, 3);
 
     /**
      * 한 사람과 한 주민의 사이.
@@ -41,9 +43,14 @@ interface NpcBondStore {
      * @param talkDay   대화 점수를 마지막으로 받은 섬 날짜 (−1 = 없음)
      * @param gainDate  gainToday 를 센 실제 날짜 (서울)
      * @param gainToday 그날 오른 점수
+     * @param together  같이 하기를 받아들인 횟수 (동행 · 놀이 · 약속, 설계 14-2 9단계: 0 이면 첫 같이 하기는 확률 거절 없음)
      */
-    record Bond(int score, int metCount, Instant lastMetAt, long talkDay, LocalDate gainDate, int gainToday) {
-        static final Bond NONE = new Bond(0, 0, null, -1, null, 0);
+    record Bond(int score, int metCount, Instant lastMetAt, long talkDay, LocalDate gainDate, int gainToday, int together) {
+        static final Bond NONE = new Bond(0, 0, null, -1, null, 0, 0);
+
+        Bond(int score, int metCount, Instant lastMetAt, long talkDay, LocalDate gainDate, int gainToday) {
+            this(score, metCount, lastMetAt, talkDay, gainDate, gainToday, 0);
+        }
 
         /** 지금 단계 (오래 안 만났으면 내려간 단계) */
         String stage(Instant now) {
@@ -76,10 +83,15 @@ interface NpcBondStore {
         LocalDate today = now.atZone(SEOUL).toLocalDate();
         int gained = today.equals(b.gainDate()) ? b.gainToday() : 0;
         int met = b.metCount();
+        int together = b.together();
         long talkDay = b.talkDay();
         for (String kind : kinds) {
             Integer points = POINTS.get(kind);
             if (points == null) {
+                continue;
+            }
+            if (TOGETHER.equals(kind)) {
+                together++;
                 continue;
             }
             if (TALK.equals(kind)) {
@@ -97,7 +109,7 @@ interface NpcBondStore {
                 score = Math.max(0, score + points);
             }
         }
-        return new Bond(score, met, now, talkDay, today, gained);
+        return new Bond(score, met, now, talkDay, today, gained, together);
     }
 
     Bond load(UUID playerId, String npcCode);

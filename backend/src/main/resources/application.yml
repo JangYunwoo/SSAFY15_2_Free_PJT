@@ -50,10 +50,11 @@ spring:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
   task:
     scheduling:
-      # @Scheduled 는 기본 스레드 1개를 나눠 쓴다. 섬 0.1초 틱이 정리·회수 작업(스토리지 호출)
-      # 뒤에 줄을 서면 그동안 모든 사람의 위치가 멈춘다. 틱이 밀리지 않게 넉넉히 둔다 (9/12).
+      # 일반 @Scheduled 작업(정리 · 회수 · 메일 · 통계 …) 풀. 게임 tick 9개(섬 · 카트 · 축구 · 서바이벌 · 오리배 · 레이싱 · 협동 · 포커 · 룰렛)는
+      # 여기를 쓰지 않고 따로 app.realtime.tick-threads 풀에서 돈다 (ops.TickSchedulers, 서버 다듬기 S5 · 설계 B-5) —
+      # 느린 정리 작업이 겹쳐도 tick 이 줄을 서지 않는다. 섬 tick 은 소켓에 쓰지 않는다 (IslandOutbox 가 접속마다 따로 보냄)
       pool:
-        size: ${SCHEDULING_POOL_SIZE:4}
+        size: ${SCHEDULING_POOL_SIZE:6}
       shutdown:
         await-termination: true
         await-termination-period: ${SHUTDOWN_TIMEOUT:30s}
@@ -103,14 +104,57 @@ management:
           DEGRADED: 200
 
 app:
+  racing:
+    # 데모 테스트: 랭크전에서 모든 클래스 차를 고를 수 있다. 내 클래스가 아닌 차로 달린 판은 순위만 보여 주고 RP 는 그대로.
+    # 정식 시즌에는 RACING_DEMO_UNLOCK=false.
+    demo-unlock: ${RACING_DEMO_UNLOCK:true}
   market:
     fee-bps: ${MARKET_FEE_BPS:500}
   collection:
     min-interval-ms: 300
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  # 게임 tick 전용 스케줄러 스레드 수 (ops.TickSchedulers). 게임 tick 9개 + 1
+  realtime:
+    tick-threads: ${REALTIME_TICK_THREADS:10}
+  # 배포해도 판이 안 끊기게 (서버 다듬기 S8, 설계 D-2). 운영 blue/green 컨테이너마다 APP_INSTANCE_COLOR=blue|green.
+  # 비어 있으면 예전 그대로 (게임방 소켓 주소에 색 없음). 색이 있으면 방 입장 응답의 ws 가 /ws/<색>/<게임>/{방}
+  instance-color: ${APP_INSTANCE_COLOR:}
+  rooms:
+    # drain(POST /api/internal/v1/drain 또는 종료 신호) 뒤 돌던 방을 기다리는 최대 시간. 지나면 "점검으로 판이 끝났어요" + 참가 보상
+    drain-max: ${APP_ROOMS_DRAIN_MAX:10m}
+    # 종료 신호 때 방이 끝나기를 기다리는 시간 (기본 0 = 바로 닫음). 운영은 배포 스크립트가 먼저 drain 하므로 보통 0 으로 충분.
+    # 늘리면 docker stop -t 도 그보다 길게
+    shutdown-wait: ${APP_ROOMS_SHUTDOWN_WAIT:0s}
+    # 점검으로 끝난 판의 참가 보상 (사람마다 한 번, 멱등 키 drain:{game}:{room}:{player})
+    drain-reward: ${APP_ROOMS_DRAIN_REWARD:20}
+  casino:
+    poker:
+      # 포커 바이인 벨 (S8 칩 escrow, 설계 D-3). 0 = 지금처럼 무료 칩 1,000 (원장 줄만 남고 벨은 안 움직임).
+      # 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받음 — 벨이 걸리는 게임이 되므로 기획 결정 뒤에
+      buy-in: ${POKER_BUY_IN:0}
   island:
-    max-players: ${ISLAND_MAX_PLAYERS:50}
+    max-players: ${ISLAND_MAX_PLAYERS:100}
+    # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
+    # 소켓이 끊겨도 이만큼은 자리에 남긴다. 그 안에 다시 붙으면 같은 번호 · 입장/퇴장 알림 없음
+    leave-grace: ${ISLAND_LEAVE_GRACE:20s}
+    # 탭을 숨긴 채(자리 비움 💤) 이만큼 지나면 조용히 정리
+    away-cleanup: ${ISLAND_AWAY_CLEANUP:10m}
+    # 서버 WS ping 간격 · 메시지도 pong 도 없으면 소켓을 닫는 시간 (닫아도 위 유예 뒤에 퇴장)
+    ping-interval: ${ISLAND_PING_INTERVAL:15s}
+    timeout: ${ISLAND_TIMEOUT:45s}
+    # 공개 번호 · 손님 resumeToken 서명 비밀. blue/green 두 프로세스가 같은 값이어야 배포 뒤에도 같은 번호.
+    # 비어 있으면 프로세스마다 무작위 (경고 로그). 로컬 프로필은 개발용 기본값이 있다 (application-local.properties)
+    resume-secret: ${ISLAND_RESUME_SECRET:}
+    # 거리로 거르기 (서버 다듬기 S5, 설계 B-1): 받는 사람 기준 가까움(m) 은 0.1초마다 · 중간(~far m) 은 0.5초마다 · 더 멀면 위치 안 보냄
+    # (대신 roster 간격마다 대강의 자리만). 끄면 예전처럼 움직인 사람을 모두에게
+    aoi-enabled: ${ISLAND_AOI_ENABLED:true}
+    aoi-near: ${ISLAND_AOI_NEAR:80}
+    aoi-far: ${ISLAND_AOI_FAR:200}
+    aoi-roster: ${ISLAND_AOI_ROSTER:5s}
+    # 바이너리 v2 (서버 다듬기 S6, 설계 B-2 · B-3): hello 에 v:2 를 실은 클라이언트에게 state 를 양자화한 바이너리로 (옛 클라이언트는 JSON).
+    # 위치가 틀리게 보이면 false 로 끈다 → 모두 JSON (클라이언트는 welcome 에 v 가 없으면 v1 로 돌아감)
+    proto-v2: ${ISLAND_PROTO_V2:true}
   # 서울섬 은행 로또. 기본은 매일 21:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
   lottery:
     draw-time: ${LOTTERY_DRAW_TIME:21:00}
@@ -130,6 +174,9 @@ app:
   # 자동으로 판을 돌리는 봇이 하루에 찍어 낼 수 있는 코인만 묶는다. 경제가 커지면 GAME_REWARD_DAILY_CAP 으로 올린다
   game-reward:
     daily-cap: ${GAME_REWARD_DAILY_CAP:3000}
+  # 🎮 섬 미니게임 판 티켓 (S9). 티켓 없이 내는 옛 클라이언트는 이 날(한국 시간)까지 코인 0 · 점수만 기록, 그 뒤 거절
+  games:
+    legacy-submit-until: ${GAMES_LEGACY_SUBMIT_UNTIL:2026-11-01}
   # 🏗️ 협동 건설 퀘스트 (docs/designs/coop-build-quest.md). 시간은 밀리초, 거리는 섬 좌표(칸)
   # 밸런스 값(목표 · 홀드 · 다시 생김)은 플레이테스트로 맞춘다. 2명이 끝까지 분담하면 성공, 1명이 빠지면 빠듯하게.
   coop:
@@ -224,6 +271,13 @@ app:
     # worker 처리량 x 사용자가 기다릴 수 있는 시간으로 정한다 (예: 대당 분당 1건 x 2대 x 100분 = 200).
     max-queue-depth: ${GENERATION_MAX_QUEUE_DEPTH:200}
 
+  # 내 자동차 만들기 진입 화면 (GET /api/v1/vehicle-creation/options)
+  vehicle-creation:
+    # false 면 새 진입 화면을 끄고 예전 차고(그리기 탭부터)로 돌아간다. 재배포 없이 환경 변수 + 재시작으로 되돌린다
+    flow-enabled: ${VEHICLE_CREATION_FLOW_ENABLED:true}
+    # AI 제작 카드에 적는 예상 시간 (안내 문구용, 진행률 아님)
+    estimated-time: ${VEHICLE_CREATION_ESTIMATED_TIME:60s}
+
   vehicle-customization:
     # 사진 분석 작업 timeout 회수 주기 (밀리초). QUEUED 15분·lease 120초 기준은 shared contract.v1.json 에서 읽는다
     recovery-interval-ms: ${VEHICLE_IMAGE_RECOVERY_INTERVAL_MS:15000}
@@ -284,6 +338,23 @@ app:
     lease-duration: ${WORKER_LEASE_DURATION:5m}
     heartbeat-timeout: ${WORKER_HEARTBEAT_TIMEOUT:2m}
 
+  qa:
+    # 베타 테스터 QA 신고 보상 (docs/designs/qa-pipeline.md §1). 0 이면 안 줌
+    reward:
+      base: ${QA_REWARD_BASE:10}
+      bonus: ${QA_REWARD_BONUS:10}
+    # 받아들인 티켓 → GitLab 이슈 · 이슈 닫힘 → 해결 (§2). project · token 이 다 있어야 켜진다
+    # 토큰: 프로젝트 액세스 토큰, api 스코프 · Developer 역할 · 만료일 지정. 서버 환경 변수로만 (docs/ops/RUNBOOK.md)
+    gitlab:
+      base-url: ${QA_GITLAB_BASE_URL:https://lab.ssafy.com}
+      project: ${QA_GITLAB_PROJECT:}
+      token: ${QA_GITLAB_TOKEN:}
+      todo-branch: ${QA_TODO_BRANCH:qa-todo}
+      sync-interval-ms: ${QA_GITLAB_SYNC_INTERVAL_MS:60000}
+    # 매일 docs/qa/qatodo.md (§3). "-" 면 끔
+    todo:
+      cron: ${QA_TODO_CRON:0 0 1 * * *}
+
   admin:
     # 관리자 콘솔 (docs/designs/admin-console.md). 코인 한도는 AdminProperties 기본값
     gitlab:
@@ -295,6 +366,14 @@ app:
       redirect-uri: ${ADMIN_GITLAB_REDIRECT_URI:}
       # 관리자로 들일 GitLab 아이디 (쉼표)
       allowed-users: ${ADMIN_GITLAB_USERS:}
+    # 서버 전체 하루 관리자 발행 예산 (단건 + 우편 첨부 + 보상 캠페인, admin-console.md §3)
+    daily-issue-budget: ${ADMIN_DAILY_ISSUE_BUDGET:50000000}
+    # 읽기 전용 SQL 창 (server-scale-and-admin.md F-4). 쓸 수 있는 GitLab 아이디 (쉼표) — 비면 SQL 창 꺼짐 (사람이 나중에 채움)
+    sql-console-admins: ${ADMIN_SQL_CONSOLE_ADMINS:}
+    # DB 역할 admin_readonly 의 비밀번호. 사람이 ALTER ROLE admin_readonly PASSWORD '…' 로 정한 값과 같게. 비면 SQL 창 꺼짐
+    readonly-db-password: ${ADMIN_READONLY_DB_PASSWORD:}
+    # 비면 spring.datasource.url
+    readonly-db-url: ${ADMIN_READONLY_DB_URL:}
   ops:
     # 베타 운영 감시 기준 (8/12, docs/ops/RUNBOOK.md)
     # worker 마지막 활동이 이보다 오래되면 죽은 것으로 본다 (health aiWorker)

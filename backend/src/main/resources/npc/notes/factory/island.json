@@ -1,13 +1,13 @@
 [
-  {"id": "factory.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장 알아?", "복덕방 사장님 알아요?"], "keys": ["몽실", "복덕방", "사장님"], "polish": "allow", "replies": [
+  {"id": "factory.about_mongsil.1", "reveals": ["factory.with.mongsil"], "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장 알아?", "복덕방 사장님 알아요?"], "keys": ["몽실", "복덕방", "사장님"], "polish": "allow", "replies": [
     {"text": "광화문 몽실 사장. 사택 장부를 서른 해 가까이 같이 맞췄다.", "emotion": "happy"},
     {"text": "숫자 하나 안 틀리는 분이다. 그래서 일하기 편하다.", "emotion": "neutral"}
   ]},
-  {"id": "factory.about_stairs.1", "kind": "reply", "topic": "about_stairs", "says": ["두식 알아?", "계단왕 알아요?"], "keys": ["두식", "계단왕", "63빌딩", "다람쥐"], "polish": "allow", "replies": [
+  {"id": "factory.about_stairs.1", "reveals": ["factory.with.stairs"], "kind": "reply", "topic": "about_stairs", "says": ["두식 알아?", "계단왕 알아요?"], "keys": ["두식", "계단왕", "63빌딩", "다람쥐"], "polish": "allow", "replies": [
     {"text": "63빌딩 두식. 운동 시합 맞수다, 팔씨름은 내가 이기고 계단은 그 녀석이 이긴다곰.", "emotion": "happy"},
     {"text": "목표를 늘 적어 다니는 녀석이다. 그 점은 마음에 든다.", "emotion": "neutral"}
   ]},
-  {"id": "factory.about_kart.1", "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?", "카트 강아지 알아요?"], "keys": ["부릉", "카트", "도봉", "강아지"], "polish": "allow", "replies": [
+  {"id": "factory.about_kart.1", "reveals": ["factory.with.kart"], "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?", "카트 강아지 알아요?"], "keys": ["부릉", "카트", "도봉", "강아지"], "polish": "allow", "replies": [
     {"text": "부릉? 카트를 또 망가뜨려서 끌고 온다, 순서 없이 밟기만 하니까 그렇다.", "emotion": "angry"},
     {"text": "혼내도 다음 주에 또 온다. …그래도 고쳐 주면 꼬리를 흔든다.", "emotion": "neutral"},
     {"text": "바퀴 볼트는 매번 내가 조인다. 그 녀석은 점검표를 안 읽어곰.", "emotion": "neutral"}

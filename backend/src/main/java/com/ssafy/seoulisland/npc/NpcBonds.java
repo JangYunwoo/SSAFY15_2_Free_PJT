@@ -47,13 +47,13 @@ class NpcBonds implements NpcBondStore {
         Instant now = clock.instant();
         Bond b = NpcBondStore.apply(old, kinds, day, now);
         db.sql("""
-                INSERT INTO npc_bonds (player_id, npc_code, score, met_count, last_met_at, talk_day, gain_date, gain_today)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO npc_bonds (player_id, npc_code, score, met_count, last_met_at, talk_day, gain_date, gain_today, together_count)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (player_id, npc_code) DO UPDATE SET score = EXCLUDED.score, met_count = EXCLUDED.met_count,
                     last_met_at = EXCLUDED.last_met_at, talk_day = EXCLUDED.talk_day, gain_date = EXCLUDED.gain_date,
-                    gain_today = EXCLUDED.gain_today""")
+                    gain_today = EXCLUDED.gain_today, together_count = EXCLUDED.together_count""")
                 .params(playerId, npcCode, b.score(), b.metCount(), Timestamp.from(b.lastMetAt()), b.talkDay(),
-                        Date.valueOf(b.gainDate()), b.gainToday())
+                        Date.valueOf(b.gainDate()), b.gainToday(), b.together())
                 .update();
         return b;
     }
@@ -71,6 +71,7 @@ class NpcBonds implements NpcBondStore {
     private static Bond row(ResultSet rs, int i) throws SQLException {
         Date gain = rs.getDate("gain_date");
         return new Bond(rs.getInt("score"), rs.getInt("met_count"), rs.getTimestamp("last_met_at").toInstant(), rs.getLong("talk_day"),
-                gain == null ? null : gain.toLocalDate(), rs.getInt("gain_today"));
+                gain == null ? null : gain.toLocalDate(), rs.getInt("gain_today"),
+                rs.getInt("together_count"));
     }
 }

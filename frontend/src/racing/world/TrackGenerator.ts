@@ -41,7 +41,7 @@ export const TRACK_RULES: Record<TierId, TrackRules> = {
   diamond: { km: [3.5, 5.5], roadWidth: 18, runoff: 8, minRadius: 19, straight: [300, 1700], straightRadius: 350, corners: [7, 20], cornerRadius: 120, themes: ['lombardy', 'desertDusk', 'tropical', 'riviera', 'highland'] },
 };
 
-const TIER_NAMES: Record<TierId, string> = { silver: '실버', gold: '골드', platinum: '플래티넘', diamond: '다이아' };
+const TIER_NAMES: Record<TierId, string> = { silver: 'Z카트', gold: 'GT4', platinum: 'GT3', diamond: 'F1' };
 /** 검사용 샘플 간격 (m). */
 const STEP = 5;
 const SMOOTH_PASSES = 10;

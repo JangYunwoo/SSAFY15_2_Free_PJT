@@ -1,25 +1,25 @@
 [
-  {"id": "guide.name.1", "topic": "name", "replies": [
+  {"id": "guide.name.1", "reveals": ["guide.name"], "topic": "name", "replies": [
     {"text": "별이예요! 명동 관광안내소 안내원이라 다들 '안내원 별이'라고 불러요.", "emotion": "happy"},
     {"text": "섬 길이라면 다 아는 별이예요. 반가워요!", "emotion": "happy"}
   ]},
-  {"id": "guide.age.1", "topic": "age", "replies": [
+  {"id": "guide.age.1", "reveals": ["guide.age"], "topic": "age", "replies": [
     {"text": "스물네 살이에요! 안내소 일은 열여덟에 시작해서 벌써 여섯 해째예요.", "emotion": "happy"},
     {"text": "스물넷이요. 아직 걸어 볼 동네가 많아서 나이 셀 틈도 없어요!", "emotion": "happy"}
   ]},
-  {"id": "guide.home.1", "topic": "home", "replies": [
+  {"id": "guide.home.1", "reveals": ["guide.home"], "topic": "home", "replies": [
     {"text": "명동 골목 안쪽 하숙집에 살아요. 창문은 작아도 아침 햇살이 잘 들어요!", "emotion": "happy"},
     {"text": "하숙집이요. 언젠가 제 집을 갖고 싶어서 보증금 모으는 중이에요.", "emotion": "neutral"}
   ]},
-  {"id": "guide.family.1", "topic": "family", "replies": [
+  {"id": "guide.family.1", "reveals": ["guide.family"], "topic": "family", "replies": [
     {"text": "부모님은 섬 동쪽 끝 바닷가 마을에서 고깃배를 타세요. 가끔 편지가 와요!", "emotion": "happy"},
     {"text": "김포에 하늘 기장 언니가 사촌 언니예요. 제 즉흥 여행을 맨날 말려요, 헤헤.", "emotion": "happy"}
   ]},
-  {"id": "guide.job.1", "topic": "job", "replies": [
+  {"id": "guide.job.1", "reveals": ["guide.job"], "topic": "job", "replies": [
     {"text": "명동 관광안내소 안내원이에요! 길 잃은 사람 데려다주는 게 제일 좋아요.", "emotion": "happy"},
     {"text": "있잖아요, 길을 알려 주면 사람들 얼굴이 확 밝아져요. 그게 이 일의 맛이에요!", "emotion": "happy"}
   ]},
-  {"id": "guide.like.1", "topic": "like", "replies": [
+  {"id": "guide.like.1", "reveals": ["guide.like"], "topic": "like", "replies": [
     {"text": "걷는 거요! 처음 가 보는 골목 모퉁이를 돌 때가 제일 두근거려요.", "emotion": "happy"},
     {"text": "있잖아요, 노을 보기 좋은 자리 찾기요! 수첩에 벌써 일곱 군데나 적었어요.", "emotion": "happy"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "매일 똑같은 길만 걷는 거요. 그럼 마음이 답답해져요.", "emotion": "neutral"},
     {"text": "벌레요, 특히 날개 달린 거요! 생각만 해도 소름 돋아요.", "emotion": "scared"}
   ]},
-  {"id": "guide.fear.1", "topic": "fear", "replies": [
+  {"id": "guide.fear.1", "reveals": ["guide.fear"], "topic": "fear", "replies": [
     {"text": "벌레요, 길 안내하다가도 날아오면 소리부터 질러요. 창피하지만요.", "emotion": "scared"},
     {"text": "날개 달린 벌레요! 그거 말고는 무서운 거 별로 없어요, 진짜로요.", "emotion": "scared"}
   ]},
-  {"id": "guide.dream.1", "topic": "dream", "replies": [
+  {"id": "guide.dream.1", "reveals": ["guide.dream"], "topic": "dream", "replies": [
     {"text": "섬 스물다섯 동네를 다 걸어 보는 거요! 지금 열아홉 곳 걸었으니까 여섯 곳 남았어요.", "emotion": "happy"},
     {"text": "있잖아요, 만약에 다 걸으면 수첩을 정리해서 '서울섬 걷기 수첩'을 만들어 나눠 줄 거예요!", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "보증금이 좀처럼 안 모여서요. 하숙집을 언제 나갈 수 있을지 마음이 쓰여요.", "emotion": "sad"},
     {"text": "남은 여섯 동네가 다 멀어서, 언제 다 걸을지 가끔 조급해져요.", "emotion": "neutral"}
   ]},
-  {"id": "guide.origin.1", "topic": "origin", "replies": [
+  {"id": "guide.origin.1", "reveals": ["guide.origin"], "topic": "origin", "replies": [
     {"text": "섬 동쪽 끝 바닷가 마을이요! 파도 소리 들으며 자랐어요.", "emotion": "happy"},
     {"text": "동쪽 끝 바닷가에서 왔어요. 열여덟에 명동에 와서 처음엔 길을 엄청 잃었어요, 헤헤.", "emotion": "happy"}
   ]},
-  {"id": "guide.friend.1", "topic": "friend", "replies": [
+  {"id": "guide.friend.1", "reveals": ["guide.with.rangi", "guide.with.mongsil", "guide.with.claw"], "topic": "friend", "replies": [
     {"text": "있잖아요, 친구 엄청 많아요! 광장 오빠 김싸피, 몽실 사장님, 같이 놀러 다니는 탕탕이요.", "emotion": "happy"},
     {"text": "길에서 만난 사람은 다 친구 같아요. 지금 당신도요!", "emotion": "happy"}
   ]},
@@ -53,7 +53,8 @@
   ]},
   {"id": "guide.secret.1", "topic": "secret", "replies": [
     {"text": "사실 명동에서 일하면서 아직도 가끔 길을 헷갈려요. 쉿, 비밀이에요!", "emotion": "happy"},
-    {"text": "{name} 씨한테만 말할게요. 걷기 수첩에 지금까지 만난 사람들 얘기도 몰래 적어 놨어요.", "emotion": "happy", "when": {"bond": ["close"]}}
+    {"text": "{name} 씨한테만 말할게요. 걷기 수첩에 지금까지 만난 사람들 얘기도 몰래 적어 놨어요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "사실 열여덟에 명동 올 때 차표 살 돈이 모자라서 걸어서 왔어요. 그래서 길이 이렇게 좋은가 봐요.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}}
   ]},
   {"id": "guide.notebook.1", "kind": "reply", "topic": "notebook", "says": ["그 수첩 뭐야?", "수첩 보여 줘"], "keys": ["수첩", "공책", "메모"], "replies": [
     {"text": "제 걷기 수첩이에요! 맛집, 지름길, 노을 자리가 빼곡히 적혀 있어요.", "emotion": "happy"},

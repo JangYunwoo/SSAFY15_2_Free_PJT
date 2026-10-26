@@ -27,7 +27,8 @@
   ], "polish": "never"},
   {"id": "kpop.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "음, 지금은 너무 졸려요. 아침에 꼭 다시 물어봐 줘요.", "emotion": "sad"},
-    {"text": "{name}, 미안해요, 눈이 안 떠져요. 내일 같이 가요.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안해요, 눈이 안 떠져요. 내일 같이 가요.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음, 지금은 너무 졸려요. {until}쯤 일어나면 꼭 다시 물어봐 줘요.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "kpop.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 무대 의상이 젖어서요. 다른 데로 가면 안 될까요?", "emotion": "neutral"}
@@ -39,7 +40,9 @@
     {"text": "지금은 연습 중이라서요. 열두 시에 끝나니까 그때 다시 물어봐 줄래요?", "emotion": "neutral", "when": {"slot": ["practice"]}},
     {"text": "저녁 여덟 시까지 무대 연습이에요. 끝나면 꼭 같이 가요!", "emotion": "neutral", "when": {"slot": ["stage"]}},
     {"text": "아, 가고 싶은데, 팀원들이 기다려요. 연습 끝나고 가요.", "emotion": "sad"},
-    {"text": "{name}, 너무 아쉬워요. 연습 끝나는 대로 제가 먼저 찾아갈게요.", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "{name}, 너무 아쉬워요. 연습 끝나는 대로 제가 먼저 찾아갈게요.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 연습 중이라서요. {until}쯤 끝나니까 그때 같이 가요!", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "연습은 아직 빠지기 어려워요. 조금 더 친해지면 잠깐은 나올 수 있을 거예요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "kpop.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "우리 조금만 더 얘기하고 가요. 이름부터 알고 싶어요!", "emotion": "neutral"}
@@ -73,5 +76,17 @@
     {"text": "여기까지요! 팀원들이 기다려요, 화이팅!", "emotion": "happy"},
     {"text": "숙소 가서 일기 쓸게요. 오늘 얘기도 적어 둘래요.", "emotion": "happy", "when": {"doing": ["rest"]}},
     {"text": "이제 진짜 자야겠어요. 잘 자요!", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "kpop.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 약속이에요! 시간 되면 제가 먼저 찾아갈게요, 화이팅!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "kpop.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요! {place} 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "kpop.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목을 아껴야 해서 짧게만 얘기할게요. 같이 다니는 건 다음에 해요!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "kpop.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 주는 거예요? 좋아요, 예명이 생긴 것 같아요!", "emotion": "happy"}
+  ], "polish": "never"}
 ]

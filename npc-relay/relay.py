@@ -28,6 +28,8 @@
   NPC_RELAY_NAME           서버 로그에 보일 이 PC 이름 (기본 컴퓨터 이름)
   NPC_RELAY_SLOTS          이 PC 가 감당하는 동시 대화 수 (부하 테스트로 정함, tools/npc-load-test.py · 기본 4, 데스크탑 RTX 4060 은 8)
   NPC_RELAY_VOICE_SLOTS    서버 목소리를 붙일 동시 대화 수 (CPU 목소리는 2, 넘으면 브라우저 목소리)
+  NPC_RELAY_MODEL          이 PC 의 Ollama 에서 부를 대화 모델 (같은 계열의 다른 판, 예: 노트북 6GB 는 작은 양자화 판).
+                           비어 있으면 서버가 준 이름. 서버가 보낸 모델 계열(modelFamily)과 다르면 무시한다 (docs/ops/npc-quant-2026-10-25.md)
 
 claim 할 때마다 이 PC 상태(GPU · 메모리 · 자리 · 최근 처리 시간 · 메모리 부족)를 같이 보낸다 → 서버가 자리 수를 정하고
 버거우면(느림 · 메모리 부족) 이 PC 에 새 대화를 안 준다. 관리자 화면 GET /api/v1/admin/npc/relays 에서 보인다.
@@ -62,7 +64,8 @@ GPU_BUSY = pathlib.Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"  # ai-wo
 GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오래됐으면 꺼진 worker 가 남긴 것
 GPU_WAIT_SECONDS = 2
 KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_CHAT_WORKERS",
-        "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_SLOTS", "NPC_RELAY_VOICE_SLOTS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME")
+        "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_SLOTS", "NPC_RELAY_VOICE_SLOTS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME",
+        "NPC_RELAY_MODEL")
 
 
 def load_env() -> dict[str, str]:
@@ -139,14 +142,29 @@ class Relay:
         self.gpu: tuple[float, dict] = (0.0, {})
         self.lock = threading.Lock()
         self.yielding = False  # 3D 에 GPU 를 양보하는 중 (로그를 바뀔 때만 남기려고)
+        self.model_override = env.get("NPC_RELAY_MODEL", "").strip()
+        self.model_used = ""  # 마지막으로 부른 대화 모델 (서버에 알려서 관리자 NPC 탭에 보임)
         log.info("NPC 릴레이 시작: 이름=%s 서버=%s worker=%s*** ollama=%s voice=%s 대답 %d · 목소리 %d · 말 벡터 %d%s",
                  self.relay_id, self.server, worker_id[:3], self.ollama, self.voice, self.chat_workers, self.voice_workers, self.embed_workers,
                  f" · 보조(+{self.min_age_ms}ms)" if backup else "")
+        if self.model_override:
+            log.info("대화 모델: %s (NPC_RELAY_MODEL, 서버 모델과 같은 계열일 때)", self.model_override)
 
     # ---------- 작업 ----------
+    def pick_model(self, job: dict) -> str:
+        """NPC_RELAY_MODEL 이 있고 서버가 보낸 모델 계열과 맞으면 그 판, 아니면 서버가 준 이름 (계열이 없는 예전 서버면 그대로 씀)"""
+        family = str(job.get("modelFamily") or "").lower()
+        override = self.model_override
+        model = override if override and (not family or family in override.lower()) else job["model"]
+        if model != self.model_used:
+            if override and model != override:
+                log.warning("NPC_RELAY_MODEL(%s) 이 서버 모델 계열(%s)과 달라 서버 이름을 씀: %s", override, family, model)
+            self.model_used = model
+        return model
+
     def chat(self, job: dict) -> dict:  # noqa: C901
-        """서버가 준 그대로 Ollama /api/chat 을 부른다 (생각 모드 끔 · JSON 모양 강제)"""
-        body = {"model": job["model"], "stream": False, "think": False, "keep_alive": job.get("keepAlive", "24h"),
+        """서버가 준 대로 Ollama /api/chat 을 부른다 (생각 모드 끔 · JSON 모양 강제). 모델만 이 PC 의 판으로 바꿀 수 있다"""
+        body = {"model": self.pick_model(job), "stream": False, "think": False, "keep_alive": job.get("keepAlive", "24h"),
                 "options": job["options"], "messages": job["messages"]}
         if job.get("format"):  # 형식을 강제하지 못하는 모델(Kanana)은 서버가 format 을 안 보낸다
             body["format"] = job["format"]
@@ -207,6 +225,9 @@ class Relay:
         if fresh("tts"):
             s["voiceMs"] = int(self.took["tts"] * 1000)
         s["oom"] = time.time() - self.oom_at < 60
+        model = self.model_used or self.model_override  # 아직 대답을 안 했으면 쓸 예정인 판
+        if model:
+            s["model"] = model
         return s
 
     def record(self, kind: str, seconds: float) -> None:

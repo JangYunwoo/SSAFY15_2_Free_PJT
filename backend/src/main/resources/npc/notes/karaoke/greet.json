@@ -10,7 +10,13 @@
     {"text": "어, {name} 또 왔네? 오늘도 한 곡 듣고 가.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name}! 기다렸잖아냥, 오늘 신곡 연습했거든.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name} 왔다! 내 두 번째 첫 관객이다냥.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "어서 와! 지난번에 해 준 얘기, 그 뒤로 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "어서 와! 지난번에 해 준 얘기, 그 뒤로 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "왔다냥, 생일은 잘 보냈어? 축하 노래 한 소절 해 줄까?", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔구나, 시험은 어땠어? 끝났으면 한 곡 하자냥.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어서 와냥! 면접은 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 목소리는 괜찮아 보인다.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "어서 와, 이사는 잘 끝났어? 새 동네 소리는 어때냥?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "왔다! 지난번 그 좋은 일, 아직도 신난다냥.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "karaoke.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이다냥! 그동안 노래 몇 곡이나 바뀐 줄 알아?", "emotion": "happy"},

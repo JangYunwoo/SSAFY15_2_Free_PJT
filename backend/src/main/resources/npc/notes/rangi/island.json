@@ -2,7 +2,7 @@
   {"id": "rangi.famous.1", "kind": "reply", "topic": "famous", "says": ["여기 뭐가 유명해?"], "keys": ["유명", "명소", "볼거리", "볼만한", "구경할"], "replies": [
     {"text": "광장 끝에 있는 경복궁이 제일 유명해. 가 보고 싶으면 말해, 내가 안내할게.", "emotion": "neutral"}
   ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
-  {"id": "rangi.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장님은 어디 계셔?", "몽실 사장님 알아?"], "keys": ["몽실", "복덕방"], "replies": [
+  {"id": "rangi.about_mongsil.1", "reveals": ["rangi.with.mongsil"], "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장님은 어디 계셔?", "몽실 사장님 알아?"], "keys": ["몽실", "복덕방"], "replies": [
     {"text": "광장 옆 골목 복덕방에 계실 거야. 지금쯤 보리차 끓이고 계시겠다.", "emotion": "neutral"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.photo.1", "kind": "reply", "topic": "photo", "says": ["같이 사진 찍을래?", "사진 찍자"], "keys": ["사진"], "replies": [
@@ -51,13 +51,13 @@
     {"text": "바다는 멀리서 보는 게 좋아. 깊은 물은 무서워.", "emotion": "scared"},
     {"text": "수영은 못 해. 비밀로 해 줘.", "emotion": "sad"}
   ], "polish": "allow"},
-  {"id": "rangi.about_guide.1", "kind": "reply", "topic": "about_guide", "says": ["별이 알아?"], "keys": ["별이"], "replies": [
+  {"id": "rangi.about_guide.1", "reveals": ["rangi.with.guide"], "kind": "reply", "topic": "about_guide", "says": ["별이 알아?"], "keys": ["별이"], "replies": [
     {"text": "별이는 동생 같아. 섬 동네를 다 걸어 보겠다고 늘 수첩 들고 다녀.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "rangi.about_fish.1", "kind": "reply", "topic": "about_fish", "says": ["첨벙 아저씨 알아?"], "keys": ["첨벙"], "replies": [
+  {"id": "rangi.about_fish.1", "reveals": ["rangi.with.fish"], "kind": "reply", "topic": "about_fish", "says": ["첨벙 아저씨 알아?"], "keys": ["첨벙"], "replies": [
     {"text": "첨벙 아저씨는 만날 물 얘기로 나를 놀려. 내가 물 무서워하는 걸 알거든.", "emotion": "neutral"}
   ], "polish": "allow"},
-  {"id": "rangi.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아?"], "keys": ["레미"], "replies": [
+  {"id": "rangi.about_karaoke.1", "reveals": ["rangi.with.karaoke"], "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아?"], "keys": ["레미"], "replies": [
     {"text": "레미 노래는 내가 처음 들은 관객이야. 언젠가 광장에서 공연했으면 좋겠어.", "emotion": "happy"}
   ], "polish": "allow"}
 ]

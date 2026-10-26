@@ -21,6 +21,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.session.web.http.DefaultCookieSerializer;
+import org.springframework.session.web.http.HttpSessionIdResolver;
 
 import com.ssafy.seoulisland.global.error.ApiV1ErrorResponse;
 import com.ssafy.seoulisland.global.error.ErrorCode;
@@ -67,7 +68,7 @@ public class SecurityConfig {
         boolean legacyOpen = environment.acceptsProfiles(Profiles.of("local", "test"));
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
-            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"),
+            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"), paths.matcher("/api/v1/games/**"),
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
             paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
@@ -97,6 +98,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/drawn-vehicles/*/shared").permitAll()
                         // 레이싱 리그 칭호(이름표 위) · 명예의 전당 동상: 손님도 섬에서 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/racing/public/**").permitAll()
+                        // 미니게임 랭킹: 손님도 봄 (로그인했으면 내 순위도)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/games/*/rankings").permitAll()
                         // 주민(NPC) 하루 계획표 · 혼잣말 묶음: 손님도 같은 자리의 주민을 본다 (읽기 전용, 설계 npc-life-companion 5-4)
                         .requestMatchers(HttpMethod.GET, "/api/v1/npcs/plan", "/api/v1/npcs/lines").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
@@ -152,12 +155,19 @@ public class SecurityConfig {
      * {@code Secure} 는 local 프로필(http://localhost)에서만 끈다.
      * 수명은 서버 세션({@code spring.session.timeout})과 맞춘다. 수명이 없으면 브라우저를 닫을 때
      * 쿠키만 지워져서, 서버 세션은 살아 있는데 로그인이 풀린다.
+     *
+     * <p>게임과 관리자 콘솔은 쿠키 이름만 다르고 모양은 같다 ({@link ConsoleSessionIdResolver}).
      */
     @Bean
-    public DefaultCookieSerializer cookieSerializer(Environment environment) {
+    public HttpSessionIdResolver httpSessionIdResolver(Environment environment) {
+        return new ConsoleSessionIdResolver(cookieSerializer(environment, "SEOULISLAND_SESSION"),
+                cookieSerializer(environment, "SEOULISLAND_ADMIN_SESSION"));
+    }
+
+    private static DefaultCookieSerializer cookieSerializer(Environment environment, String name) {
         boolean secure = !environment.acceptsProfiles(Profiles.of("local"));
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
-        serializer.setCookieName("SEOULISLAND_SESSION");
+        serializer.setCookieName(name);
         serializer.setCookiePath("/");
         serializer.setUseHttpOnlyCookie(true);
         serializer.setUseSecureCookie(secure);

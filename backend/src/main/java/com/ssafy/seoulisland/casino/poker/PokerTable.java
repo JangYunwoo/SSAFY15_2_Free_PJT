@@ -2,7 +2,7 @@ package com.ssafy.seoulisland.casino.poker;
 
 import java.util.*;
 
-/** In-memory, server-owned no-limit hold'em table; never touches the bell wallet. */
+/** In-memory, server-owned no-limit hold'em table. 칩은 CasinoEscrow 원장에 앉을 때 잡히고 일어날 때 정산 (S8, 바이인 0 이면 벨은 안 움직임). */
 final class PokerTable {
     static final int STACK=1000, SMALL=10, BIG=20;
     static final long TURN_MS=30_000;
@@ -16,7 +16,7 @@ final class PokerTable {
     final List<Map<String,Object>> awards=new ArrayList<>();
     UUID host;
     String phase="waiting",street="preflop",message="두 명 이상 모이면 방장이 시작할 수 있어요";
-    int dealer=-1,turn=-1,currentBet,minRaise=BIG,hand;
+    int dealer=-1,turn=-1,currentBet,minRaise=BIG,hand,confirmedHand;
     boolean revealed;
     long revision,lastActivity,deadline;
     static final class Seat {
@@ -26,6 +26,9 @@ final class PokerTable {
         String lastAction="";
         int actionAmount;
         boolean automatic;
+        /** 칩 escrow (S8): 원장 키 (null = 원장 없음 · 이미 정산) · 마지막 확정 칩 (판이 끝날 때) */
+        String escrow;
+        int confirmed=STACK;
         final List<Integer> cards=new ArrayList<>();
         Seat(UUID id,String name){this.id=id;this.name=name;}
     }

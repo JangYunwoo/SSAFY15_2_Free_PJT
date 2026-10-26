@@ -41,6 +41,18 @@ public class RacingRankService {
     private final RacingSeasonService seasons;
     private final RacingRewardService rewards;
 
+    /** 데모: 랭크전에서 모든 클래스 차 (app.racing.demo-unlock). */
+    private boolean demoUnlock;
+
+    @org.springframework.beans.factory.annotation.Value("${app.racing.demo-unlock:false}")
+    void setDemoUnlock(boolean on) {
+        this.demoUnlock = on;
+    }
+
+    public boolean demoUnlock() {
+        return demoUnlock;
+    }
+
     public RacingRankService(JdbcClient db, RacingSeasonService seasons, RacingRewardService rewards) {
         this.db = db;
         this.seasons = seasons;
@@ -88,7 +100,7 @@ public class RacingRankService {
                 WHERE me.player_id=? AND o.season=me.season AND o.tier=me.tier AND o.rp > me.rp
                 """).param(playerId).query(Integer.class).single();
         var season = seasons.current();
-        return new ProfileView(season.id(), p.tier(), p.rp(), RacingRank.RP_MAX, series(p), p.peakTier(), games, rank, season.endsAt().toString());
+        return new ProfileView(season.id(), p.tier(), p.rp(), RacingRank.RP_MAX, series(p), p.peakTier(), games, rank, season.endsAt().toString(), demoUnlock);
     }
 
     // --- 랭킹 ---------------------------------------------------------------

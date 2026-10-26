@@ -46,14 +46,14 @@ class NpcBondsTest {
         assertThat(b.metCount()).isEqualTo(1);
         b = apply(b, 100, T0, "insult", "insult");
         assertThat(b.score()).isZero();
-        b = apply(b, 101, T0, "talk", "companion", "play");
-        assertThat(b.score()).as("그날 이미 +3 받음 → +7 만").isEqualTo(7);
-        assertThat(b.gainToday()).isEqualTo(10);
+        b = apply(b, 101, T0, "talk", "companion", "play", "request");
+        assertThat(b.score()).as("그날 이미 +3 받음 → 하루 상한 15 까지 +12 만 (11단계: +10 → +15)").isEqualTo(12);
+        assertThat(b.gainToday()).isEqualTo(NpcBondStore.DAY_CAP).isEqualTo(15);
         b = apply(b, 102, T0, "talk", "praise");
-        assertThat(b.score()).as("실제 하루 상한").isEqualTo(7);
+        assertThat(b.score()).as("실제 하루 상한").isEqualTo(12);
         assertThat(b.metCount()).as("점수는 막혀도 만남은 셈").isEqualTo(3);
-        b = apply(b, 103, T0.plus(Duration.ofDays(1)), "talk");
-        assertThat(b.score()).as("다음 날(서울)엔 다시 오름").isEqualTo(9);
+        b = apply(b, 103, T0.plus(Duration.ofDays(1)), "talk", "request");
+        assertThat(b.score()).as("다음 날(서울)엔 다시 오름 · 부탁 +3").isEqualTo(17);
     }
 
     @Test
@@ -118,7 +118,7 @@ class NpcBondsTest {
 
     /** 이 사람의 이 주민 친밀도를 정해 둔다 */
     static void befriend(NpcChatService s, UUID player, String code, int score) {
-        ((NpcBondStore.Local) s.bonds()).rows.put(player + ":" + code, new Bond(score, 10, island(19 * 60), -1, null, 0));
+        ((NpcBondStore.Local) s.bonds()).rows.put(player + ":" + code, new Bond(score, 10, island(19 * 60), -1, null, 0, 1));
     }
 
     /** 쉬는 모드에서 같은 말을 여러 번 해서 나온 대답들 (되풀이 막기로 변형이 돈다) */
@@ -157,12 +157,13 @@ class NpcBondsTest {
         FakeMemory memory = new FakeMemory();
         memory.now = island(12 * 60); // 김싸피 일 칸
         NpcChatService s = service(new FakeLlm(m -> "{}"), true, 1000, new FakeStage(), memory);
-        List<String> working = lines("rangi", "refuse.working");
         PlayerPrincipal refused = null;
         for (int i = 0; i < 300 && refused == null; i++) {
             PlayerPrincipal p = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민" + i);
+            NpcRefusalsTest.veteran(s, p.playerId(), "rangi"); // 첫 같이 하기는 확률 거절이 없음 (9단계) → 이미 같이 해 본 사람으로
             NpcChatService.ActReply r = s.act(p, "rangi", press("go_walk", "gyeongbok"));
-            if (!r.ok() && working.contains(r.speech())) {
+            if (!r.ok()) { // 일 칸 확률 거절 (9단계: 대사는 '언제' · '조금 더 친해지면' 변형일 수 있음)
+                assertThat(r.speech()).isNotBlank().doesNotContain("{");
                 refused = p;
             } else if (r.ok()) {
                 s.act(p, "rangi", press("go_back", null));
@@ -179,7 +180,7 @@ class NpcBondsTest {
         befriend(s, close.playerId(), "rangi", 120);
         NpcChatService.ActReply sleepy = s.act(friend, "rangi", press("go_walk", "gyeongbok"));
         assertThat(sleepy.ok()).isFalse();
-        assertThat(lines("rangi", "refuse.sleepy")).contains(sleepy.speech());
+        assertThat(lines("rangi", "refuse.sleepy").stream().map(t -> t.replace("{until}", "아침 다섯 시"))).contains(sleepy.speech());
         assertThat(s.act(close, "rangi", press("go_walk", "gyeongbok")).ok()).as("단짝이면 밤에도").isTrue();
     }
 

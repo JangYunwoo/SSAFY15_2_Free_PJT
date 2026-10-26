@@ -10,7 +10,13 @@
     {"text": "어서 와요! 지난번에 해 준 얘기, 그 뒤로 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
     {"text": "어, 일찍 나왔네요! 저도 방금 수첩 정리 끝냈어요.", "emotion": "happy", "when": {"slot": ["notebook"]}},
     {"text": "어서 오세요, 안내소예요! 길 찾으러 왔어요, 놀러 왔어요?", "emotion": "happy", "when": {"slot": ["desk"]}},
-    {"text": "으음, 누구예요 이 밤에? 하숙집 앞까지 어떻게 왔어요?", "emotion": "surprised", "when": {"doing": ["sleep"]}}
+    {"text": "으음, 누구예요 이 밤에? 하숙집 앞까지 어떻게 왔어요?", "emotion": "surprised", "when": {"doing": ["sleep"]}},
+    {"text": "어서 와요, 생일은 잘 보냈어요? 수첩에 동그라미 쳐 뒀었어요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "어서 와요, 시험은 어땠어요? 계속 궁금했어요!", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "있잖아요, 면접은 어떻게 됐어요? 수첩에 적어 두고 기다렸어요!", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "어서 와요, 몸은 좀 괜찮아요? 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "어서 와요, 이사는 잘 했어요? 새 동네 산책길은 찾았어요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "있잖아요, 지난번 좋은 소식 아직도 생각나요! 다시 축하해요!", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "guide.long_time.1", "topic": "long_time", "replies": [
     {"text": "와, 진짜 오랜만이에요! 그동안 어디 어디 다녀왔는지 다 얘기해 줘요.", "emotion": "happy"},

@@ -8,7 +8,13 @@
 export type CarClass = 'kart' | 'street' | 'sports' | 'gt' | 'hyper' | 'formula';
 export type Drive = 'FWD' | 'RWD' | 'AWD';
 /** Body archetype used by the procedural model. */
-export type BodyType = 'kart' | 'hatch' | 'sedan' | 'sports' | 'wagon' | 'coupe' | 'roadster' | 'mid' | 'gt3' | 'supercar' | 'lmp' | 'f1' | 'openwheel' | 'indy' | 'fe';
+export type BodyType = 'kart' | 'hatch' | 'sedan' | 'sports' | 'wagon' | 'coupe' | 'roadster' | 'mid' | 'gt4' | 'gt3' | 'supercar' | 'lmp' | 'f1' | 'openwheel' | 'indy' | 'fe';
+/**
+ * Shape of a league GT car (ParametricCarVisual): engine layout of the road car it is based on.
+ * front = front-engine coupe, gt = long-bonnet front-engine GT, mid = mid-engine, rear = rear-engine.
+ * Only the look changes: every car of a tier has the same physics.
+ */
+export type GtLook = 'front' | 'gt' | 'mid' | 'rear';
 /** Engine sound family. */
 export type EngineType = 'i4' | 'i6' | 'flat6' | 'v6' | 'v8' | 'v10' | 'v12' | 'w16' | 'f1' | 'electric';
 
@@ -28,6 +34,10 @@ export interface CarSpec {
   /** Length, width, height, wheelbase (m). */
   dims: [number, number, number, number];
   engine: EngineType;
+  /** League GT car shape (gt4 · gt3 bodies): the code-built fallback while `glb` loads (or if it fails). */
+  look?: GtLook;
+  /** League GT car body model: public/racing/models/gt/<glb>.glb (open-source model, invented name · no logos). */
+  glb?: string;
   /** Body color, accent (wings, stripes). */
   color: number;
   accent?: number;
@@ -152,10 +162,10 @@ const PRACTICE_CAR: CarSpec = {
 // 티어 안에서는 모두 같은 성능(색만 다름): 차 성능 차이는 2b 의 스탯 200 으로만 생긴다.
 // 실버 카트: 경량 카트(엔진 ~15 kW, 운전자 포함 165 kg) — 레이싱 리그 입문용, 약 90 km/h.
 const KART_DIMS: [number, number, number, number] = [1.9, 1.35, 0.65, 1.12];
-// 골드 승용차: 일반 중형 세단(약 120 kW) — 최고속도 180 에서 제한.
-const SEDAN_DIMS: [number, number, number, number] = [4.85, 1.85, 1.45, 2.85];
-// 플래티넘 스포츠카: 미드십 쿠페(약 370 kW).
-const SPORTS_DIMS: [number, number, number, number] = [4.5, 1.94, 1.2, 2.6];
+// 골드 GT4: 공도용 스포츠카 기반 입문 레이스카(BoP 약 320 kW, 운전자 포함 1480 kg) — 작은 리어 윙 · 낮은 다운포스, 약 235 km/h.
+const GT4_DIMS: [number, number, number, number] = [4.45, 1.9, 1.27, 2.55];
+// 플래티넘 GT3: 레이스 전용 GT(약 410 kW, 1330 kg) — 넓은 펜더 · 큰 리어 윙 · 스플리터 · 디퓨저, 약 285 km/h.
+const GT3_DIMS: [number, number, number, number] = [4.6, 2.04, 1.2, 2.65];
 const TIER_COLORS: [suffix: string, name: string, color: number, accent: number][] = [
   ['red', '레드', 0xd8312b, 0x1c1c1c],
   ['blue', '블루', 0x2766d6, 0xf2f2f2],
@@ -165,18 +175,46 @@ const TIER_COLORS: [suffix: string, name: string, color: number, accent: number]
 ];
 const tierCars = (prefix: string, brand: string, cls: CarClass, body: BodyType, kw: number, kg: number, top: number, drive: Drive, dims: [number, number, number, number], engine: EngineType, limited?: boolean): CarSpec[] =>
   TIER_COLORS.map(([suffix, name, color, accent]) => ({ id: `${prefix}-${suffix}`, brand, model: name, cls, body, kw, kg, top, drive, dims, engine, color, accent, limited }));
-export const KARTS = tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90, 'RWD', KART_DIMS, 'i4', true);
-export const SEDANS = tierCars('sedan', '세단', 'street', 'sedan', 120, 1500, 180, 'FWD', SEDAN_DIMS, 'i4', true);
-export const SPORTS_CARS = tierCars('sports', '스포츠카', 'sports', 'sports', 370, 1450, 285, 'RWD', SPORTS_DIMS, 'v8');
+/** Z카트만 8색 (위 5색 + 주황 · 보라 · 분홍). */
+const KART_EXTRA_COLORS: typeof TIER_COLORS = [
+  ['orange', '오렌지', 0xf28c28, 0x1c1c1c],
+  ['purple', '퍼플', 0x7b4fd6, 0xf2f2f2],
+  ['pink', '핑크', 0xf27ba8, 0x1c1c1c],
+];
+export const KARTS = [...tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90, 'RWD', KART_DIMS, 'i4', true),
+  ...KART_EXTRA_COLORS.map(([suffix, name, color, accent]): CarSpec => ({ id: `kart-${suffix}`, brand: '카트', model: name, cls: 'kart', body: 'kart', kw: 15, kg: 165, top: 90, drive: 'RWD', dims: KART_DIMS, engine: 'i4', color, accent, limited: true }))];
+
+/**
+ * GT4 · GT3: 차 모양 3가지 × 색 2가지. 이름은 실제 차(포르쉐 · BMW · 페라리 …)를 떠올리게 하는 가상 이름 — 로고 · 실제 차 이름 없음.
+ * 티어 안에서는 모양 · 엔진 소리만 다르고 성능은 같다.
+ * 차체는 오픈소스 모델 GLB `<접두>-<key>` (public/racing/models/gt, 출처 public/racing/CREDITS.md):
+ *   gt4-strada · gt4-media · gt4-gran · gt3-corsa · gt3-centro · gt3-boxer. look 은 GLB 를 받기 전 · 못 받았을 때의 코드 모양.
+ */
+const GT_COLOR_NAMES: Record<string, string> = { red: '레드', blue: '블루', yellow: '옐로', green: '그린', white: '화이트', silver: '실버', black: '블랙', orange: '오렌지' };
+type GtModel = [key: string, name: string, look: GtLook, engine: EngineType, colors: [suffix: string, color: number, accent: number][]];
+const gtCars = (prefix: string, body: 'gt4' | 'gt3', kw: number, kg: number, top: number, dims: [number, number, number, number], models: GtModel[]): CarSpec[] =>
+  models.flatMap(([key, name, look, engine, colors]) => colors.map(([suffix, color, accent]): CarSpec => ({
+    id: `${prefix}-${key}-${suffix}`, brand: name, model: GT_COLOR_NAMES[suffix] ?? suffix, cls: 'gt', body, kw, kg, top, drive: 'RWD', dims, engine, look, glb: `${prefix}-${key}`, color, accent,
+  })));
+export const GT4_CARS = gtCars('gt4', 'gt4', 320, 1480, 235, GT4_DIMS, [
+  ['strada', '스트라다 GT4', 'front', 'i6', [['red', 0xd8312b, 0x1c1c1c], ['white', 0xeeeeee, 0x2766d6]]],
+  ['media', '메디아 GT4', 'mid', 'flat6', [['yellow', 0xf2c014, 0x1c1c1c], ['blue', 0x2766d6, 0xf2f2f2]]],
+  ['gran', '그란투어 GT4', 'gt', 'v8', [['green', 0x1f9d55, 0xf2f2f2], ['silver', 0xb9bec4, 0xd8312b]]],
+]);
+export const GT3_CARS = gtCars('gt3', 'gt3', 410, 1330, 285, GT3_DIMS, [
+  ['corsa', '코르사 GT3', 'front', 'v8', [['red', 0xd8312b, 0xf2f2f2], ['black', 0x1f2226, 0xf2c014]]],
+  ['centro', '첸트로 GT3', 'mid', 'v6', [['green', 0x1f9d55, 0x1c1c1c], ['orange', 0xf28c28, 0x1c1c1c]]],
+  ['boxer', '복서 GT3 R', 'rear', 'flat6', [['white', 0xeeeeee, 0xd8312b], ['blue', 0x2766d6, 0xf2c014]]],
+]);
 
 /** Selectable cars: the ten F1 teams, the practice car, then the league's tier cars. */
-export const CAR_SPECS: CarSpec[] = [...FORMULA, PRACTICE_CAR, ...KARTS, ...SEDANS, ...SPORTS_CARS];
+export const CAR_SPECS: CarSpec[] = [...FORMULA, PRACTICE_CAR, ...KARTS, ...GT4_CARS, ...GT3_CARS];
 
 export const CLASS_INFO: Record<CarClass, { label: string; description: string }> = {
-  kart: { label: '카트', description: '레이싱 리그 실버' },
+  kart: { label: '카트', description: '레이싱 리그 Z카트' },
   street: { label: '스트리트', description: '핫해치 · 고성능 세단' },
   sports: { label: '스포츠', description: '로드 스포츠카 · 쿠페' },
-  gt: { label: 'GT 레이스', description: 'GT3 · GT2 레이스카' },
+  gt: { label: 'GT 레이스', description: 'GT4 · GT3 레이스카' },
   hyper: { label: '하이퍼', description: '하이퍼카 · 르망 프로토타입' },
   formula: { label: 'F1 2026', description: '10개 팀 · 팀당 2대' },
 };

@@ -3,7 +3,6 @@ import officetelPostcard from '../assets/property/officetel-postcard.svg';
 import farmlandPostcard from '../assets/property/farm-island-postcard.svg';
 import homePostcard from '../assets/property/home-postcard.svg';
 import deedSeal from '../assets/property/deed-seal.svg';
-import coinArt from '../assets/property/coin.svg';
 import { PROPERTY_CATEGORIES } from '../game/propertyDashboard.js';
 import '../styles/property-introduction.css';
 
@@ -13,9 +12,7 @@ export default function PropertyIntroduction({ property:p, ownerName, busy, mess
   const kind = PROPERTY_CATEGORIES[p.propertyClass];
   const owned = !!p.propertyId;
   const farmland = p.propertyClass==='FARM';
-  const operating = !owned || p.status==='ACTIVE';
   const price = p.price ?? p.sellQuote?.currentPrice ?? p.purchasePrice;
-  const payback = p.paybackMinutes ?? p.sellQuote?.paybackMinutes;
   return <article className="estate-intro" aria-labelledby="estate-intro-title" aria-busy={busy}>
     <header className="estate-intro-heading">
       <div><span>서울섬 부동산 소개서</span><h2 id="estate-intro-title">{p.name}</h2></div>
@@ -29,8 +26,8 @@ export default function PropertyIntroduction({ property:p, ownerName, busy, mess
         <p>이 공간에서 시작하는 나의 서울섬 생활</p>
       </figure>
       <div className="estate-intro-information">
-        <span className={`estate-intro-status ${owned?'is-owned':''}`}>{owned?(p.status==='ACTIVE'?'내 소유 · 운영 중':'내 소유 · 운영 중지'):p.status==='AVAILABLE'?'분양 중':p.status==='UNAVAILABLE'?'분양 중지':'분양 완료'}</span>
-        <p className="estate-intro-copy">{p.description || (farmland?'기존 농장섬 전체를 사고팔아요. 선착장·광장·밭 8구역을 함께 소유하고 농사와 분당 운영 수익을 이용해 보세요.':'나만의 일상을 채울 집이에요. 실내에 들어가 가구를 놓고 좋아하는 공간으로 꾸며 보세요.')}</p>
+        <span className={`estate-intro-status ${owned?'is-owned':''}`}>{owned?(p.status==='ACTIVE'?'내 소유':'내 소유 · 이용 중지'):p.status==='AVAILABLE'?'분양 중':p.status==='UNAVAILABLE'?'분양 중지':'분양 완료'}</span>
+        <p className="estate-intro-copy">{p.description || (farmland?'기존 농장섬 전체를 사고팔아요. 선착장·광장·밭 8구역을 함께 소유하고 농사를 지어 보세요.':'나만의 일상을 채울 집이에요. 실내에 들어가 가구를 놓고 좋아하는 공간으로 꾸며 보세요.')}</p>
         <dl className="estate-intro-facts">
           <div><dt>소재지</dt><dd>{p.district || '서울섬'}</dd></div>
           <div><dt>소유자</dt><dd>{ownerName}</dd></div>
@@ -38,12 +35,8 @@ export default function PropertyIntroduction({ property:p, ownerName, busy, mess
           <div><dt>거래 방식</dt><dd>{farmland?'섬 전체 매매 · 단독 소유':p.unitLabel?`호수별 소유 · ${p.unitLabel}`:'직접 소유'}</dd></div>
           {farmland&&<><div><dt>경작 면적</dt><dd>{fmt(p.areaM2)}㎡</dd></div><div><dt>토양 · 급수</dt><dd>{p.soilType} · {p.waterSupply}</dd></div></>}
         </dl>
-        <section className="estate-intro-economy" aria-label="부동산 운영 수익">
-          <div className="estate-intro-income"><img src={coinArt} alt="" aria-hidden="true"/><div><span>{operating?'분당 순수익':'운영 시 분당 순수익'}</span><strong>{fmt(p.netIncomePerMinute)}<small> 벨 / 분</small></strong></div></div>
-          <dl><div><dt>분당 수입</dt><dd>{fmt(p.incomePerMinute)}벨</dd></div><div><dt>분당 유지비</dt><dd>{fmt(p.maintenancePerMinute)}벨</dd></div></dl>
-          <p>{!operating?'운영이 중지되어 수익이 적립되지 않아요.':p.netIncomePerMinute>0?`${owned?'':'구매 후 '}60초마다 적립 · 최대 ${fmt(p.offlineCapMinutes)}분 보관${payback?` · 회수 예상 ${fmt(payback)}분`:''}`:'이 부동산은 운영 수익이 없는 공간이에요.'}</p>
-        </section>
-        {farmland&&<p className="estate-intro-purchase">섬 안의 밭은 개별 매물이 아니에요. 섬 운영 수익과 작물 판매 수익을 함께 모아 보세요.</p>}
+        {/* 부동산은 사고팔기만 해요 — 가지고 있어도 수익은 쌓이지 않음 (V20261026012038) */}
+        <p className="estate-intro-purchase">{farmland?'섬 안의 밭은 개별 매물이 아니에요. 작물을 키워 팔아 벨을 모아 보세요.':'가지고 있어도 수익은 생기지 않아요. 팔면 매입 기준가에서 수수료를 뺀 만큼 받아요.'}</p>
         {owned && <p className="estate-intro-purchase">매입 금액 {fmt(p.purchasePrice)}벨</p>}
       </div>
     </div>

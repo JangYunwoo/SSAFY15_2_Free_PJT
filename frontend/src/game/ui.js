@@ -11,6 +11,9 @@ const initial = {
   hud: { area: '강북', zone: '광화문광장', coins: 0, time: '7:00', ampm: 'AM', date: '' },
   dusk: false,              // 해 질 녘~새벽: 노을 테마
   hint: true,               // 처음 "WASD로 걸어 보세요" 안내
+  tutorial: null,           // 첫 산책 안내 카드 { step, total, title, key, text, find, done } (tutorial.js)
+  howto: null,              // 처음 보는 기능 사용법 카드 { id, title, lines } (농장 · 내 차 · 바다낚시)
+  casinoTutorialOpen: false, // 카지노 튜토리얼 모달이 열려 있는 동안 이동 입력 중지
   prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
   marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
   dialog: null,             // { name, tag, text, ask, pick }
@@ -44,6 +47,7 @@ const initial = {
   residents: [],            // 같은 섬 주민 목록 [{ id, name, where, me }]
   chat: [],                 // 채팅 [{ key, id, name, text, mine, old }]
   chatOpen: false,          // 채팅 입력 중
+  report: null,             // 🚨 신고 창 { id(섬 공개 번호), name, guest? }
   // 🎙️ 근접 보이스 (voice.js 가 채움 · 직렬화 가능한 값만)
   voice: { status: 'off', mic: null, talking: false, devices: [], device: '', speaking: [], muted: [], blocked: false, error: null },
   lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)

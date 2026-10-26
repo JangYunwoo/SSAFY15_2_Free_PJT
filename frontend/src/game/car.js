@@ -4,6 +4,7 @@ import { T, ACTOR } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
 import { carSpeedLimit, isShiftHeld, movementSteps, TRAVEL_SCALE } from './movementSpeed.js';
+import { driveSlopeFactor } from './terrainHeight.js';
 
 // ============================================================
 //  내 차 (MVP 3): 섬 위를 달리는 자동차
@@ -104,7 +105,8 @@ export class Car {
     this.tpl = tpl;
     for (const w of this.wheels) this.root.remove(w);
     const a = tpl.attachment, r = a.wheelRadius;
-    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r, a.hub); w.position.set(x, r, z); w.userData.front = z > 0; this.root.add(w); return w; });
+    // hideWheels: 그린 앞모습 캐릭터처럼 바퀴 없이 달리는 몸 (조향 계산용 바퀴는 남기고 안 보이게)
+    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r, a.hub); w.position.set(x, r, z); w.userData.front = z > 0; w.visible = !a.hideWheels; this.root.add(w); return w; });
   }
   // 겉모습 바꾸기 (AI 생성 GLB 의 scene). 앞이 +z, 바닥이 y=0 이어야 함
   setBody(obj) { this.root.remove(this.body); this.body = obj; this.root.add(obj); }
@@ -161,7 +163,9 @@ export class Car {
     const m = this.world.map;
     const surface = m.surfaceAt ? m.surfaceAt(this.pos.x, this.pos.z) : (m.roadSpeedAt(this.pos.x, this.pos.z) ? 'road' : 'offroad');
     const road = surface !== 'offroad';
-    const maxV = carSpeedLimit(P, { turbo: boost, surface });
+    const L = this.tpl.size.length / 2 * ACTOR, hx0 = Math.sin(this.heading), hz0 = Math.cos(this.heading);
+    const lv = this.levelAt(), grade = (lv(this.pos.x + hx0 * L, this.pos.z + hz0 * L) - lv(this.pos.x - hx0 * L, this.pos.z - hz0 * L)) / (2 * L) * Math.sign(this.v || 1);
+    const maxV = carSpeedLimit(P, { turbo: boost, surface }) * driveSlopeFactor(grade); // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
@@ -186,10 +190,16 @@ export class Car {
     return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, surface };
   }
 
+  // 차가 달리는 높이: 한강공원 고가 진입로 밑·위 중 지금 높이에 가까운 층 (world.levelY · 없으면 땅 높이)
+  levelAt() {
+    const w = this.world, y = this.root.position.y;
+    return w.levelY ? (x, z) => w.levelY(x, z, y) : (x, z) => w.groundY(x, z);
+  }
+
   // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기
   sync(dt) {
     const w = this.world, L = this.tpl.size.length / 2 * ACTOR, hx = Math.sin(this.heading), hz = Math.cos(this.heading);
-    const gy = w.groundY(this.pos.x, this.pos.z), gf = w.groundY(this.pos.x + hx * L, this.pos.z + hz * L), gb = w.groundY(this.pos.x - hx * L, this.pos.z - hz * L);
+    const lv = this.levelAt(), gy = lv(this.pos.x, this.pos.z), gf = lv(this.pos.x + hx * L, this.pos.z + hz * L), gb = lv(this.pos.x - hx * L, this.pos.z - hz * L);
     this.root.position.set(this.pos.x, gy, this.pos.z);
     // 돌 때 기울기: 템플릿 lean (무게중심이 높은 그린 탈것은 더 기욺, 없으면 1 = 기존 차 그대로). 겉모습만, 주행값엔 영향 없음
     this.root.rotation.set(-Math.atan2(gf - gb, L * 2), this.heading, -this.steer * 0.04 * (this.tpl.lean ?? 1) * Math.min(1, Math.abs(this.v) / 8));

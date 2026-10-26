@@ -4,6 +4,7 @@ import type { Vehicle } from '../vehicle/Vehicle';
 import type { RacingLine } from '../world/RacingLine';
 import type { Track } from '../world/Track';
 import type { DebrisField } from './Debris';
+import { BRAKE_RELEASE, BRAKE_START, LANE_ACCEL, LANE_ACCEL_URGENT, LANE_RATE, LANE_SPEED, MISTAKE, PEDAL, rollMistake, seededRandom, slew, STEER_RATE, steerLag, traitsFor, type DriverTraits, type MistakeKind } from './aiHumanize';
 
 export interface AIProfile {
   /** Fraction of the racing-line target speed this driver dares (0.8–1). */
@@ -12,6 +13,8 @@ export interface AIProfile {
   lane: number;
   /** 0..1: how eagerly it dives for overtakes instead of following. */
   aggression: number;
+  /** Seed for this driver's character and mistakes (same seed, same driver). Default: from the profile. */
+  seed?: number;
 }
 
 /** Race start: grid lane kept until the first, fully on the line from the second (m); before the first corner of short run-ups (Monza T1 is ~350 m from the line). */
@@ -77,6 +80,25 @@ export class AIDriver {
    */
   private startOffset: number | null = null;
   private travelled = 0;
+  /** Seeded randomness and character (brake point, mistakes): aiHumanize.ts. */
+  private readonly rand: () => number;
+  readonly traits: DriverTraits;
+  /** Smoothed controls actually sent (the plan is recomputed every step and jumps). */
+  private steerOut = 0;
+  /** Front wheel angle parts of the last path-tracking step (rad), and the smoothed feedback. */
+  private steerFeedforward = 0;
+  private steerFeedback = 0;
+  private feedback = 0;
+  private throttleOut = 0;
+  private brakeOut = 0;
+  private braking = false;
+  /** Lateral speed of the planned offset (m/s), for S-shaped lane changes. */
+  private offsetVel = 0;
+  /** Current mistake and the seconds it has left. */
+  mistake: MistakeKind | null = null;
+  private mistakeTime = 0;
+  /** Mistakes made so far (tests, tuning). */
+  mistakes = 0;
 
   constructor(
     readonly vehicle: Vehicle,
@@ -85,6 +107,8 @@ export class AIDriver {
     readonly profile: AIProfile,
   ) {
     this.offset = profile.lane;
+    this.rand = seededRandom(profile.seed ?? Math.floor((profile.pace * 7919 + profile.lane * 104729 + profile.aggression * 1299709) * 1000));
+    this.traits = traitsFor(this.rand, profile.aggression);
     vehicle.controller.brakeRamp = false;
     vehicle.controller.agileSteering = false;
     vehicle.physics.brakeGrip = 1;
@@ -116,7 +140,9 @@ export class AIDriver {
       inp.throttle = 0;
       inp.brake = 1;
       inp.handbrake = 0;
-      inp.steer = -Math.sign(this.steerTowards(this.lookaheadPoint(speed)) || 1);
+      inp.steer = this.steerOut = -Math.sign(this.steerTowards(this.lookaheadPoint(speed)) || 1);
+      this.throttleOut = 0;
+      this.brakeOut = 1;
       return inp;
     }
 
@@ -216,19 +242,41 @@ export class AIDriver {
       }
     }
     desiredOffset = (desiredOffset + sideNudge) * laneScale;
+    // A wide-line mistake: drift out toward the outside of the corner ahead.
+    if (this.mistake === 'wide') desiredOffset -= cornerInside * MISTAKE.wideOffset * (street ? 0.5 : 1);
     // Debris: a wing lying in our path ahead -> go round it on the side with more room.
     const dodge = this.debrisDodge(me, lineLateral + desiredOffset, speed);
     if (dodge !== null) desiredOffset = dodge - lineLateral;
     // Never aim off the asphalt (passing on the outside of a corner used to run cars into the barrier).
     const edge = this.track.halfWidth - 1.8;
     desiredOffset = THREE.MathUtils.clamp(lineLateral + desiredOffset, -edge, edge) - lineLateral;
-    this.offset += (desiredOffset - this.offset) * (1 - Math.exp(-1.5 * dt));
+    // Lane changes as an S: the old ease toward the target (1.5/s) jumped from 0 to 5 m/s
+    // sideways in one step when a pass started. Same pace now, but the lateral speed
+    // builds up (limited lateral acceleration), faster when making room alongside or
+    // dodging debris.
+    const urgent = sideNudge !== 0 || dodge !== null;
+    const laneAccel = urgent ? LANE_ACCEL_URGENT : LANE_ACCEL;
+    const gap = desiredOffset - this.offset;
+    const wantVel = THREE.MathUtils.clamp(LANE_RATE * gap, -LANE_SPEED, LANE_SPEED);
+    // Only the build-up is limited: slowing down or turning back stays as quick as before
+    // (a lagging offset carried cars wide at corner exits).
+    const buildUp = Math.sign(wantVel) !== -Math.sign(this.offsetVel) && Math.abs(wantVel) > Math.abs(this.offsetVel);
+    this.offsetVel = buildUp ? this.offsetVel + Math.sign(wantVel) * Math.min(Math.abs(wantVel) - Math.abs(this.offsetVel), laneAccel * dt) : wantVel;
+    const move = this.offsetVel * dt;
+    this.offset += Math.sign(move) === Math.sign(gap) && Math.abs(move) > Math.abs(gap) ? gap : move;
     // The offset eases, but where the line itself swings to the edge (Kemmel into Les
     // Combes) a lagging offset carried cars over it at 300 km/h: clamp what is driven too.
     this.offset = THREE.MathUtils.clamp(lineLateral + this.offset, -edge, edge) - lineLateral;
 
     // --- steering: pure pursuit to a point ahead on the (offset) line ---
-    inp.steer = this.pathSteer(speed);
+    // Steering = feedforward from the line's curvature ahead (smooth, already looks ahead)
+    // + feedback on the heading and distance off the path. The feedback, recomputed every
+    // step, made the wheel shimmer (~10 Hz, up to 1 degree) on straights and through bends;
+    // a driver's hands lag a little there and turn the wheel at a limited rate.
+    this.pathSteer(speed);
+    this.feedback += (this.steerFeedback - this.feedback) * (1 - Math.exp(-dt / steerLag(v.config.maxSpeed)));
+    const plan = THREE.MathUtils.clamp((this.steerFeedforward + this.feedback) / v.controller.maxSteer(speed), -1, 1);
+    inp.steer = this.steerOut = slew(this.steerOut, plan, STEER_RATE, STEER_RATE * 1.5, dt);
 
     // --- speed: brake for the slowest point within braking distance ----
     // The line was planned on fresh tyres, intact wings and clean air. Grip = tyre x
@@ -255,31 +303,58 @@ export class AIDriver {
       const lim = profile[j];
       return lim >= vTop ? lim * pace : lim * pace * Math.sqrt(gripAt(lim * pace));
     };
+    // Where this driver brakes: its own share of the braking grip (0.875-0.925, the old fixed
+    // 0.9 on average), all of it for one zone on a late-brake mistake.
+    if (this.mistake !== null) {
+      this.mistakeTime -= dt;
+      if (this.mistakeTime <= 0) this.mistake = null;
+    }
+    const brakeShare = this.mistake === 'lateBrake' ? MISTAKE.lateBrakeShare : this.traits.brakeShare;
     let target = cornerAt(this.index);
+    let apex = target;
     let dist = 0;
     for (let k = 1; k < 160 && dist < 320; k++) {
       dist += line.segmentLength(this.index + k - 1);
       const j = (this.index + k) % count;
       const vj = cornerAt(j);
-      const allowed = Math.sqrt(vj * vj + 2 * line.brakeAt(vj) * 0.9 * gripAt(vj) * dist);
+      apex = Math.min(apex, vj);
+      const allowed = Math.sqrt(vj * vj + 2 * line.brakeAt(vj) * brakeShare * gripAt(vj) * dist);
       if (allowed < target) target = allowed;
     }
+    const corner = target;
     target = Math.min(target, followSpeed);
     // Spun round (pointing well off the track's direction): turn back slowly first, as a
     // driver does, instead of flooring it at full lock (that drove cars in circles into the barrier).
     if (Math.abs(this.headingError) > SPUN_HEADING) target = Math.min(target, RECOVERY_SPEED);
     const err = target - speed;
     inp.handbrake = 0;
-    if (err > 0.5) {
-      inp.throttle = Math.min(1, err / 4);
-      inp.brake = 0;
-    } else if (err < -1) {
-      inp.throttle = 0;
-      inp.brake = Math.min(1, -err / 5);
-    } else {
-      inp.throttle = 0.15;
-      inp.brake = 0;
+    // Brake / throttle with hysteresis: on the brakes once clearly too fast, off again once
+    // back on target, the pressure easing off as the speed comes down (trail braking).
+    // The old single threshold flipped brake and coast several times a second.
+    const wasBraking = this.braking;
+    this.braking = err < (wasBraking ? BRAKE_RELEASE : BRAKE_START);
+    // A big braking zone for a corner just starting: now and then a driver gets it wrong
+    // (not on the run to the first corner, behind another car or under race control).
+    if (this.braking && !wasBraking && this.mistake === null && apex < speed * (1 - MISTAKE.minDrop) && followSpeed > corner && this.travelled > m1 && this.rules.speedFactor === 1 && !this.rules.noPassing) {
+      this.mistake = rollMistake(this.rand, this.traits.mistakeChance);
+      if (this.mistake) {
+        this.mistakeTime = MISTAKE.duration;
+        this.mistakes++;
+      }
     }
+    let throttle = 0.15;
+    let brake = 0;
+    if (this.braking) {
+      throttle = 0;
+      brake = Math.min(1, Math.max(0, -err) / 5);
+    } else if (err > 0.5) {
+      throttle = Math.min(1, err / 4);
+    }
+    // Feet move at a limited rate (still a quick stab on the brake).
+    this.brakeOut = slew(this.brakeOut, brake, PEDAL.brakeOn, PEDAL.brakeOff, dt);
+    this.throttleOut = slew(this.throttleOut, throttle, PEDAL.throttleOn, PEDAL.throttleOff, dt);
+    inp.brake = this.brakeOut;
+    inp.throttle = this.throttleOut;
     // Throttle control, as a driver feels the rear step out: when the driven rear tyres
     // slide, lift until they bite again. Full lock and full throttle at 20 km/h (crawling
     // off the back of the grid in traffic) spun cars into the barrier.
@@ -356,6 +431,11 @@ export class AIDriver {
     this.stuckTime = 0;
     this.reverseTime = 0;
     this.offset = this.profile.lane;
+    this.offsetVel = 0;
+    this.steerOut = this.throttleOut = this.brakeOut = this.feedback = 0;
+    this.braking = false;
+    this.mistake = null;
+    this.mistakeTime = 0;
     this.input.throttle = this.input.brake = this.input.steer = this.input.handbrake = 0;
   }
 
@@ -410,7 +490,9 @@ export class AIDriver {
     const wheels = v.physics.config.wheels;
     const wheelbase = Math.abs(wheels[0].position.z - wheels[wheels.length - 1].position.z);
     const vs = Math.max(speed, 0);
-    const delta = Math.atan(wheelbase * kappa) + UNDERSTEER * vs * vs * kappa + HEADING_GAIN * heading - Math.atan((CROSS_GAIN * e) / (vs + 5));
+    this.steerFeedforward = Math.atan(wheelbase * kappa) + UNDERSTEER * vs * vs * kappa;
+    this.steerFeedback = HEADING_GAIN * heading - Math.atan((CROSS_GAIN * e) / (vs + 5));
+    const delta = this.steerFeedforward + this.steerFeedback;
     return THREE.MathUtils.clamp(delta / v.controller.maxSteer(speed), -1, 1);
   }
 

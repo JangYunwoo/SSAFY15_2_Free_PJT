@@ -26,7 +26,8 @@
   ]},
   {"id": "catchball.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "음, 자는 중이야. 아침에 와.", "emotion": "sad"},
-    {"text": "{name}, 미안. 눈이 안 떠져사슴.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안. 눈이 안 떠져사슴.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음, 자는 중이야. {until}쯤 일어나면 그때 가자.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "catchball.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물살 센 데는 좀, 공도 못 던지잖아. 다른 데 가자.", "emotion": "neutral"}
@@ -36,18 +37,21 @@
   ]},
   {"id": "catchball.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "지금 수비 연습 중이야. 일곱 시 지나면 다시 물어봐.", "emotion": "neutral"},
-    {"text": "음, 공 받는 중이라. 끝나고 가자사슴.", "emotion": "neutral"}
+    {"text": "음, 공 받는 중이라. 끝나고 가자사슴.", "emotion": "neutral"},
+    {"text": "지금 수비 연습 중이야. {until}쯤 끝나니까 그때 다시 와사슴.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "catchball.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "음, 아직 너를 잘 몰라서. 조금 더 얘기해 보고.", "emotion": "neutral"}
   ]},
   {"id": "catchball.refuse.noisy.1", "kind": "refuse", "topic": "refuse.noisy", "replies": [
     {"text": "{place}는 사람이 너무 많아. 어디를 봐야 할지 모르겠어.", "emotion": "scared"},
-    {"text": "북적이는 데는 귀가 쫑긋해서 힘들어. 조용한 데면 갈게.", "emotion": "neutral"}
+    {"text": "북적이는 데는 귀가 쫑긋해서 힘들어. 조용한 데면 갈게.", "emotion": "neutral"},
+    {"text": "사람 많은 데는 아직 좀. 조금 더 친해지면 같이 가 볼게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "catchball.refuse.hesitate.1", "kind": "refuse", "topic": "refuse.hesitate", "replies": [
     {"text": "음, 거기 가면 뭐가 궁금할까. 박물관이면 바로 갈 텐데사슴.", "emotion": "neutral"},
-    {"text": "그러니까, 거긴 아직 궁금한 게 안 떠올라. 다음에 생각해 볼게.", "emotion": "neutral"}
+    {"text": "그러니까, 거긴 아직 궁금한 게 안 떠올라. 다음에 생각해 볼게.", "emotion": "neutral"},
+    {"text": "음, 아직은 망설여져. 조금 더 친해지면 궁금한 게 생길지도 몰라사슴.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "catchball.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}? 음, 지금은 같이 못 해, 다음에.", "emotion": "neutral"},
@@ -78,5 +82,17 @@
     {"text": "여기까지. 오늘 본 거 공책에 적어야 해사슴.", "emotion": "neutral"},
     {"text": "숙소 가서 궤적 정리할게. 또 와.", "emotion": "neutral", "when": {"doing": ["rest"]}},
     {"text": "음, 이제 진짜 자야겠다. 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "catchball.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}, {place}. 공책에 적어 둘게, 시간 되면 내가 찾아갈게.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "catchball.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이야. {place} 가자, 가는 길에 궁금한 거 물어봐도 돼?", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "catchball.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 생각이 많아서 말이 짧게 나와. 같이 다니는 건 다음에사슴.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "catchball.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부르는 거야? 좋아, 왠지 수비도 더 잘될 것 같아!", "emotion": "happy"}
+  ], "polish": "never"}
 ]

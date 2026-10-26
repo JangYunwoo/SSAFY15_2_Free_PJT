@@ -1,0 +1,41 @@
+{
+  "base": "http://localhost:18080",
+  "proto": "v2",
+  "seconds": 20,
+  "checks": {
+    "위치": {
+      "ok": true,
+      "received": 175,
+      "hz": 9.21,
+      "lagMs": {
+        "p50": 62.7,
+        "p95": 108.4,
+        "max": 112
+      },
+      "posErrM": {
+        "max": 0.01,
+        "tolerance": 0.0101
+      },
+      "yawErrDeg": {
+        "max": 0.7,
+        "tolerance": 0.76
+      }
+    },
+    "자리 비움": {
+      "ok": true,
+      "onMs": 2,
+      "offMs": 1
+    },
+    "다시 붙기": {
+      "ok": true,
+      "sameId": true,
+      "leaveSeen": 0,
+      "loudJoinSeen": 0
+    },
+    "나가기": {
+      "ok": true,
+      "leaveMs": 2
+    }
+  },
+  "pass": true
+}

@@ -26,7 +26,8 @@
   ]},
   {"id": "conductor.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "…음, 지금은 자야 할 시간이에요. 아침에 다시 이야기해요.", "emotion": "sad"},
-    {"text": "{name} 님, 미안해요. 눈이 안 떠져요, 일어나면 꼭 가요음매.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name} 님, 미안해요. 눈이 안 떠져요, 일어나면 꼭 가요음매.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "…지금은 자야 할 시간이에요. {until}쯤 일어나면 그때 가요.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "conductor.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 조금 망설여져요. 털이 젖으면 공연 전까지 안 마르거든요.", "emotion": "neutral"},
@@ -38,15 +39,19 @@
   {"id": "conductor.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "지금은 연습 중이에요. 여섯 시 공연이 끝나면 다시 이야기해요.", "emotion": "neutral"},
     {"text": "단원들이 기다리고 있어서요. 연습 끝나는 다섯 시 반에 다시 와 줄래요?", "emotion": "neutral"},
-    {"text": "{name} 님, 아쉬워요. 연습이 끝나면 꼭 갈게요음매.", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "{name} 님, 아쉬워요. 연습이 끝나면 꼭 갈게요음매.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 연습 중이에요. {until}쯤 끝나면 그때 이야기해요.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "연습을 비우긴 아직 어려워요. 조금 더 친해지면 잠깐은 빠져나와 볼게요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "conductor.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "…아직은 조금 낯설어서요. 이야기를 조금 더 나눈 뒤에 가요.", "emotion": "neutral"},
-    {"text": "처음 뵙는 분과 바로 나서기는 망설여져요. 미안해요.", "emotion": "neutral"}
+    {"text": "처음 뵙는 분과 바로 나서기는 망설여져요. 미안해요.", "emotion": "neutral"},
+    {"text": "아직은 조금 낯설어요. 조금 더 친해지면 기꺼이 따라갈게요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "conductor.refuse.concert.1", "kind": "refuse", "topic": "refuse.concert", "replies": [
     {"text": "지금은 공연 시간이에요. 객석에 사람들이 기다리고 있어서 자리를 비울 수 없어요.", "emotion": "neutral"},
-    {"text": "오늘 밤 무대를 마치고요. 열 시에 공연이 끝나면 그때 이야기해요음매.", "emotion": "neutral"}
+    {"text": "오늘 밤 무대를 마치고요. 열 시에 공연이 끝나면 그때 이야기해요음매.", "emotion": "neutral"},
+    {"text": "지금은 무대 위에 있어야 해요. {until}쯤 공연이 끝나면 그때 가요음매.", "emotion": "neutral", "when": {"until": ["set"]}}
   ], "polish": "never"},
   {"id": "conductor.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}은 하고 싶은데 지금은 준비가 안 됐어요. 다음에 꼭 같이 해요.", "emotion": "sad"},
@@ -77,5 +82,17 @@
     {"text": "여기까지 할게요. 연습 시간이 다가와서요음매.", "emotion": "neutral"},
     {"text": "정원 산책 마저 할게요. 또 불러 줘요.", "emotion": "happy", "when": {"doing": ["walk"]}},
     {"text": "…이제 정말 자야겠어요. 잘 가요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "conductor.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 기억해 둘게요. 시간이 되면 제가 먼저 찾아갈게요음매.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "conductor.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요. {place}까지 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "conductor.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목을 아껴야 해서 짧게만 이야기할게요. 나들이는 다음에 해요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "conductor.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 주는 거예요? 좋아요, 음악 제목 같아서 마음에 들어요.", "emotion": "happy"}
+  ], "polish": "never"}
 ]

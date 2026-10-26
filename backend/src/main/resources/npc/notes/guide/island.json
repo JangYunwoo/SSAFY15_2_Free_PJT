@@ -1,13 +1,13 @@
 [
-  {"id": "guide.about_rangi.1", "kind": "reply", "topic": "about_rangi", "says": ["김싸피 알아?", "광장 오빠 알아?"], "keys": ["김싸피", "싸피", "광장오빠", "지킴이"], "replies": [
+  {"id": "guide.about_rangi.1", "reveals": ["guide.with.rangi"], "kind": "reply", "topic": "about_rangi", "says": ["김싸피 알아?", "광장 오빠 알아?"], "keys": ["김싸피", "싸피", "광장오빠", "지킴이"], "replies": [
     {"text": "광장 오빠요! 덩치는 큰데 마음은 엄청 여려서 친오빠 같아요.", "emotion": "happy"},
     {"text": "있잖아요, 싸피 오빠는 칭찬하면 귀가 빨개져요. 한번 해 봐요!", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "guide.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장님 알아?"], "keys": ["몽실", "사장님", "복덕방"], "replies": [
+  {"id": "guide.about_mongsil.1", "reveals": ["guide.with.mongsil"], "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장님 알아?"], "keys": ["몽실", "사장님", "복덕방"], "replies": [
     {"text": "몽실 사장님은 제 보증금 상담해 주시는 분이에요. 언젠가 제 집 구해 주신댔어요!", "emotion": "happy"},
     {"text": "있잖아요, 사장님 보리차가 진짜 구수해요. 상담 갔다가 수다만 떨고 올 때가 많아요.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "guide.about_claw.1", "kind": "reply", "topic": "about_claw", "says": ["탕탕 알아?"], "keys": ["탕탕", "인형뽑기"], "replies": [
+  {"id": "guide.about_claw.1", "reveals": ["guide.with.claw"], "kind": "reply", "topic": "about_claw", "says": ["탕탕 알아?"], "keys": ["탕탕", "인형뽑기"], "replies": [
     {"text": "탕탕은 같이 놀러 다니는 친구예요! 둘 다 계획이 없어서 늘 엉뚱한 데 도착해요.", "emotion": "happy"},
     {"text": "탕탕은 말끝마다 이론을 붙여요. 그래도 같이 걸으면 하나도 안 심심해요!", "emotion": "happy"}
   ], "polish": "allow"},
@@ -15,7 +15,7 @@
     {"text": "찰칵은 사진 찍을 명소를 물어보러 와요! 수첩에 적어 둔 노을 자리를 알려 주면 다음 날 사진을 슬쩍 보여 줘요.", "emotion": "happy"},
     {"text": "있잖아요, 찰칵은 말은 적은데 사진이 다 말해 줘요. 제 수첩보다 정확해요!", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "guide.about_flight.1", "kind": "reply", "topic": "about_flight", "says": ["하늘 기장 알아?", "사촌 언니 있어?"], "keys": ["하늘기장", "기장", "사촌", "김포"], "replies": [
+  {"id": "guide.about_flight.1", "reveals": ["guide.with.flight"], "kind": "reply", "topic": "about_flight", "says": ["하늘 기장 알아?", "사촌 언니 있어?"], "keys": ["하늘기장", "기장", "사촌", "김포"], "replies": [
     {"text": "하늘 기장 언니는 제 사촌 언니예요! 제가 즉흥 여행 간다 하면 날씨부터 따져요.", "emotion": "happy"},
     {"text": "있잖아요, 언니는 뭐든 미리 계산해요. 저랑 정반대라 오히려 잘 맞아요.", "emotion": "happy"}
   ], "polish": "allow"},

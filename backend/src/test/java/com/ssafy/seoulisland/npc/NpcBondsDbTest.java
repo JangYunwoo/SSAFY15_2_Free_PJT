@@ -45,15 +45,15 @@ class NpcBondsDbTest {
     }
 
     @Test
-    @DisplayName("섬 하루 1번 · 실제 하루 +10 까지 · 회원 · 주민마다 따로 · 90일 지나면 단계 하나 내려가고 다음 만남에 반영")
+    @DisplayName("섬 하루 1번 · 실제 하루 +15 까지 · 회원 · 주민마다 따로 · 90일 지나면 단계 하나 내려가고 다음 만남에 반영")
     void rulesInDb() {
         UUID a = newMember().id(), b = newMember().id();
         bonds.record(a, "rangi", List.of("talk"), 7);
         bonds.record(a, "rangi", List.of("talk", "praise"), 7);
         assertThat(bonds.load(a, "rangi").score()).isEqualTo(3);
         assertThat(bonds.load(a, "rangi").metCount()).isEqualTo(1);
-        bonds.record(a, "rangi", List.of("companion", "companion"), 8);
-        assertThat(bonds.load(a, "rangi").score()).as("하루 상한").isEqualTo(10);
+        bonds.record(a, "rangi", List.of("companion", "companion", "companion"), 8);
+        assertThat(bonds.load(a, "rangi").score()).as("하루 상한 (11단계 +15)").isEqualTo(15);
         assertThat(bonds.load(b, "rangi")).isEqualTo(NpcBondStore.Bond.NONE);
         assertThat(bonds.load(a, "mongsil")).isEqualTo(NpcBondStore.Bond.NONE);
         assertThat(bonds.stages(a)).isEqualTo(Map.of("rangi", "known"));
@@ -62,6 +62,12 @@ class NpcBondsDbTest {
         assertThat(bonds.stages(a)).containsEntry("rangi", "known");
         bonds.record(a, "rangi", List.of("talk"), 9);
         assertThat(bonds.load(a, "rangi").score()).isEqualTo(12);
+
+        // 9단계: 같이 하기 횟수 (점수 없이) — 0 이면 첫 같이 하기
+        assertThat(bonds.load(a, "rangi").together()).isZero();
+        bonds.record(a, "rangi", List.of("together", "promise"), 9);
+        assertThat(bonds.load(a, "rangi").together()).isEqualTo(1);
+        assertThat(bonds.load(a, "rangi").score()).as("약속 지킴 +2").isEqualTo(14);
     }
 
     @Test

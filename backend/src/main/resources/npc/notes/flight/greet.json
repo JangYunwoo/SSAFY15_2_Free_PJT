@@ -10,7 +10,13 @@
     {"text": "{name} 씨, 또 오셨군요. 반갑습니다.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 씨, 마침 오늘 기록 정리가 끝났습니다. 잠깐 이야기합시다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name} 씨가 오는 시간은 이제 대충 계산이 됩니다. 어서 오십시오.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "반갑습니다. 지난번에 말씀하신 일, 어떻게 됐습니까?", "emotion": "neutral", "when": {"memo": ["has_memory"]}}
+    {"text": "반갑습니다. 지난번에 말씀하신 일, 어떻게 됐습니까?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "반갑습니다. 생일은 잘 보내셨습니까?", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "반갑습니다. 시험은 어떻게 됐습니까?", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "반갑습니다. 면접 결과는 나왔습니까?", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "반갑습니다. 몸은 회복됐습니까?", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "반갑습니다. 이사는 무사히 마쳤습니까?", "emotion": "neutral", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 다시 축하드립니다. 이상입니다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "flight.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만입니다. 그동안 별일 없었습니까?", "emotion": "happy"},

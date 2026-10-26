@@ -206,10 +206,11 @@ export function buildResidences(world) {
     // 출입구 등: 실물(등 구슬) 자리에서만 노을 빛 (glowSpots.js)
     const lp = residencePoint(b, lamp[0], lamp[2]);
     world.glowSpots.push([lp.x, lamp[1], lp.z, 1.6, LAMP_LIT, [lp.x, lp.z]]);
-    const door = residenceDoor(b), units = residenceUnits(b), height = (BASE + t.floors * t.floorHeight) * RESIDENCE_SCALE;
+    // 문 E 자리는 현관에 바짝 (단지 길 건너 마주 보는 건물 문과 겹치지 않게 · 반경도 조금 작게)
+    const door = residenceDoor(b, 0.5), units = residenceUnits(b), height = (BASE + t.floors * t.floorHeight) * RESIDENCE_SCALE;
     // 문 앞 E: 주택은 바로 집 안, 아파트·오피스텔은 1층 로비 (engine.enterResidence) · 나오면 ret(출입구 앞)으로
     const back = residenceDoor(b, 1.5);
-    world.interactables.push({ x: door.x, z: door.z, r: 1.5, label: `${b.name} 들어가기`, kind: 'residence', code: b.code, ret: [back.x, back.z], retYaw: b.rotY, units: units.length }); // retYaw: 나오면 건물 반대쪽(길 쪽)을 봄
+    world.interactables.push({ x: door.x, z: door.z, r: 1.2, label: `${b.name} 들어가기`, kind: 'residence', code: b.code, ret: [back.x, back.z], retYaw: b.rotY, units: units.length }); // retYaw: 나오면 건물 반대쪽(길 쪽)을 봄
     world.landmarkPins?.push({ id: `residence-${b.code}`, name: `${t.icon} ${b.name}`, x: door.x, z: door.z, a: { x: b.x, z: b.z, y: height + 1, hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2 } });
     out.push({ b, group, door: world.interactables.at(-1), units });
   }

@@ -26,7 +26,8 @@
   ]},
   {"id": "bug.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "음냐, 지금은 눈이 안 떠져. 해 뜨면 가자.", "emotion": "sad"},
-    {"text": "{name}, 미안, 꿈속이라 못 가. 아침에 꼭음매.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안, 꿈속이라 못 가. 아침에 꼭음매.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음냐… {until}쯤 눈 뜨면 그때 가자음매.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "bug.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 괜찮은데… 오늘은 강바람이 차서 싫어.", "emotion": "neutral"},
@@ -37,19 +38,24 @@
   ]},
   {"id": "bug.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "지금 텃밭 물 줘야 해. 끝나면, 그때 가자음매.", "emotion": "neutral"},
-    {"text": "상추들이 목말라해서 못 가. 조금 있다가.", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "상추들이 목말라해서 못 가. 조금 있다가.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금 텃밭 물 주는 중이야. {until}쯤 끝나면 가자.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "bug.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "처음 보는 사람 따라가는 건, 조금 무서워. 미안.", "emotion": "scared"},
-    {"text": "우리 얘기 조금만 더 하고… 그다음에음매.", "emotion": "neutral"}
+    {"text": "우리 얘기 조금만 더 하고… 그다음에음매.", "emotion": "neutral"},
+    {"text": "아직은 조금 낯설어. 조금 더 친해지면 따라갈게음매.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "bug.refuse.noisy.1", "kind": "refuse", "topic": "refuse.noisy", "replies": [
     {"text": "{place}는 사람 많고 시끄럽잖아… 귀가 쫑긋 서서 아무 생각도 안 나.", "emotion": "scared"},
-    {"text": "북적이는 데는 숨이 작아져. 조용한 데 가자음매.", "emotion": "sad"}
+    {"text": "북적이는 데는 숨이 작아져. 조용한 데 가자음매.", "emotion": "sad"},
+    {"text": "북적이는 데는 아직 무서워. 조금 더 친해지면 네 옆에 붙어서 가 볼게음매.", "emotion": "scared", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "bug.refuse.drowsy.1", "kind": "refuse", "topic": "refuse.drowsy", "replies": [
     {"text": "음냐, 지금 졸음이 꼭 솜이불처럼 덮였어. 이따 가자.", "emotion": "neutral"},
-    {"text": "한숨만 자고… 깨면 갈게.", "emotion": "neutral"}
+    {"text": "한숨만 자고… 깨면 갈게.", "emotion": "neutral"},
+    {"text": "지금은 너무 졸려. 조금 더 친해지면 졸음 참고라도 갈게.", "emotion": "sad", "when": {"refused": ["chance"]}},
+    {"text": "음냐, 지금은 졸음이 꼭 솜이불 같아. {until}쯤 깨면 가자음매.", "emotion": "sad", "when": {"until": ["set"]}}
   ], "polish": "never"},
   {"id": "bug.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}은 하고 싶은데 지금은 안 돼. 다음에 같이 하자음매.", "emotion": "sad"},
@@ -80,5 +86,17 @@
     {"text": "여기까지. 벌레들이 기다려.", "emotion": "neutral"},
     {"text": "노을 마저 보러 갈게. 또 불러 줘.", "emotion": "happy", "when": {"doing": ["walk"]}},
     {"text": "음냐, 이제 진짜 자야겠어. 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "bug.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 꼭 기억할게. 시간 되면 내가 먼저 부를게음매.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "bug.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속 시간이야. {place}, 같이 가자.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "bug.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목소리가 작게만 나와. 짧게만 얘기하자음매.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "bug.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "음냐, ‘{nick}’ 나를 그렇게 부를 거야? 좋아, 마음에 들어음매.", "emotion": "happy"}
+  ], "polish": "never"}
 ]

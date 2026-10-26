@@ -48,15 +48,15 @@
     {"text": "만들고 있어요. 첫 소절은 광장 바닥분수 소리에서 따올까 해요.", "emotion": "happy"},
     {"text": "아직 반쯤이에요. 다 되면 제일 먼저 들려드릴게요음매.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "conductor.about_bug.1", "kind": "reply", "topic": "about_bug", "polish": "allow", "replies": [
+  {"id": "conductor.about_bug.1", "reveals": ["conductor.with.bug"], "kind": "reply", "topic": "about_bug", "polish": "allow", "replies": [
     {"text": "솜이는 같은 양 마을 먼 친척 조카예요. 벌레에게 이름 붙여 주는 마음이 참 고와요.", "emotion": "happy"},
     {"text": "솜이가 그림책을 끝까지 그릴 수 있게 조용히 응원하고 있어요.", "emotion": "happy"}
   ]},
-  {"id": "conductor.about_kpop.1", "kind": "reply", "topic": "about_kpop", "says": ["유나 알아?", "연습생 유나 알아?"], "keys": ["유나", "연습생"], "replies": [
+  {"id": "conductor.about_kpop.1", "reveals": ["conductor.with.kpop"], "kind": "reply", "topic": "about_kpop", "says": ["유나 알아?", "연습생 유나 알아?"], "keys": ["유나", "연습생"], "replies": [
     {"text": "강남역 유나요? 음악 이야기로 잘 통하는데, 남 챙기느라 자기 연습을 놓치는 게 걱정이에요.", "emotion": "neutral"},
     {"text": "유나는 노래에 마음을 실을 줄 알아요. 장르는 달라도 같은 걸 찾는 사이예요.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "conductor.about_flight.1", "kind": "reply", "topic": "about_flight", "polish": "allow", "replies": [
+  {"id": "conductor.about_flight.1", "reveals": ["conductor.with.flight"], "kind": "reply", "topic": "about_flight", "polish": "allow", "replies": [
     {"text": "하늘 기장이요? 말없이 차 한 잔 같이 마셔도 편한 분이에요.", "emotion": "happy"},
     {"text": "기장님은 하늘을 계산하고 저는 소리를 세지요. 말은 적어도 서로 알아요음매.", "emotion": "neutral"}
   ]},

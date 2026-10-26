@@ -1,0 +1,143 @@
+[S6-F-20] scenario=F base=http://localhost:18080 users=20 duration=110s moving=1 spread=clusters proto=v2 rooms=[] slow=0 silent=60s
+{
+  "label": "S6-F-20",
+  "scenario": "F",
+  "local": true,
+  "cpuCores": 22,
+  "users": 20,
+  "loggedIn": 20,
+  "moving": 1,
+  "spread": "clusters",
+  "proto": "v2",
+  "rooms": [],
+  "slow": 0,
+  "silentS": 60,
+  "durationS": 110,
+  "elapsedS": 112.8,
+  "steadyWindowS": 91.8,
+  "tick": {
+    "island": {
+      "lagP99EndMs": 3.5,
+      "lagP99MaxMs": 3.7,
+      "timeP99EndMs": 1.1,
+      "timeP99MaxMs": 3.1
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 1146,
+      "lagMaxMs": 7.4,
+      "timeMeanMs": 0.5,
+      "timeMaxMs": 4.1
+    },
+    "soccer": {
+      "count": 1844,
+      "lagMaxMs": 19.4,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.6
+    },
+    "survival": {
+      "count": 1845,
+      "lagMaxMs": 19.5,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.7
+    },
+    "kart": {
+      "count": 1036,
+      "lagMaxMs": 24.5,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.8
+    },
+    "duckboat": {
+      "count": 1846,
+      "lagMaxMs": 19.2,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.7
+    },
+    "racing": {
+      "count": 1846,
+      "lagMaxMs": 19.5,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.7
+    },
+    "coop": {
+      "count": 1148,
+      "lagMaxMs": 7.6,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 2.3
+    },
+    "poker": {
+      "count": 114,
+      "lagMaxMs": 15.8,
+      "timeMeanMs": 0.03,
+      "timeMaxMs": 0.5
+    },
+    "roulette": {
+      "count": 113,
+      "lagMaxMs": 15.7,
+      "timeMeanMs": 2.98,
+      "timeMaxMs": 23.7
+    }
+  },
+  "server": {
+    "islandSentKBps": 5.8,
+    "islandSentMsgsPerSec": 148.1,
+    "cpuAvgPct": 0.5,
+    "cpuMaxPct": 1,
+    "systemCpuAvgPct": 7.6,
+    "heapMaxMB": 135,
+    "liveDataAfterGcMB": 76,
+    "gcPauseCount": 8,
+    "gcPauseMaxMs": 4,
+    "wsOpenIslandMax": 20,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 20,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 0.32,
+    "byProto": {
+      "v2": {
+        "bots": 20,
+        "recvKBPerClientPerSec": 0.32,
+        "binaryFrames": 15512,
+        "welcomeV2": 20
+      }
+    },
+    "statePerBotPerSecAvg": 5.63,
+    "statePerBotPerSecMin": 3.96,
+    "rosterPerBotPerMin": 11.7,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "windows": "21개 (파일에)",
+  "samples": "21개 (파일에)"
+}
+
+| 판 | 시나리오 | 섬 인원 | 섬 tick 지연 p99 (ms) | 섬 tick 처리 p99 (ms) | 섬 송신 KB/s | 봇당 state/s (평균·최소) | 서버가 닫음 | 보내기 한도 넘음 | F: 본 leave · join | 게임방 tick 지연 p99 (ms) | CPU 평균·최대 % | heap 최대 · GC 뒤 MB |
+|---|---|---:|---:|---:|---:|---|---|---:|---|---|---|---|
+| S6-F-20 | F | 20 | 3.7 | 3.1 | 5.8 | 5.63 · 3.96 | 0 | 0 | 0 (0명) · 0 | - | 0.5 · 1 | 135 · 76 |

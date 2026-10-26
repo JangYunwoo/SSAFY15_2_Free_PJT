@@ -25,7 +25,10 @@ import { customCar, findCar, opponentsFor, type CarDefinition } from '../vehicle
 import type { Livery } from '../vehicle/cars/Livery';
 import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
+import { seatDriver } from './seat';
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
+import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfGtVisual';
+import { CAR_SPECS } from '../vehicle/catalog/specs';
 import { Vehicle } from '../vehicle/Vehicle';
 import { Environment } from '../world/Environment';
 import { RacingLine } from '../world/RacingLine';
@@ -60,6 +63,12 @@ export interface RacingSessionOptions {
   stats?: Stats | null;
   /** 내 차 색 · 무늬 (그린 차에서). */
   livery?: Livery | null;
+  /** 내 섬 캐릭터 외형 (있으면 카트 · 그린 차 자리에 앉힘, game/character.js Avatar). */
+  driverLook?: unknown;
+  /** create() 가 driverLook 으로 만든 앉은 캐릭터 (밖에서 넘기지 않음). */
+  driverAvatar?: THREE.Object3D | null;
+  /** 내가 그린 차 몸통 (있으면 틀 대신 이 모양으로, 부를 때마다 새 복제). */
+  drawnBody?: (() => THREE.Object3D) | null;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
   laps?: number;
@@ -107,7 +116,8 @@ export interface RaceResult {
 }
 
 /** Input used while cars wait on the grid. */
-const HOLD: VehicleInput = { throttle: 0, brake: 1, steer: 0, handbrake: 1 };
+/** 출발 전 · 멈춤: 사이드 브레이크만. 브레이크 페달은 멈춘 차에선 후진이 되어(VehicleController) 출발선에서 뒤로 굴러갔다. */
+const HOLD: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
 const FLIP_RESET_DELAY = 2.5;
 const OUT_OF_BOUNDS_DELAY = 0.5;
 const PLAYER_DOT = 0xffd23f;
@@ -199,6 +209,7 @@ export class RacingSession {
 
     const root = (this.root = document.createElement('div'));
     root.className = 'racing-root';
+    if (opts.tier) root.dataset.class = opts.tier; // 클래스별 HUD (racing.css data-class)
     container.append(root);
 
     // --- renderer -----------------------------------------------------
@@ -230,7 +241,9 @@ export class RacingSession {
     const total = opponents + 1;
     const playerSlot = grid ? grid.findIndex((g) => g.driver === 'me') : Math.floor(total / 2);
     const playerPose = opponents > 0 ? track.gridPose(playerSlot) : track.getSpawnPose();
-    this.player = new Vehicle(physics, car.physics, car.createVisual(undefined, 0), playerPose, car.gearbox);
+    const myVisual = car.createVisual(undefined, 0, !!opts.driverAvatar);
+    if (opts.driverAvatar) seatDriver(myVisual, opts.driverAvatar);
+    this.player = new Vehicle(physics, car.physics, myVisual, playerPose, car.gearbox);
     this.scene.add(this.player.object3D);
     this.vehicles.push(this.player);
     const tierDef = (this.tier = opts.tier ? findTier(opts.tier) : tierForBody(car.spec.body));
@@ -263,6 +276,7 @@ export class RacingSession {
           pace: 0.97 - (slot / total) * 0.07 + (rand - 0.5) * 0.04,
           lane: (rand - 0.5) * 2.4,
           aggression: rand,
+          seed: slot + 1,
         });
         const name = g ? g.name : def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model;
         racers.push(racer(name, v, ai, false, colorOf(def)));
@@ -320,7 +334,11 @@ export class RacingSession {
       (label) => this.hud.toast(`그래픽 자동 조절: ${label}`),
     );
 
-    const credits = [layout.attribution, f1ModelReady() && this.vehicles.some((v) => v.visual instanceof GltfF1Visual) ? F1_MODEL_CREDIT : ''];
+    const credits = [
+      layout.attribution,
+      f1ModelReady() && this.vehicles.some((v) => v.visual instanceof GltfF1Visual) ? F1_MODEL_CREDIT : '',
+      gtModelCredit(this.vehicles.flatMap((v) => (v.visual instanceof GltfGtVisual ? [v.visual.glb] : []))),
+    ];
     this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
     this.minimap = new Minimap(track.getCenterline(), root);
     if (opts.items && this.race && !opts.net) {
@@ -362,11 +380,15 @@ export class RacingSession {
   /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
-    const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery);
+    const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
+    // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
+    if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
       car.cls === 'formula' ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
+      // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
+      car.spec.glb ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
     const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery });
     const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());
@@ -744,3 +766,30 @@ function racer(name: string, vehicle: Vehicle, ai: AIDriver | null, isPlayer: bo
 function colorOf(def: CarDefinition): number {
   return liveryFor(def.id, def.spec.color, def.spec.accent ?? 0xffffff).primary;
 }
+
+/** 섬 캐릭터를 앉은 자세로 (다리 · 팔 앞으로 = 핸들 잡기). 캐릭터는 +Z 를 보고, 차는 -Z 가 앞. */
+export async function seatedAvatar(look: unknown, height: number): Promise<THREE.Object3D | null> {
+  try {
+    const { Avatar } = await import('../../game/character.js');
+    const a = new Avatar(look, { height }) as { root: THREE.Object3D; joints: Record<string, THREE.Object3D> };
+    const J = a.joints;
+    for (const leg of [J.legL, J.legR]) if (leg) leg.rotation.x = -Math.PI / 2;
+    for (const arm of [J.armL, J.armR]) if (arm) arm.rotation.x = -1.15;
+    a.root.rotation.y = Math.PI;
+    a.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = true;
+    });
+    // 앉은 자세의 맨 아래(엉덩이 · 다리)가 자리 높이에 오게
+    const seat = new THREE.Group();
+    seat.add(a.root);
+    seat.userData.head = J.head; // 그린 몸통(headOnly)이면 seatDriver 가 이 머리만 남김
+    a.root.updateMatrixWorld(true);
+    a.root.position.y = -new THREE.Box3().setFromObject(a.root).min.y;
+    return seat;
+  } catch (e) {
+    console.warn('driver avatar failed', e);
+    return null;
+  }
+}
+
+export { seatDriver };

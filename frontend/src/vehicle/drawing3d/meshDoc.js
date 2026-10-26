@@ -4,7 +4,10 @@
 //  - 지도는 RLE: labels = [값, 개수, …], mask = [0 개수, 1 개수, 0 개수, …] (서버 DrawnVehicleRules 와 같은 모양 · 한도)
 //  - 불러오기 실패 복구: 문서가 깨졌으면 원본 그림에서 다시 만들고, 그것도 안 되면 기본 3D 실루엣 (오류로 멈추지 않음)
 // ============================================================
-import { applyLook, assemble, fallbackModel, generateVehicle, GENERATOR_VERSION } from './generate.js';
+import { applyLook, assemble, fallbackModel, generateVehicle, GENERATOR_VERSION, INFLATE_VERSION, VIEWS } from './generate.js';
+import { PUFFS } from './inflate.js';
+import { THICKNESS, thicknessOf } from './thickness.js';
+import { CAR_BODIES } from './carBody.js';
 import { validateLook } from './look.js';
 import { MAX_REGIONS } from './paintTexture.js';
 
@@ -46,68 +49,119 @@ export function decodeMask(runs, cells) {
   return out;
 }
 
-/** model → 저장 문서 */
+const encodeParts = (parts) => parts.map(({ polygon }) => ({ polygon: polygon.map(([u, v]) => [r4(u), r4(v)]) }));
+const encodePaint = (p) => ({
+  width: p.width, height: p.height, edge: p.edge ?? 0,
+  regions: p.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
+  labels: encodeLabels(p.labels),
+  mask: encodeMask(p.mask ?? new Uint8Array(p.width * p.height).fill(1)),
+});
+function decodePaint(d) {
+  const { width: w, height: h } = d, cells = w * h;
+  const paint = { width: w, height: h, edge: d.edge ?? 0, regions: d.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })), labels: decodeLabels(d.labels, cells), mask: decodeMask(d.mask, cells) };
+  for (const v of paint.labels) if (v < 0 || v >= paint.regions.length) throw new Error('labels-range');
+  return paint;
+}
+
+/** model → 저장 문서. 부풀린 몸(2판)은 version 2 + 어느 쪽 그림 · 통통함 · 두께 배율 · 바퀴, 앞 + 옆이면 옆 그림(side)도 */
 export function toMeshDoc(model) {
-  const p = model.paint;
+  const v2 = model.kind === 'inflate' ? { view: model.view, kind: 'inflate', puff: model.puff ?? 'normal', chassisClass: null, ...shapeOf(model) }
+    : model.kind === 'chassis' ? { view: model.view, kind: 'chassis', puff: null, chassisClass: model.chassisClass } : null;
   return {
-    version: GENERATOR_VERSION,
+    version: v2 ? INFLATE_VERSION : GENERATOR_VERSION,
+    ...v2,
     aspect: r4(model.aspect),
     source: model.fallback ? 'fallback' : 'silhouette',
     reason: model.reason ?? null,
-    parts: model.parts.map(({ polygon }) => ({ polygon: polygon.map(([u, v]) => [r4(u), r4(v)]) })),
-    paint: {
-      width: p.width, height: p.height, edge: p.edge ?? 0,
-      regions: p.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
-      labels: encodeLabels(p.labels),
-      mask: encodeMask(p.mask ?? new Uint8Array(p.width * p.height).fill(1)),
-    },
+    parts: encodeParts(model.parts),
+    paint: encodePaint(model.paint),
+    ...(model.view === 'both' && model.side ? { side: { aspect: r4(model.side.aspect), parts: encodeParts(model.side.parts), paint: encodePaint(model.side.paint) } } : {}),
   };
 }
 
+/** 꾸미기 모양 탭 값 { thickness, wheels } — 저장된 탈것 고치기에 같이 보냄 (서버 DrawnVehicleRules.withShape) */
+export const shapeOf = (model) => ({ thickness: thicknessOf(model.thickness), wheels: model.wheels === true });
+
 /** 저장 문서 검사 (서버와 같은 한도). 오류 목록 */
 export function checkMeshDoc(d) {
-  const e = [];
   if (!d || typeof d !== 'object') return ['mesh'];
-  if (d.version !== GENERATOR_VERSION) e.push('version');
+  const e = checkShape(d, '');
+  if (d.version === INFLATE_VERSION && d.view === 'both') {
+    if (!d.side || typeof d.side !== 'object') e.push('side');
+    else e.push(...checkShape(d.side, 'side.'));
+  } else if (d.side !== undefined) e.push('side');
+  return e;
+}
+
+// 윤곽 · 칠 재료 한 벌 (본문 · 옆 그림 같은 규칙)
+function checkShape(d, at) {
+  const e = [];
+  if (at) {
+    if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push(`${at}aspect`);
+    checkPartsPaint(d, at, e);
+    return e;
+  }
+  if (d.version !== GENERATOR_VERSION && d.version !== INFLATE_VERSION) e.push('version');
+  if (d.version === INFLATE_VERSION) {
+    if (!VIEWS.includes(d.view)) e.push('view');
+    if (d.kind === 'inflate') {
+      if (!PUFFS.includes(d.puff)) e.push('puff');
+      // 두께 · 바퀴: 없으면 예전 저장본 (1 · 숨김)
+      if (d.thickness != null && !(typeof d.thickness === 'number' && d.thickness >= THICKNESS.min && d.thickness <= THICKNESS.max)) e.push('thickness');
+      if (d.wheels != null && typeof d.wheels !== 'boolean') e.push('wheels');
+    } else if (d.kind === 'chassis') {
+      if (!CAR_BODIES.includes(d.chassisClass)) e.push('chassisClass');
+      if (d.thickness != null) e.push('thickness');
+      if (d.wheels != null) e.push('wheels');
+    }
+    else e.push('kind');
+  }
   if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push('aspect');
-  if (!Array.isArray(d.parts) || !d.parts.length || d.parts.length > MAX_PARTS) e.push('parts');
+  checkPartsPaint(d, '', e);
+  return e;
+}
+
+function checkPartsPaint(d, at, e) {
+  if (!Array.isArray(d.parts) || !d.parts.length || d.parts.length > MAX_PARTS) e.push(`${at}parts`);
   else d.parts.forEach((pt, i) => {
     const poly = pt?.polygon;
-    if (!Array.isArray(poly) || poly.length < 3 || poly.length > MAX_POINTS || !poly.every((q) => Array.isArray(q) && q.length === 2 && q.every((x) => x >= 0 && x <= 1))) e.push(`parts.${i}`);
+    if (!Array.isArray(poly) || poly.length < 3 || poly.length > MAX_POINTS || !poly.every((q) => Array.isArray(q) && q.length === 2 && q.every((x) => x >= 0 && x <= 1))) e.push(`${at}parts.${i}`);
   });
   const p = d.paint;
-  if (!p || !(Number.isInteger(p.width) && p.width >= 2 && p.width <= MAX_SIDE && Number.isInteger(p.height) && p.height >= 2 && p.height <= MAX_SIDE)) e.push('paint.size');
-  else if (!Array.isArray(p.regions) || !p.regions.length || p.regions.length > MAX_REGIONS || !p.regions.every((r, i) => r.id === i && HEX.test(r.color) && HEX.test(r.soft))) e.push('paint.regions');
-  return e;
+  if (!p || !(Number.isInteger(p.width) && p.width >= 2 && p.width <= MAX_SIDE && Number.isInteger(p.height) && p.height >= 2 && p.height <= MAX_SIDE)) e.push(`${at}paint.size`);
+  else if (!Array.isArray(p.regions) || !p.regions.length || p.regions.length > MAX_REGIONS || !p.regions.every((r, i) => r.id === i && HEX.test(r.color) && HEX.test(r.soft))) e.push(`${at}paint.regions`);
 }
 
 /** 저장 문서 → model (메시 · 텍스처). 문서가 깨졌으면 throw */
 export function fromMeshDoc(d) {
   const errs = checkMeshDoc(d);
   if (errs.length) throw Object.assign(new Error('mesh-invalid'), { errors: errs });
-  const { width: w, height: h } = d.paint, cells = w * h;
-  const paint = {
-    width: w, height: h, edge: d.paint.edge ?? 0,
-    regions: d.paint.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
-    labels: decodeLabels(d.paint.labels, cells),
-    mask: decodeMask(d.paint.mask, cells),
-  };
-  for (const v of paint.labels) if (v < 0 || v >= paint.regions.length) throw new Error('labels-range');
-  return assemble({ parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null });
+  const paint = decodePaint(d.paint);
+  const side = d.side ? { aspect: d.side.aspect, parts: d.side.parts, paint: decodePaint(d.side.paint) } : null;
+  return assemble({ side, parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d) });
+}
+
+/** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출 그대로. 원본 그림으로 다시 만들 때는 생성기가 언제나 부풀림) */
+function buildOptions(d) {
+  if (d?.version !== INFLATE_VERSION) return { kind: 'extrude', view: 'side' };
+  return d.kind === 'chassis' ? { kind: 'chassis', category: 'car', view: d.view, chassisClass: d.chassisClass }
+    : { kind: 'inflate', view: d.view, puff: d.puff, thickness: thicknessOf(d.thickness), wheels: d.wheels === true };
 }
 
 /**
  * 저장된 탈것 → model. 실패 복구 사다리: 문서 → 원본 그림으로 다시 만들기 → 기본 3D 실루엣.
  * loadSource: () => Promise<ImageData 모양> (원본 그림 서명 URL 에서) · stock: 스티커 이미지. recovered 로 어떤 길을 탔는지 알림
  */
-export async function modelFromSaved(saved, { loadSource = null, stock = undefined } = {}) {
+export async function modelFromSaved(saved, { loadSource = null, loadSide = null, stock = undefined } = {}) {
   let model, recovered = null;
   try { model = fromMeshDoc(saved.mesh); }
   catch {
     recovered = 'regenerated';
     try {
       const image = loadSource ? await loadSource() : null;
-      model = image ? await generateVehicle(image) : null;
+      // 앞 + 옆이면 보관한 옆모습 원본도 (없거나 못 읽으면 앞모습 한 장으로)
+      const sideImage = loadSide ? await loadSide().catch(() => null) : null;
+      model = image ? await generateVehicle(image, { ...buildOptions(saved.mesh), sideImage }) : null;
     } catch { model = null; }
     if (!model || model.cancelled) { model = fallbackModel('mesh-error'); recovered = 'fallback'; }
   }
