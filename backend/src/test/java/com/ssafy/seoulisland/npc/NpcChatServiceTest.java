@@ -87,9 +87,14 @@ class NpcChatServiceTest {
         /** 섬 저녁 7시 (서울 2026-10-22 목요일 낮 12시 13분쯤) — 김싸피 불빛 구경 칸: 확률 거절 조건이 없는 칸 */
         Instant now = island(19 * 60);
         boolean broken = false;
+        /** 기억 읽기가 실패 (DB 꺼짐, 3단계) */
+        boolean brokenLoad = false;
 
         @Override
         public Memory load(UUID playerId, String npcCode) {
+            if (brokenLoad) {
+                throw new IllegalStateException("DB 꺼짐");
+            }
             return rows.getOrDefault(playerId + npcCode, Memory.NONE);
         }
 
