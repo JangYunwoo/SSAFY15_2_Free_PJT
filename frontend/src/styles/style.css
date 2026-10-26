@@ -210,11 +210,19 @@
 .cab-row.sel { outline: 3px solid #f2b05a; }
 .cab-row:disabled { opacity: .5; cursor: default; }
 .cab-empty { font-size: 13px; margin: 12px 0; }
-/* 택시 이동 화면 (지하철 화면을 노란 택시로) */
-#travel.cab .travel-tunnel { background: repeating-linear-gradient(90deg, #4a4f58 0 40px, #ffffff 40px 60px, #4a4f58 60px 100px) 0 50% / 100px 4px no-repeat, #4a4f58; animation: road .3s linear infinite; }
-#travel.cab .travel-train i:not(:first-child) { display: none; }
-#travel.cab .travel-train i { width: 96px; height: 40px; background: #ffd23f; box-shadow: inset 0 -10px 0 #3a3f4a, inset 0 8px 0 #9fd6f2; }
-@keyframes road { to { background-position: -100px 50%, 0 0; } }
+/* 택시 이동 화면: 노란 택시(Overlays.jsx CabRoad)가 달림 · 뒤 건물 · 도로 줄이 왼쪽으로 흐름 */
+.cab-road { width: min(640px, 90vw); height: 168px; position: relative; overflow: hidden; border-radius: 14px; background: linear-gradient(#ffb36b 0, #ffd9a0 55%, #ffe8c2 100%); }
+.cab-city { position: absolute; left: 0; bottom: 52px; height: 74px; display: flex; animation: cab-city 6s linear infinite; }
+.cab-city svg { flex: none; }
+@keyframes cab-city { to { transform: translateX(-320px); } }
+.cab-lane { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: #4a4f58; border-top: 4px solid #3a3f48; }
+.cab-lane::after { content: ''; position: absolute; left: 0; right: -100px; top: 24px; height: 4px; background: repeating-linear-gradient(90deg, #fff 0 40px, transparent 40px 100px); animation: cab-lane .35s linear infinite; }
+@keyframes cab-lane { to { transform: translateX(-100px); } }
+.cab-car { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); animation: cab-bump .3s ease-in-out infinite; overflow: visible; }
+@keyframes cab-bump { 50% { transform: translateX(-50%) translateY(-2px); } }
+.cab-wheel { animation: cab-wheel .35s linear infinite; }
+@keyframes cab-wheel { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cab-city, .cab-lane::after, .cab-car, .cab-wheel { animation: none; } }
 
 /* ---------- 홍대 인형뽑기 ---------- */
 .claw-timer { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); font-size: 30px; font-weight: var(--weight); color: #fff; text-shadow: 3px 3px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
