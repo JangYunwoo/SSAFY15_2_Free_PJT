@@ -6,7 +6,7 @@
 #
 # 둘 다 EC2 에서 돈다. 서버가 버벅이지 않게 CPU 를 나눠 쓴다:
 #   - 0번 코어: 서비스 중인 백엔드·DB 만
-#   - 테스트 runner(tag: ec2-test, docker executor): 2·3번 코어, 가장 낮은 우선순위, 메모리 4GB
+#   - 테스트 runner(tag: ec2-test, docker executor): 1~3번 코어, 가장 낮은 우선순위, 메모리 4GB
 #     (설정은 EC2 /etc/gitlab-runner/config.toml)
 #   - 배포 빌드: 1~3번 코어, 서비스보다 낮고 테스트보다 높은 우선순위 (/usr/local/bin/seoulisland-deploy.sh)
 #

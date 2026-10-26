@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
+import com.ssafy.seoulisland.player.PlayerRepository;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -34,17 +35,20 @@ class ShopApiTest {
     @Autowired
     JsonMapper mapper;
 
+    @Autowired
+    PlayerRepository players;
+
     ResultActions postJson(String url, String body) throws Exception {
         return mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    /** 주민 등록 + 미니게임으로 벨 벌기 */
+    /** 주민 등록 + 벨 넣기 (미니게임 기록은 이제 서버가 점수로 벨을 정한다 — S9) */
     long rich(String name, int coins) throws Exception {
         String body = postJson("/api/players", "{\"nickname\":\"" + name + "\",\"look\":{\"type\":\"human\",\"top\":\"jacket_brown\",\"hair\":\"#6b4226\",\"hairStyle\":\"short\"}}")
                 .andReturn().getResponse().getContentAsString();
         long id = mapper.readTree(body).get("id").asLong();
         if (coins > 0) {
-            postJson("/api/players/" + id + "/records", "{\"gameId\":\"fruit\",\"score\":1,\"coins\":" + coins + "}").andExpect(status().isOk());
+            players.findById(id).orElseThrow().earn(coins);
         }
         return id;
     }
