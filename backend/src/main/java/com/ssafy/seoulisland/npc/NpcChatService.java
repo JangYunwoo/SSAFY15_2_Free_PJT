@@ -228,6 +228,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcHolds holds = new NpcHolds();
     /** 동행 세션 (설계 10-4): owner + 일행 화면에만 분신 · 알림 · 주민마다 동시 {@value NpcCompanions#CAP}개 */
     private final NpcCompanions companions = new NpcCompanions();
+    /** 동행 중인 주민의 마지막 자세 (owner 화면이 보낸 npc.pose, 실시간 동기화 S6): code → 자세. 세션이 끝나면 지움 */
+    private final Map<String, Pose> poses = new ConcurrentHashMap<>();
     /** "{npc}:{playerId}" → 최근 쓴 노트 변형 id (오래된 것부터, {@value #RECENT}개까지). 서버 메모리에만 둔다 */
     private final Map<String, Deque<String>> recent = new ConcurrentHashMap<>();
     /** "{npc}:{playerId}" → 최근 LLM 대사 문장 (공백 뺀 꼴, {@value #RECENT_SAID}개까지). 같은 말 되풀이 막기 (반복 감소). 서버 메모리에만 */
@@ -465,6 +467,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         state.talked(npcCode, me.playerId());
         hold(me, npcCode, now); // 말이 이어지면 멈춤을 늘린다 (설계 5-5)
         ask(me, npcCode, message); // 내가 한 말도 근처에 말풍선으로 (대답보다 먼저, realtime-sync S5)
+        NpcCompanions.Session away = companions.walking(npcCode, clock.instant());
+        if (away != null && !away.has(me.playerId())) {
+            // 다른 사람과 같이 가는 중 (S6): 멈추지 않고 걸으며 고정 대사 한 줄 (LLM · 친밀도 없음)
+            return say(me, npcCode, player, new Said(withLine(stage.nameOf(away.owner())), "happy", ""), NpcIntent.of(""));
+        }
         state.event(npcCode, me.playerId(), intent.intent()); // 칭찬 · 고마워 · 놀림만 기분을 민다
         // 친밀도 (설계 9장): 대화 +2 (섬 하루 1번) · 칭찬 +1 · 무례 −3 — 두 모드 똑같이 (GPU 상태가 관계를 바꾸지 않게)
         List<String> kinds = new ArrayList<>(List.of(NpcBondStore.TALK));
@@ -983,8 +990,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     private HoldReply hold(PlayerPrincipal me, String npcCode, NpcState.Snapshot st) {
         Instant now = clock.instant();
-        if (companions.joined(npcCode, me.playerId(), now) != null) {
-            return new HoldReply(false, 0); // owner · 일행 화면의 주민은 분신이라 같이 걷는 중 (5-5)
+        if (companions.walking(npcCode, now) != null || companions.joined(npcCode, me.playerId(), now) != null) {
+            return new HoldReply(false, 0); // 같이 다니는 중인 주민은 누가 말을 걸어도 멈추지 않는다 (5-5 · S6: 모든 화면에서 owner 와 같이 걷는 중)
         }
         NpcHolds.Result r = holds.hold(npcCode, me.playerId(), now, NpcHolds.scale(NpcPeople.of(npcCode), st.doing()));
         if (r.changed()) {
@@ -1031,6 +1038,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         out.put("day", d);
         out.put("now", now.toEpochMilli());
         out.put("holds", holds());
+        out.put("companions", companionsWire());
         out.put("linesVersion", NpcLines.VERSION);
         out.put("days", days);
         out.put("spots", NpcPeople.SPOTS); // 데이터 생활 지점 (8단계: 주민을 늘려도 화면 코드를 안 고침)
@@ -1113,11 +1121,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /**
      * 플레이어가 한 말을 섬에 말풍선으로 알린다 (실시간 동기화 S5): 일반 채팅과 같은 검열 · 신고 기록은 섬({@link NpcStage#ask})이 한다.
-     * 동행 중이면 대답처럼 일행에게만. 막힌 말은 보내지 않을 뿐 대화는 그대로 이어진다 (대화창은 말한 사람 것)
+     * 동행 중에도 섬 모두에게 (S6: 동행 주민이 모든 화면에 같은 자리로 보임). 막힌 말은 보내지 않을 뿐 대화는 그대로 이어진다 (대화창은 말한 사람 것)
      */
     private void ask(PlayerPrincipal me, String npcCode, String message) {
-        NpcCompanions.Session together = companions.joined(npcCode, me.playerId(), clock.instant());
-        stage.ask(me.playerId(), npcCode, message, together != null ? together.audience() : null);
+        stage.ask(me.playerId(), npcCode, message, null);
     }
 
     /**
@@ -1132,12 +1139,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         msg.put("from", stage.residentIdOf(me.playerId()));
         msg.put("say", said.speech());
         msg.put("emo", said.emotion());
-        NpcCompanions.Session together = companions.joined(npcCode, me.playerId(), clock.instant());
-        if (together != null) {
-            together.audience().forEach(p -> stage.tell(p, msg)); // 동행 중 말풍선은 분신이 보이는 owner + 일행에게만 (설계 10-4)
-        } else {
-            stage.announce(msg);
-        }
+        stage.announce(msg); // 동행 중에도 모두에게 (S6: 말풍선은 모든 화면에서 같은 자리의 주민 위에)
         // 주민이 먼저 부탁 · 같이 가기를 제안했으면 고르기 두 버튼 (1025 #8, 쉬는 모드 대답은 rest() 가 버튼을 비운다)
         return new ChatReply(npcCode, said.speech(), said.emotion(), intent.intent(), intent.place(), NpcIntent.offer(intent, said.speech()),
                 intent.bye(), null);
@@ -1189,8 +1191,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 refuse = "refuse.nowhere";
             } else if (with != null) {
                 refuse = "refuse.together"; // 이미 같이 다니는 중 (놀이 중) → 먼저 헤어져야
-            } else if (companions.count(npcCode, now) >= NpcCompanions.CAP) {
-                refuse = "refuse.busy"; // 동시 동행 상한 (설계 10-4)
+            } else if (companions.count(npcCode, now) >= NpcCompanions.CAP
+                    || (action != NpcAction.PLAY && companions.walking(npcCode, now) != null)) {
+                refuse = "refuse.busy"; // 동시 동행 상한 (설계 10-4) · 섬을 걷는 동행은 한 사람만 (S6: 모두가 같은 주민을 봄)
             } else if ((rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place,
                     firstTogether(me.playerId(), npcCode) || streak(me.playerId(), npcCode, now))).isPresent()) {
                 // 첫 같이 하기 · 확률 거절 두 번 뒤엔 확률 거절을 건너뜀 (잠 · 물가 같은 사실 조건은 그대로, 설계 14-2 9단계)
@@ -1273,9 +1276,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             n = 0; // 놀이: 섬에서는 안 걷는다 — 화면이 대답(action=play)을 보고 놀이로 들어간다
             playEvents.remove(opened.seq());
         } else if (opened != null) {
-            // 동행 알림은 owner + 일행에게만 (D10 · 설계 10-4). 같은 사람의 다른 창(탭)도 같이 움직인다
-            Map<String, Object> msg = companionMsg(opened, false);
-            opened.audience().forEach(p -> stage.tell(p, msg));
+            // 동행 알림은 섬 모두에게 (S6): owner 화면(from)이 주민을 몰고, 다른 화면은 owner 가 보내는 자세를 그린다
+            stage.announce(companionMsg(opened, false));
         } else {
             n = seq.incrementAndGet();
             Map<String, Object> msg = new LinkedHashMap<>();
@@ -1679,8 +1681,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         Instant now = clock.instant();
         for (NpcPromises.Promise p : promises.due(now)) {
             String resident = stage.residentIdOf(p.player());
-            if (resident == null || llm.capacity() <= 0 || companions.joined(p.npc(), p.player(), now) != null) {
-                continue; // 섬에 없음 · GPU 쉼 · 이미 같이 다님 → 기다림
+            if (resident == null || llm.capacity() <= 0 || companions.joined(p.npc(), p.player(), now) != null
+                    || companions.walking(p.npc(), now) != null) {
+                continue; // 섬에 없음 · GPU 쉼 · 이미 같이 다님 · 다른 사람과 같이 가는 중 → 기다림
             }
             NpcState.Snapshot st = state.now(p.npc()).with("bond", bond(p.player(), p.npc(), List.of(), 0));
             if (state.fixed(st, p.action()).isPresent()) {
@@ -1701,14 +1704,15 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             msg.put("promise", true);
             msg.put("say", line.speech());
             msg.put("emo", line.emotion());
-            stage.tell(p.player(), msg); // owner 화면에만 (D10)
+            stage.announce(msg); // 모두에게 (S6) — 약속 알림(토스트)은 owner 화면(from)만 띄운다
             scene.record(p.npc(), p.action().walk, p.place(), now, p.player());
         }
     }
 
     /**
-     * 동행 행동 알림 {@code { t:"npc", code, seq, act, place, follow, from, companion:"start", join }} — 화면은 이걸 받으면 공용 주민 대신 분신을 그린다.
-     * join: 세션 중간에 들어온 일행 (같은 차에 탐) → 분신이 owner 옆에서 나타남
+     * 동행 행동 알림 {@code { t:"npc", code, seq, act, place, follow, from, companion:"start", join }} (섬 모두에게, S6).
+     * from(owner 주민 id) 화면은 이 행동대로 주민을 걸리고 {@code npc.pose} 를 보내고, 다른 화면은 주민을 그 자세로 그린다 (원격 주민).
+     * join: owner 옆에서 나타남 (약속 시각)
      */
     private Map<String, Object> companionMsg(NpcCompanions.Session s, boolean join) {
         Map<String, Object> msg = new LinkedHashMap<>();
@@ -1764,9 +1768,14 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         Said leave = line(s.owner(), s.npc(), "button.leave", s.place(), "", "", state.now(s.npc()));
         msg.put("say", leave.speech());
         msg.put("emo", leave.emotion());
-        for (UUID p : s.audience()) {
-            stage.tell(p, msg);
+        // 마지막 자세 · 서버 시각 (S6): 모든 화면이 같은 자리에서 같은 시각에 계획표 자리로 따라잡기 시작
+        Pose last = poses.remove(s.npc());
+        if (last != null && last.owner().equals(s.owner())) {
+            msg.put("x", last.x());
+            msg.put("z", last.z());
         }
+        msg.put("at", clock.millis());
+        stage.announce(msg);
         scene.record(s.npc(), NpcAction.GO_BACK.walk, "", clock.instant(), s.owner());
         return n;
     }
@@ -1867,19 +1876,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
     }
 
-    /** 일행 한 사람이 [그래, 가 봐]: 그 사람만 빼고 그 사람 화면의 분신만 돌아간다 */
+    /** 일행 한 사람이 [그래, 가 봐]: 그 사람만 일행에서 뺀다 (알림 없음 — 주민은 owner 와 계속 감) */
     private long leaveParty(NpcCompanions.Session s, UUID player) {
-        companions.drop(player);
-        long n = seq.incrementAndGet();
-        Map<String, Object> msg = new LinkedHashMap<>();
-        msg.put("t", "npc");
-        msg.put("code", s.npc());
-        msg.put("seq", n);
-        msg.put("act", NpcAction.GO_BACK.walk);
-        msg.put("companion", "end");
-        msg.put("why", BACK);
-        stage.tell(player, msg);
-        return n;
+        companions.drop(player); // 주민은 모든 화면에서 owner 와 계속 같이 감 (S6) — 일행에서만 빠진다 (같이 다녀온 친밀도 없음)
+        return 0;
     }
 
     /** 이 사람과 같이 다니는 세션 (테스트 · 관리용, 없으면 null) */
@@ -1887,7 +1887,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         return companions.joined(npcCode, player, clock.instant());
     }
 
-    /** owner 가 섬을 나감 → 그 사람의 세션을 모두 닫고 (분신이 일행 화면에서 돌아감), 일행이었으면 빠진다 (설계 10-4) */
+    /** owner 가 섬을 나감 → 그 사람의 세션을 모두 닫고 (모든 화면에서 주민이 마지막 자세부터 돌아감), 일행이었으면 빠진다 (설계 10-4) */
     @Override
     public void memberLeft(UUID playerId) {
         for (NpcCompanions.Session s : companions.ownedBy(playerId)) {
@@ -1896,9 +1896,99 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         companions.drop(playerId);
     }
 
+    /** 동행 주민의 마지막 자세 (owner 화면이 보낸 것). ts 보낸 쪽 performance.now() u16 (없으면 null) · on 타고 있는 차 운전자 주민 id · relayAt 마지막으로 나눠 준 서버 ms */
+    record Pose(UUID owner, Integer ts, double x, double z, double yaw, String a, String on, long relayAt) {
+    }
+
+    /** 동행 자세를 나눠 주는 최소 간격 (10Hz) — 화면은 0.1초마다 보내므로 프레임 경계 어긋남만큼 여유 */
+    static final long POSE_EVERY_MS = 80;
+
+    /** 섬 소켓 메시지: 동행 주민 자세 {@code { t:"npc.pose", code, ts, x, z, yaw, a, on }} (회원만, Island 가 넘김) */
+    @Override
+    public void memberMessage(UUID playerId, double x, double z, String type, JsonNode m) {
+        if ("npc.pose".equals(type)) {
+            pose(playerId, m);
+        }
+    }
+
     /**
-     * 일행 다시 찾기 (2초마다): 세션 중에 owner 차에 탔거나 같은 놀이 방에 들어온 회원을 일행에 넣고 분신을 보여 준다
-     * (끝 기준: B 가 A 차에 타면 B 도 분신을 봄). 걸어서 옆에 온 사람은 넣지 않는다 (지나가던 사람까지 끌려가지 않게)
+     * 동행 주민 자세 (실시간 동기화 S6 puppet): 그 주민의 섬을 걷는 세션 owner 가 보낸 것만 받는다. 마지막 자세를 두고(끝 알림 · 늦게 들어온 화면)
+     * {@value #POSE_EVERY_MS}ms 에 한 번까지 섬 모두에게 {@code { t:"npc", code, pose:{ ts, x, z, yaw, a, on } }}. 받았으면 true
+     */
+    boolean pose(UUID player, JsonNode m) {
+        String code = m.path("code").asString("");
+        NpcCompanions.Session s = companions.walking(code, clock.instant());
+        double x = m.path("x").asDouble(Double.NaN), z = m.path("z").asDouble(Double.NaN), yaw = m.path("yaw").asDouble(0);
+        if (s == null || !s.owner().equals(player) || !Double.isFinite(x) || !Double.isFinite(z) || Math.abs(x) > 1e5 || Math.abs(z) > 1e5
+                || !Double.isFinite(yaw)) {
+            return false;
+        }
+        JsonNode t = m.path("ts");
+        Integer ts = t.isIntegralNumber() && t.asInt() >= 0 && t.asInt() < 65536 ? t.asInt() : null;
+        String a = m.path("a").isString() ? cut(m.path("a").asString(), 16) : null;
+        String on = m.path("on").isString() ? cut(m.path("on").asString(), 40) : null;
+        long now = clock.millis();
+        Pose last = poses.get(code);
+        boolean relay = last == null || !last.owner().equals(player) || now - last.relayAt() >= POSE_EVERY_MS;
+        double rx = Math.round(x * 100) / 100.0, rz = Math.round(z * 100) / 100.0, ry = Math.round(yaw * 1000) / 1000.0;
+        poses.put(code, new Pose(player, ts, rx, rz, ry, a, on, relay ? now : last.relayAt()));
+        if (relay) {
+            Map<String, Object> p = new LinkedHashMap<>();
+            p.put("ts", ts);
+            p.put("x", rx);
+            p.put("z", rz);
+            p.put("yaw", ry);
+            p.put("a", a);
+            p.put("on", on);
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "npc");
+            msg.put("code", code);
+            msg.put("pose", p);
+            stage.announce(msg);
+        }
+        return true;
+    }
+
+    private static String cut(String v, int max) {
+        return v.length() > max ? v.substring(0, max) : v;
+    }
+
+    /** 늦게 들어온 화면용 (계획표와 같이): 섬을 걷는 동행 code → { from, act, place, follow, x?, z?, on? } */
+    Map<String, Object> companionsWire() {
+        Instant now = clock.instant();
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (NpcCompanions.Session s : companions.live(now)) {
+            if (s.action() == NpcAction.PLAY || out.containsKey(s.npc())) {
+                continue;
+            }
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("from", s.from());
+            c.put("act", s.action().walk);
+            c.put("place", s.place());
+            c.put("follow", s.follow());
+            Pose p = poses.get(s.npc());
+            if (p != null && p.owner().equals(s.owner())) {
+                c.put("x", p.x());
+                c.put("z", p.z());
+                c.put("yaw", p.yaw());
+                c.put("on", p.on());
+            }
+            out.put(s.npc(), c);
+        }
+        return out;
+    }
+
+    /** 다른 사람과 같이 가는 중인 주민의 고정 대답 (S6) — "지금 철수랑 같이 가는 중이야" (받침이 있으면 "이랑") */
+    static String withLine(String owner) {
+        String who = owner == null || owner.isBlank() ? "다른 친구" : owner.strip();
+        char last = who.charAt(who.length() - 1);
+        String and = last >= '가' && last <= '힣' && (last - '가') % 28 != 0 ? "이랑" : "랑";
+        return "지금 " + who + and + " 같이 가는 중이야. 이따 또 얘기하자!";
+    }
+
+    /**
+     * 일행 다시 찾기 (2초마다): 세션 중에 owner 차에 탔거나 같은 놀이 방에 들어온 회원을 일행에 넣는다 (같이 다녀온 친밀도).
+     * 걸어서 옆에 온 사람은 넣지 않는다 (지나가던 사람까지 끌려가지 않게)
      */
     @Scheduled(fixedDelay = 2_000)
     void companionTick() {
@@ -1907,12 +1997,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             if (s.action() == NpcAction.PLAY) {
                 continue; // 놀이는 누른 사람 화면에서만 한 판
             }
-            Set<UUID> fresh = companions.add(s.npc(), s.owner(), stage.companionsOf(s.owner(), 0), now);
-            if (!fresh.isEmpty()) {
-                NpcCompanions.Session cur = companions.owned(s.npc(), s.owner());
-                Map<String, Object> msg = companionMsg(cur == null ? s : cur, true);
-                fresh.forEach(p -> stage.tell(p, msg));
-            }
+            companions.add(s.npc(), s.owner(), stage.companionsOf(s.owner(), 0), now); // 주민은 이미 모두에게 보임 (S6) — 일행은 친밀도만
         }
     }
 

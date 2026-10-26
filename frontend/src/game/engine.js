@@ -30,6 +30,7 @@ import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
+import { wrapTs } from './netWire.js';
 import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { CoopSites } from './coop.js';
@@ -151,6 +152,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 로컬 LLM NPC: 광화문광장 김싸피 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
   const npcWhereIs = (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null;
   const serverNow = () => Date.now() + (net.offset ?? 0); // 섬 시계와 같은 서버 시각 (연결 전엔 내 시계)
+  const npcDriving = new Set(); // 내가 owner 인 동행 주민 code (S6) — 이 화면이 걸리고 npc.pose 를 보냄
+  let npcPoseAt = 0;
+  const npcPoseSent = new Map(); // code → { key, at } (그대로인 자세는 1초에 한 번)
+  // 동행 주민 자세 보내기 (S6): 내 자세처럼 0.1초마다 · 보낸 시각 ts. 그대로면 1초에 한 번만 (끝 알림을 놓친 화면이 오래 기다리지 않게)
+  function pumpNpcPoses(now = performance.now()) {
+    if (!npcDriving.size || now - npcPoseAt < 92 || !net.online) return;
+    npcPoseAt = now;
+    for (const code of npcDriving) {
+      const npc = llmNpcs.get(code)?.npc;
+      if (!npc) continue;
+      const m = npc.walker.puppetPose(code, npc.av.root.rotation.y, wrapTs(now));
+      const key = `${m.x}:${m.z}:${m.yaw}:${m.a}:${m.on}`, last = npcPoseSent.get(code);
+      if (last?.key === key && now - last.at < 1000) continue;
+      npcPoseSent.set(code, { key, at: now });
+      net.send(m);
+    }
+  }
   // 하루 생활 (설계 5-4): 서버 계획표 → 지금 자리 (모든 화면이 같은 자리 · 같은 행동). 혼잣말 · 지나가며 인사는 이 화면에서만 (5-6)
   const npcMember = () => save.member && save.authenticated;
   const npcMutter = new NpcMutter({
@@ -162,6 +180,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalk(x, z), route: routeTo,
     speed: NPC_WALK_SPEED, now: serverNow, ready: () => !world.placing,
     onHolds: (holds) => { for (const [code, until] of Object.entries(holds)) llmNpcs.get(code)?.npc.walker.hold((until - serverNow()) / 1000); }, // 늦게 들어온 화면: 지금 대화로 멈춰 있는 주민
+    // 늦게 들어온 화면: 지금 누군가와 같이 다니는 주민 (S6) → 원격 주민으로, 마지막 자세에 세움 (내가 모는 중이면 그대로)
+    onCompanions: (cs) => {
+      for (const [code, c] of Object.entries(cs)) {
+        const w = llmNpcs.get(code)?.npc.walker;
+        if (!w || npcDriving.has(code) || c.from === net.me) continue;
+        w.startRemote();
+        if (Number.isFinite(c.x)) w.remotePose({ x: c.x, z: c.z, yaw: c.yaw, on: c.on ?? null });
+      }
+    },
     onLines: (v) => npcMutter.setVersion(v),
     onPeople: (people) => adoptResidents(people), // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민
   });
@@ -436,23 +463,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       emote: (id, e) => others.emote(id, e),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
-      //  걷기(act)는 버튼을 누른 사람 + 일행(같은 차 · 방 · 옆)에게만 옴 (D10 · 10-4) → 그 화면들에서만 주민이 분신으로 같이 걷고, 다른 화면의 주민은 하던 일
+      //  동행(같이 가기 · 따라가기 · 차, 10-4)도 섬 모두에게 (실시간 동기화 S6): from(owner) 화면만 주민을 걸리고 npc.pose 를 보내고,
+      //  다른 화면(일행 포함)은 그 자세로 그림 (원격 주민) → 모든 화면에서 같은 자리. 손 흔들기 · 돌아가기는 누른 사람에게만
       npc: (m) => {
         // 플레이어가 주민에게 한 말 (S5, 서버가 일반 채팅과 같은 검열을 거침) → 말한 주민 머리 위 말풍선. 말한 본인은 대화창으로 봄
         if (m.ask) { if (m.from && m.from !== net.me) { others.chat(m.from, m.ask); sfx.talk(); } return; }
         const n = llmNpcs.get(m.code);
         if (!n) return;
-        // 동행 세션 끝 (10-4, owner + 일행에게만): 분신이 button.leave 한마디 하고 공용 주민 계획표 자리로 (owner 가 [그래, 가 봐] 를 눌렀으면 대화창으로 이미 봄)
+        const w = n.npc.walker;
+        // 동행 주민 자세 (S6, owner 화면이 보냄 · 0.1초마다) → 원격 주민 보간
+        if (m.pose) { if (!npcDriving.has(m.code)) w.remotePose(m.pose); return; }
+        // 동행 세션 끝 (10-4 · S6 모두에게): 서버가 준 마지막 자리 · 시각에서 계획표 자리로 따라잡기 + button.leave 한마디 (owner 가 [그래, 가 봐] 를 눌렀으면 대화창으로 이미 봄)
         if (m.companion === 'end') {
-          if (n.npc.walker.end(m.seq) && m.say && m.from !== net.me) others.npcSay(m.code, m.say, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
+          npcDriving.delete(m.code); npcPoseSent.delete(m.code);
+          const ago = Number.isFinite(m.at) ? (serverNow() - m.at) / 1000 : 0;
+          if (w.end(m.seq, { x: m.x, z: m.z, ago }) && m.say && m.from !== net.me) others.npcSay(m.code, m.say, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
           return;
         }
-        if (m.act) n.npc.command(m);
+        if (m.companion === 'start') {
+          if (m.from === net.me) { npcDriving.add(m.code); n.npc.command(m); } // 내가 owner → 내 화면이 몬다
+          else w.startRemote();
+        } else if (m.act) n.npc.command(m);
         // 대화 멈춤 (5-5): 누가 말을 걸면 모든 화면에서 멈춤 (hold = 끝 시각 서버 ms, 0 이면 풀림 → 계획표 자리로 따라잡기). 같이 다니는 화면은 무시
         if (m.hold !== undefined) n.npc.walker.hold(m.hold ? (m.hold - serverNow()) / 1000 : 0, { by: m.by || null, wake: !!m.wake });
         if (m.say && (m.from !== net.me || m.promise)) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
-        // 약속 시각 (설계 14-2 9단계, 내 화면에만): 분신이 내 옆에 나타나 먼저 말 걸고 같이 감
-        if (m.promise && m.say) { sfx.talk(); toast(`🤙 ${npcShown(m.code, n.def.name)}: ${m.say}`); }
+        // 약속 시각 (설계 14-2 9단계, 알림은 내가 owner 일 때만): 주민이 내 옆에 나타나 먼저 말 걸고 같이 감
+        if (m.promise && m.say && m.from === net.me) { sfx.talk(); toast(`🤙 ${npcShown(m.code, n.def.name)}: ${m.say}`); }
       },
       lotto: (m) => {
         if (!Array.isArray(m.numbers)) return;
@@ -2729,6 +2765,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (mode !== 'world' && !sharedRoom() && player) syncOthers(dt, t, false);
     net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
+    pumpNpcPoses(); // 내가 같이 다니는 동행 주민 자세 (S6)
     raf = requestAnimationFrame(frame);
   }
 
@@ -2921,6 +2958,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (b.action === 'promise') { if (dialog === d) showNpcReply(d, r); return; }
       // 섬 알림(나에게만)보다 HTTP 대답이 먼저 올 수 있음 (seq 로 한 번만)
       if (r.ok && r.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.walk, place: r.place, follow: r.followId, seq: r.seq, from: net.me });
+      if (r.ok && r.seq && ['go_to', 'ride', 'follow'].includes(r.walk)) npcDriving.add(d.talk.def.code); // 같이 다니기: 내 화면이 몬다 (S6, 섬 알림보다 먼저 올 수 있음)
       if (r.ok && r.walk === 'ride') rideWithMe(r.place, d.baseName);
       if (r.ok && r.action === 'play') playWithNpc(d, b.game);
       if (dialog !== d) return;

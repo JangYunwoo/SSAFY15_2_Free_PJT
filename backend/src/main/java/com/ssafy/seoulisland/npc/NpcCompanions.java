@@ -13,7 +13,8 @@ import java.util.UUID;
  * 동행 세션 (설계 10-4). 같이 가기 · 따라와 버튼이 받아들여지면 열린다:
  * {@code Session { npc, owner, party, action, place, startedAt, until }}.
  * <ul>
- *   <li>동행은 owner 와 일행(party: 같은 차 · 같은 놀이 방 · 같이 걷던 사람) 화면에만 분신으로 보인다. 알림 · 동행 중 말풍선도 이 사람들({@link Session#audience})에게만 (D10)</li>
+ *   <li>동행은 섬 모두에게 보인다 (실시간 동기화 S6): owner 화면이 주민을 몰고(npc.pose) 다른 화면은 그 자세를 그린다. 일행(party: 같은 차 · 같은 놀이 방 · 같이 걷던 사람)은 같이 다녀온 친밀도만 같이 받는다</li>
+ *   <li>섬을 걷는 동행(놀이 빼고)은 한 주민에 하나만 ({@link #walking}) — 한 주민을 두 사람이 서로 다른 곳으로 몰지 않게</li>
  *   <li>한 주민과 동시에 열 수 있는 세션은 {@link #CAP}개까지 — 넘으면 {@code refuse.busy} ("오늘은 벌써 약속이 꽉 찼어")</li>
  *   <li>한 사람은 한 주민과 세션 하나에만 (owner 든 일행이든)</li>
  * </ul>
@@ -148,6 +149,16 @@ final class NpcCompanions {
     /** 시간이 다 된 세션 */
     synchronized List<Session> expired(Instant now) {
         return sessions.values().stream().filter(s -> !s.live(now)).toList();
+    }
+
+    /** 이 주민의 섬을 걷는 살아 있는 세션 (놀이 빼고, 한 주민에 하나 — 그 owner 가 주민을 몬다). 없으면 null */
+    synchronized Session walking(String npc, Instant now) {
+        for (Session s : sessions.values()) {
+            if (s.npc().equals(npc) && s.live(now) && s.action() != NpcAction.PLAY) {
+                return s;
+            }
+        }
+        return null;
     }
 
     /** 살아 있는 세션 모두 (일행 다시 찾기) */

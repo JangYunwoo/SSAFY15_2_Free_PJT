@@ -35,6 +35,11 @@ class IslandNpcStage implements NpcStage {
     }
 
     @Override
+    public String nameOf(UUID playerId) {
+        return island.nameOf(playerId);
+    }
+
+    @Override
     public boolean ask(UUID playerId, String npcCode, String text, Collection<UUID> audience) {
         return island.npcAsk(playerId, npcCode, text, audience);
     }

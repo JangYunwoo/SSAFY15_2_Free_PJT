@@ -82,10 +82,11 @@ export class NpcLife {
   // load(day) → Promise<{ day, days: { [day]: { code: entries } }, holds, linesVersion }> · spot(id) → {x,z}|null
   // canWalk · route(canWalk, from, to) → [{x,z}]|null · speed: 초당 거리 · now() → 서버 시각 ms
   // onHolds({ code: until }) · onLines(version): 계획표와 같이 오는 멈춤 · 혼잣말 버전 (늦게 들어온 화면)
+  // onCompanions({ code: { from, act, place, follow, x?, z?, yaw?, on? } }): 지금 누군가와 같이 다니는 주민 (실시간 동기화 S6)
   // onPeople({ code: { name, ui } }): 계획표와 같이 오는 주민 목록 (8단계 — 미니 놀이 주인을 주민으로 세움) · spots: 데이터 생활 지점 (world.json)
   // ready() → 지도가 다 지어졌나 (섬을 짓는 동안은 장식이 길을 막아 화면마다 길이 달라질 수 있음 → 그동안은 길을 안 만듦)
-  constructor({ load, spot, canWalk, route, speed, now, onHolds, onLines, onPeople, ready = () => true }) {
-    Object.assign(this, { load, spot, canWalk, route, speed, now, onHolds, onLines, onPeople, ready });
+  constructor({ load, spot, canWalk, route, speed, now, onHolds, onCompanions, onLines, onPeople, ready = () => true }) {
+    Object.assign(this, { load, spot, canWalk, route, speed, now, onHolds, onCompanions, onLines, onPeople, ready });
     this.spots = {};         // 데이터 생활 지점 (계획표와 같이 옴)
     this.days = new Map();   // 섬 날짜 → { code: entries }
     this.pending = new Set();
@@ -105,6 +106,7 @@ export class NpcLife {
       for (const [k, v] of Object.entries(r?.days || {})) this.days.set(Number(k), v);
       for (const k of [...this.days.keys()]) if (k < day - 1) this.days.delete(k);
       if (r?.holds) this.onHolds?.(r.holds);
+      if (r?.companions) this.onCompanions?.(r.companions);
       if (r?.linesVersion) this.onLines?.(r.linesVersion);
     }, () => this.failedAt.set(day, this.now())).finally(() => this.pending.delete(day));
   }

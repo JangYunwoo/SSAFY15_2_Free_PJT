@@ -367,8 +367,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "ride.answer" -> rides.answer(r, m);
             case "ride.leave" -> rides.leave(r);
             default -> {
-                // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } 은 회원만
-                if (type.startsWith("coop.") && r.member != null) {
+                // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } · 동행 NPC 자세 { t:npc.pose } 는 회원만
+                if ((type.startsWith("coop.") || "npc.pose".equals(type)) && r.member != null) {
                     UUID id = r.member.playerId();
                     listeners.forEach(l -> l.memberMessage(id, r.x, r.z, type, m));
                 }
@@ -1614,6 +1614,16 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         for (Resident r : residents.values()) {
             if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
                 return r.id;
+            }
+        }
+        return null;
+    }
+
+    /** 이 회원의 섬 이름. 섬에 없으면 null — 동행 중인 LLM NPC 가 다른 사람에게 "지금 ○○랑 같이 가는 중이야" */
+    public synchronized String nameOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                return r.name;
             }
         }
         return null;

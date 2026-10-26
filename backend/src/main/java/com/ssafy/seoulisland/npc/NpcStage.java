@@ -20,6 +20,11 @@ interface NpcStage {
     /** 이 회원의 섬 주민 id (브라우저가 다른 주민을 구분하는 id). 섬에 없으면 null */
     String residentIdOf(UUID playerId);
 
+    /** 이 회원의 섬 이름 (동행 중 다른 사람에게 "지금 ○○랑 같이 가는 중이야"). 섬에 없으면 null */
+    default String nameOf(UUID playerId) {
+        return null;
+    }
+
     /**
      * 플레이어가 주민에게 한 말을 말한 사람 머리 위 말풍선으로 (실시간 동기화 S5). 일반 채팅과 같은 검열 · 신고 기록을 거친다.
      * audience 가 null 이면 섬 모두, 아니면 그 회원들에게만. 막혔거나 섬에 없으면 보내지 않고 false
