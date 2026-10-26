@@ -58,6 +58,7 @@ import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NOTEBOOK_KEY } from './npcNotebook.js';
 import { NpcMutter } from './npcMutter.js';
+import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
 import { NpcPlay, PLAYABLE } from './npcPlay.js';
@@ -116,6 +117,7 @@ const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(poi
 export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const save = new Save();
   const S = save.data; // 미니게임이 ctx.save로 그대로 씀
+  const tutorial = new Tutorial({ touch: coarsePointer, member: () => save.member && save.authenticated }); // 첫 산책 안내 · 처음 보는 기능 사용법
 
   // ---------- 렌더러 ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -313,7 +315,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const keys = new Set();
   let gameMinutes = 7 * 60;
   let dialog = null, subway = null, cab = null, tour = null;
-  let nearest = null, goal = null, stepT = 0, hint = true;
+  let nearest = null, goal = null, stepT = 0, hint = true, nearKind = null;
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
   let casinoPending = null;
   const seaFishing = new WorldSeaFishing(world.scene, floaters, (size) => {
@@ -668,7 +670,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
     if (m !== 'world' && car.driving) car.leave();
     if (m !== 'world' && (ride.riding || ride.rider)) { ride.leave(); if (ride.riding) { getOffRide(); ride.clear(); } } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
-    if (m === 'make' || m === 'title') { quest.stop(); story.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
+    if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
     if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
     if (m === 'title' && player) player.visible = false;
@@ -2007,6 +2009,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (fc) nearest = { x: fc.x, z: fc.z, label: `🚗 ${fc.name}님 차에 타기`, kind: 'askRide', id: fc.id, name: fc.name };
     }
     ui.set({ prompt: nearest && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
+    if ((nearest?.kind ?? null) !== nearKind) { nearKind = nearest?.kind ?? null; tutorial.near(nearKind); } // 농장 · 내 차 · 바다낚시 앞에 처음 서면 사용법
+    if (tutorial.active) tutorial.tick(player.position);
     if (!car.driving && ui.get().roadRoomNear) ui.set({ roadRoomNear: null });
 
     if (dialog) typeDialog(dt);
@@ -2117,6 +2121,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     canvas.focus({ preventScroll: true });
     updateNavigation(0.2);
     return result;
+  }
+  // 첫 산책 안내 말 걸기 단계: 가장 가까운 이웃(말 걸 수 있는 주민 · 퀘스트 주는 주민)까지 길 안내
+  function findNeighbor() {
+    if (mode !== 'world' || !player) return;
+    let best = null, bestD = Infinity;
+    for (const it of world.interactables) {
+      if (it.hidden || !(it.kind === 'quest' || it.label?.endsWith('말 걸기'))) continue;
+      const d = Math.hypot(it.x - player.position.x, it.z - player.position.z);
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    if (!best) { toast('근처에 말 걸 이웃이 없어요. 조금 걸어 다녀 보세요'); return; }
+    const name = best.giver || best.name || '이웃';
+    if (startNavigationTo({ x: best.x, z: best.z, name }).ok) toast(`${name}에게 길을 안내해요`);
   }
   function startNavigation(id) {
     const place = currentMapPlaces().find((p) => p.id === id);
@@ -2671,7 +2688,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
+      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); tutorial.resume(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
       void refreshNpcLooks();
       // 집 안에서 창을 닫았으면 그 집 안에서 이어감 (나가면 들어가기 전 자리로)
@@ -2690,7 +2707,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       updateHomePlate();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
+      transition(() => { setMode('world'); resetView(); snapCamera(); tutorial.begin(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
       void refreshNpcLooks();
     },
@@ -2804,6 +2821,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
     closeNpcNotebook() { ui.set({ npcBook: null }); canvas.focus({ preventScroll: true }); },
+    // 🧭 첫 산책 안내: 단계 건너뛰기 · 그만 보기 · 메뉴에서 다시 보기 · 처음 보는 기능 사용법 닫기
+    tutorialSkip() { tutorial.skip(); canvas.focus({ preventScroll: true }); },
+    tutorialQuit() { tutorial.quit(); canvas.focus({ preventScroll: true }); },
+    tutorialRestart() { if (mode !== 'world' && mode !== 'interior') return; hideHint(); tutorial.restart(); },
+    closeHowto() { tutorial.closeHowto(); canvas.focus({ preventScroll: true }); },
+    // 카드의 바로 하기 버튼: 말 걸기는 가까운 이웃까지 길 안내, 나머지는 그 창을 엶 (카드가 지도 · 퀘스트를 가리는 좁은 화면에서도 진행)
+    tutorialAct() {
+      const id = ui.get().tutorial?.id;
+      if (id === 'talk') findNeighbor();
+      else if (id === 'map') { if (mode === 'world' && !ui.get().mapBig) toggleMap(); }
+      else if (id === 'bag') api.openBag();
+      else if (id === 'phone') api.openPhone();
+      else if (id === 'quest') api.openQuestLog();
+    },
     // 🎨 내 화면에서만 주민 꾸미기 (설계 14-3): 대화창 🎨 · 수첩 카드 [꾸미기] → 고르기 창 (ui.npcLook = { code })
     openNpcLook(code) {
       if (!llmNpcs.has(code) && !LLM_NPCS.some((d) => d.code === code)) { toast('그 주민은 섬에서 아직 안 보여요'); return; }
