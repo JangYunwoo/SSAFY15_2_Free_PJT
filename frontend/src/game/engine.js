@@ -671,7 +671,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
     if (m !== 'world' && car.driving) car.leave();
-    if (m !== 'world' && (ride.riding || ride.rider)) { ride.leave(); if (ride.riding) { getOffRide(); ride.clear(); } } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
+    if (m !== 'world' && (ride.riding || ride.hasRiders)) { ride.leave(); if (ride.riding) { getOffRide(); ride.clear(); } } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
     if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
     if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
@@ -1081,7 +1081,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'bench') { sitOnBench(nearest); return; }
     if (nearest.kind === 'leaveBench') { standUp(); return; }
     if (nearest.kind === 'roadRaceStart') {
-      if (ride.rider) { sfx.miss(); toast('동승자를 내려 준 다음 레이스를 시작할 수 있어요'); return; }
+      if (ride.hasRiders) { sfx.miss(); toast('동승자를 내려 준 다음 레이스를 시작할 수 있어요'); return; }
       if (roadRaces.start(nearest.courseId)) toast('3초 뒤 출발! 바닥 화살표 점선을 따라 하늘색 고리(체크포인트)를 순서대로 지나요');
       return;
     }

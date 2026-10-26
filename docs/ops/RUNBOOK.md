@@ -285,6 +285,25 @@ dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profil
 4. `/admin/` → [GitLab 으로 로그인] → 허용한 아이디는 들어가지고, 목록에 없는 아이디는 "관리자로 등록된 GitLab 계정이 아니에요"
 5. 관리자를 늘리거나 줄일 때는 `ADMIN_GITLAB_USERS` 만 고치고 재시작. Secret 이 샌 것 같으면 GitLab 앱에서 Renew secret → 2번
 
+### QA 자동 작업 (🤖 자동 작업 맡기기)
+
+1. 관리자 콘솔 QA 보드 → 받아들인 티켓(GitLab 이슈가 생긴 것) → **🤖 자동 작업 맡기기** → 어떻게 고칠지 쓰고 확인
+2. 서버가 이슈에 지시 댓글(`<!-- seoulisland:autofix-instruction -->`)과 라벨 `auto-fix` 를 붙인다 = 큐
+3. 일꾼 PC 의 `./scripts/qa-autofix.sh` 가 큐를 가져가 worktree 에서 `claude -p` 로 고치고 MR(`Closes #n`)
+   - 자동 머지는 하지 않는다 (`auto-fix:review`). 사람이 보고 머지 → 배포 → 이슈 닫힘 → 신고자 메일
+     신고문은 테스터가 쓴 입력이라, 거기 숨긴 지시가 검토 없이 운영에 나가면 안 된다
+   - 마이그레이션 · CI · 배포 · 보안 설정 · scripts/ 를 건드렸거나 400줄 넘게 바꿨으면 MR 에 ⚠️ 표시
+   - 진행은 이슈 라벨: `auto-fix:working` → `done` · `review` · `failed` (+ 댓글). 다시 맡기면 진행 라벨을 떼고 처음부터
+4. 일꾼은 관리자 지시만 따르고 신고 본문은 설명으로만 넘긴다 (CLAUDE.md "QA TODO")
+
+일꾼 켜기 (Windows 작업 스케줄러, 10분마다. `glab` · `claude` 로그인된 PC):
+
+```
+schtasks /create /tn SeoulIslandQaAutofix /sc minute /mo 10 /tr "\"C:\Program Files\Git\bin\bash.exe\" -lc 'cd /c/S15P31B206 && ./scripts/qa-autofix.sh >> ../S15P31B206-autofix/run.log 2>&1'"
+```
+
+끄기: `schtasks /delete /tn SeoulIslandQaAutofix /f` · 지금 큐 보기: `./scripts/qa-autofix.sh --dry`
+
 ---
 
 ## 6. 로그와 민감정보
