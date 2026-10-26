@@ -5,6 +5,7 @@ import type { RacingLine } from '../world/RacingLine';
 import type { Track } from '../world/Track';
 import type { DebrisField } from './Debris';
 import { BRAKE_RELEASE, BRAKE_START, LANE_ACCEL, LANE_ACCEL_URGENT, LANE_RATE, LANE_SPEED, MISTAKE, PEDAL, rollMistake, seededRandom, slew, STEER_RATE, steerLag, traitsFor, type DriverTraits, type MistakeKind } from './aiHumanize';
+import { PIT_GHOST_GROUPS } from '../physics/PhysicsWorld';
 
 export interface AIProfile {
   /** Fraction of the racing-line target speed this driver dares (0.8–1). */
@@ -184,7 +185,8 @@ export class AIDriver {
     const tyre = ph0.tyreGrip;
     const gripNow = Math.min(1, ((tyre[0] + tyre[1] + tyre[2] + tyre[3]) / 4) * (0.5 + 0.5 * Math.min(ph0.aero.front * ph0.wake.front, ph0.aero.rear * ph0.wake.rear)));
     for (const o of others) {
-      if (o === v || this.ghost) continue;
+      // 통과되는 차(결승 뒤 · 자리 비움 · 고스트 추월 중)는 피하거나 따라 서지 않는다
+      if (o === v || this.ghost || o.physics.collider?.collisionGroups?.() === PIT_GHOST_GROUPS) continue;
       const op = this.trackPos(o);
       let ahead = op.s - me.s;
       if (ahead > length / 2) ahead -= length;

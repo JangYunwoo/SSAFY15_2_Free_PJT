@@ -27,7 +27,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'racing-npc-chrome-'));
 const chrome = spawn(CHROME, [
   `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
-  '--window-size=1280,800', '--force-device-scale-factor=1', '--autoplay-policy=no-user-gesture-required',
+  '--window-size=1280,800', '--force-device-scale-factor=1', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required',
   ...(HEADLESS ? ['--headless=new', '--enable-unsafe-swiftshader'] : []), 'about:blank',
 ], { stdio: 'ignore' });
 let ws, seq = 0;
@@ -111,7 +111,7 @@ try {
       const fwd = p.clone().set(0, 0, -1).applyQuaternion(q); const side = p.clone().set(1, 0, 0).applyQuaternion(q);
       return { at: p.clone().setY(p.y + 0.55), from: p.clone().addScaledVector(fwd, 2.2).addScaledVector(side, 1.1).setY(p.y + 1.2) }; })()`), 'kart AI close-up rendered');
   await evaluate('__game.racing.session.setPaused(false)');
-  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))`);
+  await evaluate(`for (let i = 0; i < 2; i++) if (i === 0 || document.querySelector('.rs-exit-confirm')) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))`);
   await on('home', 10000);
 
   // 2. F1 몬차 관중
@@ -127,7 +127,7 @@ try {
   const meshExpr = `(() => { let m = null; __game.racing.session.scene.getObjectByName('Crowd').traverse((o) => { if (!m && o.isInstancedMesh && o.count > 0) m = o; }); return m; })()`;
   check(await closeup('2-f1-crowd.png', '__game.racing.session', '__game.racing.session.followCamera.camera', instanceView(meshExpr, 0, 4.5, 2.2)), 'crowd close-up rendered');
   await evaluate('__game.racing.session.setPaused(false)');
-  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))`);
+  await evaluate(`for (let i = 0; i < 2; i++) if (i === 0 || document.querySelector('.rs-exit-confirm')) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))`);
   await sleep(800);
 
   // 3. F1 GP 페이지: 피트 크루 · 관중

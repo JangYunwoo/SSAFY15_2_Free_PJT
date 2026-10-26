@@ -4,17 +4,23 @@
   "laps": 1,
   "tiers": {
     "silver": [
-      "seoul-cityhall-short",
-      "seoul-yeouido-park",
-      "seoul-banpo-short",
-      "seoul-jamsil",
-      "seoul-namsan",
       "seoul-isl-kart-gangnam",
       "seoul-isl-kart-seocho",
       "seoul-isl-kart-yongsan",
       "seoul-isl-kart-nowon",
       "seoul-isl-kart-gwangjin",
-      "seoul-isl-kart-seongbuk"
+      "seoul-isl-kart-seongbuk",
+      "seoul-cityhall-short",
+      "seoul-yeouido-park",
+      "seoul-banpo-short",
+      "seoul-jamsil",
+      "seoul-namsan",
+      "seoul-isl-kart-gangnam-rev",
+      "seoul-isl-kart-seocho-rev",
+      "seoul-isl-kart-yongsan-rev",
+      "seoul-isl-kart-nowon-rev",
+      "seoul-isl-kart-gwangjin-rev",
+      "seoul-isl-kart-seongbuk-rev"
     ],
     "gold": [
       "seoul-namsan",
@@ -25,7 +31,11 @@
       "seoul-isl-gt4-yongsan",
       "seoul-isl-gt4-gwangjin",
       "seoul-isl-gt4-gangnam",
-      "seoul-isl-gt4-seongbuk"
+      "seoul-isl-gt4-seongbuk",
+      "seoul-isl-gt4-yongsan-rev",
+      "seoul-isl-gt4-gwangjin-rev",
+      "seoul-isl-gt4-gangnam-rev",
+      "seoul-isl-gt4-seongbuk-rev"
     ],
     "platinum": [
       "monaco",
@@ -39,7 +49,13 @@
       "seoul-isl-gt3-yongsan",
       "seoul-isl-gt3-nowon",
       "seoul-isl-gt3-gwangjin",
-      "seoul-isl-gt3-gangnam"
+      "seoul-isl-gt3-gangnam",
+      "seoul-isl-gt3-yongsan-rev",
+      "seoul-isl-gt3-nowon-rev",
+      "seoul-isl-gt3-gwangjin-rev",
+      "seoul-isl-gt3-gangnam-rev",
+      "seoul-isl-gt3-seongbuk",
+      "seoul-isl-gt3-seongbuk-rev"
     ],
     "diamond": [
       "melbourne",
@@ -69,7 +85,13 @@
       "seoul-isl-f1-yongsan",
       "seoul-isl-f1-nowon",
       "seoul-isl-f1-gwangjin",
-      "seoul-isl-f1-gangnam"
+      "seoul-isl-f1-gangnam",
+      "seoul-isl-f1-yongsan-rev",
+      "seoul-isl-f1-nowon-rev",
+      "seoul-isl-f1-gwangjin-rev",
+      "seoul-isl-f1-gangnam-rev",
+      "seoul-isl-f1-seongbuk",
+      "seoul-isl-f1-seongbuk-rev"
     ]
   }
 }

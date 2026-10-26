@@ -1,0 +1,26 @@
+{
+  "texture": "vfx/loot_collect.png",
+  "columns": 2,
+  "rows": 2,
+  "frames": 4,
+  "durationMs": 280,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "transparent": true,
+  "depthTest": true,
+  "depthWrite": false,
+  "additive": false,
+  "cleanup": [
+    "finish",
+    "cancel",
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose"
+  ],
+  "diameterM": 0.6,
+  "poolCap": 8,
+  "trigger": "confirmed ownership"
+}

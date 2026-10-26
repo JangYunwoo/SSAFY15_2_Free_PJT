@@ -1,0 +1,14 @@
+{
+  "uniformContract": "new presentation contract; bind next server zone externally",
+  "nextCenterXZ": [
+    0,
+    0
+  ],
+  "nextRadius": 75,
+  "lineWidth": 0.22,
+  "dashLength": 1.2,
+  "gapLength": 0.8,
+  "opacity": 0.92,
+  "floorOffset": 0.035,
+  "authority": "planned ring only; does not stop current damage"
+}

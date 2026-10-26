@@ -14,14 +14,12 @@ import com.ssafy.seoulisland.kart.KartTracks;
 import com.ssafy.seoulisland.racing.RaceBoardDtos.Board;
 import com.ssafy.seoulisland.racing.RaceBoardDtos.Page;
 import com.ssafy.seoulisland.racing.RaceBoardDtos.Row;
-import com.ssafy.seoulisland.roadrace.RoadRaceCourses;
 
 /**
  * 레이스 랭킹 (17단계). 기록 표에서 플레이어마다 최고 기록 1줄(작은 시간 → 이른 서버 시각 → 작은 raceId)을 골라 순위를 매긴다.
  *
  * <ul>
- * <li>보드 = 카트 (트랙 × 모드 × 규칙 STANDARD) · 도로 레이스 (코스 × 규칙). 도로 레이스 규칙 STANDARD 는 일반(COMMON) 등급 차 기록만
- * — 비싼 등급 차가 일반 랭킹을 차지하지 못하게(pay-to-win 금지). OPEN 은 모든 등급.</li>
+ * <li>보드 = 카트 (트랙 × 모드 × 규칙 STANDARD)</li>
  * <li>scope: all 전체 · friends 나와 친구(친구끼리 순위) · me 내 최고 기록(전체 순위)</li>
  * <li>동점은 같은 순위(RANK), 줄 순서는 먼저 세운 기록이 위. 새 기록을 세우면 그 플레이어 줄이 바뀐다(줄은 늘 1개)</li>
  * </ul>
@@ -30,7 +28,6 @@ import com.ssafy.seoulisland.roadrace.RoadRaceCourses;
 public class RaceBoardService {
     static final int MAX_SIZE = 50;
     static final Set<String> KART_MODES = Set.of("GRAND_PRIX", "TIME_ATTACK");
-    static final Set<String> ROAD_RULES = Set.of("STANDARD", "OPEN");
     static final Set<String> SCOPES = Set.of("all", "friends", "me");
 
     private final JdbcClient db;
@@ -52,18 +49,6 @@ public class RaceBoardService {
                 ORDER BY r.player_id, r.finish_time, r.created_at, r.race_id""";
         String ghost = "EXISTS (SELECT 1 FROM kart_ghosts g WHERE g.player_id = k.player_id AND g.race_id = k.race_id)";
         return query(new Board("kart", track, mode, "STANDARD", norm(scope)), me, best, ghost, page, size);
-    }
-
-    public Page road(UUID me, String course, String rule, String scope, int page, int size) {
-        if (RoadRaceCourses.get(course) == null || !ROAD_RULES.contains(rule)) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST);
-        String best = """
-                SELECT DISTINCT ON (r.player_id) r.player_id, r.race_id, r.finish_time AS t, NULL::numeric AS lap, r.created_at,
-                  vm.display_name AS vehicle
-                FROM road_races r JOIN vehicle_models vm ON vm.model_code = COALESCE(r.vehicle_model_code, 'open-common')
-                WHERE r.course_id = :key AND r.finished %s
-                ORDER BY r.player_id, r.finish_time, r.created_at, r.race_id""";
-        if ("STANDARD".equals(rule)) best = best.replace("WHERE r.course_id", "WHERE vm.grade_code = 'COMMON' AND r.course_id");
-        return query(new Board("road", course, null, rule, norm(scope)), me, best, "false", page, size);
     }
 
     private static String norm(String scope) {

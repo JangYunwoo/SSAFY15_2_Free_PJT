@@ -50,7 +50,7 @@ export interface WorldTheme {
 
 const BASE: WorldTheme = {
   id: 'default',
-  hdri: 'sky_2k.exr',
+  hdri: 'kloofendal_38d_partly_cloudy_puresky_2k.exr', // 출처 불명이던 sky_2k.exr 대신 Poly Haven CC0 (public/f1/hdri/CREDITS.md)
   exposure: 1,
   sunIntensity: 2.6,
   sunColor: 0xfff1dc,

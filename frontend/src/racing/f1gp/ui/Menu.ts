@@ -234,7 +234,7 @@ export function showMenu(cars: CarDefinition[], tracks: TrackEntry[], initial: M
             </details>
           </div>
         </section>
-        <p class="menu-note">실제 서킷 레이아웃: TUMFTM racetrack-database (LGPL-3.0) · © OpenStreetMap contributors · 높낮이 Copernicus DEM.</p>
+        <p class="menu-note">실제 서킷 레이아웃: TUMFTM racetrack-database (LGPL-3.0, 전문 /licenses/LGPL-3.0.txt) · © OpenStreetMap contributors · 높낮이 Copernicus DEM.</p>
       </div>
       <div class="menu-dock">
         <div class="menu-summary" data-group="summary"></div>

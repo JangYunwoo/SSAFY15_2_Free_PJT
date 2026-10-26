@@ -54,10 +54,17 @@ class NpcChatServiceTest {
         final List<Map<String, Object>> told = new ArrayList<>();
         final List<UUID> toldTo = new ArrayList<>();
         boolean online = true;
+        final List<String> asks = new ArrayList<>();
 
         @Override
         public void announce(Map<String, Object> msg) {
             (msg.containsKey("hold") ? holds : announced).add(msg);
+        }
+
+        @Override
+        public boolean ask(UUID playerId, String npcCode, String text, java.util.Collection<UUID> audience) {
+            asks.add(npcCode + ":" + text + (audience == null ? "" : ":" + audience.size()));
+            return true;
         }
 
         @Override
@@ -198,6 +205,15 @@ class NpcChatServiceTest {
         assertThat(stage.announced).singleElement().satisfies(m -> assertThat(m).doesNotContainKeys("act", "place", "seq"));
     }
 
+    @Test
+    @DisplayName("플레이어가 한 말도 섬에 알린다 (realtime-sync S5): 대답보다 먼저, 동행 중이 아니면 섬 모두")
+    void playerLineGoesPublic() {
+        FakeStage stage = new FakeStage();
+        service(new FakeLlm(m -> reply("happy", "none", "", "응, 안녕.")), true, 20, stage).chat(ME, "rangi", say("안녕 랑이"));
+        assertThat(stage.asks).containsExactly("rangi:안녕 랑이");
+        assertThat(stage.announced).singleElement().satisfies(m -> assertThat(m).containsEntry("say", "응, 안녕.").doesNotContainKey("ask"));
+    }
+
     /** 자리 수를 정해 주는 가짜 모델 */
     static FakeLlm seated(int capacity, int voice) {
         return new FakeLlm(m -> reply("happy", "none", "", "응.")) {
@@ -260,7 +276,7 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("버튼: 걸어서 · 내 차 · 따라와는 누른 사람에게만 알리고 (D10), 행동 번호는 재배포에도 계속 커진다")
+    @DisplayName("버튼: 걸어서 · 내 차 · 따라와는 섬 모두에게 알리고 (S6, from = 누른 사람), 행동 번호는 재배포에도 계속 커진다")
     void buttonsTellOnlyOwner() {
         FakeStage stage = new FakeStage();
         NpcChatService s = service(new FakeLlm(m -> reply("happy", "none", "", "응")), true, 20, stage);
@@ -270,9 +286,8 @@ class NpcChatServiceTest {
         assertThat(walk.place()).isEqualTo("namsan");
         assertThat(walk.speech()).contains("남산");
         assertThat(walk.seq()).isGreaterThan(1_700_000_000_000L); // 0 부터 세면 재배포 뒤 열려 있던 화면이 새 행동을 무시했다
-        assertThat(stage.announced).as("섬 전체에는 안 보냄").isEmpty();
-        assertThat(stage.toldTo).containsExactly(ME.playerId());
-        assertThat(stage.told.getFirst()).containsEntry("act", "go_to").containsEntry("place", "namsan").containsEntry("seq", walk.seq())
+        assertThat(stage.told).as("한 사람에게만 보내지 않음 (S6)").isEmpty();
+        assertThat(stage.announced.getFirst()).containsEntry("companion", "start").containsEntry("act", "go_to").containsEntry("place", "namsan").containsEntry("seq", walk.seq())
                 .containsEntry("from", "r-" + ME.playerId().toString().substring(0, 4));
 
         // 같이 다니는 중엔 다른 곳을 못 고름 → [헤어지자] → 다시 고를 수 있음
@@ -295,7 +310,7 @@ class NpcChatServiceTest {
         NpcChatService.ActReply follow = s.act(ME, "rangi", press("follow", null));
         assertThat(follow.ok()).isTrue();
         assertThat(follow.walk()).isEqualTo("follow");
-        assertThat(stage.told.getLast()).containsEntry("follow", follow.followId());
+        assertThat(stage.announced.getLast()).containsEntry("follow", follow.followId());
 
         // 따라가기는 70초 뒤 끝난 것으로 본다 → 새로 고를 수 있음
         FakeMemory memory = new FakeMemory();
@@ -590,10 +605,11 @@ class NpcChatServiceTest {
         String now = llm.calls.getLast().getLast().content();
         assertThat(now).contains("저녁 7시 무렵", "너는 지금 명동 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 명동에 다녀왔음")
                 .doesNotContain("주민하나와");
-        // 명동에 같이 간 건 그 사람 화면에서만 (D10): 다른 사람에겐 하던 일을 하는 중이고, 다녀온 일만 안다
+        // 같이 가는 중에 다른 사람이 말을 걸면 (S6): LLM 없이 고정 대사 한 줄 (모든 화면에서 같이 가는 중으로 보임)
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
-        s.chat(other, "rangi", new ChatRequest("여기 어디야?", List.of(), null));
-        assertThat(llm.calls.getLast().getLast().content()).contains("너는 지금 " + eveningAbout(), "조금 전 누군가와 명동에 다녀왔음");
+        int calls = llm.calls.size();
+        assertThat(s.chat(other, "rangi", new ChatRequest("여기 어디야?", List.of(), null)).speech()).contains("같이 가는 중");
+        assertThat(llm.calls).hasSize(calls);
 
         s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳 · 하는 일만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
         assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 명동 앞에 있음)").doesNotContain("7시", "섬에 주민");

@@ -1,0 +1,184 @@
+{
+  "schema": "avatar-presentation-v1",
+  "units": "radians / metres / seconds",
+  "rootMotion": false,
+  "gameplayAuthority": false,
+  "cancelPose": "armed_or_unarmed",
+  "cancelOn": [
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose",
+    "view_change"
+  ],
+  "name": "reload_rifle",
+  "duration": 2.1,
+  "blend": "additive_to_armed_or_unarmed",
+  "channels": {
+    "armL.rotation": [
+      {
+        "t": 0,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 0.4,
+        "value": [
+          0.3,
+          0,
+          0.12
+        ]
+      },
+      {
+        "t": 1.6,
+        "value": [
+          0.24,
+          0,
+          0.1
+        ]
+      },
+      {
+        "t": 2.1,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "elbowL.rotation": [
+      {
+        "t": 0,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 0.4,
+        "value": [
+          -0.18,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 1.6,
+        "value": [
+          -0.18,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 2.1,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "armR.rotation": [
+      {
+        "t": 0,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 0.4,
+        "value": [
+          0.35,
+          0.3,
+          -0.12
+        ]
+      },
+      {
+        "t": 1,
+        "value": [
+          0.16,
+          0.2,
+          -0.18
+        ]
+      },
+      {
+        "t": 1.6,
+        "value": [
+          0.35,
+          0.3,
+          -0.12
+        ]
+      },
+      {
+        "t": 2.1,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "elbowR.rotation": [
+      {
+        "t": 0,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 0.4,
+        "value": [
+          -0.55,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 1.6,
+        "value": [
+          -0.55,
+          0,
+          0
+        ]
+      },
+      {
+        "t": 2.1,
+        "value": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "visualMarkers": [
+    {
+      "t": 0.4,
+      "event": "handling_start"
+    },
+    {
+      "t": 1,
+      "event": "mechanism"
+    },
+    {
+      "t": 1.6,
+      "event": "close"
+    },
+    {
+      "t": 2.1,
+      "event": "visual_ready_not_ammo_commit"
+    }
+  ],
+  "serverCompletionRequired": true,
+  "timeScale": "baseDuration / serverReloadDuration",
+  "noPerShellReload": true
+}

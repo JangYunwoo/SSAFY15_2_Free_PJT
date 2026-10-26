@@ -229,9 +229,9 @@ public class RacingLeagueService {
         });
     }
 
-    /** 랭크전 맵: realMapShare 확률로 티어 실제 맵, 아니면 티어 시드 풀 (서버가 고름 · 클라이언트는 못 고름). */
+    /** 랭크전 맵: realMapShare 확률로 티어에 내놓는 맵(서울섬 지도 코스), 아니면 티어 시드 풀 (서버가 고름 · 클라이언트는 못 고름). */
     String pickRankedMap(String tier) {
-        List<String> real = RacingLeagueData.realMaps(tier);
+        List<String> real = RacingLeagueData.offeredMaps(tier);
         if (!real.isEmpty() && random.nextDouble() < RacingRank.REAL_MAP_SHARE) return real.get(random.nextInt(real.size()));
         List<Long> pool = RacingLeagueData.poolSeeds(tier);
         return "random-" + tier + "-" + pool.get(random.nextInt(pool.size()));

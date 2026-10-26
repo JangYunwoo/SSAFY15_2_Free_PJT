@@ -72,6 +72,8 @@ public final class RacingLeagueData {
     private static final StatRule STATS;
     /** 티어 → 맵 id → 기준 기록 (실제 맵). */
     private static final Map<String, Map<String, Ref>> REAL;
+    /** 맵 고르기 · 방 · 랭크전에 내놓는 맵 (maps.json offer: 서울섬 지도 코스) — REAL 의 부분 집합. */
+    private static final Map<String, List<String>> OFFER;
     /** 티어 → 풀 순서대로 시드 기준 기록 · 시드 → 기준 기록. */
     private static final Map<String, List<Long>> POOL_ORDER;
     private static final Map<String, Map<Long, Ref>> POOL;
@@ -151,6 +153,13 @@ public final class RacingLeagueData {
             pool.put(tier, Collections.unmodifiableMap(bySeed));
         }
         REAL = Collections.unmodifiableMap(real);
+        Map<String, List<String>> offer = new HashMap<>();
+        for (String tier : TIERS) {
+            List<String> offered = new ArrayList<>();
+            for (JsonNode id : read("racing-tracks/maps.json").path("offer").path(tier)) if (real.get(tier).containsKey(id.asString())) offered.add(id.asString());
+            offer.put(tier, List.copyOf(offered.isEmpty() ? new ArrayList<>(real.get(tier).keySet()) : offered));
+        }
+        OFFER = Collections.unmodifiableMap(offer);
         POOL_ORDER = Collections.unmodifiableMap(order);
         POOL = Collections.unmodifiableMap(pool);
     }
@@ -241,6 +250,11 @@ public final class RacingLeagueData {
     }
 
     /** 티어 실제 맵 id (maps.json 순서). */
+    /** 티어에 내놓는 맵 (서울섬 지도 코스, maps.json offer 순서): 랭크전이 고르는 맵. */
+    public static List<String> offeredMaps(String tier) {
+        return OFFER.get(tier);
+    }
+
     public static List<String> realMaps(String tier) {
         return List.copyOf(REAL.get(tier).keySet());
     }

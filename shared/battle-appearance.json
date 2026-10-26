@@ -1,0 +1,20 @@
+{
+  "version": "pbr-daylight-v1",
+  "daylight": {
+    "exposure": 0.92,
+    "sunIntensity": 2.65,
+    "environmentIntensity": 0.06,
+    "hemisphereIntensity": 0.34,
+    "sunColor": "#fff3df",
+    "skyColor": "#d3deea",
+    "groundColor": "#6c6654",
+    "direction": [-0.62, 0.78, 0.45]
+  },
+  "materials": {
+    "normalConvention": "OpenGL tangent space, linear",
+    "colorConvention": "sRGB albedo, linear roughness and normals",
+    "foliageAlphaCutoff": 0.42,
+    "paintMetallic": 0,
+    "physicalLayoutVersion": "yard-f3211769a316cb4d"
+  }
+}

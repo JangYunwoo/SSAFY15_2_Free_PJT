@@ -31,8 +31,7 @@ final class BattleRules {
     }
     static boolean walkable(double x,double z) {
         if (Math.abs(x)>109.5 || Math.abs(z)>109.5) return false;
-        for (JsonNode c:DATA.path("map").path("covers")) if (Math.abs(x-c.path("x").asDouble())<c.path("width").asDouble()/2+.4 && Math.abs(z-c.path("z").asDouble())<c.path("depth").asDouble()/2+.4) return false;
-        return true;
+        return !BattleObstacles.blocked(x,z);
     }
     /** Earliest segment/AABB intersection, including start-inside and parallel segments. */
     static double hit(double[] a,double[] b,double[] lo,double[] hi) {
@@ -47,11 +46,7 @@ final class BattleRules {
         return enter;
     }
     static double coverHit(double[] a,double[] b) {
-        double first=Double.POSITIVE_INFINITY;
-        for(JsonNode c:DATA.path("map").path("covers")) {
-            double x=c.path("x").asDouble(),z=c.path("z").asDouble(),w=c.path("width").asDouble()/2,d=c.path("depth").asDouble()/2;
-            first=Math.min(first,hit(a,b,new double[]{x-w,0,z-d},new double[]{x+w,c.path("height").asDouble(),z+d}));
-        }
-        return first;
+        return BattleObstacles.firstHit(a,b);
     }
+    static double worldHit(double[] a,double[] b){return Math.min(coverHit(a,b),BattleTerrain.groundHit(a,b));}
 }

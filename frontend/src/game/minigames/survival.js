@@ -51,8 +51,8 @@ export class SurvivalGame extends MiniGame {
     this.firstPerson = false; this.pitch = 0;
     this.viewRig = new THREE.Group(); this.camera.add(this.viewRig); this.scene.add(this.camera); this.viewRig.visible = false;
     const gloveMaterial = toonMat('#f2c29b');
-    for (const [x, y, z] of [[0, -0.07, 0.02], [-0.13, -0.07, -0.26]]) {
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), gloveMaterial); hand.position.set(x, y, z); hand.scale.set(0.8, 1, 1.2); this.viewRig.add(hand);
+    for (const [index,[x, y, z]] of [[0, -0.07, 0.02], [-0.13, -0.07, -0.26]].entries()) {
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), gloveMaterial);hand.name=index===0?'firing-hand':'support-hand'; hand.position.set(x, y, z); hand.scale.set(0.8, 1, 1.2); this.viewRig.add(hand);
     }
     this.lockChanged = () => {
       if (document.pointerLockElement !== document.getElementById('view') && this.firstPerson && ['play', 'countdown'].includes(this.state) && !this.dragLook) this.pauseFirstPerson();

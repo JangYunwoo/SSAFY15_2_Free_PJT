@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>배틀로얄 화면 크기 검토</title><style>
+body{margin:0;padding:16px;background:#16272e;color:#f1f1e6;font:16px 'Malgun Gothic',sans-serif}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}h1{font-size:20px;margin:0 20px 0 0}button{padding:10px 16px;font:inherit;border:1px solid #bdc8c3;background:#f1eddd;border-radius:4px;color:#14272f}button:focus-visible{outline:3px solid #edc784;outline-offset:3px}iframe{border:1px solid #78918f;display:block;max-width:none}p{font-size:14px}
+</style></head><body><header><h1>실제 게임 화면 크기 검토</h1><button data-size="1280,720">1280 × 720</button><button data-size="900,650">900 × 650</button><button data-size="600,800">600 × 800</button><span id="size" role="status">1280 × 720</span></header><p>실제 로그인과 게임 코드를 사용하는 로컬 검토 화면입니다. 사격 연습에서 HUD·메뉴를 확인하고 UX 점검 버튼으로 결과를 저장할 수 있습니다.</p><iframe title="크기별 실제 배틀로얄" src="/battle-play.html?ux-audit" width="1280" height="720"></iframe><script type="module">
+const frame=document.querySelector('iframe');for(const button of document.querySelectorAll('[data-size]'))button.onclick=()=>{const [width,height]=button.dataset.size.split(',');frame.width=width;frame.height=height;document.getElementById('size').textContent=width+' × '+height;};
+</script></body></html>

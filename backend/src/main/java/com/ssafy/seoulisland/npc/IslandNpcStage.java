@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.npc;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +32,16 @@ class IslandNpcStage implements NpcStage {
     @Override
     public String residentIdOf(UUID playerId) {
         return island.residentIdOf(playerId);
+    }
+
+    @Override
+    public String nameOf(UUID playerId) {
+        return island.nameOf(playerId);
+    }
+
+    @Override
+    public boolean ask(UUID playerId, String npcCode, String text, Collection<UUID> audience) {
+        return island.npcAsk(playerId, npcCode, text, audience);
     }
 
     @Override

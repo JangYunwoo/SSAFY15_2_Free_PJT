@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NpcWalker, STAY_SECONDS, STAY_MAX_SECONDS, RIDE_MAX_SECONDS, FOLLOW_SECONDS, WAVE_SECONDS } from '../src/game/npcWalker.js';
+import { NpcWalker, STAY_SECONDS, STAY_MAX_SECONDS, RIDE_MAX_SECONDS, FOLLOW_SECONDS, WAVE_SECONDS, REMOTE_STALE_MS } from '../src/game/npcWalker.js';
 
 // 열린 평지 (x 가 5~6 사이는 벽, z 가 3 이상이면 벽 사이로 지나갈 수 있음) · 길찾기는 벽 옆으로 돌아가는 꺾인 길
 const canWalk = (x, z) => !(x > 5 && x < 6 && z < 3);
@@ -157,4 +157,56 @@ test('companion session (10-4): a party member who joins midway sees the clone n
   solo.command({ act: 'go_to', place: 'gyeongbok', seq: 1 });
   solo.command({ act: 'go_home', seq: 2 }); // owner pressed [그래, 가 봐] → HTTP reply first
   assert.equal(solo.end(2), false, 'end broadcast with the same seq does nothing (no second leave line)');
+});
+
+// ---------- 동행을 모두에게 (실시간 동기화 S6) ----------
+function remoteWalker() {
+  let now = 0;
+  const w = new NpcWalker({ home: { x: 0, z: 0 }, speed: 2, canWalk, route, placeSpot: (id) => spots[id] || null, whereIs: () => null, now: () => now });
+  return { w, at: (ms) => { now = ms; } };
+}
+
+test('remote: draws the owner pose on the sender ts timeline (interpolated, delayed) and ignores commands/holds', () => {
+  const { w, at } = remoteWalker();
+  w.startRemote();
+  assert.equal(w.mode, 'remote');
+  assert.equal(w.companion, true);
+  for (let i = 0; i <= 5; i++) { at(1000 + i * 100); w.remotePose({ ts: 5000 + i * 100, x: i, z: 0, yaw: 1.2, a: null }); }
+  at(1500); w.update(0.016); // 보간 지연 250ms → 보낸 시각 5250 → x 2.5
+  assert.ok(Math.abs(w.x - 2.5) < 0.05, `x=${w.x}`);
+  assert.equal(w.heading, 1.2);
+  at(1516); w.update(0.016);
+  assert.equal(w.moving, true);
+  assert.equal(w.command({ act: 'go_to', place: 'gyeongbok', seq: 99 }), false, '다른 화면이 모는 중엔 행동을 안 받음');
+  assert.equal(w.hold(5), false);
+  w.remotePose({ ts: 5600, x: 5, z: 0, on: 'r-owner' });
+  assert.equal(w.riding, true, 'on 이 있으면 운전자 차 안 (안 보임)');
+});
+
+test('remote: end puts every screen at the server last pose and starts the catch-up from the same point (ago fast-forwards)', () => {
+  const a = remoteWalker(), b = remoteWalker();
+  for (const { w, at } of [a, b]) { w.startRemote(); at(100); w.remotePose({ ts: 1, x: 3, z: 3 }); w.update(0.016); }
+  a.w.x = 3.4; // 보간 지연 때문에 화면마다 보이던 자리가 조금 다름
+  assert.equal(a.w.end(7, { x: 4, z: 0, ago: 0 }), true);
+  assert.equal(b.w.end(7, { x: 4, z: 0, ago: 0 }), true);
+  assert.deepEqual([a.w.x, a.w.z], [4, 0]);
+  assert.deepEqual([b.w.x, b.w.z], [4, 0]);
+  assert.equal(a.w.mode, 'return'); // 계획표가 없으면 제자리로 걸어감
+  const late = remoteWalker();
+  late.w.startRemote();
+  late.w.end(7, { x: 4, z: 0, ago: 1 }); // 1초 늦게 받음 → 1초 걸은 자리에서 시작
+  run(a.w, 1, 0.05);
+  assert.ok(Math.abs(late.w.x - a.w.x) < 0.01 && Math.abs(late.w.z - a.w.z) < 0.01, `${late.w.x} vs ${a.w.x}`);
+  assert.equal(a.w.end(7, { x: 9, z: 9 }), false, '같은 끝은 한 번만');
+});
+
+test('remote: stale (no pose for long) returns to the schedule; owner puppetPose carries the car driver while riding', () => {
+  const { w, at } = remoteWalker();
+  at(0); w.startRemote();
+  at(REMOTE_STALE_MS + 1); w.update(0.016);
+  assert.notEqual(w.mode, 'remote');
+  const o = walker({ whereIs: () => ({ x: 1, z: 1 }) });
+  o.command({ act: 'ride', place: 'myeongdong', seq: 1, from: 'r-me' });
+  o.update(0.1);
+  assert.deepEqual(o.puppetPose('rangi', 0.5, 42), { t: 'npc.pose', code: 'rangi', ts: 42, x: 1, z: 1, yaw: 0.5, a: null, on: 'r-me' });
 });

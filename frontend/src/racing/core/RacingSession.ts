@@ -33,6 +33,8 @@ import { AiSchedule } from '../race/AiSchedule';
 
 /** 화면 속 AI 실력 기준 (클래스마다). */
 const CLIENT_PACE = (RANK_RULES as { ai: { clientPace: Record<string, number> } }).ai.clientPace;
+/** 셰이더 미리 컴파일을 기다리는 최대 시간 (ms): 넘으면 첫 프레임에 마저 컴파일. */
+const COMPILE_WAIT_MS = 8000;
 /** 출발 손실 기본값 (s, shared/racing-rank.json ai.startLoss): 티켓에 맵 값(aiStart)이 없을 때. 시간표 = 출발 손실 + 나머지를 거리에 고르게. */
 const START_LOSS = (RANK_RULES as { ai: { startLoss: number } }).ai.startLoss;
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
@@ -411,6 +413,8 @@ export class RacingSession {
       },
       PHYSICS_DT,
     );
+    // 멀티: 탭이 가려져도 내 차(방장이면 AI 차도)가 계속 달리고 위치를 보냄 — 안 그러면 다른 사람 화면에서 멈춘 차
+    this.loop.keepAliveHidden = !!this.opts.net;
 
     this.resizeObserver = new ResizeObserver(this.onResize);
     this.resizeObserver.observe(root);
@@ -461,7 +465,9 @@ export class RacingSession {
     this.environment.placeholderEnvironment(this.renderer);
     this.renderer.setRenderTarget(this.postFx?.sceneTarget ?? null);
     try {
-      await this.renderer.compileAsync(this.scene, this.followCamera.camera);
+      // 셰이더 미리 컴파일은 화면 프레임을 기다려서, 가려진 탭(멀티 로딩 중 다른 창)에선 끝나지 않을 수 있다 → 길어야 몇 초만 기다림
+      const wait = typeof document !== 'undefined' && document.hidden ? 0 : COMPILE_WAIT_MS;
+      await Promise.race([this.renderer.compileAsync(this.scene, this.followCamera.camera), new Promise((r) => setTimeout(r, wait))]);
     } finally {
       this.renderer.setRenderTarget(null);
     }
@@ -499,8 +505,42 @@ export class RacingSession {
 
   /** Leave the race (Esc / pause menu): the owner decides what comes next and calls dispose(). */
   exit(): void {
+    this.closeExitConfirm(false);
     if (this.opts.onExit) this.opts.onExit();
     else this.dispose();
+  }
+
+  /** Esc 확인 창 (열려 있으면) · 그 창 때문에 멈췄는지. */
+  private exitConfirm: { el: HTMLDivElement; paused: boolean } | null = null;
+
+  /** Esc 한 번: 나갈지 묻기. 혼자 하기는 그동안 멈춤, 멀티는 계속 달림(서버 시계). */
+  private askExit(): void {
+    const el = document.createElement('div');
+    el.className = 'tc-overlay show rs-exit-confirm';
+    const multi = !!this.opts.net;
+    const practice = !this.race;
+    const what = practice ? '연습을 끝낼까요?' : multi ? '방 레이스에서 나갈까요?' : '레이스에서 나갈까요?';
+    const why = practice ? '지금까지 최고 랩을 보여 줘요.' : '지금 나가면 기권 · 미완주로 기록돼요.';
+    el.innerHTML = `<div class="tc-panel" role="alertdialog" aria-modal="true" aria-label="${what}"><h2>${what}</h2><p>${why}${multi ? ' 내 차는 그동안에도 달리는 중이에요.' : ''}</p>
+      <button type="button" class="primary" data-exit="stay">계속 달리기 (Enter)</button><button type="button" data-exit="leave">나가기 (Esc 한 번 더)</button></div>`;
+    el.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-exit]');
+      if (b?.dataset.exit === 'leave') this.exit();
+      else if (b?.dataset.exit === 'stay') this.closeExitConfirm();
+    });
+    this.root.append(el);
+    const paused = !multi;
+    if (paused) this.setPaused(true);
+    this.exitConfirm = { el, paused };
+    el.querySelector<HTMLButtonElement>('[data-exit="stay"]')?.focus();
+  }
+
+  private closeExitConfirm(resume = true): void {
+    const c = this.exitConfirm;
+    if (!c) return;
+    this.exitConfirm = null;
+    c.el.remove();
+    if (c.paused && resume) this.setPaused(false);
   }
 
   /** 지금까지의 결과: 레이스는 순위표, 연습은 최고 랩만. */
@@ -809,7 +849,15 @@ export class RacingSession {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.code === 'Escape') this.exit();
+    if (e.code === 'Escape' && !e.repeat) {
+      e.preventDefault();
+      // 레이스 중 Esc: 한 번은 확인 창 (실수로 나가 기권 · 미완주가 되지 않게), 창에서 한 번 더 = 나가기
+      if (this.exitConfirm) this.exit();
+      else if (!this.race || this.race.state !== 'finished') this.askExit(); // 결승 뒤(결과 패널)는 바로
+      else this.exit();
+      return;
+    }
+    if (this.exitConfirm && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); this.closeExitConfirm(); return; }
     if (e.code === 'KeyL' && !e.repeat) this.racingLine.mesh.visible = !this.racingLine.mesh.visible;
     if (e.code === 'KeyK' && !e.repeat) this.hud.toast(`카메라 흔들림: ${this.followCamera.cycleShake()}`);
     if (e.code === 'KeyC' && !e.repeat) {

@@ -13,6 +13,15 @@ class BattleMatchTest {
         r.start(1_000);r.tick(4_050);return r;
     }
     BattleMatch.Fighter first(BattleMatch r){return r.players.values().iterator().next();}
+    @Test void privateHurtFeedbackContainsOnlyDamageCauseAndApproximateDirection(){
+        var r=room();var target=first(r);var source=r.players.values().stream().skip(1).findFirst().orElseThrow();
+        target.events.clear();source.events.clear();target.x=0;target.z=0;source.x=10;source.z=0;
+        r.hurt(target,20,source);var combat=target.events.getLast();
+        assertThat(combat).containsEntry("cause","combat").containsEntry("damage",20.0).containsEntry("bearing",Math.PI/2);
+        assertThat(combat).doesNotContainKeys("x","z","source","actor","target");assertThat(source.events).isEmpty();
+        r.hurt(target,1,null);var zone=target.events.getLast();
+        assertThat(zone).containsEntry("cause","zone").containsEntry("damage",1.0).doesNotContainKey("bearing");
+    }
     void advance(BattleMatch r,int ms){for(int i=0;i<ms;i+=50)r.tick(r.lastStep+50);}
     void pick(BattleMatch r,BattleMatch.Fighter p,BattleMatch.Item item){p.x=item.x;p.z=item.z;r.action(p.id,"pickup",item.id,"","",r.lastStep);}
     @Test void emptyStartHasNoWeaponAmmoHealingOrChipAndIndependentFirstLoot(){
@@ -27,9 +36,9 @@ class BattleMatchTest {
     @Test void categoryDamageAndRangeAreIndependentOfCosmeticArt(){
         var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.x=70;p.z=70;p.yaw=0;
         r.shoot(p);var shot=r.bullets.getFirst();
-        assertThat(shot.damage).isEqualTo(20);assertThat(shot.x).isEqualTo(70);assertThat(shot.y).isEqualTo(1.25);assertThat(shot.range).isEqualTo(60);
+        assertThat(shot.damage).isEqualTo(20);assertThat(shot.x).isEqualTo(70);assertThat(shot.y).isEqualTo(BattleTerrain.height(70,70)+1.25);assertThat(shot.range).isEqualTo(60);
         assertThat(p.gun().magazine).isEqualTo(7);
-        assertThat(new BattleMatch.Gun("shotgun").damage()).isEqualTo(7);
+        assertThat(new BattleMatch.Gun("shotgun").damage()).isEqualTo(9);
     }
     @Test void dropPickupPreservesGunStateWithoutManufacturingAmmo(){
         var r=room();var p=first(r);var item=r.loot.stream().filter(i->i.type.equals("gun")&&i.category.equals("pistol")).findFirst().orElseThrow();
@@ -110,7 +119,7 @@ class BattleMatchTest {
     @Test void rifleSustainedFireWidensSpreadAndRestRestoresItWithoutAffectingOtherCategories(){
         var rifle=new BattleMatch.Gun("rifle");double first=rifle.shotSpread(1);
         for(int i=1;i<8;i++)rifle.shotSpread(1+i*.18);
-        assertThat(rifle.shotSpread(2.44)).isEqualTo(first*1.8);
+        assertThat(rifle.shotSpread(2.44)).isEqualTo(first*2.2);
         assertThat(rifle.shotSpread(3)).isEqualTo(first);
         var pistol=new BattleMatch.Gun("pistol");assertThat(pistol.shotSpread(1)).isEqualTo(pistol.shotSpread(1.1));
     }

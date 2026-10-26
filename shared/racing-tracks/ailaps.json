@@ -46,6 +46,30 @@
    "seoul-namsan": {
     "lap": 129.85,
     "start": 4.02
+   },
+   "seoul-isl-kart-gangnam-rev": {
+    "lap": 29.6,
+    "start": 3.8
+   },
+   "seoul-isl-kart-seocho-rev": {
+    "lap": 29.45,
+    "start": 4
+   },
+   "seoul-isl-kart-yongsan-rev": {
+    "lap": 28.53,
+    "start": 2.9
+   },
+   "seoul-isl-kart-nowon-rev": {
+    "lap": 27.3,
+    "start": 3.6
+   },
+   "seoul-isl-kart-gwangjin-rev": {
+    "lap": 26.38,
+    "start": 3.72
+   },
+   "seoul-isl-kart-seongbuk-rev": {
+    "lap": 28.02,
+    "start": 3.55
    }
   },
   "gold": {
@@ -84,6 +108,22 @@
    "seoul-isl-gt4-seongbuk": {
     "lap": 58.78,
     "start": 3.45
+   },
+   "seoul-isl-gt4-yongsan-rev": {
+    "lap": 64.23,
+    "start": 2.33
+   },
+   "seoul-isl-gt4-gwangjin-rev": {
+    "lap": 60.5,
+    "start": 4.12
+   },
+   "seoul-isl-gt4-gangnam-rev": {
+    "lap": 59.7,
+    "start": 2.98
+   },
+   "seoul-isl-gt4-seongbuk-rev": {
+    "lap": 58.75,
+    "start": 3.18
    }
   },
   "platinum": {
@@ -134,6 +174,30 @@
    "seoul-isl-gt3-gangnam": {
     "lap": 77.07,
     "start": 12.67
+   },
+   "seoul-isl-gt3-yongsan-rev": {
+    "lap": 82.27,
+    "start": 1.37
+   },
+   "seoul-isl-gt3-nowon-rev": {
+    "lap": 75.4,
+    "start": 4.02
+   },
+   "seoul-isl-gt3-gwangjin-rev": {
+    "lap": 72.92,
+    "start": 4.73
+   },
+   "seoul-isl-gt3-gangnam-rev": {
+    "lap": 77.15,
+    "start": 3.22
+   },
+   "seoul-isl-gt3-seongbuk": {
+    "lap": 78.68,
+    "start": 2.87
+   },
+   "seoul-isl-gt3-seongbuk-rev": {
+    "lap": 73.12,
+    "start": 0
    }
   },
   "diamond": {
@@ -248,25 +312,49 @@
    "seoul-isl-f1-gangnam": {
     "lap": 75.43,
     "start": 1.9
+   },
+   "seoul-isl-f1-yongsan-rev": {
+    "lap": 76.05,
+    "start": 2
+   },
+   "seoul-isl-f1-nowon-rev": {
+    "lap": 73.83,
+    "start": 2.68
+   },
+   "seoul-isl-f1-gwangjin-rev": {
+    "lap": 72.58,
+    "start": 2.57
+   },
+   "seoul-isl-f1-gangnam-rev": {
+    "lap": 74.73,
+    "start": 1.67
+   },
+   "seoul-isl-f1-seongbuk": {
+    "lap": 62.73,
+    "start": 2.48
+   },
+   "seoul-isl-f1-seongbuk-rev": {
+    "lap": 62.9,
+    "start": 2.5
    }
   }
  },
  "factor": {
   "silver": {
-   "lap": 1.17,
-   "start": 3.77
+   "lap": 1.175,
+   "start": 3.73
   },
   "gold": {
-   "lap": 1.103,
-   "start": 3.47
+   "lap": 1.105,
+   "start": 3.45
   },
   "platinum": {
-   "lap": 1.09,
-   "start": 3.81
+   "lap": 1.096,
+   "start": 3.64
   },
   "diamond": {
-   "lap": 1.1,
-   "start": 2.6
+   "lap": 1.101,
+   "start": 2.55
   }
  }
 }

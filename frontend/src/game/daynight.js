@@ -140,7 +140,7 @@ export class DayNight {
   // 미니게임 무대: 시간대 빛을 약하게만 입힘 (게임하기 어렵지 않게, 땅 색 보정은 끔)
   applyMini(g, hour) {
     U.uDusk.value = 0;
-    if (g.meta.indoor) return;
+    if (g.meta.indoor || g.fixedDaylight) return;
     const sc = g.scene;
     if (!g._dn) {
       const L = [];

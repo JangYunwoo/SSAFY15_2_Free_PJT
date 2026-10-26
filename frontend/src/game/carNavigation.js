@@ -2,8 +2,8 @@
 //  차로 길 안내 · 자동 운전 (걷기 안내 navigation.js 의 차 버전)
 //  - 길: 지도에 이미 있는 칸 중 차가 설 수 있는 칸(isDrivableTile + 실제 땅 판정)만 이어 찾는다
 //    차도 · 강변도로를 먼저 타고(비용 1), 광장 1.5, 그 밖(풀밭 · 모래)은 4, 트램 선로는 +8. 다리도 건넌다
-//    도로 레이스 코스와 같은 다듬기(smooth · resample) → 1m 간격 중심선 { x, z, s }
-//  - 자동 운전: 도로 레이스 검증 운전(tests/roadRaceDrive.js)과 같은 규칙. 앞 커브 반경에서 그 차가 돌 수
+//    꺾은선 다듬기(pathLine.js smooth · resample) → 1m 간격 중심선 { x, z, s }
+//  - 자동 운전: 앞 커브 반경에서 그 차가 돌 수
 //    있는 속도까지만 내고, 막히면 잠깐 후진. 터보는 쓰지 않는다. 남은 거리에 맞춰 멈춤
 //  - 차 성능(physics)은 그대로 쓴다. 자동 운전은 키(W/A/S/D)만 대신 누른다 → 벽 · 충돌 규칙은 손 운전과 같음
 // ============================================================
@@ -12,7 +12,7 @@ import { gridPath, isDrivableTile, surfaceKind } from './roadPlan.js';
 import { groundMasks, surfacePassable } from './terrainSurface.js';
 import { TRAVEL_SCALE } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
-import { projectCourse, resample, smooth } from './roadRaceCourse.js';
+import { projectLine, resample, smooth } from './pathLine.js';
 
 export const STRIDE = ACTOR * TRAVEL_SCALE;
 export const CAR_NAV = { snap: 6, arrive: 3, offRoute: 6, rerouteEvery: 1.5, stuckStop: 6 };
@@ -69,7 +69,7 @@ export function buildDriveRoute(map, from, to, { snap = CAR_NAV.snap, canDrive =
 
 /** 지금 자리가 길 어디쯤인지: { index, dist(길에서 떨어진 거리), s, remain } */
 export function routeOn(route, pos, hint = null) {
-  const pr = projectCourse(route, pos, hint, 4, 40) ?? projectCourse(route, pos);
+  const pr = projectLine(route, pos, hint, 4, 40) ?? projectLine(route, pos);
   const length = route.points[route.points.length - 1].s;
   return { ...pr, remain: Math.max(0, length - pr.s) };
 }

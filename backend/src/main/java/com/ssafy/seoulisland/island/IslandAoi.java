@@ -16,7 +16,7 @@ import java.util.Set;
  *   <li>{@link Level#GLANCE} 사람은 멀거나 실내지만 <b>세워 둔 차</b>가 far 안: 들어올 때 한 번만 (차 자리를 알게)</li>
  *   <li>없음 = 멂: 위치를 안 보낸다 (5초마다 roster 로 대강의 자리만)</li>
  * </ul>
- * 같은 실내 장소(가게 {@code shop:} · 집 {@code space:} · 레이스 방 {@code race:} · 미니게임 {@code mini:} · 열차)는 거리와 상관없이
+ * 같은 실내 장소(가게 {@code shop:} · 집 {@code space:} · 미니게임 {@code mini:} · 열차)는 거리와 상관없이
  * <b>그 안 사람끼리만</b> NEAR. 바깥(world · boat · tour)은 바깥 사람끼리 거리로. 열차 안 사람은 바깥 사람을 본다 (창밖으로 섬이 보임).
  *
  * <p>한 tick 안에서만 쓰는 계산 도구다 (섬 잠금 안에서 {@link #rebuild} → {@link #around}).
@@ -55,9 +55,9 @@ final class IslandAoi {
         return OUTDOOR.contains(place) || "train".equals(place);
     }
 
-    /** 이 주민의 차가 섬에 보이는지 (레이스 방 안의 차는 그 방 사람만 봄, raceSpace.js) */
+    /** 이 주민의 차가 섬에 보이는지 */
     private static boolean carShown(Resident r) {
-        return r.carOn && !r.place.startsWith("race:");
+        return r.carOn;
     }
 
     static long cell(double x, double z) {

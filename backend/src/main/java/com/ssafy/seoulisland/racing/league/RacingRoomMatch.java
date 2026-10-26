@@ -210,7 +210,11 @@ final class RacingRoomMatch {
     /** 경주 중 위치. 반환: null = 받음/무시, 아니면 snap 메시지 내용. */
     synchronized Map<String, Object> position(UUID sender, int slot, int seq, double[] p, double[] q, double[] vel, double steer, long now) {
         Racer r = owned(sender, slot);
-        if (r == null || !r.active() || !"racing".equals(phase)) return null;
+        // 결승 뒤에도 위치는 받아 방에 보낸다 (판정만 안 함): 안 그러면 다른 화면에서 결승선 25 m 앞(판정 반경)에 선 차로 남아
+        // 뒤차들이 막혀 못 들어왔다
+        boolean racing = r != null && r.active();
+        boolean cooling = r != null && r.finished && !r.left && !r.dnf;
+        if ((!racing && !cooling) || !"racing".equals(phase)) return null;
         if (seq <= r.lastSeq) return null; // 늦게 온 · 같은 순서 메시지
         r.lastSeq = seq;
         if (!finite(p) || !finite(q) || !finite(vel) || !Double.isFinite(steer)) return snap(r);
@@ -226,7 +230,7 @@ final class RacingRoomMatch {
         System.arraycopy(q, 0, r.q, 0, 4);
         System.arraycopy(vel, 0, r.v, 0, 3);
         r.steer = steer; r.lastAt = now; r.placed = true;
-        if (!first) judge(r, px, pz, now);
+        if (!first && racing) judge(r, px, pz, now);
         return null;
     }
 

@@ -1,0 +1,42 @@
+{
+  "adapter": "drawnBlaster.js buildDrawnBlaster; preserve art grip and muzzle",
+  "rule": "visual only; no gameplay changes",
+  "presets": {
+    "pistol": {
+      "art": "textures/gun_pistol_default.json",
+      "targetSpanM": 0.82,
+      "rotationEuler": [
+        0,
+        0,
+        1.5707963267948966
+      ],
+      "groundClearanceM": 0.012,
+      "base": "textures/pickup_base_pistol.png",
+      "customArtAllowed": true
+    },
+    "rifle": {
+      "art": "textures/gun_rifle_default.json",
+      "targetSpanM": 1.08,
+      "rotationEuler": [
+        0,
+        0,
+        1.5707963267948966
+      ],
+      "groundClearanceM": 0.012,
+      "base": "textures/pickup_base_rifle.png",
+      "customArtAllowed": true
+    },
+    "shotgun": {
+      "art": "textures/gun_shotgun_default.json",
+      "targetSpanM": 1.02,
+      "rotationEuler": [
+        0,
+        0,
+        1.5707963267948966
+      ],
+      "groundClearanceM": 0.012,
+      "base": "textures/pickup_base_shotgun.png",
+      "customArtAllowed": true
+    }
+  }
+}

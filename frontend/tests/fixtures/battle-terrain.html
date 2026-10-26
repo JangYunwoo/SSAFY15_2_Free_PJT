@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAP-01 v2 · 지형 검수</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1d211f;color:#f0eee6;font:14px/1.5 system-ui,sans-serif}header{display:flex;justify-content:space-between;gap:20px;padding:17px 24px;border-bottom:1px solid #ffffff22;align-items:center}h1{font-size:19px;margin:0;font-weight:650}p{margin:4px 0 0;color:#b7bcb4;font-size:12px}nav{display:flex;gap:6px;flex-wrap:wrap}button{font:inherit;min-height:40px;border:1px solid #9ba49465;background:#292e29;color:#e9ece3;border-radius:5px;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{color:#1d211f;background:#d0d6bd;border-color:#d0d6bd}button:focus-visible,a:focus-visible{outline:3px solid #e6be80;outline-offset:3px}main{height:calc(100dvh - 126px);min-height:340px;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none}.note,.stats{position:absolute;pointer-events:none;background:#1c211ed9;border:1px solid #aeb8a82c;padding:10px 13px;border-radius:5px;font-size:12px}.note{left:24px;top:18px;color:#d2d7ca}.note strong{font-size:13px;color:#fff}.stats{right:24px;bottom:18px;color:#d2d7ca}footer{padding:10px 24px;font-size:12px;color:#aeb5a9;display:flex;gap:20px;justify-content:space-between}a{color:#d0d6bd}#status.error{color:#ffb39b}@media(max-width:860px){header{align-items:flex-start;flex-direction:column;gap:12px;padding:14px}h1{font-size:17px}main{height:calc(100dvh - 192px)}.note{left:14px;top:12px;max-width:65%}.stats{right:14px;max-width:70%}footer{padding:10px 14px;gap:8px;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><div><h1>MAP-01 / 굴곡 지형 v2</h1><p>32 × 32m · 자갈길 / 바퀴 홈 / 젖은 토양 / 가장자리 식생</p></div><nav aria-label="지형 검수 도구"><button data-view="hero" aria-pressed="true">지형 보기</button><button data-view="detail" aria-pressed="false">노면 가까이</button><button data-view="overview" aria-pressed="false">전체 형태</button><button data-view="first" aria-pressed="false">눈높이</button><button id="wire" aria-pressed="false">메시 확인</button><button id="scale" aria-pressed="false">주민 크기</button><button id="lod" aria-pressed="false">LOD1</button></nav></header>
+<main><canvas id="view" aria-label="굴곡 지형 3D 미리보기. 마우스로 회전하고 휠로 확대할 수 있습니다."></canvas><div class="note"><strong>실제 GLB 렌더링</strong><br>드래그: 회전 · 오른쪽 드래그: 이동 · 휠: 확대<br><span id="status" role="status">지형과 PBR 텍스처 불러오는 중…</span></div><div class="stats" id="stats">높이 데이터를 읽는 중…</div></main>
+<footer><span>에셋 검수 화면 · 실제 경기의 이동/탄환/카메라 지형 판정은 별도 연결 필요</span><a href="./battle-ground.html">v1 평면판 보기</a></footer>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { Avatar, defaultLook } from '/src/game/character.js';
+
+const canvas=document.querySelector('#view'), status=document.querySelector('#status');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#c4cdd0');
+const camera=new THREE.PerspectiveCamera(57,1,.05,600);
+const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.maxDistance=90;controls.minDistance=.25;controls.maxPolarAngle=Math.PI*.495;
+const sunDirection=new THREE.Vector3(-.63,.44,.64).normalize();
+const sky=new Sky();sky.scale.setScalar(400);sky.material.uniforms.sunPosition.value.copy(sunDirection);sky.material.uniforms.turbidity.value=3;sky.material.uniforms.rayleigh.value=1.3;sky.material.uniforms.cloudCoverage.value=.12;sky.material.uniforms.showSunDisc.value=false;
+const skyScene=new THREE.Scene();skyScene.add(sky);
+const pmrem=new THREE.PMREMGenerator(renderer), environment=pmrem.fromScene(skyScene,.06,.1,700);scene.environment=environment.texture;scene.environmentIntensity=.28;pmrem.dispose();
+scene.add(sky);scene.add(new THREE.HemisphereLight('#d6e1ee','#635b47',.35));
+const sun=new THREE.DirectionalLight('#fff1d5',2.7);sun.position.copy(sunDirection).multiplyScalar(40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:.1,far:100});sun.shadow.bias=-.00008;sun.shadow.normalBias=.012;scene.add(sun);
+const base=new URL('/@fs/C:/Users/SSAFY/Desktop/S15P31B206/assets/battle-royale/exports/ground-v2/',location.origin).href;
+const loader=new GLTFLoader();
+let lod0,lod1,heightfield,showLod=false;
+const wireMaterials=[],raycaster=new THREE.Raycaster();
+const avatar=new Avatar({...defaultLook(),shirt:'#e0d8be',pants:'#515c51'},{height:1.7});avatar.root.visible=false;avatar.root.rotation.y=Math.PI;scene.add(avatar.root);
+function prepare(root){root.traverse(obj=>{if(!obj.isMesh)return;const water=obj.name.includes('puddle');obj.castShadow=!water;obj.receiveShadow=!water;for(const material of (Array.isArray(obj.material)?obj.material:[obj.material])){for(const tex of [material.map,material.normalMap,material.roughnessMap,material.aoMap])if(tex)tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());material.wireframe=document.querySelector('#wire').getAttribute('aria-pressed')==='true';if(!wireMaterials.includes(material))wireMaterials.push(material);}});}
+function footHeight(x,z){if(!heightfield)return 0;const {grid,step_m,origin_xz,heights}=heightfield;const gx=THREE.MathUtils.clamp((x-origin_xz[0])/step_m,0,grid-1.00001),gz=THREE.MathUtils.clamp((z-origin_xz[1])/step_m,0,grid-1.00001),ix=Math.floor(gx),iz=Math.floor(gz),tx=gx-ix,tz=gz-iz;return THREE.MathUtils.lerp(THREE.MathUtils.lerp(heights[iz][ix],heights[iz][ix+1],tx),THREE.MathUtils.lerp(heights[iz+1][ix],heights[iz+1][ix+1],tx),tz);}
+function placeAvatar(){if(!lod0)return;const x=-.15,z=4.8;raycaster.set(new THREE.Vector3(x,20,z),new THREE.Vector3(0,-1,0));const terrain=lod0.getObjectByName('GEO-ground-v2-terrain');const hit=terrain?raycaster.intersectObject(terrain,true)[0]:null;avatar.root.position.set(x,hit?.point.y??footHeight(x,z),z);}
+function counts(root){let triangles=0;root.traverse(o=>{if(o.isMesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});return triangles;}
+function updateStats(){if(!heightfield||!lod0)return;const span=heightfield.max_height_m-heightfield.min_height_m;document.querySelector('#stats').textContent=`${showLod?'LOD1 · 바닥만':'LOD0 · 지형+풀+자갈'} / ${counts(showLod?lod1:lod0).toLocaleString()} triangles · 높이 차 ${span.toFixed(2)}m`;}
+function setView(view){const h=footHeight(3,9),views={hero:[[6.8,3.7,11.5],[0,.35,0]],detail:[[3,1.6,9],[1.8,.1,4.5]],overview:[[24,24,30],[0,.1,0]],first:[[3,h+1.6,9],[1.8,.45,-5]]};camera.position.set(...views[view][0]);controls.target.set(...views[view][1]);controls.update();document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));}
+document.querySelector('nav').addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.view)setView(button.dataset.view);if(button.id==='wire'){const enabled=button.getAttribute('aria-pressed')!=='true';wireMaterials.forEach(m=>{m.wireframe=enabled;});button.setAttribute('aria-pressed',String(enabled));}if(button.id==='scale'){avatar.root.visible=!avatar.root.visible;button.setAttribute('aria-pressed',String(avatar.root.visible));}if(button.id==='lod'&&lod0){button.disabled=true;try{if(!lod1){lod1=(await loader.loadAsync(base+'terrain_realistic_v2_LOD1.glb')).scene;prepare(lod1);scene.add(lod1);}showLod=!showLod;lod0.visible=!showLod;lod1.visible=showLod;button.setAttribute('aria-pressed',String(showLod));updateStats();}catch(error){status.textContent='LOD1 로드 실패: '+error.message;status.classList.add('error');console.error(error);}finally{button.disabled=false;}}});
+function resize(){renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);camera.aspect=canvas.clientWidth/canvas.clientHeight;camera.updateProjectionMatrix();}addEventListener('resize',resize);resize();setView('hero');
+try{const [gltf,data]=await Promise.all([loader.loadAsync(base+'terrain_realistic_v2.glb'),fetch(base+'terrain_heightfield.json').then(r=>{if(!r.ok)throw new Error('heightfield '+r.status);return r.json();})]);lod0=gltf.scene;heightfield=data;prepare(lod0);scene.add(lod0);lod0.updateMatrixWorld(true);placeAvatar();updateStats();status.textContent='GLB · 높이 데이터 로드 완료';setView('hero');}catch(error){status.textContent='로드 실패: '+error.message;status.classList.add('error');console.error(error);}
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+</script>
+</body></html>

@@ -397,11 +397,3 @@ export function stopStepOk(stops, x, z, nx, nz, y, groundAt) {
   return true;
 }
 
-// 레이스 중 트램 멈춤 판정 (railway.js Railway.update 가 씀): 지금 앞·뒤가 코스 밖인데 look 칸 앞이 코스 위면 멈춤
-//  at(d) = 거리 d 의 궤도 위 자리 {x, z, h} · onCourse(x, z, h) = 코스 위인지 (높이로 고가는 뺄 수 있음) · 코스 위에 있으면 빠져나가게 그대로 감
-export function tramHeldByRace(at, head, dir, trainLen, onCourse, step, look = 8) {
-  const on = (d) => { const p = at(d); return onCourse(p.x, p.z, p.h ?? 0); };
-  if (on(head) || on(head - trainLen * dir)) return false;
-  for (let k = 0; k <= look; k += 0.5) if (on(head + (k + step) * dir)) return true;
-  return false;
-}
