@@ -152,38 +152,64 @@ function Logout({ onDone }) {
 
 // ---------- 유저 ----------
 
+const PLAYER_FILTERS = [['', '전체'], ['online', '지금 접속'], ['new', '최근 7일 가입'], ['beta', '베타 테스터'], ['admin', '관리자'], ['suspended', '정지']];
+const PLAYER_SORTS = [['recent', '최근 가입순'], ['seen', '최근 접속순'], ['coin', '잔액 많은순'], ['oldest', '오래된 가입순']];
+const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : '-');
+
+// 들어오면 전체 목록 (최근 가입순 50명). 거르기 · 순서 · 검색어를 바꾸면 처음부터 다시, [더 보기]로 이어서
 function Players({ focus, api }) {
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState('recent');
   const [list, setList] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
   const [selected, setSelected] = useState(focus || null);
   useEffect(() => { if (focus) setSelected(focus); }, [focus]);
   const [error, setError] = useState('');
-  const search = (e) => {
-    e?.preventDefault();
+  const load = useCallback((offset = 0, query = q) => {
     setError('');
-    call('GET', `/admin/players?q=${encodeURIComponent(q)}`).then((r) => setList(r.players)).catch((err) => setError(why(err)));
-  };
+    const params = new URLSearchParams({ q: query, filter, sort, offset: String(offset) });
+    call('GET', `/admin/players?${params}`)
+      .then((r) => { setList((prev) => (offset ? [...(prev || []), ...r.players] : r.players)); setHasMore(r.hasMore); })
+      .catch((err) => setError(why(err)));
+  }, [q, filter, sort]);
+  // 거르기 · 순서가 바뀌면 바로 다시 (검색어는 [찾기]를 눌렀을 때만)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(0); }, [filter, sort]);
+  const search = (e) => { e?.preventDefault(); load(0); };
   return (
     <section className="split">
       <div>
         <form className="row" onSubmit={search}>
           <input placeholder="닉네임 · 섬 공개 번호 · 플레이어 ID · 로그인/GitLab 아이디" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="submit">찾기</button>
+          {q && <button type="button" className="ghost" onClick={() => { setQ(''); load(0, ''); }}>지우기</button>}
         </form>
+        <div className="row">
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            {PLAYER_FILTERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            {PLAYER_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </div>
         {error && <p className="error">{error}</p>}
-        {list && list.length === 0 && <p className="muted">찾은 유저가 없어요.</p>}
+        {list === null && !error && <p className="muted">불러오는 중…</p>}
+        {list && list.length === 0 && <p className="muted">조건에 맞는 유저가 없어요.</p>}
         {list && list.length > 0 && (
           <table>
-            <thead><tr><th>닉네임</th><th>잔액</th><th>상태</th><th>접속</th></tr></thead>
+            <thead><tr><th>닉네임</th><th>잔액</th><th>가입</th><th>최근 접속</th><th>상태</th><th>접속</th></tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id} className={selected === p.id ? 'on' : ''} onClick={() => setSelected(p.id)}>
-                  <td>{p.nickname}{p.role === 'ADMIN' ? ' 🛡️' : ''}</td><td>{bell(p.coinBalance)}</td><td>{p.status}</td><td>{p.online ? '🟢' : ''}</td>
+                  <td>{p.nickname}{p.role === 'ADMIN' ? ' 🛡️' : ''}{p.betaTester ? ' 🧪' : ''}</td><td>{bell(p.coinBalance)}</td>
+                  <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{p.status}</td><td>{p.online ? '🟢' : ''}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+        {hasMore && <button type="button" className="ghost" onClick={() => load(list.length)}>더 보기</button>}
       </div>
       <div>{selected ? <PlayerDetail id={selected} api={api} /> : <p className="muted">왼쪽에서 유저를 고르세요.</p>}</div>
     </section>

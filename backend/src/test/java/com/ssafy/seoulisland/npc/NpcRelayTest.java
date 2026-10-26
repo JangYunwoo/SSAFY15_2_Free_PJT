@@ -10,8 +10,8 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,15 +22,18 @@ import com.ssafy.seoulisland.npc.NpcLlm.NpcLlmException;
 /** relay 모드: 질문을 줄에 세우고 GPU PC 릴레이가 가져가 답한다. 릴레이가 없으면 기다리지 않는다 */
 class NpcRelayTest {
 
-    // 기다리는(블로킹) 작업이 여럿 겹친다. 공용 풀은 CI 의 적은 코어에서 스레드가 모자라 줄이 밀리므로 따로 둔다
-    private static final ExecutorService POOL = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "npc-relay-test");
+    /**
+     * 기다리는 claim · complete 를 돌릴 전용 스레드. 공용 ForkJoin 풀은 코어가 적은 CI 에서 스레드가 하나뿐이라
+     * 5초 기다리는 보조 PC claim 이 그 스레드를 잡으면 나머지가 못 돌아 보조 claim 이 빈손으로 끝났다 (backupWaitsForMain, CI 에서만 실패)
+     */
+    static final ExecutorService POOL = Executors.newCachedThreadPool(run -> {
+        Thread t = new Thread(run, "npc-relay-test");
         t.setDaemon(true);
         return t;
     });
 
-    static <T> CompletableFuture<T> async(Supplier<T> task) {
-        return CompletableFuture.supplyAsync(task, POOL);
+    static <T> CompletableFuture<T> async(Supplier<T> work) {
+        return CompletableFuture.supplyAsync(work, POOL);
     }
 
     static NpcRelay relay(Duration timeout) {
