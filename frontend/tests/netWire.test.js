@@ -104,3 +104,13 @@ test('move: 9B · 차 14B 왕복 (서버 IslandSocketTest 의 바이트와 같�
   assert.equal(decodeMove(encodeMove({ x: NaN, y: Infinity, z: 0, yaw: NaN, a: '?' })).x, 0);
   assert.equal(decodeMove(new Uint8Array([2, 0x81, 0, 0, 0, 0, 0, 0, 0])), null);
 });
+
+test('벤치에 앉음(bench) · 바다 낚시(fish) 자세도 move · state 로 그대로 간다 (예전엔 idle 로 바뀌어 남들 눈에 그냥 서 있었음)', () => {
+  for (const a of ['bench', 'fish']) {
+    assert.equal(decodeMove(encodeMove({ x: 1, y: 0, z: 2, yaw: 0, a, car: null })).a, a);
+    const t = new StateTable();
+    t.learn({ id: 'p1', s: 7, x: 0, y: 0, z: 0, yaw: 0, a: 'idle', pl: 'world' });
+    const [p] = t.decode(encodeState([{ s: 7, p: { x: 1, y: 0, z: 2, yaw: 0, a } }]));
+    assert.equal(p.a, a);
+  }
+});
