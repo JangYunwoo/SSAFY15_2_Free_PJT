@@ -1,17 +1,22 @@
 import * as THREE from 'three';
+import { SEA_FISH } from './seaFishCatalog.js';
 
 // 기존 낚시의 힘 모으기 → 던지기 → 입질 → 끌어올리기를 월드 장면에서 진행한다.
 // 서버 미니게임 입장이나 벨 보상은 사용하지 않는다.
-const MINNOW = { name: '송사리', color: '#a9c9d7', size: [5, 9], diff: 0.12 };
+const MINNOW = SEA_FISH[0];
 const WATER_Y = -0.48;
 const REEL_BAR_HEIGHT = 0.30;
 const REEL_TAP_STEP = 0.08;
 const REEL_FALL_SPEED = 0.22;
 const REEL_FISH_SPEED = 0.22;
+const REEL_PROGRESS_TIME_SCALE = 1.5;
+const REEL_PROGRESS_GAIN = 0.3 / REEL_PROGRESS_TIME_SCALE;
+const REEL_PROGRESS_LOSS = 0.22 / REEL_PROGRESS_TIME_SCALE;
 
 export const reelBarAfterPress = (position) => Math.min(1 - REEL_BAR_HEIGHT, position + REEL_TAP_STEP);
 export const reelBarAfterTick = (position, dt, held) => held ? position : Math.max(0, position - REEL_FALL_SPEED * dt);
 export const reelFishAfterTick = (position, target, dt) => position + THREE.MathUtils.clamp(target - position, -REEL_FISH_SPEED * dt, REEL_FISH_SPEED * dt);
+export const reelProgressAfterTick = (progress, fishInBar, dt) => progress + (fishInBar ? REEL_PROGRESS_GAIN : -REEL_PROGRESS_LOSS) * dt;
 
 function part(w, h, d, color, x, y, z, parent) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
@@ -21,9 +26,10 @@ function part(w, h, d, color, x, y, z, parent) {
 }
 
 export class WorldSeaFishing {
-  constructor(scene, hudParent, onCatch) {
+  constructor(scene, hudParent, onCatch, onCast) {
     this.scene = scene;
     this.onCatch = onCatch;
+    this.onCast = onCast;
     this.rod = new THREE.Group();
     part(0.035, 0.035, 1.7, '#8a5428', 0, 0, 0.75, this.rod);
     part(0.07, 0.07, 0.25, '#3b2416', 0, 0, -0.08, this.rod);
@@ -76,6 +82,9 @@ export class WorldSeaFishing {
     this.avatar = avatar;
     this.spot = spot;
     this.phase = 'ready';
+    this.castToken = (this.castToken || 0) + 1;
+    this.fish = null;
+    this.pendingResult = null;
     this.held = false;
     this.caught = 0;
     this.arm = this.armX = -0.9;
@@ -84,12 +93,15 @@ export class WorldSeaFishing {
     this.bobber.visible = this.line.visible = true;
     this.hud.hidden = false;
     this.reelEl.hidden = true;
+    this.fishEl.removeAttribute('title');
     this.meter(null);
     this.message('Space 또는 마우스를 꾹 눌러 힘을 모으고 떼어 던지기 · E 종료');
   }
 
   stop() {
     this.phase = 'off';
+    this.castToken = (this.castToken || 0) + 1;
+    this.pendingResult = null;
     this.held = false;
     this.rod.removeFromParent();
     this.bobber.visible = this.line.visible = false;
@@ -105,6 +117,7 @@ export class WorldSeaFishing {
       this.phase = 'charge'; this.chargeT = 0; this.meter(0);
       this.message('던질 힘을 모으는 중…');
     } else if (this.phase === 'wait') {
+      if (this.waitT <= 0 && !this.fish) { this.message('입질 정보를 확인하는 중…'); return; }
       this.message('너무 빨리 당겼어요. 다시 던져 보세요');
       this.retrieve();
     } else if (this.phase === 'bite') {
@@ -123,6 +136,17 @@ export class WorldSeaFishing {
     this.held = false;
     if (this.phase !== 'charge') return;
     this.phase = 'fly'; this.flyT = 0;
+    const token = this.castToken = (this.castToken || 0) + 1;
+    this.fish = null;
+    this.pendingResult = null;
+    Promise.resolve().then(() => this.onCast?.() || MINNOW).then((fish) => {
+      if (token !== this.castToken || !this.active) return;
+      this.fish = fish;
+    }).catch((error) => {
+      if (token !== this.castToken || !this.active) return;
+      this.message(error?.message || '낚시 기록을 시작하지 못했어요');
+      this.retrieve();
+    });
     this.meter(null);
     this.from.copy(this.tip.getWorldPosition(this.tmp));
     const distance = (2.2 + this.power * 4) * 3;
@@ -160,8 +184,8 @@ export class WorldSeaFishing {
     } else if (this.phase === 'wait') {
       this.waitT -= dt;
       b.position.y = WATER_Y + Math.sin(t * 3) * 0.03;
-      if (this.waitT <= 0) {
-        this.phase = 'bite'; this.biteT = 0.85 - MINNOW.diff * 0.3;
+      if (this.waitT <= 0 && this.fish) {
+        this.phase = 'bite'; this.biteT = 0.85 - this.fish.difficulty * 0.3;
         this.message('입질! 지금 Space 또는 마우스를 누르세요!');
       }
     } else if (this.phase === 'bite') {
@@ -170,28 +194,52 @@ export class WorldSeaFishing {
       if (this.biteT <= 0) { this.message('놓쳤어요. 다시 던져 보세요'); this.retrieve(); }
     } else if (this.phase === 'reel') {
       this.barPos = reelBarAfterTick(this.barPos, dt, this.held);
+      const difficulty = this.fish?.difficulty || MINNOW.difficulty;
       this.fishT -= dt;
-      if (this.fishT <= 0) { this.fishTarget = Math.random(); this.fishT = 0.9 + Math.random() * 1.2; }
-      this.fishPos = reelFishAfterTick(this.fishPos, this.fishTarget, dt);
-      this.progress += (this.fishPos >= this.barPos && this.fishPos <= this.barPos + REEL_BAR_HEIGHT ? 0.3 : -0.22) * dt;
+      if (this.fishT <= 0) { this.fishTarget = Math.random(); this.fishT = (0.9 + Math.random() * 1.2) / (1 + difficulty * 0.75); }
+      this.fishPos = reelFishAfterTick(this.fishPos, this.fishTarget, dt * (1 + difficulty * 0.8));
+      this.progress = reelProgressAfterTick(this.progress, this.fishPos >= this.barPos && this.fishPos <= this.barPos + REEL_BAR_HEIGHT, dt);
       this.barEl.style.bottom = `${this.barPos * 100}%`;
       this.fishEl.style.bottom = `${this.fishPos * 100}%`;
       this.progressEl.style.height = `${THREE.MathUtils.clamp(this.progress, 0, 1) * 100}%`;
       b.position.y = WATER_Y - 0.05 + Math.sin(t * 18) * 0.05;
       this.armX = -1.2 + Math.sin(t * 20) * 0.08;
       if (this.progress >= 1) {
-        const size = Math.round(MINNOW.size[0] + Math.random() * (MINNOW.size[1] - MINNOW.size[0]));
-        this.caught++;
-        this.onCatch?.(size, this.caught);
-        this.message(`송사리 ${size}cm 낚았다! · 지금까지 ${this.caught}마리`);
-        this.retrieve();
-      } else if (this.progress <= 0) { this.message('송사리가 도망갔어요'); this.retrieve(); }
+        this.phase = 'claim';
+        this.reelEl.hidden = true;
+        this.message('생선을 끌어올리는 중…');
+        const token = this.castToken;
+        Promise.resolve().then(() => this.onCatch?.(this.fish)).then((caught) => {
+          if (token !== this.castToken || !this.active) return;
+          if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error('어획 기록을 확인하지 못했어요');
+          this.pendingResult = { caught: true, text: `${caught.name} ${caught.lengthCm}cm 낚았다! · 지금까지 ${this.caught + 1}마리${caught.salePrice ? ` · 판매가 ${caught.salePrice}벨` : ''}` };
+          this.retrieve();
+        }).catch((error) => {
+          if (token !== this.castToken || !this.active) return;
+          this.pendingResult = { caught: false, text: error?.message || '생선 획득 기록을 저장하지 못했어요' };
+          this.retrieve();
+        });
+      } else if (this.progress <= 0) { this.message('물고기가 도망갔어요'); this.retrieve(); }
+    } else if (this.phase === 'caught') {
+      this.caughtT -= dt;
+      if (this.caughtT <= 0) { this.phase = 'ready'; this.armX = -0.9; this.message('Space 또는 마우스를 꾹 눌러 다시 던지기 · E 종료'); }
     } else if (this.phase === 'retrieve') {
       this.retT += dt / 0.45;
       const k = Math.min(1, this.retT);
       b.position.lerpVectors(this.from, this.tip.getWorldPosition(this.tmp), k);
       b.position.y += Math.sin(k * Math.PI) * 0.6;
-      if (k >= 1) { this.phase = 'ready'; this.armX = -0.9; this.message('Space 또는 마우스를 꾹 눌러 다시 던지기 · E 종료'); }
+      if (k >= 1) {
+        this.armX = -0.9;
+        if (this.pendingResult) {
+          const result = this.pendingResult;
+          this.pendingResult = null;
+          if (result.caught) this.caught++;
+          this.phase = 'caught'; this.caughtT = 1.8;
+          this.message(result.text);
+        } else {
+          this.phase = 'ready'; this.message('Space 또는 마우스를 꾹 눌러 다시 던지기 · E 종료');
+        }
+      }
     }
 
     this.arm += (this.armX - this.arm) * Math.min(1, dt * (this.phase === 'fly' ? 25 : 12));

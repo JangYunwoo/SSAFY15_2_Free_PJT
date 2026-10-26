@@ -1,0 +1,32 @@
+[
+  {"id": "conductor.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "지금은 {about}이에요. 조용히 들어도 괜찮아요.", "emotion": "neutral"},
+    {"text": "여기는…{about}이에요. 잠시 같이 쉬어 가요.", "emotion": "neutral"},
+    {"text": "예술의전당이에요. 저 문 너머가 제 무대예요.", "emotion": "neutral"},
+    {"text": "예술의전당 뒤 정원이에요. 아침엔 새소리가 첫 소절처럼 들려요.", "emotion": "happy"},
+    {"text": "예술의전당 근처예요. 바로 뒤 작은 관사가 제 집이고요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "아직 첫 소절이네요. 서두르지 말고 천천히 알아 가요.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 이야기 나눈 사이지요. 목소리 박자가 이제 익숙해요.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "친구라고 불러도 될까요? 이야기할 때 마음이 편해요.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "곁에 있으면 쉼표 같은 분이에요. 오래 함께 연주하고 싶어요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "음, 그건 조금 더 들어 봐야 알 것 같아요.", "emotion": "neutral"},
+    {"text": "같은 곡을 함께 듣는 사이, 그 정도로 해 둘까요?", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 따로 부탁드릴 게 없어요. 생기면 말씀드릴게요.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거면 돼요. 서두르지 않아도 괜찮아요.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}였지요. 연습 끝나기 전까지만 해 주면 좋겠어요.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 해 주셨군요. 어땠는지 천천히 들려주세요.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 아까 다 해 주셨어요. 고마워요, 오늘 하루가 한결 고르네요.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁이라면 잠시 생각을 골라 볼게요. 떠오르면 말씀드릴게요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "함께 이야기 나눈 건 기억해요. 다만 자세한 소절이 흐려져서, 다시 들려줄래요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "전에 만났던 건 마음에 남아 있어요. 내용은 희미하니 한 번만 더 말해 줘요.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안해요, 잘 떠오르지 않아요. 천천히 다시 말해 줄래요?", "emotion": "sad"},
+    {"text": "제 기억엔 그 부분이 쉼표로 남아 있네요. 다시 들려주세요.", "emotion": "neutral"},
+    {"text": "악보 생각에 놓쳤나 봐요. 한 번만 더 이야기해 줄래요?", "emotion": "neutral"}
+  ]}
+]

@@ -52,7 +52,10 @@
   ]},
   {"id": "fashion.weather.1", "topic": "weather", "replies": [
     {"text": "응, 하늘이 맑아서 그림자가 진해. 찍기 좋은 날이야.", "emotion": "happy"},
-    {"text": "이런 날은 노을도 예뻐. 이따 서울숲 갈래냥.", "emotion": "happy"}
+    {"text": "이런 날은 노을도 예뻐. 이따 서울숲 갈래냥.", "emotion": "happy"},
+    {"text": "흐린 날도 좋아. 빛이 부드러워서 얼굴이 예쁘게 나와.", "emotion": "happy"},
+    {"text": "비 오면 못 나가. 사진기 젖을까 봐.", "emotion": "sad"},
+    {"text": "구름 낀 오후는 벽돌 색이 차분해져냥.", "emotion": "neutral"}
   ]},
   {"id": "fashion.rain.1", "topic": "rain", "replies": [
     {"text": "비 오면 사진기 젖는데… 오늘은 처마 밑에 있어야겠다.", "emotion": "scared"},

@@ -92,6 +92,10 @@ export const LATE_CLIPS = Object.freeze([
   // 고척돔 동쪽 안양천가 지그재그 (곧게 편 안양천로가 대신)
   Object.freeze({ id: 'anyang-zigzag', names: Object.freeze(['실제 하위 도로']), rect: Object.freeze([-92, -84.2, 92.5, 121.6]) }),
   Object.freeze({ id: 'noksapyeong-hook', names: Object.freeze(['녹사평대로']), rect: Object.freeze([9.5, 13, 24.5, 30.3]) }),
+  // 중랑장미공원 서쪽 중랑천: 동부간선도로에서 지천을 두 번 건너 고리처럼 돌던 화랑로·북부간선도로 다리와 그 사이 하위 도로 (동부간선도로 하나로)
+  Object.freeze({ id: 'rosepark-stream-loop', names: Object.freeze(['화랑로', '북부간선도로', '실제 하위 도로']), rect: Object.freeze([78.5, 88.3, -66.5, -55.4]) }),
+  //  다리가 없어져 지천 앞에서 끊기는 북부간선도로 나머지 (내부순환로 갈림목까지)
+  Object.freeze({ id: 'rosepark-bukbu-stub', names: Object.freeze(['북부간선도로']), rect: Object.freeze([57, 79, -56, -44]) }),
 ]);
 
 // 다 만든 뒤 갈림목 하나를 다른 갈림목으로 합침 (from 에 닿는 모든 길 끝·꼭짓점을 to 로 · 없으면 안 옮김) · drop 꼭짓점은 지움 · 길이가 없어진 길은 뺌

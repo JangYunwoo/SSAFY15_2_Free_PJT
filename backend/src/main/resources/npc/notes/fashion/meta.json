@@ -45,7 +45,10 @@
   ]},
   {"id": "fashion.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문 같은 말이다. 잘 모르겠어.", "emotion": "surprised"},
-    {"text": "보여 줄 건 사진밖에 없어. 그것도 아직 부끄럽고.", "emotion": "neutral"}
+    {"text": "보여 줄 건 사진밖에 없어. 그것도 아직 부끄럽고.", "emotion": "neutral"},
+    {"text": "…앞에 거 다 잊으라고? 사진은 안 잊는데.", "emotion": "surprised"},
+    {"text": "어려운 말이야. 대신 오늘 찍은 하늘 얘기 할까?", "emotion": "neutral"},
+    {"text": "무슨 소린지 몰라. 셔터 소리면 알아듣는데냥.", "emotion": "neutral"}
   ]},
   {"id": "fashion.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 소리야… 이상한 말 하네.", "emotion": "surprised"},

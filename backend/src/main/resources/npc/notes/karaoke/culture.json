@@ -10,7 +10,10 @@
   ]},
   {"id": "karaoke.animal.1", "topic": "animal", "replies": [
     {"text": "나도 고양이잖아! 동물 친구들은 다 좋아냥.", "emotion": "happy"},
-    {"text": "강아지도 좋아. 내 노래에 맞춰 짖어 주면 합창이야.", "emotion": "happy"}
+    {"text": "강아지도 좋아. 내 노래에 맞춰 짖어 주면 합창이야.", "emotion": "happy"},
+    {"text": "새들 좋아! 아침에 지저귀는 거 들으면 화음 넣고 싶어.", "emotion": "happy"},
+    {"text": "물고기는 좀 별로야. 물에 사는 애들은 왠지 무리다냥.", "emotion": "neutral"},
+    {"text": "홍대 골목 길고양이들은 다 내 동생이야. 내 노래 제일 잘 들어 줘.", "emotion": "happy"}
   ]},
   {"id": "karaoke.food.1", "topic": "food", "replies": [
     {"text": "생선! 엄마 가게 생선구이가 세상에서 제일 맛있다냥.", "emotion": "happy"},

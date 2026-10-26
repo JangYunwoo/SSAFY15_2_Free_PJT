@@ -11,7 +11,10 @@
   ], "polish": "allow"},
   {"id": "mongsil.famous.1", "kind": "reply", "topic": "famous", "says": ["여기 뭐가 유명해요?", "어디 가 볼 만해요?"], "keys": ["유명", "명소", "볼거리", "가볼만", "추천", "갈만한"], "replies": [
     {"text": "경복궁 쪽이 제일 유명하지요. 골목마다 오래된 집도 많고요.", "emotion": "neutral"},
-    {"text": "명동 골목 구경이 재밌어요. 무릎만 괜찮으면 저도 자주 가는데.", "emotion": "happy"}
+    {"text": "명동 골목 구경이 재밌어요. 무릎만 괜찮으면 저도 자주 가는데.", "emotion": "happy"},
+    {"text": "삼청동 골목이요. 언덕 집들이 볕이 아주 잘 들어요.", "emotion": "happy"},
+    {"text": "덕수궁 돌담길 좋아요. 길이 평평해서 제 무릎에도 괜찮거든요.", "emotion": "happy"},
+    {"text": "인사동 골목 가 보세요. 찻집이 많아서 쉬엄쉬엄 구경하기 좋아요.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "mongsil.house_buy.1", "kind": "reply", "topic": "house_buy", "says": ["집 사고 싶어요", "집 어떻게 사요?"], "keys": ["집사", "집을사", "집살", "내집", "이사가고", "계약"], "replies": [
     {"text": "마음에 드는 집 문 앞에서 부동산 창을 열어 보세요. 값이랑 계약이 거기 다 나와요.", "emotion": "neutral"},
@@ -45,7 +48,10 @@
     {"text": "오리배요? 물가는 미끄러워서 저는 구경만 해요.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "mongsil.animal.1", "kind": "reply", "topic": "animal", "says": ["동물 좋아해요?", "고양이 좋아해요?"], "keys": ["동물", "고양이", "강아지", "냥이"], "replies": [
-    {"text": "골목 고양이들은 싸피가 다 챙겨요. 저는 가게 앞 물그릇만 채워요.", "emotion": "happy"}
+    {"text": "골목 고양이들은 싸피가 다 챙겨요. 저는 가게 앞 물그릇만 채워요.", "emotion": "happy"},
+    {"text": "저도 양인걸요. 동물 얘기면 남 얘기 같지 않아요.", "emotion": "happy"},
+    {"text": "목장에 살 때 개들이랑 같이 컸어요. 그래서 동물은 다 정이 가요.", "emotion": "neutral"},
+    {"text": "강아지는 좋은데 골목에서 짖으면 손님이 놀라요. 그래도 미워는 못 해요.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "mongsil.photo.1", "kind": "reply", "topic": "photo", "says": ["사진 찍어요"], "keys": ["사진"], "replies": [
     {"text": "사진이요? 안경 고쳐 쓰고 올게요, 잠깐만요.", "emotion": "happy"}

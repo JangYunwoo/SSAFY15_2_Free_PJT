@@ -81,6 +81,7 @@
 .racing-center .rc-card.disabled { opacity: 0.5; cursor: default; }
 .racing-center .rc-card strong { font-size: 17px; font-weight: 400; color: var(--rc-ink); display: flex; align-items: center; gap: 8px; }
 .racing-center .rc-card span { font-size: 13px; color: var(--rc-sub); }
+.racing-center .rc-classes .rc-card span { word-break: keep-all; } /* 공통 흐름 클래스 카드: 한글 낱말 중간에서 줄바꿈하지 않게 */
 .racing-center .rc-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 .racing-center .rc-chip .rc-swatch { margin-right: 6px; vertical-align: -1px; }
 .racing-center .rc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -276,3 +277,57 @@
 .racing-center .rc-preview-slot { margin: 0 0 12px; height: 200px; border-radius: 20px; overflow: hidden;
   background: radial-gradient(70% 90% at 50% 100%, var(--rc-panel2), var(--rc-card)); border: 1.5px solid var(--rc-line); }
 .racing-center .rc-preview { display: block; width: 100%; height: 100%; }
+
+/* 공통 흐름 준비 공간 (PaddockScene): 3D 패독이 배경 — 섬 바다 · 언덕 그림을 끄고, 넓은 화면은 패널을 왼쪽에 붙여 오른쪽에 차를 보인다 */
+.racing-center .rc-paddock canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.racing-root.racing-center.rc-stage { background: #1d2430; }
+.racing-root.racing-center.rc-stage::after { display: none; }
+@media (min-width: 960px) and (min-aspect-ratio: 6/5) {
+  .racing-root.racing-center.rc-stage.rc-dock { place-items: safe start; padding-left: 3vw; }
+  .racing-center.rc-stage.rc-dock .rc-view { place-items: safe start; }
+  .racing-center.rc-stage.rc-dock .rc-panel { width: min(600px, 46vw); }
+  .racing-center.rc-stage.rc-dock .rc-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+}
+/* 준비 공간 위 홈: 반투명 타일 · 제목을 3D 배경 위에서도 읽히게 */
+.racing-center.rc-stage .rc-link, .racing-center.rc-stage .rc-gift, .racing-center.rc-stage .rc-tile { background: var(--rc-panel); opacity: 1; }
+.racing-center.rc-stage[data-screen='home'] .rc-head h1, .racing-center.rc-stage[data-screen='home'] .rc-lead { text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 2px rgba(0, 0, 0, 0.6); color: #fff; }
+
+/* 차 고르기 (3단계): 큰 3D 미리보기 + 수치 · 장단점 · 모델 카드 3D 사진 */
+.racing-center .rc-vsel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+.racing-center .rc-vsel-stage { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.racing-center .rc-preview-slot.rc-preview-big { height: 240px; margin: 0; }
+.racing-center .rc-preview-big .rc-preview { cursor: grab; }
+.racing-center .rc-preview-big .rc-preview:active { cursor: grabbing; }
+.racing-center .rc-view-btns { margin: 0; }
+.racing-center .rc-vsel-info h3 { margin: 0; font-size: 20px; font-weight: 400; color: var(--rc-ink); }
+.racing-center .rc-vsel-info h3 small { font-size: 13px; color: var(--rc-sub); margin-left: 6px; }
+.racing-center .rc-vbar { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; font-size: 13px; color: var(--rc-sub); margin: 4px 0; }
+.racing-center .rc-vbar em { font-style: normal; color: var(--rc-ink); white-space: nowrap; font-size: 12px; }
+.racing-center .rc-vmeta { font-size: 13px; color: var(--rc-sub); margin: 8px 0 4px; word-break: keep-all; }
+.racing-center .rc-stars { color: var(--rc-orange); font-weight: 400; letter-spacing: 1px; }
+.racing-center .rc-procon { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+.racing-center .rc-procon ul { margin: 0; padding: 8px 10px 8px 26px; border-radius: 12px; font-size: 13px; line-height: 1.45; word-break: keep-all; }
+.racing-center .rc-pro { background: rgba(31, 157, 85, 0.1); color: var(--rc-ink); list-style: '＋ '; }
+.racing-center .rc-con { background: rgba(232, 50, 60, 0.08); color: var(--rc-ink); list-style: '－ '; }
+.racing-center .rc-model { padding-top: 8px; }
+.racing-center .rc-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 10px; background: var(--rc-panel2); opacity: 0.35; transition: opacity 0.25s; }
+.racing-center .rc-thumb.ready { opacity: 1; }
+@media (max-width: 720px) {
+  .racing-center .rc-vsel { grid-template-columns: 1fr; }
+  .racing-center .rc-preview-slot.rc-preview-big { height: 210px; }
+  .racing-center .rc-procon { grid-template-columns: 1fr; }
+}
+
+/* 맵 카드 (5단계): 미니맵 + 길이 · 코너 · 예상 랩 · 난이도 · 성향 · 추월 */
+.racing-center .rc-tracks { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.racing-center .rc-track { display: grid; grid-template-columns: 60px 1fr; column-gap: 10px; align-items: start; }
+.racing-center .rc-track > strong, .racing-center .rc-track > span { grid-column: 2; }
+.racing-center .rc-track > span { font-size: 12px; word-break: keep-all; }
+.racing-center .rc-minimap { grid-row: 1 / span 4; width: 60px; height: 60px; border-radius: 10px; background: var(--rc-panel2); }
+.racing-center .rc-minimap polygon { fill: none; stroke: var(--rc-ink); stroke-width: 2.4; stroke-linejoin: round; }
+.racing-center .rc-minimap circle { fill: var(--rc-red); }
+.racing-center .rc-track.selected .rc-minimap polygon { stroke: var(--rc-red); }
+.racing-center .rc-xp { display: flex; align-items: center; gap: 6px; flex-basis: 100%; font-size: 12px; color: var(--rc-sub); }
+.racing-center .rc-xp .rc-bar { flex: 1; max-width: 160px; }
+.racing-center .rc-track > strong { word-break: keep-all; }
+.racing-center.rc-stage.rc-dock .rc-tracks { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }

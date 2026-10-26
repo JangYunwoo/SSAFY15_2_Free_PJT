@@ -129,6 +129,11 @@ public final class GenerationJobDtos {
     public record VehicleTemplateView(String code, int version) {
     }
 
-    public record JobInputView(UUID fileId, ViewRole viewRole) {
+    /**
+     * 생성에 쓴 입력 그림.
+     *
+     * @param previewUrl 주인에게만 주는 짧게 사는 signed URL (원본과 결과 비교 · 새로고침 뒤에도). 파일을 지웠으면 null
+     */
+    public record JobInputView(UUID fileId, ViewRole viewRole, String previewUrl) {
     }
 }

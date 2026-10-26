@@ -32,8 +32,10 @@ final class RacingRoomMatch {
     static final int MIN_RANKED = 4, MAX_CAPACITY = 8;
 
     final UUID id = UUID.randomUUID();
-    final String code, name, kind, tier, mapId;
-    final Ref ref;
+    final String code, name, kind, tier;
+    /** 방 맵: 방장이 대기 중에 바꿀 수 있음 (setMap). */
+    volatile String mapId;
+    volatile Ref ref;
     final TierRule rule;
     final int laps, capacity;
     final boolean aiFill;
@@ -53,6 +55,8 @@ final class RacingRoomMatch {
         final UUID id; // AI 는 null
         final String nickname, carId, carKey;
         final Map<String, Integer> stats;
+        /** 내 디자인 색 · 무늬 (RacingRoomService.livery 가 검사한 값, null = 기본 색). */
+        Map<String, Object> livery;
         final boolean bot;
         final double cap; // 속도 상한 (m/s)
         String socket;
@@ -136,6 +140,17 @@ final class RacingRoomMatch {
     synchronized void ready(UUID id, boolean ready) {
         require("waiting".equals(phase), "대기 중에만 준비할 수 있어요");
         member(id).ready = ready;
+        rosterVersion++;
+    }
+
+    /** 방장이 대기 중에 맵 바꾸기 → 다른 사람 준비는 풀림 (바뀐 맵을 보고 다시 준비). */
+    synchronized void setMap(UUID id, String mapId, Ref ref) {
+        require("waiting".equals(phase), "대기 중에만 맵을 바꿀 수 있어요");
+        require(id.equals(host), "방장만 맵을 바꿀 수 있어요");
+        if (mapId.equals(this.mapId)) return;
+        this.mapId = mapId;
+        this.ref = ref;
+        for (Racer r : players.values()) if (!r.id.equals(host)) r.ready = false;
         rosterVersion++;
     }
 
@@ -329,7 +344,7 @@ final class RacingRoomMatch {
         for (Racer r : shown) {
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("key", r.key()); p.put("id", r.id); p.put("nickname", r.nickname); p.put("ai", r.bot); p.put("slot", r.slot);
-            p.put("carId", r.carId); p.put("carKey", r.carKey); p.put("stats", r.stats);
+            p.put("carId", r.carId); p.put("carKey", r.carKey); p.put("stats", r.stats); p.put("livery", r.livery);
             p.put("ready", r.ready); p.put("loaded", r.loaded); p.put("connected", r.bot || r.socket != null); p.put("left", r.left);
             p.put("sectors", r.splits.size()); p.put("lap", Math.min(laps, r.splits.size() / ref.sectors() + 1)); p.put("rank", r.rank);
             p.put("finished", r.finished); p.put("finishTime", r.finished ? r.finishTime : null); p.put("dnf", r.dnf); p.put("snaps", r.snaps);

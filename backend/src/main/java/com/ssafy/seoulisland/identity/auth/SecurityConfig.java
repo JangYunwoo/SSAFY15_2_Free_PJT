@@ -21,6 +21,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.session.web.http.DefaultCookieSerializer;
+import org.springframework.session.web.http.HttpSessionIdResolver;
 
 import com.ssafy.seoulisland.global.error.ApiV1ErrorResponse;
 import com.ssafy.seoulisland.global.error.ErrorCode;
@@ -67,7 +68,7 @@ public class SecurityConfig {
         boolean legacyOpen = environment.acceptsProfiles(Profiles.of("local", "test"));
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
-            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"), paths.matcher("/api/v1/games/**"),
+            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/fishing/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"), paths.matcher("/api/v1/games/**"),
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
             paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
@@ -154,12 +155,19 @@ public class SecurityConfig {
      * {@code Secure} 는 local 프로필(http://localhost)에서만 끈다.
      * 수명은 서버 세션({@code spring.session.timeout})과 맞춘다. 수명이 없으면 브라우저를 닫을 때
      * 쿠키만 지워져서, 서버 세션은 살아 있는데 로그인이 풀린다.
+     *
+     * <p>게임과 관리자 콘솔은 쿠키 이름만 다르고 모양은 같다 ({@link ConsoleSessionIdResolver}).
      */
     @Bean
-    public DefaultCookieSerializer cookieSerializer(Environment environment) {
+    public HttpSessionIdResolver httpSessionIdResolver(Environment environment) {
+        return new ConsoleSessionIdResolver(cookieSerializer(environment, "SEOULISLAND_SESSION"),
+                cookieSerializer(environment, "SEOULISLAND_ADMIN_SESSION"));
+    }
+
+    private static DefaultCookieSerializer cookieSerializer(Environment environment, String name) {
         boolean secure = !environment.acceptsProfiles(Profiles.of("local"));
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
-        serializer.setCookieName("SEOULISLAND_SESSION");
+        serializer.setCookieName(name);
         serializer.setCookiePath("/");
         serializer.setUseHttpOnlyCookie(true);
         serializer.setUseSecureCookie(secure);

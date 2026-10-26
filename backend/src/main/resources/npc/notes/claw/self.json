@@ -1,7 +1,10 @@
 [
   {"id": "claw.name.1", "reveals": ["claw.name"], "topic": "name", "replies": [
     {"text": "탕탕이야. 홍대 인형뽑기 가게 주인이다냥.", "emotion": "happy"},
-    {"text": "나? 집게 각도 이론의 주인공 탕탕, 아직 증명은 덜 됐지만.", "emotion": "happy"}
+    {"text": "나? 집게 각도 이론의 주인공 탕탕, 아직 증명은 덜 됐지만.", "emotion": "happy"},
+    {"text": "탕탕, 기계 여섯 대 주인! 집게 내려가는 소리가 탕탕이라서.", "emotion": "happy"},
+    {"text": "오락실 집 막내 탕탕이야. 열아홉에 가게 물려받았지.", "emotion": "happy"},
+    {"text": "사람들은 공책 고양이라고도 해. 진짜 이름은 탕탕이다냥.", "emotion": "happy"}
   ]},
   {"id": "claw.age.1", "reveals": ["claw.age"], "topic": "age", "replies": [
     {"text": "스물셋. 가게 물려받은 지는 사 년째야.", "emotion": "neutral"},

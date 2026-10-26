@@ -17,7 +17,10 @@
   {"id": "feed.famous.1", "topic": "famous", "replies": [
     {"text": "어린이대공원이요! 분수대 앞이 약속 장소예요.", "emotion": "happy"},
     {"text": "열 시 펭귄 먹이 시간은 꼭 봐요. 줄 서는 게 너무 귀여워요.", "emotion": "happy"},
-    {"text": "가까운 서울숲도 좋아요. 사슴들이 있어요.", "emotion": "neutral"}
+    {"text": "가까운 서울숲도 좋아요. 사슴들이 있어요.", "emotion": "neutral"},
+    {"text": "아차산이요. 쉬는 날 올라가면 동물원이 저 아래 조그맣게 보여요.", "emotion": "happy"},
+    {"text": "뚝섬한강공원도 좋아요. 강바람 맞으면서 도시락 먹기 딱이에요.", "emotion": "happy"},
+    {"text": "대공원 안 식물원도 가 봐요. 비 오는 날에도 따뜻해요.", "emotion": "neutral"}
   ]},
   {"id": "feed.childrenpark.1", "kind": "reply", "topic": "childrenpark", "says": ["어린이대공원 어때요?", "동물원 가 볼 만해요?"], "keys": ["어린이대공원", "대공원", "동물원", "분수대", "광진"], "polish": "allow", "replies": [
     {"text": "동물원도 있고 놀이동산도 있어요. 분수대 앞에서 만나면 길 잃을 일 없어요.", "emotion": "happy"},
@@ -41,7 +44,10 @@
   ]},
   {"id": "feed.animal.1", "topic": "animal", "replies": [
     {"text": "당연히 좋아하죠! 다 제 아이들이에요.", "emotion": "happy"},
-    {"text": "강아지도 고양이도 다 좋아요. 집에 고양이 콩이 · 팥이도 있어요.", "emotion": "happy"}
+    {"text": "강아지도 고양이도 다 좋아요. 집에 고양이 콩이 · 팥이도 있어요.", "emotion": "happy"},
+    {"text": "사자도 좋아해요. 무서워 보여도 낮잠 잘 땐 큰 고양이 같아요.", "emotion": "happy"},
+    {"text": "원숭이들은 장난꾸러기라 손이 많이 가요. 그래도 미워할 수가 없어요.", "emotion": "happy"},
+    {"text": "다들 생일을 외우고 있어요. 점보는 올봄에 열두 살이 됐어요.", "emotion": "happy"}
   ]},
   {"id": "feed.photo.1", "topic": "photo", "replies": [
     {"text": "좋아요! 점보랑 같이 찍어요, 웃는 얼굴로요.", "emotion": "happy"},

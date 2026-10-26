@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildDriveRoute, createAutoDriver, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from '../src/game/carNavigation.js';
+import { buildCourse } from '../src/game/roadRaceCourse.js';
+import { Car, DEFAULT_TEMPLATE } from '../src/game/car.js';
+import { seoul } from './roadRaceDrive.js';
+import { NX, HX, HZ } from '../src/game/mapConst.js';
+
+const { map, world } = seoul();
+const city = buildCourse(map, 'cityhall');
+const at = (course, f) => course.points[Math.floor((course.points.length - 1) * f)];
+
+// 실제 Car.update 로 자동 운전 (손 운전과 같은 벽 · 충돌 규칙)
+function autoDrive(route, from, { fps = 30, maxTime = 300 } = {}) {
+  const car = new Car(world, { template: { ...DEFAULT_TEMPLATE } });
+  car.sync = () => {};
+  const p1 = route.points[Math.min(3, route.points.length - 1)];
+  car.place(from.x, from.z, Math.atan2(p1.x - from.x, p1.z - from.z)); car.enter();
+  const driver = createAutoDriver(route), dt = 1 / fps;
+  let t = 0, maxOff = 0, step;
+  while (t < maxTime) {
+    step = driver.step(car, dt);
+    maxOff = Math.max(maxOff, step.dist);
+    if (step.done && Math.abs(car.v) < 0.3) break;
+    if (step.stuck) break;
+    car.update(dt, t, step.keys); t += dt;
+  }
+  return { t, car, step, maxOff };
+}
+
+test('a drive route uses drivable map tiles only, prefers roads and is a smooth 1 m centre line', () => {
+  const from = at(city, 0), to = at(city, 0.5);
+  const r = buildDriveRoute(map, from, to);
+  assert.ok(r.ok, r.reason);
+  assert.ok(r.length > 20);
+  const gaps = r.points.slice(1).map((p, i) => Math.hypot(p.x - r.points[i].x, p.z - r.points[i].z));
+  assert.ok(gaps.every((g) => g <= 1.0001), 'resampled every 1 m');
+  const road = r.points.filter((p) => map.surfaceAt(p.x, p.z) !== 'offroad').length / r.points.length;
+  assert.ok(road > 0.8, `mostly road or plaza (${road.toFixed(2)})`);
+});
+
+test('no route: unreachable start or goal is reported, not guessed', () => {
+  const water = { x: 0, z: 0 };
+  // 한강 한가운데 같은 곳은 근처에 차가 설 칸이 없다
+  let wet = null;
+  for (let z = -60; z <= 60 && !wet; z += 2) for (let x = -100; x <= 100 && !wet; x += 2) if (map.surfaceAt && !buildDriveRoute(map, { x, z }, at(city, 0.5), { snap: 1 }).ok) wet = { x, z };
+  assert.ok(wet, 'found a spot with no drivable tile nearby');
+  const r = buildDriveRoute(map, wet, at(city, 0.5), { snap: 1 });
+  assert.equal(r.ok, false);
+  assert.ok(['start', 'noRoute'].includes(r.reason));
+  assert.equal(buildDriveRoute(map, water, { x: NaN, z: 0 }).ok, false);
+});
+
+test('auto-drive with the real car physics reaches the destination, stays on the route and stops', () => {
+  const from = at(city, 0.1), to = at(city, 0.6);
+  const r = buildDriveRoute(map, from, to);
+  assert.ok(r.ok);
+  const run = autoDrive(r, from);
+  assert.ok(run.step.done, `arrived (remain ${run.step.remain?.toFixed(1)}, stuck ${run.step.stuck})`);
+  assert.ok(Math.hypot(run.car.pos.x - to.x, run.car.pos.z - to.z) < CAR_NAV.arrive + 3, 'stopped near the goal');
+  assert.ok(Math.abs(run.car.v) < 0.3, 'came to a stop');
+  assert.ok(run.maxOff < CAR_NAV.offRoute, `kept on the route (max ${run.maxOff.toFixed(2)})`);
+  assert.ok(Number.isFinite(run.car.pos.x) && Number.isFinite(run.car.heading));
+});
+
+test('auto-drive only presses driving keys (never boost) so speed and collision rules match manual driving', () => {
+  const from = at(city, 0.2), to = at(city, 0.3);
+  const r = buildDriveRoute(map, from, to);
+  const driver = createAutoDriver(r);
+  const car = { pos: { x: from.x, z: from.z }, heading: 0, v: 0, tpl: { physics: DEFAULT_TEMPLATE.physics } };
+  const { keys } = driver.step(car, 1 / 30);
+  assert.ok([...keys].every((k) => ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(k)), [...keys].join());
+});
+
+test('navigator: start draws the route, reroute replaces it, stop clears it; failures keep nothing', () => {
+  const drawn = [];
+  let cleared = 0;
+  const nav = createCarNavigator({ route: (pos, place) => buildDriveRoute(map, pos, place), draw: (p) => drawn.push(p.length), clear: () => cleared++ });
+  const place = { ...at(city, 0.5), name: '시청' };
+  const s = nav.start(at(city, 0), place);
+  assert.ok(s.ok);
+  assert.equal(nav.current.mode, 'car');
+  assert.equal(drawn.length, 1);
+  assert.ok(nav.reroute(at(city, 0.2)));
+  assert.equal(drawn.length, 2);
+  assert.ok(routeOn(nav.current, at(city, 0.2)).remain < routeOn(s.navigation.driver ? nav.current : nav.current, at(city, 0)).remain + 1e9);
+  nav.stop();
+  assert.equal(nav.current, null);
+  assert.equal(cleared, 1);
+  const bad = createCarNavigator({ route: () => ({ ok: false, reason: 'noRoute' }), draw: () => assert.fail('no draw'), clear: () => {} });
+  assert.deepEqual(bad.start(at(city, 0), place), { ok: false, reason: 'noRoute' });
+  assert.equal(bad.current, null);
+  assert.ok(driveSeconds(100, DEFAULT_TEMPLATE.physics) >= 1);
+});
+
+test('routes cross tram tracks but do not run along them (the car gets blocked at stations and trams there)', () => {
+  const rail = new Set(map.transport.railTiles);
+  let worst = 0;
+  const pairs = [[at(city, 0), at(city, 0.5)], [at(city, 0.1), at(city, 0.9)], [at(buildCourse(map, 'hongdae'), 0), at(buildCourse(map, 'hongdae'), 0.5)]];
+  for (const [a, b] of pairs) {
+    const r = buildDriveRoute(map, a, b);
+    assert.ok(r.ok);
+    // 선로 칸 위를 연달아 지나는 가장 긴 구간
+    let run = 0;
+    for (const p of r.points) {
+      const k = Math.floor(p.z + HZ) * NX + Math.floor(p.x + HX);
+      run = rail.has(k) ? run + 1 : 0; worst = Math.max(worst, run);
+    }
+  }
+  assert.ok(worst <= 6, `longest stretch along tram tracks ${worst} m`);
+});

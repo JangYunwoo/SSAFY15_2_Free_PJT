@@ -1,7 +1,10 @@
 [
   {"id": "fashion.name.1", "reveals": ["fashion.name"], "topic": "name", "replies": [
     {"text": "찰칵이야. 셔터 소리라서.", "emotion": "neutral"},
-    {"text": "…찰칵. 카페거리에서 사진 찍어냥.", "emotion": "neutral"}
+    {"text": "…찰칵. 카페거리에서 사진 찍어냥.", "emotion": "neutral"},
+    {"text": "공방 할아버지가 지어 준 이름이야. 셔터 누를 때 찰칵 해서.", "emotion": "neutral"},
+    {"text": "…거리 사진가 찰칵. 이름 불리면 좀 부끄러워.", "emotion": "neutral"},
+    {"text": "까만 고양이 찰칵이야. 사진기는 공방 할아버지 거다냥.", "emotion": "happy"}
   ]},
   {"id": "fashion.age.1", "reveals": ["fashion.age"], "topic": "age", "replies": [
     {"text": "열아홉 살.", "emotion": "neutral"},

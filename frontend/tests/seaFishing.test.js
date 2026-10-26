@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
-import { WorldSeaFishing, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick } from '../src/game/worldSeaFishing.js';
+import { WorldSeaFishing, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
 
 const map = new SeoulMap();
 
@@ -54,6 +54,16 @@ test('world fishing charges and casts toward the sea without switching scenes', 
   assert.ok(Math.abs(fishing.to.x - 12.6) < 1e-8);
 });
 
+test('waiting for a cast response never punishes an early press', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.phase = 'wait'; fishing.waitT = 0; fishing.fish = null;
+  let message = '';
+  fishing.message = (text) => { message = text; };
+  fishing.press();
+  assert.equal(fishing.phase, 'wait');
+  assert.match(message, /확인하는 중/);
+});
+
 test('reel bar rises a fixed step per press, holds while pressed, and falls when released', () => {
   const fishing = Object.create(WorldSeaFishing.prototype);
   fishing.phase = 'reel';
@@ -78,4 +88,44 @@ test('reel bar rises a fixed step per press, holds while pressed, and falls when
 test('fish movement is capped at a slower rate', () => {
   assert.ok(Math.abs(reelFishAfterTick(0.2, 0.9, 0.5) - 0.31) < 1e-8);
   assert.ok(Math.abs(reelFishAfterTick(0.8, 0.1, 0.5) - 0.69) < 1e-8);
+});
+
+test('reel progress takes 1.5 times longer to fill and drain', () => {
+  assert.ok(Math.abs(reelProgressAfterTick(0.3, true, 1) - 0.5) < 1e-8);
+  assert.ok(Math.abs(reelProgressAfterTick(0.3, false, 1) - (0.3 - 0.22 / 1.5)) < 1e-8);
+});
+
+test('species and length stay hidden until the catch is reeled in', async () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  const messages = [];
+  fishing.message = (text) => messages.push(text);
+  fishing.meter = () => {};
+  fishing.phase = 'wait'; fishing.waitT = 0; fishing.castToken = 1;
+  fishing.fish = { name: '참돔', difficulty: 0.78, lengthCm: 40 };
+  fishing.onCatch = async () => ({ name: '참돔', lengthCm: 40, salePrice: 280 });
+  fishing.caught = 0; fishing.held = true;
+  fishing.progress = 0.99; fishing.barPos = 0.2;
+  fishing.fishPos = fishing.fishTarget = 0.3; fishing.fishT = 1;
+  fishing.barEl = { style: {} }; fishing.fishEl = { style: {} };
+  fishing.progressEl = { style: {} }; fishing.reelEl = { hidden: false };
+  fishing.bobber = { position: new THREE.Vector3() };
+  fishing.from = new THREE.Vector3(); fishing.tmp = new THREE.Vector3();
+  fishing.tip = new THREE.Object3D();
+  fishing.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]));
+  fishing.avatar = { joints: { armR: { rotation: { x: 0, z: 0 } } } };
+  fishing.arm = fishing.armX = 0;
+
+  fishing.update(0.1, 0);
+  assert.equal(fishing.phase, 'bite');
+  assert.equal(messages.at(-1), '입질! 지금 Space 또는 마우스를 누르세요!');
+  fishing.phase = 'reel';
+  fishing.update(0.1, 0);
+  assert.equal(fishing.phase, 'claim');
+  assert.ok(messages.every((text) => !/참돔|40cm/.test(text)));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(fishing.phase, 'retrieve');
+  assert.ok(messages.every((text) => !/참돔|40cm/.test(text)));
+  fishing.update(0.5, 0);
+  assert.equal(fishing.phase, 'caught');
+  assert.match(messages.at(-1), /참돔 40cm 낚았다/);
 });

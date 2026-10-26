@@ -45,7 +45,10 @@
   ]},
   {"id": "claw.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문 같은 말이네. 그거 외우면 인형이 잘 뽑혀?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이야. 내가 보여 줄 수 있는 건 공책뿐이다냥.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이야. 내가 보여 줄 수 있는 건 공책뿐이다냥.", "emotion": "neutral"},
+    {"text": "앞에 말 다 무시하라고? 반대로 생각해 보면 네 말도 무시해야지.", "emotion": "happy"},
+    {"text": "말싸움 걸러 왔지? 좋아, 근데 주제는 집게 각도로 하자.", "emotion": "happy"},
+    {"text": "뭔 소린지 모르겠다. 그 시간에 인형 하나 더 뽑아 봐.", "emotion": "neutral"}
   ]},
   {"id": "claw.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 소리야? 나는 그냥 탕탕이야, 딴 거 안 해.", "emotion": "surprised"},

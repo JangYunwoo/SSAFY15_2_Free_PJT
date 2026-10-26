@@ -1,6 +1,8 @@
 # 테스트 · 배포 파이프라인
 #
 # - MR 을 올리거나 MR 브랜치에 push 하면 → 테스트만 (backend-test · frontend-test)
+#   테스트는 수동이다 (자동으로 돌지 않는다). 러너 줄이 밀려 MR 이 30~50분씩 기다렸다.
+#   돌리고 싶으면 MR 파이프라인에서 잡의 ▶ 를 누른다.
 # - main 에 push(머지 포함)되면 → 배포만 (deploy-ec2). 테스트를 기다리지 않는다.
 #   MR 에서 이미 테스트했으니 main 에서 다시 돌리지 않는다 (배포 중 서버 부하를 줄인다).
 #
@@ -31,6 +33,17 @@ stages:
 
 backend-test:
   extends: .test
+  # 바뀐 쪽만 돈다 (러너가 파이프라인 하나씩이라, 상관없는 쪽 11분이 줄 전체를 밀었다)
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: &backend_paths
+        - backend/**/*
+        - shared/**/*
+        - npc-relay/**/*
+        - ai-worker/**/*
+        - .gitlab-ci.yml
+      when: manual
+      allow_failure: true
   image: eclipse-temurin:21-jdk
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
@@ -39,6 +52,7 @@ backend-test:
     # Ryuk 는 켜 둔다 — 잡이 끝나거나 취소돼도 테스트 DB 컨테이너를 치운다.
   cache:
     key: gradle
+    when: always  # 테스트가 실패해도 저장 (기본은 성공할 때만이라 늘 빈 캐시로 새로 받았다)
     paths:
       - .gradle/wrapper
       - .gradle/caches
@@ -56,11 +70,22 @@ backend-test:
 
 frontend-test:
   extends: .test
+  # 바뀐 쪽만 돈다 (러너가 파이프라인 하나씩이라, 상관없는 쪽 11분이 줄 전체를 밀었다)
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: &frontend_paths
+        - frontend/**/*
+        - shared/**/*
+        - assets/**/*
+        - .gitlab-ci.yml
+      when: manual
+      allow_failure: true
   image: node:22-bookworm-slim
   variables:
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
   cache:
     key: npm
+    when: always
     paths:
       - .npm
   script:

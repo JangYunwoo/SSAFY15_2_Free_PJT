@@ -11,14 +11,16 @@ const maps = read('maps.json');
 const refs = read('refs.json');
 const length = (p) => p.reduce((s, a, i) => s + Math.hypot(a[0] - p[(i + 1) % p.length][0], a[1] - p[(i + 1) % p.length][1]), 0);
 
-test('티어별 실제 맵: 실버 · 골드 서울 5곳, 플래티넘 F1 8곳, 다이아 F1 전부 — 모두 데이터 파일 있음', () => {
-  assert.equal(maps.tiers.silver.length, 5);
-  assert.equal(maps.tiers.gold.length, 5);
-  assert.equal(maps.tiers.platinum.length, 8);
-  assert.equal(maps.tiers.diamond.length, Object.keys(CIRCUIT_FILES).length);
+// 서울 실제 코스(OSM) + 서울섬 지도 코스(seoul-isl-*, scripts/racing-island-courses.mjs, 레이싱 경험 5단계) + F1 서킷
+const island = (id) => id.startsWith('seoul-isl-');
+test('티어별 실제 맵: 서울 코스 · 서울섬 지도 코스 · F1 서킷 — 모두 데이터 파일 있음, 클래스마다 섬 코스 4곳 이상', () => {
+  assert.ok(maps.tiers.silver.length >= 5 + 4 && maps.tiers.gold.length >= 5 + 4);
+  assert.ok(maps.tiers.platinum.length >= 8 + 4);
+  assert.ok(maps.tiers.diamond.length >= Object.keys(CIRCUIT_FILES).length + 4);
+  for (const [tier, ids] of Object.entries(maps.tiers)) assert.ok(ids.filter(island).length >= (tier === 'silver' ? 6 : 4), `${tier} 섬 코스`);
   for (const tier of ['silver', 'gold']) for (const id of maps.tiers[tier]) assert.ok(id.startsWith('seoul-') && existsSync(new URL(`${id}.json`, dir)), id);
   for (const tier of ['platinum', 'diamond']) {
-    for (const id of maps.tiers[tier]) assert.ok(existsSync(new URL(`../src/racing/world/tracks/data/${CIRCUIT_FILES[id]}.csv`, import.meta.url)), id);
+    for (const id of maps.tiers[tier]) assert.ok(island(id) ? existsSync(new URL(`${id}.json`, dir)) : existsSync(new URL(`../src/racing/world/tracks/data/${CIRCUIT_FILES[id]}.csv`, import.meta.url)), id);
   }
 });
 
@@ -28,12 +30,15 @@ test('서울 코스: 닫힌 실제 도로 · 반경 · 겹침 검사 통과, 메
     const layout = seoulLayout(c);
     assert.equal(layout.street, true);
     const km = length(c.points) / 1000;
-    assert.ok(Math.abs(km - meta.km) < 0.02 && km > 1.5 && km < 8, `${meta.id} ${km}`);
+    // 카트 섬 코스는 한 바퀴 30초 안쪽 (0.3~0.6 km), 나머지는 1.5~8 km
+    const kart = meta.id.startsWith('seoul-isl-kart-');
+    assert.ok(Math.abs(km - meta.km) < 0.02 && (kart ? km > 0.3 && km < 0.6 : km > 1.5 && km < 8), `${meta.id} ${km}`);
     // 검사는 5 m 간격 (굽기와 같은 규칙): 2.5 m 점에서 하나 건너.
     const p = c.points.filter((_, i) => i % 2 === 0);
-    const check = checkTrack(p, { ...TRACK_RULES.gold, roadWidth: c.roadWidth, runoff: c.runoff, minRadius: 13, straight: [0, 1e9], corners: [0, 1e9] });
+    const check = checkTrack(p, { ...TRACK_RULES.gold, roadWidth: c.roadWidth, runoff: c.runoff, minRadius: kart ? 9 : 13, straight: [0, 1e9], corners: [0, 1e9] });
     assert.ok(check.ok, `${meta.id}: ${check.reason}`);
-    assert.ok(c.roads.length >= 2 && c.attribution.includes('OpenStreetMap'), meta.id);
+    if (island(meta.id)) assert.ok(c.attribution.includes('서울섬') && !c.attribution.includes('OpenStreetMap'), meta.id); // 자체 지도
+    else assert.ok(c.roads.length >= 2 && c.attribution.includes('OpenStreetMap'), meta.id);
   }
 });
 
@@ -41,7 +46,8 @@ test('기준 기록 표: 티어마다 그 티어 실제 맵 전부, 서울 코�
   for (const [tier, ids] of Object.entries(maps.tiers)) {
     for (const id of ids) {
       const r = refs.tiers[tier][id];
-      assert.ok(r && r.refLap > 30 && r.checkpoints.length === refs.sectors && r.sectorMin.length === refs.sectors, `${tier} ${id}`);
+      assert.ok(r && r.refLap > 15 && r.checkpoints.length === refs.sectors && r.sectorMin.length === refs.sectors, `${tier} ${id}`);
+      if (id.startsWith('seoul-isl-kart-')) assert.ok(r.refLap < 30, `${id} 카트 기준 랩 ${r.refLap}초 (30초 안)`);
       if (id.startsWith('seoul-')) assert.equal(r.shape, hashString(JSON.stringify(read(`${id}.json`).points)), id);
     }
   }
