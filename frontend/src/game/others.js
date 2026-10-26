@@ -157,8 +157,8 @@ export class Others {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
-    const riders = new Map(); // 운전자 id → 동승자 이름
-    for (const r of this.list.values()) if (r.on) riders.set(r.on, r.name);
+    const riders = new Map(); // 운전자 id → 동승자 이름들
+    for (const r of this.list.values()) if (r.on) riders.set(r.on, riders.has(r.on) ? `${riders.get(r.on)}, ${r.name}` : r.name);
     for (const r of this.list.values()) {
       const s = this.sample(r, now, dt), root = r.av.root;
       r.carNow = s?.c ?? null;
@@ -208,8 +208,7 @@ export class Others {
   // 같이 타기 (rideAlong.js): 지금 보이는 차 자리 { x, z, h } · 타기 후보 목록
   carOf(id) { return this.list.get(id)?.carNow ?? null; }
   rideCandidates() {
-    const taken = new Set([...this.list.values()].map((r) => r.on).filter(Boolean));
-    return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, hasRider: taken.has(r.id) || !!r.on }));
+    return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, riding: !!r.on }));
   }
 
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
