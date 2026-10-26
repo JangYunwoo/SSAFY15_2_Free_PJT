@@ -46,17 +46,6 @@ test('local: a part that was already hidden stays hidden after getting off (orig
   assert.ok(av.root.children.filter((c) => c !== extra).every((c) => c.visible));
 });
 
-test('local: the per-frame rule follows car.driving through every way of getting off', () => {
-  // engine.frame: avatar.setRiderHidden(mode === 'world' && car.driving)
-  const av = new Avatar(undefined), sync = (mode, driving) => av.setRiderHidden(mode === 'world' && driving);
-  sync('world', true); assert.equal(bodyShown(av), false);
-  sync('world', false); assert.ok(allShown(av), 'normal exit / forced exit / vehicle removed');
-  sync('world', true); sync('mini', true); assert.ok(allShown(av), 'minigame or other mode');
-  sync('world', true); sync('title', false); assert.ok(allShown(av), 'logout');
-  // 차를 탄 채로 캐릭터를 다시 만들어도(옷 바꾸기 등) 다음 프레임에 다시 숨김
-  const fresh = new Avatar(undefined); fresh.setRiderHidden(true); assert.equal(bodyShown(fresh), false);
-});
-
 // ---------- 다른 주민 ----------
 function setup() {
   const world = { scene: new THREE.Scene(), groundY: () => 0 };
@@ -76,34 +65,39 @@ function setup() {
   return { others, step, pose, r: () => others.list.get('p2') };
 }
 
-test('remote: a resident driving a car shows only the car; getting off shows them again', () => {
+const PERSON = 0.8;
+const seatedInCar = (av) => allShown(av) && av.root.scale.x < PERSON; // 차에 탄 동안: 몸이 보이고 차에 맞게 줄어 앉음
+
+test('remote: a resident driving a car sits visibly in the driver seat, shrunk to the car; getting off restores them', () => {
   const { step, pose, r } = setup();
   step(pose(null));
   assert.ok(allShown(r().av) && r().av.root.visible);
+  assert.equal(r().av.root.scale.x, PERSON);
   step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit'));
-  assert.equal(bodyShown(r().av), false, 'rider hidden');
+  assert.ok(seatedInCar(r().av), `driver shown and shrunk (scale ${r().av.root.scale.x})`);
   assert.equal(r().av.root.visible, true, 'root (tag, count, minimap) still visible');
   assert.equal(r().car.root.visible, true, 'car shown');
   assert.notEqual(r().tag.el.style.display, 'none', 'name tag kept');
-  step(pose({ x: 1, z: 1, h: 0, d: false }));   // 내려서 차는 세워 둠
+  step(pose(null));   // 내리면 차는 맵에서 사라짐 (car=null)
   assert.ok(allShown(r().av));
-  assert.equal(r().car.root.visible, true, 'parked car still shown');
+  assert.equal(r().av.root.scale.x, PERSON, 'normal size again');
+  assert.equal(r().car.root.visible, false, 'car removed from the map');
 });
 
-test('remote: repeated rides, vehicle change, car removal and forced exit never leave the rider hidden', () => {
+test('remote: repeated rides, vehicle change, car removal and forced exit never leave the rider stuck small or hidden', () => {
   const { others, step, pose, r } = setup();
   for (let i = 0; i < 10; i++) {
-    step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.equal(bodyShown(r().av), false);
-    step(pose({ x: 1, z: 1, h: 0, d: false })); assert.ok(allShown(r().av));
+    step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
+    step(pose(null)); assert.ok(allShown(r().av)); assert.equal(r().av.root.scale.x, PERSON);
   }
   step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit'));
-  others.vehicle('p2', null);                                   // 탈것 변경: 계속 타고 있으면 계속 숨김
-  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.equal(bodyShown(r().av), false);
+  others.vehicle('p2', null);                                   // 탈것 변경: 계속 타고 있으면 계속 앉아 보임
+  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
   step(pose(null)); assert.ok(allShown(r().av), 'car deleted / forced off (car=null)');
   step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit'));
   others.look('p2', undefined);                                 // 모습이 바뀌어 새 캐릭터를 만들어도
-  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.equal(bodyShown(r().av), false);
-  step(pose({ x: 1, z: 1, h: 0, d: false })); assert.ok(allShown(r().av));
+  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
+  step(pose(null)); assert.ok(allShown(r().av)); assert.equal(r().av.root.scale.x, PERSON);
 });
 
 test('remote: water taxi / train riders are not affected (no car.d)', () => {
