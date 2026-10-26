@@ -1,4 +1,5 @@
 import { walkingStep, clearSegment } from './navigation.js';
+import { pushPose, samplePose } from './remoteMotion.js';
 
 // ============================================================
 //  🚶 LLM NPC 걷기 (화면 없이 자리만 계산 → llmNpc.js 의 김싸피가 이 자리로 그려짐)
@@ -11,6 +12,10 @@ import { walkingStep, clearSegment } from './navigation.js';
 //  동행 세션 (6단계, 10-4): 같이 다니는 동안 이 화면의 주민은 공용 주민이 아니라 owner + 일행 화면에만 있는 '분신' (한 화면에 둘을 그리지 않고
 //   같은 주민 그림이 분신으로 바뀜 → 공용 주민은 이 화면에서 안 보임). 세션 중간에 일행이 되면(같은 차에 탐, join) owner 옆에서 나타남.
 //   서버가 세션을 닫으면(companion:end) 분신이 button.leave 한마디 하고 계획표 자리로 따라잡아 공용 주민과 합류
+//  동행을 모두에게 (실시간 동기화 S6, docs/designs/realtime-sync.md): 분신은 없어지고 동행은 섬 모두에게 알려진다.
+//   owner 화면만 위 행동대로 걷고 그 자리를 npc.pose 로 보냄 (puppetPose) · 다른 화면(일행 포함)은 'remote' — 받은 자세를 다른 주민과 같은
+//   보낸 시각 보간(remoteMotion)으로 그림 (on 이 있으면 그 운전자 차 안 → 안 보임). 끝(companion:end)엔 모든 화면이 서버가 준 마지막 자리 ·
+//   시각(at)에서 계획표 자리로 따라잡기 시작 (end) → 출발점 · 시각이 같아 계산도 같음
 // ============================================================
 export const STAY_SECONDS = 30;    // 명소에 도착한 뒤 머무는 시간
 export const STAY_MAX_SECONDS = 180; // 같이 온 주민이 옆에 있으면 이만큼까지 더 머묾 (거기서 이어서 이야기하게)
@@ -26,6 +31,10 @@ export const CATCHUP_SPEED = 1.3;  // 대화 멈춤 · 같이 다니기 뒤 계�
 export const CATCHUP_MAX_SECONDS = 40; // 이만큼 따라잡아도 못 붙으면 계획표 자리로 바로
 const CATCHUP_NEAR = 0.6;          // 계획표 자리에서 이 안이면 합류
 const QUIET = { sleep: 'sit', doze: 'sit' }; // 멈춤 중 자거나 졸던 주민은 일어나 앉음
+export const REMOTE_STALE_MS = 15000; // 원격 주민 자세가 이만큼 안 오면 (끝 알림을 놓침 · 끊김) 계획표 자리로
+const REMOTE_MOVING = 0.3;          // m/s: 이보다 빨리 움직이면 걷는 것으로 그림
+export const END_CATCHUP_MAX = 10;  // 초: 끝 알림이 늦게 닿았으면 그만큼 따라잡기를 앞당겨 계산 (이보다 길면 이만큼만)
+const END_STEP = 0.05;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -33,8 +42,9 @@ export class NpcWalker {
   // home: { x, z } 제자리 · speed: 초당 거리
   // canWalk(x, z) · route(canWalk, from, to) → [{x,z}] | null · placeSpot(id) → {x,z} | null · whereIs(residentId) → {x,z} | null
   // life() → 계획표 자리 { x, z, heading, moving, anim, entry } | null (npcLife.js, 없으면 예전처럼 제자리)
-  constructor({ home, speed, canWalk, route, placeSpot, whereIs, life = () => null }) {
-    Object.assign(this, { home, speed, canWalk, route, placeSpot, whereIs, life });
+  // now() → 원격 주민 보간 시각 ms (performance.now)
+  constructor({ home, speed, canWalk, route, placeSpot, whereIs, life = () => null, now = () => performance.now() }) {
+    Object.assign(this, { home, speed, canWalk, route, placeSpot, whereIs, life, now });
     this.x = home.x; this.z = home.z;
     this.mode = 'home';        // home · life · hold · catchup · goto · stay · ride · follow · return
     this.pose = null;          // 마지막으로 따른 계획표 자리 (동작 · 행동)
@@ -43,26 +53,31 @@ export class NpcWalker {
     this.clock = 0; this.until = 0; this.waveUntil = 0; this.replanAt = 0;
     this.followId = null;
     this.seq = 0;              // 마지막으로 받은 행동 번호 (같은 행동을 두 번 하지 않게)
-    this.heading = null;       // 걷는 방향 (멈추면 null)
+    this.heading = null;       // 걷는 방향 (멈추면 null). 원격 주민은 받은 방향
+    this.rm = null;            // 원격 주민 보간 기록 { buf, anim, on, at } (remoteMotion pushPose · samplePose)
+    this.remoteMoving = false;
   }
 
-  get moving() { return !!this.path || (this.mode === 'life' && !!this.pose?.moving); }
+  get moving() { return !!this.path || (this.mode === 'life' && !!this.pose?.moving) || (this.mode === 'remote' && this.remoteMoving); }
   get held() { return this.mode === 'hold'; }
   // 지금 동작 (llmNpc.js 가 앉기 · 쪼그려 앉기 · 졸기 · 자기로 그림): 계획표를 따르는 중이면 그 행동의 동작, 멈춤 중이면 하던 동작 (자던 중이면 앉음)
   get anim() {
     if (this.mode === 'life') return this.pose?.anim || null;
     if (this.mode === 'hold') { const a = this.pose?.anim || null; return this.woke ? (QUIET[a] || a) : a; }
+    if (this.mode === 'remote') return this.remoteMoving ? null : this.rm?.anim || null;
     return null;
   }
-  // 같이 다니는 중 (명소로 가는 중 · 머묾 · 차 · 따라가기). 돌아오는 길(return)은 아님
-  get companion() { return this.mode === 'goto' || this.mode === 'stay' || this.mode === 'ride' || this.mode === 'follow'; }
-  get riding() { return this.mode === 'ride'; }
+  // 같이 다니는 중 (명소로 가는 중 · 머묾 · 차 · 따라가기 · 다른 화면이 모는 원격 주민). 돌아오는 길(return)은 아님
+  get companion() { return this.mode === 'goto' || this.mode === 'stay' || this.mode === 'ride' || this.mode === 'follow' || this.mode === 'remote'; }
+  get riding() { return this.mode === 'ride' || (this.mode === 'remote' && !!this.rm?.on); }
+  get remote() { return this.mode === 'remote'; }
   get waving() { return this.clock < this.waveUntil; }
 
   // 서버가 알린 행동. 누른 사람 화면은 HTTP 대답과 섬 알림(나에게만)을 둘 다 받으므로 seq 로 한 번만 함
   // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
   // 번호(seq) 없는 섬 전체 알림(대화 멈춤 hold 등, 4단계)은 같이 다니는 동안 받지 않음 (5-5)
   command({ act, place, follow, seq, from, join = false }) {
+    if (this.mode === 'remote') return false; // 다른 화면이 모는 중 (S6) — 끝 알림만 받음
     if (!seq && this.companion) return false;
     if (seq) { if (seq <= this.seq) return false; this.seq = seq; }
     if (join && act !== 'ride') { const c = from && this.whereIs(from); if (c) { this.x = c.x; this.z = c.z; this.path = null; } } // 중간 합류: owner 옆에 분신
@@ -90,12 +105,43 @@ export class NpcWalker {
     return false;
   }
 
-  // 동행 세션 끝 (서버 companion:end, 10-4): 분신이면 계획표 자리로 돌아가며 true (그때만 button.leave 말풍선) · 이미 혼자 돌아왔으면 false
-  end(seq) {
+  // 동행 세션 끝 (서버 companion:end, 10-4): 같이 다니는 중이면 계획표 자리로 돌아가며 true (그때만 button.leave 말풍선) · 이미 혼자 돌아왔으면 false
+  // S6: x · z 서버가 준 마지막 자리 · ago 끝난 지 몇 초 (serverNow − at) → 모든 화면이 같은 자리 · 같은 시각에서 따라잡기 시작
+  end(seq, { x, z, ago = 0 } = {}) {
     if (seq) { if (seq <= this.seq) return false; this.seq = seq; }
     if (!this.companion) return false;
+    if (Number.isFinite(x) && Number.isFinite(z)) { this.x = x; this.z = z; }
+    this.path = null; this.rm = null; this.remoteMoving = false;
     this.goHome();
+    for (let t = Math.min(Math.max(0, ago || 0), END_CATCHUP_MAX); t > 1e-6; t -= END_STEP) this.update(Math.min(END_STEP, t));
     return true;
+  }
+
+  // 다른 화면(owner)이 모는 동행 (S6): 받은 자세로만 그림. 이미 원격이면 그대로 (쌓인 점 유지)
+  startRemote() {
+    if (this.mode === 'remote') return;
+    this.mode = 'remote'; this.path = null; this.followId = null; this.holdBy = null; this.remoteMoving = false;
+    this.rm = { buf: [], anim: null, on: null, at: this.now() };
+  }
+
+  // owner 가 보낸 자세 { ts, x, z, yaw, a, on } (npc.pose 를 서버가 나눠 줌). 원격이 아니면 무시
+  remotePose(p, now = this.now()) {
+    if (this.mode !== 'remote' || !Number.isFinite(p?.x) || !Number.isFinite(p?.z)) return false;
+    pushPose(this.rm, { ts: p.ts, x: p.x, y: 0, z: p.z, yaw: Number.isFinite(p.yaw) ? p.yaw : 0 }, now);
+    this.rm.anim = typeof p.a === 'string' ? p.a : null;
+    this.rm.on = typeof p.on === 'string' ? p.on : null;
+    this.rm.at = now;
+    return true;
+  }
+
+  // 원격 주민 보간 (다른 주민과 같은 보낸 시각 타임라인 · 지연)
+  sampleRemote(now, dt) {
+    if (now - this.rm.at > REMOTE_STALE_MS) { this.rm = null; this.remoteMoving = false; this.mode = 'home'; this.goHome(); return; }
+    const s = samplePose(this.rm, now, dt);
+    if (!s) return;
+    const d = Math.hypot(s.x - this.x, s.z - this.z);
+    this.remoteMoving = dt > 0 && d / dt > REMOTE_MOVING && d < 12;
+    this.x = s.x; this.z = s.z; this.heading = s.yaw;
   }
 
   // 대화 멈춤 (섬 알림, 5-5): seconds 동안 그 자리에 멈춤 · by(말 건 사람 id) 쪽을 봄 · wake 자던 중이면 일어나 앉음.
@@ -140,6 +186,7 @@ export class NpcWalker {
 
   update(dt) {
     this.clock += dt;
+    if (this.mode === 'remote') { this.sampleRemote(this.now(), dt); return; }
     if (this.mode === 'hold') {
       this.heading = null;
       if (this.clock < this.holdUntil) return;
@@ -187,6 +234,12 @@ export class NpcWalker {
       this.x = this.rideTo.x; this.z = this.rideTo.z;
       this.mode = 'stay'; this.until = this.clock + STAY_SECONDS; this.arrivedAt = this.clock;
     }
+  }
+
+  // owner 화면이 보낼 동행 자세 (S6) { t:npc.pose, code, ts, x, z, yaw, a, on } — on: 차에 같이 탔으면 그 운전자(= owner) 주민 id
+  puppetPose(code, yaw, ts) {
+    return { t: 'npc.pose', code, ts, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100,
+      yaw: Math.round((yaw || 0) * 1000) / 1000, a: this.moving ? null : this.anim, on: this.mode === 'ride' ? this.companionId || null : null };
   }
 
   arrive() {

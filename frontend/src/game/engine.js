@@ -30,7 +30,9 @@ import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
-import { RideAlong, friendCarNear, dropSpot, rideCamYaw } from './rideAlong.js';
+import { wrapTs } from './netWire.js';
+import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
+import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { CoopSites } from './coop.js';
 import { FarmField } from './farm.js';
 import { FarmTowerInterior } from './farmTowerInterior.js';
@@ -38,6 +40,7 @@ import { FarmShopInterior } from './farmShop.js';
 import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
 import { Others } from './others.js';
+import { npcTalkLabel } from './npcTalkLabel.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
@@ -149,6 +152,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 로컬 LLM NPC: 광화문광장 김싸피 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
   const npcWhereIs = (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null;
   const serverNow = () => Date.now() + (net.offset ?? 0); // 섬 시계와 같은 서버 시각 (연결 전엔 내 시계)
+  const npcDriving = new Set(); // 내가 owner 인 동행 주민 code (S6) — 이 화면이 걸리고 npc.pose 를 보냄
+  let npcPoseAt = 0;
+  const npcPoseSent = new Map(); // code → { key, at } (그대로인 자세는 1초에 한 번)
+  // 동행 주민 자세 보내기 (S6): 내 자세처럼 0.1초마다 · 보낸 시각 ts. 그대로면 1초에 한 번만 (끝 알림을 놓친 화면이 오래 기다리지 않게)
+  function pumpNpcPoses(now = performance.now()) {
+    if (!npcDriving.size || now - npcPoseAt < 92 || !net.online) return;
+    npcPoseAt = now;
+    for (const code of npcDriving) {
+      const npc = llmNpcs.get(code)?.npc;
+      if (!npc) continue;
+      const m = npc.walker.puppetPose(code, npc.av.root.rotation.y, wrapTs(now));
+      const key = `${m.x}:${m.z}:${m.yaw}:${m.a}:${m.on}`, last = npcPoseSent.get(code);
+      if (last?.key === key && now - last.at < 1000) continue;
+      npcPoseSent.set(code, { key, at: now });
+      net.send(m);
+    }
+  }
   // 하루 생활 (설계 5-4): 서버 계획표 → 지금 자리 (모든 화면이 같은 자리 · 같은 행동). 혼잣말 · 지나가며 인사는 이 화면에서만 (5-6)
   const npcMember = () => save.member && save.authenticated;
   const npcMutter = new NpcMutter({
@@ -160,6 +180,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalk(x, z), route: routeTo,
     speed: NPC_WALK_SPEED, now: serverNow, ready: () => !world.placing,
     onHolds: (holds) => { for (const [code, until] of Object.entries(holds)) llmNpcs.get(code)?.npc.walker.hold((until - serverNow()) / 1000); }, // 늦게 들어온 화면: 지금 대화로 멈춰 있는 주민
+    // 늦게 들어온 화면: 지금 누군가와 같이 다니는 주민 (S6) → 원격 주민으로, 마지막 자세에 세움 (내가 모는 중이면 그대로)
+    onCompanions: (cs) => {
+      for (const [code, c] of Object.entries(cs)) {
+        const w = llmNpcs.get(code)?.npc.walker;
+        if (!w || npcDriving.has(code) || c.from === net.me) continue;
+        w.startRemote();
+        if (Number.isFinite(c.x)) w.remotePose({ x: c.x, z: c.z, yaw: c.yaw, on: c.on ?? null });
+      }
+    },
     onLines: (v) => npcMutter.setVersion(v),
     onPeople: (people) => adoptResidents(people), // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민
   });
@@ -426,6 +455,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       tram: (tr) => world.railway?.serverState(tr),
       tramBoard: (k) => world.railway?.serverBoard(k),
       tramAlight: (k) => world.railway?.serverAlight(k),
+      rc: (m) => others.rideCar(m), // 🚗 같은 차 빠른 길: 내가 탄 차 운전자의 차 자세 (실시간 동기화 S2)
       roster: (ps) => others.roster(ps),
       look: (id, look) => others.look(id, look),
       vehicle: (id, v) => others.vehicle(id, v),
@@ -437,21 +467,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       emote: (id, e) => others.emote(id, e),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
-      //  걷기(act)는 버튼을 누른 사람 + 일행(같은 차 · 방 · 옆)에게만 옴 (D10 · 10-4) → 그 화면들에서만 주민이 분신으로 같이 걷고, 다른 화면의 주민은 하던 일
+      //  동행(같이 가기 · 따라가기 · 차, 10-4)도 섬 모두에게 (실시간 동기화 S6): from(owner) 화면만 주민을 걸리고 npc.pose 를 보내고,
+      //  다른 화면(일행 포함)은 그 자세로 그림 (원격 주민) → 모든 화면에서 같은 자리. 손 흔들기 · 돌아가기는 누른 사람에게만
       npc: (m) => {
+        // 플레이어가 주민에게 한 말 (S5, 서버가 일반 채팅과 같은 검열을 거침) → 말한 주민 머리 위 말풍선. 말한 본인은 대화창으로 봄
+        if (m.ask) { if (m.from && m.from !== net.me) { others.chat(m.from, m.ask); sfx.talk(); } return; }
         const n = llmNpcs.get(m.code);
         if (!n) return;
-        // 동행 세션 끝 (10-4, owner + 일행에게만): 분신이 button.leave 한마디 하고 공용 주민 계획표 자리로 (owner 가 [그래, 가 봐] 를 눌렀으면 대화창으로 이미 봄)
+        const w = n.npc.walker;
+        // 동행 주민 자세 (S6, owner 화면이 보냄 · 0.1초마다) → 원격 주민 보간
+        if (m.pose) { if (!npcDriving.has(m.code)) w.remotePose(m.pose); return; }
+        // 동행 세션 끝 (10-4 · S6 모두에게): 서버가 준 마지막 자리 · 시각에서 계획표 자리로 따라잡기 + button.leave 한마디 (owner 가 [그래, 가 봐] 를 눌렀으면 대화창으로 이미 봄)
         if (m.companion === 'end') {
-          if (n.npc.walker.end(m.seq) && m.say && m.from !== net.me) others.npcSay(m.code, m.say, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
+          npcDriving.delete(m.code); npcPoseSent.delete(m.code);
+          const ago = Number.isFinite(m.at) ? (serverNow() - m.at) / 1000 : 0;
+          if (w.end(m.seq, { x: m.x, z: m.z, ago }) && m.say && m.from !== net.me) others.npcSay(m.code, m.say, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
           return;
         }
-        if (m.act) n.npc.command(m);
+        if (m.companion === 'start') {
+          if (m.from === net.me) { npcDriving.add(m.code); n.npc.command(m); } // 내가 owner → 내 화면이 몬다
+          else w.startRemote();
+        } else if (m.act) n.npc.command(m);
         // 대화 멈춤 (5-5): 누가 말을 걸면 모든 화면에서 멈춤 (hold = 끝 시각 서버 ms, 0 이면 풀림 → 계획표 자리로 따라잡기). 같이 다니는 화면은 무시
         if (m.hold !== undefined) n.npc.walker.hold(m.hold ? (m.hold - serverNow()) / 1000 : 0, { by: m.by || null, wake: !!m.wake });
         if (m.say && (m.from !== net.me || m.promise)) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
-        // 약속 시각 (설계 14-2 9단계, 내 화면에만): 분신이 내 옆에 나타나 먼저 말 걸고 같이 감
-        if (m.promise && m.say) { sfx.talk(); toast(`🤙 ${npcShown(m.code, n.def.name)}: ${m.say}`); }
+        // 약속 시각 (설계 14-2 9단계, 알림은 내가 owner 일 때만): 주민이 내 옆에 나타나 먼저 말 걸고 같이 감
+        if (m.promise && m.say && m.from === net.me) { sfx.talk(); toast(`🤙 ${npcShown(m.code, n.def.name)}: ${m.say}`); }
       },
       lotto: (m) => {
         if (!Array.isArray(m.numbers)) return;
@@ -629,6 +670,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     placeLabels.update(camera, { show, me: p, others });
     if (mode === 'world') {
       const talking = dialog?.talk?.def.code;
+      // NPC 대화 중 표시 (S5): 대화 멈춤(hold) 의 by = 말 건 주민 → "💬 철수와 이야기 중", 멈춤이 풀리면 지움
+      for (const [code, { npc }] of llmNpcs) {
+        const by = npc.walker.held ? npc.walker.holdBy : null;
+        const name = by && (by === net.me ? others.me.name : others.list.get(by)?.name);
+        others.npcTalk(code, by ? npcTalkLabel(name) : null, () => ({ x: npc.x, y: 0, z: npc.z }));
+      }
       npcMutter.update(dt, p, [...llmNpcs.values()].map(({ def, npc }) => ({ code: def.code, x: npc.x, z: npc.z, pose: npc.walker.mode === 'life' ? npc.walker.pose : null, busy: talking === def.code || npc.walker.held || npc.walker.companion })));
     }
   }
@@ -702,7 +749,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null, roomView: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
-    if (m !== 'world' && car.driving) car.leave();
+    if (m !== 'world' && car.driving) { car.leave(); car.dismiss(); }
     if (m !== 'world' && (ride.riding || ride.hasRiders)) { ride.leave(); if (ride.riding) { getOffRide(); ride.clear(); } } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
     if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
@@ -1106,6 +1153,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       toast(coarsePointer() ? '수상택시 출발! 조이스틱으로 운전하거나 가고 싶은 물 위를 탭 · ⚡ 가속 · 선착장 앞에서 내리기 버튼' : '수상택시 출발! WASD 운전 · Shift 가속 · 물 위 클릭으로 자동 운항 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
+      hipOf(avatar, true); // 서 있을 때 엉덩이 높이를 재 둠 (운전석에 앉힐 때 몸을 내릴 만큼)
       car.enter(); airborne = false; vy = 0; sfx.open();
       canvas.focus({ preventScroll: true });
       if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId); // 베타 분석: 내가 만든 차로 첫 운전 (실패해도 무시)
@@ -1125,7 +1173,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       canvas.focus({ preventScroll: true });
       const s = car.exitSpot();
       if (!s) { toast('여기서는 내릴 자리가 없어요. 조금 넓은 곳에서 내려 주세요'); return; }
-      car.leave(); player.position.set(s[0], world.groundY(s[0], s[1]), s[1]); sfx.open();
+      car.leave(); car.dismiss(); player.position.set(s[0], world.groundY(s[0], s[1]), s[1]); sfx.open();
+      toast('차는 차고로 돌아갔어요. V 로 언제든 다시 불러요');
       return;
     }
     if (nearest.kind === 'leaveTaxi') {
@@ -1940,7 +1989,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (c) {
         cam.yaw = rideCamYaw(cam.yaw, c, rideCar && { x: rideCar.x, z: rideCar.z }, dt, drag.on); // 차 뒤로 천천히 따라 돎 (마우스로 돌리는 동안은 그대로)
         rideCar = { x: c.x, z: c.z, h: c.h }; yaw = c.h;
-        player.position.set(c.x, world.levelY ? world.levelY(c.x, c.z, player.position.y) : world.groundY(c.x, c.z), c.z); // 차와 같은 높이 (others.js carFor · 고가도로 위에서 다리 밑으로 튀지 않게)
+        // 조수석: 친구 차 가운데에서 오른쪽 · 좌석 높이. 차와 같은 높이 기준 (others.js carFor · 고가도로 위에서 다리 밑으로 튀지 않게)
+        const [px, pz] = passengerSeat(c), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
+        player.position.set(px, floorY + SEAT_Y, pz);
       }
       player.visible = true;
     } else if (car.driving) {
@@ -2015,8 +2066,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (seated) yaw = seated.yaw;
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     seaFishing.update(dt, t);
-    const sw = avatar.seatPose(dt, !!seated);
+    const inCar = mode === 'world' && (car.driving || ride.riding);
+    const sw = avatar.seatPose(dt, !!seated || inCar);
     if (seated) player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
+    else if (inCar) {
+      // 차 지붕에 맞춰 캐릭터를 줄여 앉힘 (얼굴이 창 · 지붕 위로). 좌석 높이에서 줄인 엉덩이 높이만큼 내림
+      const body = car.driving ? car.body : others.list.get(ride.driver)?.car?.body;
+      const root = car.driving ? car.root : others.list.get(ride.driver)?.car?.root;
+      const { top, hip } = sizeOf(avatar);
+      const k = seatScale({ headTop: top, hip, carTop: bodyTop(body), seatY: root ? player.position.y - root.position.y : SEAT_Y, base: PERSON });
+      const scale = PERSON + (k - PERSON) * sw;
+      player.scale.setScalar(scale);
+      player.position.y -= hip * scale * sw;
+    }
     world.update(dt, t, player.position, camera);
     pollDuckDock();
     coop.update(dt, player.position);
@@ -2640,7 +2702,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ts - fpsT0 >= 1000) { fps = fpsT0 ? fpsN * 1000 / (ts - fpsT0) : 0; fpsN = 0; fpsT0 = ts; }
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     // 차에 탄 동안 내 캐릭터는 숨기고 차만 보이게. 매 프레임 car.driving 에 맞추므로 어떤 길로 내려도(내리기·모드 변경·로그아웃) 바로 다시 보임
-    avatar?.setRiderHidden(mode === 'world' && (car.driving || ride.riding));
+    // 차에 탄 동안에도 캐릭터는 운전석 · 조수석에 앉아 보인다 (얼굴이 창 · 지붕 위로). 수상택시는 따로
+    avatar?.setRiderHidden(false);
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
@@ -2709,6 +2772,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(mini.scene, mini.camera);
     }
     if (mode !== 'world' && !sharedRoom() && player) syncOthers(dt, t, false);
+    net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
+    pumpNpcPoses(); // 내가 같이 다니는 동행 주민 자세 (S6)
     raf = requestAnimationFrame(frame);
   }
 
@@ -2901,6 +2966,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (b.action === 'promise') { if (dialog === d) showNpcReply(d, r); return; }
       // 섬 알림(나에게만)보다 HTTP 대답이 먼저 올 수 있음 (seq 로 한 번만)
       if (r.ok && r.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.walk, place: r.place, follow: r.followId, seq: r.seq, from: net.me });
+      if (r.ok && r.seq && ['go_to', 'ride', 'follow'].includes(r.walk)) npcDriving.add(d.talk.def.code); // 같이 다니기: 내 화면이 몬다 (S6, 섬 알림보다 먼저 올 수 있음)
       if (r.ok && r.walk === 'ride') rideWithMe(r.place, d.baseName);
       if (r.ok && r.action === 'play') playWithNpc(d, b.game);
       if (dialog !== d) return;
@@ -3758,6 +3824,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용: 개발 서버에서만 (배포본 콘솔에선 게임 내부 · 저장 · 서버 호출을 못 만지게)
-  if (import.meta.env.DEV) window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, taxi, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  if (import.meta.env.DEV) window.__game = { api, world, cam, camera, U, save, net, others, voice, mk, tcam, stage, car, taxi, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

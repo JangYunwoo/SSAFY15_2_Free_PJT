@@ -152,6 +152,8 @@ export class Car {
     return null;
   }
   leave() { this.driving = false; this.parked = true; this.v = 0; this.it.x = this.pos.x; this.it.z = this.pos.z; this.it.hidden = false; }
+  // 내린 뒤 맵에서 치움 (다시 타려면 V 로 부르기). 섬 상태에도 차가 없어져 다른 주민 화면에서도 사라짐
+  dismiss() { this.driving = false; this.parked = false; this.v = 0; this.root.visible = false; this.it.hidden = true; }
 
   // 운전 중 매 프레임 → 운전석 자리 { x, y, z, heading, speed }
   update(dt, t, keys) {

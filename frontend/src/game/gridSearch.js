@@ -57,24 +57,27 @@ export function gridPath(valid, cost, start, goal, { weight = 1, wet = null } = 
   return out.reverse();
 }
 
-// 8방향 연결 성분 (gridPath 와 같은 대각선 규칙)
+// gridPath의 대각선은 양옆 직교 칸이 모두 열려야 한다.
+// 따라서 연결 성분은 4방향과 같으며 대각선을 다시 검사할 필요가 없다.
 export function labelRegions(valid) {
   const label = new Int32Array(N).fill(-1), size = [];
   const q = new Int32Array(N);
   for (let s = 0; s < N; s++) {
     if (label[s] >= 0 || !valid(s)) continue;
     const id = size.length; let qn = 0, h = 0;
-    label[s] = id; q[qn++] = s;
+    // 같은 행의 연속 구간을 한 번에 확정하고 큐에서는 위·아래만 검사한다.
+    const fillRow = (seed) => {
+      const start = seed - seed % NX, end = start + NX;
+      let left = seed, right = seed;
+      while (left > start && label[left - 1] < 0 && valid(left - 1)) left--;
+      while (right + 1 < end && label[right + 1] < 0 && valid(right + 1)) right++;
+      for (let k = left; k <= right; k++) { label[k] = id; q[qn++] = k; }
+    };
+    fillRow(s);
     while (h < qn) {
-      const k = q[h++], x = tx(k), z = tz(k);
-      for (const [dx, dz] of DIRS) {
-        const nx = x + dx, nz = z + dz;
-        if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) continue;
-        const j = nz * NX + nx;
-        if (label[j] >= 0 || !valid(j)) continue;
-        if (dx && dz && (!valid(z * NX + nx) || !valid(nz * NX + x))) continue;
-        label[j] = id; q[qn++] = j;
-      }
+      const k = q[h++];
+      if (k >= NX && label[k - NX] < 0 && valid(k - NX)) fillRow(k - NX);
+      if (k + NX < N && label[k + NX] < 0 && valid(k + NX)) fillRow(k + NX);
     }
     size.push(qn);
   }

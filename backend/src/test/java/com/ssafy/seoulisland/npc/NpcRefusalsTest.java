@@ -115,7 +115,7 @@ class NpcRefusalsTest {
     }
 
     @Test
-    @DisplayName("끝 기준: [약속 잡기] → 그 시각에 주민이 먼저 말 걸고 같이 감 (owner 화면만 · 친밀도 +2) · 지나면 사라짐")
+    @DisplayName("끝 기준: [약속 잡기] → 그 시각에 주민이 먼저 말 걸고 같이 감 (섬 모두에게 · from = owner · 친밀도 +2) · 지나면 사라짐")
     void promiseIsKept() {
         FakeMemory memory = new FakeMemory();
         memory.now = island(2 * 60);
@@ -130,22 +130,21 @@ class NpcRefusalsTest {
 
         memory.now = island(4 * 60 + 50);
         s.promiseTick();
-        assertThat(stage.told).as("아직 시각 전").isEmpty();
+        assertThat(stage.announced).as("아직 시각 전").isEmpty();
 
         memory.now = island(5 * 60);
         s.promiseTick();
-        assertThat(stage.toldTo).as("owner 에게만 (D10)").containsExactly(ME.playerId());
-        Map<String, Object> msg = stage.told.getFirst();
-        assertThat(msg).containsEntry("promise", true).containsEntry("companion", "start").containsEntry("join", true)
+        assertThat(stage.told).as("한 사람에게만 보내지 않음 (S6)").isEmpty();
+        Map<String, Object> msg = stage.announced.getFirst();
+        assertThat(msg).containsEntry("from", "r-" + ME.playerId().toString().substring(0, 4)).containsEntry("promise", true).containsEntry("companion", "start").containsEntry("join", true)
                 .containsEntry("act", "go_to").containsEntry("place", "gyeongbok");
         assertThat(lines("rangi", "button.promise").stream().map(t -> t.replace("{place}", NpcPersonas.PLACES.get("gyeongbok"))))
                 .contains((String) msg.get("say"));
-        assertThat(stage.announced).as("섬 전체 알림 없음").isEmpty();
         assertThat(s.companionOf("rangi", ME.playerId())).isNotNull();
         assertThat(s.bonds().load(ME.playerId(), "rangi").score()).as("약속 지킴 +2").isEqualTo(2);
         assertThat(s.promiseOf("rangi", ME.playerId())).isNull();
         s.promiseTick();
-        assertThat(stage.told).as("한 번만").hasSize(1);
+        assertThat(stage.announced).as("한 번만").hasSize(1);
 
         // 지금 바로 되는 버튼엔 약속이 필요 없음
         memory.now = island(19 * 60);

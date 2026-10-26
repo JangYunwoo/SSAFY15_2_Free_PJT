@@ -109,5 +109,6 @@ export const hasOffer = (buttons) => !!buttons?.some((b) => b?.close);
 // 고르기 버튼 누르기: request 면 부탁 받기, 나머지는 버튼 행동 (talk: NpcTalk). close 버튼이면 대답에 end 를 붙여 대화를 닫게 함
 export async function pressOffer(talk, b, clock) {
   const r = b.action === 'request' ? await talk.request() : await talk.act(b, clock);
-  return r && b.close ? { ...r, end: true } : r;
+  // 주민이 거절했으면(ok=false, 예: 자는 중) 대화창을 닫지 않는다 — 거절 대사를 보고 다른 말을 할 수 있게
+  return r && b.close && r.ok !== false ? { ...r, end: true } : r;
 }

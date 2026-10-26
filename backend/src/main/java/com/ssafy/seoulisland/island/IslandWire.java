@@ -32,12 +32,32 @@ import java.util.Map;
  * [u8 2] [u8 상태] [i16 x 0.02m] [i16 y 0.01m] [i16 z 0.02m] [u8 yaw] (+ [i16 차 x] [i16 차 z] [u8 차 h])
  * </pre>
  * 장소는 싣지 않는다 — 장소가 바뀌면 클라이언트가 그 한 번은 JSON move 로 보낸다.
+ *
+ * <h3>v3: 보낸 시각 (실시간 동기화 S1, docs/designs/realtime-sync.md A1)</h3>
+ * hello 에 {@code v:3} 이면 welcome 도 {@code v:3}. v2 와 같은 모양에 보낸 쪽 {@code performance.now()} ms 를 u16 으로 감싼 {@code ts} 만 붙는다.
+ * <ul>
+ *   <li>move: 끝에 [u16 ts] → 11B (차 16B)</li>
+ *   <li>state: 그 주민의 ts 를 알면 표시에 F_TS(128) · 주민 칸 맨 끝에 u16 ts. v2 받는 사람에게는 F_TS 를 안 씀 (v2 모양 그대로)</li>
+ * </ul>
+ * 서버는 ts 를 해석하지 않고 주민 칸에 들고 있다가 그대로 전한다 (받는 쪽이 도착 시각 대신 보낸 시각으로 점을 찍음).
+ *
+ * <h3>v3: 같은 차 빠른 길 rc (실시간 동기화 S2, A2)</h3>
+ * 운전자 move 가 오면 tick 을 기다리지 않고 그 차 동승자에게만 운전자 차 자세 하나를 바로 보낸다 (10B).
+ * <pre>
+ * [u8 3] [u16 운전자 짧은 번호] [u16 ts] [i16 차 x 0.02m] [i16 차 z 0.02m] [u8 차 h]
+ * </pre>
+ * v3 가 아닌 동승자에게는 JSON {@code {t:"rc", id, ts, x, z, h}}.
  */
 final class IslandWire {
 
     static final int VERSION = 2;
+    /** v2 + 보낸 시각 ts (S1) */
+    static final int VERSION_TS = 3;
     static final int KIND_STATE = 1;
     static final int KIND_MOVE = 2;
+    /** 서버 → 동승자: 운전자 차 자세만 (S2 빠른 길) */
+    static final int KIND_RIDE_CAR = 3;
+    static final int RIDE_CAR_BYTES = 10;
 
     static final double XZ_UNIT = 0.02;
     static final double Y_UNIT = 0.25;
@@ -46,7 +66,7 @@ final class IslandWire {
     static final int Y_OUT = 255;
     static final double TURN = Math.PI * 2;
 
-    static final int F_POS = 1, F_Y = 2, F_YAW = 4, F_STATUS = 8, F_CAR = 16, F_PLACE = 32, F_MID = 64;
+    static final int F_POS = 1, F_Y = 2, F_YAW = 4, F_STATUS = 8, F_CAR = 16, F_PLACE = 32, F_MID = 64, F_TS = 128;
     static final int S_ANIM = 7, S_CAR = 8, S_DRIVING = 16, S_AWAY = 32;
 
     /** 자세 이름 (상태 바이트 3비트 = 8개까지). 순서 = 화면 netWire.js ANIMS · 뒤에만 붙인다. bench 벤치에 앉음 · fish 바다 낚시 중 */
@@ -54,6 +74,9 @@ final class IslandWire {
 
     static final int MOVE_BYTES = 9;
     static final int MOVE_CAR_BYTES = 14;
+    static final int TS_BYTES = 2;
+    /** ts 를 모름 (옛 클라이언트) */
+    static final int NO_TS = -1;
 
     private IslandWire() {
     }
@@ -177,6 +200,11 @@ final class IslandWire {
      * 뺄 것을 빼고 나니 쓸 칸이 없고 장소도 그대로면 아무것도 안 쓰고 false (양자화 밑의 움직임)
      */
     static boolean record(Buf b, int sid, Pose cur, Pose known, boolean mid, boolean placeChanged) {
+        return record(b, sid, cur, known, mid, placeChanged, NO_TS);
+    }
+
+    /** ts(0~65535, 모르면 {@link #NO_TS})가 있으면 F_TS 와 함께 주민 칸 끝에 (v3 받는 사람만 넘김). ts 만으로는 쓰지 않음 */
+    static boolean record(Buf b, int sid, Pose cur, Pose known, boolean mid, boolean placeChanged, int ts) {
         int f;
         if (known == null) {
             f = F_POS | F_Y | F_YAW | F_STATUS | (cur.carOn() ? F_CAR : 0);
@@ -207,6 +235,9 @@ final class IslandWire {
         if (mid) {
             f |= F_MID;
         }
+        if (ts >= 0) {
+            f |= F_TS;
+        }
         b.u16(sid);
         b.u8(f);
         if ((f & F_POS) != 0) {
@@ -230,13 +261,16 @@ final class IslandWire {
             b.u16(cur.cz);
             b.u8(cur.ch);
         }
+        if ((f & F_TS) != 0) {
+            b.u16(ts);
+        }
         return true;
     }
 
     // ---------- 읽기 (클라이언트 쪽과 같은 규칙 — 테스트 · 왕복 확인용) ----------
 
     /** 읽은 주민 하나: 표에 있던 값에 이번 칸을 덮은 자세 */
-    record Decoded(int sid, int flags, Pose pose) {
+    record Decoded(int sid, int flags, Pose pose, int ts) {
         boolean mid() {
             return (flags & F_MID) != 0;
         }
@@ -274,6 +308,7 @@ final class IslandWire {
                     cz = in.getShort();
                     ch = in.get() & 0xFF;
                 }
+                int ts = (f & F_TS) != 0 ? in.getShort() & 0xFFFF : NO_TS;
                 if ((status & S_CAR) == 0) {
                     cx = 0;
                     cz = 0;
@@ -281,7 +316,7 @@ final class IslandWire {
                 }
                 Pose next = new Pose(x, z, y, yFine, yaw, status, cx, cz, ch);
                 table.put(sid, next);
-                out.add(new Decoded(sid, f, next));
+                out.add(new Decoded(sid, f, next, ts));
             }
         } catch (java.nio.BufferUnderflowException e) {
             throw new IllegalArgumentException("state 프레임이 잘림", e);
@@ -291,16 +326,18 @@ final class IslandWire {
 
     // ---------- 클라이언트 → 서버 move ----------
 
-    /** 받은 move. 값은 이미 범위 안 (int16 · 256단계라 NaN · 무한대가 없음) */
-    record Move(double x, double y, double z, double yaw, String anim, boolean carOn, boolean driving, double carX, double carZ, double carHeading) {
+    /** 받은 move. 값은 이미 범위 안 (int16 · 256단계라 NaN · 무한대가 없음). ts 는 v3 의 보낸 시각 (없으면 {@link #NO_TS}) */
+    record Move(double x, double y, double z, double yaw, String anim, boolean carOn, boolean driving, double carX, double carZ, double carHeading, int ts) {
     }
 
     /**
-     * 바이너리 move 읽기. 종류 · 길이(9 또는 차가 있으면 14) · 쓰지 않는 비트 · 동작 번호가 맞지 않으면 null (무시).
+     * 바이너리 move 읽기. 종류 · 길이(9 또는 차가 있으면 14, v3 는 각각 +2B ts) · 쓰지 않는 비트 · 동작 번호가 맞지 않으면 null (무시).
      */
     static Move readMove(ByteBuffer in) {
         int len = in.remaining();
-        if (len != MOVE_BYTES && len != MOVE_CAR_BYTES) {
+        boolean withTs = len == MOVE_BYTES + TS_BYTES || len == MOVE_CAR_BYTES + TS_BYTES;
+        int body = withTs ? len - TS_BYTES : len;
+        if (body != MOVE_BYTES && body != MOVE_CAR_BYTES) {
             return null;
         }
         if ((in.get() & 0xFF) != KIND_MOVE) {
@@ -309,7 +346,7 @@ final class IslandWire {
         int status = in.get() & 0xFF;
         boolean car = (status & S_CAR) != 0;
         int anim = status & S_ANIM;
-        if ((status & ~(S_ANIM | S_CAR | S_DRIVING)) != 0 || anim >= ANIMS.size() || car != (len == MOVE_CAR_BYTES)) {
+        if ((status & ~(S_ANIM | S_CAR | S_DRIVING)) != 0 || anim >= ANIMS.size() || car != (body == MOVE_CAR_BYTES)) {
             return null;
         }
         double x = dxz(in.getShort());
@@ -322,14 +359,20 @@ final class IslandWire {
             cz = dxz(in.getShort());
             ch = dAngle(in.get() & 0xFF);
         }
+        int ts = withTs ? in.getShort() & 0xFFFF : NO_TS;
         if (!Double.isFinite(x + y + z + yaw + cx + cz + ch)) {
             return null;
         }
-        return new Move(x, y, z, yaw, ANIMS.get(anim), car, car && (status & S_DRIVING) != 0, cx, cz, ch);
+        return new Move(x, y, z, yaw, ANIMS.get(anim), car, car && (status & S_DRIVING) != 0, cx, cz, ch, ts);
     }
 
     /** move 쓰기 (테스트 · 부하 도구와 같은 모양 확인용) */
     static byte[] move(double x, double y, double z, double yaw, String anim, double[] car, boolean driving) {
+        return move(x, y, z, yaw, anim, car, driving, NO_TS);
+    }
+
+    /** v3 move (ts 0~65535 를 끝에 붙임, {@link #NO_TS} 면 v2 모양) */
+    static byte[] move(double x, double y, double z, double yaw, String anim, double[] car, boolean driving, int ts) {
         Buf b = new Buf();
         b.n = 0;
         b.u8(KIND_MOVE);
@@ -343,6 +386,41 @@ final class IslandWire {
             b.u16(qxz(car[1]));
             b.u8(qAngle(car[2]));
         }
+        if (ts >= 0) {
+            b.u16(ts);
+        }
         return b.copy();
+    }
+
+    // ---------- 서버 → 동승자 rc (S2) ----------
+
+    /** 동승자에게 보낼 운전자 차 자세 (ts 0~65535) */
+    static byte[] rideCar(int sid, int ts, double x, double z, double h) {
+        Buf b = new Buf();
+        b.n = 0;
+        b.u8(KIND_RIDE_CAR);
+        b.u16(sid);
+        b.u16(ts);
+        b.u16(qxz(x));
+        b.u16(qxz(z));
+        b.u8(qAngle(h));
+        return b.copy();
+    }
+
+    /** 읽은 rc (테스트 · 클라이언트와 같은 규칙 확인용) */
+    record RideCar(int sid, int ts, double x, double z, double h) {
+    }
+
+    /** rc 읽기. 종류 · 길이가 틀리면 null */
+    static RideCar readRideCar(byte[] frame) {
+        if (frame.length != RIDE_CAR_BYTES || (frame[0] & 0xFF) != KIND_RIDE_CAR) {
+            return null;
+        }
+        ByteBuffer in = ByteBuffer.wrap(frame, 1, RIDE_CAR_BYTES - 1);
+        int sid = in.getShort() & 0xFFFF;
+        int ts = in.getShort() & 0xFFFF;
+        double x = dxz(in.getShort());
+        double z = dxz(in.getShort());
+        return new RideCar(sid, ts, x, z, dAngle(in.get() & 0xFF));
     }
 }

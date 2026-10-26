@@ -172,6 +172,7 @@ class NpcBondsTest {
         assertThat(refused).as("일 칸에 같이 걷기를 거절당하는 새 계정").isNotNull();
         befriend(s, refused.playerId(), "rangi", 40);
         assertThat(s.act(refused, "rangi", press("go_walk", "gyeongbok")).ok()).as("같은 사람 · 같은 칸이어도 친구면 수락").isTrue();
+        s.act(refused, "rangi", press("go_back", null)); // 섬을 걷는 동행은 주민마다 하나 (S6)
 
         memory.now = island(2 * 60); // 자는 칸
         PlayerPrincipal friend = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "친구"),

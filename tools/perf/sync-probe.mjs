@@ -1,18 +1,21 @@
 // ============================================================
 //  섬 동기화 확인 (1025 TODO 15번) — 두 사람(A · B)을 실제로 섬에 넣어 "A 가 움직인 것이 B 화면에 맞게 오는가" 를 잰다.
 //
-//  node tools/perf/sync-probe.mjs --base http://localhost:18080 [--proto v2|v1] [--seconds 20] [--bot-prefix syn] [--out r.json]
+//  node tools/perf/sync-probe.mjs --base http://localhost:18080 [--proto v3|v2|v1] [--seconds 20] [--car-seconds 15] [--bot-prefix syn] [--out r.json]
 //
 //  1) 위치: A 가 반지름 4m 원을 10Hz 로 걷고(브라우저 net.js 와 같은 보내기 규칙), B 가 받은 A 의 위치를 기록
 //     → B 가 받은 빈도(Hz) · 지연(A 가 보낸 때 → B 가 받은 때, 같은 자세끼리 맞춤) p50 · p95 · 최대 ·
 //       위치 오차(축마다, 양자화 v2 0.02m 칸 → 반 칸 0.01m 이하여야 함) · 방향 오차(256단계 → 0.7° 이하)
+//  1b) 차 (실시간 동기화 S1, docs/designs/realtime-sync.md "재는 법"): A 가 반지름 40m 원을 25m/s 로 차(car.d=true)로 돌며
+//     0.1초마다 보냄(보낸 시각 ts 포함) → B 가 받은 차 자리마다 "한 점 사이 속도" 의 변동계수(CV) 를
+//     도착 시각으로 잰 것 vs 보낸 시각(ts) 타임라인으로 잰 것. ts 를 못 받으면(v2 · 옛 서버) ts 쪽은 null (기록만, 합격 기준 아님)
 //  2) 자리 비움: A 가 away on → B 에 💤 가 2초 안에 · off 도
 //  3) 다시 붙기: A 소켓이 끊김(1006 흉내 = 그냥 닫기) → 1초 뒤 resume:true 로 다시 → B 는 leave 를 못 봐야 하고, A 의 번호는 그대로
 //  4) 나가기: A 가 bye → B 에 leave 가 2초 안에
 //  합격 못 하면 종료 코드 1. 봇은 회원(가입 · 로그인). 운영에서 돌릴 때는 --bot-prefix 로 고정 아이디(정리 SQL 이 잡는 ec2 로 시작)
 // ============================================================
 import { writeFileSync } from 'node:fs';
-import { PROTO_V2, StateTable, encodeMove } from '../../frontend/src/game/netWire.js';
+import { PROTO_V2, PROTO_V3, StateTable, encodeMove, wrapTs } from '../../frontend/src/game/netWire.js';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
   if (a.startsWith('--')) acc.push([a.slice(2), all[i + 1]?.startsWith('--') || all[i + 1] === undefined ? 'true' : all[i + 1]]);
@@ -20,7 +23,10 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
 }, []));
 const BASE = args.base ?? 'http://localhost:18080';
 const WS = BASE.replace(/^http/, 'ws') + '/ws/island';
-const V2 = (args.proto ?? 'v2') === 'v2';
+const PROTO = args.proto ?? 'v3';
+const V2 = PROTO === 'v2' || PROTO === 'v3';
+const HELLO_V = PROTO === 'v3' ? PROTO_V3 : PROTO === 'v2' ? PROTO_V2 : undefined;
+const CAR_SECONDS = Number(args['car-seconds'] ?? 15);
 const SECONDS = Number(args.seconds ?? 20);
 const PREFIX = args['bot-prefix'] && args['bot-prefix'] !== 'true' ? args['bot-prefix'] : `syn${Date.now().toString(36).slice(-4)}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,15 +54,15 @@ function open(u, { x, z, resume = false, onMsg }) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(WS, { headers: { Cookie: u.cookie } });
     ws.binaryType = 'arraybuffer';
-    const s = { ws, you: null, binary: false, closed: false, table: new StateTable() };
+    const s = { ws, you: null, binary: false, ts: false, closed: false, table: new StateTable() };
     const timer = setTimeout(() => reject(new Error('welcome 이 5초 안에 안 옴')), 5000);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: V2 ? PROTO_V2 : undefined, resume: resume || undefined }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: HELLO_V, resume: resume || undefined }));
     ws.onmessage = (e) => {
       const at = now();
       if (typeof e.data !== 'string') { onMsg?.({ t: 'state', ps: s.table.decode(e.data) }, at); return; }
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'welcome') {
-        s.you = m.you; s.binary = m.v === PROTO_V2;
+        s.you = m.you; s.binary = m.v === PROTO_V2 || m.v === PROTO_V3; s.ts = m.v === PROTO_V3;
         for (const p of m.players ?? []) s.table.learn(p);
         clearTimeout(timer); resolve(s);
       } else if (m.t === 'join') s.table.learn(m.p);
@@ -70,12 +76,13 @@ function open(u, { x, z, resume = false, onMsg }) {
 }
 
 function sendMove(s, p, state) {
-  // 브라우저 net.js 규칙: 바이너리면 장소가 그대로일 때 9B, 처음 한 번은 JSON (장소 실음)
-  if (s.binary && state.sentPl) s.ws.send(encodeMove({ ...p, car: null }));
-  else { s.ws.send(JSON.stringify({ t: 'move', ...p, pl: 'world' })); state.sentPl = true; }
+  // 브라우저 net.js 규칙: 바이너리면 장소가 그대로일 때 9B (차 14B, v3 는 +ts 2B), 처음 한 번은 JSON (장소 실음). JSON 은 늘 ts
+  const m = { car: null, ...p, ts: wrapTs(now()) };
+  if (s.binary && state.sentPl) s.ws.send(encodeMove(m, s.ts));
+  else { s.ws.send(JSON.stringify({ t: 'move', ...m, pl: 'world' })); state.sentPl = true; }
 }
 
-const result = { base: BASE, proto: V2 ? 'v2' : 'v1', seconds: SECONDS, checks: {} };
+const result = { base: BASE, proto: PROTO, seconds: SECONDS, checks: {} };
 const fail = [];
 const check = (name, ok, detail) => { result.checks[name] = { ok, ...detail }; if (!ok) fail.push(name); };
 
@@ -92,7 +99,7 @@ const b = await open(ub, {
     else if (m.t === 'state') {
       for (const p of m.ps ?? []) {
         if (p.id !== aId) continue;
-        seenB.samples.push({ at, x: p.x, z: p.z, yaw: p.yaw, aw: !!p.aw });
+        seenB.samples.push({ at, x: p.x, z: p.z, yaw: p.yaw, aw: !!p.aw, car: p.car ?? null, ts: p.ts });
       }
     }
   },
@@ -142,6 +149,42 @@ check('위치', walkSamples.length > SECONDS * 5 && Math.max(...posErr) <= POS_T
   posErrM: { max: +Math.max(...posErr).toFixed(4), tolerance: POS_TOL },
   yawErrDeg: { max: +(Math.max(...yawErr) * 180 / Math.PI).toFixed(2), tolerance: +(YAW_TOL * 180 / Math.PI).toFixed(2) },
 });
+
+// ---------- 1b) 차: 한 점 사이 속도 흔들림 (도착 시각 vs 보낸 시각) ----------
+{
+  const CR = 40, SPEED = 25, W = SPEED / CR; // rad/s
+  const carT0 = now(), carUntil = carT0 + CAR_SECONDS * 1000;
+  const from = seenB.samples.length;
+  await new Promise((resolve) => {
+    const iv = setInterval(() => {
+      const tNow = now();
+      if (tNow >= carUntil) { clearInterval(iv); resolve(); return; }
+      const th = (tNow - carT0) / 1000 * W;
+      const x = +(CX + CR * Math.cos(th)).toFixed(2), z = +(CZ + CR * Math.sin(th)).toFixed(2), h = +((th + Math.PI / 2) % (Math.PI * 2)).toFixed(3);
+      sendMove(a, { x, y: 0, z, yaw: h, a: 'sit', car: { x, z, h, d: true } }, st);
+    }, 100);
+  });
+  await sleep(500);
+  const got = seenB.samples.slice(from).filter((s) => s.car && s.at > carT0 + 1000);
+  const cvOf = (xs) => { if (xs.length < 3) return null; const m = xs.reduce((p, q) => p + q, 0) / xs.length; return Math.sqrt(xs.reduce((p, q) => p + (q - m) ** 2, 0) / xs.length) / m; };
+  const byArrival = [], byTs = [];
+  for (let i = 1; i < got.length; i++) {
+    const d = Math.hypot(got[i].car.x - got[i - 1].car.x, got[i].car.z - got[i - 1].car.z);
+    const dtA = got[i].at - got[i - 1].at;
+    if (dtA > 0) byArrival.push(d / dtA * 1000);
+    if (Number.isInteger(got[i].ts) && Number.isInteger(got[i - 1].ts)) {
+      const dtS = (got[i].ts - got[i - 1].ts + 65536) % 65536; // u16 감김
+      if (dtS > 0) byTs.push(d / dtS * 1000);
+    }
+  }
+  const cvA = cvOf(byArrival), cvT = cvOf(byTs);
+  const r3 = (v) => (v == null ? null : +v.toFixed(3));
+  check('차 속도 흔들림', got.length > CAR_SECONDS * 5, {
+    received: got.length, tsReceived: byTs.length + (byTs.length ? 1 : 0), speedMps: SPEED, radiusM: CR,
+    cvByArrival: r3(cvA), cvByTs: r3(cvT),
+    meanSpeedByTs: byTs.length ? +(byTs.reduce((p, q) => p + q, 0) / byTs.length).toFixed(2) : null,
+  });
+}
 
 // ---------- 2) 자리 비움 ----------
 const awayAt = now();
