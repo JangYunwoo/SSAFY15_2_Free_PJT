@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fishingApi } from '../src/api/fishingApi.js';
+import { invalidateSession } from '../src/api/v1.js';
+
+const response = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
+
+test('cast, individual sale and sell-all send session CSRF while inventory only reads the current account', async () => {
+  invalidateSession();
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 'fish-test-token' } : { items: [] });
+  };
+  try {
+    await fishingApi.cast();
+    await fishingApi.inventory();
+    await fishingApi.sell('fish-1', 'fixed-sale-key');
+    await fishingApi.sellAll('fixed-all-key');
+    const writes = calls.filter((entry) => entry.options.method === 'POST');
+    assert.equal(calls.filter((entry) => entry.url.endsWith('/auth/csrf')).length, 1);
+    assert.equal(writes.length, 3);
+    assert.ok(writes.every((entry) => entry.options.headers['X-CSRF-TOKEN'] === 'fish-test-token'));
+    assert.ok(writes.every((entry) => entry.options.credentials === 'include'));
+    assert.equal(writes[1].options.headers['Idempotency-Key'], 'fixed-sale-key');
+    assert.equal(writes[2].options.headers['Idempotency-Key'], 'fixed-all-key');
+    assert.ok(writes[2].url.endsWith('/fishing/catches/sell-all'));
+    assert.equal(calls.find((entry) => entry.url.endsWith('/fishing/catches')).options.method, 'GET');
+  } finally { globalThis.fetch = oldFetch; invalidateSession(); }
+});

@@ -10,7 +10,7 @@
 .sea-fishing-track { width: 46px; }
 .sea-fishing-bar { position: absolute; left: 2px; right: 2px; height: 30%; box-sizing: border-box; background: rgba(127, 209, 79, .75); border: 2px solid #4f9a35; border-radius: var(--r-sm); }
 .sea-fishing-fish { position: absolute; left: 7px; font-size: 23px; line-height: 1; transform: translateY(50%); }
-.sea-fishing-progress { width: 14px; background: #6b3a1a; overflow: hidden; }
+.sea-fishing-progress { width: 14px; background: #c84942; overflow: hidden; }
 .sea-fishing-progress i { position: absolute; inset: auto 0 0; background: #7fd14f; }
 .fish-msg { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); background: var(--panel); border: var(--edge); padding: 8px 16px; font-weight: var(--weight); font-size: 16px; box-shadow: var(--shadow-md); white-space: nowrap; }
 .fish-msg.bad { color: #b0302a; }
@@ -708,6 +708,24 @@ button, input { font-family: inherit; color: inherit; }
 .shop-head { display: flex; align-items: center; gap: 8px; }
 .shop-head h2 { margin: 0; font-size: 22px; font-weight: var(--weight); flex: 1; }
 .shop-coins { padding: 4px 12px; font-size: 15px; box-shadow: var(--shadow-sm); background: var(--chip); }
+.fish-market { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.fish-market-summary { display: flex; align-items: stretch; gap: 8px; }
+.fish-market-total { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e4f2f5; color: #234c60; }
+.fish-market-summary .fish-market-total { flex: 1; }
+.fish-market-total b { float: right; font-variant-numeric: tabular-nums; }
+.fish-market-all { flex: none; }
+.fish-market-confirm { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #fff3da; color: #574222; }
+.fish-market-confirm > div { display: flex; gap: 6px; flex: none; }
+@media (max-width: 520px) { .fish-market-summary, .fish-market-confirm { flex-direction: column; } }
+.fish-market-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; max-height: min(420px, 48vh); }
+.fish-market-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--chip); }
+.fish-market-mark { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: color-mix(in srgb, var(--fish-color) 38%, white); font-size: 24px; }
+.fish-market-detail { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fish-market-detail small { color: var(--sub); }
+.fish-market-list strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fish-market-list button { flex: none; }
+.fish-market-notice { margin: 0; color: #245f58; font-weight: var(--weight); }
+.fish-bag-items em { white-space: nowrap; }
 .shop-x { padding: 6px 14px; font-size: 14px; }
 .shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .shop-tabs .chip { font-size: 15px; padding: 5px 14px; }
