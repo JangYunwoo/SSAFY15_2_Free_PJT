@@ -25,7 +25,12 @@ import { customCar, findCar, opponentsFor, type CarDefinition } from '../vehicle
 import type { Livery } from '../vehicle/cars/Livery';
 import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
+import type { NpcLookLite } from '../world/npcFigure';
 import { seatDriver } from './seat';
+import RANK_RULES from '../../../../shared/racing-rank.json';
+
+/** 화면 속 AI 실력 기준 (클래스마다). */
+const CLIENT_PACE = (RANK_RULES as { ai: { clientPace: Record<string, number> } }).ai.clientPace;
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import { CAR_SPECS } from '../vehicle/catalog/specs';
@@ -38,7 +43,7 @@ import { ProceduralTrack, type Surface } from '../world/Track';
 import type { TrackLayout } from '../world/TrackLayout';
 import { findTrack } from '../world/tracks';
 import { GameLoop } from './GameLoop';
-import { cornerHoldShare, findTier, tierForBody, type Tier, type TierAssist, type TierId } from '../tiers';
+import { cornerHoldShare, findAssistProfile, findTier, tierForBody, type AssistProfile, type AssistProfileId, type Tier, type TierAssist, type TierId } from '../tiers';
 import { DriftBoost } from '../vehicle/DriftBoost';
 import { ArcadeMode } from './ArcadeMode';
 import type { NetRace } from '../net/NetRace';
@@ -59,6 +64,8 @@ export interface RacingSessionOptions {
   tier?: TierId;
   /** 티어 보조 대신 (다이아처럼 고를 수 있는 티어). */
   assist?: TierAssist;
+  /** 주행 보조 프로필 (트랙 복귀 · 손 조작 보조, shared/racing-tiers.json assistProfiles). 없으면 티어 기본. */
+  assistProfile?: AssistProfileId;
   /** 내 차 스탯 200 분배 (2b, 없으면 기본 40 씩). 상대 AI 는 기본. */
   stats?: Stats | null;
   /** 내 차 색 · 무늬 (그린 차에서). */
@@ -71,6 +78,12 @@ export interface RacingSessionOptions {
   drawnBody?: (() => THREE.Object3D) | null;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
+  /** AI 선수 = 서울섬 주민 (racing/center/islandNpcs): 이름 · 레이싱 차림 외형. 카트는 그 주민이 자리에 앉는다. */
+  aiDrivers?: { name: string; look?: unknown }[];
+  /** create() 가 aiDrivers 로 만든 앉은 주민 (밖에서 넘기지 않음). */
+  aiAvatars?: (THREE.Object3D | null)[];
+  /** 관중 = 서울섬 주민 외형 몇 가지. */
+  crowdLooks?: NpcLookLite[];
   laps?: number;
   /** 그래픽 수준 (없으면 `?quality=` · 저장한 값). */
   quality?: QualityTier;
@@ -157,6 +170,10 @@ export class RacingSession {
   readonly loop: GameLoop;
   readonly tier: Tier;
   readonly assist: TierAssist;
+  /** 이 판 보조 프로필 (테스트 · 스모크도 읽음). */
+  readonly profile: AssistProfile;
+  /** 잔디 · 모래에서 느리게 있은 시간 (카트 트랙 복귀 보조). */
+  private slowOffTime = 0;
   /** 실버 드리프트 부스트 (다른 티어는 null). */
   readonly drift: DriftBoost | null;
   /** 아케이드 아이템전 (아니면 null). */
@@ -248,6 +265,8 @@ export class RacingSession {
     this.vehicles.push(this.player);
     const tierDef = (this.tier = opts.tier ? findTier(opts.tier) : tierForBody(car.spec.body));
     const assist = (this.assist = opts.assist ?? tierDef.assist);
+    // 트랙 복귀 · 손 조작 보조: F1_RAW 는 자동 복귀 · 자동 감속 없음 (넘어짐 · 맵 밖 추락 복귀만)
+    this.profile = findAssistProfile(opts.assistProfile) ?? findAssistProfile(tierDef.assistProfile)!;
     const ph = this.player.physics;
     ph.steerPriority = assist.corner;
     ph.tractionControl = assist.traction;
@@ -259,6 +278,7 @@ export class RacingSession {
       const rivals = opponentsFor(car, opponents).sort((a, b) => b.stats.pi - a.stats.pi);
       const racers: Racer[] = [];
       let k = 0;
+      let npcN = 0;
       for (let slot = 0; slot < total; slot++) {
         if (slot === playerSlot) {
           racers.push(racer(grid ? grid[slot].name : 'YOU', this.player, null, true, colorOf(car)));
@@ -266,19 +286,26 @@ export class RacingSession {
         }
         const g = grid?.[slot];
         const def = g ? customCar(findCar(g.carId), g.stats ?? null, g.livery ?? null) : rivals[k++];
-        const v = new Vehicle(physics, def.physics, def.createVisual(undefined, def.id === car.id ? 1 : 0), track.gridPose(slot), def.gearbox);
+        // AI 칸이면 다음 주민 (멀티 칸은 이름 · 차가 방에서 옴)
+        const npcSlot = !g || (g.driver === 'ai' && !opts.net) ? npcN++ : -1;
+        const npc = npcSlot >= 0 ? opts.aiDrivers?.[npcSlot] ?? null : null;
+        const seat = npcSlot >= 0 ? opts.aiAvatars?.[npcSlot] ?? null : null;
+        const visual = def.createVisual(undefined, def.id === car.id ? 1 : 0, !!seat);
+        if (seat) seatDriver(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, seat);
+        const v = new Vehicle(physics, def.physics, visual, track.gridPose(slot), def.gearbox);
         this.scene.add(v.object3D);
         this.vehicles.push(v);
         this.carOf.set(v, def);
         const r = Math.sin(slot * 12.9898) * 43758.5453;
         const rand = r - Math.floor(r);
         const ai = g && g.driver === 'remote' ? null : new AIDriver(v, this.lineFor(def, linePath), track, {
-          pace: 0.97 - (slot / total) * 0.07 + (rand - 0.5) * 0.04,
+          // AI 실력은 클래스마다 (카트 쉽게 → F1 잘하게, shared/racing-rank.json ai.clientPace), 뒤 칸일수록 조금 느리게
+          pace: (CLIENT_PACE[tierDef.id] ?? 0.97) - (slot / total) * 0.05 + (rand - 0.5) * 0.03,
           lane: (rand - 0.5) * 2.4,
           aggression: rand,
           seed: slot + 1,
         });
-        const name = g ? g.name : def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model;
+        const name = g ? g.name : npc?.name ?? (def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model);
         racers.push(racer(name, v, ai, false, colorOf(def)));
       }
       this.race = new RaceManager(track, racers, Math.max(1, Math.round(opts.laps ?? 3)));
@@ -383,6 +410,12 @@ export class RacingSession {
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
     if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
+    // AI 카트: 그 주민이 운전석에 (닫힌 GT · F1 조종석은 헬멧 운전자 그대로, 이름만 주민)
+    if (opts.aiDrivers?.length && car.spec.body === 'kart' && !opts.net) {
+      // AI 자리 수: 혼자 = ai, 같이 달리기(grid) = grid 의 AI 칸 (멀티는 차마다 화면이 달라 앉히지 않음)
+      const n = opts.grid ? opts.grid.filter((g) => g.driver === 'ai').length : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
+      opts = { ...opts, aiAvatars: await Promise.all(opts.aiDrivers.slice(0, n).map((d) => (d.look ? seatedAvatar(d.look, 1.15) : Promise.resolve(null)))) };
+    }
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
@@ -390,7 +423,7 @@ export class RacingSession {
       // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
       car.spec.glb ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
-    const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery });
+    const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery, crowdLooks: opts.crowdLooks });
     const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());
     if (session.isTouch) {
       const { TouchControls } = await import('../ui/TouchControls');
@@ -589,7 +622,15 @@ export class RacingSession {
 
     if (this.player.position.y < this.track.bounds.min.y - 10) this.resetPlayer(true);
     this.outTime = this.track.isOutOfBounds(this.player.position) ? this.outTime + dt : 0;
-    if (this.outTime > OUT_OF_BOUNDS_DELAY) this.resetPlayer();
+    // 코스 밖 자동 복귀: 프로필 시간 (F1_RAW = 0 → 하지 않음, R 로 직접)
+    if (this.profile.outOfBounds > 0 && this.outTime > Math.max(OUT_OF_BOUNDS_DELAY, this.profile.outOfBounds)) this.resetPlayer();
+    // 카트 트랙 복귀 보조: 잔디 · 모래에서 느리게 오래 있으면 트랙으로
+    if (this.profile.offTrackSlow > 0 && !frozen) {
+      const s = this.track.surfaceAt(this.player.position);
+      const stuck = s !== 'asphalt' && s !== 'kerb' && Math.abs(this.player.physics.forwardSpeed) < 4;
+      this.slowOffTime = stuck ? this.slowOffTime + dt : 0;
+      if (this.slowOffTime > this.profile.offTrackSlow) { this.slowOffTime = 0; this.resetPlayer(); }
+    }
     if (this.player.isFlipped() && this.player.physics.speed < 3) {
       this.flippedTime += dt;
       if (this.flippedTime > FLIP_RESET_DELAY) this.resetPlayer();
@@ -605,7 +646,7 @@ export class RacingSession {
    * 액셀을 떼고 브레이크. 직선(한계 = 최고속도)은 그대로.
    */
   private assistInput(input: VehicleInput): VehicleInput {
-    const hold = this.input.activeSource === 'hand' ? Math.max(this.cornerHold, HAND_CORNER_HOLD) : this.cornerHold;
+    const hold = this.input.activeSource === 'hand' && this.profile.handHold ? Math.max(this.cornerHold, HAND_CORNER_HOLD) : this.cornerHold;
     if (hold <= 0) return input;
     const line = this.racingLine;
     const speed = this.player.physics.forwardSpeed;
