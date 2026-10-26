@@ -139,6 +139,11 @@ export class RoomClient {
     this.send({ t: 'ready', ready: on });
   }
 
+  /** 방장: 대기 중에 맵 바꾸기 (서버가 검사 · 다른 사람 준비가 풀림). */
+  setMap(mapId: string): void {
+    this.send({ t: 'map', mapId });
+  }
+
   start(): void {
     this.send({ t: 'start' });
   }

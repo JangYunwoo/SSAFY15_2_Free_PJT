@@ -24,6 +24,7 @@ import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import { loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 import { racingFlow, type RacingFlow } from '../flags';
+import TRACK_INFO from '../../../../shared/racing-tracks/trackinfo.json';
 import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, flowBack, type PlayType, type RaceSetup } from './raceSetup';
 
 /**
@@ -58,6 +59,8 @@ export interface RaceSelection {
   drawn: DrawnPick | null;
   /** 다이아에서 황금 F1 리버리 쓰기 (시즌 1위 보상 · 보상함에서 켬). */
   goldLivery?: boolean;
+  /** 랭크전 맵: 서버가 고름(server) · 내가 고른 검증된 실제 맵(pick, trackId). */
+  rankedMap?: 'server' | 'pick';
   /** AI 상대 수 (연습은 0). */
   ai: number;
   laps: number;
@@ -103,13 +106,17 @@ interface RaceRecord {
 /** 결과 응답 (4a 기록 + 4b 랭크전 rank · standings). */
 interface RaceResponse {
   finishRank?: number;
+  xp?: XpChange | null;
   records?: { newBestLap?: boolean; newBestFinish?: boolean };
   rank?: RankChange;
   standings?: { name: string; time: number | null; me: boolean }[];
 }
 interface SeriesView { kind: 'promotion' | 'relegation'; games: number; wins: number; need: number; total: number; topRank: number }
 interface RankChange { tierBefore: TierId; rpBefore: number; tier: TierId; rp: number; delta: number; event?: string; series?: SeriesView; rewards?: string[] }
-interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number; series?: SeriesView; peakTier: TierId; rankedGames: number; rank?: number; seasonEndsAt?: string; demoUnlock?: boolean }
+interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number; series?: SeriesView; peakTier: TierId; rankedGames: number; rank?: number; seasonEndsAt?: string; demoUnlock?: boolean; xp?: XpView }
+/** 레이싱 경험치 (1위 10점 · 한 순위마다 1점씩, 서버 RacingXpService). */
+interface XpView { xp: number; level: number; races: number; wins: number; levelAt: number; nextLevelAt: number }
+interface XpChange { points: number; xpBefore: number; xp: number; levelBefore: number; level: number; nextLevelAt: number }
 /** 보상함 한 줄 (6a, GET /racing/rewards). */
 interface RewardRow { code: string; kind: 'item' | 'livery' | 'vehicle' | 'title' | 'badge' | 'coins'; ref?: string; label: string; season?: number; coins: number; expiresAt?: string; grantedAt: string; seen: boolean }
 interface RankingRow { rank: number; nickname: string; rp: number; series?: string | null; me: boolean }
@@ -141,7 +148,7 @@ const CAPACITY_OPTIONS = [2, 4, 6, 8];
 /** 고를 수 있는 실제 서킷 (서울 코스는 3b). */
 /** 연습 상대 수 (0 = 혼자 자유 주행). 아케이드는 0 을 뺀다. */
 const AI_OPTIONS = [0, 3, 5, 7, 9];
-const LAP_OPTIONS = [1, 3, 5];
+const LAP_OPTIONS = [1, 2, 3, 5, 10];
 const SCREEN_TITLES: Record<Screen, string> = {
   home: '레이싱 센터', garage: '차고', mode: '모드', class: '클래스', car: '차', design: '내 디자인', map: '맵', settings: '설정', loading: '불러오는 중', race: '', result: '결과', ranking: '랭킹',
   multi: '멀티', lobby: '대기실',
@@ -237,6 +244,7 @@ export class RacingCenter {
       root.insertBefore(this.paddock.el, this.view);
     }
     container.append(root);
+    if (this.flow === 'unified') this.restoreLast();
     window.addEventListener('keydown', this.onKeyDown);
     this.show('home');
     if (this.member()) { void this.loadServerBuilds(); void this.loadProfile(); void this.loadNewGifts(); }
@@ -560,8 +568,8 @@ export class RacingCenter {
   /** 맵 고르기 (실제 맵 · 랜덤 · 오늘의 서킷). 예전 맵 화면 · 공통 흐름 혼자 맵 화면이 같이 쓴다. */
   private mapChoices(): string {
     const s = this.selection;
-    return `<h2>${findTier(s.tier).name} 실제 맵</h2><div class="rc-grid">${tierTracks(s.tier).map((t) =>
-          card(`track:${t.id}`, `${t.id.startsWith('seoul-') ? '🏙️ ' : ''}${t.name}`, `${t.location} · ${t.lengthKm} km`, s.map === 'track' && t.id === s.trackId ? 'selected' : '')).join('')}
+    return `<h2>${findTier(s.tier).name} 맵 (${tierTracks(s.tier).length}곳 · 완주 검증)</h2><div class="rc-grid rc-tracks">${tierTracks(s.tier).map((t) =>
+          trackCard(t, s.tier, s.map === 'track' && t.id === s.trackId)).join('')}
           </div><h2>시드 맵</h2><div class="rc-grid">
             ${card('map:random', '🎲 랜덤 맵', `시드 ${s.seed} · ${findTier(s.tier).name} ${TRACK_RULES[s.tier].km.join('~')} km`, s.map === 'random' ? 'selected' : '')}
             ${card('map:daily', '📅 오늘의 서킷', `${kstDate()} · ${findTier(s.tier).name} · 하루 동안 같은 맵`, s.map === 'daily' ? 'selected' : '')}
@@ -577,7 +585,8 @@ export class RacingCenter {
             ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.filter((n) => n > 0 || s.mode !== 'arcade').map((n) => chip(`ai:${n}`, n ? `AI ${n}대` : '혼자', n === (s.mode === 'practice' ? 0 : s.ai))).join('')}</div>
                ${s.mode === 'practice' ? '<p class="rc-note">혼자: 랩 제한 없이 자유 주행 · 최고 랩</p>' : `<h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`}`
             : ''}
-          ${findTier(s.tier).assistOptional ? `<h2>주행 보조</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
+          ${findTier(s.tier).assistOptional && s.mode !== 'ranked' ? `<h2>주행 보조 (연습 · AI 레이스만)</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
+          ${findTier(s.tier).assistOptional && s.mode === 'ranked' ? '<p class="rc-note">랭크전 F1 은 주행 자동 보정이 없어요 (조향 · 제동 · 스핀 · 트랙 복귀 모두 직접, 패드 데드존 · 네트워크 보간만).</p>' : ''}
           <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>
           <h2>조작</h2><p class="rc-note">방향키 · WASD 운전, Space 사이드 브레이크${findTier(s.tier).drift ? '(코너에서 꾹 → 드리프트, 게이지가 차면 놓아서 부스트)' : ''}${s.mode === 'arcade' ? ', E · Shift 아이템' : ''}, C 카메라, Esc 나가기 · 휴대폰은 화면 버튼</p>`;
   }
@@ -670,8 +679,12 @@ export class RacingCenter {
   /** 혼자 맵 화면: 맵 + 레이스 설정 + 출발 (랭크전은 서버가 맵을 고름). */
   private soloMapBody(): string {
     const s = this.selection;
+    // 랭크전: 검증된 실제 맵 중 고르기 또는 서버가 (AI 7대 · 클래스 실력), 랩 수도 고름
+    const pickRanked = s.rankedMap === 'pick';
     const maps = s.mode === 'ranked'
-      ? `<div class="rc-grid">${card('', '🎖️ 랭크전 맵', '서버가 실제 맵 · 시드 풀에서 골라요 · 3랩 · AI 7대', 'selected')}</div>`
+      ? `<h2>${findTier(s.tier).name} 랭크전 맵</h2><div class="rc-grid rc-tracks">${card('rmap:server', '🎲 서버가 고름', '실제 맵 · 시드 풀에서 · AI 7대', pickRanked ? '' : 'selected')}
+          ${tierTracks(s.tier).map((t) => trackCard(t, s.tier, pickRanked && t.id === s.trackId, `rpick:${t.id}`)).join('')}</div>
+        <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
       : this.mapChoices();
     return `${maps}<h2>레이스 설정</h2>${this.raceSettings()}
       <button type="button" class="rc-start" data-act="start">출발 ▶ <small>Enter</small></button>`;
@@ -689,14 +702,14 @@ export class RacingCenter {
     }
     const d = this.multi.draft;
     const ranked = d.kind === 'RANKED';
-    const maps = ranked ? `<div class="rc-grid">${card('', '🎲 서버가 고름', '랭크방 맵은 서버가 골라요 · 3랩', 'selected')}</div>`
-      : `<div class="rc-grid">${card('mmap:server', '🎲 서버가 고름', `${findTier(s.tier).name} 맵 중에서`, d.map === 'server' ? 'selected' : '')}
-          ${tierTracks(s.tier).map((t) => card(`track:${t.id}`, `${t.id.startsWith('seoul-') ? '🏙️ ' : ''}${t.name}`, `${t.location} · ${t.lengthKm} km`, d.map === 'pick' && s.map === 'track' && t.id === s.trackId ? 'selected' : '')).join('')}
-          ${card('map:daily', '📅 오늘의 서킷', `${kstDate()} · ${findTier(s.tier).name}`, d.map === 'pick' && s.map === 'daily' ? 'selected' : '')}</div>`;
+    // 방장이 맵 고르기 (랭크방은 검증된 실제 맵만, 친선방은 오늘의 서킷도) · 안 고르면 서버가
+    const maps = `<div class="rc-grid rc-tracks">${card('mmap:server', '🎲 서버가 고름', `${findTier(s.tier).name} 맵 중에서`, d.map === 'server' ? 'selected' : '')}
+          ${tierTracks(s.tier).map((t) => trackCard(t, s.tier, d.map === 'pick' && s.map === 'track' && t.id === s.trackId)).join('')}
+          ${ranked ? '' : card('map:daily', '📅 오늘의 서킷', `${kstDate()} · ${findTier(s.tier).name}`, d.map === 'pick' && s.map === 'daily' ? 'selected' : '')}</div>`;
     return `${err}${maps}
-      <h2>방 설정</h2><p class="rc-note">${ranked ? '🎖️ 랭크방 · 같은 클래스만 · AI 없음 · 사람 4명 이상 · 순위로 RP' : '🤝 친선방 · 기록은 남고 RP 는 없어요'}</p>
+      <h2>방 설정</h2><p class="rc-note">${ranked ? '🎖️ 랭크방 · 같은 클래스만 · AI 없음 · 사람 4명 이상 · 순위로 RP · 경험치' : '🤝 친선방 · 기록 · 경험치는 남고 RP 는 없어요'}</p>
       <div class="rc-chips">${CAPACITY_OPTIONS.filter((n) => !ranked || n >= 4).map((n) => chip(`mcap:${n}`, `${n}명`, n === d.capacity)).join('')}</div>
-      ${ranked ? '' : `<div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`mlaps:${n}`, `${n}랩`, n === d.laps)).join('')}${chip('mai', '🤖 빈자리 AI', d.aiFill)}</div>`}
+      <div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`mlaps:${n}`, `${n}랩`, n === d.laps)).join('')}${ranked ? '' : chip('mai', '🤖 빈자리 AI', d.aiFill)}</div>
       <button type="button" class="rc-start" data-act="mcreate">방 만들기 ▶ <small>Enter</small></button>`;
   }
 
@@ -718,6 +731,30 @@ export class RacingCenter {
       console.warn('island residents for race failed', e);
       return {};
     }
+  }
+
+  /** 마지막 고른 것 (클래스 · 차 · 맵 · 랩 · 상대 수 · F1 보조) — 이 브라우저에만, 다음에 센터를 열면 그대로. */
+  private saveLast(): void {
+    const s = this.selection;
+    try {
+      localStorage.setItem(LAST_KEY, JSON.stringify({ tier: s.tier, carId: s.carId, trackId: s.trackId, map: s.map === 'random' ? 'track' : s.map, laps: s.laps, ai: s.ai, diamondAssist: s.diamondAssist, rankedMap: s.rankedMap }));
+    } catch { /* 저장 못 함: 다음에 기본값 */ }
+  }
+
+  /** 되살리기: 없어진 클래스 · 차 · 맵(검증 목록에서 빠짐)은 그 클래스 첫 것으로. */
+  private restoreLast(): void {
+    let v: Partial<RaceSelection> | null = null;
+    try { v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as Partial<RaceSelection> | null; } catch { v = null; }
+    if (!v || typeof v !== 'object') return;
+    const s = this.selection;
+    if (v.tier && TIERS.some((t) => t.id === v.tier)) s.tier = v.tier;
+    s.carId = typeof v.carId === 'string' && classCarIds(s.tier).includes(v.carId) ? v.carId : tierCars(s.tier)[0].id;
+    s.trackId = typeof v.trackId === 'string' && tierTracks(s.tier).some((t) => t.id === v.trackId) ? v.trackId : tierTracks(s.tier)[0].id;
+    if (v.map === 'track' || v.map === 'daily') s.map = v.map;
+    if (typeof v.laps === 'number' && LAP_OPTIONS.includes(v.laps)) s.laps = v.laps;
+    if (typeof v.ai === 'number' && AI_OPTIONS.includes(v.ai)) s.ai = v.ai;
+    if (typeof v.diamondAssist === 'string' && DIAMOND_ASSISTS.some((a) => a.id === v.diamondAssist)) s.diamondAssist = v.diamondAssist;
+    if (v.rankedMap === 'pick' || v.rankedMap === 'server') s.rankedMap = v.rankedMap;
   }
 
   /** 공통 흐름 시작: 혼자(모드 화면) · 멀티 방 만들기 · 방 참가. */
@@ -888,10 +925,13 @@ export class RacingCenter {
     else if (act === 'pzoom') { const z = this.preview?.state().zoom ?? 1; this.preview?.setZoom(value === 'in' ? z / 1.2 : z * 1.2); }
     else if (act === 'assist') { s.diamondAssist = value; this.show(this.settingsScreen()); }
     else if (act === 'track') { s.trackId = value; s.map = 'track'; this.pickRoomMap(); this.show('map'); }
+    else if (act === 'rmap') { s.rankedMap = 'server'; this.show('map'); }
+    else if (act === 'rpick') { s.rankedMap = 'pick'; s.trackId = value; s.map = 'track'; this.show('map'); }
+    else if (act === 'lmap') { this.room?.setMap(value); }
     else if (act === 'map') { s.map = value as RaceSelection['map']; this.pickRoomMap(); this.show('map'); }
     else if (act === 'reroll') { s.seed = newSeed(); this.show('map'); }
     else if (act === 'ai') { const n = Number(value); if (s.mode === 'arcade') s.ai = n; else { s.mode = n ? 'race' : 'practice'; if (n) s.ai = n; } this.show(this.settingsScreen()); }
-    else if (act === 'laps') { s.laps = Number(value); this.show(this.settingsScreen()); }
+    else if (act === 'laps') { s.laps = Number(value); this.saveLast(); this.show(this.settingsScreen()); }
     else if (act === 'quality') { s.quality = value as QualityTier; saveTier(s.quality); this.show(this.settingsScreen()); }
     else if (act === 'start' || act === 'again') void this.startRace();
     else if (act === 'home') { this.endSession(); this.show('home'); }
@@ -1055,6 +1095,7 @@ export class RacingCenter {
     const token = ++this.loadToken;
     const s = this.selection;
     if (s.mode === 'ranked') this.fitRankedTier(); // 승급 · 강등 뒤 다음 판은 새 티어
+    this.saveLast();
     const stats = this.currentStats();
     this.record = null;
     let trackId = s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.map === 'daily' ? dailyTrackId(s.tier) : s.trackId;
@@ -1088,7 +1129,9 @@ export class RacingCenter {
         trackId,
         carId: s.carId,
         tier: s.tier,
-        assist: findTier(s.tier).assistOptional ? DIAMOND_ASSISTS.find((a) => a.id === s.diamondAssist)?.assist : undefined,
+        // 랭크전은 클래스 기본 보조만 (F1 = 자동 보정 없음), 연습 · AI 레이스는 F1 연습 보조를 고를 수 있음
+        assist: findTier(s.tier).assistOptional && s.mode !== 'ranked' ? DIAMOND_ASSISTS.find((a) => a.id === s.diamondAssist)?.assist : undefined,
+        assistProfile: assistProfileFor(s.tier, s.mode === 'ranked' ? 'off' : s.diamondAssist),
         stats,
         livery: s.goldLivery && s.tier === 'diamond' && this.hasGoldLivery() ? GOLD_LIVERY : s.drawn?.livery ?? null,
         // F1 은 규정 차체라 그린 몸통을 그대로 못 씌움 → 색 · 옆면 그림만 (디자인 화면에 이유 표시)
@@ -1167,7 +1210,8 @@ export class RacingCenter {
     const s = this.selection;
     this.finished = false;
     const rec: RaceRecord = (this.record = { raceId: randomId(), state: 'starting' });
-    const res = (await racingLeagueApi.start({ mode: 'ranked', raceId: rec.raceId, tier: s.tier, carId: s.carId, carKey: carKeyOf(s.drawn), stats, assistProfile: assistProfileFor(s.tier, s.diamondAssist) })) as
+    const res = (await racingLeagueApi.start({ mode: 'ranked', raceId: rec.raceId, tier: s.tier, carId: s.carId, carKey: carKeyOf(s.drawn), stats, assistProfile: assistProfileFor(s.tier),
+      laps: s.laps, ...(s.rankedMap === 'pick' && tierTracks(s.tier).some((t) => t.id === s.trackId) ? { mapId: s.trackId } : {}) })) as
       { mapId: string; laps: number; aiCount: number; ai?: { name: string }[] };
     rec.state = 'ready';
     return res;
@@ -1223,7 +1267,7 @@ export class RacingCenter {
     if (rec.state === 'saved') {
       const best = rec.response?.records;
       const tags = [best?.newBestFinish ? '🏆 최고 기록' : '', best?.newBestLap ? '⏱️ 최고 랩' : ''].filter(Boolean).join(' · ');
-      return `<p class="rc-note rc-record">✅ 기록 저장됨${tags ? ` — ${tags}` : ''}</p>`;
+      return `<p class="rc-note rc-record">✅ 기록 저장됨${tags ? ` — ${tags}` : ''}</p>${xpLine(rec.response?.xp)}`;
     }
     return `<p class="rc-note rc-record">기록하지 않았어요${rec.message ? `: ${esc(rec.message)}` : ''}</p>`;
   }
@@ -1237,7 +1281,8 @@ export class RacingCenter {
     const t = findTier(p.tier);
     return `<div class="rc-rank"><i class="rc-swatch" style="background:${t.color}"></i><strong>${t.name} ${p.rp} RP</strong>
       <i class="rc-bar"><b style="width:${(p.rp / p.rpMax) * 100}%"></b></i>
-      <span>${p.series ? seriesText(p.series) : p.rank ? `티어 ${p.rank}위` : '첫 랭크전을 달려 보세요'} · 시즌 ${p.season}${daysLeft(p.seasonEndsAt)}</span></div>`;
+      <span>${p.series ? seriesText(p.series) : p.rank ? `티어 ${p.rank}위` : '첫 랭크전을 달려 보세요'} · 시즌 ${p.season}${daysLeft(p.seasonEndsAt)}</span>
+      ${p.xp ? `<span class="rc-xp">레벨 ${p.xp.level} · 경험치 ${p.xp.xp} <i class="rc-bar"><b style="width:${((p.xp.xp - p.xp.levelAt) / Math.max(1, p.xp.nextLevelAt - p.xp.levelAt)) * 100}%"></b></i></span>` : ''}</div>`;
   }
 
   // --- 보상함 (6a) ----------------------------------------------------------
@@ -1300,6 +1345,7 @@ export class RacingCenter {
       <p class="rc-lead">${tierText} ${c.rpBefore} → <strong>${c.rp} RP</strong>${c.delta && !c.event?.startsWith('relegation_started') ? ` (${sign})` : ''}</p>
       ${c.event ? `<p class="rc-note rc-record">${EVENT_TEXT[c.event] ?? c.event}${c.series ? ` · ${seriesText(c.series)}` : ''}</p>` : c.series ? `<p class="rc-note">${seriesText(c.series)}</p>` : ''}
       ${c.rewards?.length ? `<p class="rc-note rc-record">🎁 승급 보상: ${c.rewards.map(esc).join(' · ')} — 보상함에서 확인</p>` : ''}
+      ${xpLine(res.xp)}
       <ol class="rc-standings">${rows}</ol>
       <p class="rc-note">순위는 서버 AI 기록과 내 완주 시간으로 정해요 (화면 속 AI 와 조금 다를 수 있어요).</p>
       <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다음 랭크전</button><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
@@ -1415,7 +1461,7 @@ export class RacingCenter {
     // 공통 흐름: 클래스 화면에서 고른 클래스 (랭크방은 classChoices 가 내 랭크 티어로 잠금)
     const tier = ranked ? this.profile?.tier ?? this.selection.tier : this.flow === 'unified' ? this.selection.tier : this.multi.tier;
     const s = this.selection;
-    const mapId = !ranked && d.map === 'pick' && s.tier === tier ? (s.map === 'daily' ? dailyTrackId(tier) : s.map === 'track' ? s.trackId : undefined) : undefined;
+    const mapId = d.map === 'pick' && s.tier === tier ? (s.map === 'daily' && !ranked ? dailyTrackId(tier) : s.map === 'track' ? s.trackId : undefined) : undefined;
     return { kind: d.kind, tier, capacity: d.capacity, laps: d.laps, aiFill: !ranked && d.aiFill, mapId, ...this.carBody(tier) };
   }
 
@@ -1522,6 +1568,8 @@ export class RacingCenter {
       <p class="rc-lead">${r.kind === 'RANKED' ? '🎖️ 랭크방' : '🤝 친선방'} · ${esc(r.name)}</p>
       <div class="rc-rank"><strong>코드 ${esc(r.code)}</strong><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${humans.length}/${r.capacity}명${r.aiFill ? ' · 빈자리 AI' : ''}</span></div>
       <ol class="rc-standings">${rows}</ol>
+      ${host && r.phase === 'waiting' ? `<h2>맵 바꾸기 (방장)</h2><div class="rc-chips">${tierTracks(r.tier as TierId).map((t) => chip(`lmap:${t.id}`, esc(t.name), t.id === r.mapId)).join('')}</div>
+        <p class="rc-note">맵을 바꾸면 다른 사람 준비가 풀려요 — 바뀐 맵을 보고 다시 준비해요.</p>` : ''}
       <p class="rc-note">${hint}</p>
       <div class="rc-actions">${host ? `<button type="button" class="rc-start" data-act="lstart"${canStart ? '' : ' disabled'}>출발 ▶</button>` : `<button type="button" class="rc-start" data-act="lready">${me?.ready ? '준비 취소' : '준비'}</button>`}
       <button type="button" class="rc-secondary" data-act="lleave">나가기</button></div>`;
@@ -1557,6 +1605,7 @@ export class RacingCenter {
       const session = await RacingSession.create(this.container, {
         crowdLooks: people.crowdLooks, // 관중 = 섬 주민 (모두 같은 화면: 멀티도 혼자와 같은 품질)
         trackId: r.mapId,
+        assistProfile: assistProfileFor(tier), // 방 = 클래스 기본 보조 (모두 같은 물리)
         carId: me.carId ?? cars[0].id,
         tier,
         stats: (me.stats as Stats | null) ?? null,
@@ -1674,6 +1723,35 @@ async function disposeDrawn(model: DrawnModel): Promise<void> {
   const { disposeModel } = await import('../../vehicle/drawing3d/generate.js');
   disposeModel(model);
 }
+const LAST_KEY = 'seoulisland.racing.last';
+type TrackInfoRow = { km: number; corners: number; longestStraightM: number; difficulty: number; character: 'high' | 'low' | 'balanced'; overtaking: 'easy' | 'normal' | 'hard'; refLap: Record<string, number>; outline: [number, number][] };
+const INFO = (TRACK_INFO as { tracks: Record<string, TrackInfoRow> }).tracks;
+const CHARACTER: Record<string, string> = { high: '고속', low: '저속 · 테크니컬', balanced: '균형' };
+const OVERTAKE: Record<string, string> = { easy: '추월 쉬움', normal: '추월 보통', hard: '추월 어려움' };
+
+/** 맵 카드: 미니맵 · 지역 · 길이 · 코너 수 · 예상 랩(그 클래스 기준) · 난이도 · 고속/저속 · 추월 난이도. */
+function trackCard(t: { id: string; name: string; location: string; lengthKm: number }, tier: TierId, selected: boolean, act = `track:${t.id}`): string {
+  const i = INFO[t.id];
+  const island = t.id.startsWith('seoul-isl-');
+  const icon = island ? '🏝️ ' : t.id.startsWith('seoul-') ? '🏙️ ' : '🏁 ';
+  if (!i) return card(act, `${icon}${esc(t.name)}`, `${esc(t.location)} · ${t.lengthKm} km`, selected ? 'selected' : '');
+  const pts = i.outline.map(([x, z]) => `${(4 + x * 52).toFixed(1)},${(4 + z * 52).toFixed(1)}`).join(' ');
+  const lap = i.refLap[tier];
+  return `<button type="button" class="rc-card rc-track ${selected ? 'selected' : ''}" data-act="${act}">
+    <svg class="rc-minimap" viewBox="0 0 60 60" aria-hidden="true"><polygon points="${pts}"/><circle cx="${(4 + i.outline[0][0] * 52).toFixed(1)}" cy="${(4 + i.outline[0][1] * 52).toFixed(1)}" r="3"/></svg>
+    <strong>${icon}${esc(t.name)}</strong>
+    <span>${esc(t.location)}${island ? ' · 서울섬 지도' : ''}</span>
+    <span>${i.km} km · 코너 ${i.corners} · ${lap ? `예상 랩 ${formatTime(lap)}` : ''}</span>
+    <span>난이도 ${'★'.repeat(i.difficulty)}${'☆'.repeat(5 - i.difficulty)} · ${CHARACTER[i.character]} · ${OVERTAKE[i.overtaking]}</span></button>`;
+}
+
+/** 이번 판 경험치 한 줄 (1위 10점 · 한 순위마다 1점씩). */
+function xpLine(x: XpChange | null | undefined): string {
+  if (!x) return '';
+  const up = x.level > x.levelBefore ? ` · 🎉 레벨 ${x.level}!` : '';
+  return `<p class="rc-note rc-record">⭐ 경험치 +${x.points} (${x.xp} · 레벨 ${x.level})${up}</p>`;
+}
+
 /** 실제 모델 차체(GLB)를 받아 둠: F1 · GT4 · GT3. 못 받으면 false (코드로 만든 대충 모양은 쓰지 않는다). 카트는 섬 카트 차체라 바로. */
 async function ensureModels(carId: string): Promise<boolean> {
   const spec = findCar(carId).spec;

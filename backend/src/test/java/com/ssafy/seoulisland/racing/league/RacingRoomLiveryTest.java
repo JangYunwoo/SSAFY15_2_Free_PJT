@@ -24,6 +24,16 @@ class RacingRoomLiveryTest {
     }
 
     @Test
+    void roomsUseClassDefaultAssistOnly() {
+        var ok = RacingRoomService.car("diamond", Map.of("carId", "f1-haas", "carKey", "default", "stats", BALANCED, "assistProfile", "F1_RAW"));
+        assertThat(ok.carId()).isEqualTo("f1-haas");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RacingRoomService.car("diamond", Map.of("carId", "f1-haas", "carKey", "default", "stats", BALANCED, "assistProfile", "F1_PRACTICE_EASY")))
+                .isInstanceOf(RacingLeagueException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RacingRoomService.car("silver", Map.of("carId", "kart-red", "carKey", "default", "stats", BALANCED, "assistProfile", "GT4_BALANCED")))
+                .isInstanceOf(RacingLeagueException.class);
+    }
+
+    @Test
     void badLiveryValuesAreDroppedNotTrusted() {
         assertThat(RacingRoomService.livery(Map.of("color", -1))).isNull();
         assertThat(RacingRoomService.livery(Map.of("color", 0x1000000))).isNull();
