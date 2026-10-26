@@ -104,11 +104,11 @@ class IslandRideTest {
         Ride r = ride();
         r.rider.send(Map.of("t", "ride.leave"));
         JsonNode end = r.driver.await("ride");
-        assertThat(end.path("rider").isNull()).isTrue();
+        assertThat(end.path("riders").isEmpty()).isTrue();
 
         Ride again = ride();
         again.driver.send(move(10, 10, car(10, 10, 0, false)));
-        assertThat(again.rider.await("ride").path("rider").isNull()).isTrue();
+        assertThat(again.rider.await("ride").path("riders").isEmpty()).isTrue();
     }
 
     @Test
@@ -116,11 +116,11 @@ class IslandRideTest {
     void 접속_끊김() throws Exception {
         Ride r = ride();
         r.rider.session.close();
-        assertThat(r.driver.await("ride").path("rider").isNull()).isTrue();
+        assertThat(r.driver.await("ride").path("riders").isEmpty()).isTrue();
 
         Ride again = ride();
         again.driver.session.close();
-        assertThat(again.rider.await("ride").path("rider").isNull()).isTrue();
+        assertThat(again.rider.await("ride").path("riders").isEmpty()).isTrue();
     }
 
     @Test
@@ -129,7 +129,7 @@ class IslandRideTest {
         Ride r = ride();
         var res = api().send("DELETE", "/api/v1/me/friends/" + r.driverMember.id(), null, r.riderMember.session());
         assertThat(res.status()).isBetween(200, 204);
-        assertThat(r.driver.await("ride").path("rider").isNull()).isTrue();
+        assertThat(r.driver.await("ride").path("riders").isEmpty()).isTrue();
     }
 
     @Test
@@ -165,8 +165,8 @@ class IslandRideTest {
     }
 
     @Test
-    @DisplayName("거절하면 declined, 조수석이 차 있으면 full, 수락 전 취소하면 운전자 팝업이 닫힌다")
-    void 거절_자리없음_취소() throws Exception {
+    @DisplayName("거절하면 declined, 수락 전 취소하면 운전자 팝업이 닫히고, 인원 제한 없이 여럿이 탄다")
+    void 거절_취소_여럿() throws Exception {
         Member d = member(), b = member(), c = member();
         befriend(d, b);
         befriend(d, c);
@@ -190,7 +190,15 @@ class IslandRideTest {
         driver.await("ride");
 
         cb.send(ask(driver.you));
-        assertThat(cb.await("ride.denied").path("reason").stringValue()).isEqualTo("full");
+        driver.send(Map.of("t", "ride.answer", "req", driver.await("ride.req").path("req").stringValue(), "ok", true));
+        JsonNode both = cb.await("ride");
+        assertThat(both.path("riders")).hasSize(2);
+
+        // 한 명이 내리면 그 사람만, 운전자가 차를 넣으면 남은 사람 전부 내린다
+        cc.send(Map.of("t", "ride.leave"));
+        assertThat(cb.await("ride").path("riders")).hasSize(1);
+        driver.send(move(10, 10, null));
+        assertThat(cb.await("ride").path("riders").isEmpty()).isTrue();
     }
 
     @Test
@@ -222,7 +230,7 @@ class IslandRideTest {
         driver.send(Map.of("t", "ride.answer", "req", req.path("req").stringValue(), "ok", true));
         JsonNode on = rider.await("ride");
         assertThat(on.path("driver").stringValue()).isEqualTo(driver.you);
-        assertThat(on.path("rider").stringValue()).isEqualTo(rider.you);
+        assertThat(on.path("riders").get(0).stringValue()).isEqualTo(rider.you);
         driver.await("ride"); // 운전자도 같은 알림을 받음 (뒤 테스트가 끝 알림을 기다릴 때 헷갈리지 않게 비움)
         return new Ride(d, b, driver, rider, driver.you, rider.you);
     }
