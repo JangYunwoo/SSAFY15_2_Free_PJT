@@ -213,6 +213,13 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcStats stats;
     /** LLM 회로 차단기 (5단계): 잇단 실패면 잠깐 LLM 을 건너뛰고 바로 노트 */
     private final NpcBreaker breaker;
+    /**
+     * 운영 모드 (6단계, 관리자 화면): auto(GPU 가 있으면 LLM) · notes(LLM 끔 — 모두 쉬는 모드 노트) · off(주민 대화 끔 — NPC_DISABLED,
+     * 화면은 고정 대사. 생활 · 부탁은 그대로). 서버 메모리에만 두므로 다시 켜면 auto — 오래 끄려면 NPC_ENABLED=false
+     */
+    private volatile String control = AUTO;
+    static final String AUTO = "auto", NOTES_ONLY = "notes", OFF = "off";
+    static final List<String> CONTROLS = List.of(AUTO, NOTES_ONLY, OFF);
     private final NpcSeats seats;
     private final NpcScene scene = new NpcScene();
     /** 주민 상태 · 기분 (설계 4장). 기분은 서버 메모리라 다시 켜면 바탕 기분에서 시작 */
@@ -434,7 +441,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
-        if (!props.enabled()) {
+        if (!props.enabled() || OFF.equals(control)) {
             throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
         }
         NpcPersonas.Persona persona = NpcPersonas.find(npcCode)
@@ -536,7 +543,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 raw = llm.complete(messages);
             } catch (NpcLlmException e) {
                 log.warn("NPC LLM 호출 실패 npc={} model={}: {}", npcCode, props.model(), e.getMessage());
-                return llmFallback(me, npcCode, player, message, intent, now, request, "llm_error").withBond(bond).withRequest(told);
+                return llmFallback(me, npcCode, player, message, intent, now, request, failure(e)).withBond(bond).withRequest(told);
             }
             try {
                 // 다듬기(문장 수 자르기)를 먼저 한다: 금칙어 되묻기 예외("프롬프트? 그게 뭐야")는 '?' 를 보는데,
@@ -629,7 +636,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     private boolean talkMode(PlayerPrincipal me) {
         int capacity = llm.capacity();
-        return capacity > 0 && breaker.allow() && seats.admit(me.playerId(), capacity).isEmpty();
+        return capacity > 0 && AUTO.equals(control) && breaker.allow() && seats.admit(me.playerId(), capacity).isEmpty();
     }
 
     /**
@@ -638,13 +645,45 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     private ChatReply llmFallback(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent,
             NpcState.Snapshot now, String request, String reason) {
-        if ("llm_error".equals(reason)) {
+        if ("llm_error".equals(reason) || "timeout".equals(reason)) {
             breaker.failure(reason);
         } else {
             breaker.success(); // 형식만 틀림 — 모델은 살아 있다 (차단기는 연결 장애만 센다)
         }
         stats.llmFail(npcCode, reason);
         return rest(me, npcCode, player, message, intent, now, request);
+    }
+
+    /** LLM 실패 까닭: timeout(시간 초과) · overload(릴레이 줄이 꽉 참 — 장애 아님) · llm_error(연결 · 그 밖) */
+    static String failure(NpcLlmException e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.net.http.HttpTimeoutException || t instanceof java.util.concurrent.TimeoutException) {
+                return "timeout";
+            }
+        }
+        String m = String.valueOf(e.getMessage());
+        return m.contains("시간 초과") ? "timeout" : m.contains("꽉 참") ? "overload" : "llm_error";
+    }
+
+    /** 지금 대화 모델 이름 (운영 화면) */
+    public String model() {
+        return props.model();
+    }
+
+    /** 운영 모드 (관리자 화면) */
+    public String control() {
+        return control;
+    }
+
+    /** 운영 모드 바꾸기 (관리자만, NpcAdminController 가 감사 기록). 모르는 값이면 400 */
+    public String control(String next) {
+        if (next == null || !CONTROLS.contains(next)) {
+            throw new ApiProblem(400, "INVALID_NPC_CONTROL", "운영 모드는 auto · notes · off 중 하나예요.");
+        }
+        String before = control;
+        control = next;
+        log.warn("npc.control {} → {}", before, next);
+        return before;
     }
 
     /** 차단기 상태 (관리자 운영 화면) */
@@ -655,7 +694,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     /** 대화창을 열 때 화면이 미리 묻는 모드 (자리를 잡지는 않는다): talk · rest */
     public String mode(PlayerPrincipal me) {
         int capacity = llm.capacity();
-        return capacity > 0 && breaker.wouldAllow() && seats.wouldSeat(me.playerId(), capacity) ? TALK : REST;
+        return capacity > 0 && AUTO.equals(control) && breaker.wouldAllow() && seats.wouldSeat(me.playerId(), capacity) ? TALK : REST;
     }
 
     /**
@@ -1000,6 +1039,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         m.put("used", seats.used());
         m.put("waiting", seats.waiting());
         m.put("breaker", breaker.state());
+        m.put("control", control);
         return m;
     }
 

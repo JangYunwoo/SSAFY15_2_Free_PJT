@@ -30,7 +30,9 @@ final class NpcStats {
     static final Duration WINDOW = Duration.ofHours(24);
     static final Duration CONVERSATION_GAP = Duration.ofMinutes(10);
     static final int MAX_EVENTS = 200_000;
-    static final String TURN = "turn", FALLBACK = "fallback", ACT = "act", LLM_FAIL = "llm_fail";
+    static final String TURN = "turn", FALLBACK = "fallback", ACT = "act", LLM_FAIL = "llm_fail", ERROR = "error";
+    /** 대화 API 한 번의 모드 (npc.turn mode): 대화 모드 · 쉬는 모드 · 오류 · 말 수 제한 */
+    static final List<String> CHAT_MODES = List.of("llm", "notes", "error", "limited");
 
     /** 일 하나. kind: turn(말 · 버튼 한 번, key = npc.turn 의 mode) · fallback(쉬는 모드 fallback) · act(같이 하기 버튼, key = ok 또는 거절 노트) */
     record Event(Instant at, String kind, String npc, String key, long ms, UUID player) {
@@ -59,6 +61,11 @@ final class NpcStats {
      */
     void llmFail(String npc, String reason) {
         add(new Event(clock.instant(), LLM_FAIL, npc, reason, 0, null));
+    }
+
+    /** 대화 · 버튼 API 가 오류로 끝남 (6단계 실패 코드 필터): code 는 ApiProblem 코드 (INTERNAL 등) */
+    void error(String npc, String code) {
+        add(new Event(clock.instant(), ERROR, npc, code == null ? "INTERNAL" : code, 0, null));
     }
 
     /** 같이 하기 버튼 한 번: refusal 이 null 이면 수락, 아니면 거절 노트 (refuse.sleepy · refuse.resting …) */
@@ -133,6 +140,83 @@ final class NpcStats {
         chats.forEach(e -> npcs.merge(e.npc(), 1L, Long::sum));
         out.put("npcs", npcs);
         return out;
+    }
+
+    /**
+     * 운영 화면 숫자 (6단계, GET /api/v1/admin/npc/ops). window 안의 대화 API 만 센다 (버튼 · 부탁은 빼고).
+     * npc · mode(llm · notes · fallback · error)로 거를 수 있다. 첫 답변 = 전체 응답 (대화 API 는 스트리밍이 없다)
+     */
+    Map<String, Object> ops(String npc, String mode, Duration window) {
+        Instant now = clock.instant();
+        Instant cut = now.minus(window);
+        List<Event> all = recent(now).stream().filter(e -> !e.at().isBefore(cut)).filter(e -> npc == null || npc.equals(e.npc())).toList();
+        List<Event> chats = all.stream().filter(e -> TURN.equals(e.kind()) && CHAT_MODES.contains(e.key())).toList();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("since", cut.toString());
+        out.put("now", now.toString());
+        out.put("npc", npc);
+        out.put("mode", mode);
+        Map<String, Object> total = numbers(chats, all);
+        out.put("total", total);
+        if (mode != null) {
+            out.put("filtered", numbers(chats.stream().filter(e -> mode.equals(e.key())
+                    || ("fallback".equals(mode) && "notes".equals(e.key()))).toList(), all));
+        }
+        Map<String, Object> per = new TreeMap<>();
+        chats.stream().map(Event::npc).distinct().forEach(code -> per.put(code, numbers(
+                chats.stream().filter(e -> code.equals(e.npc())).toList(), all.stream().filter(e -> code.equals(e.npc())).toList())));
+        out.put("npcs", per);
+        Map<String, Long> codes = new TreeMap<>();
+        all.stream().filter(e -> ERROR.equals(e.kind())).forEach(e -> codes.merge(e.key(), 1L, Long::sum));
+        out.put("errorCodes", codes);
+        // 급증 비교: 최근 1시간 fallback 비율 vs window 전체
+        Instant hour = now.minus(Duration.ofHours(1));
+        List<Event> lastHour = chats.stream().filter(e -> !e.at().isBefore(hour)).toList();
+        out.put("lastHour", numbers(lastHour, all.stream().filter(e -> !e.at().isBefore(hour)).toList()));
+        out.put("lastLlmAt", chats.stream().filter(e -> "llm".equals(e.key())).map(Event::at).max(Comparator.naturalOrder())
+                .map(Instant::toString).orElse(null));
+        return out;
+    }
+
+    /** 대화 묶음 하나의 숫자. fallback = LLM 대신 노트(llm_fail) + 쉬는 모드에서 노트를 못 찾음(fallback) */
+    private static Map<String, Object> numbers(List<Event> chats, List<Event> all) {
+        long n = chats.size();
+        long llm = chats.stream().filter(e -> "llm".equals(e.key())).count();
+        long notes = chats.stream().filter(e -> "notes".equals(e.key())).count();
+        long errors = chats.stream().filter(e -> "error".equals(e.key())).count();
+        long limited = chats.stream().filter(e -> "limited".equals(e.key())).count();
+        Map<String, Long> fails = new TreeMap<>();
+        all.stream().filter(e -> LLM_FAIL.equals(e.kind())).forEach(e -> fails.merge(e.key(), 1L, Long::sum));
+        long llmFallback = fails.values().stream().mapToLong(Long::longValue).sum();
+        long noteMiss = all.stream().filter(e -> FALLBACK.equals(e.kind())).count();
+        List<Long> ms = chats.stream().filter(e -> "llm".equals(e.key()) || "notes".equals(e.key())).map(Event::ms).sorted().toList();
+        List<Long> llmMs = chats.stream().filter(e -> "llm".equals(e.key())).map(Event::ms).sorted().toList();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("turns", n);
+        m.put("llm", llm);
+        m.put("notes", notes);
+        m.put("fallback", llmFallback + noteMiss);
+        m.put("llmFallback", fails);
+        m.put("timeouts", fails.getOrDefault("timeout", 0L));
+        m.put("errors", errors);
+        m.put("limited", limited);
+        m.put("successRate", ratio(llm + notes, n));
+        m.put("failRate", ratio(errors, n));
+        m.put("fallbackRate", ratio(llmFallback + noteMiss, n));
+        m.put("firstP50", pct(ms, 50));
+        m.put("firstP95", pct(ms, 95));
+        m.put("totalP95", pct(ms, 95));
+        m.put("llmP50", pct(llmMs, 50));
+        m.put("llmP95", pct(llmMs, 95));
+        return m;
+    }
+
+    static long pct(List<Long> sorted, int p) {
+        if (sorted.isEmpty()) {
+            return 0;
+        }
+        int i = (int) Math.ceil(p / 100.0 * sorted.size()) - 1;
+        return sorted.get(Math.max(0, Math.min(sorted.size() - 1, i)));
     }
 
     private static double ratio(long part, long whole) {
