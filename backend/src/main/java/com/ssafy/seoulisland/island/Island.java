@@ -724,7 +724,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (Objects.equals(wanted, current)) {
             return;
         }
-        if (r.rider != null || r.seatOf != null) {
+        if (!r.riders.isEmpty() || r.seatOf != null) {
             deny(r, "busy"); // 같이 타는 동안은 차를 못 바꿈 (동승자가 탄 차 모양이 갑자기 바뀌지 않게)
             return;
         }
