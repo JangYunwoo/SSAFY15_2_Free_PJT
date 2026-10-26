@@ -8,7 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +21,17 @@ import com.ssafy.seoulisland.npc.NpcLlm.NpcLlmException;
 
 /** relay 모드: 질문을 줄에 세우고 GPU PC 릴레이가 가져가 답한다. 릴레이가 없으면 기다리지 않는다 */
 class NpcRelayTest {
+
+    // 기다리는(블로킹) 작업이 여럿 겹친다. 공용 풀은 CI 의 적은 코어에서 스레드가 모자라 줄이 밀리므로 따로 둔다
+    private static final ExecutorService POOL = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "npc-relay-test");
+        t.setDaemon(true);
+        return t;
+    });
+
+    static <T> CompletableFuture<T> async(Supplier<T> task) {
+        return CompletableFuture.supplyAsync(task, POOL);
+    }
 
     static NpcRelay relay(Duration timeout) {
         return new NpcRelay(new NpcProperties(true, null, null, timeout, 20, null, null, false));
@@ -40,7 +54,7 @@ class NpcRelayTest {
     void relayAnswers() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));
         assertThat(r.claim(Duration.ZERO)).isEmpty(); // 릴레이가 연결됨
-        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        CompletableFuture<String> asked = async(() -> r.complete(ASK));
 
         NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
         assertThat(r.payload(job)).containsEntry("model", NpcProperties.DEFAULT_MODEL).containsEntry("messages", ASK)
@@ -55,14 +69,14 @@ class NpcRelayTest {
     void voiceJobs() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));
         r.claim(Duration.ZERO);
-        CompletableFuture<java.util.Map<String, Object>> heard = CompletableFuture.supplyAsync(
+        CompletableFuture<java.util.Map<String, Object>> heard = async(
                 () -> r.voice("stt", java.util.Map.of("audio", "AAAA", "contentType", "audio/webm"), Duration.ofSeconds(5)));
         NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
         assertThat(r.payload(job)).containsEntry("kind", "stt").containsEntry("audio", "AAAA").doesNotContainKey("model");
         r.finish(job.id(), java.util.Map.of("text", "안녕 랑이야"));
         assertThat(heard.get(5, TimeUnit.SECONDS)).containsEntry("text", "안녕 랑이야");
 
-        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        CompletableFuture<String> asked = async(() -> r.complete(ASK));
         NpcRelay.Job chat = r.claim(Duration.ofSeconds(5)).orElseThrow();
         assertThat(r.payload(chat)).containsEntry("kind", "chat").containsKey("model");
         r.finish(chat.id(), "{}");
@@ -76,7 +90,7 @@ class NpcRelayTest {
         assertThat(OllamaNpcLlm.structured("qwen3:8b")).isTrue();
         NpcRelay r = new NpcRelay(new NpcProperties(true, null, "qwen3:8b", Duration.ofSeconds(10), 20, null, null, false));
         r.claim(Duration.ZERO);
-        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        CompletableFuture<String> asked = async(() -> r.complete(ASK));
         NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
         assertThat(r.payload(job)).containsEntry("model", "qwen3:8b").containsEntry("format", OllamaNpcLlm.FORMAT);
         r.finish(job.id(), "{}");
@@ -93,7 +107,7 @@ class NpcRelayTest {
 
         NpcRelay r2 = relay(Duration.ofSeconds(10));
         r2.claim(Duration.ZERO);
-        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r2.complete(ASK));
+        CompletableFuture<String> asked = async(() -> r2.complete(ASK));
         NpcRelay.Job job = r2.claim(Duration.ofSeconds(5)).orElseThrow();
         assertThat(r2.fail(job.id(), "OllamaDown")).isTrue();
         assertThatThrownBy(() -> asked.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class);
@@ -103,7 +117,7 @@ class NpcRelayTest {
     static final List<String> VOICE = List.of("stt", "tts");
 
     static CompletableFuture<Optional<NpcRelay.Job>> claimAsync(NpcRelay r, String relayId, List<String> kinds, Duration minAge) {
-        return CompletableFuture.supplyAsync(() -> {
+        return async(() -> {
             try {
                 return r.claim(relayId, kinds, minAge, Duration.ofSeconds(5));
             } catch (InterruptedException e) {
@@ -119,7 +133,7 @@ class NpcRelayTest {
         r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO);
         r.claim("desktop", VOICE, Duration.ZERO, Duration.ZERO);
 
-        CompletableFuture<Map<String, Object>> spoken = CompletableFuture.supplyAsync(
+        CompletableFuture<Map<String, Object>> spoken = async(
                 () -> r.voice("tts", Map.of("text", "어흥", "speed", 1.2, "pitch", 1.0), Duration.ofSeconds(5)));
         Thread.sleep(200);
         assertThat(r.claim("laptop", CHAT, Duration.ZERO, Duration.ofMillis(200))).isEmpty(); // chat 만 하는 PC 는 못 받음
@@ -153,14 +167,14 @@ class NpcRelayTest {
         Thread.sleep(100);
         CompletableFuture<Optional<NpcRelay.Job>> main = claimAsync(r, "desktop", CHAT, Duration.ZERO);
         Thread.sleep(100);
-        CompletableFuture<String> first = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        CompletableFuture<String> first = async(() -> r.complete(ASK));
         NpcRelay.Job job = main.get(5, TimeUnit.SECONDS).orElseThrow();
         r.finish(job.id(), "desktop 대답");
         assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo("desktop 대답");
 
         // desktop 이 바쁘면(안 기다림) 0.4초 뒤 보조가 받는다
         long asked = System.nanoTime();
-        CompletableFuture<String> second = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        CompletableFuture<String> second = async(() -> r.complete(ASK));
         NpcRelay.Job late = backup.get(5, TimeUnit.SECONDS).orElseThrow();
         assertThat(Duration.ofNanos(System.nanoTime() - asked)).isGreaterThanOrEqualTo(Duration.ofMillis(350));
         r.finish(late.id(), "laptop 대답");
@@ -173,7 +187,7 @@ class NpcRelayTest {
         NpcRelay r = relay(Duration.ofSeconds(10));
         r.claim("desk", VOICE, Duration.ZERO, Duration.ZERO);
         r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO); // 대답 줄이 나중에 와도 목소리 줄은 그대로
-        CompletableFuture<Map<String, Object>> spoken = CompletableFuture.supplyAsync(
+        CompletableFuture<Map<String, Object>> spoken = async(
                 () -> r.voice("tts", Map.of("text", "어흥", "speed", 1.0, "pitch", 1.0), Duration.ofSeconds(5)));
         NpcRelay.Job job = r.claim("desk", VOICE, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
         r.finish(job.id(), Map.of("audio", "AAAA"));
@@ -220,7 +234,7 @@ class NpcRelayTest {
         assertThat(r.relayList()).filteredOn(m -> "laptop".equals(m.get("name"))).singleElement().satisfies(m -> assertThat(m).containsEntry("model", q3));
         assertThat(r.relayList()).filteredOn(m -> "desk".equals(m.get("name"))).singleElement().satisfies(m -> assertThat(m.get("model")).isNull());
 
-        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        CompletableFuture<String> asked = async(() -> r.complete(ASK));
         NpcRelay.Job job = r.claim("laptop", CHAT, Duration.ZERO, Duration.ofSeconds(5), null).orElseThrow();
         assertThat(r.payload(job)).containsEntry("model", NpcProperties.DEFAULT_MODEL).containsEntry("modelFamily", "kanana-1.5-8b");
         r.finish(job.id(), "{}");
@@ -237,7 +251,7 @@ class NpcRelayTest {
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
 
         r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ZERO);
-        CompletableFuture<Optional<float[]>> v = CompletableFuture.supplyAsync(() -> r.embed("밥 먹었어?"));
+        CompletableFuture<Optional<float[]>> v = async(() -> r.embed("밥 먹었어?"));
         NpcRelay.Job job = r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
         assertThat(r.payload(job)).containsEntry("kind", "embed").containsEntry("text", "밥 먹었어?").containsEntry("model", "bge-m3");
         r.finish(job.id(), Map.of("vector", List.of(0.5, -0.25)));
@@ -251,7 +265,7 @@ class NpcRelayTest {
         r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
         r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO);
 
-        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        CompletableFuture<String> asked = async(() -> r.complete(ASK));
         NpcRelay.Job job = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
         assertThat(r.fail(job.id(), "OllamaDown", "desktop")).isTrue();
         assertThat(asked).isNotDone();
@@ -264,7 +278,7 @@ class NpcRelayTest {
         // 혼자 남은 PC 가 실패하면 기다리지 않고 바로 실패
         NpcRelay solo = relay(Duration.ofSeconds(10));
         solo.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
-        CompletableFuture<String> alone = CompletableFuture.supplyAsync(() -> solo.complete(ASK));
+        CompletableFuture<String> alone = async(() -> solo.complete(ASK));
         NpcRelay.Job only = solo.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
         solo.fail(only.id(), "OllamaDown", "desktop");
         assertThatThrownBy(() -> alone.get(2, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class);
