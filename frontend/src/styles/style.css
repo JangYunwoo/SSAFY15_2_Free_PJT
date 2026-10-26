@@ -276,10 +276,12 @@
 .gi-chips { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
 .gi-chips span { font-size: 12px; background: var(--panel); border: var(--edge); padding: 1px 8px; }
 .gi-goal { margin: 0 0 8px; font-size: 16px; font-weight: var(--weight); line-height: 1.5; }
+.gi-goal span { display: block; word-break: keep-all; } /* 한 문장이 한 줄 · 낱말 중간에서 끊지 않음 */
 .gi-tips { margin: 0 auto 10px; padding: 0 0 0 18px; text-align: left; font-size: 13px; line-height: 1.6; max-width: 480px; }
 .gi-ctrl { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; text-align: left; }
 .gi-ctrl div { display: flex; gap: 8px; align-items: baseline; background: var(--panel); border: var(--edge); padding: 6px 10px; font-size: 12px; line-height: 1.5; }
 .gi-ctrl b { white-space: nowrap; font-size: 13px; }
+.gi-ctrl span { word-break: keep-all; }
 .game-intro .btn-row { flex-wrap: wrap; }
 .game-intro .btn small { display: block; font-size: 11px; font-weight: 400; margin-top: 3px; }
 .gi-foot { margin: 10px 0 0; font-size: 11px; opacity: .8; }
