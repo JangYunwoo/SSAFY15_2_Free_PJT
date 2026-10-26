@@ -74,8 +74,8 @@ export function normalizeLook(l) {
 
 // 미니게임 속 사람들 (팀원·상대·관중)
 const ACC = { bunny: '#ffd6e0', cat: '#ffffff', bear: '#e6c8a0', dog: '#9a6a43', squirrel: '#f6e2c4', sheep: '#ffffff', deer: '#f6e6cf' };
-export function npcLook({ shirt = '#f7f3ea', pants = '#3a3f4a', hair = '#3b2416', shoe = '#7a5a43', skin = '#f2c29b', number = null, type = 'human', fur, accent, hairStyle = 'short' } = {}) {
-  return { type, shirt, pants, hair, shoe, skin, number, fur: fur || skin, accent: accent || ACC[type] || '#ffffff', hat: 'none', hairStyle };
+export function npcLook({ shirt = '#f7f3ea', pants = '#3a3f4a', hair = '#3b2416', shoe = '#7a5a43', skin = '#f2c29b', number = null, type = 'human', fur, accent, muzzle, hairStyle = 'short' } = {}) {
+  return { type, shirt, pants, hair, shoe, skin, number, fur: fur || skin, accent: accent || ACC[type] || '#ffffff', hat: 'none', hairStyle, ...(muzzle && { muzzle }) };
 }
 
 // 옷 id → { style, colors } (기본 티셔츠·바지는 처음 고른 색)
@@ -830,7 +830,7 @@ export class Avatar {
         this.ears.push(ear);
       }
     } else if (t === 'squirrel' || t === 'bear' || t === 'dog' || t === 'deer') {
-      add(head, sph(16, 12), acc, ...at(0, -0.1, 0.33), 0.17 * K, 0.12 * K, 0.1 * K);
+      add(head, sph(16, 12), look.muzzle ? M(look.muzzle) : acc, ...at(0, -0.1, 0.33), 0.17 * K, 0.12 * K, 0.1 * K); // 주둥이 (muzzle: 귀와 다른 색 · 없으면 accent)
       add(head, sph(14, 10), '#3b2a20', ...at(0, -0.05, 0.46), 0.055 * K);
       if (t === 'squirrel') {
         for (const sx of [-1, 1]) add(head, lathe('ear', EAR), fur, ...at(sx * 0.25, 0.46, 0), 0.1 * K, 0.22 * K, 0.06 * K).rotation.z = -sx * 0.3;
