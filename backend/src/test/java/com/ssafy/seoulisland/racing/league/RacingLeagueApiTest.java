@@ -67,8 +67,11 @@ class RacingLeagueApiTest {
     }
 
     Map<String, Object> ticket(UUID raceId, String tier, String mapId, int laps) {
-        return Map.of("raceId", raceId, "tier", tier, "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED, "mapId", mapId, "laps", laps, "aiCount", 5);
+        return Map.of("raceId", raceId, "tier", tier, "carId", CAR.get(tier), "carKey", "default", "stats", BALANCED, "mapId", mapId, "laps", laps, "aiCount", 5);
     }
+
+    /** 클래스마다 그 클래스 차 (성능 모델 = 클래스 표준). */
+    static final Map<String, String> CAR = Map.of("silver", "kart-red", "gold", "gt4-strada-red", "platinum", "gt3-corsa-red", "diamond", "f1-ferrari");
 
     /** 출발 + 티켓 출발 시각을 10분 전으로 (실제로 달린 시간처럼). */
     UUID start(Who w, String tier, String mapId, int laps) throws Exception {
@@ -179,6 +182,32 @@ class RacingLeagueApiTest {
         Res r = send("POST", "/api/v1/racing/races/start", t, w, null);
         assertThat(r.status()).isEqualTo(400);
         assertThat(r.body().path("code").asString()).isEqualTo("INVALID_RACING_REQUEST");
+    }
+
+    @Test
+    void classPerformanceAndAssistMustMatch() throws Exception {
+        Who w = join();
+        // 다른 클래스 차(GT3 차로 골드 기록) → 400
+        var wrongCar = new HashMap<>(ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3));
+        wrongCar.put("carId", "gt3-corsa-red");
+        Res r = send("POST", "/api/v1/racing/races/start", wrongCar, w, null);
+        assertThat(r.status()).isEqualTo(400);
+        assertThat(r.body().toString()).contains("carId");
+        // 다른 클래스 보조(F1 골드에 카트 보조) → 400
+        var wrongAssist = new HashMap<>(ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3));
+        wrongAssist.put("assistProfile", "KART_ASSISTED");
+        r = send("POST", "/api/v1/racing/races/start", wrongAssist, w, null);
+        assertThat(r.status()).isEqualTo(400);
+        assertThat(r.body().toString()).contains("assistProfile");
+        // 없는 보조 → 400
+        wrongAssist.put("assistProfile", "TURBO");
+        assertThat(send("POST", "/api/v1/racing/races/start", wrongAssist, w, null).status()).isEqualTo(400);
+        // 그 클래스 보조 · 보조 생략(예전 클라이언트) · 그린 차 외형은 받는다
+        var ok = new HashMap<>(ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3));
+        ok.put("assistProfile", "GT4_BALANCED");
+        ok.put("carKey", "drawn:" + UUID.randomUUID());
+        assertThat(send("POST", "/api/v1/racing/races/start", ok, w, null).status()).isEqualTo(200);
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3), w, null).status()).isEqualTo(200);
     }
 
     @Test

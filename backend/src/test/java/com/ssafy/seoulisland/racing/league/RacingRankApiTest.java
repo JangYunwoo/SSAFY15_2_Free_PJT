@@ -77,10 +77,16 @@ class RacingRankApiTest {
                 """).params(w.id(), tier, rp, series, games, wins, tier).update();
     }
 
+    /** 지금 랭크 티어(프로필, 없으면 실버) 클래스 차: 서버는 클래스와 차가 맞는지 검사한다. */
+    String rankedCar(Who w) {
+        String tier = db.sql("SELECT tier FROM racing_profiles WHERE player_id=?").param(w.id()).query(String.class).optional().orElse("silver");
+        return RacingLeagueApiTest.CAR.get(tier);
+    }
+
     /** 랭크전 출발 (맵 · 랩 · AI 는 서버가) + 티켓 출발 시각을 30분 전으로 (실제로 달린 시간처럼). */
     Race rankedStart(Who w) throws Exception {
         UUID raceId = UUID.randomUUID();
-        Res r = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", raceId, "carId", "kart-red", "carKey", "default", "stats", BALANCED), w, null);
+        Res r = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", raceId, "carId", rankedCar(w), "carKey", "default", "stats", BALANCED), w, null);
         assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
         assertThat(r.body().path("laps").asInt()).isEqualTo(3);
         assertThat(r.body().path("aiCount").asInt()).isEqualTo(7);
@@ -216,18 +222,34 @@ class RacingRankApiTest {
         assertThat(late.status()).isEqualTo(409);
         // 데모(app.racing.demo-unlock, 기본 켬)면 다른 클래스 차도 받고, 끄면(정식 시즌) 내 클래스만
         Res demo = send("POST", "/api/v1/racing/races/start",
-                Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "kart-red", "carKey", "default", "stats", BALANCED), w, null);
+                Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "f1-ferrari", "carKey", "default", "stats", BALANCED), w, null);
         assertThat(demo.status()).as(demo.body().toString()).isEqualTo(200);
         assertThat(demo.body().path("tier").asString()).isEqualTo("diamond");
         rankService.setDemoUnlock(false);
         try {
             Res wrongTier = send("POST", "/api/v1/racing/races/start",
-                    Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "kart-red", "carKey", "default", "stats", BALANCED), w, null);
+                    Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "f1-ferrari", "carKey", "default", "stats", BALANCED), w, null);
             assertThat(wrongTier.status()).isEqualTo(409);
             assertThat(wrongTier.body().path("code").asString()).isEqualTo("RACING_RANKED_TIER");
         } finally {
             rankService.setDemoUnlock(true);
         }
+    }
+
+    @Test
+    void rankedTicketChecksClassCarAndAssist() throws Exception {
+        Who w = join();
+        setProfile(w, "gold", 500, null, 0, 0);
+        // 골드 랭크전에 카트 차 · F1 보조 → 400 (외형으로 성능 모델을 바꾸지 못하게)
+        Res kart = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", UUID.randomUUID(), "carId", "kart-red", "carKey", "default", "stats", BALANCED), w, null);
+        assertThat(kart.status()).isEqualTo(400);
+        Res f1Assist = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", UUID.randomUUID(), "carId", "gt4-media-blue", "carKey", "default",
+                "stats", BALANCED, "assistProfile", "F1_RAW"), w, null);
+        assertThat(f1Assist.status()).isEqualTo(400);
+        Res ok = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", UUID.randomUUID(), "carId", "gt4-media-blue", "carKey", "default",
+                "stats", BALANCED, "assistProfile", "GT4_BALANCED"), w, null);
+        assertThat(ok.status()).as(ok.body().toString()).isEqualTo(200);
+        assertThat(ok.body().path("tier").asString()).isEqualTo("gold");
     }
 
     @Test

@@ -101,6 +101,14 @@ public class RacingLeagueService {
 
     // --- 출발 ---------------------------------------------------------------
 
+    /** 클래스 · 성능 모델 · 주행 보조 조합: 차(carId)는 그 클래스 차, 보조 프로필은 그 클래스 것. 외형(carKey)은 성능에 안 들어간다. */
+    static void classErrors(String tier, StartRequest req, List<FieldError> errors) {
+        if (req.carId() != null && CAR_ID.matcher(req.carId()).matches() && !RacingLeagueData.carFitsTier(tier, req.carId()))
+            errors.add(new FieldError("carId", RacingLeagueData.carPrefix(tier) + "… 클래스 차여야 합니다."));
+        if (!RacingLeagueData.assistFitsTier(tier, req.assistProfile()))
+            errors.add(new FieldError("assistProfile", "이 클래스의 주행 보조가 아닙니다."));
+    }
+
     /** 같은 raceId 재시도는 처음 티켓 그대로. 새로 출발하면 안 쓴 티켓은 지운다 (여러 판을 열어 두고 고르지 못하게). */
     public StartResponse start(UUID playerId, StartRequest req) {
         List<FieldError> errors = new ArrayList<>();
@@ -116,6 +124,7 @@ public class RacingLeagueService {
         if (req.laps() == null || req.laps() < 1 || req.laps() > MAX_LAPS) errors.add(new FieldError("laps", "1~" + MAX_LAPS + " 랩입니다."));
         if (req.aiCount() == null || req.aiCount() < 0 || req.aiCount() > MAX_AI) errors.add(new FieldError("aiCount", "0~" + MAX_AI + " 대입니다."));
         if (req.mapId() == null || req.mapId().isBlank()) errors.add(new FieldError("mapId", "필요합니다."));
+        if (tier != null) classErrors(tier.id(), req, errors);
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
         Ref ref = RacingLeagueData.resolve(tier.id(), req.mapId(), LocalDate.now(KST));
         if (ref == null) throw RacingLeagueException.mapNotRecordable();
@@ -163,6 +172,9 @@ public class RacingLeagueService {
             boolean otherClass = req.tier() != null && !req.tier().equals(p.tier());
             if (otherClass && (!rank.demoUnlock() || RacingLeagueData.tier(req.tier()) == null)) throw RacingLeagueException.rankedTier(p.tier());
             String tier = otherClass ? req.tier() : p.tier();
+            List<FieldError> classErrors = new ArrayList<>();
+            classErrors(tier, req, classErrors);
+            if (!classErrors.isEmpty()) throw RacingLeagueException.invalid(classErrors);
             String mapId = pickRankedMap(tier);
             Ref ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(KST));
             int laps = RacingRank.RANKED_LAPS, ai = RacingRank.RANKED_AI;

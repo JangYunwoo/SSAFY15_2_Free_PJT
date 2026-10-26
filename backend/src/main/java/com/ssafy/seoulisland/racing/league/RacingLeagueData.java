@@ -59,6 +59,11 @@ public final class RacingLeagueData {
     }
 
     private static final Map<String, TierRule> TIER_RULES;
+    /** 주행 보조 프로필 id → 클래스(티어) · 티어 → 기본 프로필 (racing-tiers.json assistProfiles · tiers[].assistProfile). */
+    private static final Map<String, String> ASSIST_TIER;
+    private static final Map<String, String> DEFAULT_ASSIST;
+    /** 티어 → 차 id 앞부분 (차체 body + "-": kart- · gt4- · gt3- · f1-, 프런트 racing/vehicle/cars 티어 차). */
+    private static final Map<String, String> CAR_PREFIX;
     private static final StatRule STATS;
     /** 티어 → 맵 id → 기준 기록 (실제 맵). */
     private static final Map<String, Map<String, Ref>> REAL;
@@ -79,6 +84,19 @@ public final class RacingLeagueData {
             if (r.minLapFactor().signum() <= 0 || r.minSectorFactor().signum() <= 0)
                 throw new IllegalStateException("racing-tiers.json: record factors for " + r.id());
         TIER_RULES = Collections.unmodifiableMap(rules);
+        Map<String, String> prefix = new HashMap<>(), defaults = new HashMap<>(), assist = new HashMap<>();
+        for (JsonNode t : tiers.path("tiers")) {
+            prefix.put(t.path("id").asString(), t.path("body").asString() + "-");
+            defaults.put(t.path("id").asString(), t.path("assistProfile").asString());
+        }
+        for (var e : tiers.path("assistProfiles").properties())
+            if (!e.getKey().startsWith("_")) assist.put(e.getKey(), e.getValue().path("tier").asString());
+        for (String t : TIERS)
+            if (prefix.get(t).length() < 2 || !t.equals(assist.get(defaults.get(t))))
+                throw new IllegalStateException("racing-tiers.json: body · assistProfile for " + t);
+        CAR_PREFIX = Map.copyOf(prefix);
+        DEFAULT_ASSIST = Map.copyOf(defaults);
+        ASSIST_TIER = Map.copyOf(assist);
 
         JsonNode stats = read("racing-stats.json");
         List<String> ids = new ArrayList<>();
@@ -148,6 +166,27 @@ public final class RacingLeagueData {
 
     public static TierRule tier(String id) {
         return id == null ? null : TIER_RULES.get(id);
+    }
+
+    /** 그 티어(클래스) 차 id 앞부분 ("kart-" …), 없는 티어면 null. */
+    public static String carPrefix(String tier) {
+        return tier == null ? null : CAR_PREFIX.get(tier);
+    }
+
+    /** 차가 그 클래스 성능 모델인지 (외형 · 그린 차와 상관없이 성능 · 충돌체는 carId 가 정함). */
+    public static boolean carFitsTier(String tier, String carId) {
+        String p = carPrefix(tier);
+        return p != null && carId != null && carId.startsWith(p);
+    }
+
+    /** 주행 보조 프로필이 그 클래스 것인지. null = 예전 클라이언트(안 보냄) → 그 클래스 기본으로 본다. */
+    public static boolean assistFitsTier(String tier, String assistProfile) {
+        return assistProfile == null ? tier(tier) != null : tier != null && tier.equals(ASSIST_TIER.get(assistProfile));
+    }
+
+    /** 그 클래스 기본 주행 보조 프로필 (KART_ASSISTED · GT4_BALANCED · GT3_LIMITED · F1_RAW). */
+    public static String defaultAssist(String tier) {
+        return tier == null ? null : DEFAULT_ASSIST.get(tier);
     }
 
     public static StatRule stats() {

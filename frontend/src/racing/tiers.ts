@@ -26,13 +26,22 @@ export interface Tier {
   assist: TierAssist;
   /** 보조를 플레이어가 고름 (다이아: 기본 끔). */
   assistOptional: boolean;
+  /** 이 클래스 기본 주행 보조 프로필 (서버가 클래스와 짝을 검사). */
+  assistProfile: AssistProfileId;
   topSpeedKmh: number;
   laps: number;
   /** 사이드 브레이크 드리프트 부스트 (실버). */
   drift: boolean;
 }
 
+/** 주행 보조 프로필 (shared/racing-tiers.json assistProfiles). F1_PRACTICE_* = 다이아 보조 고르기 mid · easy. */
+export type AssistProfileId = 'KART_ASSISTED' | 'GT4_BALANCED' | 'GT3_LIMITED' | 'F1_RAW' | 'F1_PRACTICE_MID' | 'F1_PRACTICE_EASY';
+export interface AssistProfile { id: AssistProfileId; tier: TierId; diamondAssist?: string }
+
 export const TIERS = data.tiers as Tier[];
+export const ASSIST_PROFILES: AssistProfile[] = Object.entries(data.assistProfiles)
+  .filter(([id]) => !id.startsWith('_'))
+  .map(([id, v]) => ({ id: id as AssistProfileId, ...(v as { tier: TierId; diamondAssist?: string }) }));
 export const DEFAULT_TIER: TierId = 'silver';
 
 export function findTier(id: string | null | undefined): Tier {

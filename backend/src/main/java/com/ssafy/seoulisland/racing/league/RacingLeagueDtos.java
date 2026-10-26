@@ -16,8 +16,9 @@ public final class RacingLeagueDtos {
      * 출발 티켓: 이 판의 티어 · 차 · 스탯 · 맵을 서버가 기록한다.
      * mode = record(기본, 고른 맵 기록) · ranked(랭크전: 티어는 내 랭크 티어, 맵 · 랩 · AI 수는 서버가 정함 — mapId · laps · aiCount 무시).
      */
+    /** assistProfile = 주행 보조 프로필 (racing-tiers.json assistProfiles, 없으면 클래스 기본). 서버가 클래스와 짝을 검사한다. */
     public record StartRequest(UUID raceId, String tier, String carId, String carKey, Map<String, Integer> stats,
-            String mapId, Integer laps, Integer aiCount, String mode) {
+            String mapId, Integer laps, Integer aiCount, String mode, String assistProfile) {
     }
 
     /** ai = 랭크전 서버 AI 기록 (빠른 순, 결과 순위는 이걸로 계산). */

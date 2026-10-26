@@ -81,6 +81,7 @@
 .racing-center .rc-card.disabled { opacity: 0.5; cursor: default; }
 .racing-center .rc-card strong { font-size: 17px; font-weight: 400; color: var(--rc-ink); display: flex; align-items: center; gap: 8px; }
 .racing-center .rc-card span { font-size: 13px; color: var(--rc-sub); }
+.racing-center .rc-classes .rc-card span { word-break: keep-all; } /* 공통 흐름 클래스 카드: 한글 낱말 중간에서 줄바꿈하지 않게 */
 .racing-center .rc-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 .racing-center .rc-chip .rc-swatch { margin-right: 6px; vertical-align: -1px; }
 .racing-center .rc-chips { display: flex; flex-wrap: wrap; gap: 8px; }

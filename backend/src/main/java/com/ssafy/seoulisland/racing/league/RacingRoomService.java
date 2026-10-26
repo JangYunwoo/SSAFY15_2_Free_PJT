@@ -58,8 +58,6 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
 
     private static final Logger log = LoggerFactory.getLogger(RacingRoomService.class);
     static final int MAX_ROOMS = 40, MAX_FRIENDLY_LAPS = 5;
-    /** 티어 → 차 id 앞부분 (프런트 racing/vehicle/cars 티어 차 · racing-tiers.json body). */
-    static final Map<String, String> CAR_PREFIX = Map.of("silver", "kart-", "gold", "gt4-", "platinum", "gt3-", "diamond", "f1-");
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     record Car(String carId, String carKey, Map<String, Integer> stats) {
@@ -117,8 +115,11 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     static Car car(String tier, Map<String, Object> body) {
         List<FieldError> errors = new ArrayList<>();
         Object carId = body == null ? null : body.get("carId"), carKey = body == null ? null : body.get("carKey");
-        if (!(carId instanceof String id) || !RacingLeagueService.CAR_ID.matcher(id).matches() || !id.startsWith(CAR_PREFIX.get(tier)))
-            errors.add(new FieldError("carId", CAR_PREFIX.get(tier) + "… 티어 차여야 합니다."));
+        if (!(carId instanceof String id) || !RacingLeagueService.CAR_ID.matcher(id).matches() || !RacingLeagueData.carFitsTier(tier, id))
+            errors.add(new FieldError("carId", RacingLeagueData.carPrefix(tier) + "… 티어 차여야 합니다."));
+        Object assist = body == null ? null : body.get("assistProfile");
+        if (assist != null && !(assist instanceof String a && RacingLeagueData.assistFitsTier(tier, a)))
+            errors.add(new FieldError("assistProfile", "이 클래스의 주행 보조가 아닙니다."));
         if (!(carKey instanceof String key) || !RacingLeagueService.CAR_KEY.matcher(key).matches())
             errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
         Map<String, Integer> stats = new LinkedHashMap<>();
