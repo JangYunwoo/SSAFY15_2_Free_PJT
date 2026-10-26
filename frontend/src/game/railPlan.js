@@ -100,17 +100,26 @@ export function riverCorridor(m) {
 // 지상 이동면(또는 pred 칸)에서 체비쇼프 r칸 안 → 선로 금지 (등록 수교 제외)
 export function surfaceNear(m, r = RESERVE_R, pred = (k) => isMovingSurface(m, k)) {
   const n = NX * NZ, row = new Uint8Array(n), out = new Uint8Array(n);
+  if (!(r >= 0)) return out;
+  const reach = Math.min(Math.floor(r), Math.max(NX, NZ) - 1);
+  // 반경만큼 먼저 읽으면 마지막 표면 칸 하나로 대칭 구간 안의 표면 유무를 알 수 있다.
+  // 수평·수직 각 한 번만 훑고 pred도 칸당 한 번만 평가한다.
   for (let z = 0; z < NZ; z++) {
-    let last = -1e9;
-    for (let x = 0; x < NX; x++) { if (pred(z * NX + x)) last = x; if (x - last <= r) row[z * NX + x] = 1; }
-    last = 1e9;
-    for (let x = NX - 1; x >= 0; x--) { if (pred(z * NX + x)) last = x; if (last - x <= r) row[z * NX + x] = 1; }
+    const offset = z * NX;
+    let last = -Infinity;
+    for (let x = 0; x < NX + reach; x++) {
+      if (x < NX && pred(offset + x)) last = x;
+      const center = x - reach;
+      if (center >= 0 && center - last <= reach) row[offset + center] = 1;
+    }
   }
   for (let x = 0; x < NX; x++) {
-    let last = -1e9;
-    for (let z = 0; z < NZ; z++) { if (row[z * NX + x]) last = z; if (z - last <= r) out[z * NX + x] = 1; }
-    last = 1e9;
-    for (let z = NZ - 1; z >= 0; z--) { if (row[z * NX + x]) last = z; if (last - z <= r) out[z * NX + x] = 1; }
+    let last = -Infinity;
+    for (let z = 0; z < NZ + reach; z++) {
+      if (z < NZ && row[z * NX + x]) last = z;
+      const center = z - reach;
+      if (center >= 0 && center - last <= reach) out[center * NX + x] = 1;
+    }
   }
   return out;
 }
@@ -177,11 +186,11 @@ export function straightenRail(tiles, fixedTiles, core) {
 
 // 순환 선로 칸 순서 (역 자리 = anchors). 순수 데이터라 node --test 로 검사함
 //  지상 이동면 근처(예약대 폭)는 하드 금지, 한강은 등록 수교 열에서만, 지천은 물 위로 (작은 다리 칸은 금지)
-export function planRailTiles(m, anchors, { corridor = riverCorridor(m), near = surfaceNear(m) } = {}) {
+export function planRailTiles(m, anchors, { corridor = riverCorridor(m), near = surfaceNear(m), passable = railPassable(m, corridor, near) } = {}) {
   // 지상 이동면·랜드마크에서 ROOM 칸 안은 비싸게 → 선로 옆에 도로가 지나갈 틈과 입체교차 진입로 자리를 남김
   const roomy = surfaceNear(m, ROOM, (k) => isMovingSurface(m, k) || m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.PARK);
   const tileOf = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) ? m.i(tx, tz) : -1; };
-  const used = new Uint8Array(NX * NZ), ok = railPassable(m, corridor, near);
+  const used = new Uint8Array(NX * NZ), ok = passable;
   const cost = (k) => {
     if (!ok[k]) return Infinity;
     const t = m.tile[k];
@@ -195,7 +204,7 @@ export function planRailTiles(m, anchors, { corridor = riverCorridor(m), near = 
   let tiles = [];
   for (let i = 0; i < anchors.length; i++) {
     const a = anchors[i], b = anchors[(i + 1) % anchors.length];
-    const seg = gridPath((k) => cost(k) < Infinity, cost, tileOf(a.x, a.z), tileOf(b.x, b.z));
+    const seg = gridPath((k) => !!ok[k], cost, tileOf(a.x, a.z), tileOf(b.x, b.z));
     if (!seg) throw new Error(`선로 계획 실패: ${a.name} → ${b.name} 사이에 지상 이동면을 피하는 길이 없음`);
     for (const k of seg) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const x = k % NX + dx, z = ((k / NX) | 0) + dz;
