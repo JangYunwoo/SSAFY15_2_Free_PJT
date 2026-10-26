@@ -112,7 +112,7 @@ final class NpcPersonas {
                 throw new IllegalStateException("주민 성격 데이터가 모자람 (name · style · voice · persona): " + code);
             }
             out.put(code, new Persona(p.name(), p.style(), p.voice(), String.join("\n", p.persona()), p.examples(),
-                    NpcAxes.habits(p.axes()), NpcAxes.ticRule(p.tic())));
+                    NpcAxes.habits(p.axes()), NpcAxes.ticRule(p.tic()), manner(p.character())));
         }
         return Map.copyOf(out);
     }
@@ -130,13 +130,46 @@ final class NpcPersonas {
     }
 
     /**
-     * style: 말씨 (반말 · 존댓말 등) · habits: 성격 숫자(네 축)를 풀어 쓴 몸에 밴 모습 ({@link NpcAxes#habits}, 유형 이름 없이) · tic: 말버릇 규칙 한 줄
+     * style: 말씨 (반말 · 존댓말 등) · habits: 성격 숫자(네 축)를 풀어 쓴 몸에 밴 모습 ({@link NpcAxes#habits}, 유형 이름 없이) · tic: 말버릇 규칙 한 줄 ·
+     * manner: 성격 · 말투 정의를 풀어 쓴 말하는 법 ({@link #manner})
      */
-    record Persona(String name, String style, Voice voice, String description, List<Example> examples, String habits, String tic) {
+    record Persona(String name, String style, Voice voice, String description, List<Example> examples, String habits, String tic,
+            String manner) {
         String systemPrompt() {
-            return description + (habits == null || habits.isBlank() ? "" : "\n" + habits) + "\n\n" + WORLD + "\n\n"
+            return description + (habits == null || habits.isBlank() ? "" : "\n" + habits)
+                    + (manner == null || manner.isBlank() ? "" : "\n" + manner) + "\n\n" + WORLD + "\n\n"
                     + RULES.formatted(style, PLACE_LIST, tic);
         }
+    }
+
+    /**
+     * 성격 · 말투 정의({@link NpcPeople.Traits})를 성격 글 아래 붙일 말하는 법 몇 줄로 (2단계: 이름을 가려도 누군지 알게).
+     * 없으면 빈 글 (성격 글만 쓴다)
+     */
+    static String manner(NpcPeople.Traits c) {
+        if (c == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder("- 말하는 법:");
+        if (c.traits() != null && !c.traits().isEmpty()) {
+            b.append(" 핵심 성격은 ").append(String.join(" · ", c.traits())).append(".");
+        }
+        if (c.length() != null) {
+            b.append(" 문장은 ").append(c.length()).append(".");
+        }
+        if (!c.phrases().isEmpty()) {
+            b.append(" 가끔 '").append(String.join("' · '", c.phrases())).append("' 같은 말을 써 (매번은 아니게).");
+        }
+        if (!c.avoid().isEmpty()) {
+            b.append(" '").append(String.join("' · '", c.avoid())).append("' 같은 말은 절대 안 써.");
+        }
+        if (c.emotion() != null) {
+            b.append("\n  감정: ").append(c.emotion());
+        }
+        if (c.callsPlayer() != null) {
+            b.append("\n  상대를 부를 때: ").append(c.callsPlayer());
+        }
+        return b.toString();
     }
 
     /** 사용자 말 앞에 상대 이름을 붙인다 (system 을 플레이어마다 바꾸지 않아야 앞부분 캐시가 산다) */

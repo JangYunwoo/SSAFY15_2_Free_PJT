@@ -1,0 +1,25 @@
+[
+  {"id": "bug.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "음냐…{about}이야. 꼭 꿈속 같지?", "emotion": "neutral"},
+    {"text": "{about}이야. 천천히 둘러봐도 돼.", "emotion": "neutral"},
+    {"text": "노들섬 텃밭이야. 강 한가운데라 꼭 떠 있는 배 같아음매.", "emotion": "neutral"},
+    {"text": "텃밭 옆이야. 저기 창고 다락이 내 방이야.", "emotion": "neutral"},
+    {"text": "노들섬… 점순이랑 꿈틀이가 사는 텃밭이야.", "emotion": "happy"}
+  ]},
+  {"id": "bug.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "음…아직 잘 몰라. 그래도 조용히 와 줘서 좋아.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤지. 네 발소리는 이제 알아, 꼭 잎 스치는 소리 같아.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "친구야. 점순이도 너 오면 안 숨더라음매.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "너는…꼭 내 그림책에 나올 사람 같아. 그만큼 소중해.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "음냐… 그건 구름처럼 천천히 정해지는 거 아닐까.", "emotion": "neutral"},
+    {"text": "같이 텃밭 옆에 앉아 있는 사이. 그거면 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "지금은 없어…생기면 말할게. 느림보처럼 천천히.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}…그거면 돼. 급한 거 아니야.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}였어. 해 지기 전까지만 해 주면 좋겠어음매.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 했어? …고마워, 어땠는지 천천히 얘기해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 아까 끝났어. 고마워, 꼭 단비 온 것 같았어.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁…? 음냐, 졸려서 깜빡했어.", "emotion": "neutral"}
+  ]}
+]

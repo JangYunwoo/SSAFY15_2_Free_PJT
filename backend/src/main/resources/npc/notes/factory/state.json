@@ -1,0 +1,25 @@
+[
+  {"id": "factory.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "{about}이다. 안전모 없이 안쪽엔 들어오지 마라.", "emotion": "neutral"},
+    {"text": "지금 {about}이다. 용건 있으면 짧게 말해라.", "emotion": "neutral"},
+    {"text": "가산 로봇 공장이다곰.", "emotion": "neutral"},
+    {"text": "가산 로봇 공장 앞이다. 옆 건물이 사택이다.", "emotion": "neutral"},
+    {"text": "가산이다. 사택에서 공장까지 걸어서 삼 분이다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "처음 보는 얼굴이다. 이름부터 외워 두겠다.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 왔지. 시간 맞춰 오는 건 마음에 든다.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "믿을 만한 친구다. 맡긴 일 빠짐없이 하더라곰.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "말 안 해도 알 거다. 공구함 열쇠를 맡길 사이다.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "공장장이랑 손님. 아직은 그 순서다.", "emotion": "neutral"},
+    {"text": "사이는 하루에 한 칸씩 채우는 거다. 서두르지 마라.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 없다. 생기면 순서대로 말하겠다.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거면 된다. 급한 건 아니다.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}. 여섯 시 전까지만 하면 된다곰.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 했나, 빠르군. 어떻게 됐는지 말해 봐라.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 아까 끝났다. 고맙다, 순서대로 잘 됐다.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁 말이냐. 장부 확인하고 다시 말하겠다.", "emotion": "neutral"}
+  ]}
+]
