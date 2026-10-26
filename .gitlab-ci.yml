@@ -1,68 +1,50 @@
-# 백엔드 빌드·테스트 파이프라인
-# docs/convention/GIT_CONVENTION.md 6장 "커밋 전 확인"의 명령을 CI 에서도 돌린다.
+# 테스트 · 배포 파이프라인
 #
-# 통합 테스트는 Testcontainers 로 PostgreSQL 을 띄운다. 따라서 Docker 를 쓸 수 있는
-# runner 가 필요하다. runner 에 Docker 가 없으면 test 잡은 실패하므로, 그런 환경에서는
-# BACKEND_IT_ENABLED 를 "false" 로 두어 단위 테스트만 돌린다.
-# 이 프로젝트에는 아직 runner 가 없다. 파이프라인이 pending 으로 멈추면 MR 이 즉시 머지 대신
-# auto-merge 대기로 걸리므로, runner 를 붙이고 CI/CD 변수 CI_ENABLED=true 를 줄 때까지 만들지 않는다.
+# - MR 을 올리거나 MR 브랜치에 push 하면 → 테스트만 (backend-test · frontend-test)
+# - main 에 push(머지 포함)되면 → 배포만 (deploy-ec2). 테스트를 기다리지 않는다.
+#   MR 에서 이미 테스트했으니 main 에서 다시 돌리지 않는다 (배포 중 서버 부하를 줄인다).
 #
-# [배포] main 에 push(머지 포함)되면 EC2 의 shell runner(tag: ec2-deploy)가
-# /usr/local/bin/seoulisland-deploy.sh 를 실행한다. 빌드·테스트와 무관하게 돈다.
+# 둘 다 EC2 에서 돈다. 서버가 버벅이지 않게 CPU 를 나눠 쓴다:
+#   - 0번 코어: 서비스 중인 백엔드·DB 만
+#   - 테스트 runner(tag: ec2-test, docker executor): 2·3번 코어, 가장 낮은 우선순위, 메모리 4GB
+#     (설정은 EC2 /etc/gitlab-runner/config.toml)
+#   - 배포 빌드: 1~3번 코어, 서비스보다 낮고 테스트보다 높은 우선순위 (/usr/local/bin/seoulisland-deploy.sh)
+#
+# 테스트가 실패해도 머지는 막지 않는다 (프로젝트 설정 "파이프라인 성공 시에만 머지" 꺼짐).
+# 테스트가 도는 중에 바로 머지하려면: glab mr merge --auto-merge=false
 workflow:
   rules:
-    - if: $CI_ENABLED == "true"
-    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"  # [배포]
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
 
 stages:
-  - build
   - test
-  - deploy  # [배포]
+  - deploy
 
-variables:
-  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
-  # Testcontainers 가 호스트 Docker 소켓을 쓰게 한다.
-  DOCKER_HOST: "unix:///var/run/docker.sock"
-  TESTCONTAINERS_RYUK_DISABLED: "true"
-
-cache:
-  key: "gradle-$CI_COMMIT_REF_SLUG"
-  paths:
-    - .gradle/wrapper
-    - .gradle/caches
-
-.backend:
-  image: eclipse-temurin:21-jdk
-  # [배포] 빌드·테스트는 기존처럼 CI_ENABLED 일 때만 만든다 (main 배포 파이프라인에서 pending 방지)
+.test:
+  stage: test
+  tags:
+    - ec2-test
+  interruptible: true  # 같은 MR 에 새 push 가 오면 이전 테스트는 취소
   rules:
-    - if: $CI_ENABLED == "true"
-  before_script:
-    - cd backend
-    - chmod +x gradlew
-
-backend-build:
-  extends: .backend
-  stage: build
-  script:
-    - ./gradlew --no-daemon classes testClasses
-  artifacts:
-    when: always
-    expire_in: 1 day
-    paths:
-      - backend/build/classes
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 backend-test:
-  extends: .backend
-  stage: test
-  services:
-    - name: docker:27-dind
-      alias: docker
+  extends: .test
+  image: eclipse-temurin:21-jdk
   variables:
-    DOCKER_HOST: "tcp://docker:2375"
-    DOCKER_TLS_CERTDIR: ""
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+    # 통합 테스트는 Testcontainers 로 PostgreSQL 을 띄운다. runner 가 호스트 Docker 소켓을 넘겨준다.
+    TESTCONTAINERS_RYUK_DISABLED: "true"
+  cache:
+    key: gradle
+    paths:
+      - .gradle/wrapper
+      - .gradle/caches
   script:
-    - ./gradlew --no-daemon test
+    - cd backend
+    - chmod +x gradlew
+    - ./gradlew --no-daemon --max-workers=2 test
   artifacts:
     when: always
     expire_in: 1 week
@@ -71,7 +53,21 @@ backend-test:
     paths:
       - backend/build/reports/tests/test
 
-# [배포] EC2 배포. 실패하면 스크립트가 이전 버전으로 자동 복귀한다.
+frontend-test:
+  extends: .test
+  image: node:22-bookworm-slim
+  variables:
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  cache:
+    key: npm
+    paths:
+      - .npm
+  script:
+    - cd frontend
+    - npm ci --prefer-offline --no-audit --no-fund
+    - npm test
+
+# EC2 배포. main 에 push 되면 shell runner(tag: ec2-deploy)가 바로 실행한다. 실패하면 이전 버전이 계속 서비스한다.
 deploy-ec2:
   stage: deploy
   tags:
