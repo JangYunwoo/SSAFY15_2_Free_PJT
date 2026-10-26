@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { propertyCabPlaces, cabPlacesForProperties } from '../src/game/cabDestinations.js';
+import { ownedPropertyMapPlaces } from '../src/game/ownedPropertyMap.js';
 
 test('only active owned homes and apartment units get free property destinations',()=>{
   const result=propertyCabPlaces([
@@ -49,4 +50,14 @@ test('a purchased building is never duplicated as a paid landmark destination',(
   assert.equal(result.filter(d=>d.parcelCode==='JONGNO-301').length,1);
   assert.equal(result.find(d=>d.parcelCode==='JONGNO-301').free,true);
   assert.equal(result.find(d=>d.name==='남산').free,undefined);
+});
+
+test('songpa residence units take the free cab to their building entrance (same spot as the map badge)',()=>{
+  const owned=[{parcelId:'h1',parcelCode:'SONGPA-H1-101',name:'송파 단독주택 1',status:'ACTIVE',propertyClass:'HOME'},
+    {parcelId:'a1',parcelCode:'SONGPA-APT1-301',name:'송파 햇살아파트 301호',status:'ACTIVE',propertyClass:'APARTMENT'}];
+  const cab=propertyCabPlaces(owned);
+  assert.equal(cab.length,2);
+  for(const d of cab){ assert.equal(d.free,true); assert.equal(d.unplaced,false,d.parcelCode); assert.ok(Number.isFinite(d.x)&&Number.isFinite(d.z),d.parcelCode); }
+  const badges=ownedPropertyMapPlaces(owned.map(p=>({...p,status:'MINE'})));
+  for(const d of cab){ const b=badges.find(x=>x.parcelCode===d.parcelCode); assert.deepEqual([d.x,d.z],[b.x,b.z]); }
 });

@@ -177,7 +177,13 @@ export class Housing {
   async exit() {
     const space = this.space; if (!space) return null;
     await this.flush();
-    const r = await this.api.exit(space.spaceId);
+    let r;
+    try { r = await this.api.exit(space.spaceId); }
+    catch (e) {
+      // 더는 없는 공간(팔림 · 압류 · 초대 끝 — 옛 서버는 404): 붙잡지 않고 문 앞으로 내보냄
+      if (e.status !== 404) throw e;
+      r = null;
+    }
     if (this.space === space) this.space = null;
     return r?.returnPosition || null;
   }

@@ -655,6 +655,13 @@ button, input { font-family: inherit; color: inherit; }
 .quest-checks li { display: flex; flex-direction: row; text-align: left; align-items: center; justify-content: space-between; gap: 8px; background: none; padding: 0; border-radius: 0; }
 .quest-checks li.got { color: var(--green); }
 /* 🎒 가방·벨 내역 */
+/* 🔑 집 초대 (HomeInvitePanel) — 가방 창과 같은 자리 · 크기 */
+#homeInvite { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
+.home-invite-note { margin: 0; font-size: 15px; line-height: 1.5; }
+.home-invite-sub { margin: 0; font-size: 13px; color: var(--sub); line-height: 1.45; }
+.home-invite-code { display: block; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 15px; letter-spacing: .5px; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.home-invite-input { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+#homeInvite .btn-row { flex-wrap: wrap; justify-content: flex-start; }
 #bagPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 140px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
 .bag-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bag-head .auth-tabs { margin: 0; }
