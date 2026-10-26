@@ -110,7 +110,7 @@ export class MiniGame {
     el.className = 'panel game-intro';
     el.innerHTML = `<h2>${m.title}</h2>
       ${chips.length ? `<div class="gi-chips">${chips.map((c) => `<span>${c}</span>`).join('')}</div>` : ''}
-      <p class="gi-goal">${info.text || ''}</p>
+      ${info.lines ? `<p class="gi-goal">${info.lines.map((l) => `<span>${l}</span>`).join('')}</p>` : ''}
       <div class="gi-ctrl"><div><b>⌨️ 키보드</b><span>${m.hint || ''}</span></div>${ch ? `<div><b>${ch.label.replace(' 하기', '')}</b><span>${ch.how || ch.desc}</span></div>` : ''}</div>
       <div class="btn-row">${ch
         ? `<button class="btn big${ch.on ? '' : ' green'}" data-on="0">⌨️ 키보드로 시작<small>1</small></button><button class="btn big${ch.on ? ' green' : ''}" data-on="1">${ch.label.replace('하기', '시작')}<small>2 · ${ch.desc}</small></button>`
