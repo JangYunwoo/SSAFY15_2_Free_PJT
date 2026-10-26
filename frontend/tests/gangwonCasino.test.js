@@ -16,6 +16,14 @@ import { visibleRouletteResults } from '../src/game/roulettePresentation.js';
 import { InteriorView } from '../src/game/interiorCamera.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 
+test('slot starts at 777 and replaces each reel with the server spin result', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../src/components/CasinoPanel.jsx', import.meta.url), 'utf8');
+  assert.match(engine, /reels:\s*\['7', '7', '7'\]/);
+  assert.match(panel, /const reels = state\.reels \|\| \['7', '7', '7'\]/);
+  assert.match(engine, /reels\[index\] = result\.reels\[index\]/);
+});
+
 const m = new SeoulMap();
 const at = (x, z) => { const [tx, tz] = m.t(x, z); return m.i(tx, tz); };
 
