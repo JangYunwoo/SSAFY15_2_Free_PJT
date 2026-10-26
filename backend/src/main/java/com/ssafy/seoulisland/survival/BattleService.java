@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.survival;
 
+import com.ssafy.seoulisland.game.room.RoomHub;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -43,13 +44,13 @@ public class BattleService {
     public Object mine(UUID player){UUID id=membership.get(player);BattleMatch r=id==null?null:rooms.get(id);return r==null?null:r.view(player,System.currentTimeMillis(),true);}
     public synchronized void leave(UUID player,UUID expected){
         if(!membership.remove(player,expected))return;BattleMatch r=rooms.get(expected);if(r!=null)r.leave(player,System.currentTimeMillis());
-        for(Connection c:new ArrayList<>(connections.values()))if(c.player.equals(player)&&c.room==r){connections.remove(c.socket.getId());SurvivalService.close(c.socket,1000,"경기에서 나갔어요");}
+        for(Connection c:new ArrayList<>(connections.values()))if(c.player.equals(player)&&c.room==r){connections.remove(c.socket.getId());RoomHub.close(c.socket,1000,"경기에서 나갔어요");}
     }
     public void attach(UUID id,PlayerPrincipal me,WebSocketSession raw){
         BattleMatch r=room(id);BattleMatch.require(id.equals(membership.get(me.playerId())),"먼저 매칭에 참가해 주세요");
         WebSocketSession socket=new ConcurrentWebSocketSessionDecorator(raw,500,512*1024);
         synchronized(r){BattleMatch.Fighter p=r.member(me.playerId());String old=p.socket;r.attach(me.playerId(),raw.getId(),System.currentTimeMillis());
-            if(old!=null){Connection previous=connections.remove(old);if(previous!=null)SurvivalService.close(previous.socket,4009,"다른 창에서 접속했어요");}
+            if(old!=null){Connection previous=connections.remove(old);if(previous!=null)RoomHub.close(previous.socket,4009,"다른 창에서 접속했어요");}
             connections.put(raw.getId(),new Connection(me.playerId(),r,socket));send(socket,BattleMatch.map("t","welcome","room",r.view(me.playerId(),System.currentTimeMillis(),true)));
         }
     }
@@ -81,7 +82,7 @@ public class BattleService {
                 membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left));
                 if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)){
                     rooms.remove(r.id);recorded.remove(r.id);for(UUID p:r.players.keySet())membership.remove(p,r.id);
-                    for(Connection c:new ArrayList<>(connections.values()))if(c.room==r){connections.remove(c.socket.getId());SurvivalService.close(c.socket,1000,"경기방이 종료됐어요");}
+                    for(Connection c:new ArrayList<>(connections.values()))if(c.room==r){connections.remove(c.socket.getId());RoomHub.close(c.socket,1000,"경기방이 종료됐어요");}
                 }
             } catch(Exception ex) {
                 // A failed result transaction remains pending and is retried without awarding currency.
@@ -89,5 +90,5 @@ public class BattleService {
             }
         }
     }
-    private void send(WebSocketSession socket,Object value){try{if(socket.isOpen())socket.sendMessage(new TextMessage(mapper.writeValueAsString(value)));}catch(Exception ex){detach(socket.getId());SurvivalService.close(socket,1011,"연결이 끊겼어요");}}
+    private void send(WebSocketSession socket,Object value){try{if(socket.isOpen())socket.sendMessage(new TextMessage(mapper.writeValueAsString(value)));}catch(Exception ex){detach(socket.getId());RoomHub.close(socket,1011,"연결이 끊겼어요");}}
 }
