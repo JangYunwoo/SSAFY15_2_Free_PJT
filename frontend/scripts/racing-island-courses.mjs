@@ -19,10 +19,10 @@ const WRITE = process.argv.includes('--write');
 // 클래스: 칸 → m 크기, 둘레 길이 범위(km), 코너 반경(m), 도로 폭, 고를 수
 // 크기는 모양(섬 지도 그대로)을 클래스 길이에 맞춰 scale 범위 안에서 정한다
 const CLASSES = {
-  silver: { scale: [6, 40], km: [0.34, 0.56], target: 0.45, radius: 11, width: 10, count: 6, label: '카트', tol: [0.9, 1.6, 2.4] },
-  gold: { scale: [20, 90], km: [1.5, 2.6], target: 2.0, radius: 30, width: 12, count: 4, label: 'GT4' },
-  platinum: { scale: [25, 110], km: [2.5, 4.0], target: 3.2, radius: 40, width: 13, count: 4, label: 'GT3' },
-  diamond: { scale: [30, 140], km: [3.5, 5.6], target: 4.5, radius: 45, width: 14, count: 4, label: 'F1' },
+  silver: { scale: [6, 40], km: [0.34, 0.56], target: 0.45, radius: 11, width: 10, count: 10, label: '카트', tol: [0.9, 1.6, 2.4] },
+  gold: { scale: [20, 90], km: [1.5, 2.6], target: 2.0, radius: 30, width: 12, count: 10, label: 'GT4' },
+  platinum: { scale: [25, 110], km: [2.5, 4.0], target: 3.2, radius: 40, width: 13, count: 10, label: 'GT3' },
+  diamond: { scale: [30, 140], km: [3.5, 5.6], target: 4.5, radius: 45, width: 14, count: 10, label: 'F1' },
 };
 
 const map = new SeoulMap();
@@ -333,12 +333,16 @@ for (const [tier, picks] of Object.entries(chosen)) {
       id, name, location: `서울섬 ${x.gu.name}`, roads: [], km, roadWidth: c.width, runoff: 3, theme: 'parkland',
       points, scenery: scenery(x.path, x.scale, c.width, made + 7), attribution: '코스: 서울섬 지도 도로 (자체 제작)',
     };
-    console.log(JSON.stringify({ tier, id, name, km, corners: x.corners, blocks: x.members.size }));
-    if (WRITE) {
-      writeFileSync(join(TRACKS, `${id}.json`), `${JSON.stringify(doc)}\n`);
-      if (!maps.tiers[tier].includes(id)) maps.tiers[tier].push(id);
-      maps.seoul = maps.seoul.filter((s) => s.id !== id);
-      maps.seoul.push({ id, name, location: doc.location, km, roads: [] });
+    // 같은 길을 거꾸로 도는 코스 (출발점은 그대로): 코너 순서 · 오르막 내리막이 달라 다른 서킷
+    const rev = { ...doc, id: `${id}-rev`, name: `${name} 역방향`, points: [points[0], ...points.slice(1).reverse()] };
+    for (const d of [doc, rev]) {
+      console.log(JSON.stringify({ tier, id: d.id, name: d.name, km, corners: x.corners, blocks: x.members.size }));
+      if (!WRITE) continue;
+      writeFileSync(join(TRACKS, `${d.id}.json`), `${JSON.stringify(d)}\n`);
+      if (!maps.tiers[tier].includes(d.id)) maps.tiers[tier].push(d.id);
+      if (!(maps.offer[tier] ??= []).includes(d.id)) maps.offer[tier].push(d.id); // 맵 고르기 · 방 · 랭크전에 내놓는 맵
+      maps.seoul = maps.seoul.filter((s) => s.id !== d.id);
+      maps.seoul.push({ id: d.id, name: d.name, location: d.location, km, roads: [] });
     }
     made++;
   });
