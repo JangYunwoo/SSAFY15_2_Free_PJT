@@ -23,7 +23,7 @@ export const farmApi = {
   // 400 FARM_ITEM_NOT_SELLABLE | INVALID_QUANTITY · 422 INSUFFICIENT_ITEM → { itemCode, quantity(남은 수), amount, coinBalance }
   sell: (itemCode, quantity, key = newKey()) => call('POST', '/me/farm-shop/crops/sell', { itemCode, quantity }, key),
   // 농장 빌딩 텃밭 분양받기: 빈 칸 중 가장 아래, 다 찼으면 위층에 새 칸
-  // 409 PROPERTY_LIMIT_REACHED · 422 INSUFFICIENT_COIN → { farm(lotNo · floor 포함), price, coinBalance }
+  // 409 FARM_LIMIT_REACHED(한 사람당 하나) · 422 INSUFFICIENT_COIN → { farm(lotNo · floor 포함), price, coinBalance }
   claim: (key = newKey()) => call('POST', '/me/farm-lots', null, key),
   // GET 농장 빌딩 한 층 → { floor, floors, lotsPerFloor, lotPrice, lots: [{ lotNo, owner, mine, farm }] } · 404 FARM_FLOOR_NOT_FOUND
   floor: (floor) => call('GET', `/me/farm-lots?floor=${encodeURIComponent(floor)}`),

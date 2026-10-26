@@ -445,11 +445,14 @@ class FarmApiTest {
         assertThat(poor.balance()).isEqualTo(100);
         assertThat(lotCount()).as("새로 만든 칸도 함께 되돌림").isEqualTo(lots);
 
-        // 농장은 부동산 보유 한도(5개)에서 빠진다 (5c9ea35d, 2026-10-22) → 6번째 텃밭도 분양
+        // 텃밭은 부동산 5개 한도와 따로 한 사람당 하나 (2026-10-26 기획: 더 키우려면 칸 넓히기)
         var rich = new User();
         rich.coins(10_000);
-        for (int i = 0; i < 6; i++) rich.claim(key(), 201);
-        assertThat(rich.balance()).isEqualTo(10_000 - 6 * 500);
-        assertThat(rich.farms().path("farms")).hasSize(6);
+        rich.claim(key(), 201);
+        long after = lotCount();
+        rich.fails("POST", "/me/farm-lots", null, 409, "FARM_LIMIT_REACHED");
+        assertThat(rich.balance()).isEqualTo(10_000 - 500);
+        assertThat(rich.farms().path("farms")).hasSize(1);
+        assertThat(lotCount()).as("거절된 두 번째 분양은 새 칸을 만들지 않음").isEqualTo(after);
     }
 }

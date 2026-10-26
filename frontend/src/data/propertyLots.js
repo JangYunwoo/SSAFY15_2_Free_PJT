@@ -15,13 +15,14 @@ export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
 });
 
 // 이름은 서버 필지 이름과 같게 (V20261026010834: 처음 주택으로 만든 이름을 차고 · 정비소 등급에 맞춤)
+// retired: 새로 팔지 않는 매물 (V20261026041813 차고 · 정비소 판매 중지) — 건물은 섬 풍경으로 남기고 "매물 상세 보기" · 지도 핀은 내림
 export const PROPERTY_LOTS = Object.freeze([
   // 101·301: 광화문광장 동쪽을 비우려고 경복궁 북쪽 102·202호 뒤 잔디로 (정면은 북쪽 빈 잔디) · 북쪽엔 문 앞 찻길 자리가 없어 걸어서 들어감 (walkIn · 택시는 문 앞으로 순간 이동)
-  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 차고 101호', propertyClass: 'SMALL_GARAGE', x: -5, z: -62.75, rotY: Math.PI, walkIn: true }),
-  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 차고 102호', propertyClass: 'SMALL_GARAGE', x: -18, z: -42, rotY: 0 }), // 내부순환로를 2차선으로 줄이며 북악 팔각정 북쪽 자리에선 입구가 차도에 안 닿아 통일로 쪽으로 (팔각정 언덕과 떨어지게)
+  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 차고 101호', propertyClass: 'SMALL_GARAGE', x: -5, z: -62.75, rotY: Math.PI, walkIn: true , retired: true }),
+  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 차고 102호', propertyClass: 'SMALL_GARAGE', x: -18, z: -42, rotY: 0 , retired: true }), // 내부순환로를 2차선으로 줄이며 북악 팔각정 북쪽 자리에선 입구가 차도에 안 닿아 통일로 쪽으로 (팔각정 언덕과 떨어지게)
   // 201 (정비소): 종로 큰길가에서 강동구 동쪽 빈 땅으로 (암사동 유적 남동쪽 · 정면은 서쪽 동네 길 · 이름·필지 코드는 그대로, 서버 district 는 마이그레이션으로 강동구)
-  Object.freeze({ parcelCode: 'JONGNO-201', name: '강동 정비소 201호', propertyClass: 'WORKSHOP', x: 154, z: 44.5, rotY: -Math.PI / 2, gu: '강동구' }),
-  Object.freeze({ parcelCode: 'JONGNO-202', name: '종로 정비소 202호', propertyClass: 'WORKSHOP', x: 6.25, z: -57.25, rotY: 0 }), // 내부순환로를 2차선으로 줄이며 입구가 차도 칸에 닿게 한 칸 남쪽으로
+  Object.freeze({ parcelCode: 'JONGNO-201', name: '강동 정비소 201호', propertyClass: 'WORKSHOP', x: 154, z: 44.5, rotY: -Math.PI / 2, gu: '강동구' , retired: true }),
+  Object.freeze({ parcelCode: 'JONGNO-202', name: '종로 정비소 202호', propertyClass: 'WORKSHOP', x: 6.25, z: -57.25, rotY: 0 , retired: true }), // 내부순환로를 2차선으로 줄이며 입구가 차도 칸에 닿게 한 칸 남쪽으로
   Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 하늘아파트 301호', propertyClass: 'APARTMENT', x: 3, z: -64.5, rotY: Math.PI, walkIn: true }),
 ]);
 
