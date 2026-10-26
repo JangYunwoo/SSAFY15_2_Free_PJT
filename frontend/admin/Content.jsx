@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { call } from '../src/api/v1.js';
 
 // ============================================================
 //  디자인 심사 · 콘텐츠 신고 (F-7)
@@ -10,7 +11,17 @@ import { useCallback, useEffect, useState } from 'react';
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
 const why = (e) => e?.message || '요청에 실패했어요';
 const MOD = { PENDING_REVIEW: '검수 대기', APPROVED: '승인', REJECTED: '거절', SUSPENDED: '숨김' };
-const preview = (id) => `${import.meta.env?.VITE_API_BASE || ''}/api/v1/design-versions/${id}/preview`;
+// 미리보기는 로그인이 필요하다. <img src> 는 콘솔 세션 헤더를 못 보내서 call 로 받아 blob 주소로 보여 준다
+function Preview({ id, className, alt }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    let live = true, made = null;
+    call('GET', `/design-versions/${id}/preview`, null, null, 10000, { responseType: 'blob' })
+      .then((b) => { if (live) { made = URL.createObjectURL(b); setUrl(made); } }).catch(() => {});
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [id]);
+  return url ? <img className={className} src={url} alt={alt} /> : null;
+}
 
 function useReasonAction(onDone) {
   const [msg, setMsg] = useState('');
@@ -40,7 +51,7 @@ export function DesignReview({ api }) {
       <div className="cards">
         {items.map((v) => (
           <div key={v.id} className="card inner">
-            {v.hasPreview && <img className="thumb" src={preview(v.id)} alt={v.title} />}
+            {v.hasPreview && <Preview className="thumb" id={v.id} alt={v.title} />}
             <b>{v.title}</b> <small>v{v.versionNo} · {v.category} · {when(v.createdAt)}</small>
             {v.description && <p><small>{v.description}</small></p>}
             <div className="row">
@@ -72,7 +83,7 @@ export function ContentReports({ api, focusPlayer }) {
             {reports.map((r) => (
               <tr key={r.id}>
                 <td>{when(r.createdAt)}</td>
-                <td><img className="thumb small" src={preview(r.designVersionId)} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} /><br /><code>{String(r.designVersionId).slice(0, 8)}</code></td>
+                <td><Preview className="thumb small" id={r.designVersionId} alt="" /><br /><code>{String(r.designVersionId).slice(0, 8)}</code></td>
                 <td>{r.reason}</td>
                 <td>{r.status === 'OPEN' ? '열림' : '처리됨'}</td>
                 <td>
