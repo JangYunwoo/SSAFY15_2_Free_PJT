@@ -1,0 +1,27 @@
+/* 내 자동차 만들기 진입 화면 (VehicleCreationEntry) — 새 화면이 꺼지면 이 규칙을 쓰는 요소가 없다 */
+.vce { display: flex; flex-direction: column; gap: 12px; }
+.vce-lead { margin: 4px 0 0; font-size: 18px; }
+.vce-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vce-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 44px; text-align: left;
+  background: var(--chip); color: var(--fg); border: 2.5px solid var(--line); border-radius: var(--r-md);
+  padding: 16px; cursor: pointer; font: inherit; box-shadow: var(--shadow-sm);
+}
+.vce-card:hover:not(.off) { border-color: var(--greenDk); }
+.vce-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.vce-card.off { cursor: not-allowed; opacity: .75; border-style: dashed; }
+.vce-card b { font-size: 18px; }
+.vce-icon { font-size: 30px; line-height: 1; }
+.vce-desc { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; }
+.vce-facts { display: flex; flex-direction: column; gap: 2px; color: var(--sub); }
+.vce-status { font-size: 13px; }
+.vce-status.warn { font-weight: bold; }
+/* 고른 탭은 색만이 아니라 밑줄로도 보인다 */
+.vce-tabs .btn { min-height: 44px; }
+.vce-tabs .btn[aria-current='page'] { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+@media (max-width: 760px) {
+  .vce-cards { grid-template-columns: 1fr; }
+  .vce-card { padding: 12px; }
+}
+/* 새 화면에서는 닫기도 손가락으로 누르기 쉬운 크기 */
+.vce-on .shop-x { min-height: 44px; min-width: 44px; }

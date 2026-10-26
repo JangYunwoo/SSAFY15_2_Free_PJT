@@ -45,3 +45,6 @@ export function chooseVehicle(worldId, vehicleAssetId) {
 export function saveAppearance(vehicleAssetId, expectedRevision, appearance) {
   return call('PUT', `/me/vehicles/${vehicleAssetId}/appearance`, { expectedRevision, appearance });
 }
+
+// 내 자동차 만들기 진입 화면 설정: 새 화면을 쓸지 · AI 제작 비용 · 예상 시간 · 지금 쓸 수 있는지 (읽기 전용)
+export const vehicleCreationOptions = () => call('GET', '/vehicle-creation/options');

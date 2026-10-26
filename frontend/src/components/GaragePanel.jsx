@@ -12,7 +12,11 @@ import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizati
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
 import { createGarageJob } from '../game/garageJob.js';
-import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
+import { chooseVehicle, myVehicles, vehicleCreationOptions } from '../api/vehicleApi.js';
+import VehicleCreationEntry from './VehicleCreationEntry.jsx';
+import { createCreationOptions, entryTab, flowOn, MODE, MODE_TAB } from '../vehicle/creationFlow.js';
+import { gaEvent } from '../lib/ga.js';
+import '../styles/vehicleCreation.css';
 import { market } from '../game/market.js';
 
 // ============================================================
@@ -31,6 +35,10 @@ const garageJob = createGarageJob({ recover: recoverJob, getJob, cancel: cancelJ
 const accountKey = (s) => (s.account?.authenticated ? s.account.id : null);
 garageJob.setAccount(accountKey(ui.get()));
 ui.subscribe(() => garageJob.setAccount(accountKey(ui.get())));
+// 진입 화면 설정(새 화면 켜짐 · AI 비용 · 쓸 수 있는지). 창을 열 때마다 다시 묻고, 그동안은 지난 값을 보여 준다
+const creationOptions = createCreationOptions(vehicleCreationOptions);
+// 진행 중이거나 끝난 AI 작업이 있으면 진입 화면 대신 그 작업을 바로 보여 준다 (예전 차고와 같게)
+const RESUME_PHASES = new Set(['uploading', 'working', 'ready', 'saving', 'error', 'cancelled']);
 
 const STEP_LABEL = {
   presign: '올릴 자리를 받는 중…',
@@ -72,6 +80,9 @@ export default function GaragePanel({ engine }) {
   const setView = (v) => { setPickState({ view: v }); savePick({ view: v }); };
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
+  const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
+  const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
+  const resume = useRef(false);  // 이번에 연 뒤 아직 사용자가 탭을 고르지 않음 → 작업이 있으면 그리기 탭으로
   const note = hint || jobNote;
 
   const open = !!garage;
@@ -82,7 +93,11 @@ export default function GaragePanel({ engine }) {
 
   useEffect(() => {
     if (!open) return undefined;
-    setTab(garage.tab || 'draw');
+    const first = entryTab(garage.tab || 'draw', creationOptions.get(), { phone: !!garage.phone });
+    setTab(first);
+    resume.current = true;
+    creationOptions.refresh(accountKey(ui.get()));
+    if (first === 'home') gaEvent('vehicle_creation_opened', {});
     setPainting(null);
     loadMine();
     garageJob.attach();
@@ -98,6 +113,14 @@ export default function GaragePanel({ engine }) {
     const t = setTimeout(() => garageJob.refreshPreview(), ms);
     return () => clearTimeout(t);
   }, [open, phase, previewExpiresAt]);
+
+  // 설정을 받아 보니 새 화면이 꺼져 있으면(또는 못 받으면) 예전처럼 그리기 탭으로
+  useEffect(() => {
+    if (open && tab === 'home' && flowOn(opts) === false) setTab('draw');
+  }, [open, tab, opts]);
+  useEffect(() => {
+    if (open && tab === 'home' && resume.current && RESUME_PHASES.has(phase)) { resume.current = false; setTab('draw'); }
+  }, [open, tab, phase]);
 
   // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
   // (아래 early return 보다 위에 있어야 열고 닫을 때 훅 개수가 바뀌지 않는다)
@@ -122,6 +145,17 @@ export default function GaragePanel({ engine }) {
   const close = () => { garageJob.detach(); engine?.closeGarage(); };
 
   const reset = () => { setHint(''); garageJob.dismiss(); };
+
+  // 사용자가 탭을 직접 고르면 작업 이어 보기로 끌고 가지 않는다
+  const choose = (t) => { resume.current = false; setTab(t); };
+  // 진입 화면에서 방식 고르기: AI 는 옆모습 그림이 있어야 AI 단추가 보여서 옆모습으로 맞춘다
+  function pickMode(m) {
+    gaEvent('vehicle_creation_mode_selected', { mode: m });
+    if (m === MODE.AI) setView('side');
+    if (m === MODE.CUSTOMIZE) loadMine();
+    choose(MODE_TAB[m]);
+  }
+  const aiOff = flow && opts.status === 'ready' && !opts.ai.available;
 
   async function make(anyway = false) {
     if (!upload && (!board || board.isEmpty())) { setHint('먼저 자동차를 그려 주세요.'); return; }
@@ -215,21 +249,24 @@ export default function GaragePanel({ engine }) {
 
   return (
     <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기">
-      <div className={`panel garage${drawFit ? ' draw-fit' : ''}`}>
+      <div className={`panel garage${drawFit ? ' draw-fit' : ''}${flow ? ' vce-on' : ''}`}>
         <div className="shop-head">
           <h2>🚗 내 차 만들기</h2>
           <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
           <button type="button" className="btn shop-x" onClick={close}>닫기</button>
         </div>
 
-        <div className="garage-tabs">
-          {!garage.phone && <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} onClick={() => setTab('draw')}>그리기</button>}
-          <button type="button" className={`btn${tab === 'mine' ? ' green' : ''}`} onClick={() => { setTab('mine'); loadMine(); }}>
+        <div className={`garage-tabs${flow ? ' vce-tabs' : ''}`}>
+          {flow && <button type="button" className={`btn${tab === 'home' ? ' green' : ''}`} aria-current={tab === 'home' ? 'page' : undefined} onClick={() => { choose('home'); loadMine(); }}>만드는 방식</button>}
+          {!garage.phone && <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} aria-current={flow && tab === 'draw' ? 'page' : undefined} onClick={() => choose('draw')}>그리기</button>}
+          <button type="button" className={`btn${tab === 'mine' ? ' green' : ''}`} aria-current={flow && tab === 'mine' ? 'page' : undefined} onClick={() => { choose('mine'); loadMine(); }}>
             내 차 {mine ? `(${mine.length})` : ''}
           </button>
-          <button type="button" className={`btn${tab === 'custom' ? ' green' : ''}`} onClick={() => setTab('custom')}>꾸미기</button>
-          <button type="button" className={`btn${tab === 'shop' ? ' green' : ''}`} onClick={() => setTab('shop')}>성능 상점</button>
+          <button type="button" className={`btn${tab === 'custom' ? ' green' : ''}`} aria-current={flow && tab === 'custom' ? 'page' : undefined} onClick={() => choose('custom')}>꾸미기</button>
+          <button type="button" className={`btn${tab === 'shop' ? ' green' : ''}`} aria-current={flow && tab === 'shop' ? 'page' : undefined} onClick={() => choose('shop')}>성능 상점</button>
         </div>
+
+        {tab === 'home' && <VehicleCreationEntry options={opts} coins={coins} vehicles={mine} onPick={pickMode} />}
 
         {tab === 'shop' && <VehicleModelShop engine={engine} coins={coins} />}
 
@@ -301,9 +338,10 @@ export default function GaragePanel({ engine }) {
                 <div className="garage-actions">
                   <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label="그림 파일 고르기" />
                   <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 그림 올리기</button>
-                  {view === 'side' && <button type="button" className="btn" onClick={() => make()}>AI로 정교하게 만들기</button>}
+                  {view === 'side' && <button type="button" className="btn" disabled={aiOff} onClick={() => make()}>AI로 정교하게 만들기</button>}
                   <button type="button" className="btn green big" onClick={buildDrawn}>3D 탈것 만들기</button>
                 </div>
+                {view === 'side' && aiOff && <p className="garage-note" role="status">지금은 AI 제작 서버가 쉬고 있어요. 3D 탈것 만들기와 꾸미기는 할 수 있어요.</p>}
                 {note && <p className="garage-note">{note}</p>}
               </div>
             )}
