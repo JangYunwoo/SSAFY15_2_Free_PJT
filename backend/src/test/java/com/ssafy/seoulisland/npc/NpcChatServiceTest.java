@@ -54,10 +54,17 @@ class NpcChatServiceTest {
         final List<Map<String, Object>> told = new ArrayList<>();
         final List<UUID> toldTo = new ArrayList<>();
         boolean online = true;
+        final List<String> asks = new ArrayList<>();
 
         @Override
         public void announce(Map<String, Object> msg) {
             (msg.containsKey("hold") ? holds : announced).add(msg);
+        }
+
+        @Override
+        public boolean ask(UUID playerId, String npcCode, String text, java.util.Collection<UUID> audience) {
+            asks.add(npcCode + ":" + text + (audience == null ? "" : ":" + audience.size()));
+            return true;
         }
 
         @Override
@@ -196,6 +203,15 @@ class NpcChatServiceTest {
         assertThat(llm.calls).hasSize(1);
         assertThat(stage.told).isEmpty();
         assertThat(stage.announced).singleElement().satisfies(m -> assertThat(m).doesNotContainKeys("act", "place", "seq"));
+    }
+
+    @Test
+    @DisplayName("플레이어가 한 말도 섬에 알린다 (realtime-sync S5): 대답보다 먼저, 동행 중이 아니면 섬 모두")
+    void playerLineGoesPublic() {
+        FakeStage stage = new FakeStage();
+        service(new FakeLlm(m -> reply("happy", "none", "", "응, 안녕.")), true, 20, stage).chat(ME, "rangi", say("안녕 랑이"));
+        assertThat(stage.asks).containsExactly("rangi:안녕 랑이");
+        assertThat(stage.announced).singleElement().satisfies(m -> assertThat(m).containsEntry("say", "응, 안녕.").doesNotContainKey("ask"));
     }
 
     /** 자리 수를 정해 주는 가짜 모델 */

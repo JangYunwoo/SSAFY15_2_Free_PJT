@@ -47,8 +47,8 @@ test('local: a part that was already hidden stays hidden after getting off (orig
 });
 
 // ---------- 다른 주민 ----------
-function setup() {
-  const world = { scene: new THREE.Scene(), groundY: () => 0 };
+function setup({ interactables = [] } = {}) {
+  const world = { scene: new THREE.Scene(), groundY: () => 0, interactables };
   const others = new Others(world, null, { where: () => '' });
   others.welcome({ you: 'me', players: [] }, '나');
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
@@ -130,6 +130,16 @@ test('remote: in a building with floors (farm tower), only residents on the same
   assert.equal(r().av.root.visible, true, 'same floor');
   step(pose(null, 'walk', 'shop:farmtower:3'), floor2);
   assert.equal(r().av.root.visible, false, 'another floor');
+});
+
+test('remote: a resident on a bench sits at the same height as on their own screen, not the coarse y from the server', () => {
+  const bench = { kind: 'bench', x: 1.4, z: 1.4, seatH: 0.36, seats: [[1, 1], [1.84, 1]] };
+  const { step, pose, r } = setup({ interactables: [bench] });
+  for (let i = 0; i < 60; i++) step({ ...pose(null, 'bench'), y: -0.25 }); // 서버 state 는 y 를 0.25 단위로 보냄
+  const av = r().av, own = bench.seatH + 0.03 - av.hipHeight(); // engine 벤치 앉기와 같은 식 (hipHeight 는 배율 포함)
+  assert.ok(Math.abs(av.root.position.y - own) < 0.01, `y ${av.root.position.y.toFixed(3)} vs owner ${own.toFixed(3)}`);
+  step(pose(null, 'idle'));
+  assert.equal(av.root.position.y, 0, 'stood up: back to the received y');
 });
 
 test('remote: disconnecting removes the avatar from the scene (no hidden leftovers)', () => {
