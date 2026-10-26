@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { mailApi } from '../api/mailApi.js';
 
 // ✉️ 폰 메일함 (회원만, 서버 /api/v1/me/mail)
 //  서버가 넣어 둔 알림을 보여 줌. 새 메일은 섬 WebSocket { t:mail } → ui.socialEvent 로 와서 다시 불러옴
-//  누르면 읽음 처리 + 관련 화면으로 (친구 · 벨 내역)
+//  누르면 읽음 처리 + 화면 가운데 읽기 창 (전체 내용) → 관련 화면 버튼 (친구 · 벨 내역)
 
 const KINDS = {
   FRIEND_REQUEST: { icon: '👥', tone: 'sky' },
@@ -20,6 +21,13 @@ const KINDS = {
   TICKET_REPLY: { icon: '🐞', tone: 'coral' },
 };
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
+// 읽기 창 아래 '바로 가기' 버튼 (없으면 닫기만)
+const GO = {
+  FRIEND_REQUEST: { label: '👥 친구 신청 보기', run: (e) => e.phoneApp('friends') },
+  FRIEND_ACCEPTED: { label: '💬 메시지 보내기', run: (e, m) => e.openDm({ playerId: m.data.playerId, nickname: m.data.nickname }) },
+  TICKET_REPLY: { label: '🐞 답변 보기', run: (e) => e.phoneApp('feedback') },
+  ...Object.fromEntries(COINS.map((k) => [k, { label: '👜 벨 내역 보기', run: (e) => e.fromPhone(() => e.openBag('coins')) }])),
+};
 const why = (e) => (e?.status === 401 ? '로그인하면 볼 수 있어요' : e?.message || '불러오지 못했어요');
 const ago = (at) => {
   const s = Math.max(0, (Date.now() - new Date(at).getTime()) / 1000);
@@ -49,6 +57,7 @@ function Mailbox({ engine }) {
   const event = useUi((s) => (s.socialEvent?.type === 'mail' ? s.socialEvent.seq : 0));
   const [state, setState] = useState({ loading: true });
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -64,13 +73,10 @@ function Mailbox({ engine }) {
     try { await mailApi.read(m.id); } catch { /* 다음에 열 때 서버 값으로 */ }
     engine.refreshSocial();
   };
-  const open = async (m) => {
+  const open = (m) => {
     sfx.click();
-    await markRead(m);
-    if (m.kind === 'FRIEND_REQUEST') engine.phoneApp('friends');
-    else if (m.kind === 'FRIEND_ACCEPTED' && m.data?.playerId) engine.openDm({ playerId: m.data.playerId, nickname: m.data.nickname });
-    else if (m.kind === 'TICKET_REPLY') engine.phoneApp('feedback');
-    else if (COINS.includes(m.kind)) engine.fromPhone(() => engine.openBag('coins'));
+    setReading(m);
+    markRead(m);
   };
   const readAll = async () => {
     if (busy) return;
@@ -109,6 +115,38 @@ function Mailbox({ engine }) {
         );
       })}
       {state.more && <button type="button" className="btn mail-more" disabled={busy} onClick={more}>이전 메일</button>}
+      {reading && <MailReader engine={engine} mail={reading} onClose={() => setReading(null)} />}
     </div>
+  );
+}
+
+// 화면 가운데 읽기 창 — 폰 안 작은 칸 대신 큰 글씨로 전체 내용 (HUD 밖 body 에 띄움)
+function MailReader({ engine, mail, onClose }) {
+  const ref = useRef(null);
+  const closeRef = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    closeRef.current?.focus();
+    return () => dialog.close();
+  }, []);
+  const k = KINDS[mail.kind] || { icon: '✉️', tone: 'pink' };
+  const go = mail.kind === 'FRIEND_ACCEPTED' && !mail.data?.playerId ? null : GO[mail.kind];
+  const close = () => { sfx.click(); onClose(); };
+  const jump = () => { sfx.click(); onClose(); go.run(engine, mail); };
+  return createPortal(
+    <dialog ref={ref} className={`panel exit-confirm mail-reader tone-${k.tone}`} aria-labelledby="mail-reader-title"
+      onCancel={(e) => { e.preventDefault(); close(); }}
+      onKeyDown={(e) => e.stopPropagation() /* Esc 가 폰까지 닫지 않게 · 읽는 동안 캐릭터 안 움직이게 */}>
+      <span className="mail-reader-icon" aria-hidden="true">{k.icon}</span>
+      <h2 id="mail-reader-title">{mail.title}</h2>
+      <time dateTime={mail.at}>{new Date(mail.at).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} · {ago(mail.at)}</time>
+      <p className="mail-reader-body">{mail.body}</p>
+      <div className="exit-confirm-actions">
+        <button ref={closeRef} type="button" className="btn" onClick={close}>닫기 <kbd>Esc</kbd></button>
+        {go && <button type="button" className="btn green" onClick={jump}>{go.label}</button>}
+      </div>
+    </dialog>,
+    document.body,
   );
 }
