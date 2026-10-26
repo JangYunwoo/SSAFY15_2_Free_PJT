@@ -27,6 +27,7 @@ import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
 import type { NpcLookLite } from '../world/npcFigure';
 import { seatDriver } from './seat';
+import { AiDecor } from './AiDecor';
 import RANK_RULES from '../../../../shared/racing-rank.json';
 
 /** 화면 속 AI 실력 기준 (클래스마다). */
@@ -170,6 +171,8 @@ export class RacingSession {
   readonly loop: GameLoop;
   readonly tier: Tier;
   readonly assist: TierAssist;
+  /** AI 차 이름표 · 운전자 LOD (6단계). */
+  readonly aiDecor = new AiDecor();
   /** 이 판 보조 프로필 (테스트 · 스모크도 읽음). */
   readonly profile: AssistProfile;
   /** 잔디 · 모래에서 느리게 있은 시간 (카트 트랙 복귀 보조). */
@@ -285,13 +288,16 @@ export class RacingSession {
           continue;
         }
         const g = grid?.[slot];
-        const def = g ? customCar(findCar(g.carId), g.stats ?? null, g.livery ?? null) : rivals[k++];
+        const rival = g ? null : rivals[k++];
+        // AI 리버리: 클래스 차 색에 무늬 · 색 묶음을 돌려 같은 모델도 서로 다르게 (내 차 색과 가까운 색은 건너뜀). F1 은 팀 리버리 그대로
+        const def = g ? customCar(findCar(g.carId), g.stats ?? null, g.livery ?? null)
+          : rival!.spec.body === 'f1' ? rival! : customCar(rival!, null, aiLivery(k, colorOf(car)));
         // AI 칸이면 다음 주민 (멀티 칸은 이름 · 차가 방에서 옴)
         const npcSlot = !g || (g.driver === 'ai' && !opts.net) ? npcN++ : -1;
         const npc = npcSlot >= 0 ? opts.aiDrivers?.[npcSlot] ?? null : null;
         const seat = npcSlot >= 0 ? opts.aiAvatars?.[npcSlot] ?? null : null;
         const visual = def.createVisual(undefined, def.id === car.id ? 1 : 0, !!seat);
-        if (seat) seatDriver(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, seat);
+        if (seat) { seatDriver(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, seat); fitUnderRoof(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3; roofY?: number }, seat); }
         const v = new Vehicle(physics, def.physics, visual, track.gridPose(slot), def.gearbox);
         this.scene.add(v.object3D);
         this.vehicles.push(v);
@@ -307,6 +313,8 @@ export class RacingSession {
         });
         const name = g ? g.name : npc?.name ?? (def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model);
         racers.push(racer(name, v, ai, false, colorOf(def)));
+        // 이름표 (번호 · 이름 · 차 색): 내 차와 구분
+        this.aiDecor.add(v.object3D, { name, number: slot + 1, color: colorOf(def), height: Math.max(def.spec.dims[2], def.spec.body === 'kart' && seat ? 1.15 : 0), avatar: seat });
       }
       this.race = new RaceManager(track, racers, Math.max(1, Math.round(opts.laps ?? 3)));
       opts.net?.attach({ race: this.race, physics, racers, snap: (slot, p, q) => this.snapTo(slot, p, q) });
@@ -411,10 +419,13 @@ export class RacingSession {
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
     if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
     // AI 카트: 그 주민이 운전석에 (닫힌 GT · F1 조종석은 헬멧 운전자 그대로, 이름만 주민)
-    if (opts.aiDrivers?.length && car.spec.body === 'kart' && !opts.net) {
+    // AI 운전석에 섬 주민: 카트(열린 자리) · GT(유리 너머 운전석, 지붕 안에 들게 작게). F1 은 좁은 조종석이라 헬멧 운전자 그대로
+    const seated = car.spec.body === 'kart' || !!car.spec.glb;
+    if (opts.aiDrivers?.length && seated && !opts.net) {
       // AI 자리 수: 혼자 = ai, 같이 달리기(grid) = grid 의 AI 칸 (멀티는 차마다 화면이 달라 앉히지 않음)
       const n = opts.grid ? opts.grid.filter((g) => g.driver === 'ai').length : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
-      opts = { ...opts, aiAvatars: await Promise.all(opts.aiDrivers.slice(0, n).map((d) => (d.look ? seatedAvatar(d.look, 1.15) : Promise.resolve(null)))) };
+      const height = car.spec.body === 'kart' ? 1.15 : 0.95;
+      opts = { ...opts, aiAvatars: await Promise.all(opts.aiDrivers.slice(0, n).map((d) => (d.look ? seatedAvatar(d.look, height) : Promise.resolve(null)))) };
     }
     const [layout, physics] = await Promise.all([
       entry.load(),
@@ -521,6 +532,7 @@ export class RacingSession {
     this.audio.dispose();
     this.input.dispose();
     this.arcade?.dispose();
+    this.aiDecor.dispose();
     for (const v of this.vehicles) v.dispose();
     this.track.dispose();
     for (const line of this.lines.values()) line.dispose();
@@ -704,6 +716,7 @@ export class RacingSession {
     const cam = this.followCamera.camera.position;
     const detail = QUALITY.carDetail * QUALITY.carDetail;
     for (const v of this.vehicles) v.visual.setDetail?.(v.object3D.position.distanceToSquared(cam) < detail);
+    this.aiDecor.update(cam);
     this.followCamera.update(this.player.object3D, this.player.physics.forwardSpeed / this.player.config.maxSpeed, frameDt);
     this.environment.update(this.player.object3D.position);
     this.track.update(performance.now() / 1000, cam);
@@ -802,6 +815,35 @@ export class RacingSession {
 
 function racer(name: string, vehicle: Vehicle, ai: AIDriver | null, isPlayer: boolean, color: number): Racer {
   return { name, vehicle, ai, isPlayer, progress: 0, lastIndex: 0, finished: false, finishTime: 0, color };
+}
+
+/** AI 리버리 묶음 (색 · 포인트 · 무늬): 6단계 리버리 다양화, 8가지. */
+const AI_LIVERIES: { color: number; accent: number; pattern?: { kind: 'stripes' | 'diagonal' | 'dots' | 'checker' | 'zigzag'; color: number; scale: number } }[] = [
+  { color: 0x2766d6, accent: 0xf2f2f2, pattern: { kind: 'stripes', color: 0xf2f2f2, scale: 1 } },
+  { color: 0xf2c014, accent: 0x1c1c1c },
+  { color: 0x1f9d55, accent: 0xf2f2f2, pattern: { kind: 'diagonal', color: 0x0f5a31, scale: 1.2 } },
+  { color: 0xeeeeee, accent: 0xd8312b, pattern: { kind: 'checker', color: 0x1c1c1c, scale: 0.8 } },
+  { color: 0xf28c28, accent: 0x1c1c1c },
+  { color: 0x7b4fd6, accent: 0xf2f2f2, pattern: { kind: 'zigzag', color: 0xf27ba8, scale: 1 } },
+  { color: 0x1f2226, accent: 0xf2c014, pattern: { kind: 'stripes', color: 0xf2c014, scale: 1.4 } },
+  { color: 0x5ec8e8, accent: 0x1c1c1c, pattern: { kind: 'dots', color: 0xffffff, scale: 1 } },
+];
+
+/** k 번째 AI 리버리 (내 차 색과 가까운 것은 건너뜀). */
+function aiLivery(k: number, mine: number): (typeof AI_LIVERIES)[number] {
+  const near = (a: number, b: number) => Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255)) < 120;
+  const list = AI_LIVERIES.filter((l) => !near(l.color, mine));
+  return list[(k - 1 + list.length * 4) % list.length];
+}
+
+/** 앉힌 운전자 머리가 지붕(roofY)을 뚫으면 자리 높이 기준으로 줄임 (GT 닫힌 차체). */
+function fitUnderRoof(visual: { root: THREE.Object3D; seatPoint?: THREE.Vector3; roofY?: number }, seat: THREE.Object3D): void {
+  if (visual.roofY === undefined || !visual.seatPoint) return;
+  visual.root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(visual.root.matrixWorld).invert();
+  const box = new THREE.Box3().setFromObject(seat).applyMatrix4(inv);
+  const room = visual.roofY - 0.08 - visual.seatPoint.y, top = box.max.y - visual.seatPoint.y;
+  if (top > room && top > 0) seat.scale.multiplyScalar(room / top);
 }
 
 function colorOf(def: CarDefinition): number {
