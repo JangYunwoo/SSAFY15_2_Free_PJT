@@ -5,18 +5,25 @@
 //    지연이 바뀔 때는 1초에 DELAY_RATE 만큼만 (가까워지면 살짝 빨리 감기 · 멀어지면 살짝 느리게 → 튀지 않음)
 //  - roster(5초마다)에 있는 주민은 "멂": 위치 갱신이 끊긴 사람 → 사람은 숨기고 대강 자리에 세워 둠 (퇴장 아님)
 // ============================================================
-export const DELAY = 150;        // ms: 이만큼 지난 위치를 보여 줌
-export const SLOW_DELAY = 600;   // ms: 중간 거리(0.5초 간격) 주민
+// 지연은 보내는 간격 + 여유. 여유가 모자라면 다음 점이 조금만 늦게 와도(실제 네트워크 흔들림 · 서버 tick 한 번 건너뜀)
+// 점이 바닥나 그 자리에 멈췄다가 다시 가서 "버벅"인다. 150ms(여유 50ms)일 때 운영에서 그렇게 보였다
+export const DELAY = 250;        // ms: 이만큼 지난 위치를 보여 줌 (0.1초 간격 + 여유 0.15초)
+export const SLOW_DELAY = 750;   // ms: 중간 거리(0.5초 간격) 주민 (+ 여유 0.25초)
 const DELAY_RATE = 0.4;          // 보간 지연 변화: 실제 1초에 0.4초까지
 const SNAP = 12;                 // m: 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김 (0.5초 간격이면 5배)
 const CAR_SNAP = 12;             // m: 차도 같음
 
+/** 방향 a → b 를 짧은 쪽으로 k 만큼 */
+export function lerpAngle(a, b, k) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * k;
+}
+
 /** 차 자리 보간 { x, z, h, d } (방향은 짧은 쪽으로 돈다) */
 export function lerpCar(a, b, k, snap = CAR_SNAP) {
   if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > snap) return b ?? null;
-  let dh = (b.h - a.h) % (Math.PI * 2);
-  if (dh > Math.PI) dh -= Math.PI * 2; else if (dh < -Math.PI) dh += Math.PI * 2;
-  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: a.h + dh * k, d: b.d };
+  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: lerpAngle(a.h, b.h, k), d: b.d };
 }
 
 /** 서버 state 의 한 주민 p 를 r.buf 에 (now = performance.now()) */
@@ -63,7 +70,7 @@ export function samplePose(r, now, dt = 0) {
     if (b[i].t >= rt) {
       const a = b[i - 1], c = b[i], k = (rt - a.t) / Math.max(1, c.t - a.t);
       if (i > 2) b.splice(0, i - 2);
-      return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, z: a.z + (c.z - a.z) * k, yaw: c.yaw, c: lerpCar(a.c, c.c, k, r.slow ? CAR_SNAP * 5 : CAR_SNAP) };
+      return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, z: a.z + (c.z - a.z) * k, yaw: lerpAngle(a.yaw, c.yaw, k), c: lerpCar(a.c, c.c, k, r.slow ? CAR_SNAP * 5 : CAR_SNAP) };
     }
   }
   return b[b.length - 1];

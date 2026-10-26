@@ -51,3 +51,23 @@ test('가까운(10Hz) 주민은 0.15초 늦게, 중간 → 가까움이 되면 �
   for (let k = 0; k < 120; k++) samplePose(r, 1116 + k * 16, 0.016);
   assert.equal(r.delay, DELAY);
 });
+
+test('가까운 주민: tick 하나를 건너뛰고 늦게 와도 멈추지 않고 계속 걸어간다 (버벅임)', () => {
+  const r = resident();
+  // 0.1초 간격으로 1m 씩 걷는데, 4번째 점은 오지 않고(서버 tick 건너뜀) 5번째 점은 60ms 늦게 옴
+  const arrive = [1000, 1100, 1200, 1300, null, 1560, 1600, 1700, 1800];
+  const frames = [];
+  for (let now = 1000; now <= 1900; now += 16) {
+    arrive.forEach((t, k) => { if (t != null && t > now - 16 && t <= now) pushPose(r, { x: k, y: 0, z: 0, yaw: 0, a: 'walk', pl: 'world' }, t); });
+    if (now >= 1000 + DELAY) frames.push(samplePose(r, now, 0.016).x);
+  }
+  for (let i = 1; i < frames.length; i++) assert.ok(frames[i] > frames[i - 1], `${i} 번째 프레임에서 멈춤 (${frames[i - 1]} → ${frames[i]})`);
+});
+
+test('다른 주민의 방향은 짧은 쪽으로 부드럽게 돈다', () => {
+  const r = resident();
+  pushPose(r, { x: 0, y: 0, z: 0, yaw: 3.0, a: 'walk', pl: 'world' }, 1000);
+  pushPose(r, { x: 0.1, y: 0, z: 0, yaw: -3.0, a: 'walk', pl: 'world' }, 1100);
+  const yaw = samplePose(r, 1050 + DELAY, 0).yaw;
+  assert.ok(Math.abs(Math.abs(yaw) - Math.PI) < 0.01, `반대쪽으로 크게 돌지 않고 π 근처 (${yaw})`);
+});
