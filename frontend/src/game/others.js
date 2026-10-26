@@ -34,6 +34,7 @@ const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
 export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
 const SEEN_ON_ISLAND = new Set(['world', 'tour', 'boat']);
+const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
 const FISH_CAST = 10; // 다른 주민의 찌: 바라보는 쪽 물 위 이만큼 앞 (던진 힘은 안 보내므로 대강)
 
 const v3 = new THREE.Vector3();
@@ -196,7 +197,10 @@ export class Others {
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
-        r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit'); // 벤치 · 차 좌석에 앉은 주민 (자리 높이는 보내 온 y 그대로)
+        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit'); // 벤치 · 차 좌석에 앉은 주민
+        // 벤치: 받은 y 는 0.25칸 단위로 뭉개져 와서(서버 state) 판보다 낮게 · 높게 앉음 → 그 자리 판 높이로 주인 화면과 같은 계산 (engine 벤치 앉기)
+        const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
+        if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
       }
       this.fishFor(r, root.visible && r.anim === 'fish', s, t);
       this.boatFor(r, root.visible && r.place === 'boat', s);
@@ -211,6 +215,17 @@ export class Others {
     for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !room, now, me);
     this.listT -= dt;
     if (this.listT <= 0) { this.listT = 0.5; this.publish(false, me); }
+  }
+
+  // (x, z) 에 있는 벤치 자리 { x, z, seatH } (BENCH_SEAT_R 안 · 없으면 null). 벤치 목록은 섬 소품(world.interactables)이 다 놓인 뒤 처음 쓸 때 모음
+  benchSeatAt(x, z) {
+    if (!this.benches?.length) this.benches = (this.world.interactables || []).filter((it) => it.kind === 'bench');
+    let best = null, bd = BENCH_SEAT_R;
+    for (const b of this.benches) {
+      if (Math.abs(b.x - x) > 2 || Math.abs(b.z - z) > 2) continue;
+      for (const [sx, sz] of b.seats) { const d = Math.hypot(sx - x, sz - z); if (d < bd) { bd = d; best = { x: sx, z: sz, seatH: b.seatH }; } }
+    }
+    return best;
   }
 
   boatFor(r, on, s) {
