@@ -118,6 +118,14 @@ class RacingLeagueApiTest {
         assertThat(other.status()).isEqualTo(409);
         assertThat(other.body().path("code").asString()).isEqualTo("IDEMPOTENCY_CONFLICT");
         assertThat(db.sql("SELECT count(*) FROM racing_results WHERE player_id=?").param(w.id()).query(Long.class).single()).isEqualTo(1);
+        // 경험치: 순위는 서버 AI 기록과 내 완주 시간으로 (보낸 2위가 아님), 점수 = 11 - 순위, 재전송은 같은 응답 (두 번 주지 않음)
+        int place = first.body().path("finishRank").asInt();
+        assertThat(place).isBetween(1, 6);
+        int pts = 11 - place;
+        assertThat(first.body().path("xp").path("points").asInt()).isEqualTo(pts);
+        assertThat(again.body().path("xp").path("points").asInt()).isEqualTo(pts);
+        assertThat(db.sql("SELECT xp FROM racing_xp WHERE player_id=?").param(w.id()).query(Integer.class).single()).isEqualTo(pts);
+        assertThat(send("GET", "/api/v1/racing/profile", null, w, null).body().path("xp").path("xp").asInt()).isEqualTo(pts);
     }
 
     @Test

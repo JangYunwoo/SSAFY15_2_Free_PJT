@@ -250,6 +250,32 @@ class RacingRankApiTest {
                 "stats", BALANCED, "assistProfile", "GT4_BALANCED"), w, null);
         assertThat(ok.status()).as(ok.body().toString()).isEqualTo(200);
         assertThat(ok.body().path("tier").asString()).isEqualTo("gold");
+        // 랭크전 F1 = 자동 보정 없음: 연습 보조(F1_PRACTICE_MID)로는 출발 못 함, F1_RAW 는 됨 (데모: 다른 클래스 차)
+        Res practice = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "f1-haas", "carKey", "default",
+                "stats", BALANCED, "assistProfile", "F1_PRACTICE_MID"), w, null);
+        assertThat(practice.status()).isEqualTo(400);
+        assertThat(practice.body().toString()).contains("assistProfile");
+        Res raw = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "f1-haas", "carKey", "default",
+                "stats", BALANCED, "assistProfile", "F1_RAW"), w, null);
+        assertThat(raw.status()).as(raw.body().toString()).isEqualTo(200);
+    }
+
+    @Test
+    void rankedMapAndLapsCanBeChosenFromValidatedMaps() throws Exception {
+        Who w = join();
+        setProfile(w, "gold", 500, null, 0, 0);
+        Res r = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", UUID.randomUUID(), "carId", "gt4-strada-red", "carKey", "default",
+                "stats", BALANCED, "mapId", "seoul-namsan", "laps", 5), w, null);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        assertThat(r.body().path("mapId").asString()).isEqualTo("seoul-namsan");
+        assertThat(r.body().path("laps").asInt()).isEqualTo(5);
+        // 검증되지 않은 맵 · 다른 클래스 맵 · 이상한 랩 → 서버가 고른 검증 맵 · 3랩
+        Res bad = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", UUID.randomUUID(), "carId", "gt4-strada-red", "carKey", "default",
+                "stats", BALANCED, "mapId", "monza", "laps", 99), w, null);
+        assertThat(bad.status()).isEqualTo(200);
+        assertThat(bad.body().path("mapId").asString()).isNotEqualTo("monza");
+        assertThat(RacingLeagueData.resolve("gold", bad.body().path("mapId").asString(), LocalDate.now(RacingLeagueService.KST))).isNotNull(); // 서버 고르기 = 실제 맵 · 시드 풀
+        assertThat(bad.body().path("laps").asInt()).isEqualTo(3);
     }
 
     @Test

@@ -107,3 +107,28 @@ test('플래그: 기본 공통 흐름 · 빌드 VITE_RACING_UNIFIED_FLOW=0 · lo
   assert.equal(F.racingFlow({}, '?racingFlow=legacy', 'unified'), 'legacy', '주소가 먼저');
   assert.equal(F.racingFlow({}, '?racingFlow=weird', null), 'unified');
 });
+
+test('보조 프로필 (5단계): 카트 강한 보정 · GT4 중간 · GT3 제한 · F1_RAW 자동 보정 · 자동 복귀 없음', () => {
+  const p = (id) => F.ASSIST_PROFILES.find((x) => x.id === id);
+  const raw = p('F1_RAW');
+  assert.equal(raw.outOfBounds, 0, 'F1 자동 트랙 복귀 없음 (R 로 직접)');
+  assert.equal(raw.offTrackSlow, 0);
+  assert.equal(raw.handHold, false, 'F1 손 조작 자동 감속 없음');
+  assert.ok(p('KART_ASSISTED').offTrackSlow > 0 && p('KART_ASSISTED').outOfBounds > 0, '카트 트랙 복귀 보조');
+  assert.ok(p('KART_ASSISTED').outOfBounds <= p('GT4_BALANCED').outOfBounds, '카트가 가장 빨리 복귀');
+  for (const id of ['GT4_BALANCED', 'GT3_LIMITED']) assert.ok(p(id).outOfBounds > 0 && p(id).offTrackSlow === 0, id);
+  // 코너 · 스핀 · 견인력 보조 세기: 카트 > GT4 > GT3 > F1(0)
+  const a = (t) => F.TIERS.find((x) => x.id === t).assist;
+  for (const k of ['corner', 'stability', 'traction']) assert.ok(a('silver')[k] > a('gold')[k] && a('gold')[k] > a('platinum')[k] && a('platinum')[k] > a('diamond')[k], k);
+  assert.deepEqual(a('diamond'), { corner: 0, stability: 0, traction: 0, abs: false });
+  // 랭크 · 방 = 클래스 기본 보조만 (assistProfileFor 기본값)
+  for (const t of F.TIERS) assert.equal(F.assistProfileFor(t.id), t.assistProfile);
+});
+
+test('AI 실력은 클래스마다 차례로 (카트 쉽게 → F1 잘하게): 화면 AI pace · 서버 tierPace 같은 방향', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rank = JSON.parse(readFileSync(join(root, '../shared/racing-rank.json'), 'utf8'));
+  const c = rank.ai.clientPace, t = rank.ai.tierPace;
+  assert.ok(c.silver < c.gold && c.gold < c.platinum && c.platinum < c.diamond, '화면 AI 빠르기 증가');
+  assert.ok(t.silver > t.gold && t.gold > t.platinum && t.platinum > t.diamond, '서버 AI 기록 배수 감소 (= 빨라짐)');
+});

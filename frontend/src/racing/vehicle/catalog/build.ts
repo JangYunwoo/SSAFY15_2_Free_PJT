@@ -156,7 +156,7 @@ function buildBase(spec: CarSpec): VehicleConfig {
   const aero = formula ? STRAIGHT_MODE : { drag: 1, downforce: 1 };
   // Rolling resistance grows with the tyre load, downforce included: P·η = c·v³ + Crr·(m·g + D·v²)·v.
   let drag = Math.max((atTop / vDrag - crr * mass * G) / (vDrag * vDrag) - crr * t.downforce * aero.downforce, 0.15) / aero.drag;
-  if (tr) {
+  if (tr && formula) {
     // F1 teams: drag from the shared baseline (neutral aero) x aero efficiency x wing level
     // (more wing, more drag); the top speed then follows from power, drag and rolling resistance.
     // The baseline is taken at its top speed as above (straight mode, MGU-K mostly faded out).

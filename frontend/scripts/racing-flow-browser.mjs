@@ -8,9 +8,10 @@
 //   2. 회원 A 공통 흐름 랭크전: 서버 티켓(assistProfile 포함) → 레이스 → Esc 기권 → RP 결과
 //   3. A 멀티 친선방 만들기(골드 · 남산) · B 방 목록에서 참가 → 대기실 2명. 혼자 · 멀티 클래스 · 차 목록이 같은지
 //   4. 플래그 끔(localStorage legacy): 예전 화면으로 연습 출발 · 예전 방 만들기
+//   (QA_PG_CONTAINER=<빈 QA DB 컨테이너> 이면 B 에게 그린 디자인 하나를 넣고, A 화면의 B 차가 그 색인지 = 원격 외형)
 //  줄마다 JSON. 콘솔 에러 · 실패가 있으면 종료 코드 1.
 // ============================================================
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -273,7 +274,19 @@ try {
   // B: 방 목록 → 참가 (방 클래스로 잠긴 차 → 디자인 → 맵 확인 → 참가)
   const b = await openPage('B');
   await boot(b, { member: true });
+  // 원격 외형: B 의 그린 디자인 (QA DB 에 바로, 서버가 소유를 검사) → B 가 그 디자인으로 참가
+  const QA_PG = process.env.QA_PG_CONTAINER;
+  const B_COLOR = 0x22aa66;
+  if (QA_PG) {
+    const bId = await b.eval(`fetch('/api/v1/me', { credentials: 'include' }).then((r) => r.json()).then((j) => j.player?.id ?? j.id)`);
+    const sql = `WITH op AS (INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (gen_random_uuid(), '${bId}', 'SEED', 'seed-' || gen_random_uuid(), repeat('0', 64), 'COMMITTED') RETURNING id)
+      INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) SELECT gen_random_uuid(), '${bId}', '스모크 차', 1, '{}', '{}', 'open-common', op.id FROM op RETURNING id;`;
+    const drawnId = execFileSync('docker', ['exec', QA_PG, 'psql', '-U', 'seoulisland', '-d', 'seoulisland', '-tA', '-c', sql]).toString().trim().split(/\s+/)[0];
+    b.drawnId = drawnId;
+    out({ step: 'b-design', drawnId });
+  }
   await enterCenter(b);
+  if (b.drawnId) await b.eval(`(() => { __game.racing.selection.drawn = { id: ${JSON.stringify(b.drawnId)}, name: '스모크 차', livery: { color: ${B_COLOR}, accent: 0xffffff, pattern: null }, shape: null }; })()`);
   await b.click('[data-act="go-multi"]'); await b.on('multi');
   await b.waitFor(`document.querySelector('[data-act="mtier:gold"]')`, 15000);
   await b.click('[data-act="mtier:gold"]');
@@ -285,6 +298,10 @@ try {
   await b.click('[data-act="mjoin-go"]');
   await b.on('lobby', 15000);
   await a.waitFor(`__game.racing.room.room.players.filter((p) => !p.ai).length === 2`, 15000);
+  if (QA_PG) {
+    const seen = await a.eval(`__game.racing.room.room.players.find((p) => p.id !== __game.racing.room.room.me)?.livery?.color ?? null`);
+    check(seen === B_COLOR, 'remote player design colour reaches the other client (room view)', { seen });
+  }
   await b.shot('11-lobby.png');
   check(true, 'B joined A room via list (lobby has 2 humans)');
   // 다 같이 출발: B 준비 → A 출발 → 둘 다 레이스 화면 (멀티 레이스 시작 · 원격 차)
@@ -296,6 +313,13 @@ try {
   const netA = await raceStats(a), netB = await raceStats(b);
   out({ step: 'net-race', a: netA, b: netB });
   check(netA.track === netB.track && netA.racers === netB.racers, 'net race: same track & grid on both');
+  if (QA_PG) {
+    // A 화면의 B 차 도장 색 = B 디자인 색
+    const painted = await a.eval(`(() => { const s = __game.racing.session; const me = s.player; let hit = false;
+      for (const v of s.vehicles) { if (v === me) continue; v.object3D.traverse((o) => { const m = o.material; for (const x of (Array.isArray(m) ? m : m ? [m] : [])) if (x.color && x.color.getHex() === ${B_COLOR}) hit = true; }); }
+      return hit; })()`);
+    check(painted, 'remote car painted in its owner design colour on the other client');
+  }
   await b.shot('12-net-race.png');
   await leaveCenter(a); await leaveCenter(b);
 
