@@ -1,3 +1,5 @@
+import { pickNpcs, racingNpcRoster } from '../../center/islandNpcs';
+import type { NpcLookLite } from '../../world/npcFigure';
 import { F1_BASE } from '../base';
 import * as THREE from 'three';
 import { watchRenderer } from '../ui/Diagnostics';
@@ -252,6 +254,8 @@ export class Game {
     private readonly realTerrain: RealTerrain | null = null,
     /** Multiplayer race (grid from the room, remote cars, host clock); null = single player. */
     private readonly net: NetRace | null = null,
+    /** 관중 · 피트 크루 = 서울섬 주민 외형 (create 가 받아 둠, 못 받으면 빈 배열 → 예전 모습). */
+    private readonly residents: NpcLookLite[] = [],
   ) {
     // --- renderer -----------------------------------------------------
     // With post-processing, SMAA in the chain replaces the canvas MSAA.
@@ -281,6 +285,7 @@ export class Game {
       scenery: layout.scenery,
       pitBoxColors: teamColors,
       realTerrain,
+      crowdLooks: this.residents.slice(0, 6),
     });
     this.teamBox = new Map(teams.map((c, i) => [c.id, i]));
     this.scene.add(this.track.root);
@@ -427,7 +432,7 @@ export class Game {
     }
     if (this.track.pit) {
       this.pitStops = new PitStops(this.track.pit, this.track, this.servicePit);
-      this.pitCrew = new PitCrew(this.track.pit, teamColors);
+      this.pitCrew = new PitCrew(this.track.pit, teamColors, this.residents.slice(6, 10));
       this.pitCrew.onRelease = (v, seconds) => {
         if (v === this.player) this.hud.toast(`피트스톱 ${seconds.toFixed(1)}초`);
       };
@@ -570,14 +575,16 @@ export class Game {
 
   static async create(container: HTMLElement, config: SimConfig, car: CarDefinition, layout: TrackLayout, net: NetRace | null = null): Promise<Game> {
     const base = F1_BASE;
-    const [physics, realTerrain] = await Promise.all([
+    const [physics, realTerrain, , residents] = await Promise.all([
       PhysicsWorld.create(1 / config.physicsHz),
       // Real heights for the landscape (imagery streams in after the start).
       loadRealTerrain(base, layout.id),
       // Real F1 bodies; primitives if the model fails.
       car.cls === 'formula' ? loadF1Model(base).catch((e) => console.warn('F1 model failed', e)) : null,
+      // 관중 6가지 · 피트 크루 4가지 = 서울섬 주민 (섬 코드는 쓸 때만 받음)
+      racingNpcRoster().then((list) => pickNpcs(list, 10, layout.id.length * 31).map((n) => n.look as NpcLookLite)).catch(() => [] as NpcLookLite[]),
     ]);
-    return new Game(container, config, physics, car, layout, realTerrain, net);
+    return new Game(container, config, physics, car, layout, realTerrain, net, residents);
   }
 
   /** Forest positions, minus the ground landmarks stand on (Monza's old bankings). */

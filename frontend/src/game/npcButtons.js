@@ -66,6 +66,9 @@ export function npcRequestChip(request) {
   return { action: 'request', label: '🙋 부탁 있어?' };
 }
 
+// 새 부탁을 받은 바로 뒤 [🙋 부탁 있어?] 자리 단추: 누르면 부탁을 받은 채로 대화창을 닫는다
+export const ACCEPT_CHIP = { action: 'accept', label: '👍 수락하기' };
+
 // 버튼 줄 아래 부탁 한 줄 (캐릭터 밖 안내): 받은 부탁 · 했으면 알리라고
 export function requestHint(request) {
   if (!request?.label || (request.state !== 'open' && request.state !== 'ready')) return '';

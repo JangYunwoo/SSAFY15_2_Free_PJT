@@ -87,6 +87,10 @@ export function gtModelReady(name: string | undefined): boolean {
 export class GltfGtVisual extends PrimitiveCarVisual {
   private readonly lods: { near: THREE.Object3D[]; far: THREE.Object3D[] } = { near: [], far: [] };
   private nearDetail = true;
+  /** 운전석 (차 좌표, 엉덩이 높이): 왼쪽 운전석 · 차 가운데보다 조금 뒤 (6단계: 섬 주민 AI 운전자가 앉음). */
+  readonly seatPoint: THREE.Vector3;
+  /** 지붕 높이 (차 좌표 y): 앉힌 운전자 머리가 뚫지 않게 (RacingSession 이 맞춤). */
+  readonly roofY: number;
 
   constructor(config: VehicleConfig, spec: CarSpec, readonly glb: string, color = spec.color, accent = spec.accent ?? 0x1c1c1c) {
     super(config, { width: 0.33, segments: 28, tyreColor: 0x121212, rimColor: 0x2a2d31, rimRatio: 0.7, spokes: 10 });
@@ -96,7 +100,8 @@ export class GltfGtVisual extends PrimitiveCarVisual {
       body: this.paint(color),
       secondary: this.paint(accent, 0.3, 0.35),
       trim: this.carbon(),
-      glass: this.glass(),
+      // 운전자가 보이게 조금 비치는 유리 (6단계)
+      glass: this.seeThroughGlass(),
       'light-head': this.material({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0.7, roughness: 0.1 }),
       'light-tail': this.material({ color: 0x400000, emissive: 0xff1a00, emissiveIntensity: 1.3, roughness: 0.2 }),
     };
@@ -117,6 +122,17 @@ export class GltfGtVisual extends PrimitiveCarVisual {
     }
     // optimize() 는 root 바로 아래 메시만 합치므로 차체(그룹 안)는 공유 지오메트리 그대로 남는다
     this.root.add(body);
+    // 운전석 · 지붕: 모델 높이 기준 (차 폭 W · 길이 L 은 스펙)
+    const box = new THREE.Box3();
+    for (const [, geo] of t.near) { geo.computeBoundingBox(); box.union(geo.boundingBox!); }
+    const [L, W] = spec.dims;
+    const floor = body.position.y;
+    this.roofY = floor + box.max.y;
+    this.seatPoint = new THREE.Vector3(-W * 0.2, floor + Math.max(0.22, box.max.y * 0.22), L * 0.06);
+  }
+
+  private seeThroughGlass(): THREE.MeshPhysicalMaterial {
+    return this.track(new THREE.MeshPhysicalMaterial({ color: 0x1a2430, metalness: 0.1, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.45, depthWrite: false }));
   }
 
   setDetail(near: boolean): void {

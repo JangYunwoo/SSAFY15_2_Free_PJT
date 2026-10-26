@@ -85,6 +85,8 @@ public class FarmService {
         UUID p = player(account, true);
         return operations.execute(p, "FARM_CLAIM", key, "claim", 201, op -> {
             db.sql("SELECT pg_advisory_xact_lock(hashtext('farm_lots'))").query((rs, i) -> 1).single();
+            long farms = properties.heldFarms(p); // 한 사람당 하나 (빈 칸을 고르기 전에 — 새 층 필지를 만들지 않게)
+            if (farms >= PropertyService.MAX_FARMS) throw PropertyService.farmLimit(farms);
             var rules = catalog.rules();
             // 주인이 없는 가장 아래 번호. 그 필지가 판매 중지(V58 섬 매물 · 운영자 중지)면 같은 번호에 새 필지를 끼운다
             var free = db.sql("""
