@@ -7,17 +7,14 @@
 
 ```
 GET /api/v1/race-boards/kart?track=rookie&mode=TIME_ATTACK&scope=all|friends|me&page=0&size=20
-GET /api/v1/race-boards/road?course=hongdae&rule=STANDARD|OPEN&scope=...&page=0&size=20
 → { board:{kind,key,mode,rule,scope}, page, size, total, rows:[{rank,nickname,time,bestLap,vehicle,me,ghost,raceId}], mine }
 ```
 
-- 보드 = 카트 트랙 × 모드(GRAND_PRIX · TIME_ATTACK) × 규칙 STANDARD(카트는 모두 같은 성능) · 도로 레이스 코스 × 규칙.
-  도로 레이스 **STANDARD = 일반(COMMON) 등급 차 기록만** (산 등급이 일반 랭킹을 차지하지 않게), OPEN = 모든 등급.
+- 보드 = 카트 트랙 × 모드(GRAND_PRIX · TIME_ATTACK) × 규칙 STANDARD(카트는 모두 같은 성능). (섬 도로 레이스 보드는 도로 레이스와 함께 없앴다.)
 - 한 플레이어 한 줄 = 그 보드의 최고 기록(작은 시간 → 이른 서버 시각 → 작은 raceId). 새 기록이면 줄이 바뀐다.
 - 동점은 같은 순위(`RANK()`), 줄 순서는 먼저 세운 기록이 위. `size` 1~50, 범위 밖·모르는 보드는 400.
 - scope: `all` 전체 · `friends` 나 + 수락된 친구(친구끼리 순위) · `me` 내 줄 하나(그 보드 전체 순위). `mine` 은 scope 안에서 내 줄.
 - 줄에는 닉네임 · 기록 · 차량 이름만 있다(playerId 없음).
-- 도로 레이스 저장(`POST /api/v1/road-races`)은 이제 `vehicleModelCode` 가 실제로 가진 모델(또는 기본 `open-common`)이어야 한다(아니면 400).
 
 ## 카트 고스트 (타임어택)
 
@@ -36,4 +33,4 @@ GET /api/v1/kart-ghosts?track=rookie&from=me|top
 
 ## 테스트
 
-`RaceBoardApiTest` — 전체/친구/나 · 동점 같은 순위 · 페이지 · 기록 갱신(줄 1개) · 모드별 보드 분리 · 400/401 · 고스트 저장·replay·409·벌점 맞춤·불일치 400·그랑프리 400·남의 기록 404·조회 · 도로 레이스 STANDARD/OPEN.
+`RaceBoardApiTest` — 전체/친구/나 · 동점 같은 순위 · 페이지 · 기록 갱신(줄 1개) · 모드별 보드 분리 · 400/401 · 고스트 저장·replay·409·벌점 맞춤·불일치 400·그랑프리 400·남의 기록 404·조회.

@@ -119,7 +119,7 @@ class IslandRideFastTest {
         friends = mock(FriendCheck.class);
         when(friends.friends(any(), any())).thenReturn(true);
         island = new Island(mapper, 50, mock(IslandVehicles.class), mock(ObjectStorage.class), storage,
-                mock(ObjectProvider.class), mock(PropertyVisits.class), mock(DrawnVehicleService.class), mock(ObjectProvider.class),
+                mock(ObjectProvider.class), mock(PropertyVisits.class), mock(DrawnVehicleService.class),
                 mock(ObjectProvider.class), gates, chatGates, friends);
         island.sendWith(new IslandInterestTest.Direct());
         island.interest(true, 80, 200, Duration.ofSeconds(5));

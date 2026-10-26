@@ -15,7 +15,7 @@ public interface IslandActivity {
     /** hello 를 받아 섬에 들어옴. playerId · guestKey 중 하나만 있다 (둘 다 없을 수도: 옛 클라이언트 손님) */
     void started(String connection, UUID playerId, UUID guestKey, String place);
 
-    /** 장소(world · shop:가게 · mini:게임 · space:… · race:…)가 바뀜 */
+    /** 장소(world · shop:가게 · mini:게임 · space:…)가 바뀜 */
     void moved(String connection, String place);
 
     /** 섬에서 나감. reason: CLOSE · TIMEOUT · KICK */

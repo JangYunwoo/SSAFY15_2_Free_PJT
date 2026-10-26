@@ -24,7 +24,6 @@ import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
-import { isRace, sameRaceSpace } from './raceSpace.js';
 import { racingTitleOf } from './racingTitles.js';
 import { bindReport } from './reportTarget.js';
 import { passengerSeat } from './rideAlong.js';
@@ -192,7 +191,7 @@ export class Others {
       const shownCar = (r.fast && this.fastCar(r, now)) || s?.c; // 내가 탄 차는 빠른 길 (동승 카메라와 같은 값)
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
-      const onIsland = room ? r.place === room : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
+      const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
@@ -217,7 +216,7 @@ export class Others {
       }
       this.fishFor(r, root.visible && r.anim === 'fish', s, t);
       this.boatFor(r, root.visible && r.place === 'boat', s);
-      this.carFor(r, show && !room && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), shownCar, me);
+      this.carFor(r, show && !room, shownCar, me);
       const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
       const label = (r.away ? '💤 ' : '') + (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
