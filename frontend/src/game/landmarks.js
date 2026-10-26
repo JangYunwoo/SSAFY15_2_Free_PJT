@@ -364,28 +364,41 @@ const B = {
     M.box(8, 0.03, 6, '#e2dbcc', 0, 0.015, 0);
     for (let x = -3; x <= 3; x++) M.box(0.025, 0.032, 6, '#d1c8b6', x, 0.016, 0);
     for (let z = -2; z <= 2; z++) M.box(8, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
-    // 스프링 (소라탑): 실제 작품처럼 꽉 찬 소라 껍데기 — 아래 둥근 몸통(입이 옆으로 뚫림) 위로 좁아지며 솟은 나선 탑
-    //  고리마다 짙은 파랑 띠 + 붉은 테두리 · 고리 사이 틈으로 안쪽 크림색 심이 보임 · 위로 갈수록 살짝 기울며 꼬임
-    const sx = -1.4, sz = -0.6, H = 4.7, BLUE = '#2f3f9a', BLUE_DK = '#25327c', RED = '#c8323c', CREAM = '#efe2bd';
+    // 스프링 (소라탑): 실제 작품처럼 한 가닥 띠가 나선으로 감겨 올라가는 속 빈 소라 껍데기 — 아래 옆으로 뚫린 입
+    //  띠 바깥은 볼록한 파랑 · 위아래 가장자리는 붉은 테 · 안쪽은 크림색 · 감긴 띠 사이 틈으로 속이 비쳐 보임
+    //  위로 갈수록 반지름·감긴 간격이 함께 좁아지고 살짝 기울며 꼬임
+    const sx = -1.4, sz = -0.6, H = 4.7, BLUE = '#2f3f9a', RED = '#c8323c', CREAM = '#efe2bd';
     M.cyl(1.05, 1.12, 0.2, '#cfc8bc', sx, 0.1, sz, 28); M.cyl(0.95, 0.95, 0.04, '#b9b1a3', sx, 0.22, sz, 28);
     const ring = new THREE.TorusGeometry(1, 0.06, 6, 28); // 반지름 1 · 얇은 관 (배율은 x·y 만 → 굵기 그대로)
-    const R = (t) => 0.86 * Math.pow(1 - t, 1.15) + 0.035;            // 높이 비율 t 의 반지름
     const lean = (t) => [Math.sin(t * 2.4) * 0.12 * t, Math.cos(t * 2.4) * 0.06 * t]; // 위로 갈수록 살짝 기운 꼬임
-    const y0 = 0.95, N = 30;
-    M.cyl(0.02, R(0) * 0.78, (H - y0) * 0.86, CREAM, sx, y0 + (H - y0) * 0.43, sz, 16); // 안쪽 심 (원뿔 · 고리 사이 틈으로 보임)
-    for (let i = 0; i < N; i++) {
-      const t0 = i / N, t1 = (i + 0.78) / N, ya = y0 + t0 * (H - y0), yb = y0 + t1 * (H - y0), [lx, lz] = lean(t0);
-      M.cyl(R(t1), R(t0), yb - ya, i % 2 ? BLUE : BLUE_DK, sx + lx, (ya + yb) / 2, sz + lz, 20);
-      const rr = R(t0);
-      M.geom(ring, RED, sx + lx, ya + 0.01, sz + lz, 0, rr * 1.02, rr * 1.02, 0.35, Math.PI / 2, 0); // 붉은 테두리 (고리 아래 가장자리 · 고리 판은 xy → 눕힘)
-    }
-    M.cyl(0.02, 0.05, 0.3, BLUE, sx + lean(1)[0], H + 0.12, sz + lean(1)[1], 8); // 뾰족한 끝
-    // 아래 몸통: 둥글게 부푼 고리 몇 겹 (파랑 + 붉은 테)
-    for (let i = 0; i < 4; i++) {
-      const y = 0.32 + i * 0.17, r = 0.98 - Math.abs(i - 1.2) * 0.1;
-      M.sphere(r, i % 2 ? BLUE : BLUE_DK, sx, y + 0.08, sz, 1, 0.16 / r, 1);
-      M.geom(ring, RED, sx, y, sz, 0, r * 1.0, r * 1.0, 0.5, Math.PI / 2, 0);
-    }
+    const K = 18, SEG = 22, NU = K * SEG, UMAX = 0.985, y0 = 0.3, HH = H - y0;
+    const helix = (u) => {
+      const p = Math.max(0.04, (HH * 1.45 * Math.pow(1 - u, 0.45)) / K), r = 0.9 * Math.pow(1 - u, 0.95) + 0.03, [lx, lz] = lean(u);
+      return { r, y: y0 + HH * (1 - Math.pow(1 - u, 1.45)), a: u * K * Math.PI * 2, lx, lz, bh: p * (0.8 - 0.2 * u), th: Math.min(0.07, r * 0.5), bulge: Math.min(0.07, r * 0.35) };
+    };
+    // 나선을 따라 단면([반지름 방향, 높이] 점들)을 쓸어 만든 띠 — 단면을 아래→위(바깥 방향 기준 반시계)로 주면 면이 바깥을 향함
+    const sweep = (profile) => {
+      const pos = [], idx = [];
+      let P = 0;
+      for (let i = 0; i <= NU; i++) {
+        const h = helix((i / NU) * UMAX), pts = profile(h);
+        P = pts.length;
+        for (const [dr, dy] of pts) pos.push(sx + h.lx + (h.r + dr) * Math.cos(h.a), h.y + dy, sz + h.lz + (h.r + dr) * Math.sin(h.a));
+      }
+      for (let i = 0; i < NU; i++) for (let j = 0; j < P - 1; j++) {
+        const a = i * P + j, b = a + P;
+        idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      return g;
+    };
+    const arc = (cr, cy, e) => Array.from({ length: 7 }, (_, k) => [cr + e * Math.cos((k / 6) * Math.PI * 2), cy + e * Math.sin((k / 6) * Math.PI * 2)]);
+    M.geom(sweep((h) => [-1, -0.5, 0, 0.5, 1].map((s) => [h.bulge * Math.cos((s * Math.PI) / 2), (s * h.bh) / 2])), BLUE); // 볼록한 바깥 띠
+    M.geom(sweep((h) => [[-h.th, h.bh / 2], [-h.th, -h.bh / 2]]), CREAM);                                                   // 안쪽 면
+    for (const s of [-1, 1]) M.geom(sweep((h) => arc(-h.th / 2, (s * h.bh) / 2, h.th * 0.65)), RED);                     // 위아래 붉은 테
+    const tip = helix(UMAX);
+    M.cyl(0.005, 0.05, H + 0.3 - tip.y, BLUE, sx + tip.lx, (tip.y + H + 0.3) / 2, sz + tip.lz, 8); // 뾰족한 끝
     // 소라 입: 몸통 남동쪽으로 뚫린 둥근 구멍 (크림색 안쪽 · 톱니 테두리)
     const ma = Math.PI * 0.25, mx = sx + Math.cos(ma) * 0.82, mz = sz + Math.sin(ma) * 0.82, my = 0.62;
     const tubeZ = (rt, rb, h) => new THREE.CylinderGeometry(rt, rb, h, 22).rotateX(Math.PI / 2); // 축을 z 로 눕힌 원통 (ry 로 입 방향)
