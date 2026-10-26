@@ -71,3 +71,11 @@ Albert Park Lake as it should.
 
 © OpenStreetMap contributors. This derived data is made available under the
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+## License texts and modified files (LGPL-3.0)
+
+- Full license texts ship with the game: `public/licenses/LGPL-3.0.txt` and `public/licenses/GPL-3.0.txt`
+  (served at `/licenses/…`), copied unchanged from gnu.org.
+- **Modified** TUMFTM files (smoothed): `Silverstone`, `Budapest`, `Austin`, `Zandvoort`, `Spielberg`.
+  Derived files computed from the LGPL data (also treated as modified): `*_mintime.json`, `*_teamlines.json`.
+- The CSVs stay as separate, replaceable data files (loaded at runtime), so users can swap in their own copy.
