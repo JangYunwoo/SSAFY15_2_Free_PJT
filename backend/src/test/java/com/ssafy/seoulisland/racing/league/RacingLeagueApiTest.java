@@ -202,12 +202,45 @@ class RacingLeagueApiTest {
         // 없는 보조 → 400
         wrongAssist.put("assistProfile", "TURBO");
         assertThat(send("POST", "/api/v1/racing/races/start", wrongAssist, w, null).status()).isEqualTo(400);
-        // 그 클래스 보조 · 보조 생략(예전 클라이언트) · 그린 차 외형은 받는다
+        // 그 클래스 보조 · 보조 생략(예전 클라이언트) · 내 그린 차 외형은 받는다
         var ok = new HashMap<>(ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3));
         ok.put("assistProfile", "GT4_BALANCED");
-        ok.put("carKey", "drawn:" + UUID.randomUUID());
-        assertThat(send("POST", "/api/v1/racing/races/start", ok, w, null).status()).isEqualTo(200);
+        ok.put("carKey", "drawn:" + drawnVehicle(w));
+        Res mine = send("POST", "/api/v1/racing/races/start", ok, w, null);
+        assertThat(mine.status()).as(mine.body().toString()).isEqualTo(200);
         assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3), w, null).status()).isEqualTo(200);
+    }
+
+    @Test
+    void someoneElsesOrHiddenDesignIsRejected() throws Exception {
+        Who a = join(), b = join();
+        UUID theirs = drawnVehicle(b);
+        var t = new HashMap<>(ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3));
+        t.put("carKey", "drawn:" + theirs);
+        Res r = send("POST", "/api/v1/racing/races/start", t, a, null);
+        assertThat(r.status()).isEqualTo(400);
+        assertThat(r.body().toString()).contains("carKey");
+        // 없는 디자인 · 랭크전도 같은 검사
+        t.put("carKey", "drawn:" + UUID.randomUUID());
+        assertThat(send("POST", "/api/v1/racing/races/start", t, a, null).status()).isEqualTo(400);
+        Res ranked = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", UUID.randomUUID(), "carId", "kart-red", "carKey", "drawn:" + theirs, "stats", BALANCED), a, null);
+        assertThat(ranked.status()).isEqualTo(400);
+        // 운영자가 숨긴 내 디자인 → 400
+        UUID hidden = drawnVehicle(a);
+        db.sql("UPDATE drawn_vehicles SET hidden_at = now() WHERE id = ?").param(hidden).update();
+        t.put("carKey", "drawn:" + hidden);
+        assertThat(send("POST", "/api/v1/racing/races/start", t, a, null).status()).isEqualTo(400);
+    }
+
+    /** 내 그린 탈것 한 대 (DB 에 바로). */
+    UUID drawnVehicle(Who owner) {
+        UUID op = UUID.randomUUID();
+        db.sql("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?, 'SEED', ?, ?, 'COMMITTED')")
+                .params(op, owner.id(), "seed-" + op, "0".repeat(64)).update();
+        UUID id = UUID.randomUUID();
+        db.sql("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?, '내 차', 1, '{}', '{}', 'open-common', ?)")
+                .params(id, owner.id(), op).update();
+        return id;
     }
 
     @Test

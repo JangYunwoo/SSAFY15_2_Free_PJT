@@ -149,6 +149,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         Ref ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(RacingLeagueService.KST));
         if (ref == null) throw RacingLeagueException.mapNotRecordable();
         Car car = car(tier, body);
+        if (league != null) league.requireOwnDesign(me.playerId(), car.carKey());
         String title = body.get("name") instanceof String s && !s.isBlank() ? s.strip() : me.nickname() + (ranked ? "의 랭크방" : "의 친선방");
         if (title.length() > 30) throw RacingLeagueException.invalid(List.of(new FieldError("name", "30자까지예요.")));
         hub.requireSlot(RacingLeagueException::roomBusy);
@@ -176,6 +177,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (r.ranked() && !r.tier.equals(rank.view(me.playerId()).tier()))
             throw RacingLeagueException.room("랭크방은 같은 티어(" + r.tier + ")만 들어갈 수 있어요.");
         Car car = car(r.tier, body);
+        if (league != null) league.requireOwnDesign(me.playerId(), car.carKey());
         long now = System.currentTimeMillis();
         try {
             r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now);
