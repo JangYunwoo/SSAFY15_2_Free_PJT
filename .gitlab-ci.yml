@@ -1,6 +1,8 @@
 # 테스트 · 배포 파이프라인
 #
 # - MR 을 올리거나 MR 브랜치에 push 하면 → 테스트만 (backend-test · frontend-test)
+#   단 Draft MR 과 main 이 아닌 브랜치로 가는 MR(이어 쌓은 MR)은 테스트를 수동으로 둔다.
+#   러너 줄이 밀려 다른 MR 이 30~50분씩 기다렸다. Ready 로 바꾼 뒤 push 하거나 잡의 ▶ 를 누르면 돈다.
 # - main 에 push(머지 포함)되면 → 배포만 (deploy-ec2). 테스트를 기다리지 않는다.
 #   MR 에서 이미 테스트했으니 main 에서 다시 돌리지 않는다 (배포 중 서버 부하를 줄인다).
 #
@@ -33,13 +35,17 @@ backend-test:
   extends: .test
   # 바뀐 쪽만 돈다 (러너가 파이프라인 하나씩이라, 상관없는 쪽 11분이 줄 전체를 밀었다)
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_DRAFT == "true" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME != "main")
+      changes: &backend_paths
         - backend/**/*
         - shared/**/*
         - npc-relay/**/*
         - ai-worker/**/*
         - .gitlab-ci.yml
+      when: manual
+      allow_failure: true
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *backend_paths
   image: eclipse-temurin:21-jdk
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
@@ -68,12 +74,16 @@ frontend-test:
   extends: .test
   # 바뀐 쪽만 돈다 (러너가 파이프라인 하나씩이라, 상관없는 쪽 11분이 줄 전체를 밀었다)
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_DRAFT == "true" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME != "main")
+      changes: &frontend_paths
         - frontend/**/*
         - shared/**/*
         - assets/**/*
         - .gitlab-ci.yml
+      when: manual
+      allow_failure: true
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *frontend_paths
   image: node:22-bookworm-slim
   variables:
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
