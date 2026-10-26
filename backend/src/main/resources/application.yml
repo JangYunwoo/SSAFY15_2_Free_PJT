@@ -271,6 +271,13 @@ app:
     # worker 처리량 x 사용자가 기다릴 수 있는 시간으로 정한다 (예: 대당 분당 1건 x 2대 x 100분 = 200).
     max-queue-depth: ${GENERATION_MAX_QUEUE_DEPTH:200}
 
+  # 내 자동차 만들기 진입 화면 (GET /api/v1/vehicle-creation/options)
+  vehicle-creation:
+    # false 면 새 진입 화면을 끄고 예전 차고(그리기 탭부터)로 돌아간다. 재배포 없이 환경 변수 + 재시작으로 되돌린다
+    flow-enabled: ${VEHICLE_CREATION_FLOW_ENABLED:true}
+    # AI 제작 카드에 적는 예상 시간 (안내 문구용, 진행률 아님)
+    estimated-time: ${VEHICLE_CREATION_ESTIMATED_TIME:60s}
+
   vehicle-customization:
     # 사진 분석 작업 timeout 회수 주기 (밀리초). QUEUED 15분·lease 120초 기준은 shared contract.v1.json 에서 읽는다
     recovery-interval-ms: ${VEHICLE_IMAGE_RECOVERY_INTERVAL_MS:15000}
