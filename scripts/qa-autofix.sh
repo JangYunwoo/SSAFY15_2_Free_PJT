@@ -10,7 +10,8 @@
 #  3. MR (Closes #n) → 사람이 보고 머지 → 배포 → 이슈 닫힘 → 신고자 메일 (auto-fix:review)
 #     자동 머지는 하지 않는다: 신고문은 테스터가 쓴 입력이라, 거기 숨긴 지시가 검토 없이 운영에 나가면 안 된다
 #     마이그레이션 · CI · 배포 · 보안 설정 · 스크립트를 건드렸거나 400줄 넘게 바꿨으면 MR 에 ⚠️ 로 따로 표시
-#  필요: glab (로그인), claude (로그인), python
+#  필요: glab (로그인), claude (로그인), python. 팀원 PC 에 켜기: ./scripts/qa-autofix-install.sh
+#  여러 PC 가 같이 돌아도 된다: 이슈마다 "가져감" 댓글을 먼저 단 PC 하나만 작업한다
 # ============================================================
 set -euo pipefail
 
@@ -26,6 +27,8 @@ LOCK="$ROOT/.git/qa-autofix.lock"
 mkdir "$LOCK" 2>/dev/null || { echo "이미 도는 중 ($LOCK)"; exit 0; }
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
+# Windows 파이썬은 기본이 cp949 라 이모지 · 한글이 깨진다
+export PYTHONUTF8=1
 json() { python -c "import sys,json; d=json.load(sys.stdin); $1"; }
 labels() { glab api -X PUT "projects/$PROJECT/issues/$1" -f "add_labels=$2" -f "remove_labels=${3:-}" >/dev/null; }
 note() { glab api -X POST "projects/$PROJECT/issues/$1/notes" -f "body=$2" >/dev/null; }
@@ -43,6 +46,17 @@ fix() {
   local iid="$1" wt="$WORK/qa-$1" branch="fix/qa-$1" log="$WORK/qa-$1.log"
   labels "$iid" "auto-fix:working"
 
+  # 팀원 PC 여러 대가 같은 이슈를 집었을 때: 지시 댓글 뒤 첫 "가져감" 댓글의 주인만 작업한다
+  local token claimed
+  token="$(hostname)-$$-$RANDOM"
+  note "$iid" "🤖 일꾼 가져감 \`$token\` ($(git -C "$ROOT" config user.name))"
+  claimed="$(glab api "projects/$PROJECT/issues/$iid/notes?sort=asc&order_by=created_at&per_page=100" \
+    | json "import re
+m='$MARKER'; last=max([i for i,x in enumerate(d) if x['body'].startswith(m)], default=-1)
+c=[re.search(r'\`([^\`]+)\`', x['body']).group(1) for x in d[last+1:] if x['body'].startswith('🤖 일꾼 가져감 \`')]
+print(c[0] if c else '')")"
+  if [ "$claimed" != "$token" ]; then echo "[#$iid] 다른 PC($claimed)가 가져감 — 건너뜀"; return 0; fi
+
   # 지시 (관리자, 따름) · 신고 (테스터, 설명으로만)
   local instruction report
   instruction="$(glab api "projects/$PROJECT/issues/$iid/notes?sort=asc&per_page=100" \
@@ -52,9 +66,13 @@ fix() {
 
   git -C "$ROOT" worktree remove --force "$wt" 2>/dev/null || true
   git -C "$ROOT" worktree add -q -B "$branch" "$wt" origin/main || return 1
-  # 프론트 의존성은 원래 checkout 것을 같이 쓴다 (Windows 디렉터리 연결)
+  # 프론트 의존성은 원래 checkout 것을 같이 쓴다 (Windows 는 디렉터리 연결, 맥 · 리눅스는 심볼릭 링크)
   if [ -d "$ROOT/frontend/node_modules" ] && [ ! -e "$wt/frontend/node_modules" ]; then
-    cmd //c mklink /J "$(cygpath -w "$wt/frontend/node_modules")" "$(cygpath -w "$ROOT/frontend/node_modules")" >/dev/null
+    if command -v cygpath >/dev/null; then
+      cmd //c mklink /J "$(cygpath -w "$wt/frontend/node_modules")" "$(cygpath -w "$ROOT/frontend/node_modules")" >/dev/null
+    else
+      ln -s "$ROOT/frontend/node_modules" "$wt/frontend/node_modules"
+    fi
   fi
 
   local prompt
@@ -126,7 +144,11 @@ $($review && echo '⚠️ 위험 경로 · 큰 변경이에요. 특히 꼼꼼히
 }
 
 cleanup() {
-  [ -e "$1/frontend/node_modules" ] && cmd //c rmdir "$(cygpath -w "$1/frontend/node_modules")" >/dev/null 2>&1 || true
+  # 링크만 지운다 (원래 node_modules 는 그대로)
+  if [ -e "$1/frontend/node_modules" ]; then
+    if command -v cygpath >/dev/null; then cmd //c rmdir "$(cygpath -w "$1/frontend/node_modules")" >/dev/null 2>&1 || true
+    else rm -f "$1/frontend/node_modules"; fi
+  fi
   git -C "$ROOT" worktree remove --force "$1" 2>/dev/null || true
   git -C "$ROOT" branch -D "$2" >/dev/null 2>&1 || true
 }

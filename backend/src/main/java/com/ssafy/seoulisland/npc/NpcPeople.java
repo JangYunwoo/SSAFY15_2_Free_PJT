@@ -35,6 +35,32 @@ final class NpcPeople {
     }
 
     /**
+     * 성격 · 말투 정의 (NPC 운영 베타 2단계, docs/designs/npc-life-companion.md). 성격 글(persona)을 줄인 것이 아니라
+     * 이름을 가려도 누군지 알게 하는 기준이다: 대화 규칙 한 줄({@link NpcPersonas})과 대사 검사(avoid)에 쓰고,
+     * 품질 평가가 주민마다 자주 쓰는 표현이 나오는지 센다.
+     *
+     * @param traits      핵심 성격 세 개
+     * @param likes       관심사 · 좋아하는 것
+     * @param dislikes    싫어하는 것
+     * @param length      문장 길이 (짧게 · 보통)
+     * @param phrases     자주 쓰는 표현 (말버릇 tic 은 따로)
+     * @param avoid       이 주민이 절대 안 쓰는 표현 (상담원 말투 · 틀린 말씨). LLM 대사에 나오면 한 번 다시 묻는다
+     * @param emotion     감정 표현 방식 한 줄
+     * @param callsPlayer 상대를 부르는 방식 한 줄
+     * @param role        섬에서 맡은 일 한 줄
+     */
+    record Traits(List<String> traits, List<String> likes, List<String> dislikes, String length, List<String> phrases,
+            List<String> avoid, String emotion, String callsPlayer, String role) {
+        public List<String> avoid() {
+            return avoid == null ? List.of() : avoid;
+        }
+
+        public List<String> phrases() {
+            return phrases == null ? List.of() : phrases;
+        }
+    }
+
+    /**
      * 시간표 칸 하나 (설계 5-1). from · to 는 섬 시계 "HH:mm" ("24:00" 까지), from 이 to 보다 늦으면 자정을 넘는 칸.
      *
      * @param mood  이 칸의 바탕 기분 (설계 4-3 {@code base} 에 더함, 좋아하는 칸 + · 싫어하는 칸 −)
@@ -105,12 +131,13 @@ final class NpcPeople {
      * @param base    성격의 바탕 기분 (설계 4-3, 칸의 mood 를 더해 −0.3 ~ +0.3)
      * @param restless 섬 날짜마다 잠을 설칠 확률 (씨앗 난수, 그날 바탕 기분 −0.1)
      * @param energy   기운 곡선 [[섬 시각(시), 기운 0~1] …] — 사이는 직선으로 잇고 24시에서 0시로 돈다
+     * @param character 성격 · 말투 정의 ({@link Traits}, 없으면 null — 성격 글만 쓴다)
      * @param play     같이 할 수 있는 놀이 id ({@link NpcIntent#GAMES}, 설계 10-3 PLAY 사전조건). 없는 놀이는 {@code refuse.play_no}
      */
     record Person(String code, String name, List<String> aliases, String style, NpcPersonas.Voice voice, List<String> persona,
             List<NpcPersonas.Example> examples, Map<String, String> ui, String home, String mbti, Axes axes, double timid, double pride,
             List<String> fears, Tic tic, double base, double restless, List<List<Double>> energy, List<Slot> day, List<Refuse> refuse,
-            List<String> play) {
+            List<String> play, Traits character) {
         public List<String> aliases() {
             return aliases == null ? List.of() : aliases;
         }

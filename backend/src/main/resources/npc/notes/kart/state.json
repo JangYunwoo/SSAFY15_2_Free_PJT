@@ -1,0 +1,25 @@
+[
+  {"id": "kart.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기? {about}이야, 바쁘다멍.", "emotion": "happy"},
+    {"text": "지금 {about}이야. 구경할 거면 출발선 뒤로!", "emotion": "neutral"},
+    {"text": "도봉 레이싱 센터! 섬에서 제일 빠른 데야.", "emotion": "happy"},
+    {"text": "차고 옆 쪽방이야. 번개랑 같이 살아.", "emotion": "neutral", "when": {"slot": ["sleep", "lazy", "garage"]}},
+    {"text": "카트 코스 한가운데야! 라바콘 밟지 마.", "emotion": "happy", "when": {"slot": ["course", "race"]}}
+  ]},
+  {"id": "kart.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "처음 봤잖아! 그래도 한 판 같이 타면 금방 친해져.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤지! 이제 출발선에서 보면 바로 알아봐.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}? 내 레이스 단골 친구지, 다음 판도 같이 가.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name}, 넌 번개 다음으로 소중해! 꼬리 흔들리는 거 봐멍.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "사이? 같이 달리면 친구지, 뭘 길게 따져.", "emotion": "neutral"},
+    {"text": "어떤 사이냐고? 그런 건 한 바퀴 돌면서 생각하자!", "emotion": "neutral"}
+  ]},
+  {"id": "kart.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "부탁? 지금은 없어, 생기면 바로 달려가서 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}! 급한 건 아니니까 천천히…아니, 빨리 해 줘.", "emotion": "happy", "when": {"request": ["open"]}},
+    {"text": "아까 말한 거, {request}. 끝나면 출발선으로 와!", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 했어? 나보다 빠르다멍, 얼른 와서 말해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 벌써 끝났잖아! 진짜 고마워, 최고 기록이야.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁할 게 있었나… 일단 달리고 생각날 때 말할게!", "emotion": "neutral"}
+  ]}
+]

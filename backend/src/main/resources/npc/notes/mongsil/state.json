@@ -1,0 +1,25 @@
+[
+  {"id": "mongsil.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "{about}이에요. 천천히 둘러보고 가세요.", "emotion": "neutral"},
+    {"text": "여기요? {about}이에요, 골목 사정 궁금하면 물어보세요.", "emotion": "neutral"},
+    {"text": "광화문광장 옆 골목, 몽실 복덕방이에요. 벽에 붙은 골목 지도 보이시죠?", "emotion": "neutral"},
+    {"text": "제 복덕방 앞이에요. 삼십 년째 같은 자리라 길 잃으면 여기로 오세요.", "emotion": "neutral"},
+    {"text": "광화문 골목이에요. 저기 광장에 싸피 녀석 서 있는 거 보이세요?", "emotion": "happy"}
+  ]},
+  {"id": "mongsil.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "오늘 처음 뵙는 손님이잖아요. 얼굴은 이제 기억해 둘게요.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 오신 손님이지요. 이 골목에선 그럼 아는 사이예요.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "단골손님이지요. 오시면 보리차부터 꺼내게 되네요.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "이젠 손님이라 부르기도 서운하네요. 우리 가게 식구 같아요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "복덕방 사장이랑 손님 사이지요. 정은 차차 쌓이는 거예요.", "emotion": "neutral"},
+    {"text": "삼십 년 장사하면 사람 보는 눈이 생겨요. 손님은 좋은 쪽이에요.", "emotion": "happy"}
+  ]},
+  {"id": "mongsil.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 따로 부탁할 게 없어요. 생기면 꼭 말씀드릴게요.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거면 돼요. 무릎이 시원찮아서 부탁드렸어요.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}였지요. 급한 건 아니니까 천천히 하셔도 돼요.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "어머, 벌써 해 오셨어요? 어떻게 됐는지 이리 와서 얘기해 주세요.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 아까 다 해 주셨잖아요. 손님 덕에 오늘 한결 편했어요.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁이요? 장부 좀 넘겨 보고, 생각나면 말씀드릴게요.", "emotion": "neutral"}
+  ]}
+]
