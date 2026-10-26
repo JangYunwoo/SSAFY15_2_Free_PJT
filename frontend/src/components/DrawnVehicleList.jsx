@@ -17,13 +17,13 @@ const RECOVERED = {
 };
 
 export default function DrawnVehicleList({ engine }) {
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(null), [limit, setLimit] = useState(null); // limit: 서버가 정한 저장 한도 (지금 20대)
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
   const [editing, setEditing] = useState(null); // { saved, model }
 
   const load = useCallback(async () => {
-    try { setItems((await listDrawnVehicles()).items); } catch { setItems([]); setNote({ kind: 'warn', text: '그린 탈것 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' }); }
+    try { const r = await listDrawnVehicles(); setItems(r.items); setLimit(r.limit ?? null); } catch { setItems([]); setNote({ kind: 'warn', text: '그린 탈것 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' }); }
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => () => { if (editing && !editing.model.kept) disposeModel(editing.model); }, [editing]);
@@ -92,7 +92,7 @@ export default function DrawnVehicleList({ engine }) {
 
   return (
     <section className="vc-section drawn-list" aria-label="내 그린 탈것">
-      <h3>내 그린 탈것 <small>{items ? `${items.length}대` : '불러오는 중…'}</small></h3>
+      <h3>내 그린 탈것 <small>{items ? (limit ? `${items.length} / ${limit}대` : `${items.length}대`) : '불러오는 중…'}</small></h3>
       {note && <p className={`vc-notice ${note.kind}`} role="status">{note.text}</p>}
       {items?.length === 0 && <p className="vc-cap">아직 저장한 그린 탈것이 없어요. 그리기 탭에서 만들고 저장해 보세요.</p>}
       <div className="garage-list">
