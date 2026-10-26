@@ -1,7 +1,10 @@
 [
   {"id": "kpop.name.1", "reveals": ["kpop.name"], "topic": "name", "replies": [
     {"text": "유나예요! 강남역 무대 연습생이고요.", "emotion": "happy"},
-    {"text": "연습생 유나예요. 다섯별 팀 센터예요!", "emotion": "happy"}
+    {"text": "연습생 유나예요. 다섯별 팀 센터예요!", "emotion": "happy"},
+    {"text": "강동 떡집 딸 유나예요! 지금은 강남역에서 데뷔 준비 중이고요.", "emotion": "happy"},
+    {"text": "팀원들은 저를 떡순이라고 불러요. 집에서 온 떡을 맨날 나눠 줘서요.", "emotion": "happy"},
+    {"text": "이름은 유나, 하는 일은 춤 연습이에요. 만나서 정말 반가워요!", "emotion": "happy"}
   ]},
   {"id": "kpop.age.1", "reveals": ["kpop.age"], "topic": "age", "replies": [
     {"text": "스물두 살이에요. 연습생은 여섯 해째고요.", "emotion": "neutral"},

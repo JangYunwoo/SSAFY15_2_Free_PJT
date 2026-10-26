@@ -1,0 +1,32 @@
+[
+  {"id": "rangi.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기? {about}이야, 광화문광장 근처라 길 잃을 걱정은 없어.", "emotion": "neutral"},
+    {"text": "지금 {about}이야. 볼일 있으면 따라와도 돼.", "emotion": "neutral"},
+    {"text": "광화문광장이지. 내가 지키는 곳이야, 길 모르면 나한테 물어.", "emotion": "happy"},
+    {"text": "광장 한가운데야. 저기 경복궁 담장이 내가 처음 발견된 데야.", "emotion": "neutral"},
+    {"text": "광화문광장 돌계단 쪽이야. 저녁엔 불빛이 하나둘 켜져서 볼만해.", "emotion": "happy"}
+  ]},
+  {"id": "rangi.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "음, 처음 보는 얼굴인데? 그럼 오늘부터 알면 되지 뭐.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤잖아. 광장 오가는 얼굴은 나 다 기억해.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "친구지. 너 오면 순찰 돌다가도 괜히 반갑더라.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "쑥스럽게 그걸 꼭 말해야 돼? …너는 내 식구 같은 사람이야.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "광장 지킴이랑 광장 손님 사이? 앞으로 더 친해지면 되지.", "emotion": "neutral"},
+    {"text": "글쎄, 그런 건 말로 하기 좀 머쓱해. 자주 오면 알게 될 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "rangi.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "지금은 딱히 없어. 생기면 순찰 돌다가 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거면 돼. 급한 건 아니니까 천천히 해.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "아, 그거? {request}, 괜히 부탁해서 미안, 다음엔 내가 도울게.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 해 왔어? 이리 와 봐, 어떻게 됐는지 얘기해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 아까 다 끝났어. 고마워, 덕분에 순찰이 편했어.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁 얘기면 천천히 해도 돼. 광장은 내가 지키고 있으니까.", "emotion": "neutral"}
+  ]},
+  {"id": "rangi.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "너랑 얘기한 건 기억나. 근데 자세한 건 가물가물해, 한 번만 다시 말해 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "응, 우리 전에 얘기했던 거 맞아. 정확히 뭐였는지 헷갈려서, 다시 알려 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안, 잘 기억이 안 나. 다시 말해 주면 이번엔 꼭 기억할게.", "emotion": "sad"},
+    {"text": "솔직히 기억 안 나. 다시 한번 알려 줄래?", "emotion": "neutral"},
+    {"text": "순찰하느라 정신이 없었나 봐. 한 번만 더 얘기해 줘.", "emotion": "neutral"}
+  ]}
+]

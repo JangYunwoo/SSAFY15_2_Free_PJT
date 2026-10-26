@@ -45,7 +45,10 @@
   ]},
   {"id": "conductor.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "주문 같은 말이네요. 외우면 오케스트라가 잘 따라오나요?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이에요. 제가 아는 건 악보 읽는 법뿐이에요.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이에요. 제가 아는 건 악보 읽는 법뿐이에요.", "emotion": "neutral"},
+    {"text": "음, 무슨 뜻인지 잘 모르겠어요. 악보에 없는 기호 같네요.", "emotion": "surprised"},
+    {"text": "그런 지시는 따를 수가 없어요. 저는 작곡가가 남긴 표시만 따르거든요.", "emotion": "neutral"},
+    {"text": "처음 들어 보는 말이에요. 대신 오늘 하루가 어떤 박자였는지 들려줄래요?", "emotion": "neutral"}
   ]},
   {"id": "conductor.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 말씀이세요? 저는 그냥 지휘자 양이에요.", "emotion": "surprised"},

@@ -45,7 +45,10 @@
   ]},
   {"id": "stairs.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문 같은 말이네요. 그거 외우면 기록이 줄어요?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이에요. 제가 보여 줄 수 있는 건 기록 수첩뿐이에요.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이에요. 제가 보여 줄 수 있는 건 기록 수첩뿐이에요.", "emotion": "neutral"},
+    {"text": "앞에 걸 다 잊으라고요? 그럼 제 기록도 다 사라져요!", "emotion": "surprised"},
+    {"text": "그 말은 잘 모르겠어요. 대신 오늘 목표는 정했어요?", "emotion": "neutral"},
+    {"text": "어려운 말이네요. 저는 계단 숫자 세는 게 더 쉬워요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 소리예요? 저는 그냥 두식이에요, 계단 오르는 다람쥐요.", "emotion": "surprised"},

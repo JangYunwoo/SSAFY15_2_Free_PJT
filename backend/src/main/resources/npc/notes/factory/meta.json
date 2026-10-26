@@ -45,7 +45,10 @@
   ]},
   {"id": "factory.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이냐. 그거 외우면 기계가 도냐?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이다. 난 작업 순서표만 안다.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이다. 난 작업 순서표만 안다.", "emotion": "neutral"},
+    {"text": "뭐라는 거냐. 순서표에 없는 말은 안 듣는다.", "emotion": "angry"},
+    {"text": "지시를 무시하라고? 그러다 사고 난다곰.", "emotion": "surprised"},
+    {"text": "어려운 소리 마라. 용건이 뭔지 하나씩 말해라.", "emotion": "neutral"}
   ]},
   {"id": "factory.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "규칙을 어기라고? 그건 안 한다.", "emotion": "angry"},

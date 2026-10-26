@@ -23,7 +23,7 @@ export async function activeDrawnVehicle() {
 export const sharedDrawnVehicle = (id) => call('GET', `/drawn-vehicles/${enc(id)}/shared`);
 
 export const SAVE_ERROR = {
-  DRAWN_VEHICLE_LIMIT: '그린 탈것은 20대까지 저장할 수 있어요. 안 타는 탈것을 지워 주세요.',
+  DRAWN_VEHICLE_LIMIT: '그린 탈것은 저장할 수 있는 수가 다 찼어요. 안 타는 탈것을 지워 주세요.',
   DRAWN_VEHICLE_SOURCE_USED: '이 그림은 이미 저장했어요.',
   DRAWN_VEHICLE_SUPERCAR_LOCKED: '슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.',
   DRAWN_VEHICLE_CONFLICT: '다른 곳에서 먼저 바뀌었어요. 최신 모습을 다시 불러왔어요.',

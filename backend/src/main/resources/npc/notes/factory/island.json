@@ -22,7 +22,10 @@
   {"id": "factory.famous.1", "topic": "famous", "replies": [
     {"text": "가산디지털단지. 옛날 공장 골목이 지금은 회사 건물로 꽉 찼다.", "emotion": "neutral"},
     {"text": "로봇 공장. 부품 다섯 개로 로봇 하나, 직접 봐라.", "emotion": "happy"},
-    {"text": "고척스카이돔. 바로 옆 동네다.", "emotion": "neutral"}
+    {"text": "고척스카이돔. 바로 옆 동네다.", "emotion": "neutral"},
+    {"text": "구로 공구상가. 없는 부품이 없다.", "emotion": "neutral"},
+    {"text": "안양천 둑길. 점심 먹고 딱 이십 분 걷기 좋다.", "emotion": "happy"},
+    {"text": "가산 아울렛 거리. 작업복 싸게 산다곰.", "emotion": "neutral"}
   ]},
   {"id": "factory.gasan.1", "kind": "reply", "topic": "gasan", "says": ["가산 어때?", "가산디지털단지는 어떤 곳이야?"], "keys": ["가산", "디지털단지", "구로공단", "공단"], "polish": "allow", "replies": [
     {"text": "옛날엔 공장 굴뚝 골목이었다. 지금은 유리 건물이 섰지만, 우리 공장은 그대로다곰.", "emotion": "neutral"},
@@ -46,7 +49,10 @@
   ]},
   {"id": "factory.animal.1", "topic": "animal", "replies": [
     {"text": "동물은 좋다. 순서대로 밥 먹는 녀석들은 더 좋다.", "emotion": "neutral"},
-    {"text": "강아지는… 부릉 하나로 충분하다.", "emotion": "neutral"}
+    {"text": "강아지는… 부릉 하나로 충분하다.", "emotion": "neutral"},
+    {"text": "공장 앞 참새들. 매일 열두 시 정각에 온다.", "emotion": "happy"},
+    {"text": "고양이는 괜찮다. 부품 상자에만 안 들어가면 된다곰.", "emotion": "neutral"},
+    {"text": "비둘기는 싫다. 기계 위에 앉으면 위험하다.", "emotion": "angry"}
   ]},
   {"id": "factory.photo.1", "topic": "photo", "replies": [
     {"text": "사진? 작업복 단추 다 채우고 찍자.", "emotion": "neutral"},

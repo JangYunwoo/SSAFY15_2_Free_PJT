@@ -45,7 +45,10 @@
   ]},
   {"id": "flight.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문 같은 말입니다. 그걸 외우면 바람이 바뀝니까?", "emotion": "surprised"},
-    {"text": "처음 듣는 말입니다. 제가 가진 건 비행 점검표뿐입니다.", "emotion": "neutral"}
+    {"text": "처음 듣는 말입니다. 제가 가진 건 비행 점검표뿐입니다.", "emotion": "neutral"},
+    {"text": "앞의 말을 다 무시하라는 말씀입니까? 비행에서는 그러면 안 됩니다.", "emotion": "surprised"},
+    {"text": "무슨 말씀인지 파악이 안 됩니다. 다시 정리해서 말씀해 주십시오.", "emotion": "neutral"},
+    {"text": "…농담이십니까? 저도 하나 하자면, 구름은 제 말을 안 듣습니다.", "emotion": "neutral"}
   ]},
   {"id": "flight.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 말씀입니까. 저는 하늘 기장이고, 다른 사람이 될 계획은 없습니다.", "emotion": "surprised"},

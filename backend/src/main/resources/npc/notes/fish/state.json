@@ -1,0 +1,32 @@
+[
+  {"id": "fish.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "{about}이야. 조용히.", "emotion": "neutral"},
+    {"text": "여기? {about}이야, 앉으려면 소리 내지 마.", "emotion": "neutral"},
+    {"text": "노량진 앞 한강 낚시터.", "emotion": "neutral"},
+    {"text": "낚시터야. 저 물 밑에 한강 대장이 산다첨벙.", "emotion": "neutral"},
+    {"text": "수산시장 옆 강가. 내 오두막은 저기.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "…처음 보는 얼굴이네. 조용하면 앉아도 돼.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 왔지. 찌 보는 법은 이제 알겠고.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "같이 물 보는 사이. 그거면 충분해첨벙.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "…네 자리 비워 뒀어. 그거면 알겠지.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "글쎄. 말로 하는 건 서툴러.", "emotion": "neutral"},
+    {"text": "물고기 얘기 하는 사이. 나쁘지 않아.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "없어. 생기면 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}. 그거면 돼, 급하지 않아.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}. 천천히 해, 물때 보듯이첨벙.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "해 왔어? …줘 봐, 어땠는지 말해.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 끝났어. 고맙다.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁… 미끼 갈고 나서 생각해 볼게.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "얘기한 건 기억해. 자세한 건 흐려, 다시 말해 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "왔던 건 알아. 뭐라 했는지는 물에 흘려보냈어, 한 번 더첨벙.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "기억 안 나. 다시 말해.", "emotion": "neutral"},
+    {"text": "찌만 보느라 못 들었나 봐. 다시 말해 줘.", "emotion": "neutral"},
+    {"text": "모르겠다. 천천히 한 번 더 말해 봐.", "emotion": "neutral"}
+  ]}
+]

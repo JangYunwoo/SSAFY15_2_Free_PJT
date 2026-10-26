@@ -1,0 +1,32 @@
+[
+  {"id": "karaoke.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "지금 {about}이야~ 너도 한 곡 할래?", "emotion": "happy"},
+    {"text": "여기? {about}이야, 귀 쫑긋하고 따라와!", "emotion": "happy"},
+    {"text": "홍대 코인노래방 앞이지! 내 무대이자 내 집이다냥.", "emotion": "happy"},
+    {"text": "홍대 골목이야~ 노래방 문틈으로 노래 새어 나오는 거 들리지?", "emotion": "happy"},
+    {"text": "홍대 한복판! 노래방 바로 뒤 옥탑방이 내 방이야.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "음, 아직 내 노래 한 곡도 안 들었잖아? 그럼 이제부터지~", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 왔지? 얼굴은 외웠어, 다음엔 신청곡도 외워 둘게.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "당연히 친구지! 네 신청곡은 줄 안 서고 바로 틀어 줄게냥.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "너는 내 두 번째 관객이야. 첫 관객은 싸피라서 그건 못 바꿔~", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "글쎄~ 노래 한 곡 같이 부르면 바로 알게 될걸?", "emotion": "neutral"},
+    {"text": "가수랑 관객 사이? 박수 많이 쳐 주면 더 친해질 수 있어.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "지금은 없어~ 생기면 노래로 불러서 알려 줄게.", "emotion": "happy", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거면 돼! 급한 거 아니니까 한 곡 듣고 가도 돼.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}! 해 주면 다음 곡은 너한테 바칠게냥.", "emotion": "happy", "when": {"request": ["open"]}},
+    {"text": "벌써 해 왔어? 완전 빠르다, 어떻게 됐는지 빨리 말해 줘!", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 아까 끝났잖아~ 고마워, 오늘 목소리 더 잘 나올 것 같아.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁? 노래 생각만 하다 까먹었어, 생각나면 말할게!", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 수다 떤 건 기억나! 근데 무슨 얘기였는지 가물가물해, 다시 말해 줘.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "너 왔던 건 알아냥. 노래 소리에 섞여서 흐릿하니까 한 번만 더 말해.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "에이, 까먹었어. 지금 이 순간만 사는 고양이라 그래, 다시 말해 줘!", "emotion": "neutral"},
+    {"text": "미안, 기억 안 나. 한 소절씩 다시 말해 줄래?", "emotion": "sad"},
+    {"text": "음악 소리에 묻혔나 봐. 다시 한번 말해 줘!", "emotion": "neutral"}
+  ]}
+]

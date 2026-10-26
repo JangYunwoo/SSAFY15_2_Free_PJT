@@ -54,7 +54,10 @@
   ]},
   {"id": "conductor.weather.1", "topic": "weather", "replies": [
     {"text": "맑은 날은 소리가 멀리 가요. 정원 새소리가 또렷하게 들려요.", "emotion": "happy"},
-    {"text": "바람 있는 날은 나뭇잎이 현악기처럼 떨려요.", "emotion": "happy"}
+    {"text": "바람 있는 날은 나뭇잎이 현악기처럼 떨려요.", "emotion": "happy"},
+    {"text": "흐린 날엔 현악기 줄이 금방 늘어나요. 오늘은 맑아서 다행이에요.", "emotion": "happy"},
+    {"text": "햇살 좋은 날엔 객석이 조금 비어요. 다들 밖으로 나가니까요.", "emotion": "sad"},
+    {"text": "이런 날엔 정원 벤치에서 악보를 읽어요. 바람이 쪽을 넘겨 주거든요.", "emotion": "happy"}
   ]},
   {"id": "conductor.rain.1", "topic": "rain", "replies": [
     {"text": "빗소리는 제일 오래된 타악기예요. 저는 좋아해요.", "emotion": "happy"},

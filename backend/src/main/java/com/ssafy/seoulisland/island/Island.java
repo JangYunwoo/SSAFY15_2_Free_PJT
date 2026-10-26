@@ -724,7 +724,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (Objects.equals(wanted, current)) {
             return;
         }
-        if (r.rider != null || r.seatOf != null) {
+        if (!r.riders.isEmpty() || r.seatOf != null) {
             deny(r, "busy"); // 같이 타는 동안은 차를 못 바꿈 (동승자가 탄 차 모양이 갑자기 바뀌지 않게)
             return;
         }
@@ -1516,6 +1516,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     public synchronized boolean atPokerCasino(UUID account) {
         return residents.values().stream().anyMatch(r -> r.joined && r.member != null
                 && account.equals(r.member.accountId()) && "shop:casino".equals(r.place));
+    }
+
+    /** 바다낚시 어획은 섬에 접속해 월드에 있는 회원만 기록한다. */
+    public synchronized boolean atFishingWorld(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "world".equals(r.place));
+    }
+
+    /** 수산시장 판매는 매입상과 같은 실내에 있을 때만 허용한다. */
+    public synchronized boolean atNoryangjinMarket(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "shop:noryangjin".equals(r.place));
     }
 
     /** 잭팟 알림은 강원 섬에 머무는 주민에게만 보낸다. */

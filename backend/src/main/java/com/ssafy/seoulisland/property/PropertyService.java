@@ -51,6 +51,8 @@ public class PropertyService {
 
     /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것). */
     public static final int MAX_HELD = 5;
+    /** 농장 빌딩 텃밭(FARM)은 5개 한도와 따로 한 사람당 하나 — 더 키우려면 칸 넓히기 (4 → 12칸). 이미 더 가진 주민은 그대로 */
+    public static final int MAX_FARMS = 1;
 
     public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock, PropertyVisits visits) {
         this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock; this.visits = visits;
@@ -91,8 +93,12 @@ public class PropertyService {
             throw new ApiProblem(409, "PARCEL_NOT_FOR_SALE", "지금은 팔지 않는 집입니다.");
         long held = heldCount(p);
         if (!"FARM".equals(parcel[3]) && held >= MAX_HELD)
-            throw new ApiProblem(409, "PROPERTY_LIMIT_REACHED", "농장섬을 제외한 부동산은 " + MAX_HELD + "개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요.",
+            throw new ApiProblem(409, "PROPERTY_LIMIT_REACHED", "텃밭을 뺀 부동산은 " + MAX_HELD + "개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요.",
                     Map.of("maxProperties", MAX_HELD, "heldProperties", held));
+        if ("FARM".equals(parcel[3])) {
+            long farms = heldFarms(p);
+            if (farms >= MAX_FARMS) throw farmLimit(farms);
+        }
         long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
         if (balance < price)
             throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
@@ -120,6 +126,19 @@ public class PropertyService {
     }
 
     /** 지금 보유 중인 부동산 수 (보유 한도용). SUSPENDED 도 센다. */
+    /** 가진 텃밭 수 (FARM 등급 · 운영 중지 포함) */
+    public long heldFarms(UUID p) {
+        return db.sql("""
+            SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class='FARM'
+            WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')
+            """).param(p).query(Long.class).single();
+    }
+
+    public static ApiProblem farmLimit(long held) {
+        return new ApiProblem(409, "FARM_LIMIT_REACHED", "텃밭은 한 사람당 하나만 가질 수 있어요. 가진 텃밭을 넓혀 보세요.",
+                Map.of("maxFarms", MAX_FARMS, "heldFarms", held));
+    }
+
     public long heldCount(UUID p) {
         return db.sql("""
             SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class NOT IN ('SHOP','FARM')

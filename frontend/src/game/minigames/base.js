@@ -7,11 +7,13 @@ import { INTRO } from './intro.js';
 import { miniHud, countdown } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
+const PRACTICE_SEC = 30; // 연습하기: 이만큼만 해 보고 끝 (하트가 줄지 않고 · 판 기록·보상 없음)
 
 // ============================================================
 //  모든 미니게임의 공통 뼈대
 //  - 하위 클래스가 정의: static meta, build(), reset(), step(dt,t,keys), idle(dt,t), resultRows()
 //  - 공통 처리: 카운트다운, 제한시간, 하트, HUD, 피격 깜빡임, 결과 전달
+//  - 연습하기(practice): 설명 화면에서 고름 → PRACTICE_SEC 동안 하트가 줄지 않고, 끝나면 결과 대신 '진짜로 시작 / 한 번 더' 창
 //  - meta.lobby 를 켠 게임은 start() 뒤 'lobby'(출발 전 대기)에서 멈추고 go() 로 카운트다운을 시작
 // ============================================================
 export class MiniGame {
@@ -73,7 +75,8 @@ export class MiniGame {
   // ---------- 진행 ----------
   start() {
     if (!this.chosen) { this.showIntro(); return; }
-    this.onStart?.(this.meta.id); // 판 티켓 (S9): 회원이면 서버가 이 판의 시작 시각을 기록
+    if (!this.practice) this.onStart?.(this.meta.id); // 판 티켓 (S9): 회원이면 서버가 이 판의 시작 시각을 기록
+    this.practiceT = PRACTICE_SEC;
     this.time = this.duration; this.score = 0; this.combo = 0; this.maxCombo = 0;
     this.hearts = this.maxHearts; this.hitFlash = 0;
     this.state = this.meta.lobby ? 'lobby' : 'countdown'; this.cdT = this.meta.countdown ?? 3.2; this.goT = 0;
@@ -97,7 +100,8 @@ export class MiniGame {
   // 들어오면 먼저: 게임 설명 + 시작 버튼 (카메라 게임은 키보드/카메라 중 골라서 시작). 다시 하기 땐 안 나옴
   showIntro() {
     const ch = this.camChoice, info = INTRO[this.meta.id] || {}, m = this.meta;
-    this.state = 'choose';
+    this.state = 'choose'; this.practice = false;
+    const practice = !!INTRO[m.id]; // 연습하기는 설명이 있는 혼자 하는 게임만 (멀티·서바이벌 협동은 없음)
     $('miniOverlay').innerHTML = '';
     this.setupHud();
     miniHud({ showTimer: false, maxHearts: 0, score: 0, combo: '', hint: '' });
@@ -106,21 +110,24 @@ export class MiniGame {
     el.className = 'panel game-intro';
     el.innerHTML = `<h2>${m.title}</h2>
       ${chips.length ? `<div class="gi-chips">${chips.map((c) => `<span>${c}</span>`).join('')}</div>` : ''}
-      <p class="gi-goal">${info.goal || ''}</p>
-      ${info.tips ? `<ul class="gi-tips">${info.tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
+      ${info.lines ? `<p class="gi-goal">${info.lines.map((l) => `<span>${l}</span>`).join('')}</p>` : ''}
       <div class="gi-ctrl"><div><b>⌨️ 키보드</b><span>${m.hint || ''}</span></div>${ch ? `<div><b>${ch.label.replace(' 하기', '')}</b><span>${ch.how || ch.desc}</span></div>` : ''}</div>
       <div class="btn-row">${ch
         ? `<button class="btn big${ch.on ? '' : ' green'}" data-on="0">⌨️ 키보드로 시작<small>1</small></button><button class="btn big${ch.on ? ' green' : ''}" data-on="1">${ch.label.replace('하기', '시작')}<small>2 · ${ch.desc}</small></button>`
-        : '<button class="btn big green" data-on="0">▶ 시작하기<small>Enter</small></button>'}</div>
-      <p class="gi-foot">Enter = ${ch ? '초록 버튼으로 ' : ''}시작 · Esc = 나가기${ch ? ' · 게임 중에도 오른쪽 위 버튼으로 조작을 바꿀 수 있어요' : ''}</p>`;
-    const pick = (on) => { removeEventListener('keydown', onKey); sfx.click(); ch?.set(on); this.chosen = true; this.start(); };
+        : '<button class="btn big green" data-on="0">▶ 시작하기<small>Enter</small></button>'}${practice ? `<button class="btn big" data-practice>🎯 연습하기<small>P · ${PRACTICE_SEC}초${m.hearts ? ' · 하트가 줄지 않아요' : ''} · 보상 없음</small></button>` : ''}</div>
+      <p class="gi-foot">Enter = ${ch ? '초록 버튼으로 ' : ''}시작${practice ? ' · P = 연습' : ''} · Esc = 나가기${ch ? ' · 게임 중에도 오른쪽 위 버튼으로 조작을 바꿀 수 있어요' : ''}</p>`;
+    const pick = (on, practice = false) => { removeEventListener('keydown', onKey); sfx.click(); ch?.set(on); this.chosen = true; this.practice = practice; this.start(); };
     const onKey = (e) => {
       if (this.state !== 'choose') return removeEventListener('keydown', onKey);
       if (e.code === 'Enter' || e.code === 'NumpadEnter') pick(!!ch?.on);
+      else if (practice && e.code === 'KeyP') pick(!!ch?.on, true);
       else if (ch && e.code === 'Digit1') pick(false);
       else if (ch && e.code === 'Digit2') pick(true);
     };
-    el.onclick = (e) => { const b = e.target.closest('[data-on]'); if (b) pick(b.dataset.on === '1'); };
+    el.onclick = (e) => {
+      if (e.target.closest('[data-practice]')) return pick(!!ch?.on, true);
+      const b = e.target.closest('[data-on]'); if (b) pick(b.dataset.on === '1');
+    };
     removeEventListener('keydown', this.chooseKey); this.chooseKey = onKey; // 예전 창의 키 처리는 떼어 냄
     addEventListener('keydown', onKey);
     $('miniOverlay').appendChild(el);
@@ -152,6 +159,11 @@ export class MiniGame {
     if (this.goT > 0) { this.goT -= dt; if (this.goT <= 0) countdown(null); }
     if (this.duration) this.time = Math.max(0, this.time - dt);
     this.step(dt, t, keys);
+    if (this.practice && this.state === 'play') {
+      if (this.maxHearts) this.hearts = this.maxHearts; // 연습: 다쳐도 하트는 그대로
+      this.practiceT -= dt;
+      if (this.practiceT <= 0) this.finish();
+    }
     // 피격 깜빡임
     if (this.player) {
       if (this.hitFlash > 0) { this.hitFlash -= dt; this.player.visible = Math.floor(this.hitFlash * 15) % 2 === 0; }
@@ -174,14 +186,14 @@ export class MiniGame {
 
   // 위쪽 표시줄은 React(MiniHud)가 그림 — 여기선 값만 넘김
   setupHud() {
-    miniHud({ title: this.meta.title, hint: this.meta.hint, maxHearts: this.maxHearts, showTimer: !!this.duration });
+    miniHud({ title: this.practice ? `${this.meta.title} · 연습` : this.meta.title, hint: this.meta.hint, maxHearts: this.maxHearts, showTimer: !!this.duration });
   }
   renderHud() {
     miniHud({
       hearts: this.hearts ?? 0,
       timer: this.duration ? Math.round((this.time / this.duration) * 1000) / 10 : 0,
       score: this.score,
-      combo: this.extraText?.() || '',
+      combo: [this.practice && `🎯 연습 ${Math.max(0, Math.ceil(this.practiceT))}초`, this.extraText?.()].filter(Boolean).join(' · '),
     });
   }
 
@@ -192,14 +204,39 @@ export class MiniGame {
     this.leave();
   }
   // 미니게임에서 나갈 때 (main.js가 부름)
-  leave() { this.camCtl?.stop(); this.chosen = false; }
+  leave() { this.camCtl?.stop(); this.chosen = false; this.practice = false; }
 
   finish() {
-    if (this.state === 'done') return;
+    if (this.state === 'done' || this.state === 'practiceDone') return;
+    if (this.practice) { this.practiceDone(); return; }
     this.state = 'done';
     countdown(null);
     sfx.end();
     this.onEnd?.({ id: this.meta.id, title: this.resultTitle?.() || this.meta.resultTitle || '끝!', score: this.score, coins: this.coins?.() ?? this.score, rows: this.resultRows() });
+  }
+
+  // 연습 끝: 결과·보상 없이 '진짜로 시작 / 한 번 더 연습' (Esc = 나가기는 engine 이 처리 — 그래서 'done' 이 아닌 상태로 둠)
+  practiceDone() {
+    this.state = 'practiceDone';
+    countdown(null);
+    sfx.end();
+    $('miniOverlay').innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'panel game-intro';
+    el.innerHTML = `<h2>연습 끝!</h2>
+      <p class="gi-goal">이제 진짜로 해 볼까요? 진짜 판에서는 점수만큼 코인을 받아요.</p>
+      <div class="btn-row"><button class="btn big green" data-go="real">▶ 시작하기<small>Enter</small></button><button class="btn big" data-go="again">🎯 한 번 더 연습<small>P</small></button></div>
+      <p class="gi-foot">Enter = 시작 · P = 다시 연습 · Esc = 나가기</p>`;
+    const go = (practice) => { removeEventListener('keydown', onKey); sfx.click(); this.practice = practice; this.start(); };
+    const onKey = (e) => {
+      if (this.state !== 'practiceDone') return removeEventListener('keydown', onKey);
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') go(false);
+      else if (e.code === 'KeyP') go(true);
+    };
+    el.onclick = (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go === 'again'); };
+    removeEventListener('keydown', this.chooseKey); this.chooseKey = onKey; // 나갈 때 engine 이 떼어 냄
+    addEventListener('keydown', onKey);
+    $('miniOverlay').appendChild(el);
   }
 }
 

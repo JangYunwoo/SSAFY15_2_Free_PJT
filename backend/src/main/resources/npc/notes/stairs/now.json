@@ -53,7 +53,10 @@
   ]},
   {"id": "stairs.weather.1", "topic": "weather", "replies": [
     {"text": "맑은 날은 63층 꼭대기에서 김포까지 보여요!", "emotion": "happy"},
-    {"text": "바람 없는 날이 기록 내기 좋아요. 오늘이 딱 그래요.", "emotion": "happy"}
+    {"text": "바람 없는 날이 기록 내기 좋아요. 오늘이 딱 그래요.", "emotion": "happy"},
+    {"text": "비 오는 날은 계단이 미끄러워요. 그날은 기록 대신 자세 연습을 해요.", "emotion": "neutral"},
+    {"text": "더운 날은 계단에 열이 차요. 물 마시고 올라가는 게 제 규칙이에요.", "emotion": "neutral"},
+    {"text": "바람 센 날은 강변 달리기가 힘들어요. 대신 계단으로 들어가요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.rain.1", "topic": "rain", "replies": [
     {"text": "비 오면 강변 달리기는 쉬고 계단을 한 번 더 올라요. 계획은 다 있어요.", "emotion": "neutral"},
