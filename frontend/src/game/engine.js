@@ -409,6 +409,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     on: {
       welcome: (m) => {
         others.welcome(m, S.name);
+        world.railway?.resync(); // 트램을 기다리거나 타고 있었으면 (새) 서버에 다시 알림
         coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
         refreshSocial();
         // "환영해요" 알림 다음에 보여 줌
@@ -422,6 +423,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       leave: (id, quiet) => { const r = others.list.get(id); others.remove(id); if (r && !quiet) peopleToasts.leave(r.name); },
       away: (id, on) => others.away(id, on), // 💤
       state: (ps) => others.state(ps),
+      tram: (tr) => world.railway?.serverState(tr),
+      tramBoard: (k) => world.railway?.serverBoard(k),
+      tramAlight: (k) => world.railway?.serverAlight(k),
       roster: (ps) => others.roster(ps),
       look: (id, look) => others.look(id, look),
       vehicle: (id, v) => others.vehicle(id, v),
@@ -506,6 +510,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       reset: () => { if (ride.riding) getOffRide(); ride.clear(); others.clear(); },
     },
   });
+  if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   const ride = new RideAlong({ net }); // 🚗 친구 차 같이 타기 (동승)
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
   function getOffRide() {
@@ -556,7 +561,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'interior') return interiorPlace();
     if (mode === 'mini') return `mini:${miniEntry?.game || 'game'}`;
     if (roadRoom.place) return roadRoom.place; // 같이 달리기 레이스 공간 (같은 방 사람끼리만 보임)
-    if (trainRide) return 'train';
+    if (trainRide && world.railway?.boarded !== false) return 'train'; // 승강장에서 기다리는 동안은 섬에 보임
     if (taxi.riding) return 'boat';
     if (tour) return 'tour';
     return 'world';
@@ -851,6 +856,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Escape') closeSubway();
     } else if (mode === 'world' && trainRide) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Escape' && world.railway?.cancelWait()) { trainRide = null; ui.set({ ride: null }); toast('열차 기다리기를 그만뒀어요'); }
     } else if (mode === 'world') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
@@ -1427,8 +1433,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       goal = null; keys.clear(); airborne = false; vy = 0;
       trainRide = { from, to };
       world.railway.startRide(from.id, to.id, player.position);
-      ui.set({ ride: { to: to.name } });
-      toast('곧 열차가 들어와요~ 뿌우!');
+      ui.set({ ride: { to: to.name, wait: Math.ceil(world.railway.nextArrival(from.id)) } });
+      toast(`승강장에서 열차를 기다려요. 열차가 서면 저절로 타고 ${to.name}역에서 내려요`);
       return;
     }
     transition(() => {
@@ -1891,7 +1897,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const r = world.railway.updateRide(dt);
     player.position.set(r.x, r.y || 0, r.z);
     if (r.yaw !== undefined) yaw = r.yaw;
-    if (r.event === 'boarding') toast('탑승! 문이 닫힙니다~');
+    if (r.wait !== undefined && ui.get().ride?.wait !== Math.ceil(r.wait)) ui.set({ ride: { to: trainRide.to.name, wait: Math.ceil(r.wait) } });
+    if (r.event === 'boarding') { toast('열차가 들어왔어요. 탑승!'); ui.set({ ride: { to: trainRide.to.name } }); }
+    if (r.event === 'stop') { const st = world.stations.find((q) => q.id === r.stop); if (st) toast(`이번 역은 ${st.name}역입니다`); }
     if (r.event === 'arrived') { sfx.open(); toast(`${trainRide.to.name}역 도착! 띵동~`); }
     // 달리는 동안 카메라는 열차 뒤에서 따라감
     if (r.heading) {

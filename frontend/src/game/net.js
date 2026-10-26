@@ -222,6 +222,9 @@ export class IslandNet {
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
       case 'reconnect': this.moveLater(m.in); break;     // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;
+      case 'tram': this.on.tram?.(m.tr); break;               // 2호선 트램 자리 (0.2초마다, 서버가 움직임)
+      case 'tram.board': this.on.tramBoard?.(m.train); break; // 기다리던 내가 그 열차에 탐
+      case 'tram.alight': this.on.tramAlight?.(m.train); break; // 목적지에 섬
       case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
