@@ -36,8 +36,8 @@ export function themeCost(map, plan, theme) {
   }
 }
 
-// 꺾은선 다듬기: 칸 중심 계단 → 이동 평균 (양 끝 고정) → 길이 step 마다 다시 찍기
-function smooth(pts, win = 3) {
+// 꺾은선 다듬기: 칸 중심 계단 → 이동 평균 (양 끝 고정) → 길이 step 마다 다시 찍기 (차 길 안내 carNavigation 도 씀)
+export function smooth(pts, win = 3) {
   const out = pts.map((p, i) => {
     if (i < win || i >= pts.length - win) return { ...p };
     let x = 0, z = 0;
@@ -46,7 +46,7 @@ function smooth(pts, win = 3) {
   });
   return out;
 }
-function resample(pts, step = 1) {
+export function resample(pts, step = 1) {
   const out = [{ ...pts[0], s: 0 }];
   let s = 0, carry = 0;
   for (let i = 1; i < pts.length; i++) {

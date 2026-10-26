@@ -78,6 +78,53 @@ const trackIds = (process.env.TRACKS ?? 'monza').split(',').map((s) => s.trim())
 const tiers = process.env.TIERS ? process.env.TIERS.split(',').map((t) => findTier(t)) : TIERS;
 let ok = true;
 const summary: Record<string, unknown>[] = [];
+
+// MODELS=1: 같은 클래스 모델끼리 (레이싱 경험 4단계 · 성향 차이만): 기본 분배로 맵마다 같은 AI 운전.
+//  통과 = 어느 모델도 맵 평균보다 평균 1% 넘게 빠르지 않고, 맵이 둘 이상이면 모든 맵에서 1등인 모델이 없음 (장단점 교환).
+const MODEL_LIMIT = 0.01;
+if (process.env.MODELS) {
+  for (const tier of tiers) {
+    const seen = new Set<string>();
+    const models = CARS.filter((c) => c.spec.body === tier.body && c.cls === tier.cls).filter((c) => {
+      const key = c.spec.glb ?? (c.spec.body === 'kart' ? 'kart' : c.id);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (models.length < 2) continue;
+    const rel = new Map<string, number[]>(models.map((m) => [m.id, []]));
+    const wins = new Map<string, number>(models.map((m) => [m.id, 0]));
+    let tracks = 0;
+    for (const [id, layout] of trackIds.flatMap((t) => layoutsFor(t, tier.id))) {
+      let path: [number, number][] | null = null;
+      const times: number[] = [];
+      for (const m of models) {
+        const r = await lap(layout, path, m.id, normalizeStats({}));
+        path = r.path;
+        times.push(r.time);
+      }
+      if (times.some((x) => !Number.isFinite(x))) { ok = false; summary.push({ tier: tier.name, track: id, pass: false, note: '완주 못 함' }); continue; }
+      tracks++;
+      const avg = times.reduce((a, b) => a + b, 0) / times.length;
+      models.forEach((m, i) => rel.get(m.id)!.push(times[i] / avg));
+      // 1등 = 다음 차보다 0.05초 넘게 빠를 때만 (같으면 아무도 1등 아님)
+      const order = times.map((t, i) => [t, i] as const).sort((a, b) => a[0] - b[0]);
+      if (order[1][0] - order[0][0] > 0.05) wins.set(models[order[0][1]].id, wins.get(models[order[0][1]].id)! + 1);
+      summary.push({ tier: tier.name, track: id, ...Object.fromEntries(models.map((m, i) => [m.spec.brand, +times[i].toFixed(2)])) });
+    }
+    for (const m of models) {
+      const xs = rel.get(m.id)!;
+      const mean = xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+      const pass = mean >= 1 - MODEL_LIMIT && !(tracks > 1 && wins.get(m.id) === tracks);
+      ok &&= pass;
+      summary.push({ tier: tier.name, model: m.spec.brand, vsMean: `${((1 - mean) * 100).toFixed(2)}% 빠름`, wins: `${wins.get(m.id)}/${tracks}`, pass });
+    }
+  }
+  console.table(summary);
+  if (!ok) { console.error(`model balance: 어떤 모델이 평균보다 ${MODEL_LIMIT * 100}% 넘게 빠르거나 모든 맵 1등 · 완주 못 함`); process.exit(1); }
+  process.exit(0);
+}
+
 for (const tier of tiers) {
   const carId = CARS.find((c) => c.spec.body === tier.body && c.cls === tier.cls)!.id;
   for (const [id, layout] of trackIds.flatMap((t) => layoutsFor(t, tier.id))) {

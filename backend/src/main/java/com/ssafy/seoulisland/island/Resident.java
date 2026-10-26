@@ -66,8 +66,8 @@ final class Resident {
 
     /** 같이 타기: 내가 동승 중이면 그 운전자 (위치는 서버가 운전자 차 자리로 정함) */
     Resident seatOf;
-    /** 같이 타기: 내 차 조수석에 탄 주민 */
-    Resident rider;
+    /** 같이 타기: 내 차에 탄 주민들 (인원 제한 없음, 탄 순서) */
+    final java.util.Set<Resident> riders = new java.util.LinkedHashSet<>();
 
     /** 위치가 바뀌어서 다음 틱에 다른 사람들에게 보내야 함 */
     volatile boolean dirty;

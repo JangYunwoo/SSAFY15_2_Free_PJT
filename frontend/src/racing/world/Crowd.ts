@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TiledInstances } from './TiledInstances';
 import { QUALITY } from '../performance/Quality';
+import { npcHeadParts, type NpcLookLite } from './npcFigure';
 
 /**
  * Spectators: instanced low-poly people that bounce ("cheer") in the vertex
@@ -229,22 +230,58 @@ export function buildTribune(
   return { group, seats, disposables };
 }
 
-/** All spectators as tiled, LOD'd instances (near: detailed, far: blocks, very far: none). */
-export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial): { group: THREE.Group; disposables: { dispose(): void }[] } {
-  const { hi, lo } = personGeometries();
+/**
+ * 서울섬 주민 관중: 섬 주민 외형(npcFigure 머리 · 귀 · 눈 · 주둥이)에 응원 셔츠(인스턴스 색)를 입힌 앉은 모습.
+ * 몸 · 다리 · 팔은 personGeometries 와 같은 자리 (응원 애니메이션 · 셔츠 색 그대로).
+ */
+export function npcPersonGeometries(look: NpcLookLite): { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry } {
+  const head = (detail: 0 | 1) => npcHeadParts(look, 0.17, detail).map((p) => part(p.geometry.translate(0, 0.88, -0.02), p.color, 0));
+  const fur = parseInt(((look.type === 'human' ? look.skin : look.fur) ?? '#f2c29b').replace('#', ''), 16) || 0xf2c29b;
+  const hi = mergeGeometries([
+    part(new THREE.BoxGeometry(0.4, 0.46, 0.26).translate(0, 0.42, 0), 0xffffff, 1), // 응원 셔츠
+    ...head(1),
+    part(new THREE.BoxGeometry(0.4, 0.14, 0.42).translate(0, 0.1, -0.12), 0x2b2f3a, 0),
+    part(new THREE.BoxGeometry(0.1, 0.36, 0.1).translate(-0.27, 0.76, -0.05), 0xffffff, 1),
+    part(new THREE.BoxGeometry(0.1, 0.36, 0.1).translate(0.27, 0.76, -0.05), 0xffffff, 1),
+    part(new THREE.SphereGeometry(0.06, 6, 4).translate(-0.27, 0.97, -0.05), fur, 0), // 손 (털 · 피부)
+    part(new THREE.SphereGeometry(0.06, 6, 4).translate(0.27, 0.97, -0.05), fur, 0),
+  ])!;
+  const lo = mergeGeometries([
+    part(new THREE.BoxGeometry(0.42, 0.6, 0.3).translate(0, 0.43, 0), 0xffffff, 1),
+    ...head(0),
+  ])!;
+  return { hi, lo };
+}
+
+/**
+ * All spectators as tiled, LOD'd instances (near: detailed, far: blocks, very far: none).
+ * looks: 서울섬 주민 외형 몇 가지 — 주면 자리마다 그중 한 주민(종류마다 인스턴스 묶음 하나), 없으면 예전 관중.
+ */
+export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial, looks: readonly NpcLookLite[] = []): { group: THREE.Group; disposables: { dispose(): void }[] } {
   // Weaker devices fill fewer seats (evenly spread: golden-ratio sampling keeps every stand populated).
   const seats = QUALITY.crowd >= 1 ? all : all.filter((_, i) => ((i * 0.6180339887) % 1) < QUALITY.crowd);
-  const tiles = new TiledInstances(
-    [
-      { geometry: hi, material, distance: 0 },
-      { geometry: lo, material, distance: 90 },
-      { geometry: null, material: null, distance: 450 },
-    ],
-    seats.map((s) => s.matrix),
-    seats.map((s) => s.color),
-    { name: 'Crowd', tileSize: 120 },
-  );
-  return { group: tiles.group, disposables: [hi, lo] };
+  const kinds = looks.length ? looks.map((l) => npcPersonGeometries(l)) : [personGeometries()];
+  const group = new THREE.Group();
+  group.name = 'Crowd';
+  const disposables: { dispose(): void }[] = [];
+  kinds.forEach(({ hi, lo }, k) => {
+    // 자리마다 주민 하나 (위치로 정해 늘 같은 자리에 같은 주민)
+    const mine = kinds.length === 1 ? seats : seats.filter((s, i) => (Math.imul(i + 1, 2654435761) >>> 0) % kinds.length === k);
+    disposables.push(hi, lo);
+    if (!mine.length) return;
+    const tiles = new TiledInstances(
+      [
+        { geometry: hi, material, distance: 0 },
+        { geometry: lo, material, distance: 90 },
+        { geometry: null, material: null, distance: 450 },
+      ],
+      mine.map((s) => s.matrix),
+      mine.map((s) => s.color),
+      { name: `Crowd${k}`, tileSize: 120 },
+    );
+    group.add(tiles.group);
+  });
+  return { group, disposables };
 }
 
 /**

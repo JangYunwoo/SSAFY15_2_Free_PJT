@@ -75,10 +75,16 @@ class RacingSeasonApiTest {
                 """).params(w.id(), tier, rp, series, games, wins, peak).update();
     }
 
+    /** 지금 랭크 티어(프로필, 없으면 실버) 클래스 차: 서버는 클래스와 차가 맞는지 검사한다. */
+    String rankedCar(Who w) {
+        String tier = db.sql("SELECT tier FROM racing_profiles WHERE player_id=?").param(w.id()).query(String.class).optional().orElse("silver");
+        return RacingLeagueApiTest.CAR.get(tier);
+    }
+
     /** 랭크전 한 판: pace 1 = 기준 구간 그대로 (1위), 2 = 꼴찌. */
     JsonNode ranked(Who w, double pace) throws Exception {
         UUID raceId = UUID.randomUUID();
-        Res r = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", raceId, "carId", "kart-red", "carKey", "default", "stats", BALANCED), w, null);
+        Res r = send("POST", "/api/v1/racing/races/start", Map.of("mode", "ranked", "raceId", raceId, "carId", rankedCar(w), "carKey", "default", "stats", BALANCED), w, null);
         assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
         db.sql("UPDATE racing_race_tickets SET started_at = started_at - interval '30 minutes' WHERE race_id=?").param(raceId).update();
         var ref = RacingLeagueData.resolve(r.body().path("tier").asString(), r.body().path("mapId").asString(), LocalDate.now(RacingLeagueService.KST));

@@ -3,7 +3,7 @@
 //
 //  준비: 개발 서버  npx vite --port 5181   (백엔드 없이 손님으로)
 //  실행: node scripts/racing-center-browser.mjs [--url http://localhost:5181/] [--headless] [--repeat 10]
-//   섬 입장 → 레이싱 센터 → 메뉴(홈 → 모드 연습 → 차 → 맵 → 설정 → 출발) → 연습 몇 초 → Esc 결과 → 홈 → Esc 섬으로
+//   섬 입장 → 레이싱 센터 → 예전 메뉴(홈 → 모드 연습 → 차 → 설정 → 맵 → 출발, flags.ts legacy) → 연습 몇 초 → Esc 결과 → 홈 → Esc 섬으로
 //   를 repeat 번. 매번: 섬 HUD 가 숨었는지 · 레이싱 화면이 하나뿐인지 · 섬으로 돌아오면 레이싱 DOM 이 남지 않았는지,
 //   그리고 gc 뒤 JS heap · 섬 renderer.info(geometry · texture) 를 줄마다 JSON 으로.
 // ============================================================
@@ -71,6 +71,7 @@ try {
   await send('Page.enable'); await send('Runtime.enable');
   await send('Page.navigate', { url: URL_ });
   await waitFor('window.__game && window.__game.api', 90000, 250);
+  await evaluate(`localStorage.setItem('seoulisland.racing.flow', 'legacy')`); // 예전 화면 순서 (공통 흐름은 racing-flow-browser.mjs)
   await evaluate(`(async () => { const { defaultLook } = await import('/src/game/character.js'); await __game.api.enterWorld('레이서', defaultLook()); })()`);
   await waitFor(`document.querySelector('#view') && !document.querySelector('#makeScreen')`, 30000, 250);
   await sleep(1500);
@@ -85,9 +86,10 @@ try {
     await click('[data-act="go-mode"]');
     await click('[data-act="mode:practice"]');
     await click('[data-act="next:car"]');
-    await click('[data-act="next:map"]');
     await click('[data-act="next:settings"]');
+    await click('[data-act="ai:0"]'); // 혼자 연습 (손님 기본은 AI 5대 레이스)
     await click('[data-act="quality:low"]');
+    await click('[data-act="next:map"]');
     await click('[data-act="start"]');
     await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
     await sleep(1500);
@@ -115,7 +117,7 @@ try {
   await click('[data-act="recommend"]');
   const statsRec = await evaluate(`__game.racing.currentStats()`);
   await evaluate(`(() => { __game.racing.selection.drawn = { id: 'smoke', name: '스모크', livery: { color: 0x2266dd, accent: 0xffffff, pattern: { kind: 'stripes', color: 0xffd23f, scale: 1 } }, shape: null }; })()`);
-  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="next:map"]', '[data-act="next:settings"]', '[data-act="start"]']) await click(sel);
+  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="next:settings"]', '[data-act="ai:0"]', '[data-act="next:map"]', '[data-act="start"]']) await click(sel);
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
   await sleep(1500);
   await key('Escape');
@@ -130,7 +132,7 @@ try {
   // AI 레이스도 한 번: 출발 → 레이스 화면 → Esc 기권 → 홈 → 섬
   await evaluate('__game.enterRacing()');
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
-  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:race"]', '[data-act="next:car"]', '[data-act="next:map"]', '[data-act="next:settings"]', '[data-act="ai:3"]', '[data-act="laps:1"]', '[data-act="start"]']) await click(sel);
+  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="next:settings"]', '[data-act="ai:3"]', '[data-act="laps:1"]', '[data-act="next:map"]', '[data-act="start"]']) await click(sel);
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
   await sleep(2000);
   const race = await evaluate(`({ racers: document.querySelector('.racing-root.in-center') && window.__game.racing?.session?.race?.racers.length, items: !!window.__game.racing?.session?.arcade || !!document.querySelector('.racing-item') })`);
@@ -145,7 +147,7 @@ try {
   await sleep(800);
   await evaluate('__game.enterRacing()');
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
-  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:arcade"]', '[data-act="next:car"]', '[data-act="next:map"]', '[data-act="map:random"]', '[data-act="next:settings"]', '[data-act="ai:3"]', '[data-act="laps:1"]', '[data-act="quality:low"]', '[data-act="start"]']) await click(sel);
+  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:arcade"]', '[data-act="next:car"]', '[data-act="next:settings"]', '[data-act="ai:3"]', '[data-act="laps:1"]', '[data-act="quality:low"]', '[data-act="next:map"]', '[data-act="map:random"]', '[data-act="start"]']) await click(sel);
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
   await waitFor(`__game.racing?.session?.race?.state === 'racing'`, 15000, 200);
   await evaluate(`(() => { const a = __game.racing.session.arcade; const i = a.race.racers.findIndex((r) => r.isPlayer); a.items.cars[i].item = 'booster'; })()`);
@@ -166,9 +168,9 @@ try {
     await sleep(800);
     await evaluate('__game.enterRacing()');
     await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
-    for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="next:map"]', `[data-act="map:${kind}"]`]) await click(sel);
+    for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="next:settings"]', '[data-act="ai:0"]', '[data-act="quality:low"]', '[data-act="next:map"]', `[data-act="map:${kind}"]`]) await click(sel);
     if (kind === 'random') await evaluate(`(() => { const el = document.querySelector('.rc-seed'); el.value = '424242'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    for (const sel of ['[data-act="next:settings"]', '[data-act="quality:low"]', '[data-act="start"]']) await click(sel);
+    await click('[data-act="start"]');
     await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
     await sleep(1500);
     const name = await evaluate(`__game.racing?.session?.track?.name ?? null`);
@@ -185,9 +187,9 @@ try {
     await sleep(800);
     await evaluate('__game.enterRacing()');
     await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
-    for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="tier:gold"]', '[data-act="next:map"]']) await click(sel);
+    for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="tier:gold"]', '[data-act="next:settings"]', '[data-act="ai:0"]', '[data-act="quality:low"]', '[data-act="next:map"]']) await click(sel);
     const list = await evaluate(`[...document.querySelectorAll('[data-act^="track:"]')].map((e) => e.dataset.act.slice(6))`);
-    for (const sel of ['[data-act="track:seoul-yeouido"]', '[data-act="next:settings"]', '[data-act="quality:low"]', '[data-act="start"]']) await click(sel);
+    for (const sel of ['[data-act="track:seoul-yeouido"]', '[data-act="start"]']) await click(sel);
     await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
     await sleep(1500);
     const name = await evaluate(`__game.racing?.session?.track?.name ?? null`);

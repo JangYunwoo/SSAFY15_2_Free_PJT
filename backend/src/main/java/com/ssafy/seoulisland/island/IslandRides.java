@@ -13,14 +13,15 @@ import tools.jackson.databind.JsonNode;
 /**
  * 친구 차 같이 타기 (docs/designs/car-ride-along.md 1단계: 동승).
  *
- * <p>걷는 주민이 운전 중인 친구 차에 타고 싶다고 요청 → 운전자가 수락하면 조수석에 탄다.
+ * <p>걷는 주민이 운전 중인 친구 차에 타고 싶다고 요청 → 운전자가 수락하면 탄다. 인원 제한은 없다.
+ * 운전자가 차에서 내리거나 차를 넣으면 탄 사람이 전부 내린다.
  * 동승자의 위치는 브라우저가 보낸 값이 아니라 운전자 차 자리로 서버가 정한다.
  * {@link Island} 의 락 안에서만 불린다 (따로 동기화하지 않음).
  *
  * <pre>
  * 브라우저 → 서버  ride.ask { to } · ride.cancel {} · ride.answer { req, ok } · ride.leave {}
  * 서버 → 브라우저  ride.req { req, from, name, ttl } (운전자) · ride.req.gone { req } (운전자)
- *                  ride.denied { reason } (요청자) · ride { driver, rider|null } (모두)
+ *                  ride.denied { reason } (요청자) · ride { driver, riders[] } (모두)
  * </pre>
  */
 final class IslandRides {
@@ -125,9 +126,9 @@ final class IslandRides {
         }
         drop(q -> q.from() == from, "busy");
         from.seatOf = to;
-        to.rider = from;
+        to.riders.add(from);
         follow(to);
-        announce(to, from);
+        announce(to);
     }
 
     /** 같이 탈 수 없는 이유 (없으면 null). 친구 확인(DB)은 맨 마지막 */
@@ -144,17 +145,11 @@ final class IslandRides {
         if (from == to || !"world".equals(from.place) || !"world".equals(to.place)) {
             return "busy";
         }
-        if (from.seatOf != null || from.rider != null || (from.carOn && from.carDriving)) {
+        if (from.seatOf != null || !from.riders.isEmpty() || (from.carOn && from.carDriving)) {
             return "busy";
         }
         if (!to.carOn || !to.carDriving || to.seatOf != null) {
             return "no-car";
-        }
-        if (to.drawn != null) {
-            return "drawn"; // 그린 탈것은 v1 범위 밖
-        }
-        if (to.rider != null) {
-            return "full";
         }
         if (Math.hypot(from.x - to.carX, from.z - to.carZ) > near) {
             return "far";
@@ -169,15 +164,13 @@ final class IslandRides {
 
     /** 동승자 위치 = 운전자 차 자리 (브라우저가 보낸 x, z 는 안 믿음) */
     void follow(Resident driver) {
-        Resident r = driver.rider;
-        if (r == null) {
-            return;
-        }
-        if (r.x != driver.carX || r.z != driver.carZ) {
-            r.x = driver.carX;
-            r.z = driver.carZ;
-            r.dirty = true;
-            out.moved(r);
+        for (Resident r : driver.riders) {
+            if (r.x != driver.carX || r.z != driver.carZ) {
+                r.x = driver.carX;
+                r.z = driver.carZ;
+                r.dirty = true;
+                out.moved(r);
+            }
         }
     }
 
@@ -187,9 +180,9 @@ final class IslandRides {
      */
     void moved(Resident r) {
         if (r.seatOf != null && !"world".equals(r.place)) {
-            end(r.seatOf);
+            off(r);
         }
-        if (r.rider != null) {
+        if (!r.riders.isEmpty()) {
             if (!r.carOn || !r.carDriving || !"world".equals(r.place)) {
                 end(r);
             } else {
@@ -201,25 +194,38 @@ final class IslandRides {
         drop(p -> (p.from() == r && !walking) || (p.to() == r && !driving), "gone");
     }
 
-    /** 동승자 내리기 (동승자가 보내면 내림, 운전자가 보내면 내려 줌) */
+    /** 동승자 내리기 (동승자가 보내면 그 사람만 내림, 운전자가 보내면 모두 내려 줌) */
     void leave(Resident r) {
         if (r.seatOf != null) {
-            end(r.seatOf);
-        } else if (r.rider != null) {
+            off(r);
+        } else if (!r.riders.isEmpty()) {
             end(r);
         }
     }
 
-    /** 운전자 차에서 동승자를 내림. 내린 자리는 지금 차 자리 (브라우저가 근처 걸을 수 있는 곳을 골라 move 로 보냄) */
-    void end(Resident driver) {
-        Resident r = driver.rider;
-        if (r == null) {
+    /** 동승자 한 명을 내림. 내린 자리는 지금 차 자리 (브라우저가 근처 걸을 수 있는 곳을 골라 move 로 보냄) */
+    private void off(Resident r) {
+        Resident driver = r.seatOf;
+        if (driver == null) {
             return;
         }
-        driver.rider = null;
+        driver.riders.remove(r);
         r.seatOf = null;
         r.dirty = true;
-        announce(driver, null);
+        announce(driver);
+    }
+
+    /** 운전자 차에서 동승자를 모두 내림 (운전자가 내림 · 차를 넣음 · 섬을 떠남) */
+    void end(Resident driver) {
+        if (driver.riders.isEmpty()) {
+            return;
+        }
+        for (Resident r : driver.riders) {
+            r.seatOf = null;
+            r.dirty = true;
+        }
+        driver.riders.clear();
+        announce(driver);
     }
 
     /** 접속이 끊김 · 섬을 나감 */
@@ -235,7 +241,7 @@ final class IslandRides {
         for (Resident r : out.all()) {
             Resident d = r.seatOf;
             if (d != null && r.member != null && d.member != null && pair(r.member.playerId(), d.member.playerId(), a, b)) {
-                end(d);
+                off(r);
             }
         }
         drop(p -> p.from().member != null && p.to().member != null
@@ -249,11 +255,11 @@ final class IslandRides {
 
     // ---------- 보내기 ----------
 
-    private void announce(Resident driver, Resident rider) {
+    private void announce(Resident driver) {
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "ride");
         msg.put("driver", driver.id);
-        msg.put("rider", rider == null ? null : rider.id);
+        msg.put("riders", driver.riders.stream().map(r -> r.id).toList());
         out.broadcast(msg);
     }
 

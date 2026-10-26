@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TiledInstances } from './TiledInstances';
 import { QUALITY } from '../performance/Quality';
+import { npcPersonGeometries } from '../../world/Crowd';
+import type { NpcLookLite } from '../../world/npcFigure';
 
 /**
  * Spectators: instanced low-poly people that bounce ("cheer") in the vertex
@@ -230,21 +232,31 @@ export function buildTribune(
 }
 
 /** All spectators as tiled, LOD'd instances (near: detailed, far: blocks, very far: none). */
-export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial): { group: THREE.Group; disposables: { dispose(): void }[] } {
-  const { hi, lo } = personGeometries();
+export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial, looks: readonly NpcLookLite[] = []): { group: THREE.Group; disposables: { dispose(): void }[] } {
   // Weaker devices fill fewer seats (evenly spread: golden-ratio sampling keeps every stand populated).
   const seats = QUALITY.crowd >= 1 ? all : all.filter((_, i) => ((i * 0.6180339887) % 1) < QUALITY.crowd);
-  const tiles = new TiledInstances(
-    [
-      { geometry: hi, material, distance: 0 },
-      { geometry: lo, material, distance: 90 },
-      { geometry: null, material: null, distance: 450 },
-    ],
-    seats.map((s) => s.matrix),
-    seats.map((s) => s.color),
-    { name: 'Crowd', tileSize: 120 },
-  );
-  return { group: tiles.group, disposables: [hi, lo] };
+  // 관중 = 서울섬 주민 외형 몇 가지 (racing/world/Crowd npcPersonGeometries, 없으면 예전 관중)
+  const kinds = looks.length ? looks.map((l) => npcPersonGeometries(l)) : [personGeometries()];
+  const group = new THREE.Group();
+  group.name = 'Crowd';
+  const disposables: { dispose(): void }[] = [];
+  kinds.forEach(({ hi, lo }, k) => {
+    const mine = kinds.length === 1 ? seats : seats.filter((s, i) => (Math.imul(i + 1, 2654435761) >>> 0) % kinds.length === k);
+    disposables.push(hi, lo);
+    if (!mine.length) return;
+    const tiles = new TiledInstances(
+      [
+        { geometry: hi, material, distance: 0 },
+        { geometry: lo, material, distance: 90 },
+        { geometry: null, material: null, distance: 450 },
+      ],
+      mine.map((s) => s.matrix),
+      mine.map((s) => s.color),
+      { name: `Crowd${k}`, tileSize: 120 },
+    );
+    group.add(tiles.group);
+  });
+  return { group, disposables };
 }
 
 /**

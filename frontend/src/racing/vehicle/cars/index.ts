@@ -1,3 +1,4 @@
+import { IslandKartVisual } from './IslandKartVisual';
 import type { EngineSoundProfile } from '../../audio/EngineSound';
 import { buildGearbox, buildPhysics, buildSound } from '../catalog/build';
 import { carInfo, resolveCarId, type CarInfo } from '../catalog';
@@ -29,6 +30,8 @@ export interface CarDefinition extends CarInfo {
   createVisual(color?: number, driver?: number, seated?: boolean): VehicleVisual;
 }
 
+const boxKart = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('kart') === 'box';
+
 function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent, f1?: F1Livery, seated = false): VehicleVisual {
   if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
   if (spec.cls === 'formula') {
@@ -37,7 +40,8 @@ function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver
     const scale: [number, number, number] = [(width / 2 - 0.15) / 0.81, Math.min(1, 0.9 + width * 0.05), wheelbase / 3.5];
     return new FormulaCarVisual(physics, color ?? spec.color, accent ?? 0xf2f2f2, { scale, aeroscreen: spec.body === 'indy' }).optimize();
   }
-  if (spec.body === 'kart') return new KartVisual(physics, spec, color ?? spec.color, accent, !seated).optimize();
+  // Z 카트 = 섬의 실제 기본 카트 차체 (IslandKartVisual, 운전자는 앉히는 캐릭터). 예전 상자 카트(KartVisual)는 ?kart=box 로만
+  if (spec.body === 'kart') return (boxKart() ? new KartVisual(physics, spec, color ?? spec.color, accent, !seated) : new IslandKartVisual(physics, spec, color ?? spec.color, accent)).optimize();
   // 리그 GT4 · GT3: 오픈소스 모델 차체 (아직 안 받았으면 아래 코드 모양)
   if (spec.glb && gtModelReady(spec.glb)) return new GltfGtVisual(physics, spec, spec.glb, color ?? spec.color, accent).optimize();
   return new ParametricCarVisual(physics, spec, color ?? spec.color, accent).optimize();
