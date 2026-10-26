@@ -26,6 +26,7 @@ import RoadRaceHud from './RoadRaceHud.jsx';
 import RoadRoomPanel from './RoadRoomPanel.jsx';
 import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
+import TutorialCard from './TutorialCard.jsx';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
 function Joystick({ engine }) {
@@ -130,6 +131,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <nav className="hud-menu-items" aria-label="섬 메뉴">
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             <ResidentsPanel engine={engine} />
+            <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvival()}>🎯 그림 총 서바이벌 <small>테스트</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvivalCoop()}>👥 그림 총 협동 생존 <small>2~4인</small></button>}
             {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
@@ -148,6 +150,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </nav>
         </details>
         <VoiceControls engine={engine} />
+        <TutorialCard engine={engine} />
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
