@@ -16,6 +16,9 @@ import { chooseVehicle, myVehicles, vehicleCreationOptions } from '../api/vehicl
 import VehicleCreationEntry from './VehicleCreationEntry.jsx';
 import { createCreationOptions, entryTab, flowOn, MODE, MODE_TAB } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
+import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
+import { singleFlight } from '../vehicle/singleFlight.js';
+import { walletApi } from '../api/walletApi.js';
 import '../styles/vehicleCreation.css';
 import { market } from '../game/market.js';
 
@@ -52,6 +55,9 @@ const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 
 
 // AI 생성에 보낸 마지막 그림 (이번 판에서만). AI 가 실패하면 이 그림으로 3D 실루엣 탈것을 바로 만든다
 let lastAiSource = null;
+let lastAiUrl = null; // 같은 그림의 미리보기 주소 (새 화면: 결과와 비교 · 서버 주소가 없을 때)
+// AI 접수는 한 번에 하나: 빨리 두 번 눌러도 그림 올리기 · 생성 접수(벨 차감)가 두 번 가지 않게
+const submitOnce = singleFlight();
 let drawnSeq = 0;
 const blobImage = (blob) => async () => { const r = await readImage(blob); if (!r.ok) throw new Error(r.code); return r.image; };
 // 그린 탈것을 어느 쪽에서 본 그림인지 (앞모습 · 옆모습 = 부풀린 몸, 앞+옆 = 두 장을 합친 몸). 다음 방문에도 남김 (실패해도 기본값: 앞모습)
@@ -80,8 +86,10 @@ export default function GaragePanel({ engine }) {
   const setView = (v) => { setPickState({ view: v }); savePick({ view: v }); };
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
+  const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
+  const customDirty = useRef(false); // 꾸미기 탭에 저장 안 한 편집이 있음
   const resume = useRef(false);  // 이번에 연 뒤 아직 사용자가 탭을 고르지 않음 → 작업이 있으면 그리기 탭으로
   const note = hint || jobNote;
 
@@ -98,6 +106,7 @@ export default function GaragePanel({ engine }) {
     resume.current = true;
     creationOptions.refresh(accountKey(ui.get()));
     if (first === 'home') gaEvent('vehicle_creation_opened', {});
+    setAiAsk(null);
     setPainting(null);
     loadMine();
     garageJob.attach();
@@ -129,11 +138,18 @@ export default function GaragePanel({ engine }) {
   // AI 생성이 실패하면 오류로 끝내지 않고 같은 그림으로 3D 실루엣 탈것을 바로 만든다
   // (새로고침 뒤 되찾은 실패 작업은 그림이 없으니 원래 오류 화면 + 다시 그리기)
   useEffect(() => {
-    if (phase !== 'error' || !lastAiSource) return;
+    if (flow || phase !== 'error' || !lastAiSource) return; // 새 화면은 실패 · 환불을 먼저 보여 주고 "바로 탈것 만들기"를 고르게 함
     const src = lastAiSource;
     lastAiSource = null;
     setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, reason: 'ai-failed' });
   }, [phase]);
+
+  // 작업이 끝나거나(환불 · 확정) 다시 시도로 새로 빠지면 지갑을 다시 받아 화면 벨을 서버 값으로 (회원만)
+  const chargeKey = `${phase}:${job?.jobId ?? ''}:${job?.charge?.status ?? ''}:${job?.userRetryCount ?? 0}`;
+  useEffect(() => {
+    if (!open || !member || !['working', 'error', 'cancelled', 'ready'].includes(phase) || !job?.jobId) return;
+    walletApi.wallet().then((w) => engine?.coinsChanged?.(w?.coinBalance)).catch(() => {});
+  }, [chargeKey]); // eslint-disable-line react-hooks/exhaustive-deps -- 정산 상태가 바뀔 때만
 
   // 올린 그림 미리보기 주소는 바뀌거나 창이 사라질 때 놓는다
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
@@ -142,12 +158,21 @@ export default function GaragePanel({ engine }) {
   if (!open) return null;
 
   // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
-  const close = () => { garageJob.detach(); engine?.closeGarage(); };
+  // 꾸미기에 저장 안 한 편집이 있으면 닫기 · 다른 탭 전에 묻는다 (사본은 이 탭에 남아 다음에 이어 고칠 수 있음)
+  const leaveOk = () => !customDirty.current || typeof window === 'undefined'
+    || window.confirm('저장 안 한 꾸미기가 있어요. 그래도 나갈까요? (이 탭에 사본이 남아서 다음에 이어 고칠 수 있어요)');
+  const close = () => { if (!leaveOk()) return; customDirty.current = false; garageJob.detach(); engine?.closeGarage(); };
+  // Esc 는 섬(engine)이 창을 닫는다. 저장 안 한 편집이 있으면 여기서 먼저 받아 물어본다
+  const escape = (e) => { if (e.key === 'Escape' && customDirty.current) { e.preventDefault(); close(); } };
 
   const reset = () => { setHint(''); garageJob.dismiss(); };
 
   // 사용자가 탭을 직접 고르면 작업 이어 보기로 끌고 가지 않는다
-  const choose = (t) => { resume.current = false; setTab(t); };
+  const choose = (t) => {
+    if (tab === 'custom' && t !== 'custom' && !leaveOk()) return;
+    if (t !== 'custom') customDirty.current = false;
+    resume.current = false; setTab(t);
+  };
   // 진입 화면에서 방식 고르기: AI 는 옆모습 그림이 있어야 AI 단추가 보여서 옆모습으로 맞춘다
   function pickMode(m) {
     gaEvent('vehicle_creation_mode_selected', { mode: m });
@@ -161,16 +186,37 @@ export default function GaragePanel({ engine }) {
     if (!upload && (!board || board.isEmpty())) { setHint('먼저 자동차를 그려 주세요.'); return; }
     if (!upload && !anyway && board.measure?.().tooSmall) { setSmall(true); setHint(''); return; }
     setSmall(false); setHint('');
+    if (flow) { // 새 화면: 비용 · 예상 시간 · 환불 규칙을 보여 주고 한 번 더 확인
+      const blob = upload?.blob ?? await board.toBlob();
+      setAiAsk({ blob, url: URL.createObjectURL(blob) });
+      return;
+    }
+    await submitAi(upload?.blob ?? await board.toBlob());
+  }
+  const submitAi = submitOnce(async (blob) => {
+    if (garageJob.get().phase !== 'idle') return; // 이미 보낸 작업이 있음
     const g = garageJob.begin(STEP_LABEL.presign);
     try {
-      const blob = upload?.blob ?? await board.toBlob();
       lastAiSource = blob;
       const file = await uploadImage(blob, (step) => garageJob.uploadNote(g, STEP_LABEL[step] || ''));
-      garageJob.start(g, await createJob(file.fileId));
+      const created = await createJob(file.fileId);
+      engine?.coinsChanged?.(created?.coinBalance); // 접수 때 빠진 벨을 바로 보여 줌
+      garageJob.start(g, created);
     } catch (e) {
-      garageJob.fail(g, e?.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.');
+      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? '벨이 모자라요. 미니게임으로 벨을 모아 보세요.' : (e?.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.'));
     }
+  });
+  function confirmAi() {
+    const ask = aiAsk;
+    if (!ask) return;
+    if (lastAiUrl) URL.revokeObjectURL(lastAiUrl);
+    lastAiUrl = ask.url;
+    setAiAsk(null);
+    submitAi(ask.blob);
   }
+  function cancelAsk() { if (aiAsk?.url) URL.revokeObjectURL(aiAsk.url); setAiAsk(null); }
+  // 새 화면 실패: 같은 그림으로 브라우저에서 바로 3D 탈것 (벨 없음)
+  const drawnFromAi = lastAiSource ? () => { const src = lastAiSource; setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, reason: 'ai-failed' }); } : null;
 
   // 그림 파일 올리기: 형식(매직 바이트)·크기·해상도를 먼저 보고, 통과하면 판 대신 이 그림을 쓴다
   async function pickFile(e) {
@@ -248,7 +294,7 @@ export default function GaragePanel({ engine }) {
   const cells = view === 'both' ? ['front', 'side'] : ['front'];
 
   return (
-    <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기">
+    <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기" onKeyDown={escape}>
       <div className={`panel garage${drawFit ? ' draw-fit' : ''}${flow ? ' vce-on' : ''}`}>
         <div className="shop-head">
           <h2>🚗 내 차 만들기</h2>
@@ -270,7 +316,7 @@ export default function GaragePanel({ engine }) {
 
         {tab === 'shop' && <VehicleModelShop engine={engine} coins={coins} />}
 
-        {tab === 'custom' && <VehicleCustomizationPanel engine={engine} />}
+        {tab === 'custom' && <VehicleCustomizationPanel engine={engine} newFlow={flow} onDirtyChange={(d) => { customDirty.current = d; }} onShop={() => choose('shop')} />}
 
         {tab === 'draw' && drawn && (
           <div className="garage-body">
@@ -285,8 +331,12 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && (
           <div className={`garage-body${drawn ? ' hidden' : ''}${phase === 'idle' ? ' garage-draw' : ''}`}>
             {/* 판(넓은 화면: 왼쪽 · 앞+옆이면 두 장 나란히) | 보기 방향 · 도구 · 만들기(오른쪽). 폰은 한 줄 도구 + 판 + 버튼, 앞+옆은 탭 */}
+            {phase === 'idle' && aiAsk && (
+              <AiConfirm preview={aiAsk.url} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
+                onCancel={cancelAsk} onConfirm={confirmAi} />
+            )}
             {phase === 'idle' && (
-              <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}`}><div className="garage-draw-cells">
+              <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}${aiAsk ? ' hidden' : ''}`}><div className="garage-draw-cells">
                 {cells.map((sl) => {
                   const up = sl === 'side' ? sideUpload : upload;
                   const on = view !== 'both' || slot === sl;
@@ -307,7 +357,7 @@ export default function GaragePanel({ engine }) {
                 })}
               </div></div>
             )}
-            {phase === 'idle' && (
+            {phase === 'idle' && !aiAsk && (
               <div className="garage-draw-side">
                 <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
                   <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
@@ -346,7 +396,19 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
 
-            {(phase === 'uploading' || phase === 'working') && (
+            {flow && (phase === 'uploading' || phase === 'working') && (
+              <AiProgress phase={phase} job={job} note={note} cancelling={cancelling} onCancel={() => garageJob.cancel()} onClose={close} />
+            )}
+            {flow && phase === 'working' && notice && <p className="garage-note" role="alert">{notice}</p>}
+            {flow && (phase === 'error' || phase === 'cancelled') && (
+              <AiFailure job={job} note={jobNote} notice={notice} retryable={retryable} onRedraw={reset} onRetry={() => garageJob.retry()}
+                onCustomize={() => choose('custom')} onDrawn={drawnFromAi && (() => { reset(); drawnFromAi(); })} />
+            )}
+            {flow && (phase === 'ready' || phase === 'saving' || phase === 'saved') && artifact?.previewUrl && (
+              <AiResult job={job} localOriginal={lastAiUrl} phase={phase} note={note} onRemake={reset} onSave={keep} onCustomize={() => choose('custom')} />
+            )}
+
+            {!flow && (phase === 'uploading' || phase === 'working') && (
               <div className="garage-wait">
                 <div className="garage-spin" aria-hidden="true" />
                 <b>{phase === 'uploading' ? note : cancelling ? '취소하는 중… 지금 단계가 끝나면 멈춰요' : (JOB_LABEL[job?.status] || '만드는 중')}</b>
@@ -355,7 +417,7 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
 
-            {(phase === 'ready' || phase === 'saving' || phase === 'saved') && artifact?.previewUrl && (
+            {!flow && (phase === 'ready' || phase === 'saving' || phase === 'saved') && artifact?.previewUrl && (
               <div className="garage-done">
                 <VehiclePreview url={artifact.previewUrl} />
                 <p className="garage-size">
@@ -364,17 +426,17 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
 
-            {phase === 'error' && (
+            {!flow && phase === 'error' && (
               <div className="garage-fail" role="alert">
                 <b>{jobNote}</b>
                 {THIN_WIDTH_FAIL.test(jobNote) && <small>{THIN_WIDTH_HINT}</small>}
                 {notice && <small>{notice}</small>}
               </div>
             )}
-            {phase === 'cancelled' && <div className="garage-fail"><b>{jobNote}</b></div>}
-            {phase === 'working' && notice && <p className="garage-note" role="alert">{notice}</p>}
+            {!flow && phase === 'cancelled' && <div className="garage-fail"><b>{jobNote}</b></div>}
+            {!flow && phase === 'working' && notice && <p className="garage-note" role="alert">{notice}</p>}
 
-            {phase !== 'idle' && <div className="garage-actions">
+            {!flow && phase !== 'idle' && <div className="garage-actions">
               {phase === 'working' && <>
                 <button type="button" className="btn" onClick={close}>창 닫기</button>
                 <button type="button" className="btn" disabled={cancelling} onClick={() => garageJob.cancel()}>
@@ -391,7 +453,7 @@ export default function GaragePanel({ engine }) {
               )}
               {phase === 'error' && retryable && <button type="button" className="btn green" onClick={() => garageJob.retry()}>다시 시도</button>}
             </div>}
-            {note && !['idle', 'uploading', 'error', 'cancelled'].includes(phase) && <p className="garage-note">{note}</p>}
+            {!flow && note && !['idle', 'uploading', 'error', 'cancelled'].includes(phase) && <p className="garage-note">{note}</p>}
           </div>
         )}
 

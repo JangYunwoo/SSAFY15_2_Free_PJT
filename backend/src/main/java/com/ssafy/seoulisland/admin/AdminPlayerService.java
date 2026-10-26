@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class AdminPlayerService {
 
-    private static final int SEARCH_LIMIT = 20;
+    private static final int SEARCH_LIMIT = 50;
 
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -53,38 +53,74 @@ public class AdminPlayerService {
         this.json = json;
     }
 
-    /** 닉네임 일부 · 로그인 id(GitLab id 포함) · 플레이어 id · 섬 공개 번호(지금 섬에 있는 사람만)로 찾는다. */
+    /** 목록 거르기: 전체 · 지금 접속 · 최근 7일 가입 · 베타 테스터 · 관리자 · 정지 */
+    private static final Map<String, String> FILTERS = Map.of(
+            "online", "EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)",
+            "new", "p.created_at >= now() - interval '7 days'",
+            "beta", "p.beta_tester",
+            "admin", "a.role = 'ADMIN'",
+            "suspended", "a.status = 'SUSPENDED'");
+    /** 목록 순서: 최근 가입 · 오래된 가입 · 잔액 많은 순 · 최근 접속 순 */
+    private static final Map<String, String> SORTS = Map.of(
+            "recent", "p.created_at DESC",
+            "oldest", "p.created_at ASC",
+            "coin", "p.coin_balance DESC, p.created_at DESC",
+            "seen", "last_seen DESC NULLS LAST, p.created_at DESC");
+
+    /**
+     * 유저 목록. 검색어가 없으면 전체를 {@code sort} 순서로 {@link #SEARCH_LIMIT} 명씩 ({@code offset} 부터).
+     * 검색어는 닉네임 일부 · 로그인 id(GitLab id 포함) · 플레이어 id · 섬 공개 번호(지금 섬에 있는 사람만).
+     */
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> search(String q) {
+    public Map<String, Object> search(String q, String filter, String sort, int offset) {
         String query = q == null ? "" : q.strip();
-        if (query.isEmpty()) {
-            return List.of();
+        List<String> where = new ArrayList<>();
+        List<Object> params = new ArrayList<>();
+        UUID id = null;
+        if (!query.isEmpty()) {
+            id = uuidOrNull(query);
+            if (id == null && query.matches("m[0-9a-z]{10}")) {
+                Island live = island.getIfAvailable();
+                id = live == null ? null : live.playerIdByPublicId(query);
+            }
+            where.add("(p.id = ? OR p.nickname ILIKE ? OR p.account_id IN (SELECT account_id FROM auth_identities WHERE provider_subject = ?))");
+            params.add(id);
+            params.add(likeOrNull(query));
+            params.add(query);
         }
-        UUID id = uuidOrNull(query);
-        if (id == null && query.matches("m[0-9a-z]{10}")) {
-            Island live = island.getIfAvailable();
-            id = live == null ? null : live.playerIdByPublicId(query);
+        String condition = FILTERS.get(filter == null ? "" : filter);
+        if (condition != null) {
+            where.add(condition);
         }
-        String like = likeOrNull(query);
-        return db.sql("""
-                SELECT p.id, p.nickname, p.coin_balance, p.created_at, a.status, a.role,
-                       EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL) AS online
+        String order = SORTS.getOrDefault(sort == null ? "" : sort, SORTS.get("recent"));
+        params.add(SEARCH_LIMIT + 1);
+        params.add(Math.max(0, offset));
+        List<Map<String, Object>> rows = db.sql("""
+                SELECT p.id, p.nickname, p.coin_balance, p.created_at, p.beta_tester, a.status, a.role,
+                       EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL) AS online,
+                       (SELECT max(s.started_at) FROM play_sessions s WHERE s.player_id = p.id) AS last_seen
                   FROM players p JOIN accounts a ON a.id = p.account_id
-                 WHERE p.id = ? OR p.nickname ILIKE ?
-                    OR p.account_id IN (SELECT account_id FROM auth_identities WHERE provider_subject = ?)
-                 ORDER BY (p.id = ?) DESC, p.created_at DESC
-                 LIMIT ?
-                """).params(id, like, query, id, SEARCH_LIMIT).query((rs, i) -> {
+                """ + (where.isEmpty() ? "" : " WHERE " + String.join(" AND ", where))
+                + " ORDER BY " + order + " LIMIT ? OFFSET ?").params(params).query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("nickname", rs.getString("nickname"));
                     m.put("coinBalance", rs.getLong("coin_balance"));
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
+                    Timestamp seen = rs.getTimestamp("last_seen");
+                    m.put("lastSeenAt", seen == null ? null : seen.toInstant().toString());
                     m.put("status", rs.getString("status"));
                     m.put("role", rs.getString("role"));
+                    m.put("betaTester", rs.getBoolean("beta_tester"));
                     m.put("online", rs.getBoolean("online"));
                     return m;
                 }).list();
+        boolean more = rows.size() > SEARCH_LIMIT;
+        if (id != null) {
+            UUID exact = id;
+            rows.sort((x, y) -> Boolean.compare(exact.equals(y.get("id")), exact.equals(x.get("id"))));
+        }
+        return Map.of("players", more ? rows.subList(0, SEARCH_LIMIT) : rows, "hasMore", more);
     }
 
     /**
