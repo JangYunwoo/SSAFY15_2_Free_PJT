@@ -118,6 +118,46 @@ export function QaBoard({ focus, onFocused }) {
   );
 }
 
+const AUTOFIX_TEMPLATE = ['고칠 것: ', '기대 동작: ', '건드리지 말 것: ', ''].join('\n');
+
+// 🤖 자동 작업에 맡기기: 관리자가 "어떻게 고칠지" 를 쓰고 확인 → GitLab 이슈에 지시 댓글 + auto-fix 라벨 (큐)
+//  → scripts/qa-autofix.sh 가 가져가 고치고 MR (사람이 보고 머지 → 이슈 닫힘 → 신고자 메일)
+//  신고 본문은 테스터 글이라 일꾼은 설명으로만 읽는다. 따르는 건 여기 쓴 지시뿐
+function AutoFix({ id, t, onDone }) {
+  const sent = t.notes.some((n) => n.body.startsWith('🤖 자동 작업 맡김'));
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(AUTOFIX_TEMPLATE);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!window.confirm('이 지시대로 자동 작업에 맡길까요? 테스트를 통과하면 바로 main 에 머지 · 배포돼요.')) return;
+    setBusy(true); setError('');
+    call('POST', `/admin/tickets/${id}/auto-fix`, { instruction: text.trim() })
+      .then((r) => { setOpen(false); onDone(r); }).catch((err) => setError(why(err))).finally(() => setBusy(false));
+  };
+  if (!open) {
+    return (
+      <p>
+        <button type="button" onClick={() => setOpen(true)}>🤖 {sent ? '자동 작업 다시 맡기기' : '자동 작업 맡기기'}</button>
+        {sent && <small className="muted"> 맡김 — 진행은 GitLab 이슈 #{t.gitlabIssue.iid} 라벨 · 댓글에서</small>}
+      </p>
+    );
+  }
+  return (
+    <form className="card" onSubmit={submit}>
+      <h3>🤖 자동 작업 지시</h3>
+      <p className="muted">어떻게 고칠지 써 주세요. 일꾼은 이 지시만 따르고, 신고 내용은 참고 설명으로만 봐요.</p>
+      <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button type="submit" disabled={busy || text.trim().length < 10}>확인 · 맡기기</button>
+        <button type="button" className="ghost" onClick={() => setOpen(false)}>취소</button>
+      </div>
+    </form>
+  );
+}
+
 function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
   const [t, setT] = useState(null);
   const [error, setError] = useState('');
@@ -194,6 +234,7 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
       {t.gitlabIssue && <p>GitLab: {t.gitlabIssue.url
         ? <a href={t.gitlabIssue.url} target="_blank" rel="noreferrer">#{t.gitlabIssue.iid}</a> : `#${t.gitlabIssue.iid}`} <small className="muted">(이슈가 닫히면 자동으로 해결)</small></p>}
       {t.gitlabError && <p className="error">GitLab 이슈 실패: {t.gitlabError}</p>}
+      {t.gitlabIssue && ['TRIAGED', 'IN_PROGRESS'].includes(t.status) && <AutoFix id={id} t={t} onDone={(r) => { setT(r); onChanged(); }} />}
       {t.duplicateOf && <p>원본: <button type="button" className="ghost" onClick={() => onOpen(t.duplicateOf)}><code>{short(t.duplicateOf)}</code></button></p>}
       {t.duplicates.length > 0 && <p>이 티켓의 중복: {t.duplicates.map((d) => <button key={d.id} type="button" className="ghost" onClick={() => onOpen(d.id)}>{d.title}</button>)}</p>}
       <pre className="ticket-body">{t.body}</pre>

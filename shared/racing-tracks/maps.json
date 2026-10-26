@@ -1,6 +1,12 @@
 {
   "tiers": {
     "silver": [
+      "seoul-isl-kart-gangnam",
+      "seoul-isl-kart-seocho",
+      "seoul-isl-kart-yongsan",
+      "seoul-isl-kart-nowon",
+      "seoul-isl-kart-gwangjin",
+      "seoul-isl-kart-seongbuk",
       "seoul-cityhall-short",
       "seoul-yeouido-park",
       "seoul-banpo-short",
@@ -12,7 +18,11 @@
       "seoul-cityhall",
       "seoul-yeouido",
       "seoul-banpo",
-      "seoul-jamsil"
+      "seoul-jamsil",
+      "seoul-isl-gt4-yongsan",
+      "seoul-isl-gt4-gwangjin",
+      "seoul-isl-gt4-gangnam",
+      "seoul-isl-gt4-seongbuk"
     ],
     "platinum": [
       "monaco",
@@ -22,7 +32,11 @@
       "saopaulo",
       "budapest",
       "montreal",
-      "catalunya"
+      "catalunya",
+      "seoul-isl-gt3-yongsan",
+      "seoul-isl-gt3-nowon",
+      "seoul-isl-gt3-gwangjin",
+      "seoul-isl-gt3-gangnam"
     ],
     "diamond": [
       "melbourne",
@@ -48,7 +62,11 @@
       "saopaulo",
       "lasvegas",
       "lusail",
-      "yasmarina"
+      "yasmarina",
+      "seoul-isl-f1-yongsan",
+      "seoul-isl-f1-nowon",
+      "seoul-isl-f1-gwangjin",
+      "seoul-isl-f1-gangnam"
     ]
   },
   "seoul": [
@@ -150,6 +168,132 @@
         "백제고분로",
         "석촌호수로"
       ]
+    },
+    {
+      "id": "seoul-isl-kart-gangnam",
+      "name": "강남 카트 블록 서킷",
+      "location": "서울섬 강남구",
+      "km": 0.44,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-seocho",
+      "name": "서초 카트 블록 서킷",
+      "location": "서울섬 서초구",
+      "km": 0.47,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-yongsan",
+      "name": "용산 카트 블록 서킷",
+      "location": "서울섬 용산구",
+      "km": 0.44,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-nowon",
+      "name": "노원 카트 블록 서킷",
+      "location": "서울섬 노원구",
+      "km": 0.43,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-gwangjin",
+      "name": "광진 카트 블록 서킷",
+      "location": "서울섬 광진구",
+      "km": 0.42,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-seongbuk",
+      "name": "성북 카트 블록 서킷",
+      "location": "서울섬 성북구",
+      "km": 0.44,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt4-yongsan",
+      "name": "용산 시가지 서킷",
+      "location": "서울섬 용산구",
+      "km": 1.97,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt4-gwangjin",
+      "name": "광진 시가지 서킷",
+      "location": "서울섬 광진구",
+      "km": 1.96,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt4-gangnam",
+      "name": "강남 시가지 서킷",
+      "location": "서울섬 강남구",
+      "km": 1.96,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt4-seongbuk",
+      "name": "성북 시가지 서킷",
+      "location": "서울섬 성북구",
+      "km": 1.96,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-yongsan",
+      "name": "용산 시가지 서킷",
+      "location": "서울섬 용산구",
+      "km": 3.16,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-nowon",
+      "name": "노원 시가지 서킷",
+      "location": "서울섬 노원구",
+      "km": 3.12,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-gwangjin",
+      "name": "광진 시가지 서킷",
+      "location": "서울섬 광진구",
+      "km": 3.14,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-gangnam",
+      "name": "강남 시가지 서킷",
+      "location": "서울섬 강남구",
+      "km": 3.12,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-yongsan",
+      "name": "용산 시가지 서킷",
+      "location": "서울섬 용산구",
+      "km": 4.45,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-nowon",
+      "name": "노원 시가지 서킷",
+      "location": "서울섬 노원구",
+      "km": 4.4,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-gwangjin",
+      "name": "광진 시가지 서킷",
+      "location": "서울섬 광진구",
+      "km": 4.43,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-gangnam",
+      "name": "강남 시가지 서킷",
+      "location": "서울섬 강남구",
+      "km": 4.41,
+      "roads": []
     }
   ]
 }
