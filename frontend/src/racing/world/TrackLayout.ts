@@ -283,11 +283,11 @@ export function applyCircuitSpecifics(layout: TrackLayout): void {
   }
   if (layout.id === 'catalunya' || layout.id === 'yasmarina') {
     // Current layouts from OSM (scripts/fetch-osm-circuit.ts); widths from TUMFTM.
-    layout.attribution = 'Track: © OpenStreetMap contributors (ODbL), widths TUMFTM racetrack-database (LGPL-3.0)';
+    layout.attribution = 'Track: © OpenStreetMap contributors (ODbL), widths TUMFTM racetrack-database (LGPL-3.0, 전문 /licenses/LGPL-3.0.txt)';
   }
   if (layout.id === 'melbourne') {
     // 2022 layout from OSM (scripts/fetch-albertpark.ts); widths from TUMFTM.
-    layout.attribution = 'Track: © OpenStreetMap contributors (ODbL), widths TUMFTM racetrack-database (LGPL-3.0)';
+    layout.attribution = 'Track: © OpenStreetMap contributors (ODbL), widths TUMFTM racetrack-database (LGPL-3.0, 전문 /licenses/LGPL-3.0.txt)';
   }
 }
 
@@ -352,7 +352,7 @@ export function parseTumCsv(id: string, name: string, csv: string, racelineCsv?:
     runoff: 8,
     sampleSpacing: 2.5,
     raceline: racelineCsv ? parseXY(racelineCsv) : undefined,
-    attribution: 'Track: TUMFTM racetrack-database (LGPL-3.0), based on © OpenStreetMap contributors',
+    attribution: 'Track: TUMFTM racetrack-database (LGPL-3.0, 전문 /licenses/LGPL-3.0.txt), based on © OpenStreetMap contributors',
   };
 }
 

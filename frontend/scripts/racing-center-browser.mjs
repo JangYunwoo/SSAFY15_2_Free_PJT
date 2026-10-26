@@ -26,7 +26,7 @@ const profile = mkdtempSync(join(tmpdir(), 'racing-chrome-'));
 const chrome = spawn(CHROME, [
   `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
   '--window-size=1280,720', '--force-device-scale-factor=1', '--js-flags=--expose-gc', '--enable-precise-memory-info',
-  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--autoplay-policy=no-user-gesture-required',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required',
   ...(HEADLESS ? ['--headless=new', '--enable-unsafe-swiftshader'] : []), 'about:blank',
 ], { stdio: 'ignore' });
 let ws, seq = 0;
@@ -60,7 +60,9 @@ async function waitFor(expr, timeout = 30000, every = 100) {
   throw new Error(`timeout: ${expr}`);
 }
 const click = (sel) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ' + ${JSON.stringify(sel)}); el.click(); return true; })()`);
-const key = (code) => evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code)}, bubbles: true }))`);
+// 레이스 중 Esc 는 확인 창이 먼저 뜬다 → 이 도우미의 Esc 는 '나가기'까지 (창이 뜨면 한 번 더)
+const press = (code) => `window.dispatchEvent(new KeyboardEvent('keydown', { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code)}, bubbles: true }))`;
+const key = (code) => evaluate(`${press(code)}; if (${JSON.stringify(code)} === 'Escape' && document.querySelector('.rs-exit-confirm')) ${press(code)};`);
 const screen = () => evaluate(`document.querySelector('.racing-center')?.dataset.screen ?? null`);
 const measure = () => evaluate(`(async () => { for (let i = 0; i < 3; i++) { gc(); await new Promise((r) => setTimeout(r, 100)); }
   const info = __game.renderer.info.memory; return { heapMB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), geometries: info.geometries, textures: info.textures }; })()`);
@@ -182,14 +184,14 @@ try {
     out({ step: `map-${kind}`, name, errors: errors.length });
     if (!String(name).startsWith(expect)) failed = true;
   }
-  // 서울 실제 코스(3b): 골드 → 여의도 한 바퀴 연습 출발. 맵 이름 · 맵 목록이 티어마다 바뀌는지
+  // 서울섬 지도 코스(7단계 · 내놓는 맵): 골드 → 용산 시가지 서킷 연습 출발. 맵 이름 · 맵 목록이 티어마다 바뀌는지
   {
     await sleep(800);
     await evaluate('__game.enterRacing()');
     await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
     for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="tier:gold"]', '[data-act="next:settings"]', '[data-act="ai:0"]', '[data-act="quality:low"]', '[data-act="next:map"]']) await click(sel);
     const list = await evaluate(`[...document.querySelectorAll('[data-act^="track:"]')].map((e) => e.dataset.act.slice(6))`);
-    for (const sel of ['[data-act="track:seoul-yeouido"]', '[data-act="start"]']) await click(sel);
+    for (const sel of ['[data-act="track:seoul-isl-gt4-yongsan"]', '[data-act="start"]']) await click(sel);
     await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
     await sleep(1500);
     const name = await evaluate(`__game.racing?.session?.track?.name ?? null`);
@@ -199,7 +201,7 @@ try {
     await key('Escape');
     await waitFor(`!document.querySelector('.racing-root') && __game.racing === null`, 10000);
     out({ step: 'map-seoul', list, name, errors: errors.length });
-    if (name !== '여의도 한 바퀴' || list.length !== 5 || !list.every((id) => id.startsWith('seoul-'))) failed = true;
+    if (name !== '용산 시가지 서킷' || list.length !== 8 || !list.every((id) => id.startsWith('seoul-isl-'))) failed = true;
   }
   // 메모리: 뒤쪽 절반 평균이 앞쪽 절반 평균보다 10MB 넘게 크면(계속 쌓임) 실패
   const half = Math.floor(rows.length / 2), avg = (a) => a.reduce((s, r) => s + r.heapMB, 0) / a.length;
