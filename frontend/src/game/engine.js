@@ -597,7 +597,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a:keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle',pl:myPlace(),car:parked };
     }
     const p = player.position;
-    const a = taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
+    const a = taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : seaFishing.active ? 'fish' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
     return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
   }

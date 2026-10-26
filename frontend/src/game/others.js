@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { Avatar } from './character.js';
 import { makeTaxiBoat } from './watertaxi.js';
+import { fishingGear, WATER_Y } from './worldSeaFishing.js';
 import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
@@ -29,8 +30,10 @@ const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
 export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
 const SEEN_ON_ISLAND = new Set(['world', 'tour', 'boat']);
+const FISH_CAST = 10; // 다른 주민의 찌: 바라보는 쪽 물 위 이만큼 앞 (던진 힘은 안 보내므로 대강)
 
 const v3 = new THREE.Vector3();
+const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
 
 export class Others {
   // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
@@ -70,8 +73,10 @@ export class Others {
   remove(id) {
     const r = this.list.get(id);
     if (!r) return;
+    this.dropRod(r);
     r.av.dispose(); r.tag.el.remove(); r.car.dispose();
     if (r.boat) this.world.scene.remove(r.boat);
+    if (r.fish) { this.world.scene.remove(r.fish.bobber, r.fish.line); disposeTree(r.fish.rod); disposeTree(r.fish.bobber); disposeTree(r.fish.line); }
     this.list.delete(id);
     this.publish(true);
   }
@@ -88,6 +93,7 @@ export class Others {
     if (!r) return;
     const { position, rotation } = r.av.root;
     const pos = position.clone(), ry = rotation.y;
+    this.dropRod(r); // 낚싯대는 옛 몸과 같이 버리지 않음 (다음 프레임에 새 손에 다시 쥠)
     r.av.dispose();
     r.look = look; r.av = this.makeAvatar(look);
     r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
@@ -175,6 +181,7 @@ export class Others {
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
         r.av.seatPose(dt, r.anim === 'bench'); // 벤치에 앉은 주민 (자리 높이는 보내 온 y 그대로)
       }
+      this.fishFor(r, root.visible && r.anim === 'fish', s, t);
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
       const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
@@ -197,6 +204,28 @@ export class Others {
       r.boat.position.set(s.x + Math.sin(s.yaw) * 0.55, s.y + 0.3, s.z + Math.cos(s.yaw) * 0.55);
       r.boat.rotation.set(0, r.av.root.rotation.y, 0);
     }
+  }
+
+  // 바다 낚시 중인 주민: 손에 낚싯대 · 바라보는 쪽 물 위에 찌 (worldSeaFishing.js 와 같은 모양)
+  fishFor(r, on, s, t) {
+    if (!on) { this.dropRod(r); return; }
+    if (!r.fish) { r.fish = fishingGear(); this.world.scene.add(r.fish.bobber, r.fish.line); }
+    const g = r.fish, J = r.av.joints;
+    if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
+    J.armR.rotation.x = -0.5; J.armR.rotation.z = 0.05; // 던진 뒤 자세 (animate 가 다음 프레임에 다시 맞춤)
+    g.bobber.visible = g.line.visible = true;
+    g.bobber.position.set(s.x + Math.sin(s.yaw) * FISH_CAST, WATER_Y + Math.sin(t * 2.2) * 0.03, s.z + Math.cos(s.yaw) * FISH_CAST);
+    r.av.root.updateMatrixWorld(true);
+    g.tip.getWorldPosition(v3);
+    const pos = g.line.geometry.attributes.position;
+    pos.setXYZ(0, v3.x, v3.y, v3.z);
+    pos.setXYZ(1, g.bobber.position.x, g.bobber.position.y + 0.15, g.bobber.position.z);
+    pos.needsUpdate = true;
+  }
+  dropRod(r) {
+    if (!r.fish) return;
+    r.fish.rod.removeFromParent();
+    r.fish.bobber.visible = r.fish.line.visible = false;
   }
 
   // 세워 둔 차 · 타고 가는 차: 땅 높이에 맞춰 그 방향으로
