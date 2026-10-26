@@ -11,12 +11,16 @@
 //  나 → 서버 move: [u8 2][u8 상태][i16 x 0.02m][i16 y 0.01m][i16 z 0.02m][u8 yaw] (+ 차 [i16 x][i16 z][u8 h]) = 9B · 14B
 //    장소는 안 실음 — 장소가 바뀐 한 번은 JSON move 로
 //  짧은 번호는 welcome.players[].s · join.p.s 로 알게 된다.
+//
+//  v3 (실시간 동기화 S1, docs/designs/realtime-sync.md A1): v2 + 보낸 시각 ts (보낸 쪽 performance.now() ms 를 u16 으로 감쌈)
+//    move 끝에 [u16 ts] → 11B · 16B. state 는 F.TS 표시가 있으면 주민 칸 맨 끝에 u16 ts (그 주민이 ts 를 보낼 때만)
 // ============================================================
 
 export const PROTO_V2 = 2;
+export const PROTO_V3 = 3;
 const KIND_STATE = 1, KIND_MOVE = 2;
 const XZ = 0.02, Y_UNIT = 0.25, Y_BASE = -8, Y_FINE = 0.01, Y_OUT = 255, TURN = Math.PI * 2;
-export const F = { POS: 1, Y: 2, YAW: 4, STATUS: 8, CAR: 16, PLACE: 32, MID: 64 };
+export const F = { POS: 1, Y: 2, YAW: 4, STATUS: 8, CAR: 16, PLACE: 32, MID: 64, TS: 128 };
 export const S = { ANIM: 7, CAR: 8, DRIVING: 16, AWAY: 32 };
 export const ANIMS = ['idle', 'walk', 'run', 'air', 'sit'];
 
@@ -32,11 +36,14 @@ export const dy = (q, fine) => (q === Y_OUT ? fine * Y_FINE : Y_BASE + q * Y_UNI
 export function qAngle(a) { let t = fin(a) % TURN; if (t < 0) t += TURN; return round(t / TURN * 256) & 255; }
 export const dAngle = (q) => (q >= 128 ? q - 256 : q) * TURN / 256;
 const animIndex = (a) => Math.max(0, ANIMS.indexOf(a));
+/** 보낸 시각 ms → u16 (65.536초마다 감김) */
+export const wrapTs = (ms) => Math.round(fin(ms)) & 0xffff;
 
-/** 내 자세 { x, y, z, yaw, a, car: { x, z, h, d } | null } → move 바이트 (9 · 14B) */
-export function encodeMove(p) {
+/** 내 자세 { x, y, z, yaw, a, car: { x, z, h, d } | null, ts? } → move 바이트 (9 · 14B, withTs 면 끝에 ts 2B 더) */
+export function encodeMove(p, withTs = false) {
   const car = p.car && [p.car.x, p.car.z, p.car.h].every(Number.isFinite) ? p.car : null;
-  const b = new DataView(new ArrayBuffer(car ? 14 : 9));
+  const base = car ? 14 : 9;
+  const b = new DataView(new ArrayBuffer(base + (withTs ? 2 : 0)));
   b.setUint8(0, KIND_MOVE);
   b.setUint8(1, animIndex(p.a) | (car ? S.CAR : 0) | (car?.d ? S.DRIVING : 0));
   b.setInt16(2, qxz(p.x));
@@ -44,16 +51,19 @@ export function encodeMove(p) {
   b.setInt16(6, qxz(p.z));
   b.setUint8(8, qAngle(p.yaw));
   if (car) { b.setInt16(9, qxz(car.x)); b.setInt16(11, qxz(car.z)); b.setUint8(13, qAngle(car.h)); }
+  if (withTs) b.setUint16(base, wrapTs(p.ts));
   return new Uint8Array(b.buffer);
 }
 
 /** move 바이트 읽기 (테스트 · 부하 도구 확인용). 모양이 틀리면 null */
 export function decodeMove(bytes) {
   const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if ((u.length !== 9 && u.length !== 14) || u[0] !== KIND_MOVE) return null;
+  const withTs = u.length === 11 || u.length === 16, base = withTs ? u.length - 2 : u.length;
+  if ((base !== 9 && base !== 14) || u[0] !== KIND_MOVE) return null;
   const b = new DataView(u.buffer, u.byteOffset, u.length), st = u[1], car = (st & S.CAR) !== 0;
-  if ((st & ~(S.ANIM | S.CAR | S.DRIVING)) || (st & S.ANIM) >= ANIMS.length || car !== (u.length === 14)) return null;
+  if ((st & ~(S.ANIM | S.CAR | S.DRIVING)) || (st & S.ANIM) >= ANIMS.length || car !== (base === 14)) return null;
   return {
+    ...(withTs ? { ts: b.getUint16(base) } : {}),
     x: dxz(b.getInt16(2)), y: b.getInt16(4) * Y_FINE, z: dxz(b.getInt16(6)), yaw: dAngle(u[8]), a: ANIMS[st & S.ANIM],
     car: car ? { x: dxz(b.getInt16(9)), z: dxz(b.getInt16(11)), h: dAngle(u[13]), d: (st & S.DRIVING) !== 0 } : null,
   };
@@ -61,7 +71,7 @@ export function decodeMove(bytes) {
 
 /**
  * 짧은 번호 → 주민의 마지막 값. welcome · join 으로 배우고 leave 로 잊는다.
- * decode() 는 서버 state 프레임을 읽어 JSON state 의 ps 와 같은 모양 { id, x, y, z, yaw, a, pl, on, car, hz? } 으로 돌려준다.
+ * decode() 는 서버 state 프레임을 읽어 JSON state 의 ps 와 같은 모양 { id, x, y, z, yaw, a, pl, on, car, hz?, ts? } 으로 돌려준다.
  */
 export class StateTable {
   constructor() { this.bySid = new Map(); this.sidOf = new Map(); }
@@ -112,10 +122,10 @@ export class StateTable {
     while (need(3)) {
       const sid = b.getUint16(i), f = u[i + 2];
       i += 3;
-      const size = (f & F.POS ? 4 : 0) + (f & F.Y ? 1 : 0) + (f & F.YAW ? 1 : 0) + (f & F.STATUS ? 1 : 0) + (f & F.CAR ? 5 : 0);
+      const size = (f & F.POS ? 4 : 0) + (f & F.Y ? 1 : 0) + (f & F.YAW ? 1 : 0) + (f & F.STATUS ? 1 : 0) + (f & F.CAR ? 5 : 0) + (f & F.TS ? 2 : 0);
       if (!need(size)) break;
       const e = this.bySid.get(sid);
-      let x, z, y, fine = 0, yaw, st, cx, cz, ch;
+      let x, z, y, fine = 0, yaw, st, cx, cz, ch, ts;
       if (f & F.POS) { x = b.getInt16(i); z = b.getInt16(i + 2); i += 4; }
       if (f & F.Y) {
         y = u[i++];
@@ -124,6 +134,7 @@ export class StateTable {
       if (f & F.YAW) yaw = u[i++];
       if (f & F.STATUS) st = u[i++];
       if (f & F.CAR) { cx = b.getInt16(i); cz = b.getInt16(i + 2); ch = u[i + 4]; i += 5; }
+      if (f & F.TS) { if (!need(2)) break; ts = b.getUint16(i); i += 2; }
       if (!e) continue;
       if (x !== undefined) { e.x = dxz(x); e.z = dxz(z); }
       if (y !== undefined) e.y = dy(y, fine);
@@ -137,6 +148,7 @@ export class StateTable {
       if (cx !== undefined && e.car) e.car = { x: dxz(cx), z: dxz(cz), h: dAngle(ch), d: e.car.d };
       const p = { id: e.id, x: e.x, y: e.y, z: e.z, yaw: e.yaw, a: e.a, pl: e.pl, on: e.on, car: e.car ? { ...e.car } : null, aw: e.aw };
       if (f & F.MID) p.hz = 2;
+      if (ts !== undefined) p.ts = ts;
       out.push(p);
     }
     return out;
@@ -145,7 +157,7 @@ export class StateTable {
 
 /**
  * state 프레임 쓰기 (테스트 · 견본용, 서버 IslandWire.record 와 같은 규칙).
- * rows: [{ s, p: { x, y, z, yaw, a, aw, car }, known?: 같은 모양(이미 보낸 값), mid?, place? }]
+ * rows: [{ s, p: { x, y, z, yaw, a, aw, car }, known?: 같은 모양(이미 보낸 값), mid?, place?, ts?: v3 보낸 시각 }]
  */
 export function encodeState(rows) {
   const bytes = [KIND_STATE];
@@ -172,12 +184,14 @@ export function encodeState(rows) {
     if (!f && !r.place) continue;
     if (r.place) f |= F.PLACE;
     if (r.mid) f |= F.MID;
+    if (Number.isInteger(r.ts)) f |= F.TS;
     u16(r.s); bytes.push(f);
     if (f & F.POS) { u16(c.x & 0xffff); u16(c.z & 0xffff); }
     if (f & F.Y) { bytes.push(c.y); if (c.y === Y_OUT) u16(c.fine & 0xffff); }
     if (f & F.YAW) bytes.push(c.yaw);
     if (f & F.STATUS) bytes.push(c.st);
     if (f & F.CAR) { u16(c.cx & 0xffff); u16(c.cz & 0xffff); bytes.push(c.ch); }
+    if (f & F.TS) u16(r.ts & 0xffff);
   }
   return new Uint8Array(bytes);
 }
