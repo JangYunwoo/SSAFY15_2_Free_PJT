@@ -21,7 +21,7 @@ spring:
   task:
     scheduling:
       shutdown:
-        await-termination-period: 1s
+        await-termination-period: 0s  # 1s 여도 테스트 끝 종료에서 스케줄러마다 1초씩 (CI 34초)
 
 app:
   # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
