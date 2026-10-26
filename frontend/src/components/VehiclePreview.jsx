@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadGlb, fitBody, toonify, wheelPolicy, templateWheels } from '../game/myVehicle.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 import { applyVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from '../game/vehicleAppearance.js';
+import { VIEW_LABEL, VIEWS } from '../vehicle/viewControls.js';
 
 // ============================================================
 //  만들어진 차 돌려 보기
@@ -12,7 +13,11 @@ import { applyVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } fro
 //  - appearance(차체 색 초안)를 주면 모델을 다시 받지 않고 색만 바로 바꿔 보여 줌 (섬에서와 같은 셰이더)
 //    onPaint(kind): 불러온 모델이 칠할 수 있는지 ('vertex-weight-v1' | 'unsupported')
 // ============================================================
-export default function VehiclePreview({ url, height = 280, fit = 'car', appearance = null, onPaint = null }) {
+// views: 정면 · 왼쪽 · 오른쪽 · 후면 단추 (AI 결과 확인). 차를 돌려서 그 면을 카메라 쪽으로
+const CAM_AZIMUTH = Math.atan2(1.5, 1.8); // 아래 카메라 자리(1.5R, ·, 1.8R)의 방위각
+export default function VehiclePreview({ url, height = 280, fit = 'car', appearance = null, onPaint = null, views = false }) {
+  const ctl = useRef({ want: null }); // 단추로 고른 차 회전 (그리기 루프가 읽음)
+  const [view, setView] = useState(null);
   const hostRef = useRef(null);
   const bodyRef = useRef(null);
   const appearanceRef = useRef(appearance);
@@ -74,7 +79,7 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
       })
       .catch(() => { if (!disposed) { setError('3D 모델을 불러오지 못했어요. 생성 서버와 모델 파일을 확인해 주세요.'); onPaintRef.current?.('unsupported'); } });
 
-    const onDown = (e) => { dragging = true; auto = false; lastX = e.clientX; };
+    const onDown = (e) => { dragging = true; auto = false; lastX = e.clientX; ctl.current.want = null; setView(null); };
     const onMove = (e) => { if (dragging) { spin += (e.clientX - lastX) * 0.01; lastX = e.clientX; } };
     const onUp = () => { dragging = false; };
     renderer.domElement.addEventListener('pointerdown', onDown);
@@ -83,7 +88,8 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
 
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      if (auto) spin += 0.006;
+      if (ctl.current.want != null) { auto = false; spin = ctl.current.want; }
+      else if (auto) spin += 0.006;
       pivot.rotation.y = spin;
       renderer.render(scene, camera);
     };
@@ -109,5 +115,14 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
     };
   }, [url, height, fit]);
 
-  return <><div className="veh-preview" ref={hostRef} style={{ height }} />{error && <p role="alert">{error}</p>}</>;
+  const look = (v) => { ctl.current.want = CAM_AZIMUTH - VIEWS[v]; setView(v); };
+  return <>
+    <div className="veh-preview" ref={hostRef} style={{ height }} />
+    {views && (
+      <div className="vm-orbit-tools" role="group" aria-label="3D 미리보기 방향">
+        {Object.keys(VIEWS).map((v) => <button key={v} type="button" className={`btn${view === v ? ' green' : ''}`} aria-pressed={view === v} onClick={() => look(v)}>{VIEW_LABEL[v]}</button>)}
+      </div>
+    )}
+    {error && <p role="alert">{error}</p>}
+  </>;
 }

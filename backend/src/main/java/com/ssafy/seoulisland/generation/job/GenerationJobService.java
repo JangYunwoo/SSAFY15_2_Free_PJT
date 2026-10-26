@@ -261,7 +261,7 @@ public class GenerationJobService {
     private JobDetailResponse detail(GenerationJob job) {
         UUID jobId = job.getId();
         List<JobInputView> inputs = jobInputs.findWithFilesByJobId(jobId).stream()
-                .map(input -> new JobInputView(input.getUploadedFile().getId(), input.getViewRole()))
+                .map(input -> new JobInputView(input.getUploadedFile().getId(), input.getViewRole(), inputPreview(input.getUploadedFile())))
                 .toList();
         return new JobDetailResponse(
                 job.getId(),
@@ -323,6 +323,13 @@ public class GenerationJobService {
                 thumbnailUrl,
                 previewExpiresAt,
                 artifact.getExpiresAt());
+    }
+
+    /** 입력 그림 미리보기 (detail 은 주인 조회에서만 부른다). 보존 기간이 지나 지운 파일은 주소를 주지 않는다 */
+    private String inputPreview(UploadedFile file) {
+        return file.isAvailable()
+                ? storage.presignDownload(file.getStorageKey(), storageProperties.previewUrlTtl()).toString()
+                : null;
     }
 
     private Object readTree(String rawJson) {
