@@ -16,6 +16,7 @@ import { drawnArtFromSaved } from '../vehicle/cars/DrawnArt';
 import { racingRoomApi } from '../../api/racingRoomApi.js';
 import { CircuitBackdrop } from './CircuitBackdrop';
 import { CarPreview } from './CarPreview';
+import { PaddockScene } from './PaddockScene';
 import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 import { racingFlow, type RacingFlow } from '../flags';
@@ -177,6 +178,8 @@ export class RacingCenter {
   /** 화면 내용 (배경은 그대로 두고 이것만 다시 그림). */
   private readonly view = document.createElement('div');
   private readonly backdrop = new CircuitBackdrop();
+  /** 공통 흐름: 준비 공간(그리드 · 피트 · 패독 3D) 배경. 예전 흐름은 위 서킷 윤곽 배경. */
+  private paddock: PaddockScene | null = null;
   screen: Screen = 'home';
   session: RacingSession | null = null;
   readonly selection: RaceSelection = { mode: 'race', tier: 'silver', carId: 'kart-red', diamondAssist: 'off', trackId: tierTracks('silver')[0].id, map: 'track', seed: newSeed(), drawn: null, ai: 5, laps: 3, quality: readTier() };
@@ -224,6 +227,11 @@ export class RacingCenter {
     root.addEventListener('change', this.onChange);
     this.view.className = 'rc-view';
     root.append(this.backdrop.el, this.view);
+    if (this.flow === 'unified') {
+      this.paddock = new PaddockScene();
+      this.paddock.frameOf = () => this.paddockFrame();
+      root.insertBefore(this.paddock.el, this.view);
+    }
     container.append(root);
     window.addEventListener('keydown', this.onKeyDown);
     this.show('home');
@@ -385,10 +393,11 @@ export class RacingCenter {
     this.root.dataset.flow = this.flow;
     if (this.flow === 'unified') this.markSetup();
     this.root.hidden = screen === 'race';
-    if (screen === 'race') return;
+    if (screen === 'race') { this.paddock?.show(null); return; } // 레이스 중에는 준비 공간을 그리지 않는다
     const back = BACK[screen] || screen === 'home' || screen === 'class' || screen === 'design' ? `<button type="button" class="rc-back" data-act="back">← ${screen === 'home' ? '섬으로' : '뒤로'} <small>Esc</small></button>` : '';
     const tier = this.profile?.tier ?? this.selection.tier;
-    this.backdrop.show(screen === 'home' ? dailyTrackId(tier) : null, `오늘의 서킷 · ${findTier(tier).name}`);
+    if (this.paddock) this.showPaddock(screen);
+    else this.backdrop.show(screen === 'home' ? dailyTrackId(tier) : null, `오늘의 서킷 · ${findTier(tier).name}`);
     this.view.innerHTML = `<div class="rc-panel">
       <header class="rc-head">${back}<h1>${SCREEN_TITLES[screen]}</h1></header>
       <div class="rc-body">${this.body(screen)}</div>
@@ -408,6 +417,34 @@ export class RacingCenter {
       : s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.map === 'daily' ? dailyTrackId(s.tier) : s.trackId;
     return buildSetup({ mode: s.mode, tier: s.tier, carId: s.carId, diamondAssist: multi ? 'off' : s.diamondAssist, trackId, drawnId: s.drawn?.id ?? null, goldLivery: s.goldLivery && this.hasGoldLivery() },
       { playType: this.playType, roomId: this.room?.room.id ?? this.joining?.id ?? null, friendly });
+  }
+
+  /** 준비 공간: 메뉴 화면마다 지금 클래스 · 고른 차 (대기실은 방 클래스 · 내 방 차). 레이스 · 불러오기 · 결과에서는 숨김. */
+  private showPaddock(screen: Screen): void {
+    const p = this.paddock!;
+    const on = screen !== 'race' && screen !== 'loading' && screen !== 'result';
+    this.root.classList.toggle('rc-stage', on);
+    this.root.classList.toggle('rc-dock', on && screen !== 'home');
+    if (!on) { p.show(null); return; }
+    const s = this.selection;
+    const room = screen === 'lobby' ? this.room?.room : null;
+    const me = room?.players.find((x) => x.id === room.me);
+    const tier = (room?.tier as TierId | undefined) ?? s.tier;
+    const carId = me?.carId && classCarIds(tier).includes(me.carId) ? me.carId : classCarIds(tier).includes(s.carId) ? s.carId : tierCars(tier)[0].id;
+    const livery = s.goldLivery && tier === 'diamond' && this.hasGoldLivery() ? GOLD_LIVERY : tier === s.tier ? s.drawn?.livery ?? null : null;
+    p.show({ tier, carId, livery, quality: s.quality });
+  }
+
+  /** 패널을 피해 차를 보일 자리: 넓은 화면 = 왼쪽 패널 · 오른쪽 차, 홈 = 아래 가운데, 좁은 화면 = 위 가운데. */
+  private paddockFrame(): { x: number; y: number } {
+    const dock = this.root.classList.contains('rc-dock') && matchMedia('(min-width: 960px) and (min-aspect-ratio: 6/5)').matches;
+    if (dock) return { x: 0.74, y: 0.52 };
+    return this.screen === 'home' ? { x: 0.5, y: 0.7 } : { x: 0.5, y: 0.24 };
+  }
+
+  /** 스모크: 준비 공간 상태 (차 · 사람 수 · 배치). */
+  paddockInfo() {
+    return this.paddock?.snapshot() ?? null;
   }
 
   /** 스모크 · 화면 비교용: 지금 공통 상태를 root data-* 에. */
@@ -458,6 +495,7 @@ export class RacingCenter {
     this.endSession();
     this.dropDrawnModel();
     this.preview?.dispose();
+    this.paddock?.dispose();
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
   }

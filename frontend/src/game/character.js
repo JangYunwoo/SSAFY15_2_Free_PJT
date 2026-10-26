@@ -84,7 +84,9 @@ function wear(slot, id, look) {
   if (slot === 'bottom' && (!id || id === 'pants')) return { style: 'pants', colors: [look.pants || look.fur] };
   if (!id || id === 'none') return null;
   const it = ITEMS[id];
-  if (it && it.kind === slot) return it;
+  // 레이싱 NPC (racing/center/islandNpcs): 같은 옷 · 모자에 사람마다 색만 바꿈 (look.topColors · hatColors, 없으면 원래 색)
+  const tint = look[`${slot}Colors`];
+  if (it && it.kind === slot) return Array.isArray(tint) && tint.length ? { ...it, colors: tint } : it;
   if (slot === 'top') return { style: 'tee', colors: [look.shirt] };
   if (slot === 'bottom') return { style: 'pants', colors: [look.pants] };
   return null;
@@ -893,7 +895,9 @@ export class Avatar {
     } else if (it.style === 'helmet') {
       // 레이싱 헬멧 (시즌 보상): 머리를 감싸는 반구 + 어두운 바이저 + 아랫단 띠
       add(h, halfSph(), c[0], 0, 1.4 + lift, -0.2, 6.3, 6.0, 6.3);
-      add(h, halfSph(), '#1f2a44', 0, 2.2 + lift, 2.6, 4.4, 2.4, 3.2).rotation.x = -Math.PI / 2;
+      // visorUp (레이싱 NPC): 바이저를 이마 위로 올려 눈이 보이게
+      if (look.visorUp) add(h, halfSph(), '#1f2a44', 0, 4.6 + lift, 3.4, 4.0, 1.6, 2.2).rotation.x = -Math.PI / 2 - 0.5;
+      else add(h, halfSph(), '#1f2a44', 0, 2.2 + lift, 2.6, 4.4, 2.4, 3.2).rotation.x = -Math.PI / 2;
       add(h, cyl(1, 1, 22), c[1] || '#ffffff', 0, 1.5 + lift, -0.2, 6.35, 0.5, 6.35); // 아랫단 띠
     } else if (it.style === 'crown') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(h, sph(8, 6), c[i % c.length], Math.cos(a) * 4.6, 3.4 + lift, Math.sin(a) * 4.6 - 0.2, 0.75); }
