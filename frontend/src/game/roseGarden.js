@@ -18,7 +18,7 @@ export const GARDEN = Object.freeze({
   ring: [7.0, 8.0],   // 바깥 둘레길 (가운데에서 안쪽·바깥쪽 끝까지)
   hedge: 8.55,        // 바깥 생울타리 줄
   gate: 1.3,          // 출입구 (네 변 가운데): 생울타리 틈 반폭
-  plaza: 3.0,         // 분수 광장 반지름
+  plaza: 4.2,         // 분수 광장 반지름 (분수와 광장 벤치 사이로 두 사람이 나란히 지나가게 넓힘 · 벤치 등받이 끝 4.0)
   basin: 1.62,        // 분수 수반 바깥 반지름
   loop: [4.55, 5.45], // 둥근 고리길
   cross: 0.7,         // 사방 돌길 반폭
@@ -63,8 +63,8 @@ const roseColor = (v, w) => (v < 0.13 ? ROSE_COLORS.white[0] : v < 0.58 ? ROSE_C
 let LAYOUT = null;
 export function gardenLayout() {
   if (LAYOUT) return LAYOUT;
-  // 벤치: 분수 광장 대각선 4개 + 고리길 바깥 대각선 벤치 자리 4개 · 모두 분수를 바라봄 (앞 = 가운데 쪽)
-  const d1 = 2.55 / Math.SQRT2, d2 = 5.95 / Math.SQRT2;
+  // 벤치: 분수 광장 대각선 4개 + 고리길 바깥 대각선 벤치 자리 4개 · 모두 분수를 바라봄 (앞 = 가운데 쪽) · 광장 벤치는 분수 앞으로 두 사람이 나란히 지나갈 만큼 띄움 (틈 1.5)
+  const d1 = 3.75 / Math.SQRT2, d2 = 5.95 / Math.SQRT2;
   const benches = mirror4([{ x: d1, z: d1 }, { x: d2, z: d2 }].map((p) => ({ ...p, ry: Math.atan2(-p.x, -p.z) })));
   // 가로등: 사방 돌길이 고리길과 만나는 모퉁이 8개 + 둘레길 네 모서리 (팔이 돌길과 나란히)
   const lamps = mirror4([{ x: 1.15, z: 5.95, ry: Math.PI / 2 }, { x: 5.95, z: 1.15, ry: 0 }, { x: 7.25, z: 7.25, ry: Math.PI / 4 }]);

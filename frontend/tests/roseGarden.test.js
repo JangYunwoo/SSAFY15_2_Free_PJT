@@ -55,7 +55,8 @@ test('stone paths connect the west entrance to the fountain plaza and every benc
 // 장미가 많아도 렉이 없게: InstancedMesh 세 개 · 삼각형 합계 제한 (예전 장미 터널 하나가 약 40만 개)
 test('instanced roses, hedges and stones stay within the triangle budget', () => {
   const s = gardenStats();
-  assert.ok(s.counts.roses >= 1000 && s.counts.bushes >= 480, `${s.counts.roses} roses · ${s.counts.bushes} bushes`); // 벤치를 길가 벤치 규격(폭 1.7)으로 넓힌 벤치 자리만큼 덤불 520 → 492
+  // 벤치를 길가 벤치 규격(폭 1.7)으로 넓힌 벤치 자리만큼 덤불 520 → 492 · 분수 광장을 반지름 3 → 4.2 로 넓혀 안쪽 화단만큼 → 392
+  assert.ok(s.counts.roses >= 800 && s.counts.bushes >= 380, `${s.counts.roses} roses · ${s.counts.bushes} bushes`);
   assert.ok(s.total < 800000, `${s.total} triangles`);
 });
 
@@ -79,6 +80,25 @@ test('the rose garden site is a large square south of Hwarangdae, clear of roads
 
 // 네 출입구 (각 변 가운데 · 사방 돌길과 일직선) · 바깥 생울타리는 막힘 (걷기·점프 모두 같은 충돌 판정)
 //  공원 안 걸을 수 있는 곳은 전부 네 출입구에서 닿음 (화단·생울타리·분수·벤치·가로등 사이에 갇히는 곳 없음)
+// 분수 둘레를 한 바퀴 걸어서 돌 수 있음: 분수와 광장 벤치 사이에 캐릭터(반지름 0.3 · world.canWalk) 둘이 나란히 지나갈 틈
+test('you can walk all the way around the fountain, between it and the plaza benches', () => {
+  const cols = [], ctx = {
+    M: new Merger(), g: new THREE.Group(), l: { x: 0, z: 0 },
+    world: { glowSpots: [], interactables: [], addCollider: (c) => cols.push(c) },
+    col: (x0, x1, z0, z1) => cols.push({ type: 'r', x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }),
+    colC: (x, z, r) => cols.push({ type: 'c', x, z, r }),
+  };
+  buildRoseGarden(ctx);
+  for (const p of ctx.world.gardenLamps) cols.push({ type: 'c', x: p.x, z: p.z, r: 0.14 });
+  const R = 0.3, blocked = (x, z) => cols.some((c) => !c.decor && (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + R
+    : x > c.x0 - R && x < c.x1 + R && z > c.z0 - R && z < c.z1 + R));
+  const fountain = GARDEN.basin + 0.2, inner = Math.min(...gardenLayout().benches.map((b) => Math.hypot(b.x, b.z))) - 0.4; // 분수 충돌체 · 광장 벤치 앞 끝
+  assert.ok(inner - fountain >= 4 * R + 0.3, `gap ${(inner - fountain).toFixed(2)} between the fountain and the plaza benches`);
+  const r = (fountain + inner) / 2;
+  for (let k = 0; k < 360; k++) { const a = (k * Math.PI) / 180; assert.ok(!blocked(r * Math.cos(a), r * Math.sin(a)), `blocked at ${k}° on the ring around the fountain`); }
+  for (let k = 0; k < 360; k += 5) { const a = (k * Math.PI) / 180; assert.ok(paved(r * Math.cos(a), r * Math.sin(a)), `ring paved at ${k}°`); }
+});
+
 test('four entrances in line with the cross paths, a solid border hedge, and nowhere to get stuck inside', () => {
   const cols = [], ctx = {
     M: new Merger(), g: new THREE.Group(), l: { x: 0, z: 0 },
