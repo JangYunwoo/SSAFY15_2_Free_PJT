@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -25,6 +26,8 @@ import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.game.GameCatalog;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.minigame.MinigameDtos.Ranking;
+import com.ssafy.seoulisland.minigame.MinigameDtos.RankingEntry;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitResult;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
@@ -188,6 +191,36 @@ public class MinigameService {
             default -> "이번 판 기록을 확인하지 못해 보상을 드리지 못했어요.";
         };
         return new SubmitResult(false, reason, message, score, best(playerId, game.id()), false, 0, false, balance);
+    }
+
+    static final int RANKING_MAX = 50;
+    /** 주민마다 최고 인정 점수 하나 → 점수 높은 순, 같으면 먼저 낸 순. 정지 · 탈퇴 계정은 뺀다 (idx_minigame_runs_game_score) */
+    private static final String RANKED = """
+            WITH best AS (
+                SELECT DISTINCT ON (r.player_id) r.player_id, r.score, r.submitted_at
+                  FROM minigame_runs r
+                 WHERE r.game_id = :game AND r.status IN ('ACCEPTED', 'LEGACY') AND r.score > 0
+                 ORDER BY r.player_id, r.score DESC, r.submitted_at ASC
+            ), ranked AS (
+                SELECT b.player_id, p.nickname, b.score,
+                       ROW_NUMBER() OVER (ORDER BY b.score DESC, b.submitted_at ASC, b.player_id) AS rank
+                  FROM best b JOIN players p ON p.id = b.player_id JOIN accounts a ON a.id = p.account_id
+                 WHERE a.status = 'ACTIVE'
+            )
+            """;
+
+    /** 미니게임 랭킹 (손님도). me: 로그인한 주민이면 그 사람 순위도 같이 */
+    public Ranking ranking(String gameId, int size, UUID me) {
+        if (gameId == null || GameCatalog.all().get(gameId) == null)
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "없는 미니게임이에요: " + gameId);
+        int limit = Math.max(1, Math.min(size, RANKING_MAX));
+        List<RankingEntry> items = db.sql(RANKED + "SELECT rank, nickname, score FROM ranked ORDER BY rank LIMIT :limit")
+                .param("game", gameId).param("limit", limit)
+                .query((rs, i) -> new RankingEntry(rs.getInt(1), rs.getString(2), rs.getInt(3))).list();
+        RankingEntry mine = me == null ? null : db.sql(RANKED + "SELECT rank, nickname, score FROM ranked WHERE player_id = :me")
+                .param("game", gameId).param("me", me)
+                .query((rs, i) -> new RankingEntry(rs.getInt(1), rs.getString(2), rs.getInt(3))).optional().orElse(null);
+        return new Ranking(gameId, items, mine);
     }
 
     private int best(UUID playerId, String gameId) {
