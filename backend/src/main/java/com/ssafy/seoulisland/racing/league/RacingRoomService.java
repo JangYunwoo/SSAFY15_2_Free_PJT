@@ -60,7 +60,29 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     static final int MAX_ROOMS = 40, MAX_FRIENDLY_LAPS = 5;
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-    record Car(String carId, String carKey, Map<String, Integer> stats) {
+    /** livery = 내 디자인 색 · 무늬 (외형만, 다른 참가자 화면에 같은 모습으로). 없으면 null = 클래스 기본 색. */
+    record Car(String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery) {
+    }
+
+    private static final java.util.Set<String> PATTERNS = java.util.Set.of("stripes", "diagonal", "dots", "checker", "zigzag");
+
+    /** 외형 색 · 무늬 검사: color · accent 0..0xffffff, 무늬 종류 5가지 · scale 0.25~4. 잘못되면 null(기본 색) — 성능과 무관. */
+    static Map<String, Object> livery(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return null;
+        Integer color = rgb(m.get("color")), accent = rgb(m.get("accent"));
+        if (color == null) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("color", color);
+        if (accent != null) out.put("accent", accent);
+        if (m.get("pattern") instanceof Map<?, ?> p && p.get("kind") instanceof String kind && PATTERNS.contains(kind) && rgb(p.get("color")) != null) {
+            double scale = p.get("scale") instanceof Number n ? Math.max(0.25, Math.min(4, n.doubleValue())) : 1;
+            out.put("pattern", Map.of("kind", kind, "color", rgb(p.get("color")), "scale", scale));
+        }
+        return out;
+    }
+
+    private static Integer rgb(Object v) {
+        return v instanceof Number n && n.doubleValue() == Math.floor(n.doubleValue()) && n.longValue() >= 0 && n.longValue() <= 0xffffff ? n.intValue() : null;
     }
 
     final RoomHub<RacingRoomMatch> hub;
@@ -127,7 +149,9 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
             for (var e : m.entrySet()) if (e.getValue() instanceof Number n) stats.put(String.valueOf(e.getKey()), n.intValue());
         RacingLeagueService.statErrors(stats, errors);
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
-        return new Car((String) carId, (String) carKey, RacingLeagueService.canonicalStats(stats));
+        // 외형 색은 그린 디자인일 때만 (기본 디자인은 클래스 기본 색)
+        Map<String, Object> look = ((String) carKey).startsWith("drawn:") ? livery(body.get("livery")) : null;
+        return new Car((String) carId, (String) carKey, RacingLeagueService.canonicalStats(stats), look);
     }
 
     /** body: { name?, kind: RANKED|FRIENDLY, tier?(친선), mapId?(친선, 없으면 서버), laps?(친선 1~5), capacity 2~8, aiFill?(친선), carId, carKey, stats } */
@@ -155,7 +179,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         hub.requireSlot(RacingLeagueException::roomBusy);
         long now = System.currentTimeMillis();
         RacingRoomMatch r = new RacingRoomMatch(newCode(), title, kind, tier, mapId, ref, laps, capacity, !ranked && Boolean.TRUE.equals(body.get("aiFill")), now);
-        r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now);
+        r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now).livery = car.livery();
         hub.opened(r, me.playerId());
         return hub.addressed(r.id, r.view(me.playerId(), now));
     }
@@ -180,7 +204,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (league != null) league.requireOwnDesign(me.playerId(), car.carKey());
         long now = System.currentTimeMillis();
         try {
-            r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now);
+            r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now).livery = car.livery();
         } catch (IllegalArgumentException ex) {
             throw RacingLeagueException.room(ex.getMessage());
         }

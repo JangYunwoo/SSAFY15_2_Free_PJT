@@ -8,7 +8,8 @@ import { classOfTier, type VehicleClass } from './raceSetup';
  * - 같은 모델의 색 차(gt4-strada-red · -white …)는 한 카드. 색 · 무늬는 다음 화면(내 디자인)과 차고에서.
  * - 수치는 실제 물리 값(buildPhysics → rateCar · 같은 힘 모델)으로: 최고속도 · 0→100 · 100→0 제동거리 · 횡 G · 출력 · 무게.
  * - 막대 1~10 은 레이싱 리그 모든 클래스 차 안에서 비교 (카트 = 낮음 … F1 = 높음). 안정성은 클래스 자동 보정 포함.
- * - 클래스 안에서는 성능이 같다(모양 · 소리만 다름) → 장단점 · 난이도 · 추천은 클래스 것, 모델 줄은 모양 설명.
+ * - 클래스 안 모델은 '성향'만 다르다 (4단계: GT 모델 · F1 팀 traits, 장점 하나 ↔ 단점 하나, 밸런스 MODELS=1 racing:balance):
+ *   장단점 첫 줄 = 그 모델 성향, 둘째 줄 = 클래스 공통. 난이도 · 자동 보정 · 추천은 클래스 것.
  */
 export interface VehicleNumbers {
   topKmh: number;
@@ -69,7 +70,7 @@ const LOOK_TEXT: Record<string, string> = { front: '앞 엔진 · 긴 보닛', m
 
 /** 100 → 0 km/h 제동 거리 (rateCar 와 같은 힘 모델, 클래스끼리 같은 속도에서 비교). */
 function brake100(c: ReturnType<typeof buildPhysics>): number {
-  const G = 9.81, dt = 0.01, mu = c.frontFriction;
+  const G = 9.81, dt = 0.01, mu = c.frontFriction * (c.braking ?? 1); // braking = 모델 제동 성향 (traits)
   let v = 100 / 3.6, d = 0;
   while (v > 0.5) {
     const decel = mu * (G + (c.downforce * v * v) / c.mass) + (c.dragCoefficient * v * v) / c.mass;
@@ -106,23 +107,28 @@ export function allVehicleModels(): VehicleModel[] {
       const spec = specs[0];
       const phys = buildPhysics(spec);
       const r = rateCar(spec, phys);
+      // 모델 성향 '장점 / 단점' (traits.label) → 장단점 첫 줄
+      const [pro, con] = (spec.traits?.label ?? '').split('/').map((x) => x.trim());
       raw.push({
         key, tier, vehicleClass: cls, spec,
         name: cls === 'kart' ? 'Z 카트' : spec.brand,
         shape: cls === 'kart' ? '섬 기본 카트 차체 · 열린 운전석' : cls === 'f1' ? 'F1 2026 규정 차체' : LOOK_TEXT[spec.look ?? ''] ?? '',
         carId: spec.id,
         carIds: specs.map((s) => s.id),
-        numbers: { topKmh: spec.top, t100: r.t100, brake100: brake100(phys), lateralG: r.lateralG, kw: spec.kw, kg: spec.kg },
+        numbers: { topKmh: spec.top, t100: r.t100, brake100: brake100(phys), lateralG: Math.round(r.lateralG * (phys.mechGrip ?? 1) * 100) / 100, kw: spec.kw, kg: spec.kg },
         difficulty: text.difficulty,
         assist: text.assist,
-        pros: text.pros, cons: text.cons, recommended: text.recommended,
+        pros: pro ? [`${pro} (이 모델)`, text.pros[0]] : text.pros,
+        cons: con ? [`${con} (이 모델)`, text.cons[0]] : text.cons,
+        recommended: text.recommended,
       });
     }
   }
   // 막대: 모든 클래스 안에서 1~10 (작을수록 좋은 값은 뒤집음)
   const scale = (v: number, lo: number, hi: number, invert = false) => {
     const k = hi === lo ? 1 : (v - lo) / (hi - lo);
-    return Math.max(1, Math.min(10, Math.round(1 + 9 * (invert ? 1 - k : k))));
+    // 소수 한 자리: 클래스 안 모델 성향 차이(몇 km/h · 몇 %)도 막대에 보이게
+    return Math.max(1, Math.min(10, Math.round((1 + 9 * (invert ? 1 - k : k)) * 10) / 10));
   };
   const span = (f: (x: (typeof raw)[number]) => number) => [Math.min(...raw.map(f)), Math.max(...raw.map(f))] as const;
   const [tLo, tHi] = span((x) => x.numbers.topKmh);

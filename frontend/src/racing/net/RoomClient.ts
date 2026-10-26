@@ -10,6 +10,8 @@ export interface RoomPlayer {
   slot: number;
   carId: string | null;
   carKey: string;
+  /** 그 사람 디자인 색 · 무늬 (서버 검사, 없으면 기본 색). */
+  livery?: { color: number; accent?: number; pattern?: { kind: string; color: number; scale?: number } | null } | null;
   stats: Record<string, number> | null;
   ready: boolean;
   loaded: boolean;

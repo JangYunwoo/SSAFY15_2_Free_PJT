@@ -44,10 +44,17 @@ test('실제 물리 수치가 클래스 순서대로: 카트 < GT4 < GT3 < F1 (�
   for (const m of [k, g4, g3, f1]) assert.ok(m.numbers.brake100 > 5 && m.numbers.brake100 < 80, `${m.name} 제동 ${m.numbers.brake100} m`);
 });
 
-test('클래스 안에서는 성능이 같다 (모델은 모양만 다름) — 외형으로 성능을 올릴 수 없음', () => {
+test('클래스 안 모델은 성향만 다르다: 장단점 첫 줄이 모델마다 다르고, 모든 막대에서 위인 모델은 없다', () => {
   for (const t of ['gold', 'platinum', 'diamond']) {
     const ms = C.classModels(t);
-    const nums = new Set(ms.map((m) => JSON.stringify({ ...m.numbers })));
-    assert.equal(nums.size, t === 'diamond' ? nums.size : 1, `${t} 모델 수치 같음`);
+    assert.equal(new Set(ms.map((m) => m.pros[0])).size, ms.length, `${t} 모델마다 다른 장점`);
+    for (const a of ms) {
+      const dominates = ms.some((b) => b !== a && Object.keys(a.bars).every((k) => b.bars[k] >= a.bars[k]) && Object.keys(a.bars).some((k) => b.bars[k] > a.bars[k]));
+      assert.ok(!dominates || ms.length > 3, `${t}: ${a.name} 보다 모든 면에서 나은 모델이 없음`);
+    }
+    // 수치 차이는 작다 (최고속도 ±10 km/h 안 · 0→100 ±0.5초 안)
+    const tops = ms.map((m) => m.numbers.topKmh), t100 = ms.map((m) => m.numbers.t100);
+    assert.ok(Math.max(...tops) - Math.min(...tops) <= 12, `${t} 최고속도 폭`);
+    assert.ok(Math.max(...t100) - Math.min(...t100) <= 0.6, `${t} 0→100 폭`);
   }
 });

@@ -1394,7 +1394,7 @@ export class RacingCenter {
   }
 
   /** 방 티어의 차 · 스탯 (참가할 때 잠김). 같은 티어면 고른 차 · 그린 차, 아니면 그 티어 첫 차 기본 색. */
-  private carBody(tier: TierId | null): { carId: string; carKey: string; stats: Stats; assistProfile: AssistProfileId } {
+  private carBody(tier: TierId | null): { carId: string; carKey: string; stats: Stats; assistProfile: AssistProfileId; livery?: Pick<Livery, 'color' | 'accent' | 'pattern'> } {
     const s = this.selection;
     const t = tier ?? s.tier;
     const same = t === s.tier;
@@ -1404,6 +1404,8 @@ export class RacingCenter {
       carKey,
       stats: loadBuild(t, carKey)?.stats ?? recommendStats(same ? s.drawn?.shape ?? null : null).stats,
       assistProfile: assistProfileFor(t), // 방 판은 클래스 기본 보조 (다이아 보조 고르기는 혼자만)
+      // 내 디자인 색 · 무늬: 다른 참가자 화면에도 같은 외형 (서버가 검사, 성능과 무관)
+      ...(same && s.drawn?.livery ? { livery: { color: s.drawn.livery.color, accent: s.drawn.livery.accent, pattern: s.drawn.livery.pattern ?? null } } : {}),
     };
   }
 
@@ -1544,6 +1546,7 @@ export class RacingCenter {
       name: p.nickname,
       carId: p.carId ?? cars[p.slot % cars.length].id,
       stats: (p.stats as Stats | null) ?? null,
+      livery: (p.livery as Livery | null | undefined) ?? null, // 원격 참가자도 그 사람 디자인 색 · 무늬
       driver: (p.id === r.me ? 'me' : p.ai && host ? 'ai' : 'remote') as 'me' | 'ai' | 'remote',
     }));
     const owned = new Set(grid.flatMap((g, slot) => (g.driver === 'remote' ? [] : [slot])));
