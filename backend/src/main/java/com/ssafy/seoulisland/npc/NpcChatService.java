@@ -230,6 +230,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcCompanions companions = new NpcCompanions();
     /** "{npc}:{playerId}" → 최근 쓴 노트 변형 id (오래된 것부터, {@value #RECENT}개까지). 서버 메모리에만 둔다 */
     private final Map<String, Deque<String>> recent = new ConcurrentHashMap<>();
+    /** "{npc}:{playerId}" → 최근 LLM 대사 문장 (공백 뺀 꼴, {@value #RECENT_SAID}개까지). 같은 말 되풀이 막기 (반복 감소). 서버 메모리에만 */
+    private final Map<String, Deque<String>> said = new ConcurrentHashMap<>();
+    static final int RECENT_SAID = 12;
     /** 쉬는 모드에서 노트를 못 찾은 말 (설계 6-4 의 후보 기록: 플레이어 id 없이 말 · 주민만) */
     private static final Logger restLog = LoggerFactory.getLogger("npc.rest");
     /**
@@ -582,6 +585,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     used(me, npcCode, safe.variant());
                     noteId = safe.variant();
                     said = new Said(fill(safe.reply().text(), player, now, request), emotion(safe.reply().emotion()), "");
+                } else if (attempt < MAX_ATTEMPTS && repeats(me.playerId(), npcCode, said.speech())) {
+                    // 같은 플레이어에게 최근에 한 문장을 또 함 (반복 감소): 한 번만 다시 묻는다. 또 나오면 그대로 둔다
+                    log.info("npc.repeat npc={} attempt={}", npcCode, attempt);
+                    continue;
                 } else if (attempt < MAX_ATTEMPTS && !unlike(npcCode, said.speech()).isEmpty()) {
                     // 이 주민답지 않은 말(상담원 말투 · avoid, 2단계): 한 번만 다시 묻는다. 또 나오면 그대로 둔다 (대답을 막을 만큼은 아님)
                     log.info("npc.voice npc={} unlike={} attempt={}", npcCode, unlike(npcCode, said.speech()), attempt);
@@ -595,6 +602,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 }
                 {
                     breaker.success();
+                    remember(me.playerId(), npcCode, said.speech());
                     ChatReply reply = say(me, npcCode, player, said, intent).withBond(bond).withRequest(told);
                     if (noteId != null) {
                         reply = reply.withNote(noteId); // 노트로 대신한 대답 (신고하면 어느 노트인지 보인다)
@@ -818,6 +826,35 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         List<String> kept = NpcVoiceService.sentences(said.speech()).stream().filter(s -> unlike(npcCode, s).isEmpty()).toList();
         return kept.isEmpty() ? said : new Said(String.join(" ", kept), said.emotion(), said.memory());
+    }
+
+    /** 문장 비교용 꼴: 공백 · 문장부호를 뺀다 (6자 미만 짧은 맞장구 "그래." 는 반복으로 안 본다) */
+    static List<String> sentenceKeys(String speech) {
+        return NpcVoiceService.sentences(speech).stream().map(s -> s.replaceAll("[\\s.,!?~…'\"]", "")).filter(s -> s.length() >= 6).toList();
+    }
+
+    /** 이번 대사에 이 플레이어에게 최근 한 문장이 있나 */
+    boolean repeats(UUID player, String npcCode, String speech) {
+        Deque<String> d = said.get(npcCode + ":" + player);
+        if (d == null) {
+            return false;
+        }
+        synchronized (d) {
+            return sentenceKeys(speech).stream().anyMatch(d::contains);
+        }
+    }
+
+    private void remember(UUID player, String npcCode, String speech) {
+        Deque<String> d = said.computeIfAbsent(npcCode + ":" + player, k -> new ArrayDeque<>());
+        synchronized (d) {
+            for (String k : sentenceKeys(speech)) {
+                d.remove(k);
+                d.addLast(k);
+                while (d.size() > RECENT_SAID) {
+                    d.removeFirst();
+                }
+            }
+        }
     }
 
     /** 모든 주민이 안 쓰는 상담원 말투 (2단계: 모든 주민이 같은 친절한 AI 처럼 말하지 않게) */

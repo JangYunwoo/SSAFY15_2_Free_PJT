@@ -21,5 +21,12 @@
     {"text": "와, 벌써 해 줬어요? 어떻게 됐는지 얘기해 줘요.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 부탁은 벌써 다 들어줬잖아요. 진짜 고마워요!", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "제가 부탁하는 게 좀 서툴러서요… 생기면 꼭 말할게요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 전에 얘기 나눈 건 기억나요! 근데 자세한 건 흐릿해요, 다시 알려 줄래요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "얼굴은 확실히 기억해요. 그 얘기는 가물가물한데 한 번만 더 말해 줘요.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안해요, 정말 기억이 안 나요. 다시 알려 주면 이번엔 꼭 외울게요!", "emotion": "sad"},
+    {"text": "동작 순서 외우느라 머리가 꽉 찼나 봐요. 다시 말해 줄래요?", "emotion": "neutral"},
+    {"text": "음, 잘 모르겠어요. 다시 알려 주면 계획표 구석에 적어 둘게요.", "emotion": "neutral"}
   ]}
 ]

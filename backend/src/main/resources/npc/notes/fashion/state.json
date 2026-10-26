@@ -21,5 +21,12 @@
     {"text": "…벌써 했어? 고마워, 이리 와서 말해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 건 벌써 해 줬잖아. …고마워.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "음… 셔터만 안 걸리면 부탁할 건 없어.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "너 본 건 기억나. 근데 무슨 얘기였는지 흐려, 다시 말해 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "사진처럼 남아 있으면 좋은데 이건 흐릿해. 한 번 더 알려 줘냥.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "…미안, 기억 안 나. 다시 말해 줘.", "emotion": "sad"},
+    {"text": "사진으로 안 남겨서 잊었나 봐. 다시 알려 줘.", "emotion": "neutral"},
+    {"text": "잘 모르겠어. 천천히 한 번만 더.", "emotion": "neutral"}
   ]}
 ]

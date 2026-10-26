@@ -21,5 +21,12 @@
     {"text": "어머, 벌써 다 했어요? 고생했어요, 이리 와서 얘기해 줘요.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 부탁은 벌써 들어줬잖아요. 덕분에 한숨 돌렸어요, 고마워요.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁이요? 음, 끼니 거르지 않는 게 제 부탁이에요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "전에 얘기 나눈 건 기억나요. 근데 자세한 건 흐릿해서, 다시 알려 줄래요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "어머, 들은 기억은 있는데 동물 생일이랑 섞였나 봐요. 한 번만 더 말해 줘요.", "emotion": "surprised", "when": {"memo": ["has_memory"]}},
+    {"text": "미안해요, 기억이 안 나요. 다시 알려 주면 수첩에 꼭 적어 둘게요.", "emotion": "sad"},
+    {"text": "동물 생일은 다 외우는데 그건 모르겠어요. 다시 말해 줄래요?", "emotion": "neutral"},
+    {"text": "제가 기억을 못 해서 속상하죠. 천천히 다시 알려 줘요.", "emotion": "sad"}
   ]}
 ]

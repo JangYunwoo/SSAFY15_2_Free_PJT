@@ -21,5 +21,12 @@
     {"text": "어머, 벌써 해 오셨어요? 어떻게 됐는지 이리 와서 얘기해 주세요.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "그건 아까 다 해 주셨잖아요. 손님 덕에 오늘 한결 편했어요.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁이요? 장부 좀 넘겨 보고, 생각나면 말씀드릴게요.", "emotion": "neutral"}
+  ]},
+  {"id": "mongsil.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "손님이랑 얘기 나눈 건 기억해요. 근데 자세한 건 깜빡했네요, 다시 말해 줄래요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "전에 오셨던 건 알아요. 장부에 못 적어 둬서 흐릿하니, 한 번만 더 알려 주세요.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "아이고, 잘 기억이 안 나요. 다시 한번 말씀해 주시겠어요?", "emotion": "sad"},
+    {"text": "나이 드니 깜빡깜빡해요. 다시 알려 주면 이번엔 장부에 적어 둘게요.", "emotion": "neutral"},
+    {"text": "손님도 참, 처음 듣는 얘기 같아요. 천천히 다시 말해 주세요.", "emotion": "neutral"}
   ]}
 ]

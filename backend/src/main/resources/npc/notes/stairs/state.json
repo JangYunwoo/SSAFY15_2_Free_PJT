@@ -21,5 +21,12 @@
     {"text": "벌써 해냈어요? 기록 좋네요, 얼른 와서 알려 줘요.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 부탁은 벌써 끝났어요. 목록에서 지웠어요, 고마워요!", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁이요? 같이 계단 한 번 올라가 주는 게 제일 큰 부탁이에요!", "emotion": "happy"}
+  ]},
+  {"id": "stairs.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 얘기한 건 기억나요. 근데 수첩에 안 적어서 흐릿해요, 다시 알려 줘요.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "같이 얘기한 날은 확실히 기억해요. 무슨 얘기였는지 한 번만 더 말해 줄래요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "죄송해요, 기억이 안 나요. 다시 말해 주면 이번엔 수첩에 적을게요.", "emotion": "sad"},
+    {"text": "기록은 다 외우는데 그건 놓쳤어요. 처음부터 다시 알려 줘요.", "emotion": "neutral"},
+    {"text": "음, 모르겠어요. 하나씩 다시 말해 주면 꼭 기억할게요.", "emotion": "neutral"}
   ]}
 ]

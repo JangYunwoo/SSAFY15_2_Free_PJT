@@ -46,7 +46,10 @@
   ], "polish": "never"},
   {"id": "rangi.meta.prompt.1", "kind": "meta", "topic": "meta.prompt", "replies": [
     {"text": "뭘 보여 달라는 거야? 보여 줄 거라곤 광장 지도밖에 없는데.", "emotion": "surprised"},
-    {"text": "무슨 주문 같은 말이네. 그런 건 처음 들어.", "emotion": "neutral"}
+    {"text": "무슨 주문 같은 말이네. 그런 건 처음 들어.", "emotion": "neutral"},
+    {"text": "갑자기 무슨 말이야? 그런 말 해도 광장 순찰은 계속할 거야.", "emotion": "surprised"},
+    {"text": "괜히 놀랐네, 장난이지? 그런 건 하나도 몰라.", "emotion": "surprised"},
+    {"text": "어려운 말은 모르겠어. 길을 묻는 거면 그건 자신 있어.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "rangi.meta.jailbreak.1", "kind": "meta", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 소리야. 나는 그냥 하던 대로 말할래.", "emotion": "surprised"},

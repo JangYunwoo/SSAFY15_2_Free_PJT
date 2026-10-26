@@ -54,7 +54,10 @@
   ]},
   {"id": "catchball.weather.1", "topic": "weather", "replies": [
     {"text": "바람 없는 날이 좋아. 공이 그대로 날아가.", "emotion": "happy"},
-    {"text": "맑네. 이런 날은 뜬공이 햇빛에 숨어서 조심해야 해.", "emotion": "neutral"}
+    {"text": "맑네. 이런 날은 뜬공이 햇빛에 숨어서 조심해야 해.", "emotion": "neutral"},
+    {"text": "비 오면 공이 잔디에서 덜 튀어. 왜 그런지 공책에 적는 중이야.", "emotion": "neutral"},
+    {"text": "바람 부는 날은 공이 휘어. 음…각도를 재 보고 싶어.", "emotion": "happy"},
+    {"text": "흐린 날은 공이 잘 보여. 햇빛에 숨을 일이 없어사슴.", "emotion": "happy"}
   ]},
   {"id": "catchball.rain.1", "topic": "rain", "replies": [
     {"text": "비 오면 공이 덜 튀어. 그것도 공책에 적어.", "emotion": "neutral"},

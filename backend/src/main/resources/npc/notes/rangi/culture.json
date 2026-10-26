@@ -6,7 +6,10 @@
     {"text": "잔잔한 발라드 좋아해. 저녁에 광장에서 누가 기타로 쳐 주면 따라 부르기도 해.", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.animal.1", "kind": "reply", "topic": "animal", "says": ["동물 좋아해?", "강아지 좋아해?"], "keys": ["동물", "강아지", "멍멍이"], "replies": [
-    {"text": "응, 광장 길고양이들이랑 꽤 친해. 걔네가 내 무릎에서 자고 가기도 해.", "emotion": "happy"}
+    {"text": "응, 광장 길고양이들이랑 꽤 친해. 걔네가 내 무릎에서 자고 가기도 해.", "emotion": "happy"},
+    {"text": "강아지도 좋아. 산책 나온 녀석들이 꼭 내 다리에 코를 박아.", "emotion": "happy"},
+    {"text": "아침마다 길고양이 밥 챙겨. 나도 광장에서 밥 얻어먹고 컸거든.", "emotion": "neutral"},
+    {"text": "비둘기는 좀 어려워. 근데 광장 식구니까 쫓진 않아.", "emotion": "neutral"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.season.1", "kind": "reply", "topic": "season", "says": ["어느 계절이 제일 좋아?", "무슨 계절 좋아해?"], "keys": ["계절", "가을", "겨울", "여름"], "replies": [
     {"text": "가을. 덥지도 춥지도 않아서 광장 돌기 딱 좋거든.", "emotion": "happy"}

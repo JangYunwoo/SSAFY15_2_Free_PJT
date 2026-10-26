@@ -1,7 +1,10 @@
 [
   {"id": "mongsil.name.1", "reveals": ["mongsil.name"], "kind": "reply", "topic": "name", "says": ["이름이 뭐예요?", "누구세요?"], "keys": ["이름이뭐", "이름뭐", "누구세", "누구야"], "replies": [
     {"text": "몽실이에요. 다들 몽실 사장이라고 불러요.", "emotion": "happy"},
-    {"text": "광화문 복덕방 몽실이에요. 삼십 년째 이 골목에 있어요.", "emotion": "neutral"}
+    {"text": "광화문 복덕방 몽실이에요. 삼십 년째 이 골목에 있어요.", "emotion": "neutral"},
+    {"text": "몽실이라고 해요. 가게 간판도 제 이름 그대로 몽실 복덕방이에요.", "emotion": "happy"},
+    {"text": "복덕방 사장 몽실이에요. 골목 사람들은 그냥 사장님이라고 해요.", "emotion": "neutral"},
+    {"text": "양 몽실이에요. 이름처럼 털이 몽실몽실하잖아요.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "mongsil.age.1", "reveals": ["mongsil.age"], "kind": "reply", "topic": "age", "says": ["몇 살이에요?", "연세가 어떻게 되세요?"], "keys": ["나이", "몇살", "연세"], "replies": [
     {"text": "나이는 비밀이에요. 복덕방 한 지 삼십 년이니까 짐작은 하시겠지요.", "emotion": "happy"}

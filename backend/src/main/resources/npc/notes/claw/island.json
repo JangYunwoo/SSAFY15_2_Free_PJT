@@ -21,7 +21,10 @@
   ]},
   {"id": "claw.famous.1", "topic": "famous", "replies": [
     {"text": "홍대 골목이지! 노래방, 미용실, 그리고 내 인형뽑기 가게.", "emotion": "happy"},
-    {"text": "안 가 본 데 가 봐. 별이 말로는 흥인지문 쪽 골목이 그렇게 재밌대냥.", "emotion": "happy"}
+    {"text": "안 가 본 데 가 봐. 별이 말로는 흥인지문 쪽 골목이 그렇게 재밌대냥.", "emotion": "happy"},
+    {"text": "연남동 경의선숲길! 걷다 보면 새 이론이 막 떠올라.", "emotion": "happy"},
+    {"text": "망원한강공원 가 봐. 근데 반대로 생각해 보면 물가라서 난 별로다냥.", "emotion": "neutral"},
+    {"text": "홍대 놀이터 거리 공연. 레미 노래도 거기서 들을 수 있어.", "emotion": "happy"}
   ]},
   {"id": "claw.bell.1", "topic": "bell", "replies": [
     {"text": "인형뽑기 가게로 벌지. 반대로 내가 뽑느라 쓰는 벨도 꽤 돼.", "emotion": "neutral"},
@@ -39,7 +42,10 @@
   ]},
   {"id": "claw.animal.1", "topic": "animal", "replies": [
     {"text": "동물? 나도 고양이인데 뭘, 강아지는 시끄러워서 반반이다냥.", "emotion": "happy"},
-    {"text": "좋아해. 특히 왜 그렇게 움직이는지 궁금한 애들.", "emotion": "neutral"}
+    {"text": "좋아해. 특히 왜 그렇게 움직이는지 궁금한 애들.", "emotion": "neutral"},
+    {"text": "새가 제일 궁금해. 날개 각도가 집게 각도랑 닮았거든.", "emotion": "happy"},
+    {"text": "물고기는 별로야. 보러 가면 물 냄새 나서다냥.", "emotion": "neutral"},
+    {"text": "다람쥐 두식이 봐. 걔 움직임은 계산이 안 돼서 재밌어.", "emotion": "happy"}
   ]},
   {"id": "claw.photo.1", "topic": "photo", "replies": [
     {"text": "사진? 인형뽑기 기계 앞에서 찍어, 그게 이 동네 명당이야.", "emotion": "happy"},

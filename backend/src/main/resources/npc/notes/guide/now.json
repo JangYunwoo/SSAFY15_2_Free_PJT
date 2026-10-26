@@ -52,7 +52,10 @@
   ]},
   {"id": "guide.weather.1", "topic": "weather", "replies": [
     {"text": "날씨 좋죠! 이런 날은 걷기 딱이에요, 남산 쪽 하늘 좀 봐요.", "emotion": "happy"},
-    {"text": "볕이 좋아서 오늘 노을 진짜 예쁠 것 같아요. 수첩에 노을 자리 적어 놨어요!", "emotion": "happy"}
+    {"text": "볕이 좋아서 오늘 노을 진짜 예쁠 것 같아요. 수첩에 노을 자리 적어 놨어요!", "emotion": "happy"},
+    {"text": "이런 날은 안내소 앞에 여행자가 줄을 서요! 저도 덩달아 신나요.", "emotion": "happy"},
+    {"text": "맑은 날엔 남산타워가 또렷해서 길 설명하기 쉬워요. 저기 보이죠?", "emotion": "happy"},
+    {"text": "날이 좋으면 벌레도 많이 나와서 좀 무서워요. 그래도 걷는 건 못 참죠!", "emotion": "scared"}
   ]},
   {"id": "guide.rain.1", "topic": "rain", "replies": [
     {"text": "있잖아요, 비 오면 처마 있는 골목으로만 걷는 지름길이 있어요!", "emotion": "happy"},

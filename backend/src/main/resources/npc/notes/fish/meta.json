@@ -45,7 +45,10 @@
   ]},
   {"id": "fish.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이야. 그거 외우면 물고기가 물어?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이다. 난 물때표만 알아.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이다. 난 물때표만 알아.", "emotion": "neutral"},
+    {"text": "뭔 소리야. 조용히 해, 찌 흔들린다.", "emotion": "angry"},
+    {"text": "그런 말은 모른다. 매듭 묶는 법이면 알려 줄게.", "emotion": "neutral"},
+    {"text": "어려운 말이네. 물고기한테 물어봐첨벙.", "emotion": "neutral"}
   ]},
   {"id": "fish.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "무슨 소리야. 난 그냥 첨벙이야.", "emotion": "surprised"},

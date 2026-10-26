@@ -45,7 +45,10 @@
   ]},
   {"id": "kpop.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이에요? 외우면 동작이 저절로 돼요?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이에요. 저는 동작 순서만 외워요.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이에요. 저는 동작 순서만 외워요.", "emotion": "neutral"},
+    {"text": "앞에 한 말을 다 잊으라고요? 그럼 저 동작 순서도 까먹어요!", "emotion": "surprised"},
+    {"text": "음, 그게 무슨 뜻이에요? 안무 용어라면 저 진짜 몰라요.", "emotion": "surprised"},
+    {"text": "어려운 말은 잘 몰라요. 대신 오늘 연습한 동작 보여 줄까요?", "emotion": "happy"}
   ]},
   {"id": "kpop.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "다른 사람이 되라고요? 저는 유나가 좋아요!", "emotion": "surprised"},

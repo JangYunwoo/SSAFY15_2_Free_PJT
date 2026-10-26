@@ -54,7 +54,10 @@
   ]},
   {"id": "fish.weather.1", "topic": "weather", "replies": [
     {"text": "바람 없고 흐린 날이 제일 잘 물어.", "emotion": "neutral"},
-    {"text": "좋네. 이런 날은 물고기도 떠 있어.", "emotion": "happy"}
+    {"text": "좋네. 이런 날은 물고기도 떠 있어.", "emotion": "happy"},
+    {"text": "비 오기 전날은 무릎이 먼저 알아. 오늘은 안 쑤시네.", "emotion": "neutral"},
+    {"text": "물안개 낀 새벽이 좋아. 해 뜨면 물고기가 깊이 숨어.", "emotion": "neutral"},
+    {"text": "바람이 강 쪽으로 분다. 찌가 잘 안 보여첨벙.", "emotion": "neutral"}
   ]},
   {"id": "fish.rain.1", "topic": "rain", "replies": [
     {"text": "비 오기 전날은 무릎이 먼저 알아.", "emotion": "sad"},

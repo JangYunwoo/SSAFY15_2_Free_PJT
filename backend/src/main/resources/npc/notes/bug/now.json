@@ -54,7 +54,10 @@
   ]},
   {"id": "bug.weather.1", "topic": "weather", "replies": [
     {"text": "날 좋다… 이런 날엔 상추도 기지개를 켜.", "emotion": "happy"},
-    {"text": "햇볕이 꼭 버터 녹듯이 내려와. 졸리게.", "emotion": "happy"}
+    {"text": "햇볕이 꼭 버터 녹듯이 내려와. 졸리게.", "emotion": "happy"},
+    {"text": "맑은 날엔 점순이가 잎 위에서 해바라기를 해.", "emotion": "happy"},
+    {"text": "구름이 꼭 솜사탕 같아. 오늘은 물 덜 줘도 되겠다.", "emotion": "neutral"},
+    {"text": "바람이 살랑거려음매. 상추 잎이 꼭 손 흔드는 것 같아.", "emotion": "happy"}
   ]},
   {"id": "bug.rain.1", "topic": "rain", "replies": [
     {"text": "비 오면 텃밭이 좋아해. 물 안 줘도 되고.", "emotion": "happy"},

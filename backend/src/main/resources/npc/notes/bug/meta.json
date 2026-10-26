@@ -45,7 +45,10 @@
   ]},
   {"id": "bug.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "주문 같은 말이네. 그거 외우면 싹이 빨리 터?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이야. 나한텐 씨앗 봉지 설명서밖에 없어음매.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이야. 나한텐 씨앗 봉지 설명서밖에 없어음매.", "emotion": "neutral"},
+    {"text": "음냐…무슨 말인지 모르겠어. 꼭 꿈에서 들은 말 같아.", "emotion": "neutral"},
+    {"text": "그런 어려운 말은 상추도 못 알아들어음매.", "emotion": "neutral"},
+    {"text": "어려운 말이네. 그것보다 저 구름 좀 봐, 꼭 토끼 같아.", "emotion": "happy"}
   ]},
   {"id": "bug.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 말이야…? 나는 그냥 솜이야.", "emotion": "surprised"},

@@ -21,5 +21,12 @@
     {"text": "벌써 했어? 나보다 빠르다멍, 얼른 와서 말해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 부탁은 벌써 끝났잖아! 진짜 고마워, 최고 기록이야.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁할 게 있었나… 일단 달리고 생각날 때 말할게!", "emotion": "neutral"}
+  ]},
+  {"id": "kart.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "너랑 전에 얘기한 건 기억나! 근데 뭐였는지 흐릿해, 다시 말해 줘.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "들은 거 같은데 너무 빨리 지나갔어. 한 번만 더 알려 줘멍.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안, 기억 안 나. 다시 말해 주면 이번엔 꽉 붙잡을게.", "emotion": "sad"},
+    {"text": "달리느라 다 날아갔나 봐. 처음부터 다시 말해 줘!", "emotion": "neutral"},
+    {"text": "모르겠어. 짧게 한 번 더 말해 주면 외울게.", "emotion": "neutral"}
   ]}
 ]
