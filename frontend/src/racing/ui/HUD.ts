@@ -334,7 +334,7 @@ export class HUD {
         const gap = document.createElement('span');
         gap.className = 'gap';
         const g = i > 0 ? race.gap(standings[0], r) : null;
-        gap.textContent = info?.inPit ? 'PIT' : i === 0 ? 'Leader' : r.finished ? 'FIN' : g !== null ? `+${g.toFixed(1)}` : '';
+        gap.textContent = info?.inPit ? 'PIT' : i === 0 ? 'Leader' : race.isDone(r) ? 'FIN' : g !== null ? `+${g.toFixed(1)}` : '';
         if (info?.inPit) gap.classList.add('pit');
         // Time penalty after the name (the grid columns stay as they are).
         if (r.penalty) {
@@ -358,7 +358,7 @@ export class HUD {
     if (race.state === 'finished' && !this.resultsShown) {
       this.resultsShown = true;
       const lines = standings
-        .map((r, i) => `<li class="${r === me ? 'me' : ''}">${i + 1}. ${r.name} <span>${r.finished ? formatLapTime(race.resultTime(r)) + (r.penalty ? ` (+${r.penalty}s 페널티)` : '') : 'running'}</span></li>`)
+        .map((r, i) => `<li class="${r === me ? 'me' : ''}">${i + 1}. ${r.name} <span>${race.isDone(r) ? formatLapTime(race.resultTime(r)) + (r.penalty ? ` (+${r.penalty}s 페널티)` : '') : 'running'}</span></li>`)
         .join('');
       els.results.innerHTML = `<h2>🏁 ${position}위로 완주!</h2><ol>${lines}</ol><p>Esc: 메뉴 · 새로고침: 다시 레이스</p>`;
       els.results.classList.add('show');

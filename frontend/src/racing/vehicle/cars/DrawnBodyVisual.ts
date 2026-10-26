@@ -7,10 +7,12 @@ import { PrimitiveCarVisual } from '../VehicleVisual';
 export const DRAWN_HEIGHT_MARGIN = 0.15;
 /** 운전자가 몸통 위로 내미는 비율 (앉은 캐릭터 높이 대비): 머리만 보이게 */
 export const HEAD_OUT = 0.4;
+/** 바퀴 없는 그린 몸통 바닥과 땅 사이 (m) */
+export const DRAWN_GROUND_GAP = 0.04;
 
 /**
  * 내가 그린 차를 그대로 타기: 섬에서 쓰는 그린 탈것 몸통(drawing3d mountBody)을 클래스 차 크기 안에 맞춰 얹고,
- * 바퀴는 이 클래스 물리 바퀴 자리에 (PrimitiveCarVisual). 충돌 · 무게는 클래스 틀 그대로.
+ * 바퀴는 그리지 않는다 (그린 몸통만 · 물리 바퀴 자리는 PrimitiveCarVisual 그대로 계산). 충돌 · 무게는 클래스 틀 그대로.
  * 크기: 길이는 클래스 차보다 살짝 길게까지, 폭은 클래스 차 폭, 높이는 클래스 차 높이 + 0.15 m 까지 — 셋 중 가장 작은 배율
  *  (예전엔 길이만 맞춰서 앞뒤가 짧은 캐릭터가 세단 틀에서 4 m 넘게 커졌다)
  * 운전자는 몸통 안에 묻혀 머리만 나온다 (headOnly · 몸통 가운데 윗면).
@@ -38,11 +40,13 @@ export class DrawnBodyVisual extends PrimitiveCarVisual {
     holder.scale.setScalar(drawnScale(size, L, W, H));
     holder.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(holder);
-    holder.position.set(-(box.min.x + box.max.x) / 2, ground + r * 0.35 - box.min.y, -(box.min.z + box.max.z) / 2);
+    // 바퀴가 없으니 몸통 바닥을 땅 가까이 (살짝 띄워 바닥 깜빡임 방지)
+    holder.position.set(-(box.min.x + box.max.x) / 2, ground + DRAWN_GROUND_GAP - box.min.y, -(box.min.z + box.max.z) / 2);
     holder.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
     this.root.add(holder);
+    this.hideWheels();
     this.root.updateMatrixWorld(true);
     this.seatPoint = new THREE.Vector3(0, topAtCentre(holder) ?? new THREE.Box3().setFromObject(holder).max.y, 0);
   }

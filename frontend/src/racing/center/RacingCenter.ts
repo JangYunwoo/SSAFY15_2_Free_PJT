@@ -103,6 +103,9 @@ interface RaceRecord {
   response?: RaceResponse;
 }
 
+/** 출발 티켓의 서버 AI 기록 (빠른 순) · 기준 랩: 화면 속 AI 가 이 시각에 들어오게. */
+interface AiSchedule { ai?: { name: string; time: number | string }[] | null; aiLap?: number | string | null; aiStart?: number | string | null }
+
 /** 결과 응답 (4a 기록 + 4b 랭크전 rank · standings). */
 interface RaceResponse {
   finishRank?: number;
@@ -866,7 +869,7 @@ export class RacingCenter {
     if (this.selection.mode === 'ranked') return this.rankedResultBody();
     const r = this.result;
     const head = !r ? '<p class="rc-lead">기록 없음</p>'
-      : r.position ? `<p class="rc-place">${r.position}위로 완주!</p>`
+      : r.position ? `<p class="rc-place">${this.record?.response?.finishRank ?? r.position}위로 완주!</p>`
       : '<p class="rc-place">연습 끝</p>';
     const rows = r?.rows.length
       ? `<ol class="rc-standings">${r.rows.map((x, i) => `<li class="${x.isPlayer ? 'me' : ''}"><b>${i + 1}</b> ${esc(x.name)}<span>${x.time}</span></li>`).join('')}</ol>`
@@ -1102,8 +1105,9 @@ export class RacingCenter {
     if (s.mode === 'arcade') this.fitArcade();
     let ai = s.mode === 'race' ? s.ai : s.mode === 'arcade' ? Math.max(1, s.ai) : 0;
     let laps = s.laps;
-    let ticket: Promise<void> = Promise.resolve();
+    let ticket: Promise<AiSchedule | null> = Promise.resolve(null);
     let aiNames: string[] | undefined;
+    let schedule: AiSchedule | null = null;
     if (s.mode === 'ranked') {
       // 랭크전: 서버가 맵 · 랩 · AI 수를 정한다 → 티켓을 먼저 받고 그 맵을 불러옴
       try {
@@ -1113,6 +1117,7 @@ export class RacingCenter {
         ai = t.aiCount;
         laps = t.laps;
         aiNames = t.ai?.map((x) => x.name); // 화면 속 AI 도 서버 순위표와 같은 주민
+        schedule = t;
       } catch (err) {
         if (token !== this.loadToken) return;
         this.root.querySelector('.rc-body')!.innerHTML = `<p class="rc-loading error">랭크전을 시작하지 못했어요: ${esc(errorMessage(err))}</p>`;
@@ -1149,8 +1154,12 @@ export class RacingCenter {
       session.root.classList.add('in-center');
       this.session = session;
       await session.prepare();
-      await ticket; // 출발 티켓이 경기 시계보다 먼저 (서버: 경기 시간 ≤ 티켓 뒤 지난 시간)
+      const fromTicket = await ticket; // 출발 티켓이 경기 시계보다 먼저 (서버: 경기 시간 ≤ 티켓 뒤 지난 시간)
       if (token !== this.loadToken) return;
+      // 서버 AI 기록대로 화면 속 AI 가 들어오게 (눈으로 본 순위 = 서버 순위 · 경험치)
+      const sched = schedule ?? fromTicket;
+      const num = (x: number | string | null | undefined) => (x == null ? null : Number(x));
+      if (sched?.ai?.length) session.setAiSchedule(sched.ai.map((x) => Number(x.time)), num(sched.aiLap), num(sched.aiStart));
       session.start();
       this.show('race');
     } catch (err) {
@@ -1184,35 +1193,37 @@ export class RacingCenter {
   // --- 기록 (4a) -----------------------------------------------------------
 
   /** 회원 · AI 레이스 · 기록하는 맵이면 출발 티켓. 실패해도 경기는 그대로 (기록만 안 함). */
-  private async startTicket(mapId: string, stats: Stats): Promise<void> {
+  private async startTicket(mapId: string, stats: Stats): Promise<AiSchedule | null> {
     const s = this.selection;
     this.finished = false;
-    if (s.mode !== 'race' || !this.member()) return;
+    if (s.mode !== 'race' || !this.member()) return null;
     if (s.map === 'random') {
       try {
-        if (!(await loadSeedPool(s.tier)).seeds.some((x) => x.seed === s.seed)) return; // 풀 밖 시드: 연습 · 친선만
+        if (!(await loadSeedPool(s.tier)).seeds.some((x) => x.seed === s.seed)) return null; // 풀 밖 시드: 연습 · 친선만
       } catch {
-        return;
+        return null;
       }
     }
     const rec: RaceRecord = (this.record = { raceId: randomId(), state: 'starting' });
     try {
-      await racingLeagueApi.start({ raceId: rec.raceId, tier: s.tier, carId: s.carId, carKey: carKeyOf(s.drawn), stats, mapId, laps: s.laps, aiCount: s.ai, assistProfile: assistProfileFor(s.tier, s.diamondAssist) });
+      const res = (await racingLeagueApi.start({ raceId: rec.raceId, tier: s.tier, carId: s.carId, carKey: carKeyOf(s.drawn), stats, mapId, laps: s.laps, aiCount: s.ai, assistProfile: assistProfileFor(s.tier, s.diamondAssist) })) as AiSchedule;
       rec.state = 'ready';
+      return res;
     } catch (e) {
       rec.state = 'off';
       rec.message = errorMessage(e);
+      return null;
     }
   }
 
   /** 랭크전 티켓: 내 랭크 티어로, 맵 · 랩 · AI 는 서버가. */
-  private async startRankedTicket(stats: Stats): Promise<{ mapId: string; laps: number; aiCount: number; ai?: { name: string }[] }> {
+  private async startRankedTicket(stats: Stats): Promise<{ mapId: string; laps: number; aiCount: number } & AiSchedule> {
     const s = this.selection;
     this.finished = false;
     const rec: RaceRecord = (this.record = { raceId: randomId(), state: 'starting' });
     const res = (await racingLeagueApi.start({ mode: 'ranked', raceId: rec.raceId, tier: s.tier, carId: s.carId, carKey: carKeyOf(s.drawn), stats, assistProfile: assistProfileFor(s.tier),
       laps: s.laps, ...(s.rankedMap === 'pick' && tierTracks(s.tier).some((t) => t.id === s.trackId) ? { mapId: s.trackId } : {}) })) as
-      { mapId: string; laps: number; aiCount: number; ai?: { name: string }[] };
+      { mapId: string; laps: number; aiCount: number } & AiSchedule;
     rec.state = 'ready';
     return res;
   }

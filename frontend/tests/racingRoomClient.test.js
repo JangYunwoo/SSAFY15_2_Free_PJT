@@ -34,3 +34,25 @@ test('레이싱 멀티 방 소켓: 주소 · 방 상태 · 위치 묶음으로 �
     globalThis.WebSocket = saved;
   }
 });
+
+test('레이싱 멀티 방: 소켓이 붙기 전에 누른 준비는 버리지 않고 붙자마자(welcome) 보냄', () => {
+  const sockets = [];
+  const saved = globalThis.WebSocket;
+  globalThis.WebSocket = class { readyState = 0; sent = []; constructor(url) { this.url = url; sockets.push(this); } send(t) { this.sent.push(JSON.parse(t)); } close() { this.closed = true; } };
+  try {
+    const room = { id: 'r2', me: 'b', host: 'a', phase: 'waiting', serverTime: Date.now(), players: [] };
+    const c = new RoomClient(room, (id) => `ws://test/ws/racing/${id}`);
+    c.ready(true); // 아직 연결 중
+    assert.deepEqual(sockets[0].sent, []);
+    sockets[0].readyState = 1;
+    sockets[0].onopen?.();
+    sockets[0].onmessage({ data: JSON.stringify({ t: 'welcome', room }) });
+    assert.deepEqual(sockets[0].sent.filter((m) => m.t === 'ready'), [{ t: 'ready', ready: true }]);
+    // 다시 welcome(재접속) 이 와도 두 번 보내지 않음
+    sockets[0].onmessage({ data: JSON.stringify({ t: 'welcome', room }) });
+    assert.equal(sockets[0].sent.filter((m) => m.t === 'ready').length, 1);
+    c.close();
+  } finally {
+    globalThis.WebSocket = saved;
+  }
+});

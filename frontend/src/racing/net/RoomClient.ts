@@ -126,7 +126,11 @@ export class RoomClient {
     else if (m.room) {
       this.net.online();
       this.room = m.room;
-      if (m.t === 'welcome') this.sample(m.room.serverTime);
+      if (m.t === 'welcome') {
+        this.sample(m.room.serverTime);
+        // 붙기 전에 누른 준비 (그땐 소켓이 없어 버려졌다) → 붙자마자 보냄
+        if (this.pendingReady !== null) { this.send({ t: 'ready', ready: this.pendingReady }); this.pendingReady = null; }
+      }
       this.onRoom?.(m.room);
     }
   }
@@ -135,7 +139,11 @@ export class RoomClient {
     this.net.send(message);
   }
 
+  /** 소켓이 붙기 전에 누른 준비 (welcome 때 보냄). */
+  private pendingReady: boolean | null = null;
+
   ready(on: boolean): void {
+    if (!this.net.connected) { this.pendingReady = on; return; }
     this.send({ t: 'ready', ready: on });
   }
 

@@ -37,6 +37,7 @@ for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari'
     assert.equal(r.headOnly, true);
     assert.ok(Math.abs(r.avatarTop - (r.seatY + R.HEAD_OUT)) < 1e-6, 'top HEAD_OUT above the body top');
     assert.ok(r.avatarBottom < r.seatY, 'the rest is inside the body');
+    assert.equal(r.extraMeshes, 0, 'no wheels (or anything else) drawn outside the drawn body');
   });
 }
 
