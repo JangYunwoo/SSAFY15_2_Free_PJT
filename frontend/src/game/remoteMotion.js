@@ -8,6 +8,9 @@
 //    도착 시각 대신 보낸 쪽 타임라인으로 점을 찍음 t = ts + offset, offset = 최근 2초 동안 min(도착 − ts).
 //    도착 시각으로 찍으면 보내는 0.1초와 서버 tick 0.1초가 어긋날 때 "0 · 200 · 300" 이 "100 · 200 · 400" 이 되어
 //    차가 2배 빨랐다 반으로 느려졌다 했다. ts 가 없는 옛 클라이언트 점은 예전처럼 도착 시각
+//  - 같은 차 빠른 길 (S2, A2): 내가 탄 차 운전자의 차 자세 rc 는 서버가 tick 없이 바로 넘겨 줌 → r.fast 에 따로 쌓고
+//    보간 지연 FAST_DELAY(120ms) 로 그림 (같은 보낸 시각 타임라인). 점이 모자라면 마지막 속도로 최대 FAST_EXTRAP 앞질러 그리고,
+//    다음 점이 오면 그때 보이던 자리와의 차이를 FAST_BLEND 동안 줄여 맞춤. rc 가 FAST_STALE 넘게 안 오면 예전 tick 길로
 // ============================================================
 // 지연은 보내는 간격 + 여유. 여유가 모자라면 다음 점이 조금만 늦게 와도(실제 네트워크 흔들림 · 서버 tick 한 번 건너뜀)
 // 점이 바닥나 그 자리에 멈췄다가 다시 가서 "버벅"인다. 150ms(여유 50ms)일 때 운영에서 그렇게 보였다
@@ -110,4 +113,74 @@ export function samplePose(r, now, dt = 0) {
     }
   }
   return b[b.length - 1];
+}
+
+// ---------- 같은 차 빠른 길 (실시간 동기화 S2) ----------
+export const FAST_DELAY = 120;   // ms: 보낼 때 0.1초 간격이지만 tick 을 안 거쳐 흔들림이 적음 → 여유 20ms
+export const FAST_EXTRAP = 100;  // ms: 점이 모자랄 때 마지막 속도로 앞질러 그리는 최대 시간
+export const FAST_BLEND = 150;   // ms: 새 점이 오면 보이던 자리에서 이만큼에 걸쳐 맞춤
+export const FAST_STALE = 500;   // ms: rc 가 이만큼 안 오면 빠른 길을 쓰지 않음 (내림 · 운전자 탭 숨김 → tick 의 차로)
+
+/** 방향 a → b 의 짧은 쪽 차이 */
+function angleDiff(a, b) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+/** 빠른 버퍼에서 now 의 차 자리 (맞춤 전). 점이 모자라면 마지막 두 점의 속도로 최대 FAST_EXTRAP */
+function fastRaw(f, now) {
+  const b = f.buf, rt = now - FAST_DELAY;
+  if (!b.length) return null;
+  if (rt <= b[0].t) return b[0];
+  for (let i = 1; i < b.length; i++) {
+    if (b[i].t >= rt) {
+      const a = b[i - 1], c = b[i], k = (rt - a.t) / Math.max(1, c.t - a.t);
+      if (i > 2) b.splice(0, i - 2);
+      return { x: a.x + (c.x - a.x) * k, z: a.z + (c.z - a.z) * k, h: a.h + angleDiff(a.h, c.h) * k };
+    }
+  }
+  const c = b[b.length - 1], a = b[b.length - 2];
+  if (!a) return c;
+  const k = Math.min(rt - c.t, FAST_EXTRAP) / Math.max(1, c.t - a.t);
+  return { x: c.x + (c.x - a.x) * k, z: c.z + (c.z - a.z) * k, h: c.h + angleDiff(a.h, c.h) * k };
+}
+
+/** 맞춤(blend)까지 넣은 보이는 자리 */
+function fastShown(f, now) {
+  const p = fastRaw(f, now);
+  if (!p || !f.blend) return p;
+  const k = (now - f.blend.at) / FAST_BLEND;
+  if (k >= 1 || k < 0) { f.blend = null; return p; }
+  const w = 1 - k;
+  return { x: p.x + f.blend.x * w, z: p.z + f.blend.z * w, h: p.h + f.blend.h * w };
+}
+
+/** rc { ts, x, z, h } (운전자 차 자세)를 r.fast 에. 받아들였으면 true */
+export function pushFastCar(r, m, now) {
+  if (![m?.x, m?.z, m?.h].every(Number.isFinite)) return false;
+  let f = r.fast;
+  const last = f?.buf[f.buf.length - 1];
+  const reset = !f || !last || now - f.at > FAST_STALE || Math.hypot(m.x - last.x, m.z - last.z) > CAR_SNAP;
+  const shown = reset ? null : fastShown(f, now);
+  if (reset) f = r.fast = { buf: [], sync: null, at: now, blend: null };
+  let t = sampleTime(f, m.ts, now);
+  if (!reset) t = Math.max(t, last.t + 1); // 점 시각은 늘 앞으로
+  f.buf.push({ t, x: m.x, z: m.z, h: m.h });
+  if (f.buf.length > 16) f.buf.splice(0, f.buf.length - 16);
+  f.at = now;
+  if (shown) { // 외삽해 그리던 자리 → 새 점으로 바로 튀지 않게 차이를 남겨 FAST_BLEND 동안 줄임
+    const p = fastRaw(f, now);
+    const d = { x: shown.x - p.x, z: shown.z - p.z, h: angleDiff(p.h, shown.h), at: now };
+    f.blend = Math.abs(d.x) + Math.abs(d.z) + Math.abs(d.h) > 1e-4 ? d : null;
+  }
+  return true;
+}
+
+/** 지금 보여 줄 운전자 차 { x, z, h, d:true } (빠른 길). rc 가 없거나 끊겼으면 null → tick 의 차를 씀 */
+export function sampleFastCar(r, now) {
+  const f = r.fast;
+  if (!f || now - f.at > FAST_STALE) return null;
+  const p = fastShown(f, now);
+  return p ? { x: p.x, z: p.z, h: p.h, d: true } : null;
 }

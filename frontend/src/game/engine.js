@@ -422,6 +422,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       leave: (id, quiet) => { const r = others.list.get(id); others.remove(id); if (r && !quiet) peopleToasts.leave(r.name); },
       away: (id, on) => others.away(id, on), // 💤
       state: (ps) => others.state(ps),
+      rc: (m) => others.rideCar(m), // 🚗 같은 차 빠른 길: 내가 탄 차 운전자의 차 자세 (실시간 동기화 S2)
       roster: (ps) => others.roster(ps),
       look: (id, look) => others.look(id, look),
       vehicle: (id, v) => others.vehicle(id, v),

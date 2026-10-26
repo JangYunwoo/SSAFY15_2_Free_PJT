@@ -43,6 +43,9 @@ final class IslandRides {
         List<Resident> all();
 
         void moved(Resident r);
+
+        /** 운전자의 동승자가 바뀜 → 잠금 없이 읽는 복사본(빠른 길 S2)을 새로 */
+        void riders(Resident driver);
     }
 
     private record Pending(String id, Resident from, Resident to, long at) {}
@@ -256,6 +259,7 @@ final class IslandRides {
     // ---------- 보내기 ----------
 
     private void announce(Resident driver) {
+        out.riders(driver); // 동승자가 바뀌는 곳(answer · off · end)은 모두 여기를 지남
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "ride");
         msg.put("driver", driver.id);

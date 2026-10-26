@@ -40,6 +40,13 @@ import java.util.Map;
  *   <li>state: 그 주민의 ts 를 알면 표시에 F_TS(128) · 주민 칸 맨 끝에 u16 ts. v2 받는 사람에게는 F_TS 를 안 씀 (v2 모양 그대로)</li>
  * </ul>
  * 서버는 ts 를 해석하지 않고 주민 칸에 들고 있다가 그대로 전한다 (받는 쪽이 도착 시각 대신 보낸 시각으로 점을 찍음).
+ *
+ * <h3>v3: 같은 차 빠른 길 rc (실시간 동기화 S2, A2)</h3>
+ * 운전자 move 가 오면 tick 을 기다리지 않고 그 차 동승자에게만 운전자 차 자세 하나를 바로 보낸다 (10B).
+ * <pre>
+ * [u8 3] [u16 운전자 짧은 번호] [u16 ts] [i16 차 x 0.02m] [i16 차 z 0.02m] [u8 차 h]
+ * </pre>
+ * v3 가 아닌 동승자에게는 JSON {@code {t:"rc", id, ts, x, z, h}}.
  */
 final class IslandWire {
 
@@ -48,6 +55,9 @@ final class IslandWire {
     static final int VERSION_TS = 3;
     static final int KIND_STATE = 1;
     static final int KIND_MOVE = 2;
+    /** 서버 → 동승자: 운전자 차 자세만 (S2 빠른 길) */
+    static final int KIND_RIDE_CAR = 3;
+    static final int RIDE_CAR_BYTES = 10;
 
     static final double XZ_UNIT = 0.02;
     static final double Y_UNIT = 0.25;
@@ -380,5 +390,37 @@ final class IslandWire {
             b.u16(ts);
         }
         return b.copy();
+    }
+
+    // ---------- 서버 → 동승자 rc (S2) ----------
+
+    /** 동승자에게 보낼 운전자 차 자세 (ts 0~65535) */
+    static byte[] rideCar(int sid, int ts, double x, double z, double h) {
+        Buf b = new Buf();
+        b.n = 0;
+        b.u8(KIND_RIDE_CAR);
+        b.u16(sid);
+        b.u16(ts);
+        b.u16(qxz(x));
+        b.u16(qxz(z));
+        b.u8(qAngle(h));
+        return b.copy();
+    }
+
+    /** 읽은 rc (테스트 · 클라이언트와 같은 규칙 확인용) */
+    record RideCar(int sid, int ts, double x, double z, double h) {
+    }
+
+    /** rc 읽기. 종류 · 길이가 틀리면 null */
+    static RideCar readRideCar(byte[] frame) {
+        if (frame.length != RIDE_CAR_BYTES || (frame[0] & 0xFF) != KIND_RIDE_CAR) {
+            return null;
+        }
+        ByteBuffer in = ByteBuffer.wrap(frame, 1, RIDE_CAR_BYTES - 1);
+        int sid = in.getShort() & 0xFFFF;
+        int ts = in.getShort() & 0xFFFF;
+        double x = dxz(in.getShort());
+        double z = dxz(in.getShort());
+        return new RideCar(sid, ts, x, z, dAngle(in.get() & 0xFF));
     }
 }
