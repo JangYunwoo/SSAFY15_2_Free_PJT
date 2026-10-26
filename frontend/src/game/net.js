@@ -21,10 +21,12 @@
 //  - 보낸 시각 v3 (실시간 동기화 S1, docs/designs/realtime-sync.md A1): hello 에 v:3 → welcome 에 v:3 이면 바이너리 move 끝에 ts 2B.
 //    JSON move 에는 늘 ts. ts 는 자세를 읽은 그 순간의 performance.now() (u16). 받는 쪽은 도착 시각 대신 이 시각으로 점을 찍음
 //    보내기: 렌더 루프가 매 프레임 pump() → 지난 보내기 뒤 0.1초가 지났으면 보냄 (렌더가 멈추면 setInterval 이 대신)
+//  - 같은 차 빠른 길 (S2, A2): 내가 탄 차 운전자의 차 자세 rc 를 서버가 tick 없이 바로 보냄 (v3 바이너리 10B · 아니면 JSON) → on.rc
+//    운전 중 탭이 숨으면 같은 자세를 한 번 더 보내 동승자 화면이 마지막 속도로 미끄러지지 않게 (속도 0)
 // ============================================================
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
-import { PROTO_V2, PROTO_V3, StateTable, encodeMove, wrapTs } from './netWire.js';
+import { PROTO_V2, PROTO_V3, KIND_RIDE_CAR, StateTable, decodeRideCar, encodeMove, wrapTs } from './netWire.js';
 
 // 바이너리 v2 를 청할지: 빌드 플래그 VITE_ISLAND_PROTO=1 이면 끔 · 이 브라우저에서만 끄기 localStorage seoulisland.proto=1
 function wantV2() {
@@ -131,6 +133,11 @@ export class IslandNet {
     ws.onmessage = (e) => {
       if (typeof e.data !== 'string') { // 바이너리 v2 state
         if (!this.v2) return;
+        if (new Uint8Array(e.data, 0, Math.min(1, e.data.byteLength))[0] === KIND_RIDE_CAR) { // 같은 차 빠른 길
+          const rc = decodeRideCar(e.data, this.table);
+          if (rc) this.on.rc?.(rc);
+          return;
+        }
         let ps; try { ps = this.table.decode(e.data); } catch { return; }
         if (ps.length) this.on.state?.(ps);
         return;
@@ -183,6 +190,7 @@ export class IslandNet {
     if (hidden === this.hidden) return;
     if (hidden) {
       this.forcePose();
+      if (this.pose()?.car?.d) this.forcePose(); // 운전 중: 같은 자리를 한 번 더 → 동승자 화면의 마지막 속도 0 (외삽으로 안 미끄러짐)
       this.send({ t: 'away', on: true });
       this.hidden = true;
       return;
@@ -238,6 +246,7 @@ export class IslandNet {
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
       case 'reconnect': this.moveLater(m.in); break;     // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;
+      case 'rc': this.on.rc?.(m); break; // 같은 차 빠른 길 (v3 가 아닌 접속은 JSON)
       case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;

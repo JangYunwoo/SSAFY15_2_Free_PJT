@@ -103,6 +103,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 아직 반영 안 된 JSON move(장소를 실음) + 그 뒤에 온 마지막 바이너리 move: 차례대로 반영 */
     private record PlaceThenMove(JsonNode place, IslandWire.Move move) {}
     private boolean singleWriter;
+    /**
+     * 동승자가 있는 운전자 (실시간 동기화 S2 빠른 길): 지금 접속 id → 운전자. 섬 잠금 안에서 동승자가 바뀔 때 고치고,
+     * 소켓 스레드는 잠금 없이 읽어 운전자 move 를 받은 그 자리에서 동승자에게 차 자세(rc)를 보낸다.
+     */
+    private final Map<String, Resident> rideDrivers = new ConcurrentHashMap<>();
     /** 섬 안 짧은 번호: 다음에 줄 번호 · 지금 쓰는 번호 */
     private int nextSid = 1;
     private final Set<Integer> sids = new java.util.HashSet<>();
@@ -158,6 +163,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             @Override public Resident byId(String id) { return residents.values().stream().filter(o -> o.id.equals(id)).findFirst().orElse(null); }
             @Override public List<Resident> all() { return List.copyOf(residents.values()); }
             @Override public void moved(Resident r) { memberMoved(r); }
+            @Override public void riders(Resident driver) { ridersChanged(driver); }
         });
         this.activity = activity;
         this.chatGates = chatGates;
@@ -319,6 +325,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     void receive(String sessionId, JsonNode m) {
+        if ("move".equals(text(m, "t"))) {
+            rideCarJson(sessionId, m);
+        }
         if (singleWriter && "move".equals(text(m, "t"))) {
             pendingMoves.put(sessionId, m); // 잠금 없이 마지막 자세만 → 다음 tick 이 반영
             return;
@@ -521,6 +530,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 옛 접속이 아직 열려 있으면(서버가 끊김을 아직 모름) 조용히 닫는다.
      */
     private void resumeInto(Resident old, Resident fresh, JsonNode m) {
+        boolean driving = rideDrivers.remove(old.session.getId(), old);
         residents.remove(fresh.session.getId());
         residents.remove(old.session.getId());
         if (old.outbox != null) {
@@ -533,6 +543,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.detachedAt = 0;
         old.endReason = "CLOSE";
         residents.put(fresh.session.getId(), old);
+        if (driving) {
+            rideDrivers.put(fresh.session.getId(), old); // 동승자 빠른 길은 새 접속으로 받은 move 부터
+        }
         if (old.member == null) {
             if (fresh.guestKey != null) {
                 old.guestKey = fresh.guestKey;
@@ -625,12 +638,85 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (mv == null) {
             return;
         }
+        if (mv.carOn() && mv.driving()) {
+            rideCar(sessionId, mv.ts(), mv.carX(), mv.carZ(), mv.carHeading());
+        }
         if (singleWriter) {
             pendingMoves.merge(sessionId, mv, (old, neu) -> old instanceof JsonNode m ? new PlaceThenMove(m, mv)
                     : old instanceof PlaceThenMove pm ? new PlaceThenMove(pm.place(), mv) : neu);
             return;
         }
         receiveBinaryNow(sessionId, mv);
+    }
+
+    // ---------- 같은 차 빠른 길 (실시간 동기화 S2, docs/designs/realtime-sync.md A2) ----------
+
+    /** 섬 잠금 안 (IslandRides.announce): 운전자의 동승자 복사본 · 빠른 길 목록을 새로 */
+    private void ridersChanged(Resident driver) {
+        Resident[] snap = driver.riders.toArray(Resident.NO_RIDERS);
+        driver.ridersSnapshot = snap;
+        String key = driver.session.getId();
+        if (snap.length == 0) {
+            rideDrivers.remove(key, driver);
+        } else {
+            rideDrivers.put(key, driver);
+        }
+    }
+
+    /** JSON move 의 차 {x, z, h, d:true} 와 ts 가 있으면 빠른 길로 */
+    private void rideCarJson(String sessionId, JsonNode m) {
+        if (rideDrivers.isEmpty()) {
+            return;
+        }
+        JsonNode c = m.path("car"), ts = m.path("ts");
+        if (!c.isObject() || !c.path("d").asBoolean(false) || !ts.isIntegralNumber() || ts.asInt() < 0 || ts.asInt() > 0xFFFF) {
+            return;
+        }
+        double x = c.path("x").asDouble(Double.NaN), z = c.path("z").asDouble(Double.NaN), h = c.path("h").asDouble(Double.NaN);
+        if (Double.isFinite(x + z + h) && Math.abs(x) < 1000 && Math.abs(z) < 1000 && Math.abs(h) < 100) {
+            rideCar(sessionId, ts.asInt(), x, z, h);
+        }
+    }
+
+    /**
+     * 소켓 스레드 · 잠금 없이: 이 접속이 동승자가 있는 운전자면 동승자마다 운전자 차 자세(rc)를 바로 보낸다.
+     * 보내기 줄(IslandOutbox.rideCar)은 넣기만 하고 돌아오므로 move 받기를 막지 않는다. 서버 상태(자리 · 동승 판정)는
+     * 바꾸지 않는다 — move 는 그대로 움직임 줄 → tick 으로 가서 다른 주민 · 서버 권한은 예전과 같다.
+     * 보낸 시각을 모르는 move(옛 클라이언트)는 건너뜀 (동승자는 tick 의 state 로 그대로 봄).
+     */
+    private void rideCar(String sessionId, int ts, double x, double z, double h) {
+        if (ts < 0) {
+            return;
+        }
+        Resident d = rideDrivers.get(sessionId);
+        if (d == null) {
+            return;
+        }
+        Resident[] riders = d.ridersSnapshot;
+        byte[] bin = null;
+        TextMessage json = null;
+        for (Resident r : riders) {
+            IslandOutbox out = r.outbox;
+            if (out == null) {
+                continue; // 끊겨 유예 중
+            }
+            if (r.v3) {
+                if (bin == null) {
+                    bin = IslandWire.rideCar(d.sid, ts, x, z, h);
+                }
+                out.rideCar(new BinaryMessage(bin)); // 받는 접속마다 따로 (보내면서 ByteBuffer 를 읽어 버림)
+            } else {
+                if (json == null) {
+                    json = new TextMessage("{\"t\":\"rc\",\"id\":\"" + d.id + "\",\"ts\":" + ts + ",\"x\":" + round2(x)
+                            + ",\"z\":" + round2(z) + ",\"h\":" + round2(h) + "}");
+                }
+                out.rideCar(json);
+            }
+        }
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100) / 100.0;
     }
 
     private synchronized void receiveBinaryNow(String sessionId, IslandWire.Move mv) {

@@ -12,6 +12,8 @@
 //  - id 는 공개 번호: 다시 붙어도 같음 (서버 다듬기 S1). 탭을 숨긴 주민(aw · away)은 이름표 앞에 💤
 //  - 거리로 거르기 (S5): 서버는 80m 안은 0.1초마다, 200m 안은 0.5초마다(hz:2 → 보간을 늦춰 끊김 없이), 그 밖은 안 보낸다.
 //    5초마다 오는 roster 에 있는 주민은 "멂" → 사람은 숨기고 대강 자리로 미니맵 · 목록만 (퇴장 알림 없음). 다시 state 가 오면 보임
+//  - 같은 차 빠른 길 (실시간 동기화 S2): 내가 탄 차 운전자의 rc 는 r.fast 에 따로 (120ms 지연). 동승 카메라(carOf)와
+//    내 화면의 그 차 모습이 같은 값을 쓰게 한 프레임 안에서는 한 번 잰 값을 같이 씀. 다른 주민 화면은 예전 tick 길 그대로
 // ============================================================
 import * as THREE from 'three';
 import { Avatar } from './character.js';
@@ -21,7 +23,7 @@ import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar } from './remoteCars.js';
-import { pushPose, samplePose, markFar } from './remoteMotion.js';
+import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
 import { isRace, sameRaceSpace } from './raceSpace.js';
 import { racingTitleOf } from './racingTitles.js';
 import { bindReport } from './reportTarget.js';
@@ -81,6 +83,8 @@ export class Others {
     this.publish(true);
   }
   state(ps) { for (const p of ps) { const r = this.list.get(p.id); if (r) this.push(r, p); } }
+  // 같은 차 빠른 길 rc { id, ts, x, z, h }: 내가 탄 차 운전자의 차 자세 (서버가 tick 없이 바로)
+  rideCar(m) { const r = this.list.get(m?.id); if (r) pushFastCar(r, m, performance.now()); }
   // 먼 주민 { id, x, z, pl, c?: [x, z, h] } (서버 다듬기 S5): 위치 갱신이 끊긴 사람 — 사람은 숨기고 대강 자리에 세워 둠
   roster(ps) {
     if (!Array.isArray(ps)) return;
@@ -169,6 +173,7 @@ export class Others {
     for (const r of this.list.values()) {
       const s = this.sample(r, now, dt), root = r.av.root;
       r.carNow = s?.c ?? null;
+      const shownCar = (r.fast && this.fastCar(r, now)) || s?.c; // 내가 탄 차는 빠른 길 (동승 카메라와 같은 값)
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
@@ -183,7 +188,7 @@ export class Others {
       }
       this.fishFor(r, root.visible && r.anim === 'fish', s, t);
       this.boatFor(r, root.visible && r.place === 'boat', s);
-      this.carFor(r, show && !room && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
+      this.carFor(r, show && !room && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), shownCar, me);
       const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
       const label = (r.away ? '💤 ' : '') + (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
@@ -236,7 +241,20 @@ export class Others {
   }
 
   // 같이 타기 (rideAlong.js): 지금 보이는 차 자리 { x, z, h } · 타기 후보 목록
-  carOf(id) { return this.list.get(id)?.carNow ?? null; }
+  //  빠른 길(rc)이 살아 있으면 그 값 (동승 카메라용)
+  carOf(id) {
+    const r = this.list.get(id);
+    if (!r) return null;
+    return (r.fast && this.fastCar(r, performance.now())) || r.carNow || null;
+  }
+  // 빠른 길 차 자리: 10ms 안에 다시 물으면 같은 값 (같은 프레임의 동승 카메라 · 차 모습이 어긋나지 않게)
+  fastCar(r, now) {
+    const k = r.fastNow;
+    if (k && Math.abs(now - k.at) < 10) return k.c;
+    const c = sampleFastCar(r, now);
+    r.fastNow = { at: now, c };
+    return c;
+  }
   rideCandidates() {
     return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, riding: !!r.on }));
   }

@@ -28,7 +28,8 @@ import com.ssafy.seoulisland.ops.RealtimeMeters;
  * <ul>
  *   <li>{@code state}(위치 묶음)는 <b>가장 최신 하나만</b> 남긴다 — 밀려 있는 동안 새 tick 이 오면 덮어쓴다 (위치는 최신만 의미 있음)</li>
  *   <li>그 밖의 사건 메시지(채팅 · 입장 · 알림 …)는 순서대로 {@value #EVENT_CAP}개까지. 넘으면 이 접속만 닫는다</li>
- *   <li>사건을 먼저, 그다음 최신 state 를 보낸다</li>
+ *   <li>동승자 빠른 길 {@code rc}(운전자 차 자세)도 state 처럼 <b>가장 최신 하나만</b> — 사건 줄 한도에 안 걸리고 막혀도 쌓이지 않음</li>
+ *   <li>사건을 먼저, 그다음 최신 rc, 최신 state 를 보낸다</li>
  * </ul>
  */
 final class IslandOutbox {
@@ -44,6 +45,7 @@ final class IslandOutbox {
     private final ConcurrentLinkedQueue<WebSocketMessage<?>> events = new ConcurrentLinkedQueue<>();
     private final AtomicInteger queued = new AtomicInteger();
     private final AtomicReference<WebSocketMessage<?>> state = new AtomicReference<>();
+    private final AtomicReference<WebSocketMessage<?>> rideCar = new AtomicReference<>();
     private final AtomicBoolean draining = new AtomicBoolean();
     private volatile boolean ping;
     private volatile CloseStatus closeAfterFlush;
@@ -92,6 +94,15 @@ final class IslandOutbox {
         return replaced;
     }
 
+    /** 동승자 빠른 길 rc (S2): 아직 못 보낸 이전 rc 는 버리고 이것으로. 잠금 없이 소켓 스레드에서 부름 */
+    void rideCar(WebSocketMessage<?> message) {
+        if (dead) {
+            return;
+        }
+        rideCar.set(message);
+        schedule();
+    }
+
     /** WS ping 프레임 (브라우저 네트워크 층이 탭 타이머와 상관없이 pong 으로 답한다) */
     void ping() {
         if (dead) {
@@ -118,6 +129,7 @@ final class IslandOutbox {
         dead = true;
         events.clear();
         state.set(null);
+        rideCar.set(null);
         sender.execute(() -> closeQuietly(status));
     }
 
@@ -149,6 +161,11 @@ final class IslandOutbox {
                     send(new PingMessage(ByteBuffer.allocate(0)));
                     continue;
                 }
+                WebSocketMessage<?> c = rideCar.getAndSet(null);
+                if (c != null) {
+                    send(c);
+                    continue;
+                }
                 WebSocketMessage<?> s = state.getAndSet(null);
                 if (s != null) {
                     send(s);
@@ -165,7 +182,7 @@ final class IslandOutbox {
             draining.set(false);
         }
         // 비운 직후 다른 스레드가 넣었으면 다시
-        if (!dead && (!events.isEmpty() || state.get() != null || ping || closeAfterFlush != null)) {
+        if (!dead && (!events.isEmpty() || state.get() != null || rideCar.get() != null || ping || closeAfterFlush != null)) {
             schedule();
         }
     }
