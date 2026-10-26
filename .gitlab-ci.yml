@@ -34,8 +34,9 @@ backend-test:
   image: eclipse-temurin:21-jdk
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-    # 통합 테스트는 Testcontainers 로 PostgreSQL 을 띄운다. runner 가 호스트 Docker 소켓을 넘겨준다.
-    TESTCONTAINERS_RYUK_DISABLED: "true"
+    # 통합 테스트는 Testcontainers 로 PostgreSQL 을 띄운다. runner 가 호스트 Docker 소켓을 넘겨주고
+    # host 네트워크로 돌린다 (EC2 방화벽이 docker bridge → 호스트 포트를 막는다).
+    # Ryuk 는 켜 둔다 — 잡이 끝나거나 취소돼도 테스트 DB 컨테이너를 치운다.
   cache:
     key: gradle
     paths:
