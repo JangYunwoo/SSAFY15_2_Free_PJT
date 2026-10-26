@@ -486,8 +486,8 @@ export class RacingCenter {
     const s = this.selection;
     const drawn = s.drawn;
     const look = this.opts.look?.();
-    preview.show(`${s.carId}|${drawn?.id ?? 'default'}|${drawn?.model && s.tier !== 'diamond' ? 'model' : 'paint'}|${look ? 'me' : ''}`, async () => {
-      const body = s.tier === 'diamond' ? null : drawnBodyOf(drawn?.model ?? null, await mountBodyFn());
+    preview.show(`${s.carId}|${drawn?.id ?? 'default'}|${drawn?.model ? 'model' : 'paint'}|${look ? 'me' : ''}`, async () => {
+      const body = drawnBodyOf(drawn?.model ?? null, await mountBodyFn());
       const base = findCar(s.carId);
       // GT4 · GT3 · F1 미리보기도 실제 모델 차체로 (못 받으면 코드 모양으로 바꾸지 않고 없음)
       if (!body && !(await ensureModels(base.id))) return null;
@@ -674,7 +674,6 @@ export class RacingCenter {
     ].join('');
     const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내가 그린 차 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 그린 차가 없어요. 섬에서 차를 그려 보세요.';
     return `<div class="rc-preview-slot" aria-label="고른 디자인 미리보기"></div><div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
-      ${s.tier === 'diamond' && s.drawn ? '<p class="rc-note rc-record">F1 은 규정 차체라 그린 차 모양을 그대로 씌우지 않고 색 · 무늬 · 옆면 그림만 입혀요.</p>' : ''}
       <p class="rc-note">디자인은 외형만 바꿔요 — 성능 · 부딪히는 크기 · 좌석은 ${esc(findTier(s.tier).name)} 표준. 장착: ${s.drawn ? `🎨 ${esc(s.drawn.name)}` : '기본 디자인'}. 스탯 ${this.statLine()}
         <button type="button" class="rc-chip" data-act="go-garage">🔧 차고 (스탯)</button></p>${next('map')}`;
   }
@@ -1139,8 +1138,8 @@ export class RacingCenter {
         assistProfile: assistProfileFor(s.tier, s.mode === 'ranked' ? 'off' : s.diamondAssist),
         stats,
         livery: s.goldLivery && s.tier === 'diamond' && this.hasGoldLivery() ? GOLD_LIVERY : s.drawn?.livery ?? null,
-        // F1 은 규정 차체라 그린 몸통을 그대로 못 씌움 → 색 · 옆면 그림만 (디자인 화면에 이유 표시)
-        drawnBody: s.tier === 'diamond' ? null : drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
+        // 그린 차는 모든 클래스(카트 · GT4 · GT3 · F1)에서 그린 몸통 그대로 (성능 · 충돌은 클래스 틀)
+        drawnBody: drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
         driverLook: this.opts.look?.(),
         ai,
         laps,
