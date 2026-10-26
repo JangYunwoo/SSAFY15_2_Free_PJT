@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET   /api/v1/admin/tickets/{id}                                상세 (스크린샷 5분 URL · 자동 첨부 · 메모 · 중복)
  * PATCH /api/v1/admin/tickets/{id}     {status?, priority?, assignee?, duplicateOf?, reason?}
  * POST  /api/v1/admin/tickets/{id}/notes {isPublic, body}          공개 답장은 폰 메일 TICKET_REPLY
+ * POST  /api/v1/admin/tickets/{id}/auto-fix {instruction}         자동 작업에 맡김 (GitLab 이슈 auto-fix 라벨 + 지시 댓글)
  * GET   /api/v1/admin/qa-checklist?release=                       배포 버전별 결과 (항목은 docs/qa/checklist.json)
  * PUT   /api/v1/admin/qa-checklist/{release}/items/{item}  {status: PASS|FAIL|SKIP, memo?}
  * POST  /api/v1/admin/qa-checklist/{release}/items/{item}/ticket {title?, body?, memo?, priority?}  실패 → 티켓
@@ -42,14 +43,16 @@ public class TicketAdminController {
     private final QaTodoReport todo;
     private final QaGitLabProperties gitlab;
     private final AdminAuditLog audit;
+    private final QaAutoFixService autoFix;
 
     public TicketAdminController(AdminGuard admins, TicketAdminService tickets, QaTodoReport todo, QaGitLabProperties gitlab,
-                                 AdminAuditLog audit) {
+                                 AdminAuditLog audit, QaAutoFixService autoFix) {
         this.admins = admins;
         this.tickets = tickets;
         this.todo = todo;
         this.gitlab = gitlab;
         this.audit = audit;
+        this.autoFix = autoFix;
     }
 
     @GetMapping("/api/v1/admin/qa-todo")
@@ -106,6 +109,13 @@ public class TicketAdminController {
                                     @RequestBody(required = false) TicketAdminService.Note body, HttpServletRequest request) {
         admins.require(me.accountId());
         return tickets.note(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/tickets/{id}/auto-fix")
+    public Map<String, Object> autoFix(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                       @RequestBody(required = false) QaAutoFixService.Request body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return autoFix.assign(me.playerId(), id, body, request.getRemoteAddr());
     }
 
     @GetMapping("/api/v1/admin/qa-checklist")
