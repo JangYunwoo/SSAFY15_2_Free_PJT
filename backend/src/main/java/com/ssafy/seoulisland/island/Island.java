@@ -94,8 +94,12 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * tick 이 잠금 안에서 한꺼번에 반영한다. 100명이 초당 10번씩 보내는 move 가 섬 잠금을 두고 tick 과 다투던 것
      * (JFR: 잠금 대기 최대 0.4초 · tick 스레드도 76ms 기다림)을 없앤다. move 는 자세 전체라 마지막 것만 남겨도 된다.
      * 값: JSON move 는 JsonNode, 바이너리 v2 는 {@link IslandWire.Move}. 끄면({@code app.island.single-writer=false}) 예전처럼 바로.
+     * 단 바이너리에는 장소 칸이 없다: 장소가 바뀐 JSON move 뒤에 같은 tick 안 바이너리가 오면 둘을 {@link PlaceThenMove} 로 묶어
+     * 장소를 잃지 않는다 (덮어쓰면 수상택시에서 내린 사람이 남들 화면에 배를 탄 채 걸어 다님).
      */
     private final Map<String, Object> pendingMoves = new ConcurrentHashMap<>();
+    /** 아직 반영 안 된 JSON move(장소를 실음) + 그 뒤에 온 마지막 바이너리 move: 차례대로 반영 */
+    private record PlaceThenMove(JsonNode place, IslandWire.Move move) {}
     private boolean singleWriter;
     /** 섬 안 짧은 번호: 다음에 줄 번호 · 지금 쓰는 번호 */
     private int nextSid = 1;
@@ -612,7 +616,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         if (singleWriter) {
-            pendingMoves.put(sessionId, mv);
+            pendingMoves.merge(sessionId, mv, (old, neu) -> old instanceof JsonNode m ? new PlaceThenMove(m, mv)
+                    : old instanceof PlaceThenMove pm ? new PlaceThenMove(pm.place(), mv) : neu);
             return;
         }
         receiveBinaryNow(sessionId, mv);
@@ -1008,6 +1013,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 receiveNow(sessionId, m);
             } else if (mv instanceof IslandWire.Move b) {
                 receiveBinaryNow(sessionId, b);
+            } else if (mv instanceof PlaceThenMove pm) {
+                receiveNow(sessionId, pm.place());
+                receiveBinaryNow(sessionId, pm.move());
             }
         }
     }
