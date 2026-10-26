@@ -13,6 +13,7 @@ import Wardrobe from './Wardrobe.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
 import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
+import FishMarket from './FishMarket.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -435,7 +436,7 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행' };
+const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
@@ -451,7 +452,7 @@ export default function ShopPanel({ engine }) {
   if (!shop || !player || !engine) return null;
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, bank: Bank }[shop.kind];
+  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, bank: Bank, fishmarket: FishMarket }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
   if (shop.kind === 'realty') return <RealtyShop key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} startTab={shop.tab} onClose={close} />; // 부동산 건물 안 · 매물 앞에서 여는 가게 창
   return (

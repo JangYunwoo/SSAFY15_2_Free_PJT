@@ -1,0 +1,32 @@
+[
+  {"id": "stairs.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기요? {about}이에요, 오늘 목표 진행 중이에요!", "emotion": "happy"},
+    {"text": "지금 {about}이에요. 같이 하면 기록 재 줄게요!", "emotion": "happy"},
+    {"text": "여의도 63빌딩 앞이에요. 꼭대기까지 제 기록은 11분 42초예요!", "emotion": "happy"},
+    {"text": "63빌딩 계단 입구예요. 여기서 출발하면 63층이 끝이에요.", "emotion": "neutral", "when": {"slot": ["train", "work"]}},
+    {"text": "여의도 강변이에요. 저녁엔 여기서 꼭 달려요.", "emotion": "neutral", "when": {"slot": ["run"]}}
+  ]},
+  {"id": "stairs.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "오늘 처음 봤죠? 그럼 오늘이 1층이에요, 차근차근 올라가요!", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤으니까 지금 한 10층쯤 왔네요!", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}, 우리 벌써 30층은 올라왔어요. 친구 사이죠!", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name}, 꼭대기까지 같이 온 사이예요. 기록 수첩에도 이름 적어 뒀어요!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "사이요? 같이 목표 하나 세워 보면 금방 알 수 있어요.", "emotion": "neutral"},
+    {"text": "음, 기록으로 치면 아직 재는 중이에요. 결과는 곧 나와요!", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 따로 부탁할 거 없어요. 생기면 순서대로 말할게요!", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거면 돼요. 급한 건 아니니까 오늘 안에만요!", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}요. 목록에 적어 뒀으니까 끝나면 알려 줘요!", "emotion": "happy", "when": {"request": ["open"]}},
+    {"text": "벌써 해냈어요? 기록 좋네요, 얼른 와서 알려 줘요.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 벌써 끝났어요. 목록에서 지웠어요, 고마워요!", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁이요? 같이 계단 한 번 올라가 주는 게 제일 큰 부탁이에요!", "emotion": "happy"}
+  ]},
+  {"id": "stairs.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 얘기한 건 기억나요. 근데 수첩에 안 적어서 흐릿해요, 다시 알려 줘요.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "같이 얘기한 날은 확실히 기억해요. 무슨 얘기였는지 한 번만 더 말해 줄래요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "죄송해요, 기억이 안 나요. 다시 말해 주면 이번엔 수첩에 적을게요.", "emotion": "sad"},
+    {"text": "기록은 다 외우는데 그건 놓쳤어요. 처음부터 다시 알려 줘요.", "emotion": "neutral"},
+    {"text": "음, 모르겠어요. 하나씩 다시 말해 주면 꼭 기억할게요.", "emotion": "neutral"}
+  ]}
+]

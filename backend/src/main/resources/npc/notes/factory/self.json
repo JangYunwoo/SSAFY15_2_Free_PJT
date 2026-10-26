@@ -1,7 +1,10 @@
 [
   {"id": "factory.name.1", "reveals": ["factory.name"], "topic": "name", "replies": [
     {"text": "철이다. 가산 로봇 공장장이다.", "emotion": "neutral"},
-    {"text": "공장장 철이. 다들 철이 공장장이라 부른다곰.", "emotion": "neutral"}
+    {"text": "공장장 철이. 다들 철이 공장장이라 부른다곰.", "emotion": "neutral"},
+    {"text": "철이다. 서른 해째 이 공장에 있다.", "emotion": "neutral"},
+    {"text": "대장간 집 아들 철이. 쇠 철 자 써서 철이다곰.", "emotion": "neutral"},
+    {"text": "공장 사람들은 그냥 공장장이라 부른다. 이름은 철이다.", "emotion": "neutral"}
   ]},
   {"id": "factory.age.1", "reveals": ["factory.age"], "topic": "age", "replies": [
     {"text": "쉰둘이다. 공장에서만 서른 해다.", "emotion": "neutral"},

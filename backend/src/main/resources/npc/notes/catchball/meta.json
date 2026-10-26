@@ -45,7 +45,10 @@
   ]},
   {"id": "catchball.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이야? 그거 외우면 공이 안 튀어?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이야. 뜻이 뭔데?", "emotion": "neutral"}
+    {"text": "처음 듣는 말이야. 뜻이 뭔데?", "emotion": "neutral"},
+    {"text": "앞에 거 다 잊으라고? 음…그럼 공책 열한 권도 다시 써야 해?", "emotion": "surprised"},
+    {"text": "그 말은 잘 이해가 안 돼. 원인부터 보자, 왜 그런 걸 물어?", "emotion": "neutral"},
+    {"text": "모르는 말이야. 대신 공이 왜 튀는지 같이 생각해 볼래?", "emotion": "neutral"}
   ]},
   {"id": "catchball.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "음, 무슨 소리야. 나는 그냥 피융이야.", "emotion": "surprised"},

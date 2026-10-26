@@ -42,6 +42,9 @@ worker 는 할 일이 없어도 몇 초마다 claim 을 부르므로, 대기 중
 
 ## 2. 5분 점검
 
+한 번에: `./scripts/admin-check.sh` (liveness · readiness · GitLab 로그인 · 관리자 API 잠김 · 콘솔 화면).
+베타 전 운영 연습은 [`admin-drills.md`](admin-drills.md).
+
 ```bash
 B=http://localhost:8080
 curl -s -o /dev/null -w "liveness %{http_code}\n"  $B/actuator/health/liveness
@@ -59,7 +62,8 @@ curl -s --cookie "SESSION=<관리자 세션>" $B/api/v1/admin/ops/status
 | 200 | 200 | DEGRADED | worker 없음 또는 작업이 밀림/멈춤 | §3-4, §3-5 |
 | 200 | 200 | UP | 인프라 정상. 개별 작업 문제면 `OPERATIONS.md` §2 | — |
 
-관리자 계정은 아직 화면이 없습니다. `accounts.role` 을 `ADMIN` 으로 바꿉니다. `ops/status` 는 요청마다 DB 역할을 보므로
+관리자 지정: GitLab 로그인이 켜져 있으면 `ADMIN_GITLAB_USERS` 에 아이디를 넣고 재시작합니다 (§5 "관리자 콘솔 GitLab 로그인").
+아래 SQL 은 GitLab 로그인이 꺼져 있을 때만 씁니다. `accounts.role` 을 `ADMIN` 으로 바꿉니다. `ops/status` 는 요청마다 DB 역할을 보므로
 바로 열리지만, health 상세는 로그인 때 붙는 권한을 보므로 **다시 로그인**해야 보입니다.
 
 ```sql
@@ -285,6 +289,26 @@ dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profil
 4. `/admin/` → [GitLab 으로 로그인] → 허용한 아이디는 들어가지고, 목록에 없는 아이디는 "관리자로 등록된 GitLab 계정이 아니에요"
 5. 관리자를 늘리거나 줄일 때는 `ADMIN_GITLAB_USERS` 만 고치고 재시작. Secret 이 샌 것 같으면 GitLab 앱에서 Renew secret → 2번
 
+### QA 자동 작업 (🤖 자동 작업 맡기기)
+
+1. 관리자 콘솔 QA 보드 → 받아들인 티켓(GitLab 이슈가 생긴 것) → **🤖 자동 작업 맡기기** → 어떻게 고칠지 쓰고 확인
+2. 서버가 이슈에 지시 댓글(`<!-- seoulisland:autofix-instruction -->`)과 라벨 `auto-fix` 를 붙인다 = 큐
+3. 일꾼 PC 의 `./scripts/qa-autofix.sh` 가 큐를 가져가 worktree 에서 `claude -p` 로 고치고 MR(`Closes #n`)
+   - 자동 머지는 하지 않는다 (`auto-fix:review`). 사람이 보고 머지 → 배포 → 이슈 닫힘 → 신고자 메일
+     신고문은 테스터가 쓴 입력이라, 거기 숨긴 지시가 검토 없이 운영에 나가면 안 된다
+   - 마이그레이션 · CI · 배포 · 보안 설정 · scripts/ 를 건드렸거나 400줄 넘게 바꿨으면 MR 에 ⚠️ 표시
+   - 진행은 이슈 라벨: `auto-fix:working` → `done` · `review` · `failed` (+ 댓글). 다시 맡기면 진행 라벨을 떼고 처음부터
+4. 일꾼은 관리자 지시만 따르고 신고 본문은 설명으로만 넘긴다 (CLAUDE.md "QA TODO")
+
+일꾼 켜기 — 팀원 누구나 자기 PC 에서 (10분마다, PC 가 켜져 있을 때만):
+
+1. 준비: `glab auth login --hostname lab.ssafy.com` · `claude` 한 번 실행해 로그인 · `frontend` 에서 `npm ci`
+2. 저장소 루트에서 `./scripts/qa-autofix-install.sh` (Windows 는 Git Bash → 작업 스케줄러, 맥 · 리눅스는 crontab)
+3. 끄기 `./scripts/qa-autofix-install.sh --off` · 지금 큐 보기 `./scripts/qa-autofix.sh --dry` · 로그 `../S15P31B206-autofix/run.log`
+
+여러 명이 켜 둬도 된다: 이슈마다 "🤖 일꾼 가져감" 댓글을 먼저 단 PC 하나만 작업하고 나머지는 건너뛴다.
+작업은 그 팀원의 Claude 계정 · git 이름으로 돈다.
+
 ---
 
 ## 6. 로그와 민감정보
@@ -319,5 +343,5 @@ dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profil
 | 감시·회수 스케줄러에 잠금이 없음 | 백엔드를 여러 대로 늘리면 같은 경고가 대수만큼 찍힘 | 한 대 운영 (`docs/mvp3/TODO.md` §4) |
 | worker 생존 기록은 worker 가 백엔드를 부를 때만 갱신 | 네트워크만 끊긴 worker 와 죽은 worker 를 구분하지 못함 | worker PC 로그로 구분 |
 | 파일 로그 설정 없음 (`logback-spring.xml` 은 콘솔만) | 파일로 남기려면 실행 시 리다이렉트 | `java -jar ... > backend.log 2>&1` 또는 수집기 |
-| 관리자 지정 화면 없음 | SQL 로 역할 변경 | §2 의 SQL |
+| 관리자 지정 화면 없음 | 환경 변수 수정 · 재시작이 필요 | `ADMIN_GITLAB_USERS` (GitLab 꺼짐이면 §2 의 SQL) |
 | 알림 연동 없음 | 사람이 봐야 앎 | §4 의 연결 지점 사용 |

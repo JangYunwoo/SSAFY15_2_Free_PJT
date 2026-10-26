@@ -20,7 +20,10 @@
   {"id": "kart.famous.1", "topic": "famous", "replies": [
     {"text": "도봉 레이싱 센터! 카트부터 섬에서 제일 빠른 차까지 다 있어.", "emotion": "happy"},
     {"text": "시험장 둘레 길. 밤에 달리면 바람이 끝내줘.", "emotion": "happy"},
-    {"text": "노원 골목 떡꼬치! 우리 아빠 가게 앞에 있어.", "emotion": "happy"}
+    {"text": "노원 골목 떡꼬치! 우리 아빠 가게 앞에 있어.", "emotion": "happy"},
+    {"text": "도봉산 입구! 등산객 많은데 내려올 땐 다들 엄청 빨라.", "emotion": "happy"},
+    {"text": "중랑천 자전거길. 쭉 뻗어서 속도 내기 딱이야.", "emotion": "happy"},
+    {"text": "창동 서울창포원. 꽃 보는 건 느린데 거긴 좀 봐줄 만해.", "emotion": "neutral"}
   ]},
   {"id": "kart.racing_center.1", "kind": "reply", "topic": "racing_center", "says": ["레이싱 센터가 뭐야?", "여기 뭐 하는 데야?"], "keys": ["레이싱센터", "레이싱", "운전면허", "시험장", "도봉", "리그"], "polish": "allow", "replies": [
     {"text": "도봉 운전면허 시험장 안에 있는 레이싱 센터야! 카트부터 진짜 빠른 차까지 탈 수 있어.", "emotion": "happy"},
@@ -48,7 +51,10 @@
   ]},
   {"id": "kart.animal.1", "topic": "animal", "replies": [
     {"text": "강아지는 당연히 좋지! 같이 뛰는 애들이면 다 좋아.", "emotion": "happy"},
-    {"text": "고양이는 너무 느긋해. 나랑 반대야.", "emotion": "neutral"}
+    {"text": "고양이는 너무 느긋해. 나랑 반대야.", "emotion": "neutral"},
+    {"text": "토끼 좋아! 걔들 출발이 진짜 빨라.", "emotion": "happy"},
+    {"text": "거북이는 느려서 답답해. 근데 끝까지 가는 건 인정이야.", "emotion": "neutral"},
+    {"text": "물고기는 좀 무서워. 물에 사는 애들이잖아멍.", "emotion": "scared"}
   ]},
   {"id": "kart.photo.1", "topic": "photo", "replies": [
     {"text": "번개 옆에서 찍자! 이 각도가 제일 빨라 보여.", "emotion": "happy"},

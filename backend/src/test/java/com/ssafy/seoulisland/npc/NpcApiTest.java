@@ -65,7 +65,7 @@ class NpcApiTest {
     }
 
     @Test
-    @DisplayName("회원: 모르는 NPC 404 · 빈 말 400 · Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE")
+    @DisplayName("회원: 모르는 NPC 404 · 빈 말 400 · Ollama 가 꺼져 있으면 200 쉬는 모드 노트 (5단계, 예전 503)")
     void 회원_검사와_LLM_꺼짐() {
         ApiClient api = new ApiClient(port);
         String cookie = api.newSession();
@@ -73,8 +73,9 @@ class NpcApiTest {
         assertThat(api.send("POST", "/api/v1/npcs/nobody/chat", say("안녕"), cookie).code()).isEqualTo("NPC_NOT_FOUND");
         assertThat(api.send("POST", "/api/v1/npcs/rangi/chat", say(" "), cookie).code()).isEqualTo("INVALID_MESSAGE");
         Res down = api.send("POST", "/api/v1/npcs/rangi/chat", say("안녕"), cookie);
-        assertThat(down.status()).isEqualTo(503);
-        assertThat(down.code()).isEqualTo("NPC_UNAVAILABLE");
+        assertThat(down.status()).isEqualTo(200);
+        assertThat(down.body()).containsEntry("mode", "rest");
+        assertThat(String.valueOf(down.body().get("note"))).startsWith("rangi.");
     }
 
     @Test

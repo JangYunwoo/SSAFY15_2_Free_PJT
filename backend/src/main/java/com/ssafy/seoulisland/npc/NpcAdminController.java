@@ -1,44 +1,65 @@
 package com.ssafy.seoulisland.npc;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
- * 관리자: NPC 를 대답해 주는 GPU PC 들과 대화 자리.
+ * 관리자: NPC 를 대답해 주는 GPU PC 들과 대화 자리 · 운영 숫자 · 운영 모드 · 대사 신고.
  *
  * <pre>
- * GET /api/v1/admin/npc/relays → { capacity, used, waiting, relays: [{ name, kinds, gpu, vramUsedMb, vramTotalMb, slots, chatMs, voiceMs, healthy }] }
- * GET /api/v1/admin/npc/stats  → { since, now, turns, mode: { talk, rest, talkRatio }, fallback: { rest, fallback, ratio },
+ * GET /api/v1/admin/npc/relays → { capacity, used, waiting, breaker, control, relays: [{ name, kinds, gpu, vramUsedMb, vramTotalMb, slots, chatMs, voiceMs, healthy }] }
+ * GET /api/v1/admin/npc/stats  → { since, now, turns, mode: { talk, rest, talkRatio }, fallback: { rest, fallback, ratio }, llmFallback,
  *                                  refusals: { presses, refused, rate, byCondition: [{ note, count, rate }] },
  *                                  conversations: { count, avgTurns }, latency: { llm: { count, avgMs } … }, npcs: { code: 말 수 } }
- * GET /api/v1/admin/npc/reports?limit=100 → { reports: [{ id, nickname, npc, mode, noteId, speech, reason, at }] }
+ * GET /api/v1/admin/npc/ops?npc=&amp;mode=&amp;hours=24 → { ops, status, reports, duplicateRewards, alerts: [{ level, code, message }] }   (6단계)
+ * POST /api/v1/admin/npc/control { mode: auto|notes|off, reason } → status   (6단계, 감사 기록 NPC_CONTROL)
+ * GET /api/v1/admin/npc/reports?limit=100&amp;npc=&amp;handled= → { reports: [{ id, nickname, npc, mode, noteId, speech, reason, at, handledAt, resolution }] }
+ * POST /api/v1/admin/npc/reports/{id}/resolve { resolution: fixed|ignored|watch, reason } → { ok }   (6단계, 감사 기록 NPC_REPORT_RESOLVE)
  * </pre>
- * capacity 가 null 이면 제한 없음 (이 서버가 로컬 Ollama 를 직접 부름). stats 는 최근 24시간 서버 메모리 집계 ({@code npc.turn} 로그와 같은 값,
- * 다시 켜면 0 부터, 설계 14-2 11단계) · reports 는 주민 대사 신고 ({@code npc_reports}).
+ * capacity 가 null 이면 제한 없음 (이 서버가 로컬 Ollama 를 직접 부름). 숫자는 서버 메모리 집계 ({@code npc.turn} 로그와 같은 값,
+ * 다시 켜면 0 부터). 화면에는 시스템 프롬프트 · 비밀값 · 플레이어 대화 원문을 보내지 않는다 (신고 대사 · 사유는 저장할 때 가림, 3단계).
  */
 @RestController
 public class NpcAdminController {
 
+    /** 경고 기준 (6단계 알림 기준) */
+    static final double FAIL_RATE_ALERT = 0.05;
+    static final long FIRST_P95_ALERT_MS = 5000;
+    static final double FALLBACK_SURGE = 0.3;
+    static final long REPORT_SURGE_PER_HOUR = 5;
+    /** 숫자가 이보다 적으면 비율 경고를 내지 않는다 (말 몇 번으로 5% 가 넘지 않게) */
+    static final long MIN_TURNS = 20;
+
     private final AdminGuard admins;
     private final NpcChatService chat;
     private final ObjectProvider<NpcRelay> relay;
+    private final AdminAuditLog audit;
 
-    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay) {
+    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit) {
         this.admins = admins;
         this.chat = chat;
         this.relay = relay;
+        this.audit = audit;
     }
 
     /**
@@ -66,11 +87,117 @@ public class NpcAdminController {
         return chat.stats().snapshot();
     }
 
+    /** 운영 화면 한 장 (6단계): 숫자 · 상태 · 신고 수 · 중복 보상 · 경고. hours 는 1~24 */
+    @GetMapping("/api/v1/admin/npc/ops")
+    public Map<String, Object> ops(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String npc,
+            @RequestParam(required = false) String mode, @RequestParam(defaultValue = "24") int hours) {
+        requireAdmin(me);
+        if (npc != null && (npc.isBlank() || NpcPersonas.find(npc).isEmpty())) {
+            npc = null;
+        }
+        if (mode != null && !List.of("llm", "notes", "fallback", "error").contains(mode)) {
+            mode = null;
+        }
+        Duration window = Duration.ofHours(Math.max(1, Math.min(24, hours)));
+        Map<String, Object> ops = chat.stats().ops(npc, mode, window);
+        Map<String, Object> status = status();
+        Instant now = Instant.now();
+        Map<String, Long> reports = chat.reports().countByNpc(now.minus(window));
+        long reportsLastHour = chat.reports().countByNpc(now.minus(Duration.ofHours(1))).values().stream().mapToLong(Long::longValue).sum();
+        long duplicates = chat.requests().duplicateRewards(now.minus(window));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ops", ops);
+        out.put("status", status);
+        out.put("reports", reports);
+        out.put("reportsLastHour", reportsLastHour);
+        out.put("duplicateRewards", duplicates);
+        out.put("alerts", alerts(ops, status, reportsLastHour, duplicates));
+        return out;
+    }
+
+    /** 지금 상태: 운영 모드 · 차단기 · 자리 · 릴레이 · 줄 · 모델 */
+    private Map<String, Object> status() {
+        Map<String, Object> s = new LinkedHashMap<>(chat.seatStatus());
+        s.put("breakerDetail", chat.breakerStatus());
+        s.put("model", chat.model());
+        NpcRelay r = relay.getIfAvailable();
+        s.put("relayMode", r != null);
+        if (r != null) {
+            List<Map<String, Object>> list = r.relayList();
+            s.put("relayCount", list.size());
+            s.put("queue", r.pendingCount());
+            s.put("queueMax", NpcRelay.QUEUE_MAX);
+        }
+        return s;
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<Map<String, Object>> alerts(Map<String, Object> ops, Map<String, Object> status, long reportsLastHour, long duplicates) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        Map<String, Object> t = (Map<String, Object>) ops.get("total");
+        long turns = ((Number) t.get("turns")).longValue();
+        double fail = ((Number) t.get("failRate")).doubleValue();
+        long p95 = ((Number) t.get("firstP95")).longValue();
+        if (duplicates > 0) {
+            out.add(alert("critical", "DUPLICATE_REWARD", "같은 부탁에 벨이 두 번 넘게 나간 부탁 " + duplicates + "건 — 원장 확인"));
+        }
+        if ("off".equals(status.get("control"))) {
+            out.add(alert("warn", "NPC_OFF", "주민 대화가 꺼져 있어요 (화면은 고정 대사)"));
+        } else if ("notes".equals(status.get("control"))) {
+            out.add(alert("info", "NOTES_ONLY", "LLM 이 꺼져 있어요 — 모두 쉬는 모드 노트로 대답"));
+        }
+        if (Boolean.TRUE.equals(status.get("relayMode")) && ((Number) status.getOrDefault("relayCount", 0)).intValue() == 0) {
+            out.add(alert("critical", "RELAY_OFFLINE", "붙은 GPU 릴레이가 없어요 — 대화는 쉬는 모드 노트로"));
+        }
+        if (NpcBreaker.OPEN.equals(status.get("breaker"))) {
+            out.add(alert("critical", "LLM_BREAKER_OPEN", "LLM 이 잇달아 실패해 잠깐 멈췄어요 (30초 뒤 다시 시험)"));
+        }
+        if (status.get("queue") instanceof Number q && ((Number) q).intValue() >= NpcRelay.QUEUE_MAX * 0.8) {
+            out.add(alert("warn", "QUEUE_FULL", "릴레이 줄이 " + q + " / " + NpcRelay.QUEUE_MAX + " — 곧 쉬는 모드로 넘어가요"));
+        }
+        if (turns >= MIN_TURNS && fail > FAIL_RATE_ALERT) {
+            out.add(alert("critical", "FAIL_RATE", "대화 최종 실패율 " + Math.round(fail * 1000) / 10.0 + "% (> 5%)"));
+        }
+        if (turns >= MIN_TURNS && p95 > FIRST_P95_ALERT_MS) {
+            out.add(alert("warn", "SLOW_P95", "첫 답변 p95 " + p95 + "ms (> 5초)"));
+        }
+        Map<String, Object> hour = (Map<String, Object>) ops.get("lastHour");
+        double hourRate = ((Number) hour.get("fallbackRate")).doubleValue();
+        double dayRate = ((Number) t.get("fallbackRate")).doubleValue();
+        if (((Number) hour.get("turns")).longValue() >= MIN_TURNS && hourRate > FALLBACK_SURGE && hourRate > dayRate * 2) {
+            out.add(alert("warn", "FALLBACK_SURGE", "최근 1시간 fallback " + Math.round(hourRate * 100) + "% (전체 " + Math.round(dayRate * 100) + "%)"));
+        }
+        if (reportsLastHour >= REPORT_SURGE_PER_HOUR) {
+            out.add(alert("warn", "REPORT_SURGE", "최근 1시간 대사 신고 " + reportsLastHour + "건"));
+        }
+        return out;
+    }
+
+    private static Map<String, Object> alert(String level, String code, String message) {
+        return Map.of("level", level, "code", code, "message", message);
+    }
+
+    /** 운영 모드 바꾸기 요청: mode auto · notes · off, reason 운영 사유 (감사 기록, 2자 이상) */
+    public record ControlRequest(String mode, String reason) {
+    }
+
+    /** 운영 모드 바꾸기 (6단계 kill switch). 관리자만 · CSRF (SecurityConfig /api/v1/admin/**) · 사유 필수 · admin_actions 감사 기록 */
+    @PostMapping("/api/v1/admin/npc/control")
+    @Transactional
+    public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me, @RequestBody ControlRequest req) {
+        requireAdmin(me);
+        String reason = reason(req == null ? null : req.reason());
+        String before = chat.control(req.mode());
+        audit.record(me.playerId(), "NPC_CONTROL", "npc", "control", reason, Map.of("from", before, "to", req.mode()));
+        return status();
+    }
+
     @GetMapping("/api/v1/admin/npc/reports")
-    public Map<String, Object> reports(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "100") int limit) {
+    public Map<String, Object> reports(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "100") int limit,
+            @RequestParam(required = false) String npc, @RequestParam(required = false) Boolean handled) {
         requireAdmin(me);
         List<Map<String, Object>> out = new ArrayList<>();
-        for (NpcReportStore.Report r : chat.reports().recent(Math.max(1, Math.min(500, limit)))) {
+        for (NpcReportStore.Report r : chat.reports().recent(Math.max(1, Math.min(500, limit)), npc == null || npc.isBlank() ? null : npc, handled)) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", r.id());
             m.put("nickname", r.nickname());
@@ -81,8 +208,38 @@ public class NpcAdminController {
             m.put("speech", r.speech());
             m.put("reason", r.reason());
             m.put("at", r.at().toString());
+            m.put("handledAt", r.handledAt() == null ? null : r.handledAt().toString());
+            m.put("resolution", r.resolution());
             out.add(m);
         }
         return Map.of("reports", out);
+    }
+
+    /** 신고 처리 요청: resolution fixed · ignored · watch, reason 처리 메모 (감사 기록) */
+    public record ResolveRequest(String resolution, String reason) {
+    }
+
+    @PostMapping("/api/v1/admin/npc/reports/{id}/resolve")
+    @Transactional
+    public Map<String, Object> resolve(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody ResolveRequest req) {
+        requireAdmin(me);
+        String resolution = req == null ? null : req.resolution();
+        if (resolution == null || !NpcReportStore.RESOLUTIONS.contains(resolution)) {
+            throw new ApiProblem(400, "INVALID_RESOLUTION", "처리 결과는 fixed · ignored · watch 중 하나예요.");
+        }
+        String reason = reason(req.reason());
+        if (!chat.reports().resolve(id, me.playerId(), resolution)) {
+            throw new ApiProblem(409, "REPORT_ALREADY_HANDLED", "이미 처리했거나 없는 신고예요.");
+        }
+        audit.record(me.playerId(), "NPC_REPORT_RESOLVE", "npc_report", id, reason, Map.of("resolution", resolution));
+        return Map.of("ok", true);
+    }
+
+    private static String reason(String reason) {
+        String r = reason == null ? "" : reason.strip();
+        if (r.length() < 2 || r.length() > 200) {
+            throw new ApiProblem(400, "REASON_REQUIRED", "사유를 2~200자로 적어 주세요 (감사 기록).");
+        }
+        return r;
     }
 }

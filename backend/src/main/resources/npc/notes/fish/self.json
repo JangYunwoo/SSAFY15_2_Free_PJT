@@ -1,7 +1,10 @@
 [
   {"id": "fish.name.1", "reveals": ["fish.name"], "topic": "name", "replies": [
     {"text": "첨벙. 다들 첨벙 아저씨라고 해.", "emotion": "neutral"},
-    {"text": "첨벙이야. 물에 뛰어드는 소리라서.", "emotion": "happy"}
+    {"text": "첨벙이야. 물에 뛰어드는 소리라서.", "emotion": "happy"},
+    {"text": "첨벙. 오리배 탈 때 붙은 이름이야.", "emotion": "neutral"},
+    {"text": "낚시꾼 첨벙. 노량진 물가에서 사십 년.", "emotion": "neutral"},
+    {"text": "이름 몰라도 돼. 낚시터 곰이면 다 알아첨벙.", "emotion": "neutral"}
   ]},
   {"id": "fish.age.1", "reveals": ["fish.age"], "topic": "age", "replies": [
     {"text": "쉰여덟. 강가에서만 사십 년이야.", "emotion": "neutral"},

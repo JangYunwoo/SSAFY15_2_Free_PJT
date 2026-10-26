@@ -310,7 +310,8 @@ app:
     mode: ${NPC_MODE:direct}
     ollama-url: ${NPC_OLLAMA_URL:http://127.0.0.1:11434}
     model: ${NPC_MODEL:hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M}
-    timeout: ${NPC_TIMEOUT:30s}
+    # 넘으면 그 주민 노트로 대답 (5단계). 첫 대답 p95 2.5초 · 최대 8.7초 실측 (docs/qa/npc-eval)
+    timeout: ${NPC_TIMEOUT:15s}
     chat-limit: ${NPC_CHAT_LIMIT:20}
     chat-window: ${NPC_CHAT_WINDOW:1m}
     # 서버가 뜨면 모델을 미리 GPU 에 올려 둠 (안 하면 첫 대답이 1분쯤 걸림). keep-alive 동안 VRAM 을 계속 씀

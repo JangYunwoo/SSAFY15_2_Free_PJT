@@ -33,7 +33,10 @@
     {"text": "응, 몽실 사장네서 국수 한 그릇 얻어먹었어. 넌 먹었어?", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "민서", "context": "3번째 만남 · 마지막 대화 어제", "memory": ""}},
   {"id": "rangi.weather.1", "kind": "reply", "topic": "weather", "says": ["날씨 진짜 좋다", "날씨 좋다"], "keys": ["날씨", "화창", "맑다", "하늘"], "replies": [
-    {"text": "그러게, 바람도 선선해서 광장 걷기 딱 좋은 날이야.", "emotion": "happy"}
+    {"text": "그러게, 바람도 선선해서 광장 걷기 딱 좋은 날이야.", "emotion": "happy"},
+    {"text": "하늘 맑으니까 북악산까지 다 보이네. 순찰할 맛 난다.", "emotion": "happy"},
+    {"text": "이런 날은 광장 분수에 애들이 몰려. 난 물 튈까 봐 멀찍이 있어.", "emotion": "neutral"},
+    {"text": "맑아서 다행이다. 천둥만 안 치면 난 아무 날씨나 괜찮아.", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.bored.2", "kind": "reply", "topic": "bored", "says": ["할 일이 없네", "심심해"], "keys": ["할일이없", "심심"], "replies": [
     {"text": "그럼 여기 앉아서 광장 구경이나 같이 하자. 사람 구경도 은근 재밌어.", "emotion": "neutral"}

@@ -186,10 +186,11 @@ class PropertyPostgresTest {
         final BlockingQueue<JsonNode> inbox=new LinkedBlockingQueue<>();
         final StringBuilder partial=new StringBuilder();
         WebSocket socket;
+        final String id;
         HomeSocket(User user) throws Exception {
             socket=user.http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:"+port+"/ws/island"),this).get(10,TimeUnit.SECONDS);
             send(Map.of("t","hello","name","방문 테스트","x",0,"z",0));
-            await("welcome");
+            id=await("welcome").path("you").asText();
         }
         public void onOpen(WebSocket socket) { socket.request(1); }
         public CompletionStage<?> onText(WebSocket socket,CharSequence text,boolean last) {
@@ -206,6 +207,22 @@ class PropertyPostgresTest {
             }
             throw new AssertionError("missing socket event: "+type);
         }
+        /** 이 주민이 id 인 주민을 pl 장소로 보는 state 가 올 때까지 (state 는 tick 마다 바뀐 주민만 실으므로 여러 개를 본다) */
+        void awaitSees(String id,String pl) throws Exception {
+            long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
+            while(System.nanoTime()<until) {
+                var m=inbox.poll(200,TimeUnit.MILLISECONDS);
+                if(m==null || !"state".equals(m.path("t").asText())) continue;
+                for(JsonNode p:m.path("ps")) if(id.equals(p.path("id").asText()) && pl.equals(p.path("pl").asText())) return;
+            }
+            throw new AssertionError("state 에 "+id+"@"+pl+" 없음");
+        }
+        /** 지금까지 받은 state 에 id 인 주민이 한 번이라도 있었는지 (받은 것은 비움) */
+        boolean sawInState(String id) {
+            var seen=new java.util.ArrayList<JsonNode>(); inbox.drainTo(seen);
+            return seen.stream().filter(m->"state".equals(m.path("t").asText())).flatMap(m->java.util.stream.StreamSupport.stream(m.path("ps").spliterator(),false))
+                    .anyMatch(p->id.equals(p.path("id").asText()));
+        }
         public void close() { try { socket.sendText("{\"t\":\"bye\"}",true).join(); } catch (RuntimeException ignored) { } socket.abort(); }
     }
 
@@ -217,16 +234,19 @@ class PropertyPostgresTest {
         var position=Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0));
         owner.call("POST","/spaces/"+space+"/enter",null,position,200);
         friend.call("POST","/spaces/"+space+"/enter",null,position,200);
-        try(var a=new HomeSocket(owner);var b=new HomeSocket(friend);var c=new HomeSocket(outsider)) {
+        try(var a=new HomeSocket(owner);var b=new HomeSocket(friend);var c=new HomeSocket(outsider);var d=new HomeSocket(new User())) {
             var move=Map.of("t","move","pl","space:"+space,"x",1,"z",1,"y",0,"a","idle","yaw",0);
             b.send(move);
             // ACK 대신 실제 서버 state에서 승인된 공간을 확인한다.
-            JsonNode state=a.await("state");
-            assertThat(state.path("ps").toString()).contains("space:"+space);
+            a.awaitSees(b.id,"space:"+space);
             a.send(move);
-            b.await("state");
-            c.send(move); // 입장/초대 없는 세션이 같은 id를 보내도 공간을 위조할 수 없다.
-            assertThat(a.await("state").path("ps").toString()).contains("shop:home");
+            b.awaitSees(a.id,"space:"+space);
+            // 실내 주민은 같은 장소의 주민만 받는다 (거리 · 장소로 거르기, IslandAoi). 그래서 위조 결과는 다른 외부인 d 가 있는
+            // 공용 "shop:home" 에서 확인한다: 입장/초대 없는 c 가 남의 공간 이름을 보내도 서버는 c 를 shop:home 에 둔다.
+            d.send(Map.of("t","move","pl","shop:home","x",1,"z",1,"y",0,"a","idle","yaw",0));
+            c.send(move);
+            d.awaitSees(c.id,"shop:home");
+            assertThat(a.sawInState(c.id)).as("집 안 주민에게 위조한 외부인이 보이지 않음").isFalse();
             c.inbox.clear();
             a.send(Map.of("t","chat","text","우리 집에서만 보이는 대화"));
             assertThat(b.await("chat").path("text").asText()).isEqualTo("우리 집에서만 보이는 대화");
@@ -491,7 +511,9 @@ class PropertyPostgresTest {
     @Test void seeded_parcels_are_listed_with_server_prices() throws Exception {
         var items=new User().call("GET","/properties",null,null,200).path("items");
         var codes=new ArrayList<String>(); items.forEach(i->codes.add(i.path("parcelCode").asText()));
-        assertThat(codes).contains("JONGNO-101","JONGNO-201","JONGNO-301");
+        assertThat(codes).contains("JONGNO-301");
+        // V20261026041813: 차고 · 정비소와 지도에 없는 빈 토지 · 차고는 판매 중지 → 목록에 없음
+        assertThat(codes).doesNotContain("JONGNO-101","JONGNO-102","JONGNO-201","JONGNO-202","SEONGSU-GARAGE","BUKCHON-LAND","SEONGSU-LAND");
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
     }
 

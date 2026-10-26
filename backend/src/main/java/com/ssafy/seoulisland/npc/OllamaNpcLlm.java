@@ -92,6 +92,14 @@ class OllamaNpcLlm implements NpcLlm {
     }
     /** 말 벡터는 CPU 로 50ms 안팎. 처음 모델을 올릴 때만 길다 */
     static final Duration EMBED_TIMEOUT = Duration.ofSeconds(5);
+
+    /**
+     * 말 벡터는 대답보다 먼저 부르므로 대답 제한 시간보다 길게 기다리지 않는다 (5단계: Ollama 가 멈추면 말 한 번이
+     * 벡터 5초 + 대답 제한 시간만큼 걸렸다 — 1초 제한에서 6초)
+     */
+    Duration embedTimeout() {
+        return props.timeout().compareTo(EMBED_TIMEOUT) < 0 ? props.timeout() : EMBED_TIMEOUT;
+    }
     /** 말 벡터 모델은 CPU 로 (GPU 의 대화 모델을 밀어내지 않게) */
     static final Map<String, Object> EMBED_OPTIONS = Map.of("num_gpu", 0);
 
@@ -99,7 +107,7 @@ class OllamaNpcLlm implements NpcLlm {
     public java.util.Optional<float[]> embed(String text) {
         try {
             String body = post("/api/embed", Map.of("model", NpcExamples.EMBED_MODEL, "input", text, "keep_alive", props.keepAlive(),
-                    "options", EMBED_OPTIONS), EMBED_TIMEOUT);
+                    "options", EMBED_OPTIONS), embedTimeout());
             return vector(json.readTree(body).path("embeddings").path(0));
         } catch (RuntimeException e) {
             return java.util.Optional.empty(); // 모범 대답 없이 대답한다

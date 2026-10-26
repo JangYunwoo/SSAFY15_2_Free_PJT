@@ -57,7 +57,9 @@ final class NpcNotes {
             Map.entry("played", List.of("won", "lost")),
             // 버튼 거절 (설계 14-2 9단계): until 풀리는 섬 시각을 알 때 ({until} 자리표시 변형) · refused 확률 거절일 때 ("조금 더 친해지면…" 단서 변형)
             Map.entry("until", List.of("set")),
-            Map.entry("refused", List.of("chance")));
+            Map.entry("refused", List.of("chance")),
+            // 이 사람에게 낸 오늘 부탁 (2단계 request_status 노트, "부탁" 이 든 말에만 붙인다): 서버 부탁 상태 그대로
+            Map.entry("request", List.of("new", "open", "ready", "done", "gift")));
     /** 의도 → 대답 주제 (의도가 잡히면 그 주제 노트에서만 고른다) */
     static final Map<String, String> INTENT_TOPIC = Map.of(
             NpcIntent.BYE, "bye", NpcIntent.GO_BACK, "go_back", NpcIntent.PRAISE, "praise", NpcIntent.THANKS, "thanks",

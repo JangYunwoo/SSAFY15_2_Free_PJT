@@ -174,6 +174,16 @@ class NpcRelay implements NpcLlm {
     }
 
     /** 관리자 화면: 붙어 있는 PC 마다 GPU · 메모리 · 자리 · 최근 처리 시간 · 건강 */
+    /** 기다리는 작업 수 (6단계 운영 화면 줄 깊이) */
+    int pendingCount() {
+        lock.lock();
+        try {
+            return pending.size();
+        } finally {
+            lock.unlock();
+        }
+    }
+
     List<Map<String, Object>> relayList() {
         Instant since = clock.instant().minus(ONLINE);
         List<Map<String, Object>> out = new java.util.ArrayList<>();

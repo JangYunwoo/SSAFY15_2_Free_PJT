@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { walletApi, itemInfo, REASONS } from '../api/walletApi.js';
+import { fishingApi } from '../api/fishingApi.js';
 
 // 🎒 가방 · 🪙 벨 내역 (MVP 2, 서버 /api/v1/me/...): HUD 벨을 누르거나 I 키로 열고 Esc·I 로 닫음
 //  ui.bag = { tab: 'items' | 'coins' }
-const TABS = [['items', '🎒 가방'], ['coins', '🪙 벨 내역']];
+const TABS = [['items', '🎒 가방'], ['fish', '🐟 생선'], ['coins', '🪙 벨 내역']];
 
 export default function BagPanel({ engine }) {
   const bag = useUi((s) => s.bag);
@@ -17,8 +18,10 @@ export default function BagPanel({ engine }) {
 const why = (e) => (e?.status === 401 ? '로그인하면 볼 수 있어요. 시작 화면에서 로그인해 주세요.' : e?.message || '불러오지 못했어요');
 
 function Bag({ engine, tab }) {
+  const account = useUi((s) => s.account);
   const [items, setItems] = useState({ state: 'loading' });  // { state: loading | ok | error, list, error }
   const [coins, setCoins] = useState({ state: 'idle' });     // { state, balance, list, next, more }
+  const [fish, setFish] = useState({ state: 'idle', list: [] });
   const alive = useRef(true), coinsAsked = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -45,6 +48,16 @@ function Bag({ engine, tab }) {
       .catch((e) => alive.current && setCoins({ state: 'error', error: why(e) }));
   }, [tab]);
 
+  useEffect(() => {
+    if (tab !== 'fish') return;
+    if (!account?.authenticated) { setFish({ state: 'guest', list: [] }); return; }
+    let alive = true;
+    setFish({ state: 'loading', list: [] });
+    fishingApi.inventory().then((r) => { if (alive) setFish({ state: 'ok', list: r.items || [] }); })
+      .catch((e) => { if (alive) setFish({ state: 'error', error: why(e), list: [] }); });
+    return () => { alive = false; };
+  }, [tab, account?.id, account?.authenticated]);
+
   const more = async () => {
     if (!coins.next || coins.more) return;
     sfx.click();
@@ -66,9 +79,20 @@ function Bag({ engine, tab }) {
         </div>
         <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeBag(); }}>닫기</button>
       </div>
-      {tab === 'items' ? <Items items={items} /> : <Coins coins={coins} onMore={more} />}
+      {tab === 'items' ? <Items items={items} /> : tab === 'fish' ? <FishItems fish={fish} /> : <Coins coins={coins} onMore={more} />}
     </div>
   );
+}
+
+function FishItems({ fish }) {
+  if (fish.state === 'guest') return <p className="bag-empty">로그인한 주민의 어획물만 보관돼요.</p>;
+  if (fish.state === 'idle' || fish.state === 'loading') return <p className="bag-empty">생선 가방을 불러오는 중…</p>;
+  if (fish.state === 'error') return <p role="alert" className="bag-empty">{fish.error}</p>;
+  if (!fish.list.length) return <p className="bag-empty">아직 잡아 보관한 생선이 없어요.</p>;
+  return <ul className="bag-items fish-bag-items">{fish.list.map((item) => <li key={item.id}>
+    <span className="bag-icon" aria-hidden="true" style={{ color: item.color }}>🐟</span>
+    <b>{item.name}</b><em>{item.lengthCm}cm · {item.salePrice.toLocaleString()}벨</em>
+  </li>)}</ul>;
 }
 
 function Items({ items }) {

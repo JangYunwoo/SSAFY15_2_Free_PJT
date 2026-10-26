@@ -42,7 +42,10 @@
   ], "polish": "allow"},
   {"id": "stairs.famous.1", "topic": "famous", "replies": [
     {"text": "63빌딩이요! 꼭대기 전망대는 꼭 가 봐요, 계단이면 더 좋고요.", "emotion": "happy"},
-    {"text": "높은 데를 추천해요. 남산, 북악, 63빌딩 순서로 가 보면 섬이 다르게 보여요.", "emotion": "happy"}
+    {"text": "높은 데를 추천해요. 남산, 북악, 63빌딩 순서로 가 보면 섬이 다르게 보여요.", "emotion": "happy"},
+    {"text": "여의도 한강공원이요. 강변 달리기 코스로 딱이에요.", "emotion": "happy"},
+    {"text": "여의도공원도 좋아요. 한 바퀴 몇 분인지 재 보면 재밌어요.", "emotion": "happy"},
+    {"text": "샛강생태공원이요. 계단은 없지만 숲길이라 다리 풀기 좋아요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.bell.1", "topic": "bell", "replies": [
     {"text": "계단 안내하고 받아요. 목표를 정하고 모으면 금방 모여요!", "emotion": "neutral"},
@@ -62,7 +65,10 @@
   ]},
   {"id": "stairs.animal.1", "topic": "animal", "replies": [
     {"text": "저도 다람쥐인걸요! 날쌘 애들은 다 좋아요.", "emotion": "happy"},
-    {"text": "어린이대공원 동물들도 좋아요. 걔들도 매일 정해진 시간에 밥 먹는대요.", "emotion": "neutral"}
+    {"text": "어린이대공원 동물들도 좋아요. 걔들도 매일 정해진 시간에 밥 먹는대요.", "emotion": "neutral"},
+    {"text": "남산 다람쥐 마을 동생들이 제일 좋아요. 다들 저보다 빨라지고 싶대요.", "emotion": "happy"},
+    {"text": "치타요! 제일 빠르다던데 계단도 잘 오르는지 궁금해요.", "emotion": "happy"},
+    {"text": "거북이도 좋아해요. 느려도 멈추지 않잖아요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.photo.1", "topic": "photo", "replies": [
     {"text": "좋아요! 63층 꼭대기에서 찍어요, 기념이에요.", "emotion": "happy"},
