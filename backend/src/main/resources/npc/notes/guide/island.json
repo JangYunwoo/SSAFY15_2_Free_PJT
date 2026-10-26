@@ -22,7 +22,10 @@
   {"id": "guide.famous.1", "topic": "famous", "replies": [
     {"text": "남산 어때요? 저녁에 올라가면 섬 불빛이 한눈에 보여요!", "emotion": "happy"},
     {"text": "있잖아요, 숭례문 뒤 골목에 아무도 모르는 지름길이 있어요. 제 수첩에만 있어요!", "emotion": "happy"},
-    {"text": "안 가 본 데 가 봐요! 이태원 골목은 걸을 때마다 새로운 게 나와요.", "emotion": "happy"}
+    {"text": "안 가 본 데 가 봐요! 이태원 골목은 걸을 때마다 새로운 게 나와요.", "emotion": "happy"},
+    {"text": "명동성당 가 봐요! 언덕 위 빨간 벽돌 건물이 정말 예뻐요.", "emotion": "happy"},
+    {"text": "남대문시장도 좋아요! 골목마다 먹을 게 있어서 수첩이 꽉 찼어요.", "emotion": "happy"},
+    {"text": "청계천 밤 산책 추천해요. 명동에서 걸어서 금방이에요!", "emotion": "happy"}
   ]},
   {"id": "guide.myeongdong.1", "kind": "reply", "topic": "myeongdong", "says": ["명동 어때?", "명동 뭐 있어?"], "keys": ["명동"], "replies": [
     {"text": "명동은 가게가 매일 바뀌어요! 아침마다 한 바퀴 돌아야 안내를 제대로 하죠.", "emotion": "happy"},

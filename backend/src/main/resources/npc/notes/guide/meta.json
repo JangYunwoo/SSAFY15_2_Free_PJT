@@ -45,7 +45,10 @@
   ]},
   {"id": "guide.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "그게 무슨 주문이에요? 처음 들어 봐요!", "emotion": "surprised"},
-    {"text": "보여 줄 건 제 수첩뿐이에요. 맛집 목록 볼래요?", "emotion": "happy"}
+    {"text": "보여 줄 건 제 수첩뿐이에요. 맛집 목록 볼래요?", "emotion": "happy"},
+    {"text": "앗, 그건 제 수첩에도 없는 말이에요. 어느 동네 말이에요?", "emotion": "surprised"},
+    {"text": "무슨 말인지 모르겠어요! 혹시 길을 잃어서 하는 말이에요?", "emotion": "surprised"},
+    {"text": "그런 건 안내소 지도에도 안 나와요. 대신 지름길 얘기 들을래요?", "emotion": "happy"}
   ]},
   {"id": "guide.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "헤헤, 갑자기 무슨 소리예요? 저는 저처럼 말할래요!", "emotion": "happy"},

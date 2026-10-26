@@ -53,7 +53,10 @@
   ]},
   {"id": "karaoke.weather.1", "topic": "weather", "replies": [
     {"text": "날 좋다! 이런 날은 옥탑방에서 뒹굴기 딱이야냥.", "emotion": "happy"},
-    {"text": "햇볕이 너무 세. 나는 해 질 녘이 더 좋아.", "emotion": "neutral"}
+    {"text": "햇볕이 너무 세. 나는 해 질 녘이 더 좋아.", "emotion": "neutral"},
+    {"text": "맑은 밤엔 버스킹 구경꾼이 엄청 몰려! 나도 목 풀어야지.", "emotion": "happy"},
+    {"text": "날이 좋으면 노래방 손님이 줄어. 다들 밖에서 놀거든.", "emotion": "sad"},
+    {"text": "비만 안 오면 다 좋아냥. 털 젖으면 노래할 기분이 안 나.", "emotion": "neutral"}
   ]},
   {"id": "karaoke.rain.1", "topic": "rain", "replies": [
     {"text": "비 오면 털 젖잖아, 질색이야. 오늘은 밖에 안 나가냥.", "emotion": "angry"},

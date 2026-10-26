@@ -4,6 +4,7 @@ import { BARRIER_GROUPS, type PhysicsWorld } from '../physics/PhysicsWorld';
 import type { Pose } from '../vehicle/VehiclePhysics';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildCrowd, buildTribune, CrowdMaterial, dressFans, type CrowdSeat, type TribuneSpec } from './Crowd';
+import type { NpcLookLite } from '../../world/npcFigure';
 import { shadeAsphalt, shadeGrass, shadeGravel } from './GroundShading';
 import { buildOsmScenery, type OsmData } from './OsmScenery';
 import { buildPitLaneData, buildPitLaneMeshes, PIT_LANE_WIDTH, type PitLaneData } from './PitLane';
@@ -192,6 +193,8 @@ export interface ProceduralTrackOptions {
   pitBoxColors?: number[];
   /** Real landscape heights (circuits with elevation blend their surroundings into it). */
   realTerrain?: RealTerrain | null;
+  /** 관중 = 서울섬 주민 외형 몇 가지 (racing/center/islandNpcs). 없으면 예전 관중. */
+  crowdLooks?: NpcLookLite[];
 }
 
 interface RibbonOptions {
@@ -370,7 +373,7 @@ export class ProceduralTrack implements Track {
     this.buildSpectatorBanks();
     if (this.crowdSeats.length) {
       dressFans(this.crowdSeats, layout.id);
-      const crowd = buildCrowd(this.crowdSeats, this.crowdMaterial);
+      const crowd = buildCrowd(this.crowdSeats, this.crowdMaterial, options.crowdLooks ?? []);
       this.disposables.push(...crowd.disposables, this.crowdMaterial);
       this.root.add(crowd.group);
     }

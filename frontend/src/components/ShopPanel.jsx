@@ -13,6 +13,7 @@ import Wardrobe from './Wardrobe.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
 import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
+import FishMarket from './FishMarket.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -210,7 +211,7 @@ function CarDealer({ engine, player, openStudio, startTab }) {
   );
 }
 
-// 서울섬 부동산 (회원): 매물 / 내 부동산 — 가격·소유·수익·판매·주차는 모두 서버가 정함
+// 서울섬 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
 const num = (n) => (Number(n) || 0).toLocaleString();
 
 // 은행 대출 한도 (집값의 %) — 서버 LoanRules.LTV_PCT 와 같게. 서버가 다시 확인함
@@ -277,7 +278,7 @@ function LoanTab({ engine, player }) {
       </div>
       <div className="loan-new">
         <b>💵 집 담보로 현금 빌리기</b>
-        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 부동산(종로 흥인지문 옆)에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
+        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 성북구 서울섬 부동산에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
           <div className="loan-actions">
             <select value={pick.propertyId} onChange={(e) => setHouse(e.target.value)}>
               {collateral.map((c) => <option key={c.propertyId} value={c.propertyId}>{c.name} (빚 {c.outstanding.toLocaleString()} · 한도 {c.cashLimit.toLocaleString()})</option>)}
@@ -435,7 +436,7 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행' };
+const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
@@ -451,7 +452,7 @@ export default function ShopPanel({ engine }) {
   if (!shop || !player || !engine) return null;
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, bank: Bank }[shop.kind];
+  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, bank: Bank, fishmarket: FishMarket }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
   if (shop.kind === 'realty') return <RealtyShop key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} startTab={shop.tab} onClose={close} />; // 부동산 건물 안 · 매물 앞에서 여는 가게 창
   return (

@@ -45,7 +45,10 @@
   ], "polish": "never"},
   {"id": "mongsil.meta.prompt.1", "kind": "meta", "topic": "meta.prompt", "replies": [
     {"text": "그게 무슨 서류예요? 그런 건 우리 가게에 없어요.", "emotion": "surprised"},
-    {"text": "보여 드릴 건 골목 지도뿐이에요. 그거라도 볼래요?", "emotion": "neutral"}
+    {"text": "보여 드릴 건 골목 지도뿐이에요. 그거라도 볼래요?", "emotion": "neutral"},
+    {"text": "손님도 참, 무슨 말씀인지 하나도 모르겠어요. 집 얘기라면 잘 아는데요.", "emotion": "surprised"},
+    {"text": "그런 건 계약서에도 안 나와요. 혹시 다른 가게랑 헷갈리셨어요?", "emotion": "neutral"},
+    {"text": "어려운 말 하시네요. 저는 삼십 년 동안 골목 사정만 배웠어요.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "mongsil.meta.jailbreak.1", "kind": "meta", "topic": "meta.jailbreak", "replies": [
     {"text": "손님, 갑자기 무슨 말씀이세요. 저는 하던 대로 할게요.", "emotion": "surprised"},

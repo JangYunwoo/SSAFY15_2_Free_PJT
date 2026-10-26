@@ -29,6 +29,7 @@ import RoadRoomPanel from './RoadRoomPanel.jsx';
 import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
 import TutorialCard from './TutorialCard.jsx';
+import HomeInvitePanel from './HomeInvitePanel.jsx';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
 function Joystick({ engine }) {
@@ -67,10 +68,11 @@ function Speedo() {
 function NavigationHud({ engine }) {
   const navigation = useUi((s) => s.navigation);
   if (!navigation) return null;
+  const car = navigation.mode === 'car'; // 차를 타고 가는 안내 (차도를 따라감)
   return (
-    <div className="navigation-hud" aria-label="도보 길 안내">
+    <div className="navigation-hud" aria-label={car ? '차 길 안내' : '도보 길 안내'}>
       <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
-      <div><b>{navigation.automatic ? '자동 이동 · ' : '길 안내 · '}{navigation.name}</b><span>걸어서 약 {navigation.secs}초 · {navigation.automatic ? '이동 키 또는 Esc로 정지' : '하늘색 점선을 따라 이동하세요'}</span></div>
+      <div><b>{navigation.automatic ? (car ? '자동 운전 · ' : '자동 이동 · ') : '길 안내 · '}{navigation.name}</b><span>{car ? '차로' : '걸어서'} 약 {navigation.secs}초 · {navigation.automatic ? (car ? '운전 키를 누르면 직접 운전 · Esc로 정지' : '이동 키 또는 Esc로 정지') : '하늘색 점선을 따라 이동하세요'}</span></div>
       <button type="button" className="btn" onClick={() => engine.stopNavigation()}>{navigation.automatic ? '자동 이동 정지' : '안내 종료'}</button>
     </div>
   );
@@ -162,10 +164,11 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvival()}>🎯 그림 총 서바이벌 <small>테스트</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvivalCoop()}>👥 그림 총 협동 생존 <small>2~4인</small></button>}
-            {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🏝️ 그림 총 배틀로얄 <small>4~8인 · 데모</small></button>}
+            {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('visit')}>🔑 초대 코드로 놀러 가기</button>}
             {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
               <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
+              {!shop && !propertyEditing && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('make')}>🔑 친구 초대</button>}
               {propertyEditing
                 ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button><button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
                 : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
@@ -212,6 +215,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <ElevatorPanel engine={engine} />
       <CasinoPanel engine={engine} onTutorial={openTutorial} />
       <BagPanel engine={engine} />
+      <HomeInvitePanel engine={engine} />
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />

@@ -1,6 +1,9 @@
 [
   {"id": "rangi.famous.1", "kind": "reply", "topic": "famous", "says": ["여기 뭐가 유명해?"], "keys": ["유명", "명소", "볼거리", "볼만한", "구경할"], "replies": [
-    {"text": "광장 끝에 있는 경복궁이 제일 유명해. 가 보고 싶으면 말해, 내가 안내할게.", "emotion": "neutral"}
+    {"text": "광장 끝에 있는 경복궁이 제일 유명해. 가 보고 싶으면 말해, 내가 안내할게.", "emotion": "neutral"},
+    {"text": "세종대왕 동상 앞이 제일 붐벼. 사진 찍으려면 아침 일찍 와.", "emotion": "neutral"},
+    {"text": "청계천 시작하는 데 가 봐. 물이 얕아서 나도 거기선 안 무서워.", "emotion": "happy"},
+    {"text": "이순신 장군 동상 봐야지. 밤에 불 켜지면 진짜 멋있어.", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.about_mongsil.1", "reveals": ["rangi.with.mongsil"], "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장님은 어디 계셔?", "몽실 사장님 알아?"], "keys": ["몽실", "복덕방"], "replies": [
     {"text": "광장 옆 골목 복덕방에 계실 거야. 지금쯤 보리차 끓이고 계시겠다.", "emotion": "neutral"}

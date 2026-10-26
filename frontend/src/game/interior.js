@@ -53,7 +53,7 @@ export const SHOP_INFO = {
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture',
     keeper: { name: '목수 곰돌이', tag: '#A86F1F', look: npcLook({ type: 'bear', fur: '#9b6b43', shirt: '#7bc8f6', pants: '#4a6fa5', accent: '#e6c8a0' }) },
-    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 종로 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
+    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
   },
   cardealer: {
     title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',

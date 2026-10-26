@@ -1,7 +1,10 @@
 [
   {"id": "kart.name.1", "reveals": ["kart.name"], "topic": "name", "replies": [
     {"text": "부릉! 레이싱 센터 안내하는 강아지야.", "emotion": "happy"},
-    {"text": "부릉이야. 엔진 소리라서 부릉이지멍.", "emotion": "happy"}
+    {"text": "부릉이야. 엔진 소리라서 부릉이지멍.", "emotion": "happy"},
+    {"text": "부릉, 도봉 레이싱 센터 입구 담당! 코스도 내가 관리해.", "emotion": "happy"},
+    {"text": "빨간 카트 번개 주인 부릉이야. 번개는 내 보물이고!", "emotion": "happy"},
+    {"text": "손님들은 입구 강아지라고도 해. 근데 진짜 이름은 부릉이다멍!", "emotion": "happy"}
   ]},
   {"id": "kart.age.1", "reveals": ["kart.age"], "topic": "age", "replies": [
     {"text": "스물두 살! 한창 달릴 때야.", "emotion": "happy"},

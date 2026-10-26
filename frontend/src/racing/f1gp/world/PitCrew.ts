@@ -6,6 +6,7 @@ import type { Compound } from '../vehicle/Tyres';
 import type { Vehicle } from '../vehicle/Vehicle';
 import { WHEEL_OFF } from '../vehicle/VehicleVisual';
 import { BOX_LANE_SHIFT, type PitLaneData } from './PitLane';
+import { npcHeadParts, type NpcLookLite } from '../../world/npcFigure';
 
 /**
  * Pit crews, as at a modern F1 stop: per box, at each wheel a gun man, a man who takes
@@ -113,7 +114,7 @@ type Vec3 = [number, number, number];
  * and the fixed-colour ones (black gloves, shoes and visor, white chest band, wheel gun)
  * as two geometries, so each box's crew wears its team colour. Faces -Z, feet at y = 0.
  */
-function crewGeometry(pose: 'stand' | 'kneel'): { team: THREE.BufferGeometry; fixed: THREE.BufferGeometry } {
+function crewGeometry(pose: 'stand' | 'kneel', look: NpcLookLite | null = null): { team: THREE.BufferGeometry; fixed: THREE.BufferGeometry } {
   const team: THREE.BufferGeometry[] = [];
   const fixed: THREE.BufferGeometry[] = [];
   const _col = new THREE.Color();
@@ -153,8 +154,12 @@ function crewGeometry(pose: 'stand' | 'kneel'): { team: THREE.BufferGeometry; fi
     for (const x of [-0.2, 0.2]) add(new THREE.BoxGeometry(0.03, h * 0.9, 0.2).rotateX(tiltX).translate(at[0] + x, at[1], at[2]), 0.06);
   };
   const shoe = (at: Vec3) => add(new THREE.CapsuleGeometry(0.05, 0.18, 2, 6).rotateX(Math.PI / 2).scale(1.15, 1, 1).translate(...at), 1, 0x151515);
-  /** Helmet (team colour) with a dark visor band and a white stripe over the top. */
+  /** Helmet (team colour) with a dark visor band and a white stripe over the top — 서울섬 주민 크루면 그 주민 머리(귀 · 눈 · 주둥이). */
   const helmet = (at: Vec3, tiltX: number) => {
+    if (look) {
+      for (const p of npcHeadParts(look, 0.17)) add(p.geometry.translate(0, 0.02, 0).rotateX(tiltX).translate(...at), 1, p.color);
+      return;
+    }
     const h = new THREE.SphereGeometry(0.15, 14, 10).scale(1, 1.08, 1.05);
     add(h.rotateX(tiltX).translate(...at), 0.95);
     const visor = new THREE.SphereGeometry(0.155, 14, 4, Math.PI * 1.5 - 0.95, 1.9, 1.3, 0.42).scale(1, 1.08, 1.05);
@@ -258,18 +263,25 @@ export class PitCrew {
   /** Called once per stop when the car is released, with the stationary time (s). */
   onRelease: ((v: Vehicle, seconds: number) => void) | null = null;
 
+  /** 크루 = 서울섬 주민 외형 몇 가지 (없으면 헬멧 크루). 팀 색 슈트는 하나, 머리(고정 색)는 주민마다 한 묶음. */
+  private readonly heads: number;
+
   constructor(
     private readonly pit: PitLaneData,
     teamColors: number[],
+    residents: readonly NpcLookLite[] = [],
   ) {
     this.group.name = 'PitCrew';
     const n = pit.boxes.length;
-    const stand = crewGeometry('stand');
-    const kneel = crewGeometry('kneel');
+    const looks: (NpcLookLite | null)[] = residents.length ? residents.slice(0, 4) : [null];
+    this.heads = looks.length;
+    const stands = looks.map((l) => crewGeometry('stand', l));
+    const kneels = looks.map((l) => crewGeometry('kneel', l));
+    for (const g of [...stands.slice(1), ...kneels.slice(1)]) g.team.dispose(); // 슈트는 첫 것 하나만 씀
     const teamMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
     const fixedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    this.crew = [new THREE.InstancedMesh(stand.team, teamMat, n * CREW), new THREE.InstancedMesh(stand.fixed, fixedMat, n * CREW)];
-    this.kneeling = [new THREE.InstancedMesh(kneel.team, teamMat, n * CREW), new THREE.InstancedMesh(kneel.fixed, fixedMat, n * CREW)];
+    this.crew = [new THREE.InstancedMesh(stands[0].team, teamMat, n * CREW), ...stands.map((g) => new THREE.InstancedMesh(g.fixed, fixedMat, n * CREW))];
+    this.kneeling = [new THREE.InstancedMesh(kneels[0].team, teamMat, n * CREW), ...kneels.map((g) => new THREE.InstancedMesh(g.fixed, fixedMat, n * CREW))];
     const color = new THREE.Color();
     for (let b = 0; b < n; b++)
       for (let c = 0; c < CREW; c++) {
@@ -313,7 +325,7 @@ export class PitCrew {
       this.group.add(mesh);
     }
     this.disposables.push(
-      stand.team, stand.fixed, kneel.team, kneel.fixed, teamMat, fixedMat, wheelGeo, wheelMat, stripeGeo, stripeMat,
+      stands[0].team, kneels[0].team, ...stands.map((g) => g.fixed), ...kneels.map((g) => g.fixed), teamMat, fixedMat, wheelGeo, wheelMat, stripeGeo, stripeMat,
       jackGeo, jackMat, gantry.frame, gantry.lights, gantryMat, lightMat,
     );
     this.boxes = pit.boxes.map((k) => {
@@ -449,9 +461,12 @@ export class PitCrew {
       // the unused pose is parked below the ground.
       const kneel = crouch && car !== null && out > 0.9;
       _m.compose(_p, _face, _s.setScalar(0.95));
-      for (let part = 0; part < 2; part++) {
-        this.crew[part].setMatrixAt(b * CREW + i, kneel ? HIDDEN_MATRIX : _m);
-        this.kneeling[part].setMatrixAt(b * CREW + i, kneel ? _m : HIDDEN_MATRIX);
+      // 슈트(0번) + 이 크루의 주민 머리 묶음 하나만 보이고 다른 주민 묶음은 땅 밑으로
+      const head = 1 + ((b * CREW + i) % this.heads);
+      for (let part = 0; part < this.crew.length; part++) {
+        const on = part === 0 || part === head;
+        this.crew[part].setMatrixAt(b * CREW + i, on && !kneel ? _m : HIDDEN_MATRIX);
+        this.kneeling[part].setMatrixAt(b * CREW + i, on && kneel ? _m : HIDDEN_MATRIX);
       }
     };
     const yaw = st.yaw;

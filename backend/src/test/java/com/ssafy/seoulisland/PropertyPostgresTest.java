@@ -90,18 +90,17 @@ class PropertyPostgresTest {
         } finally {u.token=token;}
     }
 
-    @Test void land_build_is_atomic_idempotent_and_opens_income_and_capacity() throws Exception {
+    @Test void land_build_is_atomic_idempotent() throws Exception {
         User u=new User(); u.coins(10_000);
         UUID land=parcel(700);
         db.sql("UPDATE property_parcels SET development_stage='LAND',exterior_style='LAND',property_class='LAND',furniture_allowance='{}'::jsonb WHERE id=?").param(land).update();
         var purchase=u.buy(land,"land-buy",201);
         String property=purchase.path("propertyId").asText(),space=purchase.path("spaceId").asText();
         var before=find(u.call("GET","/properties",null,null,200),land);
-        assertThat(before.path("garageSlots").asInt()).isZero();
         assertThat(before.path("developmentStage").asText()).isEqualTo("LAND");
         u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
         u.call("POST","/spaces/"+space+"/invitations",null,null,404);
-        // 오래 보유한 토지여도 완공 시점부터 수익이 시작한다.
+        // 오래 보유한 토지여도 받을 수익은 없다 (V20261026012038 보유 수익 없음).
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '48 hours' WHERE owned_asset_id=?").param(UUID.fromString(property)).update();
         var built=u.call("POST","/me/properties/"+property+"/build","build-one",Map.of("templateCode","WORKSHOP"),200);
         assertThat(built.path("coinBalance").asLong()).isEqualTo(6300);
@@ -114,9 +113,7 @@ class PropertyPostgresTest {
         assertThat(after.path("exteriorStyle").asText()).isEqualTo("WORKSHOP");
         assertThat(after.path("name").asText()).endsWith("정비소");
         assertThat(after.path("price").asLong()).isEqualTo(3700);
-        assertThat(after.path("garageSlots").asInt()).isEqualTo(4);
         var mine=u.call("GET","/me/properties",null,null,200);
-        assertThat(mine.path("capacity").path("providedSlots").asInt()).isEqualTo(5);
         assertThat(mine.path("items").get(0).path("claimableIncome").asLong()).isZero();
         assertThat(u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",1,"z",2,"ry",0)),200).path("canEdit").asBoolean()).isTrue();
     }
@@ -189,10 +186,11 @@ class PropertyPostgresTest {
         final BlockingQueue<JsonNode> inbox=new LinkedBlockingQueue<>();
         final StringBuilder partial=new StringBuilder();
         WebSocket socket;
+        final String id;
         HomeSocket(User user) throws Exception {
             socket=user.http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:"+port+"/ws/island"),this).get(10,TimeUnit.SECONDS);
             send(Map.of("t","hello","name","방문 테스트","x",0,"z",0));
-            await("welcome");
+            id=await("welcome").path("you").asText();
         }
         public void onOpen(WebSocket socket) { socket.request(1); }
         public CompletionStage<?> onText(WebSocket socket,CharSequence text,boolean last) {
@@ -209,6 +207,22 @@ class PropertyPostgresTest {
             }
             throw new AssertionError("missing socket event: "+type);
         }
+        /** 이 주민이 id 인 주민을 pl 장소로 보는 state 가 올 때까지 (state 는 tick 마다 바뀐 주민만 실으므로 여러 개를 본다) */
+        void awaitSees(String id,String pl) throws Exception {
+            long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
+            while(System.nanoTime()<until) {
+                var m=inbox.poll(200,TimeUnit.MILLISECONDS);
+                if(m==null || !"state".equals(m.path("t").asText())) continue;
+                for(JsonNode p:m.path("ps")) if(id.equals(p.path("id").asText()) && pl.equals(p.path("pl").asText())) return;
+            }
+            throw new AssertionError("state 에 "+id+"@"+pl+" 없음");
+        }
+        /** 지금까지 받은 state 에 id 인 주민이 한 번이라도 있었는지 (받은 것은 비움) */
+        boolean sawInState(String id) {
+            var seen=new java.util.ArrayList<JsonNode>(); inbox.drainTo(seen);
+            return seen.stream().filter(m->"state".equals(m.path("t").asText())).flatMap(m->java.util.stream.StreamSupport.stream(m.path("ps").spliterator(),false))
+                    .anyMatch(p->id.equals(p.path("id").asText()));
+        }
         public void close() { try { socket.sendText("{\"t\":\"bye\"}",true).join(); } catch (RuntimeException ignored) { } socket.abort(); }
     }
 
@@ -220,16 +234,19 @@ class PropertyPostgresTest {
         var position=Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0));
         owner.call("POST","/spaces/"+space+"/enter",null,position,200);
         friend.call("POST","/spaces/"+space+"/enter",null,position,200);
-        try(var a=new HomeSocket(owner);var b=new HomeSocket(friend);var c=new HomeSocket(outsider)) {
+        try(var a=new HomeSocket(owner);var b=new HomeSocket(friend);var c=new HomeSocket(outsider);var d=new HomeSocket(new User())) {
             var move=Map.of("t","move","pl","space:"+space,"x",1,"z",1,"y",0,"a","idle","yaw",0);
             b.send(move);
             // ACK 대신 실제 서버 state에서 승인된 공간을 확인한다.
-            JsonNode state=a.await("state");
-            assertThat(state.path("ps").toString()).contains("space:"+space);
+            a.awaitSees(b.id,"space:"+space);
             a.send(move);
-            b.await("state");
-            c.send(move); // 입장/초대 없는 세션이 같은 id를 보내도 공간을 위조할 수 없다.
-            assertThat(a.await("state").path("ps").toString()).contains("shop:home");
+            b.awaitSees(a.id,"space:"+space);
+            // 실내 주민은 같은 장소의 주민만 받는다 (거리 · 장소로 거르기, IslandAoi). 그래서 위조 결과는 다른 외부인 d 가 있는
+            // 공용 "shop:home" 에서 확인한다: 입장/초대 없는 c 가 남의 공간 이름을 보내도 서버는 c 를 shop:home 에 둔다.
+            d.send(Map.of("t","move","pl","shop:home","x",1,"z",1,"y",0,"a","idle","yaw",0));
+            c.send(move);
+            d.awaitSees(c.id,"shop:home");
+            assertThat(a.sawInState(c.id)).as("집 안 주민에게 위조한 외부인이 보이지 않음").isFalse();
             c.inbox.clear();
             a.send(Map.of("t","chat","text","우리 집에서만 보이는 대화"));
             assertThat(b.await("chat").path("text").asText()).isEqualTo("우리 집에서만 보이는 대화");
@@ -238,15 +255,14 @@ class PropertyPostgresTest {
         }
     }
 
-    /** 구매 → 주차 → 수익 → 이동 → 판매 → 재접속. 인증 · Controller · Service · DB 를 모두 지난다. */
-    @Test void full_journey_buy_park_earn_move_sell_and_reconnect() throws Exception {
+    /** 구매 → (차를 가져도) 판매 → 재접속. 보유 수익 · 차고 칸 · 주차는 없다. 인증 · Controller · Service · DB 를 모두 지난다. */
+    @Test void full_journey_buy_sell_and_reconnect() throws Exception {
         User u=new User(); u.coins(10_000);
         UUID workshopParcel=parcel("DELUXE","WORKSHOP",3000), garageParcel=parcel("STUDIO","SMALL_GARAGE",1500);
         var listed=find(u.call("GET","/properties",null,null,200),workshopParcel);
         assertThat(listed.path("propertyClass").asText()).isEqualTo("WORKSHOP");
-        assertThat(listed.path("garageSlots").asInt()).isEqualTo(4);
-        assertThat(listed.path("netIncomePerMinute").asLong()).isEqualTo(6);
-        assertThat(listed.path("paybackMinutes").asLong()).isEqualTo(500);
+        assertThat(listed.has("garageSlots")).isFalse();
+        assertThat(listed.path("netIncomePerMinute").asLong()).isZero();
         assertThat(u.call("GET","/properties/"+workshopParcel,null,null,200).path("price").asLong()).isEqualTo(3000);
 
         UUID workshop=UUID.fromString(u.buy(workshopParcel,"j-buy-1",201).path("propertyId").asText());
@@ -255,35 +271,28 @@ class PropertyPostgresTest {
         db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'VEHICLE',?,'ACTIVE')").params(car,u.player).update();
         db.sql("INSERT INTO vehicle_instances(owned_asset_id,vehicle_template_id) VALUES(?,(SELECT id FROM vehicle_templates LIMIT 1))").param(car).update();
 
-        var parked=u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",workshop,"expectedRowVersion",0),200);
-        assertThat(parked.path("rowVersion").asLong()).isEqualTo(1);
+        u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",workshop,"expectedRowVersion",0),404); // 주차 API 없음
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 10 seconds' WHERE owned_asset_id=?").param(workshop).update();
         var claimed=u.call("POST","/me/properties/"+workshop+"/claim-income","j-claim",null,200);
-        assertThat(claimed.path("claimedIncome").asLong()).isEqualTo(12);
-        assertThat(u.call("POST","/me/properties/"+workshop+"/sell","j-sell-early",null,409).path("code").asText()).isEqualTo("PROPERTY_HAS_VEHICLES");
-        var moved=u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",garage,"expectedRowVersion",1),200);
-        assertThat(moved.path("rowVersion").asLong()).isEqualTo(2);
+        assertThat(claimed.path("claimedIncome").asLong()).isZero();
         var sold=u.call("POST","/me/properties/"+workshop+"/sell","j-sell",null,200);
         assertThat(sold.path("payout").asLong()).isEqualTo(2550);
         assertThat(sold.path("settledIncome").asLong()).isZero();
-        assertThat(sold.path("coinBalance").asLong()).isEqualTo(10_000-3000-1500+12+2550);
+        assertThat(sold.path("coinBalance").asLong()).isEqualTo(10_000-3000-1500+2550);
 
         var ledger=new java.util.ArrayList<String>();
         u.call("GET","/me/coin-transactions",null,null,200).path("items").forEach(t->ledger.add(t.path("reasonType").asText()+":"+t.path("amount").asLong()));
-        assertThat(ledger).containsExactlyInAnyOrder("PROPERTY_BUY:-3000","PROPERTY_BUY:-1500","PROPERTY_INCOME:12","PROPERTY_SELL:2550");
+        assertThat(ledger).containsExactlyInAnyOrder("PROPERTY_BUY:-3000","PROPERTY_BUY:-1500","PROPERTY_SELL:2550");
         assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=? AND transfer_type='SALE' AND from_player_id=? AND to_player_id IS NULL",workshop,u.player)).isEqualTo(1);
 
         u.reconnect();
-        assertThat(u.balance()).isEqualTo(8062);
+        assertThat(u.balance()).isEqualTo(8050);
         var mine=u.call("GET","/me/properties",null,null,200);
         assertThat(mine.path("items").size()).isEqualTo(1);
         var home=mine.path("items").get(0);
         assertThat(home.path("propertyId").asText()).isEqualTo(garage.toString());
-        assertThat(home.path("occupancy").asInt()).isEqualTo(1);
-        assertThat(home.path("parkedVehicles").get(0).asText()).isEqualTo(car.toString());
-        assertThat(mine.path("capacity").path("usedSlots").asLong()).isEqualTo(1);
-        assertThat(mine.path("capacity").path("providedSlots").asLong()).isEqualTo(3);
-        assertThat(mine.path("vehicles").get(0).path("rowVersion").asLong()).isEqualTo(2);
+        assertThat(home.has("occupancy") || mine.has("capacity") || mine.has("vehicles")).isFalse();
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE id=? AND owner_player_id=? AND lifecycle_status='ACTIVE'",car,u.player)).as("차는 그대로").isEqualTo(1);
         var history=u.call("GET","/me/property-transfers",null,null,200).path("items");
         assertThat(history.get(0).path("transferType").asText()).isEqualTo("SALE");
         assertThat(history.get(0).path("counterparty").asText()).isEqualTo("시스템 매입");
@@ -502,7 +511,9 @@ class PropertyPostgresTest {
     @Test void seeded_parcels_are_listed_with_server_prices() throws Exception {
         var items=new User().call("GET","/properties",null,null,200).path("items");
         var codes=new ArrayList<String>(); items.forEach(i->codes.add(i.path("parcelCode").asText()));
-        assertThat(codes).contains("JONGNO-101","JONGNO-201","JONGNO-301");
+        assertThat(codes).contains("JONGNO-301");
+        // V20261026041813: 차고 · 정비소와 지도에 없는 빈 토지 · 차고는 판매 중지 → 목록에 없음
+        assertThat(codes).doesNotContain("JONGNO-101","JONGNO-102","JONGNO-201","JONGNO-202","SEONGSU-GARAGE","BUKCHON-LAND","SEONGSU-LAND");
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
     }
 
@@ -517,7 +528,7 @@ class PropertyPostgresTest {
         for(var i:songpa){
             assertThat(i.path("starterLayout").isArray()).as(i.path("parcelCode").asText()).isTrue();
             assertThat(i.path("starterLayout").size()).isGreaterThanOrEqualTo(5);
-            assertThat(i.path("netIncomePerMinute").asLong()).isPositive();
+            assertThat(i.path("netIncomePerMinute").asLong()).as("보유 수익 없음").isZero();
         }
         assertThat(songpa.stream().filter(i->i.path("parcelCode").asText().equals("SONGPA-OFT1-302")).findFirst().orElseThrow().path("unitLabel").asText()).isEqualTo("302호");
     }

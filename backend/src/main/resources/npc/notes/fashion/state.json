@@ -1,0 +1,32 @@
+[
+  {"id": "fashion.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "…여기? {about}이야.", "emotion": "neutral"},
+    {"text": "지금 {about}이야. 빛이 좋아냥.", "emotion": "happy"},
+    {"text": "성수동 카페거리. 오후엔 그림자가 길어.", "emotion": "neutral"},
+    {"text": "구두 공방 다락 작업실 근처야. 가죽 냄새 나지?", "emotion": "neutral", "when": {"slot": ["sleep", "sorting"]}},
+    {"text": "노을 잘 보이는 데. 하늘 색 좀 봐.", "emotion": "happy", "when": {"slot": ["sunset"]}}
+  ]},
+  {"id": "fashion.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "…처음 봤어. 아직은 잘 몰라.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤지. 너 올 때마다 빛이 좋았어.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "{name}…친구야. 말 안 해도 편해냥.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name} 사진은…상자에 따로 모아 뒀어. 비밀이야.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "…사이? 그런 건 잘 몰라, 옆에 있으면 됐지.", "emotion": "neutral"},
+    {"text": "음… 사진 몇 장 더 찍으면 알 것 같아.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "부탁…? 지금은 없어, 생기면 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}…그거면 돼. 급한 거 아니야.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "아까 말한 거, {request}. 천천히 해도 돼냥.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "…벌써 했어? 고마워, 이리 와서 말해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 건 벌써 해 줬잖아. …고마워.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "음… 셔터만 안 걸리면 부탁할 건 없어.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "너 본 건 기억나. 근데 무슨 얘기였는지 흐려, 다시 말해 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "사진처럼 남아 있으면 좋은데 이건 흐릿해. 한 번 더 알려 줘냥.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "…미안, 기억 안 나. 다시 말해 줘.", "emotion": "sad"},
+    {"text": "사진으로 안 남겨서 잊었나 봐. 다시 알려 줘.", "emotion": "neutral"},
+    {"text": "잘 모르겠어. 천천히 한 번만 더.", "emotion": "neutral"}
+  ]}
+]

@@ -21,7 +21,7 @@ const DENIED = {
   expired: '{name}님이 대답하지 않았어요',
   race: '레이스 중에는 같이 탈 수 없어요',
   'no-car': '{name}님이 지금 운전 중이 아니에요',
-  drawn: '그린 탈것에는 아직 같이 탈 수 없어요',
+  drawn: '그린 탈것에는 아직 같이 탈 수 없어요', // 예전 서버 호환 (지금 서버는 그린 탈것도 같이 태운다)
   cooldown: '거절이 이어져서 잠시 뒤에 다시 요청할 수 있어요',
   gone: '{name}님이 자리를 떠났어요',
 };
@@ -48,6 +48,14 @@ export function dropSpot(c, canWalk, size = { width: 1.5, length: 2.6 }) {
     if (canWalk(x, z)) return [x, z];
   }
   return [c.x, c.z];
+}
+
+// 동승 중 카메라 yaw: 차가 움직이면(직전 자리 prev → 지금 c 이동이 초당 0.5 넘음) 운전 때처럼 차 뒤로 천천히 따라 돎
+// 남의 차 샘플엔 속도가 없어 자리 변화로 판단. 마우스로 돌리는 동안(dragging)이나 직전 자리가 없으면 그대로
+export function rideCamYaw(camYaw, c, prev, dt, dragging) {
+  if (dragging || !prev || !(dt > 0) || Math.hypot(c.x - prev.x, c.z - prev.z) / dt <= 0.5) return camYaw;
+  let d = c.h + Math.PI - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  return camYaw + d * (1 - Math.exp(-dt * 2.2));
 }
 
 export class RideAlong {

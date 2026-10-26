@@ -21,7 +21,8 @@
     "racing:net": "node scripts/racing-net-trace.mjs --check",
     "racing:net-trace": "node scripts/racing-net-trace.mjs",
     "racing:f1-island": "node scripts/racing-f1-island-browser.mjs --headless",
-    "racing:mobile": "node scripts/racing-mobile-perf.mjs --headless"
+    "racing:mobile": "node scripts/racing-mobile-perf.mjs --headless",
+    "racing:flow": "node scripts/racing-flow-browser.mjs --headless"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "1.1.0",

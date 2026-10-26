@@ -56,7 +56,10 @@
   ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.name.1", "reveals": ["rangi.name"], "kind": "reply", "topic": "name", "says": ["이름이 뭐야?", "너 누구야?"], "keys": ["이름이뭐", "이름뭐", "누구야", "너누구", "이름은"], "replies": [
     {"text": "김싸피. 이 광장 지킴이야.", "emotion": "neutral"},
-    {"text": "김싸피야. 광장 사람들은 그냥 싸피라고 불러.", "emotion": "happy"}
+    {"text": "김싸피야. 광장 사람들은 그냥 싸피라고 불러.", "emotion": "happy"},
+    {"text": "광장 사람들이 지어 준 이름이야, 김싸피. 그래서 나한텐 제일 소중해.", "emotion": "happy"},
+    {"text": "덩치 큰 파란 셔츠, 그게 나 김싸피야. 무섭게 생겼어도 안 물어.", "emotion": "neutral"},
+    {"text": "김싸피. 스스로 광화문 지킴이라고 부르는데, 아직 좀 쑥스러워.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "rangi.home.1", "reveals": ["rangi.home"], "kind": "reply", "topic": "home", "says": ["집이 어디야?", "어디 살아?"], "keys": ["집이어디", "어디살", "사는곳", "어디서살", "집은"], "replies": [
     {"text": "여기 광화문광장이 내 집이야. 밤엔 담장 밑에서 자.", "emotion": "neutral"},

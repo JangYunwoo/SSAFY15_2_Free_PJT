@@ -45,7 +45,10 @@
   ]},
   {"id": "karaoke.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "그게 무슨 주문이야? 노래 가사도 아니고, 하나도 모르겠다.", "emotion": "surprised"},
-    {"text": "어려운 주문은 몰라. 내가 아는 건 노래 번호뿐이야.", "emotion": "happy"}
+    {"text": "어려운 주문은 몰라. 내가 아는 건 노래 번호뿐이야.", "emotion": "happy"},
+    {"text": "흥, 무슨 말인지 하나도 모르겠어. 신청곡이면 번호부터 불러.", "emotion": "angry"},
+    {"text": "그런 가사는 노래방 책에도 없어냥. 다른 거 해.", "emotion": "neutral"},
+    {"text": "갑자기 웬 어려운 소리야? 한 곡 부르고 나면 다 잊힐 거야.", "emotion": "surprised"}
   ]},
   {"id": "karaoke.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "갑자기 무슨 소리야? 나는 나대로 할 거야, 레미 마음대로.", "emotion": "neutral"},

@@ -111,10 +111,12 @@ function Lots({ data, setData, busy, run, coins, engine }) {
           </div>
         );
       })}
-      <button type="button" className="phone-row" onClick={() => { sfx.click(); engine.openRealty?.(); }}>
-        <span aria-hidden="true">🏠</span><b>{data.farms.length ? '텃밭 하나 더 분양받기' : '텃밭 분양받기'}</b><em>부동산</em>
-        <small>서울섬 성북구 부동산 건물 안 복덕방 너구리에게서 받아요 · 부동산은 모두 합쳐 5개까지</small>
-      </button>
+      {data.farms.length
+        ? <p className="farm-note">🌱 텃밭은 한 사람당 하나예요. 위에서 칸을 넓혀 {FARM_RULES.maxPlots}칸까지 키워 보세요.</p>
+        : <button type="button" className="phone-row" onClick={() => { sfx.click(); engine.openRealty?.(); }}>
+          <span aria-hidden="true">🏠</span><b>텃밭 분양받기</b><em>부동산</em>
+          <small>서울섬 성북구 부동산 건물 안 복덕방 너구리에게서 받아요 · 한 사람당 하나</small>
+        </button>}
     </div>
   );
 }

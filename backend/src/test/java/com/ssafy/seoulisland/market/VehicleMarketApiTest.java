@@ -345,48 +345,15 @@ class VehicleMarketApiTest {
     }
 
     @Test
-    @DisplayName("판매자 차고에 세운 차가 팔리면 주차가 풀리고 버전이 올라 이전 화면의 요청은 409 다")
-    void 주차된_차량_이전() {
+    @DisplayName("차 보유 대수 제한이 없다: 이미 차가 있어도 차고 없이 살 수 있다")
+    void 보유_한도_없이_구매() {
         Player seller = newPlayer(0), buyer = newPlayer(1000);
-        String garage = com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, seller.id()).toString();
         String asset = savedVehicle(seller);
-        Res parked = park(seller, asset, garage, 0);
-        assertThat(parked.status()).as(parked.body().toString()).isEqualTo(200);
-        assertThat(num(parked.body().get("rowVersion"))).isEqualTo(1);
+        savedVehicle(buyer);
         String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
 
         assertThat(buy(buyer, listing, "\"1\"", key()).status()).isEqualTo(201);
-        assertThat(jdbc.queryForObject("SELECT parked_property_asset_id IS NULL FROM vehicle_instances WHERE owned_asset_id=?::uuid", Boolean.class, asset)).isTrue();
-        assertThat(count("SELECT row_version FROM vehicle_instances WHERE owned_asset_id=?::uuid", asset)).isEqualTo(2);
-        assertThat(count("SELECT count(*) FROM vehicle_instances WHERE parked_property_asset_id=?::uuid", garage)).isZero();
-        assertThat(park(seller, asset, garage, 2).code()).isEqualTo("VEHICLE_NOT_OWNED");
-        assertThat(park(buyer, asset, null, 1).status()).as("이미 빠진 상태와 같은 목표는 200").isEqualTo(200);
-        String buyerGarage = com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, buyer.id()).toString();
-        assertThat(park(buyer, asset, buyerGarage, 1).code()).isEqualTo("STALE_VEHICLE_VERSION");
-        assertThat(park(buyer, asset, buyerGarage, 2).status()).isEqualTo(200);
-        assertThat(count("""
-                SELECT count(*) FROM vehicle_instances vi JOIN owned_assets v ON v.id=vi.owned_asset_id
-                JOIN owned_assets p ON p.id=vi.parked_property_asset_id WHERE v.owner_player_id<>p.owner_player_id
-                """)).isZero();
-    }
-
-    @Test
-    @DisplayName("차를 둘 자리가 없는 구매자는 살 수 없고 아무것도 바뀌지 않는다")
-    void 차량_한도_초과_구매_차단() {
-        Player seller = newPlayer(0), buyer = newPlayer(1000);
-        String asset = savedVehicle(seller);
-        savedVehicle(buyer); // 기본 1칸을 이미 씀
-        String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
-
-        Res denied = buy(buyer, listing, "\"1\"", key());
-        assertThat(denied.status()).isEqualTo(409);
-        assertThat(denied.code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
-        assertThat(balance(buyer)).isEqualTo(1000);
-        assertThat(owner(asset)).isEqualTo(seller.id());
-        assertThat(get(buyer, "/api/v1/market/vehicle-listings/" + listing).body().get("status")).isEqualTo("ACTIVE");
-
-        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, buyer.id());
-        assertThat(buy(buyer, listing, "\"1\"", key()).status()).isEqualTo(201);
+        assertThat(owner(asset)).isEqualTo(buyer.id());
     }
 
     // --- 도우미 -------------------------------------------------------------
@@ -439,13 +406,6 @@ class VehicleMarketApiTest {
 
     private Res buy(Player buyer, String listing, String ifMatch, String key) {
         return write(buyer, "POST", "/api/v1/market/vehicle-listings/" + listing + "/purchase", null, key, ifMatch);
-    }
-
-    private Res park(Player player, String asset, String property, long version) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("propertyId", property);
-        body.put("expectedRowVersion", version);
-        return write(player, "PUT", "/api/v1/me/vehicles/" + asset + "/parking", body, null, null);
     }
 
     private Res selectVehicle(Player player, String asset) {

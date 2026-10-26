@@ -65,4 +65,5 @@ export const REASONS = {
   FARM_SEED_BUY: '씨앗을 삼',
   FARM_CROP_SELL: '작물을 팖',
   FARM_EXPAND: '텃밭을 넓힘',
+  FISH_SALE: '수산시장 생선 판매',
 };

@@ -20,7 +20,10 @@
   {"id": "kpop.famous.1", "topic": "famous", "replies": [
     {"text": "강남역 무대요! 포즈 챌린지 하면 사람들이 다 같이 박수 쳐 줘요.", "emotion": "happy"},
     {"text": "코엑스 앞이요. 밤에 걸으면 불빛이 예뻐요.", "emotion": "happy"},
-    {"text": "봉은사도 좋아요. 연습하다 머리 복잡할 때 가요.", "emotion": "neutral"}
+    {"text": "봉은사도 좋아요. 연습하다 머리 복잡할 때 가요.", "emotion": "neutral"},
+    {"text": "코엑스 별마당 도서관이요! 책장이 엄청 높아서 올려다보면 기분이 좋아져요.", "emotion": "happy"},
+    {"text": "양재천 산책길 좋아요. 연습 끝나고 걸으면 다리가 풀려요.", "emotion": "neutral"},
+    {"text": "가로수길이요. 무대 의상 구경하러 팀원들이랑 자주 가요.", "emotion": "happy"}
   ]},
   {"id": "kpop.gangnam.1", "kind": "reply", "topic": "gangnam", "says": ["강남 어때요?", "강남역 사람 많아요?"], "keys": ["강남", "강남역", "사거리", "코엑스"], "polish": "allow", "replies": [
     {"text": "하루에 사람이 엄청 많이 지나가요. 그래서 무대 연습하기 딱 좋아요!", "emotion": "happy"},
@@ -44,7 +47,10 @@
   ]},
   {"id": "kpop.animal.1", "topic": "animal", "replies": [
     {"text": "좋아요! 누리 언니네 펭귄을 제일 좋아해요.", "emotion": "happy"},
-    {"text": "강아지 좋아해요. 떡집 앞에 오는 동네 강아지한테 이름도 붙여 줬어요.", "emotion": "happy"}
+    {"text": "강아지 좋아해요. 떡집 앞에 오는 동네 강아지한테 이름도 붙여 줬어요.", "emotion": "happy"},
+    {"text": "토끼 좋아해요! 깡충 뛰는 안무 이름도 토끼 스텝이에요.", "emotion": "happy"},
+    {"text": "고양이도 좋아해요. 근데 연습 때문에 키울 시간이 없어서 아쉬워요.", "emotion": "sad"},
+    {"text": "누리 언니가 코끼리 점보 얘기해 줄 때 제일 신나요. 생일도 알아요!", "emotion": "happy"}
   ]},
   {"id": "kpop.photo.1", "topic": "photo", "replies": [
     {"text": "좋아요! 포즈는 제가 알려 줄게요, 하나 둘 셋, 화이팅!", "emotion": "happy"},

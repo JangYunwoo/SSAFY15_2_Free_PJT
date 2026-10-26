@@ -61,19 +61,15 @@ class VehicleCustomizationApiTest {
     // --- 기준 차량 ------------------------------------------------------------
 
     @Test
-    @DisplayName("기준 차량도 차량 보유 한도를 지킨다: 차가 이미 한 대면 차고 없이 받을 수 없고 아무것도 생기지 않는다")
-    void 기준_차량_보유_한도() {
+    @DisplayName("차 보유 대수 제한이 없다: 이미 차가 있어도 차고 없이 기준 차량을 받을 수 있다")
+    void 기준_차량_보유_한도_없음() {
         Player me = fx().newPlayer();
         String jobId = new GenerationFixtures(api, jdbc).succeededJob(me.session());
         assertThat(fx().call(me, "POST", "/api/v1/generation-jobs/" + jobId + "/save", null, key()).status()).isEqualTo(201);
 
-        Res full = fx().call(me, "POST", "/api/v1/me/base-vehicle", null, key());
-        assertThat(full.status()).as(full.body().toString()).isEqualTo(409);
-        assertThat(full.code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
-        assertThat(count("SELECT count(*) FROM vehicle_instances WHERE procedural_creator_player_id = ?::uuid", me.id())).isZero();
-
-        PropertyFixtures.garage(jdbc, me.id());
-        assertThat(fx().call(me, "POST", "/api/v1/me/base-vehicle", null, key()).status()).isEqualTo(201);
+        Res base = fx().call(me, "POST", "/api/v1/me/base-vehicle", null, key());
+        assertThat(base.status()).as(base.body().toString()).isEqualTo(201);
+        assertThat(count("SELECT count(*) FROM vehicle_instances WHERE procedural_creator_player_id = ?::uuid", me.id())).isEqualTo(1);
     }
 
     @Test

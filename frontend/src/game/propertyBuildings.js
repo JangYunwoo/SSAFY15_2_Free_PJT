@@ -110,13 +110,16 @@ function buildLot(world, lot) {
 
   const door = propertyLotDoor(lot);
   const interaction = { x: door.x, z: door.z, r: 1.55, label: `${lot.name} 매물 상세 보기`, kind: 'property', parcelCode: lot.parcelCode, parcelId: null };
-  world.interactables.push(interaction);
   const bounds = propertyLotBounds(lot);
   world.signSpots.push({ x: lot.x, z: lot.z, r: Math.hypot((bounds.x1 - bounds.x0) / 2, (bounds.z1 - bounds.z0) / 2) + 0.7 });
-  world.landmarkPins.push({
-    id: `property-${lot.parcelCode}`, name: `${layout.icon} ${lot.name}`, x: door.x, z: door.z,
-    a: { x: lot.x, z: lot.z, y: layout.height * PROPERTY_SCALE + 1.1, hw: (bounds.x1 - bounds.x0) / 2, hd: (bounds.z1 - bounds.z0) / 2 },
-  });
+  // 판매 중지한 매물(retired)은 건물만 남김: 문 앞 E · 지도 핀 없음 (이미 산 주민은 부동산 창 내 부동산에서 들어감)
+  if (!lot.retired) {
+    world.interactables.push(interaction);
+    world.landmarkPins.push({
+      id: `property-${lot.parcelCode}`, name: `${layout.icon} ${lot.name}`, x: door.x, z: door.z,
+      a: { x: lot.x, z: lot.z, y: layout.height * PROPERTY_SCALE + 1.1, hw: (bounds.x1 - bounds.x0) / 2, hd: (bounds.z1 - bounds.z0) / 2 },
+    });
+  }
   world.scene.add(group);
   return { lot, layout, group, status, interaction, statusKey: null };
 }

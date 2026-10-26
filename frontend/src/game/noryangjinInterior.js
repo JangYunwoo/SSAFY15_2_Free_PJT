@@ -4,6 +4,9 @@ import { Interior } from './interior.js';
 import { MarketNavigation, MARKET_NAVIGATION as nav } from './marketNavigation.js';
 import { signTexture } from './textures.js';
 import { MARKET_CAMERAS, marketCameraPose } from './marketCamera.js';
+import { Avatar, npcLook } from './character.js';
+import { SEA_FISH } from './seaFishCatalog.js';
+import { makeSeaFishModel } from './seaFishModel.js';
 
 let modelPromise;
 function loadMarket() {
@@ -33,6 +36,7 @@ export class NoryangjinInterior extends Interior {
     this.cameraMode = 'wide'; // C 전체 보기 모양 ('wide' | 'adaptive') — 따라가기는 view.overview = false
     this.loadState = 'loading';
     this.disposed = false;
+    this.fishDisplays = [];
 
     // 실내 모델을 기다리는 동안에도 출구와 로딩 안내를 볼 수 있게 한다.
     this.waitingFloor = new THREE.Mesh(new THREE.PlaneGeometry(32, 30), new THREE.MeshStandardMaterial({ color: '#c9ad7c' }));
@@ -43,6 +47,16 @@ export class NoryangjinInterior extends Interior {
     this.ready = loadMarket().then((model) => {
       if (this.disposed) return false;
       this.scene.add(model.clone(true));
+      const stalls = [
+        [-10.5, 8.0], [-4.8, 8.0], [4.8, 8.0], [10.5, 8.0], [-10.5, 2.0], [-4.8, 2.0],
+      ];
+      SEA_FISH.forEach((fish, i) => {
+        const display = makeSeaFishModel(fish.code);
+        display.position.set(stalls[i][0], 1.45, stalls[i][1]);
+        display.scale.setScalar(fish.code === 'MINNOW' || fish.code === 'ANCHOVY' ? 0.65 : 0.85);
+        this.scene.add(display);
+        this.fishDisplays.push(display);
+      });
       this.view?.resetWalls(); // 모델의 벽까지 다시 모음
       this.waitingFloor.visible = false;
       this.statusSign.visible = false;
@@ -62,13 +76,21 @@ export class NoryangjinInterior extends Interior {
     this.spots.push(...nav.interaction_points.map(({ id, name, position: [x, y, z], radius }) => ({
       kind: 'dialog', x, y, z, r: Math.max(radius, 1), label: `${name} 안내 듣기`, name, tag: '#427db2',
       lines: [`${name}에 오신 걸 환영해요!\n수조 속 활어와 진열대의 해산물을 구경해 보세요.`,
-        id % 2 ? '오른쪽 계단으로 올라가면 2층에서\n시장 전체를 내려다볼 수 있어요.' : '낚시를 해 보고 싶다면 입구의 낚시 안내소에 들러 보세요.\n한강 낚시 부두까지 가는 길을 알려 드려요.'],
+        id % 2 ? '오른쪽 계단으로 올라가면 2층에서\n시장 전체를 내려다볼 수 있어요.' : '낚시를 해 보고 싶다면 입구의 낚시 안내소에 들러 보세요.\n섬 바닷가 어디서든 낚시할 수 있어요.'],
     })));
-    this.addSign('한강 낚시 안내  ·  E', -3.2, 1.6, 12.1, 3.5);
-    this.spots.push({ kind: 'fishing-guide', name: '한강 낚시 안내소', x: -3.2, y: 0, z: 12.5, r: 1.4, label: '한강 낚시 안내 받기',
-      lines: ['시장 밖 북쪽 한강 부두에서 낚시를 즐길 수 있어요.\n노란 별 앞에서 E를 누르면 시작해요!', '시장 밖으로 나가 낚시 부두까지 길 안내를 받을까요?'] });
+    this.addSign('바다 낚시 안내  ·  E', -3.2, 1.6, 12.1, 3.5);
+    this.spots.push({ kind: 'fishing-guide', name: '바다 낚시 안내소', x: -3.2, y: 0, z: 12.5, r: 1.4, label: '바다 낚시 안내 받기',
+      lines: ['섬 바닷가에 다가가 E를 누르면 그 자리에서 낚시할 수 있어요.\n물고기가 초록 막대 안에 있을 때 진행도가 차요!',
+        '잡은 생선은 한 마리씩 가방에 보관돼요.\n시장 안 매입상에게 팔면 길이에 따라 벨을 받을 수 있어요.'] });
     this.spots.push({ kind: 'dialog', name: '2층 전망 통로', x: 4, y: nav.balcony.height, z: -12.5, r: 1.5,
       label: '2층 시장 안내 읽기', lines: ['여기는 2층 전망 통로예요.\n아래로 펼쳐진 활어 판매장을 구경해 보세요.', '1층으로 내려갈 때도 오른쪽 계단을 이용해 주세요.\n출구는 1층 입구에 있어요.'] });
+    // 기존 뒤쪽 서비스 카운터 앞: 수조나 통로를 막지 않고 판매 창을 연다.
+    this.buyer = new Avatar(npcLook({ type: 'bear', fur: '#9b7656', shirt: '#3f8cb5', pants: '#284a67', accent: '#e5c9a7' }), { height: 1.7 });
+    this.buyer.root.position.set(-8, 0, -14.15);
+    this.scene.add(this.buyer.root);
+    this.addSign('오늘의 조과  ·  생선 매입', -8, 2.65, -12.88, 3.7);
+    this.spots.push({ kind: 'fish-buyer', x: -8, y: 0, z: -11.65, r: 1.8,
+      label: '수산시장 매입상에게 생선 팔기', name: '수산시장 매입상' });
   }
 
   addSign(text, x, y, z, width) {
@@ -110,8 +132,22 @@ export class NoryangjinInterior extends Interior {
     if (this.loadState === 'ready') this.navigation.move(this.player.position, dx, dz);
   }
 
+  update(dt, t, keys, busy, mirror, stick) {
+    const nearest = super.update(dt, t, keys, busy, mirror, stick);
+    this.buyer?.animate(dt, t, { fidget: true, yaw: 0 });
+    this.fishDisplays.forEach((fish, index) => {
+      fish.rotation.y = Math.sin(t * 1.4 + index) * 0.22;
+      fish.position.y = 1.45 + Math.sin(t * 1.8 + index) * 0.07;
+    });
+    return nearest;
+  }
+
   dispose() {
     this.disposed = true;
+    this.buyer?.dispose();
+    for (const fish of this.fishDisplays) fish.traverse((o) => {
+      if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); }
+    });
     // 캐시된 GLB 재질은 유지하고 이 입장에 생성한 바닥·안내판 자원만 정리한다.
     for (const mesh of [this.waitingFloor, this.statusSign, ...this.scene.children.filter((o) => o.isMesh && o !== this.waitingFloor && o !== this.statusSign)]) {
       mesh.geometry?.dispose();

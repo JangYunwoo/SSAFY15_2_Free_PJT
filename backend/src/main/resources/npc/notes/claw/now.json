@@ -52,7 +52,10 @@
   ]},
   {"id": "claw.weather.1", "topic": "weather", "replies": [
     {"text": "날 좋으면 손님이 골목으로 다 빠져. 반대로 비 오면 우리 가게가 꽉 차지.", "emotion": "neutral"},
-    {"text": "해가 좋다. 이런 날 골목 걸으면 새 이론이 잘 떠올라.", "emotion": "happy"}
+    {"text": "해가 좋다. 이런 날 골목 걸으면 새 이론이 잘 떠올라.", "emotion": "happy"},
+    {"text": "습한 날은 인형 털이 눅눅해서 집게가 미끄러져. 이론상 그래.", "emotion": "neutral"},
+    {"text": "추운 날은 손이 굳어서 다들 집게 조작이 서툴러. 내 공책에 다 적혀 있어.", "emotion": "neutral"},
+    {"text": "바람 불면 털이 날려. 근데 반대로 생각하면 시원해서 좋다냥.", "emotion": "happy"}
   ]},
   {"id": "claw.rain.1", "topic": "rain", "replies": [
     {"text": "비? 털 젖는 건 질색이야, 오늘은 가게 안에만 있을래.", "emotion": "angry"},

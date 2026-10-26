@@ -6,7 +6,6 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
-import com.ssafy.seoulisland.vehicle.VehicleCapacityPolicy;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
@@ -26,9 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
  * ({@code owned_assets})의 소유권을 한 번 판다. 결제·판매자 정산·수수료·소유권 이전·판매 완료 표시·
  * 이전 소유자의 활성 차량 해제가 한 DB 트랜잭션이다. 어느 단계가 실패해도 전부 롤백된다.
  *
- * <p><b>잠금 순서: 참여 player UUID 오름차순 → (판매자 차고에 세워 둔 차면) 그 부동산 → 차량(owned_assets) → 판매 글.</b>
- * 부동산은 미리 읽어 두고 잠근 뒤 관계를 다시 확인한다. 이전하면서 주차를 풀고 차량 버전을 올린다.
- * 구매자 차량 보유 한도({@link VehicleCapacityPolicy})는 player 잠금 안에서 검사한다. 등록·가격 변경·취소도
+ * <p><b>잠금 순서: 참여 player UUID 오름차순 → 차량(owned_assets) → 판매 글.</b>
+ * (차 보유 대수 제한 · 주차는 없다 — 차고 칸 제도 폐지.) 등록·가격 변경·취소도
  * 판매자 player → 차량 → 판매 글 순서라 구매와 교착하지 않는다. 판매자 player 행을 모든 쓰기가 잡으므로
  * 같은 판매 글의 동시 구매는 줄을 서고, 뒤의 요청은 SOLD 를 보고 거절된다.
  */
@@ -42,7 +40,6 @@ public class VehicleMarketService {
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
     private final CustomizationTransfer customizations;
-    private final VehicleCapacityPolicy capacity;
     private final int feeBps;
 
     private static final String LISTING_SELECT="""
@@ -69,10 +66,10 @@ public class VehicleMarketService {
         """;
 
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
-                                CustomizationTransfer customizations,VehicleCapacityPolicy capacity,com.ssafy.seoulisland.mail.MailService mail,
+                                CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
                                 com.ssafy.seoulisland.admin.AdminGuard admins,@Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.capacity=capacity; this.mail=mail; this.admins=admins; this.feeBps=feeBps;
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.admins=admins; this.feeBps=feeBps;
     }
     private final com.ssafy.seoulisland.mail.MailService mail;
     private final com.ssafy.seoulisland.admin.AdminGuard admins;
@@ -235,19 +232,12 @@ public class VehicleMarketService {
         rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
         try {
             return operations.execute(actor,"MARKET_VEHICLE_BUY",key,id+":"+expected,201,op->{
-                UUID parkedAt=parkedProperty(asset);
-                if(parkedAt!=null) db.sql("SELECT id FROM owned_assets WHERE id=? FOR UPDATE").param(parkedAt).query(UUID.class).optional();
                 var vehicle=row("SELECT owner_player_id FROM owned_assets WHERE id=? FOR UPDATE",asset);
-                if(!Objects.equals(parkedAt,parkedProperty(asset)))
-                    throw new ApiProblem(409,"VEHICLE_NOT_AVAILABLE","지금은 이 차량을 살 수 없습니다. 다시 시도해 주세요.");
                 active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
                 if(actor.equals(seller)) throw new ApiProblem(409,"OWN_VEHICLE","자신의 차량은 구매할 수 없습니다.");
                 // 등록 뒤 소유·상태가 바뀌었으면(운영 정지 등) 판매 글을 믿지 않는다.
                 if(!seller.equals(vehicle.get("owner_player_id")) || blockReason(row(ELIGIBILITY_SELECT,asset),seller)!=null)
                     throw new ApiProblem(409,"VEHICLE_NOT_AVAILABLE","지금은 이 차량을 살 수 없습니다.");
-                var shortage=capacity.shortage(actor,1);
-                if(shortage!=null) throw new ApiProblem(409,"VEHICLE_CAPACITY_EXCEEDED","차를 둘 자리가 없어요. 차고가 있는 부동산을 사면 늘어나요.",
-                    Map.of("usedSlots",shortage.used(),"providedSlots",shortage.provided()));
                 var l=row("SELECT price FROM vehicle_listings WHERE id=?",id);
                 long price=((Number)l.get("price")).longValue(); long fee=price*feeBps/10000; long earnings=price-fee;
                 long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(actor).query(Long.class).single();
@@ -270,8 +260,6 @@ public class VehicleMarketService {
                 update("UPDATE owned_assets SET owner_player_id=?,row_version=row_version+1,updated_at=now() WHERE id=?",actor,asset);
                 update("INSERT INTO asset_transfers(id,asset_id,from_player_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,?,'PURCHASE',?)",
                     UUID.randomUUID(),asset,seller,actor,op);
-                // 판매자 차고에서 뺀다. 차는 판매자 부동산에 남지 않는다.
-                if(parkedAt!=null) update("UPDATE vehicle_instances SET parked_property_asset_id=NULL,row_version=row_version+1 WHERE owned_asset_id=?",asset);
                 // 이전 소유자가 이 차를 타고 있었다면 내린다. 새 소유자는 차고에서 골라 탄다.
                 update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
                 // 판매자의 꾸미기(preset·cache·decal 참조)는 같은 트랜잭션에서 지우고 구매자 기본 preset 을 장착한다.
@@ -284,10 +272,6 @@ public class VehicleMarketService {
                 return result;
             });
         } catch(ApiProblem e) { rejected("buy",actor,id,e); throw e; }
-    }
-    private UUID parkedProperty(UUID asset) {
-        return db.sql("SELECT parked_property_asset_id FROM vehicle_instances WHERE owned_asset_id=?").param(asset)
-            .query((rs,i)->Optional.ofNullable(rs.getObject(1,UUID.class))).optional().flatMap(o->o).orElse(null);
     }
     private void moveCoins(UUID player,long delta,long balance,String reason,String leg,UUID trade,UUID op) {
         update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);

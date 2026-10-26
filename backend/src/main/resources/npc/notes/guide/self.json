@@ -1,7 +1,10 @@
 [
   {"id": "guide.name.1", "reveals": ["guide.name"], "topic": "name", "replies": [
     {"text": "별이예요! 명동 관광안내소 안내원이라 다들 '안내원 별이'라고 불러요.", "emotion": "happy"},
-    {"text": "섬 길이라면 다 아는 별이예요. 반가워요!", "emotion": "happy"}
+    {"text": "섬 길이라면 다 아는 별이예요. 반가워요!", "emotion": "happy"},
+    {"text": "별이예요! 바닷가 마을에서 별 보며 컸다고 다들 그렇게 불렀어요.", "emotion": "happy"},
+    {"text": "광장 오빠는 저를 수첩 별이라고 불러요. 맨날 수첩 들고 다녀서요!", "emotion": "happy"},
+    {"text": "명동 안내소 별이예요. 열여덟 살부터 여기서 길을 알려 줬어요!", "emotion": "happy"}
   ]},
   {"id": "guide.age.1", "reveals": ["guide.age"], "topic": "age", "replies": [
     {"text": "스물네 살이에요! 안내소 일은 열여덟에 시작해서 벌써 여섯 해째예요.", "emotion": "happy"},
