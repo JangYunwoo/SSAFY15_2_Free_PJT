@@ -191,14 +191,13 @@ class IslandRideTest {
 
         cb.send(ask(driver.you));
         driver.send(Map.of("t", "ride.answer", "req", driver.await("ride.req").path("req").stringValue(), "ok", true));
-        JsonNode both = cb.await("ride");
-        assertThat(both.path("riders")).hasSize(2);
+        awaitRiders(cb, 2); // cc 가 탈 때 받은 알림(1명)은 건너뜀
 
         // 한 명이 내리면 그 사람만, 운전자가 차를 넣으면 남은 사람 전부 내린다
         cc.send(Map.of("t", "ride.leave"));
-        assertThat(cb.await("ride").path("riders")).hasSize(1);
+        awaitRiders(cb, 1);
         driver.send(move(10, 10, null));
-        assertThat(cb.await("ride").path("riders").isEmpty()).isTrue();
+        awaitRiders(cb, 0);
     }
 
     @Test
@@ -233,6 +232,19 @@ class IslandRideTest {
         assertThat(on.path("riders").get(0).stringValue()).isEqualTo(rider.you);
         driver.await("ride"); // 운전자도 같은 알림을 받음 (뒤 테스트가 끝 알림을 기다릴 때 헷갈리지 않게 비움)
         return new Ride(d, b, driver, rider, driver.you, rider.you);
+    }
+
+    /** riders 가 n 명인 ride 알림이 올 때까지 (앞선 알림은 건너뜀) */
+    private void awaitRiders(Client c, int n) throws Exception {
+        long until = System.currentTimeMillis() + 5_000;
+        int last = -1;
+        while (System.currentTimeMillis() < until) {
+            last = c.await("ride").path("riders").size();
+            if (last == n) {
+                return;
+            }
+        }
+        assertThat(last).isEqualTo(n);
     }
 
     private void befriend(Member a, Member b) {
