@@ -3113,6 +3113,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survivalcoop');
       transition(() => setMode('mini'));
     },
+    openBattleRoyale() {
+      if (mode !== 'world') return;
+      if (!save.authenticated) { toast('로그인한 뒤 배틀로얄에 참가해 주세요'); return; }
+      if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
+      closeDialog(); stopNavigation(); keys.clear(); coop.release();
+      ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
+      miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('battleroyale');
+      transition(() => setMode('mini'));
+    },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
     openPhone(app = null) {
       if (mode !== 'world' && mode !== 'interior') return;

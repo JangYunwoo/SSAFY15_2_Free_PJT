@@ -1,0 +1,39 @@
+.battle-workshop { width:min(900px,90vw); max-height:80dvh; overflow:auto; }
+.battle-workshop>.btn { margin:8px; min-height:48px; }
+.battle-class-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin:20px 0; }
+.battle-class-card { padding:16px; border:1px solid #c6bba8; border-radius:12px; text-align:left; }
+.battle-class-card p { font-size:16px; }
+.battle-error { color:#8c2437; }
+.battle-solo { --training:#3c6c58; --bot:#5b7d93; margin:20px 0; padding:20px; border:2px solid var(--training); border-radius:12px; background:#fff9e7; text-align:left; }
+.battle-solo h3 { margin:12px 0 8px; font-size:26px; color:#243b36; }
+.battle-solo p { font-family:'Gowun Dodum',sans-serif; font-size:16px; line-height:1.5; }
+.battle-mode-stamp { display:inline-block; padding:4px 8px; border:1px solid #3c6c58; border-radius:4px; color:#3c6c58; font-size:16px; }
+.battle-lineup { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:8px; margin:16px 0; font-variant-numeric:tabular-nums; }
+.battle-lineup span { padding:10px 2px; text-align:center; border:1px dashed var(--bot); border-radius:6px; font-size:14px; color:var(--bot); }
+.battle-lineup .is-human { border:2px solid var(--training); color:var(--training); }
+.battle-solo>.btn { min-height:48px; background:var(--training); color:#fff; border-radius:10px; }
+.battle-solo>.btn:hover { background:#294b3d; }
+.battle-solo>.btn:disabled { opacity:.6; cursor:wait; }
+@media(max-width:600px) { .battle-lineup { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+.battle-hud { position:absolute; inset:5%; color:#fff; font-size:16px; pointer-events:none; text-shadow:0 1px 3px #142820; }
+.battle-top,.battle-health,.battle-inventory,.battle-pickup,.battle-connection { position:absolute; padding:12px 16px; border-radius:10px; background:#152b30e8; }
+.battle-top { left:0; top:44px; font-size:20px; max-width:calc(100% - 230px); line-height:1.4; box-sizing:border-box; }
+.battle-health { left:0; bottom:42px; font-size:24px; }
+.battle-inventory { right:0; bottom:42px; font-size:20px; max-width:65%; }
+.battle-pickup { left:50%; top:60%; transform:translateX(-50%); }
+.battle-pickup:empty,.battle-connection:empty { display:none; }
+.battle-connection { left:50%; top:100px; transform:translateX(-50%); background:#7b382ce8; }
+.battle-minimap { position:absolute; right:0; top:44px; width:180px; height:180px; border:2px solid #f3e3bd; border-radius:12px; }
+.battle-map-large .battle-minimap { width:min(440px,60vw); height:auto; }
+.battle-tools { position:absolute; left:0; bottom:105px; display:flex; gap:8px; pointer-events:auto; }
+.battle-tools .btn { min-height:48px; font-size:16px; }
+.battle-upgrade { position:absolute; left:5%; top:24%; width:280px; max-height:55vh; overflow:auto; padding:18px; pointer-events:auto; z-index:10; }
+.battle-upgrade .btn { display:block; width:100%; text-align:left; white-space:normal; min-height:48px; margin:8px 0; }
+.battle-result { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(540px,85vw); pointer-events:auto; z-index:12; }
+.battle-result .btn { margin:6px; min-height:48px; }
+.battle-hurt { box-shadow:0 0 70px 12px #ae4c4c88; }
+.battle-hud .survival-crosshair::after { background:#fff; }
+.battle-peer-label { position:absolute; transform:translate(-50%,-100%); padding:4px 8px; border-radius:6px; color:#fff; background:#152b30df; font-size:13px; pointer-events:none; white-space:nowrap; max-width:180px; overflow:hidden; text-overflow:ellipsis; }
+.battle-hud button:focus-visible,.battle-workshop button:focus-visible,.battle-upgrade button:focus-visible { outline:3px solid #d17b3f; outline-offset:3px; }
+@media(max-width:800px) { .battle-class-grid { grid-template-columns:1fr; } .battle-top { max-width:60%; font-size:16px; } .battle-minimap { width:110px; height:110px; } .battle-inventory { bottom:4px; max-width:100%; font-size:16px; } .battle-health { font-size:20px; } .battle-tools { bottom:110px; } }
+@media(prefers-reduced-motion:reduce) { .battle-hud * { transition:none!important; animation:none!important; } }

@@ -1,0 +1,117 @@
+package com.ssafy.seoulisland.survival;
+
+import static org.assertj.core.api.Assertions.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+class BattleMatchTest {
+    BattleMatch room(){
+        BattleMatch r=new BattleMatch(1_000,new Random(7));
+        for(int i=0;i<4;i++){UUID id=UUID.randomUUID();r.join(id,"주민"+i,new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"socket"+i,1_000);}
+        r.start(1_000);r.tick(4_050);return r;
+    }
+    BattleMatch.Fighter first(BattleMatch r){return r.players.values().iterator().next();}
+    void advance(BattleMatch r,int ms){for(int i=0;i<ms;i+=50)r.tick(r.lastStep+50);}
+    void pick(BattleMatch r,BattleMatch.Fighter p,BattleMatch.Item item){p.x=item.x;p.z=item.z;r.action(p.id,"pickup",item.id,"","",r.lastStep);}
+    @Test void emptyStartHasNoWeaponAmmoHealingOrChipAndIndependentFirstLoot(){
+        var r=room();assertThat(r.phase).isEqualTo("playing");assertThat(r.scale).isEqualTo(.75);
+        for(var p:r.players.values()){
+            assertThat(p.gun()).isNull();assertThat(p.ammo.values()).allMatch(v->v==0);assertThat(p.heals).isZero();assertThat(p.chips).isZero();
+            assertThat(r.loot).anyMatch(i->i.type.equals("gun")&&Math.hypot(i.x-p.x,i.z-p.z)<=12);
+        }
+        assertThat(r.players.values().stream().map(p->List.of(p.x,p.z)).distinct().count()).isEqualTo(4);
+        var p=first(r);r.input(p.id,1,0,0,p.yaw,0,true,r.lastStep);advance(r,50);assertThat(r.bullets).isEmpty();
+    }
+    @Test void categoryDamageAndRangeAreIndependentOfCosmeticArt(){
+        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.x=70;p.z=70;p.yaw=0;
+        r.shoot(p);var shot=r.bullets.getFirst();
+        assertThat(shot.damage).isEqualTo(20);assertThat(shot.x).isEqualTo(70);assertThat(shot.y).isEqualTo(1.25);assertThat(shot.range).isEqualTo(60);
+        assertThat(p.gun().magazine).isEqualTo(7);
+        assertThat(new BattleMatch.Gun("shotgun").damage()).isEqualTo(7);
+    }
+    @Test void dropPickupPreservesGunStateWithoutManufacturingAmmo(){
+        var r=room();var p=first(r);var item=r.loot.stream().filter(i->i.type.equals("gun")&&i.category.equals("pistol")).findFirst().orElseThrow();
+        pick(r,p,item);var gun=p.gun();gun.magazine=3;gun.mods.put("power",1);int before=p.ammo.get("pistol");
+        r.action(p.id,"drop",-1,"","",r.lastStep);var dropped=r.loot.stream().filter(i->i.gun==gun).findFirst().orElseThrow();
+        pick(r,p,dropped);assertThat(p.gun()).isSameAs(gun);assertThat(gun.magazine).isEqualTo(3);assertThat(gun.mods).containsEntry("power",1);assertThat(p.ammo.get("pistol")).isEqualTo(before);
+    }
+    @Test void twoConcurrentPickupsHaveExactlyOneOwner() throws Exception {
+        var r=room();var ps=new ArrayList<>(r.players.values());var item=r.loot.stream().filter(i->i.type.equals("gun")).findFirst().orElseThrow();
+        for(var p:ps.subList(0,2)){p.x=item.x;p.z=item.z;}
+        try(var pool=Executors.newFixedThreadPool(2)){
+            CountDownLatch start=new CountDownLatch(1);
+            var tasks=ps.subList(0,2).stream().map(p->pool.submit(()->{start.await();try{r.action(p.id,"pickup",item.id,"","",r.lastStep);return true;}catch(IllegalArgumentException e){return false;}})).toList();
+            start.countDown();int success=0;for(var f:tasks)if(f.get(3,TimeUnit.SECONDS))success++;
+            assertThat(success).isEqualTo(1);assertThat(ps.stream().filter(p->p.gun()==item.gun).count()).isEqualTo(1);
+        }
+    }
+    @Test void reloadConsumesOnlyNeededReserveAndHealingCancelsOnMovement(){
+        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.gun().magazine=2;p.ammo.put("pistol",4);
+        r.action(p.id,"reload",-1,"","",r.lastStep);advance(r,1_450);assertThat(p.gun().magazine).isEqualTo(6);assertThat(p.ammo.get("pistol")).isZero();
+        p.hp=50;p.heals=1;r.action(p.id,"heal",-1,"","",r.lastStep);r.input(p.id,1,1,0,0,0,false,r.lastStep);advance(r,3_100);
+        assertThat(p.hp).isEqualTo(50);assertThat(p.heals).isEqualTo(1);
+    }
+    @Test void switchingInvalidatesUpgradeTokenAndAutomaticApplyConsumesOneChip(){
+        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.guns[1]=new BattleMatch.Gun("rifle");p.chips=2;
+        r.action(p.id,"upgradeOpen",-1,"","",r.lastStep);String old=p.upgradeToken;
+        r.action(p.id,"slot",1,"","",r.lastStep);
+        assertThatThrownBy(()->r.action(p.id,"upgrade",-1,old,"power",r.lastStep)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(p.chips).isEqualTo(2);assertThat(p.guns[0].mods).isEmpty();
+        r.action(p.id,"upgradeOpen",-1,"","",r.lastStep);advance(r,8_050);
+        assertThat(p.chips).isEqualTo(1);assertThat(p.guns[1].mods).containsEntry("power",1);assertThat(p.upgradeToken).isNull();
+    }
+    @Test void twoModSlotsAndLevelCapDoNotOfferIllegalThirdMod(){
+        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.gun().mods.put("power",2);p.gun().mods.put("stable",1);p.chips=1;
+        r.openUpgrade(p,r.lastStep);assertThat(p.choices).containsExactly("stable");
+        r.choose(p,p.upgradeToken,"stable",r.lastStep);assertThat(p.gun().mods).containsEntry("stable",2);
+        p.chips=1;assertThatThrownBy(()->r.openUpgrade(p,r.lastStep)).isInstanceOf(IllegalArgumentException.class);assertThat(p.chips).isEqualTo(1);
+    }
+    @Test void sequenceRejectsReplayAndLateInputExpires(){
+        var r=room();var p=first(r);double x=p.x;r.input(p.id,4,1,0,0,0,false,r.lastStep);r.input(p.id,3,-1,0,0,0,false,r.lastStep);
+        advance(r,50);assertThat(p.x).isGreaterThan(x);assertThat(p.processedSeq).isEqualTo(4);
+        advance(r,400);double stopped=p.x;advance(r,500);assertThat(p.x).isEqualTo(stopped);
+        r.input(p.id,5,Double.NaN,0,0,0,true,r.lastStep);assertThat(p.lastSeq).isEqualTo(4);
+    }
+    @Test void coverBlocksProjectileAndHiddenEnemyStateIsNotBroadcast(){
+        var r=room();var ps=new ArrayList<>(r.players.values());var a=ps.get(0);var b=ps.get(1);a.x=-5;a.z=18;b.x=5;b.z=18;
+        var json=new JsonMapper().valueToTree(r.view(a.id,r.lastStep,false));
+        for(var p:json.path("players"))if(p.path("id").asText().equals(b.id.toString())){assertThat(p.path("visible").asBoolean()).isFalse();assertThat(p.has("x")).isFalse();assertThat(p.has("hp")).isFalse();}
+        assertThat(BattleRules.coverHit(new double[]{-5,1.25,18},new double[]{5,1.25,18})).isFinite();
+    }
+    @Test void simultaneousLastDeathsShareFirstPlaceAndNoArbitraryWinner(){
+        var r=room();var ps=new ArrayList<>(r.players.values());for(int i=0;i<2;i++){ps.get(i).alive=false;ps.get(i).placement=3;}
+        r.hurt(ps.get(2),100,null);r.hurt(ps.get(3),100,null);r.resolveDeaths(r.lastStep);
+        assertThat(r.phase).isEqualTo("finished");assertThat(ps.get(2).placement).isEqualTo(1);assertThat(ps.get(3).placement).isEqualTo(1);
+    }
+    @Test void disconnectLeavesVulnerableBodyAndExpiresWithoutReset(){
+        var r=room();var p=first(r);p.hp=37;r.detach(p.id,p.socket,r.lastStep);
+        assertThat(p.alive).isTrue();r.attach(p.id,"new",r.lastStep+100);assertThat(p.hp).isEqualTo(37);
+        r.detach(p.id,"new",r.lastStep);advance(r,30_050);assertThat(p.alive).isFalse();assertThat(p.left).isTrue();
+        assertThatThrownBy(()->r.attach(p.id,"late",r.lastStep)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void fivePlayersUseFiveSeparateSpawnsAndFullDuration(){
+        var r=new BattleMatch(1_000,new Random(1));for(int i=0;i<5;i++){UUID id=UUID.randomUUID();r.join(id,"p",new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"s"+i,1_000);}
+        r.start(1_000);assertThat(r.scale).isEqualTo(1);assertThat(r.players.values().stream().map(p->List.of(p.x,p.z)).distinct().count()).isEqualTo(5);
+    }
+    @Test void plannedCirclesStayInsidePreviousCircleAndEndOnWalkableGround(){
+        var r=room();double x=0,z=0;int i=0;
+        for(var row:BattleRules.DATA.path("zone")){
+            double[] next=r.zoneCenters.get(i++);
+            assertThat(Math.hypot(next[0]-x,next[1]-z)+row.path("to").asDouble()*r.scale).isLessThanOrEqualTo(row.path("from").asDouble()*r.scale+1e-8);
+            assertThat(BattleRules.walkable(next[0],next[1])).isTrue();x=next[0];z=next[1];
+        }
+        r.elapsed=80*r.scale;double[] center=r.zoneCenter();double radius=BattleRules.zone(r.elapsed,r.scale)[0];
+        var p=first(r);p.x=center[0];p.z=center[1];p.hp=100;r.step(.05,r.lastStep+50);assertThat(p.hp).isEqualTo(100);
+        p.x=center[0]+radius+5;p.z=center[1];r.step(.05,r.lastStep+100);assertThat(p.hp).isLessThan(100);
+        var json=new JsonMapper().valueToTree(r.view(p.id,r.lastStep,false));assertThat(json.path("nextZone").isObject()).isTrue();
+    }
+    @Test void rifleSustainedFireWidensSpreadAndRestRestoresItWithoutAffectingOtherCategories(){
+        var rifle=new BattleMatch.Gun("rifle");double first=rifle.shotSpread(1);
+        for(int i=1;i<8;i++)rifle.shotSpread(1+i*.18);
+        assertThat(rifle.shotSpread(2.44)).isEqualTo(first*1.8);
+        assertThat(rifle.shotSpread(3)).isEqualTo(first);
+        var pistol=new BattleMatch.Gun("pistol");assertThat(pistol.shotSpread(1)).isEqualTo(pistol.shotSpread(1.1));
+    }
+}

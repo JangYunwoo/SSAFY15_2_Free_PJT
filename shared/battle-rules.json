@@ -1,0 +1,318 @@
+{
+  "version": "battle-demo-v1",
+  "duration": 480,
+  "queueWait": 45,
+  "minPlayers": 4,
+  "maxPlayers": 8,
+  "map": {
+    "size": 220,
+    "spawnRadius": 80,
+    "covers": [
+      {
+        "id": "cover--36--36",
+        "x": -36,
+        "z": -36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--36--18",
+        "x": -36,
+        "z": -18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--36-0",
+        "x": -36,
+        "z": 0,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--36-18",
+        "x": -36,
+        "z": 18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--36-36",
+        "x": -36,
+        "z": 36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--18--36",
+        "x": -18,
+        "z": -36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--18--18",
+        "x": -18,
+        "z": -18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--18-0",
+        "x": -18,
+        "z": 0,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--18-18",
+        "x": -18,
+        "z": 18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover--18-36",
+        "x": -18,
+        "z": 36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-0--36",
+        "x": 0,
+        "z": -36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-0--18",
+        "x": 0,
+        "z": -18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-0-18",
+        "x": 0,
+        "z": 18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-0-36",
+        "x": 0,
+        "z": 36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-18--36",
+        "x": 18,
+        "z": -36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-18--18",
+        "x": 18,
+        "z": -18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-18-0",
+        "x": 18,
+        "z": 0,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-18-18",
+        "x": 18,
+        "z": 18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-18-36",
+        "x": 18,
+        "z": 36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-36--36",
+        "x": 36,
+        "z": -36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-36--18",
+        "x": 36,
+        "z": -18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-36-0",
+        "x": 36,
+        "z": 0,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-36-18",
+        "x": 36,
+        "z": 18,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      },
+      {
+        "id": "cover-36-36",
+        "x": 36,
+        "z": 36,
+        "width": 5,
+        "depth": 3,
+        "height": 2.2
+      }
+    ]
+  },
+  "categories": {
+    "pistol": {
+      "name": "권총",
+      "damage": 20,
+      "interval": 0.38,
+      "magazine": 8,
+      "reload": 1.4,
+      "range": 60,
+      "effectiveRange": 35,
+      "speed": 110,
+      "pellets": 1,
+      "spread": 0.008,
+      "maxAmmo": 80,
+      "zoom": 52
+    },
+    "rifle": {
+      "name": "라이플",
+      "damage": 10,
+      "interval": 0.18,
+      "magazine": 24,
+      "reload": 2.1,
+      "range": 85,
+      "effectiveRange": 60,
+      "speed": 140,
+      "pellets": 1,
+      "spread": 0.018,
+      "burstSpreadGrowth": 0.16,
+      "burstSpreadMax": 1.8,
+      "burstReset": 0.45,
+      "recoilPitch": 0.012,
+      "maxAmmo": 120,
+      "zoom": 44
+    },
+    "shotgun": {
+      "name": "샷건",
+      "damage": 7,
+      "interval": 0.85,
+      "magazine": 4,
+      "reload": 2.4,
+      "range": 25,
+      "effectiveRange": 12,
+      "speed": 100,
+      "pellets": 6,
+      "spread": 0.085,
+      "maxAmmo": 24,
+      "zoom": 60
+    }
+  },
+  "zone": [
+    {
+      "start": 0,
+      "end": 60,
+      "from": 110,
+      "to": 110,
+      "damage": 2
+    },
+    {
+      "start": 60,
+      "end": 105,
+      "from": 110,
+      "to": 75,
+      "damage": 2
+    },
+    {
+      "start": 105,
+      "end": 180,
+      "from": 75,
+      "to": 75,
+      "damage": 4
+    },
+    {
+      "start": 180,
+      "end": 225,
+      "from": 75,
+      "to": 45,
+      "damage": 4
+    },
+    {
+      "start": 225,
+      "end": 300,
+      "from": 45,
+      "to": 45,
+      "damage": 7
+    },
+    {
+      "start": 300,
+      "end": 345,
+      "from": 45,
+      "to": 22,
+      "damage": 7
+    },
+    {
+      "start": 345,
+      "end": 420,
+      "from": 22,
+      "to": 22,
+      "damage": 12
+    },
+    {
+      "start": 420,
+      "end": 450,
+      "from": 22,
+      "to": 8,
+      "damage": 12
+    },
+    {
+      "start": 450,
+      "end": 480,
+      "from": 8,
+      "to": 0,
+      "damage": 30
+    }
+  ]
+}

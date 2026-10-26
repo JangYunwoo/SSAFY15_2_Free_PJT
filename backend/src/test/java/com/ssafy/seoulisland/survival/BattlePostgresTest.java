@@ -1,0 +1,102 @@
+package com.ssafy.seoulisland.survival;
+
+import static org.assertj.core.api.Assertions.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Fresh PostgreSQL 16 with all Flyway migrations and production transaction proxies. */
+@org.junit.jupiter.api.Tag("postgres")
+@org.springframework.boot.test.context.SpringBootTest(webEnvironment=org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.test.context.ActiveProfiles({"test","local"})
+@org.springframework.test.context.ContextConfiguration(initializers=com.ssafy.seoulisland.support.PostgresInitializer.class)
+class BattlePostgresTest {
+    @org.springframework.boot.test.web.server.LocalServerPort int port;
+    @org.springframework.beans.factory.annotation.Autowired BattleStore store;
+    @org.springframework.beans.factory.annotation.Autowired JdbcTemplate sql;
+    @org.springframework.beans.factory.annotation.Autowired JsonMapper mapper;
+    UUID player(){UUID account=UUID.randomUUID(),id=UUID.randomUUID();
+        sql.update("INSERT INTO accounts(id) VALUES(?)",account);
+        sql.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES(?,?,?,0)",id,account,"battle-"+id.toString().substring(0,8));return id;}
+    JsonNode art(){
+        List<Integer> pixels=new ArrayList<>(Collections.nCopies(64*40*4,0));for(int i=0;i<24;i++)pixels.set(i*4+3,255);
+        return mapper.valueToTree(Map.of("pixels",pixels,"grip",Map.of("x",.2,"y",.5),"muzzle",Map.of("x",.8,"y",.5)));
+    }
+    BattleMatch match(){
+        BattleMatch r=new BattleMatch(0,new Random(1));for(int i=0;i<4;i++){UUID id=player();r.join(id,"p",mapper.readTree("{}"),null,0);r.attach(id,"s"+i,0);}r.start(0);return r;
+    }
+    @Test void artworkRevisionRejectsLostUpdatesAndBankIsCompactCosmeticOnly(){
+        UUID id=player();store.saveArt(id,"rifle",art(),0);store.saveArt(id,"rifle",art(),1);
+        assertThatThrownBy(()->store.saveArt(id,"rifle",art(),1)).isInstanceOf(IllegalArgumentException.class);
+        JsonNode bank=store.bank(id);assertThat(bank.path("rifle").path("revision").asInt()).isEqualTo(2);
+        assertThat(Base64.getDecoder().decode(bank.path("rifle").path("art").path("pixels64").asText())).hasSize(64*40*4);
+        assertThat(bank.path("rifle").path("art").has("damage")).isFalse();
+        assertThat(mapper.valueToTree(store.artworks(id)).path("rifle").path("art").path("pixels").size()).isEqualTo(64*40*4);
+    }
+    @Test void resultCommitIsAtomicAndRepeatedFinishDoesNotDuplicateRecords(){
+        BattleMatch r=match();store.started(r);for(var p:r.players.values())p.placement=1;r.phase="finished";
+        store.finished(r);store.finished(r);
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results WHERE match_id=?",Integer.class,r.id)).isEqualTo(4);
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("finished");
+        assertThatThrownBy(()->store.started(r)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void failedResultTransactionRollsBackEveryParticipant(){
+        BattleMatch r=match();store.started(r);var last=new ArrayList<>(r.players.values()).getLast();sql.update("DELETE FROM players WHERE id=?",last.id);
+        for(var p:r.players.values())p.placement=1;
+        assertThatThrownBy(()->store.finished(r)).isInstanceOf(Exception.class);
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results WHERE match_id=?",Integer.class,r.id)).isZero();
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("playing");
+    }
+    @Test void recoveryAbortsOnlyUnfinishedPreviousRunAndKeepsConfirmedResults(){
+        BattleMatch a=match(),b=match();store.started(a);store.started(b);for(var p:a.players.values())p.placement=1;store.finished(a);
+        BattleStore next=new BattleStore(JdbcClient.create(sql.getDataSource()),mapper);next.abortPreviousRun();
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,a.id)).isEqualTo("finished");
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,b.id)).isEqualTo("aborted");
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results WHERE match_id=?",Integer.class,a.id)).isEqualTo(4);
+    }
+
+    @Test void concurrentArtworkEditsHaveExactlyOneWinnerAndRemainAccountScoped() throws Exception {
+        UUID owner=player(),other=player();store.saveArt(owner,"rifle",art(),0);
+        var ready=new java.util.concurrent.CountDownLatch(2);var go=new java.util.concurrent.CountDownLatch(1);
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Boolean> edit=()->{ready.countDown();go.await();try{store.saveArt(owner,"rifle",art(),1);return true;}catch(IllegalArgumentException conflict){return false;}};
+            var a=pool.submit(edit);var b=pool.submit(edit);assertThat(ready.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();go.countDown();
+            assertThat(java.util.List.of(a.get(10,java.util.concurrent.TimeUnit.SECONDS),b.get(10,java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);
+        }
+        assertThat(mapper.valueToTree(store.artworks(owner)).path("rifle").path("revision").asInt()).isEqualTo(2);
+        assertThat(mapper.valueToTree(store.artworks(other)).isEmpty()).isTrue();
+    }
+
+    class Browser {
+        final java.net.CookieManager cookies=new java.net.CookieManager(null,java.net.CookiePolicy.ACCEPT_ALL);
+        final java.net.http.HttpClient http=java.net.http.HttpClient.newBuilder().cookieHandler(cookies).build();
+        String token;
+        JsonNode call(String method,String path,Object body,int expected) throws Exception {
+            var b=java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://localhost:"+port+"/api/v1"+path)).timeout(java.time.Duration.ofSeconds(15));
+            if(token!=null)b.header("X-CSRF-TOKEN",token);
+            if(body!=null)b.header("Content-Type","application/json");
+            var response=http.send(b.method(method,body==null?java.net.http.HttpRequest.BodyPublishers.noBody():java.net.http.HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).as("%s %s: %s",method,path,response.body()).isEqualTo(expected);
+            return response.body().isBlank()?mapper.createObjectNode():mapper.readTree(response.body());
+        }
+        void csrf() throws Exception {token=call("GET","/auth/csrf",null,200).path("token").asText();}
+        void login() throws Exception {
+            String name="b"+UUID.randomUUID().toString().replace("-","").substring(0,18);csrf();
+            var credentials=Map.of("loginId",name,"password","TestPassword123!","nickname",name.substring(0,8));
+            call("POST","/auth/signup",credentials,201);call("POST","/auth/login",credentials,200);csrf();
+        }
+    }
+    @Test void realSessionsRequireCsrfAndReturnValidationInsteadOf500WithoutLeakingOtherAccounts() throws Exception {
+        Browser anonymous=new Browser();anonymous.call("GET","/survival/battle/artworks",null,401);
+        Browser owner=new Browser(),other=new Browser();owner.login();other.login();
+        var payload=Map.of("art",art(),"revision",0);String token=owner.token;owner.token=null;
+        owner.call("PUT","/survival/battle/artworks/rifle",payload,403);owner.token=token;
+        assertThat(owner.call("PUT","/survival/battle/artworks/rifle",payload,200).path("items").path("rifle").path("revision").asInt()).isEqualTo(1);
+        assertThat(owner.call("PUT","/survival/battle/artworks/rifle",payload,400).path("code").asText()).isEqualTo("BATTLE_INVALID_REQUEST");
+        assertThat(other.call("GET","/survival/battle/artworks",null,200).path("items").isEmpty()).isTrue();
+        owner.call("PUT","/survival/battle/artworks/unknown",payload,400);
+    }
+}
