@@ -6,7 +6,7 @@
 //   1) 새 계정 → 차고 "기존 자동차 꾸미기" → 기본 차 받기 → (QA DB 에 벨을 넣고) 경차 사서 입히기
 //   2) 기본값(초보 모드 · 기본 바퀴 · 지금 차체) → 색 · 마감 · 스티커 · 스티커 옮기기 → 3D 정면/옆/뒤 · 확대
 //   3) 저장 안 하고 닫기 → 경고(취소하면 창 그대로) → 저장하고 장착
-//   4) 섬에서 부르기 · 타기 · 달리기 · 도로 레이스 출발 → 같은 겉모습
+//   4) 섬에서 부르기 · 타기 · 달리기 → 같은 겉모습
 //   5) 새로고침 · 재로그인 → 같은 디자인 · 같은 겉모습
 //   6) 두 번째 계정(섬 WebSocket)이 A 차 모습을 같은 색으로 받음
 //   7) 모바일 화면 · console 오류
@@ -261,7 +261,7 @@ async function run() {
   if (stockPick) out('스티커 위치 옮기기가 저장됨', x0 != null && x1 != null && Math.abs(x1 - x0) > 0.005, { x0, x1 });
   const shotSaved = await shot('03-saved-and-equipped');
 
-  // ---------- 4) 섬: 부르기 · 타기 · 달리기 · 도로 레이스 ----------
+  // ---------- 4) 섬: 부르기 · 타기 · 달리기 ----------
   const parked = await summonAndCheck('섬', want);
   await press('KeyE'); await sleep(500);
   let cs = await carState();
@@ -273,13 +273,6 @@ async function run() {
   const moved = Math.hypot(cs.x - p0.x, cs.z - p0.z);
   out('타기 · 달리기 · 돌기 (겉모습 그대로 · 수치 정상)', boarded && moved > 1 && cs.heading !== p0.h && Number.isFinite(cs.x) && cs.bodyColor === want.bodyColor, { moved: +moved.toFixed(2), seatY: cs.seatY, parkedSeatY: parked.seatY });
   const shotDrive = await shot('04-driving');
-  const race = await evaluate(`(() => { const ids = [...__game.roadRaces.courses.keys()]; const ok = __game.roadRaces.start(ids[0]); return { ok, course: ids[0] }; })()`);
-  await sleep(1500);
-  cs = await carState();
-  out('도로 레이스 출발: 같은 차 · 같은 겉모습', race.ok && cs.driving && cs.bodyColor === want.bodyColor && cs.finish === want.finish && cs.decals === want.decals, { ...race, bodyColor: cs.bodyColor });
-  const shotRace = await shot('05-road-race');
-  await evaluate(`__game.roadRaces.abort?.('smoke')`);
-  await sleep(300);
   await press('KeyE'); await sleep(500);
 
   // ---------- 5) 새로고침 · 재로그인 ----------
@@ -335,7 +328,7 @@ async function run() {
   const shotMobile = await shot('06-customize-mobile');
   out('모바일: 새 조작 단추 44px · 가로 넘침 없음', mob.small.length === 0 && !mob.overflowX, mob);
   await send('Emulation.clearDeviceMetricsOverride');
-  return [shotDefault, ...views, shotSaved, shotDrive, shotRace, shotMobile];
+  return [shotDefault, ...views, shotSaved, shotDrive, shotMobile];
 }
 
 try {

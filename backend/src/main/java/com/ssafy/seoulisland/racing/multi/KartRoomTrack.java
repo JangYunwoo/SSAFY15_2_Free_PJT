@@ -71,9 +71,7 @@ final class KartRoomTrack implements RoomCourse {
     @Override public int n() { return n; }
     @Override public int laps() { return laps; }
     @Override public int[] gates() { return gates; }
-    @Override public boolean loop() { return true; }
     @Override public double offTrack() { return wall + KartRoomMatch.WALL_MARGIN; }
-    @Override public double speedCap() { return KartRoomMatch.SPEED_CAP; }
     @Override public long durationMs() { return KartRoomMatch.DURATION_MS; }
 
     int wrap(int i) {

@@ -4,14 +4,13 @@
 //  - 한강 트램 다리(당산철교·잠실철교): 같은 선로 + 교각 (한강 다리와 같은 규칙)
 //  - 열차·정류장 모양은 tramLook.js (동숲 기차역 느낌: 크림 차체 + 연두 지붕 · 타일 승강장 + 민트 난간 + 역 시계)
 //  - 열차를 타면 실제로 경로를 따라 달려감
-//  - 레이스 중에는 땅 높이로 코스에 들어가기 전에 멈춤 (world.raceCourse · 고가로 넘어가는 곳은 상관없음)
 // ============================================================
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
 import { makeTramCar, makeStop, TRAM } from './tramLook.js';
 import { STATIONS } from './subwayStations.js';
 import { railSupports } from './railPlan.js';
-import { TRAM_STEP as STEP, STAIR_RUN, STOP_TOP, tramHeldByRace, stopWalkY, stopStepOk } from './tramPlan.js';
+import { TRAM_STEP as STEP, STAIR_RUN, STOP_TOP, stopWalkY, stopStepOk } from './tramPlan.js';
 import { bridgePierRows } from './bridgePiers.js';
 import { WORLD_SCALE } from './mapConst.js';
 
@@ -22,14 +21,6 @@ const TRAINS = 3;          // 선로 위 열차 수 (탈 수 있는 열차 하�
 const MIN_GAP = 0.75;      // 열차 사이 최소 간격 (선로를 TRAINS 등분한 길이의 비율) · 이보다 가까우면 뒤 열차가 기다림
 const TRAM_V = 11 * WORLD_SCALE;    // 달리는 속도
 const VIADUCT_CLIMB = 0.6; // 한 걸음에 오를 수 있는 높이 (계단·비탈은 조금씩 · 고가 밑에서 상판으로 뛰어오르지 않게)
-const COURSE_R = 2.5, LOOK = 8, AT_GRADE = 0.35; // 레이스 코스에서 이 안이면 코스 위 · 이만큼(칸) 앞을 보고 멈춤 · 이보다 낮으면 땅 높이
-
-// 레이스 코스 위 칸 (코스가 바뀔 때만 다시 셈)
-function courseCells(course) {
-  const cells = new Set();
-  for (const p of course.points) for (let dz = -COURSE_R; dz <= COURSE_R; dz += 1) for (let dx = -COURSE_R; dx <= COURSE_R; dx += 1) cells.add(`${Math.floor(p.x + dx)},${Math.floor(p.z + dz)}`);
-  return cells;
-}
 
 export class Railway {
   constructor(world, samples, stationIdx) {
@@ -44,7 +35,7 @@ export class Railway {
     // 그 밖의 열차: 선로를 TRAINS 등분한 간격으로 같은 방향 · 같은 속도로 늘 돎 (타는 열차가 승강장으로 옮겨 가도 그대로)
     this.others = Array.from({ length: TRAINS - 1 }, (_, n) => ({ head: ((n + 1) * this.len) / TRAINS, cars: [0, 1, 2].map((i) => { const c = makeTramCar(i === 0, this.win); world.scene.add(c); return c; }) }));
     this.ride = null;
-    this.held = false;            // 레이스 때문에 멈춤
+    this.held = false;            // 앞 열차와 너무 가까워 멈춤
   }
   wrap(d) { return ((d % this.len) + this.len) % this.len; }
   // 거리 d 의 선로 위 자리
@@ -76,23 +67,16 @@ export class Railway {
   }
   setNight(on) { this.win.color.set(on ? TRAM.glassNight : TRAM.glassDay); }
 
-  // 레이스 중: 지금 코스 밖인데 LOOK 칸 앞이 땅 높이로 코스 위면 멈춤 (코스 위에 있으면 빠져나가게 그대로 감 · 고가로 넘는 곳은 상관없음 · tramPlan.tramHeldByRace)
-  blockedByRace(step) {
-    const course = this.world.raceCourse?.();
-    if (!course) { this.cells = null; this.cellsOf = null; return false; }
-    if (this.cellsOf !== course) { this.cells = courseCells(course); this.cellsOf = course; }
-    return tramHeldByRace((d) => this.at(d), this.head, this.dir, 2 * CAR_GAP, (x, z, h) => h < AT_GRADE && this.cells.has(`${Math.floor(x)},${Math.floor(z)}`), step, LOOK);
-  }
   // 평소: 경로를 천천히 빙글빙글
   update(dt) {
     const step = dt * 5;
     // 열차 간격: 달리는 쪽으로 다른 열차(맨 앞 칸 기준)가 MIN_GAP 안이면 그 자리에서 기다림 → 역에 서는 탈 수 있는 열차를 뒤 열차가 따라붙지 않음
     const minGap = this.len / TRAINS * MIN_GAP, heads = [this.head, ...this.others.map((o) => o.head)];
     const gapAhead = (h, dir, self) => Math.min(...heads.filter((_, i) => i !== self).map((q) => this.wrap((q - h) * dir)));
-    if (!this.ride) { this.held = this.blockedByRace(step) || gapAhead(this.head, this.dir, 0) < minGap; if (!this.held) this.head = this.wrap(this.head + step * this.dir); }
+    if (!this.ride) { this.held = gapAhead(this.head, this.dir, 0) < minGap; if (!this.held) this.head = this.wrap(this.head + step * this.dir); }
     this.others.forEach((o, n) => {
       if (gapAhead(o.head, this.dir, n + 1) < minGap) return; // 다른 열차도 탈 수 있는 열차와 같은 방향 (엇갈려 서로 기다리다 멈추지 않게)
-      if (!tramHeldByRace((d) => this.at(d), o.head, this.dir, 2 * CAR_GAP, (x, z, h) => h < AT_GRADE && !!this.cells?.has(`${Math.floor(x)},${Math.floor(z)}`), step, LOOK)) o.head = this.wrap(o.head + step * this.dir);
+      o.head = this.wrap(o.head + step * this.dir);
     });
     this.placeTrain();
   }

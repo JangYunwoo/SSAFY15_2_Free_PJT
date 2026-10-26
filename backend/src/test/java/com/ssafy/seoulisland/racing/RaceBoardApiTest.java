@@ -179,33 +179,4 @@ class RaceBoardApiTest {
         JsonNode me = board(a, "kart?track=technical&mode=TIME_ATTACK&scope=me");
         assertThat(me.path("rows").get(0).path("ghost").asBoolean()).isTrue();
     }
-
-    @Test
-    void 도로_레이스_일반_랭킹은_일반_등급만() throws Exception {
-        Who rich = join("r"), basic = join("s");
-        UUID op = UUID.randomUUID();
-        db.sql("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?, 'TEST', ?, ?, 'COMMITTED')")
-                .params(op, rich.id(), op.toString(), "0".repeat(64)).update();
-        db.sql("INSERT INTO player_vehicle_models(player_id, model_code, price_paid, business_operation_id) VALUES (?, 'kei-elite', 6400, ?)").params(rich.id(), op).update();
-        road(rich, "kei-elite", 1);   // 빠른 최상급
-        road(basic, "open-common", 3);
-        List<String> std = names(board(basic, "road?course=hongdae&rule=STANDARD&size=50"));
-        List<String> open = names(board(basic, "road?course=hongdae&rule=OPEN&size=50"));
-        assertThat(std).contains(basic.nickname()).doesNotContain(rich.nickname());
-        assertThat(open).contains(basic.nickname(), rich.nickname());
-        assertThat(open.indexOf(rich.nickname())).isLessThan(open.indexOf(basic.nickname()));
-        JsonNode richRow = board(rich, "road?course=hongdae&rule=OPEN&scope=me").path("rows").get(0);
-        assertThat(richRow.path("vehicle").asString()).isNotBlank();
-    }
-
-    void road(Who w, String model, long step) throws Exception {
-        List<BigDecimal> splits = new ArrayList<>();
-        for (int i = 1; i <= 6; i++) splits.add(BigDecimal.valueOf(i * step));
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("raceId", UUID.randomUUID().toString()); m.put("courseId", "hongdae"); m.put("vehicleModelCode", model);
-        m.put("finished", true); m.put("finishTime", splits.get(5)); m.put("splits", splits); m.put("returns", 0); m.put("offCourseTime", 0);
-        KartTickets.issueRoad(db, w.id(), UUID.fromString((String) m.get("raceId")), "hongdae", splits.get(5));
-        Res r = send("POST", "/api/v1/road-races", UUID.randomUUID().toString(), m, w.cookie());
-        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
-    }
 }

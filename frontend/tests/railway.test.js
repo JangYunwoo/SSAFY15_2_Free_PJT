@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SeoulMap, LANDMARKS, T, WK, ZN } from '../src/game/seoulMap.js';
 import { STATIONS } from '../src/game/subwayStations.js';
 import { selfCrossings, DECK, CLEARANCE, PORTAL_H } from '../src/game/railPlan.js';
-import { TRAM_STEP, TRACK_OFFSET, RAIL_GAUGE, tramJunctionAt, tramHeldByRace, tramGeo, stopSurfaceAt, stopWalkY, stopStepOk, STOP_TOP, STAIR_RUN, STAIR_Z } from '../src/game/tramPlan.js';
+import { TRAM_STEP, TRACK_OFFSET, RAIL_GAUGE, tramJunctionAt, tramGeo, stopSurfaceAt, stopWalkY, stopStepOk, STOP_TOP, STAIR_RUN, STAIR_Z } from '../src/game/tramPlan.js';
 import { segDist } from '../src/game/roadData.js';
 import { RESIDENCES, residenceLotBounds } from '../src/data/residences.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
@@ -88,17 +88,6 @@ test('tramJunctionAt reports the junctions the tram is covering', () => {
   assert.deepEqual(tramJunctionAt(p, 22, 9).map((j) => j.s), [20]);
   assert.deepEqual(tramJunctionAt(p, 40, 9), []);
   assert.deepEqual(tramJunctionAt(p, 1, 9).map((j) => j.s), [99], 'wraps around the loop');
-});
-
-// 레이스 중에는 땅 높이로 코스에 들어가기 전에 멈춤 · 레이스가 없으면 그대로 달림
-test('the tram holds before entering an active race course and runs on once it is clear', () => {
-  const at = (d) => ({ x: d, z: 0 }); // 곧은 선로 위 거리 d
-  const course = (x0, x1) => (x) => x >= x0 && x <= x1;
-  assert.equal(tramHeldByRace(at, 10, 1, 6, course(14, 30), 0.1), true, 'holds 4 tiles before the course');
-  assert.equal(tramHeldByRace(at, 10, 1, 6, course(40, 60), 0.1), false, 'far course does not hold it');
-  assert.equal(tramHeldByRace(at, 20, 1, 6, course(14, 30), 0.1), false, 'already on the course: keeps going to clear it');
-  assert.equal(tramHeldByRace(at, 10, -1, 6, course(14, 30), 0.1), false, 'running away from the course');
-  assert.equal(tramHeldByRace(at, 10, 1, 6, () => false, 0.1), false, 'no race');
 });
 
 test('raised tram stops: walk up the stairs onto the platform, pass under it at ground level', () => {

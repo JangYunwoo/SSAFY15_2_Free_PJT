@@ -129,8 +129,6 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     private final com.ssafy.seoulisland.property.PropertyVisits propertyVisits;
     private final DrawnVehicleService drawnVehicles;
-    // 도로 레이스 방(같이 달리기): 장소 race:{방} 은 그 방 참가자만 쓸 수 있다 → 같은 방 사람끼리만 서로 보임
-    private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
     private final ObjectProvider<IslandActivity> activity;
     private final ObjectProvider<IslandEntryGate> entryGate;
     private final ObjectProvider<IslandChatGate> chatGates;
@@ -155,7 +153,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     public Island(JsonMapper mapper, @Value("${app.island.max-players:100}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
-            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,
+            DrawnVehicleService drawnVehicles,
             ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate,
             ObjectProvider<IslandChatGate> chatGates, FriendCheck friendCheck) {
         this.rides = new IslandRides(friendCheck, new IslandRides.Out() {
@@ -170,7 +168,6 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         this.chatGates = chatGates;
         this.entryGate = entryGate;
         this.drawnVehicles = drawnVehicles;
-        this.raceRooms = raceRooms;
         this.listeners = listeners;
         this.mapper = mapper;
         this.maxPlayers = maxPlayers;
@@ -790,14 +787,6 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 catch (IllegalArgumentException ignored) { /* 잘못된 공간은 숨김 */ }
             }
             r.place=r.spaceAllowed ? pl : "shop:home";
-        } else if (pl.matches("race:[0-9a-fA-F-]{36}")) {
-            // 같이 달리기 방: 참가자만 (아니면 섬 그대로 — 남의 레이스 공간에 숨어들 수 없음)
-            boolean ok = false;
-            var rooms = raceRooms.getIfAvailable();
-            try { ok = r.member != null && rooms != null && rooms.inRoom(r.member.playerId(), java.util.UUID.fromString(pl.substring(5))); }
-            catch (IllegalArgumentException ignored) { /* 잘못된 방 */ }
-            r.place = ok ? pl : "world";
-            r.checkedSpace = "";
         } else if (PLACE.matcher(pl).matches()) {
             r.place = pl;
             r.checkedSpace="";
@@ -1053,16 +1042,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         msg.put("name", r.name);
         msg.put("text", text);
         msg.put("at", now);
-        // 신고 증거: 회원별 최근 50줄 메모리만 (DB 에 안 남김). 집 · 레이스 방 대화도 신고할 수 있게 담는다
+        // 신고 증거: 회원별 최근 50줄 메모리만 (DB 에 안 남김). 집 안 대화도 신고할 수 있게 담는다
         boolean delivered = !r.place.startsWith("space:")
                 || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6)));
         if (delivered) {
             chatLog.record(new IslandChatLog.Line(r.member.playerId(), r.id, r.name, r.place, text, now));
-        }
-        if (r.place.startsWith("race:")) { // 같이 달리기 방: 같은 방 사람에게만
-            TextMessage message=new TextMessage(mapper.writeValueAsString(msg));
-            for (Resident to : List.copyOf(residents.values())) if (to.joined && r.place.equals(to.place)) send(to,message);
-            return;
         }
         if (r.place.startsWith("space:")) {
             UUID space=UUID.fromString(r.place.substring(6));
@@ -1597,7 +1581,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return null;
     }
 
-    /** 섬 지도 좌표를 쓰는 바깥(world · boat · train · tour · race:방) 위치. 가게 · 내 공간 · 미니게임 안은 다른 좌표계라 null */
+    /** 섬 지도 좌표를 쓰는 바깥(world · boat · train · tour) 위치. 가게 · 내 공간 · 미니게임 안은 다른 좌표계라 null */
     @Override
     public synchronized double[] outdoorPositionOf(UUID playerId) {
         for (Resident r : residents.values()) {
@@ -1620,8 +1604,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /**
-     * 이 회원과 지금 같이 있는 회원들 (LLM NPC 동행 일행, 설계 10-4): 같은 차(운전자 · 동승자) · 같은 같이 달리기 방(race:방) ·
-     * 바깥(world)에서 radius 안. 자기와 손님은 빼고, 섬에 없으면 빈 집합. radius ≤ 0 이면 차 · 방만 본다
+     * 이 회원과 지금 같이 있는 회원들 (LLM NPC 동행 일행, 설계 10-4): 같은 차(운전자 · 동승자) ·
+     * 바깥(world)에서 radius 안. 자기와 손님은 빼고, 섬에 없으면 빈 집합. radius ≤ 0 이면 차만 본다
      */
     public synchronized Set<UUID> companionsOf(UUID playerId, double radius) {
         Set<UUID> out = new java.util.LinkedHashSet<>();
@@ -1634,10 +1618,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                     continue;
                 }
                 boolean car = o.seatOf == me || me.seatOf == o || (me.seatOf != null && o.seatOf == me.seatOf);
-                boolean room = me.place.startsWith("race:") && me.place.equals(o.place);
                 boolean near = radius > 0 && "world".equals(me.place) && "world".equals(o.place)
                         && Math.hypot(o.x - me.x, o.z - me.z) <= radius;
-                if (car || room || near) {
+                if (car || near) {
                     out.add(o.member.playerId());
                 }
             }
