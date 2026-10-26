@@ -1,0 +1,25 @@
+[
+  {"id": "flight.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "현재 위치 말씀입니까? {about}입니다.", "emotion": "neutral"},
+    {"text": "지금은 {about}입니다. 다음 일정도 정해져 있습니다.", "emotion": "neutral"},
+    {"text": "김포 공항입니다. 오늘 바람은 비행하기 괜찮습니다.", "emotion": "neutral"},
+    {"text": "활주로 끝입니다. 여기서 보면 섬 하늘이 다 보입니다.", "emotion": "neutral", "when": {"slot": ["stars"]}},
+    {"text": "공항 옆 기장 숙소 앞입니다. 활주로까지 오 분입니다.", "emotion": "neutral", "when": {"slot": ["log", "sleep"]}}
+  ]},
+  {"id": "flight.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "오늘 처음 뵈었습니다. 서로 알아 가는 건 이제부터입니다.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 뵈었습니다. 얼굴과 이름은 기억해 두었습니다.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "{name} 씨는 믿을 만한 분입니다. 친구라고 해도 되겠습니까?", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name} 씨에게는 아직 아무한테도 안 한 계획 얘기를 해도 될 것 같습니다.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어떤 사이냐는 질문은 계산이 어렵습니다. 조금 더 지켜보겠습니다.", "emotion": "neutral"},
+    {"text": "사이를 정하려면 자료가 더 필요합니다. 이야기를 이어 가 봅시다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 부탁할 일이 없습니다. 생기면 바로 말씀드리겠습니다.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그것이면 됩니다. 급한 일은 아닙니다.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "부탁드린 건 {request}입니다. 끝나면 알려 주십시오.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "예상보다 빨리 마치셨습니다. 결과를 말씀해 주십시오.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 이미 끝났습니다. 정확한 일 처리, 고맙습니다.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁할 일은 미리 정리해 둡니다. 생기면 순서대로 말씀드리겠습니다.", "emotion": "neutral"}
+  ]}
+]

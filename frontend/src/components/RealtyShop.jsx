@@ -12,7 +12,7 @@ import { FARM_RULES } from '../data/catalog.js';
 //  결과 안내(토스트) · 벨 잔액은 engine(homeResult) 이 맞춤
 
 const ICONS = { HOME: '🏠', APARTMENT: '🏢', OFFICETEL: '🏬', FARM: '🌱' };
-const BUY_BLOCKERS = { PROPERTY_LIMIT_REACHED: '부동산 5개 보유 중', INSUFFICIENT_COIN: '벨 부족' };
+const BUY_BLOCKERS = { PROPERTY_LIMIT_REACHED: '부동산 5개 보유 중', INSUFFICIENT_COIN: '벨 부족', FARM_LIMIT_REACHED: '텃밭은 한 사람당 하나예요 · 농장 상점에서 칸을 넓혀 보세요' };
 const LOAN_RATE = 0.7; // 대출 한도: 분양가의 70% (서버 LoanService 와 같은 기준 — 서버가 다시 확인)
 const SALE_CATEGORIES = Object.entries(PROPERTY_CATEGORIES).filter(([k]) => k !== 'FARM');
 const num = (n) => (Number(n) || 0).toLocaleString();
@@ -62,6 +62,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
   const listings = state.parcels.filter((p) => isBrowsableProperty(p) && isOnMapProperty(p) && p.propertyClass !== 'FARM' && (filter === 'ALL' || p.propertyClass === filter));
   const mine = state.mine.filter((m) => m.propertyClass !== 'SHOP');
   const myLots = mine.filter(isFarmTowerLot);
+  const hasFarm = mine.some((m) => m.propertyClass === 'FARM'); // 텃밭은 한 사람당 하나 (서버 FARM_LIMIT_REACHED · 옛 농장섬 포함)
   const owned = state.owned || {};
   const tabs = [['list', '매물'], ['mine', `내 부동산${mine.length ? ` (${mine.length})` : ''}`], ['farm', '🌱 텃밭 분양']];
 
@@ -168,7 +169,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
 
       {tab === 'farm' && <>
         <p className="shop-desc">농장섬 농장 빌딩의 텃밭 한 칸을 {num(FARM_RULES.lotPrice)}벨에 분양해요. 빈 자리 중 가장 아래층부터 드리고, 다 차면 위층이 새로 생겨요.
-          받으면 바로 밭 {FARM_RULES.basePlots}칸이 생기고 {FARM_RULES.maxPlots}칸까지 넓힐 수 있어요 (넓히기 · 씨앗 · 작물 팔기는 농장섬 농장 상점).</p>
+          받으면 바로 밭 {FARM_RULES.basePlots}칸이 생기고 {FARM_RULES.maxPlots}칸까지 넓힐 수 있어요 (넓히기 · 씨앗 · 작물 팔기는 농장섬 농장 상점). 텃밭은 한 사람당 하나예요.</p>
         <div className="realty-list">
           {myLots.map((m) => (
             <div key={m.propertyId} className="realty-row mine">
@@ -177,17 +178,17 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
               <button type="button" className="btn" disabled={busy} onClick={() => { onClose(); engine.openPhone?.('farm'); }}>텃밭 보기</button>
             </div>
           ))}
-          <div className="realty-row realty-confirm">
+          {!hasFarm && <div className="realty-row realty-confirm">
             <span className="item-icon">🏢</span>
-            <span className="realty-info"><b>{myLots.length ? '농장 빌딩 텃밭 하나 더 분양받기' : '농장 빌딩 텃밭 분양받기'}</b>
+            <span className="realty-info"><b>농장 빌딩 텃밭 분양받기</b>
               <small>분양가 <i className="coin" />{num(FARM_RULES.lotPrice)} · 내 벨 {num(player.coins)} · 운영 수익 없음 (작물을 팔아 벌어요)</small>
-              {(owned.heldProperties ?? mine.length) >= (owned.maxProperties ?? 5) && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
             </span>
             <button type="button" className="btn green" disabled={busy || player.coins < FARM_RULES.lotPrice}
               onClick={() => act(async () => { const r = await engine.claimFarmLot(); if (!r?.ok) setState((s) => ({ ...s, error: r?.message })); return r; })}>
               <i className="coin" />{num(FARM_RULES.lotPrice)}{player.coins < FARM_RULES.lotPrice ? ' · 벨 부족' : ' · 분양받기'}
             </button>
-          </div>
+          </div>}
+          {hasFarm && <p className="shop-empty">{BUY_BLOCKERS.FARM_LIMIT_REACHED}</p>}
         </div>
       </>}
     </>
