@@ -1628,7 +1628,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const ranking = await save.ranking(id);
     setTimeout(() => {
       if (owner !== save.owner || mode !== 'mini') return;
-      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank, ranking, online: save.member ? 'unsupported' : save.online } });
+      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking } });
       if (coins > 0) sfx.coin();
     }, 700);
   }
@@ -2809,8 +2809,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     retry, exitMini, quitMini, toggleMap,
     async openRanking(gameId) {
       ui.set({ ranking: { gameId, list: null, loading: true } });
-      const list = await save.ranking(gameId);
-      if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list, loading: false, online: save.member ? 'unsupported' : save.online } });
+      const r = await save.ranking(gameId);
+      if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list: r?.list ?? null, loading: false, online: !!r } });
     },
     closeRanking() { ui.set({ ranking: null }); },
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'

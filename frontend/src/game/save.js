@@ -407,7 +407,13 @@ export class Save {
     return { ok: true };
   }
 
-  async ranking() { return null; }
+  // 미니게임 랭킹 (손님도 · 회원이면 내 순위도) → { list: [{ rank, nickname, score }], me } · 못 불러오면 null
+  async ranking(gameId) {
+    try {
+      const r = await gameApi.ranking(gameId);
+      return { list: r?.items || [], me: r?.me || null };
+    } catch { return null; }
+  }
 }
 
 // 다른 윗옷으로 갈아입으면 그려 입던 앞판은 벗음

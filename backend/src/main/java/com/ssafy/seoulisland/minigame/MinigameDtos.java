@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.minigame;
 
+import java.util.List;
 import java.util.UUID;
 
 /** 섬 미니게임 판 티켓 · 결과 (S9). */
@@ -25,5 +26,17 @@ public final class MinigameDtos {
      */
     public record SubmitResult(boolean accepted, String reason, String message, int score, int best, boolean newBest,
             long coins, boolean capped, long coinBalance) {
+    }
+
+    /** 랭킹 한 줄. 같은 점수면 그 점수를 먼저 낸 주민이 앞 (순위가 겹치지 않음). */
+    public record RankingEntry(int rank, String nickname, int score) {
+    }
+
+    /**
+     * {@code GET /api/v1/games/{id}/rankings} 응답. 주민마다 가장 높은 인정 점수(ACCEPTED · LEGACY) 하나씩.
+     *
+     * @param me 로그인한 주민의 순위 (기록이 없거나 손님이면 null)
+     */
+    public record Ranking(String gameId, List<RankingEntry> items, RankingEntry me) {
     }
 }
