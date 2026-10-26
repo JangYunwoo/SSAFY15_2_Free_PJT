@@ -92,7 +92,9 @@ class GitLabLoginTest {
             .connectTimeout(Duration.ofSeconds(5)).build();
 
     private HttpResponse<String> get(String path, String cookie) throws Exception {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
+        // 관리자 콘솔처럼 콘솔 헤더를 붙인다 (콘솔 세션 쿠키는 이 헤더가 있을 때만 읽힌다)
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET()
+                .header("X-Seoulisland-Console", "admin");
         if (cookie != null) {
             b.header("Cookie", cookie);
         }
@@ -137,6 +139,11 @@ class GitLabLoginTest {
         assertThat(first.callback().headers().firstValue("Location").orElseThrow()).contains("/admin/");
         assertThat(LAST_TOKEN_FORM.get()).contains("code=abc").contains("client_secret=test-secret").contains("grant_type=authorization_code");
         assertThat(get("/api/v1/admin/audit?limit=1", first.cookie()).statusCode()).isEqualTo(200);
+        assertThat(first.cookie()).startsWith("SEOULISLAND_ADMIN_SESSION=");
+        // 게임 쪽 요청(헤더 없음)에는 콘솔 로그인이 안 따라간다
+        HttpResponse<String> game = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
+                .header("Cookie", first.cookie()).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(game.statusCode()).isEqualTo(401);
 
         Login again = login("TEAMONE", false);
         assertThat(get("/api/v1/admin/audit?limit=1", again.cookie()).statusCode()).isEqualTo(200);
