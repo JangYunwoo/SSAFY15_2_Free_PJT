@@ -34,7 +34,7 @@ public class VehicleAppearanceService {
     }
 
     /** 저장이 커밋된 뒤 섬(WebSocket)에 알릴 일 */
-    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary) {
+    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary, String wheels) {
     }
 
     private final OwnedAssetRepository ownedAssets;
@@ -55,23 +55,25 @@ public class VehicleAppearanceService {
         long expectedRevision = expectedRevision(body);
         Appearance appearance = VehicleAppearance.parseWrite(body == null ? null : body.get("appearance"), json);
 
-        VehicleInstance instance = requireEditable(playerId, vehicleAssetId);
+        // 칠하기는 검증된 마스크가 있는 차만. 바퀴 방식만 바꾸는 저장(색 null)은 칠할 수 없는 차도 된다 (AI 차체가 그런 차)
+        boolean paints = appearance.primary() != null;
+        VehicleInstance instance = requireEditable(playerId, vehicleAssetId, paints);
         if (instance.getAppearanceRevision() != expectedRevision) {
             throw conflict(instance);
         }
         int updated = vehicleInstances.compareAndSetAppearance(vehicleAssetId, playerId, expectedRevision,
-                json.writeValueAsString(appearance.view()));
+                json.writeValueAsString(appearance.view()), paints);
         if (updated != 1) {
             // 확인한 뒤 갱신하는 사이에 다른 저장 · 거래 · 상태 변경이 끼어들었다. 이유를 다시 가린다.
-            throw conflict(requireEditable(playerId, vehicleAssetId));
+            throw conflict(requireEditable(playerId, vehicleAssetId, paints));
         }
         long revision = expectedRevision + 1;
-        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary()));
+        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary(), appearance.wheels()));
         return new AppearanceState(vehicleAssetId, revision, appearance);
     }
 
-    /** 소유 → 유형 → 인스턴스 → 상태 → 능력 순서로 확인한다. */
-    private VehicleInstance requireEditable(UUID playerId, UUID vehicleAssetId) {
+    /** 소유 → 유형 → 인스턴스 → 상태 → (칠할 때만) 능력 순서로 확인한다. */
+    private VehicleInstance requireEditable(UUID playerId, UUID vehicleAssetId, boolean paints) {
         OwnedAsset asset = ownedAssets.findByIdAndOwnerPlayerId(vehicleAssetId, playerId)
                 .filter(found -> found.getAssetType() == AssetType.VEHICLE)
                 .orElseThrow(() -> notFound(vehicleAssetId));
@@ -82,7 +84,7 @@ public class VehicleAppearanceService {
                     "vehicleAssetId", vehicleAssetId, "lifecycleStatus", asset.getLifecycleStatus().name());
         }
         Capability capability = VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(), json);
-        if (!capability.supportsPrimaryPaint()) {
+        if (paints && !capability.supportsPrimaryPaint()) {
             throw ApiV1Exception.detailed(ErrorCode.APPEARANCE_NOT_SUPPORTED, null,
                     "vehicleAssetId", vehicleAssetId, "appearanceCapability", capability.view());
         }

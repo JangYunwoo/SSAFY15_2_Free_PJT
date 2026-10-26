@@ -22,18 +22,25 @@ const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 export const ORIGINAL = Object.freeze({ schemaVersion: SCHEMA_VERSION, paint: Object.freeze({ primary: null }) });
 
-// 서버 · 소켓에서 온 외형을 읽기 (관대하게): 모르는 키는 버리고, 이상하면 원본 색
+// 바퀴 방식 (4단계): auto 자동 선택 · generated 생성된 바퀴 유지 · default 안정적인 기본 바퀴. 겉모습만 바꾼다
+export const WHEEL_CHOICES = ['auto', 'generated', 'default'];
+const wheelOf = (w) => (WHEEL_CHOICES.includes(w) && w !== 'auto' ? w : null);
+
+// 서버 · 소켓에서 온 외형을 읽기 (관대하게): 모르는 키는 버리고, 이상하면 원본 색 · 모르는 바퀴 값은 auto
 export function normalizeVehicleAppearance(raw) {
-  const primary = raw?.paint?.primary;
-  if (raw?.schemaVersion !== SCHEMA_VERSION || typeof primary !== 'string' || !HEX.test(primary)) return ORIGINAL;
-  return { schemaVersion: SCHEMA_VERSION, paint: { primary: primary.toUpperCase() } };
+  const primary = raw?.paint?.primary, wheels = wheelOf(raw?.wheels);
+  if (raw?.schemaVersion !== SCHEMA_VERSION) return ORIGINAL;
+  const paint = typeof primary === 'string' && HEX.test(primary) ? { primary: primary.toUpperCase() } : { primary: null };
+  if (!wheels && !paint.primary) return ORIGINAL;
+  return wheels ? { schemaVersion: SCHEMA_VERSION, paint, wheels } : { schemaVersion: SCHEMA_VERSION, paint };
 }
+export const wheelsOf = (appearance) => wheelOf(appearance?.wheels) ?? 'auto';
 
 // 소켓의 짧은 외형 { v, r, p } → { revision, appearance } · 못 읽으면 null (적용하지 않음)
 export function readAppView(app) {
   if (!app || app.v !== SCHEMA_VERSION || !Number.isInteger(app.r) || app.r < 0) return null;
   if (app.p !== null && (typeof app.p !== 'string' || !HEX.test(app.p))) return null;
-  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p } }) };
+  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p }, wheels: app.w }) };
 }
 
 // ---------- 칠할 수 있는 모델인지 ----------

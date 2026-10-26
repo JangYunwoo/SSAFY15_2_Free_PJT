@@ -78,6 +78,7 @@ from .vehicle_image.runner import AnalysisRunner
 from .vehicle_image.saliency import make_saliency
 from .vehicle_quality import evaluate
 from .vehicle_template import build_template_car
+from .wheel_mask import wheel_zone
 
 LOGGER = logging.getLogger(__name__)
 #: One `key=value` line per job event, same shape as the backend's `generation.ops`.
@@ -424,7 +425,13 @@ class WorkerLoop:
         }
         if paint is not None:
             vehicle_extras["appearance"] = appearance_extras()
-        glb = export_color_glb(mesh, colors, extras={"seoulislandVehicle": vehicle_extras}, paint_weights=paint)
+        # A model body's wheels are fused into it: mark them so the game can swap in stable default wheels.
+        # The template body already carries the default wheels, so it needs no mask.
+        zone = wheel_zone(mesh) if generated.body_source == "model" else None
+        if zone is not None:
+            vehicle_extras["wheelMask"] = zone.as_extras()
+        glb = export_color_glb(mesh, colors, extras={"seoulislandVehicle": vehicle_extras}, paint_weights=paint,
+                               wheel_mask=zone.mask if zone is not None and zone.ok else None)
 
         # The bytes are what the backend, the viewer and the physics engine
         # see. A GLB that fails here is never uploaded, so it can never be

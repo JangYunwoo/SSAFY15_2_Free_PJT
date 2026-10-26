@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import VehiclePreview from './VehiclePreview.jsx';
-import WheelPanel from './vehicleCustomization/WheelPanel.jsx';
+import WheelChoicePanel from './WheelChoicePanel.jsx';
 import { AI_RULES, cancelView, failureView, progressNotes, progressView, refundRule, resultView } from '../vehicle/generationUx.js';
 import { formatDuration } from '../vehicle/creationFlow.js';
 
@@ -90,9 +91,11 @@ export function AiFailure({ job, note, notice, retryable, onRedraw, onRetry, onC
   );
 }
 
-/** 다 만듦: 원본과 결과 · 3D 방향 · 바퀴 자리 · 저장 / 다시 만들기 / 꾸미기로 */
+/** 다 만듦: 원본과 결과 · 3D 방향 · 바퀴 고르기 · 저장 / 다시 만들기 / 꾸미기로. onSave(바퀴 방식) */
 export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, onCustomize }) {
   const r = resultView(job), original = r.original ?? localOriginal;
+  const [wheel, setWheel] = useState('auto');
+  const [resolved, setResolved] = useState(null); // 이 모델에서 고를 수 있는 바퀴 방식 · 자동 선택 이유 (미리보기가 알려 줌)
   const fmt = (v) => (v == null ? '?' : Number(v).toFixed(2));
   return (
     <div className="ai-result">
@@ -102,17 +105,17 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
           <figcaption>원본 그림</figcaption>
         </figure>
         <figure>
-          {job?.artifact?.previewUrl && <VehiclePreview url={job.artifact.previewUrl} height={260} views />}
+          {job?.artifact?.previewUrl && <VehiclePreview url={job.artifact.previewUrl} height={260} views wheels={wheel} onWheels={setResolved} />}
           <figcaption>만든 자동차 (끌어서 돌려 보세요)</figcaption>
         </figure>
       </div>
       {r.templateNote && <p className="garage-note" role="status">ℹ️ {r.templateNote}</p>}
       {r.size && <p className="garage-size">길이 {fmt(r.size.length)}m · 폭 {fmt(r.size.width)}m · 높이 {fmt(r.size.height)}m</p>}
-      <WheelPanel />
+      <WheelChoicePanel resolved={resolved} value={wheel} disabled={phase !== 'ready'} onChange={setWheel} />
       {note && <p className="garage-note" role="status">{note}</p>}
       <div className="garage-actions">
         {phase !== 'saved' && <button type="button" className="btn" disabled={phase === 'saving'} onClick={onRemake}>다시 만들기</button>}
-        {phase !== 'saved' && <button type="button" className="btn green big" disabled={phase === 'saving'} onClick={onSave}>{phase === 'saving' ? '저장하는 중…' : '저장하고 꾸미기'}</button>}
+        {phase !== 'saved' && <button type="button" className="btn green big" disabled={phase === 'saving'} onClick={() => onSave(wheel)}>{phase === 'saving' ? '저장하는 중…' : '저장하고 꾸미기'}</button>}
         {phase === 'saved' && <button type="button" className="btn green big" onClick={onRemake}>한 대 더 만들기</button>}
         <button type="button" className="btn" onClick={onCustomize}>기존 자동차 꾸미기로</button>
       </div>
