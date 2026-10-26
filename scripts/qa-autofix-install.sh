@@ -35,9 +35,10 @@ mkdir -p "$LOG_DIR"
 if $windows; then
   # 작업 스케줄러 명령줄 안에 따옴표를 또 넣으면 bash 가 잘못 읽는다: 경로에 빈칸이 없어야 한다
   case "$ROOT$LOG_DIR" in *" "*) echo "✗ 저장소 경로에 빈칸이 있으면 안 돼요: $ROOT"; exit 1;; esac
+  # 경로는 C:/... 로 (작업 스케줄러에서 /c/... 가 안 풀리는 PC 가 있다). 로그를 맨 먼저 열어 cd 실패도 남긴다
   bash_exe="$(cygpath -w "$(command -v bash)")"
   schtasks //create //tn "$TASK" //sc minute //mo 10 //f \
-    //tr "\"$bash_exe\" -lc 'cd $ROOT && ./scripts/qa-autofix.sh >> $LOG_DIR/run.log 2>&1'" >/dev/null
+    //tr "\"$bash_exe\" -lc 'exec >> $LOG_DIR/run.log 2>&1; date; cd $ROOT && ./scripts/qa-autofix.sh'" >/dev/null
 else
   # cron 은 PATH 가 짧아서 지금 PATH 를 같이 적는다 (glab · claude 찾기)
   line="*/10 * * * * PATH=\"$PATH\" && cd \"$ROOT\" && ./scripts/qa-autofix.sh >> \"$LOG_DIR/run.log\" 2>&1"
