@@ -11,6 +11,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTexture } from './textures.js';
 import { Merger, vcMat } from './city.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
+import { benchSpot } from './props.js';
+
+// 정원 벤치 앉기: 판 높이 (나무 판 가운데 0.3) · 폭 0.9 라 한 사람만 가운데에
+export const ROSE_BENCH_SEAT_H = 0.3, ROSE_BENCH_SEATS = [0];
 
 export const GARDEN = Object.freeze({
   half: 9,            // 부지 반폭 (칸)
@@ -301,6 +305,10 @@ export function buildRoseGarden(ctx) {
       const [ax, az] = at(u, 0); M.box(0.035, 0.035, 0.32, IRONW, ax, 0.42, az, b.ry);
     }
     colC(b.x, b.z, 0.34);
+    // 가까이 가서 E → 앉기 (길가 벤치와 같음) · 분수 광장 벤치는 앞이 분수라 일어날 때 옆으로 (벤치 오른쪽 끝 옆)
+    const spot = benchSpot(l.x + b.x, l.z + b.z, b.ry, ROSE_BENCH_SEAT_H, ROSE_BENCH_SEATS);
+    if (Math.hypot(spot.front[0] - l.x, spot.front[1] - l.z) < G.basin + 0.2 + 0.4) { const [x, z] = at(0.75, 0); spot.front = [l.x + x, l.z + z]; }
+    world.interactables?.push(spot);
   }
   // 바깥 생울타리는 막힘 (걷기·점프 모두 같은 판정 · 출입구 틈만 열림): 변마다 틈 양쪽 두 토막
   const HH = 0.3; // 생울타리 두께 반

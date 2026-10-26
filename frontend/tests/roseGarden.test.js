@@ -108,3 +108,31 @@ test('four entrances in line with the cross paths, a solid border hedge, and now
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (open(i, j) && !seen.has(i * n + j)) { const [x, z] = at(i, j); if (Math.max(Math.abs(x), Math.abs(z)) < GARDEN.hedge - 0.4) stuck.push(`${x.toFixed(1)},${z.toFixed(1)}`); }
   assert.deepEqual(stuck.slice(0, 5), [], `${stuck.length} walkable spots cannot be reached`);
 });
+
+// 정원 벤치 8개도 길가 벤치처럼 앉을 수 있음 (가까이 가서 E · engine.sitOnBench): 앉는 자리는 벤치 위 · 일어서는 자리는 막히지 않은 돌길 (거기서 E 가 뜸)
+test('every garden bench can be sat on: seat on the bench, stand-up spot on open paving within E range', () => {
+  const cols = [], l = { x: 10, z: -5 }, ctx = {
+    M: new Merger(), g: new THREE.Group(), l,
+    world: { glowSpots: [], interactables: [], addCollider: (c) => cols.push(c) },
+    col: (x0, x1, z0, z1) => cols.push({ type: 'r', x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }),
+    colC: (x, z, r) => cols.push({ type: 'c', x: x + l.x, z: z + l.z, r }),
+  };
+  buildRoseGarden(ctx);
+  for (const p of ctx.world.gardenLamps) cols.push({ type: 'c', x: p.x, z: p.z, r: 0.14 }); // world.buildLamps 와 같은 기둥
+  const spots = ctx.world.interactables.filter((it) => it.kind === 'bench'), L = gardenLayout();
+  assert.equal(spots.length, L.benches.length);
+  const benchCols = cols.filter((c) => c.type === 'c' && c.r === 0.34);
+  const blockedBy = (x, z, R = 0.2) => cols.filter((c) => c.type === 'c').some((c) => Math.hypot(x - c.x, z - c.z) < c.r + R);
+  spots.forEach((s, i) => {
+    const b = L.benches[i];
+    assert.equal(s.seats.length, 1);
+    const [sx, sz] = s.seats[0];
+    assert.ok(Math.hypot(sx - (l.x + b.x), sz - (l.z + b.z)) < 0.1, `bench ${i}: seat on the bench`);
+    assert.ok(benchCols.some((c) => Math.hypot(sx - c.x, sz - c.z) < 0.1), `bench ${i}: seat is that bench's collider`);
+    // 일어서는 자리: 막히지 않은 돌길이고, 거기 서 있으면 앉기(E)가 뜨는 거리 안
+    const [fx, fz] = s.front;
+    assert.ok(paved(fx - l.x, fz - l.z), `bench ${i}: stand-up spot is paved`);
+    assert.ok(!blockedBy(fx, fz), `bench ${i}: stand-up spot is open`);
+    assert.ok(Math.hypot(fx - s.x, fz - s.z) < s.r, `bench ${i}: E prompt shows from the stand-up spot`);
+  });
+});
