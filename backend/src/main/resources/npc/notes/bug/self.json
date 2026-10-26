@@ -1,7 +1,10 @@
 [
   {"id": "bug.name.1", "reveals": ["bug.name"], "topic": "name", "replies": [
     {"text": "솜이야. 노들섬 텃밭 돌보는 양이음매.", "emotion": "neutral"},
-    {"text": "솜이… 털이 꼭 솜 같다고 엄마가 지어 줬어.", "emotion": "happy"}
+    {"text": "솜이… 털이 꼭 솜 같다고 엄마가 지어 줬어.", "emotion": "happy"},
+    {"text": "솜이. 사람들은 텃밭 솜이라고 불러.", "emotion": "neutral"},
+    {"text": "솜이야…이름 부르면 졸다가도 깨.", "emotion": "happy"},
+    {"text": "솜이음매. 양털 공방 집 딸이라 그런지 털이 유난히 보송해.", "emotion": "happy"}
   ]},
   {"id": "bug.age.1", "reveals": ["bug.age"], "topic": "age", "replies": [
     {"text": "스무 살. 노들섬에 온 지는 네 해째야.", "emotion": "neutral"},

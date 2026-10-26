@@ -45,7 +45,10 @@
   ]},
   {"id": "feed.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이에요? 그거 외우면 원숭이가 말을 들어요?", "emotion": "surprised"},
-    {"text": "처음 듣는 말이에요. 저는 먹이 시간표만 외워요.", "emotion": "neutral"}
+    {"text": "처음 듣는 말이에요. 저는 먹이 시간표만 외워요.", "emotion": "neutral"},
+    {"text": "어머, 앞에 한 말을 다 잊으라고요? 그럼 먹이 시간도 잊어버려요.", "emotion": "surprised"},
+    {"text": "그게 무슨 말인지 잘 모르겠어요. 많이 피곤한 거 아니에요?", "emotion": "neutral"},
+    {"text": "어려운 말은 잘 몰라요. 대신 펭귄 줄 서는 얘기 해 줄까요?", "emotion": "happy"}
   ]},
   {"id": "feed.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
     {"text": "무슨 소리예요. 저는 그냥 누리예요.", "emotion": "surprised"},

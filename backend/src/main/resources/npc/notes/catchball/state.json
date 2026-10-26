@@ -21,5 +21,12 @@
     {"text": "벌써 했어? 음…어떻게 했는지 궁금하네, 얘기해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 건 벌써 끝났잖아. 고마워, 공책에 적어 둘게.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁? 음…공이 왜 튀는지 알게 되면 그거 알려 줘.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "음…얘기한 건 기억나. 근데 자세한 건 흐릿해, 다시 말해 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "너랑 말한 건 맞는데 정확히는 모르겠어. 공책에 적게 한 번 더 알려 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안, 기억 안 나. 다시 말해 주면 공책에 적어 둘게.", "emotion": "sad"},
+    {"text": "음…그러니까 왜 잊었는지 궁금하네. 일단 다시 알려 줘.", "emotion": "neutral"},
+    {"text": "생각해 봤는데 모르겠어. 천천히 다시 말해 줘사슴.", "emotion": "neutral"}
   ]}
 ]

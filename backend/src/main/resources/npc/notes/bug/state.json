@@ -21,5 +21,12 @@
     {"text": "벌써 했어? …고마워, 어땠는지 천천히 얘기해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "그건 아까 끝났어. 고마워, 꼭 단비 온 것 같았어.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁…? 음냐, 졸려서 깜빡했어.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 얘기한 건 기억나. 근데 꼭 꿈처럼 흐릿해, 다시 말해 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "너랑 얘기한 건 생각나음매. 자세한 건 졸다가 놓쳤어, 한 번 더 말해 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "음냐…잘 모르겠어. 다시 천천히 말해 줄래?", "emotion": "neutral"},
+    {"text": "미안, 기억이 꼭 안개 같아. 한 번만 더 알려 줘.", "emotion": "sad"},
+    {"text": "깜빡 졸았나 봐. 다시 말해 주면 공책에 적어 둘게.", "emotion": "neutral"}
   ]}
 ]

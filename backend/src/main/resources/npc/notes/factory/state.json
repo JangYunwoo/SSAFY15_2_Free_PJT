@@ -21,5 +21,12 @@
     {"text": "벌써 했나, 빠르군. 어떻게 됐는지 말해 봐라.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "그건 아까 끝났다. 고맙다, 순서대로 잘 됐다.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁 말이냐. 장부 확인하고 다시 말하겠다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "얘기한 건 기억한다. 자세한 건 흐리다, 다시 말해라.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "전에 온 건 안다. 장부에 안 적어서 내용은 모르겠다, 한 번 더 말해라곰.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "기억 안 난다. 처음부터 순서대로 다시 말해라.", "emotion": "neutral"},
+    {"text": "모르겠다. 하나씩 다시 말해 봐라.", "emotion": "neutral"},
+    {"text": "기계 소리에 묻혔나 보다. 다시 한번 말해라.", "emotion": "neutral"}
   ]}
 ]

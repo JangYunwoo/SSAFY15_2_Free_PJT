@@ -1,7 +1,10 @@
 [
   {"id": "fashion.animal.1", "topic": "animal", "replies": [
     {"text": "좋아. 동물은 사진 찍어도 부끄러워하지 않아서.", "emotion": "happy"},
-    {"text": "카페 앞 화분 옆에 자는 강아지 있어. 몰래 찍었어냥.", "emotion": "happy"}
+    {"text": "카페 앞 화분 옆에 자는 강아지 있어. 몰래 찍었어냥.", "emotion": "happy"},
+    {"text": "서울숲 사슴. 눈이 까매서 사진에 빛이 맺혀.", "emotion": "happy"},
+    {"text": "비둘기는 금방 날아가. 그래서 셔터를 빨리 눌러야 해.", "emotion": "neutral"},
+    {"text": "고양이 친구들은 사진기 보면 숨어. 나도 그 마음 알아냥.", "emotion": "neutral"}
   ]},
   {"id": "fashion.music.1", "topic": "music", "replies": [
     {"text": "조용한 노래. 사진 고를 때 틀어 놔.", "emotion": "neutral"},

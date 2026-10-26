@@ -1,7 +1,10 @@
 [
   {"id": "karaoke.famous.1", "topic": "famous", "replies": [
     {"text": "홍대 골목! 밤마다 길거리 공연이 열려.", "emotion": "happy"},
-    {"text": "우리 코인노래방이지. 한 곡 부르고 나면 섬이 다 내 거 같아.", "emotion": "happy"}
+    {"text": "우리 코인노래방이지. 한 곡 부르고 나면 섬이 다 내 거 같아.", "emotion": "happy"},
+    {"text": "연남동 경의선숲길! 산책하다 흥얼거리기 딱 좋아.", "emotion": "happy"},
+    {"text": "망원 한강공원. 물은 싫은데 거기 노을은 좋아.", "emotion": "neutral"},
+    {"text": "합정 골목 작은 공연장들. 언젠가 거기서도 부를 거다냥.", "emotion": "happy"}
   ]},
   {"id": "karaoke.bell.1", "topic": "bell", "replies": [
     {"text": "노래방 일해서 벌지. 많진 않아도 노래하며 버니까 좋아냥.", "emotion": "happy"},

@@ -1,7 +1,10 @@
 [
   {"id": "conductor.name.1", "reveals": ["conductor.name"], "topic": "name", "replies": [
     {"text": "양이에요. 다들 마에스트로 양이라고 불러요.", "emotion": "neutral"},
-    {"text": "예술의전당에서 지휘하는 양이에요. 편하게 불러 주세요음매.", "emotion": "happy"}
+    {"text": "예술의전당에서 지휘하는 양이에요. 편하게 불러 주세요음매.", "emotion": "happy"},
+    {"text": "지휘자 양이에요. 단원들은 그냥 선생님이라고 부르지만요.", "emotion": "neutral"},
+    {"text": "마에스트로라는 이름은 처음 지휘봉 잡던 날 단원들이 붙여 줬어요.", "emotion": "happy"},
+    {"text": "양 마을 출신 지휘자예요. 이름보다 박자로 기억해 주셔도 좋아요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.age.1", "reveals": ["conductor.age"], "topic": "age", "replies": [
     {"text": "마흔셋이에요. 지휘봉을 잡은 지는 열다섯 해가 됐네요.", "emotion": "neutral"},

@@ -25,7 +25,10 @@
   {"id": "fish.famous.1", "topic": "famous", "replies": [
     {"text": "노량진 강가. 새벽 물안개 보러 와 봐.", "emotion": "neutral"},
     {"text": "수산시장. 아침에 가면 다 싱싱해첨벙.", "emotion": "happy"},
-    {"text": "노들섬 노을. 여기서 보면 잘 보여.", "emotion": "neutral"}
+    {"text": "노들섬 노을. 여기서 보면 잘 보여.", "emotion": "neutral"},
+    {"text": "노량진 컵밥 골목. 싸고 배불러.", "emotion": "neutral"},
+    {"text": "여의도 한강공원. 사람 많아서 난 새벽에만 가.", "emotion": "neutral"},
+    {"text": "한강대교 아래. 물살 보기 좋다첨벙.", "emotion": "happy"}
   ]},
   {"id": "fish.noryangjin.1", "kind": "reply", "topic": "noryangjin", "says": ["노량진 어때?", "수산시장 가 봤어?"], "keys": ["노량진", "수산시장", "시장", "낚시터"], "polish": "allow", "replies": [
     {"text": "시장은 시끄러워도 생선은 좋아. 국수도 있고.", "emotion": "neutral"},
@@ -49,7 +52,10 @@
   ]},
   {"id": "fish.animal.1", "topic": "animal", "replies": [
     {"text": "물고기. 그리고 강가 오리들.", "emotion": "happy"},
-    {"text": "조용한 애들은 다 좋아. 시끄러운 강아지는 좀첨벙.", "emotion": "neutral"}
+    {"text": "조용한 애들은 다 좋아. 시끄러운 강아지는 좀첨벙.", "emotion": "neutral"},
+    {"text": "왜가리. 나보다 낚시 잘해.", "emotion": "happy"},
+    {"text": "고양이도 괜찮아. 생선 냄새 맡고 오면 하나 던져 줘첨벙.", "emotion": "neutral"},
+    {"text": "한강 대장. 그 녀석이 제일 좋다.", "emotion": "happy"}
   ]},
   {"id": "fish.photo.1", "topic": "photo", "replies": [
     {"text": "사진? …잡은 거 들고 찍을 때만.", "emotion": "neutral"},

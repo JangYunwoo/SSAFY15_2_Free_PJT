@@ -1,7 +1,10 @@
 [
   {"id": "guide.animal.1", "topic": "animal", "replies": [
     {"text": "동물 좋아요! 명동 골목에 사는 길고양이들 이름도 다 지어 줬어요.", "emotion": "happy"},
-    {"text": "있잖아요, 명동 길고양이들 이름은 제가 다 지어 줬어요. 벌레만 빼고 다 좋아요!", "emotion": "happy"}
+    {"text": "있잖아요, 명동 길고양이들 이름은 제가 다 지어 줬어요. 벌레만 빼고 다 좋아요!", "emotion": "happy"},
+    {"text": "강아지 좋아요! 산책하는 강아지 만나면 저도 모르게 따라가요.", "emotion": "happy"},
+    {"text": "바닷가 마을에선 갈매기랑 친구였어요. 지금도 그 소리가 그리워요.", "emotion": "sad"},
+    {"text": "날개 달린 것도 새는 괜찮아요! 벌레만 아니면요.", "emotion": "neutral"}
   ]},
   {"id": "guide.music.1", "topic": "music", "replies": [
     {"text": "걸을 때 흥얼거리기 좋은 신나는 노래요! 발걸음이 저절로 빨라져요.", "emotion": "happy"},

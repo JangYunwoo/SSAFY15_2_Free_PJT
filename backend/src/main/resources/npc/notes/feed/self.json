@@ -1,7 +1,10 @@
 [
   {"id": "feed.name.1", "reveals": ["feed.name"], "topic": "name", "replies": [
     {"text": "누리예요, 어린이대공원 사육사요. 혹시 밥은 먹었어요?", "emotion": "happy"},
-    {"text": "사육사 누리예요. 다들 누리 언니라고 불러요.", "emotion": "happy"}
+    {"text": "사육사 누리예요. 다들 누리 언니라고 불러요.", "emotion": "happy"},
+    {"text": "누리라고 해요. 동물병원 집 딸이라 어릴 때부터 동물 밥그릇을 챙겼어요.", "emotion": "happy"},
+    {"text": "어린이대공원 사육사 누리예요. 코끼리랑 펭귄이 제 담당이에요.", "emotion": "happy"},
+    {"text": "아이들은 저를 펭귄 언니라고도 불러요. 진짜 이름은 누리예요.", "emotion": "happy"}
   ]},
   {"id": "feed.age.1", "reveals": ["feed.age"], "topic": "age", "replies": [
     {"text": "스물여덟이에요. 사육사는 여덟 해째고요.", "emotion": "neutral"},

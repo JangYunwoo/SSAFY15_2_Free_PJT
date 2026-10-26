@@ -20,7 +20,10 @@
   {"id": "catchball.famous.1", "topic": "famous", "replies": [
     {"text": "고척스카이돔. 지붕이 있어서 공이 바람을 안 타.", "emotion": "happy"},
     {"text": "음, 국립중앙박물관. 왜 그렇게 생겼는지 알려 주는 게 잔뜩이야.", "emotion": "happy"},
-    {"text": "구로디지털단지. 밤에 불빛이 일정하게 켜져사슴.", "emotion": "neutral"}
+    {"text": "구로디지털단지. 밤에 불빛이 일정하게 켜져사슴.", "emotion": "neutral"},
+    {"text": "안양천 둑길. 걸으면서 물결 보면 공 튀는 거랑 닮았어.", "emotion": "neutral"},
+    {"text": "개화산. 내가 자란 숲이 거기 있어, 조용해서 좋아.", "emotion": "happy"},
+    {"text": "항동 철길. 음…그러니까 철길이 왜 곧은지 생각하게 돼.", "emotion": "neutral"}
   ]},
   {"id": "catchball.gocheok.1", "kind": "reply", "topic": "gocheok", "says": ["고척돔 어때?", "고척스카이돔 가 봤어?"], "keys": ["고척", "스카이돔", "돔구장", "돔", "구로"], "polish": "allow", "replies": [
     {"text": "둥근 지붕이라 공이 바람을 안 타. 그래서 튀는 것만 볼 수 있어.", "emotion": "happy"},
@@ -44,7 +47,10 @@
   ]},
   {"id": "catchball.animal.1", "topic": "animal", "replies": [
     {"text": "다 좋아. 왜 그렇게 움직이는지 궁금해서.", "emotion": "happy"},
-    {"text": "어린이대공원 펭귄. 누리한테 물어보러 자주 가.", "emotion": "happy"}
+    {"text": "어린이대공원 펭귄. 누리한테 물어보러 자주 가.", "emotion": "happy"},
+    {"text": "물고기. 첨벙 아저씨 옆에서 보면 물결 따라 움직여.", "emotion": "neutral"},
+    {"text": "토끼는 왜 갑자기 방향을 바꾸는지 궁금해. 튀는 공이랑 비슷해.", "emotion": "happy"},
+    {"text": "음…그러니까 조용한 애들이 좋아. 큰 소리 나면 몸이 굳거든.", "emotion": "neutral"}
   ]},
   {"id": "catchball.photo.1", "topic": "photo", "replies": [
     {"text": "사진? 음, 공이 날아가는 순간이면 찍고 싶어.", "emotion": "neutral"},

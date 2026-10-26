@@ -21,5 +21,12 @@
     {"text": "벌써 해 왔어? 이리 와 봐, 어떻게 됐는지 얘기해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "그건 아까 다 끝났어. 고마워, 덕분에 순찰이 편했어.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁 얘기면 천천히 해도 돼. 광장은 내가 지키고 있으니까.", "emotion": "neutral"}
+  ]},
+  {"id": "rangi.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "너랑 얘기한 건 기억나. 근데 자세한 건 가물가물해, 한 번만 다시 말해 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "응, 우리 전에 얘기했던 거 맞아. 정확히 뭐였는지 헷갈려서, 다시 알려 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안, 잘 기억이 안 나. 다시 말해 주면 이번엔 꼭 기억할게.", "emotion": "sad"},
+    {"text": "솔직히 기억 안 나. 다시 한번 알려 줄래?", "emotion": "neutral"},
+    {"text": "순찰하느라 정신이 없었나 봐. 한 번만 더 얘기해 줘.", "emotion": "neutral"}
   ]}
 ]
