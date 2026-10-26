@@ -208,6 +208,28 @@ class IslandProtoV2Test {
     }
 
     @Test
+    @DisplayName("움직임 줄: 장소가 바뀐 JSON move 뒤 같은 tick 에 바이너리 move 가 와도 장소를 잃지 않음 (수상택시에서 내렸는데 배를 탄 채 걸어 다니던 것)")
+    void 움직임_줄_장소_안_잃음() throws Exception {
+        island.singleWriter(true);
+        Guest old = new Guest(0, 0, false);
+        Guest other = new Guest(5, 0, true);
+        Guest neo = new Guest(10, 0, true);
+        neo.moveJson(10, 0, "boat");
+        ticks(1);
+        assertThat(old.lastOf(neo).get("pl")).isEqualTo("boat");
+        assertThat(other.placeOf.get(neo.id)).isEqualTo("boat");
+
+        neo.moveJson(11, 0, "world");      // 선착장에서 내림 (장소가 바뀐 한 번은 JSON)
+        neo.moveBinary(12, 0, 1, 0.2);     // 같은 tick 안에 이어서 걸음 (바이너리에는 장소 칸이 없음)
+        neo.moveBinary(13, 0, 2, 0.3);
+        ticks(1);
+        assertThat(old.lastOf(neo).get("pl")).as("v1 이 받는 장소").isEqualTo("world");
+        assertThat(((Number) old.lastOf(neo).get("x")).doubleValue()).as("자세는 마지막 바이너리").isEqualTo(13.0);
+        assertThat(other.placeOf.get(neo.id)).as("v2 가 받는 장소 사건").isEqualTo("world");
+        assertThat(((Number) other.lastOf(neo).get("x")).doubleValue()).isCloseTo(13.0, within(0.011));
+    }
+
+    @Test
     @DisplayName("v1 과 v2 가 한 섬에서 서로 보인다: v2 의 바이너리 move 를 v1 이 JSON 으로, v1 의 JSON move 를 v2 가 바이너리로")
     void 섞인_섬() throws Exception {
         Guest old = new Guest(0, 0, false);
