@@ -25,6 +25,7 @@ import { customCar, findCar, opponentsFor, type CarDefinition } from '../vehicle
 import type { Livery } from '../vehicle/cars/Livery';
 import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
+import type { NpcLookLite } from '../world/npcFigure';
 import { seatDriver } from './seat';
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfGtVisual';
@@ -71,6 +72,12 @@ export interface RacingSessionOptions {
   drawnBody?: (() => THREE.Object3D) | null;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
+  /** AI 선수 = 서울섬 주민 (racing/center/islandNpcs): 이름 · 레이싱 차림 외형. 카트는 그 주민이 자리에 앉는다. */
+  aiDrivers?: { name: string; look?: unknown }[];
+  /** create() 가 aiDrivers 로 만든 앉은 주민 (밖에서 넘기지 않음). */
+  aiAvatars?: (THREE.Object3D | null)[];
+  /** 관중 = 서울섬 주민 외형 몇 가지. */
+  crowdLooks?: NpcLookLite[];
   laps?: number;
   /** 그래픽 수준 (없으면 `?quality=` · 저장한 값). */
   quality?: QualityTier;
@@ -259,6 +266,7 @@ export class RacingSession {
       const rivals = opponentsFor(car, opponents).sort((a, b) => b.stats.pi - a.stats.pi);
       const racers: Racer[] = [];
       let k = 0;
+      let npcN = 0;
       for (let slot = 0; slot < total; slot++) {
         if (slot === playerSlot) {
           racers.push(racer(grid ? grid[slot].name : 'YOU', this.player, null, true, colorOf(car)));
@@ -266,7 +274,13 @@ export class RacingSession {
         }
         const g = grid?.[slot];
         const def = g ? customCar(findCar(g.carId), g.stats ?? null, g.livery ?? null) : rivals[k++];
-        const v = new Vehicle(physics, def.physics, def.createVisual(undefined, def.id === car.id ? 1 : 0), track.gridPose(slot), def.gearbox);
+        // AI 칸이면 다음 주민 (멀티 칸은 이름 · 차가 방에서 옴)
+        const npcSlot = !g || (g.driver === 'ai' && !opts.net) ? npcN++ : -1;
+        const npc = npcSlot >= 0 ? opts.aiDrivers?.[npcSlot] ?? null : null;
+        const seat = npcSlot >= 0 ? opts.aiAvatars?.[npcSlot] ?? null : null;
+        const visual = def.createVisual(undefined, def.id === car.id ? 1 : 0, !!seat);
+        if (seat) seatDriver(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, seat);
+        const v = new Vehicle(physics, def.physics, visual, track.gridPose(slot), def.gearbox);
         this.scene.add(v.object3D);
         this.vehicles.push(v);
         this.carOf.set(v, def);
@@ -278,7 +292,7 @@ export class RacingSession {
           aggression: rand,
           seed: slot + 1,
         });
-        const name = g ? g.name : def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model;
+        const name = g ? g.name : npc?.name ?? (def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model);
         racers.push(racer(name, v, ai, false, colorOf(def)));
       }
       this.race = new RaceManager(track, racers, Math.max(1, Math.round(opts.laps ?? 3)));
@@ -383,6 +397,12 @@ export class RacingSession {
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
     if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
+    // AI 카트: 그 주민이 운전석에 (닫힌 GT · F1 조종석은 헬멧 운전자 그대로, 이름만 주민)
+    if (opts.aiDrivers?.length && car.spec.body === 'kart' && !opts.net) {
+      // AI 자리 수: 혼자 = ai, 같이 달리기(grid) = grid 의 AI 칸 (멀티는 차마다 화면이 달라 앉히지 않음)
+      const n = opts.grid ? opts.grid.filter((g) => g.driver === 'ai').length : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
+      opts = { ...opts, aiAvatars: await Promise.all(opts.aiDrivers.slice(0, n).map((d) => (d.look ? seatedAvatar(d.look, 1.15) : Promise.resolve(null)))) };
+    }
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
@@ -390,7 +410,7 @@ export class RacingSession {
       // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
       car.spec.glb ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
-    const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery });
+    const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery, crowdLooks: opts.crowdLooks });
     const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());
     if (session.isTouch) {
       const { TouchControls } = await import('../ui/TouchControls');

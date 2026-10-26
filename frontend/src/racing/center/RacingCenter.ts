@@ -17,10 +17,12 @@ import { racingRoomApi } from '../../api/racingRoomApi.js';
 import { CircuitBackdrop } from './CircuitBackdrop';
 import { CarPreview } from './CarPreview';
 import { PaddockScene } from './PaddockScene';
+import { CLASS_PALETTES, pickNpcs, racingLook, racingNpcRoster } from './islandNpcs';
+import type { NpcLookLite } from '../world/npcFigure';
 import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 import { racingFlow, type RacingFlow } from '../flags';
-import { assistProfileFor, buildSetup, classCatalog, classCarIds, flowBack, type PlayType, type RaceSetup } from './raceSetup';
+import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, flowBack, type PlayType, type RaceSetup } from './raceSetup';
 
 /**
  * 레이싱 센터: 섬에서 들어오는 레이싱 리그 전용 화면 (1단계).
@@ -254,9 +256,10 @@ export class RacingCenter {
     const mine = s.tier === 'silver' && silver.some((x) => x.id === s.carId);
     const color = /^#[0-9a-f]{6}$/i.test(c.color ?? '') ? parseInt(c.color!.slice(1), 16) : null;
     try {
-      const { RacingSession } = await import('../core/RacingSession');
+      const [{ RacingSession }, people] = await Promise.all([import('../core/RacingSession'), this.raceNpcs('silver', 1, 11, [c.name])]);
       if (token !== this.loadToken) return;
       const session = await RacingSession.create(this.container, {
+        ...people, // 같이 달리는 주민이 섬 주민이면 그 주민이 카트에 앉는다
         trackId: tierTracks('silver')[0].id,
         carId: mine ? s.carId : silver[0].id,
         tier: 'silver',
@@ -654,6 +657,26 @@ export class RacingCenter {
       <button type="button" class="rc-start" data-act="mcreate">방 만들기 ▶ <small>Enter</small></button>`;
   }
 
+  /**
+   * 이번 판 사람들 = 서울섬 주민: AI 선수(이름 · 레이싱 슈트 · 헬멧, 카트는 자리에 앉음)와 관중 외형 6가지.
+   * names 가 있으면(랭크전 서버 AI · 같이 달리는 주민) 그 이름의 주민을, 없으면 시드로 고른다. 주민을 못 불러오면 예전 그대로.
+   */
+  private async raceNpcs(tier: TierId, count: number, seed: number, names?: string[]): Promise<{ aiDrivers?: { name: string; look?: unknown }[]; crowdLooks?: NpcLookLite[] }> {
+    try {
+      const roster = await racingNpcRoster();
+      const palette = CLASS_PALETTES[classOfTier(tier)];
+      const picked = names?.length
+        ? names.map((n) => roster.find((x) => x.name === n) ?? { code: '', name: n, tag: '', look: null as unknown as Record<string, unknown> })
+        : pickNpcs(roster, count, seed);
+      const aiDrivers = picked.slice(0, Math.max(count, names?.length ?? 0)).map((n, i) => ({ name: n.name, look: n.look ? racingLook(n.look, seed + i, { palette, number: i + 2 }) : undefined }));
+      const crowdLooks = pickNpcs(roster, 6, seed + 99).map((n) => n.look as NpcLookLite);
+      return { aiDrivers, crowdLooks };
+    } catch (e) {
+      console.warn('island residents for race failed', e);
+      return {};
+    }
+  }
+
   /** 공통 흐름 시작: 혼자(모드 화면) · 멀티 방 만들기 · 방 참가. */
   private beginSolo(): void {
     this.playType = 'solo';
@@ -993,6 +1016,7 @@ export class RacingCenter {
     let ai = s.mode === 'race' ? s.ai : s.mode === 'arcade' ? Math.max(1, s.ai) : 0;
     let laps = s.laps;
     let ticket: Promise<void> = Promise.resolve();
+    let aiNames: string[] | undefined;
     if (s.mode === 'ranked') {
       // 랭크전: 서버가 맵 · 랩 · AI 수를 정한다 → 티켓을 먼저 받고 그 맵을 불러옴
       try {
@@ -1001,6 +1025,7 @@ export class RacingCenter {
         trackId = t.mapId;
         ai = t.aiCount;
         laps = t.laps;
+        aiNames = t.ai?.map((x) => x.name); // 화면 속 AI 도 서버 순위표와 같은 주민
       } catch (err) {
         if (token !== this.loadToken) return;
         this.root.querySelector('.rc-body')!.innerHTML = `<p class="rc-loading error">랭크전을 시작하지 못했어요: ${esc(errorMessage(err))}</p>`;
@@ -1010,9 +1035,10 @@ export class RacingCenter {
       ticket = this.startTicket(trackId, stats);
     }
     try {
-      const { RacingSession } = await import('../core/RacingSession');
+      const [{ RacingSession }, people] = await Promise.all([import('../core/RacingSession'), this.raceNpcs(s.tier, ai, s.seed + trackId.length, aiNames)]);
       if (token !== this.loadToken) return;
       const session = await RacingSession.create(this.container, {
+        ...people,
         trackId,
         carId: s.carId,
         tier: s.tier,
@@ -1090,12 +1116,12 @@ export class RacingCenter {
   }
 
   /** 랭크전 티켓: 내 랭크 티어로, 맵 · 랩 · AI 는 서버가. */
-  private async startRankedTicket(stats: Stats): Promise<{ mapId: string; laps: number; aiCount: number }> {
+  private async startRankedTicket(stats: Stats): Promise<{ mapId: string; laps: number; aiCount: number; ai?: { name: string }[] }> {
     const s = this.selection;
     this.finished = false;
     const rec: RaceRecord = (this.record = { raceId: randomId(), state: 'starting' });
     const res = (await racingLeagueApi.start({ mode: 'ranked', raceId: rec.raceId, tier: s.tier, carId: s.carId, carKey: carKeyOf(s.drawn), stats, assistProfile: assistProfileFor(s.tier, s.diamondAssist) })) as
-      { mapId: string; laps: number; aiCount: number };
+      { mapId: string; laps: number; aiCount: number; ai?: { name: string }[] };
     rec.state = 'ready';
     return res;
   }
@@ -1476,9 +1502,10 @@ export class RacingCenter {
     const owned = new Set(grid.flatMap((g, slot) => (g.driver === 'remote' ? [] : [slot])));
     const s = this.selection;
     try {
-      const [{ RacingSession }, { NetRace }] = await Promise.all([import('../core/RacingSession'), import('../net/NetRace')]);
+      const [{ RacingSession }, { NetRace }, people] = await Promise.all([import('../core/RacingSession'), import('../net/NetRace'), this.raceNpcs(tier, 0, r.laps * 7 + r.code.length)]);
       if (token !== this.loadToken || client !== this.room) return;
       const session = await RacingSession.create(this.container, {
+        crowdLooks: people.crowdLooks, // 관중 = 섬 주민 (모두 같은 화면: 멀티도 혼자와 같은 품질)
         trackId: r.mapId,
         carId: me.carId ?? cars[0].id,
         tier,

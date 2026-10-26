@@ -148,6 +148,7 @@ async function main(): Promise<void> {
     if (loading) loading.textContent = `Loading ${trackEntry.name}…`;
     const [layout, [{ Game }, { findCar }]] = await Promise.all([trackEntry.load(), engine]);
     const game = await Game.create(container, config, findCar(carId), layout, null);
+    if (import.meta.env.DEV) (window as unknown as { __f1?: unknown }).__f1 = game; // 개발용: 스모크가 관중 · 피트 크루를 봄 (섬 __game 과 같음)
     if (loading) loading.textContent = `Preparing ${trackEntry.name}…`;
     await game.prepare();
     game.start();
