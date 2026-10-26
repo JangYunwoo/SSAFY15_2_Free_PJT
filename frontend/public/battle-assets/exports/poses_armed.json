@@ -1,0 +1,94 @@
+{
+  "schema": "avatar-presentation-v1",
+  "units": "radians / metres / seconds",
+  "rootMotion": false,
+  "gameplayAuthority": false,
+  "cancelPose": "armed_or_unarmed",
+  "cancelOn": [
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose",
+    "view_change"
+  ],
+  "reference": "existing BattleRoyaleGame.pose armL/handL local and peer handR; PROP human/animal arm and elbow scales remain authoritative",
+  "poses": {
+    "pistol": {
+      "armL": [
+        -1.05,
+        0,
+        0.08
+      ],
+      "elbowL": [
+        -0.12,
+        0,
+        0
+      ],
+      "armR": [
+        -0.9,
+        -0.14,
+        -0.2
+      ],
+      "elbowR": [
+        -0.48,
+        0,
+        0
+      ]
+    },
+    "rifle": {
+      "armL": [
+        -1.04,
+        0,
+        0.08
+      ],
+      "elbowL": [
+        -0.2,
+        0,
+        0
+      ],
+      "armR": [
+        -1.12,
+        -0.24,
+        -0.16
+      ],
+      "elbowR": [
+        -0.12,
+        0,
+        0
+      ]
+    },
+    "shotgun": {
+      "armL": [
+        -1.02,
+        0,
+        0.08
+      ],
+      "elbowL": [
+        -0.22,
+        0,
+        0
+      ],
+      "armR": [
+        -1.16,
+        -0.29,
+        -0.19
+      ],
+      "elbowR": [
+        -0.08,
+        0,
+        0
+      ]
+    }
+  },
+  "primaryGrip": {
+    "local": "handL",
+    "remote": "handR"
+  },
+  "peerMapping": "swap L/R, mirror Y/Z rotations",
+  "supportHand": "visual only; no required custom gun socket",
+  "idle": {
+    "duration": 2,
+    "loop": true,
+    "amplitudeM": 0.004
+  }
+}

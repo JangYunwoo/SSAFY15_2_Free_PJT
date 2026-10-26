@@ -1,0 +1,79 @@
+import {BATTLE_ACTIONS,BINDABLE_KEYS,normalizeBattleControls,rebindBattleAction,battleKeyLabel} from './battleControls.js';
+import {BATTLE_QUALITY,battlePerformanceText} from './battlePerformance.js';
+import {loadAimProfile,AIM_PROFILE_KEY} from './battleAimCoach.js';
+import {createBattleTrainingSettings} from './battleTrainingOptions.js';
+
+/** Native modal owns focus and makes the game beneath it inert. Escape closes exactly one layer. */
+export function openBattleSettings(game,onClose=()=>{}) {
+  game.settingsDialog?.close();
+  const dialog=document.createElement('dialog');dialog.className='battle-settings';dialog.setAttribute('aria-labelledby','battle-settings-title');
+  dialog.innerHTML='<header><span>PLAYER SETTINGS</span><h2 id="battle-settings-title">플레이 설정</h2><p>바꾸면 바로 적용됩니다. 브라우저 저장 여부는 아래에 알려드려요.</p></header><div class="battle-settings-fields"></div><details><summary>키 설정 · 중복 키 사용 불가</summary><div class="battle-key-grid"></div><p>1 / 2 무기 교체 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준 전환</p></details><p class="battle-settings-message" role="status"></p><footer></footer>';
+  const fields=dialog.querySelector('.battle-settings-fields'),message=dialog.querySelector('.battle-settings-message');
+  const commit=()=>{const saved=game.persistControls();message.textContent=saved?'설정을 저장했어요.':'이번 세션에 적용했어요. 브라우저 저장은 사용할 수 없어요.';};
+  const rangeSettings=createBattleTrainingSettings(game,{onChange:()=>{game.hudPaintAt=0;game.paintHud?.();}});if(rangeSettings)fields.append(rangeSettings);
+  if(game.showAimCoachIntro&&(!game.firstPerson||(game.training&&!game.training.isTutorial&&!game.training.isAimCoach))){
+    const coach=document.createElement('button');coach.type='button';coach.className='btn';coach.textContent='숫자가 어렵다면 · 내 감도 에임 테스트';coach.onclick=()=>{dialog.close();game.showAimCoachIntro();};fields.append(coach);
+  }
+  let previous=game.aimPreviousControls;if(!previous)try{previous=loadAimProfile(globalThis.localStorage)?.before;}catch{}
+  if(previous){const undo=document.createElement('button');undo.type='button';undo.className='btn';undo.textContent='에임 테스트 적용 전 감도로 되돌리기';undo.onclick=()=>{
+    Object.assign(game.controls,previous);const saved=game.persistControls();game.aimPreviousControls=null;
+    if(saved)try{globalThis.localStorage.removeItem(AIM_PROFILE_KEY);}catch{}
+    dialog.close();const next=openBattleSettings(game,onClose);next.querySelector('.battle-settings-message').textContent=saved?'이전 감도로 되돌리고 저장했어요.':'이전 감도를 이번 세션에 적용했어요. 저장은 사용할 수 없어요.';
+  };fields.append(undo);}
+  const sensitivityRows=[];
+  const modeRow=document.createElement('label');modeRow.className='battle-setting-row';modeRow.textContent='감도 기준';
+  const mode=document.createElement('select');mode.setAttribute('aria-label','감도 기준');
+  for(const [value,title]of [['relative','기존 감도 배율'],['cm360','이동 거리로 맞추기 · cm/360']]){const option=document.createElement('option');option.value=value;option.textContent=title;mode.append(option);}
+  mode.value=game.controls.sensitivityMode;
+  const updateMode=()=>{for(const [row,physical]of sensitivityRows)row.hidden=(mode.value==='cm360')!==physical;};
+  mode.onchange=()=>{game.controls.sensitivityMode=mode.value;updateMode();commit();};modeRow.append(mode);fields.append(modeRow);
+  for(const [key,title,min,max,step]of [['dpiDeclared','마우스 DPI · 직접 입력',100,32000,1],['targetCm360','한 바퀴 회전 거리 · cm',5,200,'any'],['calibrationScale','실측 보정 배율',.1,10,'any']]){
+    const label=document.createElement('label');label.className='battle-setting-row';label.textContent=title;
+    const input=document.createElement('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=game.controls[key];input.setAttribute('aria-label',title);
+    input.oninput=()=>{const value=input.valueAsNumber;if(Number.isFinite(value)&&value>=min&&value<=max){game.controls[key]=value;commit();}};
+    input.onchange=()=>{input.value=game.controls[key];};label.append(input);fields.append(label);sensitivityRows.push([label,true]);
+  }
+  const calibrationHelp=document.createElement('small');calibrationHelp.textContent='DPI는 마우스 설정에서 확인해 입력하세요. 한 바퀴 이동을 5회 재고, 보정 배율에 실측 거리 ÷ 목표 거리를 곱해 다시 확인하세요. 브라우저와 장치를 바꾸면 다시 교정하세요.';fields.append(calibrationHelp);sensitivityRows.push([calibrationHelp,true]);
+  const qualityLabel=document.createElement('label');qualityLabel.className='battle-setting-row';qualityLabel.textContent='그래픽 품질';const quality=document.createElement('select');quality.setAttribute('aria-label','그래픽 품질');for(const [id,p]of Object.entries(BATTLE_QUALITY)){const option=document.createElement('option');option.value=id;option.textContent=p.name+(id==='low'?' · 그림자 끄기':id==='balanced'?' · 낮은 해상도 그림자':' · 상세 그림자');quality.append(option);}quality.value=game.controls.graphics;quality.onchange=()=>{game.controls.graphics=quality.value;commit();const perf=fields.querySelector('.battle-perf-note');if(perf)perf.textContent='품질 변경 후 측정을 새로 시작합니다. 메뉴를 닫고 플레이해 주세요.';};qualityLabel.append(quality);fields.append(qualityLabel);if(game.frameStats){const perf=document.createElement('p');perf.className='battle-perf-note';perf.textContent=battlePerformanceText(game.frameStats);fields.append(perf);}
+  for(const [key,title,min,max,step,help] of [
+    ['sensitivity','마우스 감도',.2,2,.001,'낮출수록 같은 마우스 이동으로 천천히 회전해요. 에임 테스트의 세밀한 추천값도 그대로 표시해요.'],
+    ['ads','확대 조준 감도 배율',.2,1.2,.05,'일반 감도에 곱해집니다. Q / 우클릭 확대 조준에 적용돼요.'],
+    ['crosshair','조준점 크기',1,2,.1,'중앙 조준점의 크기만 조절해요. 탄의 성능은 같아요.'],
+    ['weaponSway','총·팔 흔들림',0,1,.1,'0으로 설정하면 장식적인 흔들림을 끕니다. 조준 성능은 같아요.'],
+    ['cameraShake','피격 시 화면 흔들림',0,1,.1,'0에서도 피해량과 공격받은 방향은 표시해요.'],
+    ['damageMask','피격 시 가장자리 효과',0,1,.1,'화면 가장자리 색 효과의 강도입니다. 0이면 끕니다.'],
+  ]) {
+    const label=document.createElement('label');label.className='battle-setting-row';
+    const titleNode=document.createElement('span');titleNode.textContent=title;const output=document.createElement('output');
+    const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=game.controls[key];input.setAttribute('aria-label',title);
+    const detail=document.createElement('small');detail.textContent=help;
+    const update=()=>{output.textContent=Number(input.value).toFixed(key==='sensitivity'?3:2)+'×';};update();
+    input.oninput=()=>{game.controls[key]=Number(input.value);update();commit();};label.append(titleNode,output,input,detail);fields.append(label);if(key==='sensitivity')sensitivityRows.push([label,false]);
+  }
+  updateMode();
+  for(const [key,title] of [['invertY','마우스 Y축 반전'],['rawInput','마우스 가속 없는 입력 요청'],['audioCaptions','방향 소리 자막'],['autoAmmo','소지한 총의 탄약 자동 줍기'],['sprintToggle','달리기를 누를 때마다 켜기·끄기']]) {
+    const label=document.createElement('label');label.className='battle-setting-check';const input=document.createElement('input');input.type='checkbox';input.checked=game.controls[key];
+    input.onchange=()=>{game.controls[key]=input.checked;commit();};label.append(input,document.createTextNode(title));fields.append(label);
+  }
+  const note=document.createElement('small');note.textContent='가속 없는 입력을 지원하지 않으면 일반 마우스 입력으로 연결합니다.';fields.append(note);
+  for(const [id,[title]] of Object.entries(BATTLE_ACTIONS)) {
+    const label=document.createElement('label');label.textContent=title;const select=document.createElement('select');select.setAttribute('aria-label',title+' 키');
+    for(const key of BINDABLE_KEYS.filter(k=>!['Digit1','Digit2'].includes(k))){const option=document.createElement('option');option.value=key;option.textContent=battleKeyLabel(key);select.append(option);}
+    select.value=game.controls.bindings[id];select.onchange=()=>{const error=rebindBattleAction(game.controls,id,select.value);if(error){message.textContent=error;select.value=game.controls.bindings[id];}else commit();};
+    label.append(select);dialog.querySelector('.battle-key-grid').append(label);
+  }
+  const reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='조작·화면 기본값';reset.onclick=()=>{game.controls=normalizeBattleControls();game.persistControls();dialog.close();openBattleSettings(game,onClose);};
+  const close=document.createElement('button');close.type='button';close.className='btn battle-primary';close.textContent='완료 · 돌아가기';close.onclick=()=>dialog.close();
+  dialog.querySelector('footer').append(reset,close);
+  if(game.runUxAudit){const audit=document.createElement('button');audit.type='button';audit.className='btn';audit.textContent='이 화면 UX 점검';audit.onclick=()=>game.runUxAudit();dialog.querySelector('footer').append(audit);}
+  dialog.onkeydown=event=>{
+    event.stopPropagation();if(event.key!=='Tab')return;
+    const focusable=[...dialog.querySelectorAll('button,input,select,textarea,summary,a[href],[tabindex]')].filter(el=>!el.disabled&&el.tabIndex>=0&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden');
+    const first=focusable[0],last=focusable.at(-1),active=document.activeElement;
+    if(!first){event.preventDefault();return;}
+    if(event.shiftKey?(active===first||!dialog.contains(active)):(active===last||!dialog.contains(active))){event.preventDefault();(event.shiftKey?last:first).focus();}
+  };dialog.oncancel=event=>{event.preventDefault();dialog.close();};
+  dialog.onclose=()=>{dialog.remove();if(game.settingsDialog===dialog)game.settingsDialog=null;onClose();};
+  document.body.append(dialog);game.settingsDialog=dialog;dialog.showModal();mode.focus();
+  return dialog;
+}

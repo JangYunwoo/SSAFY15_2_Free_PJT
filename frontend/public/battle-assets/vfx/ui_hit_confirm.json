@@ -1,0 +1,6 @@
+{
+  "durationMs": 120,
+  "trigger": "server confirms my hit only",
+  "coalesce": "refresh; no stacking",
+  "centralEmptyPixels": 10
+}

@@ -1,0 +1,18 @@
+import {battleCategory} from './battleModel.js';
+export function battleRoundPresentation(room,me){
+ const finished=room.phase==='finished',survivors=room.players.filter(p=>p.alive).length;
+ return {finished,canSpectate:!finished&&room.phase==='playing'&&!me.alive&&survivors>0,
+  standing:me.alive?(survivors>1?'공동 1위':'1위'):me.placement+'위',
+  outcome:me.alive?(survivors>1?'제한 시간 종료 · 공동 1위':'최후 생존 · 경기 종료'):'탈락 · '+me.placement+'위',
+  status:finished?(room.practice?'봇 연습 종료 · 대전 기록과 보상에 반영하지 않아요':room.resultSaved?'경기 기록 저장 완료':'경기 기록 저장 중…'):'남은 참가자를 관전할 수 있어요.'};
+}
+export function resultLoadout(telemetry){return (telemetry?.loadout||[]).filter(g=>['pistol','rifle','shotgun'].includes(g.category)).slice(0,2);}
+export function nextBattleTip(t){if(t?.cause==='zone')return '다음 판에는 수축 전에 지도 원을 확인하고 가까운 엄폐물을 따라 이동해 보세요.';if(t?.drySeconds>10)return '다음 판에는 예비 탄약을 먼저 챙기고 두 번째 총도 확보해 보세요.';if(t?.shotsFired>5&&t?.shotsHit/t.shotsFired<.2)return '사격장에서 짧게 점사하며 조준점을 표적에 유지해 보세요.';return '이번 판과 다른 카테고리나 그림으로 다시 도전해 보세요.';}
+export function gunArtCanvas(art,category){const canvas=document.createElement('canvas');canvas.width=64;canvas.height=40;canvas.className='battle-result-art';canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`이번 판 ${battleCategory(category).name} 그림`);if(Array.isArray(art?.pixels)&&art.pixels.length===10240){const ctx=canvas.getContext('2d'),data=ctx.createImageData(64,40);data.data.set(art.pixels);ctx.putImageData(data,0,0);}return canvas;}
+export function appendBattleResultArt(panel,telemetry,artFor){
+ const guns=resultLoadout(telemetry);if(!guns.length)return;
+ const section=document.createElement('section');section.className='battle-result-guns';const title=document.createElement('h3');title.textContent='이번 판, 내 총';section.append(title);
+ for(const gun of guns){const card=document.createElement('figure'),caption=document.createElement('figcaption');caption.textContent=battleCategory(gun.category).name+' · '+['power','reload','stable'].map((kind,i)=>['위력','장전','안정'][i]+' '+(gun.mods?.[kind]||0)).join(' / ');card.append(gunArtCanvas(artFor(gun.category),gun.category),caption);section.append(card);}
+ const stats=document.createElement('p');stats.textContent=(telemetry.categories||[]).map(c=>`${battleCategory(c.category).name} · 발사 ${c.shots} / 피해 ${Math.round(c.damage)} / 처치 ${c.kills}`).join('  ·  ');section.append(stats);
+ const upgrades=document.createElement('p');upgrades.textContent=telemetry.upgrades?.length?'강화 기록 · '+telemetry.upgrades.map(u=>`${u.at.toFixed(0)}초 ${battleCategory(u.category).name} ${ {power:'위력',reload:'장전',stable:'안정'}[u.kind]} ${u.level}`).join(' → '):'이번 판에는 총을 강화하지 않았어요.';section.append(upgrades);panel.append(section);
+}

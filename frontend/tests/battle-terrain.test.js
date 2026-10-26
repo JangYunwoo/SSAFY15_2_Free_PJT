@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {setBattleTerrain,battleHeight,battleGroundHit} from '../src/game/minigames/battleTerrain.js';
+import {battleCameraFrame} from '../src/game/minigames/battleCamera.js';
+import {createHeightSampler} from '../src/review/world.js';
+const field=JSON.parse(fs.readFileSync(new URL('../../shared/battle-terrain.json',import.meta.url))),visual=JSON.parse(fs.readFileSync(new URL('../public/battle-assets/exports/arena_heightfield.json',import.meta.url)));
+setBattleTerrain(field);
+test('server resource and actual rendered heightfield have identical heights and version',()=>{assert.equal(field.version,visual.physicsVersion);assert.deepEqual(field.heights,visual.heights);});
+test('physics sampler follows every rendered triangle including sub-cell positions',()=>{const rendered=createHeightSampler(visual);for(let i=0;i<1000;i++){const x=-109+(i*3.713)%218,z=-109+(i*7.811)%218;assert.ok(Math.abs(battleHeight(x,z)-rendered.heightAt(x,z))<1e-9);}});
+test('ground collision detects a ridge before an unobstructed endpoint',()=>{const max=Math.max(...field.heights.slice(0,60000));assert.ok(max>0);for(const [x,z]of [[80,0],[0,0],[-36,-36],[55.15,-25.35]]){const y=battleHeight(x,z);assert.ok(Math.abs(battleGroundHit({x,y:y+2,z},{x,y:y-2,z})-.5)<1e-9);assert.equal(battleGroundHit({x,y:y+.01,z},{x,y:y+2,z}),Infinity);}});
+test('third-person canonical eye and camera floor follow new terrain at all 8 starts',()=>{for(let i=0;i<8;i++){const a=i*Math.PI/4,x=Math.cos(a)*80,z=Math.sin(a)*80;for(const pitch of [-1,0,1]){const frame=battleCameraFrame({x,z},a,pitch,[]);assert.ok(Math.abs(frame.eye.y-battleHeight(x,z)-1.25)<1e-9);assert.ok(frame.position.y>=battleHeight(frame.position.x,frame.position.z)+.2499);assert.ok(Object.values(frame.target).every(Number.isFinite));}}});
+test('canonical ray aims at the ground rather than a hidden point below it',()=>{const eye={x:70,z:70},frame=battleCameraFrame(eye,0,-.4,[]);assert.ok(Math.abs(frame.target.y-battleHeight(frame.target.x,frame.target.z))<1e-6);});

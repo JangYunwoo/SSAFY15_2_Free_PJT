@@ -1,0 +1,26 @@
+{
+  "texture": "vfx/impact_environment.png",
+  "columns": 4,
+  "rows": 2,
+  "frames": 8,
+  "durationMs": 240,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "transparent": true,
+  "depthTest": true,
+  "depthWrite": false,
+  "additive": false,
+  "cleanup": [
+    "finish",
+    "cancel",
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose"
+  ],
+  "radiusM": 0.25,
+  "poolCap": 16,
+  "orientation": "outward surface normal; require impact point/normal"
+}
