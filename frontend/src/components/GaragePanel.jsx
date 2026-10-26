@@ -82,6 +82,7 @@ export default function GaragePanel({ engine }) {
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
+  const customDirty = useRef(false); // 꾸미기 탭에 저장 안 한 편집이 있음
   const resume = useRef(false);  // 이번에 연 뒤 아직 사용자가 탭을 고르지 않음 → 작업이 있으면 그리기 탭으로
   const note = hint || jobNote;
 
@@ -142,12 +143,21 @@ export default function GaragePanel({ engine }) {
   if (!open) return null;
 
   // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
-  const close = () => { garageJob.detach(); engine?.closeGarage(); };
+  // 꾸미기에 저장 안 한 편집이 있으면 닫기 · 다른 탭 전에 묻는다 (사본은 이 탭에 남아 다음에 이어 고칠 수 있음)
+  const leaveOk = () => !customDirty.current || typeof window === 'undefined'
+    || window.confirm('저장 안 한 꾸미기가 있어요. 그래도 나갈까요? (이 탭에 사본이 남아서 다음에 이어 고칠 수 있어요)');
+  const close = () => { if (!leaveOk()) return; customDirty.current = false; garageJob.detach(); engine?.closeGarage(); };
+  // Esc 는 섬(engine)이 창을 닫는다. 저장 안 한 편집이 있으면 여기서 먼저 받아 물어본다
+  const escape = (e) => { if (e.key === 'Escape' && customDirty.current) { e.preventDefault(); close(); } };
 
   const reset = () => { setHint(''); garageJob.dismiss(); };
 
   // 사용자가 탭을 직접 고르면 작업 이어 보기로 끌고 가지 않는다
-  const choose = (t) => { resume.current = false; setTab(t); };
+  const choose = (t) => {
+    if (tab === 'custom' && t !== 'custom' && !leaveOk()) return;
+    if (t !== 'custom') customDirty.current = false;
+    resume.current = false; setTab(t);
+  };
   // 진입 화면에서 방식 고르기: AI 는 옆모습 그림이 있어야 AI 단추가 보여서 옆모습으로 맞춘다
   function pickMode(m) {
     gaEvent('vehicle_creation_mode_selected', { mode: m });
@@ -248,7 +258,7 @@ export default function GaragePanel({ engine }) {
   const cells = view === 'both' ? ['front', 'side'] : ['front'];
 
   return (
-    <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기">
+    <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기" onKeyDown={escape}>
       <div className={`panel garage${drawFit ? ' draw-fit' : ''}${flow ? ' vce-on' : ''}`}>
         <div className="shop-head">
           <h2>🚗 내 차 만들기</h2>
@@ -270,7 +280,7 @@ export default function GaragePanel({ engine }) {
 
         {tab === 'shop' && <VehicleModelShop engine={engine} coins={coins} />}
 
-        {tab === 'custom' && <VehicleCustomizationPanel engine={engine} />}
+        {tab === 'custom' && <VehicleCustomizationPanel engine={engine} newFlow={flow} onDirtyChange={(d) => { customDirty.current = d; }} onShop={() => choose('shop')} />}
 
         {tab === 'draw' && drawn && (
           <div className="garage-body">
