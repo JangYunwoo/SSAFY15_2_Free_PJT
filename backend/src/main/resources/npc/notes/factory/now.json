@@ -56,7 +56,10 @@
   ]},
   {"id": "factory.weather.1", "topic": "weather", "replies": [
     {"text": "맑다. 습기 없어서 기계가 잘 돈다.", "emotion": "happy"},
-    {"text": "라디오에서 내일까지 맑다더군. 빨래 하기 좋다곰.", "emotion": "neutral"}
+    {"text": "라디오에서 내일까지 맑다더군. 빨래 하기 좋다곰.", "emotion": "neutral"},
+    {"text": "비 오면 공장 바닥이 미끄럽다. 오늘은 그 걱정 없다.", "emotion": "happy"},
+    {"text": "더운 날은 기계가 빨리 달아오른다. 한 시간마다 온도 잰다곰.", "emotion": "neutral"},
+    {"text": "바람 분다. 용접 불꽃 날릴까 봐 창문은 닫아 둔다.", "emotion": "neutral"}
   ]},
   {"id": "factory.rain.1", "topic": "rain", "replies": [
     {"text": "비 오면 창고 문부터 닫는다. 부품이 녹슨다.", "emotion": "neutral"},

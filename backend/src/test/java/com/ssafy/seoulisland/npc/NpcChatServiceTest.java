@@ -475,20 +475,24 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("Ollama 가 꺼졌거나 JSON 이 아니거나 speech 가 없으면 503 NPC_UNAVAILABLE")
+    @DisplayName("Ollama 가 꺼졌거나 JSON 이 아니거나 speech 가 없으면 503 대신 그 주민의 노트로 대답 (5단계, mode=rest)")
     void unavailableWhenModelFails() {
         NpcChatService down = service(new FakeLlm(m -> {
             throw new NpcLlmException("연결 실패", null);
         }), true, 20);
-        assertThatThrownBy(() -> down.chat(ME, "rangi", say("안녕"))).extracting("code").isEqualTo("NPC_UNAVAILABLE");
-        assertThatThrownBy(() -> service(new FakeLlm(m -> "어흥"), true, 20).chat(ME, "rangi", say("안녕")))
-                .extracting("code").isEqualTo("NPC_UNAVAILABLE");
-        assertThatThrownBy(() -> service(new FakeLlm(m -> "{\"emotion\":\"happy\"}"), true, 20).chat(ME, "rangi", say("안녕")))
-                .extracting("code").isEqualTo("NPC_UNAVAILABLE");
+        ChatReply r = down.chat(ME, "rangi", say("안녕"));
+        assertThat(r.mode()).isEqualTo(NpcChatService.REST);
+        assertThat(r.note()).startsWith("rangi.");
+        for (String bad : List.of("어흥", "{\"emotion\":\"happy\"}")) {
+            ChatReply notes = service(new FakeLlm(m -> bad), true, 20).chat(ME, "rangi", say("안녕"));
+            assertThat(notes.mode()).as(bad).isEqualTo(NpcChatService.REST);
+            assertThat(notes.speech()).as(bad).isNotBlank();
+        }
+        assertThat(down.statsSnapshot()).extractingByKey("llmFallback").isEqualTo(Map.of("llm_error", 1L));
     }
 
     @Test
-    @DisplayName("한자나 소문자 영어 낱말이 섞이면 한 번 다시 묻고, 또 섞이면 503")
+    @DisplayName("한자나 소문자 영어 낱말이 섞이면 한 번 다시 묻고, 또 섞이면 노트")
     void retriesForeignText() {
         String[] answers = {"{\"emotion\":\"happy\",\"speech\":\"어 ton 뭐 했어?\"}", "{\"emotion\":\"happy\",\"speech\":\"KTX 타고 왔어!\"}"};
         int[] n = {0};
@@ -497,7 +501,9 @@ class NpcChatServiceTest {
         assertThat(once.calls).hasSize(2);
 
         FakeLlm always = new FakeLlm(m -> "{\"emotion\":\"happy\",\"speech\":\"你好 랑이야\"}");
-        assertThatThrownBy(() -> service(always, true, 20).chat(ME, "rangi", say("안녕"))).extracting("code").isEqualTo("NPC_UNAVAILABLE");
+        ChatReply notes = service(always, true, 20).chat(ME, "rangi", say("안녕"));
+        assertThat(notes.mode()).isEqualTo(NpcChatService.REST); // 두 번 다 섞이면 노트 (5단계, 예전엔 503)
+        assertThat(notes.speech()).doesNotContain("你好");
         assertThat(always.calls).hasSize(NpcChatService.MAX_ATTEMPTS);
     }
 

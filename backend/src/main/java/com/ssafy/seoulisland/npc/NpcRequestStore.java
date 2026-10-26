@@ -68,6 +68,14 @@ interface NpcRequestStore {
     /** 단짝 선물: 처음이면 아이템을 주고 true, 이미 받았으면 아무것도 안 하고 false */
     boolean gift(UUID player, String npc, String item);
 
+    /**
+     * since 이후 같은 부탁에 벨이 두 번 넘게 나간 부탁 수 (6단계 관리자 경고, 0 이어야 한다). 멱등 키 · 행 잠금이 막지만
+     * 다른 경로(관리자 수동 지급 등)로 섞였는지 운영 화면에서 바로 보게 한다. 테스트 저장소는 0
+     */
+    default long duplicateRewards(Instant since) {
+        return 0;
+    }
+
     /** 메모리에 두는 부탁 (테스트 · DB 없는 실행). items: 회원별 가방 작물 수 (가져다주기) · coins: 받은 벨 */
     final class Local implements NpcRequestStore {
         final Map<String, Row> rows = new ConcurrentHashMap<>();

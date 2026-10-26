@@ -21,5 +21,12 @@
     {"text": "예상보다 빨리 마치셨습니다. 결과를 말씀해 주십시오.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 부탁은 이미 끝났습니다. 정확한 일 처리, 고맙습니다.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁할 일은 미리 정리해 둡니다. 생기면 순서대로 말씀드리겠습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "대화한 기억은 있습니다. 다만 세부 내용이 확실하지 않으니 다시 말씀해 주십시오.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "전에 이야기 나눈 것은 확인됩니다. 정확한 내용은 한 번 더 알려 주십시오.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "죄송합니다, 기억나지 않습니다. 다시 말씀해 주시면 기록해 두겠습니다.", "emotion": "sad"},
+    {"text": "확실하지 않은 것은 말하지 않겠습니다. 처음부터 다시 알려 주십시오.", "emotion": "neutral"},
+    {"text": "제 비행 일지에는 없는 내용입니다. 다시 말씀해 주시겠습니까?", "emotion": "neutral"}
   ]}
 ]

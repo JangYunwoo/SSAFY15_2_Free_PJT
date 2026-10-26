@@ -95,6 +95,16 @@ class NpcRequestRows implements NpcRequestStore {
     }
 
     @Override
+    public long duplicateRewards(Instant since) {
+        return db.sql("""
+                SELECT count(*) FROM (
+                    SELECT t.reason_id FROM coin_transactions t JOIN npc_requests r ON r.id = t.reason_id
+                    WHERE t.reason_type = 'QUEST_REWARD' AND t.created_at >= ?
+                    GROUP BY t.reason_id HAVING count(*) > 1) d""")
+                .param(Timestamp.from(since)).query(Long.class).single();
+    }
+
+    @Override
     public boolean gifted(UUID player, String npc) {
         return db.sql("SELECT EXISTS(SELECT 1 FROM npc_gifts WHERE player_id = ? AND npc_code = ?)").params(player, npc)
                 .query(Boolean.class).single();

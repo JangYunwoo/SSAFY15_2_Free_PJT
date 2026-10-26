@@ -52,7 +52,10 @@
   ]},
   {"id": "flight.weather.1", "topic": "weather", "replies": [
     {"text": "오늘은 맑음, 바람은 초속 사 미터입니다. 비행하기 좋습니다, 이상입니다.", "emotion": "happy"},
-    {"text": "구름이 높게 떠 있으면 내일까지 맑습니다. 낮게 깔리면 우산을 챙기십시오.", "emotion": "neutral"}
+    {"text": "구름이 높게 떠 있으면 내일까지 맑습니다. 낮게 깔리면 우산을 챙기십시오.", "emotion": "neutral"},
+    {"text": "오늘 바람은 서풍입니다. 이착륙 방향을 바꿔야 해서 조금 바쁩니다.", "emotion": "neutral"},
+    {"text": "안개가 짙으면 출발이 늦어집니다. 서두르지 않는 게 원칙입니다.", "emotion": "neutral"},
+    {"text": "먹구름이 높이 쌓이면 천둥이 옵니다. 그런 날은 비행을 미룹니다.", "emotion": "scared"}
   ]},
   {"id": "flight.rain.1", "topic": "rain", "replies": [
     {"text": "비는 오후 세 시쯤 그칠 겁니다. 그 뒤로 일정을 잡으십시오.", "emotion": "neutral"},

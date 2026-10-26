@@ -1,7 +1,10 @@
 [
   {"id": "catchball.name.1", "reveals": ["catchball.name"], "topic": "name", "replies": [
     {"text": "피융. 공 날아가는 소리라서.", "emotion": "neutral"},
-    {"text": "피융이야. 고척돔 앞에서 공 받아.", "emotion": "happy"}
+    {"text": "피융이야. 고척돔 앞에서 공 받아.", "emotion": "happy"},
+    {"text": "음…그러니까, 피융이야. 개화산 숲에서 쌍둥이 누나랑 컸어.", "emotion": "neutral"},
+    {"text": "고척 수비수 피융. 공책 열한 권 쓴 걸로 좀 알려졌어.", "emotion": "happy"},
+    {"text": "다들 궁금이라고도 불러. 진짜 이름은 피융이야.", "emotion": "neutral"}
   ]},
   {"id": "catchball.age.1", "reveals": ["catchball.age"], "topic": "age", "replies": [
     {"text": "스물다섯. 수비는 스무 살에 시작했어.", "emotion": "neutral"},

@@ -51,6 +51,8 @@ import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
 import { seaFishingSpot } from './seaFishingShore.js';
 import { WorldSeaFishing } from './worldSeaFishing.js';
+import { pickGuestSeaFish } from './seaFishCatalog.js';
+import { fishingApi } from '../api/fishingApi.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
@@ -319,10 +321,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let nearest = null, goal = null, stepT = 0, hint = true, nearKind = null;
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
   let casinoPending = null;
-  const seaFishing = new WorldSeaFishing(world.scene, floaters, (size) => {
+  const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish) => {
+    const caught = save.member ? await fishingApi.claim(fish.castId) : fish;
     const dex = (S.dex ||= {});
-    dex['송사리'] = Math.max(dex['송사리'] || 0, size);
+    dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
+    return caught;
+  }, () => {
+    if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
+    return save.member ? fishingApi.cast() : pickGuestSeaFish();
   });
   let seaFishingView = null;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
@@ -1338,14 +1345,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (n.kind === 'roulette') { sfx.open(); api.openRoulette(); }
     else if (n.kind === 'poker') { sfx.open(); api.openPoker(); }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
+    else if (n.kind === 'fish-buyer') {
+      sfx.click();
+      if (!save.member || !save.authenticated) { toast('로그인한 주민의 생선만 수산시장에서 판매할 수 있어요'); return; }
+      openShopPanel('fishmarket');
+    }
     else if (n.kind === 'fishing-guide') {
       sfx.click();
-      const fishing = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'fish');
-      const place = fishing && currentMapPlaces().find((p) => p.cat === '미니게임' && p.x === fishing.x && p.z === fishing.z);
-      if (!place) { openDialog({ ...n, lines: ['지금은 낚시 부두 안내를 준비 중이에요.\n시장 안을 먼저 둘러봐 주세요.'] }); return; }
-      openDialog({ ...n, choices: ['부두까지 길 안내', '더 둘러볼게요'], onChoose: (choice) => {
-        if (choice === 'yes') leaveShop(() => startNavigation(place.id));
-      } });
+      openDialog(n);
     }
     else if (n.kind === 'keeper') { sfx.click(); openDialog({ ...n, after: () => openShopPanel(interior.info.panel) }); }
     else if (n.kind === 'closet') openShopPanel('wardrobe');

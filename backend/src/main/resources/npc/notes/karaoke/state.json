@@ -21,5 +21,12 @@
     {"text": "벌써 해 왔어? 완전 빠르다, 어떻게 됐는지 빨리 말해 줘!", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "그건 아까 끝났잖아~ 고마워, 오늘 목소리 더 잘 나올 것 같아.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁? 노래 생각만 하다 까먹었어, 생각나면 말할게!", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 수다 떤 건 기억나! 근데 무슨 얘기였는지 가물가물해, 다시 말해 줘.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "너 왔던 건 알아냥. 노래 소리에 섞여서 흐릿하니까 한 번만 더 말해.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "에이, 까먹었어. 지금 이 순간만 사는 고양이라 그래, 다시 말해 줘!", "emotion": "neutral"},
+    {"text": "미안, 기억 안 나. 한 소절씩 다시 말해 줄래?", "emotion": "sad"},
+    {"text": "음악 소리에 묻혔나 봐. 다시 한번 말해 줘!", "emotion": "neutral"}
   ]}
 ]

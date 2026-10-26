@@ -21,5 +21,12 @@
     {"text": "해 왔어? …줘 봐, 어땠는지 말해.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "그건 끝났어. 고맙다.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁… 미끼 갈고 나서 생각해 볼게.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "얘기한 건 기억해. 자세한 건 흐려, 다시 말해 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "왔던 건 알아. 뭐라 했는지는 물에 흘려보냈어, 한 번 더첨벙.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "기억 안 나. 다시 말해.", "emotion": "neutral"},
+    {"text": "찌만 보느라 못 들었나 봐. 다시 말해 줘.", "emotion": "neutral"},
+    {"text": "모르겠다. 천천히 한 번 더 말해 봐.", "emotion": "neutral"}
   ]}
 ]

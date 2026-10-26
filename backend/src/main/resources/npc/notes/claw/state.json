@@ -21,5 +21,12 @@
     {"text": "벌써 했어? 내 예상보다 빠른데, 얼른 말해 봐.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "오늘 부탁은 벌써 끝났잖아. 깨끗이 인정, 고마워!", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁? 황금 해치 뽑아 달라는 건 아니니까 걱정 마.", "emotion": "happy"}
+  ]},
+  {"id": "claw.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "너랑 떠든 건 기억나. 근데 공책에 안 적어서 흐려, 다시 말해 봐.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "들은 건 같은데 정확히는 모르겠다냥. 한 번 더 말해 주면 이번엔 적을게.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "솔직히 기억 안 나. 지면 깨끗이 인정하는 게 내 규칙이야.", "emotion": "neutral"},
+    {"text": "근데 반대로 생각해 보면 네가 다시 말해 주면 되잖아. 알려 줘!", "emotion": "happy"},
+    {"text": "몰라, 까먹었어. 다시 말해 주면 공책에 적어 둘게.", "emotion": "neutral"}
   ]}
 ]

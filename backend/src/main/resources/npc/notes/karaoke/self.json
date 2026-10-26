@@ -1,7 +1,10 @@
 [
   {"id": "karaoke.name.1", "reveals": ["karaoke.name"], "topic": "name", "replies": [
     {"text": "나는 레미! 홍대 코인노래방 지키는 하얀 고양이다냥.", "emotion": "happy"},
-    {"text": "레미야. 이름 외워 둬, 언젠가 유명해질 거니까.", "emotion": "happy"}
+    {"text": "레미야. 이름 외워 둬, 언젠가 유명해질 거니까.", "emotion": "happy"},
+    {"text": "레미! 음계 레랑 미에서 따온 이름이야, 좋지?", "emotion": "happy"},
+    {"text": "홍대 밤 가게지기 레미야. 사장님보다 내가 더 유명하다냥.", "emotion": "happy"},
+    {"text": "싸피는 날 꼬마 가수라고 불러. 진짜 이름은 레미야.", "emotion": "happy"}
   ]},
   {"id": "karaoke.age.1", "reveals": ["karaoke.age"], "topic": "age", "replies": [
     {"text": "스물한 살! 목소리는 아직 열일곱 같다는 소리 들어.", "emotion": "happy"},

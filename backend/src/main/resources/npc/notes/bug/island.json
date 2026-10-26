@@ -24,7 +24,10 @@
   {"id": "bug.famous.1", "topic": "famous", "replies": [
     {"text": "노들섬 강가 노을. 하늘이 꼭 물감 번진 것 같아.", "emotion": "happy"},
     {"text": "서울숲. 나무가 많아서 숨이 깊어져음매.", "emotion": "happy"},
-    {"text": "시끄럽지 않은 데라면 다 좋아. 명소는 잘 몰라.", "emotion": "neutral"}
+    {"text": "시끄럽지 않은 데라면 다 좋아. 명소는 잘 몰라.", "emotion": "neutral"},
+    {"text": "노들섬 잔디마당. 누워서 구름 보면 꼭 큰 이불 같아.", "emotion": "happy"},
+    {"text": "선유도공원. 오래된 물탱크에 풀이 자라서 꼭 동화 같아.", "emotion": "happy"},
+    {"text": "여의도 샛강 숲길. 조용해서 벌레 소리가 다 들려음매.", "emotion": "neutral"}
   ]},
   {"id": "bug.bell.1", "topic": "bell", "replies": [
     {"text": "벨은… 채소 조금 팔아서 씨앗 살 만큼만 있어.", "emotion": "neutral"},
@@ -44,7 +47,10 @@
   ]},
   {"id": "bug.animal.1", "topic": "animal", "replies": [
     {"text": "다 좋아. 특히 개미랑 무당벌레 같은 작은 애들.", "emotion": "happy"},
-    {"text": "강아지는 좋은데 짖으면 깜짝 놀라음매.", "emotion": "neutral"}
+    {"text": "강아지는 좋은데 짖으면 깜짝 놀라음매.", "emotion": "neutral"},
+    {"text": "달팽이 느림보가 제일 좋아. 나랑 걷는 속도가 같거든.", "emotion": "happy"},
+    {"text": "지렁이 꿈틀이도 좋아. 흙을 꼭 이불처럼 폭신하게 만들어 줘.", "emotion": "happy"},
+    {"text": "어린이대공원 동물들도 좋아음매. 내 채소 먹고 자라거든.", "emotion": "happy"}
   ]},
   {"id": "bug.photo.1", "topic": "photo", "replies": [
     {"text": "사진은 상추 옆에서 찍자. 찰칵이 그 자리가 예쁘대.", "emotion": "happy"},

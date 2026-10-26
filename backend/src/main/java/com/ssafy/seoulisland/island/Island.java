@@ -1518,6 +1518,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 && account.equals(r.member.accountId()) && "shop:casino".equals(r.place));
     }
 
+    /** 바다낚시 어획은 섬에 접속해 월드에 있는 회원만 기록한다. */
+    public synchronized boolean atFishingWorld(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "world".equals(r.place));
+    }
+
+    /** 수산시장 판매는 매입상과 같은 실내에 있을 때만 허용한다. */
+    public synchronized boolean atNoryangjinMarket(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "shop:noryangjin".equals(r.place));
+    }
+
     /** 잭팟 알림은 강원 섬에 머무는 주민에게만 보낸다. */
     public synchronized void announceGangwonJackpot(UUID account, long payout) {
         String winner = residents.values().stream().filter(r -> r.joined && r.member != null

@@ -211,6 +211,15 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcReportStore reports;
     /** 운영 숫자 최근 24시간 (설계 14-2 11단계, 서버 메모리) */
     private final NpcStats stats;
+    /** LLM 회로 차단기 (5단계): 잇단 실패면 잠깐 LLM 을 건너뛰고 바로 노트 */
+    private final NpcBreaker breaker;
+    /**
+     * 운영 모드 (6단계, 관리자 화면): auto(GPU 가 있으면 LLM) · notes(LLM 끔 — 모두 쉬는 모드 노트) · off(주민 대화 끔 — NPC_DISABLED,
+     * 화면은 고정 대사. 생활 · 부탁은 그대로). 서버 메모리에만 두므로 다시 켜면 auto — 오래 끄려면 NPC_ENABLED=false
+     */
+    private volatile String control = AUTO;
+    static final String AUTO = "auto", NOTES_ONLY = "notes", OFF = "off";
+    static final List<String> CONTROLS = List.of(AUTO, NOTES_ONLY, OFF);
     private final NpcSeats seats;
     private final NpcScene scene = new NpcScene();
     /** 주민 상태 · 기분 (설계 4장). 기분은 서버 메모리라 다시 켜면 바탕 기분에서 시작 */
@@ -221,6 +230,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcCompanions companions = new NpcCompanions();
     /** "{npc}:{playerId}" → 최근 쓴 노트 변형 id (오래된 것부터, {@value #RECENT}개까지). 서버 메모리에만 둔다 */
     private final Map<String, Deque<String>> recent = new ConcurrentHashMap<>();
+    /** "{npc}:{playerId}" → 최근 LLM 대사 문장 (공백 뺀 꼴, {@value #RECENT_SAID}개까지). 같은 말 되풀이 막기 (반복 감소). 서버 메모리에만 */
+    private final Map<String, Deque<String>> said = new ConcurrentHashMap<>();
+    static final int RECENT_SAID = 12;
     /** 쉬는 모드에서 노트를 못 찾은 말 (설계 6-4 의 후보 기록: 플레이어 id 없이 말 · 주민만) */
     private static final Logger restLog = LoggerFactory.getLogger("npc.rest");
     /**
@@ -256,6 +268,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         this.requests = requests;
         this.reports = reports;
         this.stats = new NpcStats(clock);
+        this.breaker = new NpcBreaker(clock);
         this.props = props;
         this.llm = llm;
         this.json = json;
@@ -431,7 +444,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
-        if (!props.enabled()) {
+        if (!props.enabled() || OFF.equals(control)) {
             throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
         }
         NpcPersonas.Persona persona = NpcPersonas.find(npcCode)
@@ -533,7 +546,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 raw = llm.complete(messages);
             } catch (NpcLlmException e) {
                 log.warn("NPC LLM 호출 실패 npc={} model={}: {}", npcCode, props.model(), e.getMessage());
-                throw unavailable();
+                return llmFallback(me, npcCode, player, message, intent, now, request, failure(e)).withBond(bond).withRequest(told);
             }
             try {
                 // 다듬기(문장 수 자르기)를 먼저 한다: 금칙어 되묻기 예외("프롬프트? 그게 뭐야")는 '?' 를 보는데,
@@ -572,6 +585,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     used(me, npcCode, safe.variant());
                     noteId = safe.variant();
                     said = new Said(fill(safe.reply().text(), player, now, request), emotion(safe.reply().emotion()), "");
+                } else if (attempt < MAX_ATTEMPTS && repeats(me.playerId(), npcCode, said.speech())) {
+                    // 같은 플레이어에게 최근에 한 문장을 또 함 (반복 감소): 한 번만 다시 묻는다. 또 나오면 그대로 둔다
+                    log.info("npc.repeat npc={} attempt={}", npcCode, attempt);
+                    continue;
                 } else if (attempt < MAX_ATTEMPTS && !unlike(npcCode, said.speech()).isEmpty()) {
                     // 이 주민답지 않은 말(상담원 말투 · avoid, 2단계): 한 번만 다시 묻는다. 또 나오면 그대로 둔다 (대답을 막을 만큼은 아님)
                     log.info("npc.voice npc={} unlike={} attempt={}", npcCode, unlike(npcCode, said.speech()), attempt);
@@ -584,6 +601,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     said = untic(npcCode, dropUnlike(npcCode, said), history);
                 }
                 {
+                    breaker.success();
+                    remember(me.playerId(), npcCode, said.speech());
                     ChatReply reply = say(me, npcCode, player, said, intent).withBond(bond).withRequest(told);
                     if (noteId != null) {
                         reply = reply.withNote(noteId); // 노트로 대신한 대답 (신고하면 어느 노트인지 보인다)
@@ -606,7 +625,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     // 지침 무시 · 프롬프트 공개 같은 세계관 말에 모델이 형식을 깨면(기준선 B1) 503 대신 주민의 세계관 노트로 (3단계)
                     NpcNotes.Pick meta = NpcIntent.META.equals(intent.intent()) ? NpcNotes.meta(npcCode, message, recentOf(me, npcCode), now.tags()) : null;
                     if (meta == null) {
-                        throw e;
+                        // 형식 · 글자를 두 번 다 못 맞춤 → 503 대신 쉬는 모드 노트 (5단계: 화면 고정 대사 두 줄 대신 그 주민 · 그 상황 노트)
+                        return llmFallback(me, npcCode, player, message, intent, now, request, "format").withBond(bond).withRequest(told);
                     }
                     log.warn("npc.meta npc={} reason={} → 세계관 노트", npcCode, e.code());
                     used(me, npcCode, meta.variant());
@@ -624,13 +644,65 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     private boolean talkMode(PlayerPrincipal me) {
         int capacity = llm.capacity();
-        return capacity > 0 && seats.admit(me.playerId(), capacity).isEmpty();
+        return capacity > 0 && AUTO.equals(control) && breaker.allow() && seats.admit(me.playerId(), capacity).isEmpty();
+    }
+
+    /**
+     * LLM 이 대답을 못 했을 때 (5단계): 503 → 화면 고정 대사 두 줄 대신, 쉬는 모드처럼 그 주민 · 그 상황 노트로 대답한다.
+     * 연결 실패면 회로 차단기에 센다 (잇달아 실패하면 한동안 바로 노트). 대답은 mode=rest 라 화면은 같이 하기 버튼을 숨긴다 (D9)
+     */
+    private ChatReply llmFallback(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent,
+            NpcState.Snapshot now, String request, String reason) {
+        if ("llm_error".equals(reason) || "timeout".equals(reason)) {
+            breaker.failure(reason);
+        } else {
+            breaker.success(); // 형식만 틀림 — 모델은 살아 있다 (차단기는 연결 장애만 센다)
+        }
+        stats.llmFail(npcCode, reason);
+        return rest(me, npcCode, player, message, intent, now, request);
+    }
+
+    /** LLM 실패 까닭: timeout(시간 초과) · overload(릴레이 줄이 꽉 참 — 장애 아님) · llm_error(연결 · 그 밖) */
+    static String failure(NpcLlmException e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.net.http.HttpTimeoutException || t instanceof java.util.concurrent.TimeoutException) {
+                return "timeout";
+            }
+        }
+        String m = String.valueOf(e.getMessage());
+        return m.contains("시간 초과") ? "timeout" : m.contains("꽉 참") ? "overload" : "llm_error";
+    }
+
+    /** 지금 대화 모델 이름 (운영 화면) */
+    public String model() {
+        return props.model();
+    }
+
+    /** 운영 모드 (관리자 화면) */
+    public String control() {
+        return control;
+    }
+
+    /** 운영 모드 바꾸기 (관리자만, NpcAdminController 가 감사 기록). 모르는 값이면 400 */
+    public String control(String next) {
+        if (next == null || !CONTROLS.contains(next)) {
+            throw new ApiProblem(400, "INVALID_NPC_CONTROL", "운영 모드는 auto · notes · off 중 하나예요.");
+        }
+        String before = control;
+        control = next;
+        log.warn("npc.control {} → {}", before, next);
+        return before;
+    }
+
+    /** 차단기 상태 (관리자 운영 화면) */
+    public Map<String, Object> breakerStatus() {
+        return breaker.snapshot();
     }
 
     /** 대화창을 열 때 화면이 미리 묻는 모드 (자리를 잡지는 않는다): talk · rest */
     public String mode(PlayerPrincipal me) {
         int capacity = llm.capacity();
-        return capacity > 0 && seats.wouldSeat(me.playerId(), capacity) ? TALK : REST;
+        return capacity > 0 && AUTO.equals(control) && breaker.wouldAllow() && seats.wouldSeat(me.playerId(), capacity) ? TALK : REST;
     }
 
     /**
@@ -754,6 +826,35 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         List<String> kept = NpcVoiceService.sentences(said.speech()).stream().filter(s -> unlike(npcCode, s).isEmpty()).toList();
         return kept.isEmpty() ? said : new Said(String.join(" ", kept), said.emotion(), said.memory());
+    }
+
+    /** 문장 비교용 꼴: 공백 · 문장부호를 뺀다 (6자 미만 짧은 맞장구 "그래." 는 반복으로 안 본다) */
+    static List<String> sentenceKeys(String speech) {
+        return NpcVoiceService.sentences(speech).stream().map(s -> s.replaceAll("[\\s.,!?~…'\"]", "")).filter(s -> s.length() >= 6).toList();
+    }
+
+    /** 이번 대사에 이 플레이어에게 최근 한 문장이 있나 */
+    boolean repeats(UUID player, String npcCode, String speech) {
+        Deque<String> d = said.get(npcCode + ":" + player);
+        if (d == null) {
+            return false;
+        }
+        synchronized (d) {
+            return sentenceKeys(speech).stream().anyMatch(d::contains);
+        }
+    }
+
+    private void remember(UUID player, String npcCode, String speech) {
+        Deque<String> d = said.computeIfAbsent(npcCode + ":" + player, k -> new ArrayDeque<>());
+        synchronized (d) {
+            for (String k : sentenceKeys(speech)) {
+                d.remove(k);
+                d.addLast(k);
+                while (d.size() > RECENT_SAID) {
+                    d.removeFirst();
+                }
+            }
+        }
     }
 
     /** 모든 주민이 안 쓰는 상담원 말투 (2단계: 모든 주민이 같은 친절한 AI 처럼 말하지 않게) */
@@ -974,6 +1075,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         m.put("voiceCapacity", voice == Integer.MAX_VALUE ? null : voice);
         m.put("used", seats.used());
         m.put("waiting", seats.waiting());
+        m.put("breaker", breaker.state());
+        m.put("control", control);
         return m;
     }
 

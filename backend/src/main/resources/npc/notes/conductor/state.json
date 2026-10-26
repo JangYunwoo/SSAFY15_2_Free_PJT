@@ -21,5 +21,12 @@
     {"text": "벌써 해 주셨군요. 어땠는지 천천히 들려주세요.", "emotion": "surprised", "when": {"request": ["ready"]}},
     {"text": "그건 아까 다 해 주셨어요. 고마워요, 오늘 하루가 한결 고르네요.", "emotion": "happy", "when": {"request": ["done"]}},
     {"text": "부탁이라면 잠시 생각을 골라 볼게요. 떠오르면 말씀드릴게요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "함께 이야기 나눈 건 기억해요. 다만 자세한 소절이 흐려져서, 다시 들려줄래요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "전에 만났던 건 마음에 남아 있어요. 내용은 희미하니 한 번만 더 말해 줘요.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안해요, 잘 떠오르지 않아요. 천천히 다시 말해 줄래요?", "emotion": "sad"},
+    {"text": "제 기억엔 그 부분이 쉼표로 남아 있네요. 다시 들려주세요.", "emotion": "neutral"},
+    {"text": "악보 생각에 놓쳤나 봐요. 한 번만 더 이야기해 줄래요?", "emotion": "neutral"}
   ]}
 ]

@@ -1,7 +1,10 @@
 [
   {"id": "stairs.name.1", "reveals": ["stairs.name"], "topic": "name", "replies": [
     {"text": "두식이에요! 다들 계단왕 두식이라고 불러요.", "emotion": "happy"},
-    {"text": "63빌딩 계단왕 두식이요. 이름보다 기록으로 기억해 주면 더 좋아요!", "emotion": "happy"}
+    {"text": "63빌딩 계단왕 두식이요. 이름보다 기록으로 기억해 주면 더 좋아요!", "emotion": "happy"},
+    {"text": "두식이에요. 엘리베이터 멈춘 날 63층까지 뛰어 올라가서 계단 안내원이 됐어요.", "emotion": "happy"},
+    {"text": "남산 다람쥐 마을 일곱 형제 중 첫째, 두식이에요!", "emotion": "happy"},
+    {"text": "기록 수첩 들고 다니는 다람쥐 두식이에요. 63층 최고 기록은 11분 42초요.", "emotion": "happy"}
   ]},
   {"id": "stairs.age.1", "reveals": ["stairs.age"], "topic": "age", "replies": [
     {"text": "스물여섯이에요. 계단 안내원 된 지는 육 년째고요.", "emotion": "neutral"},

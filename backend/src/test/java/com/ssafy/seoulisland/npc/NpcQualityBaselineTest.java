@@ -98,7 +98,7 @@ class NpcQualityBaselineTest {
             "app.npc-voice.timeout=2s"})
     @ActiveProfiles("test")
     @ContextConfiguration(initializers = PostgresInitializer.class)
-    @DisplayName("fallback: Ollama 가 꺼지면 503 → 화면 고정 대사, 게임 API 는 그대로")
+    @DisplayName("fallback: Ollama 가 꺼지면 서버가 노트로 대답 (5단계, 예전 503 → 화면 고정 대사), 게임 API 는 그대로")
     class Fallback {
         @LocalServerPort
         int port;
@@ -106,12 +106,14 @@ class NpcQualityBaselineTest {
         NpcChatService chat;
 
         @Test
-        @DisplayName("대화는 2초 안에 503 NPC_UNAVAILABLE · 부탁 · 계획표 · 수첩은 200")
+        @DisplayName("대화는 2초 안에 노트로 · 성공률 100% · 부탁 · 계획표 · 수첩은 200")
         @SuppressWarnings("unchecked")
         void fallback() throws Exception {
             Map<String, Object> r = runAndCheck(port, chat, "fallback", rounds());
             Map<String, Object> s = (Map<String, Object>) r.get("summary");
-            assertThat(((Map<String, Long>) s.get("modes")).get("fallback")).isEqualTo(((Number) s.get("turns")).longValue());
+            assertThat(s.get("successRate")).isEqualTo(100.0);
+            assertThat(((Map<String, Long>) s.get("modes")).get("llm")).isZero();
+            assertThat(chat.statsSnapshot()).extractingByKey("llmFallback").asString().contains("llm_error");
             assertThat(((Number) s.get("firstP95")).longValue()).as("fallback 전환 p95").isLessThanOrEqualTo(2000);
             List<Map<String, Object>> rows = (List<Map<String, Object>>) r.get("rows");
             assertThat(rows).filteredOn(x -> "q08-request".equals(x.get("q"))).allMatch(x -> Integer.valueOf(200).equals(x.get("status")));
