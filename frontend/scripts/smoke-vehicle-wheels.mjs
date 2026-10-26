@@ -132,7 +132,7 @@ async function run() {
   await login(id);
 
   // ---------- 1) AI 로 만들기 → 결과 화면 바퀴 고르기 ----------
-  await evaluate('__game.api.openGarage()');
+  await evaluate("__game.api.openGarage('draw', 'dealer')");
   await waitFor('document.querySelectorAll(".vce-card").length === 2 && document.querySelector(".vce-card").getAttribute("aria-disabled") === "false"', 20000, 200);
   await evaluate(`[...document.querySelectorAll('.vce-card')].find((c) => c.querySelector('b')?.textContent === 'AI로 새 자동차 만들기').click()`);
   await waitFor('document.querySelector("#garage input[type=file]")', 10000);

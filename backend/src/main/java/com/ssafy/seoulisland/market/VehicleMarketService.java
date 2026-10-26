@@ -67,12 +67,15 @@ public class VehicleMarketService {
 
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
                                 CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
-                                com.ssafy.seoulisland.admin.AdminGuard admins,@Value("${app.market.fee-bps:500}") int feeBps) {
+                                com.ssafy.seoulisland.admin.AdminGuard admins,@Value("${app.market.fee-bps:500}") int feeBps,
+                                com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits) {
+        this.gradeLimits=gradeLimits;
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
         this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.admins=admins; this.feeBps=feeBps;
     }
     private final com.ssafy.seoulisland.mail.MailService mail;
     private final com.ssafy.seoulisland.admin.AdminGuard admins;
+    private final com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits;
 
     private Map<String,Object> row(String sql,Object... args) {
         return db.sql(sql).params(args).query(new ColumnMapRowMapper()).optional()
@@ -173,7 +176,7 @@ public class VehicleMarketService {
     public Object myVehicles(UUID account) {
         UUID actor=player(account,false);
         var items=new ArrayList<Map<String,Object>>();
-        for(var a:rows("SELECT id FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE' ORDER BY created_at DESC,id DESC",actor)) {
+        for(var a:rows("SELECT id FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE' AND lifecycle_status<>'BURNED' ORDER BY created_at DESC,id DESC",actor)) {
             UUID asset=(UUID)a.get("id");
             String reason=blockReason(row(ELIGIBILITY_SELECT,asset),actor);
             var listed=rows(LISTING_SELECT+" WHERE l.vehicle_asset_id=? AND l.status='ACTIVE'",asset);
@@ -238,6 +241,9 @@ public class VehicleMarketService {
                 // 등록 뒤 소유·상태가 바뀌었으면(운영 정지 등) 판매 글을 믿지 않는다.
                 if(!seller.equals(vehicle.get("owner_player_id")) || blockReason(row(ELIGIBILITY_SELECT,asset),seller)!=null)
                     throw new ApiProblem(409,"VEHICLE_NOT_AVAILABLE","지금은 이 차량을 살 수 없습니다.");
+                // 등급별 보유 한도: 산 뒤의 등급(내가 가진 모델이면 그 등급, 아니면 일반)으로 센다
+                var full=gradeLimits.check(actor,gradeLimits.gradeOfVehicle(actor,asset),null,null);
+                if(full!=null) throw new ApiProblem(409,"VEHICLE_GRADE_LIMIT",full.message(),full.details());
                 var l=row("SELECT price FROM vehicle_listings WHERE id=?",id);
                 long price=((Number)l.get("price")).longValue(); long fee=price*feeBps/10000; long earnings=price-fee;
                 long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(actor).query(Long.class).single();

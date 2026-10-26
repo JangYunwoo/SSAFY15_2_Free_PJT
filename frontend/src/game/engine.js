@@ -1623,12 +1623,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return true;
   }
 
-  // fromPhone: 폰의 내 차고 — 내 차 목록만 (그리기 탭 없음)
-  function openGarage(tab = 'draw', fromPhone = false) {
+  // 내 차고. G 키 · 폰은 내 차 고르기(그리기 탭 없음), 그리기 · AI 로 새 차 만들기는 자동차 매장에서만 (from 'dealer')
+  //  from: true(예전 폰 호출) = 'phone'
+  function openGarage(tab = 'mine', from = null) {
     if (mode !== 'world' && mode !== 'interior') return;
-    if (car.driving || ride.riding) { toast('차에서 내린 다음 만들 수 있어요'); return; }
+    if (car.driving || ride.riding) { toast('차에서 내린 다음 열 수 있어요'); return; }
     keys.clear();
-    ui.set({ garage: fromPhone ? { tab: 'mine', phone: true } : { tab }, bag: null, questLog: null, npcBook: null });
+    const dealer = from === 'dealer';
+    if (dealer && ui.get().shop) closeShop();
+    const phone = from === true || from === 'phone';
+    ui.set({ garage: phone ? { tab: 'mine', phone: true } : { tab: tab || 'mine', dealer }, bag: null, questLog: null, npcBook: null });
   }
   // 🚕 택시는 폰 택시 앱 안에서 고름 (T 키도 폰을 열고 택시 앱으로)
   function openCab() { api.openPhone('cab'); }

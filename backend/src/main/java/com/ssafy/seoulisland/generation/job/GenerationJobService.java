@@ -58,6 +58,7 @@ import com.ssafy.seoulisland.generation.job.GenerationJobDtos.JobInputView;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.VehicleTemplateView;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits;
 import com.ssafy.seoulisland.identity.GamePlayer;
 import com.ssafy.seoulisland.identity.GamePlayerRepository;
 import com.ssafy.seoulisland.outbox.OutboxEvent;
@@ -117,6 +118,7 @@ public class GenerationJobService {
     private final GenerationChargeService billing;
     private final GenerationChargeRepository charges;
     private final BusinessOperationRepository operations;
+    private final VehicleGradeLimits gradeLimits;
 
     public GenerationJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             UploadedFileRepository files, VehicleTemplateRepository templates,
@@ -126,7 +128,8 @@ public class GenerationJobService {
             GenerationProperties generation, StorageProperties storageProperties,
             AnalyticsRecorder analytics,
             GenerationChargeService billing, GenerationChargeRepository charges,
-            BusinessOperationRepository operations) {
+            BusinessOperationRepository operations, VehicleGradeLimits gradeLimits) {
+        this.gradeLimits = gradeLimits;
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.files = files;
@@ -181,6 +184,8 @@ public class GenerationJobService {
         enforceActiveJobLimit(playerId);
         enforceDailyLimit(playerId);
         billing.requireAffordable(requester);
+        // 만든 차는 일반 등급으로 저장된다 — 일반 칸이 가득이면 돈을 받기 전에 알려 준다 (저장 때 다시 확인)
+        requireCommonRoom(playerId);
         enforceQueueCapacity();
 
         VehicleTemplate template = resolveTemplate(request.vehicleTemplateCode());
@@ -392,6 +397,7 @@ public class GenerationJobService {
         enforceActiveJobLimit(playerId);
         GamePlayer wallet = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
         billing.requireAffordable(wallet);
+        requireCommonRoom(playerId);
         enforceQueueCapacity();
 
         job.requeueForUserRetry(Instant.now());
@@ -404,6 +410,14 @@ public class GenerationJobService {
     // --- 검증 --------------------------------------------------------------
 
     /** FRONT 정확히 1장, 방향 중복 금지, 같은 파일 두 번 금지. */
+    private void requireCommonRoom(UUID playerId) {
+        VehicleGradeLimits.Full full = gradeLimits.check(playerId, VehicleGradeLimits.COMMON, null, null);
+        if (full != null) {
+            throw ApiV1Exception.detailed(ErrorCode.VEHICLE_GRADE_LIMIT, full.message(),
+                    "grade", full.grade(), "gradeName", full.gradeName(), "count", full.count(), "limit", full.limit());
+        }
+    }
+
     private void validateViewSet(List<JobInput> inputs) {
         Set<ViewRole> roles = new LinkedHashSet<>();
         Set<UUID> fileIds = new LinkedHashSet<>();

@@ -61,6 +61,8 @@ public enum ErrorCode {
     /** 꾸미기 스티커가 차의 차종 옆면에 맞지 않음 (창 · 바퀴 · 범퍼에 가림) — details: bodyClass · decalIndex · reason */
     CHASSIS_INCOMPATIBLE(HttpStatus.CONFLICT, "이 꾸미기는 이 차종에 맞지 않습니다."),
     LAST_CUSTOMIZATION(HttpStatus.CONFLICT, "마지막 꾸미기는 지울 수 없습니다."),
+    /** 등급별 보유 한도(등급마다 5대)를 넘음 — details: grade · gradeName · count · limit */
+    VEHICLE_GRADE_LIMIT(HttpStatus.CONFLICT, "이 등급 탈것은 더 가질 수 없어요."),
     PRESET_LIMIT(HttpStatus.CONFLICT, "차 한 대에 꾸미기는 20개까지 저장할 수 있습니다."),
     /** 12단계 디자인 거래 */
     DESIGN_NOT_SELLABLE(HttpStatus.CONFLICT, "팔 수 없는 디자인입니다."),

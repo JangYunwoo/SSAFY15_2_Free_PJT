@@ -5,6 +5,8 @@ import { canonicalLook } from '../vehicle/drawing3d/look.js';
 import { shapeOf } from '../vehicle/drawing3d/meshDoc.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
+import { GRADES } from '../game/vehicleModels.js';
+import { deleteConfirmText } from '../vehicle/ownership.js';
 
 // ============================================================
 //  내 그린 탈것 목록 (회원 · 서버 저장): 타기 · 꾸미기 · 지우기
@@ -16,15 +18,20 @@ const RECOVERED = {
   fallback: '저장된 몸통과 원본 그림을 읽지 못해서 기본 3D 실루엣으로 불러왔어요.',
 };
 
-export default function DrawnVehicleList({ engine }) {
+// onCounts: 등급별 보유 대수(차 + 그린 탈것 · 서버 gradeCounts)를 차고 창 위쪽 줄에 알린다
+export default function DrawnVehicleList({ engine, onCounts }) {
   const [items, setItems] = useState(null), [limit, setLimit] = useState(null); // limit: 서버가 정한 저장 한도 (지금 20대)
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
   const [editing, setEditing] = useState(null); // { saved, model }
 
   const load = useCallback(async () => {
-    try { const r = await listDrawnVehicles(); setItems(r.items); setLimit(r.limit ?? null); } catch { setItems([]); setNote({ kind: 'warn', text: '그린 탈것 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' }); }
-  }, []);
+    try {
+      const r = await listDrawnVehicles();
+      setItems(r.items); setLimit(r.limit ?? null);
+      if (r.gradeCounts) onCounts?.(r.gradeCounts);
+    } catch { setItems([]); setNote({ kind: 'warn', text: '그린 탈것 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' }); }
+  }, [onCounts]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => () => { if (editing && !editing.model.kept) disposeModel(editing.model); }, [editing]);
 
@@ -68,7 +75,7 @@ export default function DrawnVehicleList({ engine }) {
   }
 
   async function remove(item) {
-    if (!window.confirm(`'${item.name}'을(를) 지울까요? 지우면 되돌릴 수 없어요.`)) return;
+    if (!window.confirm(deleteConfirmText(item.name))) return;
     setBusy(item.id); setNote(null);
     try {
       await deleteDrawnVehicle(item.id);
@@ -94,14 +101,16 @@ export default function DrawnVehicleList({ engine }) {
     <section className="vc-section drawn-list" aria-label="내 그린 탈것">
       <h3>내 그린 탈것 <small>{items ? (limit ? `${items.length} / ${limit}대` : `${items.length}대`) : '불러오는 중…'}</small></h3>
       {note && <p className={`vc-notice ${note.kind}`} role="status">{note.text}</p>}
-      {items?.length === 0 && <p className="vc-cap">아직 저장한 그린 탈것이 없어요. 그리기 탭에서 만들고 저장해 보세요.</p>}
+      {items?.length === 0 && <p className="vc-cap">아직 저장한 그린 탈것이 없어요. 자동차 매장에서 그려 만들고 저장해 보세요.</p>}
       <div className="garage-list">
         {items?.map((v) => (
           <div key={v.id} className={`garage-card-wrap drawn-item${v.active ? ' active' : ''}`} data-id={v.id}>
             <div className="garage-card drawn-card">
-              <span className="drawn-swatches" aria-hidden="true">{v.colors.slice(0, 6).map((c, i) => <i key={i} style={{ background: c }} />)}</span>
+              {v.sourceUrl
+                ? <img className="garage-source" src={v.sourceUrl} alt="이 탈것을 만든 그림" />
+                : <span className="drawn-swatches" aria-hidden="true">{v.colors.slice(0, 6).map((c, i) => <i key={i} style={{ background: c }} />)}</span>}
               <b>{v.name}</b>
-              <small>{v.modelName} · {new Date(v.createdAt).toLocaleDateString()}</small>
+              <small><i className="garage-grade-dot" style={{ background: (GRADES[v.grade] ?? GRADES.COMMON).color }} />{(GRADES[v.grade] ?? GRADES.COMMON).name} · {v.modelName} · {new Date(v.createdAt).toLocaleDateString()}</small>
               {v.active && <em>타는 중</em>}
             </div>
             <div className="vc-row">

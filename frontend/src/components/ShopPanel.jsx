@@ -205,6 +205,11 @@ function CarDealer({ engine, player, openStudio, startTab }) {
   const [tab, setTab] = useState(startTab || 'market');
   return (
     <>
+      {/* 새 차 그리기 · AI 로 만들기는 이 매장에서만 (G 키 차고는 내 차 고르기) */}
+      <div className="dealer-make">
+        <div><b>🎨 새 차 만들기</b><small>그림으로 탈것을 만들거나 AI 로 정교한 차를 만들어요. 그린 탈것 저장 200벨 · AI 제작 300벨</small></div>
+        <button type="button" className="btn green" onClick={() => engine.openGarage('draw', 'dealer')}>그리러 가기</button>
+      </div>
       <div className="shop-tabs">{MARKET_TABS.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
       <MarketTab tab={tab} engine={engine} player={player} kind="car" onNew={() => openStudio('car')} />
     </>

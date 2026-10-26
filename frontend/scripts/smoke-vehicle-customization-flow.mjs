@@ -143,7 +143,7 @@ async function run() {
   await login(id);
   await enterIsland();
   const playerId = await evaluate(`fetch('/api/v1/me', { credentials: 'include' }).then((r) => r.json()).then((m) => m.player.id)`);
-  await evaluate('__game.api.openGarage()');
+  await evaluate("__game.api.openGarage('draw', 'dealer')");
   await waitFor('document.querySelectorAll(".vce-card").length === 2', 15000);
   await evaluate(`[...document.querySelectorAll('.vce-card')].find((c) => c.querySelector('b')?.textContent === '기존 자동차 꾸미기').click()`);
   await waitFor('document.querySelector("#garage .vc-grant button")', 15000)
