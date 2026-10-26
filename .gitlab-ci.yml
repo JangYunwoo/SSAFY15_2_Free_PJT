@@ -31,6 +31,15 @@ stages:
 
 backend-test:
   extends: .test
+  # 바뀐 쪽만 돈다 (러너가 파이프라인 하나씩이라, 상관없는 쪽 11분이 줄 전체를 밀었다)
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - backend/**/*
+        - shared/**/*
+        - npc-relay/**/*
+        - ai-worker/**/*
+        - .gitlab-ci.yml
   image: eclipse-temurin:21-jdk
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
@@ -57,6 +66,14 @@ backend-test:
 
 frontend-test:
   extends: .test
+  # 바뀐 쪽만 돈다 (러너가 파이프라인 하나씩이라, 상관없는 쪽 11분이 줄 전체를 밀었다)
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - frontend/**/*
+        - shared/**/*
+        - assets/**/*
+        - .gitlab-ci.yml
   image: node:22-bookworm-slim
   variables:
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
