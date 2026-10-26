@@ -62,3 +62,46 @@ test('들쭉날쭉한 프레임 · 긴 멈춤: 한 프레임에 최대 5 걸음 
   assert.ok(x.steps.every((dt) => dt === 1 / 60));
   assert.ok(Math.abs(x.steps.length - 120) <= 2);
 });
+
+// 멀티 레이스: 탭이 가려지면(requestAnimationFrame 멈춤) 워커 박자로 물리 · 게임을 계속 (그리기는 쉼) — 다른 화면에서 멈춘 차가 되지 않게
+test('GameLoop keepAliveHidden: 가려진 동안 워커 박자로 고정 스텝 · update, render 는 안 함 · 보이면 워커 끔', () => {
+  const saved = { raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame, doc: globalThis.document, Worker: globalThis.Worker, perf: globalThis.performance };
+  let now = 5000;
+  globalThis.performance = { now: () => now };
+  const workers = [];
+  const doc = new EventTarget();
+  doc.hidden = false;
+  globalThis.document = doc;
+  globalThis.requestAnimationFrame = () => 1; // 가려진 탭처럼 다시 불리지 않음
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.Worker = class { constructor(url) { this.url = String(url); this.sent = []; workers.push(this); } postMessage(m) { this.sent.push(m); } terminate() { this.terminated = true; } };
+  try {
+    const calls = { fixed: 0, update: 0, render: 0 };
+    const loop = new GameLoop({ fixedUpdate: () => calls.fixed++, update: () => calls.update++, render: () => calls.render++ }, 1 / 60);
+    loop.keepAliveHidden = true;
+    loop.start();
+    assert.equal(workers.length, 0, '보이는 동안은 워커 없음');
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(workers.length, 1);
+    assert.match(workers[0].url, /tick\.worker\.ts$/);
+    now += 60; // 60 ms 뒤 워커 박자
+    workers[0].onmessage();
+    assert.ok(calls.fixed >= 3, `고정 스텝 ${calls.fixed}`);
+    assert.equal(calls.update, 1);
+    assert.equal(calls.render, 0, '가려진 동안 그리지 않음');
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.ok(workers[0].terminated);
+    loop.stop();
+    // keepAliveHidden 이 꺼진(혼자 하기) 루프는 가려져도 워커를 만들지 않음
+    const solo = new GameLoop({ fixedUpdate() {}, update() {}, render() {} });
+    solo.start();
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(workers.length, 1);
+    solo.stop();
+  } finally {
+    globalThis.requestAnimationFrame = saved.raf; globalThis.cancelAnimationFrame = saved.caf; globalThis.document = saved.doc; globalThis.Worker = saved.Worker; globalThis.performance = saved.perf;
+  }
+});

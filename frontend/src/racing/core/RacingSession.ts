@@ -33,6 +33,8 @@ import { AiSchedule } from '../race/AiSchedule';
 
 /** 화면 속 AI 실력 기준 (클래스마다). */
 const CLIENT_PACE = (RANK_RULES as { ai: { clientPace: Record<string, number> } }).ai.clientPace;
+/** 셰이더 미리 컴파일을 기다리는 최대 시간 (ms): 넘으면 첫 프레임에 마저 컴파일. */
+const COMPILE_WAIT_MS = 8000;
 /** 출발 손실 기본값 (s, shared/racing-rank.json ai.startLoss): 티켓에 맵 값(aiStart)이 없을 때. 시간표 = 출발 손실 + 나머지를 거리에 고르게. */
 const START_LOSS = (RANK_RULES as { ai: { startLoss: number } }).ai.startLoss;
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
@@ -411,6 +413,8 @@ export class RacingSession {
       },
       PHYSICS_DT,
     );
+    // 멀티: 탭이 가려져도 내 차(방장이면 AI 차도)가 계속 달리고 위치를 보냄 — 안 그러면 다른 사람 화면에서 멈춘 차
+    this.loop.keepAliveHidden = !!this.opts.net;
 
     this.resizeObserver = new ResizeObserver(this.onResize);
     this.resizeObserver.observe(root);
@@ -461,7 +465,9 @@ export class RacingSession {
     this.environment.placeholderEnvironment(this.renderer);
     this.renderer.setRenderTarget(this.postFx?.sceneTarget ?? null);
     try {
-      await this.renderer.compileAsync(this.scene, this.followCamera.camera);
+      // 셰이더 미리 컴파일은 화면 프레임을 기다려서, 가려진 탭(멀티 로딩 중 다른 창)에선 끝나지 않을 수 있다 → 길어야 몇 초만 기다림
+      const wait = typeof document !== 'undefined' && document.hidden ? 0 : COMPILE_WAIT_MS;
+      await Promise.race([this.renderer.compileAsync(this.scene, this.followCamera.camera), new Promise((r) => setTimeout(r, wait))]);
     } finally {
       this.renderer.setRenderTarget(null);
     }
