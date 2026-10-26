@@ -2701,6 +2701,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(mini.scene, mini.camera);
     }
     if (mode !== 'world' && !sharedRoom() && player) syncOthers(dt, t, false);
+    net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
     raf = requestAnimationFrame(frame);
   }
 

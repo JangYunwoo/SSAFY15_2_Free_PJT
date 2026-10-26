@@ -88,6 +88,12 @@ final class Resident {
     // ---------- 바이너리 v2 (S6, 설계 B-2 · B-3) — 섬 잠금 안에서만 씀 ----------
     /** hello 에 v:2 (기능 플래그 app.island.proto-v2 가 켜져 있을 때만): state 를 바이너리로 받고 move 를 바이너리로 보낼 수 있음 */
     boolean v2;
+    /** hello 에 v:3 (실시간 동기화 S1): v2 에 더해 state 에 주민마다 보낸 시각 ts 를 받음 */
+    boolean v3;
+    /** 마지막 move 의 보낸 시각 (보낸 쪽 performance.now() ms 를 u16 으로, 해석하지 않고 그대로 전함). 모르면 −1 */
+    int ts = IslandWire.NO_TS;
+    /** stateJson · wire 를 만들 때의 ts (그 자세와 짝) */
+    int wireTs = IslandWire.NO_TS;
     /** 섬 안 짧은 번호 1~65535 (join · welcome 의 s). 다시 붙어도 그대로 */
     int sid;
     /** 지금 자세의 양자화 값 (stateJson 과 같은 때 만듦) */
