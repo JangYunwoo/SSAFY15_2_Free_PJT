@@ -39,6 +39,7 @@ backend-test:
     # Ryuk 는 켜 둔다 — 잡이 끝나거나 취소돼도 테스트 DB 컨테이너를 치운다.
   cache:
     key: gradle
+    when: always  # 테스트가 실패해도 저장 (기본은 성공할 때만이라 늘 빈 캐시로 새로 받았다)
     paths:
       - .gradle/wrapper
       - .gradle/caches
@@ -61,6 +62,7 @@ frontend-test:
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
   cache:
     key: npm
+    when: always
     paths:
       - .npm
   script:
