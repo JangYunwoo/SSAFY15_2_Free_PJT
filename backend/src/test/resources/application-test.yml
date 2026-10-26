@@ -14,6 +14,11 @@ spring:
   session:
     jdbc:
       initialize-schema: never
+  # 캐시된 컨텍스트마다 쉬는 연결을 들고 있지 않게 한다 (풀 크기는 운영 값 그대로 · 쓸 때만 연다)
+  datasource:
+    hikari:
+      minimum-idle: 0
+      idle-timeout: 10000
   # 테스트가 끝나면 캐시된 컨텍스트 수십 개가 하나씩 닫힌다. 운영 값(30초)을 그대로 쓰면 스케줄러마다
   # 30초씩 기다려 테스트 뒤 종료만 15분 넘게 걸린다 (CI 에서 확인). 테스트는 기다릴 일이 없다
   lifecycle:
