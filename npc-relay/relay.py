@@ -28,6 +28,7 @@
   NPC_RELAY_NAME           서버 로그에 보일 이 PC 이름 (기본 컴퓨터 이름)
   NPC_RELAY_SLOTS          이 PC 가 감당하는 동시 대화 수 (부하 테스트로 정함, tools/npc-load-test.py · 기본 4, 데스크탑 RTX 4060 은 8)
   NPC_RELAY_VOICE_SLOTS    서버 목소리를 붙일 동시 대화 수 (CPU 목소리는 2, 넘으면 브라우저 목소리)
+  NPC_RELAY_LOCK_PORT      한 PC 에 릴레이 하나만 (이 로컬 포트를 잡는다, 기본 8792). 이미 켜져 있으면 새로 켠 것은 바로 끝난다
   NPC_RELAY_MODEL          이 PC 의 Ollama 에서 부를 대화 모델 (같은 계열의 다른 판, 예: 노트북 6GB 는 작은 양자화 판).
                            비어 있으면 서버가 준 이름. 서버가 보낸 모델 계열(modelFamily)과 다르면 무시한다 (docs/ops/npc-quant-2026-10-25.md)
 
@@ -59,13 +60,15 @@ CLAIM_TIMEOUT = 35     # 서버는 20초 기다렸다 204 를 준다
 ANSWER_TIMEOUT = 120   # 모델을 처음 GPU 에 올릴 때는 오래 걸림
 VOICE_TIMEOUT = 60
 RETRY_SECONDS = 5
+RETRY_MAX_SECONDS = 60  # 게임 서버가 오래 꺼져 있으면 5 → 10 → 20 → 40 → 60초 간격으로 (복구되면 바로 5초로)
+LOCK_PORT = 8792
 CHECK_SECONDS = 30     # Ollama · npc-voice 가 살아 있는지 다시 보는 간격
 GPU_BUSY = pathlib.Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"  # ai-worker gpu_share.py 와 같은 이름
 GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오래됐으면 꺼진 worker 가 남긴 것
 GPU_WAIT_SECONDS = 2
 KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_CHAT_WORKERS",
         "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_SLOTS", "NPC_RELAY_VOICE_SLOTS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME",
-        "NPC_RELAY_MODEL")
+        "NPC_RELAY_MODEL", "NPC_RELAY_LOCK_PORT")
 
 
 def load_env() -> dict[str, str]:
@@ -93,6 +96,33 @@ def request(url: str, data: bytes, headers: dict[str, str], timeout: float) -> t
 def post(url: str, body: dict | None, headers: dict[str, str], timeout: float) -> tuple[int, dict | None]:
     status, raw = request(url, json.dumps(body or {}).encode("utf-8"), {"Content-Type": "application/json", **headers}, timeout)
     return status, json.loads(raw) if raw else None
+
+
+class Backoff:
+    """연결 실패가 이어지면 기다리는 시간을 두 배씩 (상한 RETRY_MAX_SECONDS). 성공하면 처음으로"""
+
+    def __init__(self, base: float = RETRY_SECONDS, cap: float = RETRY_MAX_SECONDS):
+        self.base, self.cap, self.fails = base, cap, 0
+
+    def next(self) -> float:
+        delay = min(self.cap, self.base * (2 ** self.fails))
+        self.fails += 1
+        return delay
+
+    def reset(self) -> None:
+        self.fails = 0
+
+
+def single_instance(port: int) -> socket.socket | None:
+    """이 PC 에서 처음 켠 릴레이만 로컬 포트를 잡는다. 이미 잡혀 있으면 None (같은 PC 에 릴레이가 둘이면 같은 GPU 를 두 번 센다)"""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", port))
+        s.listen(1)
+        return s
+    except OSError:
+        s.close()
+        return None
 
 
 def gpu_busy() -> bool:
@@ -269,6 +299,7 @@ class Relay:
     def loop(self, lane: str, n: int) -> None:
         handlers = {"chat": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts}
         tag = f"{lane}{n}"
+        backoff = Backoff()
         while True:
             kinds = self.kinds(lane)
             if not kinds:
@@ -281,9 +312,13 @@ class Relay:
                 status, job = post(f"{self.base}/claim", {"kinds": kinds, "minAgeMs": self.min_age_ms, "status": self.status()},
                                    self.headers, CLAIM_TIMEOUT)
             except (urllib.error.URLError, TimeoutError, OSError) as e:
-                log.warning("[%s] 게임 서버에 연결 못 함 (%s), %d초 뒤 다시", tag, type(e).__name__, RETRY_SECONDS)
-                time.sleep(RETRY_SECONDS)
+                wait = backoff.next()
+                log.warning("[%s] 게임 서버에 연결 못 함 (%s), %d초 뒤 다시", tag, type(e).__name__, wait)
+                time.sleep(wait)
                 continue
+            if backoff.fails:
+                log.info("[%s] 게임 서버 다시 연결됨", tag)
+            backoff.reset()
             if status == 204:
                 continue
             if status == 401:
@@ -333,4 +368,9 @@ class Relay:
 
 
 if __name__ == "__main__":
-    Relay(load_env()).run()
+    env = load_env()
+    lock = single_instance(int(env.get("NPC_RELAY_LOCK_PORT", LOCK_PORT)))
+    if lock is None:
+        log.warning("이 PC 에 릴레이가 이미 켜져 있어요 (127.0.0.1:%s). 새로 켠 것은 끝냅니다", env.get("NPC_RELAY_LOCK_PORT", LOCK_PORT))
+        raise SystemExit(0)
+    Relay(env).run()

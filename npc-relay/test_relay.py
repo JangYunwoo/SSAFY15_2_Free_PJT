@@ -55,3 +55,26 @@ class PickModelTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResilienceTest(unittest.TestCase):
+    """5단계: 서버가 꺼지면 점점 길게 기다리고 복구되면 처음으로 · 한 PC 에 릴레이 하나만"""
+
+    def test_backoff_doubles_up_to_cap_and_resets(self):
+        b = relay.Backoff(5, 60)
+        self.assertEqual([b.next() for _ in range(6)], [5, 10, 20, 40, 60, 60])
+        b.reset()
+        self.assertEqual(b.next(), 5)
+
+    def test_single_instance_port(self):
+        first = relay.single_instance(0)  # 0: 아무 빈 포트 (테스트끼리 겹치지 않게)
+        self.assertIsNotNone(first)
+        port = first.getsockname()[1]
+        try:
+            self.assertIsNone(relay.single_instance(port), "같은 포트로 두 번째 릴레이는 못 뜬다")
+        finally:
+            first.close()
+        again = relay.single_instance(port)
+        self.assertIsNotNone(again, "앞 릴레이가 꺼지면 다시 뜬다")
+        again.close()
+
