@@ -30,7 +30,7 @@ import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
-import { RideAlong, friendCarNear, dropSpot } from './rideAlong.js';
+import { RideAlong, friendCarNear, dropSpot, rideCamYaw } from './rideAlong.js';
 import { CoopSites } from './coop.js';
 import { FarmField } from './farm.js';
 import { FarmTowerInterior } from './farmTowerInterior.js';
@@ -1909,7 +1909,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (ride.riding) {
       // 친구 차 조수석: 친구 차를 그대로 따라감 (조작 없음 · E 내리기). 서버도 내 자리를 친구 차 자리로 정함
       const c = others.carOf(ride.driver);
-      if (c) { rideCar = c; yaw = c.h; player.position.set(c.x, world.groundY(c.x, c.z), c.z); }
+      if (c) {
+        cam.yaw = rideCamYaw(cam.yaw, c, rideCar && { x: rideCar.x, z: rideCar.z }, dt, drag.on); // 차 뒤로 천천히 따라 돎 (마우스로 돌리는 동안은 그대로)
+        rideCar = { x: c.x, z: c.z, h: c.h }; yaw = c.h;
+        player.position.set(c.x, world.levelY ? world.levelY(c.x, c.z, player.position.y) : world.groundY(c.x, c.z), c.z); // 차와 같은 높이 (others.js carFor · 고가도로 위에서 다리 밑으로 튀지 않게)
+      }
       player.visible = true;
     } else if (car.driving) {
       const busy = dialog || subway || cab || ui.get().casinoTutorialOpen || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
