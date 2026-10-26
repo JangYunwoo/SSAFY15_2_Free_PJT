@@ -1,0 +1,43 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>격리 실제 멀티플레이 음향 검수</title><body><p>실제 BattleClient / REST / WebSocket / Web Audio 검사</p><script type="module">
+import {BattleClient} from '/src/game/minigames/battleClient.js';
+import {ReviewAudio} from '/src/review/effects.js';
+import {BattleSoundStream} from '/src/game/minigames/battleSpatialAudio.js';
+import {BattleWeaponAudio,WEAPON_SOUND_IDS} from '/src/game/minigames/battleWeaponAudio.js';
+import {BATTLE_FIRE_FEEL} from '/src/game/minigames/battleWeaponFeel.js';
+import {call} from '/src/api/v1.js';
+const audit=window.audioLive={room:null,status:'idle',yaw:0,frames:0,plays:[],heard:[],ownShots:[],errors:[],seenSounds:new Set(),lastEffect:0,maxRms:0};
+audit.boot=async()=>{
+  const manifest=await (await fetch('/battle-assets/audio/manifest.json')).json(),audio=audit.audio=new ReviewAudio(manifest);
+  audit.fingerprints={};const originalFetch=window.fetch.bind(window);
+  window.fetch=async(...args)=>{const response=await originalFetch(...args),url=new URL(typeof args[0]==='string'?args[0]:args[0].url,location.href);if(url.pathname.startsWith('/battle-assets/audio/')&&/\.(mp3|wav)$/i.test(url.pathname)){const digest=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());audit.fingerprints[url.pathname.slice('/battle-assets/'.length)]=[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,'0')).join('');}return response;};
+  await audio.enable();await Promise.all(WEAPON_SOUND_IDS.map(id=>audio.buffer(id)));
+  audit.stream=new BattleSoundStream(audio);audit.weapon=new BattleWeaponAudio(audio);
+  const meters=[],connect=AudioNode.prototype.connect;
+  AudioNode.prototype.connect=function(...args){if(args[0]===audio.context.destination){const meter=audio.context.createAnalyser();meter.fftSize=1024;connect.call(this,meter);connect.call(meter,args[0]);meters.push(meter);return args[0];}return connect.apply(this,args);};
+  audit.meter=setInterval(()=>{for(const meter of meters){const data=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(data);audit.maxRms=Math.max(audit.maxRms,Math.sqrt(data.reduce((sum,v)=>sum+v*v,0)/data.length));}},20);
+  const play=audio.play.bind(audio);audio.play=(id,options={})=>{
+    const row={id,file:audio.records.get(id)?.wav||audio.records.get(id)?.mp3,...options,at:performance.now(),started:false};audit.plays.push(row);
+    return play(id,options).then(voice=>{if(voice){row.started=true;row.sha256=audit.fingerprints[row.file];row.context=audio.context.state;row.filter=voice.filter?.frequency.value;row.panner=voice.panner?{model:voice.panner.panningModel,x:voice.panner.positionX.value,y:voice.panner.positionY.value,z:voice.panner.positionZ.value}:null;}return voice;});
+  };
+  const client=audit.client=new BattleClient({
+    onStatus(status){audit.status=status;if(status!=='online'){audit.weapon.stop();audit.stream.suspend();audio.stop();}},
+    onError(message){audit.errors.push(message);},
+    onRoom(room){
+      if(audit.room?.id!==room.id){audit.lastEffect=0;audit.seenSounds.clear();}
+      audit.room=room;audit.frames++;
+      for(const cue of room.audio||[])if(!audit.seenSounds.has(cue.id)){audit.seenSounds.add(cue.id);audit.heard.push({...cue});}
+      audit.stream.consume(room,audit.yaw);
+      const me=room.players.find(p=>p.id===room.you);
+      for(const effect of room.effects||[]){if(effect.id<=audit.lastEffect)continue;audit.lastEffect=effect.id;if(effect.type==='shot'&&effect.actor===room.you){audit.ownShots.push({id:effect.id,category:effect.category});audit.weapon.shot(effect.category,{gain:BATTLE_FIRE_FEEL[effect.category].fireGain})?.catch(e=>audit.errors.push(e.message));}}
+      audit.weapon.update(performance.now(),{active:!!audit.fire&&room.phase==='playing'&&me.alive&&me.weapon?.category==='rifle'&&me.weapon.magazine>0&&!me.reloadMs&&!me.healMs,weaponId:me.weapon?.id});
+    }
+  });
+  audit.me=(await call('GET','/me')).player.id;return {id:audit.me,context:audio.context.state,fingerprints:audit.fingerprints};
+};
+audit.input=input=>{audit.yaw=input.yaw||0;if(input.fire&&!audit.fire)audit.weapon.trigger(true,performance.now(),audit.room?.players.find(p=>p.id===audit.me)?.weapon?.id);if(!input.fire)audit.weapon.stop();audit.fire=!!input.fire;return audit.client.input({x:0,z:0,yaw:0,pitch:0,fire:false,...input});};
+audit.state=()=>{const p=audit.room?.players.find(p=>p.id===audit.me);return p?{...p,phase:audit.room.phase,room:audit.room.id,loot:audit.room.loot,elapsed:audit.room.elapsed}:null;};
+audit.reset=()=>{audit.audio.stop();audit.plays=[];audit.heard=[];audit.ownShots=[];audit.maxRms=0;};
+audit.capture=()=>({plays:audit.plays,heard:audit.heard,ownShots:audit.ownShots,maxRms:audit.maxRms,status:audit.status,frames:audit.frames,errors:audit.errors});
+audit.close=async()=>{await audit.client?.leave();clearInterval(audit.meter);await audit.audio?.context.close();};
+window.fixtureReady=true;
+</script></body></html>

@@ -1,0 +1,88 @@
+/* Combat stays at the edges. Extra instructions appear when the player asks for help. */
+.battle-hud {
+  --battle-safe: clamp(14px, 2.5vw, 48px);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.battle-top, .battle-health, .battle-inventory, .battle-pickup, .battle-compass,
+.battle-zone-label, .battle-feedback, .battle-controls-hint, .battle-motion-status,
+.battle-cover-hint, .battle-audio-caption, .battle-first-guide {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 3px 10px #283b2920;
+}
+.battle-top, .battle-compass { padding: 8px 12px; }
+.battle-health { left: max(var(--battle-safe), env(safe-area-inset-left)); padding: 12px 14px; }
+.battle-health strong { font-size: clamp(24px, 2.3vw, 30px); line-height: 1.1; }
+.battle-health small { line-height: 1.5; }
+.battle-loadout { right: max(var(--battle-safe), env(safe-area-inset-right)); gap: 8px; }
+.battle-loadout .battle-inventory { padding: 12px 14px; }
+.battle-ammo strong { font-size: clamp(34px, 3.5vw, 46px); }
+.battle-ammo span { font-size: 22px; }
+.battle-weapon-name { font-size: 15px; line-height: 1.5; }
+.battle-slots { margin-top: 4px; padding-top: 6px; line-height: 1.5; }
+.battle-hud .battle-tools .btn { min-height: 44px; padding: 8px 12px; line-height: 1.4; }
+.battle-hud .battle-tools .btn[aria-pressed="true"] { border-color: var(--greenDk, #3c6c58); box-shadow: inset 0 0 0 1px var(--greenDk, #3c6c58); }
+.battle-hud:not(.battle-help-open) .battle-controls-hint,
+.battle-hud:not(.battle-help-open) .battle-handling-hint { display: none; }
+.battle-help-open .battle-controls-hint {
+  top: 150px; bottom: auto; left: max(var(--battle-safe), env(safe-area-inset-left));
+  transform: none; width: min(390px, 42vw); max-width: none; box-sizing: border-box;
+  padding: 12px 14px; text-align: left; line-height: 1.7;
+}
+.battle-motion-status { max-width: 280px; line-height: 1.5; }
+.battle-hit-label { font-size: 17px; line-height: 1.4; padding: 6px 12px; }
+.battle-hit-label.is-headshot { color: #5b3b0a; background: #ffe2a1; border: 1px solid #916019; }
+.battle-feedback, .battle-cover-hint { line-height: 1.5; }
+.battle-zone-label, .battle-top, .battle-feedback, .battle-settings p, .battle-settings small, .battle-settings .btn, .battle-training-settings { word-break: keep-all; overflow-wrap: anywhere; }
+.battle-cover-hint { max-width: min(420px, calc(100vw - 32px)); white-space: pre-line; text-align: center; }
+.battle-connection { max-width: calc(100vw - 32px); box-sizing: border-box; line-height: 1.5; }
+.battle-settings { max-height: calc(100dvh - max(28px, env(safe-area-inset-top)) - max(28px, env(safe-area-inset-bottom))); }
+.battle-settings-fields { gap: 18px; }
+.battle-training-settings {
+  margin: 0; padding: 10px 14px 14px; min-width: 0;
+  border: 1px solid var(--greenDk, #3c6c58); border-radius: 14px;
+  background: color-mix(in srgb, var(--green, #b4ce9f) 13%, var(--panel, #fffbed));
+}
+.battle-training-settings legend { padding: 0 7px; font-size: 16px; font-weight: 700; color: var(--fg, #233b36); }
+.battle-setting-check { min-height: 44px; cursor: pointer; line-height: 1.5; }
+.battle-setting-check input { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; cursor: pointer; }
+.battle-training-setting-help, .battle-training-setting-status { margin: 6px 0 0; font-size: 14px; line-height: 1.6; }
+.battle-training-setting-status:empty { display: none; }
+.battle-settings summary { min-height: 44px; display: list-item; align-content: center; line-height: 1.5; }
+.battle-settings .btn { min-height: 44px; white-space: normal; line-height: 1.5; }
+.battle-settings :focus-visible, .battle-hud button:focus-visible { outline: 3px solid #80501c; outline-offset: 3px; }
+.battle-hud [hidden], .battle-settings [hidden] { display: none !important; }
+
+@media (max-width: 620px) {
+  .battle-top { max-width: 54%; line-height: 1.5; }
+  .battle-compass { max-width: 38%; box-sizing: border-box; font-size: 14px; padding: 6px 9px; }
+  .battle-zone-label { width: max-content; max-width: min(200px, calc(100vw - 2 * var(--battle-safe))); }
+  .battle-health { width: 43%; padding: 10px; bottom: max(20px, env(safe-area-inset-bottom)); }
+  .battle-loadout { width: 46%; bottom: max(20px, env(safe-area-inset-bottom)); }
+  .battle-loadout .battle-inventory { padding: 10px; }
+  .battle-loadout .battle-tools { max-width: none; gap: 5px; }
+  .battle-hud .battle-tools .btn { padding: 8px 9px; flex: 1 1 auto; }
+  .battle-weapon-name { font-size: 14px; }
+  .battle-ammo { gap: 7px; }
+  .battle-ammo span { font-size: 20px; }
+  .battle-motion-status { bottom: 210px; max-width: 43%; padding: 6px 9px; }
+  .battle-damage-status { bottom: 260px; max-width: 43%; box-sizing: border-box; }
+  .battle-help-open .battle-controls-hint { top: 242px; width: calc(100% - 2 * var(--battle-safe)); }
+  .battle-help-open .battle-handling-hint { font-size: 14px; line-height: 1.5; }
+  .battle-settings { width: calc(100vw - 28px); padding: 18px; }
+  .battle-settings footer { display: grid; grid-template-columns: 1fr 1fr; }
+  .battle-settings footer .battle-primary { grid-column: 2; }
+  .battle-training-settings { padding: 8px 12px 12px; }
+}
+@media (max-height: 600px) and (min-width: 621px) {
+  .battle-loadout, .battle-health { bottom: max(14px, env(safe-area-inset-bottom)); }
+  .battle-loadout { gap: 6px; }
+  .battle-health small { margin-top: 5px; }
+  .battle-motion-status { bottom: 170px; }
+  .battle-damage-status { bottom: 220px; }
+  .battle-help-open .battle-controls-hint { top: 110px; width: min(390px, 42vw); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-hud *, .battle-settings * { animation: none !important; transition: none !important; }
+}

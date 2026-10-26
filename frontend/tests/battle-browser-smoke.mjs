@@ -30,7 +30,7 @@ try {
   assert.equal(checks.defaultView, 'third');
   assert.equal(await page.evaluate(() => battleFixture.game.player.visible), true);
   checks.emptyInventory = await page.locator('.battle-inventory').innerText();
-  assert.match(checks.emptyInventory, /1 무기 없음.*2 무기 없음/);
+  assert.match(checks.emptyInventory, /빈손.*\[1\] 빈 슬롯.*\[2\] 빈 슬롯/s);
   await page.keyboard.press('e');
   checks.pickupSent = await page.evaluate(() => battleFixture.sent.some(v => Array.isArray(v) && v[0] === 'pickup'));
   assert.equal(checks.pickupSent, true);
@@ -43,7 +43,7 @@ try {
   checks.firstPersonToggle = await page.evaluate(() => battleFixture.game.cameraMode === 'first' && !battleFixture.game.player.visible && battleFixture.game.weapon.mesh.parent === battleFixture.game.viewRig);
   assert.equal(checks.firstPersonToggle, true);
   await screenshot('first-person');
-  await page.getByRole('button', { name: '시점: 1인칭 [V]', exact: true }).click();
+  await page.getByRole('button', { name: '1인칭 [V]', exact: true }).click();
   checks.thirdPersonReturn = await page.evaluate(() => battleFixture.game.cameraMode === 'third' && battleFixture.game.player.visible && battleFixture.game.weapon.mesh.parent === battleFixture.game.scene);
   assert.equal(checks.thirdPersonReturn, true);
   assert.equal(await page.evaluate(() => JSON.stringify(battleFixture.game.me.guns)), weaponBefore);
@@ -86,7 +86,7 @@ try {
   await page.waitForFunction(() => battleFixture.game.snapshot?.practice);
   checks.practiceBotCount=await page.evaluate(() => battleFixture.game.snapshot.players.filter(p=>p.bot).length);
   assert.equal(checks.practiceBotCount,7);
-  assert.match(await page.locator('.battle-top').innerText(),/BOT 연습.*기록\/보상 없음/);
+  assert.match(await page.locator('.battle-top').innerText(),/BOT 연습.*생존/);
   assert.equal(await page.evaluate(() => battleFixture.game.me.weapon),null);
   await screenshot('bot-practice-fixture');
   await page.evaluate(() => {

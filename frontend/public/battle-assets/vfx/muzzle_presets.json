@@ -1,0 +1,17 @@
+{
+  "pistol": {
+    "durationMs": 40,
+    "widthM": 0.1
+  },
+  "rifle": {
+    "durationMs": 50,
+    "widthM": 0.13
+  },
+  "shotgun": {
+    "durationMs": 80,
+    "widthM": 0.18
+  },
+  "aimStrength": 0.35,
+  "reducedStrength": 0.25,
+  "dynamicLight": false
+}

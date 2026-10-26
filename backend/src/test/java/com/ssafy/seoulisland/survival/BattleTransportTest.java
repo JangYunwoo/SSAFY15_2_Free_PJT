@@ -72,7 +72,24 @@ class BattleTransportTest {
             sockets.getFirst().sendText("{\"t\":\"action\",\"kind\":\"pickup\",\"target\":"+lootId+",\"playerId\":\""+people.get(1).playerId()+"\"}",true).join();
             deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);while(r.member(people.getFirst().playerId()).gun()==null&&System.nanoTime()<deadline)Thread.sleep(10);
             assertThat(r.member(people.getFirst().playerId()).gun()).isNotNull();assertThat(r.member(people.get(1).playerId()).gun()).isNull();
+            // Exercise the actual JSON/socket boundary, including the new focus-cancel bit.
+            var shooter=r.member(people.getFirst().playerId());
+            synchronized(r){shooter.x=0;shooter.z=100;shooter.guns[shooter.slot]=new BattleMatch.Gun("rifle");shooter.fireAt=0;}
+            sockets.getFirst().sendText("{\"t\":\"input\",\"seq\":1,\"x\":0,\"z\":0,\"yaw\":0,\"pitch\":0.1,\"fire\":true}",true).join();
+            sockets.getFirst().sendText("{\"t\":\"input\",\"seq\":2,\"x\":0,\"z\":0,\"yaw\":1.4,\"pitch\":0.3,\"fire\":false}",true).join();
+            waitForInput(r,shooter,2);
+            synchronized(r){r.tick(r.lastStep+50);assertThat(shooter.gun().magazine).isEqualTo(23);
+                assertThat(r.worldEvents.stream().filter(e->e.get("type").equals("shot")).findFirst().orElseThrow()).containsEntry("yaw",0.0).containsEntry("pitch",.1);}
+            sockets.getFirst().sendText("{\"t\":\"input\",\"seq\":3,\"x\":0,\"z\":0,\"yaw\":0,\"pitch\":0,\"fire\":true}",true).join();
+            sockets.getFirst().sendText("{\"t\":\"input\",\"seq\":4,\"x\":0,\"z\":0,\"yaw\":0,\"pitch\":0,\"fire\":false,\"cancelFire\":true}",true).join();
+            waitForInput(r,shooter,4);
+            synchronized(r){assertThat(shooter.fireIntent).isNull();shooter.fireAt=0;r.tick(r.lastStep+50);assertThat(shooter.gun().magazine).isEqualTo(23);}
             verify(spring.getBean(BattleStore.class)).started(r);
         }finally{for(WebSocket s:sockets)s.abort();tomcat.stop();tomcat.destroy();spring.close();}
+    }
+    static void waitForInput(BattleMatch room,BattleMatch.Fighter player,long seq)throws Exception{
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+        while(System.nanoTime()<deadline){synchronized(room){if(player.lastSeq==seq)return;}Thread.sleep(10);}
+        throw new AssertionError("Socket input sequence not received: "+seq);
     }
 }

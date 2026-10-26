@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>실제 서버 다중 접속 검수</title><style>html,body{margin:0;overflow:hidden}#view{display:block;width:100vw;height:100vh}#miniOverlay{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center}.panel{pointer-events:auto}#miniHud{display:none}</style></head><body><canvas id="view"></canvas><div id="miniHud"></div><div id="miniOverlay"></div><script type="module">
+import '/src/styles/style.css';
+import * as THREE from 'three';
+import {BattleRoyaleGame} from '/src/game/minigames/battleRoyale.js';
+import {defaultLook} from '/src/game/character.js';
+import {ui} from '/src/game/ui.js';
+import {call} from '/src/api/v1.js';
+import {deferredBattleTextures} from '/tests/helpers/battle-resource-inventory.js';
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const audit={game:null,frames:0,events:[],effects:[],visuals:[],mechanics:[],errors:[],seen:new Set(),renderer,reloadStarts:0,reloadStates:new Map()};
+function renderState(){const g=audit.game;if(!g?.firstPerson||!g.snapshot)return;const me=g.me;g.predicted={x:me.x,z:me.z};g.player.position.set(me.x,me.y||0,me.z);g.pose(.016,performance.now()/1000,false);g.syncBattleMeshes(.1,performance.now()/1000);g.presentation.tick(performance.now(),g.camera,false,me);for(const [id,peer]of g.opponents){const mesh=peer.weapon?.mesh;if(!mesh)continue;const part=mesh.getObjectByName('slide')||mesh.getObjectByName('pump')||mesh.getObjectByName('magazine');const magazine=mesh.getObjectByName('sidearm-magazine');const shell=mesh.getObjectByName('loading-shell');if(part||magazine)audit.mechanics.push({at:performance.now(),id,category:peer.category,part:part?.name,z:part?.position.z,y:part?.position.y,magazineY:magazine?.position.y,shell:!!shell?.visible});}if(audit.mechanics.length>12000)audit.mechanics.splice(0,4000);}
+audit.boot=async()=>{
+ const me=await call('GET','/me');ui.set({player:me.player,mode:'mini'});const look=defaultLook(),g=audit.game=new BattleRoyaleGame({ctx:{save:{look}},onEnd:()=>{},onFloat:()=>{}});g.setPlayer(look);g.resize(innerWidth/innerHeight);g.requestLook=()=>{};
+ const factory=g.makeClient.bind(g);g.makeClient=epoch=>{const client=factory(epoch),receive=client.onRoom;client.onRoom=room=>{audit.frames++;for(const p of room.players){if(p.reloadMs>0&&!audit.reloadStates.get(p.id))audit.reloadStarts++;audit.reloadStates.set(p.id,p.reloadMs>0);}for(const event of room.effects||[])if(!audit.seen.has(event.id)){audit.seen.add(event.id);audit.effects.push({...event,received:performance.now()});}for(const event of room.events||[])audit.events.push({...event,received:performance.now()});try{receive(room);renderState();}catch(e){audit.errors.push(e.message);}};return client;};
+ await g.openWorkshop();if(!g.presentation.ready)throw g.assetError||new Error('Assets unavailable');await g.viewmodel.ready;if(g.viewmodel.status!=='ready')throw new Error('Arm rig unavailable: '+g.viewmodel.error);
+ for(const [target,name]of [[g.presentation.fx,'spawn'],[g.presentation.combat,'shot'],[g.presentation.combat,'impact'],[g.presentation.combat,'add'],[g.presentation.audio,'play']]){const original=target[name].bind(target);target[name]=(...args)=>{audit.visuals.push({kind:name,name:typeof args[0]==='string'?args[0]:null,category:args[2]?.category||args[1]?.category,at:performance.now()});return original(...args);};}
+ audit.playerId=me.player.id;return {playerId:audit.playerId,ready:g.presentation.ready};
+};
+audit.queue=()=>audit.game.enterQueue();
+audit.resourceBudget=()=>{const g=audit.game,w=g.presentation.world;return deferredBattleTextures(renderer,[g.scene,g.viewmodel.scene,...Object.values(w.prototypes),...Object.values(w.ammoVariants)]);};
+audit.input=input=>{const g=audit.game;g.yaw=input.yaw||0;g.pitch=input.pitch||0;return g.client.input(input);};
+audit.capture=()=>{renderState();audit.game.hudPaintAt=0;audit.game.paintHud();audit.game.renderScene(renderer);};
+audit.viewmodelSummary=()=>{const g=audit.game,v=g.viewmodel,p=v.profile;v.scene.updateMatrixWorld(true);return {status:v.status,visible:v.visible,category:p?.category,ads:v.ads,optic:!!g.scopeOverlay&&!g.scopeOverlay.hidden,hands:Object.fromEntries(Object.entries(v.chains||{}).map(([side,chain])=>{const expected=(side==='r'?p.grip:p.support).clone();g.weapon.mesh.localToWorld(expected);return [side,chain.socket.getWorldPosition(new THREE.Vector3()).distanceTo(expected)];}))};};
+audit.summary=()=>({frames:audit.frames,you:audit.game?.me?.id,room:audit.game?.snapshot?.id,phase:audit.game?.snapshot?.phase,hp:audit.game?.me?.hp,timeOrigin:performance.timeOrigin,audio:audit.game?.presentation.audio?.context?.state,errors:audit.errors});
+window.liveAudit=audit;window.fixtureReady=true;
+</script></body></html>

@@ -1,0 +1,24 @@
+{
+  "root": "ROOT-supply-crate-01",
+  "hinge": "HINGE-supply-lid",
+  "axis": "local X",
+  "states": {
+    "closed": {
+      "rotationEuler": [
+        0,
+        0,
+        0
+      ]
+    },
+    "open": {
+      "rotationEuler": [
+        -1.45,
+        0,
+        0
+      ]
+    }
+  },
+  "collision": false,
+  "runtimeDisplay": "ghost/translucent until collision is explicitly authored",
+  "timingAuthority": "server; no timer in model"
+}

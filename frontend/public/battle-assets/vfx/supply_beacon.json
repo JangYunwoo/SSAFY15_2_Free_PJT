@@ -1,0 +1,31 @@
+{
+  "texture": "vfx/supply_beacon.png",
+  "columns": 2,
+  "rows": 2,
+  "frames": 4,
+  "durationMs": 400,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "transparent": true,
+  "depthTest": true,
+  "depthWrite": false,
+  "additive": false,
+  "cleanup": [
+    "finish",
+    "cancel",
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose"
+  ],
+  "warning": {
+    "loopMs": 1500,
+    "verticalMarkM": 1.2
+  },
+  "spawned": {
+    "pulseMs": 400
+  },
+  "trigger": "server warning/spawn; do not schedule independent match timers"
+}

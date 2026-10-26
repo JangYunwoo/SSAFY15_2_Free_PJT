@@ -1,0 +1,47 @@
+{
+  "importedAt": "2026-10-26",
+  "recordings": [
+    {
+      "file": "pistol.mp3",
+      "sha256": "19327a6fca3ce181014e7e8f63b6047a45bc90f7e1304e35caad348eb520eb28",
+      "source": "User attachment from Downloads",
+      "sourceUrl": null,
+      "licenseVerification": "Pending individual asset page; no license certificate provided"
+    },
+    {
+      "file": "shotgun.mp3",
+      "sha256": "40740d0484d1c29cb332c41a921688d2935f18fce6c94b97c90231c6ae65ae7d",
+      "source": "User attachment from Downloads",
+      "sourceUrl": null,
+      "licenseVerification": "Pending individual asset page; no license certificate provided"
+    },
+    {
+      "file": "shot_rifle.mp3",
+      "sha256": "5e46f8370885ac4c0839442e8011a2fa5d1a3cdc0a05c95010299bbfee9216b8",
+      "source": "User attachment from Downloads",
+      "sourceUrl": null,
+      "licenseVerification": "Pending individual asset page; no license certificate provided"
+    },
+    {
+      "file": "burst_rifle.mp3",
+      "sha256": "0bd466a43cabda3eb8b2f51a58536a3c047e2b7a6fbef0ebbc34d2f9693a35dd",
+      "source": "User attachment from Downloads",
+      "sourceUrl": null,
+      "licenseVerification": "Pending individual asset page; no license certificate provided"
+    },
+    {
+      "file": "auto_rifle.mp3",
+      "sha256": "f20ac1131ddf17d350932bd4c201ba84a4bf4d1e8ddcf80ef47353097dc48acf",
+      "source": "User attachment from Downloads",
+      "sourceUrl": null,
+      "licenseVerification": "Pending individual asset page; no license certificate provided"
+    },
+    {
+      "file": "reload.mp3",
+      "sha256": "c09b4b20ef9785ec65f8a3185451a62981f442441a81b5a992f01ec111266149",
+      "source": "User attachment from Downloads",
+      "sourceUrl": null,
+      "licenseVerification": "Pending individual asset page; no license certificate provided"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi } from './watertaxi.js';
 import { GAMES } from './minigames/index.js';
+import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
 import { Tour } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
@@ -760,6 +761,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().casinoTutorialOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
+    if (mode === 'mini' && mini?.meta.id === 'battleroyale') { handleBattleKeyDown(mini, e, keys); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }

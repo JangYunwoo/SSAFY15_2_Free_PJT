@@ -1,0 +1,29 @@
+{
+  "schema": "avatar-presentation-v1",
+  "units": "radians / metres / seconds",
+  "rootMotion": false,
+  "gameplayAuthority": false,
+  "cancelPose": "armed_or_unarmed",
+  "cancelOn": [
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose",
+    "view_change"
+  ],
+  "poses": "exports/poses_armed.json",
+  "clips": {
+    "fire_pistol": "exports/fire_pistol.json",
+    "fire_rifle": "exports/fire_rifle.json",
+    "fire_shotgun": "exports/fire_shotgun.json",
+    "reload_pistol": "exports/reload_pistol.json",
+    "reload_rifle": "exports/reload_rifle.json",
+    "reload_shotgun": "exports/reload_shotgun.json",
+    "equip_pickup": "exports/equip_pickup.json",
+    "equip_swap": "exports/equip_swap.json",
+    "equip_drop": "exports/equip_drop.json",
+    "heal": "exports/heal.json",
+    "eliminate": "exports/eliminate.json"
+  },
+  "testing": "File checks passed; connected to real bot game, basic local round verified; exhaustive drawing/aim combinations not covered"
+}

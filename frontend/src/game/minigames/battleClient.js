@@ -1,12 +1,28 @@
 import { SurvivalClient, survivalSocketUrl } from './survivalClient.js';
 import { call } from '../../api/v1.js';
 
+function unpackPixelRuns(value,counts){
+  if(!counts.includes(value?.pixelCount)||typeof value.runs64!=='string'||value.runs64.length>value.pixelCount*8)return null;
+  try{
+    const bytes=Uint8Array.from(atob(value.runs64),c=>c.charCodeAt(0));
+    if(bytes.length%6)return null;
+    const result=new Array(value.pixelCount*4);let offset=0;
+    for(let i=0;i<bytes.length;i+=6){
+      const count=bytes[i]*256+bytes[i+1];
+      if(!count||offset+count*4>result.length)return null;
+      for(let n=0;n<count;n++)for(let channel=0;channel<4;channel++)result[offset++]=bytes[i+2+channel];
+    }
+    return offset===result.length?result:null;
+  }catch{return null;}
+}
 export function unpackBattleArt(value) {
   if (!value?.pixels64) return value;
-  const pixels = Array.from(atob(value.pixels64), (c) => c.charCodeAt(0));
+  let pixels;try{pixels=Array.from(atob(value.pixels64),(c)=>c.charCodeAt(0));}catch{return null;}
   if (pixels.length !== 64 * 40 * 4) return null;
-  // The integrated scope is already painted in the body. Zoom is a category rule.
-  return { pixels, grip: value.grip, muzzle: value.muzzle, scope: { enabled: false, integrated: true, pixels: new Array(64 * 40 * 4).fill(0) } };
+  const encoded=value.scope,reticle=unpackPixelRuns(encoded?.reticle,[64*40,192*120]);
+  const scope=reticle?{enabled:encoded.enabled===true,integrated:encoded.integrated===true,anchor:encoded.anchor,pixels:reticle}:{enabled:false,integrated:true,pixels:new Array(64*40*4).fill(0)};
+  if(encoded?.body){const body=unpackPixelRuns(encoded.body,[64*40]);if(body)scope.bodyPixels=body;}
+  return {pixels,grip:value.grip,muzzle:value.muzzle,scope};
 }
 export class BattleClient extends SurvivalClient {
   constructor(options = {}) {
@@ -27,4 +43,9 @@ export class BattleClient extends SurvivalClient {
   saveArtwork(category, art, revision) { return this.request('PUT', '/survival/artworks/' + category, { art, revision }); }
   history() { return this.request('GET', '/survival/history'); }
   practice(payload) { return this.enter('/survival/practice', payload); }
+  createRoom({name,visibility='public',look}={}) { return this.enter('/survival/rooms',{mode:'create',name,visibility,look}); }
+  joinRoom(id,{look}={}) { return this.enter(`/survival/rooms/${encodeURIComponent(id)}/join`,{look}); }
+  joinCode(code,{look}={}) { return this.enter('/survival/join',{code:String(code||'').normalize('NFKC').trim().toUpperCase(),look}); }
+  setReady(ready) { this.send({t:'ready',ready:!!ready}); }
+  startRound() { this.send({t:'start'}); }
 }

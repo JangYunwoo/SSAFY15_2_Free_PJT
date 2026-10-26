@@ -38,7 +38,9 @@ class BattleBotsTest {
             assertThat(r.elapsed).isLessThanOrEqualTo(480.1);assertThat(r.players.values()).allMatch(p->p.placement>=1&&p.placement<=8&&Double.isFinite(p.x)&&Double.isFinite(p.z));
             assertThat(r.players.values().stream().mapToInt(p->p.kills).sum()).isPositive();assertThat(r.players.values().stream().mapToDouble(p->p.damage).sum()).isPositive();
             assertThat(r.players.values()).allMatch(p->p.ammo.values().stream().allMatch(v->v>=0));
-            System.out.printf("BOT ROUND seed=%d finishedAt=%.2fs kills=%d humanRank=%d%n",seed,r.elapsed,r.players.values().stream().mapToInt(p->p.kills).sum(),r.member(r.host).placement);
+            var transitions=new EnumMap<BattleBots.Mode,Integer>(BattleBots.Mode.class);for(var brain:r.bots.brains.values())brain.transitions.forEach((mode,count)->transitions.merge(mode,count,Integer::sum));
+            assertThat(transitions.getOrDefault(BattleBots.Mode.SEEK_COVER,0)+transitions.getOrDefault(BattleBots.Mode.RETREAT,0)).isPositive();
+            System.out.printf("BOT ROUND seed=%d finishedAt=%.2fs kills=%d humanRank=%d zoneDamage=%.1f heard=%d hurt=%d modes=%s%n",seed,r.elapsed,r.players.values().stream().mapToInt(p->p.kills).sum(),r.member(r.host).placement,r.bots.brains.values().stream().mapToDouble(b->b.zoneDamage).sum(),r.bots.brains.values().stream().mapToInt(b->b.heardCount).sum(),r.bots.brains.values().stream().mapToInt(b->b.hurtCount).sum(),transitions);
         }
     }
 }

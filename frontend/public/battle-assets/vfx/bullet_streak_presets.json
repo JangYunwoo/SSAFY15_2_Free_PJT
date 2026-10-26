@@ -1,0 +1,20 @@
+{
+  "texture": "vfx/bullet_streak.png",
+  "pivot": "leading end, +localX",
+  "poolCap": 64,
+  "resetOnReuse": true,
+  "stopAtAuthoritativeImpact": true,
+  "pistol": {
+    "widthM": 0.025,
+    "maxTailM": 0.6
+  },
+  "rifle": {
+    "widthM": 0.02,
+    "maxTailM": 0.9
+  },
+  "shotgun": {
+    "widthM": 0.018,
+    "maxTailM": 0.35,
+    "separatePellets": 6
+  }
+}

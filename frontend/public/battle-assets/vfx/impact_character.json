@@ -1,0 +1,25 @@
+{
+  "texture": "vfx/impact_character.png",
+  "columns": 2,
+  "rows": 2,
+  "frames": 4,
+  "durationMs": 160,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "transparent": true,
+  "depthTest": true,
+  "depthWrite": false,
+  "additive": false,
+  "cleanup": [
+    "finish",
+    "cancel",
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose"
+  ],
+  "radiusM": 0.25,
+  "trigger": "confirmed damage; approximate body origin when point missing"
+}

@@ -1,0 +1,18 @@
+{
+  "walkSpeed": 5.2,
+  "sprintSpeed": 7.6,
+  "crouchSpeed": 2.8,
+  "proneSpeed": 1.6,
+  "standingHeight": 1.7,
+  "crouchHeight": 1.1,
+  "proneHeight": 0.95,
+  "standingEye": 1.25,
+  "crouchEye": 0.8,
+  "proneEye": 0.5,
+  "vault": {"maxHeight": 1.35, "maxDistance": 3.4, "reach": 0.9, "duration": 0.8, "cooldown": 1.2},
+  "difficulty": {
+    "easy": {"name": "쉬움", "reactionMs": 1400, "aimError": 0.18, "burstMs": 400, "burstPeriodMs": 3000},
+    "normal": {"name": "보통", "reactionMs": 800, "aimError": 0.1, "burstMs": 650, "burstPeriodMs": 2400},
+    "hard": {"name": "어려움", "reactionMs": 550, "aimError": 0.065, "burstMs": 800, "burstPeriodMs": 2200}
+  }
+}

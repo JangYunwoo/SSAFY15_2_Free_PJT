@@ -1,13 +1,13 @@
 package com.ssafy.seoulisland.survival;
 
 import java.util.*;
+import java.io.ByteArrayOutputStream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-// JdbcClient already translates SQL failures. Preserve domain validation exceptions for the controller.
 @Component
 public class BattleStore {
     private final JdbcClient db;
@@ -26,9 +26,38 @@ public class BattleStore {
     }
     public JsonNode bank(UUID player){
         JsonNode full=mapper.valueToTree(artworks(player));Map<String,Object> compact=new LinkedHashMap<>();
-        full.properties().forEach(entry->{JsonNode art=entry.getValue().path("art"),pixels=art.path("pixels");byte[] bytes=new byte[pixels.size()];for(int i=0;i<bytes.length;i++)bytes[i]=(byte)pixels.get(i).asInt();
-            compact.put(entry.getKey(),BattleMatch.map("revision",entry.getValue().path("revision").asInt(),"art",BattleMatch.map("pixels64",Base64.getEncoder().encodeToString(bytes),"grip",art.path("grip"),"muzzle",art.path("muzzle"))));});
+        full.properties().forEach(entry->compact.put(entry.getKey(),BattleMatch.map("revision",entry.getValue().path("revision").asInt(),"art",compactArt(entry.getValue().path("art")))));
         return mapper.valueToTree(compact);
+    }
+    // Cosmetic-only roster data. Category rules still own zoom, spread and damage.
+    static Map<String,Object> compactArt(JsonNode art){
+        JsonNode pixels=art.path("pixels");byte[] bytes=new byte[pixels.size()];
+        for(int i=0;i<bytes.length;i++)bytes[i]=(byte)pixels.get(i).asInt();
+        Map<String,Object> out=BattleMatch.map("pixels64",Base64.getEncoder().encodeToString(bytes),"grip",art.path("grip"),"muzzle",art.path("muzzle"));
+        JsonNode scope=art.path("scope");
+        if(scope.isObject()){
+            Map<String,Object> optic=BattleMatch.map("enabled",scope.path("enabled").asBoolean(),"integrated",scope.path("integrated").asBoolean(),"reticle",pixelRuns(scope.path("pixels")));
+            if(scope.has("anchor"))optic.put("anchor",scope.path("anchor"));
+            if(scope.path("bodyPixels").isArray())optic.put("body",pixelRuns(scope.path("bodyPixels")));
+            out.put("scope",optic);
+        }
+        return out;
+    }
+    private static Object pixelRuns(JsonNode pixels){
+        if(!pixels.isArray()||pixels.size()%4!=0)return null;
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        for(int start=0;start<pixels.size();){
+            int count=1;
+            while(count<65535&&start+(count+1)*4<=pixels.size()){
+                boolean same=true;
+                for(int channel=0;channel<4;channel++)if(pixels.get(start+channel).asInt()!=pixels.get(start+count*4+channel).asInt()){same=false;break;}
+                if(!same)break;count++;
+            }
+            bytes.write(count>>>8);bytes.write(count&255);
+            for(int channel=0;channel<4;channel++)bytes.write(pixels.get(start+channel).asInt());
+            start+=count*4;
+        }
+        return BattleMatch.map("pixelCount",pixels.size()/4,"runs64",Base64.getEncoder().encodeToString(bytes.toByteArray()));
     }
     @Transactional
     public Object saveArt(UUID player,String category,JsonNode art,int revision){

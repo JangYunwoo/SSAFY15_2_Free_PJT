@@ -1,0 +1,22 @@
+{
+  "pistol": "권총",
+  "rifle": "라이플",
+  "shotgun": "샷건",
+  "ammo_pistol": "권총 탄약",
+  "ammo_rifle": "라이플 탄약",
+  "ammo_shotgun": "샷건 탄약",
+  "heal": "회복 팩",
+  "upgrade": "강화 칩",
+  "supply": "보급",
+  "human": "사람",
+  "bot": "BOT",
+  "first": "1인칭",
+  "third": "3인칭",
+  "pivots": {
+    "map_self_direction": [
+      0.5,
+      0.5
+    ]
+  },
+  "north": "SVG top / negative game Z"
+}

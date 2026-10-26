@@ -1,0 +1,15 @@
+{
+  "source": "https://github.com/wwwriks/wrad-arms",
+  "commit": "f3987244176c33d2c20d4f9e139980af12684d87",
+  "license": "CC0-1.0",
+  "triangles": 1208,
+  "materials": 2,
+  "textureCount": 0,
+  "skin": true,
+  "clips": 0,
+  "runtimeAnimation": "bounded two-bone arms plus finger poses",
+  "lod": "Fixed-distance first-person mesh; no finger decimation. Hidden in third person.",
+  "closedShoulderBoundaryEdges": 16,
+  "remainingOpenEdges": 0,
+  "bytes": 73408
+}

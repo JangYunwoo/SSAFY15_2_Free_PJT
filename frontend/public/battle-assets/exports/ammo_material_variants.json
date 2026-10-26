@@ -1,0 +1,18 @@
+{
+  "mesh": "exports/ammo_box_01.glb",
+  "material": "MAT-MAP02-ammo-label",
+  "variants": {
+    "pistol": {
+      "baseColorTexture": "textures/ammo_pistol_basecolor.png",
+      "label": "권총 탄약"
+    },
+    "rifle": {
+      "baseColorTexture": "textures/ammo_rifle_basecolor.png",
+      "label": "라이플 탄약"
+    },
+    "shotgun": {
+      "baseColorTexture": "textures/ammo_shotgun_basecolor.png",
+      "label": "샷건 탄약"
+    }
+  }
+}

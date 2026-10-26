@@ -72,4 +72,23 @@ class BattleStoreTest {
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,b.id)).isEqualTo("aborted");
         assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results",Integer.class)).isEqualTo(4);
     }
+    @Test void compactScopesPreserveLegacyAndLargeReticlesWithoutWeaponStatistics(){
+        for(int count:new int[]{64*40,192*120})for(boolean integrated:new boolean[]{false,true}){
+            List<Integer> reticle=new ArrayList<>(Collections.nCopies(count*4,0));
+            reticle.set((count/2)*4,234);reticle.set((count/2)*4+1,170);reticle.set((count/2)*4+3,255);
+            JsonNode original=art();
+            JsonNode full=mapper.valueToTree(Map.of("pixels",original.path("pixels"),"grip",original.path("grip"),"muzzle",original.path("muzzle"),
+                "scope",Map.of("enabled",true,"integrated",integrated,"anchor",Map.of("x",.1,"y",.001),"pixels",reticle,"bodyPixels",original.path("pixels"),"zoom",999)));
+            UUID id=player();store.saveArt(id,"rifle",full,0);
+            JsonNode compact=store.bank(id).path("rifle").path("art"),scope=compact.path("scope");
+            assertThat(scope.path("enabled").asBoolean()).isTrue();assertThat(scope.path("integrated").asBoolean()).isEqualTo(integrated);
+            assertThat(scope.path("anchor")).isEqualTo(full.path("scope").path("anchor"));
+            assertThat(scope.has("zoom")).isFalse();assertThat(compact.has("damage")).isFalse();
+            byte[] runs=Base64.getDecoder().decode(scope.path("reticle").path("runs64").asText());
+            List<Integer> restored=new ArrayList<>();
+            for(int i=0;i<runs.length;i+=6){int length=Byte.toUnsignedInt(runs[i])*256+Byte.toUnsignedInt(runs[i+1]);for(int n=0;n<length;n++)for(int c=0;c<4;c++)restored.add(Byte.toUnsignedInt(runs[i+2+c]));}
+            assertThat(restored).containsExactlyElementsOf(reticle);assertThat(runs.length).isLessThan(30);
+            assertThat(scope.path("body").path("pixelCount").asInt()).isEqualTo(64*40);
+        }
+    }
 }

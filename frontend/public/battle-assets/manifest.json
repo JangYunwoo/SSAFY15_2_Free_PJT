@@ -1,0 +1,501 @@
+{
+  "schema": "battle-p0-assets-v1",
+  "generated": "2026-10-25T03:27:49.773Z",
+  "authoredGroups": 41,
+  "status": "Implementation, automated checks, study file flow, network and natural bot lifecycle verified; precise native-input spot check inconclusive.",
+  "gameplayIntegration": "authored compounds, village lanes, flank routes and shared physical cover connected to real bot matches",
+  "groups": [
+    {
+      "id": "MAP-01",
+      "label": "굴곡 지면",
+      "files": [
+        "exports/arena_heightfield.json",
+        "exports/arena_layout.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "MAP-02",
+      "label": "엄폐물 4종",
+      "files": [
+        "exports/cover_wood_01.glb",
+        "exports/cover_metal_01.glb",
+        "exports/cover_concrete_01.glb",
+        "exports/cover_materials_01.glb"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "MAP-05",
+      "label": "외곽 경계",
+      "files": [
+        "exports/boundary_panel_01.glb",
+        "exports/boundary_post_01.glb",
+        "exports/boundary_corner_01.glb"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "MAP-03",
+      "label": "시작 표식",
+      "files": [
+        "textures/spawn_mark_base.png",
+        "sources/spawn_numbers.svg",
+        "exports/spawn_marks.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "MAP-04",
+      "label": "보급 도색",
+      "files": [
+        "textures/supply_pad_basecolor.png",
+        "textures/supply_pad_mask.png",
+        "sources/supply_stencil.svg",
+        "exports/supply_pad.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "GUN-01",
+      "label": "기본 총 그림",
+      "files": [
+        "textures/gun_pistol_default.png",
+        "textures/gun_rifle_default.png",
+        "textures/gun_shotgun_default.png",
+        "exports/default_guns.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "GUN-02",
+      "label": "총 픽업 프리셋",
+      "files": [
+        "exports/pickup_guns.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ITEM-01",
+      "label": "탄약 상자",
+      "files": [
+        "exports/ammo_box_01.glb",
+        "exports/ammo_material_variants.json",
+        "textures/ammo_pistol_basecolor.png",
+        "textures/ammo_rifle_basecolor.png",
+        "textures/ammo_shotgun_basecolor.png"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ITEM-02",
+      "label": "회복 팩",
+      "files": [
+        "exports/heal_pack_01.glb",
+        "sources/heal_drop.svg"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ITEM-03",
+      "label": "강화 칩",
+      "files": [
+        "exports/upgrade_chip_01.glb",
+        "sources/upgrade_glyph.svg"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ITEM-04",
+      "label": "보급 상자",
+      "files": [
+        "exports/supply_crate_01.glb",
+        "exports/supply_crate_states.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "CHAR-02",
+      "label": "BOT 배지",
+      "files": [
+        "ui/bot_patch.svg",
+        "textures/bot_patch.png"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "UI-01",
+      "label": "총 카테고리",
+      "files": [
+        "ui/category_pistol.svg",
+        "ui/category_rifle.svg",
+        "ui/category_shotgun.svg",
+        "ui/labels.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "UI-02",
+      "label": "파밍 아이콘",
+      "files": [
+        "ui/item_ammo_pistol.svg",
+        "ui/item_ammo_rifle.svg",
+        "ui/item_ammo_shotgun.svg",
+        "ui/item_heal.svg",
+        "ui/item_upgrade.svg",
+        "ui/item_supply.svg"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "UI-03",
+      "label": "참가자 마크",
+      "files": [
+        "ui/participant_human.svg",
+        "ui/participant_bot.svg"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "UI-04",
+      "label": "지도·시점",
+      "files": [
+        "ui/map_self_direction.svg",
+        "ui/map_supply.svg",
+        "ui/zone_warning.svg",
+        "ui/camera_first.svg",
+        "ui/camera_third.svg",
+        "ui/state_selected.svg"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ANIM-02",
+      "label": "총 잡기",
+      "files": [
+        "exports/poses_armed.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ANIM-03",
+      "label": "발사 반동",
+      "files": [
+        "exports/fire_pistol.json",
+        "exports/fire_rifle.json",
+        "exports/fire_shotgun.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ANIM-04",
+      "label": "장전",
+      "files": [
+        "exports/reload_pistol.json",
+        "exports/reload_rifle.json",
+        "exports/reload_shotgun.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ANIM-05",
+      "label": "장착·교체",
+      "files": [
+        "exports/equip_pickup.json",
+        "exports/equip_swap.json",
+        "exports/equip_drop.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ANIM-06",
+      "label": "회복 사용",
+      "files": [
+        "exports/heal.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "ANIM-07",
+      "label": "탈락",
+      "files": [
+        "exports/eliminate.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-01",
+      "label": "총구 플래시",
+      "files": [
+        "vfx/muzzle_flash.png",
+        "vfx/muzzle_flash.json",
+        "vfx/muzzle_presets.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-02",
+      "label": "탄환 궤적",
+      "files": [
+        "vfx/bullet_streak.png",
+        "vfx/bullet_streak_presets.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-03",
+      "label": "환경 명중",
+      "files": [
+        "vfx/impact_environment.png",
+        "vfx/impact_environment.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-04",
+      "label": "캐릭터 명중",
+      "files": [
+        "vfx/impact_character.png",
+        "vfx/impact_character.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-05",
+      "label": "내 피격",
+      "files": [
+        "vfx/ui_damage_border.svg",
+        "vfx/ui_damage_direction.svg",
+        "vfx/ui_damage_feedback.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-06",
+      "label": "명중 마커",
+      "files": [
+        "vfx/ui_hit_confirm.svg",
+        "vfx/ui_hit_confirm.png",
+        "vfx/ui_hit_confirm.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-07",
+      "label": "탈락 효과",
+      "files": [
+        "vfx/eliminate_puff.png",
+        "vfx/eliminate_puff.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-08",
+      "label": "획득 링",
+      "files": [
+        "vfx/loot_collect.png",
+        "vfx/loot_collect.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-09",
+      "label": "강화 펄스",
+      "files": [
+        "vfx/upgrade_apply.png",
+        "vfx/upgrade_apply.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-10",
+      "label": "회복 효과",
+      "files": [
+        "vfx/heal_loop.png",
+        "vfx/heal_complete.png",
+        "vfx/heal_effect.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-11",
+      "label": "현재 원",
+      "files": [
+        "vfx/zone_current/vertex.glsl",
+        "vfx/zone_current/fragment.glsl",
+        "vfx/zone_current/presets.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-12",
+      "label": "다음 원",
+      "files": [
+        "vfx/zone_next/vertex.glsl",
+        "vfx/zone_next/fragment.glsl",
+        "vfx/zone_next/presets.json",
+        "ui/zone_next_pattern.svg"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "VFX-13",
+      "label": "보급 비콘",
+      "files": [
+        "vfx/supply_beacon.png",
+        "vfx/supply_beacon.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "SFX-01",
+      "label": "총성",
+      "files": [
+        "audio/manifest.json",
+        "audio/fire_pistol_01.wav",
+        "audio/fire_pistol_02.wav",
+        "audio/fire_pistol_03.wav",
+        "audio/fire_rifle_01.wav",
+        "audio/fire_rifle_02.wav",
+        "audio/fire_rifle_03.wav",
+        "audio/fire_shotgun_01.wav",
+        "audio/fire_shotgun_02.wav",
+        "audio/fire_shotgun_03.wav"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "SFX-02",
+      "label": "장전·클릭",
+      "files": [
+        "audio/reload_pistol.wav",
+        "audio/reload_rifle.wav",
+        "audio/reload_shotgun.wav",
+        "audio/empty_click.wav",
+        "audio/reload_cues.json"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "SFX-03",
+      "label": "획득·교체",
+      "files": [
+        "audio/pickup_gun.wav",
+        "audio/pickup_ammo.wav",
+        "audio/pickup_heal.wav",
+        "audio/pickup_upgrade.wav",
+        "audio/weapon_swap.wav"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "SFX-04",
+      "label": "전투 피드백",
+      "files": [
+        "audio/hit_confirm.wav",
+        "audio/player_hurt.wav",
+        "audio/eliminate.wav"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "SFX-05",
+      "label": "경기 안내",
+      "files": [
+        "audio/count_tick.wav",
+        "audio/match_start.wav",
+        "audio/zone_warning.wav",
+        "audio/supply_warning.wav",
+        "audio/supply_spawn.wav",
+        "audio/result_win.wav",
+        "audio/result_lose.wav"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    },
+    {
+      "id": "SFX-06",
+      "label": "발소리",
+      "files": [
+        "audio/footstep_yard_01.wav",
+        "audio/footstep_yard_02.wav",
+        "audio/footstep_yard_03.wav",
+        "audio/footstep_yard_04.wav"
+      ],
+      "status": "produced_file_qa_passed",
+      "integration": "live_game_connected"
+    }
+  ],
+  "licenseSources": [
+    {
+      "url": "https://polyhaven.com/license",
+      "scope": "ground, wood and concrete scans, CC0"
+    },
+    {
+      "scope": "Other vectors, pixel art, procedural textures and sound synthesis authored for this project"
+    }
+  ],
+  "environment": {
+    "building": 12,
+    "tree": 128,
+    "rock": 45,
+    "wall": 29,
+    "prop": 26,
+    "foliage": 34,
+    "models": 20,
+    "blockers": 595,
+    "qa": "GLB, collision, navigation, browser and actual full-round passed"
+  },
+  "gameIntegration": {
+    "passed": true,
+    "mapVersion": "yard-f3211769a316cb4d",
+    "evidence": "docs/final-qa/game-integration.json",
+    "playUrl": "http://localhost:5173/battle-play.html",
+    "validationLimit": "Precise native-input spot check inconclusive; see QA report."
+  },
+  "lookdev": {
+    "appearanceVersion": "pbr-daylight-v1",
+    "qa": "20 masters and 20 runtime models verified; original positions/colliders retained",
+    "deliveryBytes": 24636025,
+    "masterBytes": 79891044
+  }
+}
