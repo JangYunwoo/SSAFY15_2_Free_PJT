@@ -325,12 +325,6 @@ export class HUD {
         const name = document.createElement('span');
         name.className = 'name';
         name.textContent = r.name;
-        if (r === me) {
-          const you = document.createElement('small');
-          you.className = 'you';
-          you.textContent = 'YOU';
-          name.append(you);
-        }
         const gap = document.createElement('span');
         gap.className = 'gap';
         const g = i > 0 ? race.gap(standings[0], r) : null;
