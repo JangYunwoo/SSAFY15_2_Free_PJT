@@ -584,10 +584,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 벤치에 앉기 (가까이 가서 E): 플레이어에게 가까운 빈 자리 · 벤치 앞을 봄 · 움직이거나 E·Space 로 일어남
   function sitOnBench(it) {
     if (car.driving || taxi.riding || ride.riding) return;
-    const p = player.position, [sx, sz] = it.seats.reduce((a, b) => (Math.hypot(b[0] - p.x, b[1] - p.z) < Math.hypot(a[0] - p.x, a[1] - p.z) ? b : a));
+    const p = player.position, d = (q) => Math.hypot(q[0] - p.x, q[1] - p.z);
+    const i = it.seats.reduce((a, q, n) => (d(q) < d(it.seats[a]) ? n : a), 0), [sx, sz] = it.seats[i];
     if (!seated) hipH = avatar.hipHeight();
     goal = null; if (navigation) stopNavigation();
-    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front: it.front };
+    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front: it.fronts?.[i] ?? it.front }; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치)
     sfx.click();
   }
   function standUp() {

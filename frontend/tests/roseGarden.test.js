@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GARDEN, gardenLayout, gardenStats, borderHedge, paved, bed, buildRoseGarden } from '../src/game/roseGarden.js';
+import { BENCH_W, BENCH_SEAT_H, BENCH_SEATS } from '../src/game/props.js';
 import * as THREE from 'three';
 import { Merger } from '../src/game/city.js';
 import { SeoulMap, LANDMARKS, T, EX } from '../src/game/seoulMap.js';
@@ -54,7 +55,7 @@ test('stone paths connect the west entrance to the fountain plaza and every benc
 // 장미가 많아도 렉이 없게: InstancedMesh 세 개 · 삼각형 합계 제한 (예전 장미 터널 하나가 약 40만 개)
 test('instanced roses, hedges and stones stay within the triangle budget', () => {
   const s = gardenStats();
-  assert.ok(s.counts.roses >= 1000 && s.counts.bushes >= 500, `${s.counts.roses} roses · ${s.counts.bushes} bushes`);
+  assert.ok(s.counts.roses >= 1000 && s.counts.bushes >= 480, `${s.counts.roses} roses · ${s.counts.bushes} bushes`); // 벤치를 길가 벤치 규격(폭 1.7)으로 넓힌 벤치 자리만큼 덤불 520 → 492
   assert.ok(s.total < 800000, `${s.total} triangles`);
 });
 
@@ -109,30 +110,34 @@ test('four entrances in line with the cross paths, a solid border hedge, and now
   assert.deepEqual(stuck.slice(0, 5), [], `${stuck.length} walkable spots cannot be reached`);
 });
 
-// 정원 벤치 8개도 길가 벤치처럼 앉을 수 있음 (가까이 가서 E · engine.sitOnBench): 앉는 자리는 벤치 위 · 일어서는 자리는 막히지 않은 돌길 (거기서 E 가 뜸)
-test('every garden bench can be sat on: seat on the bench, stand-up spot on open paving within E range', () => {
+// 정원 벤치 8개도 길가 벤치와 같은 규격으로 두 사람이 앉음 (가까이 가서 E · engine.sitOnBench)
+//  앉는 자리 둘은 벤치 위 · 자리마다 일어서는 곳은 막히지 않은 돌길이고 거기서 E 가 뜸 (분수 광장 벤치는 앞이 분수라 양 끝 옆)
+test('every garden bench seats two like the street benches; each seat stands up onto open paving within E range', () => {
   const cols = [], l = { x: 10, z: -5 }, ctx = {
     M: new Merger(), g: new THREE.Group(), l,
     world: { glowSpots: [], interactables: [], addCollider: (c) => cols.push(c) },
-    col: (x0, x1, z0, z1) => cols.push({ type: 'r', x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }),
+    col: (x0, x1, z0, z1) => cols.push({ type: 'r', x0: l.x + Math.min(x0, x1), x1: l.x + Math.max(x0, x1), z0: l.z + Math.min(z0, z1), z1: l.z + Math.max(z0, z1) }), // landmarks.js ctx.col 처럼 부지 자리만큼 옮김
     colC: (x, z, r) => cols.push({ type: 'c', x: x + l.x, z: z + l.z, r }),
   };
   buildRoseGarden(ctx);
   for (const p of ctx.world.gardenLamps) cols.push({ type: 'c', x: p.x, z: p.z, r: 0.14 }); // world.buildLamps 와 같은 기둥
   const spots = ctx.world.interactables.filter((it) => it.kind === 'bench'), L = gardenLayout();
   assert.equal(spots.length, L.benches.length);
-  const benchCols = cols.filter((c) => c.type === 'c' && c.r === 0.34);
-  const blockedBy = (x, z, R = 0.2) => cols.filter((c) => c.type === 'c').some((c) => Math.hypot(x - c.x, z - c.z) < c.r + R);
+  const R = 0.3, blockedBy = (x, z) => cols.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + R
+    : x > c.x0 - R && x < c.x1 + R && z > c.z0 - R && z < c.z1 + R));
   spots.forEach((s, i) => {
-    const b = L.benches[i];
-    assert.equal(s.seats.length, 1);
-    const [sx, sz] = s.seats[0];
-    assert.ok(Math.hypot(sx - (l.x + b.x), sz - (l.z + b.z)) < 0.1, `bench ${i}: seat on the bench`);
-    assert.ok(benchCols.some((c) => Math.hypot(sx - c.x, sz - c.z) < 0.1), `bench ${i}: seat is that bench's collider`);
-    // 일어서는 자리: 막히지 않은 돌길이고, 거기 서 있으면 앉기(E)가 뜨는 거리 안
-    const [fx, fz] = s.front;
-    assert.ok(paved(fx - l.x, fz - l.z), `bench ${i}: stand-up spot is paved`);
-    assert.ok(!blockedBy(fx, fz), `bench ${i}: stand-up spot is open`);
-    assert.ok(Math.hypot(fx - s.x, fz - s.z) < s.r, `bench ${i}: E prompt shows from the stand-up spot`);
+    const b = L.benches[i], bx = l.x + b.x, bz = l.z + b.z;
+    assert.equal(s.seatH, BENCH_SEAT_H, 'same seat height as the street bench');
+    assert.equal(s.seats.length, BENCH_SEATS.length, 'two seats');
+    s.seats.forEach(([sx, sz], k) => {
+      assert.ok(Math.abs(Math.hypot(sx - bx, sz - bz) - Math.hypot(BENCH_SEATS[k], 0.03)) < 0.01, `bench ${i}: seat ${k} on the bench`);
+      const [fx, fz] = s.fronts?.[k] ?? s.front;
+      assert.ok(paved(fx - l.x, fz - l.z), `bench ${i} seat ${k}: stand-up spot is paved`);
+      assert.ok(!blockedBy(fx, fz), `bench ${i} seat ${k}: stand-up spot is open`);
+      assert.ok(Math.hypot(fx - s.x, fz - s.z) < s.r, `bench ${i} seat ${k}: E prompt shows from the stand-up spot`);
+    });
+    // 벤치 몸통(폭 BENCH_W)이 돌 위에 놓임 (화단 · 장미 위로 나오지 않음)
+    const c = Math.cos(b.ry), sn = Math.sin(b.ry);
+    for (const u of [-BENCH_W / 2, BENCH_W / 2]) for (const v of [0.12, -0.24]) assert.ok(paved(b.x + u * c + v * sn, b.z - u * sn + v * c), `bench ${i}: corner ${u},${v} on paving`);
   });
 });
