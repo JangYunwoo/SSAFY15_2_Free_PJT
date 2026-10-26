@@ -5,7 +5,6 @@
 //  - 열차·정류장 모양은 tramLook.js (동숲 기차역 느낌: 크림 차체 + 연두 지붕 · 타일 승강장 + 민트 난간 + 역 시계)
 //  - 열차는 서버(IslandTram)가 움직임 → 모든 주민 화면에서 같은 열차가 같은 역에 섬. 서버에 못 붙었으면 이 화면 혼자 (tramSim.js, 같은 규칙)
 //    탈 사람(승강장에서 기다림) · 내릴 사람(목적지)이 있는 역에만 서고, 아니면 그냥 지나감
-//  - 레이스 중에는 땅 높이로 코스 위에 올라온 열차를 숨김 (world.raceCourse · 고가로 넘어가는 곳은 상관없음)
 // ============================================================
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
@@ -23,14 +22,6 @@ const BOARD_SECS = 1.0;    // 승강장 → 열차 · 열차 → 출구 걸어�
 const LIVE_MS = 2000;      // 서버 열차 자리가 이보다 오래 안 오면 이 화면 혼자 돌림
 const ME = 'me';           // 혼자 돌릴 때 tramSim 의 내 이름
 const VIADUCT_CLIMB = 0.6; // 한 걸음에 오를 수 있는 높이 (계단·비탈은 조금씩 · 고가 밑에서 상판으로 뛰어오르지 않게)
-const COURSE_R = 2.5, AT_GRADE = 0.35; // 레이스 코스에서 이 안이면 코스 위 · 이보다 낮으면 땅 높이
-
-// 레이스 코스 위 칸 (코스가 바뀔 때만 다시 셈)
-function courseCells(course) {
-  const cells = new Set();
-  for (const p of course.points) for (let dz = -COURSE_R; dz <= COURSE_R; dz += 1) for (let dx = -COURSE_R; dx <= COURSE_R; dx += 1) cells.add(`${Math.floor(p.x + dx)},${Math.floor(p.z + dz)}`);
-  return cells;
-}
 
 export class Railway {
   constructor(world, samples, stationIdx) {
@@ -92,13 +83,6 @@ export class Railway {
   }
   setNight(on) { this.win.color.set(on ? TRAM.glassNight : TRAM.glassDay); }
 
-  // 레이스 중: 땅 높이로 코스 위에 올라온 열차는 숨김 (모든 화면이 같은 열차라 이 화면 때문에 멈출 수 없음 · 고가로 넘는 곳은 상관없음)
-  onCourse(cars) {
-    const course = this.world.raceCourse?.();
-    if (!course) { this.cells = null; this.cellsOf = null; return false; }
-    if (this.cellsOf !== course) { this.cells = courseCells(course); this.cellsOf = course; }
-    return cars.some((c) => c.position.y < AT_GRADE && this.cells.has(`${Math.floor(c.position.x)},${Math.floor(c.position.z)}`));
-  }
   update(dt = 0) {
     this.syncRide();
     if (!this.live()) for (const e of this.sim.tick(Math.min(dt, 0.1))) { if (e.type === 'board') this.serverBoard(e.train); else this.serverAlight(e.train); } // 혼자: 사건은 내 것뿐
@@ -111,8 +95,6 @@ export class Railway {
         tr.shown = this.wrap(Math.abs(err) > 15 ? t.head : pred + err * Math.min(1, dt * 8));
       }
       this.placeCars(tr.cars, tr.shown);
-      const hide = this.onCourse(tr.cars);
-      for (const c of tr.cars) c.visible = !hide;
     });
   }
 

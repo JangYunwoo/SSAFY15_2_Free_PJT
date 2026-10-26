@@ -142,9 +142,6 @@ final class IslandRides {
         if (!from.joined || !to.joined) {
             return "gone";
         }
-        if (from.place.startsWith("race:") || to.place.startsWith("race:")) {
-            return "race";
-        }
         if (from == to || !"world".equals(from.place) || !"world".equals(to.place)) {
             return "busy";
         }

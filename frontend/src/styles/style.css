@@ -832,29 +832,6 @@ button.lotto-ball:hover { opacity: 0.85; }
 #speedo { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 6px 16px; font-size: 16px; font-variant-numeric: tabular-nums; }
 #speedo b { font-size: 22px; font-weight: var(--weight); color: var(--accent); min-width: 2.2em; text-align: right; display: inline-block; }
 #speedo small { font-size: 12px; color: var(--sub); }
-/* 16단계 도로 레이스 */
-.road-race-hud { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 8px 16px; border-radius: 14px; background: rgba(20, 28, 40, 0.72); color: #fff; font-size: 15px; font-variant-numeric: tabular-nums; pointer-events: none; max-width: calc(100vw - 32px); }
-.road-race-cd { flex-basis: 100%; text-align: center; font-size: 44px; font-weight: 800; color: #ffd23f; }
-.road-race-warn { flex-basis: 100%; text-align: center; color: #9fe1ff; font-weight: 700; }
-.road-race-next { flex-basis: 100%; text-align: center; color: #9fe1ff; font-size: 14px; }
-.road-race-next b { color: #fff; font-size: 17px; }
-.road-race-warn.bad { color: #ff9b9b; }
-.road-race-result { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); padding: 14px 18px; min-width: 260px; max-width: calc(100vw - 32px); pointer-events: auto; }
-.road-race-result h3 { margin: 0 0 6px; }
-.road-race-result p { margin: 4px 0; }
-.road-race-result .sub { font-size: 13px; opacity: 0.75; }
-/* 같이 달리기 방 (도로 레이스) */
-.road-room-open { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); pointer-events: auto; }
-.road-room { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); padding: 14px 18px; width: min(420px, calc(100vw - 32px)); pointer-events: auto; display: grid; gap: 6px; }
-.road-room h3 { margin: 0; }
-.road-room p, .road-room small { margin: 0; }
-.road-room .sub { font-size: 13px; opacity: 0.75; }
-.road-room-error { color: #c0392b; font-size: 14px; }
-.road-room-list, .road-room-players { margin: 0; padding: 0 0 0 18px; display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
-.road-room-list { list-style: none; padding: 0; max-height: 180px; overflow-y: auto; }
-.road-room-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.road-room-players li[data-me] { font-weight: 700; }
-.road-room-hud { top: 64px; }
 /* 🚗 친구 차 같이 타기 (CarRidePanel) */
 .car-ride { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
 .car-ride > * { pointer-events: auto; }
@@ -863,13 +840,6 @@ button.lotto-ball:hover { opacity: 0.85; }
 .car-ride-timer { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--green); transform-origin: left; animation: car-ride-timer linear forwards; }
 @keyframes car-ride-timer { to { transform: scaleX(0); } }
 .car-ride-pill { padding: 6px 8px 6px 14px; font-size: 15px; white-space: normal; }
-/* 17단계 레이스 랭킹 */
-.race-board { margin-top: 8px; display: grid; gap: 6px; }
-.race-board-tabs, .race-board-foot { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; }
-.race-board-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
-.race-board-rows li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 6px; align-items: baseline; padding: 2px 6px; border-radius: 6px; }
-.race-board-rows li small { grid-column: 2 / 4; font-size: 11px; opacity: 0.7; }
-.race-board-rows li.me { background: rgba(255, 210, 63, 0.25); }
 #ride { position: absolute; left: 50%; top: 126px; transform: translateX(-50%); padding: 6px 10px 6px 16px; font-size: 17px; }
 #ride span { background: #3CB44A; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 15px; }
 

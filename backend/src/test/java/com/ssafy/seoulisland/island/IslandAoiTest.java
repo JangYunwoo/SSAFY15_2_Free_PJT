@@ -66,25 +66,25 @@ class IslandAoiTest {
     }
 
     @Test
-    @DisplayName("같은 실내 장소끼리만: 가게 · 집 · 레이스 방은 거리와 상관없이 가까움, 바깥과는 서로 안 보임")
+    @DisplayName("같은 실내 장소끼리만: 가게 · 집은 거리와 상관없이 가까움, 바깥과는 서로 안 보임")
     void 실내() {
         Resident cafe1 = at("shop:cafe", 0, 0);
         Resident cafe2 = at("shop:cafe", 500, 500);
         Resident bank = at("shop:bank", 0, 0);
         Resident out = at("world", 0, 0);
-        Resident race1 = at("race:11111111-1111-1111-1111-111111111111", 10, 10);
-        Resident race2 = at("race:11111111-1111-1111-1111-111111111111", 300, 10);
-        Resident raceOther = at("race:22222222-2222-2222-2222-222222222222", 10, 10);
-        Resident[] all = {cafe1, cafe2, bank, out, race1, race2, raceOther};
+        Resident home1 = at("space:11111111-1111-1111-1111-111111111111", 10, 10);
+        Resident home2 = at("space:11111111-1111-1111-1111-111111111111", 300, 10);
+        Resident homeOther = at("space:22222222-2222-2222-2222-222222222222", 10, 10);
+        Resident[] all = {cafe1, cafe2, bank, out, home1, home2, homeOther};
 
         assertThat(around(cafe1, all)).containsOnlyKeys(cafe2).containsEntry(cafe2, Level.NEAR);
-        assertThat(around(out, all)).as("바깥 사람은 실내 · 레이스 사람을 안 받음").isEmpty();
-        assertThat(around(race1, all)).containsOnlyKeys(race2);
+        assertThat(around(out, all)).as("바깥 사람은 실내 사람을 안 받음").isEmpty();
+        assertThat(around(home1, all)).containsOnlyKeys(home2);
         assertThat(around(bank, all)).isEmpty();
     }
 
     @Test
-    @DisplayName("주인이 실내 · 멀리 있어도 세워 둔 차가 200m 안이면 한 번 보기(GLANCE), 레이스 방 차는 아님")
+    @DisplayName("주인이 실내 · 멀리 있어도 세워 둔 차가 200m 안이면 한 번 보기(GLANCE)")
     void 세워_둔_차() {
         Resident me = at("world", 0, 0);
         Resident inShop = at("shop:cafe", 3, 3);
@@ -95,14 +95,12 @@ class IslandAoiTest {
         walkedAway.carOn = true;
         walkedAway.carX = -150;
         walkedAway.carZ = 0;
-        Resident racer = at("race:11111111-1111-1111-1111-111111111111", 0, 0);
-        racer.carOn = true;
         Resident nearWithCar = at("world", 10, 0);
         nearWithCar.carOn = true;
         nearWithCar.carX = 190;
-        Map<Resident, Level> got = around(me, me, inShop, walkedAway, racer, nearWithCar);
+        Map<Resident, Level> got = around(me, me, inShop, walkedAway, nearWithCar);
         assertThat(got).containsEntry(inShop, Level.GLANCE).containsEntry(walkedAway, Level.GLANCE)
-                .containsEntry(nearWithCar, Level.NEAR).doesNotContainKey(racer);
+                .containsEntry(nearWithCar, Level.NEAR);
     }
 
     @Test
@@ -119,7 +117,7 @@ class IslandAoiTest {
     @DisplayName("격자로 찾은 결과 = 모든 쌍을 직접 따진 결과 (무작위 300명)")
     void 격자와_전수_비교() {
         Random rnd = new Random(7);
-        String[] places = {"world", "world", "world", "boat", "tour", "train", "shop:cafe", "space:x", "race:r"};
+        String[] places = {"world", "world", "world", "boat", "tour", "train", "shop:cafe", "space:x", "mini:x"};
         List<Resident> all = new ArrayList<>();
         for (int i = 0; i < 300; i++) {
             Resident r = at(places[rnd.nextInt(places.length)], rnd.nextDouble() * 520 - 200, rnd.nextDouble() * 360 - 170);

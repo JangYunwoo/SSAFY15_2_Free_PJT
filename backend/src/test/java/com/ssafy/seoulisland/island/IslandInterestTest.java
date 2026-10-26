@@ -106,7 +106,7 @@ class IslandInterestTest {
         ObjectProvider<IslandChatGate> chatGates = mock(ObjectProvider.class);
         when(chatGates.orderedStream()).thenAnswer(i -> Stream.empty());
         island = new Island(mapper, 50, mock(IslandVehicles.class), mock(ObjectStorage.class), storage,
-                mock(ObjectProvider.class), mock(PropertyVisits.class), mock(DrawnVehicleService.class), mock(ObjectProvider.class),
+                mock(ObjectProvider.class), mock(PropertyVisits.class), mock(DrawnVehicleService.class),
                 mock(ObjectProvider.class), gates, chatGates, mock(FriendCheck.class));
         island.sendWith(new Direct());
         island.interest(true, 80, 200, Duration.ofSeconds(5));

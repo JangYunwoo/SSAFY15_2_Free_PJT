@@ -24,8 +24,6 @@ import ReportDialog from './ReportDialog.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
-import RoadRaceHud from './RoadRaceHud.jsx';
-import RoadRoomPanel from './RoadRoomPanel.jsx';
 import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
 import TutorialCard from './TutorialCard.jsx';
@@ -204,8 +202,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </div>}
       </div>
       {!inside && <Speedo />}
-      {!inside && <RoadRaceHud engine={engine} />}
-      {!inside && <RoadRoomPanel engine={engine} />}
       {!inside && <CarRidePanel engine={engine} />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.wait !== undefined ? `${ride.to}역 가는 열차 기다리는 중 · ${ride.wait ? `약 ${ride.wait}초 뒤 도착` : '곧 탑승'} · Esc 그만두기` : `${ride.to}역 가는 중`}</span></div>}
       {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />Shift/⚡를 누르면 초고속으로 달려요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
