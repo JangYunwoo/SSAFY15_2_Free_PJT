@@ -306,7 +306,7 @@ export class FishingGame extends MiniGame {
     if (this.state === 'done') return;
     this.hideReel(); this.powerBar(null); this.msg('');
     const dex = (this.ctx.save.dex ||= {});
-    for (const { f, size } of this.caughtList) dex[f.name] = Math.max(dex[f.name] || 0, size);
+    if (!this.practice) for (const { f, size } of this.caughtList) dex[f.name] = Math.max(dex[f.name] || 0, size); // 연습에서 잡은 건 도감에 안 남김
     super.finish();
   }
   quit() { this.hideReel(); this.powerBar(null); this.msg(''); super.quit(); }
