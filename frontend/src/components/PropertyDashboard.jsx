@@ -26,7 +26,7 @@ export function PropertyIcon({ name, size = 24 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.arrow}</svg>;
 }
 const classIcon = p => p.propertyClass==='OFFICETEL'?'officetel':p.propertyClass==='FARM'?'farmland':p.propertyClass==='APARTMENT'?'apartment':'home';
-const saleBlocker = b => ['PROPERTY_HAS_VEHICLES','VEHICLE_CAPACITY_EXCEEDED'].includes(b.code) ? '현재 이 부동산은 판매할 수 없는 상태예요.' : blockerText(b);
+const saleBlocker = b => blockerText(b);
 
 function PriceChart({ market, loading, error, onRetry, price }) {
   const chartHost=useRef(null);

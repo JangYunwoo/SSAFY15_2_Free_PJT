@@ -11,7 +11,14 @@ Decision: 모든 질문의 권장안 자동 선택
 > 2. 모든 등급·필지의 `income_per_minute` · `maintenance_per_minute`를 0으로 만든다.
 >
 > 아래의 수익 계산·수령 API(`claim-income`)·판매 정산 코드는 그대로 남아 있지만 지급액은 늘 0이다.
-> 화면도 수익 문구와 "수익 받기" 버튼을 숨긴다. 남은 흐름은 `레이스 보상 → 부동산 구매 → 차고 슬롯 → 차량 보유 확대`다.
+> 화면도 수익 문구와 "수익 받기" 버튼을 숨긴다.
+>
+> **2026-10-26 변경: 차고 칸·주차 없음.** 차 보유 대수 제한을 없앤다. 예전 한도는 기본 1칸에 부동산 `garage_slots`를 더한 값이었는데, 이제 벨이 있는 만큼 차를 가질 수 있다.
+> - 주차 API(`PUT /me/vehicles/{id}/parking`), `GARAGE_FULL`, 판매 차단(`PROPERTY_HAS_VEHICLES` · `VEHICLE_CAPACITY_EXCEEDED`)을 없앴다. 판매를 막는 건 대출 담보뿐이다.
+> - 마이그레이션 `V20261026021123__vehicle_no_capacity_no_parking`이 남은 주차 위치를 비운다.
+> - `vehicle_instances.parked_property_asset_id` · `property_class_configs.garage_slots` 컬럼은 남아 있지만 쓰지 않는다.
+>
+> 아래 문서의 차고 슬롯·주차·용량 내용은 과거 기록이다.
 
 ## 목표
 

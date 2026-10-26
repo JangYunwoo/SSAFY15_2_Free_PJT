@@ -81,7 +81,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
           <div className="realty-row realty-confirm">
             <span className="item-icon">{ICONS[confirm.propertyClass] || '🏠'}</span>
             <span className="realty-info"><b>{confirm.name} 구매 확인</b>
-              <small>분양가 <i className="coin" />{num(confirm.price)} · 내 벨 {num(player.coins)}{confirm.garageSlots ? ` · 차고 ${confirm.garageSlots}칸` : ''}</small>
+              <small>분양가 <i className="coin" />{num(confirm.price)} · 내 벨 {num(player.coins)}</small>
               {confirm.status !== 'AVAILABLE' && <small className="realty-blocker">{confirm.status === 'MINE' ? '이미 가진 부동산이에요' : '지금은 살 수 없어요'}</small>}
               {(confirm.requirements?.blockers || []).map((b) => <small key={b} className="realty-blocker">{BUY_BLOCKERS[b] || b}</small>)}
             </span>
@@ -111,7 +111,6 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
                 <span className="item-icon">{x.status === 'MINE' ? '🏡' : x.status === 'SOLD' ? '🔒' : ICONS[x.propertyClass] || '🏠'}</span>
                 <span className="realty-info"><b>{x.name}</b>
                   <small>{x.district} · {PROPERTY_CATEGORIES[x.propertyClass] || x.classDisplayName}{x.unitLabel ? ` · ${x.unitLabel}` : ''}{x.status === 'SOLD' ? ` · ${x.ownerName} 소유` : ''}</small>
-                  {x.garageSlots > 0 && <small className="realty-stats">차고 {x.garageSlots}칸</small>}
                   {x.status === 'AVAILABLE' && limit && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
                 </span>
                 {x.status === 'MINE' ? (mineRow?.spaceId
