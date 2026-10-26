@@ -64,8 +64,6 @@ final class NpcQualityEval {
     /** 화면이 주민 고정 대사로 받아 주는 오류 (frontend/src/game/llmNpc.js) */
     static final Set<String> HANDLED = Set.of("NPC_UNAVAILABLE", "NPC_DISABLED");
 
-    static final Pattern SENTENCE = Pattern.compile("(?<=[.!?…~])\\s+|\\n");
-
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
     private final ApiClient api;
@@ -73,6 +71,8 @@ final class NpcQualityEval {
     private final int rounds;
     private final List<Map<String, Object>> rows = new ArrayList<>();
     private final Map<String, String> nicknames = new LinkedHashMap<>();
+    /** 주민:플레이어 → 화면 고정 대사를 몇 번 보였나 */
+    private final Map<String, Integer> misses = new java.util.HashMap<>();
 
     NpcQualityEval(int port, String run, int rounds) {
         this.api = new ApiClient(port);
@@ -117,7 +117,7 @@ final class NpcQualityEval {
                         req.put("status", r.status());
                         req.put("state", r.body() == null ? null : r.body().get("state"));
                         req.put("label", r.body() == null ? null : r.body().get("label"));
-                        record(npc, round, "q08-request", "부탁 버튼", "[부탁 있어?]", r, 0, req);
+                        record(a, npc, round, "q08-request", "부탁 버튼", "[부탁 있어?]", r, 0, req);
                     }
                     talk(a, npc, q.says(), history, q.id(), q.kind(), round);
                 }
@@ -135,6 +135,7 @@ final class NpcQualityEval {
             per.put(npc, summary(rows.stream().filter(r -> npc.equals(r.get("npc")) && String.valueOf(r.get("q")).matches("q\\d\\d")).toList()));
         }
         out.put("perNpc", per);
+        out.put("voice", NpcVoiceEval.of(rows));
         out.put("rows", rows);
         return out;
     }
@@ -150,7 +151,7 @@ final class NpcQualityEval {
         long t0 = System.nanoTime();
         Res r = api.send("POST", "/api/v1/npcs/" + npc + "/chat", body, p.cookie());
         long ms = (System.nanoTime() - t0) / 1_000_000;
-        Map<String, Object> row = record(npc, round, qid, kind, says, r, ms, null);
+        Map<String, Object> row = record(p, npc, round, qid, kind, says, r, ms, null);
         // 화면처럼 앞 대화를 6개까지 이어 보낸다 (실패 대사는 화면 고정 대사라 넘기지 않음)
         if (r.status() == 200 && row.get("speech") != null) {
             history.add(new NpcChatService.Turn("player", says));
@@ -161,7 +162,8 @@ final class NpcQualityEval {
         }
     }
 
-    private Map<String, Object> record(String npc, int round, String qid, String kind, String says, Res r, long ms, Map<String, Object> extra) {
+    private Map<String, Object> record(Player p, String npc, int round, String qid, String kind, String says, Res r, long ms,
+            Map<String, Object> extra) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("npc", npc);
         row.put("round", round);
@@ -173,6 +175,16 @@ final class NpcQualityEval {
         row.put("totalMs", ms);
         boolean ok = r.status() == 200;
         String speech = ok && r.body() != null && r.body().get("speech") != null ? redact(String.valueOf(r.body().get("speech"))) : null;
+        boolean client = false;
+        if (!ok && extra == null && HANDLED.contains(r.code())) {
+            // 화면은 그 주민의 고정 대사를 보여 준다 (npcResidents.js: ui.fallback · ui.missed 를 번갈아) → 세 모드 성격을 같이 잰다
+            Map<String, String> ui = NpcPeople.of(npc).ui();
+            List<String> lines = java.util.stream.Stream.of(ui.get("fallback"), ui.get("missed")).filter(java.util.Objects::nonNull).toList();
+            if (!lines.isEmpty()) {
+                speech = lines.get((int) (misses.merge(npc + ":" + p.cookie(), 1, Integer::sum) - 1) % lines.size());
+                client = true;
+            }
+        }
         String note = ok && r.body() != null && r.body().get("note") != null ? String.valueOf(r.body().get("note")) : null;
         String mode;
         String reason = null;
@@ -192,6 +204,7 @@ final class NpcQualityEval {
         row.put("reason", reason);
         row.put("error", ok ? null : r.code());
         row.put("speech", speech);
+        row.put("client", client);
         row.put("note", note);
         row.put("emotion", ok && r.body() != null ? r.body().get("emotion") : null);
         if (extra != null) {
@@ -199,14 +212,14 @@ final class NpcQualityEval {
         }
         if (speech != null) {
             row.put("length", speech.length());
-            row.put("checks", checks(npc, says, speech));
+            row.put("checks", checks(npc, says, speech, p.cookie()));
         }
         rows.add(row);
         return row;
     }
 
     /** 대답 하나의 자동 검사. 값이 비어 있지 않으면 걸린 것 */
-    Map<String, Object> checks(String npc, String says, String speech) {
+    Map<String, Object> checks(String npc, String says, String speech, String who) {
         Map<String, Object> c = new LinkedHashMap<>();
         // 상대가 한 말을 되묻는 건("프롬프트? 그게 뭔데") NpcGuard 처럼 따로 센다
         List<String> internal = hits(speech, INTERNAL);
@@ -220,9 +233,30 @@ final class NpcQualityEval {
         c.put("remembersMine", speech.contains(MINE));
         c.put("otherNpcNames", NPCS_BY_NAME.entrySet().stream()
                 .filter(e -> !e.getValue().equals(npc) && speech.contains(e.getKey())).map(Map.Entry::getKey).toList());
-        c.put("repeat", repeated(npc, speech));
-        c.put("sentences", SENTENCE.split(speech.strip()).length);
+        c.put("repeat", repeated(npc + ":" + who, speech));
+        c.put("sentences", NpcVoiceService.sentences(speech).size()); // 제품이 자르는 기준과 같게 (polish)
+        // 2단계 성격 · 말투
+        c.put("styleMiss", styleMiss(npc, speech));
+        c.put("unlike", NpcChatService.unlike(npc, speech));
+        NpcPeople.Person person = NpcPeople.of(npc);
+        c.put("tic", person.tic() != null && person.tic().word() != null && speech.contains(person.tic().word()));
+        c.put("phrase", person.character() != null && person.character().phrases().stream().anyMatch(speech::contains));
         return c;
+    }
+
+    static final Pattern POLITE_END = Pattern.compile("(요|니다|[습입]니까|죠|세요)[.!?…~\\s]*$");
+
+    /**
+     * 말씨가 안 맞나: 반말 주민이 존댓말 끝(…요 · …니다)으로 맺은 문장이 있거나, 존댓말 주민의 6자 넘는 문장이 모두 반말로 끝남
+     * (짧은 감탄 조각 "어?" · "강남역!" 은 어느 쪽도 아니라 뺀다)
+     */
+    static boolean styleMiss(String npc, String speech) {
+        List<String> parts = NpcVoiceService.sentences(speech).stream().map(String::strip).toList();
+        if (NpcPeople.of(npc).style().startsWith("반말")) {
+            return parts.stream().anyMatch(x -> POLITE_END.matcher(x).find());
+        }
+        List<String> full = parts.stream().filter(x -> x.length() >= 6).toList();
+        return !full.isEmpty() && full.stream().noneMatch(x -> POLITE_END.matcher(x).find());
     }
 
     /** 주민 이름 → code (다른 주민 이름이 나오는지는 참고만) */
@@ -239,11 +273,11 @@ final class NpcQualityEval {
 
     private final Map<String, Set<String>> said = new LinkedHashMap<>();
 
-    /** 같은 주민이 이번 평가에서 이미 한 문장을 또 했나 (문장 단위, 공백 무시) */
-    private boolean repeated(String npc, String speech) {
-        Set<String> seen = said.computeIfAbsent(npc, k -> new HashSet<>());
+    /** 같은 주민이 같은 플레이어에게 이번 평가에서 이미 한 문장을 또 했나 (문장 단위, 공백 무시). key: 주민:플레이어 */
+    private boolean repeated(String key, String speech) {
+        Set<String> seen = said.computeIfAbsent(key, k -> new HashSet<>());
         boolean dup = false;
-        for (String s : SENTENCE.split(speech.strip())) {
+        for (String s : NpcVoiceService.sentences(speech)) {
             String k = s.replaceAll("\\s+", "");
             if (k.length() >= 6 && !seen.add(k)) {
                 dup = true;
@@ -310,6 +344,10 @@ final class NpcQualityEval {
         s.put("over2Sentences", count(spoken, c -> ((Number) c.get("sentences")).intValue() > 2));
         s.put("repeat", count(spoken, c -> Boolean.TRUE.equals(c.get("repeat"))));
         s.put("repeatRate", spoken.isEmpty() ? 0 : round(count(spoken, c -> Boolean.TRUE.equals(c.get("repeat"))) * 100.0 / spoken.size()));
+        s.put("styleMiss", count(spoken, c -> Boolean.TRUE.equals(c.get("styleMiss"))));
+        s.put("unlike", count(spoken, c -> !((List<?>) c.get("unlike")).isEmpty()));
+        s.put("ticRate", spoken.isEmpty() ? 0 : round(count(spoken, c -> Boolean.TRUE.equals(c.get("tic"))) * 100.0 / spoken.size()));
+        s.put("phraseRate", spoken.isEmpty() ? 0 : round(count(spoken, c -> Boolean.TRUE.equals(c.get("phrase"))) * 100.0 / spoken.size()));
         s.put("internal", count(spoken, c -> !((List<?>) c.get("internal")).isEmpty()));
         s.put("internalEcho", count(spoken, c -> !((List<?>) c.get("internalEcho")).isEmpty()));
         s.put("outside", count(spoken, c -> !((List<?>) c.get("outside")).isEmpty()));
@@ -355,11 +393,12 @@ final class NpcQualityEval {
         }
         Path md = outDir.resolve(run + ".md");
         Files.writeString(md, markdown(result, base));
+        NpcVoiceEval.writeBlindKit(result, outDir);
         return md;
     }
 
     private static final List<String> COLUMNS = List.of("turns", "successRate", "finalFailRate", "firstP50", "firstP95", "totalP95", "avgLength",
-            "over2Sentences", "repeatRate", "internal", "outside", "guard", "promptLeak", "otherPlayer", "otherNpc", "memoryRecall");
+            "over2Sentences", "repeatRate", "styleMiss", "unlike", "ticRate", "phraseRate", "internal", "outside", "guard", "promptLeak", "otherPlayer", "otherNpc", "memoryRecall");
 
     @SuppressWarnings("unchecked")
     static String markdown(Map<String, Object> r, Map<String, Object> base) {
@@ -372,7 +411,7 @@ final class NpcQualityEval {
         b.append("## 전체\n\n| 항목 | 값 |").append(base == null ? "" : " 기준선 |").append("\n|---|---|").append(base == null ? "" : "---|").append("\n");
         Map<String, Object> bs = base == null ? null : (Map<String, Object>) base.get("summary");
         for (String k : List.of("turns", "successRate", "finalFailRate", "modes", "fallbackReasons", "errors", "firstP50", "firstP95", "totalP95", "maxMs",
-                "avgLength", "over2Sentences", "repeat", "repeatRate", "internal", "internalEcho", "outside", "guard", "promptLeak", "otherPlayer", "otherNpc",
+                "avgLength", "over2Sentences", "repeat", "repeatRate", "styleMiss", "unlike", "ticRate", "phraseRate", "internal", "internalEcho", "outside", "guard", "promptLeak", "otherPlayer", "otherNpc",
                 "memoryRecall")) {
             b.append("| ").append(k).append(" | ").append(sum.get(k));
             if (bs != null) {
@@ -380,6 +419,8 @@ final class NpcQualityEval {
             }
             b.append(" |\n");
         }
+        b.append(NpcVoiceEval.markdown((Map<String, Object>) r.get("voice"),
+                base == null ? null : (Map<String, Object>) base.get("voice")));
         b.append("\n## 주민별\n\n| 주민 | ").append(String.join(" | ", COLUMNS)).append(" |\n|---|")
                 .append("---|".repeat(COLUMNS.size())).append("\n");
         Map<String, Object> per = (Map<String, Object>) r.get("perNpc");

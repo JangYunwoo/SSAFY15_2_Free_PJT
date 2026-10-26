@@ -34,7 +34,7 @@ class NpcNotesTest {
     static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex", "reveals");
     static final Set<String> REPLY_FIELDS = Set.of("text", "emotion", "when");
     /** 자리표시 (설계 6-1) */
-    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|until|nick|npc:[a-z]+)}");
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|until|nick|about|request|npc:[a-z]+)}");
     /** 주민마다 꼭 있어야 할 주제 */
     static final List<String> REQUIRED = List.of("fallback", "resting", "bye", "greet", "praise", "thanks", "insult", "sorry", "go_back");
     /** 노트 초안 목표 수 (설계 14장 · 8-4): 김싸피 150 · 나머지는 핵심 80 */

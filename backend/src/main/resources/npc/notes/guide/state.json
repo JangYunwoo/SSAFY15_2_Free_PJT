@@ -1,0 +1,25 @@
+[
+  {"id": "guide.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "지금 {about}이에요! 같이 걸어도 좋아요.", "emotion": "happy"},
+    {"text": "여기요? {about}이에요, 궁금한 동네 있으면 물어봐요!", "emotion": "happy"},
+    {"text": "명동이에요! 안내소 바로 앞이라 길 잃을 걱정은 없어요.", "emotion": "happy"},
+    {"text": "명동 관광안내소 근처예요. 남산 가는 지름길도 여기서 시작해요!", "emotion": "neutral"},
+    {"text": "명동 골목이에요. 제 수첩에 맛집이 열 군데도 넘게 적힌 동네예요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "이제 막 만났잖아요! 그래도 손 흔든 순간부터 아는 사이예요.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 길에서 마주쳤죠? 수첩에 얼굴 그려 둘 뻔했어요.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "친구죠! 다음 산책 땐 꼭 같이 가요, 지름길 알려 줄게요.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "제일 친한 길동무예요. 걷기 수첩 첫 장은 꼭 같이 채워요!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "음, 안내원이랑 여행자 사이? 금방 더 친해질 것 같아요!", "emotion": "neutral"},
+    {"text": "그건 같이 몇 동네 더 걸어 보면 알 수 있을 것 같아요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 딱히 없어요! 생기면 바로 손 흔들어 부를게요.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거면 돼요! 급한 거 아니니까 천천히 해요.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "아, 맞다! {request}요, 깜빡하고 수첩에 안 적을 뻔했네요.", "emotion": "surprised", "when": {"request": ["open"]}},
+    {"text": "벌써 해 왔어요? 우와, 어떻게 됐는지 얼른 얘기해 줘요!", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "그건 아까 다 해 줬잖아요! 진짜 고마워요, 수첩에 적어 뒀어요.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "잠깐만요, 수첩 좀 볼게요. 부탁이 생기면 꼭 말할게요!", "emotion": "neutral"}
+  ]}
+]
