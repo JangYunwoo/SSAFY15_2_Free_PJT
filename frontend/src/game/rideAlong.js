@@ -40,6 +40,13 @@ export function friendCarNear(residents, me, friends) {
   return best;
 }
 
+// 조수석: 차(c = { x, z, h }) 가운데에서 오른쪽으로 (운전석은 가운데) [x, z] · 좌석 높이는 차종 평균
+export const SEAT_Y = 0.3 * ACTOR;
+export function passengerSeat(c, side = 0.5) {
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx; // dropSpot 과 같은 방향 (-r 가 오른쪽)
+  return [c.x - rx * side * ACTOR, c.z - rz * side * ACTOR];
+}
+
 // 차(c = { x, z, h })에서 내릴 자리 [x, z]: 오른쪽 → 왼쪽 → 뒤 → 앞 (car.js exitSpot 과 같은 순서). 다 막혔으면 차 자리
 export function dropSpot(c, canWalk, size = { width: 1.5, length: 2.6 }) {
   const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx;

@@ -30,7 +30,8 @@ import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
-import { RideAlong, friendCarNear, dropSpot } from './rideAlong.js';
+import { RideAlong, friendCarNear, dropSpot, passengerSeat, SEAT_Y } from './rideAlong.js';
+import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { CoopSites } from './coop.js';
 import { FarmField } from './farm.js';
 import { FarmTowerInterior } from './farmTowerInterior.js';
@@ -677,7 +678,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null, roomView: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
-    if (m !== 'world' && car.driving) car.leave();
+    if (m !== 'world' && car.driving) { car.leave(); car.dismiss(); }
     if (m !== 'world' && (ride.riding || ride.hasRiders)) { ride.leave(); if (ride.riding) { getOffRide(); ride.clear(); } } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
     if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
@@ -1077,6 +1078,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       toast(coarsePointer() ? '수상택시 출발! 조이스틱으로 운전하거나 가고 싶은 물 위를 탭 · ⚡ 가속 · 선착장 앞에서 내리기 버튼' : '수상택시 출발! WASD 운전 · Shift 가속 · 물 위 클릭으로 자동 운항 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
+      hipOf(avatar, true); // 서 있을 때 엉덩이 높이를 재 둠 (운전석에 앉힐 때 몸을 내릴 만큼)
       car.enter(); airborne = false; vy = 0; sfx.open();
       canvas.focus({ preventScroll: true });
       if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId); // 베타 분석: 내가 만든 차로 첫 운전 (실패해도 무시)
@@ -1096,7 +1098,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       canvas.focus({ preventScroll: true });
       const s = car.exitSpot();
       if (!s) { toast('여기서는 내릴 자리가 없어요. 조금 넓은 곳에서 내려 주세요'); return; }
-      car.leave(); player.position.set(s[0], world.groundY(s[0], s[1]), s[1]); sfx.open();
+      car.leave(); car.dismiss(); player.position.set(s[0], world.groundY(s[0], s[1]), s[1]); sfx.open();
+      toast('차는 차고로 돌아갔어요. V 로 언제든 다시 불러요');
       return;
     }
     if (nearest.kind === 'leaveTaxi') {
@@ -1906,7 +1909,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (ride.riding) {
       // 친구 차 조수석: 친구 차를 그대로 따라감 (조작 없음 · E 내리기). 서버도 내 자리를 친구 차 자리로 정함
       const c = others.carOf(ride.driver);
-      if (c) { rideCar = c; yaw = c.h; player.position.set(c.x, world.groundY(c.x, c.z), c.z); }
+      // 조수석: 친구 차 가운데에서 오른쪽으로 · 운전석 높이 (서버 위치는 차 자리 그대로)
+      if (c) { rideCar = c; yaw = c.h; const [px, pz] = passengerSeat(c); player.position.set(px, world.groundY(px, pz) + SEAT_Y, pz); }
       player.visible = true;
     } else if (car.driving) {
       const busy = dialog || subway || cab || ui.get().casinoTutorialOpen || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
@@ -1980,8 +1984,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (seated) yaw = seated.yaw;
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     seaFishing.update(dt, t);
-    const sw = avatar.seatPose(dt, !!seated);
+    const inCar = mode === 'world' && (car.driving || ride.riding);
+    const sw = avatar.seatPose(dt, !!seated || inCar);
     if (seated) player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
+    else if (inCar) {
+      // 차 지붕에 맞춰 캐릭터를 줄여 앉힘 (얼굴이 창 · 지붕 위로). 좌석 높이에서 줄인 엉덩이 높이만큼 내림
+      const body = car.driving ? car.body : others.list.get(ride.driver)?.car?.body;
+      const root = car.driving ? car.root : others.list.get(ride.driver)?.car?.root;
+      const { top, hip } = sizeOf(avatar);
+      const k = seatScale({ headTop: top, hip, carTop: bodyTop(body), seatY: root ? player.position.y - root.position.y : SEAT_Y, base: PERSON });
+      const scale = PERSON + (k - PERSON) * sw;
+      player.scale.setScalar(scale);
+      player.position.y -= hip * scale * sw;
+    }
     world.update(dt, t, player.position, camera);
     pollDuckDock();
     coop.update(dt, player.position);
@@ -2605,7 +2620,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ts - fpsT0 >= 1000) { fps = fpsT0 ? fpsN * 1000 / (ts - fpsT0) : 0; fpsN = 0; fpsT0 = ts; }
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     // 차에 탄 동안 내 캐릭터는 숨기고 차만 보이게. 매 프레임 car.driving 에 맞추므로 어떤 길로 내려도(내리기·모드 변경·로그아웃) 바로 다시 보임
-    avatar?.setRiderHidden(mode === 'world' && (car.driving || ride.riding));
+    // 차에 탄 동안에도 캐릭터는 운전석 · 조수석에 앉아 보인다 (얼굴이 창 · 지붕 위로). 수상택시는 따로
+    avatar?.setRiderHidden(false);
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
@@ -3708,6 +3724,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용: 개발 서버에서만 (배포본 콘솔에선 게임 내부 · 저장 · 서버 호출을 못 만지게)
-  if (import.meta.env.DEV) window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, taxi, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  if (import.meta.env.DEV) window.__game = { api, world, cam, camera, U, save, net, others, voice, mk, tcam, stage, car, taxi, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

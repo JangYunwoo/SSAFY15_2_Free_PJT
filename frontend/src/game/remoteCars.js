@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeWheel, DEFAULT_TEMPLATE } from './car.js';
+import { ACTOR } from './seoulMap.js';
 import { chassisOf, chassisTemplate, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './myVehicle.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView } from './vehicleAppearance.js';
@@ -119,6 +120,7 @@ export class RemoteCar {
     this.scene = scene; this.models = models; this.art = art; this.drawnModels = drawnModels;
     this.drawn = null; this.lastV = null; // 지금 그린 탈것 { key } · 그린 탈것을 내리면 돌아갈 마지막 차 카드
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
+    this.root.scale.setScalar(ACTOR); // 주인 화면의 차(car.js)와 같은 크기 (전에는 빠져서 다른 주민 차가 두 배로 보였음)
     this.body = null; this.wheels = [];
     this.key = null; this.token = 0; this.modelId = null; this.disposed = false;
     this.vehicleId = null; this.app = null; // 지금 차 id · 가진 외형 { revision, appearance }

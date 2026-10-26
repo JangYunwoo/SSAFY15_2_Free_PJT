@@ -24,6 +24,8 @@ import { pushPose, samplePose, markFar } from './remoteMotion.js';
 import { isRace, sameRaceSpace } from './raceSpace.js';
 import { racingTitleOf } from './racingTitles.js';
 import { bindReport } from './reportTarget.js';
+import { passengerSeat } from './rideAlong.js';
+import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
@@ -168,11 +170,21 @@ export class Others {
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
-      r.av.setRiderHidden(!!s?.c?.d || !!r.on);   // 차를 타고 가는 중(car.d) · 동승 중(on)이면 차만 보이게 · 내리면 바로 다시
+      // 차를 탄 주민도 보인다: 운전자는 운전석(보내 온 자리 그대로), 동승자는 운전자 차 조수석 · 운전자와 같은 높이
+      r.av.setRiderHidden(false);
+      const driver = r.on ? this.list.get(r.on) : null;
+      if (driver?.carNow) { const [px, pz] = passengerSeat(driver.carNow); root.position.set(px, driver.av.root.position.y, pz); }
+      // 차에 탄 주민은 그 차 지붕에 맞춰 줄임 (주인 화면과 같은 계산 · 자리 높이는 보내 온 값)
+      const seatCar = s?.c?.d ? r.car : driver?.car;
+      if (r.anim === 'sit' && seatCar?.body) {
+        const { top, hip } = sizeOf(r.av);
+        const k = seatScale({ headTop: top, hip, carTop: bodyTop(seatCar.body), seatY: (seatCar.tpl?.attachment?.seat?.[1] ?? 0.3) * ACTOR, base: PERSON }); // 주인 화면과 같은 좌석 높이 (차 템플릿)
+        root.scale.setScalar(k);
+      } else if (r.anim !== 'sit') hipOf(r.av, true); // 서 있을 때 엉덩이 높이를 재 둠
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
-        r.av.seatPose(dt, r.anim === 'bench'); // 벤치에 앉은 주민 (자리 높이는 보내 온 y 그대로)
+        r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit'); // 벤치 · 차 좌석에 앉은 주민 (자리 높이는 보내 온 y 그대로)
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
