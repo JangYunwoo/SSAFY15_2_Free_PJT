@@ -502,7 +502,9 @@ class PropertyPostgresTest {
     @Test void seeded_parcels_are_listed_with_server_prices() throws Exception {
         var items=new User().call("GET","/properties",null,null,200).path("items");
         var codes=new ArrayList<String>(); items.forEach(i->codes.add(i.path("parcelCode").asText()));
-        assertThat(codes).contains("JONGNO-101","JONGNO-201","JONGNO-301");
+        assertThat(codes).contains("JONGNO-301");
+        // V20261026041813: 차고 · 정비소와 지도에 없는 빈 토지 · 차고는 판매 중지 → 목록에 없음
+        assertThat(codes).doesNotContain("JONGNO-101","JONGNO-102","JONGNO-201","JONGNO-202","SEONGSU-GARAGE","BUKCHON-LAND","SEONGSU-LAND");
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
     }
 
