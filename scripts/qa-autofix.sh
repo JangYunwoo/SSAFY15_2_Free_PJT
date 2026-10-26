@@ -7,8 +7,9 @@
 #  큐 = GitLab 이슈 라벨 auto-fix (진행 라벨 auto-fix:working · done · failed · review 가 없는 것)
 #  1. 관리자 지시 댓글(<!-- seoulisland:autofix-instruction -->)을 따르고, 신고 본문은 설명으로만 넘긴다 (CLAUDE.md "QA TODO")
 #  2. main 에서 git worktree 를 따로 만들어 claude -p 로 고친다 (편집 · 테스트 · 빌드만 허용, push 는 이 스크립트가)
-#  3. MR (Closes #n) → 테스트가 통과하면 GitLab 이 자동 머지 → 배포 → 이슈 닫힘 → 신고자 메일
-#     마이그레이션 · CI · 배포 · 보안 설정 · 스크립트를 건드렸거나 400줄 넘게 바꿨으면 자동 머지 없이 auto-fix:review
+#  3. MR (Closes #n) → 사람이 보고 머지 → 배포 → 이슈 닫힘 → 신고자 메일 (auto-fix:review)
+#     자동 머지는 하지 않는다: 신고문은 테스터가 쓴 입력이라, 거기 숨긴 지시가 검토 없이 운영에 나가면 안 된다
+#     마이그레이션 · CI · 배포 · 보안 설정 · 스크립트를 건드렸거나 400줄 넘게 바꿨으면 MR 에 ⚠️ 로 따로 표시
 #  필요: glab (로그인), claude (로그인), python
 # ============================================================
 set -euo pipefail
@@ -113,31 +114,13 @@ $summary
 \`\`\`
 $files
 \`\`\`
-$($review && echo '⚠️ 위험 경로 · 큰 변경이라 **자동 머지하지 않음**. 사람이 보고 머지해 주세요.')
+$($review && echo '⚠️ 위험 경로 · 큰 변경이에요. 특히 꼼꼼히 봐 주세요.')
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)" 2>>"$log" | grep -Eo 'merge_requests/[0-9]+' | grep -Eo '[0-9]+' | tail -1)"
   [ -z "$mr" ] && { note "$iid" "🤖 자동 작업: MR 을 못 만들었어요 (로그: 일꾼 PC $log)"; labels "$iid" "auto-fix:failed" "auto-fix:working"; cleanup "$wt" "$branch"; return; }
 
-  if $review; then
-    note "$iid" "🤖 자동 작업: !$mr 을 만들었어요. 위험 경로 · 큰 변경이라 사람이 보고 머지해 주세요."
-    labels "$iid" "auto-fix:review" "auto-fix:working"
-  else
-    # 파이프라인이 생긴 뒤에 auto-merge 를 건다 (파이프라인이 없을 때 merge 하면 바로 머지돼 버린다)
-    local status="" i
-    for i in $(seq 1 30); do
-      status="$(glab api "projects/$PROJECT/merge_requests/$mr" | json "print((d.get('head_pipeline') or {}).get('status',''))")"
-      [ -n "$status" ] && break; sleep 10
-    done
-    case "$status" in
-      created|waiting_for_resource|preparing|pending|running|success)
-        glab mr merge "$mr" --yes --auto-merge --remove-source-branch >>"$log" 2>&1 || true
-        note "$iid" "🤖 자동 작업: !$mr — 테스트가 통과하면 자동으로 머지 · 배포돼요."
-        labels "$iid" "auto-fix:done" "auto-fix:working" ;;
-      *)
-        note "$iid" "🤖 자동 작업: !$mr 을 만들었는데 테스트 파이프라인이 '$status' 라 자동 머지를 걸지 않았어요."
-        labels "$iid" "auto-fix:review" "auto-fix:working" ;;
-    esac
-  fi
+  note "$iid" "🤖 자동 작업: !$mr 을 만들었어요. 사람이 보고 머지해 주세요."
+  labels "$iid" "auto-fix:review" "auto-fix:working"
   echo "[#$iid] MR !$mr"
   cleanup "$wt" "$branch"
 }

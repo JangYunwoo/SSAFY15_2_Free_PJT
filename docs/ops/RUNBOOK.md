@@ -290,8 +290,9 @@ dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profil
 1. 관리자 콘솔 QA 보드 → 받아들인 티켓(GitLab 이슈가 생긴 것) → **🤖 자동 작업 맡기기** → 어떻게 고칠지 쓰고 확인
 2. 서버가 이슈에 지시 댓글(`<!-- seoulisland:autofix-instruction -->`)과 라벨 `auto-fix` 를 붙인다 = 큐
 3. 일꾼 PC 의 `./scripts/qa-autofix.sh` 가 큐를 가져가 worktree 에서 `claude -p` 로 고치고 MR(`Closes #n`)
-   - 테스트 파이프라인이 통과하면 GitLab 이 자동 머지 → 배포 → 이슈 닫힘 → 신고자 메일
-   - 마이그레이션 · CI · 배포 · 보안 설정 · scripts/ 를 건드렸거나 400줄 넘게 바꿨으면 자동 머지 없이 `auto-fix:review`
+   - 자동 머지는 하지 않는다 (`auto-fix:review`). 사람이 보고 머지 → 배포 → 이슈 닫힘 → 신고자 메일
+     신고문은 테스터가 쓴 입력이라, 거기 숨긴 지시가 검토 없이 운영에 나가면 안 된다
+   - 마이그레이션 · CI · 배포 · 보안 설정 · scripts/ 를 건드렸거나 400줄 넘게 바꿨으면 MR 에 ⚠️ 표시
    - 진행은 이슈 라벨: `auto-fix:working` → `done` · `review` · `failed` (+ 댓글). 다시 맡기면 진행 라벨을 떼고 처음부터
 4. 일꾼은 관리자 지시만 따르고 신고 본문은 설명으로만 넘긴다 (CLAUDE.md "QA TODO")
 

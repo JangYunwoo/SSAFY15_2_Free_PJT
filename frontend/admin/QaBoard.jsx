@@ -121,7 +121,7 @@ export function QaBoard({ focus, onFocused }) {
 const AUTOFIX_TEMPLATE = ['고칠 것: ', '기대 동작: ', '건드리지 말 것: ', ''].join('\n');
 
 // 🤖 자동 작업에 맡기기: 관리자가 "어떻게 고칠지" 를 쓰고 확인 → GitLab 이슈에 지시 댓글 + auto-fix 라벨 (큐)
-//  → scripts/qa-autofix.sh 가 가져가 고치고 MR (테스트 통과하면 자동 머지 → 이슈 닫힘 → 신고자 메일)
+//  → scripts/qa-autofix.sh 가 가져가 고치고 MR (사람이 보고 머지 → 이슈 닫힘 → 신고자 메일)
 //  신고 본문은 테스터 글이라 일꾼은 설명으로만 읽는다. 따르는 건 여기 쓴 지시뿐
 function AutoFix({ id, t, onDone }) {
   const sent = t.notes.some((n) => n.body.startsWith('🤖 자동 작업 맡김'));
