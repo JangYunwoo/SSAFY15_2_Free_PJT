@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 서로 다른 사람이 같은 필지를 사면 parcel 행 잠금에서 줄 서고, 늦은 쪽은 이미 팔린 것을 본다.
  * 마지막 안전장치는 "지금 누가 가진 집"(released_at IS NULL) 안에서의 parcel_id 유일 조건이다 (V24).
  * 판매·압류로 끝난 집은 {@link #terminate} 로 풀려 같은 필지를 다시 분양한다. 판매·압류의 정책 검사와
- * 수익 정산·주차 해제는 {@link PropertyEconomyService} 와 대출 압류가 먼저 한다.
+ * 수익 정산은 {@link PropertyEconomyService} 와 대출 압류가 먼저 한다.
  *
  * <p>목록·내 부동산 조회는 {@link PropertyEconomyService} 가 한다.
  *
@@ -128,7 +128,7 @@ public class PropertyService {
     }
 
     /**
-     * 보유 종료 공통 단계 (판매·압류). 정책 검사는 하지 않는다 — 호출자가 소유자·주차·담보·용량을 먼저 확인하고
+     * 보유 종료 공통 단계 (판매·압류). 정책 검사는 하지 않는다 — 호출자가 소유자·담보를 먼저 확인하고
      * 미수령 수익을 정산한 뒤, 같은 트랜잭션에서 부동산 행을 잠근 채로 부른다.
      * 소유 자산을 BURNED 로 닫고, 필지를 다시 분양할 수 있게 풀고, 가구 배치와 그 집에 들어가 있던 기록을 지운다.
      * 산 가구(inventory_stacks)는 그대로 둔다.

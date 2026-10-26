@@ -210,7 +210,7 @@ function CarDealer({ engine, player, openStudio, startTab }) {
   );
 }
 
-// 서울섬 부동산 (회원): 매물 / 내 부동산 — 가격·소유·수익·판매·주차는 모두 서버가 정함
+// 서울섬 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
 const num = (n) => (Number(n) || 0).toLocaleString();
 
 // 은행 대출 한도 (집값의 %) — 서버 LoanRules.LTV_PCT 와 같게. 서버가 다시 확인함
@@ -277,7 +277,7 @@ function LoanTab({ engine, player }) {
       </div>
       <div className="loan-new">
         <b>💵 집 담보로 현금 빌리기</b>
-        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 부동산(종로 흥인지문 옆)에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
+        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 성북구 서울섬 부동산에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
           <div className="loan-actions">
             <select value={pick.propertyId} onChange={(e) => setHouse(e.target.value)}>
               {collateral.map((c) => <option key={c.propertyId} value={c.propertyId}>{c.name} (빚 {c.outstanding.toLocaleString()} · 한도 {c.cashLimit.toLocaleString()})</option>)}

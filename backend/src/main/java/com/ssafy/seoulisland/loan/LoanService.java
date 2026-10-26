@@ -30,7 +30,7 @@ import com.ssafy.seoulisland.property.PropertyService;
  *
  * <p>잠금 순서: players 행 → (주택담보) parcel 행 → 새 loan / (현금 대출) 담보 집 → 새 loan / (상환) loans 행.
  * 압류도 같은 방향이다: 후보를 잠금 없이 고른 뒤 players → 담보 집(owned_assets · property_instances)
- * → 그 집의 ACTIVE loans(id 순, SKIP LOCKED) → 세워 둔 차(id 순) → 만기 재확인. 집 한 채마다 따로 커밋한다.
+ * → 그 집의 ACTIVE loans(id 순, SKIP LOCKED) → 만기 재확인. 집 한 채마다 따로 커밋한다.
  * 사용자 판매(players → 집 → loans)와도 같은 방향이라 상환·판매·압류가 서로 교착하지 않는다.
  * 상환 중인 대출 행은 압류가 SKIP LOCKED 로 건너뛰고 다음 확인 때 다시 본다.
  *

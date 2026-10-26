@@ -3,8 +3,7 @@
 //  - 정본은 서버. 여기서는 지금 들어가 있는 공간과 저장 대기열만 들고 있음
 //  - 구매는 응답을 못 받으면 같은 키로 다시 보내 두 번 빠지지 않게 (택시와 같은 방식)
 //  - 배치 저장은 한 번에 하나씩, 마지막 배치만 보냄. 서버가 거절하면 서버 배치로 되돌림
-//  - 부동산 경제: 수익 받기·판매도 응답을 못 받은 재시도만 같은 키. 주차는 행 버전으로 충돌을 막고,
-//    409 STALE 이면 서버 상태를 다시 받아 옴. 성공하면 지갑·매물·내 부동산·내 차를 다시 받음
+//  - 부동산 경제: 판매(· 늘 0 인 수익 받기)도 응답을 못 받은 재시도만 같은 키. 성공하면 지갑·매물·내 부동산을 다시 받음
 // ============================================================
 import { propertyApi } from '../api/propertyApi.js';
 import { walletApi } from '../api/walletApi.js';
@@ -57,7 +56,7 @@ export class Housing {
   get active() { return !!this.space; }
   allowance(itemId) { return this.space?.allowance?.[itemId] || 0; }
 
-  // 분양 목록 + 내 부동산 (점유·수익·판매 견적·내 차·용량)
+  // 분양 목록 + 내 부동산 (판매 견적 · 차단 사유)
   async load() {
     const [parcels, mine] = await Promise.all([this.api.parcels(), this.api.mine()]);
     return { parcels: parcels.items || [], mine: mine.items || [], owned: mine };

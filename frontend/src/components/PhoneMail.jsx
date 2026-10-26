@@ -99,7 +99,7 @@ function Mailbox({ engine }) {
 
   if (state.loading) return <p className="phone-empty">불러오는 중…</p>;
   if (state.error) return <p className="phone-empty">{state.error}</p>;
-  if (!state.items.length) return <Empty title="모두 확인했어요!" note="친구 신청, 작품 판매, 로또 결과, 대출, 부동산 수익, 작품 검수 결과가 여기에 와요." />;
+  if (!state.items.length) return <Empty title="모두 확인했어요!" note="친구 신청, 작품 판매, 로또 결과, 대출, 작품 검수 결과가 여기에 와요." />;
   return (
     <div className="phone-list">
       {state.unread > 0 && <div className="mail-tools"><button type="button" className="btn" disabled={busy} onClick={readAll}>모두 읽음 ({state.unread})</button></div>}

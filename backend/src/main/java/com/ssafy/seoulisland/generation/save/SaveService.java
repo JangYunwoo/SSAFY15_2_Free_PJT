@@ -164,7 +164,7 @@ public class SaveService {
         // 3) 지갑 잠금
         GamePlayer buyer = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
 
- // 차 보유 대수 제한 없음 (V20261026 기획: 차고 칸 제도 폐지 — 벨이 있으면 몇 대든 가질 수 있음)
+        // 4) 차 보유 대수 제한 없음 (차고 칸 제도 폐지 V20261026021123 — 벨이 있으면 몇 대든 가질 수 있음)
 
         VehicleTemplate template = job.getVehicleTemplate();
         ItemDefinition priced = template.getTemplateItem();
