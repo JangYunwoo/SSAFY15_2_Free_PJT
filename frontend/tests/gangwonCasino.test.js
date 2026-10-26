@@ -8,7 +8,7 @@ import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
 import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
-import { CASINO_EXIT_CARPET, CASINO_EXIT_INTERACTION, casinoSpotDistance, CASINO_MACHINES, CASINO_ROOM, CASINO_ROULETTE, CASINO_ROULETTE_COLLIDER, CASINO_ROULETTE_INTERACTION, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_GUIDE, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
+import { CASINO_EXIT_CARPET, CASINO_EXIT_INTERACTION, casinoSpotDistance, CASINO_MACHINES, CASINO_ROOM, CASINO_ROULETTE, CASINO_ROULETTE_COLLIDER, CASINO_ROULETTE_INTERACTION, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
 import { SPRINT_MULTIPLIER, WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { ROULETTE_MULTIPLIERS, ROULETTE_ODDS, ROULETTE_TOTAL_WEIGHT, ROULETTE_EXPECTED_RETURN } from '../src/game/rouletteRules.js';
@@ -164,17 +164,17 @@ test('casino exterior enters a spacious hall with an asymmetric layout and room 
   assert.equal(CASINO_INTERACTION.shop, 'casino');
   assert.ok(CASINO_ROOM.halfX >= 20 && CASINO_ROOM.halfZ >= 15);
   assert.equal(CASINO_TABLES.length, 1, 'the two left-side tables are removed');
-  assert.equal(CASINO_SLOT_BANKS.length, 4, 'four three-station banks remain visible');
-  assert.equal(CASINO_MACHINES.length, 12, 'only the remaining slot stations are playable');
-  assert.equal(new Set(CASINO_MACHINES.map((machine) => machine.id)).size, 12);
+  assert.equal(CASINO_SLOT_BANKS.length, 1, 'only the rear-left three-station slot bank remains visible');
+  assert.equal(CASINO_MACHINES.length, 3, 'only its three slot stations are playable');
+  assert.equal(new Set(CASINO_MACHINES.map((machine) => machine.id)).size, 3);
   assert.ok(CASINO_MACHINES.every((machine) => machine.x < 0));
   assert.deepEqual(CASINO_SLOT_BANKS.map(({ x, z }) => [x, z]), [
-    [-17.2, -8.5], [-9.4, -8.5], [-9.4, 0], [-17.2, 8.5],
-  ], 'left-center slot bank is replaced by roulette');
+    [-17.2, -8.5],
+  ], 'the rear-left slot keeps its position and the other bays are empty');
   assert.ok(CASINO_SLOT_BANKS.every((bank) => bank.scale === 1.15 * 1.5));
   assert.deepEqual(CASINO_SLOT_BANKS.map((bank) => bank.turn), [
-    Math.PI / 2, -Math.PI / 2, -Math.PI / 2, Math.PI / 2,
-  ], 'each row faces the central aisle');
+    Math.PI / 2,
+  ], 'the remaining slot faces the central aisle');
   for (const [index, bank] of CASINO_SLOT_BANKS.entries()) {
     assert.deepEqual(CASINO_SLOT_COLLIDERS[index], {
       x0: bank.x - (bank.turn > 0 ? 0.59 : 0.72) * bank.scale,
@@ -221,7 +221,34 @@ test('casino exit prompt covers the full doorway carpet without reaching the res
   assert.match(interior, /const d = casinoSpotDistance\(spot, p\.x, p\.z\)/);
 });
 
-test('all four slot banks have a short continuous interaction reach along their fronts', () => {
+test('casino entrance keeps the outdoor camera view without changing other interiors', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const expression = engine.match(/const fp = ([^;]+);\s*interior\?\.view\?\.start\(\{ fp \}\)/)?.[1];
+  assert.ok(expression, 'interior entry chooses a camera mode before starting its view');
+  const entryView = new Function('prev', 'ui', 'interior', 'cam', `return ${expression};`);
+  const ui = { get: () => ({ firstPerson: false }) };
+  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: false }), false);
+  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: true }), true);
+  assert.equal(entryView('world', ui, { kind: 'shop' }, { fp: false }), true);
+  assert.equal(entryView('interior', ui, { kind: 'casino' }, { fp: true }), false);
+});
+
+test('casino exit has a visible door behind the carpet without blocking its interaction area', () => {
+  const room = { scene: new THREE.Scene(), colliders: [] };
+  CasinoInterior.prototype.buildExitDoor.call(room);
+  const door = room.scene.children.filter((child) => child.isMesh);
+  assert.ok(door.length >= 8, 'door panels, frame, and handles are visible');
+  assert.ok(door.some((mesh) => mesh.geometry.parameters.height > 3 && Math.abs(mesh.position.x) < 2.4),
+    'full-height door panels stand over the exit carpet');
+  assert.equal(CasinoInterior.prototype.canWalk.call(room, 0, CASINO_EXIT_CARPET.z), true,
+    'the player can stand on the carpet and press E');
+  assert.equal(CasinoInterior.prototype.canWalk.call(room, 0, CASINO_ROOM.halfZ - 0.2), false,
+    'the closed door stops walking through the exit wall');
+  assert.ok(CasinoInterior.prototype.cameraWalls().some(({ id }) => id === 'front'),
+    'third-person camera can fade the door when it is outside the room');
+});
+
+test('the remaining slot bank has a short continuous interaction reach along its front', () => {
   assert.ok(Math.abs(CASINO_SLOT_INTERACTION.faceOffset + CASINO_SLOT_INTERACTION.radius - 1.36) < 1e-9);
   assert.ok(CASINO_SLOT_INTERACTION.faceOffset > 0.35, 'E target stays outside player collision padding');
   for (const bank of CASINO_SLOT_BANKS) {
@@ -372,19 +399,12 @@ test('roulette removes an empty room from the lobby and each new room starts at 
   assert.doesNotMatch(service, /DELETE FROM casino_roulette_rounds/);
 });
 
-test('the slot guide stands ahead of the middle bank without blocking a machine or its E position', () => {
-  const { x, z, useZ, radius } = CASINO_SLOT_GUIDE;
-  const nearBank = CASINO_SLOT_COLLIDERS[2];
-  const signCollider = { x0: x - 0.8, x1: x + 0.8, z0: z - 0.12, z1: z + 0.12 };
-  const walk = CasinoInterior.prototype.canWalk;
-  const room = { colliders: [...CASINO_SLOT_COLLIDERS, signCollider] };
-  assert.ok(z > nearBank.z1 + 0.7, 'guide is ahead of the machine rather than inside it');
-  assert.equal(walk.call(room, x, z), false, 'players cannot walk through the standing board');
-  assert.equal(walk.call(room, x, useZ), true, 'the guide can be read from its front');
-  assert.ok(useZ - z < radius, 'the sign is within E range from the approach point');
-  for (const machine of CASINO_MACHINES) {
-    assert.equal(walk.call(room, machine.useX, machine.z), true, `${machine.id} remains usable`);
-  }
+test('the old slot guide no longer occupies the center aisle or creates an E interaction', () => {
+  const room = { colliders: [...CASINO_SLOT_COLLIDERS, CASINO_ROULETTE_COLLIDER] };
+  assert.equal(CasinoInterior.prototype.canWalk.call(room, -9.4, 4.55), true);
+  assert.equal(CasinoInterior.prototype.buildSlotGuide, undefined);
+  const casinoSource = readFileSync(new URL('../src/game/casinoInterior.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(casinoSource, /777 슬롯 이용 안내 읽기|buildSlotGuide/);
 });
 
 test('full-height casino zone wall blocks crossing except through its doorway', () => {

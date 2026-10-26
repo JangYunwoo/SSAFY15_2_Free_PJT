@@ -3,6 +3,7 @@ import { useUi } from '../game/ui.js';
 import { ROULETTE_MULTIPLIERS } from '../game/rouletteRules.js';
 import { visibleRouletteResults } from '../game/roulettePresentation.js';
 import { visibleRouletteRooms } from '../game/rouletteLobby.js';
+import { sfx } from '../game/sfx.js';
 import '../styles/roulette.css';
 
 const STEP = 360 / ROULETTE_MULTIPLIERS.length;
@@ -38,6 +39,7 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
     const from = angle.current;
     const delta = ((from - target) % 360 + 360) % 360;
     const to = from - 360 * 6 - delta;
+    sfx.rouletteStart();
     let frame;
     let pointerAngle = 0;
     let pointerVelocity = 0;
@@ -52,6 +54,7 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
       const pegs = Math.max(0, Math.floor(-next / STEP) - Math.floor(-angle.current / STEP));
       // Spring–damper pointer: every passing rim peg gives it a small impulse.
       pointerVelocity += Math.min(pegs, 4) * Math.min(95, Math.abs(next - angle.current) * 3.2);
+      if (pegs > 0) sfx.roulettePeg(Math.min(1, Math.abs(next - angle.current) / STEP));
       pointerVelocity += (-145 * pointerAngle - 20 * pointerVelocity) * dt;
       pointerAngle = Math.max(-17, Math.min(17, pointerAngle + pointerVelocity * dt));
       angle.current = next;
@@ -60,6 +63,7 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
       if (now - begin < 6100) frame = requestAnimationFrame(move);
       else {
         if (pointer.current) pointer.current.style.transform = 'rotate(0deg)';
+        sfx.rouletteStop(ROULETTE_MULTIPLIERS[segment] ?? 0);
         onSettled(spinKey);
       }
     };
@@ -96,7 +100,7 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
   </div>;
 }
 
-export default function RoulettePanel({ engine }) {
+export default function RoulettePanel({ engine, onTutorial }) {
   const state = useUi((s) => s.casino);
   const [now, setNow] = useState(Date.now());
   const [betInput, setBetInput] = useState('100');
@@ -124,7 +128,8 @@ export default function RoulettePanel({ engine }) {
   </>;
   if (state.lobby) {
     const rooms = visibleRouletteRooms(state.rooms, roomSearch);
-    return <><div id="casinoScrim" aria-hidden="true" />
+    return <><div id="casinoScrim" aria-hidden="true" /><div className="roulette-panel-frame roulette-lobby-frame">
+      <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
       <section className="roulette-panel roulette-lobby-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛 방 목록">
         <header className="roulette-header">
           <div><small>CRIMSON CASINO · MULTIPLAYER</small><h2>크림슨 룰렛</h2></div>
@@ -177,10 +182,11 @@ export default function RoulettePanel({ engine }) {
             </div>
           </div>
         </div>
-      </section>
+      </section></div>
     </>;
   }
-  if (!state.phase) return <><div id="casinoScrim" aria-hidden="true" />
+  if (!state.phase) return <><div id="casinoScrim" aria-hidden="true" /><div className="roulette-panel-frame">
+    <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
     <section className="roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
       <header className="roulette-header">
         <div><small>CRIMSON CASINO · {state.roomName || 'MULTIPLAYER'}</small><h2>크림슨 룰렛</h2></div>
@@ -189,7 +195,7 @@ export default function RoulettePanel({ engine }) {
           <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label="룰렛 창 닫기">×</button></div>
       </header>
       <p role="alert">{state.error || '룰렛 정보를 불러오지 못했어요.'}</p>
-    </section>
+    </section></div>
   </>;
   const { phase, members = [], host, joined, playing, wager, betReady, deadlineAt } = state;
   const spinKey = phase === 'COMPLETE' ? `${state.roundId}:${state.spunAt}` : null;
@@ -203,7 +209,8 @@ export default function RoulettePanel({ engine }) {
     && betAmount >= Number(state.minBet ?? 1)
     && betAmount <= Number(state.coinBalance ?? 0);
   const visibleRecentResults = visibleRouletteResults(state.recentResults, state.roundNo, spinPending);
-  return <><div id="casinoScrim" aria-hidden="true" />
+  return <><div id="casinoScrim" aria-hidden="true" /><div className="roulette-panel-frame">
+    <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
     <section className="roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
       <header className="roulette-header">
         <div><small>CRIMSON CASINO</small><h2>크림슨 룰렛</h2></div>
@@ -272,6 +279,6 @@ export default function RoulettePanel({ engine }) {
           </div>
         </aside>
       </div>
-    </section>
+    </section></div>
   </>;
 }

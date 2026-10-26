@@ -59,18 +59,20 @@ function CasinoReel({ digit, spinning, index }) {
   </div>;
 }
 
-export default function CasinoPanel({ engine }) {
+export default function CasinoPanel({ engine, onTutorial }) {
   const state = useUi((s) => s.casino);
   const coins = useUi((s) => s.player?.coins ?? 0);
   if (!state) return null;
   if (state.kind === 'poker') return <PokerPanel engine={engine} />;
-  if (state.kind === 'roulette') return <RoulettePanel engine={engine} />;
+  if (state.kind === 'roulette') return <RoulettePanel engine={engine} onTutorial={onTutorial} />;
   const reels = state.reels || ['7', '7', '7'];
   const spinning = state.spinning || [false, false, false];
   const hasRules = Number.isFinite(state.wager);
   const canSpin = hasRules && !state.busy && coins >= state.wager;
 
-  return <><div id="casinoScrim" aria-hidden="true" /><section id="casinoPanel" role="dialog" aria-modal="true" aria-label="크림슨 카지노 777 슬롯머신">
+  return <><div id="casinoScrim" aria-hidden="true" /><div className="casino-slot-frame">
+    <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('slot')}>튜토리얼</button>
+    <section id="casinoPanel" role="dialog" aria-modal="true" aria-label="크림슨 카지노 777 슬롯머신">
     <button type="button" className="casino-close" disabled={state.busy} onClick={() => engine?.closeCasino()} aria-label="카지노 닫기">×</button>
     <div className="casino-marquee" aria-hidden="true"><span>✦ ✦ ✦ ✦</span><strong>★</strong><span>✦ ✦ ✦ ✦</span></div>
     <div className="casino-brand">CRIMSON CASINO</div>
@@ -99,5 +101,6 @@ export default function CasinoPanel({ engine }) {
       {hasRules && <p className="casino-rules">1회 {state.wager.toLocaleString()}벨 · 7-7-7 당첨 {state.jackpot.toLocaleString()}벨 · 보유 {coins.toLocaleString()}벨</p>}
       {state.loading && <p className="casino-rules">게임 규칙을 불러오는 중…</p>}
     </div>
-  </section></>;
+    </section>
+  </div></>;
 }

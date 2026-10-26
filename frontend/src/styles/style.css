@@ -527,7 +527,11 @@ button, input { font-family: inherit; color: inherit; }
 #toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 999px; padding: 8px 22px; font-size: 18px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
 #casinoAnnouncement { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 45; padding: 12px 24px; border: 2px solid #f6d77b; border-radius: 14px; background: #411c31; color: #fff5cf; box-shadow: 0 8px 30px #2b102b80; font-size: 18px; text-align: center; pointer-events: none; }
 #casinoScrim { position: absolute; inset: 0; z-index: 20; background: #160815bd; pointer-events: auto; }
-#casinoPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.72); z-index: 21; width: min(570px, calc(var(--hud-width, 100vw) * 1.2 - 24px)); max-height: calc(var(--hud-height, 100vh) * 1.3); overflow-y: auto; pointer-events: auto; padding: 21px 26px 18px; border: 5px solid #d7963a; border-radius: 28px; background: linear-gradient(120deg, #690d1c, #ad1b29 46%, #710e20); box-shadow: 0 0 0 5px #6b2c19, 0 22px 70px #18050bc9, inset 0 0 35px #2d071980; color: #fff3d5; text-align: center; }
+.casino-slot-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.72); z-index: 21; width: min(632px, calc(var(--hud-width, 100vw) * 1.2 + 38px)); pointer-events: none; }
+#casinoPanel { position: relative; box-sizing: border-box; width: 100%; max-height: calc(var(--hud-height, 100vh) * 1.3); overflow-y: auto; pointer-events: auto; padding: 21px 26px 18px; border: 5px solid #d7963a; border-radius: 28px; background: linear-gradient(120deg, #690d1c, #ad1b29 46%, #710e20); box-shadow: 0 0 0 5px #6b2c19, 0 22px 70px #18050bc9, inset 0 0 35px #2d071980; color: #fff3d5; text-align: center; }
+.casino-tutorial-launch { position: absolute; left: 7px; top: -44px; min-height: 36px; padding: 6px 18px; border: 2px solid #edc77b; border-radius: 999px; background: #6b1929; color: #fff0c4; box-shadow: 0 5px 16px #1b0813aa; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; pointer-events: auto; white-space: nowrap; }
+.casino-tutorial-launch:hover { background: #913044; }
+.casino-tutorial-launch:focus-visible { outline: 3px solid #fff0c4; outline-offset: 3px; }
 .casino-close { position: absolute; top: 8px; right: 12px; z-index: 2; width: 38px; height: 38px; padding: 0; border: 2px solid #f1c36b; border-radius: 50%; background: #5c1420; color: #fff2d0; font-size: 0; cursor: pointer; }
 .casino-close::before, .casino-close::after { content: ''; position: absolute; top: 50%; left: 50%; width: 24px; height: 2px; border-radius: 2px; background: currentColor; }
 .casino-close::before { transform: translate(-50%, -50%) rotate(45deg); }
@@ -1003,6 +1007,23 @@ button.lotto-ball:hover { opacity: 0.85; }
 .intro-dots i.seen { background: var(--panel); }
 .intro-dots i.on { width: 24px; border-radius: 999px; background: var(--accent); }
 @keyframes bob { 50% { transform: translateY(3px); } }
+
+/* 표지판 대화처럼 한 문장씩 넘기는 게임별 안내. */
+.casino-tutorial { position: fixed; inset: auto 0 26px; width: min(640px, calc(100vw - 32px)); max-width: none;
+  margin: 0 auto; padding: 0; border: 0; overflow: visible; background: transparent; color: var(--fg); font-family: inherit; }
+.casino-tutorial::backdrop { background: #160815a8; }
+.casino-tutorial-speaker { position: absolute; top: -14px; left: 50px; z-index: 1; padding: 6px 20px; border-radius: 999px;
+  transform: rotate(-4deg); background: #9f3c3b; color: #fff; font-size: 20px; font-weight: var(--weight); box-shadow: var(--shadow-md); }
+.casino-tutorial-text { display: block; position: relative; width: 100%; min-height: 140px; padding: 32px 60px 36px;
+  border: 0; border-radius: var(--bubble); background: var(--panel); color: var(--fg); box-shadow: var(--shadow-lg);
+  font: inherit; font-size: 21px; font-weight: var(--weight); line-height: 1.55; text-align: left; white-space: pre-line; cursor: pointer; }
+.casino-tutorial-more { position: absolute; right: 38px; bottom: 17px; color: var(--accent); font-size: 18px; font-style: normal; animation: bob .8s ease-in-out infinite; }
+.casino-tutorial-bottom { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 12px 0;
+  color: #fff3d5; font-size: 13px; text-shadow: 0 2px 3px #260610; }
+.casino-tutorial-bottom button { padding: 5px 14px; border: 1px solid #f1c36b; border-radius: 999px; background: #5c1420;
+  color: #fff2d0; font: inherit; cursor: pointer; }
+.casino-tutorial button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 560px) { .casino-tutorial-text { padding: 30px 24px 34px; font-size: 17px; } .casino-tutorial-speaker { left: 25px; font-size: 17px; } }
 
 /* ---------- 주민 만들기 (단계별) ---------- */
 .make-steps { list-style: none; margin: 0 0 14px; padding: 0; display: flex; gap: 4px; }
