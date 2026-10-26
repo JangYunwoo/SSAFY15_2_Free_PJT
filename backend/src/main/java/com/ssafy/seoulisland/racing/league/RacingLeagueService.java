@@ -170,15 +170,16 @@ public class RacingLeagueService {
             clearOpenTickets(playerId);
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
             // AI 가 있는 판: 서버 AI 기록(랭크전과 같은 표, 클래스마다 실력)을 티켓에 → 순위 · 경험치는 서버가 이 기록과 내 완주 시간으로
-            String field = req.aiCount() > 0
-                    ? json.writeValueAsString(new AiField(random.nextLong(), RacingRank.aiField(tier.id(), ref.refLap(), req.laps(), req.aiCount(), random.nextLong())))
-                    : null;
+            // 화면 속 AI 도 이 기록대로 들어오게 클라이언트에 내려 준다 (눈으로 본 순위 = 서버 순위)
+            List<AiEntry> aiField = req.aiCount() > 0 ? RacingRank.aiField(tier.id(), ref.aiLap(), ref.aiStart(), req.laps(), req.aiCount(), random.nextLong()) : null;
+            String field = aiField != null ? json.writeValueAsString(new AiField(random.nextLong(), aiField)) : null;
             db.sql("""
                     INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, ai_field)
                     VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, CAST(? AS jsonb))
                     """).params(req.raceId(), playerId, tier.id(), req.carId(), req.carKey(), stats, req.mapId(),
                     req.laps(), req.aiCount(), at, field).update();
-            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "record", tier.id(), req.mapId(), req.laps(), req.aiCount(), null);
+            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "record", tier.id(), req.mapId(), req.laps(), req.aiCount(), aiField,
+                    ref.aiLap(), ref.aiStart());
         });
     }
 
@@ -217,14 +218,14 @@ public class RacingLeagueService {
             Ref ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(KST));
             int laps = req.laps() != null && req.laps() >= 1 && req.laps() <= MAX_LAPS ? req.laps() : RacingRank.RANKED_LAPS, ai = RacingRank.RANKED_AI;
             long seed = random.nextLong();
-            AiField field = new AiField(seed, RacingRank.aiField(tier, ref.refLap(), laps, ai, seed));
+            AiField field = new AiField(seed, RacingRank.aiField(tier, ref.aiLap(), ref.aiStart(), laps, ai, seed));
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
             db.sql("""
                     INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, mode, ai_field)
                     VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, 'ranked', CAST(? AS jsonb))
                     """).params(req.raceId(), playerId, tier, req.carId(), req.carKey(), stats, mapId, laps, ai, at,
                     json.writeValueAsString(field)).update();
-            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "ranked", tier, mapId, laps, ai, field.ai());
+            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "ranked", tier, mapId, laps, ai, field.ai(), ref.aiLap(), ref.aiStart());
         });
     }
 
@@ -237,9 +238,9 @@ public class RacingLeagueService {
     }
 
     private StartResponse startResponse(Ticket t, UUID raceId, Ref ref) {
-        List<AiEntry> ai = t.ranked() ? aiField(t).ai() : null;
+        List<AiEntry> ai = t.aiField() != null ? aiField(t).ai() : null;
         return new StartResponse(raceId, t.startedAt().toInstant().toString(), ref == null ? null : ref.refLap(), t.ranked() ? "ranked" : "record",
-                t.tier(), t.mapId(), t.laps(), t.aiCount(), ai);
+                t.tier(), t.mapId(), t.laps(), t.aiCount(), ai, ref == null ? null : ref.aiLap(), ref == null ? null : ref.aiStart());
     }
 
     private AiField aiField(Ticket t) {

@@ -30,7 +30,7 @@ import com.ssafy.seoulisland.property.PropertyService;
  *
  * <p>잠금 순서: players 행 → (주택담보) parcel 행 → 새 loan / (현금 대출) 담보 집 → 새 loan / (상환) loans 행.
  * 압류도 같은 방향이다: 후보를 잠금 없이 고른 뒤 players → 담보 집(owned_assets · property_instances)
- * → 그 집의 ACTIVE loans(id 순, SKIP LOCKED) → 세워 둔 차(id 순) → 만기 재확인. 집 한 채마다 따로 커밋한다.
+ * → 그 집의 ACTIVE loans(id 순, SKIP LOCKED) → 만기 재확인. 집 한 채마다 따로 커밋한다.
  * 사용자 판매(players → 집 → loans)와도 같은 방향이라 상환·판매·압류가 서로 교착하지 않는다.
  * 상환 중인 대출 행은 압류가 SKIP LOCKED 로 건너뛰고 다음 확인 때 다시 본다.
  *
@@ -289,7 +289,7 @@ public class LoanService {
 
     // --- 압류 ----------------------------------------------------------------
 
-    public record Foreclosed(UUID player, String propertyName, List<UUID> loans, List<UUID> unparkedVehicles, long settledIncome) {}
+    public record Foreclosed(UUID player, String propertyName, List<UUID> loans, long settledIncome) {}
 
     /** 압류 시각이 지난 담보 집을 하나씩 (집마다 따로 커밋). 스케줄러와 테스트가 부른다. 후보는 잠금 없이 고른다. */
     public List<Foreclosed> forecloseDue() {
@@ -305,7 +305,7 @@ public class LoanService {
 
     /**
      * 집 한 채 압류. 그 집에 걸린 대출은 아직 기한 전인 것까지 모두 담보를 잃어 FORECLOSED 로 끝난다.
-     * 미수령 수익을 먼저 정산하고(양수만 원장), 세워 둔 차는 지우지 않고 주차만 푼다. 차 소유권·선택 상태는 그대로다.
+     * 미수령 수익을 먼저 정산한다(양수만 원장). 차는 부동산과 상관없이 그대로 내 차다 (차고 · 주차 제도 폐지).
      */
     private Foreclosed foreclose(UUID player, UUID house) {
         db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
@@ -318,20 +318,18 @@ public class LoanService {
                 """).param(house).query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2)}).list();
         // 상환 중인 대출이 있으면 이번에는 건너뛰고 다음 확인 때 다시 본다
         if (locked.isEmpty() || locked.size() != active) return null;
-        var vehicles = economy.lockParked(house);
-        // 차까지 잠근 뒤 만기를 다시 확인한다. 아직 압류 시각 전이면 아무것도 바꾸지 않는다.
+        // 잠근 뒤 만기를 다시 확인한다. 아직 압류 시각 전이면 아무것도 바꾸지 않는다.
         if (locked.stream().noneMatch(r -> (boolean) r[1])) return null;
         long income = economy.settle(player, row, clock.now(), null).amount();
-        economy.unpark(vehicles);
         String name = properties.terminate(house);
         List<UUID> ids = locked.stream().map(r -> (UUID) r[0]).toList();
         db.sql("UPDATE loans SET status='FORECLOSED', closed_at=now() WHERE collateral_asset_id=? AND status='ACTIVE'").param(house).update();
         // 📱 압류된 회원 메일함 (같은 압류 트랜잭션 · 집마다 한 번)
-        String more = (income > 0 ? " 그동안 쌓인 수익 " + income + "벨은 받았어요." : "") + (vehicles.isEmpty() ? "" : " 세워 둔 차는 그대로 내 차예요.");
+        String more = income > 0 ? " 그동안 쌓인 수익 " + income + "벨은 받았어요." : "";
         mail.send(player, com.ssafy.seoulisland.mail.MailService.Kind.LOAN_FORECLOSED, "집이 압류됐어요",
                 "대출을 기한 안에 다 갚지 못해서 '" + name + "'이(가) 압류됐어요." + more,
                 Map.of("propertyName", name, "loans", ids.size(), "settledIncome", income), "foreclose:" + house);
-        return new Foreclosed(player, name, ids, vehicles, income);
+        return new Foreclosed(player, name, ids, income);
     }
 
     // --- 도우미 --------------------------------------------------------------

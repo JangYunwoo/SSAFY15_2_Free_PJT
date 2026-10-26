@@ -57,6 +57,14 @@ export function dropSpot(c, canWalk, size = { width: 1.5, length: 2.6 }) {
   return [c.x, c.z];
 }
 
+// 동승 중 카메라 yaw: 차가 움직이면(직전 자리 prev → 지금 c 이동이 초당 0.5 넘음) 운전 때처럼 차 뒤로 천천히 따라 돎
+// 남의 차 샘플엔 속도가 없어 자리 변화로 판단. 마우스로 돌리는 동안(dragging)이나 직전 자리가 없으면 그대로
+export function rideCamYaw(camYaw, c, prev, dt, dragging) {
+  if (dragging || !prev || !(dt > 0) || Math.hypot(c.x - prev.x, c.z - prev.z) / dt <= 0.5) return camYaw;
+  let d = c.h + Math.PI - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  return camYaw + d * (1 - Math.exp(-dt * 2.2));
+}
+
 export class RideAlong {
   constructor({ net }) {
     this.net = net;

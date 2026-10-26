@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { makeWheel, DEFAULT_TEMPLATE } from './car.js';
 import { ACTOR } from './seoulMap.js';
 import { chassisOf, chassisTemplate, hubStyle, makeChassisBody } from './vehicleChassis.js';
-import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './myVehicle.js';
-import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView } from './vehicleAppearance.js';
+import { loadGlb, toonify, fitBody, showTemplateWheels } from './myVehicle.js';
+import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView, wheelsOf } from './vehicleAppearance.js';
+import { applyWheelChoice, releaseWheelChoice } from './wheelChoice.js';
 import { buildChassisColoredBody, buildCustomizedBody, disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
 import { decodeVerified, fetchBytes, sharedTemplate } from '../vehicle/template.js';
 import { chassisTemplateFor } from '../vehicle/chassisSides.js';
@@ -191,7 +192,10 @@ export class RemoteCar {
     const next = readAppView(app);
     if (!next || (this.app && next.revision <= this.app.revision)) return false;
     this.app = next;
-    if (this.modelId) applyVehicleAppearance(this.body, next.appearance);
+    if (this.modelId) {
+      applyVehicleAppearance(this.body, next.appearance);
+      showTemplateWheels(this.wheels, applyWheelChoice(this.body, wheelsOf(next.appearance)).templateWheels);
+    }
     return true;
   }
 
@@ -233,7 +237,8 @@ export class RemoteCar {
     this.swapBody(body);
     const { wheels, r } = wheelSpec(this.tpl), c = chassisOf(this.tpl);
     this.setWheels(wheels, r, this.tpl?.bodyClass ? hubStyle(c.grade) : null);
-    showTemplateWheels(this.wheels, wheelPolicy(model));
+    // 바퀴는 주인 화면과 같은 방식 (외형의 바퀴 선택 · 4단계) — 한 벌만
+    showTemplateWheels(this.wheels, applyWheelChoice(body, wheelsOf(this.app?.appearance)).templateWheels);
     this.modelId = id;
   }
 
@@ -274,6 +279,7 @@ export const clearArtCache = () => artCache.clear();
 // 이 차만 가진 재질만 놓아 줌: GLB 인스턴스의 칠 재질 · 꾸미기 색 차의 차체색·보조색 재질 (공유 geometry · 재질은 그대로)
 function releaseBody(body) {
   if (!body) return;
+  releaseWheelChoice(body);
   disposeVehicleAppearance(body);
   if (body.userData?.customization) disposeCustomizedBody(body);
 }

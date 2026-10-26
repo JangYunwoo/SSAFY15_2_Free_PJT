@@ -63,7 +63,6 @@ public final class RacingRank {
     static final double[] LADDER;
     static final Map<String, Double> PACE;
     static final double JITTER;
-    static final double START_LOSS;
     static final List<String> NAMES;
 
     static {
@@ -85,7 +84,6 @@ public final class RacingRank {
         for (int i = 0; i < LADDER.length; i++) LADDER[i] = ai.path("ladder").get(i).asDouble();
         PACE = tierMap(ai.path("tierPace"));
         JITTER = ai.path("jitter").asDouble();
-        START_LOSS = ai.path("startLoss").asDouble();
         List<String> names = new ArrayList<>();
         for (JsonNode n : ai.path("names")) names.add(n.asString());
         NAMES = List.copyOf(names);
@@ -142,19 +140,31 @@ public final class RacingRank {
         return new Outcome(p, new Profile(p.tier(), rp, null, 0, 0, p.peakTier()), d, null);
     }
 
-    /** 서버 AI 기록 (빠른 순). 같은 seed · 기준 랩 = 같은 결과. */
-    public static List<AiEntry> aiField(String tier, BigDecimal refLap, int laps, int count, long seed) {
+    /**
+     * 서버 AI 기록 (빠른 순). 같은 seed · 기준 랩 = 같은 결과.
+     * aiLap · startLoss = 그 맵 AI 가 페이스 1 로 내는 랩 · 출발 손실 (RacingLeagueData.Ref): 사다리 × 클래스 페이스 ≥ 1 이라
+     * 화면 속 AI 가 실제로 낼 수 있는 시간 (클라이언트가 이 시각에 들어오게 페이스를 맞춤).
+     */
+    public static List<AiEntry> aiField(String tier, BigDecimal aiLap, BigDecimal startLoss, int laps, int count, long seed) {
         SplittableRandom rnd = new SplittableRandom(seed);
         List<String> names = new ArrayList<>(NAMES);
         for (int i = names.size() - 1; i > 0; i--) Collections.swap(names, i, rnd.nextInt(i + 1));
         List<AiEntry> out = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            double f = LADDER[i] * PACE.get(tier) + (rnd.nextDouble() * 2 - 1) * JITTER;
-            double t = refLap.doubleValue() * laps * f + START_LOSS;
+            double f = ladder(i) * PACE.get(tier) + (rnd.nextDouble() * 2 - 1) * JITTER;
+            double t = aiLap.doubleValue() * laps * f + startLoss.doubleValue();
             out.add(new AiEntry(names.get(i), BigDecimal.valueOf(t).setScale(3, RoundingMode.HALF_UP)));
         }
         out.sort((a, b) -> a.time().compareTo(b.time()));
         return out;
+    }
+
+    /** 사다리 i 번째 (AI 레이스는 9대까지라 랭크전 표 7칸을 넘으면 마지막 간격으로 이어 감). */
+    static double ladder(int i) {
+        int n = LADDER.length;
+        if (i < n) return LADDER[i];
+        double step = n > 1 ? LADDER[n - 1] - LADDER[n - 2] : 0.05;
+        return LADDER[n - 1] + step * (i - n + 1);
     }
 
     /** 서버 순위: 내 기록보다 빠른 AI 수 + 1. 미완주는 꼴찌. */

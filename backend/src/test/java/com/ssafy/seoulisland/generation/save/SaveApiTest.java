@@ -262,37 +262,17 @@ class SaveApiTest {
     }
 
     @Test
-    @DisplayName("마지막 차 한 칸을 서로 다른 결과로 동시에 저장하면 하나만 성공한다")
-    void 마지막_슬롯_동시_저장() throws Exception {
+    @DisplayName("차 보유 대수 제한이 없다: 서로 다른 결과를 동시에 저장해도 벨이 있는 만큼 모두 저장된다")
+    void 보유_한도_없이_동시_저장() throws Exception {
         Player buyer = newBuyer(2000);
         String first = finishedJob(buyer, true), second = finishedJob(buyer, true);
         java.util.concurrent.atomic.AtomicInteger turn = new java.util.concurrent.atomic.AtomicInteger();
 
         List<Res> results = race(() -> save(buyer, turn.getAndIncrement() == 0 ? first : second, newKey()), 2);
 
-        assertThat(results.stream().map(Res::status).toList()).containsExactlyInAnyOrder(201, 409);
-        assertThat(results.stream().filter(r -> r.status() == 409).findFirst().orElseThrow().code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
-        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?::uuid AND asset_type='VEHICLE'", buyer.id())).isEqualTo(1);
-        assertThat(coinBalance(buyer)).as("거절된 저장은 차감 없음").isEqualTo(1500);
-    }
-
-    @Test
-    @DisplayName("이미 한도를 넘게 가진 차는 그대로 두고 새 저장만 막는다")
-    void 초과_보유_유지() {
-        Player buyer = newBuyer(1000);
-        String garage = com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, buyer.id()).toString();
-        save(buyer, finishedJob(buyer, true), newKey());
-        save(buyer, finishedJob(buyer, true), newKey());
-        // 차고를 잃어(압류 등) 한도 1, 보유 2
-        jdbc.update("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?::uuid", garage);
-        jdbc.update("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=?::uuid", garage);
-
-        Res denied = save(buyer, finishedJob(buyer, true), newKey());
-
-        assertThat(denied.status()).isEqualTo(409);
-        assertThat(denied.code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
-        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?::uuid AND asset_type='VEHICLE' AND lifecycle_status='ACTIVE'", buyer.id()))
-                .as("기존 차는 지우거나 멈추지 않는다").isEqualTo(2);
+        assertThat(results.stream().map(Res::status).toList()).containsExactly(201, 201);
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?::uuid AND asset_type='VEHICLE'", buyer.id())).isEqualTo(2);
+        assertThat(coinBalance(buyer)).as("두 번 다 차감").isEqualTo(1000);
         assertThat(api().send("GET", "/api/v1/me/assets?type=VEHICLE", null, buyer.session()).list("items")).hasSize(2);
     }
 

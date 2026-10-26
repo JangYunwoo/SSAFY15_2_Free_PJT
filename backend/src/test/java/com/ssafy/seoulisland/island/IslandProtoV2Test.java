@@ -54,12 +54,19 @@ class IslandProtoV2Test {
         final Map<Integer, String> idOf = new HashMap<>();
         final Map<String, String> placeOf = new HashMap<>();
         final boolean v2;
+        final int v;
         JsonNode welcome;
         String id;
         int binarySends;
 
         Guest(double x, double z, boolean v2) throws Exception {
-            this.v2 = v2;
+            this(x, z, v2 ? 2 : 1);
+        }
+
+        /** v: 1 (JSON) · 2 (바이너리) · 3 (바이너리 + 보낸 시각 ts) */
+        Guest(double x, double z, int v) throws Exception {
+            this.v = v;
+            this.v2 = v >= 2;
             WebSocketSession s = mock(WebSocketSession.class);
             when(s.getId()).thenReturn(sessionId);
             when(s.isOpen()).thenReturn(true);
@@ -78,6 +85,9 @@ class IslandProtoV2Test {
                             Map<String, Object> p = d.pose().view();
                             p.put("pl", placeOf.get(who));
                             p.put("flags", d.flags());
+                            if (d.ts() >= 0) {
+                                p.put("ts", d.ts());
+                            }
                             seen.computeIfAbsent(who, k -> new ArrayList<>()).add(p);
                         }
                     }
@@ -87,7 +97,7 @@ class IslandProtoV2Test {
             island.connect(s);
             Map<String, Object> hello = new LinkedHashMap<>(Map.of("t", "hello", "name", "g" + sessionId, "look", Map.of(), "x", x, "z", z));
             if (v2) {
-                hello.put("v", 2);
+                hello.put("v", v);
             }
             island.receive(sessionId, mapper.valueToTree(hello));
             welcome = got.stream().filter(m -> "welcome".equals(m.path("t").stringValue())).findFirst().orElseThrow();
@@ -126,6 +136,16 @@ class IslandProtoV2Test {
         void moveBinary(double x, double y, double z, double yaw) {
             binarySends++;
             island.receiveBinary(sessionId, ByteBuffer.wrap(IslandWire.move(x, y, z, yaw, "run", null, false)));
+        }
+
+        /** v3: 보낸 시각을 붙인 바이너리 move (차 car = {x, z, h} 또는 null) */
+        void moveBinaryTs(double x, double z, double[] car, int ts) {
+            binarySends++;
+            island.receiveBinary(sessionId, ByteBuffer.wrap(IslandWire.move(x, 0, z, 0, "sit", car, car != null, ts)));
+        }
+
+        void moveJsonTs(double x, double z, int ts) {
+            island.receive(sessionId, mapper.valueToTree(Map.of("t", "move", "x", x, "y", 0, "z", z, "yaw", 0.5, "a", "walk", "pl", "world", "ts", ts)));
         }
 
         List<Map<String, Object>> statesOf(Guest o) {
@@ -205,6 +225,28 @@ class IslandProtoV2Test {
         assertThat(errors.get()).isZero();
         assertThat(((Number) old.lastOf(neo).get("x")).doubleValue()).isEqualTo(30.0);
         assertThat(((Number) neo.lastOf(old).get("x")).doubleValue()).isEqualTo(35.0);
+    }
+
+    @Test
+    @DisplayName("움직임 줄: 장소가 바뀐 JSON move 뒤 같은 tick 에 바이너리 move 가 와도 장소를 잃지 않음 (수상택시에서 내렸는데 배를 탄 채 걸어 다니던 것)")
+    void 움직임_줄_장소_안_잃음() throws Exception {
+        island.singleWriter(true);
+        Guest old = new Guest(0, 0, false);
+        Guest other = new Guest(5, 0, true);
+        Guest neo = new Guest(10, 0, true);
+        neo.moveJson(10, 0, "boat");
+        ticks(1);
+        assertThat(old.lastOf(neo).get("pl")).isEqualTo("boat");
+        assertThat(other.placeOf.get(neo.id)).isEqualTo("boat");
+
+        neo.moveJson(11, 0, "world");      // 선착장에서 내림 (장소가 바뀐 한 번은 JSON)
+        neo.moveBinary(12, 0, 1, 0.2);     // 같은 tick 안에 이어서 걸음 (바이너리에는 장소 칸이 없음)
+        neo.moveBinary(13, 0, 2, 0.3);
+        ticks(1);
+        assertThat(old.lastOf(neo).get("pl")).as("v1 이 받는 장소").isEqualTo("world");
+        assertThat(((Number) old.lastOf(neo).get("x")).doubleValue()).as("자세는 마지막 바이너리").isEqualTo(13.0);
+        assertThat(other.placeOf.get(neo.id)).as("v2 가 받는 장소 사건").isEqualTo("world");
+        assertThat(((Number) other.lastOf(neo).get("x")).doubleValue()).isCloseTo(13.0, within(0.011));
     }
 
     @Test
@@ -341,6 +383,85 @@ class IslandProtoV2Test {
         island.receive(b.sessionId, mapper.valueToTree(Map.of("t", "bye")));
         Guest c = new Guest(2, 0, true);
         assertThat(residentOf(c).sid).isNotIn(sa, sb);
+    }
+
+    @Test
+    @DisplayName("v3 (S1): welcome v:3 · 바이너리 move 의 ts 가 v3 에게는 그대로 (F_TS), v2 에게는 v2 모양 그대로, v1 에게는 JSON ts")
+    void v3_보낸_시각() throws Exception {
+        Guest v1 = new Guest(0, 0, 1);
+        Guest v2 = new Guest(1, 0, 2);
+        Guest v3 = new Guest(2, 0, 3);
+        Guest driver = new Guest(10, 0, 3);
+        assertThat(v3.welcome.path("v").asInt()).isEqualTo(3);
+        assertThat(v2.welcome.path("v").asInt()).as("v2 는 그대로 v:2").isEqualTo(2);
+        ticks(1);
+
+        driver.moveBinaryTs(12, 1, new double[] {12, 1, 0.5}, 65530);
+        ticks(1);
+        Map<String, Object> seen3 = v3.lastOf(driver);
+        assertThat(seen3.get("ts")).isEqualTo(65530);
+        assertThat(((int) seen3.get("flags")) & IslandWire.F_TS).isNotZero();
+        assertThat(v1.lastOf(driver).get("ts")).as("v1 은 JSON ts").isEqualTo(65530);
+        assertThat(v2.lastOf(driver)).doesNotContainKey("ts");
+        assertThat(((int) v2.lastOf(driver).get("flags")) & IslandWire.F_TS).as("v2 에게는 F_TS 를 안 씀").isZero();
+        assertThat((double) v2.lastOf(driver).get("x")).isCloseTo(12, within(0.011));
+
+        // u16 감김: 65530 → 4 도 해석 없이 그대로
+        driver.moveBinaryTs(14.5, 1, new double[] {14.5, 1, 0.5}, 4);
+        ticks(1);
+        assertThat(v3.lastOf(driver).get("ts")).isEqualTo(4);
+        assertThat(v1.lastOf(driver).get("ts")).isEqualTo(4);
+
+        // v2 받는 사람의 바이트는 v2 모양 그대로: v2 클라이언트 해석으로도 끝까지 읽힘 (차 x·z 만 바뀜 → 1 + 2 + 1 + x·z 4 + 차 5)
+        byte[] last2 = v2.frames.get(v2.frames.size() - 1);
+        assertThat(last2.length).isEqualTo(13);
+        byte[] last3 = v3.frames.get(v3.frames.size() - 1);
+        assertThat(last3.length).as("v3 는 +2B").isEqualTo(15);
+    }
+
+    @Test
+    @DisplayName("v3 (S1): JSON move 의 ts 도 전함 · ts 없는 옛 클라이언트는 ts 없음 · 가만히 있으면 ts 만으로는 안 보냄")
+    void v3_JSON_ts() throws Exception {
+        Guest v3 = new Guest(0, 0, 3);
+        Guest json = new Guest(5, 0, 1);
+        Guest old = new Guest(6, 0, 2);
+        ticks(1);
+        json.moveJsonTs(5.5, 0, 1234);
+        old.moveBinary(6.5, 0, 0, 0);
+        ticks(1);
+        assertThat(v3.lastOf(json).get("ts")).isEqualTo(1234);
+        assertThat(v3.lastOf(old)).as("v2 보낸 사람은 ts 없음 → 받는 쪽은 도착 시각").doesNotContainKey("ts");
+        assertThat(((int) v3.lastOf(old).get("flags")) & IslandWire.F_TS).isZero();
+
+        // 틀린 ts 는 버림
+        json.moveJsonTs(6, 0, 70000);
+        ticks(1);
+        assertThat(v3.lastOf(json)).doesNotContainKey("ts");
+
+        // 가만히 있는 keepalive move 는 ts 만 바뀌어도 다시 안 보냄
+        json.moveJsonTs(6, 0, 1500);
+        int frames = v3.frames.size();
+        ticks(1);
+        assertThat(v3.frames).hasSize(frames);
+    }
+
+    @Test
+    @DisplayName("v3 바이너리 move 모양: 11B · 16B 를 읽고, ts 를 돌려줌 · 길이가 틀리면 무시")
+    void v3_move_모양() {
+        byte[] m = IslandWire.move(1, 2, 3, 0.5, "walk", null, false, 40000);
+        assertThat(m).hasSize(11);
+        IslandWire.Move mv = IslandWire.readMove(ByteBuffer.wrap(m));
+        assertThat(mv.ts()).isEqualTo(40000);
+        assertThat(mv.x()).isCloseTo(1, within(0.011));
+        byte[] car = IslandWire.move(1, 2, 3, 0.5, "sit", new double[] {4, 5, 1}, true, 7);
+        assertThat(car).hasSize(16);
+        IslandWire.Move c = IslandWire.readMove(ByteBuffer.wrap(car));
+        assertThat(c.ts()).isEqualTo(7);
+        assertThat(c.carOn()).isTrue();
+        assertThat(c.carX()).isCloseTo(4, within(0.011));
+        assertThat(IslandWire.readMove(ByteBuffer.wrap(IslandWire.move(1, 2, 3, 0.5, "walk", null, false))).ts()).isEqualTo(IslandWire.NO_TS);
+        assertThat(IslandWire.readMove(ByteBuffer.wrap(java.util.Arrays.copyOf(m, 12)))).isNull();
+        assertThat(IslandWire.readMove(ByteBuffer.wrap(java.util.Arrays.copyOf(m, 16)))).as("차 없는데 16B").isNull();
     }
 
     private Resident residentOf(Guest g) throws Exception {

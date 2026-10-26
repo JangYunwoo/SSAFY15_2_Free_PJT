@@ -12,7 +12,7 @@ import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizati
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
 import { createGarageJob } from '../game/garageJob.js';
-import { chooseVehicle, myVehicles, vehicleCreationOptions } from '../api/vehicleApi.js';
+import { chooseVehicle, myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
 import VehicleCreationEntry from './VehicleCreationEntry.jsx';
 import { createCreationOptions, entryTab, flowOn, MODE, MODE_TAB } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
@@ -253,13 +253,18 @@ export default function GaragePanel({ engine }) {
   // 그린 탈것에서 돌아가기: 판(그림)은 그대로. AI 실패에서 넘어왔으면 그 작업 화면도 닫음
   const backFromDrawn = () => { if (drawn?.reason === 'ai-failed') reset(); setDrawn(null); };
 
-  async function keep() {
+  // wheels: 새 화면 결과에서 고른 바퀴 방식 (auto 면 따로 저장하지 않음 · 섬 · 다른 주민 · 레이스가 같은 바퀴)
+  async function keep(wheels = 'auto') {
     const jobId = job?.jobId;
     if (!jobId) return;
     setHint('');
     garageJob.markSaving();
     try {
       const saved = await saveJob(jobId);
+      if (typeof wheels === 'string' && wheels !== 'auto') { // 예전 화면은 onClick 이벤트가 들어오므로 문자열만
+        try { await saveAppearance(saved.assetId, 0, { schemaVersion: 1, paint: { primary: null }, wheels }); }
+        catch { setHint('차는 저장했지만 바퀴 방식을 저장하지 못했어요. 내 차 > 색 바꾸기에서 다시 골라 주세요.'); }
+      }
       garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 벨을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
       const list = await loadMine();

@@ -77,8 +77,9 @@ class FakeProvider:
                 **params.as_metadata(),
             },
             vertex_colors=car.linear_colors if params.include_color else None,
-            body_source="template",
-            paint_weights=car.paint_weights,
+            # FAKE_BODY=model: the same car as a fused model body (no part labels, no paint mask), like a real provider
+            body_source="model" if self._config.fake_body == "model" else "template",
+            paint_weights=None if self._config.fake_body == "model" else car.paint_weights,
         )
 
 

@@ -331,3 +331,7 @@
 .racing-center .rc-xp .rc-bar { flex: 1; max-width: 160px; }
 .racing-center .rc-track > strong { word-break: keep-all; }
 .racing-center.rc-stage.rc-dock .rc-tracks { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+/* 손가락 화면: 문장 속 작은 칩(클래스 바꾸기 · 차고 · 스탯 +/-)도 누르기 쉬운 크기 */
+@media (pointer: coarse) {
+  .racing-center .rc-note .rc-chip, .racing-center .rc-stat .rc-chip { min-height: 40px; min-width: 40px; padding: 8px 14px; }
+}

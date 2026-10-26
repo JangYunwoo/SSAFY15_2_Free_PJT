@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from './car.js';
 import { soft, toonMat } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
-import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from './vehicleAppearance.js';
+import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind, wheelsOf } from './vehicleAppearance.js';
+import { applyWheelChoice, releaseWheelChoice, wheelInfo } from './wheelChoice.js';
 import { chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadProceduralBody } from '../vehicle/proceduralVehicle.js';
 import { withGoldLivery } from './racingF1.js';
@@ -203,10 +204,12 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     catch (e) { return fallback(e?.code || e?.message || 'glb-error'); }
     const body = instantiateVehicleModel(base);
     applyVehicleAppearance(body, detail.appearance);
+    releaseWheelChoice(car.body); // 이전 몸통의 기본 바퀴 · 잘라 낸 재질 복제
     disposeVehicleAppearance(car.body); // 이전 인스턴스가 가진 재질만 (캐시 원본 · 기본 차 재질은 그대로)
     car.setBody(body);
-    // GLB 가 바퀴를 가졌으면 템플릿 바퀴는 숨김 (두 벌 방지), 차체만이면 템플릿 바퀴를 보임 (바퀴 없는 차 방지)
-    showTemplateWheels(car.wheels, wheelPolicy(body));
+    // 바퀴 방식(4단계): GLB 바퀴 · 기본 바퀴로 바꿔 끼움 · 차체만이면 템플릿 바퀴 — 어느 쪽이든 한 벌만 (두 벌 · 없음 방지)
+    const wheels = applyWheelChoice(body, wheelsOf(detail.appearance));
+    showTemplateWheels(car.wheels, wheels.templateWheels);
     return { applied: true, world, detail, paint: vehiclePaintKind(body) };
   } catch (e) {
     // 로그인 안 함(401)·네트워크 전부 여기로. 지금 차 그대로 계속 탄다
@@ -216,6 +219,8 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
 
 // 저장한 외형을 지금 타는 차에 바로 입힘 (GLB 를 다시 받지 않음). 칠할 수 없는 차면 false
 export function setMyVehicleAppearance(car, appearance) {
+  // 바퀴 방식도 같이 (외형 저장에 바퀴 선택이 실림). 바퀴 계약이 있는 GLB 차만 — 절차형 차 · 예전 GLB 의 바퀴는 그대로
+  if (car?.body && !wheelInfo(car.body).legacy) showTemplateWheels(car.wheels, applyWheelChoice(car.body, wheelsOf(appearance)).templateWheels);
   return applyVehicleAppearance(car?.body, appearance);
 }
 

@@ -4,7 +4,7 @@ import { SEA_FISH } from './seaFishCatalog.js';
 // 기존 낚시의 힘 모으기 → 던지기 → 입질 → 끌어올리기를 월드 장면에서 진행한다.
 // 서버 미니게임 입장이나 벨 보상은 사용하지 않는다.
 const MINNOW = SEA_FISH[0];
-const WATER_Y = -0.48;
+export const WATER_Y = -0.48;
 const REEL_BAR_HEIGHT = 0.30;
 const REEL_TAP_STEP = 0.08;
 const REEL_FALL_SPEED = 0.22;
@@ -25,26 +25,30 @@ function part(w, h, d, color, x, y, z, parent) {
   return mesh;
 }
 
+// 낚싯대(손에 쥠 · tip = 줄이 나가는 끝) · 찌 · 낚싯줄 — 내 낚시와 다른 주민의 낚시 모습(others.js)이 같이 씀
+export function fishingGear() {
+  const rod = new THREE.Group();
+  part(0.035, 0.035, 1.7, '#8a5428', 0, 0, 0.75, rod);
+  part(0.07, 0.07, 0.25, '#3b2416', 0, 0, -0.08, rod);
+  part(0.08, 0.08, 0.08, '#a5a5b5', 0.05, 0, 0.12, rod);
+  const tip = new THREE.Object3D();
+  tip.position.z = 1.65;
+  rod.add(tip);
+  const bobber = new THREE.Group();
+  part(0.13, 0.1, 0.13, '#ffffff', 0, 0, 0, bobber);
+  part(0.13, 0.1, 0.13, '#e8413a', 0, 0.1, 0, bobber);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#f6f0e0' }));
+  bobber.visible = line.visible = false;
+  return { rod, tip, bobber, line };
+}
+
 export class WorldSeaFishing {
   constructor(scene, hudParent, onCatch, onCast) {
     this.scene = scene;
     this.onCatch = onCatch;
     this.onCast = onCast;
-    this.rod = new THREE.Group();
-    part(0.035, 0.035, 1.7, '#8a5428', 0, 0, 0.75, this.rod);
-    part(0.07, 0.07, 0.25, '#3b2416', 0, 0, -0.08, this.rod);
-    part(0.08, 0.08, 0.08, '#a5a5b5', 0.05, 0, 0.12, this.rod);
-    this.tip = new THREE.Object3D();
-    this.tip.position.z = 1.65;
-    this.rod.add(this.tip);
-
-    this.bobber = new THREE.Group();
-    part(0.13, 0.1, 0.13, '#ffffff', 0, 0, 0, this.bobber);
-    part(0.13, 0.1, 0.13, '#e8413a', 0, 0.1, 0, this.bobber);
-    this.scene.add(this.bobber);
-    this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#f6f0e0' }));
-    this.scene.add(this.line);
-    this.bobber.visible = this.line.visible = false;
+    Object.assign(this, fishingGear());
+    this.scene.add(this.bobber, this.line);
 
     this.hud = document.createElement('div');
     this.hud.className = 'sea-fishing-hud';

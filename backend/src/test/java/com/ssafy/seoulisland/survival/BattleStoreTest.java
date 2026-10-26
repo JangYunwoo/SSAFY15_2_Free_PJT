@@ -1,0 +1,75 @@
+package com.ssafy.seoulisland.survival;
+
+import static org.assertj.core.api.Assertions.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.*;
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.*;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Real JDBC/transaction checks in H2 PostgreSQL mode; not a PostgreSQL integration claim. */
+class BattleStoreTest {
+    @Configuration @EnableTransactionManagement
+    static class Config {
+        // H2 2.4 IN-constant checks retain the DDL session; keep this isolated test connection open.
+        @Bean DataSource source(){return new SingleConnectionDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","sa","",true);}
+        @Bean JdbcClient db(DataSource ds){return JdbcClient.create(ds);}
+        @Bean JsonMapper mapper(){return new JsonMapper();}
+        @Bean PlatformTransactionManager tx(DataSource ds){return new DataSourceTransactionManager(ds);}
+        @Bean BattleStore store(JdbcClient db,JsonMapper mapper){return new BattleStore(db,mapper);}
+    }
+    AnnotationConfigApplicationContext context;BattleStore store;JdbcTemplate sql;JsonMapper mapper;
+    @BeforeEach void init() throws Exception {
+        context=new AnnotationConfigApplicationContext(Config.class);store=context.getBean(BattleStore.class);mapper=context.getBean(JsonMapper.class);sql=new JdbcTemplate(context.getBean(DataSource.class));
+        sql.execute("CREATE TABLE players(id UUID PRIMARY KEY)");
+        try(var in=BattleStoreTest.class.getResourceAsStream("/db/migration/V20261023033345__drawn_gun_battle.sql")){
+            String ddl=new String(Objects.requireNonNull(in).readAllBytes(),StandardCharsets.UTF_8).replace("TIMESTAMPTZ","TIMESTAMP WITH TIME ZONE").replaceAll("(?m)^--.*$","");
+            for(String statement:ddl.split(";"))if(!statement.isBlank())sql.execute(statement);
+        }
+    }
+    @AfterEach void close(){context.close();}
+    UUID player(){UUID id=UUID.randomUUID();sql.update("INSERT INTO players(id) VALUES(?)",id);return id;}
+    JsonNode art(){
+        List<Integer> pixels=new ArrayList<>(Collections.nCopies(64*40*4,0));for(int i=0;i<24;i++)pixels.set(i*4+3,255);
+        return mapper.valueToTree(Map.of("pixels",pixels,"grip",Map.of("x",.2,"y",.5),"muzzle",Map.of("x",.8,"y",.5)));
+    }
+    BattleMatch match(){
+        BattleMatch r=new BattleMatch(0,new Random(1));for(int i=0;i<4;i++){UUID id=player();r.join(id,"p",mapper.readTree("{}"),null,0);r.attach(id,"s"+i,0);}r.start(0);return r;
+    }
+    @Test void artworkRevisionRejectsLostUpdatesAndBankIsCompactCosmeticOnly(){
+        UUID id=player();store.saveArt(id,"rifle",art(),0);store.saveArt(id,"rifle",art(),1);
+        assertThatThrownBy(()->store.saveArt(id,"rifle",art(),1)).isInstanceOf(IllegalArgumentException.class);
+        JsonNode bank=store.bank(id);assertThat(bank.path("rifle").path("revision").asInt()).isEqualTo(2);
+        assertThat(Base64.getDecoder().decode(bank.path("rifle").path("art").path("pixels64").asText())).hasSize(64*40*4);
+        assertThat(bank.path("rifle").path("art").has("damage")).isFalse();
+        assertThat(mapper.valueToTree(store.artworks(id)).path("rifle").path("art").path("pixels").size()).isEqualTo(64*40*4);
+    }
+    @Test void resultCommitIsAtomicAndRepeatedFinishDoesNotDuplicateRecords(){
+        BattleMatch r=match();store.started(r);for(var p:r.players.values())p.placement=1;r.phase="finished";
+        store.finished(r);store.finished(r);
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results",Integer.class)).isEqualTo(4);
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("finished");
+        assertThatThrownBy(()->store.started(r)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void failedResultTransactionRollsBackEveryParticipant(){
+        BattleMatch r=match();store.started(r);var last=new ArrayList<>(r.players.values()).getLast();sql.update("DELETE FROM players WHERE id=?",last.id);
+        for(var p:r.players.values())p.placement=1;
+        assertThatThrownBy(()->store.finished(r)).isInstanceOf(Exception.class);
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results",Integer.class)).isZero();
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("playing");
+    }
+    @Test void recoveryAbortsOnlyUnfinishedPreviousRunAndKeepsConfirmedResults(){
+        BattleMatch a=match(),b=match();store.started(a);store.started(b);for(var p:a.players.values())p.placement=1;store.finished(a);
+        BattleStore next=new BattleStore(context.getBean(JdbcClient.class),mapper);next.abortPreviousRun();
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,a.id)).isEqualTo("finished");
+        assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,b.id)).isEqualTo("aborted");
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results",Integer.class)).isEqualTo(4);
+    }
+}

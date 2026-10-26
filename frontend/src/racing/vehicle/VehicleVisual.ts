@@ -65,6 +65,8 @@ export abstract class PrimitiveCarVisual implements VehicleVisual {
   /** Rims and brake discs: invisible details from a distance (tyres stay). */
   private readonly details: THREE.Object3D[] = [];
   private near = true;
+  /** 바퀴를 그리지 않음 (그린 차 몸통: 바퀴 없이 몸통만). 물리 바퀴 자리 · wheelHub 는 그대로. */
+  protected wheelsHidden = false;
   private readonly disposables: { dispose(): void }[] = [];
   /**
    * Scale applied to the body (not the wheels) when merged in optimize():
@@ -97,6 +99,12 @@ export abstract class PrimitiveCarVisual implements VehicleVisual {
     if (!spin) return;
     spin.position.x = Math.sign(spin.parent!.parent!.position.x || 1) * out;
     spin.visible = out < WHEEL_OFF;
+  }
+
+  /** 바퀴 메시를 숨긴다 (서스펜션 · 스핀 계산은 그대로). */
+  protected hideWheels(): void {
+    this.wheelsHidden = true;
+    for (const steer of this.steers) steer.parent!.visible = false; // 바퀴 자리(mount)째: 타이어 · 휠 · 브레이크 디스크
   }
 
   wheelHub(i: number, target: THREE.Vector3): THREE.Vector3 {

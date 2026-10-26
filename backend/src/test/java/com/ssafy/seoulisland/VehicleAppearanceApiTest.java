@@ -174,6 +174,15 @@ class VehicleAppearanceApiTest {
         assertThat(denied.status()).isEqualTo(409);
         assertThat(denied.code()).isEqualTo("APPEARANCE_NOT_SUPPORTED");
 
+        // 칠할 수 없는 차(AI 차체)도 바퀴 방식만은 고를 수 있다 (색은 null 그대로)
+        Map<String, Object> noPaint = new HashMap<>();
+        noPaint.put("primary", null);
+        Res wheels = send(legacy, legacy.assetId(), Map.of("expectedRevision", 0,
+                "appearance", Map.of("schemaVersion", 1, "paint", noPaint, "wheels", "default")));
+        assertThat(wheels.status()).as("바퀴만: %s", wheels.body()).isEqualTo(200);
+        assertThat(wheels.child("appearance")).containsEntry("wheels", "default");
+        assertThat(put(legacy, legacy.assetId(), 1, "#5AA9E6").code()).as("그래도 칠하기는 막힌다").isEqualTo("APPEARANCE_NOT_SUPPORTED");
+
         Member painted = memberWithVehicle(GlbFixtures.paintedCar());
         jdbc.update("""
                 UPDATE vehicle_instances SET appearance_capability_json='{"schemaVersion":1,"primaryPaint":"vertex-weight-v2"}'::jsonb
@@ -267,6 +276,38 @@ class VehicleAppearanceApiTest {
         JsonNode lateSeen = find(late.await("welcome").path("players"), aid);
         assertThat(lateSeen.path("v").path("app").path("r").asLong()).isEqualTo(3);
         assertThat(lateSeen.path("v").path("app").path("p").stringValue()).isEqualTo("#112233");
+    }
+
+    @Test
+    @DisplayName("바퀴 방식을 저장하면 응답 · 섬 알림(w) · 늦게 들어온 주민 모두 같은 값, auto 로 되돌리면 w 가 없다")
+    void 바퀴_방식_섬_반영() throws Exception {
+        Member a = memberWithVehicle(GlbFixtures.paintedCar());
+        Client ca = open(a.session());
+        ca.send(hello(a.assetId()));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client cb = open(member().session());
+        cb.send(hello(null));
+        assertThat(find(cb.await("welcome").path("players"), aid).path("v").path("app").has("w")).isFalse();
+
+        Map<String, Object> paint = new HashMap<>();
+        paint.put("primary", null);
+        Res saved = send(a, a.assetId(), Map.of("expectedRevision", 0,
+                "appearance", Map.of("schemaVersion", 1, "paint", paint, "wheels", "default")));
+        assertThat(saved.status()).isEqualTo(200);
+        assertThat(saved.child("appearance")).containsEntry("wheels", "default");
+        JsonNode changed = cb.await("vehicle-appearance");
+        assertThat(changed.path("app").path("w").stringValue()).isEqualTo("default");
+        assertThat(changed.path("app").path("r").asLong()).isEqualTo(1);
+
+        Client late = open(member().session());
+        late.send(hello(null));
+        assertThat(find(late.await("welcome").path("players"), aid).path("v").path("app").path("w").stringValue()).isEqualTo("default");
+
+        Res back = send(a, a.assetId(), Map.of("expectedRevision", 1,
+                "appearance", Map.of("schemaVersion", 1, "paint", paint, "wheels", "auto")));
+        assertThat(back.status()).isEqualTo(200);
+        assertThat(back.child("appearance")).doesNotContainKey("wheels");
+        assertThat(cb.await("vehicle-appearance").path("app").has("w")).isFalse();
     }
 
     @Test

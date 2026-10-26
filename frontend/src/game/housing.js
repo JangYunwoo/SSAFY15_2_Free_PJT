@@ -3,12 +3,10 @@
 //  - 정본은 서버. 여기서는 지금 들어가 있는 공간과 저장 대기열만 들고 있음
 //  - 구매는 응답을 못 받으면 같은 키로 다시 보내 두 번 빠지지 않게 (택시와 같은 방식)
 //  - 배치 저장은 한 번에 하나씩, 마지막 배치만 보냄. 서버가 거절하면 서버 배치로 되돌림
-//  - 부동산 경제: 수익 받기·판매도 응답을 못 받은 재시도만 같은 키. 주차는 행 버전으로 충돌을 막고,
-//    409 STALE 이면 서버 상태를 다시 받아 옴. 성공하면 지갑·매물·내 부동산·내 차를 다시 받음
+//  - 부동산 경제: 판매(· 늘 0 인 수익 받기)도 응답을 못 받은 재시도만 같은 키. 성공하면 지갑·매물·내 부동산을 다시 받음
 // ============================================================
 import { propertyApi } from '../api/propertyApi.js';
 import { walletApi } from '../api/walletApi.js';
-import { myVehicles } from '../api/vehicleApi.js';
 import { newKey } from '../api/v1.js';
 
 // 서버 오류 코드 → 화면 문구
@@ -19,15 +17,10 @@ export const PROPERTY_MESSAGES = {
   PARCEL_NOT_FOR_SALE: '지금은 팔지 않는 집이에요',
   PROPERTY_LIMIT_REACHED: '텃밭을 뺀 부동산은 5개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요',
   FARM_LIMIT_REACHED: '텃밭은 한 사람당 하나만 가질 수 있어요. 가진 텃밭을 넓혀 보세요',
-  PROPERTY_HAS_VEHICLES: '차고에 세워 둔 차를 먼저 빼 주세요',
   PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 서울섬 은행에서 먼저 갚아 주세요',
-  VEHICLE_CAPACITY_EXCEEDED: '팔면 차 둘 자리가 모자라요. 차를 줄이거나 다른 차고를 먼저 사 주세요',
   PROPERTY_ALREADY_SOLD: '이미 팔렸거나 압류된 부동산이에요',
   PROPERTY_NOT_OWNED: '내 부동산을 찾을 수 없어요',
   PROPERTY_SUSPENDED: '지금은 쓸 수 없는 부동산이에요',
-  GARAGE_FULL: '차고가 가득 찼어요',
-  STALE_VEHICLE_VERSION: '다른 곳에서 주차가 바뀌었어요. 최신 상태로 다시 불러왔어요',
-  VEHICLE_NOT_OWNED: '내 차를 찾을 수 없어요',
   ARITHMETIC_OVERFLOW: '금액이 너무 커서 처리할 수 없어요',
 };
 
@@ -36,17 +29,13 @@ export function blockerText(blocker) {
   if (!blocker) return '';
   if (blocker.code === 'PROPERTY_COLLATERALIZED' && blocker.details?.loanStatus === 'OVERDUE')
     return '연체 중인 대출의 담보예요. 압류되기 전에 먼저 갚아 주세요';
-  if (blocker.code === 'PROPERTY_HAS_VEHICLES' && blocker.details?.parkedVehicles)
-    return `차고에 차 ${blocker.details.parkedVehicles}대가 있어요. 먼저 빼 주세요`;
-  if (blocker.code === 'VEHICLE_CAPACITY_EXCEEDED' && Number.isFinite(blocker.details?.usedSlots))
-    return `팔면 차 자리가 ${blocker.details.providedAfterSale}칸이 돼서 차 ${blocker.details.usedSlots}대를 둘 수 없어요`;
   return PROPERTY_MESSAGES[blocker.code] || blocker.message || blocker.code;
 }
 
 const failure = (e, fallback) => ({ ok: false, code: e.code, status: e.status, details: e.details,
   message: PROPERTY_MESSAGES[e.code] || e.message || fallback, coinBalance: e.details?.coinBalance });
 
-const DEFAULT_SOURCES = { wallet: () => walletApi.wallet(), vehicles: () => myVehicles() };
+const DEFAULT_SOURCES = { wallet: () => walletApi.wallet() };
 
 const plain = (items) => items.map(({ itemId, x, z, rot }) => ({ itemId, x, z, rot: rot || 0 }));
 
@@ -68,7 +57,7 @@ export class Housing {
   get active() { return !!this.space; }
   allowance(itemId) { return this.space?.allowance?.[itemId] || 0; }
 
-  // 분양 목록 + 내 부동산 (점유·수익·판매 견적·내 차·용량)
+  // 분양 목록 + 내 부동산 (판매 견적 · 차단 사유)
   async load() {
     const [parcels, mine] = await Promise.all([this.api.parcels(), this.api.mine()]);
     return { parcels: parcels.items || [], mine: mine.items || [], owned: mine };
@@ -86,12 +75,11 @@ export class Housing {
   visit(code) { return this.api.visit(code.trim()); }
   get canEdit() { return this.active && this.space.canEdit !== false; }
 
-  // 성공한 변경 뒤: 지갑 · 매물 · 내 부동산 · 내 차를 함께 다시 받음. 실패해도 변경 자체는 성공이므로 null
+  // 성공한 변경 뒤: 지갑 · 매물 · 내 부동산을 함께 다시 받음. 실패해도 변경 자체는 성공이므로 null
   async refreshAll() {
     try {
-      const [wallet, parcels, mine, vehicles] = await Promise.all([
-        this.sources.wallet(), this.api.parcels(), this.api.mine(), this.sources.vehicles()]);
-      return { coinBalance: wallet?.coinBalance, parcels: parcels.items || [], mine: mine.items || [], owned: mine, vehicles };
+      const [wallet, parcels, mine] = await Promise.all([this.sources.wallet(), this.api.parcels(), this.api.mine()]);
+      return { coinBalance: wallet?.coinBalance, parcels: parcels.items || [], mine: mine.items || [], owned: mine };
     } catch { return null; }
   }
 
@@ -119,18 +107,6 @@ export class Housing {
 
   sell(propertyId) {
     return this.idempotent(`sell:${propertyId}`, (key) => this.api.sell(propertyId, key), '팔지 못했어요');
-  }
-
-  // 차 세우기·옮기기(propertyId) · 빼기(null). 버전이 낡았으면 서버 상태를 다시 받아 돌려줌
-  async park(vehicleAssetId, propertyId, rowVersion) {
-    try {
-      const r = await this.api.park(vehicleAssetId, propertyId ?? null, rowVersion);
-      return { ok: true, ...r, fresh: await this.refreshAll() };
-    } catch (e) {
-      const r = failure(e, '차를 옮기지 못했어요');
-      if (e.code === 'STALE_VEHICLE_VERSION' || e.code === 'GARAGE_FULL') r.fresh = await this.refreshAll();
-      return r;
-    }
   }
 
   async buy(parcelId) {
@@ -178,7 +154,13 @@ export class Housing {
   async exit() {
     const space = this.space; if (!space) return null;
     await this.flush();
-    const r = await this.api.exit(space.spaceId);
+    let r;
+    try { r = await this.api.exit(space.spaceId); }
+    catch (e) {
+      // 더는 없는 공간(팔림 · 압류 · 초대 끝 — 옛 서버는 404): 붙잡지 않고 문 앞으로 내보냄
+      if (e.status !== 404) throw e;
+      r = null;
+    }
     if (this.space === space) this.space = null;
     return r?.returnPosition || null;
   }

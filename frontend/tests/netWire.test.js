@@ -1,7 +1,7 @@
 // 섬 위치 바이너리 v2 (서버 다듬기 S6): 왕복 · 양자화 오차 · 빠진 칸 · 장소 사건 · 서버와 같은 견본 바이트
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { StateTable, encodeState, encodeMove, decodeMove, F, ANIMS } from '../src/game/netWire.js';
+import { StateTable, encodeState, encodeMove, decodeMove, wrapTs, F, ANIMS } from '../src/game/netWire.js';
 
 // backend IslandWireTest.GOLDEN 과 같음 (짧은 번호 3, x 12.34 · y 1 · z −5.5 · yaw 1 · walk · 장소 바뀜)
 const GOLDEN = '0100032f0269feed242901';
@@ -103,4 +103,49 @@ test('move: 9B · 차 14B 왕복 (서버 IslandSocketTest 의 바이트와 같�
   assert.deepEqual(decodeMove(c).car.d, true);
   assert.equal(decodeMove(encodeMove({ x: NaN, y: Infinity, z: 0, yaw: NaN, a: '?' })).x, 0);
   assert.equal(decodeMove(new Uint8Array([2, 0x81, 0, 0, 0, 0, 0, 0, 0])), null);
+});
+
+test('벤치에 앉음(bench) · 바다 낚시(fish) 자세도 move · state 로 그대로 간다 (예전엔 idle 로 바뀌어 남들 눈에 그냥 서 있었음)', () => {
+  for (const a of ['bench', 'fish']) {
+    assert.equal(decodeMove(encodeMove({ x: 1, y: 0, z: 2, yaw: 0, a, car: null })).a, a);
+    const t = new StateTable();
+    t.learn({ id: 'p1', s: 7, x: 0, y: 0, z: 0, yaw: 0, a: 'idle', pl: 'world' });
+    const [p] = t.decode(encodeState([{ s: 7, p: { x: 1, y: 0, z: 2, yaw: 0, a } }]));
+    assert.equal(p.a, a);
+  }
+});
+
+// ---------- v3: 보낸 시각 ts (실시간 동기화 S1) ----------
+
+test('v3 move: 끝에 ts 2B (11B · 16B) · 감김 · v2 모양은 그대로', () => {
+  const walk = encodeMove({ x: 1, y: 2, z: 3, yaw: 0.5, a: 'walk', car: null, ts: 70000.4 }, true);
+  assert.equal(walk.length, 11);
+  assert.equal(decodeMove(walk).ts, 70000 & 0xffff);
+  const car = encodeMove({ x: 1, y: 0, z: 3, yaw: 0, a: 'sit', car: { x: 4, z: 5, h: 1, d: true }, ts: 65535 }, true);
+  assert.equal(car.length, 16);
+  const d = decodeMove(car);
+  assert.equal(d.ts, 65535);
+  assert.ok(d.car.d && Math.abs(d.car.x - 4) <= 0.01);
+  const v2 = encodeMove({ x: 1, y: 2, z: 3, yaw: 0.5, a: 'walk', car: null, ts: 5 });
+  assert.equal(v2.length, 9, 'withTs 가 아니면 ts 가 있어도 v2 9B');
+  assert.equal('ts' in decodeMove(v2), false);
+  assert.equal(wrapTs(65536 + 7.2), 7);
+});
+
+test('v3 state: F.TS 가 있으면 주민 칸 끝 u16 ts 를 p.ts 로 · 없으면 ts 없음 · 다음 주민도 제대로 읽힘', () => {
+  const t = new StateTable();
+  t.learn({ id: 'a', s: 1, x: 0, y: 0, z: 0, yaw: 0, a: 'idle', pl: 'world' });
+  t.learn({ id: 'b', s: 2, x: 0, y: 0, z: 0, yaw: 0, a: 'idle', pl: 'world' });
+  const u = encodeState([
+    { s: 1, p: { x: 10, y: 0, z: 1, yaw: 0, a: 'sit', car: { x: 10, z: 1, h: 0.5, d: true } }, ts: 65530 },
+    { s: 2, p: { x: -3, y: 0, z: 2, yaw: 1, a: 'walk' } },
+  ]);
+  const [a, b] = t.decode(u);
+  assert.equal(a.ts, 65530);
+  assert.ok(Math.abs(a.car.x - 10) <= 0.01 && a.car.d);
+  assert.equal('ts' in b, false);
+  assert.ok(Math.abs(b.x + 3) <= 0.01 && b.a === 'walk');
+  // ts 2B 가 잘린 프레임: 그 주민부터 버림 (예외 없음)
+  assert.equal(t.decode(u.slice(0, 1 + 3 + 4 + 1 + 1 + 1 + 5 + 1)).length, 0);
+  assert.equal(F.TS, 128);
 });

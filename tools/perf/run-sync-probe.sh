@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  섬 동기화 확인 (1025 TODO 15번): 빈 측정 DB 로 백엔드 jar 를 띄우고 sync-probe.mjs 를 v2 · v1 로 한 번씩 돌린 뒤 내린다.
+#  섬 동기화 확인 (1025 TODO 15번): 빈 측정 DB 로 백엔드 jar 를 띄우고 sync-probe.mjs 를 v3 · v2 · v1 로 한 번씩 돌린 뒤 내린다.
 #  run-realtime.sh 와 같은 준비 (측정용 DB seoulisland_perf · 포트 18080, 개발 DB · 8080 은 안 건드림).
 #
 #  사용법:  tools/perf/run-sync-probe.sh <jar> <결과 디렉터리> [sync-probe 추가 옵션...]
@@ -46,7 +46,7 @@ done
 curl -sf "http://localhost:$PORT/actuator/health" >/dev/null || { echo "백엔드가 뜨지 않았습니다: $LOG"; exit 1; }
 
 RC=0
-for P in v2 v1; do
+for P in ${PERF_PROTOS:-v3 v2 v1}; do
   node "$ROOT/tools/perf/sync-probe.mjs" --base "http://localhost:$PORT" --proto $P --out "$OUT_DIR/sync-$P.json" "$@" >"$OUT_DIR/sync-$P.stdout" 2>&1 || RC=1
   echo "$P: $(node -e "const r=require(process.argv[1]);console.log(r.pass?'통과':'실패', Object.entries(r.checks).map(([k,v])=>k+(v.ok?' ✓':' ✗')).join(' · '))" "$OUT_DIR/sync-$P.json")"
 done

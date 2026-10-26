@@ -40,6 +40,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -55,9 +56,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     private static final Logger log = LoggerFactory.getLogger(Island.class);
 
-    static final Set<String> ANIMS = Set.of("idle", "walk", "run", "air", "sit");
+    static final Set<String> ANIMS = Set.copyOf(IslandWire.ANIMS);
     static final Set<String> EMOTES = Set.of("wave", "heart", "laugh", "wow");
-    private static final Pattern PLACE = Pattern.compile("^(world|boat|train|tour|shop:[a-z]{1,16}|mini:[a-zA-Z0-9_-]{1,24})$");
+    // 가게 안 장소 · 층이 있는 건물은 층까지 (shop:farmtower:3 · shop:residence:SONGPA-APT1-2) — 같은 문자열끼리만 서로 보임 (IslandAoi)
+    private static final Pattern PLACE = Pattern.compile("^(world|boat|train|tour|shop:[a-z]{1,16}(:[A-Za-z0-9_-]{1,32})?|mini:[a-zA-Z0-9_-]{1,24})$");
     private static final int CHAT_MAX = 80;
     private static final int CHAT_KEEP = 30;
     private static final long CHAT_GAP_MS = 500;
@@ -94,8 +96,12 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * tick 이 잠금 안에서 한꺼번에 반영한다. 100명이 초당 10번씩 보내는 move 가 섬 잠금을 두고 tick 과 다투던 것
      * (JFR: 잠금 대기 최대 0.4초 · tick 스레드도 76ms 기다림)을 없앤다. move 는 자세 전체라 마지막 것만 남겨도 된다.
      * 값: JSON move 는 JsonNode, 바이너리 v2 는 {@link IslandWire.Move}. 끄면({@code app.island.single-writer=false}) 예전처럼 바로.
+     * 단 바이너리에는 장소 칸이 없다: 장소가 바뀐 JSON move 뒤에 같은 tick 안 바이너리가 오면 둘을 {@link PlaceThenMove} 로 묶어
+     * 장소를 잃지 않는다 (덮어쓰면 수상택시에서 내린 사람이 남들 화면에 배를 탄 채 걸어 다님).
      */
     private final Map<String, Object> pendingMoves = new ConcurrentHashMap<>();
+    /** 아직 반영 안 된 JSON move(장소를 실음) + 그 뒤에 온 마지막 바이너리 move: 차례대로 반영 */
+    private record PlaceThenMove(JsonNode place, IslandWire.Move move) {}
     private boolean singleWriter;
     /** 섬 안 짧은 번호: 다음에 줄 번호 · 지금 쓰는 번호 */
     private int nextSid = 1;
@@ -446,6 +452,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         r.id = id;
         r.v2 = wantsV2(m);
+        r.v3 = wantsV3(m);
         r.sid = newSid();
         helloPose(r, m);
         if (m.has("vehicle")) {
@@ -477,9 +484,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
-    /** hello 의 v:2 + 기능 플래그 → 바이너리 v2 */
+    /** hello 의 v:2 (또는 그 위 v:3) + 기능 플래그 → 바이너리 v2 */
     private boolean wantsV2(JsonNode m) {
-        return protoV2 && m.path("v").asInt(1) == IslandWire.VERSION;
+        return protoV2 && m.path("v").asInt(1) >= IslandWire.VERSION;
+    }
+
+    /** hello 의 v:3 → v2 에 더해 state 에 보낸 시각 ts (실시간 동기화 S1) */
+    private boolean wantsV3(JsonNode m) {
+        return protoV2 && m.path("v").asInt(1) >= IslandWire.VERSION_TS;
     }
 
     /** 섬 안 짧은 번호 (1~65535). 방금 나간 번호를 바로 다시 주지 않도록 차례로 돈다 */
@@ -530,6 +542,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             }
         }
         old.v2 = wantsV2(m);
+        old.v3 = wantsV3(m);
         helloPose(old, m);
         old.dirty = true;
         if (!fresh.look.equals(old.look)) {
@@ -583,7 +596,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         welcome.put("chat", List.copyOf(recentChat));
         welcome.put("vehicle", view(r.vehicle));
         if (r.v2) {
-            welcome.put("v", IslandWire.VERSION); // 이 접속은 바이너리 v2 (state 바이너리 · move 바이너리 가능). 없으면 v1
+            // 이 접속은 바이너리 v2 (state 바이너리 · move 바이너리 가능), v3 면 move · state 에 보낸 시각 ts 까지. 없으면 v1
+            welcome.put("v", r.v3 ? IslandWire.VERSION_TS : IslandWire.VERSION);
         }
         if (r.member == null) {
             welcome.put("rt", ids.guestToken(r.id, r.guestKey, System.currentTimeMillis())); // 손님: 다시 붙을 때 같은 번호
@@ -612,7 +626,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         if (singleWriter) {
-            pendingMoves.put(sessionId, mv);
+            pendingMoves.merge(sessionId, mv, (old, neu) -> old instanceof JsonNode m ? new PlaceThenMove(m, mv)
+                    : old instanceof PlaceThenMove pm ? new PlaceThenMove(pm.place(), mv) : neu);
             return;
         }
         receiveBinaryNow(sessionId, mv);
@@ -625,6 +640,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         r.lastSeen = System.currentTimeMillis();
         pose(r, () -> {
+            r.ts = mv.ts();
             r.x = mv.x();
             r.y = Math.max(-200, Math.min(200, mv.y()));
             r.z = mv.z();
@@ -666,6 +682,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     private void readPose(Resident r, JsonNode m) {
+        // 보낸 시각 (S1): 0~65535 정수만, 없거나 틀리면 모름 (받는 쪽은 도착 시각으로)
+        JsonNode ts = m.path("ts");
+        r.ts = ts.isIntegralNumber() && ts.asInt() >= 0 && ts.asInt() <= 0xFFFF ? ts.asInt() : IslandWire.NO_TS;
         r.x = num(m, "x", r.x, 1000);
         r.y = num(m, "y", r.y, 200);
         r.z = num(m, "z", r.z, 1000);
@@ -865,12 +884,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return copy;
     }
 
-    /** 외형 { v: 스키마, r: 리비전, p: "#RRGGBB" | null(원본 색) } */
+    /** 외형 { v: 스키마, r: 리비전, p: "#RRGGBB" | null(원본 색), w: 바퀴 방식(auto 면 없음) } */
     private static Map<String, Object> app(IslandVehicles.Card card) {
         Map<String, Object> app = new LinkedHashMap<>();
         app.put("v", 1);
         app.put("r", card.appearanceRevision());
         app.put("p", card.primary());
+        if (card.wheels() != null && !VehicleAppearance.WHEELS_AUTO.equals(card.wheels())) {
+            app.put("w", card.wheels());
+        }
         return app;
     }
 
@@ -881,14 +903,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 이미 같거나 더 새 리비전이면 아무것도 안 한다 (늦게 온 알림 · 중복 알림 무시). 모델 주소는 보내지 않는다 —
      * 보는 쪽은 가진 모델 그대로 색만 바꾼다.
      */
-    public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary) {
+    public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary, String wheels) {
         for (Resident r : List.copyOf(residents.values())) {
             IslandVehicles.Card card = r.vehicle;
             if (!r.joined || card == null || !card.assetId().equals(vehicleAssetId)
                     || revision <= card.appearanceRevision()) {
                 continue;
             }
-            r.vehicle = card.withAppearance(revision, primary);
+            r.vehicle = card.withAppearance(revision, primary, wheels);
             Map<String, Object> msg = new LinkedHashMap<>();
             msg.put("t", "vehicle-appearance");
             msg.put("residentId", r.id);
@@ -1008,6 +1030,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 receiveNow(sessionId, m);
             } else if (mv instanceof IslandWire.Move b) {
                 receiveBinaryNow(sessionId, b);
+            } else if (mv instanceof PlaceThenMove pm) {
+                receiveNow(sessionId, pm.place());
+                receiveBinaryNow(sessionId, pm.move());
             }
         }
     }
@@ -1147,7 +1172,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 r.changedTick = now;
             }
             r.dirty = false;
-            String json = mapper.writeValueAsString(r.state());
+            // ts 는 state() 에 넣지 않음 (state() 비교로 "실제로 움직였나" 를 보는데 ts 는 move 마다 바뀜) — 보낼 JSON 에만
+            Map<String, Object> st = r.state();
+            r.wireTs = r.ts;
+            if (r.wireTs >= 0) {
+                st.put("ts", r.wireTs);
+            }
+            String json = mapper.writeValueAsString(st);
             r.stateJson = json;
             r.wire = IslandWire.Pose.of(r);
             r.stateJsonMid = json.substring(0, json.length() - 1) + ",\"hz\":2}";
@@ -1225,7 +1256,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 }
                 places.add(p);
             }
-            any |= IslandWire.record(wireBuf, o.sid, o.wire, k == null ? null : k.pose, mid, placeChanged);
+            any |= IslandWire.record(wireBuf, o.sid, o.wire, k == null ? null : k.pose, mid, placeChanged, to.v3 ? o.wireTs : IslandWire.NO_TS);
             if (k == null) {
                 k = new IslandWire.Known();
                 to.wireKnown.put(o, k);

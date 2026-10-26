@@ -47,8 +47,6 @@ public enum ErrorCode {
     ASSET_BUSY(HttpStatus.CONFLICT, "다른 작업이 진행 중입니다."),
     JOB_NOT_RETRYABLE(HttpStatus.CONFLICT, "다시 시도할 수 없는 작업입니다."),
     STALE_VERSION(HttpStatus.CONFLICT, "오래된 버전입니다. 최신 상태를 다시 받아 주세요."),
-    /** 차량 보유 한도(기본 1 + 활성 부동산 차고 슬롯)를 넘는 새 차량. 부동산 경제 V27. */
-    VEHICLE_CAPACITY_EXCEEDED(HttpStatus.CONFLICT, "차를 둘 자리가 없습니다."),
     /** worker lease 토큰·소유자 불일치 또는 만료. (문서에 없는 신규 코드 — D-22) */
     LEASE_INVALID(HttpStatus.CONFLICT, "작업 임대 정보가 올바르지 않습니다."),
     /** 지금 쓸 수 있는(ACTIVE) 차가 아니다. (차량 색상 MVP) */

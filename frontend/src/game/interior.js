@@ -53,16 +53,16 @@ export const SHOP_INFO = {
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture',
     keeper: { name: '목수 곰돌이', tag: '#A86F1F', look: npcLook({ type: 'bear', fur: '#9b6b43', shirt: '#7bc8f6', pants: '#4a6fa5', accent: '#e6c8a0' }) },
-    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 종로 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
+    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
   },
   cardealer: {
     title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
-    keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43' }) },
+    keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43', muzzle: '#f3dcc0' }) },
     lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n주민들이 직접 그린 자동차 디자인을 팔아요멍.', '마음에 드는 디자인을 사 두세요멍.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요멍!'],
   },
   realty: {
     title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
-    keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a', accent: '#3b3b44' }) },
+    keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a' }) },
     lines: ['어서 오세요, 서울섬 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산을 팔 때도 여기로 오세요.'],
   },
   bank: {

@@ -21,10 +21,13 @@ public final class RacingLeagueDtos {
             String mapId, Integer laps, Integer aiCount, String mode, String assistProfile) {
     }
 
-    /** ai = 랭크전 서버 AI 기록 (빠른 순, 결과 순위는 이걸로 계산). */
+    /**
+     * ai = 서버 AI 기록 (랭크전 · AI 가 있는 기록 판, 빠른 순, 결과 순위는 이걸로 계산).
+     * aiLap · aiStart = 그 기록의 기준 (AI 페이스 1 랩 · 출발 손실): 화면 속 AI 가 이 시간표대로 들어오게 페이스를 맞추는 데 씀.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record StartResponse(UUID raceId, String startedAt, BigDecimal refLap, String mode, String tier, String mapId,
-            Integer laps, Integer aiCount, List<RacingRank.AiEntry> ai) {
+            Integer laps, Integer aiCount, List<RacingRank.AiEntry> ai, BigDecimal aiLap, BigDecimal aiStart) {
     }
 
     /**

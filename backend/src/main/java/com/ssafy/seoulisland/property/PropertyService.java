@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 서로 다른 사람이 같은 필지를 사면 parcel 행 잠금에서 줄 서고, 늦은 쪽은 이미 팔린 것을 본다.
  * 마지막 안전장치는 "지금 누가 가진 집"(released_at IS NULL) 안에서의 parcel_id 유일 조건이다 (V24).
  * 판매·압류로 끝난 집은 {@link #terminate} 로 풀려 같은 필지를 다시 분양한다. 판매·압류의 정책 검사와
- * 수익 정산·주차 해제는 {@link PropertyEconomyService} 와 대출 압류가 먼저 한다.
+ * 수익 정산은 {@link PropertyEconomyService} 와 대출 압류가 먼저 한다.
  *
  * <p>목록·내 부동산 조회는 {@link PropertyEconomyService} 가 한다.
  *
@@ -147,7 +147,7 @@ public class PropertyService {
     }
 
     /**
-     * 보유 종료 공통 단계 (판매·압류). 정책 검사는 하지 않는다 — 호출자가 소유자·주차·담보·용량을 먼저 확인하고
+     * 보유 종료 공통 단계 (판매·압류). 정책 검사는 하지 않는다 — 호출자가 소유자·담보를 먼저 확인하고
      * 미수령 수익을 정산한 뒤, 같은 트랜잭션에서 부동산 행을 잠근 채로 부른다.
      * 소유 자산을 BURNED 로 닫고, 필지를 다시 분양할 수 있게 풀고, 가구 배치와 그 집에 들어가 있던 기록을 지운다.
      * 산 가구(inventory_stacks)는 그대로 둔다.
@@ -162,6 +162,12 @@ public class PropertyService {
         if (name.isEmpty()) return null;
         db.sql("UPDATE property_instances SET released_at=? WHERE owned_asset_id=?").params(java.sql.Timestamp.from(clock.now()), propertyAsset).update();
         db.sql("UPDATE owned_assets SET lifecycle_status='BURNED',row_version=row_version+1,updated_at=now() WHERE id=?").param(propertyAsset).update();
+        // 안에 있던 사람(주인 · 초대 손님)은 들어가기 전 섬 위치로 돌려 둔다 → 나가기 · 재접속이 그 자리로 (V51 상점 정리와 같은 식)
+        db.sql("""
+            UPDATE players p SET last_position=presence.return_position,row_version=p.row_version+1,updated_at=now()
+            FROM player_space_presence presence JOIN space_instances si ON si.id=presence.space_id
+            WHERE p.id=presence.player_id AND si.property_asset_id=?
+            """).param(propertyAsset).update();
         db.sql("DELETE FROM player_space_presence WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
         db.sql("DELETE FROM placed_assets WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
         return name.get();
@@ -228,13 +234,16 @@ public class PropertyService {
         return body;
     }
 
-    /** 공간에서 나온다. 들어가기 전 섬 위치를 돌려준다. 이미 나왔으면 마지막 위치를 그대로 돌려준다 (재시도 안전). */
+    /**
+     * 공간에서 나온다. 들어가기 전 섬 위치를 돌려준다. 이미 나왔으면 마지막 위치를 그대로 돌려준다 (재시도 안전).
+     * 안에 있는 동안 집이 팔리거나 압류됐으면(terminate 가 기록을 지우고 섬 위치를 돌려 둠) 404 대신 그 위치를 준다.
+     */
     @Transactional
     public Map<String, Object> exit(UUID account, UUID spaceId) {
         UUID p = player(account, true);
         var stored = db.sql("SELECT return_position::text FROM player_space_presence WHERE player_id=? AND space_id=?")
                 .params(p, spaceId).query(String.class).optional();
-        if (stored.isEmpty()) readableSpace(p, spaceId, false);
+        if (stored.isEmpty() && !ended(spaceId)) readableSpace(p, spaceId, false);
         if (stored.isPresent()) {
             db.sql("UPDATE players SET last_position=CAST(? AS jsonb),row_version=row_version+1,updated_at=now() WHERE id=?")
                     .params(stored.get(), p).update();
@@ -245,6 +254,14 @@ public class PropertyService {
         body.put("spaceId", spaceId);
         body.put("returnPosition", last == null ? null : json.readTree(last));
         return body;
+    }
+
+    /** 팔리거나 압류돼 보유가 끝난 집의 공간인지 (없는 공간이면 false) */
+    private boolean ended(UUID spaceId) {
+        return db.sql("""
+            SELECT pi.released_at IS NOT NULL FROM space_instances si JOIN property_instances pi ON pi.owned_asset_id=si.property_asset_id
+            WHERE si.id=?
+            """).param(spaceId).query(Boolean.class).optional().orElse(false);
     }
 
     /** 재접속 복구: 지금 들어가 있는 공간. 없으면 null. 공간을 잃었으면(소유권 이전 등) 기록을 지우고 null. */

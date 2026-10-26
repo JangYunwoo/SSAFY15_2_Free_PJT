@@ -18,10 +18,13 @@
 //  - 바이너리 v2 (서버 다듬기 S6, 설계 B-2 · B-3 · netWire.js): hello 에 v:2 → 서버 welcome 에 v:2 가 오면
 //    state 는 바이너리 프레임(짧은 번호 · 양자화 · 바뀐 칸만)으로 받고, move 도 바이너리(9B)로 보냄. 장소가 바뀐 한 번은 JSON move.
 //    welcome 에 v 가 없으면(옛 서버 · 서버 플래그 끔) 예전 JSON 그대로. 이 브라우저만 끄기: localStorage 'seoulisland.proto' = '1'
+//  - 보낸 시각 v3 (실시간 동기화 S1, docs/designs/realtime-sync.md A1): hello 에 v:3 → welcome 에 v:3 이면 바이너리 move 끝에 ts 2B.
+//    JSON move 에는 늘 ts. ts 는 자세를 읽은 그 순간의 performance.now() (u16). 받는 쪽은 도착 시각 대신 이 시각으로 점을 찍음
+//    보내기: 렌더 루프가 매 프레임 pump() → 지난 보내기 뒤 0.1초가 지났으면 보냄 (렌더가 멈추면 setInterval 이 대신)
 // ============================================================
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
-import { PROTO_V2, StateTable, encodeMove } from './netWire.js';
+import { PROTO_V2, PROTO_V3, StateTable, encodeMove, wrapTs } from './netWire.js';
 
 // 바이너리 v2 를 청할지: 빌드 플래그 VITE_ISLAND_PROTO=1 이면 끔 · 이 브라우저에서만 끄기 localStorage seoulisland.proto=1
 function wantV2() {
@@ -50,6 +53,8 @@ function resumeToken() { try { return sessionStorage.getItem(RT_KEY) || undefine
 function keepResumeToken(rt) { try { if (rt) sessionStorage.setItem(RT_KEY, rt); } catch { /* 저장소 막힘: 다시 붙으면 새 번호 */ } }
 
 const SEND_EVERY = 100, KEEPALIVE = 2000;
+// 프레임 경계에 맞춰 보내므로 조금 일찍(1프레임 안)도 허용 → 60fps 에서 6프레임마다 = 평균 0.1초
+const SEND_SLACK = 8;
 const CHAT_KEEP = 40;
 // 내 연결이 끊겼다는 알림 · 주민 목록 비우기는 이만큼 넘게 못 붙을 때만 (설계 A-4)
 const LOST_NOTICE_MS = 3000;
@@ -69,7 +74,9 @@ export class IslandNet {
     this.hidden = false;  // 탭이 뒤에 있음 (자리 비움)
     this.sleeping = false; // 자리 비움이 길어 서버가 정리함 → 탭이 다시 보이면 다시 들어감
     this.lostT = 0; this.moveT = 0;
-    this.v2 = false;            // 서버가 welcome 에 v:2 → state 바이너리 · move 바이너리
+    this.sentAt = -Infinity;    // 마지막으로 tick() 을 돌린 때 (performance.now)
+    this.v2 = false;            // 서버가 welcome 에 v:2 (이상) → state 바이너리 · move 바이너리
+    this.v3 = false;            // 서버가 welcome 에 v:3 → 바이너리 move · state 에 보낸 시각 ts
     this.table = new StateTable(); // 짧은 번호 → 주민 마지막 값 (v2)
     this.sentPl = null;         // 마지막으로 JSON move 로 보낸 장소 (바뀌면 JSON 으로 한 번)
     this.onVisibility = () => this.visibility();
@@ -85,7 +92,15 @@ export class IslandNet {
     this.hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     globalThis.document?.addEventListener('visibilitychange', this.onVisibility);
     this.connect();
-    this.sendT = setInterval(() => this.tick(), SEND_EVERY);
+    // 렌더 루프가 pump() 를 부름. 렌더가 멈춰도(가려진 창 · 무거운 로딩) 0.2초 넘게 안 보냈으면 여기서 대신
+    this.sendT = setInterval(() => { const now = performance.now(); if (now - this.sentAt >= SEND_EVERY * 2) this.pump(now); }, SEND_EVERY);
+  }
+
+  /** 렌더 루프에서 매 프레임: 지난 보내기 뒤 0.1초가 지났으면 내 자세를 보냄 */
+  pump(now = performance.now()) {
+    if (now - this.sentAt < SEND_EVERY - SEND_SLACK) return;
+    this.sentAt = now;
+    this.tick();
   }
 
   close() {
@@ -108,9 +123,9 @@ export class IslandNet {
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
-      this.last = ''; this.v2 = false; this.sentPl = null;
+      this.last = ''; this.v2 = false; this.v3 = false; this.sentPl = null;
       // resume: 이 탭에서 들어와 있다가 다시 붙음 → 서버가 같은 번호로 조용히 이어 붙임 (옛 서버는 모르는 필드라 무시)
-      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, v: wantV2() ? PROTO_V2 : undefined, ...this.hello() });
+      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, v: wantV2() ? PROTO_V3 : undefined, ...this.hello() });
       if (this.hidden) this.send({ t: 'away', on: true });
     };
     ws.onmessage = (e) => {
@@ -194,8 +209,9 @@ export class IslandNet {
     const key = JSON.stringify(msg), now = performance.now();
     if (key === this.last && now - this.lastAt < KEEPALIVE) return;
     this.last = key; this.lastAt = now;
-    // v2: 장소가 그대로면 바이너리 9B (차 14B). 장소가 바뀐 한 번은 JSON (바이너리에는 장소 칸이 없음)
-    if (this.v2 && msg.pl === this.sentPl && this.ws?.readyState === WebSocket.OPEN) { this.ws.send(encodeMove(msg)); return; }
+    msg.ts = wrapTs(now); // 보낸 시각 = 자세를 읽은 순간 (같은 자세인지 비교하는 key 에는 안 넣음)
+    // v2: 장소가 그대로면 바이너리 9B (차 14B, v3 는 +ts 2B). 장소가 바뀐 한 번은 JSON (바이너리에는 장소 칸이 없음)
+    if (this.v2 && msg.pl === this.sentPl && this.ws?.readyState === WebSocket.OPEN) { this.ws.send(encodeMove(msg, this.v3)); return; }
     this.sentPl = msg.pl;
     this.send(msg);
   }
@@ -207,7 +223,7 @@ export class IslandNet {
         clearTimeout(this.lostT); this.lostT = 0;
         keepResumeToken(m.rt);
         this.offset = m.now - Date.now();
-        this.v2 = m.v === PROTO_V2; this.sentPl = null;
+        this.v2 = m.v === PROTO_V2 || m.v === PROTO_V3; this.v3 = m.v === PROTO_V3; this.sentPl = null;
         this.table.reset();
         for (const p of m.players || []) this.table.learn(p);
         this.chat = (m.chat || []).map((c) => this.chatLine(c, true));

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,8 +38,12 @@ public final class RacingLeagueData {
     private static final Pattern RANDOM = Pattern.compile("^random-(silver|gold|platinum|diamond)-(\\d{1,9})$");
     private static final Pattern DAILY = Pattern.compile("^daily-(silver|gold|platinum|diamond)-(\\d{4}-\\d{2}-\\d{2})$");
 
-    /** 맵 기준 기록: 티어 기본 차(스탯 40씩) 이상 랩타임 · 구간마다 이상 시간 · 구간 시작점 [x, z] (0번 = 출발선 근처, 멀티 방 판정 5단계). */
-    public record Ref(String mapId, BigDecimal refLap, List<BigDecimal> sectorMin, List<double[]> checkpoints) {
+    /**
+     * 맵 기준 기록: 티어 기본 차(스탯 40씩) 이상 랩타임 · 구간마다 이상 시간 · 구간 시작점 [x, z] (0번 = 출발선 근처, 멀티 방 판정 5단계).
+     * aiLap · aiStart: 그 클래스 차 AI 가 페이스 1 로 실제로 내는 랩 · 출발 손실 (racing-tracks/ailaps.json) — 서버 AI 기록의 기준.
+     * refLap(레이싱 라인 이론 랩)은 AI 가 낼 수 없는 기록이라 AI 기록에 쓰면 화면 순위와 서버 순위가 어긋난다.
+     */
+    public record Ref(String mapId, BigDecimal refLap, List<BigDecimal> sectorMin, List<double[]> checkpoints, BigDecimal aiLap, BigDecimal aiStart) {
         public int sectors() {
             return sectorMin.size();
         }
@@ -118,6 +123,8 @@ public final class RacingLeagueData {
         JsonNode refs = read("racing-tracks/refs.json").path("tiers");
         // 노출 검증(scripts/racing-validate-tracks.mjs) 통과 맵만 기록 · 랭크 맵 (없는 맵 id 는 서버가 막음)
         JsonNode validated = read("racing-tracks/validated.json").path("tiers");
+        // AI 실제 랩 · 출발 손실 (scripts/racing-ai-laps.mjs): 맵마다, 없으면(시드 맵) 클래스 중앙값 비율
+        JsonNode aiLaps = read("racing-tracks/ailaps.json");
         Map<String, Map<String, Ref>> real = new HashMap<>();
         Map<String, List<Long>> order = new HashMap<>();
         Map<String, Map<Long, Ref>> pool = new HashMap<>();
@@ -129,7 +136,7 @@ public final class RacingLeagueData {
                 if (!ok.contains(id.asString())) continue;
                 JsonNode r = refs.path(tier).path(id.asString());
                 if (r.isMissingNode()) throw new IllegalStateException("refs.json: no " + tier + "/" + id.asString());
-                byId.put(id.asString(), ref(id.asString(), r));
+                byId.put(id.asString(), ref(id.asString(), r, aiLaps.path("tiers").path(tier).path(id.asString()), aiLaps.path("factor").path(tier)));
             }
             real.put(tier, Collections.unmodifiableMap(byId));
             List<Long> seeds = new ArrayList<>();
@@ -137,7 +144,7 @@ public final class RacingLeagueData {
             for (JsonNode s : read("racing-seed-pool/" + tier + ".json").path("seeds")) {
                 long seed = s.path("seed").asLong();
                 seeds.add(seed);
-                bySeed.put(seed, ref("random-" + tier + "-" + seed, s));
+                bySeed.put(seed, ref("random-" + tier + "-" + seed, s, null, aiLaps.path("factor").path(tier)));
             }
             if (seeds.isEmpty()) throw new IllegalStateException("seed pool empty: " + tier);
             order.put(tier, List.copyOf(seeds));
@@ -151,14 +158,18 @@ public final class RacingLeagueData {
     private RacingLeagueData() {
     }
 
-    private static Ref ref(String mapId, JsonNode r) {
+    private static Ref ref(String mapId, JsonNode r, JsonNode ai, JsonNode factor) {
         List<BigDecimal> sectors = new ArrayList<>();
         for (JsonNode x : r.path("sectorMin")) sectors.add(x.decimalValue());
         List<double[]> points = new ArrayList<>();
         for (JsonNode p : r.path("checkpoints")) points.add(new double[] { p.path(0).asDouble(), p.path(1).asDouble() });
         BigDecimal lap = r.path("refLap").decimalValue();
         if (lap.signum() <= 0 || sectors.isEmpty() || points.size() != sectors.size()) throw new IllegalStateException("bad reference: " + mapId);
-        return new Ref(mapId, lap, List.copyOf(sectors), List.copyOf(points));
+        boolean measured = ai != null && ai.path("lap").asDouble() > 0;
+        if (!measured && factor.path("lap").asDouble() <= 0) throw new IllegalStateException("ailaps.json: no factor for " + mapId);
+        BigDecimal aiLap = measured ? ai.path("lap").decimalValue() : lap.multiply(factor.path("lap").decimalValue()).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal aiStart = measured ? ai.path("start").decimalValue() : factor.path("start").decimalValue();
+        return new Ref(mapId, lap, List.copyOf(sectors), List.copyOf(points), aiLap, aiStart);
     }
 
     private static JsonNode read(String path) {
@@ -171,6 +182,11 @@ public final class RacingLeagueData {
 
     public static TierRule tier(String id) {
         return id == null ? null : TIER_RULES.get(id);
+    }
+
+    /** 그 티어 검증된 실제 맵 id (출시 점검 · 관리용). */
+    public static List<String> realMapIds(String tier) {
+        return List.copyOf(REAL.getOrDefault(tier, Map.of()).keySet());
     }
 
     /** 검증된 실제 맵인지 (랭크전 · 랭크방 맵 고르기). */
@@ -219,7 +235,7 @@ public final class RacingLeagueData {
             if (!date.equals(todayKst.toString()) && !date.equals(todayKst.minusDays(1).toString())) return null;
             List<Long> seeds = POOL_ORDER.get(tier);
             Ref r = POOL.get(tier).get(seeds.get(dailyPoolIndex(date, tier, seeds.size())));
-            return new Ref(mapId, r.refLap(), r.sectorMin(), r.checkpoints());
+            return new Ref(mapId, r.refLap(), r.sectorMin(), r.checkpoints(), r.aiLap(), r.aiStart());
         }
         return null;
     }
