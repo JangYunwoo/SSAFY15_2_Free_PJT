@@ -317,3 +317,17 @@
   .racing-center .rc-preview-slot.rc-preview-big { height: 210px; }
   .racing-center .rc-procon { grid-template-columns: 1fr; }
 }
+
+/* 맵 카드 (5단계): 미니맵 + 길이 · 코너 · 예상 랩 · 난이도 · 성향 · 추월 */
+.racing-center .rc-tracks { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.racing-center .rc-track { display: grid; grid-template-columns: 60px 1fr; column-gap: 10px; align-items: start; }
+.racing-center .rc-track > strong, .racing-center .rc-track > span { grid-column: 2; }
+.racing-center .rc-track > span { font-size: 12px; word-break: keep-all; }
+.racing-center .rc-minimap { grid-row: 1 / span 4; width: 60px; height: 60px; border-radius: 10px; background: var(--rc-panel2); }
+.racing-center .rc-minimap polygon { fill: none; stroke: var(--rc-ink); stroke-width: 2.4; stroke-linejoin: round; }
+.racing-center .rc-minimap circle { fill: var(--rc-red); }
+.racing-center .rc-track.selected .rc-minimap polygon { stroke: var(--rc-red); }
+.racing-center .rc-xp { display: flex; align-items: center; gap: 6px; flex-basis: 100%; font-size: 12px; color: var(--rc-sub); }
+.racing-center .rc-xp .rc-bar { flex: 1; max-width: 160px; }
+.racing-center .rc-track > strong { word-break: keep-all; }
+.racing-center.rc-stage.rc-dock .rc-tracks { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }

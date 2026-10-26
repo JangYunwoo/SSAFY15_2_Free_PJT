@@ -40,10 +40,10 @@ public final class RacingLeagueDtos {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ResultResponse(UUID raceId, boolean replay, String tier, String mapId, int laps, boolean dnf,
             Integer finishRank, BigDecimal finishTime, BigDecimal bestLapTime, List<BigDecimal> lapTimes,
-            Records records, String createdAt, String mode, RankChange rank, List<Standing> standings) {
+            Records records, String createdAt, String mode, RankChange rank, List<Standing> standings, RacingXpService.XpChange xp) {
         ResultResponse asReplay() {
             return new ResultResponse(raceId, true, tier, mapId, laps, dnf, finishRank, finishTime, bestLapTime, lapTimes, records, createdAt,
-                    mode, rank, standings);
+                    mode, rank, standings, xp);
         }
     }
 
@@ -66,7 +66,7 @@ public final class RacingLeagueDtos {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ProfileView(int season, String tier, int rp, int rpMax, Series series, String peakTier, int rankedGames,
-            Integer rank, String seasonEndsAt, boolean demoUnlock) {
+            Integer rank, String seasonEndsAt, boolean demoUnlock, RacingXpService.XpView xp) {
     }
 
     public record RankingRow(int rank, String nickname, String tier, int rp, String series, boolean me) {

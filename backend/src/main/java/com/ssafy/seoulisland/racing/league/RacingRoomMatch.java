@@ -32,8 +32,10 @@ final class RacingRoomMatch {
     static final int MIN_RANKED = 4, MAX_CAPACITY = 8;
 
     final UUID id = UUID.randomUUID();
-    final String code, name, kind, tier, mapId;
-    final Ref ref;
+    final String code, name, kind, tier;
+    /** 방 맵: 방장이 대기 중에 바꿀 수 있음 (setMap). */
+    volatile String mapId;
+    volatile Ref ref;
     final TierRule rule;
     final int laps, capacity;
     final boolean aiFill;
@@ -138,6 +140,17 @@ final class RacingRoomMatch {
     synchronized void ready(UUID id, boolean ready) {
         require("waiting".equals(phase), "대기 중에만 준비할 수 있어요");
         member(id).ready = ready;
+        rosterVersion++;
+    }
+
+    /** 방장이 대기 중에 맵 바꾸기 → 다른 사람 준비는 풀림 (바뀐 맵을 보고 다시 준비). */
+    synchronized void setMap(UUID id, String mapId, Ref ref) {
+        require("waiting".equals(phase), "대기 중에만 맵을 바꿀 수 있어요");
+        require(id.equals(host), "방장만 맵을 바꿀 수 있어요");
+        if (mapId.equals(this.mapId)) return;
+        this.mapId = mapId;
+        this.ref = ref;
+        for (Racer r : players.values()) if (!r.id.equals(host)) r.ready = false;
         rosterVersion++;
     }
 

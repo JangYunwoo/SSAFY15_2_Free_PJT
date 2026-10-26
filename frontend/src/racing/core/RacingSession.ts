@@ -27,6 +27,10 @@ import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
 import type { NpcLookLite } from '../world/npcFigure';
 import { seatDriver } from './seat';
+import RANK_RULES from '../../../../shared/racing-rank.json';
+
+/** 화면 속 AI 실력 기준 (클래스마다). */
+const CLIENT_PACE = (RANK_RULES as { ai: { clientPace: Record<string, number> } }).ai.clientPace;
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import { CAR_SPECS } from '../vehicle/catalog/specs';
@@ -39,7 +43,7 @@ import { ProceduralTrack, type Surface } from '../world/Track';
 import type { TrackLayout } from '../world/TrackLayout';
 import { findTrack } from '../world/tracks';
 import { GameLoop } from './GameLoop';
-import { cornerHoldShare, findTier, tierForBody, type Tier, type TierAssist, type TierId } from '../tiers';
+import { cornerHoldShare, findAssistProfile, findTier, tierForBody, type AssistProfile, type AssistProfileId, type Tier, type TierAssist, type TierId } from '../tiers';
 import { DriftBoost } from '../vehicle/DriftBoost';
 import { ArcadeMode } from './ArcadeMode';
 import type { NetRace } from '../net/NetRace';
@@ -60,6 +64,8 @@ export interface RacingSessionOptions {
   tier?: TierId;
   /** 티어 보조 대신 (다이아처럼 고를 수 있는 티어). */
   assist?: TierAssist;
+  /** 주행 보조 프로필 (트랙 복귀 · 손 조작 보조, shared/racing-tiers.json assistProfiles). 없으면 티어 기본. */
+  assistProfile?: AssistProfileId;
   /** 내 차 스탯 200 분배 (2b, 없으면 기본 40 씩). 상대 AI 는 기본. */
   stats?: Stats | null;
   /** 내 차 색 · 무늬 (그린 차에서). */
@@ -164,6 +170,10 @@ export class RacingSession {
   readonly loop: GameLoop;
   readonly tier: Tier;
   readonly assist: TierAssist;
+  /** 이 판 보조 프로필 (테스트 · 스모크도 읽음). */
+  readonly profile: AssistProfile;
+  /** 잔디 · 모래에서 느리게 있은 시간 (카트 트랙 복귀 보조). */
+  private slowOffTime = 0;
   /** 실버 드리프트 부스트 (다른 티어는 null). */
   readonly drift: DriftBoost | null;
   /** 아케이드 아이템전 (아니면 null). */
@@ -255,6 +265,8 @@ export class RacingSession {
     this.vehicles.push(this.player);
     const tierDef = (this.tier = opts.tier ? findTier(opts.tier) : tierForBody(car.spec.body));
     const assist = (this.assist = opts.assist ?? tierDef.assist);
+    // 트랙 복귀 · 손 조작 보조: F1_RAW 는 자동 복귀 · 자동 감속 없음 (넘어짐 · 맵 밖 추락 복귀만)
+    this.profile = findAssistProfile(opts.assistProfile) ?? findAssistProfile(tierDef.assistProfile)!;
     const ph = this.player.physics;
     ph.steerPriority = assist.corner;
     ph.tractionControl = assist.traction;
@@ -287,7 +299,8 @@ export class RacingSession {
         const r = Math.sin(slot * 12.9898) * 43758.5453;
         const rand = r - Math.floor(r);
         const ai = g && g.driver === 'remote' ? null : new AIDriver(v, this.lineFor(def, linePath), track, {
-          pace: 0.97 - (slot / total) * 0.07 + (rand - 0.5) * 0.04,
+          // AI 실력은 클래스마다 (카트 쉽게 → F1 잘하게, shared/racing-rank.json ai.clientPace), 뒤 칸일수록 조금 느리게
+          pace: (CLIENT_PACE[tierDef.id] ?? 0.97) - (slot / total) * 0.05 + (rand - 0.5) * 0.03,
           lane: (rand - 0.5) * 2.4,
           aggression: rand,
           seed: slot + 1,
@@ -609,7 +622,15 @@ export class RacingSession {
 
     if (this.player.position.y < this.track.bounds.min.y - 10) this.resetPlayer(true);
     this.outTime = this.track.isOutOfBounds(this.player.position) ? this.outTime + dt : 0;
-    if (this.outTime > OUT_OF_BOUNDS_DELAY) this.resetPlayer();
+    // 코스 밖 자동 복귀: 프로필 시간 (F1_RAW = 0 → 하지 않음, R 로 직접)
+    if (this.profile.outOfBounds > 0 && this.outTime > Math.max(OUT_OF_BOUNDS_DELAY, this.profile.outOfBounds)) this.resetPlayer();
+    // 카트 트랙 복귀 보조: 잔디 · 모래에서 느리게 오래 있으면 트랙으로
+    if (this.profile.offTrackSlow > 0 && !frozen) {
+      const s = this.track.surfaceAt(this.player.position);
+      const stuck = s !== 'asphalt' && s !== 'kerb' && Math.abs(this.player.physics.forwardSpeed) < 4;
+      this.slowOffTime = stuck ? this.slowOffTime + dt : 0;
+      if (this.slowOffTime > this.profile.offTrackSlow) { this.slowOffTime = 0; this.resetPlayer(); }
+    }
     if (this.player.isFlipped() && this.player.physics.speed < 3) {
       this.flippedTime += dt;
       if (this.flippedTime > FLIP_RESET_DELAY) this.resetPlayer();
@@ -625,7 +646,7 @@ export class RacingSession {
    * 액셀을 떼고 브레이크. 직선(한계 = 최고속도)은 그대로.
    */
   private assistInput(input: VehicleInput): VehicleInput {
-    const hold = this.input.activeSource === 'hand' ? Math.max(this.cornerHold, HAND_CORNER_HOLD) : this.cornerHold;
+    const hold = this.input.activeSource === 'hand' && this.profile.handHold ? Math.max(this.cornerHold, HAND_CORNER_HOLD) : this.cornerHold;
     if (hold <= 0) return input;
     const line = this.racingLine;
     const speed = this.player.physics.forwardSpeed;

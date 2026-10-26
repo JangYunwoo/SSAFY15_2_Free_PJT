@@ -116,12 +116,17 @@ public final class RacingLeagueData {
 
         JsonNode maps = read("racing-tracks/maps.json").path("tiers");
         JsonNode refs = read("racing-tracks/refs.json").path("tiers");
+        // 노출 검증(scripts/racing-validate-tracks.mjs) 통과 맵만 기록 · 랭크 맵 (없는 맵 id 는 서버가 막음)
+        JsonNode validated = read("racing-tracks/validated.json").path("tiers");
         Map<String, Map<String, Ref>> real = new HashMap<>();
         Map<String, List<Long>> order = new HashMap<>();
         Map<String, Map<Long, Ref>> pool = new HashMap<>();
         for (String tier : TIERS) {
             Map<String, Ref> byId = new LinkedHashMap<>();
+            java.util.Set<String> ok = new java.util.HashSet<>();
+            for (JsonNode v : validated.path(tier)) ok.add(v.asString());
             for (JsonNode id : maps.path(tier)) {
+                if (!ok.contains(id.asString())) continue;
                 JsonNode r = refs.path(tier).path(id.asString());
                 if (r.isMissingNode()) throw new IllegalStateException("refs.json: no " + tier + "/" + id.asString());
                 byId.put(id.asString(), ref(id.asString(), r));
@@ -166,6 +171,11 @@ public final class RacingLeagueData {
 
     public static TierRule tier(String id) {
         return id == null ? null : TIER_RULES.get(id);
+    }
+
+    /** 검증된 실제 맵인지 (랭크전 · 랭크방 맵 고르기). */
+    public static boolean isRealMap(String tier, String mapId) {
+        return tier != null && mapId != null && REAL.getOrDefault(tier, Map.of()).containsKey(mapId);
     }
 
     /** 그 티어(클래스) 차 id 앞부분 ("kart-" …), 없는 티어면 null. */
