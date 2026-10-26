@@ -47,6 +47,7 @@ const initial = {
   residents: [],            // 같은 섬 주민 목록 [{ id, name, where, me }]
   chat: [],                 // 채팅 [{ key, id, name, text, mine, old }]
   chatOpen: false,          // 채팅 입력 중
+  homeInvite: null,         // 🔑 집 초대 창 { mode: 'make' | 'visit' } (HomeInvitePanel)
   report: null,             // 🚨 신고 창 { id(섬 공개 번호), name, guest? }
   // 🎙️ 근접 보이스 (voice.js 가 채움 · 직렬화 가능한 값만)
   voice: { status: 'off', mic: null, talking: false, devices: [], device: '', speaking: [], muted: [], blocked: false, error: null },

@@ -147,6 +147,23 @@ class PropertyCatalogPostgresTest {
             db.sql("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=?").param(asset).update();
         }
     }
+    // 안에 있는 동안 집이 팔리면(압류도 같은 terminate) 기록이 지워져도 나가기가 404 로 붙잡지 않고 들어가기 전 섬 위치를 준다
+    @Test void someoneInsideASoldHomeCanStillLeaveToWhereTheyCameFrom() {
+        UUID a=account(),stranger=account(),parcelId=UUID.randomUUID();
+        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,furniture_allowance,sort_order) VALUES(?,?,'나가기 테스트 집','종로구','STUDIO','SMALL_GARAGE',100,'{}'::jsonb,3000)")
+            .params(parcelId,"EXIT-"+parcelId.toString().substring(0,8)).update();
+        var bought=properties.purchase(a,parcelId,"exit-buy").body();
+        UUID home=UUID.fromString(bought.get("propertyId").asText()),space=UUID.fromString(bought.get("spaceId").asText());
+        properties.enter(a,space,java.util.Map.of("x",3.0,"z",4.0,"ry",0.0));
+        economy.sell(a,home,"exit-sell");
+        var left=properties.exit(a,space);
+        assertThat(left).containsEntry("spaceId",space);
+        assertThat(left.get("returnPosition").toString()).contains("3").contains("4");
+        assertThat(properties.presence(a)).isNull();
+        assertThat(properties.exit(a,space)).as("다시 보내도 같음").containsEntry("spaceId",space);
+        // 들어간 적 없는 사람에게는 팔린 집이어도 자기 마지막 위치만 줄 뿐 (공간 내용은 주지 않음)
+        assertThat(properties.exit(stranger,space)).containsEntry("spaceId",space).doesNotContainKey("items");
+    }
     @Test void officetelUnitsHaveSeparateOwnersInteriorsRatesAndSale() {
         UUID a=account(),b=account();
         var first=properties.purchase(a,parcel("GANGNAM-OFFICE-601"),"office-buy");
