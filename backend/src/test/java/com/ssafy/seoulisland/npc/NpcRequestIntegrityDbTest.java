@@ -184,12 +184,12 @@ class NpcRequestIntegrityDbTest {
     com.ssafy.seoulisland.mvp.CustomizationCatalog catalog;
 
     @Test
-    @DisplayName("LLM 이 꺼져 있어도 부탁 받기 · 끝내기 · 상태 확인이 된다 (대화는 503 이어도)")
+    @DisplayName("LLM 이 꺼져 있어도 대화(노트) · 부탁 받기 · 상태 확인이 된다")
     void LLM_꺼짐() {
         ApiClient api = new ApiClient(port);
         AdminFixtures.Who me = new AdminFixtures(api, jdbc).member();
-        assertThat(api.send("POST", "/api/v1/npcs/claw/chat", Map.of("message", "안녕", "history", List.of()), me.cookie()).code())
-                .isEqualTo("NPC_UNAVAILABLE");
+        assertThat(api.send("POST", "/api/v1/npcs/claw/chat", Map.of("message", "안녕", "history", List.of()), me.cookie()).body())
+                .containsEntry("mode", "rest");
         Res asked = api.send("POST", "/api/v1/npcs/claw/request", null, me.cookie());
         assertThat(asked.status()).isEqualTo(200);
         assertThat(asked.body().get("state")).isIn("asked", "none");

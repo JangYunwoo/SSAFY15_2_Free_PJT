@@ -33,7 +33,7 @@ public record NpcProperties(Boolean enabled, String ollamaUrl, String model, Dur
         enabled = enabled != null && enabled;
         ollamaUrl = ollamaUrl == null || ollamaUrl.isBlank() ? "http://127.0.0.1:11434" : ollamaUrl.strip().replaceAll("/+$", "");
         model = model == null || model.isBlank() ? DEFAULT_MODEL : model.strip();
-        timeout = timeout == null ? Duration.ofSeconds(30) : timeout;
+        timeout = timeout == null ? Duration.ofSeconds(15) : timeout;
         chatLimit = chatLimit == null ? 20 : chatLimit;
         chatWindow = chatWindow == null ? Duration.ofMinutes(1) : chatWindow;
         keepAlive = keepAlive == null || keepAlive.isBlank() ? "24h" : keepAlive.strip();

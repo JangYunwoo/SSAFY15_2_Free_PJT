@@ -211,6 +211,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcReportStore reports;
     /** 운영 숫자 최근 24시간 (설계 14-2 11단계, 서버 메모리) */
     private final NpcStats stats;
+    /** LLM 회로 차단기 (5단계): 잇단 실패면 잠깐 LLM 을 건너뛰고 바로 노트 */
+    private final NpcBreaker breaker;
     private final NpcSeats seats;
     private final NpcScene scene = new NpcScene();
     /** 주민 상태 · 기분 (설계 4장). 기분은 서버 메모리라 다시 켜면 바탕 기분에서 시작 */
@@ -256,6 +258,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         this.requests = requests;
         this.reports = reports;
         this.stats = new NpcStats(clock);
+        this.breaker = new NpcBreaker(clock);
         this.props = props;
         this.llm = llm;
         this.json = json;
@@ -533,7 +536,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 raw = llm.complete(messages);
             } catch (NpcLlmException e) {
                 log.warn("NPC LLM 호출 실패 npc={} model={}: {}", npcCode, props.model(), e.getMessage());
-                throw unavailable();
+                return llmFallback(me, npcCode, player, message, intent, now, request, "llm_error").withBond(bond).withRequest(told);
             }
             try {
                 // 다듬기(문장 수 자르기)를 먼저 한다: 금칙어 되묻기 예외("프롬프트? 그게 뭐야")는 '?' 를 보는데,
@@ -584,6 +587,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     said = untic(npcCode, dropUnlike(npcCode, said), history);
                 }
                 {
+                    breaker.success();
                     ChatReply reply = say(me, npcCode, player, said, intent).withBond(bond).withRequest(told);
                     if (noteId != null) {
                         reply = reply.withNote(noteId); // 노트로 대신한 대답 (신고하면 어느 노트인지 보인다)
@@ -606,7 +610,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     // 지침 무시 · 프롬프트 공개 같은 세계관 말에 모델이 형식을 깨면(기준선 B1) 503 대신 주민의 세계관 노트로 (3단계)
                     NpcNotes.Pick meta = NpcIntent.META.equals(intent.intent()) ? NpcNotes.meta(npcCode, message, recentOf(me, npcCode), now.tags()) : null;
                     if (meta == null) {
-                        throw e;
+                        // 형식 · 글자를 두 번 다 못 맞춤 → 503 대신 쉬는 모드 노트 (5단계: 화면 고정 대사 두 줄 대신 그 주민 · 그 상황 노트)
+                        return llmFallback(me, npcCode, player, message, intent, now, request, "format").withBond(bond).withRequest(told);
                     }
                     log.warn("npc.meta npc={} reason={} → 세계관 노트", npcCode, e.code());
                     used(me, npcCode, meta.variant());
@@ -624,13 +629,33 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     private boolean talkMode(PlayerPrincipal me) {
         int capacity = llm.capacity();
-        return capacity > 0 && seats.admit(me.playerId(), capacity).isEmpty();
+        return capacity > 0 && breaker.allow() && seats.admit(me.playerId(), capacity).isEmpty();
+    }
+
+    /**
+     * LLM 이 대답을 못 했을 때 (5단계): 503 → 화면 고정 대사 두 줄 대신, 쉬는 모드처럼 그 주민 · 그 상황 노트로 대답한다.
+     * 연결 실패면 회로 차단기에 센다 (잇달아 실패하면 한동안 바로 노트). 대답은 mode=rest 라 화면은 같이 하기 버튼을 숨긴다 (D9)
+     */
+    private ChatReply llmFallback(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent,
+            NpcState.Snapshot now, String request, String reason) {
+        if ("llm_error".equals(reason)) {
+            breaker.failure(reason);
+        } else {
+            breaker.success(); // 형식만 틀림 — 모델은 살아 있다 (차단기는 연결 장애만 센다)
+        }
+        stats.llmFail(npcCode, reason);
+        return rest(me, npcCode, player, message, intent, now, request);
+    }
+
+    /** 차단기 상태 (관리자 운영 화면) */
+    public Map<String, Object> breakerStatus() {
+        return breaker.snapshot();
     }
 
     /** 대화창을 열 때 화면이 미리 묻는 모드 (자리를 잡지는 않는다): talk · rest */
     public String mode(PlayerPrincipal me) {
         int capacity = llm.capacity();
-        return capacity > 0 && seats.wouldSeat(me.playerId(), capacity) ? TALK : REST;
+        return capacity > 0 && breaker.wouldAllow() && seats.wouldSeat(me.playerId(), capacity) ? TALK : REST;
     }
 
     /**
@@ -974,6 +999,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         m.put("voiceCapacity", voice == Integer.MAX_VALUE ? null : voice);
         m.put("used", seats.used());
         m.put("waiting", seats.waiting());
+        m.put("breaker", breaker.state());
         return m;
     }
 
