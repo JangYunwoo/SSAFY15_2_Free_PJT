@@ -22,7 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 관리자 유저 조회 · 코인 조정 · 감사 로그 (ADMIN · ACTIVE 만, 쓰기는 CSRF).
  *
  * <pre>
- * GET  /api/v1/admin/players?q=                     닉네임 일부 · 로그인 id(GitLab id) · 플레이어 id · 섬 공개 번호로 찾기
+ * GET  /api/v1/admin/players?q=&filter=&sort=&offset=  목록 (50명씩, filter online|new|beta|admin|suspended,
+ *                                                     sort recent|oldest|coin|seen). q 는 닉네임 일부 · 로그인 id(GitLab id) · 플레이어 id · 섬 공개 번호
  * GET  /api/v1/admin/players/{id}                   유저 한 화면 (지금 · 기본 · 지갑 · 활동 · 신고 · 자산, 로그인 id 는 가림)
  * POST /api/v1/admin/players/{id}/identity          가린 로그인 id 보기 (감사 로그에 남음)
  * POST /api/v1/admin/players/{id}/coin-adjustments  코인 지급 · 회수 (Idempotency-Key 필수)
@@ -49,9 +50,11 @@ public class AdminPlayerController {
     }
 
     @GetMapping("/api/v1/admin/players")
-    public Map<String, Object> search(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String q) {
+    public Map<String, Object> search(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String q,
+                                      @RequestParam(required = false) String filter, @RequestParam(required = false) String sort,
+                                      @RequestParam(defaultValue = "0") int offset) {
         admins.require(me.accountId());
-        return Map.of("players", players.search(q));
+        return players.search(q, filter, sort, offset);
     }
 
     @GetMapping("/api/v1/admin/players/{id}")
