@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.npc;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -18,6 +19,14 @@ interface NpcStage {
 
     /** 이 회원의 섬 주민 id (브라우저가 다른 주민을 구분하는 id). 섬에 없으면 null */
     String residentIdOf(UUID playerId);
+
+    /**
+     * 플레이어가 주민에게 한 말을 말한 사람 머리 위 말풍선으로 (실시간 동기화 S5). 일반 채팅과 같은 검열 · 신고 기록을 거친다.
+     * audience 가 null 이면 섬 모두, 아니면 그 회원들에게만. 막혔거나 섬에 없으면 보내지 않고 false
+     */
+    default boolean ask(UUID playerId, String npcCode, String text, Collection<UUID> audience) {
+        return false;
+    }
 
     /** 지금 섬에 들어와 있는 주민 수 (NPC 가 "광장이 북적이네" 처럼 느끼게) */
     int population();

@@ -464,6 +464,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         NpcState.Snapshot now = state.now(npcCode);
         state.talked(npcCode, me.playerId());
         hold(me, npcCode, now); // 말이 이어지면 멈춤을 늘린다 (설계 5-5)
+        ask(me, npcCode, message); // 내가 한 말도 근처에 말풍선으로 (대답보다 먼저, realtime-sync S5)
         state.event(npcCode, me.playerId(), intent.intent()); // 칭찬 · 고마워 · 놀림만 기분을 민다
         // 친밀도 (설계 9장): 대화 +2 (섬 하루 1번) · 칭찬 +1 · 무례 −3 — 두 모드 똑같이 (GPU 상태가 관계를 바꾸지 않게)
         List<String> kinds = new ArrayList<>(List.of(NpcBondStore.TALK));
@@ -1111,7 +1112,16 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     /**
-     * 대사를 섬에 말풍선으로 알린다 (근처 주민에게 보임, 플레이어가 한 말은 보내지 않음). 움직임은 알리지 않는다 —
+     * 플레이어가 한 말을 섬에 말풍선으로 알린다 (실시간 동기화 S5): 일반 채팅과 같은 검열 · 신고 기록은 섬({@link NpcStage#ask})이 한다.
+     * 동행 중이면 대답처럼 일행에게만. 막힌 말은 보내지 않을 뿐 대화는 그대로 이어진다 (대화창은 말한 사람 것)
+     */
+    private void ask(PlayerPrincipal me, String npcCode, String message) {
+        NpcCompanions.Session together = companions.joined(npcCode, me.playerId(), clock.instant());
+        stage.ask(me.playerId(), npcCode, message, together != null ? together.audience() : null);
+    }
+
+    /**
+     * 대사를 섬에 말풍선으로 알린다 (근처 주민에게 보임, 플레이어가 한 말은 {@link #ask} 가 먼저 보냄). 움직임은 알리지 않는다 —
      * 말로는 주민이 움직이지 않는다 (D5). 의도의 제안 버튼은 말한 사람 대화창에만 간다.
      */
     ChatReply say(PlayerPrincipal me, String npcCode, String player, Said said, NpcIntent.Result intent) {

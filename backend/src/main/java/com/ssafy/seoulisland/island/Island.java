@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -358,6 +359,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "move" -> move(r, m);
             case "chat" -> chat(r, m);
             case "emote" -> emote(r, m);
+            case "clk" -> clk(r, m);
             case "look" -> look(r, m);
             case "vehicle" -> vehicle(r, m.path("id"), true);
             case "ride.ask" -> rides.ask(r, m);
@@ -1040,15 +1042,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         r.lastChat = now;
         // 손님은 신고할 수 없으니 채팅도 못 한다 (docs/designs/admin-console.md §4) · 채팅 금지 제재
-        String refusal = r.member == null ? "로그인하면 채팅할 수 있어요" : null;
-        if (refusal == null) {
-            for (IslandChatGate gate : chatGates.orderedStream().toList()) {
-                refusal = gate.chatRefusal(r.member.playerId());
-                if (refusal != null) {
-                    break;
-                }
-            }
-        }
+        String refusal = chatRefusal(r);
         if (refusal != null) {
             send(r, Map.of("t", "muted", "message", refusal));
             return;
@@ -1084,6 +1078,72 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             recentChat.removeFirst();
         }
         broadcast(msg, null);
+    }
+
+    /** 이 주민이 말하면 안 되는 이유 (손님 · 채팅 금지 제재), 말해도 되면 null — 일반 채팅과 NPC 에게 한 말이 같이 쓴다 */
+    private String chatRefusal(Resident r) {
+        if (r.member == null) {
+            return "로그인하면 채팅할 수 있어요";
+        }
+        for (IslandChatGate gate : chatGates.orderedStream().toList()) {
+            String refusal = gate.chatRefusal(r.member.playerId());
+            if (refusal != null) {
+                return refusal;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 플레이어가 LLM 주민에게 한 말 (실시간 동기화 S5, docs/designs/realtime-sync.md B2): 일반 채팅과 같은 검열
+     * ({@link IslandChatGate}) · 신고 기록({@link IslandChatLog})을 거쳐 { t:npc, code, from, ask } 로 말한 주민 머리 위 말풍선.
+     * audience 가 있으면(동행 중) 그 회원들에게만, 없으면 섬 모두에게. 막혔거나 섬에 없으면 보내지 않고 false
+     */
+    public synchronized boolean npcAsk(UUID playerId, String npcCode, String text, Collection<UUID> audience) {
+        Resident r = null;
+        for (Resident o : residents.values()) {
+            if (o.joined && o.member != null && o.member.playerId().equals(playerId)) {
+                r = o;
+                break;
+            }
+        }
+        String line = clean(text, CHAT_MAX);
+        if (r == null || line.isEmpty() || chatRefusal(r) != null) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (!r.place.startsWith("space:")) {
+            chatLog.record(new IslandChatLog.Line(playerId, r.id, r.name, r.place, line, now));
+        }
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "npc");
+        msg.put("code", npcCode);
+        msg.put("from", r.id);
+        msg.put("ask", line);
+        if (audience == null) {
+            broadcast(msg, null);
+            return true;
+        }
+        TextMessage message = new TextMessage(mapper.writeValueAsString(msg));
+        for (Resident to : List.copyOf(residents.values())) {
+            if (to.joined && to.member != null && audience.contains(to.member.playerId())) {
+                send(to, message);
+            }
+        }
+        return true;
+    }
+
+    /** 시계 맞추기 (실시간 동기화 S4): { t:clk, c } → { t:clk, c, now } (c 는 화면이 보낸 시각 그대로, now 는 서버 ms) */
+    private void clk(Resident r, JsonNode m) {
+        JsonNode c = m.path("c");
+        if (!c.isNumber()) {
+            return;
+        }
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "clk");
+        msg.put("c", c.asLong());
+        msg.put("now", System.currentTimeMillis());
+        send(r, msg);
     }
 
     /** 감정 표현: { t:emote, e: wave|heart|laugh|wow } */

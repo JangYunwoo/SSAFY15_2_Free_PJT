@@ -143,12 +143,25 @@ export class Others {
   }
   // LLM NPC 대사를 그 NPC 머리 위 말풍선으로 (다른 주민이 말을 걸었을 때 근처에서 보임). pos() → 지금 NPC 자리
   npcSay(code, text, pos) {
-    let n = this.npcTags.get(code);
-    if (!n) { n = { tag: this.makeTag('', true), pos }; this.npcTags.set(code, n); }
-    n.pos = pos;
+    const n = this.npcTag(code, pos);
     n.tag.bubble.textContent = text;
     n.tag.bubble.classList.remove('emoji', 'pop'); void n.tag.bubble.offsetWidth; n.tag.bubble.classList.add('pop');
     n.tag.until = performance.now() + NPC_BUBBLE_SECS * 1000;
+  }
+  npcTag(code, pos) {
+    let n = this.npcTags.get(code);
+    if (!n) { n = { tag: this.makeTag('', true), pos }; this.npcTags.set(code, n); }
+    n.pos = pos;
+    return n;
+  }
+  // NPC 머리 위 상태 줄 (S5): 대화 멈춤(hold) 동안 "💬 철수와 이야기 중", text 가 없으면 지움. 매 프레임 불러도 바뀔 때만 DOM 을 건드림
+  npcTalk(code, text, pos) {
+    if (!text && !this.npcTags.has(code)) return;
+    const { tag } = this.npcTag(code, pos);
+    if (text) {
+      if (!tag.label.isConnected) tag.el.append(tag.label);
+      if (tag.label.textContent !== text) tag.label.textContent = text;
+    } else if (tag.label.isConnected) tag.label.remove();
   }
   bubble(id, text, secs, emoji) {
     const tag = id === this.me.id ? this.me.tag : this.list.get(id)?.tag;
