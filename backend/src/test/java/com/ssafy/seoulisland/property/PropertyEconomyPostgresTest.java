@@ -149,10 +149,15 @@ class PropertyEconomyPostgresTest {
 
     static final Map<String, String> TYPE = Map.of("SMALL_GARAGE", "STUDIO", "WORKSHOP", "DELUXE", "APARTMENT", "PENTHOUSE");
 
+    // 실제 매물은 V20261026012038 부터 보유 수익 0 (사고팔기만). 계산 엔진(PropertyIncome · 정산 · 압류 정산)은 남아 있어서
+    // 엔진을 검사하려고 테스트 필지에만 수익을 준다: 아파트 순 25벨/분 · 정비소 순 6벨/분 (예전 등급 값)
+    static final Map<String, long[]> RATES = Map.of("APARTMENT", new long[] {40, 15}, "WORKSHOP", new long[] {9, 3});
+
     UUID parcel(String propertyClass, long price) {
         UUID id = UUID.randomUUID();
+        long[] rate = RATES.get(propertyClass);
         db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,building_code,unit_label,income_per_minute,maintenance_per_minute,furniture_allowance,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,'{}'::jsonb,3000)")
-                .params(id, "E-" + id.toString().substring(0, 8), "경제 " + id.toString().substring(0, 4), "종로구", TYPE.get(propertyClass), propertyClass, price, propertyClass.equals("APARTMENT") ? id.toString() : null, propertyClass.equals("APARTMENT") ? "101호" : null, propertyClass.equals("APARTMENT") ? 40L : null, propertyClass.equals("APARTMENT") ? 15L : null).update();
+                .params(id, "E-" + id.toString().substring(0, 8), "경제 " + id.toString().substring(0, 4), "종로구", TYPE.get(propertyClass), propertyClass, price, propertyClass.equals("APARTMENT") ? id.toString() : null, propertyClass.equals("APARTMENT") ? "101호" : null, rate == null ? null : rate[0], rate == null ? null : rate[1]).update();
         return id;
     }
 

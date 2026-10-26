@@ -6,7 +6,8 @@ import { isBrowsableProperty, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORI
 import { FARM_RULES } from '../data/catalog.js';
 
 // 🏘️ 서울섬 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
-//  매물(집 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(수익 받기 · 들어가기 · 팔기) · 텃밭 분양(농장 빌딩)
+//  매물(집 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기) · 텃밭 분양(농장 빌딩)
+//  부동산은 사고팔기만 해요 — 가지고 있어도 수익은 쌓이지 않음 (V20261026012038). 서버가 순수익을 주면(옛 응답) 수익 받기를 보여 줌
 //  가격 · 소유 · 수익 · 판매 조건은 모두 서버가 정함. 매물 건물 앞 · 주거 세대 문 앞에서는 parcelId 로 그 매물 구매 확인을 바로 연다
 //  결과 안내(토스트) · 벨 잔액은 engine(homeResult) 이 맞춤
 
@@ -74,13 +75,13 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
       {state.error && <p className="shop-empty">{state.error} <button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await load(); return null; })}>다시 불러오기</button></p>}
 
       {tab === 'list' && <>
-        <p className="shop-desc">집 · 아파트 · 오피스텔을 사면 1분마다 순수익이 쌓여요 (최대 24분). 벨이 모자라면 분양가의 70%까지 빌려서 살 수 있어요 · 부동산은 {owned.maxProperties ?? 5}개까지.</p>
+        <p className="shop-desc">집 · 아파트 · 오피스텔을 사고팔 수 있어요 (가지고 있어도 수익은 생기지 않아요). 벨이 모자라면 분양가의 70%까지 빌려서 살 수 있어요 · 부동산은 {owned.maxProperties ?? 5}개까지.</p>
         <div className="shop-tabs">{[['ALL', '전체'], ...SALE_CATEGORIES].map(([k, t]) => <button key={k} type="button" className={`chip${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>{t}</button>)}</div>
         {confirm && (
           <div className="realty-row realty-confirm">
             <span className="item-icon">{ICONS[confirm.propertyClass] || '🏠'}</span>
             <span className="realty-info"><b>{confirm.name} 구매 확인</b>
-              <small>분양가 <i className="coin" />{num(confirm.price)} · 내 벨 {num(player.coins)} · 분당 순수익 {num(confirm.netIncomePerMinute)}벨{confirm.garageSlots ? ` · 차고 ${confirm.garageSlots}칸` : ''}</small>
+              <small>분양가 <i className="coin" />{num(confirm.price)} · 내 벨 {num(player.coins)}{confirm.garageSlots ? ` · 차고 ${confirm.garageSlots}칸` : ''}</small>
               {confirm.status !== 'AVAILABLE' && <small className="realty-blocker">{confirm.status === 'MINE' ? '이미 가진 부동산이에요' : '지금은 살 수 없어요'}</small>}
               {(confirm.requirements?.blockers || []).map((b) => <small key={b} className="realty-blocker">{BUY_BLOCKERS[b] || b}</small>)}
             </span>
@@ -110,7 +111,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
                 <span className="item-icon">{x.status === 'MINE' ? '🏡' : x.status === 'SOLD' ? '🔒' : ICONS[x.propertyClass] || '🏠'}</span>
                 <span className="realty-info"><b>{x.name}</b>
                   <small>{x.district} · {PROPERTY_CATEGORIES[x.propertyClass] || x.classDisplayName}{x.unitLabel ? ` · ${x.unitLabel}` : ''}{x.status === 'SOLD' ? ` · ${x.ownerName} 소유` : ''}</small>
-                  <small className="realty-stats">분당 순수익 {num(x.netIncomePerMinute)}벨 · {x.paybackMinutes ? `회수 ${num(x.paybackMinutes)}분` : '수익 없음'}{x.garageSlots ? ` · 차고 ${x.garageSlots}칸` : ''}</small>
+                  {x.garageSlots > 0 && <small className="realty-stats">차고 {x.garageSlots}칸</small>}
                   {x.status === 'AVAILABLE' && limit && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
                 </span>
                 {x.status === 'MINE' ? (mineRow?.spaceId
@@ -128,7 +129,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
       </>}
 
       {tab === 'mine' && <>
-        <p className="shop-desc">부동산 {owned.heldProperties ?? mine.length} / {owned.maxProperties ?? 5}개 · 수익은 1분마다 쌓이고 최대 24분까지 모여요.</p>
+        <p className="shop-desc">부동산 {owned.heldProperties ?? mine.length} / {owned.maxProperties ?? 5}개 · 팔면 매입 기준가에서 수수료를 뺀 만큼 받아요.</p>
         {sold && <p className="realty-sold-banner">✅ {sold.name}을(를) {num(sold.payout)}벨에 팔았어요{sold.settledIncome > 0 ? ` · 남은 수익 ${num(sold.settledIncome)}벨 정산` : ''}</p>}
         {!mine.length && <p className="shop-empty">가진 부동산이 없어요. 매물 탭에서 사 보세요.</p>}
         <div className="realty-list">
@@ -138,7 +139,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
               <div key={m.propertyId} className="realty-row mine realty-owned">
                 <span className="item-icon">{ICONS[m.propertyClass] || '🏡'}</span>
                 <span className="realty-info"><b>{m.name}{m.status === 'SUSPENDED' ? ' · 운영 중지' : ''}</b>
-                  <small>{PROPERTY_CATEGORIES[m.propertyClass] || m.classDisplayName} · 분당 순수익 {num(m.netIncomePerMinute)}벨 · 매입 {num(m.purchasePrice)}벨</small>
+                  <small>{PROPERTY_CATEGORIES[m.propertyClass] || m.classDisplayName} · 매입 {num(m.purchasePrice)}벨</small>
                   <small className="realty-stats">{m.netIncomePerMinute > 0 && <>받을 수익 <i className="coin" />{num(m.claimableIncome)} · </>}판매가 {num(q.payout)} (수수료 {num(q.fee)})</small>
                   {confirming && <small>판매 확인: {num(q.gross)} − 수수료 {num(q.fee)} = <b>{num(q.payout)}벨</b>{m.claimableIncome > 0 ? ` + 남은 수익 ${num(m.claimableIncome)}벨` : ''}{farm ? ' · 심은 작물과 넓힌 칸은 함께 끝나요 (수확 후 팔아 주세요)' : ''}</small>}
                   {blockers.map((b) => <small key={b.code} className="realty-blocker">{blockerText(b)}</small>)}
