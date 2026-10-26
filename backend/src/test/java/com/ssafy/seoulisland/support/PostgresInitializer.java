@@ -35,7 +35,10 @@ public class PostgresInitializer implements ApplicationContextInitializer<Config
         PostgreSQLContainer container = new PostgreSQLContainer(IMAGE)
                 .withDatabaseName("seoulisland")
                 .withUsername("seoulisland")
-                .withPassword("seoulisland-test");
+                .withPassword("seoulisland-test")
+                // 캐시된 테스트 컨텍스트 수십 개가 한 DB 를 같이 쓴다. 기본 100 이면 연결이 모자라
+                // 나중 컨텍스트가 "too many clients already" 로 뜨지 못했다 (VoiceApiTest 등, 로컬 · CI)
+                .withCommand("postgres", "-c", "max_connections=500");
         container.withStartupTimeout(STARTUP_TIMEOUT);
         container.start();
         return container;

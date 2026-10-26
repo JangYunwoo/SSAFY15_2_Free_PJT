@@ -19,12 +19,22 @@ const R = await import(pathToFileURL(out).href);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
 for (const [tier, prefix] of [['gold', 'gt4-'], ['platinum', 'gt3-']]) {
-  test(`${tier}: 차 모양 3가지 이상 · 성능은 티어 안에서 같음 · id 는 서버 CAR_PREFIX(${prefix})`, () => {
+  // 레이싱 경험 4단계: 같은 모델(모양)의 색 차는 성능이 같고, 모델끼리는 성향만 다름 (장점 ↔ 단점, MODELS=1 racing:balance 로 1% 안)
+  test(`${tier}: 차 모양 3가지 이상 · 같은 모델 색 차는 같은 성능 · 모델끼리 성향만 다름 · id 는 서버 CAR_PREFIX(${prefix})`, () => {
     const cars = R.tierCars(tier);
     assert.ok(cars.length >= 6, `${cars.length} cars`);
     assert.ok(new Set(cars.map((c) => c.look)).size >= 3, 'three looks');
     assert.ok(cars.every((c) => c.id.startsWith(prefix)));
-    assert.ok(cars.every((c) => c.physics === cars[0].physics && c.gearTop === cars[0].gearTop), 'same physics');
+    const byLook = Map.groupBy(cars, (c) => c.look);
+    for (const same of byLook.values()) assert.ok(same.every((c) => c.physics === same[0].physics), '같은 모델 색 차 = 같은 성능');
+    const models = [...byLook.values()].map((v) => v[0]);
+    assert.equal(new Set(models.map((m) => m.physics)).size, models.length, '모델마다 성향');
+    // 차이는 작다: 무게 ±3% · 최고속도 ±3%
+    const phys = models.map((m) => JSON.parse(m.physics));
+    for (const p of phys) {
+      assert.ok(Math.abs(p.mass / phys[0].mass - 1) <= 0.03, 'mass');
+      assert.ok(Math.abs(p.maxSpeed / phys[0].maxSpeed - 1) <= 0.03, 'top');
+    }
     // 실제 차 이름 · 브랜드를 쓰지 않음
     for (const c of cars) assert.doesNotMatch(c.name, /porsche|bmw|ferrari|lamborghini|mercedes|amg|toyota|supra|mclaren|aston|corvette|mustang|포르쉐|페라리|람보르기니|메르세데스|토요타|맥라렌|콜벳|머스탱/i);
   });

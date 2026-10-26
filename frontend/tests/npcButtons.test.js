@@ -46,7 +46,7 @@ test('a promise is shown under the row and the status goes stale when the time c
 });
 
 // ---- 11단계: 부탁 단추 · 부탁 한 줄 · 토스트 · AI 고지 ----
-import { npcRequestChip, requestHint, requestToast, firstAiNotice, resetAiNoticeForTest, AI_NOTICE, AI_NOTICE_KEY } from '../src/game/npcButtons.js';
+import { npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, firstAiNotice, resetAiNoticeForTest, AI_NOTICE, AI_NOTICE_KEY } from '../src/game/npcButtons.js';
 
 test('request chip: [부탁 있어?] by default, hand-over for deliveries, done when ready', () => {
   assert.deepEqual(npcRequestChip(null), { action: 'request', label: '🙋 부탁 있어?' });
@@ -83,4 +83,8 @@ test('AI notice (draft) shows once: remembered in storage, once per tab when sto
   assert.equal(firstAiNotice(blocked), true);
   assert.equal(firstAiNotice(blocked), false);
   assert.match(AI_NOTICE, /생성형 AI/);
+});
+
+test('accept chip: closes the dialog after a new request', () => {
+  assert.deepEqual(ACCEPT_CHIP, { action: 'accept', label: '👍 수락하기' });
 });

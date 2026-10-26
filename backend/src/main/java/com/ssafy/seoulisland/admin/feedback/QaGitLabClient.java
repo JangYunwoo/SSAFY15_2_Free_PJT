@@ -62,6 +62,16 @@ public class QaGitLabClient {
         send("PUT", "/issues/" + iid, Map.of("state_event", closed ? "close" : "reopen"));
     }
 
+    /** 이슈에 댓글 하나 */
+    public void addNote(int iid, String body) {
+        send("POST", "/issues/" + iid + "/notes", Map.of("body", body));
+    }
+
+    /** 이슈에 라벨을 붙이고 뗀다 (있는 라벨은 그대로) */
+    public void changeLabels(int iid, List<String> add, List<String> remove) {
+        send("PUT", "/issues/" + iid, Map.of("add_labels", String.join(",", add), "remove_labels", String.join(",", remove)));
+    }
+
     /** since 뒤에 바뀐 · 닫힌 qa 이슈 번호 */
     public List<Integer> closedSince(Instant since) {
         JsonNode r = send("GET", "/issues?labels=" + LABEL + "&state=closed&per_page=100&updated_after=" + enc(since.toString()), null);

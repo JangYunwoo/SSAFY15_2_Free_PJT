@@ -2,9 +2,9 @@
 //  친구 차 같이 타기 (docs/designs/car-ride-along.md 1단계: 동승)
 //  - 운전 중인 친구 차 옆(4m)에서 E → "타도 돼?" 요청 → 운전자가 Y(수락) · N(거절)
 //  - 타면 내 주민은 숨고 친구 차를 따라감 (위치는 서버가 친구 차 자리로 정함). E 로 내림
-//  - 운전자는 "내려 주기" 가능. 운전자가 차에서 내리거나 섬을 떠나면 같이 내림 (서버가 알림)
+//  - 인원 제한 없음. 운전자는 "모두 내려 주기" 가능. 운전자가 차에서 내리거나 차를 넣거나 섬을 떠나면 전부 내림 (서버가 알림)
 //  보내는 것: ride.ask { to } · ride.cancel · ride.answer { req, ok } · ride.leave
-//  받는 것:   ride { driver, rider } · ride.req { req, from, name, ttl } · ride.req.gone { req } · ride.denied { reason }
+//  받는 것:   ride { driver, riders[] } · ride.req { req, from, name, ttl } · ride.req.gone { req } · ride.denied { reason }
 // ============================================================
 import { ui, toast } from './ui.js';
 import { ACTOR } from './seoulMap.js';
@@ -16,25 +16,24 @@ const DENIED = {
   guest: '로그인한 주민끼리만 같이 탈 수 있어요',
   'not-friend': '친구끼리만 같이 탈 수 있어요',
   far: '차에 조금 더 가까이 가서 요청해 주세요',
-  full: '조수석에 이미 다른 주민이 타고 있어요',
   busy: '지금은 탈 수 없어요. 잠시 뒤에 다시 해 주세요',
   declined: '{name}님이 이번에는 거절했어요',
   expired: '{name}님이 대답하지 않았어요',
   race: '레이스 중에는 같이 탈 수 없어요',
   'no-car': '{name}님이 지금 운전 중이 아니에요',
-  drawn: '그린 탈것에는 아직 같이 탈 수 없어요',
+  drawn: '그린 탈것에는 아직 같이 탈 수 없어요', // 예전 서버 호환 (지금 서버는 그린 탈것도 같이 태운다)
   cooldown: '거절이 이어져서 잠시 뒤에 다시 요청할 수 있어요',
   gone: '{name}님이 자리를 떠났어요',
 };
 export const deniedText = (reason, name = '친구') => (DENIED[reason] ?? DENIED.busy).replace('{name}', name);
 
-// 걷는 나(me) 옆 ASK_NEAR 안에서, 친구(friends: 닉네임 Set)가 운전 중이고 조수석이 빈 차 중 가장 가까운 것. 없으면 null
-// residents: [{ id, name, member, place, car: { x, z, h, d } | null, hasRider }]
+// 걷는 나(me) 옆 ASK_NEAR 안에서, 친구(friends: 닉네임 Set)가 운전 중인 차 중 가장 가까운 것 (인원 제한 없음). 없으면 null
+// residents: [{ id, name, member, place, car: { x, z, h, d } | null, riding }] · riding: 그 주민이 남의 차에 타는 중
 export function friendCarNear(residents, me, friends) {
   let best = null, bestD = ASK_NEAR;
   for (const r of residents) {
     const c = r.car;
-    if (!c?.d || r.place !== 'world' || r.hasRider || !r.member || !friends.has(r.member)) continue;
+    if (!c?.d || r.place !== 'world' || r.riding || !r.member || !friends.has(r.member)) continue;
     const d = Math.hypot(c.x - me.x, c.z - me.z);
     if (d <= bestD) { best = { id: r.id, name: r.name, x: c.x, z: c.z }; bestD = d; }
   }
@@ -60,7 +59,7 @@ export class RideAlong {
 
   clear() {
     this.driver = null; this.driverName = '';   // 내가 동승 중인 운전자
-    this.rider = null; this.riderName = '';     // 내 차 조수석
+    this.riders = []; this.riderNames = [];     // 내 차에 탄 주민들
     this.req = null;                            // 나에게 온 요청 { req, from, name, until }
     this.asking = null; this.askingName = '';   // 내가 보낸 요청의 운전자
     this.boardedAt = 0;
@@ -93,17 +92,20 @@ export class RideAlong {
     this.publish();
   }
 
-  // 동승자: 내리기 · 운전자: 내려 주기
+  get hasRiders() { return this.riders.length > 0; }
+
+  // 동승자: 내리기 · 운전자: 모두 내려 주기
   leave() {
     if (this.riding && performance.now() - this.boardedAt < LEAVE_GUARD_MS) return;
-    if (this.riding || this.rider) this.net.send({ t: 'ride.leave' });
+    if (this.riding || this.hasRiders) this.net.send({ t: 'ride.leave' });
   }
 
   // 서버 메시지 → 'on'(내가 탐) · 'off'(내가 내림) · null. nameOf(id): 주민 이름
   receive(m, me, nameOf) {
     let got = null;
     if (m.t === 'ride') {
-      if (m.rider && m.rider === me) {
+      const riders = Array.isArray(m.riders) ? m.riders : [];
+      if (riders.includes(me)) {
         if (this.driver !== m.driver) {
           this.driver = m.driver; this.driverName = nameOf(m.driver);
           this.boardedAt = performance.now(); got = 'on';
@@ -115,10 +117,11 @@ export class RideAlong {
         toast('차에서 내렸어요');
       }
       if (m.driver === me) {
-        const before = this.rider;
-        this.rider = m.rider ?? null; this.riderName = this.rider ? nameOf(this.rider) : '';
-        if (this.rider && this.rider !== before) toast(`👥 ${this.riderName}님이 탔어요`);
-        else if (!this.rider && before) toast('동승자가 내렸어요');
+        const before = this.riders;
+        this.riders = riders; this.riderNames = riders.map(nameOf);
+        const on = riders.filter((id) => !before.includes(id)), off = before.filter((id) => !riders.includes(id));
+        if (on.length) toast(`👥 ${on.map(nameOf).join(', ')}님이 탔어요`);
+        else if (off.length) toast(riders.length ? '동승자가 내렸어요' : '동승자가 모두 내렸어요');
       }
     } else if (m.t === 'ride.req') {
       this.req = { req: m.req, from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
@@ -138,8 +141,8 @@ export class RideAlong {
   }
 
   publish() {
-    const v = this.driver || this.rider || this.req || this.asking
-      ? { driver: this.driver, driverName: this.driverName, rider: this.rider, riderName: this.riderName,
+    const v = this.driver || this.hasRiders || this.req || this.asking
+      ? { driver: this.driver, driverName: this.driverName, riders: this.riders, riderNames: this.riderNames,
           req: this.req && { req: this.req.req, name: this.req.name, ttl: this.req.ttl }, asking: this.asking && this.askingName }
       : null;
     ui.set({ carRide: v });

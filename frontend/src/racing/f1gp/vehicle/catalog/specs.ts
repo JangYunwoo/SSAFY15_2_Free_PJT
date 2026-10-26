@@ -70,16 +70,16 @@ const rows = (cls: CarClass, list: Row[]): CarSpec[] =>
 // --- F1 2026: ten teams, two cars each in a race ----------------------------
 const F1_DIMS: [number, number, number, number] = [5.4, 1.9, 0.95, 3.4];
 const FORMULA = rows('formula', [
-  ['f1-ferrari', 'Ferrari', 'F1 2026', 'f1', 790, 800, 348, 'RWD', F1_DIMS, 'f1', 0xd40000, 0x1c1c1c],
-  ['f1-mercedes', 'Mercedes', 'F1 2026', 'f1', 785, 800, 347, 'RWD', F1_DIMS, 'f1', 0xc7ccd1, 0x00a19b],
-  ['f1-redbull', 'Red Bull', 'F1 2026', 'f1', 765, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1e2a5a, 0xd0021b],
-  ['f1-mclaren', 'McLaren', 'F1 2026', 'f1', 750, 800, 342, 'RWD', F1_DIMS, 'f1', 0xff8000, 0x1c1c1c],
-  ['f1-aston', 'Aston Martin', 'F1 2026', 'f1', 735, 800, 340, 'RWD', F1_DIMS, 'f1', 0x00665e, 0xc4d600],
-  ['f1-alpine', 'Alpine', 'F1 2026', 'f1', 720, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1f5fbf, 0xff4fa0],
-  ['f1-williams', 'Williams', 'F1 2026', 'f1', 770, 800, 350, 'RWD', F1_DIMS, 'f1', 0x00205b, 0x00a0de],
-  ['f1-racingbulls', 'Racing Bulls', 'F1 2026', 'f1', 760, 800, 343, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0x2f5fd0],
-  ['f1-haas', 'Haas', 'F1 2026', 'f1', 760, 800, 345, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0xd0021b],
-  ['f1-audi', 'Audi', 'F1 2026', 'f1', 755, 808, 341, 'RWD', F1_DIMS, 'f1', 0x8a8f94, 0xbb0a30],
+  ['f1-ferrari', '한강 레이싱', 'F1 2026', 'f1', 790, 800, 348, 'RWD', F1_DIMS, 'f1', 0xd40000, 0x1c1c1c],
+  ['f1-mercedes', '남산 모터스', 'F1 2026', 'f1', 785, 800, 347, 'RWD', F1_DIMS, 'f1', 0xc7ccd1, 0x00a19b],
+  ['f1-redbull', '관악 레이싱', 'F1 2026', 'f1', 765, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1e2a5a, 0xd0021b],
+  ['f1-mclaren', '노을 레이싱', 'F1 2026', 'f1', 750, 800, 342, 'RWD', F1_DIMS, 'f1', 0xff8000, 0x1c1c1c],
+  ['f1-aston', '숲 그랑프리', 'F1 2026', 'f1', 735, 800, 340, 'RWD', F1_DIMS, 'f1', 0x00665e, 0xc4d600],
+  ['f1-alpine', '파도 레이싱', 'F1 2026', 'f1', 720, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1f5fbf, 0xff4fa0],
+  ['f1-williams', '청계 레이싱', 'F1 2026', 'f1', 770, 800, 350, 'RWD', F1_DIMS, 'f1', 0x00205b, 0x00a0de],
+  ['f1-racingbulls', '서울숲 주니어', 'F1 2026', 'f1', 760, 800, 343, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0x2f5fd0],
+  ['f1-haas', '광화문 레이싱', 'F1 2026', 'f1', 760, 800, 345, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0xd0021b],
+  ['f1-audi', '잠실 레이싱', 'F1 2026', 'f1', 755, 808, 341, 'RWD', F1_DIMS, 'f1', 0x8a8f94, 0xbb0a30],
 ]);
 
 // Team characters (before evening out, below): strengths and weaknesses, after The Race's "every 2025 car's key
@@ -139,7 +139,7 @@ export const SAFETY_CAR: CarSpec = rows('sports', [
 const PRACTICE_CAR: CarSpec = {
   ...SAFETY_CAR,
   id: 'practice-amg',
-  brand: '연습용 AMG GT',
+  brand: '연습용 GT',
   model: '(세이프티카 기반)',
   top: 99,
   limited: true,

@@ -67,10 +67,11 @@ function Speedo() {
 function NavigationHud({ engine }) {
   const navigation = useUi((s) => s.navigation);
   if (!navigation) return null;
+  const car = navigation.mode === 'car'; // 차를 타고 가는 안내 (차도를 따라감)
   return (
-    <div className="navigation-hud" aria-label="도보 길 안내">
+    <div className="navigation-hud" aria-label={car ? '차 길 안내' : '도보 길 안내'}>
       <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
-      <div><b>{navigation.automatic ? '자동 이동 · ' : '길 안내 · '}{navigation.name}</b><span>걸어서 약 {navigation.secs}초 · {navigation.automatic ? '이동 키 또는 Esc로 정지' : '하늘색 점선을 따라 이동하세요'}</span></div>
+      <div><b>{navigation.automatic ? (car ? '자동 운전 · ' : '자동 이동 · ') : '길 안내 · '}{navigation.name}</b><span>{car ? '차로' : '걸어서'} 약 {navigation.secs}초 · {navigation.automatic ? (car ? '운전 키를 누르면 직접 운전 · Esc로 정지' : '이동 키 또는 Esc로 정지') : '하늘색 점선을 따라 이동하세요'}</span></div>
       <button type="button" className="btn" onClick={() => engine.stopNavigation()}>{navigation.automatic ? '자동 이동 정지' : '안내 종료'}</button>
     </div>
   );

@@ -655,6 +655,7 @@ button, input { font-family: inherit; color: inherit; }
 .quest-checks li { display: flex; flex-direction: row; text-align: left; align-items: center; justify-content: space-between; gap: 8px; background: none; padding: 0; border-radius: 0; }
 .quest-checks li.got { color: var(--green); }
 /* 🎒 가방·벨 내역 */
+.farm-note { margin: 6px 2px 0; font-size: 14px; line-height: 1.5; color: var(--sub); }
 #bagPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 140px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
 .bag-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bag-head .auth-tabs { margin: 0; }
@@ -1653,6 +1654,11 @@ body.dusk .phone-screen { color: #3A3150; }
 .mail-empty b { font-size: 19px; font-weight: var(--weight); }
 .mail-empty small { color: var(--sub); font-size: 13px; line-height: 1.5; padding: 0 10px; }
 .mail-more { align-self: center; margin: 4px auto 0; padding: 4px 14px; font-size: 12px; }
+/* 메일 읽기 창: 화면 가운데 (exit-confirm 틀 재사용) · 긴 본문은 창 안에서 스크롤 */
+.mail-reader { width: min(520px, calc(var(--hud-width) - 32px)); }
+.mail-reader-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; font-size: 28px; background: linear-gradient(160deg, var(--t1, #FFB8CF), var(--t2, #EE7FA6)); box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
+.mail-reader time { display: block; margin: -2px 0 14px; color: var(--sub); font-size: 13px; }
+.mail-reader .mail-reader-body { margin: 0 0 18px; padding: 14px 16px; max-height: calc(var(--hud-height) - 300px); overflow-y: auto; border-radius: 14px; background: var(--chip); color: var(--fg); font-size: 16px; line-height: 1.65; text-align: left; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .friend-row small.friend-last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 🚕 폰 택시 · 🏆 폰 랭킹 */
