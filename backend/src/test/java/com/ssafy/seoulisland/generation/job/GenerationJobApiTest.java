@@ -227,6 +227,22 @@ class GenerationJobApiTest {
     // --- 조회 --------------------------------------------------------------
 
     @Test
+    @DisplayName("주인 조회에는 입력 그림 미리보기 주소가 실려 원본과 결과를 비교할 수 있다")
+    void 입력_그림_미리보기() {
+        String owner = api().newSession();
+        String front = uploadClean(owner, 120, 80);
+        Res created = createJob(owner, List.of(input(front, "FRONT")));
+
+        Res detail = api().send("GET", "/api/v1/generation-jobs/" + created.body().get("jobId"), null, owner);
+
+        assertThat(detail.status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> in = (Map<String, Object>) detail.list("inputs").get(0);
+        assertThat(in).containsEntry("fileId", front).containsEntry("viewRole", "FRONT");
+        assertThat((String) in.get("previewUrl")).as("짧게 사는 signed URL").startsWith("http").contains("Signature");
+    }
+
+    @Test
     @DisplayName("남의 작업은 조회할 수 없다")
     void 타인_작업_조회는_404() {
         String owner = api().newSession();
