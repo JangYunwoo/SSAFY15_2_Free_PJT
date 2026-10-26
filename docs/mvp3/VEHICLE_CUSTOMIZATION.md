@@ -75,7 +75,7 @@ SMOKE_API=http://localhost:18080 SMOKE_PHOTO=1 node scripts/smoke-vehicle-custom
 ## 알려진 제한
 
 - 꾸밀 수 있는 차는 기준 절차형 차 한 종(`seoul-car` v1)뿐. 생성 GLB 차는 잠김 (GLB 차의 단색 차체 도색은 별도 기능 `PUT /me/vehicles/{id}/appearance`).
-- 기준 차도 차량 보유 한도(기본 1대 + 부동산 차고)를 차지한다. 이미 생성 차가 있으면 차고가 있어야 받을 수 있다.
+- 차 보유 대수 제한은 없다 (2026-10-26 차고 칸 제도 폐지). 기준 차는 한 사람당 한 번 받는다.
 - 바깥에서 보면 왼쪽 면 템플릿은 거울상이다 (계약: 두 면 모두 전방이 이미지 오른쪽). 글자는 `flipX` 로 맞춘다.
 - 주행 renderer 는 toon 재질이라 matte/glossy/metallic 차이는 2D 반사광 밴드로만 표현한다 (물리 기반 광택 아님).
 - 다른 주민 화면(`remoteCars.js`)에서는 꾸민 차가 기본 차로 보인다.

@@ -67,7 +67,7 @@ Beta v1 완료선은 다음 한 줄이다.
 | 8/12 | Beta v1 | 운영 기반 | CI Runner, 백업·복원, rollback, 오류 대시보드 |
 | 9/12 | Beta v1 | 동시접속·성능 | 10·30·50명 로컬 측정·동시성 수정 완료 (FPS·운영 환경 측정 남음) — [아래](#912-동시-접속성능-안정화-2026-10-20) |
 | 10/12 | 핵심 구현 완료 | 집·부동산 | 구매·소유권·동시 구매·가구 배치 서버 복원 |
-| 10/12+ | 구현 완료 (자동 검증) | 부동산 경제 MVP | 레이스 보상 → 부동산 구매 → 차고 슬롯·수익 → 차량 보유 확대. 아래 부동산 경제 절 참고 |
+| 10/12+ | 구현 완료 (자동 검증) | 부동산 경제 MVP | 사고팔기만 (2026-10-26: 보유 수익 · 차고 칸 · 주차 · 차 보유 한도 제거). 아래 부동산 경제 절 참고 |
 | 11/12 | 제거 (2026-10-21) | 멀티플레이 미니게임 — 벌레 잡기 | 구현했던 게임방을 기능째 삭제 (아래 11/12 절) |
 | 12/12 | 구현 완료 (로컬 검증) | 퀘스트·NPC·월드 콘텐츠 확장 | 체인 6개·NPC 2명, 서버 진행·보상 1회, 재접속 복구(아래 12/12 절). 실제 베타 유지율 데이터로 추가 판단 |
 
@@ -204,13 +204,14 @@ API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail`
 | 항목 | 내용 |
 |---|---|
 | 기능 등급 | `property_class_configs` (작은 차고 2칸 · 정비소 4칸 순 6/분 · 상점 1칸 순 25/분). 기존 `property_type`(원룸·투룸·펜트하우스)은 공간 등급으로 유지, STUDIO→SMALL_GARAGE · DELUXE→WORKSHOP · PENTHOUSE→SHOP backfill |
+| 판매 중지 | 차고 · 정비소(JONGNO-101/102/201/202)와 지도에 없는 SEONGSU-GARAGE · BUKCHON-LAND · SEONGSU-LAND (2026-10-26 `V20261026041813`, 이미 산 주민은 그대로). 텃밭은 한 사람당 하나 (`FARM_LIMIT_REACHED`) |
 | 보유 한도 | 미해제 ACTIVE·SUSPENDED 부동산 5개. 현금·담보 구매 공통 `buyParcel` 에서 player 잠금 안에 검사 → 409 `PROPERTY_LIMIT_REACHED` |
-| 차량 한도 | 기본 1 + ACTIVE 부동산 차고 슬롯. PENDING·ACTIVE·SUSPENDED 차량이 사용, BURNED 제외. 생성 저장·차량 시장 구매가 `VehicleCapacityPolicy` 사용. 기존 초과 보유는 유지, 새 획득만 409 `VEHICLE_CAPACITY_EXCEEDED` |
-| 주차 | `PUT /me/vehicles/{id}/parking` `{propertyId, expectedRowVersion}`. 같은 목표 재요청 200, 버전 불일치 409 `STALE_VEHICLE_VERSION`, 만석 409 `GARAGE_FULL`. 차량 시장 이전·압류는 주차를 풀고 `row_version` 을 올린다 |
-| 수익 | DB 시각(`PropertyClock`) 기준 완전한 1분 × max(수입−유지비, 0), 오프라인 24분 상한. `POST /me/properties/{id}/claim-income` (Idempotency-Key). 기존 보유분은 V29 시각부터 계산(소급 없음), V45에서 기존 진행 보존 후 분 단위 전환 |
-| 판매 | `POST /me/properties/{id}/sell` (Idempotency-Key). 분양가 × 90% − 5% 수수료 시스템 매입. 주차 차량·ACTIVE/연체 담보·판매 후 차량 한도 부족이면 409. 미수령 수익 자동 정산, `asset_transfers` SALE(받는 사람 NULL), 가구 인벤토리 보존 |
-| 조회 | `GET /properties` · `GET /properties/{parcelId}` · `GET /me/properties`(점유·주차 차량·미수령 수익·판매 견적·차단 사유·내 차·용량) · `GET /me/property-transfers`. 부동산 수와 무관한 고정 쿼리 수 |
-| UI | 부동산 수첩 `매물 / 내 부동산 / 차량 관리 / 친구 방문` 탭, 구매 전 서버 가격 재조회, 수익 받기, 판매 확인(판매가·수수료·차단 사유), 차량 이동/빼기 |
+| 차량 한도 | 없음 (2026-10-26 `V20261026021123`: `VehicleCapacityPolicy` 삭제 — 벨이 있으면 몇 대든 가짐) |
+| 주차 | 없음 (2026-10-26: 주차 API · `GARAGE_FULL` 삭제, 남은 주차 위치 비움) |
+| 수익 | 없음 (2026-10-26 `V20261026012038`: 모든 등급 · 필지 수익 0, 쌓여 있던 수익은 정산). 계산 · `claim-income` 코드는 남아 있고 지급액은 늘 0 |
+| 판매 | `POST /me/properties/{id}/sell` (Idempotency-Key). 분양가 × 90% − 5% 수수료 시스템 매입. ACTIVE/연체 담보면 409 (차 · 주차로는 막지 않음). `asset_transfers` SALE |
+| 조회 | `GET /properties` · `GET /properties/{parcelId}` · `GET /me/properties`(판매 견적 · 차단 사유) · `GET /me/property-transfers`. 부동산 수와 무관한 고정 쿼리 수 |
+| UI | 부동산 창 `매물 / 내 부동산 / 텃밭 분양` 탭, 구매 전 서버 가격 재조회, 판매 확인(판매가 · 수수료 · 차단 사유), ☰ 메뉴 친구 초대 · 초대 코드로 놀러 가기 |
 
 검증: `PropertyEconomyPostgresTest`(보유 한도·동시 5번째·담보 6번째, 판매 멱등·동시, 판매 vs 주차/수익, 차단 사유, 자동 정산, payout 0, 주차 멱등·버전·만석·교차 이동, 용량 규칙, 59초/60초/24분 cap, 순수익 0, 1초×60, 중지·재개, 재구매 새 커서, 압류 주차 해제, 상환·판매·압류 경쟁, 고정 쿼리 수, 인덱스), `PropertyEconomyMigrationPostgresTest`(V28 데이터 보존·감사·VALIDATE·소급 없음·FK), `PropertyPostgresTest` 전체 여정, `SaveApiTest`·`VehicleMarketApiTest` 용량·주차 이전, `PropertyIncomeTest`, 프론트 `propertyEconomy.test.js`.
 

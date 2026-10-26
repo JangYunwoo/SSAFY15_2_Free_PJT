@@ -36,7 +36,7 @@
 | 프레임 | `engine.js` `dt = min(getDelta, 0.05)` → 가장 느린 프레임 20 fps 로 계산 |
 | 서버 템플릿 | `V6` `vehicle_templates.physics_config`, `V7` seed `seoul-car` v1 (프론트 `DEFAULT_TEMPLATE` 과 같은 값) |
 | 차량 획득 | `POST /api/v1/me/base-vehicle`(무료 기본 차 1회, `Idempotency-Key`), 생성 저장(`V9` 0벨), 생성 요청 100벨, 개인 거래(`V20`, 수수료 5%) |
-| 보관 | `VehicleCapacityPolicy` 기본 1칸 + 부동산 `garage_slots` |
+| 보관 | 제한 없음 (2026-10-26 `VehicleCapacityPolicy` 삭제 · 부동산 `garage_slots` 쓰지 않음) |
 | 재화 | `coin_transactions` 원장, `CoinReasonType`, `ErrorCode.INSUFFICIENT_COIN`, `QuestService`, `V16`·`V26`·`V27`·`V29` 시드 |
 | 마이그레이션 | main 의 마지막 번호 `V36__world_scale_1_5.sql` |
 

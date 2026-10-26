@@ -18,13 +18,13 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * MVP 5 집·부동산 API (docs/mvp.md "MVP 5: 집·부동산").
  *
  * <pre>
- * GET  /api/v1/properties                          매물 목록 (등급 · 슬롯 · 수입/유지비 · 회수 시간 · 상태 · 조건)
+ * GET  /api/v1/properties                          매물 목록 (등급 · 상태 · 조건 · 판매 견적. 보유 수익은 0 — V20261026012038)
  * GET  /api/v1/properties/{parcelId}               매물 상세 (구매 확인 전 서버 가격 재조회)
  * POST /api/v1/property-parcels/{parcelId}/purchase  Idempotency-Key, 본문 없음 → 201
  * POST /api/v1/furniture/{itemId}/purchase         Idempotency-Key, 본문 없음 → 201
- * GET  /api/v1/me/properties                       내 부동산 (점유 · 주차 차량 · 미수령 수익 · 판매 견적 · 차단 사유) · 내 차 · 용량
+ * GET  /api/v1/me/properties                       내 부동산 (판매 견적 · 차단 사유 = 대출 담보)
  * GET  /api/v1/me/property-transfers               내 부동산 소유권 이력 (분양 · 시스템 매입)
- * POST /api/v1/me/properties/{propertyId}/claim-income  Idempotency-Key, 본문 없음 → 200
+ * POST /api/v1/me/properties/{propertyId}/claim-income  Idempotency-Key, 본문 없음 → 200 (보유 수익이 없어 늘 0 · 옛 화면 호환)
  * POST /api/v1/me/properties/{propertyId}/sell          Idempotency-Key, 본문 없음 → 200
  * GET  /api/v1/me/space-presence                   들어가 있는 공간 → 200 | 204
  * POST /api/v1/spaces/{spaceId}/enter              { returnPosition: {x,z,ry} }

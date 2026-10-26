@@ -3433,7 +3433,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },
-    // 부동산 경제: 매물 상세(서버 가격 재조회) · 수익 받기 · 팔기 · 차 세우기. 성공하면 housing 이 지갑·목록을 다시 받아 옴
+    // 부동산 경제: 매물 상세(서버 가격 재조회) · 팔기 (수익 받기는 보유 수익이 없어 늘 0 · 옛 응답 호환). 성공하면 housing 이 지갑·목록을 다시 받아 옴
     async homeDetail(parcelId) {
       const session = propertySession(), detail = await housing.detail(parcelId);
       if (!isCurrentPropertySession(session)) throw Object.assign(new Error('로그인 상태가 바뀌었어요. 다시 열어 주세요.'), { code: 'SESSION_CHANGED' });
@@ -3443,7 +3443,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async claimHomeIncome(propertyId) {
       const session = propertySession();
       const r = await housing.claim(propertyId);
-      return homeResult(r, r.claimedIncome > 0 ? `부동산 수익 ${r.claimedIncome.toLocaleString()}벨을 받았어요` : '아직 받을 수익이 없어요 (1분마다 쌓여요)', session);
+      return homeResult(r, r.claimedIncome > 0 ? `부동산 수익 ${r.claimedIncome.toLocaleString()}벨을 받았어요` : '받을 수익이 없어요', session);
     },
     async sellHome(propertyId) {
       const session = propertySession();

@@ -21,17 +21,17 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 부동산 경제: 매물·내 부동산 조회, 분당 순수익 수령, 시스템 매입 판매, 차량 주차 (docs/designs/property-economy-mvp.md).
+ * 부동산 경제: 매물·내 부동산 조회, 시스템 매입 판매, 운영 중지·재개 (docs/designs/property-economy-mvp.md).
+ * 보유 수익(V20261026012038)과 차고 칸 · 주차(V20261026021123)는 없앴다. 수익 계산 · 수령 코드는 남아 있지만 지급액은 늘 0 이다.
  *
  * <p>잠금 순서 (경로마다 고정):
  * <ul>
  *   <li>수익 수령: players → 부동산 owned_assets · property_instances</li>
  *   <li>판매: players → 부동산 → 그 집이 담보인 ACTIVE loans (id 순)</li>
- *   <li>주차: players → 출발·도착 부동산 (UUID 순) → 차량</li>
  *   <li>중지·재개(운영): players → 부동산</li>
  * </ul>
- * 같은 플레이어의 부동산·차량을 바꾸는 모든 쓰기(구매·판매·수익·주차·차량 시장·압류)는 그 플레이어의 players 행을
- * 먼저 잡으므로, 판매와 주차·수익 수령의 경쟁도 여기서 줄을 선다.
+ * 같은 플레이어의 부동산을 바꾸는 모든 쓰기(구매·판매·수익·압류)는 그 플레이어의 players 행을
+ * 먼저 잡으므로, 판매와 수익 수령의 경쟁도 여기서 줄을 선다.
  *
  * <p>시간은 {@link PropertyClock} 으로 한 작업에서 한 번 읽는다. 기기 시간은 쓰지 않는다.
  * 목록·내 부동산 응답은 부동산 수와 상관없이 고정된 몇 개의 쿼리로 만든다 (N+1 없음).
