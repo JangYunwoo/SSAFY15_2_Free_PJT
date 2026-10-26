@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../game/casinoTutorial.js';
+import CasinoTutorial from './CasinoTutorial.jsx';
 import Dialog from './Dialog.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import ElevatorPanel from './ElevatorPanel.jsx';
@@ -87,6 +89,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
   const coins = useUi((s) => s.player?.coins ?? 0);
+  const player = useUi((s) => s.player);
   const server = useUi((s) => s.server);
   const account = useUi((s) => s.account);
   const hint = useUi((s) => s.hint);
@@ -106,6 +109,31 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const propertyEditing = useUi((s) => s.propertyEditing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
+  const casino = useUi((s) => s.casino);
+  const promptedTutorials = useRef(new Set());
+  const [tutorial, setTutorial] = useState({ owner: null, open: false, game: 'slot' });
+  const casinoGame = !casino || casino.loading || casino.kind === 'poker' ? null : casino.kind === 'roulette' ? 'roulette' : 'slot';
+  const tutorialOwner = player?.nickname ? casinoTutorialKey(player, tutorial.game) : null;
+  const tutorialOpen = tutorial.open && tutorial.owner === tutorialOwner;
+
+  useEffect(() => {
+    if (!visible || !player?.nickname || !casinoGame) return;
+    const owner = casinoTutorialKey(player, casinoGame);
+    if (promptedTutorials.current.has(owner)) return;
+    promptedTutorials.current.add(owner);
+    if (!hasSeenCasinoTutorial(player, casinoGame)) setTutorial({ owner, open: true, game: casinoGame });
+  }, [visible, player?.nickname, player?.id, player?.member, casinoGame]);
+
+  useEffect(() => {
+    engine?.setCasinoTutorialOpen(tutorialOpen && show);
+    return () => engine?.setCasinoTutorialOpen(false);
+  }, [engine, tutorialOpen, show]);
+
+  const closeTutorial = () => {
+    markCasinoTutorialSeen(player, tutorial.game);
+    setTutorial({ owner: tutorialOwner, open: false, game: tutorial.game });
+  };
+  const openTutorial = (game) => setTutorial({ owner: casinoTutorialKey(player, game), open: true, game });
 
   // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
   useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
@@ -181,7 +209,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
       <ElevatorPanel engine={engine} />
-      <CasinoPanel engine={engine} />
+      <CasinoPanel engine={engine} onTutorial={openTutorial} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
@@ -201,6 +229,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span className="phone-mini-label">{phone ? '닫기' : '휴대폰'}</span>
       </button>
       <ExitConfirm engine={engine} />
+      {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
       <ReportDialog />
       {visible && engine && <ChatBox engine={engine} />}
       {placing && (

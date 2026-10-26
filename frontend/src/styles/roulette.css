@@ -8,10 +8,12 @@
   font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.4; text-align: center;
   pointer-events: auto;
 }
+.roulette-panel-frame { position: absolute; z-index: 22; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(900px, calc(var(--hud-width, 100vw) - 24px)); pointer-events: none; }
+.roulette-panel-frame.roulette-lobby-frame { width: min(860px, calc(var(--hud-width, 100vw) - 24px)); }
 .roulette-panel {
-  position: absolute; z-index: 22; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  position: relative;
   width: min(900px, calc(var(--hud-width, 100vw) - 24px));
-  max-height: calc(var(--hud-height, 100vh) - 24px); overflow: auto;
+  max-height: calc(var(--hud-height, 100vh) - 100px); overflow: auto;
   padding: 22px 26px 26px; border: 5px solid #d7a659; border-radius: 28px;
   background: radial-gradient(circle at 46% 30%, #9f2534 0%, #6d1425 60%, #3d0c1a 100%);
   box-shadow: 0 25px 70px #190911cc, inset 0 0 0 4px #f3d18a; color: #fff0c8;

@@ -655,11 +655,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
-    // 1인칭: 섬에서 건물에 들어가면 늘 1인칭으로 시작 · 건물 안에서 옮겨 갈 땐(로비 → 복도) 보던 대로 이어짐
+    // 일반 건물은 1인칭으로 시작하지만 카지노는 섬에서 보던 시점을 유지한다.
+    // 건물 안에서 옮겨 갈 땐(로비 → 복도) 현재 시점을 이어받는다.
     //  건물에서 나오면 섬 위는 들어가기 전 시점으로 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
     //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
     if (m === 'interior') {
-      const fp = prev === 'interior' ? !!ui.get().firstPerson : true;
+      const fp = prev === 'interior' ? !!ui.get().firstPerson : interior?.kind === 'casino' ? cam.fp : true;
       interior?.view?.start({ fp });
       ui.set({ firstPerson: !!interior?.view && fp, roomView: interior?.view ? { overview: false } : null }); // roomView: 모바일 시점 버튼
       showViewTip();
@@ -727,6 +728,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
+    if (ui.get().casinoTutorialOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
@@ -1884,7 +1886,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const mv = _mv.set(0, 0, 0);
     let autoStep = false;
     if (taxi.riding) {
-      const b = taxi.update(dt, t, dialog ? new Set() : keys, cam.yaw, dialog ? null : stick);
+      const b = taxi.update(dt, t, dialog || ui.get().casinoTutorialOpen ? new Set() : keys, cam.yaw, dialog || ui.get().casinoTutorialOpen ? null : stick);
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
@@ -1894,7 +1896,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (c) { rideCar = c; yaw = c.h; player.position.set(c.x, world.groundY(c.x, c.z), c.z); }
       player.visible = true;
     } else if (car.driving) {
-      const busy = dialog || subway || cab || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
+      const busy = dialog || subway || cab || ui.get().casinoTutorialOpen || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
       const c = car.update(dt, t, busy || roadRaces.inputLocked || roadRoom.inputLocked ? new Set() : roadRoom.keys(roadRaces.keys(stickKeys(keys, stick)))); // 레이스 카운트다운 동안은 출발 잠금
       yaw = c.heading;
       player.visible = true; // 1인칭으로 걷다 탔으면 다시 보이게
@@ -1902,7 +1904,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
-    } else if (!seaFishing.active && !dialog && !subway && !cab && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().casino && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().shop && !tour) {
+    } else if (!seaFishing.active && !dialog && !subway && !cab && !ui.get().casinoTutorialOpen && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().casino && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().shop && !tour) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -2565,7 +2567,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(world.scene, camera);
       renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
     } else if (mode === 'interior' && interior) {
-      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
+      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().casinoTutorialOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
       insideNearest = interior.update(dt, t, keys, busy, mirror, stick);
       if (interior.farmTower) farm.tick(); // 다음 단계 시각이 지나면 내 텃밭 다시 부르기 (→ changed → 방 다시 그림)
@@ -2660,6 +2662,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
     resizeHud() { sizeMinimap(); if (mode === 'world' && player) drawMinimap(); },
+    setCasinoTutorialOpen(open) {
+      keys.clear(); stick = null; goal = null;
+      if (navigation?.automatic) stopNavigation();
+      ui.set({ casinoTutorialOpen: !!open });
+    },
     requestExit() {
       if (mode !== 'world' || ui.get().exitConfirm) return;
       keys.clear(); goal = null; drag.on = false;
@@ -3246,6 +3253,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!casinoPending) casinoPending = newKey();
       const startedAt = performance.now();
       ui.set({ casino: { ...state, busy: true, spinning: [true, true, true], payout: null, error: null } });
+      const slotSound = sfx.slotSpin();
       try {
         const result = await casinoApi.spin(casinoPending);
         casinoPending = null;
@@ -3259,6 +3267,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           spinning[index] = false;
           ui.set({ casino: { ...current, reels, spinning } });
           await new Promise((resolve) => setTimeout(resolve, index === 2 ? 850 : 700));
+          slotSound.stopReel(index);
         }
         if (!ui.get().casino) return;
         save.setCoins(result.coinBalance);
@@ -3267,6 +3276,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } catch (e) {
         if (e.status) casinoPending = null; // 네트워크 불명확 실패면 같은 키로 재시도한다.
         if (ui.get().casino) ui.set({ casino: { ...ui.get().casino, busy: false, spinning: [false, false, false], error: e.message || '다시 눌러 결과를 확인해 주세요' } });
+      } finally {
+        slotSound.stop();
       }
     },
     async loadHomes() {
