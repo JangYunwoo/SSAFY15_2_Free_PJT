@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -82,11 +82,20 @@ test('레이싱 차림: 주민 몸 · 얼굴 · 털은 그대로, 섬 옷장 레
     assert.equal(l.top, 'racing_suit');
     assert.equal(l.hat.startsWith('racing_helmet'), true);
     assert.equal(l.visorUp, true, '눈이 보이게 바이저를 올림');
-    assert.equal(l.number, 7);
+    assert.equal(l.number, null, 'look.number 는 섬 캐릭터에서 등판 색(문자열) — 경기 번호는 raceNumber');
+    assert.equal(l.raceNumber, 7);
     assert.ok(P.CLASS_PALETTES.f1.some(([m, t]) => l.topColors[0] === m && l.topColors[1] === t));
     assert.notEqual(l.hatColors[0], l.topColors[0], '헬멧과 슈트는 다른 색');
     const c = P.crewLook(n.look, 3);
     assert.equal(c.hat, 'none', '정비사는 헬멧 없이 얼굴 그대로');
     assert.equal(c.top, 'racing_suit');
   }
+});
+
+test('랭크전 서버 AI 이름(shared/racing-rank.json)은 모두 섬 주민 이름 (game/npcs.js HOSTS) — 화면 AI 와 순위표가 같은 주민', () => {
+  const rank = JSON.parse(readFileSync(join(root, '../shared/racing-rank.json'), 'utf8'));
+  const hosts = [...readFileSync(join(root, 'src/game/npcs.js'), 'utf8').matchAll(/^\s+\w+: \{ name: '([^']+)'/gm)].map((m) => m[1]);
+  assert.ok(hosts.length >= 20, `주민 ${hosts.length}`);
+  assert.ok(rank.ai.names.length >= 7, '랭크전 AI 7대보다 많은 이름');
+  for (const n of rank.ai.names) assert.ok(hosts.includes(n), `${n} 은 섬 주민`);
 });

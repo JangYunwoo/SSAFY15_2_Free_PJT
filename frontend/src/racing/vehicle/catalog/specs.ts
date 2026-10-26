@@ -80,16 +80,16 @@ const rows = (cls: CarClass, list: Row[]): CarSpec[] =>
 // --- F1 2026: ten teams, two cars each in a race ----------------------------
 const F1_DIMS: [number, number, number, number] = [5.4, 1.9, 0.95, 3.4];
 const FORMULA = rows('formula', [
-  ['f1-ferrari', 'Ferrari', 'F1 2026', 'f1', 790, 800, 348, 'RWD', F1_DIMS, 'f1', 0xd40000, 0x1c1c1c],
-  ['f1-mercedes', 'Mercedes', 'F1 2026', 'f1', 785, 800, 347, 'RWD', F1_DIMS, 'f1', 0xc7ccd1, 0x00a19b],
-  ['f1-redbull', 'Red Bull', 'F1 2026', 'f1', 765, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1e2a5a, 0xd0021b],
-  ['f1-mclaren', 'McLaren', 'F1 2026', 'f1', 750, 800, 342, 'RWD', F1_DIMS, 'f1', 0xff8000, 0x1c1c1c],
-  ['f1-aston', 'Aston Martin', 'F1 2026', 'f1', 735, 800, 340, 'RWD', F1_DIMS, 'f1', 0x00665e, 0xc4d600],
-  ['f1-alpine', 'Alpine', 'F1 2026', 'f1', 720, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1f5fbf, 0xff4fa0],
-  ['f1-williams', 'Williams', 'F1 2026', 'f1', 770, 800, 350, 'RWD', F1_DIMS, 'f1', 0x00205b, 0x00a0de],
-  ['f1-racingbulls', 'Racing Bulls', 'F1 2026', 'f1', 760, 800, 343, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0x2f5fd0],
-  ['f1-haas', 'Haas', 'F1 2026', 'f1', 760, 800, 345, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0xd0021b],
-  ['f1-audi', 'Audi', 'F1 2026', 'f1', 755, 808, 341, 'RWD', F1_DIMS, 'f1', 0x8a8f94, 0xbb0a30],
+  ['f1-ferrari', '한강 레이싱', 'F1 2026', 'f1', 790, 800, 348, 'RWD', F1_DIMS, 'f1', 0xd40000, 0x1c1c1c],
+  ['f1-mercedes', '남산 모터스', 'F1 2026', 'f1', 785, 800, 347, 'RWD', F1_DIMS, 'f1', 0xc7ccd1, 0x00a19b],
+  ['f1-redbull', '관악 레이싱', 'F1 2026', 'f1', 765, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1e2a5a, 0xd0021b],
+  ['f1-mclaren', '노을 레이싱', 'F1 2026', 'f1', 750, 800, 342, 'RWD', F1_DIMS, 'f1', 0xff8000, 0x1c1c1c],
+  ['f1-aston', '숲 그랑프리', 'F1 2026', 'f1', 735, 800, 340, 'RWD', F1_DIMS, 'f1', 0x00665e, 0xc4d600],
+  ['f1-alpine', '파도 레이싱', 'F1 2026', 'f1', 720, 800, 343, 'RWD', F1_DIMS, 'f1', 0x1f5fbf, 0xff4fa0],
+  ['f1-williams', '청계 레이싱', 'F1 2026', 'f1', 770, 800, 350, 'RWD', F1_DIMS, 'f1', 0x00205b, 0x00a0de],
+  ['f1-racingbulls', '서울숲 주니어', 'F1 2026', 'f1', 760, 800, 343, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0x2f5fd0],
+  ['f1-haas', '광화문 레이싱', 'F1 2026', 'f1', 760, 800, 345, 'RWD', F1_DIMS, 'f1', 0xf2f2f2, 0xd0021b],
+  ['f1-audi', '잠실 레이싱', 'F1 2026', 'f1', 755, 808, 341, 'RWD', F1_DIMS, 'f1', 0x8a8f94, 0xbb0a30],
 ]);
 
 // Team characters (before evening out, below): strengths and weaknesses, after The Race's "every 2025 car's key
@@ -149,7 +149,7 @@ export const SAFETY_CAR: CarSpec = rows('sports', [
 const PRACTICE_CAR: CarSpec = {
   ...SAFETY_CAR,
   id: 'practice-amg',
-  brand: '연습용 AMG GT',
+  brand: '연습용 GT',
   model: '(세이프티카 기반)',
   top: 99,
   limited: true,
@@ -191,27 +191,41 @@ export const KARTS = [...tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90,
  *   gt4-strada · gt4-media · gt4-gran · gt3-corsa · gt3-centro · gt3-boxer. look 은 GLB 를 받기 전 · 못 받았을 때의 코드 모양.
  */
 const GT_COLOR_NAMES: Record<string, string> = { red: '레드', blue: '블루', yellow: '옐로', green: '그린', white: '화이트', silver: '실버', black: '블랙', orange: '오렌지' };
-type GtModel = [key: string, name: string, look: GtLook, engine: EngineType, colors: [suffix: string, color: number, accent: number][]];
+/**
+ * GT 모델 성향 (레이싱 경험 4단계): 클래스 안에서 '장점 하나 ↔ 단점 하나' 교환만. traits 는 F1 팀과 같은 뜻
+ * (downforce 고속 코너 · grip 저속 코너 · traction 탈출 · braking 제동), top/kg 는 클래스 기준과의 차이.
+ * 밸런스: MODELS=1 TIERS=gold,platinum npm run racing:balance — 어느 모델도 평균보다 1% 넘게 빠르지 않고 모든 맵 1등이 아님.
+ */
+type GtTune = { top: number; kg: number; traits: CarTraits };
+type GtModel = [key: string, name: string, look: GtLook, engine: EngineType, colors: [suffix: string, color: number, accent: number][], tune: GtTune];
+const gtTraits = (t: Partial<CarTraits> & { label: string }): CarTraits => ({ downforce: 1, drag: 1, braking: 1, grip: 1, traction: 1, tyreWear: 1, ...t });
 const gtCars = (prefix: string, body: 'gt4' | 'gt3', kw: number, kg: number, top: number, dims: [number, number, number, number], models: GtModel[]): CarSpec[] =>
-  models.flatMap(([key, name, look, engine, colors]) => colors.map(([suffix, color, accent]): CarSpec => ({
-    id: `${prefix}-${key}-${suffix}`, brand: name, model: GT_COLOR_NAMES[suffix] ?? suffix, cls: 'gt', body, kw, kg, top, drive: 'RWD', dims, engine, look, glb: `${prefix}-${key}`, color, accent,
+  models.flatMap(([key, name, look, engine, colors, tune]) => colors.map(([suffix, color, accent]): CarSpec => ({
+    id: `${prefix}-${key}-${suffix}`, brand: name, model: GT_COLOR_NAMES[suffix] ?? suffix, cls: 'gt', body, kw, kg: kg + tune.kg, top: top + tune.top, drive: 'RWD', dims, engine, look, glb: `${prefix}-${key}`, color, accent,
+    traits: tune.traits,
   })));
 export const GT4_CARS = gtCars('gt4', 'gt4', 320, 1480, 235, GT4_DIMS, [
-  ['strada', '스트라다 GT4', 'front', 'i6', [['red', 0xd8312b, 0x1c1c1c], ['white', 0xeeeeee, 0x2766d6]]],
-  ['media', '메디아 GT4', 'mid', 'flat6', [['yellow', 0xf2c014, 0x1c1c1c], ['blue', 0x2766d6, 0xf2f2f2]]],
-  ['gran', '그란투어 GT4', 'gt', 'v8', [['green', 0x1f9d55, 0xf2f2f2], ['silver', 0xb9bec4, 0xd8312b]]],
+  ['strada', '스트라다 GT4', 'front', 'i6', [['red', 0xd8312b, 0x1c1c1c], ['white', 0xeeeeee, 0x2766d6]],
+    { top: 0, kg: 0, traits: gtTraits({ braking: 1.04, traction: 1.03, grip: 0.975, label: '늦은 제동 · 탈출 안정 / 코너 회전 둔함' }) }],
+  ['media', '메디아 GT4', 'mid', 'flat6', [['yellow', 0xf2c014, 0x1c1c1c], ['blue', 0x2766d6, 0xf2f2f2]],
+    { top: -5, kg: -10, traits: gtTraits({ grip: 1.03, downforce: 1.02, label: '코너링 · 회전성 / 직선 · 최고속도' }) }],
+  ['gran', '그란투어 GT4', 'gt', 'v8', [['green', 0x1f9d55, 0xf2f2f2], ['silver', 0xb9bec4, 0xd8312b]],
+    { top: 5, kg: 20, traits: gtTraits({ downforce: 0.975, grip: 0.985, braking: 1.01, label: '최고속도 · 긴 직선 / 무겁고 코너 둔함' }) }],
 ]);
 export const GT3_CARS = gtCars('gt3', 'gt3', 410, 1330, 285, GT3_DIMS, [
-  ['corsa', '코르사 GT3', 'front', 'v8', [['red', 0xd8312b, 0xf2f2f2], ['black', 0x1f2226, 0xf2c014]]],
-  ['centro', '첸트로 GT3', 'mid', 'v6', [['green', 0x1f9d55, 0x1c1c1c], ['orange', 0xf28c28, 0x1c1c1c]]],
-  ['boxer', '복서 GT3 R', 'rear', 'flat6', [['white', 0xeeeeee, 0xd8312b], ['blue', 0x2766d6, 0xf2c014]]],
+  ['corsa', '코르사 GT3', 'front', 'v8', [['red', 0xd8312b, 0xf2f2f2], ['black', 0x1f2226, 0xf2c014]],
+    { top: 0, kg: 0, traits: gtTraits({ braking: 1.04, traction: 1.02, grip: 0.98, label: '늦은 제동 · 안정 / 저속 코너 회전 둔함' }) }],
+  ['centro', '첸트로 GT3', 'mid', 'v6', [['green', 0x1f9d55, 0x1c1c1c], ['orange', 0xf28c28, 0x1c1c1c]],
+    { top: -5, kg: 0, traits: gtTraits({ downforce: 1.05, grip: 1.02, traction: 0.97, braking: 0.98, label: '고속 코너 다운포스 / 직선 · 탈출' }) }],
+  ['boxer', '복서 GT3 R', 'rear', 'flat6', [['white', 0xeeeeee, 0xd8312b], ['blue', 0x2766d6, 0xf2c014]],
+    { top: 5, kg: 10, traits: gtTraits({ traction: 1.06, downforce: 0.97, grip: 0.985, label: '탈출 트랙션 · 직선 / 고속 코너' }) }],
 ]);
 
 /** Selectable cars: the ten F1 teams, the practice car, then the league's tier cars. */
 export const CAR_SPECS: CarSpec[] = [...FORMULA, PRACTICE_CAR, ...KARTS, ...GT4_CARS, ...GT3_CARS];
 
 export const CLASS_INFO: Record<CarClass, { label: string; description: string }> = {
-  kart: { label: '카트', description: '레이싱 리그 Z카트' },
+  kart: { label: '카트', description: '레이싱 리그 Z 카트' },
   street: { label: '스트리트', description: '핫해치 · 고성능 세단' },
   sports: { label: '스포츠', description: '로드 스포츠카 · 쿠페' },
   gt: { label: 'GT 레이스', description: 'GT4 · GT3 레이스카' },

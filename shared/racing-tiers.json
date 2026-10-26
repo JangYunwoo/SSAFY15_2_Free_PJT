@@ -3,7 +3,7 @@
   "tiers": [
     {
       "id": "silver",
-      "name": "Z카트",
+      "name": "Z 카트",
       "car": "카트",
       "body": "kart",
       "cls": "kart",
@@ -63,13 +63,13 @@
     }
   ],
   "assistProfiles": {
-    "_doc": "주행 보조 프로필 id → 클래스 (서버가 출발 티켓 · 방 참가 때 클래스와 짝이 맞는지 검사). 티어의 assistProfile = 그 클래스 기본. F1_PRACTICE_* = 다이아 보조 고르기(tiers.ts DIAMOND_ASSISTS mid · easy)",
-    "KART_ASSISTED": { "tier": "silver" },
-    "GT4_BALANCED": { "tier": "gold" },
-    "GT3_LIMITED": { "tier": "platinum" },
-    "F1_RAW": { "tier": "diamond", "diamondAssist": "off" },
-    "F1_PRACTICE_MID": { "tier": "diamond", "diamondAssist": "mid" },
-    "F1_PRACTICE_EASY": { "tier": "diamond", "diamondAssist": "easy" }
+    "_doc": "주행 보조 프로필 id → 클래스 (서버가 출발 티켓 · 방 참가 때 클래스와 짝이 맞는지 검사, 랭크전 · 랭크방은 클래스 기본만). 티어의 assistProfile = 그 클래스 기본. F1_PRACTICE_* = 다이아 연습 보조(tiers.ts DIAMOND_ASSISTS mid · easy). 코너 · 스핀 · 견인력 · ABS 세기는 tiers[].assist(또는 DIAMOND_ASSISTS), 여기는 트랙 복귀: outOfBounds = 코스 밖이면 몇 초 뒤 자동 복귀(0 = 안 함, 직접 R), offTrackSlow = 잔디 · 모래에서 느리게 몇 초면 복귀(0 = 안 함), handHold = 손 조작 코너 보조 허용. F1_RAW 는 자동 보정 · 자동 복귀 모두 없음 (넘어짐 · 맵 밖 추락 복귀만)",
+    "KART_ASSISTED": { "tier": "silver", "outOfBounds": 0.4, "offTrackSlow": 2.5, "handHold": true },
+    "GT4_BALANCED": { "tier": "gold", "outOfBounds": 0.5, "offTrackSlow": 0, "handHold": true },
+    "GT3_LIMITED": { "tier": "platinum", "outOfBounds": 0.5, "offTrackSlow": 0, "handHold": true },
+    "F1_RAW": { "tier": "diamond", "diamondAssist": "off", "outOfBounds": 0, "offTrackSlow": 0, "handHold": false },
+    "F1_PRACTICE_MID": { "tier": "diamond", "diamondAssist": "mid", "outOfBounds": 0.5, "offTrackSlow": 0, "handHold": true },
+    "F1_PRACTICE_EASY": { "tier": "diamond", "diamondAssist": "easy", "outOfBounds": 0.5, "offTrackSlow": 0, "handHold": true }
   },
   "_record": "record = 기록 서버(4a) 검증 계수: 최소 랩 = 맵 기준 랩(티어 기본 차 이상 랩타임) × minLapFactor, 최소 구간 = 기준 구간 × minSectorFactor. 스탯 최대 ±8% · 실버 드리프트 부스트 · 측정 오차를 넉넉히 봐 준다."
 }

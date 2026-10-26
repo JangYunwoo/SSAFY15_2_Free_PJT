@@ -24,6 +24,27 @@ class RacingRoomMatchTest {
         return new RacingRoomMatch("ABCDEF", "테스트", kind, "silver", MAP, ref, laps, capacity, aiFill, 0);
     }
 
+    @org.junit.jupiter.api.Test
+    void hostChangesMapOnlyWhileWaitingAndOthersMustReady() {
+        RacingRoomMatch m = room("FRIENDLY", 4, false, 3);
+        UUID host = UUID.randomUUID(), guest = UUID.randomUUID();
+        m.join(host, "host", "kart-red", "default", BALANCED, 0);
+        m.join(guest, "guest", "kart-red", "default", BALANCED, 0);
+        m.ready(guest, true);
+        String other = "seoul-namsan";
+        Ref otherRef = RacingLeagueData.resolve("silver", other, LocalDate.now(RacingLeagueService.KST));
+        assertThatThrownBy(() -> m.setMap(guest, other, otherRef)).isInstanceOf(IllegalArgumentException.class); // 방장만
+        int v = m.rosterVersion;
+        m.setMap(host, other, otherRef);
+        assertThat(m.mapId).isEqualTo(other);
+        assertThat(m.ref).isSameAs(otherRef);
+        assertThat(m.players.get(guest).ready).isFalse(); // 바뀐 맵을 보고 다시 준비
+        assertThat(m.rosterVersion).isGreaterThan(v); // 모두에게 방 보기 다시
+        m.ready(guest, true);
+        m.start(host, 0);
+        assertThatThrownBy(() -> m.setMap(host, MAP, ref)).isInstanceOf(IllegalArgumentException.class); // 출발 뒤에는 못 바꿈
+    }
+
     /** 사람 n 명 참가 · 준비 · 출발 · 불러오기 · 초록불까지. */
     List<UUID> started(RacingRoomMatch m, int n) {
         List<UUID> ids = new ArrayList<>();

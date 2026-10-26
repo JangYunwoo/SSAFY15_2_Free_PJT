@@ -46,7 +46,9 @@ export function racingLook(base: IslandLook, seed: number, opts: { helmet?: bool
     ...base,
     top: 'racing_suit', topColors: [main, trim], bottom: 'pants', pants: trim,
     hat: opts.helmet === false ? 'none' : 'racing_helmet_silver', hatColors: [helmetMain === main ? trim : helmetMain, '#ffffff'], visorUp: true,
-    number: opts.number ?? null,
+    // character.js 의 look.number 는 등판 무늬 '색'(문자열)이다 — 경기 번호를 넣으면 재질이 없는 메시가 생김 → 비움
+    number: null,
+    raceNumber: opts.number ?? null,
     acc: 'none', backAcc: 'none',
   };
 }

@@ -53,6 +53,14 @@ public class RacingRankService {
         return demoUnlock;
     }
 
+    /** 레이싱 경험치 (프로필에 함께). */
+    private RacingXpService xp;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void xpService(RacingXpService xp) {
+        this.xp = xp;
+    }
+
     public RacingRankService(JdbcClient db, RacingSeasonService seasons, RacingRewardService rewards) {
         this.db = db;
         this.seasons = seasons;
@@ -100,7 +108,8 @@ public class RacingRankService {
                 WHERE me.player_id=? AND o.season=me.season AND o.tier=me.tier AND o.rp > me.rp
                 """).param(playerId).query(Integer.class).single();
         var season = seasons.current();
-        return new ProfileView(season.id(), p.tier(), p.rp(), RacingRank.RP_MAX, series(p), p.peakTier(), games, rank, season.endsAt().toString(), demoUnlock);
+        return new ProfileView(season.id(), p.tier(), p.rp(), RacingRank.RP_MAX, series(p), p.peakTier(), games, rank, season.endsAt().toString(), demoUnlock,
+                xp == null ? null : xp.view(playerId));
     }
 
     // --- 랭킹 ---------------------------------------------------------------
