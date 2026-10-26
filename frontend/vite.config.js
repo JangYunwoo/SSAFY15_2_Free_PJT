@@ -29,7 +29,6 @@ export default defineConfig({
     fs: { allow: ['..'] },
   },
   build: {
-    rollupOptions: { input: { main:'index.html', battlePlay:'battle-play.html', battleReview:'battle-review.html', battleStudy:'battle-study.html' } },
     target: 'es2022',
     chunkSizeWarningLimit: 1500,
     // gzip 크기 계산을 건너뛴다 (큰 청크가 많아 배포 빌드 시간을 꽤 먹는다 · 결과물은 같음)
