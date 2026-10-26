@@ -16,7 +16,8 @@ export const SWATCHES = ['#FF6B6B', '#FF9F43', '#FECA57', '#A3CB38', '#1DD1A1', 
 export const UNSUPPORTED_REASON = 'This vehicle model does not support body-color editing yet.';
 export const CONFLICT_NOTE = '다른 곳에서 먼저 색을 바꿨어요. 지금 저장된 색으로 맞췄어요.';
 
-const appearanceOf = (primary) => normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary } });
+// 색만 바꾸고 바퀴 방식은 지금 저장된 것 그대로 (색을 바꿨다고 바퀴 선택이 풀리면 안 됨)
+const appearanceOf = (primary, keep) => normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary }, wheels: keep?.wheels });
 
 export function createPaintSession(item, save) {
   const supported = item?.appearanceCapability?.primaryPaint === 'vertex-weight-v1';
@@ -44,11 +45,17 @@ export function createPaintSession(item, save) {
     },
     pick(hex) {
       if (!state.supported || state.saving) return;
-      set({ draft: appearanceOf(hex), note: '', error: '' });
+      set({ draft: appearanceOf(hex, state.baseline.appearance), note: '', error: '' });
     },
     reset() {
       if (!state.supported || state.saving) return;
-      set({ draft: ORIGINAL, note: '', error: '' });
+      set({ draft: appearanceOf(null, state.baseline.appearance), note: '', error: '' });
+    },
+    // 다른 곳(바퀴 고르기)에서 저장된 새 외형을 이어받음: 고르던 색이 있으면 색만 남기고 바퀴 · 리비전은 서버 것으로
+    adopt(baseline) {
+      if (!baseline || state.saving) return;
+      const dirty = state.draft.paint.primary !== state.baseline.appearance.paint.primary;
+      set({ baseline, draft: dirty ? appearanceOf(state.draft.paint.primary, baseline.appearance) : baseline.appearance });
     },
     cancel() {
       if (state.saving) return;

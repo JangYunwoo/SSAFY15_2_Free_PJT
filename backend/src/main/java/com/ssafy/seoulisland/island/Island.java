@@ -40,6 +40,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -865,12 +866,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return copy;
     }
 
-    /** 외형 { v: 스키마, r: 리비전, p: "#RRGGBB" | null(원본 색) } */
+    /** 외형 { v: 스키마, r: 리비전, p: "#RRGGBB" | null(원본 색), w: 바퀴 방식(auto 면 없음) } */
     private static Map<String, Object> app(IslandVehicles.Card card) {
         Map<String, Object> app = new LinkedHashMap<>();
         app.put("v", 1);
         app.put("r", card.appearanceRevision());
         app.put("p", card.primary());
+        if (card.wheels() != null && !VehicleAppearance.WHEELS_AUTO.equals(card.wheels())) {
+            app.put("w", card.wheels());
+        }
         return app;
     }
 
@@ -881,14 +885,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 이미 같거나 더 새 리비전이면 아무것도 안 한다 (늦게 온 알림 · 중복 알림 무시). 모델 주소는 보내지 않는다 —
      * 보는 쪽은 가진 모델 그대로 색만 바꾼다.
      */
-    public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary) {
+    public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary, String wheels) {
         for (Resident r : List.copyOf(residents.values())) {
             IslandVehicles.Card card = r.vehicle;
             if (!r.joined || card == null || !card.assetId().equals(vehicleAssetId)
                     || revision <= card.appearanceRevision()) {
                 continue;
             }
-            r.vehicle = card.withAppearance(revision, primary);
+            r.vehicle = card.withAppearance(revision, primary, wheels);
             Map<String, Object> msg = new LinkedHashMap<>();
             msg.put("t", "vehicle-appearance");
             msg.put("residentId", r.id);

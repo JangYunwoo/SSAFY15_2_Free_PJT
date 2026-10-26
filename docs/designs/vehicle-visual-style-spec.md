@@ -383,6 +383,7 @@ GLB 안 바퀴는 지금 돌지 않으므로 새 차종 GLB 에 넣지 않는다
 | 원점 | XZ 가운데(±0.05), 바닥 y=0(±0.02) |
 | 노드 스케일 | 모든 노드 scale 1, 회전 없음 권장 |
 | 장면 extras | `seoulislandVehicle: { wheels: 'template', appearance?: { primaryPaint: { kind: 'vertex-weight-v1', attribute: '_SI_PAINT_0' } } }` |
+| AI 차체 바퀴 자리 | `seoulislandVehicle.wheelMask: { ok, attribute: '_SI_WHEEL_0', runs, axles: [{ z, y, r }], trackHalf }` + 정점 속성 `_SI_WHEEL_0` (1 = 생성 바퀴). 바퀴 선택(자동 · 생성된 바퀴 유지 · 기본 바퀴)에 씀. 확실하지 않으면 `ok: false` |
 
 ### 8.3 예산
 

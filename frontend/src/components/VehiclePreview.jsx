@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { loadGlb, fitBody, toonify, wheelPolicy, templateWheels } from '../game/myVehicle.js';
+import { loadGlb, fitBody, toonify, templateWheels } from '../game/myVehicle.js';
+import { applyWheelChoice } from '../game/wheelChoice.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 import { applyVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from '../game/vehicleAppearance.js';
 import { VIEW_LABEL, VIEWS } from '../vehicle/viewControls.js';
@@ -15,7 +16,8 @@ import { VIEW_LABEL, VIEWS } from '../vehicle/viewControls.js';
 // ============================================================
 // views: 정면 · 왼쪽 · 오른쪽 · 후면 단추 (AI 결과 확인). 차를 돌려서 그 면을 카메라 쪽으로
 const CAM_AZIMUTH = Math.atan2(1.5, 1.8); // 아래 카메라 자리(1.5R, ·, 1.8R)의 방위각
-export default function VehiclePreview({ url, height = 280, fit = 'car', appearance = null, onPaint = null, views = false }) {
+// wheels: 바퀴 방식(auto · generated · default) · onWheels(resolved): 이 모델에서 고를 수 있는 방식 · 자동 선택 이유
+export default function VehiclePreview({ url, height = 280, fit = 'car', appearance = null, onPaint = null, views = false, wheels = 'auto', onWheels = null }) {
   const ctl = useRef({ want: null }); // 단추로 고른 차 회전 (그리기 루프가 읽음)
   const [view, setView] = useState(null);
   const hostRef = useRef(null);
@@ -25,9 +27,14 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
   const [error, setError] = useState('');
   appearanceRef.current = appearance;
   onPaintRef.current = onPaint;
+  const wheelsRef = useRef(wheels), onWheelsRef = useRef(onWheels);
+  wheelsRef.current = wheels;
+  onWheelsRef.current = onWheels;
 
   // 색 초안이 바뀌면 uniform 만 바꿈 (모델 다시 받기 · 셰이더 다시 컴파일 없음)
   useEffect(() => { if (bodyRef.current) applyVehicleAppearance(bodyRef.current, appearance); }, [appearance]);
+  // 바퀴 방식이 바뀌면 그 자리에서 바꿔 끼움 (모델 다시 받기 없음)
+  useEffect(() => { if (bodyRef.current) onWheelsRef.current?.(applyWheelChoice(bodyRef.current, wheels)); }, [wheels]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -73,7 +80,9 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
           applyVehicleAppearance(body, appearanceRef.current);
           bodyRef.current = body;
           pivot.add(body);
-          if (wheelPolicy(obj) === 'template') pivot.add(templateWheels());
+          const w = applyWheelChoice(body, wheelsRef.current); // 섬 · 다른 주민 화면과 같은 바퀴
+          if (w.templateWheels === 'template') pivot.add(templateWheels());
+          onWheelsRef.current?.(w);
           onPaintRef.current?.(vehiclePaintKind(body));
         }
       })

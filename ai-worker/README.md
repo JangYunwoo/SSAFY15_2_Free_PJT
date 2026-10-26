@@ -133,6 +133,14 @@ ends in a car that is recognisably a car, in the player's design:
    frontend (`myVehicle.wheelPolicy`) hides its template wheels for
    `embedded`, shows them for `template`; GLBs without the field (saved before
    this contract) keep the old behaviour (`embedded`).
+   A model body (`body: "model"`) also declares `wheelMask` (`wheel_mask.py`):
+   `{ok, attribute: "_SI_WHEEL_0", runs, axles: [{z, y, r}], trackHalf}` plus a
+   per-vertex `_SI_WHEEL_0` (1 = generated wheel), found by rule from the
+   ground-touching runs of the side silhouette. Unsure → `{ok: false, reason}`
+   and no attribute. The game uses it for the player's wheel choice
+   (`frontend/src/game/wheelChoice.js`: auto · generated · default — default
+   clips the generated wheels in that car's material and mounts stable wheels
+   on the same axles). Template bodies already carry default wheels.
 6. **Thumbnail**: rendered from the same final colours, softened like the
    game's `soft()`; grey only when there are no colours.
 
@@ -368,6 +376,7 @@ contains the secret, the lease token, or a URL with a query string.
 | `MAX_SYSTEM_RETRIES` | `2` | backend's budget, mirrored for the downgrade rule above |
 | `MAX_INPUT_BYTES` | `26214400` | refuse oversized inputs before buffering |
 | `FAKE_DELAY_SECONDS` | `0.05` | artificial pause in the fake provider |
+| `FAKE_BODY` | `template` | fake provider: `model` hands the same car back as a fused model body (quality gate + wheel mask without a GPU) |
 | `LOG_LEVEL` | `INFO` | standard logging level name |
 | `PHOTO_ANALYSIS_ENABLED` | `true` | poll `/internal/v1/vehicle-image-jobs` before the generation queue |
 | `PHOTO_ANALYSIS_TIMEOUT_SECONDS` | `60` | per analysis job budget (lease is 120 s); past it → `JOB_TIMEOUT` |

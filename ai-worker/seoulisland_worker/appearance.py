@@ -31,6 +31,8 @@ CONTRACT = "seoulisland-vehicle-v3"
 APPEARANCE_VERSION = 1
 PRIMARY_PAINT_KIND = "vertex-weight-v1"
 PAINT_ATTRIBUTE = "_SI_PAINT_0"
+#: Generated-wheel mask of a model body (1.0 = wheel vertex), see `wheel_mask`.
+WHEEL_ATTRIBUTE = "_SI_WHEEL_0"
 
 #: Template parts that are primary body paint wherever the drawing shows the
 #: main colour. Glass, tyres, hubs, bumpers, lights and the floor never are.

@@ -53,13 +53,14 @@ public class IslandVehicles {
      * @param template   기능 템플릿 코드·버전·붙임새 · 차종 bodyClass · 등급 grade (보는 쪽 차체·바퀴 자리)
      * @param appearanceRevision 외형 리비전 (보는 쪽은 더 큰 리비전만 적용)
      * @param primary    차체 색 {@code #RRGGBB}, 원본 색이면 null
+     * @param wheels     바퀴 방식 auto · generated · default (겉모습만)
      */
     public record Card(UUID assetId, String glbKey, Map<String, Object> template,
-            long appearanceRevision, String primary, Map<String, Artifact> artifacts) {
+            long appearanceRevision, String primary, String wheels, Map<String, Artifact> artifacts) {
 
         /** 같은 차의 새 외형 (모델·템플릿은 그대로 → 보는 쪽이 GLB 를 다시 받지 않는다) */
-        Card withAppearance(long revision, String primary) {
-            return new Card(assetId, glbKey, template, revision, primary, artifacts);
+        Card withAppearance(long revision, String primary, String wheels) {
+            return new Card(assetId, glbKey, template, revision, primary, wheels, artifacts);
         }
     }
 
@@ -133,7 +134,7 @@ public class IslandVehicles {
             }
         }
         return new Card(asset.getId(), verifiedModelKey(asset), template,
-                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary(), artifacts);
+                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary(), appearance.wheels(), artifacts);
     }
 
     /**

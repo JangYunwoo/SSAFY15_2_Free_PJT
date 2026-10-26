@@ -55,6 +55,26 @@ class VehicleAppearanceTest {
     }
 
     @Test
+    @DisplayName("바퀴 방식: auto · generated · default 만, 없으면 auto. auto 는 저장 · 응답 모양에 키를 남기지 않는다")
+    void 바퀴_방식() {
+        assertThat(write("{\"schemaVersion\":1,\"paint\":{\"primary\":null}}").wheels()).isEqualTo("auto");
+        Appearance def = write("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#5aa9e6\"},\"wheels\":\"default\"}");
+        assertThat(def.wheels()).isEqualTo("default");
+        assertThat(def.primary()).isEqualTo("#5AA9E6");
+        assertThat(def.view()).containsEntry("wheels", "default");
+        assertThat(write("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"wheels\":\"generated\"}").view()).containsEntry("wheels", "generated");
+        assertThat(write("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"wheels\":\"auto\"}").view()).doesNotContainKey("wheels");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"wheels\":null}", ErrorCode.INVALID_APPEARANCE, "appearance.wheels");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"wheels\":\"none\"}", ErrorCode.INVALID_APPEARANCE, "appearance.wheels");
+        // 읽기는 관대: 모르는 값 · 깨진 색에도 바퀴는 살리고, 모르는 바퀴 값은 auto
+        assertThat(VehicleAppearance.read("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#00FF00\"},\"wheels\":\"default\"}", json))
+                .isEqualTo(new Appearance("#00FF00", "default"));
+        assertThat(VehicleAppearance.read("{\"schemaVersion\":1,\"paint\":{\"primary\":\"red\"},\"wheels\":\"default\"}", json).wheels()).isEqualTo("default");
+        assertThat(VehicleAppearance.read("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"wheels\":\"hover\"}", json).wheels()).isEqualTo("auto");
+        assertThat(VehicleAppearance.read("{\"schemaVersion\":1,\"paint\":{\"primary\":null}}", json)).isEqualTo(Appearance.ORIGINAL);
+    }
+
+    @Test
     @DisplayName("모르는 schemaVersion 은 UNSUPPORTED_APPEARANCE_SCHEMA")
     void 모르는_스키마() {
         rejected("{\"schemaVersion\":2,\"paint\":{\"primary\":null}}", ErrorCode.UNSUPPORTED_APPEARANCE_SCHEMA, null);
