@@ -62,4 +62,16 @@ class RacingRankTest {
             assertThat(seed.aiLap()).isGreaterThan(seed.refLap());
         }
     }
+
+    /** 맵 고르기 · 방 · 랭크전에 내놓는 맵 = 서울섬 지도 코스 (클래스마다 8곳 이상, 기록 맵의 부분 집합) · 랭크전은 늘 그 맵에서. */
+    @Test
+    void offeredMapsAreSeoulIslandCoursesAndRankedUsesThem() {
+        assertThat(RacingRank.REAL_MAP_SHARE).isEqualTo(1.0);
+        for (String tier : RacingLeagueData.TIERS) {
+            var offered = RacingLeagueData.offeredMaps(tier);
+            assertThat(offered).as(tier).hasSizeGreaterThanOrEqualTo(8);
+            assertThat(offered).as(tier).allMatch(id -> id.startsWith("seoul-isl-"));
+            assertThat(RacingLeagueData.realMaps(tier)).as(tier).containsAll(offered);
+        }
+    }
 }

@@ -106,6 +106,13 @@ export function tierTracks(tier: TierId): TrackEntry[] {
   return ids.map((id) => SEOUL_TRACKS.find((t) => t.id === id) ?? TRACKS.find((t) => t.id === id)).filter((t): t is TrackEntry => !!t);
 }
 
+/** 맵 고르기 · 방 맵 · 랭크전에 내놓는 맵 (maps.json offer: 서울섬 지도 코스, 검증 통과분). 지난 기록 맵은 tierTracks. */
+export function offeredTracks(tier: TierId): TrackEntry[] {
+  const offer = new Set((MAPS as RacingMaps).offer?.[tier] ?? []);
+  const list = tierTracks(tier).filter((t) => offer.has(t.id));
+  return list.length ? list : tierTracks(tier);
+}
+
 /** Circuits offered in the menu: every real circuit, in calendar order (the test track stays reachable by URL, ?track=test). */
 export const FEATURED_TRACKS: TrackEntry[] = TRACKS.filter((t) => t.id !== 'test');
 

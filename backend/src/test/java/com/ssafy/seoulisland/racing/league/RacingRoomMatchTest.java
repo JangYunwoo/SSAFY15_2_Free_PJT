@@ -134,6 +134,37 @@ class RacingRoomMatchTest {
         assertThat(RacingRoomService.lapTimes(m, r1)).hasSize(3);
     }
 
+    /** 결승 뒤 위치도 받아 방에 보냄 (판정 · 순위는 그대로): 결승선 판정 반경(25 m) 앞에 선 차로 남아 뒤차를 막던 것. */
+    @Test
+    void 결승_뒤에도_위치를_받아_다른_화면에서_멈춘_차가_되지_않는다() {
+        RacingRoomMatch m = room("FRIENDLY", 8, false, 1);
+        List<UUID> ids = started(m, 2);
+        List<Report> all = new ArrayList<>(drive(ids.get(0), 0, m.startAt, 1.0, 1, -1));
+        all.addAll(drive(ids.get(1), 1, m.startAt, 1.4, 1, -1));
+        Map<Integer, UUID> sender = new java.util.HashMap<>(Map.of(0, ids.get(0), 1, ids.get(1)));
+        assertThat(feed(m, sender, all)).isZero();
+        var a = m.players.get(ids.get(0));
+        assertThat(a.finished).isTrue();
+        assertThat(m.phase).isEqualTo("finished"); // 둘 다 들어옴 (빠른 차가 결승 뒤에도 보냄)
+        double rank = a.rank, time = a.finishTime;
+        // 결승 뒤 보낸 위치 → 방 위치 묶음에 그대로, 순위 · 시간은 그대로
+        RacingRoomMatch m2 = room("FRIENDLY", 8, false, 1);
+        List<UUID> ids2 = started(m2, 2);
+        List<Report> fast = drive(ids2.get(0), 0, m2.startAt, 1.0, 1, -1);
+        feed(m2, Map.of(0, ids2.get(0)), new ArrayList<>(fast));
+        var a2 = m2.players.get(ids2.get(0));
+        assertThat(a2.finished).isTrue();
+        Report last = fast.get(fast.size() - 1);
+        long t = last.t() + 50;
+        assertThat(m2.position(ids2.get(0), 0, 100_000, new double[] { last.x() + 1, 0, last.z() }, new double[] { 0, 0, 0, 1 }, new double[] { 10, 0, 0 }, 0, t)).isNull();
+        double[] state = m2.states().stream().filter(x -> x[0] == 0).findFirst().orElseThrow();
+        assertThat(state[1]).isEqualTo(last.x() + 1);
+        assertThat(state[12]).isEqualTo(t);
+        assertThat(a2.finished).isTrue();
+        assertThat(rank).isEqualTo(1);
+        assertThat(time).isPositive();
+    }
+
     @Test
     void 속도_상한과_순간이동은_받지_않고_되돌린다() {
         RacingRoomMatch m = room("FRIENDLY", 2, false, 1);
