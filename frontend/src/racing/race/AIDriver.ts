@@ -184,7 +184,7 @@ export class AIDriver {
     const tyre = ph0.tyreGrip;
     const gripNow = Math.min(1, ((tyre[0] + tyre[1] + tyre[2] + tyre[3]) / 4) * (0.5 + 0.5 * Math.min(ph0.aero.front * ph0.wake.front, ph0.aero.rear * ph0.wake.rear)));
     for (const o of others) {
-      if (o === v) continue;
+      if (o === v || this.ghost) continue;
       const op = this.trackPos(o);
       let ahead = op.s - me.s;
       if (ahead > length / 2) ahead -= length;
@@ -293,7 +293,7 @@ export class AIDriver {
       const b = line.brakeAt(s);
       return (tyreGrip * (b0 + aeroLeft * (b - b0))) / b;
     };
-    const pace = this.profile.pace * this.rules.speedFactor;
+    const pace = (this.paceOverride ?? this.profile.pace) * this.rules.speedFactor;
     // The plan's speeds assume clean-air acceleration. In a tow the car really accelerates
     // harder, so it drives to the corner / braking limits instead (it can only go as fast
     // as the physics lets it). Flat-out straights stay flat out.
@@ -424,6 +424,11 @@ export class AIDriver {
 
   /** Race control: speed as a share of racing pace (VSC, yellows) and no passing. */
   readonly rules = { speedFactor: 1, noPassing: false };
+
+  /** 서버 AI 기록을 따라가는 페이스 (race/AiSchedule): 있으면 profile.pace 대신. */
+  paceOverride: number | null = null;
+  /** 다른 차를 통과하는 중 (race/AiSchedule 고스트 추월): 다른 차를 피하거나 따라 서지 않는다. */
+  ghost = false;
 
   /** Starting the race / after a reset. */
   resetState(): void {

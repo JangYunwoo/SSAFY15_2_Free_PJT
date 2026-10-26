@@ -35,13 +35,31 @@ class RacingRankTest {
 
     @Test
     void aiFieldIsDeterministicAndRankCounts() {
-        var a = RacingRank.aiField("gold", new BigDecimal("90"), 3, 7, 42);
-        var b = RacingRank.aiField("gold", new BigDecimal("90"), 3, 7, 42);
+        var a = RacingRank.aiField("gold", new BigDecimal("90"), new BigDecimal("3"), 3, 7, 42);
+        var b = RacingRank.aiField("gold", new BigDecimal("90"), new BigDecimal("3"), 3, 7, 42);
         assertThat(a).isEqualTo(b);
         assertThat(a).hasSize(7);
         assertThat(a.get(0).time()).isLessThan(a.get(6).time());
         assertThat(RacingRank.rankAgainst(a, new BigDecimal("1"))).isEqualTo(1);
         assertThat(RacingRank.rankAgainst(a, null)).isEqualTo(8);
         assertThat(RacingRank.rankAgainst(a, a.get(2).time().add(BigDecimal.ONE))).isEqualTo(4);
+    }
+
+    /** 서버 AI 기록 기준: 노출된 실제 맵은 모두 잰 AI 랩(이론 랩보다 느림) · 출발 손실이 있고, 사다리 첫 칸도 그 AI 가 낼 수 있는 시간. */
+    @Test
+    void aiFieldUsesMeasuredAiLapsSoScreenAiCanKeepUp() {
+        for (String tier : RacingLeagueData.TIERS) {
+            for (String mapId : RacingLeagueData.realMapIds(tier)) {
+                var ref = RacingLeagueData.resolve(tier, mapId, java.time.LocalDate.now(RacingLeagueService.KST));
+                assertThat(ref.aiLap()).as(tier + "/" + mapId).isGreaterThan(ref.refLap());
+                assertThat(ref.aiStart().signum()).as(tier + "/" + mapId).isGreaterThanOrEqualTo(0);
+                var field = RacingRank.aiField(tier, ref.aiLap(), ref.aiStart(), 3, 9, 1);
+                // 가장 빠른 AI 도 페이스 1 기록(랩 × 3 + 출발 손실)보다 느림 → 화면 속 AI(최고 페이스 1.1)가 따라갈 수 있다
+                double paceOne = ref.aiLap().doubleValue() * 3 + ref.aiStart().doubleValue();
+                assertThat(field.get(0).time().doubleValue()).as(tier + "/" + mapId).isGreaterThan(paceOne);
+            }
+            var seed = RacingLeagueData.resolve(tier, "random-" + tier + "-" + RacingLeagueData.poolSeeds(tier).get(0), java.time.LocalDate.now(RacingLeagueService.KST));
+            assertThat(seed.aiLap()).isGreaterThan(seed.refLap());
+        }
     }
 }
