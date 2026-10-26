@@ -25,6 +25,7 @@ import { loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 import { racingFlow, type RacingFlow } from '../flags';
 import TRACK_INFO from '../../../../shared/racing-tracks/trackinfo.json';
+import { copyText, roomCodeFrom, roomInvite } from './roomCode';
 import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, flowBack, type PlayType, type RaceSetup } from './raceSetup';
 
 /**
@@ -903,9 +904,11 @@ export class RacingCenter {
     else if (act === 'mjoin-go') { const room = this.joining; if (room) void this.enterRoom(() => racingRoomApi.join(room.id, this.carBody(room.tier as TierId))); }
     else if (act === 'mjoin') void this.enterRoom(() => racingRoomApi.join(value, this.carBody((this.multi.rooms?.find((r) => r.id === value)?.tier ?? null) as TierId | null)));
     else if (act === 'mcode') {
-      const code = (this.root.querySelector<HTMLInputElement>('.rc-code')?.value ?? '').trim();
+      // 초대 문구를 통째로 붙여 넣어도 코드만 골라 냄
+      const code = roomCodeFrom(this.root.querySelector<HTMLInputElement>('.rc-code')?.value ?? '');
       if (code) void this.enterRoom(() => racingRoomApi.joinByCode(code, this.carBody(null)));
     }
+    else if (act === 'lcopy') void this.copyRoomCode();
     else if (act === 'lready') this.room?.ready(!this.myRoomPlayer()?.ready);
     else if (act === 'lstart') this.room?.start();
     else if (act === 'lleave') void this.leaveRoom();
@@ -1502,6 +1505,19 @@ export class RacingCenter {
     this.show('lobby');
   }
 
+  /** 대기실 코드 복사 결과 (버튼 글자 2.5초). */
+  private copied: { at: number; ok: boolean } | null = null;
+
+  /** 대기실 코드 복사: 친구에게 보낼 초대 문구째 클립보드로, 버튼에 결과 잠깐 (방 갱신으로 다시 그려도 유지). */
+  private async copyRoomCode(): Promise<void> {
+    const r = this.room?.room;
+    if (!r) return;
+    const ok = await copyText(roomInvite(r.code, findTier(r.tier as TierId).name, mapName(r.tier as TierId, r.mapId)));
+    this.copied = { at: Date.now(), ok };
+    if (this.screen === 'lobby') this.show('lobby');
+    setTimeout(() => { if (this.screen === 'lobby') this.show('lobby'); }, 2600);
+  }
+
   private onRoomUpdate(client: RoomClient, r: RoomView): void {
     if (client !== this.room || this.closed) return;
     if (r.phase === 'loading' && !this.netRace) { void this.startNetRace(client); return; }
@@ -1546,12 +1562,12 @@ export class RacingCenter {
         </div>
         <h2>방 목록</h2><div class="rc-chips">${TIERS.map((t) => chip(`mtier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === m.tier)).join('')}<button type="button" class="rc-chip" data-act="mrefresh">↻ 새로 고침</button></div>
         ${list}
-        <h2>코드로 참가</h2><div class="rc-chips"><input class="rc-code" maxlength="6" autocapitalize="characters" placeholder="방 코드" aria-label="방 코드"><button type="button" class="rc-chip" data-act="mcode">참가</button></div>
+        <h2>코드로 참가</h2><div class="rc-chips"><input class="rc-code" maxlength="200" autocapitalize="characters" placeholder="방 코드 (초대 문구 붙여 넣기도 돼요)" aria-label="방 코드"><button type="button" class="rc-chip" data-act="mcode">참가</button></div>
         <p class="rc-note">코드로 참가하면 지금 고른 ${esc(findTier(s.tier).name)} 차로 들어가요 (방 클래스가 다르면 방 목록에서 참가하세요).</p>`;
     }
     const pickNote = s.tier === m.tier && s.map !== 'random' ? `📍 고른 맵 (${mapName(m.tier, s.map === 'daily' ? dailyTrackId(m.tier) : s.trackId)})` : '📍 고른 맵 (맵 화면에서 이 티어 실제 맵 · 오늘의 서킷을 고르면)';
     return `${m.error ? `<p class="rc-note rc-record">${esc(m.error)}</p>` : ''}
-      <h2>코드로 참가</h2><div class="rc-chips"><input class="rc-code" maxlength="6" autocapitalize="characters" placeholder="방 코드" aria-label="방 코드"><button type="button" class="rc-chip" data-act="mcode">참가</button></div>
+      <h2>코드로 참가</h2><div class="rc-chips"><input class="rc-code" maxlength="200" autocapitalize="characters" placeholder="방 코드 (초대 문구 붙여 넣기도 돼요)" aria-label="방 코드"><button type="button" class="rc-chip" data-act="mcode">참가</button></div>
       <h2>방 목록</h2><div class="rc-chips">${TIERS.map((t) => chip(`mtier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === m.tier)).join('')}<button type="button" class="rc-chip" data-act="mrefresh">↻ 새로 고침</button></div>
       ${list}
       <h2>방 만들기</h2><div class="rc-chips">${chip('mkind:FRIENDLY', '🤝 친선방', !ranked, '누구나 · 맵 · 랩 · AI 채우기')}${chip('mkind:RANKED', '🎖️ 랭크방', ranked, '같은 티어만 · AI 없음 · 4명 이상 · RP')}</div>
