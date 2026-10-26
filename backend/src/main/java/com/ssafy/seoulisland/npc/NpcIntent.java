@@ -170,7 +170,8 @@ final class NpcIntent {
                     new Button("go_ride", place, "", "🚗 내 차 타고 가기"), Button.of("talk", "💬 다른 얘기 하기")));
         }
         if (FOLLOW_WORDS.matcher(flat).find()) {
-            return new Result(FOLLOW_ME, "", "", List.of(Button.of("follow", "👣 따라와 줘"), Button.of("talk", "💬 다른 얘기 하기")));
+            // [👍 알았어] (close): 주민이 받아들이면 대답 뒤 대화창이 닫히고 주민이 따라온다. 거절하면 창은 그대로 (npcButtons.pressOffer)
+            return new Result(FOLLOW_ME, "", "", List.of(new Button("follow", "", "", FOLLOW_OK, true), Button.of("talk", "💬 다른 얘기 하기")));
         }
         if (INVITE.matcher(flat).find()) {
             return new Result(GO_WITH_UNKNOWN, "", "", List.of(Button.of("places", "📍 같이 갈 곳 고르기")));
@@ -181,7 +182,7 @@ final class NpcIntent {
     // ---- 주민이 먼저 한 제안 → 고르기 두 버튼 (1025 #8) ----
 
     /** 주민 대답의 제안 종류: 부탁(퀘스트) · 같이 가기 */
-    static final String OFFER_QUEST = "quest", OFFER_TOGETHER = "together";
+    static final String OFFER_QUEST = "quest", OFFER_TOGETHER = "together", OFFER_FOLLOW_KIND = "follow";
 
     /** 부탁(퀘스트) 제안: "부탁 하나 들어줄래?" · "좀 도와줄래?" · "심부름 하나 해 줄래?" · "이것 좀 가져다줄래?" (띄어쓰기를 지운 말). "도와줄게" 같은 주민의 도움 약속은 아니다 */
     static final Pattern OFFER_QUEST_WORDS = Pattern.compile("부탁(하나|한가지|좀|이하나|이있는데|있는데|해도|할게|할까|들어)|"
@@ -194,9 +195,13 @@ final class NpcIntent {
     /** 놀이와 같이 나오면 제안: "낚시 할래?" · "카트 한 판?" */
     static final Pattern OFFER_PLAY = Pattern.compile("하자|할래|할까|한판|해볼래|해볼까");
     /** 지금이 아닌 제안: 미룸 ("다음에 같이 가자" · "나중에 부탁할게") */
+    /** 주민이 따라가겠다 · 데려가 달라는 말 ("나도 따라갈게" · "따라가도 돼?" · "데려가 줘") → [👍 알았어] [다음에 하기] */
+    static final Pattern OFFER_FOLLOW = Pattern.compile("따라갈(게|래|까|께)|따라가도(돼|될까|되)|따라가줄게|따라가볼까|데려가(줘|줄래|줄수)");
+    /** 따라오기를 받아들이는 버튼 문구 (플레이어가 "따라와" · 주민이 "따라갈게") */
+    static final String FOLLOW_OK = "👍 알았어";
     static final Pattern OFFER_LATER = Pattern.compile("다음에|나중에|담에|언젠가|다음번");
     /** 같이 가기 거절 ("오늘은 같이 못 가" · "가지 말자") */
-    static final Pattern OFFER_NOT = Pattern.compile("못가|못갈|안갈래|안갈거|못놀|말자");
+    static final Pattern OFFER_NOT = Pattern.compile("못가|못갈|안갈래|안갈거|못놀|말자|안따라|못따라");
 
     /**
      * 주민 대답에 든 제안 → 고르기 두 버튼 (1025 #8). 누르면 행동하고 대화를 닫는다 ({@link Button#close}).
@@ -213,6 +218,9 @@ final class NpcIntent {
         String kind = offerIn(speech);
         if (OFFER_QUEST.equals(kind)) {
             return List.of(new Button("request", "", "", "수락하기", true), later());
+        }
+        if (OFFER_FOLLOW_KIND.equals(kind)) {
+            return List.of(new Button("follow", "", "", FOLLOW_OK, true), later());
         }
         if (OFFER_TOGETHER.equals(kind)) {
             String said = normalize(speech);
@@ -241,6 +249,9 @@ final class NpcIntent {
         }
         if (OFFER_NOT.matcher(flat).find()) {
             return null;
+        }
+        if (OFFER_FOLLOW.matcher(flat).find()) {
+            return OFFER_FOLLOW_KIND;
         }
         if (OFFER_TOGETHER_WORDS.matcher(flat).find()
                 || (placeIn(said) != null && OFFER_GO.matcher(flat).find()) || (gameIn(said) != null && OFFER_PLAY.matcher(flat).find())) {

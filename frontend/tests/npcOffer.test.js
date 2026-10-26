@@ -49,7 +49,16 @@ test('[다음에 하기] → end (짧은 인사) + 대화 닫기', async () => {
 
 test('보통 버튼은 대화를 닫지 않음 · 바쁘면(null) 그대로', async () => {
   const talk = fakeTalk();
-  const r = await pressOffer(talk, { action: 'follow', label: '👣 따라와 줘' }, '12:00');
+  const r = await pressOffer(talk, { action: 'go_walk', place: 'namsan', label: '🚶 걸어서 같이 가기' }, '12:00');
   assert.equal(r.end, undefined);
   assert.equal(await pressOffer({ act: async () => null }, WALK[0], '12:00'), null);
+});
+
+test('[👍 알았어] 따라오기: 받아들이면 대답 뒤 대화창을 닫음 · 거절(ok=false)이면 닫지 않음', async () => {
+  const yes = await pressOffer({ act: async () => ({ ok: true, action: 'follow', speech: '그래, 따라갈게!' }) },
+    { action: 'follow', label: '👍 알았어', close: true }, '12:00');
+  assert.equal(yes.end, true);
+  const no = await pressOffer({ act: async () => ({ ok: false, action: 'follow', speech: '지금은 졸려서 안 돼…' }) },
+    { action: 'follow', label: '👍 알았어', close: true }, '12:00');
+  assert.equal(no.end, undefined);
 });
