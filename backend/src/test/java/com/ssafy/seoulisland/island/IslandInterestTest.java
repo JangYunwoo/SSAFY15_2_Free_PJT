@@ -185,6 +185,25 @@ class IslandInterestTest {
     }
 
     @Test
+    @DisplayName("층이 있는 건물: 같은 층 사람끼리만 보이고 다른 층과는 섞이지 않는다")
+    void 건물_층까지_장소() throws Exception {
+        Guest a = new Guest(0, 0);
+        Guest b = new Guest(0, 0);
+        Guest c = new Guest(0, 0);
+        a.move(1, 1, "shop:farmtower:2");
+        b.move(2, 2, "shop:farmtower:2");
+        c.move(3, 3, "shop:farmtower:3");
+        ticks(1);
+        a.got.clear();
+        b.move(4, 4, "shop:farmtower:2");
+        c.move(5, 5, "shop:farmtower:3");
+        ticks(1);
+        assertThat(a.statesOf(b)).as("같은 층").hasSize(1);
+        assertThat(a.statesOf(b).get(0).path("pl").stringValue()).isEqualTo("shop:farmtower:2");
+        assertThat(a.statesOf(c)).as("다른 층").isEmpty();
+    }
+
+    @Test
     @DisplayName("roster: 들어오고 1초 뒤 처음, 그 뒤 5초마다 — 먼 주민만(대강 자리), 가까움 · 중간은 빠짐")
     void roster_간격() throws Exception {
         Guest me = new Guest(0, 0);

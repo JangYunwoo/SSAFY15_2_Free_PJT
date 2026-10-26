@@ -553,14 +553,28 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } catch { /* 배지는 다음에 다시 */ }
   }
   function myPlace() {
-    if (mode === 'interior' && housing.active) return `space:${housing.space.spaceId}`;
-    if (mode === 'interior') return `shop:${interior?.kind || shopDoor?.shop || 'home'}`;
+    if (mode === 'interior') return interiorPlace();
     if (mode === 'mini') return `mini:${miniEntry?.game || 'game'}`;
     if (roadRoom.place) return roadRoom.place; // 같이 달리기 레이스 공간 (같은 방 사람끼리만 보임)
     if (trainRide) return 'train';
     if (taxi.riding) return 'boat';
     if (tour) return 'tour';
     return 'world';
+  }
+  // 건물 안 장소: 회원 집·부동산 방문 space:<id> · 가게 shop:<kind> · 층이 있는 건물은 층까지 (농장 빌딩 shop:farmtower:<층> · 주거 건물 shop:residence:<건물>-<층>)
+  function interiorPlace() {
+    if (housing.active) return `space:${housing.space.spaceId}`;
+    const kind = interior?.kind || shopDoor?.shop || 'home';
+    if (interior?.farmTower) return `shop:${kind}:${interior.farmTower.floor}`;
+    if (interior?.residence) return `shop:${kind}:${interior.residence.code}-${interior.residence.floor}`;
+    return `shop:${kind}`;
+  }
+  // 같이 들어가는 방: 방 안 자리를 보내고 같은 방(같은 장소 문자열) 주민을 방 안에 그림
+  //  손님 집 · 모델하우스(home)는 사람마다 다른 방이라 혼자 (회원 집 방문은 space: 로 같이)
+  function sharedRoom() {
+    if (mode !== 'interior' || !interior?.player) return null;
+    if (!housing.active && interior.kind === 'home') return null;
+    return interiorPlace();
   }
   // 벤치에 앉기 (가까이 가서 E): 플레이어에게 가까운 빈 자리 · 벤치 앞을 봄 · 움직이거나 E·Space 로 일어남
   function sitOnBench(it) {
@@ -577,10 +591,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     seated = null;
   }
   function myPose() {
-    if (mode === 'interior' && housing.active && interior?.player) {
+    if (sharedRoom()) {
       const p = interior.player.position;
       const parked=car.root.visible && car.parked ? {x:car.pos.x,z:car.pos.z,h:car.heading,d:false} : null;
-      return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a:keys.size && !ui.get().shop && !ui.get().chatOpen ? 'walk' : 'idle',pl:myPlace(),car:parked };
+      return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a:keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle',pl:myPlace(),car:parked };
     }
     const p = player.position;
     const a = taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
@@ -593,7 +607,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (place === 'train') return '🚃 순환열차 타는 중';
     if (place === 'boat') return '🚤 수상택시 타는 중';
     if (place === 'tour') return '🔭 팔각정 망원경 보는 중';
-    if (place?.startsWith('shop:')) { const k = place.slice(5); return k === 'home' ? '🏠 집에서 쉬는 중' : `🛍️ ${SHOP_INFO[k]?.title || '가게'} 안`; }
+    if (place?.startsWith('shop:')) {
+      const [k, sub] = place.slice(5).split(':');
+      if (k === 'home') return '🏠 집에서 쉬는 중';
+      if (k === 'farmtower') return `🌱 농장 빌딩 ${sub || 1}층`;
+      if (k === 'residence') { const b = RESIDENCE_BY_CODE.get(sub?.replace(/-\d+$/, '')); return `🏢 ${b?.name || '주거 건물'} 안`; }
+      return `🛍️ ${SHOP_INFO[k]?.title || (k === 'farmshop' ? '농장 상점' : '가게')} 안`;
+    }
     if (place?.startsWith('mini:')) return `🎮 ${GAMES[place.slice(5)]?.meta?.title || '미니게임'} 하는 중`;
     return `📍 ${zoneAt(x, z)}`;
   }
@@ -2666,11 +2686,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
       if (dialog) typeDialog(dt);
       tickClock(dt);
-      if (housing.active) {
+      const room = sharedRoom();
+      if (room) {
         const p=interior.player.position;
         placeLabels.update(camera,{show:false,me:player.position,others});
-        others.update(dt,t,interior.camera,{show:true,me:p,meVisible:interior.player.visible&&!interior.fpSeen,space:housing.space.spaceId,scene:interior.scene});
-        pollHome();
+        others.update(dt,t,interior.camera,{show:true,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene});
+        if (housing.active) pollHome();
       }
       renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
@@ -2679,7 +2700,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       dayNight.applyMini(mini, gameMinutes / 60);
       renderer.render(mini.scene, mini.camera);
     }
-    if (mode !== 'world' && !(mode === 'interior' && housing.active) && player) syncOthers(dt, t, false);
+    if (mode !== 'world' && !sharedRoom() && player) syncOthers(dt, t, false);
     raf = requestAnimationFrame(frame);
   }
 
