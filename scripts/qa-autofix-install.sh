@@ -39,6 +39,8 @@ if $windows; then
   bash_exe="$(cygpath -w "$(command -v bash)")"
   schtasks //create //tn "$TASK" //sc minute //mo 10 //f \
     //tr "\"$bash_exe\" -lc 'exec >> $LOG_DIR/run.log 2>&1; date; cd $ROOT && ./scripts/qa-autofix.sh'" >/dev/null
+  # 기본값은 "배터리면 시작 안 함" 이라 노트북에서는 줄만 서고 안 돈다. 끈다
+  powershell.exe -NoProfile -Command "Set-ScheduledTask -TaskName $TASK -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2))" >/dev/null
 else
   # cron 은 PATH 가 짧아서 지금 PATH 를 같이 적는다 (glab · claude 찾기)
   line="*/10 * * * * PATH=\"$PATH\" && cd \"$ROOT\" && ./scripts/qa-autofix.sh >> \"$LOG_DIR/run.log\" 2>&1"
