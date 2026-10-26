@@ -2,6 +2,7 @@ import '../racing.css'; // .racing-root 전체 화면 레이어 (세션을 아�
 import './center.css';
 import type * as THREE from 'three';
 import type { RaceResult, RacingSession } from '../core/RacingSession';
+import { playerLabel } from '../core/playerName';
 import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
 import { CARS, customCar, findCar, type CarDefinition } from '../vehicle/cars';
 import { offeredTracks, tierTracks } from '../world/tracks';
@@ -77,6 +78,8 @@ export interface RacingCenterOptions {
   companion?: CompanionRace;
   /** 내 섬 캐릭터 외형 (카트 · 그린 차 운전석에 앉힘). */
   look?: () => unknown;
+  /** 내 섬 닉네임 (순위표 · 결과에 'YOU' 대신). 없으면 '나'. */
+  nickname?: () => string | null | undefined;
 }
 
 /**
@@ -283,7 +286,7 @@ export class RacingCenter {
         quality: s.quality,
         grid: [
           { name: c.name, carId: silver[0].id, driver: 'ai', livery: color === null ? null : { color, accent: 0xffffff } },
-          { name: '나', carId: mine ? s.carId : silver[0].id, driver: 'me' },
+          { name: playerLabel(this.opts.nickname?.()), carId: mine ? s.carId : silver[0].id, driver: 'me' },
         ],
         onRaceEvent: (e) => {
           if (session === this.session) c.onEvent(e.kind === 'start' ? { kind: 'start' } : { kind: 'lead', npcAhead: !e.player });
@@ -1144,6 +1147,7 @@ export class RacingCenter {
         // 그린 차는 모든 클래스(카트 · GT4 · GT3 · F1)에서 그린 몸통 그대로 (성능 · 충돌은 클래스 틀)
         drawnBody: drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
         driverLook: this.opts.look?.(),
+        playerName: this.opts.nickname?.() ?? undefined,
         ai,
         laps,
         items: s.mode === 'arcade',

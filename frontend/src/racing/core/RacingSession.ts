@@ -53,6 +53,7 @@ import { cornerHoldShare, findAssistProfile, findTier, tierForBody, type AssistP
 import { DriftBoost } from '../vehicle/DriftBoost';
 import { ArcadeMode } from './ArcadeMode';
 import type { NetRace } from '../net/NetRace';
+import { playerLabel } from './playerName';
 
 /**
  * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 서울섬용으로 줄인 것.
@@ -78,6 +79,8 @@ export interface RacingSessionOptions {
   livery?: Livery | null;
   /** 내 섬 캐릭터 외형 (있으면 카트 · 그린 차 자리에 앉힘, game/character.js Avatar). */
   driverLook?: unknown;
+  /** 순위표 · 결과에 보일 내 이름 (섬 닉네임). 없으면 '나'. 멀티 방은 grid 이름을 쓴다. */
+  playerName?: string;
   /** create() 가 driverLook 으로 만든 앉은 캐릭터 (밖에서 넘기지 않음). */
   driverAvatar?: THREE.Object3D | null;
   /** 내가 그린 차 몸통 (있으면 틀 대신 이 모양으로, 부를 때마다 새 복제). */
@@ -291,7 +294,7 @@ export class RacingSession {
       let npcN = 0;
       for (let slot = 0; slot < total; slot++) {
         if (slot === playerSlot) {
-          racers.push(racer(grid ? grid[slot].name : 'YOU', this.player, null, true, colorOf(car)));
+          racers.push(racer(grid ? grid[slot].name : playerLabel(opts.playerName), this.player, null, true, colorOf(car)));
           continue;
         }
         const g = grid?.[slot];

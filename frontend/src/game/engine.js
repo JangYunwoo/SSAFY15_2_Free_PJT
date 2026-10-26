@@ -761,7 +761,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (racing !== true) return;
         setMode('racing');
         canvas.style.visibility = 'hidden'; // 섬 캔버스는 그리지 않음 (frame 이 racing 모드는 건너뜀)
-        racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
+        racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, nickname: () => S.name, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
       } catch (e) {
         racing = null;
         throw e;
