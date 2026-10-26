@@ -12,7 +12,7 @@ import { adminApi, gateFromError } from './adminApi.js';
 // ============================================================
 //  서울섬 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
 //  화면은 일단 단순하게 (디자인은 나중에). 데이터는 모두 /api/v1/admin/** 에서.
-//  로그인은 게임과 같은 세션. 관리자가 아니면 403 안내.
+//  로그인은 게임과 같은 세션. 관리자가 아니면(403) 로그인 화면.
 // ============================================================
 
 const TABS = [
@@ -62,8 +62,8 @@ export default function AdminApp() {
   }, [gate, tab]);
 
   if (gate === 'checking') return <main className="center">확인 중…</main>;
-  if (gate === 'login') return <Login onDone={check} />;
-  if (gate === 'denied') return <main className="center"><h1>관리자 권한이 없어요</h1><p>관리자 계정으로 로그인해 주세요.</p><Logout onDone={() => setGate('login')} /></main>;
+  // 게임에 일반 계정으로 로그인돼 있어도(403) 로그인 화면부터. 관리자로 로그인하면 세션이 바뀐다
+  if (gate === 'login' || gate === 'denied') return <Login onDone={check} />;
 
   return (
     <div className="admin">
