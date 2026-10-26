@@ -18,7 +18,14 @@ export function measure(carId: string, body: () => THREE.Object3D) {
   seatDriver(visual, avatar);
   visual.root.updateMatrixWorld(true);
   const a = new THREE.Box3().setFromObject(avatar);
-  return { dims: def.spec.dims, size: size.toArray(), headOnly: visual.headOnly, seatY: visual.seatPoint.y, avatarTop: a.max.y, avatarBottom: a.min.y };
+  // 몸통 · 운전자 밖에서 실제로 보이는 메시 (바퀴 등): 그린 차는 0 이어야
+  const shown = (o: THREE.Object3D): boolean => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  const inside = (o: THREE.Object3D): boolean => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === holder || p === avatar) return true; return false; };
+  let extraMeshes = 0;
+  visual.root.traverse((o) => { if (o instanceof THREE.Mesh && !inside(o) && shown(o)) extraMeshes++; });
+  // 몸통 바닥 높이 (차 root 좌표)
+  const bodyBottom = new THREE.Box3().setFromObject(holder).min.y;
+  return { dims: def.spec.dims, size: size.toArray(), headOnly: visual.headOnly, seatY: visual.seatPoint.y, avatarTop: a.max.y, avatarBottom: a.min.y, extraMeshes, bodyBottom };
 }
 
 /** 몸 · 팔 · 손 · 다리 + 머리 관절(머리 · 머리카락 · 모자)인 캐릭터를 그린 몸통에 앉힘 → 메시마다 실제로 보이는지(부모까지) */
