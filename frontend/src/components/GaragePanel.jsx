@@ -16,6 +16,8 @@ import { deleteVehicle, myVehicles, saveAppearance, vehicleCreationOptions } fro
 import { canDeleteVehicle, deleteConfirmText, firstGarageTab, garageTabs, gradeSummary } from '../vehicle/ownership.js';
 import { GRADES } from '../game/vehicleModels.js';
 import VehicleCreationEntry from './VehicleCreationEntry.jsx';
+import VehicleCreationTutorial from './VehicleCreationTutorial.jsx';
+import { markTutorialSeen, shouldShowTutorial } from '../vehicle/creationTutorial.js';
 import { createCreationOptions, entryTab, flowOn, MODE, MODE_TAB } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
 import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
@@ -91,6 +93,7 @@ export default function GaragePanel({ engine }) {
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
   const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
+  const [tour, setTour] = useState(false);        // 자동차 만들기 사용법 (매장에서 처음 열 때 한 번 · 사용법 단추)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
   const dealer = !!garage?.dealer; // 자동차 매장에서 열었음 — 그리기 · AI 로 새 차 만들기는 여기서만
@@ -160,7 +163,15 @@ export default function GaragePanel({ engine }) {
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
   useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
 
+  // 매장에서 새 만들기 화면을 처음 열면 사용법을 한 번 보여 준다 (계정마다 · 버전이 오르면 다시)
+  useEffect(() => {
+    if (open && shouldShowTutorial({ flow, dealer, account: accountKey(ui.get()) })) setTour(true);
+    if (!open) setTour(false);
+  }, [open, flow, dealer]);
+
   if (!open) return null;
+
+  const closeTour = () => { markTutorialSeen(accountKey(ui.get())); setTour(false); };
 
   // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
   // 꾸미기에 저장 안 한 편집이 있으면 닫기 · 다른 탭 전에 묻는다 (사본은 이 탭에 남아 다음에 이어 고칠 수 있음)
@@ -323,6 +334,7 @@ export default function GaragePanel({ engine }) {
         <div className="shop-head">
           <h2>🚗 내 차 만들기</h2>
           <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
+          {flow && dealer && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 사용법</button>}
           <button type="button" className="btn shop-x" onClick={close}>닫기</button>
         </div>
 
@@ -531,6 +543,8 @@ export default function GaragePanel({ engine }) {
             </div>
           </div>
         )}
+
+        {tour && <VehicleCreationTutorial options={opts} onClose={closeTour} />}
       </div>
     </div>
   );
