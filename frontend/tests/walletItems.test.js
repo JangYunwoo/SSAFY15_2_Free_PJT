@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { itemInfo } from '../src/api/walletApi.js';
+import { CROPS } from '../src/data/catalog.js';
+
+// 서버 가방(/me/inventory)은 코드 · 수량만 줌 → 화면 카탈로그에서 이름 · 그림을 찾음
+test('farm seeds and crops in the bag show their names and pictures, not the raw code', () => {
+  const strawberry = CROPS.find((c) => c.seedItem === 'SEED_STRAWBERRY');
+  assert.ok(strawberry, 'shared/crops.json 에 딸기 씨앗이 있어야 함');
+  assert.deepEqual(itemInfo({ itemCode: 'SEED_STRAWBERRY', quantity: 1 }), { name: `${strawberry.name} 씨앗`, icon: '🌰' });
+  assert.deepEqual(itemInfo({ itemCode: strawberry.cropItem, quantity: 1 }), { name: strawberry.name, icon: strawberry.icon });
+});
+
+test('clothes, furniture and clinic face parts get a picture by their style or part', () => {
+  assert.deepEqual(itemInfo({ itemCode: 'overalls_denim', quantity: 1 }), { name: '청멜빵', icon: '👖' });
+  assert.equal(itemInfo({ itemCode: 'sofa_mint', quantity: 1 }).icon, '🛋️');
+  assert.equal(itemInfo({ itemCode: 'nose_heart', quantity: 1 }).icon, '👃');
+  assert.equal(itemInfo({ itemCode: 'hair_long', quantity: 1 }).icon, '💇');
+});
+
+test('unknown codes still show something and a server name wins', () => {
+  assert.deepEqual(itemInfo({ itemCode: 'MYSTERY', quantity: 1 }), { name: 'MYSTERY', icon: '📦' });
+  assert.equal(itemInfo({ itemCode: 'FRUIT', name: '사과', quantity: 1 }).name, '사과');
+});
