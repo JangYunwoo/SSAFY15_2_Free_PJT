@@ -296,13 +296,14 @@ dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profil
    - 진행은 이슈 라벨: `auto-fix:working` → `done` · `review` · `failed` (+ 댓글). 다시 맡기면 진행 라벨을 떼고 처음부터
 4. 일꾼은 관리자 지시만 따르고 신고 본문은 설명으로만 넘긴다 (CLAUDE.md "QA TODO")
 
-일꾼 켜기 (Windows 작업 스케줄러, 10분마다. `glab` · `claude` 로그인된 PC):
+일꾼 켜기 — 팀원 누구나 자기 PC 에서 (10분마다, PC 가 켜져 있을 때만):
 
-```
-schtasks /create /tn SeoulIslandQaAutofix /sc minute /mo 10 /tr "\"C:\Program Files\Git\bin\bash.exe\" -lc 'cd /c/S15P31B206 && ./scripts/qa-autofix.sh >> ../S15P31B206-autofix/run.log 2>&1'"
-```
+1. 준비: `glab auth login --hostname lab.ssafy.com` · `claude` 한 번 실행해 로그인 · `frontend` 에서 `npm ci`
+2. 저장소 루트에서 `./scripts/qa-autofix-install.sh` (Windows 는 Git Bash → 작업 스케줄러, 맥 · 리눅스는 crontab)
+3. 끄기 `./scripts/qa-autofix-install.sh --off` · 지금 큐 보기 `./scripts/qa-autofix.sh --dry` · 로그 `../S15P31B206-autofix/run.log`
 
-끄기: `schtasks /delete /tn SeoulIslandQaAutofix /f` · 지금 큐 보기: `./scripts/qa-autofix.sh --dry`
+여러 명이 켜 둬도 된다: 이슈마다 "🤖 일꾼 가져감" 댓글을 먼저 단 PC 하나만 작업하고 나머지는 건너뛴다.
+작업은 그 팀원의 Claude 계정 · git 이름으로 돈다.
 
 ---
 

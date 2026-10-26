@@ -131,7 +131,7 @@ function AutoFix({ id, t, onDone }) {
   const [busy, setBusy] = useState(false);
   const submit = (e) => {
     e.preventDefault();
-    if (!window.confirm('이 지시대로 자동 작업에 맡길까요? 테스트를 통과하면 바로 main 에 머지 · 배포돼요.')) return;
+    if (!window.confirm('이 지시대로 자동 작업에 맡길까요? 켜 둔 팀원 PC 가 고쳐서 MR 을 만들고, 사람이 보고 머지해요.')) return;
     setBusy(true); setError('');
     call('POST', `/admin/tickets/${id}/auto-fix`, { instruction: text.trim() })
       .then((r) => { setOpen(false); onDone(r); }).catch((err) => setError(why(err))).finally(() => setBusy(false));
