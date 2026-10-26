@@ -101,6 +101,26 @@ public class RacingLeagueService {
 
     // --- 출발 ---------------------------------------------------------------
 
+    /**
+     * 외형(carKey = drawn:&lt;id&gt;)이 내 디자인인지: 내 것 · 안 지움 · 운영자가 숨기지 않음. default 는 늘 통과.
+     * 외형은 성능 · 충돌체에 들어가지 않지만, 남의 디자인 · 숨겨진 디자인을 랭크 · 방에서 쓰지 못하게 한다.
+     */
+    public boolean ownsDesign(UUID playerId, String carKey) {
+        if (carKey == null || !carKey.startsWith("drawn:")) return true;
+        UUID id;
+        try {
+            id = UUID.fromString(carKey.substring(6));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        return db.sql("SELECT count(*) FROM drawn_vehicles WHERE id = ? AND owner_player_id = ? AND deleted_at IS NULL AND hidden_at IS NULL")
+                .params(id, playerId).query(Long.class).single() > 0;
+    }
+
+    void requireOwnDesign(UUID playerId, String carKey) {
+        if (!ownsDesign(playerId, carKey)) throw RacingLeagueException.invalid(List.of(new FieldError("carKey", "내 디자인이 아닙니다.")));
+    }
+
     /** 클래스 · 성능 모델 · 주행 보조 조합: 차(carId)는 그 클래스 차, 보조 프로필은 그 클래스 것. 외형(carKey)은 성능에 안 들어간다. */
     static void classErrors(String tier, StartRequest req, List<FieldError> errors) {
         if (req.carId() != null && CAR_ID.matcher(req.carId()).matches() && !RacingLeagueData.carFitsTier(tier, req.carId()))
@@ -128,6 +148,7 @@ public class RacingLeagueService {
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
         Ref ref = RacingLeagueData.resolve(tier.id(), req.mapId(), LocalDate.now(KST));
         if (ref == null) throw RacingLeagueException.mapNotRecordable();
+        requireOwnDesign(playerId, req.carKey());
         String stats = json.writeValueAsString(canonicalStats(req.stats()));
         return tx.execute(status -> {
             lockPlayer(playerId);
@@ -157,6 +178,7 @@ public class RacingLeagueService {
         if (req.carKey() == null || !CAR_KEY.matcher(req.carKey()).matches()) errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
         statErrors(req.stats(), errors);
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
+        requireOwnDesign(playerId, req.carKey());
         String stats = json.writeValueAsString(canonicalStats(req.stats()));
         return tx.execute(status -> {
             lockPlayer(playerId);

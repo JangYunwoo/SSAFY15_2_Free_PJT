@@ -15,11 +15,13 @@ import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery
 import { drawnArtFromSaved } from '../vehicle/cars/DrawnArt';
 import { racingRoomApi } from '../../api/racingRoomApi.js';
 import { CircuitBackdrop } from './CircuitBackdrop';
-import { CarPreview } from './CarPreview';
+import { CarPreview, CarThumbs, type PreviewView } from './CarPreview';
+import { BAR_LABELS, classModels, modelOfCar, type BarId, type VehicleModel } from './vehicleCatalog';
 import { PaddockScene } from './PaddockScene';
 import { CLASS_PALETTES, pickNpcs, racingLook, racingNpcRoster } from './islandNpcs';
 import type { NpcLookLite } from '../world/npcFigure';
 import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
+import { loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 import { racingFlow, type RacingFlow } from '../flags';
 import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, flowBack, type PlayType, type RaceSetup } from './raceSetup';
@@ -405,7 +407,8 @@ export class RacingCenter {
       <header class="rc-head">${back}<h1>${SCREEN_TITLES[screen]}</h1></header>
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
-    if (screen === 'garage' || screen === 'design') this.mountPreview();
+    if (screen === 'garage' || screen === 'design' || (screen === 'car' && this.flow === 'unified')) this.mountPreview();
+    if (screen === 'car' && this.flow === 'unified') this.fillThumbs();
     if (screen === 'design' && this.drawnList === null) void this.loadDrawnList();
   }
 
@@ -472,11 +475,11 @@ export class RacingCenter {
     const s = this.selection;
     const drawn = s.drawn;
     const look = this.opts.look?.();
-    preview.show(`${s.carId}|${drawn?.id ?? 'default'}|${drawn?.model ? 'model' : 'paint'}|${look ? 'me' : ''}`, async () => {
-      const body = drawnBodyOf(drawn?.model ?? null, await mountBodyFn());
+    preview.show(`${s.carId}|${drawn?.id ?? 'default'}|${drawn?.model && s.tier !== 'diamond' ? 'model' : 'paint'}|${look ? 'me' : ''}`, async () => {
+      const body = s.tier === 'diamond' ? null : drawnBodyOf(drawn?.model ?? null, await mountBodyFn());
       const base = findCar(s.carId);
-      // GT4 · GT3 차고 미리보기도 모델 차체로 (레이싱 센터에 들어와 차고를 열 때 받음)
-      if (base.spec.glb && !body) await loadGtModels(`${import.meta.env.BASE_URL}racing/`, [base.spec.glb]);
+      // GT4 · GT3 · F1 미리보기도 실제 모델 차체로 (못 받으면 코드 모양으로 바꾸지 않고 없음)
+      if (!body && !(await ensureModels(base.id))) return null;
       const def = customCar(base, null, drawn?.livery ?? null, body);
       const seated = !!look && (def.spec.body === 'kart' || !!body);
       const visual = def.createVisual(undefined, 0, seated);
@@ -498,6 +501,7 @@ export class RacingCenter {
     this.endSession();
     this.dropDrawnModel();
     this.preview?.dispose();
+    this.thumbs?.dispose();
     this.paddock?.dispose();
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
@@ -513,9 +517,9 @@ export class RacingCenter {
       case 'mode':
         return `<div class="rc-modes">
             ${this.rankedCard()}
-            ${card('mode:arcade', '🎮 아케이드', '카트라이더처럼 — 드리프트 부스트 · 아이템(부스터 · 실드 · 미사일) · Z카트', s.mode === 'arcade' ? 'selected' : '')}
+            ${card('mode:arcade', '🎮 아케이드', '카트라이더처럼 — 드리프트 부스트 · 아이템(부스터 · 실드 · 미사일) · Z 카트', s.mode === 'arcade' ? 'selected' : '')}
             ${card('mode:practice', '⏱️ 연습', '혼자 자유 주행 또는 AI 3~9대와 레이스 · 티어 · 맵 마음대로 · 회원은 맵 기록', s.mode === 'race' || s.mode === 'practice' ? 'selected' : '')}
-          </div>${s.mode === 'arcade' ? '<p class="rc-note">아케이드: Z카트로 아이템 상자를 먹고 E · Shift(휴대폰은 위 아이템 칸)로 써요. 기록 · 보상은 없어요. 랭크전 · 멀티에는 아이템이 없어요.</p>' : ''}${s.mode === 'ranked' ? '<p class="rc-note">랭크전: 순위로 RP 가 오르내려요. 출발한 판을 나가면 꼴찌(미완주)로 기록돼요. 스탯은 출발할 때 잠겨요.</p>' : ''}${next(this.flow === 'unified' ? 'class' : 'car')}`;
+          </div>${s.mode === 'arcade' ? '<p class="rc-note">아케이드: Z 카트로 아이템 상자를 먹고 E · Shift(휴대폰은 위 아이템 칸)로 써요. 기록 · 보상은 없어요. 랭크전 · 멀티에는 아이템이 없어요.</p>' : ''}${s.mode === 'ranked' ? '<p class="rc-note">랭크전: 순위로 RP 가 오르내려요. 출발한 판을 나가면 꼴찌(미완주)로 기록돼요. 스탯은 출발할 때 잠겨요.</p>' : ''}${next(this.flow === 'unified' ? 'class' : 'car')}`;
       case 'class':
         return this.classBody();
       case 'design':
@@ -597,18 +601,56 @@ export class RacingCenter {
       `${esc(c.car)} · 최고 약 ${c.topSpeedKmh} km/h · ${ASSIST_LABEL[c.assistProfile]}${findTier(c.tier).drift ? ' · 드리프트 부스트' : ''}`,
       !open.has(c.tier) ? 'disabled' : c.tier === s.tier ? 'selected' : '')).join('');
     const why = open.size === TIERS.length ? '' : this.playType === 'multiplayer' ? '랭크방은 내 랭크 클래스로만 만들어요.'
-      : s.mode === 'arcade' ? '아케이드는 Z카트로만 달려요.' : '랭크전은 내 클래스 차로만 달려요.';
+      : s.mode === 'arcade' ? '아케이드는 Z 카트로만 달려요.' : '랭크전은 내 클래스 차로만 달려요.';
     return `<div class="rc-grid rc-classes">${cards}</div>${why ? `<p class="rc-note">${why}</p>` : ''}
       <p class="rc-note">${tierNote(s.tier)}</p>${next('car')}`;
   }
 
+  /**
+   * 차 화면 (3단계): 색이 아니라 모델을 고른다. 위 = 고른 모델 큰 3D(돌리기 · 확대 · 정면 · 측면 · 후면) + 실제 수치 · 막대 · 장단점,
+   * 아래 = 모델 카드(3D 사진). 색 · 무늬는 다음 화면(내 디자인) · 차고에서.
+   */
   private vehicleBody(): string {
     const s = this.selection;
     const t = findTier(s.tier);
+    const models = classModels(s.tier);
+    const cur = modelOfCar(s.carId) ?? models[0];
     const change = this.joining ? '' : ' <button type="button" class="rc-chip" data-act="next:class">클래스 바꾸기</button>';
-    return `<p class="rc-note"><i class="rc-swatch" style="background:${t.color}"></i>${esc(t.name)} · 성능은 클래스 표준${change}</p>
-      <div class="rc-grid">${tierCars(s.tier).map((c) => carCard(c, c.id === s.carId)).join('')}</div>
-      <p class="rc-note">같은 클래스 차는 모양 · 소리만 달라요. 스탯 ${this.statLine()}</p>${next('design')}`;
+    const design = s.drawn ? `🎨 ${esc(s.drawn.name)}` : '기본 디자인';
+    const bars = (Object.keys(BAR_LABELS) as BarId[]).map((id) => `<div class="rc-vbar"><span>${BAR_LABELS[id]}</span><i class="rc-bar"><b style="width:${cur.bars[id] * 10}%"></b></i><em>${barValue(cur, id)}</em></div>`).join('');
+    const stars = '★'.repeat(cur.difficulty) + '☆'.repeat(5 - cur.difficulty);
+    return `<p class="rc-note"><i class="rc-swatch" style="background:${t.color}"></i>${esc(t.name)} · 성능 · 충돌 크기 · 좌석은 클래스 표준${change}</p>
+      <div class="rc-vsel">
+        <div class="rc-vsel-stage"><div class="rc-preview-slot rc-preview-big" aria-label="${esc(cur.name)} 3D 미리보기 (끌어서 돌리기 · 휠로 확대)"></div>
+          <div class="rc-chips rc-view-btns">${chip('pview:auto', '⟳ 자동 회전', !!this.preview?.autoRotate)}${chip('pview:front', '정면', false)}${chip('pview:side', '측면', false)}${chip('pview:rear', '후면', false)}${chip('pzoom:in', '＋', false, '확대')}${chip('pzoom:out', '－', false, '축소')}</div></div>
+        <div class="rc-vsel-info">
+          <h3>${esc(cur.name)} <small>${esc(t.name)}</small></h3>
+          <p class="rc-note">${esc(cur.shape)}</p>
+          ${bars}
+          <p class="rc-vmeta">난이도 <b class="rc-stars" aria-label="난이도 ${cur.difficulty} / 5">${stars}</b> · ${esc(cur.assist)} · ${cur.numbers.kw} kW · ${cur.numbers.kg} kg</p>
+          <div class="rc-procon"><ul class="rc-pro">${cur.pros.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><ul class="rc-con">${cur.cons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          <p class="rc-note">추천: ${esc(cur.recommended)}</p>
+          <p class="rc-note">보유: 기본 제공 · 적용 디자인: ${design} · 스탯 ${this.statLine()}</p>
+        </div>
+      </div>
+      <h2>모델</h2><div class="rc-grid rc-models">${models.map((m) => modelCard(m, m.key === cur.key)).join('')}</div>
+      <p class="rc-note">같은 클래스 모델은 모양 · 소리만 달라요 (성능 같음). 색 · 무늬 · 내 그린 차는 다음 화면에서 골라요.</p>${next('design')}`;
+  }
+
+  /** 모델 카드 사진: 모델마다 3D 로 한 장 찍어 카드 그림에 (찍는 동안은 빈 칸). */
+  private thumbs: CarThumbs | null = null;
+
+  private fillThumbs(): void {
+    const imgs = [...this.view.querySelectorAll<HTMLImageElement>('img[data-thumb]')];
+    if (!imgs.length) return;
+    const thumbs = (this.thumbs ??= new CarThumbs());
+    for (const img of imgs) {
+      const carId = img.dataset.thumb!;
+      void thumbs.get(carId, async () => {
+        if (!(await ensureModels(carId))) return null;
+        return findCar(carId).createVisual(undefined, 0, true);
+      }).then((url) => { if (url && img.isConnected) { img.src = url; img.classList.add('ready'); } });
+    }
   }
 
   private designBody(): string {
@@ -620,7 +662,8 @@ export class RacingCenter {
     ].join('');
     const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내가 그린 차 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 그린 차가 없어요. 섬에서 차를 그려 보세요.';
     return `<div class="rc-preview-slot" aria-label="고른 디자인 미리보기"></div><div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
-      <p class="rc-note">디자인은 외형만 바꿔요 — 성능 · 부딪히는 크기 · 좌석은 ${esc(findTier(s.tier).name)} 표준. 스탯 ${this.statLine()}
+      ${s.tier === 'diamond' && s.drawn ? '<p class="rc-note rc-record">F1 은 규정 차체라 그린 차 모양을 그대로 씌우지 않고 색 · 무늬 · 옆면 그림만 입혀요.</p>' : ''}
+      <p class="rc-note">디자인은 외형만 바꿔요 — 성능 · 부딪히는 크기 · 좌석은 ${esc(findTier(s.tier).name)} 표준. 장착: ${s.drawn ? `🎨 ${esc(s.drawn.name)}` : '기본 디자인'}. 스탯 ${this.statLine()}
         <button type="button" class="rc-chip" data-act="go-garage">🔧 차고 (스탯)</button></p>${next('map')}`;
   }
 
@@ -840,6 +883,9 @@ export class RacingCenter {
     else if (act === 'tier' && this.flow === 'unified') { if (this.classChoices().includes(value as TierId)) this.pickTier(value as TierId); this.show('class'); }
     else if (act === 'tier') { s.tier = value as TierId; s.carId = tierCars(s.tier)[0].id; this.fitTrack(); this.show('car'); }
     else if (act === 'car') { s.carId = value; this.show('car'); }
+    else if (act === 'model') { const m = classModels(s.tier).find((x) => x.key === value); if (m && !m.carIds.includes(s.carId)) s.carId = m.carId; this.show('car'); }
+    else if (act === 'pview') { if (value === 'auto') this.preview?.setAutoRotate(true); else this.preview?.setView(value as PreviewView); this.show(this.screen); }
+    else if (act === 'pzoom') { const z = this.preview?.state().zoom ?? 1; this.preview?.setZoom(value === 'in' ? z / 1.2 : z * 1.2); }
     else if (act === 'assist') { s.diamondAssist = value; this.show(this.settingsScreen()); }
     else if (act === 'track') { s.trackId = value; s.map = 'track'; this.pickRoomMap(); this.show('map'); }
     else if (act === 'map') { s.map = value as RaceSelection['map']; this.pickRoomMap(); this.show('map'); }
@@ -1045,7 +1091,8 @@ export class RacingCenter {
         assist: findTier(s.tier).assistOptional ? DIAMOND_ASSISTS.find((a) => a.id === s.diamondAssist)?.assist : undefined,
         stats,
         livery: s.goldLivery && s.tier === 'diamond' && this.hasGoldLivery() ? GOLD_LIVERY : s.drawn?.livery ?? null,
-        drawnBody: drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
+        // F1 은 규정 차체라 그린 몸통을 그대로 못 씌움 → 색 · 옆면 그림만 (디자인 화면에 이유 표시)
+        drawnBody: s.tier === 'diamond' ? null : drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
         driverLook: this.opts.look?.(),
         ai,
         laps,
@@ -1217,7 +1264,7 @@ export class RacingCenter {
 
   private rewardsBody(): string {
     const r = this.rewards;
-    const guide = `<p class="rc-note">승급 보상은 처음 오를 때 한 번 · 강등돼도 그대로예요. Z카트→GT4 🏁 레이싱 슈트 · GT4→GT3 🏆 트로피 · GT3→F1 🏎️ 섬 차고 F1.
+    const guide = `<p class="rc-note">승급 보상은 처음 오를 때 한 번 · 강등돼도 그대로예요. Z 카트→GT4 🏁 레이싱 슈트 · GT4→GT3 🏆 트로피 · GT3→F1 🏎️ 섬 차고 F1.
       시즌 끝 F1 클래스 1~3위 헬멧 · 칭호, 상위 10명 트로피, 티어 상위 10% 배지 · 오늘의 서킷 1위는 다음날 칭호 + 코인.</p>`;
     if (r.error) return `${guide}<p class="rc-note">${esc(r.error)}</p>`;
     if (!r.rows) return `${guide}<p class="rc-loading">불러오는 중…</p>`;
@@ -1624,6 +1671,33 @@ async function disposeDrawn(model: DrawnModel): Promise<void> {
   const { disposeModel } = await import('../../vehicle/drawing3d/generate.js');
   disposeModel(model);
 }
+/** 실제 모델 차체(GLB)를 받아 둠: F1 · GT4 · GT3. 못 받으면 false (코드로 만든 대충 모양은 쓰지 않는다). 카트는 섬 카트 차체라 바로. */
+async function ensureModels(carId: string): Promise<boolean> {
+  const spec = findCar(carId).spec;
+  const base = `${import.meta.env.BASE_URL}racing/`;
+  try {
+    if (spec.body === 'f1') await loadF1Model(base);
+    if (spec.glb) await loadGtModels(base, [spec.glb]);
+    return true;
+  } catch (e) {
+    console.warn('car model failed', e);
+    return false;
+  }
+}
+
+/** 막대 옆 실제 수치. */
+function barValue(m: VehicleModel, id: BarId): string {
+  const n = m.numbers;
+  return id === 'topSpeed' ? `${n.topKmh} km/h` : id === 'acceleration' ? `0→100 ${n.t100}초` : id === 'braking' ? `100→0 ${n.brake100} m` : id === 'cornering' ? `${n.lateralG} G` : esc(m.assist);
+}
+
+/** 모델 카드: 3D 사진 · 이름 · 최고속도 · 0→100. */
+function modelCard(m: VehicleModel, selected: boolean): string {
+  return `<button type="button" class="rc-card rc-model ${selected ? 'selected' : ''}" data-act="model:${m.key}">
+    <img class="rc-thumb" data-thumb="${m.carId}" alt="${esc(m.name)} 3D" width="384" height="216">
+    <strong>${esc(m.name)}</strong><span>${m.numbers.topKmh} km/h · 0→100 ${m.numbers.t100}초${selected ? ' · ✔ 선택' : ''}</span></button>`;
+}
+
 function card(act: string, title: string, sub: string, cls = ''): string {
   const disabled = cls === 'disabled' ? ' disabled aria-disabled="true"' : '';
   return `<button type="button" class="rc-card ${cls}"${act ? ` data-act="${act}"` : ''}${disabled}><strong>${title}</strong><span>${sub}</span></button>`;

@@ -156,8 +156,9 @@ try {
   await g.shot('2-class.png');
   await g.click('[data-act="tier:gold"]');
   await g.click('[data-act="next:car"]'); await g.on('car');
-  const soloCars = await acts(g, 'car:');
-  await g.click(`[data-act="car:${soloCars[2]}"]`);
+  // 3단계: 색 대신 모델 카드 (GT4 3가지)
+  const soloCars = await acts(g, 'model:');
+  await g.click(`[data-act="model:${soloCars[1]}"]`);
   await g.shot('3-car.png');
   await g.click('[data-act="next:design"]'); await g.on('design');
   await g.waitFor(`document.querySelector('.rc-preview-slot canvas')`, 15000);
@@ -251,9 +252,10 @@ try {
   check(JSON.stringify(multiClasses) === JSON.stringify(soloClasses), 'same class list solo vs multi', { soloClasses, multiClasses });
   await a.click('[data-act="tier:gold"]');
   await a.click('[data-act="next:car"]'); await a.on('car');
-  const multiCars = await acts(a, 'car:');
-  check(JSON.stringify(multiCars) === JSON.stringify(soloCars), 'same car list solo vs multi', { n: multiCars.length });
-  await a.click(`[data-act="car:${multiCars[1]}"]`);
+  const multiCars = await acts(a, 'model:');
+  check(JSON.stringify(multiCars) === JSON.stringify(soloCars), 'same model list solo vs multi', { n: multiCars.length });
+  await a.click(`[data-act="model:${multiCars[2]}"]`);
+  const pickedCar = await a.eval(`__game.racing.selection.carId`);
   await a.click('[data-act="next:design"]'); await a.on('design');
   check((await dataset(a)).playType === 'multiplayer', 'playType multiplayer in room flow');
   await a.click('[data-act="next:map"]'); await a.on('map');
@@ -266,7 +268,7 @@ try {
   await a.on('lobby', 15000);
   const roomA = await a.eval(`(() => { const r = __game.racing.room.room; return { id: r.id, tier: r.tier, mapId: r.mapId, me: r.players.find((p) => p.id === r.me) }; })()`);
   out({ step: 'room-created', ...roomA });
-  check(roomA.tier === 'gold' && roomA.mapId === 'seoul-namsan' && roomA.me.carId === multiCars[1], 'room created with picked class, car, map');
+  check(roomA.tier === 'gold' && roomA.mapId === 'seoul-namsan' && roomA.me.carId === pickedCar, 'room created with picked class, model, map', { carId: roomA.me.carId, pickedCar });
 
   // B: 방 목록 → 참가 (방 클래스로 잠긴 차 → 디자인 → 맵 확인 → 참가)
   const b = await openPage('B');
@@ -277,7 +279,7 @@ try {
   await b.click('[data-act="mtier:gold"]');
   await b.waitFor(`document.querySelector('[data-act="mjoin:${roomA.id}"]')`, 15000);
   await b.click(`[data-act="mjoin:${roomA.id}"]`); await b.on('car');
-  check((await acts(b, 'car:')).length === soloCars.length && !(await b.eval(`!!document.querySelector('[data-act="next:class"]')`)), 'join: class locked to room class');
+  check((await acts(b, 'model:')).length === soloCars.length && !(await b.eval(`!!document.querySelector('[data-act="next:class"]')`)), 'join: class locked to room class');
   await b.click('[data-act="next:design"]'); await b.click('[data-act="next:map"]'); await b.on('map');
   await b.shot('10-join-map.png');
   await b.click('[data-act="mjoin-go"]');

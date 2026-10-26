@@ -211,7 +211,7 @@ export const GT3_CARS = gtCars('gt3', 'gt3', 410, 1330, 285, GT3_DIMS, [
 export const CAR_SPECS: CarSpec[] = [...FORMULA, PRACTICE_CAR, ...KARTS, ...GT4_CARS, ...GT3_CARS];
 
 export const CLASS_INFO: Record<CarClass, { label: string; description: string }> = {
-  kart: { label: '카트', description: '레이싱 리그 Z카트' },
+  kart: { label: '카트', description: '레이싱 리그 Z 카트' },
   street: { label: '스트리트', description: '핫해치 · 고성능 세단' },
   sports: { label: '스포츠', description: '로드 스포츠카 · 쿠페' },
   gt: { label: 'GT 레이스', description: 'GT4 · GT3 레이스카' },

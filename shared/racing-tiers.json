@@ -3,7 +3,7 @@
   "tiers": [
     {
       "id": "silver",
-      "name": "Z카트",
+      "name": "Z 카트",
       "car": "카트",
       "body": "kart",
       "cls": "kart",
