@@ -134,6 +134,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private final ObjectProvider<IslandChatGate> chatGates;
     /** 친구 차 같이 타기 (동승) */
     private final IslandRides rides;
+    /** 2호선 트램: 서버가 열차를 움직이고 타고 내릴 사람을 태움 (모든 화면이 같은 열차) */
+    private final IslandTram tram;
     /** 지표 (S0): tick 지연 · 서버가 닫은 이유 · 보낸 양. 테스트에서 직접 만들면 기록 안 함 */
     private RealtimeMeters.Tick tickMeter = RealtimeMeters.Tick.NOOP;
     private RealtimeMeters.Channel net = RealtimeMeters.Channel.NOOP;
@@ -163,6 +165,17 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             @Override public List<Resident> all() { return List.copyOf(residents.values()); }
             @Override public void moved(Resident r) { memberMoved(r); }
             @Override public void riders(Resident driver) { ridersChanged(driver); }
+        });
+        this.tram = new IslandTram(IslandTram.Line.load(mapper), new IslandTram.Out() {
+            @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
+            @Override public void broadcast(Map<String, Object> msg) { // 열차가 보이는 사람(바깥 · 열차 안)에게만
+                TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
+                for (Resident r : List.copyOf(residents.values())) {
+                    if (r.joined && IslandAoi.seesOutdoor(r.place)) {
+                        Island.this.send(r, text);
+                    }
+                }
+            }
         });
         this.activity = activity;
         this.chatGates = chatGates;
@@ -304,6 +317,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             o.wireKnown.remove(r);
         }
         rides.gone(r); // 같이 타던 중이면 내림 · 기다리던 요청 정리
+        tram.gone(r);
         activity.ifAvailable(a -> a.ended(r.activityKey, r.endReason));
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "leave");
@@ -363,6 +377,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "ride.cancel" -> rides.cancel(r);
             case "ride.answer" -> rides.answer(r, m);
             case "ride.leave" -> rides.leave(r);
+            case "tram.wait" -> tram.wait(r, m);
+            case "tram.cancel" -> tram.cancel(r);
+            case "tram.ride" -> tram.ride(r, m);
             default -> {
                 // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } · 동행 NPC 자세 { t:npc.pose } 는 회원만
                 if ((type.startsWith("coop.") || "npc.pose".equals(type)) && r.member != null) {
@@ -1191,6 +1208,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private void tickNow() {
         drainMoves();
         rides.tick(System.currentTimeMillis());
+        tram.tick(0.1);
         long now = ++tickNo;
         if (!aoiEnabled) {
             tickAll(now);

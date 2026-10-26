@@ -1,0 +1,123 @@
+package com.ssafy.seoulisland.island;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.web.socket.WebSocketSession;
+
+import tools.jackson.databind.json.JsonMapper;
+
+class IslandTramTest {
+
+    static final double DT = 0.1;
+    final JsonMapper mapper = JsonMapper.builder().build();
+    final IslandTram.Line line = IslandTram.Line.load(mapper);
+    final List<Object[]> sent = new ArrayList<>(); // [받는 사람, 메시지]
+    int broadcasts;
+    final IslandTram tram = new IslandTram(line, new IslandTram.Out() {
+        @Override public void send(Resident to, Map<String, Object> msg) { sent.add(new Object[] {to, msg}); }
+        @Override public void broadcast(Map<String, Object> msg) { broadcasts++; }
+    });
+
+    static Resident resident() {
+        return new Resident(Mockito.mock(WebSocketSession.class), null, null);
+    }
+
+    void waitAt(Resident r, String from, String to) {
+        tram.wait(r, mapper.valueToTree(Map.of("t", "tram.wait", "from", from, "to", to)));
+    }
+
+    /** secs 동안 돌리며 열차가 새로 선 역을 차례로 */
+    List<String> run(double secs) {
+        List<String> seen = new ArrayList<>();
+        String[] was = new String[tram.trains.size()];
+        for (double t = 0; t < secs; t += DT) {
+            tram.tick(DT);
+            for (int k = 0; k < tram.trains.size(); k++) {
+                IslandTram.Train tr = tram.trains.get(k);
+                String at = tr.dwell > 0 ? tr.at : null;
+                if (at != null && !at.equals(was[k])) {
+                    seen.add(at);
+                }
+                was[k] = at;
+            }
+        }
+        return seen;
+    }
+
+    @SuppressWarnings("unchecked")
+    List<String> types(Resident r) {
+        return sent.stream().filter(e -> e[0] == r).map(e -> (String) ((Map<String, Object>) e[1]).get("t")).toList();
+    }
+
+    @Test
+    @DisplayName("shared/tram-line.json: 역 7곳")
+    void 노선() {
+        assertThat(line.stations()).extracting(IslandTram.Station::id).contains("hongdae").hasSize(7);
+    }
+
+    @Test
+    @DisplayName("아무도 안 타면 어느 역에도 서지 않고 계속 돌며, 0.2초마다 모두에게 자리를 보냄")
+    void 빈_열차는_안_섬() {
+        assertThat(run(300)).isEmpty();
+        assertThat(tram.trains).allMatch(t -> t.v == line.speed());
+        assertThat(broadcasts).isBetween(1490, 1510);
+    }
+
+    @Test
+    @DisplayName("기다리는 역에 서서 태우고, 지나는 역은 그냥 지나, 목적지에 서서 내려 줌")
+    void 타고_내림() {
+        Resident me = resident();
+        waitAt(me, "cityhall", "gangnam");
+        assertThat(run(200)).containsExactly("cityhall", "gangnam");
+        assertThat(types(me)).containsExactly("tram.board", "tram.alight");
+    }
+
+    @Test
+    @DisplayName("기다리기를 그만두거나 섬을 떠나면 서지 않음 · 없는 역 · 같은 역은 무시")
+    void 그만둠() {
+        Resident a = resident(), b = resident(), c = resident();
+        waitAt(a, "sadang", "jamsil");
+        tram.cancel(a);
+        waitAt(b, "sindorim", "cityhall");
+        tram.gone(b);
+        waitAt(c, "nowhere", "cityhall");
+        waitAt(c, "cityhall", "cityhall");
+        assertThat(run(200)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("여럿이 아무 때나 타고 내려도 열차끼리 minGap 안으로 붙지 않고, 모두 목적지에 내림")
+    void 여럿() {
+        Random rnd = new Random(3);
+        List<String> ids = line.stations().stream().map(IslandTram.Station::id).toList();
+        Set<Resident> asked = new HashSet<>();
+        for (double t = 0; t < 1200; t += DT) {
+            if (t < 900 && rnd.nextDouble() < 0.02) {
+                String a = ids.get(rnd.nextInt(ids.size())), b = ids.get(rnd.nextInt(ids.size()));
+                if (!a.equals(b)) {
+                    Resident r = resident();
+                    waitAt(r, a, b);
+                    asked.add(r);
+                }
+            }
+            tram.tick(DT);
+            for (int k = 0; k < tram.trains.size(); k++) {
+                assertThat(tram.gapAhead(k)).as("열차 %d", k).isGreaterThanOrEqualTo(line.minGap() - 0.05);
+            }
+        }
+        assertThat(asked).hasSizeGreaterThan(100);
+        for (Resident r : asked) {
+            assertThat(types(r)).as("모두 타고 내림").containsExactly("tram.board", "tram.alight");
+        }
+    }
+}
