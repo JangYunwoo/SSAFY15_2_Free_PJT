@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RideAlong, deniedText, dropSpot, friendCarNear } from '../src/game/rideAlong.js';
+import { RideAlong, deniedText, dropSpot, friendCarNear, rideCamYaw } from '../src/game/rideAlong.js';
 import { ui } from '../src/game/ui.js';
 
 const driving = (id, member, x, z, extra = {}) => ({ id, name: member, member, place: 'world', car: { x, z, h: 0, d: true }, riding: false, ...extra });
@@ -89,4 +89,14 @@ test('운전자: 요청 카드 → 수락 · 만료된 요청은 닫힘 · 동�
   ride.receive({ t: 'ride.req', req: 'q3', from: 'r1', name: '영희', ttl: 15 }, 'me', nameOf);
   ride.tick(performance.now() + 20_000);
   assert.equal(ride.req, null);
+});
+
+test('동승 카메라: 차가 움직일 때만 차 뒤로 천천히 돎, 드래그 중 · 멈춤이면 그대로', () => {
+  const c = { x: 1, z: 0, h: 0 };
+  assert.equal(rideCamYaw(0, c, null, 0.1, false), 0);                   // 직전 자리 없음
+  assert.equal(rideCamYaw(0, c, { x: 1, z: 0 }, 0.1, false), 0);         // 멈춤
+  assert.equal(rideCamYaw(0, c, { x: 0, z: 0 }, 0.1, true), 0);          // 드래그 중
+  const y = rideCamYaw(0, c, { x: 0, z: 0 }, 0.1, false);                // 초당 10m
+  assert.ok(Math.abs(y) > 0 && Math.abs(y) < Math.PI);                    // 차 뒤(π) 쪽으로 조금
+  assert.ok(Math.abs(rideCamYaw(Math.PI, c, { x: 0, z: 0 }, 0.1, false) - Math.PI) < 1e-9); // 이미 차 뒤
 });
