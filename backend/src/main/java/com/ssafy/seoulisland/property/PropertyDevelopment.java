@@ -22,12 +22,12 @@ public class PropertyDevelopment {
     @Transactional(readOnly=true)
     public List<Map<String,Object>> templates() {
         return db.sql("""
-            SELECT t.*, c.display_name,c.garage_slots,c.income_per_minute,c.maintenance_per_minute
+            SELECT t.*, c.display_name,c.income_per_minute,c.maintenance_per_minute
             FROM property_building_templates t JOIN property_class_configs c ON c.property_class=t.property_class
             WHERE t.property_class<>'SHOP' ORDER BY t.build_cost,t.code
             """).query((rs,i) -> Map.<String,Object>of("code",rs.getString("code"),"name",rs.getString("name"),
                 "propertyClass",rs.getString("property_class"),"exteriorStyle",rs.getString("exterior_style"),
-                "buildCost",rs.getLong("build_cost"),"garageSlots",rs.getInt("garage_slots"),
+                "buildCost",rs.getLong("build_cost"),
                 "netIncomePerMinute",PropertyIncome.net(rs.getLong("income_per_minute"),rs.getLong("maintenance_per_minute")))).list();
     }
 

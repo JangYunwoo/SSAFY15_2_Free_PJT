@@ -3395,7 +3395,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '서울섬 부동산', id: 'shop-realty' });
     },
     homeTemplates: () => housing.templates(),
-    async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요. 차고 정보도 갱신했어요',session); },
+    async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요',session); },
     inviteHome: (spaceId) => housing.invite(spaceId),
     revokeHomeInvites: (spaceId) => housing.revokeInvites(spaceId),
     async visitHome(code) {
@@ -3437,11 +3437,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await housing.sell(propertyId);
       if (isCurrentPropertySession(session) && r.ok) { farm.reset(); farm.refresh(true); }
       return homeResult(r, `${(r.payout || 0).toLocaleString()}벨에 팔았어요${r.settledIncome > 0 ? ` · 남은 수익 ${r.settledIncome.toLocaleString()}벨도 받았어요` : ''}`, session);
-    },
-    async parkVehicle(vehicleAssetId, propertyId, rowVersion) {
-      const session = propertySession();
-      const r = await housing.park(vehicleAssetId, propertyId, rowVersion);
-      return homeResult(r, r.changed === false ? null : propertyId ? '차를 차고에 세웠어요' : '차를 차고에서 뺐어요', session);
     },
     async buyHomeFurniture(itemId) {
       if (!housing.active || !save.member || !save.authenticated) {

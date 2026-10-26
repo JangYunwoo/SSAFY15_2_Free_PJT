@@ -90,18 +90,17 @@ class PropertyPostgresTest {
         } finally {u.token=token;}
     }
 
-    @Test void land_build_is_atomic_idempotent_and_opens_income_and_capacity() throws Exception {
+    @Test void land_build_is_atomic_idempotent() throws Exception {
         User u=new User(); u.coins(10_000);
         UUID land=parcel(700);
         db.sql("UPDATE property_parcels SET development_stage='LAND',exterior_style='LAND',property_class='LAND',furniture_allowance='{}'::jsonb WHERE id=?").param(land).update();
         var purchase=u.buy(land,"land-buy",201);
         String property=purchase.path("propertyId").asText(),space=purchase.path("spaceId").asText();
         var before=find(u.call("GET","/properties",null,null,200),land);
-        assertThat(before.path("garageSlots").asInt()).isZero();
         assertThat(before.path("developmentStage").asText()).isEqualTo("LAND");
         u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
         u.call("POST","/spaces/"+space+"/invitations",null,null,404);
-        // 오래 보유한 토지여도 완공 시점부터 수익이 시작한다.
+        // 오래 보유한 토지여도 받을 수익은 없다 (V20261026012038 보유 수익 없음).
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '48 hours' WHERE owned_asset_id=?").param(UUID.fromString(property)).update();
         var built=u.call("POST","/me/properties/"+property+"/build","build-one",Map.of("templateCode","WORKSHOP"),200);
         assertThat(built.path("coinBalance").asLong()).isEqualTo(6300);
@@ -114,9 +113,7 @@ class PropertyPostgresTest {
         assertThat(after.path("exteriorStyle").asText()).isEqualTo("WORKSHOP");
         assertThat(after.path("name").asText()).endsWith("정비소");
         assertThat(after.path("price").asLong()).isEqualTo(3700);
-        assertThat(after.path("garageSlots").asInt()).isEqualTo(4);
         var mine=u.call("GET","/me/properties",null,null,200);
-        assertThat(mine.path("capacity").path("providedSlots").asInt()).isEqualTo(5);
         assertThat(mine.path("items").get(0).path("claimableIncome").asLong()).isZero();
         assertThat(u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",1,"z",2,"ry",0)),200).path("canEdit").asBoolean()).isTrue();
     }
@@ -258,15 +255,14 @@ class PropertyPostgresTest {
         }
     }
 
-    /** 구매 → 주차 → 수익 → 이동 → 판매 → 재접속. 인증 · Controller · Service · DB 를 모두 지난다. */
-    @Test void full_journey_buy_park_earn_move_sell_and_reconnect() throws Exception {
+    /** 구매 → (차를 가져도) 판매 → 재접속. 보유 수익 · 차고 칸 · 주차는 없다. 인증 · Controller · Service · DB 를 모두 지난다. */
+    @Test void full_journey_buy_sell_and_reconnect() throws Exception {
         User u=new User(); u.coins(10_000);
         UUID workshopParcel=parcel("DELUXE","WORKSHOP",3000), garageParcel=parcel("STUDIO","SMALL_GARAGE",1500);
         var listed=find(u.call("GET","/properties",null,null,200),workshopParcel);
         assertThat(listed.path("propertyClass").asText()).isEqualTo("WORKSHOP");
-        assertThat(listed.path("garageSlots").asInt()).isEqualTo(4);
-        assertThat(listed.path("netIncomePerMinute").asLong()).isEqualTo(6);
-        assertThat(listed.path("paybackMinutes").asLong()).isEqualTo(500);
+        assertThat(listed.has("garageSlots")).isFalse();
+        assertThat(listed.path("netIncomePerMinute").asLong()).isZero();
         assertThat(u.call("GET","/properties/"+workshopParcel,null,null,200).path("price").asLong()).isEqualTo(3000);
 
         UUID workshop=UUID.fromString(u.buy(workshopParcel,"j-buy-1",201).path("propertyId").asText());
@@ -275,35 +271,28 @@ class PropertyPostgresTest {
         db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'VEHICLE',?,'ACTIVE')").params(car,u.player).update();
         db.sql("INSERT INTO vehicle_instances(owned_asset_id,vehicle_template_id) VALUES(?,(SELECT id FROM vehicle_templates LIMIT 1))").param(car).update();
 
-        var parked=u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",workshop,"expectedRowVersion",0),200);
-        assertThat(parked.path("rowVersion").asLong()).isEqualTo(1);
+        u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",workshop,"expectedRowVersion",0),404); // 주차 API 없음
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 10 seconds' WHERE owned_asset_id=?").param(workshop).update();
         var claimed=u.call("POST","/me/properties/"+workshop+"/claim-income","j-claim",null,200);
-        assertThat(claimed.path("claimedIncome").asLong()).isEqualTo(12);
-        assertThat(u.call("POST","/me/properties/"+workshop+"/sell","j-sell-early",null,409).path("code").asText()).isEqualTo("PROPERTY_HAS_VEHICLES");
-        var moved=u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",garage,"expectedRowVersion",1),200);
-        assertThat(moved.path("rowVersion").asLong()).isEqualTo(2);
+        assertThat(claimed.path("claimedIncome").asLong()).isZero();
         var sold=u.call("POST","/me/properties/"+workshop+"/sell","j-sell",null,200);
         assertThat(sold.path("payout").asLong()).isEqualTo(2550);
         assertThat(sold.path("settledIncome").asLong()).isZero();
-        assertThat(sold.path("coinBalance").asLong()).isEqualTo(10_000-3000-1500+12+2550);
+        assertThat(sold.path("coinBalance").asLong()).isEqualTo(10_000-3000-1500+2550);
 
         var ledger=new java.util.ArrayList<String>();
         u.call("GET","/me/coin-transactions",null,null,200).path("items").forEach(t->ledger.add(t.path("reasonType").asText()+":"+t.path("amount").asLong()));
-        assertThat(ledger).containsExactlyInAnyOrder("PROPERTY_BUY:-3000","PROPERTY_BUY:-1500","PROPERTY_INCOME:12","PROPERTY_SELL:2550");
+        assertThat(ledger).containsExactlyInAnyOrder("PROPERTY_BUY:-3000","PROPERTY_BUY:-1500","PROPERTY_SELL:2550");
         assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=? AND transfer_type='SALE' AND from_player_id=? AND to_player_id IS NULL",workshop,u.player)).isEqualTo(1);
 
         u.reconnect();
-        assertThat(u.balance()).isEqualTo(8062);
+        assertThat(u.balance()).isEqualTo(8050);
         var mine=u.call("GET","/me/properties",null,null,200);
         assertThat(mine.path("items").size()).isEqualTo(1);
         var home=mine.path("items").get(0);
         assertThat(home.path("propertyId").asText()).isEqualTo(garage.toString());
-        assertThat(home.path("occupancy").asInt()).isEqualTo(1);
-        assertThat(home.path("parkedVehicles").get(0).asText()).isEqualTo(car.toString());
-        assertThat(mine.path("capacity").path("usedSlots").asLong()).isEqualTo(1);
-        assertThat(mine.path("capacity").path("providedSlots").asLong()).isEqualTo(3);
-        assertThat(mine.path("vehicles").get(0).path("rowVersion").asLong()).isEqualTo(2);
+        assertThat(home.has("occupancy") || mine.has("capacity") || mine.has("vehicles")).isFalse();
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE id=? AND owner_player_id=? AND lifecycle_status='ACTIVE'",car,u.player)).as("차는 그대로").isEqualTo(1);
         var history=u.call("GET","/me/property-transfers",null,null,200).path("items");
         assertThat(history.get(0).path("transferType").asText()).isEqualTo("SALE");
         assertThat(history.get(0).path("counterparty").asText()).isEqualTo("시스템 매입");
@@ -539,7 +528,7 @@ class PropertyPostgresTest {
         for(var i:songpa){
             assertThat(i.path("starterLayout").isArray()).as(i.path("parcelCode").asText()).isTrue();
             assertThat(i.path("starterLayout").size()).isGreaterThanOrEqualTo(5);
-            assertThat(i.path("netIncomePerMinute").asLong()).isPositive();
+            assertThat(i.path("netIncomePerMinute").asLong()).as("보유 수익 없음").isZero();
         }
         assertThat(songpa.stream().filter(i->i.path("parcelCode").asText().equals("SONGPA-OFT1-302")).findFirst().orElseThrow().path("unitLabel").asText()).isEqualTo("302호");
     }

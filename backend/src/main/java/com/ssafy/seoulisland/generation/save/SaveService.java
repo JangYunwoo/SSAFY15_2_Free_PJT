@@ -62,7 +62,6 @@ import com.ssafy.seoulisland.vehicle.VehicleInstanceRepository;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 
 import com.ssafy.seoulisland.vehicle.PlayerVehicleSelection;
-import com.ssafy.seoulisland.vehicle.VehicleCapacityPolicy;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -103,7 +102,6 @@ public class SaveService {
     private final GamePlayerRepository players;
     private final BusinessOperationRepository operations;
     private final CoinTransactionRepository coinTransactions;
-    private final VehicleCapacityPolicy capacity;
     private final ObjectMapper json;
     private final CustomizationStore customizations;
     private final VehicleModelService vehicleModels;
@@ -113,7 +111,7 @@ public class SaveService {
             AssetFileRepository assetFiles, AssetTransferRepository assetTransfers,
             VehicleInstanceRepository vehicleInstances, GamePlayerRepository players,
             BusinessOperationRepository operations, CoinTransactionRepository coinTransactions,
-            VehicleCapacityPolicy capacity, ObjectMapper json, CustomizationStore customizations,
+            ObjectMapper json, CustomizationStore customizations,
             VehicleModelService vehicleModels) {
         this.jobs = jobs;
         this.artifacts = artifacts;
@@ -125,7 +123,6 @@ public class SaveService {
         this.players = players;
         this.operations = operations;
         this.coinTransactions = coinTransactions;
-        this.capacity = capacity;
         this.json = json;
         this.customizations = customizations;
         this.vehicleModels = vehicleModels;
@@ -167,14 +164,7 @@ public class SaveService {
         // 3) 지갑 잠금
         GamePlayer buyer = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
 
-        // 4) 차량 보유 한도. player 잠금 안에서 세므로 마지막 한 칸을 동시에 저장하면 하나만 성공한다.
-        //    부동산 행은 잠그지 않는다 (작업 → artifact → player 순서 유지).
-        VehicleCapacityPolicy.Capacity shortage = capacity.shortage(playerId, 1);
-        if (shortage != null) {
-            throw ApiV1Exception.detailed(ErrorCode.VEHICLE_CAPACITY_EXCEEDED,
-                    "차를 둘 자리가 없어요. 차고가 있는 부동산을 사면 늘어나요.",
-                    "usedSlots", shortage.used(), "providedSlots", shortage.provided());
-        }
+ // 차 보유 대수 제한 없음 (V20261026 기획: 차고 칸 제도 폐지 — 벨이 있으면 몇 대든 가질 수 있음)
 
         VehicleTemplate template = job.getVehicleTemplate();
         ItemDefinition priced = template.getTemplateItem();

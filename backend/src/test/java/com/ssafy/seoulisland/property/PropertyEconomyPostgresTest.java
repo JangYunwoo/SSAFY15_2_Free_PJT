@@ -12,7 +12,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,7 +41,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.asset.AssetTransferRepository;
 import com.ssafy.seoulisland.loan.LoanService;
-import com.ssafy.seoulisland.vehicle.VehicleCapacityPolicy;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -97,7 +95,6 @@ class PropertyEconomyPostgresTest {
     @Autowired TestClock clock;
     @Autowired PropertyEconomyService economy;
     @Autowired LoanService loans;
-    @Autowired VehicleCapacityPolicy capacity;
     @Autowired AssetTransferRepository transfers;
     @Autowired PlatformTransactionManager txManager;
     @Autowired PropertyIncomeMail incomeMail;
@@ -134,12 +131,6 @@ class PropertyEconomyPostgresTest {
         UUID own(UUID parcel) throws Exception { return UUID.fromString(buy(parcel, 201).path("propertyId").asText()); }
         JsonNode claim(UUID property, String key, int expected) throws Exception { return call("POST", "/me/properties/" + property + "/claim-income", key, null, expected); }
         JsonNode sell(UUID property, String key, int expected) throws Exception { return call("POST", "/me/properties/" + property + "/sell", key, null, expected); }
-        JsonNode park(UUID vehicle, UUID property, long version, int expected) throws Exception {
-            Map<String, Object> body = new HashMap<>();
-            body.put("propertyId", property);
-            body.put("expectedRowVersion", version);
-            return call("PUT", "/me/vehicles/" + vehicle + "/parking", null, body, expected);
-        }
         JsonNode mine() throws Exception { return call("GET", "/me/properties", null, null, 200); }
         void coins(long c) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(c, player).update(); }
         long balance() throws Exception { return call("GET", "/me/wallet", null, null, 200).path("coinBalance").asLong(); }
@@ -169,11 +160,6 @@ class PropertyEconomyPostgresTest {
     }
 
     long count(String sql, Object... params) { return db.sql(sql).params(params).query(Long.class).single(); }
-    long version(UUID vehicle) { return count("SELECT row_version FROM vehicle_instances WHERE owned_asset_id=?", vehicle); }
-    UUID parkedAt(UUID vehicle) {
-        return db.sql("SELECT parked_property_asset_id FROM vehicle_instances WHERE owned_asset_id=?").param(vehicle)
-                .query((rs, i) -> java.util.Optional.ofNullable(rs.getObject(1, UUID.class))).single().orElse(null);
-    }
     long income(UUID player) { return count("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='PROPERTY_INCOME'", player); }
     Instant cursor(UUID property) {
         return db.sql("SELECT income_calculated_at FROM property_instances WHERE owned_asset_id=?").param(property)
@@ -182,17 +168,6 @@ class PropertyEconomyPostgresTest {
     JsonNode item(JsonNode mine, UUID property) {
         for (JsonNode it : mine.path("items")) if (it.path("propertyId").asText().equals(property.toString())) return it;
         throw new AssertionError("내 부동산에 없음: " + property);
-    }
-
-    /** 차 소유자와 주차된 부동산 소유자가 다르거나, 끝난 부동산에 세워진 차가 0 대여야 한다. */
-    void assertParkingInvariant() {
-        assertThat(count("""
-            SELECT count(*) FROM vehicle_instances vi
-            JOIN owned_assets v ON v.id = vi.owned_asset_id
-            JOIN property_instances pi ON pi.owned_asset_id = vi.parked_property_asset_id
-            JOIN owned_assets p ON p.id = pi.owned_asset_id
-            WHERE v.owner_player_id <> p.owner_player_id OR pi.released_at IS NOT NULL OR p.lifecycle_status = 'BURNED'
-            """)).isZero();
     }
 
     static <T> List<T> race(List<Callable<T>> calls) throws Exception {
@@ -314,25 +289,18 @@ class PropertyEconomyPostgresTest {
                 .params(UUID.randomUUID(), house).update()).isInstanceOf(DataIntegrityViolationException.class);
     }
 
-    @Test void parked_vehicles_collateral_and_capacity_block_the_sale() throws Exception {
+    // 차고 칸 · 주차 제도 폐지 (V20261026021123): 차를 몇 대 가졌든 차 때문에 판매가 막히지 않는다. 막는 건 대출 담보뿐
+    @Test void only_collateral_blocks_the_sale_never_vehicles() throws Exception {
         User u = new User(); u.coins(10_000);
         UUID workshop = u.own(parcel("WORKSHOP", 3000));
-        UUID car = vehicle(u.player, "ACTIVE");
-        u.park(car, workshop, 0, 200);
-        var blocked = u.sell(workshop, key(), 409);
-        assertThat(blocked.path("code").asText()).isEqualTo("PROPERTY_HAS_VEHICLES");
-        assertThat(item(u.mine(), workshop).path("sellBlockers").toString()).contains("PROPERTY_HAS_VEHICLES");
-
-        // 차고를 비워도, 판매 뒤 한도(1) < 보유 차량(3) 이면 막힌다
-        u.park(car, null, 1, 200);
-        vehicle(u.player, "ACTIVE"); vehicle(u.player, "PENDING");
-        var full = u.sell(workshop, key(), 409);
-        assertThat(full.path("code").asText()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
-        assertThat(full.path("details").path("providedAfterSale").asLong()).isEqualTo(1);
+        for (int i = 0; i < 6; i++) vehicle(u.player, i % 2 == 0 ? "ACTIVE" : "PENDING");
         var view = item(u.mine(), workshop);
-        assertThat(view.path("canSell").asBoolean()).isFalse();
-        assertThat(view.path("sellBlockers").toString()).contains("VEHICLE_CAPACITY_EXCEEDED");
-        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE'", u.player)).isEqualTo(3);
+        assertThat(view.path("canSell").asBoolean()).isTrue();
+        assertThat(view.path("sellBlockers").size()).isZero();
+        assertThat(view.has("garageSlots") || view.has("occupancy") || view.has("parkedVehicles")).as("차고 칸 · 주차 필드 없음").isFalse();
+        assertThat(u.mine().has("capacity") || u.mine().has("vehicles")).isFalse();
+        u.sell(workshop, key(), 200);
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE' AND lifecycle_status<>'BURNED'", u.player)).as("차는 그대로").isEqualTo(6);
 
         // 담보: ACTIVE · OVERDUE 둘 다 막고, 응답이 둘을 구분한다
         User b = new User(); b.coins(1000);
@@ -345,7 +313,7 @@ class PropertyEconomyPostgresTest {
         var overdue = b.sell(house, key(), 409);
         assertThat(overdue.path("details").path("loans").get(0).path("status").asText()).isEqualTo("OVERDUE");
         assertThat(item(b.mine(), house).path("sellBlockers").get(0).path("details").path("loanStatus").asText()).isEqualTo("OVERDUE");
-        assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id IN (?,?) AND transfer_type='SALE'", workshop, house)).isZero();
+        assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=? AND transfer_type='SALE'", house)).isZero();
     }
 
     @Test void sale_settles_unclaimed_income_and_zero_payout_sale_touches_no_wallet() throws Exception {
@@ -394,19 +362,9 @@ class PropertyEconomyPostgresTest {
         assertThat(count("SELECT count(*) FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id WHERE s.player_id=? AND d.code='MVP5_FURNITURE_plant_pot' AND s.quantity=1", u.player)).isEqualTo(1);
     }
 
-    @Test void sale_races_with_parking_and_with_claiming() throws Exception {
-        // 주차가 먼저 성공하면 차고 판매는 거절된다. 어느 순서에서도 다음 상점 구매 자금을 보장한다.
+    @Test void sale_races_with_claiming() throws Exception {
         User u = new User(); u.coins(20_000);
         clock.set(Instant.parse("2026-02-01T00:00:00Z"));
-        UUID garage = u.own(parcel("WORKSHOP", 3000));
-        UUID car = vehicle(u.player, "ACTIVE");
-        var parkVsSell = race(List.<Callable<Integer>>of(
-                () -> u.send("PUT", "/me/vehicles/" + car + "/parking", null, Map.of("propertyId", garage, "expectedRowVersion", 0)).statusCode(),
-                () -> u.send("POST", "/me/properties/" + garage + "/sell", key(), null).statusCode()));
-        assertThat(parkVsSell).as("하나만 성공").containsAnyOf(200).doesNotContain(500);
-        assertThat(parkVsSell.stream().filter(s -> s == 200).count()).isEqualTo(1);
-        assertParkingInvariant();
-
         UUID shop = u.own(parcel("APARTMENT", 8000));
         clock.plusSeconds(2 * 60);
         long before = income(u.player);
@@ -416,70 +374,6 @@ class PropertyEconomyPostgresTest {
         assertThat(claimVsSell).doesNotContain(500).contains(200);
         assertThat(income(u.player) - before).as("두 시간 수익은 정확히 한 번").isEqualTo(50);
         assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=? AND transfer_type='SALE'", shop)).isEqualTo(1);
-    }
-
-    // --- 주차 ----------------------------------------------------------------
-
-    @Test void parking_is_idempotent_versioned_and_bounded_by_garage_slots() throws Exception {
-        User u = new User(); u.coins(10_000);
-        UUID shop = u.own(parcel("APARTMENT", 8000)); // 1 칸
-        UUID a = vehicle(u.player, "ACTIVE"), b = vehicle(u.player, "ACTIVE");
-        var parked = u.park(a, shop, 0, 200);
-        assertThat(parked.path("rowVersion").asLong()).isEqualTo(1);
-        assertThat(parked.path("changed").asBoolean()).isTrue();
-        var again = u.park(a, shop, 0, 200); // 응답 유실 재시도: 버전이 지났어도 같은 목표면 200
-        assertThat(again.path("changed").asBoolean()).isFalse();
-        assertThat(version(a)).isEqualTo(1);
-        var stale = u.park(a, null, 0, 409);
-        assertThat(stale.path("code").asText()).isEqualTo("STALE_VEHICLE_VERSION");
-        assertThat(stale.path("details").path("rowVersion").asLong()).isEqualTo(1);
-        assertThat(u.park(b, shop, 0, 409).path("code").asText()).isEqualTo("GARAGE_FULL");
-        assertThat(u.call("PUT", "/me/vehicles/" + b + "/parking", null, Map.of("expectedRowVersion", 0), 400).path("code").asText()).isEqualTo("INVALID_REQUEST");
-        assertThat(u.call("PUT", "/me/vehicles/" + b + "/parking", null, Map.of("propertyId", shop), 400).path("code").asText()).isEqualTo("INVALID_REQUEST");
-
-        User other = new User(); other.coins(5000);
-        UUID theirs = other.own(parcel("WORKSHOP", 3000));
-        assertThat(u.park(b, theirs, 0, 404).path("code").asText()).isEqualTo("PROPERTY_NOT_OWNED");
-        assertThat(other.park(b, theirs, 0, 404).path("code").asText()).isEqualTo("VEHICLE_NOT_OWNED");
-
-        var view = u.mine();
-        assertThat(item(view, shop).path("occupancy").asInt()).isEqualTo(1);
-        assertThat(item(view, shop).path("parkedVehicles").get(0).asText()).isEqualTo(a.toString());
-        assertParkingInvariant();
-    }
-
-    @Test void crossing_moves_between_two_garages_do_not_deadlock() throws Exception {
-        User u = new User(); u.coins(10_000);
-        UUID x = u.own(parcel("WORKSHOP", 3000)), y = u.own(parcel("WORKSHOP", 3000));
-        UUID a = vehicle(u.player, "ACTIVE"), b = vehicle(u.player, "ACTIVE");
-        u.park(a, x, 0, 200); u.park(b, y, 0, 200);
-        for (int round = 0; round < 5; round++) {
-            long va = version(a), vb = version(b);
-            UUID ta = round % 2 == 0 ? y : x, tb = round % 2 == 0 ? x : y;
-            var statuses = race(List.<Callable<Integer>>of(
-                    () -> u.send("PUT", "/me/vehicles/" + a + "/parking", null, Map.of("propertyId", ta, "expectedRowVersion", va)).statusCode(),
-                    () -> u.send("PUT", "/me/vehicles/" + b + "/parking", null, Map.of("propertyId", tb, "expectedRowVersion", vb)).statusCode()));
-            assertThat(statuses).containsExactly(200, 200);
-        }
-        assertParkingInvariant();
-    }
-
-    // --- 차량 용량 -----------------------------------------------------------
-
-    @Test void capacity_reserves_pending_active_suspended_and_ignores_burned() throws Exception {
-        User u = new User(); u.coins(10_000);
-        assertThat(capacity.of(u.player)).isEqualTo(new VehicleCapacityPolicy.Capacity(0, 1));
-        vehicle(u.player, "PENDING"); vehicle(u.player, "ACTIVE"); vehicle(u.player, "SUSPENDED"); vehicle(u.player, "BURNED");
-        assertThat(capacity.of(u.player)).isEqualTo(new VehicleCapacityPolicy.Capacity(3, 1)); // 초과 보유 유지 (grandfather)
-        UUID garage = u.own(parcel("SMALL_GARAGE", 1000));
-        assertThat(capacity.of(u.player).provided()).isEqualTo(3);
-        economy.suspend(garage);
-        assertThat(capacity.of(u.player).provided()).as("SUSPENDED 부동산은 슬롯 0").isEqualTo(1);
-        assertThat(u.mine().path("heldProperties").asInt()).as("그래도 보유 한도에는 센다").isEqualTo(1);
-        economy.reactivate(garage);
-        assertThat(capacity.of(u.player).provided()).isEqualTo(3);
-        assertThat(u.mine().path("capacity").path("usedSlots").asLong()).isEqualTo(3);
-        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE'", u.player)).isEqualTo(4);
     }
 
     // --- 수익 ----------------------------------------------------------------
@@ -614,13 +508,12 @@ class PropertyEconomyPostgresTest {
                 .param(house).update();
     }
 
-    @Test void foreclosure_unparks_but_keeps_vehicles_selection_and_settles_income() throws Exception {
+    @Test void foreclosure_keeps_vehicles_and_selection_and_settles_income() throws Exception {
         User u = new User(); u.coins(1000);
         clock.set(Instant.parse("2026-07-01T00:00:00Z"));
         UUID p = parcel("WORKSHOP", 3000);
         UUID house = UUID.fromString(u.call("POST", "/loans/mortgage", key(), Map.of("parcelId", p, "loanAmount", 2000), 201).path("propertyId").asText());
         UUID a = vehicle(u.player, "ACTIVE"), b = vehicle(u.player, "ACTIVE");
-        u.park(a, house, 0, 200); u.park(b, house, 0, 200);
         UUID world = db.sql("SELECT id FROM worlds WHERE code='seoul-island'").query(UUID.class).single();
         db.sql("INSERT INTO player_vehicle_selections(player_id,world_id,vehicle_asset_id) VALUES(?,?,?)").params(u.player, world, a).update();
         clock.plusSeconds(3 * 60);
@@ -628,21 +521,10 @@ class PropertyEconomyPostgresTest {
 
         var done = loans.forecloseDue().stream().filter(f -> f.player().equals(u.player)).toList();
         assertThat(done).hasSize(1);
-        assertThat(done.get(0).unparkedVehicles()).containsExactlyInAnyOrder(a, b);
         assertThat(done.get(0).settledIncome()).isEqualTo(18);
         assertThat(income(u.player)).isEqualTo(18);
-        assertThat(parkedAt(a)).isNull();
-        assertThat(parkedAt(b)).isNull();
-        assertThat(version(a)).isEqualTo(2);
         assertThat(count("SELECT count(*) FROM owned_assets WHERE id IN (?,?) AND owner_player_id=? AND lifecycle_status='ACTIVE'", a, b, u.player)).isEqualTo(2);
         assertThat(count("SELECT count(*) FROM player_vehicle_selections WHERE player_id=? AND vehicle_asset_id=?", u.player, a)).isEqualTo(1);
-        assertThat(capacity.of(u.player)).as("초과 보유는 허용, 새 획득만 막힘").isEqualTo(new VehicleCapacityPolicy.Capacity(2, 1));
-        // 압류 전 화면(버전 1)으로 다시 세우려 하면 409
-        assertThat(u.park(a, null, 1, 200).path("changed").asBoolean()).isFalse(); // 이미 빠진 상태와 같은 목표
-        UUID other = u.own(parcel("SMALL_GARAGE", 1));
-        assertThat(u.park(a, other, 1, 409).path("code").asText()).isEqualTo("STALE_VEHICLE_VERSION");
-        assertThat(u.park(a, other, 2, 200).path("rowVersion").asLong()).isEqualTo(3);
-        assertParkingInvariant();
     }
 
     @Test void repay_sell_and_foreclose_race_without_deadlock_or_double_close() throws Exception {
@@ -685,15 +567,11 @@ class PropertyEconomyPostgresTest {
         User big = new User(); big.coins(100_000);
         var houses = new ArrayList<UUID>();
         for (int i = 0; i < 5; i++) houses.add(big.own(parcel("WORKSHOP", 100)));
-        for (int i = 0; i < 12; i++) {
-            UUID car = vehicle(big.player, "ACTIVE");
-            big.park(car, houses.get(i % 5), 0, 200);
-        }
+        for (int i = 0; i < 12; i++) vehicle(big.player, "ACTIVE");
         long one = statements(() -> economy.mine(small.account)), five = statements(() -> economy.mine(big.account));
         assertThat(five).as("부동산 1채: %d, 5채·차 12대: %d", one, five).isEqualTo(one);
         long listOne = statements(() -> economy.parcels(small.account)), listBig = statements(() -> economy.parcels(big.account));
         assertThat(listBig).isEqualTo(listOne);
-        assertThat(item(big.mine(), houses.get(0)).path("occupancy").asInt()).isEqualTo(3);
     }
 
     long statements(Runnable call) {
@@ -702,12 +580,9 @@ class PropertyEconomyPostgresTest {
         finally { STATEMENTS.remove(); }
     }
 
-    @Test void aggregation_and_parking_queries_can_use_their_indexes() {
+    @Test void aggregation_queries_can_use_their_indexes() {
         new TransactionTemplate(txManager).executeWithoutResult(s -> {
             db.sql("SET LOCAL enable_seqscan = off").update();
-            String parked = String.join("\n", db.sql("EXPLAIN SELECT count(*) FROM vehicle_instances WHERE parked_property_asset_id=?")
-                    .param(UUID.randomUUID()).query(String.class).list());
-            assertThat(parked).contains("ix_vehicle_instances_parked");
             String live = String.join("\n", db.sql("""
                 EXPLAIN SELECT count(*) FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE'
                 AND lifecycle_status IN ('PENDING','ACTIVE','SUSPENDED')

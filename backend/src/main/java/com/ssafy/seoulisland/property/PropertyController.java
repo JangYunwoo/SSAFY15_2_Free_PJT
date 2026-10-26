@@ -26,7 +26,6 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * GET  /api/v1/me/property-transfers               내 부동산 소유권 이력 (분양 · 시스템 매입)
  * POST /api/v1/me/properties/{propertyId}/claim-income  Idempotency-Key, 본문 없음 → 200
  * POST /api/v1/me/properties/{propertyId}/sell          Idempotency-Key, 본문 없음 → 200
- * PUT  /api/v1/me/vehicles/{vehicleAssetId}/parking     { propertyId: uuid|null, expectedRowVersion } → 200
  * GET  /api/v1/me/space-presence                   들어가 있는 공간 → 200 | 204
  * POST /api/v1/spaces/{spaceId}/enter              { returnPosition: {x,z,ry} }
  * POST /api/v1/spaces/{spaceId}/exit               → { returnPosition }
@@ -55,12 +54,6 @@ public class PropertyController {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
     record Layout(@NotNull Long layoutVersion, @NotNull @Size(max = PropertyService.MAX_PLACEMENTS, message = "가구는 40개까지 놓을 수 있어요") List<@Valid @NotNull Item> items) {
-        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
-    }
-
-    /** propertyId 는 필수 키다. null 이면 차고에서 뺀다. */
-    record Parking(@com.fasterxml.jackson.annotation.JsonProperty(value = "propertyId", required = true) UUID propertyId,
-                   @NotNull Long expectedRowVersion) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
 
@@ -105,11 +98,6 @@ public class PropertyController {
         if (body != null && !body.isBlank()) throw new ApiProblem(400, "INVALID_REQUEST", "판매에는 본문을 보내지 않습니다. 가격은 서버가 정합니다.");
         var r = economy.sell(account(auth), propertyId, key);
         return ResponseEntity.status(r.status()).body(r.body());
-    }
-
-    @PutMapping("/me/vehicles/{vehicleAssetId}/parking")
-    Object park(Authentication auth, @PathVariable UUID vehicleAssetId, @Valid @RequestBody Parking body) {
-        return economy.park(account(auth), vehicleAssetId, body.propertyId(), body.expectedRowVersion());
     }
 
     @PostMapping("/property-parcels/{parcelId}/purchase")
