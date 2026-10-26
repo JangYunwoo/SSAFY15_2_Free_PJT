@@ -505,8 +505,42 @@ export class RacingSession {
 
   /** Leave the race (Esc / pause menu): the owner decides what comes next and calls dispose(). */
   exit(): void {
+    this.closeExitConfirm(false);
     if (this.opts.onExit) this.opts.onExit();
     else this.dispose();
+  }
+
+  /** Esc 확인 창 (열려 있으면) · 그 창 때문에 멈췄는지. */
+  private exitConfirm: { el: HTMLDivElement; paused: boolean } | null = null;
+
+  /** Esc 한 번: 나갈지 묻기. 혼자 하기는 그동안 멈춤, 멀티는 계속 달림(서버 시계). */
+  private askExit(): void {
+    const el = document.createElement('div');
+    el.className = 'tc-overlay show rs-exit-confirm';
+    const multi = !!this.opts.net;
+    const practice = !this.race;
+    const what = practice ? '연습을 끝낼까요?' : multi ? '방 레이스에서 나갈까요?' : '레이스에서 나갈까요?';
+    const why = practice ? '지금까지 최고 랩을 보여 줘요.' : '지금 나가면 기권 · 미완주로 기록돼요.';
+    el.innerHTML = `<div class="tc-panel" role="alertdialog" aria-modal="true" aria-label="${what}"><h2>${what}</h2><p>${why}${multi ? ' 내 차는 그동안에도 달리는 중이에요.' : ''}</p>
+      <button type="button" class="primary" data-exit="stay">계속 달리기 (Enter)</button><button type="button" data-exit="leave">나가기 (Esc 한 번 더)</button></div>`;
+    el.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-exit]');
+      if (b?.dataset.exit === 'leave') this.exit();
+      else if (b?.dataset.exit === 'stay') this.closeExitConfirm();
+    });
+    this.root.append(el);
+    const paused = !multi;
+    if (paused) this.setPaused(true);
+    this.exitConfirm = { el, paused };
+    el.querySelector<HTMLButtonElement>('[data-exit="stay"]')?.focus();
+  }
+
+  private closeExitConfirm(resume = true): void {
+    const c = this.exitConfirm;
+    if (!c) return;
+    this.exitConfirm = null;
+    c.el.remove();
+    if (c.paused && resume) this.setPaused(false);
   }
 
   /** 지금까지의 결과: 레이스는 순위표, 연습은 최고 랩만. */
@@ -815,7 +849,15 @@ export class RacingSession {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.code === 'Escape') this.exit();
+    if (e.code === 'Escape' && !e.repeat) {
+      e.preventDefault();
+      // 레이스 중 Esc: 한 번은 확인 창 (실수로 나가 기권 · 미완주가 되지 않게), 창에서 한 번 더 = 나가기
+      if (this.exitConfirm) this.exit();
+      else if (!this.race || this.race.state !== 'finished') this.askExit(); // 결승 뒤(결과 패널)는 바로
+      else this.exit();
+      return;
+    }
+    if (this.exitConfirm && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); this.closeExitConfirm(); return; }
     if (e.code === 'KeyL' && !e.repeat) this.racingLine.mesh.visible = !this.racingLine.mesh.visible;
     if (e.code === 'KeyK' && !e.repeat) this.hud.toast(`카메라 흔들림: ${this.followCamera.cycleShake()}`);
     if (e.code === 'KeyC' && !e.repeat) {
