@@ -22,7 +22,11 @@ export async function activeDrawnVehicle() {
 /** 다른 주민이 소환 중인 그린 탈것 몸통 { id, revision, mesh, look } (로그인 없이 · 소환 중이 아니면 404) */
 export const sharedDrawnVehicle = (id) => call('GET', `/drawn-vehicles/${enc(id)}/shared`);
 
+/** 그린 탈것 저장 비용 (서버 DrawnVehicleRules.SAVE_COST 와 같게 · 목록 응답 saveCost 가 정본). 지워도 돌려주지 않는다 */
+export const DRAWN_SAVE_COST = 200;
+
 export const SAVE_ERROR = {
+  INSUFFICIENT_COIN: `벨이 모자라요. 그린 탈것 저장에는 ${DRAWN_SAVE_COST}벨이 들어요.`,
   DRAWN_VEHICLE_LIMIT: '그린 탈것은 저장할 수 있는 수가 다 찼어요. 안 타는 탈것을 지워 주세요.',
   DRAWN_VEHICLE_SOURCE_USED: '이 그림은 이미 저장했어요.',
   DRAWN_VEHICLE_SUPERCAR_LOCKED: '슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.',

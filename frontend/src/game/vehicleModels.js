@@ -24,10 +24,10 @@ export const BODY_CLASSES = {
 export const CLASS_ORDER = ['OPEN', 'KEI', 'SEDAN', 'SUV', 'SPORTS'];
 
 export const GRADES = {
-  COMMON: { name: '일반', price: 800, budget: [], color: '#e6e6e6' },
-  PREMIUM: { name: '고급', price: 1600, budget: [4, 2], color: '#9fd3ff' },
-  RARE: { name: '희귀', price: 3200, budget: [6, 4, 2], color: '#c3a6ff' },
-  ELITE: { name: '최상급', price: 6400, budget: [9, 6, 3], color: '#ffd36b' },
+  COMMON: { name: '일반', price: 2400, budget: [], color: '#e6e6e6' },
+  PREMIUM: { name: '고급', price: 4800, budget: [4, 2], color: '#9fd3ff' },
+  RARE: { name: '희귀', price: 9600, budget: [6, 4, 2], color: '#c3a6ff' },
+  ELITE: { name: '최상급', price: 19200, budget: [9, 6, 3], color: '#ffd36b' },
 };
 export const GRADE_ORDER = ['COMMON', 'PREMIUM', 'RARE', 'ELITE'];
 

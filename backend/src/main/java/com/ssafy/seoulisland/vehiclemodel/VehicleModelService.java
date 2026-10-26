@@ -38,14 +38,16 @@ public class VehicleModelService {
     private final JsonMapper json;
     private final ApplicationEventPublisher events;
     private final CustomizationChassisGuard chassis;
+    private final VehicleGradeLimits limits;
 
     /** 차에 성능 모델(차종 · 등급)이 적용됨 — 커밋 뒤 섬이 다른 주민에게 차종 외형을 다시 알린다 */
     public record ModelApplied(UUID vehicleAssetId) {
     }
 
     public VehicleModelService(JdbcClient db, BusinessOperations operations, JsonMapper json, ApplicationEventPublisher events,
-            CustomizationChassisGuard chassis) {
+            CustomizationChassisGuard chassis, VehicleGradeLimits limits) {
         this.db = db;
+        this.limits = limits;
         this.chassis = chassis;
         this.operations = operations;
         this.json = json;
@@ -179,7 +181,9 @@ public class VehicleModelService {
      */
     @Transactional
     public Map<String, Object> applyToVehicle(UUID account, UUID vehicleAssetId, String code) {
-        UUID player = playerOf(account).orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
+        // 등급이 바뀌면 등급별 보유 한도를 다시 센다 — 같은 회원의 동시 적용이 함께 넘지 않게 플레이어 행을 잠근다
+        UUID player = db.sql("SELECT id FROM players WHERE account_id = ? FOR UPDATE").param(account).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
         boolean mine = db.sql("""
             SELECT count(*) FROM owned_assets a JOIN vehicle_instances v ON v.owned_asset_id = a.id
             WHERE a.id = ? AND a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status = 'ACTIVE'
@@ -188,6 +192,7 @@ public class VehicleModelService {
         Model m = find(code == null ? STARTER : code)
                 .orElseThrow(() -> new ApiProblem(404, "VEHICLE_MODEL_NOT_FOUND", "없는 모델이에요."));
         if (!owns(player, m.code())) throw new ApiProblem(403, "VEHICLE_MODEL_NOT_OWNED", "먼저 상점에서 이 모델을 사 주세요.");
+        requireGradeRoom(player, m.gradeCode(), vehicleAssetId, null);
         // 절차형 차의 장착 꾸미기 스티커가 새 차종 · 실제 차 모델 옆면에 맞아야 한다 (창 · 바퀴 · 범퍼에 가리면 409 + 이유)
         db.sql("""
             SELECT c.data_json::text FROM vehicle_instances vi JOIN vehicle_customizations c ON c.id = vi.active_customization_id
@@ -221,6 +226,12 @@ public class VehicleModelService {
                 .query(String.class).optional().orElse(null);
         if (code == null || !owns(ownerPlayer, code)) return Optional.empty();
         return find(code);
+    }
+
+    /** 등급별 보유 한도 (ignoreAsset · ignoreDrawn: 등급이 바뀌는 그 차는 빼고 센다). 넘으면 409 VEHICLE_GRADE_LIMIT */
+    public void requireGradeRoom(UUID player, String grade, UUID ignoreAsset, UUID ignoreDrawn) {
+        VehicleGradeLimits.Full full = limits.check(player, grade, ignoreAsset, ignoreDrawn);
+        if (full != null) throw new ApiProblem(409, "VEHICLE_GRADE_LIMIT", full.message(), full.details());
     }
 
     /** 플레이어가 고른 모델의 physics (가진 것만). 없으면 404 · 안 가졌으면 403 — 그린 탈것 저장 검증에 쓴다 */

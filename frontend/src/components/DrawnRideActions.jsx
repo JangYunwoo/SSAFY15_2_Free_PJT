@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { vehicleModels } from '../api/vehicleModelApi.js';
-import { createDrawnVehicle, SAVE_ERROR } from '../api/drawnVehicleApi.js';
+import { createDrawnVehicle, DRAWN_SAVE_COST, SAVE_ERROR } from '../api/drawnVehicleApi.js';
 import { uploadImage } from '../api/generationApi.js';
 import { newKey } from '../api/v1.js';
 import { fallbackModels, STARTER } from '../game/vehicleModels.js';
@@ -11,7 +11,8 @@ import { toMeshDoc } from '../vehicle/drawing3d/meshDoc.js';
 // 다른 주민 화면에는 서버에 저장 · 소환 선택된 탈것만 보인다 → 회원이 저장 안 하고 타면 먼저 저장하고 탄다
 // 겉모습과 성능은 따로다 — 같은 몸통에 어떤 차종 모델이든 입힐 수 있다. 목록·보유·저장 검증은 서버가 한다
 // 저장 실패 복구: 올린 원본 그림(fileId)과 저장 키를 기억해 두고, 결과를 모르는 실패(네트워크·5xx)는 같은 키로 다시 → 두 대가 생기지 않음
-export default function DrawnRideActions({ model, blob, sideBlob = null, member, onRide }) {
+// 저장은 유료(DRAWN_SAVE_COST 벨 · 환불 없음) — 처음 저장할 때 한 번 묻는다. 같은 키 재시도는 다시 묻지 않음(서버도 한 번만 뺌)
+export default function DrawnRideActions({ model, blob, sideBlob = null, member, onRide, onCoins }) {
   const [owned, setOwned] = useState(null);
   const [code, setCode] = useState(STARTER);
   const [name, setName] = useState('');
@@ -36,6 +37,7 @@ export default function DrawnRideActions({ model, blob, sideBlob = null, member,
     setSaving(true); setNote(null);
     const body = { name: name.trim() || '내 그린 탈것', mesh: toMeshDoc(model), look: canonicalLook(model.look), modelCode: pick?.modelCode ?? STARTER };
     const sameBody = pending.current && JSON.stringify(pending.current.body) === JSON.stringify(body);
+    if (!sameBody && !window.confirm(`${DRAWN_SAVE_COST}벨을 내고 저장할까요? 지워도 벨은 돌려받지 못해요.`)) { setSaving(false); return null; }
     // 내용이 바뀌었으면 새 키 (같은 키에 다른 본문은 서버가 거절). 올린 원본 그림은 그대로 다시 씀
     if (!sameBody) pending.current = { key: newKey(), fileId: pending.current?.fileId ?? null, sideFileId: pending.current?.sideFileId ?? null, body };
     const p = pending.current;
@@ -46,6 +48,7 @@ export default function DrawnRideActions({ model, blob, sideBlob = null, member,
       if (withSide && !p.sideFileId) p.sideFileId = (await uploadImage(sideBlob)).fileId;
       const res = await createDrawnVehicle({ ...body, sourceFileId: p.fileId, ...(withSide ? { sideSourceFileId: p.sideFileId } : {}) }, p.key);
       pending.current = null;
+      if (res.coinBalance != null) onCoins?.(res.coinBalance);
       model.saved = res;
       setSaved(res);
       setNote({ kind: 'success', text: `'${res.name}'을(를) 저장했어요. 내 차 탭에서 언제든 다시 불러 탈 수 있어요.` });
@@ -78,11 +81,11 @@ export default function DrawnRideActions({ model, blob, sideBlob = null, member,
       </label>
       {member && !saved && <>
         <input className="vc-name" value={name} maxLength={30} placeholder="탈것 이름" aria-label="탈것 이름" onChange={(e) => setName(e.target.value)} />
-        <button type="button" className="btn" disabled={saving || !owned} onClick={save}>{saving ? '저장하는 중…' : '💾 저장'}</button>
+        <button type="button" className="btn" disabled={saving || !owned} onClick={save}>{saving ? '저장하는 중…' : `💾 저장 (${DRAWN_SAVE_COST}벨)`}</button>
       </>}
       {!member && <span className="vc-cap">로그인하면 저장해서 다음에도 타고, 다른 주민에게도 이 모습으로 보여요.</span>}
       <button type="button" className="btn green big" disabled={!owned || saving} onClick={ride}>
-        {saving ? '저장하는 중…' : member && !saved ? '💾 저장하고 섬에서 타기' : '🚗 섬에서 타기'}</button>
+        {saving ? '저장하는 중…' : member && !saved ? `💾 ${DRAWN_SAVE_COST}벨로 저장하고 타기` : '🚗 섬에서 타기'}</button>
     </>
   );
 }

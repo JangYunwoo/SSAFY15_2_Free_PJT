@@ -266,7 +266,7 @@ app:
     model-version: ${GENERATION_MODEL_VERSION:hunyuan3d-dit-v2-mv-turbo}
     # 생성 요청 1회 비용(코인). 접수 때 차감하고 실패·취소면 자동 환불한다 (D-26).
     # 금액은 이 설정에서만 온다. 0 이면 무료(차감·정산 기록 없음).
-    cost-coins: ${GENERATION_COST_COINS:100}
+    cost-coins: ${GENERATION_COST_COINS:300}
     # 서버 전체 대기열(QUEUED) 상한. 넘으면 새 생성 요청을 503 GENERATION_QUEUE_FULL + Retry-After 로 돌려보낸다.
     # worker 처리량 x 사용자가 기다릴 수 있는 시간으로 정한다 (예: 대당 분당 1건 x 2대 x 100분 = 200).
     max-queue-depth: ${GENERATION_MAX_QUEUE_DEPTH:200}

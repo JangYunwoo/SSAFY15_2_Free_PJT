@@ -68,7 +68,19 @@ class DrawnVehicleApiTest {
         return b;
     }
 
-    private Res create(Player p, Map<String, Object> body, String k) { return fx().call(p, "POST", PATH, body, k); }
+    /** 저장 비용(200벨)만큼 먼저 채워 두고 저장 — 비용 자체는 {@link #저장_비용} 이 따로 본다 */
+    private Res create(Player p, Map<String, Object> body, String k) {
+        jdbc.update("UPDATE players SET coin_balance = coin_balance + ? WHERE id = ?::uuid", DrawnVehicleRules.SAVE_COST, p.id());
+        return fx().call(p, "POST", PATH, body, k);
+    }
+    private long balance(Player p) { return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id = ?::uuid", Long.class, p.id()); }
+    private void seed(Player p, String model) {
+        UUID op = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?::uuid, 'SEED', ?, ?, 'COMMITTED')",
+                op, p.id(), "seed-" + op, "0".repeat(64));
+        jdbc.update("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?::uuid, 'seed', 1, '{}', '{}', ?, ?)",
+                UUID.randomUUID(), p.id(), model, op);
+    }
     private long count(String sql, Object... args) { return jdbc.queryForObject(sql, Long.class, args); }
 
     @Test
@@ -90,6 +102,36 @@ class DrawnVehicleApiTest {
         assertThat(one.child("look").get("finish")).isEqualTo("glossy");
         assertThat((String) one.body().get("sourceUrl")).isNotBlank();
         assertThat(((Number) ((Map<?, ?>) one.child("model").get("physics")).get("maxSpeed")).doubleValue()).isEqualTo(11.0);
+        // 내 차 목록에서 그림을 함께 보여 줄 원본 주소 · 등급 · 등급별 보유 대수
+        @SuppressWarnings("unchecked") Map<String, Object> item = (Map<String, Object>) list.list("items").get(0);
+        assertThat((String) item.get("sourceUrl")).isNotBlank();
+        assertThat(item.get("grade")).isEqualTo("COMMON");
+        assertThat(list.child("gradeCounts").get("COMMON")).isEqualTo(1);
+        assertThat(list.body().get("perGrade")).isEqualTo(5);
+        assertThat(list.body().get("saveCost")).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("저장 비용: 200벨 차감 · 원장 1건 (같은 키 재시도는 차감 없음), 모자라면 422 · 저장 안 됨, 지워도 환불 없음")
+    void 저장_비용() {
+        Player me = fx().newPlayer();
+        jdbc.update("UPDATE players SET coin_balance = 250 WHERE id = ?::uuid", me.id());
+        String k = key();
+        Res made = fx().call(me, "POST", PATH, body(drawing(me), "open-common"), k);
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        assertThat(made.body().get("pricePaid")).isEqualTo(200);
+        assertThat(made.body().get("coinBalance")).isEqualTo(50);
+        assertThat(fx().call(me, "POST", PATH, body(drawing(me), "open-common"), k).status()).isIn(201, 409);
+        assertThat(balance(me)).isEqualTo(50);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id = ?::uuid AND reason_type = 'DRAWN_VEHICLE_SAVE' AND amount = -200", me.id())).isEqualTo(1);
+
+        Res poor = fx().call(me, "POST", PATH, body(drawing(me), "open-common"), key());
+        assertThat(poor.status()).isEqualTo(422);
+        assertThat(poor.code()).isEqualTo("INSUFFICIENT_COIN");
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?::uuid", me.id())).isEqualTo(1);
+
+        assertThat(fx().call(me, "DELETE", PATH + "/" + made.body().get("id"), null, null).status()).isEqualTo(204);
+        assertThat(balance(me)).isEqualTo(50);
     }
 
     @Test
@@ -154,7 +196,7 @@ class DrawnVehicleApiTest {
     @SuppressWarnings("unchecked")
     void 고치기와_충돌() {
         Player me = fx().newPlayer();
-        jdbc.update("UPDATE players SET coin_balance = 6400 WHERE id = ?::uuid", me.id());
+        jdbc.update("UPDATE players SET coin_balance = 19200 WHERE id = ?::uuid", me.id());
         assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key()).status()).isEqualTo(201);
         String id = (String) create(me, body(drawing(me), "open-common"), key()).body().get("id");
         Map<String, Object> look = asMap(DrawnVehicleRulesTest.look());
@@ -219,20 +261,29 @@ class DrawnVehicleApiTest {
     }
 
     @Test
-    @DisplayName("한 사람 20대까지: 21번째는 409 · 저장 안 됨")
-    void 한도() {
+    @DisplayName("등급별 5대: 일반 탈것이 5대면 일반 저장 409 · 차감 없음, 가진 최상급 모델로는 저장된다, 고치기로 등급을 올려도 409")
+    void 등급별_한도() {
         Player me = fx().newPlayer();
-        for (int i = 0; i < DrawnVehicleRules.MAX_PER_PLAYER; i++) {
-            UUID op = UUID.randomUUID();
-            jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?::uuid, 'SEED', ?, ?, 'COMMITTED')",
-                    op, me.id(), "seed-" + i, "0".repeat(64));
-            jdbc.update("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?::uuid, 'seed', 1, '{}', '{}', 'open-common', ?)",
-                    UUID.randomUUID(), me.id(), op);
-        }
-        Res full = create(me, body(drawing(me), "open-common"), key());
-        assertThat(full.status()).isEqualTo(409);
-        assertThat(full.code()).isEqualTo("DRAWN_VEHICLE_LIMIT");
-        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?::uuid", me.id())).isEqualTo(DrawnVehicleRules.MAX_PER_PLAYER);
+        for (int i = 0; i < 5; i++) seed(me, "open-common");
+        long before = balance(me);
+        Res full = fx().call(me, "POST", PATH, body(drawing(me), "open-common"), key());
+        assertThat(full.status()).as(full.body().toString()).isEqualTo(409);
+        assertThat(full.code()).isEqualTo("VEHICLE_GRADE_LIMIT");
+        assertThat(full.details()).containsEntry("grade", "COMMON").containsEntry("limit", 5);
+        assertThat(balance(me)).isEqualTo(before);
+        // 안 가진 모델이 적힌 탈것은 일반으로 센다 → 여전히 가득
+        jdbc.update("UPDATE players SET coin_balance = 19200 WHERE id = ?::uuid", me.id());
+        assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key()).status()).isEqualTo(201);
+        Res elite = create(me, body(drawing(me), "super-italia"), key());
+        assertThat(elite.status()).as(elite.body().toString()).isEqualTo(201);
+        assertThat(fx().get(me, PATH).child("gradeCounts")).containsEntry("COMMON", 5).containsEntry("ELITE", 1);
+
+        for (int i = 0; i < 4; i++) seed(me, "super-italia");
+        String common = (String) fx().get(me, PATH).list("items").stream().map(o -> (Map<?, ?>) o)
+                .filter(m -> "COMMON".equals(m.get("grade"))).findFirst().orElseThrow().get("id");
+        Res up = fx().call(me, "PUT", PATH + "/" + common, Map.of("modelCode", "super-italia", "revision", 1), null);
+        assertThat(up.status()).isEqualTo(409);
+        assertThat(up.code()).isEqualTo("VEHICLE_GRADE_LIMIT");
     }
 
     @Test

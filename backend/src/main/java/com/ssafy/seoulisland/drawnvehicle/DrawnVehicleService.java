@@ -19,6 +19,7 @@ import com.ssafy.seoulisland.customization.CustomizationContract;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 
 import tools.jackson.databind.JsonNode;
@@ -33,6 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>만들기는 Idempotency-Key 로 한 번만 (같은 키 = 같은 응답 · 다른 본문이면 409). 플레이어 행을 먼저 잠근다.</li>
  *   <li>원본 그림은 내 CLEAN 업로드만, 한 탈것만. 저장하면 보관 기한을 풀고, 지우면 다시 걸어 정리 작업이 지운다.</li>
  *   <li>성능 모델은 가진 것만 (VehicleModelService). mesh · look 은 {@link DrawnVehicleRules} 로 검사.</li>
+ *   <li>저장은 {@link DrawnVehicleRules#SAVE_COST} 벨 (지워도 환불 없음). 차와 합쳐 등급별 5대까지 ({@link VehicleGradeLimits}).</li>
  *   <li>고치기는 revision 이 맞을 때만 (늦게 온 저장이 새 편집을 덮지 않게) — 409 DRAWN_VEHICLE_CONFLICT.</li>
  * </ul>
  */
@@ -46,11 +48,14 @@ public class DrawnVehicleService {
     private final ObjectStorage storage;
     private final Duration previewTtl;
     private final ApplicationEventPublisher events;
+    private final VehicleGradeLimits limits;
 
     public DrawnVehicleService(JdbcClient db, BusinessOperations operations, JsonMapper json, VehicleModelService models,
             CustomizationContract contract, ObjectStorage storage,
-            @Value("${app.storage.preview-url-ttl:5m}") Duration previewTtl, ApplicationEventPublisher events) {
+            @Value("${app.storage.preview-url-ttl:5m}") Duration previewTtl, ApplicationEventPublisher events,
+            VehicleGradeLimits limits) {
         this.events = events;
+        this.limits = limits;
         this.db = db;
         this.operations = operations;
         this.json = json;
@@ -88,6 +93,7 @@ public class DrawnVehicleService {
             var model = models.requireOwned(player, body.modelCode());
             if (DrawnVehicleRules.needsSupercar(body.mesh()) && !models.ownsBodyClass(player, "SPORTS"))
                 throw new ApiProblem(403, "DRAWN_VEHICLE_SUPERCAR_LOCKED", "슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.");
+            models.requireGradeRoom(player, model.gradeCode(), null, null);
             if (body.sourceFileId() == null) throw invalid(List.of("sourceFileId"));
             requireSource(player, body.sourceFileId());
             boolean twoView = "both".equals(body.mesh().path("view").asString(""));
@@ -96,6 +102,7 @@ public class DrawnVehicleService {
                 requireSource(player, body.sideSourceFileId());
             }
             UUID id = UUID.randomUUID();
+            long balance = charge(player, id, operation);
             try {
                 db.sql("""
                     INSERT INTO drawn_vehicles(id, owner_player_id, name, source_file_id, side_source_file_id, generator_version, mesh_json, look_json, model_code, business_operation_id)
@@ -109,7 +116,10 @@ public class DrawnVehicleService {
             db.sql("UPDATE uploaded_files SET expires_at = NULL WHERE id = ?").param(body.sourceFileId()).update();
             if (body.sideSourceFileId() != null)
                 db.sql("UPDATE uploaded_files SET expires_at = NULL WHERE id = ?").param(body.sideSourceFileId()).update();
-            return view(player, row(player, id).orElseThrow(), true);
+            Map<String, Object> created = view(player, row(player, id).orElseThrow(), true);
+            created.put("pricePaid", DrawnVehicleRules.SAVE_COST);
+            created.put("coinBalance", balance);
+            return created;
         });
     }
 
@@ -129,9 +139,13 @@ public class DrawnVehicleService {
             v.put("active", r.id().equals(active));
             v.put("revision", r.revision());
             v.put("createdAt", r.createdAt());
+            v.put("grade", limits.gradeOf(player, r.modelCode()));
+            v.put("sourceUrl", r.storageKey() == null ? null : storage.presignDownload(r.storageKey(), previewTtl).toString());
             items.add(v);
         }
-        return Map.of("items", items, "limit", DrawnVehicleRules.MAX_PER_PLAYER);
+        // 등급별 보유 대수(차 + 그린 탈것)와 한도 — 화면이 "일반 3/5" 처럼 보여 준다
+        return Map.of("items", items, "limit", DrawnVehicleRules.MAX_PER_PLAYER, "saveCost", DrawnVehicleRules.SAVE_COST,
+                "gradeCounts", limits.counts(player), "perGrade", VehicleGradeLimits.PER_GRADE);
     }
 
     @Transactional(readOnly = true)
@@ -164,7 +178,12 @@ public class DrawnVehicleService {
             if (!errors.isEmpty()) throw invalid(errors);
             mesh = changed;
         }
-        String modelCode = body.modelCode() == null ? r.modelCode() : models.requireOwned(player, body.modelCode()).code();
+        String modelCode = r.modelCode();
+        if (body.modelCode() != null) {
+            var model = models.requireOwned(player, body.modelCode());
+            models.requireGradeRoom(player, model.gradeCode(), null, id);
+            modelCode = model.code();
+        }
         db.sql("""
             UPDATE drawn_vehicles SET name = ?, look_json = CAST(? AS jsonb), mesh_json = CAST(? AS jsonb), model_code = ?, revision = revision + 1, updated_at = now()
             WHERE id = ?
@@ -303,6 +322,24 @@ public class DrawnVehicleService {
         List<String> out = new ArrayList<>();
         for (var e : look.path("regions").properties()) out.add(e.getValue().asString());
         return out;
+    }
+
+    /** 저장 비용 차감 (환불 없음). 잔액이 모자라면 422 · 차감 뒤 잔액을 돌려준다 */
+    private long charge(UUID player, UUID drawnId, UUID operation) {
+        long price = DrawnVehicleRules.SAVE_COST;
+        long balance = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
+        if (price <= 0) return balance;
+        if (balance < price)
+            throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자라요. 그린 탈것 저장에는 " + price + "벨이 들어요.",
+                    Map.of("price", price, "coinBalance", balance));
+        long after = balance - price;
+        db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
+                .params(after, player).update();
+        db.sql("""
+            INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id)
+            VALUES (?, ?, ?, ?, 'DRAWN_VEHICLE_SAVE', ?, ?)
+            """).params(UUID.randomUUID(), player, -price, after, drawnId, operation).update();
+        return after;
     }
 
     private void requireSource(UUID player, UUID fileId) {

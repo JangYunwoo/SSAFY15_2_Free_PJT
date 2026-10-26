@@ -24,7 +24,7 @@ test('fallback models match the spec §3.3 physics and §5.3 stats', () => {
   assert.deepEqual(by['sedan-elite'].stats, { speed: 114, accel: 103, brake: 106, steer: 95, offroad: 112, durability: 110 });
   assert.deepEqual(statsFor(BODY_CLASSES.KEI.physics), { speed: 95, accel: 125, brake: 110, steer: 126, offroad: 103, durability: 85 });
   assert.equal(by[STARTER].price, 0);
-  assert.equal(by['open-premium'].price, 1600);
+  assert.equal(by['open-premium'].price, 4800);
   for (const m of Object.values(by)) assert.ok(m.physics.boostSpeed <= 25, m.modelCode);
 });
 
@@ -48,11 +48,11 @@ test('next goal: same class next grade (skipping owned), then another class comm
   const own = (...codes) => ms.map((m) => ({ ...m, owned: m.starter || codes.includes(m.modelCode) }));
   let g = nextGoal(own(), STARTER, 1000);
   assert.equal(g.model.modelCode, 'open-premium');
-  assert.equal(g.remaining, 600);
-  assert.equal(g.days, 1);
+  assert.equal(g.remaining, 3800);
+  assert.equal(g.days, 6);
   g = nextGoal(own('open-premium', 'open-rare'), 'open-premium', 0);
   assert.equal(g.model.modelCode, 'open-elite');
-  assert.equal(g.days, 10);
+  assert.equal(g.days, 30);
   g = nextGoal(own('open-premium', 'open-rare', 'open-elite'), 'open-elite', 5000);
   assert.equal(g.model.modelCode, 'kei-common');
   assert.equal(g.remaining, 0);

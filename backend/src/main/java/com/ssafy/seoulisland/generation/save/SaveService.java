@@ -11,9 +11,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 import com.ssafy.seoulisland.asset.AssetFile;
 import com.ssafy.seoulisland.asset.AssetFileRepository;
@@ -105,6 +107,8 @@ public class SaveService {
     private final ObjectMapper json;
     private final CustomizationStore customizations;
     private final VehicleModelService vehicleModels;
+    private final VehicleGradeLimits gradeLimits;
+    private final JdbcClient db;
 
     public SaveService(GenerationJobRepository jobs, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository generatedAssets, OwnedAssetRepository ownedAssets,
@@ -112,7 +116,9 @@ public class SaveService {
             VehicleInstanceRepository vehicleInstances, GamePlayerRepository players,
             BusinessOperationRepository operations, CoinTransactionRepository coinTransactions,
             ObjectMapper json, CustomizationStore customizations,
-            VehicleModelService vehicleModels) {
+            VehicleModelService vehicleModels, VehicleGradeLimits gradeLimits, JdbcClient db) {
+        this.gradeLimits = gradeLimits;
+        this.db = db;
         this.jobs = jobs;
         this.artifacts = artifacts;
         this.generatedAssets = generatedAssets;
@@ -164,7 +170,12 @@ public class SaveService {
         // 3) 지갑 잠금
         GamePlayer buyer = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
 
-        // 4) 차 보유 대수 제한 없음 (차고 칸 제도 폐지 V20261026021123 — 벨이 있으면 몇 대든 가질 수 있음)
+        // 4) 등급별 보유 한도 — 새 AI 차는 일반 등급 (지갑 잠금 뒤라 같은 회원의 동시 저장이 함께 넘지 못함)
+        VehicleGradeLimits.Full full = gradeLimits.check(playerId, VehicleGradeLimits.COMMON, null, null);
+        if (full != null) {
+            throw ApiV1Exception.detailed(ErrorCode.VEHICLE_GRADE_LIMIT, full.message(),
+                    "grade", full.grade(), "gradeName", full.gradeName(), "count", full.count(), "limit", full.limit());
+        }
 
         VehicleTemplate template = job.getVehicleTemplate();
         ItemDefinition priced = template.getTemplateItem();
@@ -196,6 +207,12 @@ public class SaveService {
         assetTransfers.save(new AssetTransfer(asset, null, buyer, TransferType.CREATE, operation));
 
         linkPermanentFiles(asset, artifact);
+        // 만든 그림(입력 사진)도 차와 함께 보관한다 — 내 차 목록에 원본으로 보여 준다. 차를 지우면 다시 기한을 건다
+        db.sql("""
+                UPDATE uploaded_files SET expires_at = NULL
+                 WHERE purged_at IS NULL
+                   AND id IN (SELECT uploaded_file_id FROM generation_job_inputs WHERE generation_job_id = ?)
+                """).param(jobId).update();
 
         SaveResponse response = new SaveResponse(operation.getId(), asset.getId(),
                 new VehicleTemplateRef(template.getCode(), template.getVersion()),
@@ -337,6 +354,7 @@ public class SaveService {
                         instance.getVehicleTemplate().getCode(), instance.getVehicleTemplate().getVersion()));
             }
         }
+        Map<UUID, String> sourceKeys = sourceKeys(ids);
         List<AssetItem> items = page.stream().map(asset -> {
             Map<AssetFileRole, AssetFile> files = filesByAsset.getOrDefault(asset.getId(), Map.of());
             VehicleInstance instance = instanceByAsset.get(asset.getId());
@@ -361,7 +379,9 @@ public class SaveService {
                     procedural ? instance.getActiveCustomizationId() : null,
                     instance == null ? null : model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"),
                     instance == null ? null : model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"),
-                    instance == null ? null : model.map(VehicleModelService.Model::code).orElse(VehicleModelService.STARTER));
+                    instance == null ? null : model.map(VehicleModelService.Model::code).orElse(VehicleModelService.STARTER),
+                    sourceKeys.containsKey(asset.getId())
+                            ? storage.presignDownload(sourceKeys.get(asset.getId()), previewTtl).toString() : null);
         }).toList();
 
         OwnedAsset last = page.isEmpty() ? null : page.get(page.size() - 1);
@@ -480,6 +500,59 @@ public class SaveService {
     private String signed(AssetFile file, ObjectStorage storage, Duration previewTtl) {
         return file == null ? null
                 : storage.presignDownload(file.getUploadedFile().getStorageKey(), previewTtl).toString();
+    }
+
+    /** AI 차의 원본 그림 (앞모습 입력) 저장 키 — 아직 지우지 않은 것만. 기본 차 · 오래전에 정리된 그림은 없음 */
+    private Map<UUID, String> sourceKeys(List<UUID> assetIds) {
+        Map<UUID, String> out = new java.util.HashMap<>();
+        if (assetIds.isEmpty()) return out;
+        db.sql("""
+                SELECT ga.owned_asset_id, u.storage_key
+                  FROM generated_assets ga
+                  JOIN generation_job_inputs i ON i.generation_job_id = ga.generation_job_id AND i.view_role = 'FRONT'
+                  JOIN uploaded_files u ON u.id = i.uploaded_file_id AND u.purged_at IS NULL
+                 WHERE ga.owned_asset_id = ANY (?)
+                """).param(assetIds.toArray(new UUID[0]))
+                .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getString(2)))
+                .list().forEach(e -> out.put(e.getKey(), e.getValue()));
+        return out;
+    }
+
+    /**
+     * 내 차 지우기 (환불 없음). 상태만 BURNED 로 닫고 행 · 계보는 남긴다.
+     * 장착 중이면 장착을 풀고, 거래소에 올렸으면 글을 내린다. 원본 그림은 보관 기한을 다시 걸어 정리 작업이 지운다.
+     * 처음 받은 기본 차는 다시 받을 수 없어 지우지 않는다. 남의 차 · 없는 차 · 이미 지운 차는 404.
+     */
+    @Transactional
+    public void deleteVehicle(UUID playerId, UUID assetId) {
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(playerId).query(UUID.class).optional()
+                .orElseThrow(ApiV1Exception::notFound);
+        String kind = db.sql("""
+                SELECT vi.appearance_kind FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                 WHERE a.id = ? AND a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status <> 'BURNED'
+                 FOR UPDATE OF a
+                """).params(assetId, playerId).query(String.class).optional()
+                .orElseThrow(ApiV1Exception::notFound);
+        if (CustomizationStore.PROCEDURAL.equals(kind)) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION,
+                    "기본 차는 지울 수 없어요.", "reason", "BASE_VEHICLE");
+        }
+        db.sql("""
+                UPDATE vehicle_listings SET status = 'CANCELLED', cancelled_at = now(), listing_version = listing_version + 1
+                 WHERE vehicle_asset_id = ? AND status = 'ACTIVE'
+                """).param(assetId).update();
+        db.sql("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id = ?").param(assetId).update();
+        db.sql("""
+                UPDATE owned_assets SET lifecycle_status = 'BURNED', row_version = row_version + 1, updated_at = now()
+                 WHERE id = ?
+                """).param(assetId).update();
+        db.sql("""
+                UPDATE uploaded_files SET expires_at = now()
+                 WHERE purged_at IS NULL AND id IN (
+                       SELECT i.uploaded_file_id FROM generated_assets ga
+                         JOIN generation_job_inputs i ON i.generation_job_id = ga.generation_job_id
+                        WHERE ga.owned_asset_id = ?)
+                """).param(assetId).update();
     }
 
     /** 활성 차량으로 쓸 수 있는 자산인지. 소유·유형·상태를 모두 본다 (docs/mvp.md:480). */

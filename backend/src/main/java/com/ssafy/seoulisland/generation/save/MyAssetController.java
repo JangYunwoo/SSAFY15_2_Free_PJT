@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -40,6 +41,7 @@ import jakarta.validation.Valid;
  * GET /api/v1/me/assets?type=VEHICLE&cursor=&size=20 -> 200 내 차 목록 (커서 페이지)
  * GET /api/v1/me/worlds/{worldId}/active-vehicle      -> 200 지금 타는 차 (없으면 필드가 null)
  * PUT /api/v1/me/worlds/{worldId}/active-vehicle      -> 200 활성 차량 지정
+ * DELETE /api/v1/me/assets/{assetId}                  -> 204 내 차 지우기 (환불 없음 · 기본 차는 422)
  * </pre>
  *
  * <p>목록은 저장 키 대신 수명 짧은 signed URL 만 내보낸다.
@@ -73,6 +75,13 @@ public class MyAssetController {
         // (created_at, id) 커서로 끊어 준다. size 는 1~50 으로 자른다.
         return ResponseEntity.ok(save.listAssets(
                 me.playerId(), type, cursor, size, storage, storageProperties.previewUrlTtl()));
+    }
+
+    /** 내 차 지우기. 돈은 돌려주지 않는다 (화면이 먼저 확인을 받는다) */
+    @DeleteMapping("/assets/{assetId}")
+    public ResponseEntity<Void> deleteAsset(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID assetId) {
+        save.deleteVehicle(me.playerId(), assetId);
+        return ResponseEntity.noContent().build();
     }
 
     /**
