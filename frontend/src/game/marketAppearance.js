@@ -1,6 +1,7 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MarketSession } from '../api/marketApi.js';
-import { fitBody, toonify, wheelPolicy, showTemplateWheels } from './myVehicle.js';
+import { fitBody, toonify, showTemplateWheels } from './myVehicle.js';
+import { applyWheelChoice } from './wheelChoice.js';
 
 // 대상별 적용 기록은 서버에 남는다. 섬의 대표 차·모자·의자는 종류별 최근 적용 대상을 표시한다.
 export function latestAppearances(targets) {
@@ -53,7 +54,7 @@ export class MarketAppearance {
     if (vehicle) {
       this.base = { body: car.body, wheels: car.wheels.map((w) => w.visible) };
       this.carBody = fitBody(vehicle.clone(true)); car.setBody(this.carBody);
-      showTemplateWheels(car.wheels, wheelPolicy(vehicle));
+      showTemplateWheels(car.wheels, applyWheelChoice(this.carBody, 'auto').templateWheels); // 거래소 차는 자동 선택 (섬 · 미리보기와 같은 규칙)
     }
     const accessory = this.models.get('ACCESSORY');
     if (accessory) for (const person of [avatar, interior?.avatar].filter(Boolean)) {

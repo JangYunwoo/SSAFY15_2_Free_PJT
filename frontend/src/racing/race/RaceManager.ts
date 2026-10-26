@@ -22,6 +22,8 @@ export interface Racer {
   penalty?: number;
   /** 구간(한 바퀴 `sectors` 등분)을 처음 지난 경기 시각 (s), 지난 순서대로 — 기록 서버 검증(4a). */
   sectorTimes?: number[];
+  /** 서버가 정한 공식 완주 시각 (서버 AI 기록, race/AiSchedule): 순위 · 결과표는 이 시각으로 (서버 순위와 같게). */
+  officialTime?: number;
 }
 
 export type RaceState = 'countdown' | 'racing' | 'finished';
@@ -121,15 +123,21 @@ export class RaceManager {
   /** Sorted standings: finished cars by time, then by distance covered. */
   standings(): Racer[] {
     return [...this.racers].sort((a, b) => {
-      if (a.finished && b.finished) return this.resultTime(a) - this.resultTime(b);
-      if (a.finished !== b.finished) return a.finished ? -1 : 1;
+      const da = this.isDone(a), db = this.isDone(b);
+      if (da && db) return this.resultTime(a) - this.resultTime(b);
+      if (da !== db) return da ? -1 : 1;
       return b.progress - a.progress;
     });
   }
 
-  /** Race time with penalties added (finished cars). */
+  /** 결과에 들어감: 결승선을 지났거나, 공식 완주 시각(서버 AI 기록)이 지난 AI (화면에서 조금 늦어도 서버 순위대로). */
+  isDone(r: Racer): boolean {
+    return r.finished || (r.officialTime !== undefined && this.state !== 'countdown' && this.time >= r.officialTime);
+  }
+
+  /** Race time with penalties added (finished cars); 공식 완주 시각이 있으면 그 시각. */
   resultTime(r: Racer): number {
-    return r.finishTime + (r.penalty ?? 0);
+    return r.officialTime ?? r.finishTime + (r.penalty ?? 0);
   }
 
   positionOf(r: Racer): number {

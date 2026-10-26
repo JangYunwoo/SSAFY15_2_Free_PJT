@@ -91,7 +91,19 @@ class HybridCase(LoopContractCase):
         # Only the template car knows its parts, so only it declares a paint mask.
         if body == "template":
             expected["appearance"] = {"version": 1, "primaryPaint": {"kind": "vertex-weight-v1", "attribute": "_SI_PAINT_0"}}
+        # A model body's wheels are fused into it, so it declares where they are (template bodies carry default wheels).
+        mask = extras.pop("wheelMask", None)
         self.assertEqual(extras, expected)
+        attributes = tree["meshes"][0]["primitives"][0]["attributes"]
+        if body == "model":
+            self.assertIsNotNone(mask)
+            self.assertEqual("_SI_WHEEL_0" in attributes, mask["ok"])
+            if mask["ok"]:
+                self.assertEqual(len(mask["axles"]), 2)
+                self.assertGreater(mask["axles"][0]["z"], 0, "front axle first (+z is the front)")
+        else:
+            self.assertIsNone(mask)
+            self.assertNotIn("_SI_WHEEL_0", attributes)
         self.assertEqual(inspect_glb(self.glb).primary_paint, "vertex-weight-v1" if body == "template" else "unsupported")
         self.assertEqual("_SI_PAINT_0" in tree["meshes"][0]["primitives"][0]["attributes"], body == "template")
 

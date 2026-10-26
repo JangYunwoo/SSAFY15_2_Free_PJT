@@ -66,11 +66,11 @@ function setup() {
   camera.position.set(0, 5, 10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
   const me = { x: 0, y: 0, z: 0, place: 'world' };
   const pose = (car, a = 'idle', pl = 'world') => ({ id: 'p2', x: 1, y: 0, z: 1, yaw: 0, a, pl, car });
-  const step = (p) => {
+  const step = (p, opts = {}) => {
     others.state([p]);
     // 보간 지연(DELAY) 뒤의 값을 보도록 시간을 넘김
     const now = performance.now; performance.now = () => now.call(performance) + 1000;
-    try { others.update(0.016, 0, camera, { show: true, me }); } finally { performance.now = now; }
+    try { others.update(0.016, 0, camera, { show: true, me, ...opts }); } finally { performance.now = now; }
   };
   others.add({ id: 'p2', name: '친구', look: undefined, x: 1, y: 0, z: 1, yaw: 0 });
   return { others, step, pose, r: () => others.list.get('p2') };
@@ -112,6 +112,30 @@ test('remote: water taxi / train riders are not affected (no car.d)', () => {
   assert.ok(allShown(r().av), 'boat rider still visible');
   step(pose(null, 'idle', 'train'));
   assert.ok(allShown(r().av));
+});
+
+test('remote: inside the casino, residents in the same casino are drawn in the room scene; island and other shops are not', () => {
+  const { step, pose, r } = setup();
+  const scene = new THREE.Scene(), inCasino = { room: 'shop:casino', scene };
+  step(pose(null, 'walk', 'shop:casino'), inCasino);
+  assert.equal(r().av.root.parent, scene, 'drawn in the casino scene');
+  assert.equal(r().av.root.visible, true, 'same casino → visible');
+  assert.equal(r().av.root.scale.x, 1, 'room size body (like my casino avatar)');
+  step(pose(null, 'idle', 'world'), inCasino);
+  assert.equal(r().av.root.visible, false, 'island resident not in the casino');
+  step(pose(null, 'idle', 'shop:bank'), inCasino);
+  assert.equal(r().av.root.visible, false, 'another shop');
+  step(pose(null, 'idle', 'shop:casino'));
+  assert.equal(r().av.root.visible, false, 'on the island I do not see people inside the casino');
+});
+
+test('remote: in a building with floors (farm tower), only residents on the same floor are drawn', () => {
+  const { step, pose, r } = setup();
+  const floor2 = { room: 'shop:farmtower:2', scene: new THREE.Scene() };
+  step(pose(null, 'walk', 'shop:farmtower:2'), floor2);
+  assert.equal(r().av.root.visible, true, 'same floor');
+  step(pose(null, 'walk', 'shop:farmtower:3'), floor2);
+  assert.equal(r().av.root.visible, false, 'another floor');
 });
 
 test('remote: disconnecting removes the avatar from the scene (no hidden leftovers)', () => {

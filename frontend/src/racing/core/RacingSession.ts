@@ -29,9 +29,12 @@ import type { NpcLookLite } from '../world/npcFigure';
 import { seatDriver } from './seat';
 import { AiDecor } from './AiDecor';
 import RANK_RULES from '../../../../shared/racing-rank.json';
+import { AiSchedule } from '../race/AiSchedule';
 
 /** 화면 속 AI 실력 기준 (클래스마다). */
 const CLIENT_PACE = (RANK_RULES as { ai: { clientPace: Record<string, number> } }).ai.clientPace;
+/** 출발 손실 기본값 (s, shared/racing-rank.json ai.startLoss): 티켓에 맵 값(aiStart)이 없을 때. 시간표 = 출발 손실 + 나머지를 거리에 고르게. */
+const START_LOSS = (RANK_RULES as { ai: { startLoss: number } }).ai.startLoss;
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import { CAR_SPECS } from '../vehicle/catalog/specs';
@@ -206,6 +209,8 @@ export class RacingSession {
   private readonly resizeObserver: ResizeObserver;
   private disposed = false;
   private finishReported = false;
+  /** 서버 AI 기록을 따라가는 AI (setAiSchedule). */
+  private schedule: AiSchedule | null = null;
   /** onRaceEvent: 지난 프레임 레이스 상태 · 선두. */
   private lastState: string | null = null;
   private lastLeader: Racer | null = null;
@@ -463,6 +468,20 @@ export class RacingSession {
     this.render();
   }
 
+  /**
+   * 서버 AI 기록 (빠른 순 완주 시간 s, 랭크전 · 기록 판 티켓) → AI 칸 순서대로 목표 시각 (race/AiSchedule).
+   * 화면 속 AI 가 그 시각에 결승선을 지나도록 페이스를 맞춘다: 눈으로 본 순위 = 서버가 매기는 순위.
+   * aiLap · aiStart = 서버 기록의 기준 (이 맵 AI 가 페이스 1 로 내는 랩 · 출발 손실).
+   */
+  setAiSchedule(times: readonly number[], aiLap: number | null, aiStart: number | null): void {
+    if (this.race) this.schedule = new AiSchedule(this.race.racers, times, this.race.laps, aiLap, aiStart ?? START_LOSS);
+  }
+
+  /** 시간표를 따르는 AI 의 목표 · 실제 완주 시각 (점검용). */
+  scheduleInfo(): { name: string; target: number; finish: number | null }[] {
+    return this.schedule?.info() ?? [];
+  }
+
   start(): void {
     this.loop.start();
     this.environment.loadSky(assetBase(), this.renderer).catch((e) => console.warn('HDRI sky failed', e));
@@ -493,7 +512,7 @@ export class RacingSession {
     const me = race.player!;
     return {
       position: standings.indexOf(me) + 1,
-      rows: standings.map((r) => ({ name: r.name, time: r.finished ? formatLapTime(race.resultTime(r)) : '주행 중', isPlayer: r.isPlayer })),
+      rows: standings.map((r) => ({ name: r.name, time: race.isDone(r) ? formatLapTime(race.resultTime(r)) : '주행 중', isPlayer: r.isPlayer })),
       bestLap,
       finished: me.finished,
       finishTime: me.finished ? me.finishTime : null,
@@ -625,6 +644,7 @@ export class RacingSession {
     if (this.race) {
       this.recoverAI(dt);
       this.race.update(dt);
+      this.schedule?.step(this.race, this.track.getCenterline().length, dt);
       if (this.opts.onRaceEvent) this.watchRace(this.opts.onRaceEvent);
       if (this.race.state === 'finished' && !this.finishReported) {
         this.finishReported = true;

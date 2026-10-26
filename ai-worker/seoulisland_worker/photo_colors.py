@@ -17,7 +17,7 @@ import numpy as np
 from scipy.ndimage import map_coordinates, maximum_filter
 from scipy.spatial import cKDTree
 
-from .appearance import PAINT_ATTRIBUTE
+from .appearance import PAINT_ATTRIBUTE, WHEEL_ATTRIBUTE
 
 
 # Image-right vector, direction from the object towards the camera.
@@ -133,7 +133,7 @@ def project_colors(mesh, images, fill=None):
     return colors.astype(np.float32), {"coverage": float(observed.mean()), "views": used_views}
 
 
-def export_color_glb(mesh, linear_colors, extras=None, paint_weights=None):
+def export_color_glb(mesh, linear_colors, extras=None, paint_weights=None, wheel_mask=None):
     """Append float colour data, preserving the exported positions and indices.
 
     `linear_colors` may be None (uncoloured export). `extras` lands on the
@@ -144,6 +144,9 @@ def export_color_glb(mesh, linear_colors, extras=None, paint_weights=None):
     `paint_weights` (one finite 0..1 float per vertex) is written as the
     `_SI_PAINT_0` SCALAR FLOAT attribute (see `appearance`). Wrong length or
     an out-of-range value raises: a half-valid paint mask must never ship.
+
+    `wheel_mask` (one bool per vertex) is written as `_SI_WHEEL_0` (1.0 = a
+    generated wheel, see `wheel_mask`), with the same length check.
     """
     original = mesh.export(file_type="glb")
     json_length = struct.unpack_from("<I", original, 12)[0]
@@ -172,6 +175,21 @@ def export_color_glb(mesh, linear_colors, extras=None, paint_weights=None):
                                   "min": [float(weights.min())], "max": [float(weights.max())]})
         primitives[0]["attributes"][PAINT_ATTRIBUTE] = accessor
         binary += weight_bytes
+    if wheel_mask is not None:
+        primitives = tree["meshes"][0]["primitives"]
+        if len(tree["meshes"]) != 1 or len(primitives) != 1:
+            raise ValueError("wheel export expects exactly one mesh primitive")
+        positions = tree["accessors"][primitives[0]["attributes"]["POSITION"]]["count"]
+        marks = np.asarray(wheel_mask, dtype=bool)
+        if marks.shape != (positions,):
+            raise ValueError(f"wheel mask {marks.shape} does not match {positions} exported vertices")
+        mark_bytes = marks.astype("<f4").tobytes()
+        view = len(tree["bufferViews"])
+        accessor = len(tree["accessors"])
+        tree["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(mark_bytes), "target": 34962})
+        tree["accessors"].append({"bufferView": view, "componentType": 5126, "count": positions, "type": "SCALAR", "min": [0.0], "max": [1.0]})
+        primitives[0]["attributes"][WHEEL_ATTRIBUTE] = accessor
+        binary += mark_bytes
     if linear_colors is not None:
         primitives = tree["meshes"][0]["primitives"]
         if len(tree["meshes"]) != 1 or len(primitives) != 1:

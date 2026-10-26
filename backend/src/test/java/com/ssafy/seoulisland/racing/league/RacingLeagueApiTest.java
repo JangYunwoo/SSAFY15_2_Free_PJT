@@ -251,6 +251,65 @@ class RacingLeagueApiTest {
         return id;
     }
 
+    /** AI 9대 기록 판: 출발 응답에 서버 AI 기록 9개(빠른 순 · 화면 속 AI 가 따라감) · 순위 = 그 기록과 내 시간 · 랭크전 사다리 7칸을 넘어도 됨. */
+    @Test
+    void recordRaceSendsServerAiScheduleUpToNineCars() throws Exception {
+        Who w = join();
+        UUID raceId = UUID.randomUUID();
+        Map<String, Object> t = new HashMap<>(ticket(raceId, "gold", "seoul-namsan", 3));
+        t.put("aiCount", 9);
+        Res s = send("POST", "/api/v1/racing/races/start", t, w, null);
+        assertThat(s.status()).as(s.body().toString()).isEqualTo(200);
+        JsonNode ai = s.body().path("ai");
+        assertThat(ai.size()).isEqualTo(9);
+        for (int i = 1; i < ai.size(); i++) assertThat(ai.get(i).path("time").decimalValue()).isGreaterThanOrEqualTo(ai.get(i - 1).path("time").decimalValue());
+        // 같은 raceId 재시도 = 같은 기록표
+        Res again = send("POST", "/api/v1/racing/races/start", t, w, null);
+        assertThat(again.body().path("ai")).isEqualTo(ai);
+        db.sql("UPDATE racing_race_tickets SET started_at = started_at - interval '10 minutes' WHERE race_id=?").param(raceId).update();
+        var body = result(raceId, splits(3, 1.1), 1);
+        Res r = send("POST", "/api/v1/racing/races", body, w, "k-" + raceId);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        BigDecimal mine = r.body().path("finishTime").decimalValue();
+        int faster = 0;
+        for (JsonNode x : ai) if (x.path("time").decimalValue().compareTo(mine) < 0) faster++;
+        assertThat(r.body().path("finishRank").asInt()).isEqualTo(faster + 1);
+    }
+
+    /** 7단계 출시 점검: 노출된(검증 통과) 모든 실제 맵에서 기록 → 맵 랭킹 → 경험치 (AI 3대 · 1랩 · 기준 구간 × 1.3). */
+    @Test
+    void everyExposedMapRecordsRanksAndAwardsXp() throws Exception {
+        int maps = 0;
+        for (String tier : RacingLeagueData.TIERS) {
+            for (String mapId : RacingLeagueData.realMapIds(tier)) {
+                Who w = join();
+                UUID raceId = UUID.randomUUID();
+                Map<String, Object> t = new HashMap<>(Map.of("raceId", raceId, "tier", tier, "carId", CAR.get(tier), "carKey", "default", "stats", BALANCED, "mapId", mapId, "laps", 1, "aiCount", 3));
+                Res s = send("POST", "/api/v1/racing/races/start", t, w, null);
+                assertThat(s.status()).as(tier + " " + mapId + " " + s.body()).isEqualTo(200);
+                db.sql("UPDATE racing_race_tickets SET started_at = started_at - interval '20 minutes' WHERE race_id=?").param(raceId).update();
+                var ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(RacingLeagueService.KST));
+                List<Map<String, Object>> splits = new ArrayList<>();
+                double time = 0;
+                for (int i = 0; i < ref.sectorMin().size(); i++) {
+                    time += ref.sectorMin().get(i).doubleValue() * 1.3;
+                    splits.add(Map.of("lap", 1, "sector", i, "t", BigDecimal.valueOf(time).setScale(3, RoundingMode.HALF_UP)));
+                }
+                Res r = send("POST", "/api/v1/racing/races", Map.of("raceId", raceId, "dnf", false, "finishRank", 1, "finishTime", splits.get(splits.size() - 1).get("t"), "splits", splits), w, "k-" + raceId);
+                assertThat(r.status()).as(tier + " " + mapId + " " + r.body()).isEqualTo(200);
+                int place = r.body().path("finishRank").asInt();
+                assertThat(place).as(mapId).isBetween(1, 4);
+                assertThat(r.body().path("xp").path("points").asInt()).as(mapId).isEqualTo(11 - place);
+                JsonNode board = send("GET", "/api/v1/racing/rankings/maps?tier=" + tier + "&mapId=" + mapId + "&scope=me&size=20", null, w, null).body();
+                boolean mine = false;
+                for (JsonNode row : board.path("items")) mine |= row.path("me").asBoolean();
+                assertThat(mine).as("map board " + tier + "/" + mapId).isTrue();
+                maps++;
+            }
+        }
+        assertThat(maps).isGreaterThanOrEqualTo(60);
+    }
+
     @Test
     void carBuildsRoundTrip() throws Exception {
         Who w = join();

@@ -1,4 +1,6 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import WheelChoicePanel from './WheelChoicePanel.jsx';
+import { wheelsOf } from '../game/vehicleAppearance.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import { createPaintSession, SWATCHES } from '../game/paintDraft.js';
 import { saveAppearance } from '../api/vehicleApi.js';
@@ -21,10 +23,31 @@ export default function VehiclePaintEditor({ item, onSaved, onClose }) {
     if (saved) onSaved?.(s.vehicleAssetId, saved);
   }
 
+  // 바퀴 방식 (4단계): 색과 따로 고르고 저장. 칠할 수 없는 차(AI 차체)도 바퀴는 바꿀 수 있다
+  const [wheel, setWheel] = useState(() => wheelsOf(item.appearance));
+  const [resolved, setResolved] = useState(null);
+  const [wheelBusy, setWheelBusy] = useState(false);
+  const [wheelNote, setWheelNote] = useState('');
+  const savedWheel = wheelsOf(s.baseline.appearance);
+  async function saveWheels() {
+    if (wheelBusy || s.saving) return;
+    setWheelBusy(true); setWheelNote('');
+    try {
+      const res = await saveAppearance(s.vehicleAssetId, s.baseline.revision, { ...s.baseline.appearance, wheels: wheel });
+      const baseline = { revision: res.appearanceRevision, appearance: res.appearance };
+      session.adopt(baseline);
+      onSaved?.(s.vehicleAssetId, baseline);
+      setWheelNote('바퀴를 저장했어요! 섬 · 다른 주민 화면 · 레이스에서 같은 바퀴로 보여요.');
+    } catch (e) {
+      setWheel(savedWheel);
+      setWheelNote(e?.code === 'APPEARANCE_REVISION_CONFLICT' ? '다른 곳에서 먼저 바뀌었어요. 창을 다시 열어 주세요.' : (e?.message || '바퀴를 저장하지 못했어요.'));
+    } finally { setWheelBusy(false); }
+  }
+
   return (
     <div className="paint-editor">
       {item.glbUrl
-        ? <VehiclePreview url={item.glbUrl} height={240} appearance={s.draft} onPaint={(kind) => session.modelPaint(kind)} />
+        ? <VehiclePreview url={item.glbUrl} height={240} appearance={s.draft} onPaint={(kind) => session.modelPaint(kind)} views wheels={wheel} onWheels={setResolved} />
         : <p className="garage-note">이 차는 3D 모델이 없어 미리 볼 수 없어요.</p>}
 
       {!s.supported && <p className="paint-reason" role="status">🔒 {s.reason}</p>}
@@ -52,6 +75,15 @@ export default function VehiclePaintEditor({ item, onSaved, onClose }) {
         </button>
       </div>
       {s.error && <p className="garage-note paint-error" role="alert">{s.error}</p>}
+
+      {item.glbUrl && <>
+        <WheelChoicePanel resolved={resolved} value={wheel} disabled={wheelBusy || s.saving} onChange={setWheel} />
+        <div className="garage-actions">
+          <button type="button" className="btn" disabled={wheelBusy || wheel === savedWheel} onClick={() => setWheel(savedWheel)}>바퀴 되돌리기</button>
+          <button type="button" className="btn green" disabled={wheelBusy || wheel === savedWheel} onClick={saveWheels}>{wheelBusy ? '저장하는 중…' : '바퀴 저장 (무료)'}</button>
+        </div>
+        {wheelNote && <p className="garage-note" role="status">{wheelNote}</p>}
+      </>}
       {s.note && <p className="garage-note">{s.note}</p>}
     </div>
   );

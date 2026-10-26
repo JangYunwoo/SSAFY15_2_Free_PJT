@@ -21,7 +21,8 @@ import tools.jackson.databind.ObjectMapper;
  * 차 한 대의 외형 레이어 v1 과 외형 편집 능력 (docs/designs/vehicle-customization-mvp.md §1·§2).
  *
  * <pre>
- * appearance : {"schemaVersion":1, "paint":{"primary":"#5AA9E6" | null}}   null = 원본 색 그대로
+ * appearance : {"schemaVersion":1, "paint":{"primary":"#5AA9E6" | null}, "wheels":"auto"|"generated"|"default"}
+ *              paint.primary null = 원본 색 그대로 · wheels 는 없으면 auto (바퀴 방식, 4단계 바퀴 정책)
  * capability : {"schemaVersion":1, "primaryPaint":"vertex-weight-v1" | "unsupported"}
  * </pre>
  *
@@ -45,16 +46,27 @@ public final class VehicleAppearance {
     public static final int MAX_BYTES = 2048;
 
     private static final Pattern HEX = Pattern.compile("^#[0-9A-Fa-f]{6}$");
-    private static final Set<String> ROOT_KEYS = Set.of("schemaVersion", "paint");
+    private static final Set<String> ROOT_KEYS = Set.of("schemaVersion", "paint", "wheels");
+    /** 바퀴 방식: auto(자동 선택) · generated(생성된 바퀴 유지) · default(안정적인 기본 바퀴). 겉모습만 바꾼다 */
+    public static final String WHEELS_AUTO = "auto";
+    private static final Set<String> WHEELS = Set.of(WHEELS_AUTO, "generated", "default");
     private static final Set<String> PAINT_KEYS = Set.of("primary");
 
     private VehicleAppearance() {
     }
 
-    /** 정규화된 외형. {@code primary} 가 null 이면 원본 색. */
-    public record Appearance(String primary) {
+    /** 정규화된 외형. {@code primary} 가 null 이면 원본 색. {@code wheels} 는 바퀴 방식 (기본 auto) */
+    public record Appearance(String primary, String wheels) {
 
         public static final Appearance ORIGINAL = new Appearance(null);
+
+        public Appearance {
+            wheels = wheels == null || !WHEELS.contains(wheels) ? WHEELS_AUTO : wheels;
+        }
+
+        public Appearance(String primary) {
+            this(primary, WHEELS_AUTO);
+        }
 
         /** 응답·저장용 모양. primary 가 null 이어도 키를 남긴다 (Map.of 는 null 을 못 담는다). */
         public Map<String, Object> view() {
@@ -63,6 +75,10 @@ public final class VehicleAppearance {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("schemaVersion", SCHEMA_VERSION);
             out.put("paint", paint);
+            // auto 는 쓰지 않는다: 예전 응답 · 저장 모양 그대로 (바퀴를 고른 차만 키가 생김)
+            if (!WHEELS_AUTO.equals(wheels)) {
+                out.put("wheels", wheels);
+            }
             return out;
         }
     }
@@ -102,13 +118,15 @@ public final class VehicleAppearance {
                 log.warn("외형 JSON 스키마를 읽을 수 없어 원본 색으로 봅니다: {}", shorten(raw));
                 return Appearance.ORIGINAL;
             }
+            JsonNode wheels = root.path("wheels");
+            String wheel = wheels.isString() ? wheels.stringValue() : WHEELS_AUTO; // 모르는 값은 auto (생성자가 거름)
             if (primary.isString() && HEX.matcher(primary.stringValue()).matches()) {
-                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT));
+                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel);
             }
             if (!primary.isMissingNode() && !primary.isNull()) {
                 log.warn("외형 JSON 의 paint.primary 가 올바르지 않아 원본 색으로 봅니다: {}", shorten(raw));
             }
-            return Appearance.ORIGINAL;
+            return new Appearance(null, wheel);
         } catch (JacksonException e) {
             log.warn("외형 JSON 을 읽을 수 없어 원본 색으로 봅니다: {}", shorten(raw));
             return Appearance.ORIGINAL;
@@ -198,17 +216,25 @@ public final class VehicleAppearance {
                 throw invalid("appearance.paint." + entry.getKey(), "알 수 없는 도색 항목입니다.");
             }
         }
+        JsonNode wheels = appearance.path("wheels");
+        String wheel = WHEELS_AUTO;
+        if (!wheels.isMissingNode()) {
+            if (!wheels.isString() || !WHEELS.contains(wheels.stringValue())) {
+                throw invalid("appearance.wheels", "바퀴 방식은 auto · generated · default 중 하나여야 합니다.");
+            }
+            wheel = wheels.stringValue();
+        }
         JsonNode primary = paint.path("primary");
         if (primary.isMissingNode()) {
             throw invalid("appearance.paint.primary", "paint.primary 가 필요합니다 (원본 색은 null).");
         }
         if (primary.isNull()) {
-            return Appearance.ORIGINAL;
+            return new Appearance(null, wheel);
         }
         if (!primary.isString() || !HEX.matcher(primary.stringValue()).matches()) {
             throw invalid("appearance.paint.primary", "색은 #RRGGBB 형식이어야 합니다.");
         }
-        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT));
+        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel);
     }
 
     private static ApiV1Exception invalid(String field, String message) {

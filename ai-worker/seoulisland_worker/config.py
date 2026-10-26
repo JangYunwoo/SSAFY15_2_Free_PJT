@@ -134,6 +134,9 @@ class WorkerConfig:
     max_system_retries: int = 2
     max_input_bytes: int = 25 * 1024 * 1024
     fake_delay_seconds: float = 0.05
+    #: fake provider only: "template" (default) or "model" — hand the same car back as a fused
+    #: model body, so the quality gate and the wheel mask can be exercised without a GPU.
+    fake_body: str = "template"
 
     #: Photo → customization analysis queue (`vehicle_image`). CPU only; each
     #: poll tries it before the generation queue.
@@ -188,6 +191,7 @@ class WorkerConfig:
             max_system_retries=_as_int("MAX_SYSTEM_RETRIES", 2),
             max_input_bytes=_as_int("MAX_INPUT_BYTES", 25 * 1024 * 1024),
             fake_delay_seconds=_as_float("FAKE_DELAY_SECONDS", 0.05),
+            fake_body=(_raw("FAKE_BODY", "template") or "template").lower(),
             photo_analysis_enabled=_as_bool("PHOTO_ANALYSIS_ENABLED", True),
             photo_analysis_timeout_seconds=_as_float("PHOTO_ANALYSIS_TIMEOUT_SECONDS", 60.0),
             photo_segmenter=(_raw("PHOTO_SEGMENTER", "auto") or "auto").strip().lower(),

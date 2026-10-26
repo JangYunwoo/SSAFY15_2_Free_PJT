@@ -1,0 +1,12 @@
+{
+  "passed":true,
+  "kind":"live-local-rest-websocket-postgresql",
+  "practice":true,
+  "botCount":7,
+  "armedBotsObserved":true,
+  "finished":true,
+  "elapsed":42.099999999999746,
+  "humanPlacement":6,
+  "historyEmpty":true,
+  "roomId":"4e8b15f3-ede9-4a25-ba5d-7dbfbda22eb8"
+}

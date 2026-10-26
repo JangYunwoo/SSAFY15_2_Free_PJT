@@ -153,7 +153,8 @@ export class Others {
   sample(r, now, dt = 0) { return samplePose(r, now, dt); }
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
-  update(dt, t, camera, { show, me, meVisible = true, space = null, scene = this.world.scene }) {
+  //  room: 같이 들어가는 방 안 (그 장소 주민만 방 좌표 그대로 · 몸 크기 1) — 부동산 방문 space:<id> · 카지노 shop:casino
+  update(dt, t, camera, { show, me, meVisible = true, space = null, room = space ? `space:${space}` : null, scene = this.world.scene }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
@@ -163,8 +164,8 @@ export class Others {
       const s = this.sample(r, now, dt), root = r.av.root;
       r.carNow = s?.c ?? null;
       if (root.parent !== scene) scene.add(root);
-      root.scale.setScalar(space ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
-      const onIsland = space ? r.place === `space:${space}` : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
+      root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
+      const onIsland = room ? r.place === room : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
@@ -175,15 +176,15 @@ export class Others {
         r.av.seatPose(dt, r.anim === 'bench'); // 벤치에 앉은 주민 (자리 높이는 보내 온 y 그대로)
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
-      this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
+      this.carFor(r, show && !room && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
       const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
       const label = (r.away ? '💤 ' : '') + (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
-      this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!space);
+      this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!room);
     }
-    if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!space);
-    for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !space, now, me);
+    if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!room);
+    for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !room, now, me);
     this.listT -= dt;
     if (this.listT <= 0) { this.listT = 0.5; this.publish(false, me); }
   }
