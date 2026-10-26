@@ -150,9 +150,6 @@ final class IslandRides {
         if (!to.carOn || !to.carDriving || to.seatOf != null) {
             return "no-car";
         }
-        if (to.drawn != null) {
-            return "drawn"; // 그린 탈것은 v1 범위 밖
-        }
         if (to.rider != null) {
             return "full";
         }

@@ -89,6 +89,35 @@ class IslandRideTest {
     }
 
     @Test
+    @DisplayName("그린 탈것을 타고 있는 친구 차에도 같이 탈 수 있고, 동승자는 그 탈것 자리를 따라간다")
+    void 그린_탈것_동승() throws Exception {
+        Member d = member(), b = member();
+        befriend(d, b);
+        java.util.UUID op = java.util.UUID.randomUUID(), drawn = java.util.UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?::uuid, 'SEED', ?, ?, 'COMMITTED')",
+                op, d.id(), "seed-" + op, "0".repeat(64));
+        jdbc.update("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?::uuid, 'seed', 1, '{}', '{}', 'open-common', ?)",
+                drawn, d.id(), op);
+        assertThat(api().send("PUT", "/api/v1/me/drawn-vehicles/" + drawn + "/active", null, d.session()).status()).isEqualTo(200);
+
+        Client driver = join(d, 10, 10, car(10, 10, 0, true));
+        Client rider = join(b, 12, 10, null);
+        rider.send(ask(driver.you));
+        JsonNode req = driver.await("ride.req");
+        driver.send(Map.of("t", "ride.answer", "req", req.path("req").stringValue(), "ok", true));
+        JsonNode on = rider.await("ride");
+        assertThat(on.path("driver").stringValue()).isEqualTo(driver.you);
+        assertThat(on.path("rider").stringValue()).isEqualTo(rider.you);
+        driver.await("ride");
+
+        Client watcher = join(member(), 0, 0, null);
+        driver.send(move(20, 21, car(20, 21, 0.3, true)));
+        JsonNode seen = awaitState(watcher, rider.you, p -> p.path("x").asDouble() == 20);
+        assertThat(seen.path("z").asDouble()).isEqualTo(21);
+        assertThat(seen.path("on").stringValue()).isEqualTo(driver.you);
+    }
+
+    @Test
     @DisplayName("늦게 들어온 사람도 누가 누구 차에 탔는지(on) 안다")
     void 늦게_들어와도_보인다() throws Exception {
         Ride r = ride();
