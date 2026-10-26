@@ -92,9 +92,11 @@ public class NpcController {
             reply = chat.chat(me, code, req);
         } catch (ApiProblem e) {
             logTurn(me, code, mode(e.code()), started, null, "none");
+            countError(code, e.code());
             throw e;
         } catch (RuntimeException e) {
             logTurn(me, code, "error", started, null, "none");
+            countError(code, "INTERNAL");
             throw e;
         }
         if (reply.resting()) {
@@ -190,6 +192,13 @@ public class NpcController {
                 .body(Files.readAllBytes(path));
     }
 
+    /** 운영 화면 실패 코드 필터 (6단계): 말 수 제한은 실패가 아니라 뺀다 */
+    private void countError(String code, String problem) {
+        if (!"RATE_LIMITED".equals(problem)) {
+            chat.stats().error(code, problem);
+        }
+    }
+
     private static String mode(String problem) {
         return switch (problem == null ? "" : problem) {
             case "RATE_LIMITED" -> "limited";
@@ -210,6 +219,7 @@ public class NpcController {
             reply = chat.act(me, code, req);
         } catch (ApiProblem e) {
             logTurn(me, code, mode(e.code()), started, null, req == null ? "none" : String.valueOf(req.action()));
+            countError(code, e.code());
             throw e;
         }
         boolean serverVoice = chat.voiceOk();
