@@ -31,7 +31,7 @@ public class MainStoryService {
         this.progression = progression;
     }
 
-    /** Called inside account creation. Existing players are deliberately never backfilled. */
+    /** Called inside account creation. */
     public void enrollNewAccount(UUID playerId) {
         if (!features.mainStory()) return;
         insertEnrollment(playerId, "NEW_ACCOUNT");
@@ -49,6 +49,10 @@ public class MainStoryService {
     @Transactional
     public Snapshot get(UUID playerId) {
         if (!features.mainStory()) return Snapshot.disabled();
+        // 기존 계정도 조회 시 안전하게 참가시킨다. 기존 자산/지갑/퀘스트에는 손대지 않고
+        // 메인 스토리 진행 행과 최초 발견 지역만 멱등 생성한다.
+        insertEnrollment(playerId, "OPT_IN");
+        discoveries.revealInitial(playerId);
         progression.reconcile(playerId);
         Row row = db.sql("""
                 SELECT story_version,enrollment_type,status,current_chapter,current_step,

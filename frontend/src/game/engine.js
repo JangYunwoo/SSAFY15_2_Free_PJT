@@ -1072,9 +1072,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       npcOnboarding.setOwner(save.playerId);
       mainStory.setOwner(save.playerId);
       mainStory.refresh().then(async (snapshot) => {
-        if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') await mainStory.meet();
+        if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentChapter === 1) await mainStory.meet();
         if (dialog === opened) { opened.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
+    } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.currentStep === 'TALK_TO_LOCAL') {
+      void mainStory.localNpcTalked().catch(() => {});
     }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
     if (dialog.talk) dialog.tick = setInterval(() => { if (dialog === opened && !opened.thinking) pushDialog(); else if (dialog !== opened) clearInterval(opened.tick); }, 15000);
@@ -2464,6 +2466,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if(big) void refreshPropertyBuildings();
     keys.clear(); goal = null; mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
+    if (big && mainStory.snapshot?.currentStep === 'OPEN_MAP') void mainStory.mapOpened().catch(() => {});
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     sizeMinimap();
   }
@@ -2575,12 +2578,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (placeDiscovery.fogged) {
       mctx.save();
-      mctx.fillStyle = '#697078'; mctx.fillRect(0, 0, W, H);
+      // 미발견 지역은 구름 무늬 대신 한 장의 짙은 회색으로 가린다.
+      mctx.fillStyle = 'rgba(43, 47, 52, 0.96)'; mctx.fillRect(0, 0, W, H);
       mctx.globalCompositeOperation = 'destination-out';
       for (const landmark of placeDiscovery.revealed(LANDMARKS)) {
         const radius = (Math.max(landmark.hw || 0, landmark.hd || 0) + 12) * k;
-        const gradient = mctx.createRadialGradient(sx(landmark.x), sy(landmark.z), radius * 0.65, sx(landmark.x), sy(landmark.z), radius);
-        gradient.addColorStop(0, 'rgba(0,0,0,1)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        const gradient = mctx.createRadialGradient(sx(landmark.x), sy(landmark.z), radius * 0.82, sx(landmark.x), sy(landmark.z), radius);
+        gradient.addColorStop(0, 'rgba(0,0,0,1)'); gradient.addColorStop(0.9, 'rgba(0,0,0,1)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
         mctx.fillStyle = gradient; mctx.beginPath(); mctx.arc(sx(landmark.x), sy(landmark.z), radius, 0, Math.PI * 2); mctx.fill();
       }
       mctx.restore();
@@ -2852,7 +2856,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null, tour.focus); tickClock(dt); if (tour.update(dt)) endTour(); }
-      else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); placeDiscovery.observe(player.position, LANDMARKS); }
+      else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); placeDiscovery.observe(player.position, LANDMARKS); updateMainStoryJourney(dt); }
       syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
@@ -2907,26 +2911,66 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   updateHomePlate();
 
-  let mainStoryIntroOwner = null;
-  async function startMainStoryIntro() {
-    if (!save.member || !save.authenticated || !save.playerId || mainStoryIntroOwner === save.playerId) return;
+  let mainStoryApproachOwner = null;
+  let mainStoryJourneyAt = 0;
+  let mainStoryTour = { owner: null, last: null, distance: 0, sending: false };
+  function updateMainStoryJourney(dt) {
+    if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
+    const snapshot = mainStory.snapshot;
+    const rangi = llmNpcs.get('rangi');
+    const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1;
+    if (!active) {
+      if (rangi?.npc.walker.followId === '__main_story_player__') rangi.npc.walker.goHome();
+      mainStoryTour = { owner: save.playerId, last: null, distance: 0, sending: false };
+      return;
+    }
+    const now = performance.now();
+    if (rangi && now >= mainStoryJourneyAt) {
+      mainStoryJourneyAt = now + 2500;
+      const gap = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z);
+      if (gap > 28) rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
+      else rangi.npc.walker.keepFollowing('__main_story_player__');
+      void mainStory.refresh().catch(() => {});
+    }
+    if (mainStoryTour.owner !== save.playerId || snapshot.currentStep !== 'TOUR_GWANGHWAMUN') {
+      mainStoryTour = { owner: save.playerId, last: snapshot.currentStep === 'TOUR_GWANGHWAMUN' ? player.position.clone() : null, distance: 0, sending: false };
+      return;
+    }
+    const last = mainStoryTour.last;
+    if (last) {
+      const moved = Math.hypot(player.position.x - last.x, player.position.z - last.z);
+      if (moved <= Math.max(1.5, dt * 20)) mainStoryTour.distance += moved;
+    }
+    mainStoryTour.last = player.position.clone();
+    const fromPlaza = Math.hypot(player.position.x - 0.5, player.position.z + 3);
+    if (!mainStoryTour.sending && mainStoryTour.distance >= 18 && fromPlaza >= 6 && fromPlaza <= 35) {
+      mainStoryTour.sending = true;
+      mainStory.completeTour().catch(() => { mainStoryTour.sending = false; });
+    }
+  }
+
+  async function startMainStoryIntro(auto = false) {
+    if (!save.member || !save.authenticated || !save.playerId || mainStoryApproachOwner === save.playerId) return;
     mainStory.setOwner(save.playerId);
     let snapshot;
     try { snapshot = await mainStory.refresh(); } catch { return; }
-    if (!snapshot?.enabled || !snapshot.enrolled || snapshot.currentStep !== 'ARRIVE_GWANGHWAMUN') return;
-    mainStoryIntroOwner = save.playerId;
+    if (!snapshot?.enabled || !snapshot.enrolled || snapshot.status !== 'ACTIVE' || snapshot.currentChapter !== 1) return;
+    // 새 메인 스토리가 이동·대화·지도를 직접 안내하므로 기존 산책 카드와 겹치지 않게 정리한다.
+    if (tutorial.active) tutorial.finish(false);
+    if (auto && snapshot.currentStep !== 'ARRIVE_GWANGHWAMUN') return;
+    mainStoryApproachOwner = save.playerId;
     const rangi = llmNpcs.get('rangi');
-    if (!rangi || !player || mode !== 'world') { mainStoryIntroOwner = null; return; }
+    if (!rangi || !player || mode !== 'world') { mainStoryApproachOwner = null; return; }
     // 첫 접속에서는 WebSocket 주민 번호가 아직 오기 전일 수 있다. 김싸피를 화면 가장자리로
     // 먼저 불러 두고 로컬 플레이어를 따라오게 해, 서버 연결 속도와 무관하게 대화를 시작한다.
     rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
     let attempts = 0;
     const approach = setInterval(() => {
       attempts += 1;
-      if (mode !== 'world' || !player || dialog || mainStory.snapshot?.currentStep !== 'ARRIVE_GWANGHWAMUN') {
-        if (attempts >= 60 || mainStory.snapshot?.currentStep !== 'ARRIVE_GWANGHWAMUN') {
+      if (mode !== 'world' || !player || dialog || mainStory.snapshot?.currentChapter !== 1) {
+        if (attempts >= 60 || mainStory.snapshot?.currentChapter !== 1) {
           clearInterval(approach);
-          if (mainStory.snapshot?.currentStep === 'ARRIVE_GWANGHWAMUN') mainStoryIntroOwner = null;
+          mainStoryApproachOwner = null;
         }
         return;
       }
@@ -2935,7 +2979,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         clearInterval(approach);
         rangi?.npc.command({ act: 'wave' });
         if (close) openDialog(rangi.it);
-        else mainStoryIntroOwner = null;
+        mainStoryApproachOwner = null;
       }
     }, 500);
   }
@@ -2953,7 +2997,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     farmClaimed: (r) => farm.hooks.claimed?.(r), // 농장 상점에서 분양받으면 빌딩 높이를 다시
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
-    startMainStory: () => startMainStoryIntro(),
+    startMainStory: () => startMainStoryIntro(false),
     coopRelease: () => coop.release(true),
     coopStrike: () => coop.strike(),
     coopShift: (minutes) => coop.shift(minutes),
@@ -3044,7 +3088,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); tutorial.resume(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); setTimeout(() => void startMainStoryIntro(), 900); });
+      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); tutorial.resume(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); setTimeout(() => void startMainStoryIntro(true), 900); });
       equipMyCar();
       void refreshNpcLooks();
       // 집 안에서 창을 닫았으면 그 집 안에서 이어감 (나가면 들어가기 전 자리로)
@@ -3063,7 +3107,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       updateHomePlate();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); resetView(); snapCamera(); tutorial.begin(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); setTimeout(() => void startMainStoryIntro(), 900); });
+      transition(() => { setMode('world'); resetView(); snapCamera(); tutorial.begin(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); setTimeout(() => void startMainStoryIntro(true), 900); });
       equipMyCar();
       void refreshNpcLooks();
     },
@@ -3104,6 +3148,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'onboarding_restart') await npcOnboarding.restart();
           else if (b.action === 'onboarding_retry_generation') { await retryGenerationJob(npcOnboarding.snapshot?.evidence?.jobId); await npcOnboarding.refresh(); }
           else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
+          else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action === 'main_story_license') await mainStory.license();
           else if (b.action === 'main_story_combine_clues') await mainStory.combineClues();
           else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }

@@ -28,21 +28,70 @@ public class StoryProgressionService {
     }
 
     @Transactional
-    public void metKimssafy(UUID playerId) {
+    public void talkedToKimssafy(UUID playerId) {
         requireActive(playerId);
-        if (!features.kimssafyTutorial()) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "김싸피 튜토리얼이 비활성화되어 있습니다.");
-        if (chapter(playerId) != 1) return;
-        completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
-        setStep(playerId, 1, "LEARN_CONTROLS");
+        requireKimssafyTutorial();
+        Progress p = progress(playerId);
+        if (p == null || p.chapter() != 1) return;
+        switch (p.step()) {
+            case "ARRIVE_GWANGHWAMUN" -> {
+                completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
+                setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
+            }
+            case "RETURN_AFTER_TOUR" -> setStepIf(playerId, "RETURN_AFTER_TOUR", "OPEN_MAP");
+            case "RETURN_AFTER_MAP" -> setStepIf(playerId, "RETURN_AFTER_MAP", "TALK_TO_LOCAL");
+            case "RETURN_AFTER_LOCAL" -> setStepIf(playerId, "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
+            case "RETURN_WITH_DISCOVERY" -> {
+                completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
+                rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
+                db.sql("""
+                        UPDATE main_story_progress SET current_chapter=2,current_step='EARN_FIRST_BELL',
+                          consecutive_failures=0,assist_level=0,updated_at=now()
+                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
+                        """).param(playerId).update();
+            }
+            default -> { /* 수행 중인 과제는 대화만 보여 주고 상태를 건너뛰지 않는다. */ }
+        }
+    }
+
+    /** 이전 클라이언트 호환용 별칭. */
+    @Transactional
+    public void metKimssafy(UUID playerId) { talkedToKimssafy(playerId); }
+
+    @Transactional
+    public void completedGwanghwamunTour(UUID playerId) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"TOUR_GWANGHWAMUN".equals(step(playerId))) return;
+        requirePlazaTour(playerId);
+        completeStep(playerId, 1, "TOUR_GWANGHWAMUN", Map.of("verifiedBy", "server_position"));
+        setStepIf(playerId, "TOUR_GWANGHWAMUN", "RETURN_AFTER_TOUR");
+    }
+
+    @Transactional
+    public void openedMap(UUID playerId) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"OPEN_MAP".equals(step(playerId))) return;
+        completeStep(playerId, 1, "OPEN_MAP", Map.of("source", "CLIENT_UI_EVENT"));
+        setStepIf(playerId, "OPEN_MAP", "RETURN_AFTER_MAP");
+    }
+
+    @Transactional
+    public void talkedToLocalNpc(UUID playerId) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
+        completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
+        setStepIf(playerId, "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL");
     }
 
     @Transactional
     public void completedTutorial(UUID playerId) {
         requireActive(playerId);
-        if (!features.kimssafyTutorial()) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "김싸피 튜토리얼이 비활성화되어 있습니다.");
+        requireKimssafyTutorial();
         completeStep(playerId, 1, "LEARN_CONTROLS", Map.of("movement", true, "dialog", true, "map", true));
-        setStep(playerId, 1, "DISCOVER_FIRST_PLACE");
-        reconcile(playerId);
+        if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
     }
 
     @Transactional
@@ -120,12 +169,15 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
-        if (p.chapter() == 1 && hasStep(playerId, "MEET_KIMSSAFY") && hasStep(playerId, "LEARN_CONTROLS")
-                && discoveredBeyondStart(playerId)) {
+        // 초기 베타에서 1단계 도중이던 계정도 새 여섯 과제를 처음부터 이어 간다.
+        if (p.chapter() == 1 && ("LEARN_CONTROLS".equals(p.step()) || "DISCOVER_FIRST_PLACE".equals(p.step()))
+                && !hasStep(playerId, "TOUR_GWANGHWAMUN")) {
+            setStepIf(playerId, p.step(), "TOUR_GWANGHWAMUN");
+            p = progress(playerId);
+        }
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
             completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
-            db.sql("UPDATE main_story_progress SET current_chapter=2,current_step='EARN_FIRST_BELL',updated_at=now() WHERE player_id=? AND current_chapter=1")
-                    .param(playerId).update();
+            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2 && earnedBell(playerId, p.startedAt()) && discoveryCount(playerId) >= 3) {
@@ -254,6 +306,21 @@ public class StoryProgressionService {
         db.sql("UPDATE main_story_progress SET current_chapter=?,current_step=?,consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter<=?")
                 .params(chapter, step, playerId, chapter).update();
     }
+    private void setStepIf(UUID playerId, String expected, String next) {
+        db.sql("UPDATE main_story_progress SET current_step=?,consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=1 AND current_step=?")
+                .params(next, playerId, expected).update();
+    }
+    private String step(UUID id) { return db.sql("SELECT current_step FROM main_story_progress WHERE player_id=?").param(id).query(String.class).single(); }
+    private void requireKimssafyTutorial() {
+        if (!features.kimssafyTutorial()) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "김싸피 튜토리얼이 비활성화되어 있습니다.");
+    }
+    private void requirePlazaTour(UUID id) {
+        double[] at = positions.outdoorPositionOf(id);
+        double distance = at == null ? -1 : Math.hypot(at[0] - 0.5, at[1] + 3);
+        if (distance < 6 || distance > 35) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "광화문광장을 조금 더 둘러본 뒤 김싸피에게 돌아가 주세요.");
+        }
+    }
     private boolean hasStep(UUID id, String step) { return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code=?)").params(id, step).query(Boolean.class).single(); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private long discoveryCount(UUID id) { return db.sql("SELECT count(*) FROM player_place_discoveries WHERE player_id=?").param(id).query(Long.class).single(); }
@@ -320,8 +387,8 @@ public class StoryProgressionService {
               FROM player_place_discoveries WHERE player_id=?
             """).param(id).query(Boolean.class).single(); }
     private int chapter(UUID id) { return db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?").param(id).query(Integer.class).single(); }
-    private Progress progress(UUID id) { return db.sql("SELECT current_chapter,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getTimestamp(3).toInstant())).optional().orElse(null); }
+    private Progress progress(UUID id) { return db.sql("SELECT current_chapter,current_step,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant())).optional().orElse(null); }
     private void requireActive(UUID id) { Progress p = features.mainStory() ? progress(id) : null; if (p == null || !"ACTIVE".equals(p.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "활성 메인 스토리가 없습니다."); }
     private void requireNear(UUID id, double x, double z, double radius, String message) { double[] at=positions.outdoorPositionOf(id); if(at==null||Math.hypot(at[0]-x,at[1]-z)>radius) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION,message); }
-    private record Progress(int chapter, String status, Instant startedAt) {}
+    private record Progress(int chapter, String step, String status, Instant startedAt) {}
 }

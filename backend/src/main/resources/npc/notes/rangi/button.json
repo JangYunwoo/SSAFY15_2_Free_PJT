@@ -28,7 +28,7 @@
   ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.go_back.1", "kind": "reply", "topic": "go_back", "says": ["일하러 가 봐", "돌아가도 돼"], "keys": ["일하러", "돌아가"], "replies": [
     {"text": "그래, 나 한 바퀴 더 돌고 올게.", "emotion": "neutral"},
-    {"text": "알았어. 광장 지키러 갈게, 또 와.", "emotion": "happy"}
+    {"text": "알았어. 배달 마저 하러 갈게, 또 보자.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "rangi.resting.1", "kind": "refuse", "topic": "resting", "says": ["같이 가자", "따라와", "같이 놀자"], "keys": ["같이가", "같이놀", "따라와", "데려가", "놀러가"], "replies": [
     {"text": "오늘은 좀 피곤해서… 다음에 같이 가자.", "emotion": "sad"},

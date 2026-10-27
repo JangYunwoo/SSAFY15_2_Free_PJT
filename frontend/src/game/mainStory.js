@@ -1,9 +1,16 @@
 import { storyApi } from '../api/storyApi.js';
 
 const COPY = {
-  ARRIVE_GWANGHWAMUN: '서울섬에 온 걸 환영해! 고향 친구 김싸피가 마중 나왔어.',
+  ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 서울섬에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
+  TOUR_GWANGHWAMUN: '우선 나랑 광화문광장을 한 바퀴 걸어 보자. 자유롭게 둘러본 뒤 다시 말을 걸어 줘.',
+  RETURN_AFTER_TOUR: '광화문 산책을 마쳤어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
+  OPEN_MAP: '이제 큰 지도를 열어 봐. 아직 가 보지 않은 곳은 회색이고, 직접 방문하면 선명하게 열려.',
+  RETURN_AFTER_MAP: '지도를 확인했어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
+  TALK_TO_LOCAL: '서울섬 주민 한 명에게 먼저 말을 걸어 봐. 대화를 마치고 내게 돌아오면 돼.',
+  RETURN_AFTER_LOCAL: '첫 주민과 인사했어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
   DISCOVER_FIRST_PLACE: '광화문 밖을 직접 걸어 첫 장소를 찾아 봐. 목적지는 넓은 범위로만 알려 줄게.',
+  RETURN_WITH_DISCOVERY: '새 장소를 발견했어! 김싸피에게 돌아가 첫 번째 보물을 받아 보자.',
   EARN_FIRST_BELL: '낚시·농사·배달·미니게임 중 하나를 직접 해 보고 첫 벨을 벌자.',
   GET_DRIVING_LICENSE: '운전면허시험장을 찾아가 면허를 발급받자.',
   COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
@@ -36,6 +43,9 @@ export class MainStory {
   }
   async mutate(method) { this.snapshot = await this.api[method](); this.emit(); return this.snapshot; }
   meet() { return this.mutate('meetKimssafy'); }
+  completeTour() { return this.mutate('completeGwanghwamunTour'); }
+  mapOpened() { return this.mutate('mapOpened'); }
+  localNpcTalked() { return this.mutate('localNpcTalked'); }
   optIn() { return this.mutate('optIn'); }
   tutorial() { return this.mutate('tutorialComplete'); }
   license() { return this.mutate('license'); }
@@ -45,6 +55,9 @@ export class MainStory {
     const s = this.snapshot;
     if (!s?.enabled || !s.enrolled || !s.kimssafyTutorialEnabled) return null;
     const buttons = [];
+    if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL'].includes(s.currentStep)) {
+      buttons.push({ action: 'main_story_accept', label: s.currentStep === 'EARN_FIRST_BELL' ? '좋아, 돈을 벌어 볼게' : '알겠어, 다녀올게' });
+    }
     if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 발급받기' });
     if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
