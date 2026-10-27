@@ -1562,7 +1562,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (fresh === true) {
       if (drawn && !market.usable(market.byVersion(drawn))) { prefs.set(CAR_DESIGN, undefined); drawn = null; }
       if (S.look.print && !market.usable(market.byVersion(S.look.print))) {
-        save.wearPrint(undefined, S.look.shirt); rebuildPlayer(); interior?.setLook(S.look); net.lookChanged(S.look);
+        await save.wearPrint(undefined, S.look.shirt); rebuildPlayer(); interior?.setLook(S.look); net.lookChanged(S.look);
       }
     }
     if (fresh !== true) drawn = null;
@@ -3671,7 +3671,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (l.kind === 'top') {
         const shirt = await edgeColor(l.art);
         if (owner !== save.playerId || epoch !== sessionVersion()) return { ok: false };
-        save.wearPrint(l.versionId, shirt);
+        const worn = await save.wearPrint(l.versionId, shirt);
+        if (!worn.ok || owner !== save.playerId || epoch !== sessionVersion()) return worn;
         showLook(); net.lookChanged(S.look);
         sfx.gold(); toast(`${got}바로 입었어요!`);
         return { ok: true };

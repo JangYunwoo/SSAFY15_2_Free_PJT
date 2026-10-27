@@ -108,7 +108,7 @@ const printCache = new Map();
 function printMat(id) {
   if (!printCache.has(id)) {
     printCache.set(id, new Promise((resolve) => {
-      new THREE.TextureLoader().load(`${import.meta.env?.VITE_API_BASE || ''}/api/v1/design-versions/${id}/preview`, (t) => {
+      new THREE.TextureLoader().load(`${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/design-versions/${id}/preview`, (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         resolve(charMat({ map: t, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
       }, undefined, () => { printCache.delete(id); resolve(null); });

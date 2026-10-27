@@ -52,3 +52,15 @@ test('placement checks rotated footprints, overlaps, walls and entrance', () => 
   assert(layoutError([chair, chair])); assert(layoutError([{ ...chair, x: 4.5 }]));
   assert(layoutError([{ ...chair, z: 3 }])); assert(layoutError([{ itemId: 'bed_pink', x: 3.5, z: 0, rot: 1 }]));
 });
+
+test('legacy profile print cannot override server-backed generated clothing', async () => {
+  storage.clear();
+  const legacy = { ...defaultLook(), top: 'tee', print: '0f8fad5b-d9cb-469f-a165-70867728950e', shirt: '#FF0000' };
+  profileApi.get = async () => ({ look: legacy, house: [], best: {}, dex: {}, settings: {}, position: null });
+  api.state = async () => ({ ...state(), look: { ...defaultLook(), shirt: '#00FF00' } });
+  const save = new Save();
+  await save.adoptMember({ player: { id: 'A', nickname: 'A', coinBalance: 1000 } });
+  await save.loadCustomization();
+  assert.equal(save.data.look.print, undefined);
+  assert.equal(save.data.look.shirt, '#00FF00');
+});

@@ -83,7 +83,8 @@ export class Save {
       if (owner !== this.owner) return;
       Object.assign(this.data, { look: pr.look, best: pr.best || {}, dex: pr.dex || {}, house: pr.house || [], pos: pr.position ? { name: p.nickname, ...pr.position } : null });
       this.profileLook = validLook(pr.look) ? normalizeLook(pr.look) : null;
-      this.printLook = this.profileLook?.print ? { print: this.profileLook.print, shirt: this.profileLook.shirt } : null;
+      // Generated clothing is restored only from design_applications via customization state.
+      this.printLook = null;
       prefs.replace(pr.settings || {});
       this.loaded = true;
     } catch { /* 프로필을 못 읽으면 이번 판은 저장하지 않음 (서버의 기록을 기본값으로 덮지 않게) */ }
@@ -231,8 +232,7 @@ export class Save {
   // ---------- 상점 ----------
   applyCustomization(state) {
     this.customLook = normalizeLook(state.look);
-    const look = this.printLook ? { ...this.customLook, ...this.printLook, top: 'tee' } : this.customLook;
-    Object.assign(this.data, { look, coins: state.coins, inventory: state.inventory, house: state.house });
+    Object.assign(this.data, { look: this.customLook, coins: state.coins, inventory: state.inventory, house: state.house });
     this.configured = state.configured; this.customRevision = state.revision; this.customReady = true;
     this.publish();
   }
@@ -379,7 +379,13 @@ export class Save {
     return { ok: true, missing };
   }
   // 직접 그린(또는 산) 윗옷 입기: 반팔 티 + 바탕색 + 앞판 그림 (거래소 디자인 버전 id) · 돈 안 듦
-  wearPrint(print, shirt) {
+  async wearPrint(print, shirt) {
+    if (this.member) {
+      const signature = `design:TOP:${print || 'none'}:${shirt || ''}`;
+      return this.memberAction(signature, (key) => print
+        ? customizationApi.applyDesign('TOP', print, this.customRevision, shirt, key)
+        : customizationApi.removeDesign('TOP', this.customRevision, key));
+    }
     this.printLook = { print, shirt };
     this.data.look = { ...this.data.look, top: 'tee', shirt, print };
     this.store('look'); this.publish();

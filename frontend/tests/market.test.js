@@ -142,7 +142,7 @@ test('private ownership does not permit a sale outside its shop, and suspended l
   await assert.rejects(market.sell({ key: ME }, 'v:v-out', 100), /상점/);
   assert.equal(prefs.get('market.price.v-out'), undefined);
   assert.equal(market.usable(market.byVersion('v-blocked')), false);
-  assert.equal(market.usable(market.byVersion('v-out')), true);
+  assert.equal(market.usable(market.byVersion('v-out')), false, '검토 전 상의는 멀티플레이에 착용하지 않는다');
   server.designs[0].versions[0].moderationStatus = 'SUSPENDED';
   await market.refresh();
   assert.equal(market.usable(market.byVersion('v-out')), false);
@@ -158,15 +158,26 @@ test('a permission refresh failure is distinguishable from a fresh successful re
 });
 
 
-test('permission refresh retains an older owned draft while rejecting a suspended newer version', async () => {
+test('permission refresh rejects both an older unreviewed top and a suspended newer version', async () => {
   reset();
   server.designs = [{ id: 'd-history', title: 'My versions', versions: [
     { id: 'v-new', templateId: 'top-v1', moderationStatus: 'SUSPENDED', createdAt: at },
     { id: 'v-old', templateId: 'top-v1', moderationStatus: 'DRAFT', createdAt: at },
   ] }];
   await market.refresh({ key: ME });
-  assert.equal(market.usable(market.byVersion('v-old')), true);
+  assert.equal(market.usable(market.byVersion('v-old')), false);
   assert.equal(market.usable(market.byVersion('v-new')), false);
+});
+
+test('an approved purchased top remains wearable while a blocked license does not', async () => {
+  reset();
+  server.licenses = [
+    { designVersionId: 'v-approved', title: 'Approved tee', templateId: 'top-v1', usable: true, createdAt: at },
+    { designVersionId: 'v-blocked', title: 'Blocked tee', templateId: 'top-v1', usable: false, createdAt: at },
+  ];
+  await market.refresh({ key: ME });
+  assert.equal(market.usable(market.byVersion('v-approved')), true);
+  assert.equal(market.usable(market.byVersion('v-blocked')), false);
 });
 
 

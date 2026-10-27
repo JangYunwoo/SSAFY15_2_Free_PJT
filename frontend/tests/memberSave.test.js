@@ -12,9 +12,16 @@ const { prefs } = await import('../src/game/prefs.js');
 const { walletApi } = await import('../src/api/walletApi.js');
 const { defaultLook } = await import('../src/game/character.js');
 const { ui } = await import('../src/game/ui.js');
-customizationApi.state = async () => ({ configured: true, look: defaultLook(), coins: ui.get().player?.coins || 0, inventory: {}, house: [], revision: 0 });
 customizationApi.buy = async () => { throw Object.assign(new Error('없는 아이템'), { status: 400 }); };
-customizationApi.equip = async () => ({});
+let customState = null;
+customizationApi.state = async () => structuredClone(customState || { configured: true, look: defaultLook(), coins: ui.get().player?.coins || 0, inventory: {}, house: [], revision: 0 });
+customizationApi.applyDesign = async (_slot, designVersionId, _revision, shirt) => {
+  customState = { configured: true, look: { ...defaultLook(), top: 'tee', print: designVersionId, shirt }, coins: 0, inventory: {}, house: [], revision: 1 };
+};
+customizationApi.removeDesign = async () => {
+  customState = { configured: true, look: defaultLook(), coins: 0, inventory: {}, house: [], revision: 2 };
+};
+customizationApi.equip = async () => { if (customState) delete customState.look.print; };
 
 // 회원별 프로필을 들고 있는 가짜 서버 (PATCH 는 보낸 칸만 통째로 바꿈)
 const server = new Map();
@@ -88,14 +95,14 @@ test('a failed first session check is retried and adopts the member', async () =
 });
 
 test('a drawn shirt is worn as a tee print and taken off when another top is put on', async () => {
-  server.clear(); patches = [];
+  server.clear(); patches = []; customState = null;
   const save = new Save();
   await signIn(save, 'C', '회원C');
   const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
-  save.wearPrint(id, '#ff6b8b');
+  assert.equal((await save.wearPrint(id, '#ff6b8b')).ok, true);
   assert.equal(save.data.look.top, 'tee'); assert.equal(save.data.look.shirt, '#ff6b8b'); assert.equal(save.data.look.print, id);
-  await save.flush();
-  assert.equal(server.get('C').look.print, id);
+  assert.equal(save.customRevision, 1);
+  assert.equal(server.get('C')?.look?.print, undefined, '생성 상의는 프로필 PATCH가 아니라 커스터마이징 서버에 저장한다');
   assert.equal((await save.changeLook({ top: 'tee' }, 'wear')).ok, true);
   assert.equal(save.data.look.print, undefined);
   await save.flush();
