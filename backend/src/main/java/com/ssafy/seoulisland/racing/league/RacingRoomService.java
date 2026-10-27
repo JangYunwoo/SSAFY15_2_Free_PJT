@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -57,7 +58,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     }
 
     private static final Logger log = LoggerFactory.getLogger(RacingRoomService.class);
-    static final int MAX_ROOMS = 40, MAX_FRIENDLY_LAPS = 10;
+    static final int MAX_ROOMS = 40, MAX_ARCADE_LAPS = 10;
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     /** livery = 내 디자인 색 · 무늬 (외형만, 다른 참가자 화면에 같은 모습으로). 없으면 null = 클래스 기본 색. */
@@ -150,16 +151,16 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
             for (var e : m.entrySet()) if (e.getValue() instanceof Number n) stats.put(String.valueOf(e.getKey()), n.intValue());
         RacingLeagueService.statErrors(stats, errors);
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
-        // 외형 색은 그린 디자인일 때만 (기본 디자인은 클래스 기본 색)
-        Map<String, Object> look = ((String) carKey).startsWith("drawn:") ? livery(body.get("livery")) : null;
+        // 그린 디자인뿐 아니라 기본 차량의 무작위 도색도 방 안 모든 참가자에게 공유한다.
+        Map<String, Object> look = livery(body.get("livery"));
         return new Car((String) carId, (String) carKey, RacingLeagueService.canonicalStats(stats), look);
     }
 
-    /** body: { name?, kind: RANKED|FRIENDLY, tier?(친선), mapId?(친선, 없으면 서버), laps?(친선 1~5), capacity 2~8, aiFill?(친선), carId, carKey, stats } */
+    /** body: { name?, kind: RANKED|ARCADE, tier?(아케이드), mapId?(아케이드, 없으면 서버), laps?, capacity 2~8, aiFill?(아케이드), carId, carKey, stats } */
     public synchronized Map<String, Object> create(PlayerPrincipal me, Map<String, Object> body) {
         requireFree(me.playerId());
         String kind = body == null ? null : String.valueOf(body.get("kind"));
-        if (!"RANKED".equals(kind) && !"FRIENDLY".equals(kind)) throw RacingLeagueException.invalid(List.of(new FieldError("kind", "RANKED 또는 FRIENDLY 입니다.")));
+        if (!"RANKED".equals(kind) && !"ARCADE".equals(kind)) throw RacingLeagueException.invalid(List.of(new FieldError("kind", "RANKED 또는 ARCADE 입니다.")));
         boolean ranked = "RANKED".equals(kind);
         String tier = ranked ? rank.view(me.playerId()).tier() : String.valueOf(body.get("tier"));
         if (RacingLeagueData.tier(tier) == null) throw RacingLeagueException.invalid(List.of(new FieldError("tier", "없는 티어입니다.")));
@@ -167,9 +168,9 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         int min = ranked ? RacingRoomMatch.MIN_RANKED : 2;
         if (capacity < min || capacity > RacingRoomMatch.MAX_CAPACITY)
             throw RacingLeagueException.invalid(List.of(new FieldError("capacity", min + "~" + RacingRoomMatch.MAX_CAPACITY + " 명입니다.")));
-        // 랩 수: 친선 · 랭크방 모두 방장이 1~10 (기본 3)
+        // 랩 수: 아케이드 · 랭크방 모두 방장이 1~10 (기본 3)
         int laps = body.get("laps") instanceof Number n ? n.intValue() : RacingRank.RANKED_LAPS;
-        if (laps < 1 || laps > MAX_FRIENDLY_LAPS) throw RacingLeagueException.invalid(List.of(new FieldError("laps", "1~" + MAX_FRIENDLY_LAPS + " 랩입니다.")));
+        if (laps < 1 || laps > MAX_ARCADE_LAPS) throw RacingLeagueException.invalid(List.of(new FieldError("laps", "1~" + MAX_ARCADE_LAPS + " 랩입니다.")));
         Object wanted = body.get("mapId");
         // 맵: 방장이 고른 맵(랭크방은 검증된 실제 맵만), 안 고르면 서버가
         boolean picked = wanted instanceof String w && !w.isBlank();
@@ -179,7 +180,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (ref == null) throw RacingLeagueException.mapNotRecordable();
         Car car = car(tier, body);
         if (league != null) league.requireOwnDesign(me.playerId(), car.carKey());
-        String title = body.get("name") instanceof String s && !s.isBlank() ? s.strip() : me.nickname() + (ranked ? "의 랭크방" : "의 친선방");
+        String title = body.get("name") instanceof String s && !s.isBlank() ? s.strip() : me.nickname() + (ranked ? "의 랭크방" : "의 아케이드방");
         if (title.length() > 30) throw RacingLeagueException.invalid(List.of(new FieldError("name", "30자까지예요.")));
         hub.requireSlot(RacingLeagueException::roomBusy);
         long now = System.currentTimeMillis();
@@ -288,7 +289,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         @Override public void expired(RacingRoomMatch r, UUID player, long now) { }
         @Override public Object welcome(RacingRoomMatch r, UUID player, long now) { return Map.of("t", "welcome", "room", r.view(player, now)); }
 
-        /** pos { slot, seq, p:[x,y,z], q:[x,y,z,w], v:[x,y,z], s } · ready { ready } · start · loaded · leave */
+        /** pos · ready · car(대기실 차량 변경) · map · start · loaded · leave */
         @Override public void onInput(RoomHub.Conn<RacingRoomMatch> c, JsonNode m, long now) {
             switch (m.path("t").asString()) {
                 case "pos" -> {
@@ -297,8 +298,25 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                     if (snap != null) hub.event(c, snap);
                 }
                 case "ready" -> c.room.ready(c.player, m.path("ready").asBoolean(false));
+                case "car" -> {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> body = json.convertValue(m, Map.class);
+                    Car selected = car(c.room.tier, body);
+                    c.room.setCar(c.player, selected.carId(), selected.carKey(), selected.stats(), selected.livery());
+                }
+                case "arcade" -> {
+                    RacingRoomMatch.require("ARCADE".equals(c.room.kind) && "racing".equals(c.room.phase), "아케이드 경주 중에만 아이템을 쓸 수 있어요");
+                    String action = m.path("action").asString("");
+                    RacingRoomMatch.require(Set.of("booster", "shield", "spike", "missile", "mortar", "repair").contains(action), "없는 아이템이에요");
+                    int slot = m.path("slot").asInt(-1);
+                    RacingRoomMatch.Racer owner = c.room.grid().stream().filter(p -> p.slot == slot).findFirst().orElse(null);
+                    boolean mine = owner != null && (c.player.equals(owner.id) || (owner.bot && c.player.equals(c.room.host)));
+                    RacingRoomMatch.require(mine, "내 차 아이템만 쓸 수 있어요");
+                    var event = hub.text(Map.of("t", "arcade", "slot", slot, "action", action));
+                    for (var peer : hub.conns(c.room)) if (peer != c) hub.event(peer, event);
+                }
                 case "map" -> {
-                    // 방장 맵 바꾸기 (대기 중): 랭크방은 검증된 실제 맵만, 친선방은 기록하는 맵(실제 · 풀 시드 · 오늘의 서킷)
+                    // 방장 맵 바꾸기 (대기 중): 랭크방은 검증된 실제 맵만, 아케이드방은 기록 가능한 맵
                     String id = m.path("mapId").asString("");
                     Ref ref = RacingLeagueData.resolve(c.room.tier, id, LocalDate.now(RacingLeagueService.KST));
                     if (ref == null || (c.room.ranked() && !RacingLeagueData.isRealMap(c.room.tier, id))) throw new IllegalArgumentException("이 방에서 고를 수 없는 맵이에요"); // 허브가 그 소켓에 denied 로
@@ -356,8 +374,8 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
             result.put("key", p.key()); result.put("nickname", p.nickname); result.put("rank", place); result.put("dnf", !p.finished);
             result.put("finishTime", p.finished ? p.finishTime : null); result.put("lapTimes", lapTimes(r, p));
             try {
-                RankChange change = tx == null ? null : tx.execute(status -> record(r, p, place, field, result));
-                result.put("rankChange", change);
+                Map<String, Object> saved = tx == null ? null : tx.execute(status -> record(r, p, place, field, result));
+                if (saved != null) { result.put("rankChange", saved.get("rankChange")); result.put("xp", saved.get("xp")); }
             } catch (DuplicateKeyException e) {
                 log.info("racing room result already saved room={} player={}", r.id, p.id);
             } catch (RuntimeException e) {
@@ -390,7 +408,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         this.xp = xp;
     }
 
-    private RankChange record(RacingRoomMatch r, RacingRoomMatch.Racer p, int place, int field, Map<String, Object> result) {
+    private Map<String, Object> record(RacingRoomMatch r, RacingRoomMatch.Racer p, int place, int field, Map<String, Object> result) {
         RankChange change = null;
         RacingXpService.XpChange gained = xp == null ? null : xp.award(p.id, place, p.finished);
         if (r.ranked()) {
@@ -408,9 +426,9 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                 VALUES (?, ?, ?, ?, 'room', ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?)
                 """).params(UUID.randomUUID(), p.id, raceId(r.id, p.id), "room:" + r.id, r.tier, p.carId, p.carKey, json.writeValueAsString(p.stats),
                 r.mapId, r.laps, field - 1, !p.finished, place, p.finished ? p.finishTime : null, best, json.writeValueAsString(laps),
-                json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), r.ranked() ? "room_ranked" : "room_friendly",
+                json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), r.ranked() ? "room_ranked" : "room_arcade",
                 change == null ? null : json.writeValueAsString(change), r.id, gained == null ? null : gained.points()).update();
-        return change;
+        return response;
     }
 
     // ------------------------------------------------------------------------

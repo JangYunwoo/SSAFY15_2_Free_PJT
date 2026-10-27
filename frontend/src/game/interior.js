@@ -58,7 +58,7 @@ export const SHOP_INFO = {
   cardealer: {
     title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
     keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43', muzzle: '#f3dcc0' }) },
-    lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n주민들이 직접 그린 자동차 디자인을 팔아요멍.', '마음에 드는 디자인을 사 두세요멍.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요멍!'],
+    lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n내 차를 고르고 꾸밀 수 있어요멍.', '성능 상점에서 더 빠른 차를 골라 보세요멍.\n밖에서도 G 키를 누르면 같은 차고가 열려요멍!'],
   },
   realty: {
     title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
@@ -233,7 +233,7 @@ export class Interior {
   }
   build_cardealer() {
     const S = this.scene;
-    // 쇼룸: 양옆 돌림판 위 전시 차 2대 + 가운데 안내 기둥
+    // 쇼룸: 양옆 돌림판 위 전시 차 2대
     for (const [x, col] of [[-3.0, '#ffd166'], [3.0, '#7bc8f6']]) {
       const g = new THREE.Group(); g.position.set(x, 0, 0.6); g.rotation.y = x < 0 ? 0.5 : -0.5; S.add(g);
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.12, 32), toonMat('#ffffff')); disc.position.y = 0.06; g.add(disc);
@@ -246,10 +246,6 @@ export class Interior {
       }
       this.rect(x - 1.3, x + 1.3, -0.7, 1.9);
     }
-    box(0.5, 1.2, 0.5, this.info.accent, 0, 0.6, 1.6, S);
-    const tag = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 0.06), toonMat({ map: signTexture('주민 디자인', { w: 72, h: 24, size: 11 }) }));
-    tag.position.set(0, 1.45, 1.6); S.add(tag);
-    this.rect(-0.3, 0.3, 1.3, 1.9);
   }
   build_bank() {
     const S = this.scene;

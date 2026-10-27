@@ -4,8 +4,21 @@ import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
 import { WorldSeaFishing, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
+import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
 const map = new SeoulMap();
+
+test('another player sees the charge, cast and reel as distinct fishing motions', () => {
+  const ready = remoteFishingPose('ready', 0, 0);
+  const charged = remoteFishingPose('charge', 1, 0);
+  const flying = remoteFishingPose('fly', 0.3, 0);
+  const waiting = remoteFishingPose('wait', 1, 0);
+  const reeling = remoteFishingPose('reel', 1, 0.2);
+  assert.ok(charged.arm < ready.arm, 'charging lifts the rod');
+  assert.ok(flying.distance > 0 && flying.distance < waiting.distance, 'the bobber travels during the cast');
+  assert.notEqual(reeling.arm, waiting.arm, 'reeling moves the arm');
+  assert.equal(remoteFishingPose('retrieve', 0.45, 0).distance, 0, 'retrieval brings the bobber back');
+});
 
 test('sea fishing is available at outer coasts, not in the river or on the water', () => {
   const { x, z } = GANGWON_ISLAND;

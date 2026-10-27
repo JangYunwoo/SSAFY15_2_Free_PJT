@@ -21,6 +21,51 @@ const { total: TOTAL, min: MIN, max: MAX, base: BASE, slope: SLOPE } = STAT_RULE
 
 export const balancedStats = (): Stats => Object.fromEntries(STAT_IDS.map((id) => [id, BASE])) as Stats;
 
+export type DrivingPresetId = 'balanced' | 'speed' | 'acceleration' | 'cornering' | 'control';
+export const DRIVING_PRESETS: { id: DrivingPresetId; name: string; note: string }[] = [
+  { id: 'balanced', name: '균형형', note: '티어 특성대로 고르게' },
+  { id: 'speed', name: '최고속형', note: '긴 직선과 추월' },
+  { id: 'acceleration', name: '가속형', note: '출발과 코너 탈출' },
+  { id: 'cornering', name: '코너링형', note: '연속 코너와 접지' },
+  { id: 'control', name: '제어형', note: '안정적인 조향과 제동' },
+];
+
+const PRESET_STATS: Record<TierId, Record<DrivingPresetId, Stats>> = {
+  silver: {
+    balanced: { topSpeed: 34, acceleration: 44, cornering: 42, braking: 40, control: 40 },
+    speed: { topSpeed: 44, acceleration: 46, cornering: 36, braking: 36, control: 38 },
+    acceleration: { topSpeed: 34, acceleration: 52, cornering: 38, braking: 38, control: 38 },
+    cornering: { topSpeed: 32, acceleration: 40, cornering: 50, braking: 38, control: 40 },
+    control: { topSpeed: 30, acceleration: 38, cornering: 42, braking: 42, control: 48 },
+  },
+  gold: {
+    balanced: { topSpeed: 42, acceleration: 44, cornering: 40, braking: 38, control: 36 },
+    speed: { topSpeed: 50, acceleration: 46, cornering: 36, braking: 34, control: 34 },
+    acceleration: { topSpeed: 40, acceleration: 52, cornering: 38, braking: 36, control: 34 },
+    cornering: { topSpeed: 38, acceleration: 42, cornering: 48, braking: 36, control: 36 },
+    control: { topSpeed: 34, acceleration: 40, cornering: 42, braking: 40, control: 44 },
+  },
+  platinum: {
+    balanced: { topSpeed: 46, acceleration: 44, cornering: 42, braking: 36, control: 32 },
+    speed: { topSpeed: 54, acceleration: 46, cornering: 38, braking: 32, control: 30 },
+    acceleration: { topSpeed: 44, acceleration: 52, cornering: 40, braking: 34, control: 30 },
+    cornering: { topSpeed: 42, acceleration: 42, cornering: 50, braking: 34, control: 32 },
+    control: { topSpeed: 38, acceleration: 40, cornering: 44, braking: 38, control: 40 },
+  },
+  diamond: {
+    balanced: { topSpeed: 52, acceleration: 44, cornering: 42, braking: 32, control: 30 },
+    speed: { topSpeed: 60, acceleration: 48, cornering: 38, braking: 28, control: 26 },
+    acceleration: { topSpeed: 50, acceleration: 52, cornering: 40, braking: 30, control: 28 },
+    cornering: { topSpeed: 48, acceleration: 40, cornering: 50, braking: 32, control: 30 },
+    control: { topSpeed: 44, acceleration: 40, cornering: 44, braking: 34, control: 38 },
+  },
+};
+
+/** Tier-aware one-click allocation. Faster classes reserve more points for top speed. */
+export function drivingPreset(tier: TierId, preset: DrivingPresetId): Stats {
+  return { ...PRESET_STATS[tier][preset] };
+}
+
 export function isValidStats(s: Partial<Stats> | null | undefined): s is Stats {
   if (!s) return false;
   let sum = 0;

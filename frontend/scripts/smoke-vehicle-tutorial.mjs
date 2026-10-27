@@ -1,12 +1,12 @@
 // ============================================================
-//  자동차 만들기 사용법(튜토리얼) 브라우저 스모크 (Chrome DevTools Protocol · 추가 의존성 없음)
+//  자동차 매장 안내 브라우저 스모크 (Chrome DevTools Protocol · 추가 의존성 없음)
 //
 //  준비: QA 백엔드(18080, QA 전용 DB) + 개발 서버(5173)
 //  실행: SMOKE_DB_CONTAINER=<QA 전용 postgres 컨테이너> node scripts/smoke-vehicle-tutorial.mjs [--headless] [--shots dir]
-//   1) G 키 차고: 사용법이 뜨지 않고 사용법 단추도 없음
-//   2) 매장에서 처음 열면 사용법 1/5 (서버 비용 · 시간), 다음 · 이전 · 키보드, 내부 용어 없음
-//   3) Esc 는 사용법만 닫음 (차고 창은 그대로) → 버전 키에 기록 · 다시 열어도 안 뜸
-//   4) 사용법 단추로 다시 보기 · 마지막 장 시작하기 · 새로고침 뒤에도 안 뜸 · 다른 계정은 처음부터
+//   1) G 키 차고: 안내가 뜨지 않고 매장 안내 단추도 없음
+//   2) 매장 대화 진입: 안내 1/4, 다음 · 이전 · 키보드, G 키 차고 기능 설명
+//   3) Esc 는 안내만 닫음 (차고 창은 그대로) → 브라우저 공통 버전 키 기록 · 다시 열어도 안 뜸
+//   4) 매장 안내 단추로 다시 보기 · 마지막 장 차고 보기 · 새로고침/다른 계정에도 자동 재표시 없음
 //   5) 좁은 화면(390px)에서도 창 안에 들어옴
 //  결과는 JSON 한 줄씩. 하나라도 실패하면 종료 코드 1
 // ============================================================
@@ -141,62 +141,65 @@ async function run() {
   await press('KeyG', 'g', 71);
   await waitFor('document.querySelector("#garage")', 10000);
   await sleep(1500);
-  out('G 키 차고: 사용법이 뜨지 않고 사용법 단추도 없음', !(await evaluate(`!!${card}`)) && !(await evaluate(`!!${button('❔ 사용법')}`)), {});
+  out('G 키 차고: 안내가 뜨지 않고 매장 안내 단추도 없음', !(await evaluate(`!!${card}`)) && !(await evaluate(`!!${button('❔ 매장 안내')}`)), {});
   await closeGarage();
 
   // ---------- 2) 매장에서 처음 ----------
-  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
+  await evaluate(`__game.api.openGarage('mine', 'showroom')`);
   await waitFor(card, 15000, 200);
   await sleep(400);
   const first = await cardText();
   const focus = await evaluate(`document.activeElement?.id`);
-  out('매장에서 처음 열면 사용법 1/5 · 서버 비용(300벨) · 시간(약 1분) · 초점이 제목', /1\s*\/\s*5/.test(first) && /300벨/.test(first) && /약 1분/.test(first) && focus === 'vct-title', { first, focus });
+  out('매장 대화 진입: 안내 1/4 · G 키 차고 기능 · 초점이 제목', /1\s*\/\s*4/.test(first) && /G 키/.test(first) && /내 차/.test(first) && focus === 'showroom-tutorial-title', { first, focus });
   const shot1 = await shot('01-tutorial-first', '#garage .vct');
   const texts = [first];
-  for (let k = 0; k < 4; k++) { await evaluate(`${button('다음')}.click()`); await sleep(200); texts.push(await cardText()); }
+  for (let k = 0; k < 3; k++) { await evaluate(`${button('다음')}.click()`); await sleep(200); texts.push(await cardText()); }
   const all = texts.join('\n');
-  out('다음으로 5장까지 · 마지막 장에 시작하기 · 내부 용어 없음', /5\s*\/\s*5/.test(texts[4]) && !!(await evaluate(`!!${button('시작하기')}`))
-    && /200벨/.test(all) && /5대/.test(all) && !/hunyuan|GLB|worker|mesh|quality gate|워커|메시/i.test(all), { last: texts[4] });
+  out('다음으로 4장까지 · 마지막 장에 차고 보기 · 기존 제작 안내 없음', /4\s*\/\s*4/.test(texts[3]) && !!(await evaluate(`!!${button('차고 보기')}`))
+    && /꾸미기/.test(all) && /성능 상점/.test(all) && !/새 차 만들기|AI로 새 자동차|그린 탈것/.test(all), { last: texts[3] });
   await evaluate(`${button('이전')}.click()`); await sleep(150);
   const back = await cardText();
-  await evaluate(`document.getElementById('vct-title').focus()`);
+  await evaluate(`document.getElementById('showroom-tutorial-title').focus()`);
   await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ArrowRight', key: 'ArrowRight', windowsVirtualKeyCode: 39 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'ArrowRight', key: 'ArrowRight', windowsVirtualKeyCode: 39 });
   await sleep(150);
-  out('이전 · 화살표 키로 넘기기', /4\s*\/\s*5/.test(back) && /5\s*\/\s*5/.test(await cardText()), {});
+  out('이전 · 화살표 키로 넘기기', /3\s*\/\s*4/.test(back) && /4\s*\/\s*4/.test(await cardText()), {});
   const shot2 = await shot('02-tutorial-last', '#garage .vct');
 
   // ---------- 3) Esc ----------
   await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 });
   await sleep(400);
-  const stored = await evaluate(`Object.keys(localStorage).filter((k) => k.startsWith('seoulisland.vehicleCreationTutorial')).map((k) => k + '=' + localStorage.getItem(k))`);
-  out('Esc: 사용법만 닫힘 (차고 창 그대로) · 버전 · 계정 키에 기록', !(await evaluate(`!!${card}`)) && (await evaluate('!!document.querySelector("#garage")')) && stored.length === 1 && /\.v1:member:.+=done$/.test(stored[0]), { stored });
+  const stored = await evaluate(`Object.keys(localStorage).filter((k) => k.startsWith('seoulisland.carShowroomTutorial')).map((k) => k + '=' + localStorage.getItem(k))`);
+  out('Esc: 안내만 닫힘 (차고 창 그대로) · 브라우저 공통 버전 키 기록', !(await evaluate(`!!${card}`)) && (await evaluate('!!document.querySelector("#garage")')) && stored.length === 1 && /\.v1=done$/.test(stored[0]), { stored });
   await closeGarage();
-  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
-  await waitFor('document.querySelector("#garage .vce-card")', 15000, 200);
+  await evaluate(`__game.api.openGarage('mine', 'showroom')`);
+  await waitFor('document.querySelector("#garage .garage-tabs")', 15000, 200);
   await sleep(1500);
   out('다시 열어도 안 뜸', !(await evaluate(`!!${card}`)), {});
 
   // ---------- 4) 다시 보기 · 새로고침 · 다른 계정 ----------
-  await evaluate(`${button('❔ 사용법')}.click()`);
+  await evaluate(`${button('❔ 매장 안내')}.click()`);
   await waitFor(card, 5000, 100);
-  for (let k = 0; k < 4; k++) { await evaluate(`${button('다음')}.click()`); await sleep(100); }
-  await evaluate(`${button('시작하기')}.click()`);
+  for (let k = 0; k < 3; k++) { await evaluate(`${button('다음')}.click()`); await sleep(100); }
+  await evaluate(`${button('차고 보기')}.click()`);
   await sleep(300);
-  out('사용법 단추로 다시 보기 → 시작하기로 닫힘', !(await evaluate(`!!${card}`)) && (await evaluate('!!document.querySelector("#garage .vce-card")')), {});
+  out('매장 안내 단추로 다시 보기 → 차고 보기로 닫힘', !(await evaluate(`!!${card}`)) && (await evaluate('!!document.querySelector("#garage .garage-tabs")')), {});
   await login(id);
-  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
-  await waitFor('document.querySelector("#garage .vce-card")', 15000, 200);
+  await evaluate(`__game.api.openGarage('mine', 'showroom')`);
+  await waitFor('document.querySelector("#garage .garage-tabs")', 15000, 200);
   await sleep(1500);
   out('새로고침 · 재로그인 뒤에도 안 뜸', !(await evaluate(`!!${card}`)), {});
   await closeGarage();
   const id2 = 'tv' + randomUUID().replace(/-/g, '').slice(0, 14);
   await signup(id2);
   await login(id2);
-  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
-  await waitFor(card, 15000, 200);
-  out('다른 계정은 처음부터 보임', /1\s*\/\s*5/.test(await cardText()), {});
+  await evaluate(`__game.api.openGarage('mine', 'showroom')`);
+  await waitFor('document.querySelector("#garage .garage-tabs")', 15000, 200);
+  await sleep(500);
+  out('다른 계정도 같은 브라우저에서는 자동으로 다시 안 뜸', !(await evaluate(`!!${card}`)), {});
+  await evaluate(`${button('❔ 매장 안내')}.click()`);
+  await waitFor(card, 5000, 100);
 
   // ---------- 5) 좁은 화면 ----------
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 2, mobile: true });

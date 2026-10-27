@@ -95,7 +95,7 @@ try {
   await shot('0-home.png');
   check((await paddock()).hidden === false, 'paddock visible on home (no circuit-outline backdrop)', await paddock());
   await click('[data-act="go-mode"]'); await on('mode');
-  await click('[data-act="mode:practice"]');
+  await click('[data-act="mode:race"]');
   await click('[data-act="quality:' + QUALITY + '"]').catch(() => {});
   await click('[data-act="next:class"]'); await on('class');
   for (const [tier, cls] of CLASSES) {

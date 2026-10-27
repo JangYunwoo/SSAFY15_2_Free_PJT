@@ -21,7 +21,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * <pre>
  * GET  /api/v1/racing/rooms?tier=        대기 중인 방 목록
  * GET  /api/v1/racing/rooms/me           참가 중인 방 (없으면 204)
- * POST /api/v1/racing/rooms              { kind: RANKED|FRIENDLY, name?, tier?(친선), mapId?(친선), laps?(친선), capacity, aiFill?, carId, carKey, stats }
+ * POST /api/v1/racing/rooms              { kind: RANKED|ARCADE, name?, tier?(아케이드), mapId?(아케이드), laps?, capacity, aiFill?, carId, carKey, stats }
  *                                        랭크방 티어 = 내 랭크 티어 · 맵 · 3랩은 서버
  * POST /api/v1/racing/rooms/{id}/join    { carId, carKey, stats } — 랭크방은 같은 티어만 (409 RACING_ROOM_CONFLICT)
  * POST /api/v1/racing/rooms/join         { code, carId, carKey, stats } — 방 코드로

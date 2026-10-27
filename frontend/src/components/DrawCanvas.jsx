@@ -5,7 +5,7 @@ import { BACK_LABEL, FRONT_GUIDE_TEXT, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBo
 // ============================================================
 //  내 차 그리기 판
 //  - 흰 바탕에 그림: AI 는 배경이 단순할수록 차 모양을 잘 잡아 냄
-//  - 되돌리기는 획 단위 (점 단위로 되돌리면 한참 눌러야 함)
+//  - 실행 취소·다시 실행은 획 단위. Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y 지원
 //  - 포인터 이벤트 하나로 마우스·터치·펜을 같이 받음
 //  - 권장 영역 점선·실루엣은 판 위에 겹친 SVG. 캔버스에 안 그려서 PNG 에는 선과 흰 바탕만 남음
 //  - 앞·뒤 표시는 그리는 중에도 흐려지지 않게 따로 겹친 SVG (실루엣도 왼쪽을 봄)
@@ -32,10 +32,13 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
   const canvasRef = useRef(null);
   const drawing = useRef(false);
   const strokes = useRef([]);          // [{ color, px, erase, points: [[x,y], ...] }]
+  const past = useRef([]);             // 작업 전 획 목록 스냅샷
+  const future = useRef([]);           // 실행 취소한 획 목록 스냅샷
   const [color, setColor] = useState(COLORS[0]);
   const [px, setPx] = useState(10);
   const [erase, setErase] = useState(false);
   const [count, setCount] = useState(0);
+  const [redoCount, setRedoCount] = useState(0);
   const tipId = useId();
   const [down, setDown] = useState(false);   // 펜을 대는 순간부터 가이드를 흐리게
 
@@ -70,7 +73,11 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drawing.current = true;
     setDown(true);
-    strokes.current.push({ color, px, erase, points: [at(e)] });
+    past.current.push(strokes.current);
+    if (past.current.length > 100) past.current.shift();
+    future.current = [];
+    strokes.current = [...strokes.current, { color, px, erase, points: [at(e)] }];
+    setRedoCount(0);
     repaint();
   };
   const move = (e) => {
@@ -85,8 +92,46 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     setCount(strokes.current.length);
   };
 
-  const undo = () => { strokes.current.pop(); setCount(strokes.current.length); repaint(); };
-  const clear = () => { strokes.current = []; setCount(0); repaint(); };
+  const undo = useCallback(() => {
+    if (drawing.current || !past.current.length) return;
+    future.current.push(strokes.current);
+    strokes.current = past.current.pop();
+    setCount(strokes.current.length);
+    setRedoCount(future.current.length);
+    repaint();
+  }, [repaint]);
+  const redo = useCallback(() => {
+    if (drawing.current || !future.current.length) return;
+    past.current.push(strokes.current);
+    strokes.current = future.current.pop();
+    setCount(strokes.current.length);
+    setRedoCount(future.current.length);
+    repaint();
+  }, [repaint]);
+  const clear = () => {
+    if (!strokes.current.length) return;
+    past.current.push(strokes.current);
+    if (past.current.length > 100) past.current.shift();
+    future.current = [];
+    strokes.current = [];
+    setCount(0);
+    setRedoCount(0);
+    repaint();
+  };
+
+  useEffect(() => {
+    if (!active || disabled) return undefined;
+    const shortcut = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [active, disabled, undo, redo]);
 
   // 지금 그림을 PNG 로. 백엔드 업로드가 받는 그대로의 바이트
   const toBlob = useCallback(
@@ -127,7 +172,8 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
             onClick={() => { setPx(s.px); setErase(false); }}>{s.label}</button>
         ))}
         <button type="button" className={`btn${erase ? ' green' : ''}`} onClick={() => setErase((v) => !v)}>지우개</button>
-        <button type="button" className="btn" onClick={undo} disabled={!count}>되돌리기</button>
+        <button type="button" className="btn" onClick={undo} disabled={!past.current.length} title="Ctrl+Z">↶ 뒤로 가기</button>
+        <button type="button" className="btn" onClick={redo} disabled={!redoCount} title="Ctrl+Y · Ctrl+Shift+Z">↷ 앞으로 가기</button>
         <button type="button" className="btn" onClick={clear} disabled={!count}>전부 지우기</button>
       </div>
     </div>

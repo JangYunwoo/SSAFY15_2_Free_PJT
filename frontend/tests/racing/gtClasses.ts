@@ -54,3 +54,5 @@ export async function loadGtGlb(name: string, bytes: Uint8Array): Promise<void> 
 export { gtModelCredit, gtModelReady };
 
 export const resolve = (id: string) => findCar(id).id;
+
+export const soundOf = (id: string) => findCar(id).engine;

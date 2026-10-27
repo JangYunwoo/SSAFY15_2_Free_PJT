@@ -89,7 +89,7 @@ export const LANDMARKS = [
   { id: 'changpowon', gu: '도봉구', x: 42, z: -93, hw: 3.5, hd: 3, zone: 2, door: [0, 3] },
   { id: 'hwarangdae', gu: '노원구', x: 70, z: -43, hw: 3.6, hd: 1.8, zone: 1, ground: 'path', door: [0, 2] },
   { id: 'eunpyeong_hanok', gu: '은평구', x: -22, z: -60, hw: 4, hd: 3, zone: 1, door: [0, 3.3] },
-  { id: 'dongnimmun', gu: '서대문구', x: -10, z: -6, hw: 2.4, hd: 2, zone: 1, ground: 'plaza', door: [0, 2.2] },
+  { id: 'seoulstation', gu: '중구', x: -10, z: -6, hw: 2.4, hd: 2, zone: 1, ground: 'plaza', door: [0, 2.2] },   // 서울역 (옛 역사 + 새 유리 역사) — 옛 독립문 자리
   // 🏗️ 협동 건설 퀘스트 공사 현장 (옮긴 최종 중심 106, -34 중랑구 = backend app.coop.sites 'gwanghwa-site' · 건물·자재는 coop.js 가 그림)
   { id: 'coopsite', gu: '종로구', x: -7, z: 1.5, hw: 4.2, hd: 3.0, zone: 1, ground: 'plaza', door: [0, 3.1] },
   { id: 'myeongdong', gu: '중구', x: 8, z: 3, hw: 2.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },      // 명동 거리 (길 안내 도우미)
