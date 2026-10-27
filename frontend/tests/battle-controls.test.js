@@ -32,3 +32,14 @@ test('settings persist, recover from corrupt storage, and tolerate storage denia
   const denied={getItem:()=>{throw Error('denied');},setItem:()=>{throw Error('full');}};
   assert.equal(saveBattleControls(denied,settings),false);assert.equal(loadBattleControls(denied).sensitivity,.7);
 });
+test('HUD defaults and legacy profiles use exploration; all three layouts survive reload',()=>{
+  assert.equal(normalizeBattleControls().hudLayout,'explore');
+  assert.equal(normalizeBattleControls({sensitivity:.45}).hudLayout,'explore');
+  assert.equal(normalizeBattleControls({hudLayout:'unknown'}).hudLayout,'explore');
+  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  for(const hudLayout of ['spread','combat','explore']){
+    const controls=normalizeBattleControls({hudLayout,sensitivity:.45});
+    assert.equal(saveBattleControls(storage,controls),true);
+    const loaded=loadBattleControls(storage);assert.equal(loaded.hudLayout,hudLayout);assert.equal(loaded.sensitivity,.45);
+  }
+});

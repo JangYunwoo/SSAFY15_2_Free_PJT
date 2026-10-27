@@ -1,4 +1,4 @@
-import {BATTLE_ACTIONS,BINDABLE_KEYS,normalizeBattleControls,rebindBattleAction,battleKeyLabel} from './battleControls.js';
+import {BATTLE_ACTIONS,BATTLE_HUD_LAYOUTS,BINDABLE_KEYS,normalizeBattleControls,rebindBattleAction,battleKeyLabel} from './battleControls.js';
 import {BATTLE_QUALITY,battlePerformanceText} from './battlePerformance.js';
 import {loadAimProfile,AIM_PROFILE_KEY} from './battleAimCoach.js';
 import {createBattleTrainingSettings} from './battleTrainingOptions.js';
@@ -10,6 +10,21 @@ export function openBattleSettings(game,onClose=()=>{}) {
   dialog.innerHTML='<header><span>PLAYER SETTINGS</span><h2 id="battle-settings-title">플레이 설정</h2><p>바꾸면 바로 적용됩니다. 브라우저 저장 여부는 아래에 알려드려요.</p></header><div class="battle-settings-fields"></div><details><summary>키 설정 · 중복 키 사용 불가</summary><div class="battle-key-grid"></div><p>1 / 2 무기 교체 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준 전환</p></details><p class="battle-settings-message" role="status"></p><footer></footer>';
   const fields=dialog.querySelector('.battle-settings-fields'),message=dialog.querySelector('.battle-settings-message');
   const commit=()=>{const saved=game.persistControls();message.textContent=saved?'설정을 저장했어요.':'이번 세션에 적용했어요. 브라우저 저장은 사용할 수 없어요.';};
+  const layouts=document.createElement('fieldset');layouts.className='battle-layout-settings';
+  const legend=document.createElement('legend');legend.textContent='HUD 배치';
+  const layoutHelp=document.createElement('p');layoutHelp.textContent='서울섬 스타일은 그대로, 보기 편한 위치를 골라 주세요. 선택하면 바로 적용됩니다.';
+  layouts.append(legend,layoutHelp);
+  const selectedLayout=normalizeBattleControls(game.controls).hudLayout;
+  for(const {id,name,description} of BATTLE_HUD_LAYOUTS){
+    const label=document.createElement('label');label.className='battle-layout-option';
+    const input=document.createElement('input');input.type='radio';input.name='battle-hud-layout';input.value=id;input.checked=id===selectedLayout;input.setAttribute('aria-label',name);
+    const preview=document.createElement('span');preview.className='battle-layout-preview';preview.dataset.layout=id;preview.setAttribute('aria-hidden','true');
+    for(const part of ['map','match','health','weapon','tools']){const marker=document.createElement('i');marker.dataset.part=part;preview.append(marker);}
+    const copy=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');title.textContent=name;detail.textContent=description;copy.append(title,detail);
+    input.onchange=()=>{if(input.checked){game.controls.hudLayout=id;commit();}};
+    label.append(input,preview,copy);layouts.append(label);
+  }
+  fields.append(layouts);
   const rangeSettings=createBattleTrainingSettings(game,{onChange:()=>{game.hudPaintAt=0;game.paintHud?.();}});if(rangeSettings)fields.append(rangeSettings);
   if(game.showAimCoachIntro&&(!game.firstPerson||(game.training&&!game.training.isTutorial&&!game.training.isAimCoach))){
     const coach=document.createElement('button');coach.type='button';coach.className='btn';coach.textContent='숫자가 어렵다면 · 내 감도 에임 테스트';coach.onclick=()=>{dialog.close();game.showAimCoachIntro();};fields.append(coach);
