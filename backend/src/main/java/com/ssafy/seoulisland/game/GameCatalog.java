@@ -10,7 +10,7 @@ import com.ssafy.seoulisland.global.error.ApiException;
  * maxCoins: 한 판에 받을 수 있는 벨 상한 (잘못된 요청으로 벨이 부풀지 않게)
  *
  * <h2>판 검증 규칙 (S9, docs/designs/server-scale-and-admin.md D-4)</h2>
- * 섬 미니게임(혼자 · 화면에서 도는 22개)은 {@code POST /api/v1/games/{id}/start} 로 받은 티켓과 함께 결과를 낸다.
+ * 섬 미니게임(혼자 · 화면에서 도는 21개)은 {@code POST /api/v1/games/{id}/start} 로 받은 티켓과 함께 결과를 낸다.
  * <ul>
  *   <li>{@code minSeconds}: 티켓을 받은 뒤 이만큼 안 지났으면 거절. 시간이 정해져 있고 일찍 끝나지 않는 게임
  *       (하트 없음 · 다 찾으면 끝 같은 조건 없음)만 제한시간의 80%, 나머지는 카운트다운(3.2초)보다 짧은 3초.</li>
@@ -23,7 +23,7 @@ import com.ssafy.seoulisland.global.error.ApiException;
  * {@code game.submit.rejected{game,reason}} 가 0 이 아닌 게임은 실제 분포를 보고 다시 맞춘다.
  *
  * <h2>코인 공식</h2>
- * 화면은 지금까지 {@code coins = this.coins?.() ?? this.score} 를 보냈다 (base.js finish). 22개 게임 중 coins() 를
+ * 화면은 지금까지 {@code coins = this.coins?.() ?? this.score} 를 보냈다 (base.js finish). 21개 게임 중 coins() 를
  * 따로 정한 게임이 없으므로(서바이벌만 0, 이 표 밖) 서버 공식은 {@code min(점수, maxCoins)} 하나다 — {@link #coinsFor}.
  * 화면이 보낸 coins 는 쓰지 않는다. 그 뒤 하루 게임 보상 한도(DailyGameRewardCap)로 한 번 더 줄인다.
  */
@@ -49,7 +49,6 @@ public final class GameCatalog {
         solo("fish", "낚시", 60, 20, 60);
         solo("chicken", "닭 몰이", 3, 10, 150);
         solo("bug", "벌레 잡기", 32, 20, 10);
-        solo("runner", "해변 달리기", 3, 40, 20);
         solo("soccer", "3:3 축구", 72, 8, 60);
         solo("duckboat", "오리배 레이스", 3, 4, 150);
         solo("locks", "사랑의 자물쇠 찾기", 3, 25, 150);
