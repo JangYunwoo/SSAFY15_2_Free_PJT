@@ -40,6 +40,14 @@ export default function Dialog({ engine, dialog }) {
           ))}
         </div>
       )}
+      {dialog.onboarding && (
+        <div className="npc-onboarding" aria-label="김싸피 자동차 안내">
+          <p>{dialog.onboarding.speech}</p>
+          <div id="dialogChoice" className="trip-choice">
+            {dialog.onboarding.buttons.map((b) => <button key={b.action} type="button" className="choice" onClick={() => engine.npcButton(b)}>{b.label}</button>)}
+          </div>
+        </div>
+      )}
       {dialog.talk && <TalkInput engine={engine} dialog={dialog} />}
     </div>
   );
