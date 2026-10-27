@@ -267,6 +267,7 @@ export class IslandNet {
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;
+      case 'fishing': this.on.fishing?.(m.id, m.phase); break;
       case 'lotto': this.on.lotto?.(m); break;
       case 'npc': this.on.npc?.(m); break;     // LLM NPC 행동 (손 흔들기 · 걷기 · 따라가기)
       case 'casino-jackpot': this.on.casinoJackpot?.(m); break;
