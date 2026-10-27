@@ -6,7 +6,7 @@
 import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
 import { walletApi } from '../api/walletApi.js';
-import { newKey } from '../api/v1.js';
+import { call, newKey } from '../api/v1.js';
 import { gameApi } from '../api/gameApi.js';
 import { MinigameTickets } from './minigameTickets.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
@@ -129,6 +129,13 @@ export class Save {
     if (this.member) {
       const owner = this.owner;
       if (!this.authenticated) throw new Error('다시 로그인해 주세요.');
+      const nickname = name.trim();
+      if (nickname !== this.data.name) {
+        const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
+        if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
+        this.data.name = me.player.nickname;
+        if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+      }
       if (!this.customReady) await this.loadCustomization();
       if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
       if (!this.configured) {
