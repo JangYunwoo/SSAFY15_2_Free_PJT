@@ -19,7 +19,7 @@ import { CUSTOM_ITEMS } from '../data/customization.js';
 //   top · bottom · hat · acc   — 옷 (shared/items.json 의 id, 기본: tee · pants · none)
 //   onepiece · outer · neckAcc · faceAcc · backAcc — 회원 꾸미기 옷 · 소품 (shared/customization.json · 겹쳐 입기: outfitOf)
 //   eyes · mouth · brows · cheek — 얼굴 (옷장에서 무료, 기본: 콩알 눈)
-//   eyeItem · noseItem · mouthItem — 성형외과에서 산 눈 · 코 · 입 (shared/customization.json, 장착하면 eyes · nose · mouth 를 덮음)
+//   browItem · eyeItem · noseItem · mouthItem · cheekItem — 성형외과에서 산 눈썹 · 눈 · 코 · 입 · 볼 (shared/customization.json, 장착하면 brows · eyes · nose · mouth · cheek 를 덮음)
 //   hairStyle                  — 머리 모양 (미용실, 사람만)
 //   print                      — 직접 그린 윗옷 표면 (거래소 디자인 버전 id). 반팔 티 몸통·소매에 그림을 입힘
 // ============================================================
@@ -61,7 +61,7 @@ export const CLOTH_COLORS = ['#7bc8f6', '#ff8fa3', '#ffd166', '#7fcb98', '#c3a6f
 export function defaultLook() {
   return {
     type: 'human', gender: 'm', skin: '#ffdcbf', hair: '#6b4226', fur: '#ffffff', shirt: '#ffffff', pants: '#4a6fa5', ribbon: '#ff8fa3',
-    top: 'tee', bottom: 'pants', onepiece: 'none', outer: 'none', neckAcc: 'none', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', eyes: 'dot', nose: 'base', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
+    top: 'tee', bottom: 'pants', onepiece: 'none', outer: 'none', neckAcc: 'none', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', browItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', cheekItem: 'none', eyes: 'dot', nose: 'base', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
   };
 }
 export function validLook(l) { return !!l && typeof l === 'object' && TYPES.some((t) => t.id === l.type) && typeof l.shirt === 'string'; }
@@ -150,6 +150,18 @@ function printMats(id) {
     }));
   }
   return printCache.get(id);
+}
+
+function topSurfaceMats(source) {
+  const finish = (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sleeve = (offset) => {
+      const map = texture.clone(); map.repeat.set(0.25, 1); map.offset.set(offset, 0); map.needsUpdate = true; return map;
+    };
+    return { torso: printedMaterial(texture), armL: printedMaterial(sleeve(0)), armR: printedMaterial(sleeve(0.75)) };
+  };
+  if (source && typeof source.getContext === 'function') return Promise.resolve(finish(new THREE.CanvasTexture(source)));
+  return new Promise((resolve) => new THREE.TextureLoader().load(source, (texture) => resolve(finish(texture)), undefined, () => resolve(null)));
 }
 
 const DRAWN_HAIR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -609,10 +621,20 @@ function drawFace(g, look, closed) {
       default: (closed ? dotShut : dot)(sx);
     }
   }
-  // 눈썹 (머리 색)
+  // 눈썹 (머리 색 · 성형외과 browItem: 갈매기 · 일자 · 하트)
+  const browCol = look.hair || '#6b4226';
   if (look.brows === 'round' || look.brows === 'thick') {
     const thick = look.brows === 'thick';
-    for (const sx of [-1, 1]) eyeAt(sx * 1.95, 1.5, () => arc(0, 0.45, thick ? 0.72 : 0.82, 0.42, PI * 1.15, PI * 1.85, thick ? 0.34 : 0.16, look.hair || '#6b4226'));
+    for (const sx of [-1, 1]) eyeAt(sx * 1.95, 1.5, () => arc(0, 0.45, thick ? 0.72 : 0.82, 0.42, PI * 1.15, PI * 1.85, thick ? 0.34 : 0.16, browCol));
+  } else if (look.brows === 'arch') {
+    for (const sx of [-1, 1]) eyeAt(sx * 1.95, 1.5, () => {
+      g.beginPath(); g.moveTo(-sx * 0.8, 0.3); g.lineTo(sx * 0.15, -0.2); g.lineTo(sx * 0.85, 0.25);
+      g.lineWidth = 0.22; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = browCol; g.stroke();
+    });
+  } else if (look.brows === 'straight') {
+    for (const sx of [-1, 1]) eyeAt(sx * 1.95, 1.5, () => { g.lineCap = 'round'; line(-0.72, 0.1, 0.72, 0.1, 0.3, browCol); });
+  } else if (look.brows === 'heart') {
+    for (const sx of [-1, 1]) eyeAt(sx * 1.95, 1.5, () => heart(0, 0.15, 0.42, '#ff7d93'));
   }
   // 코 (기본 · 성형외과 noseItem)
   faceAt(g, 0, -1.8, () => {
@@ -623,9 +645,19 @@ function drawFace(g, look, closed) {
     } else if (look.nose === 'heart') heart(0, 0.05, 0.34, '#ff7d93');
     else ell(0, 0, 0.11, 0.07, 'rgba(205,120,95,0.7)');
   });
-  // 볼
+  // 볼 (성형외과 cheekItem: 하트 · 별 · 수염)
   if (look.cheek === 'freckles') {
     for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.45, -0.22], [0.4, 0.28]]) faceAt(g, sx * (3.05 + dx), -1.75 + dy, () => ell(0, 0, 0.11, 0.11, '#c98a5a'));
+  } else if (look.cheek === 'heart') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -1.9, () => heart(0, 0, 0.55, 'rgba(255,110,140,0.85)'));
+  } else if (look.cheek === 'star') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -1.9, () => {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = (i * PI) / 5 - PI / 2, r = i % 2 ? 0.22 : 0.52; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); g.fillStyle = '#ffc94a'; g.fill();
+    });
+  } else if (look.cheek === 'whisker') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.25, -2.0, () => { g.lineCap = 'round'; for (const i of [-1, 0, 1]) line(-sx * 0.7, i * 0.22, sx * 0.75, i * 0.42, 0.09, '#5a3a2a'); });
   } else if (look.cheek !== 'none') {
     for (const sx of [-1, 1]) faceAt(g, sx * 3.35, -1.95, () => {
       const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -730,7 +762,7 @@ const HAIR = {
 };
 
 function hairGeometry({ line, off }) {
-  const [rx, ry, rz] = PROP.human.head3, U = 96, V = 26, pos = [], idx = [];
+  const [rx, ry, rz] = PROP.human.head3, U = 96, V = 26, pos = [], uv = [], idx = [];
   for (let i = 0; i <= U; i++) {
     const phi = (i / U) * TAU;
     let a = phi - PI / 2; a = Math.atan2(Math.sin(a), Math.cos(a));
@@ -738,6 +770,7 @@ function hairGeometry({ line, off }) {
     for (let j = 0; j <= V; j++) {
       const v = j / V, th = v * tm, o = off(v, a), w = headW(Math.cos(th)), b = headBox(Math.cos(phi), Math.sin(phi)); // 머리와 같은 모양으로
       pos.push(-(rx + o) * Math.cos(phi) * Math.sin(th) * w * b, (ry + o) * Math.cos(th), (rz + o) * Math.sin(phi) * Math.sin(th) * (1 + (w - 1) * 0.6) * b);
+      uv.push(i / U, 1 - v);
     }
   }
   for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
@@ -745,7 +778,7 @@ function hairGeometry({ line, off }) {
     idx.push(p, p + 1, q, q, p + 1, q + 1);
   }
   let g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g = mergeVertices(g, 1e-4); g.computeVertexNormals();
   return g;
 }
@@ -865,12 +898,15 @@ export class Avatar {
     if (look.number) add(torsoG, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
     const skirtCol = inner.style === 'dress' ? topCol : bottom?.style === 'skirt' ? bottom.colors[0] : null;
     this.buildTopHuman(body, torsoG, inner, topCol, top2, skirtCol, fitting.onepiece ? 'onepiece' : 'bottom');
+    const drawnTopSource = look.drawnTopCanvas || look.drawnTopSurfaceArt || (look.drawnTopMode === 'surface' && DRAWN_HAIR_ID.test(look.drawnTop || '')
+      ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-top/${look.drawnTop}.png` : null);
     let printSurface = null;
-    if (inner.style === 'tee' && PRINT_ID.test(look.print || '')) {
+    if (inner.style === 'tee' && (drawnTopSource || PRINT_ID.test(look.print || ''))) {
       const m = add(body, printGeoHuman(), bodyMat, 0, 0, 0, 1);
       m.visible = false; m.userData.appearanceSurface = 'torso';
-      printSurface = printMats(look.print);
-      printSurface.then((mats) => { if (mats) { m.material = mats.torso; m.visible = true; } });
+      if (drawnTopSource) { m.userData.clothingPaint = true; m.userData.paintUv = [1, 0]; }
+      printSurface = drawnTopSource ? topSurfaceMats(drawnTopSource) : printMats(look.print);
+      printSurface.then((mats) => { if (mats) { m.material = mats.torso; m.userData.clothingPaintTexture = mats.torso.map; m.visible = true; } });
     }
     this.part = 'body';
     add(body, cyl(1, 1, 16), fur, 0, P.neck, 0, 0.78, 1.8, 0.74); // 목 (어깨에 거의 묻힘)
@@ -904,7 +940,8 @@ export class Avatar {
           if (printSurface) {
             const printedSleeve = add(j, printSleeveGeoHuman(), sleeveMat, 0, 0, 0, 1);
             printedSleeve.visible = false; printedSleeve.userData.appearanceSurface = name;
-            printSurface.then((mats) => { if (mats) { printedSleeve.material = mats[name]; printedSleeve.visible = true; } });
+            if (drawnTopSource) { printedSleeve.userData.clothingPaint = true; printedSleeve.userData.paintUv = [0.25, name === 'armL' ? 0 : 0.75]; }
+            printSurface.then((mats) => { if (mats) { printedSleeve.material = mats[name]; printedSleeve.userData.clothingPaintTexture = mats[name].map; printedSleeve.visible = true; } });
           }
         }
         this.part = 'body';
@@ -1185,12 +1222,23 @@ export class Avatar {
       }
       default: add(head, sph(14, 10), '#8a3b2b', 0, hc - 1.65, 4.55, 0.55, 0.24, 0.2);
     }
+    const browCol = look.type === 'human' ? (look.hair || '#6b4226') : '#6b4f2e';
     if (look.brows === 'round' || look.brows === 'thick') {
       const t = look.brows === 'thick';
-      for (const sx of [-1, 1]) { const b = add(head, sph(14, 10), look.type === 'human' ? (look.hair || '#6b4226') : '#6b4f2e', sx * 1.75, hc + 1.75, 4.35, t ? 0.75 : 0.55, t ? 0.26 : 0.17, 0.2); b.rotation.z = -sx * 0.12; }
+      for (const sx of [-1, 1]) { const b = add(head, sph(14, 10), browCol, sx * 1.75, hc + 1.75, 4.35, t ? 0.75 : 0.55, t ? 0.26 : 0.17, 0.2); b.rotation.z = -sx * 0.12; }
+    } else if (look.brows === 'arch') { // 갈매기: 안쪽은 올라가고 바깥쪽은 내려가는 두 토막
+      for (const sx of [-1, 1]) for (const [dx, rot] of [[-0.3, 0.4], [0.3, -0.4]]) add(head, sph(12, 8), browCol, sx * (1.75 + dx), hc + 1.72, 4.35, 0.38, 0.15, 0.2).rotation.z = sx * rot;
+    } else if (look.brows === 'straight') {
+      for (const sx of [-1, 1]) add(head, sph(14, 10), browCol, sx * 1.75, hc + 1.75, 4.35, 0.75, 0.18, 0.2);
+    } else if (look.brows === 'heart') {
+      for (const sx of [-1, 1]) add(head, sph(12, 8), '#ff7d93', sx * 1.75, hc + 1.75, 4.35, 0.32, 0.28, 0.2);
     }
     if (look.cheek === 'freckles') {
       for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.5, 0.25], [0.45, -0.3]]) add(head, sph(10, 8), '#c98a5a', sx * (2.6 + dx), hc - 0.8 + dy, 4.05, 0.13);
+    } else if (look.cheek === 'heart' || look.cheek === 'star') {
+      for (const sx of [-1, 1]) add(head, sph(14, 10), look.cheek === 'heart' ? '#ff7d93' : '#ffc94a', sx * 2.9, hc - 1.0, 3.85, 0.42, 0.38, 0.3);
+    } else if (look.cheek === 'whisker') {
+      for (const sx of [-1, 1]) for (const i of [-1, 0, 1]) add(head, sph(8, 6), '#5a3a2a', sx * 3.0, hc - 1.0 + i * 0.28, 3.95, 0.7, 0.05, 0.05).rotation.z = sx * i * 0.18;
     } else if (look.cheek !== 'none') {
       for (const sx of [-1, 1]) add(head, sph(16, 12), blushM(), sx * 2.95, hc - 1.1, 3.7, 0.8, 0.45, 0.35);
     }
@@ -1209,12 +1257,20 @@ export class Avatar {
     const st = HAIR[look.hairStyle] ? look.hairStyle : 'short', h = look.hair || '#6b4226', add = this.add;
     // 머리를 덮는 모자를 쓰면 위로 솟는 머리 장식(양쪽 번 · 곱슬 윗머리 · 단발 핀)은 모자 속에 넣음
     const hatStyle = wear('hat', look.hat, look)?.style, covered = COVER_HATS.has(hatStyle), fit = HAT_FIT[hatStyle];
-    // 모자를 쓰면 모자 속(아랫선 위) 머리카락을 모자 안쪽으로 눌러 넣은 '모자용 머리' (모자 모양 × 머리 모양마다 한 번 만들어 씀)
+    // 모자를 쓰면 모자 속(아랫선 위) 머리카락을 모자 안쪽으로 눌러 넣은 '모자용 머리' (모자 모양 × 머리 모양마다 한 번 만들어 씀 · uv 그대로라 칠한 머리도 같이)
     const geo = fit ? hatHair(`${st}_${hatStyle}`, (GC[`hair_${st}`] ||= hairGeometry(HAIR[st])), fit) : (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
-    add(head, geo, h, 0, hc, 0, 1);
+    const shell = add(head, geo, h, 0, hc, 0, 1); shell.userData.hairPaint = true;
     add(head, geo, hairInside(h), 0, hc, 0, 1);
+    const surfaceSource = look.drawnHairCanvas || look.drawnHairSurfaceArt || (look.drawnHairMode === 'surface' && DRAWN_HAIR_ID.test(look.drawnHair || '')
+      ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null);
+    if (surfaceSource?.getContext) {
+      const texture = new THREE.CanvasTexture(surfaceSource); texture.colorSpace = THREE.SRGBColorSpace;
+      shell.material = charMat({ map: texture }); shell.userData.hairPaintTexture = texture;
+    } else if (typeof surfaceSource === 'string') {
+      new THREE.TextureLoader().load(surfaceSource, (texture) => { texture.colorSpace = THREE.SRGBColorSpace; shell.material = charMat({ map: texture }); });
+    }
     const drawnSource = typeof look.drawnHairArt === 'string' && look.drawnHairArt.startsWith('data:image/png;base64,') ? look.drawnHairArt
-      : DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
+      : look.drawnHairMode !== 'surface' && DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
     if (drawnSource) {
       const custom = add(head, fit ? hatHair(`drawn_${hatStyle}`, drawnHairGeo(), fit) : drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
       drawnHairMaterial(drawnSource).then((material) => { if (material) { custom.material = material; custom.visible = true; } });
@@ -1479,6 +1535,7 @@ export class Avatar {
     // 사람 손 흔들기: 위팔은 옆으로 들고 팔꿈치를 굽혀 아래팔만 좌우로 (동물은 팔 전체를 머리 위로)
     const H = !!J.elbowL;
     if (st.wave) { armRZ = H ? 1.2 : 2.7 + Math.sin(t * 12) * 0.35; armRX = H ? -0.15 : 0; }
+    if (st.work) { armA = -.45; armRX = -.7 + Math.sin(t * 12) * .45; armRZ = .15; armZ = .15; lean = .09; headX = .12; }
     if (st.armsUp) { armA = 0; armRX = 0; armZ = 1.8; armRZ = 1.8; }
     if (st.clap !== undefined) { const a = 0.15 + st.clap * 0.45; armA = -1.35; armRX = -1.35; armZ = -a; armRZ = -a; }
 
@@ -1522,11 +1579,12 @@ export class Avatar {
       kneeR = 0.12 + kb * Math.max(0, -legA) / amp;
     }
     if (st.wave) { bendR = 0; outR = 1.55 + Math.sin(t * 12) * 0.45; }
+    if (st.work) { bendL = .8; bendR = .7 + Math.sin(t * 12) * .25; outL = outR = .08; }
     if (st.armsUp) { bendL = bendR = 0.2; outL = outR = 0; }
     if (st.clap !== undefined) { bendL = bendR = 0.35; outL = outR = -0.35; }
 
     // 가끔 섞는 포즈: 한쪽 무릎 굽히기 · 손 들기 · 두 손 모으기 · 발 뒤로 들고 갸웃
-    const free = st.fidget && idle && !st.wave && !st.armsUp && st.clap === undefined;
+    const free = st.fidget && idle && !st.wave && !st.work && !st.armsUp && st.clap === undefined;
     if (free) {
       f.t -= dt;
       if (f.t < 0) {
@@ -1552,7 +1610,9 @@ export class Avatar {
 }
 
 // HUD·꾸미기 화면 동그란 얼굴 그림
-export function drawPortrait(lookIn, canvas) {
+// only: 한 부위 이름(brows · eyes · nose · mouth · cheek)이면 옷장 얼굴 칸처럼 민머리에 그 부위만 크게 (머리카락 · 모자 · 소품 없이)
+const PART_ZOOM = { brows: 1.7, eyes: 1.4, nose: 2.6, mouth: 2.2, cheek: 1.7 };
+export function drawPortrait(lookIn, canvas, only = null) {
   const look = normalizeLook(lookIn);
   const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
@@ -1562,7 +1622,7 @@ export function drawPortrait(lookIn, canvas) {
   if (look.type === 'bunny') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.4, cy - r * 1.1, r * 0.22, r * 0.55, sx * -0.14, 0, 7); ctx.fill(); }
   if (look.type === 'cat') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sx * r * 0.85, cy - r * 0.45); ctx.lineTo(cx + sx * r * 0.55, cy - r * 1.15); ctx.lineTo(cx + sx * r * 0.15, cy - r * 0.8); ctx.fill(); }
   if (look.type === 'bear') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.65, cy - r * 0.75, r * 0.3, 0, 7); ctx.fill(); }
-  if (look.type === 'human') {
+  if (look.type === 'human' && !only) {
     ctx.fillStyle = look.hair;
     const st = look.hairStyle;
     if (st === 'long') ctx.fillRect(cx - r * 1.02, cy - r * 0.1, r * 2.04, r * 1.25);
@@ -1572,13 +1632,13 @@ export function drawPortrait(lookIn, canvas) {
   }
   ctx.fillStyle = fur;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
-  if (look.type === 'human') {
+  if (look.type === 'human' && !only) {
     ctx.fillStyle = look.hair;
     const thin = look.hairStyle === 'buzz';
     ctx.beginPath(); ctx.arc(cx, cy - r * 0.05, r * 1.02, Math.PI * (thin ? 1.12 : 1.02), Math.PI * (thin ? 1.88 : 1.98)); ctx.fill();
     if (look.hairStyle === 'curly') for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(cx + (i - 3) * r * 0.32, cy - r * 0.85 - (i % 2) * r * 0.12, r * 0.24, 0, 7); ctx.fill(); }
   }
-  const hat = look.hat !== 'none' ? (wearItem(look.hat) || null) : null;
+  const hat = !only && look.hat !== 'none' ? (wearItem(look.hat) || null) : null;
   if (hat) {
     const c = hat.colors;
     ctx.fillStyle = c[0];
@@ -1602,22 +1662,84 @@ export function drawPortrait(lookIn, canvas) {
     }
   }
   ctx.fillStyle = '#2b1d14'; ctx.strokeStyle = '#2b1d14'; ctx.lineWidth = r * 0.09; ctx.lineCap = 'round';
-  const eye = (sx, kind) => {
-    const x = cx + sx * r * 0.34, y = cy + r * 0.08;
-    if (kind === 'smile') { ctx.beginPath(); ctx.arc(x, y + r * 0.06, r * 0.12, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
-    else if (kind === 'sleepy') { ctx.beginPath(); ctx.moveTo(x - r * 0.12, y); ctx.lineTo(x + r * 0.12, y); ctx.stroke(); }
-    else { const big = kind === 'round'; ctx.beginPath(); ctx.ellipse(x, y, r * (big ? 0.15 : 0.12), r * (big ? 0.19 : 0.17), 0, 0, 7); ctx.fill(); }
+  // 한 부위를 (x, y) 를 가운데로 그림 · only 면 다른 부위는 건너뛰고 그 부위만 키움
+  const part = (name, x, y, draw) => {
+    if (only && only !== name) return;
+    const k = only ? PART_ZOOM[name] : 1;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); draw(); ctx.restore();
   };
-  const eyes = { sparkle: 'round', lash: 'round', heart: 'round', cool: 'sleepy' }[look.eyes] || look.eyes; // 성형외과 눈은 작은 그림에선 가까운 기본 모양
-  if (eyes === 'wink') { eye(-1, 'dot'); eye(1, 'smile'); } else { eye(-1, eyes); eye(1, eyes); }
-  if (look.cheek !== 'none') {
-    ctx.fillStyle = look.cheek === 'freckles' ? '#c98a5a' : 'rgba(255,143,163,0.55)';
-    for (const sx of [-1, 1]) {
-      if (look.cheek === 'freckles') for (const [dx, dy] of [[0, 0], [0.1, 0.06], [0.09, -0.06]]) { ctx.beginPath(); ctx.arc(cx + sx * r * (0.55 + dx), cy + r * (0.32 + dy), r * 0.03, 0, 7); ctx.fill(); }
-      else { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.58, cy + r * 0.36, r * 0.15, r * 0.09, 0, 0, 7); ctx.fill(); }
-    }
+  // 하트 (아래가 뾰족) · 얼굴 그림(drawFace)과 같은 모양을 작게
+  const heart = (x, y, s, fill) => {
+    ctx.beginPath(); ctx.moveTo(x, y + 0.45 * s);
+    ctx.bezierCurveTo(x - 1.1 * s, y - 0.2 * s, x - 0.5 * s, y - 1.0 * s, x, y - 0.45 * s);
+    ctx.bezierCurveTo(x + 0.5 * s, y - 1.0 * s, x + 1.1 * s, y - 0.2 * s, x, y + 0.45 * s);
+    ctx.fillStyle = fill; ctx.fill();
+  };
+  const stroke = (w, col, path) => { ctx.beginPath(); path(); ctx.lineWidth = r * w; ctx.strokeStyle = col; ctx.stroke(); };
+  const ell = (x, y, rx, ry, fill, a0 = 0, a1 = 7) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, a0, a1); ctx.fillStyle = fill; ctx.fill(); };
+  // 눈 (기본 · 성형외과 eyeItem: 별빛 · 속눈썹 · 하트 · 시크)
+  const eye = (sx, kind) => {
+    const x = cx + sx * r * 0.34, y = cy + r * 0.08, ink = '#2b1d14';
+    part('eyes', x, y, () => {
+      if (kind === 'smile') stroke(0.09, ink, () => ctx.arc(x, y + r * 0.06, r * 0.12, Math.PI * 1.15, Math.PI * 1.85));
+      else if (kind === 'sleepy') stroke(0.09, ink, () => { ctx.moveTo(x - r * 0.12, y); ctx.lineTo(x + r * 0.12, y); });
+      else if (kind === 'heart') heart(x, y + r * 0.02, r * 0.17, '#ff5a7a');
+      else if (kind === 'cool') { ell(x, y - r * 0.02, r * 0.14, r * 0.13, ink, 0, Math.PI); stroke(0.05, ink, () => { ctx.moveTo(x - r * 0.16, y - r * 0.02); ctx.lineTo(x + r * 0.16, y - r * 0.02); }); }
+      else {
+        const big = ['round', 'sparkle', 'lash'].includes(kind);
+        ell(x, y, r * (big ? 0.15 : 0.12), r * (big ? 0.19 : 0.17), ink);
+        if (kind === 'sparkle') { ell(x + r * 0.05, y - r * 0.07, r * 0.055, r * 0.055, '#ffffff'); ell(x - r * 0.05, y + r * 0.07, r * 0.03, r * 0.03, '#ffffff'); }
+        if (kind === 'lash') for (const k of [0, 1, 2]) stroke(0.035, ink, () => { const a = -Math.PI / 2 + sx * (0.5 + k * 0.35); ctx.moveTo(x + Math.cos(a) * r * 0.15, y + Math.sin(a) * r * 0.19); ctx.lineTo(x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.27); });
+      }
+    });
+  };
+  if (look.eyes === 'wink') { eye(-1, 'dot'); eye(1, 'smile'); } else { eye(-1, look.eyes); eye(1, look.eyes); }
+  // 눈썹 (사람은 앞머리 위에 겹쳐도 보이게 머리색보다 진하게)
+  const browCol = look.type === 'human' ? shade(look.hair || '#6b4226', -0.22) : '#6b4f2e';
+  for (const sx of [-1, 1]) {
+    const x = cx + sx * r * 0.34, y = cy - r * 0.17;
+    part('brows', x, y, () => {
+      if (look.brows === 'round' || look.brows === 'thick') stroke(look.brows === 'thick' ? 0.09 : 0.05, browCol, () => ctx.arc(x, y + r * 0.1, r * 0.14, Math.PI * 1.2, Math.PI * 1.8));
+      else if (look.brows === 'arch') stroke(0.06, browCol, () => { ctx.moveTo(x - sx * r * 0.14, y + r * 0.03); ctx.lineTo(x + sx * r * 0.02, y - r * 0.05); ctx.lineTo(x + sx * r * 0.15, y + r * 0.03); });
+      else if (look.brows === 'straight') stroke(0.07, browCol, () => { ctx.moveTo(x - r * 0.13, y); ctx.lineTo(x + r * 0.13, y); });
+      else if (look.brows === 'heart') heart(x, y, r * 0.09, '#ff7d93');
+    });
   }
-  const acc = wearItem(look.faceAcc !== 'none' ? look.faceAcc : look.acc);
+  // 코 (기본 · 성형외과 noseItem)
+  const ny = cy + r * 0.27;
+  part('nose', cx, ny, () => {
+    if (look.nose === 'button') { ctx.fillStyle = 'rgba(225,130,110,0.7)'; ctx.beginPath(); ctx.ellipse(cx, ny, r * 0.08, r * 0.06, 0, 0, 7); ctx.fill(); }
+    else if (look.nose === 'tall') stroke(0.035, 'rgba(180,100,80,0.85)', () => { ctx.moveTo(cx + r * 0.01, ny - r * 0.12); ctx.quadraticCurveTo(cx + r * 0.07, ny, cx + r * 0.04, ny + r * 0.02); ctx.lineTo(cx - r * 0.03, ny + r * 0.01); });
+    else if (look.nose === 'heart') heart(cx, ny, r * 0.08, '#ff7d93');
+    else { ctx.fillStyle = 'rgba(205,120,95,0.75)'; ctx.beginPath(); ctx.ellipse(cx, ny, r * 0.035, r * 0.022, 0, 0, 7); ctx.fill(); }
+  });
+  // 입 (기본 · 성형외과 mouthItem · NPC smile)
+  const my = cy + r * 0.42, red = '#8a3b2b';
+  const smile = (w = 0.035) => stroke(w, red, () => ctx.arc(cx, my - r * 0.06, r * 0.1, Math.PI * 0.15, Math.PI * 0.85));
+  part('mouth', cx, my, () => {
+    if (look.mouth === 'tongue') { ctx.fillStyle = '#ff7b8f'; ctx.beginPath(); ctx.ellipse(cx + r * 0.02, my + r * 0.05, r * 0.045, r * 0.055, 0, 0, 7); ctx.fill(); smile(); }
+    else if (look.mouth === 'teeth') { ctx.fillStyle = '#ffffff'; ctx.strokeStyle = red; ctx.lineWidth = r * 0.012; for (const x of [-0.05, 0.005]) { ctx.fillRect(cx + r * x, my, r * 0.045, r * 0.08); ctx.strokeRect(cx + r * x, my, r * 0.045, r * 0.08); } smile(); }
+    else if (look.mouth === 'kiss') heart(cx, my, r * 0.09, '#e8566b');
+    else if (look.mouth === 'smirk') stroke(0.035, red, () => { ctx.moveTo(cx - r * 0.08, my); ctx.quadraticCurveTo(cx + r * 0.01, my + r * 0.045, cx + r * 0.09, my - r * 0.035); });
+    else if (look.mouth === 'cat') for (const sx of [-1, 1]) stroke(0.03, red, () => ctx.arc(cx + sx * r * 0.06, my - r * 0.02, r * 0.06, Math.PI * 0.1, Math.PI * 0.9));
+    else if (look.mouth === 'open') { ctx.fillStyle = '#9b3b35'; ctx.beginPath(); ctx.arc(cx, my - r * 0.03, r * 0.11, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ff9aa8'; ctx.beginPath(); ctx.ellipse(cx, my + r * 0.05, r * 0.055, r * 0.03, 0, 0, 7); ctx.fill(); }
+    else if (look.mouth !== 'none') smile(0.03);
+  });
+  // 볼 (기본 · 성형외과 cheekItem)
+  for (const sx of [-1, 1]) {
+    const x = cx + sx * r * 0.58, y = cy + r * 0.36;
+    part('cheek', x, y, () => {
+      if (look.cheek === 'freckles') { ctx.fillStyle = '#c98a5a'; for (const [dx, dy] of [[0, 0], [0.1, 0.06], [0.09, -0.06]]) { ctx.beginPath(); ctx.arc(cx + sx * r * (0.55 + dx), cy + r * (0.32 + dy), r * 0.03, 0, 7); ctx.fill(); } }
+      else if (look.cheek === 'heart') heart(x, y, r * 0.12, 'rgba(255,110,140,0.85)');
+      else if (look.cheek === 'star') {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, k = i % 2 ? 0.05 : 0.12; ctx.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); }
+        ctx.closePath(); ctx.fillStyle = '#ffc94a'; ctx.fill();
+      } else if (look.cheek === 'whisker') for (const i of [-1, 0, 1]) stroke(0.02, '#5a3a2a', () => { ctx.moveTo(x - sx * r * 0.12, y + i * r * 0.04); ctx.lineTo(x + sx * r * 0.14, y + i * r * 0.08); });
+      else if (look.cheek !== 'none') { ctx.fillStyle = 'rgba(255,143,163,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, r * 0.15, r * 0.09, 0, 0, 7); ctx.fill(); }
+    });
+  }
+  const acc = only ? null : wearItem(look.faceAcc !== 'none' ? look.faceAcc : look.acc);
   if (acc?.style === 'glasses') { ctx.strokeStyle = acc.colors[0]; ctx.lineWidth = r * 0.05; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.34, cy + r * 0.08, r * 0.22, 0, 7); ctx.stroke(); } }
   if (acc?.style === 'sunglasses') { ctx.fillStyle = acc.colors[0]; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.34, cy + r * 0.08, r * 0.25, r * 0.19, 0, 0, 7); ctx.fill(); } }
 }

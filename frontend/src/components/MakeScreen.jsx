@@ -117,15 +117,15 @@ export default function MakeScreen({ engine }) {
         <div className="make-body" key={cur.id}>
           {cur.id === 'name' && (
             <div className="make-name">
-              <input ref={nameRef} value={name} readOnly={!!account} maxLength={account ? 20 : 8} placeholder="이름 입력" autoComplete="off" spellCheck={false} aria-label="이름"
+              <input ref={nameRef} value={name} maxLength={8} placeholder="이름 입력" autoComplete="off" spellCheck={false} aria-label="이름"
                 aria-invalid={!!nameError} onChange={(e) => { setName(e.target.value); setNameError(''); }}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
                   if (e.key === 'Enter') { e.preventDefault(); go(step + 1); } else if (e.key === 'Escape') go(step - 1);
                 }} />
-              <span className="make-count">{name.length}/{account ? 20 : 8}</span>
+              <span className="make-count">{name.length}/8</span>
               {nameError ? <p className="make-error" role="alert">{nameError}</p>
-                : <p className="make-note">{account ? '회원가입한 닉네임으로 입장해요. 모습·위치는 이 브라우저에 저장돼요.' : '손님 체험 기록은 이 브라우저에 저장돼요.'}</p>}
+                : <p className="make-note">{account ? '회원가입한 닉네임을 주민 이름으로 바꿀 수 있어요. 모습·위치는 계정에 저장돼요.' : '손님 체험 기록은 이 브라우저에 저장돼요.'}</p>}
             </div>
           )}
 

@@ -68,6 +68,11 @@ public class CoopService implements IslandListener {
     // ---------- REST ----------
 
     public Map<String, Object> join(UUID playerId, String nickname, String siteId) {
+        return join(playerId,nickname,siteId,0);
+    }
+
+    public Map<String,Object> join(UUID playerId,String nickname,String siteId,int minutes){
+        if(minutes!=0)CoopShifts.validate(minutes);
         Site site = settings.site(siteId);
         if (site == null) {
             throw new ApiProblem(404, "SITE_NOT_FOUND", "공사 현장을 찾을 수 없어요.");
@@ -92,6 +97,7 @@ public class CoopService implements IslandListener {
                 created = true;
             }
             session.join(playerId, nickname, true, at[0], at[1], now);
+            if(created&&minutes!=0)session.selectShift(playerId,minutes,now);
         }
         if (created) {
             log.info("공사 시작 대기: {} {} ({})", site.id(), session.id, nickname);
@@ -111,7 +117,7 @@ public class CoopService implements IslandListener {
         s.leave(playerId, Left.VOLUNTARY, now);
         finished = finished && s.status() == CoopSession.Status.FINISHED;
         flush(s, now);
-        if (finished) {
+        if (finished || !s.unpaid().isEmpty()) {
             settle(s);
         }
         return s.view(now);
@@ -128,6 +134,12 @@ public class CoopService implements IslandListener {
         return s.view(now);
     }
 
+    public Map<String,Object> shift(UUID playerId,int minutes){
+        CoopSession s=mine(playerId);
+        if(s==null)throw new ApiProblem(404,"NOT_IN_SESSION","참여 중인 공사가 없어요.");
+        long now=now();s.selectShift(playerId,minutes,now);flush(s,now);return s.view(now);
+    }
+
     /** 내가 참여 중인 판 (새로고침 뒤 복귀용). 없으면 null */
     public Map<String, Object> me(UUID playerId) {
         CoopSession s = mine(playerId);
@@ -139,6 +151,7 @@ public class CoopService implements IslandListener {
         long now = now();
         List<Map<String, Object>> out = sites.list();
         for (Map<String, Object> v : out) {
+            v.put("construction", construction((String) v.get("siteId"), now));
             CoopSession s = active((String) v.get("siteId"));
             if (s != null) {
                 Map<String, Object> view = s.view(now);
@@ -183,11 +196,7 @@ public class CoopService implements IslandListener {
 
     @Override
     public void memberMoved(UUID playerId, double x, double z) {
-        CoopSession s = mine(playerId);
-        if (s != null) {
-            s.move(playerId, x, z);
-            flush(s, now());
-        }
+        // 섬 입구의 위치와 별도 작업장 안의 위치는 서로 덮어쓰지 않는다.
     }
 
     @Override
@@ -197,12 +206,19 @@ public class CoopService implements IslandListener {
             return;
         }
         long now = now();
-        s.move(playerId, x, z);
+        if (!s.id.toString().equals(m.path("sessionId").asText())) return;
         switch (type) {
+            case "coop.move" -> {
+                Map<String,Object> pose=s.workshopMove(playerId,m.path("x").asDouble(Double.NaN),
+                        m.path("z").asDouble(Double.NaN),m.path("yaw").asDouble(0),now);
+                if(pose!=null) for(UUID to:s.audience()) island.tell(to,pose);
+            }
             case "coop.pick" -> s.pick(playerId, m.path("id").asInt(0), now);
-            case "coop.deliver" -> s.deliver(playerId);
-            case "coop.assemble" -> s.assembleStart(playerId, m.path("slot").asInt(-1), now);
+            case "coop.deliver" -> s.deliver(playerId,m.path("slot").asInt(-1),m.path("task").asInt(-1));
+            case "coop.assemble" -> s.assembleStart(playerId, m.path("slot").asInt(-1), m.path("task").asInt(-1), now);
             case "coop.assembleCancel" -> s.assembleCancel(playerId);
+            case "coop.hit" -> s.assembleHit(playerId,m.path("slot").asInt(-1),m.path("task").asInt(-1),now);
+            case "coop.boost" -> s.boost(playerId,now);
             default -> { }
         }
         flush(s, now);
@@ -263,9 +279,9 @@ public class CoopService implements IslandListener {
         }
         if (s.siteApply() == CoopSession.SiteApply.PENDING) {
             try {
-                CoopSites.Applied a = sites.apply(s.id, s.site.id(), s.delta());
+                sites.apply(s.id, s.site.id(), s.delta());
                 s.siteApplied();
-                island.announce(CoopSites.message(a));
+                // 누적 기여는 원장에만 저장한다. 건설 외형은 한 판 진행률을 사용한다.
             } catch (RuntimeException e) {
                 log.warn("완공도 반영 실패 (다시 시도함): session={} site={} {}", s.id, s.site.id(), e.getMessage());
             }
@@ -313,6 +329,19 @@ public class CoopService implements IslandListener {
                 }
             }
         }
+        // 참가하지 않은 주민도 동일한 공사 단계·작업 모션을 본다.
+        island.announce(Map.of("t", "coop.build", "siteId", s.site.id(),
+                "construction", construction(s.site.id(), now)));
+    }
+
+    private Map<String, Object> construction(String siteId, long now) {
+        CoopSession current = active(siteId);
+        if (current == null) {
+            // 오래된 판 정산이 새 판의 모습을 덮어쓰지 않게 가장 최근 판만 선택한다.
+            for (CoopSession s : sessions) if (s.site.id().equals(siteId)) current = s;
+        }
+        return current == null ? Map.of("serverNow", now, "status", "IDLE", "assembled", 0,
+                "goal", 0, "resetAt", 0L, "slots", List.of()) : current.construction(now);
     }
 
     private void recruit(Site site, String nickname, long now) {

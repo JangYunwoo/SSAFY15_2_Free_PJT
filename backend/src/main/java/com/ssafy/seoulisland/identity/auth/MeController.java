@@ -1,10 +1,20 @@
 package com.ssafy.seoulisland.identity.auth;
 
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /**
  * 지금 로그인한 사용자 (docs/erd-api-design.md §8.1 {@code GET /api/v1/me}).
@@ -18,6 +28,13 @@ import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
 public class MeController {
 
     private final AuthService authService;
+    private final HttpSessionSecurityContextRepository securityContexts = new HttpSessionSecurityContextRepository();
+
+    public record RenameNicknameRequest(
+            @NotBlank(message = "닉네임을 입력해 주세요.")
+            @Size(max = 8, message = "닉네임은 8글자까지 쓸 수 있어요.")
+            String nickname) {
+    }
 
     public MeController(AuthService authService) {
         this.authService = authService;
@@ -27,5 +44,18 @@ public class MeController {
     @GetMapping
     public MeResponse me(@CurrentPlayer PlayerPrincipal me) {
         return authService.me(me);
+    }
+
+    /** 주민 만들기에서 수정한 이름을 계정과 현재 세션에 함께 반영한다. */
+    @PatchMapping("/onboarding/nickname")
+    public MeResponse renameNickname(@CurrentPlayer PlayerPrincipal me,
+            @Valid @RequestBody RenameNicknameRequest request,
+            HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        PlayerPrincipal renamed = authService.rename(me, request.nickname());
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authService.authenticationFor(renamed));
+        SecurityContextHolder.setContext(context);
+        securityContexts.saveContext(context, httpRequest, httpResponse);
+        return authService.me(renamed);
     }
 }

@@ -6,7 +6,7 @@
 import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
 import { walletApi } from '../api/walletApi.js';
-import { newKey } from '../api/v1.js';
+import { call, newKey } from '../api/v1.js';
 import { gameApi } from '../api/gameApi.js';
 import { MinigameTickets } from './minigameTickets.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
@@ -129,6 +129,13 @@ export class Save {
     if (this.member) {
       const owner = this.owner;
       if (!this.authenticated) throw new Error('다시 로그인해 주세요.');
+      const nickname = name.trim();
+      if (nickname !== this.data.name) {
+        const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
+        if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
+        this.data.name = me.player.nickname;
+        if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+      }
       if (!this.customReady) await this.loadCustomization();
       if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
       if (!this.configured) {
@@ -198,14 +205,14 @@ export class Save {
   // 택시 요금 → { ok } 또는 { ok:false, message }
   //  회원은 서버 원장에서 빠지고 남은 벨을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
   // at: 내릴 자리 { x, z } (일반 목적지) — 서버가 요금을 다시 계산하는 데 씀
-  async rideTaxi(destination, fare, parcelId, at) {
+  async rideTaxi(destination, fare, parcelId, at, placeCode) {
     if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '벨이 모자라요' };
     if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
     const spot = parcelId || !at ? null : { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 };
     const owner = this.owner, req = `${owner}:${destination}:${fare}:${parcelId || ""}:${spot ? `${spot.x},${spot.z}` : ''}`;
     if (this.taxiPending?.req !== req) this.taxiPending = { req, key: newKey() };
     try {
-      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key, parcelId, spot);
+      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key, parcelId, spot, placeCode);
       this.taxiPending = null;
       if (owner !== this.owner) return { ok: false };
       this.setCoins(r.coinBalance);
@@ -268,6 +275,9 @@ export class Save {
   async applyDrawnHair(creationId) {
     return this.memberAction(`drawn-hair:${creationId}`, (key) => customizationApi.applyDrawnHair(creationId, this.customRevision, key));
   }
+  async applyDrawnTop(creationId) {
+    return this.memberAction(`drawn-top:${creationId}`, (key) => customizationApi.applyDrawnTop(creationId, this.customRevision, key));
+  }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
   inUse(id) {
     const it = ITEMS[id]; if (!it) return 0;
@@ -323,7 +333,7 @@ export class Save {
     }
     return this.trade(() => {
       let cost = 0;
-      // 성형외과(손님): 바뀐 눈 · 코 · 입마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈 · 입은 옷장에서)
+      // 성형외과(손님): 바뀐 눈썹 · 눈 · 코 · 입 · 볼마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서)
       if (service === 'clinic') {
         for (const [, k] of CLINIC_PARTS) {
           if (!(k in patch) || patch[k] === d.look[k] || (k === 'nose' && patch[k] === 'base')) continue;
@@ -343,12 +353,14 @@ export class Save {
     });
   }
   // 👕 옷장: 기본 모습 무료로 바꾸기 (얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색)
-  //  눈 · 입을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
+  //  눈썹 · 눈 · 입 · 볼을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
   changeBase(patch) {
     if (this.member) return this.memberAction(`base:${JSON.stringify(patch)}`, (key) => customizationApi.base(patch, key));
     const d = this.data, next = { ...d.look, ...patch };
+    if ('brows' in patch) next.browItem = 'none';
     if ('eyes' in patch) next.eyeItem = 'none';
     if ('mouth' in patch) next.mouthItem = 'none';
+    if ('cheek' in patch) next.cheekItem = 'none';
     if ('hairStyle' in patch) next.hairItem = 'none';
     d.look = next; this.store('look'); this.publish();
     return Promise.resolve({ ok: true });

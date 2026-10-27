@@ -25,6 +25,7 @@ import com.ssafy.seoulisland.identity.GamePlayerRepository;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.AccountSummary;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
+import com.ssafy.seoulisland.story.MainStoryService;
 
 /**
  * 로컬(아이디·비밀번호) 회원가입과 로그인.
@@ -44,6 +45,7 @@ public class AuthService {
     private final AuthIdentityRepository identities;
     private final GamePlayerRepository players;
     private final PasswordEncoder passwordEncoder;
+    private final MainStoryService mainStory;
 
     /**
      * 없는 아이디로 들어온 로그인도 같은 시간만큼 해시를 계산하게 만드는 미끼 해시.
@@ -55,6 +57,7 @@ public class AuthService {
 
     public AuthService(AccountRepository accounts, AuthIdentityRepository identities,
             GamePlayerRepository players, PasswordEncoder passwordEncoder, org.springframework.jdbc.core.simple.JdbcClient db,
+            MainStoryService mainStory,
             org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions) {
         this.restrictions = restrictions;
         this.db=db;
@@ -62,6 +65,7 @@ public class AuthService {
         this.identities = identities;
         this.players = players;
         this.passwordEncoder = passwordEncoder;
+        this.mainStory = mainStory;
         this.decoyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -90,6 +94,7 @@ public class AuthService {
                     new AuthIdentity(account, AuthProvider.LOCAL, subject, passwordEncoder.encode(rawPassword)));
             GamePlayer player = players.saveAndFlush(new GamePlayer(account, nick));
             db.sql("INSERT INTO inventory_stacks(player_id,item_definition_id) SELECT ?,id FROM item_definitions WHERE code='FRUIT' ON CONFLICT DO NOTHING").param(player.getId()).update();
+            mainStory.enrollNewAccount(player.getId());
             return PlayerSummary.of(player);
         } catch (DataIntegrityViolationException e) {
             // 같은 순간에 같은 아이디·닉네임으로 두 번 들어온 경우. 어느 쪽인지는 밝히지 않는다.
@@ -145,6 +150,34 @@ public class AuthService {
     public MeResponse me(PlayerPrincipal principal) {
         GamePlayer player = requirePlayer(principal.playerId());
         return new MeResponse(AccountSummary.of(player.getAccount()), PlayerSummary.of(player));
+    }
+
+    /** 주민 만들기에서 고른 이름을 회원 닉네임에 반영한다. */
+    public PlayerPrincipal rename(PlayerPrincipal principal, String rawNickname) {
+        String nickname = rawNickname == null ? "" : rawNickname.trim();
+        if (nickname.isEmpty() || nickname.length() > 8) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
+        }
+        if (nickname.equals(principal.nickname())) {
+            return principal;
+        }
+        if (players.existsByNickname(nickname)) {
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
+        }
+
+        try {
+            int updated = db.sql("""
+                    UPDATE players
+                       SET nickname = ?, row_version = row_version + 1, updated_at = now()
+                     WHERE id = ?
+                    """).params(nickname, principal.playerId()).update();
+            if (updated != 1) {
+                throw ApiV1Exception.notFound();
+            }
+        } catch (DataIntegrityViolationException e) {
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
+        }
+        return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
 
     /** 플레이어를 불러온다. 없으면 404 (타인 리소스도 같은 응답으로 숨긴다). */

@@ -125,8 +125,7 @@ class CoopServiceTest {
             Map<String, Object> m = CoopSessionTest.materials(s, t).get(0);
             s.move(b, ((Number) m.get("x")).doubleValue(), ((Number) m.get("z")).doubleValue());
             s.pick(b, (Integer) m.get("id"), t + 3_100);
-            s.move(b, 0, 1);
-            s.deliver(b);
+            CoopSessionTest.deliverAt(s,b,0,t);
         }
         s.move(a, -2, 0);
         s.assembleStart(a, 0, t + 3_200);
@@ -140,7 +139,8 @@ class CoopServiceTest {
         coop.sweep(t + 303_300);
         assertThat(s.siteApply()).isEqualTo(CoopSession.SiteApply.APPLIED);
         verify(sites, times(2)).apply(eq(s.id), eq("s"), eq(1));
-        verify(island).announce(argThat(m -> "coop.site".equals(m.get("t"))));
+        verify(island, never()).announce(argThat(m -> "coop.site".equals(m.get("t"))));
+        verify(island, org.mockito.Mockito.atLeastOnce()).announce(argThat(m -> "coop.build".equals(m.get("t"))));
     }
 
     @Test
@@ -160,6 +160,21 @@ class CoopServiceTest {
         verify(island, never()).tell(any(), anyMap());
     }
 
+    @Test
+    void 작업장_위치는_섬_위치에_덮이지_않고_같은_판에만_전달한다() {
+        UUID a=at(0,0),b=at(0,0);
+        coop.join(a,"a","s");coop.join(b,"b","s");
+        String id=session().id.toString();
+        coop.memberMessage(a,100,100,"coop.move",json.readTree("{\"sessionId\":\""+id+"\",\"x\":0,\"z\":2.9,\"yaw\":1}"));
+        coop.memberMoved(a,999,999);
+        assertThat(CoopSessionTest.player(session(),a).get("z")).isEqualTo(2.9);
+        verify(island).tell(eq(b),argThat(m->"coop.pose".equals(m.get("t"))));
+        coop.memberMessage(a,0,0,"coop.move",json.readTree("{\"sessionId\":\"old-session\",\"x\":0,\"z\":3,\"yaw\":1}"));
+        assertThat(CoopSessionTest.player(session(),a).get("z")).isEqualTo(2.9);
+        coop.memberLeft(a);coop.memberJoined(a);
+        assertThat(CoopSessionTest.player(session(),a).get("z")).isEqualTo(2.9);
+    }
+
     /**
      * Island 는 자기 잠금을 쥔 채 coop 를 부르고, coop 는 메시지를 Island 로 보낸다.
      * coop 가 판을 잠근 채 Island 를 부르면 틱 스레드와 소켓 스레드가 서로 기다리며 멈춘다.
@@ -176,7 +191,7 @@ class CoopServiceTest {
         coop.ready(b, true);
         long t0 = CoopService.now();
         coop.tick(t0 + 3_100);
-        var msg = json.readTree("{\"t\":\"coop.deliver\"}");
+        var msg = json.readTree("{\"t\":\"coop.deliver\",\"sessionId\":\""+session().id+"\",\"slot\":0,\"task\":0}");
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         Future<?> socket = pool.submit(() -> {

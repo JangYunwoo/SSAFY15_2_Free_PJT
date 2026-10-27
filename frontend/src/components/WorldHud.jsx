@@ -30,6 +30,8 @@ import TutorialCard from './TutorialCard.jsx';
 import HomeInvitePanel from './HomeInvitePanel.jsx';
 import OnboardingCard from './OnboardingCard.jsx';
 import { npcOnboarding } from '../game/npcOnboarding.js';
+import { placeDiscovery } from '../game/placeDiscovery.js';
+import { mainStory } from '../game/mainStory.js';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
 function Joystick({ engine }) {
@@ -120,7 +122,11 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
 
   useEffect(() => {
     npcOnboarding.setOwner(account?.id || null);
+    placeDiscovery.setOwner(account?.id || null);
+    mainStory.setOwner(account?.id || null);
     if (account?.id) void npcOnboarding.refresh();
+    if (account?.id) void placeDiscovery.refresh();
+    if (account?.id) void mainStory.refresh();
   }, [account?.id]);
 
   useEffect(() => {
@@ -168,6 +174,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             <ResidentsPanel engine={engine} />
             <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
+            {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvival()}>🎯 그림 총 서바이벌 <small>테스트</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvivalCoop()}>👥 그림 총 협동 생존 <small>2~4인</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('visit')}>🔑 초대 코드로 놀러 가기</button>}

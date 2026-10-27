@@ -57,31 +57,42 @@ class CustomizationPostgresTest {
         human.buy("eyes_sparkle","eyes",200); human.equip("eyeItem","eyes_sparkle",200);
         human.buy("nose_tall","nose",200); human.equip("noseItem","nose_tall",200);
         human.buy("mouth_tongue","mouth",200); human.equip("mouthItem","mouth_tongue",200);
+        human.buy("brows_arch","brows",200); human.equip("browItem","brows_arch",200);
+        human.buy("cheek_star","cheek",200); human.equip("cheekItem","cheek_star",200);
+        assertThat(human.state().path("look").path("brows").asText()).isEqualTo("arch");
+        assertThat(human.state().path("look").path("cheek").asText()).isEqualTo("star");
+        human.equip("cheekItem","brows_arch",422); // 다른 부위 아이템은 못 낌
         assertThat(human.state().path("look").path("eyes").asText()).isEqualTo("sparkle");
         assertThat(human.state().path("look").path("nose").asText()).isEqualTo("tall");
         human.buy("hair_curly","hair",200); human.equip("hairItem","hair_curly",200);
         long coins=human.state().path("coins").asLong();
 
         // 얼굴 · 머리 · 색은 무료 · 눈 · 입을 고르면 그 부위 성형외과 아이템만, 머리 모양을 고르면 헤어 아이템을 벗음
-        var look=human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200).path("look");
+        var look=human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","brows","thick","skin","#d9a273"),200).path("look");
         assertThat(look.path("eyes").asText()).isEqualTo("round");
         assertThat(look.path("mouth").asText()).isEqualTo("cat");
         assertThat(look.path("skin").asText()).isEqualTo("#d9a273");
         assertThat(look.path("nose").asText()).isEqualTo("tall");
+        assertThat(look.path("brows").asText()).isEqualTo("thick");
+        assertThat(look.path("cheek").asText()).isEqualTo("star");
         var equipped=human.state().path("equipped");
         assertThat(equipped.has("eyeItem")).isFalse();
         assertThat(equipped.has("mouthItem")).isFalse();
+        assertThat(equipped.has("browItem")).isFalse();
+        assertThat(equipped.path("cheekItem").asText()).isEqualTo("cheek_star");
         assertThat(equipped.path("noseItem").asText()).isEqualTo("nose_tall");
         look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","ponytail","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
         assertThat(look.path("hairStyle").asText()).isEqualTo("ponytail");
         assertThat(human.state().path("equipped").has("hairItem")).isFalse();
         assertThat(human.state().path("coins").asLong()).isEqualTo(coins);
         // 같은 키 재전송은 처음 응답 · 없는 모양 · 바꿀 수 없는 항목 · 동물 머리 모양은 거절
-        human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200);
+        human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","brows","thick","skin","#d9a273"),200);
         human.call("PUT","/me/customization/base","bad-eyes",Map.of("eyes","laser"),400);
         // 성형외과 전용 모양은 옷장에서 공짜로 고를 수 없음
         human.call("PUT","/me/customization/base","clinic-eyes",Map.of("eyes","sparkle"),400);
         human.call("PUT","/me/customization/base","clinic-nose",Map.of("nose","tall"),400);
+        human.call("PUT","/me/customization/base","clinic-brows",Map.of("brows","arch"),400);
+        human.call("PUT","/me/customization/base","clinic-cheek",Map.of("cheek","star"),400);
         human.call("PUT","/me/customization/base","bad-key",Map.of("top","hoodie_yellow"),400);
         human.call("PUT","/me/customization/base","bad-color",Map.of("shoe","red"),400);
         cat.call("PUT","/me/customization/base","cat-hair",Map.of("hairStyle","bob"),422);
@@ -122,12 +133,14 @@ class CustomizationPostgresTest {
 
         String id=UUID.randomUUID().toString();
         String art="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL1WQAAAABJRU5ErkJggg==";
-        var drawing=Map.of("name","my hair","data",Map.of("kind","hair","art",art));
+        var drawing=Map.of("name","my hair","data",Map.of("kind","hair","art",art,"paintMode","surface","hairStyle","bob"));
         human.call("PUT","/me/creations/drawing/"+id,null,drawing,200);
         long revision=human.state().path("revision").asLong();
 
         var applied=human.call("PUT","/me/customization/drawn-hair","hair-apply",Map.of("creationId",id,"expectedRevision",revision),200);
         assertThat(applied.path("look").path("drawnHair").asText()).isEqualTo(id);
+        assertThat(applied.path("look").path("drawnHairMode").asText()).isEqualTo("surface");
+        assertThat(applied.path("look").path("hairStyle").asText()).isEqualTo("bob");
         assertThat(applied.path("equipped").has("hairItem")).isFalse();
         other.call("PUT","/me/customization/drawn-hair","steal",Map.of("creationId",id,"expectedRevision",other.state().path("revision").asLong()),404);
         human.call("PUT","/me/customization/drawn-hair","stale",Map.of("creationId",id,"expectedRevision",revision),409);
@@ -145,6 +158,26 @@ class CustomizationPostgresTest {
 
         human.call("DELETE","/me/creations/drawing/"+id,null,null,204);
         assertThat(human.state().path("look").has("drawnHair")).isFalse();
+    }
+
+    @Test void saved_top_surface_applies_previews_and_clears_when_deleted() throws Exception {
+        Browser human=new Browser(), other=new Browser();
+        human.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        other.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","m"),200);
+        String id=UUID.randomUUID().toString();
+        String art="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL1WQAAAABJRU5ErkJggg==";
+        human.call("PUT","/me/creations/drawing/"+id,null,Map.of("name","my top","data",Map.of("kind","top","art",art,"paintMode","surface","clothingTemplate","tee-v1")),200);
+        long revision=human.state().path("revision").asLong();
+        var applied=human.call("PUT","/me/customization/drawn-top","top-apply",Map.of("creationId",id,"expectedRevision",revision),200);
+        assertThat(applied.path("look").path("drawnTop").asText()).isEqualTo(id);
+        assertThat(applied.path("look").path("drawnTopMode").asText()).isEqualTo("surface");
+        assertThat(applied.path("look").path("top").asText()).isEqualTo("tee");
+        other.call("PUT","/me/customization/drawn-top","steal-top",Map.of("creationId",id,"expectedRevision",other.state().path("revision").asLong()),404);
+        var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/appearance/drawn-top/"+id+".png")).GET().build();
+        var response=human.http.send(request,HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(response.statusCode()).isEqualTo(200); assertThat(response.headers().firstValue("Content-Type")).hasValue("image/png");
+        human.call("DELETE","/me/creations/drawing/"+id,null,null,204);
+        assertThat(human.state().path("look").has("drawnTop")).isFalse();
     }
 
     @Test void wear_slots_layer_and_onepiece_replaces_top_and_bottom() throws Exception {

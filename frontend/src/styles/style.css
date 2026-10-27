@@ -444,11 +444,58 @@ button, input { font-family: inherit; color: inherit; }
 /* 🏗️ 협동 건설 퀘스트 창 (CoopPanel.jsx) */
 .coop-panel { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; background: var(--panel); color: var(--fg); border-radius: 20px; box-shadow: var(--shadow-md); pointer-events: auto; font-family: 'Gowun Dodum', sans-serif; z-index: 3; }
 .coop-panel b { font-size: 16px; }
+.construction-hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
+.construction-hud .coop-panel { top:16px; left:16px; transform:none; width:min(370px,calc(100vw - 32px)); }
+.construction-help { position:absolute; bottom:22px; right:20px; max-width:50vw; padding:12px 16px; border-radius:16px; background:var(--panel); color:var(--fg); font-size:13px; }
+.construction-network { position:absolute; bottom:100px; left:50%; transform:translateX(-50%); padding:14px; border-radius:16px; background:var(--panel); }
+.construction-pad { position:absolute; bottom:20px; left:20px; text-align:center; pointer-events:auto; touch-action:none; }
+.construction-pad button { width:42px; height:42px; margin:3px; border:0; border-radius:14px; background:var(--panel); color:var(--fg); font-size:23px; touch-action:none; }
+.construction-hud #prompt { pointer-events:auto; touch-action:none; }
+.construction-exit { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:min(340px,calc(100vw - 40px)); padding:24px; border-radius:20px; background:var(--panel); color:var(--fg); box-shadow:var(--shadow-md); pointer-events:auto; }
+@media(max-width:600px) { .construction-help { font-size:11px; bottom:170px; right:12px; } .construction-hud .coop-panel { font-size:12px; padding:10px 14px; gap:5px; } }
 .coop-panel small, .coop-panel > span { font-size: 13px; color: var(--sub); }
 .coop-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
 .coop-time { font-weight: var(--weight); font-variant-numeric: tabular-nums; }
 .coop-bar { height: 12px; border-radius: 999px; background: var(--chip); overflow: hidden; }
 .coop-bar i { display: block; height: 100%; background: var(--green); transition: width .3s; }
+.coop-chain { display:flex; flex-direction:column; gap:3px; padding:8px 10px; border-radius:12px; background:var(--chip); font-size:12px; }
+.coop-chain.active { background:#f7e8b3; color:#70551b; }
+.coop-chain.active b { font-size:14px; }
+.coop-timing { display:flex; flex-direction:column; gap:6px; padding:10px; border-radius:12px; background:var(--chip); }
+.coop-timing-track { position:relative; height:22px; margin:2px 5px; border-radius:12px; background:linear-gradient(to right,#bd9c88 0% 20%,#f1d164 20% 38%,#79bd78 38% 62%,#f1d164 62% 80%,#bd9c88 80% 100%); }
+.coop-timing-track i { position:absolute; top:-4px; bottom:-4px; width:4px; transform:translateX(-50%); border-radius:3px; background:#fff; box-shadow:0 0 0 2px #645543; }
+.coop-support,.coop-award { display:flex; flex-direction:column; gap:6px; padding:9px 10px; border-radius:12px; background:var(--chip); font-size:13px; }
+.coop-support.active,.coop-award { background:#f7e8b3; color:#70551b; }
+.coop-support .btn { padding:7px 10px; font-size:13px; }
+.coop-support .btn:disabled { opacity:.5; cursor:default; }
+.coop-award strong { color:#846226; }
+.coop-shifts { padding:8px 10px; border:1px solid var(--chip); border-radius:12px; margin:0; }
+.coop-shifts legend { font-size:13px; }
+.coop-shifts > div { display:flex; gap:6px; margin:4px 0 7px; }
+.coop-shifts button { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px 4px; border:2px solid transparent; border-radius:10px; background:var(--chip); color:var(--fg); font:inherit; cursor:pointer; }
+.coop-shifts button[aria-pressed="true"] { border-color:#88ae86; background:#e3efda; }
+.coop-shifts button:disabled { cursor:default; opacity:.8; }
+.coop-shifts button span { font-size:12px; }
+.coop-wage { display:flex; flex-direction:column; gap:4px; background:#f7e8b3; color:#70551b; border-radius:12px; padding:9px 10px; font-size:13px; }
+.construction-tutorial,.construction-tutorial-toggle { position:absolute; top:16px; right:16px; width:290px; box-sizing:border-box; padding:14px; border:0; border-radius:18px; background:var(--panel); color:var(--fg); box-shadow:var(--shadow-md); pointer-events:auto; font-family:'Gowun Dodum',sans-serif; z-index:4; }
+.construction-tutorial-toggle { width:auto; cursor:pointer; font-size:13px; padding:10px 14px; }
+.construction-tutorial-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--sub); }
+.construction-tutorial-heading button { border:0; background:transparent; color:var(--sub); cursor:pointer; font:inherit; text-decoration:underline; }
+.construction-tutorial-steps { display:flex; gap:4px; margin:10px 0; }
+.construction-tutorial-steps span { flex:1; text-align:center; padding:5px 3px; border-radius:8px; background:var(--chip); font-size:12px; color:var(--sub); }
+.construction-tutorial-steps .current { background:#f7e8b3; color:#70551b; font-weight:bold; }
+.construction-tutorial-steps .done { color:var(--green); }
+.construction-tutorial strong { display:block; font-size:16px; }
+.construction-tutorial p { margin:8px 0; font-size:14px; line-height:1.6; }
+.construction-tutorial small { display:block; color:var(--sub); font-size:12px; line-height:1.5; }
+.construction-tutorial .btn { margin-top:10px; }
+@media(max-width:700px) {
+  .construction-tutorial { top:auto; bottom:170px; right:12px; width:min(260px,calc(100vw - 24px)); padding:10px 12px; }
+  .construction-tutorial-toggle { top:auto; bottom:170px; right:12px; }
+  .construction-tutorial p { font-size:12px; margin:5px 0; }
+  .construction-tutorial strong { font-size:14px; }
+  .construction-tutorial-steps { margin:6px 0; }
+}
 .coop-players { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .coop-players.small { font-size: 12px; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
 .coop-players li.me { font-weight: var(--weight); }
@@ -1847,6 +1894,29 @@ body:has(#garage) #phoneBtn { display: none; }
 @keyframes farm-ripe { 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .farm-plot.ripe { animation: none; } }
 .phone-row em { grid-row: span 2; font-style: normal; font-size: 14px; font-weight: var(--weight); color: var(--fg); white-space: nowrap; }
+
+.learning-app { display: flex; flex-direction: column; gap: 12px; }
+.learning-profile, .learning-daily, .learning-session { padding: 14px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); }
+.learning-profile { display: flex; align-items: center; gap: 12px; }
+.learning-profile > span { font-size: 34px; }
+.learning-profile div { display: grid; gap: 2px; }
+.learning-profile small, .learning-profile em, .learning-daily small { color: var(--sub); font-style: normal; }
+.learning-profile b { font-size: 20px; }
+.learning-daily { display: grid; gap: 7px; }
+.learning-daily progress { width: 100%; height: 9px; accent-color: #4d8dd7; }
+.learning-session h3, .learning-options h3 { margin: 0 0 10px; font-size: 17px; }
+.learning-session.completed { background: #effbf1; }
+.learning-session dl { display: grid; gap: 6px; margin: 0 0 12px; }
+.learning-session dl div { display: flex; justify-content: space-between; gap: 10px; }
+.learning-session dt { color: var(--sub); }
+.learning-session dd { margin: 0; text-align: right; font-weight: var(--weight); }
+.learning-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.learning-options h3 { grid-column: 1 / -1; }
+.learning-options button { display: grid; gap: 3px; padding: 12px; border: 0; border-radius: 15px; background: #fff; box-shadow: var(--shadow-sm); cursor: pointer; }
+.learning-options button:disabled { opacity: .5; cursor: default; }
+.learning-options button b { font-size: 16px; }
+.learning-options button span { color: var(--sub); font-size: 12px; }
+.learning-error { margin: 0; color: #b43a3a; font-size: 13px; }
 .farm-plant, .farm-confirm { display: flex; flex-direction: column; gap: 8px; }
 .farm-plant > b, .farm-confirm > b { font-weight: var(--weight); text-align: center; }
 .farm-confirm { background: #fff; border-radius: 18px; box-shadow: var(--shadow-sm); padding: 12px; text-align: center; }

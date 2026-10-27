@@ -64,3 +64,19 @@ test('legacy profile print cannot override server-backed generated clothing', as
   assert.equal(save.data.look.print, undefined);
   assert.equal(save.data.look.shirt, '#00FF00');
 });
+
+test('the clinic sells eyebrows, eyes, nose, mouth and cheeks, each for a price', async () => {
+  const { CLINIC_PARTS, customItems } = await import('../src/data/customization.js');
+  assert.deepEqual(CLINIC_PARTS.map(([, k]) => k), ['brows', 'eyes', 'nose', 'mouth', 'cheek']);
+  for (const [slot, k] of CLINIC_PARTS) {
+    const sold = customItems('face').filter((it) => it.slot === slot);
+    assert(sold.length > 0, k);
+    for (const it of sold) { assert(it.price > 0, it.id); assert.deepEqual(Object.keys(it.patch), [k], it.id); }
+  }
+  storage.clear();
+  const save = new Save(); save.guest(); save.data.coins = 450;
+  assert.equal((await save.changeLook({ brows: 'arch', cheek: 'heart' }, 'clinic')).ok, true);
+  assert.equal(save.data.coins, 0);
+  assert.equal(save.data.look.brows, 'arch'); assert.equal(save.data.look.cheek, 'heart');
+  assert.equal((await save.changeLook({ brows: 'thick' }, 'clinic')).ok, false); // 기본 눈썹은 옷장에서
+});

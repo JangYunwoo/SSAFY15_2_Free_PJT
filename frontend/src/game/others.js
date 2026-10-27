@@ -26,6 +26,7 @@ import { ui } from './ui.js';
 import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
 import { racingTitleOf } from './racingTitles.js';
+import { developmentTitleOf } from './developmentTitles.js';
 import { bindReport } from './reportTarget.js';
 import { passengerSeat } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
@@ -213,8 +214,8 @@ export class Others {
       } else if (r.anim !== 'sit') hipOf(r.av, true); // 서 있을 때 엉덩이 높이를 재 둠
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
-        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
-        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit'); // 벤치 · 차 좌석에 앉은 주민
+        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, work: r.anim === 'study', fidget: r.anim !== 'study' });
+        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || r.anim === 'study'); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
         // 벤치: 받은 y 는 0.25칸 단위로 뭉개져 와서(서버 state) 판보다 낮게 · 높게 앉음 → 그 자리 판 높이로 주인 화면과 같은 계산 (engine 벤치 앉기)
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
         if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
@@ -222,7 +223,7 @@ export class Others {
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
-      const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
+      const title = developmentTitleOf(r.member) || racingTitleOf(r.member); // 개발 성장 칭호 우선, 없으면 레이싱 리그 칭호
       const label = (r.away ? '💤 ' : '') + (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)

@@ -12,7 +12,7 @@ import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { RULES, L, HW, SPEED, MAX_V } from './duckboatPedal.js';
 import { createRace, advance, tap, steer, liveRanks } from './duckboatRace.js';
-import { laneBuoys, treeRows, cullChunks, skyline, placeSkyline, sparkleLayer, makeItem, bridge, balloonArch, finishBanner, checkerStrip, bunting, crowd, animateCrowd, makeWake } from './duckboatScenery.js';
+import { laneBuoys, riverBank, bankTrees, cullChunks, skyline, placeSkyline, sparkleLayer, makeItem, balloonArch, finishBanner, checkerStrip, bunting, crowd, animateCrowd, makeWake } from './duckboatScenery.js';
 
 const $ = (id) => document.getElementById(id);
 const BOATS = [
@@ -21,6 +21,8 @@ const BOATS = [
   { name: '연두', body: '#a5e07f', dark: '#6fb04a' }, { name: '보라', body: '#c39bf0', dark: '#9367c8' },
 ];
 export const RIVALS = ['뚝섬오리', '성수번개', '응봉페달', '왕십리킥', '한강꽥꽥'];
+// 둔치 물가 z: 출발선 바로 뒤 · 결승선 너머 (골인한 배가 미끄러져도 닿지 않을 만큼 — 최고 속도 / 결승 뒤 저항 ≈ 10m)
+const START_BANK = 5, FAR_BANK = -L - 12;
 
 // 오리배: 둥근 배 + S자 목 + 동글 머리 (animalModels.js). 머리가 -z, 가운데 좌석에 사람이 앉음
 function makeDuckBoat(c) {
@@ -28,6 +30,17 @@ function makeDuckBoat(c) {
   const m = new THREE.Mesh(duckBoatGeometry(c.body, c.dark), vcMat()); m.castShadow = true; g.add(m);
   g.userData.wake = makeWake(); g.add(g.userData.wake); // 배 뒤 V 자 물결 자국
   return g;
+}
+
+// 나무 좌석에 앉힘 (animalModels duckBoatGeometry: 좌석 윗면 y 0.17 · z 0.42): 엉덩이(다리 관절)를 좌석 위에, 배 머리(-z)를 봄
+//  다리는 매 프레임 seatPose 로 앞으로 접음 — 페달은 배만 움직이고 몸은 가만히 앉아 있음
+const SEAT = { y: 0.17, z: 0.42 };
+export function seatRider(boat, av) {
+  av.root.position.set(0, 0, SEAT.z); av.root.rotation.y = Math.PI;
+  const leg = av.joints?.legL;
+  if (!leg) { av.root.position.y = -0.15; return; }
+  boat.updateMatrixWorld(true);
+  av.root.position.y = SEAT.y - boat.worldToLocal(leg.getWorldPosition(new THREE.Vector3())).y;
 }
 
 // 오리배 레이스: Space/W 연타로 페달, A/D로 방향 — 최대 6척
@@ -47,22 +60,17 @@ export class DuckBoatGame extends MiniGame {
     s.fog = new THREE.Fog('#9fd8f5', 40, 95); this.fog0 = s.fog.color.clone();
     this.lights({ pos: [-8, 20, 6], size: 20 });
     this.sunTarget = new THREE.Object3D(); s.add(this.sunTarget); this.sun.target = this.sunTarget;
-    // 한강: 왼쪽은 넓은 강물(하늘의 서울 실루엣까지), 오른쪽은 강변 공원
-    const wt = waterTexture(); wt.repeat.set(55, 120); this.waterTex = wt;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(110, L + 80), toonMat({ map: wt }));
-    water.rotation.x = -Math.PI / 2; water.position.set(-30, -0.15, -L / 2); water.receiveShadow = true; s.add(water);
-    this.sparkle = sparkleLayer(110, L + 80); this.sparkle.t.repeat.set(28, 60);
-    this.sparkle.m.position.set(-30, -0.12, -L / 2); s.add(this.sparkle.m);
-    this.sky = skyline(s);
-    // 오른쪽 둔치 (잔디 + 모래 + 산책로) · 왼쪽은 레인 부표 줄만
-    box(14, 0.6, L + 80, '#6cbb48', HW + 9, 0.0, -L / 2, s).castShadow = false;
-    box(2, 0.4, L + 80, '#ecd89c', HW + 1.2, -0.05, -L / 2, s).castShadow = false;
-    box(1.6, 0.62, L + 80, '#c9a26b', HW + 4.5, 0.01, -L / 2, s).castShadow = false;
-    this.trees = treeRows(s, rng(33), { z0: 20, z1: -L - 40, x0: HW + 7, x1: HW + 13 });
+    // 한강을 가로질러 건넘: 이쪽 둔치에서 출발 → 강 한가운데 → 결승 너머 건너편 둔치 (강물은 옆으로 흐름 · scenery)
+    const wt = waterTexture(); wt.repeat.set(200, 128); this.waterTex = wt;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(400, L + 100), toonMat({ map: wt }));
+    water.rotation.x = -Math.PI / 2; water.position.set(0, -0.15, -L / 2); water.receiveShadow = true; s.add(water);
+    this.sparkle = sparkleLayer(400, L + 100); this.sparkle.t.repeat.set(100, 64);
+    this.sparkle.m.position.set(0, -0.12, -L / 2); s.add(this.sparkle.m);
+    this.sky = skyline(s); // 건너편 서울 실루엣
+    riverBank(s, { z: START_BANK, dir: 1 });
+    riverBank(s, { z: FAR_BANK, dir: -1 });
+    this.trees = bankTrees(s, rng(33), { z0: FAR_BANK - 8, z1: FAR_BANK - 26, x0: -70, x1: 70 });
     laneBuoys(s, L, HW);
-    // 다리: 경간마다 하늘색 아치가 상판을 매다는 아치교 (레인 위 가운데 경간이 가장 큼)
-    const bz = -L * 0.55, br = bridge([-70, -50, -30, -10, 10], HW + 18);
-    br.position.z = bz; s.add(br);
     // 출발선 / 결승선: 풍선 아치 + 체크무늬 띠 (출발 아치엔 현수막 없음 — 화면을 가려서)
     const gate = (z, colors, banner) => {
       const g = balloonArch(HW, colors, { banner, size: banner ? 0.42 : 0.18 }); g.position.z = z;
@@ -71,13 +79,13 @@ export class DuckBoatGame extends MiniGame {
     };
     gate(0.5, ['#ffd23f', '#ffffff', '#ff9ec4']);
     gate(-L, ['#7fd14f', '#ffffff', '#ffd23f'], finishBanner());
-    // 결승 앞 강변: 깃발 줄 + 손 흔드는 관중, 출발선 옆에도 조금
+    // 건너편 둔치 산책로: 깃발 줄 + 강 쪽(+z)을 보고 손 흔드는 관중, 출발 둔치에도 조금
     const poles = [];
-    for (let z = -L + 42; z >= -L - 6; z -= 8) poles.push(new THREE.Vector3(HW + 2.6, 2.6, z));
+    for (let x = -24; x <= 24; x += 8) poles.push(new THREE.Vector3(x, 2.6, FAR_BANK - 3.6));
     for (const p of poles) box(0.12, 2.6, 0.12, '#f4ead8', p.x, 1.3, p.z, s).castShadow = false;
     s.add(bunting(poles, ['#ff6b6b', '#ffd23f', '#7fd14f', '#7fc8f0', '#c39bf0']));
-    const yaw = -Math.PI / 2 + 0.6;
-    this.crowd = crowd(s, [[HW + 5.5, -L + 34, yaw], [HW + 5.5, -L + 24, yaw], [HW + 5.5, -L + 14, yaw], [HW + 5.5, -L + 4, yaw], [HW + 6.5, -L - 6, yaw], [HW + 5.5, -6, yaw], [HW + 5.5, 4, yaw]]);
+    const fz = FAR_BANK - 4.8, sz = START_BANK + 4.5;
+    this.crowd = crowd(s, [[-15, fz, 0], [-7.5, fz, 0], [0, fz, 0], [7.5, fz, 0], [15, fz, 0], [-HW - 5, sz, Math.PI], [HW + 5, sz, Math.PI]]);
     this.items = [];
     this.boats = [];
     this.makeBoats(6);
@@ -156,7 +164,7 @@ export class DuckBoatGame extends MiniGame {
       const b = { g, i, color: BOATS[i], x: 0, z: 0, v: 0, steer: 0, done: false, rank: 0, finishT: 0, bump: 0, boost: 0, pedal: 0, user: i === 0 };
       if (!b.user) {
         const av = new Avatar(npcSkin({ shirt: ['#3f7fe0', '#e04a3a', '#3fbf6a', '#f28c28', '#9b5de5'][i - 1], pants: '#3a3f4a', hair: HAIRS[i % HAIRS.length], skin: TONES[i % TONES.length] }), { height: 1.4 });
-        av.root.position.set(0, -0.15, 0.3); av.root.rotation.y = Math.PI; g.add(av.root);
+        g.add(av.root); seatRider(g, av);
         b.av = av; b.name = RIVALS[i - 1];
       }
       this.boats.push(b);
@@ -167,10 +175,9 @@ export class DuckBoatGame extends MiniGame {
     // 이전 판의 내 아바타는 배에 붙어 있으므로 직접 떼어냄
     for (const c of [...this.me.g.children]) if (c.userData.rider) this.me.g.remove(c);
     this.player.userData.rider = true;
-    this.player.position.set(0, -0.15, 0.3);
-    this.player.rotation.y = Math.PI;
     this.player.scale.setScalar(1.4 / 1.6);
     this.me.g.add(this.player);
+    seatRider(this.me.g, this.avatar);
     this.me.av = this.avatar;
   }
   // 배 n척을 출발선에 (계산은 duckboatRace — 0번 배가 나, 가운데 레인)
@@ -215,8 +222,8 @@ export class DuckBoatGame extends MiniGame {
   }
   // 물·아이템·관중 움직임 (idle·step 공통)
   scenery(t) {
-    this.waterTex.offset.y = (t * 0.05) % 1;
-    this.sparkle.t.offset.set((t * 0.013) % 1, (t * 0.032) % 1);
+    this.waterTex.offset.x = (t * 0.03) % 1; // 강물은 레인을 가로질러 옆으로 흐름
+    this.sparkle.t.offset.set((t * 0.02) % 1, (t * 0.008) % 1);
     for (const it of this.items) {
       it.m.position.y = Math.sin(t * 2 + it.z) * 0.06;
       if (it.kind === 'boost') it.m.scale.setScalar(1 + Math.sin(t * 6 + it.z) * 0.08);
@@ -231,6 +238,7 @@ export class DuckBoatGame extends MiniGame {
       b.g.position.y = Math.sin(t * 2.4 + b.i) * 0.05;
       b.g.rotation.z = Math.sin(t * 1.7 + b.i) * 0.03;
       b.av?.animate(dt, t, { wave: this.state === 'done' && b.done && b.rank === 1 });
+      b.av?.seatPose(dt, true);
     }
     if (this.me) this.cam();
   }
@@ -267,7 +275,8 @@ export class DuckBoatGame extends MiniGame {
       b.g.rotation.z = Math.sin(t * 1.7 + b.i) * 0.03 + b.steer * 0.05;
       b.g.rotation.x = Math.min(0.08, b.v * 0.008);
       const wake = b.g.userData.wake; wake.material.opacity = Math.min(0.85, b.v / (7 * SPEED)); wake.scale.set(1, 1, 0.5 + b.v / MAX_V);
-      b.av?.animate(dt, t, { moving: b.v > 1 && !b.done, run: b.v > 6, armsUp: b.done && b.rank <= 3 });
+      b.av?.animate(dt, t, { armsUp: b.done && b.rank <= 3 }); // 걷기·뛰기 없이 앉은 채 (배가 움직임)
+      b.av?.seatPose(dt, true);
       // 손으로 할 때 내 캐릭터도 두 팔을 내밀고 첨벙첨벙 (뒤에서 보므로 화면 왼쪽 팔 = armR)
       if (b.user && b.av && this.camCtl.on && !b.done) {
         const J = b.av.joints, s = b.slap; if (s) { s.t -= dt; if (s.t <= 0) b.slap = null; }

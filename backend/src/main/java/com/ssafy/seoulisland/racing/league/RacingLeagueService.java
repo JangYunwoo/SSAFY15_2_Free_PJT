@@ -31,6 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.onboarding.OnboardingService;
+import com.ssafy.seoulisland.story.StoryProgressionService;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.TierRule;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.CarBuild;
@@ -88,6 +89,7 @@ public class RacingLeagueService {
     /** 레이싱 경험치 (결과와 같은 트랜잭션). 없으면(단위 테스트) 주지 않음. */
     private RacingXpService xp;
     private OnboardingService onboarding;
+    private StoryProgressionService storyProgression;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void xpService(RacingXpService xp) {
@@ -97,6 +99,11 @@ public class RacingLeagueService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void onboardingService(OnboardingService onboarding) {
         this.onboarding = onboarding;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void storyProgressionService(StoryProgressionService storyProgression) {
+        this.storyProgression = storyProgression;
     }
 
     public RacingLeagueService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, RacingRankService rank) {
@@ -387,6 +394,10 @@ public class RacingLeagueService {
                 json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), t.ranked() ? "ranked" : "record",
                 ranked == null ? null : json.writeValueAsString(ranked.change()), gained == null ? null : gained.points()).update();
         if (onboarding != null && !dnf) onboarding.completeAfterValidatedRace(playerId, req.raceId(), now);
+        if (storyProgression != null) {
+            if (dnf) storyProgression.recordFailureIfActive(playerId);
+            else storyProgression.completedValidatedRace(playerId, req.raceId());
+        }
         return response;
     }
 

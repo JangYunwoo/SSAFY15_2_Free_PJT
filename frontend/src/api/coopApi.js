@@ -1,6 +1,6 @@
 // ============================================================
 //  협동 건설 퀘스트 API — backend coop/CoopController
-//  판 안의 행동(줍기 · 납품 · 조립)은 섬 WebSocket 의 coop.* 메시지로 보낸다 (net.js)
+//  판 안의 행동(이동 · 줍기 · 작업 지점 납품 · 조립)은 섬 WebSocket 의 coop.* 메시지로 보낸다 (net.js)
 //  시작 · 끝 · 보상 금액은 서버가 정한다. 여기서는 참가 · 준비 · 나가기만
 // ============================================================
 import { call } from './v1.js';
@@ -14,4 +14,5 @@ export const coopApi = {
   join: (siteId) => call('POST', `/coop/sites/${encodeURIComponent(siteId)}/join`),
   leave: () => call('POST', '/coop/leave'),
   ready: (ready) => call('POST', '/coop/ready', { ready }),
+  shift: (minutes) => call('POST','/coop/shift',{minutes}),
 };

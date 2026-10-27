@@ -1,0 +1,42 @@
+package com.ssafy.seoulisland.learning;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.QuestService;
+
+final class LearningRules {
+    static final int DAILY_CAP = 200;
+    static final Map<Integer, Integer> REWARDS = Map.of(30, 20, 120, 60, 240, 100, 480, 160);
+
+    private LearningRules() {}
+
+    static int reward(int minutes) {
+        Integer reward = REWARDS.get(minutes);
+        if (reward == null) throw new ApiProblem(400, "INVALID_STUDY_DURATION", "학습 시간은 30분, 2시간, 4시간, 8시간 중에서 골라 주세요.");
+        return reward;
+    }
+
+    static Instant periodStart(Instant at) { return QuestService.periodStart(at); }
+
+    static String title(int xp) {
+        if (xp >= 2000) return "서울섬 테크 리더";
+        if (xp >= 1000) return "시니어 개발자";
+        if (xp >= 500) return "주니어 개발자";
+        if (xp >= 200) return "프로젝트 입문자";
+        return "교육생";
+    }
+
+    static Map<String, Object> nextTitle(int xp) {
+        var out = new LinkedHashMap<String, Object>();
+        if (xp < 200) { out.put("title", "프로젝트 입문자"); out.put("requiredXp", 200); }
+        else if (xp < 500) { out.put("title", "주니어 개발자"); out.put("requiredXp", 500); }
+        else if (xp < 1000) { out.put("title", "시니어 개발자"); out.put("requiredXp", 1000); }
+        else if (xp < 2000) { out.put("title", "서울섬 테크 리더"); out.put("requiredXp", 2000); }
+        else return Map.of();
+        out.put("remainingXp", ((Integer) out.get("requiredXp")) - xp);
+        return out;
+    }
+}

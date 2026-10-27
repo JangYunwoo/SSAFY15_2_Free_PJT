@@ -34,6 +34,84 @@ class CoopSessionTest {
     final UUID b = UUID.randomUUID();
     final UUID c = UUID.randomUUID();
 
+    @Test
+    void 연속_시공은_조립을_빠르게_하고_시간이_끝나도_진행중_조립_시간은_고정된다() {
+        CoopSession s=playing(10_000,a,b);
+        fetchOne(s,a,13_000);fetchOne(s,a,13_000);assemble(s,a,0,13_001);
+        assertThat(s.view(17_001).get("combo")).isEqualTo(1);
+        s.tick(18_001);fetchOne(s,a,18_001);fetchOne(s,a,18_001);
+        s.move(a,-2,0);s.assembleStart(a,0,18_002);
+        assertThat(slots(s,18_002).get(0).get("holdMs")).isEqualTo(3600L);
+        s.tick(21_601);assertThat(s.delta()).isEqualTo(1);
+        s.tick(21_602);assertThat(s.delta()).isEqualTo(2);
+        s.tick(23_000);fetchOne(s,a,23_000);fetchOne(s,a,23_000);
+        // 콤보 만료 직전에 시작한 조립은 20% 단축을 끝까지 유지한다.
+        s.move(a,-2,0);s.assembleStart(a,0,46_000);
+        assertThat(slots(s,46_000).get(0).get("holdMs")).isEqualTo(3200L);
+        s.tick(46_602);assertThat(s.view(46_602).get("combo")).isEqualTo(0);
+        s.tick(49_199);assertThat(s.delta()).isEqualTo(2);
+        s.tick(49_200);assertThat(s.delta()).isEqualTo(3);
+        assertThat(s.view(49_200).get("combo")).isEqualTo(1);
+    }
+
+    @Test
+    void 조립_뒤_새_위치로_이동해야_하고_이전_작업_요청은_재사용할_수_없다() {
+        Site moving = new Site("moving", "이동 공사", 0, 0, 6, SITE.bin(),
+                List.of(new Point(-2,2.25),new Point(-3.6,1.2),new Point(-3.6,-.6),new Point(-3.6,-2.3),
+                        new Point(2,2.25),new Point(3.6,1.2),new Point(3.6,-.6),new Point(3.6,-2.3)), SITE.spawns());
+        CoopSettings config = new CoopSettings(1,4,3000,300000,60000,600000,120000,
+                2,3,5000,2,4000,1.2,.5,30,60,30,180000,List.of(moving));
+        CoopSession s = new CoopSession(moving,config,10000);
+        s.join(a,"혼자",true,0,0,10000);s.setReady(a,true,10000);s.tick(13000);
+        fetchOne(s,a,13000);fetchOne(s,a,13000);
+        s.move(a,-2,2.25);s.assembleStart(a,0,0,13001);s.tick(17001);
+        assertThat(s.delta()).isEqualTo(1);
+        s.tick(18001);fetchOne(s,a,18001);fetchOne(s,a,18001);
+        s.move(a,-2,2.25);s.assembleStart(a,0,1,18002);s.tick(22002);
+        assertThat(s.delta()).isEqualTo(1); // 새 토큰도 예전 위치에서는 조립할 수 없다.
+        s.move(a,-3.6,-2.3);s.assembleStart(a,0,0,22003);s.tick(26003);
+        assertThat(s.delta()).isEqualTo(1); // 예전 작업 토큰 거부.
+        s.assembleStart(a,0,1,26004);s.tick(30004);
+        assertThat(s.status()).isEqualTo(Status.FINISHED);
+    }
+
+    @Test
+    void 혼자_완공하고_6초_후_초기화하며_재시작은_빈_터에서_시작한다() {
+        CoopSettings solo = new CoopSettings(1, 4, 3_000, 300_000, 60_000, 600_000, 120_000,
+                2, 3, 5_000, 2, 4_000, 1.2, .5, 30, 60, 30, 180_000, List.of(SITE));
+        CoopSession s = new CoopSession(SITE, solo, 10_000);
+        s.join(a, "혼자", true, 0, 0, 10_000);
+        s.setReady(a, true, 10_000);
+        s.tick(13_000);
+        assertThat(s.status()).isEqualTo(Status.PLAYING);
+        assertThat(s.view(13_000).get("goal")).isEqualTo(2);
+        fetchOne(s, a, 13_000); fetchOne(s, a, 13_000);
+        assemble(s, a, 0, 13_001);
+        assertThat(s.construction(17_001).get("assembled")).isEqualTo(1);
+        s.tick(18_001);
+        fetchOne(s, a, 18_001); fetchOne(s, a, 18_001);
+        assemble(s, a, 0, 18_002);
+        assertThat(s.status()).isEqualTo(Status.FINISHED);
+        assertThat(s.construction(22_002).get("assembled")).isEqualTo(2);
+        assertThat(s.construction(28_002).get("assembled")).isEqualTo(0);
+        assertThat(s.construction(28_002).get("status")).isEqualTo("IDLE");
+        CoopSession next = new CoopSession(SITE, solo, 29_000);
+        assertThat(next.construction(29_000).get("assembled")).isEqualTo(0);
+        assertThat(s.unpaid()).hasSize(1);
+    }
+
+    @Test
+    void 중도_이탈과_시간초과는_미완성_건물을_즉시_비운다() {
+        CoopSession s = playing(10_000, a, b);
+        fetchOne(s, a, 13_000); fetchOne(s, a, 13_000); assemble(s, a, 0, 13_001);
+        assertThat(s.construction(17_001).get("assembled")).isEqualTo(1);
+        s.tick(400_000);
+        assertThat(s.construction(400_000).get("assembled")).isEqualTo(0);
+        CoopSession left = playing(10_000, a, b);
+        left.leave(a, Left.VOLUNTARY, 14_000); left.leave(b, Left.VOLUNTARY, 14_001);
+        assertThat(left.construction(14_001).get("status")).isEqualTo("IDLE");
+    }
+
     /** a · b 가 들어와 준비 → 카운트다운 → 시작 */
     CoopSession playing(long t0, UUID... who) {
         CoopSession s = new CoopSession(SITE, settings(), t0);
@@ -54,13 +132,20 @@ class CoopSessionTest {
         return (List<Map<String, Object>>) s.view(now).get("materials");
     }
 
-    /** 자재 하나를 주워서 납품함에 넣는다 */
+    /** 자재 하나를 주워서 자재가 부족한 작업 지점으로 직접 운반한다 */
     static void fetchOne(CoopSession s, UUID who, long now) {
         Map<String, Object> m = materials(s, now).get(0);
         s.move(who, ((Number) m.get("x")).doubleValue(), ((Number) m.get("z")).doubleValue());
         s.pick(who, (Integer) m.get("id"), now);
-        s.move(who, 0, 1);
-        s.deliver(who);
+        var slot=slots(s,now).stream().filter(p->(Integer)p.get("stock")<(Integer)p.get("required")).findFirst().orElseThrow();
+        deliverAt(s,who,(Integer)slot.get("slot"),now);
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<Map<String,Object>> slots(CoopSession s,long now){return (List<Map<String,Object>>)s.view(now).get("slots");}
+    static void deliverAt(CoopSession s,UUID who,int slot,long now){
+        var p=slots(s,now).get(slot);s.move(who,((Number)p.get("x")).doubleValue(),((Number)p.get("z")).doubleValue());
+        s.deliver(who,slot,(Integer)p.get("task"));
     }
 
     static void assemble(CoopSession s, UUID who, int slot, long now) {
@@ -70,6 +155,40 @@ class CoopSessionTest {
     }
 
     // ---------- 참가 · 시작 ----------
+
+    @Test
+    void 자재는_운반한_작업_지점에서만_사용하고_초과_자재는_손에_남는다() {
+        CoopSession s=playing(10_000,a,b);
+        for(int i=0;i<3;i++){
+            var m=materials(s,13_000).get(0);s.move(a,((Number)m.get("x")).doubleValue(),((Number)m.get("z")).doubleValue());
+            s.pick(a,(Integer)m.get("id"),13_000);
+        }
+        s.move(a,100,100);s.deliver(a,0,0);
+        assertThat(player(s,a).get("carry")).isEqualTo(3);
+        deliverAt(s,a,0,13_000);
+        assertThat(player(s,a).get("carry")).isEqualTo(1);
+        assertThat(slots(s,13_000).get(0).get("stock")).isEqualTo(2);
+        assertThat(slots(s,13_000).get(1).get("stock")).isEqualTo(0);
+        s.move(b,2,0);s.assembleStart(b,1,13_000);
+        assertThat(s.drain(13_000)).anyMatch(o->"NO_STOCK".equals(o.msg().get("code")));
+        s.move(b,-2,0);s.assembleStart(b,0,13_000);s.assembleCancel(b);
+        assertThat(slots(s,13_000).get(0).get("stock")).isEqualTo(2);
+        s.deliver(b,0,0); // 손에 없는 자재로 중복 납품할 수 없다.
+        assertThat(player(s,b).get("score")).isEqualTo(0);
+    }
+
+    @Test
+    void 작업장_이동은_유한한_좌표와_범위와_속도를_검사하고_끊긴_사람은_못_움직인다() {
+        CoopSession s=playing(10_000,a,b);
+        assertThat(s.workshopMove(a,0,3,0,13_000)).isNotNull();
+        assertThat(s.workshopMove(a,Double.NaN,0,0,13_100)).isNull();
+        assertThat(s.workshopMove(a,6,3,0,13_100)).isNull();
+        assertThat(s.workshopMove(a,-5,-4,0,13_100)).isNull();
+        s.online(a,false,13_100);
+        assertThat(s.workshopMove(a,0,3,0,13_200)).isNull();
+        s.online(a,true,13_300);
+        assertThat(s.workshopMove(a,0,3.2,1,13_400)).containsEntry("playerId",a);
+    }
 
     @Test
     void 두_명이_준비하면_3초_뒤_시작하고_목표는_시작_인원에_비례한다() {
@@ -276,7 +395,7 @@ class CoopSessionTest {
         s.online(a, false, 70_000);
         s.sweep(130_001);
         assertThat(player(s, a).get("left")).isEqualTo("GRACE");
-        assertThat(s.view(130_001).get("stock")).isEqualTo(1);
+        assertThat(s.view(130_001).get("stock")).isEqualTo(0); // 이탈한 자재는 원격 납품하지 않는다.
         assertThat(s.status()).isEqualTo(Status.PLAYING); // b 는 계속
     }
 
