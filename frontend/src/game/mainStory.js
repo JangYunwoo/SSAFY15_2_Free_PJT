@@ -11,7 +11,13 @@ const COPY = {
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
   DISCOVER_FIRST_PLACE: '광화문 밖을 직접 걸어 첫 장소를 찾아 봐. 목적지는 넓은 범위로만 알려 줄게.',
   RETURN_WITH_DISCOVERY: '새 장소를 발견했어! 김싸피에게 돌아가 첫 번째 보물을 받아 보자.',
-  EARN_FIRST_BELL: '낚시·농사·배달·미니게임 중 하나를 직접 해 보고 첫 벨을 벌자.',
+  EARN_FIRST_BELL: '배달·미니게임·낚시·농사를 하나씩 직접 해 보고, 각 일거리로 벨을 버는 법을 익히자.',
+  TRY_DELIVERY: '1/4 배달 · 경동시장 청과상 보리에게 과일 심부름을 받고, 과일 10개를 전달해 보상 벨을 받아 보자.',
+  TRY_MINIGAME: '2/4 미니게임 · 노란 별 옆 주민에게 말을 걸어 게임을 한 판 끝내고 보상 벨을 받아 보자.',
+  TRY_FISHING: '3/4 낚시 · 물가에서 물고기를 한 마리 잡은 뒤 노량진 수산시장 매입상에게 팔아 벨을 벌어 보자.',
+  TRY_FARMING: '4/4 농사 · 생활 정착 지원금 520벨로 농장섬 텃밭과 상추 씨앗을 마련해 심고, 키운 작물을 농장 상점에 팔아 보자.',
+  CREATE_FIRST_VEHICLE: '생활 체험을 모두 마쳤어! 이제 자동차 매장에서 직접 그린 그림으로 첫 AI 자동차를 만들어 저장해 보자.',
+  EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 서울섬에서 탈 차로 장착해 보자.',
   GET_DRIVING_LICENSE: '운전면허시험장을 찾아가 면허를 발급받자.',
   COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
   RECEIVE_FIRST_VEHICLE: '첫 레이스 보상인 거래 불가 중고차를 확인해 보자.',
@@ -55,9 +61,13 @@ export class MainStory {
     const s = this.snapshot;
     if (!s?.enabled || !s.enrolled || !s.kimssafyTutorialEnabled) return null;
     const buttons = [];
-    if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL'].includes(s.currentStep)) {
-      buttons.push({ action: 'main_story_accept', label: s.currentStep === 'EARN_FIRST_BELL' ? '좋아, 돈을 벌어 볼게' : '알겠어, 다녀올게' });
+    if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
+      buttons.push({ action: 'main_story_accept', label: '알겠어, 다녀올게' });
     }
+    const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'], TRY_FISHING: ['fishing', '노량진으로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'] };
+    if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
+    if (s.currentStep === 'CREATE_FIRST_VEHICLE') buttons.push({ action: 'main_story_create_vehicle', label: '자동차 그리기 시작' });
+    if (s.currentStep === 'EQUIP_FIRST_VEHICLE') buttons.push({ action: 'main_story_equip_vehicle', label: '완성한 자동차 장착' });
     if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 발급받기' });
     if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'

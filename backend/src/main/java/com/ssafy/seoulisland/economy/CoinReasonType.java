@@ -48,5 +48,7 @@ public enum CoinReasonType {
     /** 바다낚시로 잡은 생선을 노량진 수산시장 매입상에게 판매. */
     FISH_SALE,
     /** 그린 탈것 저장 비용 (지워도 환불 없음). */
-    DRAWN_VEHICLE_SAVE
+    DRAWN_VEHICLE_SAVE,
+    /** 메인 스토리의 일회성 생활 정착 지원금. */
+    MAIN_STORY_REWARD
 }

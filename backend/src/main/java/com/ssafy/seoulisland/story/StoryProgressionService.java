@@ -17,6 +17,7 @@ import com.ssafy.seoulisland.customization.CustomizationStore;
 @Service
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
+    private static final long FARM_STARTER_FUND = 520;
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -45,7 +46,7 @@ public class StoryProgressionService {
                 completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
                 rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
                 db.sql("""
-                        UPDATE main_story_progress SET current_chapter=2,current_step='EARN_FIRST_BELL',
+                        UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY',
                           consecutive_failures=0,assist_level=0,updated_at=now()
                          WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
                         """).param(playerId).update();
@@ -99,7 +100,8 @@ public class StoryProgressionService {
         requireActive(playerId);
         reconcile(playerId);
         int chapter = chapter(playerId);
-        if (chapter != 3) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "운전면허 단계가 아닙니다.");
+        if (chapter != 3 || !"GET_DRIVING_LICENSE".equals(step(playerId)))
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "자동차를 만들고 장착한 뒤 면허를 발급받아 주세요.");
         requireNear(playerId, 54, -120, 12, "운전면허시험장을 방문해야 합니다.");
         db.sql("INSERT INTO player_driving_licenses(player_id) VALUES (?) ON CONFLICT(player_id) DO NOTHING")
                 .param(playerId).update();
@@ -150,7 +152,8 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Boolean eligible = db.sql("""
                 SELECT EXISTS(SELECT 1 FROM main_story_progress p JOIN player_driving_licenses l USING(player_id)
-                  WHERE p.player_id=? AND p.status='ACTIVE' AND p.current_chapter=3)
+                  WHERE p.player_id=? AND p.status='ACTIVE' AND p.current_chapter=3
+                    AND p.current_step='COMPLETE_FIRST_RACE')
                 """).param(playerId).query(Boolean.class).single();
         if (!eligible) return;
         completeStep(playerId, 3, "COMPLETE_FIRST_RACE", Map.of("raceId", raceId.toString()));
@@ -180,12 +183,51 @@ public class StoryProgressionService {
             setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
         }
-        if (p != null && p.chapter() == 2 && earnedBell(playerId, p.startedAt()) && discoveryCount(playerId) >= 3) {
-            completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "coin_transactions"));
-            rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-            db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='GET_DRIVING_LICENSE',updated_at=now() WHERE player_id=? AND current_chapter=2")
-                    .param(playerId).update();
-            p = progress(playerId);
+        if (p != null && p.chapter() == 2) {
+            // 배포 중 EARN_FIRST_BELL에 머문 계정도 새 순차 체험의 첫 단계부터 이어 간다.
+            if ("EARN_FIRST_BELL".equals(p.step())) {
+                setStepIf(playerId, 2, "EARN_FIRST_BELL", "TRY_DELIVERY");
+                p = progress(playerId);
+            }
+            Instant since = phaseStartedAt(playerId, 1, p.startedAt());
+            if ("TRY_DELIVERY".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
+                completeStep(playerId, 2, "TRY_DELIVERY", Map.of("verifiedBy", "fruit_delivery_reward"));
+                setStepIf(playerId, 2, "TRY_DELIVERY", "TRY_MINIGAME");
+                p = progress(playerId);
+            }
+            if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
+                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "game_reward"));
+                setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
+                p = progress(playerId);
+            }
+            if ("TRY_FISHING".equals(p.step()) && earnedReason(playerId, "FISH_SALE", stepCompletedAt(playerId, "TRY_MINIGAME", since))) {
+                completeStep(playerId, 2, "TRY_FISHING", Map.of("verifiedBy", "fish_sale"));
+                grantFarmStarterFund(playerId);
+                completeStep(playerId, 2, "FARM_STARTER_FUND", Map.of("coins", FARM_STARTER_FUND));
+                setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
+                p = progress(playerId);
+            }
+            if ("TRY_FARMING".equals(p.step()) && earnedReason(playerId, "FARM_CROP_SELL", stepCompletedAt(playerId, "TRY_FISHING", since))) {
+                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "crop_sale"));
+                completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
+                rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
+                db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='CREATE_FIRST_VEHICLE',updated_at=now() WHERE player_id=? AND current_chapter=2")
+                        .param(playerId).update();
+                p = progress(playerId);
+            }
+        }
+        if (p != null && p.chapter() == 3) {
+            Instant since = phaseStartedAt(playerId, 2, p.startedAt());
+            if ("CREATE_FIRST_VEHICLE".equals(p.step()) && hasCreatedVehicle(playerId, since)) {
+                completeStep(playerId, 3, "CREATE_FIRST_VEHICLE", Map.of("verifiedBy", "generated_vehicle"));
+                setStepIf(playerId, 3, "CREATE_FIRST_VEHICLE", "EQUIP_FIRST_VEHICLE");
+                p = progress(playerId);
+            }
+            if ("EQUIP_FIRST_VEHICLE".equals(p.step()) && hasEquippedCreatedVehicle(playerId, since)) {
+                completeStep(playerId, 3, "EQUIP_FIRST_VEHICLE", Map.of("verifiedBy", "vehicle_selection"));
+                setStepIf(playerId, 3, "EQUIP_FIRST_VEHICLE", "GET_DRIVING_LICENSE");
+                p = progress(playerId);
+            }
         }
         if (p != null && p.chapter() == 4) {
             Instant since = phaseStartedAt(playerId, 3, p.startedAt());
@@ -264,6 +306,24 @@ public class StoryProgressionService {
         return asset;
     }
 
+    /** 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸과 가장 싼 씨앗을 바로 마련할 수 있는 일회성 지원금. */
+    private void grantFarmStarterFund(UUID playerId) {
+        if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND')")
+                .param(playerId).query(Boolean.class).single()) return;
+        UUID operation = operation(playerId, "FARM_STARTER_FUND");
+        long balance = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                .params(FARM_STARTER_FUND, playerId).query(Long.class).single();
+        db.sql("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
+                VALUES (?,?,?,?,'MAIN_STORY_REWARD',?,?)
+                """).params(UUID.randomUUID(), playerId, FARM_STARTER_FUND, balance, operation, operation).update();
+        db.sql("""
+                INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id)
+                VALUES (?,'FARM_STARTER_FUND','COIN',?)
+                """).params(playerId, operation).update();
+        commit(operation, Map.of("coins", FARM_STARTER_FUND, "coinBalance", balance));
+    }
+
     private void rewardTreasure(UUID playerId, int chapter, String code) {
         if (!features.treasureCollection()) return;
         if (db.sql("SELECT EXISTS(SELECT 1 FROM player_treasures WHERE player_id=? AND treasure_code=?)")
@@ -310,6 +370,10 @@ public class StoryProgressionService {
         db.sql("UPDATE main_story_progress SET current_step=?,consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=1 AND current_step=?")
                 .params(next, playerId, expected).update();
     }
+    private void setStepIf(UUID playerId, int chapter, String expected, String next) {
+        db.sql("UPDATE main_story_progress SET current_step=?,consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=? AND current_step=?")
+                .params(next, playerId, chapter, expected).update();
+    }
     private String step(UUID id) { return db.sql("SELECT current_step FROM main_story_progress WHERE player_id=?").param(id).query(String.class).single(); }
     private void requireKimssafyTutorial() {
         if (!features.kimssafyTutorial()) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "김싸피 튜토리얼이 비활성화되어 있습니다.");
@@ -323,14 +387,25 @@ public class StoryProgressionService {
     }
     private boolean hasStep(UUID id, String step) { return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code=?)").params(id, step).query(Boolean.class).single(); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
-    private long discoveryCount(UUID id) { return db.sql("SELECT count(*) FROM player_place_discoveries WHERE player_id=?").param(id).query(Long.class).single(); }
-    private boolean earnedBell(UUID id, Instant since) { return db.sql("""
+    private boolean earnedDeliveryBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
-              LEFT JOIN business_operations bo ON bo.id=ct.business_operation_id
-             WHERE ct.player_id=? AND ct.amount>0 AND ct.created_at>=?
-               AND (ct.reason_type IN ('QUEST_REWARD','FISH_SALE','FARM_CROP_SELL')
-                    OR (ct.reason_type='GAME_REWARD' AND bo.operation_type IN ('MINIGAME_RUN','KART_RACE','DUCKBOAT_ROOM'))))
+              JOIN quest_runs qr ON qr.id=ct.reason_id
+              JOIN quest_definitions q ON q.id=qr.quest_definition_id
+             WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='QUEST_REWARD'
+               AND q.code='FRUIT_DELIVERY_001' AND ct.created_at>=?)
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean earnedMinigameBell(UUID id, Instant since) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM coin_transactions ct
+              JOIN business_operations bo ON bo.id=ct.business_operation_id
+             WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
+               AND bo.operation_type IN ('MINIGAME_RUN','KART_RACE','KART_ROOM','ROAD_RACE','DUCKBOAT_ROOM','COOP_ROOM'))
+            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM coin_transactions
+             WHERE player_id=? AND amount>0 AND reason_type=? AND created_at>=?)
+            """).params(id, reason, Timestamp.from(since)).query(Boolean.class).single(); }
+    private Instant stepCompletedAt(UUID id, String code, Instant fallback) { return db.sql("SELECT completed_at FROM main_story_step_completions WHERE player_id=? AND step_code=?")
+            .params(id, code).query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().orElse(fallback); }
     private Instant phaseStartedAt(UUID id, int previousChapter, Instant fallback) {
         return db.sql("SELECT max(completed_at) FROM main_story_step_completions WHERE player_id=? AND chapter=?")
                 .params(id, previousChapter).query((rs, n) -> {
@@ -369,6 +444,20 @@ public class StoryProgressionService {
                AND j.job_type IN ('IMAGE_TO_VEHICLE','IMAGE_TO_FURNITURE')
                AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE')
             """).params(id, Timestamp.from(since), id).query(Boolean.class).single(); }
+    private boolean hasCreatedVehicle(UUID id, Instant since) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM generation_jobs j
+              JOIN generated_assets ga ON ga.generation_job_id=j.id
+              JOIN owned_assets oa ON oa.id=ga.owned_asset_id
+             WHERE j.requester_player_id=? AND j.created_at>=? AND j.status='SUCCEEDED'
+               AND j.job_type='IMAGE_TO_VEHICLE' AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE')
+            """).params(id, Timestamp.from(since), id).query(Boolean.class).single(); }
+    private boolean hasEquippedCreatedVehicle(UUID id, Instant since) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM player_vehicle_selections s
+              JOIN generated_assets ga ON ga.owned_asset_id=s.vehicle_asset_id
+              JOIN generation_jobs j ON j.id=ga.generation_job_id
+             WHERE s.player_id=? AND s.updated_at>=? AND j.requester_player_id=?
+               AND j.job_type='IMAGE_TO_VEHICLE' AND j.created_at>=?)
+            """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean hasUsedCreatedAsset(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(
               SELECT 1 FROM player_vehicle_selections s

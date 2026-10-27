@@ -78,3 +78,20 @@ test('phase one tasks close naturally and require returning to Kimssafy between 
   await story.localNpcTalked();
   assert.equal(story.get().currentStep, 'RETURN_AFTER_LOCAL');
 });
+
+test('livelihood onboarding explains and routes every job before vehicle creation', () => {
+  const expected = {
+    TRY_DELIVERY: 'main_story_job_delivery',
+    TRY_MINIGAME: 'main_story_job_minigame',
+    TRY_FISHING: 'main_story_job_fishing',
+    TRY_FARMING: 'main_story_job_farming',
+    CREATE_FIRST_VEHICLE: 'main_story_create_vehicle',
+    EQUIP_FIRST_VEHICLE: 'main_story_equip_vehicle',
+  };
+  for (const [currentStep, action] of Object.entries(expected)) {
+    mainStory.snapshot = { ...snapshot, currentChapter: currentStep.startsWith('TRY_') ? 2 : 3, currentStep };
+    const view = mainStory.presentation();
+    assert.equal(view.buttons[0].action, action);
+    assert.match(view.speech, /배달|미니게임|낚시|농사|자동차/);
+  }
+});

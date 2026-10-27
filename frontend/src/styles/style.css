@@ -545,6 +545,11 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-phases li.active { color: var(--ink); background: color-mix(in srgb, var(--accent) 24%, var(--chip)); outline: 2px solid var(--accent); }
 .main-story-phases li.completed { color: var(--greenDk); }
 .main-story-objective { border-left: 4px solid #e4964a; padding: 9px 11px; background: #fff7e8; border-radius: 8px; }
+.main-story-jobs { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.main-story-jobs li { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 4px; border-radius: 9px; background: var(--chip); color: var(--muted); font-size: 12px; }
+.main-story-jobs li span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.1); font-weight: 800; }
+.main-story-jobs li.active { color: var(--ink); outline: 2px solid #e4964a; background: #fff1d8; }
+.main-story-jobs li.done { color: var(--greenDk); }
 .main-story-unlocks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
 .main-story-unlocks span { padding: 5px 8px; border-radius: 999px; background: var(--chip); font-size: 13px; }
 .beta-feedback-button { position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
