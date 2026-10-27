@@ -152,6 +152,18 @@ function printMats(id) {
   return printCache.get(id);
 }
 
+function topSurfaceMats(source) {
+  const finish = (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sleeve = (offset) => {
+      const map = texture.clone(); map.repeat.set(0.25, 1); map.offset.set(offset, 0); map.needsUpdate = true; return map;
+    };
+    return { torso: printedMaterial(texture), armL: printedMaterial(sleeve(0)), armR: printedMaterial(sleeve(0.75)) };
+  };
+  if (source && typeof source.getContext === 'function') return Promise.resolve(finish(new THREE.CanvasTexture(source)));
+  return new Promise((resolve) => new THREE.TextureLoader().load(source, (texture) => resolve(finish(texture)), undefined, () => resolve(null)));
+}
+
 const DRAWN_HAIR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const drawnHairCache = new Map();
 const drawnHairGeo = () => (GC.drawnHair ||= (() => {
@@ -821,12 +833,15 @@ export class Avatar {
     if (look.number) add(torsoG, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
     const skirtCol = inner.style === 'dress' ? topCol : bottom?.style === 'skirt' ? bottom.colors[0] : null;
     this.buildTopHuman(body, torsoG, inner, topCol, top2, skirtCol, fitting.onepiece ? 'onepiece' : 'bottom');
+    const drawnTopSource = look.drawnTopCanvas || look.drawnTopSurfaceArt || (look.drawnTopMode === 'surface' && DRAWN_HAIR_ID.test(look.drawnTop || '')
+      ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-top/${look.drawnTop}.png` : null);
     let printSurface = null;
-    if (inner.style === 'tee' && PRINT_ID.test(look.print || '')) {
+    if (inner.style === 'tee' && (drawnTopSource || PRINT_ID.test(look.print || ''))) {
       const m = add(body, printGeoHuman(), bodyMat, 0, 0, 0, 1);
       m.visible = false; m.userData.appearanceSurface = 'torso';
-      printSurface = printMats(look.print);
-      printSurface.then((mats) => { if (mats) { m.material = mats.torso; m.visible = true; } });
+      if (drawnTopSource) { m.userData.clothingPaint = true; m.userData.paintUv = [1, 0]; }
+      printSurface = drawnTopSource ? topSurfaceMats(drawnTopSource) : printMats(look.print);
+      printSurface.then((mats) => { if (mats) { m.material = mats.torso; m.userData.clothingPaintTexture = mats.torso.map; m.visible = true; } });
     }
     this.part = 'body';
     add(body, cyl(1, 1, 16), fur, 0, P.neck, 0, 0.78, 1.8, 0.74); // 목 (어깨에 거의 묻힘)
@@ -860,7 +875,8 @@ export class Avatar {
           if (printSurface) {
             const printedSleeve = add(j, printSleeveGeoHuman(), sleeveMat, 0, 0, 0, 1);
             printedSleeve.visible = false; printedSleeve.userData.appearanceSurface = name;
-            printSurface.then((mats) => { if (mats) { printedSleeve.material = mats[name]; printedSleeve.visible = true; } });
+            if (drawnTopSource) { printedSleeve.userData.clothingPaint = true; printedSleeve.userData.paintUv = [0.25, name === 'armL' ? 0 : 0.75]; }
+            printSurface.then((mats) => { if (mats) { printedSleeve.material = mats[name]; printedSleeve.userData.clothingPaintTexture = mats[name].map; printedSleeve.visible = true; } });
           }
         }
         this.part = 'body';

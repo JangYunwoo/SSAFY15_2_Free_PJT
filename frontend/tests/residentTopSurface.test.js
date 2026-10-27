@@ -32,3 +32,16 @@ test('prints stay off non-tee tops', () => {
   const avatar = new Avatar({ ...defaultLook(), type: 'bear', fur: '#a0703f', top: 'hoodie_yellow', print: PRINT_ID });
   assert.equal(avatar.meshes.some((mesh) => mesh.userData.appearanceSurface), false);
 });
+
+test('a directly painted tee exposes raycastable torso and sleeve surfaces', async () => {
+  const originalLoad = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = (_url, loaded) => { loaded(new THREE.Texture()); return new THREE.Texture(); };
+  try {
+    const avatar = new Avatar({ ...defaultLook(), type: 'bear', fur: '#a0703f', top: 'tee', drawnTopSurfaceArt: 'data:image/png;base64,paint' });
+    await Promise.resolve();
+    const surfaces = avatar.meshes.filter((mesh) => mesh.userData.clothingPaint);
+    assert.deepEqual(surfaces.map((mesh) => mesh.userData.appearanceSurface).sort(), ['armL', 'armR', 'torso']);
+    assert.ok(surfaces.every((mesh) => mesh.geometry.attributes.uv && mesh.userData.clothingPaintTexture));
+    assert.deepEqual(surfaces.find((mesh) => mesh.userData.appearanceSurface === 'armR').userData.paintUv, [0.25, 0.75]);
+  } finally { THREE.TextureLoader.prototype.load = originalLoad; }
+});
