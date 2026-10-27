@@ -1,33 +1,56 @@
 import { storyApi } from '../api/storyApi.js';
 
 const COPY = {
-  ARRIVE_GWANGHWAMUN: '서울섬에 온 걸 환영해! 고향 친구 김싸피가 기다리고 있었어.',
+  ARRIVE_GWANGHWAMUN: '서울섬에 온 걸 환영해! 고향 친구 김싸피가 마중 나왔어.',
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
-  DISCOVER_FIRST_PLACE: '광화문 밖을 직접 걸어 새 장소를 찾아 봐. 목적지는 넓은 범위로만 알려 줄게.',
-  EARN_FIRST_BELL: '낚시·농사·배달·미니게임 중 마음에 드는 일로 첫 벨을 벌고, 다른 새 지역도 찾아보자.',
-  GET_DRIVING_LICENSE: '이제 운전면허시험장을 찾아가 면허를 발급받자.',
-  COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
-  RECEIVE_FIRST_VEHICLE: '해냈다! 거래할 수 없는 중고차와 세 번째 보물을 받았어.',
-  BUY_FIRST_HOME: '여기까지가 첫 여정이야. 다음에는 작은 집을 마련해 보자.',
+  DISCOVER_FIRST_PLACE: '광화문 밖을 직접 걸어 첫 장소를 찾아 봐. 목적지는 넓은 범위로만 알려 줄게.',
+  EARN_FIRST_BELL: '낚시·농사·배달·미니게임 중 하나를 직접 해 보고 첫 벨을 벌자.',
+  GET_DRIVING_LICENSE: '운전면허시험장을 찾아가 면허를 발급받자.',
+  COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
+  RECEIVE_FIRST_VEHICLE: '첫 레이스 보상인 거래 불가 중고차를 확인해 보자.',
+  BUY_FIRST_HOME: '이제 서울에 정착할 차례야. 작은 집을 직접 구매해 봐.',
+  PLACE_FIRST_FURNITURE: '내 집에 들어가 가구를 하나 배치해 봐.',
+  INVITE_NPC_HOME: '집에서 초대 코드를 만들어 친구를 초대할 준비를 해 봐.',
+  BUILD_NPC_AFFECTION: '주민 부탁을 하나 완료해 친밀도를 쌓아 봐.',
+  CREATE_2D_DESIGN: '자동차나 가구 그림을 올려 첫 창작을 시작해 봐.',
+  USE_CREATION: 'AI가 3D로 만든 작품을 저장한 뒤 직접 장착하거나 집에 배치해 봐.',
+  FULFILL_NPC_COMMISSION: '새 주민 부탁을 완료해 네 창작 경험을 증명해 봐.',
+  COMBINE_CLUES: '다섯 보물의 단서를 조합하면 마지막 명소가 드러나.',
+  EXPLORE_FINAL_LANDMARK: '서울 명소를 탐험하고 남산의 마지막 보물을 찾아 봐.',
+  COMPLETED: '보물 여섯 개를 모두 모았어! 비밀 창작 작업실과 데모데이가 열렸어.',
 };
 
-class MainStory {
-  constructor() { this.owner = null; this.snapshot = null; this.flight = null; }
-  setOwner(owner) { if (owner !== this.owner) { this.owner = owner; this.snapshot = null; this.flight = null; } }
-  async refresh() { if (!this.owner) return null; if (!this.flight) this.flight = storyApi.progress().then((s) => (this.snapshot = s)).finally(() => { this.flight = null; }); return this.flight; }
-  async mutate(method) { this.snapshot = await storyApi[method](); return this.snapshot; }
+export class MainStory {
+  constructor(api = storyApi) { this.api = api; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set(); }
+  subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  get = () => this.snapshot;
+  emit() { for (const fn of this.listeners) fn(this.snapshot); }
+  setOwner(owner) {
+    if (owner === this.owner) return;
+    this.owner = owner; this.snapshot = null; this.flight = null; this.emit();
+  }
+  async refresh() {
+    if (!this.owner) return null;
+    if (!this.flight) this.flight = this.api.progress().then((s) => { this.snapshot = s; this.emit(); return s; }).finally(() => { this.flight = null; });
+    return this.flight;
+  }
+  async mutate(method) { this.snapshot = await this.api[method](); this.emit(); return this.snapshot; }
   meet() { return this.mutate('meetKimssafy'); }
   tutorial() { return this.mutate('tutorialComplete'); }
   license() { return this.mutate('license'); }
+  combineClues() { return this.mutate('combineClues'); }
+  unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
   presentation() {
     const s = this.snapshot;
     if (!s?.enabled || !s.enrolled || !s.kimssafyTutorialEnabled) return null;
     const buttons = [];
-    if (s.currentStep === 'LEARN_CONTROLS') buttons.push({ action: 'main_story_tutorial', label: '이동·대화·지도 연습 완료' });
     if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 발급받기' });
-    const hint = s.assistLevel >= 2 ? '보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.' : s.assistLevel >= 1 ? '힌트: 지도에서 안개가 걷힌 경계를 따라가 봐.' : '';
-    return { speech: `${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint ? `\n${hint}` : ''}`, buttons };
+    if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
+    const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
+      : s.assistLevel >= 1 ? '\n힌트: 지도 안개 경계를 따라가면 다음 발견 지점을 찾기 쉬워.' : '';
+    return { speech: `${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint}`, buttons };
   }
+  objective() { return COPY[this.snapshot?.currentStep] || COPY.ARRIVE_GWANGHWAMUN; }
 }
 
 export const mainStory = new MainStory();

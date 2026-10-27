@@ -8,6 +8,8 @@ public final class MainStoryDtos {
 
     public record StepCompletion(int chapter, String stepCode, Instant completedAt) {}
 
+    public record Phase(int chapter, String code, String title, String status) {}
+
     public record Snapshot(
             boolean enabled,
             boolean enrolled,
@@ -21,13 +23,17 @@ public final class MainStoryDtos {
             Instant startedAt,
             Instant completedAt,
             List<StepCompletion> completedSteps,
+            List<Phase> phases,
+            List<String> unlockedContent,
             boolean kimssafyTutorialEnabled) {
         static Snapshot disabled() {
-            return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null, List.of(), false);
+            return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null,
+                    List.of(), List.of(), List.of(), false);
         }
 
         static Snapshot available(boolean tutorialEnabled) {
-            return new Snapshot(true, false, 1, null, null, 0, null, 0, 0, null, null, List.of(), tutorialEnabled);
+            return new Snapshot(true, false, 1, null, null, 0, null, 0, 0, null, null,
+                    List.of(), List.of(), List.of(), tutorialEnabled);
         }
     }
 }

@@ -106,13 +106,13 @@ management:
 app:
   story:
     features:
-      # 신규 메인 스토리는 단계별로 독립 롤백한다. 기본 OFF라 기존 게임 흐름은 그대로다.
-      main-story: ${MAIN_STORY_ENABLED:false}
-      kimssafy-tutorial: ${KIMSSAFY_TUTORIAL_ENABLED:false}
-      map-fog: ${MAP_FOG_ENABLED:false}
-      place-discovery: ${PLACE_DISCOVERY_ENABLED:false}
-      first-vehicle-reward: ${FIRST_VEHICLE_REWARD_ENABLED:false}
-      treasure-collection: ${TREASURE_COLLECTION_ENABLED:false}
+      # 신규 계정에는 기본 ON. 각 환경 변수로 즉시 독립 롤백할 수 있고 기존 계정은 자동 등록하지 않는다.
+      main-story: ${MAIN_STORY_ENABLED:true}
+      kimssafy-tutorial: ${KIMSSAFY_TUTORIAL_ENABLED:true}
+      map-fog: ${MAP_FOG_ENABLED:true}
+      place-discovery: ${PLACE_DISCOVERY_ENABLED:true}
+      first-vehicle-reward: ${FIRST_VEHICLE_REWARD_ENABLED:true}
+      treasure-collection: ${TREASURE_COLLECTION_ENABLED:true}
   racing:
     # 데모 테스트: 랭크전에서 모든 클래스 차를 고를 수 있다. 내 클래스가 아닌 차로 달린 판은 순위만 보여 주고 RP 는 그대로.
     # 정식 시즌에는 RACING_DEMO_UNLOCK=false.

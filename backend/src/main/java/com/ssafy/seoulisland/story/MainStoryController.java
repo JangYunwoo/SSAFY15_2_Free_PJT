@@ -44,4 +44,9 @@ public class MainStoryController {
     Snapshot license(@CurrentPlayer PlayerPrincipal me) {
         progression.issueLicense(me.playerId()); return service.get(me.playerId());
     }
+
+    @PostMapping("/events/combine-clues")
+    Snapshot combineClues(@CurrentPlayer PlayerPrincipal me) {
+        progression.combineClues(me.playerId()); return service.get(me.playerId());
+    }
 }

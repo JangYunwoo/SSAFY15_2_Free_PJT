@@ -1,7 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MainStory, mainStory } from '../src/game/mainStory.js';
 
-import { mainStory } from '../src/game/mainStory.js';
+const snapshot = {
+  enabled: true,
+  enrolled: true,
+  kimssafyTutorialEnabled: true,
+  currentChapter: 6,
+  currentStep: 'COMBINE_CLUES',
+  assistLevel: 0,
+  phases: [1, 2, 3, 4, 5, 6].map((chapter) => ({ chapter, status: chapter < 6 ? 'COMPLETED' : 'ACTIVE' })),
+  unlockedContent: ['MAP', 'RACING', 'PROPERTY', 'AI_CREATION', 'CLUE_HUNT'],
+};
+
+test('main story exposes six phases, unlocks, and the clue action from server state', async () => {
+  const api = {
+    progress: async () => snapshot,
+    combineClues: async () => ({ ...snapshot, currentStep: 'EXPLORE_FINAL_LANDMARK' }),
+  };
+  const story = new MainStory(api);
+  let changes = 0;
+  story.subscribe(() => { changes += 1; });
+  story.setOwner('player-1');
+  const loaded = await story.refresh();
+
+  assert.equal(loaded.phases.length, 6);
+  assert.equal(story.unlocked('AI_CREATION'), true);
+  assert.equal(story.unlocked('SECRET_STUDIO'), false);
+  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_combine_clues', label: '보물 단서 조합하기' }]);
+
+  await story.combineClues();
+  assert.equal(story.get().currentStep, 'EXPLORE_FINAL_LANDMARK');
+  assert.ok(changes >= 3);
+});
 
 test('main story presents hints only after the configured failure thresholds', () => {
   mainStory.snapshot = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true,

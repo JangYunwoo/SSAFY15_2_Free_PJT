@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { useUi } from '../game/ui.js';
 import { npcOnboarding, onboardingPresentation } from '../game/npcOnboarding.js';
+import { mainStory } from '../game/mainStory.js';
 
 export default function OnboardingCard({ engine }) {
   const snapshot = useSyncExternalStore((fn) => npcOnboarding.subscribe(fn), npcOnboarding.get);
+  const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
   const view = onboardingPresentation(snapshot);
-  if (!view || tutorial || covered || snapshot.status === 'COMPLETED') return null;
+  if (story?.enrolled || !view || tutorial || covered || snapshot.status === 'COMPLETED') return null;
 
   const act = async (action) => {
     if (action === 'onboarding_skip') return npcOnboarding.skip();

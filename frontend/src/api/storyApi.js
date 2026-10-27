@@ -9,4 +9,5 @@ export const storyApi = {
   tutorialComplete: () => call('POST', '/me/main-story/events/tutorial-complete'),
   failure: () => call('POST', '/me/main-story/events/failure'),
   license: () => call('POST', '/me/main-story/license'),
+  combineClues: () => call('POST', '/me/main-story/events/combine-clues'),
 };
