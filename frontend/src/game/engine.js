@@ -2910,6 +2910,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let mainStoryApproachOwner = null;
   let mainStoryJourneyAt = 0;
   let mainStoryTour = { owner: null, last: null, distance: 0, sending: false };
+  const kimssafyFollowEnabled = () => prefs.get('mainStory.kimssafyFollow') !== false;
   function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
@@ -2923,9 +2924,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const now = performance.now();
     if (rangi && now >= mainStoryJourneyAt) {
       mainStoryJourneyAt = now + 2500;
-      const gap = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z);
-      if (gap > 28) rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
-      else rangi.npc.walker.keepFollowing('__main_story_player__');
+      const following = kimssafyFollowEnabled();
+      ui.set({ mainStoryFollowing: following });
+      if (!following) {
+        if (rangi.npc.walker.followId === '__main_story_player__') rangi.npc.walker.goHome();
+      } else {
+        const gap = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z);
+        if (gap > 28) rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
+        else rangi.npc.walker.keepFollowing('__main_story_player__');
+      }
       void mainStory.refresh().catch(() => {});
     }
     if (mainStoryTour.owner !== save.playerId || snapshot.currentStep !== 'TOUR_GWANGHWAMUN') {
@@ -2994,6 +3001,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
+    setKimssafyFollow(following) {
+      const enabled = !!following;
+      prefs.set('mainStory.kimssafyFollow', enabled);
+      ui.set({ mainStoryFollowing: enabled });
+      const rangi = llmNpcs.get('rangi');
+      if (rangi && !enabled && rangi.npc.walker.followId === '__main_story_player__') rangi.npc.walker.goHome();
+      if (rangi && enabled && player && mode === 'world') {
+        rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
+      }
+      toast(enabled ? '김싸피가 다시 함께 다녀요.' : '김싸피 동행을 멈췄어요. 퀘스트는 그대로 진행돼요.');
+    },
     coopRelease: () => coop.release(true),
     coopStrike: () => coop.strike(),
     coopShift: (minutes) => coop.shift(minutes),

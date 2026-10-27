@@ -15,6 +15,7 @@ const GUIDE_LABEL = {
 export default function MainStoryCard({ engine }) {
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
+  const following = useUi((s) => s.mainStoryFollowing !== false);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
   if (!snapshot?.enabled || tutorial || covered) return null;
   if (!snapshot.enrolled) return null;
@@ -36,6 +37,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentChapter === 5) return engine?.openGarage?.('create');
   };
   const actionable = !!GUIDE_LABEL[snapshot.currentStep];
+  const canChooseCompanion = snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1;
   return <aside className="tutorial-card main-story-card" aria-live="polite" aria-label="서울쥐 메인 스토리">
     <p className="tutorial-progress">서울쥐 메인 스토리 · 보물 {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</p>
     <ol className="main-story-phases">
@@ -48,8 +50,11 @@ export default function MainStoryCard({ engine }) {
       <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
       <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
     </div>}
-    {actionable && <div className="tutorial-actions"><button type="button" className="btn green" onClick={() => void act()}>
-      {GUIDE_LABEL[snapshot.currentStep]}
-    </button></div>}
+    {(actionable || canChooseCompanion) && <div className="tutorial-actions">
+      {actionable && <button type="button" className="btn green" onClick={() => void act()}>{GUIDE_LABEL[snapshot.currentStep]}</button>}
+      {canChooseCompanion && <button type="button" className="btn" onClick={() => engine?.setKimssafyFollow?.(!following)}>
+        {following ? '김싸피 동행 그만' : '김싸피 다시 불러오기'}
+      </button>}
+    </div>}
   </aside>;
 }
