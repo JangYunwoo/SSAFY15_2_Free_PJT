@@ -111,7 +111,7 @@ export function buildPitBuilding(
   g.textBaseline = 'middle';
   const label = `${title.toUpperCase()}     `;
   const step = g.measureText(label).width;
-  for (let x = 20; x < W; x += step) g.fillText(label, x, gH + fH / 2 + 1);
+  if (!isl) for (let x = 20; x < W; x += step) g.fillText(label, x, gH + fH / 2 + 1); // 섬 그림체: 글씨 없이 색 띠만 (풍경은 3D 만)
   const facadeTex = new THREE.CanvasTexture(canvas);
   facadeTex.colorSpace = THREE.SRGBColorSpace;
   facadeTex.anisotropy = 8;

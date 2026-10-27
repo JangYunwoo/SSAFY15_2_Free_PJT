@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { treeGeometry } from '../../game/city.js';
-import { FONT } from '../../game/textures.js';
 import { TiledInstances } from './TiledInstances';
 import { islandLook } from '../islandLook';
 
@@ -166,80 +165,6 @@ export function islandStartArch(span: number): { group: THREE.Group; disposables
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); };
   add(archGeo, archMat); add(ringGeo, ringMat); add(panelGeo, panelMat); add(bulbGeo, bulbMat); add(balloonGeo, vc); add(flagGeo, vc);
   return { group: g, disposables: [archGeo, ringGeo, panelGeo, bulbGeo, balloonGeo, flagGeo, archMat, ringMat, panelMat, bulbMat, vc] };
-}
-
-/** 서울섬 장소 간판 (굵고 둥근 글씨 · 크림 바탕 둥근 판) — 글씨 · 색은 맵 테마(world/islandTheme)의 장소들. */
-function placeAtlas(PLACES: { text: string; bg: string; fg: string }[]): THREE.CanvasTexture {
-  const W = 512, H = 160, c = document.createElement('canvas');
-  c.width = W; c.height = H * PLACES.length;
-  const g = c.getContext('2d')!;
-  PLACES.forEach((p, i) => {
-    const y = i * H;
-    g.fillStyle = '#fff6e2';
-    g.fillRect(0, y, W, H);
-    const r = 46;
-    g.fillStyle = p.bg;
-    g.beginPath();
-    g.roundRect(14, y + 14, W - 28, H - 28, r);
-    g.fill();
-    g.fillStyle = p.fg;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    let size = 76;
-    g.font = `${size}px ${FONT}`;
-    while (g.measureText(p.text).width > W - 90 && size > 30) g.font = `${(size -= 4)}px ${FONT}`;
-    g.fillText(p.text, W / 2, y + H / 2 + 4);
-  });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
-}
-
-/**
- * 광고판 대신 서울섬 장소 간판: 직선 구간 벽 뒤에 둥근 판 + 크림 기둥 두 개, 트랙을 바라봄.
- * spots: 간판 자리(가운데 · 바깥 방향 = 트랙 반대쪽 수평 벡터 · 진행 방향).
- */
-export function islandSigns(spots: { at: THREE.Vector3; out: THREE.Vector3; along: THREE.Vector3 }[]): { group: THREE.Group; disposables: { dispose(): void }[] } {
-  const group = new THREE.Group();
-  group.name = 'IslandSigns';
-  if (typeof document === 'undefined' || !spots.length) return { group, disposables: [] };
-  const PLACES = islandLook.theme.signs;
-  const tex = placeAtlas(PLACES);
-  const w = 6, h = 1.9, y0 = 1.6;
-  const pos: number[] = [], uv: number[] = [];
-  const board: THREE.BufferGeometry[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
-  spots.forEach((s, i) => {
-    const face = s.out.clone().negate(); // 트랙 쪽
-    const right = new THREE.Vector3().crossVectors(face, up).negate().normalize(); // 트랙에서 보면 왼 → 오
-    const row = i % PLACES.length, v0 = 1 - (row + 1) / PLACES.length, v1 = 1 - row / PLACES.length;
-    const c = s.at.clone().addScaledVector(face, 0.16);
-    const P = (sx: number, y: number) => c.clone().addScaledVector(right, sx * w * 0.5).setY(s.at.y + y);
-    const quad = [P(-1, y0), P(1, y0), P(1, y0 + h), P(-1, y0), P(1, y0 + h), P(-1, y0 + h)];
-    const quv = [0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1];
-    for (const q of quad) pos.push(q.x, q.y, q.z);
-    uv.push(...quv);
-    // 둥근 뒤판 + 기둥 둘
-    const yaw = Math.atan2(face.x, face.z);
-    const back = rounded(w + 0.5, h + 0.5, 0.26, 0.2).rotateY(yaw).translate(s.at.x, s.at.y + y0 + h / 2, s.at.z);
-    board.push(back);
-    for (const sx of [-0.33, 0.33]) board.push(new THREE.CylinderGeometry(0.16, 0.2, y0 + 0.2, 10).translate(s.at.x + right.x * sx * w, s.at.y + (y0 + 0.2) / 2, s.at.z + right.z * sx * w));
-  });
-  const faceGeo = new THREE.BufferGeometry();
-  faceGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  faceGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  faceGeo.computeVertexNormals();
-  const boardGeo = mergeGeometries(board.map((b) => (b.index ? b.toNonIndexed() : b)))!;
-  board.forEach((b) => b.dispose());
-  const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide });
-  const boardMat = standard(0xfff1d8);
-  const f = new THREE.Mesh(faceGeo, faceMat), b = new THREE.Mesh(boardGeo, boardMat);
-  b.castShadow = true;
-  group.add(f, b);
-  return { group, disposables: [tex, faceGeo, boardGeo, faceMat, boardMat] };
 }
 
 /**

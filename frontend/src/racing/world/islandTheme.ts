@@ -1,6 +1,6 @@
 /**
  * 서울섬 그림체 레이스의 맵별 분위기: 서울섬 장소 하나를 테마로 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길).
- * 테마가 정하는 것: 잔디색 · 나무 종류와 색 · 길가 소품 · 장소 간판 · 관중 셔츠 · 출발 아치 풍선 색.
+ * 테마가 정하는 것: 잔디색 · 나무 종류와 색 · 길가 소품 · 관중 셔츠 · 출발 아치 풍선 색.
  * 서울섬 코스는 구(용산 · 강남 …)로, 서울 시가지 · 실제 서킷은 장소 성격으로, 랜덤 · 오늘의 서킷은 시드로 고른다.
  */
 export type DecorKind = 'lamp' | 'bench' | 'planter' | 'stall' | 'cart' | 'gumball' | 'flowers' | 'lantern' | 'petals' | 'pond' | 'crops' | 'hay' | 'fence' | 'can' | 'leaves' | 'bush';
@@ -16,20 +16,15 @@ export interface IslandTheme {
   treesPerKm: number;
   /** 길가 소품과 비율. */
   decor: [DecorKind, number][];
-  /** 장소 간판 (글씨 · 바탕 · 글씨색). */
-  signs: { text: string; bg: string; fg: string }[];
   shirts: number[];
   balloons: number[];
 }
-
-const S = (text: string, bg: string, fg: string) => ({ text, bg, fg });
 
 export const ISLAND_THEMES: Record<string, IslandTheme> = {
   street: {
     id: 'street', name: '성수 · 홍대 거리', grass: 0x8fcf5c,
     trees: [['round', 3], ['ginkgo', 1]], treesPerKm: 60,
     decor: [['lamp', 3], ['planter', 3], ['stall', 2], ['cart', 1], ['gumball', 1], ['bench', 2]],
-    signs: [S('성수 편집샵', '#a8452f', '#fff8e6'), S('홍대 헤어살롱', '#c3a6ff', '#ffffff'), S('논현 가구점', '#f3d08a', '#a9473a'), S('서울섬 부동산', '#f4a6b6', '#fff6dc')],
     shirts: [0xff9eb5, 0xffd97a, 0x8fcff2, 0xc9b2ff, 0xfff1d8],
     balloons: [0xff8fa3, 0xffd166, 0x7fd0ee, 0xc3a6ff, 0xffffff],
   },
@@ -37,7 +32,6 @@ export const ISLAND_THEMES: Record<string, IslandTheme> = {
     id: 'blossom', name: '석촌호수 벚꽃길', grass: 0x9ad66a,
     trees: [['maple', 5], ['round', 1]], treesPerKm: 120,
     decor: [['lantern', 3], ['petals', 4], ['bench', 2], ['flowers', 2]],
-    signs: [S('석촌호수 벚꽃길', '#f49aa8', '#ffffff'), S('벚꽃 축제', '#fff0f4', '#e0627d'), S('서울섬 은행', '#3b4a6b', '#ffe9a8')],
     shirts: [0xff9eb5, 0xffc2d4, 0xfff1d8, 0xc9b2ff, 0xffffff],
     balloons: [0xff8fa3, 0xffc2d4, 0xffffff, 0xf49aa8, 0xc3a6ff],
   },
@@ -45,7 +39,6 @@ export const ISLAND_THEMES: Record<string, IslandTheme> = {
     id: 'river', name: '한강공원', grass: 0x8fd468,
     trees: [['round', 2], ['pine', 1]], treesPerKm: 70,
     decor: [['pond', 1], ['flowers', 2], ['bench', 2], ['lamp', 2], ['bush', 1]],
-    signs: [S('뚝섬한강공원', '#5fc8e8', '#ffffff'), S('오리배 선착장', '#ffd23f', '#6b4f2e'), S('음악분수', '#7fd0ee', '#ffffff')],
     shirts: [0x8fcff2, 0x9be0b0, 0xffd97a, 0xffffff, 0x7fd0ee],
     balloons: [0x7fd0ee, 0xffd23f, 0xffffff, 0x9be08a, 0x5fc8e8],
   },
@@ -53,7 +46,6 @@ export const ISLAND_THEMES: Record<string, IslandTheme> = {
     id: 'park', name: '서울숲', grass: 0x86cc58,
     trees: [['round', 2], ['pine', 2], ['ginkgo', 1]], treesPerKm: 160,
     decor: [['flowers', 3], ['bush', 3], ['bench', 2], ['lamp', 1]],
-    signs: [S('서울숲', '#5fae5a', '#fff8ec'), S('사슴 방사장', '#c98a4b', '#fff8ec'), S('성수 편집샵', '#a8452f', '#fff8e6')],
     shirts: [0x9be0b0, 0xffd97a, 0x8fcff2, 0xffb98a, 0xfff1d8],
     balloons: [0x9be08a, 0xffd166, 0x7fd0ee, 0xff8fa3, 0xffffff],
   },
@@ -61,7 +53,6 @@ export const ISLAND_THEMES: Record<string, IslandTheme> = {
     id: 'farm', name: '농장섬', grass: 0xb3d86a,
     trees: [['round', 3]], treesPerKm: 50,
     decor: [['crops', 4], ['hay', 2], ['fence', 3], ['can', 1]],
-    signs: [S('농장 상점', '#6e9e3a', '#fff8ec'), S('농장 빌딩', '#c8553d', '#fff6dc'), S('텃밭 분양 중', '#fff6dc', '#6e9e3a')],
     shirts: [0xffd97a, 0x9be0b0, 0xffb98a, 0xfff1d8, 0xff9eb5],
     balloons: [0xffd166, 0x9be08a, 0xff8a5c, 0xffffff, 0xe8413a],
   },
@@ -69,7 +60,6 @@ export const ISLAND_THEMES: Record<string, IslandTheme> = {
     id: 'autumn', name: '남산 단풍길', grass: 0xb9cf6a,
     trees: [['ginkgo', 3], ['round', 3, [0xffa060, 0xff7a5a, 0xffc070]], ['pine', 1]], treesPerKm: 120,
     decor: [['leaves', 4], ['bench', 2], ['lamp', 2], ['lantern', 1]],
-    signs: [S('남산 단풍길', '#e8743c', '#fff6dc'), S('은행나무길', '#f2c14e', '#6b4f2e'), S('서울섬 은행', '#3b4a6b', '#ffe9a8')],
     shirts: [0xffb98a, 0xffd97a, 0xff9eb5, 0xfff1d8, 0xe8a070],
     balloons: [0xff8a5c, 0xffd166, 0xf2c14e, 0xffffff, 0xe8743c],
   },
