@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.island.IslandPositions;
+import com.ssafy.seoulisland.story.PlaceDiscoveryService;
 
 /**
  * 일반 목적지: 목적지 목록은 프론트가 3D 섬(랜드마크 · 미니게임 입구 · 역 · 선착장)을 지으며 만들어서, 서버는 목적지 좌표를 받는다.
@@ -28,9 +29,11 @@ public class TaxiService {
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final IslandPositions positions;
+    private final PlaceDiscoveryService discoveries;
 
-    public TaxiService(JdbcClient db, BusinessOperations operations, IslandPositions positions) {
-        this.db=db; this.operations=operations; this.positions=positions;
+    public TaxiService(JdbcClient db, BusinessOperations operations, IslandPositions positions,
+            PlaceDiscoveryService discoveries) {
+        this.db=db; this.operations=operations; this.positions=positions; this.discoveries=discoveries;
     }
 
     /** 프론트 engine.js cabFare 와 같은 식: max(최소 요금, ⌈거리 / 걷는 속도⌉) */
@@ -50,12 +53,19 @@ public class TaxiService {
     /** x,z: 일반 목적지의 내릴 자리 (섬 지도 좌표). 내 부동산 목적지는 쓰지 않는다. */
     @Transactional
     public BusinessOperations.Result ride(UUID account,String destination,long fare,String key,UUID parcelId,Double x,Double z) {
+        return ride(account,destination,fare,key,parcelId,x,z,null);
+    }
+
+    @Transactional
+    public BusinessOperations.Result ride(UUID account,String destination,long fare,String key,UUID parcelId,Double x,Double z,String placeCode) {
         if (parcelId==null ? fare<MIN_FARE || fare>MAX_FARE : fare!=0)
             throw new ApiProblem(400,"INVALID_FARE","택시 요금은 "+MIN_FARE+"~"+MAX_FARE+"벨입니다.");
         if (parcelId==null && (x==null || z==null || !Double.isFinite(x) || !Double.isFinite(z) || Math.abs(x)>1000 || Math.abs(z)>1000))
             throw new ApiProblem(400,"INVALID_DESTINATION","택시 목적지 위치가 올바르지 않아요. 택시 앱을 다시 열어 주세요.");
         UUID p=db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
             .orElseThrow(() -> new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
+        if (parcelId == null && !discoveries.canUseDestination(p, placeCode))
+            throw new ApiProblem(403,"PLACE_UNDISCOVERED","아직 발견하지 않은 장소입니다.");
         return operations.execute(p,"TAXI_RIDE",key,"taxi:"+fare+":"+destination+(parcelId==null?":"+x+":"+z:":"+parcelId),201,op -> {
             long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
             if(parcelId!=null) {

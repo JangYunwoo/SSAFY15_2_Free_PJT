@@ -18,22 +18,26 @@ import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
 public class MainStoryService {
     private final JdbcClient db;
     private final StoryFeatureProperties features;
+    private final PlaceDiscoveryService discoveries;
 
-    public MainStoryService(JdbcClient db, StoryFeatureProperties features) {
+    public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries) {
         this.db = db;
         this.features = features;
+        this.discoveries = discoveries;
     }
 
     /** Called inside account creation. Existing players are deliberately never backfilled. */
     public void enrollNewAccount(UUID playerId) {
         if (!features.mainStory()) return;
         insertEnrollment(playerId, "NEW_ACCOUNT");
+        discoveries.revealInitial(playerId);
     }
 
     @Transactional
     public Snapshot optIn(UUID playerId) {
         requireEnabled();
         insertEnrollment(playerId, "OPT_IN");
+        discoveries.revealInitial(playerId);
         return get(playerId);
     }
 
