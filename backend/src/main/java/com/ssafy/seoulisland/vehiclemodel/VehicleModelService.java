@@ -111,7 +111,11 @@ public class VehicleModelService {
         UUID player = account == null ? null : playerOf(account).orElse(null);
         Set<String> owned = player == null ? Set.of(STARTER) : owned(player);
         List<Map<String, Object>> models = new ArrayList<>();
-        for (Model m : query("WHERE m.status = 'ACTIVE'")) models.add(view(m, owned.contains(m.code())));
+        // 보상 차량은 HIDDEN이라 상점에는 노출하지 않는다. 획득한 회원 차고에는 보여야 장착할 수 있다.
+        for (Model m : query("WHERE m.status = 'ACTIVE' OR m.model_code IN (SELECT model_code FROM player_vehicle_models WHERE player_id = ?)",
+                player == null ? new UUID(0, 0) : player)) {
+            models.add(view(m, owned.contains(m.code())));
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("dailyRoutineCoins", VehicleModelRules.DAILY_ROUTINE_COINS);
         body.put("member", player != null);

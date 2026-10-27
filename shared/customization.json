@@ -596,8 +596,9 @@
       "price": 0,
       "style": "racesuit",
       "colors": [
-        "#f2c14e",
-        "#1f2a44"
+        "#d71920",
+        "#f7f7f2",
+        "#17191d"
       ],
       "reward": true,
       "slot": "onepiece"

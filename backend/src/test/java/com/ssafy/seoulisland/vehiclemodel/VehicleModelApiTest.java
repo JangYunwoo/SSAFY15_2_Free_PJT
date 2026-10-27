@@ -113,6 +113,26 @@ class VehicleModelApiTest {
     }
 
     @Test
+    @DisplayName("숨김 보상 차량은 비회원에게 숨기고 보유 회원 차고에는 표시한다")
+    void 숨김_보상_차량_차고_노출() {
+        Player me = fx().newPlayer();
+        coins(me, 19800);
+        assertThat(buy(me, "super-italia", key()).status()).isEqualTo(201);
+        jdbc.update("UPDATE vehicle_models SET status = 'HIDDEN' WHERE model_code = 'super-italia'");
+        try {
+            assertThat(api.send("GET", "/api/v1/vehicle-models", null, null).list("models"))
+                    .noneMatch(m -> "super-italia".equals(((Map<?, ?>) m).get("modelCode")));
+            Map<String, Object> reward = model(fx().get(me, "/api/v1/vehicle-models"), "super-italia");
+            assertThat(reward.get("owned")).isEqualTo(true);
+            String car = fx().baseVehicle(me);
+            assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + car + "/model", Map.of("modelCode", "super-italia"), null).status())
+                    .isEqualTo(200);
+        } finally {
+            jdbc.update("UPDATE vehicle_models SET status = 'ACTIVE' WHERE model_code = 'super-italia'");
+        }
+    }
+
+    @Test
     @DisplayName("이미 가짐 409 · 기본 모델 409 · 잔액 부족 422 · 없는/숨긴/은퇴 모델 404 · 로그인 없음 401 · 키 없음 400 — 차감 없음")
     void 구매_거절() {
         Player me = fx().newPlayer();
