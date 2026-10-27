@@ -13,10 +13,11 @@ test('레이싱 멀티 방 소켓: 주소 · 방 상태 · 위치 묶음으로 �
     const c = new RoomClient(room, (id) => `ws://test/ws/racing/${id}`);
     assert.equal(sockets[0].url, 'ws://test/ws/racing/r1');
     assert.ok(Math.abs(c.serverNow() - Date.now() - 5000) < 50); // 처음엔 방 응답 시각으로
-    const rooms = [], states = [], snaps = [];
+    const rooms = [], states = [], snaps = [], arcade = [];
     c.onRoom = (r) => rooms.push(r);
     c.onStates = (cars) => states.push(cars);
     c.onSnap = (m) => snaps.push(m);
+    c.onArcade = (slot, action) => arcade.push({ slot, action });
     sockets[0].onmessage({ data: JSON.stringify({ t: 'room', room: { ...room, phase: 'loading' } }) });
     assert.equal(rooms[0].phase, 'loading');
     assert.equal(c.room.phase, 'loading');
@@ -25,8 +26,10 @@ test('레이싱 멀티 방 소켓: 주소 · 방 상태 · 위치 묶음으로 �
     assert.ok(c.serverNow() - Date.now() > 8900); // 지연이 가장 짧은 표본(큰 값)
     sockets[0].onmessage({ data: JSON.stringify({ t: 'snap', slot: 0, placed: true, p: [1, 2, 3], q: [0, 0, 0, 1] }) });
     assert.deepEqual(snaps[0].p, [1, 2, 3]);
-    c.ready(true); c.start(); c.loaded();
-    assert.deepEqual(sockets[0].sent.map((m) => m.t), ['ready', 'start', 'loaded']);
+    sockets[0].onmessage({ data: JSON.stringify({ t: 'arcade', slot: 2, action: 'mortar' }) });
+    assert.deepEqual(arcade, [{ slot: 2, action: 'mortar' }]);
+    c.ready(true); c.setCar({ carId: 'gt3-corsa-red', carKey: 'default', stats: {}, assistProfile: 'GT3_LIMITED' }); c.arcade(2, 'repair'); c.start(); c.loaded();
+    assert.deepEqual(sockets[0].sent.map((m) => m.t), ['ready', 'car', 'arcade', 'start', 'loaded']);
     c.close();
     assert.equal(sockets[0].sent.at(-1).t, 'leave');
     assert.ok(sockets[0].closed);

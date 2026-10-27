@@ -32,6 +32,7 @@ export interface RoomResult {
   finishTime: number | null;
   lapTimes: number[];
   rankChange?: { tierBefore: string; rpBefore: number; tier: string; rp: number; delta: number; event?: string } | null;
+  xp?: { points: number; xpBefore: number; xp: number; levelBefore: number; level: number; nextLevelAt: number } | null;
 }
 export interface RoomView {
   id: string;
@@ -39,7 +40,7 @@ export interface RoomView {
   ws?: string;
   code: string;
   name: string;
-  kind: 'RANKED' | 'FRIENDLY';
+  kind: 'RANKED' | 'ARCADE';
   tier: string;
   mapId: string;
   laps: number;
@@ -68,6 +69,7 @@ const RECONNECT_MS = 20_000;
 const CLOCK_SAMPLES = 60;
 
 type Message = { t?: string; room?: RoomView; cars?: CarState[]; time?: number; message?: string } & Partial<SnapMessage>;
+export type ArcadeAction = 'booster' | 'shield' | 'spike' | 'missile' | 'mortar' | 'repair';
 
 /**
  * 방 소켓 /ws/racing/{roomId}: 방 상태 · 위치 묶음(20Hz) · snap 을 콜백으로, 끊기면 20초 안에서 다시 붙는다 (공통 RoomSocket, S7).
@@ -77,6 +79,7 @@ export class RoomClient {
   onRoom: ((room: RoomView) => void) | null = null;
   onStates: ((cars: CarState[], time: number) => void) | null = null;
   onSnap: ((m: SnapMessage) => void) | null = null;
+  onArcade: ((slot: number, action: ArcadeAction) => void) | null = null;
   onError: ((message: string) => void) | null = null;
   onStatus: ((status: 'connecting' | 'online' | 'offline') => void) | null = null;
   room: RoomView;
@@ -122,6 +125,8 @@ export class RoomClient {
       this.sample(m.time);
       this.onStates?.(m.cars, m.time);
     } else if (m.t === 'snap') this.onSnap?.(m as SnapMessage);
+    else if (m.t === 'arcade' && typeof (m as { slot?: unknown }).slot === 'number' && typeof (m as { action?: unknown }).action === 'string')
+      this.onArcade?.((m as { slot: number }).slot, (m as { action: ArcadeAction }).action);
     else if (m.t === 'denied') this.onError?.(m.message ?? '');
     else if (m.room) {
       this.net.online();
@@ -150,6 +155,15 @@ export class RoomClient {
   /** 방장: 대기 중에 맵 바꾸기 (서버가 검사 · 다른 사람 준비가 풀림). */
   setMap(mapId: string): void {
     this.send({ t: 'map', mapId });
+  }
+
+  /** 대기실에서 내 차량·디자인·스탯 변경. */
+  setCar(car: { carId: string; carKey: string; stats: Record<string, number>; assistProfile: string; livery?: object }): void {
+    this.send({ t: 'car', ...car });
+  }
+
+  arcade(slot: number, action: ArcadeAction): void {
+    this.send({ t: 'arcade', slot, action });
   }
 
   start(): void {

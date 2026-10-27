@@ -115,7 +115,7 @@ try {
   await on('home', 30000);
   // 메뉴를 손가락으로: 홈 → 모드 → 연습 → 클래스(카트) → 차 → 디자인 → 맵(섬 카트 코스 · AI 5 · 1랩) → 출발
   const screens = [];
-  for (const [sel, scr] of [['[data-act="go-mode"]', 'mode'], ['[data-act="mode:practice"]', 'mode'], ['[data-act="next:class"]', 'class'], ['[data-act="tier:silver"]', 'class'], ['[data-act="next:car"]', 'car'], ['[data-act="next:design"]', 'design'], ['[data-act="next:map"]', 'map']]) {
+  for (const [sel, scr] of [['[data-act="go-mode"]', 'mode'], ['[data-act="mode:race"]', 'mode'], ['[data-act="next:class"]', 'class'], ['[data-act="tier:silver"]', 'class'], ['[data-act="next:car"]', 'car'], ['[data-act="next:design"]', 'design'], ['[data-act="next:map"]', 'map']]) {
     await tap(sel);
     await on(scr, 8000);
     screens.push(await layout());

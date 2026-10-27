@@ -142,7 +142,7 @@ class RacingRoomApiTest {
             assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
         }
         // 나갔다 다시 (대기 중) · 다른 방은 못 만듦
-        assertThat(send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "silver", "carId", "kart-red", "carKey", "default", "stats", BALANCED), ws.get(3)).status()).isEqualTo(409);
+        assertThat(send("POST", "/api/v1/racing/rooms", Map.of("kind", "ARCADE", "tier", "silver", "carId", "kart-red", "carKey", "default", "stats", BALANCED), ws.get(3)).status()).isEqualTo(409);
         assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, ws.get(3)).status()).isEqualTo(200);
         assertThat(send("GET", "/api/v1/racing/rooms/me", null, ws.get(3)).status()).isEqualTo(204);
         assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), ws.get(3)).status()).isEqualTo(200);
@@ -228,9 +228,9 @@ class RacingRoomApiTest {
     @Test
     void friendlyRoomOverWebSocketWithAiSnapAndStates() throws Exception {
         Who host = join();
-        Res bad = send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "gold", "mapId", "random-gold-1", "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED), host);
+        Res bad = send("POST", "/api/v1/racing/rooms", Map.of("kind", "ARCADE", "tier", "gold", "mapId", "random-gold-1", "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED), host);
         assertThat(bad.status()).isEqualTo(400); // 시드 풀 밖 맵
-        Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "gold", "capacity", 3, "laps", 1, "aiFill", true,
+        Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "ARCADE", "tier", "gold", "capacity", 3, "laps", 1, "aiFill", true,
                 "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED), host);
         assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
         UUID roomId = UUID.fromString(created.body().path("id").asString());
@@ -239,7 +239,7 @@ class RacingRoomApiTest {
         WebSocket ws = http.newWebSocketBuilder().header("Cookie", host.cookie())
                 .buildAsync(URI.create("ws://localhost:" + port + "/ws/racing/" + roomId), inbox).get(10, TimeUnit.SECONDS);
         JsonNode welcome = inbox.next(json, "welcome", 5, m -> true);
-        assertThat(welcome.path("room").path("kind").asString()).isEqualTo("FRIENDLY");
+        assertThat(welcome.path("room").path("kind").asString()).isEqualTo("ARCADE");
         ws.sendText("{\"t\":\"start\"}", true).get();
         JsonNode loading = inbox.next(json, "room", 5, m -> "loading".equals(m.path("room").path("phase").asString()));
         assertThat(loading.path("room").path("players").size()).isEqualTo(3); // 나 + AI 2

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CHASSIS_GROUPS, PIT_GHOST_GROUPS, type PhysicsWorld } from '../physics/PhysicsWorld';
 import { COUNTDOWN, type RaceManager, type Racer } from '../race/RaceManager';
-import type { CarState, RoomClient, SnapMessage } from './RoomClient';
+import type { ArcadeAction, CarState, RoomClient, SnapMessage } from './RoomClient';
 
 /** 다른 차는 받은 위치보다 이만큼 과거에 둔다 (두 상태 사이 보간, F1 레포 net/protocol INTERP_DELAY). */
 export const INTERP_DELAY = 110;
@@ -77,6 +77,19 @@ export class NetRace {
     });
   }
 
+  owns(slot: number): boolean {
+    return this.ownedSlots.has(slot);
+  }
+
+  sendArcade(slot: number, action: ArcadeAction): void {
+    this.client.arcade(slot, action);
+  }
+
+  onArcade(handler: (slot: number, action: ArcadeAction) => void): () => void {
+    this.client.onArcade = handler;
+    return () => { if (this.client.onArcade === handler) this.client.onArcade = null; };
+  }
+
   /** 물리 한 걸음 전: 출발 신호를 서버 시계로, 다른 차를 보간 자리로. */
   beforeStep(dt: number): void {
     const view = this.view;
@@ -120,6 +133,7 @@ export class NetRace {
   dispose(): void {
     this.client.onStates = null;
     this.client.onSnap = null;
+    this.client.onArcade = null;
     this.view = null;
   }
 

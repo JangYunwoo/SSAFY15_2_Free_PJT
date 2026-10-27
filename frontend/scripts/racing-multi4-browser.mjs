@@ -151,8 +151,8 @@ try {
   // A: 친선방 만들기 (카트 · 섬 카트 코스 · 4명 · 1랩)
   await enterCenter(a);
   await a.click('[data-act="go-multi"]'); await a.on('multi');
-  await a.waitFor(`document.querySelector('[data-act="mnew:FRIENDLY"]')`, 15000);
-  await a.click('[data-act="mnew:FRIENDLY"]'); await a.on('class');
+  await a.waitFor(`document.querySelector('[data-act="mnew:ARCADE"]')`, 15000);
+  await a.click('[data-act="mnew:ARCADE"]'); await a.on('class');
   await a.click('[data-act="tier:silver"]');
   await a.click('[data-act="next:car"]'); await a.on('car');
   await a.click('[data-act="next:design"]'); await a.on('design');

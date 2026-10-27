@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { VehicleConfig } from './VehicleConfig';
 import type { WheelState } from './VehiclePhysics';
 import { tyreGeometry } from './cars/shapes';
+import { staticSuspensionLength } from './suspension';
 
 /** Pit stop: a wheel slid this far (m) off its hub is off the car (hidden). */
 export const WHEEL_OFF = 0.4;
@@ -237,6 +238,7 @@ export abstract class PrimitiveCarVisual implements VehicleVisual {
       const mount = new THREE.Object3D();
       mount.position.set(wc.position.x, wc.position.y, wc.position.z);
       const steer = new THREE.Object3D();
+      steer.position.y = -staticSuspensionLength(c);
       const spin = new THREE.Object3D();
       const tyre = new THREE.Mesh(tyreGeo, tyreMat);
       tyre.castShadow = true;

@@ -13,14 +13,14 @@ class RacingRoomLiveryTest {
     static final Map<String, Integer> BALANCED = Map.of("topSpeed", 40, "acceleration", 40, "cornering", 40, "braking", 40, "control", 40);
 
     @Test
-    void validLiveryIsKeptOnlyForDrawnDesigns() {
+    void validLiveryIsSharedForDrawnAndRandomPaintedBaseCars() {
         Map<String, Object> look = Map.of("color", 0x2266dd, "accent", 0xffffff, "pattern", Map.of("kind", "stripes", "color", 0xffd23f, "scale", 1.5));
         var drawn = RacingRoomService.car("gold", Map.of("carId", "gt4-media-blue", "carKey", "drawn:" + java.util.UUID.randomUUID(), "stats", BALANCED, "livery", look));
         assertThat(drawn.livery()).containsEntry("color", 0x2266dd).containsEntry("accent", 0xffffff);
         assertThat(drawn.livery().get("pattern")).isEqualTo(Map.of("kind", "stripes", "color", 0xffd23f, "scale", 1.5));
-        // 기본 디자인은 클래스 기본 색 (보낸 색은 무시)
+        // 기본 차량도 클릭할 때 뽑은 도색을 다른 참가자에게 공유한다.
         var plain = RacingRoomService.car("gold", Map.of("carId", "gt4-media-blue", "carKey", "default", "stats", BALANCED, "livery", look));
-        assertThat(plain.livery()).isNull();
+        assertThat(plain.livery()).containsEntry("color", 0x2266dd).containsEntry("accent", 0xffffff);
     }
 
     @Test

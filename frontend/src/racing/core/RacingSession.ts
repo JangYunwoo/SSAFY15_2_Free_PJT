@@ -104,7 +104,7 @@ export interface RacingSessionOptions {
   grid?: GridSlot[];
   /** 멀티 방 연결 (위치 보내기 · 다른 차 보간 · 출발 신호 · snap). */
   net?: NetRace;
-  /** 실버 아케이드 아이템전 (7단계, AI 가 있을 때만). 랭크전 · 방 · 기록하는 판에는 쓰지 않는다. */
+  /** 전 클래스 아케이드 아이템전. 멀티는 NetRace가 아이템 사용을 중계한다. */
   items?: boolean;
   /** 아이템 순서 시드. */
   itemSeed?: number;
@@ -386,8 +386,8 @@ export class RacingSession {
     ];
     this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
     this.minimap = new Minimap(track.getCenterline(), root);
-    if (opts.items && this.race && !opts.net) {
-      this.arcade = new ArcadeMode(this.scene, root, track, this.race, (t) => this.hud.toast(t), opts.itemSeed ?? 1);
+    if (opts.items && this.race) {
+      this.arcade = new ArcadeMode(this.scene, root, track, this.race, (t) => this.hud.toast(t), opts.itemSeed ?? 1, opts.net);
     }
     this.unwatchDrive = driveSettings.watch((s) => {
       this.player.physics.brakeAssist = s.brakeAssist || this.assist.abs;
@@ -663,6 +663,7 @@ export class RacingSession {
     this.opts.net?.beforeStep(dt);
     if (actions.includes('reset')) this.resetPlayer();
     if (actions.includes('item')) this.arcade?.use();
+    if (actions.includes('repair')) this.arcade?.useOrRepair();
     if (actions.includes('overtake')) {
       const ers = this.player.ers;
       if (ers.activateOvertake()) this.hud.toast('오버테이크 모드: 전기 출력 추가');

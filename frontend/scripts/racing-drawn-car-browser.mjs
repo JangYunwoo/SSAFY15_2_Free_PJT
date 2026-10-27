@@ -97,7 +97,7 @@ try {
   await on('home', 30000);
   for (const [tier, cls] of [['silver', 'kart'], ['gold', 'gt4'], ['diamond', 'f1']]) {
     await click('[data-act="go-mode"]'); await on('mode');
-    await click('[data-act="mode:practice"]');
+    await click('[data-act="mode:race"]');
     await click('[data-act="next:class"]'); await on('class');
     await click(`[data-act="tier:${tier}"]`);
     await click('[data-act="next:car"]'); await on('car');
@@ -109,7 +109,7 @@ try {
       const model = await generateVehicle({ width: w, height: h, data }, { view: 'side' });
       __game.racing.selection.drawn = { id: 'qa-drawn', name: '테스트 그림', livery: null, shape: null, model }; return true; })()`);
     await click('[data-act="next:map"]'); await on('map');
-    await click('[data-act="ai:0"]').catch(() => {}); await click('[data-act="laps:1"]').catch(() => {});
+    await click('[data-act="ai:3"]').catch(() => {}); await click('[data-act="laps:1"]').catch(() => {});
     await click('[data-act="start"]');
     await on('race', 120000);
     await sleep(2500);

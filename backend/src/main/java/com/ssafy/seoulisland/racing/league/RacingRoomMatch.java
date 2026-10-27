@@ -16,8 +16,8 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueData.TierRule;
  *
  * <ul>
  * <li>대기(waiting) → 방장 출발 → 불러오기(loading: 모두 loaded 또는 {@link #LOAD_MS}) → 출발 신호(countdown {@link #LIGHTS_MS}) → 경주(racing) → 끝(finished)</li>
- * <li>랭크방(RANKED): 같은 티어 회원만 · AI 없음 · 사람 {@link #MIN_RANKED}명 이상 · 3랩 · 맵은 서버. 친선방(FRIENDLY): 누구나 · 빈자리 AI(방장 브라우저가 운전) · 맵 · 랩은 방장</li>
- * <li>차 · 스탯은 참가할 때 잠김 (방 안에서 바꿀 수 없음)</li>
+ * <li>랭크방(RANKED): 같은 티어 회원만 · AI 없음 · 사람 {@link #MIN_RANKED}명 이상. 아케이드방(ARCADE): 모든 클래스 · 아이템 · 빈자리 AI · 맵 · 랩은 방장</li>
+ * <li>차 · 스탯은 대기실에서 바꿀 수 있고, 바꾸면 준비가 풀린다.</li>
  * <li>위치는 클라이언트가 20Hz 로 보내지만 서버가 판정: 순서(seq) 역순은 버림, 속도 상한(티어 최고속도 × 최고속도 스탯 배율 × 여유) ·
  * 순간이동(받은 시각 간격 × 상한보다 멀리)이면 받지 않고 마지막 자리로 되돌림(snap)</li>
  * <li>구간 · 랩 · 순위 · 완주 시각은 서버 시계로: 다음 구간 시작점(맵 기준 기록 checkpoints) 반경 안을 지나야 그 구간을 셈 (순서 강제),
@@ -53,12 +53,13 @@ final class RacingRoomMatch {
 
     static final class Racer {
         final UUID id; // AI 는 null
-        final String nickname, carId, carKey;
-        final Map<String, Integer> stats;
+        final String nickname;
+        String carId, carKey;
+        Map<String, Integer> stats;
         /** 내 디자인 색 · 무늬 (RacingRoomService.livery 가 검사한 값, null = 기본 색). */
         Map<String, Object> livery;
         final boolean bot;
-        final double cap; // 속도 상한 (m/s)
+        double cap; // 속도 상한 (m/s)
         String socket;
         long detachedAt, lastAt;
         boolean ready, loaded, left, finished, dnf, flagged, placed;
@@ -140,6 +141,16 @@ final class RacingRoomMatch {
     synchronized void ready(UUID id, boolean ready) {
         require("waiting".equals(phase), "대기 중에만 준비할 수 있어요");
         member(id).ready = ready;
+        rosterVersion++;
+    }
+
+    /** 대기실에서 자기 차·디자인·스탯 변경. 변경하면 다시 준비해야 한다. */
+    synchronized void setCar(UUID id, String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery) {
+        require("waiting".equals(phase), "대기 중에만 차를 바꿀 수 있어요");
+        Racer r = member(id);
+        r.carId = carId; r.carKey = carKey; r.stats = stats; r.livery = livery;
+        r.cap = speedCap(tier, stats);
+        r.ready = false;
         rosterVersion++;
     }
 

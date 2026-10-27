@@ -53,8 +53,12 @@ export function racingLook(base: IslandLook, seed: number, opts: { helmet?: bool
   };
 }
 
-/** 정비사 · 피트 크루: 헬멧 없이 슈트만 (얼굴 그대로). */
-export const crewLook = (base: IslandLook, seed: number, palette?: readonly [string, string][]): IslandLook => racingLook(base, seed, { helmet: false, palette });
+/** 정비사 · 피트 크루: 사람 체형 + 슈트 + 안전 헬멧. */
+export const crewLook = (base: IslandLook, seed: number, palette?: readonly [string, string][]): IslandLook => racingLook({
+  ...base,
+  type: 'human',
+  skin: base.skin ?? base.fur ?? '#d9a77a',
+}, seed, { helmet: true, palette });
 
 /** 클래스마다 슈트 색 (자체 색 · 팀 이름 없음). */
 export const CLASS_PALETTES: Record<string, readonly [string, string][]> = {

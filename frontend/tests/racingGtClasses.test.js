@@ -49,6 +49,13 @@ test('클래스 순서: 카트 < GT4 < GT3 < F1 (최고속도 · 다운포스 ·
   assert.ok(gt4.kw < gt3.kw && gt4.t100 > gt3.t100);
 });
 
+test('엔진 성격: 카트는 작고 귀엽게, F1은 더 크고 거칠고 높은 대역', () => {
+  const kart = R.soundOf('kart-red');
+  const f1 = R.soundOf('f1-ferrari');
+  assert.ok(kart.volume < f1.volume && kart.distortion < f1.distortion && kart.filterMax < f1.filterMax);
+  assert.ok(kart.redlineHz < f1.redlineHz && kart.noise < f1.noise);
+});
+
 test('예전 골드 · 플래티넘 차 id (sedan-* · sports-*) → GT4 · GT3', () => {
   assert.match(R.resolve('sedan-red'), /^gt4-.*-red$/);
   assert.match(R.resolve('sports-white'), /^gt3-.*-white$/);
