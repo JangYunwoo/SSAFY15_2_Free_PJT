@@ -11,6 +11,7 @@ import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi } from './watertaxi.js';
 import { GAMES } from './minigames/index.js';
+import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
 import { Tour } from './tour.js';
@@ -2922,7 +2923,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mini.update(dt, t, keys);
       tickClock(dt);
       dayNight.applyMini(mini, gameMinutes / 60);
-      renderer.render(mini.scene, mini.camera);
+      renderMinigameScene(renderer,mini);
     }
     if (mode !== 'world' && !sharedRoom() && player) syncOthers(dt, t, false);
     const fishingPhase = mode === 'world' && seaFishing.active ? seaFishing.phase : 'off';

@@ -110,7 +110,7 @@ public class BattleService {
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
     }
     void start(BattleMatch r,long now){BattleMatch.require(r.canStart(),r.startReason());if(!r.practice)store.started(r);r.start(now);}
-    @Scheduled(fixedRate=50)
+    @Scheduled(fixedRate=50, scheduler=com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick(){tickAt(System.currentTimeMillis());}
     void tickAt(long now){
         for(BattleMatch r:rooms.values())synchronized(r){
