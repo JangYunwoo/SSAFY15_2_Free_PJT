@@ -543,6 +543,7 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-phases li span { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.12); font-weight: 800; }
 .main-story-phases li.active { color: var(--ink); background: color-mix(in srgb, var(--accent) 24%, var(--chip)); outline: 2px solid var(--accent); }
 .main-story-phases li.completed { color: var(--greenDk); }
+.main-story-objective { border-left: 4px solid #e4964a; padding: 9px 11px; background: #fff7e8; border-radius: 8px; }
 .main-story-unlocks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
 .main-story-unlocks span { padding: 5px 8px; border-radius: 999px; background: var(--chip); font-size: 13px; }
 .tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.55; }

@@ -158,7 +158,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
   // 로컬 LLM NPC: 광화문광장 김싸피 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
-  const npcWhereIs = (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null;
+  const npcWhereIs = (id) => (id === net.me || id === '__main_story_player__' ? player?.position : others.list.get(id)?.av.root.position) || null;
   const serverNow = () => Date.now() + (net.offset ?? 0); // 섬 시계와 같은 서버 시각 (연결 전엔 내 시계)
   const npcDriving = new Set(); // 내가 owner 인 동행 주민 code (S6) — 이 화면이 걸리고 npc.pose 를 보냄
   let npcPoseAt = 0;
@@ -2915,7 +2915,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!snapshot?.enabled || !snapshot.enrolled || snapshot.currentStep !== 'ARRIVE_GWANGHWAMUN') return;
     mainStoryIntroOwner = save.playerId;
     const rangi = llmNpcs.get('rangi');
-    rangi?.npc.command({ act: 'follow', follow: net.me });
+    if (!rangi || !player || mode !== 'world') { mainStoryIntroOwner = null; return; }
+    // 첫 접속에서는 WebSocket 주민 번호가 아직 오기 전일 수 있다. 김싸피를 화면 가장자리로
+    // 먼저 불러 두고 로컬 플레이어를 따라오게 해, 서버 연결 속도와 무관하게 대화를 시작한다.
+    rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
     let attempts = 0;
     const approach = setInterval(() => {
       attempts += 1;
@@ -2926,7 +2929,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         }
         return;
       }
-      const close = rangi && Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z) <= 3.2;
+      const close = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z) <= 3.2;
       if (close || attempts >= 60) {
         clearInterval(approach);
         rangi?.npc.command({ act: 'wave' });
@@ -2949,6 +2952,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     farmClaimed: (r) => farm.hooks.claimed?.(r), // 농장 상점에서 분양받으면 빌딩 높이를 다시
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
+    startMainStory: () => startMainStoryIntro(),
     coopRelease: () => coop.release(true),
     coopStrike: () => coop.strike(),
     coopShift: (minutes) => coop.shift(minutes),

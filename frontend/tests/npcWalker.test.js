@@ -73,6 +73,18 @@ test('follow: a resident who left the island → go home', () => {
   assert.equal(w.command({ act: 'follow', seq: 2 }), false, 'follow needs a resident id');
 });
 
+test('story summon overrides a remote companion and approaches the local player immediately', () => {
+  const people = new Map([['me', { x: 0, z: 0 }]]);
+  const w = walker({ whereIs: (id) => people.get(id) || null });
+  w.startRemote();
+
+  assert.equal(w.summon('me', { x: 4, z: 1.5 }), true);
+  assert.equal(w.mode, 'follow');
+  assert.equal(w.followId, 'me');
+  w.update(0.5);
+  assert.ok(Math.hypot(w.x, w.z) < Math.hypot(4, 1.5));
+});
+
 test('end (conversation wrap-up) waves goodbye without moving', () => {
   const w = walker();
   assert.equal(w.command({ act: 'end', seq: 1 }), true);
