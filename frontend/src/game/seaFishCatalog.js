@@ -10,6 +10,9 @@ export const SEA_FISH = [
 
 export const seaFishByCode = (code) => SEA_FISH.find((fish) => fish.code === code);
 
+// 중앙 경매 수조에는 등록된 어종을 순서대로 한 종류씩 보여준다.
+export const marketDisplaySpeciesForTub = (index) => SEA_FISH[index % SEA_FISH.length];
+
 export function pickGuestSeaFish(random = Math.random) {
   let roll = random() * SEA_FISH.reduce((sum, fish) => sum + fish.weight, 0);
   const fish = SEA_FISH.find((entry) => (roll -= entry.weight) < 0) || SEA_FISH.at(-1);

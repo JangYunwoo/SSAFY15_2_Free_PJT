@@ -5,12 +5,12 @@ export const MARKET_CAMERAS = [
 ];
 
 export function marketCameraPose(mode, p, aspect = 1.8) {
-  // 세로 화면에서도 전체 구도는 양옆 판매대가 잘리지 않도록 뒤로 물러난다.
+  // 왼쪽 아래 매입 구역까지 포함한 ㄱ자 평면을 전체 시점에 담는다.
   const fit = Math.max(1, 1.6 / Math.max(aspect, 0.35));
-  if (mode === 'wide') return { position: [0, 28 * fit, 30 * fit], target: [0, 1, 0] };
+  if (mode === 'wide') return { position: [-4.7, 32 * fit, 36 * fit], target: [-4.7, 1, 0] };
   if (mode === 'adaptive' && p.y > 3.8) {
-    // 뒤쪽 높은 시점에서 아래 판매장을 바라본다. 뒷벽 위로 시야를 확보한다.
-    return { position: [p.x * 0.2, 25 * fit, -26 * fit], target: [0, 0.8, 0] };
+    // 뒤쪽 높은 시점에서 경매·검수 구역을 바라본다. 뒷벽 위로 시야를 확보한다.
+    return { position: [p.x * 0.2 - 2, 27 * fit, -29 * fit], target: [-3, 0.8, 0] };
   }
   return { position: [p.x, p.y + 9, p.z + 10], target: [p.x, p.y + 0.8, p.z - 1.5] };
 }

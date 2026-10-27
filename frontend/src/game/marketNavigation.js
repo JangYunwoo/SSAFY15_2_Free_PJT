@@ -2,6 +2,21 @@
 import data from '../../../assets/seoul-buildings/exports/noryangjin_market_interior.navigation.json' with { type: 'json' };
 
 export const MARKET_NAVIGATION = data;
+export const MARKET_BUYER_COUNTER = Object.freeze(data.colliders.find(({ name }) => name === 'buyer-counter'));
+export const MARKET_AUCTION_CRATES = Object.freeze(data.colliders.filter(({ name }) => name.startsWith('auction-crate-')));
+
+export function isOnMarketFloor(x, z, radius = 0, floor = data.floor) {
+  const regions = floor.regions ?? [floor];
+  const inside = (px, pz) => regions.some(({ min_xz: [minX, minZ], max_xz: [maxX, maxZ] }) =>
+    px >= minX && px <= maxX && pz >= minZ && pz <= maxZ);
+  if (!inside(x, z)) return false;
+  // ㄱ자 접합부를 통과할 수 있어야 하므로 각 사각형을 따로 줄이지 않고 원 전체를 합집합에 검사한다.
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8;
+    if (!inside(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius)) return false;
+  }
+  return true;
+}
 
 export class MarketNavigation {
   constructor(nav = data) {
@@ -23,9 +38,9 @@ export class MarketNavigation {
   }
 
   canWalk(x, z, currentY = 0) {
-    const { floor, player_height: height } = this.data, r = this.radius;
+    const { player_height: height } = this.data, r = this.radius;
     if (![x, z, currentY].every(Number.isFinite)) return false;
-    if (x < floor.min_xz[0] + r || x > floor.max_xz[0] - r || z < floor.min_xz[1] + r || z > floor.max_xz[1] - r) return false;
+    if (!isOnMarketFloor(x, z, r, this.data.floor)) return false;
     const y = this.heightAt(x, z, currentY);
     // 난간 옆에서 계단으로 순간 이동하거나 2층에서 바로 떨어지는 것을 막는다.
     if (Math.abs(y - currentY) > 0.2) return false;
@@ -37,7 +52,7 @@ export class MarketNavigation {
 
   move(position, dx, dz) {
     if (![dx, dz].every(Number.isFinite)) return;
-    // 작은 간격으로 검사해 느린 프레임에서도 판매대와 난간을 통과하지 않는다.
+    // 작은 간격으로 검사해 느린 프레임에서도 수조와 난간을 통과하지 않는다.
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12));
     for (let i = 0; i < steps; i++) {
       const x = position.x + dx / steps;

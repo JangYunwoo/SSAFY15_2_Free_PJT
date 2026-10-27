@@ -53,6 +53,6 @@ test('casino windows offer replay at their top-left and suspend movement while t
   assert.match(tutorial, /setLineIndex\(lineIndex \+ 1\)/);
   assert.match(tutorial, /className="casino-tutorial-speaker"/);
   assert.match(css, /\.casino-tutorial-launch \{ position: absolute; left: 7px; top: -44px;/);
-  assert.match(engine, /setCasinoTutorialOpen\(open\)/);
-  assert.match(engine, /if \(ui\.get\(\)\.casinoTutorialOpen\)/);
+  assert.match(engine, /setTutorialDialogOpen\(open\)/);
+  assert.match(engine, /if \(ui\.get\(\)\.tutorialDialogOpen\)/);
 });
