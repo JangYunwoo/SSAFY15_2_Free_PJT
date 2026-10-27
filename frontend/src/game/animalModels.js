@@ -49,8 +49,8 @@ export function duckBoatGeometry(body = '#fff8ec', dark = '#d8cfbf') {
   piece(parts, backFace(hull), '#e9e1d2', hullM);
   // 테두리 (배 가장자리를 둥글게 감싸는 고리)
   piece(parts, new THREE.TorusGeometry(1, 0.075, 8, 40).rotateX(Math.PI / 2), dark, M(0, 0.37, 0.05, 0.71, 1, 1.06));
-  // 바닥 + 나무 좌석
-  piece(parts, new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), '#cfc4b0', M(0, -0.12, 0.05, 0.6, 1, 0.92));
+  // 바닥 + 나무 좌석 · 바닥은 물(y -0.12) 위 — 배가 출렁이고 앞으로 기울어도 물이 배 안으로 비치지 않게
+  piece(parts, new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), '#cfc4b0', M(0, 0.06, 0.05, 0.68, 1, 1.01));
   piece(parts, new THREE.BoxGeometry(1, 1, 1), '#8a5a3a', M(0, 0.12, 0.42, 1.05, 0.1, 0.36));
   piece(parts, new THREE.BoxGeometry(1, 1, 1), '#7a4c30', M(0, 0.32, 0.62, 1.0, 0.36, 0.08, -0.2));
   // 날개: 배 양옆에 깃털 결이 보이는 납작한 덩어리
