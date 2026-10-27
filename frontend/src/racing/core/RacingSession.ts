@@ -42,6 +42,8 @@ import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfG
 import { CAR_SPECS } from '../vehicle/catalog/specs';
 import { Vehicle } from '../vehicle/Vehicle';
 import { Environment } from '../world/Environment';
+import { applyIslandStyle } from '../world/islandStyle';
+import { islandLook, islandLookFor } from '../islandLook';
 import { RacingLine } from '../world/RacingLine';
 import { racingLineFor } from '../world/RacingLineOptimizer';
 import { themeFor } from '../world/themes';
@@ -171,6 +173,8 @@ export class RacingSession {
   readonly input = new InputManager();
   readonly followCamera: FollowCamera;
   readonly environment: Environment;
+  /** 맵 재질을 서울섬 툰 재질로 바꾼 것 (world/islandStyle) — 세션을 닫을 때 정리 */
+  private readonly islandStyle: { dispose(): void };
   readonly player: Vehicle;
   readonly vehicles: Vehicle[] = [];
   readonly race: RaceManager | null = null;
@@ -240,11 +244,14 @@ export class RacingSession {
     const root = (this.root = document.createElement('div'));
     root.className = 'racing-root';
     if (opts.tier) root.dataset.class = opts.tier; // 클래스별 HUD (racing.css data-class)
+    if (islandLook.on) root.dataset.look = 'island'; // 섬 그림체 HUD (racing.css [data-look='island'])
     container.append(root);
 
     // --- renderer -----------------------------------------------------
-    this.renderer = new THREE.WebGLRenderer({ antialias: gfx.antialias && !gfx.postfx, powerPreference: 'high-performance' });
-    const pixelRatio = Math.min(window.devicePixelRatio, gfx.pixelRatio);
+    // 섬 그림체: 화면이 픽셀처럼 깨지지 않게 — 그래픽 '낮음'(기본값)이라도 1배 해상도 · 계단 현상 보정 켬 (단색 툰이라 부담이 적음)
+    const crisp = islandLook.on;
+    this.renderer = new THREE.WebGLRenderer({ antialias: (gfx.antialias || crisp) && !gfx.postfx, powerPreference: 'high-performance' });
+    const pixelRatio = Math.min(window.devicePixelRatio, crisp ? Math.max(1, gfx.pixelRatio) : gfx.pixelRatio);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(root.clientWidth || window.innerWidth, root.clientHeight || window.innerHeight);
     this.renderer.shadowMap.enabled = gfx.shadows;
@@ -254,11 +261,13 @@ export class RacingSession {
     this.renderer.toneMappingExposure = theme.exposure;
     this.renderer.domElement.className = 'racing-canvas';
     root.append(this.renderer.domElement);
-    this.dynamicResolution = new DynamicResolution(this.renderer, pixelRatio);
+    // 프레임이 떨어지면 해상도를 낮추는 것: 섬 그림체는 0.85배 아래로는 안 내림 (원래는 0.5배까지 → 픽셀처럼 보임)
+    this.dynamicResolution = crisp ? new DynamicResolution(this.renderer, pixelRatio, pixelRatio * 0.85, pixelRatio * 0.9) : new DynamicResolution(this.renderer, pixelRatio);
 
     // --- world --------------------------------------------------------
     this.environment = new Environment(this.scene, { shadows: gfx.shadows, shadowMapSize: gfx.shadowMapSize, theme });
     this.scene.add(this.track.root);
+    this.islandStyle = applyIslandStyle(this.track.root); // 서킷 · 주변을 서울섬 그림체로 (차는 그대로)
     const linePath = layout.minTimeLine ?? racingLineFor(track);
     this.racingLine = this.lineFor(car, linePath);
     this.racingLine.mesh.visible = false;
@@ -427,24 +436,28 @@ export class RacingSession {
   /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
+    islandLook.on = islandLookFor(entry.id); // 서울섬 그림체 레이스인지 (차 · 서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
+    // 섬 그림체: F1 은 열린 섬 카트 차체(IslandCarVisual)라 카트처럼 캐릭터가 앉음 · 차가 커서 캐릭터도 크게
+    const openSeat = car.spec.body === 'kart' || (islandLook.on && car.spec.body === 'f1');
+    const seatH = car.spec.body === 'kart' ? 1.15 : 1.7;
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
-    if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
+    if (opts.driverLook && (openSeat || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, openSeat ? seatH : 1.1) };
     // AI 카트: 그 주민이 운전석에 (닫힌 GT · F1 조종석은 헬멧 운전자 그대로, 이름만 주민)
     // AI 운전석에 섬 주민: 카트(열린 자리) · GT(유리 너머 운전석, 지붕 안에 들게 작게). F1 은 좁은 조종석이라 헬멧 운전자 그대로
-    const seated = car.spec.body === 'kart' || !!car.spec.glb;
+    const seated = openSeat || (!islandLook.on && !!car.spec.glb);
     if (opts.aiDrivers?.length && seated && !opts.net) {
       // AI 자리 수: 혼자 = ai, 같이 달리기(grid) = grid 의 AI 칸 (멀티는 차마다 화면이 달라 앉히지 않음)
       const n = opts.grid ? opts.grid.filter((g) => g.driver === 'ai').length : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
-      const height = car.spec.body === 'kart' ? 1.15 : 0.95;
+      const height = openSeat ? seatH : 0.95;
       opts = { ...opts, aiAvatars: await Promise.all(opts.aiDrivers.slice(0, n).map((d) => (d.look ? seatedAvatar(d.look, height) : Promise.resolve(null)))) };
     }
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
-      car.cls === 'formula' ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
+      car.cls === 'formula' && !islandLook.on ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
       // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
-      car.spec.glb ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
+      car.spec.glb && !islandLook.on ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
     const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery, crowdLooks: opts.crowdLooks });
     const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());
@@ -597,6 +610,8 @@ export class RacingSession {
     this.aiDecor.dispose();
     for (const v of this.vehicles) v.dispose();
     this.track.dispose();
+    this.islandStyle.dispose();
+    islandLook.on = false;
     for (const line of this.lines.values()) line.dispose();
     this.environment.dispose();
     this.hud.dispose();

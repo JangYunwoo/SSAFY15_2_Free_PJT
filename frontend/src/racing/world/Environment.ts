@@ -5,6 +5,12 @@ import type { WorldTheme } from './themes';
 /** Width of the sky HDRIs (public/hdri, 2k): sets the PMREM size, part of every PBR shader's key. */
 const SKY_WIDTH = 2048;
 
+/**
+ * 서울섬 그림체 (islandStyle.ts 와 짝): 낮 서킷은 섬과 같은 파스텔 하늘 · 빛 (game/world.js 값). 밤 서킷은 원래대로.
+ * HDRI 는 하늘에 보이지 않고 차 도장의 비침(환경맵)에만 씀.
+ */
+const ISLAND = { skyTop: '#8fd0f2', skyHorizon: '#e2f4fb', hemiSky: '#ffffff', hemiGround: '#6aa84a', hemi: 1.8, sun: '#fff1d6', sunIntensity: 2.2, ambient: 0.1 };
+
 export interface EnvironmentOptions {
   shadows: boolean;
   shadowMapSize: number;
@@ -27,23 +33,27 @@ export class Environment {
   private placeholderEnv: THREE.Texture | null = null;
   private skyTexture: THREE.Texture | null = null;
   private readonly theme: WorldTheme;
+  private readonly island: boolean;
 
   constructor(
     private readonly scene: THREE.Scene,
     options: EnvironmentOptions,
   ) {
     const theme = (this.theme = options.theme);
-    scene.background = new THREE.Color(theme.skyHorizon);
-    scene.fog = new THREE.FogExp2(theme.skyHorizon, theme.fogDensity);
+    const island = (this.island = !theme.night);
+    const skyTop = island ? ISLAND.skyTop : theme.skyTop, skyHorizon = island ? ISLAND.skyHorizon : theme.skyHorizon;
+    scene.background = new THREE.Color(skyHorizon);
+    scene.fog = new THREE.FogExp2(skyHorizon, theme.fogDensity);
 
-    this.sky = this.createSky(new THREE.Color(theme.skyTop), new THREE.Color(theme.skyHorizon), theme.night ? 1 : 0);
+    this.sky = this.createSky(new THREE.Color(skyTop), new THREE.Color(skyHorizon), theme.night ? 1 : 0);
     scene.add(this.sky);
 
-    const ambient = (this.ambient = new THREE.AmbientLight(0xffffff, theme.night ? 0.06 : 0.35));
-    const hemi = (this.hemi = theme.night ? new THREE.HemisphereLight(0x5a6c94, 0x10140e, 0.5) : new THREE.HemisphereLight(0xcfe6ff, 0x4f6b3a, 1.1));
+    const ambient = (this.ambient = new THREE.AmbientLight(0xffffff, theme.night ? 0.06 : island ? ISLAND.ambient : 0.35));
+    const hemi = (this.hemi = theme.night ? new THREE.HemisphereLight(0x5a6c94, 0x10140e, 0.5)
+      : island ? new THREE.HemisphereLight(ISLAND.hemiSky, ISLAND.hemiGround, ISLAND.hemi) : new THREE.HemisphereLight(0xcfe6ff, 0x4f6b3a, 1.1));
     // Night: the "sun" stands in for the floodlights, high above the track.
     if (theme.night) this.sunOffset.set(-35, 125, 25);
-    this.sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
+    this.sun = island ? new THREE.DirectionalLight(ISLAND.sun, ISLAND.sunIntensity) : new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
     this.sun.position.copy(this.sunOffset);
 
     if (options.shadows) {
@@ -102,12 +112,17 @@ export class Environment {
     this.envMap = pmrem.fromEquirectangular(texture).texture;
     pmrem.dispose();
 
-    this.skyTexture = texture;
-    this.scene.background = texture;
     this.scene.environment = this.envMap;
     this.scene.environmentIntensity = this.theme.envIntensity;
     this.placeholderEnv?.dispose();
     this.placeholderEnv = null;
+    // 섬 그림체: 하늘 · 빛 · 해 자리 · 안개는 섬 값 그대로 (HDRI 는 차 비침에만)
+    if (this.island) {
+      this.skyTexture = texture;
+      return;
+    }
+    this.skyTexture = texture;
+    this.scene.background = texture;
     this.sky.visible = false;
     // IBL now provides the ambient term.
     this.ambient.intensity = 0;

@@ -51,6 +51,7 @@ const fmtInt = (v: number) => Math.round(v).toLocaleString('en-US');
  */
 export class HUD {
   private readonly perfEl: HTMLDivElement;
+  private readonly perfOn: boolean;
   private readonly speedEl: HTMLDivElement;
   private readonly gearEl: HTMLDivElement;
   private readonly speedoEl: HTMLDivElement;
@@ -82,6 +83,9 @@ export class HUD {
     this.parent = parent;
     this.perfEl = document.createElement('div');
     this.perfEl.className = 'hud';
+    // FPS · frame 같은 성능 표는 개발 서버에서만 (배포 화면에는 없음) · 개발 중에도 주소에 &stats=0 이면 숨김
+    this.perfOn = !!import.meta.env?.DEV && (typeof location === 'undefined' || new URLSearchParams(location.search).get('stats') !== '0');
+    if (!this.perfOn) this.perfEl.style.display = 'none';
     const rows: [string, string][] = [
       ['fps', 'FPS'],
       ['frame', 'frame (avg/max)'],
@@ -431,7 +435,7 @@ export class HUD {
 
   toggle(): void {
     this.visible = !this.visible;
-    this.perfEl.style.display = this.visible ? '' : 'none';
+    this.perfEl.style.display = this.visible && this.perfOn ? '' : 'none';
     this.helpEl.style.display = this.visible ? '' : 'none';
   }
 
