@@ -296,6 +296,17 @@ export class Save {
       d.inventory[itemId] -= count; d.coins += sellPrice(it) * count; return null;
     });
   }
+  // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 벨이 모자라면 서버가 아무것도 안 바꾸고 부족한 벨을 알려 줌
+  checkout(outfit) {
+    if (!this.member) return Promise.resolve({ ok: false, message: '피팅룸 구매는 회원만 할 수 있어요.' });
+    const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
+    return this.memberAction(`checkout:${JSON.stringify(sorted)}`, (key) => customizationApi.checkout(sorted, key)).then((result) => {
+      if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none'))) {
+        this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
+      }
+      return result;
+    });
+  }
   // service: wear(무료) · clinic(얼굴) · salon(머리)
   changeLook(patch, service) {
     const d = this.data;
