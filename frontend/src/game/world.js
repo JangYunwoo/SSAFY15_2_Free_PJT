@@ -14,6 +14,7 @@ import { buildFarmIsland } from './farmIslandScene.js';
 import { buildRealtyOffice } from './realtyOffice.js';
 import { buildHanParks } from './hanParkScene.js';
 import { buildDowntown } from './gangnamCityScene.js';
+import { buildMulticampus } from './multicampusScene.js';
 import { buildIndustrial } from './gasanIndustrialScene.js';
 import { buildLicenseYard } from './licenseYardScene.js';
 import { buildBotanicPark } from './botanicParkScene.js';
@@ -230,6 +231,7 @@ export class World {
     this.buildWater();
     buildBridges(this, this.map);
     buildLandmarks(this, this.map);
+    buildMulticampus(this);
     buildGangwonCasino(this);
     buildFarmIsland(this);
     buildRealtyOffice(this); // 🏘️ 서울섬 부동산 건물 (realtyOffice.js)
