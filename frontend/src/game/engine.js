@@ -2679,6 +2679,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const timer = new THREE.Timer();
   timer.connect(document);
   let raf = 0, shadowKey = NaN, shadowFrame = 0;
+  const titleFocus = new THREE.Vector3();
+  // 섬 그리기 (타이틀 · 월드): 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
+  function renderIsland() {
+    const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = sk !== shadowKey || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
+    shadowKey = sk;
+    camera.updateMatrixWorld();
+    world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
+    renderer.render(world.scene, camera);
+    renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
+  }
   // 🐞 버그 신고에 붙일 FPS (1초 평균)
   let fps = 0, fpsN = 0, fpsT0 = 0;
   function frame(ts) {
@@ -2697,11 +2709,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const a = tcam.a + Math.sin(t * 0.13) * 0.4;
       camera.position.set(tcam.x + Math.sin(a) * tcam.r, tcam.h, tcam.z + Math.cos(a) * tcam.r);
       camera.lookAt(tcam.x, tcam.ly, tcam.z);
-      world.update(dt, t, null);
+      titleFocus.set(tcam.x, 0, tcam.z);
+      world.update(dt, t, null, null, titleFocus); // 보는 곳 둘레만 나무 · 나무 그림자 (안 넘기면 섬 전체를 그림)
       tickClock(dt);
       dayNight.update(gameMinutes / 60, t, camera.position);
-      world.followSun(new THREE.Vector3(tcam.x, 0, tcam.z));
-      renderer.render(world.scene, camera);
+      world.followSun(titleFocus);
+      renderIsland();
     } else if (mode === 'make') {
       // 넓은 화면: 왼쪽 판 · 오른쪽 캐릭터 / 좁은 화면: 아래 판 · 위 캐릭터
       const cam2 = stage.camera;
@@ -2722,18 +2735,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       avatar.animate(dt, t, { wave: !face && !makeView.dragging && Math.floor(t / 3) % 2 === 0, yaw: makeYaw + makeView.spin, fidget: true });
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
-      if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }
+      if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null, tour.focus); tickClock(dt); if (tour.update(dt)) endTour(); }
       else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); }
       syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
-      // 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
-      const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
-      renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = sk !== shadowKey || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
-      shadowKey = sk;
-      renderer.render(world.scene, camera);
-      renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
+      renderIsland();
     } else if (mode === 'interior' && interior) {
       const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().casinoTutorialOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
