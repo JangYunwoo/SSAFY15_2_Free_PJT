@@ -556,7 +556,7 @@ export class World {
     this.scene.add(m); this.markers.push(m);
   }
 
-  // 한강 위 놀거리: 한강 달리기 출발선, 오리배 선착장, 다리 이름표
+  // 한강 위 놀거리: 오리배 선착장, 다리 이름표
   buildRiverSpots() {
     const m = this.map, s = this.scene;
     const plank = () => { const p = toonMat({ map: plankTexture() }); return p; };
@@ -573,33 +573,6 @@ export class World {
       }
       box(len, 0.07, 0.08, '#a87448', cx, 0.58, z0 + 0.1, s); // 난간 손잡이
       this.walkRects.push({ x0, x1, z0, z1 });
-    }
-    // 한강 달리기 출발선 (여의도 한강공원)
-    //  여의도 쪽에서 북쪽으로 가다 강물·다리 앞에서 멈춤 (건너편 밤섬 모래에 놓이면 못 감) · 기울어진 마포대교 진입로가 가리면 옆 줄로
-    //  출발선 기둥 자리(±2칸)가 물·다리가 아니고 다리 띠에서 떨어진 첫 강가 모래
-    let rx = wide(-28.5), gz = null;
-    const dry = (x, z) => { const k = m.i(...m.t(x, z)); return m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE && !m.hanDeckAt(x, z); };
-    for (let i = 0; i <= 24 && gz === null; i++) {
-      const x = wide(-28.5) + (i % 2 ? -1 : 1) * Math.ceil(i / 2);
-      for (let z = warpZ(x, wide(26)); z > warpZ(x, wide(6)); z -= 0.5) {
-        const k = m.i(...m.t(x, z));
-        if (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) break;
-        if (m.tile[k] !== T.SAND) continue;
-        const cz = Math.floor(z + HZ) + 0.5 - HZ;
-        if ([-2.5, -1.9, 0, 1.9, 2.5].every((dx) => dry(x + dx, cz) && dry(x + dx, cz + 1.6))) { rx = x; gz = cz; }
-        break;
-      }
-    }
-    if (gz !== null) {
-      const gate = new THREE.Group(); gate.position.set(rx, 0, gz);
-      for (const gx of [-1.9, 1.9]) { box(0.25, 2.8, 0.25, '#fff8ec', gx, 1.4, 0, gate); sph(0.22, '#ff8fa3', gx, 2.9, 0, gate); }
-      const banner = new THREE.Mesh(rbox(3.6, 0.6, 0.08), toonMat({ map: signTexture('한강 달리기', { w: 128, h: 26, size: 14, bg: '#ffd166' }) }));
-      banner.position.set(0, 2.45, 0); gate.add(banner);
-      for (let i = 0; i < 6; i++) box(0.3, 0.02, 0.3, i % 2 ? '#6b4f2e' : '#ffffff', -1.5 + i * 0.6, 0.02, 0.4, gate);
-      s.add(gate);
-      this.addCollider({ type: 'c', x: rx - 1.9, z: gz, r: 0.3 }); this.addCollider({ type: 'c', x: rx + 1.9, z: gz, r: 0.3 });
-      this.addMarker(rx, 3.6, gz);
-      this.interactables.push({ x: rx, z: gz + 0.6, r: 1.9, label: '해변 달리기', kind: 'minigame', game: 'runner', ret: [rx, gz + 1.6] });
     }
     // 오리배 선착장 (성동구 한강공원)
     const ox = wide(31.5);
