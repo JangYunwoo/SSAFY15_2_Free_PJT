@@ -22,6 +22,9 @@ public class CustomizationController {
     @GetMapping("/me/customization") Object state(Authentication a) { return service.state(account(a)); }
     @PutMapping("/me/customization/profile") Object profile(Authentication a,@RequestBody Map<String,Object> look) { return service.initialize(account(a),look); }
     @PostMapping("/me/customization/purchases") Object buy(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Purchase r) { return service.purchase(account(a),r.itemId(),r.count(),key); }
+    record Checkout(@NotNull Map<String,String> outfit) {}
+    /** 👗 피팅룸: 입어 본 착장의 없는 아이템을 모두 사고 그대로 장착 (한 번에) */
+    @PostMapping("/me/customization/checkout") Object checkout(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Checkout r) { return service.checkout(account(a),r.outfit(),key); }
     @PutMapping("/me/customization/equipment") Object equip(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Equip r) { return service.equip(account(a),r.slot(),r.itemId(),key); }
     @PutMapping("/me/customization/base") Object base(Authentication a,@RequestHeader("Idempotency-Key") String key,@RequestBody Map<String,Object> patch) { return service.base(account(a),patch,key); }
     record OutfitName(@NotBlank String name) {}

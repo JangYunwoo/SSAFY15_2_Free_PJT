@@ -14,6 +14,7 @@ import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
 import { InteriorView } from './interiorCamera.js';
+import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.js';
 import { moveDir } from './followCamera.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
@@ -111,6 +112,7 @@ export class Interior {
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
     this.setLook(look);
     this.yaw = Math.PI;
+    this.mirror = { yaw: 0, spin: 0, held: false }; // 거울 보며 돌린 캐릭터 방향 (mirrorSpin.js)
     // 따라가기 카메라 (cameraPose 로만 잡는 실내 = 농장 빌딩은 그대로)
     this.view = this.followCamera ? new InteriorView(this) : null;
   }
@@ -453,6 +455,11 @@ export class Interior {
     if (this.canWalk(p.x, p.z + dz)) p.z += dz;
   }
 
+  // 거울 보며 캐릭터 돌리기 (mirrorSpin.js): 끄는 동안 손을 따라 돌고 놓으면 부드럽게 멈춤 · 정면 버튼
+  spinMirror(dx, dt) { spinMirror(this.mirror, dx, dt); }
+  releaseMirror(still = false) { releaseMirror(this.mirror, still); }
+  faceFront() { faceFront(this.mirror); }
+
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
   //  mirror: 거울 보며 고르는 중 ('face' 성형외과·미용실 / 'body' 옷) → 카메라 쪽으로 돌아서고 카메라가 다가감
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
@@ -486,7 +493,9 @@ export class Interior {
       this.yaw = Math.atan2(dx, dz);
     }
     if (camMode === 'follow' && this.view.bodyYaw() !== null) this.yaw = this.view.bodyYaw(); // 1인칭: 몸은 늘 보는 쪽
-    if (mirror) this.yaw = 0;
+    // 거울 보기: 정면을 보다가 끌어서 돌린 만큼 (손을 떼면 돌던 힘이 부드럽게 줄어듦) · 거울을 그만 보면 다음에 다시 정면부터
+    if (mirror) { stepMirror(this.mirror, dt); this.yaw = this.mirror.yaw; }
+    else Object.assign(this.mirror, { yaw: 0, spin: 0, held: false });
     this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw, fidget: true });
     if (this.keeper) {
       const d = Math.hypot(p.x, p.z + 2.9);

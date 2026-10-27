@@ -1861,7 +1861,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
   }
 
-  const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0 };
+  // 거울 보며 고르는 가게 (성형외과 · 미용실 = 얼굴 / 편집샵 · 피팅룸 · 옷장 = 온몸) → 이때 화면을 끌면 내 캐릭터가 돎
+  const mirrorView = () => {
+    const shop = ui.get().shop?.kind;
+    return shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
+  };
+  const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0 };
   const onDown = (e) => {
     if (ui.get().exitConfirm) return;
     canvas.focus({ preventScroll: true });
@@ -1876,8 +1881,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true } }); }
       return;
     }
-    if (mode !== 'world' && !(mode === 'interior' && interior?.view)) return;
-    Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
+    // 거울 보는 중: 상점 판 밖(게임 화면)을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 좌우로 돌림 (판 안 목록 스크롤 · 버튼은 판이 받음)
+    const spin = mode === 'interior' && !!interior && !!mirrorView() && e.isPrimary !== false;
+    if (!spin && mode !== 'world' && !(mode === 'interior' && interior?.view)) return;
+    Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), spin, mt: performance.now() });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     canvas.classList.add('grabbing');
     hideHint();
@@ -1885,6 +1892,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onMove = (e) => {
     if (!drag.on) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
+    if (drag.spin) {
+      const now = performance.now();
+      interior?.spinMirror(e.clientX - drag.x, (now - drag.mt) / 1000);
+      drag.x = e.clientX; drag.y = e.clientY; drag.mt = now;
+      return;
+    }
     if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
     else {
       cam.yaw -= (e.clientX - drag.x) * 0.006;
@@ -1897,6 +1910,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.release(); return; }
     if (!drag.on) return;
     drag.on = false; canvas.classList.remove('grabbing'); makeView.dragging = false;
+    // 멈췄다 뗐으면(마지막으로 움직인 지 0.1초 넘게) 그 자리에서 멈춤 · 휙 밀고 뗐으면 조금 더 돌다 멈춤
+    if (drag.spin) { drag.spin = false; interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) clickMove(e.clientX, e.clientY);
   };
   const onCtx = (e) => e.preventDefault();
@@ -2736,7 +2751,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
     } else if (mode === 'interior' && interior) {
       const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().casinoTutorialOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
-      const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
+      const mirror = mirrorView();
       insideNearest = interior.update(dt, t, keys, busy, mirror, stick);
       if (interior.farmTower) farm.tick(); // 다음 단계 시각이 지나면 내 텃밭 다시 부르기 (→ changed → 방 다시 그림)
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
@@ -3596,6 +3611,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); ui.set({ shop: { kind: shop, market: true } }); return true;
     },
     previewLook(patch) { showLook({ ...S.look, ...patch }); marketAppearance.render(); },
+    // 거울 보며 돌려 본 캐릭터를 다시 앞모습으로 (상점 · 피팅룸 '정면' 버튼)
+    faceFront() { interior?.faceFront?.(); },
     drawingPlayer: () => ({ id: S.playerId, nickname: S.name }),
     applyDrawingState(state) {
       if (!save.member || !save.authenticated || state?.playerId !== save.playerId || !state.look || !Array.isArray(state.house) || !state.inventory || !Number.isFinite(state.coins) || !Number.isFinite(state.revision)) {
@@ -3724,6 +3741,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } catch (e) { sfx.miss(); toast(e.message); }
     },
     async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
+    // 👗 피팅룸: 입어 본 착장을 한 번에 사고 입기
+    async checkout(outfit) {
+      const r = await save.checkout(outfit);
+      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast('입어 본 옷을 그대로 입었어요!'); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
+    },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
       if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }

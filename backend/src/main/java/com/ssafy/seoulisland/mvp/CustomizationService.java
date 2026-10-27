@@ -237,6 +237,56 @@ public class CustomizationService {
             return view(p);
         });
     }
+    /**
+     * 👗 피팅룸 한 번에 구매: 입어 본 착장 { 부위: 아이템 id } 중 없는 것을 모두 사고, 착장 그대로 장착한다 (한 트랜잭션 · 같은 키는 처음 응답).
+     * 부위는 옷 부위(OUTFIT_SLOTS)만 · 벗은 부위는 기본 옷(tee · pants · none) · 한벌옷과 상의/하의를 같이 입은 착장은 거절.
+     * 벨이 모자라면 아무것도 사거나 바꾸지 않고 INSUFFICIENT_COINS (details: total 합계 · coins 가진 벨 · shortfall 모자란 벨).
+     */
+    public Object checkout(UUID account,Map<String,String> outfit,String key) {
+        UUID p=player(account);
+        if(outfit==null || outfit.isEmpty() || outfit.size()>OUTFIT_SLOTS.size()) throw new ApiProblem(400,"INVALID_OUTFIT","입어 본 옷이 없어요.");
+        for(var e:outfit.entrySet()) {
+            String slot=e.getKey(), id=e.getValue();
+            if(!OUTFIT_SLOTS.contains(slot) || id==null || id.isBlank()) throw new ApiProblem(400,"INVALID_OUTFIT","옷 부위가 올바르지 않습니다: "+slot);
+            if(!bare(slot,id) && !slot.equals(catalog.item(id).path("slot").asText())) throw new ApiProblem(400,"INVALID_OUTFIT","부위에 맞지 않는 아이템입니다: "+id);
+        }
+        String onepiece=outfit.getOrDefault("onepiece","none");
+        if(!bare("onepiece",onepiece) && (!bare("top",outfit.getOrDefault("top","tee")) || !bare("bottom",outfit.getOrDefault("bottom","pants"))))
+            throw new ApiProblem(400,"INVALID_OUTFIT","한벌옷은 상의 · 하의와 함께 입을 수 없어요.");
+        return once(p,"CUSTOMIZATION_CHECKOUT",key,new TreeMap<>(outfit),operation->{
+            if(column(p,"base_look").isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
+            var stock=stock(p);
+            List<String> buy=outfit.entrySet().stream().filter(e->!bare(e.getKey(),e.getValue()) && !stock.containsKey(e.getValue())).map(Map.Entry::getValue).distinct().toList();
+            long total=0;
+            for(String id:buy) {
+                var item=catalog.item(id);
+                if(item.path("reward").asBoolean(false)) throw new ApiProblem(422,"REWARD_ONLY","보상으로만 받는 아이템이에요: "+item.path("name").asText());
+                total+=item.path("price").asLong();
+            }
+            if(total>0) {
+                int changed=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? AND coin_balance>=?").params(total,p,total).update();
+                if(changed!=1) {
+                    long coins=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+                    throw new ApiProblem(422,"INSUFFICIENT_COINS",(total-coins)+"벨이 모자라요.",Map.of("total",total,"coins",coins,"shortfall",total-coins));
+                }
+                for(String id:buy) db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT(player_id,item_code) DO NOTHING").params(p,id).update();
+                db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) SELECT ?,id,?,coin_balance,'SHOP_PURCHASE',?,?,'PRIMARY' FROM players WHERE id=?")
+                    .params(UUID.randomUUID(),-total,operation,operation,p).update();
+            }
+            var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped");
+            // 한벌옷을 먼저 (입으면 상의 · 하의를 벗김) → 나머지 부위
+            List<String> order=new ArrayList<>(outfit.keySet()); order.sort(Comparator.comparing(s->!s.equals("onepiece")));
+            for(String slot:order) {
+                String id=outfit.get(slot);
+                if(bare(slot,id)) equipped.remove(slot);
+                else { exclusive(equipped,slot); equipped.put(slot,id); }
+            }
+            update(p,"equipped",equipped);
+            if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece)) clearGeneratedSlot(p,"TOP"); // 그려 입던 윗옷은 벗음
+            Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("bought",buy); r.put("spent",total);
+            return r;
+        });
+    }
     public Object equip(UUID account,String slot,String id,String key) {
         UUID p=player(account);
         if(!SLOTS.contains(slot)) throw new ApiProblem(400,"INVALID_SLOT","지원하지 않는 장착 부위입니다.");
