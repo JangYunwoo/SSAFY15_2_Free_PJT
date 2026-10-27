@@ -155,9 +155,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 독립문 자리 서울역을 서쪽 빈 땅까지 넓힘 (16×11칸): 잔디 칸 1907 → 1901 · 길가 장식 1067 → 1072개
   // 서울역 부지를 의주로와 1칸 띄워 서쪽으로 (역사는 남북으로 길게 서쪽 끝 · 동쪽은 역 광장): 잔디 칸 1901 그대로 · 길가 장식 1072 → 1054개
   // 은평한옥마을을 36×28칸으로 넓히고(서쪽 바닷가 ~ 남쪽 개울 머리) 스타벅스 팀버 DT 를 마을 동쪽으로: 잔디 칸 1901 → 1901 · 길가 장식 1054 → 1062개
+  // 흥인지문 · 숭례문을 지움 (부지가 시가지로 · 옛 숭례문 자리는 차도 없이): 잔디 칸 1901 그대로 · 길가 장식 1062 → 1065개
   assert.equal(seeded, 1901);
-  assert.equal(props.length, 1062);
-  assert.equal((h >>> 0).toString(16), '479bf1a1');
+  assert.equal(props.length, 1065);
+  assert.equal((h >>> 0).toString(16), 'cb879779');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

@@ -27,7 +27,7 @@
   ]},
   {"id": "guide.tomorrow.1", "topic": "tomorrow", "replies": [
     {"text": "음, 그때 봐서요! 아마 안내소 갔다가 또 어딘가 걷겠죠.", "emotion": "happy"},
-    {"text": "있잖아요, 내일은 흥인지문 쪽 골목을 걸어 볼까 해요. 마음이 바뀔 수도 있지만요!", "emotion": "happy"}
+    {"text": "있잖아요, 내일은 DDP 쪽 골목을 걸어 볼까 해요. 마음이 바뀔 수도 있지만요!", "emotion": "happy"}
   ]},
   {"id": "guide.meal.1", "topic": "meal", "replies": [
     {"text": "아직이요, 걷다 보면 자꾸 까먹어요. 명동 칼국숫집 가려고요!", "emotion": "neutral"},

@@ -76,9 +76,7 @@ export const LANDMARKS = [
   { id: 'bugak', gu: '종로구', x: 11.0, z: -14.3, hw: 2.4, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },   // 북악스카이웨이 팔각정 (야경 전망대) — 경복궁 뒤에 가려져서 경복궁 동쪽(예전 내 집 자리)으로
   { id: 'gwanghwamun', gu: '종로구', x: 0.5, z: -4, hw: 2.4, hd: 3.2, zone: 1, ground: 'plaza', door: [0, 3.5] },
   { id: 'cheonggye', gu: '종로구', x: 8.7, z: -1.3, hw: 4, hd: 3, zone: 1, ground: 'plaza', door: [-4.5, 0] },   // 청계광장 (청계천 시작) — 광화문광장 동쪽 · 출입구는 광장 쪽 틈
-  { id: 'heunginjimun', gu: '종로구', x: 21, z: -5.5, hw: 2, hd: 1.4, zone: 1, door: [0, 2] },
   { id: 'ddp', gu: '중구', x: 20.5, z: 4.5, hw: 3.2, hd: 2.3, zone: 1, ground: 'plaza', door: [0, -2.8] },
-  { id: 'sungnyemun', gu: '중구', x: -2.5, z: 6, hw: 1.8, hd: 1.4, zone: 1, door: [0, 2] },
   { id: 'namsan', gu: '중구', x: 8, z: 12, hw: 6.5, hd: 6, zone: 2, door: [-6.5, 0] },
   { id: 'museum', gu: '용산구', x: 2.5, z: 27.5, hw: 4, hd: 2.4, zone: 1, ground: 'plaza', door: [0, -3] },
   { id: 'seoulforest', gu: '성동구', x: 36, z: 11, hw: 5, hd: 3.5, zone: 2, door: [-5, 0] },
@@ -104,7 +102,7 @@ export const LANDMARKS = [
   { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 편집샵
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
   { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
-  { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (흥인지문 북쪽 · 팔각정에 자리를 내줌)
+  { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (DDP 북쪽 · 팔각정에 자리를 내줌)
   { id: 'bank', gu: '영등포구', x: -29.2, z: 27.5, hw: 3.3, hd: 2.5, zone: 1, ground: 'plaza', door: [0, 3.0] },   // 서울섬 은행 (한국은행 구 본관 모델 · 여의도 국회의사당과 63빌딩 사이 · 로또 · 대출)
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)

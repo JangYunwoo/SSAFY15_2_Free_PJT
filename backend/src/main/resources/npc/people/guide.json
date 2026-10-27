@@ -21,7 +21,7 @@
     { "player": "지수", "context": "처음 만남", "says": "안녕하세요!", "emotion": "happy",
       "speech": "어서 오세요, 명동 안내원 별이예요! 섬엔 언제 오셨어요? 가 보고 싶은 동네 있으면 말해요.", "memory": "" },
     { "player": "도윤", "context": "처음 만남", "says": "어디 가 볼 만해요?", "emotion": "happy",
-      "speech": "남산 어때요? 저녁에 올라가면 섬 불빛이 한눈에 보여요. 있잖아요, 숭례문 쪽 지름길도 알려 줄게요!", "memory": "" },
+      "speech": "남산 어때요? 저녁에 올라가면 섬 불빛이 한눈에 보여요. 있잖아요, 명동 쪽 지름길도 알려 줄게요!", "memory": "" },
     { "player": "지수", "context": "2번째 만남 · 지금 이야기 중", "says": "요즘 너무 힘들어요", "emotion": "sad",
       "speech": "아이고, 많이 지쳤구나… 오늘은 힘든 얘기 다 털어놔요. 다 듣고 나서 맛있는 데 하나 알려 줄게요.", "memory": "요즘 힘들다고 했음" },
     { "player": "도윤", "context": "처음 만남", "says": "너 AI지?", "emotion": "surprised",
@@ -67,7 +67,7 @@
     { "slot": "notebook",  "from": "05:00", "to": "08:00", "doing": "rest",  "mood": 0.0,  "about": "하숙집 앞에서 걷기 수첩 정리하는 중",   "pick": ["guide_notebook", "guide_stretch"] },
     { "slot": "street",    "from": "08:00", "to": "10:00", "doing": "walk",  "mood": 0.0,  "about": "명동 거리 한 바퀴 걷는 중",           "pick": ["guide_street_w", "guide_street_e", "guide_peek_shops"] },
     { "slot": "desk",      "from": "10:00", "to": "18:00", "doing": "work",  "mood": 0.0,  "about": "명동 관광안내소에서 길 안내하는 중",     "pick": ["guide_desk", "guide_map_wave", "guide_lost_traveler", "guide_lunch"] },
-    { "slot": "explore",   "from": "18:00", "to": "24:00", "doing": "walk",  "mood": 0.1,  "about": "안 가 본 동네 찾아 저녁 산책 하는 중",   "pick": ["guide_walk_namsan", "guide_walk_sungnyemun", "guide_walk_ddp", "guide_walk_heunginjimun", "guide_walk_itaewon"] }
+    { "slot": "explore",   "from": "18:00", "to": "24:00", "doing": "walk",  "mood": 0.1,  "about": "안 가 본 동네 찾아 저녁 산책 하는 중",   "pick": ["guide_walk_namsan", "guide_walk_ddp", "guide_walk_itaewon"] }
   ],
   "play": ["kart", "catchball", "karaoke"],
   "refuse": [

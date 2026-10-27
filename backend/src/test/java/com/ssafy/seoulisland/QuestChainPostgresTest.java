@@ -162,6 +162,10 @@ class QuestChainPostgresTest {
             }
         }
         assertThat(quests.get("SEOUL_FIRST_2").path("prerequisiteCode").asText()).isEqualTo("SEOUL_FIRST_1");
+        // 흥인지문 · 숭례문은 섬에서 빠졌다: 성문 목표는 숨기고 성문만 도는 데일리 · 반복 퀘스트는 내렸다.
+        assertThat(quests).doesNotContainKeys("DAILY_GATES","REPEAT_GATE_PATROL");
+        assertThat(quests.get("SEOUL_FIRST_2").path("checkpoints").findValuesAsString("code")).containsExactly("DDP");
+        assertThat(quests.toString()).doesNotContain("SUNGNYEMUN","HEUNGINJIMUN","sungnyemun","heunginjimun","숭례문","흥인지문");
         assertThat(quests.get("HANGANG_1").path("prerequisiteCode").asText()).isEqualTo("SEOUL_FIRST_1");
         assertThat(quests.get("FRUIT_DELIVERY_001").path("prerequisiteCode").isNull()).isTrue();
     }
@@ -182,7 +186,7 @@ class QuestChainPostgresTest {
         u.accept("SEOUL_FIRST_1",409);
         // 멀리서 보낸 도착, 다른 퀘스트의 지점, 엉뚱한 실행 형식은 진행도를 올리지 않는다.
         assertThat(u.arrive(id,"GYEONGBOK",60,60,422).path("code").asText()).isEqualTo("CHECKPOINT_TOO_FAR");
-        assertThat(u.arrive(id,"SUNGNYEMUN",-0.6,7.9,404).path("code").asText()).isEqualTo("CHECKPOINT_NOT_FOUND");
+        assertThat(u.arrive(id,"DDP",30,-8.5,404).path("code").asText()).isEqualTo("CHECKPOINT_NOT_FOUND");
         u.call("POST","/quest-runs/"+id+"/checkpoints/GYEONGBOK","bad-body",Map.of("x",2.9,"z",-5.5,"count",9),400);
         u.call("POST","/collectibles/10000000-0000-0000-0000-000000000001/collect","fruit-on-visit",Map.of("questRunId",id),422);
         assertThat(u.claim(id,"early",422).path("code").asText()).isEqualTo("QUEST_NOT_READY");
@@ -230,6 +234,8 @@ class QuestChainPostgresTest {
 
         // 다음 단계와 다른 체인이 열린다.
         var second=u.accept("SEOUL_FIRST_2",201).path("questRunId").asText();
+        // 내린 성문 목표는 진행도에 안 들어간다 (행은 도착 기록 때문에 남아 있음)
+        assertThat(u.arrive(second,"SUNGNYEMUN",-0.5,5.4,404).path("code").asText()).isEqualTo("CHECKPOINT_NOT_FOUND");
         u.visitAll(quests.get("SEOUL_FIRST_2"),second);
         u.claim(second,"claim-2",201);
         String hangang=u.accept("HANGANG_1",201).path("questRunId").asText();
@@ -313,7 +319,7 @@ class QuestChainPostgresTest {
             clock.now=Instant.parse("2026-10-20T21:00:00Z");
             User a=new User(), b=new User(); var definitions=catalog(a);
             var daily=definitions.values().stream().filter(q->"DAILY".equals(q.path("repeatType").asText())).toList();
-            assertThat(daily).hasSize(12);
+            assertThat(daily).hasSize(11); // DAILY_GATES 는 흥인지문 · 숭례문을 빼면서 내림
             Set<String> offered=new HashSet<>();
             for(var q:daily) if(q.path("dailyAvailable").asBoolean()) offered.add(q.path("code").asText());
             assertThat(offered).hasSize(3);
@@ -335,17 +341,17 @@ class QuestChainPostgresTest {
             clock.now=Instant.parse("2026-10-20T21:00:00Z");
             User u=new User(), other=new User(); var quests=catalog(u);
             for(int i=0;i<5;i++) {
-                String id=u.accept("REPEAT_GATE_PATROL",201).path("questRunId").asText();
+                String id=u.accept("REPEAT_RIVER_DELIVERY",201).path("questRunId").asText();
                 other.claim(id,"not-my-run-"+i,404);
-                u.visitAll(quests.get("REPEAT_GATE_PATROL"),id);
+                u.visitAll(quests.get("REPEAT_RIVER_DELIVERY"),id);
                 u.claim(id,"repeat-reward-"+i,201);
-                if(i<4) assertThat(u.accept("REPEAT_GATE_PATROL",409).path("code").asText()).isEqualTo("QUEST_COOLDOWN");
+                if(i<4) assertThat(u.accept("REPEAT_RIVER_DELIVERY",409).path("code").asText()).isEqualTo("QUEST_COOLDOWN");
                 clock.now=clock.now.plusSeconds(121);
             }
             assertThat(u.balance()).isEqualTo(150); assertThat(other.balance()).isZero();
-            assertThat(u.accept("REPEAT_GATE_PATROL",409).path("code").asText()).isEqualTo("QUEST_DAILY_LIMIT");
+            assertThat(u.accept("REPEAT_RIVER_DELIVERY",409).path("code").asText()).isEqualTo("QUEST_DAILY_LIMIT");
             clock.now=clock.now.plusSeconds(86400);
-            u.accept("REPEAT_GATE_PATROL",201);
+            u.accept("REPEAT_RIVER_DELIVERY",201);
         } finally { clock.now=Instant.now(); }
     }
 

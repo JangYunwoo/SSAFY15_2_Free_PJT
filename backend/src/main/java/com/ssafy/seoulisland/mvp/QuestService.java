@@ -127,7 +127,7 @@ public class QuestService {
         Instant now=clock.instant();
         Set<String> selected=dailySelection(now);
         Map<UUID,List<Map<String,Object>>> checkpoints=new HashMap<>();
-        db.sql("SELECT quest_definition_id,code,label,landmark_id,position::text AS position,radius,night_only FROM quest_checkpoints ORDER BY quest_definition_id,sort_order")
+        db.sql("SELECT quest_definition_id,code,label,landmark_id,position::text AS position,radius,night_only FROM quest_checkpoints WHERE active ORDER BY quest_definition_id,sort_order")
             .query((rs,n) -> {
                 var c=new LinkedHashMap<String,Object>();
                 c.put("code",rs.getString("code")); c.put("label",rs.getString("label"));
@@ -246,9 +246,9 @@ public class QuestService {
                 }
             }
             JsonNode config=json.readTree(q.get("objective_config").toString());
-            // VISIT 목표 수는 저장된 도착 지점 수가 기준이다 (설정 값과 어긋나도 진행 불가 상태가 되지 않게).
+            // VISIT 목표 수는 저장된 (내리지 않은) 도착 지점 수가 기준이다 (설정 값과 어긋나도 진행 불가 상태가 되지 않게).
             int target="VISIT".equals(config.path("type").asText())
-                ? db.sql("SELECT count(*) FROM quest_checkpoints WHERE quest_definition_id=?").param(q.get("id")).query(Integer.class).single()
+                ? db.sql("SELECT count(*) FROM quest_checkpoints WHERE quest_definition_id=? AND active").param(q.get("id")).query(Integer.class).single()
                 : config.path("targetCount").asInt();
             if (target<1) throw new ApiProblem(409,"QUEST_NOT_AVAILABLE","지금은 받을 수 없는 퀘스트입니다.");
             UUID id=UUID.randomUUID();
@@ -315,7 +315,7 @@ public class QuestService {
                 throw new ApiProblem(409,"QUEST_NOT_IN_PROGRESS","진행 중인 퀘스트가 아닙니다.");
             if (!"VISIT".equals(objective(r.get("quest_definition_id")).path("type").asText()))
                 throw new ApiProblem(422,"WRONG_QUEST_TYPE","장소를 찾아가는 퀘스트가 아닙니다.");
-            var c=db.sql("SELECT id,label,(position->>'x')::float8 AS x,(position->>'z')::float8 AS z,radius::float8 AS radius,night_only FROM quest_checkpoints WHERE quest_definition_id=? AND code=?")
+            var c=db.sql("SELECT id,label,(position->>'x')::float8 AS x,(position->>'z')::float8 AS z,radius::float8 AS radius,night_only FROM quest_checkpoints WHERE quest_definition_id=? AND code=? AND active")
                 .params(r.get("quest_definition_id"),code).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional()
                 .orElseThrow(() -> new ApiProblem(404,"CHECKPOINT_NOT_FOUND","이 퀘스트의 목표 장소가 아닙니다."));
             double[] at=islandPosition(p,"장소 도착을 기록할");
@@ -328,7 +328,7 @@ public class QuestService {
             int inserted=db.sql("INSERT INTO quest_run_checkpoints(quest_run_id,checkpoint_id) VALUES(?,?) ON CONFLICT DO NOTHING")
                 .params(runId,c.get("id")).update();
             if (inserted==0) throw new ApiProblem(409,"CHECKPOINT_ALREADY_REACHED","이미 기록한 장소입니다.");
-            int count=db.sql("SELECT count(*) FROM quest_run_checkpoints WHERE quest_run_id=?").param(runId).query(Integer.class).single();
+            int count=db.sql("SELECT count(*) FROM quest_run_checkpoints r JOIN quest_checkpoints c ON c.id=r.checkpoint_id WHERE r.quest_run_id=? AND c.active").param(runId).query(Integer.class).single();
             String state=count>=((Number)r.get("target_count")).intValue()?"READY_TO_CLAIM":"IN_PROGRESS";
             db.sql("UPDATE quest_runs SET current_count=?,status=? WHERE id=?").params(count,state,runId).update();
             var result=new LinkedHashMap<String,Object>();

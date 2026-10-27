@@ -44,9 +44,7 @@
     { "id": "guide_lost_traveler",    "at": "myeongdong.street_w", "minutes": 40,  "anim": "stand",  "about": "길 잃은 여행자를 데려다주는 중",           "weight": { "base": 0.9, "tf": 0.3 }, "mutter": "desk", "joy": 0.05 },
     { "id": "guide_lunch",            "at": "myeongdong.boarding", "minutes": 40,  "anim": "sit",    "about": "하숙집 앞에서 점심 먹는 중",              "weight": { "base": 1.2 }, "once": true, "mutter": "desk" },
     { "id": "guide_walk_namsan",      "at": "namsan",              "minutes": 60,  "anim": "stand",  "about": "남산 입구까지 저녁 산책 하는 중",          "weight": { "base": 1.0, "sn": 0.3 }, "needs": { "energy": ">0.4" }, "mutter": "explore" },
-    { "id": "guide_walk_sungnyemun",  "at": "sungnyemun",          "minutes": 60,  "anim": "stand",  "about": "숭례문 앞까지 저녁 산책 하는 중",          "weight": { "base": 0.9 }, "mutter": "explore" },
     { "id": "guide_walk_ddp",         "at": "ddp",                 "minutes": 60,  "anim": "stand",  "about": "동대문디자인플라자까지 걸어가 보는 중",     "weight": { "base": 0.8, "sn": 0.3 }, "needs": { "energy": ">0.5" }, "mutter": "explore" },
-    { "id": "guide_walk_heunginjimun", "at": "heunginjimun",       "minutes": 60,  "anim": "stand",  "about": "흥인지문까지 처음 가 보는 길 걷는 중",      "weight": { "base": 0.7, "sn": 0.2 }, "needs": { "energy": ">0.5" }, "mutter": "explore" },
     { "id": "guide_walk_itaewon",     "at": "itaewon",             "minutes": 60,  "anim": "stand",  "about": "이태원 골목 구경 가는 중",               "weight": { "base": 0.8, "ei": 0.3 }, "needs": { "energy": ">0.4" }, "mutter": "explore" },
 
     { "id": "remi_sleep",      "at": "karaoke.back",  "minutes": 300, "anim": "sleep",  "about": "노래방 뒤 옥탑방에서 자는 중",            "weight": { "base": 1 }, "mutter": "sleep" },
