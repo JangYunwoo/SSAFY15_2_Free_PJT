@@ -20,3 +20,5 @@ cd frontend
 node --test tests/npcOnboarding.test.js tests/tutorial.test.js tests/garageJob.test.js
 npm.cmd run build
 ```
+
+브라우저 E2E는 백엔드, 프런트엔드, QA PostgreSQL 및 fake generation worker를 함께 기동한 환경에서 실행한다. 실제 Hunyuan 호출은 CI에서 사용하지 않는다.
