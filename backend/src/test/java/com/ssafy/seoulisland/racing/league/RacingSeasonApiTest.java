@@ -151,10 +151,10 @@ class RacingSeasonApiTest {
         assertThat(publicTitles.body()).anyMatch(row -> row.path("nickname").asString().equals(w.nickname())
                 && row.path("title").asString().equals(title));
         db.sql("DELETE FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%'").param(w.id()).update();
-        ranked(w, 0.5);
+        ranked(w, 1.0);
         assertThat(db.sql("SELECT COUNT(*) FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%'")
                 .param(w.id()).query(Integer.class).single()).isEqualTo(1);
-        ranked(w, 0.5);
+        ranked(w, 1.0);
         assertThat(db.sql("SELECT COUNT(*) FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%'")
                 .param(w.id()).query(Integer.class).single()).isEqualTo(1);
         // 6b: 섬에서 F1 차체(realModel f1)로 · 슈퍼카보다 빠른 튜닝
