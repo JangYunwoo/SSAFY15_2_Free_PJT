@@ -6,6 +6,7 @@ import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokc
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
+import { gyeongbokNight } from './gyeongbokNight.js';
 import { buildChangpowonGarden } from './changpowonScene.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { giraffeGeometry } from './animalModels.js';
@@ -161,9 +162,12 @@ const B = {
   //   → 근정전 마당(박석 · 어도 · 품계석 · 사방 행각) → 2단 월대 위 2층 근정전 → 사정전
   //  서쪽 연못 위 경회루(돌기둥 누각 · 돌다리 셋) · 북동 둥근 연못 향원정(육각 2층 정자 · 취향교) · 동쪽 동궁(자선당) · 동·서·북 담장 문루
   //  가운데 길(어도)은 광화문부터 근정전 앞까지 막힘 없이 걸어 들어감 (문마다 가운데 칸만 열림)
-  gyeongbok({ M, col, colC, sign, tree, l }) {
+  gyeongbok(ctx) {
+    const { M, col, colC, sign, tree, l } = ctx;
     const hw = l.hw - 0.3, hd = l.hd - 0.3; // 궁성 담장 가운데 줄
     const WALL = '#d8c7a4', PAVE = '#d9d2c3', PAVE2 = '#cdc5b3', WATER = '#4fa8e0', BRONZE = '#6b5b3e';
+    // 밤 조명 자리 (gyeongbokNight.js): [x, z, 폭, 깊이, 바닥 y, 높이, 빛 색] · 담장은 호박색, 석축은 금빛, 전각은 밝은 금빛
+    const lit = [], AMBER = '#ffa53d', GOLD = '#ffc35c', HALL = '#ffd27a';
     // 궁성 담장: 돌 아랫단 + 흙벽 + 두 겹 기와 (충돌체는 담장 줄 그대로)
     const wall = (x0, z0, x1, z1, h = 1.25) => {
       const w = Math.abs(x1 - x0) || 0.34, d = Math.abs(z1 - z0) || 0.34, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -171,6 +175,7 @@ const B = {
       M.box(w, h - 0.32, d, WALL, cx, 0.32 + (h - 0.32) / 2, cz);
       M.box(w + 0.34, 0.1, d + 0.34, GIWA, cx, h + 0.05, cz);
       M.box(w + 0.12, 0.12, d + 0.12, GIWA, cx, h + 0.15, cz);
+      lit.push([cx, cz, w, d, 0, h + 0.1, AMBER]);
       col(cx - w / 2 - 0.04, cx + w / 2 + 0.04, cz - d / 2 - 0.04, cz + d / 2 + 0.04);
     };
     // 행각(회랑): 돌 기단 + 흙벽 + 붉은 기둥 줄 + 단청 띠 + 기와지붕
@@ -187,6 +192,7 @@ const B = {
       M.box(W2 + 0.06, 0.12, D2 + 0.06, DAN, cx, 1.08, cz);
       M.box(W2 + 0.02, 0.05, D2 + 0.02, '#c8473a', cx, 1.0, cz);
       M.hanokRoof(along ? len + 0.4 : 1.55, along ? 1.55 : len + 0.4, 0.5, GIWA, cx, 1.14, cz);
+      lit.push([cx, cz, W2 - 0.12, D2 - 0.12, 0.18, 0.96, AMBER]);
       col(cx - W2 / 2, cx + W2 / 2, cz - D2 / 2, cz + D2 / 2);
     };
     // 문(행각 줄 가운데): 가운데 칸만 열린 3칸 문 · 옆 칸은 붉은 문짝 · 단청 · 기와지붕 (충돌체는 옆 칸만)
@@ -197,6 +203,7 @@ const B = {
       M.box(w + 0.16, 0.16, d + 0.16, DAN, x, 0.2 + h - 0.08, z);
       M.box(w + 0.04, 0.06, d + 0.04, '#c8473a', x, 0.2 + h - 0.2, z);
       M.hanokRoof(w + 0.9, d + 0.9, roofH, GIWA, x, 0.2 + h, z);
+      lit.push([x, z, w, d * 0.8, 0.2, h, HALL]);
       col(x - w / 2 - 0.08, x - openW / 2 + 0.08, z - d / 2 - 0.08, z + d / 2 + 0.08);
       col(x + openW / 2 - 0.08, x + w / 2 + 0.08, z - d / 2 - 0.08, z + d / 2 + 0.08);
     };
@@ -211,6 +218,8 @@ const B = {
     M.box(1.9, 1.45, 0.95, STONE, 0, 0.72, -hd); M.box(0.9, 0.9, 0.3, '#4a3f35', 0, 0.5, -hd + 0.34);
     pavilion(M, 1.7, 0.95, 0.42, 0, -hd, 1.45, 0.42);
     for (const [x, z] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) M.box(0.62, 1.5, 0.62, STONE2, x, 0.75, z); // 모서리 돌
+    for (const s of [-1, 1]) lit.push([s * hw, 2.4, 0.95, 1.9, 0, 1.45, GOLD]);
+    lit.push([0, -hd, 1.9, 0.95, 0, 1.45, GOLD]);
 
     // ── 광화문: 석축(홍예 셋 · 가운데가 가장 큼) + 2층 문루 + 현판 ──
     const gz = hd - 0.15, gd = 1.2;
@@ -227,6 +236,7 @@ const B = {
     pavilion(M, 3.4, 0.95, 0.52, 0, gz, 2.62, 0.78);       // 위층 문루 (겹처마 지붕)
     M.box(0.9, 0.28, 0.04, '#1d2a4d', 0, 2.88, gz + 0.5);  // 현판
     M.box(0.62, 0.06, 0.045, '#d9b04a', 0, 2.88, gz + 0.505);
+    lit.push([0, gz, 5.8, gd, 0, 1.75, GOLD], [0, gz, 4.28, 1.18, 1.75, 0.78, HALL], [0, gz, 3.28, 0.83, 2.62, 0.52, HALL]);
     // 해치 한 쌍 (광화문 앞 · 돌 받침 위에 앉은 상상 속 동물)
     for (const s of [-1, 1]) {
       const x = s * 3.6, z = hd + 0.45;
@@ -274,10 +284,12 @@ const B = {
     const by = 0.62, bz = jz - 0.35;
     pavilion(M, 4.6, 2.7, 1.3, 0, bz, by, 0.5);
     pavilion(M, 3.7, 1.9, 0.55, 0, bz, by + 1.42, 0.95);
+    lit.push([0, bz, 4.48, 2.58, by, 1.3, HALL], [0, bz, 3.58, 1.78, by + 1.42, 0.55, HALL]);
     M.box(0.85, 0.26, 0.04, '#1d2a4d', 0, by + 1.72, bz + 0.98); M.box(0.6, 0.05, 0.045, '#d9b04a', 0, by + 1.72, bz + 0.985);
     // 사정전 (근정전 뒤 · 북쪽 행각 너머)
     M.box(3.8, 0.25, 1.9, STONE, 0, 0.125, -9.35); pavilion(M, 3.1, 1.3, 0.9, 0, -9.35, 0.25, 0.6);
     col(-1.95, 1.95, -10.3, -8.4);
+    lit.push([0, -9.35, 2.98, 1.18, 0.25, 0.9, HALL]);
 
     // ── 경회루 (서쪽 네모 연못 · 돌기둥 누각 · 동쪽 돌다리 셋) ──
     const px = -8.4, pz = -5.3;
@@ -307,11 +319,15 @@ const B = {
     // ── 동궁 (자선당 · 동쪽) ──
     M.box(3.2, 0.22, 1.9, STONE, 8.3, 0.11, 1.4); pavilion(M, 2.6, 1.3, 0.85, 8.3, 1.4, 0.22, 0.55);
     col(6.7, 9.9, 0.45, 2.35);
+    lit.push([8.3, 1.4, 2.48, 1.18, 0.22, 0.85, HALL]);
 
     // ── 나무: 마당 가장자리 소나무 · 향원정 둘레 단풍 · 사정전 옆 은행 ──
     for (const [x, z] of [[-8.9, 1.3], [-9.0, 4.4], [-8.6, 9.0], [8.6, 5.0], [9.0, 9.0], [-7.4, -10.0]]) tree(x, z, 'pine', 0.6); // 마당 가운데 줄(광화문 → 근정전)은 비워 둠
     for (const [x, z] of [[9.6, -4.2], [6.9, -4.6]]) tree(x, z, 'maple', 0.65);
     for (const [x, z] of [[-3.4, -9.6], [3.4, -9.6]]) tree(x, z, 'ginkgo', 0.65);
+    // 밤: 금빛으로 비춘 궁 + 흥례문 앞 마당에서 하늘로 부채꼴 서치라이트 (가운데 어도는 비워 둠)
+    gyeongbokNight(ctx, lit, [[-5.6, 8.6, 0.42, -0.3], [-3.6, 8.4, 0.2, -0.38], [-2.0, 8.9, 0.07, -0.22], [2.0, 8.9, -0.07, -0.22], [3.6, 8.4, -0.2, -0.38], [5.6, 8.6, -0.42, -0.3]]);
+    for (const x of [-2.4, 0, 2.4]) ctx.world.glowSpots?.push([l.x + x * ctx.s, 0.8 * ctx.s, l.z + (hd + 1.0) * ctx.s, 2.4, '#ffc35c', [l.x + x * ctx.s, l.z + (hd + 0.7) * ctx.s]]); // 광화문 석축 앞 빛 고임
     sign('경복궁', '경복궁 (종로구)', ['조선의 법궁, 경복궁이에요.\n1395년 태조 때 처음 지어졌어요.', '광화문 → 흥례문 → 영제교 → 근정문을 지나면\n왕이 나랏일을 보던 근정전이 나와요.', '서쪽 연못 위 누각은 경회루,\n북쪽 둥근 연못 속 정자는 향원정이에요.'], 0, hd + 0.8);
   },
   // ── 광화문광장 (남북으로 긴 광장 · 북쪽 끝이 광화문) ──
