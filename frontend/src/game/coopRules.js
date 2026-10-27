@@ -3,10 +3,30 @@
 //  docs/designs/coop-build-quest.md "현장 상태별 E 동작"
 // ============================================================
 
-export const STAGE_NAMES = ['빈 터', '골조', '완공'];
+export const STAGE_NAMES = ['기초 공사', '철골·로비 공사', '유리 외벽 설치', '지붕·입구 마감', '완공'];
+
+export function constructionView(state, now = Date.now()) {
+  const visible = state?.status === 'PLAYING' || state?.status === 'FINISHED' && now < state.resetAt;
+  let progress = visible && state.goal > 0 ? Math.max(0, Math.min(1, state.assembled / state.goal)) : 0;
+  if(visible&&state.skillGame&&progress<1){
+    progress=state.phase==='ROOF'?.82+.18*Math.max(0,Math.min(1,state.roofProgress||0)):
+      .82*Math.max(0,Math.min(1,state.assembled/Math.max(1,state.goal-1)));
+  }
+  return { progress, stage: Math.min(4, Math.floor(progress * 4)), complete: progress >= 1,
+    ...(state?.skillGame&&state.phase==='ROOF'&&visible&&progress<1?{roofProgress:state.roofProgress||0}:{}),
+    ...(state?.skillGame?{boosted:!!(visible&&state.phase==='ROOF'&&now<state.boostUntil&&progress<1)}:{}),
+    working: visible && state.status === 'PLAYING' ? (state.slots || []).map(s => !!s.by) : [] };
+}
 
 // 조립 홀드 중 이만큼 움직이면 손을 뗀 것으로 보고 취소를 보냄 (서버도 따로 확인함)
 export const HOLD_CANCEL_MOVE = 0.5;
+export function holdMoved(hold,pos,inside=false) {
+  return !inside&&!!hold&&Math.hypot(pos.x-hold.x,pos.z-hold.z)>HOLD_CANCEL_MOVE;
+}
+export function acceptSession(next,previous,dismissedSessionId) {
+  return !next || next.sessionId!==dismissedSessionId &&
+    !(previous?.sessionId===next.sessionId && next.serverNow<previous.serverNow);
+}
 
 // 현장 E 알약 문구. who = { online(서버 연결), member(로그인 회원), mine(내가 이 현장 판에 있음) }, now = 서버 시각(ms)
 export function sitePrompt(site, who, now) {
@@ -64,7 +84,17 @@ export function panelView(session, myId, offset, now = Date.now()) {
     left: session.status === 'PLAYING' ? secondsLeft(session.endsAt, offset, now) : 0,
     goal: session.goal || 0,
     assembled: session.assembled || 0,
+    skillGame:!!session.skillGame,phase:session.phase||'BUILD',roofProgress:session.roofProgress||0,
+    shiftMinutes:session.shiftMinutes||0,shiftPlans:session.shiftPlans||[],host:session.hostId===myId,
+    completedRounds:session.completedRounds||0,
+    cycleLeft:session.phase==='CELEBRATE'?secondsLeft(session.resetAt,offset,now):0,
+    timingSlot:(session.slots||[]).find(s=>s.by===myId&&!s.hit)||null,serverOffset:offset,
+    boostCharges:session.boostCharges||0,
+    boostLeft:session.status==='PLAYING'?secondsLeft(session.boostUntil,offset,now):0,
+    combo: session.status === 'PLAYING' && now + offset < session.comboExpiresAt ? session.combo || 0 : 0,
+    comboLeft: session.status === 'PLAYING' ? secondsLeft(session.comboExpiresAt, offset, now) : 0,
     stock: session.stock || 0,
+    slots:session.slots || [],carryMax:session.carryMax || 3,
     outcome: session.outcome || null,
     delta: session.delta || 0,
     results,
@@ -72,10 +102,15 @@ export function panelView(session, myId, offset, now = Date.now()) {
   };
 }
 
-export const OUTCOME_TEXT = { SUCCESS: '공사 성공!', TIMEOUT: '시간이 다 됐어요', ALL_LEFT: '모두 자리를 떠났어요' };
+export const OUTCOME_TEXT = { SUCCESS: '공사 성공!', TIMEOUT: '시간이 다 됐어요', ALL_LEFT: '모두 자리를 떠났어요',SHIFT_COMPLETE:'근무 완료!' };
 
 // 조립 홀드 진행률 0~1 (서버 시각 기준)
 export function holdProgress(slot, offset, now = Date.now()) {
   if (!slot?.by || !slot.since) return 0;
   return Math.min(1, Math.max(0, (now + offset - slot.since) / (slot.holdMs || 1)));
+}
+
+export function timingProgress(slot,offset=0,now=Date.now()){
+  if(!slot?.by||!slot.timingMs)return 0;
+  return Math.max(0,Math.min(1,(now+offset-slot.since)/slot.timingMs));
 }

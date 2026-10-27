@@ -70,7 +70,7 @@ export const LANDMARK_SITES = Object.freeze({
   cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 28.5, dz: 11 }, // 한옥마을 동쪽 (마을 동쪽 끝과 2칸 띄움 · 북쪽 바닷가 바로 앞 · 남쪽 종로 차고 101호 필지와 떨어지게)
   cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 18 }, // 서울식물원 정원 남쪽 끝 (식물원이 북쪽 넓은 땅을 다 씀)
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
-  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -39.5 }, // 광화문광장을 2칸 남쪽으로 옮겨도 그 자리 그대로 (application.yml gwanghwa-site) · // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
+  coopsite: { name: '서울아레나 건설 현장', lon: 127.074, lat: 37.654, scale: 1.0, dx: -5.33, dz: -6.53, size: [7, 6], door: [0, 3.2], fixed: true, footOnly: true }, // (83, -111) · 남쪽 입구, 서쪽 도로는 보행로로 연결
   myhome: { name: '내 집', anchor: 'heunginjimun', scale: 1.0 }, // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임
   bank: { name: '서울섬 은행', anchor: 'b63', dx: -9.5, dz: 11 }, // 샛강 남쪽 (63빌딩 3칸 + 3칸 = 샛강과 같이 6칸 남쪽)
   cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },

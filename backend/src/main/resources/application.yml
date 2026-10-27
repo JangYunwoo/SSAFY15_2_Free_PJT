@@ -178,16 +178,17 @@ app:
   games:
     legacy-submit-until: ${GAMES_LEGACY_SUBMIT_UNTIL:2026-11-01}
   # 🏗️ 협동 건설 퀘스트 (docs/designs/coop-build-quest.md). 시간은 밀리초, 거리는 섬 좌표(칸)
-  # 밸런스 값(목표 · 홀드 · 다시 생김)은 플레이테스트로 맞춘다. 2명이 끝까지 분담하면 성공, 1명이 빠지면 빠듯하게.
+  # 1~4명 · 테스트 모드: 짧은 타이밍 시공 후 함께 지붕 설치.
   coop:
-    min-players: 2
+    min-players: 1
     max-players: 4
     countdown-ms: 3000
     duration-ms: ${COOP_DURATION_MS:300000}
     grace-ms: ${COOP_GRACE_MS:60000}
     idle-ttl-ms: 600000
     result-ttl-ms: 120000
-    per-player-goal: ${COOP_PER_PLAYER_GOAL:25}
+    skill-game: ${COOP_SKILL_GAME:true}
+    per-player-goal: ${COOP_PER_PLAYER_GOAL:3}
     carry-max: 3
     respawn-ms: 5000
     cost-per-assembly: 2
@@ -198,18 +199,24 @@ app:
     bonus-pool: 60
     bonus-cap: 30
     recruit-gap-ms: 180000
-    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 최종 중심(landmarkSites.js · 시청 정류장 남쪽)과 같아야 한다
-    # 납품함 · 조립대 · 자재 자리는 중심 기준이고 넓히지 않는다 (coopsite 크기 배율 1.0)
+    # 서울아레나 북쪽 현장. 남쪽 입구는 (83, -104.8). ID는 기여 원장 호환용.
+    # 작업 지점·자재는 논리 좌표. 별도 작업장에서 4배 확대해 표시한다. bin은 과거 설정 호환용(미사용).
     sites:
       - id: gwanghwa-site
-        name: 중랑 공사 현장
-        x: 106.0
-        z: -34.0
-        zone-radius: 6.0
-        bin: { x: 0.0, z: 0.9 }
+        name: 서울아레나 건설 현장
+        x: 83.0
+        z: -111.0
+        zone-radius: 10.0
+        bin: { x: 0.0, z: 2.0 }
         slots:
-          - { x: -1.5, z: 0.3 }
-          - { x: 1.5, z: 0.3 }
+          - { x: -2.0, z: 2.25 }
+          - { x: -3.6, z: 1.2 }
+          - { x: -3.6, z: -0.6 }
+          - { x: -3.6, z: -2.3 }
+          - { x: 2.0, z: 2.25 }
+          - { x: 3.6, z: 1.2 }
+          - { x: 3.6, z: -0.6 }
+          - { x: 3.6, z: -2.3 }
         spawns:
           - { x: -3.6, z: -2.4 }
           - { x: 3.6, z: -2.4 }
@@ -221,8 +228,8 @@ app:
           - { x: 3.6, z: 0.8 }
           - { x: -2.0, z: 2.6 }
           - { x: 2.0, z: 2.6 }
-          - { x: -2.2, z: -2.6 }
-          - { x: 2.2, z: -2.6 }
+          - { x: -0.9, z: 2.7 }
+          - { x: 0.9, z: 2.7 }
 
   storage:
     # S3 호환 Object Storage. 로컬은 docker compose 의 MinIO.

@@ -1434,6 +1434,7 @@ export class Avatar {
     // 사람 손 흔들기: 위팔은 옆으로 들고 팔꿈치를 굽혀 아래팔만 좌우로 (동물은 팔 전체를 머리 위로)
     const H = !!J.elbowL;
     if (st.wave) { armRZ = H ? 1.2 : 2.7 + Math.sin(t * 12) * 0.35; armRX = H ? -0.15 : 0; }
+    if (st.work) { armA = -.45; armRX = -.7 + Math.sin(t * 12) * .45; armRZ = .15; armZ = .15; lean = .09; headX = .12; }
     if (st.armsUp) { armA = 0; armRX = 0; armZ = 1.8; armRZ = 1.8; }
     if (st.clap !== undefined) { const a = 0.15 + st.clap * 0.45; armA = -1.35; armRX = -1.35; armZ = -a; armRZ = -a; }
 
@@ -1477,11 +1478,12 @@ export class Avatar {
       kneeR = 0.12 + kb * Math.max(0, -legA) / amp;
     }
     if (st.wave) { bendR = 0; outR = 1.55 + Math.sin(t * 12) * 0.45; }
+    if (st.work) { bendL = .8; bendR = .7 + Math.sin(t * 12) * .25; outL = outR = .08; }
     if (st.armsUp) { bendL = bendR = 0.2; outL = outR = 0; }
     if (st.clap !== undefined) { bendL = bendR = 0.35; outL = outR = -0.35; }
 
     // 가끔 섞는 포즈: 한쪽 무릎 굽히기 · 손 들기 · 두 손 모으기 · 발 뒤로 들고 갸웃
-    const free = st.fidget && idle && !st.wave && !st.armsUp && st.clap === undefined;
+    const free = st.fidget && idle && !st.wave && !st.work && !st.armsUp && st.clap === undefined;
     if (free) {
       f.t -= dt;
       if (f.t < 0) {
