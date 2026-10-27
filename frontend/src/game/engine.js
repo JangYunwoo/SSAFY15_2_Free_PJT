@@ -61,6 +61,8 @@ import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
+import { npcOnboarding } from './npcOnboarding.js';
+import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NOTEBOOK_KEY } from './npcNotebook.js';
@@ -981,6 +983,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸을 흐리게 (1025 #8)
       offer: !!dialog.talk && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
       // [🚩 신고] (설계 14-2 11단계): 서버가 준 주민 대답에만 · 한 대답에 한 번
+      onboarding: dialog.onboarding || null,
       report: !!dialog.talk && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
   }
   // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸) · hint 줄 아래 한 줄. 생각하는 중엔 안 보임
@@ -1015,6 +1018,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 캐릭터 밖 AI 고지 (설계 7-2, 문구는 17장 6번 초안): 처음 LLM 주민 대화창을 열 때 한 번, 대화창 밖 토스트
     if (dialog.talk && firstAiNotice()) toast(`🤖 ${AI_NOTICE}`);
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
+    if (it.llm === 'rangi' && save.member && save.authenticated) {
+      npcOnboarding.setOwner(save.playerId);
+      npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }).catch(() => {});
+    }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
     if (dialog.talk) dialog.tick = setInterval(() => { if (dialog === opened && !opened.thinking) pushDialog(); else if (dialog !== opened) clearInterval(opened.tick); }, 15000);
     // 공용 주민에게 말을 걸면 모든 화면에서 멈춤 (5-5, 회원만 — 서버가 섬에 알림). 붙잡을 몫을 다 썼으면 주민은 하던 일을 하며 들음
@@ -2926,6 +2933,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const d = dialog;
       if (!d?.talk || d.thinking || !b) return;
       sfx.click();
+      if (b.action?.startsWith('onboarding_')) {
+        try {
+          if (b.action === 'onboarding_start') await npcOnboarding.start();
+          else if (b.action === 'onboarding_skip') await npcOnboarding.skip();
+          else if (b.action === 'onboarding_restart') await npcOnboarding.restart();
+          else if (b.action === 'onboarding_retry_generation') { await retryGenerationJob(npcOnboarding.snapshot?.evidence?.jobId); await npcOnboarding.refresh(); }
+          else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }
+          else { closeDialog(); openGarage(b.action === 'onboarding_open_garage' ? 'create' : 'mine'); return; }
+          if (dialog === d) { d.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); }
+        } catch (e) { toast(e?.message || '안내 상태를 갱신하지 못했어요.'); }
+        return;
+      }
       if (b.action === 'accept') { closeDialog(); return; } // 새 부탁 [👍 수락하기] → 받은 채로 대화 끝
       d.accept = false;
       if (b.action === 'talk') { gaEvent('npc_action', { npc_code: d.talk.def.code, action: 'talk', place: '' }); d.buttons = null; d.expand = null; pushDialog(); return; }

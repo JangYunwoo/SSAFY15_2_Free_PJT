@@ -11,6 +11,7 @@ import { DIAMOND_ASSISTS, findTier, TIERS, type AssistProfileId, type TierId } f
 import { adjustStat, drivingPreset, DRIVING_PRESETS, loadBuild, mergeBuilds, recommendStats, saveBuild, shapeOfMesh, STAT_DEFS, STAT_RULES, type CarBuild, type DrawnShape, type DrivingPresetId, type StatId, type Stats } from '../stats';
 import { loadSeedPool } from '../world/tracks/random';
 import { racingLeagueApi } from '../../api/racingLeagueApi.js';
+import { npcOnboarding } from '../../game/npcOnboarding.js';
 import { randomId } from '../../lib/secureCrypto.js';
 import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery';
 import { drawnArtFromSaved } from '../vehicle/cars/DrawnArt';
@@ -1324,6 +1325,7 @@ export class RacingCenter {
     racingLeagueApi.submit(body, rec.key).then((res: RaceRecord['response']) => {
       rec.state = 'saved';
       rec.response = res;
+      void npcOnboarding.refresh();
       if (res?.rank) void this.loadProfile();
       refresh();
     }, (e: unknown) => {
