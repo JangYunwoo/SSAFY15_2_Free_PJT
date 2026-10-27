@@ -52,6 +52,14 @@ test('겹쳐 입기: 한벌옷이 상의 · 하의 자리를 차지 · 없으면
   assert.deepEqual(outfitOf(look({ top: 'racing_suit', topColors: ['#ff0000', '#000000'] })).onepiece.colors, ['#ff0000', '#000000']);
 });
 
+test('racing reward suit is a red, white and black non-shop one-piece', () => {
+  const suit = CATALOG.items.find((item) => item.id === 'racing_suit');
+  assert.deepEqual(suit.colors, ['#d71920', '#f7f7f2', '#17191d']);
+  assert.equal(suit.slot, 'onepiece');
+  assert.equal(suit.reward, true);
+  assert.equal(suit.price, 0);
+});
+
 test('모든 옷 · 소품이 사람 · 동물 몸에 그려지고, 상점 아이콘이 찍을 그 부위 메시가 있음', () => {
   for (const type of ['human', 'cat']) for (const it of wearables) {
     const av = new Avatar(look({ type, ...wearPatch(it.slot, it.id) }));

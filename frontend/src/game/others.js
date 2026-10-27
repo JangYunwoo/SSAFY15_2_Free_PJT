@@ -223,9 +223,12 @@ export class Others {
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
-      const title = developmentTitleOf(r.member) || racingTitleOf(r.member); // 개발 성장 칭호 우선, 없으면 레이싱 리그 칭호
+      const developmentTitle = developmentTitleOf(r.member);
+      const racingTitle = developmentTitle ? '' : racingTitleOf(r.member);
+      const title = developmentTitle || racingTitle; // 개발 성장 칭호 우선, 없으면 레이싱 리그 칭호
       const label = (r.away ? '💤 ' : '') + (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
+      r.tag.label.classList.toggle('racing-title', !!racingTitle);
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
       this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!room);
     }
