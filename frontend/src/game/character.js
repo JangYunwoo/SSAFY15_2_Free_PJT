@@ -19,7 +19,7 @@ import CATALOG, { ITEMS } from '../data/catalog.js';
 //   eyes · mouth · brows · cheek — 얼굴 (옷장에서 무료, 기본: 콩알 눈)
 //   eyeItem · noseItem · mouthItem — 성형외과에서 산 눈 · 코 · 입 (shared/customization.json, 장착하면 eyes · nose · mouth 를 덮음)
 //   hairStyle                  — 머리 모양 (미용실, 사람만)
-//   print                      — 직접 그린 윗옷 앞판 (거래소 디자인 버전 id). 반팔 티 앞쪽에 그림을 입힘
+//   print                      — 직접 그린 윗옷 표면 (거래소 디자인 버전 id). 반팔 티 몸통·소매에 그림을 입힘
 // ============================================================
 export const MODEL_HEIGHT = 22;
 export const PART_KEYS = ['head', 'body', 'armL', 'armR', 'legL', 'legR'];
@@ -101,16 +101,24 @@ const halfSph = () => (GC.half ||= new THREE.SphereGeometry(1, 18, 10, 0, Math.P
 const torus = (arc = Math.PI * 2, tube = 0.22) => (GC[`t${arc.toFixed(2)}_${tube}`] ||= new THREE.TorusGeometry(1, tube, 8, 20, arc));
 const box = () => (GC.box ||= new THREE.BoxGeometry(1, 1, 1));
 const blushM = () => (GC.blush ||= basic({ color: '#ff8fa3', transparent: true, opacity: 0.55 }));
-// 직접 그린 윗옷 앞판: 몸통 원통의 앞쪽 반을 그대로 덮는 껍질 + 그림 (그림을 받기 전엔 안 보임)
+// 직접 그린 윗옷: 몸통과 소매를 한 바퀴 덮는 얇은 껍질 + 그림 (그림을 받기 전엔 안 보임)
 //  다른 주민 생김새로도 오는 값이라 id 모양만 받고, 주소는 여기서 만듦 (볼 권한이 없으면 그냥 안 보임)
 const PRINT_ID = /^[0-9a-f-]{36}$/i;
 const printCache = new Map();
-function printMat(id) {
+function printedMaterial(map) {
+  return charMat({ map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+}
+function printMats(id) {
   if (!printCache.has(id)) {
     printCache.set(id, new Promise((resolve) => {
       new THREE.TextureLoader().load(`${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/design-versions/${id}/preview`, (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
-        resolve(charMat({ map: t, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+        // 몸통은 전체 그림을 한 바퀴 사용한다. 소매에는 같은 그림을 반복하지 않고
+        // 좌우 가장자리 1/4씩을 사용해 몸통 옆면의 색·무늬가 자연스럽게 이어지게 한다.
+        const sleeveMap = (offset) => {
+          const map = t.clone(); map.repeat.set(0.25, 1); map.offset.set(offset, 0); map.needsUpdate = true; return map;
+        };
+        resolve({ torso: printedMaterial(t), armL: printedMaterial(sleeveMap(0)), armR: printedMaterial(sleeveMap(0.75)) });
       }, undefined, () => { printCache.delete(id); resolve(null); });
     }));
   }
@@ -194,9 +202,17 @@ function torsoPatch(key, y0, y1, span, k, ny = 14, nu = 6) {
   })());
 }
 const shade = (c, l = -0.06) => `#${new THREE.Color(c).offsetHSL(0, 0, l).getHexString()}`;
-// 직접 그린 앞판: 몸통 가슴~배 부분의 앞쪽 반을 조금 띄워 덮음
-const printGeoHuman = () => (GC.printH ||= shapeTorso(new THREE.LatheGeometry(
-  spline(TORSO).getSpacedPoints(80).filter((p) => p.y > 0.4 && p.y < 5.6).map((p) => new THREE.Vector2(p.x * 1.012, p.y)), 24, -Math.PI / 2, Math.PI)));
+// 텍스처의 가운데가 정면, 좌우 끝 이음매가 후면 중앙에 오도록 -π~π 로 감음.
+// 몸통은 목둘레 바로 아래까지, 반소매는 손이 시작되는 위팔 전까지 같은 표면을 이어 받음.
+const printGeoHuman = () => (GC.printH ||= (() => {
+  const points = spline(TORSO).getSpacedPoints(80).filter((p) => p.y > 0.12 && p.y < 6.3)
+    .map((p) => new THREE.Vector2(p.x * 1.012, p.y));
+  return shapeTorso(new THREE.LatheGeometry(points, 32, -Math.PI, Math.PI * 2), points.length, 32);
+})());
+const printSleeveGeoHuman = () => (GC.printSleeveH ||= (() => {
+  const points = spline(SLEEVE).getSpacedPoints(24).map((p) => new THREE.Vector2(p.x * 1.018, p.y));
+  return new THREE.LatheGeometry(points, 20, -Math.PI, Math.PI * 2);
+})());
 // 팔: 어깨 → 팔꿈치(P.elbow) → 손(P.hand). 위팔은 어깨 관절, 아래팔은 팔꿈치 관절 기준
 //  위팔 살은 반팔 소매 속에서 시작해 팔꿈치 아래까지 내려오며 가늘어져 아래팔 속으로 들어가고,
 //  아래팔 윗부분은 위팔 속에 접혀 묻힘 (무릎과 같은 방식) → 팔꿈치에 주름·혹이 안 생김
@@ -627,10 +643,12 @@ export class Avatar {
     if (look.number) add(torsoG, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
     const skirtCol = top.style === 'dress' ? topCol : bottom.style === 'skirt' ? bottom.colors[0] : null;
     this.buildTopHuman(body, torsoG, top, topCol, top2, skirtCol);
+    let printSurface = null;
     if (top.style === 'tee' && PRINT_ID.test(look.print || '')) {
       const m = add(body, printGeoHuman(), bodyMat, 0, 0, 0, 1);
-      m.visible = false;
-      printMat(look.print).then((mat) => { if (mat) { m.material = mat; m.visible = true; } });
+      m.visible = false; m.userData.appearanceSurface = 'torso';
+      printSurface = printMats(look.print);
+      printSurface.then((mats) => { if (mats) { m.material = mats.torso; m.visible = true; } });
     }
     add(body, cyl(1, 1, 16), fur, 0, P.neck, 0, 0.78, 1.8, 0.74); // 목 (어깨에 거의 묻힘)
     add(body, neckBaseGeo(), fur, 0, 0, 0, 1); // 라운드넥 위로 보이는 살
@@ -650,6 +668,11 @@ export class Avatar {
         add(elbow, hlathe('sleeveFore', SLEEVE_FORE), sleeveMat, 0, 0, 0, 1);
       } else {
         add(j, hlathe('sleeve', SLEEVE), sleeveMat, 0, 0, 0, 1);
+        if (printSurface) {
+          const printedSleeve = add(j, printSleeveGeoHuman(), sleeveMat, 0, 0, 0, 1);
+          printedSleeve.visible = false; printedSleeve.userData.appearanceSurface = name;
+          printSurface.then((mats) => { if (mats) { printedSleeve.material = mats[name]; printedSleeve.visible = true; } });
+        }
         add(j, hlathe('upperArm', UPPER_ARM), fur, 0, 0, 0, 1);
         add(elbow, sph(12, 8), fur, 0, 0, 0, 0.52); // 굽힐 때 틈만 메우는 작은 구
       }
