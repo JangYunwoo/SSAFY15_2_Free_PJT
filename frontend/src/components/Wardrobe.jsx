@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import CATALOG, { ITEMS, isFree, FACES, HAIR_STYLES, ITEM_ICON } from '../data/catalog.js';
-import { CUSTOM_ITEMS } from '../data/customization.js';
+import { CUSTOM_ITEMS, WEAR_SLOTS, BARE } from '../data/customization.js';
+import ItemIcon from './ItemIcon.jsx';
 import { normalizeLook, SKIN_TONES } from '../game/character.js';
 import { toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
@@ -8,10 +9,12 @@ import Portrait from './Portrait.jsx';
 // 👕 옷장 (폰 · 집 안 옷장): 오른쪽 판 + 왼쪽에 내 주민을 크게 (얼굴 · 머리 탭이면 얼굴로 줌)
 //  얼굴 · 피부톤 · 머리 · 신발/바지 색은 무료로 바로 바뀜 (engine.changeBase)
 //  옷은 가진 것만 입기/해제 (engine.changeLook) · 코디는 지금 입은 옷 조합을 저장해 두고 한 번에 입기
-//  회원 옷 = 꾸미기 아이템(상의 · 모자 · 얼굴/등 소품) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
+//  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
 const TABS = [['face', '얼굴'], ['skin', '피부톤'], ['hair', '머리'], ['clothes', '옷']];
-const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['shoe', '신발'], ['etc', '기타']];
+const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['outer', '아우터'], ['shoe', '신발'], ['etc', '소품']];
+const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'outer'];
+const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);
 const SHOE_COLORS = ['#7a5a43', '#3b3b44', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#e8413a', '#4a6fa5'];
 const PANTS_COLORS = ['#4a6fa5', '#3b3b44', '#7a5a43', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#ff9f43'];
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -21,15 +24,15 @@ function myClothes(player) {
   const inv = player.inventory || {};
   if (player.member) {
     return Object.values(CUSTOM_ITEMS)
-      .filter((it) => ['top', 'hat', 'faceAcc', 'backAcc'].includes(it.slot) && inv[it.id] > 0)
-      .map((it) => ({ ...it, cat: it.slot === 'top' ? 'top' : 'etc' }));
+      .filter((it) => MEMBER_WEAR.includes(it.slot) && inv[it.id] > 0)
+      .map((it) => ({ ...it, cat: CLOTH_CATS.includes(it.slot) ? it.slot : 'etc', custom: true }));
   }
   return Object.values(ITEMS)
     .filter((it) => ['top', 'bottom', 'hat', 'acc'].includes(it.kind) && !['tee', 'pants', 'none'].includes(it.id) && (isFree(it.id) || inv[it.id] > 0))
     .map((it) => ({ ...it, slot: it.kind, cat: it.kind === 'top' || it.kind === 'bottom' ? it.kind : 'etc' }));
 }
-// 벗으면 돌아가는 값
-const BARE = { top: 'tee', bottom: 'pants', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none' };
+// 벗으면 돌아가는 값 (손님 소품 acc 포함)
+const UNWEAR = { ...BARE, acc: 'none' };
 
 export default function Wardrobe({ engine, player }) {
   const [tab, setTab] = useState('clothes');
@@ -186,7 +189,7 @@ function HairTab({ engine, look, player }) {
 
 function ClothesTab({ engine, look, player, sub, setSub, saved }) {
   const mine = useMemo(() => myClothes(player), [player]);
-  const count = { all: mine.length, top: mine.filter((x) => x.cat === 'top').length, bottom: mine.filter((x) => x.cat === 'bottom').length, etc: mine.filter((x) => x.cat === 'etc').length };
+  const count = { all: mine.length, ...Object.fromEntries([...CLOTH_CATS, 'etc'].map((c) => [c, mine.filter((x) => x.cat === c).length])) };
   const shown = sub === 'all' ? mine : mine.filter((x) => x.cat === sub);
   return (
     <>
@@ -211,18 +214,18 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
           <Swatches label="바지 색" list={PANTS_COLORS} value={look.pants} onPick={(c) => engine.changeBase({ pants: c })} />
         </section>
       )}
-      {['all', 'top', 'bottom', 'etc'].includes(sub) && (
+      {['all', ...CLOTH_CATS, 'etc'].includes(sub) && (
         shown.length ? (
           <div className="wd-grid items">
             {shown.map((it) => {
               const on = look[it.slot] === it.id;
               return (
                 <div key={it.id} className={`wd-item${on ? ' on' : ''}`}>
-                  <span className="wd-item-art" aria-hidden="true">{ITEM_ICON[it.style] || '✨'}
+                  <span className="wd-item-art" aria-hidden="true">{it.custom ? <ItemIcon id={it.id} fallback={ITEM_ICON[it.style] || '✨'} /> : ITEM_ICON[it.style] || '✨'}
                     {(it.colors || []).length > 0 && <i>{it.colors.slice(0, 3).map((c) => <b key={c} style={{ background: c }} />)}</i>}
                   </span>
                   <b>{it.name}</b>
-                  <button type="button" className={`btn${on ? ' off' : ' green'}`} onClick={() => engine.changeLook({ [it.slot]: on ? BARE[it.slot] : it.id }, 'wear')}>{on ? '해제' : '입기'}</button>
+                  <button type="button" className={`btn${on ? ' off' : ' green'}`} onClick={() => engine.changeLook({ [it.slot]: on ? UNWEAR[it.slot] : it.id }, 'wear')}>{on ? '해제' : '입기'}</button>
                 </div>
               );
             })}
@@ -246,7 +249,7 @@ function Outfits({ engine, player, saved }) {
   if (!state.items.length) return <p className="wd-hint">저장한 코디가 없어요. 마음에 드는 옷을 입고 아래 '코디 저장'을 눌러 보세요.</p>;
   const label = (o) => {
     const f = o.outfit || {};
-    return ['top', 'bottom', 'hat', 'acc', 'faceAcc', 'backAcc'].map((s) => f[s]).filter((id) => id && !['none', 'tee', 'pants'].includes(id))
+    return [...MEMBER_WEAR, 'acc'].map((s) => f[s]).filter((id) => id && !['none', 'tee', 'pants'].includes(id))
       .map((id) => (CUSTOM_ITEMS[id] || ITEMS[id])?.name).filter(Boolean).join(' · ') || '기본 옷';
   };
   return (

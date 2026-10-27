@@ -112,6 +112,71 @@ class CustomizationPostgresTest {
         assertThat(human.call("GET","/me/customization/outfits",null,null,200).path("items").size()).isEqualTo(9);
     }
 
+    @Test void wear_slots_layer_and_onepiece_replaces_top_and_bottom() throws Exception {
+        Browser b=new Browser();
+        b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        db.sql("UPDATE players SET coin_balance=10000 WHERE id=?").param(b.player).update();
+        for(var item:List.of("tank_white","skirt_h_black","padding_brown","necklace_gold_chain","dress_pink","zipup_pink","beanie_cat_beige","earring_silver_ring")) b.buy(item,item,200);
+        // 다른 부위끼리는 같이 입음 (상의 · 하의 · 아우터 · 목 소품 · 모자 · 얼굴 소품)
+        b.equip("top","tank_white",200); b.equip("bottom","skirt_h_black",200); b.equip("outer","padding_brown",200); b.equip("neckAcc","necklace_gold_chain",200);
+        b.equip("hat","beanie_cat_beige",200); b.equip("faceAcc","earring_silver_ring",200);
+        var look=b.state().path("look");
+        assertThat(look.path("top").asText()).isEqualTo("tank_white");
+        assertThat(look.path("bottom").asText()).isEqualTo("skirt_h_black");
+        assertThat(look.path("outer").asText()).isEqualTo("padding_brown");
+        assertThat(look.path("neckAcc").asText()).isEqualTo("necklace_gold_chain");
+        // 부위가 맞지 않으면 거절 (아우터를 상의에 · 목 소품을 얼굴에)
+        b.equip("top","padding_brown",422); b.equip("faceAcc","necklace_gold_chain",422);
+        // 한벌옷을 입으면 상의 · 하의를 벗고 (아우터는 그대로) · 상의를 입으면 한벌옷을 벗음
+        b.equip("onepiece","dress_pink",200);
+        var equipped=b.state().path("equipped");
+        assertThat(equipped.has("top")).isFalse(); assertThat(equipped.has("bottom")).isFalse();
+        assertThat(equipped.path("onepiece").asText()).isEqualTo("dress_pink");
+        assertThat(equipped.path("outer").asText()).isEqualTo("padding_brown");
+        var outfit=b.call("POST","/me/customization/outfits",null,Map.of("name","원피스"),201).path("outfit");
+        assertThat(outfit.path("onepiece").asText()).isEqualTo("dress_pink");
+        assertThat(outfit.path("top").asText()).isEqualTo("tee"); assertThat(outfit.path("bottom").asText()).isEqualTo("pants");
+        b.equip("top","tank_white",200);
+        equipped=b.state().path("equipped");
+        assertThat(equipped.has("onepiece")).isFalse(); assertThat(equipped.path("top").asText()).isEqualTo("tank_white");
+        // 하의를 벗으면 기본 청바지 · 아우터 갈아입기
+        b.equip("bottom","skirt_h_black",200); b.equip("bottom","pants",200);
+        assertThat(b.state().path("equipped").has("bottom")).isFalse();
+        assertThat(b.state().path("look").path("bottom").asText()).isEqualTo("pants");
+        b.equip("outer","zipup_pink",200); b.equip("outer","none",200);
+        assertThat(b.state().path("equipped").has("outer")).isFalse();
+        // 저장한 원피스 코디를 입으면 상의를 벗고 원피스로
+        var worn=b.call("POST","/me/customization/outfits/"+b.call("GET","/me/customization/outfits",null,null,200).path("items").get(0).path("id").asText()+"/wear","wear-dress",null,200);
+        assertThat(worn.path("equipped").has("top")).isFalse();
+        assertThat(worn.path("equipped").path("onepiece").asText()).isEqualTo("dress_pink");
+        assertThat(worn.path("equipped").path("outer").asText()).isEqualTo("padding_brown");
+        assertThat(worn.path("missing").size()).isZero();
+    }
+
+    /** V20261027023059 wear_slots_layering: 옛 top 에 입던 재킷 · 원피스 · 멜빵 · 슈트를 새 부위로 (장착 · 저장한 코디) */
+    @Test void wear_slots_migration_moves_old_top_items() throws Exception {
+        Browser a=new Browser(), c=new Browser();
+        for(var b:List.of(a,c)) b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","m"),200);
+        db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb) WHERE player_id=?").params("{\"top\":\"jacket_brown\",\"hat\":\"cap_red\"}",a.player).update();
+        db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb) WHERE player_id=?").params("{\"top\":\"overalls_denim\"}",c.player).update();
+        db.sql("INSERT INTO player_outfits(player_id,name,outfit) VALUES(?,?,CAST(? AS jsonb))").params(a.player,"옛 코디","{\"top\":\"dress_pink\",\"hat\":\"none\",\"faceAcc\":\"none\",\"backAcc\":\"none\"}").update();
+        db.sql("INSERT INTO player_outfits(player_id,name,outfit) VALUES(?,?,CAST(? AS jsonb))").params(a.player,"후드","{\"top\":\"hoodie_yellow\",\"hat\":\"none\",\"faceAcc\":\"none\",\"backAcc\":\"none\"}").update();
+        String sql;
+        try(var in=new org.springframework.core.io.ClassPathResource("db/migration/V20261027023059__wear_slots_layering.sql").getInputStream()) { sql=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8); }
+        for(String statement:sql.replaceAll("(?m)^--.*$","").split(";")) if(!statement.isBlank()) db.sql(statement).update();
+        var ea=json.readTree(db.sql("SELECT equipped::text FROM player_customization WHERE player_id=?").param(a.player).query(String.class).single());
+        assertThat(ea.has("top")).isFalse(); assertThat(ea.path("outer").asText()).isEqualTo("jacket_brown"); assertThat(ea.path("hat").asText()).isEqualTo("cap_red");
+        var ec=json.readTree(db.sql("SELECT equipped::text FROM player_customization WHERE player_id=?").param(c.player).query(String.class).single());
+        assertThat(ec.has("top")).isFalse(); assertThat(ec.path("onepiece").asText()).isEqualTo("overalls_denim");
+        var outfits=db.sql("SELECT name,outfit::text FROM player_outfits WHERE player_id=? ORDER BY name").param(a.player).query((rs,n)->Map.entry(rs.getString(1),rs.getString(2))).list();
+        var dress=json.readTree(outfits.stream().filter(e->e.getKey().equals("옛 코디")).findFirst().orElseThrow().getValue());
+        assertThat(dress.path("top").asText()).isEqualTo("tee"); assertThat(dress.path("onepiece").asText()).isEqualTo("dress_pink");
+        var hoodie=json.readTree(outfits.stream().filter(e->e.getKey().equals("후드")).findFirst().orElseThrow().getValue());
+        assertThat(hoodie.path("top").asText()).isEqualTo("hoodie_yellow"); assertThat(hoodie.has("onepiece")).isFalse();
+        // 옮긴 뒤 화면 상태도 새 부위로 보임
+        assertThat(a.state().path("look").path("outer").asText()).isEqualTo("jacket_brown");
+    }
+
     @Test void five_accounts_buy_equip_place_logout_and_restore_with_isolation() throws Exception {
         List<Browser> users=new ArrayList<>();
         for(int i=0;i<5;i++) {
@@ -126,7 +191,7 @@ class CustomizationPostgresTest {
             assertThat(b.state().path("coins").asLong()).isEqualTo(9580);
             b.call("POST","/me/customization/purchases","first",Map.of("itemId","cap_red","count",1),409);
             b.equip("top","hoodie_yellow",200);
-            b.buy("jacket_brown","jacket",200); b.equip("top","jacket_brown",200);
+            b.buy("jacket_brown","jacket",200); b.equip("top","jacket_brown",422); b.equip("outer","jacket_brown",200);
             b.equip("top","none",200); assertThat(b.state().path("look").path("top").asText()).isEqualTo("tee");
             b.equip("top","hoodie_yellow",200);
             for(var item:List.of("cap_red","glasses_round","backpack_yellow","eyes_heart")) b.buy(item,item,200);

@@ -34,7 +34,7 @@
         "#ffffff",
         "#5b84c4"
       ],
-      "slot": "top"
+      "slot": "onepiece"
     },
     {
       "id": "jacket_brown",
@@ -46,7 +46,7 @@
         "#a8743f",
         "#fff8ec"
       ],
-      "slot": "top"
+      "slot": "outer"
     },
     {
       "id": "dress_pink",
@@ -57,7 +57,7 @@
       "colors": [
         "#ff9fb8"
       ],
-      "slot": "top"
+      "slot": "onepiece"
     },
     {
       "id": "cap_red",
@@ -91,6 +91,228 @@
         "#ffd166"
       ],
       "slot": "backAcc"
+    },
+    {
+      "id": "tank_white",
+      "kind": "top",
+      "name": "흰색 메리야스",
+      "price": 180,
+      "style": "tank",
+      "colors": [
+        "#ffffff"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "blouse_pintuck",
+      "kind": "top",
+      "name": "핀턱 블라우스",
+      "price": 380,
+      "style": "blouse",
+      "colors": [
+        "#f3ecdc"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "shirt_white",
+      "kind": "top",
+      "name": "흰색 셔츠",
+      "price": 350,
+      "style": "shirt",
+      "colors": [
+        "#ffffff",
+        "#dfe3ea"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "skirt_h_black",
+      "kind": "bottom",
+      "name": "블랙 H라인 스커트",
+      "price": 400,
+      "style": "hskirt",
+      "colors": [
+        "#24262f"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "id": "slacks_black",
+      "kind": "bottom",
+      "name": "블랙 정장 바지",
+      "price": 450,
+      "style": "slacks",
+      "colors": [
+        "#24262f"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "id": "padding_brown",
+      "kind": "top",
+      "name": "갈색 숏패딩",
+      "price": 850,
+      "style": "puffer",
+      "colors": [
+        "#5b3626",
+        "#3e2419"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "zipup_white_crop",
+      "kind": "top",
+      "name": "흰색 크롭 집업 후드",
+      "price": 480,
+      "style": "zipcrop",
+      "colors": [
+        "#f6f6f3",
+        "#d9dade"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "zipup_pink",
+      "kind": "top",
+      "name": "연분홍 집업 후드",
+      "price": 480,
+      "style": "zipopen",
+      "colors": [
+        "#f7cdd6",
+        "#f2a7b8"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "jacket_tailored_black",
+      "kind": "top",
+      "name": "블랙 테일러드 자켓 (여)",
+      "price": 700,
+      "style": "tailored",
+      "colors": [
+        "#23252e",
+        "#383b47"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "suit_jacket_black",
+      "kind": "top",
+      "name": "블랙 정장 자켓 (남)",
+      "price": 750,
+      "style": "suitjacket",
+      "colors": [
+        "#23252e",
+        "#383b47"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "ssafy_hood_blue",
+      "kind": "top",
+      "name": "싸피 후드 (블루)",
+      "price": 500,
+      "style": "ssafyhood",
+      "colors": [
+        "#3a8ee6",
+        "#9fd6ff"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "ssafy_hood_white",
+      "kind": "top",
+      "name": "싸피 후드 (화이트)",
+      "price": 500,
+      "style": "ssafyhood",
+      "colors": [
+        "#f7f7f4",
+        "#9fd6ff"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "ssafy_hood_black",
+      "kind": "top",
+      "name": "싸피 후드 (블랙)",
+      "price": 500,
+      "style": "ssafyhood",
+      "colors": [
+        "#272a33",
+        "#9fd6ff"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "necklace_gold_chain",
+      "kind": "acc",
+      "name": "골드 체인 목걸이",
+      "price": 550,
+      "style": "goldchain",
+      "colors": [
+        "#e6b443",
+        "#f6d77c"
+      ],
+      "slot": "neckAcc"
+    },
+    {
+      "id": "tie_black",
+      "kind": "acc",
+      "name": "블랙 넥타이",
+      "price": 250,
+      "style": "tie",
+      "colors": [
+        "#1c1e26"
+      ],
+      "slot": "neckAcc"
+    },
+    {
+      "id": "beanie_cat_beige",
+      "kind": "hat",
+      "name": "베이지 고양이귀 퍼 비니",
+      "price": 450,
+      "style": "catbeanie",
+      "colors": [
+        "#dcc6a4",
+        "#b48d64"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "beanie_cat_stripe",
+      "kind": "hat",
+      "name": "흑백 줄무늬 고양이귀 비니",
+      "price": 450,
+      "style": "stripecat",
+      "colors": [
+        "#fbfbf8",
+        "#2a2a2e"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "beanie_bunny_pink",
+      "kind": "hat",
+      "name": "연분홍 리본 토끼귀 비니",
+      "price": 480,
+      "style": "bunnybeanie",
+      "colors": [
+        "#f8ccd7",
+        "#f3adc0"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "earring_silver_ring",
+      "kind": "acc",
+      "name": "실버 링 귀걸이",
+      "price": 220,
+      "style": "hoops",
+      "colors": [
+        "#d6dade"
+      ],
+      "slot": "faceAcc"
     },
     {
       "id": "sofa_mint",
@@ -318,7 +540,7 @@
         "#1f2a44"
       ],
       "reward": true,
-      "slot": "top"
+      "slot": "onepiece"
     },
     {
       "id": "racing_helmet_gold",
