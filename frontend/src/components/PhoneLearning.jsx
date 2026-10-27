@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { learningApi } from '../api/learningApi.js';
 import { newKey } from '../api/v1.js';
-import { durationLabel, learningRemaining, learningSkew, remainingLabel } from '../game/learningView.js';
+import { durationLabel, learningRemaining, learningSkew, nextTitleRemaining, remainingLabel } from '../game/learningView.js';
 import { invalidateDevelopmentTitles } from '../game/developmentTitles.js';
 
 const why = (e) => e?.message || '학습 정보를 불러오지 못했어요.';
@@ -57,6 +57,7 @@ export function LearningApp({ engine }) {
   const session = data.session;
   const now = Date.now() + data.skew + tick * 0;
   const left = learningRemaining(session, now);
+  const nextXp = nextTitleRemaining(data.nextTitle);
   return (
     <div className="learning-app">
       <section className="learning-profile">
@@ -85,7 +86,7 @@ export function LearningApp({ engine }) {
           <b>{durationLabel(option.durationMinutes)}</b><span>기본 {option.baseXp} XP</span>
         </button>)}
       </section>}
-      {data.nextTitle && <p className="phone-hint">다음 칭호 ‘{data.nextTitle.title}’까지 {data.nextTitle.at - data.developmentXp} XP</p>}
+      {data.nextTitle && nextXp !== null && <p className="phone-hint">다음 칭호 ‘{data.nextTitle.title}’까지 {nextXp} XP</p>}
       {error && <p className="learning-error" role="alert">{error}</p>}
     </div>
   );
