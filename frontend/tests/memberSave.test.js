@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 globalThis.location = { search: '' };
 // 브라우저 저장소를 건드리면 바로 실패하게
 const forbidden = () => { throw new Error('localStorage must not be used'); };
@@ -43,18 +44,34 @@ customizationApi.applyDrawnTop = async (creationId, expectedRevision, key) => {
 // 회원별 프로필을 들고 있는 가짜 서버 (PATCH 는 보낸 칸만 통째로 바꿈)
 const server = new Map();
 let current = null, patches = [];
+const renameRequests = [];
+globalThis.fetch = async (url, options = {}) => {
+  if (String(url).endsWith('/api/v1/auth/csrf')) {
+    return new Response(JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'test-token' }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (!String(url).endsWith('/api/v1/me/onboarding/nickname')) throw new Error(`unexpected request: ${url}`);
+  const { nickname } = JSON.parse(options.body);
+  renameRequests.push(nickname);
+  return new Response(JSON.stringify({
+    account: { id: current, role: 'USER' },
+    player: { id: current, nickname, coinBalance: ui.get().player?.coins || 0 },
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+};
 const blankProfile = () => ({ look: null, best: {}, dex: {}, house: [], settings: {}, position: null });
 profileApi.get = async () => ({ ...blankProfile(), ...server.get(current) });
 profileApi.patch = async (fields) => { patches.push({ player: current, fields }); server.set(current, { ...server.get(current), ...fields }); return profileApi.get(); };
 const signIn = (save, id, nickname, coinBalance = 0) => { current = id; return save.adoptMember({ player: { id, nickname, coinBalance } }); };
 
 test('member economy never falls back and member data lives on the server', async () => {
-  server.clear(); patches = [];
+  server.clear(); patches = []; renameRequests.length = 0;
   const save = new Save(), stable = save.data;
   await save.login('손님', save.data.look); save.data.coins = 777;
   await signIn(save, 'A', '회원A', 100);
   await save.login('다른이름', save.data.look);
-  assert.equal(save.data.name, '회원A');
+  assert.equal(save.data.name, '다른이름');
+  assert.deepEqual(renameRequests, ['다른이름']);
   assert.equal((await save.submit('fruit', 20, 999)).grantedCoins, 0);
   assert.equal(await save.spend(10, 'taxi'), false);
   assert.equal(await save.stamp('nightView', 50), 0);
@@ -79,6 +96,12 @@ test('member economy never falls back and member data lives on the server', asyn
   save.expire(); assert.equal(save.member, true); assert.equal(save.data.coins, 0);
   save.guest(); assert.equal(save.data, stable); assert.equal(save.data.coins, 777); assert.equal(save.data.name, '손님');
   assert.ok(patches.every((p) => p.player === 'A'));
+});
+
+test('member can edit the prefilled resident name', async () => {
+  const source = await readFile(new URL('../src/components/MakeScreen.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /readOnly=\{!!account\}/);
+  assert.match(source, /value=\{name\} maxLength=\{8\}/);
 });
 
 test('guests are never sent to the server and a failed profile load never overwrites it', async () => {
