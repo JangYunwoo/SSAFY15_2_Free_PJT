@@ -1894,6 +1894,29 @@ body:has(#garage) #phoneBtn { display: none; }
 @keyframes farm-ripe { 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .farm-plot.ripe { animation: none; } }
 .phone-row em { grid-row: span 2; font-style: normal; font-size: 14px; font-weight: var(--weight); color: var(--fg); white-space: nowrap; }
+
+.learning-app { display: flex; flex-direction: column; gap: 12px; }
+.learning-profile, .learning-daily, .learning-session { padding: 14px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); }
+.learning-profile { display: flex; align-items: center; gap: 12px; }
+.learning-profile > span { font-size: 34px; }
+.learning-profile div { display: grid; gap: 2px; }
+.learning-profile small, .learning-profile em, .learning-daily small { color: var(--sub); font-style: normal; }
+.learning-profile b { font-size: 20px; }
+.learning-daily { display: grid; gap: 7px; }
+.learning-daily progress { width: 100%; height: 9px; accent-color: #4d8dd7; }
+.learning-session h3, .learning-options h3 { margin: 0 0 10px; font-size: 17px; }
+.learning-session.completed { background: #effbf1; }
+.learning-session dl { display: grid; gap: 6px; margin: 0 0 12px; }
+.learning-session dl div { display: flex; justify-content: space-between; gap: 10px; }
+.learning-session dt { color: var(--sub); }
+.learning-session dd { margin: 0; text-align: right; font-weight: var(--weight); }
+.learning-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.learning-options h3 { grid-column: 1 / -1; }
+.learning-options button { display: grid; gap: 3px; padding: 12px; border: 0; border-radius: 15px; background: #fff; box-shadow: var(--shadow-sm); cursor: pointer; }
+.learning-options button:disabled { opacity: .5; cursor: default; }
+.learning-options button b { font-size: 16px; }
+.learning-options button span { color: var(--sub); font-size: 12px; }
+.learning-error { margin: 0; color: #b43a3a; font-size: 13px; }
 .farm-plant, .farm-confirm { display: flex; flex-direction: column; gap: 8px; }
 .farm-plant > b, .farm-confirm > b { font-weight: var(--weight); text-align: center; }
 .farm-confirm { background: #fff; border-radius: 18px; box-shadow: var(--shadow-sm); padding: 12px; text-align: center; }

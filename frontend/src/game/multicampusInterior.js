@@ -9,6 +9,32 @@ SHOP_INFO.multicampus ||= {
 };
 
 export class MulticampusInterior extends Interior {
+  sitStudy(spot) {
+    this.studySeat = spot.seat;
+    this.studyTyping = false;
+  }
+
+  standStudy() {
+    if (!this.studySeat) return;
+    this.player.position.set(this.studySeat.x, 0, this.studySeat.z + 0.95);
+    this.studySeat = null;
+    this.studyTyping = false;
+  }
+
+  setStudyStatus(state) {
+    this.studyTyping = !!state?.session && ['STARTED', 'COMPLETED'].includes(state.session.status);
+  }
+
+  update(dt, t, keys, busy, mirror, stick) {
+    const nearest = super.update(dt, t, keys, busy || !!this.studySeat, mirror, stick);
+    if (!this.studySeat) return nearest;
+    this.player.position.set(this.studySeat.x, -0.42, this.studySeat.z);
+    this.yaw = this.studySeat.yaw;
+    this.avatar.animate(dt, t, { yaw: this.yaw, work: this.studyTyping, fidget: !this.studyTyping });
+    this.avatar.seatPose(dt, true);
+    return { kind: 'leaveStudy', x: this.studySeat.x, z: this.studySeat.z, r: 1, label: '자리에서 일어나기' };
+  }
+
   build_multicampus() {
     const S = this.scene;
 
