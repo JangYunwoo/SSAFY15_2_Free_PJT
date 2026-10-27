@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { durationLabel, learningRemaining, learningSkew, remainingLabel } from '../src/game/learningView.js';
+import { durationLabel, learningRemaining, learningSkew, nextTitleRemaining, remainingLabel } from '../src/game/learningView.js';
 import { ANIMS, decodeMove, encodeMove } from '../src/game/netWire.js';
 import { learningApi } from '../src/api/learningApi.js';
 import { invalidateSession } from '../src/api/v1.js';
@@ -12,6 +12,11 @@ test('learning countdown follows the server clock sample', () => {
   assert.equal(learningRemaining(session, received + skew), 30 * 60 * 1000);
   assert.equal(remainingLabel(65_000), '1분 5초');
   assert.equal(durationLabel(120), '2시간');
+});
+
+test('next title uses the remaining XP supplied by the API', () => {
+  assert.equal(nextTitleRemaining({ requiredXp: 200, remainingXp: 125 }), 125);
+  assert.equal(nextTitleRemaining({ requiredXp: 200 }), null);
 });
 
 test('study is the final compatible multiplayer animation slot', () => {
