@@ -152,9 +152,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 서울식물원 정원 · 스타벅스 가든 DT 남쪽으로: 잔디 칸 1909 → 1905 · 길가 장식 1055 → 1048개
   // 석촌호수 불규칙한 둥근 호수: 잔디 칸 1905 → 1903 · 길가 장식 1048 → 1048개
   // 중랑장미공원 서쪽 중랑천을 두 번 건너던 화랑로·북부간선도로 다리와 그 사이 길을 뺌: 잔디 칸 1903 → 1907 · 길가 장식 1048 → 1067개
+  // 은평한옥마을을 36×28칸으로 넓히고(서쪽 바닷가 ~ 남쪽 개울 머리) 스타벅스 팀버 DT 를 마을 동쪽으로: 잔디 칸 1907 → 1907 · 길가 장식 1067 → 1079개
   assert.equal(seeded, 1907);
-  assert.equal(props.length, 1067);
-  assert.equal((h >>> 0).toString(16), '19631231');
+  assert.equal(props.length, 1079);
+  assert.equal((h >>> 0).toString(16), '1687576e');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

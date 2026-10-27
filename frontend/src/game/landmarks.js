@@ -6,6 +6,7 @@ import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokc
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
+import { buildEunpyeongHanok } from './eunpyeongHanok.js';
 import { buildChangpowonGarden } from './changpowonScene.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { giraffeGeometry } from './animalModels.js';
@@ -18,7 +19,6 @@ import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
-import { hanokHouse } from './hanokHouse.js';
 import { lotteTower, lotteAdventure, gyroDrop, rubberDuck, magicCastle, ddpGarden, itaewonStreet, coexComplex, gangnamTower, b63Building, assemblyHall, mokdongApts, gasanTowers } from './landmarkDetails.js';
 import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
 import { FOUNTAIN_RAINBOW } from './glowSpots.js';
@@ -902,14 +902,10 @@ const B = {
     col(-2.8, 2.2, -0.5, 0.5); col(1.7, 3.3, -1.75, -0.65);
     sign('화랑대 철도공원', '화랑대 철도공원 (노원구)', ['서울에 마지막까지 남아 있던 간이역, 화랑대역이에요.\n옛 증기기관차가 쉬고 있어요.'], -3, 1.4);
   },
-  eunpyeong_hanok({ M, col, sign }) {
-    for (const [x, z, ry] of [[-2.4, -1.4, 0], [0.4, -1.6, 0], [2.6, -0.6, Math.PI / 2], [-2.6, 1.3, 0]]) {
-      hanokHouse(M, x, z, ry);
-      if (ry) col(x - 0.85, x + 0.85, z - 1.25, z + 1.25); else col(x - 1.25, x + 1.25, z - 0.85, z + 0.85);
-    }
-    M.box(4, 0.5, 0.2, '#d8c7a4', 0.5, 0.25, 2.6); M.box(4.1, 0.08, 0.3, GIWA, 0.5, 0.52, 2.6);
-    col(-1.5, 2.5, 2.45, 2.75);
-    sign('은평한옥마을', '은평한옥마을 (은평구)', ['북한산을 병풍처럼 두른 은평한옥마을이에요.\n새로 지은 한옥들이 모여 있어요.'], -1, 2.6);
+  // ── 은평구: 은평한옥마을 (돌담 골목 · 한옥 여덟 채 · 개울 · 북한산 바위 · eunpyeongHanok.js) ──
+  eunpyeong_hanok(ctx) {
+    buildEunpyeongHanok(ctx);
+    ctx.sign('은평한옥마을', '은평한옥마을 (은평구)', ['북한산을 병풍처럼 두른 은평한옥마을이에요.\n새로 지은 한옥들이 돌담 골목을 따라 모여 있어요.', '앞줄엔 평상이 놓인 한옥 찻집과 셋이서 문학관,\n뒷줄 끝엔 연못 옆 정자가 있어요.', '북쪽 개울 돌다리를 건너면\n북한산 바위 앞 쉼터 벤치예요.'], 0, 5.2);
   },
   dongnimmun(ctx) {
     const { M, col, sign } = ctx;
