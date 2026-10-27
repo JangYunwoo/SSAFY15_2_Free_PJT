@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
+import FittingRoom from './FittingRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 // 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지
@@ -13,7 +14,22 @@ const RESET_NAME = { browItem: '기본 눈썹', eyeItem: '기본 눈', noseItem:
 // 입어 보는 중인 얼굴 { 부위: 아이템 id } → 미리보기 patch (탭을 바꿔도 같이 보임)
 const trialPatch = (trial) => Object.assign({}, ...Object.values(trial).map((id) => ({ [CUSTOM_ITEMS[id].slot]: id, ...CUSTOM_ITEMS[id].patch })));
 
+// 성수 편집샵 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
 export default function CustomizationShop({ engine, player, kind }) {
+  const [room, setRoom] = useState(false);
+  if (kind === 'boutique' && player.customReady) return <>
+    <div className="shop-tabs fit-mode">
+      <button type="button" className={`chip${room ? '' : ' on'}`} onClick={() => setRoom(false)}>상점</button>
+      <button type="button" className={`chip${room ? ' on' : ''}`} onClick={() => setRoom(true)}>👗 피팅룸</button>
+      <button type="button" className="btn fit-front" title="화면을 끌면 캐릭터를 돌려 볼 수 있어요" onClick={() => engine.faceFront()}>↺ 정면</button>
+    </div>
+    <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷모습도 볼 수 있어요.</p>
+    {room ? <FittingRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
+  </>;
+  return <ItemShop engine={engine} player={player} kind={kind} />;
+}
+
+function ItemShop({ engine, player, kind }) {
   const [slot, setSlot] = useState(kind === 'salon' ? 'hairItem' : kind === 'clinic' ? FACE_SLOTS[0] : kind === 'furniture' || kind === 'homeEdit' ? 'furniture' : 'top');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(null);

@@ -74,3 +74,35 @@ test('머리를 덮는 모자를 쓰면 양쪽 번 머리는 모자 속으로', 
   const bare = new Avatar(look({ hairStyle: 'buns' })), hat = new Avatar(look({ hairStyle: 'buns', hat: 'beanie_cat_beige' }));
   assert.ok(buns(bare) > buns(hat));
 });
+
+test('기존 헤어 7종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
+  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz']) {
+    const avatar = new Avatar(look({ hairStyle }));
+    const surface = avatar.meshes.find((mesh) => mesh.userData.hairPaint);
+    assert.ok(surface, `${hairStyle}: paint surface`);
+    assert.equal(surface.geometry.attributes.uv?.count, surface.geometry.attributes.position.count, `${hairStyle}: uv`);
+  }
+});
+
+test('피팅룸: 다른 부위는 겹쳐 입고 같은 부위는 바꿔 입음 · 한벌옷을 벗으면 벗겨졌던 상의가 돌아옴', async () => {
+  const { fittingOutfit } = await import('../src/data/customization.js');
+  const five = fittingOutfit(['tank_white', 'slacks_black', 'padding_brown', 'beanie_cat_beige', 'necklace_gold_chain']);
+  assert.deepEqual(five, { top: 'tank_white', bottom: 'slacks_black', outer: 'padding_brown', hat: 'beanie_cat_beige', neckAcc: 'necklace_gold_chain', onepiece: 'none' });
+  assert.equal(fittingOutfit(['tank_white', 'shirt_white']).top, 'shirt_white', '같은 부위는 나중 것');
+  const dress = fittingOutfit(['tank_white', 'skirt_h_black', 'dress_pink']);
+  assert.deepEqual([dress.onepiece, dress.top, dress.bottom], ['dress_pink', 'tee', 'pants'], '한벌옷이 상의 · 하의를 벗김');
+  assert.deepEqual([fittingOutfit(['tank_white', 'skirt_h_black']).top, fittingOutfit(['tank_white', 'skirt_h_black']).onepiece], ['tank_white', 'none']);
+});
+
+test('거울 보며 끌면 캐릭터가 돌고, 놓으면 부드럽게 멈추고, 정면 버튼은 가장 가까운 앞으로', async () => {
+  const { spinMirror, releaseMirror, faceFront, stepMirror } = await import('../src/game/mirrorSpin.js');
+  const m = { yaw: 0, spin: 0, held: false };
+  spinMirror(m, 100, 0.05);
+  assert.ok(m.yaw > 1 && m.held && m.spin > 0);
+  const held = m.yaw; stepMirror(m, 0.1); assert.equal(m.yaw, held, '끄는 동안은 손만 따라감');
+  releaseMirror(m, false); stepMirror(m, 0.1); assert.ok(m.yaw > held, '휙 밀고 놓으면 조금 더 돎');
+  for (let i = 0; i < 300; i++) stepMirror(m, 1 / 60);
+  assert.equal(m.spin, 0, '부드럽게 멈춤');
+  spinMirror(m, -50, 0.05); releaseMirror(m, true); assert.equal(m.spin, 0, '멈췄다 놓으면 그 자리');
+  m.yaw = Math.PI * 2 * 3 + 0.4; faceFront(m); assert.equal(m.yaw, Math.PI * 2 * 3);
+});

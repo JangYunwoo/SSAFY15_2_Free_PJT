@@ -19,6 +19,9 @@ export function wearPatch(slot, id) {
   else if (slot === 'top' || slot === 'bottom') patch.onepiece = BARE.onepiece;
   return patch;
 }
+// 👗 피팅룸: 입어 본 아이템 id 목록(입어 본 순서) → 착장 { 부위: id } · 같은 부위는 나중 것 · 한벌옷 ↔ 상의/하의로 벗겨진 부위는 기본 옷 값
+//  (목록에서 하나를 빼고 다시 계산하면 그 옷 때문에 벗겨졌던 부위가 되돌아옴 · 서버 checkout 에 그대로 보냄)
+export const fittingOutfit = (tried) => tried.reduce((fit, id) => ({ ...fit, ...wearPatch(CUSTOM_ITEMS[id].slot, id) }), {});
 // 성형외과 부위 (상점 · 옷장 얼굴 칸 순서): [장착 부위, 생김새 키, 이름] · 아이템 patch 가 생김새 키 하나를 덮음
 export const CLINIC_PARTS = [['browItem', 'brows', '눈썹'], ['eyeItem', 'eyes', '눈'], ['noseItem', 'nose', '코'], ['mouthItem', 'mouth', '입'], ['cheekItem', 'cheek', '볼']];
 export const clinicItem = (key, value) => catalog.items.find((item) => item.kind === 'face' && item.patch?.[key] === value);

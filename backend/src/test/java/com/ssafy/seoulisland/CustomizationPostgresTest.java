@@ -123,6 +123,43 @@ class CustomizationPostgresTest {
         assertThat(human.call("GET","/me/customization/outfits",null,null,200).path("items").size()).isEqualTo(9);
     }
 
+    @Test void saved_hair_drawing_previews_applies_and_clears_when_deleted() throws Exception {
+        Browser human=new Browser(), other=new Browser(), cat=new Browser();
+        human.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        other.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","m"),200);
+        cat.call("PUT","/me/customization/profile",null,Map.of("type","cat","gender","m"),200);
+        db.sql("UPDATE players SET coin_balance=1000 WHERE id=?").param(human.player).update();
+        human.buy("hair_curly","hair-buy",200); human.equip("hairItem","hair_curly",200);
+
+        String id=UUID.randomUUID().toString();
+        String art="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL1WQAAAABJRU5ErkJggg==";
+        var drawing=Map.of("name","my hair","data",Map.of("kind","hair","art",art,"paintMode","surface","hairStyle","bob"));
+        human.call("PUT","/me/creations/drawing/"+id,null,drawing,200);
+        long revision=human.state().path("revision").asLong();
+
+        var applied=human.call("PUT","/me/customization/drawn-hair","hair-apply",Map.of("creationId",id,"expectedRevision",revision),200);
+        assertThat(applied.path("look").path("drawnHair").asText()).isEqualTo(id);
+        assertThat(applied.path("look").path("drawnHairMode").asText()).isEqualTo("surface");
+        assertThat(applied.path("look").path("hairStyle").asText()).isEqualTo("bob");
+        assertThat(applied.path("equipped").has("hairItem")).isFalse();
+        other.call("PUT","/me/customization/drawn-hair","steal",Map.of("creationId",id,"expectedRevision",other.state().path("revision").asLong()),404);
+        human.call("PUT","/me/customization/drawn-hair","stale",Map.of("creationId",id,"expectedRevision",revision),409);
+
+        var imageRequest=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/appearance/drawn-hair/"+id+".png"))
+                .GET().build();
+        var imageResponse=human.http.send(imageRequest,HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(imageResponse.statusCode()).isEqualTo(200);
+        assertThat(imageResponse.headers().firstValue("Content-Type")).hasValue("image/png");
+        assertThat(imageResponse.body()).isNotEmpty();
+
+        String catId=UUID.randomUUID().toString();
+        cat.call("PUT","/me/creations/drawing/"+catId,null,Map.of("name","cat hair","data",Map.of("kind","hair","art",art)),200);
+        cat.call("PUT","/me/customization/drawn-hair","cat-hair",Map.of("creationId",catId,"expectedRevision",cat.state().path("revision").asLong()),422);
+
+        human.call("DELETE","/me/creations/drawing/"+id,null,null,204);
+        assertThat(human.state().path("look").has("drawnHair")).isFalse();
+    }
+
     @Test void wear_slots_layer_and_onepiece_replaces_top_and_bottom() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
@@ -162,6 +199,48 @@ class CustomizationPostgresTest {
         assertThat(worn.path("equipped").path("onepiece").asText()).isEqualTo("dress_pink");
         assertThat(worn.path("equipped").path("outer").asText()).isEqualTo("padding_brown");
         assertThat(worn.path("missing").size()).isZero();
+    }
+
+    /** 👗 피팅룸 한 번에 구매: 없는 것만 사고 착장 그대로 장착 · 벨이 모자라면 아무것도 안 바뀜 · 같은 키는 한 번만 */
+    @Test void fitting_room_checkout_buys_missing_items_and_wears_the_outfit_at_once() throws Exception {
+        Browser b=new Browser();
+        b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        db.sql("UPDATE players SET coin_balance=3000 WHERE id=?").param(b.player).update();
+        b.buy("tank_white","owned",200); // 메리야스는 이미 가짐 (180)
+        long before=b.state().path("coins").asLong();
+        var outfit=Map.of("top","tank_white","bottom","slacks_black","outer","padding_brown","hat","beanie_cat_beige","neckAcc","necklace_gold_chain");
+        // 모자람: 450 + 850 + 450 + 550 = 2300 > 2000 → 아무것도 안 사고 부족한 벨을 알려 줌
+        db.sql("UPDATE players SET coin_balance=2000 WHERE id=?").param(b.player).update();
+        var poor=b.call("POST","/me/customization/checkout","fit-poor",Map.of("outfit",outfit),422);
+        assertThat(poor.path("code").asText()).isEqualTo("INSUFFICIENT_COINS");
+        assertThat(poor.path("details").path("shortfall").asLong()).isEqualTo(300);
+        assertThat(b.state().path("inventory").has("slacks_black")).isFalse();
+        assertThat(b.state().path("equipped").has("outer")).isFalse();
+        db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(before,b.player).update();
+        var done=b.call("POST","/me/customization/checkout","fit-1",Map.of("outfit",outfit),200);
+        assertThat(done.path("spent").asLong()).isEqualTo(2300);
+        assertThat(done.path("coins").asLong()).isEqualTo(before-2300);
+        for(var e:outfit.entrySet()) {
+            assertThat(done.path("equipped").path(e.getKey()).asText()).isEqualTo(e.getValue());
+            assertThat(done.path("inventory").has(e.getValue())).isTrue();
+        }
+        // 같은 키 재전송은 처음 응답 그대로 (두 번 빠지지 않음)
+        assertThat(b.call("POST","/me/customization/checkout","fit-1",Map.of("outfit",outfit),200).path("coins").asLong()).isEqualTo(before-2300);
+        assertThat(b.state().path("coins").asLong()).isEqualTo(before-2300);
+        int debits=db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE' AND amount=-2300").param(b.player).query(Integer.class).single();
+        assertThat(debits).isEqualTo(1);
+        // 이미 가진 것만 입으면 벨이 안 듦 · 한벌옷은 상의 · 하의를 벗김 · 벗은 부위는 기본 옷
+        db.sql("UPDATE players SET coin_balance=coin_balance+1000 WHERE id=?").param(b.player).update();
+        b.buy("dress_pink","dress",200);
+        var dress=b.call("POST","/me/customization/checkout","fit-2",Map.of("outfit",Map.of("onepiece","dress_pink","outer","none")),200);
+        assertThat(dress.path("spent").asLong()).isZero();
+        assertThat(dress.path("equipped").has("top")).isFalse(); assertThat(dress.path("equipped").has("bottom")).isFalse(); assertThat(dress.path("equipped").has("outer")).isFalse();
+        assertThat(dress.path("equipped").path("onepiece").asText()).isEqualTo("dress_pink");
+        // 잘못된 착장: 한벌옷 + 상의 · 부위가 틀린 아이템 · 옷이 아닌 부위
+        b.call("POST","/me/customization/checkout","bad-1",Map.of("outfit",Map.of("onepiece","dress_pink","top","tank_white")),400);
+        b.call("POST","/me/customization/checkout","bad-2",Map.of("outfit",Map.of("top","padding_brown")),400);
+        b.call("POST","/me/customization/checkout","bad-3",Map.of("outfit",Map.of("hairItem","hair_curly")),400);
+        b.call("POST","/me/customization/checkout","bad-4",Map.of("outfit",Map.of("onepiece","racing_suit")),422);
     }
 
     /** V20261027023059 wear_slots_layering: 옛 top 에 입던 재킷 · 원피스 · 멜빵 · 슈트를 새 부위로 (장착 · 저장한 코디) */

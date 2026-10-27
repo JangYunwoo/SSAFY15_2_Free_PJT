@@ -1,7 +1,7 @@
 import { creations } from './creations.js';
 
+// 그리는 곳: 미용실(헤어) · 가구점 · 집 가구 배치 (성수 편집샵 의상 그리기는 뺌 → 예전에 보관한 의상 그림은 서버에 남고 목록에서만 숨음)
 export const DRAWING_KINDS = {
-  top: { name: '의상', hint: '입히고 싶은 윗옷을 앞에서 본 모습으로 그려 주세요. 사람·동물용 크기는 생성 서비스에서 맞춥니다.', slot: 'top' },
   hair: { name: '헤어', hint: '얼굴 위에 놓일 머리 모양을 앞에서 본 모습으로 그려 주세요. 사람 캐릭터 전용이에요.', slot: 'hairItem' },
   furniture: { name: '가구', hint: '가구를 앞에서 본 모습으로 그려 주세요. 생성 결과에 실제 크기와 배치 기준이 포함됩니다.', slot: 'furniture' },
 };

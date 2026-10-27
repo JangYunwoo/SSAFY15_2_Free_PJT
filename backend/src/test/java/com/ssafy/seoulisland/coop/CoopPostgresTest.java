@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.coop;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +40,9 @@ class CoopPostgresTest {
 
     @Autowired
     CoopSites sites;
+
+    @Autowired
+    CoopSettings settings;
 
     UUID player;
 
@@ -120,6 +124,84 @@ class CoopPostgresTest {
         assertThat(sites.set(SITE, 80).stage()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT stage FROM site_progress WHERE site_id=?", Integer.class, SITE)).isEqualTo(1);
         assertThat(sites.set(SITE, 0).stage()).isZero();
+    }
+
+    @Test
+    void 서울아레나에서_타이밍시공과_지붕설치_후_보상과_기여를_한번만_저장한다() {
+        assertThat(settings.minPlayers()).isEqualTo(1);
+        CoopSettings.Site site = settings.site(SITE);
+        assertThat(site.x()).isEqualTo(83);
+        assertThat(site.z()).isEqualTo(-111);
+        CoopSession session = new CoopSession(site, settings, 10_000);
+        session.join(player, "혼자", true, site.x(), site.z(), 10_000);
+        session.setReady(player, true, 10_000);
+        long t = 10_000 + settings.countdownMs();
+        session.tick(t);
+        int goal=((Number)session.view(t).get("goal")).intValue();
+        int buildCount=settings.skillGame()?goal-1:goal;
+        for (int i = 0; i < buildCount; i++) {
+            session.tick(t);
+            for (int j = 0; j < settings.costPerAssembly(); j++) {
+                var material = CoopSessionTest.materials(session, t).get(0);
+                session.move(player, ((Number) material.get("x")).doubleValue(), ((Number) material.get("z")).doubleValue());
+                session.pick(player, (Integer) material.get("id"), t);
+                CoopSessionTest.deliverAt(session,player,0,t);
+            }
+            @SuppressWarnings("unchecked")
+            var slot = ((List<java.util.Map<String,Object>>) session.view(t).get("slots")).get(0);
+            session.move(player, ((Number)slot.get("x")).doubleValue(), ((Number)slot.get("z")).doubleValue());
+            session.assembleStart(player, 0, (Integer)slot.get("task"), t);
+            if(settings.skillGame()){
+                var active=CoopSessionTest.slots(session,t).get(0);
+                session.assembleHit(player,0,(Integer)slot.get("task"),t+((Number)active.get("timingMs")).longValue()/2);
+            }
+            session.tick(t + settings.holdMs());
+            if (session.status() == CoopSession.Status.PLAYING && !"ROOF".equals(session.view(t).get("phase"))) {
+                @SuppressWarnings("unchecked")
+                var next = ((List<java.util.Map<String,Object>>) session.view(t + settings.holdMs()).get("slots")).get(0);
+                assertThat(next.get("task")).isEqualTo(i + 1);
+                assertThat(Math.hypot(((Number)next.get("x")).doubleValue()-((Number)slot.get("x")).doubleValue(),
+                        ((Number)next.get("z")).doubleValue()-((Number)slot.get("z")).doubleValue())).isGreaterThan(settings.reach()+settings.slack());
+            }
+            t += settings.holdMs() + settings.respawnMs();
+        }
+        if(settings.skillGame()){
+            var roof=CoopSessionTest.slots(session,t).get(0);
+            assertThat(roof.get("required")).isEqualTo(0);
+            session.move(player,((Number)roof.get("x")).doubleValue(),((Number)roof.get("z")).doubleValue());
+            session.assembleStart(player,0,(Integer)roof.get("task"),t);
+            session.tick(t+6000);t+=6000;
+        }
+        assertThat(session.status()).isEqualTo(CoopSession.Status.FINISHED);
+        assertThat(session.view(t).get("outcome")).isEqualTo("SUCCESS");
+        CoopService service = new CoopService(settings, mock(com.ssafy.seoulisland.island.Island.class), rewards, sites);
+        service.settle(session); service.settle(session);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, player)).isEqualTo(60L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_id=?", Long.class, player, session.id)).isEqualTo(1);
+        assertThat(progress()).isEqualTo(goal);
+        assertThat(session.construction(t + 6_000).get("assembled")).isEqualTo(0);
+        assertThat(((java.util.Map<?, ?>) service.sites().get(0).get("construction")).get("status")).isEqualTo("IDLE");
+    }
+
+    @Test
+    void 중도급여를_먼저_지급해도_전체근무_종료후_원장과_잔액이_중복되지_않는다(){
+        var site=settings.site(SITE);UUID account=UUID.randomUUID(),other=UUID.randomUUID();
+        jdbc.update("INSERT INTO accounts (id,role,status) VALUES (?,'USER','ACTIVE')",account);
+        jdbc.update("INSERT INTO players (id,account_id,nickname,coin_balance) VALUES (?,?,?,0)",other,account,"s"+other.toString().substring(0,8));
+        var session=new CoopSession(site,settings,10000);
+        session.join(player,"나",true,site.x(),site.z(),10000);session.join(other,"친구",true,site.x(),site.z(),10000);
+        session.selectShift(player,3,10000);session.setReady(player,true,10000);session.setReady(other,true,10000);session.tick(13000);
+        CoopSessionTest.fetchOne(session,player,13000);CoopSessionTest.fetchOne(session,player,13000);
+        var slot=CoopSessionTest.slots(session,13000).get(0);
+        session.move(player,((Number)slot.get("x")).doubleValue(),((Number)slot.get("z")).doubleValue());
+        session.assembleStart(player,0,(Integer)slot.get("task"),13001);
+        if(settings.skillGame())session.assembleHit(player,0,(Integer)slot.get("task"),13001+settings.holdMs()/2);
+        session.tick(13001+settings.holdMs());session.leave(player,CoopSession.Left.VOLUNTARY,43000);
+        var service=new CoopService(settings,mock(com.ssafy.seoulisland.island.Island.class),rewards,sites);
+        service.settle(session);service.settle(session);session.tick(193000);service.settle(session);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,player)).isEqualTo(50L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_id=?",Long.class,player,session.id)).isEqualTo(1L);
+        assertThat(progress()).isEqualTo(1);assertThat(session.unpaid()).isEmpty();
     }
 
     private int progress() {

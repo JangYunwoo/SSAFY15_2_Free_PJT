@@ -261,9 +261,12 @@ export class Save {
       return { ok: true };
     } catch (e) {
       if (owner === this.owner && e.status && e.status !== 0) this.pendingCustom.delete(signature);
-      if (e.code === 'LAYOUT_CHANGED' && owner === this.owner) await this.loadCustomization().catch(() => {});
+      if (['LAYOUT_CHANGED', 'CUSTOMIZATION_CHANGED'].includes(e.code) && owner === this.owner) await this.loadCustomization().catch(() => {});
       return { ok: false, code: e.code, message: e.message || '저장하지 못했어요. 다시 시도해 주세요.' };
     } finally { if (owner === this.owner) { this.customBusy = false; this.publish(); } }
+  }
+  async applyDrawnHair(creationId) {
+    return this.memberAction(`drawn-hair:${creationId}`, (key) => customizationApi.applyDrawnHair(creationId, this.customRevision, key));
   }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
   inUse(id) {
@@ -291,6 +294,17 @@ export class Save {
     return this.trade(() => {
       if ((d.inventory[itemId] || 0) - this.inUse(itemId) < count) return this.inUse(itemId) ? (it.kind === 'furniture' ? '집에 놓인 가구는 팔 수 없어요. 먼저 치워 주세요' : '입고 있는 옷은 팔 수 없어요') : '가진 물건이 모자라요';
       d.inventory[itemId] -= count; d.coins += sellPrice(it) * count; return null;
+    });
+  }
+  // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 벨이 모자라면 서버가 아무것도 안 바꾸고 부족한 벨을 알려 줌
+  checkout(outfit) {
+    if (!this.member) return Promise.resolve({ ok: false, message: '피팅룸 구매는 회원만 할 수 있어요.' });
+    const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
+    return this.memberAction(`checkout:${JSON.stringify(sorted)}`, (key) => customizationApi.checkout(sorted, key)).then((result) => {
+      if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none'))) {
+        this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
+      }
+      return result;
     });
   }
   // service: wear(무료) · clinic(얼굴) · salon(머리)
