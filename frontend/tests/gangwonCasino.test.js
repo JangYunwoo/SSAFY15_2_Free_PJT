@@ -221,13 +221,13 @@ test('casino exit prompt covers the full doorway carpet without reaching the res
   assert.match(interior, /const d = casinoSpotDistance\(spot, p\.x, p\.z\)/);
 });
 
-test('casino entrance keeps the outdoor camera view without changing other interiors', () => {
+test('casino entrance starts in first person regardless of the outdoor camera view', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const expression = engine.match(/const fp = ([^;]+);\s*interior\?\.view\?\.start\(\{ fp \}\)/)?.[1];
   assert.ok(expression, 'interior entry chooses a camera mode before starting its view');
   const entryView = new Function('prev', 'ui', 'interior', 'cam', `return ${expression};`);
   const ui = { get: () => ({ firstPerson: false }) };
-  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: false }), false);
+  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: false }), true);
   assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: true }), true);
   assert.equal(entryView('world', ui, { kind: 'shop' }, { fp: false }), true);
   assert.equal(entryView('interior', ui, { kind: 'casino' }, { fp: true }), false);
@@ -386,8 +386,19 @@ test('roulette seats show a participant wager after it is placed', () => {
   const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
   const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
   assert.match(service, /seat\.put\("wager",/);
-  assert.match(panel, /seat\?\.wager != null/);
+  assert.match(panel, /seat\.wager != null/);
   assert.match(panel, /베팅 \{Number\(seat\.wager\)\.toLocaleString\(\)\}벨/);
+});
+
+test('roulette allows eight actual participants without rendering empty seats', () => {
+  const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261027000257__roulette_eight_players.sql', import.meta.url), 'utf8');
+  assert.match(service, /MAX_PLAYERS = 8/);
+  assert.match(panel, /MAX_PLAYERS = 8/);
+  assert.match(panel, /members\.map\(\(seat, index\)/);
+  assert.doesNotMatch(panel, /빈자리|length: 4/);
+  assert.match(migration, /seat_no BETWEEN 1 AND 8/);
 });
 
 test('roulette removes an empty room from the lobby and each new room starts at round one without deleting history', () => {

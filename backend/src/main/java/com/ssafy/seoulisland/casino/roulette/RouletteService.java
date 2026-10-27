@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
-/** Durable four-seat roulette rooms; empty rooms retain their completed rounds but leave the lobby. */
+/** Durable eight-seat roulette rooms; empty rooms retain their completed rounds but leave the lobby. */
 @Service
 public class RouletteService {
     /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
@@ -42,6 +42,7 @@ public class RouletteService {
     }
 
     private static final String MACHINE = "gangwon-left-center";
+    private static final int MAX_PLAYERS = 8;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -292,9 +293,9 @@ public class RouletteService {
         if (hash != null && (password == null || !passwordEncoder.matches(password, hash)))
             throw new ApiProblem(403, "ROULETTE_PASSWORD", "방 비밀번호가 맞지 않아요.");
         List<Map<String, Object>> members = members(roomId);
-        if (members.size() >= 4) throw new ApiProblem(409, "ROULETTE_FULL", "룰렛 방은 최대 4명까지예요.");
+        if (members.size() >= MAX_PLAYERS) throw new ApiProblem(409, "ROULETTE_FULL", "룰렛 방은 최대 8명까지예요.");
         int seat = 1;
-        for (; seat <= 4; seat++) {
+        for (; seat <= MAX_PLAYERS; seat++) {
             int candidate = seat;
             if (members.stream().noneMatch(m -> ((Number) m.get("seat_no")).intValue() == candidate)) break;
         }

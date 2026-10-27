@@ -43,7 +43,7 @@ export const CASINO_ROULETTE_INTERACTION = Object.freeze({
   x: CASINO_ROULETTE_COLLIDER.x1 + 0.65,
   z: CASINO_ROULETTE.z,
   r: 1.25,
-  label: '크림슨 룰렛 · 최대 4명',
+  label: '크림슨 룰렛 · 최대 8명',
 });
 // The source GLB is 3.635 m wide and 1.302 m deep. Quarter turns swap axes.
 export const CASINO_SLOT_COLLIDERS = Object.freeze(CASINO_SLOT_BANKS.map((bank) => Object.freeze({

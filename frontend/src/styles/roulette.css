@@ -47,11 +47,11 @@
 .roulette-history li strong { color: #fff2b5; }
 .roulette-history li .roulette-history-miss { color: #d6b1a5; }
 .roulette-history p { margin: 0; color: #e4c2aa; font-size: 12px; }
-.roulette-seats { display: grid; gap: 7px; margin-bottom: 14px; }
-.roulette-seat { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #411523ae; border: 1px solid #ba814e; min-height: 40px; }
+.roulette-seats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-bottom: 14px; }
+.roulette-seat { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; min-width: 0; padding: 8px 10px; border-radius: 8px; background: #411523ae; border: 1px solid #ba814e; min-height: 40px; font-size: 13px; }
 .roulette-seat > span { display: grid; place-items: center; flex: none; width: 23px; height: 23px; border-radius: 50%; background: #b47937; color: #310c16; font-size: 12px; font-weight: 900; }
 .roulette-seat-name { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; }
-.roulette-seat-name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roulette-seat-name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .roulette-seat-name em { flex: none; }
 .roulette-seat em, .roulette-seat small { font-size: 11px; font-style: normal; color: #f7d489; white-space: nowrap; }
 .roulette-seat .roulette-seat-wager { color: #fff3bb; font-variant-numeric: tabular-nums; }
@@ -96,7 +96,7 @@
   .roulette-main { grid-template-columns: 1fr; gap: 12px; }
   .roulette-wheel-shell { width: min(64vw, 330px); }
   .roulette-info { max-width: 500px; width: 100%; margin: auto; }
-  .roulette-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roulette-seats { grid-template-columns: 1fr; }
   .roulette-seat { gap: 5px; padding: 5px; }
   .roulette-lobby-grid { grid-template-columns: 1fr; gap: 10px; }
   .roulette-room-list { max-height: 32vh; }
