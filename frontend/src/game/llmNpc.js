@@ -21,7 +21,7 @@ import { residentDef, hostCode } from './npcResidents.js';
 export const RANGI = {
   code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
   look: { ...npcLook({ shirt: '#3f6fd8', pants: '#2f3542', shoe: '#2b2b33', hair: '#2b1d14', skin: '#ffdcbf' }), gender: 'm', bottom: 'pants_black', eyes: 'smile', mouth: 'open', brows: 'thick', cheek: 'none' },
-  lines: ['…어, 손님이구나. 나는 이 광장 지킴이 김싸피야.', '할 말 있으면 아래 칸에 적어 줘. 들어 줄게.'],
+  lines: ['…어? 진짜 오랜만이다! 고향 친구 김싸피야.', '내가 서울섬에 먼저 와 봤으니, 적응할 때까지 옆에서 도와줄게.'],
   fallback: ['…미안, 방금 깜빡 졸았어.\n조금 있다 다시 말 걸어 줄래?', '응? 바람 소리 때문에 잘 못 들었어. 다시 말해 줄래?'],
   guest: '아직 주민 등록을 안 했구나. 등록하고 오면 천천히 얘기하자.',
   busy: '잠깐, 너무 빨라. 숨 좀 돌리고 하자.',

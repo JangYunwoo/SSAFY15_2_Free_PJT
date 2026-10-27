@@ -9,7 +9,7 @@
     {"text": "오늘 기분이 안 좋구나. 마음 풀리면 그때 다시 와.", "emotion": "angry"}
   ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.thanks.1", "kind": "reply", "topic": "thanks", "says": ["도와줘서 고마워"], "keys": ["도와줘서", "도와줘서고마"], "replies": [
-    {"text": "뭘, 지킴이가 할 일인데. 또 필요하면 불러.", "emotion": "happy"}
+    {"text": "뭘, 고향 친구가 할 일인데. 또 필요하면 불러.", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.confess.1", "kind": "reply", "topic": "confess", "says": ["나 너 좋아해", "좋아해", "사랑해"], "keys": ["너좋아", "널좋아", "너를좋아", "사랑해", "반했", "사귀자", "좋아한다고"], "replies": [
     {"text": "뭐? 갑자기 그런 말 하면 얼굴 빨개지잖아.", "emotion": "surprised"}
@@ -35,7 +35,7 @@
   ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.praise.3", "kind": "reply", "topic": "praise", "says": ["싸피 최고야", "너 짱이다", "대단해"], "keys": ["최고", "짱", "대단", "훌륭", "든든", "믿음직", "잘생"], "replies": [
     {"text": "에이, 갑자기 왜 그래. 쑥스럽잖아.", "emotion": "happy"},
-    {"text": "그런 말 들으니까 오늘 순찰 더 열심히 해야겠다.", "emotion": "happy"},
+    {"text": "그런 말 들으니까 오늘 일 더 열심히 해야겠다.", "emotion": "happy"},
     {"text": "아싸! …아, 방금 건 못 들은 걸로 해.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "rangi.sorry.1", "kind": "reply", "topic": "sorry", "says": ["미안해", "미안", "아까는 내가 잘못했어"], "keys": ["미안", "죄송", "잘못했", "사과"], "replies": [
@@ -48,6 +48,6 @@
   ], "polish": "allow"},
   {"id": "rangi.friend_ask.1", "kind": "reply", "topic": "friend_ask", "says": ["우리 친구 하자", "친구 할래?"], "keys": ["친구하자", "친구할래", "친구해", "친구되"], "replies": [
     {"text": "벌써 친구 아니었어? 나는 그렇게 생각했는데.", "emotion": "happy"},
-    {"text": "좋아. 광장 지킴이 친구는 든든할걸.", "emotion": "happy"}
+    {"text": "좋아. 먼저 서울에 자리 잡은 친구는 든든할걸.", "emotion": "happy"}
   ], "polish": "allow"}
 ]
