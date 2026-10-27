@@ -17,11 +17,17 @@ import com.ssafy.seoulisland.island.IslandPositions;
  */
 public class FakeIslandPositions implements IslandPositions {
     private final Map<UUID, double[]> at = new ConcurrentHashMap<>();
+    private final java.util.Set<UUID> driving = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Long> walkingRevision = new ConcurrentHashMap<>();
     private final Island island;
 
     public FakeIslandPositions(Island island) { this.island = island; }
 
     public void put(UUID playerId, double x, double z) { at.put(playerId, new double[] {x, z}); }
+    public void putDriving(UUID playerId, boolean value) {
+        if (value) { driving.add(playerId); walkingRevision.merge(playerId, 1L, Long::sum); }
+        else driving.remove(playerId);
+    }
 
     /** 이 회원은 다시 진짜 섬 위치를 쓴다 (섬에 없으면 null). */
     public void clear(UUID playerId) { at.remove(playerId); }
@@ -31,6 +37,9 @@ public class FakeIslandPositions implements IslandPositions {
         double[] p = at.get(playerId);
         return p != null ? p.clone() : island.outdoorPositionOf(playerId);
     }
+
+    @Override public boolean drivingOf(UUID playerId) { return driving.contains(playerId) || island.drivingOf(playerId); }
+    @Override public long walkingRevisionOf(UUID playerId) { return walkingRevision.getOrDefault(playerId, island.walkingRevisionOf(playerId)); }
 
     @TestConfiguration
     public static class Config {

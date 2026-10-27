@@ -768,10 +768,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private void pose(Resident r, Runnable read) {
         Map<String, Object> before = r.state();
         String beforePlace = r.place;
+        double beforeX = r.x;
+        double beforeZ = r.z;
         read.run();
         if (r.seatOf != null) { // 동승 중: 자리는 운전자 차 자리 (보낸 x, z 는 안 믿음)
             r.x = r.seatOf.carX;
             r.z = r.seatOf.carZ;
+        }
+        if (r.carOn || r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
+            r.walkingRevision++;
         }
         if (!beforePlace.equals(r.place)) {
             activity.ifAvailable(a -> a.moved(r.activityKey, r.place));
@@ -1638,6 +1643,24 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             }
         }
         return null;
+    }
+
+    @Override
+    public synchronized boolean drivingOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                return r.carOn || r.carDriving || r.seatOf != null;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public synchronized long walkingRevisionOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) return r.walkingRevision;
+        }
+        return 0;
     }
 
     /** 이 회원의 섬 주민 id (브라우저가 다른 주민을 구분하는 id). 섬에 없으면 null — LLM NPC 가 따라갈 대상 */

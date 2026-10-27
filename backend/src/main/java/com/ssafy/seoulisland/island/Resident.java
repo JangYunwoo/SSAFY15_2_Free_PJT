@@ -63,6 +63,7 @@ final class Resident {
     double carZ;
     double carHeading;
     boolean carDriving;
+    long walkingRevision;
 
     /** 같이 타기: 내가 동승 중이면 그 운전자 (위치는 서버가 운전자 차 자리로 정함) */
     Resident seatOf;

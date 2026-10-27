@@ -70,4 +70,9 @@ public class MainStoryController {
     Snapshot acknowledgeCompletion(@CurrentPlayer PlayerPrincipal me, @PathVariable int chapter) {
         return service.acknowledgeCompletion(me.playerId(), chapter);
     }
+
+    @PostMapping("/events/walking-challenge")
+    Snapshot walkingChallenge(@CurrentPlayer PlayerPrincipal me) {
+        progression.advanceWalkingChallenge(me.playerId()); return service.get(me.playerId());
+    }
 }

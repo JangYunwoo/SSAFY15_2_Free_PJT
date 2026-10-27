@@ -26,7 +26,7 @@ test('Kimssafy dialogue renders a readable mission callout and all livelihood jo
     assert.match(html, /aria-label="김싸피 메인 스토리 안내"/);
     assert.match(html, /2단계 · 먹고살기 · 현재 목표/);
     assert.match(html, /먹고살기 2\/4 · 미니게임/);
-    assert.match(html, /aria-label="먹고살기 네 가지 일거리"/);
+    assert.match(html, /aria-label="현재 단계 진행 체크리스트"/);
     for (const label of ['배달', '미니게임', '낚시', '농사']) assert.match(html, new RegExp(label));
     assert.match(html, /class="done"/);
     assert.match(html, /class="active"/);

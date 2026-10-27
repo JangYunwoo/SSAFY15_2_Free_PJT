@@ -8,9 +8,10 @@ const GUIDE_LABEL = {
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기', RETURN_WITH_DISCOVERY: '김싸피에게 보고',
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', TRY_MINIGAME: '미니게임 찾기',
   TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', CREATE_FIRST_VEHICLE: '자동차 그리기',
+  WALKING_CHALLENGE: '두 발 레이스 계속하기',
   EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 발급', COMPLETE_FIRST_RACE: '레이싱 센터',
   BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '가구 배치하기', INVITE_NPC_HOME: '집 초대하기',
-  BUILD_NPC_AFFECTION: '주민 부탁 확인', CREATE_2D_DESIGN: '창작 시작', USE_CREATION: '내 창작품 보기',
+  TALK_WITH_AI_NPC: 'AI 주민 찾아보기', BUILD_NPC_AFFECTION: '주민 부탁 확인', CREATE_2D_DESIGN: '창작 시작', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
   FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', EXPLORE_FINAL_LANDMARK: '명소 지도 열기',
 };
 
@@ -34,6 +35,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
     const jobs = { TRY_DELIVERY: 'delivery', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming' };
     if (jobs[snapshot.currentStep]) return engine?.guideMainStoryJob?.(jobs[snapshot.currentStep]);
+    if (snapshot.currentStep === 'WALKING_CHALLENGE') return engine?.mainStoryWalkingChallenge?.();
     if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.openGarage?.('create');
     if (snapshot.currentStep === 'EQUIP_FIRST_VEHICLE') return engine?.openGarage?.('mine');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return mainStory.license();
@@ -43,8 +45,9 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'BUY_FIRST_HOME') return engine?.openRealty?.();
     if (snapshot.currentStep === 'PLACE_FIRST_FURNITURE') return engine?.homeEdit?.();
     if (snapshot.currentStep === 'INVITE_NPC_HOME') return engine?.openHomeInvite?.('make');
-    if (['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'].includes(snapshot.currentStep)) return engine?.openNpcNotebook?.();
-    if (snapshot.currentChapter === 5) return engine?.openGarage?.('create');
+    if (['TALK_WITH_AI_NPC', 'BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'].includes(snapshot.currentStep)) return engine?.openNpcNotebook?.();
+    if (snapshot.currentStep === 'AI_3D_TRANSFORM') return engine?.openGarage?.('create');
+    if (snapshot.currentStep === 'USE_CREATION') return engine?.openGarage?.('mine');
   };
   const actionable = !!GUIDE_LABEL[snapshot.currentStep];
   const canChooseCompanion = snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1;
@@ -63,7 +66,13 @@ export default function MainStoryCard({ engine }) {
       <p>{mission.objective}</p>
       <small>{mission.reminder}</small>
     </section>
-    {snapshot.currentChapter === 2 && <LivelihoodProgress snapshot={snapshot} />}
+    {mission.checklist.length > 0 && <StoryChecklist mission={mission} />}
+    {mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}`} aria-label="숨은 메인 미션">
+      <span>✨ 선택 미션</span><strong>{mission.sideMission.title}</strong><p>{mission.sideMission.objective}</p>
+      {mission.sideMission.status === 'COMPLETED'
+        ? <small>완료 · 보너스 {mission.sideMission.rewardCoins.toLocaleString()}벨</small>
+        : <button type="button" className="btn" onClick={() => engine?.guideMainStoryJob?.('casino')}>단서 따라가기</button>}
+    </section>}
     {snapshot.status === 'COMPLETED' && <div className="main-story-unlocks">
       <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
       <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
@@ -112,12 +121,10 @@ export function PhaseCelebration({ celebration, onClose }) {
   </div>;
 }
 
-const LIVELIHOODS = [['TRY_DELIVERY', '배달'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']];
-function LivelihoodProgress({ snapshot }) {
-  const done = new Set(snapshot.completedSteps.map((step) => step.stepCode));
-  return <ol className="main-story-jobs" aria-label="먹고살기 체험 진행">
-    {LIVELIHOODS.map(([code, label], index) => <li key={code} className={done.has(code) ? 'done' : snapshot.currentStep === code ? 'active' : ''}>
-      <span>{done.has(code) ? '✓' : index + 1}</span>{label}
+function StoryChecklist({ mission }) {
+  return <ol className="main-story-jobs" aria-label={`${mission.eyebrow} 진행 체크리스트`}>
+    {mission.checklist.map(({ code, label, number, done, active }) => <li key={code} className={done ? 'done' : active ? 'active' : ''}>
+      <span>{done ? '✓' : number}</span>{label}
     </li>)}
   </ol>;
 }

@@ -16,7 +16,8 @@ const COPY = {
   TRY_MINIGAME: '2/4 미니게임 · 노란 별 옆 주민에게 말을 걸어 게임을 한 판 끝내고 보상 벨을 받아 보자.',
   TRY_FISHING: '3/4 낚시 · 물가에서 물고기를 한 마리 잡은 뒤 노량진 수산시장 매입상에게 팔아 벨을 벌어 보자.',
   TRY_FARMING: '4/4 농사 · 생활 정착 지원금 520벨로 농장섬 텃밭과 상추 씨앗을 마련해 심고, 키운 작물을 농장 상점에 팔아 보자.',
-  CREATE_FIRST_VEHICLE: '생활 체험을 모두 마쳤어! 이제 자동차 매장에서 직접 그린 그림으로 첫 AI 자동차를 만들어 저장해 보자.',
+  WALKING_CHALLENGE: '차를 타기 전에 두 발로 먼저 달려 보자. 광화문광장 출발 → 경복궁 체크포인트 → 청계광장 결승 순서로 체크인해.',
+  CREATE_FIRST_VEHICLE: '두 발 레이스를 마쳤으니 이제 자동차 매장 캔버스에 직접 그림을 그리고 첫 자동차를 만들어 저장해 보자.',
   EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 서울섬에서 탈 차로 장착해 보자.',
   GET_DRIVING_LICENSE: '운전면허시험장을 찾아가 면허를 발급받자.',
   COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
@@ -24,8 +25,10 @@ const COPY = {
   BUY_FIRST_HOME: '이제 서울에 정착할 차례야. 작은 집을 직접 구매해 봐.',
   PLACE_FIRST_FURNITURE: '내 집에 들어가 가구를 하나 배치해 봐.',
   INVITE_NPC_HOME: '집에서 초대 코드를 만들어 친구를 초대할 준비를 해 봐.',
+  TALK_WITH_AI_NPC: '김싸피가 아닌 AI 주민에게 궁금한 것을 직접 묻고, 주민의 대답을 끝까지 확인해 봐.',
   BUILD_NPC_AFFECTION: '주민 부탁을 하나 완료해 친밀도를 쌓아 봐.',
-  CREATE_2D_DESIGN: '자동차나 가구 그림을 올려 첫 창작을 시작해 봐.',
+  CREATE_2D_DESIGN: '창작 캔버스에 자동차나 가구를 직접 그려 첫 2D 디자인을 제출해 봐.',
+  AI_3D_TRANSFORM: '제출한 그림을 AI가 3D 작품으로 완성할 때까지 생성 진행 상태를 확인해 보자.',
   USE_CREATION: 'AI가 3D로 만든 작품을 저장한 뒤 직접 장착하거나 집에 배치해 봐.',
   FULFILL_NPC_COMMISSION: '새 주민 부탁을 완료해 네 창작 경험을 증명해 봐.',
   COMBINE_CLUES: '다섯 보물의 단서를 조합하면 마지막 명소가 드러나.',
@@ -49,6 +52,7 @@ const STEP_META = {
   TRY_MINIGAME: ['먹고살기 2/4 · 미니게임', COPY.TRY_MINIGAME],
   TRY_FISHING: ['먹고살기 3/4 · 낚시', COPY.TRY_FISHING],
   TRY_FARMING: ['먹고살기 4/4 · 농사', COPY.TRY_FARMING],
+  WALKING_CHALLENGE: ['자동차보다 먼저, 두 발 레이스', COPY.WALKING_CHALLENGE],
   CREATE_FIRST_VEHICLE: ['직접 그린 첫 자동차 만들기', COPY.CREATE_FIRST_VEHICLE],
   EQUIP_FIRST_VEHICLE: ['완성한 자동차 장착하기', COPY.EQUIP_FIRST_VEHICLE],
   GET_DRIVING_LICENSE: ['운전면허 발급받기', COPY.GET_DRIVING_LICENSE],
@@ -57,8 +61,10 @@ const STEP_META = {
   BUY_FIRST_HOME: ['서울섬에 첫 집 구매하기', COPY.BUY_FIRST_HOME],
   PLACE_FIRST_FURNITURE: ['내 집에 가구 배치하기', COPY.PLACE_FIRST_FURNITURE],
   INVITE_NPC_HOME: ['집 초대 준비하기', COPY.INVITE_NPC_HOME],
+  TALK_WITH_AI_NPC: ['AI 주민과 제대로 대화하기', COPY.TALK_WITH_AI_NPC],
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   CREATE_2D_DESIGN: ['첫 2D 창작 그림 완성하기', COPY.CREATE_2D_DESIGN],
+  AI_3D_TRANSFORM: ['내 그림을 AI 3D 작품으로 완성하기', COPY.AI_3D_TRANSFORM],
   USE_CREATION: ['AI가 만든 3D 작품 직접 사용하기', COPY.USE_CREATION],
   FULFILL_NPC_COMMISSION: ['창작자 주민 의뢰 완료하기', COPY.FULFILL_NPC_COMMISSION],
   COMBINE_CLUES: ['다섯 보물 단서 조합하기', COPY.COMBINE_CLUES],
@@ -73,6 +79,15 @@ const LIVELIHOODS = [
   ['TRY_FARMING', '농사'],
 ];
 
+const CHAPTER_TASKS = {
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '보물 받기']],
+  2: LIVELIHOODS,
+  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
+  4: [['BUY_FIRST_HOME', '집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['INVITE_NPC_HOME', '초대 준비'], ['TALK_WITH_AI_NPC', 'AI 주민 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
+  5: [['CREATE_2D_DESIGN', '2D 그림 완성'], ['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
+  6: [['COMBINE_CLUES', '다섯 단서 조합'], ['EXPLORE_FINAL_LANDMARK', '서울 명소 6곳·남산 탐험'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
+};
+
 const PHASE_COMPLETION = {
   1: {
     title: '1단계 · 서울 상경 완료!',
@@ -81,7 +96,7 @@ const PHASE_COMPLETION = {
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 벨을 벌어 보자.',
     unlocks: ['자동차 만들기와 레이싱', '낚시와 농사', '부동산과 내 집', '그림을 AI 3D 작품으로 만들기'],
   },
-  2: { title: '2단계 · 먹고살기 완료!', message: '네 가지 일거리로 서울섬에서 벨을 버는 법을 익혔어.', next: '3단계 · 첫 자동차', nextDescription: '직접 그린 AI 자동차를 만들고 장착한 뒤 면허와 레이스에 도전하자.', unlocks: [] },
+  2: { title: '2단계 · 먹고살기 완료!', message: '네 가지 일거리로 서울섬에서 벨을 버는 법을 익혔어.', next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 먼저 완주하고 직접 그린 자동차를 만든 뒤 면허와 자동차 레이스에 도전하자.', unlocks: [] },
   3: { title: '3단계 · 첫 자동차 완료!', message: '면허를 따고 첫 레이스까지 완주했어.', next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
   4: { title: '4단계 · 서울 정착 완료!', message: '서울섬에 나만의 집과 이웃 관계를 만들었어.', next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
   5: { title: '5단계 · 창작자 성장 완료!', message: '창작물을 직접 쓰고 주민 의뢰까지 완수했어.', next: '6단계 · 마지막 보물', nextDescription: '모은 단서를 조합하고 남산의 마지막 보물을 찾자.', unlocks: [] },
@@ -162,6 +177,7 @@ export class MainStory {
   tutorial() { return this.mutate('tutorialComplete'); }
   license() { return this.mutate('license'); }
   combineClues() { return this.mutate('combineClues'); }
+  walkingChallenge() { return this.mutate('walkingChallenge'); }
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
   mission() {
     const s = this.snapshot;
@@ -169,6 +185,10 @@ export class MainStory {
     const [title, objective] = STEP_META[step] || ['새로운 임무 확인하기', COPY[step] || '김싸피에게 말을 걸어 다음 안내를 확인해 보자.'];
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
+    const checklist = (CHAPTER_TASKS[s?.currentChapter] || []).map(([code, label], index, all) => ({
+      code, label, number: index + 1, done: completed.has(code),
+      active: !completed.has(code) && all.slice(0, index).every(([previous]) => completed.has(previous)),
+    }));
     return {
       eyebrow: s?.status === 'COMPLETED' ? '메인 스토리 완료' : `${s?.currentChapter || 1}단계${phase?.title ? ` · ${phase.title}` : ''}`,
       title,
@@ -177,6 +197,8 @@ export class MainStory {
       jobs: s?.currentChapter === 2 ? LIVELIHOODS.map(([code, label], index) => ({
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
+      checklist,
+      sideMission: s?.sideMissions?.find((item) => item.status !== 'COMPLETED') || s?.sideMissions?.[0] || null,
     };
   }
   presentation() {
@@ -188,6 +210,7 @@ export class MainStory {
     }
     const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'], TRY_FISHING: ['fishing', '노량진으로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'] };
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
+    if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 위치 확인' });
     if (s.currentStep === 'CREATE_FIRST_VEHICLE') buttons.push({ action: 'main_story_create_vehicle', label: '자동차 그리기 시작' });
     if (s.currentStep === 'EQUIP_FIRST_VEHICLE') buttons.push({ action: 'main_story_equip_vehicle', label: '완성한 자동차 장착' });
     if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 발급받기' });
