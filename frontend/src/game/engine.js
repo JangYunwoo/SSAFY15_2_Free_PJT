@@ -3035,6 +3035,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
     guideMainStoryJob,
+    async refreshWallet() {
+      await save.refreshCoins();
+    },
     setKimssafyFollow(following) {
       const enabled = !!following;
       prefs.set('mainStory.kimssafyFollow', enabled);

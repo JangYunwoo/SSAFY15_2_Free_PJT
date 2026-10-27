@@ -18,6 +18,7 @@ import com.ssafy.seoulisland.customization.CustomizationStore;
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
+    private static final long SEOUL_ARRIVAL_BONUS = 1_000;
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -44,6 +45,7 @@ public class StoryProgressionService {
             case "RETURN_AFTER_LOCAL" -> setStepIf(playerId, "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
             case "RETURN_WITH_DISCOVERY" -> {
                 completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
+                rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
                 rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
                 db.sql("""
                         UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY',
@@ -322,6 +324,23 @@ public class StoryProgressionService {
                 VALUES (?,'FARM_STARTER_FUND','COIN',?)
                 """).params(playerId, operation).update();
         commit(operation, Map.of("coins", FARM_STARTER_FUND, "coinBalance", balance));
+    }
+
+    private void rewardCoins(UUID playerId, String rewardCode, long amount) {
+        if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code=?)")
+                .params(playerId, rewardCode).query(Boolean.class).single()) return;
+        UUID operation = operation(playerId, rewardCode);
+        long balance = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                .params(amount, playerId).query(Long.class).single();
+        db.sql("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
+                VALUES (?,?,?,?,'MAIN_STORY_REWARD',?,?)
+                """).params(UUID.randomUUID(), playerId, amount, balance, operation, operation).update();
+        db.sql("""
+                INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id)
+                VALUES (?,?,'COIN',?)
+                """).params(playerId, rewardCode, operation).update();
+        commit(operation, Map.of("coins", amount, "coinBalance", balance));
     }
 
     private void rewardTreasure(UUID playerId, int chapter, String code) {

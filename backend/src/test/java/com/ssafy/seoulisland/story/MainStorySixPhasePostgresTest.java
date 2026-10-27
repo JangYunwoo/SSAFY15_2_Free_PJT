@@ -92,6 +92,19 @@ class MainStorySixPhasePostgresTest {
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
         assertThat(secondPhase.currentStep()).isEqualTo("TRY_DELIVERY");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(1_000);
+        assertThat(secondPhase.coinBalance()).isEqualTo(1_000);
+        assertThat(secondPhase.claimedRewards()).extracting(MainStoryDtos.Reward::code)
+                .contains("SEOUL_ARRIVAL_BONUS", "SEOUL_TREASURE_1");
+        assertThat(secondPhase.claimedRewards()).filteredOn(r -> "SEOUL_ARRIVAL_BONUS".equals(r.code()))
+                .extracting(MainStoryDtos.Reward::amount).containsExactly(1_000L);
+        assertThat(secondPhase.pendingCompletionChapters()).containsExactly(1);
+        var acknowledged = story.acknowledgeCompletion(playerId, 1);
+        assertThat(acknowledged.pendingCompletionChapters()).isEmpty();
+        assertThat(story.get(playerId).pendingCompletionChapters()).isEmpty();
+        progression.talkedToKimssafy(playerId);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(1_000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='SEOUL_ARRIVAL_BONUS'", Integer.class, playerId)).isOne();
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
                         "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
