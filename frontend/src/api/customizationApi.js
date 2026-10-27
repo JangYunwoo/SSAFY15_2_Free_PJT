@@ -12,4 +12,6 @@ export const customizationApi = {
   saveOutfit: (name) => call('POST', '/me/customization/outfits', { name }),
   deleteOutfit: (id) => call('DELETE', `/me/customization/outfits/${encodeURIComponent(id)}`),
   wearOutfit: (id, key) => call('POST', `/me/customization/outfits/${encodeURIComponent(id)}/wear`, null, key),
+  applyDesign: (slot, designVersionId, expectedCustomizationRevision, shirt, key) => call('PUT', `/me/design-targets/${encodeURIComponent(slot)}/application`, { designVersionId, expectedCustomizationRevision, shirt }, key),
+  removeDesign: (slot, expectedCustomizationRevision, key) => call('DELETE', `/me/design-targets/${encodeURIComponent(slot)}/application`, { expectedCustomizationRevision }, key),
 };

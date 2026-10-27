@@ -8,6 +8,7 @@ import ModelSlot from './ModelSlot.jsx';
 import VehiclePreview from './VehiclePreview.jsx';
 import { createJob, uploadImage, watchJob, JOB_LABEL } from '../api/generationApi.js';
 import { FRONT_LABEL, BACK_LABEL } from './drawGuide.js';
+import { renderTopImage, TOP_IMAGE_STYLES, validateTopImage } from '../appearance/topImageStyle.js';
 
 // ✏️ 작업실: 그리기 → 3D로 바꾸기 → 이름 짓기 → '내가 갖기' 또는 '상점에 올려 팔기'
 //  자동차의 3D로 바꾸기는 차 만들기(G)와 같은 AI 생성(업로드 → 생성 작업 → 지켜보기)을 씀
@@ -40,6 +41,12 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   const [goal, setGoal] = useState('keep'); // keep 내가 갖기 | sell 상점에 올려 팔기
   const [price, setPrice] = useState(PRICE.default);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const [photoStyle, setPhotoStyle] = useState('faithful');
+  const [photoCrop, setPhotoCrop] = useState({ zoom: 1, x: 0, y: 0 });
+  const [photoAnalysis, setPhotoAnalysis] = useState(null);
+  const [photoCandidates, setPhotoCandidates] = useState([]);
+  const [photoError, setPhotoError] = useState('');
   const undo = useRef([]);
 
   // 가이드 (윗옷: 목둘레 · 가구: 바닥 줄)
@@ -61,6 +68,22 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
     setUndoN(undo.current.length);
   };
   const changed = () => setDirty((d) => d + 1);
+
+  useEffect(() => () => { if (photo?.url) URL.revokeObjectURL(photo.url); }, [photo]);
+  useEffect(() => {
+    if (!photo || kind !== 'top') return;
+    const candidates = TOP_IMAGE_STYLES.map((style) => {
+      const result = renderTopImage(photo.image, { mode: style.id, ...photoCrop, size: ART_SIZE });
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = ART_SIZE;
+      canvas.getContext('2d').putImageData(result.imageData, 0, 0);
+      return { ...style, ...result, preview: canvas.toDataURL('image/png') };
+    });
+    const result = candidates.find((candidate) => candidate.id === photoStyle);
+    ctx().putImageData(result.imageData, 0, 0);
+    setPhotoCandidates(candidates);
+    setPhotoAnalysis({ confidence: result.confidence, coverage: result.coverage });
+    changed();
+  }, [photo, photoStyle, photoCrop.zoom, photoCrop.x, photoCrop.y, kind]);
 
   // ---------- 그리기 ----------
   const pen = useRef(null);
@@ -88,6 +111,18 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   const onUp = () => { if (pen.current) { pen.current = null; changed(); } };
   const doUndo = () => { const d = undo.current.pop(); if (d) { ctx().putImageData(d, 0, 0); setUndoN(undo.current.length); changed(); sfx.click(); } };
   const clear = () => { pushUndo(); ctx().clearRect(0, 0, ART_SIZE, ART_SIZE); changed(); sfx.click(); };
+  const importTopImage = async (file) => {
+    if (!file) return;
+    const url = URL.createObjectURL(file), image = new Image();
+    try {
+      image.src = url; await image.decode(); validateTopImage(file, image.naturalWidth, image.naturalHeight);
+      pushUndo(); setPhotoError(''); setPhotoStyle('faithful'); setPhotoCrop({ zoom: 1, x: 0, y: 0 });
+      setPhoto({ image, url, name: file.name });
+      if (!name.trim()) setName(file.name.replace(/\.[^.]+$/, '').slice(0, NAME_MAX));
+    } catch (error) {
+      URL.revokeObjectURL(url); setPhotoError(error.message || '이미지를 읽지 못했어요.'); sfx.miss();
+    }
+  };
 
   // ---------- 3D로 바꾸기 ----------
   const empty = () => { const d = ctx().getImageData(0, 0, ART_SIZE, ART_SIZE).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return false; return true; };
@@ -166,6 +201,25 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} aria-label="그림판" />
               <canvas ref={guideRef} width={ART_SIZE} height={ART_SIZE} className="studio-guide" aria-hidden="true" />
             </div>
+            {kind === 'top' && <section className="studio-photo-import" aria-label="사진에서 상의 무늬 만들기">
+              <label className="btn studio-file">🖼️ 사진·이미지 넣기
+                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { importTopImage(event.target.files?.[0]); event.target.value = ''; }} />
+              </label>
+              <small>배경을 지우고 서울섬 그림체에 맞는 3가지 후보를 만들어요. 원본은 서버에 저장하지 않아요.</small>
+              {photo && <>
+                <div className="studio-photo-name"><b>{photo.name}</b>{photoAnalysis && <span>분리 확신 {photoAnalysis.confidence}%</span>}</div>
+                <div className="studio-photo-candidates" role="radiogroup" aria-label="이미지 스타일 후보">
+                  {photoCandidates.map((candidate) => <button key={candidate.id} type="button" role="radio" aria-checked={photoStyle === candidate.id}
+                    className={photoStyle === candidate.id ? 'on' : ''} onClick={() => setPhotoStyle(candidate.id)}>
+                    <img src={candidate.preview} alt="" /><span>{candidate.label}</span>
+                  </button>)}
+                </div>
+                <label className="studio-range"><span>크기</span><input type="range" min="1" max="2.5" step="0.05" value={photoCrop.zoom} onChange={(event) => setPhotoCrop((crop) => ({ ...crop, zoom: Number(event.target.value) }))} /></label>
+                <label className="studio-range"><span>좌우</span><input type="range" min="-1" max="1" step="0.05" value={photoCrop.x} onChange={(event) => setPhotoCrop((crop) => ({ ...crop, x: Number(event.target.value) }))} /></label>
+                <label className="studio-range"><span>상하</span><input type="range" min="-1" max="1" step="0.05" value={photoCrop.y} onChange={(event) => setPhotoCrop((crop) => ({ ...crop, y: Number(event.target.value) }))} /></label>
+              </>}
+              {photoError && <p className="studio-photo-error" role="alert">{photoError}</p>}
+            </section>}
             <div className="studio-tools">
               <div className="chips">
                 {[['pen', '✏️ 붓'], ['eraser', '🧽 지우개'], ['fill', '🪣 채우기']].map(([k, t]) => (

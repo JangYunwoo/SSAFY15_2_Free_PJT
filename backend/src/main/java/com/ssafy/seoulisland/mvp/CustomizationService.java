@@ -60,9 +60,29 @@ public class CustomizationService {
             if (item.has("patch")) item.path("patch").properties().forEach(v->look.set(v.getKey(),v.getValue()));
             look.put(e.getKey(),e.getValue().asText());
         });
+        db.sql("""
+            SELECT v.id FROM design_applications application
+            JOIN design_targets target ON target.id=application.target_id
+            JOIN design_versions v ON v.id=application.design_version_id
+            JOIN design_templates template ON template.id=v.template_id
+            WHERE target.player_id=? AND target.slot='TOP' AND target.character_type='human'
+              AND v.scan_status='PASSED' AND v.moderation_status='APPROVED'
+              AND v.preview IS NOT NULL AND template.enabled=true
+            """).param(p).query(UUID.class).optional().ifPresent(version->{
+                look.put("top","tee");
+                look.put("print",version.toString());
+            });
         return Map.of("look",look,"configured",!base.isEmpty(),"equipped",equipped,"inventory",stock(p),"house",column(p,"house"),
             "revision",db.sql("SELECT revision FROM player_customization WHERE player_id=?").param(p).query(Long.class).single(),
             "coins",db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single());
+    }
+    public Map<String,Object> viewForPlayer(UUID playerId) {
+        db.sql("INSERT INTO player_customization(player_id) VALUES (?) ON CONFLICT DO NOTHING").param(playerId).update();
+        return view(playerId);
+    }
+    private void clearGeneratedSlot(UUID p,String slot) {
+        db.sql("DELETE FROM design_applications WHERE target_id IN (SELECT id FROM design_targets WHERE player_id=? AND slot=?)")
+            .params(p,slot).update();
     }
     private void update(UUID p,String column,Object value) {
         db.sql("UPDATE player_customization SET "+column+"=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
@@ -193,6 +213,7 @@ public class CustomizationService {
             }
             if(equipped.has("onepiece")) exclusive(equipped,"onepiece");
             for(String c:List.of("shoe","pants")) { String v=outfit.path(c).asText(""); if(HEX.matcher(v).matches()) base.put(c,v); }
+            clearGeneratedSlot(p,"TOP");
             update(p,"equipped",equipped); update(p,"base_look",base);
             Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("missing",missing);
             return r;
@@ -230,6 +251,7 @@ public class CustomizationService {
                 exclusive(equipped,slot);
                 equipped.put(slot,id);
             }
+            if(slot.equals("top") || slot.equals("onepiece")) clearGeneratedSlot(p,"TOP"); // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
             update(p,"equipped",equipped);return view(p);
         });
     }
