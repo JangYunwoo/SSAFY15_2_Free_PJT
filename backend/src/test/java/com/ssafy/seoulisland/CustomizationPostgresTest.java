@@ -122,12 +122,14 @@ class CustomizationPostgresTest {
 
         String id=UUID.randomUUID().toString();
         String art="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL1WQAAAABJRU5ErkJggg==";
-        var drawing=Map.of("name","my hair","data",Map.of("kind","hair","art",art));
+        var drawing=Map.of("name","my hair","data",Map.of("kind","hair","art",art,"paintMode","surface","hairStyle","bob"));
         human.call("PUT","/me/creations/drawing/"+id,null,drawing,200);
         long revision=human.state().path("revision").asLong();
 
         var applied=human.call("PUT","/me/customization/drawn-hair","hair-apply",Map.of("creationId",id,"expectedRevision",revision),200);
         assertThat(applied.path("look").path("drawnHair").asText()).isEqualTo(id);
+        assertThat(applied.path("look").path("drawnHairMode").asText()).isEqualTo("surface");
+        assertThat(applied.path("look").path("hairStyle").asText()).isEqualTo("bob");
         assertThat(applied.path("equipped").has("hairItem")).isFalse();
         other.call("PUT","/me/customization/drawn-hair","steal",Map.of("creationId",id,"expectedRevision",other.state().path("revision").asLong()),404);
         human.call("PUT","/me/customization/drawn-hair","stale",Map.of("creationId",id,"expectedRevision",revision),409);
