@@ -1427,9 +1427,10 @@ export class ProceduralTrack implements Track {
   private addTribune(spec: TribuneSpec, rand: () => number): void {
     if (!this.standMaterials) {
       this.standMaterials = {
-        concrete: this.own(new THREE.MeshStandardMaterial({ color: 0xbdb8ae, roughness: 0.9 })),
-        seats: this.own(new THREE.MeshStandardMaterial({ color: 0x2a5fb0, roughness: 0.7, vertexColors: true })),
-        roof: this.own(new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5, metalness: 0.3 })),
+        // 서울섬 그림체: 크림 계단 · 하늘색 자리 · 분홍 지붕
+        concrete: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0xf1e3c8 : 0xbdb8ae, roughness: 0.9 })),
+        seats: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0x9fd6f2 : 0x2a5fb0, roughness: 0.7, vertexColors: true })),
+        roof: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0xf49aa8 : 0xe8e8e8, roughness: 0.5, metalness: 0.3 })),
       };
     }
     if (this.ground && spec.y === undefined) {

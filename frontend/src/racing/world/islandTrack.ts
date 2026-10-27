@@ -34,7 +34,7 @@ export function islandBarrier(segments: { m: THREE.Matrix4; out: THREE.Vector3 }
   const group = new THREE.Group();
   group.name = 'IslandWalls';
   const wallGeo = mergeGeometries([
-    rounded(0.5, 0.75, 1.02, 0.2, 1).translate(0, 0.375, 0),
+    new THREE.BoxGeometry(0.5, 0.75, 1.02).translate(0, 0.375, 0), // 벽 몸통은 단순 상자 (둥근 테가 위를 덮음 · 큰 서킷에서 조각 수가 많아서)
   ])!;
   const capGeo = rounded(0.58, 0.16, 1.02, 0.07, 1).translate(0, 0.8, 0);
   const hedgeGeo = mergeGeometries([

@@ -114,7 +114,7 @@ function part(geo: THREE.BufferGeometry, color: number, shirt: number): THREE.Bu
 
 /** A seated fan facing -Z, origin at the seat. Detailed and far versions. */
 export function personGeometries(skin = SKIN[1]): { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry } {
-  if (islandLook.on) return islandPerson([part(new THREE.SphereGeometry(0.19, 9, 7).translate(0, 0.86, -0.02), 0xffdcbf, 0)], 0xffdcbf);
+  if (islandLook.on) return islandPerson([part(new THREE.SphereGeometry(0.19, 7, 5).translate(0, 0.86, -0.02), 0xffdcbf, 0)], 0xffdcbf, [part(new THREE.SphereGeometry(0.2, 5, 3).translate(0, 0.86, 0), 0xffdcbf, 0)]);
   const hi = mergeGeometries([
     part(new THREE.BoxGeometry(0.42, 0.5, 0.26).translate(0, 0.42, 0), 0xffffff, 1), // torso (shirt)
     part(new THREE.IcosahedronGeometry(0.12, 0).translate(0, 0.82, -0.02), skin, 0), // head
@@ -363,17 +363,17 @@ export function dressFans(seats: CrowdSeat[], trackId: string, seed = 7): void {
  */
 function islandPerson(head: THREE.BufferGeometry[], hand: number, headLo: THREE.BufferGeometry[] = head.map((h) => h.clone())): { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry } {
   const hi = mergeGeometries([
-    part(new THREE.CapsuleGeometry(0.2, 0.2, 2, 7).translate(0, 0.46, 0), 0xffffff, 1), // 몸통 (셔츠)
+    part(new THREE.CapsuleGeometry(0.2, 0.2, 1, 6).translate(0, 0.46, 0), 0xffffff, 1), // 몸통 (셔츠)
     ...head,
-    part(new THREE.CapsuleGeometry(0.1, 0.22, 1, 5).rotateX(Math.PI / 2).translate(-0.1, 0.12, -0.12), 0x6f8fc0, 0), // 다리
-    part(new THREE.CapsuleGeometry(0.1, 0.22, 1, 5).rotateX(Math.PI / 2).translate(0.1, 0.12, -0.12), 0x6f8fc0, 0),
-    part(new THREE.CapsuleGeometry(0.06, 0.26, 1, 5).translate(-0.26, 0.76, -0.04), 0xffffff, 1), // 든 팔
-    part(new THREE.CapsuleGeometry(0.06, 0.26, 1, 5).translate(0.26, 0.76, -0.04), 0xffffff, 1),
-    part(new THREE.SphereGeometry(0.075, 5, 4).translate(-0.26, 0.96, -0.04), hand, 0), // 동그란 손
-    part(new THREE.SphereGeometry(0.075, 5, 4).translate(0.26, 0.96, -0.04), hand, 0),
+    part(new THREE.SphereGeometry(1, 6, 3).scale(0.22, 0.1, 0.2).translate(0, 0.12, -0.12), 0x6f8fc0, 0), // 무릎 (둥근 한 덩어리)
+    part(new THREE.CylinderGeometry(0.055, 0.06, 0.34, 5).translate(-0.26, 0.78, -0.04), 0xffffff, 1), // 든 팔
+    part(new THREE.CylinderGeometry(0.055, 0.06, 0.34, 5).translate(0.26, 0.78, -0.04), 0xffffff, 1),
+    part(new THREE.SphereGeometry(0.075, 4, 3).translate(-0.26, 0.97, -0.04), hand, 0), // 동그란 손
+    part(new THREE.SphereGeometry(0.075, 4, 3).translate(0.26, 0.97, -0.04), hand, 0),
   ])!;
+  // 멀리: 몸통 하나 + 낮은 머리 (예전 상자 관중과 비슷한 삼각형 수)
   const lo = mergeGeometries([
-    part(new THREE.CapsuleGeometry(0.21, 0.24, 1, 6).translate(0, 0.45, 0), 0xffffff, 1),
+    part(new THREE.CylinderGeometry(0.17, 0.21, 0.58, 6).translate(0, 0.45, 0), 0xffffff, 1),
     ...headLo,
   ])!;
   return { hi, lo };
