@@ -811,6 +811,36 @@ function faceMat(look, closed) {
   return faceCache.get(key);
 }
 
+// 옷장 · 성형외과 카드 (사람): 3D 얼굴에 입히는 그 얼굴 그림(drawFace)에서 한 부위만 잘라 동그랗게 보여 줌
+//  PART_BOX: [왼쪽 x, 위 y, 오른쪽 x, 아래 y] (얼굴 칸 단위 · 위가 +) · 그림은 머리 곡면에서 가로로 조금 넓어 보이므로 FACE_STRETCH 만큼 펴서 보여 줌
+const PART_BOX = { brows: [-3.9, 2.6, 3.9, 0.5], eyes: [-3.7, 0.9, 3.7, -1.75], nose: [-1.2, -1.15, 1.2, -2.45], mouth: [-1.3, -2.05, 1.3, -3.1], cheek: [1.9, -1.3, 4.8, -2.7] }; // 볼은 한쪽만 크게
+const FACE_STRETCH = 1.19;
+const partCache = new Map();
+export function drawFacePart(lookIn, canvas, part) {
+  // 다른 부위(눈썹 · 볼 · 입)는 빼고 그 부위만 · 눈은 늘 그려지므로 눈썹 · 볼 칸에서는 작은 기본 눈으로 (잘라 낸 칸에 안 걸리게)
+  const base = normalizeLook(lookIn);
+  const look = { ...base, brows: part === 'brows' ? base.brows : 'none', cheek: part === 'cheek' ? base.cheek : 'none', mouth: part === 'mouth' ? base.mouth : 'none',
+    eyes: part === 'brows' || part === 'cheek' ? 'dot' : base.eyes };
+  const key = [part, look.eyes, look.nose, look.mouth, look.brows, look.cheek, look.hair].join('|');
+  let src = partCache.get(key);
+  if (!src) {
+    if (partCache.size > 120) partCache.clear();
+    src = document.createElement('canvas'); src.width = FACE.W; src.height = FACE.H;
+    const g = src.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
+    drawFace(g, look, false);
+    if (part === 'cheek') { const [ex, ey] = facePx(-4.5, 1.2), [fx, fy] = facePx(4.5, -1.66); g.clearRect(ex, ey, fx - ex, fy - ey); } // 볼 칸에 눈 끝이 안 걸리게
+    partCache.set(key, src);
+  }
+  const [x0, yt, x1, yb] = PART_BOX[part], [ax, ay] = facePx(x0, yt), [bx, by] = facePx(x1, yb);
+  const sw = bx - ax, sh = by - ay, ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  const k = Math.min((W * 0.92) / (sw * FACE_STRETCH), (H * 0.92) / sh), dw = sw * FACE_STRETCH * k, dh = sh * k;
+  ctx.clearRect(0, 0, W, H);
+  ctx.save(); ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 2, 0, 7); ctx.clip();
+  ctx.fillStyle = look.type === 'human' ? look.skin : look.fur; ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(src, ax, ay, sw, sh, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.restore();
+}
+
 // ============================================================
 //  사람 머리카락: 머리를 덮는 한 덩어리 껍질
 //  정수리에서 내려오는 줄마다 "어디까지 덮을지"(머리선)와 "얼마나 부풀지"(두께)를 정해서 깎음
@@ -1780,7 +1810,7 @@ export class Avatar {
 
 // HUD·꾸미기 화면 동그란 얼굴 그림
 // only: 한 부위 이름(brows · eyes · nose · mouth · cheek)이면 옷장 얼굴 칸처럼 민머리에 그 부위만 크게 (머리카락 · 모자 · 소품 없이)
-const PART_ZOOM = { brows: 1.7, eyes: 1.4, nose: 2.6, mouth: 2.2, cheek: 1.7 };
+const PART_ZOOM = { brows: 1.9, eyes: 1.8, nose: 2.6, mouth: 2.8, cheek: 1.7 };
 export function drawPortrait(lookIn, canvas, only = null) {
   const look = normalizeLook(lookIn);
   const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
@@ -1831,6 +1861,8 @@ export function drawPortrait(lookIn, canvas, only = null) {
     }
   }
   ctx.fillStyle = '#2b1d14'; ctx.strokeStyle = '#2b1d14'; ctx.lineWidth = r * 0.09; ctx.lineCap = 'round';
+  // 새 눈은 얼굴에서는 사진 비율로 줄여 그리지만, 카드(only)에서는 모양이 잘 보이게 덜 줄임
+  const fit = (k) => (only ? Math.min(1.05, k * 1.3) : k);
   // 한 부위를 (x, y) 를 가운데로 그림 · only 면 다른 부위는 건너뛰고 그 부위만 키움
   const part = (name, x, y, draw) => {
     if (only && only !== name) return;
@@ -1855,7 +1887,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
       else if (kind === 'heart') heart(x, y + r * 0.02, r * 0.17, '#ff5a7a');
       else if (kind === 'cool') { ell(x, y - r * 0.02, r * 0.14, r * 0.13, ink, 0, Math.PI); stroke(0.05, ink, () => { ctx.moveTo(x - r * 0.16, y - r * 0.02); ctx.lineTo(x + r * 0.16, y - r * 0.02); }); }
       else if (kind === 'acorn' || kind === 'acornGreen') { // "e" 모양: 위쪽 구멍 + 오른쪽 가운데 틈 (두 눈 같은 방향)
-        ctx.save(); ctx.translate(x, y); ctx.scale(0.82, 0.82); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
+        ctx.save(); ctx.translate(x, y); ctx.scale(fit(0.82), fit(0.82)); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
         ell(x, y, r * 0.14, r * 0.2, kind === 'acorn' ? '#cf9b74' : '#919f7c');
         ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, r * 0.145, r * 0.205, 0, 0, 7); ctx.clip(); // 구멍 · 틈은 피부색으로 (작은 그림은 피부와 한 캔버스)
         ell(x, y - r * 0.055, r * 0.052, r * 0.04, fur);
@@ -1864,7 +1896,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
         ctx.restore();
       }
       else if (kind === 'beam' || kind === 'grin') { // 가운데가 두꺼운 ∩ · 바깥쪽이 살짝 올라감
-        ctx.save(); ctx.translate(x, y); ctx.scale(0.8, 0.8); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
+        ctx.save(); ctx.translate(x, y); ctx.scale(fit(0.8), fit(0.8)); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
         const [w, h, t] = kind === 'beam' ? [0.15, 0.08, 0.055] : [0.13, 0.095, 0.065];
         ctx.save(); ctx.translate(x, y + r * 0.06); ctx.rotate(-sx * (kind === 'beam' ? 0.12 : 0.2));
         ctx.beginPath(); ctx.ellipse(0, 0, r * w, r * h, 0, Math.PI, Math.PI * 2); ctx.ellipse(0, 0, r * w * 0.94, r * (h - t), 0, Math.PI * 2, Math.PI, true);
@@ -1872,7 +1904,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
         ctx.restore();
       }
       else if (kind === 'calm' || kind === 'dreamy') { // 볼록한 눈두덩 + 아래쪽 ︶
-        ctx.save(); ctx.translate(x, y); ctx.scale(0.74, 0.74); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
+        ctx.save(); ctx.translate(x, y); ctx.scale(fit(0.74), fit(0.74)); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
         ctx.beginPath(); ctx.ellipse(x, y, r * 0.16, r * 0.13, 0, Math.PI, Math.PI * 2); ctx.ellipse(x, y, r * 0.16, r * 0.03, 0, 0, Math.PI);
         ctx.fillStyle = kind === 'calm' ? 'rgba(150,100,60,0.15)' : 'rgba(205,150,100,0.34)'; ctx.fill();
         stroke(kind === 'calm' ? 0.045 : 0.03, kind === 'calm' ? '#846a57' : '#917560', () => ctx.ellipse(x, y, r * 0.16, r * 0.035, 0, Math.PI * 0.02, Math.PI * 0.98));
@@ -1880,7 +1912,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
         ctx.restore();
       }
       else if (kind === 'drowsy' || kind === 'smug') { // 볼록한 눈두덩 + 둥근 윗눈꺼풀 선(끝이 아래로 말림)이 눈동자 위를 덮음
-        ctx.save(); ctx.translate(x, y); ctx.scale(0.7, 0.7); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
+        ctx.save(); ctx.translate(x, y); ctx.scale(fit(0.7), fit(0.7)); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
         const [col, rim, inner, hook] = kind === 'drowsy' ? ['#c6c7d3', '#a2a1ae', '#b0b2c2', [0.03, 0.06]] : ['#cd9f7a', '#b08262', '#e2bc98', [0.065, 0.025]];
         const ly = y - r * 0.02, lid = () => { ctx.moveTo(x - sx * r * 0.18, ly + r * 0.025); ctx.quadraticCurveTo(x, ly - r * 0.085, x + sx * r * 0.18, ly + r * 0.025); };
         ctx.beginPath(); ctx.ellipse(x, ly, r * 0.18, r * 0.15, 0, Math.PI, Math.PI * 2); ctx.fillStyle = 'rgba(205,150,100,0.34)'; ctx.fill();
