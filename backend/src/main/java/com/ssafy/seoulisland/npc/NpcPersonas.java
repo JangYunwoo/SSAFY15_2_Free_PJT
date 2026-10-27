@@ -27,11 +27,9 @@ final class NpcPersonas {
     private static Map<String, String> places() {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("gyeongbok", "경복궁");
-        m.put("sungnyemun", "숭례문");
         m.put("myeongdong", "명동");
         m.put("seoulstation", "서울역");
         m.put("bugak", "북악 팔각정");
-        m.put("heunginjimun", "흥인지문");
         m.put("ddp", "동대문디자인플라자");
         m.put("namsan", "남산");
         m.put("museum", "국립중앙박물관");
@@ -43,12 +41,10 @@ final class NpcPersonas {
     /** 사람들이 그 명소를 부르는 말 (플레이어 말에 이게 있으면 그곳으로 같이 가기 버튼을 띄운다, {@link NpcIntent#placeIn}) */
     static final Map<String, List<String>> PLACE_WORDS = Map.ofEntries(
             Map.entry("gyeongbok", List.of("경복궁")),
-            Map.entry("sungnyemun", List.of("숭례문", "남대문")),
             Map.entry("myeongdong", List.of("명동")),
             Map.entry("seoulstation", List.of("서울역")),
             Map.entry("bugak", List.of("북악", "팔각정")),
-            Map.entry("heunginjimun", List.of("흥인지문", "동대문")),
-            Map.entry("ddp", List.of("동대문디자인플라자", "디디피", "DDP", "ddp")),
+            Map.entry("ddp", List.of("동대문디자인플라자", "동대문", "디디피", "DDP", "ddp")),
             Map.entry("namsan", List.of("남산", "서울타워")),
             Map.entry("museum", List.of("박물관")),
             Map.entry("itaewon", List.of("이태원")),

@@ -209,7 +209,7 @@ class NpcEvalTest {
             new Intent("명동 놀러 가요", "go_with", true),
             new Intent("서울숲 ㄱㄱ", "go_with", true),
             new Intent("이태원 구경하러 가실래요?", "go_with", true),
-            new Intent("남대문 가쟈", "go_with", true),
+            new Intent("서울역 가쟈", "go_with", true),
             new Intent("광장시장 같이 가자", "go_with_unknown", true),
             new Intent("부산 가자", "go_with_unknown", true),
             new Intent("어디 놀러 갈래?", "go_with_unknown", true),

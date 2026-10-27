@@ -39,14 +39,6 @@ function pavilion(M, w, d, h, x, z, y = 0, roofH = 0.8, walls = true) {
   M.hanokRoof(w + 0.8, d + 0.8, roofH, GIWA, x, y + h, z);
 }
 
-function stoneGate(M, w, d, h, x, z, gap = 1.1) {
-  const side = (w - gap) / 2;
-  for (const s of [-1, 1]) M.box(side, h, d, STONE, x + s * (gap / 2 + side / 2), h / 2, z);
-  M.box(gap, 0.4, d, STONE, x, h - 0.2, z);
-  M.box(gap * 0.9, 0.25, d + 0.02, '#4a3f35', x, h - 0.5, z); // 홍예(아치) 그림자
-  for (let i = 0; i < Math.round(w / 0.5); i++) M.box(0.06, 0.02, d + 0.03, STONE2, x - w / 2 + 0.25 + i * 0.5, h * 0.33 + (i % 2) * 0.3, z);
-}
-
 export function buildLandmarks(world, map) {
   VC = vcMat();
   world.markers = [];
@@ -163,7 +155,7 @@ const B = {
   //  서쪽 연못 위 경회루(돌기둥 누각 · 돌다리 셋) · 북동 둥근 연못 향원정(육각 2층 정자 · 취향교) · 동쪽 동궁(자선당) · 동·서·북 담장 문루
   //  가운데 길(어도)은 광화문부터 근정전 앞까지 막힘 없이 걸어 들어감 (문마다 가운데 칸만 열림)
   gyeongbok(ctx) {
-    const { M, col, colC, sign, tree, l } = ctx;
+    const { M, col, colC, sign, l } = ctx;
     const hw = l.hw - 0.3, hd = l.hd - 0.3; // 궁성 담장 가운데 줄
     const WALL = '#d8c7a4', PAVE = '#d9d2c3', PAVE2 = '#cdc5b3', WATER = '#4fa8e0', BRONZE = '#6b5b3e';
     // 밤 조명 자리 (gyeongbokNight.js): [x, z, 폭, 깊이, 바닥 y, 높이, 빛 색] · 담장은 호박색, 석축은 금빛, 전각은 밝은 금빛
@@ -300,7 +292,7 @@ const B = {
     M.box(2.6, 0.12, 3.6, '#8a5a3a', px, 1.37, pz + 0.2);
     pavilion(M, 2.3, 3.3, 0.72, px, pz + 0.2, 1.43, 0.78, false);
     for (const dz of [-1.1, 0.2, 1.5]) { M.box(0.62, 0.1, 0.42, STONE, px + 1.5, 0.36, pz + dz); M.box(0.62, 0.06, 0.04, STONE2, px + 1.5, 0.45, pz + dz + 0.19); }
-    M.box(0.9, 0.18, 1.2, '#7fb069', px - 0.2, 0.25, pz - 3.3); tree(px - 0.2, pz - 3.3, 'round', 0.6); // 작은 섬
+    M.box(0.9, 0.18, 1.2, '#7fb069', px - 0.2, 0.25, pz - 3.3); // 작은 섬 (궁 안 나무는 모두 뺌)
     col(px - 1.8, px + 1.8, pz - 4.3, pz + 4.3);
 
     // ── 향원정 (북동 둥근 연못 · 섬 위 육각 2층 정자 · 남쪽 나무다리 취향교) ──
@@ -321,10 +313,6 @@ const B = {
     col(6.7, 9.9, 0.45, 2.35);
     lit.push([8.3, 1.4, 2.48, 1.18, 0.22, 0.85, HALL]);
 
-    // ── 나무: 마당 가장자리 소나무 · 향원정 둘레 단풍 · 사정전 옆 은행 ──
-    for (const [x, z] of [[-8.9, 1.3], [-9.0, 4.4], [-8.6, 9.0], [8.6, 5.0], [9.0, 9.0], [-7.4, -10.0]]) tree(x, z, 'pine', 0.6); // 마당 가운데 줄(광화문 → 근정전)은 비워 둠
-    for (const [x, z] of [[9.6, -4.2], [6.9, -4.6]]) tree(x, z, 'maple', 0.65);
-    for (const [x, z] of [[-3.4, -9.6], [3.4, -9.6]]) tree(x, z, 'ginkgo', 0.65);
     // 밤: 금빛으로 비춘 궁 + 흥례문 앞 마당에서 하늘로 부채꼴 서치라이트 (가운데 어도는 비워 둠)
     gyeongbokNight(ctx, lit, [[-5.6, 8.6, 0.42, -0.3], [-3.6, 8.4, 0.2, -0.38], [-2.0, 8.9, 0.07, -0.22], [2.0, 8.9, -0.07, -0.22], [3.6, 8.4, -0.2, -0.38], [5.6, 8.6, -0.42, -0.3]]);
     for (const x of [-2.4, 0, 2.4]) ctx.world.glowSpots?.push([l.x + x * ctx.s, 0.8 * ctx.s, l.z + (hd + 1.0) * ctx.s, 2.4, '#ffc35c', [l.x + x * ctx.s, l.z + (hd + 0.7) * ctx.s]]); // 광화문 석축 앞 빛 고임
@@ -414,16 +402,13 @@ const B = {
     }
     sign('청계광장', '청계광장 (종로구)', ['청계천이 시작되는 청계광장이에요.\n소라처럼 감겨 올라간 탑은 \'스프링\'이라는 작품이에요.', '두 단 폭포에서 떨어진 물이 동쪽으로 흘러\n중랑천과 만나요.'], -4.3, 0, -Math.PI / 2);
   },
-  heunginjimun({ M, col, sign }) {
-    M.box(3.4, 0.6, 2.4, STONE, 0, 0.3, -0.3); // 옹성 느낌의 둥근 석축
-    stoneGate(M, 2.6, 1.0, 1.4, 0, 0.4, 0.9);
-    pavilion(M, 2.0, 0.8, 0.6, 0, 0.4, 1.4, 0.4);
-    M.box(2.2, 0.35, 1.0, RED, 0, 2.2, 0.4); M.hanokRoof(2.6, 1.5, 0.6, GIWA, 0, 2.35, 0.4);
-    col(-1.7, 1.7, -1.4, 0.95);
-    sign('흥인지문', '흥인지문 (동대문)', ['한양도성의 동쪽 대문, 흥인지문이에요.\n흔히 동대문이라고 불러요.'], 1.6, 1.4);
-  },
-  ddp({ M, col, sign, add }) {
-    ddpGarden({ M, add }); // 앞마당 LED 장미 정원 + DDP 글씨 조형 (landmarkDetails.js)
+  ddp({ M, col, sign, add, world, l, s }) {
+    ddpGarden({ M, add, world, l, s }); // 양옆 LED 장미 정원 (밤에 빛남) + DDP 글씨 조형 (landmarkDetails.js)
+    // 부지 앞뒤 한 칸 잔디 띠 (율곡로 쪽 · 청계천 쪽)는 비움: 나무(viewClear) · 길가 벤치 · 덤불(propClear) 없이
+    for (let x = -l.hw; x <= l.hw + 1e-6; x += 1.3) for (const z of [-(l.hd + 0.5), l.hd + 0.5]) {
+      const c = { x: l.x + x, z: l.z + z, r: 1.2 };
+      (world.viewClear ||= []).push(c); (world.propClear ||= []).push(c);
+    }
     // 하나로 이어지는 비대칭 은빛 지붕. 외피와 패널 선이 같은 곡면을 사용한다.
     const surface = (nx, ny, nz, lift = 0) => new THREE.Vector3(
       2.95 * nx * (1 + 0.1 * nz) + 0.22 * ny,
@@ -471,14 +456,6 @@ const B = {
     col(-2.6, -1.8, -1.3, 1.3); col(1.8, 2.6, -1.3, 1.3);
     col(-3.0, -2.6, -0.8, 0.8); col(2.6, 3.0, -0.8, 0.8);
     sign('DDP', '동대문디자인플라자 (중구)', ['은빛 곡선의 동대문디자인플라자(DDP)예요.\n밤새 불 켜진 동대문 패션타운이 바로 옆!'], -2.6, -2.1);
-  },
-  sungnyemun({ M, col, sign }) {
-    stoneGate(M, 3.0, 1.2, 1.5, 0, 0, 1.0);
-    pavilion(M, 2.4, 0.9, 0.7, 0, 0, 1.5, 0.35);
-    M.box(2.8, 0.1, 1.4, GIWA, 0, 2.25, 0); M.box(2.0, 0.42, 0.7, RED, 0, 2.45, 0); M.box(2.1, 0.1, 0.8, DAN, 0, 2.62, 0);
-    M.hanokRoof(2.7, 1.5, 0.75, GIWA, 0, 2.66, 0);
-    col(-1.5, -0.5, -0.6, 0.6); col(0.5, 1.5, -0.6, 0.6);
-    sign('숭례문', '숭례문 (중구)', ['국보 제1호였던 숭례문, 한양도성의 남대문이에요.\n바로 옆엔 남대문시장이 있어요.'], 1.9, 1.3);
   },
   // ── 중구: 남산서울타워 ──
   namsan({ M, col, sign, tree, l, marker, mini }) {

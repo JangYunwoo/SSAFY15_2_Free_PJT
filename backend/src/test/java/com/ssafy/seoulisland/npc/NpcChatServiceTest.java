@@ -395,7 +395,7 @@ class NpcChatServiceTest {
         assertThat(s.chat(ME, "rangi", say("나 이제 갈게")).end()).isTrue();
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
         assertThat(s.chat(other, "rangi", say("안녕")).end()).as("자리를 넘겨받음").isFalse();
-        assertThat(NpcPersonas.PLACES).containsKeys("gyeongbok", "namsan", "museum", "heunginjimun", "ddp", "itaewon", "seoulforest")
+        assertThat(NpcPersonas.PLACES).containsKeys("gyeongbok", "namsan", "museum", "ddp", "itaewon", "seoulforest")
                 .doesNotContainKey("gwangjang_market");
     }
 

@@ -14,6 +14,8 @@ export const ROAD_CUTS = Object.freeze([
   Object.freeze({ id: 'seoulforest-se', rect: Object.freeze([70, 82, 15, 30]) }),
   // 숭례문 남쪽 · 남산 북쪽: 한강대로 끝에서 갈고리처럼 꺾여 숭례문 쪽으로 들어가던 짧은 길들 (남산을 돌아 내려가는 길로 바꿈)
   Object.freeze({ id: 'sungnyemun-hook', rect: Object.freeze([-2.4, 10, 6.5, 13.2]) }),
+  // 옛 숭례문 부지: 부지를 지운 뒤에도 한강대로가 북쪽 2호선 철길까지 올라오지 않게 (시청 정류장 승강장 자리 · 남쪽 길 모양은 그대로)
+  Object.freeze({ id: 'sungnyemun-site', rect: Object.freeze([-3.0, 2.0, 7.0, 11.0]) }),
   // 강남역: 남부순환로 북쪽으로 ㄱ자로 튀어나왔던 강남대로 끝 · 경부고속도로로 꺾이던 잇는 길 (처음부터 잘라 트램 고가·승강장 높이가 같은 길로 정해지게)
   Object.freeze({ id: 'gangnamstn-north', rect: Object.freeze([48, 55, 100, 111]) }),
 ]);
