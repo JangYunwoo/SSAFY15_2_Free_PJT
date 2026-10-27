@@ -153,9 +153,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 석촌호수 불규칙한 둥근 호수: 잔디 칸 1905 → 1903 · 길가 장식 1048 → 1048개
   // 중랑장미공원 서쪽 중랑천을 두 번 건너던 화랑로·북부간선도로 다리와 그 사이 길을 뺌: 잔디 칸 1903 → 1907 · 길가 장식 1048 → 1067개
   // 독립문 자리 서울역을 서쪽 빈 땅까지 넓힘 (16×11칸): 잔디 칸 1907 → 1901 · 길가 장식 1067 → 1072개
+  // 서울역 부지를 의주로와 1칸 띄워 서쪽으로 (역사는 남북으로 길게 서쪽 끝 · 동쪽은 역 광장): 잔디 칸 1901 그대로 · 길가 장식 1072 → 1054개
   assert.equal(seeded, 1901);
-  assert.equal(props.length, 1072);
-  assert.equal((h >>> 0).toString(16), '567948f8');
+  assert.equal(props.length, 1054);
+  assert.equal((h >>> 0).toString(16), 'a2063872');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

@@ -897,92 +897,81 @@ const B = {
     col(-1.5, 2.5, 2.45, 2.75);
     sign('은평한옥마을', '은평한옥마을 (은평구)', ['북한산을 병풍처럼 두른 은평한옥마을이에요.\n새로 지은 한옥들이 모여 있어요.'], -1, 2.6);
   },
-  // ── 서울역 (옛 독립문 자리에서 서쪽 빈 땅까지 넓힘 · 16×11칸) ── 남쪽(+z)이 역 앞 광장 · 북쪽은 선로와 KTX
-  //  서쪽: 옛 서울역사(문화역서울 284) — 붉은 벽돌 · 흰 화강석 띠 · 가운데 초록 돔 · 아치 입구 셋 · 시계
-  //  동쪽: 새 유리 역사 — 유리 벽 + 둥근 유리 지붕 · '서울역' 간판 · 뒤쪽 승강장에 KTX
-  seoulstation({ M, col, sign, tree, add, world, l, s }) {
-    const BRICK = '#a8483a', TRIM = '#ece4d3', DOME = '#5f9e8a', SLATE = '#56636a', GLASS = '#7fb0c8', PANE = '#a8dcf2', DARK = '#3a2a22';
+  // ── 서울역 (옛 독립문 자리에서 서쪽 빈 땅까지 넓힘 · 16×11칸) ── 실제처럼 남북으로 긴 역사가 동쪽(+x, 의주로 쪽) 광장을 바라봄
+  //  옛 서울역사(문화역서울 284): 붉은 벽돌 · 흰 화강석 띠 · 가운데 초록 돔 · 아치 입구 셋 · 시계 · 남북 끝 돌출 칸
+  //  역사는 부지 서쪽 끝에 붙이고, 그 앞(동쪽)은 넓은 역 광장 · 남북 가장자리는 잔디밭 (나무 없음)
+  seoulstation({ M, col, sign, world, l, s }) {
+    const BRICK = '#a8483a', TRIM = '#ece4d3', DOME = '#5f9e8a', SLATE = '#56636a', PANE = '#a8dcf2', DARK = '#3a2a22';
     const HW = l.hw / s, HD = l.hd / s; // 부지 반폭·반깊이 (모델 단위)
     M.box(HW * 2, 0.03, HD * 2, '#ddd5c6', 0, 0.015, 0); // 광장 바닥
-    for (let x = -4; x <= 4; x += 2) M.box(0.03, 0.032, 1.9, '#cdc4b3', x, 0.016, 2.7); // 앞 광장 줄눈
-    // 옛 역사: 원점 (ox, oz) 기준으로 k 배 키워 그림 · 흰 기단 위 붉은 벽돌 몸통 (가운데 칸이 앞으로 조금 나오고 더 높음)
-    const k = 1.4, ox = -2.9, oz = 0.55;
+    // 역사: 역사 기준 좌표 (x: 길이 방향, z: 정면 쪽) 를 k 배 · 90° 돌려 정면이 동쪽 · 길이는 부지 남북 끝까지 (WL: 날개 반폭, k 나누기 전)
+    const k = 1.4, cx = -HW + 0.3 + 0.75 * k, WL = (HD - 0.3) / k, R = Math.PI / 2;
+    const at = (x, z) => [cx + z * k, -x * k];
     const Q = {
-      box: (w, h, d, c, x, y, z) => M.box(w * k, h * k, d * k, c, ox + x * k, y * k, oz + z * k),
-      cyl: (rt, rb, h, c, x, y, z, seg) => M.cyl(rt * k, rb * k, h * k, c, ox + x * k, y * k, oz + z * k, seg),
-      sphere: (r, c, x, y, z, sy = 1) => M.sphere(r * k, c, ox + x * k, y * k, oz + z * k, 1, sy, 1),
-      geom: (g, c, x, y, z, sx = 1, sy = 1, sz = 1) => M.geom(g, c, ox + x * k, y * k, oz + z * k, 0, sx * k, sy * k, sz * k),
+      box: (w, h, d, c, x, y, z) => { const [X, Z] = at(x, z); M.box(w * k, h * k, d * k, c, X, y * k, Z, R); },
+      cyl: (rt, rb, h, c, x, y, z, seg) => { const [X, Z] = at(x, z); M.cyl(rt * k, rb * k, h * k, c, X, y * k, Z, seg); },
+      sphere: (r, c, x, y, z, sy = 1) => { const [X, Z] = at(x, z); M.sphere(r * k, c, X, y * k, Z, 1, sy, 1); },
+      geom: (g, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const [X, Z] = at(x, z); M.geom(g, c, X, y * k, Z, R, sx * k, sy * k, sz * k); },
     };
-    const fz = 0.66; // 날개 앞면 (가운데 칸은 0.1 더 앞)
-    Q.box(2.9, 0.2, 1.4, TRIM, 0, 0.1, 0);
-    Q.box(2.8, 1.1, 1.3, BRICK, 0, 0.75, 0);
-    Q.box(1.0, 1.35, 1.5, BRICK, 0, 0.875, 0);
-    for (const y of [0.75, 1.3]) Q.box(2.86, 0.06, 1.36, TRIM, 0, y, 0); // 층 띠 · 처마 띠
-    Q.box(1.06, 0.08, 1.56, TRIM, 0, 1.55, 0);
-    for (const x of [-1.37, -0.48, 0.48, 1.37]) Q.box(0.08, 1.1, 0.04, TRIM, x, 0.75, fz + (Math.abs(x) < 0.6 ? 0.1 : 0)); // 모서리 돌
-    const hip = new THREE.CylinderGeometry(0.45, 0.7071, 1, 4).rotateY(Math.PI / 4); // 날개 지붕 (낮은 네모뿔 · 슬레이트)
-    for (const x of [-0.95, 0.95]) Q.geom(hip, SLATE, x, 1.47, 0, 0.95, 0.3, 1.4);
-    // 가운데 초록 돔: 벽돌 드럼 + 흰 테 + 돔 + 꼭대기 작은 탑
+    const fz = 0.66; // 날개 앞면 (가운데 칸·끝 칸은 더 앞)
+    Q.box(WL * 2 + 0.1, 0.2, 1.4, TRIM, 0, 0.1, 0);
+    Q.box(WL * 2, 1.1, 1.3, BRICK, 0, 0.75, 0);
+    for (const y of [0.75, 1.3]) Q.box(WL * 2 + 0.06, 0.06, 1.36, TRIM, 0, y, 0); // 층 띠 · 처마 띠
+    const hip = new THREE.CylinderGeometry(0.45, 0.7071, 1, 4).rotateY(Math.PI / 4); // 낮은 네모뿔 지붕 (슬레이트)
+    const ew = 0.7, ex = WL - ew / 2, wl = ex - ew / 2 - 0.5; // 끝 칸 폭·가운데 · 날개 지붕 길이
+    for (const sx of [-1, 1]) Q.geom(hip, SLATE, sx * (0.5 + wl / 2), 1.47, 0, wl + 0.1, 0.3, 1.4);
+    // 가운데 칸: 앞으로 나오고 더 높음 + 초록 돔 (벽돌 드럼 · 흰 테 · 꼭대기 작은 탑)
+    Q.box(1.0, 1.35, 1.5, BRICK, 0, 0.875, 0); Q.box(1.06, 0.08, 1.56, TRIM, 0, 1.55, 0);
     Q.cyl(0.38, 0.38, 0.22, BRICK, 0, 1.7, 0, 20); Q.cyl(0.41, 0.41, 0.05, TRIM, 0, 1.82, 0, 20);
     Q.sphere(0.4, DOME, 0, 1.84, 0, 0.85);
     Q.cyl(0.08, 0.09, 0.16, TRIM, 0, 2.24, 0, 8); Q.sphere(0.1, DOME, 0, 2.33, 0, 0.8);
     Q.cyl(0.008, 0.025, 0.24, DOME, 0, 2.52, 0, 6);
     for (const sx of [-1, 1]) Q.cyl(0, 0.1, 0.28, DOME, sx * 0.42, 1.73, fz + 0.04, 4); // 가운데 칸 앞 모서리 작은 뾰족 지붕
-    // 정면: 아치 입구 셋 + 큰 아치 창 + 시계
+    // 양 끝 칸: 조금 앞으로 나오고 높음 · 네모뿔 지붕 · 칸마다 큰 창
+    for (const sx of [-1, 1]) {
+      const x = sx * ex;
+      Q.box(ew, 1.25, 1.42, BRICK, x, 0.825, 0); Q.box(ew + 0.06, 0.07, 1.48, TRIM, x, 1.45, 0);
+      Q.geom(hip, SLATE, x, 1.62, 0, ew + 0.04, 0.3, 1.46);
+      for (const e of [-1, 1]) Q.box(0.08, 1.25, 0.04, TRIM, x + e * (ew / 2 - 0.02), 0.825, fz + 0.06); // 모서리 돌
+      for (const y of [0.48, 1.05]) { Q.box(0.3, 0.32, 0.04, PANE, x, y, fz + 0.07); Q.box(0.36, 0.05, 0.05, TRIM, x, y + 0.19, fz + 0.07); }
+    }
+    // 가운데 정면: 아치 입구 셋 + 큰 아치 창 + 시계
     const tubeZ = (r, h) => new THREE.CylinderGeometry(r, r, h, 16).rotateX(Math.PI / 2);
     for (const x of [-0.3, 0, 0.3]) {
       Q.box(0.3, 0.5, 0.03, TRIM, x, 0.45, fz + 0.1);
       Q.box(0.2, 0.36, 0.04, DARK, x, 0.38, fz + 0.12);
       Q.geom(tubeZ(0.1, 0.04), DARK, x, 0.56, fz + 0.12);
     }
+    for (const sx of [-1, 1]) Q.box(0.08, 1.35, 0.04, TRIM, sx * 0.48, 0.875, fz + 0.1);
     Q.box(0.5, 0.36, 0.04, PANE, 0, 1.02, fz + 0.12);
     Q.geom(tubeZ(0.13, 0.03), '#fbf8f0', 0, 1.4, fz + 0.12);
     Q.box(0.015, 0.09, 0.02, DARK, 0, 1.43, fz + 0.14); Q.box(0.07, 0.015, 0.02, DARK, 0.03, 1.4, fz + 0.14);
-    // 날개 창: 두 층 · 창 위 흰 아치 머리
-    for (const x of [-1.15, -0.75, 0.75, 1.15]) for (const y of [0.48, 1.03]) {
+    // 날개 창: 두 층 · 창 위 흰 아치 머리 (가운데 칸과 끝 칸 사이를 고르게)
+    const n = Math.max(1, Math.round(wl / 0.4)), step = wl / n;
+    for (const sx of [-1, 1]) for (let i = 0; i < n; i++) for (const y of [0.48, 1.03]) {
+      const x = sx * (0.5 + step * (i + 0.5));
       Q.box(0.25, 0.3, 0.04, PANE, x, y, fz + 0.01);
       Q.box(0.31, 0.05, 0.05, TRIM, x, y + 0.18, fz + 0.01);
     }
-    col(ox - 1.48 * k, ox + 1.48 * k, oz - 0.75 * k, oz + (fz + 0.16) * k);
-    // 새 유리 역사 (동쪽): 유리 몸통 + 둥근 유리 지붕 + 간판 + 가운데 출입문
-    const gx = 2.7, gz = -0.45, gw = 4.8, gd = 2.7, gh = 2.0, gf = gz + gd / 2;
-    M.box(gw, gh, gd, GLASS, gx, gh / 2, gz);
-    for (let i = -3; i <= 3; i++) for (const y of [0.5, 1.15]) if (i || y > 1) M.box(0.5, 0.55, 0.04, PANE, gx + i * 0.64, y, gf + 0.01);
-    M.box(0.9, 0.62, 0.05, '#2c3e58', gx, 0.31, gf + 0.02); M.box(0.04, 0.62, 0.06, '#d9dee2', gx, 0.31, gf + 0.03); // 출입문
-    M.box(gw + 0.04, 0.08, gd + 0.04, '#d9dee2', gx, gh, gz);
-    const vault = new THREE.CylinderGeometry(1, 1, 1, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2); // 축이 x 인 반원통 (윗반쪽)
-    M.geom(vault, '#9cc9de', gx, gh, gz, 0, gw + 0.1, 0.6, gd / 2 + 0.08);
-    for (let x = -2; x <= 2; x += 0.8) M.geom(vault, '#e8edf0', gx + x, gh, gz, 0, 0.05, 0.61, gd / 2 + 0.1); // 지붕 갈비뼈
-    const board = add(new THREE.Mesh(rbox(1.7, 0.36, 0.06), toonMat({ map: signTexture('서울역', { w: 96, h: 20, size: 15, bg: '#1f3d6b', fg: '#ffffff' }) })));
-    board.position.set(gx, 1.72, gf + 0.06);
-    col(gx - gw / 2, gx + gw / 2, gz - gd / 2, gf + 0.06);
-    // 북쪽: 선로 둘 + 가운데 승강장(지붕) + KTX
-    const r1 = -HD + 0.45, r2 = -HD + 1.35, pz = (r1 + r2) / 2;
-    for (const rz of [r1, r2]) {
-      M.box(HW * 2, 0.04, 0.5, '#8d8478', 0, 0.04, rz);
-      for (let x = -HW + 0.2; x < HW; x += 0.35) M.box(0.08, 0.03, 0.46, '#6b4a2a', x, 0.07, rz);
-      for (const e of [-0.13, 0.13]) M.box(HW * 2, 0.04, 0.035, '#9aa0a6', 0, 0.1, rz + e);
+    col(cx - 0.75 * k, cx + (fz + 0.16) * k, -(WL + 0.05) * k, (WL + 0.05) * k);
+    // 동쪽 역 광장: 역사 앞부터 부지 동쪽 끝까지 · 줄눈 · 남북 가장자리 잔디밭 · 가로등 여섯 (밤 불빛) · 화단 · 벤치
+    const px0 = cx + (fz + 0.16) * k, LAWN = HD - 0.55; // 광장 서쪽 끝 (역사 앞면) · 잔디밭 가운데 z
+    for (let z = -2; z <= 2; z += 1) M.box(HW - px0, 0.032, 0.03, '#cdc4b3', (px0 + HW) / 2, 0.016, z);
+    for (let x = px0 + 1; x < HW; x += 1.5) M.box(0.03, 0.032, (LAWN - 0.5) * 2, '#cdc4b3', x, 0.016, 0);
+    for (const sz of [-1, 1]) {
+      M.box(HW - px0 - 0.4, 0.06, 0.9, '#7cc26b', (px0 + HW) / 2, 0.03, sz * LAWN); // 잔디밭
+      M.box(HW - px0 - 0.3, 0.08, 0.05, '#c9c1b2', (px0 + HW) / 2, 0.04, sz * (LAWN - 0.47)); // 잔디밭 경계석
     }
-    M.box(HW * 2 - 0.6, 0.14, 0.34, '#cfc8bc', 0, 0.07, pz); M.box(HW * 2 - 0.6, 0.02, 0.05, '#ffd23f', 0, 0.15, pz + 0.14);
-    for (let x = -HW + 0.8; x < HW - 0.5; x += 1.6) M.box(0.05, 0.75, 0.05, '#7d858c', x, 0.52, pz);
-    M.box(HW * 2 - 0.4, 0.04, 0.8, '#e6ebee', 0, 0.92, pz);
-    const tx = -2.6, cars = 4; // KTX: 서쪽 끝이 뾰족한 앞코
-    for (let i = 0; i < cars; i++) {
-      const x = tx + i * 1.75;
-      M.box(1.68, 0.46, 0.42, '#f4f5f6', x, 0.36, r1); M.box(1.69, 0.06, 0.43, '#1f3d6b', x, 0.27, r1);
-      M.box(1.4, 0.11, 0.43, '#2c3e58', x, 0.47, r1); M.box(1.69, 0.03, 0.43, '#6fa8dc', x, 0.39, r1);
+    for (const x of [px0 + 1.2, HW - 0.6]) for (const z of [-1.5, 1.5]) {
+      M.cyl(0.035, 0.05, 1.3, '#3b3f45', x, 0.65, z, 6); M.sphere(0.1, '#fff2c4', x, 1.35, z);
+      world.glowSpots?.push([l.x + x * s, 1.35 * s, l.z + z * s, 1.5, '#ffb867', [l.x + x * s, l.z + z * s]]);
     }
-    M.sphere(0.23, '#f4f5f6', tx - 0.84, 0.35, r1, 2.6, 1, 0.92); M.sphere(0.12, '#2c3e58', tx - 1.0, 0.44, r1, 1.6, 0.7, 1.4); // 앞코 · 운전석 창
-    col(tx - 1.45, tx + (cars - 1) * 1.75 + 0.85, r1 - 0.22, r1 + 0.22);
-    // 앞 광장: 가로등 넷 (밤 불빛) · 나무 · 화단 · 벤치
-    for (const x of [-4.6, -1.6, 1.6, 4.6]) {
-      M.cyl(0.035, 0.05, 1.3, '#3b3f45', x, 0.65, 3.2, 6); M.sphere(0.1, '#fff2c4', x, 1.35, 3.2);
-      world.glowSpots?.push([l.x + x * s, 1.35 * s, l.z + 3.2 * s, 1.5, '#ffb867', [l.x + x * s, l.z + 3.2 * s]]);
+    for (const z of [-2.0, 2.0]) {
+      const fx = px0 + 2.6, bx = px0 + 5.0;
+      M.box(1.1, 0.22, 0.4, '#9a8b78', fx, 0.11, z); for (let i = 0; i < 5; i++) M.sphere(0.08, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c', '#ffffff'][i], fx - 0.4 + i * 0.2, 0.26, z);
+      M.box(0.9, 0.08, 0.3, '#a0703a', bx, 0.3, z); for (const e of [-0.35, 0.35]) M.box(0.08, 0.28, 0.26, '#6b4a2a', bx + e, 0.14, z); col(bx - 0.48, bx + 0.48, z - 0.17, z + 0.17);
     }
-    for (const x of [-4.9, -0.5, 0.5, 4.9]) tree(x, 2.5);
-    for (const x of [-3.8, -2.0]) { M.box(1.1, 0.22, 0.4, '#9a8b78', x, 0.11, 2.15); for (let i = 0; i < 5; i++) M.sphere(0.08, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c', '#ffffff'][i], x - 0.4 + i * 0.2, 0.26, 2.15); }
-    for (const x of [2.0, 3.4]) { M.box(0.9, 0.08, 0.3, '#a0703a', x, 0.3, 2.3); for (const e of [-0.35, 0.35]) M.box(0.08, 0.28, 0.26, '#6b4a2a', x + e, 0.14, 2.3); col(x - 0.48, x + 0.48, 2.13, 2.47); }
-    sign('서울역', '서울역 (중구)', ['기차가 전국으로 출발하는 서울역이에요.\nKTX를 타면 부산까지 두 시간 반!', '붉은 벽돌에 초록 돔을 얹은 옛 역사는 1925년에 지어졌고,\n지금은 문화역서울 284라는 전시장이에요.', '동쪽 유리 건물이 지금 기차를 타는 새 역사,\n뒤쪽 승강장에는 KTX가 서 있어요.'], 0, HD);
+    sign('서울역', '서울역 (중구)', ['기차가 전국으로 출발하는 서울역이에요.\nKTX를 타면 부산까지 두 시간 반!', '붉은 벽돌에 초록 돔을 얹은 옛 역사는 1925년에 지어졌고,\n지금은 문화역서울 284라는 전시장이에요.'], HW, 0, Math.PI / 2);
   },
   // ── 마포구: 서울월드컵경기장 ──
   worldcup({ M, col, sign, marker, mini }) {
