@@ -29,9 +29,9 @@ public class CustomizationService {
     private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc");
     /** 벗으면 돌아가는 기본 옷 (기본 티셔츠 · 기본 청바지) → equipped 에는 남기지 않는다 */
     private static final Map<String,String> BARE=Map.of("top","tee","bottom","pants");
-    /** 성형외과 눈 · 코 · 입은 따로 장착 · 옷장에서 기본 눈 · 입을 고르면 그 부위 아이템만 벗는다 */
-    private static final Map<String,String> FACE_ITEM=Map.of("eyes","eyeItem","mouth","mouthItem");
-    private static final Set<String> SLOTS=Set.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","hairItem","eyeItem","noseItem","mouthItem");
+    /** 성형외과 눈썹 · 눈 · 코 · 입 · 볼은 따로 장착 · 옷장에서 기본 눈썹 · 눈 · 입 · 볼을 고르면 그 부위 아이템만 벗는다 */
+    private static final Map<String,String> FACE_ITEM=Map.of("brows","browItem","eyes","eyeItem","mouth","mouthItem","cheek","cheekItem");
+    private static final Set<String> SLOTS=Set.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","hairItem","browItem","eyeItem","noseItem","mouthItem","cheekItem");
     private static boolean bare(String slot,String id) { return "none".equals(id) || id.equals(BARE.get(slot)); }
     /** 한벌옷을 입으면 상의 · 하의를, 상의나 하의를 입으면 한벌옷을 벗긴다 */
     private static void exclusive(tools.jackson.databind.node.ObjectNode equipped,String slot) {
@@ -132,14 +132,14 @@ public class CustomizationService {
         }
         base.put("top","tee"); base.put("bottom","pants"); base.put("hat","none"); base.put("acc","none");
         base.put("faceAcc","none"); base.put("backAcc","none"); base.put("hairItem","none");
-        base.put("eyeItem","none"); base.put("noseItem","none"); base.put("mouthItem","none");
+        base.put("browItem","none"); base.put("eyeItem","none"); base.put("noseItem","none"); base.put("mouthItem","none"); base.put("cheekItem","none");
         base.put("hairStyle","f".equals(base.get("gender"))?"bob":"short");
         base.put("eyes","dot");base.put("mouth","small");base.put("brows","none");base.put("cheek","blush");
         update(p,"base_look",base); return view(p);
     }
     /**
      * 👕 옷장에서 기본 모습을 무료로 바꾼다: 얼굴 부위(eyes · mouth · brows · cheek), 머리 모양(사람만),
-     * 색(skin · fur · hair · shoe · pants). 눈 · 입을 바꾸면 그 부위 성형외과 아이템을, 머리 모양을 바꾸면 헤어 아이템을 벗는다.
+     * 색(skin · fur · hair · shoe · pants). 눈썹 · 눈 · 입 · 볼을 바꾸면 그 부위 성형외과 아이템을, 머리 모양을 바꾸면 헤어 아이템을 벗는다.
      */
     public Object base(UUID account,Map<String,Object> patch,String key) {
         UUID p=player(account);

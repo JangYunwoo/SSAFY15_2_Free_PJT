@@ -27,7 +27,7 @@ export const ITEMS = {
   VEHICLE_TEMPLATE_SEOUL_CAR: { name: '서울섬 자동차', icon: '🚗' },
 };
 const KIND_ICON = { top: '👕', bottom: '👖', hat: '🧢', acc: '👓', furniture: '🛋️', hair: '💇', face: '🙂' };
-const FACE_ICON = { eyes: '👀', nose: '👃', mouth: '👄' }; // 성형외과 부위: eyes_sparkle → eyes
+const FACE_ICON = { brows: '〰️', eyes: '👀', nose: '👃', mouth: '👄', cheek: '😊' }; // 성형외과 부위: eyes_sparkle → eyes
 function known(code) {
   if (ITEMS[code]) return ITEMS[code];
   if (FARM_ITEMS[code]) return FARM_ITEMS[code];

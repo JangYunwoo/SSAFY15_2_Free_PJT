@@ -326,7 +326,7 @@ export class Save {
     }
     return this.trade(() => {
       let cost = 0;
-      // 성형외과(손님): 바뀐 눈 · 코 · 입마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈 · 입은 옷장에서)
+      // 성형외과(손님): 바뀐 눈썹 · 눈 · 코 · 입 · 볼마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서)
       if (service === 'clinic') {
         for (const [, k] of CLINIC_PARTS) {
           if (!(k in patch) || patch[k] === d.look[k] || (k === 'nose' && patch[k] === 'base')) continue;
@@ -346,12 +346,14 @@ export class Save {
     });
   }
   // 👕 옷장: 기본 모습 무료로 바꾸기 (얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색)
-  //  눈 · 입을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
+  //  눈썹 · 눈 · 입 · 볼을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
   changeBase(patch) {
     if (this.member) return this.memberAction(`base:${JSON.stringify(patch)}`, (key) => customizationApi.base(patch, key));
     const d = this.data, next = { ...d.look, ...patch };
+    if ('brows' in patch) next.browItem = 'none';
     if ('eyes' in patch) next.eyeItem = 'none';
     if ('mouth' in patch) next.mouthItem = 'none';
+    if ('cheek' in patch) next.cheekItem = 'none';
     if ('hairStyle' in patch) next.hairItem = 'none';
     d.look = next; this.store('look'); this.publish();
     return Promise.resolve({ ok: true });

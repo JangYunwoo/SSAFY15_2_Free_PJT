@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, wearPatch } from '../data/customization.js';
+import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
 import FittingRoom from './FittingRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 // 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지
-const icons = { top: '👕', bottom: '👖', onepiece: '👗', outer: '🧥', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', furniture: '🪑' };
+const icons = { top: '👕', bottom: '👖', onepiece: '👗', outer: '🧥', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
-// 성형외과: 눈 · 코 · 입을 따로 사고 장착 (기본 눈 · 입은 옷장에서 무료)
-const FACE_SLOTS = ['eyeItem', 'noseItem', 'mouthItem'];
-const RESET_NAME = { eyeItem: '기본 눈', noseItem: '기본 코', mouthItem: '기본 입' };
-// 입어 보는 중인 눈 · 코 · 입 { 부위: 아이템 id } → 미리보기 patch (탭을 바꿔도 같이 보임)
+// 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서 무료)
+const FACE_SLOTS = CLINIC_PARTS.map(([slot]) => slot);
+const RESET_NAME = { browItem: '기본 눈썹', eyeItem: '기본 눈', noseItem: '기본 코', mouthItem: '기본 입', cheekItem: '기본 볼' };
+// 입어 보는 중인 얼굴 { 부위: 아이템 id } → 미리보기 patch (탭을 바꿔도 같이 보임)
 const trialPatch = (trial) => Object.assign({}, ...Object.values(trial).map((id) => ({ [CUSTOM_ITEMS[id].slot]: id, ...CUSTOM_ITEMS[id].patch })));
 
 // 성수 편집샵 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
@@ -30,7 +30,7 @@ export default function CustomizationShop({ engine, player, kind }) {
 }
 
 function ItemShop({ engine, player, kind }) {
-  const [slot, setSlot] = useState(kind === 'salon' ? 'hairItem' : kind === 'clinic' ? 'eyeItem' : kind === 'furniture' || kind === 'homeEdit' ? 'furniture' : 'top');
+  const [slot, setSlot] = useState(kind === 'salon' ? 'hairItem' : kind === 'clinic' ? FACE_SLOTS[0] : kind === 'furniture' || kind === 'homeEdit' ? 'furniture' : 'top');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(null);
   const [trial, setTrial] = useState({});
@@ -46,7 +46,7 @@ function ItemShop({ engine, player, kind }) {
     if (face && Object.keys(keep).length) engine.previewLook(trialPatch(keep));
   };
   const tryOn = (t) => { setTrial(t); engine.previewLook(trialPatch(t)); };
-  // 고른 눈 · 코 · 입을 한 번에: 없는 건 사고, 안 낀 건 낌
+  // 고른 얼굴 부위를 한 번에: 없는 건 사고, 안 낀 건 낌
   const trying = Object.values(trial).map((id) => CUSTOM_ITEMS[id]);
   const trialCost = trying.filter((it) => !player.inventory[it.id]).reduce((sum, it) => sum + it.price, 0);
   const trialDone = trying.every((it) => player.look[it.slot] === it.id);
@@ -62,7 +62,7 @@ function ItemShop({ engine, player, kind }) {
   const ownedOnly = kind === 'wardrobe' || kind === 'homeEdit';
   return <>
     <p className="shop-desc">{slot === 'furniture' ? '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.'
-      : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈·코·입이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈·입은 옷장에서 무료로 골라요.'
+      : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·눈·입·볼은 옷장에서 무료로 골라요.'
       : '한 번 구매하면 계속 사용할 수 있어요. 다른 부위끼리는 겹쳐 입고 같은 부위는 바꿔 입어요. 한벌옷을 입으면 상의·하의를 벗어요.'}</p>
     {slot === 'hairItem' && player.look.type !== 'human' ? <p>헤어 아이템은 사람 캐릭터 전용이에요. 동물도 옷과 액세서리를 착용할 수 있어요.</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>
