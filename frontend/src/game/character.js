@@ -960,11 +960,13 @@ export class Avatar {
     // 다리: 원피스 · 치마는 맨다리, 멜빵 · 슈트는 바지 (멜빵은 멜빵 색, 슈트는 처음 고른 바지 색)
     const legStyle = fitting.onepiece ? (inner.style === 'dress' ? 'bare' : 'pants') : ({ skirt: 'bare', hskirt: 'bare', slacks: 'pants' }[bottom.style] || bottom.style);
     const racingSuit = inner.style === 'racesuit';
-    const legCol = fitting.onepiece ? (inner.style === 'overalls' ? top2 : racingSuit ? topCol : look.pants || look.fur) : bottom.colors[0];
+    const racingInk = inner.colors[2] || '#15171c';
+    const legCol = fitting.onepiece ? (inner.style === 'overalls' ? top2 : racingSuit ? racingInk : look.pants || look.fur) : bottom.colors[0];
     const legPart = fitting.onepiece ? 'onepiece' : 'bottom';
 
     // 다리
-    const shoe = racingSuit ? '#f7f7f2' : look.shoe || '#7a5a43';
+    const shoe = racingSuit ? '#101217' : look.shoe || '#7a5a43';
+    const shoeSole = racingSuit ? '#30343b' : '#f3e6d4';
     for (const [name, sx] of [['legL', -1], ['legR', 1]]) {
       const j = joint(name, this.root, sx * P.leg[0], P.leg[1], 0);
       // 허벅지 (엉덩이 관절) → 무릎 관절 → 종아리·신발. 무릎 구가 굽힌 자리를 메움
@@ -979,10 +981,12 @@ export class Avatar {
         add(knee, hlathe('pantsLow', PANTS_LOW), legCol, 0, 0, 0, 1);
         add(knee, sph(12, 8), legCol, 0, 0, 0, 0.92);
         if (racingSuit) {
-          add(j, box(), top2, sx * 0.72, -1.0, 0.46, 0.28, 3.9, 0.18);
-          add(knee, box(), top2, sx * 0.68, -1.0, 0.43, 0.26, 3.55, 0.17);
-          add(j, box(), inner.colors[2] || '#17191d', sx * 0.48, -1.0, 0.58, 0.08, 3.9, 0.12);
-          add(knee, box(), inner.colors[2] || '#17191d', sx * 0.46, -1.0, 0.54, 0.08, 3.55, 0.12);
+          // 1970s motorsport leather: broad team-colour outside panel with a crisp white seam.
+          add(j, box(), topCol, sx * 0.72, -1.0, 0.46, 0.34, 3.9, 0.18);
+          add(knee, box(), topCol, sx * 0.68, -1.0, 0.43, 0.31, 3.55, 0.17);
+          add(j, box(), top2, sx * 0.46, -1.0, 0.59, 0.065, 3.9, 0.12);
+          add(knee, box(), top2, sx * 0.44, -1.0, 0.55, 0.065, 3.55, 0.12);
+          add(knee, box(), shade(topCol, -0.12), 0, -3.55, 0.54, 0.76, 0.26, 0.14);
         }
         // 정장 바지: 앞 가운데 세로 주름선 (허벅지 · 종아리 앞면을 따라 살짝 밝게)
         if (bottom?.style === 'slacks') for (const [p, pts] of [[j, PANTS_UP], [knee, PANTS_LOW]]) {
@@ -993,14 +997,14 @@ export class Avatar {
       this.part = 'body';
       // 앞코가 둥글고 도톰한 신발: 바닥이 평평한 반구 + 밝은 밑창 · 발끝은 앞을 봄
       add(knee, halfSph(), shoe, 0, foot + 0.12, 0.45, 1.05, 1.26, 2.0);
-      add(knee, cyl(1, 1, 18), '#f3e6d4', 0, foot + 0.09, 0.45, 1.11, 0.19, 2.06);
+      add(knee, cyl(1, 1, 18), shoeSole, 0, foot + 0.09, 0.45, 1.11, 0.19, 2.06);
     }
     // 몸: 매끈한 회전체 (사람·동물 같음, 동물은 털 색 목·팔다리)
     //  모자·멜빵 같은 옷 장식은 옛 원통 기준 치수라 torsoG 로 줄여서 붙임
     const body = joint('body', this.torso, 0, P.body, 0);
     if (P.bodyK) body.scale.y = P.bodyK;
     const torsoG = fit(body, BODY_FIT.pos, BODY_FIT.scale);
-    const bodyMat = inner.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol);
+    const bodyMat = inner.style === 'stripe' ? stripeMat(topCol, top2) : M(racingSuit ? racingInk : topCol);
     // 몸통 = 윗옷 (민소매는 맨살 몸통 위에 민소매를 따로 입힘)
     this.part = inner.style === 'tank' ? 'body' : innerPart;
     add(body, torsoGeo(), inner.style === 'tank' ? fur : bodyMat, 0, 0, 0, 1);
@@ -1032,7 +1036,7 @@ export class Avatar {
     if (outer) { this.part = 'outer'; this.buildOuter(body, torsoG, outer); }
     this.part = 'body';
     // 팔 · 손 (손 관절 = 소품 붙이는 자리) · 아우터를 입으면 윗옷 소매 대신 아우터 소매
-    const sleeveMat = inner.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol);
+    const sleeveMat = inner.style === 'stripe' ? stripeMat(topCol, top2) : M(racingSuit ? racingInk : topCol);
     const sleeve = outer ? 'outer' : inner.style === 'tank' ? 'bare' : LONG_SLEEVE.has(inner.style) ? 'long' : 'short';
     for (const [name, sx] of [['armL', -1], ['armR', 1]]) {
       const j = joint(name, this.torso, sx * P.arm[0], P.arm[1], 0);
@@ -1044,12 +1048,14 @@ export class Avatar {
       else if (sleeve === 'long') {
         this.part = innerPart;
         add(j, hlathe('sleeveUp', SLEEVE_UP), sleeveMat, 0, 0, 0, 1);
-        add(elbow, sph(12, 8), topCol, 0, 0, 0, 0.7); // 굽힐 때 틈만 메우는 작은 구 (줄무늬가 작은 구에 몰리지 않게 민무늬)
+        add(elbow, sph(12, 8), racingSuit ? racingInk : topCol, 0, 0, 0, 0.7); // 굽힐 때 틈만 메우는 작은 구 (줄무늬가 작은 구에 몰리지 않게 민무늬)
         add(elbow, hlathe('sleeveFore', SLEEVE_FORE), sleeveMat, 0, 0, 0, 1);
         if (racingSuit) {
-          add(j, box(), top2, sx * 0.62, -1.15, 0.34, 0.22, 3.1, 0.16);
-          add(elbow, box(), top2, sx * 0.52, -0.95, 0.3, 0.2, 2.65, 0.15);
-          add(j, box(), inner.colors[2] || '#17191d', sx * 0.42, -1.15, 0.44, 0.07, 3.1, 0.1);
+          add(j, box(), topCol, sx * 0.62, -1.15, 0.34, 0.3, 3.1, 0.16);
+          add(elbow, box(), topCol, sx * 0.52, -0.95, 0.3, 0.27, 2.65, 0.15);
+          add(j, box(), top2, sx * 0.39, -1.15, 0.44, 0.06, 3.1, 0.1);
+          add(elbow, box(), top2, sx * 0.34, -0.95, 0.4, 0.055, 2.65, 0.09);
+          add(elbow, cyl(1, 1, 16), top2, 0, -2.5, 0, 1.0, 0.18, 1.0);
         }
       } else {
         // 반팔 소매 · 민소매는 어깨를 맨살로 둥글게 덮음 · 직접 그린 앞판은 반팔 소매까지 이어 입힘
@@ -1171,16 +1177,34 @@ export class Avatar {
         add(body, sph(8, 6), '#ffffff', p.x, p.y, p.z, 0.13, 0.17, 0.1);
       }
     } else if (top.style === 'racesuit') {
-      // F1 드라이버 슈트: 흰 옆판·어깨, 검정 지퍼/벨트, 가슴 팀 패치.
-      add(body, torsoPatch('raceSideL', 0.45, 6.15, () => [-1.18, -0.72], 1.024), c2, 0, 0, 0, 1);
-      add(body, torsoPatch('raceSideR', 0.45, 6.15, () => [0.72, 1.18], 1.024), c2, 0, 0, 0, 1);
-      add(body, torsoPatch('raceZip', 0.65, 6.2, () => [-0.045, 0.045], 1.032), c3, 0, 0, 0, 1);
-      add(body, torsoPatch('raceChest', 4.25, 5.25, () => [-0.62, 0.62], 1.035), c2, 0, 0, 0, 1);
-      add(body, torsoPatch('raceBelt', 0.65, 1.2, () => [-1.3, 1.3], 1.03), c3, 0, 0, 0, 1);
+      // Rockstar-era racing leather: black body, sweeping team panels, piping and sponsor patches.
       for (const sx of [-1, 1]) {
-        const p = torsoPoint(sx * 0.43, 4.75, 1.06);
-        add(body, box(), sx < 0 ? '#f4c430' : '#2f7fdc', p.x, p.y, p.z, 0.38, 0.42, 0.08);
+        add(body, torsoPatch(`raceShoulder${sx}`, 3.45, 6.35, (v) => sx > 0
+          ? [0.72 - 0.18 * v, 1.34] : [-1.34, -0.72 + 0.18 * v], 1.026), c1, 0, 0, 0, 1);
+        add(body, torsoPatch(`raceWaist${sx}`, 0.35, 3.55, (v) => sx > 0
+          ? [0.98 - 0.18 * v, 1.34] : [-1.34, -0.98 + 0.18 * v], 1.025), shade(c1, -0.08), 0, 0, 0, 1);
+        add(body, torsoPatch(`racePipe${sx}`, 0.45, 6.2, (v) => {
+          const a = sx * (0.72 + 0.22 * (1 - v));
+          return [a - 0.027, a + 0.027];
+        }, 1.034), c2, 0, 0, 0, 1);
       }
+      add(body, torsoPatch('raceZip', 0.7, 6.25, () => [-0.035, 0.035], 1.036), shade(c2, -0.18), 0, 0, 0, 1);
+      add(body, torsoPatch('raceBelt', 0.62, 1.18, () => [-1.3, 1.3], 1.032), c1, 0, 0, 0, 1);
+      const buckle = torsoPoint(0, 0.9, 1.06);
+      add(body, box(), c2, buckle.x, buckle.y, buckle.z, 0.34, 0.27, 0.08);
+
+      // Central band-name patch plus mismatched sponsor badges keeps it handmade, not toy-like.
+      add(body, torsoPatch('raceChest', 4.18, 5.18, () => [-0.62, 0.62], 1.042), c2, 0, 0, 0, 1);
+      for (const y of [4.48, 4.78]) {
+        const p = torsoPoint(0, y, 1.075);
+        add(body, box(), c3, p.x, p.y, p.z, y < 4.6 ? 0.43 : 0.3, 0.055, 0.06);
+      }
+      for (const [a, y, col] of [[-0.88, 5.65, '#f4c430'], [0.86, 5.65, '#2f7fdc'], [-0.9, 3.55, c2], [0.9, 3.55, c1]]) {
+        const p = torsoPoint(a, y, 1.065);
+        add(body, box(), col, p.x, p.y, p.z, 0.32, 0.28, 0.075);
+      }
+      add(body, cyl(1, 1, 20), c3, 0, 7.05, 0, 2.15, 0.52, 2.0);
+      add(body, box(), c1, 0, 7.08, 1.92, 0.55, 0.42, 0.18);
     } else if (top.style === 'jacket') {
       // 열린 앞섶 사이로 보이는 안쪽 셔츠 + 양쪽 깃(V자로 벌어짐) + 단추
       add(body, torsoPatch('placket', 0.3, 6.15, () => [-0.2, 0.2], 1.016), c2, 0, 0, 0, 1);
@@ -1511,16 +1535,30 @@ export class Avatar {
       for (const sx of [-1, 1]) add(g, cone(4), c[0], sx * 1.1, 0, 0, 1.3, 2.0, 0.8).rotation.z = sx * Math.PI / 2;
       add(g, sph(8, 6), c[0], 0, 0, 0, 0.6);
     } else if (it.style === 'helmet') {
-      // 풀페이스 레이싱 헬멧: 둥근 셸 + 흰 중앙 스트라이프 + 바이저 + 턱 보호대.
-      add(h, halfSph(), c[0], 0, 1.4 + lift, -0.2, 6.3, 6.0, 6.3);
-      add(h, box(), c[1] || '#ffffff', 0, 5.0 + lift, 0.2, 1.15, 4.6, 5.7);
-      // visorUp (레이싱 NPC): 바이저를 이마 위로 올려 눈이 보이게
-      if (look.visorUp) add(h, halfSph(), '#1f2a44', 0, 4.6 + lift, 3.4, 4.0, 1.6, 2.2).rotation.x = -Math.PI / 2 - 0.5;
-      else add(h, halfSph(), '#1f2a44', 0, 2.2 + lift, 2.6, 4.4, 2.4, 3.2).rotation.x = -Math.PI / 2;
-      add(h, box(), c[0], 0, -0.1 + lift, 3.6, 4.6, 1.7, 1.65);
-      add(h, box(), c[1] || '#ffffff', 0, 0.5 + lift, 4.48, 2.8, 0.38, 0.18);
-      for (const sx of [-1, 1]) add(h, cyl(1, 1, 18), '#2f7fdc', sx * 4.85, 2.8 + lift, 0.1, 0.62, 0.18, 0.62).rotation.z = Math.PI / 2;
-      add(h, cyl(1, 1, 22), c[1] || '#ffffff', 0, 1.5 + lift, -0.2, 6.35, 0.5, 6.35); // 아랫단 띠
+      // Matte-black full-face helmet. Tier colour becomes a slim livery, never a plastic shell.
+      const accent = c[0], trim = c[1] || '#f7f7f2', shell = '#101217', visor = '#070a10';
+      add(h, halfSph(), shell, 0, 1.4 + lift, -0.2, 6.3, 6.0, 6.3);
+      add(h, halfSph(), accent, 0, 1.48 + lift, -0.16, 1.18, 6.08, 6.36);
+      add(h, halfSph(), trim, 0, 1.54 + lift, -0.12, 0.28, 6.12, 6.4);
+
+      // visorUp (레이싱 NPC): visor parks above the eyes; players get a wide smoked lens.
+      if (look.visorUp) {
+        const raised = add(h, sph(20, 10), visor, 0, 5.0 + lift, 3.35, 4.45, 0.72, 0.42);
+        raised.rotation.x = -0.28;
+      } else add(h, sph(20, 10), visor, 0, 2.55 + lift, 4.72, 4.75, 1.62, 0.48);
+      add(h, box(), accent, 0, 4.25 + lift, 4.45, 4.82, 0.18, 0.28);
+      add(h, box(), trim, 0, 4.52 + lift, 4.25, 3.25, 0.07, 0.18);
+
+      add(h, box(), shell, 0, -0.05 + lift, 3.75, 4.65, 1.72, 1.72);
+      for (const sx of [-1, 1]) {
+        const jaw = add(h, box(), accent, sx * 3.55, 0.2 + lift, 4.12, 1.18, 1.42, 0.36);
+        jaw.rotation.z = -sx * 0.16;
+        add(h, cyl(1, 1, 18), accent, sx * 4.92, 2.75 + lift, 0.05, 0.62, 0.18, 0.62).rotation.z = Math.PI / 2;
+      }
+      add(h, box(), trim, 0, 0.58 + lift, 4.68, 2.7, 0.16, 0.16);
+      for (const x of [-0.72, 0, 0.72]) add(h, box(), '#30343b', x, -0.42 + lift, 4.68, 0.34, 0.16, 0.12);
+      add(h, cyl(1, 1, 22), shell, 0, 1.45 + lift, -0.2, 6.38, 0.62, 6.38);
+      add(h, cyl(1, 1, 22), accent, 0, 1.84 + lift, -0.2, 6.4, 0.12, 6.4);
     } else if (it.style === 'crown') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(h, sph(8, 6), c[i % c.length], Math.cos(a) * 4.6, 3.4 + lift, Math.sin(a) * 4.6 - 0.2, 0.75); }
       add(h, torus(Math.PI * 2, 0.08), '#7fcb98', 0, 3.3 + lift, -0.2, 4.6, 4.6, 4.6).rotation.x = Math.PI / 2;

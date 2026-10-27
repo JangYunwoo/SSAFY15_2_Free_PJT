@@ -83,29 +83,57 @@ public class RacingRewardService {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
                 """).params(player, g.code(), g.kind(), g.ref(), g.label(), g.season(), coins, utc(g.expiresAt()), utc(now)).update();
         if (inserted == 0) return false;
+        UUID operationId = ("vehicle".equals(g.kind()) || coins > 0) ? operation(player, g.code(), now) : null;
         switch (g.kind()) {
             // 가구(트로피)는 시즌마다 하나씩 늘고, 옷 · 헬멧은 한 개만 (회원 옷장 규칙과 같음)
             case "item" -> db.sql("furniture".equals(items.item(g.ref()).path("kind").asString())
                     ? "INSERT INTO customization_stock(player_id, item_code, quantity) VALUES (?, ?, 1) ON CONFLICT (player_id, item_code) DO UPDATE SET quantity = customization_stock.quantity + 1"
                     : "INSERT INTO customization_stock(player_id, item_code, quantity) VALUES (?, ?, 1) ON CONFLICT DO NOTHING").params(player, g.ref()).update();
             case "vehicle" -> {
-                UUID op = operation(player, g.code(), now);
-                db.sql("INSERT INTO player_vehicle_models(player_id, model_code, price_paid, business_operation_id) VALUES (?, ?, 0, ?) ON CONFLICT DO NOTHING")
-                        .params(player, g.ref(), op).update();
+                grantRewardVehicle(player, g, operationId);
             }
             default -> {
             }
         }
         if (coins > 0) {
-            UUID op = operation(player, g.code(), now);
             long total = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
                     .params(coins, player).query(Long.class).single();
             db.sql("""
                     INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id, leg_type, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """).params(UUID.randomUUID(), player, coins, total, CoinReasonType.GAME_REWARD.name(), op, op, CoinLegType.PRIMARY.name(), utc(now)).update();
+                    """).params(UUID.randomUUID(), player, coins, total, CoinReasonType.GAME_REWARD.name(), operationId, operationId, CoinLegType.PRIMARY.name(), utc(now)).update();
         }
         return true;
+    }
+
+    /** Vehicle rewards are real, non-tradable garage assets, not reusable model skins. */
+    private void grantRewardVehicle(UUID player, Grant reward, UUID operationId) {
+        UUID[] template = db.sql("""
+                SELECT id, template_item_id FROM vehicle_templates
+                 WHERE code = 'seoul-car' AND status = 'ACTIVE'
+                 ORDER BY version DESC LIMIT 1
+                """).query((rs, row) -> new UUID[] {
+                        rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)
+                }).optional().orElseThrow(() -> new IllegalStateException("active seoul-car template is missing"));
+        UUID assetId = UUID.randomUUID();
+        db.sql("""
+                INSERT INTO owned_assets(id, asset_type, template_item_id, creator_player_id, owner_player_id,
+                                         lifecycle_status, tradable)
+                VALUES (?, 'VEHICLE', ?, ?, ?, 'ACTIVE', FALSE)
+                """).params(assetId, template[1], player, player).update();
+        db.sql("""
+                INSERT INTO vehicle_instances(owned_asset_id, vehicle_template_id, appearance_kind, model_code)
+                VALUES (?, ?, 'PROCEDURAL', ?)
+                """).params(assetId, template[0], reward.ref()).update();
+        db.sql("""
+                INSERT INTO asset_transfers(id, asset_id, from_player_id, to_player_id, transfer_type,
+                                            business_operation_id)
+                VALUES (?, ?, NULL, ?, 'CREATE', ?)
+                """).params(UUID.randomUUID(), assetId, player, operationId).update();
+        db.sql("""
+                INSERT INTO racing_reward_vehicles(player_id, reward_code, owned_asset_id)
+                VALUES (?, ?, ?)
+                """).params(player, reward.code(), assetId).update();
     }
 
     private UUID operation(UUID player, String code, Instant now) {

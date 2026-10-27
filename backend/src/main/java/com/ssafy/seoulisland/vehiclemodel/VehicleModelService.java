@@ -32,6 +32,7 @@ public class VehicleModelService {
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
     private static final TypeReference<List<Object>> LIST = new TypeReference<>() {};
     public static final String STARTER = "open-common";
+    public static final String REWARD_F1 = "racing-f1";
 
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -195,6 +196,10 @@ public class VehicleModelService {
         if (!mine) throw new ApiProblem(404, "VEHICLE_NOT_FOUND", "차를 찾을 수 없어요.");
         Model m = find(code == null ? STARTER : code)
                 .orElseThrow(() -> new ApiProblem(404, "VEHICLE_MODEL_NOT_FOUND", "없는 모델이에요."));
+        if (REWARD_F1.equals(m.code())) {
+            throw new ApiProblem(422, "REWARD_VEHICLE_NOT_CUSTOMIZATION",
+                    "F1 보상은 차고에서 별도 차량으로 선택해 주세요.");
+        }
         if (!owns(player, m.code())) throw new ApiProblem(403, "VEHICLE_MODEL_NOT_OWNED", "먼저 상점에서 이 모델을 사 주세요.");
         requireGradeRoom(player, m.gradeCode(), vehicleAssetId, null);
         // 절차형 차의 장착 꾸미기 스티커가 새 차종 · 실제 차 모델 옆면에 맞아야 한다 (창 · 바퀴 · 범퍼에 가리면 409 + 이유)
@@ -228,7 +233,14 @@ public class VehicleModelService {
     public Optional<Model> effectiveModel(UUID vehicleAssetId, UUID ownerPlayer) {
         String code = db.sql("SELECT model_code FROM vehicle_instances WHERE owned_asset_id = ?").param(vehicleAssetId)
                 .query(String.class).optional().orElse(null);
-        if (code == null || !owns(ownerPlayer, code)) return Optional.empty();
+        if (code == null) return Optional.empty();
+        if (REWARD_F1.equals(code)) {
+            boolean rewardAsset = db.sql("""
+                    SELECT EXISTS (SELECT 1 FROM racing_reward_vehicles
+                                    WHERE owned_asset_id = ? AND player_id = ?)
+                    """).params(vehicleAssetId, ownerPlayer).query(Boolean.class).single();
+            if (!rewardAsset) return Optional.empty();
+        } else if (!owns(ownerPlayer, code)) return Optional.empty();
         return find(code);
     }
 
