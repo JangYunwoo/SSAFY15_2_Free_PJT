@@ -21,7 +21,7 @@ export default function TutorialCard({ engine }) {
   if (!step) return null;
   return <aside className={`tutorial-card${step.done ? ' done' : ''}`} aria-live="polite" aria-label="첫 산책 안내">
     <div className="tutorial-head">
-      <p className="tutorial-progress">첫 산책 안내 <b>{step.step}</b>/{step.total}</p>
+      <p className="tutorial-progress">{requiredByStory ? '메인 스토리 1단계 · 김싸피 안내' : '첫 산책 안내'} <b>{step.step}</b>/{step.total}</p>
       {!step.done && !requiredByStory && <button type="button" className="tutorial-quit" onClick={() => engine?.tutorialQuit()}>안내 그만 보기</button>}
     </div>
     <h2><kbd>{step.key}</kbd>{step.done ? '잘했어요!' : step.title}</h2>

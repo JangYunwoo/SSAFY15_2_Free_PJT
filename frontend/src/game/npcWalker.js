@@ -73,6 +73,16 @@ export class NpcWalker {
   get remote() { return this.mode === 'remote'; }
   get waving() { return this.clock < this.waveUntil; }
 
+  // 신규 스토리 첫 장면처럼 이 화면에서 반드시 만나야 하는 경우에만 사용한다.
+  // 다른 주민이 동행 중인 원격 상태여도 로컬 화면의 분신을 지정 위치로 불러 바로 따라오게 한다.
+  summon(follow, { x, z }) {
+    if (!follow || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    this.x = x; this.z = z; this.path = null; this.rm = null; this.remoteMoving = false;
+    this.mode = 'follow'; this.followId = follow; this.companionId = null;
+    this.until = this.clock + FOLLOW_SECONDS; this.replanAt = 0;
+    return true;
+  }
+
   // 서버가 알린 행동. 누른 사람 화면은 HTTP 대답과 섬 알림(나에게만)을 둘 다 받으므로 seq 로 한 번만 함
   // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
   // 번호(seq) 없는 섬 전체 알림(대화 멈춤 hold 등, 4단계)은 같이 다니는 동안 받지 않음 (5-5)
