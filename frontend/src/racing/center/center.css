@@ -387,22 +387,63 @@
 .racing-root.racing-center[data-screen='map'] .rc-minimap { width: 46px; height: 46px; }
 .racing-root.racing-center[data-screen='map'] .rc-track { grid-template-columns: 46px 1fr; }
 .racing-root.racing-center[data-screen='map'] .rc-body > .rc-start:last-child { margin-top: 14px; }
-/* 차 화면을 한 화면에: 미리보기 · 보기 버튼 · 장단점 · 모델 카드를 작게 */
-.racing-root.racing-center[data-screen='car'] .rc-preview-slot.rc-preview-big { height: clamp(140px, 22vh, 220px); }
-.racing-root.racing-center[data-screen='car'] .rc-view-btns { gap: 5px; }
-.racing-root.racing-center[data-screen='car'] .rc-view-btns .rc-chip { padding: 4px 10px; font-size: 13px; }
-.racing-root.racing-center[data-screen='car'] .rc-body > .rc-note:first-child { margin: 0 0 8px; }
-.racing-root.racing-center[data-screen='car'] .rc-vsel { margin-bottom: 6px; gap: 12px; }
-.racing-root.racing-center[data-screen='car'] .rc-vsel-info .rc-note { margin: 4px 0; font-size: 12px; }
+/* 차 화면을 한 화면에: 막대 · 장단점 · 안내를 작게 */
 .racing-root.racing-center[data-screen='car'] .rc-vbar { margin: 2px 0; }
-.racing-root.racing-center[data-screen='car'] .rc-procon ul { padding: 6px 8px 6px 22px; font-size: 12px; line-height: 1.35; }
-.racing-root.racing-center[data-screen='car'] .rc-body > h2 { margin: 6px 0 6px; }
-.racing-root.racing-center[data-screen='car'] .rc-models { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+/* 준비 단계 표시 (클래스 · 차 · 디자인 · 맵): 지금 단계 빨간 동그라미 · 지난 단계는 눌러서 돌아감 · 다음 단계는 흐리게 */
+.racing-center .rc-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
+.racing-center .rc-steps button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 5px; border: 1.5px solid var(--rc-line); border-radius: 999px; background: var(--rc-card); color: var(--rc-sub); font-size: 15px; cursor: default; }
+.racing-center .rc-steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--rc-panel2); font-weight: 400; font-size: 13px; }
+.racing-center .rc-steps .now button { border-color: var(--rc-red); color: var(--rc-ink); background: var(--rc-selected); }
+.racing-center .rc-steps .now b { background: var(--rc-red); color: #fff; }
+.racing-center .rc-steps .done button { color: var(--rc-ink); cursor: pointer; }
+.racing-center .rc-steps .done button:hover { border-color: var(--rc-orange); }
+.racing-center .rc-steps .done b { background: var(--rc-hill); color: #fff; }
+.racing-center .rc-steps li:not(.now):not(.done) button { opacity: 0.55; }
+.racing-center .rc-picked { margin: -2px 0 10px; font-size: 13px; color: var(--rc-sub); }
+/* 클래스: 카드 4개 2×2 */
+.racing-center .rc-grid.rc-classes, .racing-center.rc-stage.rc-dock .rc-grid.rc-classes { grid-template-columns: 1fr 1fr; }
+/* 차: 모델 카드 3열 · 막대 두 줄 · 장단점 (미리보기는 오른쪽 장면) */
+.racing-root.racing-center[data-screen='car'] .rc-models { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .racing-root.racing-center[data-screen='car'] .rc-model { padding: 6px 8px; min-height: 0; gap: 2px; }
 .racing-root.racing-center[data-screen='car'] .rc-model strong { font-size: 14px; }
-.racing-root.racing-center[data-screen='car'] .rc-model span { font-size: 11.5px; }
-.racing-root.racing-center[data-screen='car'] .rc-body > .rc-note { margin: 6px 0; font-size: 12px; }
-.racing-root.racing-center[data-screen='car'] .rc-actions .rc-start, .racing-root.racing-center[data-screen='car'] .rc-actions .rc-secondary { margin-top: 10px; }
+.racing-center .rc-vsel-info h3 .rc-stars { font-size: 15px; margin-left: 6px; }
+.racing-center .rc-vbars { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; margin: 6px 0; }
+.racing-root.racing-center[data-screen='car'] .rc-procon ul { padding: 6px 8px 6px 22px; font-size: 12.5px; line-height: 1.4; }
+/* 차 보기 버튼 줄: 오른쪽 장면의 차 아래에 떠 있음 (넓은 화면) · 좁은 화면은 패널 안 */
+.racing-center .rc-view-dock { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.racing-center .rc-view-dock .rc-chip { padding: 6px 13px; font-size: 14px; box-shadow: var(--rc-shadow); }
+/* 맵: 탭 · 코스 카드(모양 · 이름 · 난이도 · 정방향/역방향) */
+.racing-center .rc-tabs { display: flex; gap: 6px; margin: 10px 0 8px; flex-wrap: wrap; }
+.racing-center .rc-tabs .rc-chip { padding: 6px 14px; }
+.racing-center .rc-courses { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.racing-center .rc-course { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: 8px; row-gap: 2px; padding: 8px 9px; min-height: 0; align-items: center; }
+.racing-center .rc-course .rc-minimap { grid-row: 1 / span 2; width: 44px; height: 44px; }
+.racing-center .rc-course strong { font-size: 14px; line-height: 1.25; word-break: keep-all; }
+.racing-center .rc-course .rc-stars { font-size: 12px; }
+.racing-center .rc-course .rc-dir { grid-column: 1 / -1; display: flex; gap: 4px; margin-top: 4px; }
+.racing-center .rc-course .rc-dir .rc-chip { flex: 1; padding: 3px 0; font-size: 12px; text-align: center; }
+.racing-center .rc-seedrow { align-items: center; }
+.racing-center .rc-seed { width: 120px; padding: 6px 10px; border-radius: 999px; border: 1.5px solid var(--rc-line); font: inherit; }
+/* 맵 상세 (오른쪽 장면 위): 코스 모양 크게 → 이름 · 정/역방향 → 거리 · 코너 · 예상 랩 → 특징 태그 */
+.racing-center .rc-map-focus { grid-template-columns: 1fr; gap: 10px; align-items: start; padding: 22px 26px; min-height: 0; }
+.racing-center .rc-map-focus svg { max-height: 40vh; }
+.racing-center .rc-map-focus h2 { margin: 2px 0 8px; font-size: clamp(22px, 2.2vw, 36px); }
+.racing-center .rc-map-focus.rc-map-plain { align-items: center; }
+.racing-center .rc-dir-tag { font-size: 14px; padding: 3px 10px; border-radius: 999px; background: var(--rc-selected); color: var(--rc-red); vertical-align: middle; }
+.racing-center .rc-facts { display: flex; gap: 16px; flex-wrap: wrap; margin: 0 0 8px; font-size: 15px; }
+.racing-center .rc-facts b { color: var(--rc-ink); font-weight: 400; font-size: 20px; }
+.racing-center .rc-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.racing-center .rc-tags span { padding: 3px 10px; border-radius: 999px; background: var(--rc-panel2); font-size: 13px; color: var(--rc-ink); }
+@media (min-width: 960px) and (min-aspect-ratio: 6/5) {
+  /* 넓은 화면: 패널 오른쪽 빈 곳 (패널 = 3vw 여백 + min(600px, 46vw)) */
+  .racing-center.rc-stage.rc-dock .rc-map-focus { left: calc(3vw + min(600px, 46vw) + 3vw); right: 4vw; top: 8vh; max-height: 78vh; overflow: hidden; }
+  .racing-center.rc-stage.rc-dock .rc-view-dock { position: fixed; left: calc(3vw + min(600px, 46vw) + 3vw); right: 4vw; bottom: 7vh; z-index: 5; justify-content: center; margin: 0; }
+}
+/* 모델이 많은 클래스(F1 10팀): 5열 작은 카드 */
+.racing-root.racing-center[data-screen='car'] .rc-models.rc-models-many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.racing-root.racing-center[data-screen='car'] .rc-models-many .rc-model { padding: 4px 5px; }
+.racing-root.racing-center[data-screen='car'] .rc-models-many .rc-thumb { aspect-ratio: 2 / 1; }
+.racing-root.racing-center[data-screen='car'] .rc-models-many .rc-model strong { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 /* 손가락 화면: 문장 속 작은 칩(클래스 바꾸기 · 차고 · 스탯 +/-)도 누르기 쉬운 크기 */
 @media (pointer: coarse) {
   .racing-center .rc-note .rc-chip, .racing-center .rc-stat .rc-chip { min-height: 40px; min-width: 40px; padding: 8px 14px; }
