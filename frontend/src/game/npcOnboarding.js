@@ -20,6 +20,7 @@ export const onboardingPresentation = (snapshot) => {
 export class NpcOnboarding {
   constructor(api = onboardingApi) { this.api = api; this.snapshot = null; this.owner = null; this.flight = null; this.listeners = new Set(); }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  get = () => this.snapshot;
   setOwner(owner) { if (owner === this.owner) return; this.owner = owner; this.snapshot = null; this.flight = null; this.emit(); }
   emit() { for (const fn of this.listeners) fn(this.snapshot); }
   refresh() {

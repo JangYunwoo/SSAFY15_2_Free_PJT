@@ -27,7 +27,7 @@ public class OnboardingService {
     public OnboardingService(JdbcClient db) { this.db = db; }
 
     record Row(String control, Instant started, Instant completed, UUID race, UUID completedAsset) {}
-    record Job(UUID id, String status, int progress, UUID asset) {}
+    record Job(UUID id, String status, int progress, UUID asset, boolean validated) {}
     record Equipped(UUID asset, UUID world, Instant at) {}
 
     @Transactional
@@ -90,6 +90,7 @@ public class OnboardingService {
         Evidence base = new Evidence(job.id(),job.status(),job.progress(),job.asset(),null,null,null);
         if (ACTIVE_JOBS.contains(job.status())) return active(r,WAIT_GENERATION,base,Action.OPEN_GARAGE,Action.SKIP);
         if (List.of("FAILED","TIMEOUT","CANCELLED").contains(job.status())) return active(r,OnboardingDtos.Step.RETRY_GENERATION,base,Action.RETRY_GENERATION,Action.OPEN_GARAGE,Action.SKIP);
+        if ("SUCCEEDED".equals(job.status()) && !job.validated()) return active(r,OnboardingDtos.Step.RETRY_GENERATION,base,Action.RETRY_GENERATION,Action.OPEN_GARAGE,Action.SKIP);
         if (job.asset() == null) return active(r,OnboardingDtos.Step.SAVE_VEHICLE,base,Action.SAVE_VEHICLE,Action.SKIP);
         Equipped e = equippedAsset(playerId, job.asset(), r.started());
         if (e == null) return active(r,OnboardingDtos.Step.EQUIP_VEHICLE,base,Action.EQUIP_VEHICLE,Action.SKIP);
@@ -100,7 +101,7 @@ public class OnboardingService {
 
     private Job job(UUID playerId, Instant since) {
         return db.sql("""
-            SELECT j.id,j.status,j.progress_percent,oa.id
+            SELECT j.id,j.status,j.progress_percent,oa.id,(a.id IS NOT NULL)
             FROM generation_jobs j
             LEFT JOIN generation_artifacts a ON a.generation_job_id=j.id AND a.validation_status='PASSED'
             LEFT JOIN generated_assets ga ON ga.generation_job_id=j.id
@@ -108,7 +109,7 @@ public class OnboardingService {
             WHERE j.requester_player_id=? AND j.job_type='IMAGE_TO_VEHICLE' AND j.created_at>=?
             ORDER BY (oa.id IS NOT NULL) DESC, (j.status='SUCCEEDED' AND a.id IS NOT NULL) DESC,
               (j.status IN ('QUEUED','PREPROCESSING','GENERATING','STYLING','OPTIMIZING','VALIDATING')) DESC, j.created_at DESC,j.id DESC LIMIT 1
-            """).params(playerId, Timestamp.from(since)).query((rs,n) -> new Job(rs.getObject(1,UUID.class),rs.getString(2),rs.getInt(3),rs.getObject(4,UUID.class))).optional().orElse(null);
+            """).params(playerId, Timestamp.from(since)).query((rs,n) -> new Job(rs.getObject(1,UUID.class),rs.getString(2),rs.getInt(3),rs.getObject(4,UUID.class),rs.getBoolean(5))).optional().orElse(null);
     }
     private Equipped equipped(UUID playerId, Instant since) {
         return db.sql("""

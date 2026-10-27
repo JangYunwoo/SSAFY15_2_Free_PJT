@@ -3033,6 +3033,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     tutorialSkip() { tutorial.skip(); canvas.focus({ preventScroll: true }); },
     tutorialQuit() { tutorial.quit(); canvas.focus({ preventScroll: true }); },
     tutorialRestart() { if (mode !== 'world' && mode !== 'interior') return; hideHint(); tutorial.restart(); },
+    openRacingCenter() {
+      const entrance = world.interactables.find((item) => item.game === 'racing');
+      if (entrance) enterRacing(entrance);
+    },
     closeHowto() { tutorial.closeHowto(); canvas.focus({ preventScroll: true }); },
     // 카드의 바로 하기 버튼: 말 걸기는 가까운 이웃까지 길 안내, 나머지는 그 창을 엶 (카드가 지도 · 퀘스트를 가리는 좁은 화면에서도 진행)
     tutorialAct() {
