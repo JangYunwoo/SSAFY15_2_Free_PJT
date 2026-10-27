@@ -65,6 +65,7 @@ import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
+import { mainStory } from './mainStory.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
@@ -1058,7 +1059,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
-      npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }).catch(() => {});
+      mainStory.setOwner(save.playerId);
+      mainStory.refresh().then(async (snapshot) => {
+        if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') await mainStory.meet();
+        if (dialog === opened) { opened.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
+      }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
     }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
     if (dialog.talk) dialog.tick = setInterval(() => { if (dialog === opened && !opened.thinking) pushDialog(); else if (dialog !== opened) clearInterval(opened.tick); }, 15000);
@@ -2554,7 +2559,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (const r of world.mapRoads) { mctx.strokeStyle = r.color; mctx.lineCap = r.cap; mctx.lineWidth = Math.max(r.width, (MAP_ROAD_MIN * dpr) / k); mctx.stroke(r.path); }
       mctx.restore();
     }
-    if (placeDiscovery.restricted) {
+    if (placeDiscovery.fogged) {
       mctx.save();
       mctx.fillStyle = 'rgba(31,38,48,0.78)'; mctx.fillRect(0, 0, W, H);
       mctx.globalCompositeOperation = 'destination-out';
@@ -3041,15 +3046,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const d = dialog;
       if (!d?.talk || d.thinking || !b) return;
       sfx.click();
-      if (b.action?.startsWith('onboarding_')) {
+      if (b.action?.startsWith('onboarding_') || b.action?.startsWith('main_story_')) {
         try {
           if (b.action === 'onboarding_start') await npcOnboarding.start();
           else if (b.action === 'onboarding_skip') await npcOnboarding.skip();
           else if (b.action === 'onboarding_restart') await npcOnboarding.restart();
           else if (b.action === 'onboarding_retry_generation') { await retryGenerationJob(npcOnboarding.snapshot?.evidence?.jobId); await npcOnboarding.refresh(); }
+          else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
+          else if (b.action === 'main_story_license') await mainStory.license();
           else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }
           else { closeDialog(); openGarage(b.action === 'onboarding_open_garage' ? 'create' : 'mine'); return; }
-          if (dialog === d) { d.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); }
+          if (dialog === d) { d.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
         } catch (e) { toast(e?.message || '안내 상태를 갱신하지 못했어요.'); }
         return;
       }

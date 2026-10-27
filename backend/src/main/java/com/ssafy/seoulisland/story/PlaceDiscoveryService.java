@@ -24,18 +24,18 @@ public class PlaceDiscoveryService {
     }
 
     public record Discovery(String placeCode, String displayName, String source) {}
-    public record DiscoverySnapshot(boolean restricted, List<Discovery> places) {}
+    public record DiscoverySnapshot(boolean restricted, boolean fogEnabled, List<Discovery> places) {}
 
     @Transactional(readOnly = true)
     public DiscoverySnapshot list(UUID playerId) {
-        if (!restricted(playerId)) return new DiscoverySnapshot(false, List.of());
+        if (!restricted(playerId)) return new DiscoverySnapshot(false, false, List.of());
         List<Discovery> places = db.sql("""
                 SELECT d.place_code,p.display_name,d.discovery_source
                   FROM player_place_discoveries d JOIN story_discoverable_places p USING(place_code)
                  WHERE d.player_id=? ORDER BY d.discovered_at,d.place_code
                 """).param(playerId).query((rs, n) ->
                 new Discovery(rs.getString(1), rs.getString(2), rs.getString(3))).list();
-        return new DiscoverySnapshot(true, places);
+        return new DiscoverySnapshot(true, features.mapFog(), places);
     }
 
     @Transactional

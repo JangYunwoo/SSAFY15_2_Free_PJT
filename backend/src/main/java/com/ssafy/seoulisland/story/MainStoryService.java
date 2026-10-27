@@ -19,11 +19,14 @@ public class MainStoryService {
     private final JdbcClient db;
     private final StoryFeatureProperties features;
     private final PlaceDiscoveryService discoveries;
+    private final StoryProgressionService progression;
 
-    public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries) {
+    public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
+            StoryProgressionService progression) {
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
+        this.progression = progression;
     }
 
     /** Called inside account creation. Existing players are deliberately never backfilled. */
@@ -41,9 +44,10 @@ public class MainStoryService {
         return get(playerId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Snapshot get(UUID playerId) {
         if (!features.mainStory()) return Snapshot.disabled();
+        progression.reconcile(playerId);
         Row row = db.sql("""
                 SELECT story_version,enrollment_type,status,current_chapter,current_step,
                        consecutive_failures,assist_level,started_at,completed_at
@@ -52,14 +56,15 @@ public class MainStoryService {
                         rs.getInt(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getString(5),
                         rs.getInt(6), rs.getInt(7), rs.getTimestamp(8).toInstant(), instant(rs.getTimestamp(9))))
                 .optional().orElse(null);
-        if (row == null) return Snapshot.available();
+        if (row == null) return Snapshot.available(features.kimssafyTutorial());
         List<StepCompletion> steps = db.sql("""
                 SELECT chapter,step_code,completed_at FROM main_story_step_completions
                  WHERE player_id=? AND story_version=? ORDER BY completed_at,step_code
                 """).params(playerId, row.version()).query((rs, n) ->
                         new StepCompletion(rs.getInt(1), rs.getString(2), rs.getTimestamp(3).toInstant())).list();
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
-                row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps);
+                row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
+                features.kimssafyTutorial());
     }
 
     private void insertEnrollment(UUID playerId, String type) {
