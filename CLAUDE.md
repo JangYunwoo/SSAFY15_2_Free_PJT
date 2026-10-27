@@ -9,6 +9,25 @@
 - 다른 브랜치의 마이그레이션에 기대야 하면 그 브랜치가 main 에 머지된 뒤에 만든다 (적용 순서가 보장되지 않는다).
 - 자세한 내용: `docs/db/README.md` "마이그레이션 버전 규칙"
 
+## Skill routing
+
+When the user's request matches an available skill, invoke it via the Skill tool. Route only to skills in the session's available-skills list; answer directly for quick questions or small scoped edits.
+
+Key routing rules:
+- Product ideas/brainstorming → invoke /office-hours
+- Strategy/scope → invoke /plan-ceo-review
+- Architecture → invoke /plan-eng-review
+- Design system/plan review → invoke /design-consultation or /plan-design-review
+- Full review pipeline → invoke /autoplan
+- Bugs/errors → invoke /investigate
+- QA/testing site behavior → invoke /qa or /qa-only
+- Code review/diff check → invoke /review
+- Visual polish → invoke /design-review
+- Ship/deploy/PR → invoke /ship or /land-and-deploy
+- Save progress → invoke /context-save
+- Resume context → invoke /context-restore
+- Author a backlog-ready spec/issue → invoke /spec
+
 ## QA TODO (`docs/qa/qatodo.md`)
 
 - 서버가 매일 01:00 (KST) `qa-todo` 브랜치에 만든다. 보기: `./scripts/qatodo.sh`

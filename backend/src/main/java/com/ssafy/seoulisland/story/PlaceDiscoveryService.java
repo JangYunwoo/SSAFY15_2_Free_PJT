@@ -13,6 +13,7 @@ import com.ssafy.seoulisland.island.IslandPositions;
 
 @Service
 public class PlaceDiscoveryService {
+    private static final double EXPLORATION_CELL_SIZE = 12.0;
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -24,18 +25,41 @@ public class PlaceDiscoveryService {
     }
 
     public record Discovery(String placeCode, String displayName, String source) {}
-    public record DiscoverySnapshot(boolean restricted, boolean fogEnabled, List<Discovery> places) {}
+    public record ExploredCell(int cellX, int cellZ) {}
+    public record DiscoverySnapshot(boolean restricted, boolean fogEnabled, List<Discovery> places,
+            List<ExploredCell> exploredCells) {}
 
     @Transactional(readOnly = true)
     public DiscoverySnapshot list(UUID playerId) {
-        if (!restricted(playerId)) return new DiscoverySnapshot(false, false, List.of());
+        if (!restricted(playerId)) return new DiscoverySnapshot(false, false, List.of(), List.of());
         List<Discovery> places = db.sql("""
                 SELECT d.place_code,p.display_name,d.discovery_source
                   FROM player_place_discoveries d JOIN story_discoverable_places p USING(place_code)
                  WHERE d.player_id=? ORDER BY d.discovered_at,d.place_code
                 """).param(playerId).query((rs, n) ->
                 new Discovery(rs.getString(1), rs.getString(2), rs.getString(3))).list();
-        return new DiscoverySnapshot(true, features.mapFog(), places);
+        List<ExploredCell> exploredCells = db.sql("""
+                SELECT cell_x,cell_z FROM player_map_exploration_cells
+                 WHERE player_id=? ORDER BY discovered_at,cell_x,cell_z
+                """).param(playerId).query((rs, n) -> new ExploredCell(rs.getInt(1), rs.getInt(2))).list();
+        return new DiscoverySnapshot(true, features.mapFog(), places, exploredCells);
+    }
+
+    @Transactional
+    public ExploredCell exploreCurrentArea(UUID playerId) {
+        requireEnabled();
+        if (!restricted(playerId)) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "메인 스토리를 시작한 뒤 지도를 밝힐 수 있습니다.");
+        }
+        double[] at = positions.outdoorPositionOf(playerId);
+        if (at == null) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "서울섬 밖에서는 지도를 밝힐 수 없습니다.");
+        int cellX = cell(at[0]);
+        int cellZ = cell(at[1]);
+        db.sql("""
+                INSERT INTO player_map_exploration_cells(player_id,cell_x,cell_z)
+                VALUES (?,?,?) ON CONFLICT(player_id,cell_x,cell_z) DO NOTHING
+                """).params(playerId, cellX, cellZ).update();
+        return new ExploredCell(cellX, cellZ);
     }
 
     @Transactional
@@ -90,5 +114,6 @@ public class PlaceDiscoveryService {
     }
 
     private static String normalize(String code) { return code == null ? "" : code.strip().toLowerCase(); }
+    private static int cell(double coordinate) { return (int) Math.floor(coordinate / EXPLORATION_CELL_SIZE); }
     private record Place(String name, double x, double z, double radius) {}
 }

@@ -10,6 +10,7 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.story.PlaceDiscoveryService.Discovery;
 import com.ssafy.seoulisland.story.PlaceDiscoveryService.DiscoverySnapshot;
+import com.ssafy.seoulisland.story.PlaceDiscoveryService.ExploredCell;
 
 @RestController
 @RequestMapping("/api/v1/me/place-discoveries")
@@ -22,5 +23,8 @@ public class PlaceDiscoveryController {
     @GetMapping DiscoverySnapshot list(@CurrentPlayer PlayerPrincipal me) { return service.list(me.playerId()); }
     @PostMapping("/visit") Discovery visit(@CurrentPlayer PlayerPrincipal me, @RequestBody VisitRequest body) {
         return service.discoverVisit(me.playerId(), body.placeCode());
+    }
+    @PostMapping("/explore") ExploredCell explore(@CurrentPlayer PlayerPrincipal me) {
+        return service.exploreCurrentArea(me.playerId());
     }
 }
