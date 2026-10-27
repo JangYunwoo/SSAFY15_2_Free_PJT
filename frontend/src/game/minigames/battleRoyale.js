@@ -34,6 +34,7 @@ import {BattleFrameStats,battlePerformanceText,applyBattleQuality,restoreBattleQ
 import {appendBattleResultArt,nextBattleTip,battleRoundPresentation} from './battleResults.js';
 import {exportBattleStudy,downloadBattleJson} from './battleStudy.js';
 import {finishBattleWorkshopLoad} from './battleWorkshop.js';
+import {paintBattleWorkshop} from './battleWorkshopView.js';
 import {BattleTutorialTraining,BattleTutorialProgress,TUTORIAL_STEPS} from './battleTutorial.js';
 import {BattleTutorialView,tutorialDialog} from './battleTutorialView.js';
 import '../../styles/battle-tutorial.css';
@@ -47,6 +48,7 @@ import {BattleAimCoachView} from './battleAimCoachView.js';
 import {BattleMultiplayerView} from './battleMultiplayerView.js';
 import {battleConnectionModel} from './battleSessionConnection.js';
 import '../../styles/battle-multiplayer.css';
+import '../../styles/battle-workbench.css';
 import '../../styles/battle-hud-layout.css';
 
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -107,7 +109,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       onStatus: (status) => { if (epoch !== this.epoch) return;this.presentation?.connectionChanged(status);this.connection = this.snapshot?.phase==='finished'&&status!=='online'?'finished':status;if(status==='online')this.connectionLostAt=0;else{this.connectionLostAt||=Date.now();this.firing=false;this.fireIntent.clear();this.pending=[];if(this.firstPerson&&!this.localMenu&&this.snapshot?.phase==='playing')this.pauseFirstPerson();}if(this.state==='lobby')this.paintLobby();this.paintConnection(); },
       onError: (message) => { if (epoch !== this.epoch||this.snapshot?.phase==='finished') return; toast(message); this.error = message; if (this.state === 'lobby') this.paintLobby(true);this.paintConnection(); } });
   }
-  async openWorkshop({main=false}={}) {
+  async openWorkshop({main=false,tab=this.workshopTab||'craft'}={}) {
     this.closeMultiplayerView();this.stopConnectionTimer();
     this.clearTutorial();this.tutorialIntent=null;this.aimCoachReturn=null;
     if(this.snapshot&&!this.training)recordBattlePlay(globalThis.localStorage,this.playLogKey,this.snapshot,this.me,{left:true,performance:this.frameStats.view(),graphics:this.controls.graphics});
@@ -121,7 +123,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.ctx.onBattleRoom?.(null,null);
     this.player.visible = true; this.player.position.set(0,battleHeight(0,0),0); this.camera.fov = 46; this.camera.position.set(2.8, 2.5, 4.8); this.camera.lookAt(-1.1, .9, 0); this.camera.updateProjectionMatrix();
     miniHud({ title: this.meta.title, maxHearts: 0, score: 0, combo: '', showTimer: false, hint: '그림은 외형만 변경 · 카테고리가 성능 결정 · 경기 시작은 빈손' });
-    this.workshopLoading = true;
+    this.workshopLoading = true;this.workshopTab=tab;
     if(main){this.workshopView='multiplayer';this.state='multiplayer';this.multiplayerScreen='entry';this.ensureMultiplayerView().showEntry({rooms:[],loading:true,busy:true});}
     else this.paintWorkshop();
     await Promise.all([finishBattleWorkshopLoad(this,epoch),leaving]);
@@ -130,36 +132,17 @@ export class BattleRoyaleGame extends SurvivalGame {
       else this.ensureMultiplayerView().showEntry({rooms:[],error:this.error||'에셋을 준비하지 못했어요. 새로고침해 주세요.',busy:true});
     }
   }
-  paintWorkshop() {
-    this.closeMultiplayerView();
-    this.workshopView='workshop';
-    const panel = node('section', '', 'panel battle-workshop'); panel.setAttribute('aria-label', '배틀로얄 작업실');
-    const header=node('header','','battle-workshop-header');header.append(node('span','서울섬 · 그림 총 배틀로얄','battle-eyebrow'),node('h2','내 그림으로 마지막까지'),node('p','빈손으로 출발해, 내 총으로 살아남기. 총을 주우면 저장한 그림이 입혀져요.'));panel.append(header);
-    const tutorial=node('section','','battle-tutorial-launch');tutorial.append(node('h3',this.tutorialProgress.status==='done'?'기본 훈련 완료 · 언제든 다시 연습':'경기 전에, 내 손으로 한 번'),node('p','시간 제한 없는 10단계 · 총 줍기부터 조준·회복·원 이동까지 · 기록과 보상 없음'));
-    const learn=button(this.tutorialProgress.status==='done'?'튜토리얼 다시 보기':'처음이라면 · 튜토리얼',()=>this.showTutorialIntro());learn.disabled=this.workshopLoading||!this.presentation.ready;tutorial.append(learn);
-    const solo=node('section','','battle-solo');solo.setAttribute('aria-label','혼자 한 판 테스트');
-    solo.append(node('span','BOT 연습 경기','battle-mode-stamp'),node('h3','혼자, 끝까지 한 판'),node('p','나 1명 + 봇 7명 · 빈손 출발 · 최대 8분 · 대전 기록과 보상 없음'));
-    const lineup=node('div','','battle-lineup');lineup.setAttribute('aria-label','나 1명과 봇 7명');for(let i=0;i<8;i++)lineup.append(node('span',i?'BOT '+i:'나',i?'':'is-human'));solo.append(lineup);
-    const difficultyLabel=node('label','봇 난이도 ','battle-difficulty'),difficulty=node('select');difficulty.setAttribute('aria-label','봇 난이도');for(const [id,p]of Object.entries(PLAYER_RULES.difficulty)){const option=node('option',p.name);option.value=id;difficulty.append(option);}difficulty.value=this.practiceDifficulty;difficulty.onchange=()=>{this.practiceDifficulty=difficulty.value;try{localStorage.setItem('seoul-island-battle-difficulty-v1',difficulty.value);}catch{}};difficultyLabel.append(difficulty);solo.append(difficultyLabel,node('p','쉬움은 느린 반응·짧은 사격, 어려움은 빠른 반응·정교한 조준입니다. 체력·총 성능·시야 규칙은 같아요.','battle-difficulty-help'));
-    const practice=button(this.workshopLoading?'작품 불러오는 중…':'봇 7명과 한 판 시작',()=>this.enterQueue(true));practice.disabled=this.workshopLoading||!this.presentation.ready;solo.append(practice,button('이동·파밍 연습',()=>this.startTraining('pistol',{defaultArt:true,mobility:true})));tutorial.append(button('내 감도 찾기 · 에임 테스트',()=>this.showAimCoachIntro()));const launch=node('div','','battle-workshop-launch');launch.append(solo,tutorial);panel.append(launch);
-    const classes = node('div', '', 'battle-class-grid');
-    for (const [id, c] of Object.entries(RULES.categories)) {
-      const card = node('div', '', 'battle-class-card');const icon=node('img');icon.src='/battle-assets/ui/category_'+id+'_48.png';icon.alt='';icon.width=icon.height=32;card.append(icon);
-      card.append(node('h3', c.name), node('p', '헤드 ' + c.damage + ' / 바디 ' + c.damage*.5 + (c.pellets > 1 ? ' · 펠릿당 × ' + c.pellets : '') + ' · 탄창 ' + c.magazine + ' · 장전 ' + c.reload + '초'), node('p', this.bank[id] ? '내 그림 저장됨 · v' + this.bank[id].revision : '예시 외형으로 참가 가능'), button('그림 편집', () => this.editCategory(id)), button('사격 연습 · 기록 없음', () => this.startTraining(id)));
-      card.append(button('기본 '+c.name+' 체험',()=>this.startTraining(id,{defaultArt:true})));
-      if (this.bank[id]) card.append(button('이 그림을 기존 생존 모드에 사용', () => { try { localStorage.setItem('seoul-island-blaster-v1:' + (ui.get().player?.id || 'guest'), JSON.stringify(this.bank[id].art)); toast('이 브라우저의 싱글·협동 생존에 같은 외형을 준비했어요.'); } catch { toast('이 브라우저에 그림을 저장할 공간이 부족해요.'); } }));
-      classes.append(card);
-    }
-    panel.append(classes, node('p', '데모: 4~8인 · 6~8분 · 굴곡 지형·제작 에셋 적용 · 벨 보상 없음'));
-    const queue = button(this.workshopLoading ? '작품 불러오는 중…' : '멀티플레이 · 방 찾기', () => this.openMultiplayer()); queue.disabled = this.workshopLoading||!this.presentation.ready; panel.append(queue);
-    panel.append(button('조작 · 감도 설정',()=>openBattleSettings(this)),button('최근 경기 기록', () => this.showHistory()),button('플레이 리포트 · 이 브라우저',()=>this.showPlayReport()));
-    panel.append(button('첫 경기 안내 다시 보기',()=>{this.onboarding.setEnabled(true);toast('다음 경기에서 첫 총·조준·장전·원 이동을 안내해요.');}),button('기록 모아보기 · 8인 테스트',()=>{location.href='/battle-study.html';}));
-    if(!this.presentation.ready){const loading=node('p',this.assetProgress,'battle-asset-loading');loading.dataset.battleLoading='';panel.append(loading);}
-    if (this.error) panel.append(node('p', this.error, 'battle-error'));
-    for(const b of panel.querySelectorAll('button'))if(['그림 편집','사격 연습 · 기록 없음','기본 권총 체험','기본 라이플 체험','기본 샷건 체험','이동·파밍 연습'].includes(b.textContent))b.disabled=this.workshopLoading||!this.presentation.ready;
-    document.getElementById('miniOverlay').replaceChildren(panel);
+  paintWorkshop(tab=this.workshopTab||'craft') {
+    this.closeMultiplayerView();this.workshopView='workshop';this.workshopTab=tab==='practice'?'practice':'craft';
+    paintBattleWorkshop(this);
   }
+  useLegacyBattleArt(category) {
+    try{localStorage.setItem('seoul-island-blaster-v1:'+(ui.get().player?.id||'guest'),JSON.stringify(this.bank[category].art));toast('이 브라우저의 싱글·협동 생존에 같은 외형을 준비했어요.');}
+    catch{toast('이 브라우저에 그림을 저장할 공간이 부족해요.');}
+  }
+  enableBattleGuide(){this.onboarding.setEnabled(true);toast('다음 경기에서 첫 총·조준·장전·원 이동을 안내해요.');}
   editCategory(category) {
+    this.workshopCategory=category;this.workshopTab='craft';
     this.workshopView='editor';
     this.editor?.dispose(); const epoch = this.epoch, entry = this.bank[category]; this.previewCategory = category;
     this.editor = openBlasterEditor(document.getElementById('miniOverlay'), {
@@ -213,12 +196,12 @@ export class BattleRoyaleGame extends SurvivalGame {
   ensureMultiplayerView() {
     if(this.multiplayerView)return this.multiplayerView;
     return this.multiplayerView=new BattleMultiplayerView({host:document.getElementById('miniOverlay'),
-      onQuickMatch:()=>this.enterQueue(),onPractice:()=>this.enterQueue(true),onSettings:()=>openBattleSettings(this),onCreateRoom:payload=>this.enterMultiplayer('create',payload),
+      onQuickMatch:()=>this.enterQueue(),onPractice:()=>this.enterQueue(true),onTraining:()=>this.openWorkshop({tab:'practice'}),onHistory:()=>{this.closeMultiplayerView();return this.showHistory();},onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else location.href='/';},onSettings:()=>openBattleSettings(this),onCreateRoom:payload=>this.enterMultiplayer('create',payload),
       onJoinCode:code=>this.enterMultiplayer('code',{code}),onJoinRoom:id=>this.enterMultiplayer('join',{id}),
       onRefresh:()=>this.refreshMultiplayer(),onResume:()=>this.enterMultiplayer('resume'),
       onReady:ready=>{if(this.connection==='online')this.client?.setReady(ready);},
       onStart:()=>{if(this.connection==='online')this.client?.startRound();},
-      onLeave:()=>this.leaveMultiplayer(),onReconnect:()=>this.reconnectBattle(),onBack:()=>this.openWorkshop(),onEntryEscape:()=>this.multiplayerView?.root?.focus({preventScroll:true})});
+      onLeave:()=>this.leaveMultiplayer(),onReconnect:()=>this.reconnectBattle(),onBack:()=>this.openWorkshop({tab:'craft'}),onEntryEscape:()=>this.multiplayerView?.root?.focus({preventScroll:true})});
   }
   openMultiplayer() {
     if(!this.presentation.ready||this.busy)return;
