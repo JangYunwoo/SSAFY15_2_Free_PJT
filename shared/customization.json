@@ -315,6 +315,217 @@
       "slot": "faceAcc"
     },
     {
+      "id": "tee_egennam",
+      "kind": "top",
+      "name": "에겐남 티셔츠",
+      "price": 300,
+      "style": "texttee",
+      "colors": [
+        "#ffffff",
+        "#1b1b1f"
+      ],
+      "slot": "top",
+      "print": "egen"
+    },
+    {
+      "id": "tee_404",
+      "kind": "top",
+      "name": "404 ERROR 티셔츠",
+      "price": 300,
+      "style": "texttee",
+      "colors": [
+        "#ffffff",
+        "#1b1b1f"
+      ],
+      "slot": "top",
+      "print": "404"
+    },
+    {
+      "id": "halter_ultramarine",
+      "kind": "top",
+      "name": "울트라마린 홀터넥 나시",
+      "price": 350,
+      "style": "halterzip",
+      "colors": [
+        "#2341d6",
+        "#c9ced4"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "cami_ivory_red",
+      "kind": "top",
+      "name": "아이보리 레드끈 나시",
+      "price": 320,
+      "style": "cami",
+      "colors": [
+        "#fbf3e2",
+        "#e2353d",
+        "#3fa34d"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "halter_pinkstripe",
+      "kind": "top",
+      "name": "연분홍 줄무늬 나시",
+      "price": 260,
+      "style": "halterstripe",
+      "colors": [
+        "#f8c3d0",
+        "#ffffff"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "tee_mint_layered",
+      "kind": "top",
+      "name": "민트 레이어드 반팔티",
+      "price": 380,
+      "style": "layertee",
+      "colors": [
+        "#a6e3cc",
+        "#f8c3d0",
+        "#ffffff"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "jeans_light",
+      "kind": "bottom",
+      "name": "연청 바지",
+      "price": 400,
+      "style": "pants",
+      "colors": [
+        "#a3b6c8"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "id": "skirt_denim_flare",
+      "kind": "bottom",
+      "name": "진청 플레어 치마",
+      "price": 420,
+      "style": "flareskirt",
+      "colors": [
+        "#2d4b7c"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "id": "stocking_red",
+      "kind": "legwear",
+      "name": "빨간 스타킹",
+      "price": 200,
+      "style": "tights",
+      "colors": [
+        "#d3232d"
+      ],
+      "slot": "stocking"
+    },
+    {
+      "id": "stocking_dot",
+      "kind": "legwear",
+      "name": "도트 스타킹",
+      "price": 200,
+      "style": "dottights",
+      "colors": [
+        "#ffffff",
+        "#1c1c22"
+      ],
+      "slot": "stocking"
+    },
+    {
+      "id": "socks_dot_red",
+      "kind": "legwear",
+      "name": "땡땡이 양말",
+      "price": 180,
+      "style": "dotsocks",
+      "colors": [
+        "#e0333b",
+        "#ffffff",
+        "#3fa34d"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_white_mary",
+      "kind": "shoes",
+      "name": "흰색 신발",
+      "price": 380,
+      "style": "maryjane",
+      "colors": [
+        "#f7f6f2",
+        "#e4dfd6"
+      ],
+      "slot": "shoes"
+    },
+    {
+      "id": "shoes_black_mary",
+      "kind": "shoes",
+      "name": "블랙 메리제인",
+      "price": 450,
+      "style": "maryjane",
+      "colors": [
+        "#202127",
+        "#c9ced4"
+      ],
+      "slot": "shoes",
+      "glossy": true,
+      "heel": true
+    },
+    {
+      "id": "beanie_bear_pink",
+      "kind": "hat",
+      "name": "연분홍 곰돌이 모자",
+      "price": 480,
+      "style": "bearbeanie",
+      "colors": [
+        "#f6c3cf",
+        "#fbe1e8"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "glasses_red_square",
+      "kind": "acc",
+      "name": "빨간 뿔테 안경",
+      "price": 250,
+      "style": "squareglasses",
+      "colors": [
+        "#d3262f"
+      ],
+      "slot": "faceAcc"
+    },
+    {
+      "id": "bag_apple",
+      "kind": "bag",
+      "name": "사과 크로스백",
+      "price": 520,
+      "style": "applebag",
+      "colors": [
+        "#ffffff",
+        "#e0333b",
+        "#7a4a2a",
+        "#4caf50"
+      ],
+      "slot": "bag"
+    },
+    {
+      "id": "costume_shrimp",
+      "kind": "top",
+      "name": "새우튀김 옷",
+      "price": 900,
+      "style": "shrimp",
+      "colors": [
+        "#f3b73a",
+        "#e08f2c",
+        "#ff8a4c"
+      ],
+      "slot": "onepiece",
+      "costume": true
+    },
+    {
       "id": "sofa_mint",
       "kind": "furniture",
       "name": "민트 소파",

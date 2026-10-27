@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SEA_FISH, pickGuestSeaFish, seaFishByCode } from '../src/game/seaFishCatalog.js';
+import { SEA_FISH, marketDisplaySpeciesForTub, pickGuestSeaFish, seaFishByCode } from '../src/game/seaFishCatalog.js';
 import { makeSeaFishModel } from '../src/game/seaFishModel.js';
 
 test('six sea species have a unique code, centimeter range and visible model', () => {
@@ -23,4 +23,10 @@ test('guest fish lengths remain individual integer centimeters, including repeat
   const second = pickGuestSeaFish(() => 0.01);
   assert.equal(first.code, second.code);
   assert.equal(first.lengthCm, second.lengthCm);
+});
+
+test('the six central tubs display all six sea fish species', () => {
+  const displayCodes = Array.from({ length: 6 }, (_, index) => marketDisplaySpeciesForTub(index).code);
+  assert.deepEqual(displayCodes, SEA_FISH.map((species) => species.code));
+  assert.equal(marketDisplaySpeciesForTub(6).code, SEA_FISH[0].code);
 });

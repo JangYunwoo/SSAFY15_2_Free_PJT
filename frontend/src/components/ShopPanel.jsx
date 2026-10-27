@@ -428,7 +428,7 @@ function HomeFurniture({ engine, player }) {
 
 const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
 
-export default function ShopPanel({ engine }) {
+export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);
   const player = useUi((s) => s.player);
   const account = useUi((s) => s.account);
@@ -452,7 +452,7 @@ export default function ShopPanel({ engine }) {
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
         {account && ['boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="상점 종류"><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>기본 아이템</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>주민 작품 거래소</button></nav>}
         {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'boutique' ? 'top' : shop.kind === 'salon' ? 'hair' : 'furniture')}>🎨 직접 그려서 만들기</button>}
-        {player.member && section === 'market' && ['boutique', 'furniture'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={setStudio} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${player.id}:${shop.kind}:${shop.parcelId || ''}:${again}`} engine={engine} player={player} parcelId={shop.parcelId} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />}
+        {player.member && section === 'market' && ['boutique', 'furniture'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={setStudio} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${player.id}:${shop.kind}:${shop.parcelId || ''}:${again}`} engine={engine} player={player} parcelId={shop.parcelId} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} onTutorial={shop.kind === 'fishmarket' ? onMarketTutorial : undefined} />}
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
       {drawing && <DrawingStudio key={`${player.id || player.nickname}:${drawing}`} kind={drawing} player={player} engine={engine} onClose={() => setDrawing(null)} />}

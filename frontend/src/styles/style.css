@@ -789,6 +789,7 @@ button, input { font-family: inherit; color: inherit; }
 .shop-head h2 { margin: 0; font-size: 22px; font-weight: var(--weight); flex: 1; }
 .shop-coins { padding: 4px 12px; font-size: 15px; box-shadow: var(--shadow-sm); background: var(--chip); }
 .fish-market { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.fish-market-tutorial { align-self: flex-end; }
 .fish-market-summary { display: flex; align-items: stretch; gap: 8px; }
 .fish-market-total { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e4f2f5; color: #234c60; }
 .fish-market-summary .fish-market-total { flex: 1; }
@@ -1101,6 +1102,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 .casino-tutorial { position: fixed; inset: auto 0 26px; width: min(640px, calc(100vw - 32px)); max-width: none;
   margin: 0 auto; padding: 0; border: 0; overflow: visible; background: transparent; color: var(--fg); font-family: inherit; }
 .casino-tutorial::backdrop { background: #160815a8; }
+.market-tutorial::backdrop { background: #102b36a8; }
+.market-tutorial .casino-tutorial-speaker { background: #2e7182; }
+.market-tutorial .casino-tutorial-bottom button { background: #24596b; border-color: #a8d5db; }
 .casino-tutorial-speaker { position: absolute; top: -14px; left: 50px; z-index: 1; padding: 6px 20px; border-radius: 999px;
   transform: rotate(-4deg); background: #9f3c3b; color: #fff; font-size: 20px; font-weight: var(--weight); box-shadow: var(--shadow-md); }
 .casino-tutorial-text { display: block; position: relative; width: 100%; min-height: 140px; padding: 32px 60px 36px;
