@@ -2607,6 +2607,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         gradient.addColorStop(0, 'rgba(0,0,0,1)'); gradient.addColorStop(0.9, 'rgba(0,0,0,1)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
         mctx.fillStyle = gradient; mctx.beginPath(); mctx.arc(sx(landmark.x), sy(landmark.z), radius, 0, Math.PI * 2); mctx.fill();
       }
+      const exploredCells = placeDiscovery.explored();
+      if (exploredCells.length) {
+        mctx.fillStyle = 'rgba(0,0,0,1)'; mctx.beginPath();
+        for (const cell of exploredCells) {
+          const x = sx(cell.x); const y = sy(cell.z); const radius = 9.5 * k;
+          mctx.moveTo(x + radius, y); mctx.arc(x, y, radius, 0, Math.PI * 2);
+        }
+        mctx.fill();
+      }
       mctx.restore();
     }
     const navigation = walkGuide.current ?? carNav.current; // 걷기 · 차 길 안내 둘 다 path 를 가짐
