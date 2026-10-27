@@ -16,8 +16,8 @@ import { deleteVehicle, myVehicles, saveAppearance, vehicleCreationOptions } fro
 import { canDeleteVehicle, deleteConfirmText, firstGarageTab, garageTabs, gradeSummary } from '../vehicle/ownership.js';
 import { GRADES } from '../game/vehicleModels.js';
 import VehicleCreationEntry from './VehicleCreationEntry.jsx';
-import VehicleCreationTutorial from './VehicleCreationTutorial.jsx';
-import { markTutorialSeen, shouldShowTutorial } from '../vehicle/creationTutorial.js';
+import ShowroomTutorial from './ShowroomTutorial.jsx';
+import { markTutorialSeen, shouldShowTutorial } from '../vehicle/showroomTutorial.js';
 import { createCreationOptions, entryTab, flowOn, MODE, MODE_TAB } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
 import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
@@ -93,10 +93,11 @@ export default function GaragePanel({ engine }) {
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
   const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
-  const [tour, setTour] = useState(false);        // 자동차 만들기 사용법 (매장에서 처음 열 때 한 번 · 사용법 단추)
+  const [tour, setTour] = useState(false);        // 자동차 매장 안내 (브라우저에서 처음 한 번 · 매장 안내 단추)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
-  const dealer = !!garage?.dealer; // 자동차 매장에서 열었음 — 그리기 · AI 로 새 차 만들기는 여기서만
+  const dealer = !!garage?.dealer; // 내부 제작 도구·스모크 테스트용 진입. 실제 매장 동선은 showroom 을 쓴다.
+  const showroom = !!garage?.showroom; // 직원 대화로 연 G 키 차고 — 안내만 추가하고 제작 탭은 열지 않음
   const customDirty = useRef(false); // 꾸미기 탭에 저장 안 한 편집이 있음
   const resume = useRef(false);  // 이번에 연 뒤 아직 사용자가 탭을 고르지 않음 → 작업이 있으면 그리기 탭으로
   const note = hint || jobNote;
@@ -119,7 +120,7 @@ export default function GaragePanel({ engine }) {
     loadMine();
     garageJob.attach();
     return () => garageJob.detach();
-  }, [open, garage?.tab, garage?.dealer, loadMine]);
+  }, [open, garage?.tab, garage?.dealer, garage?.showroom, loadMine]);
 
   // 미리보기 주소는 짧게 산다. 끝나기 전에 작업을 다시 조회해 새 주소를 받는다
   const previewExpiresAt = job?.artifact?.previewUrlExpiresAt;
@@ -163,15 +164,15 @@ export default function GaragePanel({ engine }) {
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
   useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
 
-  // 매장에서 새 만들기 화면을 처음 열면 사용법을 한 번 보여 준다 (계정마다 · 버전이 오르면 다시)
+  // 매장 직원과 대화해 차고를 처음 열면 브라우저에서 안내를 한 번 보여 준다.
   useEffect(() => {
-    if (open && shouldShowTutorial({ flow, dealer, account: accountKey(ui.get()) })) setTour(true);
+    if (open && shouldShowTutorial({ showroom })) setTour(true);
     if (!open) setTour(false);
-  }, [open, flow, dealer]);
+  }, [open, showroom]);
 
   if (!open) return null;
 
-  const closeTour = () => { markTutorialSeen(accountKey(ui.get())); setTour(false); };
+  const closeTour = () => { markTutorialSeen(); setTour(false); };
 
   // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
   // 꾸미기에 저장 안 한 편집이 있으면 닫기 · 다른 탭 전에 묻는다 (사본은 이 탭에 남아 다음에 이어 고칠 수 있음)
@@ -329,12 +330,12 @@ export default function GaragePanel({ engine }) {
   const tabs = garageTabs({ dealer, flow, busy: phase !== 'idle' || !!drawn });
 
   return (
-    <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기" onKeyDown={escape}>
+    <div id="garage" className="panel-back" role="dialog" aria-label="내 차고" onKeyDown={escape}>
       <div className={`panel garage${drawFit ? ' draw-fit' : ''}${flow ? ' vce-on' : ''}`}>
         <div className="shop-head">
-          <h2>🚗 내 차 만들기</h2>
+          <h2>🚗 내 차고</h2>
           <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
-          {flow && dealer && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 사용법</button>}
+          {showroom && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 매장 안내</button>}
           <button type="button" className="btn shop-x" onClick={close}>닫기</button>
         </div>
 
@@ -368,7 +369,7 @@ export default function GaragePanel({ engine }) {
           <div className={`garage-body${drawn ? ' hidden' : ''}${phase === 'idle' ? ' garage-draw' : ''}`}>
             {/* 판(넓은 화면: 왼쪽 · 앞+옆이면 두 장 나란히) | 보기 방향 · 도구 · 만들기(오른쪽). 폰은 한 줄 도구 + 판 + 버튼, 앞+옆은 탭 */}
             {phase === 'idle' && !dealer && (
-              <p className="garage-note" role="status">새 차 그리기 · AI 로 만들기는 <b>노원구 자동차 매장</b>에서 할 수 있어요.</p>
+              <p className="garage-note" role="status">진행 중이던 제작 작업 결과를 확인하고 있어요.</p>
             )}
             {phase === 'idle' && dealer && aiAsk && (
               <AiConfirm preview={aiAsk.url} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
@@ -544,7 +545,7 @@ export default function GaragePanel({ engine }) {
           </div>
         )}
 
-        {tour && <VehicleCreationTutorial options={opts} onClose={closeTour} />}
+        {tour && <ShowroomTutorial onClose={closeTour} />}
       </div>
     </div>
   );
