@@ -627,6 +627,11 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-celebration-card summary { cursor: pointer; font-weight: 800; }
 .main-story-celebration-card .btn { min-width: 230px; margin-top: 8px; }
 .main-story-celebration-error { color: #a12635; font-weight: 800; }
+.main-story-side { display: grid; gap: 6px; margin-top: 10px; padding: 12px; border: 2px dashed #8c6bc0; border-radius: 14px; background: #f2ecff; color: #35294d; }
+.main-story-side > span { color: #6a4b9b; font-size: 11px; font-weight: 900; }
+.main-story-side > strong { font-size: 14px; }
+.main-story-side p { margin: 0; color: #493b62; font-size: 12px; line-height: 1.45; }
+.main-story-side.completed { border-style: solid; border-color: #6d9b63; background: #edf7e9; }
 #casinoAnnouncement { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 45; padding: 12px 24px; border: 2px solid #f6d77b; border-radius: 14px; background: #411c31; color: #fff5cf; box-shadow: 0 8px 30px #2b102b80; font-size: 18px; text-align: center; pointer-events: none; }
 #casinoScrim { position: absolute; inset: 0; z-index: 20; background: #160815bd; pointer-events: auto; }
 .casino-slot-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.72); z-index: 21; width: min(632px, calc(var(--hud-width, 100vw) * 1.2 + 38px)); pointer-events: none; }

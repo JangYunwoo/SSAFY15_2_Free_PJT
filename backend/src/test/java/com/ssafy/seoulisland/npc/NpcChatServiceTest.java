@@ -723,4 +723,29 @@ class NpcChatServiceTest {
         assertThat(line.speech()).isEqualTo("좋아, 한 판 해 보자");
         assertThat(llm.calls.getLast().getLast().content()).contains("카트 하는 중", "출발");
     }
+
+    @Test
+    void recordsOnlyAValidatedLlmTurnAsStoryEvidence() {
+        FakeMemory memory = new FakeMemory();
+        List<String> recorded = new ArrayList<>();
+        Clock clock = Clock.fixed(memory.now, java.time.ZoneOffset.UTC);
+        NpcChatService service = new NpcChatService(
+                new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
+                new FakeLlm(m -> reply("happy", "none", "", "서울 생활은 즐거워요.")), JSON,
+                new FakeStage(), memory,
+                (playerId, npcCode, response) -> recorded.add(playerId + ":" + npcCode + ":" + response), clock);
+
+        ChatReply reply = service.chat(ME, "mongsil", say("서울 생활은 어때?"));
+
+        assertThat(recorded).containsExactly(ME.playerId() + ":mongsil:" + reply.speech());
+
+        recorded.clear();
+        NpcChatService fallback = new NpcChatService(
+                new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
+                new FakeLlm(m -> reply("happy", "none", "", "invalid english response")), JSON,
+                new FakeStage(), new FakeMemory(),
+                (playerId, npcCode, response) -> recorded.add(response), clock);
+        fallback.chat(ME, "mongsil", say("집을 추천해 줘"));
+        assertThat(recorded).isEmpty();
+    }
 }

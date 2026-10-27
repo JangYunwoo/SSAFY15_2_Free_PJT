@@ -48,8 +48,8 @@ export default function Dialog({ engine, dialog }) {
             <strong>{dialog.onboarding.mission.title}</strong>
             <p>{dialog.onboarding.mission.objective}</p>
             <small>{dialog.onboarding.mission.reminder}</small>
-            {dialog.onboarding.mission.jobs?.length > 0 && <ol className="story-mission-jobs" aria-label="먹고살기 네 가지 일거리">
-              {dialog.onboarding.mission.jobs.map((job) => <li key={job.code} className={job.done ? 'done' : job.active ? 'active' : ''}>
+            {(dialog.onboarding.mission.checklist || dialog.onboarding.mission.jobs)?.length > 0 && <ol className="story-mission-jobs" aria-label="현재 단계 진행 체크리스트">
+              {(dialog.onboarding.mission.checklist || dialog.onboarding.mission.jobs).map((job) => <li key={job.code} className={job.done ? 'done' : job.active ? 'active' : ''}>
                 <span>{job.done ? '✓' : job.number}</span>{job.label}
               </li>)}
             </ol>}

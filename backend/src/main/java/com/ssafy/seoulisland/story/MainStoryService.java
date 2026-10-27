@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
@@ -16,6 +17,7 @@ import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
 import com.ssafy.seoulisland.story.MainStoryDtos.Phase;
 import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
+import com.ssafy.seoulisland.story.MainStoryDtos.SideMission;
 
 @Service
 public class MainStoryService {
@@ -23,13 +25,15 @@ public class MainStoryService {
     private final StoryFeatureProperties features;
     private final PlaceDiscoveryService discoveries;
     private final StoryProgressionService progression;
+    private final boolean casinoEnabled;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
-            StoryProgressionService progression) {
+            StoryProgressionService progression, @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
         this.progression = progression;
+        this.casinoEnabled = casinoEnabled;
     }
 
     /** Called inside account creation. */
@@ -55,6 +59,7 @@ public class MainStoryService {
         insertEnrollment(playerId, "OPT_IN");
         discoveries.revealInitial(playerId);
         progression.reconcile(playerId);
+        progression.reconcileSideMissions(playerId, casinoEnabled);
         Row row = db.sql("""
                 SELECT story_version,enrollment_type,status,current_chapter,current_step,
                        consecutive_failures,assist_level,started_at,completed_at
@@ -81,7 +86,7 @@ public class MainStoryService {
         List<Integer> pendingCompletions = pendingCompletionChapters(playerId, row);
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                phases(row), unlockedContent(row), rewards, pendingCompletions, coinBalance, features.kimssafyTutorial());
+                phases(row), unlockedContent(row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
     }
 
     @Transactional
@@ -154,6 +159,14 @@ public class MainStoryService {
         if (row.chapter() >= 6) result.addAll(List.of("CLUE_HUNT", "LANDMARK_EXPLORATION"));
         if ("COMPLETED".equals(row.status())) result.addAll(List.of("SECRET_STUDIO", "DEMO_DAY"));
         return List.copyOf(result);
+    }
+
+    private List<SideMission> sideMissions(Row row, List<StepCompletion> steps) {
+        if (!casinoEnabled || row.chapter() < 3) return List.of();
+        boolean completed = steps.stream().anyMatch(step -> "SIDE_CASINO_FIRST_SPIN".equals(step.stepCode()));
+        return List.of(new SideMission("CASINO_NIGHT", "숨은 미션 · 강원 아일랜드의 불빛",
+                "수상택시를 타고 강원 아일랜드 카지노를 찾아 777 슬롯을 한 번 체험해 보자. 메인 진행을 막지는 않아.",
+                completed ? "COMPLETED" : "AVAILABLE", 250L));
     }
 
     private void insertEnrollment(UUID playerId, String type) {

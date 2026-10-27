@@ -2400,13 +2400,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       target = world.interactables.filter((it) => it.kind === 'watertaxi' && it.pier !== 'farm')
         .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
+    } else if (kind === 'casino') {
+      target = world.interactables.filter((it) => it.kind === 'watertaxi' && it.pier !== 'gangwon')
+        .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? (target.label || '미니게임')
-      : kind === 'fishing' ? '노량진수산시장' : '농장섬으로 가는 수상택시 선착장';
+      : kind === 'fishing' ? '노량진수산시장' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     if (startNavigationTo({ x: target.x, z: target.z, name }).ok) {
       const extra = kind === 'fishing' ? '물가에서 먼저 낚고, 시장 안 매입상에게 판매하세요.'
-        : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.' : '';
+        : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
+          : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
       toast(`${name}까지 길을 안내해요${extra ? ` · ${extra}` : ''}`);
     }
   }
@@ -3020,6 +3024,27 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }, 500);
   }
 
+  async function mainStoryWalkingChallenge() {
+    if (mode !== 'world' || !player) return;
+    if (car.driving || taxi.riding || ride.riding || trainRide) { toast('차에서 내린 뒤 두 발로 달려야 해요.'); return; }
+    const done = new Set(mainStory.snapshot?.completedSteps?.map((step) => step.stepCode) || []);
+    const target = !done.has('WALKING_START') ? { x: 0.5, z: -3, r: 8, name: '광화문광장 출발점' }
+      : !done.has('WALKING_GYEONGBOK') ? { x: 1, z: -23, r: 10, name: '경복궁 체크포인트' }
+        : { x: 13, z: -1, r: 8, name: '청계광장 결승점' };
+    if (Math.hypot(player.position.x - target.x, player.position.z - target.z) > target.r) {
+      if (startNavigationTo(target).ok) toast(`${target.name}까지 도보 길 안내를 시작해요.`);
+      return;
+    }
+    const result = await mainStory.walkingChallenge();
+    const after = new Set(result?.completedSteps?.map((step) => step.stepCode) || []);
+    if (done.has('WALKING_START') && !after.has('WALKING_START')) {
+      toast('차량 이동이 감지되어 광화문 출발점부터 다시 시작해요.');
+      return;
+    }
+    sfx.gold();
+    toast(result.currentStep === 'CREATE_FIRST_VEHICLE' ? '두 발 레이스 완주! 이제 직접 자동차를 그려 볼 차례예요.' : '체크인 완료! 다음 지점이 열렸어요.');
+  }
+
   rebuildPlayer();
   setMode('title');
   await warmUp(world.scene, camera);
@@ -3035,6 +3060,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
     guideMainStoryJob,
+    mainStoryWalkingChallenge,
     async refreshWallet() {
       await save.refreshCoins();
     },
@@ -3201,6 +3227,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
+          else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
           else if (b.action === 'main_story_create_vehicle') { closeDialog(); openGarage('create'); return; }
           else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }
           else if (b.action === 'main_story_license') await mainStory.license();
@@ -3753,6 +3780,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (!ui.get().casino) return;
         save.setCoins(result.coinBalance);
         ui.set({ casino: { ...ui.get().casino, busy: false, payout: result.payout } });
+        void mainStory.refresh().catch(() => {});
         result.payout > 0 ? sfx.gold() : sfx.miss();
       } catch (e) {
         if (e.status) casinoPending = null; // 네트워크 불명확 실패면 같은 키로 재시도한다.

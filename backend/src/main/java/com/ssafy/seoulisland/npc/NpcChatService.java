@@ -64,6 +64,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcLlm llm;
     private final JsonMapper json;
     private final Clock clock;
+    private final NpcAiTurnStore aiTurns;
     private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
 
     /** 지난 대화 한 줄. who 는 {@code player} 또는 {@code npc} */
@@ -245,13 +246,20 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     @Autowired
     public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories,
-            NpcBondStore bonds, NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports) {
-        this(props, llm, json, stage, memories, bonds, facts, requests, reports, Clock.systemUTC());
+            NpcBondStore bonds, NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports,
+            NpcAiTurnStore aiTurns) {
+        this(props, llm, json, stage, memories, bonds, facts, requests, reports, aiTurns, Clock.systemUTC());
     }
 
     /** 테스트용: 친밀도는 메모리에 */
     NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, Clock clock) {
         this(props, llm, json, stage, memories, new NpcBondStore.Local(clock), clock);
+    }
+
+    NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories,
+            NpcAiTurnStore aiTurns, Clock clock) {
+        this(props, llm, json, stage, memories, new NpcBondStore.Local(clock), new NpcFactStore.Local(),
+                new NpcRequestStore.Local(), new NpcReportStore.Local(), aiTurns, clock);
     }
 
     NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
@@ -266,6 +274,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
             NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports, Clock clock) {
+        this(props, llm, json, stage, memories, bonds, facts, requests, reports, NpcAiTurnStore.NOOP, clock);
+    }
+
+    NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
+            NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports, NpcAiTurnStore aiTurns, Clock clock) {
         this.facts = facts;
         this.requests = requests;
         this.reports = reports;
@@ -278,6 +291,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         this.memories = memories;
         this.bonds = bonds;
         this.clock = clock;
+        this.aiTurns = aiTurns;
         this.seats = new NpcSeats(clock);
         this.state = new NpcState(clock);
     }
@@ -612,6 +626,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     breaker.success();
                     remember(me.playerId(), npcCode, said.speech());
                     ChatReply reply = say(me, npcCode, player, said, intent).withBond(bond).withRequest(told);
+                    if (noteId == null) {
+                        aiTurns.record(me.playerId(), npcCode, reply.speech());
+                    }
                     if (noteId != null) {
                         reply = reply.withNote(noteId); // 노트로 대신한 대답 (신고하면 어느 노트인지 보인다)
                     }

@@ -140,6 +140,57 @@ public class StoryProgressionService {
         setStep(playerId, 6, "EXPLORE_FINAL_LANDMARK");
     }
 
+    @Transactional
+    public void advanceWalkingChallenge(UUID playerId) {
+        requireActive(playerId);
+        if (chapter(playerId) != 3 || !"WALKING_CHALLENGE".equals(step(playerId))) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "도보 레이스 단계가 아닙니다.");
+        }
+        if (positions.drivingOf(playerId)) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "자동차에서 내린 뒤 두 발로 체크인해 주세요.");
+        }
+        if (!hasStep(playerId, "WALKING_START")) {
+            requireNear(playerId, 0.5, -3, 8, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.");
+            completeStep(playerId, 3, "WALKING_START", Map.of(
+                    "place", "gwanghwamun", "movementRevision", positions.walkingRevisionOf(playerId)));
+            return;
+        }
+        if (!hasStep(playerId, "WALKING_GYEONGBOK")) {
+            if (!walkingJourneyIsValid(playerId, "WALKING_START")) {
+                resetWalkingChallenge(playerId);
+                return;
+            }
+            requireNear(playerId, 1, -23, 10, "경복궁 체크포인트까지 직접 달려가 주세요.");
+            completeStep(playerId, 3, "WALKING_GYEONGBOK", Map.of(
+                    "place", "gyeongbok", "movementRevision", positions.walkingRevisionOf(playerId)));
+            return;
+        }
+        if (!walkingJourneyIsValid(playerId, "WALKING_GYEONGBOK")) {
+            resetWalkingChallenge(playerId);
+            return;
+        }
+        requireNear(playerId, 13, -1, 8, "청계광장 결승점까지 직접 달려가 주세요.");
+        completeStep(playerId, 3, "COMPLETE_WALKING_CHALLENGE", Map.of("finish", "cheonggye"));
+        setStepIf(playerId, 3, "WALKING_CHALLENGE", "CREATE_FIRST_VEHICLE");
+    }
+
+    private boolean walkingJourneyIsValid(UUID playerId, String checkpoint) {
+        Long recorded = db.sql("""
+                SELECT (evidence_json->>'movementRevision')::bigint
+                  FROM main_story_step_completions
+                 WHERE player_id=? AND story_version=1 AND step_code=?
+                """).params(playerId, checkpoint).query(Long.class).optional().orElse(null);
+        return recorded != null && recorded == positions.walkingRevisionOf(playerId);
+    }
+
+    private void resetWalkingChallenge(UUID playerId) {
+        db.sql("""
+                DELETE FROM main_story_step_completions
+                 WHERE player_id=? AND story_version=1
+                   AND step_code IN ('WALKING_START','WALKING_GYEONGBOK')
+                """).param(playerId).update();
+    }
+
     private void incrementFailure(UUID playerId) {
         db.sql("""
                 UPDATE main_story_progress SET consecutive_failures=LEAST(32767,consecutive_failures+1),
@@ -213,20 +264,25 @@ public class StoryProgressionService {
                 completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "crop_sale"));
                 completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
                 rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-                db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='CREATE_FIRST_VEHICLE',updated_at=now() WHERE player_id=? AND current_chapter=2")
+                db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
                         .param(playerId).update();
                 p = progress(playerId);
             }
         }
         if (p != null && p.chapter() == 3) {
             Instant since = phaseStartedAt(playerId, 2, p.startedAt());
-            if ("CREATE_FIRST_VEHICLE".equals(p.step()) && hasCreatedVehicle(playerId, since)) {
-                completeStep(playerId, 3, "CREATE_FIRST_VEHICLE", Map.of("verifiedBy", "generated_vehicle"));
+            UUID createdVehicle = "CREATE_FIRST_VEHICLE".equals(p.step()) ? createdVehicle(playerId, since) : null;
+            if (createdVehicle != null) {
+                completeStep(playerId, 3, "CREATE_FIRST_VEHICLE", Map.of(
+                        "verifiedBy", "created_vehicle", "assetId", createdVehicle));
                 setStepIf(playerId, 3, "CREATE_FIRST_VEHICLE", "EQUIP_FIRST_VEHICLE");
                 p = progress(playerId);
             }
-            if ("EQUIP_FIRST_VEHICLE".equals(p.step()) && hasEquippedCreatedVehicle(playerId, since)) {
-                completeStep(playerId, 3, "EQUIP_FIRST_VEHICLE", Map.of("verifiedBy", "vehicle_selection"));
+            UUID requiredVehicle = evidenceUuid(playerId, "CREATE_FIRST_VEHICLE", "assetId");
+            if ("EQUIP_FIRST_VEHICLE".equals(p.step()) && requiredVehicle != null
+                    && hasEquippedCreatedVehicle(playerId, requiredVehicle)) {
+                completeStep(playerId, 3, "EQUIP_FIRST_VEHICLE", Map.of(
+                        "verifiedBy", "vehicle_selection", "assetId", requiredVehicle));
                 setStepIf(playerId, 3, "EQUIP_FIRST_VEHICLE", "GET_DRIVING_LICENSE");
                 p = progress(playerId);
             }
@@ -243,9 +299,13 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "PLACE_FIRST_FURNITURE") && hasHomeInvitation(playerId, since)) {
                 completeStep(playerId, 4, "INVITE_NPC_HOME", Map.of("verifiedBy", "space_invitations"));
+                setStep(playerId, 4, "TALK_WITH_AI_NPC");
+            }
+            if (hasStep(playerId, "INVITE_NPC_HOME") && completedAiConversation(playerId, stepCompletedAt(playerId, "INVITE_NPC_HOME", since))) {
+                completeStep(playerId, 4, "TALK_WITH_AI_NPC", Map.of("verifiedBy", "npc_ai_turn"));
                 setStep(playerId, 4, "BUILD_NPC_AFFECTION");
             }
-            if (hasStep(playerId, "INVITE_NPC_HOME") && completedNpcRequest(playerId, since)) {
+            if (hasStep(playerId, "TALK_WITH_AI_NPC") && completedNpcRequest(playerId, stepCompletedAt(playerId, "TALK_WITH_AI_NPC", since))) {
                 completeStep(playerId, 4, "BUILD_NPC_AFFECTION", Map.of("verifiedBy", "npc_requests"));
             }
             if (hasStep(playerId, "BUILD_NPC_AFFECTION")) {
@@ -257,14 +317,29 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 5) {
             Instant since = phaseStartedAt(playerId, 4, p.startedAt());
-            if (hasCreatedAsset(playerId, since)) {
-                completeStep(playerId, 5, "CREATE_2D_DESIGN", Map.of("verifiedBy", "generation_jobs"));
-                completeStep(playerId, 5, "AI_3D_TRANSFORM", Map.of("verifiedBy", "generated_assets"));
-                setStep(playerId, 5, "USE_CREATION");
+            UUID submittedJob = "CREATE_2D_DESIGN".equals(p.step()) ? submittedDesignJob(playerId, since) : null;
+            if (submittedJob != null) {
+                completeStep(playerId, 5, "CREATE_2D_DESIGN", Map.of(
+                        "verifiedBy", "generation_job_input", "jobId", submittedJob));
+                setStep(playerId, 5, "AI_3D_TRANSFORM");
+                p = progress(playerId);
             }
-            if (hasStep(playerId, "AI_3D_TRANSFORM") && hasUsedCreatedAsset(playerId, since)) {
-                completeStep(playerId, 5, "USE_CREATION", Map.of("verifiedBy", "selection_or_placement"));
+            UUID requiredJob = evidenceUuid(playerId, "CREATE_2D_DESIGN", "jobId");
+            UUID createdAsset = "AI_3D_TRANSFORM".equals(p.step()) && requiredJob != null
+                    ? createdAssetForJob(playerId, requiredJob) : null;
+            if (createdAsset != null) {
+                completeStep(playerId, 5, "AI_3D_TRANSFORM", Map.of(
+                        "verifiedBy", "generated_asset", "jobId", requiredJob, "assetId", createdAsset));
+                setStep(playerId, 5, "USE_CREATION");
+                p = progress(playerId);
+            }
+            UUID requiredAsset = evidenceUuid(playerId, "AI_3D_TRANSFORM", "assetId");
+            if ("USE_CREATION".equals(p.step()) && requiredAsset != null
+                    && hasUsedCreatedAsset(playerId, requiredAsset, stepCompletedAt(playerId, "AI_3D_TRANSFORM", since))) {
+                completeStep(playerId, 5, "USE_CREATION", Map.of(
+                        "verifiedBy", "selection_or_placement", "assetId", requiredAsset));
                 setStep(playerId, 5, "FULFILL_NPC_COMMISSION");
+                p = progress(playerId);
             }
             if (hasStep(playerId, "USE_CREATION") && completedNpcDelivery(playerId, since)) {
                 completeStep(playerId, 5, "FULFILL_NPC_COMMISSION", Map.of("verifiedBy", "npc_requests"));
@@ -283,6 +358,19 @@ public class StoryProgressionService {
             db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND status='ACTIVE'")
                     .param(playerId).update();
         }
+    }
+
+    @Transactional
+    public void reconcileSideMissions(UUID playerId, boolean casinoEnabled) {
+        if (!casinoEnabled || !features.mainStory()) return;
+        Progress p = progress(playerId);
+        if (p == null || p.chapter() < 3 || hasStep(playerId, "SIDE_CASINO_FIRST_SPIN")) return;
+        Instant unlockedAt = phaseStartedAt(playerId, 2, p.startedAt());
+        Boolean played = db.sql("SELECT EXISTS(SELECT 1 FROM casino_spins WHERE player_id=? AND created_at>=?)")
+                .params(playerId, Timestamp.from(unlockedAt)).query(Boolean.class).single();
+        if (!played) return;
+        completeStep(playerId, p.chapter(), "SIDE_CASINO_FIRST_SPIN", Map.of("verifiedBy", "casino_spins"));
+        rewardCoins(playerId, "SIDE_CASINO_BONUS", 250);
     }
 
     private UUID grantStarterVehicle(UUID playerId) {
@@ -455,41 +543,56 @@ public class StoryProgressionService {
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean hasCreatedAsset(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM generation_jobs j
-              JOIN generated_assets ga ON ga.generation_job_id=j.id
-              JOIN owned_assets oa ON oa.id=ga.owned_asset_id
-             WHERE j.requester_player_id=? AND j.created_at>=? AND j.status='SUCCEEDED'
+    private boolean completedAiConversation(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_ai_turns WHERE player_id=? AND npc_code<>'rangi' AND created_at>=?)")
+            .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    private UUID submittedDesignJob(UUID id, Instant since) { return db.sql("""
+            SELECT j.id FROM generation_jobs j
+             WHERE j.requester_player_id=? AND j.created_at>=?
                AND j.job_type IN ('IMAGE_TO_VEHICLE','IMAGE_TO_FURNITURE')
-               AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE')
-            """).params(id, Timestamp.from(since), id).query(Boolean.class).single(); }
-    private boolean hasCreatedVehicle(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM generation_jobs j
+               AND j.status NOT IN ('FAILED','TIMEOUT','CANCELLED')
+               AND EXISTS (SELECT 1 FROM generation_job_inputs i WHERE i.generation_job_id=j.id)
+             ORDER BY j.created_at,j.id LIMIT 1
+            """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
+    private UUID createdAssetForJob(UUID id, UUID jobId) { return db.sql("""
+            SELECT oa.id FROM generation_jobs j
+              JOIN generated_assets ga ON ga.generation_job_id=j.id
+              JOIN owned_assets oa ON oa.id=ga.owned_asset_id
+             WHERE j.id=? AND j.requester_player_id=? AND j.status='SUCCEEDED'
+               AND j.job_type IN ('IMAGE_TO_VEHICLE','IMAGE_TO_FURNITURE')
+               AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
+             ORDER BY oa.created_at,oa.id LIMIT 1
+            """).params(jobId, id, id).query(UUID.class).optional().orElse(null); }
+    private UUID createdVehicle(UUID id, Instant since) { return db.sql("""
+            SELECT oa.id FROM generation_jobs j
               JOIN generated_assets ga ON ga.generation_job_id=j.id
               JOIN owned_assets oa ON oa.id=ga.owned_asset_id
              WHERE j.requester_player_id=? AND j.created_at>=? AND j.status='SUCCEEDED'
-               AND j.job_type='IMAGE_TO_VEHICLE' AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE')
-            """).params(id, Timestamp.from(since), id).query(Boolean.class).single(); }
-    private boolean hasEquippedCreatedVehicle(UUID id, Instant since) { return db.sql("""
+               AND j.job_type='IMAGE_TO_VEHICLE' AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
+              UNION ALL SELECT d.id FROM drawn_vehicles d
+               WHERE d.owner_player_id=? AND d.created_at>=? AND d.deleted_at IS NULL
+             LIMIT 1
+            """).params(id, Timestamp.from(since), id, id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
+    private boolean hasEquippedCreatedVehicle(UUID id, UUID assetId) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM player_vehicle_selections s
-              JOIN generated_assets ga ON ga.owned_asset_id=s.vehicle_asset_id
-              JOIN generation_jobs j ON j.id=ga.generation_job_id
-             WHERE s.player_id=? AND s.updated_at>=? AND j.requester_player_id=?
-               AND j.job_type='IMAGE_TO_VEHICLE' AND j.created_at>=?)
-            """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean hasUsedCreatedAsset(UUID id, Instant since) { return db.sql("""
+             WHERE s.player_id=? AND s.vehicle_asset_id=?
+              UNION ALL SELECT 1 FROM player_drawn_vehicle_selections s
+              WHERE s.player_id=? AND s.drawn_vehicle_id=?)
+            """).params(id, assetId, id, assetId).query(Boolean.class).single(); }
+    private boolean hasUsedCreatedAsset(UUID id, UUID assetId, Instant since) { return db.sql("""
             SELECT EXISTS(
               SELECT 1 FROM player_vehicle_selections s
-                JOIN generated_assets ga ON ga.owned_asset_id=s.vehicle_asset_id
-                JOIN generation_jobs j ON j.id=ga.generation_job_id
-               WHERE s.player_id=? AND s.updated_at>=? AND j.requester_player_id=?
+               WHERE s.player_id=? AND s.vehicle_asset_id=? AND s.updated_at>=?
               UNION ALL
               SELECT 1 FROM placed_assets pa
-                JOIN generated_assets ga ON ga.owned_asset_id=pa.owned_asset_id
                 JOIN space_instances si ON si.id=pa.space_id
                 JOIN owned_assets home ON home.id=si.property_asset_id
-               WHERE home.owner_player_id=? AND pa.created_at>=?)
-            """).params(id, Timestamp.from(since), id, id, Timestamp.from(since)).query(Boolean.class).single(); }
+               WHERE home.owner_player_id=? AND pa.owned_asset_id=? AND pa.created_at>=?)
+            """).params(id, assetId, Timestamp.from(since), id, assetId, Timestamp.from(since)).query(Boolean.class).single(); }
+    private UUID evidenceUuid(UUID id, String step, String field) { return db.sql("""
+            SELECT NULLIF(evidence_json->>?, '')::uuid
+              FROM main_story_step_completions
+             WHERE player_id=? AND story_version=1 AND step_code=?
+            """).params(field, id, step).query(UUID.class).optional().orElse(null); }
     private boolean exploredFinalLandmarks(UUID id) { return db.sql("""
             SELECT count(*) >= 6 AND bool_or(place_code='namsan')
               FROM player_place_discoveries WHERE player_id=?
