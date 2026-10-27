@@ -36,7 +36,7 @@ export function islandBarrier(segments: { m: THREE.Matrix4; out: THREE.Vector3 }
   const wallGeo = mergeGeometries([
     new THREE.BoxGeometry(0.5, 0.75, 1.02).translate(0, 0.375, 0), // 벽 몸통은 단순 상자 (둥근 테가 위를 덮음 · 큰 서킷에서 조각 수가 많아서)
   ])!;
-  const capGeo = rounded(0.58, 0.16, 1.02, 0.07, 1).translate(0, 0.8, 0);
+  const capGeo = new THREE.BoxGeometry(0.58, 0.16, 1.02).translate(0, 0.8, 0); // 위 테 (단순 상자 · 조각이 많은 큰 서킷에서도 가볍게)
   const hedgeGeo = mergeGeometries([
     new THREE.SphereGeometry(0.62, 8, 6).scale(0.9, 0.8, 1.1).translate(0, 0.55, 0),
     new THREE.SphereGeometry(0.5, 7, 5).scale(0.9, 0.85, 1).translate(0, 0.95, 0.15),
@@ -103,13 +103,37 @@ export function islandStartArch(span: number): { group: THREE.Group; disposables
   // 신호등 판: 둥근 크림 판 + 동그란 빨간 전구 다섯
   const panelGeo = rounded(5.2, 1.4, 0.5, 0.4).translate(0, H + rise - 1.6, -0.2);
   const bulbGeo = mergeGeometries([-2, -1, 0, 1, 2].map((k) => new THREE.SphereGeometry(0.36, 16, 12).translate(k * 0.95, H + rise - 1.6, -0.55)))!;
-  // 풍선: 기둥 밑 · 아치 위에 알록달록 동그라미
+  // 풍선: 기둥 바깥 바닥에 묶은 풍선 다발 (줄 끝에 매끈한 물방울 풍선 · 꼭지 매듭) + 아치 꼭대기 양옆 작은 다발
   const balloonCols = [0xff8fa3, 0xffd166, 0x7fd0ee, 0x9be08a, 0xc3a6ff];
   const balloons: THREE.BufferGeometry[] = [];
   const balloonColor: number[] = [];
-  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) {
-    const b = new THREE.SphereGeometry(0.5, 12, 10).scale(1, 1.15, 1).translate(sx * (R + 0.2 + (k % 2) * 0.5), 1.2 + k * 0.9, (k % 3 - 1) * 0.4);
-    balloons.push(b); balloonColor.push(balloonCols[(k + (sx > 0 ? 2 : 0)) % balloonCols.length]);
+  const balloon = (x: number, y: number, z: number, r: number, col: number, anchor: THREE.Vector3 | null) => {
+    // 물방울 모양: 아래가 살짝 좁은 구 + 꼭지 매듭 (같은 색)
+    const b = new THREE.SphereGeometry(r, 18, 14);
+    const p = b.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const yy = p.getY(i) / r; p.setX(i, p.getX(i) * (1 - Math.max(0, -yy) * 0.18)); p.setZ(i, p.getZ(i) * (1 - Math.max(0, -yy) * 0.18)); p.setY(i, p.getY(i) * 1.15); }
+    b.computeVertexNormals();
+    b.translate(x, y, z);
+    balloons.push(b); balloonColor.push(col);
+    const knot = new THREE.ConeGeometry(r * 0.16, r * 0.22, 8).rotateX(Math.PI).translate(x, y - r * 1.2, z);
+    balloons.push(knot); balloonColor.push(col);
+    if (anchor) { // 줄: 매듭에서 바닥 고정점까지 가는 흰 줄
+      const top = new THREE.Vector3(x, y - r * 1.3, z), d = top.clone().sub(anchor);
+      const s = new THREE.CylinderGeometry(0.018, 0.018, d.length(), 4)
+        .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()))
+        .translate((top.x + anchor.x) / 2, (top.y + anchor.y) / 2, (top.z + anchor.z) / 2);
+      balloons.push(s); balloonColor.push(0xfff8ec);
+    }
+  };
+  // 기둥 바깥 다발: 다섯 개가 둥글게 모여 위로 (바닥 한 점에 묶임)
+  const bunch = [[0, 4.2, 0], [-0.5, 3.7, 0.3], [0.5, 3.75, -0.25], [-0.25, 3.3, -0.45], [0.3, 3.25, 0.45]];
+  for (const sx of [-1, 1]) {
+    const ax = sx * (R + 1.0), anchor = new THREE.Vector3(ax, 0.1, 0);
+    bunch.forEach(([dx, y, dz], k) => balloon(ax + sx * 0.3 + dx, y, dz, 0.42, balloonCols[(k + (sx > 0 ? 2 : 0)) % balloonCols.length], anchor));
+    balloons.push(new THREE.SphereGeometry(0.16, 10, 8).translate(ax, 0.12, 0)); balloonColor.push(0xf49aa8); // 바닥 추 (분홍 동그라미)
+    // 아치 어깨: 세 개 작은 다발 (아치에 붙어 있음 · 줄 없음)
+    const sh = curve.getPointAt(sx < 0 ? 0.24 : 0.76);
+    [[0, 0.55, 0.25], [0.32, 0.25, 0.5], [-0.3, 0.2, 0.5]].forEach(([dx, dy, dz], k) => balloon(sh.x + sx * dx, sh.y + dy, dz, 0.34, balloonCols[(k + 1 + (sx > 0 ? 3 : 0)) % balloonCols.length], null));
   }
   const colored = balloons.map((b, i) => {
     const c = new THREE.Color(balloonColor[i]), n = b.attributes.position.count, arr = new Float32Array(n * 3);

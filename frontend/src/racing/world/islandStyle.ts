@@ -12,6 +12,17 @@ import { gradientMap, soft } from '../../game/toon.js';
 const PBR = (m: THREE.Material): m is THREE.MeshStandardMaterial | THREE.MeshLambertMaterial | THREE.MeshPhongMaterial =>
   (m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshLambertMaterial).isMeshLambertMaterial || (m as THREE.MeshPhongMaterial).isMeshPhongMaterial;
 
+/** 작은 둥근 몸(관중)용 부드러운 음영: 3단 대신 매끈하게 이어지는 그라데이션 (3단이면 작은 몸에서 띠가 각진 면처럼 보임). */
+let SOFT: THREE.DataTexture | null = null;
+function softGradient(): THREE.DataTexture {
+  if (SOFT) return SOFT;
+  SOFT = new THREE.DataTexture(new Uint8Array([120, 165, 210, 240, 255]), 5, 1, THREE.RedFormat);
+  SOFT.minFilter = SOFT.magFilter = THREE.LinearFilter;
+  SOFT.generateMipmaps = false;
+  SOFT.needsUpdate = true;
+  return SOFT;
+}
+
 export function islandMaterial(src: THREE.Material, cache: Map<THREE.Material, THREE.Material>): THREE.Material {
   if (!PBR(src)) {
     // 빛을 안 받는 재질(전광판 · 하늘 · 선)도 섬처럼 톤 매핑 없이
@@ -21,7 +32,7 @@ export function islandMaterial(src: THREE.Material, cache: Map<THREE.Material, T
   const hit = cache.get(src);
   if (hit) return hit;
   const m = new THREE.MeshToonMaterial({
-    gradientMap: gradientMap(),
+    gradientMap: src.userData.softToon ? softGradient() : gradientMap(),
     color: src.vertexColors ? src.color : soft(src.color),
     map: src.map, alphaMap: src.alphaMap, aoMap: (src as THREE.MeshStandardMaterial).aoMap ?? null,
     emissive: src.emissive, emissiveMap: src.emissiveMap, emissiveIntensity: src.emissiveIntensity,
