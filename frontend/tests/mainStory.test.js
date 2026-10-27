@@ -49,3 +49,16 @@ test('disabled Kimssafy tutorial falls back to the legacy flow', () => {
     currentStep: 'ARRIVE_GWANGHWAMUN', assistLevel: 0 };
   assert.equal(mainStory.presentation(), null);
 });
+
+test('an existing account can explicitly opt in before Kimssafy starts the story', async () => {
+  const calls = [];
+  const story = new MainStory({
+    optIn: async () => { calls.push('opt-in'); return { enabled: true, enrolled: true, currentStep: 'ARRIVE_GWANGHWAMUN' }; },
+  });
+  story.setOwner('existing-account');
+
+  const snapshot = await story.optIn();
+  assert.equal(snapshot.enrolled, true);
+  assert.equal(snapshot.currentStep, 'ARRIVE_GWANGHWAMUN');
+  assert.deepEqual(calls, ['opt-in']);
+});

@@ -36,6 +36,7 @@ export class MainStory {
   }
   async mutate(method) { this.snapshot = await this.api[method](); this.emit(); return this.snapshot; }
   meet() { return this.mutate('meetKimssafy'); }
+  optIn() { return this.mutate('optIn'); }
   tutorial() { return this.mutate('tutorialComplete'); }
   license() { return this.mutate('license'); }
   combineClues() { return this.mutate('combineClues'); }

@@ -14,7 +14,16 @@ export default function MainStoryCard({ engine }) {
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
-  if (!snapshot?.enabled || !snapshot.enrolled || tutorial || covered) return null;
+  if (!snapshot?.enabled || tutorial || covered) return null;
+  if (!snapshot.enrolled) {
+    const start = async () => { await mainStory.optIn(); await engine?.startMainStory?.(); };
+    return <aside className="tutorial-card main-story-card main-story-start" aria-live="polite" aria-label="서울쥐 메인 스토리 시작">
+      <p className="tutorial-progress">서울쥐 메인 스토리</p>
+      <h2>김싸피가 기다리고 있어요</h2>
+      <p className="tutorial-text">기존 재산과 진행 기록은 그대로 두고, 서울 상경 이야기부터 선택해서 시작할 수 있어요.</p>
+      <div className="tutorial-actions"><button type="button" className="btn green" onClick={() => void start()}>김싸피와 이야기 시작</button></div>
+    </aside>;
+  }
   const act = async () => {
     if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
