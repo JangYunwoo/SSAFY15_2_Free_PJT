@@ -132,6 +132,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private final ObjectProvider<IslandActivity> activity;
     private final ObjectProvider<IslandEntryGate> entryGate;
     private final ObjectProvider<IslandChatGate> chatGates;
+    private com.ssafy.seoulisland.mvp.CustomizationService customizations;
     /** 친구 차 같이 타기 (동승) */
     private final IslandRides rides;
     /** 2호선 트램: 서버가 열차를 움직이고 타고 내릴 사람을 태움 (모든 화면이 같은 열차) */
@@ -196,6 +197,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     @Autowired(required = false)
     void chatLog(IslandChatLog chatLog) {
         this.chatLog = chatLog;
+    }
+
+    @Autowired(required = false)
+    void customizations(com.ssafy.seoulisland.mvp.CustomizationService customizations) {
+        this.customizations = customizations;
     }
 
     @Autowired(required = false)
@@ -437,7 +443,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (r.member != null) {
             // 로그인한 회원: 이름은 세션 기준 (보낸 이름은 안 믿음)
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
-            r.look = guestLook(m.path("look"));
+            r.look = authoritativeLook(r,m.path("look"));
         }
         if (r.member == null) {
             r.guestKey = guestKey(text(m, "gk"));
@@ -1169,8 +1175,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */
     private void look(Resident r, JsonNode m) {
-        r.look = guestLook(m.path("look"));
+        r.look = authoritativeLook(r,m.path("look"));
         broadcast(Map.of("t", "look", "id", r.id, "look", r.look), r);
+    }
+
+    private Map<String,Object> authoritativeLook(Resident resident,JsonNode claimed) {
+        if(resident.member!=null && customizations!=null) {
+            try {
+                Object value=customizations.viewForPlayer(resident.member.playerId()).get("look");
+                if(value instanceof JsonNode node) return guestLook(node);
+            } catch(RuntimeException error) {
+                log.warn("member look reload failed for {}",resident.member.playerId(),error);
+            }
+        }
+        Map<String,Object> fallback=guestLook(claimed);
+        if(resident.member!=null) fallback.remove("print");
+        return fallback;
     }
 
     // ---------- 틱 ----------

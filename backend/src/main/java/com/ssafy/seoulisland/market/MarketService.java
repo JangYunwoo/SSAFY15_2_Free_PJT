@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.ColumnMapRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.seoulisland.market.MarketDtos.*;
 
@@ -41,13 +42,15 @@ public class MarketService {
         """;
 
     private final com.ssafy.seoulisland.mail.MailService mail;
+    private final com.ssafy.seoulisland.mvp.CustomizationService customizations;
     private final AdminGuard admins;
     private final AdminAuditLog audit;
     public MarketService(JdbcClient db,JsonMapper json,BusinessOperations operations,GlbValidator files,
-                         com.ssafy.seoulisland.mail.MailService mail,AdminGuard admins,AdminAuditLog audit,
+                         com.ssafy.seoulisland.mail.MailService mail,com.ssafy.seoulisland.mvp.CustomizationService customizations,
+                         AdminGuard admins,AdminAuditLog audit,
                          @Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.admins=admins; this.audit=audit; this.feeBps=feeBps;
+        this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.customizations=customizations; this.admins=admins; this.audit=audit; this.feeBps=feeBps;
     }
 
     private Map<String,Object> row(String sql,Object... args) {
@@ -342,6 +345,18 @@ public class MarketService {
         return image.getFirst();
     }
 
+    /** Runtime art is public only while an approved version is actually equipped. */
+    public byte[] runtimePreview(UUID versionId) {
+        var v=version(versionId,false);
+        if(!"APPROVED".equals(v.get("moderation_status")) || !"PASSED".equals(v.get("scan_status"))
+                || !Boolean.TRUE.equals(v.get("enabled"))
+                || !exists("SELECT EXISTS(SELECT 1 FROM design_applications WHERE design_version_id=?)",versionId))
+            throw new ApiProblem(404,"NOT_FOUND","현재 착용 중인 디자인이 아닙니다.");
+        var image=db.sql("SELECT preview FROM design_versions WHERE id=?").param(versionId).query(byte[].class).list();
+        if(image.isEmpty() || image.getFirst()==null) throw new ApiProblem(404,"NOT_FOUND","미리보기가 없는 버전입니다.");
+        return image.getFirst();
+    }
+
     public byte[] artifact(UUID account,UUID versionId) {
         UUID actor=player(account,false); var v=version(versionId,false);
         boolean isAdmin=admins.isActiveAdmin(account);
@@ -375,6 +390,8 @@ public class MarketService {
             // 적용도 버전 -> 대상 순서로 잠근다. 검수 정지와 경합하면 한쪽 상태만 관찰한다.
             Map<String,Object> v=versionId==null?null:version(versionId,true);
             var target=target(actor,type,targetId,true);
+            if("CHARACTER".equals(target.get("category")))
+                throw new ApiProblem(409,"SLOT_API_REQUIRED","주민 외형은 revision을 확인하는 슬롯 API로 착용해 주세요.");
             if(v==null) update("DELETE FROM design_applications WHERE target_id=?",targetId);
             else {
                 approved(v);
@@ -386,11 +403,58 @@ public class MarketService {
             Map<String,Object> result=new LinkedHashMap<>(); result.put("targetId",targetId); result.put("designVersionId",versionId); return result;
         });
     }
+
+    @Transactional
+    public Result applySlot(UUID account,String rawSlot,UUID versionId,long expectedRevision,String shirt,String key) {
+        String slot=rawSlot==null?"":rawSlot.toUpperCase(Locale.ROOT);
+        if(!"TOP".equals(slot)) throw new ApiProblem(400,"INVALID_SLOT","현재는 TOP 슬롯만 지원합니다.");
+        UUID actor=player(account,true);
+        return operations.execute(actor,versionId==null?"RESIDENT_DESIGN_UNEQUIP":"RESIDENT_DESIGN_EQUIP",key,
+                slot+":"+versionId+":"+expectedRevision+":"+shirt,200,operation->{
+            update("INSERT INTO player_customization(player_id) VALUES (?) ON CONFLICT DO NOTHING",actor);
+            var customization=row("SELECT revision,base_look::text AS base_look FROM player_customization WHERE player_id=? FOR UPDATE",actor);
+            long current=((Number)customization.get("revision")).longValue();
+            if(current!=expectedRevision) throw new ApiProblem(409,"CUSTOMIZATION_CHANGED","외형이 다른 곳에서 변경되었습니다. 다시 불러와 주세요.");
+            JsonNode base=json.readTree((String)customization.get("base_look"));
+            if(base.isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
+            if(!"human".equals(base.path("type").asString())) throw new ApiProblem(422,"HUMAN_ONLY","그린 상의는 사람형 주민만 입을 수 있습니다.");
+
+            UUID targetId=db.sql("SELECT id FROM design_targets WHERE player_id=? AND slot=? FOR UPDATE")
+                    .params(actor,slot).query(UUID.class).optional().orElseGet(()->{
+                        UUID created=UUID.randomUUID();
+                        update("INSERT INTO design_targets(id,player_id,template_id,slot,character_type) VALUES(?,?,'top-v1','TOP','human')",created,actor);
+                        return created;
+                    });
+            UUID applied=db.sql("SELECT design_version_id FROM design_applications WHERE target_id=?")
+                    .param(targetId).query(UUID.class).optional().orElse(null);
+            String normalizedShirt=shirt==null?null:shirt.toUpperCase(Locale.ROOT);
+            boolean sameShirt=normalizedShirt==null || normalizedShirt.equals(base.path("shirt").asString().toUpperCase(Locale.ROOT));
+            if(Objects.equals(applied,versionId) && sameShirt) return customizations.viewForPlayer(actor);
+
+            if(versionId==null) update("DELETE FROM design_applications WHERE target_id=?",targetId);
+            else {
+                Map<String,Object> v=version(versionId,true);
+                approved(v);
+                if(!"top-v1".equals(v.get("template_id")) || !Boolean.TRUE.equals(v.get("has_preview")))
+                    throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE","앞판 이미지가 있는 사람형 상의만 착용할 수 있습니다.");
+                if(!actor.equals(v.get("creator_player_id")) && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
+                    throw new ApiProblem(403,"LICENSE_REQUIRED","사용권이 필요합니다.");
+                update("INSERT INTO design_applications(target_id,player_id,design_version_id) VALUES(?,?,?) ON CONFLICT(target_id) DO UPDATE SET design_version_id=excluded.design_version_id,applied_at=now()",targetId,actor,versionId);
+            }
+            if(versionId!=null && shirt!=null)
+                update("UPDATE player_customization SET base_look=jsonb_set(base_look,'{shirt}',to_jsonb(CAST(? AS text))),revision=revision+1,updated_at=now() WHERE player_id=?",normalizedShirt,actor);
+            else update("UPDATE player_customization SET revision=revision+1,updated_at=now() WHERE player_id=?",actor);
+            return customizations.viewForPlayer(actor);
+        });
+    }
     @Transactional
     public Result provision(UUID account,UUID owner,String templateId,String key) {
         admin(account); UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
-            row("SELECT id FROM players WHERE id=?",owner); row("SELECT id FROM design_templates WHERE id=? AND enabled=true",templateId);
+            row("SELECT id FROM players WHERE id=?",owner);
+            var template=row("SELECT id,category FROM design_templates WHERE id=? AND enabled=true",templateId);
+            if("CHARACTER".equals(template.get("category")))
+                throw new ApiProblem(409,"SLOT_API_REQUIRED","주민 외형 대상은 최초 착용 시 자동으로 만들어집니다.");
             UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id) VALUES(?,?,?)",id,owner,templateId);
             audit.record(actor,"DESIGN_TARGET_PROVISION","PLAYER",owner,"디자인 대상 지급: "+templateId,Map.of("templateId",templateId,"targetId",id));
             return Map.of("id",id,"playerId",owner,"templateId",templateId);
