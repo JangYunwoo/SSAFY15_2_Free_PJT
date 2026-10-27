@@ -109,7 +109,7 @@ public class CreationService {
         if (deleted == 1 && kind.equals("drawing")) {
             db.sql("""
                     UPDATE player_customization
-                    SET base_look=base_look-'drawnHair',revision=revision+1,updated_at=now()
+                    SET base_look=base_look-'drawnHair'-'drawnHairMode',revision=revision+1,updated_at=now()
                     WHERE player_id=? AND base_look->>'drawnHair'=?""")
                     .params(playerId, slot).update();
         }

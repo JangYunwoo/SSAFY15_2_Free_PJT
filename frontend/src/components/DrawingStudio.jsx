@@ -3,6 +3,7 @@ import DrawCanvas from './DrawCanvas.jsx';
 import VehiclePreview from './VehiclePreview.jsx';
 import FurnitureGenerationTest from './FurnitureGenerationTest.jsx';
 import DrawnHairPreview from './DrawnHairPreview.jsx';
+import HairPaintStudio from './HairPaintStudio.jsx';
 import { designApi, designConnected } from '../api/designApi.js';
 import { newKey } from '../api/v1.js';
 import { DRAWING_KINDS, drawingOwner, readDrawings, saveDrawing, readyDesign } from '../game/drawingDesigns.js';
@@ -52,7 +53,7 @@ export default function DrawingStudio({ kind, player, engine, onClose }) {
     const blob = await board.toBlob();
     const art = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob); });
     requestKey.current = null; applyKey.current = null; setJob(null);
-    return remember({ id: randomId(), kind, name, art, status: 'DRAFT' });
+    return remember({ id: randomId(), kind, name, art, status: 'DRAFT', ...(board.data?.() || {}) });
   };
   const run = async (action) => {
     if (busy) return; setBusy(true); setMessage('');
@@ -92,14 +93,14 @@ export default function DrawingStudio({ kind, player, engine, onClose }) {
       <div className="shop-head"><h2>🎨 {info.name} 그리기</h2><button className="btn" onClick={onClose}>닫기</button></div>
       <p>{info.hint}</p><p className="shop-desc">{furnitureExperiment ? '그림 보관 → 가구 AI 생성 테스트 → 미리보기·다운로드' : '그림 보관 → 3D 생성 → 미리보기 → 게임 적용'}</p>
       <p role="status">{localHair ? `브라우저 3D 헤어 생성 준비됨 · ${keptWhere}` : designConnected() ? '생성 서비스 연결됨' : furnitureExperiment ? `가구 생성은 아래 테스트 기능을 사용해 주세요. ${keptWhere}` : `생성 서비스 연결 대기 · ${keptWhere}`}</p>
-      <DrawCanvas onReady={setBoard} vehicleGuide={false} label={info.name} />
+      {localHair ? <HairPaintStudio look={player.look} onReady={setBoard} /> : <DrawCanvas onReady={setBoard} vehicleGuide={false} label={info.name} />}
       <label className="opt">이름<input maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="그림 이름" /></label>
       <div className="btn-row"><button className="btn" disabled={busy} onClick={() => run(async () => { await save(); setMessage('그림을 보관했어요.'); })}>그림 보관</button>
         {(!furnitureExperiment || designConnected()) && <button className="btn green" disabled={busy || !draft || (!localHair && !designConnected())} onClick={() => run(generate)}>선택한 그림으로 3D 생성</button>}</div>
       {draft && <section><h3>선택한 그림: {draft.name}</h3><img src={draft.art} alt={draft.name} style={{ width: 160, background: '#fff', borderRadius: 12 }} /></section>}
       {furnitureExperiment && <FurnitureGenerationTest key={draft?.id || 'empty'} draft={draft} />}
       {job && <p>생성 상태: {job.status} · {job.progressPercent || 0}%</p>}
-      {localHair && job?.status === 'SUCCEEDED' && draft ? <><DrawnHairPreview art={draft.art} look={player.look} /><button className="btn green" disabled={busy || !player.member} onClick={() => run(apply)}>{player.member ? '게임에 적용' : '로그인하면 적용할 수 있어요'}</button></>
+      {localHair && job?.status === 'SUCCEEDED' && draft ? <><DrawnHairPreview art={draft.art} look={player.look} mode={draft.paintMode} /><button className="btn green" disabled={busy || !player.member} onClick={() => run(apply)}>{player.member ? '게임에 적용' : '로그인하면 적용할 수 있어요'}</button></>
         : readyDesign(job) && <><VehiclePreview url={job.artifact.modelUrl} fit="model" /><button className="btn green" disabled={busy} onClick={() => run(apply)}>게임에 적용</button></>}
       <p role="alert">{message}</p>
       <h3>보관한 그림</h3><div className="item-grid">{library.filter((value) => value.kind === kind).map((value) => <button className="item-card" key={value.id} onClick={() => pick(value)}><img src={value.art} alt="" style={{ width: 64 }} /><b>{value.name}</b><small>{value.jobId ? '생성 요청됨' : '그림 보관됨'}</small></button>)}</div>
