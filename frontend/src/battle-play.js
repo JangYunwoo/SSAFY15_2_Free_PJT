@@ -23,7 +23,7 @@ function loginForm(message='서울섬 계정으로 로그인하고 친구들과 
 }
 async function boot(){
  try{const me=await call('GET','/me');ui.set({player:me.player,mode:'mini'});host.replaceChildren();
-  game?.dispose();const look=defaultLook();game=new BattleRoyaleGame({ctx:{save:{look},onBattleRoom:paintRoundStatus},onEnd:()=>{},onFloat:()=>{}});game.setPlayer(look);game.resize(innerWidth/innerHeight);game.start();
+  game?.dispose();const look=defaultLook();game=new BattleRoyaleGame({ctx:{save:{look},renderer,onBattleRoom:paintRoundStatus},onEnd:()=>{},onFloat:()=>{}});game.setPlayer(look);game.resize(innerWidth/innerHeight);game.start();
   if(import.meta.env.DEV&&new URLSearchParams(location.search).has('ux-audit')){const {installBattleAudit}=await import('./game/minigames/battleAudit.js');installBattleAudit(()=>game);}
  }catch(e){loginForm(e.status===401?undefined:e.message);}
 }

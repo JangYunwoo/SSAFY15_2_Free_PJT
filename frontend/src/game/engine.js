@@ -330,7 +330,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer() } }); games[id].resize(innerWidth / innerHeight); }
+    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer() } }); games[id].resize(innerWidth / innerHeight); }
     return games[id];
   };
 

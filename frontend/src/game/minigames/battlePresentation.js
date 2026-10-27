@@ -15,6 +15,7 @@ import {ViewmodelArm} from './battleViewmodelMotion.js';
 import {reloadHandContact} from './battleReloadAnimation.js';
 import {BattleWeaponAudio,WEAPON_SOUND_IDS} from './battleWeaponAudio.js';
 import {battleTrainingInfiniteAmmo} from './battleTrainingOptions.js';
+import {prepareBattleGraphics} from './battleGraphicsWarmup.js';
 
 const point=p=>new THREE.Vector3(p.x,battleHeight(p.x,p.z)+.9,p.z);
 export class BattlePresentation{
@@ -30,6 +31,9 @@ export class BattlePresentation{
   this.fx=fx;this.zones=zones;
   this.reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;fx.reduced=this.reduced;zones.reduced(this.reduced);this.combat.reduced=this.reduced;
   this.bulletGeometry=new THREE.PlaneGeometry(1,1);this.bulletMaterial=new THREE.MeshBasicMaterial({map:fx.definitions.bullet_streak.texture,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+  if(this.disposed){this.dispose();return;}
+  progress('그래픽과 총을 미리 준비하는 중…');
+  this.graphicsWarmup=await prepareBattleGraphics(this.game.ctx?.renderer,this.game,world.group,this.defaultWeapons);
   if(this.disposed){this.dispose();return;}
   this.game.scene.add(world.group,zones.root);this.ready=true;progress('새 지형과 P0 에셋 준비 완료');
  }
