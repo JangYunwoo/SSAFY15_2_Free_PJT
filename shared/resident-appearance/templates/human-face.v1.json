@@ -1,0 +1,12 @@
+{
+  "templateCode": "human-face",
+  "templateVersion": 1,
+  "characterType": "human",
+  "slot": "FACE",
+  "logicalSize": { "width": 256, "height": 256 },
+  "editableRegion": { "x": 32, "y": 40, "width": 192, "height": 176 },
+  "protectedRegions": ["eyes", "nostrils", "mouth-opening"],
+  "poses": ["front", "side", "three-quarter", "walk"],
+  "budgets": { "maxLayers": 8, "maxTextureBytes": 524288 },
+  "renderContract": "procedural-character-v1"
+}

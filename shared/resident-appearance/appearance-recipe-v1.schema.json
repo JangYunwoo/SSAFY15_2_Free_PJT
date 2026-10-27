@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seoul-island.local/schemas/appearance-recipe-v1.schema.json",
+  "title": "AppearanceRecipe v1",
+  "type": "object",
+  "required": ["schemaVersion", "template", "characterType", "slot", "layers"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "template": { "$ref": "#/$defs/templateRef" },
+    "characterType": { "enum": ["human", "animal"] },
+    "slot": { "enum": ["TOP", "FACE", "HAIR", "FUR"] },
+    "layers": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/layer" }
+    }
+  },
+  "$defs": {
+    "templateRef": {
+      "type": "object",
+      "required": ["code", "version", "manifestDigest", "renderContract"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "enum": ["human-top", "human-face", "human-hair", "animal-fur"] },
+        "version": { "const": 1 },
+        "manifestDigest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "renderContract": { "const": "procedural-character-v1" }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": ["kind", "color", "opacity", "transform"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["fill", "decal", "pattern"] },
+        "color": { "type": "string", "pattern": "^#[0-9A-F]{6}$" },
+        "opacity": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "transform": { "$ref": "#/$defs/transform" }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "required": ["x", "y", "scale", "rotation", "flipX"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "scale": { "type": "integer", "minimum": 1, "maximum": 4000 },
+        "rotation": { "type": "integer", "minimum": -1800, "maximum": 1799 },
+        "flipX": { "type": "boolean" }
+      }
+    }
+  }
+}
