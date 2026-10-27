@@ -158,16 +158,15 @@ export function magicCastle({ M }) {
   }
 }
 
-// ── DDP: 은빛 곡면 앞 LED 장미 정원 (장미공원과 같은 겹장미 모양 · 흰색 · 노을이 지면 빛남) + DDP 글씨 조형 ──
+// ── DDP: 은빛 곡면 양옆 LED 장미 정원 (장미공원과 같은 겹장미 모양 · 흰색 · 노을이 지면 빛남) + DDP 글씨 조형 ──
 //  줄기는 곧은 막대 대신 송이마다 다르게 휜 가는 관 (키 · 기울기 · 굽은 정도가 제각각) · 송이는 줄기 끝 방향을 따라 살짝 기울어 핌
 const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 export function ddpGarden({ M, add, world, l, s }) {
+  // 장미밭: 건물 양옆 (부지를 앞뒤로 줄이고 좌우로 넓힌 자리 · 건물 끝 x ±3.3 ~ 부지 끝 ±4.3 · 동쪽 경사로 바깥)
   const blooms = [];
   let n = 0;
-  for (let row = 0; row < 4; row++) for (let x0 = -2.8; x0 <= 2.8 + 1e-6; x0 += 0.19, n++) {
-    const x = x0 + (row % 2) * 0.09 + (rnd(n, 1) - 0.5) * 0.1, z = 1.88 + row * 0.12 + (rnd(n, 2) - 0.5) * 0.07;
-    if (Math.abs(x + 0.35) < 0.95 && row < 3) continue; // 입구 앞은 비움
-    if (Math.abs(x - 1.55) < 0.55 && z < 2.12) continue; // DDP 글씨 조형 자리
+  for (const side of [-1, 1]) for (let col = 0; col < 5; col++) for (let z0 = -1.85; z0 <= 1.85 + 1e-6; z0 += 0.17, n++) {
+    const x = side * (3.4 + col * 0.19 + (rnd(n, 1) - 0.5) * 0.08), z = z0 + (col % 2) * 0.085 + (rnd(n, 2) - 0.5) * 0.07;
     const h = 0.15 + rnd(n, 3) * 0.13, lean = rnd(n, 4) * Math.PI * 2, bend = 0.015 + rnd(n, 5) * 0.045, kink = (rnd(n, 6) - 0.5) * 0.05;
     const dx = Math.cos(lean), dz = Math.sin(lean);
     // 아래는 곧게 서다가 위로 갈수록 한쪽으로 휘고, 중간에 반대쪽으로 한 번 살짝 굽음 (불규칙한 곡률)
@@ -187,10 +186,10 @@ export function ddpGarden({ M, add, world, l, s }) {
   // 밤: 송이가 스스로 빛나고 (노을 0.3 → 0.9 에서 켜짐) 정원 위로 은은한 빛 번짐
   world.landmarkTicks ||= [];
   world.landmarkTicks.push(() => { mat.emissiveIntensity = 1.1 * THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9); });
-  for (const [x, z] of [[-2.4, 2.05], [-1.6, 2.1], [1.0, 2.15], [2.0, 2.2], [2.6, 2.05], [-0.35, 2.2]]) world.glowSpots?.push([l.x + x * s, 0.3 * s, l.z + z * s, 1.3, '#fff4e2', [l.x + x * s, l.z + z * s]]);
+  for (const x of [-3.8, 3.8]) for (const z of [-1.3, 0, 1.3]) world.glowSpots?.push([l.x + x * s, 0.3 * s, l.z + z * s, 1.3, '#fff4e2', [l.x + x * s, l.z + z * s]]);
   // 'DDP' 글씨 조형 (입구 동쪽)
-  board(add, 'DDP', 0.9, 0.36, 1.55, 0.36, 1.98, { bg: '#d9dde2', fg: '#4a5560' });
-  M.box(0.95, 0.12, 0.2, '#b9c0c8', 1.55, 0.06, 1.98);
+  board(add, 'DDP', 0.9, 0.36, 1.55, 0.36, 1.84, { bg: '#d9dde2', fg: '#4a5560' });
+  M.box(0.95, 0.12, 0.2, '#b9c0c8', 1.55, 0.06, 1.84);
 }
 
 // ── 이태원: 축제 거리 옆 서울중앙성원(하얀 몸채 · 청록 돔 · 첨탑 둘) + 세계 음식 푸드트럭 ──

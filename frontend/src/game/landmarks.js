@@ -403,7 +403,12 @@ const B = {
     sign('청계광장', '청계광장 (종로구)', ['청계천이 시작되는 청계광장이에요.\n소라처럼 감겨 올라간 탑은 \'스프링\'이라는 작품이에요.', '두 단 폭포에서 떨어진 물이 동쪽으로 흘러\n중랑천과 만나요.'], -4.3, 0, -Math.PI / 2);
   },
   ddp({ M, col, sign, add, world, l, s }) {
-    ddpGarden({ M, add, world, l, s }); // 앞마당 LED 장미 정원 (밤에 빛남) + DDP 글씨 조형 (landmarkDetails.js)
+    ddpGarden({ M, add, world, l, s }); // 양옆 LED 장미 정원 (밤에 빛남) + DDP 글씨 조형 (landmarkDetails.js)
+    // 부지 앞뒤 한 칸 잔디 띠 (율곡로 쪽 · 청계천 쪽)는 비움: 나무(viewClear) · 길가 벤치 · 덤불(propClear) 없이
+    for (let x = -l.hw; x <= l.hw + 1e-6; x += 1.3) for (const z of [-(l.hd + 0.5), l.hd + 0.5]) {
+      const c = { x: l.x + x, z: l.z + z, r: 1.2 };
+      (world.viewClear ||= []).push(c); (world.propClear ||= []).push(c);
+    }
     // 하나로 이어지는 비대칭 은빛 지붕. 외피와 패널 선이 같은 곡면을 사용한다.
     const surface = (nx, ny, nz, lift = 0) => new THREE.Vector3(
       2.95 * nx * (1 + 0.1 * nz) + 0.22 * ny,
