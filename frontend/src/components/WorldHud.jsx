@@ -210,6 +210,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </div>
       {!inside && !mapBig && <QuestTracker engine={engine} />}
       </div>
+      <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
+        title="현재 화면과 오류 정보를 함께 보내요">🐞 디버그 신고</button>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">

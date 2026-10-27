@@ -546,6 +546,9 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-objective { border-left: 4px solid #e4964a; padding: 9px 11px; background: #fff7e8; border-radius: 8px; }
 .main-story-unlocks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
 .main-story-unlocks span { padding: 5px 8px; border-radius: 999px; background: var(--chip); font-size: 13px; }
+.beta-feedback-button { position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
+.beta-feedback-button:hover { transform: translateY(-1px); background: #fff; }
+@media (max-width: 760px) { .beta-feedback-button { right: 8px; top: auto; bottom: 126px; padding: 9px; font-size: 12px; } }
 .tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.55; }
 .tutorial-card.howto .tutorial-actions { justify-content: flex-end; }
 /* 좁은 화면: 카드가 오른쪽 위 지도 · 퀘스트를 덮을 수 있어서 단계마다 카드에 바로 하기 버튼을 둠 (tutorial.js act) */
