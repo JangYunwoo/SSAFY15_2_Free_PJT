@@ -362,6 +362,7 @@ button, input { font-family: inherit; color: inherit; }
 .chip i { display: block; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0,0,0,.08); }
 .chip:has(i) { padding: 5px; }
 .chip.on { background: var(--fg); color: var(--panel); }
+.chip.face-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; } /* 성형외과(손님): 칩 앞에 그 부위 얼굴 그림 */
 
 /* ---------- 월드 HUD (원래 서울섬 배치) ---------- */
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }

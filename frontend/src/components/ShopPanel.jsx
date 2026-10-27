@@ -10,6 +10,7 @@ import DrawingStudio from './DrawingStudio.jsx';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ServerMarket from './ServerMarket.jsx';
 import Wardrobe from './Wardrobe.jsx';
+import Portrait from './Portrait.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
 import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
@@ -124,9 +125,9 @@ function Clinic({ engine, player }) {
       {CLINIC_PARTS.map(([slot, k, label]) => (
         <div className="opt" key={slot}><span>{label}</span>
           <div className="chips">
-            {k === 'nose' && <button type="button" className={`chip${draft.nose === 'base' ? ' on' : ''}`} onClick={() => set('nose', 'base')}>기본 코</button>}
+            {k === 'nose' && <button type="button" className={`chip face-chip${draft.nose === 'base' ? ' on' : ''}`} onClick={() => set('nose', 'base')}><Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={30} part="nose" />기본 코</button>}
             {customItems('face').filter((it) => it.slot === slot).map((it) => (
-              <button key={it.id} type="button" className={`chip${draft[k] === it.patch[k] ? ' on' : ''}`} onClick={() => set(k, it.patch[k])}>{it.name} · {it.price}벨</button>
+              <button key={it.id} type="button" className={`chip face-chip${draft[k] === it.patch[k] ? ' on' : ''}`} onClick={() => set(k, it.patch[k])}><Portrait look={{ ...look, [k]: it.patch[k], hat: 'none' }} size={30} part={k} />{it.name} · {it.price}벨</button>
             ))}
           </div>
         </div>
