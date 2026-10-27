@@ -1,0 +1,19 @@
+{
+  "contractVersion": 1,
+  "schemaFile": "appearance-recipe-v1.schema.json",
+  "schemaSubset": [
+    "$schema", "$id", "title", "description", "type", "properties", "required",
+    "additionalProperties", "const", "enum", "pattern", "minimum", "maximum",
+    "maxItems", "items", "$ref", "oneOf", "$defs"
+  ],
+  "templates": [
+    { "code": "human-top", "version": 1, "characterType": "human", "slot": "TOP", "file": "templates/human-top.v1.json", "sha256": "f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945" },
+    { "code": "human-face", "version": 1, "characterType": "human", "slot": "FACE", "file": "templates/human-face.v1.json", "sha256": "2ba65d58448f518b9b276ab90719daa443124a816c1b85102949ebda31e3b4e7" },
+    { "code": "human-hair", "version": 1, "characterType": "human", "slot": "HAIR", "file": "templates/human-hair.v1.json", "sha256": "860aaec79d7f17ead2242855a57cfa28772fc052d99a051dbd391d43f39cca31" },
+    { "code": "animal-fur", "version": 1, "characterType": "animal", "slot": "FUR", "file": "templates/animal-fur.v1.json", "sha256": "0603a37bb7aedcc4e9415aa2ad91850e08e44c4894a47b07b7e7939b64095c1d" }
+  ],
+  "limits": {
+    "maxRecipeBytes": 16384,
+    "maxLayers": 8
+  }
+}

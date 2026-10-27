@@ -1,0 +1,12 @@
+{
+  "templateCode": "human-top",
+  "templateVersion": 1,
+  "characterType": "human",
+  "slot": "TOP",
+  "logicalSize": { "width": 512, "height": 512 },
+  "editableRegion": { "x": 64, "y": 96, "width": 384, "height": 320 },
+  "protectedRegions": ["neck", "hands"],
+  "poses": ["front", "side", "three-quarter", "walk"],
+  "budgets": { "maxLayers": 8, "maxTextureBytes": 1048576 },
+  "renderContract": "procedural-character-v1"
+}
