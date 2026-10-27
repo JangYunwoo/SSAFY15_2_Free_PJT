@@ -345,6 +345,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return save.member ? fishingApi.cast() : pickGuestSeaFish();
   });
   let seaFishingView = null;
+  let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
   function stopRoulette() {
     const current = ui.get().casino;
@@ -449,6 +450,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
+      fishing: (id, phase) => others.fishing(id, phase),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
       //  동행(같이 가기 · 따라가기 · 차, 10-4)도 섬 모두에게 (실시간 동기화 S6): from(owner) 화면만 주민을 걸리고 npc.pose 를 보내고,
@@ -2755,6 +2757,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(mini.scene, mini.camera);
     }
     if (mode !== 'world' && !sharedRoom() && player) syncOthers(dt, t, false);
+    const fishingPhase = mode === 'world' && seaFishing.active ? seaFishing.phase : 'off';
+    const fishNow = performance.now();
+    if (fishingPhase !== sentFishingPhase || (fishingPhase !== 'off' && fishNow - sentFishingAt >= 2000)) {
+      net.send({ t: 'fishing', phase: fishingPhase });
+      sentFishingPhase = fishingPhase;
+      sentFishingAt = fishNow;
+    }
     net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
     pumpNpcPoses(); // 내가 같이 다니는 동행 주민 자세 (S6)
     raf = requestAnimationFrame(frame);

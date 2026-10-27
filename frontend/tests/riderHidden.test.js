@@ -68,6 +68,26 @@ function setup({ interactables = [] } = {}) {
 const PERSON = 0.8;
 const seatedInCar = (av) => allShown(av) && av.root.scale.x < PERSON; // 차에 탄 동안: 몸이 보이고 차에 맞게 줄어 앉음
 
+test('remote: fishing phases move the rod and bobber, then remove them when fishing ends', () => {
+  const { others, step, pose, r } = setup();
+  others.fishing('p2', 'charge');
+  step(pose(null, 'fish'));
+  assert.ok(r().fish.rod.parent, 'rod is held in the hand');
+  assert.ok(r().av.joints.armR.rotation.x < -1.5, 'charge lifts the arm');
+  assert.equal(r().fish.bobber.visible, true);
+
+  others.fishing('p2', 'fly');
+  step(pose(null, 'fish'));
+  assert.ok(r().fish.bobber.position.z > r().av.root.position.z + 5, 'cast moves the bobber away');
+  others.fishing('p2', 'reel');
+  step(pose(null, 'fish'));
+  assert.equal(r().av.joints.armR.rotation.x, -1.2, 'reel has its own arm pose');
+
+  step(pose(null, 'idle'));
+  assert.equal(r().fish.rod.parent, null);
+  assert.equal(r().fish.bobber.visible, false);
+});
+
 test('remote: a resident driving a car sits visibly in the driver seat, shrunk to the car; getting off restores them', () => {
   const { step, pose, r } = setup();
   step(pose(null));

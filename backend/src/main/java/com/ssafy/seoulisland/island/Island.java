@@ -370,6 +370,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "move" -> move(r, m);
             case "chat" -> chat(r, m);
             case "emote" -> emote(r, m);
+            case "fishing" -> fishing(r, m);
             case "clk" -> clk(r, m);
             case "look" -> look(r, m);
             case "vehicle" -> vehicle(r, m.path("id"), true);
@@ -1156,6 +1157,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         r.lastEmote = now;
         broadcast(Map.of("t", "emote", "id", r.id, "e", e), null);
+    }
+
+    /** 바다 낚시 단계 변화: 자세(move)의 fish 상태와 함께 다른 화면의 던지기·릴 모션을 맞춘다. */
+    private void fishing(Resident r, JsonNode m) {
+        if (!"world".equals(r.place)) return;
+        String phase = text(m, "phase");
+        if (!Set.of("off", "ready", "charge", "fly", "wait", "bite", "reel", "claim", "retrieve", "caught").contains(phase)) return;
+        broadcast(Map.of("t", "fishing", "id", r.id, "phase", phase), r);
     }
 
     /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */

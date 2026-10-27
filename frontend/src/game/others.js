@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { Avatar } from './character.js';
 import { makeTaxiBoat } from './watertaxi.js';
 import { fishingGear, WATER_Y } from './worldSeaFishing.js';
+import { remoteFishingPose } from './remoteFishingMotion.js';
 import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
@@ -34,7 +35,6 @@ const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
 export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
 const SEEN_ON_ISLAND = new Set(['world', 'tour', 'boat']);
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
-const FISH_CAST = 10; // 다른 주민의 찌: 바라보는 쪽 물 위 이만큼 앞 (던진 힘은 안 보내므로 대강)
 
 const v3 = new THREE.Vector3();
 const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
@@ -117,6 +117,11 @@ export class Others {
     this.bubble(id, EMOTES[e] || '❗', EMOTE_SECS, true);
     const r = this.list.get(id);
     if (r && e === 'wave') r.waveUntil = performance.now() + EMOTE_SECS * 1000;
+  }
+  fishing(id, phase) {
+    const r = this.list.get(id);
+    if (!r || typeof phase !== 'string') return;
+    if (r.fishPhase !== phase) { r.fishPhase = phase; r.fishPhaseAt = performance.now(); }
   }
   clear() {
     for (const id of [...this.list.keys()]) this.remove(id);
@@ -214,7 +219,7 @@ export class Others {
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
         if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
       }
-      this.fishFor(r, root.visible && r.anim === 'fish', s, t);
+      this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
       const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
@@ -251,16 +256,18 @@ export class Others {
   }
 
   // 바다 낚시 중인 주민: 손에 낚싯대 · 바라보는 쪽 물 위에 찌 (worldSeaFishing.js 와 같은 모양)
-  fishFor(r, on, s, t) {
+  fishFor(r, on, s, t, now) {
     if (!on) { this.dropRod(r); return; }
     if (!r.fish) { r.fish = fishingGear(); this.world.scene.add(r.fish.bobber, r.fish.line); }
     const g = r.fish, J = r.av.joints;
     if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
-    J.armR.rotation.x = -0.5; J.armR.rotation.z = 0.05; // 던진 뒤 자세 (animate 가 다음 프레임에 다시 맞춤)
+    const pose = remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
+    J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
     g.bobber.visible = g.line.visible = true;
-    g.bobber.position.set(s.x + Math.sin(s.yaw) * FISH_CAST, WATER_Y + Math.sin(t * 2.2) * 0.03, s.z + Math.cos(s.yaw) * FISH_CAST);
     r.av.root.updateMatrixWorld(true);
     g.tip.getWorldPosition(v3);
+    if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);
+    else g.bobber.position.set(s.x + Math.sin(s.yaw) * pose.distance, WATER_Y + pose.lift + Math.sin(t * 2.2) * 0.03, s.z + Math.cos(s.yaw) * pose.distance);
     const pos = g.line.geometry.attributes.position;
     pos.setXYZ(0, v3.x, v3.y, v3.z);
     pos.setXYZ(1, g.bobber.position.x, g.bobber.position.y + 0.15, g.bobber.position.z);
