@@ -42,6 +42,7 @@ import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfG
 import { CAR_SPECS } from '../vehicle/catalog/specs';
 import { Vehicle } from '../vehicle/Vehicle';
 import { Environment } from '../world/Environment';
+import { applyIslandStyle } from '../world/islandStyle';
 import { RacingLine } from '../world/RacingLine';
 import { racingLineFor } from '../world/RacingLineOptimizer';
 import { themeFor } from '../world/themes';
@@ -171,6 +172,8 @@ export class RacingSession {
   readonly input = new InputManager();
   readonly followCamera: FollowCamera;
   readonly environment: Environment;
+  /** 맵 재질을 서울섬 툰 재질로 바꾼 것 (world/islandStyle) — 세션을 닫을 때 정리 */
+  private readonly islandStyle: { dispose(): void };
   readonly player: Vehicle;
   readonly vehicles: Vehicle[] = [];
   readonly race: RaceManager | null = null;
@@ -259,6 +262,7 @@ export class RacingSession {
     // --- world --------------------------------------------------------
     this.environment = new Environment(this.scene, { shadows: gfx.shadows, shadowMapSize: gfx.shadowMapSize, theme });
     this.scene.add(this.track.root);
+    this.islandStyle = applyIslandStyle(this.track.root); // 서킷 · 주변을 서울섬 그림체로 (차는 그대로)
     const linePath = layout.minTimeLine ?? racingLineFor(track);
     this.racingLine = this.lineFor(car, linePath);
     this.racingLine.mesh.visible = false;
@@ -597,6 +601,7 @@ export class RacingSession {
     this.aiDecor.dispose();
     for (const v of this.vehicles) v.dispose();
     this.track.dispose();
+    this.islandStyle.dispose();
     for (const line of this.lines.values()) line.dispose();
     this.environment.dispose();
     this.hud.dispose();
