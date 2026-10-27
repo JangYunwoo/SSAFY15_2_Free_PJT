@@ -99,6 +99,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/drawn-vehicles/*/shared").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/appearance/design-versions/*/preview").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/appearance/drawn-hair/*.png").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/appearance/drawn-top/*.png").permitAll()
                         // 레이싱 리그 칭호(이름표 위) · 명예의 전당 동상: 손님도 섬에서 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/racing/public/**").permitAll()
                         // 미니게임 랭킹: 손님도 봄 (로그인했으면 내 순위도)

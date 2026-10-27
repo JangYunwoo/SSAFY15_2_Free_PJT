@@ -429,7 +429,7 @@ public class MarketService {
                     .param(targetId).query(UUID.class).optional().orElse(null);
             String normalizedShirt=shirt==null?null:shirt.toUpperCase(Locale.ROOT);
             boolean sameShirt=normalizedShirt==null || normalizedShirt.equals(base.path("shirt").asString().toUpperCase(Locale.ROOT));
-            if(Objects.equals(applied,versionId) && sameShirt) return customizations.viewForPlayer(actor);
+            if(Objects.equals(applied,versionId) && sameShirt && !base.has("drawnTop")) return customizations.viewForPlayer(actor);
 
             if(versionId==null) update("DELETE FROM design_applications WHERE target_id=?",targetId);
             else {
@@ -441,7 +441,7 @@ public class MarketService {
                     throw new ApiProblem(403,"LICENSE_REQUIRED","사용권이 필요합니다.");
                 update("INSERT INTO design_applications(target_id,player_id,design_version_id) VALUES(?,?,?) ON CONFLICT(target_id) DO UPDATE SET design_version_id=excluded.design_version_id,applied_at=now()",targetId,actor,versionId);
                 // 그린 상의는 상의 자리 → 상의 · 하의를 함께 차지하던 한벌옷은 벗음 (CustomizationService.exclusive 와 같은 규칙)
-                update("UPDATE player_customization SET equipped=equipped-'onepiece' WHERE player_id=?",actor);
+                update("UPDATE player_customization SET equipped=equipped-'onepiece',base_look=base_look-'drawnTop'-'drawnTopMode' WHERE player_id=?",actor);
             }
             if(versionId!=null && shirt!=null)
                 update("UPDATE player_customization SET base_look=jsonb_set(base_look,'{shirt}',to_jsonb(CAST(? AS text))),revision=revision+1,updated_at=now() WHERE player_id=?",normalizedShirt,actor);

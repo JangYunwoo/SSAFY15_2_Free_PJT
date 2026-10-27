@@ -149,6 +149,26 @@ class CustomizationPostgresTest {
         assertThat(human.state().path("look").has("drawnHair")).isFalse();
     }
 
+    @Test void saved_top_surface_applies_previews_and_clears_when_deleted() throws Exception {
+        Browser human=new Browser(), other=new Browser();
+        human.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        other.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","m"),200);
+        String id=UUID.randomUUID().toString();
+        String art="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL1WQAAAABJRU5ErkJggg==";
+        human.call("PUT","/me/creations/drawing/"+id,null,Map.of("name","my top","data",Map.of("kind","top","art",art,"paintMode","surface","clothingTemplate","tee-v1")),200);
+        long revision=human.state().path("revision").asLong();
+        var applied=human.call("PUT","/me/customization/drawn-top","top-apply",Map.of("creationId",id,"expectedRevision",revision),200);
+        assertThat(applied.path("look").path("drawnTop").asText()).isEqualTo(id);
+        assertThat(applied.path("look").path("drawnTopMode").asText()).isEqualTo("surface");
+        assertThat(applied.path("look").path("top").asText()).isEqualTo("tee");
+        other.call("PUT","/me/customization/drawn-top","steal-top",Map.of("creationId",id,"expectedRevision",other.state().path("revision").asLong()),404);
+        var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/appearance/drawn-top/"+id+".png")).GET().build();
+        var response=human.http.send(request,HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(response.statusCode()).isEqualTo(200); assertThat(response.headers().firstValue("Content-Type")).hasValue("image/png");
+        human.call("DELETE","/me/creations/drawing/"+id,null,null,204);
+        assertThat(human.state().path("look").has("drawnTop")).isFalse();
+    }
+
     @Test void wear_slots_layer_and_onepiece_replaces_top_and_bottom() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);

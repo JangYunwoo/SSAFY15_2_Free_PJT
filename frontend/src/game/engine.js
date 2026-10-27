@@ -3712,6 +3712,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       interior?.setLook(S.look); if (mode === 'world') rebuildPlayer(); net.lookChanged(S.look);
       toast('그린 헤어를 적용했어요.'); return result;
     },
+    async applyDrawnTop(creationId) {
+      const result = await save.applyDrawnTop(creationId);
+      if (!result.ok) throw new Error(result.message);
+      interior?.setLook(S.look); if (mode === 'world') rebuildPlayer(); net.lookChanged(S.look);
+      toast('그린 상의를 적용했어요.'); return result;
+    },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${(CUSTOM_ITEMS[itemId] || ITEMS[itemId]).name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
     async refreshCustomization() { await save.loadCustomization(); return { ok: true }; },
     async recallFurniture(index) {

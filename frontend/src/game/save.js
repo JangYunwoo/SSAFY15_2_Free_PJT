@@ -268,6 +268,9 @@ export class Save {
   async applyDrawnHair(creationId) {
     return this.memberAction(`drawn-hair:${creationId}`, (key) => customizationApi.applyDrawnHair(creationId, this.customRevision, key));
   }
+  async applyDrawnTop(creationId) {
+    return this.memberAction(`drawn-top:${creationId}`, (key) => customizationApi.applyDrawnTop(creationId, this.customRevision, key));
+  }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
   inUse(id) {
     const it = ITEMS[id]; if (!it) return 0;
