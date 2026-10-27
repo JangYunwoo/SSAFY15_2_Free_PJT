@@ -117,7 +117,7 @@ export function outfitOf(look) {
 const LONG_SLEEVE = new Set(['hoodie', 'jacket', 'stripe', 'racesuit', 'shirt']);
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood']);
-const COVER_HATS = new Set(['cap', 'beanie', 'helmet', 'catbeanie', 'stripecat', 'bunnybeanie']);
+const COVER_HATS = new Set(['cap', 'beanie', 'helmet', 'straw', 'catbeanie', 'stripecat', 'bunnybeanie']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -302,6 +302,48 @@ function canvasMat(key, w, h, draw, repeat = [1, 1]) {
   return texCache.get(key);
 }
 const ribMat = (c) => canvasMat(`rib${c}`, 4, 2, (g) => { g.fillStyle = c; g.fillRect(0, 0, 4, 2); g.fillStyle = shade(c, -0.07); g.fillRect(3, 0, 1, 2); }, [72, 1]);
+// ---------- 모자 쓴 머리 ----------
+//  머리 · 머리카락은 위에서 보면 둥근 사각형(headBox · 단발은 아랫단이 부풂)이고 모자는 둥근 회전체라서, 옆 · 뒤 모서리 머리카락이
+//  모자 밴드 아랫선을 뚫고 나와 선이 울퉁불퉁해 보임 → 모자 아랫선 위 머리카락을 모자 안쪽 반지름 안으로 눌러 넣고,
+//  아랫선 바로 아래는 밴드 가장자리로 부드럽게 이어지게 조금씩 좁힘 (그 아래 앞머리 · 옆머리 · 뒷머리는 그대로)
+// 사람 모자 묶음 자리 (buildHat): 머리 중심 위 HAT_Y · 앞으로 HAT_TILT 기울임 · 배율 HAT_K (머리가 크고 머리숱이 있어서 크게)
+const HAT_Y = 0.02 * 11.3 + 0.6, HAT_TILT = -0.12, HAT_K = [1.22, 1.15, 1.22];
+// 모자 모양 → 모자 묶음 기준 { cut: 아랫선 높이, r(y): 그 높이의 안쪽 반지름, cz: 모자 가운데 앞뒤 } (buildHat 의 치수와 같음)
+const dome = (r0, y0, ry) => (y) => (y <= y0 ? r0 : r0 * Math.sqrt(Math.max(0, 1 - ((y - y0) / ry) ** 2)));
+const FUR_BEANIE = { cut: 0.62, r: dome(5.42, 2.45, 5.55), cz: -0.2 }; // 동물 귀 비니: 한 겹 밴드 아랫단 · 반구 몸통
+export const HAT_FIT = {
+  beanie: { cut: 1.8, r: dome(5.7, 2.2, 5.2), cz: -0.2 },
+  cap: { cut: 2.6, r: dome(5.6, 2.6, 4.2), cz: -0.2 },
+  helmet: { cut: 1.25, r: dome(6.3, 1.4, 6.0), cz: -0.2 },
+  straw: { cut: 0.26 * 11.3, r: (y) => (y > 0.57 * 11.3 ? 0 : 0.41 * 11.3 - 0.05 * 11.3 * Math.max(0, (y - 0.27 * 11.3) / (0.3 * 11.3))), cz: 0 }, // 챙 위는 모자 몸통 안
+  catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE,
+};
+const HAT_COS = Math.cos(HAT_TILT), HAT_SIN = Math.sin(HAT_TILT), _hl = new THREE.Vector3();
+// 머리 중심 기준 점 → 모자 묶음 기준 (기울임 · 배율을 되돌림)
+function hatLocal(x, y, z, out = _hl) {
+  const py = y - HAT_Y;
+  return out.set(x / HAT_K[0], (py * HAT_COS + z * HAT_SIN) / HAT_K[1], (-py * HAT_SIN + z * HAT_COS) / HAT_K[2]);
+}
+const HAT_MARGIN = 0.15, HAT_BLEND = 1.1; // 모자 안쪽에서 띄울 틈 · 아랫선 아래로 이어 좁히는 높이 (모자 묶음 기준)
+function hatHair(key, src, fit) {
+  return (GC[`hatHair_${key}`] ||= (() => {
+    const g = src.clone(), p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      hatLocal(x, y, z, v);
+      if (v.y < fit.cut - HAT_BLEND) continue;
+      const lim = (v.y >= fit.cut ? fit.r(v.y) : fit.r(fit.cut) + (fit.cut - v.y) * 1.4) - HAT_MARGIN, dz = v.z - fit.cz, d = Math.hypot(v.x, dz);
+      if (d <= lim) continue;
+      const f = Math.max(0, lim) / d;
+      v.x *= f; v.z = fit.cz + dz * f;
+      // 모자 묶음 기준 → 머리 중심 기준
+      const ly = v.y * HAT_K[1], lz = v.z * HAT_K[2];
+      p.setXYZ(i, v.x * HAT_K[0], HAT_Y + ly * HAT_COS - lz * HAT_SIN, ly * HAT_SIN + lz * HAT_COS);
+    }
+    p.needsUpdate = true; g.computeVertexNormals();
+    return g;
+  })());
+}
 // 단색 가로 줄무늬 (n 줄 · 바탕 a · 줄 b): 무늬 없이 두 색만 · 다른 옷과 같은 단색 + 음영
 const bandMat = (a, b, n) => canvasMat(`band${a}${b}${n}`, 8, n * 64, (g) => { g.fillStyle = a; g.fillRect(0, 0, 8, n * 64); g.fillStyle = b; for (let i = 0; i < n; i++) g.fillRect(0, i * 64 + 32, 8, 32); }); // 줄 경계가 번지지 않게 큰 칸으로
 // 비니 (모자 묶음 기준): 둥근 반구 몸통 + 아래쪽 한 겹 접힌 밴드를 한 덩어리 회전체로 (밴드 윗단이 몸통 속으로 말려 들어가 이음매가 안 보임)
@@ -354,11 +396,12 @@ const SKIRT_DEPTH = 0.88;
 const HSKIRT = [[2.36, -2.75], [2.4, -2.62], [2.38, -1.5], [2.31, -0.5], [2.26, 0.2], [2.2, 0.8]];
 const HSKIRT_HEM = [[2.37, -2.75], [2.41, -2.58], [2.4, -2.42]];
 const HSKIRT_DEPTH = 0.9;
-// 민소매 윗단 높이 (몸 관절 기준, 정면 각도 a): 가운데가 깊게 파인 U넥 · 넓은 어깨끈 · 깊은 진동 둘레 · 뒤판 파임
+// 민소매 윗단 높이 (몸 관절 기준, 정면 각도 a): 가운데가 깊게 파인 U넥 · 어깨 · 뒤판은 목둘레까지
 function tankEdge(a) {
   const A = Math.abs(a), top = NECKLINE_Y - 0.03;
   const dip = (c, hw, d, p = 1) => Math.max(0, 1 - ((A - c) / hw) ** 2) ** p * d;
-  return top - Math.max(dip(0, 0.6, 1.95, 0.8), dip(Math.PI / 2, 0.66, 1.45, 0.6), dip(Math.PI, 0.6, 1.1, 0.8));
+  // 앞만 U넥으로 파고 어깨 · 옆 · 뒤는 목둘레까지 덮음 (팔은 몸통 옆에서 따로 나옴 → 어깨 위로 맨살 줄이 안 보이게)
+  return top - dip(0, 0.4, 1.3, 0.8); // U넥: 좁고 얕게
 }
 // 셔츠 카라: 목을 세워 감싸는 깃 + 앞 가운데에서 양쪽으로 접혀 내려온 뾰족한 깃
 function shirtCollar(add, body, c) {
@@ -732,6 +775,8 @@ function hairCurtain() {
     return g;
   })());
 }
+// 민소매 안쪽 면: 바깥 천과 거의 같은 색 (뒤쪽 면만 그림)
+const tankInside = (c) => (GC[`tankIn_${c}`] ||= charMat({ color: shade(c, -0.02), side: THREE.BackSide }));
 // 머리카락 안쪽 (아래에서 올려다볼 때 보이는 면): 조금 어둡게
 const hairInsideCache = new Map();
 function hairInside(c) {
@@ -833,7 +878,7 @@ export class Avatar {
     this.part = innerPart;
     if (!['hoodie', 'tank'].includes(inner.style)) add(body, torus(Math.PI * 2, 0.16), bodyMat, 0, NECKLINE_Y, 0, 1.55, 1.52 * torsoDepth(NECKLINE_Y), 1.2).rotation.x = Math.PI / 2; // 라운드넥 목둘레
     // 목 소품 (상의 위 · 아우터 아래) → 아우터
-    if (fitting.neck && !CLOSED_NECK.has(outer?.style)) { this.part = 'neckAcc'; this.buildNeck(body, fitting.neck, inner); }
+    if (fitting.neck && !CLOSED_NECK.has(outer?.style)) { this.part = 'neckAcc'; this.buildNeck(body, fitting.neck, inner, !!outer); }
     if (outer) { this.part = 'outer'; this.buildOuter(body, torsoG, outer); }
     this.part = 'body';
     // 팔 · 손 (손 관절 = 소품 붙이는 자리) · 아우터를 입으면 윗옷 소매 대신 아우터 소매
@@ -939,11 +984,12 @@ export class Avatar {
   buildTopHuman(body, fitG, top, c1, c2, skirtCol, skirtPart) {
     const add = this.add;
     if (top.style === 'tank') {
-      // 흰 골지 민소매: 깊게 파인 U넥 · 넓은 어깨끈 · 진동 둘레가 깊게 파여 어깨 · 팔이 드러남 (맨살 몸통 위에 입힘)
-      add(body, wrapGeo('tank', { y0: -0.12, y1: tankEdge, k: () => 1.012, ny: 16, nu: 96 }), ribMat(c1), 0, 0, 0, 1);
-      add(body, wrapGeo('tankIn', { y0: -0.12, y1: tankEdge, k: () => 1.008, ny: 16, nu: 96 }), hairInside(c1), 0, 0, 0, 1);
-      // 목 · 진동 둘레 테두리 (조금 도톰하게)
-      add(body, wrapGeo('tankHem', { y0: (a) => tankEdge(a) - 0.16, y1: tankEdge, k: () => 1.022, ny: 2, nu: 96 }), shade(c1, -0.03), 0, 0, 0, 1);
+      // 흰 골지 민소매: 깊게 파인 U넥 · 어깨 · 옆 · 뒤는 목둘레까지 덮고 팔은 맨살로 바로 나옴 (소매 · 어깨 덮개 없음)
+      // 목 근처는 몸통이 급하게 휘어 각진 몸통 면이 천 밖으로 물결처럼 비쳐 보임 → 윗단 쪽만 천을 조금 더 띄움
+      const loose = (v) => 1.012 + 0.035 * sstep(0.8, 1, v);
+      add(body, wrapGeo('tank', { y0: -0.12, y1: tankEdge, k: loose, ny: 24, nu: 96 }), ribMat(c1), 0, 0, 0, 1);
+      // 안쪽 면: 바깥과 거의 같은 색 (위에서 내려다볼 때 목둘레 천과 살 사이로 어두운 선이 비치지 않게)
+      add(body, wrapGeo('tankIn', { y0: -0.12, y1: tankEdge, k: (v) => loose(v) - 0.004, ny: 24, nu: 96 }), tankInside(c1), 0, 0, 0, 1);
     } else if (top.style === 'blouse') {
       // 아이보리 핀턱 블라우스: 가슴 앞판에 세로 핀턱 여러 줄 (도드라진 가는 주름) · 앞판 가장자리 솔기
       for (let i = 0; i < 7; i++) {
@@ -995,27 +1041,33 @@ export class Avatar {
   }
 
   // 목 소품 (몸 관절 기준 · 상의 겉면 위, 아우터 아래)
-  buildNeck(body, it, inner) {
-    const add = this.add, [c1, c2 = c1] = it.colors;
+  // under: 아우터 속 (앞섶 사이로 보이는 가운데만 · 아우터 겉으로 비치지 않게 몸에 더 붙임)
+  buildNeck(body, it, inner, under = false) {
+    const add = this.add, c1 = it.colors[0];
     if (it.style === 'tie') {
       // 검정 넥타이: 셔츠 깃 사이 매듭 + 아래로 넓어지다 뾰족하게 끝나는 대검 (상의 겉면에 붙임)
       add(body, torsoPatch('tieBlade', 1.75, 5.75, (v) => { const w = v < 0.1 ? 0.155 * (v / 0.1) ** 0.6 : mix(0.155, 0.08, (v - 0.1) / 0.9); return [-w, w]; }, 1.03, 18, 4), c1, 0, 0, 0, 1);
       add(body, torsoPatch('tieKnot', 5.6, 6.3, (v) => { const w = mix(0.07, 0.1, v); return [-w, w]; }, 1.05, 6, 4), shade(c1, 0.04), 0, 0, 0, 1);
       if (inner.style !== 'shirt') shirtCollar(add, body, '#ffffff'); // 셔츠가 아닐 때도 넥타이가 깃에 매여 보이게
     } else if (it.style === 'goldchain') {
-      // 골드 체인 목걸이 두 줄: 굵은 클립 링크 체인(고리를 엇갈려 엮음) + 아래로 늘어진 얇은 체인
+      // 골드 체인 목걸이: 굵은 클립 링크 체인 한 줄 (고리를 엇갈려 엮음)
       const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), basis = new THREE.Matrix4();
-      const path = (drop, k) => (phi) => torsoPoint(phi, 5.85 - drop * ((1 + Math.cos(phi)) / 2) ** 1.6, k); // 뒷목은 아우터 깃 아래로
-      const thick = path(0.8, 1.05), N = 26;
+      // 긴 목걸이: 뒷목 · 옆은 목 밑동을 감싸고, 앞은 목 양옆에서 거의 곧게 내려와 가슴 가운데에서 U자로 (어깨로 퍼지지 않게)
+      //  앞쪽은 정면에서 본 폭 · 높이로 U자를 그린 뒤 그 자리의 몸 겉면(옷 위)에 얹음 · 목 밑동 위는 목 살(NECK_BASE) 반지름을 따름
+      const neckR = (y) => { if (y <= NECK_BASE[0][1]) return torsoRadius(y); const i = NECK_BASE.findIndex(([, py]) => py >= y), [r0, y0] = NECK_BASE[Math.max(1, i) - 1], [r1, y1] = NECK_BASE[Math.max(1, i)]; return r0 + (r1 - r0) * ((y - y0) / (y1 - y0)); };
+      const at = (phi, y, k) => { const r = neckR(y) * k, side = Math.abs(Math.sin(phi)); return new THREE.Vector3(r * Math.sin(phi) * (1 + shoulderW(y) * side ** 3), y, r * Math.cos(phi) * torsoDepth(y)); };
+      const K = under ? 1.04 : 1.06, TOP = 6.5, W = 1.3, DROP = 2.5, pts = [], link = under ? 0.85 : 1;
+      const phi0 = Math.asin(Math.min(1, W / neckR(TOP)));
+      for (let i = 0; i <= 16; i++) { const t = -Math.PI / 2 + (i / 16) * Math.PI, x = W * Math.sin(t), y = TOP - DROP * Math.cos(t) ** 1.4; pts.push(at(Math.asin(THREE.MathUtils.clamp(x / (neckR(y) * K), -1, 1)), y, K)); }
+      for (let i = 1; i < 12; i++) pts.push(at(phi0 + (i / 12) * (TAU - 2 * phi0), TOP, K)); // 뒷목
+      const curve = new THREE.CatmullRomCurve3(pts, true), N = 34;
       for (let i = 0; i < N; i++) {
-        const phi = -Math.PI + (i + 0.5) * (TAU / N), p = thick(phi), q = thick(phi + 0.02);
+        const p = curve.getPointAt(i / N), q = curve.getPointAt((i + 0.3) / N);
+        if (under && Math.abs(Math.atan2(p.x, p.z)) > 0.34) continue;
         X.subVectors(q, p).normalize(); Y.set(p.x, 0, p.z).normalize(); Z.crossVectors(X, Y).normalize(); Y.crossVectors(Z, X);
-        const m = add(body, torus(Math.PI * 2, 0.36), c1, p.x, p.y, p.z, 0.27, 0.16, 0.16);
+        const m = add(body, torus(Math.PI * 2, 0.36), c1, p.x, p.y, p.z, 0.27 * link, 0.16 * link, 0.16 * link);
         m.quaternion.setFromRotationMatrix(basis.makeBasis(X, i % 2 ? Z : Y, i % 2 ? Y.clone().negate() : Z));
       }
-      const thin = path(1.55, 1.035), pts = [];
-      for (let i = 0; i < 40; i++) pts.push(thin(-Math.PI + (i / 40) * TAU));
-      add(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 80, 0.055, 5, true), c2, 0, 0, 0, 1);
     }
   }
 
@@ -1156,14 +1208,15 @@ export class Avatar {
   buildHair(head, hc, look) {
     const st = HAIR[look.hairStyle] ? look.hairStyle : 'short', h = look.hair || '#6b4226', add = this.add;
     // 머리를 덮는 모자를 쓰면 위로 솟는 머리 장식(양쪽 번 · 곱슬 윗머리 · 단발 핀)은 모자 속에 넣음
-    const covered = COVER_HATS.has(wear('hat', look.hat, look)?.style);
-    const geo = (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
+    const hatStyle = wear('hat', look.hat, look)?.style, covered = COVER_HATS.has(hatStyle), fit = HAT_FIT[hatStyle];
+    // 모자를 쓰면 모자 속(아랫선 위) 머리카락을 모자 안쪽으로 눌러 넣은 '모자용 머리' (모자 모양 × 머리 모양마다 한 번 만들어 씀)
+    const geo = fit ? hatHair(`${st}_${hatStyle}`, (GC[`hair_${st}`] ||= hairGeometry(HAIR[st])), fit) : (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
     add(head, geo, h, 0, hc, 0, 1);
     add(head, geo, hairInside(h), 0, hc, 0, 1);
     const drawnSource = typeof look.drawnHairArt === 'string' && look.drawnHairArt.startsWith('data:image/png;base64,') ? look.drawnHairArt
       : DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
     if (drawnSource) {
-      const custom = add(head, drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
+      const custom = add(head, fit ? hatHair(`drawn_${hatStyle}`, drawnHairGeo(), fit) : drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
       drawnHairMaterial(drawnSource).then((material) => { if (material) { custom.material = material; custom.visible = true; } });
     }
     const [rx, , rz] = PROP.human.head3;
@@ -1182,7 +1235,16 @@ export class Avatar {
     } else if (st === 'buns') {
       if (!covered) for (const sx of [-1, 1]) add(head, sph(16, 12), h, sx * 4.0, hc + 5.0, -0.9, 2.3);
     } else if (st === 'curly') {
-      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; add(head, sph(10, 8), h, Math.cos(a) * (rx - 0.6), hc + 2.6 + Math.sin(i * 1.7) * 0.6 - (covered ? 1.0 : 0), Math.sin(a) * (rz - 0.9) - 0.7, covered ? 1.7 : 2.0); }
+      // 곱슬 뭉치: 아랫선 위로 올라가 모자 몸통 밖으로 비어져 나올 뭉치는 빼고 (모자 속), 밴드 아래 뭉치만
+      const shown = (x, y, z, r) => {
+        if (!fit) return true;
+        const v = hatLocal(x, y, z), top = v.y + r / HAT_K[1], out = Math.hypot(v.x, v.z - fit.cz) + r / HAT_K[0];
+        return top < fit.cut || out < fit.r(fit.cut) - HAT_MARGIN;
+      };
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2, x = Math.cos(a) * (rx - 0.6), y = 2.6 + Math.sin(i * 1.7) * 0.6, z = Math.sin(a) * (rz - 0.9) - 0.7;
+        if (shown(x, y, z, 2.0)) add(head, sph(10, 8), h, x, hc + y, z, 2.0);
+      }
       if (!covered) for (let i = 0; i < 6; i++) add(head, sph(10, 8), h, (i - 2.5) * 1.8, hc + 5.6, -0.9 + (i % 2) * 1.3, 2.0);
     }
   }
@@ -1243,9 +1305,9 @@ export class Avatar {
     if (!it) return;
     const add = this.add, c = it.colors || ['#f2d38a'], K = 11.3;
     const human = look.type === 'human';
-    const h = new THREE.Group(); h.position.set(0, (hc + 0.02 * K + (human ? 0.6 : 0)) * this.s, 0); h.rotation.x = -0.12; head.add(h);
+    const h = new THREE.Group(); h.position.set(0, (hc + (human ? HAT_Y : 0.02 * K)) * this.s, 0); h.rotation.x = HAT_TILT; head.add(h);
     this.hatRoot = h;
-    if (human) h.scale.set(1.22, 1.15, 1.22); // 사람 머리가 크고 머리숱이 있어서 크게
+    if (human) h.scale.set(...HAT_K); // 사람 머리가 크고 머리숱이 있어서 크게
     const lift = human ? 0 : 0.6;
     if (it.style === 'straw') {
       add(h, cyl(1, 1, 28), c[0], 0, 0.26 * K + lift, 0, 0.78 * K, 0.04 * K, 0.78 * K);
@@ -1260,7 +1322,9 @@ export class Avatar {
       add(h, cyl(1, 1, 22), c[0], 0, 2.4 + lift, -0.2, 5.8, 1.2, 5.8);
       add(h, sph(10, 8), '#ffffff', 0, 7.6 + lift, -0.2, 1.2);
     } else if (it.style === 'bow') {
-      const g = new THREE.Group(); g.position.set(3.2 * this.s, (4.4 + lift) * this.s, 0.8 * this.s); g.rotation.z = -0.4; h.add(g);
+      // 머리 위에 얹는 리본: 곱슬머리는 뭉치가 높이 솟아 있어 그 겉으로 올림 (머리카락 속에 묻히지 않게)
+      const puff = human && look.hairStyle === 'curly' ? 1 : 0;
+      const g = new THREE.Group(); g.position.set((3.2 + puff * 1.0) * this.s, (4.4 + lift + puff * 1.9) * this.s, (0.8 + puff * 0.4) * this.s); g.rotation.z = -0.4 - puff * 0.15; h.add(g);
       for (const sx of [-1, 1]) add(g, cone(4), c[0], sx * 1.1, 0, 0, 1.3, 2.0, 0.8).rotation.z = sx * Math.PI / 2;
       add(g, sph(8, 6), c[0], 0, 0, 0, 0.6);
     } else if (it.style === 'helmet') {
