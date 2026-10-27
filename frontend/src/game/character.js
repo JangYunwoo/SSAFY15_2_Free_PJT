@@ -150,6 +150,43 @@ function printMats(id) {
   return printCache.get(id);
 }
 
+const DRAWN_HAIR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const drawnHairCache = new Map();
+const drawnHairGeo = () => (GC.drawnHair ||= (() => {
+  const nx = 28, ny = 20, pos = [], uv = [], idx = [];
+  for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) {
+    const u = x / nx, v = y / ny, px = (u - 0.5) * 13.4, py = -4.2 + v * 11.5;
+    const q = Math.max(0.04, 1 - (px / 6.1) ** 2 - ((py - 0.6) / 6.4) ** 2);
+    pos.push(px, py, 5.48 * Math.sqrt(q) + 0.2); uv.push(u, v);
+  }
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const a = y * (nx + 1) + x, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+})());
+function drawnHairMaterial(source) {
+  if (!drawnHairCache.has(source)) drawnHairCache.set(source, new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d', { willReadFrequently: true }); context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const r = pixels.data[i], g = pixels.data[i + 1], b = pixels.data[i + 2];
+        const white = Math.min(r, g, b), spread = Math.max(r, g, b) - white;
+        pixels.data[i + 3] = white > 238 && spread < 18 ? 0 : Math.max(40, pixels.data[i + 3]);
+      }
+      context.putImageData(pixels, 0, 0);
+      const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+      resolve(charMat({ map: texture, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    };
+    image.onerror = () => { drawnHairCache.delete(source); resolve(null); };
+    image.src = source;
+  }));
+  return drawnHairCache.get(source);
+}
+
 // ---------- 사람 몸: 매끈한 회전체 (동숲 느낌) ----------
 //  [반지름, 높이] 칸 단위 점을 아래→위로 부드럽게 이어 돌림. 앞뒤는 메시 scale.z 로 납작하게
 const spline = (pts) => new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y)));
@@ -1145,6 +1182,12 @@ export class Avatar {
     const geo = (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
     add(head, geo, h, 0, hc, 0, 1);
     add(head, geo, hairInside(h), 0, hc, 0, 1);
+    const drawnSource = typeof look.drawnHairArt === 'string' && look.drawnHairArt.startsWith('data:image/png;base64,') ? look.drawnHairArt
+      : DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
+    if (drawnSource) {
+      const custom = add(head, drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
+      drawnHairMaterial(drawnSource).then((material) => { if (material) { custom.material = material; custom.visible = true; } });
+    }
     const [rx, , rz] = PROP.human.head3;
     if (st === 'bob' && !covered) {
       const pin = new THREE.Group(); pin.position.set(3.25 * this.s, (hc + 4.1) * this.s, 4.35 * this.s); pin.rotation.set(-0.75, 0.6, 0.55); head.add(pin); // 가르마 옆 머리카락 위

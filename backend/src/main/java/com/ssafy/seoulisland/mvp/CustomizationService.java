@@ -23,6 +23,7 @@ public class CustomizationService {
     }
     static final int MAX_OUTFITS=10;
     private static final java.util.regex.Pattern HEX=java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
+    private static final java.util.regex.Pattern PNG_DATA=java.util.regex.Pattern.compile("^data:image/png;base64,([A-Za-z0-9+/=]+)$");
     private static final Set<String> FACE=Set.of("eyes","mouth","brows","cheek"), COLORS=Set.of("skin","fur","hair","shoe","pants");
     /** 옷 부위 (겹쳐 입기 · 안 → 밖: 하의 → 상의 → 목 소품 → 아우터 → 등 소품) · 한벌옷은 상의 · 하의와 함께 입지 않는다 */
     private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc");
@@ -156,6 +157,7 @@ public class CustomizationService {
                     if(!human) throw new ApiProblem(422,"HUMAN_ONLY","머리 모양은 사람 캐릭터만 바꿀 수 있어요.");
                     if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
                     if(equipped.remove("hairItem")!=null) equipChanged=true;
+                    base.remove("drawnHair");
                 } else if(COLORS.contains(k)) {
                     if(!HEX.matcher(v).matches()) throw new ApiProblem(400,"INVALID_LOOK","색은 #RRGGBB 로 보내 주세요.");
                     if(k.equals("skin")&&!human || k.equals("fur")&&human) throw new ApiProblem(422,"INVALID_LOOK","이 캐릭터에는 없는 색이에요.");
@@ -252,8 +254,47 @@ public class CustomizationService {
                 equipped.put(slot,id);
             }
             if(slot.equals("top") || slot.equals("onepiece")) clearGeneratedSlot(p,"TOP"); // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
-            update(p,"equipped",equipped);return view(p);
+            if(slot.equals("hairItem")) {
+                var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look"); base.remove("drawnHair");
+                db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
+                    .params(json.writeValueAsString(equipped),json.writeValueAsString(base),p).update();
+            } else update(p,"equipped",equipped);
+            return view(p);
         });
+    }
+
+    public Object applyDrawnHair(UUID account,UUID creationId,long expectedRevision,String key) {
+        UUID p=player(account);
+        return once(p,"CUSTOMIZATION_DRAWN_HAIR",key,Map.of("creationId",creationId,"expectedRevision",expectedRevision),operation->{
+            long revision=db.sql("SELECT revision FROM player_customization WHERE player_id=? FOR UPDATE").param(p).query(Long.class).single();
+            if(revision!=expectedRevision) throw new ApiProblem(409,"CUSTOMIZATION_CHANGED","꾸미기 상태가 바뀌었어요. 다시 불러와 주세요.");
+            var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look");
+            if(!"human".equals(base.path("type").asText())) throw new ApiProblem(422,"HUMAN_ONLY","그린 헤어는 사람 캐릭터 전용입니다.");
+            int owned=db.sql("SELECT count(*) FROM player_creations WHERE player_id=? AND kind='drawing' AND slot=? AND data->>'kind'='hair' AND data->>'art' LIKE 'data:image/png;base64,%'")
+                .params(p,creationId.toString()).query(Integer.class).single();
+            if(owned!=1) throw new ApiProblem(404,"DRAWING_NOT_FOUND","보관한 헤어 그림을 찾지 못했어요.");
+            var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped"); equipped.remove("hairItem");
+            base.put("drawnHair",creationId.toString());
+            db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
+                .params(json.writeValueAsString(equipped),json.writeValueAsString(base),p).update();
+            return view(p);
+        });
+    }
+
+    @Transactional(readOnly=true)
+    public byte[] drawnHairImage(UUID creationId) {
+        String art=db.sql("SELECT data->>'art' FROM player_creations WHERE kind='drawing' AND slot=? AND data->>'kind'='hair' ORDER BY updated_at DESC LIMIT 1")
+            .param(creationId.toString()).query(String.class).optional()
+            .orElseThrow(()->new ApiProblem(404,"DRAWING_NOT_FOUND","헤어 그림을 찾지 못했어요."));
+        var match=PNG_DATA.matcher(art);
+        if(!match.matches()) throw new ApiProblem(422,"INVALID_DRAWING","헤어 그림 형식이 올바르지 않습니다.");
+        try {
+            byte[] png=Base64.getDecoder().decode(match.group(1));
+            byte[] signature={(byte)0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a};
+            if(png.length<signature.length || !Arrays.equals(signature,Arrays.copyOf(png,signature.length)))
+                throw new ApiProblem(422,"INVALID_DRAWING","헤어 그림이 PNG 파일이 아닙니다.");
+            return png;
+        } catch(IllegalArgumentException e) { throw new ApiProblem(422,"INVALID_DRAWING","헤어 그림을 읽지 못했어요."); }
     }
     public Object house(UUID account,JsonNode items,long revision,String key) {
         UUID p=player(account);
