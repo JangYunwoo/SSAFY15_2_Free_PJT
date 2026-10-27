@@ -7,7 +7,7 @@ import ItemIcon from './ItemIcon.jsx';
 //  입어 본 순서를 기억해 하나를 벗으면 그 옷 때문에 벗겨졌던 부위도 되돌아옴 · 사지 않고 나가면 원래 착장 (미리보기만 지움)
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
 const TITLES = Object.fromEntries(WEAR_SLOTS);
-const icons = { top: '👕', bottom: '👖', onepiece: '👗', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒' };
+const icons = { top: '👕', bottom: '👖', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒' };
 
 
 export default function FittingRoom({ engine, player }) {

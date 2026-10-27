@@ -9,11 +9,11 @@ import Portrait from './Portrait.jsx';
 // 👕 옷장 (폰 · 집 안 옷장): 오른쪽 판 + 왼쪽에 내 주민을 크게 (얼굴 · 머리 탭이면 얼굴로 줌)
 //  얼굴 · 피부톤 · 머리 · 신발/바지 색은 무료로 바로 바뀜 (engine.changeBase)
 //  옷은 가진 것만 입기/해제 (engine.changeLook) · 코디는 지금 입은 옷 조합을 저장해 두고 한 번에 입기
-//  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
+//  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 니트 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
 const TABS = [['face', '얼굴'], ['skin', '피부톤'], ['hair', '머리'], ['clothes', '옷']];
-const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['outer', '아우터'], ['legwear', '스타킹·양말'], ['shoe', '신발'], ['etc', '소품']];
-const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'outer', 'legwear', 'shoe'];
+const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['knit', '니트'], ['outer', '아우터'], ['legwear', '스타킹·양말'], ['shoe', '신발'], ['etc', '소품']];
+const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'knit', 'outer', 'legwear', 'shoe'];
 // 꾸미기 부위 → 옷장 칸 (스타킹 · 양말 = 스타킹·양말 · 신발 = 신발 · 모자 · 소품 · 가방 = 소품)
 const catOf = (slot) => ({ stocking: 'legwear', socks: 'legwear', shoes: 'shoe' }[slot] || (CLOTH_CATS.includes(slot) ? slot : 'etc'));
 const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);

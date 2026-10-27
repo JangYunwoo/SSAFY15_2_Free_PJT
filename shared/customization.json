@@ -26,15 +26,16 @@
     },
     {
       "id": "overalls_denim",
-      "kind": "top",
+      "kind": "bottom",
       "name": "청멜빵",
       "price": 520,
       "style": "overalls",
       "colors": [
-        "#ffffff",
-        "#5b84c4"
+        "#2f4a72",
+        "#e8d7a6",
+        "#c9ced4"
       ],
-      "slot": "onepiece"
+      "slot": "bottom"
     },
     {
       "id": "jacket_brown",
@@ -524,6 +525,288 @@
       ],
       "slot": "onepiece",
       "costume": true
+    },
+    {
+      "id": "hoodie_ivory_pocket",
+      "kind": "top",
+      "name": "아이보리 포켓 후드티",
+      "price": 450,
+      "style": "pockethood",
+      "colors": [
+        "#f3ead7",
+        "#f08a3c"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "shirt_white_over",
+      "kind": "top",
+      "name": "화이트 오버핏 셔츠",
+      "price": 380,
+      "style": "overshirt",
+      "colors": [
+        "#fbfbf8",
+        "#e1e5ec"
+      ],
+      "slot": "top",
+      "fit": "over",
+      "len": -2.0
+    },
+    {
+      "id": "tee_charcoal",
+      "kind": "top",
+      "name": "차콜 반팔티",
+      "price": 280,
+      "style": "tee",
+      "colors": [
+        "#45474e"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "tee_raglan_blue",
+      "kind": "top",
+      "name": "아이보리 블루 나그랑 반팔티",
+      "price": 320,
+      "style": "raglan",
+      "colors": [
+        "#f3ead7",
+        "#6f9fd8"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "tee_stripe_ringer",
+      "kind": "top",
+      "name": "스트라이프 반팔티",
+      "price": 320,
+      "style": "ringer",
+      "colors": [
+        "#f3ead7",
+        "#86c2ec",
+        "#8c2a3c"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "sweat_henley_ivory",
+      "kind": "top",
+      "name": "헨리넥 맨투맨",
+      "price": 400,
+      "style": "henley",
+      "colors": [
+        "#f1e8d3",
+        "#d8cbb0"
+      ],
+      "slot": "top",
+      "fit": "over",
+      "len": -0.85
+    },
+    {
+      "id": "shirt_gingham_blue",
+      "kind": "top",
+      "name": "블루 잔체크 셔츠",
+      "price": 380,
+      "style": "gingham",
+      "colors": [
+        "#8fc4ee",
+        "#ffffff"
+      ],
+      "slot": "top",
+      "len": -0.8
+    },
+    {
+      "id": "knit_white_over",
+      "kind": "top",
+      "name": "화이트 오버핏 니트",
+      "price": 480,
+      "style": "vknit",
+      "colors": [
+        "#f6f3ea",
+        "#e6e0d1"
+      ],
+      "slot": "knit",
+      "fit": "over",
+      "len": -0.3
+    },
+    {
+      "id": "jacket_beige_shirt",
+      "kind": "top",
+      "name": "베이지 자켓",
+      "price": 650,
+      "style": "shirtjacket",
+      "colors": [
+        "#d8c19c",
+        "#bea57e"
+      ],
+      "slot": "outer",
+      "fit": "over",
+      "len": -1.15
+    },
+    {
+      "id": "zipup_black_over",
+      "kind": "top",
+      "name": "블랙 오버핏 후드집업",
+      "price": 550,
+      "style": "zipover",
+      "colors": [
+        "#23262e",
+        "#121419"
+      ],
+      "slot": "outer",
+      "fit": "over",
+      "len": -1
+    },
+    {
+      "id": "shirt_flannel_check",
+      "kind": "top",
+      "name": "공대생 체크셔츠",
+      "price": 420,
+      "style": "flannel",
+      "colors": [
+        "#2a2a2f",
+        "#f4f3ef",
+        "#9b9ea6"
+      ],
+      "slot": "outer",
+      "fit": "over",
+      "len": -1.2
+    },
+    {
+      "id": "bermuda_cargo_navy",
+      "kind": "bottom",
+      "name": "네이비 버뮤다 카고 팬츠",
+      "price": 420,
+      "style": "bermuda",
+      "colors": [
+        "#2f3b5c"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "id": "bermuda_cargo_khaki",
+      "kind": "bottom",
+      "name": "카키 카고 버뮤다 팬츠",
+      "price": 420,
+      "style": "bermuda",
+      "colors": [
+        "#9b966a",
+        "#f3ead7"
+      ],
+      "slot": "bottom",
+      "drawstring": true
+    },
+    {
+      "id": "wide_jeans_light",
+      "kind": "bottom",
+      "name": "와이드 연청 워싱 팬츠",
+      "price": 480,
+      "style": "wide",
+      "colors": [
+        "#9fbad6",
+        "#cddff0"
+      ],
+      "slot": "bottom",
+      "fade": true
+    },
+    {
+      "id": "wide_jeans_black",
+      "kind": "bottom",
+      "name": "흑청 와이드 팬츠",
+      "price": 480,
+      "style": "wide",
+      "colors": [
+        "#2b303b"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "id": "wide_pants_brown",
+      "kind": "bottom",
+      "name": "브라운 와이드 팬츠",
+      "price": 450,
+      "style": "wide",
+      "colors": [
+        "#7a5236"
+      ],
+      "slot": "bottom",
+      "loop": true
+    },
+    {
+      "id": "wide_pinstripe_navy",
+      "kind": "bottom",
+      "name": "네이비 스트라이프 와이드 팬츠",
+      "price": 500,
+      "style": "wide",
+      "colors": [
+        "#273452",
+        "#f2f1ec"
+      ],
+      "slot": "bottom",
+      "pin": true,
+      "pleat": true,
+      "wide": 1.1
+    },
+    {
+      "id": "tie_red",
+      "kind": "acc",
+      "name": "레드 넥타이",
+      "price": 250,
+      "style": "tie",
+      "colors": [
+        "#d1283a"
+      ],
+      "slot": "neckAcc"
+    },
+    {
+      "id": "shoes_hightop_yellow",
+      "kind": "shoes",
+      "name": "노란 하이탑 운동화",
+      "price": 420,
+      "style": "hightop",
+      "colors": [
+        "#ffd23f",
+        "#ffffff"
+      ],
+      "slot": "shoes"
+    },
+    {
+      "id": "shoes_sneaker_white",
+      "kind": "shoes",
+      "name": "화이트 운동화",
+      "price": 380,
+      "style": "sneaker",
+      "colors": [
+        "#f8f8f5",
+        "#e2dfd8"
+      ],
+      "slot": "shoes"
+    },
+    {
+      "id": "sunglasses_star",
+      "kind": "acc",
+      "name": "별 선글라스",
+      "price": 300,
+      "style": "starglasses",
+      "colors": [
+        "#d9a93a",
+        "#ffd23f"
+      ],
+      "slot": "faceAcc"
+    },
+    {
+      "id": "bag_mackerel",
+      "kind": "bag",
+      "name": "고등어 크로스백",
+      "price": 550,
+      "style": "mackerelbag",
+      "colors": [
+        "#2f5487",
+        "#f6f6f2",
+        "#ffd23f",
+        "#ff8a3c"
+      ],
+      "slot": "bag"
     },
     {
       "id": "sofa_mint",
