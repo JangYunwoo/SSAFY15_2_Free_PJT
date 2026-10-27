@@ -61,6 +61,8 @@ import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
+import { npcOnboarding } from './npcOnboarding.js';
+import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NOTEBOOK_KEY } from './npcNotebook.js';
@@ -981,6 +983,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸을 흐리게 (1025 #8)
       offer: !!dialog.talk && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
       // [🚩 신고] (설계 14-2 11단계): 서버가 준 주민 대답에만 · 한 대답에 한 번
+      onboarding: dialog.onboarding || null,
       report: !!dialog.talk && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
   }
   // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸) · hint 줄 아래 한 줄. 생각하는 중엔 안 보임
@@ -1015,6 +1018,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 캐릭터 밖 AI 고지 (설계 7-2, 문구는 17장 6번 초안): 처음 LLM 주민 대화창을 열 때 한 번, 대화창 밖 토스트
     if (dialog.talk && firstAiNotice()) toast(`🤖 ${AI_NOTICE}`);
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
+    if (it.llm === 'rangi' && save.member && save.authenticated) {
+      npcOnboarding.setOwner(save.playerId);
+      npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }).catch(() => {});
+    }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
     if (dialog.talk) dialog.tick = setInterval(() => { if (dialog === opened && !opened.thinking) pushDialog(); else if (dialog !== opened) clearInterval(opened.tick); }, 15000);
     // 공용 주민에게 말을 걸면 모든 화면에서 멈춤 (5-5, 회원만 — 서버가 섬에 알림). 붙잡을 몫을 다 썼으면 주민은 하던 일을 하며 들음
@@ -2694,6 +2701,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const timer = new THREE.Timer();
   timer.connect(document);
   let raf = 0, shadowKey = NaN, shadowFrame = 0;
+  const titleFocus = new THREE.Vector3();
+  // 섬 그리기 (타이틀 · 월드): 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
+  function renderIsland() {
+    const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = sk !== shadowKey || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
+    shadowKey = sk;
+    camera.updateMatrixWorld();
+    world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
+    renderer.render(world.scene, camera);
+    renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
+  }
   // 🐞 버그 신고에 붙일 FPS (1초 평균)
   let fps = 0, fpsN = 0, fpsT0 = 0;
   function frame(ts) {
@@ -2712,11 +2731,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const a = tcam.a + Math.sin(t * 0.13) * 0.4;
       camera.position.set(tcam.x + Math.sin(a) * tcam.r, tcam.h, tcam.z + Math.cos(a) * tcam.r);
       camera.lookAt(tcam.x, tcam.ly, tcam.z);
-      world.update(dt, t, null);
+      titleFocus.set(tcam.x, 0, tcam.z);
+      world.update(dt, t, null, null, titleFocus); // 보는 곳 둘레만 나무 · 나무 그림자 (안 넘기면 섬 전체를 그림)
       tickClock(dt);
       dayNight.update(gameMinutes / 60, t, camera.position);
-      world.followSun(new THREE.Vector3(tcam.x, 0, tcam.z));
-      renderer.render(world.scene, camera);
+      world.followSun(titleFocus);
+      renderIsland();
     } else if (mode === 'make') {
       // 넓은 화면: 왼쪽 판 · 오른쪽 캐릭터 / 좁은 화면: 아래 판 · 위 캐릭터
       const cam2 = stage.camera;
@@ -2737,18 +2757,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       avatar.animate(dt, t, { wave: !face && !makeView.dragging && Math.floor(t / 3) % 2 === 0, yaw: makeYaw + makeView.spin, fidget: true });
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
-      if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }
+      if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null, tour.focus); tickClock(dt); if (tour.update(dt)) endTour(); }
       else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); }
       syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
-      // 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
-      const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
-      renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = sk !== shadowKey || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
-      shadowKey = sk;
-      renderer.render(world.scene, camera);
-      renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
+      renderIsland();
     } else if (mode === 'interior' && interior) {
       const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().casinoTutorialOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = mirrorView();
@@ -2941,6 +2955,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const d = dialog;
       if (!d?.talk || d.thinking || !b) return;
       sfx.click();
+      if (b.action?.startsWith('onboarding_')) {
+        try {
+          if (b.action === 'onboarding_start') await npcOnboarding.start();
+          else if (b.action === 'onboarding_skip') await npcOnboarding.skip();
+          else if (b.action === 'onboarding_restart') await npcOnboarding.restart();
+          else if (b.action === 'onboarding_retry_generation') { await retryGenerationJob(npcOnboarding.snapshot?.evidence?.jobId); await npcOnboarding.refresh(); }
+          else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }
+          else { closeDialog(); openGarage(b.action === 'onboarding_open_garage' ? 'create' : 'mine'); return; }
+          if (dialog === d) { d.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); }
+        } catch (e) { toast(e?.message || '안내 상태를 갱신하지 못했어요.'); }
+        return;
+      }
       if (b.action === 'accept') { closeDialog(); return; } // 새 부탁 [👍 수락하기] → 받은 채로 대화 끝
       d.accept = false;
       if (b.action === 'talk') { gaEvent('npc_action', { npc_code: d.talk.def.code, action: 'talk', place: '' }); d.buttons = null; d.expand = null; pushDialog(); return; }
@@ -3029,6 +3055,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     tutorialSkip() { tutorial.skip(); canvas.focus({ preventScroll: true }); },
     tutorialQuit() { tutorial.quit(); canvas.focus({ preventScroll: true }); },
     tutorialRestart() { if (mode !== 'world' && mode !== 'interior') return; hideHint(); tutorial.restart(); },
+    openRacingCenter() {
+      const entrance = world.interactables.find((item) => item.game === 'racing');
+      if (entrance) enterRacing(entrance);
+    },
     closeHowto() { tutorial.closeHowto(); canvas.focus({ preventScroll: true }); },
     // 카드의 바로 하기 버튼: 말 걸기는 가까운 이웃까지 길 안내, 나머지는 그 창을 엶 (카드가 지도 · 퀘스트를 가리는 좁은 화면에서도 진행)
     tutorialAct() {
@@ -3624,6 +3654,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode === 'world') rebuildPlayer();
       net.lookChanged(S.look);
       toast('그린 아이템을 적용했어요.');
+    },
+    async applyDrawnHair(creationId) {
+      const result = await save.applyDrawnHair(creationId);
+      if (!result.ok) throw new Error(result.message);
+      interior?.setLook(S.look); if (mode === 'world') rebuildPlayer(); net.lookChanged(S.look);
+      toast('그린 헤어를 적용했어요.'); return result;
     },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${(CUSTOM_ITEMS[itemId] || ITEMS[itemId]).name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
     async refreshCustomization() { await save.loadCustomization(); return { ok: true }; },

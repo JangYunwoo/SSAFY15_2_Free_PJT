@@ -76,8 +76,10 @@ export function normalizeLook(l) {
 
 // 미니게임 속 사람들 (팀원·상대·관중)
 const ACC = { bunny: '#ffd6e0', cat: '#ffffff', bear: '#e6c8a0', dog: '#9a6a43', squirrel: '#f6e2c4', sheep: '#ffffff', deer: '#f6e6cf' };
-export function npcLook({ shirt = '#f7f3ea', pants = '#3a3f4a', hair = '#3b2416', shoe = '#7a5a43', skin = '#f2c29b', number = null, type = 'human', fur, accent, muzzle, hairStyle = 'short' } = {}) {
-  return { type, shirt, pants, hair, shoe, skin, number, fur: fur || skin, accent: accent || ACC[type] || '#ffffff', hat: 'none', hairStyle, ...(muzzle && { muzzle }) };
+// 주둥이가 있는 동물 · NPC 는 주둥이 · 입술 대신 ":)" 미소 한 줄 (mouth: 'smile', 옷장 입 목록에 없는 NPC 전용 값)
+const MUZZLE_TYPES = new Set(['squirrel', 'bear', 'dog', 'deer']);
+export function npcLook({ shirt = '#f7f3ea', pants = '#3a3f4a', hair = '#3b2416', shoe = '#7a5a43', skin = '#f2c29b', number = null, type = 'human', fur, accent, hairStyle = 'short' } = {}) {
+  return { type, shirt, pants, hair, shoe, skin, number, fur: fur || skin, accent: accent || ACC[type] || '#ffffff', hat: 'none', hairStyle, ...(MUZZLE_TYPES.has(type) && { mouth: 'smile' }) };
 }
 
 // 옷 · 소품 아이템: 꾸미기 상점(shared/customization.json) → 없으면 기본 상점(shared/items.json)
@@ -148,6 +150,43 @@ function printMats(id) {
     }));
   }
   return printCache.get(id);
+}
+
+const DRAWN_HAIR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const drawnHairCache = new Map();
+const drawnHairGeo = () => (GC.drawnHair ||= (() => {
+  const nx = 28, ny = 20, pos = [], uv = [], idx = [];
+  for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) {
+    const u = x / nx, v = y / ny, px = (u - 0.5) * 13.4, py = -4.2 + v * 11.5;
+    const q = Math.max(0.04, 1 - (px / 6.1) ** 2 - ((py - 0.6) / 6.4) ** 2);
+    pos.push(px, py, 5.48 * Math.sqrt(q) + 0.2); uv.push(u, v);
+  }
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const a = y * (nx + 1) + x, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+})());
+function drawnHairMaterial(source) {
+  if (!drawnHairCache.has(source)) drawnHairCache.set(source, new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d', { willReadFrequently: true }); context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const r = pixels.data[i], g = pixels.data[i + 1], b = pixels.data[i + 2];
+        const white = Math.min(r, g, b), spread = Math.max(r, g, b) - white;
+        pixels.data[i + 3] = white > 238 && spread < 18 ? 0 : Math.max(40, pixels.data[i + 3]);
+      }
+      context.putImageData(pixels, 0, 0);
+      const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+      resolve(charMat({ map: texture, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    };
+    image.onerror = () => { drawnHairCache.delete(source); resolve(null); };
+    image.src = source;
+  }));
+  return drawnHairCache.get(source);
 }
 
 // ---------- 사람 몸: 매끈한 회전체 (동숲 느낌) ----------
@@ -1085,6 +1124,13 @@ export class Avatar {
       case 'cat': for (const sx of [-0.42, 0.42]) add(head, torus(Math.PI, 0.3), '#8a3b2b', sx, hc - 1.45, 4.62, 0.42, 0.42, 0.42).rotation.z = Math.PI; break;
       case 'open': add(head, halfSph(), '#8a3b2b', 0, hc - 1.3, 4.5, 0.75, 0.6, 0.4).rotation.x = Math.PI; add(head, sph(14, 10), '#ff8fa3', 0, hc - 1.75, 4.62, 0.4, 0.2, 0.2); break;
       case 'none': break;
+      case 'smile': {
+        // NPC 미소: 코 아래 살짝 띄운 얇은 U자 한 줄 · 얼굴 곡면을 따라 아래쪽을 뒤로 눕혀 묻히거나 뜨지 않게 · 끝은 둥글게
+        const g = new THREE.Group(), R = 0.36, w = 0.19; g.position.set(0, (hc - 1.42) * this.s, 4.75 * this.s); g.rotation.x = 0.32; head.add(g);
+        add(g, torus(Math.PI, w), '#3b2a20', 0, 0, 0, R, R, R * 0.7).rotation.z = Math.PI;
+        for (const sx of [-1, 1]) add(g, sph(10, 8), '#3b2a20', sx * R, 0, 0, R * w, R * w, R * w * 0.7);
+        break;
+      }
       default: add(head, sph(14, 10), '#8a3b2b', 0, hc - 1.65, 4.55, 0.55, 0.24, 0.2);
     }
     if (look.brows === 'round' || look.brows === 'thick') {
@@ -1114,6 +1160,12 @@ export class Avatar {
     const geo = (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
     add(head, geo, h, 0, hc, 0, 1);
     add(head, geo, hairInside(h), 0, hc, 0, 1);
+    const drawnSource = typeof look.drawnHairArt === 'string' && look.drawnHairArt.startsWith('data:image/png;base64,') ? look.drawnHairArt
+      : DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
+    if (drawnSource) {
+      const custom = add(head, drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
+      drawnHairMaterial(drawnSource).then((material) => { if (material) { custom.material = material; custom.visible = true; } });
+    }
     const [rx, , rz] = PROP.human.head3;
     if (st === 'bob' && !covered) {
       const pin = new THREE.Group(); pin.position.set(3.25 * this.s, (hc + 4.1) * this.s, 4.35 * this.s); pin.rotation.set(-0.75, 0.6, 0.55); head.add(pin); // 가르마 옆 머리카락 위
@@ -1149,7 +1201,7 @@ export class Avatar {
         this.ears.push(ear);
       }
     } else if (t === 'squirrel' || t === 'bear' || t === 'dog' || t === 'deer') {
-      add(head, sph(16, 12), look.muzzle ? M(look.muzzle) : acc, ...at(0, -0.1, 0.33), 0.17 * K, 0.12 * K, 0.1 * K); // 주둥이 (muzzle: 귀와 다른 색 · 없으면 accent)
+      if (look.mouth !== 'smile') add(head, sph(16, 12), acc, ...at(0, -0.1, 0.33), 0.17 * K, 0.12 * K, 0.1 * K); // 주둥이 (NPC 미소 얼굴엔 없음)
       add(head, sph(14, 10), '#3b2a20', ...at(0, -0.05, 0.46), 0.055 * K);
       if (t === 'squirrel') {
         for (const sx of [-1, 1]) add(head, lathe('ear', EAR), fur, ...at(sx * 0.25, 0.46, 0), 0.1 * K, 0.22 * K, 0.06 * K).rotation.z = -sx * 0.3;

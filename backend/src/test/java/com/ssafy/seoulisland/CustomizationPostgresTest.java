@@ -112,6 +112,41 @@ class CustomizationPostgresTest {
         assertThat(human.call("GET","/me/customization/outfits",null,null,200).path("items").size()).isEqualTo(9);
     }
 
+    @Test void saved_hair_drawing_previews_applies_and_clears_when_deleted() throws Exception {
+        Browser human=new Browser(), other=new Browser(), cat=new Browser();
+        human.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        other.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","m"),200);
+        cat.call("PUT","/me/customization/profile",null,Map.of("type","cat","gender","m"),200);
+        db.sql("UPDATE players SET coin_balance=1000 WHERE id=?").param(human.player).update();
+        human.buy("hair_curly","hair-buy",200); human.equip("hairItem","hair_curly",200);
+
+        String id=UUID.randomUUID().toString();
+        String art="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL1WQAAAABJRU5ErkJggg==";
+        var drawing=Map.of("name","my hair","data",Map.of("kind","hair","art",art));
+        human.call("PUT","/me/creations/drawing/"+id,null,drawing,200);
+        long revision=human.state().path("revision").asLong();
+
+        var applied=human.call("PUT","/me/customization/drawn-hair","hair-apply",Map.of("creationId",id,"expectedRevision",revision),200);
+        assertThat(applied.path("look").path("drawnHair").asText()).isEqualTo(id);
+        assertThat(applied.path("equipped").has("hairItem")).isFalse();
+        other.call("PUT","/me/customization/drawn-hair","steal",Map.of("creationId",id,"expectedRevision",other.state().path("revision").asLong()),404);
+        human.call("PUT","/me/customization/drawn-hair","stale",Map.of("creationId",id,"expectedRevision",revision),409);
+
+        var imageRequest=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/appearance/drawn-hair/"+id+".png"))
+                .GET().build();
+        var imageResponse=human.http.send(imageRequest,HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(imageResponse.statusCode()).isEqualTo(200);
+        assertThat(imageResponse.headers().firstValue("Content-Type")).hasValue("image/png");
+        assertThat(imageResponse.body()).isNotEmpty();
+
+        String catId=UUID.randomUUID().toString();
+        cat.call("PUT","/me/creations/drawing/"+catId,null,Map.of("name","cat hair","data",Map.of("kind","hair","art",art)),200);
+        cat.call("PUT","/me/customization/drawn-hair","cat-hair",Map.of("creationId",catId,"expectedRevision",cat.state().path("revision").asLong()),422);
+
+        human.call("DELETE","/me/creations/drawing/"+id,null,null,204);
+        assertThat(human.state().path("look").has("drawnHair")).isFalse();
+    }
+
     @Test void wear_slots_layer_and_onepiece_replaces_top_and_bottom() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);

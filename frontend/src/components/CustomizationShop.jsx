@@ -3,8 +3,6 @@ import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, wearPatch } from 
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
 import FittingRoom from './FittingRoom.jsx';
-import AppearancePhotoSuggestions from './AppearancePhotoSuggestions.jsx';
-import CATALOG from '../data/catalog.js';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 // 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지
@@ -59,28 +57,6 @@ function ItemShop({ engine, player, kind }) {
     }
     return { ok: true };
   });
-  const previewFaceSuggestion = (candidate) => {
-    const next = Object.fromEntries(candidate.itemIds.map((id) => [CUSTOM_ITEMS[id].slot, id]));
-    setTrial(next); setSelected(next[slot] || null); engine.previewLook(trialPatch(next));
-  };
-  const applyFaceSuggestion = (candidate) => action(async () => {
-    for (const id of candidate.itemIds) {
-      const item = CUSTOM_ITEMS[id];
-      if (!player.inventory[id]) { const bought = await engine.buy(id); if (bought?.ok === false) return bought; }
-      const equipped = await engine.changeLook({ [item.slot]: id }, 'wear'); if (equipped?.ok === false) return equipped;
-    }
-    return { ok: true };
-  }, {});
-  const applyHairSuggestion = (candidate) => action(async () => {
-    const item = customItems('hair').find((value) => value.patch?.hairStyle === candidate.patch.hairStyle);
-    if (item) {
-      if (!player.inventory[item.id]) { const bought = await engine.buy(item.id); if (bought?.ok === false) return bought; }
-      const equipped = await engine.changeLook({ hairItem: item.id }, 'wear'); if (equipped?.ok === false) return equipped;
-    } else {
-      const changed = await engine.changeBase({ hairStyle: candidate.patch.hairStyle }); if (changed?.ok === false) return changed;
-    }
-    return engine.changeBase({ hair: candidate.patch.hair });
-  });
   if (!player.customReady) return <div><p>꾸미기 정보를 불러와야 구매할 수 있어요.</p><button className="btn" onClick={() => action(() => engine.refreshCustomization())}>다시 불러오기</button><p role="alert">{message}</p></div>;
   const reset = BARE[slot] || 'none';
   const ownedOnly = kind === 'wardrobe' || kind === 'homeEdit';
@@ -88,11 +64,6 @@ function ItemShop({ engine, player, kind }) {
     <p className="shop-desc">{slot === 'furniture' ? '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.'
       : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈·코·입이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈·입은 옷장에서 무료로 골라요.'
       : '한 번 구매하면 계속 사용할 수 있어요. 다른 부위끼리는 겹쳐 입고 같은 부위는 바꿔 입어요. 한벌옷을 입으면 상의·하의를 벗어요.'}</p>
-    {kind === 'clinic' && <AppearancePhotoSuggestions target="face" onPreview={previewFaceSuggestion} onApply={applyFaceSuggestion} />}
-    {kind === 'salon' && <AppearancePhotoSuggestions target={player.look.type === 'human' ? 'hair' : 'fur'}
-      palette={player.look.type === 'human' ? CATALOG.hairColors : CATALOG.furColors}
-      onPreview={(candidate) => engine.previewLook(candidate.patch)}
-      onApply={player.look.type === 'human' ? applyHairSuggestion : (candidate) => action(() => engine.changeBase(candidate.patch))} />}
     {slot === 'hairItem' && player.look.type !== 'human' ? <p>헤어 아이템은 사람 캐릭터 전용이에요. 동물도 옷과 액세서리를 착용할 수 있어요.</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>
       <div className="item-grid">{list.filter((it) => !ownedOnly || player.inventory[it.id]).map((item) => {

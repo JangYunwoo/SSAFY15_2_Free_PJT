@@ -261,9 +261,12 @@ export class Save {
       return { ok: true };
     } catch (e) {
       if (owner === this.owner && e.status && e.status !== 0) this.pendingCustom.delete(signature);
-      if (e.code === 'LAYOUT_CHANGED' && owner === this.owner) await this.loadCustomization().catch(() => {});
+      if (['LAYOUT_CHANGED', 'CUSTOMIZATION_CHANGED'].includes(e.code) && owner === this.owner) await this.loadCustomization().catch(() => {});
       return { ok: false, code: e.code, message: e.message || '저장하지 못했어요. 다시 시도해 주세요.' };
     } finally { if (owner === this.owner) { this.customBusy = false; this.publish(); } }
+  }
+  async applyDrawnHair(creationId) {
+    return this.memberAction(`drawn-hair:${creationId}`, (key) => customizationApi.applyDrawnHair(creationId, this.customRevision, key));
   }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
   inUse(id) {
