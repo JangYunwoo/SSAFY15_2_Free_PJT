@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { npcOnboarding } from '../../game/npcOnboarding.js';
 import { useUi } from '../../game/ui.js';
 import { newKey } from '../../api/v1.js';
 import { uploadImage } from '../../api/generationApi.js';
@@ -307,6 +308,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
         const res = await engine?.refreshMyCar?.();
         if (res && res.applied === false && res.reason) { setNotice({ kind: 'warn', text: `장착은 됐지만 섬의 차에 입히지 못했어요 (${res.reason}). 기본 겉모습으로 탑니다.` }); return; }
       }
+      void npcOnboarding.refresh();
       setNotice({ kind: 'success', text: '장착했어요! 섬에서 V 로 불러 타 보세요.' });
     } catch (e) {
       if (ownerRef.current !== who) return;

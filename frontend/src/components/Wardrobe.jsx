@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import CATALOG, { ITEMS, isFree, FACES, HAIR_STYLES, ITEM_ICON } from '../data/catalog.js';
-import { CUSTOM_ITEMS, WEAR_SLOTS, BARE } from '../data/customization.js';
+import { CUSTOM_ITEMS, WEAR_SLOTS, BARE, CLINIC_PARTS, clinicItem } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
 import { normalizeLook, SKIN_TONES } from '../game/character.js';
 import { toast } from '../game/ui.js';
@@ -93,8 +93,9 @@ function Swatches({ list, value, onPick, label }) {
   );
 }
 
-// 얼굴: 기본 눈 · 입 · 눈썹 · 볼은 무료 · 성형외과에서 산 눈 · 코 · 입은 같은 칸에 이어서 (누르면 장착/해제)
-const FACE_ROWS = [['eyes', '눈', 'eyeItem'], ['nose', '코', 'noseItem'], ['mouth', '입', 'mouthItem'], ['brows', '눈썹'], ['cheek', '볼']];
+// 얼굴: 기본 눈썹 · 눈 · 입 · 볼은 무료 · 성형외과에서 산 눈썹 · 눈 · 코 · 입 · 볼은 같은 칸에 이어서 (누르면 장착/해제) · 카드 그림은 그 부위만
+//  손님은 성형외과 모양을 아이템 없이 바로 끼므로 지금 낀 모양만 한 칸 보임
+const FACE_ROWS = CLINIC_PARTS.map(([slot, part, label]) => [part, label, slot]);
 function FaceTab({ engine, look, player }) {
   const inv = player.inventory || {};
   const bought = (slot) => (player.member && slot ? Object.values(CUSTOM_ITEMS).filter((it) => it.slot === slot && inv[it.id] > 0) : []);
@@ -102,31 +103,40 @@ function FaceTab({ engine, look, player }) {
     <>
       {FACE_ROWS.map(([part, label, slot]) => {
         const mine = bought(slot);
-        if (part === 'nose' && !mine.length) return null; // 코는 성형외과에서 산 게 있을 때만
         const noItem = !look[slot] || look[slot] === 'none';
+        const guestPick = !player.member && slot && clinicItem(part, look[part]);
         return (
           <section key={part} className="wd-section">
             <h3>{label}</h3>
             <div className="wd-grid faces">
-              {part === 'nose' ? (
-                <button type="button" className={`wd-card${noItem ? ' on' : ''}`} title="기본 코" onClick={() => !noItem && engine.changeLook({ noseItem: 'none' }, 'wear')}>
-                  <Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={64} />
-                  <small>기본 코</small>
-                </button>
-              ) : FACES[part].map((o) => {
+              {part === 'nose' ? (() => {
+                const on = noItem && look.nose === 'base';
+                return (
+                  <button type="button" className={`wd-card${on ? ' on' : ''}`} title="기본 코" onClick={() => !on && (player.member ? engine.changeLook({ noseItem: 'none' }, 'wear') : engine.changeBase({ nose: 'base' }))}>
+                    <Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={64} part={part} />
+                    <small>기본 코</small>
+                  </button>
+                );
+              })() : FACES[part].map((o) => {
                 const on = look[part] === o.id && (!slot || noItem);
                 return (
                   <button key={o.id} type="button" className={`wd-card${on ? ' on' : ''}`} title={o.name} onClick={() => !on && engine.changeBase({ [part]: o.id })}>
-                    <Portrait look={{ ...look, [part]: o.id, hat: 'none' }} size={64} />
+                    <Portrait look={{ ...look, [part]: o.id, hat: 'none' }} size={64} part={part} />
                     <small>{o.name}</small>
                   </button>
                 );
               })}
+              {guestPick && (
+                <button type="button" className="wd-card on" title={guestPick.name}>
+                  <Portrait look={{ ...look, hat: 'none' }} size={64} part={part} />
+                  <small>{guestPick.name}</small>
+                </button>
+              )}
               {mine.map((it) => {
                 const on = look[slot] === it.id;
                 return (
                   <button key={it.id} type="button" className={`wd-card${on ? ' on' : ''}`} title={it.name} onClick={() => engine.changeLook({ [slot]: on ? 'none' : it.id }, 'wear')}>
-                    <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} />
+                    <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} part={part} />
                     <small>{on ? '해제' : it.name}</small>
                   </button>
                 );

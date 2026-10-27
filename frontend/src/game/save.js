@@ -6,7 +6,7 @@
 import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
 import { walletApi } from '../api/walletApi.js';
-import { newKey } from '../api/v1.js';
+import { call, newKey } from '../api/v1.js';
 import { gameApi } from '../api/gameApi.js';
 import { MinigameTickets } from './minigameTickets.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
@@ -129,6 +129,13 @@ export class Save {
     if (this.member) {
       const owner = this.owner;
       if (!this.authenticated) throw new Error('다시 로그인해 주세요.');
+      const nickname = name.trim();
+      if (nickname !== this.data.name) {
+        const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
+        if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
+        this.data.name = me.player.nickname;
+        if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+      }
       if (!this.customReady) await this.loadCustomization();
       if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
       if (!this.configured) {
@@ -261,9 +268,15 @@ export class Save {
       return { ok: true };
     } catch (e) {
       if (owner === this.owner && e.status && e.status !== 0) this.pendingCustom.delete(signature);
-      if (e.code === 'LAYOUT_CHANGED' && owner === this.owner) await this.loadCustomization().catch(() => {});
+      if (['LAYOUT_CHANGED', 'CUSTOMIZATION_CHANGED'].includes(e.code) && owner === this.owner) await this.loadCustomization().catch(() => {});
       return { ok: false, code: e.code, message: e.message || '저장하지 못했어요. 다시 시도해 주세요.' };
     } finally { if (owner === this.owner) { this.customBusy = false; this.publish(); } }
+  }
+  async applyDrawnHair(creationId) {
+    return this.memberAction(`drawn-hair:${creationId}`, (key) => customizationApi.applyDrawnHair(creationId, this.customRevision, key));
+  }
+  async applyDrawnTop(creationId) {
+    return this.memberAction(`drawn-top:${creationId}`, (key) => customizationApi.applyDrawnTop(creationId, this.customRevision, key));
   }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
   inUse(id) {
@@ -293,6 +306,17 @@ export class Save {
       d.inventory[itemId] -= count; d.coins += sellPrice(it) * count; return null;
     });
   }
+  // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 벨이 모자라면 서버가 아무것도 안 바꾸고 부족한 벨을 알려 줌
+  checkout(outfit) {
+    if (!this.member) return Promise.resolve({ ok: false, message: '피팅룸 구매는 회원만 할 수 있어요.' });
+    const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
+    return this.memberAction(`checkout:${JSON.stringify(sorted)}`, (key) => customizationApi.checkout(sorted, key)).then((result) => {
+      if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none'))) {
+        this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
+      }
+      return result;
+    });
+  }
   // service: wear(무료) · clinic(얼굴) · salon(머리)
   changeLook(patch, service) {
     const d = this.data;
@@ -309,7 +333,7 @@ export class Save {
     }
     return this.trade(() => {
       let cost = 0;
-      // 성형외과(손님): 바뀐 눈 · 코 · 입마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈 · 입은 옷장에서)
+      // 성형외과(손님): 바뀐 눈썹 · 눈 · 코 · 입 · 볼마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서)
       if (service === 'clinic') {
         for (const [, k] of CLINIC_PARTS) {
           if (!(k in patch) || patch[k] === d.look[k] || (k === 'nose' && patch[k] === 'base')) continue;
@@ -329,12 +353,14 @@ export class Save {
     });
   }
   // 👕 옷장: 기본 모습 무료로 바꾸기 (얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색)
-  //  눈 · 입을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
+  //  눈썹 · 눈 · 입 · 볼을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
   changeBase(patch) {
     if (this.member) return this.memberAction(`base:${JSON.stringify(patch)}`, (key) => customizationApi.base(patch, key));
     const d = this.data, next = { ...d.look, ...patch };
+    if ('brows' in patch) next.browItem = 'none';
     if ('eyes' in patch) next.eyeItem = 'none';
     if ('mouth' in patch) next.mouthItem = 'none';
+    if ('cheek' in patch) next.cheekItem = 'none';
     if ('hairStyle' in patch) next.hairItem = 'none';
     d.look = next; this.store('look'); this.publish();
     return Promise.resolve({ ok: true });

@@ -9,7 +9,7 @@ import { signTexture } from './textures.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toonify } from './myVehicle.js';
 import { addBuildingAsset } from './seoulBuildingModels.js';
-import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart, SEONGSU, brickCourses } from './shopFront.js';
+import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart, SEONGSU, brickCourses, FRONTS } from './shopFront.js';
 
 const W = 4.4, D = 3.4;
 
@@ -126,8 +126,8 @@ export const SHOP_BUILDERS = {
   boutique(ctx) {
     const { M, add, sign, colC } = ctx;
     acShop(ctx, {
-      shop: 'boutique', label: '편집샵 들어가기', wall: SEONGSU.brick, wainscot: SEONGSU.brickDk, roof: SEONGSU.roof, seam: SEONGSU.steel, trim: SEONGSU.steel,
-      door: SEONGSU.steel, glass: SEONGSU.glass, awnings: [SEONGSU.steel, SEONGSU.cream], vines: true, bunting: false,
+      shop: 'boutique', label: '편집샵 들어가기', wall: SEONGSU.brick, wainscot: SEONGSU.brickDk, roof: SEONGSU.roof, seam: SEONGSU.steel,
+      ...FRONTS.boutique, vines: true, bunting: false,
       sign: { text: 'SEONGSU SELECT\n성수 편집샵', bg: SEONGSU.cream, fg: SEONGSU.brick, rim: SEONGSU.steel, w: 2.9, h: 1.05 },
       items: [[['#ffd166', 'tall'], ['#fff8ec', 'ball'], ['#7bc8f6', 'box']], [['#c3a6ff', 'tall'], ['#ff8fa3', 'box'], ['#fff8ec', 'ball']]],
     });
@@ -171,8 +171,7 @@ export const SHOP_BUILDERS = {
   furniture(ctx) {
     const { M, add, sign, colC } = ctx;
     acShop(ctx, {
-      shop: 'furniture', label: '가구점 들어가기', wall: '#f3d08a', wainscot: '#e3b468', roof: '#4a69b8', seam: '#344f8f', trim: '#fff6e2',
-      door: '#a9473a', glass: '#cfe8f3', awnings: ['#ff8a5c', '#ffe08a'],
+      shop: 'furniture', label: '가구점 들어가기', wall: '#f3d08a', wainscot: '#e3b468', roof: '#4a69b8', seam: '#344f8f', ...FRONTS.furniture,
       sign: { text: '논현 가구점', bg: '#fff6e2', fg: '#a9473a', rim: '#a9473a', deco: '♣ ✿ ♣', w: 2.6, h: 1.05 },
       items: [[['#ffd166', 'ball']], [['#c99468', 'tall']]],
     });
@@ -197,7 +196,7 @@ export const SHOP_BUILDERS = {
   // ── 종로구: DDP 북쪽 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
   myhome(ctx) {
     const { M, add, sign, world } = ctx;
-    building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: '#c99468', glass: '#bfe6f7', porch: '#ff8fa3' });
+    building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: FRONTS.home.door, glass: FRONTS.home.glass, porch: '#ff8fa3' });
     M.box(0.4, 1.0, 0.4, '#c99468', 1.2, 3.8, -0.6); // 굴뚝
     // 우체통 + 이름표 (이름은 들어올 때 바꿈)
     M.cyl(0.05, 0.05, 0.9, '#c99468', -2.6, 0.45, D / 2 + 0.7, 6);

@@ -69,7 +69,8 @@ public class SecurityConfig {
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
             paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/fishing/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"), paths.matcher("/api/v1/games/**"),
-            paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/me/design-targets/**"), paths.matcher("/api/v1/reports"),
+            paths.matcher("/api/v1/me/onboarding/**"), paths.matcher("/api/v1/me/design-applications/**"),
+            paths.matcher("/api/v1/me/design-targets/**"), paths.matcher("/api/v1/reports"),
             paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
             paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"));
@@ -97,8 +98,11 @@ public class SecurityConfig {
                         // 다른 주민이 소환 중인 그린 탈것 몸통: 손님도 섬에서 그 차 모습을 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/drawn-vehicles/*/shared").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/appearance/design-versions/*/preview").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/appearance/drawn-hair/*.png").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/appearance/drawn-top/*.png").permitAll()
                         // 레이싱 리그 칭호(이름표 위) · 명예의 전당 동상: 손님도 섬에서 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/racing/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/learning/public/**").permitAll()
                         // 미니게임 랭킹: 손님도 봄 (로그인했으면 내 순위도)
                         .requestMatchers(HttpMethod.GET, "/api/v1/games/*/rankings").permitAll()
                         // 주민(NPC) 하루 계획표 · 혼잣말 묶음: 손님도 같은 자리의 주민을 본다 (읽기 전용, 설계 npc-life-companion 5-4)

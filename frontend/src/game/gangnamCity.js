@@ -5,6 +5,7 @@
 //  - paintDowntown 은 도로를 깐 뒤(seoulMap) · 빌딩 모양은 gangnamCityScene.js (나무·소품보다 먼저, 충돌체로 자리를 잡음)
 // ============================================================
 import { NX, NZ, HX, HZ, T, ZN, EX } from './mapConst.js';
+import { overlapsMulticampusLot } from './multicampusSite.js';
 
 export const DOWNTOWN_RECTS = Object.freeze([
   Object.freeze([36, 100, 74, 113]), // 강남구 · 서초구 북쪽 (올림픽대로 남쪽 ~ 강남역·코엑스 블록)
@@ -44,7 +45,8 @@ export function downtownLots(map) {
       let ok = true;
       for (let dz = -d / 2 - 0.5; dz <= d / 2 + 0.5 && ok; dz += 0.5) for (let dx = -w / 2 - 0.5; dx <= w / 2 + 0.5 && ok; dx += 0.5) { const k = at(cx + dx, cz + dz); if (k < 0 || !down[k]) ok = false; }
       if (!ok || nearRoad(cx, cz)) continue;
-      out.push({ x: cx, z: cz, w, d, h, c });
+      const lot = { x: cx, z: cz, w, d, h, c };
+      if (!overlapsMulticampusLot(lot)) out.push(lot);
     }
   }
   return out;

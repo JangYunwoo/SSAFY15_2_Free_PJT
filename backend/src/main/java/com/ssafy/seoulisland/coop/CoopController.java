@@ -21,8 +21,9 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * GET  /api/v1/coop/sites                 현장 배치 · 완공도 · 지금 판 상태 (손님도 봄)
  * GET  /api/v1/coop/me                    내가 참여 중인 판 (새로고침 뒤 복귀). 없으면 204
  * POST /api/v1/coop/sites/{siteId}/join   현장 근처에서 참여 (없으면 새 판)
- * POST /api/v1/coop/leave                 나가기 (진행 중이면 내 보상 없음)
+ * POST /api/v1/coop/leave                 나가기 (근무 모드는 완료 작업분 중도 정산)
  * POST /api/v1/coop/ready                 { ready: true|false }
+ * POST /api/v1/coop/shift                 방장 근무 시간 선택 { minutes: 1|3|5 }
  * </pre>
  *
  * <p>판 안의 행동(줍기 · 납품 · 조립)은 섬 WebSocket 의 {@code coop.*} 메시지로 받는다.
@@ -40,6 +41,7 @@ public class CoopController {
 
     record Ready(Boolean ready) {
     }
+    record Shift(Integer minutes) {}
 
     @GetMapping("/sites")
     Map<String, List<Map<String, Object>>> sites() {
@@ -54,7 +56,12 @@ public class CoopController {
 
     @PostMapping("/sites/{siteId}/join")
     Map<String, Object> join(@CurrentPlayer PlayerPrincipal me, @PathVariable String siteId) {
-        return coop.join(me.playerId(), me.nickname(), siteId);
+        return coop.join(me.playerId(), me.nickname(), siteId,1);
+    }
+
+    @PostMapping("/shift")
+    Map<String,Object> shift(@CurrentPlayer PlayerPrincipal me,@RequestBody Shift body){
+        return coop.shift(me.playerId(),body.minutes()==null?0:body.minutes());
     }
 
     @PostMapping("/leave")

@@ -111,7 +111,6 @@ public class CoopSites {
             v.put("z", s.z());
             v.put("zoneRadius", s.zoneRadius());
             v.put("reach", settings.reach());
-            v.put("bin", point(s, s.bin()));
             v.put("slots", s.slots().stream().map(p -> point(s, p)).toList());
             v.put("progress", r == null ? 0 : ((Number) r.get("progress")).intValue());
             v.put("maxProgress", r == null ? 0 : ((Number) r.get("max_progress")).intValue());

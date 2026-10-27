@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.coop;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 /**
  * 협동 건설 퀘스트 설정 ({@code app.coop.*}). 시간은 모두 밀리초, 거리는 섬 좌표(칸).
@@ -47,7 +48,16 @@ public record CoopSettings(
         int bonusPool,
         int bonusCap,
         long recruitGapMs,
-        List<Site> sites) {
+        List<Site> sites,
+        boolean skillGame) {
+
+    public CoopSettings(int minPlayers,int maxPlayers,long countdownMs,long durationMs,long graceMs,
+            long idleTtlMs,long resultTtlMs,int perPlayerGoal,int carryMax,long respawnMs,
+            int costPerAssembly,long holdMs,double reach,double slack,int baseReward,int bonusPool,
+            int bonusCap,long recruitGapMs,List<Site> sites) {
+        this(minPlayers,maxPlayers,countdownMs,durationMs,graceMs,idleTtlMs,resultTtlMs,perPlayerGoal,
+                carryMax,respawnMs,costPerAssembly,holdMs,reach,slack,baseReward,bonusPool,bonusCap,recruitGapMs,sites,false);
+    }
 
     /** 현장 하나. 납품함·슬롯·자재 자리는 현장 중심 기준 상대 좌표 */
     public record Site(String id, String name, double x, double z, double zoneRadius,
@@ -59,6 +69,7 @@ public record CoopSettings(
 
     public record Point(double x, double z) {}
 
+    @ConstructorBinding
     public CoopSettings {
         if (minPlayers <= 0) minPlayers = 2;
         if (maxPlayers <= 0) maxPlayers = 4;

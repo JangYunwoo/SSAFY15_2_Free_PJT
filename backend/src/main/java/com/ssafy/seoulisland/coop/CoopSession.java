@@ -38,7 +38,7 @@ final class CoopSession {
     /** 판 중간에 빠진 이유. 스스로 나가면 보상이 없고, 연결이 끊긴 채 유예가 지나면 그때까지 기여는 인정한다 */
     enum Left { NONE, VOLUNTARY, GRACE }
 
-    enum Outcome { SUCCESS, TIMEOUT, ALL_LEFT }
+    enum Outcome { SUCCESS, TIMEOUT, ALL_LEFT, SHIFT_COMPLETE }
 
     enum Pay { NONE, PENDING, PAID }
 
@@ -55,9 +55,18 @@ final class CoopSession {
         int carry;
         int delivered;
         int assembled;
+        int picked;
+        int perfect;
+        int good;
+        int misses;
+        int boostUsed;
+        int completedUnits;
+        long leftAt;
         double x;
         double z;
         boolean located;
+        double yaw;
+        long movedAt;
 
         Member(UUID playerId, String nickname, long now) {
             this.playerId = playerId;
@@ -77,6 +86,13 @@ final class CoopSession {
     private static final class Slot {
         UUID by;
         long since;
+        long holdMs;
+        long timingMs;
+        boolean hit;
+        int point;
+        int task;
+        int stock;
+        final Map<UUID,Integer> deliveries=new LinkedHashMap<>();
     }
 
     final UUID id = UUID.randomUUID();
@@ -93,7 +109,21 @@ final class CoopSession {
     private int startPlayers;
     private int goal;
     private int assembled;
-    private int stock;
+    private int combo;
+    private long comboExpiresAt;
+    private boolean roofPhase;
+    private double roofWorkMs;
+    private long roofTickAt;
+    private int boostCharges;
+    private long boostSince;
+    private long boostUntil;
+    private static final long ROOF_LIFT_MS = 6_000;
+    private static final long COMBO_WINDOW_MS = 25_000;
+    private int shiftMinutes;
+    private int completedRounds;
+    private int previousAssemblies;
+    private long cycleResetAt;
+    private long wageBroadcastAt;
     private int nextMaterial = 1;
     /** 자재 자리마다 지금 놓인 자재 id (0 이면 빈자리) 와 다시 생길 시각 */
     private int[] spawnMaterial = new int[0];
@@ -124,7 +154,25 @@ final class CoopSession {
         return status == Status.FINISHED && (pay.containsValue(Pay.PENDING) || siteApply == SiteApply.PENDING);
     }
 
-    synchronized int delta() { return assembled; }
+    synchronized int delta() { return previousAssemblies+assembled; }
+
+    /** 한 판의 건설 모습. 누적 기여 원장과 분리하고 종료 6초 뒤에는 빈 터로 돌린다. */
+    synchronized Map<String, Object> construction(long now) {
+        boolean visible = status == Status.PLAYING || status == Status.FINISHED
+                && outcome == Outcome.SUCCESS && now < closedAt + 6_000;
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("sessionId", id);
+        v.put("serverNow", now);
+        v.put("status", visible ? status.name() : "IDLE");
+        v.put("assembled", visible ? assembled : 0);
+        v.put("goal", visible ? goal : 0);
+        v.put("resetAt", status == Status.FINISHED ? closedAt + 6_000 : cycleResetAt);
+        v.put("slots", status == Status.PLAYING ? view(now).get("slots") : List.of());
+        v.put("skillGame",settings.skillGame());v.put("phase",phase());
+        v.put("roofProgress",Math.min(1,roofWorkMs/ROOF_LIFT_MS));
+        v.put("boostUntil",boostUntil);
+        return v;
+    }
 
     synchronized SiteApply siteApply() { return siteApply; }
 
@@ -147,8 +195,9 @@ final class CoopSession {
         }
         Member m = new Member(playerId, nickname, now);
         m.online = online;
-        m.x = x;
-        m.z = z;
+        m.x = site.x();
+        m.z = site.z() + 2.8;
+        m.movedAt = now;
         m.located = true;
         members.put(playerId, m);
         touchedAt = now;
@@ -164,6 +213,7 @@ final class CoopSession {
         if (m == null || !m.playing()) {
             return;
         }
+        if(status==Status.PLAYING&&shiftMinutes>0&&now>=endsAt){finish(Outcome.SHIFT_COMPLETE,endsAt);return;}
         touchedAt = now;
         dirty = true;
         if (status.open()) {
@@ -178,9 +228,15 @@ final class CoopSession {
             checkAllReady(now);
         } else if (status == Status.PLAYING) {
             m.left = why;
+            m.leftAt=why==Left.GRACE?m.offlineSince:now;
             releaseHold(m);
-            stock += m.carry; // 들고 있던 자재는 납품함으로 (기여 점수는 없음)
+            // 운반 중 이탈한 자재는 스폰 자리에서 다시 보충된다. 원격 납품으로 인정하지 않는다.
             m.carry = 0;
+            if(shiftMinutes>0){
+                int amount=shiftPay(m,now,false).total();
+                List<Result> next=new ArrayList<>(results);next.add(new Result(m.playerId,m.nickname,m.score(),m.left,amount));results=List.copyOf(next);
+                pay.putIfAbsent(m.playerId,amount>0?Pay.PENDING:Pay.NONE);
+            }
             if (members.values().stream().noneMatch(Member::playing)) {
                 finish(Outcome.ALL_LEFT, now);
             }
@@ -204,6 +260,14 @@ final class CoopSession {
         }
         checkAllReady(now);
         dirty = true;
+    }
+
+    synchronized void selectShift(UUID playerId,int minutes,long now){
+        CoopShifts.validate(minutes);
+        if(!status.open())throw new ApiProblem(409,"SHIFT_ALREADY_STARTED","근무가 시작된 뒤에는 시간을 바꿀 수 없어요.");
+        if(members.isEmpty()||!members.keySet().iterator().next().equals(playerId))throw new ApiProblem(403,"HOST_ONLY","방장만 근무 시간을 선택할 수 있어요.");
+        if(shiftMinutes==minutes)return;
+        shiftMinutes=minutes;members.values().forEach(m->m.ready=false);status=Status.WAITING;startAt=0;touchedAt=now;dirty=true;
     }
 
     /** 시작은 서버만 정한다: 최소 인원 이상 · 전원 준비(끊긴 사람도 준비 상태면 포함) → 카운트다운 */
@@ -241,15 +305,29 @@ final class CoopSession {
         checkHolds();
     }
 
+    /** 작업장 전용 위치. 섬의 위치 패킷과 분리하고 범위·이동 속도를 검사한다. */
+    synchronized Map<String, Object> workshopMove(UUID playerId, double x, double z, double yaw, long now) {
+        Member m = members.get(playerId);
+        if (m == null || !m.online || !m.playing() || !status.active() || cycleResetAt>0
+                || !Double.isFinite(x) || !Double.isFinite(z) || !Double.isFinite(yaw)
+                || Math.abs(x-site.x()) > 5 || Math.abs(z-site.z()) > 4.5) return null;
+        double seconds = Math.max(0, Math.min(2, (now-m.movedAt)/1000.0));
+        if (Math.hypot(x-m.x,z-m.z) > seconds*2.5+.35) return null;
+        move(playerId,x,z);m.yaw=yaw;m.movedAt=now;
+        return Map.of("t","coop.pose","sessionId",id,"playerId",playerId,"x",x,"z",z,"yaw",yaw);
+    }
+
     // ---------- 판 안의 행동 ----------
 
     synchronized void pick(UUID playerId, int materialId, long now) {
+        if(shiftMinutes>0&&now>=endsAt)return;
+        if(roofPhase)return;
         Member m = actor(playerId);
         if (m == null) {
             return;
         }
         if (m.carry >= settings.carryMax()) {
-            deny(m, "FULL_HANDS", "손이 꽉 찼어요. 납품함에 먼저 넣어 주세요.");
+            deny(m, "FULL_HANDS", "손이 꽉 찼어요. 필요한 작업 지점으로 가져가 주세요.");
             return;
         }
         int spot = -1;
@@ -270,30 +348,49 @@ final class CoopSession {
         spawnMaterial[spot] = 0;
         respawnAt[spot] = now + settings.respawnMs();
         m.carry++;
+        m.picked++;
         dirty = true;
     }
 
-    synchronized void deliver(UUID playerId) {
+    synchronized void deliver(UUID playerId, int slot, int task) {
+        if (roofPhase) return;
         Member m = actor(playerId);
         if (m == null || m.carry == 0) {
             return;
         }
-        if (!near(m, site.binX(), site.binZ())) {
-            deny(m, "TOO_FAR", "납품함 가까이 가 주세요.");
+        if (slot < 0 || slot >= slots.length) return;
+        Slot target=slots[slot];
+        if (task != target.task) { deny(m,"TASK_CHANGED","다음 작업 위치로 이동해 주세요.");return; }
+        Point point=site.slots().get(target.point);
+        if (!near(m,site.x()+point.x(),site.z()+point.z())) {
+            deny(m, "TOO_FAR", "자재가 필요한 작업 지점으로 가져가 주세요.");
             return;
         }
-        stock += m.carry;
-        m.delivered += m.carry;
-        m.carry = 0;
+        if(target.by!=null) { deny(m,"SLOT_BUSY","지금 조립 중인 작업 지점이에요.");return; }
+        int count=Math.min(m.carry,settings.costPerAssembly()-target.stock);
+        if(count<=0) { deny(m,"STOCK_FULL","이 작업 지점의 자재는 충분해요.");return; }
+        target.stock += count;
+        target.deliveries.merge(playerId,count,Integer::sum);
+        m.delivered += count;
+        m.carry -= count;
         dirty = true;
     }
 
     synchronized void assembleStart(UUID playerId, int slot, long now) {
+        assembleStart(playerId, slot, slot >= 0 && slot < slots.length ? slots[slot].task : -1, now);
+    }
+
+    synchronized void assembleStart(UUID playerId, int slot, int task, long now) {
+        if(shiftMinutes>0&&now>=endsAt)return;
         Member m = actor(playerId);
         if (m == null) {
             return;
         }
         if (slot < 0 || slot >= slots.length) {
+            return;
+        }
+        if ((movingTasks()||settings.skillGame()) && task != slots[slot].task) {
+            deny(m, "TASK_CHANGED", "다음 작업 위치로 이동해 주세요.");
             return;
         }
         for (Slot s : slots) {
@@ -305,19 +402,42 @@ final class CoopSession {
             deny(m, "SLOT_BUSY", "다른 슬롯을 써 주세요.");
             return;
         }
-        Point p = site.slots().get(slot);
+        Point p = slotPoint(slots[slot]);
         if (!near(m, site.x() + p.x(), site.z() + p.z())) {
             deny(m, "TOO_FAR", "조립대 가까이 가 주세요.");
             return;
         }
-        if (stock < settings.costPerAssembly()) {
-            deny(m, "NO_STOCK", "자재가 부족해요. 납품함을 먼저 채워 주세요.");
+        if (slots[slot].stock < required()) {
+            deny(m, "NO_STOCK", "이 작업 지점으로 자재를 먼저 가져와 주세요.");
             return;
         }
-        stock -= settings.costPerAssembly(); // 예약: 취소하면 돌려줌
+        slots[slot].stock -= required(); // 같은 작업 지점에 예약: 취소하면 반환
         slots[slot].by = playerId;
         slots[slot].since = now;
+        // 시작 시 확정한다. 다른 일꾼이 완료하거나 콤보가 끝나도 진행 중 게이지는 바뀌지 않는다.
+        int chain = now < comboExpiresAt ? combo : 0;
+        slots[slot].holdMs = Math.max(1, Math.round(settings.holdMs() * (1 - Math.min(3, chain) * .1)));
+        slots[slot].timingMs=slots[slot].holdMs;
+        slots[slot].hit=false;
         dirty = true;
+    }
+
+    /** 판정 시각과 작업 토큰은 서버가 검증한다. 중복 타격은 한 번만 반영한다. */
+    synchronized void assembleHit(UUID playerId,int slot,int task,long now) {
+        if(shiftMinutes>0&&now>=endsAt)return;
+        Member m=actor(playerId);
+        if(m==null||!settings.skillGame()||roofPhase||slot<0||slot>=slots.length)return;
+        Slot s=slots[slot];
+        if(!playerId.equals(s.by)||s.task!=task||s.hit)return;
+        checkHolds();if(!playerId.equals(s.by))return;
+        double progress=(double)(now-s.since)/s.timingMs;
+        String grade=progress>=.38&&progress<=.62?"PERFECT":progress>=.2&&progress<=.8?"GOOD":"MISS";
+        if("MISS".equals(grade)){m.misses++;free(s);combo=0;comboExpiresAt=0;}
+        else{
+            if("PERFECT".equals(grade)){m.perfect++;boostCharges=Math.min(2,boostCharges+1);}else m.good++;
+            s.hit=true;s.holdMs=now-s.since+("PERFECT".equals(grade)?250:800);dirty=true;
+        }
+        outbox.add(new Out(playerId,Map.of("t","coop.timing","grade",grade)));
     }
 
     synchronized void assembleCancel(UUID playerId) {
@@ -325,6 +445,19 @@ final class CoopSession {
         if (m != null) {
             releaseHold(m);
         }
+    }
+
+    /** 지붕 작업 중인 일꾼만 팀 공용 지원을 쓸 수 있다. 중복 요청은 활성 구간에서 무시한다. */
+    synchronized void boost(UUID playerId,long now){
+        if(shiftMinutes>0&&now>=endsAt)return;
+        Member member=actor(playerId);
+        if(member==null||!roofPhase||boostCharges<=0||now<boostUntil)return;
+        checkHolds();
+        if(java.util.Arrays.stream(slots).noneMatch(s->playerId.equals(s.by)))return;
+        advanceRoof(now); // 이전 지원 구간의 남은 시간도 새 지원으로 덮기 전에 반영한다.
+        if(roofWorkMs>=ROOF_LIFT_MS)return;
+        boostCharges--;member.boostUsed++;boostSince=now;boostUntil=now+2000;dirty=true;
+        outbox.add(new Out(null,Map.of("t","coop.boosted")));
     }
 
     // ---------- 서버 틱 · 정리 ----------
@@ -341,6 +474,13 @@ final class CoopSession {
         if (status != Status.PLAYING) {
             return false;
         }
+        if(shiftMinutes>0&&now>=endsAt)return finish(Outcome.SHIFT_COMPLETE,endsAt);
+        if(shiftMinutes>0&&now-wageBroadcastAt>=1000){wageBroadcastAt=now;dirty=true;}
+        if(cycleResetAt>0){
+            if(now<cycleResetAt)return false;
+            previousAssemblies+=assembled;assembled=0;roofPhase=false;roofWorkMs=0;cycleResetAt=0;
+            initializeWork(now);dirty=true;
+        }
         for (int i = 0; i < spawnMaterial.length; i++) {
             if (spawnMaterial[i] == 0 && now >= respawnAt[i]) {
                 spawnMaterial[i] = nextMaterial++;
@@ -348,18 +488,68 @@ final class CoopSession {
             }
         }
         checkHolds();
+        if (roofPhase) {
+            advanceRoof(now);
+            if(roofWorkMs>=ROOF_LIFT_MS){
+                for(Slot slot:slots)if(slot.by!=null){Member worker=members.get(slot.by);if(worker!=null){worker.assembled++;worker.completedUnits+=2;}}
+                assembled=goal;
+                if(shiftMinutes>0){
+                    completedRounds++;cycleResetAt=now+6000;
+                    for(Member member:members.values())releaseHold(member);
+                    dirty=true;return false;
+                }
+                return finish(Outcome.SUCCESS,now);
+            }
+            if(now>=endsAt)return finish(Outcome.TIMEOUT,now);
+            return false;
+        }
+        if (combo > 0 && now >= comboExpiresAt) {
+            combo = 0;
+            comboExpiresAt = 0;
+            dirty = true;
+        }
         for (Slot s : slots) {
-            if (s.by != null && now - s.since >= settings.holdMs()) {
+            if (s.by != null && now - s.since >= s.holdMs) {
+                if(settings.skillGame()&&!s.hit){
+                    UUID who=s.by;Member worker=members.get(who);if(worker!=null)worker.misses++;
+                    free(s);combo=0;comboExpiresAt=0;
+                    outbox.add(new Out(who,Map.of("t","coop.timing","grade","MISS")));continue;
+                }
                 Member m = members.get(s.by);
                 s.by = null;
                 assembled++;
+                combo = Math.min(4, combo + 1);
+                comboExpiresAt = now + COMBO_WINDOW_MS;
+                if (movingTasks()) {
+                    Point previous = site.slots().get(s.point);
+                    int next = (s.point + 3) % site.slots().size();
+                    for (int j = 0; j < site.slots().size(); j++) {
+                        final int candidate = next;
+                        boolean used = java.util.Arrays.stream(slots).anyMatch(other -> other != s && other.point == candidate);
+                        Point target = site.slots().get(next);
+                        if (!used && Math.hypot(target.x() - previous.x(), target.z() - previous.z()) > settings.reach() + settings.slack() + .2) break;
+                        next = (next + 1) % site.slots().size();
+                    }
+                    s.point = next;
+                    s.task++;
+                }
                 if (m != null) {
                     m.assembled++;
+                    m.completedUnits+=2;
                 }
+                for(var contribution:s.deliveries.entrySet()){
+                    Member courier=members.get(contribution.getKey());
+                    if(courier!=null&&courier.playing())courier.completedUnits+=contribution.getValue();
+                }
+                s.deliveries.clear();
                 dirty = true;
+                if(settings.skillGame()&&assembled>=goal-1){beginRoof(now);break;}
             }
         }
         if (assembled >= goal) {
+            if(shiftMinutes>0){
+                completedRounds++;cycleResetAt=now+6000;for(Member member:members.values())releaseHold(member);dirty=true;return false;
+            }
             return finish(Outcome.SUCCESS, now);
         }
         if (now >= endsAt) {
@@ -445,7 +635,16 @@ final class CoopSession {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("sessionId", id);
         v.put("siteId", site.id());
+        v.put("siteX",site.x());v.put("siteZ",site.z());
+        v.put("workshopScale",4);v.put("reach",settings.reach());
+        v.put("carryMax",settings.carryMax());v.put("costPerAssembly",settings.costPerAssembly());
         v.put("status", status.name());
+        v.put("skillGame",settings.skillGame());v.put("phase",phase());
+        v.put("shiftMinutes",shiftMinutes);v.put("shiftPlans",CoopShifts.plans());v.put("completedRounds",completedRounds);
+        if(!members.isEmpty())v.put("hostId",members.keySet().iterator().next());
+        if(cycleResetAt>0)v.put("resetAt",cycleResetAt);
+        v.put("roofProgress",Math.min(1,roofWorkMs/ROOF_LIFT_MS));
+        v.put("boostCharges",boostCharges);v.put("boostUntil",boostUntil);
         v.put("serverNow", now);
         v.put("minPlayers", settings.minPlayers());
         v.put("maxPlayers", settings.maxPlayers());
@@ -462,6 +661,15 @@ final class CoopSession {
             p.put("left", m.left.name());
             p.put("carry", m.carry);
             p.put("score", m.score());
+            p.put("picked",m.picked);p.put("delivered",m.delivered);p.put("assembled",m.assembled);
+            p.put("perfect",m.perfect);p.put("good",m.good);p.put("misses",m.misses);p.put("boostUsed",m.boostUsed);
+            p.put("completedUnits",m.completedUnits);
+            if(shiftMinutes>0){
+                CoopShifts.Pay wage=shiftPay(m,status==Status.FINISHED?closedAt:now,status==Status.FINISHED&&outcome==Outcome.SHIFT_COMPLETE&&m.left==Left.NONE);
+                p.put("earnedBase",wage.base());p.put("estimatedPay",wage.total());
+                p.put("projectedPay",shiftPay(m,endsAt,true).total());
+            }
+            p.put("x",m.x);p.put("z",m.z);p.put("yaw",m.yaw);
             if (!m.online && m.playing() && status.active()) {
                 p.put("graceEndsAt", m.offlineSince + settings.graceMs());
             }
@@ -472,12 +680,14 @@ final class CoopSession {
             v.put("endsAt", endsAt);
             v.put("goal", goal);
             v.put("assembled", assembled);
-            v.put("stock", stock);
+            v.put("combo", combo);
+            v.put("comboExpiresAt", comboExpiresAt);
+            v.put("stock", java.util.Arrays.stream(slots).mapToInt(s -> s.stock).sum());
         }
-        if (status == Status.PLAYING) {
+        if (status == Status.PLAYING && cycleResetAt==0) {
             List<Map<String, Object>> mats = new ArrayList<>();
             for (int i = 0; i < spawnMaterial.length; i++) {
-                if (spawnMaterial[i] != 0) {
+                if (spawnMaterial[i] != 0 && !roofPhase) {
                     Point p = site.spawns().get(i);
                     mats.add(Map.of("id", spawnMaterial[i], "x", site.x() + p.x(), "z", site.z() + p.z()));
                 }
@@ -487,16 +697,26 @@ final class CoopSession {
             for (int i = 0; i < slots.length; i++) {
                 Map<String, Object> s = new LinkedHashMap<>();
                 s.put("slot", i);
+                Point point = slotPoint(slots[i]);
+                s.put("x", site.x() + point.x());
+                s.put("z", site.z() + point.z());
+                s.put("task", slots[i].task);
+                s.put("stock", slots[i].stock);
+                s.put("required",required());
                 s.put("by", slots[i].by);
                 s.put("since", slots[i].by == null ? null : slots[i].since);
-                s.put("holdMs", settings.holdMs());
+                s.put("holdMs", slots[i].by == null ? settings.holdMs() : slots[i].holdMs);
+                s.put("timingMs",slots[i].timingMs);s.put("hit",slots[i].hit);
                 sv.add(s);
             }
             v.put("slots", sv);
         }
         if (status == Status.FINISHED) {
+            v.put("resetAt", outcome == Outcome.SUCCESS ? closedAt + 6_000 : 0L);
             v.put("outcome", outcome.name());
-            v.put("delta", assembled);
+            v.put("delta", delta());
+        }
+        if(!results.isEmpty()){
             v.put("results", results.stream().map(r -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("playerId", r.playerId());
@@ -518,16 +738,26 @@ final class CoopSession {
         touchedAt = now;
         startPlayers = members.size();
         goal = settings.perPlayerGoal() * startPlayers;
-        endsAt = now + settings.durationMs();
-        int spots = Math.min(site.spawns().size(), 3 * startPlayers);
+        if(settings.skillGame())goal=Math.max(3,Math.min(6,goal));
+        endsAt = now + (shiftMinutes>0?shiftMinutes*60_000L:settings.durationMs());
+        startAt=now;
+        initializeWork(now);
+        dirty=true;
+    }
+
+    private void initializeWork(long now){
+        boostCharges=0;boostUntil=0;combo=0;comboExpiresAt=0;
+        int spots = Math.min(site.spawns().size(), Math.max(6, 3 * startPlayers));
         spawnMaterial = new int[spots];
         respawnAt = new long[spots];
         for (int i = 0; i < spots; i++) {
             spawnMaterial[i] = nextMaterial++;
         }
-        slots = new Slot[site.slots().size()];
+        slots = new Slot[Math.min(2, site.slots().size())];
         for (int i = 0; i < slots.length; i++) {
             slots[i] = new Slot();
+            slots[i].point = movingTasks() ? i * site.slots().size() / slots.length : i;
+            if(shiftMinutes>0)slots[i].task=(completedRounds+1)*10_000+i;
         }
         dirty = true;
     }
@@ -546,9 +776,9 @@ final class CoopSession {
         touchedAt = now;
         results = settle(why);
         for (Result r : results) {
-            pay.put(r.playerId(), r.amount() > 0 ? Pay.PENDING : Pay.NONE);
+            pay.putIfAbsent(r.playerId(), r.amount() > 0 ? Pay.PENDING : Pay.NONE);
         }
-        siteApply = assembled > 0 ? SiteApply.PENDING : SiteApply.NONE;
+        siteApply = delta() > 0 ? SiteApply.PENDING : SiteApply.NONE;
         dirty = true;
         return true;
     }
@@ -564,7 +794,10 @@ final class CoopSession {
         List<Result> out = new ArrayList<>();
         for (Member m : members.values()) {
             int amount = 0;
-            if (eligible.contains(m)) {
+            Result earlier=results.stream().filter(r->r.playerId().equals(m.playerId)).findFirst().orElse(null);
+            if(shiftMinutes>0){
+                amount=earlier!=null?earlier.amount():shiftPay(m,closedAt,why==Outcome.SHIFT_COMPLETE&&m.left==Left.NONE).total();
+            }else if (eligible.contains(m)) {
                 amount = reward(why == Outcome.SUCCESS, m.score(), total, settings);
             }
             out.add(new Result(m.playerId, m.nickname, m.score(), m.left, amount));
@@ -588,7 +821,14 @@ final class CoopSession {
 
     private Member actor(UUID playerId) {
         Member m = members.get(playerId);
-        return status == Status.PLAYING && m != null && m.playing() ? m : null;
+        return status == Status.PLAYING && cycleResetAt==0 && m != null && m.online && m.playing() ? m : null;
+    }
+
+    private String phase(){return cycleResetAt>0?"CELEBRATE":roofPhase?"ROOF":"BUILD";}
+    private CoopShifts.Pay shiftPay(Member m,long now,boolean full){
+        if(startAt<=0||status.open())return new CoopShifts.Pay(0,0,0);
+        long end=m.leftAt>0?Math.min(now,m.leftAt):!m.online&&m.offlineSince>startAt?Math.min(now,m.offlineSince):now;
+        return CoopShifts.pay(shiftMinutes,end-startAt,m.completedUnits,m.perfect,full&&m.leftAt==0&&m.online);
     }
 
     private boolean near(Member m, double x, double z) {
@@ -603,7 +843,7 @@ final class CoopSession {
                 continue;
             }
             Member m = members.get(s.by);
-            Point p = site.slots().get(i);
+            Point p = slotPoint(s);
             if (m == null || !near(m, site.x() + p.x(), site.z() + p.z())) {
                 free(s);
             }
@@ -618,9 +858,31 @@ final class CoopSession {
         }
     }
 
+    private boolean movingTasks() { return site.slots().size() > 2; }
+
+    private int required(){return roofPhase?0:settings.costPerAssembly();}
+    private void advanceRoof(long now){
+        double work=java.util.Arrays.stream(slots).filter(s->s.by!=null).mapToDouble(s->{
+            long start=Math.max(roofTickAt,s.since);
+            long elapsed=Math.max(0,now-start);
+            long supported=Math.max(0,Math.min(now,boostUntil)-Math.max(start,boostSince));
+            return elapsed+supported*.75;
+        }).sum();
+        roofTickAt=now;
+        if(work>0){roofWorkMs=Math.min(ROOF_LIFT_MS,roofWorkMs+work);dirty=true;}
+    }
+    private Point slotPoint(Slot s){return roofPhase?new Point((s.point-(slots.length-1)*.5)*1.2,2.65):site.slots().get(s.point);}
+    private void beginRoof(long now){
+        for(Member m:members.values())releaseHold(m);
+        roofPhase=true;roofTickAt=now;roofWorkMs=0;
+        slots=new Slot[startPlayers];
+        for(int i=0;i<slots.length;i++){slots[i]=new Slot();slots[i].point=i;slots[i].task=1_000_000+completedRounds*10_000+i;}
+        dirty=true;
+    }
+
     private void free(Slot s) {
         s.by = null;
-        stock += settings.costPerAssembly();
+        s.stock += required();
         dirty = true;
     }
 
