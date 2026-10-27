@@ -33,21 +33,77 @@ const COPY = {
   COMPLETED: '보물 여섯 개를 모두 모았어! 비밀 창작 작업실과 데모데이가 열렸어.',
 };
 
+const STEP_META = {
+  ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어 서울 생활 안내를 시작하자.'],
+  TOUR_GWANGHWAMUN: ['광화문광장 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
+  RETURN_AFTER_TOUR: ['산책을 마치고 김싸피에게 보고하기', COPY.RETURN_AFTER_TOUR],
+  OPEN_MAP: ['큰 지도 직접 열어 보기', COPY.OPEN_MAP, '지도를 열어볼게'],
+  RETURN_AFTER_MAP: ['지도를 확인하고 김싸피에게 보고하기', COPY.RETURN_AFTER_MAP],
+  TALK_TO_LOCAL: ['서울섬 주민 한 명과 대화하기', '김싸피가 아닌 서울섬 주민 한 명에게 말을 걸어 대화를 끝까지 마친 뒤 김싸피에게 돌아오자.', '주민에게 인사하고 올게'],
+  RETURN_AFTER_LOCAL: ['첫 인사를 마치고 김싸피에게 보고하기', COPY.RETURN_AFTER_LOCAL],
+  LEARN_CONTROLS: ['걷기·대화·지도 연습 끝내기', COPY.LEARN_CONTROLS],
+  DISCOVER_FIRST_PLACE: ['광화문 밖 첫 장소 직접 발견하기', COPY.DISCOVER_FIRST_PLACE, '직접 찾아보고 올게'],
+  RETURN_WITH_DISCOVERY: ['첫 발견을 김싸피에게 보고하기', COPY.RETURN_WITH_DISCOVERY],
+  EARN_FIRST_BELL: ['네 가지 일거리로 첫 벨 벌기', COPY.EARN_FIRST_BELL],
+  TRY_DELIVERY: ['먹고살기 1/4 · 배달', COPY.TRY_DELIVERY],
+  TRY_MINIGAME: ['먹고살기 2/4 · 미니게임', COPY.TRY_MINIGAME],
+  TRY_FISHING: ['먹고살기 3/4 · 낚시', COPY.TRY_FISHING],
+  TRY_FARMING: ['먹고살기 4/4 · 농사', COPY.TRY_FARMING],
+  CREATE_FIRST_VEHICLE: ['직접 그린 첫 자동차 만들기', COPY.CREATE_FIRST_VEHICLE],
+  EQUIP_FIRST_VEHICLE: ['완성한 자동차 장착하기', COPY.EQUIP_FIRST_VEHICLE],
+  GET_DRIVING_LICENSE: ['운전면허 발급받기', COPY.GET_DRIVING_LICENSE],
+  COMPLETE_FIRST_RACE: ['첫 레이스 완주하기', COPY.COMPLETE_FIRST_RACE],
+  RECEIVE_FIRST_VEHICLE: ['첫 자동차 보상 확인하기', COPY.RECEIVE_FIRST_VEHICLE],
+  BUY_FIRST_HOME: ['서울섬에 첫 집 구매하기', COPY.BUY_FIRST_HOME],
+  PLACE_FIRST_FURNITURE: ['내 집에 가구 배치하기', COPY.PLACE_FIRST_FURNITURE],
+  INVITE_NPC_HOME: ['집 초대 준비하기', COPY.INVITE_NPC_HOME],
+  BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
+  CREATE_2D_DESIGN: ['첫 2D 창작 그림 완성하기', COPY.CREATE_2D_DESIGN],
+  USE_CREATION: ['AI가 만든 3D 작품 직접 사용하기', COPY.USE_CREATION],
+  FULFILL_NPC_COMMISSION: ['창작자 주민 의뢰 완료하기', COPY.FULFILL_NPC_COMMISSION],
+  COMBINE_CLUES: ['다섯 보물 단서 조합하기', COPY.COMBINE_CLUES],
+  EXPLORE_FINAL_LANDMARK: ['남산의 마지막 보물 찾기', COPY.EXPLORE_FINAL_LANDMARK],
+  COMPLETED: ['서울쥐 메인 스토리 완료', COPY.COMPLETED],
+};
+
+const LIVELIHOODS = [
+  ['TRY_DELIVERY', '배달'],
+  ['TRY_MINIGAME', '미니게임'],
+  ['TRY_FISHING', '낚시'],
+  ['TRY_FARMING', '농사'],
+];
+
 export class MainStory {
-  constructor(api = storyApi) { this.api = api; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set(); }
+  constructor(api = storyApi) {
+    this.api = api; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set();
+    this.generation = 0; this.requestVersion = 0;
+  }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   get = () => this.snapshot;
   emit() { for (const fn of this.listeners) fn(this.snapshot); }
   setOwner(owner) {
     if (owner === this.owner) return;
+    this.generation += 1; this.requestVersion += 1;
     this.owner = owner; this.snapshot = null; this.flight = null; this.emit();
   }
   async refresh() {
     if (!this.owner) return null;
-    if (!this.flight) this.flight = this.api.progress().then((s) => { this.snapshot = s; this.emit(); return s; }).finally(() => { this.flight = null; });
+    if (!this.flight) {
+      const generation = this.generation; const version = ++this.requestVersion;
+      const request = this.api.progress().then((s) => {
+        if (generation !== this.generation || version !== this.requestVersion) return this.snapshot;
+        this.snapshot = s; this.emit(); return s;
+      }).finally(() => { if (this.flight === request) this.flight = null; });
+      this.flight = request;
+    }
     return this.flight;
   }
-  async mutate(method) { this.snapshot = await this.api[method](); this.emit(); return this.snapshot; }
+  async mutate(method) {
+    const generation = this.generation; const version = ++this.requestVersion;
+    const snapshot = await this.api[method]();
+    if (generation !== this.generation || version !== this.requestVersion) return this.snapshot;
+    this.snapshot = snapshot; this.emit(); return snapshot;
+  }
   meet() { return this.mutate('meetKimssafy'); }
   completeTour() { return this.mutate('completeGwanghwamunTour'); }
   mapOpened() { return this.mutate('mapOpened'); }
@@ -57,12 +113,28 @@ export class MainStory {
   license() { return this.mutate('license'); }
   combineClues() { return this.mutate('combineClues'); }
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
+  mission() {
+    const s = this.snapshot;
+    const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';
+    const [title, objective] = STEP_META[step] || ['새로운 임무 확인하기', COPY[step] || '김싸피에게 말을 걸어 다음 안내를 확인해 보자.'];
+    const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
+    const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
+    return {
+      eyebrow: s?.status === 'COMPLETED' ? '메인 스토리 완료' : `${s?.currentChapter || 1}단계${phase?.title ? ` · ${phase.title}` : ''}`,
+      title,
+      objective,
+      reminder: s?.status === 'COMPLETED' ? '새로 열린 콘텐츠를 자유롭게 즐겨 보세요.' : '완료할 때까지 이 목표를 계속 안내해 줄게.',
+      jobs: s?.currentChapter === 2 ? LIVELIHOODS.map(([code, label], index) => ({
+        code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
+      })) : [],
+    };
+  }
   presentation() {
     const s = this.snapshot;
     if (!s?.enabled || !s.enrolled || !s.kimssafyTutorialEnabled) return null;
     const buttons = [];
     if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
-      buttons.push({ action: 'main_story_accept', label: '알겠어, 다녀올게' });
+      buttons.push({ action: 'main_story_accept', label: STEP_META[s.currentStep][2] });
     }
     const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'], TRY_FISHING: ['fishing', '노량진으로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'] };
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
@@ -72,7 +144,7 @@ export class MainStory {
     if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
       : s.assistLevel >= 1 ? '\n힌트: 지도 안개 경계를 따라가면 다음 발견 지점을 찾기 쉬워.' : '';
-    return { speech: `${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint}`, buttons };
+    return { speech: `${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
   }
   objective() { return COPY[this.snapshot?.currentStep] || COPY.ARRIVE_GWANGHWAMUN; }
 }

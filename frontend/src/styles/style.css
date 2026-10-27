@@ -544,7 +544,11 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-phases li span { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.12); font-weight: 800; }
 .main-story-phases li.active { color: var(--ink); background: color-mix(in srgb, var(--accent) 24%, var(--chip)); outline: 2px solid var(--accent); }
 .main-story-phases li.completed { color: var(--greenDk); }
-.main-story-objective { border-left: 4px solid #e4964a; padding: 9px 11px; background: #fff7e8; border-radius: 8px; }
+.main-story-objective { margin: 0 0 10px; border: 2px solid #d77b23; padding: 11px 12px; background: #fff8e9; color: #302414; border-radius: 12px; box-shadow: 0 3px 10px #6b42151f; }
+.main-story-objective span, .story-mission-callout > span { display: block; color: #8c4d12; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.main-story-objective strong, .story-mission-callout > strong { display: block; margin-top: 3px; color: #241b12; font-size: 17px; line-height: 1.35; }
+.main-story-objective p, .story-mission-callout > p { margin: 5px 0; color: #302414; font-size: 14px; font-weight: 650; line-height: 1.5; }
+.main-story-objective small, .story-mission-callout > small { display: block; color: #6e5337; font-size: 12px; line-height: 1.4; }
 .main-story-jobs { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .main-story-jobs li { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 4px; border-radius: 9px; background: var(--chip); color: var(--muted); font-size: 12px; }
 .main-story-jobs li span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.1); font-weight: 800; }
@@ -576,6 +580,15 @@ button, input { font-family: inherit; color: inherit; }
 .choice.on::before { content: ''; position: absolute; left: 12px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 8px solid var(--accent); }
 .choice.on { background: var(--chip); }
 #dialogChoice { top: auto; bottom: calc(100% + 18px); }
+.npc-onboarding { margin-top: 10px; padding: 12px 16px; border-radius: 16px; background: rgba(255,250,240,.98); color: #2d251d; box-shadow: var(--shadow-md); }
+.npc-onboarding-speech { margin: 0; color: #2d251d; font-size: 15px; font-weight: 700; line-height: 1.5; white-space: pre-line; }
+.story-mission-callout { margin-top: 10px; padding: 10px 12px; border: 2px solid #d77b23; border-radius: 12px; background: #fff0cf; }
+.story-mission-jobs { list-style: none; margin: 9px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.story-mission-jobs li { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 5px 3px; border-radius: 8px; background: #fffaf0; color: #705b43; font-size: 11px; font-weight: 700; }
+.story-mission-jobs li span { width: 17px; height: 17px; flex: 0 0 17px; display: grid; place-items: center; border-radius: 50%; background: #ead9ba; }
+.story-mission-jobs li.active { color: #2d2115; outline: 2px solid #d77b23; background: #fff; }
+.story-mission-jobs li.done { color: var(--greenDk); }
+.npc-onboarding #dialogChoice { right: 12px; }
 #dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 #dialogTalk .heard { margin: 0 0 0 20px; font-size: 15px; opacity: .8; }
 #dialogTalk .heard b { margin-right: 8px; }

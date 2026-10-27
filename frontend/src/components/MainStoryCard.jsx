@@ -21,6 +21,7 @@ export default function MainStoryCard({ engine }) {
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
   if (!snapshot?.enabled || tutorial || covered) return null;
   if (!snapshot.enrolled) return null;
+  const mission = mainStory.mission();
   const act = async () => {
     if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
     if (['RETURN_AFTER_TOUR', 'RETURN_AFTER_MAP', 'RETURN_AFTER_LOCAL', 'RETURN_WITH_DISCOVERY'].includes(snapshot.currentStep)) return engine?.startMainStory?.();
@@ -51,7 +52,12 @@ export default function MainStoryCard({ engine }) {
         <span>{phase.status === 'COMPLETED' ? '✓' : phase.chapter}</span>{phase.title}
       </li>)}
     </ol>
-    <p className="tutorial-text main-story-objective"><b>지금 할 일</b><br />{mainStory.objective()}</p>
+    <section className="main-story-objective" aria-label="현재 메인 스토리 목표">
+      <span>{mission.eyebrow}</span>
+      <strong>{mission.title}</strong>
+      <p>{mission.objective}</p>
+      <small>{mission.reminder}</small>
+    </section>
     {snapshot.currentChapter === 2 && <LivelihoodProgress snapshot={snapshot} />}
     {snapshot.status === 'COMPLETED' && <div className="main-story-unlocks">
       <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>

@@ -70,13 +70,49 @@ test('phase one tasks close naturally and require returning to Kimssafy between 
     localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_LOCAL' }),
   });
   story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
-  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '알겠어, 다녀올게' }]);
+  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '좋아, 같이 걸어보자' }]);
   await story.completeTour();
   assert.equal(story.get().currentStep, 'RETURN_AFTER_TOUR');
   await story.mapOpened();
   assert.equal(story.get().currentStep, 'RETURN_AFTER_MAP');
   await story.localNpcTalked();
   assert.equal(story.get().currentStep, 'RETURN_AFTER_LOCAL');
+});
+
+test('each phase-one departure uses a specific natural reply and repeats the current mission', () => {
+  const expected = {
+    TOUR_GWANGHWAMUN: '좋아, 같이 걸어보자',
+    OPEN_MAP: '지도를 열어볼게',
+    TALK_TO_LOCAL: '주민에게 인사하고 올게',
+    DISCOVER_FIRST_PLACE: '직접 찾아보고 올게',
+  };
+  for (const [currentStep, label] of Object.entries(expected)) {
+    mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep,
+      phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
+    const view = mainStory.presentation();
+    assert.equal(view.buttons[0].label, label);
+    assert.equal(view.mission.eyebrow, '1단계 · 서울 상경');
+    assert.match(view.mission.reminder, /완료할 때까지/);
+  }
+  mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
+    phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
+  assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 서울섬 주민 한 명/);
+});
+
+test('livelihood mission names the active job and its four-part progress', () => {
+  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'TRY_FISHING',
+    completedSteps: [{ stepCode: 'TRY_DELIVERY' }, { stepCode: 'TRY_MINIGAME' }],
+    phases: [{ chapter: 2, title: '먹고살기', status: 'ACTIVE' }] };
+  const mission = mainStory.mission();
+  assert.equal(mission.eyebrow, '2단계 · 먹고살기');
+  assert.equal(mission.title, '먹고살기 3/4 · 낚시');
+  assert.match(mission.objective, /물고기를 한 마리 잡은 뒤/);
+  assert.deepEqual(mission.jobs.map(({ label, done, active }) => ({ label, done, active })), [
+    { label: '배달', done: true, active: false },
+    { label: '미니게임', done: true, active: false },
+    { label: '낚시', done: false, active: true },
+    { label: '농사', done: false, active: false },
+  ]);
 });
 
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {
@@ -94,4 +130,56 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     assert.equal(view.buttons[0].action, action);
     assert.match(view.speech, /배달|미니게임|낚시|농사|자동차/);
   }
+});
+
+test('late refresh and mutation responses from a previous owner never leak story progress', async () => {
+  let resolveRefresh;
+  let resolveMutation;
+  const story = new MainStory({
+    progress: () => new Promise((resolve) => { resolveRefresh = resolve; }),
+    mapOpened: () => new Promise((resolve) => { resolveMutation = resolve; }),
+  });
+  story.setOwner('first');
+  const refresh = story.refresh();
+  const mutation = story.mapOpened();
+
+  story.setOwner('second');
+  resolveMutation({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME' });
+  resolveRefresh({ ...snapshot, currentChapter: 2, currentStep: 'TRY_FISHING' });
+  await Promise.all([refresh, mutation]);
+
+  assert.equal(story.get(), null);
+});
+
+test('an unknown server step keeps internal identifiers out of the player-facing mission', () => {
+  mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'NEW_INTERNAL_STEP' };
+  const mission = mainStory.mission();
+  assert.equal(mission.title, '새로운 임무 확인하기');
+  assert.doesNotMatch(`${mission.title} ${mission.objective}`, /NEW_INTERNAL_STEP/);
+});
+
+test('a newer mutation wins over an older refresh for the same owner', async () => {
+  let resolveRefresh;
+  let resolveMutation;
+  const story = new MainStory({
+    progress: () => new Promise((resolve) => { resolveRefresh = resolve; }),
+    mapOpened: () => new Promise((resolve) => { resolveMutation = resolve; }),
+  });
+  story.setOwner('player');
+  const refresh = story.refresh();
+  const mutation = story.mapOpened();
+  resolveMutation({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_MAP' });
+  await mutation;
+  resolveRefresh({ ...snapshot, currentChapter: 1, currentStep: 'OPEN_MAP' });
+  await refresh;
+
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_MAP');
+});
+
+test('completed story mission switches from repetition to unlocked-content guidance', () => {
+  mainStory.snapshot = { ...snapshot, status: 'COMPLETED', currentChapter: 6, currentStep: 'COMPLETED' };
+  const mission = mainStory.mission();
+  assert.equal(mission.eyebrow, '메인 스토리 완료');
+  assert.match(mission.reminder, /새로 열린 콘텐츠/);
+  assert.deepEqual(mission.jobs, []);
 });
