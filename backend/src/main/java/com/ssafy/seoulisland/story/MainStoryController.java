@@ -27,7 +27,22 @@ public class MainStoryController {
 
     @PostMapping("/events/kimssafy-met")
     Snapshot kimssafyMet(@CurrentPlayer PlayerPrincipal me) {
-        progression.metKimssafy(me.playerId()); return service.get(me.playerId());
+        progression.talkedToKimssafy(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/events/gwanghwamun-tour-complete")
+    Snapshot gwanghwamunTourComplete(@CurrentPlayer PlayerPrincipal me) {
+        progression.completedGwanghwamunTour(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/events/map-opened")
+    Snapshot mapOpened(@CurrentPlayer PlayerPrincipal me) {
+        progression.openedMap(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/events/local-npc-talked")
+    Snapshot localNpcTalked(@CurrentPlayer PlayerPrincipal me) {
+        progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
     }
 
     @PostMapping("/events/tutorial-complete")

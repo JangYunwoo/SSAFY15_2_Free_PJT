@@ -13,14 +13,17 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.FakeIslandPositions;
 
 @SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
+@org.springframework.context.annotation.Import(FakeIslandPositions.Config.class)
 class MainStorySixPhasePostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MainStoryService story;
     @Autowired StoryProgressionService progression;
+    @Autowired FakeIslandPositions positions;
     private UUID playerId;
 
     @BeforeEach
@@ -54,9 +57,58 @@ class MainStorySixPhasePostgresTest {
         progression.metKimssafy(playerId);
 
         var started = story.get(playerId);
-        assertThat(started.currentStep()).isEqualTo("LEARN_CONTROLS");
+        assertThat(started.currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
         assertThat(started.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY");
+    }
+
+    @Test
+    void phaseOneRequiresSixTasksAndKimssafyCheckpointsBeforeReward() {
+        progression.talkedToKimssafy(playerId);
+        progression.talkedToKimssafy(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
+
+        positions.put(playerId, 10, -3);
+        progression.completedGwanghwamunTour(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_AFTER_TOUR");
+        progression.talkedToKimssafy(playerId);
+        progression.openedMap(playerId);
+        progression.talkedToKimssafy(playerId);
+        progression.talkedToLocalNpc(playerId);
+        progression.talkedToKimssafy(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
+
+        jdbc.update("""
+                INSERT INTO player_place_discoveries(player_id,place_code,discovery_source)
+                VALUES (?,'gyeongbok','VISIT') ON CONFLICT DO NOTHING
+                """, playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_WITH_DISCOVERY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
+
+        progression.talkedToKimssafy(playerId);
+        var secondPhase = story.get(playerId);
+        assertThat(secondPhase.currentChapter()).isEqualTo(2);
+        assertThat(secondPhase.currentStep()).isEqualTo("EARN_FIRST_BELL");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
+        assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("MEET_KIMSSAFY", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
+                        "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+    }
+
+    @Test
+    void existingAccountIsEnrolledWithoutChangingItsWallet() {
+        UUID accountId = UUID.randomUUID();
+        UUID existingPlayer = UUID.randomUUID();
+        jdbc.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", accountId);
+        jdbc.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,777)",
+                existingPlayer, accountId, "legacy" + existingPlayer.toString().substring(0, 6));
+
+        var snapshot = story.get(existingPlayer);
+
+        assertThat(snapshot.enrolled()).isTrue();
+        assertThat(snapshot.currentStep()).isEqualTo("ARRIVE_GWANGHWAMUN");
+        assertThat(snapshot.enrollmentType()).isEqualTo("OPT_IN");
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, existingPlayer)).isEqualTo(777);
     }
 
     @Test
