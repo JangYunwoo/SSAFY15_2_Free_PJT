@@ -75,6 +75,15 @@ test('머리를 덮는 모자를 쓰면 양쪽 번 머리는 모자 속으로', 
   assert.ok(buns(bare) > buns(hat));
 });
 
+test('기존 헤어 7종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
+  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz']) {
+    const avatar = new Avatar(look({ hairStyle }));
+    const surface = avatar.meshes.find((mesh) => mesh.userData.hairPaint);
+    assert.ok(surface, `${hairStyle}: paint surface`);
+    assert.equal(surface.geometry.attributes.uv?.count, surface.geometry.attributes.position.count, `${hairStyle}: uv`);
+  }
+});
+
 test('피팅룸: 다른 부위는 겹쳐 입고 같은 부위는 바꿔 입음 · 한벌옷을 벗으면 벗겨졌던 상의가 돌아옴', async () => {
   const { fittingOutfit } = await import('../src/data/customization.js');
   const five = fittingOutfit(['tank_white', 'slacks_black', 'padding_brown', 'beanie_cat_beige', 'necklace_gold_chain']);

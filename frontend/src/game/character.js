@@ -687,7 +687,7 @@ const HAIR = {
 };
 
 function hairGeometry({ line, off }) {
-  const [rx, ry, rz] = PROP.human.head3, U = 96, V = 26, pos = [], idx = [];
+  const [rx, ry, rz] = PROP.human.head3, U = 96, V = 26, pos = [], uv = [], idx = [];
   for (let i = 0; i <= U; i++) {
     const phi = (i / U) * TAU;
     let a = phi - PI / 2; a = Math.atan2(Math.sin(a), Math.cos(a));
@@ -695,6 +695,7 @@ function hairGeometry({ line, off }) {
     for (let j = 0; j <= V; j++) {
       const v = j / V, th = v * tm, o = off(v, a), w = headW(Math.cos(th)), b = headBox(Math.cos(phi), Math.sin(phi)); // 머리와 같은 모양으로
       pos.push(-(rx + o) * Math.cos(phi) * Math.sin(th) * w * b, (ry + o) * Math.cos(th), (rz + o) * Math.sin(phi) * Math.sin(th) * (1 + (w - 1) * 0.6) * b);
+      uv.push(i / U, 1 - v);
     }
   }
   for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
@@ -702,7 +703,7 @@ function hairGeometry({ line, off }) {
     idx.push(p, p + 1, q, q, p + 1, q + 1);
   }
   let g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g = mergeVertices(g, 1e-4); g.computeVertexNormals();
   return g;
 }
@@ -1158,10 +1159,18 @@ export class Avatar {
     // 머리를 덮는 모자를 쓰면 위로 솟는 머리 장식(양쪽 번 · 곱슬 윗머리 · 단발 핀)은 모자 속에 넣음
     const covered = COVER_HATS.has(wear('hat', look.hat, look)?.style);
     const geo = (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
-    add(head, geo, h, 0, hc, 0, 1);
+    const shell = add(head, geo, h, 0, hc, 0, 1); shell.userData.hairPaint = true;
     add(head, geo, hairInside(h), 0, hc, 0, 1);
+    const surfaceSource = look.drawnHairCanvas || look.drawnHairSurfaceArt || (look.drawnHairMode === 'surface' && DRAWN_HAIR_ID.test(look.drawnHair || '')
+      ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null);
+    if (surfaceSource?.getContext) {
+      const texture = new THREE.CanvasTexture(surfaceSource); texture.colorSpace = THREE.SRGBColorSpace;
+      shell.material = charMat({ map: texture }); shell.userData.hairPaintTexture = texture;
+    } else if (typeof surfaceSource === 'string') {
+      new THREE.TextureLoader().load(surfaceSource, (texture) => { texture.colorSpace = THREE.SRGBColorSpace; shell.material = charMat({ map: texture }); });
+    }
     const drawnSource = typeof look.drawnHairArt === 'string' && look.drawnHairArt.startsWith('data:image/png;base64,') ? look.drawnHairArt
-      : DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
+      : look.drawnHairMode !== 'surface' && DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
     if (drawnSource) {
       const custom = add(head, drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
       drawnHairMaterial(drawnSource).then((material) => { if (material) { custom.material = material; custom.visible = true; } });

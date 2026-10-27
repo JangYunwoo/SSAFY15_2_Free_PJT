@@ -158,6 +158,7 @@ public class CustomizationService {
                     if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
                     if(equipped.remove("hairItem")!=null) equipChanged=true;
                     base.remove("drawnHair");
+                    base.remove("drawnHairMode");
                 } else if(COLORS.contains(k)) {
                     if(!HEX.matcher(v).matches()) throw new ApiProblem(400,"INVALID_LOOK","색은 #RRGGBB 로 보내 주세요.");
                     if(k.equals("skin")&&!human || k.equals("fur")&&human) throw new ApiProblem(422,"INVALID_LOOK","이 캐릭터에는 없는 색이에요.");
@@ -305,7 +306,7 @@ public class CustomizationService {
             }
             if(slot.equals("top") || slot.equals("onepiece")) clearGeneratedSlot(p,"TOP"); // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
             if(slot.equals("hairItem")) {
-                var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look"); base.remove("drawnHair");
+                var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look"); base.remove("drawnHair"); base.remove("drawnHairMode");
                 db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
                     .params(json.writeValueAsString(equipped),json.writeValueAsString(base),p).update();
             } else update(p,"equipped",equipped);
@@ -320,9 +321,14 @@ public class CustomizationService {
             if(revision!=expectedRevision) throw new ApiProblem(409,"CUSTOMIZATION_CHANGED","꾸미기 상태가 바뀌었어요. 다시 불러와 주세요.");
             var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look");
             if(!"human".equals(base.path("type").asText())) throw new ApiProblem(422,"HUMAN_ONLY","그린 헤어는 사람 캐릭터 전용입니다.");
-            int owned=db.sql("SELECT count(*) FROM player_creations WHERE player_id=? AND kind='drawing' AND slot=? AND data->>'kind'='hair' AND data->>'art' LIKE 'data:image/png;base64,%'")
-                .params(p,creationId.toString()).query(Integer.class).single();
-            if(owned!=1) throw new ApiProblem(404,"DRAWING_NOT_FOUND","보관한 헤어 그림을 찾지 못했어요.");
+            String drawing=db.sql("SELECT data::text FROM player_creations WHERE player_id=? AND kind='drawing' AND slot=? AND data->>'kind'='hair' AND data->>'art' LIKE 'data:image/png;base64,%'")
+                .params(p,creationId.toString()).query(String.class).optional().orElseThrow(()->new ApiProblem(404,"DRAWING_NOT_FOUND","보관한 헤어 그림을 찾지 못했어요."));
+            var data=json.readTree(drawing); String mode=data.path("paintMode").asText("");
+            if("surface".equals(mode)) {
+                String style=data.path("hairStyle").asText("");
+                if(!shapes.validHairStyle(style)) throw new ApiProblem(422,"INVALID_DRAWING","헤어 템플릿이 올바르지 않습니다.");
+                base.put("hairStyle",style); base.put("drawnHairMode","surface");
+            } else base.remove("drawnHairMode");
             var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped"); equipped.remove("hairItem");
             base.put("drawnHair",creationId.toString());
             db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
