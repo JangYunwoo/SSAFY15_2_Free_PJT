@@ -193,7 +193,7 @@ export const SHOP_BUILDERS = {
     registerDoor(world, l, 'cardealer', '자동차 매장 들어가기', -1.615, 1.53); // 모델 왼쪽 로비 계단 앞
     sign('자동차 매장', '부릉부릉 자동차 매장 (노원구)', ['운전면허시험장 옆 VOVOL 전시장이에요.\n주민들이 직접 그린 자동차 디자인을 사고팔 수 있어요.'], -3.6, D / 2 + 0.9);
   },
-  // ── 종로구: 흥인지문 옆 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
+  // ── 종로구: DDP 북쪽 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
   myhome(ctx) {
     const { M, add, sign, world } = ctx;
     building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: FRONTS.home.door, glass: FRONTS.home.glass, porch: '#ff8fa3' });
@@ -205,7 +205,7 @@ export const SHOP_BUILDERS = {
     world.homePlate = plate;
     // 꽃밭
     for (let i = 0; i < 6; i++) M.sphere(0.13, ['#ff8fa3', '#ffd166', '#ffffff'][i % 3], -2.1 + i * 0.25 + (i > 2 ? 3.0 : 0), 0.3, D / 2 + 0.35);
-    sign('내 집', '내 집 (종로구)', ['흥인지문 옆, 서울섬에서 내 집이에요.\n가구점에서 산 가구를 놓고 옷장에서 옷을 갈아입을 수 있어요.'], 2.9, D / 2 + 0.9);
+    sign('내 집', '내 집 (종로구)', ['DDP 북쪽, 서울섬에서 내 집이에요.\n가구점에서 산 가구를 놓고 옷장에서 옷을 갈아입을 수 있어요.'], 2.9, D / 2 + 0.9);
   },
   // ── 영등포구 여의도: 서울섬 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
   bank(ctx) {

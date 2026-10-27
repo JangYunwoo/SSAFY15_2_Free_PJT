@@ -12,7 +12,11 @@ const latest = (re, row) => { const out = new Map(); for (const sql of migration
 
 test('every server landmark quest destination matches its building entrance', () => {
   const targets = latest(/\('([A-Z_0-9]+)','([a-z_0-9]+)',(-?[\d.]+),(-?[\d.]+)\)/g, (m) => m.slice(1));
-  assert.equal(targets.size, 16);
+  // 지운 랜드마크(흥인지문 · 숭례문)의 목표는 active=false 로 숨김 → 건물이 없어도 됨
+  const hidden = new Set(migrations.flatMap((sql) => [...sql.matchAll(/SET active=false WHERE code IN \(([^)]*)\)/g)].flatMap((m) => m[1].match(/[A-Z_0-9]+/g))));
+  assert.deepEqual([...hidden].sort(), ['HEUNGINJIMUN', 'SUNGNYEMUN']);
+  for (const code of hidden) targets.delete(code);
+  assert.equal(targets.size, 14);
   for (const [code, id, x, z] of targets.values()) {
     const building = LANDMARKS.find((l) => l.id === id);
     assert.ok(building?.door, `${code} must refer to a building entrance`);

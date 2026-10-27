@@ -71,6 +71,7 @@ export function buildProps(world) {
     ...world.markers.map((mk) => ({ x: mk.position.x, z: mk.position.z, r: CLEAR_SIGN })),
     ...world.interactables.map((it) => ({ x: it.x, z: it.z, r: Math.max(1.4, it.r || 0) })),
     { x: world.spawn.x, z: world.spawn.z, r: CLEAR_SPAWN },
+    ...(world.propClear || []), // 랜드마크가 비워 두는 둘레 (DDP 앞뒤 잔디 띠)
   ];
   const blocked = (x, z, rad) => {
     if (clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) || !clearOfResidences(x, z, rad) || !clearOfLots(x, z, rad)) return true; // 주거 건물·부동산 필지 바닥·출입구 앞
