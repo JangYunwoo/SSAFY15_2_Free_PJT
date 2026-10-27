@@ -89,13 +89,18 @@ export default function MainStoryCard({ engine }) {
 
 export function PhaseCelebration({ celebration, onClose }) {
   const [busy, setBusy] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState('');
+  const [showUnlocks, setShowUnlocks] = useState(false);
   const confirm = async () => {
     if (busy) return;
-    setBusy(true); setError('');
+    setBusy(true); setDismissed(true); setError('');
     try { await onClose(); }
-    catch { setError('확인 내용을 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); setBusy(false); }
+    catch {
+      setDismissed(false); setError('확인 내용을 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); setBusy(false);
+    }
   };
+  if (dismissed) return null;
   return <div className="main-story-celebration" role="dialog" aria-modal="true" aria-labelledby="story-complete-title">
     <div className="main-story-celebration-card">
       <span className="main-story-celebration-kicker">MISSION COMPLETE</span>
@@ -111,10 +116,14 @@ export function PhaseCelebration({ celebration, onClose }) {
         <h3>{celebration.next}</h3>
         <p>{celebration.nextDescription}</p>
       </section>
-      {celebration.unlocks.length > 0 && <details>
-        <summary>서울섬에서 앞으로 즐길 수 있는 콘텐츠</summary>
-        <ul>{celebration.unlocks.map((item) => <li key={item}>{item}</li>)}</ul>
-      </details>}
+      {celebration.unlocks.length > 0 && <div className="main-story-unlock-preview">
+        <button type="button" className="main-story-unlock-toggle" aria-expanded={showUnlocks} aria-controls={`story-unlocks-${celebration.chapter}`} onClick={() => setShowUnlocks((open) => !open)}>
+          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 서울섬에서 앞으로 즐길 수 있는 콘텐츠
+        </button>
+        {showUnlocks && <ul id={`story-unlocks-${celebration.chapter}`} aria-label="앞으로 즐길 수 있는 큰 카테고리">
+          {celebration.unlocks.map((item) => <li key={item}>{item}</li>)}
+        </ul>}
+      </div>}
       {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
       <button type="button" className="btn green" disabled={busy} onClick={() => void confirm()}>{busy ? '저장하는 중…' : '보상 받고 다음 단계 시작'}</button>
     </div>
