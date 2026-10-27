@@ -29,9 +29,9 @@ public class CustomizationService {
     private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc");
     /** 벗으면 돌아가는 기본 옷 (기본 티셔츠 · 기본 청바지) → equipped 에는 남기지 않는다 */
     private static final Map<String,String> BARE=Map.of("top","tee","bottom","pants");
-    /** 성형외과 눈 · 코 · 입은 따로 장착 · 옷장에서 기본 눈 · 입을 고르면 그 부위 아이템만 벗는다 */
-    private static final Map<String,String> FACE_ITEM=Map.of("eyes","eyeItem","mouth","mouthItem");
-    private static final Set<String> SLOTS=Set.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","hairItem","eyeItem","noseItem","mouthItem");
+    /** 성형외과 눈썹 · 눈 · 코 · 입 · 볼은 따로 장착 · 옷장에서 기본 눈썹 · 눈 · 입 · 볼을 고르면 그 부위 아이템만 벗는다 */
+    private static final Map<String,String> FACE_ITEM=Map.of("brows","browItem","eyes","eyeItem","mouth","mouthItem","cheek","cheekItem");
+    private static final Set<String> SLOTS=Set.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","hairItem","browItem","eyeItem","noseItem","mouthItem","cheekItem");
     private static boolean bare(String slot,String id) { return "none".equals(id) || id.equals(BARE.get(slot)); }
     /** 한벌옷을 입으면 상의 · 하의를, 상의나 하의를 입으면 한벌옷을 벗긴다 */
     private static void exclusive(tools.jackson.databind.node.ObjectNode equipped,String slot) {
@@ -85,6 +85,9 @@ public class CustomizationService {
         db.sql("DELETE FROM design_applications WHERE target_id IN (SELECT id FROM design_targets WHERE player_id=? AND slot=?)")
             .params(p,slot).update();
     }
+    private void clearDrawnTop(UUID p) {
+        db.sql("UPDATE player_customization SET base_look=base_look-'drawnTop'-'drawnTopMode' WHERE player_id=?").param(p).update();
+    }
     private void update(UUID p,String column,Object value) {
         db.sql("UPDATE player_customization SET "+column+"=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
             .params(json.writeValueAsString(value),p).update();
@@ -129,14 +132,14 @@ public class CustomizationService {
         }
         base.put("top","tee"); base.put("bottom","pants"); base.put("hat","none"); base.put("acc","none");
         base.put("faceAcc","none"); base.put("backAcc","none"); base.put("hairItem","none");
-        base.put("eyeItem","none"); base.put("noseItem","none"); base.put("mouthItem","none");
+        base.put("browItem","none"); base.put("eyeItem","none"); base.put("noseItem","none"); base.put("mouthItem","none"); base.put("cheekItem","none");
         base.put("hairStyle","f".equals(base.get("gender"))?"bob":"short");
         base.put("eyes","dot");base.put("mouth","small");base.put("brows","none");base.put("cheek","blush");
         update(p,"base_look",base); return view(p);
     }
     /**
      * 👕 옷장에서 기본 모습을 무료로 바꾼다: 얼굴 부위(eyes · mouth · brows · cheek), 머리 모양(사람만),
-     * 색(skin · fur · hair · shoe · pants). 눈 · 입을 바꾸면 그 부위 성형외과 아이템을, 머리 모양을 바꾸면 헤어 아이템을 벗는다.
+     * 색(skin · fur · hair · shoe · pants). 눈썹 · 눈 · 입 · 볼을 바꾸면 그 부위 성형외과 아이템을, 머리 모양을 바꾸면 헤어 아이템을 벗는다.
      */
     public Object base(UUID account,Map<String,Object> patch,String key) {
         UUID p=player(account);
@@ -217,6 +220,7 @@ public class CustomizationService {
             if(equipped.has("onepiece")) exclusive(equipped,"onepiece");
             for(String c:List.of("shoe","pants")) { String v=outfit.path(c).asText(""); if(HEX.matcher(v).matches()) base.put(c,v); }
             clearGeneratedSlot(p,"TOP");
+            base.remove("drawnTop"); base.remove("drawnTopMode");
             update(p,"equipped",equipped); update(p,"base_look",base);
             Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("missing",missing);
             return r;
@@ -285,7 +289,7 @@ public class CustomizationService {
                 else { exclusive(equipped,slot); equipped.put(slot,id); }
             }
             update(p,"equipped",equipped);
-            if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece)) clearGeneratedSlot(p,"TOP"); // 그려 입던 윗옷은 벗음
+            if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece)) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
             Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("bought",buy); r.put("spent",total);
             return r;
         });
@@ -304,7 +308,7 @@ public class CustomizationService {
                 exclusive(equipped,slot);
                 equipped.put(slot,id);
             }
-            if(slot.equals("top") || slot.equals("onepiece")) clearGeneratedSlot(p,"TOP"); // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
+            if(slot.equals("top") || slot.equals("onepiece")) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
             if(slot.equals("hairItem")) {
                 var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look"); base.remove("drawnHair"); base.remove("drawnHairMode");
                 db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
@@ -351,6 +355,38 @@ public class CustomizationService {
                 throw new ApiProblem(422,"INVALID_DRAWING","헤어 그림이 PNG 파일이 아닙니다.");
             return png;
         } catch(IllegalArgumentException e) { throw new ApiProblem(422,"INVALID_DRAWING","헤어 그림을 읽지 못했어요."); }
+    }
+    public Object applyDrawnTop(UUID account,UUID creationId,long expectedRevision,String key) {
+        UUID p=player(account);
+        return once(p,"CUSTOMIZATION_DRAWN_TOP",key,Map.of("creationId",creationId,"expectedRevision",expectedRevision),operation->{
+            long revision=db.sql("SELECT revision FROM player_customization WHERE player_id=? FOR UPDATE").param(p).query(Long.class).single();
+            if(revision!=expectedRevision) throw new ApiProblem(409,"CUSTOMIZATION_CHANGED","꾸미기 상태가 바뀌었어요. 다시 불러와 주세요.");
+            var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look");
+            if(!"human".equals(base.path("type").asText())) throw new ApiProblem(422,"HUMAN_ONLY","그린 상의는 사람 캐릭터 전용입니다.");
+            String drawing=db.sql("SELECT data::text FROM player_creations WHERE player_id=? AND kind='drawing' AND slot=? AND data->>'kind'='top' AND data->>'art' LIKE 'data:image/png;base64,%'")
+                .params(p,creationId.toString()).query(String.class).optional().orElseThrow(()->new ApiProblem(404,"DRAWING_NOT_FOUND","보관한 상의 그림을 찾지 못했어요."));
+            var data=json.readTree(drawing);
+            if(!"surface".equals(data.path("paintMode").asText()) || !"tee-v1".equals(data.path("clothingTemplate").asText()))
+                throw new ApiProblem(422,"INVALID_DRAWING","상의 템플릿이 올바르지 않습니다.");
+            var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped"); equipped.remove("top"); equipped.remove("onepiece");
+            clearGeneratedSlot(p,"TOP"); base.put("top","tee"); base.put("drawnTop",creationId.toString()); base.put("drawnTopMode","surface");
+            db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
+                .params(json.writeValueAsString(equipped),json.writeValueAsString(base),p).update();
+            return view(p);
+        });
+    }
+
+    @Transactional(readOnly=true)
+    public byte[] drawnTopImage(UUID creationId) {
+        String art=db.sql("SELECT data->>'art' FROM player_creations WHERE kind='drawing' AND slot=? AND data->>'kind'='top' ORDER BY updated_at DESC LIMIT 1")
+            .param(creationId.toString()).query(String.class).optional().orElseThrow(()->new ApiProblem(404,"DRAWING_NOT_FOUND","상의 그림을 찾지 못했어요."));
+        var match=PNG_DATA.matcher(art);
+        if(!match.matches()) throw new ApiProblem(422,"INVALID_DRAWING","상의 그림 형식이 올바르지 않습니다.");
+        try {
+            byte[] png=Base64.getDecoder().decode(match.group(1)); byte[] signature={(byte)0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a};
+            if(png.length<signature.length || !Arrays.equals(signature,Arrays.copyOf(png,signature.length))) throw new ApiProblem(422,"INVALID_DRAWING","상의 그림은 PNG 파일이 아닙니다.");
+            return png;
+        } catch(IllegalArgumentException e) { throw new ApiProblem(422,"INVALID_DRAWING","상의 그림을 읽지 못했어요."); }
     }
     public Object house(UUID account,JsonNode items,long revision,String key) {
         UUID p=player(account);

@@ -39,6 +39,7 @@ import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
 import { FarmTowerInterior } from './farmTowerInterior.js';
 import { FarmShopInterior } from './farmShop.js';
+import { MulticampusInterior } from './multicampusInterior.js';
 import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
 import { Others } from './others.js';
@@ -652,7 +653,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (sharedRoom()) {
       const p = interior.player.position;
       const parked=car.root.visible && car.parked ? {x:car.pos.x,z:car.pos.z,h:car.heading,d:false} : null;
-      return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a:keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle',pl:myPlace(),car:parked };
+      const a = interior.studySeat ? 'study' : keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle';
+      return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
     const a = taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : seaFishing.active ? 'fish' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
@@ -1226,7 +1228,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
         return r;
       } };
-      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : new Interior(door.shop, options);
+      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : door.shop === 'multicampus' ? new MulticampusInterior(options) : new Interior(door.shop, options);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
@@ -1439,6 +1441,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!n) return;
     if (n.kind === 'exit' && residence?.unit && residenceType(residence.b).floors > 1) void leaveUnitToCorridor(); // 세대 → 그 층 복도
     else if (n.kind === 'exit') { sfx.open(); leaveShop(residence || farmTower ? () => { residence = null; farmTower = null; } : undefined); }
+    else if (n.kind === 'study') {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인하면 학습을 시작할 수 있어요.'); return; }
+      sfx.click(); keys.clear(); interior.sitStudy?.(n);
+      ui.set({ phone: { app: 'learning', onsite: true }, bag: null, questLog: null, npcBook: null });
+    }
+    else if (n.kind === 'leaveStudy') { sfx.click(); interior.standStudy?.(); }
     else if (n.kind === 'farmPlot') farm.interact(n);
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
@@ -3304,7 +3312,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       transition(() => setMode('mini'));
     },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
-    openPhone(app = null) {
+    openPhone(app = null, extra = {}) {
       if (mode !== 'world' && mode !== 'interior') return;
       if (tour || trainRide || ui.get().photo) return;
       keys.clear(); closeDialog();
@@ -3313,14 +3321,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ bag: null, questLog: null, npcBook: null, ranking: null, garage: null });
       if (app && !enterPhoneApp(app)) { if (!ui.get().phone) return; app = null; } // 못 여는 앱이면 홈 화면 (이미 열려 있으면 그대로)
       sfx.open();
-      ui.set({ phone: { app } });
+      ui.set({ phone: { app, ...extra } });
     },
     phoneApp(app, extra) {
       if (!ui.get().phone) return;
       leavePhoneApp(app);
       if (app && app !== ui.get().phone.app && !enterPhoneApp(app)) return;
-      sfx.click(); ui.set({ phone: { app, ...extra } });
+      const onsite = app === 'learning' && interior?.studySeat ? { onsite: true } : {};
+      sfx.click(); ui.set({ phone: { app, ...onsite, ...extra } });
     },
+    studyStatus(state) { interior?.setStudyStatus?.(state); },
+    learningClaimed(xp, title) { sfx.coin(); toast(`✨ 개발 경험치 +${xp} · ${title}`); },
     // 💬 친구와 1:1 대화 열기 (폰 친구 앱 안)
     openDm(friend) {
       if (!ui.get().phone) api.openPhone();
@@ -3711,6 +3722,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!result.ok) throw new Error(result.message);
       interior?.setLook(S.look); if (mode === 'world') rebuildPlayer(); net.lookChanged(S.look);
       toast('그린 헤어를 적용했어요.'); return result;
+    },
+    async applyDrawnTop(creationId) {
+      const result = await save.applyDrawnTop(creationId);
+      if (!result.ok) throw new Error(result.message);
+      interior?.setLook(S.look); if (mode === 'world') rebuildPlayer(); net.lookChanged(S.look);
+      toast('그린 상의를 적용했어요.'); return result;
     },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${(CUSTOM_ITEMS[itemId] || ITEMS[itemId]).name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
     async refreshCustomization() { await save.loadCustomization(); return { ok: true }; },

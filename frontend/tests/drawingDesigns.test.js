@@ -29,13 +29,13 @@ test('member drawings are saved to the server creation store', async () => {
     assert.equal(calls[0].method, 'PUT'); assert.match(calls[0].url, /\/api\/v1\/me\/creations\/drawing\/one$/);
     assert.deepEqual(calls[0].body, { name: '줄무늬', data: { kind: 'hair', art: draft.art, status: 'DRAFT' } });
     // 편집샵 의상 그리기를 뺀 뒤: 예전에 보관한 의상(top) 그림은 서버에 남지만 목록에는 안 나옴
-    assert.deepEqual((await readDrawings(member)).map((d) => d.id), ['one']);
+    assert.deepEqual((await readDrawings(member)).map((d) => d.id), ['one', 'old-top']);
     assert.equal(calls[1].method, 'GET');
   } finally { globalThis.fetch = original; }
 });
 test('invalid inputs never report success', async () => {
   await assert.rejects(() => saveDrawing({}, { ...draft, kind: 'car' }));
-  await assert.rejects(() => saveDrawing({}, { ...draft, kind: 'top' }), '편집샵 의상 그리기는 없음');
+  await assert.doesNotReject(() => saveDrawing({}, { ...draft, kind: 'top' }));
   await assert.rejects(() => saveDrawing({}, { ...draft, art: 'javascript:bad' }));
 });
 test('unconnected service never returns a fake successful generation', () => {

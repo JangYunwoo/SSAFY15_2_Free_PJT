@@ -22,4 +22,9 @@ final class LearningExceptionHandler {
         if (!error.details().isEmpty()) body.put("details", error.details());
         return ResponseEntity.status(error.status()).body(body);
     }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<Map<String, Object>> invalid(IllegalArgumentException error) {
+        return ResponseEntity.badRequest().body(Map.of("code", "INVALID_REQUEST", "message", error.getMessage()));
+    }
 }

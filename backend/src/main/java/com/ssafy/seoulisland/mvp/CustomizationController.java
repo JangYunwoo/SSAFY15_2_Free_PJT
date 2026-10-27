@@ -21,6 +21,7 @@ public class CustomizationController {
     record Purchase(@NotBlank String itemId,@Min(1) @Max(20) int count) {}
     record Equip(@NotBlank String slot,@NotBlank String itemId) {}
     record DrawnHair(@NotNull UUID creationId,@Min(0) long expectedRevision) {}
+    record DrawnTop(@NotNull UUID creationId,@Min(0) long expectedRevision) {}
     record House(@NotNull JsonNode items,@Min(0) long revision) {}
     @GetMapping("/customization/items") Object items() { return catalog.all(); }
     @GetMapping("/me/customization") Object state(Authentication a) { return service.state(account(a)); }
@@ -34,6 +35,11 @@ public class CustomizationController {
     @GetMapping(value="/appearance/drawn-hair/{id}.png",produces=MediaType.IMAGE_PNG_VALUE)
     ResponseEntity<byte[]> drawnHairImage(@PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noCache()).contentType(MediaType.IMAGE_PNG).body(service.drawnHairImage(id));
+    }
+    @PutMapping("/me/customization/drawn-top") Object drawnTop(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody DrawnTop r) { return service.applyDrawnTop(account(a),r.creationId(),r.expectedRevision(),key); }
+    @GetMapping(value="/appearance/drawn-top/{id}.png",produces=MediaType.IMAGE_PNG_VALUE)
+    ResponseEntity<byte[]> drawnTopImage(@PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache()).contentType(MediaType.IMAGE_PNG).body(service.drawnTopImage(id));
     }
     @PutMapping("/me/customization/base") Object base(Authentication a,@RequestHeader("Idempotency-Key") String key,@RequestBody Map<String,Object> patch) { return service.base(account(a),patch,key); }
     record OutfitName(@NotBlank String name) {}

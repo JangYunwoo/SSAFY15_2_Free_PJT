@@ -147,6 +147,34 @@ public class AuthService {
         return new MeResponse(AccountSummary.of(player.getAccount()), PlayerSummary.of(player));
     }
 
+    /** 주민 만들기에서 고른 이름을 회원 닉네임에 반영한다. */
+    public PlayerPrincipal rename(PlayerPrincipal principal, String rawNickname) {
+        String nickname = rawNickname == null ? "" : rawNickname.trim();
+        if (nickname.isEmpty() || nickname.length() > 8) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
+        }
+        if (nickname.equals(principal.nickname())) {
+            return principal;
+        }
+        if (players.existsByNickname(nickname)) {
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
+        }
+
+        try {
+            int updated = db.sql("""
+                    UPDATE players
+                       SET nickname = ?, row_version = row_version + 1, updated_at = now()
+                     WHERE id = ?
+                    """).params(nickname, principal.playerId()).update();
+            if (updated != 1) {
+                throw ApiV1Exception.notFound();
+            }
+        } catch (DataIntegrityViolationException e) {
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
+        }
+        return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
+    }
+
     /** 플레이어를 불러온다. 없으면 404 (타인 리소스도 같은 응답으로 숨긴다). */
     @Transactional(readOnly = true)
     public GamePlayer requirePlayer(UUID playerId) {

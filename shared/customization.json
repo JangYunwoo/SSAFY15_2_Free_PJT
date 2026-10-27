@@ -530,6 +530,66 @@
       "kind": "face"
     },
     {
+      "id": "brows_arch",
+      "name": "갈매기 눈썹",
+      "slot": "browItem",
+      "patch": {
+        "brows": "arch"
+      },
+      "price": 200,
+      "kind": "face"
+    },
+    {
+      "id": "brows_straight",
+      "name": "일자 눈썹",
+      "slot": "browItem",
+      "patch": {
+        "brows": "straight"
+      },
+      "price": 200,
+      "kind": "face"
+    },
+    {
+      "id": "brows_heart",
+      "name": "하트 눈썹",
+      "slot": "browItem",
+      "patch": {
+        "brows": "heart"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_heart",
+      "name": "하트 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "heart"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_star",
+      "name": "별 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "star"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_whisker",
+      "name": "수염 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "whisker"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
       "id": "racing_suit",
       "kind": "top",
       "name": "레이싱 슈트",

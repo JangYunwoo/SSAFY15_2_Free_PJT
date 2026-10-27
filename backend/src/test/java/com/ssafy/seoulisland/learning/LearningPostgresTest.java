@@ -78,6 +78,7 @@ class LearningPostgresTest {
         assertThat(started.path("session").path("rewardXp").asInt()).isEqualTo(20);
         assertThat(owner.call("POST", "/me/learning/sessions", "start-1", Map.of("durationMinutes", 30), 201)).isEqualTo(started);
         owner.call("POST", "/me/learning/sessions", "start-2", Map.of("durationMinutes", 120), 409);
+        owner.call("POST", "/me/learning/sessions", "client-clock", Map.of("durationMinutes", 30, "startedAt", "2099-01-01T00:00:00Z"), 400);
         owner.call("POST", "/me/learning/sessions/" + session + "/claim", "early", null, 409);
         other.call("POST", "/me/learning/sessions/" + session + "/claim", "steal", null, 404);
 
@@ -90,6 +91,25 @@ class LearningPostgresTest {
         assertThat(owner.call("POST", "/me/learning/sessions/" + session + "/claim", "claim-1", null, 200)).isEqualTo(claimed);
         owner.call("POST", "/me/learning/sessions/" + session + "/claim", "claim-2", null, 409);
         assertThat(db.sql("SELECT count(*) FROM development_xp_transactions WHERE session_id=?").param(session).query(Long.class).single()).isEqualTo(1);
+        var publicTitles = new Browser().call("GET", "/learning/public/titles", null, null, 200);
+        assertThat(publicTitles.toString()).contains(owner.login.substring(0, 8)).contains("교육생");
+    }
+
+    @Test void daily_cap_is_reserved_by_the_server() throws Exception {
+        User user = new User();
+        int[] durations = {30, 120, 240, 480};
+        int[] rewards = {20, 60, 100, 20};
+        for (int i = 0; i < durations.length; i++) {
+            var started = user.call("POST", "/me/learning/sessions", "cap-start-" + i,
+                    Map.of("durationMinutes", durations[i]), 201);
+            UUID session = UUID.fromString(started.path("session").path("id").asText());
+            assertThat(started.path("session").path("rewardXp").asInt()).isEqualTo(rewards[i]);
+            db.sql("UPDATE learning_sessions SET started_at=now()-interval '9 hours',completes_at=now()-interval '1 minute' WHERE id=?")
+                    .param(session).update();
+            user.call("POST", "/me/learning/sessions/" + session + "/claim", "cap-claim-" + i, null, 200);
+        }
+        assertThat(user.call("GET", "/me/learning", null, null, 200).path("developmentXp").asInt()).isEqualTo(200);
+        user.call("POST", "/me/learning/sessions", "cap-blocked", Map.of("durationMinutes", 30), 409);
     }
 
     @Test void parallel_claims_award_once() throws Exception {

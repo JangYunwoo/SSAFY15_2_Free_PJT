@@ -16,6 +16,8 @@ import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePl
 import { InteriorView } from './interiorCamera.js';
 import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.js';
 import { moveDir } from './followCamera.js';
+import { entranceWall } from './interiorEntrance.js';
+import { FRONTS } from './shopFront.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -37,48 +39,52 @@ export function freeArea() {
 export const SHOP_INFO = {
   noryangjin: { title: '노량진 수산시장', wall: '#ffffff', accent: '#3f8cb5', panel: null },
   boutique: {
-    title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique',
+    title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique', front: FRONTS.boutique,
     keeper: { name: '세련', tag: '#3B9E7A', look: npcLook({ type: 'cat', fur: '#3b3b44', shirt: '#ffffff', pants: '#3b3b44', accent: '#ffffff' }) },
     lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '옷과 머리·얼굴·등 액세서리를 골라 보세요.\n회원은 한 번 구매하면 계속 사용할 수 있어요.'],
   },
   clinic: {
     title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
+    front: { door: '#ff8fa3', trim: '#ffffff', glass: '#e6f6ff', awnings: ['#ff8fa3', '#ffffff'] },
     keeper: { name: '닥터 하트', tag: '#E0628A', look: npcLook({ shirt: '#ffffff', pants: '#7bc8f6', hair: '#3b2416', skin: '#ffdcbf', hairStyle: 'bob' }) },
     lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·코·입을 하나씩 골라 보세요.', '여기서만 파는 눈·코·입이에요.\n한 번 사면 옷장에서 언제든 바꿔 낄 수 있어요.'],
   },
   salon: {
     title: '홍대 헤어살롱', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon',
+    front: { door: '#8a6bc7', trim: '#ffffff', glass: '#e6f6ff', awnings: ['#c3a6ff', '#ffffff'] },
     keeper: { name: '가위손 미미', tag: '#8A6BC7', look: npcLook({ type: 'bunny', fur: '#ffd6e0', shirt: '#c3a6ff', accent: '#ff8fa3' }) },
     lines: ['홍대 헤어살롱이에요깡총!\n오늘은 어떤 머리로 해 드릴까깡총?', '회원은 헤어를 구매하면 무료로 다시 장착할 수 있어깡총.\n헤어 아이템은 사람 친구 전용이야깡총!'],
   },
   furniture: {
-    title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture',
+    title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture', front: FRONTS.furniture,
     keeper: { name: '목수 곰돌이', tag: '#A86F1F', look: npcLook({ type: 'bear', fur: '#9b6b43', shirt: '#7bc8f6', pants: '#4a6fa5', accent: '#e6c8a0' }) },
     lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
   },
   cardealer: {
     title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
+    front: { door: '#3a7bd5', trim: '#ffffff', glass: '#e6f6ff', awnings: ['#5aa9e6', '#ffffff'] },
     keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43' }) },
     lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n내 차를 고르고 꾸밀 수 있어요멍.', '성능 상점에서 더 빠른 차를 골라 보세요멍.\n밖에서도 G 키를 누르면 같은 차고가 열려요멍!'],
   },
   realty: {
-    title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
+    title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty', front: FRONTS.realty,
     keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a' }) },
     lines: ['어서 오세요, 서울섬 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산을 팔 때도 여기로 오세요.'],
   },
   bank: {
     title: '서울섬 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
+    front: { door: '#3b4a6b', trim: '#efe6d2', glass: '#e6f6ff' },
     keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
     lines: ['어서 오세요, 서울섬 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 100벨이에요.\n매일 밤 9시에 섬 주민 모두 같이 추첨해요!'],
   },
   casino: { title: '크림슨 카지노', panel: null },
-  home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null },
+  home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null, front: FRONTS.home },
   // 주거 건물 로비·층 복도 (residenceInterior.js) — 제목은 건물·층으로 바꿈
   residence: { title: '로비', floor: '#e6ddcf', wall: '#fbf7ef', accent: '#7aa0b8', panel: null },
 };
 
 export class Interior {
-  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '' } = {}) {
+  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front } = {}) {
     this.kind = kind;
     this.propertyId = propertyId;
     this.canEdit = canEdit;
@@ -94,6 +100,7 @@ export class Interior {
         ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}) };
     }
     this.onLayout = onLayout;
+    this.front = front === undefined ? this.info.front : front; // 입구 벽 문·창 (없으면 벽을 세우지 않음 — 카메라는 그대로 열린 앞)
     const S = (this.scene = new THREE.Scene());
     S.background = new THREE.Color(this.info.wall === '#ffffff' ? '#ffe9f0' : '#f6e6cc');
     S.add(new THREE.HemisphereLight('#ffffff', '#c9a77a', 2.2));
@@ -118,13 +125,13 @@ export class Interior {
   }
   // 따라가기 카메라를 쓸지: cameraPose 가 있는 실내는 기본으로 그 시점만 (노량진은 둘 다 — C 전체 보기가 cameraPose)
   get followCamera() { return !this.cameraPose; }
-  // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z)은 열려 있음
+  // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z) 입구 벽은 카메라가 넘어가면 반투명이라 앞으로 더 나가도 됨 (FOLLOW.front)
   cameraRoom() { return { halfX: HALF_X, halfZ: HALF_Z, wallH: 3.4 }; }
   // 카메라가 넘어가면 반투명으로 잘라 낼 벽: at = 안쪽 면, out = 방 밖 방향, slab = 벽에 붙은 것으로 볼 두께
   cameraWalls() {
     const wall = (id, axis, half, out) => ({ id, axis, out, at: out * (half + 0.2),
       slab: out < 0 ? [-half - 0.75, -half + 0.12] : [half - 0.12, half + 0.75] });
-    return [wall('back', 'z', HALF_Z, -1), wall('left', 'x', HALF_X, -1), wall('right', 'x', HALF_X, 1)];
+    return [wall('back', 'z', HALF_Z, -1), wall('left', 'x', HALF_X, -1), wall('right', 'x', HALF_X, 1), ...(this.front ? [wall('front', 'z', HALF_Z, 1)] : [])];
   }
 
   setEditMode(enabled) {
@@ -164,6 +171,8 @@ export class Interior {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), toonMat({ map: t }));
     m.position.set(0, 2.85, -HALF_Z - 0.18); S.add(m);
     this.signMesh = m;
+    // 입구 벽: 겉모습 문·창을 안에서 본 모습 (interiorEntrance.js) · 창턱 꽃 상자는 걷기 막음
+    if (this.front) this.colliders.push(...entranceWall(S, { halfX: HALF_X, halfZ: HALF_Z, wall: info.wall, accent: info.accent, front: this.front }));
   }
   rect(x0, x1, z0, z1) { this.colliders.push({ x0, x1, z0, z1 }); }
 
@@ -580,7 +589,7 @@ export class Interior {
     this.avatar.setFirstPerson(fpSeen);
     const near = fpSeen ? 0.03 : 0.1, fov = this.baseFov() + 16 * fpT * fpT * (3 - 2 * fpT);
     if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-    this.view?.see(dt, this.camPos, p, camMode !== 'edit' && camMode !== 'mirror');
+    this.view?.see(dt, this.camPos, p, camMode !== 'edit' && camMode !== 'mirror', camMode !== 'edit');
 
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
