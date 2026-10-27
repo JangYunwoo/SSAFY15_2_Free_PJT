@@ -2541,21 +2541,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     drawMinimap();
   }
   let mmCss = null, mmCssT = 0;
-  let discoveryClouds = null;
-  function discoveryCloudPattern() {
-    if (discoveryClouds) return discoveryClouds;
-    const cloud = document.createElement('canvas'); cloud.width = 192; cloud.height = 192;
-    const c = cloud.getContext('2d');
-    c.fillStyle = '#667483'; c.fillRect(0, 0, cloud.width, cloud.height);
-    const blobs = [[28,36,34],[70,25,42],[122,46,48],[166,25,32],[42,103,45],[95,92,54],[154,112,50],[18,166,38],[78,158,48],[142,166,55]];
-    for (const [x, y, radius] of blobs) {
-      const g = c.createRadialGradient(x, y, radius * 0.15, x, y, radius);
-      g.addColorStop(0, 'rgba(245,249,252,.96)'); g.addColorStop(.58, 'rgba(218,228,237,.9)'); g.addColorStop(1, 'rgba(127,145,160,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(x, y, radius, 0, Math.PI * 2); c.fill();
-    }
-    discoveryClouds = mctx.createPattern(cloud, 'repeat');
-    return discoveryClouds;
-  }
   function minimapColors() {
     const now = performance.now();
     if (!mmCss || now - mmCssT > 3000) { // getComputedStyle 은 스타일 계산을 강제하므로 드물게
@@ -2590,8 +2575,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (placeDiscovery.fogged) {
       mctx.save();
-      mctx.fillStyle = 'rgba(40,50,61,0.9)'; mctx.fillRect(0, 0, W, H);
-      mctx.globalAlpha = 0.88; mctx.fillStyle = discoveryCloudPattern(); mctx.fillRect(0, 0, W, H); mctx.globalAlpha = 1;
+      mctx.fillStyle = '#697078'; mctx.fillRect(0, 0, W, H);
       mctx.globalCompositeOperation = 'destination-out';
       for (const landmark of placeDiscovery.revealed(LANDMARKS)) {
         const radius = (Math.max(landmark.hw || 0, landmark.hd || 0) + 12) * k;
@@ -2613,6 +2597,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const font = (px) => `${px * labelUnit}px Jua, sans-serif`;
     const mapLabels = [];
     const label = (txt, x, y, col, options = {}) => mapLabels.push({ txt, x, y, col, size: 12, stroke: 'rgba(255,250,234,0.95)', ...options });
+    const showMapReferenceLayers = placeDiscovery.showsMapReferenceLayers();
     mctx.textAlign = 'center';
     for (const l of world.landmarkPins) {
       if (!mapPlaceVisible(l)) continue;
@@ -2623,7 +2608,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (showNames) label(l.name, x, y - 6 * labelUnit, '#6b4f2e');
     }
     // 초록 순환열차 선로
-    const rail = world.railway;
+    const rail = showMapReferenceLayers ? world.railway : null;
     if (rail) {
       mctx.strokeStyle = '#3cb44a'; mctx.lineWidth = (big ? 3 : 2.5) * dpr; mctx.lineJoin = 'round';
       mctx.beginPath();
@@ -2644,14 +2629,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.beginPath(); mctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.4); mctx.fill(); mctx.stroke();
       if (showNames) label(`${p.name} 선착장`, x, y + 16 * labelUnit, '#23607A');
     }
-    for (const s of world.stations) {
+    if (showMapReferenceLayers) for (const s of world.stations) {
       if (!mapPlaceVisible(s)) continue;
       const x = sx(s.x), y = sy(s.z);
       mctx.fillStyle = LINE2; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (showNames ? 5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
       if (showNames) label(`${s.name}역`, x, y + 16 * labelUnit, '#2f7a3a');
     }
-    if (big) {
+    if (big && showMapReferenceLayers) {
       for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2 });
     }
     const npcDots = mapNpcDots();

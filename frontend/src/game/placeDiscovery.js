@@ -15,6 +15,7 @@ export class PlaceDiscovery {
   }
   allows(code) { return !this.restricted || this.codes.has(String(code || '').toLowerCase()); }
   allowsPoint(place) { return !this.restricted || !place?.id || this.allows(place.id) || place.owned; }
+  showsMapReferenceLayers() { return !this.fogged; }
   revealed(landmarks) { return this.restricted ? landmarks.filter((l) => this.allows(l.id)) : []; }
   observe(position, landmarks) {
     if (!this.owner || !this.restricted || performance.now() - this.lastProbe < 1500) return;
