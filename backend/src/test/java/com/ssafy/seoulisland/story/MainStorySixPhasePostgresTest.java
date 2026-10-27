@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.story;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
 
@@ -23,6 +24,7 @@ class MainStorySixPhasePostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MainStoryService story;
     @Autowired StoryProgressionService progression;
+    @Autowired PlaceDiscoveryService discoveries;
     @Autowired FakeIslandPositions positions;
     private UUID playerId;
 
@@ -115,6 +117,39 @@ class MainStorySixPhasePostgresTest {
     void everyMainMapLandmarkCanBeDiscovered() {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
         assertThat(count).isGreaterThanOrEqualTo(50);
+    }
+
+    // Value: protects=server-authoritative exploration uses floor cells and idempotent storage; fails_when=negative coordinates truncate or duplicate rows are inserted; why_new=no prior test covers exploration persistence; seam=none; no_claim=HTTP serialization (service integration only)
+    @Test
+    void exploredMapCellsAreStoredAndReturnedAcrossRequests() {
+        positions.put(playerId, -13, 37);
+
+        assertThat(discoveries.exploreCurrentArea(playerId)).isEqualTo(new PlaceDiscoveryService.ExploredCell(-2, 3));
+        assertThat(discoveries.exploreCurrentArea(playerId)).isEqualTo(new PlaceDiscoveryService.ExploredCell(-2, 3));
+        assertThat(discoveries.list(playerId).exploredCells()).containsExactly(new PlaceDiscoveryService.ExploredCell(-2, 3));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isOne();
+    }
+
+    // Value: protects=clients cannot reveal arbitrary map cells without an outdoor position; fails_when=the authoritative-position guard is removed; why_new=the persistence test supplies a valid position only; seam=none; no_claim=controller error payload shape (service integration only)
+    @Test
+    void mapExplorationRequiresAnOutdoorServerPosition() {
+        assertThatThrownBy(() -> discoveries.exploreCurrentArea(playerId))
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
+                .hasMessageContaining("서울섬 밖");
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isZero();
+    }
+
+    // Value: protects=map exploration cannot be banked before main-story enrollment; fails_when=the player-level restriction is removed; why_new=other exploration tests use an enrolled player; seam=none; no_claim=controller error payload shape (service integration only)
+    @Test
+    void mapExplorationRequiresMainStoryEnrollment() {
+        jdbc.update("DELETE FROM main_story_progress WHERE player_id=?", playerId);
+        positions.put(playerId, 10, 10);
+
+        assertThatThrownBy(() -> discoveries.exploreCurrentArea(playerId))
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
+                .hasMessageContaining("메인 스토리");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isZero();
     }
 
     @Test
