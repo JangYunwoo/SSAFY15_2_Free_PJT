@@ -1,0 +1,209 @@
+/* Approved concept A. Layout anchors change; the Seoul Island palette stays shared. */
+.battle-hud[data-hud-layout] {
+  --panel: #fffaea; --chip: #fff3d6; --fg: #6b4f2e; --sub: #795d39;
+  --line: #6b4f2e40; --green: #7fcb98; --greenDk: #5fae7a; --accent: #f2a73b;
+  --font: 'Jua', sans-serif;
+  --battle-safe: clamp(16px, 2.5vw, 48px);
+  --hud-top: max(var(--battle-safe), env(safe-area-inset-top));
+  --hud-bottom: max(var(--battle-safe), env(safe-area-inset-bottom));
+  --hud-left: max(var(--battle-safe), env(safe-area-inset-left));
+  --hud-right: max(var(--battle-safe), env(safe-area-inset-right));
+  --hud-map-size: clamp(130px, 12vw, 184px);
+  --hud-map-left: auto; --hud-map-right: var(--hud-right);
+  --hud-match-left: var(--hud-left); --hud-match-right: auto;
+  --hud-tools-left: auto; --hud-tools-right: calc(var(--hud-right) + max(var(--hud-map-size), 240px) + 16px);
+  --hud-tools-top: var(--hud-top); --hud-tools-bottom: auto;
+  --hud-tools-width: min(310px, 29%);
+  --hud-health-left: var(--hud-left); --hud-weapon-right: var(--hud-right);
+  --hud-guide-top: calc(var(--hud-top) + 108px);
+  --hud-guide-left: var(--hud-left); --hud-guide-right: auto;
+  inset: 0; color: var(--fg); font: 18px/1.5 var(--font); text-shadow: none;
+}
+.battle-hud[data-hud-layout='explore'] {
+  --hud-map-left: var(--hud-left); --hud-map-right: auto;
+  --hud-match-left: auto; --hud-match-right: var(--hud-right);
+  --hud-tools-right: var(--hud-right); --hud-tools-top: calc(var(--hud-top) + 68px);
+  --hud-tools-width: min(350px, 36%);
+  --hud-guide-left: auto; --hud-guide-right: var(--hud-right);
+  --hud-guide-top: calc(var(--hud-top) + 186px);
+}
+.battle-hud[data-hud-layout='combat'] {
+  --hud-health-left: 25%; --hud-weapon-right: 20%;
+  --hud-tools-left: var(--hud-left); --hud-tools-right: auto;
+  --hud-tools-top: auto; --hud-tools-bottom: var(--hud-bottom); --hud-tools-width: 22%;
+}
+/* Leave the full viewport to the game; its Esc menu provides the exit actions. */
+body:has(.battle-hud) .battle-launcher,
+body:has(.battle-hud) #miniHud > .mini-top,
+body:has(.battle-hud) #miniHud > .hud-hint,
+body:has(.battle-hud) #quitMini { display: none; }
+.battle-hud[data-hud-layout] :is(.battle-top,.battle-health,.battle-inventory,.battle-pickup,.battle-zone-label,.battle-compass,.battle-feedback,.battle-first-guide,.battle-controls-hint,.battle-audio-caption,.battle-motion-status,.battle-connection) {
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+  border-radius: 20px; box-shadow: 0 3px 10px #6b4f2e20; text-shadow: none;
+}
+.battle-hud[data-hud-layout] .battle-top {
+  left: var(--hud-match-left); right: var(--hud-match-right); top: var(--hud-top);
+  width: max-content; max-width: 36%; padding: 10px 16px; font-size: 18px; letter-spacing: 0;
+}
+.battle-hud[data-hud-layout] .battle-minimap {
+  left: var(--hud-map-left); right: var(--hud-map-right); top: var(--hud-top);
+  width: var(--hud-map-size); height: var(--hud-map-size);
+  border: 3px solid var(--panel); border-radius: 22px; box-shadow: 0 3px 10px #6b4f2e28;
+}
+.battle-hud[data-hud-layout] .battle-zone-label {
+  left: var(--hud-map-left); right: var(--hud-map-right);
+  top: calc(var(--hud-top) + var(--hud-map-size) + 10px);
+  width: max-content; max-width: min(240px, 36%); text-align: center;
+  font-size: 16px; padding: 8px 12px; box-sizing: border-box;
+}
+.battle-hud[data-hud-layout] .battle-compass {
+  top: var(--hud-top); left: 50%; right: auto; width: max-content; max-width: 22%;
+  padding: 8px 16px; transform: translateX(-50%); font: 18px var(--font); letter-spacing: 0;
+}
+.battle-hud[data-hud-layout] .battle-health {
+  left: var(--hud-health-left); bottom: var(--hud-bottom); width: clamp(210px, 23vw, 320px);
+  padding: 14px 18px; font-size: 18px;
+}
+.battle-hud[data-hud-layout] .battle-health strong { font: 28px/1.2 var(--font); }
+.battle-hud[data-hud-layout] .battle-health small { color: var(--sub); font-size: 16px; }
+.battle-hud[data-hud-layout] .battle-health-track { height: 10px; background: #6b4f2e24; border-radius: 20px; }
+.battle-hud[data-hud-layout] .battle-health-track > div { background: var(--green); }
+.battle-hud[data-hud-layout] .battle-health.is-low { border: 2px solid #a3462c; }
+.battle-hud[data-hud-layout] .battle-health.is-low .battle-health-track > div { background: #a3462c; }
+.battle-hud[data-hud-layout] .battle-loadout {
+  right: var(--hud-weapon-right); left: auto; bottom: var(--hud-bottom);
+  width: clamp(230px, 25vw, 340px); gap: 8px;
+}
+.battle-hud[data-hud-layout] .battle-inventory { padding: 14px 18px; }
+.battle-hud[data-hud-layout] .battle-action-state:empty { display: none; }
+.battle-hud[data-hud-layout] .battle-connection {
+  left: var(--hud-map-left); right: var(--hud-map-right); top: calc(var(--hud-top) + var(--hud-map-size) + 82px);
+  transform: none; width: max-content; max-width: min(240px, 36%); padding: 8px 12px;
+  border-left: 3px solid #a36315; font-size: 16px; box-sizing: border-box;
+}
+.battle-hud[data-hud-layout]:has(.battle-connection:not(:empty)) .battle-first-guide { display: none; }
+.battle-hud[data-hud-layout] .battle-inventory.has-gun::before { background-color: var(--fg); }
+.battle-hud[data-hud-layout] .battle-ammo strong { font: 46px/1.1 var(--font); }
+.battle-hud[data-hud-layout] .battle-ammo span { color: var(--sub); font: 24px var(--font); }
+.battle-hud[data-hud-layout] .battle-slots { display: flex; gap: 8px; border: 0; padding-top: 8px; white-space: normal; }
+.battle-slots [data-weapon-slot] { flex: 1; padding: 8px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; color: var(--sub); }
+.battle-slots [data-active='true'] { border: 2px solid var(--accent); background: var(--chip); color: var(--fg); padding: 7px; }
+.battle-hud[data-hud-layout] .battle-tools {
+  position: absolute; left: var(--hud-tools-left); right: var(--hud-tools-right);
+  top: var(--hud-tools-top); bottom: var(--hud-tools-bottom); width: var(--hud-tools-width);
+  max-width: none; justify-content: flex-end; align-content: flex-start; gap: 8px;
+}
+.battle-hud[data-hud-layout='combat'] .battle-tools { justify-content: flex-start; }
+.battle-weapon-tools { display: flex; justify-content: flex-end; pointer-events: auto; }
+.battle-weapon-tools:empty { display: none; }
+.battle-hud[data-hud-layout] :is(.battle-tools,.battle-weapon-tools) .btn {
+  min-height: 44px; margin: 0; padding: 9px 12px; font: 16px/1.4 var(--font); white-space: normal;
+  color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 2px 6px #6b4f2e20;
+}
+.battle-hud[data-hud-layout] :is(.battle-tools,.battle-weapon-tools) .btn:hover { background: var(--chip); }
+.battle-hud[data-hud-layout] .battle-tools button[aria-pressed]::before { background-color: var(--fg); }
+.battle-hud[data-hud-layout] .battle-weapon-name { color: var(--fg); font-size: 18px; }
+.battle-hud[data-hud-layout] :is(.battle-first-guide,.battle-tutorial-card,.battle-aim-coach,.battle-audio-caption) {
+  left: var(--hud-guide-left); right: var(--hud-guide-right); top: var(--hud-guide-top);
+  width: min(310px, 34%); max-width: none; max-height: max(100px, calc(100dvh - var(--hud-guide-top) - 240px));
+  padding: 12px 16px; overflow: auto; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 18px; text-shadow: none;
+}
+.battle-hud[data-hud-layout] :is(.battle-tutorial-card,.battle-aim-coach) :is(small,p,[role='status']) { color: var(--fg); }
+.battle-hud[data-hud-layout] .battle-audio-caption { top: calc(var(--hud-top) + 256px); max-height: 96px; }
+.battle-hud[data-hud-layout] .battle-first-guide:empty { display: none; }
+.battle-hud[data-hud-layout] .battle-motion-status { left: var(--hud-health-left); bottom: calc(var(--hud-bottom) + 160px); }
+.battle-hud[data-hud-layout] .battle-damage-status { left: var(--hud-health-left); bottom: calc(var(--hud-bottom) + 210px); }
+.battle-hud[data-hud-layout].battle-help-open .battle-controls-hint {
+  left: var(--hud-guide-left); right: var(--hud-guide-right); top: var(--hud-guide-top);
+  bottom: auto; transform: none; width: min(390px, 40%); max-height: 38vh; overflow: auto;
+}
+.battle-hud[data-hud-layout].battle-help-open :is(.battle-first-guide,.battle-tutorial-card,.battle-aim-coach) { visibility: hidden; }
+.battle-hud[data-hud-layout].battle-map-large { --hud-map-size: min(440px, 65vw); }
+.battle-hud[data-hud-layout].battle-map-large .battle-zone-label { bottom: auto; z-index: 7; }
+.battle-hud[data-hud-layout] .battle-pickup { max-width: min(480px, 70%); }
+.battle-hud[data-hud-layout] .battle-hit-label { background: var(--panel); color: var(--fg); }
+.battle-hud[data-hud-layout] .battle-tools .btn:focus-visible,
+.battle-hud[data-hud-layout] .battle-weapon-tools .btn:focus-visible { outline: 3px solid #9a5d22; outline-offset: 3px; }
+
+/* Native radios support Tab/arrow-key selection and describe each layout without color alone. */
+.battle-layout-settings { margin: 0; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 18px; }
+.battle-layout-settings legend { padding: 0 8px; font-size: 20px; }
+.battle-layout-settings > p { margin: 0 0 12px; font-family: 'Gowun Dodum', sans-serif; }
+.battle-layout-option { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px; min-height: 72px; cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.battle-layout-option:has(input:checked) { background: var(--chip); border: 2px solid #a36315; padding: 11px; }
+.battle-layout-option:has(input:focus-visible) { outline: 3px solid #9a5d22; outline-offset: 3px; }
+.battle-layout-option:hover { background: var(--chip); }
+.battle-layout-option input { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; accent-color: #9a5d22; }
+.battle-layout-option strong { display: block; font-size: 18px; font-weight: 400; }
+.battle-layout-option small { display: block; font-family: 'Gowun Dodum', sans-serif; }
+.battle-layout-preview { position: relative; flex: 0 0 84px; height: 52px; background: #cfeaf6; border: 1px solid #6b4f2e50; border-radius: 7px; }
+.battle-layout-preview i { position: absolute; display: block; width: 23%; height: 16%; border: 1px solid #6b4f2e80; border-radius: 2px; background: #fffaea; }
+.battle-layout-preview [data-part='map'] { right: 6%; top: 8%; width: 23%; height: 33%; }
+.battle-layout-preview [data-part='match'] { left: 6%; top: 8%; width: 33%; }
+.battle-layout-preview [data-part='health'] { left: 6%; bottom: 8%; background: #7fcb98; }
+.battle-layout-preview [data-part='weapon'] { right: 6%; bottom: 8%; background: #fff3d6; }
+.battle-layout-preview [data-part='tools'] { right: 34%; top: 8%; width: 22%; height: 12%; }
+.battle-layout-preview[data-layout='explore'] [data-part='map'] { left: 6%; right: auto; }
+.battle-layout-preview[data-layout='explore'] [data-part='match'] { left: auto; right: 6%; }
+.battle-layout-preview[data-layout='explore'] [data-part='tools'] { top: 30%; right: 6%; }
+.battle-layout-preview[data-layout='combat'] [data-part='health'] { left: 29%; width: 19%; }
+.battle-layout-preview[data-layout='combat'] [data-part='weapon'] { right: 22%; width: 23%; }
+.battle-layout-preview[data-layout='combat'] [data-part='tools'] { left: 6%; right: auto; top: auto; bottom: 8%; width: 16%; }
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .battle-hud[data-hud-layout] { --hud-tools-width: min(300px, 34%); }
+  .battle-hud[data-hud-layout='spread'] { --hud-tools-top: calc(var(--hud-top) + 68px); }
+  .battle-hud[data-hud-layout='combat'] { --hud-tools-width: 22%; }
+  .battle-hud[data-hud-layout] .battle-tools .btn { padding: 8px; }
+  .battle-hud[data-hud-layout='combat'] .battle-health { width: 24%; }
+}
+@media (max-width: 760px) {
+  .battle-hud[data-hud-layout] {
+    --battle-safe: 14px; --hud-map-size: 104px;
+    --hud-tools-left: var(--hud-match-left); --hud-tools-right: var(--hud-match-right);
+    --hud-tools-top: calc(var(--hud-top) + 102px); --hud-tools-bottom: auto;
+    --hud-tools-width: calc(100% - min(40vw, 170px) - 3 * var(--battle-safe));
+    --hud-guide-top: calc(var(--hud-top) + 275px);
+    --hud-health-left: var(--hud-left); --hud-weapon-right: var(--hud-right);
+  }
+  .battle-hud[data-hud-layout] .battle-top { max-width: var(--hud-tools-width); padding: 8px 10px; font-size: 16px; }
+  .battle-hud[data-hud-layout] .battle-zone-label { max-width: min(40vw, 170px); font-size: 14px; padding: 7px 9px; }
+  .battle-hud[data-hud-layout] .battle-compass { top: calc(var(--hud-top) + 190px); left: auto; right: var(--hud-right); transform: none; max-width: 36%; padding: 6px 12px; font-size: 16px; }
+  .battle-hud[data-hud-layout='explore'] .battle-compass { left: var(--hud-left); right: auto; }
+  .battle-hud[data-hud-layout] .battle-connection { top: calc(var(--hud-top) + 236px); max-width: min(40vw, 170px); font-size: 14px; }
+  .battle-hud[data-hud-layout]:has(.battle-connection:not(:empty)) { --hud-guide-top: calc(var(--hud-top) + 348px); }
+  .battle-hud[data-hud-layout] .battle-health,
+  .battle-hud[data-hud-layout] .battle-loadout { width: calc(50% - var(--battle-safe) - 6px); }
+  .battle-hud[data-hud-layout] :is(.battle-health,.battle-inventory) { padding: 10px; border-radius: 16px; }
+  .battle-hud[data-hud-layout] .battle-health > div:first-child { flex-wrap: wrap; gap: 4px; }
+  .battle-hud[data-hud-layout] .battle-health strong { font-size: 24px; }
+  .battle-hud[data-hud-layout] .battle-health small { font-size: 14px; }
+  .battle-hud[data-hud-layout] .battle-tools { gap: 6px; justify-content: flex-start; }
+  .battle-hud[data-hud-layout] :is(.battle-tools,.battle-weapon-tools) .btn { padding: 8px; font-size: 14px; flex: 1 1 auto; }
+  .battle-hud[data-hud-layout] .battle-weapon-name { font-size: 16px; }
+  .battle-hud[data-hud-layout] .battle-ammo strong { font-size: 36px; }
+  .battle-hud[data-hud-layout] .battle-ammo span { font-size: 20px; }
+  .battle-hud[data-hud-layout] .battle-slots { gap: 5px; }
+  .battle-hud[data-hud-layout] .battle-slots [data-weapon-slot] { padding: 5px; font-size: 14px; }
+  .battle-hud[data-hud-layout] .battle-slots [data-active='true'] { padding: 4px; }
+  .battle-hud[data-hud-layout] :is(.battle-first-guide,.battle-tutorial-card,.battle-aim-coach,.battle-audio-caption),
+  .battle-hud[data-hud-layout].battle-help-open .battle-controls-hint { width: calc(100% - 2 * var(--battle-safe)); max-height: max(80px, calc(100dvh - var(--hud-guide-top) - 260px)); padding: 10px 12px; box-sizing: border-box; }
+  .battle-hud[data-hud-layout] .battle-audio-caption { top: calc(var(--hud-top) + 225px); width: 50%; }
+  .battle-layout-option { gap: 8px; padding: 10px; }
+  .battle-layout-option:has(input:checked) { padding: 9px; }
+  .battle-layout-preview { flex-basis: 66px; height: 46px; }
+}
+@media (max-height: 600px) and (min-width: 761px) {
+  .battle-hud[data-hud-layout] { --battle-safe: 14px; --hud-map-size: 110px; --hud-guide-top: calc(var(--hud-top) + 154px); }
+  .battle-hud[data-hud-layout='spread'] { --hud-tools-left: var(--hud-left); --hud-tools-right: auto; --hud-tools-width: 25%; }
+  .battle-hud[data-hud-layout] :is(.battle-health,.battle-inventory) { padding: 10px 14px; }
+  .battle-hud[data-hud-layout] .battle-ammo strong { font-size: 36px; }
+  .battle-hud[data-hud-layout] .battle-weapon-name { font-size: 16px; }
+  .battle-hud[data-hud-layout] .battle-slots [data-weapon-slot] { font-size: 14px; padding: 5px; }
+  .battle-hud[data-hud-layout] .battle-slots [data-active='true'] { padding: 4px; }
+  .battle-hud[data-hud-layout] .battle-connection { left: 50%; right: auto; top: calc(var(--hud-top) + 68px); transform: translateX(-50%); max-width: 24%; font-size: 14px; }
+  .battle-hud[data-hud-layout='explore'] { --hud-guide-left: var(--hud-left); --hud-guide-right: auto; --hud-guide-top: calc(var(--hud-top) + var(--hud-map-size) + 76px); }
+  .battle-hud[data-hud-layout] :is(.battle-first-guide,.battle-tutorial-card,.battle-aim-coach) { max-height: max(80px, calc(100dvh - var(--hud-guide-top) - 220px)); }
+}

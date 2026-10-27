@@ -47,6 +47,7 @@ import {BattleAimCoachView} from './battleAimCoachView.js';
 import {BattleMultiplayerView} from './battleMultiplayerView.js';
 import {battleConnectionModel} from './battleSessionConnection.js';
 import '../../styles/battle-multiplayer.css';
+import '../../styles/battle-hud-layout.css';
 
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (label, action) => { const e = node('button', label, 'btn'); e.type = 'button'; e.onclick = action; return e; };
@@ -354,11 +355,11 @@ export class BattleRoyaleGame extends SurvivalGame {
   drawHud() {
     this.damageOverlay?.dispose();
     const host = document.getElementById('miniOverlay'); host.innerHTML = '<div class="battle-hud"><div class="battle-top"></div><canvas class="battle-minimap" width="220" height="220" aria-label="안전지대와 내 위치"></canvas><div class="battle-compass" role="group" aria-label="바라보는 방향"></div><div class="survival-crosshair" role="img" aria-label="중앙 조준점"><i></i><i></i><i></i><i></i></div><div class="battle-health"><div><span>체력</span> <strong data-hp></strong></div><div class="battle-health-track"><div></div></div><small data-supplies></small></div><div class="battle-inventory"><div class="battle-weapon-name"></div><div class="battle-ammo"><strong></strong><span></span></div><div class="battle-action-state" role="status"></div><div class="battle-slots"></div></div><div class="battle-pickup" role="status"></div><div class="battle-connection" role="status"></div><div class="battle-feedback" role="status"></div><div class="battle-controls-hint"></div><div class="battle-tools"></div></div>';
-    this.hud = host.firstElementChild; this.resultPanel = null; this.upgradePanel = null; this.upgradeVisible = false;
+    this.hud = host.firstElementChild; this.hud.dataset.hudLayout=this.controls.hudLayout; this.resultPanel = null; this.upgradePanel = null; this.upgradeVisible = false;
     this.sessionPanel=node('section','','battle-session-status');this.sessionPanel.hidden=true;this.sessionPanel.setAttribute('aria-label','경기 연결 상태');
     this.sessionCopy=node('p','','battle-session-copy');this.sessionCopy.setAttribute('role','status');this.sessionCount=node('span','','battle-session-count');this.sessionCount.setAttribute('role','timer');this.sessionCount.setAttribute('aria-live','off');
     this.sessionRetry=button('다시 연결',()=>this.reconnectBattle());const sessionActions=node('div','','battle-session-actions');sessionActions.append(this.sessionRetry,button('경기 나가기',()=>this.leaveMultiplayer()));this.sessionPanel.append(this.sessionCopy,this.sessionCount,sessionActions);this.hud.append(this.sessionPanel);this.paintConnection();
-    const loadout=node('div','','battle-loadout');loadout.append(this.hud.querySelector('.battle-tools'),this.hud.querySelector('.battle-inventory'));this.hud.append(loadout);
+    const loadout=node('div','','battle-loadout'),weaponTools=node('div','','battle-weapon-tools');loadout.append(weaponTools,this.hud.querySelector('.battle-inventory'));this.hud.append(loadout);
     this.damageOverlay=new BattleDamageOverlay(this.hud);
     this.damageIndicator=node('div','','battle-damage-direction');this.damageIndicator.setAttribute('role','img');this.damageIndicator.setAttribute('aria-label','공격받은 방향');this.damageIndicator.hidden=true;this.hud.append(this.damageIndicator);
     this.damageStatus=node('div','','battle-damage-status');this.damageStatus.setAttribute('role','status');this.coverHint=node('div','','battle-cover-hint');this.audioCaption=node('div','','battle-audio-caption');this.audioCaption.setAttribute('role','status');this.hud.append(this.damageStatus,this.coverHint,this.audioCaption);
@@ -367,7 +368,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.handlingHint=node('div','','battle-handling-hint');this.hud.querySelector('.battle-inventory').append(this.handlingHint);
     this.guide=node('div','','battle-first-guide');this.guide.setAttribute('role','status');this.hud.append(this.guide);
     this.actionProgress=node('div','','battle-action-progress');this.actionProgress.setAttribute('role','progressbar');this.actionProgress.setAttribute('aria-label','행동 진행');this.actionProgress.setAttribute('aria-valuemin','0');this.actionProgress.setAttribute('aria-valuemax','100');this.actionProgress.append(node('div'));this.hud.querySelector('.battle-action-state').after(this.actionProgress);
-    const tools = this.hud.querySelector('.battle-tools');this.lookButton=button('마우스 잠금 시작',()=>this.requestLook());tools.append(this.lookButton); this.viewButton = button('', () => this.toggleBattleView()); tools.append(this.viewButton); if (!this.training) {this.upgradeButton=button('', () => this.openUpgrade());tools.append(this.upgradeButton);}this.helpButton=button('조작 · H',()=>this.toggleBattleHelp());this.helpButton.setAttribute('aria-expanded','false');tools.append(this.helpButton,button('설정 · Esc', () => this.pauseFirstPerson()));
+    const tools = this.hud.querySelector('.battle-tools');this.lookButton=button('마우스 잠금 시작',()=>this.requestLook());tools.append(this.lookButton); this.viewButton = button('', () => this.toggleBattleView()); tools.append(this.viewButton); if (!this.training) {this.upgradeButton=button('', () => this.openUpgrade());weaponTools.append(this.upgradeButton);}this.helpButton=button('조작 · H',()=>this.toggleBattleHelp());this.helpButton.setAttribute('aria-expanded','false');tools.append(this.helpButton,button('설정 · Esc', () => this.pauseFirstPerson()));
     this.hudNodes=Object.fromEntries([...this.hud.querySelectorAll('[class],[data-hp],[data-supplies]')].map(el=>[el.dataset.hp!==undefined?'hp':el.dataset.supplies!==undefined?'supplies':el.className,el]));this.hudPaintAt=0;
     if(this.debugLook){this.inputCheck=node('div','','battle-input-check');this.inputCheck.setAttribute('role','group');this.inputCheck.setAttribute('aria-label','마우스 입력 실측');this.hud.append(this.inputCheck);}
     miniHud({ title: this.meta.title, maxHearts: 0, score: 0, showTimer: false, combo: '', hint: this.meta.hint }); this.crosshair = this.hud.querySelector('.survival-crosshair'); this.scopeOverlay = null;
@@ -506,7 +507,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     document.getElementById('view')?.focus();this.firing=false;this.fireIntent.clear();this.lastPointer=null;this.lookControl.request(this.controls.rawInput);this.hudPaintAt=0;this.paintHud();
   }
   releaseLook(){this.fireIntent?.clear();this.lastBattleInput=null;this.lookControl?.release();}
-  persistControls(){this.tutorialView?.update();this.hudPaintAt=0;this.paintHud();return saveBattleControls(globalThis.localStorage,this.controls);}
+  persistControls(){if(this.hud)this.hud.dataset.hudLayout=this.controls.hudLayout;this.tutorialView?.update();this.hudPaintAt=0;this.paintHud();return saveBattleControls(globalThis.localStorage,this.controls);}
   feedback(message,duration=2400){this.feedbackText=message;this.feedbackUntil=performance.now()+duration;this.hudPaintAt=0;}
   resumeBattleMenu(){this.menuPanel?.remove();this.menuPanel=null;this.localMenu=false;this.hudPaintAt=0;this.requestLook();}
   pauseFirstPerson() {
