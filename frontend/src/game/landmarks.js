@@ -897,14 +897,63 @@ const B = {
     col(-1.5, 2.5, 2.45, 2.75);
     sign('은평한옥마을', '은평한옥마을 (은평구)', ['북한산을 병풍처럼 두른 은평한옥마을이에요.\n새로 지은 한옥들이 모여 있어요.'], -1, 2.6);
   },
-  dongnimmun(ctx) {
-    const { M, col, sign } = ctx;
-    addBuildingAsset(ctx, 'dongnimmun');
-    // 서대문형무소 (붉은 벽돌)
-    M.box(2.2, 1.3, 1.0, '#a5523e', -0.4, 0.65, -1.4 - 0.1);
-    for (let i = 0; i < 5; i++) M.box(0.16, 0.25, 0.02, '#3a2a22', -1.25 + i * 0.4, 0.9, -0.99);
-    col(-1.5, 0.7, -2.0, -1.0);
-    sign('독립문', '독립문 (서대문구)', ['자주독립의 뜻을 담아 1897년에 세운 독립문이에요.\n뒤쪽 붉은 벽돌 건물은 서대문형무소역사관!'], 1.9, 1.3);
+  // ── 서울역 (옛 독립문 자리) ── 남쪽(+z)이 역 앞 광장
+  //  서쪽: 옛 서울역사(문화역서울 284) — 붉은 벽돌 · 흰 화강석 띠 · 가운데 초록 돔 · 아치 입구 셋 · 시계
+  //  동쪽 뒤: 새 유리 역사 — 유리 벽 + 둥근 유리 지붕 · '서울역' 간판
+  seoulstation({ M, col, sign, tree, add, world, l, s }) {
+    const BRICK = '#a8483a', TRIM = '#ece4d3', DOME = '#5f9e8a', SLATE = '#56636a', GLASS = '#7fb0c8', PANE = '#a8dcf2', DARK = '#3a2a22';
+    M.box(4.8, 0.03, 4, '#ddd5c6', 0, 0.015, 0); // 역 앞 광장 바닥
+    // 옛 역사: 흰 기단 위 붉은 벽돌 몸통 (가운데 칸이 앞으로 조금 나오고 더 높음)
+    const ox = -0.9, oz = 0.55, fz = oz + 0.66; // fz: 날개 앞면
+    M.box(2.9, 0.2, 1.4, TRIM, ox, 0.1, oz);
+    M.box(2.8, 1.1, 1.3, BRICK, ox, 0.75, oz);
+    M.box(1.0, 1.35, 1.5, BRICK, ox, 0.875, oz);
+    for (const y of [0.75, 1.3]) M.box(2.86, 0.06, 1.36, TRIM, ox, y, oz);   // 층 띠 · 처마 띠
+    M.box(1.06, 0.08, 1.56, TRIM, ox, 1.55, oz);
+    for (const x of [-2.27, -1.38, -0.42, 0.47]) M.box(0.08, 1.1, 0.04, TRIM, x, 0.75, fz + (Math.abs(x - ox) < 0.6 ? 0.1 : 0)); // 모서리 돌
+    // 날개 지붕 (낮은 네모뿔 · 슬레이트)
+    const hip = new THREE.CylinderGeometry(0.45, 0.7071, 1, 4).rotateY(Math.PI / 4);
+    for (const x of [-1.85, 0.05]) M.geom(hip, SLATE, x, 1.47, oz, 0, 0.95, 0.3, 1.4);
+    // 가운데 초록 돔: 벽돌 드럼 + 흰 테 + 돔 + 꼭대기 작은 탑
+    M.cyl(0.38, 0.38, 0.22, BRICK, ox, 1.7, oz, 20); M.cyl(0.41, 0.41, 0.05, TRIM, ox, 1.82, oz, 20);
+    M.sphere(0.4, DOME, ox, 1.84, oz, 1, 0.85, 1);
+    M.cyl(0.08, 0.09, 0.16, TRIM, ox, 2.24, oz, 8); M.sphere(0.1, DOME, ox, 2.33, oz, 1, 0.8, 1);
+    M.cyl(0.008, 0.025, 0.24, DOME, ox, 2.52, oz, 6);
+    for (const sx of [-1, 1]) M.cyl(0, 0.1, 0.28, DOME, ox + sx * 0.42, 1.73, fz + 0.04, 4); // 가운데 칸 앞 모서리 작은 뾰족 지붕
+    // 정면: 아치 입구 셋 + 큰 아치 창 + 시계
+    const tubeZ = (r, h) => new THREE.CylinderGeometry(r, r, h, 16).rotateX(Math.PI / 2);
+    for (const x of [-0.3, 0, 0.3]) {
+      M.box(0.3, 0.5, 0.03, TRIM, ox + x, 0.45, fz + 0.1);
+      M.box(0.2, 0.36, 0.04, DARK, ox + x, 0.38, fz + 0.12);
+      M.geom(tubeZ(0.1, 0.04), DARK, ox + x, 0.56, fz + 0.12);
+    }
+    M.box(0.5, 0.36, 0.04, PANE, ox, 1.02, fz + 0.12);
+    M.geom(tubeZ(0.13, 0.03), '#fbf8f0', ox, 1.4, fz + 0.12);
+    M.box(0.015, 0.09, 0.02, DARK, ox, 1.43, fz + 0.14); M.box(0.07, 0.015, 0.02, DARK, ox + 0.03, 1.4, fz + 0.14);
+    // 날개 창: 두 층 · 창 위 흰 아치 머리
+    for (const x of [-2.05, -1.65, -0.15, 0.25]) for (const y of [0.48, 1.03]) {
+      M.box(0.25, 0.3, 0.04, PANE, x, y, fz + 0.01);
+      M.box(0.31, 0.05, 0.05, TRIM, x, y + 0.18, fz + 0.01);
+    }
+    col(-2.38, 0.58, oz - 0.72, fz + 0.16);
+    // 새 유리 역사 (동쪽 뒤): 유리 몸통 + 둥근 유리 지붕 + 간판
+    const gx = 1.48, gz = -0.85, gw = 1.74, gd = 2.2, gh = 1.6, gf = gz + gd / 2;
+    M.box(gw, gh, gd, GLASS, gx, gh / 2, gz);
+    for (const x of [-0.6, 0, 0.6]) for (const y of [0.42, 1.0]) M.box(0.5, 0.55, 0.04, PANE, gx + x, y, gf + 0.01);
+    M.box(gw + 0.04, 0.08, gd + 0.04, '#d9dee2', gx, gh, gz);
+    const vault = new THREE.CylinderGeometry(1, 1, 1, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2); // 축이 x 인 반원통 (윗반쪽)
+    M.geom(vault, '#9cc9de', gx, gh, gz, 0, gw + 0.1, 0.45, gd / 2 + 0.08);
+    for (const x of [-0.8, -0.27, 0.27, 0.8]) M.geom(vault, '#e8edf0', gx + x, gh, gz, 0, 0.04, 0.46, gd / 2 + 0.1); // 지붕 갈비뼈
+    const board = add(new THREE.Mesh(rbox(1.1, 0.24, 0.05), toonMat({ map: signTexture('서울역', { w: 96, h: 22, size: 16, bg: '#1f3d6b', fg: '#ffffff' }) })));
+    board.position.set(gx, 1.43, gf + 0.05);
+    col(gx - gw / 2, gx + gw / 2, gz - gd / 2, gf + 0.05);
+    // 광장: 가로등 둘 (밤에 불빛) · 나무 둘
+    for (const x of [-2.1, 2.1]) {
+      M.cyl(0.035, 0.05, 1.3, '#3b3f45', x, 0.65, 1.7, 6); M.sphere(0.1, '#fff2c4', x, 1.35, 1.7);
+      world.glowSpots?.push([l.x + x * s, 1.35 * s, l.z + 1.7 * s, 1.5, '#ffb867', [l.x + x * s, l.z + 1.7 * s]]);
+    }
+    tree(-1.6, 1.75); tree(1.6, 1.75);
+    sign('서울역', '서울역 (중구)', ['기차가 전국으로 출발하는 서울역이에요.\nKTX를 타면 부산까지 두 시간 반!', '붉은 벽돌에 초록 돔을 얹은 옛 역사는 1925년에 지어졌고,\n지금은 문화역서울 284라는 전시장이에요.', '뒤쪽 유리 건물이 지금 기차를 타는 새 역사예요.'], 0, 2.0);
   },
   // ── 마포구: 서울월드컵경기장 ──
   worldcup({ M, col, sign, marker, mini }) {

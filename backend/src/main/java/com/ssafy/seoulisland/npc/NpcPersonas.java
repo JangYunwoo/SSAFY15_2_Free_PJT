@@ -29,7 +29,7 @@ final class NpcPersonas {
         m.put("gyeongbok", "경복궁");
         m.put("sungnyemun", "숭례문");
         m.put("myeongdong", "명동");
-        m.put("dongnimmun", "독립문");
+        m.put("seoulstation", "서울역");
         m.put("bugak", "북악 팔각정");
         m.put("heunginjimun", "흥인지문");
         m.put("ddp", "동대문디자인플라자");
@@ -45,7 +45,7 @@ final class NpcPersonas {
             Map.entry("gyeongbok", List.of("경복궁")),
             Map.entry("sungnyemun", List.of("숭례문", "남대문")),
             Map.entry("myeongdong", List.of("명동")),
-            Map.entry("dongnimmun", List.of("독립문")),
+            Map.entry("seoulstation", List.of("서울역")),
             Map.entry("bugak", List.of("북악", "팔각정")),
             Map.entry("heunginjimun", List.of("흥인지문", "동대문")),
             Map.entry("ddp", List.of("동대문디자인플라자", "디디피", "DDP", "ddp")),
