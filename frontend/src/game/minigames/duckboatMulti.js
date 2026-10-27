@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DuckBoatGame, RIVALS } from './duckboat.js';
+import { DuckBoatGame, RIVALS, seatRider } from './duckboat.js';
 import { DuckboatClient } from './duckboatClient.js';
 import { toBot } from './duckboatRace.js';
 import { RULES } from './duckboatPedal.js';
@@ -133,13 +133,13 @@ export class DuckBoatMultiGame extends DuckBoatGame {
       if (p.boat < 0 || p.boat === mine) continue;
       const b = this.boats[p.boat];
       const av = new Avatar(validLook(p.look) ? p.look : npcSkin({ hair: HAIRS[p.boat % HAIRS.length], skin: TONES[p.boat % TONES.length] }), { height: 1.4 });
-      av.root.position.set(0, -0.15, 0.3); av.root.rotation.y = Math.PI; b.g.add(av.root);
+      b.g.add(av.root); seatRider(b.g, av);
       if (b.npc) b.npc.root.visible = false;
       b.av = av; this.riders.set(p.boat, { av });
     }
     if (!this.boats[0].npc && mine !== 0 && !this.riders.has(0)) { // 0번 배가 봇이 됐는데 봇 사람이 없으면
       const av = new Avatar(npcSkin({ hair: HAIRS[0], skin: TONES[0] }), { height: 1.4 });
-      av.root.position.set(0, -0.15, 0.3); av.root.rotation.y = Math.PI; this.boats[0].g.add(av.root); this.boats[0].av = av; this.riders.set(0, { av });
+      this.boats[0].g.add(av.root); seatRider(this.boats[0].g, av); this.boats[0].av = av; this.riders.set(0, { av });
     }
     this.names = this.boats.slice(0, this.n).map((b, i) => {
       const p = room.players.find((q) => q.boat === i);

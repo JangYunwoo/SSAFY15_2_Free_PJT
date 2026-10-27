@@ -5,15 +5,15 @@ import { vcMat, treeGeometry } from '../city.js';
 import { canvasTexture, FONT } from '../textures.js';
 
 // ============================================================
-//  오리배 레이스 무대 (duckboat.js 전용) — 한강 한가운데 레인
-//   왼쪽: 넓은 한강 + 건너편 둔치 · 오른쪽: 강변 공원(잔디·모래·산책로·나무·관중)
+//  오리배 레이스 무대 (duckboat.js 전용) — 한강을 가로질러 건너는 레인
+//   출발: 이쪽 둔치 물가 · 결승 너머: 건너편 둔치(돌 호안·모래·산책로·잔디·나무·관중) · 강물은 레인을 가로질러 옆으로 흐름
 //   하늘엔 남산타워·롯데타워·강변 아파트 실루엣 (카메라를 따라오는 그림 두 겹)
 //   가볍게: 같은 모양은 InstancedMesh 한 번, 조각은 정점색 한 덩어리 → vcMat
 // ============================================================
 const V = THREE.Vector3;
 const M = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(sx, sy, sz));
-// 서울섬 한강 다리와 같은 색 (city.js)
-const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK_DK = '#c47f57';
+// 호안 돌 색 (서울섬 한강 다리와 같은 색 · city.js)
+const STONE_DK = '#e2c6a0';
 
 // 조각 하나에 색 입히기 (color: 색 또는 (c, x, y, z) => 색)
 function piece(parts, g, color, m) {
@@ -49,33 +49,43 @@ export function laneBuoys(scene, L, HW) {
   return mesh;
 }
 
-// ---------- 강변 나무: 25m 마디마다 모양별 InstancedMesh, 카메라 앞뒤 마디만 보임 ----------
+// ---------- 둔치: 물가(z)에서 뭍 쪽(dir: +1 → +z, -1 → -z)으로 돌 호안 · 모래 · 산책로 · 잔디 (한 덩어리) ----------
+export function riverBank(scene, { z, dir, w = 400, depth = 70 }) {
+  const at = (d) => z + dir * d; // 물가에서 뭍으로 d 만큼
+  const geo = merged((p) => {
+    piece(p, BOX, STONE_DK, M(0, -0.05, at(0.7), w, 0.3, 1.4));               // 물가 돌 호안
+    piece(p, BOX, '#ecd89c', M(0, -0.05, at(2.3), w, 0.4, 1.8));              // 모래
+    piece(p, BOX, '#c9a26b', M(0, 0.01, at(4.5), w, 0.62, 2.6));              // 산책로
+    piece(p, BOX, '#6cbb48', M(0, 0.0, at(5.8 + depth / 2), w, 0.6, depth));  // 잔디
+  });
+  const m = new THREE.Mesh(geo, vcMat()); m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+// ---------- 둔치 나무: 물가와 나란한 몇 줄 · 모양별 InstancedMesh, 멀면 숨김 (cullChunks) ----------
 const SHAPES = ['pine', 'ginkgo', 'maple', 'round'];
 const blobGeo = (() => { const g = new THREE.CircleGeometry(1, 16); g.rotateX(-Math.PI / 2); return g; })();
-export function treeRows(scene, r, { z0, z1, x0, x1, spacing = 4, skip = 0.3, y = 0.3 }) {
-  const CH = 25, chunks = [];
+export function bankTrees(scene, r, { z0, z1, x0, x1, spacing = 3.5, skip = 0.3, y = 0.3 }) {
   const shadowMat = basic({ color: '#2c4a2a', transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  for (let c0 = z0; c0 > z1; c0 -= CH) {
-    const spots = { pine: [], ginkgo: [], maple: [], round: [] }, blobs = [];
-    for (let z = c0; z > Math.max(z1, c0 - CH); z -= spacing) {
-      if (r() < skip) continue;
-      const k = r(), shape = k < 0.3 ? 'pine' : k < 0.6 ? 'ginkgo' : r() < 0.35 ? 'maple' : 'round';
-      const s = 0.75 + r() * 0.3, x = x0 + r() * (x1 - x0), zz = z - r() * spacing * 0.6;
-      spots[shape].push(M(x, y, zz, s, s, s, 0, r() * Math.PI * 2));
-      blobs.push(M(x, y + 0.03, zz, 1.35 * s, 1, 1.35 * s));
-    }
-    const g = new THREE.Group();
-    for (const shape of SHAPES) {
-      if (!spots[shape].length) continue;
-      const m = new THREE.InstancedMesh(treeGeometry(shape), vcMat(), spots[shape].length);
-      spots[shape].forEach((mt, i) => m.setMatrixAt(i, mt));
-      m.castShadow = true; m.computeBoundingSphere(); g.add(m);
-    }
-    if (blobs.length) { const b = new THREE.InstancedMesh(blobGeo, shadowMat, blobs.length); blobs.forEach((mt, i) => b.setMatrixAt(i, mt)); b.renderOrder = 1; b.computeBoundingSphere(); g.add(b); }
-    scene.add(g);
-    chunks.push({ g, zTop: c0, zBot: c0 - CH });
+  const spots = { pine: [], ginkgo: [], maple: [], round: [] }, blobs = [];
+  for (let z = z0; z > z1; z -= spacing * 1.6) for (let x = x0; x < x1; x += spacing) {
+    if (r() < skip) continue;
+    const k = r(), shape = k < 0.3 ? 'pine' : k < 0.6 ? 'ginkgo' : r() < 0.35 ? 'maple' : 'round';
+    const s = 0.75 + r() * 0.3, xx = x + r() * spacing * 0.6, zz = z - r() * spacing * 0.6;
+    spots[shape].push(M(xx, y, zz, s, s, s, 0, r() * Math.PI * 2));
+    blobs.push(M(xx, y + 0.03, zz, 1.35 * s, 1, 1.35 * s));
   }
-  return chunks;
+  const g = new THREE.Group();
+  for (const shape of SHAPES) {
+    if (!spots[shape].length) continue;
+    const m = new THREE.InstancedMesh(treeGeometry(shape), vcMat(), spots[shape].length);
+    spots[shape].forEach((mt, i) => m.setMatrixAt(i, mt));
+    m.castShadow = true; m.computeBoundingSphere(); g.add(m);
+  }
+  if (blobs.length) { const b = new THREE.InstancedMesh(blobGeo, shadowMat, blobs.length); blobs.forEach((mt, i) => b.setMatrixAt(i, mt)); b.renderOrder = 1; b.computeBoundingSphere(); g.add(b); }
+  scene.add(g);
+  return [{ g, zTop: z0, zBot: z1 }];
 }
 // 안개(95m) 너머·카메라 뒤 마디는 숨김
 export function cullChunks(chunks, camZ, ahead = 100, behind = 6) {
@@ -149,9 +159,9 @@ export function itemGeometries() {
     piece(p, SPH, '#6f4220', M(0.3, 0.2, 0.05, 0.1, 0.08, 0.1)); // 옹이
     piece(p, new THREE.TorusGeometry(0.5, 0.04, 6, 20).rotateX(Math.PI / 2), '#e8f8ff', M(0, -0.12, 0, 2.6, 1, 0.9));
   });
-  // 물살: 청록 갈매기(⌃) 화살표 세 개 + 거품 띠
+  // 물살: 청록 갈매기(⌃) 화살표 세 개 + 거품 띠 · 꼭짓점이 앞(-z, 배가 가는 쪽) · 맨 앞이 가장 밝음
   const boost = merged((p) => {
-    for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) piece(p, BOX, i === 0 ? '#c8fff0' : '#3fe0c0', M(sx * 0.3, 0.02, -i * 0.75 + 0.15, 0.85, 0.08, 0.22, 0, sx * 0.75));
+    for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) piece(p, BOX, i === 2 ? '#c8fff0' : '#3fe0c0', M(sx * 0.3, 0.02, -i * 0.75 + 0.15, 0.85, 0.08, 0.22, 0, -sx * 0.75));
     piece(p, new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), '#bff6ff', M(0, -0.03, -0.75, 0.75, 1, 1.6));
   });
   ITEM = { buoy, log, boost, boostMat: toonMat({ vertexColors: true, emissive: '#2fbfa0', emissiveIntensity: 0.6 }) };
@@ -161,50 +171,6 @@ export function makeItem(kind) {
   const G = itemGeometries();
   const m = new THREE.Mesh(G[kind], kind === 'boost' ? G.boostMat : vcMat());
   m.castShadow = kind !== 'boost';
-  return m;
-}
-
-// ---------- 한강 다리: 경간마다 하늘색 아치가 상판을 매다는 아치교 (한강대교 느낌) ----------
-//  얇은 크림색 상판 + 흰 난간 · 둥근 크림 교각(물에 닿는 돌 받침) · 아치 사이 가로 보 · 매단 줄 · 노란 등 가로등
-//  piers: 교각 x (오름차순), 마지막 교각에서 x1 까지는 강둑으로 이어짐
-export function bridge(piers, x1) {
-  const deckY = 4.2, HZ = 1.45, ARCH = '#5fa8d8', ARCH_DK = '#4a8fc0';
-  const geo = merged((p) => {
-    const x0 = piers[0] - 8, len = x1 - x0, cx = (x0 + x1) / 2;
-    piece(p, BOX, STONE, M(cx, deckY, 0, len, 0.45, 3.2));                 // 상판 옆면
-    piece(p, BOX, BRICK_DK, M(cx, deckY - 0.3, 0, len, 0.14, 2.9));        // 상판 밑 그늘 띠
-    piece(p, BOX, '#9a958e', M(cx, deckY + 0.24, 0, len, 0.05, 2.7));      // 찻길
-    for (const sz of [-1, 1]) {
-      piece(p, BOX, '#ffffff', M(cx, deckY + 0.62, sz * 1.5, len, 0.07, 0.07));  // 난간 손잡이
-      for (let x = x0 + 0.5; x < x1; x += 1.2) piece(p, BOX, '#f6f1e6', M(x, deckY + 0.42, sz * 1.5, 0.07, 0.36, 0.07));
-      // 가로등: 10m 마다, 위로 굽은 기둥 끝에 노란 등
-      for (let x = x0 + 5; x < x1; x += 10) {
-        piece(p, CYL, '#5a6470', M(x, deckY + 1.2, sz * 1.62, 0.06, 1.9, 0.06));
-        piece(p, SPH, '#ffe28a', M(x, deckY + 2.2, sz * 1.45, 0.17));
-      }
-    }
-    const spans = [[x0, piers[0]], ...piers.slice(1).map((x, i) => [piers[i], x]), [piers[piers.length - 1], x1]];
-    for (const x of piers) {
-      piece(p, new THREE.CylinderGeometry(0.75, 0.9, deckY + 1.0, 16), STONE, M(x, (deckY - 1.0) / 2 - 0.2, 0));
-      piece(p, new THREE.CylinderGeometry(1.15, 1.25, 0.5, 16), STONE_DK, M(x, -0.15, 0));
-      piece(p, SPH, STONE_DK, M(x, deckY - 0.35, 0, 1.1, 0.4, 1.7));      // 교각 머리 (둥글게 받침)
-    }
-    for (const [a, b] of spans) {
-      const w = b - a, mid = (a + b) / 2, h = Math.abs(mid) < 2 ? 5.2 : w < 12 ? 2 : 3.4; // 레인 위(가운데) 경간은 크게
-      for (const sz of [-HZ, HZ]) {
-        const curve = new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, i) => { const t = i / 10; return new V(a + 0.6 + (w - 1.2) * t, deckY + 0.3 + h * Math.sin(t * Math.PI), sz); }));
-        piece(p, new THREE.TubeGeometry(curve, 28, 0.24, 8), ARCH);
-        // 매단 줄
-        for (let k = 1; k < 8; k++) {
-          const t = k / 8, yTop = deckY + 0.3 + h * Math.sin(t * Math.PI);
-          piece(p, CYL, '#eaf2f8', M(a + 0.6 + (w - 1.2) * t, (deckY + 0.3 + yTop) / 2, sz, 0.04, yTop - deckY - 0.3, 0.04));
-        }
-      }
-      // 아치 꼭대기 사이 가로 보 두 개
-      for (const t of [0.38, 0.62]) piece(p, BOX, ARCH_DK, M(a + 0.6 + (w - 1.2) * t, deckY + 0.3 + h * Math.sin(t * Math.PI), 0, 0.22, 0.22, HZ * 2));
-    }
-  });
-  const m = new THREE.Mesh(geo, vcMat()); m.castShadow = true; m.receiveShadow = true;
   return m;
 }
 
