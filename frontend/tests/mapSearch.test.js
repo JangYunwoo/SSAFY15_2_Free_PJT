@@ -46,3 +46,9 @@ test('exact names appear before partial matches', () => {
   const entries = [{ name: '서울역 공원', cat: '명소' }, { name: '서울역', cat: '지하철' }];
   assert.equal(searchMapPlaces(entries, '서울역')[0].name, '서울역');
 });
+
+test('서울아레나 공사장은 변경되는 안내 문구 대신 고정 이름으로 검색·안내한다', () => {
+  const entries = mapPlaces({interactables:[{kind:'coop',title:'서울아레나 건설 현장',label:'공사 진행 중',x:83,z:-104.8}]});
+  const found = searchMapPlaces(entries,'서울아레나')[0];
+  assert.equal(found.cat,'미니게임');assert.deepEqual([found.x,found.z],[83,-104.8]);
+});
