@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { box } from './world.js';
 import { REALTY_OFFICE, REALTY_DOOR } from './realtyOfficeSite.js';
 import { Merger, vcMat } from './city.js';
-import { shopFront, planterBox, easel } from './shopFront.js';
+import { shopFront, planterBox, easel, FRONTS } from './shopFront.js';
 
 export function buildRealtyOffice(world) {
   const { x, z, w, d, h } = REALTY_OFFICE, s = world.scene;
@@ -17,8 +17,8 @@ export function buildRealtyOffice(world) {
   // 동숲 상점 느낌 (shopFront.js): 분홍 벽 · 민트 금속 지붕 · 분홍 아치 간판 · 민트 물결 차양 · X 살 쌍여닫이 문 · 창에 매물 전단
   const M = new Merger(), add = (o) => g.add(o);
   const { front } = shopFront(M, add, {
-    w, d, h: h - 0.2, wall: '#f4bfb3', wainscot: '#e9a093', roof: '#6fb8a3', seam: '#4e9682', trim: '#fffaf3',
-    door: '#3f5d8a', doorStyle: 'x', glass: '#e6f6ff', awnings: ['#8fd6c0', '#ffffff'], bunting: false,
+    w, d, h: h - 0.2, wall: '#f4bfb3', wainscot: '#e9a093', roof: '#6fb8a3', seam: '#4e9682',
+    ...FRONTS.realty, bunting: false,
     sign: { text: '서울섬 부동산', bg: '#f4a6b6', fg: '#fff6dc', rim: '#d9788b', deco: '⌂', w: 2.7, h: 1.05 },
     items: [[['#ff8fa3', 'tall'], ['#6e9e3a', 'tall']], [['#7bc8f6', 'tall'], ['#ffd166', 'tall']]],
   });

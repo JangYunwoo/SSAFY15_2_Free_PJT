@@ -21,8 +21,10 @@ export const unitDoorXs = (n) => (n <= 0 ? [] : n === 1 ? [0] : Array.from({ len
 
 export class ResidenceInterior extends Interior {
   constructor({ look, building, floor, stateOf = () => null }) {
-    super('residence', { look });
-    const t = residenceType(building), accent = ACCENT[building.type] || '#7aa0b8', S = this.scene;
+    // 입구 벽: 1층 로비는 유리 쌍여닫이 문 + 창, 위층 복도는 창만 (밖으로 나가는 문은 1층에만)
+    const accent = ACCENT[building.type] || '#7aa0b8';
+    super('residence', { look, front: { door: floor === 1 ? accent : null, trim: '#f4efe4', glass: '#e6f6ff', flowers: false } });
+    const t = residenceType(building), S = this.scene;
     this.residence = { code: building.code, floor };
     this.stateOf = stateOf;
     this.units = residenceUnits(building).filter((u) => u.floor === floor);

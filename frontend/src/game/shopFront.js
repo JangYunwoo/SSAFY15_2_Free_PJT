@@ -208,6 +208,17 @@ export function brickCourses(M, { x = 0, z = 0, w, d, y0, y1, step = 0.35 }) {
   for (let y = y0 + step; y < y1 - 0.05; y += step) M.box(w + 0.02, 0.04, d + 0.02, SEONGSU.mortar, x, y, z);
 }
 
+// ---------- 가게 정면 문·창 색 ----------
+//  겉모습(shopFront · shops.js building)과 가게 안 입구 벽(interiorEntrance.js)이 같이 씀 → 한쪽만 바꾸면 안 맞음
+//  facade: 겉모습 정면 폭 (창 자리 계산) · single: 외문 (building()) · wx·ww: building() 창 자리·폭
+export const FRONTS = {
+  realty: { facade: 5, door: '#3f5d8a', doorStyle: 'x', trim: '#fffaf3', glass: '#e6f6ff', awnings: ['#8fd6c0', '#ffffff'] },
+  boutique: { facade: 4.4, door: SEONGSU.steel, trim: SEONGSU.steel, glass: SEONGSU.glass, awnings: [SEONGSU.steel, SEONGSU.cream] },
+  furniture: { facade: 4.4, door: '#a9473a', trim: '#fff6e2', glass: '#cfe8f3', awnings: ['#ff8a5c', '#ffe08a'] },
+  farmshop: { facade: 5, door: '#8a5a32', trim: '#fff8ec', glass: '#cfe8f3', awnings: ['#6e9e3a', '#ffffff'] },
+  home: { facade: 4.4, single: true, wx: 1.45, ww: 1.0, door: '#c99468', trim: '#ffffff', glass: '#bfe6f7' },
+};
+
 // ---------- 가게 한 채 ----------
 // o: { w, d, h, wall, wainscot, base, roof, seam, trim, door, doorStyle, glass, sign:{text, bg, fg, rim, deco}, awnings:[a, b], scallop?
 //      items:[[...],[...]] (왼·오른 창 진열품), bunting, deck, vines }
