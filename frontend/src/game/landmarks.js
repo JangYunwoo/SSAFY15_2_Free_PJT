@@ -358,54 +358,24 @@ const B = {
     sign('광화문광장', '광화문광장', ['세종대왕 동상과 이순신 장군 동상이 있는\n서울의 한가운데 광장이에요.', '서쪽 가장자리 얕은 물길은 역사물길이에요.', '북쪽으로 가면 경복궁, 동쪽엔 청계천이\n시작되는 청계광장이 있어요.'], 1.7, 0.4);
   },
   // ── 청계광장 (청계천이 시작되는 곳 · 광화문광장 동쪽) ──
-  //  스프링(소라탑): 파랑·빨강 고리가 겹겹이 쌓여 좁아지며 솟은 소라 껍데기 조형물 (아래 몸통에 둥근 입) · 동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 흐름
+  //  스프링(소라탑): 붉은·파란 리본이 용수철처럼 감겨 올라간 탑 · 동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 흐름
   //  팔석담(팔도에서 가져온 돌 여덟) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
   cheonggye({ M, col, colC, sign, world, l }) {
     M.box(8, 0.03, 6, '#e2dbcc', 0, 0.015, 0);
     for (let x = -3; x <= 3; x++) M.box(0.025, 0.032, 6, '#d1c8b6', x, 0.016, 0);
     for (let z = -2; z <= 2; z++) M.box(8, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
-    // 스프링 (소라탑): 실제 작품처럼 한 가닥 띠가 나선으로 감겨 올라가는 속 빈 소라 껍데기 — 아래 옆으로 뚫린 입
-    //  띠 바깥은 볼록한 파랑 · 위아래 가장자리는 붉은 테 · 안쪽은 크림색 · 감긴 띠 사이 틈으로 속이 비쳐 보임
-    //  위로 갈수록 반지름·감긴 간격이 함께 좁아지고 살짝 기울며 꼬임
-    const sx = -1.4, sz = -0.6, H = 4.7, BLUE = '#2f3f9a', RED = '#c8323c', CREAM = '#efe2bd';
+    // 스프링 (소라탑): 붉은·파란 리본 두 가닥이 용수철처럼 감겨 올라간 탑
+    const sx = -1.4, sz = -0.6, H = 4.3;
     M.cyl(1.05, 1.12, 0.2, '#cfc8bc', sx, 0.1, sz, 28); M.cyl(0.95, 0.95, 0.04, '#b9b1a3', sx, 0.22, sz, 28);
-    const ring = new THREE.TorusGeometry(1, 0.06, 6, 28); // 반지름 1 · 얇은 관 (배율은 x·y 만 → 굵기 그대로)
-    const lean = (t) => [Math.sin(t * 2.4) * 0.12 * t, Math.cos(t * 2.4) * 0.06 * t]; // 위로 갈수록 살짝 기운 꼬임
-    const K = 18, SEG = 22, NU = K * SEG, UMAX = 0.985, y0 = 0.3, HH = H - y0;
-    const helix = (u) => {
-      const p = Math.max(0.04, (HH * 1.45 * Math.pow(1 - u, 0.45)) / K), r = 0.9 * Math.pow(1 - u, 0.95) + 0.03, [lx, lz] = lean(u);
-      return { r, y: y0 + HH * (1 - Math.pow(1 - u, 1.45)), a: u * K * Math.PI * 2, lx, lz, bh: p * (0.8 - 0.2 * u), th: Math.min(0.07, r * 0.5), bulge: Math.min(0.07, r * 0.35) };
-    };
-    // 나선을 따라 단면([반지름 방향, 높이] 점들)을 쓸어 만든 띠 — 단면을 아래→위(바깥 방향 기준 반시계)로 주면 면이 바깥을 향함
-    const sweep = (profile) => {
-      const pos = [], idx = [];
-      let P = 0;
-      for (let i = 0; i <= NU; i++) {
-        const h = helix((i / NU) * UMAX), pts = profile(h);
-        P = pts.length;
-        for (const [dr, dy] of pts) pos.push(sx + h.lx + (h.r + dr) * Math.cos(h.a), h.y + dy, sz + h.lz + (h.r + dr) * Math.sin(h.a));
-      }
-      for (let i = 0; i < NU; i++) for (let j = 0; j < P - 1; j++) {
-        const a = i * P + j, b = a + P;
-        idx.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      return g;
-    };
-    const arc = (cr, cy, e) => Array.from({ length: 7 }, (_, k) => [cr + e * Math.cos((k / 6) * Math.PI * 2), cy + e * Math.sin((k / 6) * Math.PI * 2)]);
-    M.geom(sweep((h) => [-1, -0.5, 0, 0.5, 1].map((s) => [h.bulge * Math.cos((s * Math.PI) / 2), (s * h.bh) / 2])), BLUE); // 볼록한 바깥 띠
-    M.geom(sweep((h) => [[-h.th, h.bh / 2], [-h.th, -h.bh / 2]]), CREAM);                                                   // 안쪽 면
-    for (const s of [-1, 1]) M.geom(sweep((h) => arc(-h.th / 2, (s * h.bh) / 2, h.th * 0.65)), RED);                     // 위아래 붉은 테
-    const tip = helix(UMAX);
-    M.cyl(0.005, 0.05, H + 0.3 - tip.y, BLUE, sx + tip.lx, (tip.y + H + 0.3) / 2, sz + tip.lz, 8); // 뾰족한 끝
-    // 소라 입: 몸통 남동쪽으로 뚫린 둥근 구멍 (크림색 안쪽 · 톱니 테두리)
-    const ma = Math.PI * 0.25, mx = sx + Math.cos(ma) * 0.82, mz = sz + Math.sin(ma) * 0.82, my = 0.62;
-    const tubeZ = (rt, rb, h) => new THREE.CylinderGeometry(rt, rb, h, 22).rotateX(Math.PI / 2); // 축을 z 로 눕힌 원통 (ry 로 입 방향)
-    M.geom(tubeZ(0.5, 0.56, 0.55), BLUE, mx, my, mz, -ma + Math.PI / 2);
-    M.geom(tubeZ(0.44, 0.44, 0.04), CREAM, mx + Math.cos(ma) * 0.28, my, mz + Math.sin(ma) * 0.28, -ma + Math.PI / 2);
-    M.geom(ring, '#e9d9a8', mx + Math.cos(ma) * 0.29, my, mz + Math.sin(ma) * 0.29, -ma + Math.PI / 2, 0.5, 0.5, 1.5);
-    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, ox = -Math.sin(ma) * Math.cos(a) * 0.55, oz = Math.cos(ma) * Math.cos(a) * 0.55; M.sphere(0.06, '#e9d9a8', mx + Math.cos(ma) * 0.3 + ox, my + Math.sin(a) * 0.55, mz + Math.sin(ma) * 0.3 + oz); }
+    const helix = (r0, phase, turns, n) => Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, a = phase + t * turns * Math.PI * 2, r = r0 * Math.pow(1 - t, 1.25) + 0.05; // 아래는 넓게 벌어진 소라 입 · 위로 갈수록 빠르게 좁아짐
+      return new THREE.Vector3(sx + Math.cos(a) * r, 0.24 + t * H + Math.sin(a * 0.5) * 0.04, sz + Math.sin(a) * r);
+    });
+    for (const [r0, phase, rad, c] of [[1.0, 0, 0.1, '#d8333b'], [0.84, Math.PI * 0.8, 0.075, '#2c4da6']]) {
+      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix(r0, phase, 3.8, 160)), 320, rad, 6, false);
+      M.geom(g, c); g.dispose();
+    }
+    M.sphere(0.12, '#d8333b', sx, 0.24 + H + 0.05, sz);
     colC(sx, sz, 1.1);
     // 2단 폭포 → 못 → 청계천 (동쪽 끝 · 청계천이 칸 밖 바로 동쪽에서 이어짐)
     const fx = 2.95, fz = 1.0;
