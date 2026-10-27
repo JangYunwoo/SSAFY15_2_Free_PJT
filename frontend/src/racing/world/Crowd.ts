@@ -37,8 +37,6 @@ export interface CrowdSeat {
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
 export const SHIRTS = [0xe10600, 0xffffff, 0x1e5bc6, 0xffd700, 0x00a19c, 0xff8700, 0x111111, 0xf596c8, 0x52e252, 0x9b59b6];
-// 서울섬 그림체(islandLook) 응원 셔츠: 파스텔 (분홍 · 버터 · 하늘 · 민트 · 연보라 · 크림 · 살구)
-const ISLAND_SHIRTS = [0xff9eb5, 0xffd97a, 0x8fcff2, 0x9be0b0, 0xc9b2ff, 0xfff1d8, 0xffb98a];
 
 /**
  * How hard the crowd is celebrating: 1 during a race, higher for the podium
@@ -56,6 +54,7 @@ export class CrowdMaterial extends THREE.MeshStandardMaterial {
 
   constructor() {
     super({ vertexColors: true, roughness: 0.9 });
+    this.userData.softToon = true; // 섬 그림체(islandStyle): 작은 둥근 몸이라 매끈한 음영
     this.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this.uniforms.uTime;
       shader.uniforms.uExcite = this.uniforms.uExcite;
@@ -114,7 +113,7 @@ function part(geo: THREE.BufferGeometry, color: number, shirt: number): THREE.Bu
 
 /** A seated fan facing -Z, origin at the seat. Detailed and far versions. */
 export function personGeometries(skin = SKIN[1]): { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry } {
-  if (islandLook.on) return islandPerson([part(new THREE.SphereGeometry(0.19, 9, 7).translate(0, 0.86, -0.02), 0xffdcbf, 0)], 0xffdcbf);
+  if (islandLook.on) return islandPerson([part(new THREE.SphereGeometry(0.19, 10, 8).translate(0, 0.86, -0.02), 0xffdcbf, 0)], 0xffdcbf, [part(new THREE.IcosahedronGeometry(0.2, 0).translate(0, 0.86, 0), 0xffdcbf, 0)]);
   const hi = mergeGeometries([
     part(new THREE.BoxGeometry(0.42, 0.5, 0.26).translate(0, 0.42, 0), 0xffffff, 1), // torso (shirt)
     part(new THREE.IcosahedronGeometry(0.12, 0).translate(0, 0.82, -0.02), skin, 0), // head
@@ -277,12 +276,12 @@ export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial, looks: rea
     const tiles = new TiledInstances(
       [
         { geometry: hi, material, distance: 0 },
-        { geometry: lo, material, distance: 90 },
-        { geometry: null, material: null, distance: 450 },
+        { geometry: lo, material, distance: (islandLook.on ? 30 : 90) },
+        { geometry: null, material: null, distance: islandLook.on ? 260 : 450 },
       ],
       mine.map((s) => s.matrix),
       mine.map((s) => s.color),
-      { name: `Crowd${k}`, tileSize: 120 },
+      { name: `Crowd${k}`, tileSize: (islandLook.on ? 60 : 120) }, // 섬: 둥근 관중은 조각이 많아 매끈한 쪽은 가까운 칸에만 · 아주 먼 관중은 그리지 않음
     );
     group.add(tiles.group);
   });
@@ -353,27 +352,29 @@ export function dressFans(seats: CrowdSeat[], trackId: string, seed = 7): void {
     const block = pick(hash(Math.floor(e[12] / 7), Math.floor(e[14] / 7)));
     const team = rand() < 0.72 ? block : pick(rand());
     seat.color.setHex(team.colors[Math.floor(rand() * team.colors.length)]);
-    if (islandLook.on) seat.color.setHex(ISLAND_SHIRTS[Math.floor(rand() * ISLAND_SHIRTS.length)]); // 섬 그림체: 파스텔 응원 셔츠
+    if (islandLook.on) seat.color.setHex(islandLook.theme.shirts[Math.floor(rand() * islandLook.theme.shirts.length)]); // 섬 그림체: 파스텔 응원 셔츠
   }
 }
 
 /**
- * 서울섬 그림체(islandLook) 관중: 상자 몸 대신 동글동글 — 둥근 몸통(응원 셔츠 색) · 동그란 손 · 짧은 둥근 다리.
+ * 서울섬 그림체(islandLook) 관중: 상자 몸 대신 동글동글 (섬 주민처럼 통통한 몸 · 둥근 발 · 든 팔 · 동그란 손).
  * 자리 · 응원 애니메이션(셔츠 = shirt 1)은 예전 관중과 같음. head = 머리 조각(섬 주민 머리 또는 동그란 얼굴).
+ * 가까이(hi)는 매끈하게 · 멀리(lo)는 몸통 하나 — buildCrowd 가 섬 그림체면 가까운 칸만 hi 로 그림 (타일을 잘게 · 거리 짧게).
  */
-function islandPerson(head: THREE.BufferGeometry[], hand: number, headLo: THREE.BufferGeometry[] = head.map((h) => h.clone())): { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry } {
+function islandPerson(head: THREE.BufferGeometry[], hand: number, headLo: THREE.BufferGeometry[]): { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry } {
+  const arm = (s: number) => new THREE.CapsuleGeometry(0.06, 0.2, 1, 5).rotateZ(-s * 0.28).translate(s * 0.25, 0.78, -0.03);
   const hi = mergeGeometries([
-    part(new THREE.CapsuleGeometry(0.2, 0.2, 2, 7).translate(0, 0.46, 0), 0xffffff, 1), // 몸통 (셔츠)
+    part(new THREE.CapsuleGeometry(0.2, 0.18, 2, 9).scale(1, 1, 0.9).translate(0, 0.44, 0), 0xffffff, 1), // 통통한 몸통 (셔츠)
     ...head,
-    part(new THREE.CapsuleGeometry(0.1, 0.22, 1, 5).rotateX(Math.PI / 2).translate(-0.1, 0.12, -0.12), 0x6f8fc0, 0), // 다리
-    part(new THREE.CapsuleGeometry(0.1, 0.22, 1, 5).rotateX(Math.PI / 2).translate(0.1, 0.12, -0.12), 0x6f8fc0, 0),
-    part(new THREE.CapsuleGeometry(0.06, 0.26, 1, 5).translate(-0.26, 0.76, -0.04), 0xffffff, 1), // 든 팔
-    part(new THREE.CapsuleGeometry(0.06, 0.26, 1, 5).translate(0.26, 0.76, -0.04), 0xffffff, 1),
-    part(new THREE.SphereGeometry(0.075, 5, 4).translate(-0.26, 0.96, -0.04), hand, 0), // 동그란 손
-    part(new THREE.SphereGeometry(0.075, 5, 4).translate(0.26, 0.96, -0.04), hand, 0),
+    part(new THREE.SphereGeometry(0.09, 6, 4).scale(1, 0.7, 1.35).translate(-0.09, 0.07, -0.07), 0x9a7a62, 0), // 둥근 발
+    part(new THREE.SphereGeometry(0.09, 6, 4).scale(1, 0.7, 1.35).translate(0.09, 0.07, -0.07), 0x9a7a62, 0),
+    part(arm(-1), 0xffffff, 1), // 든 팔
+    part(arm(1), 0xffffff, 1),
+    part(new THREE.SphereGeometry(0.075, 5, 4).translate(-0.29, 0.94, -0.03), hand, 0), // 동그란 손
+    part(new THREE.SphereGeometry(0.075, 5, 4).translate(0.29, 0.94, -0.03), hand, 0),
   ])!;
   const lo = mergeGeometries([
-    part(new THREE.CapsuleGeometry(0.21, 0.24, 1, 6).translate(0, 0.45, 0), 0xffffff, 1),
+    part(new THREE.CylinderGeometry(0.17, 0.21, 0.6, 6, 1, true).translate(0, 0.44, 0), 0xffffff, 1), // 멀리: 몸통은 옆면만
     ...headLo,
   ])!;
   return { hi, lo };

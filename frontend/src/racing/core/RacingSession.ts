@@ -44,6 +44,7 @@ import { Vehicle } from '../vehicle/Vehicle';
 import { Environment } from '../world/Environment';
 import { applyIslandStyle } from '../world/islandStyle';
 import { islandLook, islandLookFor } from '../islandLook';
+import { islandThemeFor } from '../world/islandTheme';
 import { RacingLine } from '../world/RacingLine';
 import { racingLineFor } from '../world/RacingLineOptimizer';
 import { themeFor } from '../world/themes';
@@ -437,6 +438,7 @@ export class RacingSession {
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
     islandLook.on = islandLookFor(entry.id); // 서울섬 그림체 레이스인지 (차 · 서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
+    islandLook.theme = islandThemeFor(entry.id); // 맵마다 서울섬 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
     // 섬 그림체: F1 은 열린 섬 카트 차체(IslandCarVisual)라 카트처럼 캐릭터가 앉음 · 차가 커서 캐릭터도 크게
     const openSeat = car.spec.body === 'kart' || (islandLook.on && car.spec.body === 'f1');

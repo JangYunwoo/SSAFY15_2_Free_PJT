@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { treeGeometry } from '../../game/city.js';
 import { FONT } from '../../game/textures.js';
 import { TiledInstances } from './TiledInstances';
+import { islandLook } from '../islandLook';
 
 /**
  * 서울섬 그림체 레이스(islandLook)의 서킷 조각 — Track.ts 가 철망 · 가드레일 · 연석 · 게이트 · 광고판 · 나무 대신 쓴다.
@@ -34,9 +35,9 @@ export function islandBarrier(segments: { m: THREE.Matrix4; out: THREE.Vector3 }
   const group = new THREE.Group();
   group.name = 'IslandWalls';
   const wallGeo = mergeGeometries([
-    rounded(0.5, 0.75, 1.02, 0.2, 1).translate(0, 0.375, 0),
+    new THREE.BoxGeometry(0.5, 0.75, 1.02).translate(0, 0.375, 0), // 벽 몸통은 단순 상자 (둥근 테가 위를 덮음 · 큰 서킷에서 조각 수가 많아서)
   ])!;
-  const capGeo = rounded(0.58, 0.16, 1.02, 0.07, 1).translate(0, 0.8, 0);
+  const capGeo = new THREE.BoxGeometry(0.58, 0.16, 1.02).translate(0, 0.8, 0); // 위 테 (단순 상자 · 조각이 많은 큰 서킷에서도 가볍게)
   const hedgeGeo = mergeGeometries([
     new THREE.SphereGeometry(0.62, 8, 6).scale(0.9, 0.8, 1.1).translate(0, 0.55, 0),
     new THREE.SphereGeometry(0.5, 7, 5).scale(0.9, 0.85, 1).translate(0, 0.95, 0.15),
@@ -103,13 +104,37 @@ export function islandStartArch(span: number): { group: THREE.Group; disposables
   // 신호등 판: 둥근 크림 판 + 동그란 빨간 전구 다섯
   const panelGeo = rounded(5.2, 1.4, 0.5, 0.4).translate(0, H + rise - 1.6, -0.2);
   const bulbGeo = mergeGeometries([-2, -1, 0, 1, 2].map((k) => new THREE.SphereGeometry(0.36, 16, 12).translate(k * 0.95, H + rise - 1.6, -0.55)))!;
-  // 풍선: 기둥 밑 · 아치 위에 알록달록 동그라미
-  const balloonCols = [0xff8fa3, 0xffd166, 0x7fd0ee, 0x9be08a, 0xc3a6ff];
+  // 풍선: 기둥 바깥 바닥에 묶은 풍선 다발 (줄 끝에 매끈한 물방울 풍선 · 꼭지 매듭) + 아치 꼭대기 양옆 작은 다발
+  const balloonCols = islandLook.theme.balloons; // 맵 테마 색 (world/islandTheme)
   const balloons: THREE.BufferGeometry[] = [];
   const balloonColor: number[] = [];
-  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) {
-    const b = new THREE.SphereGeometry(0.5, 12, 10).scale(1, 1.15, 1).translate(sx * (R + 0.2 + (k % 2) * 0.5), 1.2 + k * 0.9, (k % 3 - 1) * 0.4);
-    balloons.push(b); balloonColor.push(balloonCols[(k + (sx > 0 ? 2 : 0)) % balloonCols.length]);
+  const balloon = (x: number, y: number, z: number, r: number, col: number, anchor: THREE.Vector3 | null) => {
+    // 물방울 모양: 아래가 살짝 좁은 구 + 꼭지 매듭 (같은 색)
+    const b = new THREE.SphereGeometry(r, 18, 14);
+    const p = b.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const yy = p.getY(i) / r; p.setX(i, p.getX(i) * (1 - Math.max(0, -yy) * 0.18)); p.setZ(i, p.getZ(i) * (1 - Math.max(0, -yy) * 0.18)); p.setY(i, p.getY(i) * 1.15); }
+    b.computeVertexNormals();
+    b.translate(x, y, z);
+    balloons.push(b); balloonColor.push(col);
+    const knot = new THREE.ConeGeometry(r * 0.16, r * 0.22, 8).rotateX(Math.PI).translate(x, y - r * 1.2, z);
+    balloons.push(knot); balloonColor.push(col);
+    if (anchor) { // 줄: 매듭에서 바닥 고정점까지 가는 흰 줄
+      const top = new THREE.Vector3(x, y - r * 1.3, z), d = top.clone().sub(anchor);
+      const s = new THREE.CylinderGeometry(0.018, 0.018, d.length(), 4)
+        .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()))
+        .translate((top.x + anchor.x) / 2, (top.y + anchor.y) / 2, (top.z + anchor.z) / 2);
+      balloons.push(s); balloonColor.push(0xfff8ec);
+    }
+  };
+  // 기둥 바깥 다발: 다섯 개가 둥글게 모여 위로 (바닥 한 점에 묶임)
+  const bunch = [[0, 4.2, 0], [-0.5, 3.7, 0.3], [0.5, 3.75, -0.25], [-0.25, 3.3, -0.45], [0.3, 3.25, 0.45]];
+  for (const sx of [-1, 1]) {
+    const ax = sx * (R + 1.0), anchor = new THREE.Vector3(ax, 0.1, 0);
+    bunch.forEach(([dx, y, dz], k) => balloon(ax + sx * 0.3 + dx, y, dz, 0.42, balloonCols[(k + (sx > 0 ? 2 : 0)) % balloonCols.length], anchor));
+    balloons.push(new THREE.SphereGeometry(0.16, 10, 8).translate(ax, 0.12, 0)); balloonColor.push(0xf49aa8); // 바닥 추 (분홍 동그라미)
+    // 아치 어깨: 세 개 작은 다발 (아치에 붙어 있음 · 줄 없음)
+    const sh = curve.getPointAt(sx < 0 ? 0.24 : 0.76);
+    [[0, 0.55, 0.25], [0.32, 0.25, 0.5], [-0.3, 0.2, 0.5]].forEach(([dx, dy, dz], k) => balloon(sh.x + sx * dx, sh.y + dy, dz, 0.34, balloonCols[(k + 1 + (sx > 0 ? 3 : 0)) % balloonCols.length], null));
   }
   const colored = balloons.map((b, i) => {
     const c = new THREE.Color(balloonColor[i]), n = b.attributes.position.count, arr = new Float32Array(n * 3);
@@ -143,17 +168,8 @@ export function islandStartArch(span: number): { group: THREE.Group; disposables
   return { group: g, disposables: [archGeo, ringGeo, panelGeo, bulbGeo, balloonGeo, flagGeo, archMat, ringMat, panelMat, bulbMat, vc] };
 }
 
-/** 서울섬 장소 간판 (굵고 둥근 글씨 · 크림 바탕 둥근 판). */
-const PLACES = [
-  { text: '성수 편집샵', bg: '#a8452f', fg: '#fff8e6' },
-  { text: '서울섬 부동산', bg: '#f4a6b6', fg: '#fff6dc' },
-  { text: '농장 상점', bg: '#6e9e3a', fg: '#fff8ec' },
-  { text: '논현 가구점', bg: '#f3d08a', fg: '#a9473a' },
-  { text: '홍대 헤어살롱', bg: '#c3a6ff', fg: '#ffffff' },
-  { text: '서울섬 은행', bg: '#3b4a6b', fg: '#ffe9a8' },
-];
-
-function placeAtlas(): THREE.CanvasTexture {
+/** 서울섬 장소 간판 (굵고 둥근 글씨 · 크림 바탕 둥근 판) — 글씨 · 색은 맵 테마(world/islandTheme)의 장소들. */
+function placeAtlas(PLACES: { text: string; bg: string; fg: string }[]): THREE.CanvasTexture {
   const W = 512, H = 160, c = document.createElement('canvas');
   c.width = W; c.height = H * PLACES.length;
   const g = c.getContext('2d')!;
@@ -190,7 +206,8 @@ export function islandSigns(spots: { at: THREE.Vector3; out: THREE.Vector3; alon
   const group = new THREE.Group();
   group.name = 'IslandSigns';
   if (typeof document === 'undefined' || !spots.length) return { group, disposables: [] };
-  const tex = placeAtlas();
+  const PLACES = islandLook.theme.signs;
+  const tex = placeAtlas(PLACES);
   const w = 6, h = 1.9, y0 = 1.6;
   const pos: number[] = [], uv: number[] = [];
   const board: THREE.BufferGeometry[] = [];
@@ -225,20 +242,22 @@ export function islandSigns(spots: { at: THREE.Vector3; out: THREE.Vector3; alon
   return { group, disposables: [tex, faceGeo, boardGeo, faceMat, boardMat] };
 }
 
-/** 섬 나무 (game/city.js treeGeometry · 섬과 같은 모양 · 잎 색). 섬 공용 geometry 라 정리하지 않음. */
-export function islandTrees(matrices: THREE.Matrix4[]): { group: THREE.Group; disposables: { dispose(): void }[] } {
+/**
+ * 섬 나무 (game/city.js treeGeometry · 섬과 같은 모양): 종류마다 묶어 그림 · tint 가 있으면 그 색을 곱함 (남산 단풍).
+ * 섬 공용 geometry 라 정리하지 않음.
+ */
+export function islandTrees(trees: { m: THREE.Matrix4; kind: string; tint: number | null }[]): { group: THREE.Group; disposables: { dispose(): void }[] } {
   const group = new THREE.Group();
   group.name = 'IslandTrees';
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  const kinds = ['round', 'pine', 'ginkgo', 'round', 'maple'];
-  kinds.forEach((kind, k) => {
-    const list = matrices.filter((_, i) => i % kinds.length === k);
-    if (!list.length) return;
+  for (const kind of new Set(trees.map((t) => t.kind))) {
+    const list = trees.filter((t) => t.kind === kind);
+    const tinted = list.some((t) => t.tint !== null);
     const t = new TiledInstances(
-      [{ geometry: treeGeometry(kind) as THREE.BufferGeometry, material: mat, distance: 0 }, { geometry: treeGeometry(kind, true) as THREE.BufferGeometry, material: mat, distance: 55 }],
-      list, null, { name: `IslandTree:${kind}`, castShadow: true },
+      [{ geometry: treeGeometry(kind) as THREE.BufferGeometry, material: mat, distance: 0 }, { geometry: treeGeometry(kind, true) as THREE.BufferGeometry, material: mat, distance: 55 }, { geometry: null, material: null, distance: 420 }],
+      list.map((x) => x.m), tinted ? list.map((x) => new THREE.Color(x.tint ?? 0xffffff)) : null, { name: `IslandTree:${kind}`, castShadow: true },
     );
     group.add(t.group);
-  });
+  }
   return { group, disposables: [mat] };
 }

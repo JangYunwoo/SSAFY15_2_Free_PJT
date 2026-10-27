@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { islandLook } from '../islandLook';
 import { PIT_LANE_WIDTH, type PitLaneData } from './PitLane';
 
 /**
@@ -58,15 +59,20 @@ export function buildPitBuilding(
   canvas.width = W;
   canvas.height = gH + fH;
   const g = canvas.getContext('2d')!;
+  // 서울섬 그림체(islandLook): 크림 벽 · 민트 셔터 · 분홍 · 민트 줄 · 갈색 둥근 글씨 · 하늘색 유리
+  const isl = islandLook.on;
+  const C = isl
+    ? { frame: '#fff1d8', shutter: '#bfe3c4', line: 'rgba(107,79,46,0.12)', open: '#fff6e2', fascia: '#fff6e2', red: '#f49aa8', green: '#8fd6c0', text: '#6b4f2e', g0: '#d4eefa', g1: '#a9d8ef', mullion: '#fff8ec' }
+    : { frame: '#d9d9d4', shutter: '#9ea3a8', line: 'rgba(0,0,0,0.18)', open: '#e8e8e4', fascia: '#f4f4f2', red: '#c8102e', green: '#00843d', text: '#1a1a1a', g0: '#3a4a5c', g1: '#16202b', mullion: '#c9ccd0' };
   // Concrete frame with closed shutters everywhere...
-  g.fillStyle = '#d9d9d4';
+  g.fillStyle = C.frame;
   g.fillRect(0, 0, W, gH);
   const bay = 6;
   for (let x = 0; x < length; x += bay) {
     const px = x * sx;
-    g.fillStyle = '#9ea3a8';
+    g.fillStyle = C.shutter;
     g.fillRect(px + 0.4 * sx, 0.6 * PX_PER_M, (bay - 0.8) * sx, gH - 0.6 * PX_PER_M);
-    g.fillStyle = 'rgba(0,0,0,0.18)';
+    g.fillStyle = C.line;
     for (let y = 0.7 * PX_PER_M; y < gH; y += 4) g.fillRect(px + 0.4 * sx, y, (bay - 0.8) * sx, 1);
   }
   // ...and an open, lit garage for every team at its box.
@@ -76,7 +82,7 @@ export function buildPitBuilding(
     const color = `#${new THREE.Color(teamColors[t % teamColors.length]).getHexString()}`;
     const x0 = (center - GARAGE_W / 2) * sx;
     const w = GARAGE_W * sx;
-    g.fillStyle = '#e8e8e4';
+    g.fillStyle = C.open;
     g.fillRect(x0 - 0.5 * sx, 0, w + sx, gH);
     // Interior: bright floor-to-ceiling gradient, team back wall, overhead lights.
     const grad = g.createLinearGradient(0, 0.5 * PX_PER_M, 0, gH);
@@ -94,14 +100,14 @@ export function buildPitBuilding(
     g.fillRect(x0 - 0.5 * sx, 0, w + sx, 0.5 * PX_PER_M);
   });
   // Fascia: white band with the circuit name repeated and coloured rules.
-  g.fillStyle = '#f4f4f2';
+  g.fillStyle = C.fascia;
   g.fillRect(0, gH, W, fH);
-  g.fillStyle = '#c8102e';
+  g.fillStyle = C.red;
   g.fillRect(0, gH + fH - 4, W, 4);
-  g.fillStyle = '#00843d';
+  g.fillStyle = C.green;
   g.fillRect(0, gH, W, 3);
-  g.fillStyle = '#1a1a1a';
-  g.font = `900 ${Math.round(fH * 0.62)}px "Arial Black", Arial, sans-serif`;
+  g.fillStyle = C.text;
+  g.font = isl ? `${Math.round(fH * 0.66)}px Jua, sans-serif` : `900 ${Math.round(fH * 0.62)}px "Arial Black", Arial, sans-serif`;
   g.textBaseline = 'middle';
   const label = `${title.toUpperCase()}     `;
   const step = g.measureText(label).width;
@@ -118,11 +124,11 @@ export function buildPitBuilding(
   gc.height = 128;
   const gg = gc.getContext('2d')!;
   const glassGrad = gg.createLinearGradient(0, 0, 0, 128);
-  glassGrad.addColorStop(0, '#3a4a5c');
-  glassGrad.addColorStop(1, '#16202b');
+  glassGrad.addColorStop(0, C.g0);
+  glassGrad.addColorStop(1, C.g1);
   gg.fillStyle = glassGrad;
   gg.fillRect(0, 0, 64, 128);
-  gg.fillStyle = '#c9ccd0';
+  gg.fillStyle = C.mullion;
   gg.fillRect(0, 0, 3, 128);
   gg.fillRect(0, 0, 64, 4);
   gg.fillRect(0, 84, 64, 3);
@@ -170,7 +176,7 @@ export function buildPitBuilding(
   const facadeMat = new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.75, emissive: 0xffffff, emissiveMap: facadeTex, emissiveIntensity: 0.12 });
   const glassMat = new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.06, metalness: 0.85, envMapIntensity: 1.4 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.6 });
-  const concreteMat = new THREE.MeshStandardMaterial({ color: 0xc9c6bf, roughness: 0.9 });
+  const concreteMat = new THREE.MeshStandardMaterial({ color: isl ? 0xf1e3c8 : 0xc9c6bf, roughness: 0.9 });
   disposables.push(facadeTex, glassTex, facadeMat, glassMat, whiteMat, concreteMat);
   const add = (soup: Soup, mat: THREE.Material, name: string) => {
     const geo = soup.build();
