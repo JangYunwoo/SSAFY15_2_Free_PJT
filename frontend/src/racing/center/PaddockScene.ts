@@ -46,6 +46,9 @@ const THEMES: Record<VehicleClass, Theme> = {
 /** 세워 둘 다른 차 리버리 (자체 색 · 이름 없음). */
 const PARK_COLORS: [number, number][] = [[0x2766d6, 0xf2f2f2], [0xf2c014, 0x1c1c1c], [0x1f9d55, 0xf2f2f2], [0xeeeeee, 0xd8312b], [0xf28c28, 0x1c1c1c], [0x7b4fd6, 0xf2f2f2]];
 
+/** 차 보기 (setView). */
+export type PaddockView = 'default' | 'auto' | 'front' | 'side' | 'rear';
+
 export class PaddockScene {
   readonly el: HTMLDivElement;
   private readonly canvas: HTMLCanvasElement;
@@ -76,6 +79,14 @@ export class PaddockScene {
   ready = false;
   /** 화면에서 차가 보일 자리를 알려 주는 쪽 (패널 배치는 RacingCenter · CSS 가 정함). */
   frameOf: () => { x: number; y: number } = () => this.frame;
+  /**
+   * 차 보기 (차 · 내 디자인 화면의 보기 버튼): default = 패독 전체 시점(천천히 흔들림), 그 밖은 고른 차 둘레를 도는 시점.
+   * auto = 천천히 한 바퀴씩 · front · side · rear = 그 쪽에서 · zoom = 차까지 거리 배율 (작을수록 가까이).
+   */
+  private view: { mode: PaddockView; zoom: number } = { mode: 'default', zoom: 1 };
+  private readonly camPos = new THREE.Vector3();
+  private readonly camLook = new THREE.Vector3();
+  private camReady = false;
 
   constructor() {
     this.el = document.createElement('div');
@@ -85,6 +96,21 @@ export class PaddockScene {
     this.el.append(this.canvas);
     this.el.hidden = true;
     this.scene.add(this.hemi, this.sun, this.sun.target);
+  }
+
+  /** 차 보기 바꾸기 (default 면 패독 시점으로 돌아가고 확대도 처음대로). */
+  setView(mode: PaddockView): void {
+    this.view = { mode, zoom: mode === 'default' ? 1 : this.view.zoom };
+  }
+
+  /** 확대 · 축소 (차 둘레 시점이 아니면 자동 회전으로 바꿔서). */
+  zoomBy(f: number): void {
+    if (this.view.mode === 'default') this.view.mode = 'auto';
+    this.view.zoom = Math.min(1.8, Math.max(0.45, this.view.zoom * f));
+  }
+
+  viewState(): { mode: PaddockView; zoom: number } {
+    return { ...this.view };
   }
 
   /** null = 숨김 (레이스 · 불러오기 · 결과). 같은 클래스면 고른 차만 바꾼다. */
@@ -388,21 +414,37 @@ export class PaddockScene {
     this.lastT = t;
     // 섬 주민 기본 움직임 (숨쉬기 · 고개 · 고른 차 옆 주민은 가끔 손 흔들기)
     for (const [i, d] of this.drivers.entries()) d.av.animate(dt, t + i * 1.7, { yaw: d.yaw, fidget: true, wave: d.wave && Math.sin(t * 0.8 + i) > 0.35 });
-    this.aim(t);
+    this.aim(t, dt);
     r.render(this.scene, this.camera);
   };
 
   /** 카메라: 고른 차를 화면 frame 자리에 (패널을 피해서), 천천히 좌우로 흔들림. */
-  private aim(t: number): void {
+  private aim(t: number, dt = 0): void {
     const L = this.layout;
     if (!L) return;
     const [px, py, pz] = L.camera.pos;
-    const [tx, ty, tz] = L.camera.target;
+    let [tx, ty, tz] = L.camera.target;
     const sway = Math.sin(t * 0.12) * 0.6;
     const cam = this.camera;
     // 좁은 화면(휴대폰 세로)은 더 멀리
     const back = cam.aspect < 1 ? 1.55 : cam.aspect < 1.4 ? 1.2 : 1;
-    cam.position.set(tx + (px - tx) * back + sway, ty + (py - ty) * back, tz + (pz - tz) * back);
+    const want = new THREE.Vector3(tx + (px - tx) * back + sway, ty + (py - ty) * back, tz + (pz - tz) * back);
+    const hero = this.hero?.root;
+    if (this.view.mode !== 'default' && hero) {
+      // 고른 차 둘레: 차 앞(-Z)을 기준으로 정면 0 · 측면 90° · 후면 180° · 자동은 천천히 돎
+      const box = new THREE.Box3().setFromObject(hero), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      const r = Math.max(size.x, size.z) * 1.35 * this.view.zoom + 2.2 * this.view.zoom;
+      const base = hero.rotation.y + Math.PI; // 차 앞쪽 방향의 각
+      const a = base + (this.view.mode === 'front' ? 0 : this.view.mode === 'side' ? Math.PI / 2 : this.view.mode === 'rear' ? Math.PI : t * 0.45);
+      tx = c.x; ty = c.y * 0.8; tz = c.z;
+      want.set(tx + Math.sin(a) * r, ty + r * 0.32, tz + Math.cos(a) * r);
+    }
+    // 시점이 바뀌면 부드럽게 옮겨 감 (처음 · 크기 바뀜은 바로)
+    const look = new THREE.Vector3(tx, ty, tz);
+    if (!this.camReady || dt === 0) { this.camPos.copy(want); this.camLook.copy(look); this.camReady = true; }
+    else { const k = 1 - Math.exp(-dt * 4); this.camPos.lerp(want, k); this.camLook.lerp(look, k); }
+    cam.position.copy(this.camPos);
+    [tx, ty, tz] = [this.camLook.x, this.camLook.y, this.camLook.z];
     cam.lookAt(tx, ty, tz);
     cam.updateMatrixWorld();
     const frame = this.frameOf();

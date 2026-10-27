@@ -19,7 +19,7 @@ import { racingRoomApi } from '../../api/racingRoomApi.js';
 import { CircuitBackdrop } from './CircuitBackdrop';
 import { CarPreview, CarThumbs, type PreviewView } from './CarPreview';
 import { BAR_LABELS, classModels, modelOfCar, type BarId, type VehicleModel } from './vehicleCatalog';
-import { PaddockScene } from './PaddockScene';
+import { PaddockScene, type PaddockView } from './PaddockScene';
 import { CLASS_PALETTES, pickNpcs, racingLook, racingNpcRoster } from './islandNpcs';
 import type { NpcLookLite } from '../world/npcFigure';
 import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
@@ -160,6 +160,9 @@ const CAPACITY_OPTIONS = [2, 4, 6, 8];
 /** 연습 상대 수 (0 = 혼자 자유 주행). 아케이드는 0 을 뺀다. */
 const AI_OPTIONS = [0, 3, 5, 7, 9];
 const LAP_OPTIONS = [1, 2, 3, 5, 10];
+/** 공통 흐름 준비 단계 (단계 표시 · 고른 것 요약). */
+const SETUP_STEPS: [Screen, string][] = [['class', '클래스'], ['car', '차'], ['design', '디자인'], ['map', '맵']];
+
 const SCREEN_TITLES: Record<Screen, string> = {
   home: '레이싱 센터', garage: '차고', mode: '모드', class: '클래스', car: '차', design: '내 디자인', map: '맵', settings: '설정', loading: '불러오는 중', race: '', result: '결과', ranking: '랭킹',
   multi: '멀티', lobby: '대기실', rewards: '보상함',
@@ -210,8 +213,6 @@ export class RacingCenter {
   /** 내 그린 차 목록 (차고에 처음 들어갈 때 받음; null = 아직, 'guest' = 로그인 안 함 · 실패). */
   private drawnList: DrawnItem[] | 'guest' | null = null;
   private garageWhy: string[] = [];
-  /** 맵 카드를 누른 뒤 오른쪽 장면 위에 큰 코스 정보를 띄운다. */
-  private mapFocused = false;
   private loadToken = 0;
   private closed = false;
   private record: RaceRecord | null = null;
@@ -425,11 +426,15 @@ export class RacingCenter {
     const tier = this.profile?.tier ?? this.selection.tier;
     if (this.paddock) this.showPaddock(screen);
     else this.backdrop.show(screen === 'home' ? dailyTrackId(tier) : null, `오늘의 서킷 · ${findTier(tier).name}`);
+    // 공통 흐름 준비 화면(클래스 · 차 · 디자인 · 맵): 제목 대신 단계 표시 + 고른 것 요약 · 차는 오른쪽 패독 장면이 미리보기
+    const steps = this.flow === 'unified' && SETUP_STEPS.some(([k]) => k === screen);
+    if (!(steps && (screen === 'car' || screen === 'design'))) this.paddock?.setView('default');
     this.view.innerHTML = `<div class="rc-panel">
-      <header class="rc-head">${back}<h1>${SCREEN_TITLES[screen]}</h1></header>
+      <header class="rc-head">${back}${steps ? this.stepsBar(screen) : `<h1>${SCREEN_TITLES[screen]}</h1>`}</header>
+      ${steps ? this.pickedLine(screen) : ''}
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
-    if (screen === 'garage' || screen === 'design' || (screen === 'car' && this.flow === 'unified')) this.mountPreview();
+    if (screen === 'garage' || (screen === 'design' && this.flow !== 'unified')) this.mountPreview();
     if (screen === 'car' && this.flow === 'unified') this.fillThumbs();
     if (screen === 'design' && this.drawnList === null) void this.loadDrawnList();
   }
@@ -579,37 +584,44 @@ export class RacingCenter {
   }
 
   /** 맵 고르기 (실제 맵 · 랜덤 · 오늘의 서킷). 예전 맵 화면 · 공통 흐름 혼자 맵 화면이 같이 쓴다. */
+  /** 맵 고르기: 탭(서울섬 코스 · 랜덤 맵 · 오늘의 서킷) + 그 탭 내용. 예전 맵 화면 · 공통 흐름 혼자 맵 화면이 같이 쓴다. */
   private mapChoices(): string {
     const s = this.selection;
-    return `<h2>${findTier(s.tier).name} 맵 (${offeredTracks(s.tier).length}곳 · 완주 검증)</h2><div class="rc-grid rc-tracks">${offeredTracks(s.tier).map((t) =>
-          trackCard(t, s.tier, s.map === 'track' && t.id === s.trackId)).join('')}
-          </div><h2>시드 맵</h2><div class="rc-grid">
-            ${card('map:random', '🎲 랜덤 맵', `시드 ${s.seed} · ${findTier(s.tier).name} ${TRACK_RULES[s.tier].km.join('~')} km`, s.map === 'random' ? 'selected' : '')}
-            ${card('map:daily', '📅 오늘의 서킷', `${kstDate()} · ${findTier(s.tier).name} · 하루 동안 같은 맵`, s.map === 'daily' ? 'selected' : '')}
-          </div>
-          ${s.map === 'random' ? `<h2>시드</h2><div class="rc-chips"><input class="rc-seed" type="number" inputmode="numeric" min="1" max="999999999" value="${s.seed}" aria-label="시드"><button type="button" class="rc-chip" data-act="reroll">🎲 다시 뽑기</button></div>
-            <p class="rc-note">같은 시드 = 같은 맵. 친구에게 시드를 알려 주면 같은 맵에서 달릴 수 있어요.</p>` : ''}`;
+    const tab = (to: RaceSelection['map'], label: string) => chip(`map:${to}`, label, s.map === to);
+    const body = s.map === 'track' ? this.courseCards('track', true)
+      : s.map === 'random' ? `<div class="rc-chips rc-seedrow"><span class="rc-note">시드</span><input class="rc-seed" type="number" inputmode="numeric" min="1" max="999999999" value="${s.seed}" aria-label="시드"><button type="button" class="rc-chip" data-act="reroll">🎲 다시 뽑기</button></div>
+          <p class="rc-note">같은 시드 = 같은 맵. 친구에게 시드를 알려 주면 같은 맵에서 달릴 수 있어요.</p>`
+      : `<p class="rc-note">📅 ${kstDate()} · 오늘 하루 동안 모두 같은 맵이에요.</p>`;
+    return `<div class="rc-tabs" role="tablist">${tab('track', '🏝️ 서울섬 코스')}${tab('random', '🎲 랜덤 맵')}${tab('daily', '📅 오늘의 서킷')}</div>${body}`;
   }
 
-  /** 고른 실제 코스를 패널 밖 차고 장면 위에 크게 표시. */
+  /**
+   * 고른 맵 상세 (맵 화면 오른쪽, 패독 장면 위): 코스 모양을 크게 + 거리 · 코너 · 예상 랩 · 특징 태그 · 추천 스탯.
+   * 랜덤 · 오늘의 서킷은 모양을 미리 알 수 없어 이름 · 길이 범위만. 좁은 화면은 패널 안 위쪽 (center.css).
+   */
   private mapFocus(): string {
     const s = this.selection;
-    if (!this.mapFocused || s.map !== 'track') return '';
-    const track = offeredTracks(s.tier).find((t) => t.id === s.trackId);
+    const t = findTier(s.tier);
+    if (s.mode === 'ranked' && s.rankedMap !== 'pick') return `<aside class="rc-map-focus rc-map-plain" aria-live="polite"><div><small>${esc(t.name)} 랭크전</small><h2>🎲 서버가 고름</h2><p>실제 맵 · 시드 풀에서 · AI 7대</p></div></aside>`;
+    if (s.map !== 'track') {
+      const [lo, hi] = TRACK_RULES[s.tier].km;
+      return `<aside class="rc-map-focus rc-map-plain" aria-live="polite"><div><small>${s.map === 'random' ? `시드 ${s.seed}` : kstDate()}</small><h2>${s.map === 'random' ? '🎲 랜덤 맵' : '📅 오늘의 서킷'}</h2>
+        <p>${lo}~${hi} km · 출발하면 코스가 만들어져요</p><p class="rc-tags"><span>${esc(t.name)} 맞춤</span></p></div></aside>`;
+    }
+    const track = offeredTracks(s.tier).find((x) => x.id === s.trackId);
     const info = track ? INFO[track.id] : null;
     if (!track || !info) return '';
     const pts = info.outline.map(([x, z]) => `${(8 + x * 84).toFixed(1)},${(8 + z * 84).toFixed(1)}`).join(' ');
     const lap = info.refLap[s.tier];
     const preset: DrivingPresetId = info.character === 'high' ? 'speed' : info.character === 'low' ? 'cornering' : info.corners >= 12 ? 'control' : 'acceleration';
     const presetName = DRIVING_PRESETS.find((p) => p.id === preset)!.name;
+    const rev = track.id.endsWith('-rev');
     return `<aside class="rc-map-focus" aria-live="polite">
-      <button type="button" class="rc-map-close" data-act="close-map-focus" aria-label="코스 정보 닫기">×</button>
       <svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts}"/><circle cx="${(8 + info.outline[0][0] * 84).toFixed(1)}" cy="${(8 + info.outline[0][1] * 84).toFixed(1)}" r="3"/></svg>
-      <div><small>${esc(track.location)}</small><h2>${esc(track.name)}</h2>
-      <p>${info.km} km · 코너 ${info.corners} · 직선 ${info.longestStraightM} m</p>
-      <p>예상 랩 ${lap ? formatTime(lap) : '—'} · ${CHARACTER[info.character]} · ${OVERTAKE[info.overtaking]}</p>
-      <p><b>추천 스탯: ${presetName}</b> — ${info.character === 'high' ? '긴 직선에서 최고속 우선' : info.character === 'low' ? '연속 코너에서 코너링 우선' : '코너 탈출과 재가속 우선'}</p>
-      <button type="button" class="rc-chip" data-act="preset:${preset}">${presetName} 바로 적용</button></div>
+      <div><small>${esc(track.location)}</small><h2>${esc(track.name.replace(/\s*역방향$/, ''))} <span class="rc-dir-tag">${rev ? '역방향' : '정방향'}</span></h2>
+      <p class="rc-facts"><span><b>${info.km}</b> km</span><span>코너 <b>${info.corners}</b></span><span>예상 랩 <b>${lap ? formatTime(lap) : '—'}</b></span></p>
+      <p class="rc-tags"><span>${CHARACTER[info.character]}</span><span>${OVERTAKE[info.overtaking]}</span><span>난이도 ${'★'.repeat(info.difficulty)}${'☆'.repeat(5 - info.difficulty)}</span></p>
+      <button type="button" class="rc-chip" data-act="preset:${preset}">추천 스탯 «${presetName}» 바로 적용</button></div>
     </aside>`;
   }
 
@@ -630,9 +642,8 @@ export class RacingCenter {
                <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
             : ''}
           ${findTier(s.tier).assistOptional && s.mode !== 'ranked' ? `<h2>주행 보조 (기본 · 아케이드)</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
-          ${findTier(s.tier).assistOptional && s.mode === 'ranked' ? '<p class="rc-note">랭크전 F1 은 주행 자동 보정이 없어요 (조향 · 제동 · 스핀 · 트랙 복귀 모두 직접, 패드 데드존 · 네트워크 보간만).</p>' : ''}
-          <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>
-          <h2>조작</h2><p class="rc-note">방향키 · WASD 운전, Space 사이드 브레이크${findTier(s.tier).drift ? '(코너에서 꾹 → 드리프트, 게이지가 차면 놓아서 부스트)' : ''}${s.mode === 'arcade' ? ', E 아이템 · 빈손 Shift 펑크 수리' : ''}, C 카메라, Esc 나가기 · 휴대폰은 화면 버튼</p>`;
+          ${findTier(s.tier).assistOptional && s.mode === 'ranked' ? '<p class="rc-note">랭크전 F1 은 주행 보조가 없어요.</p>' : ''}
+          <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>`;
   }
 
   // --- 공통 흐름 (혼자 · 멀티 같은 화면) -----------------------------------------
@@ -646,48 +657,60 @@ export class RacingCenter {
     return TIERS.map((t) => t.id);
   }
 
+  /** 클래스 화면 (1단계): 카드 4개 2×2 · 카드마다 차 종류 · 최고 속도 · 보조 정도 한 줄 (보조 수치는 보이지 않음). */
   private classBody(): string {
     const s = this.selection;
     const open = new Set(this.classChoices());
     const cards = classCatalog().map((c) => card(open.has(c.tier) ? `tier:${c.tier}` : '', `<i class="rc-swatch" style="background:${c.color}"></i>${esc(c.name)}`,
-      `${esc(c.car)} · 최고 약 ${c.topSpeedKmh} km/h · ${ASSIST_LABEL[c.assistProfile]}${findTier(c.tier).drift ? ' · 드리프트 부스트' : ''}`,
+      `${esc(c.car)} · 최고 ${c.topSpeedKmh} km/h · ${ASSIST_LABEL[c.assistProfile]}${findTier(c.tier).drift ? ' · 드리프트' : ''}`,
       !open.has(c.tier) ? 'disabled' : c.tier === s.tier ? 'selected' : '')).join('');
     const why = open.size === TIERS.length ? '' : this.playType === 'multiplayer' ? '랭크방은 내 랭크 클래스로만 만들어요.'
       : '랭크전은 내 클래스 차로만 달려요.';
-    return `<div class="rc-grid rc-classes">${cards}</div>${why ? `<p class="rc-note">${why}</p>` : ''}
-      <p class="rc-note">${tierNote(s.tier)}</p>${next('car')}`;
+    return `<div class="rc-grid rc-classes">${cards}</div>${why ? `<p class="rc-note">${why}</p>` : ''}${next('car')}`;
   }
 
   /**
-   * 차 화면 (3단계): 색이 아니라 모델을 고른다. 위 = 고른 모델 큰 3D(돌리기 · 확대 · 정면 · 측면 · 후면) + 실제 수치 · 막대 · 장단점,
-   * 아래 = 모델 카드(3D 사진). 색 · 무늬는 다음 화면(내 디자인) · 차고에서.
+   * 차 화면 (2단계): 모델 카드 · 성능 막대 · 장단점만. 고른 차는 오른쪽 패독 장면(PaddockScene)이 미리보기 —
+   * 자동 회전 · 정면 · 측면 · 후면 · 확대 · 축소 버튼은 그 차 아래 (viewDock). 색 · 무늬는 다음 화면(내 디자인).
    */
   private vehicleBody(): string {
     const s = this.selection;
-    const t = findTier(s.tier);
     const models = classModels(s.tier);
     const cur = modelOfCar(s.carId) ?? models[0];
-    const change = this.joining ? '' : ' <button type="button" class="rc-chip" data-act="next:class">클래스 바꾸기</button>';
-    const design = s.drawn ? `🎨 ${esc(s.drawn.name)}` : '기본 디자인';
-    const bars = (Object.keys(BAR_LABELS) as BarId[]).map((id) => `<div class="rc-vbar"><span>${BAR_LABELS[id]}</span><i class="rc-bar"><b style="width:${cur.bars[id] * 10}%"></b></i><em>${barValue(cur, id)}</em></div>`).join('');
+    const bars = (Object.keys(BAR_LABELS) as BarId[]).map((id) => `<div class="rc-vbar"><span>${BAR_LABELS[id]}</span><i class="rc-bar"><b style="width:${cur.bars[id] * 10}%"></b></i></div>`).join('');
     const stars = '★'.repeat(cur.difficulty) + '☆'.repeat(5 - cur.difficulty);
-    return `<p class="rc-note"><i class="rc-swatch" style="background:${t.color}"></i>${esc(t.name)} · 성능 · 충돌 크기 · 좌석은 클래스 표준${change}</p>
-      <div class="rc-vsel">
-        <div class="rc-vsel-stage"><div class="rc-preview-slot rc-preview-big" aria-label="${esc(cur.name)} 3D 미리보기 (끌어서 돌리기 · 휠로 확대)"></div>
-          <div class="rc-chips rc-view-btns">${chip('pview:auto', '⟳ 자동 회전', !!this.preview?.autoRotate)}${chip('pview:front', '정면', false)}${chip('pview:side', '측면', false)}${chip('pview:rear', '후면', false)}${chip('pzoom:in', '＋', false, '확대')}${chip('pzoom:out', '－', false, '축소')}</div></div>
-        <div class="rc-vsel-info">
-          <h3>${esc(cur.name)} <small>${esc(t.name)}</small></h3>
-          <p class="rc-note">${esc(cur.shape)}</p>
-          ${bars}
-          <p class="rc-vmeta">난이도 <b class="rc-stars" aria-label="난이도 ${cur.difficulty} / 5">${stars}</b> · ${esc(cur.assist)} · ${cur.numbers.kw} kW · ${cur.numbers.kg} kg</p>
-          <div class="rc-procon"><ul class="rc-pro">${cur.pros.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><ul class="rc-con">${cur.cons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-          <p class="rc-note">추천: ${esc(cur.recommended)}</p>
-          <p class="rc-note">보유: 기본 제공 · 적용 디자인: ${design} · 스탯 ${this.statLine()}</p>
-        </div>
+    return `<div class="rc-grid rc-models${models.length > 6 ? ' rc-models-many' : ''}">${models.map((m) => modelCard(m, m.key === cur.key)).join('')}</div>
+      <div class="rc-vsel-info">
+        <h3>${esc(cur.name)} <b class="rc-stars" aria-label="난이도 ${cur.difficulty} / 5">${stars}</b></h3>
+        <div class="rc-vbars">${bars}</div>
+        <div class="rc-procon"><ul class="rc-pro">${cur.pros.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><ul class="rc-con">${cur.cons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
       </div>
-      <h2>모델</h2><div class="rc-grid rc-models">${models.map((m) => modelCard(m, m.key === cur.key)).join('')}</div>
-      <p class="rc-note">같은 클래스 모델은 모양 · 소리만 달라요 (성능 같음). 색 · 무늬 · 내 그린 차는 다음 화면에서 골라요.</p>
-      <div class="rc-actions"><button type="button" class="rc-secondary" data-act="focus-models">차량 변경하기</button>${next('design')}</div>`;
+      ${this.viewDock()}${next('design')}`;
+  }
+
+  /** 단계 표시: ① 클래스 · ② 차 · ③ 디자인 · ④ 맵 — 지금 단계 강조, 지난 단계는 눌러서 돌아감 (참가 중이면 클래스는 못 바꿈). */
+  private stepsBar(screen: Screen): string {
+    const at = SETUP_STEPS.findIndex(([k]) => k === screen);
+    return `<ol class="rc-steps" aria-label="준비 단계">${SETUP_STEPS.map(([k, label], i) => {
+      const cls = i === at ? 'now' : i < at ? 'done' : '';
+      const go = i < at && !(k === 'class' && this.joining) ? ` data-act="next:${k}"` : '';
+      return `<li class="${cls}"${i === at ? ' aria-current="step"' : ''}><button type="button"${go}${go ? '' : ' tabindex="-1"'}><b>${i + 1}</b>${label}</button></li>`;
+    }).join('')}</ol>`;
+  }
+
+  /** 단계 표시 아래 한 줄: 이 단계 전까지 고른 것 (예: Z 카트 · 레드 카트 · 기본 디자인). */
+  private pickedLine(screen: Screen): string {
+    const s = this.selection;
+    const at = SETUP_STEPS.findIndex(([k]) => k === screen);
+    const parts = [findTier(s.tier).name, (modelOfCar(s.carId) ?? classModels(s.tier)[0])?.name ?? '', s.drawn ? `🎨 ${s.drawn.name}` : '기본 디자인'].slice(0, Math.max(0, at));
+    const uniq = parts.filter((p, i) => p && parts.indexOf(p) === i); // 카트처럼 클래스 이름 = 모델 이름이면 한 번만
+    return uniq.length ? `<p class="rc-picked">${uniq.map(esc).join(' · ')}</p>` : '';
+  }
+
+  /** 오른쪽 차 아래 보기 버튼 줄 (패독 장면 카메라 · PaddockScene.setView). */
+  private viewDock(): string {
+    const v = this.paddock?.viewState() ?? { mode: 'default', zoom: 1 };
+    return `<div class="rc-view-dock" role="toolbar" aria-label="차 보기">${chip('pview:auto', '⟳ 자동 회전', v.mode === 'auto')}${chip('pview:front', '정면', v.mode === 'front')}${chip('pview:side', '측면', v.mode === 'side')}${chip('pview:rear', '후면', v.mode === 'rear')}${chip('pzoom:in', '＋', false, '확대')}${chip('pzoom:out', '－', false, '축소')}</div>`;
   }
 
   /** 모델 카드 사진: 모델마다 3D 로 한 장 찍어 카드 그림에 (찍는 동안은 빈 칸). */
@@ -714,24 +737,53 @@ export class RacingCenter {
       ...(Array.isArray(list) ? list.map((d) => card(`look:${d.id}`, `${swatches(d.colors)}${esc(d.name || '내 그림 차')}`, '내가 그린 차 · 외형만', s.drawn?.id === d.id ? 'selected' : '')) : []),
     ].join('');
     const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내가 그린 차 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 그린 차가 없어요. 섬에서 차를 그려 보세요.';
-    return `<div class="rc-preview-slot" aria-label="고른 디자인 미리보기"></div><div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
-      <p class="rc-note">디자인은 외형만 바꿔요 — 성능 · 부딪히는 크기 · 좌석은 ${esc(findTier(s.tier).name)} 표준. 장착: ${s.drawn ? `🎨 ${esc(s.drawn.name)}` : '기본 디자인'}. 스탯 ${this.statLine()}
-        <button type="button" class="rc-chip" data-act="go-garage">🔧 차고 (스탯)</button></p>
-      <div class="rc-actions"><button type="button" class="rc-secondary" data-act="next:car">차량 변경하기</button>${next('map')}</div>`;
+    return `<div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
+      <p class="rc-note">디자인은 겉모습만 바꿔요. <button type="button" class="rc-chip" data-act="go-garage">🔧 차고</button></p>
+      ${this.viewDock()}${next('map')}`;
   }
 
-  /** 혼자 맵 화면: 맵 + 레이스 설정 + 출발 (랭크전은 서버가 맵을 고름). */
+  /**
+   * 혼자 맵 화면 (4단계): 레이스 설정 한 줄씩 + 탭(서울섬 코스 · 랜덤 맵 · 오늘의 서킷) + 그 탭 내용 + 출발.
+   * 고른 맵의 모양 · 거리 · 코너 · 예상 랩 · 특징은 오른쪽(mapFocus)에 한 번만. 랭크전은 서버가 고름 / 코스 고르기.
+   */
   private soloMapBody(): string {
     const s = this.selection;
-    // 랭크전: 검증된 실제 맵 중 고르기 또는 서버가 (AI 7대 · 클래스 실력), 랩 수도 고름
     const pickRanked = s.rankedMap === 'pick';
     const maps = s.mode === 'ranked'
-      ? `<h2>${findTier(s.tier).name} 랭크전 맵</h2><div class="rc-grid rc-tracks">${card('rmap:server', '🎲 서버가 고름', '실제 맵 · 시드 풀에서 · AI 7대', pickRanked ? '' : 'selected')}
-          ${offeredTracks(s.tier).map((t) => trackCard(t, s.tier, pickRanked && t.id === s.trackId, `rpick:${t.id}`)).join('')}</div>
-        <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
+      ? `<h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>
+        <div class="rc-tabs">${chip('rmap:server', '🎲 서버가 고름', !pickRanked)}${chip(`rpick:${pickRanked ? s.trackId : offeredTracks(s.tier)[0].id}`, '🏝️ 코스 고르기', pickRanked)}</div>
+        ${pickRanked ? this.courseCards('rpick', true) : '<p class="rc-note">실제 맵 · 시드 풀에서 서버가 골라요 · AI 7대.</p>'}`
       : this.mapChoices();
-    return `<h2>레이스 설정</h2>${this.raceSettings()}${maps}${this.mapFocus()}
+    return `${this.raceSettings()}${maps}${this.mapFocus()}
       <button type="button" class="rc-start" data-act="start">출발 ▶ <small>Enter</small></button>`;
+  }
+
+  /**
+   * 코스 카드: 같은 코스의 정방향 · 역방향(`…-rev`)을 카드 하나로 · 카드 안 정방향 | 역방향 토글.
+   * 카드에는 코스 모양 · 이름 · 난이도 별만 (나머지는 오른쪽 상세). act = 'track'(맵 고르기) · 'rpick'(랭크전 코스).
+   */
+  private courseCards(act: 'track' | 'rpick', chosen: boolean): string {
+    const s = this.selection;
+    const tracks = offeredTracks(s.tier);
+    const groups: { base: string; fwd?: (typeof tracks)[number]; rev?: (typeof tracks)[number] }[] = [];
+    for (const t of tracks) {
+      const base = t.id.replace(/-rev$/, '');
+      let g = groups.find((x) => x.base === base);
+      if (!g) groups.push((g = { base }));
+      if (t.id.endsWith('-rev')) g.rev = t; else g.fwd = t;
+    }
+    return `<div class="rc-grid rc-courses">${groups.map((g) => {
+      const main = g.fwd ?? g.rev!;
+      const on = chosen && (g.fwd?.id === s.trackId || g.rev?.id === s.trackId);
+      const pick = on ? s.trackId : main.id;
+      const i = INFO[main.id];
+      const name = main.name.replace(/\s*역방향$/, '');
+      const shape = i ? `<svg class="rc-minimap" viewBox="0 0 60 60" aria-hidden="true"><polygon points="${i.outline.map(([x, z]) => `${(4 + x * 52).toFixed(1)},${(4 + z * 52).toFixed(1)}`).join(' ')}"/></svg>` : '';
+      const stars = i ? `<span class="rc-stars" aria-label="난이도 ${i.difficulty} / 5">${'★'.repeat(i.difficulty)}${'☆'.repeat(5 - i.difficulty)}</span>` : '';
+      const dir = g.fwd && g.rev
+        ? `<span class="rc-dir">${chip(`${act}:${g.fwd.id}`, '정방향', on && s.trackId === g.fwd.id)}${chip(`${act}:${g.rev.id}`, '역방향', on && s.trackId === g.rev.id)}</span>` : '';
+      return `<div class="rc-card rc-course ${on ? 'selected' : ''}" data-act="${act}:${pick}" role="button" tabindex="0">${shape}<strong>${esc(name)}</strong>${stars}${dir}</div>`;
+    }).join('')}</div>`;
   }
 
   /** 멀티 맵 화면: 방 만들기(방 설정 · 맵) 또는 참가할 방 맵 확인. */
@@ -963,8 +1015,6 @@ export class RacingCenter {
     else if (act === 'random-color') this.randomizeBaseColor();
     else if (act === 'stat') this.changeStat(value as StatId, Number(el.dataset.d));
     else if (act === 'preset') this.applyPreset(value as DrivingPresetId);
-    else if (act === 'focus-models') this.view.querySelector('.rc-models')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    else if (act === 'close-map-focus') { this.mapFocused = false; this.show(this.screen); }
     else if (act === 'next') this.show(value as Screen);
     // 연습 카드 = 혼자(practice) 또는 AI 레이스(race): 지금 고른 상대 수로 정함
     else if (act === 'mode') { s.mode = value as RaceSelection['mode']; if (s.mode === 'ranked') this.fitRankedTier(); this.show('mode'); }
@@ -972,14 +1022,17 @@ export class RacingCenter {
     else if (act === 'tier') { s.tier = value as TierId; s.carId = tierCars(s.tier)[0].id; this.fitTrack(); this.show('car'); }
     else if (act === 'car') { s.carId = value; this.show('car'); }
     else if (act === 'model') { const m = classModels(s.tier).find((x) => x.key === value); if (m && !m.carIds.includes(s.carId)) s.carId = m.carId; this.show('car'); }
+    // 보기 버튼: 공통 흐름은 오른쪽 패독 장면 카메라 (같은 버튼 다시 = 패독 시점으로), 예전 흐름 · 차고는 패널 안 미리보기
+    else if (act === 'pview' && this.flow === 'unified' && this.paddock) { this.paddock.setView(this.paddock.viewState().mode === value ? 'default' : value as PaddockView); this.show(this.screen); }
+    else if (act === 'pzoom' && this.flow === 'unified' && this.paddock) { this.paddock.zoomBy(value === 'in' ? 1 / 1.2 : 1.2); this.show(this.screen); }
     else if (act === 'pview') { if (value === 'auto') this.preview?.setAutoRotate(true); else this.preview?.setView(value as PreviewView); this.show(this.screen); }
     else if (act === 'pzoom') { const z = this.preview?.state().zoom ?? 1; this.preview?.setZoom(value === 'in' ? z / 1.2 : z * 1.2); }
     else if (act === 'assist') { s.diamondAssist = value; this.show(this.settingsScreen()); }
-    else if (act === 'track') { s.trackId = value; s.map = 'track'; this.mapFocused = true; this.pickRoomMap(); this.show('map'); }
+    else if (act === 'track') { s.trackId = value; s.map = 'track'; this.pickRoomMap(); this.show('map'); }
     else if (act === 'rmap') { s.rankedMap = 'server'; this.show('map'); }
-    else if (act === 'rpick') { s.rankedMap = 'pick'; s.trackId = value; s.map = 'track'; this.mapFocused = true; this.show('map'); }
+    else if (act === 'rpick') { s.rankedMap = 'pick'; s.trackId = value; s.map = 'track'; this.show('map'); }
     else if (act === 'lmap') { this.room?.setMap(value); }
-    else if (act === 'map') { s.map = value as RaceSelection['map']; this.mapFocused = s.map === 'track'; this.pickRoomMap(); this.show('map'); }
+    else if (act === 'map') { s.map = value as RaceSelection['map']; this.pickRoomMap(); this.show('map'); }
     else if (act === 'reroll') { s.seed = newSeed(); this.show('map'); }
     else if (act === 'ai') { const n = Number(value); if (s.mode === 'arcade') s.ai = n; else { s.mode = n ? 'race' : 'practice'; if (n) s.ai = n; } this.show(this.settingsScreen()); }
     else if (act === 'laps') { s.laps = Number(value); this.saveLast(); this.show(this.settingsScreen()); }
@@ -1879,17 +1932,11 @@ async function ensureModels(carId: string): Promise<boolean> {
   }
 }
 
-/** 막대 옆 실제 수치. */
-function barValue(m: VehicleModel, id: BarId): string {
-  const n = m.numbers;
-  return id === 'topSpeed' ? `${n.topKmh} km/h` : id === 'acceleration' ? `0→100 ${n.t100}초` : id === 'braking' ? `100→0 ${n.brake100} m` : id === 'cornering' ? `${n.lateralG} G` : esc(m.assist);
-}
-
-/** 모델 카드: 3D 사진 · 이름 · 최고속도 · 0→100. */
+/** 모델 카드: 3D 사진 · 이름 (성능은 아래 막대 · 장단점). */
 function modelCard(m: VehicleModel, selected: boolean): string {
   return `<button type="button" class="rc-card rc-model ${selected ? 'selected' : ''}" data-act="model:${m.key}">
     <img class="rc-thumb" data-thumb="${m.carId}" alt="${esc(m.name)} 3D" width="384" height="216">
-    <strong>${esc(m.name)}</strong><span>${m.numbers.topKmh} km/h · 0→100 ${m.numbers.t100}초${selected ? ' · ✔ 선택' : ''}</span></button>`;
+    <strong>${esc(m.name)}${selected ? ' ✔' : ''}</strong></button>`;
 }
 
 function card(act: string, title: string, sub: string, cls = ''): string {
