@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.story;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,6 +14,7 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
+import com.ssafy.seoulisland.story.MainStoryDtos.Phase;
 
 @Service
 public class MainStoryService {
@@ -64,7 +66,37 @@ public class MainStoryService {
                         new StepCompletion(rs.getInt(1), rs.getString(2), rs.getTimestamp(3).toInstant())).list();
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                features.kimssafyTutorial());
+                phases(row), unlockedContent(row), features.kimssafyTutorial());
+    }
+
+    private static List<Phase> phases(Row row) {
+        String[][] definitions = {
+                { "SEOUL_ARRIVAL", "서울 상경" },
+                { "MAKE_A_LIVING", "먹고살기" },
+                { "FIRST_CAR", "첫 자동차" },
+                { "SETTLE_IN_SEOUL", "서울 정착" },
+                { "CREATOR_GROWTH", "창작자 성장" },
+                { "FINAL_TREASURE", "마지막 보물" }
+        };
+        List<Phase> result = new ArrayList<>();
+        for (int i = 0; i < definitions.length; i++) {
+            int chapter = i + 1;
+            String status = "COMPLETED".equals(row.status()) || chapter < row.chapter() ? "COMPLETED"
+                    : chapter == row.chapter() ? "ACTIVE" : "LOCKED";
+            result.add(new Phase(chapter, definitions[i][0], definitions[i][1], status));
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<String> unlockedContent(Row row) {
+        List<String> result = new ArrayList<>(List.of("MAIN_STORY", "KIMSSAFY", "MAP"));
+        if (row.chapter() >= 2) result.addAll(List.of("FISHING", "FARMING", "DELIVERY", "MINIGAMES"));
+        if (row.chapter() >= 3) result.addAll(List.of("DRIVING_LICENSE", "RACING"));
+        if (row.chapter() >= 4) result.addAll(List.of("PROPERTY", "FURNITURE", "NPC_INVITES"));
+        if (row.chapter() >= 5) result.addAll(List.of("AI_CREATION", "NPC_REQUESTS"));
+        if (row.chapter() >= 6) result.addAll(List.of("CLUE_HUNT", "LANDMARK_EXPLORATION"));
+        if ("COMPLETED".equals(row.status())) result.addAll(List.of("SECRET_STUDIO", "DEMO_DAY"));
+        return List.copyOf(result);
     }
 
     private void insertEnrollment(UUID playerId, String type) {
