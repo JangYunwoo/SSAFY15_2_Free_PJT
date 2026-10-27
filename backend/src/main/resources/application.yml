@@ -138,6 +138,8 @@ app:
     # 점검으로 끝난 판의 참가 보상 (사람마다 한 번, 멱등 키 drain:{game}:{room}:{player})
     drain-reward: ${APP_ROOMS_DRAIN_REWARD:20}
   casino:
+    # 메인 스토리 3단계부터 선택형 카지노 탐험 미션을 노출한다.
+    enabled: ${CASINO_ENABLED:true}
     poker:
       # 포커 바이인 벨 (S8 칩 escrow, 설계 D-3). 0 = 지금처럼 무료 칩 1,000 (원장 줄만 남고 벨은 안 움직임).
       # 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받음 — 벨이 걸리는 게임이 되므로 기획 결정 뒤에
