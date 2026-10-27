@@ -11,7 +11,8 @@ import { buildPitLaneData, buildPitLaneMeshes, PIT_LANE_WIDTH, type PitLaneData 
 import { TiledInstances } from './TiledInstances';
 import { buildTrackside } from './Trackside';
 import { islandLook } from '../islandLook';
-import { ISLE, islandBarrier, islandKerbs, islandSigns, islandStartArch, islandTrees } from './islandTrack';
+import { ISLE, islandBarrier, islandKerbs, islandStartArch, islandTrees } from './islandTrack';
+import { PIECE_SIZE, regionPiece, regionPiecesFor } from './islandRegion';
 import { buildIslandDecor } from './islandDecor';
 import type { OccupancyGrid } from './Props';
 import { buildPaddock, PADDOCK_DEPTH } from './Paddock';
@@ -345,7 +346,7 @@ export class ProceduralTrack implements Track {
       }
     }
     this.buildStartLine();
-    const trackside = islandLook.on ? this.buildIslandSigns() : buildTrackside({
+    const trackside = islandLook.on ? { group: new THREE.Group(), disposables: [] } : buildTrackside({ // 섬 그림체: 광고판 · 간판 없음 (풍경은 3D 만)
       points: this.points,
       tangents: this.tangents,
       rights: this.rights,
@@ -371,6 +372,7 @@ export class ProceduralTrack implements Track {
     if (options.scenery) forestTrees = this.buildScenery(options.scenery);
     else this.buildPitAndGrandstand();
     this.forestSpots = forestTrees;
+    if (islandLook.on) this.buildIslandRegion();
     if (islandLook.on) this.plantIslandTrees(forestTrees);
     if (islandLook.on) this.buildIslandDecorAlong();
     // With OSM data, trees come from real forests (random ones could land in lakes or buildings).
@@ -945,28 +947,44 @@ export class ProceduralTrack implements Track {
     this.root.add(k.group);
   }
 
-  /** 서울섬 그림체: 광고판 대신 직선 구간 벽 뒤 서울섬 장소 간판 (양쪽 번갈아 · 60 m 마다 직선이면). */
-  private buildIslandSigns(): { group: THREE.Group; disposables: { dispose(): void }[] } {
-    const n = this.points.length;
-    const ds = this.layout.sampleSpacing;
-    const spots: { at: THREE.Vector3; out: THREE.Vector3; along: THREE.Vector3 }[] = [];
-    const straight = (i: number) => {
-      for (let k = -Math.round(10 / ds); k <= Math.round(10 / ds); k++) if (Math.abs(this.curvature[(i + k + n) % n]) > 1 / 400) return false;
-      return true;
-    };
-    let side = 1;
-    for (let i = Math.round(30 / ds); i < n - Math.round(20 / ds); i += Math.round(60 / ds)) {
-      if (!straight(i)) continue;
-      side = -side;
-      if (this.pitBuildingAt.has(i) && side === this.pit?.side) continue;
-      const off = this.barrierAt(side, i, this.barrierOffset) + 2.4;
-      const out = this.rights[i].clone().multiplyScalar(side).setY(0).normalize();
-      const at = this.points[i].clone().addScaledVector(out, off);
-      if (this.clearance(at.x, at.z) < off - 1) continue;
-      if (this.ground) at.y = this.ground.height(at.x, at.z);
-      spots.push({ at, out, along: this.tangents[i].clone() });
+  /**
+   * 서울섬 그림체: 이 코스가 지나는 동네의 섬 랜드마크 (world/islandRegion) — 트랙 밖 빈 땅에 출발선 쪽부터 찾아 세움.
+   * 세운 자리는 나무 · 소품이 비켜 가게 reserved 에 넣음. 뚝섬 음악분수는 매 프레임 움직임.
+   */
+  private buildIslandRegion(): void {
+    const pieces = regionPiecesFor(this.layout.id);
+    if (!pieces.length) return;
+    const N = this.points.length, grid = this.occupancy;
+    for (const [k, kind] of pieces.entries()) {
+      const { near, far } = PIECE_SIZE[kind];
+      const piece = regionPiece(kind);
+      const r = piece.radius;
+      let spot: THREE.Vector3 | null = null;
+      // 출발선에서 앞쪽으로 돌며 (조각마다 시작을 조금 어긋나게) 양쪽 바깥 near~far 를 훑음
+      for (let t = 0; t < N * 3 && !spot; t++) {
+        const i = (Math.floor(t / 3) * 2 + k * Math.floor(N / 3)) % N;
+        const side = t % 2 ? -1 : 1;
+        const off = this.barrierAt(side, i, this.barrierOffset) + r + near + ((t % 3) / 2) * (far - near);
+        const c = this.points[i].clone().addScaledVector(this.rights[i], side * off);
+        const ok = [0, ...Array.from({ length: 12 }, (_, j) => j)].every((j, n) => {
+          const a = (j / 12) * Math.PI * 2, rr = n === 0 ? 0 : r;
+          const x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
+          return this.clearance(x, z) > this.barrierOffset + 4 && !grid?.blocked(x, z) && !this.isReserved(x, z) && !this.behindPitBuilding(x, z);
+        });
+        if (ok) spot = c;
+      }
+      if (!spot) continue;
+      spot.y = this.ground ? this.ground.height(spot.x, spot.z) : 0;
+      piece.group.position.copy(spot);
+      piece.group.rotation.y = Math.atan2(this.points[this.nearestIndex2D(spot.x, spot.z)].x - spot.x, this.points[this.nearestIndex2D(spot.x, spot.z)].z - spot.z); // 앞이 트랙 쪽
+      this.root.add(piece.group);
+      this.reserved.push({ x: spot.x, z: spot.z, yaw: 0, hl: r + 4, hd: r + 4 });
+      if (piece.tick) {
+        let last = 0;
+        const tick = piece.tick;
+        this.animations.push((time) => { const dt = last ? Math.min(0.1, time - last) : 0; last = time; tick(dt, time); });
+      }
     }
-    return islandSigns(spots);
   }
 
   /**
@@ -986,7 +1004,7 @@ export class ProceduralTrack implements Track {
     const q = new THREE.Quaternion();
     for (let f = 0; f < all.length; f += step) {
       const [x, z] = all[Math.floor(f)];
-      if (this.clearance(x, z) < this.barrierOffset + 3) continue;
+      if (this.clearance(x, z) < this.barrierOffset + 3 || this.isReserved(x, z)) continue; // 지역 랜드마크 자리는 비움
       let r = rand() * total, pick = theme.trees[0];
       for (const t of theme.trees) if ((r -= t[1]) <= 0) { pick = t; break; }
       const y = this.ground ? this.ground.height(x, z) : 0;
