@@ -195,7 +195,7 @@ class NpcChatServiceTest {
     @Test
     @DisplayName("지도에 없는 곳으로 가자고 하면 다시 묻지 않고 [같이 갈 곳 고르기] 버튼만 띄운다 (모델이 action 을 내도 쓰지 않음)")
     void nowhereShowsPlaces() {
-        FakeLlm llm = new FakeLlm(m -> reply("happy", "go_to", "dongnimmun", "광장시장은 이 섬에선 못 봤어. 남산은 어때?"));
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "go_to", "seoulstation", "광장시장은 이 섬에선 못 봤어. 남산은 어때?"));
         FakeStage stage = new FakeStage();
         ChatReply r = service(llm, true, 20, stage).chat(ME, "rangi", say("광장시장 같이 가자"));
         assertThat(r.intent()).isEqualTo("go_with_unknown");

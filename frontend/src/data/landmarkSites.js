@@ -21,7 +21,7 @@ export const LANDMARK_SITES = Object.freeze({
   sungnyemun: { name: '숭례문', lon: 126.9752, lat: 37.5600, door: [0, -2], dz: 6.5 }, // 문루라 남북으로 통함 · 남쪽 문은 남산 부지와 틈이 좁아 연결로가 굽이침
   namsan: { name: 'N서울타워', lon: 126.9882, lat: 37.5512, scale: 1.0, dx: -6, dz: 6.5 }, // 광화문광장 앞을 비우려고 이태원 쪽(남서)으로
   museum: { name: '국립중앙박물관', lon: 126.9804, lat: 37.5240 },
-  dongnimmun: { name: '독립문', lon: 126.9597, lat: 37.5726, dx: -1.5, dz: 4.5, footOnly: true }, // 차도 연결로 없음 (통일로에서 갈라져 들어가던 막다른 길을 뺌 · 걸어서)
+  seoulstation: { name: '서울역', lon: 126.9597, lat: 37.5726, dx: -1.5, dz: 4.5, footOnly: true }, // 옛 독립문 자리 그대로 (실제 서울역 경위도가 아님) · 차도 연결로 없음 (걸어서)
   myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, dx: 9, dz: 12.5 }, // 2호선 철길 남쪽 (광화문광장 둘레를 넓게 비움) · 출입구 남쪽
   itaewon: { name: '이태원', lon: 126.9946, lat: 37.5345, dx: 1, dz: -1.5 },
   // 성동·광진

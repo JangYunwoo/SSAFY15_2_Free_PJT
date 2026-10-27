@@ -13,7 +13,6 @@
 | VOVOL Showroom | 노원 자동차 매장 | (60, -65) |
 | 세종대왕 동상 | 광화문광장 북쪽 | (0.5, -5.2) |
 | 이순신 동상 | 광화문광장 남쪽 | (0.5, -2) |
-| 독립문 | 서대문구 기존 독립문 부지 | (-10, -6) |
 
 런타임 파일은 `frontend/public/models/`에 있으며 `buildingAssets.js`가 배율·본체
 충돌 범위·카페 부지를 정의한다. `seoulBuildingModels.js`는 GLB를 캐시하고
@@ -29,10 +28,7 @@
 분수와 기존 안내판은 유지한다. 모델별 상대 위치는 `addBuildingAsset`의 x/z 옵션으로
 지정하며 시각 모델과 충돌체를 함께 이동한다.
 
-독립문은 `dongnimmun_gate.glb`로 교체하며 남향(+Z), 배율 0.19로 배치한다.
-전면 돌기둥·보도·잔디를 포함한 부지 전체가 기존 예약 범위 안에 들어간다.
-기존 서대문형무소 모형과 안내판은 유지한다. `collisions`는 양쪽 교각·전면
-돌기둥·표석을 나눠 막으므로 아치 중앙은 로딩 중에도 통행할 수 있다.
+독립문(`dongnimmun_gate.glb`)은 그 자리를 서울역으로 바꾸면서 월드에서 뺐다. 원본은 `assets/seoul-buildings/`에 남아 있다.
 
 검증 명령: `cd frontend` 후 `npm test`, `npm run build`, `npm run check:terrain`.
 각 명령의 실행 결과는 MR에 기록한다. 브라우저의 실내 입장·라벨·투명 유리·충돌과
