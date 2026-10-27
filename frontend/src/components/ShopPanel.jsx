@@ -201,17 +201,20 @@ function Furniture({ engine, player, openStudio, startTab }) {
 }
 
 // 자동차 매장: 주민 작품 · 내 작품 · 판매 수익 (매장이 직접 파는 차는 없음)
-function CarDealer({ engine, player, openStudio, startTab }) {
+function CarDealer({ engine, player, startTab }) {
   const [tab, setTab] = useState(startTab || 'market');
+  // 자동차는 예전 거래소 CreatorStudio 대신 차고의 새 제작 흐름 하나만 쓴다.
+  // 옷·가구 작업실은 ShopPanel의 openStudio 경로를 그대로 유지한다.
+  const openVehicleCreation = () => engine.openGarage('draw', 'dealer');
   return (
     <>
       {/* 새 차 그리기 · AI 로 만들기는 이 매장에서만 (G 키 차고는 내 차 고르기) */}
       <div className="dealer-make">
         <div><b>🎨 새 차 만들기</b><small>그림으로 탈것을 만들거나 AI 로 정교한 차를 만들어요. 그린 탈것 저장 200벨 · AI 제작 300벨</small></div>
-        <button type="button" className="btn green" onClick={() => engine.openGarage('draw', 'dealer')}>그리러 가기</button>
+        <button type="button" className="btn green" onClick={openVehicleCreation}>그리러 가기</button>
       </div>
       <div className="shop-tabs">{MARKET_TABS.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
-      <MarketTab tab={tab} engine={engine} player={player} kind="car" onNew={() => openStudio('car')} />
+      <MarketTab tab={tab} engine={engine} player={player} kind="car" onNew={openVehicleCreation} />
     </>
   );
 }
