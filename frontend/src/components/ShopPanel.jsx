@@ -110,7 +110,7 @@ function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
   );
 }
 
-// 성형외과(손님): 성형외과에서만 파는 눈·코·입 · 부위마다 따로 값 (기본 눈·입은 옷장에서 무료)
+// 성형외과(손님): 성형외과에서만 파는 눈썹·눈·코·입·볼 · 부위마다 따로 값 (기본 눈썹·눈·입·볼은 옷장에서 무료)
 function Clinic({ engine, player }) {
   const look = normalizeLook(player.look);
   const now = () => Object.fromEntries(CLINIC_PARTS.map(([, k]) => [k, look[k]]));
@@ -120,7 +120,7 @@ function Clinic({ engine, player }) {
   const set = (k, v) => { const d = { ...draft, [k]: v }; setDraft(d); engine.previewLook(d); };
   return (
     <>
-      <p className="shop-desc">거울을 보며 눈·코·입을 따로 골라요. 기본 눈·입은 옷장에서 무료로 바꿀 수 있어요.</p>
+      <p className="shop-desc">거울을 보며 눈썹·눈·코·입·볼을 따로 골라요. 기본 눈썹·눈·입·볼은 옷장에서 무료로 바꿀 수 있어요.</p>
       {CLINIC_PARTS.map(([slot, k, label]) => (
         <div className="opt" key={slot}><span>{label}</span>
           <div className="chips">

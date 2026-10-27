@@ -57,31 +57,42 @@ class CustomizationPostgresTest {
         human.buy("eyes_sparkle","eyes",200); human.equip("eyeItem","eyes_sparkle",200);
         human.buy("nose_tall","nose",200); human.equip("noseItem","nose_tall",200);
         human.buy("mouth_tongue","mouth",200); human.equip("mouthItem","mouth_tongue",200);
+        human.buy("brows_arch","brows",200); human.equip("browItem","brows_arch",200);
+        human.buy("cheek_star","cheek",200); human.equip("cheekItem","cheek_star",200);
+        assertThat(human.state().path("look").path("brows").asText()).isEqualTo("arch");
+        assertThat(human.state().path("look").path("cheek").asText()).isEqualTo("star");
+        human.equip("cheekItem","brows_arch",422); // 다른 부위 아이템은 못 낌
         assertThat(human.state().path("look").path("eyes").asText()).isEqualTo("sparkle");
         assertThat(human.state().path("look").path("nose").asText()).isEqualTo("tall");
         human.buy("hair_curly","hair",200); human.equip("hairItem","hair_curly",200);
         long coins=human.state().path("coins").asLong();
 
         // 얼굴 · 머리 · 색은 무료 · 눈 · 입을 고르면 그 부위 성형외과 아이템만, 머리 모양을 고르면 헤어 아이템을 벗음
-        var look=human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200).path("look");
+        var look=human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","brows","thick","skin","#d9a273"),200).path("look");
         assertThat(look.path("eyes").asText()).isEqualTo("round");
         assertThat(look.path("mouth").asText()).isEqualTo("cat");
         assertThat(look.path("skin").asText()).isEqualTo("#d9a273");
         assertThat(look.path("nose").asText()).isEqualTo("tall");
+        assertThat(look.path("brows").asText()).isEqualTo("thick");
+        assertThat(look.path("cheek").asText()).isEqualTo("star");
         var equipped=human.state().path("equipped");
         assertThat(equipped.has("eyeItem")).isFalse();
         assertThat(equipped.has("mouthItem")).isFalse();
+        assertThat(equipped.has("browItem")).isFalse();
+        assertThat(equipped.path("cheekItem").asText()).isEqualTo("cheek_star");
         assertThat(equipped.path("noseItem").asText()).isEqualTo("nose_tall");
         look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","ponytail","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
         assertThat(look.path("hairStyle").asText()).isEqualTo("ponytail");
         assertThat(human.state().path("equipped").has("hairItem")).isFalse();
         assertThat(human.state().path("coins").asLong()).isEqualTo(coins);
         // 같은 키 재전송은 처음 응답 · 없는 모양 · 바꿀 수 없는 항목 · 동물 머리 모양은 거절
-        human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200);
+        human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","brows","thick","skin","#d9a273"),200);
         human.call("PUT","/me/customization/base","bad-eyes",Map.of("eyes","laser"),400);
         // 성형외과 전용 모양은 옷장에서 공짜로 고를 수 없음
         human.call("PUT","/me/customization/base","clinic-eyes",Map.of("eyes","sparkle"),400);
         human.call("PUT","/me/customization/base","clinic-nose",Map.of("nose","tall"),400);
+        human.call("PUT","/me/customization/base","clinic-brows",Map.of("brows","arch"),400);
+        human.call("PUT","/me/customization/base","clinic-cheek",Map.of("cheek","star"),400);
         human.call("PUT","/me/customization/base","bad-key",Map.of("top","hoodie_yellow"),400);
         human.call("PUT","/me/customization/base","bad-color",Map.of("shoe","red"),400);
         cat.call("PUT","/me/customization/base","cat-hair",Map.of("hairStyle","bob"),422);
