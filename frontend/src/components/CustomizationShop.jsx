@@ -6,7 +6,7 @@ import FittingRoom from './FittingRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 // 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지
-const icons = { top: '👕', bottom: '👖', onepiece: '👗', outer: '🧥', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
+const icons = { top: '👕', bottom: '👖', onepiece: '👗', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
 // 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서 무료)
 const FACE_SLOTS = CLINIC_PARTS.map(([slot]) => slot);
@@ -72,7 +72,7 @@ function ItemShop({ engine, player, kind }) {
           if (slot === 'furniture') keepFurniturePanelSize(event);
           setSelected(item.id);
           if (face) tryOn({ ...trial, [slot]: item.id });
-          else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id));
+          else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
         }}>{WEAR.includes(slot) ? <ItemIcon id={item.id} fallback={icons[slot]} /> : <span className="item-icon">{icons[slot]}</span>}<b>{item.name}</b><span>{item.price}벨</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
       })}</div>
       {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>가진 아이템이 없어요. 상점에서 먼저 구매해 주세요.</p>}

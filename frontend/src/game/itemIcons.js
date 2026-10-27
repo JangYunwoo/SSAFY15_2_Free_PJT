@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Avatar, defaultLook } from './character.js';
+import { Avatar, defaultLook, teePrintMat } from './character.js';
 import { CUSTOM_ITEMS, wearPatch } from '../data/customization.js';
 
 // 꾸미기 상점 · 옷장 아이템 아이콘: 실제 3D 모델에서 그 아이템 부위 메시만 찍은 그림 (data URL)
@@ -60,4 +60,10 @@ export function itemIcon(id) {
   }
   cache.set(id, url);
   return url;
+}
+
+// 아이콘을 찍기 전에 기다릴 것: 글자 티셔츠는 글자 그림(teePrintMat)이 준비된 뒤에 찍어야 글자까지 나옴
+export function itemIconReady(id) {
+  const it = CUSTOM_ITEMS[id];
+  return it?.style === 'texttee' && typeof document !== 'undefined' ? teePrintMat(it.print).then(() => {}) : Promise.resolve();
 }

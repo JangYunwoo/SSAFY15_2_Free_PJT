@@ -13,7 +13,7 @@ const wearables = CATALOG.items.filter((it) => SLOTS.includes(it.slot));
 const look = (patch) => ({ ...defaultLook(), ...patch });
 
 test('옷 부위: 상의 · 하의 · 한벌옷 · 아우터 · 목 소품 · 모자 · 얼굴 · 등 소품 (기존 옷은 새 부위로)', () => {
-  assert.deepEqual(SLOTS, ['top', 'bottom', 'onepiece', 'outer', 'neckAcc', 'hat', 'faceAcc', 'backAcc']);
+  assert.deepEqual(SLOTS, ['top', 'bottom', 'onepiece', 'outer', 'stocking', 'socks', 'shoes', 'hat', 'faceAcc', 'neckAcc', 'bag', 'backAcc']);
   const slot = (id) => CUSTOM_ITEMS[id].slot;
   assert.equal(slot('hoodie_yellow'), 'top');
   assert.equal(slot('stripe_navy'), 'top');
@@ -138,4 +138,45 @@ test('모자를 쓰면 모자 아랫선 위 머리카락은 모자 안쪽에 들
     }
     assert.ok(worst <= 0.01, `${hat} + ${hairStyle}: 모자 밖으로 ${worst.toFixed(2)}`);
   }
+});
+
+test('새 부위(스타킹 · 양말 · 신발 · 가방)와 새 아이템 17개 · 가격', () => {
+  const added = { tee_egennam: ['top', 300], tee_404: ['top', 300], halter_ultramarine: ['top', 350], cami_ivory_red: ['top', 320], halter_pinkstripe: ['top', 260],
+    tee_mint_layered: ['top', 380], jeans_light: ['bottom', 400], skirt_denim_flare: ['bottom', 420], stocking_red: ['stocking', 200], stocking_dot: ['stocking', 200],
+    socks_dot_red: ['socks', 180], shoes_white_mary: ['shoes', 380], shoes_black_mary: ['shoes', 450], beanie_bear_pink: ['hat', 480], glasses_red_square: ['faceAcc', 250],
+    bag_apple: ['bag', 520], costume_shrimp: ['onepiece', 900] };
+  for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);
+  assert.equal(CUSTOM_ITEMS.costume_shrimp.costume, true);
+  for (const s of ['stocking', 'socks', 'shoes', 'bag']) assert.equal(BARE[s], 'none');
+});
+
+test('전신 코스튬: 입으면 상의 · 하의 · 아우터 · 모자 · 양말 · 신발을 벗고, 그중 하나를 입으면 코스튬을 벗음', async () => {
+  const { COSTUME_CLEARS, fittingOutfit } = await import('../src/data/customization.js');
+  const on = wearPatch('onepiece', 'costume_shrimp');
+  for (const s of COSTUME_CLEARS) assert.equal(on[s], BARE[s], s);
+  assert.equal(on.stocking, undefined, '스타킹 · 가방 · 소품은 그대로 (코스튬 속이라 안 보일 뿐)');
+  assert.equal(wearPatch('hat', 'beanie_bear_pink', { onepiece: 'costume_shrimp' }).onepiece, 'none');
+  assert.equal(wearPatch('shoes', 'shoes_white_mary', { onepiece: 'dress_pink' }).onepiece, undefined, '보통 한벌옷은 신발과 같이 입음');
+  assert.equal(wearPatch('bag', 'bag_apple', { onepiece: 'costume_shrimp' }).onepiece, undefined);
+  // 피팅룸: 코스튬을 입어 본 뒤 모자를 입어 보면 코스튬이 빠짐 · 들어오기 전 코스튬도
+  assert.equal(fittingOutfit(['costume_shrimp', 'beanie_bear_pink']).onepiece, 'none');
+  assert.equal(fittingOutfit(['shoes_black_mary'], { onepiece: 'costume_shrimp' }).onepiece, 'none');
+  // 그림: 코스튬이면 머리카락 · 모자 · 신발 · 가방 · 스타킹 없이 꼬리 · 후드, 벗으면 기본 모습
+  const parts = (l) => new Set(new Avatar(look(l)).meshes.map((m) => m.userData.part));
+  const suit = parts({ onepiece: 'costume_shrimp', stocking: 'stocking_red', bag: 'bag_apple', faceAcc: 'glasses_red_square' });
+  assert.ok(suit.has('onepiece') && suit.has('faceAcc'));
+  for (const p of ['stocking', 'bag', 'shoes', 'hat', 'top', 'bottom']) assert.ok(!suit.has(p), p);
+  const plain = parts({});
+  assert.ok(plain.has('top') && plain.has('bottom') && !plain.has('onepiece'));
+});
+
+test('겹침: 스타킹 → 양말 → 하의 → 신발 · 치마면 스타킹이 보이고 · 크로스백은 등 소품과 같이', async () => {
+  const fs = await import('node:fs');
+  const of = (l) => new Avatar(look(l)).meshes;
+  const skirt = of({ bottom: 'skirt_denim_flare', stocking: 'stocking_dot', socks: 'socks_dot_red', shoes: 'shoes_black_mary', bag: 'bag_apple', backAcc: 'backpack_yellow' });
+  for (const p of ['stocking', 'socks', 'shoes', 'bag', 'backAcc', 'bottom']) assert.ok(skirt.some((m) => m.userData.part === p), p);
+  // 신발을 안 신으면 기본 신발(몸 부위)만 · 신으면 신발 부위
+  assert.ok(!of({}).some((m) => m.userData.part === 'shoes'));
+  // 글자 티셔츠: 궁서체 그림 파일이 저장소에 있음 (기기 글꼴과 상관없이 같은 모양)
+  assert.ok(fs.existsSync(new URL('../public/textures/tee-egennam.png', import.meta.url)));
 });

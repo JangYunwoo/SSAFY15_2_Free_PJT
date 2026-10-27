@@ -12,8 +12,10 @@ import Portrait from './Portrait.jsx';
 //  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
 const TABS = [['face', '얼굴'], ['skin', '피부톤'], ['hair', '머리'], ['clothes', '옷']];
-const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['outer', '아우터'], ['shoe', '신발'], ['etc', '소품']];
-const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'outer'];
+const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['outer', '아우터'], ['legwear', '스타킹·양말'], ['shoe', '신발'], ['etc', '소품']];
+const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'outer', 'legwear', 'shoe'];
+// 꾸미기 부위 → 옷장 칸 (스타킹 · 양말 = 스타킹·양말 · 신발 = 신발 · 모자 · 소품 · 가방 = 소품)
+const catOf = (slot) => ({ stocking: 'legwear', socks: 'legwear', shoes: 'shoe' }[slot] || (CLOTH_CATS.includes(slot) ? slot : 'etc'));
 const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);
 const SHOE_COLORS = ['#7a5a43', '#3b3b44', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#e8413a', '#4a6fa5'];
 const PANTS_COLORS = ['#4a6fa5', '#3b3b44', '#7a5a43', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#ff9f43'];
@@ -25,7 +27,7 @@ function myClothes(player) {
   if (player.member) {
     return Object.values(CUSTOM_ITEMS)
       .filter((it) => MEMBER_WEAR.includes(it.slot) && inv[it.id] > 0)
-      .map((it) => ({ ...it, cat: CLOTH_CATS.includes(it.slot) ? it.slot : 'etc', custom: true }));
+      .map((it) => ({ ...it, cat: catOf(it.slot), custom: true }));
   }
   return Object.values(ITEMS)
     .filter((it) => ['top', 'bottom', 'hat', 'acc'].includes(it.kind) && !['tee', 'pants', 'none'].includes(it.id) && (isFree(it.id) || inv[it.id] > 0))
@@ -215,7 +217,7 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
         <section className="wd-section">
           <h3>신발 색</h3>
           <Swatches label="신발 색" list={SHOE_COLORS} value={look.shoe || '#7a5a43'} onPick={(c) => engine.changeBase({ shoe: c })} />
-          <p className="wd-hint">신발 아이템은 곧 나와요. 지금은 색을 무료로 골라요</p>
+          <p className="wd-hint">신발 아이템을 안 신으면 이 색의 기본 신발을 신어요</p>
         </section>
       )}
       {sub === 'bottom' && (
@@ -240,7 +242,7 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
               );
             })}
           </div>
-        ) : sub !== 'bottom' && <p className="wd-hint">아직 가진 옷이 없어요. 성수 편집샵에서 사 보세요!</p>
+        ) : !['bottom', 'shoe'].includes(sub) && <p className="wd-hint">아직 가진 옷이 없어요. 성수 편집샵에서 사 보세요!</p>
       )}
     </>
   );
