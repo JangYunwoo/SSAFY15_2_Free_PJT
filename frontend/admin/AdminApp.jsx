@@ -7,7 +7,7 @@ import Campaigns from './Campaigns.jsx';
 import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
 import { ContentReports, DesignReview, DrawnVehicles } from './Content.jsx';
-import { adminApi, gateFromError } from './adminApi.js';
+import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
 
 // ============================================================
 //  서울섬 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -82,7 +82,7 @@ export default function AdminApp() {
             <button type="button" className="ghost" onClick={() => setTab('notices')}>점검 화면으로</button>
           </div>
         )}
-        {tab === 'dashboard' && <Dashboard api={api} />}
+        {tab === 'dashboard' && <Dashboard api={api} onOpenTab={setTab} />}
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
@@ -307,7 +307,7 @@ function PlayerDetail({ id, api }) {
         <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
       </div>
       {actMsg && <p className="muted">{actMsg}</p>}
-      <CoinForm playerId={id} balance={p.coinBalance} onDone={load} />
+      <CoinForm playerId={id} playerName={p.nickname} balance={p.coinBalance} onDone={load} />
       <MailForm playerId={id} balance={p.coinBalance} onDone={load} />
       <Sanctions playerId={id} />
 
@@ -346,21 +346,26 @@ function PlayerDetail({ id, api }) {
   );
 }
 
-function CoinForm({ playerId, balance, onDone }) {
+const COIN_PRESETS = [1000, 5000, 10000, 50000];
+const COIN_REASONS = ['점검 보상', '이벤트 보상', '오류 복구', '운영 조정'];
+
+function CoinForm({ playerId, playerName, balance, onDone }) {
+  const [mode, setMode] = useState('GRANT');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [publicReason, setPublicReason] = useState('');
   const [mail, setMail] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const n = Number(amount);
-  const valid = Number.isInteger(n) && n !== 0 && reason.trim();
+  const parsed = coinAdjustment({ mode, amount, reason, mail, publicReason });
+  const n = parsed.body?.amount || 0;
+  const valid = !parsed.error && balance + n >= 0;
   const submit = (e) => {
     e.preventDefault();
     if (!valid || busy) return;
-    if (!window.confirm(`${n > 0 ? '+' : ''}${bell(n)} (잔액 ${bell(balance)} → ${bell(balance + n)}) 맞나요?`)) return;
+    if (!window.confirm(`${playerName} 님에게 ${bell(Math.abs(n))} ${n > 0 ? '지급' : '회수'}할까요?\n잔액 ${bell(balance)} → ${bell(balance + n)}`)) return;
     setBusy(true); setMsg('');
-    call('POST', `/admin/players/${playerId}/coin-adjustments`, { amount: n, reason, mail, publicReason: publicReason || null }, newKey())
+    call('POST', `/admin/players/${playerId}/coin-adjustments`, parsed.body, newKey())
       .then((r) => { setMsg(`완료: 잔액 ${bell(r.balanceAfter)}`); setAmount(''); setReason(''); setPublicReason(''); onDone(); })
       .catch((err) => setMsg(why(err)))
       .finally(() => setBusy(false));
@@ -368,17 +373,32 @@ function CoinForm({ playerId, balance, onDone }) {
   return (
     <form className="card inner" onSubmit={submit}>
       <h3>벨 지급 · 회수</h3>
+      <p className="muted">한 명에게 주거나 회수해요. 모든 작업은 기록되고, 서버 한도와 중복 지급 방지가 적용돼요.</p>
+      <div className="segmented" aria-label="벨 작업 선택">
+        <button type="button" className={mode === 'GRANT' ? 'on' : ''} onClick={() => setMode('GRANT')}>지급</button>
+        <button type="button" className={mode === 'RECLAIM' ? 'on danger-choice' : ''} onClick={() => setMode('RECLAIM')}>회수</button>
+      </div>
       <div className="row">
-        <input type="number" placeholder="+지급 / -회수" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <label>금액<input type="number" min="1" step="1" placeholder="1인 벨" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </div>
+      <div className="preset-row" aria-label="금액 빠른 선택">
+        {COIN_PRESETS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => setAmount(String(value))}>{bell(value)}</button>)}
+      </div>
+      <div className="preset-row" aria-label="사유 빠른 선택">
+        {COIN_REASONS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => { setReason(value); setPublicReason(value); }}>{value}</button>)}
+      </div>
       {Number.isInteger(n) && n !== 0 && (
-        <p className={balance + n < 0 ? 'error' : 'muted'}>잔액 {bell(balance)} → <b>{bell(balance + n)}</b>{balance + n < 0 ? ' (잔액보다 많이 회수할 수 없어요)' : ''}</p>
+        <div className={`reward-preview ${balance + n < 0 ? 'bad' : ''}`}>
+          <strong>{playerName} · {n > 0 ? '지급' : '회수'} {bell(Math.abs(n))}</strong>
+          <span>현재 {bell(balance)} → 처리 후 {bell(balance + n)}</span>
+          {balance + n < 0 && <span>잔액보다 많이 회수할 수 없어요.</span>}
+        </div>
       )}
       <div className="row">
         <input placeholder="유저에게 보일 사유 (선택)" value={publicReason} onChange={(e) => setPublicReason(e.target.value)} maxLength={100} />
         <label className="check"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} /> 폰 메일로 알림</label>
-        <button type="submit" disabled={!valid || busy}>{busy ? '처리 중…' : '적용'}</button>
+        <button type="submit" className={mode === 'RECLAIM' ? 'danger' : ''} disabled={!valid || busy}>{busy ? '처리 중…' : n ? `${bell(Math.abs(n))} ${mode === 'GRANT' ? '지급' : '회수'}` : '금액과 사유 입력'}</button>
       </div>
       {msg && <p className="muted">{msg}</p>}
     </form>
