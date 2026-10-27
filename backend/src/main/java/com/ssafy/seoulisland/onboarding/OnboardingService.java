@@ -116,7 +116,8 @@ public class OnboardingService {
             SELECT s.vehicle_asset_id,s.world_id,s.updated_at FROM player_vehicle_selections s
             JOIN worlds w ON w.id=s.world_id AND w.code='seoul-island'
             JOIN generated_assets ga ON ga.owned_asset_id=s.vehicle_asset_id
-            JOIN generation_jobs j ON j.id=ga.generation_job_id AND j.requester_player_id=? AND j.created_at>=?
+            JOIN generation_jobs j ON j.id=ga.generation_job_id AND j.requester_player_id=? AND j.created_at>=? AND j.status='SUCCEEDED'
+            JOIN generation_artifacts a ON a.id=ga.generation_artifact_id AND a.generation_job_id=j.id AND a.validation_status='PASSED'
             JOIN owned_assets oa ON oa.id=s.vehicle_asset_id AND oa.owner_player_id=? AND oa.asset_type='VEHICLE' AND oa.lifecycle_status='ACTIVE'
             WHERE s.player_id=? AND s.updated_at>=? ORDER BY j.created_at DESC LIMIT 1
             """).params(playerId,Timestamp.from(since),playerId,playerId,Timestamp.from(since)).query((rs,n)->new Equipped(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getTimestamp(3).toInstant())).optional().orElse(null);
