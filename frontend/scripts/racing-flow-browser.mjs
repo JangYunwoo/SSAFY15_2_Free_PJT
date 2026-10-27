@@ -153,7 +153,7 @@ try {
   check((await dataset(g)).flow === 'unified', 'flag default unified');
   await g.shot('1-home.png');
   await g.click('[data-act="go-mode"]'); await g.on('mode');
-  await g.click('[data-act="mode:practice"]');
+  await g.click('[data-act="mode:race"]');
   await g.click('[data-act="next:class"]'); await g.on('class');
   const soloClasses = await acts(g, 'tier:');
   await g.shot('2-class.png');
@@ -200,11 +200,11 @@ try {
   const loop = [];
   for (let i = 1; i <= ROUNDS; i++) {
     await enterCenter(g);
-    for (const [sel, scr] of [['go-mode', 'mode'], ['mode:practice', 'mode'], ['next:class', 'class'], ['next:car', 'car'], ['next:design', 'design']]) { await g.click(`[data-act="${sel}"]`); await g.on(scr); }
+    for (const [sel, scr] of [['go-mode', 'mode'], ['mode:race', 'mode'], ['next:class', 'class'], ['next:car', 'car'], ['next:design', 'design']]) { await g.click(`[data-act="${sel}"]`); await g.on(scr); }
     await g.waitFor(`document.querySelector('.rc-preview-slot canvas')`, 15000);
     await sleep(800);
     await g.click('[data-act="next:map"]'); await g.on('map');
-    await g.click('[data-act="ai:0"]'); await g.click('[data-act="quality:low"]'); await g.click('[data-act="start"]');
+    await g.click('[data-act="ai:3"]'); await g.click('[data-act="quality:low"]'); await g.click('[data-act="start"]');
     await g.on('race', 90000);
     await sleep(1200);
     if (i === 1) {
@@ -259,7 +259,7 @@ try {
   await a.click('[data-act="go-multi"]'); await a.on('multi');
   await a.waitFor(`!document.querySelector('.rc-body .rc-loading')`, 15000);
   await a.shot('8-multi.png');
-  await a.click('[data-act="mnew:FRIENDLY"]'); await a.on('class');
+  await a.click('[data-act="mnew:ARCADE"]'); await a.on('class');
   const multiClasses = await acts(a, 'tier:');
   check(JSON.stringify(multiClasses) === JSON.stringify(soloClasses), 'same class list solo vs multi', { soloClasses, multiClasses });
   await a.click('[data-act="tier:gold"]');
@@ -339,7 +339,7 @@ try {
   await enterCenter(b);
   check((await dataset(b)).flow === 'legacy', 'flag off → legacy');
   await b.click('[data-act="go-mode"]'); await b.on('mode');
-  await b.click('[data-act="mode:practice"]');
+  await b.click('[data-act="mode:race"]');
   await b.click('[data-act="next:car"]'); await b.on('car');
   check(await b.eval(`!!document.querySelector('[data-act="tier:gold"]')`), 'legacy car screen has tier chips');
   await b.click('[data-act="next:settings"]'); await b.on('settings');
@@ -352,7 +352,7 @@ try {
   await b.key('Escape'); // 예전 흐름: AI 레이스 기권 → 홈
   await b.on('home', 10000);
   await b.click('[data-act="go-multi"]'); await b.on('multi');
-  await b.waitFor(`document.querySelector('[data-act="mkind:FRIENDLY"]')`, 15000);
+  await b.waitFor(`document.querySelector('[data-act="mkind:ARCADE"]')`, 15000);
   await b.click('[data-act="mcap:2"]');
   await b.click('[data-act="mcreate"]');
   await b.on('lobby', 15000);

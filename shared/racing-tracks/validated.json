@@ -1,6 +1,6 @@
 {
   "_doc": "맵 고르기에 보이는 맵 = 이 검증(scripts/racing-validate-tracks.mjs)을 통과한 맵: 화면 없이 그 클래스 차 + AI 3대가 불러오기 · 출발 · 체크포인트 · 랩 완주",
-  "checkedAt": "2026-10-26",
+  "checkedAt": "2026-10-27",
   "laps": 1,
   "tiers": {
     "silver": [

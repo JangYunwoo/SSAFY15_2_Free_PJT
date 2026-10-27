@@ -124,8 +124,9 @@ public class RacingRewardService {
             String tier = RacingLeagueData.TIERS.get(i);
             JsonNode r = RULES.path("promotion").path(tier);
             if (r.isMissingNode()) continue;
-            if (grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, 0, null)))
-                got.add(r.path("emoji").asString() + " " + r.path("label").asString());
+            long coins = r.path("coins").asLong(0);
+            if (grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, coins, null)))
+                got.add(r.path("emoji").asString() + " " + r.path("label").asString() + (coins > 0 ? " + " + coins + "벨" : ""));
         }
         return got;
     }

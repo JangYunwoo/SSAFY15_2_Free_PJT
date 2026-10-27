@@ -26,7 +26,7 @@ const DIMS = Object.fromEntries(['kart', 'gt4', 'gt3', 'f1'].map((b) => [b, P.CA
 test('모든 클래스 · 대수 · 사람 수에서 사람은 피트 레인 · 차 · 카메라 시선 밖', () => {
   for (const [body, dims] of Object.entries(DIMS)) {
     for (let count = 3; count <= 6; count++) {
-      for (const per of [1, 2]) {
+      for (const per of [1, 2, 3]) {
         const L = P.paddockLayout(dims, count, per);
         assert.equal(L.cars.length, count, `${body} ${count}`);
         assert.equal(L.crew.length, count * per, `${body} crew`);
@@ -87,7 +87,8 @@ test('레이싱 차림: 주민 몸 · 얼굴 · 털은 그대로, 섬 옷장 레
     assert.ok(P.CLASS_PALETTES.f1.some(([m, t]) => l.topColors[0] === m && l.topColors[1] === t));
     assert.notEqual(l.hatColors[0], l.topColors[0], '헬멧과 슈트는 다른 색');
     const c = P.crewLook(n.look, 3);
-    assert.equal(c.hat, 'none', '정비사는 헬멧 없이 얼굴 그대로');
+    assert.equal(c.type, 'human', '정비사는 성인 사람 체형');
+    assert.equal(c.hat.startsWith('racing_helmet'), true, '정비사는 안전 헬멧 착용');
     assert.equal(c.top, 'racing_suit');
   }
 });

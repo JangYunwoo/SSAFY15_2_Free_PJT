@@ -5,9 +5,10 @@ import { ArcadeItems, ARCADE, boxLayout } from '../src/racing/race/ArcadeItems.t
 // 레이싱 리그 7단계: 실버 아케이드 아이템 규칙 (순수)
 const ring = Array.from({ length: 200 }, (_, i) => ({ x: Math.cos((i / 200) * Math.PI * 2) * 100, y: 0, z: Math.sin((i / 200) * Math.PI * 2) * 100 }));
 
-test('boxes: three rows of three across the road, picked up only once until they respawn', () => {
+test('boxes: one every 10m, picked up only once until it respawns', () => {
   const boxes = boxLayout(ring, 6);
-  assert.equal(boxes.length, 9);
+  assert.ok(boxes.length >= 61 && boxes.length <= 63, boxes.length);
+  for (let i = 1; i < boxes.length; i++) assert.ok(Math.hypot(boxes[i].x - boxes[i - 1].x, boxes[i].z - boxes[i - 1].z) < 13);
   const items = new ArcadeItems(boxes, 2, 7);
   const b = boxes[4];
   const cars = [{ x: b.x, z: b.z, ai: false, place: 2 }, { x: 0, z: 0, ai: true, place: 1 }];
@@ -51,4 +52,31 @@ test('AI uses its item after a short wait, but the leader keeps a missile', () =
   for (let i = 0; i < 60; i++) items.update(1 / 60, cars);
   assert.equal(items.cars[0].item, null); assert.ok(items.cars[0].boost > 0);
   assert.equal(items.cars[1].item, 'missile');
+});
+
+test('spike punctures tyres; empty Shift repair clears persistent slip state', () => {
+  const items = new ArcadeItems([], 2, 4);
+  const cars = [{ x: 0, z: 0, ai: false, place: 2 }, { x: 20, z: 0, ai: false, place: 1 }];
+  items.cars[0].item = 'spike';
+  assert.equal(items.use(0, cars).item, 'spike');
+  cars[1].x = 0;
+  const puncture = items.update(0.016, cars).find((e) => e.t === 'puncture');
+  assert.equal(puncture.car, 1);
+  assert.equal(items.cars[1].punctured, true);
+  assert.deepEqual(items.useOrRepair(1, cars), { t: 'repair', car: 1 });
+  assert.equal(items.cars[1].punctured, false);
+});
+
+test('mortar drops exactly ten shells ahead and a blast spins its victim', () => {
+  const items = new ArcadeItems([], 2, 8);
+  const cars = [{ x: 0, z: 0, ai: false, place: 2 }, { x: 30, z: 0, ai: false, place: 1 }];
+  items.cars[0].item = 'mortar';
+  assert.equal(items.use(0, cars).item, 'mortar');
+  assert.equal(items.mortars.length, ARCADE.mortarCount);
+  const first = items.mortars[0];
+  cars[1].x = first.x; cars[1].z = first.z;
+  let hit = null;
+  for (let i = 0; i < 120 && !hit; i++) hit = items.update(1 / 60, cars).find((e) => e.t === 'hit' && e.weapon === 'mortar');
+  assert.equal(hit.car, 1);
+  assert.ok(items.cars[1].spin > 0);
 });

@@ -95,7 +95,7 @@ try {
   // 1. 카트 AI 레이스
   await evaluate('__game.enterRacing()');
   await on('home', 30000);
-  for (const [sel, scr] of [['go-mode', 'mode'], ['mode:practice', 'mode'], ['next:class', 'class'], ['tier:silver', 'class'], ['next:car', 'car'], ['next:design', 'design'], ['next:map', 'map']]) { await click(`[data-act="${sel}"]`); await on(scr); }
+  for (const [sel, scr] of [['go-mode', 'mode'], ['mode:race', 'mode'], ['next:class', 'class'], ['tier:silver', 'class'], ['next:car', 'car'], ['next:design', 'design'], ['next:map', 'map']]) { await click(`[data-act="${sel}"]`); await on(scr); }
   await click('[data-act="ai:5"]'); await click('[data-act="laps:1"]'); await click('[data-act="start"]');
   await on('race', 90000);
   await sleep(1200);
@@ -115,7 +115,7 @@ try {
   await on('home', 10000);
 
   // 2. F1 몬차 관중
-  for (const [sel, scr] of [['go-mode', 'mode'], ['mode:practice', 'mode'], ['next:class', 'class'], ['tier:diamond', 'class'], ['next:car', 'car'], ['next:design', 'design'], ['next:map', 'map']]) { await click(`[data-act="${sel}"]`); await on(scr); }
+  for (const [sel, scr] of [['go-mode', 'mode'], ['mode:race', 'mode'], ['next:class', 'class'], ['tier:diamond', 'class'], ['next:car', 'car'], ['next:design', 'design'], ['next:map', 'map']]) { await click(`[data-act="${sel}"]`); await on(scr); }
   await click('[data-act="track:monza"]').catch(async () => { const first = await evaluate(`document.querySelector('[data-act^="track:"]').dataset.act`); await click(`[data-act="${first}"]`); });
   await click('[data-act="ai:3"]'); await click('[data-act="laps:1"]'); await click('[data-act="quality:mid"]'); await click('[data-act="start"]');
   await on('race', 120000);

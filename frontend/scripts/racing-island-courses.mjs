@@ -4,7 +4,7 @@
 //   그 둘레 도로 한가운데를 중심선으로 → 4. 코너를 클래스 최소 반경으로 둥글게 · 클래스마다 크기(칸 → m) →
 //   5. 구마다 · 모양마다 다양하게 골라 shared/racing-tracks/seoul-isl-*.json (서울 코스와 같은 형식) + maps.json 에 등록.
 //   주변 경치: 그 칸의 섬 땅 · 공원 · 물을 건물 · 숲 · 물로 (OsmData 형식, 자체 지도라 OSM 표기 없음).
-//  카트는 한 바퀴 30초 안쪽(약 0.35~0.55 km), GT4 · GT3 · F1 은 클래스 길이.
+//  모든 클래스는 한 바퀴 30초 안쪽을 목표로 한 스프린트 길이. 속도가 빠를수록 더 긴 코스를 쓴다.
 //  실행: node scripts/racing-island-courses.mjs [--write]   (그다음 racing:tracks · racing-validate-tracks · racing-trackinfo)
 // ============================================================
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -20,9 +20,9 @@ const WRITE = process.argv.includes('--write');
 // 크기는 모양(섬 지도 그대로)을 클래스 길이에 맞춰 scale 범위 안에서 정한다
 const CLASSES = {
   silver: { scale: [6, 40], km: [0.34, 0.56], target: 0.45, radius: 11, width: 10, count: 10, label: '카트', tol: [0.9, 1.6, 2.4] },
-  gold: { scale: [20, 90], km: [1.5, 2.6], target: 2.0, radius: 30, width: 12, count: 10, label: 'GT4' },
-  platinum: { scale: [25, 110], km: [2.5, 4.0], target: 3.2, radius: 40, width: 13, count: 10, label: 'GT3' },
-  diamond: { scale: [30, 140], km: [3.5, 5.6], target: 4.5, radius: 45, width: 14, count: 10, label: 'F1' },
+  gold: { scale: [9, 55], km: [0.55, 0.88], target: 0.68, radius: 16, width: 12, count: 10, label: '투어링' },
+  platinum: { scale: [11, 70], km: [0.7, 1.08], target: 0.82, radius: 21, width: 13, count: 10, label: 'GT3' },
+  diamond: { scale: [13, 85], km: [0.96, 1.48], target: 1.16, radius: 27, width: 14, count: 10, label: 'F1' },
 };
 
 const map = new SeoulMap();
@@ -295,7 +295,7 @@ for (const [tier, c] of Object.entries(CLASSES)) {
   // 모양별 크기: 목표 길이에 맞춘 scale (범위 안), 가장 짧은 직선에 코너 둘이 들어가야 함
   const fit = all.flatMap((x0) => (c.tol ?? [0.9]).map((tol) => ({ ...x0, ...shape(x0.raw, tol), key: `${x0.key}@${tol}` })))
     .map((x) => { const scale = Math.min(c.scale[1], Math.max(c.scale[0], (c.target * 1000) / x.per)); return { ...x, scale, km: (x.per * scale) / 1000 }; })
-    .filter((x) => x.km >= c.km[0] && x.km <= c.km[1] && x.corners >= (tier === 'silver' ? 4 : 5) && x.minEdge * x.scale >= c.radius * 1.6);
+    .filter((x) => x.km >= c.km[0] && x.km <= c.km[1] && x.corners >= (tier === 'silver' ? 4 : 5) && x.minEdge * x.scale >= c.radius * 1.2);
   // 점수: 코너 많을수록 (모양 다양), 이미 쓴 블록 · 같은 구는 빼기
   fit.sort((a, b) => b.corners - a.corners || a.key.localeCompare(b.key));
   // 1차: 클래스 안에서 블록 · 구 겹치지 않게, 2차: 모자라면 다른 클래스가 쓴 곳도 (크기가 달라 다른 코스)
@@ -319,8 +319,10 @@ for (const [tier, c] of Object.entries(CLASSES)) {
 
 const maps = JSON.parse(readFileSync(join(TRACKS, 'maps.json'), 'utf8'));
 let made = 0;
+const sprintOffers = {};
 for (const [tier, picks] of Object.entries(chosen)) {
   const c = CLASSES[tier];
+  sprintOffers[tier] = [];
   picks.forEach((x, n) => {
     const eng = x.gu.eng.replace(/-gu$/, '').toLowerCase();
     const id = `seoul-isl-${tier === 'silver' ? 'kart' : tier === 'gold' ? 'gt4' : tier === 'platinum' ? 'gt3' : 'f1'}-${eng}`;
@@ -340,12 +342,17 @@ for (const [tier, picks] of Object.entries(chosen)) {
       if (!WRITE) continue;
       writeFileSync(join(TRACKS, `${d.id}.json`), `${JSON.stringify(d)}\n`);
       if (!maps.tiers[tier].includes(d.id)) maps.tiers[tier].push(d.id);
-      if (!(maps.offer[tier] ??= []).includes(d.id)) maps.offer[tier].push(d.id); // 맵 고르기 · 방 · 랭크전에 내놓는 맵
-      maps.seoul = maps.seoul.filter((s) => s.id !== d.id);
-      maps.seoul.push({ id: d.id, name: d.name, location: d.location, km, roads: [] });
+      sprintOffers[tier].push(d.id); // 맵 고르기 · 방 · 랭크전은 30초 목표 스프린트만
+      const meta = { id: d.id, name: d.name, location: d.location, km, roads: [] };
+      const at = maps.seoul.findIndex((s) => s.id === d.id);
+      if (at >= 0) maps.seoul[at] = meta;
+      else maps.seoul.push(meta);
     }
     made++;
   });
 }
-if (WRITE) writeFileSync(join(TRACKS, 'maps.json'), `${JSON.stringify(maps, null, 2)}\n`);
+if (WRITE) {
+  maps.offer = sprintOffers;
+  writeFileSync(join(TRACKS, 'maps.json'), `${JSON.stringify(maps, null, 2)}\n`);
+}
 console.log(JSON.stringify({ candidates: cands.size, blocks: ok.length, made }));

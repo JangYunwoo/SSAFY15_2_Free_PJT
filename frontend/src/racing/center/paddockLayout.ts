@@ -29,7 +29,7 @@ export const CREW_CLEARANCE = 0.45;
 
 /**
  * count 대(고른 차 = 가운데 칸 0번) 배치. 칸은 0, +1, −1, +2, −2 … 순서로 채운다.
- * crewPerCar: 차마다 옆에 서는 사람 수 (0~2), 저사양이면 줄인다.
+ * crewPerCar: 차마다 옆·차고 뒤에 서는 사람 수 (0~3), 저사양이면 줄인다.
  */
 export function paddockLayout(dims: Dims, count: number, crewPerCar = 1): PaddockLayout {
   const [L, W] = dims;
@@ -47,7 +47,7 @@ export function paddockLayout(dims: Dims, count: number, crewPerCar = 1): Paddoc
   const d = Math.max(L * 1.45, 4.6);
   const camera = { pos: [d * 0.6, Math.max(2.1, dims[2] * 1.9), d * 1.1 + L / 2] as [number, number, number], target: [-0.35, dims[2] * 0.5, -0.2] as [number, number, number] };
   const crew: CrewSpot[] = [];
-  const per = Math.max(0, Math.min(2, Math.round(crewPerCar)));
+  const per = Math.max(0, Math.min(3, Math.round(crewPerCar)));
   cars.forEach((c, slot) => {
     if (!per) return;
     // 고른 차: 카메라 반대쪽(−X) 옆에서 차를 살핌. 다른 차: 바깥쪽 옆
@@ -59,6 +59,7 @@ export function paddockLayout(dims: Dims, count: number, crewPerCar = 1): Paddoc
     crew.push(c.hero ? { x: wx, z: wz, rotY: toCamera - 0.35, pose: 'talk', slot }
       : { x: wx, z: wz, rotY: c.rotY + (side > 0 ? -Math.PI / 2 : Math.PI / 2), pose: 'check', slot });
     if (per > 1) crew.push({ x: c.x - side * (W / 2 + 0.2), z: garageZ + 0.9, rotY: 0.25 * side, pose: slot % 2 ? 'talk' : 'wait', slot });
+    if (per > 2) crew.push({ x: c.x + side * (W / 2 + 0.75), z: garageZ + 1.2, rotY: -0.2 * side, pose: 'wait', slot });
   });
   return { cars, crew, camera, lane, garageZ, pitch };
 }
