@@ -3,7 +3,9 @@ import { useUi } from '../game/ui.js';
 import { mainStory } from '../game/mainStory.js';
 
 const GUIDE_LABEL = {
-  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
+  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', TOUR_GWANGHWAMUN: '광화문 한 바퀴', RETURN_AFTER_TOUR: '김싸피에게 보고',
+  OPEN_MAP: '큰 지도 열기', RETURN_AFTER_MAP: '김싸피에게 보고', TALK_TO_LOCAL: '주민에게 말 걸기', RETURN_AFTER_LOCAL: '김싸피에게 보고',
+  LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기', RETURN_WITH_DISCOVERY: '김싸피에게 보고',
   EARN_FIRST_BELL: '일거리 찾아보기', GET_DRIVING_LICENSE: '면허 발급', COMPLETE_FIRST_RACE: '레이싱 센터',
   BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '가구 배치하기', INVITE_NPC_HOME: '집 초대하기',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', CREATE_2D_DESIGN: '창작 시작', USE_CREATION: '내 창작품 보기',
@@ -15,17 +17,13 @@ export default function MainStoryCard({ engine }) {
   const tutorial = useUi((s) => s.tutorial);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
   if (!snapshot?.enabled || tutorial || covered) return null;
-  if (!snapshot.enrolled) {
-    const start = async () => { await mainStory.optIn(); await engine?.startMainStory?.(); };
-    return <aside className="tutorial-card main-story-card main-story-start" aria-live="polite" aria-label="서울쥐 메인 스토리 시작">
-      <p className="tutorial-progress">서울쥐 메인 스토리</p>
-      <h2>김싸피가 기다리고 있어요</h2>
-      <p className="tutorial-text">기존 재산과 진행 기록은 그대로 두고, 서울 상경 이야기부터 선택해서 시작할 수 있어요.</p>
-      <div className="tutorial-actions"><button type="button" className="btn green" onClick={() => void start()}>김싸피와 이야기 시작</button></div>
-    </aside>;
-  }
+  if (!snapshot.enrolled) return null;
   const act = async () => {
     if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
+    if (['RETURN_AFTER_TOUR', 'RETURN_AFTER_MAP', 'RETURN_AFTER_LOCAL', 'RETURN_WITH_DISCOVERY'].includes(snapshot.currentStep)) return engine?.startMainStory?.();
+    if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.toggleMap?.();
+    if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
+    if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return mainStory.license();
     if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues();

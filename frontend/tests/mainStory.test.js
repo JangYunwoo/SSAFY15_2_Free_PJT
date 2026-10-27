@@ -62,3 +62,19 @@ test('an existing account can explicitly opt in before Kimssafy starts the story
   assert.equal(snapshot.currentStep, 'ARRIVE_GWANGHWAMUN');
   assert.deepEqual(calls, ['opt-in']);
 });
+
+test('phase one tasks close naturally and require returning to Kimssafy between tasks', async () => {
+  const story = new MainStory({
+    completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_TOUR' }),
+    mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_MAP' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_LOCAL' }),
+  });
+  story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
+  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '알겠어, 다녀올게' }]);
+  await story.completeTour();
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_TOUR');
+  await story.mapOpened();
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_MAP');
+  await story.localNpcTalked();
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_LOCAL');
+});
