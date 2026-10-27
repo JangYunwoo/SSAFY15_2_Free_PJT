@@ -65,8 +65,9 @@ test('아우터를 입으면 윗옷 소매는 숨고 아우터 소매 · 민소�
   assert.ok(shirt.has('top'));
   const suit = armParts(new Avatar(look({ top: 'shirt_white', outer: 'suit_jacket_black' })));
   assert.ok(suit.has('outer')); assert.ok(!suit.has('top'));
+  // 민소매: 팔에는 소매도 어깨 덮개도 없이 맨살 (어깨 위는 몸통 쪽 천이 덮음)
   const tank = armParts(new Avatar(look({ top: 'tank_white' })));
-  assert.ok(!tank.has('top'), '민소매는 소매가 없음');
+  assert.ok(!tank.has('top'), '민소매는 팔에 옷이 없음');
 });
 
 test('머리를 덮는 모자를 쓰면 양쪽 번 머리는 모자 속으로', () => {
@@ -105,4 +106,28 @@ test('거울 보며 끌면 캐릭터가 돌고, 놓으면 부드럽게 멈추고
   assert.equal(m.spin, 0, '부드럽게 멈춤');
   spinMirror(m, -50, 0.05); releaseMirror(m, true); assert.equal(m.spin, 0, '멈췄다 놓으면 그 자리');
   m.yaw = Math.PI * 2 * 3 + 0.4; faceFront(m); assert.equal(m.yaw, Math.PI * 2 * 3);
+});
+
+test('모자를 쓰면 모자 아랫선 위 머리카락은 모자 안쪽에 들어가 밴드를 뚫지 않음 (모든 모자 × 모든 머리 모양)', async () => {
+  const THREE = await import('three');
+  const { HAT_FIT } = await import('../src/game/character.js');
+  const { ITEMS } = await import('../src/data/catalog.js');
+  const hats = [...new Set([...Object.values(CUSTOM_ITEMS), ...Object.values(ITEMS)].filter((it) => HAT_FIT[it.style]).map((it) => it.id))];
+  assert.ok(hats.length >= 7);
+  const v = new THREE.Vector3();
+  for (const hat of hats) for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz']) {
+    const av = new Avatar(look({ hat, hairStyle }));
+    av.root.updateMatrixWorld(true);
+    const fit = HAT_FIT[(CUSTOM_ITEMS[hat] || ITEMS[hat]).style], inv = av.hatRoot.matrixWorld.clone().invert();
+    let worst = -Infinity;
+    for (const m of av.joints.head.children) {
+      if (!m.isMesh || m.userData.part !== 'body' || m.geometry.attributes.position.count < 500) continue; // 머리카락 껍질
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+        if (v.y >= fit.cut) worst = Math.max(worst, Math.hypot(v.x, v.z - fit.cz) - fit.r(v.y));
+      }
+    }
+    assert.ok(worst <= 0.01, `${hat} + ${hairStyle}: 모자 밖으로 ${worst.toFixed(2)}`);
+  }
 });
