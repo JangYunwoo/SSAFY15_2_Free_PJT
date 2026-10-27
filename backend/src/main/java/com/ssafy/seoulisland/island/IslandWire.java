@@ -70,7 +70,7 @@ final class IslandWire {
     static final int S_ANIM = 7, S_CAR = 8, S_DRIVING = 16, S_AWAY = 32;
 
     /** 자세 이름 (상태 바이트 3비트 = 8개까지). 순서 = 화면 netWire.js ANIMS · 뒤에만 붙인다. bench 벤치에 앉음 · fish 바다 낚시 중 */
-    static final List<String> ANIMS = List.of("idle", "walk", "run", "air", "sit", "bench", "fish");
+    static final List<String> ANIMS = List.of("idle", "walk", "run", "air", "sit", "bench", "fish", "study");
 
     static final int MOVE_BYTES = 9;
     static final int MOVE_CAR_BYTES = 14;

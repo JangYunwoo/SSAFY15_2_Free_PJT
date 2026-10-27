@@ -9,6 +9,7 @@ import { CabApp } from './PhoneCab.jsx';
 import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
+import { LearningApp } from './PhoneLearning.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
@@ -28,6 +29,7 @@ const APPS = [
   { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', screen: true },
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'farm', label: '농장', icon: '🌱', tone: 'green', screen: true },
+  { id: 'learning', label: '학습', icon: '💻', tone: 'blue', screen: true },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
 ];
@@ -119,6 +121,7 @@ function AppScreen({ engine, app }) {
         {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
         {app === 'feedback' && <FeedbackApp engine={engine} />}
+        {app === 'learning' && <LearningApp engine={engine} />}
       </div>
     </section>
   );

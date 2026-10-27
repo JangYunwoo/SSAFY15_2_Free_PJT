@@ -93,12 +93,13 @@ class IslandWireTest {
     @Test
     @DisplayName("벤치에 앉음(bench) · 바다 낚시(fish) move 를 받아들인다 (예전엔 버려져 남들 눈에 그냥 서 있었음)")
     void 벤치_낚시_자세() {
-        for (String a : List.of("bench", "fish")) {
+        for (String a : List.of("bench", "fish", "study")) {
             IslandWire.Move mv = IslandWire.readMove(ByteBuffer.wrap(IslandWire.move(1, 0, 2, 0, a, null, false)));
             assertThat(mv).isNotNull();
             assertThat(mv.anim()).isEqualTo(a);
         }
         assertThat(IslandWire.ANIMS).as("상태 바이트 3비트").hasSizeLessThanOrEqualTo(IslandWire.S_ANIM + 1);
+        assertThat(IslandWire.ANIMS).endsWith("study");
     }
 
     @Test
@@ -172,7 +173,7 @@ class IslandWireTest {
         assertThat(IslandWire.readMove(ByteBuffer.wrap(bad))).as("종류").isNull();
         bad = m.clone();
         bad[1] = 7;
-        assertThat(IslandWire.readMove(ByteBuffer.wrap(bad))).as("동작 번호 7").isNull();
+        assertThat(IslandWire.readMove(ByteBuffer.wrap(bad)).anim()).as("동작 번호 7 = 학습").isEqualTo("study");
         bad = m.clone();
         bad[1] = (byte) 0x81;
         assertThat(IslandWire.readMove(ByteBuffer.wrap(bad))).as("쓰지 않는 비트").isNull();

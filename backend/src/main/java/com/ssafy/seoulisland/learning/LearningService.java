@@ -18,12 +18,24 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 
 @Service
 public class LearningService {
+    public record PublicTitle(UUID playerId, String nickname, String title, int developmentXp) {}
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final LearningClock clock;
 
     public LearningService(JdbcClient db, BusinessOperations operations, LearningClock clock) {
         this.db = db; this.operations = operations; this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PublicTitle> publicTitles() {
+        return db.sql("""
+                SELECT a.player_id,p.nickname,a.total_xp FROM development_xp_accounts a
+                JOIN players p ON p.id=a.player_id ORDER BY a.total_xp DESC,p.nickname
+                """).query((rs, i) -> {
+                    int xp = rs.getInt(3);
+                    return new PublicTitle(rs.getObject(1, UUID.class), rs.getString(2), LearningRules.title(xp), xp);
+                }).list();
     }
 
     @Transactional

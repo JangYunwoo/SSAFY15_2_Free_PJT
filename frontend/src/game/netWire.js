@@ -25,7 +25,7 @@ export const KIND_RIDE_CAR = 3;
 const XZ = 0.02, Y_UNIT = 0.25, Y_BASE = -8, Y_FINE = 0.01, Y_OUT = 255, TURN = Math.PI * 2;
 export const F = { POS: 1, Y: 2, YAW: 4, STATUS: 8, CAR: 16, PLACE: 32, MID: 64, TS: 128 };
 export const S = { ANIM: 7, CAR: 8, DRIVING: 16, AWAY: 32 };
-export const ANIMS = ['idle', 'walk', 'run', 'air', 'sit', 'bench', 'fish']; // 3비트(8개)까지 · 순서 = 서버 IslandWire.ANIMS · 뒤에만 붙임
+export const ANIMS = ['idle', 'walk', 'run', 'air', 'sit', 'bench', 'fish', 'study']; // 3비트(8개)까지 · 순서 = 서버 IslandWire.ANIMS · 뒤에만 붙임
 
 const fin = (v) => (Number.isFinite(v) ? v : 0);
 const clamp16 = (v) => Math.max(-32767, Math.min(32767, v));
