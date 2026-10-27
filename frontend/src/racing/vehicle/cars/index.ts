@@ -1,4 +1,6 @@
 import { IslandKartVisual } from './IslandKartVisual';
+import { IslandCarVisual } from './IslandCarVisual';
+import { islandLook } from '../../islandLook';
 import type { EngineSoundProfile } from '../../audio/EngineSound';
 import { buildGearbox, buildPhysics, buildSound } from '../catalog/build';
 import { carInfo, resolveCarId, type CarInfo } from '../catalog';
@@ -33,6 +35,11 @@ export interface CarDefinition extends CarInfo {
 const boxKart = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('kart') === 'box';
 
 function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent, f1?: F1Livery, seated = false): VehicleVisual {
+  // 서울섬 그림체 레이스: GT4 · GT3 · F1 도 섬 차체 (보이는 모델만 · 물리 그대로)
+  if (islandLook.on && (spec.body === 'gt4' || spec.body === 'gt3' || spec.body === 'f1')) {
+    const paint = spec.body === 'f1' ? (f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2)).primary : color ?? spec.color; // F1 = 팀 색
+    return new IslandCarVisual(physics, spec, paint, accent).optimize();
+  }
   if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
   if (spec.cls === 'formula') {
     const [, width, , wheelbase] = spec.dims;

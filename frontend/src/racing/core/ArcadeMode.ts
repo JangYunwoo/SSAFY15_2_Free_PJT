@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { islandLook } from '../islandLook';
 import { ArcadeItems, ARCADE, boxLayout, ITEM_ICON, ITEM_NAME, type CarView, type ItemEvent } from '../race/ArcadeItems';
 import type { RaceManager } from '../race/RaceManager';
 import type { VehicleInput } from '../input/VehicleInput';
@@ -20,8 +22,11 @@ export class ArcadeMode {
   private readonly missileMeshes = new Map<number, THREE.Mesh>();
   private readonly spikeMeshes = new Map<number, THREE.Mesh>();
   private readonly mortarMeshes = new Map<number, THREE.Mesh>();
-  private readonly boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  private readonly boxMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xff8a00, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 });
+  // 아이템 상자: 섬 그림체면 말랑한 둥근 상자 (모서리가 둥근 크림 · 분홍 빛) · 아니면 원래 노란 빛 상자
+  private readonly boxGeo = islandLook.on ? new RoundedBoxGeometry(1, 1, 1, 4, 0.32) : new THREE.BoxGeometry(1, 1, 1);
+  private readonly boxMat = islandLook.on
+    ? new THREE.MeshToonMaterial({ color: 0xffc2d4, emissive: 0xff8fa3, emissiveIntensity: 0.35, transparent: true, opacity: 0.92, toneMapped: false })
+    : new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xff8a00, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 });
   private readonly missileGeo = new THREE.SphereGeometry(0.45, 12, 8);
   private readonly missileMat = new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 1 });
   private readonly spikeGeo = new THREE.ConeGeometry(0.45, 0.8, 6);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { islandLook } from '../islandLook';
 
 /**
  * OSM footprints -> buildings that read as architecture, not boxes:
@@ -31,6 +32,15 @@ const OFFICE = [0xc9cdd1, 0xb7bcc2, 0xdedfe0];
 const INDUSTRIAL = [0xd5d8da, 0xb9c3ca, 0x93a6b6, 0xcac3b2, 0xa7b29f];
 const TILES = [0xb35d3d, 0xa65036, 0xc06a48, 0x9e5a42];
 const FLAT_ROOF = [0x8d8c88, 0x7c7d7c, 0x9a958c];
+// 서울섬 그림체(islandLook): 크림 · 버터 · 연분홍 · 민트 · 하늘 · 붉은 벽돌 (섬 상점 · 성수 창고 색) · 지붕은 따뜻한 갈색 · 민트 · 분홍
+const ISLAND = {
+  plaster: [0xf6e8cf, 0xf7d98b, 0xf4bfb3, 0xbfe3c4, 0xc4dff0, 0xf5c69a, 0xfff3dc],
+  brick: [0xb5563f, 0xa8452f, 0xc0674a],
+  office: [0xd9ecf6, 0xe4f1df, 0xfbeedd],
+  industrial: [0xeee3cf, 0xe3dac8, 0xd9e6dc],
+  tiles: [0xc86a52, 0x6fb8a3, 0xe08a9a, 0x8a5a3a],
+  flat: [0xd8cfbf, 0xc9d8cc, 0xe5d6c0],
+};
 
 /** Triangle soup for buildings; quads are wound to face `facing`. */
 export class BuildingSoup {
@@ -185,18 +195,19 @@ export function addBuilding(soup: BuildingSoup, pts: [number, number][], height:
     const r = rand();
     facade = r < 0.55 ? Facade.Plaster : r < 0.8 ? Facade.PlasterShops : Facade.Brick;
   }
+  const isl = islandLook.on;
   switch (facade) {
     case Facade.Brick:
-      tint = pick(BRICK);
+      tint = pick(isl ? ISLAND.brick : BRICK);
       break;
     case Facade.Office:
-      tint = pick(OFFICE);
+      tint = pick(isl ? ISLAND.office : OFFICE);
       break;
     case Facade.Industrial:
-      tint = pick(INDUSTRIAL);
+      tint = pick(isl ? ISLAND.industrial : INDUSTRIAL);
       break;
     default:
-      tint = pick(PLASTER);
+      tint = pick(isl ? ISLAND.plaster : PLASTER);
   }
   const floorH = facade === Facade.Industrial ? 4.5 + rand() * 1.5 : facade === Facade.Office ? 3.6 + rand() * 0.3 : 3.0 + rand() * 0.4;
   const bay = facade === Facade.Office ? 1.8 + rand() * 0.6 : facade === Facade.Industrial ? 3 + rand() : 3.2 + rand() * 0.8;
@@ -249,7 +260,7 @@ export function addBuilding(soup: BuildingSoup, pts: [number, number][], height:
     const S = box.hv + 0.5;
     const rise = S * (0.42 + rand() * 0.12);
     const eave = h - 0.12;
-    const roofColor = new THREE.Color(pick(TILES));
+    const roofColor = new THREE.Color(pick(isl ? ISLAND.tiles : TILES));
     const rf: [number, number, number] = [Facade.RoofTiles, 0, seed];
     const P = (a: number, b: number, y: number) => c.clone().addScaledVector(u, a).addScaledVector(v, b).setY(y);
     const ridge = Math.max(0, L - S);
@@ -265,7 +276,7 @@ export function addBuilding(soup: BuildingSoup, pts: [number, number][], height:
     soup.quad(P(-L, -S, eave), P(L, -S, eave), P(L, S, eave), P(-L, S, eave), [0, 0, 1, 0, 1, 1, 0, 1], up.clone().negate(), soffit, [Facade.Plain, 99, 0]);
   } else {
     // --- flat roof, parapet inner faces, rooftop plant ------------------------
-    const roofColor = new THREE.Color(pick(FLAT_ROOF));
+    const roofColor = new THREE.Color(pick(isl ? ISLAND.flat : FLAT_ROOF));
     const contour = pts.map(([x, z]) => new THREE.Vector2(x, z));
     const tris = THREE.ShapeUtils.triangulateShape(contour, []);
     const rf: [number, number, number] = [Facade.FlatRoof, 0, seed];
@@ -330,6 +341,7 @@ export const BUILDING_NIGHT = { value: 0 };
 /** One material for every building tile. */
 export function buildingMaterial(): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+  if (islandLook.on) return islandBuildingMaterial(material);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBuildNight = BUILDING_NIGHT;
     shader.vertexShader = shader.vertexShader
@@ -468,5 +480,63 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
       );
   };
   material.customProgramCacheKey = () => 'osm-buildings-v2';
+  return material;
+}
+
+/**
+ * 서울섬 그림체(islandLook) 건물 외벽: 유럽풍 덧문 · 타일 무늬 대신 섬 상점처럼 단순하게.
+ * 1층 = 크림 틀 진열창 + 줄무늬 차양 + 꽃 상자, 위층 = 크림 틀 하늘색 창, 벽돌 건물은 굵은 가로 줄눈, 지붕은 단색.
+ * 멀어지면(창 한 칸이 몇 픽셀) 무늬 없이 벽 색으로 (자글거리지 않게).
+ */
+function islandBuildingMaterial(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aFac;\nattribute vec2 aFuv;\nvarying vec3 vFac;\nvarying vec2 vFuv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFac = aFac;\nvFuv = aFuv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FACADE_GLSL}`)
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `
+        vec3 base = vColor.rgb;
+        float kind = vFac.x;
+        float topV = vFac.y;
+        float seed = vFac.z;
+        vec2 f = vFuv;
+        vec2 c = fract(f);
+        vec2 id = floor(f);
+        vec2 fw = fwidth(f);
+        float e = max(fw.x, fw.y) * 0.7 + 0.01;
+        float detail = 1.0 - smoothstep(0.12, 0.3, max(fw.x, fw.y));
+        vec3 cream = vec3(0.99, 0.95, 0.86);
+        vec3 glass = vec3(0.66, 0.86, 0.95);
+        vec3 col = base;
+        if (kind < 4.5) {
+          if (f.y > topV) {
+            col = mix(base * 0.95, cream, step(topV + 0.12, f.y)); // 난간 · 위 테
+          } else {
+            if (kind > 2.5 && kind < 3.5) col *= 1.0 - 0.14 * (1.0 - fbox(vec2(0.5, fract(f.y * 3.0)), vec2(-1.0, 0.1), vec2(2.0, 0.9), e * 3.0));
+            if (id.y < 0.5) {
+              float pick = fh(vec2(seed, 7.0));
+              vec3 aw = pick < 0.25 ? vec3(0.47, 0.76, 0.5) : pick < 0.5 ? vec3(0.97, 0.6, 0.66) : pick < 0.75 ? vec3(0.5, 0.76, 0.93) : vec3(0.98, 0.8, 0.38);
+              col = mix(col, cream, fbox(c, vec2(0.07, 0.1), vec2(0.93, 0.74), e));
+              col = mix(col, glass, fbox(c, vec2(0.13, 0.16), vec2(0.87, 0.68), e));
+              col = mix(col, mix(cream, aw, step(0.5, fract(f.x * 4.0))), fbox(c, vec2(-0.1, 0.76), vec2(1.1, 0.95), e));
+              col = mix(col, vec3(0.72, 0.47, 0.3), fbox(c, vec2(0.1, 0.03), vec2(0.9, 0.13), e));
+              col = mix(col, vec3(0.98, 0.56, 0.66), fbox(c, vec2(0.14, 0.12), vec2(0.86, 0.17), e) * step(0.5, fract(c.x * 6.0)));
+            } else {
+              col = mix(col, cream, fbox(c, vec2(0.26, 0.2), vec2(0.74, 0.82), e));
+              col = mix(col, glass, fbox(c, vec2(0.32, 0.26), vec2(0.68, 0.76), e));
+              col = mix(col, cream, fbox(c, vec2(0.48, 0.26), vec2(0.52, 0.76), e)); // 가운데 창살
+            }
+            col = mix(col, cream, step(topV - 0.06, f.y)); // 처마 띠
+          }
+        }
+        col = mix(base, col, detail);
+        diffuseColor.rgb *= col;
+        `,
+      );
+  };
+  material.customProgramCacheKey = () => 'osm-buildings-island-v1';
   return material;
 }
