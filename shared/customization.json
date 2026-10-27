@@ -540,6 +540,16 @@
       "kind": "face"
     },
     {
+      "id": "eyes_doe",
+      "name": "또렷한 속눈썹 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "doe"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -567,6 +577,16 @@
         "nose": "heart"
       },
       "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "nose_coral",
+      "name": "산호빛 코",
+      "slot": "noseItem",
+      "patch": {
+        "nose": "coral"
+      },
+      "price": 200,
       "kind": "face"
     },
     {
@@ -605,6 +625,16 @@
       "slot": "mouthItem",
       "patch": {
         "mouth": "smirk"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_pout",
+      "name": "시무룩 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "pout"
       },
       "price": 250,
       "kind": "face"
