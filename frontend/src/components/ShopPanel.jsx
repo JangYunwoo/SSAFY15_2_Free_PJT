@@ -200,25 +200,6 @@ function Furniture({ engine, player, openStudio, startTab }) {
   );
 }
 
-// 자동차 매장: 주민 작품 · 내 작품 · 판매 수익 (매장이 직접 파는 차는 없음)
-function CarDealer({ engine, player, startTab }) {
-  const [tab, setTab] = useState(startTab || 'market');
-  // 자동차는 예전 거래소 CreatorStudio 대신 차고의 새 제작 흐름 하나만 쓴다.
-  // 옷·가구 작업실은 ShopPanel의 openStudio 경로를 그대로 유지한다.
-  const openVehicleCreation = () => engine.openGarage('draw', 'dealer');
-  return (
-    <>
-      {/* 새 차 그리기 · AI 로 만들기는 이 매장에서만 (G 키 차고는 내 차 고르기) */}
-      <div className="dealer-make">
-        <div><b>🎨 새 차 만들기</b><small>그림으로 탈것을 만들거나 AI 로 정교한 차를 만들어요. 그린 탈것 저장 200벨 · AI 제작 300벨</small></div>
-        <button type="button" className="btn green" onClick={openVehicleCreation}>그리러 가기</button>
-      </div>
-      <div className="shop-tabs">{MARKET_TABS.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
-      <MarketTab tab={tab} engine={engine} player={player} kind="car" onNew={openVehicleCreation} />
-    </>
-  );
-}
-
 // 서울섬 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
 const num = (n) => (Number(n) || 0).toLocaleString();
 
@@ -444,7 +425,7 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
+const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
@@ -458,9 +439,10 @@ export default function ShopPanel({ engine }) {
   useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   useEffect(() => { setDrawing(null); }, [shop?.kind, player?.id, player?.nickname]);
   if (!shop || !player || !engine) return null;
+  if (shop.kind === 'cardealer') return null; // 자동차 매장은 직원 대화 뒤 차고 화면을 직접 연다.
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, bank: Bank, fishmarket: FishMarket }[shop.kind];
+  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
   if (shop.kind === 'realty') return <RealtyShop key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} startTab={shop.tab} onClose={close} />; // 부동산 건물 안 · 매물 앞에서 여는 가게 창
   return (

@@ -1410,7 +1410,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.click();
       openDialog(n);
     }
-    else if (n.kind === 'keeper') { sfx.click(); openDialog({ ...n, after: () => openShopPanel(interior.info.panel) }); }
+    else if (n.kind === 'keeper') {
+      sfx.click();
+      openDialog({
+        ...n,
+        after: () => (interior.info.panel === 'cardealer'
+          ? openGarage('mine', 'showroom')
+          : openShopPanel(interior.info.panel)),
+      });
+    }
     else if (n.kind === 'closet') openShopPanel('wardrobe');
     else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
   }
@@ -1623,16 +1631,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return true;
   }
 
-  // 내 차고. G 키 · 폰은 내 차 고르기(그리기 탭 없음), 그리기 · AI 로 새 차 만들기는 자동차 매장에서만 (from 'dealer')
+  // 내 차고. G 키 · 폰 · 자동차 매장 모두 같은 관리 화면을 쓴다.
+  // showroom 은 최초 안내와 다시 보기 단추만 더하고, dealer 제작 탭 권한은 주지 않는다.
   //  from: true(예전 폰 호출) = 'phone'
   function openGarage(tab = 'mine', from = null) {
     if (mode !== 'world' && mode !== 'interior') return;
     if (car.driving || ride.riding) { toast('차에서 내린 다음 열 수 있어요'); return; }
     keys.clear();
     const dealer = from === 'dealer';
-    if (dealer && ui.get().shop) closeShop();
+    const showroom = from === 'showroom';
+    if ((dealer || showroom) && ui.get().shop) closeShop();
     const phone = from === true || from === 'phone';
-    ui.set({ garage: phone ? { tab: 'mine', phone: true } : { tab: tab || 'mine', dealer }, bag: null, questLog: null, npcBook: null });
+    ui.set({ garage: phone ? { tab: 'mine', phone: true } : { tab: tab || 'mine', dealer, showroom }, bag: null, questLog: null, npcBook: null });
   }
   // 🚕 택시는 폰 택시 앱 안에서 고름 (T 키도 폰을 열고 택시 앱으로)
   function openCab() { api.openPhone('cab'); }
