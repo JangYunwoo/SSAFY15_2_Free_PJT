@@ -1,12 +1,12 @@
 {
   "asset": "noryangjin_market_interior",
   "blender": "5.2.2 LTS",
-  "triangles": 95024,
-  "render_meshes": 223,
-  "glb_bytes": 5573584,
+  "triangles": 12394,
+  "render_meshes": 21,
+  "glb_bytes": 5638428,
   "dimensions_blender_xyz_m": [
-    32.0,
-    30.0,
+    32,
+    30,
     7.82
   ],
   "origin": "building center XY, road surface z=0",
@@ -15,7 +15,8 @@
   "glb_front": "+Z",
   "notes": [
     "Cutaway interior with alpha-blended aquarium and balcony glazing.",
-    "Visual GLB; separate .navigation.json supplies colliders, spawn, exit, stair ramp and 12 interaction points.",
-    "Photo-inspired layout, not surveyed dimensions."
+    "Visual GLB; separate .navigation.json supplies colliders, spawn, exit, stair ramp and 0 stall interaction points.",
+    "Photo-inspired layout, not surveyed dimensions.",
+    "Buying wing: left wall opened in GLB; floor, partitions, and auction crates are added by the game."
   ]
 }

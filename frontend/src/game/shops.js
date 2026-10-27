@@ -120,7 +120,7 @@ export const SHOP_BUILDERS = {
   noryangjin(ctx) {
     addBuildingAsset(ctx, 'noryangjin');
     registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67); // 가운데(C) 출입구 앞 광장
-    ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.\n입구의 낚시 안내소에서 한강 낚시 부두도 안내해 드려요.'], -3.5, 2);
+    ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.'], -3.5, 2);
   },
   // ── 성동구: 성수동 편집샵 (카페거리와 같은 붉은 벽돌 창고 · 검은 철골 · 담쟁이 · 문 앞 뽑기 기계·장바구니·카트) ──
   boutique(ctx) {

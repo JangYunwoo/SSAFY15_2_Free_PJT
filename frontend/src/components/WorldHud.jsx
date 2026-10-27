@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../game/casinoTutorial.js';
+import { MARKET_TUTORIAL, marketTutorialKey, hasSeenMarketTutorial, markMarketTutorialSeen } from '../game/marketTutorial.js';
 import CasinoTutorial from './CasinoTutorial.jsx';
 import Dialog from './Dialog.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
@@ -117,9 +118,12 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const casino = useUi((s) => s.casino);
   const promptedTutorials = useRef(new Set());
   const [tutorial, setTutorial] = useState({ owner: null, open: false, game: 'slot' });
+  const [marketTutorial, setMarketTutorial] = useState({ owner: null, open: false });
   const casinoGame = !casino || casino.loading || casino.kind === 'poker' ? null : casino.kind === 'roulette' ? 'roulette' : 'slot';
   const tutorialOwner = player?.nickname ? casinoTutorialKey(player, tutorial.game) : null;
   const tutorialOpen = tutorial.open && tutorial.owner === tutorialOwner;
+  const marketOwner = player?.nickname ? marketTutorialKey(player) : null;
+  const marketTutorialOpen = !!marketCamera && marketTutorial.open && marketTutorial.owner === marketOwner;
 
   useEffect(() => {
     npcOnboarding.setOwner(account?.id || null);
@@ -141,15 +145,28 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   }, [visible, player?.nickname, player?.id, player?.member, casinoGame]);
 
   useEffect(() => {
-    engine?.setCasinoTutorialOpen(tutorialOpen && show);
-    return () => engine?.setCasinoTutorialOpen(false);
-  }, [engine, tutorialOpen, show]);
+    engine?.setTutorialDialogOpen((tutorialOpen || marketTutorialOpen) && show);
+    return () => engine?.setTutorialDialogOpen(false);
+  }, [engine, tutorialOpen, marketTutorialOpen, show]);
+
+  useEffect(() => {
+    if (!visible || !player?.nickname || !marketCamera) return;
+    const owner = marketTutorialKey(player);
+    if (promptedTutorials.current.has(owner)) return;
+    promptedTutorials.current.add(owner);
+    if (!hasSeenMarketTutorial(player)) setMarketTutorial({ owner, open: true });
+  }, [visible, player?.nickname, player?.id, player?.member, marketCamera]);
 
   const closeTutorial = () => {
     markCasinoTutorialSeen(player, tutorial.game);
     setTutorial({ owner: tutorialOwner, open: false, game: tutorial.game });
   };
   const openTutorial = (game) => setTutorial({ owner: casinoTutorialKey(player, game), open: true, game });
+  const closeMarketTutorial = () => {
+    markMarketTutorialSeen(player);
+    setMarketTutorial({ owner: marketOwner, open: false });
+  };
+  const openMarketTutorial = () => setMarketTutorial({ owner: marketTutorialKey(player), open: true });
 
   // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
   useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
@@ -237,7 +254,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />
-      <ShopPanel engine={engine} />
+      <ShopPanel engine={engine} onMarketTutorial={openMarketTutorial} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
       <Phone engine={engine} inside={inside} />
@@ -253,6 +270,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </button>
       <ExitConfirm engine={engine} />
       {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
+      {show && marketTutorialOpen && <CasinoTutorial content={MARKET_TUTORIAL} onClose={closeMarketTutorial} />}
       <ReportDialog />
       {visible && engine && <ChatBox engine={engine} />}
       {placing && (

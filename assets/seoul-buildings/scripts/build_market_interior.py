@@ -9,7 +9,7 @@ ROOT=HERE.parent
 spec=importlib.util.spec_from_file_location('kit',HERE/'build_assets.py')
 k=importlib.util.module_from_spec(spec); spec.loader.exec_module(k)
 k.ASSET='noryangjin_market_interior'
-box,mesh,beam,cyl=k.box,k.mesh,k.beam,k.cylinder
+box,beam=k.box,k.beam
 FONT=None
 COLLIDERS=[]; STALLS=[]
 
@@ -28,85 +28,10 @@ def label(name,body,loc,size,mat='sign-white',rot=0):
     o.data.extrude=.003
     return o
 
-def ico(name,loc,scale,mat):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1,location=loc)
-    o=k.link(bpy.context.object,name,mat); o.scale=scale
-    return o
-
-def fish(x,y,z,size=.33):
-    ico('fish-body',(x,y,z),(size,size*.27,size*.22),'fish')
-    mesh('fish-tail',[(x+size*.7,y,z),(x+size*1.4,y-size*.3,z),(x+size*1.4,y+size*.3,z)],[(0,1,2)],'fish-dark')
-    ico('fish-eye',(x-size*.65,y-size*.2,z+.08*size),(.025,.025,.025),'frame')
-
-def crab(x,y,z):
-    ico('crab-shell',(x,y,z),(.18,.15,.07),'crab')
-    for side in (-1,1):
-        for j in range(3):
-            beam('crab-leg',(x+side*.1,y+(j-1)*.07,z),(x+side*.3,y+(j-1)*.13,z-.025),.018,'crab')
-
-def tub(x,y,z,r=.28):
-    cyl('wash-basin',(x,y,z),r,.19,'basin',16)
-    cyl('basin-water',(x,y,z+.099),r-.035,.009,'water',16)
-
-def tank(x,y,z,w=1.5,d=1.25,h=.7):
-    box('aquarium-blue-base',(x,y,z+.08),(w,d,.16),'tank-blue',.03)
-    box('aquarium-water',(x,y,z+.31),(w-.1,d-.1,.34),'water')
-    for dx in (-w/2,w/2):
-        box('aquarium-side',(x+dx,y,z+h/2),(.02,d,h),'tank-glass')
-    for dy in (-d/2,d/2):
-        box('aquarium-pane',(x,y+dy,z+h/2),(w,.02,h),'tank-glass')
-    for dx in (-w/2,w/2):
-        for dy in (-d/2,d/2):
-            box('aquarium-corner',(x+dx,y+dy,z+h/2),(.045,.045,h),'tank-blue')
-    for dy in (-d/2,d/2): box('tank-rim',(x,y+dy,z+h),(w+.06,.05,.06),'tank-blue')
-    for dx in (-w/2,w/2): box('tank-rim',(x+dx,y,z+h),(.05,d,.06),'tank-blue')
-    for dx,dy in [(-.3,-.2),(.22,.2)]: fish(x+dx,y+dy,z+.52,.24)
-
 def foam_stack(x,y,levels,base=0):
     for j in range(levels):
         box('foam-seafood-box',(x,y,base+j*.29+.16),(.72,.55,.27),'foam',.025)
         box('foam-box-lid',(x,y,base+j*.29+.295),(.76,.59,.045),'foam-light',.015)
-
-NAMES=['바다수산','푸른수산','싱싱수산','해오름수산','우리수산','은빛수산',
-       '항구수산','청해수산','오늘수산','진주수산','동해수산','남해수산']
-
-def stall(x,y,index,detail):
-    # Whole stall footprint reserved for counters, staff work area and small props.
-    collider('stall-'+str(index),(x,y,1.2),(4,3.8,2.4))
-    STALLS.append({'id':index,'name':NAMES[index-1],'position':[x,0,-(y-2.65)],'radius':.65})
-    k.collection('STALL_%02d'%index)
-    for dx in (-1.65,1.65):
-        for dy in (-1.5,1.5): box('steel-stall-leg',(x+dx,y+dy,.48),(.07,.07,.95),'steel')
-    box('blue-display-base',(x,y-.95,.55),(3.9,1.75,1.05),'tank-blue',.045)
-    box('stainless-counter',(x,y-.95,1.1),(4,1.85,.09),'steel',.025)
-    box('rear-workbench',(x,y+1.3,.72),(3.8,.8,.12),'steel',.025)
-    for dx in (-1.65,1.65): box('rear-workbench-leg',(x+dx,y+1.3,.34),(.06,.6,.68),'steel')
-    box('stall-header-case',(x,y-.55,3.15),(2.1,.14,.88),'frame',.04)
-    box('purple-shop-sign',(x,y-.635,3.12),(1.98,.025,.72),'purple-sign',.02)
-    # Two-sided signs remain readable from both ends of an aisle.
-    label('shop-name',NAMES[index-1],(x,y-.66,3.09),.31)
-    label('shop-number','C - %03d'%index,(x,y-.66,3.65),.18,'purple-sign')
-    box('sign-back',(x,y-.465,3.12),(1.98,.025,.72),'purple-sign',.02)
-    label('shop-name-back',NAMES[index-1],(x,y-.445,3.09),.31,rot=math.pi)
-    for dx in (-.85,.85): beam('hanging-sign-rod',(x+dx,y-.55,3.6),(x+dx,y-.55,4.05),.025,'steel')
-    if not detail: return
-    tank(x-.95,y-.95,1.15,1.7,1.45,.65)
-    for j in range(2):
-        xx=x+.48+j*.85
-        box('seafood-tray',(xx,y-.95,1.2),(.76,1.4,.12),'tray',.025)
-        box('ice-bed',(xx,y-.95,1.265),(.67,1.3,.04),'ice',.025)
-        if (index+j)%3:
-            for yy in (-.36,.16,.46): fish(xx-.07,y-.95+yy,1.34,.23)
-        else:
-            for yy in (-.35,.25): crab(xx,y-.95+yy,1.36)
-    foam_stack(x-1.45,y+1.2,3+index%3,.78)
-    foam_stack(x-.6,y+1.2,2,.78)
-    tub(x+1.25,y+.7,.16)
-    tub(x+.55,y+.8,.16,.22)
-    cyl('vendor-stool',(x,y+.3,.38),.23,.08,'basin',12)
-    for dx in (-.12,.12): box('stool-leg',(x+dx,y+.3,.19),(.04,.3,.35),'steel')
-    box('price-plate',(x+.95,y-1.87,1.2),(1.25,.03,.3),'cream')
-    label('seafood-label','활어 · 꽃게',(x+.95,y-1.9,1.2),.16,'navy')
 
 def railing(x1,x2,y,z):
     for i in range(math.ceil((x2-x1)/1.8)+1):
@@ -127,17 +52,33 @@ def build(detail=True):
         for y in range(-12,13): box('drain-grate',(x,y,.02),(.19,.045,.015),'steel')
     k.collection('STRUCTURE')
     solid('rear-wall',(0,14.85,3.7),(32,.3,7.4),'cream')
-    for x in (-15.85,15.85):
-        solid('cutaway-side-wall',(x,0,.6),(.3,30,1.2),'cream')
-        box('blue-wall-base',(x*.988,0,.28),(.03,30,.55),'navy')
+    # 왼쪽 앞은 게임에서 붙이는 매입 구역으로 통한다. 저벽을 분할해야 입구가 막히지 않는다.
+    solid('left-main-wall',(-15.85,6.25,.6),(.3,17.5,1.2),'cream')
+    box('blue-wall-base',(-15.85*.988,6.25,.28),(.03,17.5,.55),'navy')
+    solid('cutaway-side-wall',(15.85,0,.6),(.3,30,1.2),'cream')
+    box('blue-wall-base',(15.85*.988,0,.28),(.03,30,.55),'navy')
+    # 돌출 바닥·외벽·파티션·어상자는 NoryangjinInterior가 런타임에 만든다.
+    # 충돌 정보는 GLB와 별개인 navigation.json에 같은 좌표로 보관한다.
+    collider('wing-back-wall',(-20.575,-2.5,.6),(9.45,.3,1.2))
+    collider('wing-left-wall',(-25.3,-8.675,.6),(.3,12.35,1.2))
+    collider('wing-front-wall',(-20.575,-14.85,.35),(9.45,.3,.7))
+    # 매입실 분리벽을 로비의 기존 왼쪽 외벽 x=-15.85와 일직선으로 잇는다.
+    collider('buyer-partition-back',(-15.85,-4.65,2.7),(.34,4.3,5.4))
+    collider('buyer-partition-front',(-15.85,-12.925,2.7),(.34,3.85,5.4))
+    collider('buyer-counter',(-21.15,-9,.48),(1.4,2.3,.96))
+    for i,x in enumerate((-23,-21.7),1):
+        collider('wing-empty-crate-'+str(i),(x,-4.25,.225),(.93,.72,.45))
+    collider('buyer-storage-shelf',(-22.8,-3.35,1.35),(3.5,.8,2.7))
+    collider('buyer-ice-bin',(-23.55,-12.6,.46),(1.8,1.18,.92))
+    collider('buyer-transfer-cart',(-23.65,-6.3,.65),(1.48,.94,1.3))
+    collider('fillet-table-left',(-8,10.85,.5),(2.62,1.1,1))
+    collider('fillet-table-right',(3,10.85,.5),(2.62,1.1,1))
+    crate_id=0
+    for gltf_z in (1.5,6.5):
+        for x in (-5,0,5):
+            crate_id+=1
+            collider('auction-crate-'+str(crate_id),(x,-gltf_z,.75),(4,3.1,1.5))
     for x in (-9.5,9.5): solid('cutaway-front-wall',(x,-14.85,.35),(13,.3,.7),'cream')
-    for x in (-14.5,14.5):
-        for y in (-9,-1,8):
-            if x>0 and y==8: continue
-            solid('square-column',(x,y,2.2),(.65,.65,4.4),'cream',.025)
-            box('column-blue-base',(x,y,.55),(.68,.68,1.1),'navy')
-            label('column-id','C%02d'%(int(y+12)),(x,y-.34,2.2),.27,'navy')
-    for x in (-10,0,10): solid('balcony-support',(x,12,1.95),(.6,.6,3.9),'cream',.025)
     # Balcony is an actual traversable second level; stair connects its right end.
     solid('mezzanine-slab',(0,13.05,4.05),(31.4,3.6,.3),'cream',.03,False)
     box('balcony-floor',(0,13.05,4.215),(31.3,3.55,.03),'upper-floor')
@@ -155,33 +96,17 @@ def build(detail=True):
             beam('stair-baluster',(x,3+i*.35,i*.175),(x,3+i*.35,i*.175+.95),.025,'steel')
         collider('stair-side-rail',(x,7.2,2.7),(.1,8.4,5.4),False)
     collider('stair-footprint',(13.7,7.2,2.1),(1.9,8.4,4.2))
-    # Pipe racks and suspended lighting leave the top open for a game camera.
-    k.collection('OVERHEAD')
-    for y in (-7,-1,5):
-        for x1,x2 in [(-14.5,-2.5),(2.5,14.5)]:
-            beam('sign-support-pipe',(x1,y-.55,4.05),(x2,y-.55,4.05),.045,'steel-dark')
-        for x in (-10.5,-4.8,4.8,10.5):
-            box('light-housing',(x,y+1,4.05),(1.6,.5,.12),'steel-dark',.025)
-            box('fluorescent-diffuser',(x,y+1,3.98),(1.48,.4,.025),'light')
     k.collection('BRANDING')
     box('main-wayfinding',(0,10.95,3.17),(7,.18,.7),'navy',.03)
-    label('main-wayfinding-text','노량진 수산시장  |  활어 판매장',(0,10.84,3.17),.38)
-    for x in (-8,2,10):
+    label('main-wayfinding-text','노량진 수산시장  |  활어 경매장',(0,10.84,3.17),.38)
+    for x in (-8,10):
         box('upper-shop-header',(x,14.65,6.1),(5,.09,.7),'purple-sign')
-        label('upper-shop-label','수산식당' if x!=2 else '시장 안내',(x,14.58,6.1),.45)
+        label('upper-shop-label','수산식당',(x,14.58,6.1),.45)
         box('upper-shop-door',(x,14.65,5.15),(1.5,.07,1.7),'upper-glass')
     label('exit-label','출구  EXIT',(0,-14.5,.02),.45,'navy')
     # Lay the floor label horizontal, facing incoming player.
     bpy.context.view_layer.update()
     exit_o=bpy.data.objects['GEO-exit-label']; exit_o.rotation_euler=(0,0,0)
-    for y in (-11,9):
-        box('floor-direction-panel',(0,y,.017),(3.4,.75,.015),'navy',.06)
-        o=label('floor-direction','활어시장  ↑',(0,y,.03),.34)
-        o.rotation_euler=(0,0,0)
-    idx=0
-    for y in (-7,-1,5):
-        for x in (-10.5,-4.8,4.8,10.5):
-            idx+=1; stall(x,y,idx,detail)
     k.collection('SERVICE')
     for x in (-8,3):
         solid('rear-service-counter',(x,13.7,.6),(4,1.5,1.2),'tank-blue',.04)
@@ -206,18 +131,23 @@ def navigation():
     data={'asset':k.ASSET,'units':'metres','coordinates':'glTF Y-up; Blender (x,y,z) -> (x,z,-y)',
           'player_radius':.35,'player_height':1.8,'spawn':[0,0,13.5],
           'exit':{'center':[0,1,14.5],'size':[5.5,2,1]},
-          'floor':{'min_xz':[-15.6,-14.6],'max_xz':[15.6,14.6],'height':0},
+          'floor':{'min_xz':[-25.3,-14.85],'max_xz':[15.85,14.85],'height':0,
+                   'regions':[{'min_xz':[-15.85,-14.85],'max_xz':[15.85,14.85]},
+                              {'min_xz':[-25.3,2.5],'max_xz':[-15.7,14.85]}]},
           'balcony':{'min_xz':[-15.5,-14.6],'max_xz':[15.5,-11.25],'height':4.23},
           'stair_ramp':{'min_xz':[12.8,-11.4],'max_xz':[14.6,-3],'low_edge_z':-3,'high_edge_z':-11.4,'low_height':0,'high_height':4.2},
           'colliders':COLLIDERS,'interaction_points':STALLS,
-          'notes':['Install colliders and stair height interpolation in your engine. GLB contains visual meshes only.','Upper-floor navigation requires height-aware movement. Ground BFS does not validate upper-floor physics.']}
+          'notes':['Install colliders and stair height interpolation in your engine. GLB contains visual meshes only.','Upper-floor navigation requires height-aware movement. Ground BFS does not validate upper-floor physics.','Buying wing: left-front floor region and partition visuals are built by NoryangjinInterior.']}
     # Check player clearance and connectivity to every stall using conservative AABBs.
-    step=.2; radius=.35; minx,minz=-15.6,-14.6; nx,nz=157,147
+    step=.2; radius=.35; minx,minz=-25.3,-14.85; maxx,maxz=15.85,14.85
+    nx,nz=math.ceil((maxx-minx)/step)+1,math.ceil((maxz-minz)/step)+1
     obstacles=[c for c in COLLIDERS if c['blocks_ground_navigation']]
     def world(p): return (minx+p[0]*step,minz+p[1]*step)
+    def in_floor(x,z):
+        return any(a['min_xz'][0]<=x<=a['max_xz'][0] and a['min_xz'][1]<=z<=a['max_xz'][1] for a in data['floor']['regions'])
     def free(p):
         x,z=world(p)
-        if x<minx+radius or x>15.6-radius or z<minz+radius or z>14.6-radius:return False
+        if not in_floor(x,z) or any(not in_floor(x+math.cos(i*math.pi/8)*radius,z+math.sin(i*math.pi/8)*radius) for i in range(16)):return False
         return not any(abs(x-c['center'][0])<c['size'][0]/2+radius and abs(z-c['center'][2])<c['size'][2]/2+radius for c in obstacles)
     def grid(pos): return (round((pos[0]-minx)/step),round((pos[2]-minz)/step))
     start=grid(data['spawn']); assert free(start)
@@ -227,6 +157,7 @@ def navigation():
         for p in ((i+1,j),(i-1,j),(i,j+1),(i,j-1)):
             if 0<=p[0]<nx and 0<=p[1]<nz and p not in visited and free(p):visited.add(p);q.append(p)
     for stall in STALLS: assert grid(stall['position']) in visited,stall
+    assert grid([-18.95,0,9]) in visited,'Buyer approach blocked'
     assert grid([13.7,0,-2.3]) in visited,'Stair approach blocked'
     report={'status':'PASS','player_radius':radius,'grid_metres':step,'reachable_stalls':len(STALLS),'reachable_cells':len(visited),'stair_approach_reachable':True,'upper_floor_physics':'not simulated'}
     (ROOT/'exports'/(k.ASSET+'.navigation.json')).write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
@@ -277,7 +208,7 @@ def main():
     if not draft and not block:
         k.export_asset()
         path=ROOT/'exports'/(k.ASSET+'.json');meta=json.loads(path.read_text())
-        meta['notes']=['Cutaway interior with alpha-blended aquarium and balcony glazing.','Visual GLB; separate .navigation.json supplies colliders, spawn, exit, stair ramp and 12 interaction points.','Photo-inspired layout, not surveyed dimensions.']
+        meta['notes']=['Cutaway interior with alpha-blended aquarium and balcony glazing.','Visual GLB; separate .navigation.json supplies colliders, spawn, exit, stair ramp and 0 stall interaction points.','Buying wing: left wall opened in GLB; floor, partitions, and auction tubs are added by the game.','Photo-inspired layout, not surveyed dimensions.']
         path.write_text(json.dumps(meta,indent=2),encoding='utf-8')
         extra_render('aisle');extra_render('plan')
 

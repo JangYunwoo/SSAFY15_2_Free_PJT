@@ -2,8 +2,8 @@
   "status": "PASS",
   "player_radius": 0.35,
   "grid_metres": 0.2,
-  "reachable_stalls": 12,
-  "reachable_cells": 14111,
+  "reachable_stalls": 0,
+  "reachable_cells": 19914,
   "stair_approach_reachable": true,
   "upper_floor_physics": "not simulated"
 }

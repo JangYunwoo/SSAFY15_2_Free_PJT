@@ -834,7 +834,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
-    if (ui.get().casinoTutorialOpen) { e.preventDefault(); return; }
+    if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
     if (mode === 'mini' && mini?.meta.id === 'battleroyale') { handleBattleKeyDown(mini, e, keys); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -1480,10 +1480,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.member || !save.authenticated) { toast('로그인한 주민의 생선만 수산시장에서 판매할 수 있어요'); return; }
       openShopPanel('fishmarket');
     }
-    else if (n.kind === 'fishing-guide') {
-      sfx.click();
-      openDialog(n);
-    }
     else if (n.kind === 'keeper') {
       sfx.click();
       openDialog({
@@ -2068,7 +2064,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const mv = _mv.set(0, 0, 0);
     let autoStep = false;
     if (taxi.riding) {
-      const b = taxi.update(dt, t, dialog || ui.get().casinoTutorialOpen ? new Set() : keys, cam.yaw, dialog || ui.get().casinoTutorialOpen ? null : stick);
+      const b = taxi.update(dt, t, dialog || ui.get().tutorialDialogOpen ? new Set() : keys, cam.yaw, dialog || ui.get().tutorialDialogOpen ? null : stick);
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
@@ -2084,7 +2080,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       player.visible = true;
     } else if (car.driving) {
-      const busy = dialog || subway || cab || ui.get().casinoTutorialOpen || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
+      const busy = dialog || subway || cab || ui.get().tutorialDialogOpen || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
       if (carNav.current?.automatic && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
       const drive = carNav.current?.automatic && !busy ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
       const c = car.update(dt, t, busy ? new Set() : drive ?? stickKeys(keys, stick));
@@ -2094,7 +2090,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
-    } else if (!seaFishing.active && !dialog && !subway && !cab && !ui.get().casinoTutorialOpen && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().casino && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().shop && !tour) {
+    } else if (!seaFishing.active && !dialog && !subway && !cab && !ui.get().tutorialDialogOpen && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().casino && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().shop && !tour) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -2870,7 +2866,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({prompt:blocked?null:near==='coopExit'?'섬으로 돌아가기':near?.label||null});
       renderer.render(workshop.scene,workshop.camera);
     } else if (mode === 'interior' && interior) {
-      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().casinoTutorialOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
+      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().tutorialDialogOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = mirrorView();
       insideNearest = interior.update(dt, t, keys, busy, mirror, stick);
       if (interior.farmTower) farm.tick(); // 다음 단계 시각이 지나면 내 텃밭 다시 부르기 (→ changed → 방 다시 그림)
@@ -3055,10 +3051,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
     resizeHud() { sizeMinimap(); if (mode === 'world' && player) drawMinimap(); },
-    setCasinoTutorialOpen(open) {
+    setTutorialDialogOpen(open) {
       keys.clear(); stick = null; goal = null;
       if (navigation?.automatic) stopNavigation();
-      ui.set({ casinoTutorialOpen: !!open });
+      ui.set({ tutorialDialogOpen: !!open });
     },
     requestExit() {
       if (mode !== 'world' || ui.get().exitConfirm) return;
