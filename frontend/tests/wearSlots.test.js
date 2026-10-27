@@ -13,13 +13,14 @@ const SLOTS = WEAR_SLOTS.map(([s]) => s);
 const wearables = CATALOG.items.filter((it) => SLOTS.includes(it.slot));
 const look = (patch) => ({ ...defaultLook(), ...patch });
 
-test('옷 부위: 상의 · 하의 · 한벌옷 · 아우터 · 목 소품 · 모자 · 얼굴 · 등 소품 (기존 옷은 새 부위로)', () => {
-  assert.deepEqual(SLOTS, ['top', 'bottom', 'onepiece', 'outer', 'stocking', 'socks', 'shoes', 'hat', 'faceAcc', 'neckAcc', 'bag', 'backAcc']);
+test('옷 부위: 상의 · 하의 · 한벌옷 · 니트 · 아우터 · 목 소품 · 모자 · 얼굴 · 등 소품 (기존 옷은 새 부위로)', () => {
+  assert.deepEqual(SLOTS, ['top', 'bottom', 'onepiece', 'knit', 'outer', 'stocking', 'socks', 'shoes', 'hat', 'faceAcc', 'neckAcc', 'bag', 'backAcc']);
   const slot = (id) => CUSTOM_ITEMS[id].slot;
   assert.equal(slot('hoodie_yellow'), 'top');
   assert.equal(slot('stripe_navy'), 'top');
   assert.equal(slot('jacket_brown'), 'outer');
-  for (const id of ['dress_pink', 'overalls_denim', 'racing_suit']) assert.equal(slot(id), 'onepiece');
+  for (const id of ['dress_pink', 'racing_suit']) assert.equal(slot(id), 'onepiece');
+  assert.equal(slot('overalls_denim'), 'bottom', '청멜빵은 상의와 같이 입는 하의');
   // 새 아이템 19개 · 가격 · 부위
   const added = { tank_white: ['top', 180], blouse_pintuck: ['top', 380], shirt_white: ['top', 350], skirt_h_black: ['bottom', 400], slacks_black: ['bottom', 450],
     padding_brown: ['outer', 850], zipup_white_crop: ['outer', 480], zipup_pink: ['outer', 480], jacket_tailored_black: ['outer', 700], suit_jacket_black: ['outer', 750],
@@ -47,6 +48,9 @@ test('겹쳐 입기: 한벌옷이 상의 · 하의 자리를 차지 · 없으면
   assert.equal(dress.onepiece.id, 'dress_pink'); assert.equal(dress.top, null); assert.equal(dress.bottom, null);
   // 옛 저장 · 손님 상점 옷: top 에 든 원피스 · 재킷도 제 부위로 (재킷 속은 기본 티셔츠)
   assert.equal(outfitOf(look({ top: 'dress_lilac' })).onepiece.id, 'dress_lilac');
+  // 손님 상점 청멜빵 (옛 저장: top 에 들어 있음) → 하의 · 상의는 기본 티셔츠
+  const guestOveralls = outfitOf(look({ top: 'overalls_denim' }));
+  assert.deepEqual([guestOveralls.bottom.id, guestOveralls.top.style, guestOveralls.onepiece], ['overalls_denim', 'tee', null]);
   const jacket = outfitOf(look({ top: 'jacket_brown' }));
   assert.equal(jacket.outer.id, 'jacket_brown'); assert.equal(jacket.top.style, 'tee');
   // 레이싱 NPC: top 에 슈트 + 사람마다 색
@@ -196,4 +200,53 @@ test('겹침: 스타킹 → 양말 → 하의 → 신발 · 치마면 스타킹�
   assert.ok(!of({}).some((m) => m.userData.part === 'shoes'));
   // 글자 티셔츠: 궁서체 그림 파일이 저장소에 있음 (기기 글꼴과 상관없이 같은 모양)
   assert.ok(fs.existsSync(new URL('../public/textures/tee-egennam.png', import.meta.url)));
+});
+
+test('성수 편집샵 새 아이템 22개 · 부위 · 가격 · 청멜빵은 하의(가격 그대로)', () => {
+  const added = {
+    hoodie_ivory_pocket: ['top', 450], shirt_white_over: ['top', 380], tee_charcoal: ['top', 280], tee_raglan_blue: ['top', 320], tee_stripe_ringer: ['top', 320],
+    sweat_henley_ivory: ['top', 400], shirt_gingham_blue: ['top', 380], knit_white_over: ['knit', 480], jacket_beige_shirt: ['outer', 650],
+    zipup_black_over: ['outer', 550], shirt_flannel_check: ['outer', 420], bermuda_cargo_navy: ['bottom', 420], bermuda_cargo_khaki: ['bottom', 420],
+    wide_jeans_light: ['bottom', 480], wide_jeans_black: ['bottom', 480], wide_pants_brown: ['bottom', 450], wide_pinstripe_navy: ['bottom', 500],
+    tie_red: ['neckAcc', 250], shoes_hightop_yellow: ['shoes', 420], shoes_sneaker_white: ['shoes', 380], sunglasses_star: ['faceAcc', 300], bag_mackerel: ['bag', 550],
+  };
+  assert.equal(Object.keys(added).length, 22);
+  for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);
+  assert.deepEqual([CUSTOM_ITEMS.overalls_denim.slot, CUSTOM_ITEMS.overalls_denim.price], ['bottom', 520]);
+  assert.equal(BARE.knit, 'none');
+  // 오버핏 셔츠가 베이지 자켓보다 길어 밑단이 자켓 아래로 · 잔체크 셔츠가 니트보다 길어 밑단이 니트 아래로
+  assert.ok(CUSTOM_ITEMS.shirt_white_over.len < CUSTOM_ITEMS.jacket_beige_shirt.len);
+  assert.ok(CUSTOM_ITEMS.shirt_gingham_blue.len < CUSTOM_ITEMS.knit_white_over.len);
+});
+
+test('니트는 상의 · 하의와 같이 입고, 청멜빵은 상의와 같이 입음 (한벌옷만 벗김) · 전신 코스튬은 니트도 벗김', async () => {
+  const { COSTUME_CLEARS, fittingOutfit } = await import('../src/data/customization.js');
+  assert.deepEqual(wearPatch('knit', 'knit_white_over'), { knit: 'knit_white_over' });
+  assert.deepEqual(wearPatch('bottom', 'overalls_denim'), { bottom: 'overalls_denim', onepiece: 'none' });
+  assert.ok(COSTUME_CLEARS.includes('knit'));
+  const fit = fittingOutfit(['shirt_gingham_blue', 'knit_white_over', 'wide_pinstripe_navy']);
+  assert.deepEqual([fit.top, fit.knit, fit.bottom], ['shirt_gingham_blue', 'knit_white_over', 'wide_pinstripe_navy']);
+  const o = outfitOf(look({ top: 'tee_stripe_ringer', bottom: 'overalls_denim' }));
+  assert.deepEqual([o.top.id, o.bottom.id, o.onepiece], ['tee_stripe_ringer', 'overalls_denim', null]);
+  assert.equal(outfitOf(look({ onepiece: 'costume_shrimp', knit: 'knit_white_over' })).knit, null);
+});
+
+test('겹쳐 입기 그림: 니트 속 셔츠 깃 · 소맷단 · 밑단이 보이고, 열린 아우터 아래로 긴 셔츠 밑단 · 멜빵끈은 상의 위', async () => {
+  const THREE = await import('three');
+  const box = (av, part) => { const b = new THREE.Box3(); av.root.updateMatrixWorld(true); for (const m of av.meshes) if (m.userData.part === part && m.visible) b.expandByObject(m); return b; };
+  const armParts = (av) => new Set(['armL', 'armR'].flatMap((j) => { const s = []; av.joints[j].traverse((o) => o.isMesh && s.push(o.userData.part)); return s; }));
+  // 잔체크 셔츠 + 니트: 팔에 니트 소매와 셔츠 소맷단 · 셔츠 밑단이 니트 밑단보다 아래 · 깃은 니트 겉 (상의 부위로 그려짐)
+  const knit = new Avatar(look({ top: 'shirt_gingham_blue', knit: 'knit_white_over', bottom: 'wide_pinstripe_navy' }));
+  const arms = armParts(knit);
+  assert.ok(arms.has('knit') && arms.has('top'), '니트 소매 + 셔츠 소맷단');
+  assert.ok(box(knit, 'top').min.y < box(knit, 'knit').min.y - 0.01, '셔츠 밑단이 니트 아래로');
+  // 오버핏 셔츠 + 베이지 자켓: 셔츠 밑단이 자켓 밑단보다 아래 · 자켓은 셔츠보다 바깥 둘레
+  const jacket = new Avatar(look({ top: 'shirt_white_over', outer: 'jacket_beige_shirt', neckAcc: 'tie_red' }));
+  const top = box(jacket, 'top'), out = box(jacket, 'outer');
+  assert.ok(top.min.y < out.min.y - 0.01, '셔츠 밑단이 자켓 아래로');
+  assert.ok(jacket.meshes.some((m) => m.userData.part === 'neckAcc'), '열린 자켓 사이로 넥타이');
+  // 청멜빵 + 스트라이프 티: 상의는 그대로 그려지고 멜빵(하의)이 몸통 위까지 올라옴
+  const ov = new Avatar(look({ top: 'tee_stripe_ringer', bottom: 'overalls_denim' }));
+  assert.ok(ov.meshes.some((m) => m.userData.part === 'top'));
+  assert.ok(box(ov, 'bottom').max.y > box(ov, 'top').max.y * 0.8, '가슴판 · 멜빵끈이 상의 위로');
 });

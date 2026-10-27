@@ -3,19 +3,20 @@ export const CUSTOM_ITEMS = Object.fromEntries(catalog.items.map((item) => [item
 export const customItems = (kind) => catalog.items.filter((item) => item.kind === kind);
 export const slotItems = (slot) => catalog.items.filter((item) => item.slot === slot);
 // 옷 부위 (상점 · 옷장 탭 순서) · 다른 부위끼리는 같이 입고 같은 부위는 갈아입음
-//  겹치는 순서 (안 → 밖): 몸 → 하의 → 상의 → 목 소품 → 아우터 → 등 소품 · 가방 / 다리: 몸 → 스타킹 → 양말 → 하의 → 신발
+//  겹치는 순서 (안 → 밖): 몸 → 하의 → 상의 → 목 소품 → 멜빵 가슴판 · 끈 → 니트/스웨터 → 아우터 → 등 소품 · 가방 / 다리: 몸 → 스타킹 → 양말 → 하의 → 신발
+//  니트 속 셔츠는 깃 · 소맷단 · 밑단이 니트 밖으로, 넥타이는 니트 속 (V넥 사이로 매듭만) · 상의가 아우터보다 길면 밑단이 아우터 아래로
 //  한벌옷은 상의 · 하의 자리를 한꺼번에 차지 · 전신 코스튬(costume) 은 아우터 · 모자 · 양말 · 신발 자리까지
 export const WEAR_SLOTS = [
-  ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['outer', '아우터'], ['stocking', '스타킹'], ['socks', '양말'], ['shoes', '신발'],
+  ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['knit', '니트/스웨터'], ['outer', '아우터'], ['stocking', '스타킹'], ['socks', '양말'], ['shoes', '신발'],
   ['hat', '모자'], ['faceAcc', '얼굴 소품'], ['neckAcc', '목 소품'], ['bag', '가방'], ['backAcc', '등 소품'],
 ];
 export const EQUIPMENT = [...WEAR_SLOTS, ['hairItem', '헤어'], ['browItem', '눈썹'], ['eyeItem', '눈'], ['noseItem', '코'], ['mouthItem', '입'], ['cheekItem', '볼']];
 // 벗으면 돌아가는 값 (상의 = 기본 티셔츠 · 하의 = 기본 청바지 · 나머지는 안 입음)
-export const BARE = { top: 'tee', bottom: 'pants', onepiece: 'none', outer: 'none', stocking: 'none', socks: 'none', shoes: 'none', bag: 'none', neckAcc: 'none', hat: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', browItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', cheekItem: 'none' };
+export const BARE = { top: 'tee', bottom: 'pants', onepiece: 'none', knit: 'none', outer: 'none', stocking: 'none', socks: 'none', shoes: 'none', bag: 'none', neckAcc: 'none', hat: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', browItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', cheekItem: 'none' };
 // 한 부위를 입을 때 같이 바뀌는 것 (서버 CustomizationService.exclusive 와 같은 규칙)
 //  한벌옷을 입으면 상의 · 하의를 벗고, 상의나 하의를 입으면 한벌옷을 벗음 (기본 옷으로 벗을 때는 그 부위만)
-//  전신 코스튬을 입으면 아우터 · 모자 · 양말 · 신발도 벗고, 그중 하나를 입으면 입고 있던 코스튬(look.onepiece)을 벗음
-export const COSTUME_CLEARS = ['top', 'bottom', 'outer', 'hat', 'socks', 'shoes'];
+//  전신 코스튬을 입으면 니트 · 아우터 · 모자 · 양말 · 신발도 벗고, 그중 하나를 입으면 입고 있던 코스튬(look.onepiece)을 벗음
+export const COSTUME_CLEARS = ['top', 'bottom', 'knit', 'outer', 'hat', 'socks', 'shoes'];
 export const isCostume = (id) => !!CUSTOM_ITEMS[id]?.costume;
 export function wearPatch(slot, id, look = null) {
   const patch = { [slot]: id, ...CUSTOM_ITEMS[id]?.patch };
