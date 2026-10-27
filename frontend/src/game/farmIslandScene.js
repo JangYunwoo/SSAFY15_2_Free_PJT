@@ -3,7 +3,7 @@ import { box } from './world.js';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { Merger, vcMat } from './city.js';
-import { shopFront } from './shopFront.js';
+import { shopFront, FRONTS } from './shopFront.js';
 import { FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR } from './farmIsland.js';
 
 const WALL = '#f4efe2', TRIM = '#6E9E3A', GLASS = '#bfe6f7', FRAME = '#8a5a32';
@@ -47,8 +47,8 @@ function buildFarmShop(world) {
   const front = new THREE.Group(); front.rotation.y = Math.PI / 2; g.add(front);
   const M = new Merger(), add = (o) => front.add(o);
   shopFront(M, add, {
-    w: d, d: w, h: h - 0.2, wall: '#f7e9cf', wainscot: '#e6c99a', roof: '#c8553d', seam: '#9e3f2c', trim: '#fff8ec',
-    door: '#8a5a32', glass: '#cfe8f3', awnings: ['#6e9e3a', '#ffffff'],
+    w: d, d: w, h: h - 0.2, wall: '#f7e9cf', wainscot: '#e6c99a', roof: '#c8553d', seam: '#9e3f2c',
+    ...FRONTS.farmshop,
     sign: { text: '농장 상점', bg: '#fff6dc', fg: '#8a3f2a', rim: '#8a3f2a', deco: '✿ ❀ ✿', w: 2.8, h: 1.1 },
     items: [[['#e8413a', 'ball'], ['#9ad65a', 'ball'], ['#ff9e3d', 'ball']], [['#9ad65a', 'box'], ['#e8413a', 'box'], ['#ffd166', 'ball']]],
   });

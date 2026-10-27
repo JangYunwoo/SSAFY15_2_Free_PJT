@@ -88,10 +88,11 @@ export class InteriorView {
   resetWalls() { this.walls = null; }
   dispose() { for (const c of this.clones || []) c.dispose(); this.clones = []; }
 
-  // 매 프레임 (카메라를 놓은 뒤): 벽 잘라내기 + 가림 뚫기. on=false 면 둘 다 끔 (꾸미기·거울)
-  see(dt, cam, p, on) {
+  // 매 프레임 (카메라를 놓은 뒤): 벽 잘라내기 + 가림 뚫기. on=false 면 둘 다 끔 (꾸미기)
+  //  cut 만 켜기: 거울은 카메라가 캐릭터 앞(입구 벽 쪽)이라 벽은 잘라 내고 가림 뚫기만 끔
+  see(dt, cam, p, on, cutOn = on) {
     if (!this.walls) this.collectWalls();
-    const cut = on ? cutWalls(cam, this.walls, p) : [], k = 1 - Math.exp(-dt * 10);
+    const cut = cutOn ? cutWalls(cam, this.walls, p) : [], k = 1 - Math.exp(-dt * 10);
     for (const w of this.walls) {
       const want = cut.includes(w.id) ? WALL_FADE : 1;
       if (w.fade === want) continue;
