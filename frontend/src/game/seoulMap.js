@@ -8,7 +8,7 @@ import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
-import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
+import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill, ttukseomPlazaN } from './hanParks.js';
 import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
 import { paintChangpowon } from './changpowonGarden.js';
@@ -847,7 +847,7 @@ export class SeoulMap {
         if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) continue;
         if (f.style === 'terrace') { if (d <= 3) this.tile[k] = T.PLAZA; continue; }           // 물가 곡선 계단 · 산책 광장
         if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
-        if (f.style === 'ttukseom') { if (d >= 2 && Math.hypot(u, (x - f.cx) * f.nx + (z - f.cz) * f.nz - f.nIn * 0.45) <= 3.6) this.tile[k] = T.PLAZA; continue; } // 음악분수 둥근 광장 (분수 자리는 hanParkScene 과 같게)
+        if (f.style === 'ttukseom') { if ((x - f.cx) * f.nx + (z - f.cz) * f.nz >= ttukseomPlazaN(f.nIn)) this.tile[k] = T.PLAZA; continue; } // 물가 쪽은 보도블록 광장 (분수 · 물가 계단은 hanParkScene) · 안쪽은 잔디밭
         if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
         if (f.style === 'nanji' || f.style === 'meadow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 난지(물놀이장·풀밭·흙길) · 강서(긴 풀밭) 바닥은 다 잔디 (보도블록·모래 없음 · 모양은 hanParkScene)
         if (f.style === 'willow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 바닥은 다 잔디 (물가 돌 강둑 · 연회색 산책로는 hanParkScene 이 그림)

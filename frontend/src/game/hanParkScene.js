@@ -4,7 +4,7 @@
 //  - 공통: 자전거길 벤치(앉을 만한 크기)·가로등 · 지도·검색 핀 (이름 팻말은 세우지 않음)
 //  - style: terrace 물가 곡선 계단(여의도) · amphi 반원 계단 광장(반포) · pool 야외 수영장(잠실)
 //           willow 버드나무·돌 강둑(양화) · meadow 억새 들판·나무 데크(강서) · poplar 탁 트인 잔디밭·미루나무 줄(광나루)
-//           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 음악분수·자벌레 전망대(뚝섬)
+//           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 물가 광장·음악분수·앉는 계단 턱(뚝섬)
 //  - 계단·데크는 발목 높이(0.25 아래)라 걷는 높이는 땅 그대로 · 파라솔 기둥 등은 장식 충돌체(나무·소품이 비킴)
 // ============================================================
 import * as THREE from 'three';
@@ -12,6 +12,8 @@ import { Merger, vcMat } from './city.js';
 import { NX, HX, HZ, T } from './mapConst.js';
 import { benchSpot, BENCH_W } from './props.js';
 import { visibleTerrain } from './terrainSurface.js';
+import { musicFountain } from './musicFountain.js';
+import { ttukseomPlazaN, ttukseomFountainN } from './hanParks.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -289,25 +291,60 @@ const STYLES = {
       deco(x, z, 0.3);
     }
   },
-  // 뚝섬: 음악분수 광장 (둥근 물받이 · 물줄기 · 노을이면 빛남) + 자벌레 전망대 (기둥 위 긴 은빛 관 · 창 띠)
-  ttukseom({ world, f, M, at, ry, deco, tiles }) {
-    const nIn = Math.min(...tiles.map((t) => (t.x - f.cx) * f.nx + (t.z - f.cz) * f.nz)); // 가장 안쪽 (강변도로 쪽)
-    const [fx, fz] = at(0, nIn * 0.45);
+  // 뚝섬: 물가 쪽 보도블록 광장 (바닥 칸은 seoulMap · ttukseomPlazaN) + 음악분수 (musicFountain.js) + 둥근 물가를 따라 앉는 계단 턱
+  //  안쪽(강변도로 쪽)은 나무 심는 잔디밭
+  ttukseom({ world, m, f, M, at, r, deco, tiles }) {
+    const N = (x, z) => (x - f.cx) * f.nx + (z - f.cz) * f.nz;
+    const nP = ttukseomPlazaN(f.nIn), nF = ttukseomFountainN(f.nIn), [fx, fz] = at(0, nF);
     M.cyl(2.2, 2.2, 0.16, '#e9e4d8', fx, 0.08, fz, 32); M.cyl(1.95, 1.95, 0.17, '#5fc8e8', fx, 0.09, fz, 32);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, h = 0.6 + (i % 3) * 0.35; M.cyl(0.04, 0.09, h, '#e3f6ff', fx + Math.cos(a) * 1.3, 0.17 + h / 2, fz + Math.sin(a) * 1.3, 6); }
-    M.cyl(0.06, 0.14, 1.8, '#e3f6ff', fx, 1.07, fz, 8);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; M.cyl(0.09, 0.11, 0.06, '#9aa6ae', fx + Math.cos(a) * 1.3, 0.19, fz + Math.sin(a) * 1.3, 8); } // 노즐
+    M.cyl(0.2, 0.24, 0.1, '#9aa6ae', fx, 0.2, fz, 12);
+    (world.landmarkTicks ||= []).push(musicFountain(world, fx, fz));
     world.glowSpots?.push([fx, 1.2, fz, 3.0, '#7fd8ff', [fx, fz]]);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; deco(fx + Math.cos(a) * 1.6, fz + Math.sin(a) * 1.6, 0.5); }
-    // 자벌레: 분수 광장 강 쪽에 강둑을 따라 긴 관 (기둥 위)
-    const n0 = nIn * 0.45 + 5.2, L = Math.min(7, f.u1 - f.u0 - 3), seg = 0.5, tube = new THREE.CylinderGeometry(0.42, 0.42, seg + 0.04, 16).toNonIndexed();
-    for (let u = -L / 2; u <= L / 2; u += seg) {
-      const [x, z] = at(u, n0), y = 1.9 + 0.25 * Math.sin((u / L) * Math.PI);
-      M.geom(tube, '#e8edf1', x, y, z, ry + Math.PI / 2, 1, 1, 1, 0, Math.PI / 2); deco(x, z, 0.9); // 눕힌 원기둥 마디 (밑엔 나무를 심지 않음) (축을 z 로 눕혀 강둑 u 방향으로)
-      M.box(0.05, 0.16, seg, '#7fb6d8', x + f.nx * 0.42, y + 0.05, z + f.nz * 0.42, ry); M.box(0.05, 0.16, seg, '#7fb6d8', x - f.nx * 0.42, y + 0.05, z - f.nz * 0.42, ry); // 양옆 창 띠
+
+    // 물가 선: 광장 뒤 한 점에서 부채꼴로 바깥을 훑어 마지막 땅 칸 끝 (둥근 물가를 그대로 따라감) · 이웃끼리 고르게
+    const land = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] !== T.WATER && m.tile[m.i(tx, tz)] !== T.BRIDGE; };
+    const [cx, cz] = at(0, nP - 6), base = Math.atan2(f.nx, f.nz), raw = [];
+    for (let a = -1.45; a <= 1.45; a += 0.025) {
+      const dx = Math.sin(base + a), dz = Math.cos(base + a);
+      let d = 0; while (d < 30 && land(cx + dx * (d + 0.05), cz + dz * (d + 0.05))) d += 0.05;
+      const x = cx + dx * d, z = cz + dz * d, u = (x - f.cx) * f.ux + (z - f.cz) * f.uz;
+      raw.push(d > 1 && N(x, z) >= nP + 0.6 && u > f.u0 + 1.2 && u < f.u1 - 1.2 ? { a, d } : null);
     }
-    // 기둥
-    for (let u = -L / 2 + 1; u <= L / 2 - 1; u += 2.5) { const [x, z] = at(u, n0); M.box(0.2, 1.7, 0.2, '#b9c2ca', x, 0.85, z); deco(x, z, 0.15); }
-    const [ex, ez] = at(L / 2 + 0.6, n0); M.box(0.9, 1.9, 0.9, '#d6dde3', ex, 0.95, ez, ry); // 끝 계단탑
+    const runs = []; let cur = [];
+    raw.forEach((p) => { if (p) cur.push(p); else if (cur.length) { runs.push(cur); cur = []; } });
+    if (cur.length) runs.push(cur);
+    const smooth = (run) => run.map((p, i) => { const w = run.slice(Math.max(0, i - 6), i + 7); return { a: p.a, d: w.reduce((s, q) => s + q.d, 0) / w.length }; }); // 물가 칸 모서리로 들쭉날쭉한 선 → 매끈하게
+    // 물가 계단 세 단: 광장과 같은 높이의 돌 테두리(강둑 비탈의 잔디 끝까지 덮음) + 두 단 내려가 물에 잠김 (땅 위로는 턱이 없음 · 진짜 한강공원처럼)
+    //  [물가 선에서 강 쪽으로 o0~o1, 윗면 높이, 색] · 물은 y -0.55 · 단마다 물가 선을 따라 이어진 띠 하나 (마디로 끊기거나 벌어지지 않음)
+    const TIERS = [[-0.6, 0.55, 0.02, '#e9e4d8'], [0.55, 1.2, -0.25, CONC], [1.2, 1.85, -0.5, STONE_DK]];
+    for (const run of runs.filter((q) => q.length > 3).map((q) => smooth(smooth(q)))) {
+      const pts = run.map(({ a, d }) => new THREE.Vector3(cx + Math.sin(base + a) * d, 0, cz + Math.cos(base + a) * d));
+      const nrm = pts.map((p, i) => { // 꼭짓점마다 물 쪽 수직 (앞뒤 점으로 · 이웃 띠 조각이 같은 선을 공유)
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], v = new THREE.Vector3(b.z - a.z, 0, a.x - b.x).normalize();
+        return v.x * (p.x - cx) + v.z * (p.z - cz) < 0 ? v.negate() : v;
+      });
+      for (const [o0, o1, top, col] of TIERS) M.add(tierStrip(pts, nrm, o0, o1, top, -0.9), col, new THREE.Matrix4());
+      // 앉는 자리: 물가 돌 테두리에 두 사람씩 (발은 계단 위로 · 가까이 가서 E · 강을 바라봄 · 일어서면 광장 쪽으로)
+      for (let i = 2; i < pts.length - 2; i += 7) {
+        const { x: px, z: pz } = pts[i], { x: nx, z: nz } = nrm[i], ry = Math.atan2(nx, nz), spot = benchSpot(px + nx * 0.3, pz + nz * 0.3, ry, 0.02);
+        spot.x = px - nx * 0.8; spot.z = pz - nz * 0.8;
+        spot.fronts = spot.seats.map(([x, z]) => [x - nx * 0.8, z - nz * 0.8]); spot.front = spot.fronts[0];
+        world.interactables?.push(spot);
+      }
+    }
+
+    // 뒤쪽 잔디밭 양옆: 나무 무리 (광장은 비워 둠)
+    const grass = (x, z) => tiles.some((t) => t.t === T.GRASS && Math.abs(t.x - x) < 0.5 && Math.abs(t.z - z) < 0.5);
+    const planted = [];
+    for (let k = 0; k < 60 && planted.length < 10; k++) {
+      const u = (r() < 0.5 ? -1 : 1) * (3.5 + r() * 5), n = f.nIn + 1.5 + r() * (nP - f.nIn - 3), [x, z] = at(u, n);
+      if (!grass(x, z) || planted.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.4)) continue;
+      planted.push([x, z]);
+      world.treeList.push({ x, z, kind: r() < 0.5 ? 'round' : 'poplar', s: 0.95 + r() * 0.3, ry: r() * 3 });
+      deco(x, z, 0.3);
+    }
   },
   // 광나루: 보도블록 없이 탁 트인 잔디밭 + 강변도로 쪽 가장자리를 따라 키 큰 미루나무 한 줄 (끝 쪽엔 둥근 덤불 무더기) · 돗자리 몇 장
   poplar({ world, f, M, tiles, at, r, deco, face }) {
@@ -340,4 +377,25 @@ function willowTree(M, x, z, s, r) {
     const a = (i / 14) * Math.PI * 2 + r() * 0.3, R = 0.55 * s + r() * 0.15, L = (0.9 + r() * 0.5) * s;
     M.geom(twig, i % 2 ? '#9ccc65' : '#b5d97a', x + Math.cos(a) * R, 1.75 * s - L / 2, z + Math.sin(a) * R, 0, 1, L, 1, Math.PI, 0); // 아래로 늘어진 가지
   }
+}
+
+// 물가 계단 한 단: 물가 선 pts 를 따라 물 쪽(nrm)으로 o0~o1 만큼 띄운 띠 · 윗면(top) + 물 쪽 앞면(top → bottom) + 양 끝 막음
+//  꼭짓점을 이웃 조각과 같이 써서 곡선에서도 틈이 벌어지지 않음 (섬 좌표 · Merger.add 로 붙임)
+function tierStrip(pts, nrm, o0, o1, top, bottom) {
+  const pos = [], at = (i, o, y) => [pts[i].x + nrm[i].x * o, y, pts[i].z + nrm[i].z * o];
+  const tri = (p, q, s, want) => { // 면이 want 쪽을 보게 (아니면 두 점을 바꿈)
+    const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [s[0] - p[0], s[1] - p[1], s[2] - p[2]];
+    const ok = (e1[1] * e2[2] - e1[2] * e2[1]) * want[0] + (e1[2] * e2[0] - e1[0] * e2[2]) * want[1] + (e1[0] * e2[1] - e1[1] * e2[0]) * want[2] >= 0;
+    pos.push(...p, ...(ok ? q : s), ...(ok ? s : q));
+  };
+  const quad = (a, b, c, d, want) => { tri(a, b, c, want); tri(a, c, d, want); };
+  for (let i = 0; i < pts.length - 1; i++) {
+    quad(at(i, o0, top), at(i, o1, top), at(i + 1, o1, top), at(i + 1, o0, top), [0, 1, 0]);
+    quad(at(i, o1, top), at(i, o1, bottom), at(i + 1, o1, bottom), at(i + 1, o1, top), [nrm[i].x + nrm[i + 1].x, 0, nrm[i].z + nrm[i + 1].z]);
+  }
+  for (const [i, j] of [[0, 1], [pts.length - 1, pts.length - 2]]) quad(at(i, o0, top), at(i, o1, top), at(i, o1, bottom), at(i, o0, bottom), [pts[i].x - pts[j].x, 0, pts[i].z - pts[j].z]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
+  return g;
 }
