@@ -28,6 +28,7 @@ export class Save {
     this.online = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom = new Map();
     this.member = false; this.authenticated = false; this.owner = 0;
+    this.coinRevision = 0;
     this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
     this.dirty = new Set(); this.timer = null;
     this.tickets = new MinigameTickets(gameApi); // 섬 미니게임 판 티켓 (회원)
@@ -76,6 +77,7 @@ export class Save {
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.customRevision = 0;
     this.profileLook = null; this.printLook = null; this.customLook = null;
+    this.coinRevision += 1;
     Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
     prefs.replace({});
     try {
@@ -94,7 +96,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.member = false; this.authenticated = false; this.online = false;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -106,7 +108,7 @@ export class Save {
   }
   expire() {
     this.reset();
-    this.owner++; this.authenticated = false; this.online = false;
+    this.owner++; this.coinRevision += 1; this.authenticated = false; this.online = false;
     this.customReady = false; this.customBusy = false;
     this.data.coins = 0; this.data.inventory = {}; this.publish();
   }
@@ -148,7 +150,14 @@ export class Save {
   }
 
   // 서버가 알려 준 벨 잔액 반영 (퀘스트 보상 등)
-  setCoins(balance) { if (!Number.isFinite(balance)) return; this.data.coins = balance; this.publish(); }
+  setCoins(balance) { if (!Number.isFinite(balance)) return; this.coinRevision += 1; this.data.coins = balance; this.publish(); }
+  async refreshCoins() {
+    if (!this.member || !this.authenticated) return;
+    const owner = this.owner, revision = this.coinRevision;
+    const wallet = await walletApi.wallet();
+    if (owner !== this.owner || revision !== this.coinRevision) return;
+    this.setCoins(wallet?.coinBalance);
+  }
 
   // 마지막 위치 (섬 위 자리): 이어하기 하면 여기서 시작
   //  회원은 서버(players.last_position)에 저장 · 다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠

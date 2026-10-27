@@ -73,10 +73,45 @@ const LIVELIHOODS = [
   ['TRY_FARMING', '농사'],
 ];
 
+const PHASE_COMPLETION = {
+  1: {
+    title: '1단계 · 서울 상경 완료!',
+    message: '첫 장소를 직접 발견하고 서울섬 생활의 첫걸음을 마쳤어. 김싸피는 사라지지 않고 다음 생활도 계속 안내해 줄게.',
+    next: '2단계 · 먹고살기',
+    nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 벨을 벌어 보자.',
+    unlocks: ['자동차 만들기와 레이싱', '낚시와 농사', '부동산과 내 집', '그림을 AI 3D 작품으로 만들기'],
+  },
+  2: { title: '2단계 · 먹고살기 완료!', message: '네 가지 일거리로 서울섬에서 벨을 버는 법을 익혔어.', next: '3단계 · 첫 자동차', nextDescription: '직접 그린 AI 자동차를 만들고 장착한 뒤 면허와 레이스에 도전하자.', unlocks: [] },
+  3: { title: '3단계 · 첫 자동차 완료!', message: '면허를 따고 첫 레이스까지 완주했어.', next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
+  4: { title: '4단계 · 서울 정착 완료!', message: '서울섬에 나만의 집과 이웃 관계를 만들었어.', next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
+  5: { title: '5단계 · 창작자 성장 완료!', message: '창작물을 직접 쓰고 주민 의뢰까지 완수했어.', next: '6단계 · 마지막 보물', nextDescription: '모은 단서를 조합하고 남산의 마지막 보물을 찾자.', unlocks: [] },
+  6: { title: '메인 스토리 완료!', message: '서울의 보물 여섯 개를 모두 모았어.', next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['비밀 창작 작업실', '데모데이'],
+  },
+};
+
+const TREASURE_NAMES = ['첫', '두', '세', '네', '다섯', '여섯'];
+function rewardsForPhase(chapter, rewards = []) {
+  const codes = new Set([`SEOUL_TREASURE_${chapter}`]);
+  if (chapter === 1) codes.add('SEOUL_ARRIVAL_BONUS');
+  if (chapter === 3) codes.add('FIRST_USED_CAR');
+  return rewards.filter((reward) => codes.has(reward.code)).map((reward) => {
+    if (reward.code.startsWith('SEOUL_TREASURE_')) return `🗝️ ${TREASURE_NAMES[chapter - 1]} 번째 서울 보물`;
+    if (reward.code === 'FIRST_USED_CAR') return '🚗 거래 불가 중고차';
+    if (reward.type === 'COIN' && Number.isFinite(reward.amount)) return `🪙 정착 지원금 ${reward.amount.toLocaleString()}벨`;
+    return null;
+  }).filter(Boolean);
+}
+
+function pendingCompletion(snapshot) {
+  const chapter = snapshot?.pendingCompletionChapters?.[0];
+  const copy = PHASE_COMPLETION[chapter];
+  return copy ? { ...copy, chapter, rewards: rewardsForPhase(chapter, snapshot.claimedRewards) } : null;
+}
+
 export class MainStory {
   constructor(api = storyApi) {
     this.api = api; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set();
-    this.generation = 0; this.requestVersion = 0;
+    this.generation = 0; this.requestVersion = 0; this.walletRefreshVersion = 0;
   }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   get = () => this.snapshot;
@@ -86,13 +121,28 @@ export class MainStory {
     this.generation += 1; this.requestVersion += 1;
     this.owner = owner; this.snapshot = null; this.flight = null; this.emit();
   }
+  adopt(snapshot) {
+    const knownCoins = new Set(this.snapshot?.claimedRewards?.filter((reward) => reward.type === 'COIN').map((reward) => reward.code) || []);
+    const receivedCoin = snapshot?.claimedRewards?.some((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code));
+    if (receivedCoin) this.walletRefreshVersion += 1;
+    this.snapshot = snapshot ? { ...snapshot, celebration: pendingCompletion(snapshot), walletRefreshVersion: this.walletRefreshVersion } : snapshot;
+    this.emit(); return this.snapshot;
+  }
+  async acknowledgeCompletion() {
+    const chapter = this.snapshot?.celebration?.chapter;
+    if (!chapter) return this.snapshot;
+    const generation = this.generation; const version = ++this.requestVersion;
+    const snapshot = await this.api.acknowledgeCompletion(chapter);
+    if (generation !== this.generation || version !== this.requestVersion) return this.snapshot;
+    return this.adopt(snapshot);
+  }
   async refresh() {
     if (!this.owner) return null;
     if (!this.flight) {
       const generation = this.generation; const version = ++this.requestVersion;
       const request = this.api.progress().then((s) => {
         if (generation !== this.generation || version !== this.requestVersion) return this.snapshot;
-        this.snapshot = s; this.emit(); return s;
+        return this.adopt(s);
       }).finally(() => { if (this.flight === request) this.flight = null; });
       this.flight = request;
     }
@@ -102,7 +152,7 @@ export class MainStory {
     const generation = this.generation; const version = ++this.requestVersion;
     const snapshot = await this.api[method]();
     if (generation !== this.generation || version !== this.requestVersion) return this.snapshot;
-    this.snapshot = snapshot; this.emit(); return snapshot;
+    return this.adopt(snapshot);
   }
   meet() { return this.mutate('meetKimssafy'); }
   completeTour() { return this.mutate('completeGwanghwamunTour'); }
@@ -144,7 +194,11 @@ export class MainStory {
     if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
       : s.assistLevel >= 1 ? '\n힌트: 지도 안개 경계를 따라가면 다음 발견 지점을 찾기 쉬워.' : '';
-    return { speech: `${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
+    const firstTreasure = s.claimedRewards?.some((reward) => reward.code === 'SEOUL_TREASURE_1');
+    const phaseTwoIntro = s.currentChapter === 2
+      ? `서울 상경은 끝났어! ${firstTreasure ? '첫 번째 보물과 ' : ''}정착 지원금을 챙겼지. 이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
+      : '';
+    return { speech: `${phaseTwoIntro}${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
   }
   objective() { return COPY[this.snapshot?.currentStep] || COPY.ARRIVE_GWANGHWAMUN; }
 }

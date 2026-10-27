@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useUi } from '../game/ui.js';
 import { mainStory } from '../game/mainStory.js';
 
@@ -19,7 +19,10 @@ export default function MainStoryCard({ engine }) {
   const tutorial = useUi((s) => s.tutorial);
   const following = useUi((s) => s.mainStoryFollowing !== false);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
-  if (!snapshot?.enabled || tutorial || covered) return null;
+  useEffect(() => {
+    if (snapshot?.walletRefreshVersion) void engine?.refreshWallet?.().catch(() => {});
+  }, [engine, snapshot?.walletRefreshVersion]);
+  if (!snapshot?.enabled || tutorial) return null;
   if (!snapshot.enrolled) return null;
   const mission = mainStory.mission();
   const act = async () => {
@@ -45,7 +48,9 @@ export default function MainStoryCard({ engine }) {
   };
   const actionable = !!GUIDE_LABEL[snapshot.currentStep];
   const canChooseCompanion = snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1;
-  return <aside className="tutorial-card main-story-card" aria-live="polite" aria-label="서울쥐 메인 스토리">
+  return <>
+    {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => mainStory.acknowledgeCompletion()} />}
+    {!covered && <aside className="tutorial-card main-story-card" aria-live="polite" aria-label="서울쥐 메인 스토리">
     <p className="tutorial-progress">서울쥐 메인 스토리 · 보물 {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</p>
     <ol className="main-story-phases">
       {snapshot.phases.map((phase) => <li key={phase.code} className={phase.status.toLowerCase()} aria-current={phase.status === 'ACTIVE' ? 'step' : undefined}>
@@ -69,7 +74,42 @@ export default function MainStoryCard({ engine }) {
         {following ? '김싸피 동행 그만' : '김싸피 다시 불러오기'}
       </button>}
     </div>}
-  </aside>;
+    </aside>}
+  </>;
+}
+
+export function PhaseCelebration({ celebration, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await onClose(); }
+    catch { setError('확인 내용을 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); setBusy(false); }
+  };
+  return <div className="main-story-celebration" role="dialog" aria-modal="true" aria-labelledby="story-complete-title">
+    <div className="main-story-celebration-card">
+      <span className="main-story-celebration-kicker">MISSION COMPLETE</span>
+      <h2 id="story-complete-title">{celebration.title}</h2>
+      <p>{celebration.message}</p>
+      <div className="main-story-reward-list" aria-label="받은 보상">
+        {celebration.rewards.length > 0
+          ? celebration.rewards.map((reward) => <strong key={reward}>{reward}</strong>)
+          : <strong>별도로 지급되는 아이템 보상은 없어요.</strong>}
+      </div>
+      <section>
+        <span>다음 메인 미션</span>
+        <h3>{celebration.next}</h3>
+        <p>{celebration.nextDescription}</p>
+      </section>
+      {celebration.unlocks.length > 0 && <details>
+        <summary>서울섬에서 앞으로 즐길 수 있는 콘텐츠</summary>
+        <ul>{celebration.unlocks.map((item) => <li key={item}>{item}</li>)}</ul>
+      </details>}
+      {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
+      <button type="button" className="btn green" disabled={busy} onClick={() => void confirm()}>{busy ? '저장하는 중…' : '보상 받고 다음 단계 시작'}</button>
+    </div>
+  </div>;
 }
 
 const LIVELIHOODS = [['TRY_DELIVERY', '배달'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']];

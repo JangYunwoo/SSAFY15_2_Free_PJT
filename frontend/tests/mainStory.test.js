@@ -183,3 +183,60 @@ test('completed story mission switches from repetition to unlocked-content guida
   assert.match(mission.reminder, /새로 열린 콘텐츠/);
   assert.deepEqual(mission.jobs, []);
 });
+
+test('a phase transition produces one explicit reward celebration and syncable wallet balance', async () => {
+  const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_WITH_DISCOVERY', coinBalance: 0, pendingCompletionChapters: [] };
+  const phaseTwo = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', coinBalance: 1_000,
+    pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: 1_000 }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] };
+  const story = new MainStory({
+    progress: async () => phaseOne,
+    meetKimssafy: async () => phaseTwo,
+    acknowledgeCompletion: async () => ({ ...phaseTwo, pendingCompletionChapters: [] }),
+  });
+  story.setOwner('newcomer');
+
+  assert.equal((await story.refresh()).celebration, null);
+  const advanced = await story.meet();
+  assert.equal(advanced.celebration.title, '1단계 · 서울 상경 완료!');
+  assert.match(advanced.celebration.rewards.join(' '), /1,000벨/);
+  assert.match(advanced.celebration.nextDescription, /배달.*미니게임.*낚시.*농사/);
+  assert.equal(advanced.coinBalance, 1_000);
+  assert.equal(advanced.walletRefreshVersion, 1);
+
+  await story.acknowledgeCompletion();
+  assert.equal(story.get().celebration, null);
+});
+
+test('a pending server acknowledgement restores a missed celebration after reload', async () => {
+  const story = new MainStory({ progress: async () => ({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME',
+    pendingCompletionChapters: [3], claimedRewards: [{ code: 'FIRST_USED_CAR', type: 'VEHICLE' }] }) });
+  story.setOwner('returning-player');
+  const loaded = await story.refresh();
+  assert.equal(loaded.celebration.chapter, 3);
+  assert.deepEqual(loaded.celebration.rewards, ['🚗 거래 불가 중고차']);
+});
+
+test('disabled reward flags never produce a fake treasure or vehicle in the completion modal', async () => {
+  const story = new MainStory({ progress: async () => ({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME',
+    pendingCompletionChapters: [3], claimedRewards: [] }) });
+  story.setOwner('flags-off-player');
+  assert.deepEqual((await story.refresh()).celebration.rewards, []);
+});
+
+test('unacknowledged phase completions are presented and acknowledged oldest first', async () => {
+  const state = { ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME', pendingCompletionChapters: [1, 2, 3], claimedRewards: [] };
+  const acknowledgements = [];
+  const story = new MainStory({
+    progress: async () => state,
+    acknowledgeCompletion: async (chapter) => {
+      acknowledgements.push(chapter);
+      return { ...state, pendingCompletionChapters: state.pendingCompletionChapters.filter((item) => !acknowledgements.includes(item)) };
+    },
+  });
+  story.setOwner('many-completions');
+
+  assert.equal((await story.refresh()).celebration.chapter, 1);
+  assert.equal((await story.acknowledgeCompletion()).celebration.chapter, 2);
+  assert.equal((await story.acknowledgeCompletion()).celebration.chapter, 3);
+  assert.deepEqual(acknowledgements, [1, 2]);
+});

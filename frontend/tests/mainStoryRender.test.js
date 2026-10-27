@@ -34,3 +34,30 @@ test('Kimssafy dialogue renders a readable mission callout and all livelihood jo
     await vite.close();
   }
 });
+
+// Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
+test('phase completion renders the treasure, Bell reward, next phase, and content preview', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
+    const html = renderToStaticMarkup(React.createElement(PhaseCelebration, {
+      onClose() {},
+      celebration: {
+        title: '1단계 · 서울 상경 완료!', message: '김싸피가 계속 안내해 줄게.',
+        rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000벨'],
+        next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
+        unlocks: ['자동차 만들기와 레이싱', '부동산과 내 집'],
+      },
+    }));
+
+    assert.match(html, /role="dialog"/);
+    assert.match(html, /서울 상경 완료/);
+    assert.match(html, /첫 번째 서울 보물/);
+    assert.match(html, /1,000벨/);
+    assert.match(html, /2단계 · 먹고살기/);
+    assert.match(html, /자동차 만들기와 레이싱/);
+    assert.match(html, /보상 받고 다음 단계 시작/);
+  } finally {
+    await vite.close();
+  }
+});

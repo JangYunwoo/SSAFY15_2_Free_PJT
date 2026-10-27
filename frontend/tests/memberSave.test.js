@@ -104,6 +104,23 @@ test('member can edit the prefilled resident name', async () => {
   assert.match(source, /value=\{name\} maxLength=\{8\}/);
 });
 
+test('a delayed wallet refresh cannot overwrite a newer purchase balance', async () => {
+  server.clear();
+  const save = new Save();
+  await signIn(save, 'wallet-user', '지갑주민', 1_000);
+  let resolveWallet;
+  const originalWallet = walletApi.wallet;
+  walletApi.wallet = () => new Promise((resolve) => { resolveWallet = resolve; });
+
+  const refresh = save.refreshCoins();
+  save.setCoins(500);
+  resolveWallet({ coinBalance: 1_000 });
+  await refresh;
+  walletApi.wallet = originalWallet;
+
+  assert.equal(save.data.coins, 500);
+});
+
 test('guests are never sent to the server and a failed profile load never overwrites it', async () => {
   server.clear(); patches = [];
   const save = new Save();

@@ -15,6 +15,7 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
 import com.ssafy.seoulisland.story.MainStoryDtos.Phase;
+import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
 
 @Service
 public class MainStoryService {
@@ -68,9 +69,59 @@ public class MainStoryService {
                  WHERE player_id=? AND story_version=? ORDER BY completed_at,step_code
                 """).params(playerId, row.version()).query((rs, n) ->
                         new StepCompletion(rs.getInt(1), rs.getString(2), rs.getTimestamp(3).toInstant())).list();
+        List<Reward> rewards = db.sql("""
+                SELECT r.reward_code,r.reward_type,ct.amount,r.claimed_at
+                  FROM main_story_reward_claims r
+                  LEFT JOIN coin_transactions ct ON ct.business_operation_id=r.business_operation_id
+                 WHERE r.player_id=? ORDER BY r.claimed_at,r.reward_code
+                """).param(playerId).query((rs, n) -> new Reward(
+                        rs.getString(1), rs.getString(2), (Long) rs.getObject(3), rs.getTimestamp(4).toInstant())).list();
+        long coinBalance = db.sql("SELECT coin_balance FROM players WHERE id=?")
+                .param(playerId).query(Long.class).single();
+        List<Integer> pendingCompletions = pendingCompletionChapters(playerId, row);
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                phases(row), unlockedContent(row), features.kimssafyTutorial());
+                phases(row), unlockedContent(row), rewards, pendingCompletions, coinBalance, features.kimssafyTutorial());
+    }
+
+    @Transactional
+    public Snapshot acknowledgeCompletion(UUID playerId, int chapter) {
+        requireEnabled();
+        Row row = row(playerId);
+        int latestCompleted = "COMPLETED".equals(row.status()) ? 6 : row.chapter() - 1;
+        if (chapter < 1 || chapter > latestCompleted) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "아직 완료하지 않은 단계입니다.");
+        }
+        db.sql("""
+                INSERT INTO main_story_completion_acknowledgements(player_id,story_version,chapter)
+                VALUES (?,?,?) ON CONFLICT DO NOTHING
+                """).params(playerId, row.version(), chapter).update();
+        return get(playerId);
+    }
+
+    private List<Integer> pendingCompletionChapters(UUID playerId, Row row) {
+        int latestCompleted = "COMPLETED".equals(row.status()) ? 6 : row.chapter() - 1;
+        if (latestCompleted < 1) return List.of();
+        List<Integer> acknowledged = db.sql("""
+                SELECT chapter FROM main_story_completion_acknowledgements
+                 WHERE player_id=? AND story_version=? AND chapter<=?
+                """).params(playerId, row.version(), latestCompleted).query(Integer.class).list();
+        List<Integer> pending = new ArrayList<>();
+        for (int chapter = 1; chapter <= latestCompleted; chapter++) {
+            if (!acknowledged.contains(chapter)) pending.add(chapter);
+        }
+        return List.copyOf(pending);
+    }
+
+    private Row row(UUID playerId) {
+        return db.sql("""
+                SELECT story_version,enrollment_type,status,current_chapter,current_step,
+                       consecutive_failures,assist_level,started_at,completed_at
+                  FROM main_story_progress WHERE player_id=?
+                """).param(playerId).query((rs, n) -> new Row(
+                        rs.getInt(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getString(5),
+                        rs.getInt(6), rs.getInt(7), rs.getTimestamp(8).toInstant(), instant(rs.getTimestamp(9))))
+                .optional().orElseThrow(() -> ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "메인 스토리를 먼저 시작해 주세요."));
     }
 
     private static List<Phase> phases(Row row) {

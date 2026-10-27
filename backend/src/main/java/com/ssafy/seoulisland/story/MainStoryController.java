@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.story;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
@@ -63,5 +64,10 @@ public class MainStoryController {
     @PostMapping("/events/combine-clues")
     Snapshot combineClues(@CurrentPlayer PlayerPrincipal me) {
         progression.combineClues(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/completions/{chapter}/ack")
+    Snapshot acknowledgeCompletion(@CurrentPlayer PlayerPrincipal me, @PathVariable int chapter) {
+        return service.acknowledgeCompletion(me.playerId(), chapter);
     }
 }
