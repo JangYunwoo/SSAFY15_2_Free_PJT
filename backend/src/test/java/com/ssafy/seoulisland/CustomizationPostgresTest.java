@@ -263,6 +263,46 @@ class CustomizationPostgresTest {
         b.call("POST","/me/customization/checkout","bad-4",Map.of("outfit",Map.of("onepiece","racing_suit")),422);
     }
 
+    /** 스타킹 · 양말 · 신발 · 가방 부위 · 전신 코스튬(새우튀김 옷)은 상의 · 하의 · 아우터 · 모자 · 양말 · 신발을 벗기고, 그중 하나를 입으면 벗음 */
+    @Test void legwear_bag_slots_and_full_body_costume() throws Exception {
+        Browser b=new Browser();
+        b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        db.sql("UPDATE players SET coin_balance=20000 WHERE id=?").param(b.player).update();
+        var outfit=new LinkedHashMap<String,String>();
+        outfit.put("top","cami_ivory_red"); outfit.put("bottom","skirt_denim_flare"); outfit.put("stocking","stocking_red"); outfit.put("socks","socks_dot_red");
+        outfit.put("shoes","shoes_white_mary"); outfit.put("faceAcc","glasses_red_square"); outfit.put("bag","bag_apple");
+        // 피팅룸에서 7부위를 한 번에 (320 + 420 + 200 + 180 + 380 + 250 + 520 = 2270)
+        var done=b.call("POST","/me/customization/checkout","legwear-1",Map.of("outfit",outfit),200);
+        assertThat(done.path("spent").asLong()).isEqualTo(2270);
+        for(var e:outfit.entrySet()) assertThat(done.path("equipped").path(e.getKey()).asText()).isEqualTo(e.getValue());
+        // 가방은 등 소품과 같이 · 부위가 틀리면 거절 (가방을 등 소품에 · 양말을 스타킹에)
+        b.buy("backpack_yellow","bp",200); b.equip("backAcc","backpack_yellow",200);
+        assertThat(b.state().path("equipped").path("bag").asText()).isEqualTo("bag_apple");
+        b.equip("backAcc","bag_apple",422); b.equip("stocking","socks_dot_red",422);
+        // 코스튬: 상의 · 하의 · 양말 · 신발을 벗기고 (스타킹 · 가방 · 안경 · 등 소품은 그대로)
+        b.buy("costume_shrimp","shrimp",200); b.buy("beanie_bear_pink","bear",200); b.buy("shoes_black_mary","black",200);
+        b.equip("hat","beanie_bear_pink",200);
+        b.equip("onepiece","costume_shrimp",200);
+        var eq=b.state().path("equipped");
+        for(String s:List.of("top","bottom","socks","shoes","hat")) assertThat(eq.has(s)).as(s).isFalse();
+        for(String s:List.of("stocking","bag","faceAcc","backAcc")) assertThat(eq.has(s)).as(s).isTrue();
+        assertThat(eq.path("onepiece").asText()).isEqualTo("costume_shrimp");
+        // 신발을 신으면 코스튬을 벗음 · 보통 한벌옷은 신발과 같이
+        b.equip("shoes","shoes_black_mary",200);
+        assertThat(b.state().path("equipped").has("onepiece")).isFalse();
+        b.buy("dress_pink","dress",200); b.equip("onepiece","dress_pink",200); b.equip("shoes","shoes_white_mary",200);
+        assertThat(b.state().path("equipped").path("onepiece").asText()).isEqualTo("dress_pink");
+        // 피팅룸: 코스튬과 모자를 같이 결제하려 하면 거절 · 코스튬만이면 모자 · 신발을 벗기고 입음
+        b.call("POST","/me/customization/checkout","bad-costume",Map.of("outfit",Map.of("onepiece","costume_shrimp","hat","beanie_bear_pink")),400);
+        var suit=b.call("POST","/me/customization/checkout","costume-1",Map.of("outfit",Map.of("onepiece","costume_shrimp","top","tee","bottom","pants","outer","none","hat","none","socks","none","shoes","none")),200);
+        assertThat(suit.path("equipped").path("onepiece").asText()).isEqualTo("costume_shrimp");
+        assertThat(suit.path("equipped").has("shoes")).isFalse();
+        // 코디: 새 부위까지 저장 · 입으면 그대로
+        var saved=b.call("POST","/me/customization/outfits",null,Map.of("name","새우"),201).path("outfit");
+        assertThat(saved.path("onepiece").asText()).isEqualTo("costume_shrimp"); assertThat(saved.path("stocking").asText()).isEqualTo("stocking_red");
+        assertThat(saved.path("shoes").asText()).isEqualTo("none"); assertThat(saved.path("bag").asText()).isEqualTo("bag_apple");
+    }
+
     /** V20261027023059 wear_slots_layering: 옛 top 에 입던 재킷 · 원피스 · 멜빵 · 슈트를 새 부위로 (장착 · 저장한 코디) */
     @Test void wear_slots_migration_moves_old_top_items() throws Exception {
         Browser a=new Browser(), c=new Browser();

@@ -25,18 +25,28 @@ public class CustomizationService {
     private static final java.util.regex.Pattern HEX=java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
     private static final java.util.regex.Pattern PNG_DATA=java.util.regex.Pattern.compile("^data:image/png;base64,([A-Za-z0-9+/=]+)$");
     private static final Set<String> FACE=Set.of("eyes","mouth","brows","cheek"), COLORS=Set.of("skin","fur","hair","shoe","pants");
-    /** 옷 부위 (겹쳐 입기 · 안 → 밖: 하의 → 상의 → 목 소품 → 아우터 → 등 소품) · 한벌옷은 상의 · 하의와 함께 입지 않는다 */
-    private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc");
+    /** 옷 부위 (겹쳐 입기 · 안 → 밖: 스타킹 → 양말 → 하의 → 신발 · 하의 → 상의 → 목 소품 → 아우터 → 등 소품 · 가방) · 한벌옷은 상의 · 하의와 함께 입지 않는다 */
+    private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","stocking","socks","shoes","bag");
+    /** 전신 코스튬(아이템 costume: true · 한벌옷 부위)을 입으면 함께 벗는 부위 · 이 중 하나를 입으면 코스튬을 벗는다 */
+    private static final Set<String> COSTUME_CLEARS=Set.of("top","bottom","outer","hat","socks","shoes");
     /** 벗으면 돌아가는 기본 옷 (기본 티셔츠 · 기본 청바지) → equipped 에는 남기지 않는다 */
     private static final Map<String,String> BARE=Map.of("top","tee","bottom","pants");
     /** 성형외과 눈썹 · 눈 · 코 · 입 · 볼은 따로 장착 · 옷장에서 기본 눈썹 · 눈 · 입 · 볼을 고르면 그 부위 아이템만 벗는다 */
     private static final Map<String,String> FACE_ITEM=Map.of("brows","browItem","eyes","eyeItem","mouth","mouthItem","cheek","cheekItem");
-    private static final Set<String> SLOTS=Set.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","hairItem","browItem","eyeItem","noseItem","mouthItem","cheekItem");
+    private static final Set<String> SLOTS=Set.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","stocking","socks","shoes","bag","hairItem","browItem","eyeItem","noseItem","mouthItem","cheekItem");
     private static boolean bare(String slot,String id) { return "none".equals(id) || id.equals(BARE.get(slot)); }
-    /** 한벌옷을 입으면 상의 · 하의를, 상의나 하의를 입으면 한벌옷을 벗긴다 */
-    private static void exclusive(tools.jackson.databind.node.ObjectNode equipped,String slot) {
-        if("onepiece".equals(slot)) { equipped.remove("top"); equipped.remove("bottom"); }
+    private boolean costume(String id) { return id!=null && !id.isBlank() && !"none".equals(id) && catalog.item(id).path("costume").asBoolean(false); }
+    /**
+     * 부위 id 를 입을 때 함께 벗는 것: 한벌옷을 입으면 상의 · 하의 (코스튬이면 아우터 · 모자 · 양말 · 신발까지),
+     * 상의나 하의를 입으면 한벌옷, 아우터 · 모자 · 양말 · 신발을 입으면 입고 있던 코스튬 (프런트 customization.js wearPatch 와 같은 규칙)
+     */
+    private void exclusive(tools.jackson.databind.node.ObjectNode equipped,String slot,String id) {
+        if("onepiece".equals(slot)) {
+            equipped.remove("top"); equipped.remove("bottom");
+            if(costume(id)) COSTUME_CLEARS.forEach(equipped::remove);
+        }
         else if("top".equals(slot) || "bottom".equals(slot)) equipped.remove("onepiece");
+        else if(COSTUME_CLEARS.contains(slot) && costume(equipped.path("onepiece").asText(null))) equipped.remove("onepiece");
     }
     private UUID player(UUID account) {
         UUID p=db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
@@ -217,7 +227,7 @@ public class CustomizationService {
                 else if(stock.containsKey(item) && s.equals(catalog.item(item).path("slot").asText())) equipped.put(s,item);
                 else missing.add(item);
             }
-            if(equipped.has("onepiece")) exclusive(equipped,"onepiece");
+            if(equipped.has("onepiece")) exclusive(equipped,"onepiece",equipped.path("onepiece").asText());
             for(String c:List.of("shoe","pants")) { String v=outfit.path(c).asText(""); if(HEX.matcher(v).matches()) base.put(c,v); }
             clearGeneratedSlot(p,"TOP");
             base.remove("drawnTop"); base.remove("drawnTopMode");
@@ -260,6 +270,8 @@ public class CustomizationService {
         String onepiece=outfit.getOrDefault("onepiece","none");
         if(!bare("onepiece",onepiece) && (!bare("top",outfit.getOrDefault("top","tee")) || !bare("bottom",outfit.getOrDefault("bottom","pants"))))
             throw new ApiProblem(400,"INVALID_OUTFIT","한벌옷은 상의 · 하의와 함께 입을 수 없어요.");
+        if(costume(onepiece) && COSTUME_CLEARS.stream().anyMatch(s->!bare(s,outfit.getOrDefault(s,"none"))))
+            throw new ApiProblem(400,"INVALID_OUTFIT","전신 코스튬은 아우터 · 모자 · 양말 · 신발과 함께 입을 수 없어요.");
         return once(p,"CUSTOMIZATION_CHECKOUT",key,new TreeMap<>(outfit),operation->{
             if(column(p,"base_look").isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
             var stock=stock(p);
@@ -286,7 +298,7 @@ public class CustomizationService {
             for(String slot:order) {
                 String id=outfit.get(slot);
                 if(bare(slot,id)) equipped.remove(slot);
-                else { exclusive(equipped,slot); equipped.put(slot,id); }
+                else { exclusive(equipped,slot,id); equipped.put(slot,id); }
             }
             update(p,"equipped",equipped);
             if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece)) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
@@ -305,7 +317,7 @@ public class CustomizationService {
                 var item=catalog.item(id);
                 if(!slot.equals(item.path("slot").asText()) || !stock(p).containsKey(id)) throw new ApiProblem(422,"NOT_OWNED","보유한 아이템만 맞는 부위에 장착할 수 있습니다.");
                 if(slot.equals("hairItem") && !column(p,"base_look").path("type").asText().equals("human")) throw new ApiProblem(422,"HUMAN_ONLY","헤어는 사람 캐릭터 전용입니다.");
-                exclusive(equipped,slot);
+                exclusive(equipped,slot,id);
                 equipped.put(slot,id);
             }
             if(slot.equals("top") || slot.equals("onepiece")) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
