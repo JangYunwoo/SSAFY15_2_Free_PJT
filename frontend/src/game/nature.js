@@ -20,12 +20,14 @@ const colored = (g, fn) => {
 };
 const solid = (g, color, k = 1) => { const c0 = soft(color).multiplyScalar(k); return colored(g, (c) => c.copy(c0)); };
 
-let CACHE = null;
-export function flowerGeometries() {
-  if (CACHE) return CACHE;
+// lod: 멀리 있는 꽃 구역용 (world.update 가 거리로 바꿔 끼움) · 몇 픽셀이라 모양은 같고 둘레만 성기게
+const CACHE = {};
+export function flowerGeometries(lod = false) {
+  const ck = lod ? 'lod' : 'near';
+  if (CACHE[ck]) return CACHE[ck];
   const T = FLOWER_TOP;
   // 튤립: 아래가 둥글고 위가 살짝 오므라든 컵. 맨 위 테두리는 꽃잎 세 장처럼 물결치고, 안쪽은 오목하게 닫음
-  const cup = new THREE.LatheGeometry([[0, 0], [0.05, 0.004], [0.085, 0.03], [0.096, 0.07], [0.088, 0.11], [0.07, 0.135], [0.04, 0.115], [0, 0.105]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
+  const cup = new THREE.LatheGeometry([[0, 0], [0.05, 0.004], [0.085, 0.03], [0.096, 0.07], [0.088, 0.11], [0.07, 0.135], [0.04, 0.115], [0, 0.105]].map(([x, y]) => new THREE.Vector2(x, y)), lod ? 6 : 12);
   const p = cup.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -38,7 +40,7 @@ export function flowerGeometries() {
 
   // 코스모스: 끝이 넓은 꽃잎 여덟 장을 살짝 위로 젖혀 펼침 + 가운데 노란 동그라미
   const parts = [];
-  const petal = new THREE.SphereGeometry(1, 8, 4);
+  const petal = lod ? new THREE.SphereGeometry(1, 4, 2) : new THREE.SphereGeometry(1, 8, 4);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const g = petal.clone().applyMatrix4(new THREE.Matrix4().compose(
@@ -47,17 +49,17 @@ export function flowerGeometries() {
       new THREE.Vector3(0.068, 0.012, 0.036)));
     parts.push(solid(g, '#ffffff', 0.97 + (i % 2) * 0.05));
   }
-  parts.push(solid(new THREE.SphereGeometry(0.034, 10, 6).scale(1, 0.55, 1).translate(0, T + 0.02, 0), '#ffc53d'));
+  parts.push(solid((lod ? new THREE.SphereGeometry(0.034, 6, 3) : new THREE.SphereGeometry(0.034, 10, 6)).scale(1, 0.55, 1).translate(0, T + 0.02, 0), '#ffc53d'));
   const cosmos = mergeGeometries(parts);
 
   // 줄기 + 바닥에서 비스듬히 뻗은 길쭉한 잎 두 장
-  const stemParts = [solid(new THREE.CylinderGeometry(0.011, 0.014, T, 5).translate(0, T / 2, 0), '#4f9e45')];
-  const blade = new THREE.ConeGeometry(0.032, 0.17, 5).translate(0, 0.085, 0).scale(1, 1, 0.35);
+  const stemParts = [solid(new THREE.CylinderGeometry(0.011, 0.014, T, lod ? 3 : 5, 1, lod).translate(0, T / 2, 0), '#4f9e45')];
+  const blade = new THREE.ConeGeometry(0.032, 0.17, lod ? 3 : 5, 1, lod).translate(0, 0.085, 0).scale(1, 1, 0.35);
   for (const [a, tilt, k] of [[0.3, 0.42, 1], [0.3 + Math.PI, 0.5, 0.92]]) {
     stemParts.push(solid(blade.clone().applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, a, tilt, 'YXZ'))), '#5cad4c', k));
   }
   const stem = mergeGeometries(stemParts);
-  return (CACHE = { tulip, cosmos, stem });
+  return (CACHE[ck] = { tulip, cosmos, stem });
 }
 
 // ============================================================

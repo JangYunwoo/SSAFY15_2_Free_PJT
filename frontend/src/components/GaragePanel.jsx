@@ -11,6 +11,7 @@ import VehiclePreview from './VehiclePreview.jsx';
 import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizationPanel.jsx';
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
+import { npcOnboarding } from '../game/npcOnboarding.js';
 import { createGarageJob } from '../game/garageJob.js';
 import { deleteVehicle, myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
 import { canDeleteVehicle, deleteConfirmText, firstGarageTab, garageTabs, gradeSummary } from '../vehicle/ownership.js';
@@ -77,6 +78,9 @@ export default function GaragePanel({ engine }) {
   const [tab, setTab] = useState('draw');
   const [board, setBoard] = useState(null);
   const { phase, job, note: jobNote, notice, retryable, cancelling } = useSyncExternalStore(garageJob.subscribe, garageJob.get);
+  useEffect(() => {
+    if (['working', 'ready', 'error', 'cancelled'].includes(phase)) void npcOnboarding.refresh();
+  }, [phase]);
   const [hint, setHint] = useState('');        // 빈 판·차 고르기처럼 작업과 무관한 안내
   const [small, setSmall] = useState(false);   // 그림이 권장 크기보다 작다는 경고 (막지는 않음)
   const [mine, setMine] = useState(null);
@@ -284,6 +288,7 @@ export default function GaragePanel({ engine }) {
       }
       garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 벨을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
+      void npcOnboarding.refresh();
       const list = await loadMine();
       await engine?.refreshMyCar?.();
       setTab('mine');

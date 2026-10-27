@@ -22,6 +22,18 @@ customizationApi.removeDesign = async () => {
   customState = { configured: true, look: defaultLook(), coins: 0, inventory: {}, house: [], revision: 2 };
 };
 customizationApi.equip = async () => { if (customState) delete customState.look.print; };
+let drawnHairCall = null;
+customizationApi.applyDrawnHair = async (creationId, expectedRevision, key) => {
+  drawnHairCall = { creationId, expectedRevision, key };
+  customState = {
+    configured: true,
+    look: { ...defaultLook(), drawnHair: creationId },
+    coins: 0,
+    inventory: {},
+    house: [],
+    revision: expectedRevision + 1,
+  };
+};
 
 // 회원별 프로필을 들고 있는 가짜 서버 (PATCH 는 보낸 칸만 통째로 바꿈)
 const server = new Map();
@@ -106,6 +118,21 @@ test('a drawn shirt is worn as a tee print and taken off when another top is put
   assert.equal((await save.changeLook({ top: 'tee' }, 'wear')).ok, true);
   assert.equal(save.data.look.print, undefined);
   await save.flush();
+});
+
+test('a saved hair drawing is applied with the current customization revision', async () => {
+  server.clear(); patches = []; customState = null; drawnHairCall = null;
+  const save = new Save();
+  await signIn(save, 'H', 'hair-user');
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const before = save.customRevision;
+
+  assert.equal((await save.applyDrawnHair(id)).ok, true);
+  assert.equal(drawnHairCall.creationId, id);
+  assert.equal(drawnHairCall.expectedRevision, before);
+  assert.ok(drawnHairCall.key);
+  assert.equal(save.data.look.drawnHair, id);
+  assert.equal(save.customRevision, before + 1);
 });
 
 test('member taxi fare is paid on the server and a lost reply is retried with the same key', async () => {

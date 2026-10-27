@@ -756,6 +756,7 @@ button, input { font-family: inherit; color: inherit; }
 .item-card.sel { background: #FFE7A0; outline: 3px solid var(--accent); }
 .item-card b { font-weight: var(--weight); line-height: 1.25; }
 .item-icon { font-size: 26px; line-height: 1.1; }
+.item-icon img { display: block; width: 56px; height: 56px; object-fit: contain; margin: 0 auto; } /* 3D 모델로 찍은 꾸미기 아이템 아이콘 (ItemIcon) */
 /* 서울섬 부동산: 분양 목록 */
 .realty-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .realty-row { display: flex; align-items: center; gap: 10px; border-radius: 18px; background: var(--chip); padding: 10px 12px; box-shadow: var(--shadow-md); }
@@ -1104,17 +1105,6 @@ button.lotto-ball:hover { opacity: 0.85; }
 .studio-range { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); }
 .studio-range input { width: 100%; accent-color: var(--green); }
 .studio-photo-error { margin: 0; color: var(--danger, #b42318); font-size: 13px; }
-.appearance-photo-suggest { display: grid; gap: 7px; margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--areaBg); }
-.appearance-photo-suggest > small { color: var(--sub); line-height: 1.4; }
-.appearance-photo-source { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
-.appearance-suggestion-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.appearance-suggestion-list > div { display: grid; gap: 4px; }
-.appearance-suggestion-list button { display: grid; place-items: center; gap: 3px; min-width: 0; padding: 7px 4px; border: 2px solid transparent; border-radius: 11px; background: var(--chip); color: inherit; cursor: pointer; }
-.appearance-suggestion-list button:hover, .appearance-suggestion-list button:focus-visible { border-color: var(--green); }
-.appearance-suggestion-list i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
-.appearance-suggestion-list b, .appearance-suggestion-list span { font-size: 12px; }
-.appearance-suggestion-list span { color: var(--sub); }
-.appearance-suggestion-list .appearance-apply { padding: 4px 6px; border-radius: 999px; background: var(--green); color: #fff; font-size: 11px; }
 .studio-dot { display: block; border-radius: 50%; background: var(--fg); }
 .chip.on .studio-dot { background: var(--panel); }
 .studio-side { display: flex; flex-direction: column; gap: 10px; }
@@ -1731,6 +1721,8 @@ body.dusk .phone-screen { color: #3A3150; }
 .wd-item-art { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; background: var(--chip); display: grid; place-items: center; font-size: 46px; }
 .wd-item-art i { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 3px; }
 .wd-item-art i b { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
+.wd-item-art .item-icon { width: 100%; height: 100%; display: grid; place-items: center; font-size: inherit; }
+.wd-item-art .item-icon img { width: 80%; height: 80%; }
 .wd-item > b { font-size: 13px; font-weight: var(--weight); text-align: center; }
 .wd-item .btn { margin: 0; width: 100%; padding: 6px 0; font-size: 14px; }
 .wd-item .btn.off { background: #c8462a; color: #fff; }

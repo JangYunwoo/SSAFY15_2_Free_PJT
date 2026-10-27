@@ -57,7 +57,7 @@ export const SHOP_INFO = {
   },
   cardealer: {
     title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
-    keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43', muzzle: '#f3dcc0' }) },
+    keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43' }) },
     lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n내 차를 고르고 꾸밀 수 있어요멍.', '성능 상점에서 더 빠른 차를 골라 보세요멍.\n밖에서도 G 키를 누르면 같은 차고가 열려요멍!'],
   },
   realty: {

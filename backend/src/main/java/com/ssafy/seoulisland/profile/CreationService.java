@@ -104,7 +104,15 @@ public class CreationService {
     public void delete(UUID playerId, String kind, String slot) {
         kind(kind);
         slot(slot);
-        db.sql("DELETE FROM player_creations WHERE player_id=? AND kind=? AND slot=?").params(playerId, kind, slot).update();
+        int deleted = db.sql("DELETE FROM player_creations WHERE player_id=? AND kind=? AND slot=?")
+                .params(playerId, kind, slot).update();
+        if (deleted == 1 && kind.equals("drawing")) {
+            db.sql("""
+                    UPDATE player_customization
+                    SET base_look=base_look-'drawnHair',revision=revision+1,updated_at=now()
+                    WHERE player_id=? AND base_look->>'drawnHair'=?""")
+                    .params(playerId, slot).update();
+        }
     }
 
     private Map<String, Object> item(String slot, String name, String data, java.time.Instant updatedAt) {

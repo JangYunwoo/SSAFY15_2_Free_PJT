@@ -14,7 +14,6 @@ import { quickPick, verifySeed } from '../game/lottery.js';
 import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
 import FishMarket from './FishMarket.jsx';
-import AppearancePhotoSuggestions from './AppearancePhotoSuggestions.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -122,7 +121,6 @@ function Clinic({ engine, player }) {
   return (
     <>
       <p className="shop-desc">거울을 보며 눈·코·입을 따로 골라요. 기본 눈·입은 옷장에서 무료로 바꿀 수 있어요.</p>
-      <AppearancePhotoSuggestions target="face" onPreview={(candidate) => { setDraft(candidate.patch); engine.previewLook(candidate.patch); }} />
       {CLINIC_PARTS.map(([slot, k, label]) => (
         <div className="opt" key={slot}><span>{label}</span>
           <div className="chips">
@@ -155,8 +153,6 @@ function Salon({ engine, player }) {
   return (
     <>
       <p className="shop-desc">{human ? `머리 모양 ${SERVICES.hair.price}벨 · 색 ${SERVICES.dye.price}벨` : `털색 바꾸기 ${SERVICES.dye.price}벨`}</p>
-      <AppearancePhotoSuggestions target={human ? 'hair' : 'fur'} palette={human ? CATALOG.hairColors : CATALOG.furColors}
-        onPreview={(candidate) => { setDraft(candidate.patch); engine.previewLook(candidate.patch); }} />
       {human && (
         <div className="opt"><span>모양</span>
           <div className="chips">{HAIR_STYLES.map((h) => <button key={h.id} type="button" className={`chip${draft.hairStyle === h.id ? ' on' : ''}`} onClick={() => set('hairStyle', h.id)}>{h.name}</button>)}</div>

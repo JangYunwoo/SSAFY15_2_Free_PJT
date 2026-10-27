@@ -30,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.onboarding.OnboardingService;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.TierRule;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.CarBuild;
@@ -86,10 +87,16 @@ public class RacingLeagueService {
 
     /** 레이싱 경험치 (결과와 같은 트랜잭션). 없으면(단위 테스트) 주지 않음. */
     private RacingXpService xp;
+    private OnboardingService onboarding;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void xpService(RacingXpService xp) {
         this.xp = xp;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void onboardingService(OnboardingService onboarding) {
+        this.onboarding = onboarding;
     }
 
     public RacingLeagueService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, RacingRankService rank) {
@@ -379,6 +386,7 @@ public class RacingLeagueService {
                 t.mapId(), t.laps(), t.aiCount(), dnf, rank, finish, dnf ? null : bestLap, json.writeValueAsString(laps),
                 json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), t.ranked() ? "ranked" : "record",
                 ranked == null ? null : json.writeValueAsString(ranked.change()), gained == null ? null : gained.points()).update();
+        if (onboarding != null && !dnf) onboarding.completeAfterValidatedRace(playerId, req.raceId(), now);
         return response;
     }
 

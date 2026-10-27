@@ -261,9 +261,12 @@ export class Save {
       return { ok: true };
     } catch (e) {
       if (owner === this.owner && e.status && e.status !== 0) this.pendingCustom.delete(signature);
-      if (e.code === 'LAYOUT_CHANGED' && owner === this.owner) await this.loadCustomization().catch(() => {});
+      if (['LAYOUT_CHANGED', 'CUSTOMIZATION_CHANGED'].includes(e.code) && owner === this.owner) await this.loadCustomization().catch(() => {});
       return { ok: false, code: e.code, message: e.message || '저장하지 못했어요. 다시 시도해 주세요.' };
     } finally { if (owner === this.owner) { this.customBusy = false; this.publish(); } }
+  }
+  async applyDrawnHair(creationId) {
+    return this.memberAction(`drawn-hair:${creationId}`, (key) => customizationApi.applyDrawnHair(creationId, this.customRevision, key));
   }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
   inUse(id) {
@@ -301,7 +304,7 @@ export class Save {
       if (entries.length !== 1 || service !== 'wear') return { ok: false, message: '상점에서 아이템을 구매한 뒤 장착해 주세요.' };
       const [slot, itemId] = entries[0];
       return this.memberAction(`equip:${slot}:${itemId}`, (key) => customizationApi.equip(slot, itemId, key)).then((result) => {
-        if (result.ok && slot === 'top') {
+        if (result.ok && (slot === 'top' || slot === 'onepiece')) { // 그려 입던 앞판(반팔 티)은 다른 윗옷 · 한벌옷을 입으면 벗음
           this.printLook = null; d.look = { ...this.customLook }; this.store('look'); this.publish();
         }
         return result;
@@ -340,7 +343,7 @@ export class Save {
     return Promise.resolve({ ok: true });
   }
   // 👕 코디: 회원은 서버에 (10개까지), 손님은 이번 판에만
-  //  outfit = 회원 { top, hat, faceAcc, backAcc, shoe, pants } · 손님 { top, bottom, hat, acc, shoe, pants }
+  //  outfit = 회원 { top, bottom, onepiece, outer, neckAcc, hat, faceAcc, backAcc, shoe, pants } · 손님 { top, bottom, hat, acc, shoe, pants }
   async outfits() {
     if (this.member) return customizationApi.outfits();
     return { items: [...(this.guestOutfits ||= [])], limit: 10 };

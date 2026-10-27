@@ -166,9 +166,10 @@ export function rbox(w, h, d) {
   const key = `${w.toFixed(3)},${h.toFixed(3)},${d.toFixed(3)}`;
   let g = gcache.get(key);
   if (g) return g;
-  const mn = Math.min(w, h, d);
+  const mn = Math.min(w, h, d), rad = Math.min(mn * 0.3, 0.16);
   if (mn < 0.035) g = new THREE.BoxGeometry(w, h, d);
-  else g = new RoundedBoxGeometry(w, h, d, 2, Math.min(mn * 0.3, 0.16));
+  // 모서리가 작으면(몇 픽셀) 한 단으로 깎아도 똑같아 보임: 삼각형 300 → 108 · 창살 · 창턱 같은 작은 조각이 섬 상자의 대부분
+  else g = new RoundedBoxGeometry(w, h, d, rad < 0.08 ? 1 : 2, rad);
   g.userData.shared = true;
   gcache.set(key, g);
   return g;
