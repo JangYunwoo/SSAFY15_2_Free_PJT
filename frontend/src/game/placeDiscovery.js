@@ -1,15 +1,16 @@
 import { storyApi } from '../api/storyApi.js';
 
 class PlaceDiscovery {
-  constructor() { this.owner = null; this.restricted = false; this.codes = new Set(); this.pending = new Set(); this.lastProbe = 0; }
+  constructor() { this.owner = null; this.restricted = false; this.fogged = false; this.codes = new Set(); this.pending = new Set(); this.lastProbe = 0; }
   setOwner(owner) {
     if (owner === this.owner) return;
-    this.owner = owner; this.restricted = false; this.codes.clear(); this.pending.clear();
+    this.owner = owner; this.restricted = false; this.fogged = false; this.codes.clear(); this.pending.clear();
   }
   async refresh() {
     if (!this.owner) return;
     const result = await storyApi.discoveries();
     this.restricted = !!result?.restricted;
+    this.fogged = !!result?.fogEnabled;
     this.codes = new Set((result?.places || []).map((p) => p.placeCode));
   }
   allows(code) { return !this.restricted || this.codes.has(code); }

@@ -20,13 +20,14 @@ public final class MainStoryDtos {
             int assistLevel,
             Instant startedAt,
             Instant completedAt,
-            List<StepCompletion> completedSteps) {
+            List<StepCompletion> completedSteps,
+            boolean kimssafyTutorialEnabled) {
         static Snapshot disabled() {
-            return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null, List.of());
+            return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null, List.of(), false);
         }
 
-        static Snapshot available() {
-            return new Snapshot(true, false, 1, null, null, 0, null, 0, 0, null, null, List.of());
+        static Snapshot available(boolean tutorialEnabled) {
+            return new Snapshot(true, false, 1, null, null, 0, null, 0, 0, null, null, List.of(), tutorialEnabled);
         }
     }
 }

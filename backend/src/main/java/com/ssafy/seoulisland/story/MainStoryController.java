@@ -13,12 +13,35 @@ import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 @RequestMapping("/api/v1/me/main-story")
 public class MainStoryController {
     private final MainStoryService service;
+    private final StoryProgressionService progression;
 
-    public MainStoryController(MainStoryService service) { this.service = service; }
+    public MainStoryController(MainStoryService service, StoryProgressionService progression) {
+        this.service = service; this.progression = progression;
+    }
 
     @GetMapping
     Snapshot get(@CurrentPlayer PlayerPrincipal me) { return service.get(me.playerId()); }
 
     @PostMapping("/opt-in")
     Snapshot optIn(@CurrentPlayer PlayerPrincipal me) { return service.optIn(me.playerId()); }
+
+    @PostMapping("/events/kimssafy-met")
+    Snapshot kimssafyMet(@CurrentPlayer PlayerPrincipal me) {
+        progression.metKimssafy(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/events/tutorial-complete")
+    Snapshot tutorialComplete(@CurrentPlayer PlayerPrincipal me) {
+        progression.completedTutorial(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/events/failure")
+    Snapshot failure(@CurrentPlayer PlayerPrincipal me) {
+        progression.recordFailure(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/license")
+    Snapshot license(@CurrentPlayer PlayerPrincipal me) {
+        progression.issueLicense(me.playerId()); return service.get(me.playerId());
+    }
 }
