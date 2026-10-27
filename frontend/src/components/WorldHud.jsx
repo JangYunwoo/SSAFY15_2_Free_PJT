@@ -32,6 +32,7 @@ import OnboardingCard from './OnboardingCard.jsx';
 import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
+import MainStoryCard from './MainStoryCard.jsx';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
 function Joystick({ engine }) {
@@ -127,6 +128,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     if (account?.id) void npcOnboarding.refresh();
     if (account?.id) void placeDiscovery.refresh();
     if (account?.id) void mainStory.refresh();
+    const storyTimer = account?.id ? setInterval(() => void mainStory.refresh(), 8000) : null;
+    return () => { if (storyTimer) clearInterval(storyTimer); };
   }, [account?.id]);
 
   useEffect(() => {
@@ -196,6 +199,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </details>
         <VoiceControls engine={engine} />
         <TutorialCard engine={engine} />
+        <MainStoryCard engine={engine} />
         <OnboardingCard engine={engine} />
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>

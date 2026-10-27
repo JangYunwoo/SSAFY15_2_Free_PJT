@@ -74,8 +74,8 @@ export const HOWTOS = {
 };
 
 export class Tutorial {
-  constructor({ touch = () => false, member = () => false } = {}) {
-    this.touch = touch; this.member = member;
+  constructor({ touch = () => false, member = () => false, onFinish = () => {} } = {}) {
+    this.touch = touch; this.member = member; this.onFinish = onFinish;
     this.step = -1;          // 진행 중인 단계 (-1: 안 함)
     this.from = null;        // 걷기 단계 시작 자리
     this.walked = 0;
@@ -94,7 +94,7 @@ export class Tutorial {
   skip() { if (this.active) this.next(); }
   quit() {
     if (!this.active) return;
-    this.finish();
+    this.finish(false);
     toast('첫 산책 안내를 껐어요 · ☰ 메뉴에서 다시 볼 수 있어요');
   }
   // 시작 화면으로 나가거나 계정이 바뀌면 화면에서만 내림 (저장한 단계는 그대로)
@@ -109,7 +109,7 @@ export class Tutorial {
     this.watch(); // 이미 열려 있는 창이면 바로 완료
   }
   next() { this.go(this.step + 1); }
-  finish() { clearTimeout(this.doneT); this.step = -1; this.from = null; prefs.set(KEY, 'done'); ui.set({ tutorial: null }); }
+  finish(completed = true) { clearTimeout(this.doneT); this.step = -1; this.from = null; prefs.set(KEY, 'done'); ui.set({ tutorial: null }); if (completed) this.onFinish(); }
 
   publish(done) {
     const s = STEPS[this.step], t = this.touch() ? 1 : 0;
