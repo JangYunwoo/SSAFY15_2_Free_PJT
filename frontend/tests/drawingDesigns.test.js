@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { drawingOwner, readDrawings, saveDrawing, readyDesign } from '../src/game/drawingDesigns.js';
 import { designApi, designConnected, setDesignProvider } from '../src/api/designApi.js';
 import { creations } from '../src/game/creations.js';
-const draft = { id: 'one', kind: 'top', name: '줄무늬', art: 'data:image/png;base64,aGVsbG8=' };
+const draft = { id: 'one', kind: 'hair', name: '줄무늬', art: 'data:image/png;base64,aGVsbG8=' };
 test('guest drawings stay in this session memory only, never browser storage', async () => {
   creations.clearGuest();
   globalThis.localStorage = { getItem: () => { throw new Error('no storage'); }, setItem: () => { throw new Error('no storage'); } };
@@ -17,8 +17,9 @@ test('member drawings are saved to the server creation store', async () => {
   const calls = [], original = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     calls.push({ url: String(url), method: init.method, body: init.body && JSON.parse(init.body) });
-    const body = init.method === 'PUT' ? { slot: 'one', name: '줄무늬', data: { kind: 'top', art: draft.art, status: 'DRAFT' }, updatedAt: '2026-10-23T00:00:00Z' }
-      : { items: [{ slot: 'one', name: '줄무늬', data: { kind: 'top', art: draft.art }, updatedAt: '2026-10-23T00:00:00Z' }], limit: 20 };
+    const body = init.method === 'PUT' ? { slot: 'one', name: '줄무늬', data: { kind: 'hair', art: draft.art, status: 'DRAFT' }, updatedAt: '2026-10-23T00:00:00Z' }
+      : { items: [{ slot: 'one', name: '줄무늬', data: { kind: 'hair', art: draft.art }, updatedAt: '2026-10-23T00:00:00Z' },
+        { slot: 'old-top', name: '예전 의상', data: { kind: 'top', art: draft.art }, updatedAt: '2026-10-22T00:00:00Z' }], limit: 20 };
     return { ok: true, status: 200, text: async () => JSON.stringify(body), headers: { get: () => null } };
   };
   try {
@@ -26,13 +27,15 @@ test('member drawings are saved to the server creation store', async () => {
     const saved = await saveDrawing(member, { ...draft, status: 'DRAFT' });
     assert.equal(saved.id, 'one');
     assert.equal(calls[0].method, 'PUT'); assert.match(calls[0].url, /\/api\/v1\/me\/creations\/drawing\/one$/);
-    assert.deepEqual(calls[0].body, { name: '줄무늬', data: { kind: 'top', art: draft.art, status: 'DRAFT' } });
-    assert.equal((await readDrawings(member))[0].art, draft.art);
+    assert.deepEqual(calls[0].body, { name: '줄무늬', data: { kind: 'hair', art: draft.art, status: 'DRAFT' } });
+    // 편집샵 의상 그리기를 뺀 뒤: 예전에 보관한 의상(top) 그림은 서버에 남지만 목록에는 안 나옴
+    assert.deepEqual((await readDrawings(member)).map((d) => d.id), ['one']);
     assert.equal(calls[1].method, 'GET');
   } finally { globalThis.fetch = original; }
 });
 test('invalid inputs never report success', async () => {
   await assert.rejects(() => saveDrawing({}, { ...draft, kind: 'car' }));
+  await assert.rejects(() => saveDrawing({}, { ...draft, kind: 'top' }), '편집샵 의상 그리기는 없음');
   await assert.rejects(() => saveDrawing({}, { ...draft, art: 'javascript:bad' }));
 });
 test('unconnected service never returns a fake successful generation', () => {
