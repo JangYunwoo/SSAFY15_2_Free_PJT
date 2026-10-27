@@ -633,6 +633,7 @@ const EYE = { spread: 1.18, drop: -0.3, k: 1.3 };
 // 사람 주민의 그려진 눈 높이 (m, 키 1.7 기준 · 콩알 눈 가운데) → 1인칭 눈높이 FP_EYE 가 이 값을 따라야 함 (tests/firstPerson.test.js)
 export const EYE_HEIGHT = (() => { const P = PROP.human; return (P.head + (P.hc - 0.45 + EYE.drop) * P.headK) * (1.7 / P.headTop); })();
 
+const _headC = new THREE.Vector3();
 const LASH = '#24150e', TAU = Math.PI * 2, PI = Math.PI;
 function drawFace(g, look, closed) {
   const ell = (x, y, rx, ry, fill) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fillStyle = fill; g.fill(); };
@@ -1297,6 +1298,13 @@ export class Avatar {
 
   // 1인칭: 머리(머리카락·모자·얼굴 장식 포함)만 숨김 → 내려다보면 내 몸·손·신발이 보임
   setFirstPerson(on) { this.joints.head.visible = !on; }
+  // 1인칭이어도 카메라가 실제로 머리 속(머리 가운데에서 0.45m · 몸 크기 비례)에 들어왔을 때만 머리를 숨김
+  //  3인칭 ↔ 1인칭으로 카메라가 날아가는 동안(상점 · 대화를 닫은 직후 등) 바깥에서 머리 없는 몸이 보이지 않게
+  hideHeadNear(camPos, fp) {
+    const k = this.root.scale.y, c = this.joints.head.getWorldPosition(_headC);
+    c.y += 0.35 * k;
+    this.setFirstPerson(fp && c.distanceToSquared(camPos) < (0.45 * k) ** 2);
+  }
 
   // 윗옷 모양 (몸 관절 기준, 칸 단위)
   buildTop(body, top, c1, c2) {

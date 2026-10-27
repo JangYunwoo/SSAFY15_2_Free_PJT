@@ -437,7 +437,7 @@ export class CasinoInterior {
     this.camera.lookAt(this.camLook);
     // 1인칭: 머리만 숨김 (몸·손은 보임) · near 를 당기고 시야를 넓힘
     const fpT = follow ? view.fpT : 0, fpSeen = (this.fpSeen = fpT >= 0.5); // fpSeen: 1인칭이면 내 이름표 숨김 (engine 이 같이 있는 주민을 그릴 때)
-    this.avatar.setFirstPerson(fpSeen);
+    this.avatar.hideHeadNear(this.camPos, fpSeen);
     const near = fpSeen ? 0.03 : 0.1, fov = this.baseFov() + 16 * fpT * fpT * (3 - 2 * fpT);
     if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     view.see(dt, this.camPos, p, true);
