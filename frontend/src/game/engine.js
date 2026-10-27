@@ -39,6 +39,7 @@ import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
 import { FarmTowerInterior } from './farmTowerInterior.js';
 import { FarmShopInterior } from './farmShop.js';
+import { MulticampusInterior } from './multicampusInterior.js';
 import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
 import { Others } from './others.js';
@@ -1226,7 +1227,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
         return r;
       } };
-      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : new Interior(door.shop, options);
+      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : door.shop === 'multicampus' ? new MulticampusInterior(options) : new Interior(door.shop, options);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
