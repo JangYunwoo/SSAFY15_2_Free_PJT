@@ -99,7 +99,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 도로 다듬기 2 (양화대교 북단 네 갈래 · 의주로 · 가산 오각형 · 안양천로 · 석촌호수로 · 뚝섬한강공원 넓힘)
   //  · 홍대 거리 한 줄 (코인노래방·인형뽑기·헤어살롱 옮김 · 홍대 놀이터 · 인형뽑기 옆 잇는 길 뺌)
   //  · 중랑장미공원 서쪽 중랑천 고리 (화랑로·북부간선도로 다리와 그 사이 길) 뺌
-  assert.equal(planHash(map.transport), '95fcf242');
+  //  · 독립문 자리 서울역을 서쪽 빈 땅까지 넓힘 (16×11칸 · 통일로 끝이 의주로 위 노드로)
+  assert.equal(planHash(map.transport), '83e83342');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
