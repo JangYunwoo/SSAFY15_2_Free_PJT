@@ -9,6 +9,10 @@ SHOP_INFO.multicampus ||= {
 };
 
 export class MulticampusInterior extends Interior {
+  constructor(options = {}) {
+    super('multicampus', options);
+  }
+
   sitStudy(spot) {
     this.studySeat = spot.seat;
     this.studyTyping = false;
