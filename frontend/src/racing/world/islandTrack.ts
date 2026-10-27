@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { treeGeometry } from '../../game/city.js';
 import { FONT } from '../../game/textures.js';
 import { TiledInstances } from './TiledInstances';
+import { islandLook } from '../islandLook';
 
 /**
  * 서울섬 그림체 레이스(islandLook)의 서킷 조각 — Track.ts 가 철망 · 가드레일 · 연석 · 게이트 · 광고판 · 나무 대신 쓴다.
@@ -104,7 +105,7 @@ export function islandStartArch(span: number): { group: THREE.Group; disposables
   const panelGeo = rounded(5.2, 1.4, 0.5, 0.4).translate(0, H + rise - 1.6, -0.2);
   const bulbGeo = mergeGeometries([-2, -1, 0, 1, 2].map((k) => new THREE.SphereGeometry(0.36, 16, 12).translate(k * 0.95, H + rise - 1.6, -0.55)))!;
   // 풍선: 기둥 바깥 바닥에 묶은 풍선 다발 (줄 끝에 매끈한 물방울 풍선 · 꼭지 매듭) + 아치 꼭대기 양옆 작은 다발
-  const balloonCols = [0xff8fa3, 0xffd166, 0x7fd0ee, 0x9be08a, 0xc3a6ff];
+  const balloonCols = islandLook.theme.balloons; // 맵 테마 색 (world/islandTheme)
   const balloons: THREE.BufferGeometry[] = [];
   const balloonColor: number[] = [];
   const balloon = (x: number, y: number, z: number, r: number, col: number, anchor: THREE.Vector3 | null) => {
@@ -167,17 +168,8 @@ export function islandStartArch(span: number): { group: THREE.Group; disposables
   return { group: g, disposables: [archGeo, ringGeo, panelGeo, bulbGeo, balloonGeo, flagGeo, archMat, ringMat, panelMat, bulbMat, vc] };
 }
 
-/** 서울섬 장소 간판 (굵고 둥근 글씨 · 크림 바탕 둥근 판). */
-const PLACES = [
-  { text: '성수 편집샵', bg: '#a8452f', fg: '#fff8e6' },
-  { text: '서울섬 부동산', bg: '#f4a6b6', fg: '#fff6dc' },
-  { text: '농장 상점', bg: '#6e9e3a', fg: '#fff8ec' },
-  { text: '논현 가구점', bg: '#f3d08a', fg: '#a9473a' },
-  { text: '홍대 헤어살롱', bg: '#c3a6ff', fg: '#ffffff' },
-  { text: '서울섬 은행', bg: '#3b4a6b', fg: '#ffe9a8' },
-];
-
-function placeAtlas(): THREE.CanvasTexture {
+/** 서울섬 장소 간판 (굵고 둥근 글씨 · 크림 바탕 둥근 판) — 글씨 · 색은 맵 테마(world/islandTheme)의 장소들. */
+function placeAtlas(PLACES: { text: string; bg: string; fg: string }[]): THREE.CanvasTexture {
   const W = 512, H = 160, c = document.createElement('canvas');
   c.width = W; c.height = H * PLACES.length;
   const g = c.getContext('2d')!;
@@ -214,7 +206,8 @@ export function islandSigns(spots: { at: THREE.Vector3; out: THREE.Vector3; alon
   const group = new THREE.Group();
   group.name = 'IslandSigns';
   if (typeof document === 'undefined' || !spots.length) return { group, disposables: [] };
-  const tex = placeAtlas();
+  const PLACES = islandLook.theme.signs;
+  const tex = placeAtlas(PLACES);
   const w = 6, h = 1.9, y0 = 1.6;
   const pos: number[] = [], uv: number[] = [];
   const board: THREE.BufferGeometry[] = [];
@@ -249,20 +242,22 @@ export function islandSigns(spots: { at: THREE.Vector3; out: THREE.Vector3; alon
   return { group, disposables: [tex, faceGeo, boardGeo, faceMat, boardMat] };
 }
 
-/** 섬 나무 (game/city.js treeGeometry · 섬과 같은 모양 · 잎 색). 섬 공용 geometry 라 정리하지 않음. */
-export function islandTrees(matrices: THREE.Matrix4[]): { group: THREE.Group; disposables: { dispose(): void }[] } {
+/**
+ * 섬 나무 (game/city.js treeGeometry · 섬과 같은 모양): 종류마다 묶어 그림 · tint 가 있으면 그 색을 곱함 (남산 단풍).
+ * 섬 공용 geometry 라 정리하지 않음.
+ */
+export function islandTrees(trees: { m: THREE.Matrix4; kind: string; tint: number | null }[]): { group: THREE.Group; disposables: { dispose(): void }[] } {
   const group = new THREE.Group();
   group.name = 'IslandTrees';
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  const kinds = ['round', 'pine', 'ginkgo', 'round', 'maple'];
-  kinds.forEach((kind, k) => {
-    const list = matrices.filter((_, i) => i % kinds.length === k);
-    if (!list.length) return;
+  for (const kind of new Set(trees.map((t) => t.kind))) {
+    const list = trees.filter((t) => t.kind === kind);
+    const tinted = list.some((t) => t.tint !== null);
     const t = new TiledInstances(
-      [{ geometry: treeGeometry(kind) as THREE.BufferGeometry, material: mat, distance: 0 }, { geometry: treeGeometry(kind, true) as THREE.BufferGeometry, material: mat, distance: 55 }],
-      list, null, { name: `IslandTree:${kind}`, castShadow: true },
+      [{ geometry: treeGeometry(kind) as THREE.BufferGeometry, material: mat, distance: 0 }, { geometry: treeGeometry(kind, true) as THREE.BufferGeometry, material: mat, distance: 55 }, { geometry: null, material: null, distance: 420 }],
+      list.map((x) => x.m), tinted ? list.map((x) => new THREE.Color(x.tint ?? 0xffffff)) : null, { name: `IslandTree:${kind}`, castShadow: true },
     );
     group.add(t.group);
-  });
+  }
   return { group, disposables: [mat] };
 }

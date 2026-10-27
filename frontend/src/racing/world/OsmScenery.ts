@@ -46,6 +46,8 @@ export interface SceneryResult {
   grandstands: TribuneSpec[];
   disposables: { dispose(): void }[];
   stats: { buildings: number; forests: number; roads: number };
+  /** 건물 · 길 · 주차장 · 물이 찬 칸 (서울섬 그림체 길가 소품이 비켜 감). */
+  grid?: OccupancyGrid;
 }
 
 /** One tree per this many m² of forest (capped): park woodland, impostor trees are cheap. */
@@ -263,6 +265,7 @@ export function buildOsmScenery(data: OsmData, ctx: SceneryContext): SceneryResu
     grow(data.woods.rect[0], data.woods.rect[1]);
     grow(data.woods.rect[2], data.woods.rect[3]);
   }
+  let occupancy: OccupancyGrid | undefined;
   if (Number.isFinite(gx0)) {
     const grid = new OccupancyGrid(gx0 - 10, gz0 - 10, gx1 + 10, gz1 + 10);
     for (const b of footprints) grid.polygon(b, 3);
@@ -273,6 +276,7 @@ export function buildOsmScenery(data: OsmData, ctx: SceneryContext): SceneryResu
     }
     // OSM forests already have their trees.
     for (const f of data.forests) grid.polygon(pairs(f), 0);
+    occupancy = grid;
     const props = buildProps(
       {
         parking: data.parking.map((r) => pairs(r)),
@@ -288,7 +292,7 @@ export function buildOsmScenery(data: OsmData, ctx: SceneryContext): SceneryResu
     trees.push(...props.trees);
   }
 
-  return { group, trees, grandstands, disposables, stats: { buildings: buildingCount, forests: data.forests.length, roads: roadCount } };
+  return { group, trees, grandstands, disposables, stats: { buildings: buildingCount, forests: data.forests.length, roads: roadCount }, grid: occupancy };
 }
 
 /** Oriented footprint of a grandstand -> tribune facing the nearest part of the circuit. */

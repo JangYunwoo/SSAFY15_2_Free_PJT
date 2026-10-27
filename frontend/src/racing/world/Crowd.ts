@@ -37,8 +37,6 @@ export interface CrowdSeat {
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
 export const SHIRTS = [0xe10600, 0xffffff, 0x1e5bc6, 0xffd700, 0x00a19c, 0xff8700, 0x111111, 0xf596c8, 0x52e252, 0x9b59b6];
-// 서울섬 그림체(islandLook) 응원 셔츠: 파스텔 (분홍 · 버터 · 하늘 · 민트 · 연보라 · 크림 · 살구)
-const ISLAND_SHIRTS = [0xff9eb5, 0xffd97a, 0x8fcff2, 0x9be0b0, 0xc9b2ff, 0xfff1d8, 0xffb98a];
 
 /**
  * How hard the crowd is celebrating: 1 during a race, higher for the podium
@@ -354,7 +352,7 @@ export function dressFans(seats: CrowdSeat[], trackId: string, seed = 7): void {
     const block = pick(hash(Math.floor(e[12] / 7), Math.floor(e[14] / 7)));
     const team = rand() < 0.72 ? block : pick(rand());
     seat.color.setHex(team.colors[Math.floor(rand() * team.colors.length)]);
-    if (islandLook.on) seat.color.setHex(ISLAND_SHIRTS[Math.floor(rand() * ISLAND_SHIRTS.length)]); // 섬 그림체: 파스텔 응원 셔츠
+    if (islandLook.on) seat.color.setHex(islandLook.theme.shirts[Math.floor(rand() * islandLook.theme.shirts.length)]); // 섬 그림체: 파스텔 응원 셔츠
   }
 }
 

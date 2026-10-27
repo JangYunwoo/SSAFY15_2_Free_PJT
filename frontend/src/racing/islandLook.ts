@@ -11,4 +11,7 @@ export function islandLookFor(_trackId: string | null | undefined): boolean {
   return q !== '0';
 }
 
-export const islandLook = { on: false };
+import { ISLAND_THEMES, type IslandTheme } from './world/islandTheme';
+
+/** on: 섬 그림체인지 · theme: 이 맵의 서울섬 장소 테마 (world/islandTheme). */
+export const islandLook: { on: boolean; theme: IslandTheme } = { on: false, theme: ISLAND_THEMES.street };
