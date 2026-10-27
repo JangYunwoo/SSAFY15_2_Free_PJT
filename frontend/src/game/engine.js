@@ -2386,6 +2386,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = best.giver || best.name || '이웃';
     if (startNavigationTo({ x: best.x, z: best.z, name }).ok) toast(`${name}에게 길을 안내해요`);
   }
+  async function guideMainStoryJob(kind) {
+    if (mode !== 'world' || !player) return;
+    let target = null;
+    if (kind === 'delivery') {
+      target = world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
+    } else if (kind === 'minigame') {
+      target = world.interactables.filter((it) => it.kind === 'minigame' && !it.hidden)
+        .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
+    } else if (kind === 'fishing') {
+      target = world.interactables.find((it) => it.shop === 'noryangjin' || it.label?.includes('노량진수산시장'));
+    } else if (kind === 'farming') {
+      await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+      target = world.interactables.filter((it) => it.kind === 'watertaxi' && it.pier !== 'farm')
+        .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
+    }
+    if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
+    const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? (target.label || '미니게임')
+      : kind === 'fishing' ? '노량진수산시장' : '농장섬으로 가는 수상택시 선착장';
+    if (startNavigationTo({ x: target.x, z: target.z, name }).ok) {
+      const extra = kind === 'fishing' ? '물가에서 먼저 낚고, 시장 안 매입상에게 판매하세요.'
+        : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.' : '';
+      toast(`${name}까지 길을 안내해요${extra ? ` · ${extra}` : ''}`);
+    }
+  }
   function startNavigation(id) {
     const place = currentMapPlaces().find((p) => p.id === id);
     if (!place) return { ok: false, reason: 'invalid' };
@@ -2915,7 +2939,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
     const rangi = llmNpcs.get('rangi');
-    const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1;
+    const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {
       if (rangi?.npc.walker.followId === '__main_story_player__') rangi.npc.walker.goHome();
       mainStoryTour = { owner: save.playerId, last: null, distance: 0, sending: false };
@@ -3001,6 +3025,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
+    guideMainStoryJob,
     setKimssafyFollow(following) {
       const enabled = !!following;
       prefs.set('mainStory.kimssafyFollow', enabled);
@@ -3163,6 +3188,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'onboarding_retry_generation') { await retryGenerationJob(npcOnboarding.snapshot?.evidence?.jobId); await npcOnboarding.refresh(); }
           else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
+          else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
+          else if (b.action === 'main_story_create_vehicle') { closeDialog(); openGarage('create'); return; }
+          else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }
           else if (b.action === 'main_story_license') await mainStory.license();
           else if (b.action === 'main_story_combine_clues') await mainStory.combineClues();
           else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }

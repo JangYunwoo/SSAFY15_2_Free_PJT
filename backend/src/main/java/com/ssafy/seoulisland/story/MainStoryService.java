@@ -95,9 +95,11 @@ public class MainStoryService {
     private static List<String> unlockedContent(Row row) {
         List<String> result = new ArrayList<>(List.of("MAIN_STORY", "KIMSSAFY", "MAP"));
         if (row.chapter() >= 2) result.addAll(List.of("FISHING", "FARMING", "DELIVERY", "MINIGAMES"));
-        if (row.chapter() >= 3) result.addAll(List.of("DRIVING_LICENSE", "RACING"));
+        if (row.chapter() >= 3) result.add("AI_CREATION");
+        if (row.chapter() > 3 || row.chapter() == 3 && List.of("GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE").contains(row.step()))
+            result.addAll(List.of("DRIVING_LICENSE", "RACING"));
         if (row.chapter() >= 4) result.addAll(List.of("PROPERTY", "FURNITURE", "NPC_INVITES"));
-        if (row.chapter() >= 5) result.addAll(List.of("AI_CREATION", "NPC_REQUESTS"));
+        if (row.chapter() >= 5) result.add("NPC_REQUESTS");
         if (row.chapter() >= 6) result.addAll(List.of("CLUE_HUNT", "LANDMARK_EXPLORATION"));
         if ("COMPLETED".equals(row.status())) result.addAll(List.of("SECRET_STUDIO", "DEMO_DAY"));
         return List.copyOf(result);

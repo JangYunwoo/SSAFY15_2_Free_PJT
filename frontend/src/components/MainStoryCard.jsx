@@ -6,7 +6,9 @@ const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', TOUR_GWANGHWAMUN: '광화문 한 바퀴', RETURN_AFTER_TOUR: '김싸피에게 보고',
   OPEN_MAP: '큰 지도 열기', RETURN_AFTER_MAP: '김싸피에게 보고', TALK_TO_LOCAL: '주민에게 말 걸기', RETURN_AFTER_LOCAL: '김싸피에게 보고',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기', RETURN_WITH_DISCOVERY: '김싸피에게 보고',
-  EARN_FIRST_BELL: '일거리 찾아보기', GET_DRIVING_LICENSE: '면허 발급', COMPLETE_FIRST_RACE: '레이싱 센터',
+  EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', TRY_MINIGAME: '미니게임 찾기',
+  TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', CREATE_FIRST_VEHICLE: '자동차 그리기',
+  EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 발급', COMPLETE_FIRST_RACE: '레이싱 센터',
   BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '가구 배치하기', INVITE_NPC_HOME: '집 초대하기',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', CREATE_2D_DESIGN: '창작 시작', USE_CREATION: '내 창작품 보기',
   FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', EXPLORE_FINAL_LANDMARK: '명소 지도 열기',
@@ -26,6 +28,10 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
+    const jobs = { TRY_DELIVERY: 'delivery', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming' };
+    if (jobs[snapshot.currentStep]) return engine?.guideMainStoryJob?.(jobs[snapshot.currentStep]);
+    if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.openGarage?.('create');
+    if (snapshot.currentStep === 'EQUIP_FIRST_VEHICLE') return engine?.openGarage?.('mine');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return mainStory.license();
     if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues();
     if (snapshot.currentStep === 'COMPLETE_FIRST_RACE') return engine?.openRacingCenter?.();
@@ -46,6 +52,7 @@ export default function MainStoryCard({ engine }) {
       </li>)}
     </ol>
     <p className="tutorial-text main-story-objective"><b>지금 할 일</b><br />{mainStory.objective()}</p>
+    {snapshot.currentChapter === 2 && <LivelihoodProgress snapshot={snapshot} />}
     {snapshot.status === 'COMPLETED' && <div className="main-story-unlocks">
       <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
       <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
@@ -57,4 +64,14 @@ export default function MainStoryCard({ engine }) {
       </button>}
     </div>}
   </aside>;
+}
+
+const LIVELIHOODS = [['TRY_DELIVERY', '배달'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']];
+function LivelihoodProgress({ snapshot }) {
+  const done = new Set(snapshot.completedSteps.map((step) => step.stepCode));
+  return <ol className="main-story-jobs" aria-label="먹고살기 체험 진행">
+    {LIVELIHOODS.map(([code, label], index) => <li key={code} className={done.has(code) ? 'done' : snapshot.currentStep === code ? 'active' : ''}>
+      <span>{done.has(code) ? '✓' : index + 1}</span>{label}
+    </li>)}
+  </ol>;
 }

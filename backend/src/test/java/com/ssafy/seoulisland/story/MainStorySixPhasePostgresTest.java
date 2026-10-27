@@ -88,7 +88,7 @@ class MainStorySixPhasePostgresTest {
         progression.talkedToKimssafy(playerId);
         var secondPhase = story.get(playerId);
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
-        assertThat(secondPhase.currentStep()).isEqualTo("EARN_FIRST_BELL");
+        assertThat(secondPhase.currentStep()).isEqualTo("TRY_DELIVERY");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
@@ -118,11 +118,57 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void phaseTwoRequiresAllFourLivelihoodsAndFundsTheFarmOnce() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY' WHERE player_id=?", playerId);
+
+        UUID run = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,current_count,target_count,reward_coins_snapshot,content_version_id,claimed_at)
+                SELECT ?,?,id,1,'CLAIMED',10,10,reward_coins,content_version_id,now()
+                  FROM quest_definitions WHERE code='FRUIT_DELIVERY_001'
+                """, run, playerId);
+        reward("QUEST_REWARD", run, null, 100);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+
+        UUID gameOperation = operation("MINIGAME_RUN", "living-game");
+        reward("GAME_REWARD", gameOperation, gameOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");
+
+        reward("FISH_SALE", UUID.randomUUID(), null, 10);
+        var farm = story.get(playerId);
+        assertThat(farm.currentStep()).isEqualTo("TRY_FARMING");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(660);
+
+        reward("FARM_CROP_SELL", UUID.randomUUID(), null, 45);
+        var vehicle = story.get(playerId);
+        assertThat(vehicle.currentChapter()).isEqualTo(3);
+        assertThat(vehicle.currentStep()).isEqualTo("CREATE_FIRST_VEHICLE");
+        assertThat(vehicle.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_DELIVERY", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
+        story.get(playerId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
+    }
+
+    @Test
     void reconciliationQueriesForLaterPhasesRunAgainstPostgres() {
-        for (int chapter : new int[] { 4, 5, 6 }) {
+        for (int chapter : new int[] { 3, 4, 5, 6 }) {
             jdbc.update("UPDATE main_story_progress SET current_chapter=?,current_step=? WHERE player_id=?",
-                    chapter, chapter == 4 ? "BUY_FIRST_HOME" : chapter == 5 ? "CREATE_2D_DESIGN" : "COMBINE_CLUES", playerId);
+                    chapter, chapter == 3 ? "CREATE_FIRST_VEHICLE" : chapter == 4 ? "BUY_FIRST_HOME" : chapter == 5 ? "CREATE_2D_DESIGN" : "COMBINE_CLUES", playerId);
             assertThat(story.get(playerId).currentChapter()).isEqualTo(chapter);
         }
+    }
+
+    private UUID operation(String type, String key) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,?,?,repeat('0',64),'COMMITTED')",
+                id, playerId, type, key);
+        return id;
+    }
+
+    private void reward(String reason, UUID reasonId, UUID operation, long amount) {
+        long balance = jdbc.queryForObject("UPDATE players SET coin_balance=coin_balance+? WHERE id=? RETURNING coin_balance", Long.class, amount, playerId);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?,?,?,?,?,?)",
+                UUID.randomUUID(), playerId, amount, balance, reason, reasonId, operation);
     }
 }
