@@ -6,6 +6,7 @@ import CATALOG from '../../shared/customization.json' with { type: 'json' };
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
 const { Avatar, defaultLook, outfitOf } = await import('../src/game/character.js');
+const { soft } = await import('../src/game/toon.js');
 const { WEAR_SLOTS, BARE, wearPatch, CUSTOM_ITEMS } = await import('../src/data/customization.js');
 
 const SLOTS = WEAR_SLOTS.map(([s]) => s);
@@ -58,6 +59,22 @@ test('racing reward suit is a red, white and black non-shop one-piece', () => {
   assert.equal(suit.slot, 'onepiece');
   assert.equal(suit.reward, true);
   assert.equal(suit.price, 0);
+});
+
+test('racing prestige gear renders black leather, team panels and a dark full-face helmet', () => {
+  const rendered = (color) => `#${soft(color).getHexString()}`;
+  const colorsOf = (avatar, part) => avatar.meshes
+    .filter((mesh) => mesh.userData.part === part && mesh.material?.color)
+    .map((mesh) => `#${mesh.material.color.getHexString()}`);
+  const suit = colorsOf(new Avatar(look({ top: 'racing_suit' })), 'onepiece');
+  assert.ok(suit.includes(rendered('#17191d')), 'matte black leather body');
+  assert.ok(suit.includes(rendered('#d71920')), 'red team panels');
+  assert.ok(suit.includes(rendered('#f7f7f2')), 'white piping and patches');
+
+  const helmet = colorsOf(new Avatar(look({ hat: 'racing_helmet_gold' })), 'hat');
+  assert.ok(helmet.includes(rendered('#101217')), 'dark helmet shell');
+  assert.ok(helmet.includes(rendered('#f2c14e')), 'tier-colour livery');
+  assert.ok(helmet.includes(rendered('#070a10')), 'smoked visor');
 });
 
 test('모든 옷 · 소품이 사람 · 동물 몸에 그려지고, 상점 아이콘이 찍을 그 부위 메시가 있음', () => {
