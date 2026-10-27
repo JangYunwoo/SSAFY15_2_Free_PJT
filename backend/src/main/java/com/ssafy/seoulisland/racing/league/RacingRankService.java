@@ -90,8 +90,12 @@ public class RacingRankService {
                 WHERE player_id=?
                 """).params(a.tier(), a.rp(), a.series(), a.games(), a.wins(), a.peakTier(), now(), playerId).update();
         // 처음 오른 티어면 승급 보상 (6a) — 같은 트랜잭션, 이미 받았으면 그대로
-        List<String> got = a.peakTier().equals(o.before().peakTier()) ? null : rewards.promoted(playerId, o.before().peakTier(), a.peakTier());
-        return new RankChange(o.before().tier(), o.before().rp(), a.tier(), a.rp(), o.delta(), o.event(), series(a), got == null || got.isEmpty() ? null : got);
+        List<String> got = a.peakTier().equals(o.before().peakTier()) ? new java.util.ArrayList<>() : rewards.promoted(playerId, o.before().peakTier(), a.peakTier());
+        if ("diamond".equals(a.peakTier())) {
+            String title = rewards.ensureDiamondTitle(playerId);
+            if (title != null) got.add(title);
+        }
+        return new RankChange(o.before().tier(), o.before().rp(), a.tier(), a.rp(), o.delta(), o.event(), series(a), got.isEmpty() ? null : got);
     }
 
     static Series series(Profile p) {

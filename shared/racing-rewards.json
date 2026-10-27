@@ -19,5 +19,11 @@
     "badgeEmoji": { "silver": "⚪", "gold": "🟡", "platinum": "💠", "diamond": "💎" }
   },
   "daily": { "title": "👑 오늘의 서킷 왕", "coins": 500 },
+  "diamondTitles": [
+    { "code": "the-pilot", "label": "The Pilot" },
+    { "code": "fast-and-furious", "label": "Fast & Furious" },
+    { "code": "the-fastest", "label": "The Fastest" },
+    { "code": "pole-position", "label": "Pole Position" }
+  ],
   "liveries": { "gold": { "label": "황금 F1 리버리", "colors": ["#f2c14e", "#7a5a12"] } }
 }

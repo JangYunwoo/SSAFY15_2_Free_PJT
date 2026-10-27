@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -131,6 +132,18 @@ public class RacingRewardService {
         return got;
     }
 
+    /** 롤링 배포나 과거 데이터에서 빠진 다이아 영구 칭호도 다음 랭크 처리 때 한 번만 복구한다. */
+    String ensureDiamondTitle(UUID player) {
+        boolean exists = db.sql("SELECT EXISTS (SELECT 1 FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%')")
+                .param(player).query(Boolean.class).single();
+        if (exists) return null;
+        JsonNode titles = RULES.path("diamondTitles");
+        JsonNode title = titles.get(ThreadLocalRandom.current().nextInt(titles.size()));
+        String label = title.path("label").asString();
+        return grant(player, new Grant("promo:diamond:title:" + title.path("code").asString(), "title", null, label, null, 0, null))
+                ? "✨ " + label : null;
+    }
+
     public List<RewardView> list(UUID player) {
         return db.sql("SELECT code, kind, ref, label, season, coins, expires_at, granted_at, seen_at IS NOT NULL FROM racing_rewards WHERE player_id=? ORDER BY granted_at DESC, code")
                 .param(player).query((rs, i) -> new RewardView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
@@ -147,7 +160,8 @@ public class RacingRewardService {
     public List<TitleView> titles(Instant now) {
         return db.sql("""
                 SELECT DISTINCT ON (r.player_id) r.player_id, p.nickname, r.label, r.expires_at FROM racing_rewards r JOIN players p ON p.id = r.player_id
-                WHERE r.kind = 'title' AND r.expires_at > ? ORDER BY r.player_id, r.granted_at DESC
+                WHERE r.kind = 'title' AND (r.expires_at IS NULL OR r.expires_at > ?)
+                ORDER BY r.player_id, r.granted_at DESC
                 """).param(utc(now)).query((rs, i) -> new TitleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                         iso(rs.getObject(4, OffsetDateTime.class)))).list();
     }

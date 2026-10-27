@@ -17,7 +17,7 @@
     { "id": "jacket_brown", "kind": "top", "name": "갈색 재킷", "price": 650, "style": "jacket", "colors": ["#a8743f", "#fff8ec"] },
     { "id": "dress_pink", "kind": "top", "name": "분홍 원피스", "price": 580, "style": "dress", "colors": ["#ff9fb8"] },
     { "id": "dress_lilac", "kind": "top", "name": "연보라 원피스", "price": 580, "style": "dress", "colors": ["#c3a6ff"] },
-    { "id": "racing_suit", "kind": "top", "name": "레이싱 슈트", "price": 0, "style": "racesuit", "colors": ["#f2c14e", "#1f2a44"], "reward": true },
+    { "id": "racing_suit", "kind": "top", "name": "레이싱 슈트", "price": 0, "style": "racesuit", "colors": ["#d71920", "#f7f7f2", "#17191d"], "reward": true },
 
     { "id": "pants_denim", "kind": "bottom", "name": "청바지", "price": 260, "style": "pants", "colors": ["#4a6fa5"] },
     { "id": "pants_black", "kind": "bottom", "name": "검정 바지", "price": 240, "style": "pants", "colors": ["#3b3b44"] },
