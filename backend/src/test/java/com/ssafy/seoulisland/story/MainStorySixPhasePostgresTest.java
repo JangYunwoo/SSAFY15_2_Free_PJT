@@ -60,6 +60,12 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void everyMainMapLandmarkCanBeDiscovered() {
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
+        assertThat(count).isGreaterThanOrEqualTo(50);
+    }
+
+    @Test
     void reconciliationQueriesForLaterPhasesRunAgainstPostgres() {
         for (int chapter : new int[] { 4, 5, 6 }) {
             jdbc.update("UPDATE main_story_progress SET current_chapter=?,current_step=? WHERE player_id=?",
