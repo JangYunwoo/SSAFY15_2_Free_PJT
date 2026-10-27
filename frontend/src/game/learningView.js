@@ -15,3 +15,7 @@ export function remainingLabel(ms) {
   const total = Math.ceil(ms / 1000), h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
   return h ? `${h}시간 ${m}분` : m ? `${m}분 ${s}초` : `${s}초`;
 }
+
+export function nextTitleRemaining(nextTitle) {
+  return Number.isFinite(nextTitle?.remainingXp) ? Math.max(0, nextTitle.remainingXp) : null;
+}

@@ -1,12 +1,12 @@
 export const MULTICAMPUS_SITE = Object.freeze({
   id: 'multicampus',
   name: '멀티캠퍼스',
-  x: 58.5,
-  z: 103.5,
+  x: 55,
+  z: 102,
   width: 5.6,
   depth: 5.6,
-  entranceX: 61.6,
-  entranceZ: 103.5,
+  entranceX: 58.1,
+  entranceZ: 102,
 });
 
 export function overlapsMulticampusLot(lot, padding = 0.45) {

@@ -31,7 +31,7 @@ public class StoryProgressionService {
     public void metKimssafy(UUID playerId) {
         requireActive(playerId);
         if (!features.kimssafyTutorial()) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "김싸피 튜토리얼이 비활성화되어 있습니다.");
-        requireNear(playerId, 0.5, -3, 14, "김싸피 근처에서 대화해야 합니다.");
+        if (chapter(playerId) != 1) return;
         completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
         setStep(playerId, 1, "LEARN_CONTROLS");
     }

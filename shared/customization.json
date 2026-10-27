@@ -671,6 +671,96 @@
       "kind": "face"
     },
     {
+      "id": "eyes_acorn",
+      "name": "초롱 갈색 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "acorn"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_beam",
+      "name": "방긋 감은 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "beam"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_drowsy",
+      "name": "나른한 파란 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "drowsy"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_calm",
+      "name": "편안히 감은 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "calm"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_dreamy",
+      "name": "속눈썹 감은 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "dreamy"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_grin",
+      "name": "싱글벙글 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "grin"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_acorn_green",
+      "name": "초롱 초록 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "acornGreen"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_smug",
+      "name": "도도한 호박색 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "smug"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_doe",
+      "name": "또렷한 속눈썹 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "doe"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -698,6 +788,16 @@
         "nose": "heart"
       },
       "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "nose_coral",
+      "name": "산호빛 코",
+      "slot": "noseItem",
+      "patch": {
+        "nose": "coral"
+      },
+      "price": 200,
       "kind": "face"
     },
     {
@@ -736,6 +836,16 @@
       "slot": "mouthItem",
       "patch": {
         "mouth": "smirk"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_pout",
+      "name": "시무룩 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "pout"
       },
       "price": 250,
       "kind": "face"

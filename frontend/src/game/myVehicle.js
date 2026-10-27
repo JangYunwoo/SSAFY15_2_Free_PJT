@@ -7,7 +7,7 @@ import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleMod
 import { applyWheelChoice, releaseWheelChoice, wheelInfo } from './wheelChoice.js';
 import { chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadProceduralBody } from '../vehicle/proceduralVehicle.js';
-import { withGoldLivery } from './racingF1.js';
+import { withRewardF1Livery } from './racingF1.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -179,7 +179,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
       car.setTemplate(chassisTemplate(chassis.bodyClass, tpl, chassis.grade, chassis.realModel));
       try {
         // 레이싱 리그 F1(6b): 황금 리버리가 있으면 차체색만 금색 (racingF1.js)
-        car.setBody(await withGoldLivery(await procedural(detail), chassis));
+        car.setBody(await withRewardF1Livery(await procedural(detail), chassis));
         showTemplateWheels(car.wheels, 'template');
         return { applied: true, world, detail, procedural: true, chassis };
       } catch (e) {

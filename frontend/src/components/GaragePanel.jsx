@@ -26,6 +26,7 @@ import { singleFlight } from '../vehicle/singleFlight.js';
 import { walletApi } from '../api/walletApi.js';
 import '../styles/vehicleCreation.css';
 import { market } from '../game/market.js';
+import { rewardVehicleName, rewardVehicleThumbnail } from '../game/racingF1.js';
 
 // ============================================================
 //  🚗 내 차 만들기 (MVP 3)
@@ -525,13 +526,14 @@ export default function GaragePanel({ engine }) {
             {mine?.length === 0 && <p className="garage-note">아직 만든 차가 없어요. 자동차 매장에서 첫 차를 만들어 보세요!</p>}
             <div className="garage-list">
               {mine?.map((v) => {
-                const name = market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차';
+                const name = rewardVehicleName(v) || market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차';
+                const thumbnail = rewardVehicleThumbnail(v);
                 const grade = GRADES[v.grade] ?? GRADES.COMMON;
                 return (
                   <div key={v.assetId} className="garage-card-wrap" data-asset={v.assetId}>
                     <button type="button" className="garage-card" onClick={() => pick(v.assetId)}>
                       <span className="garage-card-pics">
-                        {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">🚗</span>}
+                        {thumbnail ? <img src={thumbnail} alt="" /> : <span className="garage-noimg">🚗</span>}
                         {v.sourceUrl && <img className="garage-source" src={v.sourceUrl} alt="이 차를 만든 그림" />}
                       </span>
                       <b>{name}</b>

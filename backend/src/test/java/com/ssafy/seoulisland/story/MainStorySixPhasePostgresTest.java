@@ -20,6 +20,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 class MainStorySixPhasePostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MainStoryService story;
+    @Autowired StoryProgressionService progression;
     private UUID playerId;
 
     @BeforeEach
@@ -46,6 +47,22 @@ class MainStorySixPhasePostgresTest {
         var fifth = story.get(playerId);
         assertThat(fifth.unlockedContent()).contains("RACING", "PROPERTY", "AI_CREATION")
                 .doesNotContain("CLUE_HUNT", "SECRET_STUDIO");
+    }
+
+    @Test
+    void kimssafyStartsTheStoryBeforeTheFirstWorldPositionIsSaved() {
+        progression.metKimssafy(playerId);
+
+        var started = story.get(playerId);
+        assertThat(started.currentStep()).isEqualTo("LEARN_CONTROLS");
+        assertThat(started.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("MEET_KIMSSAFY");
+    }
+
+    @Test
+    void everyMainMapLandmarkCanBeDiscovered() {
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
+        assertThat(count).isGreaterThanOrEqualTo(50);
     }
 
     @Test
