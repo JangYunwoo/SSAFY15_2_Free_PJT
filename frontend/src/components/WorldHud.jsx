@@ -30,6 +30,7 @@ import TutorialCard from './TutorialCard.jsx';
 import HomeInvitePanel from './HomeInvitePanel.jsx';
 import OnboardingCard from './OnboardingCard.jsx';
 import { npcOnboarding } from '../game/npcOnboarding.js';
+import { placeDiscovery } from '../game/placeDiscovery.js';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
 function Joystick({ engine }) {
@@ -120,7 +121,9 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
 
   useEffect(() => {
     npcOnboarding.setOwner(account?.id || null);
+    placeDiscovery.setOwner(account?.id || null);
     if (account?.id) void npcOnboarding.refresh();
+    if (account?.id) void placeDiscovery.refresh();
   }, [account?.id]);
 
   useEffect(() => {
