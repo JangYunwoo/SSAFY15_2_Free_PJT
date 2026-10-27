@@ -9,6 +9,10 @@
 export const HAN_ROAD_D = 2;   // 공원 밖 강변도로 자리 (한강에서 칸 · 예전 자전거길 바로 안쪽)
 export const PARK_TAPER = 6;   // 공원 끝에서 강변도로가 원래 자리로 돌아오는 길이 (칸)
 export const VIADUCT_MIN_D = 4; // 다리 끝 강가가 이만큼 깊은 공원이면 공원 위를 고가로 (seoulMap.hanBridges)
+// 뚝섬 물가 광장: 공원 틀 n 좌표 (nIn = 가장 안쪽 칸 · 강 쪽 +) — 바닥 칸(seoulMap) · 분수 · 물가 계단(hanParkScene)이 같이 씀
+//  ttukseomPlazaN 보다 강 쪽은 보도블록 광장 (그 안쪽은 나무 심는 잔디밭) · 분수는 광장 안 물가 가까이
+export const ttukseomPlazaN = (nIn) => nIn * 0.45 + 4.6;
+export const ttukseomFountainN = (nIn) => nIn * 0.45 + 7.5;
 
 // 공원: 이름 · 강가 가운데 (x, z) · 반길이 r · 끝 비탈 taper (없으면 PARK_TAPER) · 깊이 depth (물가에서 강변도로 앞까지) · 모양 style
 //  fill: 강을 메워 만든 공원 (타원 x·z·rx·rz + 네모 rects [x0, x1, z0, z1]) · 강변도로는 옮기지 않음 (seoulMap.reclaimHanParks)
