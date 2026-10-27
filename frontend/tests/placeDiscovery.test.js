@@ -11,5 +11,9 @@ test('discovery codes reveal visited landmarks case-insensitively and keep the r
   assert.equal(discovery.allows('GWANGHWAMUN'), true);
   assert.equal(discovery.allows('hongdaePark'), true);
   assert.equal(discovery.allows('namsan'), false);
+  assert.equal(discovery.showsMapReferenceLayers(), false);
   assert.deepEqual(discovery.revealed([{ id: 'hongdaePark' }, { id: 'namsan' }]), [{ id: 'hongdaePark' }]);
+
+  discovery.fogged = false;
+  assert.equal(discovery.showsMapReferenceLayers(), true);
 });
