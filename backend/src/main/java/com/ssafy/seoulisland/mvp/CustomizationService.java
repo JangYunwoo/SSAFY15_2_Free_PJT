@@ -24,10 +24,19 @@ public class CustomizationService {
     static final int MAX_OUTFITS=10;
     private static final java.util.regex.Pattern HEX=java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
     private static final Set<String> FACE=Set.of("eyes","mouth","brows","cheek"), COLORS=Set.of("skin","fur","hair","shoe","pants");
-    private static final List<String> OUTFIT_SLOTS=List.of("top","hat","faceAcc","backAcc");
+    /** 옷 부위 (겹쳐 입기 · 안 → 밖: 하의 → 상의 → 목 소품 → 아우터 → 등 소품) · 한벌옷은 상의 · 하의와 함께 입지 않는다 */
+    private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc");
+    /** 벗으면 돌아가는 기본 옷 (기본 티셔츠 · 기본 청바지) → equipped 에는 남기지 않는다 */
+    private static final Map<String,String> BARE=Map.of("top","tee","bottom","pants");
     /** 성형외과 눈 · 코 · 입은 따로 장착 · 옷장에서 기본 눈 · 입을 고르면 그 부위 아이템만 벗는다 */
     private static final Map<String,String> FACE_ITEM=Map.of("eyes","eyeItem","mouth","mouthItem");
-    private static final Set<String> SLOTS=Set.of("top","hat","faceAcc","backAcc","hairItem","eyeItem","noseItem","mouthItem");
+    private static final Set<String> SLOTS=Set.of("top","bottom","onepiece","outer","neckAcc","hat","faceAcc","backAcc","hairItem","eyeItem","noseItem","mouthItem");
+    private static boolean bare(String slot,String id) { return "none".equals(id) || id.equals(BARE.get(slot)); }
+    /** 한벌옷을 입으면 상의 · 하의를, 상의나 하의를 입으면 한벌옷을 벗긴다 */
+    private static void exclusive(tools.jackson.databind.node.ObjectNode equipped,String slot) {
+        if("onepiece".equals(slot)) { equipped.remove("top"); equipped.remove("bottom"); }
+        else if("top".equals(slot) || "bottom".equals(slot)) equipped.remove("onepiece");
+    }
     private UUID player(UUID account) {
         UUID p=db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
             .orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","로그인이 필요합니다."));
@@ -147,7 +156,7 @@ public class CustomizationService {
             .query((rs,i)->Map.of("id",rs.getObject("id"),"name",rs.getString("name"),"outfit",json.readTree(rs.getString("outfit")),
                 "at",rs.getTimestamp("created_at").toInstant())).list(),"limit",MAX_OUTFITS);
     }
-    /** 지금 입은 옷(윗옷 · 모자 · 얼굴/등 액세서리 · 신발/바지 색)을 코디로 저장 */
+    /** 지금 입은 옷(상의 · 하의 · 한벌옷 · 아우터 · 목/얼굴/등 소품 · 모자 · 신발/바지 색)을 코디로 저장 */
     public Map<String,Object> saveOutfit(UUID account,String name) {
         UUID p=player(account);
         String n=name==null?"":name.strip();
@@ -157,7 +166,7 @@ public class CustomizationService {
         int count=db.sql("SELECT count(*) FROM player_outfits WHERE player_id=?").param(p).query(Integer.class).single();
         if(count>=MAX_OUTFITS) throw new ApiProblem(422,"OUTFIT_LIMIT","코디는 "+MAX_OUTFITS+"개까지 저장할 수 있어요. 안 쓰는 코디를 지워 주세요.");
         var outfit=json.createObjectNode();
-        for(String s:OUTFIT_SLOTS) outfit.put(s,equipped.has(s)?equipped.path(s).asText():s.equals("top")?"tee":"none");
+        for(String s:OUTFIT_SLOTS) outfit.put(s,equipped.has(s)?equipped.path(s).asText():BARE.getOrDefault(s,"none"));
         for(String c:List.of("shoe","pants")) if(base.has(c)) outfit.put(c,base.path(c).asText());
         var id=db.sql("INSERT INTO player_outfits(player_id,name,outfit) VALUES(?,?,CAST(? AS jsonb)) RETURNING id").params(p,n,json.writeValueAsString(outfit)).query(UUID.class).single();
         return Map.of("id",id,"name",n,"outfit",outfit);
@@ -178,10 +187,11 @@ public class CustomizationService {
             List<String> missing=new ArrayList<>();
             for(String s:OUTFIT_SLOTS) {
                 String item=outfit.path(s).asText("none");
-                if(item.equals("none") || item.equals("tee") && s.equals("top")) equipped.remove(s);
+                if(bare(s,item)) equipped.remove(s);
                 else if(stock.containsKey(item) && s.equals(catalog.item(item).path("slot").asText())) equipped.put(s,item);
                 else missing.add(item);
             }
+            if(equipped.has("onepiece")) exclusive(equipped,"onepiece");
             for(String c:List.of("shoe","pants")) { String v=outfit.path(c).asText(""); if(HEX.matcher(v).matches()) base.put(c,v); }
             update(p,"equipped",equipped); update(p,"base_look",base);
             Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("missing",missing);
@@ -212,11 +222,12 @@ public class CustomizationService {
         return once(p,"CUSTOMIZATION_EQUIP",key,Map.of("slot",slot,"itemId",id),operation->{
             if(column(p,"base_look").isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
             var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped");
-            if("none".equals(id) || ("top".equals(slot) && "tee".equals(id))) equipped.remove(slot);
+            if(bare(slot,id)) equipped.remove(slot);
             else {
                 var item=catalog.item(id);
                 if(!slot.equals(item.path("slot").asText()) || !stock(p).containsKey(id)) throw new ApiProblem(422,"NOT_OWNED","보유한 아이템만 맞는 부위에 장착할 수 있습니다.");
                 if(slot.equals("hairItem") && !column(p,"base_look").path("type").asText().equals("human")) throw new ApiProblem(422,"HUMAN_ONLY","헤어는 사람 캐릭터 전용입니다.");
+                exclusive(equipped,slot);
                 equipped.put(slot,id);
             }
             update(p,"equipped",equipped);return view(p);

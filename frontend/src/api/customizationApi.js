@@ -7,7 +7,7 @@ export const customizationApi = {
   house: (items, revision, key) => call('PUT', '/me/customization/house', { items, revision }, key),
   // 👕 옷장: 얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색 (무료)
   base: (patch, key) => call('PUT', '/me/customization/base', patch, key),
-  // 코디: { items: [{ id, name, outfit: { top, hat, faceAcc, backAcc, shoe, pants }, at }], limit }
+  // 코디: { items: [{ id, name, outfit: { top, bottom, onepiece, outer, neckAcc, hat, faceAcc, backAcc, shoe, pants }, at }], limit }
   outfits: () => call('GET', '/me/customization/outfits'),
   saveOutfit: (name) => call('POST', '/me/customization/outfits', { name }),
   deleteOutfit: (id) => call('DELETE', `/me/customization/outfits/${encodeURIComponent(id)}`),

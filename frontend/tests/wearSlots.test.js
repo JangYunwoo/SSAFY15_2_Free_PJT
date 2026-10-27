@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import CATALOG from '../../shared/customization.json' with { type: 'json' };
+
+// 캐릭터 얼굴 캔버스 흉내 (node 에는 DOM 이 없음)
+const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
+globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
+const { Avatar, defaultLook, outfitOf } = await import('../src/game/character.js');
+const { WEAR_SLOTS, BARE, wearPatch, CUSTOM_ITEMS } = await import('../src/data/customization.js');
+
+const SLOTS = WEAR_SLOTS.map(([s]) => s);
+const wearables = CATALOG.items.filter((it) => SLOTS.includes(it.slot));
+const look = (patch) => ({ ...defaultLook(), ...patch });
+
+test('옷 부위: 상의 · 하의 · 한벌옷 · 아우터 · 목 소품 · 모자 · 얼굴 · 등 소품 (기존 옷은 새 부위로)', () => {
+  assert.deepEqual(SLOTS, ['top', 'bottom', 'onepiece', 'outer', 'neckAcc', 'hat', 'faceAcc', 'backAcc']);
+  const slot = (id) => CUSTOM_ITEMS[id].slot;
+  assert.equal(slot('hoodie_yellow'), 'top');
+  assert.equal(slot('stripe_navy'), 'top');
+  assert.equal(slot('jacket_brown'), 'outer');
+  for (const id of ['dress_pink', 'overalls_denim', 'racing_suit']) assert.equal(slot(id), 'onepiece');
+  // 새 아이템 19개 · 가격 · 부위
+  const added = { tank_white: ['top', 180], blouse_pintuck: ['top', 380], shirt_white: ['top', 350], skirt_h_black: ['bottom', 400], slacks_black: ['bottom', 450],
+    padding_brown: ['outer', 850], zipup_white_crop: ['outer', 480], zipup_pink: ['outer', 480], jacket_tailored_black: ['outer', 700], suit_jacket_black: ['outer', 750],
+    ssafy_hood_blue: ['outer', 500], ssafy_hood_white: ['outer', 500], ssafy_hood_black: ['outer', 500], beanie_cat_beige: ['hat', 450], beanie_cat_stripe: ['hat', 450],
+    beanie_bunny_pink: ['hat', 480], earring_silver_ring: ['faceAcc', 220], necklace_gold_chain: ['neckAcc', 550], tie_black: ['neckAcc', 250] };
+  assert.equal(Object.keys(added).length, 19);
+  for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);
+  assert.equal(new Set(CATALOG.items.map((it) => it.id)).size, CATALOG.items.length, '아이템 id 는 겹치지 않음');
+});
+
+test('한벌옷을 입으면 상의 · 하의를 벗고, 상의나 하의를 입으면 한벌옷을 벗음 (서버 CustomizationService 와 같은 규칙)', () => {
+  assert.deepEqual(wearPatch('onepiece', 'dress_pink'), { onepiece: 'dress_pink', top: 'tee', bottom: 'pants' });
+  assert.deepEqual(wearPatch('top', 'tank_white'), { top: 'tank_white', onepiece: 'none' });
+  assert.deepEqual(wearPatch('bottom', 'skirt_h_black'), { bottom: 'skirt_h_black', onepiece: 'none' });
+  assert.deepEqual(wearPatch('outer', 'padding_brown'), { outer: 'padding_brown' });
+  assert.deepEqual(wearPatch('top', BARE.top), { top: 'tee' }, '기본 티셔츠로 벗을 때는 그 부위만');
+});
+
+test('겹쳐 입기: 한벌옷이 상의 · 하의 자리를 차지 · 없으면 기본 티셔츠 · 기본 청바지', () => {
+  const plain = outfitOf(look({}));
+  assert.equal(plain.top.style, 'tee'); assert.equal(plain.bottom.style, 'pants'); assert.equal(plain.onepiece, null);
+  const layered = outfitOf(look({ top: 'tank_white', bottom: 'slacks_black', outer: 'padding_brown', neckAcc: 'necklace_gold_chain' }));
+  assert.deepEqual([layered.top.id, layered.bottom.id, layered.outer.id, layered.neck.id], ['tank_white', 'slacks_black', 'padding_brown', 'necklace_gold_chain']);
+  const dress = outfitOf(look({ onepiece: 'dress_pink', top: 'tank_white', bottom: 'slacks_black' }));
+  assert.equal(dress.onepiece.id, 'dress_pink'); assert.equal(dress.top, null); assert.equal(dress.bottom, null);
+  // 옛 저장 · 손님 상점 옷: top 에 든 원피스 · 재킷도 제 부위로 (재킷 속은 기본 티셔츠)
+  assert.equal(outfitOf(look({ top: 'dress_lilac' })).onepiece.id, 'dress_lilac');
+  const jacket = outfitOf(look({ top: 'jacket_brown' }));
+  assert.equal(jacket.outer.id, 'jacket_brown'); assert.equal(jacket.top.style, 'tee');
+  // 레이싱 NPC: top 에 슈트 + 사람마다 색
+  assert.deepEqual(outfitOf(look({ top: 'racing_suit', topColors: ['#ff0000', '#000000'] })).onepiece.colors, ['#ff0000', '#000000']);
+});
+
+test('모든 옷 · 소품이 사람 · 동물 몸에 그려지고, 상점 아이콘이 찍을 그 부위 메시가 있음', () => {
+  for (const type of ['human', 'cat']) for (const it of wearables) {
+    const av = new Avatar(look({ type, ...wearPatch(it.slot, it.id) }));
+    assert.ok(av.meshes.some((m) => m.userData.part === it.slot), `${type} ${it.id}`);
+  }
+});
+
+test('아우터를 입으면 윗옷 소매는 숨고 아우터 소매 · 민소매는 팔이 맨살', () => {
+  const armParts = (av) => new Set(['armL', 'armR'].flatMap((j) => { const s = []; av.joints[j].traverse((o) => o.isMesh && s.push(o.userData.part)); return s; }));
+  const shirt = armParts(new Avatar(look({ top: 'shirt_white' })));
+  assert.ok(shirt.has('top'));
+  const suit = armParts(new Avatar(look({ top: 'shirt_white', outer: 'suit_jacket_black' })));
+  assert.ok(suit.has('outer')); assert.ok(!suit.has('top'));
+  const tank = armParts(new Avatar(look({ top: 'tank_white' })));
+  assert.ok(!tank.has('top'), '민소매는 소매가 없음');
+});
+
+test('머리를 덮는 모자를 쓰면 양쪽 번 머리는 모자 속으로', () => {
+  const buns = (av) => av.joints.head.children.filter((m) => m.isMesh && m.userData.part === 'body' && m.geometry.parameters?.widthSegments === 16 && m.position.y > 0).length;
+  const bare = new Avatar(look({ hairStyle: 'buns' })), hat = new Avatar(look({ hairStyle: 'buns', hat: 'beanie_cat_beige' }));
+  assert.ok(buns(bare) > buns(hat));
+});
