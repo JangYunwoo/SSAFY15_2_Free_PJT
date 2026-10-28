@@ -16,16 +16,19 @@ const ROAD_GAP = 1;    // 차도 칸에서 이만큼(칸) 떨어진 곳에만 �
 export const inDowntownRect = (x, z) => DOWNTOWN_RECTS.some(([x0, x1, z0, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
 
 // 도로를 깐 지도에서 블록 안 빈 잔디 칸 → 포장 칸 (map.downtown 표시)
+//  블록 안 원래 포장 칸(강남역·코엑스 같은 랜드마크 앞마당)은 바닥 그림만 같은 회색으로 (map.downtownFloor · 빌딩 자리는 아님)
 export function paintDowntown(map) {
-  const down = new Uint8Array(NX * NZ), rail = new Set(map.transport?.railTiles || []);
+  const down = new Uint8Array(NX * NZ), floor = new Uint8Array(NX * NZ), rail = new Set(map.transport?.railTiles || []);
   for (let k = 0; k < NX * NZ; k++) {
     const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
     if (!inDowntownRect(x, z) || map.gu[k] < 0) continue;
+    if (map.tile[k] === T.PLAZA) { floor[k] = 1; continue; }
     if (map.tile[k] !== T.GRASS || map.zone[k] !== ZN.NONE || map.roadClass?.[k] || map.express[k] !== EX.NONE || map.railReserve?.[k] || rail.has(k)) continue;
     down[k] = 1;
     map.tile[k] = T.PLAZA;
   }
   map.downtown = down;
+  map.downtownFloor = floor;
   return down;
 }
 

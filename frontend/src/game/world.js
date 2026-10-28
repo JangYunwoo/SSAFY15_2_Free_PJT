@@ -430,7 +430,7 @@ export class World {
       // 황토 보행로(T.PATH)와 시멘트 차도(T.ROAD, 강변도로 제외)는 따로 그림
       path: this.field((k) => m.tile[k] === T.PATH),
       plaza: this.field((k) => m.tile[k] === T.PLAZA),
-      city: this.field((k) => !!m.downtown?.[k]), // 강남 도심 블록 바닥 (gangnamCity.js · 회색 보도블록)
+      city: this.field((k) => !!(m.downtown?.[k] || m.downtownFloor?.[k])), // 강남 도심 블록 바닥 (gangnamCity.js · 회색 보도블록 · 블록 안 랜드마크 앞마당도)
       soil: this.field((k) => m.tile[k] === T.SOIL),
     };
     this.landField = F.land;
