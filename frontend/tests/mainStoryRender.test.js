@@ -79,10 +79,12 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
 });
 
-// Value: protects=chat and reaction controls never cover an expanded story panel on narrow screens; fails_when=the bottom HUD becomes visible over the panel again; why_new=height limits alone still allowed overlap at tablet widths; seam=style.css; no_claim=wide desktop placement
-test('expanded story panel hides narrow-screen chat until collapsed', async () => {
+// Value: protects=chat and reaction controls stay visible below the expanded story without covering it; fails_when=chat is hidden or absolutely overlaps the card again; why_new=players need both controls at once; seam=style.css; no_claim=exact pixel gap
+test('expanded story panel and chat share the bounded HUD column', async () => {
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(css, /@media \(max-width:\s*900px\)\s*\{\s*#hud:has\(\.main-story-card:not\(\.collapsed\)\) #chatBox\s*\{[^}]*display:\s*none;/);
+  assert.match(css, /\.hud-tl\s*\{[^}]*bottom:[^;}]+;[^}]*display:\s*flex;[^}]*overflow:\s*hidden;/);
+  assert.match(css, /#chatBox\s*\{[^}]*position:\s*static;[^}]*margin-top:\s*auto;/);
+  assert.doesNotMatch(css, /#hud:has\(\.main-story-card:not\(\.collapsed\)\) #chatBox\s*\{[^}]*display:\s*none;/);
 });
 
 // Value: protects=players can collapse the large story panel and reopen it without losing progress; fails_when=the toggle or controlled content relationship is removed; why_new=the panel previously had no dismiss affordance; seam=MainStoryCard.jsx; no_claim=browser animation

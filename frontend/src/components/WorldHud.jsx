@@ -216,6 +216,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <TutorialCard engine={engine} />
         <MainStoryCard engine={engine} />
         <OnboardingCard engine={engine} />
+        {visible && engine && <ChatBox engine={engine} />}
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
@@ -270,7 +271,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
       {show && marketTutorialOpen && <CasinoTutorial content={MARKET_TUTORIAL} onClose={closeMarketTutorial} />}
       <ReportDialog />
-      {visible && engine && <ChatBox engine={engine} />}
       {placing && (
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> 놓을 자리를 골라요
