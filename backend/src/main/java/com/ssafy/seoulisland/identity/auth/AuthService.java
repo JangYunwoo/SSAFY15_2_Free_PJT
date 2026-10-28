@@ -188,7 +188,7 @@ public class AuthService {
                     "캐릭터 생성 뒤에는 마이페이지에서 닉네임을 변경해 주세요.");
         }
         if (players.existsByNickname(nickname)) {
-            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "'" + nickname + "'은(는) 이미 다른 주민이 쓰는 이름이에요. 다른 이름을 입력해 주세요.");
         }
 
         try {
@@ -201,7 +201,7 @@ public class AuthService {
                 throw ApiV1Exception.notFound();
             }
         } catch (DataIntegrityViolationException e) {
-            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "'" + nickname + "'은(는) 이미 다른 주민이 쓰는 이름이에요. 다른 이름을 입력해 주세요.");
         }
         events.publishEvent(new NicknameChanged(principal.playerId(), nickname));
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);

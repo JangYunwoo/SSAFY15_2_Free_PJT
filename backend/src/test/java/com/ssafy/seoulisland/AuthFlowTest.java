@@ -206,6 +206,37 @@ class AuthFlowTest {
     }
 
     @Test
+    @DisplayName("한글 닉네임: 가입 · 주민 만들기 무료 변경 · 다시 로그인 · 내 정보가 모두 된다")
+    void koreanNickname() {
+        String suffix = uniqueSuffix();
+        String loginId = "kor" + suffix;
+        Res signup = send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", loginId, "password", "carcarcar1", "nickname", "가" + suffix.substring(0, 6)), null);
+        assertThat(signup.status()).isEqualTo(201);
+        Res login = send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "carcarcar1"), null);
+        assertThat(login.status()).isEqualTo(200);
+        Res csrf = send("GET", "/api/v1/auth/csrf", null, login.cookie());
+        Map<String, String> header = Map.of((String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+        String korean = "한글" + suffix.substring(0, 4);
+        Res renamed = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", korean), login.cookie(), header);
+        assertThat(renamed.status()).as(String.valueOf(renamed.body())).isEqualTo(200);
+        Res me = send("GET", "/api/v1/me", null, login.cookie());
+        assertThat(me.status()).as(String.valueOf(me.body())).isEqualTo(200);
+        assertThat(me.child("player").get("nickname")).isEqualTo(korean);
+        Res dup = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", "가" + suffix.substring(0, 6)), login.cookie(), header);
+        assertThat(dup.status()).isEqualTo(200); // 원래 이름으로 되돌리기는 허용
+        Res other = send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", "kor2" + suffix, "password", "carcarcar1", "nickname", "나" + suffix.substring(0, 6)), null);
+        assertThat(other.status()).isEqualTo(201);
+        Res taken = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", "나" + suffix.substring(0, 6)), login.cookie(), header);
+        assertThat(taken.status()).isEqualTo(409);
+        assertThat(String.valueOf(taken.body())).contains("다른 이름을 입력해 주세요");
+        Res again = send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "carcarcar1"), null);
+        assertThat(again.status()).as(String.valueOf(again.body())).isEqualTo(200);
+        assertThat(send("GET", "/api/v1/me", null, again.cookie()).status()).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("GitLab OAuth 신규 계정은 일반 회원이며 닉네임 중복을 만들지 않는다")
     void gitLabCreatesRegularUniqueAccounts() {
         String suffix = uniqueSuffix().replace("-", "");
