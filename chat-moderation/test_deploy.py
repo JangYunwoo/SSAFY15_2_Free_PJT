@@ -12,6 +12,9 @@ set -eu
 state="$FAKE_DOCKER_STATE"
 printf '%s\n' "$*" >> "$state/log"
 case "$1" in
+  info)
+    if [ "$FAKE_SCENARIO" = denied ]; then exit 1; fi
+    if [ "$FAKE_SCENARIO" = sudo_required ] && [ "${FAKE_SUDO:-0}" != 1 ]; then exit 1; fi;;
   build) exit 0;;
   container)
     name="${@: -1}"
@@ -48,6 +51,8 @@ class DeploymentTest(unittest.TestCase):
             root = Path(folder)
             (root / 'docker').write_text(FAKE, encoding='utf-8', newline='\n')
             (root / 'docker').chmod(0o755)
+            (root / 'sudo').write_text('#!/usr/bin/env bash\nexport FAKE_SUDO=1\nshift\nexec \"$@\"\n', encoding='utf-8', newline='\n')
+            (root / 'sudo').chmod(0o755)
             (root / 'seoulisland-laya-prod').touch()
             env = dict(os.environ, FAKE_DOCKER_STATE=str(root).replace('\\','/'), FAKE_SCENARIO=scenario)
             # Bash PATH uses colon separators, including on Windows.
@@ -64,6 +69,17 @@ class DeploymentTest(unittest.TestCase):
             self.assertTrue((root / 'seoulisland-laya-prod').exists(), result.stderr)
             self.assertFalse((root / 'seoulisland-laya-candidate').exists())
             return result.returncode, log
+
+    def test_existing_sudo_access_is_used_when_socket_access_is_denied(self):
+        code, log = self.run_scenario('sudo_required')
+        self.assertEqual(code, 0)
+        self.assertIn('run -d', log)
+
+    def test_missing_docker_access_fails_without_touching_service(self):
+        code, log = self.run_scenario('denied')
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('stop ', log)
+        self.assertNotIn('run -d', log)
 
     def test_current_healthy_model_is_not_rebuilt_or_restarted(self):
         code, log = self.run_scenario('already_current')

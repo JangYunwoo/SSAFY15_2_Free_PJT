@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # Run on the existing EC2 shell runner. Bind only loopback; chat uses rules while warming up.
 set -euo pipefail
+# EC2's shell runner runs as ubuntu; use its existing non-interactive sudo access
+# when the Docker socket is not accessible directly. Do not change groups or permissions.
+if ! docker info >/dev/null 2>&1; then
+  if sudo -n docker info >/dev/null 2>&1; then
+    docker() { command sudo -n docker "$@"; }
+  else
+    echo 'Docker is inaccessible to this runner, including existing non-interactive sudo' >&2
+    exit 1
+  fi
+fi
 cd "$(dirname "$0")"
 name=seoulisland-laya-prod
 candidate=seoulisland-laya-candidate
