@@ -122,7 +122,7 @@ public class StoryProgressionService {
         requireActive(playerId);
         requireKimssafyTutorial();
         completeStep(playerId, 1, "LEARN_CONTROLS", Map.of("movement", true, "dialog", true, "map", true));
-        if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
+        if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TALK_TO_GANGNAM_LOCAL");
     }
 
     @Transactional
@@ -254,14 +254,12 @@ public class StoryProgressionService {
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
         // 초기 베타에서 1단계 도중이던 계정도 새 여섯 과제를 처음부터 이어 간다.
-        if (p.chapter() == 1 && ("LEARN_CONTROLS".equals(p.step()) || "DISCOVER_FIRST_PLACE".equals(p.step()))
-                && !hasStep(playerId, "TOUR_GWANGHWAMUN")) {
-            setStepIf(playerId, p.step(), "TOUR_GWANGHWAMUN");
+        if (p.chapter() == 1 && "LEARN_CONTROLS".equals(p.step())) {
+            setStepIf(playerId, "LEARN_CONTROLS", "TALK_TO_GANGNAM_LOCAL");
             p = progress(playerId);
         }
-        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
-            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step())) {
+            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "CHECK_COEX_POSTER");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {

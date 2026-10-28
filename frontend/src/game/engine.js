@@ -494,7 +494,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         } else if (m.act && !personalStoryNpc(m.code)) n.npc.command(m);
         // 대화 멈춤 (5-5): 누가 말을 걸면 모든 화면에서 멈춤 (hold = 끝 시각 서버 ms, 0 이면 풀림 → 계획표 자리로 따라잡기). 같이 다니는 화면은 무시
         if (m.hold !== undefined && !personalStoryNpc(m.code)) n.npc.walker.hold(m.hold ? (m.hold - serverNow()) / 1000 : 0, { by: m.by || null, wake: !!m.wake });
-        if (m.say && (m.from !== net.me || m.promise)) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
+        if (!personalStoryNpc(m.code) && m.say && (m.from !== net.me || m.promise)) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
         // 약속 시각 (설계 14-2 9단계, 알림은 내가 owner 일 때만): 주민이 내 옆에 나타나 먼저 말 걸고 같이 감
         if (m.promise && m.say && m.from === net.me) { sfx.talk(); toast(`🤙 ${npcShown(m.code, n.def.name)}: ${m.say}`); }
       },
@@ -1084,7 +1084,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
     } else if (lookCode === 'kpop' && save.member && save.authenticated
       && ['TALK_TO_GANGNAM_LOCAL', 'RETURN_TO_GANGNAM_LOCAL'].includes(mainStory.snapshot?.currentStep)) {
-      void mainStory.localNpcTalked().catch(() => {});
+      void mainStory.localNpcTalked()
+        .then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
+        .catch((e) => toast(e?.message || '유나 임무 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
     }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
     if (dialog.talk) dialog.tick = setInterval(() => { if (dialog === opened && !opened.thinking) pushDialog(); else if (dialog !== opened) clearInterval(opened.tick); }, 15000);
@@ -1095,9 +1097,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function closeDialog() {
     const code = dialog?.talk && save.member ? dialog.talk.def.code : null;
+    const personalGuide = code && personalStoryNpc(code);
     if (dialog?.tick) clearInterval(dialog.tick);
     dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
-    if (code) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
+    if (code && !personalGuide) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
   }
   function islandClock() {
     return `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`;
@@ -2960,39 +2963,22 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   updateHomePlate();
 
   let mainStoryApproachOwner = null;
-  let mainStoryJourneyAt = 0;
-  let mainStoryTour = { owner: null, last: null, distance: 0, sending: false };
+  let mainStoryRefreshAt = 0;
   const GANGNAM_KIMSSAFY = Object.freeze({ x: 27.8, z: 51.0, name: '강남의 김싸피' });
-  function updateMainStoryJourney(dt) {
+  function updateMainStoryJourney() {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
     const rangi = llmNpcs.get('rangi');
     const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE';
     if (!active) {
       if (rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
-      mainStoryTour = { owner: save.playerId, last: null, distance: 0, sending: false };
       return;
     }
     const now = performance.now();
-    if (rangi && now >= mainStoryJourneyAt) {
-      mainStoryJourneyAt = now + 2500;
-      rangi.npc.walker.stage(GANGNAM_KIMSSAFY);
+    if (rangi?.npc.walker.mode !== 'story') rangi?.npc.walker.stage(GANGNAM_KIMSSAFY);
+    if (now >= mainStoryRefreshAt) {
+      mainStoryRefreshAt = now + 30_000;
       void mainStory.refresh().catch(() => {});
-    }
-    if (mainStoryTour.owner !== save.playerId || snapshot.currentStep !== 'TOUR_GWANGHWAMUN') {
-      mainStoryTour = { owner: save.playerId, last: snapshot.currentStep === 'TOUR_GWANGHWAMUN' ? player.position.clone() : null, distance: 0, sending: false };
-      return;
-    }
-    const last = mainStoryTour.last;
-    if (last) {
-      const moved = Math.hypot(player.position.x - last.x, player.position.z - last.z);
-      if (moved <= Math.max(1.5, dt * 20)) mainStoryTour.distance += moved;
-    }
-    mainStoryTour.last = player.position.clone();
-    const fromPlaza = Math.hypot(player.position.x - 0.5, player.position.z + 3);
-    if (!mainStoryTour.sending && mainStoryTour.distance >= 18 && fromPlaza >= 6 && fromPlaza <= 35) {
-      mainStoryTour.sending = true;
-      mainStory.completeTour().catch(() => { mainStoryTour.sending = false; });
     }
   }
 
@@ -3020,9 +3006,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (startNavigationTo(target).ok) toast('코엑스 포스터까지 걷는 길을 표시했어요.');
       return;
     }
-    await mainStory.coexPosterChecked();
-    sfx.gold();
-    toast('데모데이 포스터를 확인했어요. 강남역의 유나에게 돌아가세요.');
+    try {
+      await mainStory.coexPosterChecked();
+      sfx.gold();
+      toast('데모데이 포스터를 확인했어요. 강남역의 유나에게 돌아가세요.');
+    } catch (e) {
+      toast(e?.message || '포스터 확인 상태를 갱신하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    }
   }
 
   async function mainStoryWalkingChallenge() {
@@ -3065,17 +3055,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mainStoryWalkingChallenge,
     async refreshWallet() {
       await save.refreshCoins();
-    },
-    setKimssafyFollow(following) {
-      const enabled = !!following;
-      prefs.set('mainStory.kimssafyFollow', enabled);
-      ui.set({ mainStoryFollowing: enabled });
-      const rangi = llmNpcs.get('rangi');
-      if (rangi && !enabled && rangi.npc.walker.followId === '__main_story_player__') rangi.npc.walker.goHome();
-      if (rangi && enabled && player && mode === 'world') {
-        rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
-      }
-      toast(enabled ? '김싸피가 다시 함께 다녀요.' : '김싸피 동행을 멈췄어요. 퀘스트는 그대로 진행돼요.');
     },
     coopRelease: () => coop.release(true),
     coopStrike: () => coop.strike(),

@@ -126,6 +126,17 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void legacyPhaseOneStepsReconcileIntoTheGangnamFlow() {
+        jdbc.update("UPDATE main_story_progress SET current_step='LEARN_CONTROLS' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
+
+        jdbc.update("UPDATE main_story_progress SET current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
+    }
+
+    @Test
     void existingAccountIsEnrolledWithoutChangingItsWallet() {
         UUID accountId = UUID.randomUUID();
         UUID existingPlayer = UUID.randomUUID();

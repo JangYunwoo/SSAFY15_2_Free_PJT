@@ -113,6 +113,17 @@ test('the COEX dialog action runs the Gangnam errand instead of opening the gara
   assert.match(engineSource, /b\.action === 'main_story_gangnam_errand'\) \{ closeDialog\(\); await mainStoryGangnamErrand\(\); return; \}/);
 });
 
+test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
+  assert.match(engineSource, /!personalStoryNpc\(m\.code\) && m\.say/);
+  assert.match(engineSource, /if \(code && !personalGuide\) npcApi\.leave\(code\)/);
+  assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
+});
+
+test('personal Kimssafy refreshes story progress at a bounded interval', () => {
+  assert.match(engineSource, /mainStoryRefreshAt = now \+ 30_000/);
+  assert.doesNotMatch(engineSource, /mainStoryJourneyAt|now \+ 2500/);
+});
+
 test('livelihood mission names the active job and its four-part progress', () => {
   mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'TRY_FISHING',
     completedSteps: [{ stepCode: 'TRY_DELIVERY' }, { stepCode: 'TRY_MINIGAME' }],

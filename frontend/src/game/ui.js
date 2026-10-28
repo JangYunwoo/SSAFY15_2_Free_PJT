@@ -12,7 +12,6 @@ const initial = {
   dusk: false,              // 해 질 녘~새벽: 노을 테마
   hint: true,               // 처음 "WASD로 걸어 보세요" 안내
   tutorial: null,           // 첫 산책 안내 카드 { step, total, title, key, text, find, done } (tutorial.js)
-  mainStoryFollowing: true, // 1단계 김싸피 동행 여부 (회원 설정과 동기화)
   howto: null,              // 처음 보는 기능 사용법 카드 { id, title, lines } (농장 · 내 차 · 바다낚시)
   tutorialDialogOpen: false, // 게임·시장 튜토리얼 대화 중 이동 입력 중지
   prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
