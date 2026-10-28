@@ -6,26 +6,14 @@ import * as THREE from 'three';
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
 const { Avatar, defaultLook, outfitOf, drawPortrait } = await import('../src/game/character.js');
-const { CUSTOM_ITEMS, SETS, setCost, wearPatch, fittingOutfit } = await import('../src/data/customization.js');
+const { CUSTOM_ITEMS, wearPatch, fittingOutfit } = await import('../src/data/customization.js');
 
 const look = (patch) => ({ ...defaultLook(), gender: 'f', hairStyle: 'bob', ...patch });
 const ANGEL = ['halo_angel', 'dress_angel_ruffle', 'socks_white_knee', 'shoes_pearl_mary'];
 
-test('엔젤 아이템 4종: 부위 · 가격 · 모양 · 세트는 정가보다 싸게', () => {
+test('엔젤 아이템 4종: 부위 · 가격 · 모양 (하나씩 따로 파는 아이템)', () => {
   const want = { halo_angel: ['hat', 350, 'halo'], dress_angel_ruffle: ['onepiece', 680, 'angeldress'], socks_white_knee: ['socks', 200, 'kneesocks'], shoes_pearl_mary: ['shoes', 420, 'maryjane'] };
   for (const [id, v] of Object.entries(want)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price, CUSTOM_ITEMS[id]?.style], v, id);
-  const set = SETS.find((s) => s.id === 'set_angel');
-  assert.deepEqual(set.items, ANGEL);
-  const { full, price } = setCost(set);
-  assert.equal(full, 1650);
-  assert.equal(price, set.price);
-  assert.ok(price < full && price >= full * 0.85, '약간 할인');
-});
-
-test('세트가: 이미 가진 건 빼고 세트가를 정가 비율대로 (서버 setCost 와 같은 반올림)', () => {
-  const set = SETS.find((s) => s.id === 'set_angel');
-  assert.equal(setCost(set, { halo_angel: 1 }).price, Math.round((1480 * 1300) / 1650));
-  assert.equal(setCost(set, Object.fromEntries(ANGEL.map((id) => [id, 1]))).price, 0);
 });
 
 test('엔젤 원피스는 한벌옷 규칙 그대로 (상의 · 하의를 벗김) · 나머지 셋은 서로 따로 입고 벗음', () => {
