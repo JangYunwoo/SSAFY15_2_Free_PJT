@@ -21,6 +21,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * DELETE /api/v1/me/friends/{playerId}             거절 · 신청 취소 · 친구 끊기 → 204
  * GET    /api/v1/me/messages/{playerId}?before=id  대화 30개 (받은 것은 읽음 처리) → { friend, items, more }
  * POST   /api/v1/me/messages/{playerId}            { text } → 201 { id, mine, text, at }
+ * POST   /api/v1/me/friends/{playerId}/flowers     꽃다발 하나 주기 (Idempotency-Key) → { friend, bond, bouquets }
  * </pre>
  *
  * 행위자는 세션에서만 나온다. 본문에 다른 필드가 오면 400 이다.
@@ -53,6 +54,12 @@ public class SocialController {
     ResponseEntity<?> remove(Authentication auth, @PathVariable UUID playerId) {
         social.remove(me(auth), playerId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/friends/{playerId}/flowers")
+    ResponseEntity<?> flower(Authentication auth, @PathVariable UUID playerId, @RequestHeader("Idempotency-Key") String key) {
+        var result = social.giveFlower(me(auth), playerId, key);
+        return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @GetMapping("/messages/{playerId}")

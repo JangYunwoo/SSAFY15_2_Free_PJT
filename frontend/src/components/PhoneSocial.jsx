@@ -45,6 +45,8 @@ export function FriendsApp({ engine }) {
 
 function Friends({ engine }) {
   const [state, reload] = useFriends();
+  const bouquets = useUi((s) => s.bouquets);
+  const target = state.bestFriendPoints || 10;
   const residents = useUi((s) => s.residents);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,12 +88,17 @@ function Friends({ engine }) {
       <h3 className="phone-sub">친구 {state.friends.length}</h3>
       {state.friends.length === 0 && <p className="phone-hint">아직 친구가 없어요. 섬에서 만난 주민에게 신청해 보세요!</p>}
       {state.friends.map((f) => (
-        <div key={f.playerId} className="phone-row friend-row">
+        <div key={f.playerId} className="phone-row friend-row bonded">
           <span className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} />
-          <b>{f.nickname}</b>
+          <b>{f.bestFriend && <span className="best-badge" title="베스트프렌드" aria-label="베스트프렌드">💗</span>}{f.nickname}</b>
+          <span className={`bond-gauge${f.bestFriend ? ' best' : ''}`} title={`친한 친구 ${Math.min(f.bond || 0, target)}/${target}`} aria-label={`친한 친구 점수 ${Math.min(f.bond || 0, target)}/${target}`}>
+            <i style={{ width: `${Math.min(100, ((f.bond || 0) / target) * 100)}%` }} /><em>{f.bestFriend ? '베프' : `${Math.min(f.bond || 0, target)}/${target}`}</em>
+          </span>
           <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '동글스울에 있어요' : '접속 안 함'}</small>
           <div className="friend-acts">
             {f.online && <button type="button" className="btn" title="친구 옆으로 자동으로 걸어가요" onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
+            <button type="button" className="btn" title={bouquets > 0 ? `꽃다발 보내기 (가진 것 ${bouquets}개)` : '꽃다발이 없어요 · 농부의마켓 꽃 부스에서 살 수 있어요'} aria-label={`${f.nickname}님에게 꽃 보내기`}
+              disabled={busy} onClick={async () => { setBusy(true); try { await engine.giveFlower(f.playerId, f.nickname); } finally { setBusy(false); reload(); } }}>💐</button>
             <button type="button" className="btn" title="메시지" onClick={() => engine.openDm(f)}>💬{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</button>
             <button type="button" className={`btn${sure === f.playerId ? ' warn' : ''}`} title="친구 끊기" disabled={busy}
               onClick={() => (sure === f.playerId ? act(() => socialApi.remove(f.playerId), () => `${f.nickname}님과 친구를 끊었어요`) : setSure(f.playerId))}>

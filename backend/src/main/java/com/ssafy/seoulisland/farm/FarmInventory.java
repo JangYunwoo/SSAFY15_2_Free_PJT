@@ -93,6 +93,10 @@ public class FarmInventory {
     }
 
     private UUID definition(String itemCode) {
+        // 텃밭 카탈로그 밖의 아이템(꽃다발 등)은 마이그레이션으로 넣어 둔 정의를 그대로 쓴다
+        if (!catalog.hasItem(itemCode))
+            return db.sql("SELECT id FROM item_definitions WHERE code=?").param(itemCode).query(UUID.class).optional()
+                    .orElseThrow(() -> new IllegalArgumentException("unknown item: " + itemCode));
         var def = catalog.itemDefinition(itemCode);
         db.sql("""
             INSERT INTO item_definitions(code,name,item_type,base_price,stackable,tradable)

@@ -115,6 +115,8 @@ public class CropCatalog {
 
     public List<ItemDef> itemDefinitions() { return new ArrayList<>(items.values()); }
 
+    public boolean hasItem(String itemCode) { return itemCode != null && items.containsKey(itemCode); }
+
     public ItemDef itemDefinition(String itemCode) {
         ItemDef def = items.get(itemCode);
         if (def == null) throw new IllegalArgumentException("not a farm item: " + itemCode);

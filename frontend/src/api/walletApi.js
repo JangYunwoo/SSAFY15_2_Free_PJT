@@ -25,6 +25,7 @@ export const walletApi = {
 export const ITEMS = {
   FRUIT: { name: '과일', icon: '🍎' },
   VEHICLE_TEMPLATE_SEOUL_CAR: { name: '동글스울 자동차', icon: '🚗' },
+  FLOWER_BOUQUET: { name: '꽃다발', icon: '💐' },
 };
 const KIND_ICON = { top: '👕', bottom: '👖', hat: '🧢', acc: '👓', furniture: '🛋️', hair: '💇', face: '🙂' };
 const FACE_ICON = { brows: '〰️', eyes: '👀', nose: '👃', mouth: '👄', cheek: '😊' }; // 성형외과 부위: eyes_sparkle → eyes

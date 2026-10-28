@@ -12,6 +12,7 @@ import { drawProp, wareGeometry, wareMaterial, wareMatrix } from './gyeongdongWa
 import { GYEONGDONG_MARKET_PLAN as P } from './gyeongdongMarketPlan.js';
 import { buildFountainFlowerbed } from './gyeongdongFlowerbed.js';
 import { fountainSeatAngles } from './gyeongdongFlowerbedPlan.js';
+import BOOTHS from '../../../shared/marketBooths.json' with { type: 'json' };
 export { GYEONGDONG_MARKET_PLAN } from './gyeongdongMarketPlan.js';
 
 // 농부의마켓 정사각형 광장 (부지 23×23 = 모델 ±7.67, 배율 1.5): 서쪽 면 입구 · 북 · 동 · 남 테두리 노점 · 남동 먹거리 · 정중앙 흰 돌 분수 + 둘레 꽃 화단
@@ -165,13 +166,22 @@ function addStall(ctx, stall) {
   ctx.col(stall.x - (along ? 1.05 : 0.44), stall.x + (along ? 1.05 : 0.44), stall.z - (along ? 0.44 : 1.05), stall.z + (along ? 0.44 : 1.05));
 }
 
+// 사기 · 팔기가 있는 부스 (shared/marketBooths.json · 서버 MarketBoothCatalog 와 같은 파일)
+const TRADE_BOOTHS = new Set(BOOTHS.booths.filter((b) => b.buys || b.sells?.length).map((b) => b.id));
+
 function addMerchant(ctx, stall) {
-  if (stall.id === 'fruit') return; // 과일 심부름 청과상 보리가 이 노점 주인 (quest.js)
-  const { world, l, s } = ctx, [name, tag, look, line] = MERCHANTS[stall.id], f = frame(stall.x, stall.z, stall.rot);
+  const { world, l, s } = ctx, f = frame(stall.x, stall.z, stall.rot);
+  if (stall.id === 'fruit') { // 과일 심부름 청과상 보리가 이 노점 주인 (quest.js) → 매대 오른쪽 끝에 과일 매입 자리
+    const [lx, lz] = f.at(1.35, 1.02);
+    world.interactables.push({ x: l.x + lx * s, z: l.z + lz * s, r: 0.9, kind: 'marketBooth', booth: 'fruit', label: '🍓 청과 노점에 과일 팔기', name: '청과상 보리', tag: '#d9772e', lines: ['과일을 가져왔어요?'] });
+    return;
+  }
+  const [name, tag, look, line] = MERCHANTS[stall.id];
   const [lx, lz] = f.at(0, 1.02), x = l.x + lx * s, z = l.z + lz * s;
   const def = { name, tag, look, lines: [line, '농부의마켓 광장을 천천히 둘러보세요.'] };
   const npc = new Villager(world, def, x, z, stall.rot); world.villagers.push(npc); // 광장 쪽(손님)을 봄
-  world.interactables.push({ x, z, r: 1.25, kind: stall.id === 'vegetable' ? 'marketFarmShop' : 'dialog', label: `${name}에게 말 걸기`, name, tag, lines: def.lines });
+  const trade = TRADE_BOOTHS.has(stall.id);
+  world.interactables.push({ x, z, r: 1.25, kind: trade ? 'marketBooth' : 'dialog', booth: stall.id, label: trade ? `${name}에게 사고팔기` : `${name}에게 말 걸기`, name, tag, lines: def.lines });
 }
 
 /** 광장 바닥: 회색빛 베이지 직사각형 블록을 엇갈려 쌓은 보도블록 (단색 면 + 가는 줄눈). */

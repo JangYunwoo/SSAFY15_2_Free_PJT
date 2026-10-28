@@ -198,4 +198,118 @@ class SocialPostgresTest {
         stranger.call("GET", "/me/messages/" + a.player, null, 403);
         stranger.say(a, "누구게", 403);
     }
+
+    // --- 🌸 꽃 주기 · 베스트프렌드 ---------------------------------------------
+
+    void bouquets(User u, int n) {
+        UUID def = db.sql("SELECT id FROM item_definitions WHERE code = 'FLOWER_BOUQUET'").query(UUID.class).single();
+        db.sql("""
+            INSERT INTO inventory_stacks (player_id, item_definition_id, quantity) VALUES (?, ?, ?)
+            ON CONFLICT (player_id, item_definition_id) DO UPDATE SET quantity = inventory_stacks.quantity + EXCLUDED.quantity
+            """).params(u.player, def, n).update();
+    }
+    int bouquetsOf(User u) {
+        return db.sql("""
+            SELECT coalesce(sum(s.quantity), 0) FROM inventory_stacks s JOIN item_definitions d ON d.id = s.item_definition_id
+            WHERE s.player_id = ? AND d.code = 'FLOWER_BOUQUET'""").param(u.player).query(Integer.class).single();
+    }
+    JsonNode flower(User from, User to, String key, int expected) throws Exception {
+        var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me/friends/" + to.player + "/flowers"))
+                .timeout(java.time.Duration.ofSeconds(10)).header("X-CSRF-TOKEN", from.token).header("Idempotency-Key", key);
+        var res = from.http.send(b.POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(res.statusCode()).as("flower: %s", res.body()).isEqualTo(expected);
+        return json.readTree(res.body());
+    }
+    /** 테스트용 "날짜 넘기기": 이 둘의 마지막 점수 날짜를 하루 전으로 */
+    void yesterday(User a, User b) {
+        db.sql("""
+            UPDATE friendships SET bond_day = bond_day - 1
+            WHERE LEAST(requester_id, addressee_id) = LEAST(:a, :b) AND GREATEST(requester_id, addressee_id) = GREATEST(:a, :b)
+            """).param("a", a.player).param("b", b.player).update();
+    }
+    JsonNode friendOf(User u, User other) throws Exception {
+        for (JsonNode f : u.friends().path("friends")) if (f.path("playerId").asText().equals(other.player.toString())) return f;
+        return null;
+    }
+
+    @Test void flowers_go_only_to_friends_score_once_a_day_and_make_best_friends_at_ten() throws Exception {
+        User a = new User(), b = new User(), stranger = new User();
+        bouquets(a, 20); bouquets(b, 5); bouquets(stranger, 1);
+        // 친구가 아니면 못 줌 (꽃다발도 그대로)
+        assertThat(flower(stranger, a, "s-1", 403).path("code").asText()).isEqualTo("NOT_FRIENDS");
+        assertThat(bouquetsOf(stranger)).isEqualTo(1);
+        a.ask(b, 201);
+        assertThat(flower(a, b, "pending", 403).path("code").asText()).isEqualTo("NOT_FRIENDS"); // 신청 중일 때도
+        b.call("POST", "/me/friends/" + a.player + "/accept", null, 200);
+
+        JsonNode first = flower(a, b, "a-1", 200);
+        assertThat(first.path("bond").path("points").asInt()).isEqualTo(1);
+        assertThat(first.path("bond").path("gained").asBoolean()).isTrue();
+        assertThat(bouquetsOf(a)).isEqualTo(19);
+        assertThat(bouquetsOf(b)).isEqualTo(6);
+        // 같은 키로 다시 와도 한 번만
+        flower(a, b, "a-1", 200);
+        assertThat(bouquetsOf(a)).isEqualTo(19);
+        // 같은 날 다시 주면 꽃은 가지만 점수는 그대로 · 상대가 줘도 같은 점수 (한 쌍에 하나)
+        JsonNode again = flower(b, a, "b-1", 200);
+        assertThat(again.path("bond").path("points").asInt()).isEqualTo(1);
+        assertThat(again.path("bond").path("gained").asBoolean()).isFalse();
+        assertThat(bouquetsOf(a)).isEqualTo(20);
+        // 받은 사람 메일함에 남음 (섬에 없어도 다음 접속 때 봄)
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id = ? AND kind = 'FLOWER_GIFT'").param(b.player).query(Integer.class).single()).isEqualTo(1);
+        assertThat(friendOf(a, b).path("bond").asInt()).isEqualTo(1);
+        assertThat(friendOf(b, a).path("bond").asInt()).isEqualTo(1);
+
+        // 하루씩 넘기며 10점까지 (테스트용 날짜 넘기기)
+        for (int day = 2; day <= 9; day++) {
+            yesterday(a, b);
+            JsonNode r = flower(day % 2 == 0 ? a : b, day % 2 == 0 ? b : a, "d-" + day, 200);
+            assertThat(r.path("bond").path("points").asInt()).isEqualTo(day);
+            assertThat(r.path("bond").path("bestFriend").asBoolean()).isFalse();
+        }
+        yesterday(a, b);
+        JsonNode ten = flower(a, b, "d-10", 200);
+        assertThat(ten.path("bond").path("points").asInt()).isEqualTo(10);
+        assertThat(ten.path("bond").path("becameBest").asBoolean()).isTrue();
+        // 둘 다 베스트프렌드 · 축하 메일 · 친구 목록 맨 위
+        User c = new User();
+        a.ask(c, 201); c.call("POST", "/me/friends/" + a.player + "/accept", null, 200);
+        assertThat(a.friends().path("friends").get(0).path("playerId").asText()).isEqualTo(b.player.toString());
+        assertThat(friendOf(a, b).path("bestFriend").asBoolean()).isTrue();
+        assertThat(friendOf(b, a).path("bestFriend").asBoolean()).isTrue();
+        assertThat(friendOf(a, c).path("bestFriend").asBoolean()).isFalse();
+        assertThat(a.friends().path("bestFriendPoints").asInt()).isEqualTo(10);
+        for (User u : new User[] {a, b})
+            assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id = ? AND kind = 'BEST_FRIEND'").param(u.player).query(Integer.class).single()).isEqualTo(1);
+
+        // 친구를 끊으면 점수 · 베스트프렌드도 처음부터
+        a.call("DELETE", "/me/friends/" + b.player, null, 204);
+        assertThat(flower(a, b, "after", 403).path("code").asText()).isEqualTo("NOT_FRIENDS");
+        a.ask(b, 201); b.call("POST", "/me/friends/" + a.player + "/accept", null, 200);
+        assertThat(friendOf(a, b).path("bond").asInt()).isZero();
+        assertThat(friendOf(a, b).path("bestFriend").asBoolean()).isFalse();
+    }
+
+    /** 농부의마켓 부스 API: JSON 본문을 그대로 읽고(필드 생략 가능) 업무 오류는 코드로 돌려줌 · 광장 밖에서는 못 팖 */
+    @Test void market_booth_api_reads_partial_bodies_and_reports_business_errors() throws Exception {
+        User a = new User();
+        assertThat(a.call("GET", "/me/market-booths/flower", null, 200).path("goods").get(0).path("price").asLong()).isEqualTo(150);
+        assertThat(a.call("GET", "/me/market-booths/nope", null, 404).path("code").asText()).isEqualTo("BOOTH_NOT_FOUND");
+        for (var c : new Object[][] {
+                {"vegetable", Map.of("crops", java.util.List.of(Map.of("itemCode", "CROP_LETTUCE", "quantity", 1))), 403, "NOT_AT_MARKET"},
+                {"ricecake", Map.of("all", true), 400, "BOOTH_DOES_NOT_BUY"}}) {
+            var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me/market-booths/" + c[0] + "/sell"))
+                    .header("X-CSRF-TOKEN", a.token).header("Content-Type", "application/json").header("Idempotency-Key", "k-" + c[0]);
+            var res = a.http.send(b.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(c[1]))).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(res.statusCode()).as("%s %s", c[0], res.body()).isEqualTo(c[2]);
+            assertThat(json.readTree(res.body()).path("code").asText()).isEqualTo(c[3]);
+        }
+    }
+
+    @Test void no_bouquet_means_no_gift() throws Exception {
+        User a = new User(), b = new User();
+        a.ask(b, 201); b.call("POST", "/me/friends/" + a.player + "/accept", null, 200);
+        assertThat(flower(a, b, "none", 422).path("code").asText()).isEqualTo("INSUFFICIENT_ITEM");
+        assertThat(friendOf(a, b).path("bond").asInt()).isZero();
+    }
 }
