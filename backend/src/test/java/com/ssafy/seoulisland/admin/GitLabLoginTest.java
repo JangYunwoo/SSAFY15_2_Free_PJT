@@ -140,6 +140,13 @@ class GitLabLoginTest {
         assertThat(LAST_TOKEN_FORM.get()).contains("code=abc").contains("client_secret=test-secret").contains("grant_type=authorization_code");
         assertThat(get("/api/v1/admin/audit?limit=1", first.cookie()).statusCode()).isEqualTo(200);
         assertThat(first.cookie()).startsWith("SEOULISLAND_ADMIN_SESSION=");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM player_vehicle_models pvm
+                  JOIN players p ON p.id = pvm.player_id
+                  JOIN auth_identities ai ON ai.account_id = p.account_id
+                 WHERE ai.provider = 'GITLAB' AND ai.provider_subject = 'teamone'
+                   AND pvm.model_code = 'racing-f1'
+                """, Long.class)).isEqualTo(1);
         // 게임 쪽 요청(헤더 없음)에는 콘솔 로그인이 안 따라간다
         HttpResponse<String> game = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
                 .header("Cookie", first.cookie()).GET().build(), HttpResponse.BodyHandlers.ofString());
@@ -149,6 +156,13 @@ class GitLabLoginTest {
         assertThat(get("/api/v1/admin/audit?limit=1", again.cookie()).statusCode()).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_identities WHERE provider = 'GITLAB' AND provider_subject = 'teamone'",
                 Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM business_operations bo
+                  JOIN players p ON p.id = bo.actor_player_id
+                  JOIN auth_identities ai ON ai.account_id = p.account_id
+                 WHERE ai.provider = 'GITLAB' AND ai.provider_subject = 'teamone'
+                   AND bo.operation_type = 'ADMIN_F1_GRANT'
+                """, Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 SELECT p.nickname FROM players p JOIN auth_identities ai ON ai.account_id = p.account_id
                  WHERE ai.provider = 'GITLAB' AND ai.provider_subject = 'teamone'
