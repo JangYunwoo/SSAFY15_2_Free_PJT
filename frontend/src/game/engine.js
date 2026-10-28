@@ -137,7 +137,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const tutorial = new Tutorial({
     touch: coarsePointer,
     member: () => save.member && save.authenticated,
-    onFinish: () => { if (mainStory.snapshot?.currentStep === 'LEARN_CONTROLS') void mainStory.tutorial(); },
+    onFinish: () => { if (mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'LEARN_CONTROLS') void mainStory.tutorial().catch(() => {}); },
   }); // 첫 산책 안내 · 처음 보는 기능 사용법
 
   // ---------- 렌더러 ----------
@@ -1157,7 +1157,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
       mainStory.refresh().then(async (snapshot) => {
-        if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentChapter === 1) await mainStory.meet();
+        if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1) await mainStory.meet();
         if (dialog === opened) {
           opened.personalStory = personalStoryNpc('rangi');
           const storyGuide = mainStory.presentation();
@@ -1169,7 +1169,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           pushDialog();
         }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
-    } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.currentStep === 'TALK_TO_LOCAL') {
+    } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
         .then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
@@ -2677,7 +2677,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if(big) void refreshPropertyBuildings();
     keys.clear(); goal = null; mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
-    if (big && mainStory.snapshot?.currentStep === 'OPEN_MAP') void mainStory.mapOpened().catch(() => {});
+    if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') void mainStory.mapOpened().catch(() => {});
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     sizeMinimap();
   }
@@ -3375,6 +3375,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'onboarding_restart') await npcOnboarding.restart();
           else if (b.action === 'onboarding_retry_generation') { await retryGenerationJob(npcOnboarding.snapshot?.evidence?.jobId); await npcOnboarding.refresh(); }
           else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
+          else if (b.action === 'main_story_pause') {
+            // 나중에 진행할게: 동행 · 안내만 멈춤 (updateMainStoryJourney 가 김싸피를 집으로 돌려보냄)
+            await mainStory.pause(); closeDialog();
+            toast('메인 스토리를 잠시 멈췄어요. 김싸피에게 다시 말을 걸면 이어서 진행해요.');
+            return;
+          } else if (b.action === 'main_story_resume') {
+            const resumed = await mainStory.resume();
+            if (resumed?.status === 'ACTIVE' && resumed.currentChapter === 1) await mainStory.meet();
+            if (dialog === d) {
+              d.personalStory = personalStoryNpc('rangi'); // 대화 자리(hold/leave)는 연 때의 personalStorySession 그대로
+              d.buttons = null; d.expand = null;
+              const guide = mainStory.presentation();
+              if (guide) { d.lines = [guide.speech]; d.i = 0; d.shown = 0; d.onboarding = { ...guide, speech: '' }; pushDialog(); return; }
+            }
+          }
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }

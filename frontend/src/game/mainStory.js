@@ -179,6 +179,11 @@ export class MainStory {
   license() { return this.mutate('license'); }
   combineClues() { return this.mutate('combineClues'); }
   walkingChallenge() { return this.mutate('walkingChallenge'); }
+  /** 김싸피 '나중에 진행할게' — 스토리 · 동행만 멈추고 자유 탐색 · 대화 · 해금 콘텐츠는 그대로 */
+  pause() { return this.mutate('pause'); }
+  /** 멈춘 차수 · 단계부터 다시 진행 */
+  resume() { return this.mutate('resume'); }
+  paused() { return this.snapshot?.status === 'PAUSED'; }
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
   /** 콘텐츠 등급(C/B/A)이 열렸는가 */
   unlockedTier(tier) { return tierUnlocked(this.snapshot, tier); }
@@ -198,7 +203,9 @@ export class MainStory {
       eyebrow: s?.status === 'COMPLETED' ? '메인 스토리 완료' : `${s?.currentChapter || 1}단계${phase?.title ? ` · ${phase.title}` : ''}`,
       title,
       objective,
-      reminder: s?.status === 'COMPLETED' ? '새로 열린 콘텐츠를 자유롭게 즐겨 보세요.' : '완료할 때까지 이 목표를 계속 안내해 줄게.',
+      reminder: s?.status === 'COMPLETED' ? '새로 열린 콘텐츠를 자유롭게 즐겨 보세요.'
+        : s?.status === 'PAUSED' ? '잠시 쉬는 중이에요. 김싸피에게 다시 말을 걸면 여기서부터 이어서 진행해요.'
+          : '완료할 때까지 이 목표를 계속 안내해 줄게.',
       jobs: s?.currentChapter === 2 ? LIVELIHOODS.map(([code, label], index) => ({
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
@@ -209,6 +216,10 @@ export class MainStory {
   presentation() {
     const s = this.snapshot;
     if (!s?.enabled || !s.enrolled || !s.kimssafyTutorialEnabled) return null;
+    if (s.status === 'PAUSED') {
+      return { speech: `다시 왔구나! ${s.act ? `${s.act}차 메인` : '메인 스토리'}은 멈춰 둔 곳 그대로 기다리고 있어. 이어서 진행할까? 그냥 이야기만 나눠도 좋아.`,
+        mission: this.mission(), buttons: [{ action: 'main_story_resume', label: '이어서 진행할게' }] };
+    }
     const buttons = [];
     if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
       buttons.push({ action: 'main_story_accept', label: STEP_META[s.currentStep][2] });
@@ -226,6 +237,7 @@ export class MainStory {
     const phaseTwoIntro = s.currentChapter === 2
       ? `서울 상경은 끝났어! ${firstTreasure ? '첫 번째 보물과 ' : ''}정착 지원금을 챙겼지. 이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
+    if (s.status === 'ACTIVE') buttons.push({ action: 'main_story_pause', label: '나중에 진행할게' });
     return { speech: `${phaseTwoIntro}${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
   }
   objective() { return COPY[this.snapshot?.currentStep] || COPY.ARRIVE_GWANGHWAMUN; }

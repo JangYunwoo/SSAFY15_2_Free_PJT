@@ -49,7 +49,8 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'AI_3D_TRANSFORM') return engine?.openGarage?.('create');
     if (snapshot.currentStep === 'USE_CREATION') return engine?.openGarage?.('mine');
   };
-  const actionable = !!GUIDE_LABEL[snapshot.currentStep];
+  const paused = snapshot.status === 'PAUSED';
+  const actionable = !paused && !!GUIDE_LABEL[snapshot.currentStep];
   return <>
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => mainStory.acknowledgeCompletion()} />}
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
@@ -66,13 +67,16 @@ export default function MainStoryCard({ engine }) {
       </li>)}
     </ol>
     <section className="main-story-objective" aria-label="현재 메인 스토리 목표">
-      <span>{mission.eyebrow}</span>
+      <span>{paused ? `⏸ 잠시 멈춤 · ${mission.eyebrow}` : mission.eyebrow}</span>
       <strong>{mission.title}</strong>
       <p>{mission.objective}</p>
       <small>{mission.reminder}</small>
     </section>
-    {mission.checklist.length > 0 && <StoryChecklist mission={mission} />}
-    {mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}`} aria-label="숨은 메인 미션">
+    {paused && <div className="tutorial-actions">
+      <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
+    </div>}
+    {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} />}
+    {!paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}`} aria-label="숨은 메인 미션">
       <span>✨ 선택 미션</span><strong>{mission.sideMission.title}</strong><p>{mission.sideMission.objective}</p>
       {mission.sideMission.status === 'COMPLETED'
         ? <small>완료 · 보너스 {mission.sideMission.rewardCoins.toLocaleString()}벨</small>

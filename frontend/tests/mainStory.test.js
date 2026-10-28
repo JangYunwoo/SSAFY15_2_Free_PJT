@@ -320,3 +320,37 @@ test('chapter checklist marks only the first unfinished task active', () => {
     { done: false, active: true }, { done: false, active: false },
   ]);
 });
+
+test('Kimssafy offers "나중에 진행할게" while active and a resume prompt while paused', async () => {
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, act: 1,
+    currentChapter: 2, currentStep: 'TRY_FISHING', assistLevel: 0, phases: [] };
+  const calls = [];
+  const story = new MainStory({
+    progress: async () => ({ ...base, status: 'ACTIVE' }),
+    pause: async () => { calls.push('pause'); return { ...base, status: 'PAUSED' }; },
+    resume: async () => { calls.push('resume'); return { ...base, status: 'ACTIVE' }; },
+  });
+  story.setOwner('player-1');
+  await story.refresh();
+  const active = story.presentation().buttons.map((b) => b.action);
+  assert.deepEqual(active, ['main_story_job_fishing', 'main_story_pause']);
+
+  await story.pause();
+  assert.equal(story.paused(), true);
+  const paused = story.presentation();
+  assert.deepEqual(paused.buttons, [{ action: 'main_story_resume', label: '이어서 진행할게' }]);
+  assert.match(paused.speech, /1차 메인/);
+  assert.match(story.mission().reminder, /다시 말을 걸면/);
+
+  await story.resume();
+  assert.equal(story.get().currentStep, 'TRY_FISHING');
+  assert.equal(story.paused(), false);
+  assert.deepEqual(calls, ['pause', 'resume']);
+});
+
+test('paused story stops companion follow and skips story events in the engine', () => {
+  assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter <= 3/);
+  assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter === 1\) await mainStory\.meet\(\)/);
+  assert.match(engineSource, /b\.action === 'main_story_pause'/);
+  assert.match(engineSource, /b\.action === 'main_story_resume'/);
+});

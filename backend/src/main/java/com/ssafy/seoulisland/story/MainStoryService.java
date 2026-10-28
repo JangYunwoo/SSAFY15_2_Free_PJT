@@ -102,6 +102,32 @@ public class MainStoryService {
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced());
     }
 
+    /**
+     * 김싸피 '나중에 진행할게': 메인 스토리와 동행을 멈춘다. 진행 위치(차수 · 단계)는 그대로 두고,
+     * 자유 탐색 · 대화 · 이미 해금한 콘텐츠는 계속 쓸 수 있다. 이미 멈춘 상태면 그대로 돌려준다.
+     */
+    @Transactional
+    public Snapshot pause(UUID playerId) {
+        requireEnabled();
+        Row row = row(playerId);
+        if ("COMPLETED".equals(row.status())) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 완료한 메인 스토리입니다.");
+        }
+        db.sql("UPDATE main_story_progress SET status='PAUSED',updated_at=now() WHERE player_id=? AND status='ACTIVE'")
+                .param(playerId).update();
+        return get(playerId);
+    }
+
+    /** 다시 김싸피와 대화하면 멈춘 차수 · 단계부터 이어 간다. 진행 중이거나 완료한 스토리는 그대로 둔다. */
+    @Transactional
+    public Snapshot resume(UUID playerId) {
+        requireEnabled();
+        row(playerId);
+        db.sql("UPDATE main_story_progress SET status='ACTIVE',updated_at=now() WHERE player_id=? AND status='PAUSED'")
+                .param(playerId).update();
+        return get(playerId);
+    }
+
     @Transactional
     public Snapshot acknowledgeCompletion(UUID playerId, int chapter) {
         requireEnabled();
