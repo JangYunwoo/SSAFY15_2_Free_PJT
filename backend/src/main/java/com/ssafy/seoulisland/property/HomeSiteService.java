@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
  * <ul>
  *   <li>사기: 집마다 새 필지(HOMESITE-…, 등급 HOME)를 만들고 기존 {@link PropertyService#buyParcel} 로 결제 · 소유 · 실내 공간 → 필지는 바로 판매 중지
  *       (FarmService 텃밭과 같은 방식). 그래서 판매 · 압류 · 무료 택시 · 입장 · 가구 배치는 기존 부동산 흐름 그대로다.</li>
- *   <li>놓기 · 옮기기 · 색 바꾸기: 처음 놓기는 무료, 옮기면 이사비, 색만 바꾸면 색칠비 (shared/home-sites.json).
+ *   <li>놓기 · 옮기기 · 모양 · 색 바꾸기: 처음 놓기는 무료, 옮기면 이사비, 모양(박공집 · 둥근 오두막 · 비늘 지붕집) · 색만 바꾸면 색칠비 (shared/home-sites.json).
  *       서버가 다시 확인: 격자 · 칸 지도(빈 땅) · 지금 내 섬 위치 근처 · 다른 집과의 간격(advisory lock + 겹침 금지 제약).</li>
  *   <li>섬의 모두가 본다: 공개 목록 + 바뀌면 커밋 뒤 섬 알림 {t:home}. 판매 · 압류로 집이 끝나면 {@link PropertyService#terminate} 가 내린다.</li>
  * </ul>
@@ -100,14 +100,15 @@ public class HomeSiteService {
             """).param(p).query(Long.class).single();
     }
 
-    // --- 놓기 · 옮기기 · 색 바꾸기 -----------------------------------------------
+    // --- 놓기 · 옮기기 · 모양 · 색 바꾸기 -----------------------------------------
 
-    private record Current(double x, double z, int rot, String roof, String wall, long revision) {}
+    private record Current(double x, double z, int rot, String style, String roof, String wall, long revision) {}
 
     @Transactional
-    public BusinessOperations.Result place(UUID account, UUID propertyId, double x, double z, int rot, String roof, String wall, String key) {
+    /** style: null 이면 지금 모양 그대로 (처음 놓으면 기본 모양) — 모양을 모르는 옛 화면도 그대로 쓰게 */
+    public BusinessOperations.Result place(UUID account, UUID propertyId, double x, double z, int rot, String style, String roof, String wall, String key) {
         UUID p = player(account);
-        String request = "home-place:%s:%s:%s:%d:%s:%s".formatted(propertyId, x, z, rot, roof, wall);
+        String request = "home-place:%s:%s:%s:%d:%s:%s:%s".formatted(propertyId, x, z, rot, style, roof, wall);
         return operations.execute(p, "HOME_PLACE", key, request, 200, op -> {
             var owned = db.sql("""
                 SELECT oa.owner_player_id, oa.lifecycle_status, pi.released_at IS NOT NULL AS released, pp.parcel_code
@@ -120,16 +121,19 @@ public class HomeSiteService {
             if ((boolean) owned[2]) throw new ApiProblem(409, "PROPERTY_ALREADY_SOLD", "이미 팔렸거나 압류된 집이에요.");
             if (!"ACTIVE".equals(owned[1])) throw new ApiProblem(409, "PROPERTY_SUSPENDED", "지금은 쓸 수 없는 집이에요.");
             if (!rules.validLook(roof, wall)) throw new ApiProblem(400, "INVALID_HOME_LOOK", "고를 수 없는 색이에요.");
+            if (style != null && !rules.validStyle(style)) throw new ApiProblem(400, "INVALID_HOME_LOOK", "고를 수 없는 모양이에요.");
             String spot = rules.spotError(x, z, rot);
             if ("INVALID".equals(spot)) throw new ApiProblem(400, "INVALID_HOME_SPOT", "집 자리를 다시 골라 주세요.");
             if (spot != null) throw new ApiProblem(422, "HOME_SPOT_BLOCKED", "빈 잔디에만 지을 수 있어요.", Map.of("reason", spot));
 
-            Current cur = db.sql("SELECT x, z, rot, roof_color, wall_color, revision FROM home_placements WHERE property_asset_id=? FOR UPDATE").param(propertyId)
-                    .query((rs, i) -> new Current(rs.getDouble(1), rs.getDouble(2), rs.getInt(3), rs.getString(4), rs.getString(5), rs.getLong(6))).optional().orElse(null);
+            Current cur = db.sql("SELECT x, z, rot, house_style, roof_color, wall_color, revision FROM home_placements WHERE property_asset_id=? FOR UPDATE").param(propertyId)
+                    .query((rs, i) -> new Current(rs.getDouble(1), rs.getDouble(2), rs.getInt(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(7)))
+                    .optional().orElse(null);
+            String shape = style != null ? style : cur != null ? cur.style : rules.defaultStyle();
             boolean moved = cur == null || cur.x != x || cur.z != z || cur.rot != rot;
-            boolean recolored = cur != null && (!cur.roof.equals(roof) || !cur.wall.equals(wall));
+            boolean recolored = cur != null && (!cur.style.equals(shape) || !cur.roof.equals(roof) || !cur.wall.equals(wall));
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-            if (!moved && !recolored) return view(propertyId, x, z, rot, roof, wall, cur.revision, 0, balance); // 같은 자리 · 같은 색: 아무것도 안 함
+            if (!moved && !recolored) return view(propertyId, x, z, rot, shape, roof, wall, cur.revision, 0, balance); // 같은 자리 · 같은 모양 · 색: 아무것도 안 함
 
             if (moved) {
                 // 운영자가 괴롭힘 배치로 철거하며 정한 기한까지는 새로 놓기 · 옮기기 금지 (색 바꾸기는 됨)
@@ -158,11 +162,11 @@ public class HomeSiteService {
             var r = rules.spacedRect(x, z, rot);
             long revision = cur == null ? 1 : cur.revision + 1;
             db.sql("""
-                INSERT INTO home_placements(property_asset_id,x,z,rot,roof_color,wall_color,x0,z0,x1,z1,revision)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT (property_asset_id) DO UPDATE SET x=EXCLUDED.x, z=EXCLUDED.z, rot=EXCLUDED.rot, roof_color=EXCLUDED.roof_color,
+                INSERT INTO home_placements(property_asset_id,x,z,rot,house_style,roof_color,wall_color,x0,z0,x1,z1,revision)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT (property_asset_id) DO UPDATE SET x=EXCLUDED.x, z=EXCLUDED.z, rot=EXCLUDED.rot, house_style=EXCLUDED.house_style, roof_color=EXCLUDED.roof_color,
                     wall_color=EXCLUDED.wall_color, x0=EXCLUDED.x0, z0=EXCLUDED.z0, x1=EXCLUDED.x1, z1=EXCLUDED.z1, revision=EXCLUDED.revision, updated_at=now()
-                """).params(propertyId, x, z, rot, roof, wall, r.x0() + EPS, r.z0() + EPS, r.x1() - EPS, r.z1() - EPS, revision).update();
+                """).params(propertyId, x, z, rot, shape, roof, wall, r.x0() + EPS, r.z0() + EPS, r.x1() - EPS, r.z1() - EPS, revision).update();
             if (moved && cur != null) {
                 // 옮긴 집 안에 있는 사람(주인 · 손님)은 나오면 새 문 앞으로
                 var d = rules.door(x, z, rot);
@@ -171,26 +175,26 @@ public class HomeSiteService {
                     WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)
                     """).params(d.retX(), d.retZ(), d.retYaw(), propertyId).update();
             }
-            Map<String, Object> home = item(propertyId, x, z, rot, roof, wall, revision, db.sql("SELECT nickname FROM players WHERE id=?").param(p).query(String.class).single());
+            Map<String, Object> home = item(propertyId, x, z, rot, shape, roof, wall, revision, db.sql("SELECT nickname FROM players WHERE id=?").param(p).query(String.class).single());
             events.publishEvent(new IslandBroadcast(Map.of("t", "home", "op", "put", "home", home)));
-            return view(propertyId, x, z, rot, roof, wall, revision, fee, balance);
+            return view(propertyId, x, z, rot, shape, roof, wall, revision, fee, balance);
         });
     }
 
-    private static Map<String, Object> view(UUID propertyId, double x, double z, int rot, String roof, String wall, long revision, long fee, long balance) {
+    private static Map<String, Object> view(UUID propertyId, double x, double z, int rot, String style, String roof, String wall, long revision, long fee, long balance) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("propertyId", propertyId);
-        m.put("placement", Map.of("x", x, "z", z, "rot", rot, "roof", roof, "wall", wall, "revision", revision));
+        m.put("placement", Map.of("x", x, "z", z, "rot", rot, "style", style, "roof", roof, "wall", wall, "revision", revision));
         m.put("fee", fee);
         m.put("coinBalance", balance);
         return m;
     }
 
-    private static Map<String, Object> item(UUID propertyId, double x, double z, int rot, String roof, String wall, long revision, String ownerName) {
+    private static Map<String, Object> item(UUID propertyId, double x, double z, int rot, String style, String roof, String wall, long revision, String ownerName) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("propertyId", propertyId.toString());
         m.put("ownerName", ownerName);
-        m.put("x", x); m.put("z", z); m.put("rot", rot); m.put("roof", roof); m.put("wall", wall); m.put("revision", revision);
+        m.put("x", x); m.put("z", z); m.put("rot", rot); m.put("style", style); m.put("roof", roof); m.put("wall", wall); m.put("revision", revision);
         return m;
     }
 
@@ -199,13 +203,13 @@ public class HomeSiteService {
     @Transactional(readOnly = true)
     public Map<String, Object> list() {
         List<Map<String, Object>> items = new ArrayList<>(db.sql("""
-            SELECT hp.property_asset_id, pl.nickname, hp.x, hp.z, hp.rot, hp.roof_color, hp.wall_color, hp.revision
+            SELECT hp.property_asset_id, pl.nickname, hp.x, hp.z, hp.rot, hp.roof_color, hp.wall_color, hp.revision, hp.house_style
             FROM home_placements hp
             JOIN property_instances pi ON pi.owned_asset_id = hp.property_asset_id AND pi.released_at IS NULL
             JOIN owned_assets oa ON oa.id = hp.property_asset_id
             JOIN players pl ON pl.id = oa.owner_player_id
             ORDER BY hp.placed_at, hp.property_asset_id
-            """).query((rs, i) -> item(rs.getObject(1, UUID.class), rs.getDouble(3), rs.getDouble(4), rs.getInt(5), rs.getString(6), rs.getString(7),
+            """).query((rs, i) -> item(rs.getObject(1, UUID.class), rs.getDouble(3), rs.getDouble(4), rs.getInt(5), rs.getString(9), rs.getString(6), rs.getString(7),
                 rs.getLong(8), rs.getString(2))).list());
         return Map.of("items", items);
     }

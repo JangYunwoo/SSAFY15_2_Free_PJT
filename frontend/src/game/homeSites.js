@@ -15,6 +15,8 @@ import { REALTY_OFFICE, REALTY_DOOR } from './realtyOfficeSite.js';
 
 export const HOME_RULES = RULES;
 export const ROOF_COLORS = RULES.roofColors, WALL_COLORS = RULES.wallColors;
+export const HOUSE_STYLES = RULES.styles; // 집 모양 (박공집 · 둥근 오두막 · 비늘 지붕집) — 첫째가 기본 (서버 house_style 기본값과 같음)
+export const houseStyle = (id) => (HOUSE_STYLES.find((s) => s.id === id) || HOUSE_STYLES[0]).id;
 export const roofHex = (id) => (ROOF_COLORS.find((c) => c.id === id) || ROOF_COLORS[0]).hex;
 export const wallHex = (id) => (WALL_COLORS.find((c) => c.id === id) || WALL_COLORS[0]).hex;
 export const homeYaw = (rot) => (((rot % 4) + 4) % 4) * Math.PI / 2;

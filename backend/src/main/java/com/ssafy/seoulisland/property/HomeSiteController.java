@@ -21,11 +21,12 @@ import org.springframework.web.bind.annotation.RestController;
  * 배치형 단독주택 (규칙 shared/home-sites.json · {@link HomeSiteService}).
  *
  * <pre>
- * GET  /api/v1/home-sites                                  섬에 선 집 전부 [{ propertyId, ownerName, x, z, rot, roof, wall, revision }] (손님도)
+ * GET  /api/v1/home-sites                                  섬에 선 집 전부 [{ propertyId, ownerName, x, z, rot, style, roof, wall, revision }] (손님도)
  * POST /api/v1/home-sites/purchase                         Idempotency-Key, { roof, wall } → 201 { propertyId, spaceId, price, coinBalance, look, placement:null }
  *                                                          409 HOME_LIMIT_REACHED | PROPERTY_LIMIT_REACHED · 422 INSUFFICIENT_COIN · 400 INVALID_HOME_LOOK
- * PUT  /api/v1/me/properties/{propertyId}/home-placement   Idempotency-Key, { x, z, rot, roof, wall } → 200 { propertyId, placement, fee, coinBalance }
- *                                                          처음 놓기 무료 · 옮기면 이사비 · 색만 바꾸면 색칠비 · 같으면 아무것도 안 함
+ * PUT  /api/v1/me/properties/{propertyId}/home-placement   Idempotency-Key, { x, z, rot, style?, roof, wall } → 200 { propertyId, placement, fee, coinBalance }
+ *                                                          처음 놓기 무료 · 옮기면 이사비 · 모양 · 색만 바꾸면 색칠비 · 같으면 아무것도 안 함
+ *                                                          style 을 안 보내면 지금 모양 그대로 (처음 놓으면 기본 모양)
  *                                                          400 INVALID_HOME_SPOT | INVALID_HOME_LOOK · 422 HOME_SPOT_BLOCKED{reason} | INSUFFICIENT_COIN
  *                                                          409 HOME_SPOT_TAKEN | HOME_TOO_FAR | NOT_ON_ISLAND | HOME_PLACEMENT_BANNED{until} | PROPERTY_SUSPENDED | PROPERTY_ALREADY_SOLD · 404 PROPERTY_NOT_OWNED
  * </pre>
@@ -40,7 +41,7 @@ public class HomeSiteController {
     record Look(String roof, String wall) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
-    record Spot(@NotNull Double x, @NotNull Double z, @NotNull Integer rot, String roof, String wall) {
+    record Spot(@NotNull Double x, @NotNull Double z, @NotNull Integer rot, String style, String roof, String wall) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
 
@@ -57,7 +58,7 @@ public class HomeSiteController {
 
     @PutMapping("/me/properties/{propertyId}/home-placement")
     ResponseEntity<?> place(Authentication auth, @PathVariable UUID propertyId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Spot body) {
-        var r = homes.place(account(auth), propertyId, body.x(), body.z(), body.rot(), body.roof(), body.wall(), key);
+        var r = homes.place(account(auth), propertyId, body.x(), body.z(), body.rot(), body.style(), body.roof(), body.wall(), key);
         return ResponseEntity.status(r.status()).body(r.body());
     }
 }

@@ -199,7 +199,7 @@ export function PlacedHomes({ api, playerId, compact = false }) {
           <tbody>
             {list.map((h) => (
               <tr key={h.propertyId} className={h.banUntil ? 'warn' : ''}>
-                <td>{h.name}<br /><small>{h.roof} 지붕 · {h.wall} 벽</small></td>
+                <td>{h.name}<br /><small>{h.style || 'gable'} · {h.roof} 지붕 · {h.wall} 벽</small></td>
                 <td>{h.owner}{h.banUntil && <><br /><small>놓기 금지 ~{when(h.banUntil)}</small></>}</td>
                 <td><code>{h.x.toFixed(1)}, {h.z.toFixed(1)}</code></td>
                 <td>{when(h.placedAt)}<br /><small>{when(h.updatedAt)}</small></td>
