@@ -4,6 +4,7 @@ import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from
 import { MARKET_TUTORIAL, marketTutorialKey, hasSeenMarketTutorial, markMarketTutorialSeen } from '../game/marketTutorial.js';
 import CasinoTutorial from './CasinoTutorial.jsx';
 import Dialog from './Dialog.jsx';
+import HudMenu from './HudMenu.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import ElevatorPanel from './ElevatorPanel.jsx';
 import BagPanel from './BagPanel.jsx';
@@ -195,11 +196,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   }, [hudScale, show]);
   // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
   useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
-  useEffect(() => {
-    const closeOutside = (event) => { if (worldMenu.current?.open && !worldMenu.current.contains(event.target)) worldMenu.current.open = false; };
-    document.addEventListener('pointerdown', closeOutside);
-    return () => document.removeEventListener('pointerdown', closeOutside);
-  }, []);
 
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
@@ -224,7 +220,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {!inside && <button type="button" className="pill btn-pill hud-battle-launch" onClick={() => engine?.openBattleRoyale()}>
           <span aria-hidden="true">🎨</span><span>그림 총 배틀로얄<small>대전 · 총 제작 · 연습</small></span><span aria-hidden="true">›</span>
         </button>}
-        <details ref={worldMenu} className="hud-menu" onToggle={fitWorldMenu} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); worldMenu.current.open = false; worldMenu.current.querySelector('summary')?.focus(); } }}>
+        <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>메뉴<span className="hud-menu-chevron" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 4.6 6 7.6 9 4.6" /></svg></span></summary>
           <nav className="hud-menu-items" aria-label="섬 메뉴" onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
@@ -248,7 +244,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
                 title={description} onClick={() => engine?.setMarketCamera(id)}>{label}</button>)}
             </div>}
           </nav>
-        </details>
+        </HudMenu>
         <VoiceControls engine={engine} />
         <TutorialCard engine={engine} />
         {account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}

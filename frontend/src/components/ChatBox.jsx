@@ -17,7 +17,11 @@ export default function ChatBox({ engine }) {
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef(null), logRef = useRef(null);
 
-  useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 0); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [open]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [chat, open]);
 
@@ -28,7 +32,7 @@ export default function ChatBox({ engine }) {
   const onKey = (e) => {
     if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
     if (e.key === 'Enter') { e.preventDefault(); send(); }
-    else if (e.key === 'Escape') { setText(''); engine.closeChat(); }
+    else if (e.key === 'Escape') { e.preventDefault(); setText(''); engine.closeChat(); }
   };
 
   return (
