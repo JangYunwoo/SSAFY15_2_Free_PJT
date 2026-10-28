@@ -724,7 +724,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function syncOthers(dt, t, show) {
     const p = player.position;
     if (show) placeLabels.measureHud(); // DOM 읽기를 이름표 쓰기보다 먼저
-    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && cam.fpT < 0.5 });
+    const localCar = car.driving
+      ? { x: car.pos.x, z: car.pos.z, h: car.heading, y: car.root.position.y, body: car.body, tpl: car.tpl }
+      : null;
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && cam.fpT < 0.5, localCar });
     placeLabels.update(camera, { show, me: p, others });
     if (mode === 'world') {
       const talking = dialog?.talk?.def.code;
