@@ -197,17 +197,43 @@ class MainStorySixPhasePostgresTest {
         reward("QUEST_REWARD", run, null, 100);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID gameOperation = operation("MINIGAME_RUN", "living-game");
-        reward("GAME_REWARD", gameOperation, gameOperation, 30);
+        UUID ordinaryRun = acceptedMinigame("fruit", null);
+        UUID ordinaryOperation = operation("MINIGAME_RUN", "living-game-fruit");
+        reward("GAME_REWARD", ordinaryRun, ordinaryOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+
+        UUID keyboardRun = acceptedMinigame("kpop", "KEYBOARD");
+        UUID keyboardOperation = operation("MINIGAME_RUN", "living-game-keyboard");
+        reward("GAME_REWARD", keyboardRun, keyboardOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+
+        UUID paradeRun = acceptedMinigame("parade", "MEDIAPIPE");
+        UUID paradeOperation = operation("MINIGAME_RUN", "living-game-parade");
+        reward("GAME_REWARD", paradeRun, paradeOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+
+        UUID mediaPipeRun = acceptedMinigame("kpop", "MEDIAPIPE");
+        UUID gameOperation = operation("MINIGAME_RUN", "living-game-mediapipe");
+        reward("GAME_REWARD", mediaPipeRun, gameOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");
 
         reward("FISH_SALE", UUID.randomUUID(), null, 10);
         var farm = story.get(playerId);
         assertThat(farm.currentStep()).isEqualTo("TRY_FARMING");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
-        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(660);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(750);
 
-        reward("FARM_CROP_SELL", UUID.randomUUID(), null, 45);
+        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
+        UUID saleWithoutHarvest = operation("FARM_CROP_SELL", "story-farm-sale-without-harvest");
+        itemTransaction(crop, -1, "FARM_CROP_SELL", saleWithoutHarvest, "-2 seconds");
+        reward("FARM_CROP_SELL", saleWithoutHarvest, saleWithoutHarvest, 45);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FARMING");
+
+        UUID harvest = operation("FARM_HARVEST", "story-farm-harvest");
+        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
+        UUID earnedSale = operation("FARM_CROP_SELL", "story-farm-earned-sale");
+        itemTransaction(crop, -1, "FARM_CROP_SELL", earnedSale, "2 seconds");
+        reward("FARM_CROP_SELL", earnedSale, earnedSale, 45);
         var vehicle = story.get(playerId);
         assertThat(vehicle.currentChapter()).isEqualTo(3);
         assertThat(vehicle.currentStep()).isEqualTo("WALKING_CHALLENGE");
@@ -217,7 +243,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
         // 1차 메인 완료 보상 100벨은 차수 전환과 함께 한 번만
         assertThat(claims("ACT1_C_EXPERIENCE")).isOne();
-        assertThat(balance()).isEqualTo(660 + 45 + 100);
+        assertThat(balance()).isEqualTo(750 + 45 + 45 + 100); // 농장 지원금 후 750 + 수확 없는 판매 45 + 수확 후 판매 45 + 1차 완료 100
         assertThat(vehicle.claimedRewards()).anySatisfy(reward -> {
             assertThat(reward.code()).isEqualTo("ACT1_C_EXPERIENCE");
             assertThat(reward.amount()).isEqualTo(100);
@@ -426,9 +452,25 @@ class MainStorySixPhasePostgresTest {
         return id;
     }
 
+    private UUID acceptedMinigame(String gameId, String inputMode) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins,input_mode)
+                VALUES (?,?,?,1,now()-interval '1 minute','ACCEPTED',now(),100,30,?)
+                """, id, playerId, gameId, inputMode);
+        return id;
+    }
+
     private void reward(String reason, UUID reasonId, UUID operation, long amount) {
         long balance = jdbc.queryForObject("UPDATE players SET coin_balance=coin_balance+? WHERE id=? RETURNING coin_balance", Long.class, amount, playerId);
         jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?,?,?,?,?,?)",
                 UUID.randomUUID(), playerId, amount, balance, reason, reasonId, operation);
+    }
+
+    private void itemTransaction(UUID item, int quantity, String reason, UUID operation, String age) {
+        jdbc.update("""
+                INSERT INTO item_transactions(id,player_id,item_definition_id,quantity_delta,reason_type,reason_id,business_operation_id,created_at)
+                VALUES (?,?,?,?,?,?,?,now()+(?::interval))
+                """, UUID.randomUUID(), playerId, item, quantity, reason, operation, operation, age);
     }
 }

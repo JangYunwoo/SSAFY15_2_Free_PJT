@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ranking;
+import com.ssafy.seoulisland.minigame.MinigameDtos.StartRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitResult;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
@@ -38,8 +39,8 @@ public class MinigameController {
     }
 
     @PostMapping("/{id}/start")
-    Ticket start(@CurrentPlayer PlayerPrincipal me, @PathVariable String id) {
-        return service.start(me.playerId(), id);
+    Ticket start(@CurrentPlayer PlayerPrincipal me, @PathVariable String id, @RequestBody(required = false) StartRequest body) {
+        return service.start(me.playerId(), id, body == null ? null : body.inputMode());
     }
 
     @GetMapping("/{id}/rankings")

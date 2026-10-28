@@ -164,6 +164,15 @@ test('livelihood mission names the active job and its four-part progress', () =>
   ]);
 });
 
+test('livelihood minigame requires the MediaPipe K-pop pose challenge', () => {
+  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
+  const mission = mainStory.mission();
+  assert.match(mission.objective, /MediaPipe/);
+  assert.match(mission.objective, /K-팝 포즈/);
+  assert.match(engineSource, /it\.kind === 'minigame' && it\.game === 'kpop'/);
+  assert.match(engineSource, /MediaPipe 몸 인식/);
+});
+
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {
   const expected = {
     TRY_DELIVERY: 'main_story_job_delivery',

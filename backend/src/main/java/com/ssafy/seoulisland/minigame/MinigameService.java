@@ -100,17 +100,25 @@ public class MinigameService {
     }
 
     public Ticket start(UUID playerId, String gameId) {
+        return start(playerId, gameId, null);
+    }
+
+    public Ticket start(UUID playerId, String gameId, String inputMode) {
         soloGame(gameId);
         // 콘텐츠 등급 잠금 (app.story.features.content-tier-gates, 기본 꺼짐): 잠긴 등급은 티켓을 주지 않는다. 지금 임무가 요구하는 판은 예외.
         tierGate.requirePlayable(playerId, gameId);
+        String mode = switch (inputMode == null ? "" : inputMode) {
+            case "MEDIAPIPE", "KEYBOARD" -> inputMode;
+            default -> null;
+        };
         return tx.execute(status -> {
             lockPlayer(playerId);
             db.sql("UPDATE minigame_runs SET status='ABANDONED' WHERE player_id=? AND status='OPEN'").param(playerId).update();
             UUID id = UUID.randomUUID();
             long seed = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
-            db.sql("INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at) VALUES (?, ?, ?, ?, ?)")
-                    .params(id, playerId, gameId, seed, at).update();
+            db.sql("INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at, input_mode) VALUES (?, ?, ?, ?, ?, ?)")
+                    .params(id, playerId, gameId, seed, at, mode).update();
             return new Ticket(id, gameId, seed, at.toInstant().toString());
         });
     }

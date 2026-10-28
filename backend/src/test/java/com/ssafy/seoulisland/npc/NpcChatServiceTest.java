@@ -450,7 +450,7 @@ class NpcChatServiceTest {
         assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "meta", "", List.of(), false, null).withBond("new"));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
-        assertThat(sent.getFirst().content()).contains("너는 '김싸피'야", "파란 셔츠의 스무 살 청년", "약속하지 마", "scared").doesNotContain("주민하나");
+        assertThat(sent.getFirst().content()).contains("너는 '김싸피'야", "파란 셔츠를 입은 스무 살 청년", "약속하지 마", "scared").doesNotContain("주민하나");
         int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
         assertThat(sent).hasSize(1 + examples + 2 + 1);
         assertThat(sent.get(2).content()).startsWith("{\"emotion\":"); // 모델과 같은 칸 순서

@@ -61,6 +61,10 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform { excludeTags 'postgres' }
+    // Spring integration classes retain application contexts and HTTP clients.
+    // Bound each worker lifetime so the full suite stays below its heap ceiling.
+    forkEvery = 75
+    maxHeapSize = '768m'
 }
 
 tasks.register('postgresTest', Test) {

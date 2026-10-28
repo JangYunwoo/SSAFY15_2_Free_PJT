@@ -75,7 +75,7 @@ export class MiniGame {
   // ---------- 진행 ----------
   start() {
     if (!this.chosen) { this.showIntro(); return; }
-    if (!this.practice) this.onStart?.(this.meta.id); // 판 티켓 (S9): 회원이면 서버가 이 판의 시작 시각을 기록
+    if (!this.practice) this.onStart?.(this.meta.id, this.camChoice?.on ? 'MEDIAPIPE' : this.camChoice ? 'KEYBOARD' : null); // 판 티켓 (S9): 회원이면 서버가 이 판의 시작 시각을 기록
     this.practiceT = PRACTICE_SEC;
     this.time = this.duration; this.score = 0; this.combo = 0; this.maxCombo = 0;
     this.hearts = this.maxHearts; this.hitFlash = 0;
