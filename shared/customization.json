@@ -1054,6 +1054,26 @@
       "kind": "face"
     },
     {
+      "id": "eyes_sassy",
+      "name": "새침한 남색 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "sassy"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_glance",
+      "name": "곁눈질 갈색 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "glance"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -1139,6 +1159,26 @@
       "slot": "mouthItem",
       "patch": {
         "mouth": "pout"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_laugh",
+      "name": "함박 웃는 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "laugh"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_wavy",
+      "name": "물결 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "wavy"
       },
       "price": 250,
       "kind": "face"

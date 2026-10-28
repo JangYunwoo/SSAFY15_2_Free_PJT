@@ -875,6 +875,45 @@ function drawFace(g, look, closed) {
     g.beginPath(); g.ellipse(0, 0, 0.86, 0.92, 0, sx > 0 ? PI * 1.97 : PI * 0.62, sx > 0 ? PI * 2.38 : PI * 1.03); g.lineWidth = 0.09; g.stroke();
     g.restore();
   });
+  // 새침한 남색 눈 (네 번째 참고 사진): 볼록한 눈두덩 + 굵은 윗눈꺼풀 선이 눈 위쪽을 덮음 (코 쪽 끝이 조금 처짐) + 아래가 밝은 남색 눈동자
+  //  + 큰 반사광 · 작은 반사광 (두 눈 같은 방향) + 바깥 끝이 위로 말린 속눈썹 · 크기는 두 눈 사이 대비 너비 0.5 · 보이는 높이 0.3
+  const sassy = (sx) => eyeAt(sx * 1.95, -0.3, () => {
+    const L = 0.9, ye = -0.02, ya = -0.3;
+    const lid = () => { g.moveTo(-sx * L, ye + 0.1); g.quadraticCurveTo(0, 2 * ya - ye, sx * L, ye); };
+    lidCap(ya + 0.02, L, 0.6, 0.04, PEACH);
+    g.save(); g.beginPath(); lid(); g.lineTo(sx * L, 1.2); g.lineTo(-sx * L, 1.2); g.closePath(); g.clip();
+    ell(0, 0.12, 0.86, 0.66, '#f6f2ec'); g.clip();
+    const ix = -sx * 0.12, iy = 0.14;
+    const gr = g.createLinearGradient(0, iy - 0.62, 0, iy + 0.62);
+    gr.addColorStop(0, '#1f2a72'); gr.addColorStop(0.6, '#33489f'); gr.addColorStop(1, '#5a78cf');
+    soft(() => ell(ix, iy, 0.62, 0.64, gr));
+    // 눈꺼풀이 드리운 그늘 (눈꺼풀 선 바로 아래)
+    g.save(); g.translate(0, 0.1); g.beginPath(); lid(); g.lineWidth = 0.3; g.strokeStyle = 'rgba(30,20,40,0.25)'; g.filter = 'blur(1.2px)'; g.stroke(); g.restore();
+    ell(ix - 0.22, iy - 0.06, 0.17, 0.13, '#ffffff'); ell(ix + 0.26, iy + 0.22, 0.07, 0.07, '#ffffff');
+    g.restore();
+    g.save(); g.filter = 'blur(0.4px)'; g.strokeStyle = '#3d2416';
+    g.beginPath(); lid(); g.lineWidth = 0.24; g.stroke();
+    g.beginPath(); g.moveTo(sx * L * 0.96, ye - 0.02); g.quadraticCurveTo(sx * (L + 0.2), ye - 0.04, sx * (L + 0.28), ye - 0.3); g.lineWidth = 0.14; g.stroke();
+    g.restore();
+  });
+  // 곁눈질 갈색 눈 (다섯 번째 참고 사진): 가로로 넓은 흰자 + 한쪽으로 쏠린 갈색 눈동자 (두 눈 같은 방향) + 굵은 윗눈꺼풀 선
+  //  · 바깥 끝 속눈썹 둘 · 바깥 아래 가는 선 · 크기는 두 눈 사이 대비 너비 0.53 · 높이 0.47
+  const glance = (sx) => eyeAt(sx * 1.95, -0.4, () => {
+    const ix = 0.32, iy = 0.02;
+    g.save(); ell(0, 0, 0.92, 0.8, '#f9f6ef'); g.clip();
+    const gr = g.createRadialGradient(ix, iy + 0.15, 0.05, ix, iy, 0.6);
+    gr.addColorStop(0, '#a8754c'); gr.addColorStop(0.6, '#8a5a36'); gr.addColorStop(1, '#5e3a22');
+    soft(() => { ell(ix, iy, 0.54, 0.6, gr); ell(ix + 0.04, iy, 0.26, 0.3, '#3a2214'); });
+    ell(ix - 0.12, iy - 0.2, 0.09, 0.08, 'rgba(255,255,255,0.85)');
+    soft(() => ell(0, -0.78, 1.0, 0.38, 'rgba(60,40,28,0.25)')); // 윗눈꺼풀 그늘
+    g.restore();
+    g.save(); g.filter = 'blur(0.4px)'; g.strokeStyle = '#3e2416';
+    g.beginPath(); g.ellipse(0, 0.06, 0.94, 0.86, 0, PI * 1.02, PI * 1.98); g.lineWidth = 0.24; g.stroke();
+    g.beginPath(); g.moveTo(sx * 0.74, -0.56); g.quadraticCurveTo(sx * 1.0, -0.64, sx * 1.14, -0.86); g.lineWidth = 0.13; g.stroke();
+    g.beginPath(); g.moveTo(sx * 0.88, -0.3); g.quadraticCurveTo(sx * 1.1, -0.32, sx * 1.24, -0.5); g.lineWidth = 0.12; g.stroke();
+    g.beginPath(); g.ellipse(0, 0, 0.92, 0.8, 0, sx > 0 ? PI * 1.97 : PI * 0.62, sx > 0 ? PI * 2.38 : PI * 1.03); g.lineWidth = 0.09; g.stroke();
+    g.restore();
+  });
 
   for (const sx of [-1, 1]) {
     switch (look.eyes) {
@@ -895,6 +934,8 @@ function drawFace(g, look, closed) {
       case 'drowsy': (closed ? lidShut : (s) => halfLid(s, '#c6c7d3', '#a2a1ae', null, [0.12, 0.24], '#b0b2c2'))(sx); break;
       case 'doe': (closed ? lashShut : doe)(sx); break;
       case 'sage': (closed ? lashShut : sage)(sx); break;
+      case 'sassy': (closed ? lidShut : sassy)(sx); break;
+      case 'glance': (closed ? lashShut : glance)(sx); break;
       case 'smug': (closed ? lidShut : (s) => halfLid(s, '#cd9f7a', '#b08262', '#e2bc98', [0.26, 0.1], null, 0.52))(sx); break;
       default: (closed ? dotShut : dot)(sx);
     }
@@ -973,6 +1014,19 @@ function drawFace(g, look, closed) {
       const gr = g.createLinearGradient(0, -0.08, 0, 0.12); gr.addColorStop(0, '#9a6a52'); gr.addColorStop(1, '#b88a70');
       g.save(); g.filter = 'blur(0.5px)'; shape(); g.fillStyle = gr; g.fill();
       g.beginPath(); g.moveTo(-0.36, 0.06); g.quadraticCurveTo(0, -0.2, 0.36, 0.06); g.lineWidth = 0.1; g.strokeStyle = '#8a5535'; g.stroke(); g.restore();
+    }
+    else if (look.mouth === 'laugh') { // 함박 웃는 입 (네 번째 참고 사진): 윗선은 살짝 웃고 아래는 크게 둥근 D 모양으로 벌린 입 · 안쪽 산호빛 + 아래 분홍 혀 (두 눈 사이 대비 0.37 × 0.2)
+      const shape = () => { g.beginPath(); g.moveTo(-0.85, -0.2); g.quadraticCurveTo(0, 0.05, 0.85, -0.2); g.bezierCurveTo(0.8, 1.15, -0.8, 1.15, -0.85, -0.2); g.closePath(); };
+      const gr = g.createLinearGradient(0, -0.1, 0, 0.8); gr.addColorStop(0, '#9e3a32'); gr.addColorStop(1, '#d0584a');
+      g.save(); shape(); g.fillStyle = gr; g.fill(); g.clip();
+      g.filter = 'blur(0.6px)'; ell(0, 0.86, 0.56, 0.36, '#f08c92'); ell(0, -0.1, 0.9, 0.14, 'rgba(60,15,10,0.3)');
+      g.restore();
+      g.save(); shape(); g.lineWidth = 0.08; g.strokeStyle = '#7a2a20'; g.stroke(); g.restore();
+    }
+    else if (look.mouth === 'wavy') { // 물결 입 (다섯 번째 참고 사진): 가운데가 살짝 솟은 가는 물결 선 · 양 끝이 올라감 (두 눈 사이 대비 0.35)
+      g.beginPath(); g.moveTo(-0.8, -0.08); g.quadraticCurveTo(-0.55, 0.2, -0.3, 0.12); g.quadraticCurveTo(-0.1, 0.05, 0, -0.04);
+      g.quadraticCurveTo(0.1, 0.05, 0.3, 0.12); g.quadraticCurveTo(0.55, 0.2, 0.8, -0.08);
+      g.lineWidth = 0.1; g.strokeStyle = '#5a3326'; g.stroke();
     }
     else if (look.mouth === 'smirk') {
       // 씩: 한쪽만 올라간 입꼬리
@@ -1945,16 +1999,16 @@ export class Avatar {
     };
     const arc = (sx) => add(head, torus(Math.PI, 0.28), eyeM, sx * 1.7, hc + 0.2, 4.6, 0.75, 0.75, 0.75);
     switch (look.eyes) {
-      case 'round': case 'sparkle': case 'lash': case 'heart': case 'acorn': case 'acornGreen': case 'doe': case 'sage': dot(-1, true); dot(1, true); break;
+      case 'round': case 'sparkle': case 'lash': case 'heart': case 'acorn': case 'acornGreen': case 'doe': case 'sage': case 'glance': dot(-1, true); dot(1, true); break;
       case 'smile': case 'beam': case 'grin': arc(-1); arc(1); break;
       case 'calm': case 'dreamy': for (const sx of [-1, 1]) arc(sx).rotation.z = Math.PI; break; // 감은 눈 ︶
-      case 'sleepy': case 'cool': case 'drowsy': case 'smug': for (const sx of [-1, 1]) add(head, sph(16, 12), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
+      case 'sleepy': case 'cool': case 'drowsy': case 'smug': case 'sassy': for (const sx of [-1, 1]) add(head, sph(16, 12), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
       case 'wink': dot(-1); arc(1); break;
       default: dot(-1); dot(1);
     }
     switch (look.mouth) {
-      case 'cat': for (const sx of [-0.42, 0.42]) add(head, torus(Math.PI, 0.3), '#8a3b2b', sx, hc - 1.45, 4.62, 0.42, 0.42, 0.42).rotation.z = Math.PI; break;
-      case 'open': add(head, halfSph(), '#8a3b2b', 0, hc - 1.3, 4.5, 0.75, 0.6, 0.4).rotation.x = Math.PI; add(head, sph(14, 10), '#ff8fa3', 0, hc - 1.75, 4.62, 0.4, 0.2, 0.2); break;
+      case 'cat': case 'wavy': for (const sx of [-0.42, 0.42]) add(head, torus(Math.PI, 0.3), '#8a3b2b', sx, hc - 1.45, 4.62, 0.42, 0.42, 0.42).rotation.z = Math.PI; break;
+      case 'open': case 'laugh': add(head, halfSph(), '#8a3b2b', 0, hc - 1.3, 4.5, 0.75, 0.6, 0.4).rotation.x = Math.PI; add(head, sph(14, 10), '#ff8fa3', 0, hc - 1.75, 4.62, 0.4, 0.2, 0.2); break;
       case 'none': break;
       case 'smile': {
         // NPC 미소: 코 아래 살짝 띄운 얇은 U자 한 줄 · 얼굴 곡면을 따라 아래쪽을 뒤로 눕혀 묻히거나 뜨지 않게 · 끝은 둥글게
@@ -2503,16 +2557,16 @@ export function drawPortrait(lookIn, canvas, only = null) {
         if (kind === 'dreamy') for (const side of [-1, 1]) stroke(0.022, '#917560', () => { ctx.moveTo(x + side * sx * r * 0.155, y + r * 0.006); ctx.quadraticCurveTo(x + side * sx * r * 0.2, y, x + side * sx * r * 0.21, y - r * 0.035); });
         ctx.restore();
       }
-      else if (kind === 'drowsy' || kind === 'smug') { // 볼록한 눈두덩 + 둥근 윗눈꺼풀 선(끝이 아래로 말림)이 눈동자 위를 덮음
+      else if (kind === 'drowsy' || kind === 'smug' || kind === 'sassy') { // 볼록한 눈두덩 + 둥근 윗눈꺼풀 선(끝이 아래로 말림)이 눈동자 위를 덮음
         ctx.save(); ctx.translate(x, y); ctx.scale(fit(0.7), fit(0.7)); ctx.translate(-x, -y); // 사진 비율 (두 눈 사이 대비 너비 0.34)
-        const [col, rim, inner, hook] = kind === 'drowsy' ? ['#c6c7d3', '#a2a1ae', '#b0b2c2', [0.03, 0.06]] : ['#cd9f7a', '#b08262', '#e2bc98', [0.065, 0.025]];
+        const [col, rim, inner, hook] = kind === 'drowsy' ? ['#c6c7d3', '#a2a1ae', '#b0b2c2', [0.03, 0.06]] : kind === 'sassy' ? ['#33489f', '#1f2a72', '#5a78cf', [0.03, -0.05]] : ['#cd9f7a', '#b08262', '#e2bc98', [0.065, 0.025]];
         const ly = y - r * 0.02, lid = () => { ctx.moveTo(x - sx * r * 0.18, ly + r * 0.025); ctx.quadraticCurveTo(x, ly - r * 0.085, x + sx * r * 0.18, ly + r * 0.025); };
         ctx.beginPath(); ctx.ellipse(x, ly, r * 0.18, r * 0.15, 0, Math.PI, Math.PI * 2); ctx.fillStyle = 'rgba(205,150,100,0.34)'; ctx.fill();
         ctx.save(); ctx.beginPath(); lid(); ctx.lineTo(x + sx * r * 0.18, y + r * 0.3); ctx.lineTo(x - sx * r * 0.18, y + r * 0.3); ctx.closePath(); ctx.clip();
         ell(x, y + r * 0.05, r * 0.13, r * 0.14, rim); ell(x, y + r * 0.05, r * 0.105, r * 0.115, col); ell(x, y + r * 0.065, r * 0.055, r * 0.065, inner);
         ell(x + sx * r * 0.045, y + r * 0.01, r * 0.025, r * 0.025, '#ffffff');
         ctx.restore();
-        const line = kind === 'drowsy' ? '#8e7765' : '#8d6f58';
+        const line = kind === 'drowsy' ? '#8e7765' : kind === 'sassy' ? '#3d2416' : '#8d6f58';
         stroke(0.04, line, lid);
         for (const [side, len] of [[-1, hook[0]], [1, hook[1]]]) stroke(0.03, line, () => { ctx.moveTo(x + side * sx * r * 0.175, ly + r * 0.022); ctx.quadraticCurveTo(x + side * sx * r * 0.19, ly + r * 0.025, x + side * sx * r * 0.19, ly + r * 0.025 + r * len); });
         ctx.restore();
@@ -2522,6 +2576,14 @@ export function drawPortrait(lookIn, canvas, only = null) {
         ell(x - sx * r * 0.018, y - r * 0.008, r * 0.105, r * 0.135, '#4a5040'); ell(x + sx * r * 0.02, y + r * 0.03, r * 0.035, r * 0.04, 'rgba(150,155,150,0.85)');
         stroke(0.045, '#3e1f12', () => ctx.ellipse(x, y + r * 0.005, r * 0.15, r * 0.15, 0, Math.PI * 1.08, Math.PI * 1.92));
         stroke(0.025, '#3e1f12', () => { ctx.moveTo(x + sx * r * 0.13, y - r * 0.07); ctx.lineTo(x + sx * r * 0.19, y - r * 0.11); });
+      }
+      else if (kind === 'glance') { // 가로로 넓은 흰자 + 한쪽으로 쏠린 갈색 눈동자 (두 눈 같은 방향) + 윗눈꺼풀 선 · 바깥 끝 속눈썹
+        ell(x, y, r * 0.16, r * 0.14, '#f9f6ef');
+        ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, r * 0.16, r * 0.14, 0, 0, 7); ctx.clip();
+        ell(x + r * 0.05, y, r * 0.095, r * 0.105, '#8a5a36'); ell(x + r * 0.057, y, r * 0.045, r * 0.052, '#3a2214');
+        ctx.restore();
+        stroke(0.045, '#3e2416', () => ctx.ellipse(x, y + r * 0.01, r * 0.165, r * 0.15, 0, Math.PI * 1.02, Math.PI * 1.98));
+        stroke(0.025, '#3e2416', () => { ctx.moveTo(x + sx * r * 0.14, y - r * 0.08); ctx.lineTo(x + sx * r * 0.21, y - r * 0.12); });
       }
       else if (kind === 'sage') { // 흰자 + 코 쪽 큰 초록 눈동자 + 굵은 윗눈꺼풀 선 · 바깥 끝 속눈썹
         ell(x, y, r * 0.15, r * 0.165, '#f8f4ec');
@@ -2567,6 +2629,11 @@ export function drawPortrait(lookIn, canvas, only = null) {
     else if (look.mouth === 'teeth') { ctx.fillStyle = '#ffffff'; ctx.strokeStyle = red; ctx.lineWidth = r * 0.012; for (const x of [-0.05, 0.005]) { ctx.fillRect(cx + r * x, my, r * 0.045, r * 0.08); ctx.strokeRect(cx + r * x, my, r * 0.045, r * 0.08); } smile(); }
     else if (look.mouth === 'kiss') heart(cx, my, r * 0.09, '#e8566b');
     else if (look.mouth === 'pout') { ctx.beginPath(); ctx.moveTo(cx - r * 0.05, my + r * 0.01); ctx.quadraticCurveTo(cx, my - r * 0.03, cx + r * 0.05, my + r * 0.01); ctx.quadraticCurveTo(cx, my + r * 0.03, cx - r * 0.05, my + r * 0.01); ctx.fillStyle = '#a77560'; ctx.fill(); stroke(0.014, '#8a5535', () => { ctx.moveTo(cx - r * 0.05, my + r * 0.01); ctx.quadraticCurveTo(cx, my - r * 0.03, cx + r * 0.05, my + r * 0.01); }); }
+    else if (look.mouth === 'laugh') {
+      ctx.beginPath(); ctx.moveTo(cx - r * 0.12, my - r * 0.02); ctx.quadraticCurveTo(cx, my + r * 0.02, cx + r * 0.12, my - r * 0.02); ctx.bezierCurveTo(cx + r * 0.11, my + r * 0.17, cx - r * 0.11, my + r * 0.17, cx - r * 0.12, my - r * 0.02);
+      ctx.fillStyle = '#c0483c'; ctx.fill(); ctx.save(); ctx.clip(); ell(cx, my + r * 0.12, r * 0.075, r * 0.05, '#f08c92'); ctx.restore();
+    }
+    else if (look.mouth === 'wavy') stroke(0.025, '#5a3326', () => { for (const sx of [-1, 1]) { ctx.moveTo(cx + sx * r * 0.11, my - r * 0.01); ctx.quadraticCurveTo(cx + sx * r * 0.075, my + r * 0.03, cx + sx * r * 0.04, my + r * 0.018); ctx.quadraticCurveTo(cx + sx * r * 0.014, my + r * 0.008, cx, my - r * 0.006); } });
     else if (look.mouth === 'smirk') stroke(0.035, red, () => { ctx.moveTo(cx - r * 0.08, my); ctx.quadraticCurveTo(cx + r * 0.01, my + r * 0.045, cx + r * 0.09, my - r * 0.035); });
     else if (look.mouth === 'cat') for (const sx of [-1, 1]) stroke(0.03, red, () => ctx.arc(cx + sx * r * 0.06, my - r * 0.02, r * 0.06, Math.PI * 0.1, Math.PI * 0.9));
     else if (look.mouth === 'open') { ctx.fillStyle = '#9b3b35'; ctx.beginPath(); ctx.arc(cx, my - r * 0.03, r * 0.11, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ff9aa8'; ctx.beginPath(); ctx.ellipse(cx, my + r * 0.05, r * 0.055, r * 0.03, 0, 0, 7); ctx.fill(); }
