@@ -121,7 +121,7 @@ class PlayerReportApiTest {
     @Test
     void 실제모델이_연결되지_않아도_정상채팅은_전달하고_욕설은_검열신고한다() throws Exception {
         var offline = new com.ssafy.seoulisland.island.LayaChatModerator(JSON, true,
-                "http://127.0.0.1:1", "", java.time.Duration.ofMillis(100), 0.9);
+                "http://127.0.0.1:1", "", java.time.Duration.ofMillis(100));
         when(moderator.enabled()).thenReturn(true);
         when(moderator.classify(anyString())).thenAnswer(call -> offline.classify(call.getArgument(0)));
         Who author = fx().member();

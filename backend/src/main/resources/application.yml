@@ -162,7 +162,6 @@ app:
     base-url: ${LAYA_BASE_URL:http://127.0.0.1:8791}
     api-key: ${LAYA_API_KEY:}
     timeout: ${CHAT_MODERATION_TIMEOUT:3s}
-    threshold: ${CHAT_MODERATION_THRESHOLD:0.9}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:100}
     # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)

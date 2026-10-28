@@ -67,7 +67,7 @@ class ChatModerationLiveTest {
         var receiver = new Chat(reader.cookie());
         receiver.await("welcome");
 
-        for (String normal : List.of("안녕하세요! 같이 게임해요", "시발역에서 기차를 타요", "보지 마", "class assignment", "hello Saturday")) {
+        for (String normal : List.of("ㅇㅇ", "뭐해", "어디야", "나 왔어", "배틀 하자", "okay", "안녕하세요! 같이 게임해요", "시발역에서 기차를 타요", "보지 마", "class assignment", "hello Saturday")) {
             sender.say(normal);
             assertThat(sender.await("chat").path("text").asString()).isEqualTo(normal);
             assertThat(receiver.await("chat").path("text").asString()).isEqualTo(normal);
@@ -94,6 +94,7 @@ class ChatModerationLiveTest {
             assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo(profane.get(i));
             assertThat(evidence.path("moderation").path("model").asString()).isEqualTo(System.getenv().getOrDefault("LAYA_MODEL", "seoulisland-chat"));
             assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isTrue();
+            assertThat(evidence.path("moderation").path("basis").asString()).isEqualTo("EXPLICIT_PROFANITY");
             assertThat(evidence.path("moderation").path("probability").asDouble()).isBetween(0.0, 1.0);
             var detail = fx.call(admin, "GET", "/api/v1/admin/player-reports/" + report.get("id"), null);
             assertThat(detail.status()).isEqualTo(200);

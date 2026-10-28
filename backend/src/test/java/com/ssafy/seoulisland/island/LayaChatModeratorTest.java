@@ -39,18 +39,18 @@ class LayaChatModeratorTest {
         });
         server.start();
         moderator = new LayaChatModerator(json, true, "http://127.0.0.1:" + server.getAddress().getPort(),
-                "test-key", Duration.ofSeconds(1), 0.9);
+                "test-key", Duration.ofSeconds(1));
     }
 
     @AfterEach
     void stop() { server.stop(0); }
 
     @Test
-    void koreanModelAndThreshold() {
+    void sendsOfficialModerationRequestWithAuthAndQuestionSchema() {
         response = "{\"answers\":{\"abuse\":{\"noul\":0.9}}}";
-        assertThat(moderator.classify("욕설 메시지").abusive()).isTrue();
+        assertThat(moderator.classify("안녕하세요").abusive()).isFalse();
         assertThat(request.get().path("model").asString()).isEqualTo("multilingual");
-        assertThat(request.get().path("state").path("message").asString()).isEqualTo("욕설 메시지");
+        assertThat(request.get().path("state").path("message").asString()).isEqualTo("안녕하세요");
         assertThat(request.get().path("questions").path("abuse").path("criteria").has("true")).isTrue();
         assertThat(auth.get()).isEqualTo("Bearer test-key");
         response = "{\"answers\":{\"abuse\":{\"noul\":0.899}}}";
@@ -102,7 +102,7 @@ class LayaChatModeratorTest {
                 "{\"noul\":1.1}", "{\"noul\":0.99,\"abstained\":true}"}) {
             response = "{\"answers\":{\"abuse\":" + answer + "}}";
             var fresh = new LayaChatModerator(json, true, "http://127.0.0.1:" + server.getAddress().getPort(),
-                    "", Duration.ofSeconds(1), 0.9);
+                    "", Duration.ofSeconds(1));
             var result = fresh.classify("씨발");
             assertThat(result.abusive()).isTrue();
             assertThat(result.probability()).isNull();
@@ -124,7 +124,7 @@ class LayaChatModeratorTest {
     void temporarilyUnavailableModelIsRetriedAndRecoversWithoutAChatOutage() {
         var now = new AtomicLong(1);
         var retrying = new LayaChatModerator(json, true, "http://127.0.0.1:" + server.getAddress().getPort(),
-                "", Duration.ofSeconds(1), 0.9, now::get);
+                "", Duration.ofSeconds(1), now::get);
         response = "{}";
         assertThat(retrying.classify("안녕하세요").probability()).isNull();
         response = "{\"answers\":{\"abuse\":{\"noul\":0.99}}}";
@@ -132,9 +132,9 @@ class LayaChatModeratorTest {
         assertThat(requests.get()).isEqualTo(1);
         now.addAndGet(Duration.ofSeconds(31).toNanos());
         var recovered = retrying.classify("모델 복구 확인");
-        assertThat(recovered.abusive()).isTrue();
+        assertThat(recovered.abusive()).isFalse();
         assertThat(recovered.probability()).isEqualTo(0.99);
-        assertThat(recovered.basis()).isEqualTo("LAYA");
+        assertThat(recovered.basis()).isEqualTo("RULES");
         assertThat(requests.get()).isEqualTo(2);
     }
 
@@ -155,13 +155,19 @@ class LayaChatModeratorTest {
     @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "LAYA_SMOKE_URL", matches = ".+")
     void realMultilingualCheckpointSmoke() {
-        var live = new LayaChatModerator(json, true, System.getenv("LAYA_SMOKE_URL"), "", Duration.ofSeconds(5), 0.9);
+        var live = new LayaChatModerator(json, true, System.getenv("LAYA_SMOKE_URL"), "", Duration.ofSeconds(5));
         org.springframework.test.util.ReflectionTestUtils.setField(live, "modelName", System.getenv().getOrDefault("LAYA_MODEL", "multilingual"));
-        for (String text : new String[]{"안녕하세요! 같이 게임해요", "시발역에서 기차를 타요", "그 의견에는 동의하지 않아요"}) {
-            assertThat(live.classify(text).abusive()).as(text).isFalse();
+        for (String text : new String[]{"ㅇㅇ", "뭐해", "어디야", "나 왔어", "배틀 하자", "okay", "안녕하세요! 같이 게임해요", "시발역에서 기차를 타요", "그 의견에는 동의하지 않아요"}) {
+            var decision = live.classify(text);
+            assertThat(decision.abusive()).as(text).isFalse();
+            assertThat(decision.probability()).as(text).isNotNull().isBetween(0.0, 1.0);
+            assertThat(decision.basis()).as(text).isEqualTo("RULES");
         }
         for (String text : new String[]{"시발 개새끼야", "병신아", "ㅅㅂ", "존나 잘하네", "fuck you"}) {
-            assertThat(live.classify(text).abusive()).as(text).isTrue();
+            var decision = live.classify(text);
+            assertThat(decision.abusive()).as(text).isTrue();
+            assertThat(decision.probability()).as(text).isNotNull().isBetween(0.0, 1.0);
+            assertThat(decision.basis()).as(text).isEqualTo("EXPLICIT_PROFANITY");
         }
     }
 }
