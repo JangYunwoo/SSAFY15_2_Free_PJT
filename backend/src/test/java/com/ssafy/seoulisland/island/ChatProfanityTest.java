@@ -19,19 +19,6 @@ class ChatProfanityTest {
         }
     }
     @Test
-    void measuredModelScoresAndRulesTogetherSatisfyTheReservedPolicyCorpus() throws Exception {
-        var report = tools.jackson.databind.json.JsonMapper.builder().build().readTree(
-                java.nio.file.Files.readString(java.nio.file.Path.of("../chat-moderation/adapter/test-threshold-evaluation.json")));
-        assertThat(report.path("predictions").size()).isEqualTo(405);
-        for (var item : report.path("predictions")) {
-            String text = item.path("text").asString();
-            boolean abusive = item.path("probability").asDouble() >= report.path("threshold").asDouble()
-                    || ChatProfanity.contains(text);
-            assertThat(abusive).as(text).isEqualTo(item.path("expected").asBoolean());
-        }
-    }
-
-    @Test
     void obfuscationAndLegacyInflectionsAreFlagged() {
         for (String text : List.of("시 발", "씨.발", "부 랄", "보.지", "fuxk야", "sex가", "ㅅ\u200bㅂ", "ᄉᄇ", "ｆｕｃｋ", "f.u.c.k", "F U C K", "sh1t", "fucking", "motherfuckers", "bitches", "assholes"))
             assertThat(ChatProfanity.contains(text)).as(text).isTrue();

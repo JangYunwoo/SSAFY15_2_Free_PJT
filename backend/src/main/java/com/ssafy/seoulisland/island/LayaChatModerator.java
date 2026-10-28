@@ -27,7 +27,6 @@ public class LayaChatModerator {
     private final boolean enabled;
     @Value("${app.chat-moderation.model:multilingual}")
     private String modelName = "multilingual";
-    private final double threshold;
     private final JsonNode questions;
 
     @Autowired
@@ -35,22 +34,18 @@ public class LayaChatModerator {
             @Value("${app.chat-moderation.enabled:true}") boolean enabled,
             @Value("${app.chat-moderation.base-url:http://127.0.0.1:8791}") String baseUrl,
             @Value("${app.chat-moderation.api-key:}") String apiKey,
-            @Value("${app.chat-moderation.timeout:3s}") Duration timeout,
-            @Value("${app.chat-moderation.threshold:0.9}") double threshold) {
-        this(json, enabled, baseUrl, apiKey, timeout, threshold, System::nanoTime);
+            @Value("${app.chat-moderation.timeout:3s}") Duration timeout) {
+        this(json, enabled, baseUrl, apiKey, timeout, System::nanoTime);
     }
 
     LayaChatModerator(JsonMapper json, boolean enabled, String baseUrl, String apiKey,
-            Duration timeout, double threshold, LongSupplier nanoTime) {
+            Duration timeout, LongSupplier nanoTime) {
         this.nanoTime = nanoTime;
         try (var stream = LayaChatModerator.class.getResourceAsStream("/moderation/questions.json")) {
             if (stream == null) throw new IllegalStateException("Missing moderation questions");
             this.questions = json.readTree(new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
         } catch (java.io.IOException failure) {
             throw new IllegalStateException("Cannot load moderation questions", failure);
-        }
-        if (!Double.isFinite(threshold) || threshold < 0.5 || threshold > 1) {
-            throw new IllegalArgumentException("chat-moderation.threshold must be between 0.5 and 1");
         }
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(timeout);
@@ -64,7 +59,6 @@ public class LayaChatModerator {
                 endpoint.getScheme(), endpoint.getHost(), endpoint.getPort(), timeout.toMillis());
         this.json = json;
         this.enabled = enabled;
-        this.threshold = threshold;
     }
 
     public boolean enabled() { return enabled; }
@@ -106,8 +100,7 @@ public class LayaChatModerator {
                 || answer.path("abstained").asBoolean(false)) {
             throw new IllegalStateException("Invalid Laya moderation response");
         }
-        if (probability >= threshold) return new Decision(true, probability, "LAYA", modelName);
         boolean explicitProfanity = ChatProfanity.contains(text);
-        return new Decision(explicitProfanity, probability, explicitProfanity ? "EXPLICIT_PROFANITY" : "LAYA", modelName);
+        return new Decision(explicitProfanity, probability, explicitProfanity ? "EXPLICIT_PROFANITY" : "RULES", modelName);
     }
 }
