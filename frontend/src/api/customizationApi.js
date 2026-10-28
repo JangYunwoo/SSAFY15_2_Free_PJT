@@ -6,6 +6,8 @@ export const customizationApi = {
   equip: (slot, itemId, key) => call('PUT', '/me/customization/equipment', { slot, itemId }, key),
   // 👗 피팅룸: 입어 본 착장 { 부위: 아이템 id } 의 없는 것을 모두 사고 그대로 장착 (한 번에) → { ...상태, bought, spent }
   checkout: (outfit, key) => call('POST', '/me/customization/checkout', { outfit }, key),
+  // 🎁 세트: 없는 것을 할인가로 사고 세트 전체를 장착 → { ...상태, bought, spent }
+  buySet: (setId, key) => call('POST', `/me/customization/sets/${encodeURIComponent(setId)}`, null, key),
   applyDrawnHair: (creationId, expectedRevision, key) => call('PUT', '/me/customization/drawn-hair', { creationId, expectedRevision }, key),
   applyDrawnTop: (creationId, expectedRevision, key) => call('PUT', '/me/customization/drawn-top', { creationId, expectedRevision }, key),
   house: (items, revision, key) => call('PUT', '/me/customization/house', { items, revision }, key),

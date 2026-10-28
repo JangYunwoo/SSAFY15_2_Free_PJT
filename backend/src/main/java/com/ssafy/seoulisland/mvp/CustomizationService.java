@@ -321,6 +321,46 @@ public class CustomizationService {
             return r;
         });
     }
+    /** 세트가: 이미 가진 아이템은 빼고 세트가를 정가 비율대로 나눔 (전부 없으면 세트가 그대로 · 프런트 customization.js setCost 와 같은 계산) */
+    static long setCost(long setPrice,long full,long missing) { return missing==full ? setPrice : Math.round((double)setPrice*missing/full); }
+    /**
+     * 🎁 세트 구매 (편집샵): 세트 아이템 중 없는 것을 할인가로 사고 세트 전체를 그대로 장착 (한 트랜잭션 · 같은 키는 처음 응답).
+     * 벨이 모자라면 아무것도 사거나 바꾸지 않고 INSUFFICIENT_COINS (details: total · coins · shortfall).
+     */
+    public Object buySet(UUID account,String setId,String key) {
+        UUID p=player(account); var set=catalog.set(setId);
+        List<String> ids=new ArrayList<>(); set.path("items").forEach(i->ids.add(i.asText()));
+        return once(p,"CUSTOMIZATION_SET",key,Map.of("setId",setId),operation->{
+            if(column(p,"base_look").isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
+            var stock=stock(p);
+            List<String> buy=ids.stream().filter(id->!stock.containsKey(id)).toList();
+            long full=ids.stream().mapToLong(id->catalog.item(id).path("price").asLong()).sum();
+            long missing=buy.stream().mapToLong(id->catalog.item(id).path("price").asLong()).sum();
+            long total=setCost(set.path("price").asLong(),full,missing);
+            if(total>0) {
+                int changed=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? AND coin_balance>=?").params(total,p,total).update();
+                if(changed!=1) {
+                    long coins=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+                    throw new ApiProblem(422,"INSUFFICIENT_COINS",(total-coins)+"벨이 모자라요.",Map.of("total",total,"coins",coins,"shortfall",total-coins));
+                }
+                for(String id:buy) db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT(player_id,item_code) DO NOTHING").params(p,id).update();
+                db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) SELECT ?,id,?,coin_balance,'SHOP_PURCHASE',?,?,'PRIMARY' FROM players WHERE id=?")
+                    .params(UUID.randomUUID(),-total,operation,operation,p).update();
+            }
+            var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped");
+            List<String> order=new ArrayList<>(ids); order.sort(Comparator.comparing(id->!"onepiece".equals(catalog.item(id).path("slot").asText())));
+            boolean top=false;
+            for(String id:order) {
+                String slot=catalog.item(id).path("slot").asText();
+                exclusive(equipped,slot,id); equipped.put(slot,id);
+                top|=slot.equals("top") || slot.equals("onepiece");
+            }
+            update(p,"equipped",equipped);
+            if(top) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
+            Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("bought",buy); r.put("spent",total);
+            return r;
+        });
+    }
     public Object equip(UUID account,String slot,String id,String key) {
         UUID p=player(account);
         if(!SLOTS.contains(slot)) throw new ApiProblem(400,"INVALID_SLOT","지원하지 않는 장착 부위입니다.");

@@ -500,6 +500,297 @@
       "slot": "hat"
     },
     {
+      "id": "halo_angel",
+      "kind": "hat",
+      "name": "천사의 링",
+      "price": 350,
+      "style": "halo",
+      "colors": [
+        "#f2d84b",
+        "#fff6b8"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_angel_ruffle",
+      "kind": "top",
+      "name": "엔젤 러플 원피스",
+      "price": 680,
+      "style": "angeldress",
+      "colors": [
+        "#f4f2ec",
+        "#d9d6cc"
+      ],
+      "slot": "onepiece"
+    },
+    {
+      "id": "socks_white_knee",
+      "kind": "legwear",
+      "name": "화이트 니삭스",
+      "price": 200,
+      "style": "kneesocks",
+      "colors": [
+        "#f7f6f2",
+        "#e4e1d9"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_pearl_mary",
+      "kind": "shoes",
+      "name": "펄 메리제인",
+      "price": 420,
+      "style": "maryjane",
+      "colors": [
+        "#f1f0ec",
+        "#d3d1cb"
+      ],
+      "slot": "shoes",
+      "pearl": true
+    },
+    {
+      "id": "tiara_gold",
+      "kind": "hat",
+      "name": "작은 금관",
+      "price": 380,
+      "style": "tiara",
+      "colors": [
+        "#d9a93a",
+        "#d3333c"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_princess_mauve",
+      "kind": "top",
+      "name": "프린세스 레이스업 원피스",
+      "price": 650,
+      "style": "princessdress",
+      "colors": [
+        "#c18f8f",
+        "#ddb3b0",
+        "#7c5052",
+        "#f2e9dc",
+        "#e7b9b6",
+        "#5a3a35"
+      ],
+      "paint": "princess",
+      "slot": "onepiece"
+    },
+    {
+      "id": "boater_straw_red",
+      "kind": "hat",
+      "name": "밀짚 보터햇",
+      "price": 320,
+      "style": "boater",
+      "colors": [
+        "#e6c27e",
+        "#d0353a"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_country_dirndl",
+      "kind": "top",
+      "name": "컨트리 앞치마 원피스",
+      "price": 680,
+      "style": "dirndl",
+      "colors": [
+        "#c9464e",
+        "#c43a3f",
+        "#8f2f2a",
+        "#f8f4ec",
+        "#6b4329",
+        "#d9b26a",
+        "#ea9e38"
+      ],
+      "paint": "dirndl",
+      "slot": "onepiece"
+    },
+    {
+      "id": "socks_white",
+      "kind": "legwear",
+      "name": "흰 양말",
+      "price": 150,
+      "style": "socks",
+      "colors": [
+        "#f7f6f2",
+        "#f7f6f2",
+        "#ffffff"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_red_mary",
+      "kind": "shoes",
+      "name": "빨간 메리제인",
+      "price": 400,
+      "style": "maryjane",
+      "colors": [
+        "#d6343b",
+        "#b02a30"
+      ],
+      "slot": "shoes"
+    },
+    {
+      "id": "ribbonband_black",
+      "kind": "hat",
+      "name": "검정 리본 헤어밴드",
+      "price": 260,
+      "style": "ribbonband",
+      "colors": [
+        "#24242a",
+        "#141418"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_blue_pinafore",
+      "kind": "top",
+      "name": "블루 에이프런 원피스",
+      "price": 680,
+      "style": "pinafore",
+      "colors": [
+        "#8fb4dc",
+        "#8fb4dc",
+        "#f7f6f2",
+        "#26282c",
+        "#6f96c4"
+      ],
+      "paint": "pinafore",
+      "slot": "onepiece"
+    },
+    {
+      "id": "bag_clock",
+      "kind": "bag",
+      "name": "시계 크로스백",
+      "price": 520,
+      "style": "clockbag",
+      "colors": [
+        "#c4974a",
+        "#fbf7ea",
+        "#2b2b30",
+        "#7a5a3a"
+      ],
+      "slot": "bag"
+    },
+    {
+      "id": "socks_stripe_knee",
+      "kind": "legwear",
+      "name": "줄무늬 니삭스",
+      "price": 220,
+      "style": "stripeknee",
+      "colors": [
+        "#202024",
+        "#f7f6f2"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "ribbonband_red",
+      "kind": "hat",
+      "name": "빨간 리본 헤어밴드",
+      "price": 260,
+      "style": "ribbonband",
+      "colors": [
+        "#d8262f",
+        "#a81c24"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_red_ribbon",
+      "kind": "top",
+      "name": "레드 리본 원피스",
+      "price": 700,
+      "style": "snowdress",
+      "colors": [
+        "#4a76b5",
+        "#f1e08a",
+        "#f2f4f8",
+        "#c63a3a",
+        "#365c96",
+        "#d6c160",
+        "#7b3a1e"
+      ],
+      "paint": "snowdress",
+      "slot": "onepiece"
+    },
+    {
+      "id": "hairpin_flower_pearl",
+      "kind": "hat",
+      "name": "꽃 진주 헤어핀",
+      "price": 280,
+      "style": "flowerpin",
+      "colors": [
+        "#c9b3e6",
+        "#fbfaf6",
+        "#fbf6ec",
+        "#f2b8c6"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_midnight_dot",
+      "kind": "top",
+      "name": "미드나잇 도트 원피스",
+      "price": 700,
+      "style": "dotdress",
+      "colors": [
+        "#3f4a86",
+        "#5a6aa8",
+        "#eef1f8",
+        "#e6e8f2",
+        "#5e86b4",
+        "#2f3f75",
+        "#8fa6d4"
+      ],
+      "paint": "dotdress",
+      "slot": "onepiece"
+    },
+    {
+      "id": "boater_brown",
+      "kind": "hat",
+      "name": "브라운 보터햇",
+      "price": 320,
+      "style": "boater",
+      "colors": [
+        "#7a4a2b",
+        "#1d1b1f"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_brown_classic",
+      "kind": "top",
+      "name": "브라운 클래식 원피스",
+      "price": 700,
+      "style": "stripedress",
+      "colors": [
+        "#5a4232",
+        "#8a7a50",
+        "#ece2c8",
+        "#f6efe0",
+        "#2b2320",
+        "#64613e",
+        "#3e3022"
+      ],
+      "paint": "stripedress",
+      "slot": "onepiece"
+    },
+    {
+      "id": "shoes_brown_loafer",
+      "kind": "shoes",
+      "name": "브라운 로퍼",
+      "price": 420,
+      "style": "loafer",
+      "colors": [
+        "#7a4a2b",
+        "#4f2f1c"
+      ],
+      "slot": "shoes"
+    },
+    {
       "id": "glasses_red_square",
       "kind": "acc",
       "name": "빨간 뿔테 안경",
@@ -1431,6 +1722,83 @@
       ],
       "reward": true,
       "slot": "furniture"
+    }
+  ],
+  "sets": [
+    {
+      "id": "set_angel",
+      "name": "엔젤 세트",
+      "price": 1480,
+      "items": [
+        "halo_angel",
+        "dress_angel_ruffle",
+        "socks_white_knee",
+        "shoes_pearl_mary"
+      ]
+    },
+    {
+      "id": "set_princess",
+      "name": "프린세스 세트",
+      "price": 1270,
+      "items": [
+        "tiara_gold",
+        "dress_princess_mauve",
+        "shoes_white_mary"
+      ]
+    },
+    {
+      "id": "set_country",
+      "name": "컨트리 걸 세트",
+      "price": 1390,
+      "items": [
+        "boater_straw_red",
+        "dress_country_dirndl",
+        "socks_white",
+        "shoes_red_mary"
+      ]
+    },
+    {
+      "id": "set_blue_apron",
+      "name": "블루 에이프런 세트",
+      "price": 1910,
+      "items": [
+        "ribbonband_black",
+        "dress_blue_pinafore",
+        "bag_clock",
+        "socks_stripe_knee",
+        "shoes_black_mary"
+      ]
+    },
+    {
+      "id": "set_red_ribbon",
+      "name": "레드 리본 세트",
+      "price": 1360,
+      "items": [
+        "ribbonband_red",
+        "dress_red_ribbon",
+        "socks_white",
+        "shoes_red_mary"
+      ]
+    },
+    {
+      "id": "set_midnight_dot",
+      "name": "미드나잇 도트 세트",
+      "price": 1220,
+      "items": [
+        "hairpin_flower_pearl",
+        "dress_midnight_dot",
+        "shoes_white_mary"
+      ]
+    },
+    {
+      "id": "set_brown_classic",
+      "name": "브라운 클래식 세트",
+      "price": 1300,
+      "items": [
+        "boater_brown",
+        "dress_brown_classic",
+        "shoes_brown_loafer"
+      ]
     }
   ]
 }

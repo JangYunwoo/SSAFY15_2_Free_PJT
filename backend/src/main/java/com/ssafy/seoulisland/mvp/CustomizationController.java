@@ -30,6 +30,8 @@ public class CustomizationController {
     record Checkout(@NotNull Map<String,String> outfit) {}
     /** 👗 피팅룸: 입어 본 착장의 없는 아이템을 모두 사고 그대로 장착 (한 번에) */
     @PostMapping("/me/customization/checkout") Object checkout(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Checkout r) { return service.checkout(account(a),r.outfit(),key); }
+    /** 🎁 세트: 세트 아이템 중 없는 것을 할인가로 사고 세트 전체를 장착 */
+    @PostMapping("/me/customization/sets/{id}") Object buySet(Authentication a,@RequestHeader("Idempotency-Key") String key,@PathVariable String id) { return service.buySet(account(a),id,key); }
     @PutMapping("/me/customization/equipment") Object equip(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Equip r) { return service.equip(account(a),r.slot(),r.itemId(),key); }
     @PutMapping("/me/customization/drawn-hair") Object drawnHair(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody DrawnHair r) { return service.applyDrawnHair(account(a),r.creationId(),r.expectedRevision(),key); }
     @GetMapping(value="/appearance/drawn-hair/{id}.png",produces=MediaType.IMAGE_PNG_VALUE)

@@ -4401,6 +4401,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else { sfx.miss(); toast(r.message); }
       return r;
     },
+    // 🎁 편집샵 세트: 할인가로 사서 세트 그대로 입기
+    async buySet(set) {
+      const r = await save.buySet(set);
+      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast(`${set.name}를 입었어요!`); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
+    },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
       if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
