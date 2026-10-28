@@ -132,7 +132,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
     setMsg('');
     call('POST', `/admin/player-reports/${id}/resolve`, {
       action, durationMinutes: minutes, reason: reason.trim(), publicReason: publicReason.trim() || null, group,
-    }).then((res) => { setMsg(`처리했어요 (신고 ${res.handled}건, 신고자에게 메일).`); setR(res.report); onDone?.(); })
+    }).then((res) => { setMsg(`처리했어요 (신고 ${res.handled}건, 직접 신고한 주민에게는 메일).`); setR(res.report); onDone?.(); })
       .catch((e) => setMsg(why(e)));
   };
 
@@ -148,6 +148,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         <dt>까닭</dt><dd>{REASON_LABEL[r.reason] || r.reason}{r.repeat > 1 ? ` (같은 신고자 ${r.repeat}번)` : ''}</dd>
         <dt>설명</dt><dd>{r.note || '-'}</dd>
         <dt>신고자</dt><dd>{r.reporterName}</dd>
+        {ev.moderation && <><dt>자동 판정</dt><dd>Laya · {ev.moderation.model} · 모델 욕설 점수 {Math.round(ev.moderation.probability * 100)}%{ev.moderation.basis === 'EXPLICIT_PROFANITY' ? ' · 명시적 욕설 보정 적용' : ''}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
         <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>

@@ -5,6 +5,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.HashSet;
@@ -16,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -42,7 +47,130 @@ class IslandClockAndAskTest {
     final Set<UUID> muted = new HashSet<>();
     final IslandChatLog chatLog = new IslandChatLog();
     Island island;
+    PropertyVisits visits;
     int seq;
+
+    @AfterEach
+    void stop() { island.stopSender(); }
+
+    private com.ssafy.seoulisland.admin.report.AutomaticChatReportService moderation(double probability) {
+        LayaChatModerator moderator = mock(LayaChatModerator.class);
+        when(moderator.enabled()).thenReturn(true);
+        when(moderator.classify(any())).thenReturn(new LayaChatModerator.Decision(probability >= 0.9, probability));
+        var reports = mock(com.ssafy.seoulisland.admin.report.AutomaticChatReportService.class);
+        island.moderation(moderator, reports);
+        return reports;
+    }
+
+    @Test
+    void 욕설은_모두에게_검열되고_원문은_자동신고와_증거에만_남는다() throws Exception {
+        var reports = moderation(0.99);
+        Member author = new Member(0, 0);
+        Member reader = new Member(1, 0);
+        island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "욕설 원문")));
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+            assertThat(author.of("chat")).hasSize(1);
+            assertThat(reader.of("chat")).hasSize(1);
+        });
+        assertThat(author.of("chat").getFirst().path("text").asString()).isEqualTo(LayaChatModerator.CENSORED);
+        assertThat(reader.of("chat").getFirst().path("text").asString()).isEqualTo(LayaChatModerator.CENSORED);
+        var evidence = org.mockito.ArgumentCaptor.forClass(IslandChatLog.Line.class);
+        verify(reports).report(any(), evidence.capture(), eq(new LayaChatModerator.Decision(true, 0.99)));
+        assertThat(evidence.getValue().text()).isEqualTo("욕설 원문");
+        assertThat(evidence.getValue().playerId()).isEqualTo(author.me.playerId());
+        assertThat(chatLog.of(author.me.playerId(), System.currentTimeMillis())).extracting(IslandChatLog.Line::text)
+                .containsExactly("욕설 원문");
+        Member later = new Member(2, 0);
+        assertThat(later.of("welcome").getFirst().path("chat").toString())
+                .contains(LayaChatModerator.CENSORED).doesNotContain("욕설 원문");
+    }
+
+    @Test
+    void 정상_채팅은_그대로_전달하고_신고하지_않는다() throws Exception {
+        var reports = moderation(0.1);
+        Member author = new Member(0, 0);
+        island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "안녕하세요")));
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(author.of("chat")).hasSize(1));
+        assertThat(author.of("chat").getFirst().path("text").asString()).isEqualTo("안녕하세요");
+        verify(reports, never()).report(any(), any(), any());
+    }
+
+    @Test
+    void 집안_욕설은_같은_집_주민에게만_검열되어_전달된다() throws Exception {
+        var reports = moderation(0.99);
+        Member author = new Member(0, 0);
+        Member housemate = new Member(1, 0);
+        Member outside = new Member(2, 0);
+        UUID space = UUID.randomUUID();
+        when(visits.present(author.me.playerId(), space)).thenReturn(true);
+        when(visits.present(housemate.me.playerId(), space)).thenReturn(true);
+        for (Member member : List.of(author, housemate)) {
+            island.receive(member.sessionId, mapper.valueToTree(Map.of("t", "move", "pl", "space:" + space, "x", 0, "z", 0)));
+        }
+        island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "집안 욕설")));
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(housemate.of("chat")).hasSize(1));
+        assertThat(housemate.of("chat").getFirst().path("text").asString()).isEqualTo(LayaChatModerator.CENSORED);
+        assertThat(outside.of("chat")).isEmpty();
+        Member later = new Member(3, 0);
+        assertThat(later.of("welcome").getFirst().path("chat").toString()).doesNotContain("집안 욕설", LayaChatModerator.CENSORED);
+        verify(reports).report(any(), any(), any());
+    }
+
+    @Test
+    void 신고_저장_실패시에도_욕설_원문을_전달하지_않는다() throws Exception {
+        var reports = moderation(0.99);
+        org.mockito.Mockito.doThrow(new IllegalStateException("database unavailable"))
+                .when(reports).report(any(), any(), any());
+        Member author = new Member(0, 0);
+        Member reader = new Member(1, 0);
+        island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "욕설 원문")));
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(author.of("muted")).hasSize(1));
+        assertThat(reader.of("chat")).isEmpty();
+        assertThat(author.of("chat")).isEmpty();
+    }
+
+    @Test
+    void 모델_장애는_원문을_노출하거나_허위신고하지_않는다() throws Exception {
+        var reports = moderation(0.1);
+        LayaChatModerator broken = mock(LayaChatModerator.class);
+        when(broken.enabled()).thenReturn(true);
+        when(broken.classify(any())).thenThrow(new IllegalStateException("unavailable"));
+        island.moderation(broken, reports);
+        Member author = new Member(0, 0);
+        Member reader = new Member(1, 0);
+        island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "원문")));
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(author.of("muted")).hasSize(1));
+        assertThat(reader.of("chat")).isEmpty();
+        assertThat(author.of("chat")).isEmpty();
+        verify(reports, never()).report(any(), any(), any());
+    }
+
+    @Test
+    void 판정_중에도_다른_주민의_시계_응답이_멈추지_않고_장소_이동_뒤에는_전달하지_않는다() throws Exception {
+        var reports = moderation(0.1);
+        var started = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        LayaChatModerator slow = mock(LayaChatModerator.class);
+        when(slow.enabled()).thenReturn(true);
+        when(slow.classify(any())).thenAnswer(i -> {
+            started.countDown();
+            release.await(3, java.util.concurrent.TimeUnit.SECONDS);
+            return new LayaChatModerator.Decision(true, 0.99);
+        });
+        island.moderation(slow, reports);
+        Member author = new Member(0, 0);
+        Member reader = new Member(1, 0);
+        island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "늦은 메시지")));
+        assertThat(started.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        try {
+            island.receive(reader.sessionId, mapper.valueToTree(Map.of("t", "clk", "c", 1)));
+            assertThat(reader.of("clk")).hasSize(1);
+            island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "move", "pl", "shop:store", "x", 0, "z", 0)));
+        } finally { release.countDown(); }
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> verify(reports).report(any(), any(), any()));
+        await().during(Duration.ofMillis(200)).atMost(Duration.ofSeconds(3))
+                .untilAsserted(() -> assertThat(reader.of("chat")).isEmpty());
+    }
 
     final class Member {
         final String sessionId = "s" + (seq++);
@@ -79,8 +207,9 @@ class IslandClockAndAskTest {
         IslandChatGate mute = playerId -> muted.contains(playerId) ? "채팅 금지" : null;
         ObjectProvider<IslandChatGate> chatGates = mock(ObjectProvider.class);
         when(chatGates.orderedStream()).thenAnswer(i -> Stream.of(mute));
+        visits = mock(PropertyVisits.class);
         island = new Island(mapper, 50, mock(IslandVehicles.class), mock(ObjectStorage.class), mock(StorageProperties.class),
-                mock(ObjectProvider.class), mock(PropertyVisits.class), mock(DrawnVehicleService.class),
+                mock(ObjectProvider.class), visits, mock(DrawnVehicleService.class),
                 mock(ObjectProvider.class), gates, chatGates, mock(FriendCheck.class));
         island.sendWith(new IslandInterestTest.Direct());
         island.interest(true, 80, 200, Duration.ofSeconds(5));
