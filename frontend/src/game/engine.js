@@ -569,8 +569,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 📱 친구 신청 · 메시지: 열려 있는 폰 화면은 ui.socialEvent 를 보고 새로 불러옴
       friend: (m) => {
         const who = m.from?.nickname || '주민';
-        const say = { request: `👥 ${who}님이 친구 신청을 보냈어요! P → 친구에서 확인해요`, accept: `👥 ${who}님과 친구가 됐어요!` }[m.kind];
+        const say = { request: `👥 ${who}님이 친구 신청을 보냈어요! P → 친구에서 확인해요`, accept: `👥 ${who}님과 친구가 됐어요!`,
+          flower: `💐 ${who}님이 꽃다발을 보냈어요!`, bestFriend: `💗 ${who}님과 베스트프렌드가 됐어요!` }[m.kind];
         if (say) { sfx.gold(); toast(say); }
+        if (m.kind === 'flower') void refreshBouquets();
         socialEvent({ ...m, type: 'friend' });
         refreshSocial();
       },
@@ -587,7 +589,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mail: (m) => {
         if (!m.mail) return;
         // 친구 신청 · 수락은 friend 소식이 이미 알렸으니 소리·말풍선은 한 번만
-        if (!m.mail.kind?.startsWith('FRIEND_')) { sfx.gold(); toast(`✉️ ${m.mail.title} · 폰 메일에서 볼 수 있어요`); }
+        if (!m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); toast(`✉️ ${m.mail.title} · 폰 메일에서 볼 수 있어요`); }
         ui.merge('social', { mail: (ui.get().social?.mail || 0) + 1 });
         socialEvent({ ...m, type: 'mail' });
         // 판매 · 당첨금 · 압류 정산은 냥이 바뀜 → 잔액 다시
@@ -683,8 +685,39 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
+  // 🌸 꽃 주기: 친구 닉네임 → playerId (친구 목록에서) · 내 꽃다발 수 (가방 /me/inventory)
+  let friendIds = new Map(), bouquetSeq = 0;
+  async function refreshBouquets() {
+    if (!save.member || !save.authenticated) { ui.set({ bouquets: 0 }); return; }
+    const seq = ++bouquetSeq, owner = save.playerId;
+    try {
+      const r = await walletApi.inventory();
+      if (seq !== bouquetSeq || owner !== save.playerId) return;
+      ui.set({ bouquets: (r.items || []).find((it) => it.itemCode === 'FLOWER_BOUQUET')?.quantity || 0 });
+    } catch { /* 다음에 다시 */ }
+  }
+  let flowerBusy = false;
+  async function giveFlower(playerId, nickname) {
+    if (!save.member || !save.authenticated) { toast('꽃 주기는 회원만 할 수 있어요'); return; }
+    if (!playerId) { toast('친구 목록을 불러오는 중이에요. 잠시 뒤 다시 해 주세요'); void refreshSocial(); return; }
+    if (!(ui.get().bouquets > 0)) { sfx.miss(); toast('💐 꽃다발이 없어요. 농부의마켓 꽃 부스에서 살 수 있어요'); return; }
+    if (flowerBusy) return;
+    flowerBusy = true;
+    try {
+      const r = await socialApi.flower(playerId);
+      ui.set({ bouquets: r.bouquets });
+      const b = r.bond || {};
+      sfx.gold();
+      toast(b.becameBest ? `💗 ${nickname}님과 베스트프렌드가 됐어요!`
+        : b.gained ? `💐 ${nickname}님에게 꽃다발을 줬어요 · 친한 친구 ${Math.min(b.points, b.target)}/${b.target}`
+          : `💐 ${nickname}님에게 꽃다발을 줬어요 · 친한 친구 점수는 하루에 한 번만 올라요`);
+      socialEvent({ type: 'friend', kind: 'flower-sent' });
+      void refreshSocial();
+    } catch (e) { sfx.miss(); toast(e.message || '꽃다발을 주지 못했어요'); }
+    finally { flowerBusy = false; }
+  }
   async function refreshSocial() {
-    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); ui.set({ social: null }); return; }
+    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); friendIds = new Map(); ui.set({ social: null, bouquets: 0 }); return; }
     const owner = save.playerId;
     try {
       const [r, m] = await Promise.all([socialApi.friends(), mailApi.unread()]);
@@ -692,6 +725,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const friends = r.friends.map((f) => f.nickname);
       ride.setFriends(friends); // 같이 타기 프롬프트는 친구 차에만
       others.setFriends(friends); // 지도에서는 같은 섬에 있는 친구를 별도 표식으로 강조
+      others.setBestFriends(r.friends.filter((f) => f.bestFriend).map((f) => f.nickname)); // 이름표 옆 💗 (서로에게만)
+      friendIds = new Map(r.friends.map((f) => [f.nickname, f.playerId]));
+      void refreshBouquets();
       ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0 } });
     } catch { /* 배지는 다음에 다시 */ }
   }
@@ -1374,6 +1410,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
+    if (nearest.kind === 'marketBooth') {
+      if (!save.member || !save.authenticated) { openDialog({ ...nearest, lines: [...(nearest.lines || []), '사고팔기는 로그인한 회원만 할 수 있어요.'] }); return; }
+      openShopPanel('booth', { booth: nearest.booth, merchant: nearest.name }); return;
+    }
     if (nearest.kind === 'casino') { if (!tierLocked('CASINO')) api.openCasino(); return; }
     if (nearest.kind === 'quest') { if (storyLocked('DELIVERY', '배달 퀘스트')) return; sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
     if (nearest.kind === 'fruit') { if (!storyLocked('DELIVERY', '배달 퀘스트')) quest.pick(nearest); return; }
@@ -1393,6 +1433,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind === 'askRide') { sfx.click(); ride.ask(nearest); return; }
+    if (nearest.kind === 'giveFlower') { void giveFlower(friendIds.get(nearest.member), nearest.member); return; }
     if (nearest.kind === 'leaveRide') { canvas.focus({ preventScroll: true }); ride.leave(); return; }
     if (nearest.kind === 'bench') { sitOnBench(nearest); return; }
     if (nearest.kind === 'leaveBench') { standUp(); return; }
@@ -2502,6 +2543,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!seaFishing.active && !taxi.riding && !car.driving && !ride.riding && !ride.asking && mode === 'world') {
       const fc = friendCarNear(others.rideCandidates(), player.position, ride.friends);
       if (fc) nearest = { x: fc.x, z: fc.z, label: `🚗 ${fc.name}님 차에 타기`, kind: 'askRide', id: fc.id, name: fc.name };
+    }
+    // 🌸 걷는 친구 옆(2m) · 꽃다발이 있으면: 꽃 주기 (친구가 아니면 뜨지 않음)
+    if (nearest?.kind !== 'askRide' && mode === 'world' && ui.get().bouquets > 0 && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding) {
+      const fr = others.friendNear(player.position, 2.2);
+      if (fr) nearest = { x: fr.x, z: fr.z, label: `💐 ${fr.name}님에게 꽃 주기`, kind: 'giveFlower', member: fr.member, name: fr.name };
     }
     ui.set({ prompt: nearest && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
     if ((nearest?.kind ?? null) !== nearKind) { nearKind = nearest?.kind ?? null; tutorial.near(nearKind); } // 농장 · 내 차 · 바다낚시 앞에 처음 서면 사용법
@@ -3837,6 +3883,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },
     marketWallet(balance, owner) { if (save.member && save.authenticated && save.playerId === owner) save.setCoins(balance); },
+    // 🧺 부스 화면에서: 꽃다발 수 다시 · 채소 부스 → 씨앗 · 텃밭(농장 상점 화면)
+    bouquetsChanged(n) { if (typeof n === 'number') ui.set({ bouquets: n }); else void refreshBouquets(); },
+    openFarmShop() { openShopPanel('farmshop'); },
+    // 🌸 폰 친구 목록 [꽃 보내기] (친구가 섬에 없어도 됨)
+    giveFlower(playerId, nickname) { return giveFlower(playerId, nickname); },
     async refreshMarketAppearance(targets) {
       if (prefs.get(CAR_DESIGN) || S.look.print) await equipMyCar();
       return marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null, targets);

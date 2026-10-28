@@ -22,11 +22,15 @@ const KINDS = {
   ADMIN_NOTICE: { icon: '📢', tone: 'sky' },
   TICKET_REPLY: { icon: '🐞', tone: 'coral' },
   STORY_REWARD: { icon: '🎁', tone: 'green' },
+  FLOWER_GIFT: { icon: '💐', tone: 'pink' },
+  BEST_FRIEND: { icon: '💗', tone: 'pink' },
 };
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
 // 읽기 창 아래 '바로 가기' 버튼 (없으면 닫기만)
 const GO = {
   FRIEND_REQUEST: { label: '👥 친구 신청 보기', run: (e) => e.phoneApp('friends') },
+  FLOWER_GIFT: { label: '👥 친구 보기', run: (e) => e.phoneApp('friends') },
+  BEST_FRIEND: { label: '👥 친구 보기', run: (e) => e.phoneApp('friends') },
   FRIEND_ACCEPTED: { label: '💬 메시지 보내기', run: (e, m) => e.openDm({ playerId: m.data.playerId, nickname: m.data.nickname }) },
   TICKET_REPLY: { label: '🐞 답변 보기', run: (e) => e.phoneApp('feedback') },
   ...Object.fromEntries(COINS.map((k) => [k, { label: '👜 냥 내역 보기', run: (e) => e.fromPhone(() => e.openBag('coins')) }])),

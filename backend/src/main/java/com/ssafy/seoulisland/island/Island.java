@@ -2046,6 +2046,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 && account.equals(r.member.accountId()) && "shop:noryangjin".equals(r.place));
     }
 
+    /** 농부의마켓 부스 사기 · 팔기는 광장 안(가운데 62.5,-26.5 · 23×23 부지 + 여유 1.5)에 서 있을 때만 (frontend landmarkSites gyeongdong) */
+    public synchronized boolean atGyeongdongMarket(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "world".equals(r.place)
+                && Math.abs(r.x - 62.5) <= 13 && Math.abs(r.z + 26.5) <= 13);
+    }
+
     /** 잭팟 알림은 강원 섬에 머무는 주민에게만 보낸다. */
     public synchronized void announceGangwonJackpot(UUID account, long payout) {
         String winner = residents.values().stream().filter(r -> r.joined && r.member != null

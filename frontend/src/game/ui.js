@@ -53,6 +53,7 @@ const initial = {
   // 🎙️ 근접 보이스 (voice.js 가 채움 · 직렬화 가능한 값만)
   music: { on: true, volume: 0.5, track: null, resting: false }, // 🎵 배경음악 설정 · 지금 곡 · 피로 방지로 쉬는 중 (bgm.js 가 채움)
   voice: { status: 'off', mic: null, talking: false, devices: [], device: '', speaking: [], muted: [], blocked: false, error: null },
+  bouquets: 0,              // 🌸 내 꽃다발 수 (친구 옆 꽃 주기 · 폰 친구 목록)
   lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)
   casino: null,             // 강원 아일랜드 777 { wager, jackpot, reels?, payout?, busy?, error? }
   casinoAnnouncement: null, // 같은 섬 주민의 잭팟 알림

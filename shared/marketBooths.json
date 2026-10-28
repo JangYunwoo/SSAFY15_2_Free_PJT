@@ -1,0 +1,13 @@
+{
+  "_comment": "농부의마켓 부스 사기 · 팔기 (프론트 · 서버가 같은 파일). 작물 판매가는 crops.json, 생선 판매가는 서버 fish_species(기본가 + 길이) 그대로. 꽃다발 값 · 베스트프렌드 점수는 여기서만 바꾼다.",
+  "bouquet": { "code": "FLOWER_BOUQUET", "name": "꽃다발", "price": 150 },
+  "bestFriendPoints": 10,
+  "booths": [
+    { "id": "fruit", "name": "청과", "buys": { "crops": ["CROP_STRAWBERRY", "CROP_GOLDEN_STRAWBERRY"] }, "thanks": "달콤한 과일 고마워요! 손님들이 좋아하겠어요." },
+    { "id": "vegetable", "name": "채소", "buys": { "crops": ["CROP_LETTUCE", "CROP_TOMATO"] }, "thanks": "싱싱하네요! 바로 진열할게요." },
+    { "id": "dry", "name": "건어물", "buys": { "fish": true }, "thanks": "좋은 생선이네요. 잘 말려서 팔게요!" },
+    { "id": "flower", "name": "꽃", "sells": ["FLOWER_BOUQUET"], "thanks": "예쁘게 묶었어요. 소중한 친구에게 전해 주세요!" },
+    { "id": "ricecake", "name": "떡" },
+    { "id": "sundry", "name": "잡화" }
+  ]
+}

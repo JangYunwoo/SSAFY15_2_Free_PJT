@@ -2,6 +2,8 @@ package com.ssafy.seoulisland.social;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -18,10 +20,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.booth.MarketBoothCatalog;
+import com.ssafy.seoulisland.farm.FarmInventory;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.island.IslandNotice;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
 
 /**
  * 📱 폰 친구 · 1:1 메시지 (회원끼리만, V33).
@@ -33,6 +38,10 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * <p>상대에게 가는 실시간 알림({@link IslandNotice})은 커밋된 뒤에만 섬으로 나간다.
  * 상대가 섬에 없으면 알림은 버려지고, 다음에 폰을 열 때 DB 에서 다시 읽는다.
  * 친구 신청 · 수락은 상대 메일함에도 남는다.
+ *
+ * <p>🌸 꽃 주기: 친구에게 꽃다발(꽃 부스에서 산 것)을 건넨다. 내 인벤토리 → 친구 인벤토리 (친구가 섬에 없어도 바로 들어가고
+ * 메일로 남는다). 친한 친구 점수는 친구 한 쌍(friendships 한 줄)에 하나 — 누가 주든 한국 날짜로 하루 1점까지 오르고
+ * {@link MarketBoothCatalog#bestFriendPoints()} 점이 되면 둘 다 베스트프렌드가 된다. 친구를 끊으면 줄과 함께 사라진다.
  */
 @Service
 public class SocialService {
@@ -47,10 +56,17 @@ public class SocialService {
     private final Island island;
     private final ApplicationEventPublisher events;
     private final MailService mail;
+    private final BusinessOperations operations;
+    private final FarmInventory inventory;
+    private final MarketBoothCatalog booths;
     private final Map<UUID, Long> lastSend = new ConcurrentHashMap<>();
+    /** 친한 친구 점수의 하루 경계 */
+    static final ZoneId BOND_ZONE = ZoneId.of("Asia/Seoul");
 
-    public SocialService(JdbcClient db, Island island, ApplicationEventPublisher events, MailService mail) {
+    public SocialService(JdbcClient db, Island island, ApplicationEventPublisher events, MailService mail,
+                         BusinessOperations operations, FarmInventory inventory, MarketBoothCatalog booths) {
         this.db = db; this.island = island; this.events = events; this.mail = mail;
+        this.operations = operations; this.inventory = inventory; this.booths = booths;
     }
 
     // --- 친구 -----------------------------------------------------------------
@@ -79,7 +95,7 @@ public class SocialService {
 
         List<Map<String, Object>> friends = new ArrayList<>(), incoming = new ArrayList<>(), outgoing = new ArrayList<>();
         db.sql("""
-            SELECT f.requester_id, f.status, f.created_at, p.id AS other, p.nickname
+            SELECT f.requester_id, f.status, f.created_at, f.bond_points, f.best_friend_at, p.id AS other, p.nickname
             FROM friendships f
             JOIN players p ON p.id = CASE WHEN f.requester_id = :me THEN f.addressee_id ELSE f.requester_id END
             WHERE f.requester_id = :me OR f.addressee_id = :me
@@ -93,6 +109,8 @@ public class SocialService {
                     m.put("online", online.contains(other));
                     m.put("unread", unread.getOrDefault(other, 0));
                     m.put("last", last.get(other));
+                    m.put("bond", rs.getInt("bond_points"));
+                    m.put("bestFriend", rs.getTimestamp("best_friend_at") != null);
                     friends.add(m);
                 } else {
                     m.put("at", rs.getTimestamp("created_at").toInstant());
@@ -100,8 +118,10 @@ public class SocialService {
                 }
                 return m;
             }).list();
-        // 메시지가 최근에 온 친구가 위로, 그다음 접속한 친구, 나머지는 이름순
+        // 베스트프렌드가 맨 위, 그다음 메시지가 최근에 온 친구, 접속한 친구, 나머지는 이름순
         friends.sort((a, b) -> {
+            int best = Boolean.compare((boolean) b.get("bestFriend"), (boolean) a.get("bestFriend"));
+            if (best != 0) return best;
             Instant la = lastAt(a), lb = lastAt(b);
             if (la != null || lb != null) return la == null ? 1 : lb == null ? -1 : lb.compareTo(la);
             return Boolean.compare((boolean) b.get("online"), (boolean) a.get("online"));
@@ -111,6 +131,7 @@ public class SocialService {
         r.put("incoming", incoming);
         r.put("outgoing", outgoing);
         r.put("limit", MAX_FRIENDS);
+        r.put("bestFriendPoints", booths.bestFriendPoints());
         return r;
     }
 
@@ -197,6 +218,83 @@ public class SocialService {
             tell(them, "remove", me, nickname(me));
             events.publishEvent(new com.ssafy.seoulisland.island.IslandFriendRemoved(me, them)); // 같이 타던 중이면 내림
         }
+    }
+
+    // --- 꽃 주기 · 친한 친구 ----------------------------------------------------
+
+    /**
+     * 친구에게 꽃다발 하나 주기 → { friend, bond: { points, target, bestFriend, gained, becameBest }, bouquets(내게 남은 수) }.
+     * 친구가 아니면 403 NOT_FRIENDS, 꽃다발이 없으면 422 INSUFFICIENT_ITEM. 같은 키로 다시 오면 같은 응답 (한 번만 줌).
+     */
+    @Transactional
+    public BusinessOperations.Result giveFlower(UUID me, UUID them, String key) {
+        if (me.equals(them)) throw new ApiProblem(400, "INVALID_TARGET", "자기 자신에게는 줄 수 없어요.");
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(me).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
+        return operations.execute(me, "FLOWER_GIFT", key, "flower:v1:" + them, 200, op -> {
+            record Bond(int points, LocalDate day, boolean best) {}
+            Bond bond = db.sql("""
+                SELECT bond_points, bond_day, best_friend_at IS NOT NULL FROM friendships
+                WHERE LEAST(requester_id, addressee_id) = LEAST(:a, :b) AND GREATEST(requester_id, addressee_id) = GREATEST(:a, :b)
+                  AND status = 'ACCEPTED'
+                FOR UPDATE
+                """).param("a", me).param("b", them)
+                    .query((rs, i) -> new Bond(rs.getInt(1), rs.getObject(2, LocalDate.class), rs.getBoolean(3))).optional()
+                    .orElseThrow(() -> new ApiProblem(403, "NOT_FRIENDS", "친구에게만 꽃을 줄 수 있어요."));
+            String code = booths.bouquet().code();
+            int left = inventory.consume(me, code, 1, "FLOWER_GIFT_SENT", op, op);
+            inventory.grant(them, code, 1, "FLOWER_GIFT_RECEIVED", op, op);
+
+            LocalDate today = LocalDate.now(BOND_ZONE);
+            boolean gained = !today.equals(bond.day());
+            int points = gained ? bond.points() + 1 : bond.points();
+            int target = booths.bestFriendPoints();
+            boolean becameBest = !bond.best() && points >= target;
+            db.sql("""
+                UPDATE friendships SET bond_points = :points, bond_day = CASE WHEN :gained THEN CAST(:today AS DATE) ELSE bond_day END,
+                       best_friend_at = CASE WHEN :best THEN now() ELSE best_friend_at END
+                WHERE LEAST(requester_id, addressee_id) = LEAST(:a, :b) AND GREATEST(requester_id, addressee_id) = GREATEST(:a, :b)
+                """).param("points", points).param("gained", gained).param("today", today).param("best", becameBest)
+                    .param("a", me).param("b", them).update();
+            db.sql("INSERT INTO flower_gifts (sender_id, recipient_id, item_code, bond_gained) VALUES (?, ?, ?, ?)")
+                    .params(me, them, code, gained).update();
+
+            String myName = nickname(me), theirName = nickname(them);
+            boolean best = bond.best() || becameBest;
+            Map<String, Object> bondView = new LinkedHashMap<>();
+            bondView.put("points", points);
+            bondView.put("target", target);
+            bondView.put("bestFriend", best);
+            bondView.put("gained", gained);
+            bondView.put("becameBest", becameBest);
+            // 받는 친구: 섬에 있으면 바로 알림 · 없으면 메일로 다음 접속 때
+            mail.send(them, MailService.Kind.FLOWER_GIFT, "꽃다발이 왔어요", myName + "님이 꽃다발을 보냈어요. 가방에 넣어 두었어요.",
+                    Map.of("playerId", me, "nickname", myName), "flower:" + op);
+            Map<String, Object> notice = new LinkedHashMap<>();
+            notice.put("t", "friend");
+            notice.put("kind", "flower");
+            notice.put("from", Map.of("playerId", me, "nickname", myName));
+            notice.put("bond", bondView);
+            events.publishEvent(new IslandNotice(them, notice));
+            if (becameBest) {
+                for (var who : List.of(Map.entry(me, Map.entry(them, theirName)), Map.entry(them, Map.entry(me, myName)))) {
+                    UUID to = who.getKey();
+                    String friendName = who.getValue().getValue();
+                    mail.send(to, MailService.Kind.BEST_FRIEND, "베스트프렌드가 됐어요", friendName + "님과 베스트프렌드가 됐어요! 💗",
+                            Map.of("playerId", who.getValue().getKey(), "nickname", friendName), "best-friend:" + who.getValue().getKey());
+                    Map<String, Object> cheer = new LinkedHashMap<>();
+                    cheer.put("t", "friend");
+                    cheer.put("kind", "bestFriend");
+                    cheer.put("from", Map.of("playerId", who.getValue().getKey(), "nickname", friendName));
+                    events.publishEvent(new IslandNotice(to, cheer));
+                }
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("friend", Map.of("playerId", them, "nickname", theirName));
+            out.put("bond", bondView);
+            out.put("bouquets", left);
+            return out;
+        });
     }
 
     // --- 메시지 ---------------------------------------------------------------

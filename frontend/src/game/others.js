@@ -50,6 +50,7 @@ export class Others {
     this.riderNames = new Map(); // 매 프레임 재사용: 동승자 수만큼 Map/문자열만 갱신
     this.me = { id: null, name: '', tag: null };
     this.friends = new Set(); // 서버가 확인한 친구 닉네임 (회원 프로필 m 과 대조)
+    this.bestFriends = new Set(); // 베스트프렌드 닉네임 → 이름표 옆 💗 (나와 그 친구 화면에만)
     this.listT = 0; this.listKey = '';
     this.models = new ModelCache(); // 차 GLB 는 id 당 한 번만 받음 (다시 접속해도 그대로 씀)
     this.npcTags = new Map(); // LLM NPC 말풍선: code → { tag, pos() }
@@ -259,7 +260,8 @@ export class Others {
       const developmentTitle = picked ? '' : developmentTitleOf(r.member);
       const racingTitle = picked || !developmentTitle ? assignedTitle : null;
       const title = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 대표 칭호 > 개발 성장 > 레이싱
-      const shownName = (r.away ? '💤 ' : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
+      const heart = isMapFriend(r.member, this.bestFriends) ? '💗 ' : '';
+      const shownName = (r.away ? '💤 ' : '') + heart + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
@@ -378,6 +380,19 @@ export class Others {
 
   // 친구 목록은 소셜 API가 정본이다. 공개 표시 이름(name)은 잘릴 수 있어 전체 회원 닉네임(member)으로 구분한다.
   setFriends(names = []) { this.friends = friendNicknameSet(names); }
+  setBestFriends(names = []) { this.bestFriends = friendNicknameSet(names); }
+
+  // 🌸 꽃 주기: 섬에서 보이는(걷는) 친구 중 maxD 안의 가장 가까운 사람 → { id, member, name, x, z }
+  friendNear(pos, maxD = 2.2) {
+    let best = null, bd = maxD;
+    for (const r of this.list.values()) {
+      const root = r.av?.root;
+      if (!root?.visible || r.on || r.carNow || r.place !== 'world' || !isMapFriend(r.member, this.friends)) continue;
+      const d = Math.hypot(root.position.x - pos.x, root.position.z - pos.z);
+      if (d < bd) { bd = d; best = r; }
+    }
+    return best && { id: best.id, member: best.member, name: best.name, x: best.av.root.position.x, z: best.av.root.position.z };
+  }
 
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
   countNear(x, z, hw, hd) {

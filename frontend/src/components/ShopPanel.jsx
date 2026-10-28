@@ -15,6 +15,7 @@ import { quickPick, verifySeed } from '../game/lottery.js';
 import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
 import FishMarket from './FishMarket.jsx';
+import MarketBooth from './MarketBooth.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -445,6 +446,12 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
   const close = () => engine.closeShop();
   const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
+  if (shop.kind === 'booth') return ( // 🧺 농부의마켓 부스 사기 · 팔기
+    <div id="shopPanel" className="panel shop-booth" role="dialog" aria-label={`${shop.merchant} 부스`} onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
+      <Header title={`🧺 ${shop.merchant}`} coins={player.coins} onClose={close} />
+      <MarketBooth key={`${player.id}:${shop.booth}`} engine={engine} player={player} booth={shop.booth} merchant={shop.merchant} />
+    </div>
+  );
   if (shop.kind === 'realty') return <RealtyShop key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} startTab={shop.tab} remote={!!shop.remote} onClose={close} />; // 부동산 건물 안 · 매물 앞에서 여는 가게 창
   return (
     <>
