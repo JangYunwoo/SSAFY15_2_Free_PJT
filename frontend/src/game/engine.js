@@ -15,6 +15,7 @@ import { GAMES } from './minigames/index.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
+import { BgmPlayer, bgmTrackFor } from './bgm.js';
 import { Tour } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
@@ -660,6 +661,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   });
   // 채팅창 · 대화창 · 폰 · 화면 전환이 바뀌면 바로 마이크 판단 (B 를 누른 채여도 닫힘)
   const offVoiceGate = ui.subscribe(() => voice.refreshGate());
+  // 🎵 장소별 배경음악 (bgm.js) · 보이스 채팅이 켜져 있으면 낮춤
+  const bgm = new BgmPlayer({ publish: (music) => ui.set({ music }) });
+  ui.subscribe(() => { const st = ui.get().voice.status; bgm.setDuck(st !== 'off' && st !== 'failed'); });
+  function syncBgm() {
+    const p = player?.position, area = mode === 'world' && p ? world.areaName(p.x, p.z) : null;
+    bgm.play(bgmTrackFor({ mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area }));
+  }
+  // 섬 위: 운전 · 수상택시 · 구역이 바뀌는 걸 실제 시간 0.2초마다 확인 (프레임이 느려 dt 가 잘려도 늦지 않게)
+  let bgmAt = 0;
+  function tickBgm() { const now = performance.now(); if (now - bgmAt < 200) return; bgmAt = now; syncBgm(); }
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
@@ -850,6 +861,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); }
     if (m !== 'mini') { const o = document.getElementById('miniOverlay'); if (o) o.innerHTML = ''; }
     if (prev === 'mini' && m !== 'mini') mini?.leave?.();
+    syncBgm();
   }
 
   // ---------- 레이싱 센터 (레이싱 리그 1단계) ----------
@@ -3205,6 +3217,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null, tour.focus); tickClock(dt); if (tour.update(dt)) endTour(); }
       else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); placeDiscovery.observe(player.position, LANDMARKS); updateMainStoryJourney(dt); }
       syncOthers(dt, t, !tour);
+      tickBgm();
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
       renderIsland();
@@ -3624,6 +3637,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!text) { d.heard = ''; d.lines = [d.talk.def.missed]; d.i = 0; d.shown = 0; d.revealTo = undefined; d.rate = undefined; d.quiet = false; pushDialog(); return; }
       await api.npcSay(text);
     },
+    // 🎵 배경음악 켜기 · 음량 (설정 앱)
+    musicToggle() { bgm.toggle(); },
+    setMusicVolume(v) { bgm.setVolume(v); },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) npcSpeaker.stop(); pushDialog(); },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
     openCab, closeCab,
@@ -4551,6 +4567,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용: 개발 서버에서만 (배포본 콘솔에선 게임 내부 · 저장 · 서버 호출을 못 만지게)
-  if (import.meta.env.DEV) window.__game = { api, world, cam, camera, U, save, net, others, placedHomes, voice, mk, tcam, stage, car, taxi, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  if (import.meta.env.DEV) window.__game = { api, world, cam, camera, U, save, net, others, placedHomes, voice, bgm, mk, tcam, stage, car, taxi, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, shop(id) { enterShop(world.interactables.find((i) => i.kind === 'shop' && i.shop === id)); }, leaveShop() { leaveShop(); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

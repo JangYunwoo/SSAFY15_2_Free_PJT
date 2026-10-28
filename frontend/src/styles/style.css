@@ -1166,6 +1166,11 @@ button.lotto-ball:hover { opacity: 0.85; }
 .title-online b { color: var(--accent); font-weight: var(--weight); }
 .title-online .dot { width: 9px; height: 9px; border-radius: 50%; background: #5FCB7A; box-shadow: 0 0 0 3px rgba(95,203,122,.25); }
 .title-foot { position: absolute; bottom: 20px; left: 0; right: 0; margin: 0; text-align: center; font-size: 15px; color: #fff; text-shadow: 0 2px 0 var(--fg); animation: blink 1.6s ease-in-out infinite; }
+.title-credits-link { pointer-events: auto; align-self: center; color: #fff; text-shadow: 0 2px 0 var(--fg); font-size: 15px; }
+.title-credits { pointer-events: auto; width: min(440px, 100%); max-height: calc(100vh - 64px); overflow-y: auto; box-sizing: border-box; padding: 18px 18px 16px; border-radius: 22px; background: var(--chip); box-shadow: var(--shadow-sm); display: grid; gap: 10px; }
+.title-credits h2 { margin: 0; font-size: 22px; }
+.title-credits h3 { margin: 0; font-size: 14px; color: var(--sub); }
+.title-credits .btn { justify-self: center; }
 @keyframes titleIn { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes heartBeat { 0%, 100% { transform: scale(1) rotate(12deg); } 15% { transform: scale(1.25) rotate(12deg); } 30% { transform: scale(1) rotate(12deg); } 45% { transform: scale(1.15) rotate(12deg); } }
 @keyframes blink { 50% { opacity: .45; } }
@@ -1722,6 +1727,12 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-keys dd { margin: 0; }
 .phone-credit { margin: 0; background: #fff; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.5; color: var(--ink, #3a2c1c); }
 .phone-credit small { color: var(--sub); font-size: 12px; }
+.credits-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.credits-list a { overflow-wrap: anywhere; }
+.phone-volume { grid-template-columns: 34px 1fr auto; cursor: default; }
+.phone-volume output { font-size: 13px; color: var(--sub); }
+.phone-volume input { grid-column: 2 / -1; width: 100%; accent-color: var(--green); }
+.phone-volume input:disabled { opacity: .5; }
 .phone-empty { text-align: center; color: var(--sub); margin-top: 40px; }
 @media (max-width: 760px) {
   #phone { right: 50%; bottom: 120px; transform: translateX(50%); width: min(300px, calc(var(--hud-width, 100vw) - 32px)); height: min(600px, calc(var(--hud-height, 100vh) - 136px)); animation: phone-up-m .28s cubic-bezier(.2,.9,.3,1.2); }
