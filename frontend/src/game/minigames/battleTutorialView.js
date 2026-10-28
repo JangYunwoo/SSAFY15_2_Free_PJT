@@ -4,16 +4,19 @@ import {TUTORIAL_STEPS,TutorialMenuPad,tutorialDirection} from './battleTutorial
 
 const element=(tag,text,className)=>{const el=document.createElement(tag);if(text)el.textContent=text;if(className)el.className=className;return el;};
 /** Native dialog supplies focus isolation; one owner cleans callbacks and gamepad polling. */
-export function tutorialDialog({title,body,items=[],actions=[],onBack=()=>{}}){
+export function tutorialDialog({title,body,items=[],actions=[],onBack=()=>{},variant=''}){
  const previous=document.activeElement,dialog=element('dialog',null,'battle-tutorial-menu');
- dialog.setAttribute('aria-label',title);dialog.append(element('span','작전 준비','battle-tutorial-eyebrow'),element('h2',title),element('p',body));
- if(items.length){const list=element('ol');for(const text of items)list.append(element('li',text));dialog.append(list);}
+ dialog.setAttribute('aria-label',title);let header=dialog,content=dialog;
+ if(variant==='u2'){dialog.classList.add('battle-intro-u2');header=element('header');content=element('div',null,'battle-intro-content');content.tabIndex=0;content.setAttribute('aria-label','튜토리얼 안내 내용');dialog.append(header,content);}
+ header.append(element('span',variant==='u2'?'서울섬 · 안전한 첫 연습':'작전 준비','battle-tutorial-eyebrow'),element('h2',title));content.append(element('p',body));
+ if(items.length){const list=element('ol');for(const text of items)list.append(element('li',text));content.append(list);}
+ if(variant==='u2')content.insertBefore(element('p','시간 제한 없음 · 공격하는 적 없음 · Esc로 멈추기','battle-intro-reassurance'),content.querySelector('ol'));
  const footer=element('footer'),padInput=new TutorialMenuPad();let disposed=false,frame=0;
  const close=()=>{if(disposed)return;disposed=true;cancelAnimationFrame(frame);if(dialog.open)dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();};
  for(const {label,run,primary=false}of actions){const b=element('button',label,'btn'+(primary?' battle-primary':''));b.type='button';b.onclick=()=>{close();run();};footer.append(b);}
  dialog.append(footer);
  const move=delta=>{const controls=[...footer.querySelectorAll('button')],at=controls.indexOf(document.activeElement);controls[at<0?(delta>0?0:controls.length-1):(at+delta+controls.length)%controls.length]?.focus();};
- dialog.onkeydown=event=>{event.stopPropagation();if(['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].includes(event.code)){event.preventDefault();move(['ArrowDown','ArrowRight'].includes(event.code)?1:-1);}};
+ dialog.onkeydown=event=>{event.stopPropagation();if(event.key==='Tab'){const controls=[...dialog.querySelectorAll('button,[tabindex="0"]')],index=controls.indexOf(document.activeElement);if(event.shiftKey&&index<=0){event.preventDefault();controls.at(-1)?.focus();}else if(!event.shiftKey&&index===controls.length-1){event.preventDefault();controls[0]?.focus();}}else if(event.target!==content&&['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].includes(event.code)){event.preventDefault();move(['ArrowDown','ArrowRight'].includes(event.code)?1:-1);}};
  dialog.oncancel=event=>{event.preventDefault();close();onBack();};
  const poll=now=>{
   if(disposed)return;let pad;try{pad=[...(navigator.getGamepads?.()||[])].find(Boolean);}catch{pad=null;}
@@ -27,18 +30,19 @@ export function tutorialDialog({title,body,items=[],actions=[],onBack=()=>{}}){
 
 export class BattleTutorialView {
  constructor(game,training){
-  this.game=game;this.training=training;this.root=element('aside',null,'battle-tutorial-card');this.root.setAttribute('aria-label','현재 훈련 목표');
+  this.game=game;this.training=training;this.root=element('aside',null,'battle-tutorial-card battle-training-u1');this.root.setAttribute('aria-label','현재 훈련 목표');this.root.tabIndex=0;
   this.count=element('span',null,'battle-tutorial-eyebrow');this.title=element('h2');this.description=element('p');this.detail=element('p',null,'battle-tutorial-detail');this.direction=element('p',null,'battle-tutorial-direction');
   this.progress=element('div',null,'battle-tutorial-track');this.progress.setAttribute('role','progressbar');this.progress.setAttribute('aria-label','훈련 완료 단계');this.progress.setAttribute('aria-valuemin','0');this.progress.setAttribute('aria-valuemax',String(TUTORIAL_STEPS.length));
   this.announce=element('span',null,'battle-tutorial-live');this.announce.setAttribute('role','status');this.announce.setAttribute('aria-live','polite');
-  this.root.append(this.count,this.progress,this.title,this.description,this.detail,this.direction,this.announce);game.hud.append(this.root);game.hud.classList.add('is-tutorial');
+  this.help=element('p','Esc 도움말 / 다시 시도','battle-training-help');
+  this.root.append(this.count,this.progress,this.title,this.description,this.detail,this.direction,this.help,this.announce);game.hud.append(this.root);game.hud.classList.add('is-tutorial');game.guidanceLayout?.watch();
   this.marker=new THREE.Mesh(new THREE.TorusGeometry(1,.045,6,48),new THREE.MeshBasicMaterial({color:'#f4cc76',depthWrite:false}));this.marker.rotation.x=-Math.PI/2;this.marker.name='tutorial-objective-ring';game.scene.add(this.marker);
   this.unsubscribe=training.subscribe(()=>this.update());
  }
  update(){
   const t=this.training,step=t.step,objective=t.objective(),p=t.room.players[0];
   this.game.hud.dataset.tutorialStep=step?.id||'done';this.game.hud.dataset.tutorialArmed=String(p.guns.filter(Boolean).length);
-  this.count.textContent=`훈련 ${Math.min(t.index+1,TUTORIAL_STEPS.length)} / ${TUTORIAL_STEPS.length} · Esc 도움말 / 다시 시도`;this.title.textContent=step?.title||'훈련 완료';this.description.textContent=t.description(this.game.controls.bindings,this.game.controls);
+  this.count.textContent=`훈련 ${Math.min(t.index+1,TUTORIAL_STEPS.length)} / ${TUTORIAL_STEPS.length}`;this.title.textContent=step?.title||'훈련 완료';this.description.textContent=t.description(this.game.controls.bindings,this.game.controls);
   const navigation=tutorialDirection(p,objective,t.view.yaw);
   this.detail.textContent=t.status(this.game.controls.bindings);this.detail.hidden=!this.detail.textContent;
   this.direction.textContent=navigation?`${navigation.label} · ${objective.label} ${navigation.distance.toFixed(1)}m`:'';this.direction.hidden=!navigation;
