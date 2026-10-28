@@ -58,7 +58,6 @@ public class MainStoryService {
     @Transactional
     public Snapshot get(UUID playerId) {
         if (!features.mainStory()) return Snapshot.disabled();
-        if (admins.isActiveAdminPlayer(playerId)) return unrestrictedAdmin(playerId);
         // 기존 계정도 조회 시 안전하게 참가시킨다. 기존 자산/지갑/퀘스트에는 손대지 않고
         // 메인 스토리 진행 행과 최초 발견 지역만 멱등 생성한다.
         insertEnrollment(playerId, "OPT_IN");
@@ -91,15 +90,7 @@ public class MainStoryService {
         List<Integer> pendingCompletions = pendingCompletionChapters(playerId, row);
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                phases(row), unlockedContent(row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
-    }
-
-    private Snapshot unrestrictedAdmin(UUID playerId) {
-        Instant now = Instant.now();
-        Row row = new Row(1, "ADMIN", "COMPLETED", 6, "COMPLETED", 0, 0, now, now);
-        long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(playerId).query(Long.class).single();
-        return new Snapshot(true, true, 1, "ADMIN", "COMPLETED", 6, "COMPLETED", 0, 0, now, now,
-                List.of(), phases(row), unlockedContent(row), List.of(), List.of(), List.of(), balance, false);
+                phases(row), unlockedContent(playerId, row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
     }
 
     @Transactional
@@ -172,6 +163,13 @@ public class MainStoryService {
         if (row.chapter() >= 6) result.addAll(List.of("CLUE_HUNT", "LANDMARK_EXPLORATION"));
         if ("COMPLETED".equals(row.status())) result.addAll(List.of("SECRET_STUDIO", "DEMO_DAY"));
         return List.copyOf(result);
+    }
+
+    private List<String> unlockedContent(UUID playerId, Row row) {
+        if (!admins.isActiveAdminPlayer(playerId)) return unlockedContent(row);
+        return List.of("MAIN_STORY", "KIMSSAFY", "MAP", "FISHING", "FARMING", "DELIVERY", "MINIGAMES",
+                "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE", "NPC_INVITES",
+                "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
     }
 
     private List<SideMission> sideMissions(Row row, List<StepCompletion> steps) {

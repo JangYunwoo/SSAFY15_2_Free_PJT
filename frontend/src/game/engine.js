@@ -99,7 +99,6 @@ import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR, PERSON, HX, HZ, WORLD_SCALE, LANDMARKS } from './seoulMap.js';
-import { GANGNAM_KIMSSAFY, gangnamStationDestination } from './mainStoryLocation.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
@@ -1128,11 +1127,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentChapter === 1) await mainStory.meet();
         if (dialog === opened) { opened.personalStory = personalStoryNpc('rangi'); opened.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
-    } else if (lookCode === 'kpop' && save.member && save.authenticated
-      && ['TALK_TO_GANGNAM_LOCAL', 'RETURN_TO_GANGNAM_LOCAL'].includes(mainStory.snapshot?.currentStep)) {
+    } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
         .then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
-        .catch((e) => toast(e?.message || '유나 임무 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
+        .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
     }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
     if (dialog.talk && !dialog.personalStory) dialog.tick = setInterval(() => { if (dialog === opened && !opened.thinking) pushDialog(); else if (dialog !== opened) clearInterval(opened.tick); }, 15000);
@@ -2531,34 +2529,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (kind === 'casino') {
       target = world.interactables.filter((it) => it.kind === 'watertaxi' && it.pier !== 'gangwon')
         .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
-    } else if (kind === 'gangnam-local') {
-      target = world.interactables.find((it) => it.resident === 'kpop')
-        || world.interactables.find((it) => it.llm === 'kpop');
-    } else if (kind === 'kimssafy') {
-      target = GANGNAM_KIMSSAFY;
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? (target.label || '미니게임')
-      : kind === 'fishing' ? '노량진수산시장' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장'
-        : kind === 'gangnam-local' ? '강남역 연습생 유나' : kind === 'kimssafy' ? '강남의 김싸피' : '농장섬으로 가는 수상택시 선착장';
+      : kind === 'fishing' ? '노량진수산시장' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     if (startNavigationTo({ x: target.x, z: target.z, name }).ok) {
       const extra = kind === 'fishing' ? '물가에서 먼저 낚고, 시장 안 매입상에게 판매하세요.'
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
           : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
       toast(`${name}까지 길을 안내해요${extra ? ` · ${extra}` : ''}`);
     }
-  }
-  function guideMainStoryToGangnamStation() {
-    if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
-    const target = gangnamStationDestination(currentMapPlaces());
-    if (!target) {
-      if (!ui.get().mapBig) toggleMap();
-      toast('지도에서 강남역을 찾지 못했어요. 지도를 확인해 주세요.');
-      return { ok: false, reason: 'invalid' };
-    }
-    const result = startNavigationTo(target);
-    if (result.ok) toast('지도에 표시된 강남역까지 길을 안내해요.');
-    return result;
   }
   function startNavigation(id) {
     const place = currentMapPlaces().find((p) => p.id === id);
@@ -3066,23 +3046,42 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   updateHomePlate();
 
   let mainStoryApproachOwner = null;
-  let mainStoryRefreshAt = 0;
-  function updateMainStoryJourney() {
+  let mainStoryJourneyAt = 0;
+  let mainStoryTour = { owner: null, last: null, distance: 0, sending: false };
+  function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
     const rangi = llmNpcs.get('rangi');
-    const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE';
+    const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {
-      if (rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
+      if (rangi?.npc.walker.followId === '__main_story_player__' || rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
+      mainStoryTour = { owner: save.playerId, last: null, distance: 0, sending: false };
       return;
     }
     npcDriving.delete('rangi');
     npcPoseSent.delete('rangi');
     const now = performance.now();
-    if (rangi?.npc.walker.mode !== 'story') rangi?.npc.walker.stage(GANGNAM_KIMSSAFY);
-    if (now >= mainStoryRefreshAt) {
-      mainStoryRefreshAt = now + 30_000;
+    if (rangi && now >= mainStoryJourneyAt) {
+      mainStoryJourneyAt = now + 2500;
+      const gap = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z);
+      if (gap > 28) rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
+      else rangi.npc.walker.keepFollowing('__main_story_player__');
       void mainStory.refresh().catch(() => {});
+    }
+    if (mainStoryTour.owner !== save.playerId || snapshot.currentStep !== 'TOUR_GWANGHWAMUN') {
+      mainStoryTour = { owner: save.playerId, last: snapshot.currentStep === 'TOUR_GWANGHWAMUN' ? player.position.clone() : null, distance: 0, sending: false };
+      return;
+    }
+    const last = mainStoryTour.last;
+    if (last) {
+      const moved = Math.hypot(player.position.x - last.x, player.position.z - last.z);
+      if (moved <= Math.max(1.5, dt * 20)) mainStoryTour.distance += moved;
+    }
+    mainStoryTour.last = player.position.clone();
+    const fromPlaza = Math.hypot(player.position.x - 0.5, player.position.z + 3);
+    if (!mainStoryTour.sending && mainStoryTour.distance >= 18 && fromPlaza >= 6 && fromPlaza <= 35) {
+      mainStoryTour.sending = true;
+      mainStory.completeTour().catch(() => { mainStoryTour.sending = false; });
     }
   }
 
@@ -3092,31 +3091,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let snapshot;
     try { snapshot = await mainStory.refresh(); } catch { return; }
     if (!snapshot?.enabled || !snapshot.enrolled || snapshot.status !== 'ACTIVE' || snapshot.currentChapter !== 1) return;
-    // 새 메인 스토리가 이동·대화·지도를 직접 안내하므로 기존 산책 카드와 겹치지 않게 정리한다.
     if (tutorial.active) tutorial.finish(false);
-    if (auto && snapshot.currentStep !== 'ARRIVE_GANGNAM') return;
+    if (auto && snapshot.currentStep !== 'ARRIVE_GWANGHWAMUN') return;
     mainStoryApproachOwner = save.playerId;
     const rangi = llmNpcs.get('rangi');
     if (!rangi || !player || mode !== 'world') { mainStoryApproachOwner = null; return; }
-    rangi.npc.walker.stage(GANGNAM_KIMSSAFY);
-    if (startNavigationTo(GANGNAM_KIMSSAFY).ok) toast('강남의 김싸피까지 걷는 길을 표시했어요. 직접 이동해 주세요.');
-    mainStoryApproachOwner = null;
-  }
-
-  async function mainStoryGangnamErrand() {
-    if (mode !== 'world' || !player) return;
-    const target = { x: 50, z: 45.6, name: '코엑스 데모데이 포스터' };
-    if (Math.hypot(player.position.x - target.x, player.position.z - target.z) > 9) {
-      if (startNavigationTo(target).ok) toast('코엑스 포스터까지 걷는 길을 표시했어요.');
-      return;
-    }
-    try {
-      await mainStory.coexPosterChecked();
-      sfx.gold();
-      toast('데모데이 포스터를 확인했어요. 강남역의 유나에게 돌아가세요.');
-    } catch (e) {
-      toast(e?.message || '포스터 확인 상태를 갱신하지 못했어요. 잠시 후 다시 시도해 주세요.');
-    }
+    rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 });
+    let attempts = 0;
+    const approach = setInterval(() => {
+      attempts += 1;
+      if (mode !== 'world' || !player || dialog || mainStory.snapshot?.currentChapter !== 1) {
+        if (attempts >= 60 || mainStory.snapshot?.currentChapter !== 1) {
+          clearInterval(approach);
+          mainStoryApproachOwner = null;
+        }
+        return;
+      }
+      const close = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z) <= 3.2;
+      if (close || attempts >= 60) {
+        clearInterval(approach);
+        rangi?.npc.command({ act: 'wave' });
+        if (close) openDialog(rangi.it);
+        mainStoryApproachOwner = null;
+      }
+    }, 500);
   }
 
   async function mainStoryWalkingChallenge() {
@@ -3154,9 +3152,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
-    guideMainStoryToGangnamStation,
     guideMainStoryJob,
-    mainStoryGangnamErrand,
     mainStoryWalkingChallenge,
     async refreshWallet() {
       await save.refreshCoins();
@@ -3309,7 +3305,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
-          else if (b.action === 'main_story_gangnam_errand') { closeDialog(); await mainStoryGangnamErrand(); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
           else if (b.action === 'main_story_create_vehicle') { closeDialog(); openGarage('create'); return; }
           else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }

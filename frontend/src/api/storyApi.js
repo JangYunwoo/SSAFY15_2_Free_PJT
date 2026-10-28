@@ -10,7 +10,6 @@ export const storyApi = {
   completeGwanghwamunTour: () => call('POST', '/me/main-story/events/gwanghwamun-tour-complete'),
   mapOpened: () => call('POST', '/me/main-story/events/map-opened'),
   localNpcTalked: () => call('POST', '/me/main-story/events/local-npc-talked'),
-  coexPosterChecked: () => call('POST', '/me/main-story/events/coex-poster-checked'),
   tutorialComplete: () => call('POST', '/me/main-story/events/tutorial-complete'),
   failure: () => call('POST', '/me/main-story/events/failure'),
   license: () => call('POST', '/me/main-story/license'),
