@@ -166,6 +166,16 @@ public class RacingRewardService {
         return got;
     }
 
+    /** 관리자 (AdminProgressFill): 승급 보상 전부 · 다이아 칭호를 벨 없이. 이미 받은 보상은 그대로. 같은 트랜잭션에서 부른다. */
+    public void grantAllPromotions(UUID player) {
+        for (String tier : RacingLeagueData.TIERS) {
+            JsonNode r = RULES.path("promotion").path(tier);
+            if (r.isMissingNode()) continue;
+            grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, 0, null));
+        }
+        ensureDiamondTitle(player);
+    }
+
     /** 롤링 배포나 과거 데이터에서 빠진 다이아 영구 칭호도 다음 랭크 처리 때 한 번만 복구한다. */
     String ensureDiamondTitle(UUID player) {
         boolean exists = db.sql("SELECT EXISTS (SELECT 1 FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%')")

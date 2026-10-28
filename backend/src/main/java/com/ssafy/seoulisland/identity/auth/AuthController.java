@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ssafy.seoulisland.admin.AdminProgressFill;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.LoginRequest;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerEnvelope;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
@@ -36,12 +37,14 @@ import jakarta.validation.Valid;
 public class AuthController {
 
     private final AuthService authService;
+    private final AdminProgressFill progressFill;
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AdminProgressFill progressFill) {
         this.authService = authService;
+        this.progressFill = progressFill;
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/csrf")
@@ -66,6 +69,7 @@ public class AuthController {
     public PlayerEnvelope login(@Valid @RequestBody LoginRequest request,
             HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
         PlayerPrincipal principal = authService.login(request.loginId(), request.password());
+        progressFill.afterLogin(principal.playerId()); // 관리자면 미션 · F1 · 경험치를 다 깬 상태로
         Authentication authentication = authService.authenticationFor(principal);
 
         if (servletRequest.getSession(false) != null) {
