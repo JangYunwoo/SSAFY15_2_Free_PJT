@@ -24,7 +24,8 @@ const DANCES = [
 ];
 export function ringHeight(i, t) {
   const k = Math.floor(t / DANCE), into = t - k * DANCE;
-  const a = DANCES[k % DANCES.length](i, t), b = DANCES[(k + 1) % DANCES.length](i, t);
+  const phase = ((k % DANCES.length) + DANCES.length) % DANCES.length;
+  const a = DANCES[phase](i, t), b = DANCES[(phase + 1) % DANCES.length](i, t);
   const w = into > DANCE - BLEND ? smooth((into - (DANCE - BLEND)) / BLEND) : 0;
   return 0.35 + 1.25 * (a + (b - a) * w); // 0.35 ~ 1.6m
 }
