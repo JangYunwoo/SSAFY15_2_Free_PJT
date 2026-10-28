@@ -1,0 +1,5 @@
+seoulisland-backend-green 142.93% 1.187GiB / 15.41GiB
+seoulisland-laya-prod 0.15% 1.577GiB / 3GiB
+seoulisland-livekit 0.04% 34.95MiB / 15.41GiB
+seoulisland-objectstorage 0.04% 286.5MiB / 15.41GiB
+seoulisland-postgres 0.04% 195.3MiB / 15.41GiB
