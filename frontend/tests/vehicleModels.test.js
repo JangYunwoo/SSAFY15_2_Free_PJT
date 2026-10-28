@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import { Car, DEFAULT_TEMPLATE, wallSlideKeep } from '../src/game/car.js';
 import { EX, T } from '../src/game/seoulMap.js';
-import { BODY_CLASSES, fallbackModels, nextGoal, physicsFor, statDiff, statsFor, STARTER } from '../src/game/vehicleModels.js';
+import { BODY_CLASSES, fallbackModels, GRADES, nextGoal, physicsFor, statDiff, statsFor, STARTER } from '../src/game/vehicleModels.js';
+import { TRAVEL_SCALE, WALK_SPEED } from '../src/game/movementSpeed.js';
 
 const MIGRATIONS = new URL('../../backend/src/main/resources/db/migration/', import.meta.url);
 const seedSql = () => readFileSync(new URL(readdirSync(MIGRATIONS).find((f) => /__vehicle_models\.sql$/.test(f)), MIGRATIONS), 'utf8');
@@ -16,12 +17,10 @@ test('OPEN common keeps the current default car physics (same driving feel)', ()
 
 test('fallback models match the spec §3.3 physics and §5.3 stats', () => {
   const by = Object.fromEntries(fallbackModels().map((m) => [m.modelCode, m]));
-  assert.equal(Object.keys(by).length, 20);
+  assert.equal(Object.keys(by).length, 10);
   const p = (code) => by[code].physics;
-  assert.deepEqual([p('sports-elite').maxSpeed, p('sports-elite').boostSpeed, p('sports-elite').accel, p('sports-elite').brake], [13.625, 19.62, 1.59, 22.66]);
-  assert.deepEqual([p('kei-rare').accel, p('kei-rare').steer, p('kei-rare').brake, p('kei-rare').maxSpeed], [1.59, 2.496, 22.44, 10.5]);
+  assert.deepEqual([p('sports-premium').maxSpeed, p('sports-premium').boostSpeed, p('sports-premium').accel, p('sports-premium').brake], [13, 18.72, 1.53, 22]);
   assert.deepEqual([p('suv-premium').maxSpeed, p('suv-premium').boostSpeed, p('suv-premium').brake], [10.712, 15.6, 18.36]);
-  assert.deepEqual(by['sedan-elite'].stats, { speed: 114, accel: 103, brake: 106, steer: 95, offroad: 112, durability: 110 });
   assert.deepEqual(statsFor(BODY_CLASSES.KEI.physics), { speed: 95, accel: 125, brake: 110, steer: 126, offroad: 103, durability: 85 });
   assert.equal(by[STARTER].price, 0);
   assert.equal(by['open-premium'].price, 4800);
@@ -30,8 +29,9 @@ test('fallback models match the spec §3.3 physics and §5.3 stats', () => {
 
 test('the frontend fallback table and the server seed (V41) agree model by model', () => {
   const sql = seedSql();
-  const rows = [...sql.matchAll(/\('([a-z]+-[a-z]+)',\s*'([A-Z]+)',\s*'([A-Z]+)',\s*'[^']+',\s*'(\{[^']*\})'/g)];
-  assert.equal(rows.length, 20);
+  const rows = [...sql.matchAll(/\('([a-z]+-[a-z]+)',\s*'([A-Z]+)',\s*'([A-Z]+)',\s*'[^']+',\s*'(\{[^']*\})'/g)]
+    .filter(([, , , grade]) => grade === 'COMMON' || grade === 'PREMIUM');
+  assert.equal(rows.length, 10);
   const by = Object.fromEntries(fallbackModels().map((m) => [m.modelCode, m]));
   for (const [, code, cls, grade, tuning] of rows) {
     const m = by[code];
@@ -50,13 +50,20 @@ test('next goal: same class next grade (skipping owned), then another class comm
   assert.equal(g.model.modelCode, 'open-premium');
   assert.equal(g.remaining, 3800);
   assert.equal(g.days, 6);
-  g = nextGoal(own('open-premium', 'open-rare'), 'open-premium', 0);
-  assert.equal(g.model.modelCode, 'open-elite');
-  assert.equal(g.days, 30);
-  g = nextGoal(own('open-premium', 'open-rare', 'open-elite'), 'open-elite', 5000);
+  g = nextGoal(own('open-premium'), 'open-premium', 5000);
   assert.equal(g.model.modelCode, 'kei-common');
   assert.equal(g.remaining, 0);
   assert.equal(nextGoal(ms.map((m) => ({ ...m, owned: true })), STARTER, 0), null);
+});
+
+test('three tiers keep cars faster than walking and reserve the fastest tune for the F1 reward', () => {
+  const by = Object.fromEntries(fallbackModels().map((m) => [m.modelCode, m]));
+  const basic = by[STARTER].physics.maxSpeed * TRAVEL_SCALE;
+  const premium = by['sports-premium'].physics.maxSpeed * TRAVEL_SCALE;
+  const f1 = physicsFor(BODY_CLASSES.SPORTS.physics, { speed: GRADES.ELITE.budget[0], accel: GRADES.ELITE.budget[1] }).maxSpeed * TRAVEL_SCALE;
+  assert.ok(basic > WALK_SPEED);
+  assert.ok(premium > basic);
+  assert.ok(f1 > premium);
 });
 
 test('stat diff shows gains and losses against the current model', () => {

@@ -60,7 +60,8 @@ public class CustomizationStore {
 
     /** 차량 한 대와 템플릿. */
     public record Vehicle(UUID id, UUID ownerId, String assetType, String lifecycleStatus,
-            String appearanceKind, UUID activeCustomizationId, String templateCode, int templateVersion) {
+            String appearanceKind, UUID activeCustomizationId, String templateCode, int templateVersion,
+            String modelCode) {
 
         public boolean procedural() {
             return PROCEDURAL.equals(appearanceKind);
@@ -95,7 +96,8 @@ public class CustomizationStore {
 
     private static final String VEHICLE_SELECT = """
             SELECT a.id, a.owner_player_id, a.asset_type, a.lifecycle_status,
-                   vi.appearance_kind, vi.active_customization_id, vt.code AS template_code, vt.version AS template_version
+                   vi.appearance_kind, vi.active_customization_id, vt.code AS template_code, vt.version AS template_version,
+                   vi.model_code
               FROM owned_assets a
               JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
               JOIN vehicle_templates vt ON vt.id = vi.vehicle_template_id
@@ -122,7 +124,8 @@ public class CustomizationStore {
 
     /** 꾸밀 수 있는 차인가: 절차형 + 계약 템플릿. 아니면 422 INCOMPATIBLE_TEMPLATE. */
     public void requireCustomizable(Vehicle vehicle) {
-        if (!vehicle.procedural()
+        if ("racing-f1".equals(vehicle.modelCode())
+                || !vehicle.procedural()
                 || !contract.templateCode().equals(vehicle.templateCode())
                 || contract.templateVersion() != vehicle.templateVersion()) {
             throw ApiV1Exception.detailed(ErrorCode.INCOMPATIBLE_TEMPLATE,
@@ -514,7 +517,8 @@ public class CustomizationStore {
                 rs.getString("appearance_kind"),
                 rs.getObject("active_customization_id", UUID.class),
                 rs.getString("template_code"),
-                rs.getInt("template_version"));
+                rs.getInt("template_version"),
+                rs.getString("model_code"));
     }
 
     private Preset preset(ResultSet rs, int row) throws SQLException {

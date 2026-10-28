@@ -706,7 +706,7 @@ class VehicleCustomizationApiTest {
                 String.class, defaultId)).isEqualTo("italia");
         // 내 차 목록에 지금 차종
         assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS")
-                .containsEntry("grade", "ELITE").containsEntry("modelCode", "super-italia"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
+                .containsEntry("grade", "PREMIUM").containsEntry("modelCode", "super-italia"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
     }
 
     // --- 11단계: 저장 기록 · 장착 디자인 삭제 · 재시도 -------------------------------
@@ -738,7 +738,7 @@ class VehicleCustomizationApiTest {
         changed.put("bodyColor", "#00AA00");
         Res patched = fx().call(me, "PATCH", "/api/v1/customizations/" + id, Map.of("version", 1, "data", changed), null);
         assertThat((Map<String, Object>) patched.body().get("snapshot")).containsEntry("version", 2)
-                .containsEntry("bodyClass", "SPORTS").containsEntry("gradeCode", "ELITE").containsEntry("modelCode", "super-italia");
+                .containsEntry("bodyClass", "SPORTS").containsEntry("gradeCode", "PREMIUM").containsEntry("modelCode", "super-italia");
         List<Object> versions = fx().get(me, "/api/v1/customizations/" + id + "/versions").list("items");
         assertThat(versions).extracting(v -> ((Map<String, Object>) v).get("version")).containsExactly(2, 1);
         assertThat(((Map<String, Object>) versions.get(1))).containsEntry("bodyClass", "OPEN"); // 지난 기록은 그대로

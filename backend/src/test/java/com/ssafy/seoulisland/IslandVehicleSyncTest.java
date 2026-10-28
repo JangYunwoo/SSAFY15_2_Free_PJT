@@ -176,7 +176,7 @@ class IslandVehicleSyncTest {
         assertThat(v.path("id").stringValue()).isEqualTo(aid);
         assertThat(v.path("v").path("vehicleAssetId").stringValue()).isEqualTo(a.assetId());
         assertThat(v.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("SPORTS");
-        assertThat(v.path("v").path("tpl").path("grade").stringValue()).isEqualTo("ELITE");
+        assertThat(v.path("v").path("tpl").path("grade").stringValue()).isEqualTo("PREMIUM");
         assertThat(v.path("v").path("tpl").path("code").stringValue()).isEqualTo("seoul-car");
 
         // 늦게 들어온 C 도 같은 차종으로 본다

@@ -258,6 +258,16 @@ public class VehicleModelService {
         return m;
     }
 
+    /** 그림 탈것에는 일반 모델만 쓸 수 있다. 완주 보상 F1은 지급된 실차 그대로만 탄다. */
+    public Model requireDrawableOwned(UUID player, String code) {
+        Model m = requireOwned(player, code);
+        if (REWARD_F1.equals(m.code())) {
+            throw new ApiProblem(422, "REWARD_VEHICLE_NOT_CUSTOMIZATION",
+                    "F1 보상 차량은 그리기 모델로 사용할 수 없어요.");
+        }
+        return m;
+    }
+
     private Optional<UUID> playerOf(UUID account) {
         return db.sql("SELECT id FROM players WHERE account_id = ?").param(account).query(UUID.class).optional();
     }
