@@ -935,6 +935,38 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /**
+     * 회원 닉네임이 바뀜 (커밋 뒤에 {@link IslandNicknameRelay} 가 부름).
+     *
+     * <p>섬 이름(8자) · 회원 닉네임을 바꾸고 { t:name, id, name, m } 를 본인 포함 모두에게 보낸다
+     * → 이름표 · 채팅 이름이 바로 바뀜. 이후 채팅 · 새로 들어온 주민이 받는 목록도 새 이름.
+     */
+    public synchronized void renamed(UUID playerId, String nickname) {
+        String name = clean(nickname, 8);
+        if (name.isEmpty()) {
+            return;
+        }
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.member == null || !r.member.playerId().equals(playerId)) {
+                continue;
+            }
+            r.member = new PlayerPrincipal(r.member.accountId(), r.member.playerId(), nickname);
+            if (name.equals(r.name)) {
+                continue;
+            }
+            r.name = name;
+            if (!r.joined) {
+                continue;
+            }
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "name");
+            msg.put("id", r.id);
+            msg.put("name", name);
+            msg.put("m", nickname);
+            broadcast(msg, null);
+        }
+    }
+
+    /**
      * 보는 쪽이 그릴 차 { id, vehicleAssetId, glb, tpl, app } (기본 차면 null).
      * GLB 주소는 보낼 때마다 새로 서명한다 — 늦게 들어온 사람도 만료되지 않은 주소를 받음.
      * 모델이 미검증이거나 서명을 못 하면 glb=null (보는 쪽이 기본 차로 그림).

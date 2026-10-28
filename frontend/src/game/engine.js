@@ -29,7 +29,7 @@ import { Interior, SHOP_INFO, freeArea } from './interior.js';
 import { NoryangjinInterior } from './noryangjinInterior.js';
 import { CasinoInterior } from './casinoInterior.js';
 import { MakeStage } from './stage.js';
-import { signTexture } from './textures.js';
+import { signTexture, FONT } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
@@ -478,6 +478,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       rc: (m) => others.rideCar(m), // 🚗 같은 차 빠른 길: 내가 탄 차 운전자의 차 자세 (실시간 동기화 S2)
       roster: (ps) => others.roster(ps),
       look: (id, look) => others.look(id, look),
+      // 닉네임 변경: 이름표 · 친구 찾기 이름 · 내 이름(다른 탭 · 기기에서 바꿨어도 폰 마이페이지까지)
+      name: (id, name, member) => {
+        others.rename(id, name, member);
+        if (id === net.me && member && S.name !== member) { S.name = member; save.publish(); }
+      },
       vehicle: (id, v) => others.vehicle(id, v),
       drawn: (id, dv) => others.drawn(id, dv),
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
@@ -2736,7 +2741,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     // 지도보다 완만하게 확대해 전체 보기의 가독성과 최대 배율의 적당한 크기를 함께 유지한다.
     const labelScale = Math.pow(zoom, 0.25), labelUnit = labelScale * dpr;
-    const font = (px) => `${px * labelUnit}px Jua, sans-serif`;
+    const font = (px) => `${px * labelUnit}px ${FONT}`; // 주민 이름 · 지명: Jua 에 없는 글자는 Gowun Dodum
     const mapLabels = [];
     const label = (txt, x, y, col, options = {}) => mapLabels.push({ txt, x, y, col, size: 12, stroke: 'rgba(255,250,234,0.95)', ...options });
     mctx.textAlign = 'center';
@@ -2877,7 +2882,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mctx.restore();
     if (big && meX >= 0 && meX <= W && meY >= 0 && meY <= H) {
       // 주변 지명이 많아도 이름표 안으로 비치지 않게 불투명한 바탕에 그린다.
-      mctx.save(); mctx.font = `${13 * meScale * dpr}px Jua, sans-serif`;
+      mctx.save(); mctx.font = `${13 * meScale * dpr}px ${FONT}`;
       const pad = 10 * meScale * dpr, h = 26 * meScale * dpr;
       const w = mctx.measureText('내 위치').width + pad * 2, edge = 3 * dpr;
       const x = Math.max(edge, Math.min(W - w - edge, meX - w / 2));

@@ -301,7 +301,8 @@
 :root {
   --bg: #CFEAF6; --panel: #FFFAEA; --fg: #6B4F2E; --sub: #8A6B45; --shadow: rgba(107,79,46,.18);
   --line: rgba(107,79,46,.28); --ink: #6B4F2E;
-  --font: 'Jua', sans-serif; --weight: 400; --accent: #F2A73B; --accentFg: #FFFFFF; --areaBg: #DCF1FA; --areaFg: #23607A;
+  /* Jua 는 한글 2,350자 남짓만 있음 → 주민이 쓴 채팅 · 닉네임의 나머지 글자(됬 · 햏 · 기호 …)는 시스템 글꼴 대신 Gowun Dodum(거의 다 있음)으로 */
+  --font: 'Jua', 'Gowun Dodum', sans-serif; --weight: 400; --accent: #F2A73B; --accentFg: #FFFFFF; --areaBg: #DCF1FA; --areaFg: #23607A;
   --bubble: 26px; /* 대화창 둥글기 (시작 화면 소개 · 인게임 대화 같은 모양) */
   --green: #7FCB98; --greenDk: #5FAE7A; --pink: #FF8FA3; --chip: #FFF3D6;
   --mm-sea: #36B2E0; --mm-me: #F2A73B;
@@ -564,7 +565,7 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-card .tutorial-actions { position: sticky; bottom: 0; margin: 0 -2px -2px; padding: 10px 2px 2px; background: linear-gradient(transparent, var(--panel) 9px); }
 .main-story-unlocks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
 .main-story-unlocks span { padding: 5px 8px; border-radius: 999px; background: var(--chip); font-size: 13px; }
-.beta-feedback-button { pointer-events: auto; position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
+.beta-feedback-button { pointer-events: auto; position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, 'Gowun Dodum', sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
 .beta-feedback-button:hover { transform: translateY(-1px); background: #fff; }
 @media (max-width: 760px) { .beta-feedback-button { right: 8px; top: auto; bottom: 126px; padding: 9px; font-size: 12px; } }
 .tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.55; }
