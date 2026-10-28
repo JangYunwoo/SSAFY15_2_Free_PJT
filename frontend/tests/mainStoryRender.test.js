@@ -5,8 +5,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
-// Value: protects=Kimssafy's dialogue renders the repeated mission and all four livelihood states as accessible content; fails_when=the callout or job list is removed/miswired; why_new=mainStory.test.js covers data only, not JSX consumption; seam=none; no_claim=visual contrast and responsive layout (SSR structure only)
-test('Kimssafy dialogue renders a readable mission callout and all livelihood jobs', async () => {
+// Value: protects=conversation stays focused on Kimssafy's speech and response buttons instead of duplicating the HUD mission card; fails_when=the large mission callout returns inside dialogue; why_new=the HUD card owns progress details; seam=none; no_claim=visual contrast and responsive layout
+test('Kimssafy dialogue omits the duplicate mission panel and keeps only response actions', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
@@ -25,15 +25,26 @@ test('Kimssafy dialogue renders a readable mission callout and all livelihood jo
     }));
 
     assert.match(html, /aria-label="김싸피 메인 스토리 안내"/);
-    assert.match(html, /2단계 · 먹고살기 · 현재 목표/);
-    assert.match(html, /먹고살기 2\/4 · 미니게임/);
-    assert.match(html, /aria-label="현재 단계 진행 체크리스트"/);
-    for (const label of ['배달', '미니게임', '낚시', '농사']) assert.match(html, new RegExp(label));
-    assert.match(html, /class="done"/);
-    assert.match(html, /class="active"/);
+    assert.doesNotMatch(html, /story-mission-callout/);
+    assert.doesNotMatch(html, /현재 단계 진행 체크리스트/);
+    assert.doesNotMatch(html, /먹고살기 2\/4 · 미니게임/);
+    assert.match(html, /npc-onboarding-speech/);
   } finally {
     await vite.close();
   }
+});
+
+// Value: protects=the answer CTA appears only after every character of Kimssafy's guidance is visible; fails_when=the CTA overlays an unfinished line again; why_new=this timing is assembled in engine state, not Dialog JSX; seam=engine source contract; no_claim=frame timing
+test('Kimssafy response actions wait until the final dialogue line is fully shown', async () => {
+  const source = await readFile(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(source, /onboarding:\s*last \? dialog\.onboarding \|\| null : null/);
+});
+
+// Value: protects=the current onboarding step replaces the repeated stock greeting with actionable guidance; fails_when=mainStory speech moves back to a secondary panel; why_new=copy tests do not cover engine wiring; seam=engine source contract; no_claim=server progression
+test('Kimssafy speaks the current main-story guidance as the dialogue line', async () => {
+  const source = await readFile(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(source, /opened\.lines = \[storyGuide\.speech\]; opened\.i = 0; opened\.shown = 0/);
+  assert.match(source, /opened\.onboarding = \{ \.\.\.storyGuide, speech: '' \}/);
 });
 
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
