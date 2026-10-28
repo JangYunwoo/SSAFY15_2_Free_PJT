@@ -324,6 +324,7 @@ export class IslandNet {
 
   say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
   emote(e) { this.send({ t: 'emote', e }); }
+  renamed() { this.send({ t: 'name' }); } // 닉네임을 바꿈 → 섬 서버가 DB 이름으로 모두에게 { t:name } (배포 전환 중에도)
   lookChanged(look) { this.send({ t: 'look', look }); }
   // 내가 탈 AI 차 (서버에 저장·선택한 차 id, 기본 차·그린 차면 null). 끊겨 있으면 다시 들어갈 때 hello 로 보냄
   vehicleChanged(id) { this.send({ t: 'vehicle', id: id ?? null }); }
