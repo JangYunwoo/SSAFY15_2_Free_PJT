@@ -33,6 +33,9 @@
 //    --stop-file f   이 파일이 생기면 그때 정상 종료 (결과는 그대로 남김). 단계 부하에서 묶음을 하나씩 내보낼 때
 //    --live          5초마다 봇당 state/s 를 한 줄씩 출력 (끝나기 전에 끊김을 보려고)
 //    --no-metrics    서버 지표를 안 읽음 (지표는 묶음 하나만 읽으면 됨)
+//    --event         이벤트 장면 (docs/perf/EC2-이벤트부하-실험설계.md): 봇 --crowd(0.7) 은 광장(0,0 반지름 30m)에 모임 ·
+//                    채팅 15~30초마다 ([부하테스트] 문구, --swear 0.15 는 욕설) · 이모트 10~20초마다 · 봇 10% 는 1~2분마다 가게에 20초 들어갔다 나옴
+//    --battle n      배틀로얄 연습방 n 개 (봇 한 명이 방을 열면 서버 AI 봇 7명이 채움 = 8명 판). 끝나면 다시 엶
 // ============================================================
 import { connect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -42,6 +45,7 @@ import { cpus } from 'node:os';
 import { encodeMove } from '../../frontend/src/game/netWire.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
 
 export async function runRealtime(args) {
   const BASE = args.base ?? 'http://localhost:18080';
@@ -70,6 +74,10 @@ export async function runRealtime(args) {
   const STOP_FILE = args['stop-file'] && args['stop-file'] !== 'true' ? String(args['stop-file']) : '';
   const LIVE = args.live === 'true';
   const NO_METRICS = args['no-metrics'] === 'true';
+  const EVENT = args.event === 'true';
+  const CROWD = Number(args.crowd ?? 0.7);
+  const SWEAR = Number(args.swear ?? 0.15);
+  const BATTLE = Number(args.battle ?? 0);
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
   // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
@@ -92,6 +100,9 @@ export async function runRealtime(args) {
     proto: { v1: { bots: 0, bytes: 0, binary: 0, welcomeV2: 0 }, v2: { bots: 0, bytes: 0, binary: 0, welcomeV2: 0 } },
     leaveSeen: 0, leaveIds: new Set(), joinSeen: 0, byeReasons: {},
     rooms: { created: 0, failed: 0, failures: {}, started: 0, finished: 0, bytes: 0, msgs: 0, denied: 0 },
+    // 이벤트: 채팅 보낸 수 · 내 채팅이 돌아온 수 · 걸린 ms · 서버가 거절한 이유 · 이모트 · 장소 바꿈
+    chat: { sent: 0, swear: 0, echoed: 0, censored: 0, ms: [], muted: {}, emotes: 0, places: 0 },
+    battle: { created: 0, failed: 0, failures: {}, started: 0, finished: 0, msgs: 0, bytes: 0 },
     slow: { opened: 0, closed: 0, failed: 0 },
     // E: 입장(로그인 시작 → welcome) · 다시 붙기(reconnect 받음 → 새 서버 welcome) ms, 알림 있는 join(q 없음) · 조용한 join(q:true)
     e: { enterMs: [], reconnectMsgs: 0, reconnectMs: [], movedWithoutMsg: 0, joinLoud: 0, joinQuiet: 0, leaveDuringSwitch: 0 },
@@ -156,7 +167,12 @@ export async function runRealtime(args) {
   function islandBot(u, { walker, silent, v2 }) {
     const pc = c.proto[v2 ? 'v2' : 'v1'];
     pc.bots++;
-    let [x, z] = SPREAD === 'clusters' ? clusterSpot(u.i) : [(u.i % 10) * 3, Math.floor(u.i / 10) * 3];
+    const crowd = EVENT && (u.i * 0.6180339887) % 1 < CROWD; // 고르게 섞어 비율대로
+    let [x, z] = crowd ? [Math.cos(u.i * 2.39996) * 30 * Math.sqrt(((u.i * 0.37) % 1)), Math.sin(u.i * 2.39996) * 30 * Math.sqrt(((u.i * 0.37) % 1))]
+      : SPREAD === 'clusters' ? clusterSpot(u.i) : [(u.i % 10) * 3, Math.floor(u.i / 10) * 3];
+    const shopper = EVENT && u.i % 10 === 3; // 10% 는 가게를 들락날락
+    let place = 'world', placeUntil = 0, nextPlace = Date.now() + 60_000 + Math.random() * 60_000;
+    let nextChat = Date.now() + 5_000 + Math.random() * 25_000, nextEmote = Date.now() + Math.random() * 20_000, chatAt = 0, chatSeq = 0;
     let step = 0;
     let you = null;
     const loop = () => new Promise((resolve) => {
@@ -172,14 +188,32 @@ export async function runRealtime(args) {
           if (silent && Date.now() < silentUntil) return; // 백그라운드 흉내: 타이머가 안 돎
           step++;
           if (walker) { x += Math.sin(step / 20) * 0.4; z += Math.cos(step / 20) * 0.4; }
-          const msg = JSON.stringify({ t: 'move', x: +x.toFixed(2), y: 0, z: +z.toFixed(2), yaw: walker ? +(step / 20 % 6).toFixed(2) : 0, a: walker ? 'walk' : 'idle', pl: 'world' });
+          if (EVENT && you) eventTick();
+          const msg = JSON.stringify({ t: 'move', x: +x.toFixed(2), y: 0, z: +z.toFixed(2), yaw: walker ? +(step / 20 % 6).toFixed(2) : 0, a: walker ? 'walk' : 'idle', pl: place });
           const now = Date.now();
           if (msg === last && now - lastAt < 2000) return;
           last = msg; lastAt = now;
           // 브라우저 net.js 와 같음: v2 면 장소가 그대로일 때 바이너리 9B, 장소가 바뀐 한 번은 JSON
-          if (binary && sentPl === 'world') ws.send(encodeMove({ x, y: 0, z, yaw: walker ? step / 20 % 6 : 0, a: walker ? 'walk' : 'idle', car: null }));
-          else { ws.send(msg); sentPl = 'world'; }
+          if (binary && sentPl === place) ws.send(encodeMove({ x, y: 0, z, yaw: walker ? step / 20 % 6 : 0, a: walker ? 'walk' : 'idle', car: null }));
+          else { ws.send(msg); sentPl = place; }
         }, 100);
+      };
+      // 이벤트: 채팅 (내 채팅이 돌아올 때까지 다음은 안 보냄 — 서버도 한 줄씩만 확인) · 이모트 · 가게 들락날락
+      const eventTick = () => {
+        const now = Date.now();
+        if (!chatAt && now >= nextChat) {
+          const swear = Math.random() < SWEAR;
+          ws.send(JSON.stringify({ t: 'chat', text: `[부하테스트] ${swear ? '시발 ' : ''}${u.name} ${++chatSeq}` }));
+          c.chat.sent++; if (swear) c.chat.swear++;
+          chatAt = now; nextChat = now + 15_000 + Math.random() * 15_000;
+        }
+        if (chatAt && now - chatAt > 30_000) chatAt = 0; // 30초 넘게 안 오면 포기
+        if (now >= nextEmote) {
+          ws.send(JSON.stringify({ t: 'emote', e: ['wave', 'heart', 'laugh', 'wow'][Math.floor(Math.random() * 4)] }));
+          c.chat.emotes++; nextEmote = now + 10_000 + Math.random() * 10_000;
+        }
+        if (shopper && place === 'world' && now >= nextPlace) { place = 'shop:cafe'; placeUntil = now + 20_000; c.chat.places++; }
+        else if (place !== 'world' && now >= placeUntil) { place = 'world'; nextPlace = now + 60_000 + Math.random() * 60_000; c.chat.places++; }
       };
       ws.onmessage = (e) => {
         if (typeof e.data !== 'string') { // 바이너리 v2 state
@@ -199,6 +233,11 @@ export async function runRealtime(args) {
         }
         if (d.startsWith('{"t":"roster"')) { c.rosterMsgs++; return; }
         let m; try { m = JSON.parse(d); } catch { return; }
+        if (m.t === 'chat') {
+          if (m.id === you && chatAt) { c.chat.echoed++; c.chat.ms.push(Date.now() - chatAt); if (!String(m.text).startsWith('[부하테스트]')) c.chat.censored++; chatAt = 0; }
+          return;
+        }
+        if (m.t === 'muted') { const k = String(m.message).slice(0, 30); c.chat.muted[k] = (c.chat.muted[k] ?? 0) + 1; chatAt = 0; return; }
         if (m.t === 'welcome') {
           you = m.you; binary = m.v === 2; sentPl = null; if (binary) pc.welcomeV2++;
           if (u.enterAt) { c.e.enterMs.push(Date.now() - u.enterAt); u.enterAt = 0; }
@@ -380,6 +419,48 @@ export async function runRealtime(args) {
     }
   }
 
+  // ---------- 배틀로얄 연습방 (봇 한 명 + 서버 AI 봇 7명) ----------
+  async function battleBot(u) {
+    while (running()) {
+      const made = await api('POST', '/api/v1/survival/battle/practice', u.cookie, { look: {}, difficulty: 'normal' });
+      const id = made.json?.id;
+      if (!id) {
+        c.battle.failed++;
+        const key = `${made.status}:${made.json?.code ?? ''}`.slice(0, 60);
+        c.battle.failures[key] = (c.battle.failures[key] ?? 0) + 1;
+        await sleep(5000); continue;
+      }
+      c.battle.created++;
+      await new Promise((resolve) => {
+        const ws = new WebSocket(WS_BASE + '/ws/battle/' + id, { headers: { Cookie: u.cookie } });
+        let timer = 0, seq = 0, phase = 'waiting', started = false;
+        ws.onopen = () => {
+          ws.send(JSON.stringify({ t: 'start' }));
+          timer = setInterval(() => {
+            if (!running() || phase === 'finished') { clearInterval(timer); ws.close(); return; }
+            if (phase === 'waiting' && seq % 20 === 0) ws.send(JSON.stringify({ t: 'start' }));
+            const t = Date.now();
+            ws.send(JSON.stringify({ t: 'input', seq: ++seq, x: Math.sin(t / 700), z: Math.cos(t / 900), yaw: (t / 500) % 6, pitch: 0, fire: true, sprint: false }));
+          }, 50);
+        };
+        ws.onmessage = (e) => {
+          const d = typeof e.data === 'string' ? e.data : '';
+          c.battle.msgs++; c.battle.bytes += Buffer.byteLength(d);
+          const m = /"phase":"([a-z]+)"/.exec(d);
+          if (m && m[1] !== phase) {
+            phase = m[1];
+            if (!started && phase !== 'waiting') { started = true; c.battle.started++; }
+            if (phase === 'finished') c.battle.finished++;
+          }
+        };
+        ws.onerror = () => { };
+        ws.onclose = () => { clearInterval(timer); resolve(); };
+      });
+      await api('POST', `/api/v1/survival/battle/rooms/${id}/leave`, u.cookie, {});
+      await sleep(1000);
+    }
+  }
+
   // ---------- 서버 지표 ----------
   let adminCookie = '';
   async function metric(name, tags = {}) {
@@ -434,6 +515,7 @@ export async function runRealtime(args) {
   if (SCEN === 'E') islandUsers.push(...await loginAll(1, 'm')); // 지표 읽기 · 종료 요청용 한 명 (봇 아님)
   const roomUsers = ROOMS.length ? await loginAll(ROOMS.reduce((n, r) => n + r.count * 2, 0), 'g') : [];
   const slowUsers = SLOW ? await loginAll(SLOW, 's') : [];
+  const battleUsers = BATTLE ? await loginAll(BATTLE, 'b') : [];
   adminCookie = islandUsers[0]?.cookie ?? '';
   if (!adminCookie) throw new Error('로그인한 봇이 없습니다 (가입 · 로그인 실패)');
   if (SCEN === 'E' && BASE2) switched = true; // 둘째 서버는 아직 놀고 있음 → 그쪽 누적값을 '전' 으로
@@ -481,20 +563,28 @@ export async function runRealtime(args) {
   const samples = [];
   let sampling = true;
   const sampler = (async () => {
-    let lastWindowAt = Date.now();
+    let lastWindowAt = Date.now(), chatSeen = 0, battleSeen = 0;
     while (sampling) {
       await sleep(5000);
       if (!sampling) break;
       const now = Date.now();
       windows.push({ at: now, statePerBotPerSec: +(windowState / normalBots / ((now - lastWindowAt) / 1000)).toFixed(2) });
       windowState = 0; lastWindowAt = now;
-      if (LIVE) console.log(`[${LABEL}] live ${new Date(now).toTimeString().slice(0, 8)} state/s=${windows.at(-1).statePerBotPerSec} closed=${c.closedByServer}`);
+      if (LIVE) {
+        const ms = c.chat.ms.slice(chatSeen).sort((a, b) => a - b); chatSeen = c.chat.ms.length;
+        const muted = Object.values(c.chat.muted).reduce((a, b) => a + b, 0);
+        console.log(`[${LABEL}] live ${new Date(now).toTimeString().slice(0, 8)} state/s=${windows.at(-1).statePerBotPerSec} closed=${c.closedByServer}`
+          + (EVENT ? ` chat=${c.chat.sent}/${c.chat.echoed} chatP95=${ms.length ? ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))] : '-'} muted=${muted}` : '')
+          + (BATTLE ? ` battle=${c.battle.started}/${c.battle.finished} battleFail=${c.battle.failed} battleMsgs/s=${((c.battle.msgs - battleSeen) / BATTLE / 5).toFixed(1)}` : ''));
+        battleSeen = c.battle.msgs;
+      }
       if (STOP_FILE && existsSync(STOP_FILE) && running()) stopAt = Date.now(); // 정지 파일: 지금 정상 종료
       if (!NO_METRICS) samples.push(await sample());
     }
   })();
 
-  await Promise.all([...bots, ...slow, ...pairs, switcher]);
+  const battles = battleUsers.map((u, k) => sleep(k * 300).then(() => battleBot(u)));
+  await Promise.all([...bots, ...slow, ...pairs, ...battles, switcher]);
   sampling = false;
   await sampler;
   const after = await snapshotCounts();
@@ -526,6 +616,8 @@ export async function runRealtime(args) {
   const steadyWindows = windows.filter((w) => w.at >= measureFrom + 5000 && w.at <= stopAt);
   const summary = {
     label: LABEL, scenario: SCEN, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING, spread: SPREAD, proto: PROTO,
+    event: EVENT ? { crowd: CROWD, swearRatio: SWEAR, ...c.chat, ms: undefined, msP50: pct(c.chat.ms, 0.5), msP95: pct(c.chat.ms, 0.95), msMax: c.chat.ms.length ? Math.max(...c.chat.ms) : null } : undefined,
+    battle: BATTLE ? { rooms: BATTLE, ...c.battle } : undefined,
     rooms: ROOMS, slow: SLOW, silentS: SCEN === 'F' ? SILENT_S : 0, durationS: DURATION_S, elapsedS: +elapsed.toFixed(1),
     steadyWindowS: +span.toFixed(1),
     tick, allTicks,
