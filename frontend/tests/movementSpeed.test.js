@@ -7,7 +7,6 @@ import {
   CAR_TURBO_MULTIPLIER,
   EXPRESS_ROAD_MULTIPLIER,
   MAX_MOVEMENT_STEP,
-  SPRINT_MULTIPLIER,
   TRAVEL_SCALE,
   WALK_SPEED,
   carSpeedLimit,
@@ -36,10 +35,10 @@ function makeCar() {
   return car;
 }
 
-test('Shift makes world movement four times faster from either keyboard side', () => {
+test('Shift does not change walking speed', () => {
   assert.equal(walkSpeed(new Set()), WALK_SPEED);
-  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED * SPRINT_MULTIPLIER);
-  assert.equal(walkSpeed(new Set(['ShiftRight'])), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['ShiftRight'])), WALK_SPEED);
   assert.equal(isShiftHeld(new Set(['KeyW'])), false);
 });
 
