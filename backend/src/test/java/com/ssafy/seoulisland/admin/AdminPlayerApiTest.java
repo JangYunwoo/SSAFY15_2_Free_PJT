@@ -78,6 +78,35 @@ class AdminPlayerApiTest {
     }
 
     @Test
+    @DisplayName("회원 목록은 삭제 계정을 기본 제외하고 현황과 삭제 필터를 제공한다")
+    void memberSummaryAndDeletedFilter() {
+        Who admin = fx().admin();
+        Who active = fx().member();
+        Who deleted = fx().member();
+        jdbc.update("UPDATE accounts SET status = 'DELETED' WHERE id = (SELECT account_id FROM players WHERE id = ?)",
+                deleted.playerId());
+
+        Res defaultList = api().send("GET", "/api/v1/admin/players", null, admin.cookie());
+        assertThat(defaultList.status()).isEqualTo(200);
+        assertThat(defaultList.list("players")).anySatisfy(p ->
+                assertThat(((Map<?, ?>) p).get("id")).isEqualTo(active.playerId().toString()));
+        assertThat(defaultList.list("players")).noneSatisfy(p ->
+                assertThat(((Map<?, ?>) p).get("id")).isEqualTo(deleted.playerId().toString()));
+        long expectedDeleted = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'DELETED'", Long.class);
+        long expectedAdmins = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN'", Long.class);
+        long expectedUsers = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'USER'", Long.class);
+        Map<?, ?> summary = (Map<?, ?>) defaultList.body().get("summary");
+        assertThat(((Number) summary.get("deletedAccounts")).longValue()).isEqualTo(expectedDeleted);
+        assertThat(((Number) summary.get("activeAdmins")).longValue()).isEqualTo(expectedAdmins);
+        assertThat(((Number) summary.get("activeUsers")).longValue()).isEqualTo(expectedUsers);
+        assertThat(defaultList.body()).containsKey("updatedAt");
+
+        Res deletedList = api().send("GET", "/api/v1/admin/players?filter=deleted", null, admin.cookie());
+        assertThat(deletedList.list("players")).anySatisfy(p ->
+                assertThat(((Map<?, ?>) p).get("id")).isEqualTo(deleted.playerId().toString()));
+    }
+
+    @Test
     @DisplayName("가린 로그인 id 보기는 감사 로그에 남는다 (사유 없으면 CS 조회)")
     void 개인정보_보기() {
         Who admin = fx().admin();
