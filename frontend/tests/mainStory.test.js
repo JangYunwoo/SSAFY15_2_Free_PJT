@@ -143,7 +143,7 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
 
 test('personal Kimssafy follows locally while free-roam distance advances the tour', () => {
   assert.match(engineSource, /mainStoryJourneyAt = now \+ 2500/);
-  assert.match(engineSource, /keepFollowing\('__main_story_player__'\)/);
+  assert.match(engineSource, /keepFollowing\('__main_story_player__', \{ snap: guideSnap \}\)/);
   assert.match(engineSource, /mainStoryTour\.distance >= 18/);
   assert.match(engineSource, /mainStory\.completeTour\(\)/);
 });
