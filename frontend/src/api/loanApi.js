@@ -9,6 +9,8 @@ export const loanApi = {
   status: () => call('GET', '/loans'),
   // POST /loans/mortgage { parcelId, loanAmount } → 201 { propertyId, spaceId, price, coinBalance, loan }
   mortgage: (parcelId, loanAmount, key) => call('POST', '/loans/mortgage', { parcelId, loanAmount }, key),
+  // POST /loans/mortgage-home { roof, wall, loanAmount } → 201 { propertyId, spaceId, price, coinBalance, homeSite, look, placement: null, loan } (배치형 단독주택)
+  mortgageHome: (look, loanAmount, key) => call('POST', '/loans/mortgage-home', { roof: look.roof, wall: look.wall, loanAmount }, key),
   // POST /loans/cash { propertyId, amount } → 201 { loan, coinBalance }
   cash: (propertyId, amount, key) => call('POST', '/loans/cash', { propertyId, amount }, key),
   // POST /loans/{id}/repayments { amount } → 201 { paid, interestPaid, principalPaid, coinBalance, loan }

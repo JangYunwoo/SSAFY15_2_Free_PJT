@@ -1,6 +1,7 @@
 import { onGangwonIsland } from './seoulMap.js';
 import { onFarmIsland, FARM_PIER, FARM_TOWER_DOOR } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
+import { homeDoor } from './homeSites.js';
 import { PROPERTY_LOT_BY_CODE, propertyLotDoor } from '../data/propertyLots.js';
 import { RESIDENCE_UNIT_BY_CODE, RESIDENCE_BY_CODE, residenceDoor } from '../data/residences.js';
 
@@ -9,7 +10,8 @@ export function propertyCabPlaces(properties) {
   return (properties || []).filter(p=>p.status==='ACTIVE'&&['HOME','APARTMENT','OFFICETEL','FARM'].includes(p.propertyClass)&&(p.propertyClass!=='FARM'||p.parcelCode==='FARMISLAND'||towerLot(p))).map(p=>{
     // 송파 주거 단지 세대는 propertyLots 가 아니라 residences.js 의 건물 출입구 (지도 배지 ownedPropertyMap 과 같은 자리)
     const lot=PROPERTY_LOT_BY_CODE.get(p.parcelCode),unit=RESIDENCE_UNIT_BY_CODE.get(p.parcelCode),building=unit&&RESIDENCE_BY_CODE.get(unit.building);
-    const door=towerLot(p)?{x:FARM_TOWER_DOOR.x,z:FARM_TOWER_DOOR.retZ}:p.parcelCode==='FARMISLAND'?{x:islandPierLayout(FARM_PIER).land[0],z:islandPierLayout(FARM_PIER).land[1]}:lot?propertyLotDoor(lot):building?residenceDoor(building):null;
+    const home=p.homeSite&&p.placement&&homeDoor(p.placement.x,p.placement.z,p.placement.rot); // 배치형 단독주택: 놓은 자리 문 앞 (안 놓았으면 unplaced)
+    const door=p.homeSite?(home&&{x:home.retX,z:home.retZ}):towerLot(p)?{x:FARM_TOWER_DOOR.x,z:FARM_TOWER_DOOR.retZ}:p.parcelCode==='FARMISLAND'?{x:islandPierLayout(FARM_PIER).land[0],z:islandPierLayout(FARM_PIER).land[1]}:lot?propertyLotDoor(lot):building?residenceDoor(building):null;
     return {cat:'내 부동산',name:p.name,parcelId:p.parcelId,parcelCode:p.parcelCode,free:true,unplaced:!door,x:door?.x??null,z:door?.z??null};
   });
 }

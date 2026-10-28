@@ -7,7 +7,7 @@
 // ============================================================
 import { segDist } from './roadData.js';
 import { NX, NZ, HX, HZ, T, EX, ZN, WK } from './mapConst.js';
-import { RESIDENCES, residenceDoor } from '../data/residences.js';
+import { ROAD_PLAN_RESIDENCES as RESIDENCES, residenceDoor } from '../data/residences.js'; // 철거한 단독주택 자리도 도로 계획엔 그대로
 import { FIXED_ROADS } from '../data/roadCuts.js';
 
 export const TERMINUS_R = 3;       // 출입구·역 출구에서 이 안의 끝은 의도된 종점
