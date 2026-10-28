@@ -204,8 +204,14 @@ class MainStorySixPhasePostgresTest {
         reward("QUEST_REWARD", run, null, 100);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID gameOperation = operation("MINIGAME_RUN", "living-game");
-        reward("GAME_REWARD", gameOperation, gameOperation, 30);
+        UUID ordinaryRun = acceptedMinigame("fruit");
+        UUID ordinaryOperation = operation("MINIGAME_RUN", "living-game-fruit");
+        reward("GAME_REWARD", ordinaryRun, ordinaryOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+
+        UUID mediaPipeRun = acceptedMinigame("kpop");
+        UUID gameOperation = operation("MINIGAME_RUN", "living-game-mediapipe");
+        reward("GAME_REWARD", mediaPipeRun, gameOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");
 
         reward("FISH_SALE", UUID.randomUUID(), null, 10);
@@ -378,6 +384,15 @@ class MainStorySixPhasePostgresTest {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,?,?,repeat('0',64),'COMMITTED')",
                 id, playerId, type, key);
+        return id;
+    }
+
+    private UUID acceptedMinigame(String gameId) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins)
+                VALUES (?,?,?,1,now()-interval '1 minute','ACCEPTED',now(),100,30)
+                """, id, playerId, gameId);
         return id;
     }
 

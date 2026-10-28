@@ -275,7 +275,7 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
-                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "game_reward"));
+                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "mediapipe_game_reward"));
                 setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
                 p = progress(playerId);
             }
@@ -529,8 +529,10 @@ public class StoryProgressionService {
     private boolean earnedMinigameBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
               JOIN business_operations bo ON bo.id=ct.business_operation_id
+              JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
-               AND bo.operation_type IN ('MINIGAME_RUN','KART_RACE','KART_ROOM','ROAD_RACE','DUCKBOAT_ROOM','COOP_ROOM'))
+               AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
+               AND mr.game_id IN ('kpop','parade'))
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions
