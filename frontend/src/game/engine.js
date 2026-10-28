@@ -638,12 +638,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
   async function refreshSocial() {
-    if (!save.member || !save.authenticated) { ui.set({ social: null }); return; }
+    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); ui.set({ social: null }); return; }
     const owner = save.playerId;
     try {
       const [r, m] = await Promise.all([socialApi.friends(), mailApi.unread()]);
       if (owner !== save.playerId) return;
-      ride.setFriends(r.friends.map((f) => f.nickname)); // 같이 타기 프롬프트는 친구 차에만
+      const friends = r.friends.map((f) => f.nickname);
+      ride.setFriends(friends); // 같이 타기 프롬프트는 친구 차에만
+      others.setFriends(friends); // 지도에서는 같은 섬에 있는 친구를 별도 표식으로 강조
       ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0 } });
     } catch { /* 배지는 다음에 다시 */ }
   }
@@ -2802,13 +2804,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.beginPath(); mctx.moveTo(x, y - r); mctx.lineTo(x + r, y); mctx.lineTo(x, y + r); mctx.lineTo(x - r, y); mctx.closePath(); mctx.fill(); mctx.stroke();
       if (showNames) label(g.label, x, y - r - 4 * labelUnit, '#22744a', { priority: 3 });
     }
-    // 다른 주민들
+    // 다른 주민들: 친구는 민트색 이중 표식과 이름으로 작은 지도에서도 바로 구분한다.
     for (const o of others.dots()) {
       const x = sx(o.x), y = sy(o.z);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
-      mctx.fillStyle = '#B57EDC'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
-      mctx.beginPath(); mctx.arc(x, y, (big ? 4.5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
-      if (showNames) label(o.name, x, y - 8 * labelUnit, '#6E4A99');
+      const radius = (o.friend ? (big ? 6 : 5) : (big ? 4.5 : 3.5)) * dpr;
+      if (o.friend) {
+        mctx.fillStyle = 'rgba(20,184,166,0.22)'; mctx.beginPath(); mctx.arc(x, y, radius + 4 * dpr, 0, 7); mctx.fill();
+      }
+      mctx.fillStyle = o.friend ? '#14B8A6' : '#B57EDC'; mctx.strokeStyle = '#fff'; mctx.lineWidth = (o.friend ? 2 : 1.5) * dpr;
+      mctx.beginPath(); mctx.arc(x, y, radius, 0, 7); mctx.fill(); mctx.stroke();
+      if (o.friend || showNames) label(o.friend ? `${o.name} · 친구` : o.name, x, y - (o.friend ? 11 : 8) * labelUnit,
+        o.friend ? '#087F74' : '#6E4A99', { priority: o.friend ? 5 : 0 });
     }
     // 섬 주민(NPC): 초록 사람 모양 (다른 플레이어 보라 점과 구별) · 이름은 큰 지도에서만
     for (const d of npcDots) {
