@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { POND, ARCH, GARDEN_CORE, pondD, pondEdge, archY } from './changpowonGarden.js';
 import { bench } from './hanParkScene.js';
-import { HILL_H, onPlateau } from './licenseHill.js';
+import { HILL_H, SIDE_STAIRS, onPlateau } from './licenseHill.js';
 
 const STONE = ['#dcd8d0', '#c9c4ba', '#e6e2da'], ROCK = ['#9c978f', '#8a867f', '#a9a49b'];
 const WOOD = '#b9834e', WOOD_DK = '#8a5a32', LEAF = '#4f9a3a', LEAF_DK = '#3f8530';
@@ -23,6 +23,8 @@ export function buildChangpowonGarden(ctx) {
   const inGarden = (x, z) => { const [tx, tz] = map.t(x, z); return map.inb(tx, tz) && garden[map.i(tx, tz)] === 1 && onPlateau(map, x, z); };
   const door = [l.x + (l.door?.[0] || 0), l.z + (l.door?.[1] || 0)];
   const clear = [{ x: door[0], z: door[1], r: 1.3 }]; // 꽃·바위를 안 놓을 자리
+  const stairTops = SIDE_STAIRS.map((S) => ({ x: S.dir === 'e' ? S.x0 - 0.8 : S.x1 + 0.8, z: (S.z0 + S.z1) / 2, r: 1.6 })); // 동·서 계단 꼭대기 앞 (licenseHill.js · 나무도 비움)
+  clear.push(...stairTops);
 
   // ── 연못 돌 테두리 (물가를 따라 낮은 판석 · 아치 다리 양 끝은 비움) + 연잎·연꽃 ──
   const edgeAt = (a, k = 1) => { const e = pondEdge(a) * k; return [POND.x + Math.cos(a) * POND.rx * e, POND.z + Math.sin(a) * POND.rz * e]; };
@@ -123,7 +125,7 @@ export function buildChangpowonGarden(ctx) {
   // 넓힌 서쪽·남쪽 들판에도 나무 무리 (소나무 · 둥근 나무 · 단풍)
   const outerTrees = [[38.5, -142.5, 'pine'], [41.5, -139, 'round'], [39, -134.5, 'maple'], [44.5, -143.5, 'round'], [46.5, -136.5, 'pine'], [42.5, -130, 'round'], [37.5, -128.5, 'pine'], [47.5, -128, 'maple'], [55, -128, 'round'], [61.5, -128.2, 'pine']];
   for (const [x, z, kind] of [[51.5, -143.5, 'pine'], [51.6, -131.6, 'round'], [66.8, -132.2, 'round'], [53.6, -140.2, 'round'], [64.6, -131.4, 'pine'], ...outerTrees]) {
-    if (!inGarden(x, z) || onPath(x, z, 0.8) || pondD(x, z) < 1.3) continue;
+    if (!inGarden(x, z) || onPath(x, z, 0.8) || pondD(x, z) < 1.3 || stairTops.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
     tree(x - l.x, z - l.z, kind, 0.85);
   }
 
