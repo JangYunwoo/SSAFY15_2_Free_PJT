@@ -122,6 +122,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
   return {
     check: () => call('GET', '/admin/audit?limit=1'),
     dashboard: () => call('GET', '/admin/dashboard'),
+    online: () => call('GET', '/admin/online'),
     daily: (from, to) => call('GET', `/admin/metrics/daily${q({ from, to })}`),
     rebuildDaily: (from, to, reason) => call('POST', '/admin/metrics/daily/rebuild', { from, to: to || null, reason }, null, 60000),
 

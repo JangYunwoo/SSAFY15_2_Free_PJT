@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 관리자 유저 조회 · 코인 조정 · 감사 로그 (ADMIN · ACTIVE 만, 쓰기는 CSRF).
  *
  * <pre>
+ * GET  /api/v1/admin/online                         지금 섬에 접속한 사람 (섬 메모리 · 손님 포함) {count, max, players}
  * GET  /api/v1/admin/players?q=&filter=&sort=&offset=  목록 (50명씩, 기본 ACTIVE, filter online|new|beta|admin|suspended|deleted|all,
  *                                                     sort recent|oldest|coin|seen). q 는 닉네임 일부 · 로그인 id(GitLab id) · 플레이어 id · 섬 공개 번호
  * GET  /api/v1/admin/players/{id}                   유저 한 화면 (지금 · 기본 · 지갑 · 활동 · 신고 · 자산, 로그인 id 는 가림)
@@ -58,6 +59,12 @@ public class AdminPlayerController {
                                       @RequestParam(defaultValue = "0") int offset) {
         admins.require(me.accountId());
         return players.search(q, filter, sort, offset);
+    }
+
+    @GetMapping("/api/v1/admin/online")
+    public Map<String, Object> online(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return players.online();
     }
 
     @GetMapping("/api/v1/admin/players/{id}")
