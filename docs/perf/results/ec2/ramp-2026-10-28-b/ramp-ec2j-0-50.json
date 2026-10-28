@@ -1,0 +1,1022 @@
+{
+  "label": "ramp-ec2j-0-50",
+  "scenario": "A",
+  "local": true,
+  "cpuCores": 12,
+  "users": 50,
+  "loggedIn": 50,
+  "moving": 1,
+  "spread": "clusters",
+  "proto": "v2",
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 14400,
+  "elapsedS": 1156.2,
+  "steadyWindowS": 0,
+  "tick": {
+    "island": {
+      "lagP99EndMs": null,
+      "lagP99MaxMs": null,
+      "timeP99EndMs": null,
+      "timeP99MaxMs": null
+    }
+  },
+  "allTicks": {},
+  "server": {
+    "islandSentKBps": null,
+    "islandSentMsgsPerSec": null,
+    "cpuAvgPct": null,
+    "cpuMaxPct": null,
+    "systemCpuAvgPct": null,
+    "heapMaxMB": null,
+    "liveDataAfterGcMB": null,
+    "gcPauseCount": 0,
+    "gcPauseMaxMs": null,
+    "wsOpenIslandMax": null,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 50,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 7.06,
+    "byProto": {
+      "v2": {
+        "bots": 50,
+        "recvKBPerClientPerSec": 7.06,
+        "binaryFrames": 575112,
+        "welcomeV2": 50
+      }
+    },
+    "statePerBotPerSecAvg": 10,
+    "statePerBotPerSecMin": 7.7,
+    "rosterPerBotPerMin": 11.94,
+    "leaveSeen": 5550,
+    "leaveUniqueIds": 111,
+    "joinSeenAfterStart": 10600,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/login": {
+      "n": 50,
+      "fail": 0,
+      "p50": 357.6,
+      "p95": 415.1,
+      "p99": 422.9,
+      "max": 422.9
+    },
+    "(전체)": {
+      "n": 50,
+      "fail": 0,
+      "p50": 357.6,
+      "p95": 415.1,
+      "p99": 422.9,
+      "max": 422.9
+    }
+  },
+  "windows": [
+    {
+      "at": 1793191149751,
+      "statePerBotPerSec": 8.71
+    },
+    {
+      "at": 1793191154755,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191159756,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191164756,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191169755,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191174756,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191179758,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191184758,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191189757,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191194758,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191199758,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191204758,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191209761,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191214761,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191219766,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191224773,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191229773,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191234773,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191239773,
+      "statePerBotPerSec": 10.06
+    },
+    {
+      "at": 1793191244776,
+      "statePerBotPerSec": 9.94
+    },
+    {
+      "at": 1793191249783,
+      "statePerBotPerSec": 9.84
+    },
+    {
+      "at": 1793191254782,
+      "statePerBotPerSec": 10.29
+    },
+    {
+      "at": 1793191259790,
+      "statePerBotPerSec": 9.84
+    },
+    {
+      "at": 1793191264791,
+      "statePerBotPerSec": 10.2
+    },
+    {
+      "at": 1793191269796,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191274802,
+      "statePerBotPerSec": 9.94
+    },
+    {
+      "at": 1793191279817,
+      "statePerBotPerSec": 10.02
+    },
+    {
+      "at": 1793191284821,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191289833,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191294845,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191299847,
+      "statePerBotPerSec": 9.8
+    },
+    {
+      "at": 1793191304853,
+      "statePerBotPerSec": 10.19
+    },
+    {
+      "at": 1793191309858,
+      "statePerBotPerSec": 9.94
+    },
+    {
+      "at": 1793191314864,
+      "statePerBotPerSec": 10.04
+    },
+    {
+      "at": 1793191319871,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191324872,
+      "statePerBotPerSec": 10.05
+    },
+    {
+      "at": 1793191329875,
+      "statePerBotPerSec": 9.95
+    },
+    {
+      "at": 1793191334885,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191339885,
+      "statePerBotPerSec": 10.15
+    },
+    {
+      "at": 1793191344894,
+      "statePerBotPerSec": 10.03
+    },
+    {
+      "at": 1793191349897,
+      "statePerBotPerSec": 9.82
+    },
+    {
+      "at": 1793191354906,
+      "statePerBotPerSec": 9.88
+    },
+    {
+      "at": 1793191359913,
+      "statePerBotPerSec": 10.04
+    },
+    {
+      "at": 1793191364915,
+      "statePerBotPerSec": 10.05
+    },
+    {
+      "at": 1793191369920,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191374921,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191379936,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191384937,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191389945,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191394956,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191399956,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191404955,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191409957,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191414957,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191419957,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191424957,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191429958,
+      "statePerBotPerSec": 9.85
+    },
+    {
+      "at": 1793191434958,
+      "statePerBotPerSec": 10.15
+    },
+    {
+      "at": 1793191439959,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191444958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191449958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191454958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191459958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191464958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191469958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191474958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191479958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191484958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191489965,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191494966,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191499976,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191504980,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191509981,
+      "statePerBotPerSec": 10.01
+    },
+    {
+      "at": 1793191514981,
+      "statePerBotPerSec": 10.01
+    },
+    {
+      "at": 1793191519988,
+      "statePerBotPerSec": 10.15
+    },
+    {
+      "at": 1793191524988,
+      "statePerBotPerSec": 9.94
+    },
+    {
+      "at": 1793191530002,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191535005,
+      "statePerBotPerSec": 9.42
+    },
+    {
+      "at": 1793191540019,
+      "statePerBotPerSec": 10.02
+    },
+    {
+      "at": 1793191545029,
+      "statePerBotPerSec": 9.25
+    },
+    {
+      "at": 1793191550036,
+      "statePerBotPerSec": 10.98
+    },
+    {
+      "at": 1793191555049,
+      "statePerBotPerSec": 10.18
+    },
+    {
+      "at": 1793191560058,
+      "statePerBotPerSec": 9.83
+    },
+    {
+      "at": 1793191565061,
+      "statePerBotPerSec": 10.09
+    },
+    {
+      "at": 1793191570064,
+      "statePerBotPerSec": 10.05
+    },
+    {
+      "at": 1793191575073,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191580074,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191585074,
+      "statePerBotPerSec": 10.05
+    },
+    {
+      "at": 1793191590079,
+      "statePerBotPerSec": 9.94
+    },
+    {
+      "at": 1793191595079,
+      "statePerBotPerSec": 10.08
+    },
+    {
+      "at": 1793191600081,
+      "statePerBotPerSec": 10.06
+    },
+    {
+      "at": 1793191605082,
+      "statePerBotPerSec": 10.04
+    },
+    {
+      "at": 1793191610082,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191615082,
+      "statePerBotPerSec": 9.93
+    },
+    {
+      "at": 1793191620084,
+      "statePerBotPerSec": 9.88
+    },
+    {
+      "at": 1793191625093,
+      "statePerBotPerSec": 10.18
+    },
+    {
+      "at": 1793191630096,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191635108,
+      "statePerBotPerSec": 9.92
+    },
+    {
+      "at": 1793191640123,
+      "statePerBotPerSec": 10.02
+    },
+    {
+      "at": 1793191645136,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191650148,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191655151,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191660156,
+      "statePerBotPerSec": 10.01
+    },
+    {
+      "at": 1793191665158,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191670157,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191675157,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191680159,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191685159,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191690160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191695160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191700160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191705160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191710160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191715160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191720160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191725160,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191730173,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191735180,
+      "statePerBotPerSec": 9.88
+    },
+    {
+      "at": 1793191740180,
+      "statePerBotPerSec": 9.3
+    },
+    {
+      "at": 1793191745188,
+      "statePerBotPerSec": 10.78
+    },
+    {
+      "at": 1793191750188,
+      "statePerBotPerSec": 10.02
+    },
+    {
+      "at": 1793191755197,
+      "statePerBotPerSec": 9.81
+    },
+    {
+      "at": 1793191760212,
+      "statePerBotPerSec": 10.12
+    },
+    {
+      "at": 1793191765218,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191770229,
+      "statePerBotPerSec": 10.16
+    },
+    {
+      "at": 1793191775243,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191780244,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191785244,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191790250,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191795258,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191800272,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191805275,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191810275,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191815286,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191820286,
+      "statePerBotPerSec": 10.19
+    },
+    {
+      "at": 1793191825290,
+      "statePerBotPerSec": 9.64
+    },
+    {
+      "at": 1793191830292,
+      "statePerBotPerSec": 10.31
+    },
+    {
+      "at": 1793191835298,
+      "statePerBotPerSec": 10.04
+    },
+    {
+      "at": 1793191840301,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191845313,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191850327,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191855329,
+      "statePerBotPerSec": 9.96
+    },
+    {
+      "at": 1793191860334,
+      "statePerBotPerSec": 10.03
+    },
+    {
+      "at": 1793191865336,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191870339,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191875345,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191880354,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191885358,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191890368,
+      "statePerBotPerSec": 9.96
+    },
+    {
+      "at": 1793191895372,
+      "statePerBotPerSec": 10.01
+    },
+    {
+      "at": 1793191900384,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191905384,
+      "statePerBotPerSec": 10.01
+    },
+    {
+      "at": 1793191910385,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191915385,
+      "statePerBotPerSec": 10.02
+    },
+    {
+      "at": 1793191920385,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191925390,
+      "statePerBotPerSec": 8.94
+    },
+    {
+      "at": 1793191930390,
+      "statePerBotPerSec": 9.67
+    },
+    {
+      "at": 1793191935390,
+      "statePerBotPerSec": 10.69
+    },
+    {
+      "at": 1793191940392,
+      "statePerBotPerSec": 7.7
+    },
+    {
+      "at": 1793191945392,
+      "statePerBotPerSec": 13
+    },
+    {
+      "at": 1793191950392,
+      "statePerBotPerSec": 10.04
+    },
+    {
+      "at": 1793191955391,
+      "statePerBotPerSec": 10.13
+    },
+    {
+      "at": 1793191960392,
+      "statePerBotPerSec": 9.86
+    },
+    {
+      "at": 1793191965395,
+      "statePerBotPerSec": 9.81
+    },
+    {
+      "at": 1793191970399,
+      "statePerBotPerSec": 10.14
+    },
+    {
+      "at": 1793191975400,
+      "statePerBotPerSec": 10.03
+    },
+    {
+      "at": 1793191980408,
+      "statePerBotPerSec": 10.15
+    },
+    {
+      "at": 1793191985411,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191990423,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191995424,
+      "statePerBotPerSec": 9.8
+    },
+    {
+      "at": 1793192000434,
+      "statePerBotPerSec": 10.13
+    },
+    {
+      "at": 1793192005443,
+      "statePerBotPerSec": 10.03
+    },
+    {
+      "at": 1793192010449,
+      "statePerBotPerSec": 9.94
+    },
+    {
+      "at": 1793192015455,
+      "statePerBotPerSec": 10.04
+    },
+    {
+      "at": 1793192020461,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192025467,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192030473,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192035473,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192040474,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192045474,
+      "statePerBotPerSec": 10.02
+    },
+    {
+      "at": 1793192050477,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192055488,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192060491,
+      "statePerBotPerSec": 10.19
+    },
+    {
+      "at": 1793192065499,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192070502,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192075512,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192080525,
+      "statePerBotPerSec": 9.92
+    },
+    {
+      "at": 1793192085536,
+      "statePerBotPerSec": 9.68
+    },
+    {
+      "at": 1793192090538,
+      "statePerBotPerSec": 10.34
+    },
+    {
+      "at": 1793192095549,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192100556,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192105556,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192110561,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192115560,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192120562,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192125562,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192130562,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192135562,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192140562,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192145573,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192150574,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192155574,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192160584,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192165585,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192170584,
+      "statePerBotPerSec": 10.01
+    },
+    {
+      "at": 1793192175584,
+      "statePerBotPerSec": 9.4
+    },
+    {
+      "at": 1793192180586,
+      "statePerBotPerSec": 10.6
+    },
+    {
+      "at": 1793192185588,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192190588,
+      "statePerBotPerSec": 10.06
+    },
+    {
+      "at": 1793192195598,
+      "statePerBotPerSec": 9.92
+    },
+    {
+      "at": 1793192200610,
+      "statePerBotPerSec": 10.12
+    },
+    {
+      "at": 1793192205609,
+      "statePerBotPerSec": 10.05
+    },
+    {
+      "at": 1793192210609,
+      "statePerBotPerSec": 9.95
+    },
+    {
+      "at": 1793192215609,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192220612,
+      "statePerBotPerSec": 10.05
+    },
+    {
+      "at": 1793192225626,
+      "statePerBotPerSec": 9.82
+    },
+    {
+      "at": 1793192230633,
+      "statePerBotPerSec": 10.14
+    },
+    {
+      "at": 1793192235640,
+      "statePerBotPerSec": 9.79
+    },
+    {
+      "at": 1793192240647,
+      "statePerBotPerSec": 10.19
+    },
+    {
+      "at": 1793192245651,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192250663,
+      "statePerBotPerSec": 9.92
+    },
+    {
+      "at": 1793192255667,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192260680,
+      "statePerBotPerSec": 10.04
+    },
+    {
+      "at": 1793192265691,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192270693,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192275693,
+      "statePerBotPerSec": 10.01
+    },
+    {
+      "at": 1793192280695,
+      "statePerBotPerSec": 10.11
+    },
+    {
+      "at": 1793192285702,
+      "statePerBotPerSec": 10.06
+    },
+    {
+      "at": 1793192290703,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793192295703,
+      "statePerBotPerSec": 9.9
+    }
+  ],
+  "samples": []
+}

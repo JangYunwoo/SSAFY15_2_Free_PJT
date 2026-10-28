@@ -30,11 +30,14 @@
 //    --bot-name bot  섬 봇 닉네임을 bot1 · bot2 … 로 (게임방 · 느린 봇은 botg1 · bots1 …). 아이디는 --bot-prefix 그대로
 //    --bot-from n    닉네임 번호 시작 (기본 1). PC 여러 대면 PC2 는 --bot-from 35 처럼 겹치지 않게
 //    --id-from n     --bot-prefix 아이디 번호 시작 (기본 0). 10명씩 따로 띄울 때 묶음마다 겹치지 않게 (예: 0 · 10 · 20 …)
+//    --stop-file f   이 파일이 생기면 그때 정상 종료 (결과는 그대로 남김). 단계 부하에서 묶음을 하나씩 내보낼 때
+//    --live          5초마다 봇당 state/s 를 한 줄씩 출력 (끝나기 전에 끊김을 보려고)
+//    --no-metrics    서버 지표를 안 읽음 (지표는 묶음 하나만 읽으면 됨)
 // ============================================================
 import { connect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import { randomBytes } from 'node:crypto';
-import { writeFileSync, appendFileSync } from 'node:fs';
+import { writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { encodeMove } from '../../frontend/src/game/netWire.js';
 
@@ -64,6 +67,9 @@ export async function runRealtime(args) {
   const BOT_NAME = args['bot-name'] && args['bot-name'] !== 'true' ? String(args['bot-name']) : '';
   const BOT_FROM = Number(args['bot-from'] ?? 1);
   const ID_FROM = Number(args['id-from'] ?? 0);
+  const STOP_FILE = args['stop-file'] && args['stop-file'] !== 'true' ? String(args['stop-file']) : '';
+  const LIVE = args.live === 'true';
+  const NO_METRICS = args['no-metrics'] === 'true';
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
   // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
@@ -482,7 +488,9 @@ export async function runRealtime(args) {
       const now = Date.now();
       windows.push({ at: now, statePerBotPerSec: +(windowState / normalBots / ((now - lastWindowAt) / 1000)).toFixed(2) });
       windowState = 0; lastWindowAt = now;
-      samples.push(await sample());
+      if (LIVE) console.log(`[${LABEL}] live ${new Date(now).toTimeString().slice(0, 8)} state/s=${windows.at(-1).statePerBotPerSec} closed=${c.closedByServer}`);
+      if (STOP_FILE && existsSync(STOP_FILE) && running()) stopAt = Date.now(); // 정지 파일: 지금 정상 종료
+      if (!NO_METRICS) samples.push(await sample());
     }
   })();
 
