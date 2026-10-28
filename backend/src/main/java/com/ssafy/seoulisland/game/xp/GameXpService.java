@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.game.title.GameTitles;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 
@@ -70,8 +71,8 @@ public class GameXpService {
         }
     }
 
-    /** 다음 칭호 레벨까지 (다 닿았으면 null). */
-    public record Milestone(int level, int xpRequired, int xpRemaining) {
+    /** 다음 칭호 레벨까지 (다 닿았으면 null). title = 그 레벨에서 받는 숙련 칭호 문구. */
+    public record Milestone(int level, int xpRequired, int xpRemaining, String title) {
     }
 
     /**
@@ -237,7 +238,8 @@ public class GameXpService {
         Integer best = row.best();
         if (best == null || historicBest != null && historicBest > best) best = historicBest;
         Integer next = GameMastery.nextMilestone(level);
-        Milestone milestone = next == null ? null : new Milestone(next, GameMastery.xpForLevel(next), Math.max(0, GameMastery.xpForLevel(next) - row.xp()));
+        Milestone milestone = next == null ? null : new Milestone(next, GameMastery.xpForLevel(next), Math.max(0, GameMastery.xpForLevel(next) - row.xp()),
+                GameTitles.label(game.id(), next));
         return new GameProgress(game.id(), game.title(), row.xp(), level, tier.name(), tier.label(), GameMastery.xpForLevel(level),
                 level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1), row.plays(), row.wins(), best, milestone);
     }

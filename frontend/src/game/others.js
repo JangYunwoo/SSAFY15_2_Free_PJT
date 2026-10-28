@@ -255,9 +255,10 @@ export class Others {
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
       const assignedTitle = racingTitleOf(r.member);
-      const developmentTitle = assignedTitle?.custom ? '' : developmentTitleOf(r.member);
-      const racingTitle = assignedTitle?.custom || !developmentTitle ? assignedTitle : null;
-      const title = assignedTitle?.custom ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 개발 성장 > 레이싱
+      const picked = assignedTitle?.custom || assignedTitle?.chosen; // 관리자 칭호 · 직접 고른 대표 칭호는 개발 성장 칭호보다 먼저
+      const developmentTitle = picked ? '' : developmentTitleOf(r.member);
+      const racingTitle = picked || !developmentTitle ? assignedTitle : null;
+      const title = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 대표 칭호 > 개발 성장 > 레이싱
       const shownName = (r.away ? '💤 ' : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
@@ -266,8 +267,9 @@ export class Others {
     }
     if (this.me.tag) {
       const assignedTitle = racingTitleOf(this.me.name);
-      const developmentTitle = assignedTitle?.custom ? '' : developmentTitleOf(this.me.name);
-      const ownTitle = assignedTitle?.custom ? assignedTitle.text : developmentTitle || assignedTitle?.text || '';
+      const picked = assignedTitle?.custom || assignedTitle?.chosen;
+      const developmentTitle = picked ? '' : developmentTitleOf(this.me.name);
+      const ownTitle = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || '';
       const ownStyle = developmentTitle ? null : assignedTitle;
       this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
       this.me.tag.label.hidden = !(ownTitle || ownStyle?.custom);
@@ -280,11 +282,12 @@ export class Others {
   }
 
   styleTitle(label, title) {
-    label.classList.toggle('racing-title', !!title && !title.custom);
-    label.classList.toggle('custom-title', !!title?.custom);
-    if (title?.custom && title.color) label.style.setProperty?.('--title-color', title.color);
+    const tinted = !!(title?.custom || title?.chosen); // 대표 칭호(게임 숙련 · 시즌)도 관리자 칭호처럼 서버가 준 색으로
+    label.classList.toggle('racing-title', !!title && !tinted);
+    label.classList.toggle('custom-title', tinted);
+    if (tinted && title.color) label.style.setProperty?.('--title-color', title.color);
     else label.style.removeProperty?.('--title-color');
-    label.dataset.colorTarget = title?.custom ? title.colorTarget || 'TITLE' : '';
+    label.dataset.colorTarget = tinted ? title.colorTarget || 'TITLE' : '';
   }
 
   renderNameTag(label, title, name, custom = false) {

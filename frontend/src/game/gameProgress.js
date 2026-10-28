@@ -12,12 +12,13 @@ export function xpGameId(game) {
 const TIER_ICON = { BRONZE: '🥉', SILVER: '🥈', GOLD: '🥇', PLATINUM: '💠', DIAMOND: '💎' };
 const fmt = (n) => Number(n || 0).toLocaleString('ko-KR');
 
-/** { head: '🥉 브론즈 Lv 3 · 내 기록 1,240점', xp: '경험치 120 / 145', next: 'Lv 10 숙련 칭호까지 240 XP' } */
+/** { head: '🥉 브론즈 Lv 3 · 내 기록 1,240점', xp: '경험치 120 / 145', next: "Lv10 '과일 줍줍이' 칭호까지 240 XP" } */
 export function progressLines(p) {
   if (!p) return null;
   const record = p.best != null ? `내 기록 ${fmt(p.best)}점` : p.wins > 0 ? `우승 ${fmt(p.wins)}번` : p.plays > 0 ? `${fmt(p.plays)}판 완주` : '아직 기록 없음';
   const head = `${TIER_ICON[p.tier] || ''} ${p.tierLabel || ''} Lv ${p.level} · ${record}`.trim();
   const xp = p.nextLevelXp != null ? `경험치 ${fmt(p.xp)} / ${fmt(p.nextLevelXp)}` : `경험치 ${fmt(p.xp)} (최고 레벨)`;
-  const next = p.nextMilestone ? `Lv ${p.nextMilestone.level} 숙련 칭호까지 ${fmt(p.nextMilestone.xpRemaining)} XP` : '숙련 칭호를 모두 모았어요';
+  const m = p.nextMilestone;
+  const next = m ? `Lv${m.level} ${m.title ? `'${m.title}' ` : '숙련 '}칭호까지 ${fmt(m.xpRemaining)} XP` : '숙련 칭호를 모두 모았어요';
   return { head, xp, next };
 }

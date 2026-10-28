@@ -16,7 +16,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  *
  * <pre>
  * GET /api/v1/me/games/progress       → 200 { items: [{ gameId, title, xp, level, tier, tierLabel, levelXp, nextLevelXp, plays, wins, best,
- *                                                       nextMilestone: { level, xpRequired, xpRemaining } | null }], milestones: [10, 25, 50] }
+ *                                                       nextMilestone: { level, xpRequired, xpRemaining, title } | null }], milestones: [10, 25, 50] }
  * GET /api/v1/me/games/{id}/progress  → 200 위 한 줄 (없는 게임 400)
  * </pre>
  */

@@ -1747,6 +1747,10 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-add input:focus-visible, .chat-send input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .phone-add .btn, .chat-send .btn { margin: 0; padding: 8px 14px; }
 .phone-hint { margin: 2px 6px; color: var(--sub); font-size: 13px; text-align: center; }
+.title-pick select { grid-column: 2 / 4; min-width: 0; width: 100%; border: 1px solid #E6D9C4; border-radius: 10px; background: #FFFBF3; padding: 6px 8px; font: inherit; font-size: 14px; }
+.title-pick small, .game-mastery small { grid-column: 2 / 4; }
+.game-mastery { cursor: default; }
+.game-mastery-steps { line-height: 1.5; }
 
 /* 🐞 폰 버그 · 의견 보내기 */
 .fb-tabs, .fb-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
