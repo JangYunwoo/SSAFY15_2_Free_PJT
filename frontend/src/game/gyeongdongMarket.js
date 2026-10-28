@@ -5,7 +5,10 @@ import { Villager } from './npcs.js';
 import { benchSpot } from './props.js';
 import { basic, rbox, toonMat } from './toon.js';
 import { box } from './world.js';
-import { signTexture, stripeTexture } from './textures.js';
+import { canvasTexture, FONT, signTexture, stripeTexture } from './textures.js';
+import { Merger } from './city.js';
+import { CARD_LABELS, stallWares } from './gyeongdongWares.js';
+import { drawProp, wareGeometry, wareMaterial, wareMatrix } from './gyeongdongWareModels.js';
 import { GYEONGDONG_MARKET_PLAN as P } from './gyeongdongMarketPlan.js';
 export { GYEONGDONG_MARKET_PLAN } from './gyeongdongMarketPlan.js';
 
@@ -13,7 +16,6 @@ export { GYEONGDONG_MARKET_PLAN } from './gyeongdongMarketPlan.js';
 const WOOD = '#87552f', WOOD_DARK = '#5f3824', FST = '#f1ece2', FST2 = '#ddd5c6';
 const MERCHANTS = Object.freeze({
   vegetable: ['채소상 새봄', '#4f9a62', npcLook({ type: 'bunny', fur: '#f4efe4', shirt: '#70bb78', accent: '#fff4dc' }), '오늘 들어온 배추와 무가 아주 싱싱해요.'],
-  herb: ['약재상 대추', '#9a5f3f', npcLook({ type: 'bear', fur: '#8b623f', shirt: '#c66e4e', accent: '#ead1a8' }), '인삼과 말린 약초 향을 천천히 맡아 보세요.'],
   dry: ['건어물상 파도', '#397eaa', npcLook({ type: 'cat', fur: '#d8e0e6', shirt: '#5b9fc4', accent: '#ffffff' }), '북어, 멸치, 김을 가지런히 준비했어요.'],
   ricecake: ['떡집 달콩', '#c64e69', npcLook({ type: 'squirrel', fur: '#d79a61', shirt: '#ef8296', accent: '#f8dfc0' }), '오늘 떡은 말랑할 때 먹으면 더 맛있어요!'],
   flower: ['꽃집 노을', '#7754a5', npcLook({ type: 'sheep', fur: '#f2eadf', shirt: '#9b7bd1', accent: '#ffffff' }), '작은 화분 하나면 하루가 환해져요.'],
@@ -24,7 +26,8 @@ const MERCHANTS = Object.freeze({
 function frame(cx, cz, rot) {
   const c = Math.cos(rot), s = Math.sin(rot);
   const at = (x, z) => [cx + x * c + z * s, cz - x * s + z * c];
-  return { at, rot };
+  const m = new THREE.Matrix4().makeRotationY(rot).setPosition(cx, 0, cz); // 노점 좌표 → 부지 좌표
+  return { at, rot, m };
 }
 
 /** 돌린 자리에 그리는 Merger 대리 (box · cyl · sphere). */
@@ -33,6 +36,7 @@ function framedMerger(M, f) {
     box: (w, h, d, color, x, y, z, ry = 0) => { const [X, Z] = f.at(x, z); M.box(w, h, d, color, X, y, Z, ry + f.rot); },
     cyl: (rt, rb, h, color, x, y, z, seg = 8) => { const [X, Z] = f.at(x, z); M.cyl(rt, rb, h, color, X, y, Z, seg); },
     sphere: (r, color, x, y, z, sx = 1, sy = 1, sz = 1) => { const [X, Z] = f.at(x, z); M.sphere(r, color, X, y, Z, sx, sy, sz); },
+    mat: (g, color, m) => { M.add(g, color, f.m.clone().multiply(m)); g.dispose(); },
   };
 }
 
@@ -42,40 +46,104 @@ function addSign(add, text, x, y, z, w = 0.72, h = 0.34, bg = '#25342e', fg = '#
   mesh.position.set(x, y, z); mesh.rotation.y = ry; add(mesh); return mesh;
 }
 
-// 노점 위 물건 (노점 좌표계: 앞 = +z) — 1차 리디자인의 품목 그대로
-function addProduce(M, id) {
-  const y = 0.82, front = 0.38;
-  const crate = (dx, dz = 0, color = '#b77b42') => {
-    M.box(0.48, 0.18, 0.4, color, dx, y, front + dz);
-    for (const sx of [-0.18, 0.18]) M.box(0.035, 0.22, 0.43, '#79502f', dx + sx, y + 0.04, front + dz);
-  };
-  const ball = (dx, dz, color, r = 0.11, yy = y + 0.17) => M.sphere(r, color, dx, yy, front + dz);
-  if (id === 'fruit') {
-    [-0.65, 0, 0.65].forEach((dx, k) => { crate(dx); for (let n = 0; n < 5; n++) ball(dx + (n % 3 - 1) * 0.11, (n > 2 ? 0.08 : -0.05), ['#d94a3c', '#efbd4b', '#ed7d32'][k]); });
-    crate(-0.75, 0.62); crate(0.72, 0.58);
-  } else if (id === 'vegetable') {
-    [-0.65, 0, 0.65].forEach((dx) => crate(dx)); for (let n = 0; n < 12; n++) ball(-0.72 + (n % 4) * 0.47, (n % 2) * 0.1, n < 4 ? '#dfe9c2' : n < 8 ? '#f5f0dc' : '#d9483d', n < 8 ? 0.14 : 0.07);
-    for (let n = 0; n < 7; n++) M.box(0.035, 0.42, 0.035, '#5ca45c', 0.45 + n * 0.06, y + 0.28, front + 0.05);
-    M.sphere(0.23, '#e0a12e', -0.05, y + 0.22, front + 0.06, 1.2, 0.8, 1);
-  } else if (id === 'herb') {
-    for (let n = 0; n < 6; n++) { const dx = -0.75 + (n % 3) * 0.72, dz = n > 2 ? 0.28 : -0.12; M.cyl(0.24, 0.18, 0.08, '#c99c62', dx, y + 0.08, front + dz, 12); ball(dx, dz, n % 3 === 0 ? '#d9c398' : n % 3 === 1 ? '#8f3e35' : '#78845c', 0.1); }
-    for (let n = 0; n < 5; n++) { M.box(0.08, 0.52, 0.07, '#7b6844', -0.7 + n * 0.35, 1.65 + (n % 2) * 0.12, 0); M.box(0.25, 0.08, 0.18, '#78845c', -0.7 + n * 0.35, 1.38, 0); }
-  } else if (id === 'dry') {
-    crate(-0.6); crate(0.05); crate(0.7);
-    for (let n = 0; n < 10; n++) M.box(0.05, 0.04, 0.32, n < 6 ? '#d7c098' : '#283a32', -0.78 + (n % 5) * 0.34, y + 0.2 + (n > 4 ? 0.09 : 0), front);
-    for (let n = 0; n < 5; n++) M.box(0.08, 0.48, 0.1, '#d4bd92', -0.72 + n * 0.36, 1.55, 0, n % 2 ? 0.15 : -0.15);
-  } else if (id === 'ricecake') {
-    for (let k = 0; k < 4; k++) { M.cyl(0.27, 0.22, 0.05, '#efe2ca', -0.75 + k * 0.5, y + 0.08, front, 12); for (let n = 0; n < 5; n++) ball(-0.75 + k * 0.5 + (n - 2) * 0.06, 0, ['#f4d7df', '#d8ebbd', '#f5e8a8', '#e4cfef'][k], 0.055, y + 0.16); }
-    M.box(0.58, 0.28, 0.42, '#e8cda6', 0.72, y + 0.08, front);
-  } else if (id === 'flower') {
-    for (let n = 0; n < 9; n++) { const row = Math.floor(n / 3), dx = -0.65 + (n % 3) * 0.55, dz = (row - 1) * 0.22; M.cyl(0.11, 0.08, 0.18, '#b86d48', dx, 0.75 + row * 0.18, front + dz, 10); M.sphere(0.13, ['#f07c91', '#f1c34e', '#8ecb80'][n % 3], dx, 0.94 + row * 0.18, front + dz); }
-    for (let row = 0; row < 3; row++) M.box(1.75 - row * 0.3, 0.12, 0.35, '#9b6741', 0, 0.48 + row * 0.2, front + (row - 1) * 0.28);
-  } else {
-    for (let n = 0; n < 5; n++) M.cyl(0.18 + n * 0.02, 0.14, 0.08, '#c49961', -0.75 + n * 0.36, y + 0.08, front, 12);
-    for (let n = 0; n < 4; n++) M.box(0.07, 0.7, 0.07, '#8a633e', -0.7 + n * 0.42, 1.18, front + 0.12, n % 2 ? 0.18 : -0.18);
-    M.box(0.5, 0.22, 0.42, '#c9a46a', 0.73, y + 0.08, front); M.cyl(0.18, 0.16, 0.18, '#b98a54', 0.73, y + 0.25, front, 12);
-    for (let n = 0; n < 3; n++) { M.cyl(0.1, 0.1, 0.62, ['#9e6f42', '#c19a5f', '#796443'][n], 0.42 + n * 0.22, y + 0.18, front + 0.28, 10); M.box(0.5, 0.03, 0.04, '#6a4932', 0.42 + n * 0.22, y + 0.18, front + 0.28); }
+// ── 노점 진열품 (gyeongdongWares 목록 · 검사: scripts/check-market-wares.mjs) ──
+//  인스턴싱 물건은 종류마다 모아 시장 전체 한 번에 (가까이 / 멀리 모델) · 그릇 · 받침은 판매대와 한 덩어리 · 유리 · 비닐은 투명 한 덩어리
+function addWares(ctx, stall, f) {
+  const w = stallWares(stall.id), acc = (ctx.wares ||= { inst: new Map(), glass: [], cards: [] });
+  const D = framedMerger(ctx.M, f), m = new THREE.Matrix4();
+  for (const it of w.items) {
+    if (it.render === 'inst') {
+      let list = acc.inst.get(it.type); if (!list) acc.inst.set(it.type, (list = []));
+      list.push({ m: f.m.clone().multiply(wareMatrix(it, m)), c: it.color });
+    } else if (it.render === 'merge') drawProp(D, it);
+    else if (it.render === 'glass') acc.glass.push({ it, f });
+    else if (it.render === 'card') acc.cards.push({ it, f });
   }
+  for (const [x0, x1, z0, z1] of w.floors) { // 바닥 진열은 막힘 (돌린 노점은 네 모서리로)
+    const pts = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => f.at(x, z));
+    ctx.col(Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1])));
+  }
+}
+
+const HI_TO_LO = 26; // 시장 가운데에서 이 거리(세계 단위)부터 멀리 모델
+const SHADOW_TYPES = new Set(['cabbage', 'pumpkin', 'mat', 'broom', 'pollack', 'radish']);
+function finishWares(ctx) {
+  const { add, wares } = ctx;
+  if (!wares) return;
+  // 인스턴싱: 종류마다 가까이 · 멀리 (행렬 · 색은 같이 씀) → 시장 가운데 LOD 하나
+  const hi = new THREE.Group(), lo = new THREE.Group(), mat = wareMaterial();
+  for (const [type, list] of wares.inst) {
+    const matrices = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 16), 16), colors = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+    list.forEach(({ m, c }, i) => { m.toArray(matrices.array, i * 16); colors.array.set(c, i * 3); });
+    for (const [group, far] of [[hi, false], [lo, true]]) {
+      const mesh = new THREE.InstancedMesh(wareGeometry(type, far), mat, list.length);
+      mesh.instanceMatrix = matrices; mesh.instanceColor = colors; mesh.computeBoundingSphere();
+      mesh.name = `ware:${type}${far ? ':lo' : ''}`;
+      mesh.receiveShadow = true; mesh.castShadow = !far && SHADOW_TYPES.has(type); mesh.userData.shadowSet = true; // 작은 물건은 그림자 안 드리움 (world.markShadows 건너뜀)
+      group.add(mesh);
+    }
+  }
+  const lod = new THREE.LOD(); lod.name = 'gyeongdongWares';
+  lod.addLevel(hi, 0); lod.addLevel(lo, HI_TO_LO);
+  add(lod);
+  // 유리병 · 투명 용기 · 비닐 덮개 (+ 병 속 물)
+  if (wares.glass.length) {
+    const G = new Merger({ round: false }), W = new Merger({ round: false });
+    for (const { it, f } of wares.glass) glassProp(framedMerger(G, f), framedMerger(W, f), it);
+    const glass = G.build(toonMat({ vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false }));
+    glass.renderOrder = 2; glass.userData.shadowSet = true; add(glass);
+    if (!W.empty) { const water = W.build(toonMat({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false })); water.renderOrder = 1; water.userData.shadowSet = true; add(water); }
+  }
+  // 가격표: 칠판 판 · 받침은 한 덩어리, 글씨는 그림판 하나 (칸마다 값)
+  if (wares.cards.length) addCards(ctx, wares.cards);
+}
+
+function glassProp(G, W, it) {
+  const s = it.shape, P = it.params;
+  if (it.type === 'glass') { // 곧은 유리병 + 물
+    const [x, y, z] = s.c;
+    G.mat(new THREE.CylinderGeometry(P.r, P.r * 0.97, P.h, 16, 1, true), '#e6f6f8', new THREE.Matrix4().makeTranslation(x, y + P.h / 2, z));
+    G.cyl(P.r * 0.97, P.r * 0.97, P.f, '#d8eef2', x, y + P.f / 2, z, 16);
+    G.mat(new THREE.TorusGeometry(P.r - 0.002, 0.004, 4, 16).rotateX(Math.PI / 2), '#f2fbfc', new THREE.Matrix4().makeTranslation(x, y + P.h, z));
+    W.cyl(P.r - P.t - 0.001, P.r - P.t - 0.001, P.h * 0.55, '#bfe7ef', x, y + P.f + P.h * 0.275, z, 14);
+  } else if (it.type === 'film') G.box(P.w, 0.002, P.d, '#f4fbff', s.c[0], s.c[1] + 0.001, s.c[2]);
+  else if (it.type === 'pack') { const [x, y, z] = s.c; G.box(P.w, P.h, P.d, '#eef8fa', x, y + P.h / 2, z); G.box(P.w + 0.006, 0.008, P.d + 0.006, '#ffffff', x, y + P.h - 0.004, z); }
+}
+
+function cardAtlas() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  CARD_LABELS.forEach((text, i) => {
+    const x = (i % 4) * 128, y = Math.floor(i / 4) * 128;
+    g.fillStyle = '#2f4339'; g.fillRect(x, y, 128, 128);
+    g.fillStyle = '#f7f1df'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `${text.length > 4 ? 30 : 36}px ${FONT}`; g.fillText(text, x + 64, y + 62);
+    g.strokeStyle = 'rgba(247,241,223,0.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 22, y + 96); g.lineTo(x + 106, y + 96); g.stroke(); // 분필 밑줄
+  });
+  return canvasTexture(c);
+}
+/** 가격표 카드: 앞 = 노점 앞(+z) 을 ry 만큼 돌린 쪽 · 판(0.15 × 0.1) · 나무 테 · 받침 · 다리 · 글씨 면. */
+function addCards(ctx, cards) {
+  const pos = [], uv = [], idx = [];
+  for (const { it, f } of cards) {
+    const D = framedMerger(ctx.M, f), [x, y, z] = it.p, ry = it.rot[1], c = Math.cos(ry), sn = Math.sin(ry);
+    const L = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+    D.box(0.15, 0.1, 0.012, '#9a6b40', x, y + 0.08, z, ry); // 나무 테 (칠판 판)
+    D.box(0.1, 0.012, 0.05, '#7f5534', x, y + 0.006, z, ry); // 받침
+    D.box(0.014, 0.022, 0.012, '#7f5534', x, y + 0.021, z, ry); // 다리
+    // 글씨 면: 테 앞 0.0065
+    const cell = it.params.label, u0 = (cell % 4) / 4, v0 = 1 - (Math.floor(cell / 4) + 1) / 2;
+    const base = pos.length / 3;
+    for (const [lx, ly, u, v] of [[-0.066, 0.035, u0, v0], [0.066, 0.035, u0 + 0.25, v0], [0.066, 0.125, u0 + 0.25, v0 + 0.5], [-0.066, 0.125, u0, v0 + 0.5]]) {
+      const [px, pz] = L(lx, 0.0065), [X, Z] = f.at(px, pz);
+      pos.push(X, y + ly, Z); uv.push(u, v);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, toonMat({ map: cardAtlas() })); mesh.userData.shadowSet = true; mesh.receiveShadow = true;
+  ctx.add(mesh);
 }
 
 function addStall(ctx, stall) {
@@ -84,10 +152,10 @@ function addStall(ctx, stall) {
   M.box(2.25, 0.08, 0.92, WOOD_DARK, 0, 0.77, 0);
   for (const dx of [-1.0, 1.0]) for (const dz of [-0.36, 0.36]) M.box(0.08, 1.85, 0.08, WOOD_DARK, dx, 0.93, dz);
   const awning = stripeTexture(...stall.awning); awning.repeat.set(4, 1);
-  const roof = box(2.35, 0.09, 1.22, toonMat({ map: awning }), 0, 1.86, 0, null);
+  const roof = box(2.35, 0.09, 1.22, toonMat({ map: awning }), 0, 1.86, 0, null); roof.name = 'stallAwning';
   const [rx, rz] = f.at(0, 0); roof.position.set(rx, 1.86, rz);
   roof.rotation.order = 'YXZ'; roof.rotation.set(0.08, f.rot, 0); add(roof); // 앞으로 살짝 기운 차양
-  addProduce(M, stall.id);
+  addWares(ctx, stall, f);
   const [sx, sz] = f.at(-0.73, 0.86);
   addSign(add, stall.name, sx, 0.34, sz, 0.62, 0.34, '#25342e', '#fff4d6', f.rot);
   // 노점 몸통은 막힘 (돌린 노점은 가로세로를 바꿔서)
@@ -147,14 +215,11 @@ function addFenceAndTrees(ctx) {
     for (let t = 0; t <= len + 1e-6; t += 0.75) M.box(0.06, 0.5, 0.06, '#805936', x0 + ((x1 - x0) * t) / len, 0.25, z0 + ((z1 - z0) * t) / len);
   };
   rails(-F, -F, F, -F); rails(F, -F, F, F); rails(-F, F, F, F); rails(-F, -F, -F, -gate - 0.2); rails(-F, gate + 0.2, -F, F);
-  // 과일나무: 울타리 바깥 북 · 남 · 동 줄 (열매 점)
+  // 과일나무: 울타리 바깥 북 · 남 · 동 줄 (나무 옆 허공에 띄우던 열매 공은 뺌: 나무가 다른 것에 밀려 안 서면 공만 떠 있었음)
   const fruitTrees = [];
   for (let x = -6.4; x <= 6.5; x += 2.15) fruitTrees.push([x, -H + 0.12], [x, H - 0.12]);
   for (let z = -4.3; z <= 4.4; z += 2.15) fruitTrees.push([H - 0.12, z]);
-  fruitTrees.forEach(([x, z], i) => {
-    tree(x, z, i % 2 ? 'round' : 'apple', 0.62);
-    for (let n = 0; n < 5; n++) M.sphere(0.095, (i + n) % 2 ? '#d94a3c' : '#e69a38', x + (n % 3 - 1) * 0.22, 1.05 + (n % 2) * 0.25, z + (n % 2 ? 0.1 : -0.12));
-  });
+  fruitTrees.forEach(([x, z], i) => tree(x, z, i % 2 ? 'round' : 'apple', 0.62));
   // 생울타리: 서쪽 면 (문 양옆) · 모서리 덤불
   for (const [z0, z1] of [[-H + 0.3, -gate - 0.45], [gate + 0.45, H - 0.3]]) {
     for (let z = z0; z <= z1 + 1e-6; z += 0.5) { M.sphere(0.32, '#5c9a58', -H + 0.18, 0.34, z, 0.9, 0.85, 1.1); M.sphere(0.24, '#71aa62', -H + 0.22, 0.52, z + 0.2, 0.9, 0.8, 1); }
@@ -305,13 +370,14 @@ export function buildGyeongdongMarket(ctx) {
   const { l, s, world, sign, mini } = ctx;
   addPaving(ctx); addEntrance(ctx); addFenceAndTrees(ctx);
   P.stalls.forEach((stall) => addStall(ctx, stall));
+  finishWares(ctx);
   addFountain(ctx); addFoodZone(ctx); addVendingAndTrash(ctx); addLightingAndFlags(ctx);
   addSign(ctx.add, '오늘의 장터', -6.3, 0.4, -1.95, 0.92, 0.38, '#25342e', '#fff4d6', Math.PI / 2);
   ctx.M.box(0.06, 0.4, 0.06, WOOD_DARK, -6.3, 0.2, -1.95);
   P.stalls.forEach((stall) => addMerchant(ctx, stall));
   // 과일 받기 (도토리): 입구 안쪽 남쪽 · 돌아오는 자리는 그 앞
   mini('fruit', '과일 받기 시작', -6.6, 2.2, -6.0, 1.6, 1.55); // 도토리는 이 둘레 빈자리에 섬 (보리 자리와 겹치지 않게 입구 쪽)
-  sign('농부의마켓', '농부의마켓 (동대문구)', ['청과·채소·약재·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수 가장자리에 걸터앉아 쉬어 가요. 저녁이면 전구줄이 따뜻하게 켜져요.'], P.entrance.x, 0);
+  sign('농부의마켓', '농부의마켓 (동대문구)', ['청과·채소·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수 가장자리에 걸터앉아 쉬어 가요. 저녁이면 전구줄이 따뜻하게 켜져요.'], P.entrance.x, 0);
   // 청과상 보리는 서버 좌표(청과 노점 앞)에 · 서버를 불러오기 전에도 같은 자리
   world.gyeongdongQuestSpot = { x: l.x + P.fruitSeller[0] * s, z: l.z + P.fruitSeller[1] * s };
 }

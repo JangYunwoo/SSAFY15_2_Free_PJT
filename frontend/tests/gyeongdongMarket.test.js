@@ -14,12 +14,12 @@ test('농부의마켓은 23×23 정사각형 광장 · 서쪽 목문 입구', ()
   assert.ok(P.entrance.x < -P.half + 0.5, '입구는 서쪽 면');
 });
 
-test('일곱 노점은 품목 · 차양이 모두 다르고 북 · 동 · 남 세 면 테두리에서 안쪽을 봄', () => {
+test('여섯 노점(약재 노점 뺌)은 품목 · 차양이 모두 다르고 북 · 동 · 남 세 면 테두리에서 안쪽을 봄', () => {
   const stalls = P.stalls;
-  assert.equal(stalls.length, 7);
-  assert.equal(new Set(stalls.map((s) => s.id)).size, 7);
-  assert.equal(new Set(stalls.map((s) => s.name)).size, 7);
-  assert.equal(new Set(stalls.map((s) => s.awning.join('/'))).size, 7);
+  assert.equal(stalls.length, 6);
+  assert.equal(new Set(stalls.map((s) => s.id)).size, 6);
+  assert.equal(new Set(stalls.map((s) => s.name)).size, 6);
+  assert.equal(new Set(stalls.map((s) => s.awning.join('/'))).size, 6);
   const face = (s) => (s.z < -6 ? 'N' : s.z > 6 ? 'S' : s.x > 6 ? 'E' : 'W');
   assert.deepEqual([...new Set(stalls.map(face))].sort(), ['E', 'N', 'S']);
   for (const s of stalls) {
