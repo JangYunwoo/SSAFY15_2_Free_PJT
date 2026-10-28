@@ -24,7 +24,7 @@
     {"text": "음, 나 진짜 웃긴 얘기는 하나도 몰라. 그게 제일 웃긴 거 같기도 하고.", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.scary_story.1", "kind": "reply", "topic": "scary_story", "says": ["무서운 얘기 해 줘"], "keys": ["무서운얘기", "무서운이야기", "괴담", "귀신"], "replies": [
-    {"text": "싫어, 그런 얘기 들으면 나 밤에 담장 밑에서 못 자.", "emotion": "scared"}
+    {"text": "싫어, 그런 얘기 들으면 나 오늘 밤 내 방에서도 못 자.", "emotion": "scared"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.movie.1", "kind": "reply", "topic": "movie", "says": ["영화 좋아해?"], "keys": ["영화"], "replies": [
     {"text": "웃긴 영화 좋아해. 무서운 건 못 봐서, 공포 영화 보자고 하면 도망갈 거야.", "emotion": "happy"}

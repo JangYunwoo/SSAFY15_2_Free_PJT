@@ -61,6 +61,7 @@ async function connect() {
 const raw = (method, params = {}, sessionId) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 
 /** 브라우저 컨텍스트 하나 = 쿠키 따로 (회원 한 명). */
+const press = (code) => `window.dispatchEvent(new KeyboardEvent('keydown', { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code)}, bubbles: true }))`;
 async function openPage(name) {
   const { browserContextId } = await raw('Target.createBrowserContext', { disposeOnDetach: true });
   const { targetId } = await raw('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -79,7 +80,8 @@ async function openPage(name) {
       throw new Error(`${name} timeout: ${expr} (screen ${await p.screen().catch(() => '?')})`);
     },
     click: (sel) => p.eval(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no ' + ${JSON.stringify(sel)} + ' on ' + document.querySelector('.racing-center')?.dataset.screen); if (el.disabled) throw new Error('disabled ' + ${JSON.stringify(sel)}); el.click(); return true; })()`),
-    key: (code) => p.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code)}, bubbles: true }))`),
+    // 레이스 중 Esc 는 확인 창이 먼저 → 창이 뜨면 한 번 더 (= 나가기)
+    key: (code) => p.eval(`${press(code)}; if (${JSON.stringify(code)} === 'Escape' && document.querySelector('.rs-exit-confirm')) ${press(code)};`),
     screen: () => p.eval(`document.querySelector('.racing-center')?.dataset.screen ?? null`),
     async on(screen, timeout = 10000) { await p.waitFor(`document.querySelector('.racing-center')?.dataset.screen === ${JSON.stringify(screen)}`, timeout); },
     async shot(file) {
@@ -151,7 +153,7 @@ try {
   check((await dataset(g)).flow === 'unified', 'flag default unified');
   await g.shot('1-home.png');
   await g.click('[data-act="go-mode"]'); await g.on('mode');
-  await g.click('[data-act="mode:practice"]');
+  await g.click('[data-act="mode:race"]');
   await g.click('[data-act="next:class"]'); await g.on('class');
   const soloClasses = await acts(g, 'tier:');
   await g.shot('2-class.png');
@@ -181,7 +183,7 @@ try {
       await g.click('[data-act="next:car"]'); await g.click('[data-act="next:design"]'); await g.click('[data-act="next:map"]'); await g.on('map');
     }
   }
-  await g.click('[data-act="track:seoul-namsan"]');
+  await g.click('[data-act="track:seoul-isl-gt4-yongsan"]');
   await g.click('[data-act="quality:low"]');
   await g.key('Enter'); // 맵 화면 Enter = 출발
   await g.on('race', 90000);
@@ -198,13 +200,22 @@ try {
   const loop = [];
   for (let i = 1; i <= ROUNDS; i++) {
     await enterCenter(g);
-    for (const [sel, scr] of [['go-mode', 'mode'], ['mode:practice', 'mode'], ['next:class', 'class'], ['next:car', 'car'], ['next:design', 'design']]) { await g.click(`[data-act="${sel}"]`); await g.on(scr); }
+    for (const [sel, scr] of [['go-mode', 'mode'], ['mode:race', 'mode'], ['next:class', 'class'], ['next:car', 'car'], ['next:design', 'design']]) { await g.click(`[data-act="${sel}"]`); await g.on(scr); }
     await g.waitFor(`document.querySelector('.rc-preview-slot canvas')`, 15000);
     await sleep(800);
     await g.click('[data-act="next:map"]'); await g.on('map');
-    await g.click('[data-act="ai:0"]'); await g.click('[data-act="quality:low"]'); await g.click('[data-act="start"]');
+    await g.click('[data-act="ai:3"]'); await g.click('[data-act="quality:low"]'); await g.click('[data-act="start"]');
     await g.on('race', 90000);
     await sleep(1200);
+    if (i === 1) {
+      // Esc 한 번 = 확인 창 (멈춤) · Enter = 계속 달리기 · Esc 두 번 = 나가기
+      const one = `window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))`;
+      await g.eval(one);
+      const asked = await g.eval(`({ dialog: !!document.querySelector('.rs-exit-confirm [role="alertdialog"]'), screen: document.querySelector('.racing-center')?.dataset.screen })`);
+      check(asked.dialog && asked.screen === 'race', 'race Esc: first press asks before leaving (no forfeit by accident)', asked);
+      await g.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true }))`);
+      check(!(await g.eval(`!!document.querySelector('.rs-exit-confirm')`)) && (await g.screen()) === 'race', 'race Esc: Enter closes the dialog and keeps racing');
+    }
     await g.key('Escape'); await g.on('result', 10000);
     await leaveCenter(g);
     await sleep(800);
@@ -248,7 +259,7 @@ try {
   await a.click('[data-act="go-multi"]'); await a.on('multi');
   await a.waitFor(`!document.querySelector('.rc-body .rc-loading')`, 15000);
   await a.shot('8-multi.png');
-  await a.click('[data-act="mnew:FRIENDLY"]'); await a.on('class');
+  await a.click('[data-act="mnew:ARCADE"]'); await a.on('class');
   const multiClasses = await acts(a, 'tier:');
   check(JSON.stringify(multiClasses) === JSON.stringify(soloClasses), 'same class list solo vs multi', { soloClasses, multiClasses });
   await a.click('[data-act="tier:gold"]');
@@ -262,14 +273,14 @@ try {
   await a.click('[data-act="next:map"]'); await a.on('map');
   const multiTracks = await acts(a, 'track:');
   check(JSON.stringify(multiTracks) === JSON.stringify(soloTracks), 'same track list solo vs multi', { multiTracks });
-  await a.click('[data-act="track:seoul-namsan"]');
+  await a.click('[data-act="track:seoul-isl-gt4-yongsan"]');
   await a.click('[data-act="mcap:2"]');
   await a.shot('9-room-map.png');
   await a.click('[data-act="mcreate"]');
   await a.on('lobby', 15000);
   const roomA = await a.eval(`(() => { const r = __game.racing.room.room; return { id: r.id, tier: r.tier, mapId: r.mapId, me: r.players.find((p) => p.id === r.me) }; })()`);
   out({ step: 'room-created', ...roomA });
-  check(roomA.tier === 'gold' && roomA.mapId === 'seoul-namsan' && roomA.me.carId === pickedCar, 'room created with picked class, model, map', { carId: roomA.me.carId, pickedCar });
+  check(roomA.tier === 'gold' && roomA.mapId === 'seoul-isl-gt4-yongsan' && roomA.me.carId === pickedCar, 'room created with picked class, model, map', { carId: roomA.me.carId, pickedCar });
 
   // B: 방 목록 → 참가 (방 클래스로 잠긴 차 → 디자인 → 맵 확인 → 참가)
   const b = await openPage('B');
@@ -328,7 +339,7 @@ try {
   await enterCenter(b);
   check((await dataset(b)).flow === 'legacy', 'flag off → legacy');
   await b.click('[data-act="go-mode"]'); await b.on('mode');
-  await b.click('[data-act="mode:practice"]');
+  await b.click('[data-act="mode:race"]');
   await b.click('[data-act="next:car"]'); await b.on('car');
   check(await b.eval(`!!document.querySelector('[data-act="tier:gold"]')`), 'legacy car screen has tier chips');
   await b.click('[data-act="next:settings"]'); await b.on('settings');
@@ -341,7 +352,7 @@ try {
   await b.key('Escape'); // 예전 흐름: AI 레이스 기권 → 홈
   await b.on('home', 10000);
   await b.click('[data-act="go-multi"]'); await b.on('multi');
-  await b.waitFor(`document.querySelector('[data-act="mkind:FRIENDLY"]')`, 15000);
+  await b.waitFor(`document.querySelector('[data-act="mkind:ARCADE"]')`, 15000);
   await b.click('[data-act="mcap:2"]');
   await b.click('[data-act="mcreate"]');
   await b.on('lobby', 15000);

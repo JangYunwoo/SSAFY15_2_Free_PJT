@@ -19,7 +19,6 @@ const DENIED = {
   busy: '지금은 탈 수 없어요. 잠시 뒤에 다시 해 주세요',
   declined: '{name}님이 이번에는 거절했어요',
   expired: '{name}님이 대답하지 않았어요',
-  race: '레이스 중에는 같이 탈 수 없어요',
   'no-car': '{name}님이 지금 운전 중이 아니에요',
   drawn: '그린 탈것에는 아직 같이 탈 수 없어요', // 예전 서버 호환 (지금 서버는 그린 탈것도 같이 태운다)
   cooldown: '거절이 이어져서 잠시 뒤에 다시 요청할 수 있어요',
@@ -38,6 +37,13 @@ export function friendCarNear(residents, me, friends) {
     if (d <= bestD) { best = { id: r.id, name: r.name, x: c.x, z: c.z }; bestD = d; }
   }
   return best;
+}
+
+// 조수석: 차(c = { x, z, h }) 가운데에서 오른쪽으로 (운전석은 가운데) [x, z] · 좌석 높이는 차종 평균
+export const SEAT_Y = 0.3 * ACTOR;
+export function passengerSeat(c, side = 0.5) {
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx; // dropSpot 과 같은 방향 (-r 가 오른쪽)
+  return [c.x - rx * side * ACTOR, c.z - rz * side * ACTOR];
 }
 
 // 차(c = { x, z, h })에서 내릴 자리 [x, z]: 오른쪽 → 왼쪽 → 뒤 → 앞 (car.js exitSpot 과 같은 순서). 다 막혔으면 차 자리

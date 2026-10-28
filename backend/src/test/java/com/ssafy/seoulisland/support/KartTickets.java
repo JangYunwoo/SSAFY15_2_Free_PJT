@@ -25,12 +25,4 @@ public final class KartTickets {
                 VALUES (?, ?, ?, ?, now() - make_interval(secs => ?)) ON CONFLICT (race_id) DO NOTHING
                 """).params(raceId, player, track == null ? "rookie" : track, mode == null ? "GRAND_PRIX" : mode, agoSeconds(finishTime)).update();
     }
-
-    /** 도로 레이스 출발 티켓 (기록 시간 = 복귀 벌점이 없는 실제 달린 시간이라고 보고 같은 식으로) */
-    public static void issueRoad(JdbcClient db, UUID player, UUID raceId, String course, Object finishTime) {
-        db.sql("""
-                INSERT INTO road_race_tickets(race_id, player_id, course_id, started_at)
-                VALUES (?, ?, ?, now() - make_interval(secs => ?)) ON CONFLICT (race_id) DO NOTHING
-                """).params(raceId, player, course, agoSeconds(finishTime)).update();
-    }
 }

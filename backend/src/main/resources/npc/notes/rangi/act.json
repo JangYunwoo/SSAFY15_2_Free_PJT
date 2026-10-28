@@ -11,10 +11,10 @@
   ], "polish": "allow"},
   {"id": "rangi.accept.follow.1", "kind": "accept", "topic": "accept.follow", "replies": [
     {"text": "알았어, 따라갈게. 너무 멀리는 말고.", "emotion": "neutral"},
-    {"text": "그래, 순찰도 할 겸 따라갈게.", "emotion": "happy", "when": {"doing": ["patrol"]}}
+    {"text": "그래, 배달 길도 익힐 겸 따라갈게.", "emotion": "happy", "when": {"doing": ["patrol"]}}
   ], "polish": "allow"},
   {"id": "rangi.accept.go_back.1", "kind": "accept", "topic": "accept.go_back", "replies": [
-    {"text": "그래, 나 다시 광장 지키러 갈게. 오늘 고마웠어.", "emotion": "happy"},
+    {"text": "그래, 나 다시 일하러 갈게. 오늘 고마웠어.", "emotion": "happy"},
     {"text": "그럼 난 불빛 마저 보러 갈게. 오늘 고마웠어.", "emotion": "happy", "when": {"doing": ["watch_lights"]}}
   ], "polish": "allow"},
   {"id": "rangi.accept.end.1", "kind": "accept", "topic": "accept.end", "replies": [
@@ -58,7 +58,7 @@
   ], "polish": "never"},
   {"id": "rangi.button.leave.1", "kind": "button", "topic": "button.leave", "replies": [
     {"text": "그럼 난 다시 일하러 갈게. 오늘 재밌었어!", "emotion": "happy"},
-    {"text": "여기까지! 나 광장 지키러 돌아갈게.", "emotion": "happy"},
+    {"text": "여기까지! 나 배달 마저 하러 돌아갈게.", "emotion": "happy"},
     {"text": "그럼 난 불빛 마저 보러 갈게. 또 같이 다니자.", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
     {"text": "하암, 이제 자러 가야겠다. 잘 자.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ], "polish": "never"},

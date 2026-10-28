@@ -20,6 +20,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.identity.auth.GitLabAccountService;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -51,6 +52,9 @@ class AuthFlowTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private GitLabAccountService gitLabAccounts;
 
     /** 전체 테스트를 여러 번 돌려도 서로 간섭하지 않도록 매번 새 아이디를 쓴다. */
     private static String uniqueSuffix() {
@@ -164,6 +168,56 @@ class AuthFlowTest {
     }
 
     @Test
+    @DisplayName("닉네임 변경은 10000벨을 원장에 남기며 중복과 잔액 부족을 거절한다")
+    void paidNicknameChange() {
+        String suffix = uniqueSuffix();
+        String loginId = "nick" + suffix;
+        String oldNickname = suffix;
+        String takenNickname = uniqueNickname();
+        send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", loginId, "password", "carcarcar1", "nickname", oldNickname), null);
+        send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", "take" + uniqueSuffix(), "password", "carcarcar1", "nickname", takenNickname), null);
+        Res login = send("POST", "/api/v1/auth/login",
+                Map.of("loginId", loginId, "password", "carcarcar1"), null);
+        String playerId = (String) login.child("player").get("id");
+        jdbc.update("UPDATE players SET coin_balance=15000 WHERE id=?::uuid", playerId);
+        jdbc.update("INSERT INTO player_customization(player_id,base_look) VALUES (?::uuid,'{\"gender\":\"m\"}'::jsonb)", playerId);
+        Res csrf = send("GET", "/api/v1/auth/csrf", null, login.cookie());
+        Map<String, String> header = Map.of((String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+
+        String changed = "n" + suffix.substring(0, 7);
+        Res freeBypass = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", changed), login.cookie(), header);
+        assertThat(freeBypass.status()).isEqualTo(422);
+        Res success = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", changed), login.cookie(), header);
+        assertThat(success.status()).isEqualTo(200);
+        assertThat(success.child("player").get("nickname")).isEqualTo(changed);
+        assertThat(((Number) success.child("player").get("coinBalance")).longValue()).isEqualTo(5_000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND reason_type='NICKNAME_CHANGE' AND amount=-10000",
+                Integer.class, playerId)).isEqualTo(1);
+
+        Res duplicate = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", takenNickname), login.cookie(), header);
+        assertThat(duplicate.status()).isEqualTo(409);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?::uuid", Long.class, playerId)).isEqualTo(5_000);
+
+        Res poor = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", "x" + suffix.substring(0, 7)), login.cookie(), header);
+        assertThat(poor.status()).isEqualTo(422);
+        assertThat(jdbc.queryForObject("SELECT nickname FROM players WHERE id=?::uuid", String.class, playerId)).isEqualTo(changed);
+    }
+
+    @Test
+    @DisplayName("GitLab OAuth 신규 계정은 일반 회원이며 닉네임 중복을 만들지 않는다")
+    void gitLabCreatesRegularUniqueAccounts() {
+        String suffix = uniqueSuffix().replace("-", "");
+        var first = gitLabAccounts.signIn("sameuser" + suffix);
+        var second = gitLabAccounts.signIn("sameuser" + suffix + "x");
+
+        assertThat(jdbc.queryForObject("SELECT role FROM accounts WHERE id=?", String.class, first.accountId())).isEqualTo("USER");
+        assertThat(first.nickname()).isNotEqualTo(second.nickname());
+        assertThat(gitLabAccounts.signIn("sameuser" + suffix).playerId()).isEqualTo(first.playerId());
+    }
+
+    @Test
     @DisplayName("레거시 /api 는 예전 오류 형식을 그대로 쓴다")
     void 레거시_오류형식은_유지된다() {
         Res rejected = send("POST", "/api/players", Map.of("nickname", " "), null);
@@ -184,6 +238,10 @@ class AuthFlowTest {
     }
 
     private Res send(String method, String path, Object body, String cookie) {
+        return send(method, path, body, cookie, Map.of());
+    }
+
+    private Res send(String method, String path, Object body, String cookie, Map<String, String> headers) {
         HttpRequest.BodyPublisher payload = body == null
                 ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body));
@@ -195,6 +253,7 @@ class AuthFlowTest {
         if (cookie != null) {
             request.header("Cookie", cookie);
         }
+        headers.forEach(request::header);
         try {
             HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
             Map<String, Object> parsed = response.body() == null || response.body().isBlank()

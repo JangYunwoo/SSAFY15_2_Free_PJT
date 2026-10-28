@@ -65,6 +65,11 @@ public class MarketController {
         return ResponseEntity.ok().header("Content-Type","image/png").header("X-Content-Type-Options","nosniff")
             .header("Cache-Control","private, max-age=3600").body(market.preview(account(auth),id));
     }
+    @GetMapping("/appearance/design-versions/{id}/preview")
+    ResponseEntity<byte[]> runtimePreview(@PathVariable UUID id) {
+        return ResponseEntity.ok().header("Content-Type","image/png").header("X-Content-Type-Options","nosniff")
+            .header("Cache-Control","public, max-age=60, must-revalidate").body(market.runtimePreview(id));
+    }
     @GetMapping("/market/listings")
     Object listings(@RequestParam(required=false) String q,@RequestParam(required=false) Category category,
             @RequestParam(required=false) String templateId,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
@@ -109,6 +114,17 @@ public class MarketController {
     @DeleteMapping("/me/design-applications/{targetType}/{targetId}") ResponseEntity<?> unapply(Authentication auth,@PathVariable Category targetType,@PathVariable UUID targetId,
             @RequestHeader("Idempotency-Key") String key,@RequestBody(required=false) String body) {
         empty(body); return result(market.apply(account(auth),targetType.name(),targetId,null,key));
+    }
+    @PutMapping("/me/design-targets/{slot}/application")
+    ResponseEntity<?> applySlot(Authentication auth,@PathVariable String slot,@Valid @RequestBody SlotApplication body,
+            @RequestHeader("Idempotency-Key") String key) {
+        if(body.designVersionId()==null) throw new ApiProblem(400,"INVALID_REQUEST","designVersionId가 필요합니다.");
+        return result(market.applySlot(account(auth),slot,body.designVersionId(),body.expectedCustomizationRevision(),body.shirt(),key));
+    }
+    @DeleteMapping("/me/design-targets/{slot}/application")
+    ResponseEntity<?> unapplySlot(Authentication auth,@PathVariable String slot,@Valid @RequestBody SlotApplication body,
+            @RequestHeader("Idempotency-Key") String key) {
+        return result(market.applySlot(account(auth),slot,null,body.expectedCustomizationRevision(),null,key));
     }
     @PostMapping("/reports") ResponseEntity<?> report(Authentication auth,@Valid @RequestBody Report body,@RequestHeader("Idempotency-Key") String key) {
         return result(market.report(account(auth),body,key));

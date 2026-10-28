@@ -31,6 +31,7 @@ import com.ssafy.seoulisland.customization.IdempotentOperations.Reply;
 import com.ssafy.seoulisland.customization.IdempotentOperations.Result;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -65,11 +66,13 @@ public class CustomizationService {
     private final JsonMapper json;
     private final ApplicationEventPublisher events;
     private final CustomizationChassisGuard chassis;
+    private final VehicleGradeLimits limits;
 
     public CustomizationService(JdbcClient db, CustomizationStore store, CustomizationValidator validator,
             CustomizationContract contract, IdempotentOperations operations, JsonMapper json,
-            ApplicationEventPublisher events, CustomizationChassisGuard chassis) {
+            ApplicationEventPublisher events, CustomizationChassisGuard chassis, VehicleGradeLimits limits) {
         this.db = db;
+        this.limits = limits;
         this.chassis = chassis;
         this.events = events;
         this.store = store;
@@ -107,8 +110,11 @@ public class CustomizationService {
                         templateRef(), (UUID) row[2], false));
             }
 
-            // 차 보유 대수 제한 없음 (차고 칸 제도 폐지). 같은 회원의 동시 요청은 players 행 잠금으로 줄 세운다.
+            // 등급별 보유 한도 (기본 차는 일반). 같은 회원의 동시 요청은 players 행 잠금으로 줄 세운다.
             db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(playerId).query(UUID.class).single();
+            VehicleGradeLimits.Full full = limits.check(playerId, VehicleGradeLimits.COMMON, null, null);
+            if (full != null) throw ApiV1Exception.detailed(ErrorCode.VEHICLE_GRADE_LIMIT, full.message(),
+                    "grade", full.grade(), "gradeName", full.gradeName(), "count", full.count(), "limit", full.limit());
 
             var template = db.sql("""
                     SELECT t.id, t.template_item_id FROM vehicle_templates t

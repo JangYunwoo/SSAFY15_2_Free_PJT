@@ -189,7 +189,7 @@ const results = [];
 const check = (name, cond, extra = {}) => { results.push({ name, pass: !!cond, ...extra }); out({ name, pass: !!cond, ...extra }); };
 
 async function openGarage() {
-  await evaluate(`__game.api.openGarage('draw')`);
+  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
   await waitFor(q('#garage .draw-board'), 15000);
 }
 async function backToBoard() { await click('다시 그리기'); await waitFor(`!${q('[data-testid="drawn-preview"]')}`, 10000); }

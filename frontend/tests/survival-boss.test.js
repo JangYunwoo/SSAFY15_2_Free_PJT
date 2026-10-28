@@ -6,11 +6,11 @@ import { rollBossRewards, applyReward, availableRewards } from '../src/game/mini
 const enemy=(id,x,z,hp=10)=>({id,type:'chaser',x,z,r:.46,hp,maxHp:hp});
 const shot=(overrides={})=>({id:100,x:0,y:.65,z:0,vx:0,vy:0,vz:-24,life:2,damage:2,...overrides});
 
-test('first boss arrives at three minutes once, clears the old wave, and limits new adds',()=>{
-  const m=new SurvivalModel({random:()=>0});m.elapsed=179.99;m.spawnAt=Infinity;m.spawn('chaser');m.bullets.push(shot({enemy:true}));m.tick(.05);
+test('first boss arrives at two minutes once, clears the old wave, and suppresses new adds',()=>{
+  const m=new SurvivalModel({random:()=>0});m.elapsed=BOSS_RULES.interval-.01;m.spawnAt=Infinity;m.spawn('chaser');m.bullets.push(shot({enemy:true}));m.tick(.05);
   assert.equal(m.bossRound,1);assert.equal(m.enemies.length,1);assert.equal(m.enemies[0].type,'boss');assert.equal(m.bullets.filter(b=>b.enemy).length,0);
   assert.ok(Math.hypot(m.enemies[0].x-m.player.x,m.enemies[0].z-m.player.z)>=9.8);
-  for(let i=0;i<60;i++)m.tick(.05);assert.equal(m.bossRound,1);assert.ok(m.enemies.length<=2);
+  for(let i=0;i<60;i++)m.tick(.05);assert.equal(m.bossRound,1);assert.equal(m.enemies.length,1);
 });
 test('boss cycles telegraphed dash, radial volley, quake and vulnerable recoveries',()=>{
   const b=makeBoss(1,1,1,0), p={x:2,z:2};
@@ -51,7 +51,7 @@ test('boss and normal level rewards queue without replacing each other',()=>{
   assert.equal(m.upgrade(m.upgradeChoices()[2].id),true);assert.equal(m.blast,1);assert.equal(m.upgradeDue,false);
 });
 test('unlocked special weapons remain in normal reward pool after all base stats are capped',()=>{
-  const m=new SurvivalModel();m.burstCount=m.pellets=5;m.fireRate=2.5;m.speed=1.7;m.maxHp=10;m.hp=9;
+  const m=new SurvivalModel();m.crit=m.range=m.dash=m.sustain=5; m.burstCount=m.pellets=5;m.fireRate=2.5;m.speed=1.7;m.maxHp=10;m.hp=9;
   assert.deepEqual(availableRewards(m),['power','heal']);applyReward(m,rollBossRewards(m)[0]);assert.deepEqual(availableRewards(m),['power','heal','pierce']);
   applyReward(m,{kind:'pierce',rarity:'rare'});assert.equal(m.pierce,3);applyReward(m,{kind:'pierce',rarity:'legendary'});assert.equal(m.pierce,6);
 });

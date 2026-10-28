@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { authApi, checkSignup, LIMITS } from '../api/authApi.js';
 import { sfx } from '../game/sfx.js';
+import { reloadIfStaleBuild } from '../chunkReload.js';
 
 // 로그인·회원가입 (MVP 2, /api/v1/auth): 시작 화면에서 열림
 //  회원가입이 되면 바로 로그인까지 하고 onDone(나, true), 로그인이 되면 onDone(나, false)
@@ -18,6 +19,7 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
   const firstRef = useRef(null);
 
   useEffect(() => { firstRef.current?.focus(); }, [mode]);
+  useEffect(() => { void reloadIfStaleBuild(); }, []);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !busy) { sfx.click(); onBack(); } };
     addEventListener('keydown', onKey);
@@ -35,6 +37,7 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
     setBusy(true); setErr(null);
     let joined = false;
     try {
+      if (await reloadIfStaleBuild()) return;
       if (signup) { await authApi.signup({ loginId: f.loginId, password: f.password, nickname: f.nickname.trim() }); joined = true; }
       await authApi.login({ loginId: f.loginId, password: f.password });
       const me = await authApi.me();

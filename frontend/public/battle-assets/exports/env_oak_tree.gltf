@@ -1,0 +1,284 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 1245,
+      "max": [
+        3.5122241973876953,
+        8.69714641571045,
+        3.3077940940856934
+      ],
+      "min": [
+        -4.12856388092041,
+        3.1612930297851562,
+        -3.511563539505005
+      ],
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 1245,
+      "bufferView": 0,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 1245,
+      "bufferView": 0,
+      "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5126,
+      "count": 1245,
+      "bufferView": 0,
+      "byteOffset": 32
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5123,
+      "count": 1245,
+      "normalized": true,
+      "bufferView": 0,
+      "byteOffset": 48
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 1860,
+      "bufferView": 1,
+      "byteOffset": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 1008,
+      "bufferView": 1,
+      "byteOffset": 3720
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 351,
+      "max": [
+        2.627286911010742,
+        6.919070720672607,
+        2.1382226943969727
+      ],
+      "min": [
+        -2.7219443321228027,
+        -0.011910139583051205,
+        -2.4839789867401123
+      ],
+      "bufferView": 2,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 351,
+      "bufferView": 2,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 351,
+      "bufferView": 2,
+      "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5126,
+      "count": 351,
+      "bufferView": 2,
+      "byteOffset": 32
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5123,
+      "count": 351,
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 48
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 69720,
+      "byteStride": 56,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 69720,
+      "byteLength": 5736,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 75456,
+      "byteLength": 19656,
+      "byteStride": 56,
+      "target": 34962
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    },
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 3,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "leaf_oak",
+      "mimeType": "image/png",
+      "uri": "pbr/4c4206cb070580bf73de3085.png"
+    },
+    {
+      "name": "oak_normal",
+      "mimeType": "image/png",
+      "uri": "pbr/a5082ba6531d5929d8c7eb93.png"
+    },
+    {
+      "name": "oak_basecolor",
+      "mimeType": "image/jpeg",
+      "uri": "pbr/8a3633f0186a40f771dffe3e.jpg"
+    },
+    {
+      "name": "oak_roughness",
+      "mimeType": "image/png",
+      "uri": "pbr/f7b6b3c5cf035bfb25eea856.png"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "env_oak_tree.bin",
+      "byteLength": 95112
+    }
+  ],
+  "materials": [
+    {
+      "name": "MAT_P3_leaf_oak",
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.42,
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "roughnessFactor": 0.8199999928474426,
+        "metallicFactor": 0,
+        "baseColorTexture": {
+          "index": 0
+        }
+      }
+    },
+    {
+      "name": "MAT_P3_oak",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "baseColorTexture": {
+          "index": 1
+        },
+        "metallicRoughnessTexture": {
+          "index": 3
+        }
+      },
+      "normalTexture": {
+        "index": 2,
+        "scale": 0.8500000238418579
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "MESH_ENV_oak_tree_leaves.004",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3,
+            "COLOR_0": 4
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 5
+        }
+      ]
+    },
+    {
+      "name": "MESH_ENV_oak_tree_wood.004",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 7,
+            "NORMAL": 8,
+            "TEXCOORD_0": 9,
+            "TANGENT": 10,
+            "COLOR_0": 11
+          },
+          "mode": 4,
+          "material": 1,
+          "indices": 6
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "P3_GEO_ENV_oak_tree_leaves.001",
+      "mesh": 0
+    },
+    {
+      "name": "P3_GEO_ENV_oak_tree_wood.001",
+      "mesh": 1
+    },
+    {
+      "name": "P3_ROOT_ENV_oak_tree.001",
+      "children": [
+        0,
+        1
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "P3_PBR_Kit",
+      "nodes": [
+        2
+      ]
+    }
+  ],
+  "scene": 0
+}

@@ -1,0 +1,142 @@
+{
+  "source": "BattleMatch.start: i*2PI/n, radius80*scale; this is 8-player scale1",
+  "fourPlayerScale": 0.75,
+  "spawns": [
+    {
+      "id": 1,
+      "positionXZ": [
+        80,
+        0
+      ],
+      "firstGunXZ": [
+        80,
+        5
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_1.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": 2,
+      "positionXZ": [
+        56.568542494923804,
+        56.5685424949238
+      ],
+      "firstGunXZ": [
+        53.033008588991066,
+        60.104076400856535
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_2.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": 3,
+      "positionXZ": [
+        4.898587196589413e-15,
+        80
+      ],
+      "firstGunXZ": [
+        -4.999999999999995,
+        80
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_3.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": 4,
+      "positionXZ": [
+        -56.5685424949238,
+        56.568542494923804
+      ],
+      "firstGunXZ": [
+        -60.104076400856535,
+        53.033008588991066
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_4.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": 5,
+      "positionXZ": [
+        -80,
+        9.797174393178826e-15
+      ],
+      "firstGunXZ": [
+        -80,
+        -4.99999999999999
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_5.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": 6,
+      "positionXZ": [
+        -56.56854249492382,
+        -56.5685424949238
+      ],
+      "firstGunXZ": [
+        -53.03300858899108,
+        -60.104076400856535
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_6.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": 7,
+      "positionXZ": [
+        -1.4695761589768237e-14,
+        -80
+      ],
+      "firstGunXZ": [
+        4.999999999999985,
+        -80
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_7.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": 8,
+      "positionXZ": [
+        56.56854249492379,
+        -56.56854249492382
+      ],
+      "firstGunXZ": [
+        60.10407640085653,
+        -53.03300858899108
+      ],
+      "diameterM": 2,
+      "texture": "textures/spawn_mark_8.png",
+      "labelPivot": [
+        0.5,
+        0.5
+      ]
+    }
+  ]
+}

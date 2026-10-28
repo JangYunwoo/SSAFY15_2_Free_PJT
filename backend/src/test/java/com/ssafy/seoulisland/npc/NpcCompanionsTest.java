@@ -22,7 +22,10 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.npc.NpcChatServiceTest.FakeLlm;
 import com.ssafy.seoulisland.npc.NpcChatServiceTest.FakeMemory;
 
-/** 동행 세션 (설계 10-4): 알림은 owner + 일행에게만 · 주민마다 동시 5개 · owner 가 섬을 나가면 끝 */
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 동행 세션 (설계 10-4 · 실시간 동기화 S6): 알림은 섬 모두에게 · owner 만 주민 자세를 보냄 · 섬을 걷는 동행은 주민마다 하나 · owner 가 섬을 나가면 끝 */
 class NpcCompanionsTest {
 
     static PlayerPrincipal player(String name) {
@@ -45,6 +48,7 @@ class NpcCompanionsTest {
         final Map<UUID, Set<UUID>> near = new HashMap<>();
         final Map<UUID, Set<UUID>> car = new HashMap<>();
         final Set<UUID> away = new HashSet<>();
+        final Map<UUID, String> names = new HashMap<>();
 
         @Override
         public void announce(Map<String, Object> msg) {
@@ -64,6 +68,11 @@ class NpcCompanionsTest {
         }
 
         @Override
+        public String nameOf(UUID playerId) {
+            return names.get(playerId);
+        }
+
+        @Override
         public int population() {
             return 4;
         }
@@ -77,108 +86,151 @@ class NpcCompanionsTest {
             return out;
         }
 
-        List<Map<String, Object>> of(PlayerPrincipal p) {
-            return told.getOrDefault(p.playerId(), List.of());
+        /** 섬 모두에게 간 알림 중 이 칸이 있는 것 */
+        List<Map<String, Object>> with(String key) {
+            return announced.stream().filter(m -> m.containsKey(key)).toList();
         }
     }
 
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    static JsonNode pose(String code, double x, double z) {
+        return JSON.readTree("{\"t\":\"npc.pose\",\"code\":\"" + code + "\",\"ts\":1234,\"x\":" + x + ",\"z\":" + z + ",\"yaw\":0.5,\"a\":\"walk\"}");
+    }
+
+    static String rid(PlayerPrincipal p) {
+        return "r-" + p.playerId().toString().substring(0, 4);
+    }
+
     @Test
-    @DisplayName("동행 알림 · 동행 중 말풍선은 owner + 일행에게만 · 옆에 없던 사람은 안 받음 · 일행 말은 공용 주민을 안 멈춤")
-    void notifiesOnlyOwnerAndParty() {
+    @DisplayName("동행 알림 · 동행 중 말은 섬 모두에게 (옆에 없던 사람도) · 누가 말 걸어도 안 멈춤 · 다른 사람에겐 '○○랑 같이 가는 중' 고정 대사")
+    void announcesToEveryone() {
         Stage stage = new Stage();
-        NpcChatService s = service(new FakeLlm(m -> reply("happy", "none", "", "응, 가자.")), true, 100, stage);
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "응, 가자."));
+        NpcChatService s = service(llm, true, 100, stage);
         PlayerPrincipal a = player("에이"), b = player("비"), c = player("씨");
+        stage.names.put(a.playerId(), "철수");
         stage.near.put(a.playerId(), Set.of(b.playerId())); // B 는 A 옆에서 같이 걷던 사람
 
         NpcChatService.ActReply walk = s.act(a, "rangi", press("go_walk", "namsan"));
         assertThat(walk.ok()).isTrue();
-        assertThat(stage.of(a)).hasSize(1);
-        assertThat(stage.of(b)).hasSize(1);
-        assertThat(stage.of(c)).as("다른 사람 화면의 주민은 하던 일을 계속").isEmpty();
-        assertThat(stage.announced).isEmpty();
-        assertThat(stage.of(b).getFirst()).containsEntry("act", "go_to").containsEntry("place", "namsan").containsEntry("companion", "start")
-                .containsEntry("seq", walk.seq()).containsEntry("from", "r-" + a.playerId().toString().substring(0, 4));
-        assertThat(s.companionOf("rangi", b.playerId()).owner()).isEqualTo(a.playerId());
+        assertThat(stage.told).as("한 사람에게만 보내지 않음").isEmpty();
+        assertThat(stage.with("companion")).singleElement().satisfies(m -> assertThat(m).containsEntry("act", "go_to")
+                .containsEntry("place", "namsan").containsEntry("companion", "start").containsEntry("seq", walk.seq()).containsEntry("from", rid(a)));
+        assertThat(s.companionOf("rangi", b.playerId()).owner()).as("일행은 그대로 (친밀도)").isEqualTo(a.playerId());
 
-        // 동행 중 owner 의 말은 분신 말풍선 → owner + 일행에게만, 섬 전체엔 안 감
+        // 동행 중 owner 의 말도 섬 모두에게
         s.chat(a, "rangi", say("남산 좋다"));
-        assertThat(stage.announced).isEmpty();
-        assertThat(stage.of(b).getLast()).containsKey("say");
-        assertThat(stage.of(c)).isEmpty();
-        // 일행 B 의 말도 공용 주민을 멈추지 않음 (B 화면의 주민은 분신)
+        assertThat(stage.with("say")).hasSize(1);
+        // 누가 말을 걸어도 멈추지 않음 (모든 화면에서 owner 와 같이 걷는 중)
         assertThat(s.hold(b, "rangi").held()).isFalse();
-        assertThat(s.hold(c, "rangi").held()).as("C 가 말 걸면 공용 주민은 멈춤").isTrue();
-        // C 의 말은 섬 전체 말풍선 (공용 주민)
-        s.chat(c, "rangi", say("안녕"));
-        assertThat(stage.announced).hasSize(1);
+        assertThat(s.hold(c, "rangi").held()).isFalse();
+        // C 에겐 LLM 없이 고정 대사
+        int calls = llm.calls.size();
+        NpcChatService.ChatReply busy = s.chat(c, "rangi", say("안녕"));
+        assertThat(busy.speech()).startsWith("지금 철수랑 같이 가는 중이야");
+        assertThat(llm.calls).hasSize(calls);
+        assertThat(stage.with("say").getLast()).containsEntry("say", busy.speech());
 
-        // 일행은 따로 같이 가기를 못 누름 (이미 같이 다니는 중) · [헤어지자] 버튼은 owner 에게만
-        NpcChatService.ActReply again = s.act(b, "rangi", press("go_walk", "gyeongbok"));
-        assertThat(again.ok()).isFalse();
-        assertThat(again.speech()).isIn(lines("rangi", "refuse.together"));
-        assertThat(again.buttons()).isEmpty();
+        // 일행은 따로 같이 가기를 못 누름 · 다른 사람도 못 누름 (섬을 걷는 동행은 하나)
+        assertThat(s.act(b, "rangi", press("go_walk", "gyeongbok")).speech()).isIn(lines("rangi", "refuse.together"));
+        NpcChatService.ActReply other = s.act(c, "rangi", press("go_walk", "gyeongbok"));
+        assertThat(other.ok()).isFalse();
+        assertThat(other.speech()).isIn(lines("rangi", "refuse.busy"));
 
-        // [그래, 가 봐] → owner + 일행 화면의 분신이 button.leave 하고 돌아감 · 둘 다 친밀도 +5
+        // [그래, 가 봐] → 모두에게 끝 (마지막 자세 + 서버 시각) · owner · 일행 친밀도 +5
+        assertThat(s.pose(a.playerId(), pose("rangi", 10.5, -3.25))).isTrue();
         NpcChatService.ActReply back = s.act(a, "rangi", press("go_back", null));
         assertThat(back.ok()).isTrue();
-        Map<String, Object> end = stage.of(b).getLast();
-        assertThat(end).containsEntry("companion", "end").containsEntry("act", "go_home").containsEntry("seq", back.seq());
+        Map<String, Object> end = stage.with("companion").getLast();
+        assertThat(end).containsEntry("companion", "end").containsEntry("act", "go_home").containsEntry("seq", back.seq())
+                .containsEntry("x", 10.5).containsEntry("z", -3.25).containsKey("at");
         assertThat((String) end.get("say")).isIn(lines("rangi", "button.leave"));
-        assertThat(stage.of(a).getLast()).containsEntry("companion", "end");
-        assertThat(stage.of(c)).isEmpty();
+        assertThat(stage.told).isEmpty();
         assertThat(s.bonds().load(b.playerId(), "rangi").score()).isEqualTo(5);
         assertThat(s.companionOf("rangi", b.playerId())).isNull();
+        assertThat(s.pose(a.playerId(), pose("rangi", 1, 1))).as("끝난 뒤엔 안 받음").isFalse();
     }
 
     @Test
-    @DisplayName("세션 중에 owner 차에 탄 사람도 일행이 되어 분신을 봄 (중간 합류 join) · 걸어서 옆에 온 사람은 안 넣음")
+    @DisplayName("npc.pose: 그 동행의 owner 것만 받고 (일행 · 지나가던 사람 · 다른 주민은 거절) 0.08초에 한 번까지 모두에게 나눠 줌 · 늦게 들어온 화면은 계획표와 같이 받음")
+    void poseFromOwnerOnly() {
+        Stage stage = new Stage();
+        FakeMemory memory = new FakeMemory();
+        NpcChatService s = service(new FakeLlm(m -> "{}"), true, 100, stage, memory);
+        PlayerPrincipal a = player("에이"), b = player("비"), c = player("씨");
+        stage.car.put(a.playerId(), Set.of(b.playerId()));
+        assertThat(s.pose(a.playerId(), pose("rangi", 1, 2))).as("동행 전").isFalse();
+        assertThat(s.act(a, "rangi", press("go_ride", "myeongdong")).ok()).isTrue();
+
+        assertThat(s.pose(b.playerId(), pose("rangi", 5, 5))).as("일행").isFalse();
+        assertThat(s.pose(c.playerId(), pose("rangi", 5, 5))).as("지나가던 사람").isFalse();
+        assertThat(s.pose(a.playerId(), pose("mongsil", 5, 5))).as("다른 주민").isFalse();
+        assertThat(s.pose(a.playerId(), JSON.readTree("{\"code\":\"rangi\",\"x\":\"bad\",\"z\":1}"))).as("이상한 값").isFalse();
+        assertThat(stage.with("pose")).isEmpty();
+
+        assertThat(s.pose(a.playerId(), JSON.readTree("{\"code\":\"rangi\",\"ts\":77,\"x\":1.234,\"z\":2,\"yaw\":0.5,\"a\":\"walk\",\"on\":\"" + rid(a) + "\"}"))).isTrue();
+        assertThat(stage.with("pose")).singleElement().satisfies(m -> {
+            assertThat(m).containsEntry("t", "npc").containsEntry("code", "rangi");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> p = (Map<String, Object>) m.get("pose");
+            assertThat(p).containsEntry("ts", 77).containsEntry("x", 1.23).containsEntry("z", 2.0).containsEntry("on", rid(a));
+        });
+        assertThat(s.pose(a.playerId(), pose("rangi", 1.5, 2))).as("너무 잦음: 받기만 함").isTrue();
+        assertThat(stage.with("pose")).hasSize(1);
+        memory.now = memory.now.plusMillis(100);
+        s.pose(a.playerId(), pose("rangi", 2, 2));
+        assertThat(stage.with("pose")).hasSize(2);
+
+        // 늦게 들어온 화면: 계획표에 동행 + 마지막 자세
+        @SuppressWarnings("unchecked")
+        Map<String, Map<String, Object>> wire = (Map<String, Map<String, Object>>) s.plan(null).get("companions");
+        assertThat(wire.get("rangi")).containsEntry("from", rid(a)).containsEntry("act", "ride").containsEntry("x", 2.0).containsEntry("z", 2.0);
+    }
+
+    @Test
+    @DisplayName("세션 중에 owner 차에 탄 사람도 일행이 됨 (같이 다녀온 친밀도) · 걸어서 옆에 온 사람은 안 넣음 · 따로 알림 없음 (이미 모두가 봄)")
     void carMateJoinsMidway() {
         Stage stage = new Stage();
         NpcChatService s = service(new FakeLlm(m -> "{}"), true, 100, stage);
         PlayerPrincipal a = player("에이"), b = player("비"), c = player("씨");
         NpcChatService.ActReply ride = s.act(a, "rangi", press("go_ride", "myeongdong"));
         assertThat(ride.ok()).isTrue();
-        assertThat(stage.of(b)).isEmpty();
 
         stage.near.put(a.playerId(), Set.of(c.playerId()));
         stage.car.put(a.playerId(), Set.of(b.playerId()));
+        int seen = stage.announced.size();
         s.companionTick();
-        s.companionTick(); // 한 번만
-        assertThat(stage.of(b)).hasSize(1);
-        assertThat(stage.of(b).getFirst()).containsEntry("act", "ride").containsEntry("join", true)
-                .containsEntry("follow", ride.followId());
-        assertThat((long) stage.of(b).getFirst().get("seq")).isGreaterThan(ride.seq());
-        assertThat(stage.of(c)).isEmpty();
+        assertThat(s.companionOf("rangi", b.playerId())).isNotNull();
+        assertThat(s.companionOf("rangi", c.playerId())).isNull();
+        assertThat(stage.announced).hasSize(seen);
+        assertThat(stage.told).isEmpty();
     }
 
     @Test
-    @DisplayName("한 주민과 동시에 5세션까지 · 여섯째는 refuse.busy (김싸피 · 몽실 사장) · 하나 끝나면 다시 됨")
-    void capRefusesBusy() {
+    @DisplayName("섬을 걷는 동행은 주민마다 하나 · 둘째는 refuse.busy (김싸피 · 몽실 사장) · 다른 주민은 따로 · 끝나면 다시 됨")
+    void oneWalkingCompanionPerNpc() {
         for (String code : List.of("rangi", "mongsil")) {
             Stage stage = new Stage();
             NpcChatService s = service(new FakeLlm(m -> "{}"), true, 100, stage);
-            List<PlayerPrincipal> owners = new ArrayList<>();
-            for (int i = 0; i < NpcCompanions.CAP; i++) {
-                PlayerPrincipal p = player("주민" + i);
-                owners.add(p);
-                assertThat(s.act(p, code, press("go_ride", "gyeongbok")).ok()).as(code + " " + i).isTrue();
-            }
+            PlayerPrincipal first = player("주민");
+            assertThat(s.act(first, code, press("go_ride", "gyeongbok")).ok()).as(code).isTrue();
             PlayerPrincipal late = player("늦은이");
             NpcChatService.ActReply busy = s.act(late, code, press("go_ride", "gyeongbok"));
             assertThat(busy.ok()).as(code).isFalse();
             assertThat(busy.walk()).isEqualTo("none");
             assertThat(busy.speech()).as(code).isIn(lines(code, "refuse.busy"));
-            assertThat(stage.of(late)).isEmpty();
             String other = "rangi".equals(code) ? "mongsil" : "rangi";
             assertThat(s.act(late, other, press("go_ride", "gyeongbok")).ok()).as("다른 주민은 따로 셈").isTrue();
 
-            s.act(owners.getFirst(), code, press("go_back", null));
-            assertThat(s.act(late, code, press("go_ride", "gyeongbok")).ok()).as(code + " 하나 끝난 뒤").isTrue();
+            s.act(first, code, press("go_back", null));
+            s.act(late, other, press("go_back", null));
+            assertThat(s.act(late, code, press("go_ride", "gyeongbok")).ok()).as(code + " 끝난 뒤").isTrue();
         }
     }
 
     @Test
-    @DisplayName("owner 가 섬을 나가면 세션이 끝나고 일행 화면의 분신이 돌아감 (친밀도 없음) · 시간이 다 되면 끝 (+5)")
+    @DisplayName("owner 가 섬을 나가면 세션이 끝나고 모두에게 마지막 자세로 끝 알림 (친밀도 없음) · 시간이 다 되면 끝 (+5)")
     void ownerLeavesEndsSession() {
         Stage stage = new Stage();
         FakeMemory memory = new FakeMemory();
@@ -187,19 +239,21 @@ class NpcCompanionsTest {
         stage.near.put(a.playerId(), Set.of(b.playerId()));
         assertThat(s.act(a, "rangi", press("follow", null)).ok()).isTrue();
         assertThat(s.companionOf("rangi", b.playerId())).isNotNull();
+        assertThat(s.pose(a.playerId(), pose("rangi", 7, 8))).isTrue();
 
         stage.away.add(a.playerId());
         s.memberLeft(a.playerId());
         assertThat(s.companionOf("rangi", a.playerId())).isNull();
         assertThat(s.companionOf("rangi", b.playerId())).isNull();
-        Map<String, Object> end = stage.of(b).getLast();
-        assertThat(end).containsEntry("companion", "end").containsEntry("why", "left").containsEntry("from", null);
+        Map<String, Object> end = stage.with("companion").getLast();
+        assertThat(end).containsEntry("companion", "end").containsEntry("why", "left").containsEntry("from", null)
+                .containsEntry("x", 7.0).containsEntry("z", 8.0).containsEntry("at", memory.now.toEpochMilli());
         assertThat((String) end.get("say")).isIn(lines("rangi", "button.leave"));
         assertThat(s.bonds().load(a.playerId(), "rangi").score()).isZero();
-        int seen = stage.of(b).size();
+        int seen = stage.announced.size();
         s.memberLeft(a.playerId());
         s.sweep();
-        assertThat(stage.of(b)).as("한 번만 끝냄").hasSize(seen);
+        assertThat(stage.announced).as("한 번만 끝냄").hasSize(seen);
 
         // 섬 떠남 알림을 놓쳐도 sweep 이 정리
         stage.away.clear();
@@ -208,12 +262,21 @@ class NpcCompanionsTest {
         s.sweep();
         assertThat(s.companionOf("rangi", a.playerId())).isNull();
 
-        // 시간이 다 됨 → 끝 알림 + 친밀도 +5 (실제 5분 = 섬 7시간쯤 뒤라 마지막에)
+        // 시간이 다 됨 → 끝 알림 + 친밀도 +5 (실제 5분 = 섬 7시간쯤 뒤라 마지막에). 자세가 없었으면 x · z 없이
         stage.away.clear();
         assertThat(s.act(a, "rangi", press("go_walk", "gyeongbok")).ok()).isTrue();
         memory.now = memory.now.plus(NpcChatService.WALK_FOR).plusSeconds(1);
         s.sweep();
-        assertThat(stage.of(a).getLast()).containsEntry("companion", "end").containsEntry("why", "timeout");
+        assertThat(stage.with("companion").getLast()).containsEntry("companion", "end").containsEntry("why", "timeout").doesNotContainKey("x");
         assertThat(s.bonds().load(a.playerId(), "rangi").score()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("고정 대사 이름 뒤 조사: 받침 있으면 '이랑', 없으면 '랑', 이름 없으면 '다른 친구'")
+    void withLineParticle() {
+        assertThat(NpcChatService.withLine("철수")).startsWith("지금 철수랑 ");
+        assertThat(NpcChatService.withLine("민준")).startsWith("지금 민준이랑 ");
+        assertThat(NpcChatService.withLine("Bob")).startsWith("지금 Bob랑 ");
+        assertThat(NpcChatService.withLine(null)).startsWith("지금 다른 친구랑 ");
     }
 }

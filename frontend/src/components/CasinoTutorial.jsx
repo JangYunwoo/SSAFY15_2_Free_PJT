@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import { CASINO_TUTORIAL_STEPS } from '../game/casinoTutorial.js';
 
 // 옛 표지판과 같이 한 문장씩 보여 주고, 클릭하면 문장 완성 → 다음 문장으로 넘어간다.
-export default function CasinoTutorial({ initialGame = 'slot', onClose }) {
+export default function CasinoTutorial({ initialGame = 'slot', content, onClose }) {
   const dialogRef = useRef(null);
   const textRef = useRef(null);
-  const tutorial = CASINO_TUTORIAL_STEPS.find((item) => item.id === initialGame) ?? CASINO_TUTORIAL_STEPS[0];
+  const tutorial = content ?? CASINO_TUTORIAL_STEPS.find((item) => item.id === initialGame) ?? CASINO_TUTORIAL_STEPS[0];
   const [lineIndex, setLineIndex] = useState(0);
   const [shown, setShown] = useState(0);
   const line = tutorial.lines[lineIndex];
@@ -33,7 +33,7 @@ export default function CasinoTutorial({ initialGame = 'slot', onClose }) {
   };
 
   return createPortal(
-    <dialog ref={dialogRef} className="casino-tutorial" aria-label={`${tutorial.title} 이용 안내`}
+    <dialog ref={dialogRef} className={`casino-tutorial${content ? ' market-tutorial' : ''}`} aria-label={`${tutorial.title} 이용 안내`}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onKeyDown={(event) => {
         event.stopPropagation();

@@ -1,25 +1,29 @@
 import RULES from '../../../../shared/battle-rules.json' with { type: 'json' };
+import {battlePositionBlocked,obstaclesAlong,obstacleHit} from './battleObstacles.js';
+import {battleHeight,battleGroundHit} from './battleTerrain.js';
+import {moveBattleMotion,battleEyeHeight} from './battleLocomotion.js';
 export { RULES as BATTLE_RULES };
 export const battleCategory = (id) => RULES.categories[id] || null;
 export function battleWalkable(x, z) {
-  return Math.abs(x) <= 109.5 && Math.abs(z) <= 109.5 && !RULES.map.covers.some((c) => Math.abs(x - c.x) < c.width / 2 + .4 && Math.abs(z - c.z) < c.depth / 2 + .4);
+  return Math.abs(x) <= 109.5 && Math.abs(z) <= 109.5 && !battlePositionBlocked(x,z);
 }
 export function moveBattle(position, input, dt = .05) {
-  const { x = 0, z = 0, yaw = 0 } = input, len = Math.max(1, Math.hypot(x, z)), step = 5.2 * Math.min(.05, Math.max(0, dt));
-  const nx = position.x + (x * Math.cos(yaw) - z * Math.sin(yaw)) / len * step;
-  const nz = position.z + (x * Math.sin(yaw) + z * Math.cos(yaw)) / len * step;
-  const out = { ...position };
-  if (battleWalkable(nx, out.z)) out.x = nx;
-  if (battleWalkable(out.x, nz)) out.z = nz;
-  return out;
+  return moveBattleMotion(position,input,dt);
 }
 export function reconcileBattle(authoritative, pending) {
-  return pending.filter((p) => p.seq > authoritative.ack).reduce((pos, cmd) => moveBattle(pos, cmd.input, cmd.dt), { x: authoritative.x, z: authoritative.z });
+  return pending.filter((p) => p.seq > authoritative.ack).reduce((pos, cmd) => moveBattle(pos, cmd.input, cmd.dt), { ...authoritative });
 }
 export function nearestBattleLoot(room, me) {
-  if (!me?.alive) return null;
-  return (room?.loot || []).filter((i) => Math.hypot(i.x - me.x, i.z - me.z) <= 2.6)
-    .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] || null;
+  return nearbyBattleLoot(room,me)[0]||null;
+}
+export function battleSight(a,b) {
+  const from={x:a.x,y:battleHeight(a.x,a.z)+(a.lift||0)+battleEyeHeight(a),z:a.z},to={x:b.x,y:battleHeight(b.x,b.z)+.18,z:b.z};
+  return !Number.isFinite(battleGroundHit(from,to))&&![...obstaclesAlong(from,to)].some(c=>Number.isFinite(obstacleHit(from,to,c)));
+}
+export function nearbyBattleLoot(room,me) {
+  if(!me?.alive)return [];
+  return (room?.loot||[]).filter(item=>Math.hypot(item.x-me.x,item.z-me.z)<=2.6&&battleSight(me,item))
+    .sort((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(b.x-me.x,b.z-me.z)||a.id-b.id);
 }
 export function battleUpgradeLabel(kind, gun) {
   const level = gun?.mods?.[kind] || 0;

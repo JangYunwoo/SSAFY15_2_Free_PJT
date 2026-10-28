@@ -7,6 +7,7 @@ import { sfx } from '../game/sfx.js';
 import '../styles/roulette.css';
 
 const STEP = 360 / ROULETTE_MULTIPLIERS.length;
+const MAX_PLAYERS = 8;
 const colors = { 0: ['#671b2b', '#7c2536'], 1: ['#218276'], 3: ['#397fb7'], 5: ['#d88543'], 10: ['#c6434b'], 20: ['#efc36b'] };
 const point = (radius, degrees) => {
   const radians = degrees * Math.PI / 180;
@@ -156,7 +157,7 @@ export default function RoulettePanel({ engine, onTutorial }) {
               <input id="roulette-room-password" type="password" autoComplete="new-password" minLength={4} maxLength={30}
                 placeholder="4~30자" value={createPassword} onChange={(event) => setCreatePassword(event.target.value)} /></>}
             <button type="submit" disabled={state.busy || !!state.blockedUntil || (passwordProtected && createPassword.length < 4)}>방 만들기</button>
-            <p>최대 4명 · 게임 중에 입장하면 다음 판부터 참여해요.</p>
+            <p>최대 {MAX_PLAYERS}명 · 게임 중에 입장하면 다음 판부터 참여해요.</p>
           </form>
           <div className="roulette-room-browser">
             <h3>방 목록</h3>
@@ -167,17 +168,17 @@ export default function RoulettePanel({ engine, onTutorial }) {
               {rooms.length === 0 && <p className="roulette-empty-rooms">{roomSearch.trim() ? '검색 결과가 없어요.' : '아직 열린 방이 없어요. 첫 방을 만들어 보세요.'}</p>}
               {rooms.map((room) => <div className="roulette-room-row" key={room.id}>
                 <div className="roulette-room-details"><strong>{room.name}</strong>
-                  <small>{room.hasPassword ? '비밀번호 있음' : '공개방'} · {room.count} / 4명 · {room.phase === 'BETTING' ? '베팅 중' : room.phase === 'COMPLETE' ? '결과 확인 중' : '시작 준비'} · ROUND {room.roundNo}</small></div>
+                  <small>{room.hasPassword ? '비밀번호 있음' : '공개방'} · {room.count} / {MAX_PLAYERS}명 · {room.phase === 'BETTING' ? '베팅 중' : room.phase === 'COMPLETE' ? '결과 확인 중' : '시작 준비'} · ROUND {room.roundNo}</small></div>
                 {passwordRoom === room.id ? <form className="roulette-join-password" onSubmit={(event) => {
                   event.preventDefault();
                   if (joinPassword) engine?.joinRoulette(room.id, joinPassword);
                 }}>
                   <input type="password" aria-label={`${room.name} 비밀번호`} autoComplete="off" placeholder="비밀번호" value={joinPassword}
                     onChange={(event) => setJoinPassword(event.target.value)} />
-                  <button type="submit" disabled={state.busy || !!state.blockedUntil || Number(room.count) >= 4 || !joinPassword}>입장</button>
-                </form> : <button type="button" disabled={state.busy || !!state.blockedUntil || Number(room.count) >= 4}
+                  <button type="submit" disabled={state.busy || !!state.blockedUntil || Number(room.count) >= MAX_PLAYERS || !joinPassword}>입장</button>
+                </form> : <button type="button" disabled={state.busy || !!state.blockedUntil || Number(room.count) >= MAX_PLAYERS}
                   onClick={() => room.hasPassword ? (setPasswordRoom(room.id), setJoinPassword('')) : engine?.joinRoulette(room.id, null)}>
-                  {Number(room.count) >= 4 ? '가득 참' : '참가'}</button>}
+                  {Number(room.count) >= MAX_PLAYERS ? '가득 참' : '참가'}</button>}
               </div>)}
             </div>
           </div>
@@ -239,18 +240,15 @@ export default function RoulettePanel({ engine, onTutorial }) {
           <section className="roulette-participants" aria-label="참여자 목록">
             <h3>참여자</h3>
             <div className="roulette-seats">
-              {Array.from({ length: 4 }, (_, index) => {
-                const seat = members.find((m) => Number(m.seatNo) === index + 1);
-                return <div className="roulette-seat" key={index}>
+              {members.map((seat, index) => <div className="roulette-seat" key={seat.playerId ?? index}>
                   <span>{index + 1}</span>
                   <div className="roulette-seat-name">
-                    <strong>{seat?.nickname || '빈자리'}</strong>
-                    {seat?.host && <em>방장</em>}
+                    <strong>{seat.nickname}</strong>
+                    {seat.host && <em>방장</em>}
                   </div>
-                  {seat?.wager != null && <small className="roulette-seat-wager">베팅 {Number(seat.wager).toLocaleString()}벨</small>}
-                  {seat && !seat.host && <small>{seat.ready ? '준비 완료' : seat.playing || phase === 'START' ? '대기 중' : '다음 판'}</small>}
-                </div>;
-              })}
+                  {seat.wager != null && <small className="roulette-seat-wager">베팅 {Number(seat.wager).toLocaleString()}벨</small>}
+                  {!seat.host && <small>{seat.ready ? '준비 완료' : seat.playing || phase === 'START' ? '대기 중' : '다음 판'}</small>}
+                </div>)}
             </div>
           </section>
           {state.warningCount > 0 && <p className="roulette-warning">최근 1시간 경고 {state.warningCount}/2 · 미베팅 상태로 원판이 돌면 경고</p>}

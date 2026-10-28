@@ -1,0 +1,77 @@
+{
+  "pistol": {
+    "baseDuration": 1.4,
+    "cues": [
+      {
+        "id": "handling",
+        "start": 0.35,
+        "length": 0.15,
+        "stem": "audio/stems/reload_pistol_handling.wav"
+      },
+      {
+        "id": "mechanism",
+        "start": 0.7,
+        "length": 0.11,
+        "stem": "audio/stems/reload_pistol_mechanism.wav"
+      },
+      {
+        "id": "close",
+        "start": 1.05,
+        "length": 0.14,
+        "stem": "audio/stems/reload_pistol_close.wav"
+      }
+    ],
+    "retime": "cue.start * serverDuration/baseDuration; stems stay at original pitch",
+    "completion": "server ammo commit, not audio end"
+  },
+  "rifle": {
+    "baseDuration": 2.1,
+    "cues": [
+      {
+        "id": "handling",
+        "start": 0.4,
+        "length": 0.15,
+        "stem": "audio/stems/reload_rifle_handling.wav"
+      },
+      {
+        "id": "mechanism",
+        "start": 1,
+        "length": 0.11,
+        "stem": "audio/stems/reload_rifle_mechanism.wav"
+      },
+      {
+        "id": "close",
+        "start": 1.6,
+        "length": 0.14,
+        "stem": "audio/stems/reload_rifle_close.wav"
+      }
+    ],
+    "retime": "cue.start * serverDuration/baseDuration; stems stay at original pitch",
+    "completion": "server ammo commit, not audio end"
+  },
+  "shotgun": {
+    "baseDuration": 2.2,
+    "cues": [
+      {
+        "id": "handling",
+        "start": 0.4125,
+        "length": 0.15,
+        "stem": "audio/stems/reload_shotgun_handling.wav"
+      },
+      {
+        "id": "mechanism",
+        "start": 1.077083333333,
+        "length": 0.11,
+        "stem": "audio/stems/reload_shotgun_mechanism.wav"
+      },
+      {
+        "id": "close",
+        "start": 1.741666666667,
+        "length": 0.14,
+        "stem": "audio/stems/reload_shotgun_close.wav"
+      }
+    ],
+    "retime": "cue.start * serverDuration/baseDuration; stems stay at original pitch",
+    "completion": "server ammo commit, not audio end"
+  }
+}

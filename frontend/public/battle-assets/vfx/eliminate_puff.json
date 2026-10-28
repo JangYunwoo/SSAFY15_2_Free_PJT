@@ -1,0 +1,26 @@
+{
+  "texture": "vfx/eliminate_puff.png",
+  "columns": 4,
+  "rows": 2,
+  "frames": 8,
+  "durationMs": 560,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "transparent": true,
+  "depthTest": true,
+  "depthWrite": false,
+  "additive": false,
+  "cleanup": [
+    "finish",
+    "cancel",
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose"
+  ],
+  "radiusM": 0.5,
+  "hideMarker": 0.52,
+  "leaveRealLoot": true
+}

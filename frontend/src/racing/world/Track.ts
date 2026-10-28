@@ -10,6 +10,11 @@ import { buildOsmScenery, type OsmData } from './OsmScenery';
 import { buildPitLaneData, buildPitLaneMeshes, PIT_LANE_WIDTH, type PitLaneData } from './PitLane';
 import { TiledInstances } from './TiledInstances';
 import { buildTrackside } from './Trackside';
+import { islandLook } from '../islandLook';
+import { ISLE, islandBarrier, islandKerbs, islandStartArch, islandTrees } from './islandTrack';
+import { PIECE_SIZE, regionPiece, regionPiecesFor } from './islandRegion';
+import { buildIslandDecor } from './islandDecor';
+import type { OccupancyGrid } from './Props';
 import { buildPaddock, PADDOCK_DEPTH } from './Paddock';
 import { buildPitBuilding, PIT_BUILDING_DEPTH, PIT_BUILDING_FRONT } from './PitBuilding';
 import type { StandSpec, TrackLayout } from './TrackLayout';
@@ -264,6 +269,8 @@ export class ProceduralTrack implements Track {
   private readonly animations: ((time: number) => void)[] = [];
   /** Footprints kept free of OSM scenery (famous grandstands). */
   private reserved: { x: number; z: number; yaw: number; hl: number; hd: number }[] = [];
+  /** 지도 데이터 건물 · 길 · 주차장 · 물 칸 (OsmScenery) — 서울섬 그림체 나무 · 소품이 비켜 감. */
+  private occupancy: OccupancyGrid | null = null;
 
   constructor(
     private readonly physics: PhysicsWorld,
@@ -275,16 +282,19 @@ export class ProceduralTrack implements Track {
     this.half = layout.roadWidth / 2;
     this.barrierOffset = this.half + layout.runoff;
     this.materials = {
-      asphalt: this.own(new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.9 })),
-      grass: this.own(new THREE.MeshStandardMaterial({ color: 0x4f7d3a, roughness: 1 })),
-      gravel: this.own(new THREE.MeshStandardMaterial({ color: 0xc9b48a, roughness: 1 })),
+      // 서울섬 그림체(islandLook): 노이즈 없는 단색 회색 아스팔트 · 섬 잔디 · 모래색 자갈받이
+      asphalt: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? ISLE.asphalt : 0x55585e, roughness: 0.9 })),
+      grass: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? islandLook.theme.grass : 0x4f7d3a, roughness: 1 })),
+      gravel: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? ISLE.sand : 0xc9b48a, roughness: 1 })),
     };
 
     this.street = !!layout.street;
     // A street circuit is paved all round (the ground material becomes paving stone).
-    if (!this.street) shadeGrass(this.materials.grass);
-    shadeAsphalt(this.materials.asphalt);
-    shadeGravel(this.materials.gravel);
+    if (!islandLook.on) { // 섬 그림체는 단색 (자갈 · 아스팔트 무늬 · 잔디 얼룩 없음)
+      if (!this.street) shadeGrass(this.materials.grass);
+      shadeAsphalt(this.materials.asphalt);
+      shadeGravel(this.materials.gravel);
+    }
 
     this.elevated = !!layout.heights && layout.heights.length === layout.points.length;
     this.sampleCenterline();
@@ -336,7 +346,7 @@ export class ProceduralTrack implements Track {
       }
     }
     this.buildStartLine();
-    const trackside = buildTrackside({
+    const trackside = islandLook.on ? { group: new THREE.Group(), disposables: [] } : buildTrackside({ // 섬 그림체: 광고판 · 간판 없음 (풍경은 3D 만)
       points: this.points,
       tangents: this.tangents,
       rights: this.rights,
@@ -362,6 +372,9 @@ export class ProceduralTrack implements Track {
     if (options.scenery) forestTrees = this.buildScenery(options.scenery);
     else this.buildPitAndGrandstand();
     this.forestSpots = forestTrees;
+    if (islandLook.on) this.buildIslandRegion();
+    if (islandLook.on) this.plantIslandTrees(forestTrees);
+    if (islandLook.on) this.buildIslandDecorAlong();
     // With OSM data, trees come from real forests (random ones could land in lakes or buildings).
     // These low-poly trees are opt-in (treesPerKm > 0, instancing experiments): the game
     // itself plants impostor trees on forestSpots (see TreeImpostors).
@@ -886,12 +899,15 @@ export class ProceduralTrack implements Track {
     const color = (i: number) => (i % 2 === 0 ? red : white);
     const kerbMat = this.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
     const isKerb = (i: number) => this.kerb[i] === 1;
-    this.addMesh(this.ribbon(-half - KERB_WIDTH, -half, 0.03, { color, include: isKerb }), kerbMat).name = 'Kerbs';
+    if (islandLook.on) this.buildIslandKerbs(isKerb);
+    else {
+      this.addMesh(this.ribbon(-half - KERB_WIDTH, -half, 0.03, { color, include: isKerb }), kerbMat).name = 'Kerbs';
     this.addMesh(this.ribbon(half, half + KERB_WIDTH, 0.03, { color, include: isKerb }), kerbMat).name = 'Kerbs';
+    }
 
     if (this.street) {
       // Pavement between the road edge and the wall (light stone, a touch above the road).
-      const pavement = this.own(new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.85 }));
+      const pavement = this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? ISLE.pave : 0xb9b4aa, roughness: 0.85 }));
       const outer = this.barrierOffset + 0.3;
       this.addMesh(this.ribbon(-outer, -half, 0.018), pavement).name = 'Pavement';
       this.addMesh(this.ribbon(half, outer, 0.018), pavement).name = 'Pavement';
@@ -907,6 +923,139 @@ export class ProceduralTrack implements Track {
       this.ribbon(gravelIn, gravelOut, 0.012, { include: (i) => this.gravelSide[i] === 1 }),
       this.materials.gravel,
     ).name = 'Gravel';
+  }
+
+  /** 서울섬 그림체: 연석 자리마다 빨강 · 흰 둥근 블록 (한 칸 = 샘플 하나, 번갈아 색). */
+  private buildIslandKerbs(isKerb: (i: number) => boolean): void {
+    const n = this.points.length;
+    const blocks: { m: THREE.Matrix4; red: boolean }[] = [];
+    const q = new THREE.Quaternion();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < n; i++) {
+        if (!isKerb(i)) continue;
+        const j = (i + 1) % n;
+        const a = this.points[i].clone().addScaledVector(this.rights[i], side * (this.half + KERB_WIDTH / 2));
+        const b = this.points[j].clone().addScaledVector(this.rights[j], side * (this.half + KERB_WIDTH / 2));
+        const mid = a.clone().add(b).multiplyScalar(0.5).setY((a.y + b.y) / 2 + 0.04);
+        q.setFromAxisAngle(UP, Math.atan2(b.x - a.x, b.z - a.z));
+        blocks.push({ m: new THREE.Matrix4().compose(mid, q, new THREE.Vector3(KERB_WIDTH - 0.08, 1, a.distanceTo(b) - 0.06)), red: i % 2 === 0 });
+      }
+    }
+    if (!blocks.length) return;
+    const k = islandKerbs(blocks);
+    this.disposables.push(...k.disposables);
+    this.root.add(k.group);
+  }
+
+  /**
+   * 서울섬 그림체: 이 코스가 지나는 동네의 섬 랜드마크 (world/islandRegion) — 트랙 밖 빈 땅에 출발선 쪽부터 찾아 세움.
+   * 세운 자리는 나무 · 소품이 비켜 가게 reserved 에 넣음. 뚝섬 음악분수는 매 프레임 움직임.
+   */
+  private buildIslandRegion(): void {
+    const pieces = regionPiecesFor(this.layout.id);
+    if (!pieces.length) return;
+    const N = this.points.length, grid = this.occupancy;
+    for (const [k, kind] of pieces.entries()) {
+      const { near, far } = PIECE_SIZE[kind];
+      const piece = regionPiece(kind);
+      const r = piece.radius;
+      let spot: THREE.Vector3 | null = null;
+      // 출발선에서 앞쪽으로 돌며 (조각마다 시작을 조금 어긋나게) 양쪽 바깥 near~far 를 훑음
+      for (let t = 0; t < N * 3 && !spot; t++) {
+        const i = (Math.floor(t / 3) * 2 + k * Math.floor(N / 3)) % N;
+        const side = t % 2 ? -1 : 1;
+        const off = this.barrierAt(side, i, this.barrierOffset) + r + near + ((t % 3) / 2) * (far - near);
+        const c = this.points[i].clone().addScaledVector(this.rights[i], side * off);
+        const ok = [0, ...Array.from({ length: 12 }, (_, j) => j)].every((j, n) => {
+          const a = (j / 12) * Math.PI * 2, rr = n === 0 ? 0 : r;
+          const x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
+          return this.clearance(x, z) > this.barrierOffset + 4 && !grid?.blocked(x, z) && !this.isReserved(x, z) && !this.behindPitBuilding(x, z);
+        });
+        if (ok) spot = c;
+      }
+      if (!spot) continue;
+      spot.y = this.ground ? this.ground.height(spot.x, spot.z) : 0;
+      piece.group.position.copy(spot);
+      piece.group.rotation.y = Math.atan2(this.points[this.nearestIndex2D(spot.x, spot.z)].x - spot.x, this.points[this.nearestIndex2D(spot.x, spot.z)].z - spot.z); // 앞이 트랙 쪽
+      this.root.add(piece.group);
+      this.reserved.push({ x: spot.x, z: spot.z, yaw: 0, hl: r + 4, hd: r + 4 });
+      if (piece.tick) {
+        let last = 0;
+        const tick = piece.tick;
+        this.animations.push((time) => { const dt = last ? Math.min(0.1, time - last) : 0; last = time; tick(dt, time); });
+      }
+    }
+  }
+
+  /**
+   * 서울섬 그림체: 숲 · 공원 자리에 섬 나무 (섬과 같은 모양 · 레이싱 미터에 맞춰 키움) + 테마 비율로 종류 · 단풍 색.
+   * 숲이 적은 맵(랜덤 · 오늘의 서킷 · 시가지)은 테마 밀도만큼 벽 뒤 빈 땅에 무리 지어 더 심음. 너무 많으면 고르게 덜어냄.
+   */
+  private plantIslandTrees(spots: readonly [number, number][]): void {
+    const MAX = 260;
+    const theme = islandLook.theme;
+    const rand = mulberry32(77);
+    const want = Math.min(MAX, Math.round((theme.treesPerKm * this.length) / 1000));
+    const all: [number, number][] = [...spots];
+    if (all.length < want) all.push(...this.islandFreeSpots(want - all.length, 8, 70, 7, rand, true));
+    const step = Math.max(1, all.length / MAX);
+    const total = theme.trees.reduce((a, [, w]) => a + w, 0);
+    const trees: { m: THREE.Matrix4; kind: string; tint: number | null }[] = [];
+    const q = new THREE.Quaternion();
+    for (let f = 0; f < all.length; f += step) {
+      const [x, z] = all[Math.floor(f)];
+      if (this.clearance(x, z) < this.barrierOffset + 3 || this.isReserved(x, z)) continue; // 지역 랜드마크 자리는 비움
+      let r = rand() * total, pick = theme.trees[0];
+      for (const t of theme.trees) if ((r -= t[1]) <= 0) { pick = t; break; }
+      const y = this.ground ? this.ground.height(x, z) : 0;
+      const s = 1.6 + rand() * 0.6;
+      q.setFromAxisAngle(UP, rand() * Math.PI * 2);
+      const tints = pick[2];
+      trees.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)), kind: pick[0], tint: tints ? tints[Math.floor(rand() * tints.length)] : null });
+    }
+    if (!trees.length) return;
+    const t = islandTrees(trees);
+    this.disposables.push(...t.disposables);
+    this.root.add(t.group);
+  }
+
+  /** 서울섬 그림체: 테마 길가 소품 (world/islandDecor) — 벽 뒤 3~14 m 빈 땅, 12 m 마다 양쪽 번갈아. */
+  private buildIslandDecorAlong(): void {
+    const rand = mulberry32(99);
+    const count = Math.min(120, Math.round(this.length / 16));
+    const spots = this.islandFreeSpots(count, 3, 14, 5, rand, false).map(([x, z]) => {
+      const i = this.nearestIndex2D(x, z), c = this.points[i];
+      return { x, z, y: this.ground ? this.ground.height(x, z) : c.y, yaw: Math.atan2(c.x - x, c.z - z) }; // 트랙을 바라봄
+    });
+    const d = buildIslandDecor(islandLook.theme, spots, rand);
+    this.disposables.push(...d.disposables);
+    this.root.add(d.group);
+  }
+
+  /**
+   * 벽 뒤 빈 땅 자리 n 개: 트랙 샘플을 고르게 돌며 바깥으로 near~far m (다른 구간 트랙 · 건물 · 길 · 피트 · 관람석 자리 피함, 서로 gap m 띄움).
+   * cluster: 한 자리 둘레에 두세 개씩 (나무 무리).
+   */
+  private islandFreeSpots(n: number, near: number, far: number, gap: number, rand: () => number, cluster: boolean): [number, number][] {
+    const out: [number, number][] = [];
+    const N = this.points.length;
+    if (n <= 0) return out;
+    const grid = this.occupancy;
+    const free = (x: number, z: number, off: number) =>
+      this.clearance(x, z) >= off - 1 && !(grid?.blocked(x, z)) && !this.behindPitBuilding(x, z) && !this.isReserved(x, z) && !out.some(([ox, oz]) => (ox - x) ** 2 + (oz - z) ** 2 < gap * gap);
+    for (let tries = 0; tries < n * 12 && out.length < n; tries++) {
+      const i = Math.floor(((tries * 0.6180339887) % 1) * N);
+      const side = rand() < 0.5 ? -1 : 1;
+      const off = this.barrierAt(side, i, this.barrierOffset) + near + rand() * (far - near);
+      const p = this.points[i].clone().addScaledVector(this.rights[i], side * off);
+      if (!free(p.x, p.z, off)) continue;
+      out.push([p.x, p.z]);
+      if (cluster) for (let k = 0; k < 2 && out.length < n; k++) {
+        const x = p.x + (rand() - 0.5) * 12, z = p.z + (rand() - 0.5) * 12;
+        if (free(x, z, this.barrierOffset + near)) out.push([x, z]);
+      }
+    }
+    return out;
   }
 
   /**
@@ -960,6 +1109,7 @@ export class ProceduralTrack implements Track {
     const postMatrices: THREE.Matrix4[] = [];
     const fenceMatrices: THREE.Matrix4[] = [];
     const poleMatrices: THREE.Matrix4[] = [];
+    const islandSegs: { m: THREE.Matrix4; out: THREE.Vector3 }[] = [];
 
     for (const side of [-1, 1]) {
       for (let i = 0; i < n; i++) {
@@ -982,6 +1132,7 @@ export class ProceduralTrack implements Track {
         // Along the pit building its garages are the wall: collider only.
         if (!(side === this.pit?.side && this.pitBuildingAt.has(i))) {
           railMatrices.push(scaled);
+          if (islandLook.on) islandSegs.push({ m: scaled, out: c.addVectors(this.rights[i], this.rights[j]).setY(0).normalize().multiplyScalar(side).clone() });
           fenceMatrices.push(scaled.clone());
           if (i % 2 === 0) postMatrices.push(new THREE.Matrix4().compose(p, yawOnly, one));
           if (i % 4 === 0) poleMatrices.push(new THREE.Matrix4().compose(p, yawOnly, one));
@@ -1001,6 +1152,13 @@ export class ProceduralTrack implements Track {
           body,
         );
       }
+    }
+    if (islandLook.on) {
+      // 서울섬 그림체: 철망 · 금속 가드레일 대신 낮은 둥근 벽 + 생울타리 + 타이어 더미 (충돌체는 위 그대로)
+      const isl = islandBarrier(islandSegs, 2);
+      this.disposables.push(...isl.disposables);
+      this.root.add(isl.group);
+      return;
     }
     const instances = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material, m: THREE.Matrix4[], castShadow: boolean) =>
       new TiledInstances([{ geometry, material, distance: 0 }], m, null, { name, castShadow, receiveShadow: true }).group;
@@ -1092,6 +1250,15 @@ export class ProceduralTrack implements Track {
     strip.rotation.y = yaw;
     strip.name = 'StartLine';
 
+    if (islandLook.on) {
+      // 서울섬 그림체: 둥근 아치 + 동그란 신호등 + 풍선 · 깃발
+      const arch = islandStartArch(this.barrierOffset + 0.6);
+      this.disposables.push(...arch.disposables);
+      arch.group.position.set(p.x, p.y, p.z);
+      arch.group.rotation.y = yaw;
+      this.root.add(arch.group);
+      return;
+    }
     // Gantry over the start line.
     const gantry = new THREE.Group();
     const off = this.barrierOffset + 0.6;
@@ -1189,6 +1356,7 @@ export class ProceduralTrack implements Track {
       asphalt: this.materials.asphalt,
       rand: mulberry32(4242),
     });
+    this.occupancy = result.grid ?? null;
     this.disposables.push(...result.disposables);
     // Elevated circuits: buildings, roads, car parks, props onto the real slope.
     if (this.ground) drapeObject(result.group, this.ground.height);
@@ -1333,9 +1501,10 @@ export class ProceduralTrack implements Track {
   private addTribune(spec: TribuneSpec, rand: () => number): void {
     if (!this.standMaterials) {
       this.standMaterials = {
-        concrete: this.own(new THREE.MeshStandardMaterial({ color: 0xbdb8ae, roughness: 0.9 })),
-        seats: this.own(new THREE.MeshStandardMaterial({ color: 0x2a5fb0, roughness: 0.7, vertexColors: true })),
-        roof: this.own(new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5, metalness: 0.3 })),
+        // 서울섬 그림체: 크림 계단 · 하늘색 자리 · 분홍 지붕
+        concrete: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0xf1e3c8 : 0xbdb8ae, roughness: 0.9 })),
+        seats: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0x9fd6f2 : 0x2a5fb0, roughness: 0.7, vertexColors: true })),
+        roof: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0xf49aa8 : 0xe8e8e8, roughness: 0.5, metalness: 0.3 })),
       };
     }
     if (this.ground && spec.y === undefined) {

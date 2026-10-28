@@ -1,5 +1,5 @@
 {
-  "interval": 180,
+  "interval": 120,
   "health": 320,
   "healthGrowth": 1.7,
   "playerHealthScale": 0.65,
@@ -11,5 +11,63 @@
   "recovery": 2.5,
   "quakeRadius": 2.4,
   "armor": 0.55,
-  "weakness": 1.75
+  "weakness": 1.75,
+  "profiles": [
+    {
+      "id": "guardian",
+      "name": "그래피티 가디언",
+      "color": "#e47662",
+      "patterns": [
+        "chargeWarn",
+        "novaWarn",
+        "quakeWarn"
+      ],
+      "charge": 1,
+      "volley": 16,
+      "bulletSpeed": 7,
+      "quake": 1
+    },
+    {
+      "id": "sprinter",
+      "name": "네온 러셔",
+      "color": "#f4bc52",
+      "patterns": [
+        "chargeWarn",
+        "chargeWarn",
+        "quakeWarn"
+      ],
+      "charge": 1.35,
+      "volley": 12,
+      "bulletSpeed": 7,
+      "quake": 1
+    },
+    {
+      "id": "gunner",
+      "name": "페인트 블래스터",
+      "color": "#a28ae6",
+      "patterns": [
+        "novaWarn",
+        "novaWarn",
+        "chargeWarn"
+      ],
+      "charge": 0.85,
+      "volley": 24,
+      "bulletSpeed": 8,
+      "quake": 1
+    },
+    {
+      "id": "quake",
+      "name": "베이스 스토머",
+      "color": "#69c9bb",
+      "patterns": [
+        "quakeWarn",
+        "quakeWarn",
+        "novaWarn"
+      ],
+      "charge": 1,
+      "volley": 20,
+      "bulletSpeed": 6,
+      "quake": 1.5
+    }
+  ]
 }

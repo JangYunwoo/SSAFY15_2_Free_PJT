@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { Car } from '../src/game/car.js';
 import { ACTOR, EX, T } from '../src/game/seoulMap.js';
 import {
+  ADMIN_SPRINT_MULTIPLIER,
   CAR_TURBO_MULTIPLIER,
   EXPRESS_ROAD_MULTIPLIER,
   MAX_MOVEMENT_STEP,
-  SPRINT_MULTIPLIER,
   TRAVEL_SCALE,
   WALK_SPEED,
+  adminSprint,
   carSpeedLimit,
   isShiftHeld,
   movementSteps,
@@ -36,10 +37,14 @@ function makeCar() {
   return car;
 }
 
-test('Shift makes world movement four times faster from either keyboard side', () => {
+test('Shift changes walking speed only for admins', () => {
   assert.equal(walkSpeed(new Set()), WALK_SPEED);
-  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED * SPRINT_MULTIPLIER);
-  assert.equal(walkSpeed(new Set(['ShiftRight'])), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['ShiftRight']), 'USER'), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['ShiftLeft']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftRight']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
+  assert.equal(adminSprint(new Set(['ShiftLeft']), 'ADMIN'), true);
+  assert.equal(adminSprint(new Set(['ShiftLeft']), 'USER'), false);
   assert.equal(isShiftHeld(new Set(['KeyW'])), false);
 });
 

@@ -1,0 +1,14 @@
+{
+  "loop": "vfx/heal_loop.json",
+  "complete": "vfx/heal_complete.json",
+  "duration": 3,
+  "cancel": [
+    "move",
+    "shot",
+    "hurt",
+    "zone_damage",
+    "eliminate",
+    "match_end"
+  ],
+  "discardPendingCompletionOnCancel": true
+}

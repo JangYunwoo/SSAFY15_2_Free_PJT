@@ -45,7 +45,7 @@ function fromListing(l, owned) {
     id: l.id, listingId: l.id, listingVersion: l.listingVersion, versionId: l.designVersionId,
     kind: kindOf(l.templateId), name: l.title, price: l.price, art: marketApi.previewUrl(l.designVersionId), base: '#ffffff', modelUrl: null,
     creatorKey: `p${l.sellerPlayerId}`, creatorName: l.creatorNickname, at: Date.parse(l.createdAt),
-    active: true, review: 'approved', soldCount: l.soldCount || 0, mine: `p${l.sellerPlayerId}` === me, owned: owned.has(l.designVersionId),
+    active: true, status: 'APPROVED', review: 'approved', soldCount: l.soldCount || 0, mine: `p${l.sellerPlayerId}` === me, owned: owned.has(l.designVersionId),
   };
 }
 // 판매 글이 없는 내 디자인 (검수 중 · 반려 · 판매 끝)
@@ -65,7 +65,8 @@ function fromLicense(a) {
   return {
     id: `v:${a.designVersionId}`, listingId: null, versionId: a.designVersionId,
     kind: kindOf(a.templateId), name: a.title, price: 0, art: marketApi.previewUrl(a.designVersionId), base: '#ffffff', modelUrl: null,
-    creatorKey: null, creatorName: '주민', at: Date.parse(a.createdAt), active: false, usable: a.usable, review: a.usable === false ? 'rejected' : 'approved', soldCount: 0, mine: false, owned: true,
+    creatorKey: null, creatorName: '주민', at: Date.parse(a.createdAt), active: false, usable: a.usable,
+    status: a.usable === false ? 'SUSPENDED' : 'APPROVED', review: a.usable === false ? 'rejected' : 'approved', soldCount: 0, mine: false, owned: true,
   };
 }
 
@@ -162,7 +163,8 @@ export const market = {
     return key ? market.get(`v:${key.slice('market.car.'.length)}`)?.name || null : null;
   },
   // 입기·타기에 쓸 수 있는지: 내가 만든 것(검수 전이어도) · 산 것. 가구 놓기는 아직
-  usable: (l) => !!l && l.status !== 'SUSPENDED' && l.usable !== false && (l.mine || l.owned) && (l.kind === 'top' || l.kind === 'car'),
+  usable: (l) => !!l && l.status !== 'SUSPENDED' && l.usable !== false && (l.mine || l.owned)
+    && (l.kind === 'car' || (l.kind === 'top' && l.status === 'APPROVED')),
   // 서버가 벨을 옮기고(산 주민 → 만든 주민, 수수료 뺌) 사용권을 줌 → { paidCoins, creatorEarnings, platformFee, coinBalance }
   async buy(who, id, mayWrite = () => false) {
     const l = market.get(id);

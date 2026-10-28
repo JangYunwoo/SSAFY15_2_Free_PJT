@@ -86,9 +86,11 @@ export class Merger {
     return this.add(g, color, _m);
   }
   sphere(r, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
-    geoCache.sph ||= new THREE.SphereGeometry(1, 16, 12).toNonIndexed();
+    // 작은 공(화분 꽃 · 장식 구슬)은 성기게: 삼각형 352 → 140
+    const small = r * Math.max(sx, sy, sz) < 0.15, key = small ? 'sphS' : 'sph';
+    geoCache[key] ||= (small ? new THREE.SphereGeometry(1, 10, 8) : new THREE.SphereGeometry(1, 16, 12)).toNonIndexed();
     _m.compose(_v.set(x, y, z), _q.identity(), _s.set(r * sx, r * sy, r * sz));
-    return this.add(geoCache.sph, color, _m);
+    return this.add(geoCache[key], color, _m);
   }
   // 한옥 지붕: 사다리꼴 단면, 처마 끝을 살짝 들어 올림
   hanokRoof(w, d, h, color, x, y, z, ry = 0) {
@@ -157,6 +159,19 @@ export function vcMat() {
   VC.customProgramCacheKey = () => 'seoulisland-vc';
   return VC;
 }
+// 같은 정점색 재질을 일반 메시 · 인스턴싱 · 인스턴싱+색이 같이 쓰면, three 가 그 사이를 오갈 때마다 셰이더 프로그램을 다시 고름
+//  (WebGLRenderer setProgram → getProgram · getParameters: 섬 프레임 CPU 의 큰 몫) → 인스턴싱은 종류마다 따로 쓰는 복사본으로
+const vcInst = {};
+export function vcMatFor(o) {
+  if (!VC || o.material !== VC || !o.isInstancedMesh) return o.material;
+  const key = o.instanceColor ? 'color' : 'plain';
+  if (!vcInst[key]) {
+    const m = VC.clone();
+    m.onBeforeCompile = VC.onBeforeCompile; m.customProgramCacheKey = VC.customProgramCacheKey; // clone 은 이 둘을 안 옮김
+    vcInst[key] = m;
+  }
+  return vcInst[key];
+}
 
 // ---------- 나무 (잎이 겹겹이 쌓인 둥근 나무, 인스턴싱) ----------
 //  round: 초록 잎 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · poplar: 위로 길쭉한 미루나무 (광나루 강가 줄나무) · pine: 길쭉한 잎 다발이 치마처럼 처진 층이 겹겹이 쌓인 침엽수 (동숲 삼나무 느낌)
@@ -171,7 +186,7 @@ const TREE_COLS = {
 };
 const PINE = { core: '#2c5634', leaf: ['#4e8a4b', '#5a9853', '#457f44'], edge: '#78ab63', top: '#6aa25c' };
 const TRUNK = '#b0835a';
-// 잎 모양 (꼭지 (0, 0) → 끝 (0, -1), 폭 ±0.5)
+// 잎 모양 (꼭지 (0, 0) → 끝 (0, -1), 폭 ±0.5) · lod: 멀리서 보는 나무용으로 꼭짓점을 줄인 모양
 const leafShape = (pts) => {
   const sh = new THREE.Shape(); sh.moveTo(0, 0);
   for (const [x, y] of pts) sh.lineTo(x, y);
@@ -180,18 +195,18 @@ const leafShape = (pts) => {
   return new THREE.ShapeGeometry(sh);
 };
 const LEAF = {
-  leaf: () => leafShape([[0.3, -0.06], [0.48, -0.3], [0.44, -0.6], [0.24, -0.86], [0, -1]]), // 끝이 뾰족한 둥근 잎
-  blossom: () => { // 다섯 꽃잎 벚꽃
-    const sh = new THREE.Shape();
-    for (let i = 0; i <= 30; i++) {
-      const a = (i / 30) * Math.PI * 2, rad = 0.36 + 0.14 * Math.cos(5 * a), x = Math.sin(a) * rad, y = -0.5 + Math.cos(a) * rad;
+  leaf: (lod) => leafShape(lod ? [[0.46, -0.3], [0.3, -0.8], [0, -1]] : [[0.3, -0.06], [0.48, -0.3], [0.44, -0.6], [0.24, -0.86], [0, -1]]), // 끝이 뾰족한 둥근 잎
+  blossom: (lod) => { // 다섯 꽃잎 벚꽃
+    const sh = new THREE.Shape(), n = lod ? 15 : 30;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2, rad = 0.36 + 0.14 * Math.cos(5 * a), x = Math.sin(a) * rad, y = -0.5 + Math.cos(a) * rad;
       if (i) sh.lineTo(x, y); else sh.moveTo(x, y);
     }
     return new THREE.ShapeGeometry(sh);
   },
   // 침엽수 잎 다발: 가늘고 긴 깃털 모양 · 끝이 둥글고 바깥(+z, 잎 면 쪽)으로 휘어 들림
-  needle: () => {
-    const g = leafShape([[0.3, -0.12], [0.42, -0.4], [0.44, -0.72], [0.34, -0.92], [0.16, -1.0], [0, -1.0]]), pos = g.attributes.position;
+  needle: (lod) => {
+    const g = leafShape(lod ? [[0.42, -0.4], [0.3, -0.95], [0, -1.0]] : [[0.3, -0.12], [0.42, -0.4], [0.44, -0.72], [0.34, -0.92], [0.16, -1.0], [0, -1.0]]), pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.36 * pos.getY(i) ** 2);
     g.computeVertexNormals();
     return g;
@@ -199,8 +214,8 @@ const LEAF = {
 };
 
 // 정점색 조각을 모아 하나로 합치는 도우미 (나무 · 덤불)
-function leafKit(seed, shapeKey) {
-  const parts = [], r = rng(seed), V = THREE.Vector3, leafGeo = LEAF[shapeKey]();
+function leafKit(seed, shapeKey, lod = false) {
+  const parts = [], r = rng(seed), V = THREE.Vector3, leafGeo = LEAF[shapeKey](lod);
   const tint = (g, fn) => {
     if (g.attributes.uv) g.deleteAttribute('uv');
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
@@ -219,7 +234,7 @@ function leafKit(seed, shapeKey) {
   // 둥근 덩어리(lobes: [x, y, z, rx, ry, rz]) 표면을 잎으로 덮음. 덩어리 속은 짙은 색 공, 다른 덩어리 속에 묻히는 잎은 뺌
   const crown = (lobes, pal, len, wid, lo, hi) => {
     const inside = (p, skip) => lobes.some((L, j) => j !== skip && ((p.x - L[0]) / L[3]) ** 2 + ((p.y - L[1]) / L[4]) ** 2 + ((p.z - L[2]) / L[5]) ** 2 < 0.92);
-    const core = new THREE.SphereGeometry(1, 12, 9), gold = Math.PI * (3 - Math.sqrt(5));
+    const core = lod ? new THREE.SphereGeometry(1, 6, 4) : new THREE.SphereGeometry(1, 8, 6), gold = Math.PI * (3 - Math.sqrt(5)); // 속 공은 잎에 거의 가려져서 성기게
     lobes.forEach(([cx, cy, cz, rx, ry, rz], li) => {
       flat(core, pal.core, new THREE.Matrix4().compose(new V(cx, cy, cz), new THREE.Quaternion(), new V(rx * 0.95, ry * 0.95, rz * 0.95)));
       const N = Math.round((2.15 * 4 * Math.PI * ((rx + ry + rz) / 3) ** 2) / (len * wid)); // 잎이 덩어리를 한 겹 남짓 덮을 만큼
@@ -244,18 +259,21 @@ function leafKit(seed, shapeKey) {
   return { parts, r, V, tint, flat, leaf, crown, done: () => mergeGeometries(parts) };
 }
 
+// lod: 멀리 있는 나무 구역용 (world.update 가 거리로 바꿔 끼움) · 잎을 크고 적게, 줄기 · 고깔은 성기게, 뿌리 혹은 뺌
+const TREE_LOD_LEAF = 1.45; // 먼 나무 잎 크기 배율 (잎 수는 이 제곱만큼 줄어듦)
 const treeCache = {};
-export function treeGeometry(kind) {
-  if (treeCache[kind]) return treeCache[kind];
-  const K = leafKit(kind.length * 97 + 13, kind === 'maple' ? 'blossom' : kind === 'pine' ? 'needle' : 'leaf');
-  const { r, V, tint, flat, leaf } = K;
+export function treeGeometry(kind, lod = false) {
+  const key = lod ? `${kind}:lod` : kind;
+  if (treeCache[key]) return treeCache[key];
+  const K = leafKit(kind.length * 97 + 13, kind === 'maple' ? 'blossom' : kind === 'pine' ? 'needle' : 'leaf', lod);
+  const { r, V, tint, flat, leaf } = K, ls = lod ? TREE_LOD_LEAF : 1;
   // 줄기: 아래가 넓게 퍼진 원기둥 + 바닥에 뿌리 혹 4개 (침엽수는 굵고 길게 · 잎 층 아래로 줄기가 드러남)
   const pine = kind === 'pine', tw = pine ? 1.35 : 1, trunkH = pine ? 2.6 : 1.75;
-  const trunk = new THREE.LatheGeometry([[0, 0], [0.38, 0], [0.3, 0.08], [0.24, 0.26], [0.2, 0.6], [0.19, trunkH * 0.7], [0.21, trunkH * 0.92], [0, trunkH]].map(([x, y]) => new THREE.Vector2(x * tw, y)), 10);
+  const trunk = new THREE.LatheGeometry([[0, 0], [0.38, 0], [0.3, 0.08], [0.24, 0.26], [0.2, 0.6], [0.19, trunkH * 0.7], [0.21, trunkH * 0.92], [0, trunkH]].map(([x, y]) => new THREE.Vector2(x * tw, y)), lod ? 6 : 10);
   const tc = soft(TRUNK);
   tint(trunk, (c, x, y, z) => c.copy(tc).multiplyScalar(0.82 + 0.18 * Math.min(1, y / trunkH) + 0.06 * Math.sin(Math.atan2(z, x) * 3)));
-  const root = new THREE.SphereGeometry(1, 8, 6);
-  for (let i = 0; i < 4; i++) {
+  const root = new THREE.SphereGeometry(1, 6, 4);
+  for (let i = 0; i < (lod ? 0 : 4); i++) {
     const a = (i / 4) * Math.PI * 2 + 0.4;
     flat(root, '#a07650', new THREE.Matrix4().compose(new V(Math.cos(a) * 0.26 * tw, 0.05, Math.sin(a) * 0.26 * tw), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a, 0)), new V(0.2 * tw, 0.11 * tw, 0.12 * tw)));
   }
@@ -264,13 +282,13 @@ export function treeGeometry(kind) {
     //  층마다 짙은 고깔 속 + 둘레에 가늘고 긴 잎 다발이 두 겹(안쪽은 짧고 어둡게) 거의 곧게 처지고 끝은 바깥으로 들림
     //  잎 끝이 층 아래 끝에 가지런히 모여 층마다 물결 테가 또렷함 · 꼭대기도 작은 층
     const pal = PINE, N = 7, yb0 = 1.4, top = 5.0, R0 = 1.42, S = (top - 0.45 - yb0) / N;
-    const cone = new THREE.ConeGeometry(1, 1, 12, 1);
+    const cone = new THREE.ConeGeometry(1, 1, lod ? 8 : 12, 1);
     for (let ti = 0; ti < N; ti++) {
       const u = ti / (N - 1), yb = yb0 + S * ti, R = R0 * (1 - u * 0.8) ** 1.08; // 층 아래 끝 높이 · 반지름 (위로 갈수록 좁게)
       const h = S * 1.5, yt = yb + h, ra = R * 0.72; // 치마 높이 (위 층 치마가 이 층 윗부분을 덮음) · 잎 다발이 붙는 둘레
       flat(cone, pal.core, new THREE.Matrix4().compose(new V(0, yb + h * 0.7, 0), new THREE.Quaternion(), new V(R * 0.84, h, R * 0.84)));
       for (const [row, k] of [[1, 0.8], [0, 1]]) { // 1 안쪽 겹 (짧고 어둡게, 틈을 메움) · 0 바깥 겹
-        const dr = (R - ra) * k, dy = h * (row ? 0.82 : 1), len = Math.hypot(dr, dy), wid = Math.min(0.34, 0.13 + R * 0.15);
+        const dr = (R - ra) * k, dy = h * (row ? 0.82 : 1), len = Math.hypot(dr, dy), wid = Math.min(0.34, 0.13 + R * 0.15) * ls;
         const n = Math.max(6, Math.round((2 * Math.PI * (ra + dr * 0.55)) / (wid * 0.62)));
         for (let i = 0; i < n; i++) {
           const a = ((i + row * 0.5) / n) * Math.PI * 2 + ti * 0.9 + (r() - 0.5) * 0.08;
@@ -287,25 +305,27 @@ export function treeGeometry(kind) {
     // 둥근 나무: 가운데 큰 덩어리 + 아래 양옆·뒤 덩어리 + 위 덩어리 (몽글몽글 갈래진 수관)
     const blossom = kind === 'maple';
     if (kind === 'poplar') { // 미루나무: 줄기 위로 좁고 높게 쌓인 덩어리 (붓끝처럼 뾰족한 꼭대기)
-      K.crown([[0, 2.0, 0, 0.62, 0.8, 0.62], [0, 3.0, 0, 0.6, 0.85, 0.6], [0, 4.0, 0, 0.5, 0.8, 0.5], [0, 4.85, 0, 0.36, 0.6, 0.36], [0, 5.45, 0, 0.2, 0.4, 0.2]], TREE_COLS.poplar, 0.42, 0.46, 1.3, 5.6);
-      return (treeCache[kind] = K.done());
+      K.crown([[0, 2.0, 0, 0.62, 0.8, 0.62], [0, 3.0, 0, 0.6, 0.85, 0.6], [0, 4.0, 0, 0.5, 0.8, 0.5], [0, 4.85, 0, 0.36, 0.6, 0.36], [0, 5.45, 0, 0.2, 0.4, 0.2]], TREE_COLS.poplar, 0.42 * ls, 0.46 * ls, 1.3, 5.6);
+      return (treeCache[key] = K.done());
     }
     K.crown([[0, 2.15, 0, 1.22, 0.98, 1.22], [0.78, 1.95, 0.32, 0.86, 0.78, 0.86], [-0.74, 1.98, 0.28, 0.84, 0.76, 0.84], [0.05, 1.92, -0.72, 0.84, 0.76, 0.84], [0.08, 2.88, 0.04, 0.84, 0.72, 0.84]],
-      TREE_COLS[kind] || TREE_COLS.round, blossom ? 0.5 : 0.56, blossom ? 0.5 : 0.62, 1.2, 3.5);
+      TREE_COLS[kind] || TREE_COLS.round, (blossom ? 0.5 : 0.56) * ls, (blossom ? 0.5 : 0.62) * ls, 1.2, 3.5);
   }
-  return (treeCache[kind] = K.done());
+  return (treeCache[key] = K.done());
 }
 
 // ---------- 덤불 (나무 잎과 같은 비늘 잎 + 가끔 작은 꽃) ----------
-export function leafBushGeometry(seed) {
-  const K = leafKit(seed * 31 + 7, 'leaf'), r = K.r;
+// lod: 멀리 있는 덤불 구역용 (나무 lod 와 같은 방식)
+export function leafBushGeometry(seed, lod = false) {
+  const K = leafKit(seed * 31 + 7, 'leaf', lod), r = K.r, ls = lod ? TREE_LOD_LEAF : 1;
   const s = 0.9 + r() * 0.2;
   K.crown([[0, 0.3, 0, 0.42 * s, 0.31, 0.42 * s], [0.3 * s, 0.22, 0.1, 0.3, 0.24, 0.3], [-0.28 * s, 0.22, -0.06, 0.29, 0.23, 0.29], [0.04, 0.5, 0.06, 0.25, 0.2, 0.25]],
-    TREE_COLS.round, 0.17, 0.19, 0.05, 0.62);
-  if (r() < 0.5) {
-    const dot = new THREE.SphereGeometry(1, 8, 6), col = ['#ffffff', '#ff9db6', '#ffd166'][(r() * 3) | 0];
+    TREE_COLS.round, 0.17 * ls, 0.19 * ls, 0.05, 0.62);
+  const rd = rng(seed * 17 + 3); // 꽃 점은 따로 뽑음: 잎 수가 다른 lod 와 가까운 덤불이 같은 꽃을 달게
+  if (rd() < 0.5) {
+    const dot = lod ? new THREE.SphereGeometry(1, 4, 3) : new THREE.SphereGeometry(1, 8, 6), col = ['#ffffff', '#ff9db6', '#ffd166'][(rd() * 3) | 0];
     for (let i = 0; i < 6; i++) {
-      const a = r() * Math.PI * 2, h = 0.25 + r() * 0.28;
+      const a = rd() * Math.PI * 2, h = 0.25 + rd() * 0.28;
       K.flat(dot, col, new THREE.Matrix4().compose(new K.V(Math.cos(a) * 0.4 * s, h, Math.sin(a) * 0.4 * s), new THREE.Quaternion(), new K.V(0.05, 0.035, 0.05)));
     }
   }
@@ -325,7 +345,8 @@ export function buildTrees(world, map, list) {
   for (const kind of kinds) {
     const items = list.filter((t) => t.kind === kind);
     if (!items.length) continue;
-    const im = new THREE.InstancedMesh(treeGeometry(kind), vcMat(), items.length);
+    const near = treeGeometry(kind), far = treeGeometry(kind, true);
+    const im = new THREE.InstancedMesh(near, vcMat(), items.length);
     items.forEach((t, i) => {
       const gy = world.groundY?.(t.x, t.z) || 0; // 언덕 위 나무는 땅 높이에
       dummy.position.set(t.x, gy, t.z); dummy.rotation.set(0, t.ry || 0, 0); dummy.scale.setScalar(t.s); dummy.updateMatrix();
@@ -336,7 +357,7 @@ export function buildTrees(world, map, list) {
       world.treeSlots.push({ x: t.x, z: t.z, im, i, shadow, si, tree, shade: dummy.matrix.clone() });
       shadow.setMatrixAt(si++, dummy.matrix);
     });
-    im.frustumCulled = false; im.userData.c = [cx, cz];
+    im.frustumCulled = false; im.userData.c = [cx, cz]; im.userData.lod = [near, far]; // 멀면 far 로 바꿔 그림 (world.update)
     world.scene.add(im); world.treeMeshes.push(im);
   }
   shadow.count = si; shadow.userData.c = [cx, cz];

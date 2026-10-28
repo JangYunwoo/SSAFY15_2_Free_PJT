@@ -41,7 +41,7 @@ export function benchSpot(x, z, ry, seatH = BENCH_SEAT_H, seats = BENCH_SEATS) {
   return { kind: 'bench', label: '벤치에 앉기', x: at(0, 0.45)[0], z: at(0, 0.45)[1], r: 1.2, ry, seatH, seats: seats.map((lx) => at(lx, -0.03)), front: at(0, 0.75) };
 }
 // 덤불: 나무와 같은 비늘 잎 덩어리 (city.js leafBushGeometry)
-function bushGeo(seed) { return leafBushGeometry(seed); }
+function bushGeo(seed, lod = false) { return leafBushGeometry(seed, lod); }
 function planterGeo(seed) {
   const M = new Merger(), r = rng(seed);
   M.box(0.7, 0.26, 0.32, '#b07a4a', 0, 0.13, 0);
@@ -71,6 +71,7 @@ export function buildProps(world) {
     ...world.markers.map((mk) => ({ x: mk.position.x, z: mk.position.z, r: CLEAR_SIGN })),
     ...world.interactables.map((it) => ({ x: it.x, z: it.z, r: Math.max(1.4, it.r || 0) })),
     { x: world.spawn.x, z: world.spawn.z, r: CLEAR_SPAWN },
+    ...(world.propClear || []), // 랜드마크가 비워 두는 둘레 (DDP 앞뒤 잔디 띠)
   ];
   const blocked = (x, z, rad) => {
     if (clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) || !clearOfResidences(x, z, rad) || !clearOfLots(x, z, rad)) return true; // 주거 건물·부동산 필지 바닥·출입구 앞
@@ -138,6 +139,9 @@ export function buildProps(world) {
     bush: [bushGeo(1), bushGeo(2), bushGeo(3)],
     planter: [planterGeo(1), planterGeo(2), planterGeo(3)],
   };
+  // 멀리 있는 덤불 구역은 잎을 줄인 덤불로 · 먼 구역은 안 그림 (world.update 의 treeMeshes, 나무와 같은 거리 규칙)
+  const farShapes = { bush: [bushGeo(1, true), bushGeo(2, true), bushGeo(3, true)] };
+  world.treeMeshes ||= [];
   const mat = vcMat(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), mtx = new THREE.Matrix4();
   let count = 0;
   for (const [kind, list] of Object.entries(spots)) {
@@ -148,8 +152,13 @@ export function buildProps(world) {
       groups.get(key).push(s);
     });
     for (const [key, items] of groups) {
-      const geo = shapes[kind][Number(key.split('|')[1])];
+      const [cell, shape] = key.split('|'), geo = shapes[kind][Number(shape)];
       const im = new THREE.InstancedMesh(geo, mat, items.length);
+      if (farShapes[kind]) {
+        const [ix, iz] = cell.split(',').map(Number);
+        im.userData.c = [(ix + 0.5) * CELL, (iz + 0.5) * CELL]; im.userData.lod = [geo, farShapes[kind][Number(shape)]];
+        world.treeMeshes.push(im);
+      }
       items.forEach((s, i) => {
         e.set(0, s.ry, 0); q.setFromEuler(e);
         mtx.compose(p.set(s.x, world.groundY ? world.groundY(s.x, s.z) : 0, s.z), q, sc.setScalar(s.s));

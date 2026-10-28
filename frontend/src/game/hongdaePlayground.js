@@ -6,7 +6,7 @@ import { graffitiTexture } from './textures.js';
 
 const POST = '#f0a040', WOOD = '#c98a50', WOOD_DK = '#9a6236', ROOF = '#9fc0d8', SLIDE = '#8fd19e', WALL = '#d9d4cc';
 
-export function buildHongdaePlayground({ M, col, colC, sign, add, world, l }) {
+export function buildHongdaePlayground({ M, col, colC, sign, mini, add, world, l }) {
   // 바닥: 말랑한 고무 매트 (산호색) + 사방치기 동그라미
   M.box(6.6, 0.04, 5.6, '#f2967a', 0, 0.02, 0.1);
   for (const [i, [x, z]] of [[1.6, 1.7], [2.2, 2.3], [1.6, 2.6]].entries()) M.cyl(0.24, 0.24, 0.02, ['#ffe14f', '#7fd6ff', '#b58cff'][i], x, 0.05, z, 16);
@@ -69,4 +69,14 @@ export function buildHongdaePlayground({ M, col, colC, sign, add, world, l }) {
     colC(x, z, 0.12);
   }
   sign('홍대 놀이터', '홍대 놀이터 (마포구)', ['홍대 골목 안쪽 작은 놀이터예요.\n벽마다 알록달록한 그래피티가 그려져 있어요.', '미끄럼틀이랑 휘어진 나무 계단도 있어요!'], 0, 3);
+  if (mini) {
+    // Keep the existing place/map label, and make E at the entrance launch the mode selector.
+    for (const it of world.interactables || []) if (it.at === l.id && it.kind === 'dialog') it.hidden = true;
+    mini('survival', '그림 총 서바이벌 · 싱글 / 멀티', 0, 3.1, 0, 3.8, 1.5);
+    M.box(1.5,.025,.55,'#a8cdda',0,.065,2.5);
+    if (typeof document !== 'undefined') {
+      const badge = new THREE.Mesh(new THREE.PlaneGeometry(1.4,.4),toonMat({map:graffitiTexture(21,{w:256,h:80,words:['DRAW','PLAY']})}));
+      badge.rotation.x=-Math.PI/2;badge.position.set(0,.083,2.5);add(badge);
+    }
+  }
 }

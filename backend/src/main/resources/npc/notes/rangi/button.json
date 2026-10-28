@@ -1,6 +1,6 @@
 [
   {"id": "rangi.nowhere.1", "kind": "example", "topic": "nowhere", "says": ["광장시장 같이 가자"], "replies": [
-    {"text": "광장시장은 이 섬에선 못 봤어. 대신 동대문 쪽 흥인지문 구경 갈래?", "emotion": "neutral"}
+    {"text": "광장시장은 이 섬에선 못 봤어. 대신 동대문 쪽 DDP 구경 갈래?", "emotion": "neutral"}
   ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.invite_place.1", "kind": "example", "topic": "invite_place", "says": ["남산 가 볼래?"], "replies": [
     {"text": "좋아, 남산은 길이 좀 가팔라. 같이 갈래?", "emotion": "happy"}
@@ -9,7 +9,7 @@
     {"text": "국립중앙박물관? 좋지, 같이 갈래?", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.invite_place.3", "kind": "example", "topic": "invite_place", "says": ["동대문 쪽 가 보고 싶어"], "replies": [
-    {"text": "그럼 흥인지문부터 가 보자. 같이 갈래?", "emotion": "happy"}
+    {"text": "그럼 동대문디자인플라자부터 가 보자. 같이 갈래?", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.invite_place.4", "kind": "example", "topic": "invite_place", "says": ["이태원 가 볼래?"], "replies": [
     {"text": "좋지, 이태원은 늘 북적여서 재밌어. 같이 갈래?", "emotion": "happy"}
@@ -28,7 +28,7 @@
   ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.go_back.1", "kind": "reply", "topic": "go_back", "says": ["일하러 가 봐", "돌아가도 돼"], "keys": ["일하러", "돌아가"], "replies": [
     {"text": "그래, 나 한 바퀴 더 돌고 올게.", "emotion": "neutral"},
-    {"text": "알았어. 광장 지키러 갈게, 또 와.", "emotion": "happy"}
+    {"text": "알았어. 배달 마저 하러 갈게, 또 보자.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "rangi.resting.1", "kind": "refuse", "topic": "resting", "says": ["같이 가자", "따라와", "같이 놀자"], "keys": ["같이가", "같이놀", "따라와", "데려가", "놀러가"], "replies": [
     {"text": "오늘은 좀 피곤해서… 다음에 같이 가자.", "emotion": "sad"},

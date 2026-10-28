@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { linePath } from './adminApi.js';
+import { dashboardInsights, linePath } from './adminApi.js';
 
 // ============================================================
 //  대시보드 (F-6): 지금 접속 · 오늘 · 7일 · 동접 24시간 · 인기 · 서버
@@ -45,7 +45,7 @@ function Bars({ rows, value, label, unit = '' }) {
   );
 }
 
-export default function Dashboard({ api }) {
+export default function Dashboard({ api, onOpenTab }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(() => {
@@ -63,9 +63,29 @@ export default function Dashboard({ api }) {
   const t = d.today;
   const s = d.server || {};
   const days = d.days || [];
+  const insights = dashboardInsights(d);
   return (
     <section>
       <div className="row"><button type="button" className="ghost" onClick={load}>새로고침</button><span className="muted">30초마다 저절로 · {new Date(d.checkedAt).toLocaleTimeString('ko-KR')}</span></div>
+      <div className="operator-head">
+        <div><h2>지금 확인할 것</h2><p className="muted">숫자 뜻과 다음 행동을 한곳에서 확인해요.</p></div>
+        <div className="quick-actions" aria-label="빠른 작업">
+          <button type="button" onClick={() => onOpenTab('players')}>유저 찾고 보상 지급</button>
+          <button type="button" onClick={() => onOpenTab('campaigns')}>여러 명 보상</button>
+          <button type="button" className="ghost" onClick={() => onOpenTab('reports')}>신고 처리</button>
+          <button type="button" className="ghost" onClick={() => onOpenTab('qa')}>버그·의견</button>
+        </div>
+      </div>
+      <div className="insight-grid">
+        {insights.map((item, index) => (
+          <article className={`insight ${item.tone}`} key={`${item.title}-${index}`}>
+            <strong>{item.title}</strong><span>{item.detail}</span>
+            {item.tab && <button type="button" className="link" onClick={() => onOpenTab(item.tab)}>{item.action}</button>}
+          </article>
+        ))}
+      </div>
+
+      <h2>오늘 핵심 숫자</h2>
       <div className="tiles">
         <div className="tile"><b>{d.live.online}</b><span>지금 접속 (회원 {d.live.members} · 손님 {d.live.guests})</span></div>
         <div className="tile"><b>{t.dauMembers}</b><span>오늘 DAU 회원 (손님 약 {t.dauGuests})</span></div>
@@ -103,17 +123,19 @@ export default function Dashboard({ api }) {
       <h3>지금 어디에</h3>
       <p className="muted">{Object.entries(d.live.byPlace || {}).map(([k, n]) => `${placeName(k)} ${n}`).join(' · ') || '아무도 없어요'}</p>
 
-      <h3>서버</h3>
-      <table>
+      <details className="server-details">
+        <summary>서버 상세 수치 보기</summary>
+        <table>
         <tbody>
-          <tr><td>tick 지연 p99</td><td>{Object.entries(s.tickLagP99Ms || {}).map(([g, ms]) => `${g} ${ms}ms`).join(' · ') || '-'}</td></tr>
-          <tr><td>서버가 닫은 WS (이유별, 켜진 뒤 누적)</td><td>{Object.entries(s.wsServerClosed || {}).map(([r, n]) => `${r} ${n}`).join(' · ') || '없음'}</td></tr>
-          <tr><td>보내는 양</td><td>{bytes(s.bytesPerSec)}</td></tr>
-          <tr><td>생성 대기열</td><td>{s.generationQueue ? `대기 ${s.generationQueue.queued} · 실행 ${s.generationQueue.running} · 밀림 ${s.generationQueue.staleQueued} · 멈춤 ${s.generationQueue.stuckRunning}` : '-'}</td></tr>
-          <tr><td>NPC 모드 (24시간)</td><td>{s.npcMode ? `대화 ${s.npcMode.talk} · 쉼 ${s.npcMode.rest} (대화 ${pct(s.npcMode.talkRatio)})` : '-'}</td></tr>
+          <tr><td>게임 처리 지연 (상위 1%)</td><td>{Object.entries(s.tickLagP99Ms || {}).map(([g, ms]) => `${g} ${ms}ms`).join(' · ') || '-'}</td></tr>
+          <tr><td>서버가 끊은 접속 (켜진 뒤 누적)</td><td>{Object.entries(s.wsServerClosed || {}).map(([r, n]) => `${r} ${n}`).join(' · ') || '없음'}</td></tr>
+          <tr><td>초당 전송량</td><td>{bytes(s.bytesPerSec)}</td></tr>
+          <tr><td>차량 생성 대기열</td><td>{s.generationQueue ? `대기 ${s.generationQueue.queued} · 실행 ${s.generationQueue.running} · 오래 대기 ${s.generationQueue.staleQueued} · 멈춤 ${s.generationQueue.stuckRunning}` : '-'}</td></tr>
+          <tr><td>AI 주민 답변 (24시간)</td><td>{s.npcMode ? `AI 답변 ${s.npcMode.talk} · 고정 답변 ${s.npcMode.rest} (AI ${pct(s.npcMode.talkRatio)})` : '-'}</td></tr>
           <tr><td>거절된 점수 제출</td><td>{Object.entries(s.submitRejected || {}).map(([r, n]) => `${r} ${n}`).join(' · ') || '없음'}</td></tr>
         </tbody>
-      </table>
+        </table>
+      </details>
     </section>
   );
 }

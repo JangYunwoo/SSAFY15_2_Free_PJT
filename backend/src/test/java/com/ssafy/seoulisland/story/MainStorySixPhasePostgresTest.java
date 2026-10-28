@@ -1,0 +1,389 @@
+package com.ssafy.seoulisland.story;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.FakeIslandPositions;
+
+@SpringBootTest(properties = "app.casino.enabled=true")
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = PostgresInitializer.class)
+@org.springframework.context.annotation.Import(FakeIslandPositions.Config.class)
+class MainStorySixPhasePostgresTest {
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MainStoryService story;
+    @Autowired StoryProgressionService progression;
+    @Autowired PlaceDiscoveryService discoveries;
+    @Autowired FakeIslandPositions positions;
+    private UUID playerId;
+
+    @BeforeEach
+    void createPlayer() {
+        UUID accountId = UUID.randomUUID();
+        playerId = UUID.randomUUID();
+        jdbc.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", accountId);
+        jdbc.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,0)",
+                playerId, accountId, "story" + playerId.toString().substring(0, 6));
+        story.enrollNewAccount(playerId);
+    }
+
+    @Test
+    void exposesAllSixPhasesAndProgressiveUnlocks() {
+        var first = story.get(playerId);
+        assertThat(first.phases()).extracting(MainStoryDtos.Phase::title)
+                .containsExactly("서울 상경", "먹고살기", "첫 자동차", "서울 정착", "창작자 성장", "마지막 보물");
+        assertThat(first.phases()).extracting(MainStoryDtos.Phase::status)
+                .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
+        assertThat(first.unlockedContent()).contains("MAIN_STORY", "KIMSSAFY", "MAP")
+                .doesNotContain("RACING", "PROPERTY", "AI_CREATION", "SECRET_STUDIO");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
+        var fifth = story.get(playerId);
+        assertThat(fifth.unlockedContent()).contains("RACING", "PROPERTY", "AI_CREATION")
+                .doesNotContain("CLUE_HUNT", "SECRET_STUDIO");
+    }
+
+    @Test
+    void kimssafyRequiresThePlayerToReachGangnamBeforeStartingTheStory() {
+        assertThatThrownBy(() -> progression.metKimssafy(playerId))
+                .hasMessageContaining("강남");
+        positions.put(playerId, 27.8, 51.0);
+        progression.metKimssafy(playerId);
+
+        var started = story.get(playerId);
+        assertThat(started.currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
+        assertThat(started.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("MEET_KIMSSAFY");
+    }
+
+    @Test
+    void phaseOneRequiresTheGangnamNpcErrandBeforeReward() {
+        positions.put(playerId, 27.8, 51.0);
+        progression.talkedToKimssafy(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
+        progression.talkedToKimssafy(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
+
+        assertThatThrownBy(() -> progression.talkedToLocalNpc(playerId))
+                .hasMessageContaining("강남역");
+        positions.put(playerId, 31.0, 50.35);
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
+
+        assertThatThrownBy(() -> progression.checkedCoexPoster(playerId))
+                .hasMessageContaining("코엑스");
+        positions.put(playerId, 50.0, 45.6);
+        progression.checkedCoexPoster(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_GANGNAM_LOCAL");
+        progression.checkedCoexPoster(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_GANGNAM_LOCAL");
+        assertThatThrownBy(() -> progression.talkedToLocalNpc(playerId))
+                .hasMessageContaining("유나");
+        positions.put(playerId, 31.0, 50.35);
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_KIMSSAFY");
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_KIMSSAFY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
+
+        assertThatThrownBy(() -> progression.talkedToKimssafy(playerId))
+                .hasMessageContaining("김싸피");
+        positions.put(playerId, 27.8, 51.0);
+        progression.talkedToKimssafy(playerId);
+        var secondPhase = story.get(playerId);
+        assertThat(secondPhase.currentChapter()).isEqualTo(2);
+        assertThat(secondPhase.currentStep()).isEqualTo("TRY_DELIVERY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(1_000);
+        assertThat(secondPhase.coinBalance()).isEqualTo(1_000);
+        assertThat(secondPhase.claimedRewards()).extracting(MainStoryDtos.Reward::code)
+                .contains("SEOUL_ARRIVAL_BONUS", "SEOUL_TREASURE_1");
+        assertThat(secondPhase.claimedRewards()).filteredOn(r -> "SEOUL_ARRIVAL_BONUS".equals(r.code()))
+                .extracting(MainStoryDtos.Reward::amount).containsExactly(1_000L);
+        assertThat(secondPhase.pendingCompletionChapters()).containsExactly(1);
+        var acknowledged = story.acknowledgeCompletion(playerId, 1);
+        assertThat(acknowledged.pendingCompletionChapters()).isEmpty();
+        assertThat(story.get(playerId).pendingCompletionChapters()).isEmpty();
+        progression.talkedToKimssafy(playerId);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(1_000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='SEOUL_ARRIVAL_BONUS'", Integer.class, playerId)).isOne();
+        assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("MEET_KIMSSAFY", "MEET_GANGNAM_LOCAL", "CHECK_COEX_POSTER",
+                        "REPORT_TO_GANGNAM_LOCAL", "REPORT_GANGNAM_ERRAND");
+    }
+
+    @Test
+    void legacyPhaseOneStepsReconcileIntoTheGangnamFlow() {
+        jdbc.update("UPDATE main_story_progress SET current_step='LEARN_CONTROLS' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
+
+        jdbc.update("UPDATE main_story_progress SET current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
+    }
+
+    @Test
+    void existingAccountIsEnrolledWithoutChangingItsWallet() {
+        UUID accountId = UUID.randomUUID();
+        UUID existingPlayer = UUID.randomUUID();
+        jdbc.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", accountId);
+        jdbc.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,777)",
+                existingPlayer, accountId, "legacy" + existingPlayer.toString().substring(0, 6));
+
+        var snapshot = story.get(existingPlayer);
+
+        assertThat(snapshot.enrolled()).isTrue();
+        assertThat(snapshot.currentStep()).isEqualTo("ARRIVE_GANGNAM");
+        assertThat(snapshot.enrollmentType()).isEqualTo("OPT_IN");
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, existingPlayer)).isEqualTo(777);
+    }
+
+    @Test
+    void everyMainMapLandmarkCanBeDiscovered() {
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
+        assertThat(count).isGreaterThanOrEqualTo(50);
+    }
+
+    // Value: protects=server-authoritative exploration uses floor cells and idempotent storage; fails_when=negative coordinates truncate or duplicate rows are inserted; why_new=no prior test covers exploration persistence; seam=none; no_claim=HTTP serialization (service integration only)
+    @Test
+    void exploredMapCellsAreStoredAndReturnedAcrossRequests() {
+        positions.put(playerId, -13, 37);
+
+        assertThat(discoveries.exploreCurrentArea(playerId)).isEqualTo(new PlaceDiscoveryService.ExploredCell(-2, 3));
+        assertThat(discoveries.exploreCurrentArea(playerId)).isEqualTo(new PlaceDiscoveryService.ExploredCell(-2, 3));
+        assertThat(discoveries.list(playerId).exploredCells()).containsExactly(new PlaceDiscoveryService.ExploredCell(-2, 3));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isOne();
+    }
+
+    // Value: protects=clients cannot reveal arbitrary map cells without an outdoor position; fails_when=the authoritative-position guard is removed; why_new=the persistence test supplies a valid position only; seam=none; no_claim=controller error payload shape (service integration only)
+    @Test
+    void mapExplorationRequiresAnOutdoorServerPosition() {
+        assertThatThrownBy(() -> discoveries.exploreCurrentArea(playerId))
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
+                .hasMessageContaining("서울섬 밖");
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isZero();
+    }
+
+    // Value: protects=map exploration cannot be banked before main-story enrollment; fails_when=the player-level restriction is removed; why_new=other exploration tests use an enrolled player; seam=none; no_claim=controller error payload shape (service integration only)
+    @Test
+    void mapExplorationRequiresMainStoryEnrollment() {
+        jdbc.update("DELETE FROM main_story_progress WHERE player_id=?", playerId);
+        positions.put(playerId, 10, 10);
+
+        assertThatThrownBy(() -> discoveries.exploreCurrentArea(playerId))
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
+                .hasMessageContaining("메인 스토리");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isZero();
+    }
+
+    @Test
+    void phaseTwoRequiresAllFourLivelihoodsAndFundsTheFarmOnce() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY' WHERE player_id=?", playerId);
+
+        UUID run = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,current_count,target_count,reward_coins_snapshot,content_version_id,claimed_at)
+                SELECT ?,?,id,1,'CLAIMED',10,10,reward_coins,content_version_id,now()
+                  FROM quest_definitions WHERE code='FRUIT_DELIVERY_001'
+                """, run, playerId);
+        reward("QUEST_REWARD", run, null, 100);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+
+        UUID gameOperation = operation("MINIGAME_RUN", "living-game");
+        reward("GAME_REWARD", gameOperation, gameOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");
+
+        reward("FISH_SALE", UUID.randomUUID(), null, 10);
+        var farm = story.get(playerId);
+        assertThat(farm.currentStep()).isEqualTo("TRY_FARMING");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(660);
+
+        reward("FARM_CROP_SELL", UUID.randomUUID(), null, 45);
+        var vehicle = story.get(playerId);
+        assertThat(vehicle.currentChapter()).isEqualTo(3);
+        assertThat(vehicle.currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(vehicle.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_DELIVERY", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
+        story.get(playerId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
+    }
+
+    @Test
+    void phaseThreeRequiresAThreePointWalkingRaceBeforeDrawingACar() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?", playerId);
+
+        positions.put(playerId, 80, 80);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId))
+                .hasMessageContaining("광화문광장 출발점");
+        positions.put(playerId, 0.5, -3);
+        positions.putDriving(playerId, true);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
+        positions.putDriving(playerId, false);
+        progression.advanceWalkingChallenge(playerId);
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_START");
+
+        positions.put(playerId, 1, -23);
+        positions.putDriving(playerId, true);
+        positions.putDriving(playerId, false);
+        progression.advanceWalkingChallenge(playerId);
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .doesNotContain("WALKING_START", "WALKING_GYEONGBOK");
+
+        positions.put(playerId, 0.5, -3);
+        progression.advanceWalkingChallenge(playerId);
+        positions.put(playerId, 1, -23);
+        progression.advanceWalkingChallenge(playerId);
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_GYEONGBOK");
+
+        positions.put(playerId, 13, -1);
+        progression.advanceWalkingChallenge(playerId);
+        var readyToDraw = story.get(playerId);
+        assertThat(readyToDraw.currentStep()).isEqualTo("CREATE_FIRST_VEHICLE");
+        assertThat(readyToDraw.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("COMPLETE_WALKING_CHALLENGE");
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("도보 레이스 단계");
+    }
+
+    @Test
+    void aSavedHandDrawnVehicleCountsForCreationAndEquipment() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='CREATE_FIRST_VEHICLE' WHERE player_id=?", playerId);
+        UUID vehicle = UUID.randomUUID();
+        UUID op = operation("DRAWN_VEHICLE_CREATE", "story-drawn-car");
+        jdbc.update("""
+                INSERT INTO drawn_vehicles(id,owner_player_id,name,generator_version,mesh_json,look_json,model_code,business_operation_id)
+                SELECT ?,?,'내가 그린 차',1,CAST('{}' AS jsonb),CAST('{}' AS jsonb),model_code,?
+                  FROM vehicle_models ORDER BY model_code LIMIT 1
+                """, vehicle, playerId, op);
+
+        assertThat(story.get(playerId).currentStep()).isEqualTo("EQUIP_FIRST_VEHICLE");
+        jdbc.update("INSERT INTO player_drawn_vehicle_selections(player_id,drawn_vehicle_id) VALUES (?,?)", playerId, vehicle);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
+    }
+
+    @Test
+    void phaseFourRequiresASuccessfulAiResidentConversationBeforeARequest() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TALK_WITH_AI_NPC' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'INVITE_NPC_HOME')", playerId);
+        jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'rangi','오래된 김싸피 대화',1,now()-interval '1 day')", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
+        jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'haechi','서울 생활이 궁금해요',1,now())", playerId);
+
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
+        jdbc.update("INSERT INTO npc_ai_turns(player_id,npc_code,response_hash) VALUES (?,'haechi',repeat('a',64))", playerId);
+
+        var afterTalk = story.get(playerId);
+        assertThat(afterTalk.currentStep()).isEqualTo("BUILD_NPC_AFFECTION");
+        assertThat(afterTalk.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("TALK_WITH_AI_NPC");
+    }
+
+    @Test
+    void phaseFiveSeparatesDesignSubmissionFromSuccessfulAiTransformation() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
+        UUID job = UUID.randomUUID();
+        UUID template = jdbc.queryForObject("SELECT id FROM vehicle_templates WHERE code='seoul-car' ORDER BY version LIMIT 1", UUID.class);
+        UUID style = jdbc.queryForObject("SELECT id FROM asset_style_profiles ORDER BY version LIMIT 1", UUID.class);
+        jdbc.update("""
+                INSERT INTO generation_jobs(id,requester_player_id,job_type,vehicle_template_id,style_profile_id,model_name,model_version,status,finished_at)
+                VALUES (?,?, 'IMAGE_TO_VEHICLE',?,?,'story-failed','1','FAILED',now())
+                """, UUID.randomUUID(), playerId, template, style);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_2D_DESIGN");
+        jdbc.update("""
+                INSERT INTO generation_jobs(id,requester_player_id,job_type,vehicle_template_id,style_profile_id,model_name,model_version,status)
+                VALUES (?,?,'IMAGE_TO_VEHICLE',?,?,'story-test','1','QUEUED')
+                """, job, playerId, template, style);
+        UUID source = UUID.randomUUID();
+        jdbc.update("INSERT INTO uploaded_files(id,uploader_player_id,purpose,storage_key) VALUES (?,?,'GENERATION_SOURCE',?)",
+                source, playerId, "story/source/" + source);
+        jdbc.update("INSERT INTO generation_job_inputs(generation_job_id,uploaded_file_id,view_role) VALUES (?,?,'FRONT')",
+                job, source);
+
+        var submitted = story.get(playerId);
+        assertThat(submitted.currentStep()).isEqualTo("AI_3D_TRANSFORM");
+        assertThat(submitted.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("CREATE_2D_DESIGN").doesNotContain("AI_3D_TRANSFORM");
+
+        jdbc.update("UPDATE generation_jobs SET status='SUCCEEDED',progress_percent=100,finished_at=now() WHERE id=?", job);
+        UUID file = UUID.randomUUID();
+        jdbc.update("INSERT INTO uploaded_files(id,uploader_player_id,purpose,storage_key) VALUES (?,?,'GENERATION_RESULT',?)",
+                file, playerId, "story/result/" + file);
+        UUID artifact = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO generation_artifacts(id,generation_job_id,model_file_id,validation_status,polygon_count,file_size_bytes,width_m,height_m,length_m)
+                VALUES (?,?,?,'PASSED',100,1024,1,1,1)
+                """, artifact, job, file);
+        UUID asset = UUID.randomUUID();
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'VEHICLE',?,'ACTIVE')", asset, playerId);
+        jdbc.update("INSERT INTO generated_assets(owned_asset_id,generation_job_id,generation_artifact_id) VALUES (?,?,?)", asset, job, artifact);
+
+        var transformed = story.get(playerId);
+        assertThat(transformed.currentStep()).isEqualTo("USE_CREATION");
+        assertThat(transformed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("AI_3D_TRANSFORM");
+
+        UUID unrelated = UUID.randomUUID();
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'VEHICLE',?,'ACTIVE')", unrelated, playerId);
+        UUID world = jdbc.queryForObject("SELECT id FROM worlds WHERE code='seoul-island'", UUID.class);
+        jdbc.update("INSERT INTO player_vehicle_selections(player_id,world_id,vehicle_asset_id) VALUES (?,?,?)", playerId, world, unrelated);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("USE_CREATION");
+        jdbc.update("UPDATE player_vehicle_selections SET vehicle_asset_id=?,updated_at=now() WHERE player_id=? AND world_id=?",
+                asset, playerId, world);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("FULFILL_NPC_COMMISSION");
+    }
+
+    @Test
+    void casinoIsAnOptionalTrackedMissionWithAnIdempotentBonus() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY' WHERE player_id=?", playerId);
+        assertThat(story.get(playerId).sideMissions()).isEmpty();
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?", playerId);
+        assertThat(story.get(playerId).sideMissions()).singleElement().satisfies(mission -> assertThat(mission.status()).isEqualTo("AVAILABLE"));
+        UUID op = operation("CASINO_SPIN", "hidden-casino");
+        jdbc.update("INSERT INTO casino_spins(id,player_id,business_operation_id,reel_a,reel_b,reel_c,wager,payout) VALUES (?,?,?,1,2,3,100,0)",
+                UUID.randomUUID(), playerId, op);
+
+        var found = story.get(playerId);
+        assertThat(found.sideMissions()).singleElement().satisfies(mission -> {
+            assertThat(mission.code()).isEqualTo("CASINO_NIGHT");
+            assertThat(mission.status()).isEqualTo("COMPLETED");
+            assertThat(mission.rewardCoins()).isEqualTo(250);
+        });
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(250);
+        story.get(playerId);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(250);
+    }
+
+    @Test
+    void reconciliationQueriesForLaterPhasesRunAgainstPostgres() {
+        for (int chapter : new int[] { 3, 4, 5, 6 }) {
+            jdbc.update("UPDATE main_story_progress SET current_chapter=?,current_step=? WHERE player_id=?",
+                    chapter, chapter == 3 ? "CREATE_FIRST_VEHICLE" : chapter == 4 ? "BUY_FIRST_HOME" : chapter == 5 ? "CREATE_2D_DESIGN" : "COMBINE_CLUES", playerId);
+            assertThat(story.get(playerId).currentChapter()).isEqualTo(chapter);
+        }
+    }
+
+    private UUID operation(String type, String key) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,?,?,repeat('0',64),'COMMITTED')",
+                id, playerId, type, key);
+        return id;
+    }
+
+    private void reward(String reason, UUID reasonId, UUID operation, long amount) {
+        long balance = jdbc.queryForObject("UPDATE players SET coin_balance=coin_balance+? WHERE id=? RETURNING coin_balance", Long.class, amount, playerId);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?,?,?,?,?,?)",
+                UUID.randomUUID(), playerId, amount, balance, reason, reasonId, operation);
+    }
+}

@@ -26,6 +26,8 @@ export interface PaddockState {
   carId: string;
   livery: Livery | null;
   quality: QualityTier;
+  /** 선택한 그린 차의 실제 3D 모델. 있으면 영웅 차량 차체로 사용. */
+  drawnModel?: unknown | null;
 }
 
 interface Theme {
@@ -36,13 +38,16 @@ interface Theme {
 }
 const THEMES: Record<VehicleClass, Theme> = {
   kart: { sky: 0xbfe6f7, fog: 0xdff1f8, ground: 0x8e959c, line: 0xffffff, wall: 0xf7f2e6, wallMetal: 0, strip: 0xfff3c4, hemi: [0xfff6e6, 0x8fbf7a, 1.9], sun: [0xffffff, 2.6], banner: ['Z KART PADDOCK', '#e8323c'], props: 'tents', bays: [0xff6b4a, 0x3fa7ff, 0xffc93c, 0x5ad17a, 0xb57dff] },
-  gt4: { sky: 0xcdd8e3, fog: 0xd9e0e7, ground: 0x5b6168, line: 0xf2f2f2, wall: 0xd7dbe0, wallMetal: 0.2, strip: 0xf4f8ff, hemi: [0xf2f5ff, 0x5a5048, 1.5], sun: [0xfff4e0, 2.4], banner: ['GT4 CUP', '#2a6fd6'], props: 'racks', bays: [0x2a6fd6, 0xd7dbe0, 0xd13a33, 0xd7dbe0] },
-  gt3: { sky: 0x1f2633, fog: 0x232a36, ground: 0x30343a, line: 0xd8d8d8, wall: 0x1f2329, wallMetal: 0.55, strip: 0xdfe8ff, hemi: [0x9fb2d6, 0x1a1a1f, 0.9], sun: [0xc8d6ff, 1.2], banner: ['GT3 PRO SERIES', '#f2c14e'], props: 'pro', bays: [0x2b2f36, 0x3a2e14, 0x2b2f36, 0x18283f] },
-  f1: { sky: 0x2a3552, fog: 0x3a4058, ground: 0x2b2f35, line: 0xffffff, wall: 0x2a2e36, wallMetal: 0.4, strip: 0xffe2b8, hemi: [0xffc9a0, 0x1c1f2a, 1.1], sun: [0xffb27a, 1.9], banner: ['SEOUL GRAND PRIX', '#e10600'], props: 'grid', bays: [0x2a2e36, 0x5c0d10, 0x2a2e36, 0x0b2a5c] },
+  gt4: { sky: 0xcdd8e3, fog: 0xd9e0e7, ground: 0x5b6168, line: 0xf2f2f2, wall: 0xd7dbe0, wallMetal: 0.2, strip: 0xf4f8ff, hemi: [0xf2f5ff, 0x5a5048, 1.5], sun: [0xfff4e0, 2.4], banner: ['TOURING CUP', '#2a6fd6'], props: 'racks', bays: [0x2a6fd6, 0xd7dbe0, 0xd13a33, 0xd7dbe0] },
+  gt3: { sky: 0xc5dced, fog: 0xdce8ef, ground: 0x626c73, line: 0xffffff, wall: 0xd9dde1, wallMetal: 0.35, strip: 0xeaf2ff, hemi: [0xf3f8ff, 0x78806e, 1.65], sun: [0xfff6e8, 2.6], banner: ['GT3 PRO SERIES', '#f2c14e'], props: 'pro', bays: [0xd9dde1, 0xc89a36, 0xbfc7d1, 0x466c9c] },
+  f1: { sky: 0xb9d9ec, fog: 0xd9e8ef, ground: 0x727b82, line: 0xffffff, wall: 0xe4e7e8, wallMetal: 0.22, strip: 0xfff0c7, hemi: [0xf7fbff, 0x7f8b72, 1.75], sun: [0xfff4dc, 2.7], banner: ['SEOUL GRAND PRIX', '#e10600'], props: 'grid', bays: [0xe4e7e8, 0xc9282d, 0xf4f4f1, 0x32669a] },
 };
 
 /** 세워 둘 다른 차 리버리 (자체 색 · 이름 없음). */
 const PARK_COLORS: [number, number][] = [[0x2766d6, 0xf2f2f2], [0xf2c014, 0x1c1c1c], [0x1f9d55, 0xf2f2f2], [0xeeeeee, 0xd8312b], [0xf28c28, 0x1c1c1c], [0x7b4fd6, 0xf2f2f2]];
+
+/** 차 보기 (setView). */
+export type PaddockView = 'default' | 'auto' | 'front' | 'side' | 'rear';
 
 export class PaddockScene {
   readonly el: HTMLDivElement;
@@ -74,6 +79,14 @@ export class PaddockScene {
   ready = false;
   /** 화면에서 차가 보일 자리를 알려 주는 쪽 (패널 배치는 RacingCenter · CSS 가 정함). */
   frameOf: () => { x: number; y: number } = () => this.frame;
+  /**
+   * 차 보기 (차 · 내 디자인 화면의 보기 버튼): default = 패독 전체 시점(천천히 흔들림), 그 밖은 고른 차 둘레를 도는 시점.
+   * auto = 천천히 한 바퀴씩 · front · side · rear = 그 쪽에서 · zoom = 차까지 거리 배율 (작을수록 가까이).
+   */
+  private view: { mode: PaddockView; zoom: number } = { mode: 'default', zoom: 1 };
+  private readonly camPos = new THREE.Vector3();
+  private readonly camLook = new THREE.Vector3();
+  private camReady = false;
 
   constructor() {
     this.el = document.createElement('div');
@@ -83,6 +96,21 @@ export class PaddockScene {
     this.el.append(this.canvas);
     this.el.hidden = true;
     this.scene.add(this.hemi, this.sun, this.sun.target);
+  }
+
+  /** 차 보기 바꾸기 (default 면 패독 시점으로 돌아가고 확대도 처음대로). */
+  setView(mode: PaddockView): void {
+    this.view = { mode, zoom: mode === 'default' ? 1 : this.view.zoom };
+  }
+
+  /** 확대 · 축소 (차 둘레 시점이 아니면 자동 회전으로 바꿔서). */
+  zoomBy(f: number): void {
+    if (this.view.mode === 'default') this.view.mode = 'auto';
+    this.view.zoom = Math.min(1.8, Math.max(0.45, this.view.zoom * f));
+  }
+
+  viewState(): { mode: PaddockView; zoom: number } {
+    return { ...this.view };
   }
 
   /** null = 숨김 (레이스 · 불러오기 · 결과). 같은 클래스면 고른 차만 바꾼다. */
@@ -95,7 +123,7 @@ export class PaddockScene {
     this.ensureRenderer(state.quality);
     const setKey = `${classOfTier(state.tier)}|${state.quality === 'low' ? 'low' : 'full'}`;
     if (setKey !== this.setKey) { this.setKey = setKey; this.heroKey = ''; void this.build(state); }
-    else this.updateHero(state);
+    else void this.updateHero(state);
     if (!this.raf) { this.t0 = performance.now(); this.raf = requestAnimationFrame(this.tick); }
   }
 
@@ -121,7 +149,7 @@ export class PaddockScene {
     const high = state.quality === 'high';
     const base = findCar(state.carId);
     const dims = base.spec.dims;
-    const layout = (this.layout = paddockLayout(dims, low ? 3 : high ? 6 : 5, low ? 1 : 2));
+    const layout = (this.layout = paddockLayout(dims, low ? 3 : high ? 6 : 5, low ? 1 : high ? 3 : 2));
     const set = (this.set = new THREE.Group());
     this.scene.add(set);
     // 하늘 · 안개 · 빛
@@ -138,18 +166,19 @@ export class PaddockScene {
       c.updateProjectionMatrix();
     }
     this.buildStage(set, theme, layout, dims, cls, high, low);
-    // 사람 = 섬 주민: 차 옆(check · talk) = 드라이버 차림, 차고 앞(wait) = 정비사 차림
+    // 사람 = 헬멧 쓴 성인 비율 미캐닉. 차고 뒤쪽에 여러 명 배치.
     try {
       const npcs = pickNpcs(await racingNpcRoster(), layout.crew.length, cls.length * 17 + layout.cars.length);
       const palette = CLASS_PALETTES[cls];
       const avatars = await Promise.all(layout.crew.map((spot, i) => {
         const base = npcs[i].look;
-        const look = spot.pose === 'wait' ? crewLook(base, i + 3, palette) : racingLook(base, i + 1, { palette, number: spot.slot + 1 });
-        return npcAvatar(look, 1.7);
+        const look = crewLook(base, i + 3, palette);
+        return npcAvatar(look, 1.82);
       }));
       if (token !== this.token || this.disposed) { avatars.forEach((a) => a.dispose()); return; }
       layout.crew.forEach((spot, i) => {
         const av = avatars[i];
+        av.joints.head?.scale.multiplyScalar(0.82);
         av.root.position.set(spot.x, 0, spot.z);
         av.root.rotation.y = spot.rotY;
         av.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = high; });
@@ -183,19 +212,23 @@ export class PaddockScene {
       this.cars.push(v);
     });
     this.ready = true;
-    this.updateHero(this.state ?? state); // 받는 동안 고른 차가 바뀌었으면 그 차로
+    void this.updateHero(this.state ?? state); // 받는 동안 고른 차가 바뀌었으면 그 차로
   }
 
   /** 고른 차 (차 · 외형이 바뀌면 다시). */
-  private updateHero(state: PaddockState): void {
+  private async updateHero(state: PaddockState): Promise<void> {
     if (!this.layout || !this.set) return;
-    const key = `${state.carId}|${state.livery ? JSON.stringify({ c: state.livery.color, a: state.livery.accent, p: state.livery.pattern?.kind }) : ''}`;
+    const key = `${state.carId}|${state.drawnModel ? 'drawn' : ''}|${state.livery ? JSON.stringify({ c: state.livery.color, a: state.livery.accent, p: state.livery.pattern?.kind }) : ''}`;
     if (key === this.heroKey) return;
     if (!this.ready) return; // 차 모델을 받는 중: build() 가 끝나면 다시 부름
     this.heroKey = key;
     if (this.hero) { this.set.remove(this.hero.root); this.hero.dispose(); }
     const slot = this.layout.cars.find((c) => c.hero)!;
-    const v = customCar(findCar(state.carId), null, state.livery).createVisual(undefined, 0, true);
+    const body = state.drawnModel
+      ? await import('../../vehicle/drawing3d/chassis.js').then((m) => () => m.mountBody(state.drawnModel as never) as THREE.Object3D).catch(() => null)
+      : null;
+    if (key !== this.heroKey || !this.set) return;
+    const v = customCar(findCar(state.carId), null, state.livery, body).createVisual(undefined, 0, true);
     this.place(v, slot.x, slot.z, slot.rotY, state.quality === 'high');
     this.hero = v;
   }
@@ -381,21 +414,37 @@ export class PaddockScene {
     this.lastT = t;
     // 섬 주민 기본 움직임 (숨쉬기 · 고개 · 고른 차 옆 주민은 가끔 손 흔들기)
     for (const [i, d] of this.drivers.entries()) d.av.animate(dt, t + i * 1.7, { yaw: d.yaw, fidget: true, wave: d.wave && Math.sin(t * 0.8 + i) > 0.35 });
-    this.aim(t);
+    this.aim(t, dt);
     r.render(this.scene, this.camera);
   };
 
   /** 카메라: 고른 차를 화면 frame 자리에 (패널을 피해서), 천천히 좌우로 흔들림. */
-  private aim(t: number): void {
+  private aim(t: number, dt = 0): void {
     const L = this.layout;
     if (!L) return;
     const [px, py, pz] = L.camera.pos;
-    const [tx, ty, tz] = L.camera.target;
+    let [tx, ty, tz] = L.camera.target;
     const sway = Math.sin(t * 0.12) * 0.6;
     const cam = this.camera;
     // 좁은 화면(휴대폰 세로)은 더 멀리
     const back = cam.aspect < 1 ? 1.55 : cam.aspect < 1.4 ? 1.2 : 1;
-    cam.position.set(tx + (px - tx) * back + sway, ty + (py - ty) * back, tz + (pz - tz) * back);
+    const want = new THREE.Vector3(tx + (px - tx) * back + sway, ty + (py - ty) * back, tz + (pz - tz) * back);
+    const hero = this.hero?.root;
+    if (this.view.mode !== 'default' && hero) {
+      // 고른 차 둘레: 차 앞(-Z)을 기준으로 정면 0 · 측면 90° · 후면 180° · 자동은 천천히 돎
+      const box = new THREE.Box3().setFromObject(hero), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      const r = Math.max(size.x, size.z) * 1.35 * this.view.zoom + 2.2 * this.view.zoom;
+      const base = hero.rotation.y + Math.PI; // 차 앞쪽 방향의 각
+      const a = base + (this.view.mode === 'front' ? 0 : this.view.mode === 'side' ? Math.PI / 2 : this.view.mode === 'rear' ? Math.PI : t * 0.45);
+      tx = c.x; ty = c.y * 0.8; tz = c.z;
+      want.set(tx + Math.sin(a) * r, ty + r * 0.32, tz + Math.cos(a) * r);
+    }
+    // 시점이 바뀌면 부드럽게 옮겨 감 (처음 · 크기 바뀜은 바로)
+    const look = new THREE.Vector3(tx, ty, tz);
+    if (!this.camReady || dt === 0) { this.camPos.copy(want); this.camLook.copy(look); this.camReady = true; }
+    else { const k = 1 - Math.exp(-dt * 4); this.camPos.lerp(want, k); this.camLook.lerp(look, k); }
+    cam.position.copy(this.camPos);
+    [tx, ty, tz] = [this.camLook.x, this.camLook.y, this.camLook.z];
     cam.lookAt(tx, ty, tz);
     cam.updateMatrixWorld();
     const frame = this.frameOf();

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import CATALOG, { ITEMS, isFree, FACES, HAIR_STYLES, ITEM_ICON } from '../data/catalog.js';
-import { CUSTOM_ITEMS } from '../data/customization.js';
+import { CUSTOM_ITEMS, WEAR_SLOTS, BARE, CLINIC_PARTS, clinicItem } from '../data/customization.js';
+import ItemIcon from './ItemIcon.jsx';
 import { normalizeLook, SKIN_TONES } from '../game/character.js';
 import { toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
@@ -8,10 +9,14 @@ import Portrait from './Portrait.jsx';
 // 👕 옷장 (폰 · 집 안 옷장): 오른쪽 판 + 왼쪽에 내 주민을 크게 (얼굴 · 머리 탭이면 얼굴로 줌)
 //  얼굴 · 피부톤 · 머리 · 신발/바지 색은 무료로 바로 바뀜 (engine.changeBase)
 //  옷은 가진 것만 입기/해제 (engine.changeLook) · 코디는 지금 입은 옷 조합을 저장해 두고 한 번에 입기
-//  회원 옷 = 꾸미기 아이템(상의 · 모자 · 얼굴/등 소품) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
+//  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 니트 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
 const TABS = [['face', '얼굴'], ['skin', '피부톤'], ['hair', '머리'], ['clothes', '옷']];
-const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['shoe', '신발'], ['etc', '기타']];
+const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['onepiece', '한벌옷'], ['knit', '니트'], ['outer', '아우터'], ['legwear', '스타킹·양말'], ['shoe', '신발'], ['etc', '소품']];
+const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'knit', 'outer', 'legwear', 'shoe'];
+// 꾸미기 부위 → 옷장 칸 (스타킹 · 양말 = 스타킹·양말 · 신발 = 신발 · 모자 · 소품 · 가방 = 소품)
+const catOf = (slot) => ({ stocking: 'legwear', socks: 'legwear', shoes: 'shoe' }[slot] || (CLOTH_CATS.includes(slot) ? slot : 'etc'));
+const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);
 const SHOE_COLORS = ['#7a5a43', '#3b3b44', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#e8413a', '#4a6fa5'];
 const PANTS_COLORS = ['#4a6fa5', '#3b3b44', '#7a5a43', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#ff9f43'];
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -21,15 +26,15 @@ function myClothes(player) {
   const inv = player.inventory || {};
   if (player.member) {
     return Object.values(CUSTOM_ITEMS)
-      .filter((it) => ['top', 'hat', 'faceAcc', 'backAcc'].includes(it.slot) && inv[it.id] > 0)
-      .map((it) => ({ ...it, cat: it.slot === 'top' ? 'top' : 'etc' }));
+      .filter((it) => MEMBER_WEAR.includes(it.slot) && inv[it.id] > 0)
+      .map((it) => ({ ...it, cat: catOf(it.slot), custom: true }));
   }
   return Object.values(ITEMS)
     .filter((it) => ['top', 'bottom', 'hat', 'acc'].includes(it.kind) && !['tee', 'pants', 'none'].includes(it.id) && (isFree(it.id) || inv[it.id] > 0))
     .map((it) => ({ ...it, slot: it.kind, cat: it.kind === 'top' || it.kind === 'bottom' ? it.kind : 'etc' }));
 }
-// 벗으면 돌아가는 값
-const BARE = { top: 'tee', bottom: 'pants', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none' };
+// 벗으면 돌아가는 값 (손님 소품 acc 포함)
+const UNWEAR = { ...BARE, acc: 'none' };
 
 export default function Wardrobe({ engine, player }) {
   const [tab, setTab] = useState('clothes');
@@ -90,8 +95,9 @@ function Swatches({ list, value, onPick, label }) {
   );
 }
 
-// 얼굴: 기본 눈 · 입 · 눈썹 · 볼은 무료 · 성형외과에서 산 눈 · 코 · 입은 같은 칸에 이어서 (누르면 장착/해제)
-const FACE_ROWS = [['eyes', '눈', 'eyeItem'], ['nose', '코', 'noseItem'], ['mouth', '입', 'mouthItem'], ['brows', '눈썹'], ['cheek', '볼']];
+// 얼굴: 기본 눈썹 · 눈 · 입 · 볼은 무료 · 성형외과에서 산 눈썹 · 눈 · 코 · 입 · 볼은 같은 칸에 이어서 (누르면 장착/해제) · 카드 그림은 그 부위만
+//  손님은 성형외과 모양을 아이템 없이 바로 끼므로 지금 낀 모양만 한 칸 보임
+const FACE_ROWS = CLINIC_PARTS.map(([slot, part, label]) => [part, label, slot]);
 function FaceTab({ engine, look, player }) {
   const inv = player.inventory || {};
   const bought = (slot) => (player.member && slot ? Object.values(CUSTOM_ITEMS).filter((it) => it.slot === slot && inv[it.id] > 0) : []);
@@ -99,31 +105,40 @@ function FaceTab({ engine, look, player }) {
     <>
       {FACE_ROWS.map(([part, label, slot]) => {
         const mine = bought(slot);
-        if (part === 'nose' && !mine.length) return null; // 코는 성형외과에서 산 게 있을 때만
         const noItem = !look[slot] || look[slot] === 'none';
+        const guestPick = !player.member && slot && clinicItem(part, look[part]);
         return (
           <section key={part} className="wd-section">
             <h3>{label}</h3>
             <div className="wd-grid faces">
-              {part === 'nose' ? (
-                <button type="button" className={`wd-card${noItem ? ' on' : ''}`} title="기본 코" onClick={() => !noItem && engine.changeLook({ noseItem: 'none' }, 'wear')}>
-                  <Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={64} />
-                  <small>기본 코</small>
-                </button>
-              ) : FACES[part].map((o) => {
+              {part === 'nose' ? (() => {
+                const on = noItem && look.nose === 'base';
+                return (
+                  <button type="button" className={`wd-card${on ? ' on' : ''}`} title="기본 코" onClick={() => !on && (player.member ? engine.changeLook({ noseItem: 'none' }, 'wear') : engine.changeBase({ nose: 'base' }))}>
+                    <Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={64} part={part} />
+                    <small>기본 코</small>
+                  </button>
+                );
+              })() : FACES[part].map((o) => {
                 const on = look[part] === o.id && (!slot || noItem);
                 return (
                   <button key={o.id} type="button" className={`wd-card${on ? ' on' : ''}`} title={o.name} onClick={() => !on && engine.changeBase({ [part]: o.id })}>
-                    <Portrait look={{ ...look, [part]: o.id, hat: 'none' }} size={64} />
+                    <Portrait look={{ ...look, [part]: o.id, hat: 'none' }} size={64} part={part} />
                     <small>{o.name}</small>
                   </button>
                 );
               })}
+              {guestPick && (
+                <button type="button" className="wd-card on" title={guestPick.name}>
+                  <Portrait look={{ ...look, hat: 'none' }} size={64} part={part} />
+                  <small>{guestPick.name}</small>
+                </button>
+              )}
               {mine.map((it) => {
                 const on = look[slot] === it.id;
                 return (
                   <button key={it.id} type="button" className={`wd-card${on ? ' on' : ''}`} title={it.name} onClick={() => engine.changeLook({ [slot]: on ? 'none' : it.id }, 'wear')}>
-                    <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} />
+                    <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} part={part} />
                     <small>{on ? '해제' : it.name}</small>
                   </button>
                 );
@@ -186,7 +201,7 @@ function HairTab({ engine, look, player }) {
 
 function ClothesTab({ engine, look, player, sub, setSub, saved }) {
   const mine = useMemo(() => myClothes(player), [player]);
-  const count = { all: mine.length, top: mine.filter((x) => x.cat === 'top').length, bottom: mine.filter((x) => x.cat === 'bottom').length, etc: mine.filter((x) => x.cat === 'etc').length };
+  const count = { all: mine.length, ...Object.fromEntries([...CLOTH_CATS, 'etc'].map((c) => [c, mine.filter((x) => x.cat === c).length])) };
   const shown = sub === 'all' ? mine : mine.filter((x) => x.cat === sub);
   return (
     <>
@@ -202,7 +217,7 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
         <section className="wd-section">
           <h3>신발 색</h3>
           <Swatches label="신발 색" list={SHOE_COLORS} value={look.shoe || '#7a5a43'} onPick={(c) => engine.changeBase({ shoe: c })} />
-          <p className="wd-hint">신발 아이템은 곧 나와요. 지금은 색을 무료로 골라요</p>
+          <p className="wd-hint">신발 아이템을 안 신으면 이 색의 기본 신발을 신어요</p>
         </section>
       )}
       {sub === 'bottom' && (
@@ -211,23 +226,23 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
           <Swatches label="바지 색" list={PANTS_COLORS} value={look.pants} onPick={(c) => engine.changeBase({ pants: c })} />
         </section>
       )}
-      {['all', 'top', 'bottom', 'etc'].includes(sub) && (
+      {['all', ...CLOTH_CATS, 'etc'].includes(sub) && (
         shown.length ? (
           <div className="wd-grid items">
             {shown.map((it) => {
               const on = look[it.slot] === it.id;
               return (
                 <div key={it.id} className={`wd-item${on ? ' on' : ''}`}>
-                  <span className="wd-item-art" aria-hidden="true">{ITEM_ICON[it.style] || '✨'}
+                  <span className="wd-item-art" aria-hidden="true">{it.custom ? <ItemIcon id={it.id} fallback={ITEM_ICON[it.style] || '✨'} /> : ITEM_ICON[it.style] || '✨'}
                     {(it.colors || []).length > 0 && <i>{it.colors.slice(0, 3).map((c) => <b key={c} style={{ background: c }} />)}</i>}
                   </span>
                   <b>{it.name}</b>
-                  <button type="button" className={`btn${on ? ' off' : ' green'}`} onClick={() => engine.changeLook({ [it.slot]: on ? BARE[it.slot] : it.id }, 'wear')}>{on ? '해제' : '입기'}</button>
+                  <button type="button" className={`btn${on ? ' off' : ' green'}`} onClick={() => engine.changeLook({ [it.slot]: on ? UNWEAR[it.slot] : it.id }, 'wear')}>{on ? '해제' : '입기'}</button>
                 </div>
               );
             })}
           </div>
-        ) : sub !== 'bottom' && <p className="wd-hint">아직 가진 옷이 없어요. 성수 편집샵에서 사 보세요!</p>
+        ) : !['bottom', 'shoe'].includes(sub) && <p className="wd-hint">아직 가진 옷이 없어요. 성수 편집샵에서 사 보세요!</p>
       )}
     </>
   );
@@ -246,7 +261,7 @@ function Outfits({ engine, player, saved }) {
   if (!state.items.length) return <p className="wd-hint">저장한 코디가 없어요. 마음에 드는 옷을 입고 아래 '코디 저장'을 눌러 보세요.</p>;
   const label = (o) => {
     const f = o.outfit || {};
-    return ['top', 'bottom', 'hat', 'acc', 'faceAcc', 'backAcc'].map((s) => f[s]).filter((id) => id && !['none', 'tee', 'pants'].includes(id))
+    return [...MEMBER_WEAR, 'acc'].map((s) => f[s]).filter((id) => id && !['none', 'tee', 'pants'].includes(id))
       .map((id) => (CUSTOM_ITEMS[id] || ITEMS[id])?.name).filter(Boolean).join(' · ') || '기본 옷';
   };
   return (

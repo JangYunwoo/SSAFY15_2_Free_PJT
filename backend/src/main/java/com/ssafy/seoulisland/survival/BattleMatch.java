@@ -10,6 +10,8 @@ final class BattleMatch {
     final Map<UUID,Fighter> players=new LinkedHashMap<>();
     final List<Item> loot=new ArrayList<>();
     final List<Bullet> bullets=new ArrayList<>();
+    static final int MAX_BULLETS=512,PREWARM_BULLETS=64;
+    final ArrayDeque<Bullet> freeBullets=new ArrayDeque<>(MAX_BULLETS);
     final Random random;
     UUID host;
     String phase="waiting";
@@ -19,7 +21,22 @@ final class BattleMatch {
     final Set<Integer> supplies=new HashSet<>();
     final List<double[]> zoneCenters=new ArrayList<>();
     boolean practice;
+    String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode;
+    String difficulty="normal";
     BattleBots bots;
+    final ArrayDeque<Map<String,Object>> worldEvents=new ArrayDeque<>();
+    long visualSequence;
+    final ArrayDeque<Map<String,Object>> soundEvents=new ArrayDeque<>();
+    long soundSequence;
+    void sound(String kind,Fighter p){
+        soundEvents.addLast(map("id",++soundSequence,"at",elapsed,"kind",kind,"actor",p.id,"x",p.x,"z",p.z,"category",kind.equals("shot")?p.gun().category:"","stepMode",p.prone||p.crouched?"crouch":BattleLocomotion.sprint(p)?"sprint":"walk"));
+        while(soundEvents.size()>96)soundEvents.removeFirst();
+        if(bots!=null)bots.onSound(p,kind);
+    }
+    void visual(String type,Object... fields){
+        Map<String,Object> e=map("id",++visualSequence,"type",type,"at",elapsed);e.putAll(map(fields));
+        worldEvents.addLast(e);while(worldEvents.size()>128)worldEvents.removeFirst();
+    }
 
     static final class Gun {
         final String id=UUID.randomUUID().toString(),category;
@@ -37,17 +54,24 @@ final class BattleMatch {
         }
         Object view(){return map("id",id,"category",category,"magazine",magazine,"mods",new LinkedHashMap<>(mods));}
     }
+    record FireAim(double yaw,double pitch) {}
     static final class Fighter {
         final UUID id;final String name;final JsonNode art,look;
         final Gun[] guns=new Gun[2];
         final Map<String,Integer> ammo=new LinkedHashMap<>(Map.of("pistol",0,"rifle",0,"shotgun",0));
-        double x,z,yaw,pitch,hp=100,damage,survived,ix,iz,fireAt;
-        boolean alive=true,left,fire,bot;
+        double x,z,yaw,pitch,hp=100,damage,survived,ix,iz,fireAt,footAt;
+        boolean alive=true,left,fire,bot,crouched,prone,sprintWanted,aim,autoAmmo,ready;
+        FireAim fireIntent;
+        double lift,vaultReady;
+        BattleLocomotion.Vault vault;
         int slot,heals,chips,kills,placement;
         long detachedAt,inputAt,lastSeq=-1,processedSeq=-1,reloadUntil,healUntil,upgradeUntil;
         String socket,reloadGun,upgradeGun,upgradeToken;
         List<String> choices=List.of();
         final ArrayDeque<Map<String,Object>> events=new ArrayDeque<>();
+        final ArrayDeque<BattleDamageRecap.Entry> damageLog=new ArrayDeque<>();
+        final BattleTelemetry telemetry=new BattleTelemetry();
+        String eliminationCause;
         Fighter(UUID id,String name,JsonNode art,JsonNode look,long now){this.id=id;this.name=name;this.art=art;this.look=look;detachedAt=now;}
         Gun gun(){return guns[slot];}
         boolean connected(){return bot||socket!=null;}
@@ -55,13 +79,27 @@ final class BattleMatch {
     }
     static final class Item {
         int id;String type,category;double x,z;int amount;Gun gun;
-        Object view(){return map("id",id,"type",type,"category",category==null?"":category,"x",x,"z",z,"amount",amount,"gun",gun==null?null:gun.view());}
+        Object view(){return map("id",id,"type",type,"category",category==null?"":category,"x",x,"y",BattleTerrain.height(x,z),"z",z,"amount",amount,"gun",gun==null?null:gun.view());}
     }
     static final class Bullet {
-        int id;UUID owner;double x,y,z,vx,vy,vz,life,damage,range,travel;String category;
-        Object view(){return map("id",id,"x",x,"y",y,"z",z,"vx",vx,"vy",vy,"vz",vz);}
+        int id,volley;UUID owner;double x,y,z,vx,vy,vz,life,damage,range,travel;String category;
+        final double[] rayStart=new double[3],rayEnd=new double[3];
+        Object view(){return map("id",id,"owner",owner,"category",category,"x",x,"y",y,"z",z,"vx",vx,"vy",vy,"vz",vz);}
     }
-    BattleMatch(long now,Random random){created=now;lastStep=now;this.random=random;}
+    BattleMatch(long now,Random random){created=now;lastStep=now;this.random=random;for(int i=0;i<PREWARM_BULLETS;i++)freeBullets.addLast(new Bullet());}
+    Bullet acquireBullet(){Bullet b=freeBullets.pollLast();return b==null?new Bullet():b;}
+    private void recycleBullet(Bullet b){
+        b.id=0;b.volley=0;b.owner=null;b.category=null;
+        b.x=b.y=b.z=b.vx=b.vy=b.vz=b.life=b.damage=b.range=b.travel=0;
+        Arrays.fill(b.rayStart,0);Arrays.fill(b.rayEnd,0);
+        if(freeBullets.size()<MAX_BULLETS)freeBullets.addLast(b);
+    }
+    void reclaimBullets(){
+        int live=0;
+        for(int i=0;i<bullets.size();i++){Bullet b=bullets.get(i);if(b.life<=0)recycleBullet(b);else{if(live!=i)bullets.set(live,b);live++;}}
+        while(bullets.size()>live)bullets.removeLast();
+    }
+    void clearBullets(){for(Bullet b:bullets)recycleBullet(b);bullets.clear();}
     synchronized void join(UUID id,String name,JsonNode art,JsonNode look,long now){
         require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
         if(players.containsKey(id))return;
@@ -76,53 +114,83 @@ final class BattleMatch {
     }
     synchronized void attach(UUID id,String socket,long now){
         Fighter p=member(id);require(!p.left,"이미 퇴장했어요");require(p.connected()||now-p.detachedAt<30_000,"재접속 시간이 끝났어요");
-        p.socket=socket;p.detachedAt=0;stop(p);
+        p.socket=socket;p.detachedAt=0;stop(p);p.processedSeq=p.lastSeq;if(lobbyMode.equals("custom")&&phase.equals("waiting"))p.ready=false;rosterVersion++;
     }
     synchronized void detach(UUID id,String socket,long now){
-        Fighter p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){p.socket=null;p.detachedAt=now;stop(p);}
+        Fighter p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){p.socket=null;p.detachedAt=now;p.ready=false;stop(p);if(Objects.equals(host,id)&&(phase.equals("waiting")||phase.equals("countdown")))host=nextHost();rosterVersion++;}
     }
     synchronized void leave(UUID id,long now){
         Fighter p=players.get(id);if(p==null||p.left)return;
         stop(p);p.left=true;p.socket=null;
-        if(phase.equals("waiting")){players.remove(id);host=players.keySet().stream().findFirst().orElse(null);rosterVersion++;}
-        else {eliminate(p);resolveDeaths(now);}
+        if(phase.equals("waiting")){players.remove(id);if(Objects.equals(host,id)||!players.containsKey(host))host=nextHost();rosterVersion++;}
+        else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
     }
-    boolean canStart(){return phase.equals("waiting")&&players.size()>=4&&players.values().stream().allMatch(Fighter::connected);}
+    UUID nextHost(){return players.values().stream().filter(p->!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.left).map(p->p.id).findFirst().orElse(null));}
+    synchronized void ready(UUID id,boolean ready){Fighter p=member(id);require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 준비를 바꿀 수 있어요");p.ready=ready;rosterVersion++;}
+    boolean canStart(){return phase.equals("waiting")&&players.size()>=4&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!lobbyMode.equals("custom")||p.ready));}
+    String startReason(){
+        if(!phase.equals("waiting"))return "이미 시작한 경기예요";
+        if(players.size()<4)return "4명 이상 모이면 시작할 수 있어요";
+        if(players.values().stream().anyMatch(p->!p.connected()||p.left))return "참가자의 연결을 기다리고 있어요";
+        if(lobbyMode.equals("custom")&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비를 완료하면 방장이 시작할 수 있어요";
+        return "방장이 경기를 시작할 수 있어요";
+    }
     synchronized void start(long now){
-        require(canStart(),"4명 이상 모두 연결되어야 시작할 수 있어요");
+        require(canStart(),startReason());
         scale=players.size()==4?.75:1;int i=0,n=players.size();
         planZones();
         for(Fighter p:players.values()){
             double a=i++*Math.PI*2/n;p.x=Math.cos(a)*80*scale;p.z=Math.sin(a)*80*scale;p.yaw=a-Math.PI/2;
             add("gun",p.x+Math.cos(a+Math.PI/2)*5,p.z+Math.sin(a+Math.PI/2)*5,new String[]{"pistol","rifle","shotgun"}[(i-1)%3],1);
         }
+        var spots=BattleRules.DATA.path("map").path("environment").path("lootSpots");
         for(int j=0;j<48;j++){
-            double a=random.nextDouble()*Math.PI*2,r=10+random.nextDouble()*57*scale,x=Math.cos(a)*r,z=Math.sin(a)*r;
-            if(!BattleRules.walkable(x,z))continue;
+            double x=0,z=0;boolean placed=false;
+            for(int attempt=0;attempt<40&&!placed;attempt++){
+                if(attempt==0&&j<spots.size()){x=spots.get(j).path("x").asDouble();z=spots.get(j).path("z").asDouble();}
+                else {double a=random.nextDouble()*Math.PI*2,r=12+random.nextDouble()*78*scale;x=Math.cos(a)*r;z=Math.sin(a)*r;}
+                placed=BattleRules.walkable(x,z);
+            }
+            if(!placed)continue;
             String type=j%5==0?"gun":j%5==1?"heal":j%5==2?"chip":"ammo";
-            add(type,x,z,new String[]{"pistol","rifle","shotgun"}[j%3],type.equals("ammo")?24:1);
+            String category=new String[]{"pistol","rifle","shotgun"}[j%3];add(type,x,z,category,type.equals("ammo")?ammoPack(category):1);
         }
         phase="countdown";startsAt=now+3_000;lastStep=startsAt;rosterVersion++;
     }
     void add(String type,double x,double z,String category,int amount){
         Item it=new Item();it.id=++nextId;it.type=type;it.x=x;it.z=z;it.category=category;it.amount=amount;
-        if(type.equals("gun")){it.gun=new Gun(category);it.amount=(int)BattleRules.stat(category,"magazine");}loot.add(it);
+        if(type.equals("gun")){it.gun=new Gun(category);it.amount=(int)(BattleRules.stat(category,"magazine")*BattleRules.DATA.path("pacing").path("pickupReserveMagazines").asInt(2));}loot.add(it);
     }
+    static int ammoPack(String category){return BattleRules.DATA.path("pacing").path("ammoPacks").path(category).asInt(24);}
     synchronized void input(UUID id,long seq,double x,double z,double yaw,double pitch,boolean fire,long now){
+        input(id,seq,x,z,yaw,pitch,fire,false,false,false,false,now);
+    }
+    synchronized void input(UUID id,long seq,double x,double z,double yaw,double pitch,boolean fire,boolean sprint,boolean crouch,boolean aim,boolean autoAmmo,long now){
+        input(id,seq,x,z,yaw,pitch,fire,sprint,crouch,aim,autoAmmo,false,now);
+    }
+    synchronized void input(UUID id,long seq,double x,double z,double yaw,double pitch,boolean fire,boolean sprint,boolean crouch,boolean aim,boolean autoAmmo,boolean cancelFire,long now){
+        input(id,seq,x,z,yaw,pitch,fire,sprint,crouch,aim,autoAmmo,false,cancelFire,now);
+    }
+    synchronized void input(UUID id,long seq,double x,double z,double yaw,double pitch,boolean fire,boolean sprint,boolean crouch,boolean aim,boolean autoAmmo,boolean prone,boolean cancelFire,long now){
         Fighter p=member(id);if(!phase.equals("playing")||!p.alive||seq<=p.lastSeq)return;
         if(!Double.isFinite(x)||!Double.isFinite(z)||!Double.isFinite(yaw)||!Double.isFinite(pitch))return;
-        p.lastSeq=seq;p.ix=Math.clamp(x,-1,1);p.iz=Math.clamp(z,-1,1);p.yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));p.pitch=Math.clamp(pitch,-1.1,1.1);
-        p.fire=fire;p.inputAt=now;
+        p.lastSeq=seq;p.ix=Math.clamp(x,-1,1);p.iz=Math.clamp(z,-1,1);BattleLocomotion.posture(p,prone,crouch,Math.atan2(Math.sin(yaw),Math.cos(yaw)));p.pitch=Math.clamp(pitch,-1.1,1.1);
+        if(cancelFire)p.fireIntent=null;
+        else if(fire&&!p.fire&&p.fireIntent==null)p.fireIntent=new FireAim(p.yaw,p.pitch);
+        p.fire=fire&&!cancelFire;p.inputAt=now;
+        p.sprintWanted=sprint;p.aim=aim;p.autoAmmo=autoAmmo;
         if(Math.hypot(x,z)>.01||fire)p.healUntil=0;
     }
     synchronized void action(UUID id,String type,int target,String token,String choice,long now){
         Fighter p=member(id);require(phase.equals("playing")&&p.alive&&!p.left,"지금은 조작할 수 없어요");
+        require(p.vault==null,"장애물을 넘은 뒤 조작해 주세요");
         switch(type){
+            case "vault" -> {BattleLocomotion.start(p,elapsed);cancelGunAction(p);}
             case "pickup" -> pickup(p,target);
             case "slot" -> {require(target>=0&&target<2,"슬롯이 올바르지 않아요");if(p.slot!=target){p.slot=target;cancelGunAction(p);} }
             case "drop" -> {if(p.gun()!=null){drop(p,p.slot);cancelGunAction(p);} }
-            case "reload" -> {Gun g=p.gun();if(g!=null&&p.reloadUntil==0&&g.magazine<BattleRules.stat(g.category,"magazine")&&p.ammo.get(g.category)>0){p.healUntil=0;p.reloadGun=g.id;p.reloadUntil=now+Math.round(g.reload()*1000);} }
-            case "heal" -> {if(p.hp<100&&p.heals>0&&p.healUntil==0){p.reloadUntil=0;p.healUntil=now+3_000;p.fire=false;} }
+            case "reload" -> {Gun g=p.gun();if(g!=null&&p.reloadUntil==0&&g.magazine<BattleRules.stat(g.category,"magazine")&&p.ammo.get(g.category)>0){p.fireIntent=null;p.healUntil=0;p.reloadGun=g.id;p.reloadUntil=now+Math.round(g.reload()*1000);} }
+            case "heal" -> {if(p.hp<100&&p.heals>0&&p.healUntil==0){p.fireIntent=null;p.reloadUntil=0;p.healUntil=now+3_000;p.fire=false;} }
             case "upgradeOpen" -> openUpgrade(p,now);
             case "upgrade" -> choose(p,token,choice,now);
             default -> throw new IllegalArgumentException("알 수 없는 조작이에요");
@@ -130,22 +198,28 @@ final class BattleMatch {
     }
     void pickup(Fighter p,int id){
         Item it=loot.stream().filter(i->i.id==id).findFirst().orElseThrow(()->new IllegalArgumentException("이미 다른 사람이 주웠어요"));
-        require(Math.hypot(it.x-p.x,it.z-p.z)<=2.6&&visible(p.x,p.z,it.x,it.z),"가까이 다가가서 주워 주세요");
+        require(Math.hypot(it.x-p.x,it.z-p.z)<=2.6&&canReachLoot(p,it),"가까이 다가가서 주워 주세요");
+        boolean consumed=true;
         switch(it.type){
             case "gun" -> {int slot=p.guns[0]==null?0:p.guns[1]==null?1:p.slot;if(p.guns[slot]!=null)drop(p,slot);p.guns[slot]=it.gun;p.slot=slot;cancelGunAction(p);
+                p.telemetry.armed(elapsed,it.gun.category);
                 int cap=(int)BattleRules.stat(it.gun.category,"maxAmmo");p.ammo.compute(it.gun.category,(k,v)->Math.min(cap,v+it.amount));rosterVersion++;}
-            case "ammo" -> {int cap=(int)BattleRules.stat(it.category,"maxAmmo"),old=p.ammo.get(it.category);require(old<cap,"이 탄약은 가득 찼어요");p.ammo.put(it.category,Math.min(cap,old+it.amount));}
+            case "ammo" -> {int cap=(int)BattleRules.stat(it.category,"maxAmmo"),old=p.ammo.get(it.category);require(old<cap,"이 탄약은 가득 찼어요");int taken=Math.min(cap-old,it.amount);p.ammo.put(it.category,old+taken);it.amount-=taken;consumed=it.amount<=0;}
             case "heal" -> {require(p.heals<2,"회복 슬롯이 가득 찼어요");p.heals++;}
             case "chip" -> {require(p.chips<6,"강화 칩이 가득 찼어요");p.chips++;}
             default -> throw new IllegalArgumentException("알 수 없는 아이템이에요");
         }
-        loot.remove(it);p.event("pickup","아이템을 획득했어요");
+        if(consumed)loot.remove(it);p.event("pickup",it.type);
     }
+    static boolean canReachLoot(Fighter p,Item it){double[] from={p.x,BattleLocomotion.eye(p),p.z},to={it.x,BattleTerrain.height(it.x,it.z)+.18,it.z};return !Double.isFinite(BattleRules.worldHit(from,to));}
+    void autoAmmo(Fighter p){if(!p.autoAmmo||p.bot||p.vault!=null)return;for(var it:new ArrayList<>(loot))if(it.type.equals("ammo")&&Math.hypot(it.x-p.x,it.z-p.z)<=1.6&&Arrays.stream(p.guns).anyMatch(g->g!=null&&g.category.equals(it.category))&&p.ammo.get(it.category)<BattleRules.stat(it.category,"maxAmmo")&&canReachLoot(p,it))pickup(p,it.id);}
     void drop(Fighter p,int slot){
         Gun g=p.guns[slot];if(g==null)return;
-        Item it=new Item();it.id=++nextId;it.type="gun";it.category=g.category;it.gun=g;it.x=p.x;it.z=p.z;it.amount=0;loot.add(it);p.guns[slot]=null;rosterVersion++;
+        double[] point=dropPoint(p);Item it=new Item();it.id=++nextId;it.type="gun";it.category=g.category;it.gun=g;it.x=point[0];it.z=point[1];it.amount=0;loot.add(it);p.guns[slot]=null;rosterVersion++;
     }
-    void cancelGunAction(Fighter p){p.reloadUntil=0;p.reloadGun=null;p.healUntil=0;p.fire=false;cancelUpgrade(p);}
+    double[] dropPoint(Fighter p){if(BattleRules.walkable(p.x,p.z))return new double[]{p.x,p.z};for(double radius:new double[]{.8,1.6,2.4,3.2,4})for(int i=0;i<16;i++){double a=i*Math.PI/8,x=p.x+Math.cos(a)*radius,z=p.z+Math.sin(a)*radius;if(BattleRules.walkable(x,z))return new double[]{x,z};}return new double[]{p.x,p.z};}
+    void dropReserve(Fighter p){double[] point=dropPoint(p);for(String category:List.of("pistol","rifle","shotgun")){int count=p.ammo.get(category);if(count>0){add("ammo",point[0],point[1],category,count);p.ammo.put(category,0);}}}
+    void cancelGunAction(Fighter p){p.fireIntent=null;p.reloadUntil=0;p.reloadGun=null;p.healUntil=0;p.fire=false;cancelUpgrade(p);}
     void planZones(){
         zoneCenters.clear();double x=0,z=0;
         for(JsonNode row:BattleRules.DATA.path("zone")){
@@ -181,7 +255,7 @@ final class BattleMatch {
         if(p.upgradeUntil>0)return;
         p.choices=List.of("power","reload","stable").stream().filter(k->g.mods.getOrDefault(k,0)<2&&(g.mods.containsKey(k)||g.mods.size()<2)).toList();
         require(!p.choices.isEmpty(),"이 총은 강화를 마쳤어요");
-        p.upgradeGun=g.id;p.upgradeToken=UUID.randomUUID().toString();p.upgradeUntil=now+8_000;p.fire=false;
+        p.upgradeGun=g.id;p.upgradeToken=UUID.randomUUID().toString();p.upgradeUntil=now+8_000;p.fire=false;p.fireIntent=null;
     }
     void choose(Fighter p,String token,String choice,long now){
         require(Objects.equals(token,p.upgradeToken)&&p.upgradeUntil>0,"이전 강화 선택은 만료됐어요");
@@ -190,14 +264,14 @@ final class BattleMatch {
     }
     void applyUpgrade(Fighter p,String choice){
         Gun g=p.gun();if(p.alive&&p.chips>0&&g!=null&&g.id.equals(p.upgradeGun)&&p.choices.contains(choice)){
-            g.mods.merge(choice,1,Integer::sum);p.chips--;p.event("upgrade","강화를 적용했어요");
+            g.mods.merge(choice,1,Integer::sum);p.telemetry.upgraded(elapsed,g,choice);p.chips--;p.event("upgrade","강화를 적용했어요");
         }
         cancelUpgrade(p);
     }
     synchronized void tick(long now){
         for(Fighter p:new ArrayList<>(players.values()))if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)leave(p.id,now);
-        if(phase.equals("countdown")&&players.values().stream().filter(Fighter::connected).count()<4){
-            phase="waiting";loot.clear();bullets.clear();players.values().removeIf(p->p.left);host=players.keySet().stream().findFirst().orElse(null);rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;}return;
+        if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<4||lobbyMode.equals("custom")&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
+            phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
         }
         if(phase.equals("countdown")&&now>=startsAt){phase="playing";lastStep=startsAt;}
         if(!phase.equals("playing"))return;
@@ -210,86 +284,144 @@ final class BattleMatch {
         for(Fighter p:players.values()){
             if(!p.alive||p.left)continue;
             if(!p.connected()||now-p.inputAt>350)stop(p);
-            double len=Math.max(1,Math.hypot(p.ix,p.iz)),dx=(p.ix*Math.cos(p.yaw)-p.iz*Math.sin(p.yaw))/len*5.2*dt,dz=(p.ix*Math.sin(p.yaw)+p.iz*Math.cos(p.yaw))/len*5.2*dt;
-            if(BattleRules.walkable(p.x+dx,p.z))p.x+=dx;if(BattleRules.walkable(p.x,p.z+dz))p.z+=dz;
+            if(BattleTelemetry.dry(p))p.telemetry.drySeconds+=dt;
+            double previousX=p.x,previousZ=p.z;
+            BattleLocomotion.move(p,dt);autoAmmo(p);
+            if(p.vault==null&&Math.hypot(p.x-previousX,p.z-previousZ)>.005&&elapsed>=p.footAt){p.footAt=elapsed+(p.prone||p.crouched?.65:BattleLocomotion.sprint(p)?.28:.4);sound("step",p);}
             p.processedSeq=p.lastSeq;
             Gun g=p.gun();
             if(p.reloadUntil>0&&now>=p.reloadUntil){if(g!=null&&g.id.equals(p.reloadGun)){int n=Math.min((int)BattleRules.stat(g.category,"magazine")-g.magazine,p.ammo.get(g.category));g.magazine+=n;p.ammo.merge(g.category,-n,Integer::sum);}p.reloadUntil=0;}
-            if(p.healUntil>0&&now>=p.healUntil){if(p.heals>0){p.heals--;p.hp=Math.min(100,p.hp+35);}p.healUntil=0;}
-            if(p.fire&&p.reloadUntil==0&&p.healUntil==0&&p.upgradeUntil==0&&elapsed>=p.fireAt)shoot(p);
+            if(p.healUntil>0&&now>=p.healUntil){if(p.heals>0){p.heals--;p.hp=Math.min(100,p.hp+35);p.event("healComplete","");}p.healUntil=0;}
+            // A short down/up before this tick retains exactly one click's aim.
+            // Consume even when blocked: never replay a click after a reload/cooldown.
+            FireAim fireAim=p.fireIntent;p.fireIntent=null;
+            if(p.vault==null&&(p.fire||fireAim!=null)&&p.reloadUntil==0&&p.healUntil==0&&elapsed+1e-9>=p.fireAt){
+                if(fireAim==null)shoot(p);else shoot(p,fireAim.yaw(),fireAim.pitch());
+            }
         }
         for(Bullet b:bullets)advance(b,dt);
-        bullets.removeIf(b->b.life<=0);
+        reclaimBullets();
         double[] zone=BattleRules.zone(elapsed,scale);
         double[] center=zoneCenter();
         for(Fighter p:players.values())if(p.alive&&Math.hypot(p.x-center[0],p.z-center[1])>zone[0])hurt(p,zone[1]*dt,null);
         resolveDeaths(now);
         // Death/ownership updates above invalidate an upgrade before automatic application.
         for(Fighter p:players.values())if(p.alive&&p.upgradeUntil>0&&now>=p.upgradeUntil)applyUpgrade(p,p.choices.getFirst());
-        for(int at:new int[]{150,270})if(elapsed>=at*scale&&supplies.add(at))for(int i=0;i<6;i++)add(i<3?"chip":i==3?"heal":"ammo",(i-3)*2,8,"rifle",24);
-        if(elapsed>=480*scale&&!phase.equals("finished")){phase="finished";finishedAt=now;for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;stop(p);}}
+        for(int at:new int[]{150,270})if(elapsed>=at*scale&&supplies.add(at)){for(int i=0;i<4;i++)add(i<2?"chip":"heal",(i-2)*2,8,"rifle",1);for(int i=0;i<3;i++){String category=new String[]{"pistol","rifle","shotgun"}[i];add("ammo",(i-1)*2,10,category,ammoPack(category));}visual("supply","x",0,"y",BattleTerrain.height(0,8),"z",8);}
+        if(elapsed>=480*scale&&!phase.equals("finished")){phase="finished";finishedAt=now;for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}
     }
     void shoot(Fighter p){
+        shoot(p,p.yaw,p.pitch);
+    }
+    void shoot(Fighter p,double aimYaw,double aimPitch){
         Gun g=p.gun();
         if(g==null){p.fireAt=elapsed+.75;players.values().stream().filter(t->t.alive&&!t.id.equals(p.id)&&Math.hypot(t.x-p.x,t.z-p.z)<1.6&&visible(p.x,p.z,t.x,t.z)).findFirst().ifPresent(t->hurt(t,5,p));return;}
         if(g.magazine<=0)return;
-        g.magazine--;p.fireAt=elapsed+BattleRules.stat(g.category,"interval");
+        g.magazine--;double interval=BattleRules.stat(g.category,"interval");
+        p.fireAt=p.fireAt>0&&p.fireAt+interval>elapsed+1e-9?p.fireAt+interval:elapsed+interval;
+        p.telemetry.shotsFired++;
+        p.telemetry.shot(g.category);
         int pellets=(int)BattleRules.stat(g.category,"pellets");
         double spread=g.shotSpread(elapsed),recoil=BattleRules.stat(g.category,"recoilPitch");
-        for(int i=0;i<pellets&&bullets.size()<512;i++){
-            double yaw=p.yaw+(random.nextDouble()-.5)*2*spread,pitch=p.pitch+recoil+(random.nextDouble()-.5)*spread,speed=BattleRules.stat(g.category,"speed");
-            Bullet b=new Bullet();b.id=++nextId;b.owner=p.id;b.x=p.x;b.y=1.25;b.z=p.z;b.vx=Math.sin(yaw)*Math.cos(pitch)*speed;b.vy=Math.sin(pitch)*speed;b.vz=-Math.cos(yaw)*Math.cos(pitch)*speed;b.range=BattleRules.stat(g.category,"range");b.life=b.range/speed;b.damage=g.damage();b.category=g.category;bullets.add(b);
+        for(int i=0;i<pellets&&bullets.size()<MAX_BULLETS;i++){
+            double yaw=aimYaw+(random.nextDouble()-.5)*2*spread,pitch=aimPitch+recoil+(random.nextDouble()-.5)*spread,speed=BattleRules.stat(g.category,"speed");
+            Bullet b=acquireBullet();b.id=++nextId;b.owner=p.id;b.volley=p.telemetry.shotsFired;b.x=p.x;b.y=BattleLocomotion.eye(p);b.z=p.z;b.vx=Math.sin(yaw)*Math.cos(pitch)*speed;b.vy=Math.sin(pitch)*speed;b.vz=-Math.cos(yaw)*Math.cos(pitch)*speed;b.range=BattleRules.stat(g.category,"range");b.life=b.range/speed;b.damage=g.damage();b.category=g.category;bullets.add(b);
         }
         p.event("shot","");
+        visual("shot","actor",p.id,"category",g.category,"x",p.x,"y",BattleLocomotion.eye(p),"z",p.z,"yaw",aimYaw,"pitch",aimPitch);
+        sound("shot",p);
     }
     void advance(Bullet b,double dt){
         if(b.life<=0)return;
         double span=Math.min(dt,b.life),nx=b.x+b.vx*span,ny=b.y+b.vy*span,nz=b.z+b.vz*span;
-        double[] a={b.x,b.y,b.z},end={nx,ny,nz};double first=BattleRules.coverHit(a,end);Fighter target=null;
+        double[] a=b.rayStart,end=b.rayEnd;a[0]=b.x;a[1]=b.y;a[2]=b.z;end[0]=nx;end[1]=ny;end[2]=nz;double first=BattleRules.worldHit(a,end);Fighter target=null;BattleHitboxes.Hit region=null;
         for(Fighter p:players.values())if(p.alive&&!p.left&&!p.id.equals(b.owner)){
-            double hit=BattleRules.hit(a,end,new double[]{p.x-.4,0,p.z-.4},new double[]{p.x+.4,1.7,p.z+.4});
-            if(hit<first){first=hit;target=p;}
+            var hit=BattleHitboxes.trace(a,end,p);
+            if(hit!=null&&hit.t()<first){first=hit.t();target=p;region=hit;}
         }
         if(target!=null){
             double travelled=b.travel+Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz)*span*first;
             double effective=BattleRules.stat(b.category,"effectiveRange"),falloff=travelled<=effective?1:Math.max(.35,1-(travelled-effective)/(b.range-effective)*.65);
-            hurt(target,b.damage*falloff,players.get(b.owner));
+            double hp=target.hp;Fighter source=players.get(b.owner);hurt(target,b.damage*falloff*region.multiplier(),source,b.category,travelled,region.region());
+            double damage=hp-target.hp;if(source!=null&&damage>0){if(source.telemetry.ended==null&&source.telemetry.hitVolleys.add(b.volley))source.telemetry.shotsHit++;if(source.events.size()<20)source.events.add(map("type","hit","damage",damage,"category",b.category,"region",region.region(),"hitRegion",region.region(),"headshot",region.region().equals("head")));}
         }
-        if(Double.isFinite(first)||ny<0)b.life=0;
+        if(Double.isFinite(first)){
+            double ix=b.x+(nx-b.x)*first,iy=b.y+(ny-b.y)*first,iz=b.z+(nz-b.z)*first;
+            visual("impact","actor",b.owner,"target",target==null?null:target.id,"surface",target==null?"environment":"character","category",b.category,"region",region==null?null:region.region(),"hitRegion",region==null?null:region.region(),"headshot",region!=null&&region.region().equals("head"),"x",ix,"y",iy,"z",iz,
+                "ground",iy<=BattleTerrain.height(ix,iz)+.04);
+            b.life=0;
+        }
         b.travel+=Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz)*span;b.x=nx;b.y=ny;b.z=nz;b.life-=span;
     }
     void hurt(Fighter target,double amount,Fighter source){
-        if(!target.alive)return;double damage=Math.min(target.hp,amount);target.hp=Math.max(0,target.hp-amount);target.healUntil=0;
-        if(source!=null)source.damage+=damage;
-        target.event("hurt",source==null?"자기장 밖이에요":"공격받았어요");
-        if(target.hp==0){if(source!=null)source.kills++;eliminate(target);}
+        hurt(target,amount,source,source==null?"zone":source.gun()==null?"melee":source.gun().category,source==null?0:Math.hypot(source.x-target.x,source.z-target.z));
     }
-    void eliminate(Fighter p){if(!p.alive)return;p.alive=false;p.hp=0;p.survived=elapsed;stop(p);cancelGunAction(p);drop(p,0);drop(p,1);}
+    void hurt(Fighter target,double amount,Fighter source,String weapon,double distance){
+        hurt(target,amount,source,weapon,distance,null);
+    }
+    void hurt(Fighter target,double amount,Fighter source,String weapon,double distance,String region){
+        if(!target.alive)return;double damage=Math.min(target.hp,amount);target.hp=Math.max(0,target.hp-amount);target.healUntil=0;
+        if(source==null)target.telemetry.zoneDamage+=damage;else{target.telemetry.combatDamage+=damage;target.telemetry.combat(elapsed);if(source.alive)source.telemetry.combat(elapsed);}
+        BattleDamageRecap.record(target,elapsed,damage,source,weapon,distance);
+        if(source!=null){source.damage+=damage;source.telemetry.dealt(weapon,damage,target.hp==0);}
+        if(bots!=null)bots.onHurt(target,damage,source);
+        if(target.events.size()<20){
+            // Only the victim receives an approximate direction; no hidden enemy position or id is exposed.
+            var event=map("type","hurt","text",source==null?"자기장 밖이에요":"공격받았어요","cause",source==null?"zone":"combat","damage",damage);
+            if(region!=null){event.put("region",region);event.put("hitRegion",region);event.put("headshot",region.equals("head"));}
+            if(source!=null){double bearing=Math.atan2(source.x-target.x,-(source.z-target.z));event.put("bearing",Math.round(bearing/(Math.PI/4))*(Math.PI/4));}
+            target.events.add(event);
+        }
+        if(target.hp==0){target.eliminationCause=source==null?"zone":"combat";if(source!=null)source.kills++;eliminate(target);}
+    }
+    void eliminate(Fighter p){if(!p.alive)return;p.alive=false;p.hp=0;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);cancelGunAction(p);drop(p,0);drop(p,1);dropReserve(p);visual("eliminate","actor",p.id,"x",p.x,"y",BattleTerrain.height(p.x,p.z),"z",p.z);}
     void resolveDeaths(long now){
         if(!phase.equals("playing"))return;
         long remaining=players.values().stream().filter(p->p.alive&&!p.left).count();
         for(Fighter p:players.values())if(!p.alive&&p.placement==0)p.placement=(int)remaining+1;
-        if(remaining<=1){phase="finished";finishedAt=now;for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;stop(p);}}
+        if(remaining<=1){phase="finished";finishedAt=now;for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}
     }
     synchronized Object view(UUID you,long now,boolean roster){
         Fighter me=member(you),observer=me;
         if(!me.alive)observer=players.values().stream().filter(p->p.alive&&!p.left).findFirst().orElse(me);
         Fighter eye=observer;List<Object> rows=new ArrayList<>();
         for(Fighter p:players.values()){
-            boolean own=p.id.equals(you),seen=own||!phase.equals("playing")||p.id.equals(eye.id)||(p.alive&&Math.hypot(p.x-eye.x,p.z-eye.z)<90&&visible(eye.x,eye.z,p.x,p.z));
-            Map<String,Object> row=map("id",p.id,"name",p.name,"alive",p.alive,"bot",p.bot,"connected",p.connected(),"visible",seen&&!p.left,"placement",p.placement);
-            if(seen){row.putAll(map("x",p.x,"z",p.z,"yaw",p.yaw,"pitch",p.pitch,"weapon",p.gun()==null?null:p.gun().view()));}
-            if(own||p.id.equals(eye.id))row.putAll(map("hp",p.hp,"guns",Arrays.stream(p.guns).map(g->g==null?null:g.view()).toList(),"slot",p.slot,"ammo",new LinkedHashMap<>(p.ammo),"heals",p.heals,"chips",p.chips,"kills",p.kills,"damage",Math.round(p.damage),"ack",p.processedSeq,"reloadMs",Math.max(0,p.reloadUntil-now),"healMs",Math.max(0,p.healUntil-now)));
+            boolean own=p.id.equals(you),seen=own||!phase.equals("playing")||p.id.equals(eye.id)||(p.alive&&Math.hypot(p.x-eye.x,p.z-eye.z)<90&&visible(eye,p));
+            Map<String,Object> row=map("id",p.id,"name",p.name,"alive",p.alive,"bot",p.bot,"connected",p.connected(),"ready",p.ready,"reconnectMs",!p.connected()&&!p.left?Math.max(0,30_000-(now-p.detachedAt)):0,"visible",seen&&!p.left,"placement",p.placement);
+            if(seen){row.putAll(map("x",p.x,"y",BattleTerrain.height(p.x,p.z),"z",p.z,"yaw",p.yaw,"pitch",p.pitch,"weapon",p.gun()==null?null:p.gun().view(),"reloadMs",Math.max(0,p.reloadUntil-now),"healMs",Math.max(0,p.healUntil-now)));}
+            if(seen)row.putAll(map("crouched",p.crouched,"prone",p.prone,"sprinting",BattleLocomotion.sprint(p),"lift",p.lift,"vault",p.vault==null?null:p.vault.view()));
+            if(own||p.id.equals(eye.id))row.putAll(map("hp",p.hp,"guns",Arrays.stream(p.guns).map(g->g==null?null:g.view()).toList(),"slot",p.slot,"ammo",new LinkedHashMap<>(p.ammo),"heals",p.heals,"chips",p.chips,"kills",p.kills,"damage",Math.round(p.damage),"ack",p.processedSeq,"reloadMs",Math.max(0,p.reloadUntil-now),"healMs",Math.max(0,p.healUntil-now),"difficulty",difficulty));
+            if(practice&&!me.alive&&p==eye&&p.bot&&bots!=null)row.put("botIntent",bots.intent(p));
             if(own)row.putAll(map("choices",p.choices,"upgradeToken",p.upgradeToken,"upgradeMs",Math.max(0,p.upgradeUntil-now)));
             if(roster)row.putAll(map("art",p.art,"look",p.look));rows.add(row);
         }
         List<Map<String,Object>> events=new ArrayList<>(me.events);me.events.clear();
-        return map("id",id,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90).map(Bullet::view).toList(),"events",events);
+        List<Object> audible=new ArrayList<>();
+        for(var e:soundEvents){
+            if(((Number)e.get("at")).doubleValue()<elapsed-.8||Objects.equals(e.get("actor"),you))continue;
+            String kind=(String)e.get("kind"),category=(String)e.get("category");
+            var heard=BattleAcoustics.hear(eye.x,eye.z,((Number)e.get("x")).doubleValue(),((Number)e.get("z")).doubleValue(),kind,category,(String)e.get("stepMode"));
+            if(heard!=null)audible.add(map("id",e.get("id"),"at",e.get("at"),"kind",kind,"category",category,"bearing",heard.bearing(),"gain",heard.gain(),"occluded",heard.occluded(),"distanceBand",heard.distance()<12?"near":heard.distance()<30?"mid":"far","self",Objects.equals(e.get("actor"),eye.id)));
+        }
+        List<Object> effects=new ArrayList<>();
+        for(var e:worldEvents){
+            double x=((Number)e.get("x")).doubleValue(),z=((Number)e.get("z")).doubleValue(),y=((Number)e.get("y")).doubleValue();
+            if(((Number)e.get("at")).doubleValue()<elapsed-1.0||Math.hypot(x-eye.x,z-eye.z)>90)continue;
+            boolean own=Objects.equals(e.get("actor"),you)||Objects.equals(e.get("target"),you);
+            double[] from={eye.x,BattleLocomotion.eye(eye),eye.z},to={x,y+.04,z};
+            double hit=BattleRules.worldHit(from,to);
+            if(own||!Double.isFinite(hit)||hit>.999)effects.add(e);
+        }
+        Map<String,Object> result=map("ruleVersion",BattleRules.DATA.path("version").asText(),"telemetry",me.telemetry.view(me,elapsed),"difficulty",difficulty,"id",id,"mapVersion",BattleTerrain.VERSION,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"supplyCount",supplies.size(),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90&&(Objects.equals(b.owner,you)||Objects.equals(b.owner,eye.id)||visibleProjectile(eye,b))).map(Bullet::view).toList(),"audio",audible,"recap",!me.alive||phase.equals("finished")?BattleDamageRecap.view(me):null,"effects",effects,"events",events);
+        result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
     }
-    Object summary(){return map("id",id,"name","그림 총 배틀로얄","count",players.size(),"capacity",8);}
-    static boolean visible(double x,double z,double tx,double tz){return !Double.isFinite(BattleRules.coverHit(new double[]{x,1.25,z},new double[]{tx,1.25,tz}));}
+    Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"visibility",visibility,"minPlayers",4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}
+    synchronized Object summary(){Map<String,Object> result=map("id",id,"name",roomName,"count",players.size(),"host",host,"created",created);result.putAll(lobbyDetails());return result;}
+    static boolean visible(Fighter a,Fighter b){return BattleHitboxes.visiblePoint(a,b)!=null;}
+    static boolean visibleProjectile(Fighter eye,Bullet b){double hit=BattleRules.worldHit(new double[]{eye.x,BattleLocomotion.eye(eye),eye.z},new double[]{b.x,b.y,b.z});return !Double.isFinite(hit)||hit>1-1e-9;}
+    static boolean visible(double x,double z,double tx,double tz){return !Double.isFinite(BattleRules.worldHit(new double[]{x,BattleTerrain.height(x,z)+1.25,z},new double[]{tx,BattleTerrain.height(tx,tz)+1.25,tz}));}
     Fighter member(UUID id){Fighter p=players.get(id);require(p!=null,"참가 중인 방이 아니에요");return p;}
-    static void stop(Fighter p){p.ix=p.iz=0;p.fire=false;p.inputAt=0;}
+    static void stop(Fighter p){p.ix=p.iz=0;p.fire=false;p.fireIntent=null;p.sprintWanted=false;p.inputAt=0;}
     static void require(boolean yes,String message){if(!yes)throw new IllegalArgumentException(message);}
     static Map<String,Object> map(Object... values){Map<String,Object> m=new LinkedHashMap<>();for(int i=0;i<values.length;i+=2)m.put((String)values[i],values[i+1]);return m;}
 }

@@ -230,6 +230,42 @@ class MarketPostgresTest {
         assertThat(db.sql("SELECT count(*) FROM asset_licenses WHERE player_id=?").param(buyer.player).query(Long.class).single()).isEqualTo(1);
     }
 
+    @Test void approved_top_equipment_is_atomic_persistent_and_public_only_while_worn() throws Exception {
+        User creator=new User();
+        creator.call("PUT","/me/customization/profile",Map.of("type","human","gender","f","shirt","#FFFFFF"),"profile",null,200);
+        Sale top=sale(creator,"top-v1","서버 저장 상의");
+        byte[] preview={(byte)0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A};
+        db.sql("UPDATE design_versions SET preview=? WHERE id=?").params(preview,top.version).update();
+
+        long revision=creator.get("/me/customization").path("revision").asLong();
+        var worn=creator.call("PUT","/me/design-targets/TOP/application",
+                Map.of("designVersionId",top.version,"expectedCustomizationRevision",revision,"shirt","#ff6b8b"),"wear-top",null,200);
+        assertThat(worn.path("revision").asLong()).isEqualTo(revision+1);
+        assertThat(worn.path("look").path("top").asText()).isEqualTo("tee");
+        assertThat(worn.path("look").path("shirt").asText()).isEqualTo("#FF6B8B");
+        assertThat(worn.path("look").path("print").asText()).isEqualTo(top.version.toString());
+        assertThat(db.sql("SELECT count(*) FROM design_applications application JOIN design_targets target ON target.id=application.target_id WHERE target.player_id=? AND target.slot='TOP'")
+                .param(creator.player).query(Long.class).single()).isEqualTo(1);
+
+        Browser guest=new Browser();
+        var publicPreview=guest.http.send(guest.request("/appearance/design-versions/"+top.version+"/preview",null,null).GET().build(),HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(publicPreview.statusCode()).isEqualTo(200);
+        assertThat(publicPreview.body()).isEqualTo(preview);
+
+        assertThat(creator.call("PUT","/me/design-targets/TOP/application",
+                Map.of("designVersionId",top.version,"expectedCustomizationRevision",revision,"shirt","#FF6B8B"),"stale-top",null,409)
+                .path("code").asText()).isEqualTo("CUSTOMIZATION_CHANGED");
+        creator.call("POST","/auth/logout",null,null,null,204); creator.login();
+        assertThat(creator.get("/me/customization").path("look").path("print").asText()).isEqualTo(top.version.toString());
+
+        long current=creator.get("/me/customization").path("revision").asLong();
+        var removed=creator.call("DELETE","/me/design-targets/TOP/application",
+                Map.of("expectedCustomizationRevision",current),"remove-top",null,200);
+        assertThat(removed.path("look").has("print")).isFalse();
+        assertThat(removed.path("revision").asLong()).isEqualTo(current+1);
+        assertThat(guest.http.send(guest.request("/appearance/design-versions/"+top.version+"/preview",null,null).GET().build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode()).isEqualTo(404);
+    }
+
     @Test void unsafe_files_are_quarantined_and_template_bounds_are_checked() throws Exception {
         User user=new User(); UUID design=user.design("파일 검증");
         user.upload(design,"hat-v1","<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8),422);

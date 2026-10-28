@@ -9,7 +9,7 @@ import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
 import { CASINO_EXIT_CARPET, CASINO_EXIT_INTERACTION, casinoSpotDistance, CASINO_MACHINES, CASINO_ROOM, CASINO_ROULETTE, CASINO_ROULETTE_COLLIDER, CASINO_ROULETTE_INTERACTION, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
-import { SPRINT_MULTIPLIER, WALK_SPEED } from '../src/game/movementSpeed.js';
+import { WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { ROULETTE_MULTIPLIERS, ROULETTE_ODDS, ROULETTE_TOTAL_WEIGHT, ROULETTE_EXPECTED_RETURN } from '../src/game/rouletteRules.js';
 import { visibleRouletteResults } from '../src/game/roulettePresentation.js';
@@ -221,13 +221,13 @@ test('casino exit prompt covers the full doorway carpet without reaching the res
   assert.match(interior, /const d = casinoSpotDistance\(spot, p\.x, p\.z\)/);
 });
 
-test('casino entrance keeps the outdoor camera view without changing other interiors', () => {
+test('casino entrance starts in first person regardless of the outdoor camera view', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const expression = engine.match(/const fp = ([^;]+);\s*interior\?\.view\?\.start\(\{ fp \}\)/)?.[1];
   assert.ok(expression, 'interior entry chooses a camera mode before starting its view');
   const entryView = new Function('prev', 'ui', 'interior', 'cam', `return ${expression};`);
   const ui = { get: () => ({ firstPerson: false }) };
-  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: false }), false);
+  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: false }), true);
   assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: true }), true);
   assert.equal(entryView('world', ui, { kind: 'shop' }, { fp: false }), true);
   assert.equal(entryView('interior', ui, { kind: 'casino' }, { fp: true }), false);
@@ -386,8 +386,19 @@ test('roulette seats show a participant wager after it is placed', () => {
   const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
   const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
   assert.match(service, /seat\.put\("wager",/);
-  assert.match(panel, /seat\?\.wager != null/);
+  assert.match(panel, /seat\.wager != null/);
   assert.match(panel, /베팅 \{Number\(seat\.wager\)\.toLocaleString\(\)\}벨/);
+});
+
+test('roulette allows eight actual participants without rendering empty seats', () => {
+  const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261027000257__roulette_eight_players.sql', import.meta.url), 'utf8');
+  assert.match(service, /MAX_PLAYERS = 8/);
+  assert.match(panel, /MAX_PLAYERS = 8/);
+  assert.match(panel, /members\.map\(\(seat, index\)/);
+  assert.doesNotMatch(panel, /빈자리|length: 4/);
+  assert.match(migration, /seat_no BETWEEN 1 AND 8/);
 });
 
 test('roulette removes an empty room from the lobby and each new room starts at round one without deleting history', () => {
@@ -436,7 +447,7 @@ test('the casino slot GLB contains one connected bank with separately named cont
 function casinoRoom({ position = new THREE.Vector3(), cameraYaw = 0, canWalk = () => true, animate = () => {} } = {}) {
   const proto = CasinoInterior.prototype;
   const room = {
-    player: { position, visible: true }, avatar: { animate, setFirstPerson() {} }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(),
+    player: { position, visible: true }, avatar: { animate, setFirstPerson() {}, hideHeadNear() {} }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(),
     spots: [], canWalk, yaw: Math.PI, cameraRoom: proto.cameraRoom, cameraWalls: proto.cameraWalls, baseFov: proto.baseFov,
   };
   room.view = new InteriorView(room);
@@ -445,7 +456,7 @@ function casinoRoom({ position = new THREE.Vector3(), cameraYaw = 0, canWalk = (
   return room;
 }
 
-test('Shift sprints inside the casino without crossing a narrow collision barrier', () => {
+test('Shift does not sprint inside the casino', () => {
   function move(keys, canWalk = () => true) {
     const poses = [];
     const room = casinoRoom({ canWalk, animate: (_, __, pose) => poses.push(pose) });
@@ -455,11 +466,11 @@ test('Shift sprints inside the casino without crossing a narrow collision barrie
   const walking = move(new Set(['KeyW']));
   const sprinting = move(new Set(['KeyW', 'ShiftLeft']));
   assert.ok(Math.abs(walking.z + WALK_SPEED * 0.05) < 1e-9);
-  assert.ok(Math.abs(sprinting.z + WALK_SPEED * SPRINT_MULTIPLIER * 0.05) < 1e-9);
+  assert.ok(Math.abs(sprinting.z + WALK_SPEED * 0.05) < 1e-9);
   assert.equal(walking.pose.run, false);
-  assert.equal(sprinting.pose.run, true);
+  assert.equal(sprinting.pose.run, false);
   const blocked = move(new Set(['KeyW', 'ShiftRight']), (_, z) => !(z < -0.3 && z > -0.65));
-  assert.ok(blocked.z > -0.3, 'sprint substeps do not jump over a thin obstacle');
+  assert.ok(blocked.z > -0.3, 'walking substeps do not jump over a thin obstacle');
 });
 
 test('casino WASD follows the outdoor camera-relative movement directions', () => {

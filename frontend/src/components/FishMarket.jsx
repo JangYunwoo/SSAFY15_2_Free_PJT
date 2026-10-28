@@ -3,7 +3,7 @@ import { fishingApi } from '../api/fishingApi.js';
 import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
 
-export default function FishMarket({ engine, player }) {
+export default function FishMarket({ engine, player, onTutorial }) {
   const [state, setState] = useState({ loading: true, items: [], error: '' });
   const [selling, setSelling] = useState(null);
   const [confirmAll, setConfirmAll] = useState(false);
@@ -63,6 +63,7 @@ export default function FishMarket({ engine, player }) {
 
   const total = state.items.reduce((sum, fish) => sum + fish.salePrice, 0);
   return <section className="fish-market" aria-label="내가 잡은 생선 판매">
+    <button type="button" className="btn fish-market-tutorial" onClick={onTutorial}>튜토리얼</button>
     {state.loading ? <p className="bag-empty">오늘의 조과를 불러오는 중…</p>
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
         : !state.items.length ? <p className="bag-empty">보관한 생선이 없어요. 바닷가에서 낚시해 보세요!</p>

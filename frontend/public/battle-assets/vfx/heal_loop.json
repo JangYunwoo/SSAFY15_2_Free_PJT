@@ -1,0 +1,26 @@
+{
+  "texture": "vfx/heal_loop.png",
+  "columns": 2,
+  "rows": 2,
+  "frames": 4,
+  "durationMs": 600,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "transparent": true,
+  "depthTest": true,
+  "depthWrite": false,
+  "additive": false,
+  "cleanup": [
+    "finish",
+    "cancel",
+    "weapon_change",
+    "eliminate",
+    "match_end",
+    "dispose"
+  ],
+  "loop": true,
+  "trigger": "confirmed heal in progress",
+  "cancelImmediately": true
+}

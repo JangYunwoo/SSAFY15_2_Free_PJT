@@ -7,7 +7,7 @@
 //   1) AI 로 차 만들기 → 결과 화면 바퀴 고르기: 세 방식 · 자동 선택 이유 · 기본 바퀴로 바꾸면 미리보기에 바로
 //   2) 기본 바퀴로 저장 → 섬에서 부르기: 바퀴 한 벌(기본 바퀴 4 · 템플릿 바퀴 숨김) · 성능 · 좌석 그대로
 //   3) 재로그인 뒤 같은 바퀴 · 두 번째 계정이 받은 외형 w · 그 외형으로 그린 다른 주민 차도 기본 바퀴 4
-//   4) 도로 레이스 출발해도 같은 차 · 내 차 > 색 바꾸기에서 생성된 바퀴로 바꾸면 섬 차도 바로
+//   4) 운전해도 같은 차 · 내 차 > 색 바꾸기에서 생성된 바퀴로 바꾸면 섬 차도 바로
 //  결과는 JSON 한 줄씩. 하나라도 실패하면 종료 코드 1
 // ============================================================
 import { spawn, execFileSync } from 'node:child_process';
@@ -132,7 +132,7 @@ async function run() {
   await login(id);
 
   // ---------- 1) AI 로 만들기 → 결과 화면 바퀴 고르기 ----------
-  await evaluate('__game.api.openGarage()');
+  await evaluate("__game.api.openGarage('draw', 'dealer')");
   await waitFor('document.querySelectorAll(".vce-card").length === 2 && document.querySelector(".vce-card").getAttribute("aria-disabled") === "false"', 20000, 200);
   await evaluate(`[...document.querySelectorAll('.vce-card')].find((c) => c.querySelector('b')?.textContent === 'AI로 새 자동차 만들기').click()`);
   await waitFor('document.querySelector("#garage input[type=file]")', 10000);
@@ -210,15 +210,13 @@ async function run() {
     await evaluate(`__game.others.remove('wheel-qa')`);
   } else out('다른 주민 차도 같은 바퀴', false, { reason: '외형을 받지 못함' });
 
-  // ---------- 4) 레이스 · 생성된 바퀴로 바꾸기 ----------
+  // ---------- 4) 운전 · 생성된 바퀴로 바꾸기 ----------
   await press('KeyE');
   await waitFor('__game.car.driving', 10000, 200);
-  const race = await evaluate(`(() => { const ids = [...__game.roadRaces.courses.keys()]; return __game.roadRaces.start(ids[0]); })()`);
   await sleep(1500);
   c = await myCar();
-  out('도로 레이스: 같은 차 · 같은 바퀴', race && c.driving && c.defaultWheels === 4 && c.templateVisible === 0, c);
-  const shotRace = await shot('04-road-race');
-  await evaluate(`__game.roadRaces.abort?.('smoke')`);
+  out('운전: 같은 차 · 같은 바퀴', c.driving && c.defaultWheels === 4 && c.templateVisible === 0, c);
+  const shotDriving = await shot('04-driving');
   for (let i = 0; i < 20 && Math.abs(await evaluate('__game.car.v')) > 0.2; i++) await hold('KeyS', 150);
   await press('KeyE');
   await waitFor('!__game.car.driving', 8000, 200).catch(() => {});
@@ -238,7 +236,7 @@ async function run() {
   out('두 번째 계정에도 새 외형 (w = generated)', changed?.app?.w === 'generated', { app: changed?.app ?? null });
   const shotEditor = await shot('05-editor-generated', '#garage .paint-editor');
   sock.close();
-  return [shotAuto, shotDefault, shotIsland, shotRace, shotEditor];
+  return [shotAuto, shotDefault, shotIsland, shotDriving, shotEditor];
 }
 
 try {

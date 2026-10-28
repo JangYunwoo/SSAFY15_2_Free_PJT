@@ -16,12 +16,10 @@ export const LANDMARK_SITES = Object.freeze({
   bugak: { name: '북악 팔각정', lon: 126.9817, lat: 37.6010, dz: -1 },
   gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 3, fixed: true, size: [7.5, 6], footOnly: true }, // 경복궁과 사이에 율곡로 (roadCuts FIXED_ROADS) · 차도 연결로 없음 (시청 앞 통일로에서 갈라져 들어가던 세종대로 토막을 뺌 · 걸어서) // 실제처럼 궁 앞에 이어짐 · 앞(시청 쪽)을 비우고 넓게 트인 광장 (15×12칸)
   cheonggye: { name: '청계광장', lon: 126.9784, lat: 37.5694, scale: 1.0, size: [4, 3], footOnly: true, dx: 10.85, dz: 7.26 }, // 청계천이 시작되는 광장 · 광화문광장 바로 동쪽 (1칸 띄움 · 서쪽 출입구가 그 틈) · 스프링(소라탑) · 2단 폭포 → 청계천
-  heunginjimun: { name: '흥인지문', lon: 127.0098, lat: 37.5711, dx: -3, dz: -3.5 },
-  ddp: { name: 'DDP', lon: 127.0096, lat: 37.5664 },
-  sungnyemun: { name: '숭례문', lon: 126.9752, lat: 37.5600, door: [0, -2], dz: 6.5 }, // 문루라 남북으로 통함 · 남쪽 문은 남산 부지와 틈이 좁아 연결로가 굽이침
+  ddp: { name: 'DDP', lon: 127.0096, lat: 37.5664, size: [6.5, 3], dz: -1.5 }, // 청계천을 좁히지 않게 북쪽(율곡로 쪽)으로 1.5칸 · 사이 벤치·나무 자리를 부지로 · 앞뒤는 줄이고 좌우로 넓혀 LED 장미를 건물 양옆에
   namsan: { name: 'N서울타워', lon: 126.9882, lat: 37.5512, scale: 1.0, dx: -6, dz: 6.5 }, // 광화문광장 앞을 비우려고 이태원 쪽(남서)으로
   museum: { name: '국립중앙박물관', lon: 126.9804, lat: 37.5240 },
-  dongnimmun: { name: '독립문', lon: 126.9597, lat: 37.5726, dx: -1.5, dz: 4.5, footOnly: true }, // 차도 연결로 없음 (통일로에서 갈라져 들어가던 막다른 길을 뺌 · 걸어서)
+  seoulstation: { name: '서울역', lon: 126.9597, lat: 37.5726, size: [8, 5.5], door: [2.6, 0], dx: -8, dz: 7, footOnly: true }, // 옛 독립문 자리에서 서쪽 빈 땅까지 넓힘 (16×11칸 · 의주로와 1칸 띄움 · 실제 서울역 위치·비율은 아님) · 실제처럼 역사가 동쪽을 바라봐 출입구는 의주로 쪽 · 차도 연결로 없음 (걸어서)
   myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, dx: 9, dz: 12.5 }, // 2호선 철길 남쪽 (광화문광장 둘레를 넓게 비움) · 출입구 남쪽
   itaewon: { name: '이태원', lon: 126.9946, lat: 37.5345, dx: 1, dz: -1.5 },
   // 성동·광진
@@ -33,7 +31,7 @@ export const LANDMARK_SITES = Object.freeze({
   rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, scale: 1.0, size: [9, 9], door: [-2, 0], footOnly: true, dx: 26.5, dz: -0.7 }, // 18×18칸 대칭 정원 (roseGarden.js) · 화랑대 철도공원 남쪽 · 서쪽 장미 아치 입구는 장미터널 T자 가지로 이어짐 (차도 연결로 없음)
   changpowon: { name: '서울창포원', lon: 127.0475, lat: 37.6890, dx: -2.5, dz: 2.5 },
   hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197, dz: -3, footOnly: true }, // 남쪽에 장미공원 자리를 내주려고 북쪽으로 · 장미공원 둘레 돌길에서 걸어서 (차도 연결로 없음)
-  eunpyeong_hanok: { name: '은평한옥마을', lon: 126.9333, lat: 37.6390 },
+  eunpyeong_hanok: { name: '은평한옥마을', lon: 126.9333, lat: 37.6390, size: [18, 14], dx: 3, dz: 9 }, // 36×28칸 마을 (돌담 골목 · 한옥 스물두 채 · 마을 마당 · 북쪽 개울과 북한산 바위) · 서쪽 바닷가에서 남쪽 개울 머리 앞까지
   license: { name: '도봉운전면허시험장', lon: 127.0472, lat: 37.6675, dx: -10, carDoor: true }, // 그랜드 투어 출발·결승 깃발이 출입구 앞이라 출입구까지 차도를 냄 (다른 건물은 걸어서만)
   // 마포·서부
   karaoke: { name: '홍대 코인노래방', lon: 126.9237, lat: 37.5563, dx: 1, dz: 6 }, // 홍대 거리 한 줄 (코인노래방 · 인형뽑기 · 헤어살롱 · 동쪽 끝 홍대 놀이터) · 앞은 남쪽 강변 쪽
@@ -67,11 +65,11 @@ export const LANDMARK_SITES = Object.freeze({
   clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: 8, dz: 5.5 }, // 홍대 거리 한 줄의 가운데 (코인노래방 동쪽 · 2호선 선로 동쪽)
   furniture: { name: '학동 가구거리 (논현 가구점)', lon: 127.0300, lat: 37.5160, scale: 1.0, size: [4, 3.5], dx: -2.5, dz: 4 }, // 건물만 1.0 으로 줄임 (은행보다 커 보여서) · 부지는 1.5배 그대로 둬서 강남 레이싱 코스 도로가 안 바뀜
   cafe_curve: { name: '화곡 (스타벅스 커브 DT)', lon: 126.8550, lat: 37.5350, dx: -1, dz: 7 }, // 성수동 건물들과 섞여 보여서 목동 서쪽 · 고척돔 북쪽의 빈 들판 가운데로
-  cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 7.5, dz: 6 },
+  cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 28.5, dz: 11 }, // 한옥마을 동쪽 (마을 동쪽 끝과 2칸 띄움 · 북쪽 바닷가 바로 앞 · 남쪽 종로 차고 101호 필지와 떨어지게)
   cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 18 }, // 서울식물원 정원 남쪽 끝 (식물원이 북쪽 넓은 땅을 다 씀)
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
-  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -39.5 }, // 광화문광장을 2칸 남쪽으로 옮겨도 그 자리 그대로 (application.yml gwanghwa-site) · // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
-  myhome: { name: '내 집', anchor: 'heunginjimun', scale: 1.0 }, // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임
+  coopsite: { name: '서울아레나 건설 현장', lon: 127.074, lat: 37.654, scale: 1.0, dx: -5.33, dz: -6.53, size: [7, 6], door: [0, 3.2], fixed: true, footOnly: true }, // (83, -111) · 남쪽 입구, 서쪽 도로는 보행로로 연결
+  myhome: { name: '내 집', anchor: 'ddp', scale: 1.0, dx: -4, dz: 7.5 }, // 흥인지문을 지우면서 기준을 DDP 로 (자리는 그대로) // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임
   bank: { name: '서울섬 은행', anchor: 'b63', dx: -9.5, dz: 11 }, // 샛강 남쪽 (63빌딩 3칸 + 3칸 = 샛강과 같이 6칸 남쪽)
   cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },
 });

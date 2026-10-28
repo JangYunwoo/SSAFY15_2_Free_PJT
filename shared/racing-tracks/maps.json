@@ -1,4 +1,5 @@
 {
+  "_doc": "tiers = 그 클래스에서 기록할 수 있는 맵 (검증 통과분만, 지난 기록 · 맵 랭킹 유지). offer = 맵 고르기 · 방 맵 · 랭크전에 내놓는 맵 (서울섬 지도 코스, 레이싱 경험 7단계)",
   "tiers": {
     "silver": [
       "seoul-isl-kart-gangnam",
@@ -11,7 +12,13 @@
       "seoul-yeouido-park",
       "seoul-banpo-short",
       "seoul-jamsil",
-      "seoul-namsan"
+      "seoul-namsan",
+      "seoul-isl-kart-gangnam-rev",
+      "seoul-isl-kart-seocho-rev",
+      "seoul-isl-kart-yongsan-rev",
+      "seoul-isl-kart-nowon-rev",
+      "seoul-isl-kart-gwangjin-rev",
+      "seoul-isl-kart-seongbuk-rev"
     ],
     "gold": [
       "seoul-namsan",
@@ -22,7 +29,11 @@
       "seoul-isl-gt4-yongsan",
       "seoul-isl-gt4-gwangjin",
       "seoul-isl-gt4-gangnam",
-      "seoul-isl-gt4-seongbuk"
+      "seoul-isl-gt4-seongbuk",
+      "seoul-isl-gt4-yongsan-rev",
+      "seoul-isl-gt4-gwangjin-rev",
+      "seoul-isl-gt4-gangnam-rev",
+      "seoul-isl-gt4-seongbuk-rev"
     ],
     "platinum": [
       "monaco",
@@ -36,7 +47,13 @@
       "seoul-isl-gt3-yongsan",
       "seoul-isl-gt3-nowon",
       "seoul-isl-gt3-gwangjin",
-      "seoul-isl-gt3-gangnam"
+      "seoul-isl-gt3-gangnam",
+      "seoul-isl-gt3-yongsan-rev",
+      "seoul-isl-gt3-nowon-rev",
+      "seoul-isl-gt3-gwangjin-rev",
+      "seoul-isl-gt3-gangnam-rev",
+      "seoul-isl-gt3-seongbuk",
+      "seoul-isl-gt3-seongbuk-rev"
     ],
     "diamond": [
       "melbourne",
@@ -66,7 +83,47 @@
       "seoul-isl-f1-yongsan",
       "seoul-isl-f1-nowon",
       "seoul-isl-f1-gwangjin",
-      "seoul-isl-f1-gangnam"
+      "seoul-isl-f1-gangnam",
+      "seoul-isl-f1-yongsan-rev",
+      "seoul-isl-f1-nowon-rev",
+      "seoul-isl-f1-gwangjin-rev",
+      "seoul-isl-f1-gangnam-rev",
+      "seoul-isl-f1-seongbuk",
+      "seoul-isl-f1-seongbuk-rev"
+    ]
+  },
+  "offer": {
+    "silver": [
+      "seoul-isl-kart-yongsan",
+      "seoul-isl-kart-yongsan-rev",
+      "seoul-isl-kart-gangnam",
+      "seoul-isl-kart-gangnam-rev",
+      "seoul-isl-kart-seocho",
+      "seoul-isl-kart-seocho-rev",
+      "seoul-isl-kart-nowon",
+      "seoul-isl-kart-nowon-rev",
+      "seoul-isl-kart-gwangjin",
+      "seoul-isl-kart-gwangjin-rev"
+    ],
+    "gold": [
+      "seoul-isl-gt4-yongsan",
+      "seoul-isl-gt4-yongsan-rev",
+      "seoul-isl-gt4-gangnam",
+      "seoul-isl-gt4-gangnam-rev"
+    ],
+    "platinum": [
+      "seoul-isl-gt3-yongsan",
+      "seoul-isl-gt3-yongsan-rev",
+      "seoul-isl-gt3-gangnam",
+      "seoul-isl-gt3-gangnam-rev"
+    ],
+    "diamond": [
+      "seoul-isl-f1-yongsan",
+      "seoul-isl-f1-yongsan-rev",
+      "seoul-isl-f1-gwangjin",
+      "seoul-isl-f1-gwangjin-rev",
+      "seoul-isl-f1-gangnam",
+      "seoul-isl-f1-gangnam-rev"
     ]
   },
   "seoul": [
@@ -177,8 +234,22 @@
       "roads": []
     },
     {
+      "id": "seoul-isl-kart-gangnam-rev",
+      "name": "강남 카트 블록 서킷 역방향",
+      "location": "서울섬 강남구",
+      "km": 0.44,
+      "roads": []
+    },
+    {
       "id": "seoul-isl-kart-seocho",
       "name": "서초 카트 블록 서킷",
+      "location": "서울섬 서초구",
+      "km": 0.47,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-seocho-rev",
+      "name": "서초 카트 블록 서킷 역방향",
       "location": "서울섬 서초구",
       "km": 0.47,
       "roads": []
@@ -191,8 +262,22 @@
       "roads": []
     },
     {
+      "id": "seoul-isl-kart-yongsan-rev",
+      "name": "용산 카트 블록 서킷 역방향",
+      "location": "서울섬 용산구",
+      "km": 0.44,
+      "roads": []
+    },
+    {
       "id": "seoul-isl-kart-nowon",
       "name": "노원 카트 블록 서킷",
+      "location": "서울섬 노원구",
+      "km": 0.43,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-nowon-rev",
+      "name": "노원 카트 블록 서킷 역방향",
       "location": "서울섬 노원구",
       "km": 0.43,
       "roads": []
@@ -205,8 +290,22 @@
       "roads": []
     },
     {
+      "id": "seoul-isl-kart-gwangjin-rev",
+      "name": "광진 카트 블록 서킷 역방향",
+      "location": "서울섬 광진구",
+      "km": 0.42,
+      "roads": []
+    },
+    {
       "id": "seoul-isl-kart-seongbuk",
       "name": "성북 카트 블록 서킷",
+      "location": "서울섬 성북구",
+      "km": 0.44,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-seongbuk-rev",
+      "name": "성북 카트 블록 서킷 역방향",
       "location": "서울섬 성북구",
       "km": 0.44,
       "roads": []
@@ -215,7 +314,14 @@
       "id": "seoul-isl-gt4-yongsan",
       "name": "용산 시가지 서킷",
       "location": "서울섬 용산구",
-      "km": 1.97,
+      "km": 0.66,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt4-yongsan-rev",
+      "name": "용산 시가지 서킷 역방향",
+      "location": "서울섬 용산구",
+      "km": 0.66,
       "roads": []
     },
     {
@@ -226,10 +332,24 @@
       "roads": []
     },
     {
+      "id": "seoul-isl-gt4-gwangjin-rev",
+      "name": "광진 시가지 서킷 역방향",
+      "location": "서울섬 광진구",
+      "km": 1.96,
+      "roads": []
+    },
+    {
       "id": "seoul-isl-gt4-gangnam",
       "name": "강남 시가지 서킷",
       "location": "서울섬 강남구",
-      "km": 1.96,
+      "km": 0.66,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt4-gangnam-rev",
+      "name": "강남 시가지 서킷 역방향",
+      "location": "서울섬 강남구",
+      "km": 0.66,
       "roads": []
     },
     {
@@ -240,15 +360,36 @@
       "roads": []
     },
     {
+      "id": "seoul-isl-gt4-seongbuk-rev",
+      "name": "성북 시가지 서킷 역방향",
+      "location": "서울섬 성북구",
+      "km": 1.96,
+      "roads": []
+    },
+    {
       "id": "seoul-isl-gt3-yongsan",
       "name": "용산 시가지 서킷",
       "location": "서울섬 용산구",
-      "km": 3.16,
+      "km": 0.8,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-yongsan-rev",
+      "name": "용산 시가지 서킷 역방향",
+      "location": "서울섬 용산구",
+      "km": 0.8,
       "roads": []
     },
     {
       "id": "seoul-isl-gt3-nowon",
       "name": "노원 시가지 서킷",
+      "location": "서울섬 노원구",
+      "km": 3.12,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-nowon-rev",
+      "name": "노원 시가지 서킷 역방향",
       "location": "서울섬 노원구",
       "km": 3.12,
       "roads": []
@@ -261,17 +402,52 @@
       "roads": []
     },
     {
+      "id": "seoul-isl-gt3-gwangjin-rev",
+      "name": "광진 시가지 서킷 역방향",
+      "location": "서울섬 광진구",
+      "km": 3.14,
+      "roads": []
+    },
+    {
       "id": "seoul-isl-gt3-gangnam",
       "name": "강남 시가지 서킷",
       "location": "서울섬 강남구",
-      "km": 3.12,
+      "km": 0.79,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-gangnam-rev",
+      "name": "강남 시가지 서킷 역방향",
+      "location": "서울섬 강남구",
+      "km": 0.79,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-seongbuk",
+      "name": "성북 시가지 서킷",
+      "location": "서울섬 성북구",
+      "km": 2.98,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-gt3-seongbuk-rev",
+      "name": "성북 시가지 서킷 역방향",
+      "location": "서울섬 성북구",
+      "km": 2.98,
       "roads": []
     },
     {
       "id": "seoul-isl-f1-yongsan",
       "name": "용산 시가지 서킷",
       "location": "서울섬 용산구",
-      "km": 4.45,
+      "km": 1.13,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-yongsan-rev",
+      "name": "용산 시가지 서킷 역방향",
+      "location": "서울섬 용산구",
+      "km": 1.13,
       "roads": []
     },
     {
@@ -282,17 +458,52 @@
       "roads": []
     },
     {
+      "id": "seoul-isl-f1-nowon-rev",
+      "name": "노원 시가지 서킷 역방향",
+      "location": "서울섬 노원구",
+      "km": 4.4,
+      "roads": []
+    },
+    {
       "id": "seoul-isl-f1-gwangjin",
       "name": "광진 시가지 서킷",
       "location": "서울섬 광진구",
-      "km": 4.43,
+      "km": 1.13,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-gwangjin-rev",
+      "name": "광진 시가지 서킷 역방향",
+      "location": "서울섬 광진구",
+      "km": 1.13,
       "roads": []
     },
     {
       "id": "seoul-isl-f1-gangnam",
       "name": "강남 시가지 서킷",
       "location": "서울섬 강남구",
-      "km": 4.41,
+      "km": 1.12,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-gangnam-rev",
+      "name": "강남 시가지 서킷 역방향",
+      "location": "서울섬 강남구",
+      "km": 1.12,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-seongbuk",
+      "name": "성북 시가지 서킷",
+      "location": "서울섬 성북구",
+      "km": 3.8,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-f1-seongbuk-rev",
+      "name": "성북 시가지 서킷 역방향",
+      "location": "서울섬 성북구",
+      "km": 3.8,
       "roads": []
     }
   ]

@@ -30,7 +30,7 @@ TTS_SPEED = float(os.environ.get("NPC_TTS_SPEED", "1.2"))
 MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 10초 남짓 opus 는 100KB 안팎
 MAX_TTS_CHARS = 160                # NpcChatService.MAX_SPEECH 와 같음
 # 게임 속 이름을 미리 알려 줘야 '싸피'를 '사피'로 잘못 듣지 않음
-HINT = "김싸피, 싸피야 안녕! 서울섬 광화문광장에서 경복궁, 숭례문, 명동, 독립문 가자."
+HINT = "김싸피, 싸피야 안녕! 서울섬 광화문광장에서 경복궁, 숭례문, 명동, 서울역 가자."
 
 app = FastAPI(title="npc-voice")
 _stt = None

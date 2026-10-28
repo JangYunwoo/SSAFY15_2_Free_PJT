@@ -8,23 +8,23 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 
-/** S9: 섬 미니게임 22개 서버 코인 공식 · 검증 규칙 표 */
+/** S9: 섬 미니게임 21개 서버 코인 공식 · 검증 규칙 표 */
 class GameCatalogRulesTest {
 
-    /** 프런트 src/game/minigames/index.js GAMES (혼자 · 화면에서 도는 22개) */
-    static final List<String> SOLO = List.of("fruit", "fish", "chicken", "bug", "runner", "soccer", "duckboat", "locks", "catchball",
+    /** 프런트 src/game/minigames/index.js GAMES (혼자 · 화면에서 도는 21개) */
+    static final List<String> SOLO = List.of("fruit", "fish", "chicken", "bug", "soccer", "duckboat", "locks", "catchball",
             "feed", "karaoke", "guide", "parade", "flight", "fashion", "claw", "homerun", "conductor", "kpop", "factory", "garden", "stairs");
 
     @Test
-    void 티켓_게임은_화면_목록_22개와_같다() {
+    void 티켓_게임은_화면_목록_21개와_같다() {
         assertThat(GameCatalog.all().values().stream().filter(GameCatalog.Game::solo).map(GameCatalog.Game::id).toList())
                 .containsExactlyInAnyOrderElementsOf(SOLO);
     }
 
-    /** 화면 공식: coins = this.coins?.() ?? this.score (22개 모두 coins() 없음) → 서버 min(점수, 2000) */
+    /** 화면 공식: coins = this.coins?.() ?? this.score (21개 모두 coins() 없음) → 서버 min(점수, 2000) */
     @ParameterizedTest(name = "{0}: 점수 {1} → {2}벨")
     @CsvSource({
-            "fruit,0,0", "fruit,137,137", "fish,412,412", "chicken,130,130", "bug,95,95", "runner,880,880", "soccer,150,150",
+            "fruit,0,0", "fruit,137,137", "fish,412,412", "chicken,130,130", "bug,95,95", "soccer,150,150",
             "duckboat,160,160", "locks,320,320", "catchball,600,600", "feed,900,900", "karaoke,999,999", "guide,700,700",
             "parade,500,500", "flight,330,330", "fashion,640,640", "claw,360,360", "homerun,750,750", "conductor,610,610",
             "kpop,1200,1200", "factory,1100,1100", "garden,1500,1500", "stairs,236,236", "stairs,5000,2000", "garden,2001,2000",

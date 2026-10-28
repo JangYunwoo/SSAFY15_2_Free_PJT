@@ -9,6 +9,8 @@ import { applyVehicleAppearance, instantiateVehicleModel } from './vehicleAppear
 
 export const REWARD_F1_MODEL = 'racing-f1';
 export const F1_REAL_MODEL = 'f1';
+export const F1_REWARD_THUMBNAIL = '/assets/vehicles/racing-f1.png';
+export const F1_REWARD_NAME = '다이아몬드 F1';
 export const GOLD_LIVERY_HEX = '#F2C14E'; // RacingCenter GOLD_LIVERY 와 같은 색
 
 let gold = null; // Promise<boolean> — 접속 동안 한 번만 묻는다 (손님 · 오류 = false)
@@ -34,3 +36,16 @@ export async function withGoldLivery(body, chassis, owned = goldLiveryOwned) {
   const inst = instantiateVehicleModel(body);
   return applyVehicleAppearance(inst, { schemaVersion: 1, paint: { primary: GOLD_LIVERY_HEX } }) ? inst : body;
 }
+
+/** Reward F1 always gets a race livery; season gold overrides the standard crimson. */
+export async function withRewardF1Livery(body, chassis, owned = goldLiveryOwned) {
+  if (chassis?.realModel !== F1_REAL_MODEL) return body;
+  const inst = instantiateVehicleModel(body);
+  const primary = (await owned()) ? GOLD_LIVERY_HEX : '#E4252A';
+  return applyVehicleAppearance(inst, { schemaVersion: 1, paint: { primary } }) ? inst : body;
+}
+
+export const rewardVehicleThumbnail = (vehicle) => vehicle?.thumbnailUrl
+  || (vehicle?.modelCode === REWARD_F1_MODEL ? F1_REWARD_THUMBNAIL : null);
+
+export const rewardVehicleName = (vehicle) => vehicle?.modelCode === REWARD_F1_MODEL ? F1_REWARD_NAME : null;

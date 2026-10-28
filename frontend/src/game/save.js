@@ -6,7 +6,7 @@
 import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
 import { walletApi } from '../api/walletApi.js';
-import { newKey } from '../api/v1.js';
+import { call, newKey } from '../api/v1.js';
 import { gameApi } from '../api/gameApi.js';
 import { MinigameTickets } from './minigameTickets.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
@@ -28,6 +28,8 @@ export class Save {
     this.online = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom = new Map();
     this.member = false; this.authenticated = false; this.owner = 0;
+    this.role = null;
+    this.coinRevision = 0;
     this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
     this.dirty = new Set(); this.timer = null;
     this.tickets = new MinigameTickets(gameApi); // 섬 미니게임 판 티켓 (회원)
@@ -73,9 +75,11 @@ export class Save {
     this.reset();
     const owner = ++this.owner;
     this.member = true; this.authenticated = true; this.online = true;
+    this.role = me.account?.role ?? 'USER';
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.customRevision = 0;
     this.profileLook = null; this.printLook = null; this.customLook = null;
+    this.coinRevision += 1;
     Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
     prefs.replace({});
     try {
@@ -83,7 +87,8 @@ export class Save {
       if (owner !== this.owner) return;
       Object.assign(this.data, { look: pr.look, best: pr.best || {}, dex: pr.dex || {}, house: pr.house || [], pos: pr.position ? { name: p.nickname, ...pr.position } : null });
       this.profileLook = validLook(pr.look) ? normalizeLook(pr.look) : null;
-      this.printLook = this.profileLook?.print ? { print: this.profileLook.print, shirt: this.profileLook.shirt } : null;
+      // Generated clothing is restored only from design_applications via customization state.
+      this.printLook = null;
       prefs.replace(pr.settings || {});
       this.loaded = true;
     } catch { /* 프로필을 못 읽으면 이번 판은 저장하지 않음 (서버의 기록을 기본값으로 덮지 않게) */ }
@@ -93,7 +98,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.member = false; this.authenticated = false; this.online = false;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -105,7 +110,7 @@ export class Save {
   }
   expire() {
     this.reset();
-    this.owner++; this.authenticated = false; this.online = false;
+    this.owner++; this.coinRevision += 1; this.authenticated = false; this.online = false; this.role = null;
     this.customReady = false; this.customBusy = false;
     this.data.coins = 0; this.data.inventory = {}; this.publish();
   }
@@ -113,7 +118,7 @@ export class Save {
     const d = this.data;
     ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house,
       member: this.member, customReady: this.customReady, customBusy: this.customBusy },
-      account: this.member ? { id: d.playerId, nickname: d.name, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
+      account: this.member ? { id: d.playerId, nickname: d.name, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
   async resume() {
     try { await this.adoptMember(await authApi.me()); await this.loadCustomization(); }
@@ -128,6 +133,13 @@ export class Save {
     if (this.member) {
       const owner = this.owner;
       if (!this.authenticated) throw new Error('다시 로그인해 주세요.');
+      const nickname = name.trim();
+      if (nickname !== this.data.name) {
+        const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
+        if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
+        this.data.name = me.player.nickname;
+        if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+      }
       if (!this.customReady) await this.loadCustomization();
       if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
       if (!this.configured) {
@@ -140,7 +152,32 @@ export class Save {
   }
 
   // 서버가 알려 준 벨 잔액 반영 (퀘스트 보상 등)
-  setCoins(balance) { if (!Number.isFinite(balance)) return; this.data.coins = balance; this.publish(); }
+  setCoins(balance) { if (!Number.isFinite(balance)) return; this.coinRevision += 1; this.data.coins = balance; this.publish(); }
+  async refreshCoins() {
+    if (!this.member || !this.authenticated) return;
+    const owner = this.owner, revision = this.coinRevision;
+    const wallet = await walletApi.wallet();
+    if (owner !== this.owner || revision !== this.coinRevision) return;
+    this.setCoins(wallet?.coinBalance);
+  }
+
+  async renameNickname(nickname) {
+    if (!this.member || !this.authenticated) return { ok: false, message: '로그인해 주세요.' };
+    const owner = this.owner;
+    try {
+      const me = await authApi.renameNickname(nickname.trim());
+      if (owner !== this.owner || !this.authenticated) return { ok: false, message: '로그인 상태가 바뀌었어요.' };
+      this.data.name = me.player.nickname;
+      this.data.coins = me.player.coinBalance;
+      this.coinRevision += 1;
+      if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+      this.publish();
+      return { ok: true, nickname: me.player.nickname, coinBalance: me.player.coinBalance };
+    } catch (error) {
+      if (error?.details?.coinBalance != null) this.setCoins(error.details.coinBalance);
+      return { ok: false, message: error?.message || '닉네임을 바꾸지 못했어요.' };
+    }
+  }
 
   // 마지막 위치 (섬 위 자리): 이어하기 하면 여기서 시작
   //  회원은 서버(players.last_position)에 저장 · 다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠
@@ -186,17 +223,6 @@ export class Save {
     return { best: d.best[gameId], isBest: score > prev, myRank: null };
   }
 
-  // 손님 도로 레이스: 서버 없이 이번 접속에서만 보상·코스별 최고 기록 (회원은 서버가 기준)
-  roadRaceGuestResult({ courseId, reward, time }) {
-    if (this.member) return null;
-    const d = this.data, all = d.roadRaceBests || (d.roadRaceBests = {});
-    const prev = all[courseId] ?? null, newBest = time != null && (prev == null || time < prev);
-    if (newBest) all[courseId] = time;
-    d.coins += reward;
-    this.publish();
-    return { best: all[courseId] ?? null, newBest };
-  }
-
   async spend(amount) {
     if (this.member) { toast(LIMITED); return false; }
     const d = this.data;
@@ -208,14 +234,14 @@ export class Save {
   // 택시 요금 → { ok } 또는 { ok:false, message }
   //  회원은 서버 원장에서 빠지고 남은 벨을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
   // at: 내릴 자리 { x, z } (일반 목적지) — 서버가 요금을 다시 계산하는 데 씀
-  async rideTaxi(destination, fare, parcelId, at) {
+  async rideTaxi(destination, fare, parcelId, at, placeCode) {
     if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '벨이 모자라요' };
     if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
     const spot = parcelId || !at ? null : { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 };
     const owner = this.owner, req = `${owner}:${destination}:${fare}:${parcelId || ""}:${spot ? `${spot.x},${spot.z}` : ''}`;
     if (this.taxiPending?.req !== req) this.taxiPending = { req, key: newKey() };
     try {
-      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key, parcelId, spot);
+      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key, parcelId, spot, placeCode);
       this.taxiPending = null;
       if (owner !== this.owner) return { ok: false };
       this.setCoins(r.coinBalance);
@@ -242,8 +268,7 @@ export class Save {
   // ---------- 상점 ----------
   applyCustomization(state) {
     this.customLook = normalizeLook(state.look);
-    const look = this.printLook ? { ...this.customLook, ...this.printLook, top: 'tee' } : this.customLook;
-    Object.assign(this.data, { look, coins: state.coins, inventory: state.inventory, house: state.house });
+    Object.assign(this.data, { look: this.customLook, coins: state.coins, inventory: state.inventory, house: state.house });
     this.configured = state.configured; this.customRevision = state.revision; this.customReady = true;
     this.publish();
   }
@@ -272,9 +297,15 @@ export class Save {
       return { ok: true };
     } catch (e) {
       if (owner === this.owner && e.status && e.status !== 0) this.pendingCustom.delete(signature);
-      if (e.code === 'LAYOUT_CHANGED' && owner === this.owner) await this.loadCustomization().catch(() => {});
+      if (['LAYOUT_CHANGED', 'CUSTOMIZATION_CHANGED'].includes(e.code) && owner === this.owner) await this.loadCustomization().catch(() => {});
       return { ok: false, code: e.code, message: e.message || '저장하지 못했어요. 다시 시도해 주세요.' };
     } finally { if (owner === this.owner) { this.customBusy = false; this.publish(); } }
+  }
+  async applyDrawnHair(creationId) {
+    return this.memberAction(`drawn-hair:${creationId}`, (key) => customizationApi.applyDrawnHair(creationId, this.customRevision, key));
+  }
+  async applyDrawnTop(creationId) {
+    return this.memberAction(`drawn-top:${creationId}`, (key) => customizationApi.applyDrawnTop(creationId, this.customRevision, key));
   }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
   inUse(id) {
@@ -304,6 +335,17 @@ export class Save {
       d.inventory[itemId] -= count; d.coins += sellPrice(it) * count; return null;
     });
   }
+  // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 벨이 모자라면 서버가 아무것도 안 바꾸고 부족한 벨을 알려 줌
+  checkout(outfit) {
+    if (!this.member) return Promise.resolve({ ok: false, message: '피팅룸 구매는 회원만 할 수 있어요.' });
+    const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
+    return this.memberAction(`checkout:${JSON.stringify(sorted)}`, (key) => customizationApi.checkout(sorted, key)).then((result) => {
+      if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none'))) {
+        this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
+      }
+      return result;
+    });
+  }
   // service: wear(무료) · clinic(얼굴) · salon(머리)
   changeLook(patch, service) {
     const d = this.data;
@@ -312,7 +354,7 @@ export class Save {
       if (entries.length !== 1 || service !== 'wear') return { ok: false, message: '상점에서 아이템을 구매한 뒤 장착해 주세요.' };
       const [slot, itemId] = entries[0];
       return this.memberAction(`equip:${slot}:${itemId}`, (key) => customizationApi.equip(slot, itemId, key)).then((result) => {
-        if (result.ok && slot === 'top') {
+        if (result.ok && (slot === 'top' || slot === 'onepiece')) { // 그려 입던 앞판(반팔 티)은 다른 윗옷 · 한벌옷을 입으면 벗음
           this.printLook = null; d.look = { ...this.customLook }; this.store('look'); this.publish();
         }
         return result;
@@ -320,7 +362,7 @@ export class Save {
     }
     return this.trade(() => {
       let cost = 0;
-      // 성형외과(손님): 바뀐 눈 · 코 · 입마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈 · 입은 옷장에서)
+      // 성형외과(손님): 바뀐 눈썹 · 눈 · 코 · 입 · 볼마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서)
       if (service === 'clinic') {
         for (const [, k] of CLINIC_PARTS) {
           if (!(k in patch) || patch[k] === d.look[k] || (k === 'nose' && patch[k] === 'base')) continue;
@@ -340,18 +382,20 @@ export class Save {
     });
   }
   // 👕 옷장: 기본 모습 무료로 바꾸기 (얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색)
-  //  눈 · 입을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
+  //  눈썹 · 눈 · 입 · 볼을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
   changeBase(patch) {
     if (this.member) return this.memberAction(`base:${JSON.stringify(patch)}`, (key) => customizationApi.base(patch, key));
     const d = this.data, next = { ...d.look, ...patch };
+    if ('brows' in patch) next.browItem = 'none';
     if ('eyes' in patch) next.eyeItem = 'none';
     if ('mouth' in patch) next.mouthItem = 'none';
+    if ('cheek' in patch) next.cheekItem = 'none';
     if ('hairStyle' in patch) next.hairItem = 'none';
     d.look = next; this.store('look'); this.publish();
     return Promise.resolve({ ok: true });
   }
   // 👕 코디: 회원은 서버에 (10개까지), 손님은 이번 판에만
-  //  outfit = 회원 { top, hat, faceAcc, backAcc, shoe, pants } · 손님 { top, bottom, hat, acc, shoe, pants }
+  //  outfit = 회원 { top, bottom, onepiece, outer, neckAcc, hat, faceAcc, backAcc, shoe, pants } · 손님 { top, bottom, hat, acc, shoe, pants }
   async outfits() {
     if (this.member) return customizationApi.outfits();
     return { items: [...(this.guestOutfits ||= [])], limit: 10 };
@@ -390,7 +434,13 @@ export class Save {
     return { ok: true, missing };
   }
   // 직접 그린(또는 산) 윗옷 입기: 반팔 티 + 바탕색 + 앞판 그림 (거래소 디자인 버전 id) · 돈 안 듦
-  wearPrint(print, shirt) {
+  async wearPrint(print, shirt) {
+    if (this.member) {
+      const signature = `design:TOP:${print || 'none'}:${shirt || ''}`;
+      return this.memberAction(signature, (key) => print
+        ? customizationApi.applyDesign('TOP', print, this.customRevision, shirt, key)
+        : customizationApi.removeDesign('TOP', this.customRevision, key));
+    }
     this.printLook = { print, shirt };
     this.data.look = { ...this.data.look, top: 'tee', shirt, print };
     this.store('look'); this.publish();

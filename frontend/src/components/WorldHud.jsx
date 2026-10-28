@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../game/casinoTutorial.js';
+import { MARKET_TUTORIAL, marketTutorialKey, hasSeenMarketTutorial, markMarketTutorialSeen } from '../game/marketTutorial.js';
 import CasinoTutorial from './CasinoTutorial.jsx';
 import Dialog from './Dialog.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
@@ -24,14 +25,17 @@ import ReportDialog from './ReportDialog.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
-import RoadRaceHud from './RoadRaceHud.jsx';
-import RoadRoomPanel from './RoadRoomPanel.jsx';
 import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
 import TutorialCard from './TutorialCard.jsx';
 import HomeInvitePanel from './HomeInvitePanel.jsx';
+import OnboardingCard from './OnboardingCard.jsx';
+import { npcOnboarding } from '../game/npcOnboarding.js';
+import { placeDiscovery } from '../game/placeDiscovery.js';
+import { mainStory } from '../game/mainStory.js';
+import MainStoryCard from './MainStoryCard.jsx';
 
-// 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
+// 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 터보/배 가속
 function Joystick({ engine }) {
   const base = useRef(null), id = useRef(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
@@ -114,9 +118,23 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const casino = useUi((s) => s.casino);
   const promptedTutorials = useRef(new Set());
   const [tutorial, setTutorial] = useState({ owner: null, open: false, game: 'slot' });
+  const [marketTutorial, setMarketTutorial] = useState({ owner: null, open: false });
   const casinoGame = !casino || casino.loading || casino.kind === 'poker' ? null : casino.kind === 'roulette' ? 'roulette' : 'slot';
   const tutorialOwner = player?.nickname ? casinoTutorialKey(player, tutorial.game) : null;
   const tutorialOpen = tutorial.open && tutorial.owner === tutorialOwner;
+  const marketOwner = player?.nickname ? marketTutorialKey(player) : null;
+  const marketTutorialOpen = !!marketCamera && marketTutorial.open && marketTutorial.owner === marketOwner;
+
+  useEffect(() => {
+    npcOnboarding.setOwner(account?.id || null);
+    placeDiscovery.setOwner(account?.id || null);
+    mainStory.setOwner(account?.id || null);
+    if (account?.id) void npcOnboarding.refresh();
+    if (account?.id) void placeDiscovery.refresh();
+    if (account?.id) void mainStory.refresh();
+    const storyTimer = account?.id ? setInterval(() => void mainStory.refresh(), 8000) : null;
+    return () => { if (storyTimer) clearInterval(storyTimer); };
+  }, [account?.id]);
 
   useEffect(() => {
     if (!visible || !player?.nickname || !casinoGame) return;
@@ -127,15 +145,28 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   }, [visible, player?.nickname, player?.id, player?.member, casinoGame]);
 
   useEffect(() => {
-    engine?.setCasinoTutorialOpen(tutorialOpen && show);
-    return () => engine?.setCasinoTutorialOpen(false);
-  }, [engine, tutorialOpen, show]);
+    engine?.setTutorialDialogOpen((tutorialOpen || marketTutorialOpen) && show);
+    return () => engine?.setTutorialDialogOpen(false);
+  }, [engine, tutorialOpen, marketTutorialOpen, show]);
+
+  useEffect(() => {
+    if (!visible || !player?.nickname || !marketCamera) return;
+    const owner = marketTutorialKey(player);
+    if (promptedTutorials.current.has(owner)) return;
+    promptedTutorials.current.add(owner);
+    if (!hasSeenMarketTutorial(player)) setMarketTutorial({ owner, open: true });
+  }, [visible, player?.nickname, player?.id, player?.member, marketCamera]);
 
   const closeTutorial = () => {
     markCasinoTutorialSeen(player, tutorial.game);
     setTutorial({ owner: tutorialOwner, open: false, game: tutorial.game });
   };
   const openTutorial = (game) => setTutorial({ owner: casinoTutorialKey(player, game), open: true, game });
+  const closeMarketTutorial = () => {
+    markMarketTutorialSeen(player);
+    setMarketTutorial({ owner: marketOwner, open: false });
+  };
+  const openMarketTutorial = () => setMarketTutorial({ owner: marketTutorialKey(player), open: true });
 
   // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
   useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
@@ -162,8 +193,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             <ResidentsPanel engine={engine} />
             <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
-            {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvival()}>🎯 그림 총 서바이벌 <small>테스트</small></button>}
-            {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvivalCoop()}>👥 그림 총 협동 생존 <small>2~4인</small></button>}
+            {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
+            {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('visit')}>🔑 초대 코드로 놀러 가기</button>}
             {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
@@ -183,6 +214,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </details>
         <VoiceControls engine={engine} />
         <TutorialCard engine={engine} />
+        <MainStoryCard engine={engine} />
+        <OnboardingCard engine={engine} />
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
@@ -192,11 +225,13 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </div>
       {!inside && !mapBig && <QuestTracker engine={engine} />}
       </div>
+      <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
+        title="현재 화면과 오류 정보를 함께 보내요">🐞 디버그 신고</button>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />
-        <button type="button" className="pad-boost" aria-label="초고속 달리기 · 자동차 터보 · 배 가속" {...pad('ShiftLeft')}><b aria-hidden="true">⚡</b></button>
+        <button type="button" className="pad-boost" aria-label="자동차 터보 · 배 가속" {...pad('ShiftLeft')}><b aria-hidden="true">⚡</b></button>
         {/* 건물 안 시점 (키보드 F · C 대신) — 꾸미기·가구 놓기·가게 창이 열려 있을 땐 숨김 */}
         {inside && roomView && !placing && !propertyEditing && !shop && <div className="pad-view" role="group" aria-label="건물 안 시점">
           <button type="button" aria-pressed={!!firstPerson && !roomView.overview} aria-label="1인칭 시점 켜고 끄기" onClick={() => engine?.toggleFirstPerson()}><b aria-hidden="true">👁️</b><small>1인칭</small></button>
@@ -204,11 +239,9 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </div>}
       </div>
       {!inside && <Speedo />}
-      {!inside && <RoadRaceHud engine={engine} />}
-      {!inside && <RoadRoomPanel engine={engine} />}
       {!inside && <CarRidePanel engine={engine} />}
-      {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.to}역 가는 중</span></div>}
-      {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />Shift/⚡를 누르면 초고속으로 달려요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
+      {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.wait !== undefined ? `${ride.to}역 가는 열차 기다리는 중 · ${ride.wait ? `약 ${ride.wait}초 뒤 도착` : '곧 탑승'} · Esc 그만두기` : `${ride.to}역 가는 중`}</span></div>}
+      {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />차에 타면 Shift/⚡로 터보를 쓸 수 있어요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       <PromptOrDialog engine={engine} />
       {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
@@ -219,7 +252,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />
-      <ShopPanel engine={engine} />
+      <ShopPanel engine={engine} onMarketTutorial={openMarketTutorial} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
       <Phone engine={engine} inside={inside} />
@@ -235,6 +268,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </button>
       <ExitConfirm engine={engine} />
       {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
+      {show && marketTutorialOpen && <CasinoTutorial content={MARKET_TUTORIAL} onClose={closeMarketTutorial} />}
       <ReportDialog />
       {visible && engine && <ChatBox engine={engine} />}
       {placing?.kind === 'home' && (

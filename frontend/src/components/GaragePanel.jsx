@@ -11,9 +11,14 @@ import VehiclePreview from './VehiclePreview.jsx';
 import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizationPanel.jsx';
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
+import { npcOnboarding } from '../game/npcOnboarding.js';
 import { createGarageJob } from '../game/garageJob.js';
-import { chooseVehicle, myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
+import { deleteVehicle, myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
+import { canDeleteVehicle, deleteConfirmText, firstGarageTab, garageTabs, gradeSummary } from '../vehicle/ownership.js';
+import { GRADES } from '../game/vehicleModels.js';
 import VehicleCreationEntry from './VehicleCreationEntry.jsx';
+import ShowroomTutorial from './ShowroomTutorial.jsx';
+import { markTutorialSeen, shouldShowTutorial } from '../vehicle/showroomTutorial.js';
 import { createCreationOptions, entryTab, flowOn, MODE, MODE_TAB } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
 import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
@@ -21,6 +26,7 @@ import { singleFlight } from '../vehicle/singleFlight.js';
 import { walletApi } from '../api/walletApi.js';
 import '../styles/vehicleCreation.css';
 import { market } from '../game/market.js';
+import { rewardVehicleName, rewardVehicleThumbnail } from '../game/racingF1.js';
 
 // ============================================================
 //  🚗 내 차 만들기 (MVP 3)
@@ -73,9 +79,14 @@ export default function GaragePanel({ engine }) {
   const [tab, setTab] = useState('draw');
   const [board, setBoard] = useState(null);
   const { phase, job, note: jobNote, notice, retryable, cancelling } = useSyncExternalStore(garageJob.subscribe, garageJob.get);
+  useEffect(() => {
+    if (['working', 'ready', 'error', 'cancelled'].includes(phase)) void npcOnboarding.refresh();
+  }, [phase]);
   const [hint, setHint] = useState('');        // 빈 판·차 고르기처럼 작업과 무관한 안내
   const [small, setSmall] = useState(false);   // 그림이 권장 크기보다 작다는 경고 (막지는 않음)
   const [mine, setMine] = useState(null);
+  const [counts, setCounts] = useState(null);     // 등급별 보유 대수 (차 + 그린 탈것 · 서버 값)
+  const [listKey, setListKey] = useState(0);      // 차를 지우면 그린 탈것 목록(등급 대수)도 다시 받는다
   const [painting, setPainting] = useState(null); // 색을 바꾸는 중인 내 차 (목록 항목)
   const [upload, setUpload] = useState(null);     // 올린 그림 { blob, url, image } (판 대신 씀) · 앞+옆이면 앞모습
   const [sideBoard, setSideBoard] = useState(null);   // 앞+옆: 옆모습 판
@@ -87,8 +98,11 @@ export default function GaragePanel({ engine }) {
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
   const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
+  const [tour, setTour] = useState(false);        // 자동차 매장 안내 (브라우저에서 처음 한 번 · 매장 안내 단추)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
+  const dealer = !!garage?.dealer; // 내부 제작 도구·스모크 테스트용 진입. 실제 매장 동선은 showroom 을 쓴다.
+  const showroom = !!garage?.showroom; // 직원 대화로 연 G 키 차고 — 안내만 추가하고 제작 탭은 열지 않음
   const customDirty = useRef(false); // 꾸미기 탭에 저장 안 한 편집이 있음
   const resume = useRef(false);  // 이번에 연 뒤 아직 사용자가 탭을 고르지 않음 → 작업이 있으면 그리기 탭으로
   const note = hint || jobNote;
@@ -101,7 +115,7 @@ export default function GaragePanel({ engine }) {
 
   useEffect(() => {
     if (!open) return undefined;
-    const first = entryTab(garage.tab || 'draw', creationOptions.get(), { phone: !!garage.phone });
+    const first = entryTab(firstGarageTab(garage.tab, { dealer: !!garage.dealer }), creationOptions.get(), { phone: !garage.dealer });
     setTab(first);
     resume.current = true;
     creationOptions.refresh(accountKey(ui.get()));
@@ -111,7 +125,7 @@ export default function GaragePanel({ engine }) {
     loadMine();
     garageJob.attach();
     return () => garageJob.detach();
-  }, [open, garage?.tab, loadMine]);
+  }, [open, garage?.tab, garage?.dealer, garage?.showroom, loadMine]);
 
   // 미리보기 주소는 짧게 산다. 끝나기 전에 작업을 다시 조회해 새 주소를 받는다
   const previewExpiresAt = job?.artifact?.previewUrlExpiresAt;
@@ -128,7 +142,7 @@ export default function GaragePanel({ engine }) {
     if (open && tab === 'home' && flowOn(opts) === false) setTab('draw');
   }, [open, tab, opts]);
   useEffect(() => {
-    if (open && tab === 'home' && resume.current && RESUME_PHASES.has(phase)) { resume.current = false; setTab('draw'); }
+    if (open && (tab === 'home' || tab === 'mine') && resume.current && RESUME_PHASES.has(phase)) { resume.current = false; setTab('draw'); }
   }, [open, tab, phase]);
 
   // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
@@ -155,7 +169,15 @@ export default function GaragePanel({ engine }) {
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
   useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
 
+  // 매장 직원과 대화해 차고를 처음 열면 브라우저에서 안내를 한 번 보여 준다.
+  useEffect(() => {
+    if (open && shouldShowTutorial({ showroom })) setTour(true);
+    if (!open) setTour(false);
+  }, [open, showroom]);
+
   if (!open) return null;
+
+  const closeTour = () => { markTutorialSeen(); setTour(false); };
 
   // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
   // 꾸미기에 저장 안 한 편집이 있으면 닫기 · 다른 탭 전에 묻는다 (사본은 이 탭에 남아 다음에 이어 고칠 수 있음)
@@ -267,6 +289,7 @@ export default function GaragePanel({ engine }) {
       }
       garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 벨을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
+      void npcOnboarding.refresh();
       const list = await loadMine();
       await engine?.refreshMyCar?.();
       setTab('mine');
@@ -276,6 +299,19 @@ export default function GaragePanel({ engine }) {
     } catch (e) {
       garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? '벨이 모자라요. 미니게임으로 벨을 모아 보세요.' : (e?.message || '저장하지 못했어요'));
     }
+  }
+
+  // 내 차 지우기 (환불 없음 · 기본 차는 버튼 없음). 타던 차면 섬의 차도 기본 차로 바꾼다
+  async function removeCar(v, name) {
+    if (!window.confirm(deleteConfirmText(name))) return;
+    setHint('');
+    try {
+      await deleteVehicle(v.assetId);
+      await loadMine();
+      setListKey((k) => k + 1);
+      await engine?.refreshMyCar?.();
+      setHint(`'${name}'을(를) 지웠어요.`);
+    } catch (e) { setHint(e?.message || '지우지 못했어요'); }
   }
 
   async function pick(assetId) {
@@ -295,21 +331,23 @@ export default function GaragePanel({ engine }) {
 
   const artifact = job?.artifact;
   // 그리기 판이 보이는 동안은 창 높이를 고정하고 판이 남은 칸에 맞춰 줄어든다 (창 안 스크롤 없음)
-  const drawFit = tab === 'draw' && !drawn && phase === 'idle';
+  const drawFit = tab === 'draw' && !drawn && phase === 'idle' && dealer;
   const cells = view === 'both' ? ['front', 'side'] : ['front'];
+  const tabs = garageTabs({ dealer, flow, busy: phase !== 'idle' || !!drawn });
 
   return (
-    <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기" onKeyDown={escape}>
+    <div id="garage" className="panel-back" role="dialog" aria-label="내 차고" onKeyDown={escape}>
       <div className={`panel garage${drawFit ? ' draw-fit' : ''}${flow ? ' vce-on' : ''}`}>
         <div className="shop-head">
-          <h2>🚗 내 차 만들기</h2>
+          <h2>🚗 내 차고</h2>
           <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
+          {showroom && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 매장 안내</button>}
           <button type="button" className="btn shop-x" onClick={close}>닫기</button>
         </div>
 
         <div className={`garage-tabs${flow ? ' vce-tabs' : ''}`}>
-          {flow && <button type="button" className={`btn${tab === 'home' ? ' green' : ''}`} aria-current={tab === 'home' ? 'page' : undefined} onClick={() => { choose('home'); loadMine(); }}>만드는 방식</button>}
-          {!garage.phone && <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} aria-current={flow && tab === 'draw' ? 'page' : undefined} onClick={() => choose('draw')}>그리기</button>}
+          {tabs.includes('home') && <button type="button" className={`btn${tab === 'home' ? ' green' : ''}`} aria-current={tab === 'home' ? 'page' : undefined} onClick={() => { choose('home'); loadMine(); }}>만드는 방식</button>}
+          {tabs.includes('draw') && <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} aria-current={flow && tab === 'draw' ? 'page' : undefined} onClick={() => choose('draw')}>그리기</button>}
           <button type="button" className={`btn${tab === 'mine' ? ' green' : ''}`} aria-current={flow && tab === 'mine' ? 'page' : undefined} onClick={() => { choose('mine'); loadMine(); }}>
             내 차 {mine ? `(${mine.length})` : ''}
           </button>
@@ -326,7 +364,7 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && drawn && (
           <div className="garage-body">
             <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
-              <DrawnRideActions model={model} blob={drawn.blob} sideBlob={drawn.sideBlob} member={member}
+              <DrawnRideActions model={model} blob={drawn.blob} sideBlob={drawn.sideBlob} member={member} onCoins={(b) => engine?.coinsChanged?.(b)}
                 onRide={(perf, savedId) => { if (engine?.rideDrawnVehicle?.(model, perf, savedId)) setDrawn(null); }} />
             )} />
           </div>
@@ -336,11 +374,14 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && (
           <div className={`garage-body${drawn ? ' hidden' : ''}${phase === 'idle' ? ' garage-draw' : ''}`}>
             {/* 판(넓은 화면: 왼쪽 · 앞+옆이면 두 장 나란히) | 보기 방향 · 도구 · 만들기(오른쪽). 폰은 한 줄 도구 + 판 + 버튼, 앞+옆은 탭 */}
-            {phase === 'idle' && aiAsk && (
+            {phase === 'idle' && !dealer && (
+              <p className="garage-note" role="status">진행 중이던 제작 작업 결과를 확인하고 있어요.</p>
+            )}
+            {phase === 'idle' && dealer && aiAsk && (
               <AiConfirm preview={aiAsk.url} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
                 onCancel={cancelAsk} onConfirm={confirmAi} />
             )}
-            {phase === 'idle' && (
+            {phase === 'idle' && dealer && (
               <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}${aiAsk ? ' hidden' : ''}`}><div className="garage-draw-cells">
                 {cells.map((sl) => {
                   const up = sl === 'side' ? sideUpload : upload;
@@ -362,7 +403,7 @@ export default function GaragePanel({ engine }) {
                 })}
               </div></div>
             )}
-            {phase === 'idle' && !aiAsk && (
+            {phase === 'idle' && dealer && !aiAsk && (
               <div className="garage-draw-side">
                 <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
                   <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
@@ -470,27 +511,48 @@ export default function GaragePanel({ engine }) {
 
         {tab === 'mine' && !painting && (
           <div className="garage-body">
-            {member && <DrawnVehicleList engine={engine} />}
+            {member && counts && (
+              <div className="garage-grades" role="status" aria-label="등급별 보유 대수">
+                {gradeSummary(counts).map((g) => (
+                  <span key={g.code} className={`garage-grade${g.full ? ' full' : ''}`} style={{ '--grade': g.color }}>{g.name} <b>{g.count}</b>/{g.limit}</span>
+                ))}
+                <small>등급마다 {gradeSummary(counts)[0].limit}대까지 가질 수 있어요 (차 + 그린 탈것)</small>
+              </div>
+            )}
+            {!dealer && <p className="garage-note">새 차 그리기 · AI 로 만들기는 <b>노원구 자동차 매장</b>에서 할 수 있어요.</p>}
+            {hint && <p className="garage-note" role="status">{hint}</p>}
+            {member && <DrawnVehicleList key={listKey} engine={engine} onCounts={setCounts} />}
             {!mine && <p className="garage-note">불러오는 중…</p>}
-            {mine?.length === 0 && <p className="garage-note">아직 만든 차가 없어요. <b>그리기</b>에서 첫 차를 만들어 보세요!</p>}
+            {mine?.length === 0 && <p className="garage-note">아직 만든 차가 없어요. 자동차 매장에서 첫 차를 만들어 보세요!</p>}
             <div className="garage-list">
-              {mine?.map((v) => (
-                <div key={v.assetId} className="garage-card-wrap">
-                  <button type="button" className="garage-card" onClick={() => pick(v.assetId)}>
-                    {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">🚗</span>}
-                    <b>{market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차'}</b>
-                    <small>{new Date(v.createdAt).toLocaleDateString()}</small>
-                    <em>이 차로 타기</em>
-                  </button>
-                  <button type="button" className="btn garage-paint" onClick={() => setPainting(v)}>
-                    {v.appearance?.paint?.primary && <i className="paint-dot" style={{ background: v.appearance.paint.primary }} />}
-                    🎨 색 바꾸기
-                  </button>
-                </div>
-              ))}
+              {mine?.map((v) => {
+                const name = rewardVehicleName(v) || market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차';
+                const thumbnail = rewardVehicleThumbnail(v);
+                const grade = GRADES[v.grade] ?? GRADES.COMMON;
+                return (
+                  <div key={v.assetId} className="garage-card-wrap" data-asset={v.assetId}>
+                    <button type="button" className="garage-card" onClick={() => pick(v.assetId)}>
+                      <span className="garage-card-pics">
+                        {thumbnail ? <img src={thumbnail} alt="" /> : <span className="garage-noimg">🚗</span>}
+                        {v.sourceUrl && <img className="garage-source" src={v.sourceUrl} alt="이 차를 만든 그림" />}
+                      </span>
+                      <b>{name}</b>
+                      <small><i className="garage-grade-dot" style={{ background: grade.color }} />{grade.name} · {new Date(v.createdAt).toLocaleDateString()}</small>
+                      <em>이 차로 타기</em>
+                    </button>
+                    <button type="button" className="btn garage-paint" onClick={() => setPainting(v)}>
+                      {v.appearance?.paint?.primary && <i className="paint-dot" style={{ background: v.appearance.paint.primary }} />}
+                      🎨 색 바꾸기
+                    </button>
+                    {canDeleteVehicle(v) && <button type="button" className="btn garage-delete" onClick={() => removeCar(v, name)}>지우기</button>}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
+
+        {tour && <ShowroomTutorial onClose={closeTour} />}
       </div>
     </div>
   );

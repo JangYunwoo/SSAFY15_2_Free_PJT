@@ -1,0 +1,25 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>경기 전 튜토리얼 검증</title><style>html,body{margin:0;overflow:hidden}#view{display:block;width:100vw;height:100vh}#miniOverlay{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center}.panel{pointer-events:auto}#miniHud{display:none}</style></head><body><canvas id="view" tabindex="0"></canvas><div id="miniHud"></div><div id="miniOverlay"></div><script type="module">
+import '/src/styles/style.css';
+import * as THREE from 'three';
+import {BattleRoyaleGame,demoBattleArt} from '/src/game/minigames/battleRoyale.js';
+import {handleBattleKeyDown} from '/src/game/minigames/battleKeyboard.js';
+import {defaultLook} from '/src/game/character.js';
+import {ui} from '/src/game/ui.js';
+import {call} from '/src/api/v1.js';
+const keys=new Set(),params=new URLSearchParams(location.search),manual=params.has('manual'),live=params.has('live'),look=defaultLook();ui.set({player:live?(await call('GET','/me')).player:{id:'tutorial-fixture-account'},mode:'mini'});
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+const game=new BattleRoyaleGame({ctx:{save:{look}},onEnd:()=>{},onFloat:()=>{}});game.setPlayer(look);game.resize(innerWidth/innerHeight);
+const bank=Object.fromEntries(['pistol','rifle','shotgun'].map(category=>[category,{revision:7,art:structuredClone(demoBattleArt())}]));
+for(const entry of Object.values(bank)){const pixels=new Array(192*120*4).fill(0);pixels.splice((60*192+96)*4,4,255,210,80,255);entry.art.scope={enabled:true,integrated:true,anchor:{x:.5,y:.25},pixels};}
+const calls={mine:0,practice:0,create:0,saveArt:0};
+if(live){const factory=game.makeClient.bind(game);game.makeClient=epoch=>{const client=factory(epoch);for(const name of ['mine','practice','create']){const original=client[name].bind(client);client[name]=(...args)=>{calls[name]++;return original(...args);};}return client;};}
+else game.makeClient=()=>({artworks:async()=>({items:bank}),leave:async()=>{},mine:async()=>{calls.mine++;return null;},practice:async()=>{calls.practice++;},create:async()=>{calls.create++;},input:()=>-1});
+await game.openWorkshop();await game.viewmodel.ready;let clock=0,previous=performance.now();
+const draw=dt=>{clock+=dt;game.update(dt,clock,keys);game.renderScene(renderer);};
+window.tutorialAudit={game,renderer,bank:live?game.bank:bank,calls,keys,step:(n=1)=>{for(let i=0;i<n;i++)draw(.05);},capture:()=>game.renderScene(renderer)};
+addEventListener('keydown',e=>handleBattleKeyDown(game,e,keys));addEventListener('keyup',e=>keys.delete(e.code));
+const canvas=document.querySelector('#view');canvas.addEventListener('pointerdown',e=>e.button===2?game.secondaryDown(e):game.pointerDown(e));addEventListener('pointerup',e=>game.pointerUp(e));canvas.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{keys.clear();game.cancelInput();});
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);game.resize(innerWidth/innerHeight);});
+if(!manual)renderer.setAnimationLoop(now=>{const dt=Math.min(.05,(now-previous)/1000);previous=now;draw(dt);});else draw(.016);
+window.fixtureReady=true;
+</script></body></html>

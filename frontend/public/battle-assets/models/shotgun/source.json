@@ -1,0 +1,13 @@
+{
+  "creator": "Kenney",
+  "pack": "Blaster Kit 2.1",
+  "asset": "blaster-g",
+  "license": "CC0-1.0",
+  "source": "https://kenney.nl/assets/blaster-kit",
+  "archive": "https://kenney.nl/media/pages/assets/blaster-kit/261d80a716-1753959510/kenney_blaster-kit_2.1.zip",
+  "originalGlbSha256": "1798d7ff656116d04df516dffceceea3be174598a384a48d632b0ef1adf204cd",
+  "modifications": [
+    "Original geometry preserved; purple/orange/yellow palette changed to graphite and muted bronze.",
+    "Runtime grip/muzzle alignment, metal material, mechanical details and independent slide/magazine or pump animation."
+  ]
+}

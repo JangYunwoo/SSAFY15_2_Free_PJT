@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { VehicleConfig } from '../VehicleConfig';
 import type { WheelState } from '../VehiclePhysics';
 import { WHEEL_OFF, type VehicleVisual } from '../VehicleVisual';
+import { staticSuspensionLength } from '../suspension';
 import { helmetTexture, liveryMaterial, numberTexture, rimMaterial, tyreMaterial, type Livery } from './F1Livery';
 import { SteeringWheel, type DashState } from './SteeringWheel';
 
@@ -302,6 +303,7 @@ export class GltfF1Visual implements VehicleVisual {
       const mount = new THREE.Object3D();
       mount.position.set(src.position.x, wc.position.y, src.position.z);
       const steer = new THREE.Object3D();
+      steer.position.y = -staticSuspensionLength(config);
       const spin = new THREE.Object3D();
       spin.scale.x = wc.position.z > 0 ? TYRE_WIDTH_SCALE.rear : TYRE_WIDTH_SCALE.front;
       const wheelNear = instance(src.getObjectByName(`${name}_LOD0`)!);

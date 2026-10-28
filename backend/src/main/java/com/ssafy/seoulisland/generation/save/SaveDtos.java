@@ -61,7 +61,8 @@ public final class SaveDtos {
             UUID activeCustomizationId,
             String bodyClass,
             String grade,
-            String modelCode) {
+            String modelCode,
+            String sourceUrl) {
     }
 
     public record ActiveVehicleRequest(

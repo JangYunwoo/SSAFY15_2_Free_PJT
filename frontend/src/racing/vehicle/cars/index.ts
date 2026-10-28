@@ -1,4 +1,6 @@
 import { IslandKartVisual } from './IslandKartVisual';
+import { IslandCarVisual } from './IslandCarVisual';
+import { islandLook } from '../../islandLook';
 import type { EngineSoundProfile } from '../../audio/EngineSound';
 import { buildGearbox, buildPhysics, buildSound } from '../catalog/build';
 import { carInfo, resolveCarId, type CarInfo } from '../catalog';
@@ -33,6 +35,11 @@ export interface CarDefinition extends CarInfo {
 const boxKart = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('kart') === 'box';
 
 function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent, f1?: F1Livery, seated = false): VehicleVisual {
+  // 서울섬 그림체 레이스: GT4 · GT3 · F1 도 섬 차체 (보이는 모델만 · 물리 그대로)
+  if (islandLook.on && (spec.body === 'gt4' || spec.body === 'gt3' || spec.body === 'f1')) {
+    const paint = spec.body === 'f1' ? (f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2)).primary : color ?? spec.color; // F1 = 팀 색
+    return new IslandCarVisual(physics, spec, paint, accent).optimize();
+  }
   if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
   if (spec.cls === 'formula') {
     const [, width, , wheelbase] = spec.dims;
@@ -78,8 +85,12 @@ export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Li
       // 그린 몸통은 나만 (같은 차 AI 팀메이트는 driver 1 → 틀 + 색)
       if (body && !driver) return new DrawnBodyVisual(physics, spec, body());
       const paint = color ?? livery?.color ?? spec.color;
-      // F1: 팀 리버리 대신 그린 차 색 · 옆면 그림으로 만든 F1 리버리 (6b). 다른 틀: 도장 재질에 무늬 · 옆면 그림
-      const f1 = livery && spec.body === 'f1' ? drawnF1Livery(paint, livery.accent ?? spec.accent ?? 0xf2f2f2, livery.art ?? null) : undefined;
+      // F1 기본 차량의 단색 변경은 팀 디테일을 유지한다. 그린 차 무늬·그림만 별도 리버리로 만든다.
+      const f1 = livery && spec.body === 'f1'
+        ? livery.pattern || livery.art
+          ? drawnF1Livery(paint, livery.accent ?? spec.accent ?? 0xf2f2f2, livery.art ?? null)
+          : { ...liveryFor(spec.id, spec.color, spec.accent ?? 0xf2f2f2), primary: paint, noseTip: paint, flap: paint }
+        : undefined;
       const v = visualFor(spec, physics, paint, driver, livery?.accent ?? spec.accent, f1, seated);
       if (livery && spec.body !== 'f1') applyLook(v.root, paint, livery);
       return v;

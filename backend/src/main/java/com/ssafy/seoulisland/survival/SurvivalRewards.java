@@ -28,6 +28,7 @@ final class SurvivalRewards {
     }
     static List<String> available(SurvivalMatch.Fighter p) {
         List<String> pool=new ArrayList<>(List.of("power"));
+        for(String kind:List.of("crit","range","dash","sustain"))if(growth(p,kind)<5)pool.add(kind);
         if(p.maxHp<10||p.hp<p.maxHp)pool.add("heal");
         if(p.burst<5)pool.add("burst");if(p.pellets<5)pool.add("pellets");if(p.rate<2.5)pool.add("haste");if(p.speed<1.7)pool.add("speed");
         if(p.pierce>0)pool.add("pierce");if(p.ricochet>0)pool.add("ricochet");if(p.blast>0)pool.add("blast");
@@ -44,9 +45,17 @@ final class SurvivalRewards {
         return List.copyOf(cards);
     }
     static List<Card> boss(SurvivalMatch.Fighter p){return List.of("pierce","ricochet","blast").stream().map(kind->new Card(UUID.randomUUID().toString(),kind,"legendary",p.level,"boss")).toList();}
+    static int growth(SurvivalMatch.Fighter p,String kind){return switch(kind){case "crit"->p.crit;case "range"->p.range;case "dash"->p.dash;case "sustain"->p.sustain;default->0;};}
+    static double extra(String key){return RULES.path("extras").path(key).asDouble();}
+    static int sustainNeed(SurvivalMatch.Fighter p){return (int)Math.max(extra("sustainMin"),extra("sustainBase")-extra("sustainReduction")*p.sustain);}
     static void apply(SurvivalMatch.Fighter p,Card card) {
         JsonNode t=tier(card.rarity());
+        int gain=rank(card)+1;
         switch(card.kind()) {
+            case "crit" -> p.crit=Math.min(5,p.crit+gain);
+            case "range" -> p.range=Math.min(5,p.range+gain);
+            case "dash" -> p.dash=Math.min(5,p.dash+gain);
+            case "sustain" -> p.sustain=Math.min(5,p.sustain+gain);
             case "pierce" -> p.pierce+=card.source().equals("boss")?1:rank(card)+1;
             case "ricochet" -> p.ricochet+=card.source().equals("boss")?1:rank(card)+1;
             case "blast" -> p.blast+=card.source().equals("boss")?1:rank(card)+1;

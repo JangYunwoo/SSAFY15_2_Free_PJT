@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { CHASSIS_GROUPS, PIT_GHOST_GROUPS, type PhysicsWorld } from '../physics/PhysicsWorld';
 import { COUNTDOWN, type RaceManager, type Racer } from '../race/RaceManager';
-import type { CarState, RoomClient, SnapMessage } from './RoomClient';
+import type { ArcadeAction, CarState, RoomClient, SnapMessage } from './RoomClient';
 
 /** 다른 차는 받은 위치보다 이만큼 과거에 둔다 (두 상태 사이 보간, F1 레포 net/protocol INTERP_DELAY). */
 export const INTERP_DELAY = 110;
@@ -11,6 +11,12 @@ export const STATE_HZ = 20;
 const MAX_EXTRAPOLATION = 300;
 /** 차마다 남기는 상태 수 (20Hz ≈ 1.5초). */
 const BUFFER = 30;
+/** 다른 차가 이만큼(초) 거의 서 있으면(자리 비움 · 결승 뒤) 통과되는 차로: 뒤차가 막혀 못 들어오지 않게. */
+const PARKED_S = 3;
+/** 거의 서 있음 (m/s). */
+const PARKED_SPEED = 1;
+/** 이만큼(ms) 새 상태가 없으면 끊긴 차. */
+const STALE_MS = 1000;
 
 /** 세션이 네트워크 쪽에 넘기는 것 (레이스 장면이 만들어진 뒤). */
 export interface NetView {
@@ -25,6 +31,8 @@ export interface NetView {
 interface Remote {
   racer: Racer;
   states: { t: number; s: CarState }[];
+  /** 거의 서 있던 시간 (s). */
+  parked: number;
 }
 
 const _pos = new THREE.Vector3();
@@ -65,8 +73,21 @@ export class NetRace {
         return;
       }
       racer.vehicle.physics.body.setBodyType(rapier.RigidBodyType.KinematicPositionBased, true);
-      this.remotes.set(slot, { racer, states: [] });
+      this.remotes.set(slot, { racer, states: [], parked: 0 });
     });
+  }
+
+  owns(slot: number): boolean {
+    return this.ownedSlots.has(slot);
+  }
+
+  sendArcade(slot: number, action: ArcadeAction): void {
+    this.client.arcade(slot, action);
+  }
+
+  onArcade(handler: (slot: number, action: ArcadeAction) => void): () => void {
+    this.client.onArcade = handler;
+    return () => { if (this.client.onArcade === handler) this.client.onArcade = null; };
   }
 
   /** 물리 한 걸음 전: 출발 신호를 서버 시계로, 다른 차를 보간 자리로. */
@@ -82,6 +103,13 @@ export class NetRace {
     }
     const t = now - INTERP_DELAY;
     for (const remote of this.remotes.values()) this.place(remote, t, dt);
+    // 결승을 지난 차 · 오래 선 다른 차는 통과되는 차로 (결승선 바로 뒤에 선 차에 뒤차들이 막혀 미완주가 되던 것)
+    for (const remote of this.remotes.values()) {
+      const on = remote.racer.finished || remote.parked > PARKED_S;
+      // 다시 달리기 시작한 차는 둘레가 비었을 때만 다시 부딪히게 (겹친 채 되돌리면 튕겨 나감)
+      if (on || !overlapsAny(remote.racer, view.racers)) ghost(remote.racer, on);
+    }
+    for (const { racer } of this.owned) if (racer.finished) ghost(racer, true);
   }
 
   /** 물리 한 걸음 뒤: 이 브라우저 차 상태를 보냄 (초당 20번). */
@@ -105,6 +133,7 @@ export class NetRace {
   dispose(): void {
     this.client.onStates = null;
     this.client.onSnap = null;
+    this.client.onArcade = null;
     this.view = null;
   }
 
@@ -159,6 +188,9 @@ export class NetRace {
     // 바퀴: 조향은 상태에서, 굴림은 차 방향 속도로.
     _fwd.set(0, 0, -1).applyQuaternion(_q);
     const forward = sb[8] * _fwd.x + sb[9] * _fwd.y + sb[10] * _fwd.z;
+    // 거의 섰거나 위치가 끊긴 차(1초 넘게 새 상태 없음: 연결 끊김 · 서버가 안 받음)는 서 있는 셈
+    const stale = t - buf[buf.length - 1].t > STALE_MS;
+    remote.parked = stale || Math.hypot(sb[8], sb[10]) < PARKED_SPEED ? remote.parked + dt : 0;
     const config = v.config;
     v.physics.wheels.forEach((w, i) => {
       w.grounded = true;
@@ -167,4 +199,17 @@ export class NetRace {
       w.spin += (forward * dt) / config.wheelRadius;
     });
   }
+}
+
+/** 차끼리 부딪히지 않는 차로 / 되돌림 (피트 레인 고스트와 같은 충돌 그룹, AI 도 이 차를 피하지 않음). */
+function ghost(racer: Racer, on: boolean): void {
+  const collider = racer.vehicle.physics.collider;
+  const groups = on ? PIT_GHOST_GROUPS : CHASSIS_GROUPS;
+  if (collider.collisionGroups() !== groups) collider.setCollisionGroups(groups);
+}
+
+/** 다른 차와 겹칠 만큼 가까움 (m). */
+function overlapsAny(racer: Racer, all: readonly Racer[]): boolean {
+  const p = racer.vehicle.position;
+  return all.some((o) => o !== racer && o.vehicle.position.distanceTo(p) < 5);
 }

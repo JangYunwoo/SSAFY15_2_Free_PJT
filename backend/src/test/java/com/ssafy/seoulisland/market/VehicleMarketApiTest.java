@@ -356,6 +356,79 @@ class VehicleMarketApiTest {
         assertThat(owner(asset)).isEqualTo(buyer.id());
     }
 
+    @Test
+    @DisplayName("등급별 5대: 일반 탈것이 가득이면 거래소 구매 · AI 저장 409 (벨 · 주인 그대로), 하나 지우면 살 수 있다")
+    void 등급별_한도() {
+        Player seller = newPlayer(0), buyer = newPlayer(1000);
+        String asset = savedVehicle(seller);
+        String job = new GenerationFixtures(api(), jdbc).succeededJob(buyer.session());
+        for (int i = 0; i < 5; i++) seedDrawn(buyer);
+        String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
+
+        Res full = buy(buyer, listing, "\"1\"", key());
+        assertThat(full.status()).as(full.body().toString()).isEqualTo(409);
+        assertThat(full.code()).isEqualTo("VEHICLE_GRADE_LIMIT");
+        assertThat(balance(buyer)).isEqualTo(1000);
+        assertThat(owner(asset)).isEqualTo(seller.id());
+
+        Res save = api().sendWithHeaders("POST", "/api/v1/generation-jobs/" + job + "/save", null,
+                Map.of("Idempotency-Key", key(), "Cookie", buyer.session()));
+        assertThat(save.status()).as(save.body().toString()).isEqualTo(409);
+        assertThat(save.code()).isEqualTo("VEHICLE_GRADE_LIMIT");
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id = ?::uuid", buyer.id())).isZero();
+
+        jdbc.update("UPDATE drawn_vehicles SET deleted_at = now() WHERE id = (SELECT id FROM drawn_vehicles WHERE owner_player_id = ?::uuid AND deleted_at IS NULL LIMIT 1)", buyer.id());
+        assertThat(buy(buyer, listing, "\"1\"", key()).status()).isEqualTo(201);
+        assertThat(owner(asset)).isEqualTo(buyer.id());
+    }
+
+    @Test
+    @DisplayName("내 차 지우기: 204 · 목록 · 판매 글 · 장착에서 빠지고 환불 없음, 원본 그림은 목록에 보이다 정리 대상이 된다. 남의 차 · 다시 지우기 404 · 기본 차 422")
+    @SuppressWarnings("unchecked")
+    void 차_지우기() {
+        Player me = newPlayer(500), other = newPlayer(0);
+        String asset = savedVehicle(me);
+        Map<String, Object> mine = get(me, "/api/v1/me/assets?type=VEHICLE").list("items").stream()
+                .map(row -> (Map<String, Object>) row).filter(row -> asset.equals(row.get("assetId"))).findFirst().orElseThrow();
+        assertThat((String) mine.get("sourceUrl")).as("만든 그림이 내 차 목록에 함께").isNotBlank();
+        String source = jdbc.queryForObject("""
+                SELECT i.uploaded_file_id::text FROM generated_assets ga
+                  JOIN generation_job_inputs i ON i.generation_job_id = ga.generation_job_id AND i.view_role = 'FRONT'
+                 WHERE ga.owned_asset_id = ?::uuid
+                """, String.class, asset);
+        assertThat(count("SELECT count(*) FROM uploaded_files WHERE id = ?::uuid AND expires_at IS NULL", source)).isEqualTo(1);
+        String listing = (String) listVehicle(me, asset, 100, key()).body().get("id");
+        assertThat(selectVehicle(me, asset).status()).isEqualTo(200);
+
+        assertThat(write(other, "DELETE", "/api/v1/me/assets/" + asset, null, null, null).status()).isEqualTo(404);
+        Res deleted = write(me, "DELETE", "/api/v1/me/assets/" + asset, null, null, null);
+        assertThat(deleted.status()).as(String.valueOf(deleted.body())).isEqualTo(204);
+
+        assertThat(assetIds(me)).doesNotContain(asset);
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE id = ?::uuid AND lifecycle_status = 'BURNED'", asset)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM vehicle_listings WHERE id = ?::uuid AND status = 'CANCELLED'", listing)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM player_vehicle_selections WHERE vehicle_asset_id = ?::uuid", asset)).isZero();
+        assertThat(count("SELECT count(*) FROM uploaded_files WHERE id = ?::uuid AND expires_at IS NOT NULL", source)).isEqualTo(1);
+        assertThat(balance(me)).isEqualTo(500);
+        assertThat(selectVehicle(me, asset).status()).as("지운 차는 다시 고를 수 없음").isEqualTo(422);
+        assertThat(write(me, "DELETE", "/api/v1/me/assets/" + asset, null, null, null).status()).isEqualTo(404);
+
+        Res base = write(me, "POST", "/api/v1/me/base-vehicle", null, key(), null);
+        String baseCar = (String) base.body().get("vehicleAssetId");
+        Res kept = write(me, "DELETE", "/api/v1/me/assets/" + baseCar, null, null, null);
+        assertThat(kept.status()).isEqualTo(422);
+        assertThat(kept.details().get("reason")).isEqualTo("BASE_VEHICLE");
+        assertThat(assetIds(me)).contains(baseCar);
+    }
+
+    private void seedDrawn(Player p) {
+        UUID op = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?::uuid, 'SEED', ?, ?, 'COMMITTED')",
+                op, p.id(), "seed-" + op, "0".repeat(64));
+        jdbc.update("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?::uuid, 'seed', 1, '{}', '{}', 'open-common', ?)",
+                UUID.randomUUID(), p.id(), op);
+    }
+
     // --- 도우미 -------------------------------------------------------------
 
     private record Player(String session, String id, String csrfHeader, String csrfToken) {

@@ -426,7 +426,29 @@ const SOUND: Record<EngineType, EngineSoundProfile> = {
 };
 
 export function buildSound(spec: CarSpec): EngineSoundProfile {
-  return SOUND[spec.engine];
+  const base = SOUND[spec.engine];
+  if (spec.body === 'kart') return {
+    ...base,
+    idleHz: 52,
+    redlineHz: 205,
+    synthGain: 0.28,
+    noise: 0.05,
+    distortion: 2,
+    filterMin: 700,
+    filterMax: 2400,
+    volume: 0.52,
+  };
+  if (spec.body === 'f1') return {
+    ...base,
+    redlineHz: 610,
+    synthGain: 0.62,
+    noise: 0.16,
+    distortion: 14,
+    filterMin: 1100,
+    filterMax: 7200,
+    volume: 0.95,
+  };
+  return base;
 }
 
 // --- ratings ---------------------------------------------------------------

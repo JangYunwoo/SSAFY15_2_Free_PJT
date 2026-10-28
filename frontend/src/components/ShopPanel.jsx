@@ -10,6 +10,7 @@ import DrawingStudio from './DrawingStudio.jsx';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ServerMarket from './ServerMarket.jsx';
 import Wardrobe from './Wardrobe.jsx';
+import Portrait from './Portrait.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
 import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
@@ -110,7 +111,7 @@ function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
   );
 }
 
-// 성형외과(손님): 성형외과에서만 파는 눈·코·입 · 부위마다 따로 값 (기본 눈·입은 옷장에서 무료)
+// 성형외과(손님): 성형외과에서만 파는 눈썹·눈·코·입·볼 · 부위마다 따로 값 (기본 눈썹·눈·입·볼은 옷장에서 무료)
 function Clinic({ engine, player }) {
   const look = normalizeLook(player.look);
   const now = () => Object.fromEntries(CLINIC_PARTS.map(([, k]) => [k, look[k]]));
@@ -120,13 +121,13 @@ function Clinic({ engine, player }) {
   const set = (k, v) => { const d = { ...draft, [k]: v }; setDraft(d); engine.previewLook(d); };
   return (
     <>
-      <p className="shop-desc">거울을 보며 눈·코·입을 따로 골라요. 기본 눈·입은 옷장에서 무료로 바꿀 수 있어요.</p>
+      <p className="shop-desc">거울을 보며 눈썹·눈·코·입·볼을 따로 골라요. 기본 눈썹·눈·입·볼은 옷장에서 무료로 바꿀 수 있어요.</p>
       {CLINIC_PARTS.map(([slot, k, label]) => (
         <div className="opt" key={slot}><span>{label}</span>
           <div className="chips">
-            {k === 'nose' && <button type="button" className={`chip${draft.nose === 'base' ? ' on' : ''}`} onClick={() => set('nose', 'base')}>기본 코</button>}
+            {k === 'nose' && <button type="button" className={`chip face-chip${draft.nose === 'base' ? ' on' : ''}`} onClick={() => set('nose', 'base')}><Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={30} part="nose" />기본 코</button>}
             {customItems('face').filter((it) => it.slot === slot).map((it) => (
-              <button key={it.id} type="button" className={`chip${draft[k] === it.patch[k] ? ' on' : ''}`} onClick={() => set(k, it.patch[k])}>{it.name} · {it.price}벨</button>
+              <button key={it.id} type="button" className={`chip face-chip${draft[k] === it.patch[k] ? ' on' : ''}`} onClick={() => set(k, it.patch[k])}><Portrait look={{ ...look, [k]: it.patch[k], hat: 'none' }} size={30} part={k} />{it.name} · {it.price}벨</button>
             ))}
           </div>
         </div>
@@ -196,17 +197,6 @@ function Furniture({ engine, player, openStudio, startTab }) {
           : <span className="shop-hint">산 가구는 종로 내 집에 놓을 수 있어요</span>}
       </div>
       </>}
-    </>
-  );
-}
-
-// 자동차 매장: 주민 작품 · 내 작품 · 판매 수익 (매장이 직접 파는 차는 없음)
-function CarDealer({ engine, player, openStudio, startTab }) {
-  const [tab, setTab] = useState(startTab || 'market');
-  return (
-    <>
-      <div className="shop-tabs">{MARKET_TABS.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
-      <MarketTab tab={tab} engine={engine} player={player} kind="car" onNew={() => openStudio('car')} />
     </>
   );
 }
@@ -436,9 +426,9 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
+const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
 
-export default function ShopPanel({ engine }) {
+export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);
   const player = useUi((s) => s.player);
   const account = useUi((s) => s.account);
@@ -450,9 +440,10 @@ export default function ShopPanel({ engine }) {
   useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   useEffect(() => { setDrawing(null); }, [shop?.kind, player?.id, player?.nickname]);
   if (!shop || !player || !engine) return null;
+  if (shop.kind === 'cardealer') return null; // 자동차 매장은 직원 대화 뒤 차고 화면을 직접 연다.
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, bank: Bank, fishmarket: FishMarket }[shop.kind];
+  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
   if (shop.kind === 'realty') return <RealtyShop key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} startTab={shop.tab} remote={!!shop.remote} onClose={close} />; // 부동산 건물 안 · 매물 앞에서 여는 가게 창
   return (
@@ -460,8 +451,8 @@ export default function ShopPanel({ engine }) {
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} style={drawing || studio ? { display: 'none' } : undefined} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
         {account && ['boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="상점 종류"><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>기본 아이템</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>주민 작품 거래소</button></nav>}
-        {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'salon' ? 'hair' : ['furniture', 'homeEdit'].includes(shop.kind) ? 'furniture' : 'top')}>🎨 직접 그려서 만들기</button>}
-        {player.member && section === 'market' && ['boutique', 'furniture'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={setStudio} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${player.id}:${shop.kind}:${shop.parcelId || ''}:${again}`} engine={engine} player={player} parcelId={shop.parcelId} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />}
+        {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'boutique' ? 'top' : shop.kind === 'salon' ? 'hair' : 'furniture')}>🎨 직접 그려서 만들기</button>}
+        {player.member && section === 'market' && ['boutique', 'furniture'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={setStudio} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${player.id}:${shop.kind}:${shop.parcelId || ''}:${again}`} engine={engine} player={player} parcelId={shop.parcelId} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} onTutorial={shop.kind === 'fishmarket' ? onMarketTutorial : undefined} />}
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
       {drawing && <DrawingStudio key={`${player.id || player.nickname}:${drawing}`} kind={drawing} player={player} engine={engine} onClose={() => setDrawing(null)} />}

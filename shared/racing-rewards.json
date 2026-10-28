@@ -3,9 +3,9 @@
   "seasonWeeks": 6,
   "compress": { "keep": 0.5, "add": 250 },
   "promotion": {
-    "gold": { "kind": "item", "ref": "racing_suit", "label": "레이싱 슈트", "emoji": "🏁" },
-    "platinum": { "kind": "item", "ref": "racing_trophy", "label": "GT3 승급 트로피", "emoji": "🏆" },
-    "diamond": { "kind": "vehicle", "ref": "racing-f1", "label": "레이싱 리그 F1 (섬 차고)", "emoji": "🏎️" }
+    "gold": { "kind": "item", "ref": "racing_suit", "label": "레이싱 슈트", "emoji": "🏁", "coins": 1000 },
+    "platinum": { "kind": "item", "ref": "racing_trophy", "label": "GT3 승급 트로피", "emoji": "🏆", "coins": 2500 },
+    "diamond": { "kind": "vehicle", "ref": "racing-f1", "label": "레이싱 리그 F1 (섬 차고)", "emoji": "🏎️", "coins": 5000 }
   },
   "season": {
     "podium": [
@@ -19,5 +19,11 @@
     "badgeEmoji": { "silver": "⚪", "gold": "🟡", "platinum": "💠", "diamond": "💎" }
   },
   "daily": { "title": "👑 오늘의 서킷 왕", "coins": 500 },
+  "diamondTitles": [
+    { "code": "the-pilot", "label": "The Pilot" },
+    { "code": "fast-and-furious", "label": "Fast & Furious" },
+    { "code": "the-fastest", "label": "The Fastest" },
+    { "code": "pole-position", "label": "Pole Position" }
+  ],
   "liveries": { "gold": { "label": "황금 F1 리버리", "colors": ["#f2c14e", "#7a5a12"] } }
 }

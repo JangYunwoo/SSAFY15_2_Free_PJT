@@ -33,6 +33,8 @@ import { AiSchedule } from '../race/AiSchedule';
 
 /** 화면 속 AI 실력 기준 (클래스마다). */
 const CLIENT_PACE = (RANK_RULES as { ai: { clientPace: Record<string, number> } }).ai.clientPace;
+/** 셰이더 미리 컴파일을 기다리는 최대 시간 (ms): 넘으면 첫 프레임에 마저 컴파일. */
+const COMPILE_WAIT_MS = 8000;
 /** 출발 손실 기본값 (s, shared/racing-rank.json ai.startLoss): 티켓에 맵 값(aiStart)이 없을 때. 시간표 = 출발 손실 + 나머지를 거리에 고르게. */
 const START_LOSS = (RANK_RULES as { ai: { startLoss: number } }).ai.startLoss;
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
@@ -40,6 +42,9 @@ import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfG
 import { CAR_SPECS } from '../vehicle/catalog/specs';
 import { Vehicle } from '../vehicle/Vehicle';
 import { Environment } from '../world/Environment';
+import { applyIslandStyle } from '../world/islandStyle';
+import { islandLook, islandLookFor } from '../islandLook';
+import { islandThemeFor } from '../world/islandTheme';
 import { RacingLine } from '../world/RacingLine';
 import { racingLineFor } from '../world/RacingLineOptimizer';
 import { themeFor } from '../world/themes';
@@ -51,6 +56,7 @@ import { cornerHoldShare, findAssistProfile, findTier, tierForBody, type AssistP
 import { DriftBoost } from '../vehicle/DriftBoost';
 import { ArcadeMode } from './ArcadeMode';
 import type { NetRace } from '../net/NetRace';
+import { playerLabel } from './playerName';
 
 /**
  * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 서울섬용으로 줄인 것.
@@ -76,6 +82,8 @@ export interface RacingSessionOptions {
   livery?: Livery | null;
   /** 내 섬 캐릭터 외형 (있으면 카트 · 그린 차 자리에 앉힘, game/character.js Avatar). */
   driverLook?: unknown;
+  /** 순위표 · 결과에 보일 내 이름 (섬 닉네임). 없으면 '나'. 멀티 방은 grid 이름을 쓴다. */
+  playerName?: string;
   /** create() 가 driverLook 으로 만든 앉은 캐릭터 (밖에서 넘기지 않음). */
   driverAvatar?: THREE.Object3D | null;
   /** 내가 그린 차 몸통 (있으면 틀 대신 이 모양으로, 부를 때마다 새 복제). */
@@ -99,7 +107,7 @@ export interface RacingSessionOptions {
   grid?: GridSlot[];
   /** 멀티 방 연결 (위치 보내기 · 다른 차 보간 · 출발 신호 · snap). */
   net?: NetRace;
-  /** 실버 아케이드 아이템전 (7단계, AI 가 있을 때만). 랭크전 · 방 · 기록하는 판에는 쓰지 않는다. */
+  /** 전 클래스 아케이드 아이템전. 멀티는 NetRace가 아이템 사용을 중계한다. */
   items?: boolean;
   /** 아이템 순서 시드. */
   itemSeed?: number;
@@ -166,6 +174,8 @@ export class RacingSession {
   readonly input = new InputManager();
   readonly followCamera: FollowCamera;
   readonly environment: Environment;
+  /** 맵 재질을 서울섬 툰 재질로 바꾼 것 (world/islandStyle) — 세션을 닫을 때 정리 */
+  private readonly islandStyle: { dispose(): void };
   readonly player: Vehicle;
   readonly vehicles: Vehicle[] = [];
   readonly race: RaceManager | null = null;
@@ -235,11 +245,14 @@ export class RacingSession {
     const root = (this.root = document.createElement('div'));
     root.className = 'racing-root';
     if (opts.tier) root.dataset.class = opts.tier; // 클래스별 HUD (racing.css data-class)
+    if (islandLook.on) root.dataset.look = 'island'; // 섬 그림체 HUD (racing.css [data-look='island'])
     container.append(root);
 
     // --- renderer -----------------------------------------------------
-    this.renderer = new THREE.WebGLRenderer({ antialias: gfx.antialias && !gfx.postfx, powerPreference: 'high-performance' });
-    const pixelRatio = Math.min(window.devicePixelRatio, gfx.pixelRatio);
+    // 섬 그림체: 화면이 픽셀처럼 깨지지 않게 — 그래픽 '낮음'(기본값)이라도 1배 해상도 · 계단 현상 보정 켬 (단색 툰이라 부담이 적음)
+    const crisp = islandLook.on;
+    this.renderer = new THREE.WebGLRenderer({ antialias: (gfx.antialias || crisp) && !gfx.postfx, powerPreference: 'high-performance' });
+    const pixelRatio = Math.min(window.devicePixelRatio, crisp ? Math.max(1, gfx.pixelRatio) : gfx.pixelRatio);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(root.clientWidth || window.innerWidth, root.clientHeight || window.innerHeight);
     this.renderer.shadowMap.enabled = gfx.shadows;
@@ -249,11 +262,13 @@ export class RacingSession {
     this.renderer.toneMappingExposure = theme.exposure;
     this.renderer.domElement.className = 'racing-canvas';
     root.append(this.renderer.domElement);
-    this.dynamicResolution = new DynamicResolution(this.renderer, pixelRatio);
+    // 프레임이 떨어지면 해상도를 낮추는 것: 섬 그림체는 0.85배 아래로는 안 내림 (원래는 0.5배까지 → 픽셀처럼 보임)
+    this.dynamicResolution = crisp ? new DynamicResolution(this.renderer, pixelRatio, pixelRatio * 0.85, pixelRatio * 0.9) : new DynamicResolution(this.renderer, pixelRatio);
 
     // --- world --------------------------------------------------------
     this.environment = new Environment(this.scene, { shadows: gfx.shadows, shadowMapSize: gfx.shadowMapSize, theme });
     this.scene.add(this.track.root);
+    this.islandStyle = applyIslandStyle(this.track.root); // 서킷 · 주변을 서울섬 그림체로 (차는 그대로)
     const linePath = layout.minTimeLine ?? racingLineFor(track);
     this.racingLine = this.lineFor(car, linePath);
     this.racingLine.mesh.visible = false;
@@ -289,7 +304,7 @@ export class RacingSession {
       let npcN = 0;
       for (let slot = 0; slot < total; slot++) {
         if (slot === playerSlot) {
-          racers.push(racer(grid ? grid[slot].name : 'YOU', this.player, null, true, colorOf(car)));
+          racers.push(racer(grid ? grid[slot].name : playerLabel(opts.playerName), this.player, null, true, colorOf(car)));
           continue;
         }
         const g = grid?.[slot];
@@ -381,8 +396,8 @@ export class RacingSession {
     ];
     this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
     this.minimap = new Minimap(track.getCenterline(), root);
-    if (opts.items && this.race && !opts.net) {
-      this.arcade = new ArcadeMode(this.scene, root, track, this.race, (t) => this.hud.toast(t), opts.itemSeed ?? 1);
+    if (opts.items && this.race) {
+      this.arcade = new ArcadeMode(this.scene, root, track, this.race, (t) => this.hud.toast(t), opts.itemSeed ?? 1, opts.net);
     }
     this.unwatchDrive = driveSettings.watch((s) => {
       this.player.physics.brakeAssist = s.brakeAssist || this.assist.abs;
@@ -411,6 +426,8 @@ export class RacingSession {
       },
       PHYSICS_DT,
     );
+    // 멀티: 탭이 가려져도 내 차(방장이면 AI 차도)가 계속 달리고 위치를 보냄 — 안 그러면 다른 사람 화면에서 멈춘 차
+    this.loop.keepAliveHidden = !!this.opts.net;
 
     this.resizeObserver = new ResizeObserver(this.onResize);
     this.resizeObserver.observe(root);
@@ -420,24 +437,29 @@ export class RacingSession {
   /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
+    islandLook.on = islandLookFor(entry.id); // 서울섬 그림체 레이스인지 (차 · 서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
+    islandLook.theme = islandThemeFor(entry.id); // 맵마다 서울섬 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
+    // 섬 그림체: F1 은 열린 섬 카트 차체(IslandCarVisual)라 카트처럼 캐릭터가 앉음 · 차가 커서 캐릭터도 크게
+    const openSeat = car.spec.body === 'kart' || (islandLook.on && car.spec.body === 'f1');
+    const seatH = car.spec.body === 'kart' ? 1.15 : 1.7;
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
-    if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
+    if (opts.driverLook && (openSeat || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, openSeat ? seatH : 1.1) };
     // AI 카트: 그 주민이 운전석에 (닫힌 GT · F1 조종석은 헬멧 운전자 그대로, 이름만 주민)
     // AI 운전석에 섬 주민: 카트(열린 자리) · GT(유리 너머 운전석, 지붕 안에 들게 작게). F1 은 좁은 조종석이라 헬멧 운전자 그대로
-    const seated = car.spec.body === 'kart' || !!car.spec.glb;
+    const seated = openSeat || (!islandLook.on && !!car.spec.glb);
     if (opts.aiDrivers?.length && seated && !opts.net) {
       // AI 자리 수: 혼자 = ai, 같이 달리기(grid) = grid 의 AI 칸 (멀티는 차마다 화면이 달라 앉히지 않음)
       const n = opts.grid ? opts.grid.filter((g) => g.driver === 'ai').length : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
-      const height = car.spec.body === 'kart' ? 1.15 : 0.95;
+      const height = openSeat ? seatH : 0.95;
       opts = { ...opts, aiAvatars: await Promise.all(opts.aiDrivers.slice(0, n).map((d) => (d.look ? seatedAvatar(d.look, height) : Promise.resolve(null)))) };
     }
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
-      car.cls === 'formula' ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
+      car.cls === 'formula' && !islandLook.on ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
       // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
-      car.spec.glb ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
+      car.spec.glb && !islandLook.on ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
     const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery, crowdLooks: opts.crowdLooks });
     const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());
@@ -461,7 +483,9 @@ export class RacingSession {
     this.environment.placeholderEnvironment(this.renderer);
     this.renderer.setRenderTarget(this.postFx?.sceneTarget ?? null);
     try {
-      await this.renderer.compileAsync(this.scene, this.followCamera.camera);
+      // 셰이더 미리 컴파일은 화면 프레임을 기다려서, 가려진 탭(멀티 로딩 중 다른 창)에선 끝나지 않을 수 있다 → 길어야 몇 초만 기다림
+      const wait = typeof document !== 'undefined' && document.hidden ? 0 : COMPILE_WAIT_MS;
+      await Promise.race([this.renderer.compileAsync(this.scene, this.followCamera.camera), new Promise((r) => setTimeout(r, wait))]);
     } finally {
       this.renderer.setRenderTarget(null);
     }
@@ -499,8 +523,42 @@ export class RacingSession {
 
   /** Leave the race (Esc / pause menu): the owner decides what comes next and calls dispose(). */
   exit(): void {
+    this.closeExitConfirm(false);
     if (this.opts.onExit) this.opts.onExit();
     else this.dispose();
+  }
+
+  /** Esc 확인 창 (열려 있으면) · 그 창 때문에 멈췄는지. */
+  private exitConfirm: { el: HTMLDivElement; paused: boolean } | null = null;
+
+  /** Esc 한 번: 나갈지 묻기. 혼자 하기는 그동안 멈춤, 멀티는 계속 달림(서버 시계). */
+  private askExit(): void {
+    const el = document.createElement('div');
+    el.className = 'tc-overlay show rs-exit-confirm';
+    const multi = !!this.opts.net;
+    const practice = !this.race;
+    const what = practice ? '연습을 끝낼까요?' : multi ? '방 레이스에서 나갈까요?' : '레이스에서 나갈까요?';
+    const why = practice ? '지금까지 최고 랩을 보여 줘요.' : '지금 나가면 기권 · 미완주로 기록돼요.';
+    el.innerHTML = `<div class="tc-panel" role="alertdialog" aria-modal="true" aria-label="${what}"><h2>${what}</h2><p>${why}${multi ? ' 내 차는 그동안에도 달리는 중이에요.' : ''}</p>
+      <button type="button" class="primary" data-exit="stay">계속 달리기 (Enter)</button><button type="button" data-exit="leave">나가기 (Esc 한 번 더)</button></div>`;
+    el.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-exit]');
+      if (b?.dataset.exit === 'leave') this.exit();
+      else if (b?.dataset.exit === 'stay') this.closeExitConfirm();
+    });
+    this.root.append(el);
+    const paused = !multi;
+    if (paused) this.setPaused(true);
+    this.exitConfirm = { el, paused };
+    el.querySelector<HTMLButtonElement>('[data-exit="stay"]')?.focus();
+  }
+
+  private closeExitConfirm(resume = true): void {
+    const c = this.exitConfirm;
+    if (!c) return;
+    this.exitConfirm = null;
+    c.el.remove();
+    if (c.paused && resume) this.setPaused(false);
   }
 
   /** 지금까지의 결과: 레이스는 순위표, 연습은 최고 랩만. */
@@ -554,6 +612,8 @@ export class RacingSession {
     this.aiDecor.dispose();
     for (const v of this.vehicles) v.dispose();
     this.track.dispose();
+    this.islandStyle.dispose();
+    islandLook.on = false;
     for (const line of this.lines.values()) line.dispose();
     this.environment.dispose();
     this.hud.dispose();
@@ -620,6 +680,7 @@ export class RacingSession {
     this.opts.net?.beforeStep(dt);
     if (actions.includes('reset')) this.resetPlayer();
     if (actions.includes('item')) this.arcade?.use();
+    if (actions.includes('repair')) this.arcade?.useOrRepair();
     if (actions.includes('overtake')) {
       const ers = this.player.ers;
       if (ers.activateOvertake()) this.hud.toast('오버테이크 모드: 전기 출력 추가');
@@ -809,7 +870,15 @@ export class RacingSession {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.code === 'Escape') this.exit();
+    if (e.code === 'Escape' && !e.repeat) {
+      e.preventDefault();
+      // 레이스 중 Esc: 한 번은 확인 창 (실수로 나가 기권 · 미완주가 되지 않게), 창에서 한 번 더 = 나가기
+      if (this.exitConfirm) this.exit();
+      else if (!this.race || this.race.state !== 'finished') this.askExit(); // 결승 뒤(결과 패널)는 바로
+      else this.exit();
+      return;
+    }
+    if (this.exitConfirm && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); this.closeExitConfirm(); return; }
     if (e.code === 'KeyL' && !e.repeat) this.racingLine.mesh.visible = !this.racingLine.mesh.visible;
     if (e.code === 'KeyK' && !e.repeat) this.hud.toast(`카메라 흔들림: ${this.followCamera.cycleShake()}`);
     if (e.code === 'KeyC' && !e.repeat) {

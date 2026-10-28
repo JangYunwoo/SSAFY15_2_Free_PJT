@@ -129,7 +129,7 @@ async function run() {
   await waitFor('window.__game && window.__game.api', 90000, 250);
   const meA = await evaluate(`(async () => { const me = await (await fetch('/api/v1/me', { credentials: 'include' })).json(); await __game.api.adoptAccount(me); await __game.api.continueGame(); return me; })()`);
   await waitFor('__game.others.me.id', 30000, 250);
-  await evaluate(`__game.api.openGarage('draw')`);
+  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
   await waitFor('document.querySelector("#garage")', 10000);
   // 새 화면이면 처음 탭이 "만드는 방식" → 그리기 탭으로
   await evaluate(`[...document.querySelectorAll('#garage .garage-tabs .btn')].find((b) => b.textContent.trim() === '그리기')?.click()`);

@@ -10,6 +10,8 @@ import { campaignBody } from './adminApi.js';
 const bell = (n) => `${Number(n ?? 0).toLocaleString('ko-KR')}벨`;
 const STATUS = { DRAFT: '준비', RUNNING: '지급 중 (멈춤)', DONE: '끝', CANCELLED: '취소' };
 const why = (e) => e?.message || '요청에 실패했어요';
+const AMOUNT_PRESETS = [1000, 5000, 10000, 50000];
+const REASON_PRESETS = ['점검 보상', '이벤트 보상', '오류 복구'];
 
 export default function Campaigns({ api }) {
   const [list, setList] = useState([]);
@@ -96,16 +98,19 @@ function CampaignForm({ api, onDone }) {
   return (
     <form className="card inner" onSubmit={submit}>
       <h3>🎁 보상 캠페인 만들기</h3>
+      <p className="muted">여러 명에게 같은 금액을 지급해요. 먼저 보상안을 만들고, 대상 수와 총액을 확인한 뒤 실행해요.</p>
       <div className="row">
-        <input placeholder="제목 (메일 제목, 40자)" value={f.title} onChange={set('title')} maxLength={40} />
-        <input type="number" min="1" placeholder="1인 벨 (단건 한도 이하)" value={f.amount} onChange={set('amount')} />
+        <label>1. 누구에게<select value={f.target} onChange={set('target')}><option value="ALL_MEMBERS">전체 회원</option><option value="ACTIVE_SINCE">최근 N일 접속한 회원</option></select></label>
+        {f.target === 'ACTIVE_SINCE' && <label>최근 며칠<input type="number" min="1" max="90" value={f.days} onChange={set('days')} /></label>}
+        <label>2. 한 사람당 얼마<input type="number" min="1" step="1" placeholder="1인 벨" value={f.amount} onChange={set('amount')} /></label>
       </div>
-      <input placeholder="메일 내용 (200자, 선택)" value={f.mailBody} onChange={set('mailBody')} maxLength={200} />
+      <div className="preset-row">{AMOUNT_PRESETS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => setF((x) => ({ ...x, amount: String(value) }))}>{bell(value)}</button>)}</div>
+      <label>3. 왜 지급하나요<input placeholder="운영 기록용 사유 (필수)" value={f.reason} onChange={set('reason')} maxLength={500} /></label>
+      <div className="preset-row">{REASON_PRESETS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => setF((x) => ({ ...x, reason: value, title: x.title || value }))}>{value}</button>)}</div>
+      <input placeholder="유저에게 보일 메일 제목 (40자)" value={f.title} onChange={set('title')} maxLength={40} />
+      <input placeholder="유저에게 보일 메일 내용 (200자, 선택)" value={f.mailBody} onChange={set('mailBody')} maxLength={200} />
       <div className="row">
-        <select value={f.target} onChange={set('target')}><option value="ALL_MEMBERS">전체 회원</option><option value="ACTIVE_SINCE">최근 N일 접속한 회원</option></select>
-        {f.target === 'ACTIVE_SINCE' && <input type="number" min="1" max="90" value={f.days} onChange={set('days')} title="최근 며칠" />}
-        <input placeholder="사유 (기록용, 필수)" value={f.reason} onChange={set('reason')} maxLength={500} />
-        <button type="submit">만들기</button>
+        <button type="submit">보상안 만들고 대상 확인</button>
       </div>
       <p className="muted">정지 · 비활성 계정과 운영 계정은 빠져요. 명단은 [실행] 을 누르는 순간 고정되고, 오늘 서버 지급 예산을 넘으면 한 명도 안 줘요.</p>
       {msg && <p className="muted">{msg}</p>}

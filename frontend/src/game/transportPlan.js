@@ -40,10 +40,14 @@ function componentCount(mask) {
 // 같은 시드 → 같은 계획 배열 (FNV-1a)
 export function planHash(plan) {
   let h = 0x811c9dc5;
+  const prime2 = Math.imul(0x01000193, 0x01000193), prime4 = Math.imul(prime2, prime2);
   const eat = (v) => { h ^= v & 0xff; h = Math.imul(h, 0x01000193); h ^= (v >>> 8) & 0xff; h = Math.imul(h, 0x01000193); h ^= (v >>> 16) & 0xff; h = Math.imul(h, 0x01000193); h ^= (v >>> 24) & 0xff; h = Math.imul(h, 0x01000193); };
   for (const v of plan.railTiles) eat(v);
-  for (const v of plan.railReserve) eat(v);
-  for (const v of plan.roadClass) eat(v);
+  // Uint8 값의 상위 세 바이트는 0: 기존 네 번의 FNV 곱셈과 정확히 같은 32비트 값이다.
+  for (const values of [plan.railReserve, plan.roadClass]) {
+    if (values instanceof Uint8Array) for (const v of values) h = Math.imul(h ^ v, prime4);
+    else for (const v of values) eat(v);
+  }
   for (const c of plan.railCrossings) { eat(c.tile); eat(c.railSample); }
   for (const s of plan.railSamples) eat(Math.round(s.h * 1000));
   return (h >>> 0).toString(16).padStart(8, '0');

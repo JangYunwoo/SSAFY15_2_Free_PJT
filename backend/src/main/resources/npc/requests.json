@@ -45,8 +45,8 @@
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "happy",
          "ask": "혹시 딸기 하나 있어요? 안내소에 놓아두면 손님들이 엄청 좋아하거든요.",
          "thanks": "와, 딸기다! 오늘 안내소 제일 인기는 이 딸기예요. 고마워요."},
-        {"id": "go_heunginjimun", "kind": "go", "place": "heunginjimun", "bells": 100, "emotion": "happy",
-         "ask": "흥인지문 쪽 새 안내판 확인하러 가야 하는데 같이 가 줄래요? 혼자 가면 꼭 딴 길로 새요.",
+        {"id": "go_ddp", "kind": "go", "place": "ddp", "bells": 100, "emotion": "happy",
+         "ask": "DDP 쪽 새 안내판 확인하러 가야 하는데 같이 가 줄래요? 혼자 가면 꼭 딴 길로 새요.",
          "thanks": "덕분에 딴 길로 안 새고 잘 다녀왔어요! 다음엔 제가 맛집 안내할게요."}
       ],
       "later": "있잖아요, 아까 그 부탁은 시간 날 때 해 줘도 돼요!",
@@ -232,8 +232,8 @@
         {"id": "deliver_tomato", "kind": "deliver", "item": "CROP_TOMATO", "bells": 160, "emotion": "neutral",
          "ask": "토마토 하나 있어? 빨간 거 하나 놓고 빛 찍어 보고 싶어.",
          "thanks": "…예쁘다. 오늘 사진 주인공은 이 토마토야. 고마워냥."},
-        {"id": "go_sungnyemun", "kind": "go", "place": "sungnyemun", "bells": 100, "emotion": "neutral",
-         "ask": "숭례문 노을 찍으러 가고 싶은데… 같이 가 줄래? 혼자 서 있으면 좀 쓸쓸해서.",
+        {"id": "go_namsan", "kind": "go", "place": "namsan", "bells": 100, "emotion": "neutral",
+         "ask": "남산 노을 찍으러 가고 싶은데… 같이 가 줄래? 혼자 서 있으면 좀 쓸쓸해서.",
          "thanks": "같이 가 줘서 고마워. 노을 속에 네 그림자도 같이 찍혔어냥."}
       ],
       "later": "…괜찮아. 좋은 빛은 기다려야 오니까.",
@@ -266,9 +266,9 @@
         {"id": "deliver_tomato", "kind": "deliver", "item": "CROP_TOMATO", "bells": 160, "emotion": "neutral",
          "ask": "토마토 하나 있어? 공이랑 크기가 비슷해서… 던지면 어떻게 튀는지 말고, 그냥 먹고 싶어.",
          "thanks": "…고마워. 던지고 싶은 마음은 꾹 참고 먹을게사슴."},
-        {"id": "go_dongnimmun", "kind": "go", "place": "dongnimmun", "bells": 100, "emotion": "neutral",
-         "ask": "독립문 앞 바람이 공을 어떻게 미는지 보고 싶어. 같이 가 줄래?",
-         "thanks": "바람 방향 다 적었어. 같이 가 줘서 고마워사슴."}
+        {"id": "go_seoulstation", "kind": "go", "place": "seoulstation", "bells": 100, "emotion": "neutral",
+         "ask": "서울역에서 KTX가 얼마나 빨리 떠나는지 보고 싶어. 공 던지는 속도랑 비교해 볼래. 같이 가 줄래?",
+         "thanks": "기차가 훨씬 빠르더라. 다 적었어. 같이 가 줘서 고마워사슴."}
       ],
       "later": "…천천히 해. 공도 늦게 떨어질 때가 있어.",
       "none": "오늘은 부탁 없어. 대신 공 한 번 받아 볼래?",

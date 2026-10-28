@@ -17,7 +17,7 @@ export const walletApi = {
   // POST /api/v1/taxi-rides { destination, fare, x, z } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
   //  x, z: 내릴 자리 — 서버가 섬 위치(WebSocket)에서 거리로 요금을 다시 계산해 적게 내면 FARE_TOO_LOW. 내 부동산(parcelId)은 무료라 안 보냄
   //  벨이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
-  rideTaxi: (destination, fare, key, parcelId, at) => call('POST', '/taxi-rides', { destination, fare, ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
+  rideTaxi: (destination, fare, key, parcelId, at, placeCode) => call('POST', '/taxi-rides', { destination, fare, ...(placeCode ? { placeCode } : {}), ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
 };
 
 // 아이템 코드 → 보여 줄 이름·그림. 서버 가방(/me/inventory)은 코드 · 수량만 주므로 화면 카탈로그에서 찾음 (서버가 name 을 주면 그걸 씀)
@@ -27,7 +27,7 @@ export const ITEMS = {
   VEHICLE_TEMPLATE_SEOUL_CAR: { name: '서울섬 자동차', icon: '🚗' },
 };
 const KIND_ICON = { top: '👕', bottom: '👖', hat: '🧢', acc: '👓', furniture: '🛋️', hair: '💇', face: '🙂' };
-const FACE_ICON = { eyes: '👀', nose: '👃', mouth: '👄' }; // 성형외과 부위: eyes_sparkle → eyes
+const FACE_ICON = { brows: '〰️', eyes: '👀', nose: '👃', mouth: '👄', cheek: '😊' }; // 성형외과 부위: eyes_sparkle → eyes
 function known(code) {
   if (ITEMS[code]) return ITEMS[code];
   if (FARM_ITEMS[code]) return FARM_ITEMS[code];

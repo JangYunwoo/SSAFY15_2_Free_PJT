@@ -5,7 +5,7 @@ import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
-import { buildTrees, buildBridges, vcMat, treeGeometry } from './city.js';
+import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries } from './nature.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
@@ -14,6 +14,7 @@ import { buildFarmIsland } from './farmIslandScene.js';
 import { buildRealtyOffice } from './realtyOffice.js';
 import { buildHanParks } from './hanParkScene.js';
 import { buildDowntown } from './gangnamCityScene.js';
+import { buildMulticampus } from './multicampusScene.js';
 import { buildIndustrial } from './gasanIndustrialScene.js';
 import { buildLicenseYard } from './licenseYardScene.js';
 import { buildBotanicPark } from './botanicParkScene.js';
@@ -140,8 +141,14 @@ const SPAWN_CLEAR = 10;
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
 const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
 const TREE_SHADOW_R = SHADOW_R * 1.5 + 17; // 나무 구역(24칸) 가운데까지 거리: 그림자 상자 대각선 + 구역 반 대각선
+const TREE_LOD_R = 60;   // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
+const LAMP_CELL = 24;    // 가로등을 묶어 그리는 구역 크기 (나무 구역과 같게 → TREE_SHADOW_R 그대로)
+const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
+const CHUNK_MIN_TRIS = 50000;
+const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3();
 const FLOWER_CELL = 32;  // 꽃을 묶어 그리는 구역 크기
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
+const FLOWER_LOD_R = 40; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
 const SHADOW_SCAN = 8;
 const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0');   // 그림자 표시를 확인할 씬 자식 수 (프레임마다)
 
@@ -224,6 +231,7 @@ export class World {
     this.buildWater();
     buildBridges(this, this.map);
     buildLandmarks(this, this.map);
+    buildMulticampus(this);
     buildGangwonCasino(this);
     buildFarmIsland(this);
     buildRealtyOffice(this); // 🏘️ 서울섬 부동산 건물 (realtyOffice.js)
@@ -237,6 +245,74 @@ export class World {
     this.buildLife();
     buildVillagers(this);
     this.buildMinimap();
+    this.splitBigMeshes();
+    this.cullTreeCells();
+  }
+
+  // 나무 · 꽃 · 덤불 · 가로등 구역(treeMeshes)도 카메라 밖이면 건너뜀
+  //  휘는 지평선 때문에 컬링을 꺼 뒀던 것 → bendChunks 가 경계 구를 휜 자리까지 늘려 주므로 켬 (거리로 끄는 건 update 그대로)
+  cullTreeCells() {
+    for (const im of this.treeMeshes || []) {
+      if (!im.isInstancedMesh) continue;
+      if (!im.boundingSphere) im.computeBoundingSphere();
+      im.userData.sphere = im.boundingSphere.clone();
+      im.userData.sphere.radius += 0.5; // lod 모양(잎이 조금 큼)으로 바꿔 끼워도 덮게
+      im.frustumCulled = true;
+      this.chunks.push(im);
+    }
+  }
+
+  // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 CHUNK 구역으로 쪼갬
+  //  한 덩어리면 경계 구가 섬만 해서 늘 전부 그림(해 그림자 패스도) → 구역마다 따로면 카메라 · 그림자 상자 밖 구역은 three 가 건너뜀
+  //  휘는 지평선 때문에 경계 구는 bendChunks 가 그리기 직전마다 휜 자리까지 늘림 (engine.js renderIsland)
+  splitBigMeshes() {
+    this.chunks = [];
+    for (const o of [...this.scene.children]) {
+      if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || !o.material.vertexColors) continue;
+      const g = o.geometry, n = g.attributes.position.count;
+      if (g.index || g.groups.length || n / 3 < CHUNK_MIN_TRIS || Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) continue;
+      o.updateMatrix();
+      if (!o.matrix.equals(_ident)) continue;
+      g.computeBoundingBox();
+      const b = g.boundingBox;
+      if (Math.max(b.max.x - b.min.x, b.max.z - b.min.z) < CHUNK * 2) continue;
+      const P = g.attributes.position, cells = new Map();
+      for (let t = 0; t < n; t += 3) {
+        const key = `${Math.floor((P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3 / CHUNK)},${Math.floor((P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3 / CHUNK)}`;
+        let list = cells.get(key);
+        if (!list) cells.set(key, (list = []));
+        list.push(t);
+      }
+      const group = new THREE.Group();
+      for (const tris of cells.values()) {
+        const cg = new THREE.BufferGeometry();
+        for (const [name, a] of Object.entries(g.attributes)) {
+          const s = a.itemSize, arr = new a.array.constructor(tris.length * 3 * s);
+          tris.forEach((t, i) => arr.set(a.array.subarray(t * s, (t + 3) * s), i * 3 * s));
+          cg.setAttribute(name, new THREE.BufferAttribute(arr, s, a.normalized));
+        }
+        cg.computeBoundingSphere();
+        const m = new THREE.Mesh(cg, o.material);
+        m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder;
+        Object.assign(m.userData, o.userData, { sphere: cg.boundingSphere.clone() });
+        group.add(m); this.chunks.push(m);
+      }
+      this.scene.remove(o); this.scene.add(group); g.dispose();
+      if (this.banks === o) this.banks = group;
+    }
+  }
+  // 셰이더는 뷰 공간에서 y -= z² · uCurve 로 가라앉힘 (toon.js). 경계 구가 휘기 전 자리와 가장 많이 가라앉은 자리를 다 덮게
+  //  (휘기 전 자리도 덮어야 해 그림자 패스에서도 맞음)
+  bendChunks(camera) {
+    const c = U.uCurve.value;
+    for (const m of this.chunks || []) {
+      const s = m.userData.sphere, bs = m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere;
+      _bend.copy(s.center).applyMatrix4(camera.matrixWorldInverse);
+      const z = Math.abs(_bend.z) + s.radius, drop = z * z * c;
+      _bend.y -= drop / 2;
+      bs.center.copy(_bend.applyMatrix4(camera.matrixWorld));
+      bs.radius = s.radius + drop / 2;
+    }
   }
 
   tileAt(x, z) { return this.map.tileAt(x, z); }
@@ -315,6 +391,7 @@ export class World {
   }
   markShadows(root = this.scene) {
     root.traverse((o) => {
+      if (o.isInstancedMesh) o.material = vcMatFor(o); // 공유 정점색 재질 → 인스턴싱용 복사본 (city.js vcMatFor)
       if (!o.isMesh || o.userData.shadowSet) return;
       o.userData.shadowSet = true;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -353,7 +430,7 @@ export class World {
       // 황토 보행로(T.PATH)와 시멘트 차도(T.ROAD, 강변도로 제외)는 따로 그림
       path: this.field((k) => m.tile[k] === T.PATH),
       plaza: this.field((k) => m.tile[k] === T.PLAZA),
-      city: this.field((k) => !!m.downtown?.[k]), // 강남 도심 블록 바닥 (gangnamCity.js · 회색 보도블록)
+      city: this.field((k) => !!(m.downtown?.[k] || m.downtownFloor?.[k])), // 강남 도심 블록 바닥 (gangnamCity.js · 회색 보도블록 · 블록 안 랜드마크 앞마당도)
       soil: this.field((k) => m.tile[k] === T.SOIL),
     };
     this.landField = F.land;
@@ -498,6 +575,7 @@ export class World {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const banks = new THREE.Mesh(g, vcMat());
+    banks.receiveShadow = true; banks.userData.shadowSet = true; // 물가 비탈은 땅 높이 아래라 해 그림자를 드리울 데가 없음 (받기만)
     this.scene.add(banks);
     this.banks = banks;
   }
@@ -556,27 +634,12 @@ export class World {
     this.scene.add(m); this.markers.push(m);
   }
 
-  // 한강 위 놀거리: 낚시 부두, 한강 달리기 출발선, 오리배 선착장, 다리 이름표
+  // 한강 위 놀거리: 오리배 선착장, 다리 이름표
   buildRiverSpots() {
     const m = this.map, s = this.scene;
     const plank = () => { const p = toonMat({ map: plankTexture() }); return p; };
-    const firstWaterNorth = (x, zStart) => { for (let z = zStart; z > zStart - wide(20); z -= 0.5) if (m.wk[m.i(...m.t(x, z))] === WK.HAN && m.tile[m.i(...m.t(x, z))] === T.WATER) return Math.floor(z + HZ) + 1 - HZ; return null; };
-    // 낚시 부두 (노량진수산시장 앞)
-    // 넓어진 시장 외관이 부두 입구를 가리지 않도록 예약 부지 동쪽에 둔다.
-    const market = LANDMARKS.find((l) => l.id === 'noryangjin');
-    const dx = market.x + market.hw + 1.5, bank = firstWaterNorth(dx, market.z - market.hd);
-    if (bank !== null) {
-      const len = 5.5, z1 = bank, z0 = bank - len;
-      const dp = plank(); dp.map.repeat.set(1, 4);
-      box(1.8, 0.2, len + 0.6, dp, dx, 0.0, (z0 + z1) / 2, s);
-      for (let z = z0 + 0.3; z <= z1; z += 1.8) for (const x of [dx - 0.8, dx + 0.8]) { const p = new THREE.Mesh(GS.pile ||= new THREE.CylinderGeometry(0.12, 0.12, 1.2, 8), mat('#c99468')); p.position.set(x, -0.4, z); s.add(p); }
-      this.walkRects.push({ x0: dx - 0.9, x1: dx + 0.9, z0: z0 - 0.3, z1: z1 + 0.5 });
-      box(0.6, 0.45, 0.5, '#7bc8f6', dx + 0.5, 0.33, z0 + 0.4, s);
-      this.addMarker(dx, 2.3, z0 + 0.6);
-      this.interactables.push({ x: dx, z: z0 + 0.8, r: 1.7, label: '한강 낚시', kind: 'minigame', game: 'fish', ret: [dx, z0 + 1.6] });
-    }
     // 국회의사당 뒤 강변 데크: 의사당 부지가 한강 물가에 바로 붙어 있어 여의도 북쪽 강변길이 끊김 (서쪽 잔디 ↔ 마포대교 남단)
-    //  부지 북쪽 물가를 따라 나무 데크를 깔아 걸어서 지나가게 (낚시 부두처럼 walkRects · 땅 칸은 그대로)
+    //  부지 북쪽 물가를 따라 나무 데크를 깔아 걸어서 지나가게 (walkRects · 땅 칸은 그대로)
     const asm = LANDMARKS.find((l) => l.id === 'assembly');
     if (asm) {
       const x0 = asm.x + 0.25, x1 = asm.x + 5.9, z0 = asm.z - 4.9, z1 = asm.z - 3.15, cx = (x0 + x1) / 2, len = x1 - x0;
@@ -588,33 +651,6 @@ export class World {
       }
       box(len, 0.07, 0.08, '#a87448', cx, 0.58, z0 + 0.1, s); // 난간 손잡이
       this.walkRects.push({ x0, x1, z0, z1 });
-    }
-    // 한강 달리기 출발선 (여의도 한강공원)
-    //  여의도 쪽에서 북쪽으로 가다 강물·다리 앞에서 멈춤 (건너편 밤섬 모래에 놓이면 못 감) · 기울어진 마포대교 진입로가 가리면 옆 줄로
-    //  출발선 기둥 자리(±2칸)가 물·다리가 아니고 다리 띠에서 떨어진 첫 강가 모래
-    let rx = wide(-28.5), gz = null;
-    const dry = (x, z) => { const k = m.i(...m.t(x, z)); return m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE && !m.hanDeckAt(x, z); };
-    for (let i = 0; i <= 24 && gz === null; i++) {
-      const x = wide(-28.5) + (i % 2 ? -1 : 1) * Math.ceil(i / 2);
-      for (let z = warpZ(x, wide(26)); z > warpZ(x, wide(6)); z -= 0.5) {
-        const k = m.i(...m.t(x, z));
-        if (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) break;
-        if (m.tile[k] !== T.SAND) continue;
-        const cz = Math.floor(z + HZ) + 0.5 - HZ;
-        if ([-2.5, -1.9, 0, 1.9, 2.5].every((dx) => dry(x + dx, cz) && dry(x + dx, cz + 1.6))) { rx = x; gz = cz; }
-        break;
-      }
-    }
-    if (gz !== null) {
-      const gate = new THREE.Group(); gate.position.set(rx, 0, gz);
-      for (const gx of [-1.9, 1.9]) { box(0.25, 2.8, 0.25, '#fff8ec', gx, 1.4, 0, gate); sph(0.22, '#ff8fa3', gx, 2.9, 0, gate); }
-      const banner = new THREE.Mesh(rbox(3.6, 0.6, 0.08), toonMat({ map: signTexture('한강 달리기', { w: 128, h: 26, size: 14, bg: '#ffd166' }) }));
-      banner.position.set(0, 2.45, 0); gate.add(banner);
-      for (let i = 0; i < 6; i++) box(0.3, 0.02, 0.3, i % 2 ? '#6b4f2e' : '#ffffff', -1.5 + i * 0.6, 0.02, 0.4, gate);
-      s.add(gate);
-      this.addCollider({ type: 'c', x: rx - 1.9, z: gz, r: 0.3 }); this.addCollider({ type: 'c', x: rx + 1.9, z: gz, r: 0.3 });
-      this.addMarker(rx, 3.6, gz);
-      this.interactables.push({ x: rx, z: gz + 0.6, r: 1.9, label: '해변 달리기', kind: 'minigame', game: 'runner', ret: [rx, gz + 1.6] });
     }
     // 오리배 선착장 (성동구 한강공원)
     const ox = wide(31.5);
@@ -708,15 +744,22 @@ export class World {
     this.lampBulb = basic({ color: '#ffe7a8' });
     const dummy = new THREE.Object3D();
     this.lampMeshes = [];
+    this.treeMeshes ||= [];
     for (const kind of ['basic', 'rose', 'hall', 'garden']) {
       const list = spots.filter((p) => kindOf(p) === kind);
       if (!list.length) continue;
-      for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb]]) {
-        const im = new THREE.InstancedMesh(g, mt, list.length);
-        // 등이 길 쪽을 보게 (팔이 길과 나란히)
-        list.forEach((p, i) => { dummy.position.set(p.x, this.groundY(p.x, p.z), p.z); dummy.rotation.set(0, p.ry || 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); // 언덕 위면 땅 높이에
-        im.frustumCulled = false;
-        this.scene.add(im); this.lampMeshes.push(im);
+      // LAMP_CELL 구역별로 묶음: 먼 구역은 안 그리고 해 그림자는 주변만 (나무와 같은 update 의 treeMeshes)
+      const cells = new Map();
+      for (const p of list) { const key = `${Math.floor(p.x / LAMP_CELL)},${Math.floor(p.z / LAMP_CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
+      for (const [key, cell] of cells) {
+        const [ix, iz] = key.split(',').map(Number);
+        for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb]]) {
+          const im = new THREE.InstancedMesh(g, mt, cell.length);
+          // 등이 길 쪽을 보게 (팔이 길과 나란히)
+          cell.forEach((p, i) => { dummy.position.set(p.x, this.groundY(p.x, p.z), p.z); dummy.rotation.set(0, p.ry || 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); // 언덕 위면 땅 높이에
+          im.frustumCulled = false; im.userData.c = [(ix + 0.5) * LAMP_CELL, (iz + 0.5) * LAMP_CELL];
+          this.scene.add(im); this.lampMeshes.push(im); this.treeMeshes.push(im);
+        }
       }
       for (const p of list) for (const [lx, ly] of L[kind].lights) {
         const c = Math.cos(p.ry || 0), sn = Math.sin(p.ry || 0);
@@ -849,7 +892,7 @@ export class World {
     const TULIP = ['#ff5b4c', '#ffcf3a', '#ff9db6', '#fff1cf'].map((c) => soft(c));
     const COSMOS = ['#ffffff', '#ffe0ea'].map((c) => soft(c));
     this.flowerSpots = fpos; // 꽃 자리 (점검용 · tests/residences.test.js 와 같은 규칙을 화면에서 확인)
-    const geo = flowerGeometries(), pick = fpos.map(() => r());
+    const geo = flowerGeometries(), lo = flowerGeometries(true), pick = fpos.map(() => r());
     // 섬 전체 꽃(수만 송이 · 수백만 삼각형)을 매 프레임 다 그리지 않게 FLOWER_CELL 구역으로 나눠 가까운 구역만 그림
     //  (나무처럼 휘는 지평선 때문에 자동 컬링 대신 거리로 · update 의 treeMeshes 에서 켜고 끔)
     const cells = new Map();
@@ -877,12 +920,13 @@ export class World {
         cx += p[0]; cz += p[1];
       });
       cx /= list.length; cz /= list.length;
-      for (const fm of [sm, tm, cm]) {
+      for (const [fm, k] of [[sm, 'stem'], [tm, 'tulip'], [cm, 'cosmos']]) {
         if (!fm.count) continue;
         fm.frustumCulled = false;
         // 꽃 그림자는 작아서 안 보임: 그림자 그리기에서 빼고 받기만
         fm.castShadow = false; fm.receiveShadow = true; fm.userData.shadowSet = true;
         fm.userData.c = [cx, cz]; fm.userData.far = FLOWER_FAR;
+        fm.userData.lod = [geo[k], lo[k]]; fm.userData.lodR = FLOWER_LOD_R;
         this.scene.add(fm); this.treeMeshes.push(fm);
       }
     }
@@ -990,7 +1034,8 @@ export class World {
   // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk) · 장식은 섬을 짓는 동안만 막음
   clearOfColliders(x, z, rad = 0.3) { return clearOfColliders(this.cgrid, x, z, rad, this.placing); }
 
-  update(dt, t, playerPos, camera) {
+  // viewPos: 나무 구역 컬링 · 그림자 기준점. 타이틀 · 투어는 주인공 대신 카메라가 보는 곳을 넘김
+  update(dt, t, playerPos, camera, viewPos = playerPos) {
     this.waterTex.offset.x = (t * 0.018) % 1;
     if (playerPos && camera) {
       U.stOn.value = 1;
@@ -999,9 +1044,10 @@ export class World {
     } else U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
     //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
-    if (playerPos) for (const im of this.treeMeshes || []) {
-      const c = im.userData.c, d = Math.hypot(c[0] - playerPos.x, c[1] - playerPos.z);
+    if (viewPos) for (const im of this.treeMeshes || []) {
+      const c = im.userData.c, d = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
       im.visible = d < (im.userData.far || 125);
+      if (im.userData.lod) im.geometry = im.userData.lod[d < (im.userData.lodR || TREE_LOD_R) ? 0 : 1];
       if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
     }
     this.railway?.update(dt);

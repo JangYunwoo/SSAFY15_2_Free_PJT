@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>라이플 발사·피격 검수</title>
+<style>html,body{margin:0;overflow:hidden;width:100%;height:100%}#view{display:block;width:100%;height:100%}#miniOverlay{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center}.panel{pointer-events:auto}#miniHud{display:none}</style></head>
+<body><canvas id="view"></canvas><div id="miniHud"></div><div id="miniOverlay"></div>
+<script type="module">
+import '/src/styles/style.css';
+import * as THREE from 'three';
+import {BattleRoyaleGame,demoBattleArt} from '/src/game/minigames/battleRoyale.js';
+import {npcLook} from '/src/game/character.js';
+const manual=new URLSearchParams(location.search).has('manual');
+const requested=new URLSearchParams(location.search).get('category'),category=['pistol','shotgun'].includes(requested)?requested:'rifle';
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+const game=new BattleRoyaleGame({ctx:{save:{look:npcLook({})}},onEnd:()=>{},onFloat:()=>{}});
+game.setPlayer(npcLook({}));game.resize(innerWidth/innerHeight);
+// Fixed-step rendering tests supply captured input; pointer lock itself has separate tests.
+if(manual){game.requestLook=()=>{};Object.defineProperty(game.lookControl,'locked',{get:()=>true});}
+const art=demoBattleArt();if(new URLSearchParams(location.search).has('scope'))art.scope={enabled:true,pixels:[...art.pixels]};
+const bank=Object.fromEntries(['pistol','rifle','shotgun'].map(id=>[id,{revision:7,art:structuredClone(art)}])),before=JSON.stringify(bank);
+game.makeClient=()=>({artworks:async()=>({items:bank}),leave:async()=>{},input:()=>-1});
+await game.openWorkshop();
+function start(custom=false,selected=category){game.startTraining(selected,{defaultArt:!custom});if(manual){const tick=game.training.tick.bind(game.training);game.training.tick=(dt,input)=>tick(dt,input,()=>.5);}game.cameraMode='first';game.mountViewWeapon();game.localMenu=false;game.yaw=0;game.pitch=0;}
+function hurt(){const room=game.training.room,source=room.players[1];const id=++game.training.visualId;game.me.hp=Math.max(0,game.me.hp-20);game.receiveBattle({...room,effects:[{id,type:'impact',actor:source.id,target:'training',surface:'character',x:game.me.x,y:1.2,z:game.me.z}],events:[{type:'hurt',cause:'combat',damage:20,bearing:Math.atan2(source.x-game.me.x,-(source.z-game.me.z))}]});}
+let previous=performance.now();
+const keys=new Set();
+function draw(now){const dt=Math.min(.05,(now-previous)/1000);previous=now;game.update(dt,now/1000,keys);game.renderScene(renderer);}
+function pause(){renderer.setAnimationLoop(null);const time=performance.now()/1000;game.pose(.016,time,false);game.syncBattleMeshes(.016,time);game.hudPaintAt=0;game.paintHud();game.renderScene(renderer);}
+function step(count=1){for(let i=0;i<count;i++)game.update(.05,performance.now()/1000,new Set());}
+window.rifleFixture={game,renderer,start,hurt,bank,before,pause,step,resume:()=>{if(!manual){previous=performance.now();renderer.setAnimationLoop(draw);}}};start();step();
+if(!manual)renderer.setAnimationLoop(draw);else pause();
+if(!manual){const canvas=document.querySelector('#view');canvas.addEventListener('pointerdown',e=>e.button===2?game.secondaryDown(e):game.pointerDown(e,innerWidth,innerHeight));addEventListener('pointerup',e=>game.pointerUp(e));canvas.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('keydown',e=>{if(e.target.closest?.('button,input,textarea,dialog'))return;if(e.code==='Escape')game.handleEscape();else{keys.add(e.code);if(!e.repeat)game.keyDown(e.code);}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();game.cancelInput();});}
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);game.resize(innerWidth/innerHeight);});
+window.fixtureReady=true;
+</script></body></html>

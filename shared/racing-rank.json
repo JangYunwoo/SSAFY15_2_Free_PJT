@@ -7,7 +7,7 @@
   "lossScale": { "silver": 0.5, "gold": 1, "platinum": 1, "diamond": 1 },
   "promotion": { "games": 3, "wins": 2, "topRank": 3, "successRp": 200, "failRp": 800 },
   "relegation": { "games": 3, "wins": 1, "topRank": 4, "successRp": 100, "failRp": 700 },
-  "ranked": { "laps": 3, "ai": 7, "realMapShare": 0.5 },
+  "ranked": { "laps": 3, "ai": 7, "realMapShare": 1.0 },
   "ai": {
     "ladder": [1.1, 1.14, 1.18, 1.22, 1.27, 1.32, 1.38],
     "tierPace": { "silver": 1.06, "gold": 1.03, "platinum": 1.0, "diamond": 0.97 },

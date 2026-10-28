@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { islandLook } from '../islandLook';
 
 export interface MinimapCar {
   position: THREE.Vector3;
@@ -97,12 +98,13 @@ export class Minimap {
       g.closePath();
     };
     g.lineJoin = 'round';
-    path();
-    g.strokeStyle = 'rgba(0,0,0,0.55)';
+    const isle = islandLook.on; // 섬 그림체: 크림 판 위 갈색 테 · 크림 길
+  path();
+    g.strokeStyle = isle ? 'rgba(107,79,46,0.7)' : 'rgba(0,0,0,0.55)';
     g.lineWidth = 7;
     g.stroke();
     path();
-    g.strokeStyle = '#e8edf2';
+    g.strokeStyle = isle ? '#fff6dc' : '#e8edf2';
     g.lineWidth = 3;
     g.stroke();
     // Start/finish: short bar across the track at the first sample.

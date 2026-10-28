@@ -40,6 +40,25 @@ export default function Dialog({ engine, dialog }) {
           ))}
         </div>
       )}
+      {dialog.onboarding && (
+        <div className="npc-onboarding" aria-label="김싸피 메인 스토리 안내">
+          <p className="npc-onboarding-speech">{dialog.onboarding.speech}</p>
+          {dialog.onboarding.mission && <div className="story-mission-callout" role="status">
+            <span>{dialog.onboarding.mission.eyebrow} · 현재 목표</span>
+            <strong>{dialog.onboarding.mission.title}</strong>
+            <p>{dialog.onboarding.mission.objective}</p>
+            <small>{dialog.onboarding.mission.reminder}</small>
+            {(dialog.onboarding.mission.checklist || dialog.onboarding.mission.jobs)?.length > 0 && <ol className="story-mission-jobs" aria-label="현재 단계 진행 체크리스트">
+              {(dialog.onboarding.mission.checklist || dialog.onboarding.mission.jobs).map((job) => <li key={job.code} className={job.done ? 'done' : job.active ? 'active' : ''}>
+                <span>{job.done ? '✓' : job.number}</span>{job.label}
+              </li>)}
+            </ol>}
+          </div>}
+          <div id="dialogChoice" className="trip-choice">
+            {dialog.onboarding.buttons.map((b) => <button key={b.action} type="button" className="choice" onClick={() => engine.npcButton(b)}>{b.label}</button>)}
+          </div>
+        </div>
+      )}
       {dialog.talk && <TalkInput engine={engine} dialog={dialog} />}
     </div>
   );

@@ -109,7 +109,7 @@ async function logout() {
   await load();
 }
 async function openAi() {
-  await evaluate(`__game.api.openGarage()`);
+  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
   await waitFor('document.querySelectorAll(".vce-card").length === 2 && document.querySelector(".vce-card").getAttribute("aria-disabled") === "false"', 20000, 200);
   await evaluate(`[...document.querySelectorAll('.vce-card')].find((c) => c.querySelector('b')?.textContent === 'AI로 새 자동차 만들기').click()`);
   await waitFor('document.querySelector("#garage input[type=file]")', 10000);
@@ -168,7 +168,7 @@ async function online() {
   await load();
   await evaluate(`(async () => { const me = await (await fetch('/api/v1/me', { credentials: 'include' })).json(); await __game.api.adoptAccount(me); await __game.api.continueGame(); })()`);
   await waitFor('__game.others.me.id', 30000, 250);
-  await evaluate(`__game.api.openGarage()`);
+  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
   await waitFor('document.querySelector("#garage .ai-result")', 20000, 200);
   const restored = await evaluate(`document.querySelector('#garage .ai-result img.ai-original')?.src ?? null`);
   out('새로고침 뒤 결과 복원 · 원본은 서버 주소', !!restored && restored.startsWith('http') && !restored.startsWith('blob:'), { restored: restored?.slice(0, 60) });
@@ -215,7 +215,7 @@ async function offline() {
   // 계정 전환: 다른 계정에는 이 작업이 보이지 않음
   await logout();
   await login(other);
-  await evaluate(`__game.api.openGarage()`);
+  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
   await waitFor('document.querySelectorAll(".vce-card").length === 2', 15000, 200);
   await sleep(2000);
   const leak = await evaluate(`!!document.querySelector('#garage .ai-steps, #garage .ai-result, #garage .ai-failure')`);
@@ -226,7 +226,7 @@ async function offline() {
   await logout();
   await login(id);
   stalledWorker();
-  await evaluate(`__game.api.openGarage()`);
+  await evaluate(`__game.api.openGarage('draw', 'dealer')`);
   await waitFor('document.querySelector("#garage .ai-steps")', 20000, 200);
   out('재로그인 뒤 진행 중 작업 이어 보기', true);
   await clickButton('만들기 취소');

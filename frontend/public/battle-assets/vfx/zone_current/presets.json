@@ -1,0 +1,18 @@
+{
+  "uniformContract": "new presentation contract; bind server values externally",
+  "centerXZ": [
+    0,
+    0
+  ],
+  "radius": 110,
+  "wallHeight": 6,
+  "time": 0,
+  "opacity": 0.2,
+  "effectStrength": 1,
+  "floorOffset": 0.025,
+  "reduced": {
+    "opacity": 0.12,
+    "effectStrength": 0.15
+  },
+  "authority": "no damage, collision or timers"
+}

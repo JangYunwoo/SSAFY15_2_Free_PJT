@@ -75,8 +75,18 @@ function buildBowl({ M, col }) {
   M.geom(roof, '#c9d1d5'); roof.dispose();
 
   // Diamond, base paths, mound and the two foul lines.
-  M.box(1.02, 0.02, 1.02, '#c38d62', 0, 0.066, -0.43, Math.PI / 4);
-  M.box(0.75, 0.022, 0.75, '#68a357', 0, 0.078, -0.43, Math.PI / 4);
+  // 홈을 꼭짓점으로 파울라인 사이에 넓은 내야 흙 부채꼴을 만들고,
+  // 베이스 안쪽만 잔디로 남긴다. 1·2·3루 바깥에도 흙 여유가 보인다.
+  const dirt = new THREE.Shape();
+  dirt.moveTo(0, 1.15);
+  for (let i = 0; i <= 32; i++) {
+    const a = -Math.PI / 4 + i * Math.PI / 64;
+    dirt.lineTo(Math.sin(a) * 1.72, 1.15 - Math.cos(a) * 1.72);
+  }
+  dirt.closePath();
+  const dirtGeometry = new THREE.ShapeGeometry(dirt); dirtGeometry.rotateX(-Math.PI / 2);
+  M.geom(dirtGeometry, '#c38d62', 0, 0.075, 0); dirtGeometry.dispose();
+  M.box(0.64, 0.012, 0.64, '#68a357', 0, 0.085, -0.43, Math.PI / 4);
   const stripe = (x0, z0, x1, z1, color = '#fff8e6', width = 0.018) => {
     const dx = x1 - x0, dz = z1 - z0;
     M.box(Math.hypot(dx, dz), 0.012, width, color, (x0 + x1) / 2, 0.1, (z0 + z1) / 2, -Math.atan2(dz, dx));

@@ -1,0 +1,12 @@
+{
+  "templateCode": "animal-fur",
+  "templateVersion": 1,
+  "characterType": "animal",
+  "slot": "FUR",
+  "logicalSize": { "width": 256, "height": 256 },
+  "editableRegion": { "x": 16, "y": 24, "width": 224, "height": 216 },
+  "protectedRegions": ["eyes", "nose", "mouth"],
+  "poses": ["front", "side", "three-quarter", "walk"],
+  "budgets": { "maxLayers": 8, "maxTextureBytes": 524288 },
+  "renderContract": "procedural-character-v1"
+}

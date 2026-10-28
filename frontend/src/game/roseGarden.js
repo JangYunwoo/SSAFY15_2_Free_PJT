@@ -11,17 +11,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTexture } from './textures.js';
 import { Merger, vcMat } from './city.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
+import { benchSpot, BENCH_W, BENCH_SEAT_H, BENCH_SEATS } from './props.js';
 
 export const GARDEN = Object.freeze({
   half: 9,            // 부지 반폭 (칸)
   ring: [7.0, 8.0],   // 바깥 둘레길 (가운데에서 안쪽·바깥쪽 끝까지)
   hedge: 8.55,        // 바깥 생울타리 줄
   gate: 1.3,          // 출입구 (네 변 가운데): 생울타리 틈 반폭
-  plaza: 3.0,         // 분수 광장 반지름
+  plaza: 4.2,         // 분수 광장 반지름 (분수와 광장 벤치 사이로 두 사람이 나란히 지나가게 넓힘 · 벤치 등받이 끝 4.0)
   basin: 1.62,        // 분수 수반 바깥 반지름
   loop: [4.55, 5.45], // 둥근 고리길
   cross: 0.7,         // 사방 돌길 반폭
-  pad: [5.45, 6.45, 0.75], // 대각선 벤치 자리 (반지름 구간 · 대각선에서 반폭)
+  pad: [5.45, 6.45, 1.25], // 대각선 벤치 자리 (반지름 구간 · |x| − |z| 한계 = 대각선에서 반폭 × √2 · 길가 벤치 반폭 0.85 + 여유)
 });
 const G = GARDEN;
 const EDGE = 0.22; // 생울타리 줄: 돌길 끝에서 화단 안쪽으로
@@ -62,8 +63,8 @@ const roseColor = (v, w) => (v < 0.13 ? ROSE_COLORS.white[0] : v < 0.58 ? ROSE_C
 let LAYOUT = null;
 export function gardenLayout() {
   if (LAYOUT) return LAYOUT;
-  // 벤치: 분수 광장 대각선 4개 + 고리길 바깥 대각선 벤치 자리 4개 · 모두 분수를 바라봄 (앞 = 가운데 쪽)
-  const d1 = 2.55 / Math.SQRT2, d2 = 5.95 / Math.SQRT2;
+  // 벤치: 분수 광장 대각선 4개 + 고리길 바깥 대각선 벤치 자리 4개 · 모두 분수를 바라봄 (앞 = 가운데 쪽) · 광장 벤치는 분수 앞으로 두 사람이 나란히 지나갈 만큼 띄움 (틈 1.5)
+  const d1 = 3.75 / Math.SQRT2, d2 = 5.95 / Math.SQRT2;
   const benches = mirror4([{ x: d1, z: d1 }, { x: d2, z: d2 }].map((p) => ({ ...p, ry: Math.atan2(-p.x, -p.z) })));
   // 가로등: 사방 돌길이 고리길과 만나는 모퉁이 8개 + 둘레길 네 모서리 (팔이 돌길과 나란히)
   const lamps = mirror4([{ x: 1.15, z: 5.95, ry: Math.PI / 2 }, { x: 5.95, z: 1.15, ry: 0 }, { x: 7.25, z: 7.25, ry: Math.PI / 4 }]);
@@ -289,18 +290,25 @@ export function buildRoseGarden(ctx) {
   // 밤: 분수 물빛 (실물 = 분수 자리)
   world.glowSpots?.push([l.x, 1.0, l.z, 2.8, '#bfe6ff', [l.x, l.z]]);
 
-  // 벤치 (흰 철 + 나무 판): 분수를 바라봄
-  const IRONW = '#f4f0e6', WOOD = '#c98f5a';
+  // 벤치 (흰 철 + 나무 판): 분수를 바라봄 · 길가 벤치(props.js)와 같은 규격 — 폭 BENCH_W · 판 높이 BENCH_SEAT_H · 두 사람 (BENCH_SEATS)
+  const IRONW = '#f4f0e6', WOOD = '#c98f5a', W = BENCH_W, H = BENCH_SEAT_H;
   for (const b of L.benches) {
     const c = Math.cos(b.ry), sn = Math.sin(b.ry), at = (u, v) => [b.x + u * c + v * sn, b.z - u * sn + v * c];
-    for (const v of [-0.1, 0, 0.1]) { const [x, z] = at(0, v); M.box(0.9, 0.035, 0.08, WOOD, x, 0.3, z, b.ry); }
-    for (const y of [0.45, 0.58]) { const [x, z] = at(0, -0.17); M.box(0.9, 0.08, 0.03, WOOD, x, y, z, b.ry); }
-    for (const u of [-0.4, 0.4]) {
-      for (const v of [-0.13, 0.13]) { const [x, z] = at(u, v); M.box(0.04, 0.3, 0.04, IRONW, x, 0.15, z, b.ry); }
-      const [x, z] = at(u, -0.18); M.box(0.04, 0.42, 0.04, IRONW, x, 0.5, z, b.ry);
-      const [ax, az] = at(u, 0); M.box(0.035, 0.035, 0.32, IRONW, ax, 0.42, az, b.ry);
+    for (const v of [-0.12, 0, 0.12]) { const [x, z] = at(0, v); M.box(W, 0.05, 0.11, WOOD, x, H, z, b.ry); } // 앉는 판
+    for (const y of [H + 0.17, H + 0.3]) { const [x, z] = at(0, -0.2); M.box(W, 0.1, 0.045, WOOD, x, y, z, b.ry); } // 등받이
+    for (const u of [-(W / 2 - 0.08), 0, W / 2 - 0.08]) {
+      { const [x, z] = at(u, 0.1); M.box(0.05, H, 0.05, IRONW, x, H / 2, z, b.ry); } // 앞다리
+      { const [x, z] = at(u, -0.2); M.box(0.05, H + 0.32, 0.05, IRONW, x, (H + 0.32) / 2, z, b.ry); } // 뒷다리 (등받이까지)
+      if (u) { const [x, z] = at(u, -0.04); M.box(0.05, 0.05, 0.36, IRONW, x, H + 0.15, z, b.ry); } // 양 끝 팔걸이
     }
-    colC(b.x, b.z, 0.34);
+    colC(b.x, b.z, 0.4); // 길가 벤치와 같은 가운데 충돌체
+    // 가까이 가서 E → 앉기 (길가 벤치와 같음) · 분수 광장 벤치는 앞이 분수라 자리마다 그쪽 벤치 끝 옆으로 일어남
+    const spot = benchSpot(l.x + b.x, l.z + b.z, b.ry, H, BENCH_SEATS);
+    if (Math.hypot(spot.front[0] - l.x, spot.front[1] - l.z) < G.basin + 0.2 + 0.4) {
+      spot.fronts = BENCH_SEATS.map((lx) => { const [x, z] = at(Math.sign(lx) * (W / 2 + 0.25), 0.1); return [l.x + x, l.z + z]; });
+      spot.front = spot.fronts[0];
+    }
+    world.interactables?.push(spot);
   }
   // 바깥 생울타리는 막힘 (걷기·점프 모두 같은 판정 · 출입구 틈만 열림): 변마다 틈 양쪽 두 토막
   const HH = 0.3; // 생울타리 두께 반

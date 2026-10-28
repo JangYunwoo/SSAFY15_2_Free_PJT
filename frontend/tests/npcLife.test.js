@@ -94,7 +94,7 @@ const HOST_CODES = [...readFileSync(new URL('../src/game/npcs.js', import.meta.u
 
 test('every activity spot in the server data is a known life spot, a data spot (world.json), a minigame host spot or a landmark place', () => {
   const data = backend('activities.json'), world = backend('world.json');
-  const places = ['gyeongbok', 'sungnyemun', 'myeongdong', 'dongnimmun', 'bugak', 'heunginjimun', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+  const places = ['gyeongbok', 'myeongdong', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
   for (const a of data.activities) {
     const host = a.at.startsWith(HOST_SPOT) && HOST_CODES.includes(a.at.slice(HOST_SPOT.length));
     assert.ok(LIFE_SPOTS[a.at] || world.spots[a.at] || host || places.includes(a.at), `${a.id} → ${a.at}`);

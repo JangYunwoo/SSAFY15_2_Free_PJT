@@ -21,7 +21,7 @@ public interface OwnedAssetRepository extends JpaRepository<OwnedAsset, UUID> {
      */
     @Query(value = """
             SELECT * FROM owned_assets
-             WHERE owner_player_id = :owner AND asset_type = :type
+             WHERE owner_player_id = :owner AND asset_type = :type AND lifecycle_status <> 'BURNED'
              ORDER BY created_at DESC, id DESC
              LIMIT :limit
             """, nativeQuery = true)
@@ -33,7 +33,7 @@ public interface OwnedAssetRepository extends JpaRepository<OwnedAsset, UUID> {
      */
     @Query(value = """
             SELECT * FROM owned_assets
-             WHERE owner_player_id = :owner AND asset_type = :type
+             WHERE owner_player_id = :owner AND asset_type = :type AND lifecycle_status <> 'BURNED'
                AND (created_at, id) < (:createdAt, :id)
              ORDER BY created_at DESC, id DESC
              LIMIT :limit

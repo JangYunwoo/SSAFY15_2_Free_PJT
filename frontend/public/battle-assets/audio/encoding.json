@@ -1,0 +1,174 @@
+{
+  "encoder": "Blender bundled FFmpeg / MP3 128kbps mono 48kHz",
+  "outputs": [
+    {
+      "file": "count_tick.mp3",
+      "bytes": 2733
+    },
+    {
+      "file": "eliminate.mp3",
+      "bytes": 8493
+    },
+    {
+      "file": "empty_click.mp3",
+      "bytes": 1965
+    },
+    {
+      "file": "fire_pistol_01.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "fire_pistol_02.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "fire_pistol_03.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "fire_rifle_01.mp3",
+      "bytes": 2733
+    },
+    {
+      "file": "fire_rifle_02.mp3",
+      "bytes": 2733
+    },
+    {
+      "file": "fire_rifle_03.mp3",
+      "bytes": 2733
+    },
+    {
+      "file": "fire_shotgun_01.mp3",
+      "bytes": 5037
+    },
+    {
+      "file": "fire_shotgun_02.mp3",
+      "bytes": 5037
+    },
+    {
+      "file": "fire_shotgun_03.mp3",
+      "bytes": 5037
+    },
+    {
+      "file": "footstep_yard_01.mp3",
+      "bytes": 3117
+    },
+    {
+      "file": "footstep_yard_02.mp3",
+      "bytes": 3117
+    },
+    {
+      "file": "footstep_yard_03.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "footstep_yard_04.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "hit_confirm.mp3",
+      "bytes": 2349
+    },
+    {
+      "file": "match_start.mp3",
+      "bytes": 6573
+    },
+    {
+      "file": "pickup_ammo.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "pickup_gun.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "pickup_heal.mp3",
+      "bytes": 3885
+    },
+    {
+      "file": "pickup_upgrade.mp3",
+      "bytes": 3885
+    },
+    {
+      "file": "player_hurt.mp3",
+      "bytes": 3117
+    },
+    {
+      "file": "previews/eight_player_mix.mp3",
+      "bytes": 81069
+    },
+    {
+      "file": "reload_pistol.mp3",
+      "bytes": 23469
+    },
+    {
+      "file": "reload_rifle.mp3",
+      "bytes": 34605
+    },
+    {
+      "file": "reload_shotgun.mp3",
+      "bytes": 39213
+    },
+    {
+      "file": "result_lose.mp3",
+      "bytes": 16941
+    },
+    {
+      "file": "result_win.mp3",
+      "bytes": 16941
+    },
+    {
+      "file": "stems/reload_pistol_close.mp3",
+      "bytes": 3117
+    },
+    {
+      "file": "stems/reload_pistol_handling.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "stems/reload_pistol_mechanism.mp3",
+      "bytes": 2733
+    },
+    {
+      "file": "stems/reload_rifle_close.mp3",
+      "bytes": 3117
+    },
+    {
+      "file": "stems/reload_rifle_handling.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "stems/reload_rifle_mechanism.mp3",
+      "bytes": 2733
+    },
+    {
+      "file": "stems/reload_shotgun_close.mp3",
+      "bytes": 3117
+    },
+    {
+      "file": "stems/reload_shotgun_handling.mp3",
+      "bytes": 3501
+    },
+    {
+      "file": "stems/reload_shotgun_mechanism.mp3",
+      "bytes": 2733
+    },
+    {
+      "file": "supply_spawn.mp3",
+      "bytes": 6957
+    },
+    {
+      "file": "supply_warning.mp3",
+      "bytes": 6189
+    },
+    {
+      "file": "weapon_swap.mp3",
+      "bytes": 4269
+    },
+    {
+      "file": "zone_warning.mp3",
+      "bytes": 6573
+    }
+  ],
+  "audition": "pending final QA"
+}

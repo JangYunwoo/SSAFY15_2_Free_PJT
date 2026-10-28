@@ -1,0 +1,75 @@
+{
+  "cases": [
+    {
+      "name": "valid human top",
+      "valid": true,
+      "data": {
+        "slot": "TOP",
+        "layers": [{ "transform": { "y": 5000, "x": 5000, "scale": 1000, "rotation": 0, "flipX": false }, "opacity": 1000, "kind": "decal", "color": "#C61E32" }],
+        "characterType": "human",
+        "template": { "version": 1, "renderContract": "procedural-character-v1", "manifestDigest": "f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945", "code": "human-top" },
+        "schemaVersion": 1
+      },
+      "canonical": "{\"characterType\":\"human\",\"layers\":[{\"color\":\"#C61E32\",\"kind\":\"decal\",\"opacity\":1000,\"transform\":{\"flipX\":false,\"rotation\":0,\"scale\":1000,\"x\":5000,\"y\":5000}}],\"schemaVersion\":1,\"slot\":\"TOP\",\"template\":{\"code\":\"human-top\",\"manifestDigest\":\"f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945\",\"renderContract\":\"procedural-character-v1\",\"version\":1}}"
+    },
+    {
+      "name": "valid animal fur",
+      "valid": true,
+      "data": {
+        "schemaVersion": 1,
+        "template": { "code": "animal-fur", "version": 1, "manifestDigest": "0603a37bb7aedcc4e9415aa2ad91850e08e44c4894a47b07b7e7939b64095c1d", "renderContract": "procedural-character-v1" },
+        "characterType": "animal",
+        "slot": "FUR",
+        "layers": []
+      }
+    },
+    {
+      "name": "missing slot",
+      "valid": false,
+      "errorPath": "/slot",
+      "data": { "schemaVersion": 1, "template": { "code": "human-top", "version": 1, "manifestDigest": "f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945", "renderContract": "procedural-character-v1" }, "characterType": "human", "layers": [] }
+    },
+    {
+      "name": "unknown field",
+      "valid": false,
+      "errorPath": "/debug",
+      "data": { "schemaVersion": 1, "template": { "code": "human-top", "version": 1, "manifestDigest": "f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945", "renderContract": "procedural-character-v1" }, "characterType": "human", "slot": "TOP", "layers": [], "debug": true }
+    },
+    {
+      "name": "lowercase color",
+      "valid": false,
+      "errorPath": "/layers/0/color",
+      "data": { "schemaVersion": 1, "template": { "code": "human-top", "version": 1, "manifestDigest": "f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945", "renderContract": "procedural-character-v1" }, "characterType": "human", "slot": "TOP", "layers": [{ "kind": "fill", "color": "#c61e32", "opacity": 1000, "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0, "flipX": false } }] }
+    },
+    {
+      "name": "opacity out of range",
+      "valid": false,
+      "errorPath": "/layers/0/opacity",
+      "data": { "schemaVersion": 1, "template": { "code": "human-top", "version": 1, "manifestDigest": "f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945", "renderContract": "procedural-character-v1" }, "characterType": "human", "slot": "TOP", "layers": [{ "kind": "fill", "color": "#C61E32", "opacity": 1001, "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 0, "flipX": false } }] }
+    },
+    {
+      "name": "rotation out of range",
+      "valid": false,
+      "errorPath": "/layers/0/transform/rotation",
+      "data": { "schemaVersion": 1, "template": { "code": "human-top", "version": 1, "manifestDigest": "f7c2e974a9e3ade1fa7c2a2273be270f19dffc7c12014f89aa0d448f96fa0945", "renderContract": "procedural-character-v1" }, "characterType": "human", "slot": "TOP", "layers": [{ "kind": "fill", "color": "#C61E32", "opacity": 1000, "transform": { "x": 0, "y": 0, "scale": 1, "rotation": 1800, "flipX": false } }] }
+    },
+    {
+      "name": "template digest mismatch",
+      "valid": false,
+      "errorPath": "/template/manifestDigest",
+      "data": { "schemaVersion": 1, "template": { "code": "human-top", "version": 1, "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000", "renderContract": "procedural-character-v1" }, "characterType": "human", "slot": "TOP", "layers": [] }
+    },
+    {
+      "name": "template slot mismatch",
+      "valid": false,
+      "errorPath": "/slot",
+      "data": { "schemaVersion": 1, "template": { "code": "human-hair", "version": 1, "manifestDigest": "860aaec79d7f17ead2242855a57cfa28772fc052d99a051dbd391d43f39cca31", "renderContract": "procedural-character-v1" }, "characterType": "human", "slot": "TOP", "layers": [] }
+    },
+    {
+      "name": "template character mismatch",
+      "valid": false,
+      "errorPath": "/characterType",
+      "data": { "schemaVersion": 1, "template": { "code": "animal-fur", "version": 1, "manifestDigest": "0603a37bb7aedcc4e9415aa2ad91850e08e44c4894a47b07b7e7939b64095c1d", "renderContract": "procedural-character-v1" }, "characterType": "human", "slot": "FUR", "layers": [] }
+    }
+  ]
+}

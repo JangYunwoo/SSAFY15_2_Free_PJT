@@ -109,4 +109,26 @@ class NpcOfferTest {
         FakeLlm plain = new FakeLlm(m -> reply("neutral", "none", "", "응, 오늘은 바람이 시원하네."));
         assertThat(service(plain, true, 20).chat(ME, "rangi", say("오늘 날씨 어때?")).buttons()).isEmpty();
     }
+    @Test
+    @DisplayName("따라오기: 플레이어 '따라와' · 주민 '따라갈게 · 데려가 줘' → [👍 알았어](follow, 닫기) · '안 따라갈래' · '다음에' 는 버튼 없음")
+    void followConfirm() {
+        NpcIntent.Result follow = NpcIntent.of("나 따라와");
+        assertThat(follow.intent()).isEqualTo(NpcIntent.FOLLOW_ME);
+        assertThat(follow.buttons().getFirst()).satisfies(b -> {
+            assertThat(b.action()).isEqualTo("follow");
+            assertThat(b.label()).isEqualTo(NpcIntent.FOLLOW_OK);
+            assertThat(b.close()).isTrue();
+        });
+        assertThat(NpcIntent.offer(follow, "좋아, 따라갈게!")).isEqualTo(follow.buttons());
+        for (String speech : List.of("좋아, 나도 따라갈게!", "따라가도 돼?", "심심했는데 나 좀 데려가 줘.", "그럼 내가 따라가 볼까?")) {
+            List<NpcIntent.Button> b = NpcIntent.offer(CHAT, speech);
+            assertThat(b).as(speech).extracting(NpcIntent.Button::label).containsExactly(NpcIntent.FOLLOW_OK, "다음에 하기");
+            assertThat(b.getFirst().action()).as(speech).isEqualTo("follow");
+            assertThat(b).as(speech).allMatch(NpcIntent.Button::close);
+        }
+        for (String speech : List.of("오늘은 안 따라갈래.", "다음에 따라갈게.", "지금은 못 따라가.")) {
+            assertThat(NpcIntent.offer(CHAT, speech)).as(speech).isEmpty();
+        }
+    }
 }
+

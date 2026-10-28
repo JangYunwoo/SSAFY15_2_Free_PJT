@@ -96,7 +96,7 @@ async function enterAsNewAccount() {
   await waitFor('__game.others.me.id', 30000, 250);
   return r;
 }
-const openGarage = async () => { await evaluate('__game.api.openGarage()'); await waitFor('document.querySelector("#garage")', 10000); };
+const openGarage = async () => { await evaluate("__game.api.openGarage('draw', 'dealer')"); await waitFor('document.querySelector("#garage")', 10000); };
 const closeGarage = async () => { await evaluate('__game.api.closeGarage()'); await waitFor('!document.querySelector("#garage")', 5000); };
 const state = () => evaluate(`(() => {
   const g = document.querySelector('#garage');

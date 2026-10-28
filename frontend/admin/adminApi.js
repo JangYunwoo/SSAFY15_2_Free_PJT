@@ -50,6 +50,49 @@ export function campaignBody(form) {
   return { body };
 }
 
+/** 단건 벨 조정 입력 — 화면에서는 양수만 받고 지급/회수를 명시적으로 고른다. */
+export function coinAdjustment(form) {
+  const value = Number(form.amount);
+  const reason = (form.reason || '').trim();
+  if (!Number.isInteger(value) || value <= 0) return { error: '1벨 이상 정수로 넣어 주세요.' };
+  if (!reason) return { error: '사유(기록용)를 써 주세요.' };
+  const amount = form.mode === 'RECLAIM' ? -value : value;
+  return {
+    body: {
+      amount,
+      reason,
+      mail: Boolean(form.mail),
+      publicReason: (form.publicReason || '').trim() || null,
+    },
+  };
+}
+
+/** 대시보드 원시 수치 → 운영자가 바로 이해하고 이동할 작업 목록 */
+export function dashboardInsights(d) {
+  const open = d?.open || {};
+  const server = d?.server || {};
+  const queue = server.generationQueue;
+  const npc = server.npcMode;
+  const items = [];
+  const add = (tone, title, detail, tab, action) => items.push({ tone, title, detail, tab, action });
+
+  if (Number(queue?.stuckRunning) > 0) add('danger', '차량 생성 멈춤 확인', `${queue.stuckRunning}건이 실행 중 멈춰 있어요.`, 'ops', '운영 상태 보기');
+  if (Number(queue?.staleQueued) > 0) add('warn', '차량 생성 대기 확인', `${queue.staleQueued}건이 오래 기다리고 있어요.`, 'ops', '운영 상태 보기');
+  if (Number(open.playerReports) > 0) add('warn', '유저 신고 처리', `${open.playerReports}건이 아직 열려 있어요.`, 'reports', '신고함 열기');
+  if (Number(open.contentReports) > 0) add('warn', '콘텐츠 신고 처리', `${open.contentReports}건이 아직 열려 있어요.`, 'content', '콘텐츠 신고 열기');
+  if (Number(open.tickets) > 0) add('info', '버그·의견 확인', `${open.tickets}건이 처리 중이에요.`, 'qa', 'QA 보드 열기');
+  if (Number(open.campaignsRunning) > 0) add('info', '보상 지급 상태 확인', `${open.campaignsRunning}개 캠페인이 지급 중이에요.`, 'campaigns', '보상 캠페인 열기');
+  if (npc && Number(npc.talk) + Number(npc.rest) > 0) {
+    const total = Number(npc.talk) + Number(npc.rest);
+    const restPct = Math.round((Number(npc.rest) / total) * 100);
+    add(restPct >= 30 ? 'warn' : 'info', 'AI 주민 답변 품질', `최근 24시간 답변 ${total}건 중 ${restPct}%가 고정 응답이었어요.`, 'npc', '주민 상태 보기');
+  }
+  if (!items.some((x) => x.tone === 'danger' || x.tone === 'warn')) {
+    items.unshift({ tone: 'good', title: '긴급 처리 항목 없음', detail: '신고와 생성 대기열에서 즉시 대응할 문제를 찾지 못했어요.', tab: null, action: null });
+  }
+  return items;
+}
+
 /** 값 목록 → SVG 꺾은선 path (빈 값은 0) */
 export function linePath(values, width, height, pad = 2) {
   if (!values.length) return '';

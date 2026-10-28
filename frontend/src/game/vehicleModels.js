@@ -24,12 +24,13 @@ export const BODY_CLASSES = {
 export const CLASS_ORDER = ['OPEN', 'KEI', 'SEDAN', 'SUV', 'SPORTS'];
 
 export const GRADES = {
-  COMMON: { name: '일반', price: 800, budget: [], color: '#e6e6e6' },
-  PREMIUM: { name: '고급', price: 1600, budget: [4, 2], color: '#9fd3ff' },
-  RARE: { name: '희귀', price: 3200, budget: [6, 4, 2], color: '#c3a6ff' },
-  ELITE: { name: '최상급', price: 6400, budget: [9, 6, 3], color: '#ffd36b' },
+  COMMON: { name: '기본', price: 2400, budget: [], color: '#e6e6e6' },
+  PREMIUM: { name: '고급', price: 4800, budget: [4, 2], color: '#9fd3ff' },
+  RARE: { name: '희귀', price: 9600, budget: [6, 4, 2], color: '#c3a6ff' },
+  ELITE: { name: 'F1 보상', price: 0, budget: [10, 8], color: '#ffd36b' },
 };
-export const GRADE_ORDER = ['COMMON', 'PREMIUM', 'RARE', 'ELITE'];
+export const GRADE_ORDER = ['COMMON', 'PREMIUM', 'ELITE'];
+export const DRAWABLE_GRADE_ORDER = ['COMMON', 'PREMIUM'];
 
 export const STAT_LABEL = { speed: '속도', accel: '가속', brake: '제동', steer: '조향', offroad: '비포장', durability: '내구도' };
 export const STAT_KEYS = Object.keys(STAT_LABEL);
@@ -58,7 +59,7 @@ export function statsFor(p) {
 export function fallbackModels() {
   const out = [];
   let sort = 0;
-  for (const grade of GRADE_ORDER) for (const cls of CLASS_ORDER) {
+  for (const grade of DRAWABLE_GRADE_ORDER) for (const cls of CLASS_ORDER) {
     const C = BODY_CLASSES[cls], G = GRADES[grade];
     const tuning = Object.fromEntries(G.budget.map((v, i) => [C.order[i], v]));
     const physics = physicsFor(C.physics, tuning), code = `${cls.toLowerCase()}-${grade.toLowerCase()}`;
@@ -75,10 +76,10 @@ export function fallbackModels() {
 // 상점에서 파는 차 = 기본 카트(starter) + 슈퍼카 하나 (서버 V20261023055153). 서버가 없을 때 상점 폴백
 export const SUPERCAR = 'super-italia';
 export function shopFallbackModels() {
-  const all = fallbackModels(), kart = all.find((m) => m.starter), elite = all.find((m) => m.modelCode === 'sports-elite');
+  const all = fallbackModels(), kart = all.find((m) => m.starter), premium = all.find((m) => m.modelCode === 'sports-premium');
   return [
     { ...kart, name: '기본 카트' },
-    { ...elite, modelCode: SUPERCAR, name: '이탈리아 V8', appearance: { ...elite.appearance, realModel: 'italia' }, sortOrder: 30 },
+    { ...premium, modelCode: SUPERCAR, name: '이탈리아 V8', appearance: { ...premium.appearance, realModel: 'italia' }, sortOrder: 30 },
   ];
 }
 

@@ -1,43 +1,33 @@
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
-import { toonMat, rbox } from '../toon.js';
+import { toonMat } from '../toon.js';
 import { ui, miniHud, countdown, toast } from '../ui.js';
 import { sfx } from '../sfx.js';
-import { SurvivalModel, COVER, traceProjectile, survivalDifficulty } from './survivalModel.js';
-import { EYE_HEIGHT, lookFromMouse, movementFromView, viewDirection, threatDirection, survivalClock } from './survivalView.js';
+import { SurvivalModel, traceProjectile, survivalDifficulty } from './survivalModel.js';
+import { EYE_HEIGHT, lookFromMouse, movementFromView, viewDirection, threatDirection, rearEnemyThreats, survivalClock } from './survivalView.js';
 import { buildDrawnBlaster, validateBlaster } from './drawnBlaster.js';
 import { openBlasterEditor } from './blasterEditor.js';
 import { attachDrawnScope, scopeZoomCanvas } from './drawnScope.js';
 import { survivalExperience, createEnemyHealthResources, createEnemyHealthBar, updateEnemyHealthBar } from './survivalHud.js';
 import { rewardButton } from './survivalRewards.js';
-import { BOSS_PHASES, BOSS_RULES, specialDamage } from './survivalBoss.js';
+import { BOSS_PHASES, BOSS_RULES, bossProfile, specialDamage } from './survivalBoss.js';
+import {COMBAT,enemyBob} from './survivalCombat.js';
 import { creations } from '../creations.js';
+import { buildSurvivalArena } from './survivalArena.js';
 
 export class SurvivalGame extends MiniGame {
-  static meta = { id: 'survival', title: '그림 총 서바이벌', duration: 0, hearts: 5, fov: 72, sky: '#172c47', hint: 'WASD 이동 · 마우스 조준 · 클릭 발사 · 우클릭/Q 스코프 · Space 회피 · Esc 일시정지' };
+  static meta = { id: 'survival', title: '그림 총 서바이벌', duration: 0, hearts: 5, fov: 72, sky: '#a8c9d9', hint: 'WASD 이동 · 마우스 조준 · 클릭 발사 · 우클릭/Q 스코프 · Space 회피 · Esc 일시정지' };
   build() {
     this.lights({ pos: [-8, 20, 12], size: 18, intensity: 2.4 });
-    this.scene.fog = new THREE.Fog('#172c47', 40, 80);
-    this.tileGround(28, 28, (x, y) => (x + y) % 2 ? 'plaza' : 'road', 29);
-    const addBox = (w, h, d, color, x, y, z) => { const m = new THREE.Mesh(rbox(w, h, d), toonMat(color)); m.position.set(x, y, z); this.scene.add(m); return m; };
-    for (const sign of [-1, 1]) {
-      addBox(28, 0.5, 0.4, '#5a8cba', 0, 0.25, sign * 14);
-      addBox(0.4, 0.5, 28, '#5a8cba', sign * 14, 0.25, 0);
-    }
-    for (const c of COVER) {
-      addBox(1.5, 1.2, 1.5, '#e6a85c', c.x, 0.6, c.z);
-      addBox(1.58, 0.12, 1.58, '#ffe4a6', c.x, 1.2, c.z);
-    }
-    for (let i = 0; i < 24; i++) {
-      const a = i / 24 * Math.PI * 2;
-      addBox(0.22, 1.2, 0.22, i % 2 ? '#68d7f2' : '#f0b6ff', Math.cos(a) * 14.2, 0.6, Math.sin(a) * 14.2);
-    }
+    this.scene.fog = new THREE.Fog('#a8c9d9', 60, 105);
+    this.arena = buildSurvivalArena(this.scene, { multiplayer: this.meta.id === 'survivalcoop' });
     this.enemyMeshes = new Map(); this.bulletMeshes = new Map();
     this.healthBars = createEnemyHealthResources();
     this.robotGeometry = new THREE.SphereGeometry(0.46, 12, 8); this.eyeGeometry = new THREE.SphereGeometry(0.07, 8, 6);
     this.enemyMaterials = { chaser: toonMat('#f399b5'), runner: toonMat('#ffd15b'), shooter: toonMat('#bba1f8'), boss: toonMat('#e47662'), weak: toonMat('#ffd779') };
+    this.bossMaterials = Object.fromEntries(BOSS_RULES.profiles.map(p=>[p.id,toonMat(p.color)]));
     this.crownGeometry = new THREE.ConeGeometry(.16,.35,5); this.crownMaterial = toonMat('#ffe69a');
-    this.eyeMaterial = toonMat('#25344e'); this.bulletGeometry = new THREE.SphereGeometry(0.105, 8, 6);
+    this.eyeMaterial = toonMat('#25344e'); this.bulletGeometry = new THREE.SphereGeometry(COMBAT.bulletRadius, 8, 6);
     this.bulletMaterials = { player: new THREE.MeshBasicMaterial({ color: '#80f2ff' }), enemy: new THREE.MeshBasicMaterial({ color: '#ff7f8e' }) };
     this.bulletMaterials.pierce = new THREE.MeshBasicMaterial({color:'#8cffaf'});this.bulletMaterials.ricochet = new THREE.MeshBasicMaterial({color:'#bb9cff'});this.bulletMaterials.blast = new THREE.MeshBasicMaterial({color:'#ffb954'});
     const warningMat = new THREE.MeshBasicMaterial({color:'#ff7655',transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide});
@@ -51,8 +41,8 @@ export class SurvivalGame extends MiniGame {
     this.firstPerson = false; this.pitch = 0;
     this.viewRig = new THREE.Group(); this.camera.add(this.viewRig); this.scene.add(this.camera); this.viewRig.visible = false;
     const gloveMaterial = toonMat('#f2c29b');
-    for (const [x, y, z] of [[0, -0.07, 0.02], [-0.13, -0.07, -0.26]]) {
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), gloveMaterial); hand.position.set(x, y, z); hand.scale.set(0.8, 1, 1.2); this.viewRig.add(hand);
+    for (const [index,[x, y, z]] of [[0, -0.07, 0.02], [-0.13, -0.07, -0.26]].entries()) {
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), gloveMaterial);hand.name=index===0?'firing-hand':'support-hand'; hand.position.set(x, y, z); hand.scale.set(0.8, 1, 1.2); this.viewRig.add(hand);
     }
     this.lockChanged = () => {
       if (document.pointerLockElement !== document.getElementById('view') && this.firstPerson && ['play', 'countdown'].includes(this.state) && !this.dragLook) this.pauseFirstPerson();
@@ -69,6 +59,7 @@ export class SurvivalGame extends MiniGame {
   }
   start() {
     this.firing = false;
+    if (!this.chosen && !this.coopMode && !this.selectedMode) { this.showModeSelector(); return; }
     if (!this.chosen) {
       this.firstPerson = false; this.viewRig.visible = false; this.releaseLook();
       this.state = 'choose'; countdown(null); this.clearCombat(); this.setupHud();
@@ -85,7 +76,7 @@ export class SurvivalGame extends MiniGame {
         this.editor?.load?.(it.data);
       }).catch(() => { /* 못 읽으면 새 그림으로 */ });
       this.editor = openBlasterEditor(document.getElementById('miniOverlay'), {
-        saved, onPreview: (art) => this.applyArt(art),
+        saved, startLabel: this.coopMode ? '멀티 게임방으로 →' : undefined, onPreview: (art) => this.applyArt(art),
         onStart: (art) => {
           if (validateBlaster(art)) return;
           this.applyArt(art);
@@ -100,6 +91,18 @@ export class SurvivalGame extends MiniGame {
     super.start();
     this.requestLook();
   }
+  showModeSelector() {
+    this.state = 'choose'; this.firstPerson = false; this.viewRig.visible = false;
+    this.releaseLook(); this.clearCombat(); countdown(null);
+    this.camera.fov = 46; this.camera.position.set(0, 22, 18); this.camera.lookAt(0, 0, 0); this.camera.updateProjectionMatrix();
+    miniHud({ title: this.meta.title, hint: '싱글 또는 멀티를 선택해 주세요', showTimer: false, maxHearts: 0, score: 0, combo: '' });
+    const panel = document.createElement('section');
+    panel.className = 'panel game-intro survival-mode-panel'; panel.setAttribute('aria-label', '서바이벌 플레이 모드');
+    panel.innerHTML = '<h2>그림 총 서바이벌</h2><p>직접 그린 총으로 살아남으세요.</p><div class="survival-mode-actions"><button type="button" class="btn green big" data-mode="single">혼자 플레이<small>싱글 · 나만의 속도로 생존</small></button><button type="button" class="btn big" data-mode="multi">함께 플레이<small>멀티 · 2~6명 협동 생존</small></button></div><p>모드를 선택한 다음 총을 그릴 수 있어요.</p><small>Esc · 나가기</small>';
+    panel.querySelector('[data-mode="single"]').onclick = () => { this.selectedMode = 'single'; this.start(); };
+    panel.querySelector('[data-mode="multi"]').onclick = () => this.ctx.survivalMultiplayer?.();
+    document.getElementById('miniOverlay').replaceChildren(panel);
+  }
   reset() {
     this.clearCombat(); this.model = new SurvivalModel(); this.hearts = this.model.hp; this.maxHearts = this.model.maxHp; this.threatMarkers = []; this.damageUntil = 0; this.player.position.set(0, 0, 0); this.player.visible = true;
     this.yaw = 0; this.pitch = -0.045; this.flashTime = 0; this.firing = false; this.dashPressed = false; this.dragLook = false; this.lastPointer = null;
@@ -110,6 +113,11 @@ export class SurvivalGame extends MiniGame {
     for (const mesh of this.bulletMeshes.values()) this.scene.remove(mesh);
     this.enemyMeshes.clear(); this.bulletMeshes.clear(); this.flash.visible = false; this.aimMarker.visible = false;
     for(const effect of this.blastEffects || [])effect.mesh.removeFromParent();this.blastEffects=[];if(this.bossZone)this.bossZone.visible=false;if(this.bossLane)this.bossLane.visible=false;
+  }
+  clearBossWave() {
+    // Authoritative state already contains only the boss; discard old visuals immediately.
+    this.clearCombat(); this.threatMarkers = [];
+    this.threatLayer?.replaceChildren(); this.threatNodes?.clear();
   }
   resize(aspect) { this.camera.aspect = aspect; this.camera.fov = this.firstPerson ? (this.scoped ? 32 : 72) : 46; this.camera.updateProjectionMatrix(); }
   update(dt, t, keys) {
@@ -237,7 +245,7 @@ export class SurvivalGame extends MiniGame {
       if ((event.type === 'hurt' || event.type === 'threat') && event.source) this.addThreat(event.source, event.type === 'hurt');
       if (event.type === 'kill') this.float(new THREE.Vector3(event.x, 1.2, event.z), '+10', 'good');
       if(event.type==='blast')this.addBlast(event);
-      if(event.type==='bossStart')toast('보스 출현! 공격 예고를 피하고 약점이 열리면 공격하세요.');
+      if(event.type==='bossStart'){this.clearBossWave();toast('보스전 시작! 일반 몹이 사라졌어요. 공격 예고를 피하세요.');}
       if(event.type==='bossDefeated')toast('보스 격파! 특수 탄환 보상을 선택하세요.');
     }
     this.flashTime = Math.max(0, this.flashTime - dt); this.flash.visible = this.flashTime > 0 && !this.scoped; this.flash.position.copy(this.muzzleWorld);
@@ -267,21 +275,42 @@ export class SurvivalGame extends MiniGame {
       const previous = sectors.get(direction.sector);
       if (!previous || marker.hit && !previous.marker.hit || marker.hit === previous.marker.hit && marker.until > previous.marker.until) sectors.set(direction.sector, { marker, ...direction });
     }
-    this.threatLayer.replaceChildren(...Array.from(sectors.values(), ({ marker: m, sector, label }) => {
-      const angle = sector * Math.PI / 4, el = document.createElement('div');
-      el.className = `survival-threat${m.hit ? ' hit' : ''}`;
-      el.style.left = `calc(${Math.sin(angle)} * var(--threat-radius-x))`; el.style.top = `calc(${-Math.cos(angle)} * var(--threat-radius-y))`;
-      el.style.setProperty('--threat-angle', `${angle}rad`); el.style.opacity = String(Math.min(1, (m.until - this.model.elapsed) / 0.3));
-      el.setAttribute('aria-label', `${label} ${m.hit ? '피격' : '탄환 접근'}`);
-      el.innerHTML = `<i></i><b>${label}${m.hit ? ' 피격' : ' !'}</b>`; return el;
-    }));
+    // Proximity is derived from the shared enemy snapshot, so solo and co-op use the same rule.
+    // Bullet approach and actual damage take priority over proximity in the same direction.
+    for (const warning of rearEnemyThreats(this.model.enemies, this.model.player, this.yaw)) {
+      if (!sectors.has(warning.sector)) sectors.set(warning.sector, warning);
+    }
+    // At most eight directional nodes, reused while bullets move and the camera turns.
+    const layer = this.threatLayer;
+    if (this.threatNodesLayer !== layer) { this.threatNodesLayer = layer; this.threatNodes = new Map(); }
+    for (const [sector, el] of this.threatNodes) if (!sectors.has(sector)) { el.remove(); this.threatNodes.delete(sector); }
+    for (const { marker: m, sector, label } of sectors.values()) {
+      let el = this.threatNodes.get(sector);
+      if (!el) {
+        el = document.createElement('div'); el.innerHTML = '<i></i><b></b>';
+        const angle = sector * Math.PI / 4;
+        el.style.left = `calc(${Math.sin(angle)} * var(--threat-radius-x))`; el.style.top = `calc(${-Math.cos(angle)} * var(--threat-radius-y))`;
+        el.style.setProperty('--threat-angle', `${angle}rad`); layer.append(el); this.threatNodes.set(sector, el);
+      }
+      const nearby = m.kind === 'nearby';
+      const cls = `survival-threat${m.hit ? ' hit' : nearby ? ' nearby' : ''}`;
+      if (el.className !== cls) {
+        el.className = cls; el.setAttribute('aria-label', `${label} ${m.hit ? '피격' : nearby ? '적 접근' : '탄환 접근'}`);
+        el.lastElementChild.textContent = `${label}${m.hit ? ' 피격' : nearby ? ' 적 접근' : ' !'}`;
+      }
+      el.style.opacity = String(Math.min(1, (m.until - this.model.elapsed) / 0.3));
+    }
   }
+
   renderSurvivalStatus() {
     if (this.statusLabel) this.statusLabel.textContent = `생존 ${survivalClock(this.model.elapsed)} · 위험도 ${survivalDifficulty(this.model.elapsed).stage} · ${this.model.burstCount === 1 ? '단발' : this.model.burstCount + '연사'} × ${this.model.pellets}발 · 공격력 ${(this.model.weapon.damage*this.model.damage*specialDamage(this.model)).toFixed(1)} · 관통 ${this.model.pierce || 0} / 도탄 ${this.model.ricochet || 0} / 폭발 ${this.model.blast || 0}${Number.isFinite(this.model.nextBossAt)?` · 다음 보스 ${survivalClock(Math.ceil(this.model.nextBossAt-this.model.elapsed))}`:''}`;
   }
   renderExperience() {
     if (!this.experiencePanel?.isConnected || !this.model) return;
     const { level, current, required, ratio } = survivalExperience(this.model);
+    const signature = `${level}:${current}:${required}`;
+    if (this.experienceNode === this.experiencePanel && this.experienceSignature === signature) return;
+    this.experienceNode = this.experiencePanel; this.experienceSignature = signature;
     this.experienceLevel.textContent = `Lv.${level}`; this.experienceText.textContent = `${current} / ${required} EXP`;
     this.experienceFill.style.width = `${ratio * 100}%`;
     this.experienceTrack.setAttribute('aria-valuenow', String(current)); this.experienceTrack.setAttribute('aria-valuemax', String(required));
@@ -303,8 +332,8 @@ export class SurvivalGame extends MiniGame {
         robot.userData.healthBar = createEnemyHealthBar(this.healthBars); robot.add(robot.userData.healthBar);
         this.scene.add(robot); this.enemyMeshes.set(enemy.id, robot);
       }
-      robot.position.set(enemy.x, Math.sin(this.model.elapsed * 6 + enemy.id) * 0.06, enemy.z); robot.rotation.y = Math.atan2(this.player.position.x - enemy.x, this.player.position.z - enemy.z);
-      if(enemy.type==='boss')robot.userData.body.material=this.enemyMaterials[enemy.phase==='recover'?'weak':'boss'];
+      robot.position.set(enemy.x, enemyBob(enemy,this.model.elapsed), enemy.z); robot.rotation.y = Math.atan2(this.player.position.x - enemy.x, this.player.position.z - enemy.z);
+      if(enemy.type==='boss')robot.userData.body.material=enemy.phase==='recover'?this.enemyMaterials.weak:this.bossMaterials[bossProfile(enemy.round).id];
       const health = robot.userData.healthBar; updateEnemyHealthBar(health, enemy.hp, enemy.maxHp);
       health.quaternion.copy(robot.quaternion).invert().multiply(this.camera.quaternion);
     }
@@ -324,10 +353,10 @@ export class SurvivalGame extends MiniGame {
   }
   renderBoss(){
     const boss=this.model.enemies.find((e)=>e.type==='boss'&&e.hp>0);
-    if(this.bossPanel?.isConnected){this.bossPanel.hidden=!boss;if(boss){const hp=Math.max(0,Math.ceil(boss.hp));this.bossTitle.textContent=`청소로봇 대장 · ROUND ${boss.round} · ${hp} / ${Math.ceil(boss.maxHp)}`;this.bossHint.textContent=BOSS_PHASES[boss.phase] || '';this.bossFill.style.width=`${Math.max(0,boss.hp/boss.maxHp)*100}%`;this.bossPanel.classList.toggle('weak',boss.phase==='recover');this.bossTrack.setAttribute('aria-valuenow',String(hp));this.bossTrack.setAttribute('aria-valuemax',String(Math.ceil(boss.maxHp)));}}
+    if(this.bossPanel?.isConnected){this.bossPanel.hidden=!boss;if(boss){const hp=Math.max(0,Math.ceil(boss.hp));this.bossTitle.textContent=`${bossProfile(boss.round).name} · ROUND ${boss.round} · ${hp} / ${Math.ceil(boss.maxHp)}`;this.bossHint.textContent=BOSS_PHASES[boss.phase] || '';this.bossFill.style.width=`${Math.max(0,boss.hp/boss.maxHp)*100}%`;this.bossPanel.classList.toggle('weak',boss.phase==='recover');this.bossTrack.setAttribute('aria-valuenow',String(hp));this.bossTrack.setAttribute('aria-valuemax',String(Math.ceil(boss.maxHp)));}}
     this.bossZone.visible=!!boss&&['quakeWarn','quake','novaWarn'].includes(boss.phase);this.bossLane.visible=boss?.phase==='chargeWarn';
-    if(this.bossZone.visible){const nova=boss.phase==='novaWarn';this.bossZone.position.set(nova?boss.x:boss.aimX,.025,nova?boss.z:boss.aimZ);this.bossZone.scale.setScalar(nova?1.8:1);}
-    if(this.bossLane.visible){const dx=boss.aimX-boss.x,dz=boss.aimZ-boss.z,d=Math.max(.001,Math.hypot(dx,dz)),half=BOSS_RULES.chargeSpeed*BOSS_RULES.chargeDuration/2;this.bossLane.position.set(boss.x+dx/d*half,.03,boss.z+dz/d*half);this.bossLane.rotation.set(-Math.PI/2,0,Math.atan2(dx,dz));}
+    if(this.bossZone.visible){const nova=boss.phase==='novaWarn';this.bossZone.position.set(nova?boss.x:boss.aimX,.025,nova?boss.z:boss.aimZ);this.bossZone.scale.setScalar(nova?1.8:bossProfile(boss.round).quake);}
+    if(this.bossLane.visible){const dx=boss.aimX-boss.x,dz=boss.aimZ-boss.z,d=Math.max(.001,Math.hypot(dx,dz)),half=BOSS_RULES.chargeSpeed*BOSS_RULES.chargeDuration*bossProfile(boss.round).charge/2;this.bossLane.scale.y=(half*2+2*BOSS_RULES.radius)/(BOSS_RULES.chargeSpeed*BOSS_RULES.chargeDuration+2*BOSS_RULES.radius);this.bossLane.position.set(boss.x+dx/d*half,.03,boss.z+dz/d*half);this.bossLane.rotation.set(-Math.PI/2,0,Math.atan2(dx,dz));}
     this.blastEffects=this.blastEffects.filter((e)=>{if(e.until<=this.model.elapsed){e.mesh.removeFromParent();return false;}const scale=e.radius*(1-(e.until-this.model.elapsed)/.4);e.mesh.scale.setScalar(scale);return true;});
   }
   chooseUpgrade() {
@@ -344,12 +373,12 @@ export class SurvivalGame extends MiniGame {
     }));
     document.getElementById('miniOverlay').replaceChildren(panel);
   }
-  extraText() { return this.model ? `Lv.${this.model.level} · ${this.model.kills} 처치 · 보스 ${this.model.bossKills || 0} · 회피 ${this.model.dashCooldown > 0 ? this.model.dashCooldown.toFixed(1) + '초' : '준비'}` : ''; }
+  extraText() { return this.model ? `Lv.${this.model.level} · ${this.model.kills} 처치 · 보스 ${this.model.bossKills || 0} · 치명 ${this.model.crit||0} / 장거리 ${this.model.range||0} / 기동 ${this.model.dash||0} / 회복 ${this.model.sustain||0} · 회피 ${this.model.dashCooldown > 0 ? this.model.dashCooldown.toFixed(1) + '초' : '준비'}` : ''; }
   resultTitle() { return '이번 생존 기록'; }
   resultRows() { return [['생존 시간', survivalClock(this.model.elapsed)], ['처치한 로봇', `${this.model.kills}마리`], ['보스 격파', `${this.model.bossKills || 0}회`], ['도달 레벨', `Lv.${this.model.level}`], ['최종 위험도', `${survivalDifficulty(this.model.elapsed).stage}`], ['내 총', `${this.model.burstCount === 1 ? '단발' : this.model.burstCount + '연사'} × ${this.model.pellets}발 · 공격 속도 ${this.model.fireRate.toFixed(2)}배`], ['특수 탄환', `관통 Lv.${this.model.pierce || 0} / 도탄 Lv.${this.model.ricochet || 0} / 폭발 Lv.${this.model.blast || 0}`]]; }
   coins() { return 0; }
   finish() { if (this.state === 'done') return; this.setScoped(false); document.getElementById('miniOverlay')?.replaceChildren(); super.finish(); this.releaseLook(); }
-  leave() { this.setScoped(false); this.firstPerson = false; this.releaseLook(); this.editor?.dispose(); this.editor = null; this.firing = false; document.getElementById('miniOverlay')?.replaceChildren(); this.clearCombat(); this.viewRig.visible = false; super.leave(); }
+  leave() { this.selectedMode = null; this.setScoped(false); this.firstPerson = false; this.releaseLook(); this.editor?.dispose(); this.editor = null; this.firing = false; document.getElementById('miniOverlay')?.replaceChildren(); this.clearCombat(); this.viewRig.visible = false; super.leave(); }
   dispose() {
     this.leave(); this.scopeModel?.dispose(); this.weapon?.dispose();
     document.removeEventListener('pointerlockchange', this.lockChanged);

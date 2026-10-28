@@ -23,12 +23,5 @@ CREATE TABLE home_placements (
     CONSTRAINT ex_home_footprint EXCLUDE USING gist (box(point(x0, z0), point(x1, z1)) WITH &&)
 );
 
--- 이사비 원장 사유
-ALTER TABLE coin_transactions DROP CONSTRAINT ck_coin_transaction_reason;
-ALTER TABLE coin_transactions ADD CONSTRAINT ck_coin_transaction_reason CHECK (reason_type IN (
- 'QUEST_REWARD','GAME_REWARD','SHOP_PURCHASE','VEHICLE_SAVE','TAXI_FARE','PROPERTY_BUY','PROPERTY_SELL',
- 'MARKET_BUY','MARKET_SELL','CREATOR_ROYALTY','REFUND','ADMIN_ADJUSTMENT','MIGRATION_OPENING_BALANCE',
- 'VEHICLE_GENERATION','LOTTERY_TICKET','LOTTERY_PRIZE','LOAN_DISBURSE','LOAN_REPAY','PROPERTY_INCOME','PROPERTY_BUILD',
- 'CASINO_BET','CASINO_PRIZE','VEHICLE_MODEL_PURCHASE',
- 'FARM_SEED_BUY','FARM_CROP_SELL','FARM_EXPAND',
- 'DESIGN_LICENSE_BUY','DESIGN_LICENSE_SELL','QA_REWARD','FISH_SALE','PROPERTY_MOVE'));
+-- 이사비 원장 사유(PROPERTY_MOVE)는 V20261028012415__coin_reason_property_move 에서 — 이 파일은 main 의 사유 추가보다 먼저 만들어졌지만
+-- out-of-order 로 늦게 적용되므로, 여기서 제약을 다시 걸면 이미 쌓인 DRAWN_VEHICLE_SAVE · NICKNAME_CHANGE 기록 때문에 실패한다.

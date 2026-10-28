@@ -46,20 +46,9 @@ test('local: a part that was already hidden stays hidden after getting off (orig
   assert.ok(av.root.children.filter((c) => c !== extra).every((c) => c.visible));
 });
 
-test('local: the per-frame rule follows car.driving through every way of getting off', () => {
-  // engine.frame: avatar.setRiderHidden(mode === 'world' && car.driving)
-  const av = new Avatar(undefined), sync = (mode, driving) => av.setRiderHidden(mode === 'world' && driving);
-  sync('world', true); assert.equal(bodyShown(av), false);
-  sync('world', false); assert.ok(allShown(av), 'normal exit / forced exit / vehicle removed');
-  sync('world', true); sync('mini', true); assert.ok(allShown(av), 'minigame or other mode');
-  sync('world', true); sync('title', false); assert.ok(allShown(av), 'logout');
-  // 차를 탄 채로 캐릭터를 다시 만들어도(옷 바꾸기 등) 다음 프레임에 다시 숨김
-  const fresh = new Avatar(undefined); fresh.setRiderHidden(true); assert.equal(bodyShown(fresh), false);
-});
-
 // ---------- 다른 주민 ----------
-function setup() {
-  const world = { scene: new THREE.Scene(), groundY: () => 0 };
+function setup({ interactables = [] } = {}) {
+  const world = { scene: new THREE.Scene(), groundY: () => 0, interactables };
   const others = new Others(world, null, { where: () => '' });
   others.welcome({ you: 'me', players: [] }, '나');
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
@@ -76,34 +65,59 @@ function setup() {
   return { others, step, pose, r: () => others.list.get('p2') };
 }
 
-test('remote: a resident driving a car shows only the car; getting off shows them again', () => {
+const PERSON = 0.8;
+const seatedInCar = (av) => allShown(av) && av.root.scale.x < PERSON; // 차에 탄 동안: 몸이 보이고 차에 맞게 줄어 앉음
+
+test('remote: fishing phases move the rod and bobber, then remove them when fishing ends', () => {
+  const { others, step, pose, r } = setup();
+  others.fishing('p2', 'charge');
+  step(pose(null, 'fish'));
+  assert.ok(r().fish.rod.parent, 'rod is held in the hand');
+  assert.ok(r().av.joints.armR.rotation.x < -1.5, 'charge lifts the arm');
+  assert.equal(r().fish.bobber.visible, true);
+
+  others.fishing('p2', 'fly');
+  step(pose(null, 'fish'));
+  assert.ok(r().fish.bobber.position.z > r().av.root.position.z + 5, 'cast moves the bobber away');
+  others.fishing('p2', 'reel');
+  step(pose(null, 'fish'));
+  assert.equal(r().av.joints.armR.rotation.x, -1.2, 'reel has its own arm pose');
+
+  step(pose(null, 'idle'));
+  assert.equal(r().fish.rod.parent, null);
+  assert.equal(r().fish.bobber.visible, false);
+});
+
+test('remote: a resident driving a car sits visibly in the driver seat, shrunk to the car; getting off restores them', () => {
   const { step, pose, r } = setup();
   step(pose(null));
   assert.ok(allShown(r().av) && r().av.root.visible);
+  assert.equal(r().av.root.scale.x, PERSON);
   step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit'));
-  assert.equal(bodyShown(r().av), false, 'rider hidden');
+  assert.ok(seatedInCar(r().av), `driver shown and shrunk (scale ${r().av.root.scale.x})`);
   assert.equal(r().av.root.visible, true, 'root (tag, count, minimap) still visible');
   assert.equal(r().car.root.visible, true, 'car shown');
   assert.notEqual(r().tag.el.style.display, 'none', 'name tag kept');
-  step(pose({ x: 1, z: 1, h: 0, d: false }));   // 내려서 차는 세워 둠
+  step(pose(null));   // 내리면 차는 맵에서 사라짐 (car=null)
   assert.ok(allShown(r().av));
-  assert.equal(r().car.root.visible, true, 'parked car still shown');
+  assert.equal(r().av.root.scale.x, PERSON, 'normal size again');
+  assert.equal(r().car.root.visible, false, 'car removed from the map');
 });
 
-test('remote: repeated rides, vehicle change, car removal and forced exit never leave the rider hidden', () => {
+test('remote: repeated rides, vehicle change, car removal and forced exit never leave the rider stuck small or hidden', () => {
   const { others, step, pose, r } = setup();
   for (let i = 0; i < 10; i++) {
-    step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.equal(bodyShown(r().av), false);
-    step(pose({ x: 1, z: 1, h: 0, d: false })); assert.ok(allShown(r().av));
+    step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
+    step(pose(null)); assert.ok(allShown(r().av)); assert.equal(r().av.root.scale.x, PERSON);
   }
   step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit'));
-  others.vehicle('p2', null);                                   // 탈것 변경: 계속 타고 있으면 계속 숨김
-  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.equal(bodyShown(r().av), false);
+  others.vehicle('p2', null);                                   // 탈것 변경: 계속 타고 있으면 계속 앉아 보임
+  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
   step(pose(null)); assert.ok(allShown(r().av), 'car deleted / forced off (car=null)');
   step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit'));
   others.look('p2', undefined);                                 // 모습이 바뀌어 새 캐릭터를 만들어도
-  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.equal(bodyShown(r().av), false);
-  step(pose({ x: 1, z: 1, h: 0, d: false })); assert.ok(allShown(r().av));
+  step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
+  step(pose(null)); assert.ok(allShown(r().av)); assert.equal(r().av.root.scale.x, PERSON);
 });
 
 test('remote: water taxi / train riders are not affected (no car.d)', () => {
@@ -136,6 +150,16 @@ test('remote: in a building with floors (farm tower), only residents on the same
   assert.equal(r().av.root.visible, true, 'same floor');
   step(pose(null, 'walk', 'shop:farmtower:3'), floor2);
   assert.equal(r().av.root.visible, false, 'another floor');
+});
+
+test('remote: a resident on a bench sits at the same height as on their own screen, not the coarse y from the server', () => {
+  const bench = { kind: 'bench', x: 1.4, z: 1.4, seatH: 0.36, seats: [[1, 1], [1.84, 1]] };
+  const { step, pose, r } = setup({ interactables: [bench] });
+  for (let i = 0; i < 60; i++) step({ ...pose(null, 'bench'), y: -0.25 }); // 서버 state 는 y 를 0.25 단위로 보냄
+  const av = r().av, own = bench.seatH + 0.03 - av.hipHeight(); // engine 벤치 앉기와 같은 식 (hipHeight 는 배율 포함)
+  assert.ok(Math.abs(av.root.position.y - own) < 0.01, `y ${av.root.position.y.toFixed(3)} vs owner ${own.toFixed(3)}`);
+  step(pose(null, 'idle'));
+  assert.equal(av.root.position.y, 0, 'stood up: back to the received y');
 });
 
 test('remote: disconnecting removes the avatar from the scene (no hidden leftovers)', () => {

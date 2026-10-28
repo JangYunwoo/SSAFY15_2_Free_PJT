@@ -205,11 +205,11 @@ const gtCars = (prefix: string, body: 'gt4' | 'gt3', kw: number, kg: number, top
     traits: tune.traits,
   })));
 export const GT4_CARS = gtCars('gt4', 'gt4', 320, 1480, 235, GT4_DIMS, [
-  ['strada', '스트라다 GT4', 'front', 'i6', [['red', 0xd8312b, 0x1c1c1c], ['white', 0xeeeeee, 0x2766d6]],
+  ['strada', '스트라다 투어링', 'front', 'i6', [['red', 0xd8312b, 0x1c1c1c], ['white', 0xeeeeee, 0x2766d6]],
     { top: 0, kg: 0, traits: gtTraits({ braking: 1.04, traction: 1.03, grip: 0.975, label: '늦은 제동 · 탈출 안정 / 코너 회전 둔함' }) }],
-  ['media', '메디아 GT4', 'mid', 'flat6', [['yellow', 0xf2c014, 0x1c1c1c], ['blue', 0x2766d6, 0xf2f2f2]],
+  ['media', '메디아 투어링', 'mid', 'flat6', [['yellow', 0xf2c014, 0x1c1c1c], ['blue', 0x2766d6, 0xf2f2f2]],
     { top: -5, kg: -10, traits: gtTraits({ grip: 1.03, downforce: 1.02, label: '코너링 · 회전성 / 직선 · 최고속도' }) }],
-  ['gran', '그란투어 GT4', 'gt', 'v8', [['green', 0x1f9d55, 0xf2f2f2], ['silver', 0xb9bec4, 0xd8312b]],
+  ['gran', '그란투어 투어링', 'gt', 'v8', [['green', 0x1f9d55, 0xf2f2f2], ['silver', 0xb9bec4, 0xd8312b]],
     { top: 5, kg: 20, traits: gtTraits({ downforce: 0.975, grip: 0.985, braking: 1.01, label: '최고속도 · 긴 직선 / 무겁고 코너 둔함' }) }],
 ]);
 export const GT3_CARS = gtCars('gt3', 'gt3', 410, 1330, 285, GT3_DIMS, [

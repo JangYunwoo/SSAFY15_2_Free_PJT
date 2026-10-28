@@ -11,6 +11,7 @@ export function mapPlaces(world) {
   for (const p of world.landmarkPins || []) add('명소', p.name, p.x, p.z, p.id?.startsWith('property-') ? {parcelCode:p.id.slice(9)} : p.id?.startsWith('residence-') ? {buildingCode:p.id.slice(10)} : {});
   for (const p of world.interactables || []) {
     if (p.kind === 'minigame') add('미니게임', p.title || p.label, p.x, p.z);
+    if (p.kind === 'coop') add('미니게임', p.title || p.label, p.x, p.z);
     if (p.kind === 'shop') add('상점', p.label.replace(/ 들어가기$/, ''), p.x, p.z);
   }
   for (const p of world.stations || []) add('지하철', `${p.name}역`, p.x, p.z);

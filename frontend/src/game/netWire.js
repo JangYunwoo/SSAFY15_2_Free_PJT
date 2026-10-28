@@ -14,15 +14,18 @@
 //
 //  v3 (실시간 동기화 S1, docs/designs/realtime-sync.md A1): v2 + 보낸 시각 ts (보낸 쪽 performance.now() ms 를 u16 으로 감쌈)
 //    move 끝에 [u16 ts] → 11B · 16B. state 는 F.TS 표시가 있으면 주민 칸 맨 끝에 u16 ts (그 주민이 ts 를 보낼 때만)
+//  같은 차 빠른 길 rc (S2, A2): 내가 탄 차 운전자의 move 를 서버가 tick 없이 바로 넘겨 줌 (10B)
+//    [u8 3][u16 운전자 짧은 번호][u16 ts][i16 차 x 0.02m][i16 차 z 0.02m][u8 차 h]  · v3 가 아니면 JSON {t:'rc', id, ts, x, z, h}
 // ============================================================
 
 export const PROTO_V2 = 2;
 export const PROTO_V3 = 3;
 const KIND_STATE = 1, KIND_MOVE = 2;
+export const KIND_RIDE_CAR = 3;
 const XZ = 0.02, Y_UNIT = 0.25, Y_BASE = -8, Y_FINE = 0.01, Y_OUT = 255, TURN = Math.PI * 2;
 export const F = { POS: 1, Y: 2, YAW: 4, STATUS: 8, CAR: 16, PLACE: 32, MID: 64, TS: 128 };
 export const S = { ANIM: 7, CAR: 8, DRIVING: 16, AWAY: 32 };
-export const ANIMS = ['idle', 'walk', 'run', 'air', 'sit', 'bench', 'fish']; // 3비트(8개)까지 · 순서 = 서버 IslandWire.ANIMS · 뒤에만 붙임
+export const ANIMS = ['idle', 'walk', 'run', 'air', 'sit', 'bench', 'fish', 'study']; // 3비트(8개)까지 · 순서 = 서버 IslandWire.ANIMS · 뒤에만 붙임
 
 const fin = (v) => (Number.isFinite(v) ? v : 0);
 const clamp16 = (v) => Math.max(-32767, Math.min(32767, v));
@@ -194,4 +197,26 @@ export function encodeState(rows) {
     if (f & F.TS) u16(r.ts & 0xffff);
   }
   return new Uint8Array(bytes);
+}
+
+/** rc 프레임 → { id, ts, x, z, h } (짧은 번호는 table 로 공개 번호로). 모양이 틀리거나 모르는 번호면 null */
+export function decodeRideCar(data, table) {
+  const u = data instanceof Uint8Array ? data : new Uint8Array(data);
+  if (u.length !== 10 || u[0] !== KIND_RIDE_CAR) return null;
+  const b = new DataView(u.buffer, u.byteOffset, u.length);
+  const id = table?.bySid.get(b.getUint16(1))?.id;
+  if (!id) return null;
+  return { id, ts: b.getUint16(3), x: dxz(b.getInt16(5)), z: dxz(b.getInt16(7)), h: dAngle(u[9]) };
+}
+
+/** rc 프레임 쓰기 (테스트 · 견본용, 서버 IslandWire.rideCar 와 같은 모양) */
+export function encodeRideCar(sid, ts, x, z, h) {
+  const b = new DataView(new ArrayBuffer(10));
+  b.setUint8(0, KIND_RIDE_CAR);
+  b.setUint16(1, sid);
+  b.setUint16(3, wrapTs(ts));
+  b.setInt16(5, qxz(x));
+  b.setInt16(7, qxz(z));
+  b.setUint8(9, qAngle(h));
+  return new Uint8Array(b.buffer);
 }

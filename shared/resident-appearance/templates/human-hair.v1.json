@@ -1,0 +1,12 @@
+{
+  "templateCode": "human-hair",
+  "templateVersion": 1,
+  "characterType": "human",
+  "slot": "HAIR",
+  "logicalSize": { "width": 256, "height": 256 },
+  "editableRegion": { "x": 16, "y": 16, "width": 224, "height": 208 },
+  "protectedRegions": ["face", "neck"],
+  "poses": ["front", "side", "three-quarter", "walk"],
+  "budgets": { "maxLayers": 8, "maxTextureBytes": 524288 },
+  "renderContract": "procedural-character-v1"
+}

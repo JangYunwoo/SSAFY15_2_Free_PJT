@@ -24,7 +24,7 @@ class SurvivalRewardsTest {
         }
     }
     @Test void saturatedAbilitiesAndUnneededHealingAreExcluded(){
-        var p=fighter();p.burst=p.pellets=5;p.rate=2.5;p.speed=1.7;p.maxHp=p.hp=10;
+        var p=fighter();p.crit=p.range=p.dash=p.sustain=5;p.burst=p.pellets=5;p.rate=2.5;p.speed=1.7;p.maxHp=p.hp=10;
         assertThat(SurvivalRewards.roll(p,10,rolls(0))).extracting(SurvivalRewards.Card::kind).containsExactly("power");
         p.hp=9;assertThat(SurvivalRewards.available(p)).containsExactly("power","heal");
     }

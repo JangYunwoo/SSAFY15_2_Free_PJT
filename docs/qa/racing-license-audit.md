@@ -29,7 +29,8 @@
 
 ## 사람이 정해야 하는 것 (UNKNOWN · 조치 필요)
 
-1. **F1 레포 이식 코드** (`frontend/src/racing/**`, `f1gp/**`, 원본 `github.com/jngbnss/f1` @293e417): 원본에 LICENSE 가 없다. 설계 문서는 "같은 작성자" 라고만 적었다. 작성자가 팀원임을 확인하거나 원본에 LICENSE 를 넣어 주면 해결된다.
+1. ~~**F1 레포 이식 코드**~~ → **해결 (2026-10-26)**: 원본 `github.com/jngbnss/f1` @293e417 주인(jngbnss, 팀원)이 MIT 로 쓰는 데 동의. `frontend/src/racing/LICENSE-f1-origin.md` 에 출처 · MIT 전문. 원본 레포에도 LICENSE 를 넣어 두면 좋다.
+2. ~~TUMFTM LGPL 전문~~ · ~~`sky_2k.exr`~~ → **해결 (7단계)**: `public/licenses/LGPL-3.0.txt` · `GPL-3.0.txt`, 하늘은 Poly Haven CC0 kloofendal_38d (`public/f1/hdri/CREDITS.md`). 아래 2 · 3 은 기록으로 남김.
 2. **TUMFTM 서킷 중심선** (LGPL-3.0): 출처 표기는 있지만 LGPL-3.0 · GPL-3.0 전문이 저장소에 없다. 다듬은 파일(Silverstone · Budapest · Austin · Zandvoort · Spielberg)과 그로부터 계산한 `*_mintime.json` · `*_teamlines.json` 은 "수정본" 표시가 필요하다. 전문 파일 추가는 원문을 그대로 받아야 해서 이번 MR 에 넣지 않았다.
 3. **`public/f1/hdri/sky_2k.exr`**: 출처 · 라이선스 기록 없음 (`f1gp/world/themes.ts` 에서 씀). 출처를 찾거나 Poly Haven CC0 HDRI 로 바꿔야 한다.
 4. **GT GLB 6개**: 라이선스는 CC-BY 지만 실제 차(BMW M4 · Lotus Emira · AMG GT4 · Ferrari 488 · McLaren 650S · Huracán)를 본뜬 모양이라 상표 · 디자인(트레이드 드레스) 위험이 남는다. 배지 · 이름은 이미 뺐다. 출시 판단 필요.

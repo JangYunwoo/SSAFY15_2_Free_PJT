@@ -81,6 +81,24 @@ svg.chart { width: 100%; height: auto; color: var(--accent); background: var(--c
 .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { height: 12px; background: var(--accent); border-radius: 3px; }
 .bar-value { text-align: right; color: var(--muted); }
+.operator-head { display: flex; justify-content: space-between; gap: 16px; align-items: start; margin: 4px 0 10px; }
+.operator-head h2, .operator-head p { margin: 0; }
+.quick-actions, .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-bottom: 20px; }
+.insight { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.insight span { color: var(--muted); font-size: 13px; }
+.insight.good { border-left-color: var(--good); }
+.insight.warn { border-left-color: #e65100; background: var(--warn); }
+.insight.danger { border-left-color: var(--bad); }
+.server-details { margin-top: 20px; }
+.server-details summary { cursor: pointer; font-weight: 600; }
+.segmented { display: inline-flex; align-self: flex-start; gap: 0; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.segmented button { border: 0; border-radius: 0; background: var(--card); color: var(--ink); min-width: 80px; }
+.segmented button.on { background: var(--accent); color: #fff; }
+.segmented button.on.danger-choice { background: var(--bad); }
+button.preset { border: 1px solid var(--line); padding: 5px 9px; }
+.reward-preview { border: 1px solid rgba(46, 125, 50, .45); background: rgba(46, 125, 50, .08); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }
+.reward-preview.bad { border-color: var(--bad); background: rgba(198, 40, 40, .08); color: var(--bad); }
 /* 🗄️ DB 조회 · 🖍️ 콘텐츠 */
 .scroll-x { overflow-x: auto; }
 ul.plain { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -91,3 +109,4 @@ img.thumb.small { width: 80px; max-height: 60px; }
 /* NPC 운영 화면 (6단계): 경고 줄 · 주민 이름 거르기 버튼 */
 li.warn, tr.warn { background: var(--warn); }
 button.link { background: none; border: none; color: inherit; text-decoration: underline; padding: 0; cursor: pointer; }
+@media (max-width: 760px) { .operator-head { flex-direction: column; } }

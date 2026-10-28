@@ -21,8 +21,8 @@ const HOWTO_MS = 20000;                      // 사용법 카드는 닫지 않�
 // 단계마다 키보드 · 터치 문구. open: 이 ui 칸이 켜지면 완료 · act: 카드 버튼 (엔진 tutorialAct 가 실행)
 export const STEPS = [
   { id: 'move', title: '걸어 보기', key: ['WASD', '조이스틱'],
-    text: ['WASD나 방향키로 걸어 보세요.\nShift를 누르면 빨리 달리고, 땅을 클릭하면 그곳으로 걸어가요.',
-      '오른쪽 아래 조이스틱을 밀어 걸어 보세요.\n⚡는 달리기, 땅을 탭하면 그곳으로 가요.'] },
+    text: ['WASD나 방향키로 걸어 보세요.\n땅을 클릭하면 그곳으로도 걸어가요.',
+      '오른쪽 아래 조이스틱을 밀어 걸어 보세요.\n땅을 탭하면 그곳으로 걸어가요.'] },
   { id: 'talk', title: '이웃에게 말 걸기', key: ['E', '말 걸기'], open: 'dialog', act: '가까운 이웃 찾기',
     text: ['주민 가까이 가면 화면 아래에 말 걸기 표시가 떠요.\nE를 눌러 말을 걸어 보세요.',
       '주민 가까이 가면 아래에 말 걸기 버튼이 떠요.\n눌러서 말을 걸어 보세요.'] },
@@ -74,8 +74,8 @@ export const HOWTOS = {
 };
 
 export class Tutorial {
-  constructor({ touch = () => false, member = () => false } = {}) {
-    this.touch = touch; this.member = member;
+  constructor({ touch = () => false, member = () => false, onFinish = () => {} } = {}) {
+    this.touch = touch; this.member = member; this.onFinish = onFinish;
     this.step = -1;          // 진행 중인 단계 (-1: 안 함)
     this.from = null;        // 걷기 단계 시작 자리
     this.walked = 0;
@@ -94,7 +94,7 @@ export class Tutorial {
   skip() { if (this.active) this.next(); }
   quit() {
     if (!this.active) return;
-    this.finish();
+    this.finish(false);
     toast('첫 산책 안내를 껐어요 · ☰ 메뉴에서 다시 볼 수 있어요');
   }
   // 시작 화면으로 나가거나 계정이 바뀌면 화면에서만 내림 (저장한 단계는 그대로)
@@ -109,7 +109,7 @@ export class Tutorial {
     this.watch(); // 이미 열려 있는 창이면 바로 완료
   }
   next() { this.go(this.step + 1); }
-  finish() { clearTimeout(this.doneT); this.step = -1; this.from = null; prefs.set(KEY, 'done'); ui.set({ tutorial: null }); }
+  finish(completed = true) { clearTimeout(this.doneT); this.step = -1; this.from = null; prefs.set(KEY, 'done'); ui.set({ tutorial: null }); if (completed) this.onFinish(); }
 
   publish(done) {
     const s = STEPS[this.step], t = this.touch() ? 1 : 0;

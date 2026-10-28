@@ -19,7 +19,7 @@ final class Resident {
     /** 지금 붙어 있는 접속. 다시 붙으면(resume) 새 접속으로 바뀐다 */
     WebSocketSession session;
     /** 지금 접속의 보낼 줄. 소켓이 끊겨 유예 중이면 null */
-    IslandOutbox outbox;
+    volatile IslandOutbox outbox; // 동승자 빠른 길(S2)이 잠금 없이 읽음
     /** 통계(IslandActivity)용 접속 키: 처음 들어온 접속 id. 다시 붙어도 그대로 (세션 기록이 하나로 이어짐) */
     String activityKey;
 
@@ -63,11 +63,15 @@ final class Resident {
     double carZ;
     double carHeading;
     boolean carDriving;
+    long walkingRevision;
 
     /** 같이 타기: 내가 동승 중이면 그 운전자 (위치는 서버가 운전자 차 자리로 정함) */
     Resident seatOf;
     /** 같이 타기: 내 차에 탄 주민들 (인원 제한 없음, 탄 순서) */
     final java.util.Set<Resident> riders = new java.util.LinkedHashSet<>();
+    /** riders 의 읽기 전용 복사 (실시간 동기화 S2): 섬 잠금 안에서 riders 가 바뀔 때마다 새 배열로 바꿈 → 소켓 스레드가 잠금 없이 읽음 */
+    volatile Resident[] ridersSnapshot = NO_RIDERS;
+    static final Resident[] NO_RIDERS = new Resident[0];
 
     /** 위치가 바뀌어서 다음 틱에 다른 사람들에게 보내야 함 */
     volatile boolean dirty;
@@ -89,7 +93,7 @@ final class Resident {
     /** hello 에 v:2 (기능 플래그 app.island.proto-v2 가 켜져 있을 때만): state 를 바이너리로 받고 move 를 바이너리로 보낼 수 있음 */
     boolean v2;
     /** hello 에 v:3 (실시간 동기화 S1): v2 에 더해 state 에 주민마다 보낸 시각 ts 를 받음 */
-    boolean v3;
+    volatile boolean v3; // 동승자 빠른 길(S2)이 잠금 없이 읽음
     /** 마지막 move 의 보낸 시각 (보낸 쪽 performance.now() ms 를 u16 으로, 해석하지 않고 그대로 전함). 모르면 −1 */
     int ts = IslandWire.NO_TS;
     /** stateJson · wire 를 만들 때의 ts (그 자세와 짝) */

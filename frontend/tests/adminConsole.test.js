@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { call, invalidateSession } from '../src/api/v1.js';
-import { adminApi, campaignBody, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
+import { adminApi, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
 
 // 관리자 콘솔 (server-scale-and-admin.md S11): 로그인 가드 · 버튼이 부르는 API · CSV · 캠페인 입력
 
@@ -100,6 +100,28 @@ test('캠페인 입력: 제목 · 정수 금액 · 사유 필수, 최근 접속�
   assert.deepEqual(campaignBody({ title: ' 점검 보상 ', amount: '500', reason: '점검', target: 'ACTIVE_SINCE', days: '7', mailBody: '' }).body,
     { title: '점검 보상', mailBody: '', amount: 500, target: 'ACTIVE_SINCE', reason: '점검', days: 7 });
   assert.equal(campaignBody({ title: 'a', amount: '5', reason: 'x', target: 'PLAYER_LIST' }).body.target, 'ALL_MEMBERS');
+});
+
+test('단건 벨 조정: 지급·회수를 명시하고 양수 정수와 사유만 받는다', () => {
+  assert.ok(coinAdjustment({ mode: 'GRANT', amount: '-10', reason: 'x' }).error);
+  assert.ok(coinAdjustment({ mode: 'GRANT', amount: '10', reason: ' ' }).error);
+  assert.deepEqual(coinAdjustment({ mode: 'GRANT', amount: '1000', reason: ' 점검 ', mail: true, publicReason: ' 보상 ' }).body,
+    { amount: 1000, reason: '점검', mail: true, publicReason: '보상' });
+  assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '500', reason: '오류', mail: false }).body.amount, -500);
+});
+
+test('운영 요약: 처리할 문제와 이동할 화면을 쉬운 말로 만든다', () => {
+  const items = dashboardInsights({
+    open: { playerReports: 2, tickets: 1, contentReports: 0, campaignsRunning: 1 },
+    server: { generationQueue: { stuckRunning: 1, staleQueued: 3 }, npcMode: { talk: 7, rest: 3 } },
+  });
+  assert.equal(items[0].tab, 'ops');
+  assert.ok(items.some((x) => x.tab === 'reports' && x.detail.includes('2건')));
+  assert.ok(items.some((x) => x.tab === 'npc' && x.detail.includes('30%')));
+  assert.equal(items.some((x) => x.tone === 'good'), false);
+
+  const quiet = dashboardInsights({ open: {}, server: { generationQueue: {} } });
+  assert.equal(quiet[0].tone, 'good');
 });
 
 test('꺾은선: 가장 큰 값이 위, 0 은 아래', () => {

@@ -140,8 +140,55 @@ class RacingSeasonApiTest {
         setProfile(w, "platinum", 1000, "promotion", 2, 1, "platinum");
         JsonNode f1 = ranked(w, 1.0);
         assertThat(f1.path("rank").path("tier").asString()).isEqualTo("diamond");
-        assertThat(db.sql("SELECT price_paid FROM player_vehicle_models WHERE player_id=? AND model_code='racing-f1'").param(w.id()).query(Long.class).single()).isZero();
-        assertThat(codes(w)).contains("promo:diamond");
+        assertThat(db.sql("SELECT COUNT(*) FROM player_vehicle_models WHERE player_id=? AND model_code='racing-f1'")
+                .param(w.id()).query(Integer.class).single()).isZero();
+        UUID f1Asset = db.sql("""
+                SELECT rv.owned_asset_id
+                  FROM racing_reward_vehicles rv
+                  JOIN owned_assets a ON a.id = rv.owned_asset_id
+                  JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                 WHERE rv.player_id = ? AND rv.reward_code = 'promo:diamond'
+                   AND a.lifecycle_status = 'ACTIVE' AND a.tradable = FALSE
+                   AND vi.model_code = 'racing-f1'
+                """).param(w.id()).query(UUID.class).single();
+        assertThat(f1Asset).isNotNull();
+        JsonNode assets = send("GET", "/api/v1/me/assets?type=VEHICLE", null, w, null).body();
+        JsonNode f1Item = null;
+        for (JsonNode item : assets.path("items")) {
+            if (f1Asset.toString().equals(item.path("assetId").asString())) f1Item = item;
+        }
+        assertThat(f1Item).isNotNull();
+        assertThat(f1Item.path("customizable").asBoolean()).isFalse();
+        Res customizeAttempt = send("GET", "/api/v1/vehicles/" + f1Asset + "/customizations", null, w, null);
+        assertThat(customizeAttempt.status()).isEqualTo(422);
+        assertThat(customizeAttempt.body().path("code").asString()).isEqualTo("INCOMPATIBLE_TEMPLATE");
+        JsonNode worlds = send("GET", "/api/v1/worlds", null, w, null).body();
+        String worldId = worlds.path("items").get(0).path("id").asString();
+        assertThat(send("PUT", "/api/v1/me/worlds/" + worldId + "/active-vehicle",
+                Map.of("vehicleAssetId", f1Asset), w, null).status()).isEqualTo(200);
+        JsonNode activeF1 = send("GET", "/api/v1/me/worlds/" + worldId + "/active-vehicle", null, w, null).body();
+        assertThat(activeF1.path("vehicleTemplate").path("model").path("modelCode").asString())
+                .isEqualTo("racing-f1");
+        Res skinAttempt = send("PUT", "/api/v1/me/vehicles/" + f1Asset + "/model",
+                Map.of("modelCode", "racing-f1"), w, null);
+        assertThat(skinAttempt.status()).isEqualTo(422);
+        assertThat(skinAttempt.body().path("code").asString()).isEqualTo("REWARD_VEHICLE_NOT_CUSTOMIZATION");
+        assertThat(codes(w)).anyMatch(code -> code.equals("promo:diamond"))
+                .anyMatch(code -> code.startsWith("promo:diamond:title:"));
+        String title = db.sql("SELECT label FROM racing_rewards WHERE player_id=? AND kind='title'")
+                .param(w.id()).query(String.class).single();
+        assertThat(title).isIn("The Pilot", "Fast & Furious", "The Fastest", "Pole Position");
+        Res publicTitles = send("GET", "/api/v1/racing/public/titles", null, null, null);
+        assertThat(publicTitles.status()).isEqualTo(200);
+        assertThat(publicTitles.body()).anyMatch(row -> row.path("nickname").asString().equals(w.nickname())
+                && row.path("title").asString().equals(title));
+        db.sql("DELETE FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%'").param(w.id()).update();
+        ranked(w, 1.0);
+        assertThat(db.sql("SELECT COUNT(*) FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%'")
+                .param(w.id()).query(Integer.class).single()).isEqualTo(1);
+        ranked(w, 1.0);
+        assertThat(db.sql("SELECT COUNT(*) FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%'")
+                .param(w.id()).query(Integer.class).single()).isEqualTo(1);
         // 6b: 섬에서 F1 차체(realModel f1)로 · 슈퍼카보다 빠른 튜닝
         assertThat(db.sql("SELECT appearance_config->>'realModel' FROM vehicle_models WHERE model_code='racing-f1'").query(String.class).single()).isEqualTo("f1");
         assertThat(db.sql("SELECT (tuning_config->>'speed')::int FROM vehicle_models WHERE model_code='racing-f1'").query(Integer.class).single()).isEqualTo(10);

@@ -9,6 +9,7 @@ import { CabApp } from './PhoneCab.jsx';
 import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
+import { LearningApp } from './PhoneLearning.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
@@ -16,6 +17,7 @@ import { AI_NOTICE } from '../game/npcButtons.js';
 //  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
 const APPS = [
+  { id: 'profile', label: '마이페이지', icon: '👤', tone: 'purple', screen: true },
   { id: 'quest', label: '퀘스트', icon: '📖', tone: 'blue', run: (e) => e.fromPhone(() => e.openQuestLog()) },
   { id: 'npcbook', label: '주민', icon: '🗒️', tone: 'teal', run: (e) => e.fromPhone(() => e.openNpcNotebook()) },
   { id: 'friends', label: '친구', icon: '👥', tone: 'sky', screen: true },
@@ -28,6 +30,7 @@ const APPS = [
   { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', screen: true },
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'farm', label: '농장', icon: '🌱', tone: 'green', screen: true },
+  { id: 'learning', label: '학습', icon: '💻', tone: 'blue', screen: true },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
 ];
@@ -119,8 +122,43 @@ function AppScreen({ engine, app }) {
         {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
         {app === 'feedback' && <FeedbackApp engine={engine} />}
+        {app === 'learning' && <LearningApp engine={engine} />}
+        {app === 'profile' && <ProfileApp engine={engine} />}
       </div>
     </section>
+  );
+}
+
+function ProfileApp({ engine }) {
+  const player = useUi((s) => s.player);
+  const account = useUi((s) => s.account);
+  const [nickname, setNickname] = useState(player?.nickname || '');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  if (!account || !player) return <p className="phone-empty">GitLab로 로그인해 주세요.</p>;
+  const next = nickname.trim();
+  const valid = next.length >= 1 && next.length <= 8 && next !== player.nickname && player.coins >= 10_000;
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!valid || busy || !confirm(`닉네임을 '${next}'(으)로 바꾸고 10,000벨을 사용할까요?`)) return;
+    setBusy(true); setMessage('');
+    const result = await engine.renameNickname(next);
+    setBusy(false);
+    if (result.ok) { sfx.gold(); setNickname(result.nickname); setMessage('닉네임을 바꿨어요.'); }
+    else { sfx.miss(); setMessage(result.message); }
+  };
+  return (
+    <div className="phone-list phone-profile">
+      <div className="phone-row profile-summary"><span>👤</span><b>{player.nickname}</b><small><i className="coin" /> {player.coins.toLocaleString()}벨</small></div>
+      <form className="phone-add" onSubmit={submit}>
+        <input value={nickname} onChange={(e) => { setNickname(e.target.value); setMessage(''); }} maxLength={8}
+          aria-label="새 닉네임" placeholder="닉네임 1~8글자" disabled={busy} />
+        <button type="submit" className="btn" disabled={!valid || busy}>{busy ? '변경 중' : '변경'}</button>
+      </form>
+      <p className="phone-hint">변경 비용 10,000벨 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>
+      {player.coins < 10_000 && <p className="phone-hint profile-error">벨이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
+      {message && <p className="phone-hint" role="status">{message}</p>}
+    </div>
   );
 }
 
@@ -140,7 +178,7 @@ function CarApp({ engine }) {
   );
 }
 
-const KEYS = [['WASD', '이동'], ['Shift', '초고속 달리기'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소 (끝까지 당기면 1인칭)'], ['F', '1인칭 · 3인칭'],
+const KEYS = [['WASD', '이동'], ['Shift', '자동차 터보 · 배 가속'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소 (끝까지 당기면 1인칭)'], ['F', '1인칭 · 3인칭'],
   ['P', '폰'], ['Q', '퀘스트'], ['J', '주민 수첩'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['R', '시점 처음대로'], ['Enter', '채팅'], ['Esc', '나가기']];
 
 function SettingsApp({ engine }) {

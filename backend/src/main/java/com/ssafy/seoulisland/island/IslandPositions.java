@@ -11,4 +11,10 @@ import java.util.UUID;
 public interface IslandPositions {
     /** 섬 지도 위(바깥) 위치 {x, z}. 섬에 접속해 있지 않거나 가게 · 집 · 미니게임 안이면 null */
     double[] outdoorPositionOf(UUID playerId);
+
+    /** 현재 서버 동기화 상태에서 자동차를 직접 운전 중인지. */
+    boolean drivingOf(UUID playerId);
+
+    /** 자동차 이동이나 큰 순간이동이 감지될 때마다 증가하는 도보 검증 번호. */
+    long walkingRevisionOf(UUID playerId);
 }

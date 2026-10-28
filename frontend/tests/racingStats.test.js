@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adjustStat, balancedStats, isValidStats, normalizeStats, recommendStats, shapeOfMesh, statMods, STAT_IDS } from '../src/racing/stats.ts';
+import { adjustStat, balancedStats, drivingPreset, DRIVING_PRESETS, isValidStats, normalizeStats, recommendStats, shapeOfMesh, statMods, STAT_IDS } from '../src/racing/stats.ts';
 
 const sum = (s) => STAT_IDS.reduce((a, id) => a + s[id], 0);
 
@@ -37,4 +37,16 @@ test('추천: 길고 낮은 그림은 최고속도, 짧고 높은 그림은 가�
   assert.ok(a.topSpeed > 40 && b.topSpeed < 40);
   assert.ok(b.acceleration > 40 && b.cornering > 40);
   assert.deepEqual(recommendStats(null).stats, balancedStats());
+});
+
+test('자동 배분은 모든 티어와 주행 성향에서 합계 200을 지킨다', () => {
+  for (const tier of ['silver', 'gold', 'platinum', 'diamond']) {
+    for (const preset of DRIVING_PRESETS) assert.ok(isValidStats(drivingPreset(tier, preset.id)), `${tier}:${preset.id}`);
+  }
+});
+
+test('티어가 높을수록 균형형 최고속 배분이 커지고 F1 최고속형은 최대치다', () => {
+  const speed = ['silver', 'gold', 'platinum', 'diamond'].map((tier) => drivingPreset(tier, 'balanced').topSpeed);
+  assert.deepEqual(speed, [34, 42, 46, 52]);
+  assert.equal(drivingPreset('diamond', 'speed').topSpeed, 60);
 });

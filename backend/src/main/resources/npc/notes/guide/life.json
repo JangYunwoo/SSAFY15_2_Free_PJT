@@ -13,7 +13,7 @@
     {"text": "명동 아침 공기는 늘 좋아.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "guide.mutter.desk.1", "kind": "mutter", "topic": "mutter.desk", "replies": [
-    {"text": "남산은 이쪽, 숭례문은 저쪽… 오늘도 바쁘다!", "emotion": "happy"},
+    {"text": "남산은 이쪽, 서울역은 저쪽… 오늘도 바쁘다!", "emotion": "happy"},
     {"text": "길 잃은 얼굴 없나? 다들 잘 찾아가고 있겠지.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "guide.mutter.explore.1", "kind": "mutter", "topic": "mutter.explore", "replies": [
