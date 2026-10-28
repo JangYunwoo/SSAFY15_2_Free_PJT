@@ -57,13 +57,14 @@ export function buildLandmarks(world, map) {
       l, g, M, world, map, s,
       col(x0, x1, z0, z1) { world.addCollider({ type: 'r', x0: l.x + Math.min(x0, x1) * s, x1: l.x + Math.max(x0, x1) * s, z0: l.z + Math.min(z0, z1) * s, z1: l.z + Math.max(z0, z1) * s }); },
       colC(x, z, r) { world.addCollider({ type: 'c', x: l.x + x * s, z: l.z + z * s, r: r * s }); },
-      sign(title, name, lines, dx, dz, ry = 0) {
+      sign(title, name, lines, dx, dz, ry = 0, { hidden = false } = {}) {
         // 설명은 건물 출입구에서 확인한다. 독립된 안내판·충돌체는 만들지 않는다.
         //  가게 문(E → 가게 안)이 있는 건물은 문이 우선: 설명은 숨기고 자리만 문 앞으로 (지도 핀·주민 길찾기용)
+        //  hidden: 설명 E 는 빼고 자리만 남김 (지도 핀·주민 길찾기용)
         const shopDoor = world.interactables.slice(firstIt).find((it) => it.kind === 'shop');
         const [ex, ez] = shopDoor ? [shopDoor.x - l.x, shopDoor.z - l.z] : l.door || [(dx + Math.sin(ry) * 0.6) * s, (dz + Math.cos(ry) * 0.6) * s]; // l.door 는 이미 배율 적용
         places.set(l.id, { name: name.replace(/ \(.+\)$/, ''), x: l.x + ex, z: l.z + ez });
-        world.interactables.push({ x: l.x + ex, z: l.z + ez, r: 1.4, label: `${title} 살펴보기`, kind: 'dialog', name, lines, at: l.id, hidden: !!shopDoor });
+        world.interactables.push({ x: l.x + ex, z: l.z + ez, r: 1.4, label: `${title} 살펴보기`, kind: 'dialog', name, lines, at: l.id, hidden: hidden || !!shopDoor });
       },
       marker(x, y, z) { world.addMarker(l.x + x * s, y * s, l.z + z * s); },
       mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x * s, z: l.z + z * s, r, label, kind: 'minigame', game, ret: [l.x + rx * s, l.z + rz * s] }); },
@@ -1143,7 +1144,7 @@ const B = {
     M.box(1.0, 0.12, 0.7, '#ff6ec7', 0, 0.06, 1.3); // K-팝 댄스 무대 발판
     marker(0, 2.2, 1.3);
     mini('kpop', '강남 K-팝 포즈 챌린지', 0, 1.35, 0, 2.3, 1.2);
-    sign('강남역', '강남역 (강남구)', ['하루 수십만 명이 오가는 강남역 사거리예요.\n강남은 길이 바둑판처럼 반듯해요!'], -1.3, 1.3);
+    sign('강남역', '강남역 (강남구)', ['하루 수십만 명이 오가는 강남역 사거리예요.\n강남은 길이 바둑판처럼 반듯해요!'], -1.3, 1.3, 0, { hidden: true }); // 설명 E 가 무대 앞 유나(K-팝 입구)와 겹쳐 말을 못 걸어서 뺌
   },
   // ── 송파구: 롯데월드타워 · 석촌호수 · 올림픽공원 ──
   //  롯데월드 (부지 12×11칸 · 배율 1.5 → 모델 ±4 × ±3.67): 동쪽 롯데월드타워·몰 · 서쪽 롯데월드 어드벤처 유리 돔 · 남쪽 앞마당 (석촌호수와 사이 길)
