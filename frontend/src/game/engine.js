@@ -62,7 +62,7 @@ import { casinoApi } from '../api/casinoApi.js';
 import { gaEvent } from '../lib/ga.js';
 import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
-import { seaFishingSpot } from './seaFishingShore.js';
+import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
 import { WorldSeaFishing } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
@@ -379,6 +379,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
+    mainStory.noteFishCaught(); // 메인 스토리 낚시 단계: 잡은 뒤에는 노량진 판매 안내로
     return caught;
   }, () => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
@@ -1163,6 +1164,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       npcOnboarding.setOwner(save.playerId);
       mainStory.refresh().then(async (snapshot) => {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1) await mainStory.meet();
+        if (snapshot?.currentStep === 'TRY_FISHING') await mainStory.syncFishCatch(() => fishingApi.inventory());
         if (dialog === opened) {
           opened.personalStory = personalStoryNpc('rangi');
           const storyGuide = mainStory.presentation();
@@ -2592,6 +2594,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
     } else if (kind === 'minigame') {
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'kpop' && !it.hidden);
+    } else if (kind === 'fishing_spot') {
+      target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk);
     } else if (kind === 'fishing') {
       target = world.interactables.find((it) => it.shop === 'noryangjin' || it.label?.includes('노량진수산시장'));
     } else if (kind === 'farming') {
@@ -2604,10 +2608,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? (target.label || '강남 K-팝 포즈 챌린지')
-      : kind === 'fishing' ? '노량진수산시장' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
+      : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     if (startNavigationTo({ x: target.x, z: target.z, name }).ok) {
       const extra = kind === 'minigame' ? '카메라를 켜고 MediaPipe 몸 인식으로 포즈를 따라 해야 완료돼요.'
-        : kind === 'fishing' ? '물가에서 먼저 낚고, 시장 안 매입상에게 판매하세요.'
+        : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
+        : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
           : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
       toast(`${name}까지 길을 안내해요${extra ? ` · ${extra}` : ''}`);
