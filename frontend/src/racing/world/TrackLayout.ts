@@ -46,6 +46,8 @@ export interface TrackLayout {
   sea?: { level: number; polygon: [number, number][] };
   /** Ground kept free of OSM buildings and props for a hand-built landmark: [x, z, half size]. */
   clearings?: [number, number, number][];
+  /** Map card values fixed by the course author instead of measured (tests/racing/trackInfo.ts): corner count, difficulty 1-5. */
+  card?: { corners?: number; difficulty?: number };
   /** World theme id (world/themes.ts) when it isn't picked by `id` — generated tracks choose one by seed. */
   theme?: string;
 }

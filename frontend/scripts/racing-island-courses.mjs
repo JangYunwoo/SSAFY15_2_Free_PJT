@@ -4,6 +4,7 @@
 //   그 둘레 도로 한가운데를 중심선으로 → 4. 코너를 클래스 최소 반경으로 둥글게 · 클래스마다 크기(칸 → m) →
 //   5. 구마다 · 모양마다 다양하게 골라 shared/racing-tracks/seoul-isl-*.json (서울 코스와 같은 형식) + maps.json 에 등록.
 //   주변 경치: 그 칸의 섬 땅 · 공원 · 물을 건물 · 숲 · 물로 (OsmData 형식, 자체 지도라 OSM 표기 없음).
+//  카트(실버)는 scripts/racing-kart-circuits.mjs 가 실제 서킷 모양으로 굽는다 — 여기서는 투어링 · GT3 · F1 만.
 //  모든 클래스는 한 바퀴 30초 안쪽을 목표로 한 스프린트 길이. 속도가 빠를수록 더 긴 코스를 쓴다.
 //  실행: node scripts/racing-island-courses.mjs [--write]   (그다음 racing:tracks · racing-validate-tracks · racing-trackinfo)
 // ============================================================
@@ -292,6 +293,8 @@ const chosen = {};
 const usedBlocks = new Set();
 const all = [...cands.values()];
 for (const [tier, c] of Object.entries(CLASSES)) {
+  // 카트 블록 서킷은 실제 서킷 모양으로 따로 굽는다 (scripts/racing-kart-circuits.mjs): 여기서는 만들지 않음
+  if (tier === 'silver') { chosen[tier] = []; continue; }
   // 모양별 크기: 목표 길이에 맞춘 scale (범위 안), 가장 짧은 직선에 코너 둘이 들어가야 함
   const fit = all.flatMap((x0) => (c.tol ?? [0.9]).map((tol) => ({ ...x0, ...shape(x0.raw, tol), key: `${x0.key}@${tol}` })))
     .map((x) => { const scale = Math.min(c.scale[1], Math.max(c.scale[0], (c.target * 1000) / x.per)); return { ...x, scale, km: (x.per * scale) / 1000 }; })
@@ -352,7 +355,7 @@ for (const [tier, picks] of Object.entries(chosen)) {
   });
 }
 if (WRITE) {
-  maps.offer = sprintOffers;
+  maps.offer = { ...sprintOffers, silver: maps.offer.silver }; // 카트는 racing-kart-circuits.mjs 몫
   writeFileSync(join(TRACKS, 'maps.json'), `${JSON.stringify(maps, null, 2)}\n`);
 }
 console.log(JSON.stringify({ candidates: cands.size, blocks: ok.length, made }));

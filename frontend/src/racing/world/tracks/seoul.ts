@@ -18,6 +18,10 @@ export interface SeoulCourse {
   theme: string;
   /** 닫힌 중심선 [x, z] (m, x = 동쪽, z = 남쪽), 주행 방향. 0번 = 출발선. */
   points: [number, number][];
+  /** 점마다 노면 높이 (m) — 카트 블록 서킷의 8자 교차 다리 (scripts/racing-kart-circuits.mjs). 없으면 평지. */
+  heights?: number[];
+  /** 맵 카드에 정해 둔 값 (실제 서킷 모양 카트 코스: 축척 코너 수 · 정한 난이도). */
+  card?: TrackLayout['card'];
   scenery?: OsmData;
   attribution: string;
 }
@@ -44,5 +48,7 @@ export function seoulLayout(c: SeoulCourse): TrackLayout {
     theme: c.theme,
     scenery: c.scenery,
     attribution: c.attribution,
+    ...(c.heights ? { heights: c.heights } : {}),
+    ...(c.card ? { card: c.card } : {}),
   };
 }

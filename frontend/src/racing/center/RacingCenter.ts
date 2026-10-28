@@ -616,9 +616,12 @@ export class RacingCenter {
     const preset: DrivingPresetId = info.character === 'high' ? 'speed' : info.character === 'low' ? 'cornering' : info.corners >= 12 ? 'control' : 'acceleration';
     const presetName = DRIVING_PRESETS.find((p) => p.id === preset)!.name;
     const rev = track.id.endsWith('-rev');
+    // 방향 표시는 거꾸로 도는 짝이 있는 코스만 (카트 블록 서킷은 역방향 없음)
+    const paired = rev || offeredTracks(s.tier).some((x) => x.id === `${track.id}-rev`);
+    const dirTag = paired ? ` <span class="rc-dir-tag">${rev ? '역방향' : '정방향'}</span>` : '';
     return `<aside class="rc-map-focus" aria-live="polite">
       <svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts}"/><circle cx="${(8 + info.outline[0][0] * 84).toFixed(1)}" cy="${(8 + info.outline[0][1] * 84).toFixed(1)}" r="3"/></svg>
-      <div><small>${esc(track.location)}</small><h2>${esc(track.name.replace(/\s*역방향$/, ''))} <span class="rc-dir-tag">${rev ? '역방향' : '정방향'}</span></h2>
+      <div><small>${esc(track.location)}</small><h2>${esc(track.name.replace(/\s*역방향$/, ''))}${dirTag}</h2>
       <p class="rc-facts"><span><b>${info.km}</b> km</span><span>코너 <b>${info.corners}</b></span><span>예상 랩 <b>${lap ? formatTime(lap) : '—'}</b></span></p>
       <p class="rc-tags"><span>${CHARACTER[info.character]}</span><span>${OVERTAKE[info.overtaking]}</span><span>난이도 ${'★'.repeat(info.difficulty)}${'☆'.repeat(5 - info.difficulty)}</span></p>
       <button type="button" class="rc-chip" data-act="preset:${preset}">추천 스탯 «${presetName}» 바로 적용</button></div>
@@ -845,7 +848,9 @@ export class RacingCenter {
     const s = this.selection;
     if (v.tier && TIERS.some((t) => t.id === v.tier)) s.tier = v.tier;
     s.carId = typeof v.carId === 'string' && classCarIds(s.tier).includes(v.carId) ? v.carId : tierCars(s.tier)[0].id;
-    s.trackId = typeof v.trackId === 'string' && offeredTracks(s.tier).some((t) => t.id === v.trackId) ? v.trackId : offeredTracks(s.tier)[0].id;
+    // 예전 카트 블록 서킷 (정방향 · 역방향)은 같은 구의 새 코스로 (실제 서킷 모양으로 바뀌며 id 가 …-v2)
+    const saved = typeof v.trackId === 'string' ? v.trackId.replace(/^(seoul-isl-kart-[a-z]+)(-rev)?$/, '$1-v2') : null;
+    s.trackId = saved && offeredTracks(s.tier).some((t) => t.id === saved) ? saved : offeredTracks(s.tier)[0].id;
     if (v.map === 'track' || v.map === 'daily') s.map = v.map;
     if (typeof v.laps === 'number' && LAP_OPTIONS.includes(v.laps)) s.laps = v.laps;
     if (typeof v.ai === 'number' && AI_OPTIONS.includes(v.ai)) s.ai = v.ai;
