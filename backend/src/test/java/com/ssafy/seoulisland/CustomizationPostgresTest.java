@@ -477,4 +477,19 @@ class CustomizationPostgresTest {
         assertThat(eq.path("bag").asText()).isEqualTo("bag_clock");
         assertThat(b.state().path("coins").asLong()).isEqualTo(5000-180-350-700-220-420-520);
     }
+    /** 얼굴 꾸밈 새 부위 (반창고): 얼굴 소품 (안경) 과 같이 붙이고 · 따로 벗고 · 다시 로그인해도 그대로 */
+    @Test void face_deco_slot_wears_with_glasses_and_persists() throws Exception {
+        Browser b=new Browser();
+        b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","m"),200);
+        db.sql("UPDATE players SET coin_balance=2000 WHERE id=?").param(b.player).update();
+        b.buy("glasses_round","glasses",200); b.buy("bandage_both","bandage",200);
+        b.equip("faceAcc","glasses_round",200);
+        var worn=b.equip("faceDeco","bandage_both",200);
+        assertThat(worn.path("equipped").path("faceAcc").asText()).isEqualTo("glasses_round");
+        assertThat(worn.path("equipped").path("faceDeco").asText()).isEqualTo("bandage_both");
+        b.equip("faceAcc","bandage_both",422); // 부위가 다르면 거절
+        b.login();
+        assertThat(b.state().path("equipped").path("faceDeco").asText()).isEqualTo("bandage_both");
+        assertThat(b.equip("faceDeco","none",200).path("equipped").has("faceDeco")).isFalse();
+    }
 }

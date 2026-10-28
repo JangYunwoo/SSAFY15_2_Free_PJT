@@ -1089,6 +1089,173 @@
       "slot": "shoes"
     },
     {
+      "id": "bomber_khaki",
+      "kind": "top",
+      "name": "무스탕 봄버 (카키)",
+      "price": 650,
+      "style": "bomber",
+      "colors": [
+        "#6b6045",
+        "#2a2a2a",
+        "#e8dcc4"
+      ],
+      "png": "outer-bomber-khaki",
+      "slot": "outer"
+    },
+    {
+      "id": "bomber_green",
+      "kind": "top",
+      "name": "무스탕 봄버 (그린)",
+      "price": 650,
+      "style": "bomber",
+      "colors": [
+        "#3f6b3b",
+        "#2a2a2a",
+        "#e8dcc4"
+      ],
+      "png": "outer-bomber-green",
+      "slot": "outer"
+    },
+    {
+      "id": "knit_cable_red",
+      "kind": "top",
+      "name": "레드 꽈배기 니트",
+      "price": 420,
+      "style": "cableknit",
+      "colors": [
+        "#a3283a",
+        "#7e1d2c"
+      ],
+      "png": "top-knit-cable-red",
+      "slot": "top"
+    },
+    {
+      "id": "shorts_cargo_brown",
+      "kind": "bottom",
+      "name": "브라운 카고 반바지",
+      "price": 420,
+      "style": "bermuda",
+      "colors": [
+        "#8a6a4a"
+      ],
+      "png": "shorts-cargo-brown",
+      "slot": "bottom"
+    },
+    {
+      "id": "jeans_ripped_charcoal",
+      "kind": "bottom",
+      "name": "디스트로이드 진",
+      "price": 480,
+      "style": "pants",
+      "colors": [
+        "#3e4048"
+      ],
+      "png": "jeans-ripped-charcoal",
+      "slot": "bottom"
+    },
+    {
+      "id": "beanie_black",
+      "kind": "hat",
+      "name": "블랙 니트 비니",
+      "price": 300,
+      "style": "knitbeanie",
+      "colors": [
+        "#2b2b2e"
+      ],
+      "png": "hat-beanie-black",
+      "slot": "hat"
+    },
+    {
+      "id": "cap_green",
+      "kind": "hat",
+      "name": "그린 볼캡",
+      "price": 280,
+      "style": "cap",
+      "colors": [
+        "#3f6b3b",
+        "#ede6d2"
+      ],
+      "png": "hat-cap-green",
+      "slot": "hat"
+    },
+    {
+      "id": "socks_line_color",
+      "kind": "legwear",
+      "name": "컬러 라인 삭스",
+      "price": 180,
+      "style": "socks",
+      "colors": [
+        "#a8a8ac",
+        "#a8a8ac",
+        "#9a9aa0"
+      ],
+      "png": "socks-line-color",
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_hightop_khaki",
+      "kind": "shoes",
+      "name": "카키 하이탑",
+      "price": 420,
+      "style": "hightop",
+      "colors": [
+        "#8c8676",
+        "#8c8676"
+      ],
+      "png": "shoes-hightop-khaki",
+      "slot": "shoes"
+    },
+    {
+      "id": "shoes_low_gray",
+      "kind": "shoes",
+      "name": "그레이 로우 스니커즈",
+      "price": 380,
+      "style": "sneaker",
+      "colors": [
+        "#bdbdbd",
+        "#ffffff"
+      ],
+      "png": "shoes-low-gray",
+      "slot": "shoes"
+    },
+    {
+      "id": "bandage_nose",
+      "kind": "acc",
+      "name": "콧등 반창고",
+      "price": 100,
+      "style": "bandage",
+      "colors": [
+        "#f7f4ee"
+      ],
+      "png": "face-bandage-nose",
+      "slot": "faceDeco"
+    },
+    {
+      "id": "bandage_cheek",
+      "kind": "acc",
+      "name": "볼 반창고",
+      "price": 100,
+      "style": "bandage",
+      "colors": [
+        "#f2c98a"
+      ],
+      "png": "face-bandage-cheek",
+      "slot": "faceDeco"
+    },
+    {
+      "id": "bandage_both",
+      "kind": "acc",
+      "name": "반창고 (콧등+볼)",
+      "price": 180,
+      "style": "bandage",
+      "colors": [
+        "#f7f4ee",
+        "#f2c98a"
+      ],
+      "png": "face-bandage-both",
+      "slot": "faceDeco"
+    },
+    {
       "id": "glasses_red_square",
       "kind": "acc",
       "name": "빨간 뿔테 안경",
