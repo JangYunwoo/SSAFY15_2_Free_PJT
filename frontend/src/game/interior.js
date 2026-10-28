@@ -44,8 +44,7 @@ export const SHOP_INFO = {
     lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '옷과 머리·얼굴·등 액세서리를 골라 보세요.\n회원은 한 번 구매하면 계속 사용할 수 있어요.'],
   },
   clinic: {
-    title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
-    front: { door: '#ff8fa3', trim: '#ffffff', glass: '#e6f6ff', awnings: ['#ff8fa3', '#ffffff'] },
+    title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic', front: FRONTS.clinic,
     keeper: { name: '닥터 하트', tag: '#E0628A', look: npcLook({ shirt: '#ffffff', pants: '#7bc8f6', hair: '#3b2416', skin: '#ffdcbf', hairStyle: 'bob' }) },
     lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·코·입을 하나씩 골라 보세요.', '여기서만 파는 눈·코·입이에요.\n한 번 사면 옷장에서 언제든 바꿔 낄 수 있어요.'],
   },
