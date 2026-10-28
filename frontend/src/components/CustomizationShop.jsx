@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, wearPatch } from '../data/customization.js';
+import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, wearPatch, SETS, setCost, fittingOutfit } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
 import Portrait from './Portrait.jsx';
 import { normalizeLook } from '../game/character.js';
 import FittingRoom from './FittingRoom.jsx';
 
-const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
+const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구', sets: '🎁 세트' };
 // 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지
 const icons = { top: '👕', bottom: '👖', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
@@ -47,7 +47,7 @@ function ItemShop({ engine, player, kind }) {
   const [trial, setTrial] = useState({});
   const busy = player.customBusy;
   const face = FACE_SLOTS.includes(slot);
-  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : WEAR;
+  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : kind === 'boutique' && SETS.length ? [...WEAR, 'sets'] : WEAR;
   const list = slotItems(slot);
   // 장착하면 엔진이 미리보기를 지우므로 입어 보던 얼굴을 다시 씌움
   const action = async (fn, keep = trial) => {
@@ -74,10 +74,12 @@ function ItemShop({ engine, player, kind }) {
   return <>
     <p className="shop-desc">{slot === 'furniture' ? '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.'
       : slot === 'hairItem' ? '한 번 구매하면 계속 사용할 수 있어요. 헤어는 하나만 쓸 수 있고, 새로 고르면 지금 머리와 바꿔요. 주민 작품 거래소에서는 다른 주민이 그린 헤어를 살 수 있어요.'
+      : slot === 'sets' ? '세트로 사면 조금 싸요. 이미 가진 아이템은 빼고 계산하고, 사면 세트 그대로 입어요. 세트 아이템도 하나씩 따로 입고 벗을 수 있어요.'
       : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·눈·입·볼은 옷장에서 무료로 골라요.'
       : '한 번 구매하면 계속 사용할 수 있어요. 다른 부위끼리는 겹쳐 입고 같은 부위는 바꿔 입어요. 한벌옷을 입으면 상의·하의를 벗어요.'}</p>
     {slot === 'hairItem' && player.look.type !== 'human' ? <p>헤어 아이템은 사람 캐릭터 전용이에요. 동물도 옷과 액세서리를 착용할 수 있어요.</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>
+      {slot === 'sets' && <div className="shop-sets">{SETS.map((set) => <SetCard key={set.id} set={set} engine={engine} player={player} action={action} onPreview={() => setSelected(null)} />)}</div>}
       <div className="item-grid">{list.filter((it) => !ownedOnly || player.inventory[it.id]).map((item) => {
         const count = player.inventory[item.id] || 0, wearing = player.look[item.slot] === item.id;
         return <button key={item.id} className={`item-card${selected === item.id ? ' sel' : ''}`} onClick={(event) => {
@@ -105,7 +107,7 @@ function ItemShop({ engine, player, kind }) {
           {trialDone ? '모두 장착 중' : player.coins < trialCost ? '벨 부족' : trialCost ? `모두 구매·장착 · ${trialCost}벨` : '모두 장착'}
         </button>
       </div>}
-      {slot !== 'furniture' && <button className="btn" onClick={() => {
+      {slot !== 'furniture' && slot !== 'sets' && <button className="btn" onClick={() => {
         const { [slot]: _, ...rest } = trial;
         if (face) { setSelected(null); tryOn(rest); }
         action(() => engine.changeLook({ [slot]: reset }, 'wear'), rest);
@@ -115,4 +117,24 @@ function ItemShop({ engine, player, kind }) {
     <p aria-live="polite">{busy ? '서버에 저장하고 있어요…' : '구매·장착과 확정한 배치는 계정에 저장됩니다.'}</p>
     {message && <p role="alert">{message}</p>}
   </>;
+}
+
+// 🎁 세트 카드 (편집샵 상점): 묶음 아이템 아이콘 · 정가 → 세트가 · 입어 보기 · 할인가로 사서 그대로 입기 (이미 가진 건 빼고 계산)
+function SetCard({ set, engine, player, action, onPreview }) {
+  const inv = player.inventory || {}, { full, missing, price } = setCost(set, inv);
+  const wearing = set.items.every((id) => player.look[CUSTOM_ITEMS[id].slot] === id);
+  return <section className="shop-set" aria-label={set.name}>
+    <div className="shop-set-items">{set.items.map((id) => <span key={id} className={inv[id] ? 'own' : ''} title={CUSTOM_ITEMS[id].name}><ItemIcon id={id} fallback={icons[CUSTOM_ITEMS[id].slot]} /></span>)}</div>
+    <div className="shop-set-info">
+      <b>🎁 {set.name}</b>
+      <small>{set.items.map((id) => CUSTOM_ITEMS[id].name).join(' · ')}</small>
+      <span>{missing ? <><s>{missing.toLocaleString()}벨</s> → <b>{price.toLocaleString()}벨</b>{missing < full && <em> · 가진 {set.items.filter((id) => inv[id]).length}개는 빼고 계산</em>}</> : '세트를 모두 가지고 있어요'}</span>
+    </div>
+    <div className="shop-set-btns">
+      <button type="button" className="btn" onClick={() => { onPreview(); engine.previewLook(fittingOutfit(set.items, player.look)); }}>입어 보기</button>
+      <button type="button" className="btn green" disabled={wearing || player.coins < price} onClick={() => action(() => engine.buySet(set))}>
+        {wearing ? '세트 착용 중' : player.coins < price ? '벨 부족' : missing ? `세트 구매·입기 · ${price.toLocaleString()}벨` : '세트로 입기'}
+      </button>
+    </div>
+  </section>;
 }

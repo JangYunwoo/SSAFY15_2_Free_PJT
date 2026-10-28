@@ -2,6 +2,13 @@ import catalog from '../../../shared/customization.json' with { type: 'json' };
 export const CUSTOM_ITEMS = Object.fromEntries(catalog.items.map((item) => [item.id, item]));
 export const customItems = (kind) => catalog.items.filter((item) => item.kind === kind);
 export const slotItems = (slot) => catalog.items.filter((item) => item.slot === slot);
+// 세트 (편집샵): 묶음 아이템을 할인가로 한 번에 사서 입기 · 이미 가진 건 빼고 세트가를 정가 비율대로 나눠 받음 (서버 CustomizationService.setCost 와 같은 계산)
+export const SETS = catalog.sets || [];
+export function setCost(set, inventory = {}) {
+  const items = set.items.map((id) => CUSTOM_ITEMS[id]), full = items.reduce((sum, it) => sum + it.price, 0);
+  const missing = items.filter((it) => !inventory[it.id]).reduce((sum, it) => sum + it.price, 0);
+  return { full, missing, price: missing === full ? set.price : Math.round((set.price * missing) / full) };
+}
 // 옷 부위 (상점 · 옷장 탭 순서) · 다른 부위끼리는 같이 입고 같은 부위는 갈아입음
 //  겹치는 순서 (안 → 밖): 몸 → 하의 → 상의 → 목 소품 → 멜빵 가슴판 · 끈 → 니트/스웨터 → 아우터 → 등 소품 · 가방 / 다리: 몸 → 스타킹 → 양말 → 하의 → 신발
 //  니트 속 셔츠는 깃 · 소맷단 · 밑단이 니트 밖으로, 넥타이는 니트 속 (V넥 사이로 매듭만) · 상의가 아우터보다 길면 밑단이 아우터 아래로

@@ -14,7 +14,7 @@ import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
 import { prefs } from './prefs.js';
 import { ui, toast } from './ui.js';
 import { customizationApi } from '../api/customizationApi.js';
-import { CLINIC_PARTS, clinicItem } from '../data/customization.js';
+import { CLINIC_PARTS, clinicItem, CUSTOM_ITEMS } from '../data/customization.js';
 
 const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
 const SUBMIT_FAILED = '이번 판 기록을 서버에 보내지 못했어요. 잠시 뒤 다시 해 주세요.';
@@ -341,6 +341,16 @@ export class Save {
     const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
     return this.memberAction(`checkout:${JSON.stringify(sorted)}`, (key) => customizationApi.checkout(sorted, key)).then((result) => {
       if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none'))) {
+        this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
+      }
+      return result;
+    });
+  }
+  // 🎁 세트 구매 (회원): 없는 것을 할인가로 사고 세트 전체를 장착 · 세트에 윗옷 · 한벌옷이 있으면 그려 입던 앞판은 벗음
+  buySet(set) {
+    if (!this.member) return Promise.resolve({ ok: false, message: '세트 구매는 회원만 할 수 있어요.' });
+    return this.memberAction(`set:${set.id}`, (key) => customizationApi.buySet(set.id, key)).then((result) => {
+      if (result.ok && set.items.some((id) => ['top', 'onepiece'].includes(CUSTOM_ITEMS[id]?.slot))) {
         this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
       }
       return result;

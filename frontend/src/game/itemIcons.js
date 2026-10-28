@@ -6,6 +6,7 @@ import { CUSTOM_ITEMS, wearPatch } from '../data/customization.js';
 //  기본 주민(사람 · 짧은 머리)에게 입혀 Avatar 가 그 부위로 표시한 메시(userData.part)만 남기고 정면에서 살짝 돌려 찍음
 //  WebGL 하나를 모든 아이콘이 같이 쓰고, 한 번 찍은 그림은 다시 쓰고, 못 찍으면 null (부르는 쪽이 이모지로)
 const SIZE = 160;
+const FLAT_HATS = new Set(['boater', 'straw']);
 const cache = new Map();
 let stage = null;
 
@@ -54,7 +55,8 @@ export function itemIcon(id) {
       for (const m of av.meshes) if (m.visible) box.expandByObject(m);
       const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
       const r = Math.max(size.x, size.y) * 0.62, dist = r / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      camera.position.set(c.x, c.y + r * 0.25, c.z + dist); camera.lookAt(c); camera.near = dist / 20; camera.far = dist * 4; camera.updateProjectionMatrix();
+      if (FLAT_HATS.has(item.style)) camera.position.set(c.x, c.y + dist * Math.sin(0.6), c.z + dist * Math.cos(0.6)); // 챙 넓고 납작한 모자는 비스듬히 위에서 (옆에서 보면 선처럼 얇음)
+      else camera.position.set(c.x, c.y + r * 0.25, c.z + dist); camera.lookAt(c); camera.near = dist / 20; camera.far = dist * 4; camera.updateProjectionMatrix();
       renderer.render(scene, camera);
       url = renderer.domElement.toDataURL('image/png');
       scene.remove(av.root);
