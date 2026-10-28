@@ -3096,7 +3096,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     name: () => S.name,
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
-      mainStoryIntroOwner = null;
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
@@ -3108,7 +3107,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       void refreshPropertyBuildings();
     },
     endSession() {
-      mainStoryIntroOwner = null;
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
