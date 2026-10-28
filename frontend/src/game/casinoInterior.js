@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Avatar } from './character.js';
 import { toonMat } from './toon.js';
 import { canvasTexture, signTexture } from './textures.js';
-import { movementSteps, walkSpeed } from './movementSpeed.js';
+import { movementSteps, WALK_SPEED } from './movementSpeed.js';
 import { InteriorView } from './interiorCamera.js';
 import { moveDir } from './followCamera.js';
 
@@ -409,7 +409,7 @@ export class CasinoInterior {
       // Match the outdoor controls: W moves away from the camera, A/D strafe across its view.
       // 홀 전체 보기는 카메라가 입구 쪽에서 보므로 yaw 0 기준
       const { x: moveX, z: moveZ } = moveDir(follow ? view.yaw : 0, forward, right);
-      const distance = walkSpeed(keys) * dt * push;
+      const distance = WALK_SPEED * dt * push;
       const steps = movementSteps(distance);
       const step = distance / (Math.hypot(moveX, moveZ) * steps);
       const dx = moveX * step, dz = moveZ * step;

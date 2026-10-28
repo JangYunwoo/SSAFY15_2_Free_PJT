@@ -5,11 +5,13 @@ import { Car } from '../src/game/car.js';
 import { ACTOR, EX, T } from '../src/game/seoulMap.js';
 import {
   ADMIN_SPRINT_MULTIPLIER,
+  SPRINT_MULTIPLIER,
   CAR_TURBO_MULTIPLIER,
   EXPRESS_ROAD_MULTIPLIER,
   MAX_MOVEMENT_STEP,
   TRAVEL_SCALE,
   WALK_SPEED,
+  TRAVEL_WALK_SPEED,
   adminSprint,
   carSpeedLimit,
   isShiftHeld,
@@ -37,15 +39,25 @@ function makeCar() {
   return car;
 }
 
-test('Shift changes walking speed only for admins', () => {
+test('either Shift sprints for residents and guests while admins retain their boost', () => {
   assert.equal(walkSpeed(new Set()), WALK_SPEED);
-  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED);
-  assert.equal(walkSpeed(new Set(['ShiftRight']), 'USER'), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftRight']), 'USER'), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftLeft', 'ShiftRight']), 'USER'), WALK_SPEED * SPRINT_MULTIPLIER);
   assert.equal(walkSpeed(new Set(['ShiftLeft']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
   assert.equal(walkSpeed(new Set(['ShiftRight']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
   assert.equal(adminSprint(new Set(['ShiftLeft']), 'ADMIN'), true);
   assert.equal(adminSprint(new Set(['ShiftLeft']), 'USER'), false);
   assert.equal(isShiftHeld(new Set(['KeyW'])), false);
+  assert.equal(walkSpeed(new Set(['KeyW']), 'ADMIN'), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['KeyW']), 'USER'), WALK_SPEED);
+  const held = new Set(['KeyW', 'ShiftRight']); held.delete('ShiftRight');
+  assert.equal(walkSpeed(held, 'USER'), WALK_SPEED, 'releasing Shift restores walking speed');
+});
+
+test('walking is moderately faster without changing taxi and NPC travel units', () => {
+  assert.ok(Math.abs(WALK_SPEED / TRAVEL_WALK_SPEED - 5 / 4.2) < 1e-12);
+  assert.ok(Math.abs(TRAVEL_WALK_SPEED - 6.3) < 1e-12);
 });
 
 test('Shift turbo raises car speed while preserving road surface modifiers', () => {
