@@ -3562,11 +3562,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeSubway, rideTo,
     pickFloor, closeElevator,
     retry, exitMini, quitMini, toggleMap,
-    async openRanking(gameId) {
-      if (['survival', 'survivalcoop'].includes(gameId)) { ui.set({ ranking: { gameId, list: null, loading: false } }); return; }
-      ui.set({ ranking: { gameId, list: null, loading: true } });
-      const r = await save.ranking(gameId);
-      if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list: r?.list ?? null, loading: false, online: !!r } });
+    // period: 'all' | 'season' (안 주면 보던 기간 그대로)
+    async openRanking(gameId, period) {
+      period = period ?? ui.get().ranking?.period ?? 'all';
+      if (['survival', 'survivalcoop'].includes(gameId)) { ui.set({ ranking: { gameId, period, list: null, loading: false } }); return; }
+      ui.set({ ranking: { gameId, period, list: null, loading: true } });
+      const r = await save.ranking(gameId, period);
+      const now = ui.get().ranking;
+      if (now?.gameId === gameId && now.period === period)
+        ui.set({ ranking: { gameId, period, list: r?.list ?? null, loading: false, online: !!r, season: r?.season ?? null, seasonEndsAt: r?.seasonEndsAt ?? null } });
     },
     closeRanking() { ui.set({ ranking: null }); focusGame(canvas); },
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'

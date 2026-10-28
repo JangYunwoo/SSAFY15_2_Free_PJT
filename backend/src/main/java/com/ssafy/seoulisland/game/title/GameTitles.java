@@ -40,6 +40,16 @@ public final class GameTitles {
             Map.entry("survival", List.of("생존자", "베테랑 생존자", "최후의 1인")),
             Map.entry("survivalcoop", List.of("협동 신입", "든든한 동료", "최강 수비대")));
 
+    /** 게임 id → 시즌 칭호 문구 (메인스토리.MD "시즌 칭호 예시"). 없으면 "시즌 {게임 이름} 챔피언". */
+    private static final Map<String, String> SEASON_LABELS = Map.ofEntries(
+            Map.entry("fish", "이번 시즌 월척왕"),
+            Map.entry("homerun", "시즌 홈런왕"),
+            Map.entry("soccer", "시즌 득점왕"),
+            Map.entry("duckboat", "시즌 레이스 챔피언"),
+            Map.entry("kart", "시즌 카트 챔피언"),
+            Map.entry("survival", "시즌 최후의 생존자"),
+            Map.entry("survivalcoop", "시즌 최고 기여자"));
+
     private GameTitles() {
     }
 
@@ -57,5 +67,18 @@ public final class GameTitles {
         GameCatalog.Game game = GameCatalog.all().get(gameId);
         String name = game == null ? gameId : game.title();
         return name + " " + List.of("입문자", "숙련자", "달인").get(step);
+    }
+
+    /** 시즌 칭호 코드: season:&lt;게임 id&gt;:&lt;시즌&gt;:&lt;champion|top10&gt; */
+    public static String seasonCode(String gameId, int season, boolean champion) {
+        return "season:" + gameId + ":" + season + ":" + (champion ? "champion" : "top10");
+    }
+
+    /** 시즌 칭호 문구: 1위 "S3 이번 시즌 월척왕", 상위 10% "S3 낚시 상위 10%". */
+    public static String seasonLabel(String gameId, int season, boolean champion) {
+        GameCatalog.Game game = GameCatalog.all().get(gameId);
+        String name = game == null ? gameId : game.title();
+        String body = champion ? SEASON_LABELS.getOrDefault(gameId, "시즌 " + name + " 챔피언") : name + " 상위 10%";
+        return "S" + season + " " + body;
     }
 }

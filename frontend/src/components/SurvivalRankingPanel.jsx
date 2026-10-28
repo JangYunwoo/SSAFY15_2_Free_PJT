@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import { survivalApi } from '../api/survivalApi.js';
+import { SEASON_RULE, seasonCaption } from '../game/gameSeasons.js';
 
 const clock = (n) => `${Math.floor(n / 60)}분 ${n % 60}초`;
 export function SurvivalRankingContent({ initialMode = 'solo', initialParticipants = 2 }) {
@@ -25,9 +26,10 @@ export function SurvivalRankingContent({ initialMode = 'solo', initialParticipan
       {mode === 'coop' && <select aria-label="랭킹 시작 인원" value={participants} onChange={(e) => setParticipants(Number(e.target.value))}>
         {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}인 시작</option>)}
       </select>}
-      <select aria-label="랭킹 기간" value={period} onChange={(e) => setPeriod(e.target.value)}><option value="weekly">이번 주</option><option value="all">전체</option></select>
+      <select aria-label="랭킹 기간" value={period} onChange={(e) => setPeriod(e.target.value)}><option value="weekly">이번 주</option><option value="season">이번 시즌</option><option value="all">전체</option></select>
     </div>
     <p className="survival-rank-rule">생존 1초 +1점 · 처치 +2점 · 보스 격파 +500점<br />주간 기록은 한국시간 월요일 오전 5시부터 집계해요.</p>
+    {period === 'season' && state.data?.season != null && <p className="survival-rank-rule">{seasonCaption(state.data.season, state.data.periodEnd)}<br />{SEASON_RULE} 멀티는 인원 상관없이 내 최고 팀 기록으로 겨뤄요.</p>}
     {!player ? <p role="status">로그인하면 랭킹과 서버 보상을 이용할 수 있어요. 손님은 연습만 가능해요.</p> : state.loading ? <p role="status">기록을 불러오는 중…</p> : state.error ? <div role="status"><p>{state.error}</p><button className="btn" onClick={() => setRetry((n) => n + 1)}>다시 불러오기</button></div> : <>
       <div className="survival-my-rank">{state.data.me ? `내 최고 기록 · ${state.data.me.rank}위 · ${state.data.me.score.toLocaleString()}점` : '아직 이 조건에 해당하는 내 기록이 없어요.'}</div>
       <div className="survival-ranking-list" tabIndex={0} aria-label="서바이벌 순위 목록">

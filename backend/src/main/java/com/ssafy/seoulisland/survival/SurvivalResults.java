@@ -25,6 +25,10 @@ public class SurvivalResults {
     private GameXpService gameXp;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     void gameXpService(GameXpService gameXp){this.gameXp=gameXp;}
+    /** 시즌 랭킹 창 (period=season). 없으면(단위 테스트) 시즌 기간을 받지 않음. */
+    private com.ssafy.seoulisland.game.season.GameSeasonStandings seasons;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void seasonStandings(com.ssafy.seoulisland.game.season.GameSeasonStandings seasons){this.seasons=seasons;}
     record Participant(UUID id, boolean eligible, int active, int bosses, int revives) {}
     record Run(UUID id, String mode, List<Participant> players, int seconds, int kills, int bosses, Instant finished) {}
     public SurvivalResults(JdbcClient db, PlatformTransactionManager manager, BusinessOperations operations, DailyGameRewardCap cap) {
@@ -104,15 +108,17 @@ public class SurvivalResults {
     }
     public Map<String,Object> rankings(UUID player,String mode,int participants,String period){
         SurvivalMatch.require(Set.of("solo","coop").contains(mode),"랭킹 모드를 확인해 주세요");
-        SurvivalMatch.require(Set.of("weekly","all").contains(period),"랭킹 기간을 확인해 주세요");
+        SurvivalMatch.require(Set.of("weekly","all").contains(period)||(period.equals("season")&&seasons!=null),"랭킹 기간을 확인해 주세요");
         int count=mode.equals("solo")?1:participants;
         SurvivalMatch.require(count>=1&&count<=6&&(mode.equals("solo")||count>=2),"멀티 인원은 2~6명이에요");
-        Instant start=period.equals("weekly")?weekStart(Instant.now()):Instant.EPOCH;
+        var season=period.equals("season")?seasons.current():null;
+        Instant start=season!=null?season.startsAt():period.equals("weekly")?weekStart(Instant.now()):Instant.EPOCH;
+        Instant end=season!=null?season.endsAt():Instant.parse("9999-01-01T00:00:00Z");
         // Each roster appears once, with its best run. Solo is a one-person roster.
         String query="""
             WITH best AS (
               SELECT r.*,row_number() OVER(PARTITION BY team_key ORDER BY score DESC,finished_at,id) AS attempt
-              FROM survival_runs r WHERE ranked AND mode=? AND participants=? AND finished_at>=?
+              FROM survival_runs r WHERE ranked AND mode=? AND participants=? AND finished_at>=? AND finished_at<?
             ), standings AS (
               SELECT b.*,row_number() OVER(ORDER BY score DESC,finished_at,id) AS rank FROM best b WHERE attempt=1
             ) SELECT s.id,s.rank,s.score,s.elapsed_seconds,s.kills,s.boss_kills,
@@ -121,13 +127,13 @@ public class SurvivalResults {
             FROM standings s
             """;
         var rows=db.sql(query+" WHERE rank<=50 OR EXISTS(SELECT 1 FROM survival_run_players sp WHERE sp.run_id=s.id AND sp.player_id=?) ORDER BY rank")
-            .params(mode,count,Timestamp.from(start),player,player).query().listOfRows();
+            .params(mode,count,Timestamp.from(start),Timestamp.from(end),player,player).query().listOfRows();
         List<Map<String,Object>> items=new ArrayList<>();Map<String,Object> mine=null;
         for(var row:rows){
             var item=new LinkedHashMap<String,Object>();item.put("id",row.get("id"));item.put("rank",row.get("rank"));item.put("score",row.get("score"));item.put("seconds",row.get("elapsed_seconds"));item.put("kills",row.get("kills"));item.put("bosses",row.get("boss_kills"));item.put("nickname",row.get("nickname"));item.put("mine",row.get("mine"));
             if(Boolean.TRUE.equals(row.get("mine"))&&mine==null)mine=item;
             if(((Number)row.get("rank")).intValue()<=50)items.add(item);
         }
-        Map<String,Object> result=new LinkedHashMap<>();result.put("items",items);result.put("me",mine);result.put("periodStart",start);result.put("mode",mode);result.put("participants",count);result.put("dailyCap",cap.cap());return result;
+        Map<String,Object> result=new LinkedHashMap<>();result.put("items",items);result.put("me",mine);result.put("periodStart",start);if(season!=null){result.put("season",season.id());result.put("periodEnd",season.endsAt());}result.put("mode",mode);result.put("participants",count);result.put("dailyCap",cap.cap());return result;
     }
 }

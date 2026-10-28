@@ -465,11 +465,12 @@ export class Save {
     return { ok: true };
   }
 
-  // 미니게임 랭킹 (손님도 · 회원이면 내 순위도) → { list: [{ rank, nickname, score }], me } · 못 불러오면 null
-  async ranking(gameId) {
+  // 미니게임 랭킹 (손님도 · 회원이면 내 순위도) → { list: [{ rank, nickname, score }], me, season, seasonEndsAt } · 못 불러오면 null
+  //  period: 'all' (전체 최고 기록) | 'season' (이번 게임 시즌)
+  async ranking(gameId, period = 'all') {
     try {
-      const r = await gameApi.ranking(gameId);
-      return { list: r?.items || [], me: r?.me || null };
+      const r = period === 'season' ? await gameApi.ranking(gameId, 10, 'season') : await gameApi.ranking(gameId);
+      return { list: r?.items || [], me: r?.me || null, season: r?.season ?? null, seasonEndsAt: r?.seasonEndsAt ?? null };
     } catch { return null; }
   }
 }
