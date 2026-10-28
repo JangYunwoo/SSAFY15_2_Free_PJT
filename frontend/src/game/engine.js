@@ -97,6 +97,7 @@ import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR, PERSON, HX, HZ, WORLD_SCALE, LANDMARKS } from './seoulMap.js';
+import { GANGNAM_KIMSSAFY } from './mainStoryLocation.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
@@ -2434,7 +2435,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.resident === 'kpop')
         || world.interactables.find((it) => it.llm === 'kpop');
     } else if (kind === 'kimssafy') {
-      target = { x: 27.8, z: 51.0, name: '강남의 김싸피' };
+      target = GANGNAM_KIMSSAFY;
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? (target.label || '미니게임')
@@ -2949,7 +2950,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   let mainStoryApproachOwner = null;
   let mainStoryRefreshAt = 0;
-  const GANGNAM_KIMSSAFY = Object.freeze({ x: 27.8, z: 51.0, name: '강남의 김싸피' });
   function updateMainStoryJourney() {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
