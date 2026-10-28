@@ -123,7 +123,8 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
   assert.match(engineSource, /talk: !!dialog\.talk && !dialog\.personalStory/);
   assert.match(engineSource, /mic: !!dialog\.talk && !dialog\.personalStory/);
   assert.match(engineSource, /personalStoryGuide = it\.llm === 'rangi' && opened\.personalStory/);
-  assert.match(engineSource, /personalGuide = !!dialog\?\.personalStory/);
+  assert.match(engineSource, /dialog\.personalStorySession = dialog\.personalStory/);
+  assert.match(engineSource, /personalGuide = !!dialog\?\.personalStorySession/);
   assert.match(engineSource, /!mainStory\.snapshot \|\| \(mainStory\.snapshot\.enabled/);
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });

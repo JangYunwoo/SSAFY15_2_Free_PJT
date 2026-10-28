@@ -1074,6 +1074,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (lookCode && npcNick(lookCode) && dialog.name === llmNpcs.get(lookCode)?.def.name) { dialog.sub = dialog.name; dialog.name = npcNick(lookCode); }
     dialog.lookCode = it.llm || null;
     dialog.personalStory = rangiMember && (!mainStory.snapshot || personalStoryNpc('rangi'));
+    dialog.personalStorySession = dialog.personalStory;
     dialog.baseName = dialog.name;
     if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { dialog.choices = HOST_CHOICES; dialog.keys = HOST_KEYS; } // 주민이 된 미니 놀이 주인 (8단계)
     const opened = dialog;
@@ -1101,7 +1102,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function closeDialog() {
     const code = dialog?.talk && save.member ? dialog.talk.def.code : null;
-    const personalGuide = !!dialog?.personalStory;
+    const personalGuide = !!dialog?.personalStorySession;
     if (dialog?.tick) clearInterval(dialog.tick);
     dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
     if (code && !personalGuide) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
