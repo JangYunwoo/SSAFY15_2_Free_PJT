@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SeoulMap } from '../src/game/seoulMap.js';
 import { downtownLots } from '../src/game/gangnamCity.js';
 import { MULTICAMPUS_SITE, overlapsMulticampusLot } from '../src/game/multicampusSite.js';
+import { pickStandSpot, seatAway } from '../src/game/seatStand.js';
 import {
   MULTICAMPUS_CHAIR, MULTICAMPUS_DESK, MULTICAMPUS_DESK_X, MULTICAMPUS_STUDY_SEAT, MULTICAMPUS_STUDY_SPOTS,
 } from '../src/game/multicampusLayout.js';
@@ -41,11 +42,12 @@ test('every chair sits centered in front of its desk, facing the monitor', () =>
   for (const spot of MULTICAMPUS_STUDY_SPOTS) assert.equal(spot.seat.x, spot.x);
 });
 
-test('standing up lands beside the chair on the aisle side, away from the desk', () => {
+test('standing up without a saved spot steps away from the desk, never into it', () => {
   for (const { seat } of MULTICAMPUS_STUDY_SPOTS) {
-    const [x, z] = seat.stand;
-    assert.ok(Math.abs(x - seat.x) > MULTICAMPUS_CHAIR.width / 2 + 0.3);
-    assert.ok(Math.abs(x) < Math.abs(seat.x) || seat.x === 0); // 가운데 통로 쪽
+    const at = [seat.x, seat.z];
+    const [x, z] = pickStandSpot({ seat: at, away: seatAway(at, seat.yaw, [seat.x, MULTICAMPUS_DESK.z]) }, () => true);
+    assert.equal(x, seat.x);
+    assert.ok(z > seat.z + 0.5); // 책상 반대쪽 (+z)
     assert.ok(z > MULTICAMPUS_DESK.z + MULTICAMPUS_DESK.depth / 2 + 0.3); // 책상 충돌 여유 밖
   }
 });

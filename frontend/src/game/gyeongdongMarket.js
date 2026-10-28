@@ -296,7 +296,7 @@ function addFountain(ctx) {
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + Math.PI / 8, ry = Math.atan2(Math.cos(a), Math.sin(a)), r = R - 0.1;
     // benchSpot: 앉는 자리 = 가장자리 위 · ry = 앉아서 보는 쪽 (바깥) · 부르는 자리는 그 앞 0.45
-    world.interactables.push(benchSpot(l.x + Math.cos(a) * r * s, l.z + Math.sin(a) * r * s, ry, RIM * s + 0.02, [0]));
+    world.interactables.push(benchSpot(l.x + Math.cos(a) * r * s, l.z + Math.sin(a) * r * s, ry, RIM * s + 0.02, [0], { label: '분수 가장자리에 앉기' }));
   }
   // 분수 둘레 작은 돌 · 화분 몇 개 (한 바퀴 통로는 비움: 수반 바로 옆에만)
   for (const [a, kind] of [[0.35, 'pot'], [1.45, 'stone'], [2.6, 'pot'], [3.55, 'stone'], [4.35, 'pot'], [5.5, 'stone']]) {
@@ -319,13 +319,13 @@ function addFoodZone(ctx) {
     else for (let n = 0; n < 8; n++) { M.box(0.025, 0.55, 0.025, '#a77a4d', x - 0.45 + n * 0.13, 1.02, z - 0.37); M.box(0.12, 0.25, 0.035, '#e1be80', x - 0.45 + n * 0.13, 1.1, z - 0.37, n % 2 ? 0.18 : -0.18); }
     ctx.col(x - 0.66, x + 0.66, z - 0.4, z + 0.4);
   });
-  // 파라솔 테이블 셋 · 의자 셋씩 (앉기)
+  // 파라솔 테이블 셋 · 의자 셋씩 (앉기: 테이블 중심을 보고 앉고 · 일어서면 테이블 반대쪽으로)
   for (const [x, z, color] of P.food.tables) {
     M.cyl(0.52, 0.48, 0.09, '#9a6a43', x, 0.62, z, 16); M.cyl(0.06, 0.07, 1.52, '#8a674b', x, 1.32, z, 8); M.cyl(0, 0.88, 0.48, color, x, 2.02, z, 16);
     ctx.colC(x, z, 0.5);
     for (const [dx, dz, ry] of [[-0.72, 0, Math.PI / 2], [0.72, 0, -Math.PI / 2], [0, -0.72, 0]]) {
       M.box(0.42, 0.08, 0.42, '#9d704b', x + dx, 0.38, z + dz); M.box(0.07, 0.36, 0.07, '#624630', x + dx, 0.18, z + dz);
-      world.interactables.push(benchSpot(l.x + (x + dx) * s, l.z + (z + dz) * s, ry, 0.57, [0]));
+      world.interactables.push(benchSpot(l.x + (x + dx) * s, l.z + (z + dz) * s, ry, 0.57, [0], { label: '의자에 앉기', table: [l.x + x * s, l.z + z * s] }));
     }
   }
 }

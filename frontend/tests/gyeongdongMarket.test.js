@@ -49,7 +49,7 @@ test('채소 상인은 기존 농장 판매창에 연결되고 야간 전구는 
   assert.match(market, /flagSets = colors\.map\([^\n]+InstancedMesh/);
   assert.equal(P.features.tables, P.food.tables.length);
   assert.equal(P.features.tableSeats, 9);
-  assert.match(market, /benchSpot\(.+\[0\]\)/);
+  assert.match(market, /benchSpot\(.+\[0\], \{ label: '의자에 앉기', table: \[l\.x \+ x \* s, l\.z \+ z \* s\] \}\)/);
 });
 
 test('과일 퀘스트 상인 DB 좌표는 청과 노점 앞과 일치하고 과일은 분수 둘레 통로에', () => {

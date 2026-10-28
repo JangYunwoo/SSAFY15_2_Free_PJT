@@ -6,6 +6,7 @@ import { signTexture } from './textures.js';
 import {
   MULTICAMPUS_CHAIR, MULTICAMPUS_DESK, MULTICAMPUS_DESK_X, MULTICAMPUS_STUDY_SPOTS, STUDY_KNEE,
 } from './multicampusLayout.js';
+import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 
 // 앉은 동안 카메라 (의자에서 옆 · 위 · 뒤, 바라보는 높이)
 const STUDY_VIEW = { side: 1.75, height: 3.35, back: 2.25, lookY: 0.85 };
@@ -22,6 +23,9 @@ export class MulticampusInterior extends Interior {
   // 앉기: 서 있을 때 앉을 높이를 재 두고 (옷 · 종류마다 다름) 1인칭이면 잠깐 끔 → 카메라는 heldView 로 책상 뒤 위에서
   sitStudy(spot) {
     if (!this.studySeat) {
+      const p = this.player.position;
+      this.studyFrom = this.standSlide ? [this.standSlide.x1, this.standSlide.z1] : [p.x, p.z]; // 앉기 전 서 있던 자리 (일어서면 먼저 그리로)
+      this.standSlide = null;
       this.studyDrop = this.avatar.seatDrop();
       this.fpBeforeStudy = !!this.view?.fp;
       if (this.fpBeforeStudy) this.view.setFirstPerson(false);
@@ -32,12 +36,19 @@ export class MulticampusInterior extends Interior {
     this.camSwitchT = 2;
   }
 
-  // 일어나기: 의자 옆 바닥 (가운데 통로 쪽) · 카메라는 앉기 전 따라가기로 부드럽게 돌아감
-  standStudy() {
-    if (!this.studySeat) return;
-    const [x, z] = this.studySeat.stand;
-    this.player.position.set(x, 0, z);
+  // 일어나기: 앉기 전 자리 → 책상 반대쪽 → 왼쪽 → 오른쪽 중 처음으로 빈 곳으로 짧게 미끄러져 섬 (seatStand.js)
+  //  people: 같은 방 다른 주민 자리 [[x, z]] · 카메라는 앉기 전 따라가기로 부드럽게 돌아감
+  standStudy(people = []) {
+    const s = this.studySeat;
+    if (!s) return;
+    const seat = [s.x, s.z];
+    const [x1, z1] = pickStandSpot({ seat, away: seatAway(seat, s.yaw, [s.x, MULTICAMPUS_DESK.z]), saved: this.studyFrom },
+      (x, z) => this.canWalk(x, z) && !people.some(([px, pz]) => Math.hypot(px - x, pz - z) < PERSON_CLEAR));
+    this.standSlide = { x0: s.x, z0: s.z, x1, z1, t: 0 };
+    if (Math.hypot(x1 - s.x, z1 - s.z) > 0.05) this.yaw = this.player.rotation.y = Math.atan2(x1 - s.x, z1 - s.z);
+    this.player.position.y = 0;
     this.studySeat = null;
+    this.studyFrom = null;
     this.studyTyping = false;
     this.camSwitchT = 2;
     if (this.fpBeforeStudy) this.view?.setFirstPerson(true);
@@ -69,7 +80,13 @@ export class MulticampusInterior extends Interior {
       this.yaw = s.yaw;
       if (this.view?.fp) this.view.setFirstPerson(false);
     }
-    const nearest = super.update(dt, t, keys, busy || !!s, mirror, stick);
+    const slide = !s && this.standSlide;
+    if (slide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이엔 걷지 않음)
+      const step = slideStep(slide, dt);
+      this.player.position.set(step.x, 0, step.z);
+      if (step.done) this.standSlide = null;
+    }
+    const nearest = super.update(dt, t, keys, busy || !!s || !!slide, mirror, stick);
     if (!s) return nearest;
     return { kind: 'leaveStudy', x: s.x, z: s.z, r: 1, label: '자리에서 일어나기' };
   }
