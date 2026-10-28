@@ -4,6 +4,7 @@ import com.ssafy.seoulisland.island.IslandChatLog;
 import com.ssafy.seoulisland.island.LayaChatModerator;
 import java.time.Instant;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,6 +25,13 @@ public class AutomaticChatReportService {
 
     @Transactional
     public void report(UUID messageId, IslandChatLog.Line line, LayaChatModerator.Decision decision) {
+        Map<String, Object> moderation = new LinkedHashMap<>();
+        moderation.put("provider", "LAYA");
+        moderation.put("model", "multilingual");
+        moderation.put("modelAvailable", decision.probability() != null);
+        if (decision.probability() != null) moderation.put("probability", decision.probability());
+        moderation.put("basis", decision.basis());
+        moderation.put("messageId", messageId);
         Map<String, Object> evidence = Map.of(
                 "capturedAt", Instant.ofEpochMilli(line.at()).toString(),
                 "target", Map.of("playerId", line.playerId(), "publicId", line.publicId(),
@@ -31,8 +39,7 @@ public class AutomaticChatReportService {
                 "chat", List.of(Map.of("at", Instant.ofEpochMilli(line.at()).toString(),
                         "who", "TARGET", "name", line.name(), "place", line.place(), "text", line.text())),
                 "context", List.of(),
-                "moderation", Map.of("provider", "LAYA", "model", "multilingual",
-                        "probability", decision.probability(), "basis", decision.basis(), "messageId", messageId));
+                "moderation", moderation);
         db.sql("""
                 INSERT INTO player_reports
                     (id, reporter_player_id, target_player_id, type, description, evidence, place, source)

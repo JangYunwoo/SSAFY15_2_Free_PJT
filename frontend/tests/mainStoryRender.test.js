@@ -47,6 +47,30 @@ test('Kimssafy speaks the current main-story guidance as the dialogue line', asy
   assert.match(source, /opened\.onboarding = \{ \.\.\.storyGuide, speech: '' \}/);
 });
 
+// Value: protects=the story answer replaces the empty strip below Kimssafy's bubble; fails_when=the global absolute choice style moves it back above the dialogue; why_new=main-story guidance intentionally clears secondary speech; seam=Dialog markup and CSS; no_claim=exact rendered pixels
+test('Kimssafy story answer sits in normal flow directly below the dialogue', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
+    const html = renderToStaticMarkup(React.createElement(Dialog, {
+      engine: { npcButton() {}, interact() {} },
+      dialog: {
+        name: '김싸피', tag: '#3F6FD8', text: '이제 큰 지도를 열어 봐.',
+        onboarding: { speech: '', mission: null, buttons: [{ action: 'main_story_accept', label: '지도를 열어볼게' }] },
+      },
+    }));
+    const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+
+    assert.match(html, /class="npc-onboarding answer-only"/);
+    assert.match(html, />지도를 열어볼게<\/button>/);
+    assert.doesNotMatch(html, /npc-onboarding-speech/);
+    assert.match(css, /\.npc-onboarding\.answer-only #dialogChoice\s*\{[^}]*position:\s*static;/);
+    assert.match(css, /\.npc-onboarding\.answer-only \.choice\s*\{[^}]*width:\s*100%;[^}]*text-align:\s*center;/);
+  } finally {
+    await vite.close();
+  }
+});
+
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
 test('phase completion renders the treasure, Bell reward, next phase, and content preview', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
@@ -90,11 +114,11 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
 });
 
-// Value: protects=chat and reaction controls stay visible below the expanded story without covering it; fails_when=chat is hidden or absolutely overlaps the card again; why_new=players need both controls at once; seam=style.css; no_claim=exact pixel gap
-test('expanded story panel and chat share the bounded HUD column', async () => {
+// Value: protects=chat remains available independently of the expandable story sidebar; seam=style.css; no_claim=exact pixel gap
+test('expanded story panel does not clip the independent chat controls', async () => {
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(css, /\.hud-tl\s*\{[^}]*bottom:[^;}]+;[^}]*display:\s*flex;[^}]*overflow:\s*hidden;/);
-  assert.match(css, /#chatBox\s*\{[^}]*position:\s*static;[^}]*margin-top:\s*auto;/);
+  assert.doesNotMatch(css.match(/\.hud-tl\s*\{([^}]+)\}/)[1], /overflow:\s*hidden/);
+  assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*112px;/);
   assert.doesNotMatch(css, /#hud:has\(\.main-story-card:not\(\.collapsed\)\) #chatBox\s*\{[^}]*display:\s*none;/);
 });
 

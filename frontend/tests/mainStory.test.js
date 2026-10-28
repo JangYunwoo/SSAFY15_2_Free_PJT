@@ -274,6 +274,27 @@ test('a pending server acknowledgement restores a missed celebration after reloa
   assert.deepEqual(loaded.celebration.rewards, ['🚗 거래 불가 중고차']);
 });
 
+test('act completion screens announce the newly unlocked tier with its one-time bell bonus', async () => {
+  const claimed = [
+    { code: 'FARM_STARTER_FUND', type: 'COIN', amount: 520 },
+    { code: 'SEOUL_TREASURE_2', type: 'TREASURE' },
+    { code: 'ACT1_C_EXPERIENCE', type: 'COIN', amount: 100 },
+    { code: 'ACT2_B_EXPERIENCE', type: 'COIN', amount: 300 },
+    { code: 'ACT3_A_CORE_LOOP', type: 'COIN', amount: 1_000 },
+  ];
+  const celebration = async (chapter) => {
+    const story = new MainStory({ progress: async () => ({ ...snapshot, pendingCompletionChapters: [chapter], claimedRewards: claimed }) });
+    story.setOwner(`act-${chapter}`);
+    return (await story.refresh()).celebration.rewards;
+  };
+  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물', '🔓 C급 전체 해금 · +100벨']);
+  assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300벨']);
+  assert.deepEqual(await celebration(6), ['🔓 A급 전체 해금 · +1,000벨']);
+  assert.deepEqual(await celebration(3), []);
+  // 지도 미니게임 별은 등급 잠금 동안 회색, 해금되면 노랗게 켜진다
+  assert.match(engineSource, /mainStory\.tierLock\(it\.game\) \? '#9aa0a6' : '#ffd166'/);
+});
+
 test('disabled reward flags never produce a fake treasure or vehicle in the completion modal', async () => {
   const story = new MainStory({ progress: async () => ({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME',
     pendingCompletionChapters: [3], claimedRewards: [] }) });
@@ -328,4 +349,38 @@ test('chapter checklist marks only the first unfinished task active', () => {
     { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
+});
+
+test('Kimssafy offers "나중에 진행할게" while active and a resume prompt while paused', async () => {
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, act: 1,
+    currentChapter: 2, currentStep: 'TRY_FISHING', assistLevel: 0, phases: [] };
+  const calls = [];
+  const story = new MainStory({
+    progress: async () => ({ ...base, status: 'ACTIVE' }),
+    pause: async () => { calls.push('pause'); return { ...base, status: 'PAUSED' }; },
+    resume: async () => { calls.push('resume'); return { ...base, status: 'ACTIVE' }; },
+  });
+  story.setOwner('player-1');
+  await story.refresh();
+  const active = story.presentation().buttons.map((b) => b.action);
+  assert.deepEqual(active, ['main_story_job_fishing', 'main_story_pause']);
+
+  await story.pause();
+  assert.equal(story.paused(), true);
+  const paused = story.presentation();
+  assert.deepEqual(paused.buttons, [{ action: 'main_story_resume', label: '이어서 진행할게' }]);
+  assert.match(paused.speech, /1차 메인/);
+  assert.match(story.mission().reminder, /다시 말을 걸면/);
+
+  await story.resume();
+  assert.equal(story.get().currentStep, 'TRY_FISHING');
+  assert.equal(story.paused(), false);
+  assert.deepEqual(calls, ['pause', 'resume']);
+});
+
+test('paused story stops companion follow and skips story events in the engine', () => {
+  assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter <= 3/);
+  assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter === 1\) await mainStory\.meet\(\)/);
+  assert.match(engineSource, /b\.action === 'main_story_pause'/);
+  assert.match(engineSource, /b\.action === 'main_story_resume'/);
 });

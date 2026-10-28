@@ -137,7 +137,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const tutorial = new Tutorial({
     touch: coarsePointer,
     member: () => save.member && save.authenticated,
-    onFinish: () => { if (mainStory.snapshot?.currentStep === 'LEARN_CONTROLS') void mainStory.tutorial(); },
+    onFinish: () => { if (mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'LEARN_CONTROLS') void mainStory.tutorial().catch(() => {}); },
   }); // 첫 산책 안내 · 처음 보는 기능 사용법
 
   // ---------- 렌더러 ----------
@@ -845,9 +845,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
+  // 콘텐츠 등급(C/B/A) 잠금: 입구는 보이되 화면은 열지 않고 정확한 해금 조건만 알린다 (게이트 꺼짐 · 임무가 요구하는 판은 통과)
+  function tierLocked(code) {
+    const message = mainStory.tierLock(code);
+    if (!message) return false;
+    sfx.miss();
+    toast(message);
+    return true;
+  }
   //  companion: 섬 주민과 같이 달리기 (NPC 7단계) — 메뉴 없이 바로 그 주민과 한 판, 끝나면 섬으로
   function enterRacing(entry, companion) {
-    if (storyLocked('RACING', '레이싱 센터')) return;
+    if (storyLocked('RACING', '레이싱 센터') || tierLocked('RACING')) return;
     if (racing) return;
     keys.clear(); closeDialog(); hideHint();
     miniEntry = entry; racing = true;
@@ -1149,7 +1157,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
       mainStory.refresh().then(async (snapshot) => {
-        if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentChapter === 1) await mainStory.meet();
+        if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1) await mainStory.meet();
         if (dialog === opened) {
           opened.personalStory = personalStoryNpc('rangi');
           const storyGuide = mainStory.presentation();
@@ -1161,7 +1169,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           pushDialog();
         }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
-    } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.currentStep === 'TALK_TO_LOCAL') {
+    } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
         .then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
@@ -1243,7 +1251,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // [이야기하기]: 미니 놀이 주인(주민)과 대화창으로 (LLM · 노트 대화, 미니 놀이 입장은 그대로 [할래!])
     if (c === 'talk' && it?.resident) { const r = llmNpcs.get(it.resident); if (r) { sfx.click(); openDialog(r.it); return; } }
     if (c === 'yes' && it?.game === 'racing') { sfx.open(); enterRacing(it); } // 레이싱 센터는 전체 화면 (주인 부릉이 입구 창을 받음)
-    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임')) return; sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
+    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game)) return; sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
 
@@ -1283,11 +1291,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('realty', { parcelId: nearest.parcelId });
       return;
     }
-    if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사')) farm.interact(nearest); return; }
-    if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임')) coop.interact(nearest); return; }
+    if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사') && !tierLocked('FARMING')) farm.interact(nearest); return; }
+    if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
-    if (nearest.kind === 'casino') { api.openCasino(); return; }
+    if (nearest.kind === 'casino') { if (!tierLocked('CASINO')) api.openCasino(); return; }
     if (nearest.kind === 'quest') { if (storyLocked('DELIVERY', '배달 퀘스트')) return; sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
     if (nearest.kind === 'fruit') { if (!storyLocked('DELIVERY', '배달 퀘스트')) quest.pick(nearest); return; }
     if (nearest.kind === 'subway') { sfx.open(); openSubway(nearest.station); }
@@ -1314,11 +1322,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
-    if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시')) startSeaFishing(nearest.spot); return; }
+    if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시') && !tierLocked('FISHING')) startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
       if (nearest.game === 'racing') { sfx.open(); enterRacing(nearest); return; }
-      if (storyLocked('MINIGAMES', '미니게임')) return;
+      if (storyLocked('MINIGAMES', '미니게임') || tierLocked(nearest.game)) return;
       sfx.open(); miniEntry = nearest; mini = getGame(nearest.game);
       transition(() => setMode('mini'));
     }
@@ -1625,12 +1633,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ phone: { app: 'learning', onsite: true }, bag: null, questLog: null, npcBook: null });
     }
     else if (n.kind === 'leaveStudy') { sfx.click(); interior.standStudy?.(); }
-    else if (n.kind === 'farmPlot') farm.interact(n);
+    else if (n.kind === 'farmPlot') { if (!tierLocked('FARMING')) farm.interact(n); }
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
-    else if (n.kind === 'slot') { sfx.open(); api.openCasino(); }
-    else if (n.kind === 'roulette') { sfx.open(); api.openRoulette(); }
-    else if (n.kind === 'poker') { sfx.open(); api.openPoker(); }
+    else if (n.kind === 'slot') { if (!tierLocked('CASINO')) { sfx.open(); api.openCasino(); } }
+    else if (n.kind === 'roulette') { if (!tierLocked('CASINO')) { sfx.open(); api.openRoulette(); } }
+    else if (n.kind === 'poker') { if (!tierLocked('CASINO')) { sfx.open(); api.openPoker(); } }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
     else if (n.kind === 'fish-buyer') {
       sfx.click();
@@ -2669,7 +2677,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if(big) void refreshPropertyBuildings();
     keys.clear(); goal = null; mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
-    if (big && mainStory.snapshot?.currentStep === 'OPEN_MAP') void mainStory.mapOpened().catch(() => {});
+    if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') void mainStory.mapOpened().catch(() => {});
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     sizeMinimap();
   }
@@ -2810,7 +2818,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     for (const it of world.interactables) {
       if (it.kind !== 'minigame') continue;
       const x = sx(it.x), y = sy(it.z);
-      mctx.fillStyle = '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
+      // 아직 해금 전 등급(C/B/A) 게임은 회색 별 — 차수 완료로 열리면 노란 별로 켜진다
+      mctx.fillStyle = mainStory.tierLock(it.game) ? '#9aa0a6' : '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 2 : 4.5) * dpr; mctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } mctx.closePath(); mctx.fill(); mctx.stroke();
     }
     for (const p of world.piers) {
@@ -3367,6 +3376,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'onboarding_restart') await npcOnboarding.restart();
           else if (b.action === 'onboarding_retry_generation') { await retryGenerationJob(npcOnboarding.snapshot?.evidence?.jobId); await npcOnboarding.refresh(); }
           else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
+          else if (b.action === 'main_story_pause') {
+            // 나중에 진행할게: 동행 · 안내만 멈춤 (updateMainStoryJourney 가 김싸피를 집으로 돌려보냄)
+            await mainStory.pause(); closeDialog();
+            toast('메인 스토리를 잠시 멈췄어요. 김싸피에게 다시 말을 걸면 이어서 진행해요.');
+            return;
+          } else if (b.action === 'main_story_resume') {
+            const resumed = await mainStory.resume();
+            if (resumed?.status === 'ACTIVE' && resumed.currentChapter === 1) await mainStory.meet();
+            if (dialog === d) {
+              d.personalStory = personalStoryNpc('rangi'); // 대화 자리(hold/leave)는 연 때의 personalStorySession 그대로
+              d.buttons = null; d.expand = null;
+              const guide = mainStory.presentation();
+              if (guide) { d.lines = [guide.speech]; d.i = 0; d.shown = 0; d.onboarding = { ...guide, speech: '' }; pushDialog(); return; }
+            }
+          }
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }

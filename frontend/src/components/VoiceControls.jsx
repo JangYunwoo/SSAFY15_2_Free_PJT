@@ -16,7 +16,7 @@ export default function VoiceControls({ engine }) {
     return (
       <div className="voice-controls">
         <button type="button" className="pill btn-pill muted" aria-disabled="true" title="로그인한 주민만 보이스를 쓸 수 있어요"
-          onClick={() => engine?.voiceEnable()}><span className="hud-ico" aria-hidden="true">🎙️</span>보이스<small>로그인 필요</small></button>
+          onClick={() => engine?.voiceEnable()}>🎙️ 보이스 <small>로그인 필요</small></button>
       </div>
     );
   }
@@ -37,7 +37,7 @@ export default function VoiceControls({ engine }) {
           aria-label={on ? `보이스 끄기 (지금 ${label})` : failed ? '보이스 다시 켜기 (연결 실패)' : '보이스 켜기'}
           title={on ? '보이스 끄기' : failed ? '다시 켜기' : '보이스 켜기 · 가까운 주민과 B 를 누르고 대화'}
           onClick={() => (on ? engine?.voiceDisable() : engine?.voiceEnable())}>
-          <span className="hud-ico" aria-hidden="true">{on ? '🎙️' : '🔇'}</span>보이스<span className={`voice-status s-${key}`} role="status" aria-live="polite">{label}</span>
+          {on ? '🎙️' : '🔇'} 보이스 <span className={`voice-status s-${key}`} role="status" aria-live="polite">{label}</span>
         </button>
         {live && voice.mic === 'ok' && (
           <button type="button" className={`pill btn-pill voice-ptt${voice.talking ? ' talking' : ''}`} aria-pressed={voice.talking}

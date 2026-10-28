@@ -28,3 +28,22 @@ test('map-opened story event posts with session CSRF', async () => {
     invalidateSession();
   }
 });
+
+test('pause and resume post to the main story endpoints', async () => {
+  invalidateSession();
+  const oldFetch = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url, options) => {
+    urls.push(`${options?.method || 'GET'} ${url}`);
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 't' } : { status: 'PAUSED' });
+  };
+  try {
+    await storyApi.pause();
+    await storyApi.resume();
+    assert.ok(urls.some((u) => u.startsWith('POST') && u.endsWith('/me/main-story/pause')));
+    assert.ok(urls.some((u) => u.startsWith('POST') && u.endsWith('/me/main-story/resume')));
+  } finally {
+    globalThis.fetch = oldFetch;
+    invalidateSession();
+  }
+});

@@ -207,12 +207,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 한 카드 → 벨 → 메뉴 → 보이스 (위치 카드에 '서울섬'이 있어 날짜 끝의 '· 서울섬'은 뺌) */}
-        <div id="clock" className="hud-where" aria-label="시간과 현재 위치">
-          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 서울섬$/, '')}</small></div>
-          <span id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
-        </div>
-        <div className="hud-status-row" aria-label="재화">
+        <div className="hud-status-row" aria-label="현재 위치와 재화">
+          <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
           <button type="button" className="pill btn-pill" id="bell" title="벨 내역 보기" onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
             {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           </button>
@@ -221,7 +217,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <span aria-hidden="true">🎨</span><span>그림 총 배틀로얄<small>대전 · 총 제작 · 연습</small></span><span aria-hidden="true">›</span>
         </button>}
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
-          <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>메뉴<span className="hud-menu-chevron" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 4.6 6 7.6 9 4.6" /></svg></span></summary>
+          <summary className="pill btn-pill hud-menu-toggle">☰ 메뉴 <span className="hud-menu-chevron" aria-hidden="true">⌄</span></summary>
           <nav className="hud-menu-items" aria-label="섬 메뉴" onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>🔑 로그인·회원가입</button>}
@@ -249,7 +245,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <TutorialCard engine={engine} />
         {account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
         <OnboardingCard engine={engine} />
-        {visible && engine && <ChatBox engine={engine} />}
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
@@ -261,6 +256,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </div>
       <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
         title="현재 화면과 오류 정보를 함께 보내요">🐞 디버그 신고</button>
+      <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />
@@ -303,6 +299,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
       {show && marketTutorialOpen && <CasinoTutorial content={MARKET_TUTORIAL} onClose={closeMarketTutorial} />}
       <ReportDialog />
+      {visible && engine && <ChatBox engine={engine} />}
       {placing?.kind === 'home' && (
         <div id="placingBar" className={`pill home-placing${placing.ok ? ' ok' : ''}`} role="group" aria-label={placing.name}>
           <span className="home-placing-text"><b>{placing.name}</b> {placing.ok ? `여기 지을 수 있어요${placing.fee ? ` · 이사비 ${placing.fee.toLocaleString()}벨` : ' · 무료'}` : placing.reason}</span>

@@ -221,6 +221,58 @@ class MainStorySixPhasePostgresTest {
                 .contains("TRY_DELIVERY", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
         story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
+        // 1차 메인 완료 보상 100벨은 차수 전환과 함께 한 번만
+        assertThat(claims("ACT1_C_EXPERIENCE")).isOne();
+        assertThat(balance()).isEqualTo(660 + 45 + 100);
+        assertThat(vehicle.claimedRewards()).anySatisfy(reward -> {
+            assertThat(reward.code()).isEqualTo("ACT1_C_EXPERIENCE");
+            assertThat(reward.amount()).isEqualTo(100);
+        });
+    }
+
+    @Test
+    void actCompletionRewardsArePaidOnceAcrossReplays() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUILD_NPC_AFFECTION' WHERE player_id=?", playerId);
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(4);
+        assertThat(claims("ACT2_B_EXPERIENCE")).isZero();
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUILD_NPC_AFFECTION')", playerId);
+
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(5);
+        story.get(playerId);
+        progression.reconcile(playerId);
+        assertThat(claims("ACT2_B_EXPERIENCE")).isOne();
+        assertThat(claims("ACT1_C_EXPERIENCE")).isZero();
+        assertThat(balance()).isEqualTo(300);
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='COMBINE_CLUES' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,6,'COMBINE_CLUES')", playerId);
+        for (String place : new String[] { "gwanghwamun", "namsan", "jamsil", "hongdae", "yeouido", "seongsu" }) {
+            jdbc.update("INSERT INTO player_place_discoveries(player_id,place_code,discovery_source) VALUES (?,?,'VISIT') ON CONFLICT DO NOTHING", playerId, place);
+        }
+        assertThat(story.get(playerId).status()).isEqualTo("COMPLETED");
+        story.get(playerId);
+        progression.reconcile(playerId);
+        assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
+        assertThat(balance()).isEqualTo(300 + 1_000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'",
+                Integer.class, playerId)).isEqualTo(2);
+    }
+
+    @Test
+    void playersAlreadyPastAnActAreNotPaidRetroactively() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
+        story.get(playerId);
+        assertThat(claims("ACT1_C_EXPERIENCE") + claims("ACT2_B_EXPERIENCE")).isZero();
+        assertThat(balance()).isZero();
+    }
+
+    private int claims(String code) {
+        return jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code=?",
+                Integer.class, playerId, code);
+    }
+
+    private long balance() {
+        return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
     }
 
     @Test

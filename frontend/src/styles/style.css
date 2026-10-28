@@ -368,16 +368,8 @@ button, input { font-family: inherit; color: inherit; }
 
 /* ---------- 월드 HUD (원래 서울섬 배치) ---------- */
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-.hud-tl { position: absolute; left: 20px; top: 18px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; overflow: hidden; }
-/* 시간·날짜 + 현재 위치 한 카드 (왼쪽 위 맨 위) */
-.hud-where { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 12px 14px; background: var(--panel); border-radius: 24px; box-shadow: var(--shadow-md); font-weight: var(--weight); max-width: 100%; }
-.hud-when { display: flex; align-items: baseline; gap: 12px; padding-left: 4px; white-space: nowrap; }
-.hud-when b { font-size: 34px; line-height: 1; font-weight: var(--weight); }
-.hud-when em { font-style: normal; }
-.hud-when b span { font-size: 16px; margin-left: 4px; }
-.hud-when small { font-size: 14px; color: var(--sub); }
-#zoneP { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--chip); font-size: 19px; white-space: nowrap; }
-#zoneP > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.hud-tl { position: absolute; left: 20px; top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+#zoneP { padding: 8px 20px 8px 10px; font-size: 20px; }
 #area { background: var(--areaBg); color: var(--areaFg); border-radius: 999px; padding: 3px 12px; font-size: 15px; }
 #bell { padding: 6px 16px; font-size: 17px; }
 /* 퀘스트 진행 (과일 심부름) */
@@ -516,6 +508,11 @@ button, input { font-family: inherit; color: inherit; }
 .coop-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); flex-wrap: wrap; }
 @media (max-width: 1000px) { .coop-panel { top: 64px; } }
 @media (max-width: 480px) { .map-search-result small { display: none; } .map-search-bar input { font-size: 16px; } .map-pick { flex-direction: column; align-items: stretch; } .map-pick-actions .btn { flex: 1; } }
+#clock { position: absolute; left: 20px; bottom: 18px; background: var(--panel); border-radius: 26px; padding: 10px 22px 12px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; }
+#clock small { font-size: 14px; font-weight: var(--weight); color: var(--sub); }
+#clock b { font-size: 38px; line-height: 1.08; font-weight: var(--weight); }
+#clock em { font-style: normal; }
+#clock b span { font-size: 17px; }
 #pad { position: absolute; right: 24px; bottom: 150px; width: 156px; height: 156px; pointer-events: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #pad .joystick { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--panel) 72%, transparent); box-shadow: var(--shadow-md); touch-action: none; }
 #pad .joystick-knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: var(--accent); box-shadow: var(--shadow-md); pointer-events: none; }
@@ -602,6 +599,9 @@ button, input { font-family: inherit; color: inherit; }
 .npc-onboarding { margin-top: 10px; padding: 12px 16px; border-radius: 16px; background: rgba(255,250,240,.98); color: #2d251d; box-shadow: var(--shadow-md); }
 .npc-onboarding-speech { margin: 0; color: #2d251d; font-size: 15px; font-weight: 700; line-height: 1.5; white-space: pre-line; }
 .npc-onboarding #dialogChoice { right: 12px; }
+.npc-onboarding.answer-only { padding: 0; background: none; box-shadow: none; }
+.npc-onboarding.answer-only #dialogChoice { position: static; }
+.npc-onboarding.answer-only .choice { width: 100%; padding: 10px 22px; text-align: center; }
 #dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 #dialogTalk .heard { margin: 0 0 0 20px; font-size: 15px; opacity: .8; }
 #dialogTalk .heard b { margin-right: 8px; }
@@ -690,7 +690,7 @@ button, input { font-family: inherit; color: inherit; }
 .casino-result.is-error { color: #fff0b5; }
 .casino-rules { margin: 5px 0 0; color: #ffdbad; font-size: 13px; line-height: 1.5; }
 @media (max-width: 520px) { #casinoPanel { padding: 16px 11px 13px; } .casino-brand { font-size: 20px; } .casino-cabinet { padding: 10px; } .casino-reel-frame { gap: 4px; padding: 7px; } .casino-reel { height: 116px; } .casino-reel-face { font-size: 40px; } .casino-marquee span { display: none; } }
-@media (max-width: 760px) { #zoneP { font-size: 16px; } .hud-when b { font-size: 28px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
+@media (max-width: 760px) { #zoneP { font-size: 16px; } #clock b { font-size: 30px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
 
 /* ---------- 미니게임 공통 ---------- */
 #quitMini { position: absolute; right: 14px; top: 14px; pointer-events: auto; }
@@ -1047,7 +1047,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 @keyframes placeLabelFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @media (max-width: 760px) { .plabel-pill { font-size: 14px; gap: 6px; } .plabel-ico { width: 26px; height: 26px; } }
 
-#chatBox { position: static; width: min(380px, calc(100vw - 40px)); margin-top: auto; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+#chatBox { position: absolute; left: 20px; bottom: 112px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+/* Keep the send control above the decorative phone launcher while typing. */
+#chatBox.open { z-index: 14; }
 .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
 .chat-log li { align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
 .chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
@@ -1093,7 +1095,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .voice-device { display: flex; gap: 6px; align-items: center; }
 .voice-device select { font-family: inherit; font-size: 13px; max-width: 220px; border-radius: 10px; border: var(--edge); background: var(--panel); color: var(--fg); padding: 3px 6px; }
 .voice-device select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-@media (max-width: 760px) { #chatBox { width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
+@media (max-width: 760px) { #chatBox { bottom: 96px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
 
 /* ---------- 시작 화면 (제목 · 이어하기 · 냥시장 소개) ---------- */
 .portrait { display: block; border-radius: 50%; background: var(--areaBg); flex: none; }
@@ -1482,7 +1484,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .market-apply p { margin: 0; line-height: 1.6; }
 .server-market .earn-sum small, .server-market .earn-list span { font-size: 14px; }
 @media (max-width: 760px) {
-  #shopPanel:has(.server-market) { left: 12px; right: 12px; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; max-height: 88dvh; transform: none; padding: 16px; gap: 12px; border-radius: 22px; }
+  #shopPanel:has(.server-market) { left: 12px; right: 12px; top: auto; width: auto; max-height: 88dvh; transform: none; padding: 16px; gap: 12px; border-radius: 22px; }
   #shopPanel:has(.server-market) .shop-head { gap: 6px; padding-bottom: 12px; flex-wrap: wrap; }
   #shopPanel:has(.server-market) .shop-head h2 { flex-basis: 60%; font-size: 20px; }
   #shopPanel:has(.server-market) .shop-tabs .chip { padding: 7px 12px; font-size: 15px; }
@@ -1653,7 +1655,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-notch { position: absolute; left: 50%; top: 9px; width: 8px; height: 8px; border-radius: 50%; transform: translateX(-50%); background: radial-gradient(circle at 35% 30%, #8c9ba2 0 14%, #26313b 22% 58%, #101820 65%); box-shadow: 0 0 0 1px rgba(107,79,46,.2); }
 .phone-bar { position: absolute; left: 50%; bottom: 10px; width: 110px; height: 5px; border-radius: 5px; transform: translateX(-50%); background: rgba(107,79,46,.25); }
 .phone-close { position: absolute; right: 14px; bottom: 22px; width: 40px; height: 40px; border: none; border-radius: 50%; background: #fff; box-shadow: var(--shadow-md); font-size: 17px; cursor: pointer; z-index: 2; }
-.phone-close:focus-visible, .phone-app:focus-visible, .phone-row:focus-visible, .phone-back:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.phone-close:focus-visible, .phone-app:focus-visible, .phone-row:focus-visible, .phone-back:focus-visible, .phone-widget button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .phone-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
 .phone-clock { display: flex; flex-direction: column; min-width: 0; }
@@ -1661,6 +1663,14 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-clock b span { font-size: 17px; margin-left: 4px; white-space: nowrap; } /* 칸이 좁으면 '오전'째로 다음 줄 (글자마다 끊기지 않게) */
 .phone-clock small { font-size: 13px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-clock .phone-where { margin-top: 2px; color: var(--sub); font-size: 12px; }
+.phone-widget { flex: 0 0 112px; min-width: 0; display: flex; flex-direction: column; background: #fff; border-radius: 20px; box-shadow: var(--shadow-sm); padding: 4px 8px; }
+.phone-widget button { display: grid; grid-template-columns: 22px minmax(0, 1fr); min-width: 0; align-items: center; column-gap: 6px; border: none; background: none; padding: 6px 2px; cursor: pointer; text-align: left; }
+.phone-widget button + button { border-top: 1px solid var(--chip); }
+.phone-widget b { font-size: 17px; font-weight: var(--weight); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 카드 폭(112px)을 넘는 글은 말줄임 → 시계 칸을 밀지 않음 */
+.phone-widget small { grid-column: 2; font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-widget .coin { grid-row: span 2; }
+.phone-widget span { grid-row: span 2; font-size: 18px; text-align: center; }
+.phone-widget .ready b, .phone-widget .ready small { color: var(--greenDk); }
 
 .phone-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; overflow-y: auto; padding: 2px 2px 52px; }
 .phone-app { display: flex; flex-direction: column; align-items: center; gap: 6px; border: none; background: none; padding: 0; cursor: pointer; color: inherit; font-size: 13px; }
@@ -1900,11 +1910,8 @@ body:has(#garage) #phoneBtn { display: none; }
 .hud-menu { pointer-events: auto; max-width: 100%; }
 .hud-menu-toggle { min-height: 36px; list-style: none; width: fit-content; }
 .hud-menu-toggle::-webkit-details-marker { display: none; }
-.hud-ico { display: inline-grid; place-items: center; width: 22px; flex: none; } /* 메뉴·보이스 아이콘 칸: 폭을 같게 → 글자 시작이 맞음 */
-.hud-menu-chevron { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; border-radius: 50%; background: var(--chip); transition: transform 150ms ease, background 150ms ease; }
-.hud-menu-chevron svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.hud-menu[open] .hud-menu-chevron { transform: rotate(180deg); background: var(--accent); color: var(--accentFg); }
-.hud-menu-toggle:hover .hud-menu-chevron { background: var(--panel); } /* 버튼이 칩 색으로 바뀔 때도 동그라미가 보이게 */
+.hud-menu-chevron { margin-left: 12px; transition: transform 150ms ease; }
+.hud-menu[open] .hud-menu-chevron { transform: rotate(180deg); }
 .hud-menu-items { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 4px 6px 8px 0; max-width: 100%; max-height: max(100px, calc(var(--hud-height) - 230px)); overflow-y: auto; overscroll-behavior: contain; }
 .hud-menu-items > .btn-pill { min-height: 36px; }
 .hud-menu-items .quest-pill { max-width: 100%; white-space: normal; text-align: left; }
@@ -1945,16 +1952,15 @@ body:has(#garage) #phoneBtn { display: none; }
 .hud-scale-setting :is(input, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 1100px) { #hud #help { display: none; } }
 @media (max-width: 760px) {
-  .hud-tl { left: 10px; top: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100% - 20px); }
+  .hud-tl { left: 10px; top: 12px; max-width: calc(100% - 20px); }
   .hud-status-row { gap: 6px; }
-  #hud .hud-where { padding: 9px 12px 9px 10px; gap: 6px; border-radius: 20px; }
-  #hud .hud-when { gap: 8px; }
-  #hud .hud-when small { font-size: 12px; }
-  #hud #zoneP { padding-top: 6px; gap: 5px; font-size: 15px; }
+  #hud #zoneP { padding: 6px 8px; gap: 5px; font-size: 15px; }
   #hud #area { padding: 3px 5px; font-size: 12px; }
   #hud #bell { padding: 6px 8px; gap: 5px; font-size: 15px; }
   #hud #bell .offline { display: none; }
   #hud .hud-map-column:not(.expanded) { right: 10px; }
+  #hud #clock { left: 10px; bottom: 12px; padding: 8px 12px; }
+  #hud #clock small { font-size: 12px; }
   #hud #pad { right: 14px; bottom: 145px; width: 120px; height: 120px; } /* 휴대폰·E 버튼 위로 */
   #hud #pad .joystick-knob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
   #hud #prompt { bottom: 90px; font-size: 16px; white-space: normal; }
