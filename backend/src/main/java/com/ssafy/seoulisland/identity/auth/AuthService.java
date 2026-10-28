@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -51,8 +52,12 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final MainStoryService mainStory;
     private final CoinTransactionRepository coinTransactions;
+    private final ApplicationEventPublisher events;
 
     public static final long NICKNAME_CHANGE_COST = 10_000L;
+
+    /** 회원 닉네임이 바뀜 (커밋 뒤 섬이 이름표 · 채팅 이름을 바꿔 모두에게 알린다: IslandNicknameRelay) */
+    public record NicknameChanged(UUID playerId, String nickname) {}
 
     /**
      * 없는 아이디로 들어온 로그인도 같은 시간만큼 해시를 계산하게 만드는 미끼 해시.
@@ -66,6 +71,7 @@ public class AuthService {
             GamePlayerRepository players, PasswordEncoder passwordEncoder, org.springframework.jdbc.core.simple.JdbcClient db,
             MainStoryService mainStory,
             CoinTransactionRepository coinTransactions,
+            ApplicationEventPublisher events,
             org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions) {
         this.restrictions = restrictions;
         this.db=db;
@@ -75,6 +81,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.mainStory = mainStory;
         this.coinTransactions = coinTransactions;
+        this.events = events;
         this.decoyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -196,6 +203,7 @@ public class AuthService {
         } catch (DataIntegrityViolationException e) {
             throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
         }
+        events.publishEvent(new NicknameChanged(principal.playerId(), nickname));
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
 
@@ -225,6 +233,7 @@ public class AuthService {
         } catch (DataIntegrityViolationException e) {
             throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
         }
+        events.publishEvent(new NicknameChanged(principal.playerId(), nickname));
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
 

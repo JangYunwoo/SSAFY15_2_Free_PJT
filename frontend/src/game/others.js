@@ -108,6 +108,15 @@ export class Others {
     r.look = look; r.av = this.makeAvatar(look);
     r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
   }
+  // 닉네임 변경 (net 'name'): 이름표는 매 프레임 r.name · this.me.name 으로 다시 그림 · member 는 친구 찾기 · 칭호가 씀
+  rename(id, name, member) {
+    if (id === this.me.id) { this.me.name = name; return; }
+    const r = this.list.get(id);
+    if (!r) return;
+    r.name = name;
+    if (member && r.member) r.member = member;
+    this.publish(true);
+  }
   // 자리 비움 💤 (그 주민 탭이 뒤로 감). 모르는 주민이면 무시
   away(id, on) { const r = this.list.get(id); if (r) { r.away = !!on; this.publish(true); } }
   // 주민이 탈 차를 바꿈 (v: { id, glb, tpl } 또는 null = 기본 차). 모르는 주민이면 무시
