@@ -89,8 +89,8 @@ export function ContentReports({ api, focusPlayer }) {
                 <td>
                   {r.status === 'OPEN' && (
                     <>
-                      <button type="button" onClick={() => act('디자인 숨기기', (why_) => api.moderate(r.designVersionId, 'SUSPENDED', why_, r.id))}>숨기기 (승인된 것)</button>
-                      <button type="button" className="ghost" onClick={() => act('검수 거절', (why_) => api.moderate(r.designVersionId, 'REJECTED', why_, r.id))}>거절 (검수 대기)</button>
+                      <button type="button" onClick={() => act('신고 확인', (why_) => api.moderate(r.designVersionId, 'SUSPENDED', why_, r.id))}>신고 확인 · 사용 중지 유지</button>
+                      <button type="button" className="ghost" onClick={() => act('신고 기각', (why_) => api.moderate(r.designVersionId, 'APPROVED', why_, r.id))}>신고 기각 · 사용 복원</button>
                     </>
                   )}
                 </td>
