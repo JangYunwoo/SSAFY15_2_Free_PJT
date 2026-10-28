@@ -13,8 +13,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class AdminPlayerService {
 
     private static final int SEARCH_LIMIT = 50;
+    private static final int TITLE_MAX_LENGTH = 20;
+    private static final Pattern TITLE_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -154,6 +158,11 @@ public class AdminPlayerService {
         Island live = island.getIfAvailable();
         p.put("publicId", live == null ? null : live.publicIdOf(playerId));
         p.put("live", live == null ? null : live.liveOf(playerId));
+        p.put("customTitle", db.sql("SELECT title_text, color, color_target, updated_at FROM player_custom_titles WHERE player_id = ?")
+                .param(playerId).query((rs, i) -> Map.<String, Object>of(
+                        "title", rs.getString("title_text"), "color", rs.getString("color"),
+                        "colorTarget", rs.getString("color_target"),
+                        "updatedAt", rs.getTimestamp("updated_at").toInstant().toString())).optional().orElse(null));
 
         p.put("ledger", db.sql("""
                 SELECT id, amount, balance_after, reason_type, created_at FROM coin_transactions
@@ -210,6 +219,53 @@ public class AdminPlayerService {
                     return m;
                 }).single());
         return p;
+    }
+
+    public record SetTitle(String title, String color, String colorTarget, String reason) {}
+    public record RemoveTitle(String reason) {}
+
+    /** 관리자 지정 칭호는 레이싱·개발 칭호보다 우선한다. */
+    @Transactional
+    public Map<String, Object> setTitle(UUID adminPlayerId, UUID playerId, SetTitle input, String ip) {
+        if (input == null) throw new ApiProblem(400, "INVALID_TITLE", "칭호 내용을 입력해 주세요.");
+        String title = input.title() == null ? "" : input.title().strip();
+        String color = input.color() == null ? "" : input.color().strip();
+        String colorTarget = input.colorTarget() == null ? "TITLE" : input.colorTarget().strip().toUpperCase(Locale.ROOT);
+        String reason = input.reason() == null ? "" : input.reason().strip();
+        if (title.isEmpty() || title.codePointCount(0, title.length()) > TITLE_MAX_LENGTH)
+            throw new ApiProblem(400, "INVALID_TITLE", "칭호는 1~20자로 입력해 주세요.");
+        if (!TITLE_COLOR.matcher(color).matches())
+            throw new ApiProblem(400, "INVALID_TITLE_COLOR", "칭호 색상은 #RRGGBB 형식이어야 해요.");
+        if (!colorTarget.equals("TITLE") && !colorTarget.equals("NAME"))
+            throw new ApiProblem(400, "INVALID_COLOR_TARGET", "색 적용 대상은 칭호 또는 이름이어야 해요.");
+        if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
+        requirePlayer(playerId);
+        db.sql("""
+                INSERT INTO player_custom_titles(player_id, title_text, color, color_target, granted_by, updated_at)
+                VALUES (?, ?, ?, ?, ?, now())
+                ON CONFLICT (player_id) DO UPDATE SET title_text=EXCLUDED.title_text, color=EXCLUDED.color,
+                    color_target=EXCLUDED.color_target,
+                    granted_by=EXCLUDED.granted_by, updated_at=EXCLUDED.updated_at
+                """).params(playerId, title, color.toUpperCase(Locale.ROOT), colorTarget, adminPlayerId).update();
+        audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_SET", "PLAYER", playerId.toString(), reason,
+                Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget), null, ip));
+        return Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget);
+    }
+
+    @Transactional
+    public Map<String, Object> removeTitle(UUID adminPlayerId, UUID playerId, RemoveTitle input, String ip) {
+        String reason = input == null || input.reason() == null ? "" : input.reason().strip();
+        if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
+        requirePlayer(playerId);
+        boolean removed = db.sql("DELETE FROM player_custom_titles WHERE player_id = ?").param(playerId).update() == 1;
+        audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_REMOVE", "PLAYER", playerId.toString(), reason,
+                Map.of("removed", removed), null, ip));
+        return Map.of("removed", removed);
+    }
+
+    private void requirePlayer(UUID playerId) {
+        if (!db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE id = ?)").param(playerId).query(Boolean.class).single())
+            throw new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요.");
     }
 
     /** 미니게임 기록 상위: 카트 코스별 · 오리배 최고 기록과 판 수, F1 최고 랩 5개 */
