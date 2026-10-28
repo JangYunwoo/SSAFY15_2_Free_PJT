@@ -30,6 +30,7 @@ const G_ISLAND = Number(args['g-island'] ?? 300);
 const G_ROOMS = String(args['g-rooms'] ?? '0,2,4,8').split(',').map(Number);
 const G_HOLD_S = Number(args['g-hold'] ?? 120);
 const FINAL_MAX = Number(args['final-max'] ?? 300);
+const NO_CHAT = args['no-chat'] === 'true';
 const OUT = args.out ?? `docs/perf/results/ec2/event-${new Date().toISOString().slice(0, 10)}`;
 const LIMIT = { tickP99: 100, cpu: 0.9, api: 1000, state: 5, chatP95: 3000 };
 // 이미 있는 봇 계정 (접두어:수:닉네임 시작). 그 뒤는 ec2p 를 이어서 (ec2p 0~211 은 이미 있음 → 그 뒤는 새로 가입)
@@ -55,7 +56,7 @@ function launch(n, extra = []) {
     '--duration', '14400', '--warmup', '5', '--moving', '1', '--proto', 'v2', '--event',
     '--bot-prefix', prefix, '--id-from', String(idFrom), '--bot-name', 'bot', '--bot-from', String(from),
     '--login-per-min', String(lpm), '--live', '--no-metrics', '--stop-file', stop,
-    '--label', label, '--out', join(OUT, `${label}.json`), ...extra], { stdio: ['ignore', 'pipe', 'pipe'] });
+    '--label', label, '--out', join(OUT, `${label}.json`), ...(NO_CHAT ? ['--no-chat'] : []), ...extra], { stdio: ['ignore', 'pipe', 'pipe'] });
   const b = { label, n, proc, stop, done: false, state: null, closed: 0, chatP95: null, muted: 0, battleRate: null, battle: extra.length > 0 };
   const onLine = (buf) => {
     appendFileSync(join(OUT, `${label}.log`), buf);
@@ -80,6 +81,14 @@ async function retire(b) {
   log(`- ${b.label}`);
 }
 const islandBots = () => batches.filter((b) => !b.battle).reduce((s, b) => s + b.n, 0);
+// 한 묶음이 로그인을 다 마치고 섬에 들어올 때까지 (첫 live 줄) — 묶음을 동시에 띄우면 IP 당 POST 60회/분 제한에 걸린다
+async function settled(b) {
+  for (let i = 0; i < 300 && b.state == null && !b.done; i++) await sleep(1000);
+  if (b.done) log(`  ! ${b.label} 가 일찍 끝남 (로그인 실패?) — ${b.label}.log`);
+}
+async function grow(target) {
+  while (islandBots() < target) await settled(launch(Math.min(50, target - islandBots())));
+}
 
 // ---------- 서버 ----------
 let cookie = '';
@@ -181,7 +190,7 @@ let active = [...WORKERS], interrupted = '', stopWhy = '';
 const best = {}; // 일꾼 수 → 괜찮았던 가장 큰 인원
 // E: 이벤트 섬
 for (let target = FROM; target <= MAX && active.length; target += STEP) {
-  while (islandBots() < target) launch(Math.min(50, target - islandBots()));
+  await grow(target);
   const joined = await waitJoined(target + first.joined);
   log(`= 봇 ${target}명 (섬 ${joined}명)`);
   const order = (target / STEP) % 2 ? active : [...active].reverse(); // 순서 치우침을 줄이려고 번갈아
@@ -208,14 +217,14 @@ const chosen = candidates.includes(2) ? 2 : candidates[0] ?? 1;
 log(`고른 일꾼 수: ${chosen} (봇 ${top}명까지 괜찮음)`);
 
 // G: 섬 + 배틀로얄
-if (!interrupted) {
+if (!interrupted && G_ISLAND > 0) {
   while (islandBots() > G_ISLAND) await retire(batches.filter((b) => !b.battle).at(-1));
-  while (islandBots() < G_ISLAND) launch(Math.min(50, G_ISLAND - islandBots()));
+  await grow(G_ISLAND);
   await waitJoined(G_ISLAND + first.joined);
   await tune({ workers: chosen });
   let rooms = 0;
   for (const want of G_ROOMS) {
-    if (want > rooms) { launch(1, ['--battle', String(want - rooms)]); rooms = want; await sleep(20000); }
+    if (want > rooms) { await settled(launch(1, ['--battle', String(want - rooms)])); rooms = want; await sleep(20000); }
     const r = await measure('G', chosen, rooms);
     rows.push(r);
     // 배틀로얄 방 상태는 길게 봄: 2분 창

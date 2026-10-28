@@ -1,0 +1,282 @@
+{
+  "label": "ec2p-4-1-g",
+  "scenario": "A",
+  "local": true,
+  "cpuCores": 12,
+  "users": 1,
+  "loggedIn": 1,
+  "moving": 1,
+  "spread": "grid",
+  "proto": "v2",
+  "event": {
+    "crowd": 0.7,
+    "swearRatio": 0.15,
+    "sent": 5,
+    "swear": 0,
+    "echoed": 2,
+    "censored": 0,
+    "muted": {
+      "앞선 채팅을 확인 중이에요. 잠시 뒤에 다시 보내 주세": 1
+    },
+    "emotes": 10,
+    "places": 0,
+    "msP50": 26445,
+    "msP95": 26445,
+    "msMax": 26445
+  },
+  "battle": {
+    "rooms": 4,
+    "created": 45,
+    "failed": 12,
+    "failures": {
+      "429:RATE_LIMITED": 12
+    },
+    "started": 45,
+    "finished": 0,
+    "msgs": 4991,
+    "bytes": 24721977
+  },
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 14400,
+  "elapsedS": 155.3,
+  "steadyWindowS": 0,
+  "tick": {
+    "island": {
+      "lagP99EndMs": null,
+      "lagP99MaxMs": null,
+      "timeP99EndMs": null,
+      "timeP99MaxMs": null
+    }
+  },
+  "allTicks": {},
+  "server": {
+    "islandSentKBps": null,
+    "islandSentMsgsPerSec": null,
+    "cpuAvgPct": null,
+    "cpuMaxPct": null,
+    "systemCpuAvgPct": null,
+    "heapMaxMB": null,
+    "liveDataAfterGcMB": null,
+    "gcPauseCount": 0,
+    "gcPauseMaxMs": null,
+    "wsOpenIslandMax": null,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 1,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 8.45,
+    "byProto": {
+      "v2": {
+        "bots": 1,
+        "recvKBPerClientPerSec": 8.45,
+        "binaryFrames": 1502,
+        "welcomeV2": 1
+      }
+    },
+    "statePerBotPerSecAvg": 9.99,
+    "statePerBotPerSecMin": 9.77,
+    "rosterPerBotPerMin": 11.2,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/login": {
+      "n": 8,
+      "fail": 0,
+      "p50": 298.4,
+      "p95": 386.6,
+      "p99": 386.6,
+      "max": 386.6
+    },
+    "POST /auth/signup": {
+      "n": 3,
+      "fail": 0,
+      "p50": 299.9,
+      "p95": 315.4,
+      "p99": 315.4,
+      "max": 315.4
+    },
+    "GET /auth/csrf": {
+      "n": 4,
+      "fail": 0,
+      "p50": 31.9,
+      "p95": 51.1,
+      "p99": 51.1,
+      "max": 51.1
+    },
+    "POST /survival/battle/practice": {
+      "n": 57,
+      "fail": 0,
+      "p50": 35.4,
+      "p95": 67.8,
+      "p99": 81.7,
+      "max": 81.7
+    },
+    "POST /survival/battle/rooms/{id}/leave": {
+      "n": 45,
+      "fail": 0,
+      "p50": 27.1,
+      "p95": 58.5,
+      "p99": 66.8,
+      "max": 66.8
+    },
+    "(전체)": {
+      "n": 117,
+      "fail": 0,
+      "p50": 33.8,
+      "p95": 298.4,
+      "p99": 350.6,
+      "max": 386.6
+    }
+  },
+  "windows": [
+    {
+      "at": 1793201459209,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201464225,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793201469228,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201474241,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793201479241,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201484248,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201489252,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201494255,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201499255,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201504256,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201509269,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793201514271,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201519274,
+      "statePerBotPerSec": 10.19
+    },
+    {
+      "at": 1793201524279,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201529284,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201534285,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201539286,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201544300,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793201549301,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201554315,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793201559315,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793201564330,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793201569347,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793201574350,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201579360,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793201584365,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201589370,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793201594381,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793201599381,
+      "statePerBotPerSec": 10.2
+    },
+    {
+      "at": 1793201604394,
+      "statePerBotPerSec": 9.77
+    }
+  ],
+  "samples": []
+}

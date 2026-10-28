@@ -77,6 +77,7 @@ export async function runRealtime(args) {
   const EVENT = args.event === 'true';
   const CROWD = Number(args.crowd ?? 0.7);
   const SWEAR = Number(args.swear ?? 0.15);
+  const CHAT = args['no-chat'] !== 'true'; // --no-chat: 이벤트에서 채팅만 끔 (AI 필터 몫을 따로 보려고)
   const BATTLE = Number(args.battle ?? 0);
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
@@ -201,7 +202,7 @@ export async function runRealtime(args) {
       // 이벤트: 채팅 (내 채팅이 돌아올 때까지 다음은 안 보냄 — 서버도 한 줄씩만 확인) · 이모트 · 가게 들락날락
       const eventTick = () => {
         const now = Date.now();
-        if (!chatAt && now >= nextChat) {
+        if (CHAT && !chatAt && now >= nextChat) {
           const swear = Math.random() < SWEAR;
           ws.send(JSON.stringify({ t: 'chat', text: `[부하테스트] ${swear ? '시발 ' : ''}${u.name} ${++chatSeq}` }));
           c.chat.sent++; if (swear) c.chat.swear++;
