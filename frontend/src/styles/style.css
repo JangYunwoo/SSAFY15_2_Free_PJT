@@ -1099,6 +1099,11 @@ button.lotto-ball:hover { opacity: 0.85; }
 .voice-controls .btn-pill.muted { opacity: .75; }
 .voice-status { font-size: 13px; color: var(--sub); }
 .voice-toggle.on .voice-status { color: var(--greenDk); }
+/* 🎵 배경음악 켜기 · 끄기 (보이스 버튼 아래 · 같은 모양) · 꺼지면 음표에 사선 */
+.music-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.music-ico { position: relative; }
+.music-ico.off { opacity: .55; }
+.music-ico.off::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 2.5px; border-radius: 2px; background: #c0503d; transform: translate(-50%, -50%) rotate(-45deg); }
 .voice-status.s-talking { color: #d9463b; }
 .voice-status.s-denied, .voice-status.s-nodevice, .voice-status.s-failed { color: #c0503d; }
 .voice-ptt { touch-action: none; user-select: none; }

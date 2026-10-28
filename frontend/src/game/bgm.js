@@ -15,6 +15,7 @@ export const LOOP_XFADE = 1.5;   // 반복할 때 끝 · 처음을 겹치는 길
 export const HIDE_FADE = 0.5;    // 탭을 떠날 때 · 돌아올 때 (초)
 export const DUCK_FADE = 0.6;    // 보이스 채팅 켜고 끌 때 (초)
 export const VOICE_DUCK = 0.35;  // 보이스 채팅 중 음량 배율
+export const TOGGLE_FADE = 0.5;  // 음악 켜기 · 끄기 (초)
 export const DEFAULT_BGM = Object.freeze({ on: true, volume: 0.5 });
 const PREF = 'seoulisland.bgm';
 const TICK = 0.05;
@@ -70,6 +71,7 @@ export class BgmPlayer {
     this.tracks = new Map();    // id → { els: [audio, audio?], cur, gain, xf }
     this.unlocked = false;      // 첫 입력을 받았는지 (브라우저 자동 재생 정책)
     this.duck = 1; this.duckTarget = 1;
+    this.master = this.settings.on ? 1 : 0; // 켜기 · 끄기 페이드 (꺼져 있어도 장소 곡은 계속 골라 둠 → 켜면 지금 장소 곡이 바로)
     this.vis = env.hidden() ? 0 : 1;
     this.primed = false;
     env.onGesture(() => { if (!this.unlocked) { this.unlocked = true; this.prime(); this.tick(0); } }); // 입력 처리 안에서 바로 재생 (모바일 사파리)
@@ -128,12 +130,13 @@ export class BgmPlayer {
     const hidden = this.env.hidden();
     this.vis = toward(this.vis, hidden ? 0 : 1, dt / HIDE_FADE);
     this.duck = toward(this.duck, this.duckTarget, dt / DUCK_FADE);
-    const wanted = this.settings.on && this.unlocked ? this.track : null;
+    this.master = toward(this.master, this.settings.on ? 1 : 0, dt / TOGGLE_FADE);
+    const wanted = this.unlocked ? this.track : null;
     if (wanted) this.slot(wanted);
     for (const [id, s] of this.tracks) {
       const want = id === wanted ? 1 : 0;
       s.gain = toward(s.gain, want, dt / BGM_FADE);
-      const silent = (s.gain <= 0 && !want) || (hidden && this.vis <= 0);
+      const silent = (s.gain <= 0 && !want) || (hidden && this.vis <= 0) || (!this.settings.on && this.master <= 0);
       if (silent) { for (const el of s.els) if (!el.paused) el.pause(); s.xf = null; continue; } // 자리는 그대로 기억
       let el = s.els[s.cur];
       // 반복: 끝나기 LOOP_XFADE 초 전 다른 쪽을 처음부터 키움
@@ -143,7 +146,7 @@ export class BgmPlayer {
         s.xf = { from: s.cur, t: 0 };
         s.cur = o; el = s.els[o];
       }
-      const base = this.settings.volume * s.gain * this.duck * this.vis;
+      const base = this.settings.volume * s.gain * this.duck * this.vis * this.master;
       if (s.xf) {
         s.xf.t = Math.min(1, s.xf.t + dt / LOOP_XFADE);
         const out = s.els[s.xf.from];
