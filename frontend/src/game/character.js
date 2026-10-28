@@ -1188,9 +1188,9 @@ const HAIR = {
   curly: { line: hairLine({ front: 0.37, side: 0.56, back: 0.74, tip: 0.03, k: 11, ph: 0 }), off: hairOff({ top: 1.4, edgeF: 0.35, edgeS: 0.6, ridge: 0.25, k: 11 }) },
   buzz: { line: hairLine({ front: 0.36, side: 0.5, back: 0.72 }), off: hairOff({ top: 0.45, edgeF: 0.2, edgeS: 0.25, ridge: 0.03 }) },
   // 버블 양갈래 뱅: 눈썹 바로 위 일자 앞머리 · 정수리에서 아래로 퍼지는 빗질 결 · 뒷머리는 목덜미 위에서 깔끔하게
-  bubble: { line: hairLine({ front: 0.41, side: 0.53, back: 0.7, round: true }), off: hairOff({ top: 1.0, edgeF: 0.34, edgeS: 0.4, ridge: 0.06, k: 14 }) },
+  bubble: { line: hairLine({ front: 0.47, side: 0.53, back: 0.7, round: true }), off: hairOff({ top: 1.0, edgeF: 0.34, edgeS: 0.4, ridge: 0.06, k: 14 }) },
   // 엔젤 롤컬 뱅: 눈썹 위 일자 앞머리 · 둥글고 매끈한 정수리 · 옆 · 뒷머리 아랫단은 롤 컬이 덮어서 짧게
-  rollcurl: { line: hairLine({ front: 0.41, side: 0.56, back: 0.66, round: true }), off: hairOff({ top: 1.4, edgeF: 0.36, edgeS: 0.55, ridge: 0.04, k: 12 }) },
+  rollcurl: { line: hairLine({ front: 0.47, side: 0.56, back: 0.66, round: true }), off: hairOff({ top: 1.4, edgeF: 0.36, edgeS: 0.55, ridge: 0.04, k: 12 }) },
   // 웨이브: 앞머리 없이 옆으로 넘긴 가르마 · 귀를 덮는 옆머리 · 결이 굵게 (글로시는 더 부풀게)
   wavy: {
     line: hairLine({ front: 0.25, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.6, sweep: 0.22 }),
