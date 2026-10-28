@@ -1102,7 +1102,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸을 흐리게 (1025 #8)
       offer: !!dialog.talk && !dialog.personalStory && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
       // [🚩 신고] (설계 14-2 11단계): 서버가 준 주민 대답에만 · 한 대답에 한 번
-      onboarding: dialog.onboarding || null,
+      // 단계 안내 버튼은 김싸피가 현재 대사를 끝까지 말한 뒤에만 답변으로 보여 준다.
+      onboarding: last ? dialog.onboarding || null : null,
       report: !!dialog.talk && !dialog.personalStory && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
   }
   // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸) · hint 줄 아래 한 줄. 생각하는 중엔 안 보임
@@ -1146,7 +1147,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       npcOnboarding.setOwner(save.playerId);
       mainStory.refresh().then(async (snapshot) => {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentChapter === 1) await mainStory.meet();
-        if (dialog === opened) { opened.personalStory = personalStoryNpc('rangi'); opened.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
+        if (dialog === opened) {
+          opened.personalStory = personalStoryNpc('rangi');
+          const storyGuide = mainStory.presentation();
+          if (storyGuide) {
+            // 고정 인사 대신 현재 진행 단계의 사용법을 실제 김싸피 대사로 재생한다.
+            opened.lines = [storyGuide.speech]; opened.i = 0; opened.shown = 0;
+            opened.onboarding = { ...storyGuide, speech: '' };
+          } else opened.onboarding = npcOnboarding.presentation('rangi');
+          pushDialog();
+        }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
     } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
