@@ -10,7 +10,7 @@ const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternio
 const M4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
 
 /** 조각: 위치 · 법선 · 색 · tint 만 남김 (색은 섬 파스텔). color 는 색 하나 또는 (x, y, z) → 색. */
-function part(geo, color, tint = 0, m = null) {
+export function part(geo, color, tint = 0, m = null) {
   let g = geo.index ? geo.toNonIndexed() : geo;
   if (g !== geo) geo.dispose();
   if (m) g.applyMatrix4(m);

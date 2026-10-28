@@ -52,7 +52,7 @@ test('채소 상인은 기존 농장 판매창에 연결되고 야간 전구는 
   assert.match(market, /benchSpot\(.+\[0\], \{ label: '의자에 앉기', table: \[l\.x \+ x \* s, l\.z \+ z \* s\] \}\)/);
 });
 
-test('과일 퀘스트 상인 DB 좌표는 청과 노점 앞과 일치하고 과일은 분수 둘레 통로에', () => {
+test('과일 퀘스트 상인 DB 좌표는 청과 노점 앞과 일치하고 과일은 분수 꽃 화단 바깥 산책로에', () => {
   const guide = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261028041721__move_fruit_guide_to_market_stall.sql', import.meta.url), 'utf8');
   const [lx, lz] = P.fruitSeller;
   const m = guide.match(/\{"x":([\d.-]+),"y":0,"z":([\d.-]+)\}/);
@@ -60,11 +60,11 @@ test('과일 퀘스트 상인 DB 좌표는 청과 노점 앞과 일치하고 과
   assert.ok(Math.abs(Number(m[1]) - (CENTER[0] + lx * SCALE)) < 1e-6 && Math.abs(Number(m[2]) - (CENTER[1] + lz * SCALE)) < 1e-6);
   const fruit = P.stalls.find((s) => s.id === 'fruit');
   assert.ok(Math.hypot(lx - fruit.x, lz - fruit.z) < 2.6, '보리는 청과 노점 바로 앞');
-  const spots = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261028063116__gyeongdong_square_fruit_spots.sql', import.meta.url), 'utf8');
+  const spots = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261028144904__gyeongdong_fruit_spots_around_flowerbed.sql', import.meta.url), 'utf8');
   const pts = [...spots.matchAll(/\('FRUIT_\d+',([\d.-]+),([\d.-]+)\)/g)].map((x) => [Number(x[1]), Number(x[2])]);
   assert.equal(pts.length, 10);
   for (const [x, z] of pts) {
     const r = Math.hypot(x - CENTER[0], z - CENTER[1]) / SCALE;
-    assert.ok(r > P.fountain.r + 0.6 && r < P.clearRing, `${x},${z} 분수 둘레 통로`);
+    assert.ok(r > P.flowerbed.rOut + 0.3 && r < P.clearRing, `${x},${z} 분수 꽃 화단 바깥 산책로`);
   }
 });
