@@ -18,6 +18,7 @@ import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.j
 import { moveDir } from './followCamera.js';
 import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
+import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -450,6 +451,25 @@ export class Interior {
     this.player.position.copy(pos); this.player.rotation.y = ry;
     this.player.visible = !this.editMode;
     this.scene.add(this.player);
+  }
+  // 👗 피팅룸 (성수 편집샵): 천막 친 탈의실로 바꿈 — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 탈의실 · 빛만 (카메라는 거울 시점 그대로)
+  //  입어 볼 때마다 setLook 이 새 캐릭터를 장면에 붙여도 그대로 보임 · 끄면 숨겼던 것을 되돌림 (다른 주민은 engine 이 다음 프레임에 다시 보임)
+  setFitting(on) {
+    if (!!on === !!this.fitting) return;
+    if (on) {
+      this.booth ||= fittingBooth();
+      this.booth.position.set(this.player.position.x, 0, this.player.position.z);
+      const hidden = this.scene.children.filter((o) => o.visible && !o.isLight && o !== this.player);
+      for (const o of hidden) o.visible = false;
+      this.fitting = { hidden, background: this.scene.background };
+      this.scene.background = new THREE.Color(BOOTH_BG);
+      this.scene.add(this.booth);
+    } else {
+      for (const o of this.fitting.hidden) if (o.parent === this.scene) o.visible = true;
+      this.scene.background = this.fitting.background;
+      this.scene.remove(this.booth);
+      this.fitting = null;
+    }
   }
   canWalk(x, z) {
     if (Math.abs(x) > HALF_X - 0.35 || z < -HALF_Z + 0.35 || z > HALF_Z - 0.05) return false;
