@@ -29,6 +29,7 @@
 //    --metrics-base url  서버 지표(actuator)를 읽을 주소. 운영은 밖에서 안 열려 있으니 SSH 터널(-L) 로 연 로컬 주소
 //    --bot-name bot  섬 봇 닉네임을 bot1 · bot2 … 로 (게임방 · 느린 봇은 botg1 · bots1 …). 아이디는 --bot-prefix 그대로
 //    --bot-from n    닉네임 번호 시작 (기본 1). PC 여러 대면 PC2 는 --bot-from 35 처럼 겹치지 않게
+//    --id-from n     --bot-prefix 아이디 번호 시작 (기본 0). 10명씩 따로 띄울 때 묶음마다 겹치지 않게 (예: 0 · 10 · 20 …)
 // ============================================================
 import { connect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -62,6 +63,7 @@ export async function runRealtime(args) {
   const BOT_PREFIX = args['bot-prefix'] && args['bot-prefix'] !== 'true' ? String(args['bot-prefix']) : '';
   const BOT_NAME = args['bot-name'] && args['bot-name'] !== 'true' ? String(args['bot-name']) : '';
   const BOT_FROM = Number(args['bot-from'] ?? 1);
+  const ID_FROM = Number(args['id-from'] ?? 0);
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
   // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
@@ -107,7 +109,7 @@ export async function runRealtime(args) {
   // ---------- 로그인 ----------
   async function login(i, prefix = 'r') {
     // --bot-prefix: 고정 아이디 (재사용 · 정리용). 없으면 판마다 새 아이디
-    const loginId = (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${i}` : `${prefix}${RUN}${i}`).slice(0, 20);
+    const loginId = (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${ID_FROM + i}` : `${prefix}${RUN}${i}`).slice(0, 20);
     const password = 'perf-password-1';
     const nickname = BOT_NAME ? `${BOT_NAME}${prefix === 'r' ? '' : prefix}${BOT_FROM + i}`.slice(0, 8)
       : (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${i}` : `${prefix}${i}`).slice(0, 8);
