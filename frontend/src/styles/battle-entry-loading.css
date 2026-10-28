@@ -1,0 +1,38 @@
+.battle-entry-loading {
+  position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;
+  padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+  background:#fffaea;color:#6b4f2e;overflow:auto;overscroll-behavior:contain;font:18px/1.5 'Jua',sans-serif;
+}
+.battle-entry-loading[open] {display:grid;place-items:safe center;}
+.battle-entry-loading::backdrop {background:#fffaea;}
+.battle-entry-loading-card {width:min(100%,620px);text-align:center;}
+.battle-entry-loading-eyebrow {margin:0;color:#795d39;font-size:16px;}
+.battle-entry-loading-art {width:200px;height:182px;margin:24px auto 12px;border-radius:50%;background:#fff0c7;display:grid;place-items:center;}
+.battle-entry-loading-art img {display:block;object-fit:contain;max-width:100%;}
+.battle-entry-loading h1 {font:32px/1.3 'Jua',sans-serif;margin:20px 0 12px;overflow-wrap:anywhere;word-break:keep-all;}
+.battle-entry-loading-status {min-height:3.2em;margin:0 auto 20px;max-width:34em;font:17px/1.7 'Gowun Dodum',sans-serif;word-break:keep-all;overflow-wrap:anywhere;}
+.battle-entry-loading-track {height:10px;overflow:hidden;background:#eadfc5;border-radius:99px;}
+.battle-entry-loading-track>span {display:block;height:100%;width:35%;background:#e9a840;border-radius:inherit;animation:battle-entry-progress 1.8s ease-in-out infinite;}
+@keyframes battle-entry-progress {from{transform:translateX(-110%)}to{transform:translateX(390%)}}
+.battle-entry-loading-steps {list-style:none;padding:0;margin:24px 0;display:flex;justify-content:space-between;gap:12px;}
+.battle-entry-loading-steps li {display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;color:#826b4b;}
+.battle-entry-loading-steps li>span:first-child {display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:1px solid #b6a487;border-radius:50%;}
+.battle-entry-loading-steps [data-state=current] {color:#6b4f2e;}
+.battle-entry-loading-steps [data-state=current]>span:first-child {background:#f5bd61;border-color:#b47828;}
+.battle-entry-loading-steps [data-state=done]>span:first-child {background:#dcefd5;border-color:#7eac76;}
+.battle-entry-loading-note {margin:20px 0;font:15px/1.7 'Gowun Dodum',sans-serif;overflow-wrap:anywhere;}
+.battle-entry-loading-actions {display:flex;justify-content:center;flex-wrap:wrap;gap:12px;}
+.battle-entry-loading-actions button {min-height:48px;max-width:100%;padding:12px 24px;border:1px solid #6b4f2e44;border-radius:16px;background:#fff5db;color:#6b4f2e;font:18px/1.4 'Jua',sans-serif;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere;}
+.battle-entry-loading-actions button:hover {background:#ffe7b7;}
+.battle-entry-loading-actions .battle-entry-loading-retry {background:#f5b747;}
+.battle-entry-loading :focus-visible {outline:3px solid #8c551c;outline-offset:4px;}
+.battle-entry-loading [hidden] {display:none!important;}
+@media(max-width:560px),(max-height:600px) {
+  .battle-entry-loading-art {width:144px;height:132px;margin:16px auto;}
+  .battle-entry-loading-art img {width:138px;height:128px;}
+  .battle-entry-loading h1 {font-size:26px;}
+  .battle-entry-loading-steps {gap:8px;margin:20px 0;}
+  .battle-entry-loading-steps li {flex:1;flex-direction:column;font-size:15px;word-break:keep-all;}
+  .battle-entry-loading-actions button {padding:10px 16px;}
+}
+@media(prefers-reduced-motion:reduce) {.battle-entry-loading-track>span {animation:none;width:100%;background:repeating-linear-gradient(110deg,#e9a840 0 12px,#f7d89e 12px 24px);}}
