@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { box } from './world.js';
-import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_ISLAND } from './seoulMap.js';
+import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_ISLAND, NODEUL_PIER } from './seoulMap.js';
 import { plankTexture, signTexture } from './textures.js';
 import { sfx } from './sfx.js';
 import { isNortheastSeaTile, boatWater } from './gangwonNav.js';
@@ -67,7 +67,7 @@ export function buildPiers(world) {
   // 선착장 자리: 기존 항로(한강 + 북동쪽 바다 + 농장섬 둘레 바다) 물가에서만 찾음 → 선착장 위치는 그대로
   const routeK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1 || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k));
   world.boatNav = (x, z) => boatWater(m, x, z);
-  // 작은 다리(하천·노들섬)는 물에 붙어 있어서 그 밑은 살짝 잠기듯 지나감. 한강 다리는 높아서 그냥 밑으로 지나감
+  // 작은 다리(하천 보행교)는 물에 붙어 있어서 그 밑은 살짝 잠기듯 지나감. 한강 다리는 높아서 그냥 밑으로 지나감
   world.underLowBridge = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 2; };
 
   const plank = toonMat({ map: plankTexture('#a86c3a', '#7a4a26', '#c98a50') });
@@ -131,6 +131,7 @@ export function buildPiers(world) {
   const { x, z, rz } = GANGWON_ISLAND;
   buildIslandPier(world, plank, { id: 'gangwon', name: '강원 아일랜드', x, shore: z + rz - 2.5, dir: 1 });
   buildIslandPier(world, plank, FARM_PIER);
+  buildIslandPier(world, plank, NODEUL_PIER);
 }
 
 function buildIslandPier(world, plank, P) {
