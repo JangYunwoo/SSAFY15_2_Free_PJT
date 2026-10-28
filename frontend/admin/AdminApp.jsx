@@ -245,11 +245,16 @@ function PlayerDetail({ id, api }) {
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
   const [allLedger, setAllLedger] = useState(false);
+  const [titleForm, setTitleForm] = useState({ title: '', color: '#8B5CF6', colorTarget: 'TITLE', reason: '' });
   const load = useCallback(() => {
     setError('');
     call('GET', `/admin/players/${id}`).then(setP).catch((e) => setError(why(e)));
   }, [id]);
   useEffect(() => { setIdentity(null); setAllLedger(false); load(); }, [load]);
+  useEffect(() => {
+    if (p?.customTitle) setTitleForm((f) => ({ ...f, title: p.customTitle.title, color: p.customTitle.color, colorTarget: p.customTitle.colorTarget || 'TITLE' }));
+    else if (p) setTitleForm((f) => ({ ...f, title: '' }));
+  }, [p?.id, p?.customTitle?.title, p?.customTitle?.color, p?.customTitle?.colorTarget]);
   const [actMsg, act] = useAction(load);
 
   const reveal = () => {
@@ -270,6 +275,17 @@ function PlayerDetail({ id, api }) {
     (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
   const resetNpc = () => act('주민 별명 초기화', '이 유저가 주민에게 붙인 별명을 모두 지울까요? (그 유저 화면에서만 보이던 이름)',
     (reason) => call('POST', `/admin/players/${id}/npc-nicknames-reset`, { reason }).then((r) => `별명 ${r.cleared}개를 지웠어요.`));
+  const saveTitle = (e) => {
+    e.preventDefault(); setError('');
+    api.setPlayerTitle(id, { title: titleForm.title.trim(), color: titleForm.color, colorTarget: titleForm.colorTarget, reason: titleForm.reason.trim() })
+      .then(() => { setTitleForm((f) => ({ ...f, reason: '' })); load(); })
+      .catch((err) => setError(why(err)));
+  };
+  const removeTitle = () => {
+    const reason = window.prompt('칭호 해제 사유 (기록용, 꼭 써 주세요)', '');
+    if (reason === null) return;
+    api.removePlayerTitle(id, reason.trim()).then(load).catch((err) => setError(why(err)));
+  };
 
   if (error) return <p className="error">{error}</p>;
   if (!p) return <p className="muted">불러오는 중…</p>;
@@ -307,6 +323,33 @@ function PlayerDetail({ id, api }) {
         <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
       </div>
       {actMsg && <p className="muted">{actMsg}</p>}
+      <form className="title-form" onSubmit={saveTitle}>
+        <h3>칭호</h3>
+        <div className="title-preview" style={{ '--preview-color': titleForm.color }}>
+          <span style={{ color: titleForm.colorTarget === 'TITLE' ? titleForm.color : undefined }}>{titleForm.title.trim() || '칭호 미리보기'}</span>
+          {' · '}
+          <span style={{ color: titleForm.colorTarget === 'NAME' ? titleForm.color : undefined }}>{p.nickname}</span>
+        </div>
+        <label>문구
+          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 서울섬 개척자" />
+          <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
+        </label>
+        <label>색깔
+          <input type="color" value={titleForm.color} onChange={(e) => setTitleForm({ ...titleForm, color: e.target.value.toUpperCase() })} />
+        </label>
+        <label>색을 입힐 곳
+          <select value={titleForm.colorTarget} onChange={(e) => setTitleForm({ ...titleForm, colorTarget: e.target.value })}>
+            <option value="TITLE">칭호 문구</option><option value="NAME">이름만</option>
+          </select>
+        </label>
+        <label>사유
+          <input value={titleForm.reason} required onChange={(e) => setTitleForm({ ...titleForm, reason: e.target.value })} placeholder="예: 이벤트 우승" />
+        </label>
+        <div className="row">
+          <button type="submit">{p.customTitle ? '칭호 바꾸기' : '칭호 달기'}</button>
+          {p.customTitle && <button type="button" className="danger" onClick={removeTitle}>칭호 해제</button>}
+        </div>
+      </form>
       <CoinForm playerId={id} playerName={p.nickname} balance={p.coinBalance} onDone={load} />
       <MailForm playerId={id} balance={p.coinBalance} onDone={load} />
       <Sanctions playerId={id} />

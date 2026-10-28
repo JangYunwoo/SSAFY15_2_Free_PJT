@@ -51,7 +51,7 @@ test('관리자 쓰기 버튼은 CSRF 토큰을 붙여 보낸다 (캠페인 실�
   assert.deepEqual(JSON.parse(sent.body), { expectedCount: 12 });
 });
 
-test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 · 디자인 숨기기 · 시즌', async () => {
+test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 · 디자인 숨기기 · 시즌 · 칭호', async () => {
   const { calls, api } = recorder();
   await api.previewCampaign('c1');
   await api.runCampaign('c1', null);
@@ -64,6 +64,8 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
   await api.activateSeason('s1');
   await api.dashboard();
+  await api.setPlayerTitle('p1', { title: '서울섬 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  await api.removePlayerTitle('p1', '기간 종료');
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
     'POST /admin/reward-campaigns/c1/preview',
     'POST /admin/reward-campaigns/c1/run',
@@ -76,6 +78,8 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
     'GET /admin/drawn-vehicles?playerId=p1&hidden=true',
     'POST /admin/race-seasons/s1/activate',
     'GET /admin/dashboard',
+    'PUT /admin/players/p1/title',
+    'DELETE /admin/players/p1/title',
   ]);
   assert.deepEqual(calls[1].body, { expectedCount: null });
   assert.ok(calls[1].timeout >= 60000, '지급은 오래 걸릴 수 있어 긴 시간 제한');
@@ -84,6 +88,8 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
+  assert.deepEqual(calls.at(-2).body, { title: '서울섬 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  assert.deepEqual(calls.at(-1).body, { reason: '기간 종료' });
 });
 
 test('CSV: BOM · 쉼표 · 따옴표 · 줄바꿈 · 빈 값 · 객체', () => {

@@ -41,6 +41,10 @@ a.button { display: block; text-align: center; padding: 8px 10px; border-radius:
 .maint-banner { background: var(--bad); color: #fff; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .maint-banner button.ghost { color: #fff; text-decoration: underline; }
 textarea { font: inherit; resize: vertical; }
+.title-form { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
+.title-form h3 { margin: 0; }
+.title-form small { color: var(--muted); }
+.title-preview { justify-self: start; color: var(--preview-color); border: 1px solid color-mix(in srgb, var(--preview-color) 72%, white); background: color-mix(in srgb, var(--preview-color) 12%, var(--card)); border-radius: 999px; padding: 3px 12px; font-weight: 700; }
 /* 🐞 QA 보드 · 체크리스트 */
 .board { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; margin: 10px 0 16px; }
 .board-col { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 160px; display: flex; flex-direction: column; gap: 6px; }

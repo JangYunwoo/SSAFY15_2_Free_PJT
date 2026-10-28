@@ -8,6 +8,7 @@ import com.ssafy.seoulisland.support.ApiClient;
 import com.ssafy.seoulisland.support.ApiClient.Res;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
+import com.ssafy.seoulisland.racing.league.RacingRewardService;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,9 @@ class AdminPlayerApiTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    RacingRewardService racingRewards;
 
     private ApiClient api() {
         return new ApiClient(port);
@@ -172,6 +176,55 @@ class AdminPlayerApiTest {
         Res noReason = api().sendWithHeaders("POST", "/api/v1/admin/players/" + target.playerId() + "/coin-adjustments",
                 Map.of("amount", 10, "reason", " "), headers);
         assertThat(noReason.status()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("관리자는 20자 이하 칭호와 색을 지정·수정·해제하고 모든 이름표 API에 바로 반영한다")
+    void 관리자_칭호() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        String path = "/api/v1/admin/players/" + target.playerId() + "/title";
+
+        Res set = fx().call(admin, "PUT", path, Map.of("title", "서울섬 개척자", "color", "#8b5cf6", "colorTarget", "NAME", "reason", "이벤트 우승"));
+        assertThat(set.status()).as(set.body().toString()).isEqualTo(200);
+        assertThat(set.body()).containsEntry("title", "서울섬 개척자").containsEntry("color", "#8B5CF6").containsEntry("colorTarget", "NAME");
+
+        Res detail = api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie());
+        Map<?, ?> customTitle = (Map<?, ?>) detail.body().get("customTitle");
+        assertThat(customTitle.get("title")).isEqualTo("서울섬 개척자");
+        assertThat(customTitle.get("color")).isEqualTo("#8B5CF6");
+        assertThat(customTitle.get("colorTarget")).isEqualTo("NAME");
+        assertThat(racingRewards.titles(java.time.Instant.now())).anySatisfy(row -> {
+            assertThat(row.playerId()).isEqualTo(target.playerId());
+            assertThat(row.title()).isEqualTo("서울섬 개척자");
+            assertThat(row.color()).isEqualTo("#8B5CF6");
+            assertThat(row.colorTarget()).isEqualTo("NAME");
+            assertThat(row.custom()).isTrue();
+        });
+
+        Res changed = fx().call(admin, "PUT", path, Map.of("title", "챔피언", "color", "#112233", "colorTarget", "TITLE", "reason", "표기 수정"));
+        assertThat(changed.body()).containsEntry("title", "챔피언").containsEntry("color", "#112233");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_custom_titles WHERE player_id = ?", Long.class, target.playerId())).isEqualTo(1);
+
+        Res removed = fx().call(admin, "DELETE", path, Map.of("reason", "기간 종료"));
+        assertThat(removed.body()).containsEntry("removed", true);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_custom_titles WHERE player_id = ?", Long.class, target.playerId())).isZero();
+        assertThat(jdbc.queryForList("SELECT action FROM admin_actions WHERE target_id = ? ORDER BY created_at", String.class, target.playerId().toString()))
+                .containsExactly("PLAYER_TITLE_SET", "PLAYER_TITLE_SET", "PLAYER_TITLE_REMOVE");
+    }
+
+    @Test
+    @DisplayName("칭호는 빈 값·20자 초과·잘못된 색·빈 사유를 거절하고 일반 회원은 지정할 수 없다")
+    void 칭호_입력과_권한() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        String path = "/api/v1/admin/players/" + target.playerId() + "/title";
+        assertThat(fx().call(admin, "PUT", path, Map.of("title", "", "color", "#112233", "reason", "x")).code()).isEqualTo("INVALID_TITLE");
+        assertThat(fx().call(admin, "PUT", path, Map.of("title", "가".repeat(21), "color", "#112233", "reason", "x")).code()).isEqualTo("INVALID_TITLE");
+        assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "red", "reason", "x")).code()).isEqualTo("INVALID_TITLE_COLOR");
+        assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "#112233", "colorTarget", "ALL", "reason", "x")).code()).isEqualTo("INVALID_COLOR_TARGET");
+        assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "#112233", "reason", " ")).code()).isEqualTo("INVALID_REASON");
+        assertThat(fx().call(fx().member(), "PUT", path, Map.of("title", "칭호", "color", "#112233", "reason", "x")).status()).isEqualTo(403);
     }
 
     @Test

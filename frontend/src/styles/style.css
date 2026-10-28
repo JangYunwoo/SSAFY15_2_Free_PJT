@@ -985,6 +985,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 .nname { background: rgba(255,250,234,.92); color: var(--fg); border-radius: 999px; padding: 1px 10px; font-size: 14px; box-shadow: var(--shadow-sm); white-space: nowrap; }
 .nname.racing-title { color: #6f4300; border: 1px solid rgba(255,205,71,.9); background: linear-gradient(110deg, rgba(255,250,221,.96), rgba(255,220,102,.98), rgba(255,250,221,.96)); background-size: 220% 100%; box-shadow: 0 0 7px rgba(255,205,71,.72), 0 0 15px rgba(255,241,170,.5); animation: racingTitleShine 1.8s linear infinite, racingTitleGlow 1.2s ease-in-out infinite alternate; }
 .nname.racing-title::before, .nname.racing-title::after { content: '✦'; color: #fff4a8; text-shadow: 0 0 5px #ffbd29; margin: 0 4px; }
+.nname.custom-title { border: 1px solid color-mix(in srgb, var(--title-color, #6f4300) 72%, white); background: color-mix(in srgb, var(--title-color, #6f4300) 12%, rgba(255,250,234,.96)); box-shadow: 0 0 8px color-mix(in srgb, var(--title-color, #6f4300) 32%, transparent); font-weight: 700; }
+.nname.custom-title[data-color-target="TITLE"] .n-title,
+.nname.custom-title[data-color-target="NAME"] .n-player-name { color: var(--title-color, #6f4300); }
 @keyframes racingTitleShine { to { background-position: -220% 0; } }
 @keyframes racingTitleGlow { to { box-shadow: 0 0 10px rgba(255,190,44,.95), 0 0 22px rgba(255,236,130,.8); } }
 .nbubble { position: relative; max-width: 220px; background: var(--panel); color: var(--fg); border-radius: 16px; padding: 6px 12px; font-size: 15px; line-height: 1.35; box-shadow: var(--shadow-md); text-align: center; word-break: keep-all; overflow-wrap: anywhere; }

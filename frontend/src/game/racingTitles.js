@@ -12,7 +12,7 @@ let titles = new Map(), loadedAt = 0, loading = null;
 function refresh() {
   if (loading || performance.now() - loadedAt < REFRESH_MS && loadedAt) return;
   loading = call('GET', '/racing/public/titles', null, null, 8000)
-    .then((rows) => { titles = new Map((rows || []).map((r) => [r.nickname, r.title])); })
+    .then((rows) => { titles = new Map((rows || []).map((r) => [r.nickname, { text: r.title, color: r.color, colorTarget: r.colorTarget || 'TITLE', custom: !!r.custom }])); })
     .catch(() => {})
     .finally(() => { loadedAt = performance.now(); loading = null; });
 }
@@ -20,8 +20,10 @@ function refresh() {
 /** 회원 닉네임의 칭호 (없으면 ''). 처음 부르면 받아 오기 시작. */
 export function racingTitleOf(nickname) {
   refresh();
-  return (nickname && titles.get(nickname)) || '';
+  return (nickname && titles.get(nickname)) || null;
 }
+
+export function invalidateRacingTitles() { loadedAt = 0; }
 
 /** 명예의 전당 동상에 세울 지난 시즌 다이아 1위 (없으면 null). */
 export async function hallOfFame() {
