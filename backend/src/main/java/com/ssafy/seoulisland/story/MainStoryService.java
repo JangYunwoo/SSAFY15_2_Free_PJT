@@ -18,6 +18,7 @@ import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
 import com.ssafy.seoulisland.story.MainStoryDtos.Phase;
 import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
 import com.ssafy.seoulisland.story.MainStoryDtos.SideMission;
+import com.ssafy.seoulisland.admin.AdminGuard;
 
 @Service
 public class MainStoryService {
@@ -26,13 +27,16 @@ public class MainStoryService {
     private final PlaceDiscoveryService discoveries;
     private final StoryProgressionService progression;
     private final boolean casinoEnabled;
+    private final AdminGuard admins;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
-            StoryProgressionService progression, @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
+            StoryProgressionService progression, AdminGuard admins,
+            @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
         this.progression = progression;
+        this.admins = admins;
         this.casinoEnabled = casinoEnabled;
     }
 
@@ -54,6 +58,7 @@ public class MainStoryService {
     @Transactional
     public Snapshot get(UUID playerId) {
         if (!features.mainStory()) return Snapshot.disabled();
+        if (admins.isActiveAdminPlayer(playerId)) return unrestrictedAdmin(playerId);
         // 기존 계정도 조회 시 안전하게 참가시킨다. 기존 자산/지갑/퀘스트에는 손대지 않고
         // 메인 스토리 진행 행과 최초 발견 지역만 멱등 생성한다.
         insertEnrollment(playerId, "OPT_IN");
@@ -87,6 +92,14 @@ public class MainStoryService {
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
                 phases(row), unlockedContent(row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
+    }
+
+    private Snapshot unrestrictedAdmin(UUID playerId) {
+        Instant now = Instant.now();
+        Row row = new Row(1, "ADMIN", "COMPLETED", 6, "COMPLETED", 0, 0, now, now);
+        long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(playerId).query(Long.class).single();
+        return new Snapshot(true, true, 1, "ADMIN", "COMPLETED", 6, "COMPLETED", 0, 0, now, now,
+                List.of(), phases(row), unlockedContent(row), List.of(), List.of(), List.of(), balance, false);
     }
 
     @Transactional

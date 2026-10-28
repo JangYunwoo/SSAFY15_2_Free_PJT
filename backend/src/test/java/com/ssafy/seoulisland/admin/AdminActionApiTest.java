@@ -130,12 +130,16 @@ class AdminActionApiTest {
         Res plain = mail(admin, target, Map.of("title", "안내", "body", "점검이 끝났어요", "reason", "CS 답변"), key());
         assertThat(plain.status()).as(plain.body().toString()).isEqualTo(201);
         assertThat(balance(target)).isEqualTo(before);
+        Res zero = mail(admin, target,
+                Map.of("title", "안내", "body", "첨부 없음", "coin", 0, "reason", "CS 답변"), key());
+        assertThat(zero.status()).as(zero.body().toString()).isEqualTo(201);
+        assertThat(balance(target)).isEqualTo(before);
 
         String k = key();
         Map<String, Object> gift = Map.of("title", "보상", "body", "불편을 드려 죄송해요", "coin", 3_000, "reason", "버그 보상");
         Res first = mail(admin, target, gift, k);
         assertThat(first.status()).isEqualTo(201);
-        assertThat(((Number) first.body().get("balanceAfter")).longValue()).isEqualTo(before + 3_000);
+        assertThat(first.body().get("balanceAfter")).isEqualTo(Long.toString(before + 3_000));
         Res again = mail(admin, target, gift, k);
         assertThat(again.status()).isEqualTo(201);
         assertThat(again.body().get("transactionId")).isEqualTo(first.body().get("transactionId"));
@@ -144,31 +148,33 @@ class AdminActionApiTest {
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id = ? AND reason_type = 'ADMIN_ADJUSTMENT'",
                 target.playerId())).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM player_mail WHERE player_id = ? AND kind = 'ADMIN_NOTICE'", target.playerId()))
-                .isEqualTo(2);
+                .isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT body FROM player_mail WHERE player_id = ? ORDER BY id DESC LIMIT 1", String.class,
                 target.playerId())).contains("불편을 드려").contains("+3,000벨");
         assertThat(jdbc.queryForList("SELECT reason FROM admin_actions WHERE admin_player_id = ? AND action = 'MAIL_SEND' ORDER BY created_at",
-                String.class, admin.playerId())).containsExactly("CS 답변", "버그 보상");
+                String.class, admin.playerId())).containsExactly("CS 답변", "CS 답변", "버그 보상");
         // 같은 키로 다른 내용은 거절
         assertThat(mail(admin, target, Map.of("title", "보상", "body", "x", "coin", 4_000, "reason", "버그 보상"), k).code())
                 .isEqualTo("IDEMPOTENCY_KEY_REUSED");
     }
 
     @Test
-    @DisplayName("우편: 첨부는 코인 조정과 같은 한도, 키 · 사유 · 제목이 없거나 음수 첨부면 거절")
-    void 우편_검증과_한도() {
+    @DisplayName("우편: signed 64-bit 첨부를 받고 키 · 사유 · 제목이 없거나 음수 첨부면 거절")
+    void 우편_검증과_범위() {
         Who admin = fx().admin();
         Who target = fx().member();
-        assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "coin", 100_001, "reason", "r"), key()).code())
-                .isEqualTo("ADMIN_SINGLE_LIMIT");
+        String amountToMax = Long.toString(Long.MAX_VALUE - balance(target));
+        Res large = mail(admin, target, Map.of("title", "t", "body", "b", "coin", amountToMax, "reason", "r"), key());
+        assertThat(large.status()).isEqualTo(201);
+        assertThat(large.body().get("balanceAfter")).isEqualTo(Long.toString(Long.MAX_VALUE));
         assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "coin", -5, "reason", "r"), key()).code())
                 .isEqualTo("INVALID_AMOUNT");
         assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "reason", "r"), null).code())
                 .isEqualTo("INVALID_IDEMPOTENCY_KEY");
         assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "reason", " "), key()).status()).isEqualTo(400);
         assertThat(mail(admin, target, Map.of("title", "", "body", "b", "reason", "r"), key()).status()).isEqualTo(400);
-        assertThat(count("SELECT count(*) FROM player_mail WHERE player_id = ?", target.playerId())).isZero();
-        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id = ?", admin.playerId())).isZero();
+        assertThat(count("SELECT count(*) FROM player_mail WHERE player_id = ?", target.playerId())).isOne();
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id = ?", admin.playerId())).isOne();
     }
 
     @Test

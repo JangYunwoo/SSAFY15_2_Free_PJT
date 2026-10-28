@@ -112,8 +112,13 @@ test('단건 벨 조정: 지급·회수를 명시하고 양수 정수와 사유�
   assert.ok(coinAdjustment({ mode: 'GRANT', amount: '-10', reason: 'x' }).error);
   assert.ok(coinAdjustment({ mode: 'GRANT', amount: '10', reason: ' ' }).error);
   assert.deepEqual(coinAdjustment({ mode: 'GRANT', amount: '1000', reason: ' 점검 ', mail: true, publicReason: ' 보상 ' }).body,
-    { amount: 1000, reason: '점검', mail: true, publicReason: '보상' });
-  assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '500', reason: '오류', mail: false }).body.amount, -500);
+    { amount: '1000', reason: '점검', mail: true, publicReason: '보상' });
+  assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '500', reason: '오류', mail: false }).body.amount, '-500');
+  assert.equal(coinAdjustment({ mode: 'GRANT', amount: '9223372036854775807', reason: '범위', mail: false }).body.amount,
+    '9223372036854775807');
+  assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '9223372036854775808', reason: '범위', mail: false }).body.amount,
+    '-9223372036854775808');
+  assert.ok(coinAdjustment({ mode: 'GRANT', amount: '9223372036854775808', reason: '초과' }).error);
 });
 
 test('운영 요약: 처리할 문제와 이동할 화면을 쉬운 말로 만든다', () => {

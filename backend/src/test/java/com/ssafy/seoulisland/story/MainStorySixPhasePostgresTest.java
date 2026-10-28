@@ -75,6 +75,7 @@ class MainStorySixPhasePostgresTest {
         progression.talkedToKimssafy(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
 
+        positions.put(playerId, 0, 0);
         assertThatThrownBy(() -> progression.talkedToLocalNpc(playerId))
                 .hasMessageContaining("강남역");
         positions.put(playerId, 31.0, 50.35);
@@ -99,6 +100,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_KIMSSAFY");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
 
+        positions.put(playerId, 0, 0);
         assertThatThrownBy(() -> progression.talkedToKimssafy(playerId))
                 .hasMessageContaining("김싸피");
         positions.put(playerId, 27.8, 51.0);
@@ -156,6 +158,22 @@ class MainStorySixPhasePostgresTest {
     void everyMainMapLandmarkCanBeDiscovered() {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
         assertThat(count).isGreaterThanOrEqualTo(50);
+    }
+
+    // Value: protects=ADMIN QA accounts see the complete map and all story-gated content without mutating progression; fails_when=admins receive fog, locked destinations, or partial unlocks; why_new=ordinary players must remain restricted; seam=none; no_claim=admin console authorization
+    @Test
+    void adminHasCompleteStoryAndUnrestrictedMap() {
+        jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?)", playerId);
+
+        var snapshot = story.get(playerId);
+        var map = discoveries.list(playerId);
+
+        assertThat(snapshot.status()).isEqualTo("COMPLETED");
+        assertThat(snapshot.phases()).extracting(MainStoryDtos.Phase::status).containsOnly("COMPLETED");
+        assertThat(snapshot.unlockedContent()).contains("RACING", "PROPERTY", "AI_CREATION", "SECRET_STUDIO", "DEMO_DAY");
+        assertThat(map.restricted()).isFalse();
+        assertThat(map.fogEnabled()).isFalse();
+        assertThat(discoveries.canUseDestination(playerId, "namsan")).isTrue();
     }
 
     // Value: protects=server-authoritative exploration uses floor cells and idempotent storage; fails_when=negative coordinates truncate or duplicate rows are inserted; why_new=no prior test covers exploration persistence; seam=none; no_claim=HTTP serialization (service integration only)

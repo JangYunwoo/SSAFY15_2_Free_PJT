@@ -130,7 +130,7 @@ class CampaignApiTest {
     }
 
     @Test
-    @DisplayName("서버 하루 발행 예산을 넘으면 한 명도 안 주고 거절 (단건 · 캠페인 같은 예산)")
+    @DisplayName("서버 하루 캠페인 예산을 넘으면 한 명도 안 주고 거절, 단건 조정은 별도")
     void 예산_초과() {
         Who admin = fx().admin();
         Who a = fx().member();
@@ -151,10 +151,10 @@ class CampaignApiTest {
             assertThat(balance(a)).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT status FROM reward_campaigns WHERE id = ?::uuid", String.class, id)).isEqualTo("DRAFT");
             assertThat(count("SELECT count(*) FROM admin_actions WHERE action = 'CAMPAIGN_RUN' AND target_id = ?", id)).isZero();
-            // 단건 지급도 같은 예산
+            // 운영자 단건 지급은 캠페인 예산과 별개라 제한 없이 처리한다.
             Res single = new ApiClient(port).sendWithHeaders("POST", "/api/v1/admin/players/" + a.playerId() + "/coin-adjustments",
                     Map.of("amount", 10, "reason", "예산 테스트"), withKey(admin));
-            assertThat(single.code()).isEqualTo("ISSUE_BUDGET_EXCEEDED");
+            assertThat(single.status()).isEqualTo(201);
         } finally {
             jdbc.update("UPDATE reward_campaigns SET status = 'CANCELLED' WHERE id = ?", big);
         }

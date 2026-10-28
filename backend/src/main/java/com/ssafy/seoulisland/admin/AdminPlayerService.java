@@ -40,20 +40,16 @@ public class AdminPlayerService {
     private final BusinessOperations operations;
     private final AdminAuditLog audit;
     private final MailService mail;
-    private final AdminProperties limits;
     private final JsonMapper json;
     private final ObjectProvider<Island> island;
-    private final AdminBudget budget;
 
     public AdminPlayerService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
-                              AdminProperties limits, JsonMapper json, ObjectProvider<Island> island, AdminBudget budget) {
+                              JsonMapper json, ObjectProvider<Island> island) {
         this.island = island;
-        this.budget = budget;
         this.db = db;
         this.operations = operations;
         this.audit = audit;
         this.mail = mail;
-        this.limits = limits;
         this.json = json;
     }
 
@@ -109,7 +105,7 @@ public class AdminPlayerService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("nickname", rs.getString("nickname"));
-                    m.put("coinBalance", rs.getLong("coin_balance"));
+                    m.put("coinBalance", Long.toString(rs.getLong("coin_balance")));
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
                     Timestamp seen = rs.getTimestamp("last_seen");
                     m.put("lastSeenAt", seen == null ? null : seen.toInstant().toString());
@@ -143,7 +139,7 @@ public class AdminPlayerService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("nickname", rs.getString("nickname"));
-                    m.put("coinBalance", rs.getLong("coin_balance"));
+                    m.put("coinBalance", Long.toString(rs.getLong("coin_balance")));
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
                     m.put("status", rs.getString("status"));
                     m.put("role", rs.getString("role"));
@@ -168,8 +164,8 @@ public class AdminPlayerService {
                 SELECT id, amount, balance_after, reason_type, created_at FROM coin_transactions
                  WHERE player_id = ? ORDER BY created_at DESC, id DESC LIMIT 50
                 """).param(playerId).query((rs, i) -> Map.<String, Object>of(
-                        "id", rs.getObject("id", UUID.class), "amount", rs.getLong("amount"),
-                        "balanceAfter", rs.getLong("balance_after"), "reasonType", rs.getString("reason_type"),
+                        "id", rs.getObject("id", UUID.class), "amount", Long.toString(rs.getLong("amount")),
+                        "balanceAfter", Long.toString(rs.getLong("balance_after")), "reasonType", rs.getString("reason_type"),
                         "createdAt", rs.getTimestamp("created_at").toInstant().toString())).list());
         // 세션마다 가장 오래 머문 장소
         p.put("sessions", db.sql("""
@@ -312,7 +308,7 @@ public class AdminPlayerService {
     }
 
     /** mail: 유저에게 폰 메일로 알릴지 (기본 true) */
-    public record Adjust(Long amount, String reason, Boolean mail, String publicReason) {}
+    public record Adjust(Object amount, String reason, Boolean mail, String publicReason) {}
 
     /** 코인 지급(+) · 회수(-). 회수는 잔액까지만. */
     @Transactional
@@ -320,7 +316,10 @@ public class AdminPlayerService {
         if (in == null || in.amount() == null || in.reason() == null || in.reason().isBlank() || in.reason().length() > 500) {
             throw new ApiProblem(400, "INVALID_REQUEST", "금액과 사유(500자 이내)를 넣어 주세요.");
         }
-        long amount = in.amount();
+        long amount = parseAmount(in.amount());
+        if (amount == 0) {
+            throw new ApiProblem(400, "INVALID_AMOUNT", "0이 아닌 금액을 입력해 주세요.");
+        }
         boolean notify = !Boolean.FALSE.equals(in.mail());
         String publicReason = in.publicReason() == null ? null : in.publicReason().strip();
         if (publicReason != null && publicReason.length() > 100) {
@@ -335,20 +334,22 @@ public class AdminPlayerService {
             long after = move.after();
             UUID tx = move.transactionId();
             audit.record(new AdminAuditLog.Entry(adminPlayerId, "COIN_ADJUST", "PLAYER", targetId.toString(),
-                    in.reason().strip(), Map.of("amount", amount, "balanceBefore", before, "balanceAfter", after,
+                    in.reason().strip(), Map.of("amount", Long.toString(amount),
+                            "balanceBefore", Long.toString(before), "balanceAfter", Long.toString(after),
                             "notify", notify), op, ip));
             if (notify) {
                 String title = amount > 0 ? "운영팀이 벨을 보냈어요" : "운영팀이 벨을 회수했어요";
                 String body = (amount > 0 ? "+" : "") + String.format("%,d", amount) + "벨"
                         + (publicReason == null || publicReason.isEmpty() ? "" : " · " + publicReason);
                 mail.send(targetId, MailService.Kind.ADMIN_NOTICE, title, body,
-                        Map.of("type", "COIN", "amount", amount, "balance", after), "admin-coin:" + op);
+                        Map.of("type", "COIN", "amount", Long.toString(amount),
+                                "balance", Long.toString(after)), "admin-coin:" + op);
             }
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("playerId", targetId);
-            res.put("amount", amount);
-            res.put("balanceBefore", before);
-            res.put("balanceAfter", after);
+            res.put("amount", Long.toString(amount));
+            res.put("balanceBefore", Long.toString(before));
+            res.put("balanceAfter", Long.toString(after));
             res.put("transactionId", tx);
             return res;
         });
@@ -357,31 +358,35 @@ public class AdminPlayerService {
     /** 원장 한 줄로 움직인 결과 */
     record CoinMove(long before, long after, UUID transactionId) {}
 
+    static long parseAmount(Object raw) {
+        String value = String.valueOf(raw).strip();
+        if (!value.matches("-?[0-9]+")) throw new ApiProblem(400, "INVALID_AMOUNT", "벨은 정수로 입력해 주세요.");
+        try {
+            long amount = Long.parseLong(value);
+            return amount;
+        } catch (NumberFormatException e) {
+            throw new ApiProblem(400, "COIN_RANGE_EXCEEDED", "벨은 signed 64-bit 정수 범위여야 합니다.");
+        }
+    }
+
     /**
-     * 관리자 코인 이동 한 번: 한도(한 번 · 관리자 하루 · 서버 하루 예산) 확인 → 잔액 잠금 → 원장 {@code ADMIN_ADJUSTMENT}.
+     * 관리자 코인 이동 한 번: 잔액 잠금 → signed 64-bit 범위 확인 → 원장 {@code ADMIN_ADJUSTMENT}.
      * 코인 조정과 우편 첨부가 같이 쓴다. {@link BusinessOperations#execute} 안(같은 트랜잭션)에서 부른다.
      */
     CoinMove applyCoin(UUID adminPlayerId, UUID targetId, long amount, UUID op) {
-        // 관리자 여러 명이 동시에 예산을 보지 않게 줄 세운다
-        budget.lock();
-        Timestamp dayStart = Timestamp.from(QuestService.periodStart(Instant.now()));
-        // 보상 캠페인 지급(ADMIN_CAMPAIGN)은 관리자 한 명 한도가 아니라 서버 예산에서만 센다
-        long adminUsed = db.sql("""
-                SELECT COALESCE(SUM(ABS(ct.amount)), 0) FROM coin_transactions ct
-                  JOIN business_operations bo ON bo.id = ct.business_operation_id
-                 WHERE bo.actor_player_id = ? AND bo.operation_type <> 'ADMIN_CAMPAIGN'
-                   AND ct.reason_type = 'ADMIN_ADJUSTMENT' AND ct.created_at >= ?
-                """).params(adminPlayerId, dayStart).query(Long.class).single();
-        long issued = budget.usedToday();
-        CoinLimits.check(limits, amount, adminUsed, issued);
-
         Long before = db.sql("SELECT coin_balance FROM players WHERE id = ? FOR UPDATE").param(targetId)
                 .query(Long.class).optional()
                 .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
-        long after = before + amount;
+        final long after;
+        try {
+            after = Math.addExact(before, amount);
+        } catch (ArithmeticException e) {
+            throw new ApiProblem(409, "COIN_RANGE_EXCEEDED", "조정 후 벨이 signed 64-bit 범위를 벗어납니다.",
+                    Map.of("balance", Long.toString(before), "amount", Long.toString(amount)));
+        }
         if (after < 0) {
             throw new ApiProblem(409, "INSUFFICIENT_COIN", "잔액보다 많이 회수할 수 없어요.",
-                    Map.of("balance", before));
+                    Map.of("balance", Long.toString(before)));
         }
         db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
                 .params(after, targetId).update();
