@@ -17,3 +17,9 @@ test('main story and chat share one bounded left HUD column', () => {
   assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/s);
   assert.match(css, /#chatBox\s*\{[^}]*position:\s*static;[^}]*margin-top:\s*auto;[^}]*flex:\s*0 0 auto;/s);
 });
+
+test('driving exit prompt sits above the speedometer on desktop and mobile', () => {
+  assert.match(hud, /id="prompt" className=\{driving \? 'driving' : undefined\}/);
+  assert.match(css, /#prompt\.driving\s*\{\s*bottom:\s*168px;\s*\}/);
+  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?#hud #prompt\.driving\s*\{\s*bottom:\s*148px;\s*\}/);
+});

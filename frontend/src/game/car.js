@@ -3,7 +3,7 @@ import { rbox, toonMat, basic, blobShadow } from './toon.js';
 import { T, ACTOR } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
-import { carSpeedLimit, F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH, isShiftHeld, movementSteps, SPEEDOMETER_KMH_PER_UNIT, surfaceMultiplier, TRAVEL_SCALE } from './movementSpeed.js';
+import { carSpeedLimit, F1_AUTO_ACCEL_MULTIPLIER, F1_AUTO_BRAKE_MULTIPLIER, F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH, isShiftHeld, movementSteps, SPEEDOMETER_KMH_PER_UNIT, surfaceMultiplier, TRAVEL_SCALE } from './movementSpeed.js';
 import { driveSlopeFactor } from './terrainHeight.js';
 
 // ============================================================
@@ -172,8 +172,13 @@ export class Car {
     const maxV = f1Auto
       ? (F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT) * surfaceMultiplier(P, surface) * Math.min(1, slope)
       : carSpeedLimit(P, { turbo: boost, surface }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
-    if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
-    else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
+    const accel = P.accel * (f1Auto ? F1_AUTO_ACCEL_MULTIPLIER : 1);
+    const brake = P.brake * (f1Auto ? F1_AUTO_BRAKE_MULTIPLIER : 1);
+    if (thr > 0) {
+      this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? accel : 3));
+      if (f1Auto && this.v >= maxV * 0.99) this.v = maxV;
+    }
+    else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
     // 핸들: 속도가 있을 때만 돎 (후진이면 반대로)
     const h0 = this.heading, grip = Math.min(1, Math.abs(this.v) / 3) * Math.sign(this.v || 1);
