@@ -120,4 +120,16 @@ class IslandRenameTest {
         island.renamed(UUID.randomUUID(), "남의이름");
         assertThat(a.last("name")).isNull();
     }
+
+    @Test
+    @DisplayName("다른 프로세스가 이름을 바꿔도 본인이 { t:name } 를 보내면 DB 이름으로 모두에게 알림 (배포 전환 중)")
+    void selfReportedRenameUsesDatabaseName() throws Exception {
+        Member a = new Member("옛이름"), b = new Member("친구");
+        island.nicknames(id -> id.equals(a.principal.playerId()) ? "디비이름" : null);
+
+        island.receive(a.sessionId, mapper.valueToTree(Map.of("t", "name", "name", "보낸이름")));
+
+        assertThat(b.last("name").path("name").stringValue()).as("보낸 값이 아니라 DB 이름").isEqualTo("디비이름");
+        assertThat(island.nameOf(a.principal.playerId())).isEqualTo("디비이름");
+    }
 }

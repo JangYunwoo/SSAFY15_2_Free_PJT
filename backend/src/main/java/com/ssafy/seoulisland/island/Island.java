@@ -225,6 +225,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         this.customizations = customizations;
     }
 
+    /** 지금 DB 의 회원 닉네임 (없으면 null). 섬 메시지 {@code t:name} 이 부름 */
+    private java.util.function.Function<UUID, String> nicknames;
+
+    @Autowired(required = false)
+    void nicknames(com.ssafy.seoulisland.identity.GamePlayerRepository players) {
+        nicknames(id -> players.findById(id).map(com.ssafy.seoulisland.identity.GamePlayer::getNickname).orElse(null));
+    }
+
+    void nicknames(java.util.function.Function<UUID, String> lookup) {
+        this.nicknames = lookup;
+    }
+
     @Autowired(required = false)
     void realtimeMeters(RealtimeMeters meters) {
         this.tickMeter = meters.tick("island", 100, true);
@@ -401,6 +413,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "fishing" -> fishing(r, m);
             case "clk" -> clk(r, m);
             case "look" -> look(r, m);
+            case "name" -> refreshName(r);
             case "vehicle" -> vehicle(r, m.path("id"), true);
             case "ride.ask" -> rides.ask(r, m);
             case "ride.cancel" -> rides.cancel(r);
@@ -1285,6 +1298,33 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */
+    /**
+     * 내 닉네임을 바꿨어요 { t:name } (회원만): DB 의 지금 이름으로 {@link #renamed} — 이름은 보낸 값이 아니라 DB 기준.
+     *
+     * <p>커밋 뒤 알림({@link IslandNicknameRelay})은 그 요청을 받은 프로세스의 섬에만 간다. 배포 전환(blue/green) 중이면
+     * 섬 접속은 옛 색에 남아 있어 다른 주민에게 안 갈 수 있어서, 바꾼 사람이 자기 섬 접속으로 한 번 더 알린다. 같은 이름이면 아무것도 안 보냄.
+     */
+    private void refreshName(Resident r) {
+        if (r.member == null || nicknames == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - r.nameCheckedAt < 2_000) {
+            return; // 연타 · 장난 메시지로 DB 를 두드리지 않게
+        }
+        r.nameCheckedAt = now;
+        String nickname;
+        try {
+            nickname = nicknames.apply(r.member.playerId());
+        } catch (RuntimeException e) {
+            log.debug("닉네임 다시 읽기 실패 ({}): {}", r.name, e.getMessage());
+            return;
+        }
+        if (nickname != null) {
+            renamed(r.member.playerId(), nickname);
+        }
+    }
+
     private void look(Resident r, JsonNode m) {
         r.look = authoritativeLook(r,m.path("look"));
         broadcast(Map.of("t", "look", "id", r.id, "look", r.look), r);
