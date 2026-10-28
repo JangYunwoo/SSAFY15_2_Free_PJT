@@ -8,7 +8,6 @@ test('Kimssafy waits at the transformed Gangnam Station position', () => {
 
 // Regression: ISSUE-001 — the first story guide button must target Gangnam Station on the map
 // Found by /qa on 2026-10-28
-// Report: .gstack/qa-reports/run-20261028T000000Z/qa-report-main-story-guide-2026-10-28.md
 test('main story guide resolves the map Gangnam Station and rejects a missing station', () => {
   const places = [
     { id: '명소:강남역 광장', cat: '명소', name: '강남역 광장', x: 10, z: 20 },

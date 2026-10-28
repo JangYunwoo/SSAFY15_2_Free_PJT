@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Scene,Vector3,Vector4,PerspectiveCamera} from 'three';
+import {Group,Scene,Vector3,Vector4,PerspectiveCamera,Texture,PlaneGeometry,MeshBasicMaterial} from 'three';
 import {prepareBattleGraphics} from '../src/game/minigames/battleGraphicsWarmup.js';
 
 const root=materials=>({traverse:visit=>materials.forEach(material=>visit({material}))});
@@ -82,7 +82,24 @@ test('match readiness waits for an actual first-person GPU draw while yielding i
 
 test('a failed warm draw restores the drawing buffer, scissor, visibility and shared renderer',async()=>{
   const {game,world,weapons,renderer,state}=drawSetup();renderer.render=()=>{throw Error('draw failed');};
+  const setTarget=renderer.setRenderTarget;renderer.setRenderTarget=target=>{
+    if(target){assert.deepEqual(state.viewport.toArray(),[1,2,800,600]);assert.deepEqual(state.scissor.toArray(),[3,4,700,500]);}
+    setTarget(target);
+  };
   await assert.rejects(prepareBattleGraphics(renderer,game,world,weapons,{yieldFrame:async()=>{}}),/draw failed/);
   assert.deepEqual(state.viewport.toArray(),[1,2,800,600]);assert.deepEqual(state.scissor.toArray(),[3,4,700,500]);assert.equal(state.scissorTest,false);assert.equal(state.target.name,'previous');assert.equal(renderer.toneMapping,123);
   assert.equal(game.viewmodel.root.visible,false);assert.equal(game.viewmodel.rig.visible,false);assert.equal(game.viewmodel.camera.children.length,2);
+});
+
+test('first muzzle and tracer prepare the world fog variant, effect textures and both plane buffers',async()=>{
+  const {game,world,weapons,renderer,state}=drawSetup(),map=new Texture(),flash=new Texture(),uploads=[],compiled=[],rendered=[];
+  game.scene=new Scene();game.camera=new PerspectiveCamera();game.presentation.bulletMaterial=new MeshBasicMaterial({map});game.presentation.bulletGeometry=new PlaneGeometry();
+  game.presentation.fx={geometry:new PlaneGeometry(),definitions:{flash:{texture:flash}}};
+  renderer.initTexture=texture=>uploads.push(texture);renderer.compileAsync=async(...args)=>compiled.push(args);
+  const render=renderer.render;renderer.render=(scene,camera)=>{rendered.push(scene);render(scene,camera);};
+  await prepareBattleGraphics(renderer,game,world,weapons,{yieldFrame:async()=>{state.signaled=true;}});
+  assert.ok(uploads.includes(flash));assert.equal(uploads.filter(t=>t===map).length,1);
+  assert.ok(compiled.some(([object,,target])=>object.material===game.presentation.bulletMaterial&&target===game.scene));
+  assert.deepEqual(rendered,[game.scene,game.viewmodel.scene]);assert.equal(state.deleted,1);
+  assert.equal(game.scene.children.length,0,'Warmup effects must never leak into the actual match');
 });

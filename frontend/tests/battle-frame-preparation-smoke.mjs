@@ -41,15 +41,22 @@ try{
       const room=frame();room.players[0].weapon={id:'first-rifle',category:'rifle',magazine:24,mods:{}};
       room.players[0].guns=[room.players[0].weapon,null];room.players[0].ammo.rifle=72;
       g.receiveBattle(room);await frames(30);const first=samples.splice(0);
-      gl.getProgramInfoLog=original;await frames(600);const steady=samples.splice(0);g.renderScene=nativeRender;
-      return{state:g.state,firstPerson:g.firstPerson,gunVisible:g.viewmodel.visible,lazyQueries,newGeometries:r.info.memory.geometries-initialGeometries,first,steady,warmup:g.presentation.graphicsWarmup,shaderErrors:r.debug.checkShaderErrors,quality:g.qualityApplied,calls:r.info.render.calls,triangles:r.info.render.triangles};
+      const gunQueries=lazyQueries,gunGeometries=r.info.memory.geometries;
+      const position=g.camera.position.clone().add(g.camera.getWorldDirection(g.camera.position.clone()).multiplyScalar(2));
+      g.presentation.fx.spawn('muzzle_flash',position,{duration:1000});await frames(30);
+      const firstEffectQueries=lazyQueries-gunQueries,effectGeometries=r.info.memory.geometries-gunGeometries;
+      gl.getProgramInfoLog=original;await frames(180);samples.splice(0);await frames(600);const steady=samples.splice(0);g.renderScene=nativeRender;
+      return{state:g.state,firstPerson:g.firstPerson,gunVisible:g.viewmodel.visible,lazyQueries:gunQueries,firstEffectQueries,effectGeometries,newGeometries:gunGeometries-initialGeometries,first,steady,warmup:g.presentation.graphicsWarmup,shaderErrors:r.debug.checkShaderErrors,glError:gl.getError(),quality:g.qualityApplied,calls:r.info.render.calls,triangles:r.info.render.triangles};
     });
     report.trials.push(result);
     assert.equal(result.state,'play');assert.equal(result.firstPerson,true);assert.equal(result.gunVisible,true);
     assert.equal(result.lazyQueries,0,'First gun use must not run deferred blocking shader diagnostics');
     assert.equal(result.warmup.gpuPrepared,true,'Readiness must include completion of an actual GPU draw');
     assert.equal(result.newGeometries,0,'Arms and sights must be uploaded before first gun pickup');
+    assert.equal(result.firstEffectQueries,0,'First combat effect must not trigger deferred shader reflection');
+    assert.equal(result.effectGeometries,0,'First muzzle flash must use an uploaded plane buffer');
     assert.equal(result.shaderErrors,true,'Shader diagnostics must remain enabled');
+    assert.equal(result.glError,0,'GPU preparation must leave a valid WebGL state');
     await page.screenshot({path:resolve(output,`first-person-${trial}.png`)});await page.close();
   }
   assert.deepEqual(report.errors,[]);report.passed=true;

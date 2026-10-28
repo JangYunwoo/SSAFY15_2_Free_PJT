@@ -3,28 +3,37 @@ import {AgXToneMapping,Group,Mesh,Vector4} from 'three';
 async function prepareFirstPersonDraw(renderer,game,weapons,compile,yieldFrame){
   const view=game.viewmodel;
   if(!view?.root?.isObject3D||!view.camera?.isCamera||!renderer.getViewport||!renderer.getScissor||!renderer.getContext)return false;
-  const root=new Group();let state,gl,sync;
+  const root=new Group(),worldEffects=new Group();let state,gl,sync;
   for(const weapon of Object.values(weapons||{}))if(weapon){
     const copy=weapon.clone(true);copy.traverse(object=>{object.frustumCulled=false;});root.add(copy);
   }
   if(view.sightGeometry&&view.sightMaterial)root.add(new Mesh(view.sightGeometry,view.sightMaterial));
+  // The world fog changes the first muzzle/tracer's mapped basic shader.
+  // Prepare that variant and both shared plane buffers in their real scene.
+  const effects=game.presentation?.fx,tracerMaterial=game.presentation?.bulletMaterial;
+  if(tracerMaterial)for(const geometry of new Set([effects?.geometry,game.presentation?.bulletGeometry].filter(Boolean))){
+    const effect=new Mesh(geometry,tracerMaterial);effect.frustumCulled=false;worldEffects.add(effect);
+  }
   root.position.z=-1;root.scale.setScalar(.4);view.camera.add(root);
   try{
     await compile(root,view.camera,view.scene);
+    if(worldEffects.children.length)await compile(worldEffects,game.camera,game.scene);
     if(game.presentation?.disposed)return false;
     state={viewport:renderer.getViewport(new Vector4()),scissor:renderer.getScissor(new Vector4()),scissorTest:renderer.getScissorTest(),target:renderer.getRenderTarget(),mapping:renderer.toneMapping,visible:view.root.visible,rigVisible:view.rig.visible};
     view.root.visible=true;view.rig.visible=true;
     // Use the normal drawing buffer: an offscreen target changes Three's tone
     // mapping program variant. The loading overlay covers this one-pixel draw.
     renderer.setRenderTarget(null);renderer.setViewport(0,0,1,1);renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
-    renderer.toneMapping=AgXToneMapping;renderer.render(view.scene,view.camera);
+    renderer.toneMapping=AgXToneMapping;
+    if(worldEffects.children.length){game.scene.add(worldEffects);renderer.render(game.scene,game.camera);}
+    renderer.render(view.scene,view.camera);
     gl=renderer.getContext();sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
   }catch(error){
     if(sync)gl.deleteSync(sync);throw error;
   }finally{
-    root.removeFromParent();
+    root.removeFromParent();worldEffects.removeFromParent();
     // Clones share the templates' geometry/materials: never dispose them here.
-    if(state){view.root.visible=state.visible;view.rig.visible=state.rigVisible;renderer.toneMapping=state.mapping;renderer.setRenderTarget(state.target);renderer.setViewport(state.viewport);renderer.setScissor(state.scissor);renderer.setScissorTest(state.scissorTest);}
+    if(state){view.root.visible=state.visible;view.rig.visible=state.rigVisible;renderer.toneMapping=state.mapping;renderer.setViewport(state.viewport);renderer.setScissor(state.scissor);renderer.setScissorTest(state.scissorTest);renderer.setRenderTarget(state.target);}
   }
   if(!sync)return false;
   try{
@@ -60,7 +69,9 @@ export async function prepareBattleGraphics(renderer,game,world,weapons,{yieldFr
   await game.viewmodel?.ready;
   if(game.presentation?.disposed)return {prepared:false};
   game.daylight.prepare(renderer);
-  const view=game.viewmodel,roots=[world,...Object.values(weapons||{}),game.scene,view?.scene].filter(Boolean),textures=new Set();
+  const tracer=game.presentation?.bulletMaterial&&game.presentation?.bulletGeometry?new Mesh(game.presentation.bulletGeometry,game.presentation.bulletMaterial):null;
+  const view=game.viewmodel,roots=[world,...Object.values(weapons||{}),game.scene,view?.scene,tracer].filter(Boolean),textures=new Set();
+  for(const definition of Object.values(game.presentation?.fx?.definitions||{}))if(definition.texture)textures.add(definition.texture);
   if(view){view.scene.environment=game.scene.environment;view.scene.environmentIntensity=game.scene.environmentIntensity;}
   for(const root of roots)root.traverse(object=>{
     for(const material of [].concat(object.material||[]))for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
@@ -86,6 +97,9 @@ export async function prepareBattleGraphics(renderer,game,world,weapons,{yieldFr
     if(view)await compile(weapon,view.camera,view.scene);
   }
   if(view)await compile(view.scene,view.camera);
+  // The first muzzle/tracer uses a fogged, mapped MeshBasicMaterial that is not
+  // in either scene until combat. Compile its world variant before reflection.
+  if(tracer)await compile(tracer,game.camera,game.scene);
   let programs=0;
   // Three r186 compileAsync waits for linking, but getUniforms/getAttributes
   // lazily run shader diagnostics and reflection on first use. In real drivers
