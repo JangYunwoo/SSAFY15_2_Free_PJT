@@ -1653,13 +1653,13 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
 .phone-clock { display: flex; flex-direction: column; min-width: 0; }
 .phone-clock b { font-size: 46px; line-height: 1; font-weight: var(--weight); }
-.phone-clock b span { font-size: 17px; margin-left: 4px; }
+.phone-clock b span { font-size: 17px; margin-left: 4px; white-space: nowrap; } /* 칸이 좁으면 '오전'째로 다음 줄 (글자마다 끊기지 않게) */
 .phone-clock small { font-size: 13px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-clock .phone-where { margin-top: 2px; color: var(--sub); font-size: 12px; }
-.phone-widget { flex: 0 0 112px; display: flex; flex-direction: column; background: #fff; border-radius: 20px; box-shadow: var(--shadow-sm); padding: 4px 8px; }
-.phone-widget button { display: grid; grid-template-columns: 22px 1fr; align-items: center; column-gap: 6px; border: none; background: none; padding: 6px 2px; cursor: pointer; text-align: left; }
+.phone-widget { flex: 0 0 112px; min-width: 0; display: flex; flex-direction: column; background: #fff; border-radius: 20px; box-shadow: var(--shadow-sm); padding: 4px 8px; }
+.phone-widget button { display: grid; grid-template-columns: 22px minmax(0, 1fr); min-width: 0; align-items: center; column-gap: 6px; border: none; background: none; padding: 6px 2px; cursor: pointer; text-align: left; }
 .phone-widget button + button { border-top: 1px solid var(--chip); }
-.phone-widget b { font-size: 17px; font-weight: var(--weight); line-height: 1.1; }
+.phone-widget b { font-size: 17px; font-weight: var(--weight); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 카드 폭(112px)을 넘는 글은 말줄임 → 시계 칸을 밀지 않음 */
 .phone-widget small { grid-column: 2; font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-widget .coin { grid-row: span 2; }
 .phone-widget span { grid-row: span 2; font-size: 18px; text-align: center; }
