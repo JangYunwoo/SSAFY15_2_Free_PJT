@@ -235,7 +235,8 @@ function curvatures(p: [number, number][]): Float64Array {
   return out;
 }
 
-export function checkTrack(p: [number, number][], rules: TrackRules): Check {
+/** heights: 점마다 노면 높이 — 높이가 3 m 넘게 다른 두 점(다리 위 · 아래)은 간격 검사에서 뺀다. */
+export function checkTrack(p: [number, number][], rules: TrackRules, heights?: readonly number[]): Check {
   const n = p.length;
   const curv = curvatures(p);
   let maxK = 0;
@@ -260,6 +261,7 @@ export function checkTrack(p: [number, number][], rules: TrackRules): Check {
         for (const j of cells.get(`${cx + dx},${cz + dz}`) ?? []) {
           if (j <= i) continue;
           const along = Math.min(j - i, n - (j - i));
+          if (heights && Math.abs(heights[i] - heights[j]) > 3) continue;
           if (along > skip && dist(p[i], p[j]) < gap) return { ok: false, reason: 'gap' };
         }
       }

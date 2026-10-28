@@ -3,7 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { BARRIER_GROUPS, type PhysicsWorld } from '../physics/PhysicsWorld';
 import type { Pose } from '../vehicle/VehiclePhysics';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildCrowd, buildTribune, CrowdMaterial, dressFans, type CrowdSeat, type TribuneSpec } from './Crowd';
+import { buildCrowd, buildTribune, CrowdMaterial, dressFans, type CrowdFigure, type CrowdSeat, type TribuneSpec } from './Crowd';
 import type { NpcLookLite } from './npcFigure';
 import { shadeAsphalt, shadeGrass, shadeGravel } from './GroundShading';
 import { buildOsmScenery, type OsmData } from './OsmScenery';
@@ -201,6 +201,8 @@ export interface ProceduralTrackOptions {
   realTerrain?: RealTerrain | null;
   /** 관중 = 서울섬 주민 외형 몇 가지 (racing/center/islandNpcs). 없으면 예전 관중. */
   crowdLooks?: NpcLookLite[];
+  /** 섬 그림체: 관중을 섬 캐릭터 그대로 (world/avatarCrowd 가 브라우저에서 미리 구움). 있으면 crowdLooks 대신. */
+  crowdFigures?: CrowdFigure[];
 }
 
 interface RibbonOptions {
@@ -387,7 +389,7 @@ export class ProceduralTrack implements Track {
     this.buildSpectatorBanks();
     if (this.crowdSeats.length) {
       dressFans(this.crowdSeats, layout.id);
-      const crowd = buildCrowd(this.crowdSeats, this.crowdMaterial, options.crowdLooks ?? []);
+      const crowd = buildCrowd(this.crowdSeats, this.crowdMaterial, options.crowdLooks ?? [], options.crowdFigures ?? []);
       this.disposables.push(...crowd.disposables, this.crowdMaterial);
       this.root.add(crowd.group);
     }
@@ -1073,6 +1075,15 @@ export class ProceduralTrack implements Track {
     // Street circuits: the town (buildings, tall fences) stands right behind the wall.
     const colliderTop = FENCE_TOP + (this.street ? 4 : 0.5);
     const colliderThickness = 1.5;
+    // Under a bridge deck the wall stops below the slab (a street wall is taller than a kart bridge).
+    const deckSamples = this.points.filter((_, i) => this.deck[i] === 1);
+    const topAt = (x: number, y: number, z: number): number => {
+      let top = colliderTop;
+      for (const d of deckSamples) {
+        if (d.y - y > SAME_LEVEL && Math.hypot(d.x - x, d.z - z) < this.barrierOffset + 2) top = Math.min(top, d.y - y - 1.6);
+      }
+      return top;
+    };
 
     // Three W-beam rails in one unit-length geometry (scaled along Z per segment).
     const railParts = [0.42, 0.68, 0.94].map((y) => new THREE.BoxGeometry(0.08, 0.22, 1).translate(0, y, 0));
@@ -1142,9 +1153,10 @@ export class ProceduralTrack implements Track {
           .setY(0)
           .normalize()
           .multiplyScalar(side * (colliderThickness / 2 - 0.25));
+        const top = deckSamples.length ? topAt(p.x, p.y, p.z) : colliderTop;
         world.createCollider(
-          rapier.ColliderDesc.cuboid(colliderThickness / 2, (colliderTop - colliderBottom) / 2, len / 2)
-            .setTranslation(p.x + c.x, p.y + (colliderTop + colliderBottom) / 2, p.z + c.z)
+          rapier.ColliderDesc.cuboid(colliderThickness / 2, (top - colliderBottom) / 2, len / 2)
+            .setTranslation(p.x + c.x, p.y + (top + colliderBottom) / 2, p.z + c.z)
             .setRotation(q)
             .setFriction(0.05)
             .setRestitution(0.1)
@@ -1548,7 +1560,9 @@ export class ProceduralTrack implements Track {
       for (const side of sides) {
         for (let row = 0; row < 4; row++) {
           if (rand() > 0.55) continue;
-          const off = this.barrierOffset + 3.5 + row * 1.1 + rand() * 0.4;
+          // 섬 그림체 관중 = 섬 캐릭터 키(1.7 m, 큰 머리): 줄 간격을 넓게 · 둘에 하나만 (머리끼리 겹치지 않게)
+          if (islandLook.on && (i + row) % 2) continue;
+          const off = this.barrierOffset + 3.5 + row * (islandLook.on ? 1.5 : 1.1) + rand() * 0.4;
           p.copy(this.points[i]).addScaledVector(this.rights[i], side * off).addScaledVector(this.tangents[i], (rand() - 0.5) * 2);
           if (this.clearance(p.x, p.z) < this.barrierOffset + 2.5) continue;
           // Face the track: -Z towards the centerline point.
@@ -1556,7 +1570,7 @@ export class ProceduralTrack implements Track {
           const dz = this.points[i].z - p.z;
           q.setFromAxisAngle(UP, Math.atan2(-dx, -dz) + (rand() - 0.5) * 0.5);
           const color = new THREE.Color(shirts[Math.floor(rand() * shirts.length)]);
-          this.crowdSeats.push({ matrix: new THREE.Matrix4().compose(p.clone().setY((this.ground?.height(p.x, p.z) ?? 0) + 0.25), q, one), color });
+          this.crowdSeats.push({ matrix: new THREE.Matrix4().compose(p.clone().setY((this.ground?.height(p.x, p.z) ?? 0) + (islandLook.on ? 0.02 : 0.25)), q, one), color });
           placed++;
         }
       }

@@ -2,23 +2,17 @@
   "_doc": "tiers = 그 클래스에서 기록할 수 있는 맵 (검증 통과분만, 지난 기록 · 맵 랭킹 유지). offer = 맵 고르기 · 방 맵 · 랭크전에 내놓는 맵 (서울섬 지도 코스, 레이싱 경험 7단계)",
   "tiers": {
     "silver": [
-      "seoul-isl-kart-gangnam",
-      "seoul-isl-kart-seocho",
-      "seoul-isl-kart-yongsan",
-      "seoul-isl-kart-nowon",
-      "seoul-isl-kart-gwangjin",
+      "seoul-isl-kart-gwangjin-v2",
+      "seoul-isl-kart-gangnam-v2",
+      "seoul-isl-kart-seocho-v2",
+      "seoul-isl-kart-yongsan-v2",
+      "seoul-isl-kart-nowon-v2",
       "seoul-isl-kart-seongbuk",
       "seoul-cityhall-short",
       "seoul-yeouido-park",
       "seoul-banpo-short",
       "seoul-jamsil",
-      "seoul-namsan",
-      "seoul-isl-kart-gangnam-rev",
-      "seoul-isl-kart-seocho-rev",
-      "seoul-isl-kart-yongsan-rev",
-      "seoul-isl-kart-nowon-rev",
-      "seoul-isl-kart-gwangjin-rev",
-      "seoul-isl-kart-seongbuk-rev"
+      "seoul-namsan"
     ],
     "gold": [
       "seoul-namsan",
@@ -94,16 +88,11 @@
   },
   "offer": {
     "silver": [
-      "seoul-isl-kart-yongsan",
-      "seoul-isl-kart-yongsan-rev",
-      "seoul-isl-kart-gangnam",
-      "seoul-isl-kart-gangnam-rev",
-      "seoul-isl-kart-seocho",
-      "seoul-isl-kart-seocho-rev",
-      "seoul-isl-kart-nowon",
-      "seoul-isl-kart-nowon-rev",
-      "seoul-isl-kart-gwangjin",
-      "seoul-isl-kart-gwangjin-rev"
+      "seoul-isl-kart-gwangjin-v2",
+      "seoul-isl-kart-gangnam-v2",
+      "seoul-isl-kart-seocho-v2",
+      "seoul-isl-kart-yongsan-v2",
+      "seoul-isl-kart-nowon-v2"
     ],
     "gold": [
       "seoul-isl-gt4-yongsan",
@@ -227,85 +216,8 @@
       ]
     },
     {
-      "id": "seoul-isl-kart-gangnam",
-      "name": "강남 카트 블록 서킷",
-      "location": "서울섬 강남구",
-      "km": 0.44,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-gangnam-rev",
-      "name": "강남 카트 블록 서킷 역방향",
-      "location": "서울섬 강남구",
-      "km": 0.44,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-seocho",
-      "name": "서초 카트 블록 서킷",
-      "location": "서울섬 서초구",
-      "km": 0.47,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-seocho-rev",
-      "name": "서초 카트 블록 서킷 역방향",
-      "location": "서울섬 서초구",
-      "km": 0.47,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-yongsan",
-      "name": "용산 카트 블록 서킷",
-      "location": "서울섬 용산구",
-      "km": 0.44,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-yongsan-rev",
-      "name": "용산 카트 블록 서킷 역방향",
-      "location": "서울섬 용산구",
-      "km": 0.44,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-nowon",
-      "name": "노원 카트 블록 서킷",
-      "location": "서울섬 노원구",
-      "km": 0.43,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-nowon-rev",
-      "name": "노원 카트 블록 서킷 역방향",
-      "location": "서울섬 노원구",
-      "km": 0.43,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-gwangjin",
-      "name": "광진 카트 블록 서킷",
-      "location": "서울섬 광진구",
-      "km": 0.42,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-gwangjin-rev",
-      "name": "광진 카트 블록 서킷 역방향",
-      "location": "서울섬 광진구",
-      "km": 0.42,
-      "roads": []
-    },
-    {
       "id": "seoul-isl-kart-seongbuk",
       "name": "성북 카트 블록 서킷",
-      "location": "서울섬 성북구",
-      "km": 0.44,
-      "roads": []
-    },
-    {
-      "id": "seoul-isl-kart-seongbuk-rev",
-      "name": "성북 카트 블록 서킷 역방향",
       "location": "서울섬 성북구",
       "km": 0.44,
       "roads": []
@@ -504,6 +416,41 @@
       "name": "성북 시가지 서킷 역방향",
       "location": "서울섬 성북구",
       "km": 3.8,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-gwangjin-v2",
+      "name": "광진 카트 블록 서킷",
+      "location": "서울섬 광진구",
+      "km": 1.4,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-gangnam-v2",
+      "name": "강남 카트 블록 서킷",
+      "location": "서울섬 강남구",
+      "km": 1.2,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-seocho-v2",
+      "name": "서초 카트 블록 서킷",
+      "location": "서울섬 서초구",
+      "km": 1,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-yongsan-v2",
+      "name": "용산 카트 블록 서킷",
+      "location": "서울섬 용산구",
+      "km": 1.4,
+      "roads": []
+    },
+    {
+      "id": "seoul-isl-kart-nowon-v2",
+      "name": "노원 카트 블록 서킷",
+      "location": "서울섬 노원구",
+      "km": 1.4,
       "roads": []
     }
   ]
