@@ -85,7 +85,7 @@ test('Car.update wires Shift turbo into the real driving speed limit', () => {
   assert.equal(pose.speed, physics.boostSpeed * CAR_TURBO_MULTIPLIER);
 });
 
-test('F1 automatic navigation is capped at 300 km/h without changing manual turbo', () => {
+test('F1 automatic navigation is capped at 600 km/h without changing manual turbo', () => {
   const car = makeCar();
   car.tpl = { ...car.tpl, realModel: 'f1' };
   car.fits = () => true;

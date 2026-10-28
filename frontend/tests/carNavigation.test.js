@@ -84,7 +84,7 @@ test('auto-drive uses turbo for an F1 car while accelerating to its maximum spee
   assert.ok(keys.has('KeyW'));
   assert.ok(keys.has('ShiftLeft'));
   assert.ok(keys.has(F1_AUTO_SPEED));
-  assert.equal(F1_AUTO_TOP_SPEED_KMH, 300);
+  assert.equal(F1_AUTO_TOP_SPEED_KMH, 600);
 });
 
 test('navigator: start draws the route, reroute replaces it, stop clears it; failures keep nothing', () => {
