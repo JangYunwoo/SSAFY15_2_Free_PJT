@@ -1,6 +1,7 @@
 // ============================================================
 //  레이싱 리그 칭호 · 명예의 전당 (6a) — 손님도 보는 읽기 전용
-//  GET /api/v1/racing/public/titles → [{ playerId, nickname, title, expiresAt }]  (이름표 위 "🏆 시즌 챔피언" 등)
+//  GET /api/v1/racing/public/titles → [{ playerId, nickname, title, color, expiresAt, custom, chosen }]  (이름표 위 "🏆 시즌 챔피언" 등)
+//  서버가 사람마다 하나로 정함: 관리자 칭호(custom) > 주민이 고른 대표 칭호(chosen · 게임 숙련 · 시즌) > 레이싱 칭호
 //  GET /api/v1/racing/public/hall-of-fame → { season, nickname, rp } | 204
 //  5분마다 한 번만 받아 두고, 이름표는 회원 닉네임으로 찾는다.
 // ============================================================
@@ -12,7 +13,7 @@ let titles = new Map(), loadedAt = 0, loading = null;
 function refresh() {
   if (loading || performance.now() - loadedAt < REFRESH_MS && loadedAt) return;
   loading = call('GET', '/racing/public/titles', null, null, 8000)
-    .then((rows) => { titles = new Map((rows || []).map((r) => [r.nickname, { text: r.title, color: r.color, colorTarget: r.colorTarget || 'TITLE', custom: !!r.custom }])); })
+    .then((rows) => { titles = new Map((rows || []).map((r) => [r.nickname, { text: r.title, color: r.color, colorTarget: r.colorTarget || 'TITLE', custom: !!r.custom, chosen: !!r.chosen }])); })
     .catch(() => {})
     .finally(() => { loadedAt = performance.now(); loading = null; });
 }

@@ -10,6 +10,7 @@ import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
+import { GameTitlesSection } from './PhoneTitles.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
@@ -162,6 +163,7 @@ function ProfileApp({ engine }) {
       <p className="phone-hint">변경 비용 10,000벨 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>
       {player.coins < 10_000 && <p className="phone-hint profile-error">벨이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
       {message && <p className="phone-hint" role="status">{message}</p>}
+      <GameTitlesSection />
     </div>
   );
 }

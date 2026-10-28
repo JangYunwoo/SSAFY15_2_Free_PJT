@@ -15,7 +15,9 @@ test('progress lines show record, xp and the next title condition', () => {
     nextMilestone: { level: 10, xpRequired: 360, xpRemaining: 240 } });
   assert.equal(lines.head, '🥉 브론즈 Lv 5 · 내 기록 1,240점');
   assert.equal(lines.xp, '경험치 120 / 150');
-  assert.equal(lines.next, 'Lv 10 숙련 칭호까지 240 XP');
+  assert.equal(lines.next, 'Lv10 숙련 칭호까지 240 XP');
+  assert.equal(progressLines({ xp: 120, level: 5, tier: 'BRONZE', nextLevelXp: 150, plays: 9, best: 10,
+    nextMilestone: { level: 10, xpRemaining: 240, title: '한강 낚시꾼' } }).next, "Lv10 '한강 낚시꾼' 칭호까지 240 XP");
 });
 
 test('no record yet, wins-only games and all titles collected', () => {
