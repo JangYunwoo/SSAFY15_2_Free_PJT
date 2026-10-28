@@ -2818,7 +2818,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     for (const it of world.interactables) {
       if (it.kind !== 'minigame') continue;
       const x = sx(it.x), y = sy(it.z);
-      mctx.fillStyle = '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
+      // 아직 해금 전 등급(C/B/A) 게임은 회색 별 — 차수 완료로 열리면 노란 별로 켜진다
+      mctx.fillStyle = mainStory.tierLock(it.game) ? '#9aa0a6' : '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 2 : 4.5) * dpr; mctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } mctx.closePath(); mctx.fill(); mctx.stroke();
     }
     for (const p of world.piers) {
