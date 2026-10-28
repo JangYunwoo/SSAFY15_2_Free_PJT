@@ -24,18 +24,28 @@ final class BattleTerrain {
         return v>=u?HEIGHTS[i]+(HEIGHTS[i+GRID]-HEIGHTS[i])*v+(HEIGHTS[i+GRID+1]-HEIGHTS[i+GRID])*u:HEIGHTS[i]+(HEIGHTS[i+1]-HEIGHTS[i])*u+(HEIGHTS[i+GRID+1]-HEIGHTS[i+1])*v;
     }
     static double clearance(double[] a,double[] b,double t){return a[1]+(b[1]-a[1])*t-height(a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t);}
+    static final int MAX_RETAINED_CUTS=4096;
+    static final class RayWork { double[] cuts=new double[512]; }
+    // Tick and HTTP workers can query different rooms concurrently; scratch never crosses threads.
+    static final ThreadLocal<RayWork> RAY_WORK=ThreadLocal.withInitial(RayWork::new);
     static double groundHit(double[] a,double[] b){
-        double dx=b[0]-a[0],dz=b[2]-a[2];ArrayList<Double> ts=new ArrayList<>();ts.add(0.0);ts.add(1.0);
-        for(int axis:new int[]{0,2}){double start=a[axis],delta=b[axis]-start,origin=axis==0?OX:OZ;if(Math.abs(delta)<1e-10)continue;
+        double dx=b[0]-a[0],dz=b[2]-a[2];RayWork work=RAY_WORK.get();double[] ts=work.cuts;int count=2;ts[0]=0;ts[1]=1;
+        for(int axis=0;axis<=2;axis+=2){double start=a[axis],delta=b[axis]-start,origin=axis==0?OX:OZ;if(Math.abs(delta)<1e-10)continue;
             double lo=Math.min(start,start+delta),hi=Math.max(start,start+delta);
-            for(int k=(int)Math.floor((lo-origin)/STEP)+1;k<=(hi-origin)/STEP;k++){double t=(origin+k*STEP-start)/delta;if(t>0&&t<1)ts.add(t);}}
-        ts.sort(Double::compare);
-        for(int i=1;i<ts.size();i++){
-            double lo=ts.get(i-1),hi=ts.get(i),mid=(lo+hi)/2,x=a[0]+dx*mid,z=a[2]+dz*mid;
+            for(int k=(int)Math.floor((lo-origin)/STEP)+1;k<=(hi-origin)/STEP;k++){double t=(origin+k*STEP-start)/delta;if(t>0&&t<1){
+                if(count==ts.length){ts=Arrays.copyOf(ts,Math.multiplyExact(ts.length,2));if(ts.length<=MAX_RETAINED_CUTS)work.cuts=ts;}
+                ts[count++]=t;
+            }}}
+        Arrays.sort(ts,0,count);
+        // Adjacent intervals share their endpoint; evaluate its height only once.
+        double c0=clearance(a,b,0);
+        for(int i=1;i<count;i++){
+            double lo=ts[i-1],hi=ts[i],mid=(lo+hi)/2,x=a[0]+dx*mid,z=a[2]+dz*mid;
+            if(c0<=0)return lo;
             double cx=OX+Math.floor((x-OX)/STEP)*STEP,cz=OZ+Math.floor((z-OZ)/STEP)*STEP;
             double diagonal=Math.abs(dz-dx)>1e-10?(a[0]-cx-a[2]+cz)/(dz-dx):Double.POSITIVE_INFINITY;
-            double[] parts=diagonal>lo&&diagonal<hi?new double[]{lo,diagonal,hi}:new double[]{lo,hi};
-            for(int j=1;j<parts.length;j++){double t0=parts[j-1],t1=parts[j],c0=clearance(a,b,t0),c1=clearance(a,b,t1);if(c0<=0)return t0;if(c1<=0)return t0+(t1-t0)*c0/(c0-c1);}
+            if(diagonal>lo&&diagonal<hi){double c1=clearance(a,b,diagonal);if(c1<=0)return lo+(diagonal-lo)*c0/(c0-c1);lo=diagonal;c0=c1;}
+            double c1=clearance(a,b,hi);if(c1<=0)return lo+(hi-lo)*c0/(c0-c1);c0=c1;
         }
         return Double.POSITIVE_INFINITY;
     }
