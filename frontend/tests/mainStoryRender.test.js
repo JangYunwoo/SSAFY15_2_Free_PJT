@@ -69,3 +69,12 @@ test('phase completion modal restores pointer input inside the game HUD', async 
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.main-story-celebration\s*\{[^}]*pointer-events:\s*auto;/);
 });
+
+// Value: protects=players can collapse the large story panel and reopen it without losing progress; fails_when=the toggle or controlled content relationship is removed; why_new=the panel previously had no dismiss affordance; seam=MainStoryCard.jsx; no_claim=browser animation
+test('main story panel exposes an accessible collapse and reopen control', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /aria-expanded=\{!collapsed\}/);
+  assert.match(source, /aria-controls="main-story-card-content"/);
+  assert.match(source, /collapsed \? '메인 스토리 열기' : '접기'/);
+  assert.match(source, /!collapsed && <div id="main-story-card-content">/);
+});
