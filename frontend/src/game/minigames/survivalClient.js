@@ -26,6 +26,8 @@ export class SurvivalClient {
   async list() { return (await this.request('GET', `${this.basePath}/rooms`)).items; }
   async mine() { return this.request('GET', `${this.basePath}/me`); }
   async create(payload) { return this.enter(`${this.basePath}/rooms`, payload); }
+  async createSolo(payload) { return this.enter(`${this.basePath}/solo`, payload); }
+  async result() { return this.request('POST', `${this.basePath}/rooms/${this.room.id}/result`, {}); }
   async join(id, payload) { return this.enter(`${this.basePath}/rooms/${id}/join`, payload); }
   async enter(path, payload) {
     const operation = this.operation, room = await this.request('POST', path, payload);

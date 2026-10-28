@@ -10,6 +10,7 @@ import { World } from './world.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi } from './watertaxi.js';
+import { SurvivalSoloGame } from './minigames/survivalSolo.js';
 import { GAMES } from './minigames/index.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
@@ -338,8 +339,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[id].resize(innerWidth / innerHeight); }
-    return games[id];
+    const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
+    const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    return games[key];
   };
 
   let mode = 'make';
@@ -1806,17 +1809,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 결과 · 랭킹 ----------
-  async function showResult({ id, title, score, coins, rows }) {
+  async function showResult({ id, title, score, coins, rows, settlement }) {
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
-    const r = await save.submit(id, score, coins);
+    const r = settlement ? { ...settlement, best: score, isBest: false } : await save.submit(id, score, coins);
+    if (settlement && owner === save.owner) { save.setCoins(settlement.coinBalance); void save.refreshCoins(); }
     if (owner !== save.owner) return;
     coins = r.grantedCoins ?? coins;
     if (r.message) toast(r.message);
-    const ranking = await save.ranking(id);
+    const ranking = settlement ? null : await save.ranking(id);
     setTimeout(() => {
       if (owner !== save.owner || mode !== 'mini') return;
-      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking } });
+      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement } });
       if (coins > 0) sfx.coin();
     }, 700);
   }
@@ -3305,6 +3309,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     pickFloor, closeElevator,
     retry, exitMini, quitMini, toggleMap,
     async openRanking(gameId) {
+      if (['survival', 'survivalcoop'].includes(gameId)) { ui.set({ ranking: { gameId, list: null, loading: false } }); return; }
       ui.set({ ranking: { gameId, list: null, loading: true } });
       const r = await save.ranking(gameId);
       if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list: r?.list ?? null, loading: false, online: !!r } });
