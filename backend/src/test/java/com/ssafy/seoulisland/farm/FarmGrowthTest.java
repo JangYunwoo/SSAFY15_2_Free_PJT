@@ -110,6 +110,20 @@ class FarmGrowthTest {
         assertThat(v.harvestable()).isTrue();
     }
 
+    @Test void quick_start_takes_the_first_water_straight_to_the_last_stage_and_ripens_after_the_given_seconds() {
+        var planted = FarmGrowth.plant(Plot.EMPTY, "LETTUCE");
+        var p = FarmGrowth.quickStart(planted, LETTUCE, 30, T0);
+        assertThat(p.stage()).isEqualTo(2);
+        assertThat(p.stageReadyAt()).isEqualTo(T0.plusSeconds(30));
+        var growing = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(29));
+        assertThat(growing.needsWater()).as("기다리는 동안 물 필요 없음").isFalse();
+        assertThat(growing.harvestable()).isFalse();
+        assertThat(FarmGrowth.view(p, LETTUCE, T0.plusSeconds(30)).harvestable()).as("물 한 번 · 30초 뒤 수확").isTrue();
+        assertThat(FarmGrowth.harvest(p, LETTUCE, T0.plusSeconds(30))).isEqualTo(Plot.EMPTY);
+        assertProblem(() -> FarmGrowth.quickStart(p, LETTUCE, 30, T0), "FARM_WATER_NOT_NEEDED");
+        assertProblem(() -> FarmGrowth.quickStart(Plot.EMPTY, LETTUCE, 30, T0), "FARM_WATER_NOT_NEEDED");
+    }
+
     @Test void time_scale_shortens_new_timers_rounding_up_to_at_least_one_second() {
         assertThat(FarmGrowth.duration(120, 6)).isEqualTo(20);
         assertThat(FarmGrowth.duration(180, 6)).isEqualTo(30);

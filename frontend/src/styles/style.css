@@ -1836,6 +1836,9 @@ body.dusk .phone-screen { color: #3A3150; }
 .mail-row.unread { box-shadow: inset 3px 0 0 #EE7FA6, var(--shadow-sm); }
 .mail-row.unread b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #FF5A6E; vertical-align: middle; }
 .mail-row.read { opacity: .72; }
+.mail-attach { grid-column: 2 / span 2; justify-self: start; font-style: normal; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #E4F6D8; color: #3F7A22; }
+.mail-attach.claimed { background: var(--line, #eee); color: var(--sub); font-weight: 600; }
+p.mail-attach { margin: 4px auto 0; display: inline-block; font-size: 14px; padding: 4px 12px; }
 .mail-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-top: 38%; color: var(--fg); }
 .mail-empty .phone-icon { width: 76px; height: 76px; font-size: 36px; }
 .mail-empty b { font-size: 19px; font-weight: var(--weight); }
