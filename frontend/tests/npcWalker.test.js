@@ -85,16 +85,26 @@ test('story summon overrides a remote companion and approaches the local player 
   assert.ok(Math.hypot(w.x, w.z) < Math.hypot(4, 1.5));
 });
 
-test('story companion keeps following without teleporting until phase one ends', () => {
-  const target = { x: 0, z: 6 };
-  const w = walker({ whereIs: () => target });
-  w.summon('me', { x: 4, z: 1.5 });
-  run(w, FOLLOW_SECONDS - 1);
-  const before = { x: w.x, z: w.z };
-  assert.equal(w.keepFollowing('me'), true);
-  assert.deepEqual({ x: w.x, z: w.z }, before, 'renewing follow does not teleport');
-  run(w, 2);
-  assert.equal(w.mode, 'follow');
+test('story staging keeps a quest giver fixed locally without following or remote companion state', () => {
+  const w = walker();
+  w.startRemote();
+
+  assert.equal(w.stage({ x: 27.8, z: 51 }), true);
+  w.update(120);
+
+  assert.equal(w.mode, 'story');
+  assert.equal(w.companion, false);
+  assert.equal(w.followId, null);
+  assert.deepEqual({ x: w.x, z: w.z }, { x: 27.8, z: 51 });
+});
+
+test('story staging rejects invalid coordinates without replacing the current movement mode', () => {
+  const w = walker();
+  w.startRemote();
+
+  assert.equal(w.stage({ x: Number.NaN, z: 51 }), false);
+  assert.equal(w.stage({ x: 27.8, z: Number.POSITIVE_INFINITY }), false);
+  assert.equal(w.mode, 'remote');
 });
 
 test('end (conversation wrap-up) waves goodbye without moving', () => {

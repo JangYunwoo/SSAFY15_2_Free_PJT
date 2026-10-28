@@ -46,7 +46,7 @@ export class NpcWalker {
   constructor({ home, speed, canWalk, route, placeSpot, whereIs, life = () => null, now = () => performance.now() }) {
     Object.assign(this, { home, speed, canWalk, route, placeSpot, whereIs, life, now });
     this.x = home.x; this.z = home.z;
-    this.mode = 'home';        // home · life · hold · catchup · goto · stay · ride · follow · return
+    this.mode = 'home';        // home · life · hold · catchup · goto · stay · ride · follow · return · story
     this.pose = null;          // 마지막으로 따른 계획표 자리 (동작 · 행동)
     this.holdUntil = 0; this.holdBy = null; this.woke = false; this.catchupUntil = 0;
     this.path = null; this.index = 0;
@@ -83,18 +83,17 @@ export class NpcWalker {
     return true;
   }
 
-  // 메인 스토리 동행은 일반 제안의 60초 제한과 달리, 1단계가 끝날 때까지 갱신된다.
-  // 이미 가까이 있을 때 위치를 순간 이동시키지 않고 따라가기 시간만 연장한다.
-  keepFollowing(follow) {
-    if (!follow) return false;
-    if (this.mode !== 'follow' || this.followId !== follow) {
-      this.path = null; this.rm = null; this.remoteMoving = false;
-      this.mode = 'follow'; this.followId = follow; this.companionId = null; this.replanAt = 0;
-    }
-    this.until = this.clock + FOLLOW_SECONDS;
+  // 개인 스토리 전용 분신. 서버 동행/공용 일정에 위치를 보내지 않고 이 화면에만 고정한다.
+  stage({ x, z }) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (this.mode === 'story' && this.x === x && this.z === z) return true;
+    this.x = x; this.z = z; this.path = null; this.rm = null; this.remoteMoving = false;
+    this.mode = 'story'; this.followId = null; this.companionId = null; this.heading = null;
     return true;
   }
 
+  // 메인 스토리 동행은 일반 제안의 60초 제한과 달리, 1단계가 끝날 때까지 갱신된다.
+  // 이미 가까이 있을 때 위치를 순간 이동시키지 않고 따라가기 시간만 연장한다.
   // 서버가 알린 행동. 누른 사람 화면은 HTTP 대답과 섬 알림(나에게만)을 둘 다 받으므로 seq 로 한 번만 함
   // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
   // 번호(seq) 없는 섬 전체 알림(대화 멈춤 hold 등, 4단계)은 같이 다니는 동안 받지 않음 (5-5)

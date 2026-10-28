@@ -55,38 +55,53 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
-    void kimssafyStartsTheStoryBeforeTheFirstWorldPositionIsSaved() {
+    void kimssafyRequiresThePlayerToReachGangnamBeforeStartingTheStory() {
+        assertThatThrownBy(() -> progression.metKimssafy(playerId))
+                .hasMessageContaining("강남");
+        positions.put(playerId, 27.8, 51.0);
         progression.metKimssafy(playerId);
 
         var started = story.get(playerId);
-        assertThat(started.currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
+        assertThat(started.currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
         assertThat(started.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY");
     }
 
     @Test
-    void phaseOneRequiresSixTasksAndKimssafyCheckpointsBeforeReward() {
+    void phaseOneRequiresTheGangnamNpcErrandBeforeReward() {
+        positions.put(playerId, 27.8, 51.0);
         progression.talkedToKimssafy(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
         progression.talkedToKimssafy(playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
 
-        positions.put(playerId, 10, -3);
-        progression.completedGwanghwamunTour(playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_AFTER_TOUR");
-        progression.talkedToKimssafy(playerId);
-        progression.openedMap(playerId);
-        progression.talkedToKimssafy(playerId);
+        assertThatThrownBy(() -> progression.talkedToLocalNpc(playerId))
+                .hasMessageContaining("강남역");
+        positions.put(playerId, 31.0, 50.35);
         progression.talkedToLocalNpc(playerId);
-        progression.talkedToKimssafy(playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
 
-        jdbc.update("""
-                INSERT INTO player_place_discoveries(player_id,place_code,discovery_source)
-                VALUES (?,'gyeongbok','VISIT') ON CONFLICT DO NOTHING
-                """, playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_WITH_DISCOVERY");
+        assertThatThrownBy(() -> progression.checkedCoexPoster(playerId))
+                .hasMessageContaining("코엑스");
+        positions.put(playerId, 50.0, 45.6);
+        progression.checkedCoexPoster(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_GANGNAM_LOCAL");
+        progression.checkedCoexPoster(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_GANGNAM_LOCAL");
+        assertThatThrownBy(() -> progression.talkedToLocalNpc(playerId))
+                .hasMessageContaining("유나");
+        positions.put(playerId, 31.0, 50.35);
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_KIMSSAFY");
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_KIMSSAFY");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
 
+        assertThatThrownBy(() -> progression.talkedToKimssafy(playerId))
+                .hasMessageContaining("김싸피");
+        positions.put(playerId, 27.8, 51.0);
         progression.talkedToKimssafy(playerId);
         var secondPhase = story.get(playerId);
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
@@ -106,8 +121,19 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(1_000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='SEOUL_ARRIVAL_BONUS'", Integer.class, playerId)).isOne();
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("MEET_KIMSSAFY", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
-                        "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+                .contains("MEET_KIMSSAFY", "MEET_GANGNAM_LOCAL", "CHECK_COEX_POSTER",
+                        "REPORT_TO_GANGNAM_LOCAL", "REPORT_GANGNAM_ERRAND");
+    }
+
+    @Test
+    void legacyPhaseOneStepsReconcileIntoTheGangnamFlow() {
+        jdbc.update("UPDATE main_story_progress SET current_step='LEARN_CONTROLS' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
+
+        jdbc.update("UPDATE main_story_progress SET current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
     }
 
     @Test
@@ -121,7 +147,7 @@ class MainStorySixPhasePostgresTest {
         var snapshot = story.get(existingPlayer);
 
         assertThat(snapshot.enrolled()).isTrue();
-        assertThat(snapshot.currentStep()).isEqualTo("ARRIVE_GWANGHWAMUN");
+        assertThat(snapshot.currentStep()).isEqualTo("ARRIVE_GANGNAM");
         assertThat(snapshot.enrollmentType()).isEqualTo("OPT_IN");
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, existingPlayer)).isEqualTo(777);
     }

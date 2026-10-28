@@ -19,6 +19,12 @@ public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
+    private static final double GANGNAM_KIMSSAFY_X = 27.8;
+    private static final double GANGNAM_KIMSSAFY_Z = 51.0;
+    private static final double GANGNAM_YUNA_X = 31.0;
+    private static final double GANGNAM_YUNA_Z = 50.35;
+    private static final double COEX_POSTER_X = 50.0;
+    private static final double COEX_POSTER_Z = 45.6;
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -36,21 +42,22 @@ public class StoryProgressionService {
         Progress p = progress(playerId);
         if (p == null || p.chapter() != 1) return;
         switch (p.step()) {
-            case "ARRIVE_GWANGHWAMUN" -> {
-                completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
-                setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
+            case "ARRIVE_GANGNAM" -> {
+                requireNear(playerId, GANGNAM_KIMSSAFY_X, GANGNAM_KIMSSAFY_Z, 7,
+                        "강남에 있는 김싸피에게 직접 찾아가 말을 걸어 주세요.");
+                completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi", "place", "gangnam"));
+                setStepIf(playerId, "ARRIVE_GANGNAM", "TALK_TO_GANGNAM_LOCAL");
             }
-            case "RETURN_AFTER_TOUR" -> setStepIf(playerId, "RETURN_AFTER_TOUR", "OPEN_MAP");
-            case "RETURN_AFTER_MAP" -> setStepIf(playerId, "RETURN_AFTER_MAP", "TALK_TO_LOCAL");
-            case "RETURN_AFTER_LOCAL" -> setStepIf(playerId, "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
-            case "RETURN_WITH_DISCOVERY" -> {
-                completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
+            case "RETURN_TO_KIMSSAFY" -> {
+                requireNear(playerId, GANGNAM_KIMSSAFY_X, GANGNAM_KIMSSAFY_Z, 7,
+                        "강남에 있는 김싸피에게 돌아가 임무 결과를 보고해 주세요.");
+                completeStep(playerId, 1, "REPORT_GANGNAM_ERRAND", Map.of("npc", "rangi", "place", "gangnam"));
                 rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
                 rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
                 db.sql("""
                         UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY',
                           consecutive_failures=0,assist_level=0,updated_at=now()
-                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
+                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_TO_KIMSSAFY'
                         """).param(playerId).update();
             }
             default -> { /* 수행 중인 과제는 대화만 보여 주고 상태를 건너뛰지 않는다. */ }
@@ -84,9 +91,30 @@ public class StoryProgressionService {
     public void talkedToLocalNpc(UUID playerId) {
         requireActive(playerId);
         requireKimssafyTutorial();
-        if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
-        completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL");
+        if (chapter(playerId) != 1) return;
+        String current = step(playerId);
+        if ("TALK_TO_GANGNAM_LOCAL".equals(current)) {
+            requireNear(playerId, GANGNAM_YUNA_X, GANGNAM_YUNA_Z, 7,
+                    "강남역 무대의 연습생 유나에게 직접 말을 걸어 주세요.");
+            completeStep(playerId, 1, "MEET_GANGNAM_LOCAL", Map.of("npc", "kpop", "place", "gangnamstn"));
+            setStepIf(playerId, "TALK_TO_GANGNAM_LOCAL", "CHECK_COEX_POSTER");
+        } else if ("RETURN_TO_GANGNAM_LOCAL".equals(current)) {
+            requireNear(playerId, GANGNAM_YUNA_X, GANGNAM_YUNA_Z, 7,
+                    "강남역 무대의 연습생 유나에게 돌아가 주세요.");
+            completeStep(playerId, 1, "REPORT_TO_GANGNAM_LOCAL", Map.of("npc", "kpop", "place", "gangnamstn"));
+            setStepIf(playerId, "RETURN_TO_GANGNAM_LOCAL", "RETURN_TO_KIMSSAFY");
+        }
+    }
+
+    @Transactional
+    public void checkedCoexPoster(UUID playerId) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"CHECK_COEX_POSTER".equals(step(playerId))) return;
+        requireNear(playerId, COEX_POSTER_X, COEX_POSTER_Z, 9,
+                "코엑스 앞 데모데이 포스터까지 직접 걸어가 확인해 주세요.");
+        completeStep(playerId, 1, "CHECK_COEX_POSTER", Map.of("place", "coex", "verifiedBy", "server_position"));
+        setStepIf(playerId, "CHECK_COEX_POSTER", "RETURN_TO_GANGNAM_LOCAL");
     }
 
     @Transactional
@@ -94,7 +122,7 @@ public class StoryProgressionService {
         requireActive(playerId);
         requireKimssafyTutorial();
         completeStep(playerId, 1, "LEARN_CONTROLS", Map.of("movement", true, "dialog", true, "map", true));
-        if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
+        if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TALK_TO_GANGNAM_LOCAL");
     }
 
     @Transactional
@@ -226,14 +254,12 @@ public class StoryProgressionService {
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
         // 초기 베타에서 1단계 도중이던 계정도 새 여섯 과제를 처음부터 이어 간다.
-        if (p.chapter() == 1 && ("LEARN_CONTROLS".equals(p.step()) || "DISCOVER_FIRST_PLACE".equals(p.step()))
-                && !hasStep(playerId, "TOUR_GWANGHWAMUN")) {
-            setStepIf(playerId, p.step(), "TOUR_GWANGHWAMUN");
+        if (p.chapter() == 1 && "LEARN_CONTROLS".equals(p.step())) {
+            setStepIf(playerId, "LEARN_CONTROLS", "TALK_TO_GANGNAM_LOCAL");
             p = progress(playerId);
         }
-        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
-            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step())) {
+            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "CHECK_COEX_POSTER");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {
@@ -493,7 +519,6 @@ public class StoryProgressionService {
         }
     }
     private boolean hasStep(UUID id, String step) { return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code=?)").params(id, step).query(Boolean.class).single(); }
-    private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean earnedDeliveryBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
               JOIN quest_runs qr ON qr.id=ct.reason_id

@@ -1,6 +1,11 @@
 import { storyApi } from '../api/storyApi.js';
 
 const COPY = {
+  ARRIVE_GANGNAM: '김싸피는 강남역에서 기다리고 있어. 표시된 길을 따라 직접 걸어가 말을 걸어 보자.',
+  TALK_TO_GANGNAM_LOCAL: '김싸피가 소개한 강남역 연습생 유나에게 말을 걸어 첫 지역 임무를 받아 보자.',
+  CHECK_COEX_POSTER: '유나가 부탁한 코엑스 데모데이 포스터를 직접 걸어가 확인해 보자.',
+  RETURN_TO_GANGNAM_LOCAL: '포스터를 확인했어. 강남역 무대의 유나에게 돌아가 알려 주자.',
+  RETURN_TO_KIMSSAFY: '강남 첫 임무를 마쳤어. 김싸피에게 돌아가 결과를 보고하자.',
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 서울섬에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
   TOUR_GWANGHWAMUN: '우선 나랑 광화문광장을 한 바퀴 걸어 보자. 자유롭게 둘러본 뒤 다시 말을 걸어 줘.',
   RETURN_AFTER_TOUR: '광화문 산책을 마쳤어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
@@ -37,6 +42,11 @@ const COPY = {
 };
 
 const STEP_META = {
+  ARRIVE_GANGNAM: ['강남의 김싸피 찾아가기', COPY.ARRIVE_GANGNAM],
+  TALK_TO_GANGNAM_LOCAL: ['연습생 유나에게 임무 받기', COPY.TALK_TO_GANGNAM_LOCAL],
+  CHECK_COEX_POSTER: ['코엑스 데모데이 포스터 확인', COPY.CHECK_COEX_POSTER],
+  RETURN_TO_GANGNAM_LOCAL: ['유나에게 포스터 확인 보고', COPY.RETURN_TO_GANGNAM_LOCAL],
+  RETURN_TO_KIMSSAFY: ['김싸피에게 강남 임무 보고', COPY.RETURN_TO_KIMSSAFY],
   ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어 서울 생활 안내를 시작하자.'],
   TOUR_GWANGHWAMUN: ['광화문광장 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
   RETURN_AFTER_TOUR: ['산책을 마치고 김싸피에게 보고하기', COPY.RETURN_AFTER_TOUR],
@@ -80,7 +90,7 @@ const LIVELIHOODS = [
 ];
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '보물 받기']],
+  1: [['MEET_KIMSSAFY', '강남의 김싸피 만나기'], ['MEET_GANGNAM_LOCAL', '연습생 유나 만나기'], ['CHECK_COEX_POSTER', '코엑스 포스터 확인'], ['REPORT_TO_GANGNAM_LOCAL', '유나에게 보고'], ['REPORT_GANGNAM_ERRAND', '김싸피에게 최종 보고']],
   2: LIVELIHOODS,
   3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
   4: [['BUY_FIRST_HOME', '집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['INVITE_NPC_HOME', '초대 준비'], ['TALK_WITH_AI_NPC', 'AI 주민 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
@@ -173,6 +183,7 @@ export class MainStory {
   completeTour() { return this.mutate('completeGwanghwamunTour'); }
   mapOpened() { return this.mutate('mapOpened'); }
   localNpcTalked() { return this.mutate('localNpcTalked'); }
+  coexPosterChecked() { return this.mutate('coexPosterChecked'); }
   optIn() { return this.mutate('optIn'); }
   tutorial() { return this.mutate('tutorialComplete'); }
   license() { return this.mutate('license'); }
@@ -181,7 +192,7 @@ export class MainStory {
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
   mission() {
     const s = this.snapshot;
-    const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';
+    const step = s?.currentStep || 'ARRIVE_GANGNAM';
     const [title, objective] = STEP_META[step] || ['새로운 임무 확인하기', COPY[step] || '김싸피에게 말을 걸어 다음 안내를 확인해 보자.'];
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
@@ -208,6 +219,10 @@ export class MainStory {
     if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
       buttons.push({ action: 'main_story_accept', label: STEP_META[s.currentStep][2] });
     }
+    if (s.currentStep === 'TALK_TO_GANGNAM_LOCAL') buttons.push({ action: 'main_story_job_gangnam-local', label: '유나에게 가는 길 보기' });
+    if (s.currentStep === 'CHECK_COEX_POSTER') buttons.push({ action: 'main_story_gangnam_errand', label: '코엑스 포스터 확인하러 가기' });
+    if (s.currentStep === 'RETURN_TO_GANGNAM_LOCAL') buttons.push({ action: 'main_story_job_gangnam-local', label: '유나에게 돌아가기' });
+    if (s.currentStep === 'RETURN_TO_KIMSSAFY') buttons.push({ action: 'main_story_job_kimssafy', label: '김싸피에게 돌아가기' });
     const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'], TRY_FISHING: ['fishing', '노량진으로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'] };
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
     if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 위치 확인' });
@@ -221,9 +236,9 @@ export class MainStory {
     const phaseTwoIntro = s.currentChapter === 2
       ? `서울 상경은 끝났어! ${firstTreasure ? '첫 번째 보물과 ' : ''}정착 지원금을 챙겼지. 이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
-    return { speech: `${phaseTwoIntro}${COPY[s.currentStep] || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
+    return { speech: `${phaseTwoIntro}${COPY[s.currentStep] || COPY.ARRIVE_GANGNAM}${hint}`, mission: this.mission(), buttons };
   }
-  objective() { return COPY[this.snapshot?.currentStep] || COPY.ARRIVE_GWANGHWAMUN; }
+  objective() { return COPY[this.snapshot?.currentStep] || COPY.ARRIVE_GANGNAM; }
 }
 
 export const mainStory = new MainStory();
