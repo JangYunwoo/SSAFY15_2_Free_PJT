@@ -18,6 +18,7 @@ const GUIDE_LABEL = {
 };
 
 export default function MainStoryCard({ engine }) {
+  const [collapsed, setCollapsed] = useState(false);
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
@@ -56,8 +57,14 @@ export default function MainStoryCard({ engine }) {
   const actionable = !!GUIDE_LABEL[snapshot.currentStep];
   return <>
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => mainStory.acknowledgeCompletion()} />}
-    {!covered && <aside className="tutorial-card main-story-card" aria-live="polite" aria-label="서울쥐 메인 스토리">
-    <p className="tutorial-progress">서울쥐 메인 스토리 · 보물 {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</p>
+    {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
+    <div className="main-story-card-head">
+      <p className="tutorial-progress">서울쥐 메인 스토리 · 보물 {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</p>
+      <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
+        {collapsed ? '메인 스토리 열기' : '접기'}
+      </button>
+    </div>
+    {!collapsed && <div id="main-story-card-content">
     <ol className="main-story-phases">
       {snapshot.phases.map((phase) => <li key={phase.code} className={phase.status.toLowerCase()} aria-current={phase.status === 'ACTIVE' ? 'step' : undefined}>
         <span>{phase.status === 'COMPLETED' ? '✓' : phase.chapter}</span>{phase.title}
@@ -82,6 +89,7 @@ export default function MainStoryCard({ engine }) {
     </div>}
     {actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => void act()}>{GUIDE_LABEL[snapshot.currentStep]}</button>}
+    </div>}
     </div>}
     </aside>}
   </>;
