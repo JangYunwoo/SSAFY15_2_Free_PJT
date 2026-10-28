@@ -15,6 +15,10 @@ cd "$(dirname "$0")"
 diagnose_backend() {
   [ -n "${CI_JOB_ID:-}" ] || return 0
   docker ps --format '{{.Names}} {{.Ports}}'
+  for backend in seoulisland-backend-blue seoulisland-backend-green; do
+    docker inspect --format 'backend={{.Name}} networks={{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$backend" 2>/dev/null || continue
+    docker logs --since 20m "$backend" 2>&1 | grep -E 'Laya unavailable|Laya HTTP endpoint' | tail -8 || true
+  done
   docker inspect --format 'model status={{.State.Status}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} network={{.HostConfig.NetworkMode}}' seoulisland-laya-prod || true
   docker logs --tail 50 seoulisland-laya-prod 2>&1 | grep -E 'GET /health|POST /v1/systemone|Serving trained' | tail -12 || true
   sudo -n journalctl -u seoulisland-backend-blue -u seoulisland-backend-green --since '15 minutes ago' --no-pager 2>/dev/null | grep -E 'Laya unavailable|Laya HTTP endpoint' | tail -8 || true
