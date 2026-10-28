@@ -101,6 +101,14 @@ class GitLabLoginTest {
         return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> getGame(String path, String cookie) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
+        if (cookie != null) {
+            b.header("Cookie", cookie);
+        }
+        return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private static String cookie(HttpResponse<?> res, String fallback) {
         return res.headers().firstValue("Set-Cookie").map(c -> c.split(";", 2)[0]).orElse(fallback);
     }
@@ -129,6 +137,42 @@ class GitLabLoginTest {
         HttpResponse<String> res = get("/api/v1/admin/auth/config", null);
         assertThat(res.statusCode()).isEqualTo(200);
         assertThat(res.body()).contains("\"gitlab\":true");
+    }
+
+    @Test
+    @DisplayName("게임 OAuth 설정이 없으면 활성화된 관리자 GitLab 앱으로 일반 회원 로그인을 이어 간다")
+    void gameLoginFallsBackToAdminOAuthApplication() throws Exception {
+        HttpResponse<String> config = getGame("/api/v1/auth/gitlab/config", null);
+        assertThat(config.statusCode()).isEqualTo(200);
+        assertThat(config.body()).contains("\"enabled\":true");
+
+        HttpResponse<String> gameStart = getGame("/api/v1/auth/gitlab/start", null);
+        assertThat(gameStart.statusCode()).isEqualTo(302);
+        assertThat(gameStart.headers().firstValue("Location").orElseThrow())
+                .isEqualTo("/api/v1/admin/auth/gitlab/start?target=game");
+
+        USER.set("gameplayer");
+        HttpResponse<String> oauthStart = get("/api/v1/admin/auth/gitlab/start?target=game", null);
+        String location = oauthStart.headers().firstValue("Location").orElseThrow();
+        Matcher matcher = Pattern.compile("state=([0-9a-f]+)").matcher(location);
+        assertThat(matcher.find()).isTrue();
+        String consoleCookie = cookie(oauthStart, null);
+
+        HttpResponse<String> callback = get(
+                "/api/v1/admin/auth/gitlab/callback?code=abc&state=" + matcher.group(1), consoleCookie);
+        assertThat(callback.statusCode()).isEqualTo(302);
+        assertThat(callback.headers().firstValue("Location").orElseThrow()).isEqualTo("/");
+        String gameCookie = callback.headers().allValues("Set-Cookie").stream()
+                .map(value -> value.split(";", 2)[0])
+                .filter(value -> value.startsWith("SEOULISLAND_SESSION="))
+                .findFirst().orElseThrow();
+
+        HttpResponse<String> me = getGame("/api/v1/me", gameCookie);
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(me.body()).contains("gameplay");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM auth_identities WHERE provider='GITLAB' AND provider_subject='gameplayer'",
+                Integer.class)).isEqualTo(1);
     }
 
     @Test
