@@ -45,7 +45,7 @@ class AdminPlayerApiTest {
         return new AdminFixtures(api(), jdbc);
     }
 
-    private Res adjust(Who admin, Who target, long amount, String key) {
+    private Res adjust(Who admin, Who target, Object amount, String key) {
         Map<String, String> headers = new HashMap<>(fx().headers(admin));
         headers.put("Idempotency-Key", key);
         return api().sendWithHeaders("POST", "/api/v1/admin/players/" + target.playerId() + "/coin-adjustments",
@@ -133,7 +133,7 @@ class AdminPlayerApiTest {
 
         Res first = adjust(admin, target, 5_000, k);
         assertThat(first.status()).as(first.body().toString()).isEqualTo(201);
-        assertThat(((Number) first.body().get("balanceAfter")).longValue()).isEqualTo(before + 5_000);
+        assertThat(first.body().get("balanceAfter")).isEqualTo(Long.toString(before + 5_000));
         Res again = adjust(admin, target, 5_000, k);
         assertThat(again.status()).isEqualTo(201);
         assertThat(again.body().get("transactionId")).isEqualTo(first.body().get("transactionId"));
@@ -178,18 +178,22 @@ class AdminPlayerApiTest {
     }
 
     @Test
-    @DisplayName("한도: 한 번 10만, 관리자 하루 100만을 넘으면 거절")
-    void 한도() {
+    @DisplayName("벨 조정은 signed 64-bit 전체 범위를 정확히 처리하고 오버플로를 거절")
+    void signed_64_bit_범위() {
         Who admin = fx().admin();
         Who target = fx().member();
-        assertThat(adjust(admin, target, 100_001, key()).code()).isEqualTo("ADMIN_SINGLE_LIMIT");
-        for (int i = 0; i < 10; i++) {
-            assertThat(adjust(admin, target, i % 2 == 0 ? 100_000 : -100_000, key()).status()).isEqualTo(201);
-        }
-        // 지급·회수 절댓값 합으로 센다
-        assertThat(adjust(admin, target, 1, key()).code()).isEqualTo("ADMIN_DAILY_LIMIT");
-        // 다른 관리자는 따로 센다
-        assertThat(adjust(fx().admin(), target, 1, key()).status()).isEqualTo(201);
+        long amountToMax = Long.MAX_VALUE - balance(target);
+        Res max = adjust(admin, target, Long.toString(amountToMax), key());
+        assertThat(max.status()).isEqualTo(201);
+        assertThat(max.body().get("balanceAfter")).isEqualTo(Long.toString(Long.MAX_VALUE));
+        Res overflow = adjust(admin, target, "1", key());
+        assertThat(overflow.status()).isEqualTo(409);
+        assertThat(overflow.code()).isEqualTo("COIN_RANGE_EXCEEDED");
+        assertThat(balance(target)).isEqualTo(Long.MAX_VALUE);
+        Res zero = adjust(admin, target, Long.toString(-Long.MAX_VALUE), key());
+        assertThat(zero.status()).isEqualTo(201);
+        assertThat(zero.body().get("balanceAfter")).isEqualTo("0");
+        assertThat(balance(target)).isZero();
     }
 
     @Test
@@ -205,6 +209,7 @@ class AdminPlayerApiTest {
         Res noReason = api().sendWithHeaders("POST", "/api/v1/admin/players/" + target.playerId() + "/coin-adjustments",
                 Map.of("amount", 10, "reason", " "), headers);
         assertThat(noReason.status()).isEqualTo(400);
+        assertThat(adjust(admin, target, 0, key()).code()).isEqualTo("INVALID_AMOUNT");
     }
 
     @Test
@@ -243,7 +248,26 @@ class AdminPlayerApiTest {
     }
 
     @Test
-    @DisplayName("칭호는 빈 값·20자 초과·잘못된 색·빈 사유를 거절하고 일반 회원은 지정할 수 없다")
+    @DisplayName("관리자는 칭호 없이 이름 색상만 꾸밀 수 있다")
+    void 관리자_이름만_꾸미기() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        String path = "/api/v1/admin/players/" + target.playerId() + "/title";
+
+        Res set = fx().call(admin, "PUT", path, Map.of("title", "", "color", "#2563EB", "colorTarget", "NAME", "reason", "운영 꾸미기"));
+        assertThat(set.status()).as(set.body().toString()).isEqualTo(200);
+        assertThat(set.body()).containsEntry("title", "").containsEntry("color", "#2563EB").containsEntry("colorTarget", "NAME");
+        assertThat(racingRewards.titles(java.time.Instant.now())).anySatisfy(row -> {
+            assertThat(row.playerId()).isEqualTo(target.playerId());
+            assertThat(row.title()).isEmpty();
+            assertThat(row.color()).isEqualTo("#2563EB");
+            assertThat(row.colorTarget()).isEqualTo("NAME");
+            assertThat(row.custom()).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("칭호 모드의 빈 값·20자 초과·잘못된 색·빈 사유를 거절하고 일반 회원은 지정할 수 없다")
     void 칭호_입력과_권한() {
         Who admin = fx().admin();
         Who target = fx().member();
@@ -267,6 +291,6 @@ class AdminPlayerApiTest {
         assertThat(res.status()).isEqualTo(200);
         List<Object> actions = res.list("actions");
         assertThat(actions).hasSize(2);
-        assertThat(((Map<?, ?>) ((Map<?, ?>) actions.get(0)).get("payload")).get("amount")).isEqualTo(20);
+        assertThat(((Map<?, ?>) ((Map<?, ?>) actions.get(0)).get("payload")).get("amount")).isEqualTo("20");
     }
 }

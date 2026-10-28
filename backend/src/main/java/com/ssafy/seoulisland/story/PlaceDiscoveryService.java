@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.island.IslandPositions;
+import com.ssafy.seoulisland.admin.AdminGuard;
 
 @Service
 public class PlaceDiscoveryService {
@@ -17,11 +18,13 @@ public class PlaceDiscoveryService {
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
+    private final AdminGuard admins;
 
-    public PlaceDiscoveryService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features) {
+    public PlaceDiscoveryService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features, AdminGuard admins) {
         this.db = db;
         this.positions = positions;
         this.features = features;
+        this.admins = admins;
     }
 
     public record Discovery(String placeCode, String displayName, String source) {}
@@ -95,7 +98,7 @@ public class PlaceDiscoveryService {
     }
 
     private boolean restricted(UUID playerId) {
-        return features.mainStory() && features.placeDiscovery()
+        return !admins.isActiveAdminPlayer(playerId) && features.mainStory() && features.placeDiscovery()
                 && db.sql("SELECT EXISTS(SELECT 1 FROM main_story_progress WHERE player_id=?)")
                     .param(playerId).query(Boolean.class).single();
     }

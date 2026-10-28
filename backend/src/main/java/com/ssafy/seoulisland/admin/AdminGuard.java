@@ -24,6 +24,10 @@ public class AdminGuard {
 
     private static final String ACTIVE_ADMIN_SQL =
             "SELECT EXISTS(SELECT 1 FROM accounts WHERE id = ? AND role = 'ADMIN' AND status = 'ACTIVE')";
+    private static final String ACTIVE_ADMIN_PLAYER_SQL = """
+            SELECT EXISTS(SELECT 1 FROM players p JOIN accounts a ON a.id = p.account_id
+                           WHERE p.id = ? AND a.role = 'ADMIN' AND a.status = 'ACTIVE')
+            """;
     private static final String GITLAB_ADMIN_SQL = """
             SELECT EXISTS(SELECT 1 FROM accounts a JOIN auth_identities ai ON ai.account_id = a.id
                            WHERE a.id = ? AND a.role = 'ADMIN' AND a.status = 'ACTIVE'
@@ -46,6 +50,12 @@ public class AdminGuard {
                 ? db.sql(GITLAB_ADMIN_SQL).params(accountId, allowedArray()).query(Boolean.class).single()
                 : db.sql(ACTIVE_ADMIN_SQL).param(accountId).query(Boolean.class).single();
         return Boolean.TRUE.equals(ok);
+    }
+
+    /** Game-side privilege check. Reads current DB role on every request so revocation is immediate. */
+    public boolean isActiveAdminPlayer(UUID playerId) {
+        if (playerId == null) return false;
+        return Boolean.TRUE.equals(db.sql(ACTIVE_ADMIN_PLAYER_SQL).param(playerId).query(Boolean.class).single());
     }
 
     /** 관리자 플레이어 id 전부 (점검 중에도 들어올 수 있는 사람) */

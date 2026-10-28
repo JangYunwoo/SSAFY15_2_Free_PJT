@@ -31,6 +31,21 @@ test('own custom title is shown above the local character with its admin-selecte
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('name-only decoration colors the local name without showing a title separator', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '', color: '#2563EB', colorTarget: 'NAME', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  invalidateRacingTitles(); racingTitleOf('나');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  try {
+    const { others, step, pose } = setup();
+    step(pose(null));
+    assert.equal(others.me.tag.label.hidden, false);
+    assert.equal(others.me.tag.label.textContent, '나');
+    assert.equal(others.me.tag.label.style['--title-color'], '#2563EB');
+    assert.equal(others.me.tag.label.dataset.colorTarget, 'NAME');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 const bodyShown = (av) => av.root.children.some((c) => c.visible);
 const allShown = (av) => av.root.children.every((c) => c.visible);
 

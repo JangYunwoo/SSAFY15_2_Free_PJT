@@ -24,7 +24,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * 유저 한 화면의 "바로 조치" 버튼 (docs/designs/server-scale-and-admin.md F-3). 모두 사유 필수 · 감사 로그 한 줄.
  *
  * <ul>
- *   <li>우편 보내기: 폰 메일 한 통 + (선택) 코인 첨부. 첨부는 코인 조정과 같은 한도 · 원장 · Idempotency-Key</li>
+ *   <li>우편 보내기: 폰 메일 한 통 + (선택) 코인 첨부. 첨부는 코인 조정과 같은 원장 · Idempotency-Key</li>
  *   <li>지금 섬에서 내보내기: 안내 후 끊음. 다시 들어오는 건 막지 않는다 (막으려면 이용 정지)</li>
  *   <li>닉네임 초기화: 안전한 기본 이름으로 + 메일 알림. 로그인 세션에 옛 이름이 남아 있어서 세션을 지우고 섬에서 내보낸다</li>
  *   <li>주민 별명 초기화: 이 유저가 주민(NPC)에게 붙인 별명(npc_looks.nickname)을 모두 지운다</li>
@@ -61,7 +61,7 @@ public class AdminActionService {
     }
 
     /** coin: 첨부 벨 (없거나 0 이면 첨부 없음, 음수 불가) */
-    public record Mail(String title, String body, Long coin, String reason) {}
+    public record Mail(String title, String body, Object coin, String reason) {}
 
     @Transactional
     public Result mail(UUID admin, UUID target, Mail in, String key, String ip) {
@@ -74,7 +74,7 @@ public class AdminActionService {
         if (title.isEmpty() || title.length() > TITLE_MAX || body.isEmpty() || body.length() > BODY_MAX) {
             throw new ApiProblem(400, "INVALID_REQUEST", "제목은 1~" + TITLE_MAX + "자, 내용은 1~" + BODY_MAX + "자로 써 주세요.");
         }
-        long coin = in.coin() == null ? 0 : in.coin();
+        long coin = in.coin() == null ? 0 : AdminPlayerService.parseAmount(in.coin());
         if (coin < 0) {
             throw new ApiProblem(400, "INVALID_AMOUNT", "우편에는 벨을 붙여 보내기만 할 수 있어요. 회수는 벨 지급 · 회수에서 하세요.");
         }
@@ -89,21 +89,21 @@ public class AdminActionService {
             data.put("type", "ADMIN_MAIL");
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("playerId", target);
-            res.put("coin", coin);
+            res.put("coin", Long.toString(coin));
             String text = body;
             if (coin > 0) {
                 AdminPlayerService.CoinMove move = players.applyCoin(admin, target, coin, op);
-                data.put("amount", coin);
-                data.put("balance", move.after());
+                data.put("amount", Long.toString(coin));
+                data.put("balance", Long.toString(move.after()));
                 text = body + "\n\n🎁 +" + String.format("%,d", coin) + "벨을 넣어 드렸어요.";
-                res.put("balanceBefore", move.before());
-                res.put("balanceAfter", move.after());
+                res.put("balanceBefore", Long.toString(move.before()));
+                res.put("balanceAfter", Long.toString(move.after()));
                 res.put("transactionId", move.transactionId());
             }
             mail.send(target, MailService.Kind.ADMIN_NOTICE, title, text, data, "admin-mail:" + op);
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("title", title);
-            payload.put("coin", coin);
+            payload.put("coin", Long.toString(coin));
             if (coin > 0) {
                 payload.put("balanceBefore", res.get("balanceBefore"));
                 payload.put("balanceAfter", res.get("balanceAfter"));
