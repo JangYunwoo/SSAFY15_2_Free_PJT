@@ -17,7 +17,7 @@ test('offers contain distinct kinds and every fifth level guarantees at least ra
     const cards = rollRewards(p, level, () => 0); assert.equal(cards.length, 3); assert.equal(new Set(cards.map((c) => c.kind)).size, 3);
     assert.ok(cards.some((c) => c.rarity === 'rare')); assert.ok(cards.every((c) => c.level === level));
   }
-  p.burstCount=p.pellets=5; p.fireRate=2.5; p.speed=1.7; p.maxHp=p.hp=10;
+  p.crit=p.range=p.dash=p.sustain=5; p.burstCount=p.pellets=5; p.fireRate=2.5; p.speed=1.7; p.maxHp=p.hp=10;
   assert.deepEqual(rollRewards(p, 10, () => 0).map((c) => c.kind), ['power']);
 });
 test('higher tiers apply stronger effects and respect all stat caps', () => {

@@ -32,6 +32,24 @@ class SurvivalServiceTest {
         service.join(b,id,art(),null);service.join(b,id,art(),null);
         assertThat(service.room(id).players).hasSize(2);assertThatThrownBy(()->service.join(c,id,art(),null)).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void sixPlayersCanStartAndSeventhCannotJoin() {
+        var host=player();UUID id=(UUID)service.create(host,"6인 협동",null,art(),null).get("id");
+        List<PlayerPrincipal> team=new ArrayList<>();team.add(host);
+        for(int n=1;n<6;n++){var p=player();team.add(p);service.join(p,id,art(),null);}
+        assertThat(service.room(id).capacity).isEqualTo(6);
+        assertThatThrownBy(()->service.join(player(),id,art(),null)).isInstanceOf(IllegalArgumentException.class);
+        var r=service.room(id);
+        for(var p:team){r.attach(p.playerId(),p.playerId().toString(),1000);r.ready(p.playerId(),true);}
+        r.start(host.playerId(),1000);r.tick(4000);
+        assertThat(r.phase).isEqualTo("playing");assertThat(r.startingPlayers).isEqualTo(6);
+        assertThat(r.view(host.playerId(),4000,false).get("players")).asList().hasSize(6);
+        var mob=new SurvivalMatch.Mob();mob.contributors.addAll(team.stream().map(PlayerPrincipal::playerId).toList());
+        r.award(mob,host.playerId(),4000);
+        for(var p:team)assertThat(r.member(p.playerId()).xp).isEqualTo(2);
+    }
+    @Test void roomCapacityOutsideTwoToSixIsRejected() {
+        for(int capacity:new int[]{1,7})assertThatThrownBy(()->service.create(player(),"방",capacity,art(),null)).isInstanceOf(IllegalArgumentException.class);
+    }
     @Test void expiredUnconnectedWaitingMemberDoesNotLeaveOrphanMembership(){
         var p=player();UUID id=(UUID)service.create(p,"연결 대기",2,art(),null).get("id");
         service.room(id).member(p.playerId()).detachedAt=System.currentTimeMillis()-31_000;service.tick();

@@ -1,12 +1,76 @@
 {
   "bands": [
-    { "minLevel": 2, "weights": [80, 20, 0] },
-    { "minLevel": 5, "weights": [55, 40, 5] },
-    { "minLevel": 10, "weights": [30, 50, 20] }
+    {
+      "minLevel": 2,
+      "weights": [
+        80,
+        20,
+        0
+      ]
+    },
+    {
+      "minLevel": 5,
+      "weights": [
+        55,
+        40,
+        5
+      ]
+    },
+    {
+      "minLevel": 10,
+      "weights": [
+        30,
+        50,
+        20
+      ]
+    }
   ],
   "tiers": [
-    { "id": "common", "name": "일반", "power": 0.22, "haste": 0.15, "speed": 0.12, "maxHp": 1, "heal": 2, "burst": 1, "pellets": 1, "shotPower": 0 },
-    { "id": "rare", "name": "희귀", "power": 0.32, "haste": 0.22, "speed": 0.16, "maxHp": 2, "heal": 3, "burst": 1, "pellets": 1, "shotPower": 0.08 },
-    { "id": "legendary", "name": "전설", "power": 0.45, "haste": 0.30, "speed": 0.20, "maxHp": 3, "heal": 5, "burst": 2, "pellets": 2, "shotPower": 0.16 }
-  ]
+    {
+      "id": "common",
+      "name": "일반",
+      "power": 0.22,
+      "haste": 0.15,
+      "speed": 0.12,
+      "maxHp": 1,
+      "heal": 2,
+      "burst": 1,
+      "pellets": 1,
+      "shotPower": 0
+    },
+    {
+      "id": "rare",
+      "name": "희귀",
+      "power": 0.32,
+      "haste": 0.22,
+      "speed": 0.16,
+      "maxHp": 2,
+      "heal": 3,
+      "burst": 1,
+      "pellets": 1,
+      "shotPower": 0.08
+    },
+    {
+      "id": "legendary",
+      "name": "전설",
+      "power": 0.45,
+      "haste": 0.3,
+      "speed": 0.2,
+      "maxHp": 3,
+      "heal": 5,
+      "burst": 2,
+      "pellets": 2,
+      "shotPower": 0.16
+    }
+  ],
+  "extras": {
+    "cap": 5,
+    "critChance": 0.08,
+    "rangeSpeed": 0.12,
+    "rangeLife": 0.1,
+    "dashReduction": 0.25,
+    "sustainBase": 12,
+    "sustainReduction": 2,
+    "sustainMin": 3
+  }
 }

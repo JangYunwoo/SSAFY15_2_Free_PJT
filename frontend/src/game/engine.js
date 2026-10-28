@@ -337,7 +337,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer() } }); games[id].resize(innerWidth / innerHeight); }
+    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[id].resize(innerWidth / innerHeight); }
     return games[id];
   };
 
@@ -3496,12 +3496,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       transition(() => setMode('mini'));
     },
     openSurvivalCoop() {
-      if (mode !== 'world') return;
+      const fromSelector = mode === 'mini' && mini?.meta.id === 'survival' && mini.state === 'choose' && !mini.chosen;
+      if (mode !== 'world' && !fromSelector) return;
       if (!save.authenticated) { toast('로그인한 뒤 협동 생존에 참가해 주세요'); return; }
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
       ui.set({ bag: null, questLog: null, npcBook: null, garage: null, ranking: null, phone: null, photo: null });
-      miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survivalcoop');
+      if (fromSelector) mini.leave();
+      else miniEntry = { ret: [player.position.x, player.position.z] };
+      mini = getGame('survivalcoop');
       transition(() => setMode('mini'));
     },
     openBattleRoyale() {
