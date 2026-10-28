@@ -31,6 +31,7 @@ import com.ssafy.seoulisland.minigame.MinigameDtos.RankingEntry;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitResult;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
+import com.ssafy.seoulisland.story.ContentTierGate;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -62,14 +63,16 @@ public class MinigameService {
     private final TransactionTemplate tx;
     private final DailyGameRewardCap rewardCap;
     private final MeterRegistry meters;
+    private final ContentTierGate tierGate;
     private volatile LocalDate legacyUntil;
 
     public MinigameService(JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap, MeterRegistry meters,
-            @Value("${app.games.legacy-submit-until:2026-11-01}") LocalDate legacyUntil) {
+            ContentTierGate tierGate, @Value("${app.games.legacy-submit-until:2026-11-01}") LocalDate legacyUntil) {
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
         this.rewardCap = rewardCap;
         this.meters = meters;
+        this.tierGate = tierGate;
         this.legacyUntil = legacyUntil;
     }
 
@@ -90,6 +93,8 @@ public class MinigameService {
 
     public Ticket start(UUID playerId, String gameId) {
         soloGame(gameId);
+        // 콘텐츠 등급 잠금 (app.story.features.content-tier-gates, 기본 꺼짐): 잠긴 등급은 티켓을 주지 않는다. 지금 임무가 요구하는 판은 예외.
+        tierGate.requirePlayable(playerId, gameId);
         return tx.execute(status -> {
             lockPlayer(playerId);
             db.sql("UPDATE minigame_runs SET status='ABANDONED' WHERE player_id=? AND status='OPEN'").param(playerId).update();

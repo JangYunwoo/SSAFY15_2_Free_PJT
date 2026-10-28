@@ -845,9 +845,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
+  // 콘텐츠 등급(C/B/A) 잠금: 입구는 보이되 화면은 열지 않고 정확한 해금 조건만 알린다 (게이트 꺼짐 · 임무가 요구하는 판은 통과)
+  function tierLocked(code) {
+    const message = mainStory.tierLock(code);
+    if (!message) return false;
+    sfx.miss();
+    toast(message);
+    return true;
+  }
   //  companion: 섬 주민과 같이 달리기 (NPC 7단계) — 메뉴 없이 바로 그 주민과 한 판, 끝나면 섬으로
   function enterRacing(entry, companion) {
-    if (storyLocked('RACING', '레이싱 센터')) return;
+    if (storyLocked('RACING', '레이싱 센터') || tierLocked('RACING')) return;
     if (racing) return;
     keys.clear(); closeDialog(); hideHint();
     miniEntry = entry; racing = true;
@@ -1243,7 +1251,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // [이야기하기]: 미니 놀이 주인(주민)과 대화창으로 (LLM · 노트 대화, 미니 놀이 입장은 그대로 [할래!])
     if (c === 'talk' && it?.resident) { const r = llmNpcs.get(it.resident); if (r) { sfx.click(); openDialog(r.it); return; } }
     if (c === 'yes' && it?.game === 'racing') { sfx.open(); enterRacing(it); } // 레이싱 센터는 전체 화면 (주인 부릉이 입구 창을 받음)
-    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임')) return; sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
+    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game)) return; sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
 
@@ -1283,11 +1291,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('realty', { parcelId: nearest.parcelId });
       return;
     }
-    if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사')) farm.interact(nearest); return; }
-    if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임')) coop.interact(nearest); return; }
+    if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사') && !tierLocked('FARMING')) farm.interact(nearest); return; }
+    if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
-    if (nearest.kind === 'casino') { api.openCasino(); return; }
+    if (nearest.kind === 'casino') { if (!tierLocked('CASINO')) api.openCasino(); return; }
     if (nearest.kind === 'quest') { if (storyLocked('DELIVERY', '배달 퀘스트')) return; sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
     if (nearest.kind === 'fruit') { if (!storyLocked('DELIVERY', '배달 퀘스트')) quest.pick(nearest); return; }
     if (nearest.kind === 'subway') { sfx.open(); openSubway(nearest.station); }
@@ -1314,11 +1322,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
-    if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시')) startSeaFishing(nearest.spot); return; }
+    if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시') && !tierLocked('FISHING')) startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
       if (nearest.game === 'racing') { sfx.open(); enterRacing(nearest); return; }
-      if (storyLocked('MINIGAMES', '미니게임')) return;
+      if (storyLocked('MINIGAMES', '미니게임') || tierLocked(nearest.game)) return;
       sfx.open(); miniEntry = nearest; mini = getGame(nearest.game);
       transition(() => setMode('mini'));
     }
@@ -1625,12 +1633,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ phone: { app: 'learning', onsite: true }, bag: null, questLog: null, npcBook: null });
     }
     else if (n.kind === 'leaveStudy') { sfx.click(); interior.standStudy?.(); }
-    else if (n.kind === 'farmPlot') farm.interact(n);
+    else if (n.kind === 'farmPlot') { if (!tierLocked('FARMING')) farm.interact(n); }
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
-    else if (n.kind === 'slot') { sfx.open(); api.openCasino(); }
-    else if (n.kind === 'roulette') { sfx.open(); api.openRoulette(); }
-    else if (n.kind === 'poker') { sfx.open(); api.openPoker(); }
+    else if (n.kind === 'slot') { if (!tierLocked('CASINO')) { sfx.open(); api.openCasino(); } }
+    else if (n.kind === 'roulette') { if (!tierLocked('CASINO')) { sfx.open(); api.openRoulette(); } }
+    else if (n.kind === 'poker') { if (!tierLocked('CASINO')) { sfx.open(); api.openPoker(); } }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
     else if (n.kind === 'fish-buyer') {
       sfx.click();

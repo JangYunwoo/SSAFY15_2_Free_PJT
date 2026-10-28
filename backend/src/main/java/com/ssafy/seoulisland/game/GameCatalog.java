@@ -30,12 +30,13 @@ import com.ssafy.seoulisland.global.error.ApiException;
 public final class GameCatalog {
 
     /**
+     * @param tier        콘텐츠 등급 (C/B/A, 메인스토리.MD "콘텐츠 등급") — 메인 차수를 끝내야 자유 이용
      * @param solo        섬 미니게임 티켓으로 제출하는 혼자 게임인지 (멀티 · 별도 경로 게임은 false)
      * @param minSeconds  티켓 뒤 최소 시간 (초)
      * @param perSecond   지난 서버 1초당 받을 수 있는 최고 점수
      * @param burst       끝날 때 한 번에 받는 보너스까지 덮는 덤
      */
-    public record Game(String id, String title, int maxCoins, boolean solo, int minSeconds, int perSecond, int burst) {
+    public record Game(String id, String title, ContentTier tier, int maxCoins, boolean solo, int minSeconds, int perSecond, int burst) {
         /** 지난 시간(초) 동안 낼 수 있는 가장 높은 점수 */
         public long maxScore(double elapsedSeconds) {
             return burst + (long) Math.ceil(perSecond * Math.max(0, elapsedSeconds));
@@ -45,40 +46,40 @@ public final class GameCatalog {
     private static final Map<String, Game> GAMES = new LinkedHashMap<>();
 
     static {
-        solo("fruit", "과일 받기", 3, 30, 20);
-        solo("fish", "낚시", 60, 20, 60);
-        solo("chicken", "닭 몰이", 3, 10, 150);
-        solo("bug", "벌레 잡기", 32, 20, 10);
-        solo("soccer", "3:3 축구", 72, 8, 60);
-        solo("duckboat", "오리배 레이스", 3, 4, 150);
-        solo("locks", "사랑의 자물쇠 찾기", 3, 25, 150);
-        solo("catchball", "고척돔 캐치볼", 3, 25, 40);
-        solo("feed", "동물 먹이 주기", 3, 40, 40);
-        add("kart", "면허시험장 카트");
-        solo("karaoke", "코인노래방", 3, 25, 20);
-        solo("guide", "명동 길 안내", 3, 30, 40);
-        solo("parade", "지구촌 축제 퍼레이드", 3, 20, 40);
-        solo("flight", "DS1017 비행기 조종", 3, 10, 160);
-        solo("fashion", "성수동 스트리트 스냅", 3, 25, 50);
-        solo("claw", "홍대 인형뽑기", 3, 10, 400);
-        solo("homerun", "잠실 홈런 더비", 3, 40, 300);
-        solo("conductor", "예술의전당 지휘자", 48, 20, 20);
-        solo("kpop", "강남 K-팝 포즈 챌린지", 3, 30, 40);
-        solo("factory", "가산 로봇 공장", 3, 30, 40);
-        solo("garden", "서울식물원 물 주기", 3, 30, 40);
-        solo("stairs", "63빌딩 무한의 계단", 3, 10, 240);
-        GAMES.put("survival", new Game("survival", "그림 총 서바이벌", 0, false, 0, 0, 0));
-        GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", 0, false, 0, 0, 0));
+        solo("fruit", "과일 받기", ContentTier.C, 3, 30, 20);
+        solo("fish", "낚시", ContentTier.C, 60, 20, 60);
+        solo("chicken", "닭 몰이", ContentTier.C, 3, 10, 150);
+        solo("bug", "벌레 잡기", ContentTier.C, 32, 20, 10);
+        solo("soccer", "3:3 축구", ContentTier.B, 72, 8, 60);
+        solo("duckboat", "오리배 레이스", ContentTier.B, 3, 4, 150);
+        solo("locks", "사랑의 자물쇠 찾기", ContentTier.C, 3, 25, 150);
+        solo("catchball", "고척돔 캐치볼", ContentTier.C, 3, 25, 40);
+        solo("feed", "동물 먹이 주기", ContentTier.C, 3, 40, 40);
+        add("kart", "면허시험장 카트", ContentTier.B);
+        solo("karaoke", "코인노래방", ContentTier.C, 3, 25, 20);
+        solo("guide", "명동 길 안내", ContentTier.C, 3, 30, 40);
+        solo("parade", "지구촌 축제 퍼레이드", ContentTier.C, 3, 20, 40);
+        solo("flight", "DS1017 비행기 조종", ContentTier.C, 3, 10, 160);
+        solo("fashion", "성수동 스트리트 스냅", ContentTier.C, 3, 25, 50);
+        solo("claw", "홍대 인형뽑기", ContentTier.C, 3, 10, 400);
+        solo("homerun", "잠실 홈런 더비", ContentTier.C, 3, 40, 300);
+        solo("conductor", "예술의전당 지휘자", ContentTier.C, 48, 20, 20);
+        solo("kpop", "강남 K-팝 포즈 챌린지", ContentTier.C, 3, 30, 40);
+        solo("factory", "가산 로봇 공장", ContentTier.C, 3, 30, 40);
+        solo("garden", "서울식물원 물 주기", ContentTier.C, 3, 30, 40);
+        solo("stairs", "63빌딩 무한의 계단", ContentTier.C, 3, 10, 240);
+        GAMES.put("survival", new Game("survival", "그림 총 서바이벌", ContentTier.A, 0, false, 0, 0, 0));
+        GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", ContentTier.A, 0, false, 0, 0, 0));
     }
 
-    /** 섬 혼자 미니게임: (id, 이름, 최소 초, 초당 점수, 덤). 근거는 클래스 설명 · 설계 문서 S9 표. */
-    private static void solo(String id, String title, int minSeconds, int perSecond, int burst) {
-        GAMES.put(id, new Game(id, title, 2000, true, minSeconds, perSecond, burst));
+    /** 섬 혼자 미니게임: (id, 이름, 등급, 최소 초, 초당 점수, 덤). 근거는 클래스 설명 · 설계 문서 S9 표. */
+    private static void solo(String id, String title, ContentTier tier, int minSeconds, int perSecond, int burst) {
+        GAMES.put(id, new Game(id, title, tier, 2000, true, minSeconds, perSecond, burst));
     }
 
     /** 티켓 없이 따로 기록되는 옛 게임 (카트: 레이싱 리그로 옮겨 감) */
-    private static void add(String id, String title) {
-        GAMES.put(id, new Game(id, title, 2000, false, 0, 0, 0));
+    private static void add(String id, String title, ContentTier tier) {
+        GAMES.put(id, new Game(id, title, tier, 2000, false, 0, 0, 0));
     }
 
     /** 서버 코인 공식: 화면의 {@code coins = score} 와 같고 한 판 상한 maxCoins. 화면이 보낸 coins 는 무시한다. */

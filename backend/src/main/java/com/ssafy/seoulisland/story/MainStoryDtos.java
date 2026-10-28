@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.story;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 public final class MainStoryDtos {
     private MainStoryDtos() {}
@@ -12,6 +13,9 @@ public final class MainStoryDtos {
 
     public record Reward(String code, String type, Long amount, Instant claimedAt) {}
     public record SideMission(String code, String title, String objective, String status, Long rewardCoins) {}
+
+    /** 콘텐츠 등급 하나의 해금 상태. lockMessage 예: "1차 메인 완료 후 C급 해금" */
+    public record TierStatus(boolean unlocked, String unlockAfter, String lockMessage) {}
 
     public record Snapshot(
             boolean enabled,
@@ -32,15 +36,21 @@ public final class MainStoryDtos {
             List<Integer> pendingCompletionChapters,
             List<SideMission> sideMissions,
             long coinBalance,
-            boolean kimssafyTutorialEnabled) {
+            boolean kimssafyTutorialEnabled,
+            int act,
+            Map<String, TierStatus> contentTiers,
+            List<String> missionContent,
+            boolean contentTierGates) {
         static Snapshot disabled() {
             return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null,
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, false);
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, false,
+                    0, Map.of(), List.of(), false);
         }
 
         static Snapshot available(boolean tutorialEnabled) {
             return new Snapshot(true, false, 1, null, null, 0, null, 0, 0, null, null,
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, tutorialEnabled);
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, tutorialEnabled,
+                    0, Map.of(), List.of(), false);
         }
     }
 }
