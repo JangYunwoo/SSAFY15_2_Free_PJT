@@ -41,6 +41,7 @@ import { IslandNet } from './net.js';
 import { wrapTs } from './netWire.js';
 import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
+import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 import { CoopSites } from './coop.js';
 import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
@@ -377,7 +378,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   let mode = 'make';
   let avatar = null, player = null;
-  let seated = null, hipH = 0; // 벤치에 앉은 자리 { x, z, yaw, seatH, front } · 서 있을 때 엉덩이 높이 (앉을 때 몸을 내릴 만큼)
+  let seated = null, hipH = 0; // 벤치에 앉은 자리 { x, z, yaw, seatH, front, away, saved } · 서 있을 때 엉덩이 높이 (앉을 때 몸을 내릴 만큼)
+  let standSlide = null; // 일어서며 자리 → 선 곳으로 미끄러지는 중 { x0, z0, x1, z1, t, px, pz } (seatStand.slideStep)
   let vy = 0, airborne = false, yaw = 0;
   const keys = new Set();
   let gameMinutes = 7 * 60;
@@ -717,19 +719,34 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!housing.active && interior.kind === 'home') return null;
     return interiorPlace();
   }
-  // 벤치에 앉기 (가까이 가서 E): 플레이어에게 가까운 빈 자리 · 벤치 앞을 봄 · 움직이거나 E·Space 로 일어남
+  // 벤치·의자에 앉기 (가까이 가서 E): 플레이어에게 가까운 빈 자리 · 벤치 앞 (테이블 의자는 테이블 중심) 을 봄 · 움직이거나 E·Space 로 일어남
+  //  saved: 앉기 전 서 있던 자리 (일어서면 먼저 그리로) · away: 바깥 방향 (테이블 반대쪽 · 벤치 앞)
   function sitOnBench(it) {
     if (car.driving || taxi.riding || ride.riding) return;
     const p = player.position, d = (q) => Math.hypot(q[0] - p.x, q[1] - p.z);
     const i = it.seats.reduce((a, q, n) => (d(q) < d(it.seats[a]) ? n : a), 0), [sx, sz] = it.seats[i];
     if (!seated) hipH = avatar.hipHeight();
-    goal = null; if (navigation) stopNavigation();
-    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front: it.fronts?.[i] ?? it.front }; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치)
+    const saved = seated?.saved ?? (standSlide ? [standSlide.x1, standSlide.z1] : [p.x, p.z]);
+    goal = null; standSlide = null; if (navigation) stopNavigation();
+    const front = it.fronts?.[i] ?? null; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치) → 바깥 방향도 그쪽
+    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved };
     sfx.click();
   }
+  // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)
+  function personNear(x, z) {
+    for (const r of others.list.values()) {
+      const q = r.av.root.position;
+      if (r.av.root.visible && Math.hypot(q.x - x, q.z - z) < PERSON_CLEAR) return true;
+    }
+    return false;
+  }
+  // 일어나기: 앉기 전 자리 → 바깥 → 왼쪽 → 오른쪽 중 처음으로 빈 곳으로 짧게 미끄러져 섬 (seatStand.js)
   function standUp() {
     if (!seated) return;
-    player.position.set(seated.front[0], player.position.y, seated.front[1]);
+    const [x1, z1] = pickStandSpot({ seat: [seated.x, seated.z], away: seated.away, saved: seated.saved, front: seated.front },
+      (x, z) => world.canWalk(x, z) && !personNear(x, z));
+    standSlide = { x0: seated.x, z0: seated.z, x1, z1, t: 0, px: seated.x, pz: seated.z };
+    if (Math.hypot(x1 - seated.x, z1 - seated.z) > 0.05) yaw = Math.atan2(x1 - seated.x, z1 - seated.z);
     seated = null;
   }
   function myPose() {
@@ -1711,7 +1728,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.click(); keys.clear(); interior.sitStudy?.(n);
       ui.set({ phone: { app: 'learning', onsite: true }, bag: null, questLog: null, npcBook: null });
     }
-    else if (n.kind === 'leaveStudy') { sfx.click(); interior.standStudy?.(); }
+    else if (n.kind === 'leaveStudy') { // 같은 방 다른 주민이 선 자리는 피해서 일어섬
+      sfx.click();
+      interior.standStudy?.([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
+    }
     else if (n.kind === 'farmPlot') { if (!tierLocked('FARMING')) farm.interact(n); }
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
@@ -1810,7 +1830,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function enterCar() {
     hipOf(avatar, true);
-    seated = null; goal = null;
+    seated = null; standSlide = null; goal = null;
     car.enter(); airborne = false; vy = 0;
     ride.setDriving(true);
     const seat = car.update(0, 0, new Set());
@@ -2379,6 +2399,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     ride.tick();
     if (seated) { if (mv.lengthSq() && !autoStep) standUp(); else mv.set(0, 0, 0); } // 벤치: 걸으려 하면 일어남
+    if (standSlide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이 다른 곳으로 옮겨졌거나 차 · 실내면 그만둠)
+      const p = player.position;
+      if (mode !== 'world' || car.driving || Math.hypot(p.x - standSlide.px, p.z - standSlide.pz) > 0.05) standSlide = null;
+      else {
+        const s = slideStep(standSlide, dt);
+        p.x = standSlide.px = s.x; p.z = standSlide.pz = s.z;
+        if (s.done) standSlide = null; else mv.set(0, 0, 0);
+      }
+    }
     const moving = mv.lengthSq() > 0;
     const accountRole = ui.get().account?.role;
     const running = moving && !autoStep && isShiftHeld(keys);

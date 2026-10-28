@@ -12,6 +12,7 @@ import { clearOfResidences } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { DECK } from './railPlan.js';
+import { seatAway, seatYaw, STAND_STEP } from './seatStand.js';
 
 const CELL = 24;          // 인스턴싱 구역 크기
 const CLEAR_SIGN = 2.2;   // 안내판·입구 앞은 비움
@@ -38,9 +39,14 @@ function benchGeo() {
   return M.geometry();
 }
 // 벤치 앉기 자리 (가까이 가면 E) · seats: 왼쪽 · 오른쪽 자리 (앞 +z 가 ry 쪽)
-export function benchSpot(x, z, ry, seatH = BENCH_SEAT_H, seats = BENCH_SEATS) {
+//  label: 의자 종류에 맞는 문구 · table: 딸린 테이블 중심 [x, z] → 테이블을 보고 앉고, 부르는 곳 · 일어서는 곳은 테이블 반대쪽 (seatStand.js)
+export function benchSpot(x, z, ry, seatH = BENCH_SEAT_H, seats = BENCH_SEATS, { label = '벤치에 앉기', table = null } = {}) {
   const c = Math.cos(ry), s = Math.sin(ry), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
-  return { kind: 'bench', label: '벤치에 앉기', x: at(0, 0.45)[0], z: at(0, 0.45)[1], r: 1.2, ry, seatH, seats: seats.map((lx) => at(lx, -0.03)), front: at(0, 0.75) };
+  if (table) {
+    const [ax, az] = seatAway([x, z], ry, table), out = (d) => [x + ax * d, z + az * d];
+    return { kind: 'bench', label, x: out(0.45)[0], z: out(0.45)[1], r: 1.2, ry: seatYaw([x, z], ry, table), seatH, seats: [[x, z]], front: out(STAND_STEP), table };
+  }
+  return { kind: 'bench', label, x: at(0, 0.45)[0], z: at(0, 0.45)[1], r: 1.2, ry, seatH, seats: seats.map((lx) => at(lx, -0.03)), front: at(0, 0.75) };
 }
 // 덤불: 나무와 같은 비늘 잎 덩어리 (city.js leafBushGeometry)
 function bushGeo(seed, lod = false) { return leafBushGeometry(seed, lod); }

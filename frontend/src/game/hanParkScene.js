@@ -328,7 +328,7 @@ const STYLES = {
       for (const [o0, o1, top, col] of TIERS) M.add(tierStrip(pts, nrm, o0, o1, top, -0.9), col, new THREE.Matrix4());
       // 앉는 자리: 물가 돌 테두리에 두 사람씩 (발은 계단 위로 · 가까이 가서 E · 강을 바라봄 · 일어서면 광장 쪽으로)
       for (let i = 2; i < pts.length - 2; i += 7) {
-        const { x: px, z: pz } = pts[i], { x: nx, z: nz } = nrm[i], ry = Math.atan2(nx, nz), spot = benchSpot(px + nx * 0.3, pz + nz * 0.3, ry, 0.02);
+        const { x: px, z: pz } = pts[i], { x: nx, z: nz } = nrm[i], ry = Math.atan2(nx, nz), spot = benchSpot(px + nx * 0.3, pz + nz * 0.3, ry, 0.02, undefined, { label: '물가에 앉기' });
         spot.x = px - nx * 0.8; spot.z = pz - nz * 0.8;
         spot.fronts = spot.seats.map(([x, z]) => [x - nx * 0.8, z - nz * 0.8]); spot.front = spot.fronts[0];
         world.interactables?.push(spot);
