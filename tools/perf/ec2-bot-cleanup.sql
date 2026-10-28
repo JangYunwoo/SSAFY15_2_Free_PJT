@@ -10,10 +10,21 @@ SELECT ai.provider_subject AS login_id, a.status, p.nickname, p.created_at
 FROM auth_identities ai
 JOIN accounts a ON a.id = ai.account_id
 LEFT JOIN players p ON p.account_id = a.id
-WHERE ai.provider = 'LOCAL' AND ai.provider_subject ~ '^ec2[a-z]?[rgsm][0-9]+$'
+WHERE ai.provider = 'LOCAL' AND ai.provider_subject ~ '^ec2[a-z]?[rgsmb][0-9]+$'
 ORDER BY p.created_at;
 
 -- 2) 정리
 UPDATE accounts SET status = 'DELETED'
 WHERE status <> 'DELETED'
-  AND id IN (SELECT account_id FROM auth_identities WHERE provider = 'LOCAL' AND provider_subject ~ '^ec2[a-z]?[rgsm][0-9]+$');
+  AND id IN (SELECT account_id FROM auth_identities WHERE provider = 'LOCAL' AND provider_subject ~ '^ec2[a-z]?[rgsmb][0-9]+$');
+
+-- 3) 이벤트 부하 실험(욕설 채팅)이 만든 봇 자동 신고 지우기 (docs/perf/EC2-이벤트부하-실험설계.md)
+--    Laya 자동 신고(source = 'LAYA') 중 대상이 봇 계정인 것만
+SELECT count(*) FROM player_reports pr
+WHERE pr.source = 'LAYA' AND pr.target_player_id IN (
+  SELECT p.id FROM players p JOIN auth_identities ai ON ai.account_id = p.account_id
+  WHERE ai.provider = 'LOCAL' AND ai.provider_subject ~ '^ec2[a-z]?[rgsmb][0-9]+$');
+DELETE FROM player_reports pr
+WHERE pr.source = 'LAYA' AND pr.target_player_id IN (
+  SELECT p.id FROM players p JOIN auth_identities ai ON ai.account_id = p.account_id
+  WHERE ai.provider = 'LOCAL' AND ai.provider_subject ~ '^ec2[a-z]?[rgsmb][0-9]+$');
