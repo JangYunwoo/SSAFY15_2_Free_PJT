@@ -20,7 +20,7 @@ S15P31B206-82에서 사용자 요청으로 프론트 연동 범위를 추가했�
 ## 상태와 원자성
 
 `DRAFT → PENDING_REVIEW → APPROVED / REJECTED`.
-거절 버전은 재제출할 수 있다. 승인 버전은 관리자에 의해 `SUSPENDED → APPROVED`로 정지·복원된다.
+거절 버전은 재제출할 수 있다. 승인 버전은 콘텐츠 신고가 접수되는 즉시 `SUSPENDED`로 전환되고, 관리자가 신고를 확인하면 정지를 유지하거나 기각하면 `APPROVED`로 복원한다.
 관리자는 자신의 디자인을 검수할 수 없다. 역할은 매 요청 DB의 `accounts.role='ADMIN'`을 검사한다. 회원가입으로 관리자 역할을 설정할 수 없다.
 
 구매는 `참여 player UUID 오름차순 잠금 → 디자인 버전 잠금 → 판매 글 잠금` 순서다.
@@ -65,7 +65,7 @@ S15P31B206-82에서 사용자 요청으로 프론트 연동 범위를 추가했�
 | GET `/me/design-targets` | 본인 대상 자산·서버 규칙·적용된 버전·`designUsable` |
 | PUT `/me/design-applications/{targetType}/{targetId}` | `{designVersionId}` → 보유 자산에 외형 적용 |
 | DELETE `/me/design-applications/{targetType}/{targetId}` | 본문 없음 → 적용 해제 |
-| POST `/reports` | `{designVersionId,reason}` → 공개되거나 구매한 디자인 신고 |
+| POST `/reports` | `{designVersionId,reason}` → 공개되거나 구매한 디자인 신고, 즉시 사용 중지, `{id,status,contentStatus}` 반환 |
 | GET `/admin/content-reports` | 신고 목록 |
 | POST `/admin/design-versions/{id}/moderation` | `{status,reason,reportId?}` → 승인·거절·정지·복원, 감사 기록 |
 | POST `/admin/players/{playerId}/design-targets` | `{templateId}` → 관리자 전용 보유 대상 지급 |

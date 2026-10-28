@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SeoulMap, LANDMARKS } from '../src/game/seoulMap.js';
 import { T, NX } from '../src/game/mapConst.js';
-import { HILL_H, HILL, STAIRS, HOUSE, PARK, MARSH, onPlateau, plateauY, plateauEdges } from '../src/game/licenseHill.js';
+import { HILL_H, HILL, STAIRS, SIDE_STAIRS, HOUSE, PARK, MARSH, onPlateau, plateauY, plateauEdges } from '../src/game/licenseHill.js';
 import { POND } from '../src/game/changpowonGarden.js';
 import { onCourse, courseNearest, ROAD_W } from '../src/game/licenseYard.js';
 
@@ -36,6 +36,24 @@ test('계단: 꼭대기는 대지 높이 · 발치는 땅 · 고르게 내려옴
   assert.equal(crossesOpening, false);
   const southFace = edges.filter((e) => e.nz === 1 && Math.abs(e.az - HILL.z1) < 1e-6).reduce((s, e) => s + Math.abs(e.bx - e.ax), 0);
   assert.ok(Math.abs(southFace - ((HILL.x1 - HILL.x0) - (STAIRS.x1 - STAIRS.x0))) < 1e-6);
+});
+
+test('정원 동·서 계단: 꼭대기는 대지 끝에 붙고 발치는 땅 · 고르게 내려옴 · 절벽이 계단 폭만큼 비어 있음 · 동쪽 발치는 중랑천 다리 앞', () => {
+  const edges = plateauEdges(map);
+  for (const S of SIDE_STAIRS) {
+    const sg = S.dir === 'e' ? 1 : -1, top = sg > 0 ? S.x0 : S.x1, foot = sg > 0 ? S.x1 : S.x0, cz = (S.z0 + S.z1) / 2;
+    assert.ok(onPlateau(map, top - sg * 0.3, S.z0 + 0.05) && onPlateau(map, top - sg * 0.3, S.z1 - 0.05), `${S.dir} 꼭대기는 대지`);
+    for (let z = S.z0; z <= S.z1; z += 0.2) assert.equal(onPlateau(map, top + sg * 0.3, z), false, `${S.dir} 계단 자리는 대지 밖`);
+    assert.equal(plateauY(map, top, cz), HILL_H);
+    assert.equal(plateauY(map, foot, cz), 0);
+    let prev = Infinity;
+    for (let t = 0; t <= 1.0001; t += 0.05) { const y = plateauY(map, top + (foot - top) * t, cz); assert.ok(y <= prev + 1e-9); prev = y; }
+    for (const [x, z] of [[foot + sg * 0.3, cz], [foot + sg * 0.3, S.z0 + 0.1], [foot + sg * 0.3, S.z1 - 0.1]]) assert.notEqual(map.tileAt(x, z), T.WATER, `${S.dir} 발치는 땅`);
+    const crossesOpening = edges.some((e) => e.nx === sg && Math.abs(e.ax - top) < 1e-6 && Math.min(e.az, e.bz) < S.z1 - 1e-6 && Math.max(e.az, e.bz) > S.z0 + 1e-6);
+    assert.equal(crossesOpening, false, `${S.dir} 계단 자리 절벽`);
+  }
+  const east = SIDE_STAIRS.find((S) => S.dir === 'e');
+  for (let z = east.z0; z <= east.z1; z += 0.2) assert.equal(map.tileAt(east.x1 + 0.6, z), T.BRIDGE, '동쪽 계단 발치 바로 앞이 중랑천 다리');
 });
 
 test('대지는 바깥 물가에서 한 칸 안쪽 · 대지 안 물은 창포원 연못뿐', () => {

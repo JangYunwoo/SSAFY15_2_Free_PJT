@@ -40,6 +40,7 @@ export class FruitQuest {
     window.addEventListener('focus', this.onFocus);
     this.onCoins = null;   // 보상 받은 뒤 서버가 알려 준 벨 잔액을 반영할 곳
     // 청과상 주인
+    Object.assign(GIVER, world.gyeongdongQuestSpot || {});
     const face = Math.atan2(MARKET[0] - GIVER.x, MARKET[1] - GIVER.z);
     this.giver = new Villager(world, GIVER, GIVER.x, GIVER.z, face);
     world.villagers.push(this.giver);

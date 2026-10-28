@@ -98,6 +98,15 @@ class MarketPostgresTest {
     UUID target(User owner,String template) throws Exception {
         return uuid(admin.post("/admin/players/"+owner.player+"/design-targets",Map.of("templateId",template),201),"id");
     }
+    UUID targetFixture(User owner,String template) {
+        UUID id=UUID.randomUUID();
+        db.sql("""
+            INSERT INTO design_targets(id,player_id,template_id,slot,character_type)
+            SELECT ?,?,id,slot,CASE WHEN category='CHARACTER' THEN 'human' ELSE 'any' END
+              FROM design_templates WHERE id=?
+            """).params(id,owner.player,template).update();
+        return id;
+    }
     JsonNode apply(User user,String type,UUID target,UUID version,int status) throws Exception {
         return user.call("PUT","/me/design-applications/"+type+"/"+target,Map.of("designVersionId",version),UUID.randomUUID().toString(),null,status);
     }
@@ -209,19 +218,28 @@ class MarketPostgresTest {
         seller.post("/market/listings",Map.of("designVersionId",version,"price",100),409);
         assertThat(buyer.buy(listing,"poor","\"1\"",422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
         assertThat(seller.buy(listing,"own","\"1\"",409).path("code").asText()).isEqualTo("OWN_DESIGN");
-        UUID owned=target(buyer,"vehicle-l1-v1"); apply(buyer,"VEHICLE",owned,version,403);
+        UUID owned=targetFixture(buyer,"vehicle-l1-v1");
+        apply(buyer,"VEHICLE",owned,version,403);
         buyer.fund(100); buyer.buy(listing,"paid","\"1\"",201);
         apply(buyer,"VEHICLE",owned,version,200);
-        apply(buyer,"VEHICLE",target(buyer,"vehicle-l2-v1"),version,422);
-        apply(buyer,"FURNITURE",target(buyer,"chair-v1"),version,422);
+        apply(buyer,"VEHICLE",targetFixture(buyer,"vehicle-l2-v1"),version,422);
+        apply(buyer,"FURNITURE",targetFixture(buyer,"chair-v1"),version,422);
         apply(seller,"VEHICLE",owned,version,404);
         buyer.post("/admin/players/"+buyer.player+"/design-targets",Map.of("templateId","vehicle-l3-v1"),403);
-        UUID report=uuid(buyer.post("/reports",Map.of("designVersionId",version,"reason","권리 침해 검토 요청"),201),"id");
-        admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","SUSPENDED","reason","신고 확인","reportId",report),200);
+        long listingVersion=db.sql("SELECT listing_version FROM market_listings WHERE id=?").param(listing).query(Long.class).single();
+        JsonNode submittedReport=buyer.post("/reports",Map.of("designVersionId",version,"reason","권리 침해 검토 요청"),201);
+        UUID report=uuid(submittedReport,"id");
+        assertThat(submittedReport.path("contentStatus").asText()).isEqualTo("SUSPENDED");
+        assertThat(db.sql("SELECT moderation_status FROM design_versions WHERE id=?").param(version).query(String.class).single()).isEqualTo("SUSPENDED");
+        assertThat(db.sql("SELECT listing_version FROM market_listings WHERE id=?").param(listing).query(Long.class).single()).isEqualTo(listingVersion+1);
+        assertThat(buyer.get("/market/listings").path("items").toString()).doesNotContain(listing.toString());
         assertThat(buyer.get("/me/licenses").path("items").get(0).path("usable").asBoolean()).isFalse();
         assertThat(buyer.get("/me/design-targets").path("items").findValues("designUsable")).anyMatch(n->n.isBoolean() && !n.asBoolean());
         apply(buyer,"VEHICLE",owned,version,409);
         buyer.call("GET","/design-versions/"+version+"/artifact",null,null,null,409);
+        assertThat(buyer.post("/reports",Map.of("designVersionId",version,"reason","중복 신고"),409).path("code").asText())
+            .isEqualTo("CONTENT_NOT_USABLE");
+        admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","SUSPENDED","reason","신고 확인","reportId",report),200);
         assertThat(admin.get("/admin/content-reports").path("items").toString()).contains("RESOLVED");
         admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","APPROVED","reason","재검수 후 복원"),200);
         apply(buyer,"VEHICLE",owned,version,200);

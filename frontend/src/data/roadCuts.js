@@ -18,6 +18,11 @@ export const ROAD_CUTS = Object.freeze([
   Object.freeze({ id: 'sungnyemun-site', rect: Object.freeze([-3.0, 2.0, 7.0, 11.0]) }),
   // 강남역: 남부순환로 북쪽으로 ㄱ자로 튀어나왔던 강남대로 끝 · 경부고속도로로 꺾이던 잇는 길 (처음부터 잘라 트램 고가·승강장 높이가 같은 길로 정해지게)
   Object.freeze({ id: 'gangnamstn-north', rect: Object.freeze([48, 55, 100, 111]) }),
+  // 옛 논현 가구점 · 성형외과 부지: 두 가게를 한 줄에 나란히 세운 뒤에도 길 모양은 그대로
+  //  가구점 자리 → 올림픽대로 · 도산대로 · 경부고속도로 (강남 레이싱 코스)
+  //  성형외과 자리 서쪽 ~ 가구점 문 앞 광장 → 테헤란로 끝에서 가구점 문 앞을 지나 서쪽 길로 가는 연결로가 생기지 않게 (동쪽 끝 x 47 은 트램 테헤란로 끝에 안 닿게)
+  Object.freeze({ id: 'furniture-old-site', rect: Object.freeze([42, 50, 77, 84]) }),
+  Object.freeze({ id: 'clinic-old-site', rect: Object.freeze([41, 47, 86, 95]) }),
 ]);
 
 // 직접 놓는 차도 (섬 좌표 꺾은선): 잘라 낸 자리를 곧게 다시 잇는 길 · 끝은 정리 때 옮기지 않음 (roadSource snapNodes)

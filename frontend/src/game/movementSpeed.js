@@ -11,6 +11,8 @@ export const EXPRESS_ROAD_MULTIPLIER = 1.5;
 export const MAX_MOVEMENT_STEP = 0.25;
 export const SPEEDOMETER_KMH_PER_UNIT = 9;
 export const F1_AUTO_TOP_SPEED_KMH = 600;
+export const F1_AUTO_ACCEL_MULTIPLIER = 16;
+export const F1_AUTO_BRAKE_MULTIPLIER = 12;
 export const F1_AUTO_SPEED = Symbol('f1-auto-speed');
 
 export function isShiftHeld(keys) {

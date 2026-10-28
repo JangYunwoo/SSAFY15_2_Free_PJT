@@ -197,28 +197,39 @@ export class Others {
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
   //  room: 같이 들어가는 방 안 (그 장소 주민만 방 좌표 그대로 · 몸 크기 1) — 부동산 방문 space:<id> · 카지노 shop:casino
-  update(dt, t, camera, { show, me, meVisible = true, space = null, room = space ? `space:${space}` : null, scene = this.world.scene }) {
+  update(dt, t, camera, { show, me, meVisible = true, localCar = null, space = null, room = space ? `space:${space}` : null, scene = this.world.scene }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
     const riders = new Map(); // 운전자 id → 동승자 이름들
     for (const r of this.list.values()) if (r.on) riders.set(r.on, riders.has(r.on) ? `${riders.get(r.on)}, ${r.name}` : r.name);
+    // 모든 차를 먼저 같은 시각으로 샘플링한다. 동승자가 운전자보다 먼저 순회돼도 이전 프레임 차를 따라가지 않는다.
+    const poses = new Map();
     for (const r of this.list.values()) {
-      const s = this.sample(r, now, dt), root = r.av.root;
+      const s = this.sample(r, now, dt);
       r.carNow = s?.c ?? null;
-      const shownCar = (r.fast && this.fastCar(r, now)) || s?.c; // 내가 탄 차는 빠른 길 (동승 카메라와 같은 값)
+      poses.set(r.id, { s, car: (r.fast && this.fastCar(r, now)) || s?.c });
+    }
+    for (const r of this.list.values()) {
+      const { s, car: shownCar } = poses.get(r.id), root = r.av.root;
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
-      const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
-      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
       // 차를 탄 주민도 보인다: 운전자는 운전석(보내 온 자리 그대로), 동승자는 운전자 차 조수석 · 운전자와 같은 높이
       r.av.setRiderHidden(false);
       const driver = r.on ? this.list.get(r.on) : null;
-      if (driver?.carNow) { const [px, pz] = passengerSeat(driver.carNow); root.position.set(px, driver.av.root.position.y, pz); }
+      const ownDriverCar = r.on === this.me.id ? localCar : null;
+      const driverPose = poses.get(r.on);
+      const driverCar = ownDriverCar || driverPose?.car;
+      if (driverCar) {
+        const [px, pz] = passengerSeat(driverCar);
+        root.position.set(px, ownDriverCar?.y ?? driverPose?.s?.y ?? driver.av.root.position.y, pz);
+      }
+      const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
+      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
       // 차에 탄 주민은 그 차 지붕에 맞춰 줄임 (주인 화면과 같은 계산 · 자리 높이는 보내 온 값)
-      const seatCar = s?.c?.d ? r.car : driver?.car;
+      const seatCar = s?.c?.d ? r.car : ownDriverCar || driver?.car;
       if (r.anim === 'sit' && seatCar?.body) {
         const { top, hip } = sizeOf(r.av);
         const k = seatScale({ headTop: top, hip, carTop: bodyTop(seatCar.body), seatY: (seatCar.tpl?.attachment?.seat?.[1] ?? 0.3) * ACTOR, base: PERSON }); // 주인 화면과 같은 좌석 높이 (차 템플릿)

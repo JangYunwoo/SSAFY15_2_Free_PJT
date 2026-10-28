@@ -485,12 +485,21 @@ public class MarketService {
     public Result report(UUID account,Report input,String key) {
         UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_REPORT",key,json.writeValueAsString(input),201,op->{
-            var v=version(input.designVersionId(),false);
+            var v=version(input.designVersionId(),true);
             boolean visible=actor.equals(v.get("creator_player_id")) || exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,input.designVersionId())
                 || exists("SELECT EXISTS(SELECT 1 FROM market_listings WHERE design_version_id=? AND status='ACTIVE')",input.designVersionId());
             if(!visible) throw new ApiProblem(404,"NOT_FOUND","공개되거나 구매한 디자인만 신고할 수 있습니다.");
+            String status=String.valueOf(v.get("moderation_status"));
+            if(!"APPROVED".equals(status))
+                throw new ApiProblem(409,"CONTENT_NOT_USABLE","이미 사용 중지되었거나 검토 중인 콘텐츠입니다.");
             UUID id=UUID.randomUUID(); update("INSERT INTO content_reports(id,reporter_player_id,design_version_id,reason) VALUES(?,?,?,?)",id,actor,input.designVersionId(),input.reason().strip());
-            return Map.of("id",id,"status","OPEN");
+            status="SUSPENDED";
+            update("UPDATE design_versions SET moderation_status='SUSPENDED' WHERE id=?",input.designVersionId());
+            // 공개 목록과 구매 요청의 ETag를 즉시 무효화한다. 기존 적용도 조회 시 APPROVED가 아니면 렌더링되지 않는다.
+            update("UPDATE market_listings SET listing_version=listing_version+1 WHERE design_version_id=? AND status='ACTIVE'",input.designVersionId());
+            reviewed((UUID)v.get("creator_player_id"),String.valueOf(v.get("title")),status,
+                "콘텐츠 신고가 접수되어 관리자 검토 전까지 사용이 중지되었습니다.",input.designVersionId(),op);
+            return Map.of("id",id,"status","OPEN","contentStatus",status);
         });
     }
     public Object reports(UUID account,String after,int size) {
@@ -510,14 +519,17 @@ public class MarketService {
             boolean valid=switch(input.status()) {
                 case APPROVED -> Set.of("PENDING_REVIEW","SUSPENDED").contains(before);
                 case REJECTED -> before.equals("PENDING_REVIEW");
-                case SUSPENDED -> before.equals("APPROVED");
+                // 신고 접수 시 이미 SUSPENDED다. 관리자는 같은 상태로 확정하며 신고를 닫는다.
+                case SUSPENDED -> before.equals("APPROVED") || before.equals("SUSPENDED") && input.reportId()!=null;
             };
             if(!valid) throw new ApiProblem(409,"INVALID_DESIGN_STATE","허용되지 않은 검수 상태 변경입니다.");
             if(input.reportId()!=null) row("SELECT id FROM content_reports WHERE id=? AND design_version_id=? FOR UPDATE",input.reportId(),versionId);
             update("INSERT INTO design_moderations(id,design_version_id,moderator_player_id,previous_status,new_status,reason,report_id) VALUES(?,?,?,?,?,?,?)",
                 UUID.randomUUID(),versionId,actor,before,next,input.reason().strip(),input.reportId());
-            update("UPDATE design_versions SET moderation_status=? WHERE id=?",next,versionId);
-            reviewed((UUID)v.get("creator_player_id"),String.valueOf(v.get("title")),next,input.reason().strip(),versionId,op);
+            if(!before.equals(next)) {
+                update("UPDATE design_versions SET moderation_status=? WHERE id=?",next,versionId);
+                reviewed((UUID)v.get("creator_player_id"),String.valueOf(v.get("title")),next,input.reason().strip(),versionId,op);
+            }
             if(input.reportId()!=null) update("UPDATE content_reports SET status='RESOLVED' WHERE id=?",input.reportId());
             audit.record(actor,"DESIGN_MODERATE","DESIGN_VERSION",versionId,input.reason().strip(),Map.of("from",before,"to",next));
             // ETag도 갱신해 정지/복원 중의 오래된 결제를 막는다.

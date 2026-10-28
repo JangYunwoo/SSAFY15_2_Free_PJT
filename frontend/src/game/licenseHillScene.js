@@ -1,14 +1,14 @@
 // 창포원 고지대 모양 (칸 · 높이는 licenseHill.js)
 //  윗면: 땅 그림 재질을 그대로 한 층 위에 (잔디 무늬가 아래 땅과 같고, 연못 자리는 물 칸이라 저절로 뚫림)
 //  둘레: 흙색 · 베이지 돌이 섞인 절벽 + 위 가장자리 잔디 턱 + 둥근 생울타리 · 절벽은 사람·차 모두 막음
-//  넓은 나무 계단 하나 (양옆 통나무 말뚝 울타리 · 화살표 나무 이정표) · 계단 발치는 차만 막음
+//  넓은 나무 계단 셋 (남쪽 시험장 · 동쪽 중랑천 다리 · 서쪽 잔디 · 양옆 통나무 말뚝 울타리 · 화살표 나무 이정표) · 계단 발치는 차만 막음
 //  걷는 높이는 world.groundY 를 감쌈 → 그 뒤에 짓는 랜드마크 · 나무 · 가로등 · 벤치 앉기가 대지 높이를 그대로 씀
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { NX, NZ, HX, HZ } from './mapConst.js';
-import { HILL_H, STAIRS, plateauY, plateauEdges } from './licenseHill.js';
+import { HILL_H, STAIRS, STAIRWAYS, plateauY, plateauEdges } from './licenseHill.js';
 
 const CLIFF = '#9c6a40', STONES = ['#b07a4c', '#e2cfa6', '#c99a68', '#d8bf92', '#a87346'], LIP = '#6cbf4a';
 const HEDGE = ['#4c8a45', '#5a9a4e', '#447f3e'], WOOD = '#c08a4e', WOOD_DK = '#8a5a32', LOG = '#9a6a3c', LOG_END = '#d9b27a';
@@ -71,23 +71,34 @@ export function buildPlateau(world) {
     world.addCollider({ type: 'r', x0: Math.min(e.ax, e.bx) - 0.02, x1: Math.max(e.ax, e.bx) + 0.02, z0: Math.min(e.az, e.bz) - 0.02, z1: Math.max(e.az, e.bz) + 0.02 });
   }
 
-  // 3) 넓은 나무 계단: 디딤판 (발치 → 꼭대기) · 양옆 옆판
-  const S = STAIRS, run = S.z1 - S.z0, w = S.x1 - S.x0, cx = (S.x0 + S.x1) / 2, n = S.steps, d = run / n, h = HILL_H / n;
-  for (let i = 0; i < n; i++) {
-    const z = S.z1 - d * (i + 0.5), top = h * (i + 1);
-    M.box(w, top, d + 0.02, i % 2 ? WOOD : '#cf9a5c', cx, top / 2, z);
-    M.box(w + 0.02, 0.04, 0.05, WOOD_DK, cx, top - 0.01, z + d / 2 - 0.02); // 디딤판 앞 모서리
-  }
-  // 통나무 말뚝 울타리 (계단 양옆 · 계단 높이를 따라 내려감 · 머리는 나이테색) + 옆 충돌체
-  for (const x of [S.x0 - 0.12, S.x1 + 0.12]) {
-    for (let z = S.z0 + 0.12; z <= S.z1 + 0.05; z += 0.3) {
-      const y = plateauY(map, cx, Math.min(S.z1, Math.max(S.z0, z))) ?? 0, hh = 0.32 + ((z * 7) % 1) * 0.08;
-      M.cyl(0.075, 0.08, hh + y, LOG, x, (hh + y) / 2, z, 8);
-      M.cyl(0.07, 0.07, 0.02, LOG_END, x, hh + y + 0.01, z, 8);
+  // 3) 넓은 나무 계단 (STAIRWAYS: 남쪽 시험장 · 동쪽 중랑천 다리 · 서쪽 잔디): 디딤판 (발치 → 꼭대기) · 양옆 통나무 말뚝 울타리 (계단 높이를 따라 내려감 · 머리는 나이테색) + 옆 충돌체
+  //  u: 내려가는 방향 좌표 (꼭대기 u0 → 발치 u1) · v: 계단 폭 방향 · at(u, v) → 세계 (x, z)
+  for (const S of STAIRWAYS) {
+    const ns = S.dir === 's', sg = S.dir === 'w' ? -1 : 1;
+    const u0 = ns ? S.z0 : S.dir === 'e' ? S.x0 : S.x1, u1 = ns ? S.z1 : S.dir === 'e' ? S.x1 : S.x0;
+    const v0 = ns ? S.x0 : S.z0, v1 = ns ? S.x1 : S.z1, w = v1 - v0, cv = (v0 + v1) / 2;
+    const at = (u, v) => (ns ? [v, u] : [u, v]);
+    const box = (along, across, hh, color, u, y, v) => { const [x, z] = at(u, v); M.box(ns ? across : along, hh, ns ? along : across, color, x, y, z); };
+    const run = Math.abs(u1 - u0), n = S.steps, d = run / n, h = HILL_H / n;
+    for (let i = 0; i < n; i++) {
+      const u = u1 - sg * d * (i + 0.5), top = h * (i + 1);
+      box(d + 0.02, w, top, i % 2 ? WOOD : '#cf9a5c', u, top / 2, cv);
+      box(0.05, w + 0.02, 0.04, WOOD_DK, u + sg * (d / 2 - 0.02), top - 0.01, cv); // 디딤판 앞 모서리
     }
-    world.addCollider({ type: 'r', x0: x - 0.1, x1: x + 0.1, z0: S.z0 - 0.05, z1: S.z1 + 0.05 });
+    for (const v of [v0 - 0.12, v1 + 0.12]) {
+      for (let k = 0.12; k <= run + 0.05; k += 0.3) {
+        const u = u0 + sg * k, [x, z] = at(u, v), [px, pz] = at(sg > 0 ? Math.min(u, u1) : Math.max(u, u1), cv);
+        const y = plateauY(map, px, pz) ?? 0, hh = 0.32 + (((ns ? z : x) * 7) % 1) * 0.08;
+        M.cyl(0.075, 0.08, hh + y, LOG, x, (hh + y) / 2, z, 8);
+        M.cyl(0.07, 0.07, 0.02, LOG_END, x, hh + y + 0.01, z, 8);
+      }
+      const [ax, az] = at(u0 - sg * 0.05, v - 0.1), [bx, bz] = at(u1 + sg * 0.05, v + 0.1);
+      world.addCollider({ type: 'r', x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) });
+    }
+    const [ax, az] = at(u1 + sg * 0.15, v0), [bx, bz] = at(u1 + sg * 0.25, v1);
+    world.addCollider({ type: 'r', x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), vehicle: true }); // 차는 계단을 못 오름
   }
-  world.addCollider({ type: 'r', x0: S.x0, x1: S.x1, z0: S.z1 + 0.15, z1: S.z1 + 0.25, vehicle: true }); // 차는 계단을 못 오름
+  const S = STAIRS;
   // 화살표 나무 이정표: 발치 (위로 → 창포원) · 꼭대기 (아래로 → 운전면허시험장)
   const signs = [
     { x: S.x0 - 0.55, z: S.z1 + 0.15, y: 0, text: '창포원', dir: -1 },

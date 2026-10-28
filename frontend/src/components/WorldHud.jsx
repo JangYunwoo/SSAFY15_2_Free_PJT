@@ -86,9 +86,10 @@ function NavigationHud({ engine }) {
 function PromptOrDialog({ engine }) {
   const prompt = useUi((s) => s.prompt);
   const dialog = useUi((s) => s.dialog);
+  const driving = useUi((s) => s.driving);
   if (dialog) return <Dialog engine={engine} dialog={dialog} />;
   if (!prompt) return null;
-  return <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>;
+  return <button type="button" id="prompt" className={driving ? 'driving' : undefined} onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>;
 }
 
 // 원래 서울섬 화면 배치: 왼쪽 위 구역·벨, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법

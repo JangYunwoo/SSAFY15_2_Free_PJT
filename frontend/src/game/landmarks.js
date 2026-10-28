@@ -4,7 +4,6 @@ import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake, seokchonLakePoint } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
-import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
 import { buildEunpyeongHanok } from './eunpyeongHanok.js';
 import { gyeongbokNight } from './gyeongbokNight.js';
@@ -14,7 +13,7 @@ import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
-import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
+import { signTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { SEONGSU, brickCourses } from './shopFront.js';
 import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
@@ -26,6 +25,7 @@ import { lotteTower, lotteAdventure, gyroDrop, rubberDuck, magicCastle, ddpGarde
 import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
 import { FOUNTAIN_RAINBOW } from './glowSpots.js';
 import { flowerGeometries } from './nature.js';
+import { buildGyeongdongMarket } from './gyeongdongMarket.js';
 
 const RED = '#a8322d', RED_DOOR = '#8e2a26', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -798,36 +798,7 @@ const B = {
     });
   },
   // ── 동대문구: 경동시장 (과일 받기) ──
-  gyeongdong({ M, col, sign, marker, mini, add }) {
-    const plank = toonMat({ map: plankTexture() }); plank.map.repeat.set(3, 2);
-    const cols = [['#e8413a', '#fff4e0'], ['#2f7fd8', '#ffffff'], ['#2fa84f', '#fff4e0']];
-    cols.forEach(([a, b], i) => {
-      const st = new THREE.Group(); st.position.set(-2.2 + i * 2.2, 0, -0.6);
-      box(1.9, 0.8, 0.9, plank, 0, 0.4, 0, st);
-      for (const px of [-0.9, 0.9]) for (const pz of [-0.4, 0.4]) box(0.1, 1.9, 0.1, '#6b3b1c', px, 0.95, pz, st);
-      const awn = stripeTexture(a, b); awn.repeat.set(2, 1);
-      box(2.1, 0.12, 1.3, toonMat({ map: awn }), 0, 1.95, 0.1, st).rotation.x = 0.18;
-      // 가판대마다 과일 세 종류, 칸마다 세 개씩 소복이 (수박은 크게 하나)
-      const kinds = [['redApple', 'peach', 'watermelon'], ['grape', 'banana', 'orange'], ['apple', 'mango', 'orange']][i];
-      // 혼자 서 있기 어려운 과일은 옆으로 넘어진 듯 눕힘 (포도는 좌우 번갈아, 망고는 원래 기운 쪽으로)
-      const lie = (kind, n) => (kind === 'grape' ? (n % 2 ? -1.45 : 1.45) : kind === 'mango' ? -1.2 : 0);
-      kinds.forEach((kind, k) => {
-        const spots = kind === 'watermelon' ? [[0, 0, 0.78]] : [[-0.13, -0.14, 0.64], [0.13, -0.14, 0.64], [0, 0.13, 0.64]];
-        spots.forEach(([x, z, sc], n) => {
-          const f = placeFruitModel(kind, sc, lie(kind, n));
-          f.position.set(-0.6 + k * 0.6 + x, 0.8, z); f.rotation.y = (k * 2 + n) * 1.3 - 0.4;
-          st.add(f);
-        });
-      });
-      add(st);
-    });
-    col(-3.3, 3.3, -1.1, -0.1);
-    const ss = new THREE.Mesh(rbox(3.4, 0.6, 0.08), toonMat({ map: signTexture('경동시장', { w: 128, h: 28, size: 15, bg: '#ffd23f' }) }));
-    ss.position.set(0, 2.55, 0.2); add(ss);
-    marker(0, 3.2, 0.3);
-    mini('fruit', '과일 받기 시작', 0, 1.0, 0, 2.2, 1.9);
-    sign('경동시장', '경동시장 (동대문구)', ['과일, 채소, 약재가 가득한 경동시장이에요.\n노란 마름모 앞에서 과일 받기를 할 수 있어요!'], 3.0, 1.4);
-  },
+  gyeongdong(ctx) { buildGyeongdongMarket(ctx); },
   // ── 중랑구: 중랑 장미공원 ── 대칭 정원 (분수 · 돌길 · 장미 화단 · 벤치 · 서쪽 장미 아치 입구) · roseGarden.js
   rosepark(ctx) {
     buildRoseGarden(ctx);
