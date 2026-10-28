@@ -1137,6 +1137,8 @@ button.lotto-ball:hover { opacity: 0.85; }
   .title-account .btn { padding-inline: 10px; font-size: 14px; }
 }
 .link-btn { background: none; border: none; padding: 0 0 0 4px; font: inherit; font-size: 13px; color: var(--sub); text-decoration: underline; cursor: pointer; pointer-events: auto; }
+/* 메인 스토리로 열리는 단추(자동 이동 · 내 차고): 잠긴 동안 회색, 누르면 해금 조건 토스트 */
+[data-story-locked] { opacity: .5; filter: grayscale(1); cursor: not-allowed; }
 .npc-edit-chip { margin-left: 4px; padding: 0 8px; border: 1px solid var(--sub); border-radius: 999px; background: none; font: inherit; font-size: 12px; line-height: 20px; color: var(--sub); cursor: pointer; pointer-events: auto; }
 .npc-edit-chip:hover { background: #00000014; }
 #authScreen { padding: 16px; }

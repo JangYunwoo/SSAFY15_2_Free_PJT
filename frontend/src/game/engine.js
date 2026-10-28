@@ -72,7 +72,7 @@ import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
-import { mainStory } from './mainStory.js';
+import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
@@ -846,6 +846,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mainStory.unlocked(code)) return false;
     sfx.miss();
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
+    return true;
+  }
+  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터)
+  //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다. 길 안내(점선)는 언제나 쓸 수 있다.
+  function autoMoveLocked() {
+    if (mainStory.autoMoveUnlocked()) return false;
+    sfx.miss();
+    toast(AUTO_MOVE_LOCK_MESSAGE);
+    return true;
+  }
+  function garageLocked() {
+    if (mainStory.garageUnlocked()) return false;
+    sfx.miss();
+    toast(GARAGE_LOCK_MESSAGE);
     return true;
   }
   // 콘텐츠 등급(C/B/A) 잠금: 입구는 보이되 화면은 열지 않고 정확한 해금 조건만 알린다 (게이트 꺼짐 · 임무가 요구하는 판은 통과)
@@ -1908,6 +1922,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   //  from: true(예전 폰 호출) = 'phone'
   function openGarage(tab = 'mine', from = null) {
     if (mode !== 'world' && mode !== 'interior') return;
+    if (garageLocked()) return;
     if (car.driving || ride.riding) { toast('차에서 내린 다음 열 수 있어요'); return; }
     if (tab === 'create' && storyLocked('AI_CREATION', 'AI 창작')) return;
     keys.clear();
@@ -2502,6 +2517,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   // 차를 타고 있을 때 길 안내 · 자동 이동 (차도를 따라가는 차 길) · 실패하면 이전 안내는 그대로 둠
   function startCarNavigation({ x, z, name, id }, automatic = false) {
+    automatic = automatic && mainStory.autoMoveUnlocked(); // 자동 운전도 자동 이동 잠금을 따른다 (잠겨 있으면 길 안내만)
     const place = { x, z, name: name || '선택한 위치', id };
     const result = carNav.start(car.pos, place);
     if (!result.ok) { toast(CAR_NAVIGATION_FAIL[result.reason] ?? CAR_NAVIGATION_FAIL.noRoute); return result; }
@@ -2554,10 +2570,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     invalid: '목적지를 알 수 없어요. 지도를 다시 눌러 주세요',
     unwalkable: '그 근처에는 걸어갈 수 있는 길이 없어요. 도로나 공원 쪽을 골라 주세요',
     noRoute: '걸어서 갈 수 있는 경로를 찾지 못했어요. 다른 곳을 선택해 주세요',
+    storyLocked: AUTO_MOVE_LOCK_MESSAGE,
   };
   // 검색 장소와 지도에서 고른 자리가 함께 쓰는 길 안내 시작 · 실패하면 이전 안내는 그대로 둠
   function startNavigationTo({ x, z, name, id }, automatic = false) {
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
+    if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
     if (taxi.riding || trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
     if (car.driving) {
       return startCarNavigation({ x, z, name, id }, automatic);
@@ -3745,7 +3763,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (r.place !== 'world') { toast(`${nickname}님은 지금 ${others.where(r.place, r.av.root.position.x, r.av.root.position.z)}에 있어요`); return; }
       const p = r.av.root.position;
       ui.set({ phone: null });
-      startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, true);
+      startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, mainStory.autoMoveUnlocked()); // 자동 이동이 잠겨 있으면 길 안내로
     },
     closePhone() { leavePhoneApp(null); ui.set({ phone: null }); canvas.focus({ preventScroll: true }); },
     // 폰에서 다른 창으로: 폰을 닫고 그 창을 엶
