@@ -214,6 +214,7 @@ export function brickCourses(M, { x = 0, z = 0, w, d, y0, y1, step = 0.35 }) {
 export const FRONTS = {
   realty: { facade: 5, door: '#3f5d8a', doorStyle: 'x', trim: '#fffaf3', glass: '#e6f6ff', awnings: ['#8fd6c0', '#ffffff'] },
   boutique: { facade: 4.4, door: SEONGSU.steel, trim: SEONGSU.steel, glass: SEONGSU.glass, awnings: [SEONGSU.steel, SEONGSU.cream] },
+  clinic: { facade: 4.4, door: '#e8768f', trim: '#fffafa', glass: '#e6f6ff', awnings: ['#ff8fa3', '#ffffff'] },
   furniture: { facade: 4.4, door: '#a9473a', trim: '#fff6e2', glass: '#cfe8f3', awnings: ['#ff8a5c', '#ffe08a'] },
   farmshop: { facade: 5, door: '#8a5a32', trim: '#fff8ec', glass: '#cfe8f3', awnings: ['#6e9e3a', '#ffffff'] },
   home: { facade: 4.4, single: true, wx: 1.45, ww: 1.0, door: '#c99468', trim: '#ffffff', glass: '#bfe6f7' },
