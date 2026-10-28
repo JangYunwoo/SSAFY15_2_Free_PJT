@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.game.xp.GameXpService;
 
 /**
  * 끝난 오리배 방의 결과 저장 + 순위 보상 (카트 멀티 KartRoomService.settle 과 같은 방식).
@@ -26,6 +27,9 @@ public class DuckboatResults {
     private static final Logger log=LoggerFactory.getLogger(DuckboatResults.class);
     public static final String OPERATION_TYPE="DUCKBOAT_ROOM";
     private final JdbcClient db; private final TransactionTemplate tx; private final DailyGameRewardCap rewardCap;
+    /** 게임별 경험치 (결과 행과 같은 트랜잭션, 봇이 대신 몬 참가자 0). 없으면 주지 않음. */
+    private GameXpService gameXp;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void gameXpService(GameXpService gameXp){this.gameXp=gameXp;}
     public DuckboatResults(JdbcClient db,PlatformTransactionManager txManager,DailyGameRewardCap rewardCap){this.db=db;this.tx=new TransactionTemplate(txManager);this.rewardCap=rewardCap;}
 
     void settle(DuckboatMatch r){
@@ -52,6 +56,7 @@ public class DuckboatResults {
                 INSERT INTO duckboat_room_results(id, room_id, player_id, business_operation_id, rank, humans, finish_time, dnf, bot_finished, awarded_coins, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """).params(id,room,player,op,row.get("rank"),humans,time,!finished,Boolean.TRUE.equals(row.get("bot")),coins,at).update();
+        if(gameXp!=null)gameXp.grant(GameXpService.duckboatRoom(room,player,(Integer)row.get("rank"),finished,Boolean.TRUE.equals(row.get("bot")),time==null?null:time.doubleValue()));
         if(coins>0){
             long total=db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance").params(coins,player).query(Long.class).single();
             db.sql("""
