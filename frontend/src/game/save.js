@@ -121,7 +121,8 @@ export class Save {
       account: this.member ? { id: d.playerId, nickname: d.name, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
   async resume() {
-    try { await this.adoptMember(await authApi.me()); await this.loadCustomization(); }
+    // 저장된 모습으로 캐릭터를 자동 생성하는 건 login() 에서 이름을 바꾼 뒤로 미룬다 (먼저 만들면 무료 이름 변경이 막힘)
+    try { await this.adoptMember(await authApi.me()); await this.loadCustomization({ autoInit: false }); }
     catch (e) {
       // 연결 실패는 로그아웃이 아니다. 이미 회원이었으면 잠긴 상태로 보존한다.
       if (e.status === 401 && this.member) this.expire();
@@ -135,10 +136,15 @@ export class Save {
       if (!this.authenticated) throw new Error('다시 로그인해 주세요.');
       const nickname = name.trim();
       if (nickname !== this.data.name) {
-        const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
-        if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
-        this.data.name = me.player.nickname;
-        if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+        try {
+          const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
+          if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
+          this.data.name = me.player.nickname;
+          if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+        } catch (e) {
+          // 이미 캐릭터가 있는 계정은 무료 변경이 막힌다. 입장은 막지 않고 원래 이름으로 들어간다 (마이페이지에서 변경)
+          if (e.code !== 'INVALID_STATE_TRANSITION') throw e;
+        }
       }
       if (!this.customReady) await this.loadCustomization();
       if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
@@ -272,11 +278,11 @@ export class Save {
     this.configured = state.configured; this.customRevision = state.revision; this.customReady = true;
     this.publish();
   }
-  async loadCustomization() {
+  async loadCustomization({ autoInit = true } = {}) {
     const owner = this.owner;
     let state = await customizationApi.state();
     if (owner !== this.owner || !this.member || !this.authenticated) return;
-    if (!state.configured && this.profileLook) {
+    if (autoInit && !state.configured && this.profileLook) {
       state = await customizationApi.initialize(this.profileLook);
       if (owner !== this.owner || !this.member || !this.authenticated) return;
     }
