@@ -8,7 +8,7 @@ import FittingRoom from './FittingRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구', sets: '🎁 세트' };
 // 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지
-const icons = { top: '👕', bottom: '👖', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
+const icons = { top: '👕', bottom: '👖', belt: '🎗️', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
 // 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서 무료)
 const FACE_SLOTS = CLINIC_PARTS.map(([slot]) => slot);
