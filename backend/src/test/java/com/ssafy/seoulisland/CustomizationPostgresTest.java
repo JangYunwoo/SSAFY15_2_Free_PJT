@@ -376,6 +376,40 @@ class CustomizationPostgresTest {
         assertThat(saved.path("knit").asText()).isEqualTo("knit_white_over"); assertThat(saved.path("bottom").asText()).isEqualTo("overalls_denim");
     }
 
+    /** 벨트 부위 · 성수 편집샵 새 아이템: 피팅룸 조합을 한 번에 결제 (가진 옷은 다시 사지 않음) · 벨트는 한벌옷과 같이 둬도 됨 (그리지만 않음) · 부위가 다른 아이템은 거절 */
+    @Test void belt_slot_and_new_boutique_items_checkout() throws Exception {
+        Browser b=new Browser();
+        b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
+        db.sql("UPDATE players SET coin_balance=20000 WHERE id=?").param(b.player).update();
+        record Fit(Map<String,String> outfit,long spent) {}
+        var fits=List.of(
+            new Fit(Map.of("top","crop_tee_white","bottom","shorts_denim_light","socks","socks_knee_white","shoes","boots_brown_long"),300+380+200+550),
+            new Fit(Map.of("top","blouse_babydoll_white","bottom","shorts_denim_dark","bag","bag_shoulder_black"),400+380+480),
+            new Fit(Map.of("top","tube_black","bottom","shorts_denim_light","belt","belt_brown_gold","faceAcc","sunglasses_brown","hat","headband_black","bag","bag_shoulder_red"),300+280+320+180+520),
+            new Fit(Map.of("onepiece","dress_collar_puff_white","socks","socks_knee_white","shoes","shoes_black_mary","bag","bag_shoulder_black"),550+450),
+            new Fit(Map.of("top","cami_stripe_lilac","outer","zipup_hotpink_half","bottom","skirt_pleat_navy"),260+550+420),
+            new Fit(Map.of("bottom","skirt_pleat_pinkcheck","top","crop_tee_white"),420));
+        int n=0;
+        for(Fit f:fits) {
+            var done=b.call("POST","/me/customization/checkout","summer-"+(n++),Map.of("outfit",f.outfit()),200);
+            assertThat(done.path("spent").asLong()).as("%s",f.outfit()).isEqualTo(f.spent());
+            for(var e:f.outfit().entrySet()) assertThat(done.path("equipped").path(e.getKey()).asText()).isEqualTo(e.getValue());
+        }
+        // 벨트 + 한벌옷: 같이 장착 그대로 (화면에서만 숨김)
+        var dress=b.call("POST","/me/customization/checkout","summer-dress-belt",Map.of("outfit",Map.of("onepiece","dress_collar_puff_white","belt","belt_brown_gold")),200);
+        assertThat(dress.path("spent").asLong()).isZero();
+        assertThat(dress.path("equipped").path("belt").asText()).isEqualTo("belt_brown_gold");
+        assertThat(dress.path("equipped").path("onepiece").asText()).isEqualTo("dress_collar_puff_white");
+        // 벨트 부위에 벨트가 아닌 것 · 벨트를 다른 부위에 → 거절
+        b.call("POST","/me/customization/checkout","summer-bad",Map.of("outfit",Map.of("belt","bag_shoulder_red")),400);
+        b.call("POST","/me/customization/checkout","summer-bad2",Map.of("outfit",Map.of("bag","belt_brown_gold")),400);
+        // 장착 API · 코디 저장에도 벨트 부위
+        b.equip("onepiece","none",200); b.equip("belt","belt_brown_gold",200);
+        assertThat(b.state().path("look").path("belt").asText()).isEqualTo("belt_brown_gold");
+        var saved=b.call("POST","/me/customization/outfits",null,Map.of("name","여름"),201).path("outfit");
+        assertThat(saved.path("belt").asText()).isEqualTo("belt_brown_gold");
+    }
+
     @Test void five_accounts_buy_equip_place_logout_and_restore_with_isolation() throws Exception {
         List<Browser> users=new ArrayList<>();
         for(int i=0;i<5;i++) {
