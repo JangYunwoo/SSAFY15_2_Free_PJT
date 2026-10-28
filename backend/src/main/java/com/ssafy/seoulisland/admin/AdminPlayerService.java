@@ -257,12 +257,13 @@ public class AdminPlayerService {
         String color = input.color() == null ? "" : input.color().strip();
         String colorTarget = input.colorTarget() == null ? "TITLE" : input.colorTarget().strip().toUpperCase(Locale.ROOT);
         String reason = input.reason() == null ? "" : input.reason().strip();
-        if (title.isEmpty() || title.codePointCount(0, title.length()) > TITLE_MAX_LENGTH)
-            throw new ApiProblem(400, "INVALID_TITLE", "칭호는 1~20자로 입력해 주세요.");
-        if (!TITLE_COLOR.matcher(color).matches())
-            throw new ApiProblem(400, "INVALID_TITLE_COLOR", "칭호 색상은 #RRGGBB 형식이어야 해요.");
         if (!colorTarget.equals("TITLE") && !colorTarget.equals("NAME"))
             throw new ApiProblem(400, "INVALID_COLOR_TARGET", "색 적용 대상은 칭호 또는 이름이어야 해요.");
+        boolean nameOnly = title.isEmpty() && colorTarget.equals("NAME");
+        if ((!nameOnly && title.isEmpty()) || title.codePointCount(0, title.length()) > TITLE_MAX_LENGTH)
+            throw new ApiProblem(400, "INVALID_TITLE", "칭호는 1~20자로 입력하거나 이름만 꾸미기를 선택해 주세요.");
+        if (!TITLE_COLOR.matcher(color).matches())
+            throw new ApiProblem(400, "INVALID_TITLE_COLOR", "이름표 색상은 #RRGGBB 형식이어야 해요.");
         if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
         requirePlayer(playerId);
         db.sql("""
