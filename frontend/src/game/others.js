@@ -47,6 +47,7 @@ export class Others {
   constructor(world, layer, { where }) {
     this.world = world; this.layer = layer; this.where = where;
     this.list = new Map();
+    this.riderNames = new Map(); // 매 프레임 재사용: 동승자 수만큼 Map/문자열만 갱신
     this.me = { id: null, name: '', tag: null };
     this.friends = new Set(); // 서버가 확인한 친구 닉네임 (회원 프로필 m 과 대조)
     this.listT = 0; this.listKey = '';
@@ -201,17 +202,22 @@ export class Others {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
-    const riders = new Map(); // 운전자 id → 동승자 이름들
+    const riders = this.riderNames; // 운전자 id → 동승자 이름들
+    riders.clear();
     for (const r of this.list.values()) if (r.on) riders.set(r.on, riders.has(r.on) ? `${riders.get(r.on)}, ${r.name}` : r.name);
-    // 모든 차를 먼저 같은 시각으로 샘플링한다. 동승자가 운전자보다 먼저 순회돼도 이전 프레임 차를 따라가지 않는다.
-    const poses = new Map();
-    for (const r of this.list.values()) {
-      const s = this.sample(r, now, dt);
-      r.carNow = s?.c ?? null;
-      poses.set(r.id, { s, car: (r.fast && this.fastCar(r, now)) || s?.c });
+    const hasRiders = riders.size > 0;
+    // 동승자가 있을 때만 모든 차를 먼저 같은 시각으로 샘플링한다. 주민별 임시 객체/Map은 만들지 않는다.
+    if (hasRiders) {
+      for (const r of this.list.values()) {
+        r.framePose = this.sample(r, now, dt);
+        r.carNow = r.framePose?.c ?? null;
+        r.frameCar = (r.fast && this.fastCar(r, now)) || r.framePose?.c;
+      }
     }
     for (const r of this.list.values()) {
-      const { s, car: shownCar } = poses.get(r.id), root = r.av.root;
+      const s = hasRiders ? r.framePose : this.sample(r, now, dt), root = r.av.root;
+      if (!hasRiders) r.carNow = s?.c ?? null;
+      const shownCar = hasRiders ? r.frameCar : (r.fast && this.fastCar(r, now)) || s?.c;
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
@@ -220,11 +226,10 @@ export class Others {
       r.av.setRiderHidden(false);
       const driver = r.on ? this.list.get(r.on) : null;
       const ownDriverCar = r.on === this.me.id ? localCar : null;
-      const driverPose = poses.get(r.on);
-      const driverCar = ownDriverCar || driverPose?.car;
+      const driverCar = ownDriverCar || driver?.frameCar;
       if (driverCar) {
         const [px, pz] = passengerSeat(driverCar);
-        root.position.set(px, ownDriverCar?.y ?? driverPose?.s?.y ?? driver.av.root.position.y, pz);
+        root.position.set(px, ownDriverCar?.y ?? driver?.framePose?.y ?? driver.av.root.position.y, pz);
       }
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)

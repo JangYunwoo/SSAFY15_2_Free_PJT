@@ -161,6 +161,21 @@ test('remote: passenger rendered before its remote driver uses the driver car po
   assert.equal(r().av.root.position.y, 0.75);
 });
 
+test('remote: passenger frame cache reuses its Map and samples each resident only once per frame', () => {
+  const { others, step, pose } = setup();
+  others.add({ id: 'p3', name: '운전자', x: 0, y: 0, z: 0, yaw: 0 });
+  const riderNames = others.riderNames;
+  let samples = 0;
+  const sample = others.sample.bind(others);
+  others.sample = (...args) => { samples++; return sample(...args); };
+  step([
+    { ...pose(null, 'sit'), on: 'p3' },
+    { id: 'p3', x: 2, y: 0, z: 2, yaw: 0, a: 'sit', pl: 'world', car: { x: 2, z: 2, h: 0, d: true } },
+  ]);
+  assert.equal(others.riderNames, riderNames, 'same Map is cleared and reused');
+  assert.equal(samples, others.list.size, 'one pose sample per resident, not one per pass');
+});
+
 test('remote: repeated rides, vehicle change, car removal and forced exit never leave the rider stuck small or hidden', () => {
   const { others, step, pose, r } = setup();
   for (let i = 0; i < 10; i++) {
