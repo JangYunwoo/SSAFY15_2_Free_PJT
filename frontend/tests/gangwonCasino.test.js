@@ -94,7 +94,7 @@ test('Gangdong pier target has a nearby walkable coast with room for a five-tile
   assert.ok(candidates.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 5));
 });
 
-test('regular taxi search excludes every Gangwon Island destination but keeps mainland piers', () => {
+test('regular taxi search includes Gangwon Island destinations and mainland piers', () => {
   const { x, z } = GANGWON_ISLAND;
   const places = cabPlaces({
     landmarkPins: [{ name: '강원 아일랜드 카지노', x, z }, { name: '서울 은행', x: 0, z: 0 }],
@@ -104,7 +104,7 @@ test('regular taxi search excludes every Gangwon Island destination but keeps ma
       { name: '강동', land: GANGDONG_PIER_TARGET },
     ],
   });
-  assert.deepEqual(places.map((place) => place.name), ['서울 은행', '강동 선착장']);
+  assert.deepEqual(places.map((place) => place.name), ["강원 아일랜드 카지노","서울 은행","강원 아일랜드 선착장","강동 선착장"]);
 });
 
 test('casino building bends with the ground while its original neon material stays intact', () => {
