@@ -40,17 +40,19 @@ public final class MainStoryDtos {
             int act,
             Map<String, TierStatus> contentTiers,
             List<String> missionContent,
-            boolean contentTierGates) {
+            boolean contentTierGates,
+            /* 4/4 농사(TRY_FARMING) 안 세부 순서: FUND → LAND → SEEDS → PLANT → HARVEST. 그 밖의 단계는 null */
+            String farmingStep) {
         static Snapshot disabled() {
             return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null,
                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, false,
-                    0, Map.of(), List.of(), false);
+                    0, Map.of(), List.of(), false, null);
         }
 
         static Snapshot available(boolean tutorialEnabled) {
             return new Snapshot(true, false, 1, null, null, 0, null, 0, 0, null, null,
                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, tutorialEnabled,
-                    0, Map.of(), List.of(), false);
+                    0, Map.of(), List.of(), false, null);
         }
     }
 }

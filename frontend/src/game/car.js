@@ -200,6 +200,25 @@ export class Car {
     return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, surface };
   }
 
+  // F1 자동 운전 (일직선): 목적지를 바로 보고 600km/h 까지 · 건물 · 바다 · 섬 무시 (fits 안 봄) · 남은 거리에 맞춰 멈춤
+  flyTo(dt, t, goal) {
+    const P = this.tpl.physics, stride = ACTOR * TRAVEL_SCALE;
+    const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, remain = Math.hypot(dx, dz);
+    if (remain > 0.05) this.heading = Math.atan2(dx, dz);
+    const brake = P.brake * F1_AUTO_BRAKE_MULTIPLIER;
+    const maxV = Math.min(F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT, Math.sqrt((2 * brake * remain) / stride));
+    if (this.v < maxV) this.v += (maxV - this.v) * Math.min(1, dt * P.accel * F1_AUTO_ACCEL_MULTIPLIER);
+    else this.v = Math.max(maxV, this.v - dt * brake);
+    const d = Math.min(remain, Math.max(0, this.v) * stride * dt);
+    if (remain > 0) { this.pos.x += (dx / remain) * d; this.pos.z += (dz / remain) * d; }
+    const done = remain - d < 0.05;
+    if (done) this.v = 0;
+    this.steer += (0 - this.steer) * Math.min(1, dt * 10);
+    this.sync(dt, t);
+    const hx = Math.sin(this.heading), hz = Math.cos(this.heading), [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
+    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, done };
+  }
+
   // 차가 달리는 높이: 한강공원 고가 진입로 밑·위 중 지금 높이에 가까운 층 (world.levelY · 없으면 땅 높이)
   levelAt() {
     const w = this.world, y = this.root.position.y;

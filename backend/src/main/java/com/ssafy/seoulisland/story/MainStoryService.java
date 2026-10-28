@@ -99,7 +99,51 @@ public class MainStoryService {
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
                 phases(row), unlockedContent(playerId, row, everything), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
-                everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced());
+                everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
+                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null);
+    }
+
+    /**
+     * 4/4 농사의 지금 세부 단계 (김싸피 대사 · 임무 카드 체크리스트 · 길 안내 버튼이 쓴다). 지금 상태로만 판단한다.
+     * <ol>
+     *   <li>FUND: 메일함의 생활 정착 지원금 520벨을 아직 안 받음</li>
+     *   <li>LAND: 부동산에서 농장 빌딩 텃밭(FARM 부동산)을 아직 안 삼</li>
+     *   <li>SEEDS: 씨앗 · 심은 작물 · 거둔 작물이 하나도 없음 → 농장 상점에서 씨앗 사기</li>
+     *   <li>PLANT: 씨앗이 있거나 심었지만 아직 물을 안 줌 → 심고 물 주기</li>
+     *   <li>HARVEST: 물을 줘서 자라는 중 · 다 자람 · 거둔 작물이 있음 → 수확해서 팔기</li>
+     * </ol>
+     */
+    private String farmingStep(UUID playerId) {
+        boolean fundWaiting = db.sql("""
+                SELECT EXISTS(SELECT 1 FROM player_mail WHERE player_id=? AND dedupe_key=? AND attachment_coins IS NOT NULL AND claimed_at IS NULL)
+                """).params(playerId, StoryProgressionService.FARM_STARTER_FUND_MAIL).query(Boolean.class).single();
+        if (fundWaiting) return "FUND";
+        boolean land = db.sql("""
+                SELECT EXISTS(SELECT 1 FROM owned_assets oa
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                  JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class='FARM'
+                 WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE')
+                """).param(playerId).query(Boolean.class).single();
+        if (!land) return "LAND";
+        if (holds(playerId, "CROP_%") || planted(playerId, true)) return "HARVEST";
+        return holds(playerId, "SEED_%") || planted(playerId, false) ? "PLANT" : "SEEDS";
+    }
+
+    private boolean holds(UUID playerId, String itemCodePrefix) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id
+                               WHERE s.player_id=? AND s.quantity>0 AND d.code LIKE ?)
+                """).params(playerId, itemCodePrefix).query(Boolean.class).single();
+    }
+
+    /** 내 텃밭에 심은 칸이 있는가 (watered=true 면 물을 줘서 자라기 시작한 칸만). */
+    private boolean planted(UUID playerId, boolean watered) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM farm_plots fp JOIN owned_assets oa ON oa.id=fp.property_asset_id
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                 WHERE oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE' AND fp.crop_code IS NOT NULL
+                   AND (NOT ? OR fp.stage>0 OR fp.stage_ready_at IS NOT NULL))
+                """).params(playerId, watered).query(Boolean.class).single();
     }
 
     /**

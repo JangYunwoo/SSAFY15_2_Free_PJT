@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory } from '../src/game/mainStory.js';
+import { MainStory, mainStory, farmingGuide } from '../src/game/mainStory.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 
@@ -164,13 +164,20 @@ test('livelihood mission names the active job and its four-part progress', () =>
   ]);
 });
 
-test('livelihood minigame requires the MediaPipe K-pop pose challenge', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
-  const mission = mainStory.mission();
-  assert.match(mission.objective, /MediaPipe/);
-  assert.match(mission.objective, /K-팝 포즈/);
-  assert.match(engineSource, /it\.kind === 'minigame' && it\.game === 'kpop'/);
-  assert.match(engineSource, /MediaPipe 몸 인식/);
+test('livelihood minigame names the recommended camera game and requires hand or body tracking', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
+  mainStory.setMinigamePick(null);
+  assert.doesNotMatch(mainStory.mission().objective, /K-팝/);
+  assert.match(mainStory.mission().objective, /카메라를 켜고 손\(몸\) 인식으로 플레이해야 인정돼/);
+  mainStory.setMinigamePick('홍대 인형뽑기');
+  assert.match(mainStory.mission().objective, /「홍대 인형뽑기」/);
+  assert.match(mainStory.presentation().speech, /홍대 인형뽑기/);
+  // 미션 판: 카메라 게임 · 아직 안 해 본 게임만
+  assert.equal(mainStory.minigameMission('claw', new Set()), true);
+  assert.equal(mainStory.minigameMission('claw', new Set(['claw'])), false);
+  assert.equal(mainStory.minigameMission('bug', new Set()), false);
+  mainStory.setMinigamePick(null);
+  assert.match(engineSource, /pickStoryMinigame\(world\.interactables/);
 });
 
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {
@@ -363,7 +370,7 @@ test('Kimssafy offers "나중에 진행할게" while active and a resume prompt 
   story.setOwner('player-1');
   await story.refresh();
   const active = story.presentation().buttons.map((b) => b.action);
-  assert.deepEqual(active, ['main_story_job_fishing_spot', 'main_story_pause']);
+  assert.deepEqual(active, ['main_story_job_fishing_spot', 'main_story_stay', 'main_story_pause']);
 
   await story.pause();
   assert.equal(story.paused(), true);
@@ -383,6 +390,33 @@ test('paused story stops companion follow and skips story events in the engine',
   assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter === 1\) await mainStory\.meet\(\)/);
   assert.match(engineSource, /b\.action === 'main_story_pause'/);
   assert.match(engineSource, /b\.action === 'main_story_resume'/);
+});
+
+// Value: protects=1~3단계 김싸피 동행을 '그만 따라와도 돼'로 끄고 '다시 같이 가자'로 켬 (플레이어별 저장); fails_when=버튼이 없거나 끈 상태가 저장되지 않거나 4단계 이후에도 보임; why_new=동행 끄기 신규; seam=가짜 storage; no_claim=실제 김싸피 걷기
+test('Kimssafy can be told to stop following in chapters 1-3 and to come along again', async () => {
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v), removeItem: (k) => items.delete(k) };
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', assistLevel: 0, phases: [] };
+  const story = new MainStory({ progress: async () => base }, storage);
+  story.setOwner('player-1');
+  await story.refresh();
+  assert.equal(story.following(), true);
+  assert.ok(story.presentation().buttons.some((b) => b.action === 'main_story_stay' && b.label === '그만 따라와도 돼'));
+
+  story.setFollowing(false);
+  assert.equal(story.following(), false);
+  assert.ok(story.presentation().buttons.some((b) => b.action === 'main_story_follow' && b.label === '다시 같이 가자'));
+  story.setOwner('player-2');
+  assert.equal(story.following(), true);
+  story.setOwner('player-1');
+  assert.equal(story.following(), false);
+  story.setFollowing(true);
+  assert.equal(story.following(), true);
+
+  story.snapshot = { ...base, currentChapter: 4, currentStep: 'BUY_FIRST_HOME' };
+  assert.ok(!story.presentation().buttons.some((b) => b.action === 'main_story_stay' || b.action === 'main_story_follow'));
+  assert.match(engineSource, /b\.action === 'main_story_stay'/);
+  assert.match(engineSource, /rangi && !mainStory\.following\(\)/);
 });
 
 // Value: protects=낚시 단계가 '잡는 법 → 노량진 판매' 두 단계로 안내되고 2단계 인트로가 배달 때만 나옴; fails_when=물고기 유무와 관계없이 같은 대사·버튼이거나 인트로가 매번 반복; why_new=분기 안내 신규; seam=fishingApi.inventory 가짜; no_claim=실제 길 안내 경로
@@ -421,4 +455,33 @@ test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the c
   assert.match(story.presentation().speech, /광화문 현판 조각/);
   story.adopt({ ...s, currentStep: 'OPEN_MAP' });
   assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
+});
+
+test('farming onboarding walks the mail fund, land, seeds, planting and selling in order', () => {
+  const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
+  const expected = {
+    FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520벨을 보냈어\. 먼저 받아 두자\./],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「서울섬 부동산」 복덕방 너구리나 농장섬 농장 상점/],
+    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 이제 수상택시로 농장섬/],
+    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*30초/],
+    HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /④ 다 자라면 수확해서/],
+  };
+  for (const [farmingStep, [action, label, speech]] of Object.entries(expected)) {
+    mainStory.snapshot = { ...farming, farmingStep };
+    const view = mainStory.presentation();
+    assert.deepEqual(view.buttons[0], { action, label });
+    assert.match(view.speech, speech);
+    assert.match(view.mission.objective, speech);
+    const list = view.mission.farming;
+    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520벨 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '수확해서 팔기']);
+    const at = list.findIndex((item) => item.active);
+    assert.equal(list[at].code, `FARM_${farmingStep}`);
+    assert.ok(list.slice(0, at).every((item) => item.done) && list.slice(at + 1).every((item) => !item.done));
+  }
+  assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
+  mainStory.snapshot = farming;
+  assert.match(mainStory.presentation().speech, /① 부동산이나 농장섬 농장 상점에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기/);
+  assert.equal(mainStory.missionAllows('PROPERTY'), true);
+  assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
+  assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
 });

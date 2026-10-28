@@ -77,8 +77,8 @@ public final class ContentTiers {
             case "TRY_MINIGAME" -> chapter == 2 ? soloGamesOf(ContentTier.C) : List.of();
             // 3/4: 물가 낚시 (낚시 미니게임 포함) → 수산시장 판매
             case "TRY_FISHING" -> chapter == 2 ? List.of("FISHING", "fish") : List.of();
-            // 4/4: 정착 지원금으로 텃밭 → 작물 판매
-            case "TRY_FARMING" -> chapter == 2 ? List.of("FARMING") : List.of();
+            // 4/4: 정착 지원금(메일) → 부동산에서 텃밭 분양 → 씨앗 · 심기 · 물 · 수확 → 작물 판매
+            case "TRY_FARMING" -> chapter == 2 ? List.of("FARMING", "PROPERTY") : List.of();
             // 2차 메인: 면허 → 서버 판정 첫 레이스
             case "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE" -> chapter == 3 ? List.of("RACING") : List.of();
             default -> List.of();

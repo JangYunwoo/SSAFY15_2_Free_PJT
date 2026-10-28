@@ -13,6 +13,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
+import com.ssafy.seoulisland.mail.MailService;
+import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.FakeIslandPositions;
 
@@ -26,6 +28,7 @@ class MainStorySixPhasePostgresTest {
     @Autowired StoryProgressionService progression;
     @Autowired PlaceDiscoveryService discoveries;
     @Autowired FakeIslandPositions positions;
+    @Autowired MailService mail;
     private UUID playerId;
 
     @BeforeEach
@@ -197,9 +200,10 @@ class MainStorySixPhasePostgresTest {
         reward("QUEST_REWARD", run, null, 100);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID ordinaryRun = acceptedMinigame("fruit", null);
-        UUID ordinaryOperation = operation("MINIGAME_RUN", "living-game-fruit");
-        reward("GAME_REWARD", ordinaryRun, ordinaryOperation, 30);
+        // 카메라가 없는 게임은 MEDIAPIPE 로 적혀 있어도 인정하지 않는다
+        UUID noCameraRun = acceptedMinigame("bug", "MEDIAPIPE");
+        UUID noCameraOperation = operation("MINIGAME_RUN", "living-game-bug");
+        reward("GAME_REWARD", noCameraRun, noCameraOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
         UUID keyboardRun = acceptedMinigame("kpop", "KEYBOARD");
@@ -207,12 +211,16 @@ class MainStorySixPhasePostgresTest {
         reward("GAME_REWARD", keyboardRun, keyboardOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID paradeRun = acceptedMinigame("parade", "MEDIAPIPE");
-        UUID paradeOperation = operation("MINIGAME_RUN", "living-game-parade");
-        reward("GAME_REWARD", paradeRun, paradeOperation, 30);
+        // 이미 키보드로 해 본 게임은 손 인식으로 다시 해도 미션이 아니다 (처음 해 보는 게임만)
+        UUID replayRun = acceptedMinigame("kpop", "MEDIAPIPE");
+        UUID replayOperation = operation("MINIGAME_RUN", "living-game-replay");
+        reward("GAME_REWARD", replayRun, replayOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID mediaPipeRun = acceptedMinigame("kpop", "MEDIAPIPE");
+        // 처음 해 보는 카메라 게임을 손 · 몸 인식으로 끝내면 완료 (다시 시작으로 닫힌 판은 '해 본 판'이 아님)
+        jdbc.update("INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,input_mode) VALUES (?,?,'parade',1,now()-interval '2 minutes','ABANDONED','KEYBOARD')",
+                UUID.randomUUID(), playerId);
+        UUID mediaPipeRun = acceptedMinigame("parade", "MEDIAPIPE");
         UUID gameOperation = operation("MINIGAME_RUN", "living-game-mediapipe");
         reward("GAME_REWARD", mediaPipeRun, gameOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");
@@ -221,7 +229,27 @@ class MainStorySixPhasePostgresTest {
         var farm = story.get(playerId);
         assertThat(farm.currentStep()).isEqualTo("TRY_FARMING");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
-        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(750);
+        // 생활 정착 지원금은 메일함으로 온다 — 받기 전에는 지갑에 안 들어간다
+        assertThat(balance()).isEqualTo(230);
+        assertThat(farm.farmingStep()).isEqualTo("FUND");
+        story.get(playerId);
+        Long fundMail = jdbc.queryForObject("SELECT id FROM player_mail WHERE player_id=? AND kind='STORY_REWARD' AND attachment_coins=520 AND claimed_at IS NULL",
+                Long.class, playerId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='STORY_REWARD'", Integer.class, playerId))
+                .as("다시 조회해도 메일은 한 통").isOne();
+        var claimed = mail.claim(playerId, fundMail);
+        assertThat(claimed.get("coins")).isEqualTo(520L);
+        assertThat(balance()).isEqualTo(750);
+        assertThatThrownBy(() -> mail.claim(playerId, fundMail)).isInstanceOf(ApiProblem.class)
+                .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("MAIL_ALREADY_CLAIMED"));
+        assertThat(balance()).as("두 번 받지 않음").isEqualTo(750);
+        var afterClaim = story.get(playerId);
+        assertThat(afterClaim.farmingStep()).as("다음은 부동산에서 텃밭 사기").isEqualTo("LAND");
+        assertThat(afterClaim.missionContent()).contains("FARMING", "PROPERTY");
+        assertThat(afterClaim.claimedRewards()).anySatisfy(reward -> {
+            assertThat(reward.code()).isEqualTo("FARM_STARTER_FUND");
+            assertThat(reward.amount()).isEqualTo(520);
+        });
 
         UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
         UUID saleWithoutHarvest = operation("FARM_CROP_SELL", "story-farm-sale-without-harvest");
@@ -237,6 +265,7 @@ class MainStorySixPhasePostgresTest {
         var vehicle = story.get(playerId);
         assertThat(vehicle.currentChapter()).isEqualTo(3);
         assertThat(vehicle.currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(vehicle.farmingStep()).isNull();
         assertThat(vehicle.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("TRY_DELIVERY", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
         story.get(playerId);

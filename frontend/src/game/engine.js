@@ -48,6 +48,7 @@ import { FarmShopInterior } from './farmShop.js';
 import { MulticampusInterior } from './multicampusInterior.js';
 import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
+import { onFarmIsland, FARM_SHOP_DOOR, FARM_TOWER_DOOR } from './farmIsland.js';
 import { Others } from './others.js';
 import { npcTalkLabel } from './npcTalkLabel.js';
 import { PlaceLabels } from './placeLabels.js';
@@ -73,6 +74,8 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRo
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
+import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
+import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
@@ -356,6 +359,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   void refreshPropertyBuildings();
   void refreshHomeSites();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
+  // 해 본 미니게임 (지도 🎮 흐리게 · 메인 스토리 미니게임 추천)
+  const loadPlayedGames = () => playedGames.load(save.member && save.authenticated ? save.playerId : null, () => gameApi.played());
+  void loadPlayedGames();
 
   const games = {};
   let mini = null, miniEntry = null;
@@ -632,6 +638,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     talk: (d) => { sfx.click(); openDialog(d); },
     openFarmApp: () => api.openPhone('farm'),
     openRealty: () => api.openRealty(),
+    openFarmShop: () => openShopPanel('farmshop'), // 농부 보리: 텃밭이 없으면 그 자리에서 분양 창
     pickSeed: (pick) => openShopPanel('farmseed', { pick }), // 씨앗이 여러 종류일 때 심을 씨앗 고르기 (components/FarmShop.jsx)
     enterTower: (door) => { sfx.open(); hideHint(); shopDoor = door; enterFarmFloor(1); },
     changed: () => { if (interior?.farmTower) interior.syncMine(farm.data?.farms); },
@@ -1137,6 +1144,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 단계 안내 버튼은 김싸피가 현재 대사를 끝까지 말한 뒤에만 답변으로 보여 준다.
       onboarding: last ? dialog.onboarding || null : null,
       progress: dialog.choice ? dialog.progress || null : null,
+      bonus: dialog.choice?.kind === 'minigame' && isCameraGame(dialog.choice.game) ? HAND_BONUS_BADGE : null,
       report: !!dialog.talk && !dialog.personalStory && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
   }
   // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸) · hint 줄 아래 한 줄. 생각하는 중엔 안 보임
@@ -1281,7 +1289,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // [이야기하기]: 미니 놀이 주인(주민)과 대화창으로 (LLM · 노트 대화, 미니 놀이 입장은 그대로 [할래!])
     if (c === 'talk' && it?.resident) { const r = llmNpcs.get(it.resident); if (r) { sfx.click(); openDialog(r.it); return; } }
     if (c === 'yes' && it?.game === 'racing') { sfx.open(); enterRacing(it); } // 레이싱 센터는 전체 화면 (주인 부릉이 입구 창을 받음)
-    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game)) return; sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
+    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game)) return; sfx.open(); enterMinigame(it); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
 
@@ -1362,8 +1370,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
       if (nearest.game === 'racing') { sfx.open(); enterRacing(nearest); return; }
       if (storyLocked('MINIGAMES', '미니게임') || tierLocked(nearest.game)) return;
-      sfx.open(); miniEntry = nearest; mini = getGame(nearest.game);
-      transition(() => setMode('mini'));
+      sfx.open(); enterMinigame(nearest);
     }
   }
 
@@ -2017,6 +2024,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
     const r = settlement ? { ...settlement, best: score, isBest: false } : await save.submit(id, score, coins);
+    if (!settlement && save.member && save.authenticated && owner === save.owner) { playedGames.mark(id); void mainStory.refresh().catch(() => {}); }
     if (settlement && owner === save.owner) { save.setCoins(settlement.coinBalance); void save.refreshCoins(); }
     if (owner !== save.owner) return;
     coins = r.grantedCoins ?? coins;
@@ -2316,8 +2324,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (car.driving) {
       const busy = !access.manual;
       if (carNav.current?.automatic && access.manual && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
-      const drive = carNav.current?.automatic && access.automatic ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
-      const c = car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)));
+      const fly = carNav.current?.automatic && carNav.current.straight && access.automatic; // F1 자동 운전: 일직선 · 모든 오브젝트 무시 (car.flyTo)
+      const drive = !fly && carNav.current?.automatic && access.automatic ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
+      const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)));
+      if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
       player.visible = true; // 1인칭으로 걷다 탔으면 다시 보이게
       player.position.set(c.x, c.y, c.z);
@@ -2541,7 +2551,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function startCarNavigation({ x, z, name, id }, automatic = false) {
     automatic = automatic && mainStory.autoMoveUnlocked(); // 자동 운전도 자동 이동 잠금을 따른다 (잠겨 있으면 길 안내만)
     const place = { x, z, name: name || '선택한 위치', id };
-    const result = carNav.start(car.pos, place);
+    const result = carNav.start(car.pos, place, { straight: automatic && car.tpl.realModel === 'f1' }); // F1 자동 운전은 차도 대신 일직선
     if (!result.ok) { toast(CAR_NAVIGATION_FAIL[result.reason] ?? CAR_NAVIGATION_FAIL.noRoute); return result; }
     walkGuide.stop();
     navigation = result.navigation;
@@ -2628,13 +2638,55 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = best.giver || best.name || '이웃';
     if (startNavigationTo({ x: best.x, z: best.z, name }).ok) toast(`${name}에게 길을 안내해요`);
   }
+  // 4/4 농사 세부 순서 (서버 farmingStep): 지원금 메일 → 부동산 텃밭 → 농장 상점 씨앗 → 농장 빌딩 심기 · 물 · 수확 → 판매
+  //  농장섬 밖이면 농장섬 가는 수상택시 선착장으로, 농장섬 안이면 상점 · 빌딩 문 앞으로 안내한다
+  function guideFarmStep(kind) {
+    if (kind === 'farm_fund') { api.openPhone('mail'); toast('우편함에서 생활 정착 지원금 520벨을 받아 주세요'); return; }
+    // 텃밭 분양: 농장섬 안이면 농장 상점에서도 받으니 상점으로, 밖이면 서울섬 부동산으로
+    if (kind === 'farm_land' && !(mode === 'world' && player && onFarmIsland(player.position.x, player.position.z))) { api.openRealty(); return; }
+    if (mode !== 'world' || !player) return;
+    if (!onFarmIsland(player.position.x, player.position.z)) { void guideMainStoryJob('farming'); return; }
+    const shop = kind === 'farm_seeds' || kind === 'farm_land';
+    const door = shop ? FARM_SHOP_DOOR : { x: FARM_TOWER_DOOR.x, z: FARM_TOWER_DOOR.retZ };
+    const name = shop ? '농장 상점' : '🌱 농장 빌딩';
+    if (startNavigationTo({ x: door.x, z: door.z, name }).ok) {
+      toast(kind === 'farm_land' ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 텃밭을 분양받으세요'
+        : shop ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 씨앗을 사세요'
+        : kind === 'farm_plant' ? '농장 빌딩까지 길을 안내해요 · 엘리베이터로 내 텃밭 층에 가서 씨앗을 심고 물을 주세요'
+          : '농장 빌딩까지 길을 안내해요 · 다 자라면 수확해서 농장 상점에 파세요');
+    }
+  }
+  // 메인 스토리 미니게임 추천: 아직 안 해 본 카메라 게임 중 가장 가까운 입구 (등급 잠금 게임은 빼고)
+  function storyMinigamePick() {
+    if (!player) return null;
+    return pickStoryMinigame(world.interactables, player.position, playedGames.ids, (game) => !!mainStory.tierLock(game));
+  }
+  let storyPickAt = 0;
+  function updateStoryMinigamePick(force = false) {
+    if (mainStory.snapshot?.currentStep !== 'TRY_MINIGAME') return;
+    const now = performance.now();
+    if (!force && now < storyPickAt) return;
+    storyPickAt = now + 3000;
+    const it = storyMinigamePick();
+    mainStory.setMinigamePick(it ? minigameName(it) : null);
+  }
+  playedGames.subscribe(() => updateStoryMinigamePick(true));
+  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 키보드 시작을 막는다
+  function enterMinigame(it) {
+    miniEntry = it; mini = getGame(it.game);
+    mini.storyMission = mainStory.minigameMission(it.game, playedGames.ids);
+    transition(() => setMode('mini'));
+  }
   async function guideMainStoryJob(kind) {
+    if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
     if (mode !== 'world' || !player) return;
     let target = null;
     if (kind === 'delivery') {
       target = world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
     } else if (kind === 'minigame') {
-      target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'kpop' && !it.hidden);
+      if (playedGames.owner !== save.playerId) await loadPlayedGames();
+      target = storyMinigamePick();
+      if (!target) { toggleMap(); toast('아직 안 해 본 🎮 카메라 미니게임을 지도에서 찾아 주세요 (흐린 🎮 는 이미 해 본 게임)'); return; }
     } else if (kind === 'fishing_spot') {
       target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk);
     } else if (kind === 'fishing') {
@@ -2648,10 +2700,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
-    const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? (target.label || '강남 K-팝 포즈 챌린지')
+    const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     if (startNavigationTo({ x: target.x, z: target.z, name }).ok) {
-      const extra = kind === 'minigame' ? '카메라를 켜고 MediaPipe 몸 인식으로 포즈를 따라 해야 완료돼요.'
+      const extra = kind === 'minigame' ? `처음 해 보는 게임을 카메라를 켜고 손(몸) 인식으로 끝내야 인정돼요 · 손 인식 보상 ×${CAMERA_BONUS}`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
@@ -2894,13 +2946,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (let i = 0; i <= rail.n; i += 2) { const s = rail.s[i % rail.n]; i ? mctx.lineTo(sx(s.x), sy(s.z)) : mctx.moveTo(sx(s.x), sy(s.z)); }
       mctx.stroke();
     }
+    // 미니게임 🎮: 해금 전 등급(C/B/A)은 회색 바탕 · 이미 해 본 게임은 흐리게 · 손 인식 게임은 큰 지도에서 작은 ×4
+    mctx.save(); mctx.textBaseline = 'middle';
     for (const it of world.interactables) {
       if (it.kind !== 'minigame') continue;
       const x = sx(it.x), y = sy(it.z);
-      // 아직 해금 전 등급(C/B/A) 게임은 회색 별 — 차수 완료로 열리면 노란 별로 켜진다
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      const r = (big ? 7 : 5) * dpr;
+      mctx.globalAlpha = playedGames.has(it.game) ? 0.45 : 1;
       mctx.fillStyle = mainStory.tierLock(it.game) ? '#9aa0a6' : '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
-      mctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 2 : 4.5) * dpr; mctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } mctx.closePath(); mctx.fill(); mctx.stroke();
+      mctx.beginPath(); mctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.45); mctx.fill(); mctx.stroke();
+      mctx.font = `${r * 1.35}px sans-serif`; mctx.fillText('🎮', x, y + r * 0.08);
+      if (big && isCameraGame(it.game)) {
+        mctx.font = `bold ${8 * dpr}px sans-serif`; mctx.lineWidth = 2.5 * dpr; mctx.strokeStyle = '#fff'; mctx.fillStyle = '#d6336c';
+        mctx.strokeText(`×${CAMERA_BONUS}`, x + r + 5 * dpr, y - r + 1 * dpr); mctx.fillText(`×${CAMERA_BONUS}`, x + r + 5 * dpr, y - r + 1 * dpr);
+      }
     }
+    mctx.restore();
     for (const p of world.piers) {
       const x = sx(p.x), y = sy(p.z), r = (showNames ? 4.5 : 3) * dpr;
       mctx.fillStyle = '#7bc8f6'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
@@ -3202,6 +3264,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
+    updateStoryMinigamePick();
     const rangi = llmNpcs.get('rangi');
     const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {
@@ -3212,7 +3275,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     npcDriving.delete('rangi');
     npcPoseSent.delete('rangi');
     const now = performance.now();
-    if (rangi && now >= mainStoryJourneyAt) {
+    if (rangi && !mainStory.following()) {
+      // '그만 따라와도 돼': 따라가던 자리에 그대로 서 있음 (다시 말을 걸어 '다시 같이 가자'로 동행)
+      if (rangi.npc.walker.followId === '__main_story_player__') rangi.npc.walker.stage({ x: rangi.npc.x, z: rangi.npc.z });
+    } else if (rangi && now >= mainStoryJourneyAt) {
       mainStoryJourneyAt = now + 2500;
       const gap = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z);
       if (gap > 28) rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 }, { snap: guideSnap });
@@ -3478,6 +3544,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
               if (guide) { d.lines = [guide.speech]; d.i = 0; d.shown = 0; d.onboarding = { ...guide, speech: '' }; pushDialog(); return; }
             }
           }
+          else if (b.action === 'main_story_stay') { mainStory.setFollowing(false); closeDialog(); toast('김싸피가 여기서 기다려요. 다시 말을 걸면 같이 갈 수 있어요.'); return; }
+          else if (b.action === 'main_story_follow') { mainStory.setFollowing(true); mainStoryJourneyAt = 0; closeDialog(); toast('김싸피가 다시 따라와요.'); return; }
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
@@ -4073,7 +4141,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 부동산 창은 서울섬 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
     openRealty() {
       if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
-      if (storyLocked('PROPERTY', '부동산')) return;
+      if (!mainStory.missionAllows('PROPERTY') && storyLocked('PROPERTY', '부동산')) return; // 4/4 농사: 텃밭 분양은 임무라 열림
       if (mode === 'interior' && interior?.kind === 'realty') { hideHint(); openShopPanel('realty'); return; }
       const door = world.shopDoors?.realty;
       toast('부동산은 성북구 "서울섬 부동산" 건물 안에서 이용해요');

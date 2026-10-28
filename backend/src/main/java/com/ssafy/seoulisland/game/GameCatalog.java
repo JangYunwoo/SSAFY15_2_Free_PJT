@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.game;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.ssafy.seoulisland.global.error.ApiException;
@@ -44,6 +45,25 @@ public final class GameCatalog {
     }
 
     private static final Map<String, Game> GAMES = new LinkedHashMap<>();
+
+    /**
+     * 손 · 몸 인식(MediaPipe)으로도 할 수 있는 섬 미니게임 (프론트 src/game/cameraGames.js 의 CAMERA_GAMES 와 같아야 함).
+     * 이 게임을 MEDIAPIPE 입력으로 시작한 판은 벨 ×{@link #CAMERA_BONUS}, 메인 스토리 '미니게임' 미션(TRY_MINIGAME)도 이 게임만 인정한다.
+     * 고척돔 캐치볼(catchball)은 지금 수비왕(fielding)으로 바뀌어 카메라가 없다.
+     */
+    public static final List<String> CAMERA_GAMES = List.of("fruit", "fish", "duckboat", "claw", "homerun", "conductor", "kpop", "parade", "factory", "garden");
+    /** 손 인식 보상 배수: 한 판 공식 벨(min(점수, maxCoins))에 곱한 뒤 하루 게임 보상 한도로 줄인다 (한도는 그대로). */
+    public static final int CAMERA_BONUS = 4;
+
+    public static boolean cameraGame(String id) {
+        return id != null && CAMERA_GAMES.contains(id);
+    }
+
+    /** MEDIAPIPE 로 시작한 카메라 게임 판이면 ×4, 아니면 그대로 */
+    public static long rewardFor(String id, int score, String inputMode) {
+        int formula = coinsFor(id, score);
+        return "MEDIAPIPE".equals(inputMode) && cameraGame(id) ? (long) formula * CAMERA_BONUS : formula;
+    }
 
     static {
         solo("fruit", "과일 받기", ContentTier.C, 3, 30, 20);

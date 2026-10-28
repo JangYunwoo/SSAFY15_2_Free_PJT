@@ -163,9 +163,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 송파 단독주택 3채 철거(빈 잔디 · 배치형 단독주택 자리)를 main 과 합침: 잔디 칸 1911 그대로 · 길가 장식 1038 → 1050개
   // 운전면허시험장 뒤 창포원 고지대 (licenseHill.js · 부지 뒤쪽 언덕 띠 바닥을 보도블록 → 잔디): 잔디 칸 1911 → 1914 · 길가 장식 1050 → 1047개
   // 경동시장을 동쪽 빈 땅까지 23×8칸으로 넓혀 해당 부지 장식과 진입로 주변 소품이 빠짐.
-  assert.equal(seeded, 1909);
-  assert.equal(props.length, 1030);
-  assert.equal((h >>> 0).toString(16), '24f29e58');
+  // 경동시장을 23×23 정사각형 광장으로 (북쪽으로 넓힘) · 내부순환로 시작 구간을 광장 서쪽으로 옮기고 율곡로에서 갈라지는 하위 도로로 이음: 잔디 칸 1909 → 1893 · 길가 장식 1030 → 1040개
+  assert.equal(seeded, 1893);
+  assert.equal(props.length, 1040);
+  assert.equal((h >>> 0).toString(16), 'a2b9e532');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

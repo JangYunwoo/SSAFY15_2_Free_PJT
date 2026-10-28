@@ -46,13 +46,17 @@ public class FarmService {
     private final ApplicationEventPublisher events;
     private final PropertyService properties;
     private final double timeScale;
+    /** 첫 작물(한 번도 수확 안 한 주민)이 첫 물 뒤 다 자라는 초. 0 이면 끔 (평소처럼 단계마다 물). */
+    private final long firstCropSeconds;
 
     public FarmService(JdbcClient db, BusinessOperations operations, CropCatalog catalog, FarmInventory inventory, PropertyClock clock,
                        RandomGenerator farmRandom, ApplicationEventPublisher events, PropertyService properties,
-                       @Value("${app.farm.time-scale:1}") double timeScale) {
+                       @Value("${app.farm.time-scale:1}") double timeScale,
+                       @Value("${app.farm.first-crop-seconds:30}") long firstCropSeconds) {
         FarmGrowth.duration(1, timeScale); // 0 · 음수 · NaN 이면 서버가 뜨지 않는다
         this.db = db; this.operations = operations; this.catalog = catalog; this.inventory = inventory; this.clock = clock;
         this.random = farmRandom; this.events = events; this.properties = properties; this.timeScale = timeScale;
+        this.firstCropSeconds = Math.max(0, firstCropSeconds);
     }
 
     // --- 보기 -----------------------------------------------------------------
@@ -203,7 +207,9 @@ public class FarmService {
             Owned farm = lock(p, farmId);
             Instant now = clock.now();
             Plot plot = plot(farm, slot);
-            Plot next = FarmGrowth.water(plot, stagesOf(plot), timeScale, now);
+            Plot next = quickStart(p, farmId, slot, plot)
+                    ? FarmGrowth.quickStart(plot, stagesOf(plot), firstCropSeconds, now)
+                    : FarmGrowth.water(plot, stagesOf(plot), timeScale, now);
             save(farmId, slot, next, now);
             return Map.of("farm", view(farm, now));
         });
@@ -335,6 +341,20 @@ public class FarmService {
             UPDATE farm_plots SET crop_code=?,stage=?,stage_ready_at=?,planted_at=COALESCE(planted_at,?),updated_at=now()
             WHERE property_asset_id=? AND slot_index=?
             """).params(next.cropCode(), next.stage(), ts(next.stageReadyAt()), ts(now), farmId, slot).update();
+    }
+
+    /**
+     * 첫 작물 빨리 키우기 대상인가: 심고 아직 물을 안 준 칸 · 이 주민이 한 번도 수확한 적 없음 ·
+     * 내 다른 칸 중 물을 줘서 자라는 칸이 없음 (빨리 자라는 칸은 첫 수확 전까지 하나만).
+     */
+    private boolean quickStart(UUID p, UUID farmId, int slot, Plot plot) {
+        if (firstCropSeconds <= 0 || plot.empty() || plot.stage() != 0 || plot.stageReadyAt() != null) return false;
+        return db.sql("""
+            SELECT NOT EXISTS (SELECT 1 FROM item_transactions WHERE player_id=:p AND reason_type='FARM_HARVEST' AND quantity_delta>0)
+               AND NOT EXISTS (SELECT 1 FROM farm_plots fp JOIN owned_assets oa ON oa.id=fp.property_asset_id
+                               WHERE oa.owner_player_id=:p AND fp.crop_code IS NOT NULL AND (fp.stage>0 OR fp.stage_ready_at IS NOT NULL)
+                                 AND NOT (fp.property_asset_id=:farm AND fp.slot_index=:slot))
+            """).param("p", p).param("farm", farmId).param("slot", slot).query(Boolean.class).single();
     }
 
     private void clear(UUID farmId, int slot) {

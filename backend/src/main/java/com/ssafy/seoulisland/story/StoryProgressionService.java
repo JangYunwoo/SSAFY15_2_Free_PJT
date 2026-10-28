@@ -13,11 +13,14 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.island.IslandPositions;
 import com.ssafy.seoulisland.customization.CustomizationStore;
+import com.ssafy.seoulisland.mail.MailService;
 
 @Service
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
+    /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
+    static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
     /** 차수 완료 스토리 체험 보상 (메인스토리.MD "벨 보상"). C < B < A 상대 크기를 유지한다. */
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
@@ -30,10 +33,11 @@ public class StoryProgressionService {
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
     private final CustomizationStore customization;
+    private final MailService mail;
 
     public StoryProgressionService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features,
-            CustomizationStore customization) {
-        this.db = db; this.positions = positions; this.features = features; this.customization = customization;
+            CustomizationStore customization, MailService mail) {
+        this.db = db; this.positions = positions; this.features = features; this.customization = customization; this.mail = mail;
     }
 
     @Transactional
@@ -408,22 +412,25 @@ public class StoryProgressionService {
         return asset;
     }
 
-    /** 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸과 가장 싼 씨앗을 바로 마련할 수 있는 일회성 지원금. */
+    /**
+     * 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금.
+     * 지갑에 바로 넣지 않고 벨 첨부 메일로 보낸다 — 회원이 메일함에서 [받기] 를 눌러야 들어간다 (MailService.claim).
+     * main_story_reward_claims 는 메일을 보낼 때 한 번 남긴다 (한 사람에게 한 통). 받은 뒤에는 벨 내역이 같은 작업으로 묶여 금액이 보인다.
+     */
     private void grantFarmStarterFund(UUID playerId) {
         if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND')")
                 .param(playerId).query(Boolean.class).single()) return;
         UUID operation = operation(playerId, "FARM_STARTER_FUND");
-        long balance = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                .params(FARM_STARTER_FUND, playerId).query(Long.class).single();
-        db.sql("""
-                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
-                VALUES (?,?,?,?,'MAIN_STORY_REWARD',?,?)
-                """).params(UUID.randomUUID(), playerId, FARM_STARTER_FUND, balance, operation, operation).update();
+        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520벨",
+                "김싸피가 보낸 생활 정착 지원금이에요. [받기] 를 누르면 520벨이 들어와요. "
+                        + "부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.",
+                Map.of("type", "STORY_REWARD", "rewardCode", "FARM_STARTER_FUND", "amount", FARM_STARTER_FUND),
+                FARM_STARTER_FUND_MAIL, FARM_STARTER_FUND, "MAIN_STORY_REWARD", operation);
         db.sql("""
                 INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id)
                 VALUES (?,'FARM_STARTER_FUND','COIN',?)
                 """).params(playerId, operation).update();
-        commit(operation, Map.of("coins", FARM_STARTER_FUND, "coinBalance", balance));
+        commit(operation, Map.of("coins", FARM_STARTER_FUND, "delivery", "MAIL"));
     }
 
     private void rewardCoins(UUID playerId, String rewardCode, long amount) {
@@ -518,8 +525,13 @@ public class StoryProgressionService {
               JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
                AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
-               AND mr.game_id='kpop' AND mr.input_mode='MEDIAPIPE')
-            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+               AND mr.input_mode='MEDIAPIPE' AND mr.game_id IN (%s)
+               AND NOT EXISTS(SELECT 1 FROM minigame_runs prev
+                 WHERE prev.player_id=mr.player_id AND prev.game_id=mr.game_id AND prev.id<>mr.id
+                   AND prev.status<>'ABANDONED' AND prev.started_at<mr.started_at))
+            """.formatted(CAMERA_GAME_SQL)).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 손 · 몸 인식(MEDIAPIPE)으로 끝낸 판만. 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
+    private static final String CAMERA_GAME_SQL = String.join(",", com.ssafy.seoulisland.game.GameCatalog.CAMERA_GAMES.stream().map(g -> "'" + g + "'").toList());
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions
              WHERE player_id=? AND amount>0 AND reason_type=? AND created_at>=?)
