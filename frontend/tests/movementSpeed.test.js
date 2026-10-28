@@ -60,7 +60,7 @@ test('either Shift sprints for residents and guests while admins retain their bo
 });
 
 test('walking is moderately faster without changing taxi and NPC travel units', () => {
-  assert.ok(Math.abs(WALK_SPEED / TRAVEL_WALK_SPEED - 5 / 4.2) < 1e-12);
+  assert.ok(Math.abs(WALK_SPEED / TRAVEL_WALK_SPEED - 6 / 4.2) < 1e-12);
   assert.ok(Math.abs(TRAVEL_WALK_SPEED - 6.3) < 1e-12);
 });
 
