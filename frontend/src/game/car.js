@@ -126,14 +126,12 @@ export class Car {
     return true;
   }
 
-  // 내 옆에 부르기: 옆 → 앞 → 뒤 순서로 빈 자리 (yaw = 내가 보는 방향)
-  call(px, pz, yaw) {
-    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
-    for (const [side, fwd] of [[1.9, 0.4], [-1.9, 0.4], [0, 3], [2.6, 2], [-2.6, 2], [0, -3]]) {
-      const x = px + (rx * side + fx * fwd) * ACTOR, z = pz + (rz * side + fz * fwd) * ACTOR;
-      if (this.fits(x, z, yaw)) { this.place(x, z, yaw); return true; }
-    }
-    return false;
+  // 현재 위치에 부르기 (yaw = 내가 보는 방향). 차가 들어갈 수 없으면 이동시키지 않는다.
+  call(px, pz, yaw, floorY = this.root.position.y) {
+    if (!this.fits(px, pz, yaw)) return false;
+    this.root.position.y = floorY; // 고가도로에서도 현재 층을 기준으로 배치
+    this.place(px, pz, yaw);
+    return true;
   }
   place(x, z, h) {
     this.pos.set(x, 0, z); this.heading = h; this.v = 0; this.steer = 0;
@@ -142,8 +140,9 @@ export class Car {
     this.sync(0, 0);
   }
   enter() { this.driving = true; this.parked = false; this.it.hidden = true; this.v = 0; }
-  // 내릴 자리: 운전석 옆 → 반대쪽 → 뒤 → 앞
+  // 차량을 치우므로 제자리에서 내린다. 걸을 수 없는 지형이면 옆 → 뒤 → 앞을 확인한다.
   exitSpot() {
+    if (this.world.canWalk(this.pos.x, this.pos.z, 0.35)) return [this.pos.x, this.pos.z];
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx, { width, length } = this.tpl.size;
     for (const [side, fwd] of [[-(width / 2 + 0.7), 0], [width / 2 + 0.7, 0], [0, -(length / 2 + 0.8)], [0, length / 2 + 0.8]]) {
       const x = this.pos.x + (rx * side + fx * fwd) * ACTOR, z = this.pos.z + (rz * side + fz * fwd) * ACTOR;

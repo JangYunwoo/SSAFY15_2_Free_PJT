@@ -68,6 +68,7 @@ test('운전자: 요청 카드 → 수락 · 만료된 요청은 닫힘 · 동�
   const sent = [];
   const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
   const nameOf = (id) => ({ r1: '영희' }[id]);
+  ride.setDriving(true);
 
   ride.receive({ t: 'ride.req', req: 'q1', from: 'r1', name: '영희', ttl: 15 }, 'me', nameOf);
   assert.equal(ui.get().carRide.req.name, '영희');
@@ -89,6 +90,32 @@ test('운전자: 요청 카드 → 수락 · 만료된 요청은 닫힘 · 동�
   ride.receive({ t: 'ride.req', req: 'q3', from: 'r1', name: '영희', ttl: 15 }, 'me', nameOf);
   ride.tick(performance.now() + 20_000);
   assert.equal(ride.req, null);
+});
+
+test('운전자가 하차하면 대기 요청을 정리하고 늦게 도착한 요청을 거절한다', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.setDriving(true);
+  ride.receive({ t: 'ride.req', req: 'q1', from: 'r1', ttl: 15 }, 'me', () => '친구');
+  ride.setDriving(false);
+  assert.equal(ui.get().carRide, null);
+  assert.deepEqual(sent, [{ t: 'ride.leave' }, { t: 'ride.answer', req: 'q1', ok: false }]);
+
+  ride.receive({ t: 'ride.req', req: 'q2', from: 'r1', ttl: 15 }, 'me', () => '친구');
+  assert.equal(ui.get().carRide, null);
+  assert.deepEqual(sent.at(-1), { t: 'ride.answer', req: 'q2', ok: false });
+});
+
+test('수락 후 탑승 알림 전에 하차해도 서버에 동승 종료를 보낸다', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.setDriving(true);
+  ride.receive({ t: 'ride.req', req: 'q1', from: 'r1', ttl: 15 }, 'me', () => '친구');
+  ride.answer(true);
+  assert.equal(ride.hasRiders, false);
+  ride.setDriving(false);
+  assert.deepEqual(sent.at(-1), { t: 'ride.leave' });
+  assert.equal(ui.get().carRide, null);
 });
 
 test('동승 카메라: 차가 움직일 때만 차 뒤로 천천히 돎, 드래그 중 · 멈춤이면 그대로', () => {
