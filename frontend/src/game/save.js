@@ -28,6 +28,7 @@ export class Save {
     this.online = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom = new Map();
     this.member = false; this.authenticated = false; this.owner = 0;
+    this.role = null;
     this.coinRevision = 0;
     this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
     this.dirty = new Set(); this.timer = null;
@@ -74,6 +75,7 @@ export class Save {
     this.reset();
     const owner = ++this.owner;
     this.member = true; this.authenticated = true; this.online = true;
+    this.role = me.account?.role ?? 'USER';
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.customRevision = 0;
     this.profileLook = null; this.printLook = null; this.customLook = null;
@@ -96,7 +98,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -108,7 +110,7 @@ export class Save {
   }
   expire() {
     this.reset();
-    this.owner++; this.coinRevision += 1; this.authenticated = false; this.online = false;
+    this.owner++; this.coinRevision += 1; this.authenticated = false; this.online = false; this.role = null;
     this.customReady = false; this.customBusy = false;
     this.data.coins = 0; this.data.inventory = {}; this.publish();
   }
@@ -116,7 +118,7 @@ export class Save {
     const d = this.data;
     ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house,
       member: this.member, customReady: this.customReady, customBusy: this.customBusy },
-      account: this.member ? { id: d.playerId, nickname: d.name, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
+      account: this.member ? { id: d.playerId, nickname: d.name, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
   async resume() {
     try { await this.adoptMember(await authApi.me()); await this.loadCustomization(); }
