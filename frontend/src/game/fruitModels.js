@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { charMat } from './toon.js';
 
-// 경동시장 과일 (과일 심부름 바닥 과일 · 가판대 진열)
+// 농부의마켓 과일 (과일 심부름 바닥 과일 · 가판대 진열)
 //  말랑한 3D 아이콘 느낌: 회전체 몸통 + 휜 꼭지 + 잎, 주민과 같은 부드러운 그늘(charMat)
 //  모양·재질은 모든 과일이 같이 씀 → 지울 때 dispose 하지 않음 (userData.shared)
 export const FRUIT_KINDS = ['apple', 'grape', 'mango', 'banana', 'orange', 'peach'];

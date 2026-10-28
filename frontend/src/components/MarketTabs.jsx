@@ -4,7 +4,7 @@ import { market } from '../game/market.js';
 import { MARKET_KINDS, COMMISSION, PRICE, creatorGets } from '../data/market.js';
 import ModelSlot from './ModelSlot.jsx';
 
-// 편집샵·가구점·자동차 매장의 창작물 탭: 주민 작품(사기) · 내 작품(만든 것 · 산 것: 쓰기 · 판매로 올리기) · 판매 수익
+// 옷가게·가구점·자동차 매장의 창작물 탭: 주민 작품(사기) · 내 작품(만든 것 · 산 것: 쓰기 · 판매로 올리기) · 판매 수익
 const ago = (t) => {
   const m = Math.floor((Date.now() - t) / 60000);
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;

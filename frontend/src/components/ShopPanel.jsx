@@ -43,7 +43,7 @@ function Header({ title, coins, onClose }) {
   );
 }
 
-// 창작물 판매 탭 (편집샵·가구점 공통): 주민 작품 사기 · 내 작품 올리기 · 판매 수익
+// 창작물 판매 탭 (옷가게·가구점 공통): 주민 작품 사기 · 내 작품 올리기 · 판매 수익
 const MARKET_TABS = [['market', '주민 작품'], ['mine', '내 작품'], ['earn', '판매 수익']];
 function MarketTab({ tab, ...p }) {
   const account = useUi((s) => s.account);
@@ -60,7 +60,7 @@ function MemberMarket({ engine, player, kind, openStudio, startTab }) {
     <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
 }
 
-// 편집샵(사기·주민 작품·내 작품·판매 수익·갈아입기) · 옷장(입기)
+// 옷가게(사기·주민 작품·내 작품·판매 수익·갈아입기) · 옷장(입기)
 function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
   const account = useUi((s) => s.account);
   const [tab, setTab] = useState(wardrobe ? 'wear' : startTab || (account ? 'market' : 'buy'));
@@ -103,7 +103,7 @@ function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
             colors={x.id === 'tee' ? [look.shirt] : x.id === 'pants' ? [look.pants] : undefined}
             price={tab === 'buy' ? x.price : undefined}
             badge={look[slot] === x.id ? '입는 중' : (inv[x.id] || 0) > 0 && tab !== 'wear' ? `${inv[x.id]}벌` : null} />
-        )) : <p className="shop-empty">아직 가진 옷이 없어요. 편집샵에서 사 보세요!</p>}
+        )) : <p className="shop-empty">아직 가진 옷이 없어요. 옷가게에서 사 보세요!</p>}
       </div>
       <div className="shop-foot">{it ? <><span className="shop-sel">{it.name}</span>{action}</> : <span className="shop-hint">{tab === 'buy' ? '옷을 누르면 입어 볼 수 있어요' : '갈아입을 옷을 골라요'}</span>}</div>
       </>}
@@ -426,7 +426,7 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
+const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
 
 export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);

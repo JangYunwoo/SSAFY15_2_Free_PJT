@@ -376,7 +376,7 @@ class CustomizationPostgresTest {
         assertThat(saved.path("knit").asText()).isEqualTo("knit_white_over"); assertThat(saved.path("bottom").asText()).isEqualTo("overalls_denim");
     }
 
-    /** 벨트 부위 · 성수 편집샵 새 아이템: 피팅룸 조합을 한 번에 결제 (가진 옷은 다시 사지 않음) · 벨트는 한벌옷과 같이 둬도 됨 (그리지만 않음) · 부위가 다른 아이템은 거절 */
+    /** 벨트 부위 · 성수 옷가게 새 아이템: 피팅룸 조합을 한 번에 결제 (가진 옷은 다시 사지 않음) · 벨트는 한벌옷과 같이 둬도 됨 (그리지만 않음) · 부위가 다른 아이템은 거절 */
     @Test void belt_slot_and_new_boutique_items_checkout() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
@@ -457,7 +457,7 @@ class CustomizationPostgresTest {
         int debits=db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE'").param(b.player).query(Integer.class).single();
         assertThat(debits).isEqualTo(10);
     }
-    /** 새 편집샵 아이템 (엔젤 · 동화풍 코디): 하나씩 사서 입고 · 원피스는 상의를 벗기고 · 다른 코디 아이템과 섞어 입고 · 다시 로그인해도 그대로 */
+    /** 새 옷가게 아이템 (엔젤 · 동화풍 코디): 하나씩 사서 입고 · 원피스는 상의를 벗기고 · 다른 코디 아이템과 섞어 입고 · 다시 로그인해도 그대로 */
     @Test void new_boutique_items_buy_one_by_one_mix_and_persist() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);

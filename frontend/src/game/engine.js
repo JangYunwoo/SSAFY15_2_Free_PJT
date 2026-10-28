@@ -180,7 +180,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   buildPiers(world);
   const taxi = new WaterTaxi(world);
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
-  const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
+  const quest = new FruitQuest(world); // MVP 2 과일 심부름 (농부의마켓 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
   // 로컬 LLM NPC: 광화문광장 김싸피 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
   const npcWhereIs = (id) => (id === net.me || id === '__main_story_player__' ? player?.position : others.list.get(id)?.av.root.position) || null;
@@ -2178,7 +2178,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
   }
 
-  // 거울 보며 고르는 가게 (성형외과 · 미용실 = 얼굴 / 편집샵 · 피팅룸 · 옷장 = 온몸) → 이때 화면을 끌면 내 캐릭터가 돎
+  // 거울 보며 고르는 가게 (성형외과 · 미용실 = 얼굴 / 옷가게 · 피팅룸 · 옷장 = 온몸) → 이때 화면을 끌면 내 캐릭터가 돎
   const mirrorView = () => {
     const shop = ui.get().shop?.kind;
     return shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
@@ -2700,7 +2700,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
-    const name = kind === 'delivery' ? '경동시장 청과상 보리' : kind === 'minigame' ? minigameName(target)
+    const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     if (startNavigationTo({ x: target.x, z: target.z, name }).ok) {
       const extra = kind === 'minigame' ? `처음 해 보는 게임을 카메라를 켜고 손(몸) 인식으로 끝내야 인정돼요 · 손 인식 보상 ×${CAMERA_BONUS}`
@@ -3786,7 +3786,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
     questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && (i.questCode === code || i.questCodes?.includes(code))); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
     questCollectLocations(code) {
-      return code === quest.giverIt.questCode ? quest.fruits.filter((f) => f.available && !f.it.hidden).map((f) => ({ x: f.it.x, z: f.it.z, label: '경동시장 과일 수집 장소' })) : [];
+      return code === quest.giverIt.questCode ? quest.fruits.filter((f) => f.available && !f.it.hidden).map((f) => ({ x: f.it.x, z: f.it.z, label: '농부의마켓 과일 수집 장소' })) : [];
     },
     guideQuestLocation(x, z, name, automatic = false) {
       if (mode !== 'world') { toast('밖으로 나가면 퀘스트 길 안내를 시작할 수 있어요'); return; }
@@ -3904,7 +3904,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world' && mode !== 'interior') return;
       if (car.driving || ride.riding || taxi.riding) { toast('내린 다음 갈아입을 수 있어요'); return; }
       if (interior?.placing || ui.get().propertyEditing) { toast('가구 배치를 마친 다음 갈아입을 수 있어요'); return; }
-      openShopPanel('wardrobe'); // 옷장은 갈아입기만 (직접 그리기는 편집샵에서)
+      openShopPanel('wardrobe'); // 옷장은 갈아입기만 (직접 그리기는 옷가게에서)
     },
     // 옷장 카메라: 'face' 얼굴 · 'body' 온몸
     wardrobeZoom(zoom) { const shop = ui.get().shop; if (shop?.kind === 'wardrobe' && shop.zoom !== zoom) ui.set({ shop: { ...shop, zoom } }); },

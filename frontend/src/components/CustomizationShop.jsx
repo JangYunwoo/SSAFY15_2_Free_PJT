@@ -17,7 +17,7 @@ const RESET_NAME = { browItem: '기본 눈썹', eyeItem: '기본 눈', noseItem:
 // 입어 보는 중인 얼굴 { 부위: 아이템 id } → 미리보기 patch (탭을 바꿔도 같이 보임)
 const trialPatch = (trial) => Object.assign({}, ...Object.values(trial).map((id) => ({ [CUSTOM_ITEMS[id].slot]: id, ...CUSTOM_ITEMS[id].patch })));
 
-// 성수 편집샵 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
+// 성수 옷가게 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
 export default function CustomizationShop({ engine, player, kind }) {
   const [room, setRoom] = useState(false);
   if (kind === 'boutique' && player.customReady) return <>
@@ -29,7 +29,7 @@ export default function CustomizationShop({ engine, player, kind }) {
     <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷모습도 볼 수 있어요.</p>
     {room ? <FittingRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
   </>;
-  // 헤어살롱: 편집샵처럼 거울 앞에서 돌려 보기 (피팅룸은 옷 전용)
+  // 미용실: 옷가게처럼 거울 앞에서 돌려 보기 (피팅룸은 옷 전용)
   if (kind === 'salon' && player.customReady) return <>
     <div className="shop-tabs fit-mode">
       <button type="button" className="btn fit-front" title="화면을 끌면 캐릭터를 돌려 볼 수 있어요" onClick={() => engine.faceFront()}>↺ 정면</button>

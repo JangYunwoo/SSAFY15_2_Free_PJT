@@ -72,7 +72,7 @@
   ]},
   {"id": "guide.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일이요? 제 할 일은 길 안내랑 남은 동네 걷기예요!", "emotion": "happy"},
-    {"text": "심부름 찾아요? 경동시장 과일 가게에 가 보면 일이 있을지도 몰라요.", "emotion": "neutral"}
+    {"text": "심부름 찾아요? 농부의마켓 과일 가게에 가 보면 일이 있을지도 몰라요.", "emotion": "neutral"}
   ]},
   {"id": "guide.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호요? 제 수첩 암호는 '노을 자리 별 다섯 개'예요, 헤헤.", "emotion": "happy"},

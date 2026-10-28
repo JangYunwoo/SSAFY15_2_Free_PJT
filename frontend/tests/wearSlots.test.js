@@ -202,7 +202,7 @@ test('겹침: 스타킹 → 양말 → 하의 → 신발 · 치마면 스타킹�
   assert.ok(fs.existsSync(new URL('../public/textures/tee-egennam.png', import.meta.url)));
 });
 
-test('성수 편집샵 새 아이템 22개 · 부위 · 가격 · 청멜빵은 하의(가격 그대로)', () => {
+test('성수 옷가게 새 아이템 22개 · 부위 · 가격 · 청멜빵은 하의(가격 그대로)', () => {
   const added = {
     hoodie_ivory_pocket: ['top', 450], shirt_white_over: ['top', 380], tee_charcoal: ['top', 280], tee_raglan_blue: ['top', 320], tee_stripe_ringer: ['top', 320],
     sweat_henley_ivory: ['top', 400], shirt_gingham_blue: ['top', 380], knit_white_over: ['knit', 480], jacket_beige_shirt: ['outer', 650],
@@ -251,7 +251,7 @@ test('겹쳐 입기 그림: 니트 속 셔츠 깃 · 소맷단 · 밑단이 보�
   assert.ok(box(ov, 'bottom').max.y > box(ov, 'top').max.y * 0.8, '가슴판 · 멜빵끈이 상의 위로');
 });
 
-test('성수 편집샵 새 아이템 17개 · 부위 · 가격 (롱부츠는 550) · 벨트 부위', () => {
+test('성수 옷가게 새 아이템 17개 · 부위 · 가격 (롱부츠는 550) · 벨트 부위', () => {
   const added = {
     crop_tee_white: ['top', 300], blouse_babydoll_white: ['top', 400], tube_black: ['top', 300], cami_stripe_lilac: ['top', 260],
     shorts_denim_light: ['bottom', 380], shorts_denim_dark: ['bottom', 380], skirt_pleat_pinkcheck: ['bottom', 420], skirt_pleat_navy: ['bottom', 420],
