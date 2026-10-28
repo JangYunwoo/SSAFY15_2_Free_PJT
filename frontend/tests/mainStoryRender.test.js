@@ -70,6 +70,23 @@ test('phase completion modal restores pointer input inside the game HUD', async 
   assert.match(css, /\.main-story-celebration\s*\{[^}]*pointer-events:\s*auto;/);
 });
 
+// Value: protects=the story panel stays above mobile chat controls while long content scrolls inside it; fails_when=the card grows over the bottom HUD again; why_new=the overlap is a responsive CSS regression; seam=style.css; no_claim=exact device safe-area dimensions
+test('main story panel reserves mobile HUD space and scrolls content internally', async () => {
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.main-story-card\s*\{[^}]*overflow:\s*hidden;/);
+  assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/);
+  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-card\s*\{[^}]*max-height:\s*calc\(var\(--hud-height, 100dvh\) - 300px\);/);
+  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
+});
+
+// Value: protects=chat and reaction controls stay visible below the expanded story without covering it; fails_when=chat is hidden or absolutely overlaps the card again; why_new=players need both controls at once; seam=style.css; no_claim=exact pixel gap
+test('expanded story panel and chat share the bounded HUD column', async () => {
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.hud-tl\s*\{[^}]*bottom:[^;}]+;[^}]*display:\s*flex;[^}]*overflow:\s*hidden;/);
+  assert.match(css, /#chatBox\s*\{[^}]*position:\s*static;[^}]*margin-top:\s*auto;/);
+  assert.doesNotMatch(css, /#hud:has\(\.main-story-card:not\(\.collapsed\)\) #chatBox\s*\{[^}]*display:\s*none;/);
+});
+
 // Value: protects=players can collapse the large story panel and reopen it without losing progress; fails_when=the toggle or controlled content relationship is removed; why_new=the panel previously had no dismiss affordance; seam=MainStoryCard.jsx; no_claim=browser animation
 test('main story panel exposes an accessible collapse and reopen control', async () => {
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');

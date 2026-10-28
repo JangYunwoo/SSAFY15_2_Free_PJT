@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 관리자 유저 조회 · 코인 조정 · 감사 로그 (ADMIN · ACTIVE 만, 쓰기는 CSRF).
  *
  * <pre>
- * GET  /api/v1/admin/players?q=&filter=&sort=&offset=  목록 (50명씩, filter online|new|beta|admin|suspended,
+ * GET  /api/v1/admin/players?q=&filter=&sort=&offset=  목록 (50명씩, 기본 ACTIVE, filter online|new|beta|admin|suspended|deleted|all,
  *                                                     sort recent|oldest|coin|seen). q 는 닉네임 일부 · 로그인 id(GitLab id) · 플레이어 id · 섬 공개 번호
  * GET  /api/v1/admin/players/{id}                   유저 한 화면 (지금 · 기본 · 지갑 · 활동 · 신고 · 자산, 로그인 id 는 가림)
  * POST /api/v1/admin/players/{id}/identity          가린 로그인 id 보기 (감사 로그에 남음)
@@ -32,6 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/v1/admin/players/{id}/nickname-reset    닉네임 초기화 {reason, message?} (메일 알림 · 다시 로그인)
  * POST /api/v1/admin/players/{id}/npc-nicknames-reset  주민 별명 모두 지우기 {reason}
  * PUT  /api/v1/admin/players/{id}/beta-tester      베타 테스터 켜기 · 끄기 {betaTester, reason} (QA 신고 보상 대상)
+ * PUT  /api/v1/admin/players/{id}/title            이름표 칭호 지정 {title, color, colorTarget, reason}
+ * DELETE /api/v1/admin/players/{id}/title          관리자 지정 칭호 해제 {reason}
  * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
  * </pre>
@@ -121,6 +124,22 @@ public class AdminPlayerController {
                                           HttpServletRequest request) {
         admins.require(me.accountId());
         return actions.setBetaTester(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PutMapping("/api/v1/admin/players/{id}/title")
+    public Map<String, Object> setTitle(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                        @RequestBody(required = false) AdminPlayerService.SetTitle body,
+                                        HttpServletRequest request) {
+        admins.require(me.accountId());
+        return players.setTitle(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @DeleteMapping("/api/v1/admin/players/{id}/title")
+    public Map<String, Object> removeTitle(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                           @RequestBody(required = false) AdminPlayerService.RemoveTitle body,
+                                           HttpServletRequest request) {
+        admins.require(me.accountId());
+        return players.removeTitle(me.playerId(), id, body, request.getRemoteAddr());
     }
 
     @GetMapping("/api/v1/admin/audit")

@@ -108,7 +108,7 @@ import { trackDriveStarted } from '../api/analyticsApi.js';
 import { voiceApi } from '../api/voiceApi.js';
 import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
-import { WALK_SPEED, adminSprint, movementSteps, walkSpeed } from './movementSpeed.js';
+import { WALK_SPEED, TRAVEL_WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels } from './minimapLabels.js';
@@ -123,7 +123,7 @@ const SHADOW_EVERY = 2;   // 섬의 해 그림자 갱신 간격 (프레임)
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
-const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / WALK_SPEED));
+const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / TRAVEL_WALK_SPEED));
 const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // 터치 화면
 
 export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
@@ -1799,7 +1799,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     transition(() => {
       ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${d.fare}벨을 냈어요` } });
       player.position.set(spot[0], world.groundY(spot[0], spot[1]), spot[1]); airborne = false; vy = 0; goal = null;
-      gameMinutes = (gameMinutes + Math.max(10, Math.round(d.dist / WALK_SPEED / 30) * 10)) % (24 * 60);
+      gameMinutes = (gameMinutes + Math.max(10, Math.round(d.dist / TRAVEL_WALK_SPEED / 30) * 10)) % (24 * 60);
       snapCamera();
       setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${d.fare}벨`})`); }), 1500);
     });
@@ -2139,7 +2139,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (seated) { if (mv.lengthSq() && !autoStep) standUp(); else mv.set(0, 0, 0); } // 벤치: 걸으려 하면 일어남
     const moving = mv.lengthSq() > 0;
     const accountRole = ui.get().account?.role;
-    const running = moving && !autoStep && adminSprint(keys, accountRole);
+    const running = moving && !autoStep && isShiftHeld(keys);
     if (moving) {
       if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;
@@ -2496,9 +2496,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   const mapNpcDots = () => npcMapDots(llmNpcs, npcNick); // 지도의 주민 (걸어 다니니 부를 때마다 지금 자리)
-  const mapPlaceVisible = (place) => !placeDiscovery.restricted || LANDMARKS.some((landmark) =>
-    placeDiscovery.allows(landmark.id) && Math.hypot(place.x - landmark.x, place.z - landmark.z) <= Math.max(landmark.hw || 0, landmark.hd || 0) + 12);
-  const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots())].filter(mapPlaceVisible);
+  const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots())];
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
   const MM_HI = 8;
@@ -2633,28 +2631,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (const r of world.mapRoads) { mctx.strokeStyle = r.color; mctx.lineCap = r.cap; mctx.lineWidth = Math.max(r.width, (MAP_ROAD_MIN * dpr) / k); mctx.stroke(r.path); }
       mctx.restore();
     }
-    if (placeDiscovery.fogged) {
-      mctx.save();
-      // 미발견 지역은 구름 무늬 대신 한 장의 짙은 회색으로 가린다.
-      mctx.fillStyle = 'rgba(43, 47, 52, 0.96)'; mctx.fillRect(0, 0, W, H);
-      mctx.globalCompositeOperation = 'destination-out';
-      for (const landmark of placeDiscovery.revealed(LANDMARKS)) {
-        const radius = (Math.max(landmark.hw || 0, landmark.hd || 0) + 12) * k;
-        const gradient = mctx.createRadialGradient(sx(landmark.x), sy(landmark.z), radius * 0.82, sx(landmark.x), sy(landmark.z), radius);
-        gradient.addColorStop(0, 'rgba(0,0,0,1)'); gradient.addColorStop(0.9, 'rgba(0,0,0,1)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
-        mctx.fillStyle = gradient; mctx.beginPath(); mctx.arc(sx(landmark.x), sy(landmark.z), radius, 0, Math.PI * 2); mctx.fill();
-      }
-      const exploredCells = placeDiscovery.explored();
-      if (exploredCells.length) {
-        mctx.fillStyle = 'rgba(0,0,0,1)'; mctx.beginPath();
-        for (const cell of exploredCells) {
-          const x = sx(cell.x); const y = sy(cell.z); const radius = 9.5 * k;
-          mctx.moveTo(x + radius, y); mctx.arc(x, y, radius, 0, Math.PI * 2);
-        }
-        mctx.fill();
-      }
-      mctx.restore();
-    }
     const navigation = walkGuide.current ?? carNav.current; // 걷기 · 차 길 안내 둘 다 path 를 가짐
     if (navigation) {
       mctx.strokeStyle = '#007f96'; mctx.lineWidth = (big ? 4 : 3) * dpr; mctx.lineJoin = 'round';
@@ -2667,10 +2643,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const font = (px) => `${px * labelUnit}px Jua, sans-serif`;
     const mapLabels = [];
     const label = (txt, x, y, col, options = {}) => mapLabels.push({ txt, x, y, col, size: 12, stroke: 'rgba(255,250,234,0.95)', ...options });
-    const showMapReferenceLayers = placeDiscovery.showsMapReferenceLayers();
     mctx.textAlign = 'center';
     for (const l of world.landmarkPins) {
-      if (!mapPlaceVisible(l)) continue;
       if(ownedMapHomes.some(home=>home.placed&&(l.id===`property-${home.parcelCode}`||(home.buildingCode&&l.id===`residence-${home.buildingCode}`)))) continue;
       const x = sx(l.x), y = sy(l.z);
       if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
@@ -2678,7 +2652,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (showNames) label(l.name, x, y - 6 * labelUnit, '#6b4f2e');
     }
     // 초록 순환열차 선로
-    const rail = showMapReferenceLayers ? world.railway : null;
+    const rail = world.railway;
     if (rail) {
       mctx.strokeStyle = '#3cb44a'; mctx.lineWidth = (big ? 3 : 2.5) * dpr; mctx.lineJoin = 'round';
       mctx.beginPath();
@@ -2687,26 +2661,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     for (const it of world.interactables) {
       if (it.kind !== 'minigame') continue;
-      if (!mapPlaceVisible(it)) continue;
       const x = sx(it.x), y = sy(it.z);
       mctx.fillStyle = '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 2 : 4.5) * dpr; mctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } mctx.closePath(); mctx.fill(); mctx.stroke();
     }
     for (const p of world.piers) {
-      if (!mapPlaceVisible(p)) continue;
       const x = sx(p.x), y = sy(p.z), r = (showNames ? 4.5 : 3) * dpr;
       mctx.fillStyle = '#7bc8f6'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.4); mctx.fill(); mctx.stroke();
       if (showNames) label(`${p.name} 선착장`, x, y + 16 * labelUnit, '#23607A');
     }
-    if (showMapReferenceLayers) for (const s of world.stations) {
-      if (!mapPlaceVisible(s)) continue;
+    for (const s of world.stations) {
       const x = sx(s.x), y = sy(s.z);
       mctx.fillStyle = LINE2; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (showNames ? 5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
       if (showNames) label(`${s.name}역`, x, y + 16 * labelUnit, '#2f7a3a');
     }
-    if (big && showMapReferenceLayers) {
+    if (big) {
       for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2 });
     }
     const npcDots = mapNpcDots();
@@ -2740,7 +2711,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     // 섬 주민(NPC): 초록 사람 모양 (다른 플레이어 보라 점과 구별) · 이름은 큰 지도에서만
     for (const d of npcDots) {
-      if (!mapPlaceVisible(d)) continue;
       const x = sx(d.x), y = sy(d.z), r = (big ? 3 : 2.3) * dpr;
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       mctx.fillStyle = '#2E9E5B'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;

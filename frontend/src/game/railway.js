@@ -245,6 +245,7 @@ function buildTrackMeshes(world, S) {
   // 고가 기둥 (원래 서울섬 다리처럼 둥근 나무 기둥) · 도로·강변도로 위(over)에는 세우지 않음 → 입체교차는 길 양옆에만 교각
   //  한강 물 위(han)는 한강 다리 교각과 같은 규칙·모양: 굵은 기둥 하나 + 물에 닿는 받침 + 선로 폭 머리 보 (bridgePiers.js)
   const { pillars, colliders } = railSupports(S, bridgePierRows(world.map)); // 한강 다리 교각 줄과 같은 z
+  world.railPillars = pillars; // 기둥 옆 덤불 자리 (props.js)
   const pillarMat = toonMat(WOOD_DK), capMat = toonMat(BED);
   for (const p of pillars) {
     const hgt = p.h + 1.2;
@@ -262,7 +263,7 @@ function buildTrackMeshes(world, S) {
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
     world.bridgePiers?.push({ x: p.x, z: p.z, r: 0.3 });
   }
-  // 걸어서 고가 비탈을 뚫고 지나가지 않게 (고가 밑 도로는 비워 둠)
+  // 걸어서 고가 비탈을 뚫고 지나가지 않게 (고가 밑 도로는 비워 둠 · 높은 고가 밑은 기둥만 막음)
   for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r });
 }
 

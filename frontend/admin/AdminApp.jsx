@@ -152,17 +152,19 @@ function Logout({ onDone }) {
 
 // ---------- 유저 ----------
 
-const PLAYER_FILTERS = [['', '전체'], ['online', '지금 접속'], ['new', '최근 7일 가입'], ['beta', '베타 테스터'], ['admin', '관리자'], ['suspended', '정지']];
+const PLAYER_FILTERS = [['', '활성 계정'], ['online', '지금 접속'], ['new', '최근 7일 가입'], ['beta', '베타 테스터'], ['admin', '관리자'], ['suspended', '정지']];
 const PLAYER_SORTS = [['recent', '최근 가입순'], ['seen', '최근 접속순'], ['coin', '잔액 많은순'], ['oldest', '오래된 가입순']];
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : '-');
 
-// 들어오면 전체 목록 (최근 가입순 50명). 거르기 · 순서 · 검색어를 바꾸면 처음부터 다시, [더 보기]로 이어서
+// 들어오면 활성 목록 (최근 가입순 50명). 삭제·더미는 별도 필터, [더 보기]로 이어서
 function Players({ focus, api }) {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState('recent');
   const [list, setList] = useState(null);
   const [hasMore, setHasMore] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [updatedAt, setUpdatedAt] = useState(null);
   const [selected, setSelected] = useState(focus || null);
   useEffect(() => { if (focus) setSelected(focus); }, [focus]);
   const [error, setError] = useState('');
@@ -170,25 +172,51 @@ function Players({ focus, api }) {
     setError('');
     const params = new URLSearchParams({ q: query, filter, sort, offset: String(offset) });
     call('GET', `/admin/players?${params}`)
-      .then((r) => { setList((prev) => (offset ? [...(prev || []), ...r.players] : r.players)); setHasMore(r.hasMore); })
+      .then((r) => {
+        setList((prev) => (offset ? [...(prev || []), ...r.players] : r.players));
+        setHasMore(r.hasMore);
+        setSummary(r.summary);
+        setUpdatedAt(r.updatedAt);
+      })
       .catch((err) => setError(why(err)));
   }, [q, filter, sort]);
   // 거르기 · 순서가 바뀌면 바로 다시 (검색어는 [찾기]를 눌렀을 때만)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(0); }, [filter, sort]);
+  useEffect(() => {
+    const timer = window.setInterval(() => { if (!document.hidden) load(0); }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
   const search = (e) => { e?.preventDefault(); load(0); };
+  const online = (summary?.onlineUsers || 0) + (summary?.onlineAdmins || 0);
+  const deletedView = filter === 'deleted';
   return (
     <section className="split">
       <div>
+        <div className="player-heading">
+          <div><h2>회원 현황</h2><small>{updatedAt ? `${new Date(updatedAt).toLocaleTimeString('ko-KR')} 기준 · 10초마다 갱신` : '불러오는 중'}</small></div>
+          <button type="button" className="ghost refresh" onClick={() => load(0)}>새로고침</button>
+        </div>
+        {summary && <div className="player-summary" aria-live="polite">
+          <div><b>{summary.activeUsers}</b><span>일반 유저</span></div>
+          <div><b>{summary.activeAdmins}</b><span>관리자</span></div>
+          <div><b>{online}</b><span>현재 접속 <small>일반 {summary.onlineUsers} · 관리자 {summary.onlineAdmins}</small></span></div>
+          <div className="excluded"><b>{summary.deletedAccounts}</b><span>삭제·더미 <small>전체 기록 {summary.totalAccounts}</small></span></div>
+        </div>}
+        <div className="account-tabs" role="tablist" aria-label="계정 목록 구분">
+          <button type="button" role="tab" aria-selected={!deletedView} className={!deletedView ? 'on' : ''} onClick={() => setFilter('')}>사용 계정</button>
+          <button type="button" role="tab" aria-selected={deletedView} className={deletedView ? 'on' : ''} onClick={() => setFilter('deleted')}>삭제된 계정 <span>{summary?.deletedAccounts ?? 0}</span></button>
+        </div>
         <form className="row" onSubmit={search}>
           <input placeholder="닉네임 · 섬 공개 번호 · 플레이어 ID · 로그인/GitLab 아이디" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="submit">찾기</button>
           {q && <button type="button" className="ghost" onClick={() => { setQ(''); load(0, ''); }}>지우기</button>}
         </form>
         <div className="row">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+          {!deletedView && <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="사용 계정 필터">
             {PLAYER_FILTERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-          </select>
+          </select>}
+          {deletedView && <span className="muted deleted-note">소프트 딜리트된 계정만 표시합니다.</span>}
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
             {PLAYER_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
@@ -197,17 +225,17 @@ function Players({ focus, api }) {
         {list === null && !error && <p className="muted">불러오는 중…</p>}
         {list && list.length === 0 && <p className="muted">조건에 맞는 유저가 없어요.</p>}
         {list && list.length > 0 && (
-          <table>
+          <div className="scroll-x"><table className="player-table">
             <thead><tr><th>닉네임</th><th>잔액</th><th>가입</th><th>최근 접속</th><th>상태</th><th>접속</th></tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id} className={selected === p.id ? 'on' : ''} onClick={() => setSelected(p.id)}>
-                  <td>{p.nickname}{p.role === 'ADMIN' ? ' 🛡️' : ''}{p.betaTester ? ' 🧪' : ''}</td><td>{bell(p.coinBalance)}</td>
+                  <td>{p.nickname}{p.role === 'ADMIN' ? <span className="role-badge">관리자</span> : null}{p.betaTester ? ' 🧪' : ''}</td><td>{bell(p.coinBalance)}</td>
                   <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{p.status}</td><td>{p.online ? '🟢' : ''}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         {hasMore && <button type="button" className="ghost" onClick={() => load(list.length)}>더 보기</button>}
       </div>
@@ -245,11 +273,16 @@ function PlayerDetail({ id, api }) {
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
   const [allLedger, setAllLedger] = useState(false);
+  const [titleForm, setTitleForm] = useState({ title: '', color: '#8B5CF6', colorTarget: 'TITLE', reason: '' });
   const load = useCallback(() => {
     setError('');
     call('GET', `/admin/players/${id}`).then(setP).catch((e) => setError(why(e)));
   }, [id]);
   useEffect(() => { setIdentity(null); setAllLedger(false); load(); }, [load]);
+  useEffect(() => {
+    if (p?.customTitle) setTitleForm((f) => ({ ...f, title: p.customTitle.title, color: p.customTitle.color, colorTarget: p.customTitle.colorTarget || 'TITLE' }));
+    else if (p) setTitleForm((f) => ({ ...f, title: '' }));
+  }, [p?.id, p?.customTitle?.title, p?.customTitle?.color, p?.customTitle?.colorTarget]);
   const [actMsg, act] = useAction(load);
 
   const reveal = () => {
@@ -270,6 +303,17 @@ function PlayerDetail({ id, api }) {
     (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
   const resetNpc = () => act('주민 별명 초기화', '이 유저가 주민에게 붙인 별명을 모두 지울까요? (그 유저 화면에서만 보이던 이름)',
     (reason) => call('POST', `/admin/players/${id}/npc-nicknames-reset`, { reason }).then((r) => `별명 ${r.cleared}개를 지웠어요.`));
+  const saveTitle = (e) => {
+    e.preventDefault(); setError('');
+    api.setPlayerTitle(id, { title: titleForm.title.trim(), color: titleForm.color, colorTarget: titleForm.colorTarget, reason: titleForm.reason.trim() })
+      .then(() => { setTitleForm((f) => ({ ...f, reason: '' })); load(); })
+      .catch((err) => setError(why(err)));
+  };
+  const removeTitle = () => {
+    const reason = window.prompt('칭호 해제 사유 (기록용, 꼭 써 주세요)', '');
+    if (reason === null) return;
+    api.removePlayerTitle(id, reason.trim()).then(load).catch((err) => setError(why(err)));
+  };
 
   if (error) return <p className="error">{error}</p>;
   if (!p) return <p className="muted">불러오는 중…</p>;
@@ -307,6 +351,33 @@ function PlayerDetail({ id, api }) {
         <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
       </div>
       {actMsg && <p className="muted">{actMsg}</p>}
+      <form className="title-form" onSubmit={saveTitle}>
+        <h3>칭호</h3>
+        <div className="title-preview" style={{ '--preview-color': titleForm.color }}>
+          <span style={{ color: titleForm.colorTarget === 'TITLE' ? titleForm.color : undefined }}>{titleForm.title.trim() || '칭호 미리보기'}</span>
+          {' · '}
+          <span style={{ color: titleForm.colorTarget === 'NAME' ? titleForm.color : undefined }}>{p.nickname}</span>
+        </div>
+        <label>문구
+          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 서울섬 개척자" />
+          <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
+        </label>
+        <label>색깔
+          <input type="color" value={titleForm.color} onChange={(e) => setTitleForm({ ...titleForm, color: e.target.value.toUpperCase() })} />
+        </label>
+        <label>색을 입힐 곳
+          <select value={titleForm.colorTarget} onChange={(e) => setTitleForm({ ...titleForm, colorTarget: e.target.value })}>
+            <option value="TITLE">칭호 문구</option><option value="NAME">이름만</option>
+          </select>
+        </label>
+        <label>사유
+          <input value={titleForm.reason} required onChange={(e) => setTitleForm({ ...titleForm, reason: e.target.value })} placeholder="예: 이벤트 우승" />
+        </label>
+        <div className="row">
+          <button type="submit">{p.customTitle ? '칭호 바꾸기' : '칭호 달기'}</button>
+          {p.customTitle && <button type="button" className="danger" onClick={removeTitle}>칭호 해제</button>}
+        </div>
+      </form>
       <CoinForm playerId={id} playerName={p.nickname} balance={p.coinBalance} onDone={load} />
       <MailForm playerId={id} balance={p.coinBalance} onDone={load} />
       <Sanctions playerId={id} />

@@ -3,7 +3,7 @@ import { Villager } from './npcs.js';
 import { npcApi } from '../api/npcApi.js';
 import { gaEvent } from '../lib/ga.js';
 import { routeTo } from './navigation.js';
-import { WALK_SPEED } from './movementSpeed.js';
+import { TRAVEL_WALK_SPEED as WALK_SPEED } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { NpcWalker } from './npcWalker.js';
 import { residentDef, hostCode } from './npcResidents.js';

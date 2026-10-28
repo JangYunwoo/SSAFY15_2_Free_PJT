@@ -10,6 +10,8 @@ final class BattleMatch {
     final Map<UUID,Fighter> players=new LinkedHashMap<>();
     final List<Item> loot=new ArrayList<>();
     final List<Bullet> bullets=new ArrayList<>();
+    static final int MAX_BULLETS=512,PREWARM_BULLETS=64;
+    final ArrayDeque<Bullet> freeBullets=new ArrayDeque<>(MAX_BULLETS);
     final Random random;
     UUID host;
     String phase="waiting";
@@ -81,9 +83,23 @@ final class BattleMatch {
     }
     static final class Bullet {
         int id,volley;UUID owner;double x,y,z,vx,vy,vz,life,damage,range,travel;String category;
+        final double[] rayStart=new double[3],rayEnd=new double[3];
         Object view(){return map("id",id,"owner",owner,"category",category,"x",x,"y",y,"z",z,"vx",vx,"vy",vy,"vz",vz);}
     }
-    BattleMatch(long now,Random random){created=now;lastStep=now;this.random=random;}
+    BattleMatch(long now,Random random){created=now;lastStep=now;this.random=random;for(int i=0;i<PREWARM_BULLETS;i++)freeBullets.addLast(new Bullet());}
+    Bullet acquireBullet(){Bullet b=freeBullets.pollLast();return b==null?new Bullet():b;}
+    private void recycleBullet(Bullet b){
+        b.id=0;b.volley=0;b.owner=null;b.category=null;
+        b.x=b.y=b.z=b.vx=b.vy=b.vz=b.life=b.damage=b.range=b.travel=0;
+        Arrays.fill(b.rayStart,0);Arrays.fill(b.rayEnd,0);
+        if(freeBullets.size()<MAX_BULLETS)freeBullets.addLast(b);
+    }
+    void reclaimBullets(){
+        int live=0;
+        for(int i=0;i<bullets.size();i++){Bullet b=bullets.get(i);if(b.life<=0)recycleBullet(b);else{if(live!=i)bullets.set(live,b);live++;}}
+        while(bullets.size()>live)bullets.removeLast();
+    }
+    void clearBullets(){for(Bullet b:bullets)recycleBullet(b);bullets.clear();}
     synchronized void join(UUID id,String name,JsonNode art,JsonNode look,long now){
         require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
         if(players.containsKey(id))return;
@@ -255,7 +271,7 @@ final class BattleMatch {
     synchronized void tick(long now){
         for(Fighter p:new ArrayList<>(players.values()))if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)leave(p.id,now);
         if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<4||lobbyMode.equals("custom")&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
-            phase="waiting";startsAt=0;loot.clear();bullets.clear();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
+            phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
         }
         if(phase.equals("countdown")&&now>=startsAt){phase="playing";lastStep=startsAt;}
         if(!phase.equals("playing"))return;
@@ -284,7 +300,7 @@ final class BattleMatch {
             }
         }
         for(Bullet b:bullets)advance(b,dt);
-        bullets.removeIf(b->b.life<=0);
+        reclaimBullets();
         double[] zone=BattleRules.zone(elapsed,scale);
         double[] center=zoneCenter();
         for(Fighter p:players.values())if(p.alive&&Math.hypot(p.x-center[0],p.z-center[1])>zone[0])hurt(p,zone[1]*dt,null);
@@ -307,9 +323,9 @@ final class BattleMatch {
         p.telemetry.shot(g.category);
         int pellets=(int)BattleRules.stat(g.category,"pellets");
         double spread=g.shotSpread(elapsed),recoil=BattleRules.stat(g.category,"recoilPitch");
-        for(int i=0;i<pellets&&bullets.size()<512;i++){
+        for(int i=0;i<pellets&&bullets.size()<MAX_BULLETS;i++){
             double yaw=aimYaw+(random.nextDouble()-.5)*2*spread,pitch=aimPitch+recoil+(random.nextDouble()-.5)*spread,speed=BattleRules.stat(g.category,"speed");
-            Bullet b=new Bullet();b.id=++nextId;b.owner=p.id;b.volley=p.telemetry.shotsFired;b.x=p.x;b.y=BattleLocomotion.eye(p);b.z=p.z;b.vx=Math.sin(yaw)*Math.cos(pitch)*speed;b.vy=Math.sin(pitch)*speed;b.vz=-Math.cos(yaw)*Math.cos(pitch)*speed;b.range=BattleRules.stat(g.category,"range");b.life=b.range/speed;b.damage=g.damage();b.category=g.category;bullets.add(b);
+            Bullet b=acquireBullet();b.id=++nextId;b.owner=p.id;b.volley=p.telemetry.shotsFired;b.x=p.x;b.y=BattleLocomotion.eye(p);b.z=p.z;b.vx=Math.sin(yaw)*Math.cos(pitch)*speed;b.vy=Math.sin(pitch)*speed;b.vz=-Math.cos(yaw)*Math.cos(pitch)*speed;b.range=BattleRules.stat(g.category,"range");b.life=b.range/speed;b.damage=g.damage();b.category=g.category;bullets.add(b);
         }
         p.event("shot","");
         visual("shot","actor",p.id,"category",g.category,"x",p.x,"y",BattleLocomotion.eye(p),"z",p.z,"yaw",aimYaw,"pitch",aimPitch);
@@ -318,7 +334,7 @@ final class BattleMatch {
     void advance(Bullet b,double dt){
         if(b.life<=0)return;
         double span=Math.min(dt,b.life),nx=b.x+b.vx*span,ny=b.y+b.vy*span,nz=b.z+b.vz*span;
-        double[] a={b.x,b.y,b.z},end={nx,ny,nz};double first=BattleRules.worldHit(a,end);Fighter target=null;BattleHitboxes.Hit region=null;
+        double[] a=b.rayStart,end=b.rayEnd;a[0]=b.x;a[1]=b.y;a[2]=b.z;end[0]=nx;end[1]=ny;end[2]=nz;double first=BattleRules.worldHit(a,end);Fighter target=null;BattleHitboxes.Hit region=null;
         for(Fighter p:players.values())if(p.alive&&!p.left&&!p.id.equals(b.owner)){
             var hit=BattleHitboxes.trace(a,end,p);
             if(hit!=null&&hit.t()<first){first=hit.t();target=p;region=hit;}

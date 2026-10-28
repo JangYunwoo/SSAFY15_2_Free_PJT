@@ -63,7 +63,8 @@ public class RacingRewardService {
     }
 
     /** 이름표 위 칭호 (손님도 GET /racing/public/titles). */
-    public record TitleView(UUID playerId, String nickname, String title, String expiresAt) {
+    public record TitleView(UUID playerId, String nickname, String title, String color, String colorTarget,
+                            String expiresAt, boolean custom) {
     }
 
     /** 명예의 전당 동상: 가장 최근 끝난 시즌 다이아 1위. */
@@ -187,11 +188,19 @@ public class RacingRewardService {
     /** 지금 보이는 칭호: 사람마다 가장 최근에 받은 것 하나. */
     public List<TitleView> titles(Instant now) {
         return db.sql("""
-                SELECT DISTINCT ON (r.player_id) r.player_id, p.nickname, r.label, r.expires_at FROM racing_rewards r JOIN players p ON p.id = r.player_id
-                WHERE r.kind = 'title' AND (r.expires_at IS NULL OR r.expires_at > ?)
-                ORDER BY r.player_id, r.granted_at DESC
+                SELECT c.player_id, p.nickname, c.title_text, c.color, c.color_target, NULL::timestamptz AS expires_at, TRUE AS custom
+                  FROM player_custom_titles c JOIN players p ON p.id = c.player_id
+                UNION ALL
+                SELECT recent.player_id, recent.nickname, recent.label, '#6f4300', 'TITLE', recent.expires_at, FALSE
+                  FROM (
+                    SELECT DISTINCT ON (r.player_id) r.player_id, p.nickname, r.label, r.expires_at
+                      FROM racing_rewards r JOIN players p ON p.id = r.player_id
+                     WHERE r.kind = 'title' AND (r.expires_at IS NULL OR r.expires_at > ?)
+                       AND NOT EXISTS (SELECT 1 FROM player_custom_titles c WHERE c.player_id = r.player_id)
+                     ORDER BY r.player_id, r.granted_at DESC
+                  ) recent
                 """).param(utc(now)).query((rs, i) -> new TitleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                        iso(rs.getObject(4, OffsetDateTime.class)))).list();
+                        rs.getString(4), rs.getString(5), iso(rs.getObject(6, OffsetDateTime.class)), rs.getBoolean(7))).list();
     }
 
     public HallOfFame hallOfFame() {

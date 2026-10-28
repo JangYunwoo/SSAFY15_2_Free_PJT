@@ -27,6 +27,8 @@ import jakarta.servlet.http.HttpSession;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.ssafy.seoulisland.admin.GitLabProperties;
+
 /** 일반 회원용 GitLab OAuth authorization-code 로그인. */
 @RestController
 @EnableConfigurationProperties(GameGitLabProperties.class)
@@ -36,15 +38,18 @@ public class GameGitLabLoginController {
     private static final String STATE = "game.gitlab.state";
 
     private final GameGitLabProperties gitlab;
+    private final GitLabProperties adminGitlab;
     private final GitLabAccountService accounts;
     private final AuthService auth;
     private final JsonMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    public GameGitLabLoginController(GameGitLabProperties gitlab, GitLabAccountService accounts,
+    public GameGitLabLoginController(GameGitLabProperties gitlab, GitLabProperties adminGitlab,
+            GitLabAccountService accounts,
             AuthService auth, JsonMapper json) {
         this.gitlab = gitlab;
+        this.adminGitlab = adminGitlab;
         this.accounts = accounts;
         this.auth = auth;
         this.json = json;
@@ -52,13 +57,17 @@ public class GameGitLabLoginController {
 
     @GetMapping("/api/v1/auth/gitlab/config")
     public Map<String, Boolean> config() {
-        return Map.of("enabled", gitlab.enabled());
+        return Map.of("enabled", gitlab.enabled() || adminGitlab.enabled());
     }
 
     @GetMapping("/api/v1/auth/gitlab/start")
     public void start(HttpServletRequest request, HttpServletResponse response) throws IOException {
         if (!gitlab.enabled()) {
-            redirect(response, "/?error=gitlab_off");
+            if (adminGitlab.enabled()) {
+                redirect(response, "/api/v1/admin/auth/gitlab/start?target=game");
+            } else {
+                redirect(response, "/?error=gitlab_off");
+            }
             return;
         }
         byte[] bytes = new byte[24];

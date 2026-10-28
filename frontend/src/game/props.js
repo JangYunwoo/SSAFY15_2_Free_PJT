@@ -11,6 +11,7 @@ import { rng } from './rng.js';
 import { clearOfResidences } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
+import { DECK } from './railPlan.js';
 
 const CELL = 24;          // 인스턴싱 구역 크기
 const CLEAR_SIGN = 2.2;   // 안내판·입구 앞은 비움
@@ -20,6 +21,7 @@ const ROAD_GAP = 0.1;      // 길가 소품이 그린 차도 경계에서 반지
 //  판정 칸(roadClass)은 칸 네모라 곡선 차도가 칸 밖으로 나옴 → 자리는 항상 그린 경계로 거름 (tests/walkThrough.test.js)
 export const PROP_ROAD_EDGE = 0.5;
 const BACK = [0, 0.2, 0.4]; // 길가 소품이 차도에 걸리면 길에서 멀어지는 쪽으로 물러나 보는 거리
+const PILLAR_BUSH = { out: 0.42, s: 0.55, rad: 0.3, every: 3 }; // 선로 녹지 띠 기둥 옆 덤불: 기둥에서 바깥쪽 거리 · 크기 · 반지름 · 기둥 몇 쌍마다
 
 // ---------- 모양 (원점 = 바닥 가운데, +z 가 앞) ----------
 // 벤치: 두 사람이 나란히 앉는 길이 · 앉는 자리 BENCH_SEATS (가까이 가서 E → 앉기, engine.sitOnBench)
@@ -131,6 +133,18 @@ export function buildProps(world) {
         if (free(px, pz, 0.4, k)) put('planter', px, pz, Math.atan2(dir[0], dir[1]), 1, 0.38);
       }
     }
+  }
+
+  // 선로 녹지 띠 (world.railStrip · railStrip.js): 고가 기둥 바깥쪽 발치에 작은 덤불 · 기둥 쌍 PILLAR_BUSH.every 개마다 한쪽씩 번갈아
+  //  상판 밑에 들어가는 높이(덤불 높이 ≈ 0.7 × 크기)인 기둥만 · 차도 경계에서 떨어진 자리만
+  for (const p of world.railPillars || []) {
+    const pair = Math.round(p.i / 6), s = m.transport.railSamples[p.i];
+    if (p.han || pair % PILLAR_BUSH.every) continue;
+    const ox = p.x - s.x, oz = p.z - s.z, len = Math.hypot(ox, oz) || 1, side = ox * -s.tz + oz * s.tx > 0 ? 1 : 0;
+    if (side !== (pair / PILLAR_BUSH.every) % 2) continue;
+    const x = p.x + (ox / len) * PILLAR_BUSH.out, z = p.z + (oz / len) * PILLAR_BUSH.out, [tx, tz] = m.t(x, z);
+    if (!m.inb(tx, tz) || !world.railStrip?.[m.i(tx, tz)] || p.h - DECK < 0.7 * PILLAR_BUSH.s + 0.2 || !offRoad(x, z, PILLAR_BUSH.rad)) continue;
+    put('bush', x, z, r() * Math.PI * 2, PILLAR_BUSH.s, PILLAR_BUSH.rad);
   }
 
   // 모양 몇 가지씩 돌려 씀

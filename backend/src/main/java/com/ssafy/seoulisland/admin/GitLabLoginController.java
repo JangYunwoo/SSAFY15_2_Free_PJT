@@ -1,7 +1,9 @@
 package com.ssafy.seoulisland.admin;
 
 import com.ssafy.seoulisland.identity.auth.AuthService;
+import com.ssafy.seoulisland.identity.auth.GitLabAccountService;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -14,10 +16,13 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,20 +51,26 @@ public class GitLabLoginController {
 
     private static final Logger log = LoggerFactory.getLogger(GitLabLoginController.class);
     static final String STATE = "admin.gitlab.state";
+    static final String TARGET = "admin.gitlab.target";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final GitLabProperties gitlab;
     private final GitLabAdminAccounts accounts;
+    private final GitLabAccountService gameAccounts;
     private final AuthService auth;
     private final JsonMapper json;
+    private final Environment environment;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    public GitLabLoginController(GitLabProperties gitlab, GitLabAdminAccounts accounts, AuthService auth, JsonMapper json) {
+    public GitLabLoginController(GitLabProperties gitlab, GitLabAdminAccounts accounts,
+            GitLabAccountService gameAccounts, AuthService auth, JsonMapper json, Environment environment) {
         this.gitlab = gitlab;
         this.accounts = accounts;
+        this.gameAccounts = gameAccounts;
         this.auth = auth;
         this.json = json;
+        this.environment = environment;
     }
 
     @GetMapping("/api/v1/admin/auth/config")
@@ -68,7 +79,8 @@ public class GitLabLoginController {
     }
 
     @GetMapping("/api/v1/admin/auth/gitlab/start")
-    public void start(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    public void start(@RequestParam(required = false) String target,
+            HttpServletRequest request, HttpServletResponse response) throws IOException {
         if (!gitlab.enabled()) {
             redirect(response, "/admin/?error=gitlab_off");
             return;
@@ -77,6 +89,11 @@ public class GitLabLoginController {
         RANDOM.nextBytes(bytes);
         String state = HexFormat.of().formatHex(bytes);
         request.getSession(true).setAttribute(STATE, state);
+        if ("game".equals(target)) {
+            request.getSession().setAttribute(TARGET, "game");
+        } else {
+            request.getSession().removeAttribute(TARGET);
+        }
         response.sendRedirect(gitlab.baseUrl() + "/oauth/authorize?client_id=" + enc(gitlab.clientId())
                 + "&redirect_uri=" + enc(gitlab.redirectUri()) + "&response_type=code&scope=read_user&state=" + state);
     }
@@ -86,8 +103,10 @@ public class GitLabLoginController {
                          HttpServletRequest request, HttpServletResponse response) throws IOException {
         HttpSession session = request.getSession(false);
         Object expected = session == null ? null : session.getAttribute(STATE);
+        boolean gameLogin = session != null && "game".equals(session.getAttribute(TARGET));
         if (session != null) {
             session.removeAttribute(STATE);
+            session.removeAttribute(TARGET);
         }
         if (!gitlab.enabled() || code == null || state == null || !state.equals(expected)) {
             redirect(response, "/admin/?error=bad_state");
@@ -104,18 +123,32 @@ public class GitLabLoginController {
             redirect(response, "/admin/?error=gitlab_failed");
             return;
         }
-        if (!gitlab.allows(username)) {
+        if (!gameLogin && !gitlab.allows(username)) {
             log.warn("event=gitlab_login_denied user={}", username);
             redirect(response, "/admin/?error=not_allowed");
             return;
         }
-        PlayerPrincipal principal = accounts.signIn(username);
+        PlayerPrincipal principal = gameLogin ? gameAccounts.signIn(username) : accounts.signIn(username);
         Authentication authentication = auth.authenticationFor(principal);
         request.changeSessionId(); // 로그인 전 세션 id 를 그대로 쓰지 않게
         SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.getContextHolderStrategy().setContext(context);
         contexts.saveContext(context, request, response);
+        if (gameLogin) {
+            String gameSession = Base64.getEncoder().encodeToString(
+                    request.getSession(false).getId().getBytes(StandardCharsets.UTF_8));
+            Cookie cookie = new Cookie("SEOULISLAND_SESSION", gameSession);
+            cookie.setHttpOnly(true);
+            cookie.setSecure(!environment.acceptsProfiles(Profiles.of("local", "test")));
+            cookie.setPath("/");
+            cookie.setMaxAge((int) Duration.ofDays(7).toSeconds());
+            cookie.setAttribute("SameSite", "Lax");
+            response.addCookie(cookie);
+            log.info("event=game_gitlab_login user={}", username);
+            redirect(response, "/");
+            return;
+        }
         log.info("event=gitlab_login user={}", username);
         redirect(response, "/admin/");
     }

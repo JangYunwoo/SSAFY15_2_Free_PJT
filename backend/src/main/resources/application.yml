@@ -15,7 +15,8 @@ spring:
     # - PostgreSQL max_connections(기본 100) 안에서 백엔드 대수 x 풀 크기를 맞춘다.
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:20}
-      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      # Keep the bounded pool ready for bursts; an explicit smaller idle floor still wins.
+      minimum-idle: ${DB_POOL_MIN_IDLE:${DB_POOL_MAX:20}}
       connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:30000}
       max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1800000}
   jpa:
