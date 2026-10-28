@@ -8,6 +8,7 @@ import { Avatar, npcLook } from './character.js';
 import { makeSeaFishModel } from './seaFishModel.js';
 import { marketDisplaySpeciesForTub } from './seaFishCatalog.js';
 import { MarketNpcVisitors, MARKET_CROWD_LOOKS } from './marketNpcVisitors.js';
+import { MarketBuyerGuide } from './marketBuyerGuide.js';
 
 let modelPromise;
 const MARKET_OUTER_WALL_HEIGHT = 5.4;
@@ -82,6 +83,7 @@ export class NoryangjinInterior extends Interior {
       this.buyer.root.visible = true;
       this.buyerCounter.visible = true;
       this.buyerSign.visible = true;
+      this.buyerGuide.setVisible(true);
       this.marketVisitors.setVisible(true);
       this.filletWorkers.forEach((avatar) => { avatar.root.visible = true; });
       this.view?.resetWalls(); // 모델의 벽까지 다시 모음
@@ -112,6 +114,8 @@ export class NoryangjinInterior extends Interior {
     this.buyerSign = this.addSign('생선 매입', -20.38, 0.64, 9, 1.5);
     this.buyerSign.rotation.y = Math.PI / 2;
     this.buyerSign.visible = false;
+    // 왼쪽 끝 매입상 찾기: 떠 있는 🐟 표시 · 입구 안내판 · 바닥 화살표 (marketBuyerGuide.js)
+    this.buyerGuide = new MarketBuyerGuide(this.scene);
     this.filletWorkers = [-8, 3].map((x, index) => {
       const avatar = new Avatar(npcLook({ type: 'human', shirt: index ? '#f0efe5' : '#dbeef0',
         pants: '#304e62', hair: index ? '#44302b' : '#252d31', hairStyle: index ? 'bob' : 'short' }), { height: 1.7 });
@@ -328,6 +332,9 @@ export class NoryangjinInterior extends Interior {
     this.spots.push({ kind: 'exit', x, y: 0, z, r: 1.5, label: '수산시장 밖으로 나가기' });
   }
 
+  // 생선을 들고 들어왔을 때: 바닥 화살표를 더 밝게 (매입상 앞에 닿으면 꺼짐)
+  guideToBuyer() { this.buyerGuide?.guide(true); return true; }
+
   canWalk(x, z) { return this.loadState === 'ready' && this.navigation.canWalk(x, z, this.player.position.y); }
 
   // 카메라: '가까이' = 따라가기 (다른 건물 안과 같음) · '전체'·'층별' = C 전체 보기 (cameraPose)
@@ -371,6 +378,7 @@ export class NoryangjinInterior extends Interior {
   update(dt, t, keys, busy, mirror, stick) {
     const nearest = super.update(dt, t, keys, busy, mirror, stick);
     this.buyer?.animate(dt, t, { fidget: true, yaw: Math.PI / 2 });
+    this.buyerGuide?.update(t, this.player.position);
     if (this.loadState === 'ready') {
       this.marketVisitors.update(dt, t);
       this.filletWorkers.forEach((avatar, index) => {
@@ -390,6 +398,7 @@ export class NoryangjinInterior extends Interior {
     this.buyer?.dispose();
     this.marketVisitors?.dispose();
     this.filletWorkers?.forEach((avatar) => avatar.dispose());
+    this.buyerGuide?.dispose();
     for (const group of [this.marketExtension, this.perimeterWalls, this.auctionFloor, this.filletStations, this.buyerCounter]) group?.traverse((o) => {
       if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); }
     });
