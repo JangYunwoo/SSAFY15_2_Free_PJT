@@ -8,10 +8,13 @@ import {
   SPRINT_MULTIPLIER,
   CAR_TURBO_MULTIPLIER,
   EXPRESS_ROAD_MULTIPLIER,
+  F1_AUTO_SPEED,
+  F1_AUTO_TOP_SPEED_KMH,
   MAX_MOVEMENT_STEP,
   TRAVEL_SCALE,
   WALK_SPEED,
   TRAVEL_WALK_SPEED,
+  SPEEDOMETER_KMH_PER_UNIT,
   adminSprint,
   carSpeedLimit,
   isShiftHeld,
@@ -79,6 +82,21 @@ test('Car.update wires Shift turbo into the real driving speed limit', () => {
   car.fits = () => true;
   const pose = car.update(1, 0, new Set(['KeyW', 'ShiftRight']));
   assert.equal(pose.speed, physics.boostSpeed * CAR_TURBO_MULTIPLIER);
+});
+
+test('F1 automatic navigation is capped at 300 km/h without changing manual turbo', () => {
+  const car = makeCar();
+  car.tpl = { ...car.tpl, realModel: 'f1' };
+  car.fits = () => true;
+  const autoKeys = new Set(['KeyW', 'ShiftLeft', F1_AUTO_SPEED]);
+  const automatic = car.update(1, 0, autoKeys);
+  assert.equal(Math.round(automatic.speed * SPEEDOMETER_KMH_PER_UNIT), F1_AUTO_TOP_SPEED_KMH);
+
+  const manual = makeCar();
+  manual.tpl = { ...manual.tpl, realModel: 'f1' };
+  manual.fits = () => true;
+  const manualPose = manual.update(1, 0, new Set(['KeyW', 'ShiftLeft']));
+  assert.equal(manualPose.speed, physics.boostSpeed * CAR_TURBO_MULTIPLIER);
 });
 
 test('Car.update subdivides turbo travel so collision probes stay within the safe step', () => {

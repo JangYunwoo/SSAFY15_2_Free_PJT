@@ -9,6 +9,9 @@ export const SPRINT_MULTIPLIER = 1.6;
 export const CAR_TURBO_MULTIPLIER = 2.5;
 export const EXPRESS_ROAD_MULTIPLIER = 1.5;
 export const MAX_MOVEMENT_STEP = 0.25;
+export const SPEEDOMETER_KMH_PER_UNIT = 9;
+export const F1_AUTO_TOP_SPEED_KMH = 300;
+export const F1_AUTO_SPEED = Symbol('f1-auto-speed');
 
 export function isShiftHeld(keys) {
   return keys.has('ShiftLeft') || keys.has('ShiftRight');
