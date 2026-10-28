@@ -27,3 +27,24 @@ export function seaFishingSpot(map, x, z) {
 }
 
 export const isSeaFishingShore = (map, x, z) => !!seaFishingSpot(map, x, z);
+
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const seaAt = (map, tx, tz) => map.inb(tx, tz) && map.tile[map.i(tx, tz)] === T.WATER && map.wk[map.i(tx, tz)] === WK.OUT;
+// 플레이어에서 가장 가까운 바다 낚시 자리 (김싸피 낚시 길 안내) — 칸 고리를 넓혀 가며 바다 옆 땅 칸을 찾는다
+export function nearestSeaFishingShore(map, x, z, canWalk = () => true, maxR = 400) {
+  const [cx, cz] = map.t(x, z);
+  for (let r = 0; r <= maxR; r++) {
+    let best = null, bestD = Infinity;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      const tx = cx + dx, tz = cz + dz;
+      if (!map.inb(tx, tz) || map.tile[map.i(tx, tz)] === T.WATER || !SIDES.some(([sx, sz]) => seaAt(map, tx + sx, tz + sz))) continue;
+      const wx = tx + 0.5 - HX, wz = tz + 0.5 - HZ;
+      if (!seaFishingSpot(map, wx, wz) || !canWalk(wx, wz)) continue;
+      const d = Math.hypot(wx - x, wz - z);
+      if (d < bestD) { bestD = d; best = { x: wx, z: wz }; }
+    }
+    if (best) return best;
+  }
+  return null;
+}

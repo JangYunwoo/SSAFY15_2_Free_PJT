@@ -168,7 +168,7 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
   const expected = {
     TRY_DELIVERY: 'main_story_job_delivery',
     TRY_MINIGAME: 'main_story_job_minigame',
-    TRY_FISHING: 'main_story_job_fishing',
+    TRY_FISHING: 'main_story_job_fishing_spot',
     TRY_FARMING: 'main_story_job_farming',
     CREATE_FIRST_VEHICLE: 'main_story_create_vehicle',
     EQUIP_FIRST_VEHICLE: 'main_story_equip_vehicle',
@@ -278,7 +278,7 @@ test('act completion screens announce the newly unlocked tier with its one-time 
     story.setOwner(`act-${chapter}`);
     return (await story.refresh()).celebration.rewards;
   };
-  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물', '🔓 C급 전체 해금 · +100벨']);
+  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 경동시장 놋쇠 저울추', '🔓 C급 전체 해금 · +100벨']);
   assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300벨']);
   assert.deepEqual(await celebration(6), ['🔓 A급 전체 해금 · +1,000벨']);
   assert.deepEqual(await celebration(3), []);
@@ -354,7 +354,7 @@ test('Kimssafy offers "나중에 진행할게" while active and a resume prompt 
   story.setOwner('player-1');
   await story.refresh();
   const active = story.presentation().buttons.map((b) => b.action);
-  assert.deepEqual(active, ['main_story_job_fishing', 'main_story_pause']);
+  assert.deepEqual(active, ['main_story_job_fishing_spot', 'main_story_pause']);
 
   await story.pause();
   assert.equal(story.paused(), true);
@@ -374,4 +374,42 @@ test('paused story stops companion follow and skips story events in the engine',
   assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter === 1\) await mainStory\.meet\(\)/);
   assert.match(engineSource, /b\.action === 'main_story_pause'/);
   assert.match(engineSource, /b\.action === 'main_story_resume'/);
+});
+
+// Value: protects=낚시 단계가 '잡는 법 → 노량진 판매' 두 단계로 안내되고 2단계 인트로가 배달 때만 나옴; fails_when=물고기 유무와 관계없이 같은 대사·버튼이거나 인트로가 매번 반복; why_new=분기 안내 신규; seam=fishingApi.inventory 가짜; no_claim=실제 길 안내 경로
+test('fishing step teaches casting first, then routes to Noryangjin once a fish is caught since the step began', async () => {
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FISHING', assistLevel: 0, phases: [],
+    claimedRewards: [{ code: 'SEOUL_TREASURE_1' }], completedSteps: [{ stepCode: 'TRY_MINIGAME', completedAt: '2026-10-28T01:00:00Z' }] };
+  const story = new MainStory({ progress: async () => base });
+  story.setOwner('player-1');
+  await story.refresh();
+  let view = story.presentation();
+  assert.doesNotMatch(view.speech, /서울 상경은 끝났어/);
+  assert.match(view.speech, /E 키.*Space/);
+  assert.deepEqual(view.buttons[0], { action: 'main_story_job_fishing_spot', label: '가까운 낚시터로 길 안내' });
+
+  assert.equal(await story.syncFishCatch(async () => ({ items: [{ caughtAt: '2026-10-27T23:00:00Z' }] })), false); // 단계 전 생선은 제외
+  assert.equal(await story.syncFishCatch(async () => ({ items: [{ caughtAt: '2026-10-28T02:00:00Z' }] })), true);
+  view = story.presentation();
+  assert.match(view.speech, /잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자/);
+  assert.deepEqual(view.buttons[0], { action: 'main_story_job_fishing', label: '노량진으로 길 안내' });
+
+  story.adopt({ ...base, currentStep: 'TRY_FARMING' });
+  assert.equal(story.fishCaught, false);
+  story.adopt({ ...base, currentStep: 'TRY_DELIVERY' });
+  assert.match(story.presentation().speech, /서울 상경은 끝났어! 첫 번째 보물 「광화문 현판 조각」/);
+  assert.match(engineSource, /mainStory\.noteFishCaught\(\)/);
+  assert.match(engineSource, /kind === 'fishing_spot'/);
+});
+
+test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the celebration and dialogue', async () => {
+  const s = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_WITH_DISCOVERY', assistLevel: 0, phases: [] };
+  const story = new MainStory({ progress: async () => ({ ...s, pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_TREASURE_1' }] }) });
+  story.setOwner('player-1');
+  const loaded = await story.refresh();
+  assert.deepEqual(loaded.celebration.rewards, ['🗝️ 첫 번째 서울 보물 · 광화문 현판 조각']);
+  assert.match(loaded.celebration.treasure.description, /서울 생활을 시작한 광화문에서 받은 첫 단서/);
+  assert.match(story.presentation().speech, /광화문 현판 조각/);
+  story.adopt({ ...s, currentStep: 'OPEN_MAP' });
+  assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
 });
