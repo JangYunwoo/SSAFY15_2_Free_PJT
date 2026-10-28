@@ -54,4 +54,44 @@ class F1AccountGrantMigrationTest {
                    AND vi.model_code='racing-f1'
                 """, Integer.class, playerId, playerId)).isEqualTo(1);
     }
+
+    @Test
+    @Transactional
+    void everyActiveAdminReceivesF1ButRegularUsersDoNot() throws Exception {
+        UUID firstAdmin = player("admin-a", "ADMIN", "ACTIVE");
+        UUID secondAdmin = player("admin-b", "ADMIN", "ACTIVE");
+        UUID regularUser = player("regular-user", "USER", "ACTIVE");
+        UUID suspendedAdmin = player("admin-suspended", "ADMIN", "SUSPENDED");
+
+        executeMigration("db/migration/V20261028013936__grant_f1_to_all_admin_accounts.sql");
+
+        assertThat(f1Count(firstAdmin)).isEqualTo(1);
+        assertThat(f1Count(secondAdmin)).isEqualTo(1);
+        assertThat(f1Count(regularUser)).isZero();
+        assertThat(f1Count(suspendedAdmin)).isZero();
+    }
+
+    private UUID player(String nickname, String role, String status) {
+        UUID accountId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+        jdbc.update("INSERT INTO accounts(id, role, status) VALUES (?, ?, ?)", accountId, role, status);
+        jdbc.update("INSERT INTO players(id, account_id, nickname) VALUES (?, ?, ?)", playerId, accountId, nickname);
+        return playerId;
+    }
+
+    private void executeMigration(String path) throws Exception {
+        try (var input = new ClassPathResource(path).getInputStream()) {
+            jdbc.execute(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    private int f1Count(UUID playerId) {
+        return jdbc.queryForObject("""
+                SELECT count(*)
+                  FROM owned_assets oa
+                  JOIN vehicle_instances vi ON vi.owned_asset_id=oa.id
+                 WHERE oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
+                   AND NOT oa.tradable AND vi.model_code='racing-f1'
+                """, Integer.class, playerId);
+    }
 }
