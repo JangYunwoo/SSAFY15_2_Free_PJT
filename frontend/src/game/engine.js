@@ -1847,18 +1847,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (subway || tour || mode !== 'world') return false;
     if (taxi.riding) { toast('수상택시에서 내린 다음 택시를 부를 수 있어요'); return false; }
     if (car.driving || ride.riding) { toast('차에서 내린 다음 택시를 부를 수 있어요'); return false; }
-    const taxiPlaces = cabPlaces(world).filter(d=>!d.parcelCode).map((destination) => {
-      const match = searchablePlaces.find((place) => Math.hypot(place.x - destination.x, place.z - destination.z) < 1);
-      return { ...destination, placeCode: match?.id };
-    }).filter((destination) => !placeDiscovery.restricted || (destination.placeCode && placeDiscovery.allows(destination.placeCode)));
-    cab = { all: taxiPlaces, list: [], sel: 0, query: '' };
+    cab = { all: cabPlaces(world).filter(d=>!d.parcelCode), list: [], sel: 0, query: '' };
     if(save.member&&save.authenticated) {
       const opened=cab,session=propertySession();
       housing.load().then(fresh=>{if(cab===opened&&isCurrentPropertySession(session)){
-        cab.all=cabPlacesForProperties(world,fresh).map((destination) => {
-          const match=searchablePlaces.find((place)=>Math.hypot(place.x-destination.x,place.z-destination.z)<1);
-          return {...destination,placeCode:match?.id};
-        }).filter((destination)=>destination.free||!placeDiscovery.restricted||(destination.placeCode&&placeDiscovery.allows(destination.placeCode)));renderCab();}})
+        cab.all=cabPlacesForProperties(world,fresh);renderCab();}})
         .catch(()=>{if(cab===opened){cab.propertyError='내 부동산을 불러오지 못했어요. 택시 앱을 다시 열어 주세요.';renderCab();}});
     }
     renderCab();
