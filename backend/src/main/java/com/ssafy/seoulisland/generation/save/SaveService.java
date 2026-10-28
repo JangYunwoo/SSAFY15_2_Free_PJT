@@ -363,6 +363,8 @@ public class SaveService {
             // 지금 성능 모델 (주인이 가진 것만 · 없으면 기본 OPEN 일반) — 편집기가 그 차종 옆면 · 등급 휠로 보여 준다
             var model = instance == null ? java.util.Optional.<VehicleModelService.Model>empty()
                     : vehicleModels.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId());
+            boolean customizable = procedural
+                    && model.map(m -> !VehicleModelService.REWARD_F1.equals(m.code())).orElse(true);
             return new AssetItem(
                     asset.getId(),
                     asset.getAssetType().name(),
@@ -375,8 +377,8 @@ public class SaveService {
                     instance == null ? null : instance.getAppearanceRevision(),
                     instance == null ? null : capabilityView(instance),
                     instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
-                    procedural,
-                    procedural ? instance.getActiveCustomizationId() : null,
+                    customizable,
+                    customizable ? instance.getActiveCustomizationId() : null,
                     instance == null ? null : model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"),
                     instance == null ? null : model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"),
                     instance == null ? null : model.map(VehicleModelService.Model::code).orElse(VehicleModelService.STARTER),

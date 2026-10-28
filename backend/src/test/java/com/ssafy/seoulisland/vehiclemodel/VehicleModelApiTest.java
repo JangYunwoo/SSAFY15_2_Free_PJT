@@ -63,15 +63,19 @@ class VehicleModelApiTest {
         assertThat(((Map<?, ?>) model(res, "super-italia").get("appearance")).get("realModel")).isEqualTo("italia");
         assertThat(res.body().get("member")).isEqualTo(false);
         assertThat(res.body().get("dailyRoutineCoins")).isEqualTo(640);
+        assertThat(count("SELECT count(*) FROM vehicle_models WHERE status IN ('ACTIVE', 'HIDDEN') AND grade_code = 'RARE'"))
+                .isZero();
+        assertThat(count("SELECT count(DISTINCT grade_code) FROM vehicle_models WHERE status IN ('ACTIVE', 'HIDDEN')"))
+                .isEqualTo(3);
         Map<String, Object> starter = model(res, "open-common");
         assertThat(starter.get("price")).isEqualTo(0);
         assertThat(starter.get("owned")).isEqualTo(true);
         assertThat(starter.get("name")).isEqualTo("기본 카트");
-        Map<String, Object> elite = model(res, "super-italia");
-        assertThat(elite.get("price")).isEqualTo(19200);
-        assertThat(elite.get("owned")).isEqualTo(false);
-        assertThat(((Map<?, ?>) elite.get("physics")).get("boostSpeed")).isEqualTo(19.62);
-        assertThat(((Map<?, ?>) elite.get("stats")).get("speed")).isEqualTo(124);
+        Map<String, Object> premium = model(res, "super-italia");
+        assertThat(premium.get("price")).isEqualTo(4800);
+        assertThat(premium.get("owned")).isEqualTo(false);
+        assertThat(((Map<?, ?>) premium.get("physics")).get("boostSpeed")).isEqualTo(18.72);
+        assertThat(((Map<?, ?>) premium.get("stats")).get("speed")).isEqualTo(118);
     }
 
     @Test
@@ -94,11 +98,11 @@ class VehicleModelApiTest {
     @DisplayName("구매: 잔액 차감 · 원장 1건 · 소유 1행, 같은 키 재시도는 같은 응답 · 차감 없음")
     void 구매_멱등() {
         Player me = fx().newPlayer();
-        coins(me, 19800);
+        coins(me, 5400);
         String k = key();
         Res first = buy(me, "super-italia", k);
         assertThat(first.status()).as(first.body().toString()).isEqualTo(201);
-        assertThat(first.body().get("pricePaid")).isEqualTo(19200);
+        assertThat(first.body().get("pricePaid")).isEqualTo(4800);
         assertThat(first.body().get("coinBalance")).isEqualTo(600);
         Res again = buy(me, "super-italia", k);
         assertThat(again.status()).isEqualTo(201);
@@ -116,7 +120,7 @@ class VehicleModelApiTest {
     @DisplayName("숨김 보상 차량은 비회원에게 숨기고 보유 회원 차고에는 표시한다")
     void 숨김_보상_차량_차고_노출() {
         Player me = fx().newPlayer();
-        coins(me, 19800);
+        coins(me, 5400);
         assertThat(buy(me, "super-italia", key()).status()).isEqualTo(201);
         jdbc.update("UPDATE vehicle_models SET status = 'HIDDEN' WHERE model_code = 'super-italia'");
         try {
@@ -143,14 +147,14 @@ class VehicleModelApiTest {
         assertThat(buy(me, "open-common", key()).code()).isEqualTo("VEHICLE_MODEL_STARTER");
         assertThat(buy(me, "rocket-elite", key()).status()).isEqualTo(404);
         assertThat(buy(me, "suv-common", key()).status()).as("retired").isEqualTo(404);
-        coins(me, 19800);
+        coins(me, 5400);
         jdbc.update("UPDATE vehicle_models SET status = 'HIDDEN' WHERE model_code = 'super-italia'");
         try {
             assertThat(buy(me, "super-italia", key()).status()).isEqualTo(404);
         } finally {
             jdbc.update("UPDATE vehicle_models SET status = 'ACTIVE' WHERE model_code = 'super-italia'");
         }
-        assertThat(balance(me)).isEqualTo(19800);
+        assertThat(balance(me)).isEqualTo(5400);
         assertThat(buy(me, "super-italia", key()).status()).isEqualTo(201);
         Res owned = buy(me, "super-italia", key());
         assertThat(owned.status()).isEqualTo(409);
@@ -201,7 +205,7 @@ class VehicleModelApiTest {
         Res full = fx().call(me, "PUT", "/api/v1/me/vehicles/" + car + "/model", Map.of("modelCode", "super-italia"), null);
         assertThat(full.status()).as(full.body().toString()).isEqualTo(409);
         assertThat(full.code()).isEqualTo("VEHICLE_GRADE_LIMIT");
-        assertThat(full.details()).containsEntry("grade", "ELITE").containsEntry("limit", 5);
+        assertThat(full.details()).containsEntry("grade", "PREMIUM").containsEntry("limit", 5);
         assertThat(count("SELECT count(*) FROM vehicle_instances WHERE owned_asset_id = ?::uuid AND model_code IS NULL", car)).isEqualTo(1);
         // 일반으로 되돌리기는 일반 칸이 있으면 된다 (자기 자신은 빼고 센다)
         assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + car + "/model", Map.of("modelCode", "open-common"), null).status()).isEqualTo(200);

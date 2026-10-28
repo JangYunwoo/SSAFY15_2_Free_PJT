@@ -90,7 +90,7 @@ public class DrawnVehicleService {
             if (!mesh.ok()) throw invalid(mesh.errors());
             var lookErrors = DrawnVehicleRules.checkLook(body.look(), mesh.regionCount(), bytes(body.look()), contract::isStock);
             if (!lookErrors.isEmpty()) throw invalid(lookErrors);
-            var model = models.requireOwned(player, body.modelCode());
+            var model = models.requireDrawableOwned(player, body.modelCode());
             if (DrawnVehicleRules.needsSupercar(body.mesh()) && !models.ownsBodyClass(player, "SPORTS"))
                 throw new ApiProblem(403, "DRAWN_VEHICLE_SUPERCAR_LOCKED", "슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.");
             models.requireGradeRoom(player, model.gradeCode(), null, null);
@@ -180,7 +180,7 @@ public class DrawnVehicleService {
         }
         String modelCode = r.modelCode();
         if (body.modelCode() != null) {
-            var model = models.requireOwned(player, body.modelCode());
+            var model = models.requireDrawableOwned(player, body.modelCode());
             models.requireGradeRoom(player, model.gradeCode(), null, id);
             modelCode = model.code();
         }
