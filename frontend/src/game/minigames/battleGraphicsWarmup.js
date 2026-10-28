@@ -1,4 +1,43 @@
-import {AgXToneMapping} from 'three';
+import {AgXToneMapping,Group,Mesh,Vector4} from 'three';
+
+async function prepareFirstPersonDraw(renderer,game,weapons,compile,yieldFrame){
+  const view=game.viewmodel;
+  if(!view?.root?.isObject3D||!view.camera?.isCamera||!renderer.getViewport||!renderer.getScissor||!renderer.getContext)return false;
+  const root=new Group();let state,gl,sync;
+  for(const weapon of Object.values(weapons||{}))if(weapon){
+    const copy=weapon.clone(true);copy.traverse(object=>{object.frustumCulled=false;});root.add(copy);
+  }
+  if(view.sightGeometry&&view.sightMaterial)root.add(new Mesh(view.sightGeometry,view.sightMaterial));
+  root.position.z=-1;root.scale.setScalar(.4);view.camera.add(root);
+  try{
+    await compile(root,view.camera,view.scene);
+    if(game.presentation?.disposed)return false;
+    state={viewport:renderer.getViewport(new Vector4()),scissor:renderer.getScissor(new Vector4()),scissorTest:renderer.getScissorTest(),target:renderer.getRenderTarget(),mapping:renderer.toneMapping,visible:view.root.visible,rigVisible:view.rig.visible};
+    view.root.visible=true;view.rig.visible=true;
+    // Use the normal drawing buffer: an offscreen target changes Three's tone
+    // mapping program variant. The loading overlay covers this one-pixel draw.
+    renderer.setRenderTarget(null);renderer.setViewport(0,0,1,1);renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
+    renderer.toneMapping=AgXToneMapping;renderer.render(view.scene,view.camera);
+    gl=renderer.getContext();sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+  }catch(error){
+    if(sync)gl.deleteSync(sync);throw error;
+  }finally{
+    root.removeFromParent();
+    // Clones share the templates' geometry/materials: never dispose them here.
+    if(state){view.root.visible=state.visible;view.rig.visible=state.rigVisible;renderer.toneMapping=state.mapping;renderer.setRenderTarget(state.target);renderer.setViewport(state.viewport);renderer.setScissor(state.scissor);renderer.setScissorTest(state.scissorTest);}
+  }
+  if(!sync)return false;
+  try{
+    const deadline=performance.now()+10000;
+    while(!game.presentation?.disposed&&!gl.isContextLost()){
+      const status=gl.clientWaitSync(sync,0,0);
+      if(status===gl.ALREADY_SIGNALED||status===gl.CONDITION_SATISFIED)return true;
+      if(status===gl.WAIT_FAILED||performance.now()>deadline)return false;
+      await yieldFrame();
+    }
+    return false;
+  }finally{gl.deleteSync(sync);}
+}
 
 // Only the authored arena is static. Supply hinges, actors, loot, effects and
 // viewmodel rigs keep automatic transforms; tree LOD uses instance matrices.
@@ -56,6 +95,8 @@ export async function prepareBattleGraphics(renderer,game,world,weapons,{yieldFr
     if(game.presentation?.disposed)return {prepared:false};
     if(typeof program.getUniforms==='function'){program.getUniforms();programs++;await yieldFrame();}
   }
+  const gpuPrepared=await prepareFirstPersonDraw(renderer,game,weapons,compile,yieldFrame);
+  if(game.presentation?.disposed)return {prepared:false};
   cacheArenaTransforms(game,world);
-  return {prepared:true,textures:textures.size,variants,programs};
+  return {prepared:true,textures:textures.size,variants,programs:renderer.info?.programs?.length??programs,gpuPrepared};
 }

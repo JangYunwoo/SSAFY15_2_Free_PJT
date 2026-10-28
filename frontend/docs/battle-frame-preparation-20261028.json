@@ -4,89 +4,107 @@
   "method": "Same real Three r186.1 renderer and production assets, local fixture room accepted by matching rule/map versions, 1280x720 high quality, Intel Arc integrated D3D11, Chromium 1234; three fresh pages in sequential before/after browser processes. No video, screenshots only after timing, no profiler during comparison. 30 initial gun renders + 600 steady renders per trial. Unit tests and build completed before comparison.",
   "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
   "variants": {
-    "paired-before": {
+    "final-before": {
       "trials": [
         {
-          "firstMaxMs": 126.39999997615814,
+          "firstMaxMs": 183.30000001192093,
           "lazyProgramQueries": 4,
           "steadySamples": 600,
-          "steadyMeanMs": 3.8083333334326746,
-          "steadyP95Ms": 5,
+          "steadyMeanMs": 4.162000000476837,
+          "steadyP95Ms": 5.699999988079071,
           "drawCalls": 344,
           "triangles": 1367742,
           "programs": 40,
+          "initialGeometries": 131,
+          "firstUseNewGeometries": 3,
+          "gpuPrepared": false,
           "firstPerson": true,
           "gunVisible": true
         },
         {
-          "firstMaxMs": 14.100000023841858,
+          "firstMaxMs": 14.399999976158142,
           "lazyProgramQueries": 4,
           "steadySamples": 600,
-          "steadyMeanMs": 4.045833332339923,
-          "steadyP95Ms": 5,
+          "steadyMeanMs": 3.8576666660110157,
+          "steadyP95Ms": 5.199999988079071,
           "drawCalls": 344,
           "triangles": 1367742,
           "programs": 40,
+          "initialGeometries": 131,
+          "firstUseNewGeometries": 3,
+          "gpuPrepared": false,
           "firstPerson": true,
           "gunVisible": true
         },
         {
-          "firstMaxMs": 13.199999988079071,
+          "firstMaxMs": 13.399999976158142,
           "lazyProgramQueries": 4,
           "steadySamples": 600,
-          "steadyMeanMs": 4.03000000089407,
-          "steadyP95Ms": 4.800000011920929,
+          "steadyMeanMs": 3.7711666664481163,
+          "steadyP95Ms": 5.300000011920929,
           "drawCalls": 344,
           "triangles": 1367742,
           "programs": 40,
+          "initialGeometries": 131,
+          "firstUseNewGeometries": 3,
+          "gpuPrepared": false,
           "firstPerson": true,
           "gunVisible": true
         }
       ],
       "errors": [],
-      "meanRenderMs": 3.961388888888889
+      "meanRenderMs": 3.930277777645323
     },
-    "paired-after": {
+    "final-after": {
       "trials": [
         {
-          "firstMaxMs": 9.400000035762787,
+          "firstMaxMs": 9.299999952316284,
           "lazyProgramQueries": 0,
           "steadySamples": 600,
-          "steadyMeanMs": 3.797833333214124,
-          "steadyP95Ms": 4.800000011920929,
+          "steadyMeanMs": 3.761833333869775,
+          "steadyP95Ms": 4.900000035762787,
           "drawCalls": 344,
           "triangles": 1367742,
           "programs": 40,
+          "initialGeometries": 160,
+          "firstUseNewGeometries": 0,
+          "gpuPrepared": true,
           "firstPerson": true,
           "gunVisible": true
         },
         {
-          "firstMaxMs": 8.700000047683716,
+          "firstMaxMs": 8.5,
           "lazyProgramQueries": 0,
           "steadySamples": 600,
-          "steadyMeanMs": 3.8488333302736284,
-          "steadyP95Ms": 4.899999976158142,
+          "steadyMeanMs": 4.0601666673024495,
+          "steadyP95Ms": 5.100000023841858,
           "drawCalls": 344,
           "triangles": 1367742,
           "programs": 40,
+          "initialGeometries": 160,
+          "firstUseNewGeometries": 0,
+          "gpuPrepared": true,
           "firstPerson": true,
           "gunVisible": true
         },
         {
-          "firstMaxMs": 8.100000023841858,
+          "firstMaxMs": 8.300000011920929,
           "lazyProgramQueries": 0,
           "steadySamples": 600,
-          "steadyMeanMs": 3.6364999996622402,
-          "steadyP95Ms": 4.800000011920929,
+          "steadyMeanMs": 4.034499999980132,
+          "steadyP95Ms": 5.100000023841858,
           "drawCalls": 344,
           "triangles": 1367742,
           "programs": 40,
+          "initialGeometries": 160,
+          "firstUseNewGeometries": 0,
+          "gpuPrepared": true,
           "firstPerson": true,
           "gunVisible": true
         }
       ],
       "errors": [],
-      "meanRenderMs": 3.761055554383331
+      "meanRenderMs": 3.9521666670507853
     }
   },
   "limits": [

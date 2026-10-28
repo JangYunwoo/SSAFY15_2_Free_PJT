@@ -34,6 +34,7 @@ try{
       g.cameraMode='first';g.pose(.016,0,false);
       const frames=n=>new Promise(done=>{let i=0;function next(){if(++i>=n)done();else requestAnimationFrame(next);}requestAnimationFrame(next);});
       await frames(60);
+      const initialGeometries=r.info.memory.geometries;
       const gl=r.getContext(),original=gl.getProgramInfoLog,nativeRender=g.renderScene.bind(g),samples=[];let lazyQueries=0;
       gl.getProgramInfoLog=function(...args){lazyQueries++;return original.apply(this,args);};
       g.renderScene=function(renderer){const start=performance.now();nativeRender(renderer);samples.push(performance.now()-start);};
@@ -41,11 +42,13 @@ try{
       room.players[0].guns=[room.players[0].weapon,null];room.players[0].ammo.rifle=72;
       g.receiveBattle(room);await frames(30);const first=samples.splice(0);
       gl.getProgramInfoLog=original;await frames(600);const steady=samples.splice(0);g.renderScene=nativeRender;
-      return{state:g.state,firstPerson:g.firstPerson,gunVisible:g.viewmodel.visible,lazyQueries,first,steady,warmup:g.presentation.graphicsWarmup,shaderErrors:r.debug.checkShaderErrors,quality:g.qualityApplied,calls:r.info.render.calls,triangles:r.info.render.triangles};
+      return{state:g.state,firstPerson:g.firstPerson,gunVisible:g.viewmodel.visible,lazyQueries,newGeometries:r.info.memory.geometries-initialGeometries,first,steady,warmup:g.presentation.graphicsWarmup,shaderErrors:r.debug.checkShaderErrors,quality:g.qualityApplied,calls:r.info.render.calls,triangles:r.info.render.triangles};
     });
     report.trials.push(result);
     assert.equal(result.state,'play');assert.equal(result.firstPerson,true);assert.equal(result.gunVisible,true);
     assert.equal(result.lazyQueries,0,'First gun use must not run deferred blocking shader diagnostics');
+    assert.equal(result.warmup.gpuPrepared,true,'Readiness must include completion of an actual GPU draw');
+    assert.equal(result.newGeometries,0,'Arms and sights must be uploaded before first gun pickup');
     assert.equal(result.shaderErrors,true,'Shader diagnostics must remain enabled');
     await page.screenshot({path:resolve(output,`first-person-${trial}.png`)});await page.close();
   }

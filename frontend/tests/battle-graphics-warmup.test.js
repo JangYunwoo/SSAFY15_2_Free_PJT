@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Scene,Vector3} from 'three';
+import {Group,Scene,Vector3,Vector4,PerspectiveCamera} from 'three';
 import {prepareBattleGraphics} from '../src/game/minigames/battleGraphicsWarmup.js';
 
 const root=materials=>({traverse:visit=>materials.forEach(material=>visit({material}))});
@@ -58,4 +58,31 @@ test('static scenery skips repeated transforms while actors and supply hinges st
   assert.equal(hinge.matrixAutoUpdate,true,'Supply animation must remain dynamic');
   assert.ok(Math.abs(hinge.matrix.elements[5]-Math.cos(-1.45))<1e-10);
   assert.equal(cover.matrixWorldAutoUpdate,true,'Parent transforms and explicit updates must remain supported');
+});
+
+function drawSetup(){
+  const {game,world,weapons}=setup(),scene=new Scene(),camera=new PerspectiveCamera(),root=new Group(),rig=new Group();
+  root.visible=false;rig.visible=false;camera.add(root,rig);scene.add(camera);Object.assign(game.viewmodel,{scene,camera,root,rig});
+  const state={viewport:new Vector4(1,2,800,600),scissor:new Vector4(3,4,700,500),scissorTest:false,target:{name:'previous'},signaled:false,deleted:0,draws:0};
+  const gl={SYNC_GPU_COMMANDS_COMPLETE:1,ALREADY_SIGNALED:2,CONDITION_SATISFIED:3,WAIT_FAILED:4,fenceSync(){return {};},flush(){},isContextLost:()=>false,clientWaitSync:()=>state.signaled?3:0,deleteSync(){state.deleted++;}};
+  const renderer={toneMapping:123,initTexture(){},compileAsync:async()=>{},getContext:()=>gl,getViewport:v=>v.copy(state.viewport),getScissor:v=>v.copy(state.scissor),getScissorTest:()=>state.scissorTest,getRenderTarget:()=>state.target,
+    setViewport(...args){state.viewport.copy(args[0]?.isVector4?args[0]:new Vector4(...args));},setScissor(...args){state.scissor.copy(args[0]?.isVector4?args[0]:new Vector4(...args));},setScissorTest:value=>state.scissorTest=value,setRenderTarget:value=>state.target=value,
+    render(){state.draws++;assert.equal(root.visible,true);assert.equal(rig.visible,true);assert.deepEqual(state.viewport.toArray(),[0,0,1,1]);assert.equal(state.scissorTest,true);assert.equal(state.target,null);}};
+  return{game,world,weapons:{rifle:new Group()},renderer,state};
+}
+
+test('match readiness waits for an actual first-person GPU draw while yielding instead of blocking',async()=>{
+  const {game,world,weapons,renderer,state}=drawSetup();let yielded=false;
+  const result=await prepareBattleGraphics(renderer,game,world,weapons,{yieldFrame:async()=>{
+    if(state.draws){assert.equal(game.viewmodel.root.visible,false);assert.deepEqual(state.viewport.toArray(),[1,2,800,600]);state.signaled=true;yielded=true;}
+  }});
+  assert.equal(result.gpuPrepared,true);assert.equal(yielded,true);assert.equal(state.draws,1);assert.equal(state.deleted,1);
+  assert.equal(game.viewmodel.camera.children.length,2);assert.equal(renderer.toneMapping,123);
+});
+
+test('a failed warm draw restores the drawing buffer, scissor, visibility and shared renderer',async()=>{
+  const {game,world,weapons,renderer,state}=drawSetup();renderer.render=()=>{throw Error('draw failed');};
+  await assert.rejects(prepareBattleGraphics(renderer,game,world,weapons,{yieldFrame:async()=>{}}),/draw failed/);
+  assert.deepEqual(state.viewport.toArray(),[1,2,800,600]);assert.deepEqual(state.scissor.toArray(),[3,4,700,500]);assert.equal(state.scissorTest,false);assert.equal(state.target.name,'previous');assert.equal(renderer.toneMapping,123);
+  assert.equal(game.viewmodel.root.visible,false);assert.equal(game.viewmodel.rig.visible,false);assert.equal(game.viewmodel.camera.children.length,2);
 });
