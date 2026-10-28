@@ -46,11 +46,6 @@ public class MainStoryController {
         progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
     }
 
-    @PostMapping("/events/coex-poster-checked")
-    Snapshot coexPosterChecked(@CurrentPlayer PlayerPrincipal me) {
-        progression.checkedCoexPoster(me.playerId()); return service.get(me.playerId());
-    }
-
     @PostMapping("/events/tutorial-complete")
     Snapshot tutorialComplete(@CurrentPlayer PlayerPrincipal me) {
         progression.completedTutorial(me.playerId()); return service.get(me.playerId());
