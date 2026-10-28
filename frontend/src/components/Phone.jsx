@@ -16,6 +16,10 @@ import { AI_NOTICE } from '../game/npcButtons.js';
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
 //  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
+// 홈 화면 위 카드는 폭이 좁아 큰 벨은 줄여 씀 (100만 · 1.2억 · 20억) · 정확한 값은 눌러서 여는 가방·마이페이지에서
+const COMPACT = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 1 });
+const shortCoins = (n) => (n >= 1e6 ? COMPACT.format(n) : n.toLocaleString());
+
 const APPS = [
   { id: 'profile', label: '마이페이지', icon: '👤', tone: 'purple', screen: true },
   { id: 'quest', label: '퀘스트', icon: '📖', tone: 'blue', run: (e) => e.fromPhone(() => e.openQuestLog()) },
@@ -86,7 +90,7 @@ function Home({ engine, inside }) {
           <small className="phone-where">{inside ? '실내' : `${hud.area} · ${hud.zone}`}</small>
         </div>
         <div className="phone-widget">
-          <button type="button" onClick={() => open(APPS.find((a) => a.id === 'bag'))}><i className="coin" /><b>{coins.toLocaleString()}</b><small>벨</small></button>
+          <button type="button" title={`${coins.toLocaleString()}벨`} onClick={() => open(APPS.find((a) => a.id === 'bag'))}><i className="coin" /><b>{shortCoins(coins)}</b><small>벨</small></button>
           <button type="button" onClick={() => open(APPS[0])} className={ready ? 'ready' : ''}>
             <span aria-hidden="true">📖</span>
             {shown ? <><b>{shown.current}/{shown.target}</b><small>{ready ? '보상 받기' : shown.title}</small></> : <><b>-</b><small>퀘스트 없음</small></>}
