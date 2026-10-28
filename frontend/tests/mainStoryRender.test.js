@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
@@ -61,4 +62,10 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
   } finally {
     await vite.close();
   }
+});
+
+// Value: protects=the fixed completion modal receives clicks inside the pointer-disabled game HUD; fails_when=the modal inherits pointer-events:none and its buttons turn into map-drag input; why_new=markup tests cannot detect the CSS hit-testing contract; seam=style.css; no_claim=browser pointer-lock behavior
+test('phase completion modal restores pointer input inside the game HUD', async () => {
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.main-story-celebration\s*\{[^}]*pointer-events:\s*auto;/);
 });
