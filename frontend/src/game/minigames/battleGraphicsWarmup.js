@@ -1,6 +1,21 @@
 import {AgXToneMapping} from 'three';
 
-/** Upload shared textures and compile both world/viewmodel variants before enabling match entry. */
+// Only the authored arena is static. Supply hinges, actors, loot, effects and
+// viewmodel rigs keep automatic transforms; tree LOD uses instance matrices.
+function cacheArenaTransforms(game,world){
+  const dynamic=game.presentation?.world?.supply;
+  const cache=object=>{
+    if(object===dynamic)return;
+    if(object.updateMatrix){object.updateMatrix();object.matrixAutoUpdate=false;}
+    for(const child of object.children||[])cache(child);
+  };
+  cache(world);
+  // An automatically recomposed Scene forces all descendant world matrices on
+  // every render, even when the fixed arena's local matrices are cached.
+  if(game.scene.updateMatrix){game.scene.updateMatrix();game.scene.matrixAutoUpdate=false;}
+}
+
+/** Finish texture, shader and first-use preparation before enabling match entry. */
 export async function prepareBattleGraphics(renderer,game,world,weapons,{yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0))}={}){
   if(!renderer?.compileAsync||!renderer.initTexture)return {prepared:false};
   await game.viewmodel?.ready;
@@ -32,5 +47,15 @@ export async function prepareBattleGraphics(renderer,game,world,weapons,{yieldFr
     if(view)await compile(weapon,view.camera,view.scene);
   }
   if(view)await compile(view.scene,view.camera);
-  return {prepared:true,textures:textures.size,variants};
+  let programs=0;
+  // Three r186 compileAsync waits for linking, but getUniforms/getAttributes
+  // lazily run shader diagnostics and reflection on first use. In real drivers
+  // getProgramInfoLog can block for >100ms. Keep error checks enabled and pay
+  // that cost here while the loading screen is still shown, not on gun pickup.
+  for(const program of renderer.info?.programs||[]){
+    if(game.presentation?.disposed)return {prepared:false};
+    if(typeof program.getUniforms==='function'){program.getUniforms();programs++;await yieldFrame();}
+  }
+  cacheArenaTransforms(game,world);
+  return {prepared:true,textures:textures.size,variants,programs};
 }

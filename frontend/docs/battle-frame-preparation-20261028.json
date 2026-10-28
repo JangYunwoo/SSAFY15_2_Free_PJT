@@ -1,0 +1,98 @@
+{
+  "date": "2026-10-28",
+  "base": "10e4418a7ccef95e2011a304bd1556461c90501c",
+  "method": "Same real Three r186.1 renderer and production assets, local fixture room accepted by matching rule/map versions, 1280x720 high quality, Intel Arc integrated D3D11, Chromium 1234; three fresh pages in sequential before/after browser processes. No video, screenshots only after timing, no profiler during comparison. 30 initial gun renders + 600 steady renders per trial. Unit tests and build completed before comparison.",
+  "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "variants": {
+    "paired-before": {
+      "trials": [
+        {
+          "firstMaxMs": 126.39999997615814,
+          "lazyProgramQueries": 4,
+          "steadySamples": 600,
+          "steadyMeanMs": 3.8083333334326746,
+          "steadyP95Ms": 5,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 14.100000023841858,
+          "lazyProgramQueries": 4,
+          "steadySamples": 600,
+          "steadyMeanMs": 4.045833332339923,
+          "steadyP95Ms": 5,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 13.199999988079071,
+          "lazyProgramQueries": 4,
+          "steadySamples": 600,
+          "steadyMeanMs": 4.03000000089407,
+          "steadyP95Ms": 4.800000011920929,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "firstPerson": true,
+          "gunVisible": true
+        }
+      ],
+      "errors": [],
+      "meanRenderMs": 3.961388888888889
+    },
+    "paired-after": {
+      "trials": [
+        {
+          "firstMaxMs": 9.400000035762787,
+          "lazyProgramQueries": 0,
+          "steadySamples": 600,
+          "steadyMeanMs": 3.797833333214124,
+          "steadyP95Ms": 4.800000011920929,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 8.700000047683716,
+          "lazyProgramQueries": 0,
+          "steadySamples": 600,
+          "steadyMeanMs": 3.8488333302736284,
+          "steadyP95Ms": 4.899999976158142,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 8.100000023841858,
+          "lazyProgramQueries": 0,
+          "steadySamples": 600,
+          "steadyMeanMs": 3.6364999996622402,
+          "steadyP95Ms": 4.800000011920929,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "firstPerson": true,
+          "gunVisible": true
+        }
+      ],
+      "errors": [],
+      "meanRenderMs": 3.761055554383331
+    }
+  },
+  "limits": [
+    "Local fixture isolates graphics, not live multiplayer or server latency.",
+    "The first browser trial is colder than later trials; raw individual results are retained.",
+    "This hardware already reaches its 120Hz presentation cadence; render CPU time is not equivalent to total frame time or FPS.",
+    "Natural production matches use different bot trajectories and are supplemental verification, not a controlled performance experiment."
+  ]
+}

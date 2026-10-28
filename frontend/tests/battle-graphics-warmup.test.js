@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {Group,Scene,Vector3} from 'three';
 import {prepareBattleGraphics} from '../src/game/minigames/battleGraphicsWarmup.js';
 
 const root=materials=>({traverse:visit=>materials.forEach(material=>visit({material}))});
@@ -29,4 +30,32 @@ test('disposed games stop texture preparation and renderer-less fixtures keep wo
   const renderer={compileAsync(){calls++;},initTexture(){calls++;}};
   assert.equal((await prepareBattleGraphics(renderer,game,world,weapons)).prepared,false);assert.equal(calls,0);
   assert.equal((await prepareBattleGraphics(null,game,world,weapons)).prepared,false);
+});
+
+test('readiness includes deferred program diagnostics and reflection without disabling shader errors',async()=>{
+  const {game,world,weapons}=setup(),events=[];
+  const program={getUniforms(){events.push('first-use');}};
+  const renderer={debug:{checkShaderErrors:true},info:{programs:[]},initTexture(){},async compileAsync(){events.push('compiled');this.info.programs=[program];}};
+  const result=await prepareBattleGraphics(renderer,game,world,weapons,{yieldFrame:async()=>{}});
+  assert.equal(result.prepared,true);
+  assert.equal(events.at(-1),'first-use','GPU readiness alone leaves a blocking first-use query for combat');
+  assert.equal(events.filter(e=>e==='first-use').length,1);
+  assert.equal(renderer.debug.checkShaderErrors,true);
+});
+
+test('static scenery skips repeated transforms while actors and supply hinges still update',async()=>{
+  const scene=new Scene(),world=new Group(),cover=new Group(),supply=new Group(),hinge=new Group(),actor=new Group();
+  cover.position.set(3,2,4);supply.position.set(0,1,8);hinge.position.set(0,.5,0);supply.add(hinge);world.add(cover,supply);scene.add(world,actor);
+  const game={scene,camera:{},presentation:{world:{supply}},daylight:{prepare(){}}};
+  await prepareBattleGraphics({initTexture(){},compileAsync:async()=>{}},game,world,{}, {yieldFrame:async()=>{}});
+  scene.updateMatrixWorld(true);
+  let staticUpdates=0;const original=cover.updateMatrix;cover.updateMatrix=function(){staticUpdates++;return original.call(this);};
+  actor.position.x=7;hinge.rotation.x=-1.45;
+  scene.updateMatrixWorld();scene.updateMatrixWorld();
+  assert.equal(staticUpdates,0,'Fixed scenery must not recompose its local matrix every frame');
+  assert.deepEqual(cover.getWorldPosition(new Vector3()).toArray(),[3,2,4]);
+  assert.equal(actor.getWorldPosition(new Vector3()).x,7);
+  assert.equal(hinge.matrixAutoUpdate,true,'Supply animation must remain dynamic');
+  assert.ok(Math.abs(hinge.matrix.elements[5]-Math.cos(-1.45))<1e-10);
+  assert.equal(cover.matrixWorldAutoUpdate,true,'Parent transforms and explicit updates must remain supported');
 });
