@@ -1040,6 +1040,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Escape') closeSubway();
     } else if (mode === 'world' && trainRide) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); openChat(); return; } // 기차 안에서도 Enter 로 채팅
       if (e.code === 'Escape' && world.railway?.cancelWait()) { trainRide = null; ui.set({ ride: null }); toast('열차 기다리기를 그만뒀어요'); }
     } else if (mode === 'world') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
