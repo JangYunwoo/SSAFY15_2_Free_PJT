@@ -377,7 +377,8 @@ export async function runRealtime(args) {
   async function metric(name, tags = {}) {
     const q = Object.entries(tags).map(([k, v]) => `tag=${encodeURIComponent(`${k}:${v}`)}`).join('&');
     const r = await fetch(`${metricBase()}/actuator/metrics/${name}${q ? '?' + q : ''}`, { headers: { Cookie: adminCookie } }).catch(() => null);
-    if (!r || !r.ok) { await r?.text().catch(() => { }); return null; }
+    // 운영은 /actuator 가 밖에 안 열려 있어 게임 HTML(200)이 온다 → --metrics-base 없이 돌리면 지표만 건너뜀
+    if (!r || !r.ok || !String(r.headers.get('content-type')).includes('json')) { await r?.text().catch(() => { }); return null; }
     const j = await r.json();
     const out = { tags: j.availableTags ?? [] };
     for (const m of j.measurements ?? []) out[m.statistic] = m.value;
