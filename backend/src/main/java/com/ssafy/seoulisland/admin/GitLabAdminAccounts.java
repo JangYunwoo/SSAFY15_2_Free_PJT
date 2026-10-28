@@ -34,7 +34,6 @@ public class GitLabAdminAccounts {
             db.sql("UPDATE accounts SET role = 'ADMIN', updated_at = now() WHERE id = ?").param(found.get().accountId()).update();
             db.sql("UPDATE auth_identities SET last_login_at = now() WHERE provider = 'GITLAB' AND provider_subject = ?")
                     .param(subject).update();
-            ensureF1(found.get().playerId());
             return found.get();
         }
         UUID account = UUID.randomUUID();
@@ -44,31 +43,7 @@ public class GitLabAdminAccounts {
                 .params(account, subject).update();
         String nickname = uniqueNickname("운영-" + subject);
         db.sql("INSERT INTO players (id, account_id, nickname) VALUES (?, ?, ?)").params(player, account, nickname).update();
-        ensureF1(player);
         return new PlayerPrincipal(account, player, nickname);
-    }
-
-    /** ADMIN accounts permanently own the F1 independently of racing rewards. */
-    private void ensureF1(UUID playerId) {
-        db.sql("""
-                INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key,
-                                                request_hash, status, response_status, response_body_json, completed_at)
-                SELECT gen_random_uuid(), ?, 'ADMIN_F1_GRANT', 'admin-f1:racing-f1', repeat('0', 64),
-                       'COMMITTED', 200, jsonb_build_object('modelCode', 'racing-f1'), now()
-                 WHERE NOT EXISTS (
-                       SELECT 1 FROM player_vehicle_models
-                        WHERE player_id = ? AND model_code = 'racing-f1'
-                 )
-                ON CONFLICT(actor_player_id, operation_type, idempotency_key) DO NOTHING
-                """).params(playerId, playerId).update();
-        db.sql("""
-                INSERT INTO player_vehicle_models(player_id, model_code, price_paid, business_operation_id, purchased_at)
-                SELECT actor_player_id, 'racing-f1', 0, id, now()
-                  FROM business_operations
-                 WHERE actor_player_id = ? AND operation_type = 'ADMIN_F1_GRANT'
-                   AND idempotency_key = 'admin-f1:racing-f1'
-                ON CONFLICT(player_id, model_code) DO NOTHING
-                """).param(playerId).update();
     }
 
     /** 닉네임 20자 · 중복 없음 */

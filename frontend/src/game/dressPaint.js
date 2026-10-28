@@ -70,13 +70,13 @@ function princess(g, T, [base, stripe, dark, ivory, pink, bow]) {
 }
 
 // ---------- 그리기 도구 (겉면 거리 d 칸 · 높이 y 칸) ----------
-const band = (g, T, y0, y1, c) => { g.fillStyle = c; g.fillRect(0, T.Y(y1), T.W, T.Y(y0) - T.Y(y1)); };
+export const band = (g, T, y0, y1, c) => { g.fillStyle = c; g.fillRect(0, T.Y(y1), T.W, T.Y(y0) - T.Y(y1)); };
 // 둘레 각도 step 마다 세로줄 (폭 px) · y0~y1 높이만 · off: 시작 각도
-const vlines = (g, T, step, px, c, y0 = -3, y1 = 7, off = 0) => { g.fillStyle = c; for (let a = -Math.PI + off; a < Math.PI + step; a += step) g.fillRect(T.XA(a) - px / 2, T.Y(y1), px, T.Y(y0) - T.Y(y1)); };
+export const vlines = (g, T, step, px, c, y0 = -3, y1 = 7, off = 0) => { g.fillStyle = c; for (let a = -Math.PI + off; a < Math.PI + step; a += step) g.fillRect(T.XA(a) - px / 2, T.Y(y1), px, T.Y(y0) - T.Y(y1)); };
 // 높이 y 를 따라 반원 물결 (step 각도 · h px · up 이면 위로 볼록)
-const scallops = (g, T, y, step, h, c, up = true) => { g.fillStyle = c; for (let a = -Math.PI; a < Math.PI + step; a += step) { g.beginPath(); g.ellipse(T.XA(a), T.Y(y), (T.XA(step) - T.XA(0)) / 2, h, 0, up ? Math.PI : 0, up ? 0 : Math.PI); g.fill(); } };
-const poly = (g, T, pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([d, y], i) => (i ? g.lineTo(T.X(d, y), T.Y(y)) : g.moveTo(T.X(d, y), T.Y(y)))); g.closePath(); g.fill(); };
-const dot = (g, T, d, y, rpx, c) => { g.fillStyle = c; g.beginPath(); g.arc(T.X(d, y), T.Y(y), rpx, 0, TAU); g.fill(); };
+export const scallops = (g, T, y, step, h, c, up = true) => { g.fillStyle = c; for (let a = -Math.PI; a < Math.PI + step; a += step) { g.beginPath(); g.ellipse(T.XA(a), T.Y(y), (T.XA(step) - T.XA(0)) / 2, h, 0, up ? Math.PI : 0, up ? 0 : Math.PI); g.fill(); } };
+export const poly = (g, T, pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([d, y], i) => (i ? g.lineTo(T.X(d, y), T.Y(y)) : g.moveTo(T.X(d, y), T.Y(y)))); g.closePath(); g.fill(); };
+export const dot = (g, T, d, y, rpx, c) => { g.fillStyle = c; g.beginPath(); g.arc(T.X(d, y), T.Y(y), rpx, 0, TAU); g.fill(); };
 // 리본 (고리 둘 · 매듭 · 늘어진 끈): 가운데 (d, y) · w 칸 · tails 칸
 function bowShape(g, T, d, y, w, c, line, tails = 0) {
   g.fillStyle = c; g.strokeStyle = line; g.lineWidth = 3;
@@ -177,7 +177,7 @@ function stripedress(g, T, [vest, , cream, white, laceDark, olive, darkStripe]) 
   for (const s of [-1, 1]) poly(g, T, [[s * 0.62, 4.55], [s * 0.95, 4.7], [s * 0.85, 4.25]], cream);
 }
 
-function shadeHex(hex, d) {
+export function shadeHex(hex, d) {
   const n = parseInt(hex.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + d));
   return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, '0')).join('')}`;
 }

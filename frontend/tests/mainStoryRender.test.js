@@ -110,7 +110,8 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.main-story-card\s*\{[^}]*overflow:\s*hidden;/);
   assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/);
-  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-card\s*\{[^}]*max-height:\s*calc\(var\(--hud-height, 100dvh\) - 300px\);/);
+  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-card\s*\{[^}]*max-height:\s*min\(calc\(var\(--hud-height, 100dvh\) - 300px\), var\(--main-story-room/);
+  assert.match(css, /\.main-story-card\s*\{[^}]*max-height:\s*min\(520px, var\(--main-story-room/);
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
 });
 

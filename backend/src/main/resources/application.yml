@@ -158,6 +158,7 @@ app:
   # docs/chat-moderation.md: Laya 공식 HTTP 서버 (한국어 다국어 모델)
   chat-moderation:
     enabled: ${CHAT_MODERATION_ENABLED:true}
+    model: ${LAYA_MODEL:seoulisland-chat}
     base-url: ${LAYA_BASE_URL:http://127.0.0.1:8791}
     api-key: ${LAYA_API_KEY:}
     timeout: ${CHAT_MODERATION_TIMEOUT:3s}

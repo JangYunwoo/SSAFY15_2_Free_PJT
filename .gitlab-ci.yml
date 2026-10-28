@@ -25,6 +25,7 @@ workflow:
 
 stages:
   - test
+  - model
   - deploy
 
 .test:
@@ -93,9 +94,26 @@ frontend-test:
     paths:
       - .npm
   script:
+    # The clean-checkout asset delivery test reads the Git index.
+    - apt-get update -qq && apt-get install -y --no-install-recommends git
     - cd frontend
     - npm ci --prefer-offline --no-audit --no-fund
     - npm test
+
+# A trained head is built locally and committed; EC2 only reconstructs and serves it on CPU.
+deploy-chat-model:
+  stage: model
+  tags:
+    - ec2-deploy
+  interruptible: false
+  resource_group: production
+  variables:
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: "1"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
+  script:
+    - bash chat-moderation/deploy.sh
 
 # EC2 배포. main 에 push 되면 shell runner(tag: ec2-deploy)가 바로 실행한다. 실패하면 이전 버전이 계속 서비스한다.
 deploy-ec2:
@@ -105,7 +123,9 @@ deploy-ec2:
     - ec2-deploy
   rules:
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
-  needs: []
+  needs:
+    - job: deploy-chat-model
+      optional: true
   resource_group: production
   variables:
     GIT_STRATEGY: none

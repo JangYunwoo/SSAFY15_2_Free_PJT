@@ -27,7 +27,7 @@ public class AutomaticChatReportService {
     public void report(UUID messageId, IslandChatLog.Line line, LayaChatModerator.Decision decision) {
         Map<String, Object> moderation = new LinkedHashMap<>();
         moderation.put("provider", "LAYA");
-        moderation.put("model", "multilingual");
+        moderation.put("model", decision.model());
         moderation.put("modelAvailable", decision.probability() != null);
         if (decision.probability() != null) moderation.put("probability", decision.probability());
         moderation.put("basis", decision.basis());

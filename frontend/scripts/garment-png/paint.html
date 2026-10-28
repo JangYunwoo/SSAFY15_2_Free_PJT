@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>garment png painter</title></head>
+<body>
+<script type="module">
+// 편집샵 그림 PNG 를 그려 data URL 로 돌려줌 (paint-garment-pngs.mjs 가 부름)
+import { pngFrame, PNG_SIZE } from '/src/game/character.js';
+import { JOBS } from './painters.js';
+window.renderAll = () => Object.fromEntries(JOBS.map((job) => {
+  const c = document.createElement('canvas'); c.width = c.height = PNG_SIZE;
+  job.paint(c.getContext('2d'), job.frame ? pngFrame(job.frame) : { W: PNG_SIZE, H: PNG_SIZE }, job.opts);
+  return [job.file, c.toDataURL('image/png')];
+}));
+window.paintReady = true;
+</script></body></html>

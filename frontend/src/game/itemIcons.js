@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Avatar, defaultLook, teePrintMat } from './character.js';
+import { Avatar, defaultLook, teePrintMat, garmentPngReady } from './character.js';
 import { CUSTOM_ITEMS, iconBase, wearPatch } from '../data/customization.js';
 
 // 꾸미기 상점 · 옷장 아이템 아이콘: 실제 3D 모델에서 그 아이템 부위 메시만 찍은 그림 (data URL)
@@ -68,8 +68,10 @@ export function itemIcon(id) {
   return url;
 }
 
-// 아이콘을 찍기 전에 기다릴 것: 글자 티셔츠는 글자 그림(teePrintMat)이 준비된 뒤에 찍어야 글자까지 나옴
+// 아이콘을 찍기 전에 기다릴 것: 글자 티셔츠는 글자 그림(teePrintMat) · 그림 PNG 옷은 그 PNG 가 준비된 뒤에 찍어야 그림까지 나옴
 export function itemIconReady(id) {
   const it = CUSTOM_ITEMS[id];
-  return it?.style === 'texttee' && typeof document !== 'undefined' ? teePrintMat(it.print).then(() => {}) : Promise.resolve();
+  if (typeof document === 'undefined') return Promise.resolve();
+  if (it?.style === 'texttee') return teePrintMat(it.print).then(() => {});
+  return it?.png ? garmentPngReady(it.png).then(() => {}) : Promise.resolve(); // 그림 PNG 입힌 옷은 그림까지
 }

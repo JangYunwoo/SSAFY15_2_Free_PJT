@@ -14,7 +14,7 @@ const HX = HOME_HALF.x, HZ = HOME_HALF.z;
 SHOP_INFO.farmshop ||= {
   title: '농장 상점', floor: '#e6cfa6', wall: '#fff6e4', accent: '#6E9E3A', panel: 'farmshop', front: FRONTS.farmshop,
   keeper: { name: '상점 주인 도토리', tag: '#A0703F', look: npcLook({ type: 'squirrel', fur: '#c98a4b', shirt: '#6E9E3A', pants: '#8a5a32', accent: '#f6e2c4' }) },
-  lines: ['어서 와요, 농장 상점이에요!\n씨앗도 팔고, 거둔 작물도 사 드려요.', '텃밭 넓히기도 여기서 해요.\n텃밭 분양은 부동산에서 받고, 밭은 옆 농장 빌딩에 있어요.'],
+  lines: ['어서 와요, 농장 상점이에요!\n씨앗도 팔고, 거둔 작물도 사 드려요.', '텃밭 분양도, 넓히기도 여기서 해요.\n밭은 옆 농장 빌딩에 있어요.'],
 };
 
 const PACKS = ['#9ad65a', '#e8413a', '#ff4d6a', '#ffd23f', '#7cc6f2', '#c3a6ff'];

@@ -545,7 +545,7 @@ button, input { font-family: inherit; color: inherit; }
 .tutorial-quit { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 2px; min-height: 32px; }
 .tutorial-card.done { background: var(--chip); }
 .tutorial-card.done kbd { background: var(--greenDk); }
-.main-story-card { display: flex; flex-direction: column; min-height: 0; max-height: 520px; flex: 0 1 auto; overflow: hidden; }
+.main-story-card { display: flex; flex-direction: column; min-height: 0; max-height: min(520px, var(--main-story-room, 520px)); flex: 0 1 auto; overflow: hidden; }
 .main-story-card.collapsed { display: block; width: auto; max-height: none; padding-block: 10px; overflow: visible; }
 .main-story-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .main-story-card #main-story-card-content { min-height: 0; padding: 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -581,7 +581,7 @@ button, input { font-family: inherit; color: inherit; }
   .tutorial-card h2 { font-size: 19px; margin: 0 0 4px; }
   .tutorial-text { font-size: 15px; margin-bottom: 8px; }
   .tutorial-card.howto ul { font-size: 14px; line-height: 1.45; }
-  .main-story-card { max-height: calc(var(--hud-height, 100dvh) - 300px); }
+  .main-story-card { max-height: min(calc(var(--hud-height, 100dvh) - 300px), var(--main-story-room, 100dvh)); }
   .main-story-phases { display: flex; padding: 2px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; }
   .main-story-phases li { flex: 0 0 132px; scroll-snap-align: start; }
   .main-story-jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }

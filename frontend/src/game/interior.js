@@ -223,9 +223,7 @@ export class Interior {
       box(1.1, 1.3, 0.08, '#ffffff', x, 1.5, -HALF_Z - 0.12, S); box(0.95, 1.15, 0.06, '#e6f6ff', x, 1.5, -HALF_Z - 0.06, S);
       this.rect(x - 0.55, x + 0.55, -0.6, 0.95);
     }
-    // 화분 · 대기 소파
-    box(1.8, 0.45, 0.7, '#ffd1dc', 0, 0.3, 1.4, S); box(1.8, 0.5, 0.2, '#ffd1dc', 0, 0.6, 1.7, S);
-    this.rect(-0.95, 0.95, 1.0, 1.85);
+    // 화분 (입구 앞 통로는 비워 둠: 들어오자마자 막히지 않게)
     const p = makeFurniture(ITEMS.plant_pot); p.position.set(3.9, 0, 2.7); S.add(p);
   }
   build_salon() {

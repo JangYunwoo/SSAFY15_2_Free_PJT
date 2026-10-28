@@ -85,6 +85,8 @@ export class BattleRoyaleGame extends SurvivalGame {
       onFailure:error=>{this.lookError=error.name||'Error';this.lookErrorMessage=error.message||'';this.firing=false;this.sendStop();this.feedback('마우스 잠금이 연결되지 않았어요. ‘마우스 잠금 시작’을 다시 눌러 주세요.',6000);},
     });
     this.mouseLook=event=>this.pointer(event);document.addEventListener('mousemove',this.mouseLook);
+    // Survival scenery is a group; hiding only top-level meshes leaves it in the battle map.
+    if(this.arena)this.arena.visible=false;
     for(const child of [...this.scene.children]){if(child.isMesh)child.visible=false;if(child.isLight)this.scene.remove(child);}
     this.camera.far=2000;this.camera.updateProjectionMatrix();
     this.daylight=createBattleDaylight(this.scene);this.sun=this.daylight.sun;this.fixedDaylight=true;
