@@ -184,7 +184,7 @@ try {
     out({ step: `map-${kind}`, name, errors: errors.length });
     if (!String(name).startsWith(expect)) failed = true;
   }
-  // 서울섬 지도 코스(7단계 · 내놓는 맵): 골드 → 용산 시가지 서킷 연습 출발. 맵 이름 · 맵 목록이 티어마다 바뀌는지
+  // 동글스울 지도 코스(7단계 · 내놓는 맵): 골드 → 용산 시가지 서킷 연습 출발. 맵 이름 · 맵 목록이 티어마다 바뀌는지
   {
     await sleep(800);
     await evaluate('__game.enterRacing()');

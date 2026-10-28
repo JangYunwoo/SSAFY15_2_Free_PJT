@@ -86,7 +86,7 @@ public class DesignMarketService {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "customizationId 와 price 를 입력해 주세요.");
         }
         if (request.price() < 1 || request.price() > MAX_PRICE) {
-            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "가격은 1~" + MAX_PRICE + "벨입니다.", "field", "price");
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "가격은 1~" + MAX_PRICE + "냥입니다.", "field", "price");
         }
         String fingerprint = request.customizationId() + "|" + request.price() + "|" + (request.name() == null ? "\u0000" : request.name());
         return operations.execute(playerId, OP_LIST, idempotencyKey, fingerprint, operationId -> {

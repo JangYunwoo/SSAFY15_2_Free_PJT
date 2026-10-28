@@ -122,7 +122,7 @@ switch ($Command) {
         } else {
             $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" start"
             $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-            Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Description "서울섬 NPC 릴레이 (relay-ctl.ps1)" -Force | Out-Null
+            Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Description "동글스울 NPC 릴레이 (relay-ctl.ps1)" -Force | Out-Null
             Ok "로그온하면 자동으로 켜요 ($TaskName). 지우기: relay-ctl autostart -Remove"
         }
     }

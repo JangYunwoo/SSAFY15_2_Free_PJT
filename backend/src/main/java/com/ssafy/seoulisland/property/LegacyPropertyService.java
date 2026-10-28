@@ -71,7 +71,7 @@ public class LegacyPropertyService {
 
     public PropertyState get(Long playerId) {
         Player player = lockedPlayer(playerId);
-        grantStarter(player); // 기존 체험의 시작 집은 벨을 소급 차감하지 않고 지급한다.
+        grantStarter(player); // 기존 체험의 시작 집은 냥을 소급 차감하지 않고 지급한다.
         return response(player);
     }
 
@@ -83,7 +83,7 @@ public class LegacyPropertyService {
         if (properties.findByPlayerIdAndPropertyId(playerId, propertyId).isPresent()) {
             throw ApiException.badRequest("이미 구매한 집이에요");
         }
-        if (!player.spend(price)) throw ApiException.badRequest("벨이 모자라요");
+        if (!player.spend(price)) throw ApiException.badRequest("냥이 모자라요");
         properties.save(new PlayerProperty(player, propertyId));
         return response(player);
     }
@@ -92,7 +92,7 @@ public class LegacyPropertyService {
         if (!FURNITURE.containsKey(itemId)) throw ApiException.badRequest("없는 가구예요");
         Player player = lockedPlayer(playerId);
         grantStarter(player);
-        shop.buy(playerId, itemId, 1); // 기존 상점의 재고·벨 차감과 같은 트랜잭션
+        shop.buy(playerId, itemId, 1); // 기존 상점의 재고·냥 차감과 같은 트랜잭션
         return response(player);
     }
 

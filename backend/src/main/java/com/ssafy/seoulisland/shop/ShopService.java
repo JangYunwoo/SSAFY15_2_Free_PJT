@@ -47,7 +47,7 @@ public class ShopService {
         if (item.reward()) throw ApiException.badRequest("보상으로만 받는 물건이에요");
         Player player = players.findForUpdate(playerId);
         if (!player.spend((long) item.price() * count)) {
-            throw ApiException.badRequest("벨이 모자라요");
+            throw ApiException.badRequest("냥이 모자라요");
         }
         PlayerItem owned = inventory.findByPlayerIdAndItemId(playerId, itemId)
                 .orElseGet(() -> inventory.save(new PlayerItem(player, itemId)));
@@ -132,7 +132,7 @@ public class ShopService {
             default -> throw ApiException.badRequest("없는 가게예요: " + service);
         }
         if (cost > 0 && !player.spend(cost)) {
-            throw ApiException.badRequest("벨이 모자라요");
+            throw ApiException.badRequest("냥이 모자라요");
         }
         player.setLookJson(json.write(look));
         return players.toResponse(player);

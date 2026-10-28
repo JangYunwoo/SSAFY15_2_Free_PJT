@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /api/v1/admin/reward-campaigns              최근 50개
  * POST /api/v1/admin/reward-campaigns              {title, mailBody?, amount, target(ALL_MEMBERS|ACTIVE_SINCE), days?, reason} → DRAFT
  * GET  /api/v1/admin/reward-campaigns/{id}
- * POST /api/v1/admin/reward-campaigns/{id}/preview  "N명 · 총 X벨" + 오늘 남은 예산 (명단은 아직 안 고정)
+ * POST /api/v1/admin/reward-campaigns/{id}/preview  "N명 · 총 X냥" + 오늘 남은 예산 (명단은 아직 안 고정)
  * POST /api/v1/admin/reward-campaigns/{id}/run      {expectedCount} 명단 고정 → 지급. RUNNING 이면 남은 사람 이어서
  * POST /api/v1/admin/reward-campaigns/{id}/cancel   {reason}
  * </pre>

@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.support.ApiClient.Res;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * prod 프로필에서는 로그인 없이 id 만으로 벨·기록·소지품을 바꾸던 레거시 데모 API 가 없다.
+ * prod 프로필에서는 로그인 없이 id 만으로 냥·기록·소지품을 바꾸던 레거시 데모 API 가 없다.
  *
  * <p>test 프로필 없이 prod 로만 띄우고, 접속 정보 같은 테스트 고정값은 application-test.yml 을 가져와 채운다.
  */

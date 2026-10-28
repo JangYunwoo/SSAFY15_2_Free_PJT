@@ -112,7 +112,7 @@ async function run() {
   await sleep(500);
   await evaluate(`document.querySelector('.hint button, .tutorial-card button')?.click()`).catch(() => {});
   const shots = [];
-  // 지붕 있는 차(스포츠카)로도: QA DB 에 벨을 넣고 사서 입힘
+  // 지붕 있는 차(스포츠카)로도: QA DB 에 냥을 넣고 사서 입힘
   if (DB && process.env.SMOKE_AI !== '1') { // AI 차 확인은 다른 계정으로 (차 보유 한도)
     const pid = await evaluate(`fetch('/api/v1/me', { credentials: 'include' }).then((r) => r.json()).then((m) => m.player.id)`);
     sql(`UPDATE players SET coin_balance = 9000 WHERE id = '${pid}'`);

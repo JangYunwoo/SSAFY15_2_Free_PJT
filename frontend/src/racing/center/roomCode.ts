@@ -12,7 +12,7 @@ export function roomCodeFrom(text: string): string {
 
 /** 친구에게 보낼 초대 문구 (코드 복사 버튼). */
 export function roomInvite(code: string, tierName: string, mapName: string): string {
-  return `서울섬 레이싱 방에 들어와요! 🏁 코드: ${code} (${tierName} · ${mapName}) — 레이싱 센터 → 멀티 → 코드로 참가에 붙여 넣기`;
+  return `동글스울 레이싱 방에 들어와요! 🏁 코드: ${code} (${tierName} · ${mapName}) — 레이싱 센터 → 멀티 → 코드로 참가에 붙여 넣기`;
 }
 
 /** 클립보드에 (권한 · https 가 아니면 숨은 글상자로). 성공 여부. */

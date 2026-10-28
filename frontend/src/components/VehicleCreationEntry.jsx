@@ -24,13 +24,13 @@ export default function VehicleCreationEntry({ options, coins, vehicles, onPick 
           <span id="vce-ai-desc" className="vce-desc">
             <span>자동차 그림이나 사진 한 장으로 새 3D 자동차를 만들어요.</span>
             <span className="vce-facts">
-              <span>💰 {ai.cost == null ? '비용 확인 중…' : ai.cost === 0 ? '무료' : `${ai.cost.toLocaleString()} 벨 (실패하거나 취소하면 돌려드려요)`}</span>
+              <span>💰 {ai.cost == null ? '비용 확인 중…' : ai.cost === 0 ? '무료' : `${ai.cost.toLocaleString()} 냥 (실패하거나 취소하면 돌려드려요)`}</span>
               <span>⏱ {ai.time ? `${ai.time} 걸려요` : '예상 시간 확인 중…'}</span>
               <span>🖼 옆에서 본 자동차 그림이나 사진이 필요해요</span>
             </span>
             {ai.state === 'loading' && <span className="vce-status">AI 제작 서버 상태를 확인하는 중…</span>}
             {ai.state === 'offline' && <span className="vce-status warn" role="status">⚠️ 지금은 AI 제작 서버가 쉬고 있어요. 기존 자동차 꾸미기는 바로 할 수 있어요.</span>}
-            {ai.short && <span className="vce-status">벨이 {(ai.cost - coins).toLocaleString()} 모자라요. 그림은 먼저 준비할 수 있어요.</span>}
+            {ai.short && <span className="vce-status">냥이 {(ai.cost - coins).toLocaleString()} 모자라요. 그림은 먼저 준비할 수 있어요.</span>}
           </span>
         </button>
 

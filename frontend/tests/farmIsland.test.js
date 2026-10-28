@@ -89,7 +89,7 @@ test('a water taxi can sail from the river to the farm pier through the northeas
 });
 
 test('the sea between Seoul east coast and the farm island stays open all the way across', () => {
-  // 섬 가운데 줄(z)에서 서울섬 동쪽 해안 바로 앞 바다부터 섬 서쪽 해안까지 막힌 칸이 없어야 함
+  // 섬 가운데 줄(z)에서 동글스울 동쪽 해안 바로 앞 바다부터 섬 서쪽 해안까지 막힌 칸이 없어야 함
   let px = W(75);
   while (m.wk[at(px, z)] !== WK.OUT) px += 1;
   for (; px < x - rx; px += 1) {

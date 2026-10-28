@@ -1,7 +1,7 @@
 import { urlWith } from '../config';
 
 /**
- * 선수 = 서울섬 주민 (실제 F1 선수 이름 · 번호를 쓰지 않음), two per team in the order of the livery's race
+ * 선수 = 동글스울 주민 (실제 F1 선수 이름 · 번호를 쓰지 않음), two per team in the order of the livery's race
  * numbers (driver 0 / 1 of a team). The player picks one in the menu; the
  * other drives the team-mate's car. Remembered in the browser; `?driver=1` wins.
  */

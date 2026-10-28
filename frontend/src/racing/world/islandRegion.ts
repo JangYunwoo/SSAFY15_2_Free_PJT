@@ -5,7 +5,7 @@ import { musicFountain } from '../../game/musicFountain.js';
 import { duckBoatGeometry } from '../../game/animalModels.js';
 
 /**
- * 서울섬 그림체 레이스의 지역 랜드마크: 코스가 지나는 동네의 섬 랜드마크(game/landmarkDetails · 섬과 같은 모양)를
+ * 동글스울 그림체 레이스의 지역 랜드마크: 코스가 지나는 동네의 섬 랜드마크(game/landmarkDetails · 섬과 같은 모양)를
  * 레이싱 크기로 키워 트랙 밖 빈 땅에 세움 — 잠실 = 롯데월드타워 · 롯데월드 · 석촌호수 러버덕 · 매직아일랜드,
  * 광진 = 뚝섬 음악분수 광장, 용산 · 남산 · 시청 = N서울타워 언덕, 여의도 = 63빌딩 · 국회의사당, 서초 = 강남 타워 · 코엑스, 노원 = 불암산.
  * 3D 모양만: 섬 랜드마크의 글씨판(이름판 · 간판)은 붙이지 않음.

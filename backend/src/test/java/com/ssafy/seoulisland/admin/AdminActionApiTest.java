@@ -121,7 +121,7 @@ class AdminActionApiTest {
     }
 
     @Test
-    @DisplayName("우편: 메일 한 통 + 감사 로그, 벨 첨부는 원장으로 한 번만 (같은 키 다시 눌러도)")
+    @DisplayName("우편: 메일 한 통 + 감사 로그, 냥 첨부는 원장으로 한 번만 (같은 키 다시 눌러도)")
     void 우편과_첨부() {
         Who admin = fx().admin();
         Who target = fx().member();
@@ -150,7 +150,7 @@ class AdminActionApiTest {
         assertThat(count("SELECT count(*) FROM player_mail WHERE player_id = ? AND kind = 'ADMIN_NOTICE'", target.playerId()))
                 .isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT body FROM player_mail WHERE player_id = ? ORDER BY id DESC LIMIT 1", String.class,
-                target.playerId())).contains("불편을 드려").contains("+3,000벨");
+                target.playerId())).contains("불편을 드려").contains("+3,000냥");
         assertThat(jdbc.queryForList("SELECT reason FROM admin_actions WHERE admin_player_id = ? AND action = 'MAIL_SEND' ORDER BY created_at",
                 String.class, admin.playerId())).containsExactly("CS 답변", "CS 답변", "버그 보상");
         // 같은 키로 다른 내용은 거절

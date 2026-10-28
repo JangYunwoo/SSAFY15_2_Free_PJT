@@ -21,11 +21,11 @@ export class BattleMultiplayerView{
   }
   header(title,description,onBack,backLabel=COPY.back){
     const header=el('header',null,'battle-multi-header'),copy=el('div');
-    copy.append(el('span','서울섬 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',title),el('p',description));
+    copy.append(el('span','동글스울 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',title),el('p',description));
     const navigation=el('nav',null,'battle-multi-navigation');navigation.setAttribute('aria-label','배틀로얄 화면 이동');
     navigation.append(button(backLabel,onBack,'battle-multi-back'));
     if(this.screen==='entry'){
-      for(const [label,key] of [['연습','onTraining'],['기록','onHistory'],['설정','onSettings'],['서울섬으로','onExit']])if(this.callbacks[key])navigation.append(button(label,()=>this.callbacks[key]()));
+      for(const [label,key] of [['연습','onTraining'],['기록','onHistory'],['설정','onSettings'],['동글스울로','onExit']])if(this.callbacks[key])navigation.append(button(label,()=>this.callbacks[key]()));
     }
     header.append(copy,navigation);this.root.append(header);
   }
@@ -122,7 +122,7 @@ export class BattleMultiplayerView{
   closeDialogs(){for(const entry of [...this.dialogs].reverse())this.closeDialog(entry,{force:true});}
   handleEscape(){if(!this.dialogs.length)return false;this.closeDialog();return true;}
   openCreate(){
-    if(this.pending.size||this.externalBusy)return;const d=this.openDialog(COPY.create,'방장이 모두의 준비를 확인하고 시작합니다.'),nameLabel=el('label','방 이름'),name=el('input');name.name='roomName';name.maxLength=32;name.value='서울섬 한 판';name.autocomplete='off';nameLabel.append(name);
+    if(this.pending.size||this.externalBusy)return;const d=this.openDialog(COPY.create,'방장이 모두의 준비를 확인하고 시작합니다.'),nameLabel=el('label','방 이름'),name=el('input');name.name='roomName';name.maxLength=32;name.value='동글스울 한 판';name.autocomplete='off';nameLabel.append(name);
     const privacy=el('label',null,'battle-multi-check'),privateInput=el('input');privateInput.type='checkbox';privacy.append(privateInput,el('span','초대 코드로만 참가'));d.body.append(nameLabel,privacy);
     const create=this.requestButton(COPY.create,'create',async()=>{const value=name.value.trim();if(!value){text(d.message,'방 이름을 입력해 주세요.');return;}const ok=await this.callbacks.onCreateRoom?.({name:value,visibility:privateInput.checked?'private':'public'});if(ok!==false)this.closeDialog(d,{force:true});});
     d.footer.append(button('취소',()=>this.closeDialog(d)),create);name.focus();name.select();

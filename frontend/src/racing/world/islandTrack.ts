@@ -6,7 +6,7 @@ import { TiledInstances } from './TiledInstances';
 import { islandLook } from '../islandLook';
 
 /**
- * 서울섬 그림체 레이스(islandLook)의 서킷 조각 — Track.ts 가 철망 · 가드레일 · 연석 · 게이트 · 광고판 · 나무 대신 쓴다.
+ * 동글스울 그림체 레이스(islandLook)의 서킷 조각 — Track.ts 가 철망 · 가드레일 · 연석 · 게이트 · 광고판 · 나무 대신 쓴다.
  * 재질은 MeshStandardMaterial 로 만들고 world/islandStyle 이 섬 툰 재질로 바꾼다 (색은 섬 파스텔 · 톤 매핑 없음).
  * 보이는 것만: 충돌 · 물리는 Track.ts 그대로.
  */

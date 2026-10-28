@@ -17,7 +17,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
-/** 서버가 릴을 뽑고 벨 원장을 한 트랜잭션으로 기록한다. 클라이언트 결과는 받지 않는다. */
+/** 서버가 릴을 뽑고 냥 원장을 한 트랜잭션으로 기록한다. 클라이언트 결과는 받지 않는다. */
 @Service
 public class CasinoService {
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -49,7 +49,7 @@ public class CasinoService {
         return operations.execute(player, "CASINO_SPIN", key, "casino:777:v1:100", 201, operation -> {
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
             if (balance < CasinoRules.WAGER)
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.",
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.",
                         Map.of("wager", CasinoRules.WAGER, "coinBalance", balance));
 
             List<Integer> reels = List.of(RANDOM.nextInt(10), RANDOM.nextInt(10), RANDOM.nextInt(10));

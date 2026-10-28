@@ -46,7 +46,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 다른 주민의 AI 차가 섬에서 보이는지 (/ws/island).
  *
- * <p>계정 둘을 실제 로그인 세션으로 만들고, A 는 생성 → 저장 → 서울섬 활성 차량 지정까지 실제 API 로 거친다.
+ * <p>계정 둘을 실제 로그인 세션으로 만들고, A 는 생성 → 저장 → 동글스울 활성 차량 지정까지 실제 API 로 거친다.
  * 그 뒤 WebSocket 을 세션 쿠키와 함께 열어 B 가 A 의 차를 받는지 본다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -511,7 +511,7 @@ class IslandVehicleSyncTest {
         return new Member(m.session(), m.id(), assetId);
     }
 
-    /** 무료 절차형 기준 차를 받아 서울섬 활성 차로 */
+    /** 무료 절차형 기준 차를 받아 동글스울 활성 차로 */
     private Member memberWithBaseVehicle() {
         Member m = member();
         Res base = api().sendWithHeaders("POST", "/api/v1/me/base-vehicle", null,

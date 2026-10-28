@@ -12,7 +12,7 @@ function fakeApi({ failStart = false } = {}) {
   };
 }
 
-test('판마다 받은 티켓으로 점수만 보낸다 (벨은 보내지 않음)', async () => {
+test('판마다 받은 티켓으로 점수만 보낸다 (냥은 보내지 않음)', async () => {
   const api = fakeApi(), t = new MinigameTickets(api);
   t.start('fruit');
   await t.submit('fruit', 120);

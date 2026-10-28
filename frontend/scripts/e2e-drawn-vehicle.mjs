@@ -36,7 +36,7 @@ const URL_ = opt('url', 'http://localhost:5173/');
 const HEADLESS = args.includes('--headless');
 const SHOTS = opt('shots', null);
 // --member: 백엔드(vite BACKEND_PORT)가 떠 있을 때 회원 흐름(성능 상점 구매 · 그 성능으로 타기)까지.
-//  E2E 전용 DB 이름(--db)에만 벨을 직접 넣는다 (API 로 줄 수 없는 준비 데이터). 기본 DB 는 건드리지 않는다
+//  E2E 전용 DB 이름(--db)에만 냥을 직접 넣는다 (API 로 줄 수 없는 준비 데이터). 기본 DB 는 건드리지 않는다
 const MEMBER = args.includes('--member');
 const DB = opt('db', 'seoulisland_drawn_e2e');
 const PG = opt('pg-container', 'seoulisland-postgres');
@@ -318,7 +318,7 @@ try {
 
   // 1-e) (회원) 성능 상점: 목록 · 다음 목표 → 구매(차감 · 원장 1건) → 그 성능을 지금 탄 그린 탈것에 입힘 → 멱등 재시도
   if (MEMBER) {
-    // 상점은 기본 카트(open-common, 처음부터 보유) + 슈퍼카(super-italia 6,400벨) 두 대
+    // 상점은 기본 카트(open-common, 처음부터 보유) + 슈퍼카(super-italia 6,400냥) 두 대
     psql(`UPDATE players SET coin_balance = 2000 WHERE id = '${player}'`);
     await click('성능 상점');
     await waitFor(q('#garage .vm-card'), 15000);

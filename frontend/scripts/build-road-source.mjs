@@ -1,4 +1,4 @@
-// 서울섬 실제 도로 원본 만들기: OSM 1차 가공본(import-osm-roads.mjs 결과)에서 노선을 골라 shared/seoul-roads.src.json 으로
+// 동글스울 실제 도로 원본 만들기: OSM 1차 가공본(import-osm-roads.mjs 결과)에서 노선을 골라 shared/seoul-roads.src.json 으로
 //  node scripts/build-road-source.mjs <ways.json> <ways-minor.json> [extractDate]
 //  - ways-minor.json (secondary·tertiary): 끊긴 도로를 잇는 실제 하위 도로로 shared/seoul-roads-minor.src.json 에 (게임엔 안 실림, roads.json 만들 때만 씀)
 //  - 같은 이름의 조각을 끝점으로 이어 긴 선으로, 되접히는 머리핀은 끊고, 양방향 분리 차로는 한 줄만 남김 (서로 60m 안에서 나란히 가면 겹친 것으로 봄)
@@ -143,7 +143,7 @@ for (const r of ROUTES) {
 }
 const out = fileURLToPath(new URL('../../shared/seoul-roads.src.json', import.meta.url));
 const head = {
-  name: '서울섬 실제 도로 원본 (경위도)',
+  name: '동글스울 실제 도로 원본 (경위도)',
   source: 'OpenStreetMap — BBBike 서울 추출본 (https://download.bbbike.org/osm/bbbike/Seoul/)',
   extractDate,
   license: 'ODbL-1.0 — © OpenStreetMap contributors (https://www.openstreetmap.org/copyright)',
@@ -160,7 +160,7 @@ for (const w of minor) {
   flush();
 }
 const minorOut = fileURLToPath(new URL('../../shared/seoul-roads-minor.src.json', import.meta.url));
-const minorHead = { ...head, name: '서울섬 실제 하위 도로 (secondary·tertiary, 끊긴 도로를 잇는 데만 씀)' };
+const minorHead = { ...head, name: '동글스울 실제 하위 도로 (secondary·tertiary, 끊긴 도로를 잇는 데만 씀)' };
 writeFileSync(minorOut, `${JSON.stringify(minorHead, null, 2).slice(0, -2)},\n  "lines": [\n${minorLines.map((l) => `    ${JSON.stringify(l)}`).join(',\n')}\n  ]\n}\n`);
 console.log(`→ ${minorOut} (${minorLines.length} lines)`);
 console.log(report.join('\n'));

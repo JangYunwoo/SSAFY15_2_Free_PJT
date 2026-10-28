@@ -6,7 +6,7 @@
 // ============================================================
 import { call } from './v1.js';
 
-// 월드 목록에서 서울섬 찾기. 월드 id 는 서버가 만든 UUID 라 클라이언트가 알 수 없음
+// 월드 목록에서 동글스울 찾기. 월드 id 는 서버가 만든 UUID 라 클라이언트가 알 수 없음
 export async function findWorld(code = 'seoul-island') {
   const res = await call('GET', '/worlds');
   const items = res?.items ?? [];

@@ -2,7 +2,7 @@
   "kind": "PhotoDesignCandidates",
   "version": 1,
   "designVersion": 2,
-  "description": "worker 가 실제로 만든 후보 (사진 → 서울섬풍 디자인). 프런트 편집기 · 백엔드 complete 가 그대로 받아야 한다. 생성: tools/build_design_fixtures.py",
+  "description": "worker 가 실제로 만든 후보 (사진 → 동글스울풍 디자인). 프런트 편집기 · 백엔드 complete 가 그대로 받아야 한다. 생성: tools/build_design_fixtures.py",
   "target": {
     "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
     "templateCode": "seoul-car",

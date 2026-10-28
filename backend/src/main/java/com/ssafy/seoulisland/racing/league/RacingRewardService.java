@@ -161,7 +161,7 @@ public class RacingRewardService {
             if (r.isMissingNode()) continue;
             long coins = r.path("coins").asLong(0);
             if (grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, coins, null)))
-                got.add(r.path("emoji").asString() + " " + r.path("label").asString() + (coins > 0 ? " + " + coins + "벨" : ""));
+                got.add(r.path("emoji").asString() + " " + r.path("label").asString() + (coins > 0 ? " + " + coins + "냥" : ""));
         }
         return got;
     }

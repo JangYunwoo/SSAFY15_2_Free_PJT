@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * dedupeKey 가 있으면 같은 회원에게 같은 키로는 한 번만 남는다 (스케줄러가 다시 돌아도 두 번 안 감).
  * 새 메일은 커밋된 뒤 섬 WebSocket 으로 { t:mail, mail } 을 보낸다 ({@link IslandNotice}).
  *
- * <p>{@link #sendCoins} 는 벨을 첨부한다. 보낼 때는 지갑에 넣지 않고, 회원이 {@link #claim} 으로 받을 때 한 번만 넣는다.
+ * <p>{@link #sendCoins} 는 냥을 첨부한다. 보낼 때는 지갑에 넣지 않고, 회원이 {@link #claim} 으로 받을 때 한 번만 넣는다.
  */
 @Service
 public class MailService {
@@ -46,8 +46,8 @@ public class MailService {
     }
 
     /**
-     * 벨을 첨부한 메일 한 통 (받기 전까지 지갑에 안 들어간다). reasonType 은 받을 때 남길 coin_transactions.reason_type,
-     * operation 은 보낸 일의 business_operations.id (받은 벨 내역이 그 작업으로 묶인다). dedupeKey 가 같으면 한 번만.
+     * 냥을 첨부한 메일 한 통 (받기 전까지 지갑에 안 들어간다). reasonType 은 받을 때 남길 coin_transactions.reason_type,
+     * operation 은 보낸 일의 business_operations.id (받은 냥 내역이 그 작업으로 묶인다). dedupeKey 가 같으면 한 번만.
      */
     public boolean sendCoins(UUID player, Kind kind, String title, String body, Map<String, Object> data, String dedupeKey,
                              long coins, String reasonType, UUID operation) {
@@ -76,7 +76,7 @@ public class MailService {
     }
 
     /**
-     * 첨부 벨 받기 → { id, coins, coinBalance, unread }. 읽음도 같이 남긴다.
+     * 첨부 냥 받기 → { id, coins, coinBalance, unread }. 읽음도 같이 남긴다.
      * 내 메일이 아니면 404, 첨부가 없으면 409 MAIL_NO_ATTACHMENT, 이미 받았으면 409 MAIL_ALREADY_CLAIMED.
      */
     @Transactional
@@ -88,8 +88,8 @@ public class MailService {
             FROM player_mail WHERE id = ? AND player_id = ? FOR UPDATE
             """).params(id, me).query((rs, i) -> new Attachment((Long) rs.getObject(1), rs.getString(2), rs.getObject(3, UUID.class), rs.getBoolean(4)))
                 .optional().orElseThrow(() -> new ApiProblem(404, "MAIL_NOT_FOUND", "메일을 찾지 못했어요."));
-        if (a.coins() == null) throw new ApiProblem(409, "MAIL_NO_ATTACHMENT", "받을 벨이 없는 메일이에요.");
-        if (a.claimed()) throw new ApiProblem(409, "MAIL_ALREADY_CLAIMED", "이미 받은 벨이에요.");
+        if (a.coins() == null) throw new ApiProblem(409, "MAIL_NO_ATTACHMENT", "받을 냥이 없는 메일이에요.");
+        if (a.claimed()) throw new ApiProblem(409, "MAIL_ALREADY_CLAIMED", "이미 받은 냥이에요.");
         db.sql("UPDATE player_mail SET claimed_at = now(), read_at = COALESCE(read_at, now()) WHERE id = ?").param(id).update();
         long balance = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
                 .params(a.coins(), me).query(Long.class).single();
@@ -157,7 +157,7 @@ public class MailService {
         m.put("data", data == null ? Map.of() : data);
         m.put("at", at);
         m.put("read", read);
-        if (coins != null) m.put("attachment", Map.of("coins", coins, "claimed", claimed)); // 첨부 벨 (없으면 키 없음)
+        if (coins != null) m.put("attachment", Map.of("coins", coins, "claimed", claimed)); // 첨부 냥 (없으면 키 없음)
         return m;
     }
 

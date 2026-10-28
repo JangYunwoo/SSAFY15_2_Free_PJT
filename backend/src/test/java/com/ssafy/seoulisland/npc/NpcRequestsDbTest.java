@@ -24,7 +24,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
  * 11단계 부탁 · 선물 · 신고 · 운영 숫자를 실제 PostgreSQL · 서블릿으로 (설계 14-2 11단계 끝 기준).
- * 벨은 기존 경제 경로(players 잔액 + coin_transactions QUEST_REWARD), 작물은 item_transactions 로 빠진다.
+ * 냥은 기존 경제 경로(players 잔액 + coin_transactions QUEST_REWARD), 작물은 item_transactions 로 빠진다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.npc.enabled=true",
@@ -58,7 +58,7 @@ class NpcRequestsDbTest {
     }
 
     @Test
-    @DisplayName("끝 기준: 가져다주기 — 작물이 없으면 기다림 · 있으면 하나 빠지고 벨(QUEST_REWARD 원장 한 줄) + 친밀도 · 다시 눌러도 벨 한 번 · 손님 401")
+    @DisplayName("끝 기준: 가져다주기 — 작물이 없으면 기다림 · 있으면 하나 빠지고 냥(QUEST_REWARD 원장 한 줄) + 친밀도 · 다시 눌러도 냥 한 번 · 손님 401")
     void deliverPaysOnce() {
         ApiClient api = new ApiClient(port);
         assertThat(api.send("POST", "/api/v1/npcs/mongsil/request", null, null).code()).isEqualTo("AUTH_REQUIRED");
@@ -85,7 +85,7 @@ class NpcRequestsDbTest {
                 .as("부탁 +3").isEqualTo(3);
 
         assertThat(api.send("POST", "/api/v1/npcs/mongsil/request", null, me.cookie()).body()).containsEntry("state", "none");
-        assertThat(coins(me.playerId())).as("벨은 한 번").isEqualTo(before + 100);
+        assertThat(coins(me.playerId())).as("냥은 한 번").isEqualTo(before + 100);
         assertThat(inventory.quantities(me.playerId())).containsEntry("CROP_LETTUCE", 1);
     }
 

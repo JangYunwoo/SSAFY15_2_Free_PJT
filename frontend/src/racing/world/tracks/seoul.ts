@@ -30,7 +30,7 @@ export interface SeoulCourse {
 export interface RacingMaps {
   _doc?: string;
   tiers: Record<string, string[]>;
-  /** 맵 고르기 · 방 · 랭크전에 내놓는 맵 (서울섬 지도 코스). */
+  /** 맵 고르기 · 방 · 랭크전에 내놓는 맵 (동글스울 지도 코스). */
   offer?: Record<string, string[]>;
   seoul: { id: string; name: string; location: string; km: number; roads: string[] }[];
 }

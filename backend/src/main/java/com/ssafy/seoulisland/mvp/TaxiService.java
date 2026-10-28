@@ -20,9 +20,9 @@ public class TaxiService {
     public static final long MIN_FARE = 5;
     /** 섬 끝에서 끝까지 가도 이 안쪽이다. 조작된 큰 금액을 막는 상한. */
     public static final long MAX_FARE = 1000;
-    /** 프론트 WALK_SPEED (4.2 × WORLD_SCALE 1.5): 걸어서 1초 거리마다 1벨. */
+    /** 프론트 WALK_SPEED (4.2 × WORLD_SCALE 1.5): 걸어서 1초 거리마다 1냥. */
     public static final double WALK_SPEED = 4.2 * 1.5;
-    /** 택시 앱을 연 자리와 서버가 받은 마지막 위치의 차이 허용치 (월드 단위, 1벨이 안 됨) */
+    /** 택시 앱을 연 자리와 서버가 받은 마지막 위치의 차이 허용치 (월드 단위, 1냥이 안 됨) */
     static final double POSITION_SLACK = 4.0;
 
     private final JdbcClient db;
@@ -56,7 +56,7 @@ public class TaxiService {
     @Transactional
     public BusinessOperations.Result ride(UUID account,String destination,long fare,String key,UUID parcelId,Double x,Double z,String placeCode) {
         if (parcelId==null ? fare<MIN_FARE || fare>MAX_FARE : fare!=0)
-            throw new ApiProblem(400,"INVALID_FARE","택시 요금은 "+MIN_FARE+"~"+MAX_FARE+"벨입니다.");
+            throw new ApiProblem(400,"INVALID_FARE","택시 요금은 "+MIN_FARE+"~"+MAX_FARE+"냥입니다.");
         if (parcelId==null && (x==null || z==null || !Double.isFinite(x) || !Double.isFinite(z) || Math.abs(x)>1000 || Math.abs(z)>1000))
             throw new ApiProblem(400,"INVALID_DESTINATION","택시 목적지 위치가 올바르지 않아요. 택시 앱을 다시 열어 주세요.");
         UUID p=db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
@@ -81,7 +81,7 @@ public class TaxiService {
                 throw new ApiProblem(422,"INSUFFICIENT_COIN","택시비가 모자랍니다.",Map.of("fare",fare,"coinBalance",balance));
             long after=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                 .params(fare,p).query(Long.class).single();
-            // 가리킬 자산이 없으니 사유 대상은 이 작업 자체 (벨 내역 조회는 reason_id 가 비어 있으면 안 됨)
+            // 가리킬 자산이 없으니 사유 대상은 이 작업 자체 (냥 내역 조회는 reason_id 가 비어 있으면 안 됨)
             db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'TAXI_FARE',?,?)")
                 .params(UUID.randomUUID(),p,-fare,after,op,op).update();
             return Map.of("operationId",op,"destination",destination,"fare",fare,"coinBalance",after);

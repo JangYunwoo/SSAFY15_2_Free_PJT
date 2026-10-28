@@ -6,7 +6,7 @@ import { part, type CrowdFigure } from './Crowd';
 import type { NpcLookLite } from './npcFigure';
 
 /**
- * 서울섬 그림체 레이스의 관중 = 섬 캐릭터(game/character.js Avatar) 그대로, 섬과 같은 키(1.7 m).
+ * 동글스울 그림체 레이스의 관중 = 섬 캐릭터(game/character.js Avatar) 그대로, 섬과 같은 키(1.7 m).
  * 주민마다 한 번 만들어 응원 자세(팔 · 고개)를 잡고 조각을 굽는다:
  *  - 몸: 단색 조각을 색마다 줄여(SimplifyModifier) 정점색 하나로 → 관중 재질(응원 들썩임) 한 번에 그림
  *  - 무늬 조각(사람 얼굴 그림 등): 원래 재질 그대로 (buildCrowd 가 같은 들썩임을 붙인 복제로 그림)

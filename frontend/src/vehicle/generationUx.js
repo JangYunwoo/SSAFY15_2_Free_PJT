@@ -18,7 +18,7 @@ export const AI_RULES = {
   avoid: ['자동차가 두 대 이상', '흐리거나 어두운 사진', '자동차가 작거나 일부가 가려진 사진'],
 };
 export const refundRule = (cost) => (cost > 0
-  ? `만들기를 누르면 ${cost.toLocaleString()} 벨을 먼저 써요. 제작에 실패하거나 취소하면 모두 돌려드려요.`
+  ? `만들기를 누르면 ${cost.toLocaleString()} 냥을 먼저 써요. 제작에 실패하거나 취소하면 모두 돌려드려요.`
   : '지금은 무료로 만들 수 있어요.');
 
 /** 진행 화면: 지금 단계 · 대기 여부 · 서버 진행률 */
@@ -34,10 +34,10 @@ export function progressView(job) {
 
 /** 지금 취소할 수 있는지와 그 결과 */
 export function cancelView(job) {
-  if (!job || job.cancelRequested) return { can: false, text: job?.cancelRequested ? '취소를 요청했어요. 지금 단계가 끝나면 멈추고 벨을 돌려드려요.' : '' };
-  if (job.status === 'QUEUED') return { can: true, text: '지금 취소하면 바로 멈추고 쓴 벨을 모두 돌려드려요.' };
+  if (!job || job.cancelRequested) return { can: false, text: job?.cancelRequested ? '취소를 요청했어요. 지금 단계가 끝나면 멈추고 냥을 돌려드려요.' : '' };
+  if (job.status === 'QUEUED') return { can: true, text: '지금 취소하면 바로 멈추고 쓴 냥을 모두 돌려드려요.' };
   if (job.status === 'VALIDATING') return { can: false, text: '거의 다 됐어요. 지금은 취소할 수 없어요.' };
-  return { can: true, text: '취소하면 지금 단계가 끝난 뒤 멈추고 쓴 벨을 돌려드려요.' };
+  return { can: true, text: '취소하면 지금 단계가 끝난 뒤 멈추고 쓴 냥을 돌려드려요.' };
 }
 
 /** 진행 중 알림: 서버가 자동으로 다시 시도하는 중 · 오래 걸림 */
@@ -75,8 +75,8 @@ export function plainMessage(text) {
 export function refundView(job) {
   const c = job?.charge;
   if (!c || !(c.amount > 0)) return null;
-  if (c.status === 'REFUNDED') return { done: true, amount: c.amount, text: `사용한 ${c.amount.toLocaleString()} 벨을 돌려드렸어요.` };
-  if (c.status === 'HELD') return { done: false, amount: c.amount, text: `${c.amount.toLocaleString()} 벨을 돌려드리는 중이에요. 잠시 뒤 다시 확인해 주세요.` };
+  if (c.status === 'REFUNDED') return { done: true, amount: c.amount, text: `사용한 ${c.amount.toLocaleString()} 냥을 돌려드렸어요.` };
+  if (c.status === 'HELD') return { done: false, amount: c.amount, text: `${c.amount.toLocaleString()} 냥을 돌려드리는 중이에요. 잠시 뒤 다시 확인해 주세요.` };
   return null; // CAPTURED: 성공 작업 — 환불 없음
 }
 
@@ -96,7 +96,7 @@ export function failureView(job) {
   if (SHAPE_CODES.has(code)) {
     return { kind: 'shape', title: '이 그림으로는 자동차 모양을 만들지 못했어요.', hint: '자동차 옆모습을 더 크고 또렷하게 그려서 다시 해 보세요.', refund, canRetry: false };
   }
-  return { kind: 'system', title: refund?.done ? '제작에 실패해 사용한 벨을 돌려드렸어요.' : '제작에 실패했어요.', hint: '자동차 제작 서버 사정이에요. 잠시 뒤 다시 시도해 주세요.', refund, canRetry: true };
+  return { kind: 'system', title: refund?.done ? '제작에 실패해 사용한 냥을 돌려드렸어요.' : '제작에 실패했어요.', hint: '자동차 제작 서버 사정이에요. 잠시 뒤 다시 시도해 주세요.', refund, canRetry: true };
 }
 
 /** 다 만든 뒤: 원본 그림 · 기본 차체를 썼는지 · 크기 */

@@ -18,7 +18,7 @@ import com.ssafy.seoulisland.record.RecordDtos.SubmitResponse;
 
 import jakarta.validation.Valid;
 
-// 로그인 없이 id 만으로 벨·기록·소지품을 바꾸는 예전 데모 API. 지금 프론트는 /api/v1 만 쓴다.
+// 로그인 없이 id 만으로 냥·기록·소지품을 바꾸는 예전 데모 API. 지금 프론트는 /api/v1 만 쓴다.
 // local · test 프로필에만 있다. prod 에는 이 경로가 없다 (SecurityConfig 도 막는다).
 @Profile({"local", "test"})
 @RestController

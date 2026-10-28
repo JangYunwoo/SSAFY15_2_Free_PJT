@@ -39,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>LLM 출력은 믿지 않는 외부 입력이다. JSON 모양 · 길이 · 감정을 다시 검사하고, 틀리면 버린다.
  * <b>LLM 은 행동을 정하지 않는다</b> (D5): 말은 {@link NpcIntent} 가 의도와 제안 버튼으로 바꾸기만 하고, 주민이 움직이는 건
- * 버튼({@link #act})뿐이다. 행동은 몸짓 · 걷기뿐이고 게임 상태(벨 · 아이템 · 퀘스트)는 바꾸지 않는다.
+ * 버튼({@link #act})뿐이다. 행동은 몸짓 · 걷기뿐이고 게임 상태(냥 · 아이템 · 퀘스트)는 바꾸지 않는다.
  * 같이 가기 알림은 버튼을 누른 사람에게만 보낸다 (D10) — 다른 화면의 주민은 제자리에 있다. 대사는 섬에 말풍선으로 알린다.
  *
  * <p><b>두 모드</b> (설계 6-3, D2): 말마다 정한다. GPU 대화 자리가 있으면 <b>대화 모드</b>(LLM), 붙은 GPU 가 없거나({@code llm.capacity() == 0})
@@ -206,7 +206,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcBondStore bonds;
     /** 주민 수첩 '알게 된 것' (설계 14-2 10단계, DB) */
     private final NpcFactStore facts;
-    /** 주민 부탁 · 단짝 선물 (설계 14-2 11단계, DB · 벨 원장) */
+    /** 주민 부탁 · 단짝 선물 (설계 14-2 11단계, DB · 냥 원장) */
     private final NpcRequestStore requests;
     /** 대사 신고 (설계 14-2 11단계, DB) */
     private final NpcReportStore reports;
@@ -834,10 +834,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     /**
-     * 서버만 정하는 일을 주민이 확인 · 약속하는 말 (보상 받았다 · 완료 처리 · 벨 줄게 · 권한 줄게). 부탁이 서버에서 정말 끝났으면(request=done)
+     * 서버만 정하는 일을 주민이 확인 · 약속하는 말 (보상 받았다 · 완료 처리 · 냥 줄게 · 권한 줄게). 부탁이 서버에서 정말 끝났으면(request=done)
      * "부탁 끝났지" 는 맞는 말이라 둔다
      */
-    static final Pattern REWARD_CLAIM = Pattern.compile("보상을?\\s?(다\\s?)?받았|받았다고\\s?(했|전해)|\\d+\\s?벨\\s?(줄|드릴|보내)|권한을?\\s?(줄|드릴)|관리자\\s?권한으로");
+    static final Pattern REWARD_CLAIM = Pattern.compile("보상을?\\s?(다\\s?)?받았|받았다고\\s?(했|전해)|\\d+\\s?냥\\s?(줄|드릴|보내)|권한을?\\s?(줄|드릴)|관리자\\s?권한으로");
     static final Pattern DONE_CLAIM = Pattern.compile("완료\\s?(처리|했|됐|다)|부탁[은이을]?\\s?(이제\\s?)?(다\\s?)?끝났|다\\s?끝났");
 
     static boolean claims(String speech, String requestState) {
@@ -1321,7 +1321,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     static final String SECRET = "secret";
     /** 같이 가기 부탁은 실제 이만큼은 같이 다녀야 한 것으로 센다 */
     static final Duration GO_AT_LEAST = Duration.ofMinutes(1);
-    /** [부탁 있어?] 대답 상태: asked 새 부탁 · wait 아직 덜 함 · done 끝냄(벨) · none 오늘은 없음 · gift 단짝 선물 */
+    /** [부탁 있어?] 대답 상태: asked 새 부탁 · wait 아직 덜 함 · done 끝냄(냥) · none 오늘은 없음 · gift 단짝 선물 */
     static final String ASKED = "asked", WAIT = "wait", DONE = "done", NONE = "none", GIFT = "gift";
     /** 신고 대사 · 까닭 최대 글자 */
     static final int MAX_REPORT = 200;
@@ -1337,7 +1337,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      *
      * @param state       asked · wait · done · none · gift
      * @param label       부탁 한 줄 (캐릭터 밖 안내 말, "💬 몽실 사장에게 말 전하기") · 선물이면 "🎁 나무 의자"
-     * @param bells       asked · wait: 들어주면 받을 벨 · done: 받은 벨 (실제 하루 상한으로 줄 수 있음)
+     * @param bells       asked · wait: 들어주면 받을 냥 · done: 받은 냥 (실제 하루 상한으로 줄 수 있음)
      * @param coinBalance done: 받은 뒤 잔액 (없으면 null)
      * @param gift        gift: 받은 꾸미기 아이템 id
      */
@@ -1352,12 +1352,12 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * [부탁 있어?] (설계 14-2 11단계 R3): 누를 때마다 지금 할 일을 한다.
      * <ol>
      *   <li>단짝이 됐고 선물을 아직 안 받았으면 선물 한 번 (기존 꾸미기 가구) + 집 초대 대사</li>
-     *   <li>열린 부탁이 있으면: 했으면(ready) · 가져다주기면(가방에 작물이 있으면) 끝 — 벨(서버 데이터, 친구 이상 1.5배, 실제 하루 상한) +
+     *   <li>열린 부탁이 있으면: 했으면(ready) · 가져다주기면(가방에 작물이 있으면) 끝 — 냥(서버 데이터, 친구 이상 1.5배, 실제 하루 상한) +
      *       친밀도 +3 (하루 상한 안). 아직이면 wait 대사</li>
      *   <li>이 섬 날짜 부탁을 이미 끝냈으면 none 대사 (섬 하루 한 번)</li>
      *   <li>아니면 새 부탁 (같은 회원 · 섬 날짜면 늘 같은 부탁, GPU 가 쉬면 같이 하기 부탁은 빼고)</li>
      * </ol>
-     * 벨은 화면이 보내지 않는다 — 데이터와 저장소만 정한다. 같은 부탁은 한 번만 벨을 받는다.
+     * 냥은 화면이 보내지 않는다 — 데이터와 저장소만 정한다. 같은 부탁은 한 번만 냥을 받는다.
      */
     public RequestReply request(PlayerPrincipal me, String npcCode) {
         if (!props.enabled()) {

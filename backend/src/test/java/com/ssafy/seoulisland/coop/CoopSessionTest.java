@@ -446,13 +446,13 @@ class CoopSessionTest {
         assertThat(CoopSession.reward(true, 10, 27, st)).isEqualTo(52);
         assertThat(CoopSession.reward(false, 17, 27, st)).isEqualTo(15);
         assertThat(CoopSession.reward(false, 10, 27, st)).isEqualTo(11);
-        // 기여 0 · 실패로 0벨
+        // 기여 0 · 실패로 0냥
         assertThat(CoopSession.reward(true, 0, 27, st)).isZero();
         assertThat(CoopSession.reward(false, 1, 1000, st)).isZero();
     }
 
     @Test
-    void 영벨이면_지급_대기에_넣지_않는다() {
+    void 영냥이면_지급_대기에_넣지_않는다() {
         CoopSession s = playing(0, a, b);
         s.tick(303_000); // 아무도 기여 안 함
         assertThat(s.unpaid()).isEmpty();

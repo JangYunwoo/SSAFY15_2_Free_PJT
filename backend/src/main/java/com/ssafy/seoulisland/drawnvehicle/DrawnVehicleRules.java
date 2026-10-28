@@ -37,7 +37,7 @@ public final class DrawnVehicleRules {
     public static final int MAX_REGIONS = 6;
     public static final int MAX_STICKERS = 12;
     public static final int MAX_PER_PLAYER = 20;
-    /** 그린 탈것 저장 비용 (벨) — 저장할 때 한 번 · 지워도 돌려주지 않는다 */
+    /** 그린 탈것 저장 비용 (냥) — 저장할 때 한 번 · 지워도 돌려주지 않는다 */
     public static final long SAVE_COST = 200;
     public static final Set<String> PATTERNS = Set.of("stripes", "diagonal", "dots", "checker", "zigzag");
     public static final Set<String> FINISHES = Set.of("matte", "glossy", "metallic");

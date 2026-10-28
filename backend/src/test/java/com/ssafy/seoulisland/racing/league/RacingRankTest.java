@@ -63,7 +63,7 @@ class RacingRankTest {
         }
     }
 
-    /** 맵 고르기 · 방 · 랭크전에 내놓는 맵 = 서울섬 지도 코스 (클래스마다 4곳 이상 — 카트 5 · 투어링 4 · GT3 4 · F1 6, 기록 맵의 부분 집합) · 랭크전은 늘 그 맵에서. */
+    /** 맵 고르기 · 방 · 랭크전에 내놓는 맵 = 동글스울 지도 코스 (클래스마다 4곳 이상 — 카트 5 · 투어링 4 · GT3 4 · F1 6, 기록 맵의 부분 집합) · 랭크전은 늘 그 맵에서. */
     @Test
     void offeredMapsAreSeoulIslandCoursesAndRankedUsesThem() {
         assertThat(RacingRank.REAL_MAP_SHARE).isEqualTo(1.0);

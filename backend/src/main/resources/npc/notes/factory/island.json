@@ -32,8 +32,8 @@
     {"text": "출근 시간이 정확한 동네다. 아침 여섯 시면 다 불이 켜진다.", "emotion": "happy"}
   ]},
   {"id": "factory.bell.1", "topic": "bell", "replies": [
-    {"text": "일한 만큼 받는다. 공장 일손 돕고 가면 몇 벨 준다.", "emotion": "neutral"},
-    {"text": "벨은 장부에 적어 둬라. 들어오고 나간 걸 매일.", "emotion": "neutral"}
+    {"text": "일한 만큼 받는다. 공장 일손 돕고 가면 몇 냥 준다.", "emotion": "neutral"},
+    {"text": "냥은 장부에 적어 둬라. 들어오고 나간 걸 매일.", "emotion": "neutral"}
   ]},
   {"id": "factory.lights.1", "topic": "lights", "replies": [
     {"text": "밤엔 공장 불을 다 끈다. 비상등 하나만 남긴다.", "emotion": "neutral"},

@@ -39,7 +39,7 @@ export function campaignBody(form) {
   const title = (form.title || '').trim();
   const reason = (form.reason || '').trim();
   if (!title) return { error: '제목을 써 주세요.' };
-  if (!Number.isInteger(amount) || amount <= 0) return { error: '1벨 이상 정수로 넣어 주세요.' };
+  if (!Number.isInteger(amount) || amount <= 0) return { error: '1냥 이상 정수로 넣어 주세요.' };
   if (!reason) return { error: '사유(기록용)를 써 주세요.' };
   const body = { title, mailBody: (form.mailBody || '').trim(), amount, target, reason };
   if (target === 'ACTIVE_SINCE') {
@@ -50,13 +50,13 @@ export function campaignBody(form) {
   return { body };
 }
 
-/** 단건 벨 조정 입력 — 화면에서는 양수만 받고 지급/회수를 명시적으로 고른다. */
+/** 단건 냥 조정 입력 — 화면에서는 양수만 받고 지급/회수를 명시적으로 고른다. */
 export function coinAdjustment(form) {
   const raw = String(form.amount || '').trim();
   const reason = (form.reason || '').trim();
-  if (!/^[0-9]+$/.test(raw)) return { error: '1벨 이상 정수로 넣어 주세요.' };
+  if (!/^[0-9]+$/.test(raw)) return { error: '1냥 이상 정수로 넣어 주세요.' };
   const value = BigInt(raw);
-  if (value <= 0n) return { error: '1벨 이상 정수로 넣어 주세요.' };
+  if (value <= 0n) return { error: '1냥 이상 정수로 넣어 주세요.' };
   if (!reason) return { error: '사유(기록용)를 써 주세요.' };
   const amount = form.mode === 'RECLAIM' ? -value : value;
   if (amount < -9223372036854775808n || amount > 9223372036854775807n) {

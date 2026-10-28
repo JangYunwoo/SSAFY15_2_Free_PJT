@@ -262,7 +262,7 @@ public class CustomizationService {
             if(!furniture && stock(p).containsKey(id)) return view(p);
             long cost=item.path("price").asLong()*count;
             int changed=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? AND coin_balance>=?").params(cost,p,cost).update();
-            if(changed!=1) throw new ApiProblem(422,"INSUFFICIENT_COINS","벨이 모자라요.");
+            if(changed!=1) throw new ApiProblem(422,"INSUFFICIENT_COINS","냥이 모자라요.");
             db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,?) ON CONFLICT(player_id,item_code) DO UPDATE SET quantity=customization_stock.quantity+EXCLUDED.quantity").params(p,id,count).update();
             db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) SELECT ?,id,?,coin_balance,'SHOP_PURCHASE',?,?,'PRIMARY' FROM players WHERE id=?")
                 .params(UUID.randomUUID(),-cost,operation,operation,p).update();
@@ -272,7 +272,7 @@ public class CustomizationService {
     /**
      * 👗 피팅룸 한 번에 구매: 입어 본 착장 { 부위: 아이템 id } 중 없는 것을 모두 사고, 착장 그대로 장착한다 (한 트랜잭션 · 같은 키는 처음 응답).
      * 부위는 옷 부위(OUTFIT_SLOTS)만 · 벗은 부위는 기본 옷(tee · pants · none) · 한벌옷과 상의/하의를 같이 입은 착장은 거절.
-     * 벨이 모자라면 아무것도 사거나 바꾸지 않고 INSUFFICIENT_COINS (details: total 합계 · coins 가진 벨 · shortfall 모자란 벨).
+     * 냥이 모자라면 아무것도 사거나 바꾸지 않고 INSUFFICIENT_COINS (details: total 합계 · coins 가진 냥 · shortfall 모자란 냥).
      */
     public Object checkout(UUID account,Map<String,String> outfit,String key) {
         UUID p=player(account);
@@ -301,7 +301,7 @@ public class CustomizationService {
                 int changed=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? AND coin_balance>=?").params(total,p,total).update();
                 if(changed!=1) {
                     long coins=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-                    throw new ApiProblem(422,"INSUFFICIENT_COINS",(total-coins)+"벨이 모자라요.",Map.of("total",total,"coins",coins,"shortfall",total-coins));
+                    throw new ApiProblem(422,"INSUFFICIENT_COINS",(total-coins)+"냥이 모자라요.",Map.of("total",total,"coins",coins,"shortfall",total-coins));
                 }
                 for(String id:buy) db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT(player_id,item_code) DO NOTHING").params(p,id).update();
                 db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) SELECT ?,id,?,coin_balance,'SHOP_PURCHASE',?,?,'PRIMARY' FROM players WHERE id=?")

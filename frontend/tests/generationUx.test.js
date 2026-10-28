@@ -57,14 +57,14 @@ test('failures split into input (fix the picture) and system (server), with the 
 
 test('refund text follows the server ledger: refunded / pending / none for success or free jobs', () => {
   const refunded = { amount: 100, status: 'REFUNDED', chargeSeq: 1 };
-  assert.deepEqual(refundView(job({ charge: refunded })), { done: true, amount: 100, text: '사용한 100 벨을 돌려드렸어요.' });
+  assert.deepEqual(refundView(job({ charge: refunded })), { done: true, amount: 100, text: '사용한 100 냥을 돌려드렸어요.' });
   assert.equal(refundView(job({ charge: { amount: 100, status: 'HELD' } })).done, false);
   assert.equal(refundView(job({ charge: { amount: 100, status: 'CAPTURED' } })), null, 'a successful job is not refunded');
   assert.equal(refundView(job({ charge: null })), null, 'free job');
-  assert.equal(failureView(job({ status: 'FAILED', errorCode: 'GENERATION_FAILED', charge: refunded })).title, '제작에 실패해 사용한 벨을 돌려드렸어요.');
+  assert.equal(failureView(job({ status: 'FAILED', errorCode: 'GENERATION_FAILED', charge: refunded })).title, '제작에 실패해 사용한 냥을 돌려드렸어요.');
   assert.equal(failureView(job({ status: 'FAILED', errorCode: 'GENERATION_FAILED', charge: { amount: 100, status: 'HELD' } })).title, '제작에 실패했어요.', 'do not claim a refund before it is settled');
   assert.match(failureView(job({ status: 'CANCELLED', charge: refunded })).refund.text, /돌려드렸어요/);
-  assert.match(refundRule(100), /100 벨/);
+  assert.match(refundRule(100), /100 냥/);
   assert.match(refundRule(0), /무료/);
 });
 

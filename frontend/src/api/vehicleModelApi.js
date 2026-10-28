@@ -18,7 +18,7 @@ export const applyVehicleModel = (vehicleAssetId, modelCode) => call('PUT', `/me
 export const PURCHASE_ERROR = {
   VEHICLE_MODEL_OWNED: '이미 가진 모델이에요.',
   VEHICLE_MODEL_STARTER: '기본 모델은 처음부터 가지고 있어요.',
-  INSUFFICIENT_COIN: '벨이 모자라요. 일과 퀘스트로 벨을 모아 보세요.',
+  INSUFFICIENT_COIN: '냥이 모자라요. 일과 퀘스트로 냥을 모아 보세요.',
   VEHICLE_MODEL_NOT_FOUND: '지금은 살 수 없는 모델이에요.',
   VEHICLE_MODEL_NOT_OWNED: '먼저 이 모델을 사 주세요.',
   AUTH_REQUIRED: '로그인하면 살 수 있어요.',

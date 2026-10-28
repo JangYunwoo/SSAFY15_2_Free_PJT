@@ -2,7 +2,7 @@
 //  탈것 보유 규칙 (화면용 · 정본은 서버 VehicleGradeLimits)
 //  - 등급마다 5대: 차(AI · 기본 차)와 그린 탈것을 합쳐 센다. 모델이 없거나 안 가진 모델이면 일반
 //  - 매장 · G 키 · 폰은 같은 차고 관리 화면. 진행 중이던 제작 작업은 결과 확인만 허용
-//  - 처음 받은 기본 차는 다시 받을 수 없어 지우지 않는다. 지워도 벨은 돌려주지 않는다
+//  - 처음 받은 기본 차는 다시 받을 수 없어 지우지 않는다. 지워도 냥은 돌려주지 않는다
 // ============================================================
 import { GRADE_ORDER, GRADES } from '../game/vehicleModels.js';
 
@@ -46,5 +46,5 @@ export function firstGarageTab(requested, { dealer = false } = {}) {
 
 /** 지우기 확인 문구 (환불 없음) */
 export function deleteConfirmText(name) {
-  return `'${name}'을(를) 지울까요? 지우면 되돌릴 수 없고, 낸 벨도 돌려받지 못해요.`;
+  return `'${name}'을(를) 지울까요? 지우면 되돌릴 수 없고, 낸 냥도 돌려받지 못해요.`;
 }

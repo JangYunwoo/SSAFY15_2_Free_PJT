@@ -34,8 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 11단계 — 다시 올 이유 · 품질 보기 (설계 14-2 R3 · R7 · R8). 시계는 손으로 돌린다 (FakeMemory.now), 저장소는 메모리.
  * <ul>
- *   <li>끝 기준: 부탁 하나를 받아 끝내면 벨 + 친밀도가 들어옴 · 하루(섬 날짜) 한 번 · 같은 부탁은 벨 한 번</li>
- *   <li>단계 보상: 친구 이상 벨 1.5배 · 비밀 이야기 노트 · 단짝 선물 한 번 · 수첩 사진</li>
+ *   <li>끝 기준: 부탁 하나를 받아 끝내면 냥 + 친밀도가 들어옴 · 하루(섬 날짜) 한 번 · 같은 부탁은 냥 한 번</li>
+ *   <li>단계 보상: 친구 이상 냥 1.5배 · 비밀 이야기 노트 · 단짝 선물 한 번 · 수첩 사진</li>
  *   <li>운영 숫자: 모드 비율 · fallback 비율 · 조건별 거절률 · 대화당 말 수 · 평균 지연 · 신고 저장</li>
  * </ul>
  */
@@ -59,7 +59,7 @@ class NpcRequestsTest {
     }
 
     @Test
-    @DisplayName("끝 기준: [부탁 있어?] → 몽실 사장에게 말 전하기 → 몽실에게 말 걸면 전함 → 김싸피에게 알리면 벨 80 + 친밀도 +3 · 같은 섬 날짜엔 다시 없음 · 다음 섬 날짜에 새 부탁")
+    @DisplayName("끝 기준: [부탁 있어?] → 몽실 사장에게 말 전하기 → 몽실에게 말 걸면 전함 → 김싸피에게 알리면 냥 80 + 친밀도 +3 · 같은 섬 날짜엔 다시 없음 · 다음 섬 날짜에 새 부탁")
     void tellRequest() {
         FakeMemory memory = new FakeMemory();
         NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), memory);
@@ -97,7 +97,7 @@ class NpcRequestsTest {
         assertThat(none.state()).as("섬 하루 한 번").isEqualTo("none");
         assertThat(store(s).coins.get(me.playerId())).as("두 번 안 받음").isEqualTo(80L);
         NpcRequestStore.Row row = s.requests().current(me.playerId(), "rangi", day, NpcChatService.since(memory.now));
-        assertThat(s.requests().finish(me.playerId(), row, 80, 800, NpcChatService.since(memory.now), memory.now)).as("끝낸 줄을 또 끝내도 벨 없음").isNull();
+        assertThat(s.requests().finish(me.playerId(), row, 80, 800, NpcChatService.since(memory.now), memory.now)).as("끝낸 줄을 또 끝내도 냥 없음").isNull();
 
         memory.now = memory.now.plus(Duration.ofMinutes(17)); // 섬 하루 ≈ 실제 16.8분
         assertThat(s.request(me, "rangi").state()).as("다음 섬 날짜엔 새 부탁").isEqualTo("asked");
@@ -179,7 +179,7 @@ class NpcRequestsTest {
     }
 
     @Test
-    @DisplayName("단계 보상: 친구 이상 벨 1.5배 · 실제 하루 상한 800 벨 · 친밀도 하루 상한 +15 안 · 단짝 선물은 한 번 (집 초대 대사)")
+    @DisplayName("단계 보상: 친구 이상 냥 1.5배 · 실제 하루 상한 800 냥 · 친밀도 하루 상한 +15 안 · 단짝 선물은 한 번 (집 초대 대사)")
     void stageRewards() {
         FakeMemory memory = new FakeMemory();
         NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), memory);
@@ -275,7 +275,7 @@ class NpcRequestsTest {
             for (NpcRequests.Request r : p.requests()) {
                 String id = code + "." + r.id();
                 if (!NpcRequests.KINDS.contains(r.kind()) || !r.id().matches("[a-z0-9_]+") || r.bells() <= 0 || r.bells() > 300) {
-                    bad.add(id + " 종류 · id · 벨");
+                    bad.add(id + " 종류 · id · 냥");
                 }
                 switch (r.kind()) {
                     case "tell" -> {

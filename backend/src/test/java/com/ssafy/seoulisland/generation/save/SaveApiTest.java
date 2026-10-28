@@ -38,7 +38,7 @@ import com.ssafy.seoulisland.support.S3MockInitializer;
  * <b>어떤 경로로도 두 번 차감되지 않는다.</b> 재시도, 같은 키 동시 요청, 다른 키로 같은
  * 결과 재구매를 모두 확인한다.
  *
- * <p>지금 정본 가격은 0 벨(V9)이다. 그래도 가격을 다시 올릴 수 있으니 기본은 유료 경로를
+ * <p>지금 정본 가격은 0 냥(V9)이다. 그래도 가격을 다시 올릴 수 있으니 기본은 유료 경로를
  * 지키고(@BeforeEach 에서 {@link #PRICE} 로 올림), 무료 경로는 따로 확인한다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -81,7 +81,7 @@ class SaveApiTest {
     // --- 무료 저장 ----------------------------------------------------------
 
     @Test
-    @DisplayName("벨이 0 이어도 무료로 저장하고 내 차로 고를 수 있다")
+    @DisplayName("냥이 0 이어도 무료로 저장하고 내 차로 고를 수 있다")
     void 무료_저장() {
         setPrice(0);
         Player buyer = newBuyer(0);
@@ -94,7 +94,7 @@ class SaveApiTest {
         assertThat(((Number) saved.body().get("coinBalance")).longValue()).isZero();
         assertThat(coinBalance(buyer)).isZero();
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid", buyer.id()))
-                .as("0 벨 거래는 원장에 남기지 않는다").isZero();
+                .as("0 냥 거래는 원장에 남기지 않는다").isZero();
 
         String assetId = (String) saved.body().get("assetId");
         assertThat(selectVehicle(buyer, worldId(), assetId).status()).isEqualTo(200);
@@ -262,7 +262,7 @@ class SaveApiTest {
     }
 
     @Test
-    @DisplayName("차 보유 대수 제한이 없다: 서로 다른 결과를 동시에 저장해도 벨이 있는 만큼 모두 저장된다")
+    @DisplayName("차 보유 대수 제한이 없다: 서로 다른 결과를 동시에 저장해도 냥이 있는 만큼 모두 저장된다")
     void 보유_한도_없이_동시_저장() throws Exception {
         Player buyer = newBuyer(2000);
         String first = finishedJob(buyer, true), second = finishedJob(buyer, true);

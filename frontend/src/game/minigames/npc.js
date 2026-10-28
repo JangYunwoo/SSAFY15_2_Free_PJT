@@ -1,7 +1,7 @@
 import { npcLook } from '../character.js';
 
 // 미니게임 속 주민(팀원·상대·경주 참가자·관중) 생김새
-// 서울섬처럼 사람과 동물 주민이 섞여 있음: 세 명 중 한 명꼴로 동물
+// 동글스울처럼 사람과 동물 주민이 섞여 있음: 세 명 중 한 명꼴로 동물
 const ANIMALS = [
   { type: 'bear', fur: '#9b6b43' }, { type: 'cat', fur: '#a7b0c2' }, { type: 'bunny', fur: '#ffffff' }, { type: 'dog', fur: '#f0d2a8' },
   { type: 'squirrel', fur: '#c98a4b' }, { type: 'sheep', fur: '#f3dfc8' }, { type: 'deer', fur: '#c4834f' },

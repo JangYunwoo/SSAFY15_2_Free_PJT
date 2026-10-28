@@ -69,7 +69,7 @@ export default function PokerPanel({ engine }) {
   return <><div id="casinoScrim" aria-hidden="true" /><section className="poker-panel" role="dialog" aria-modal="true" aria-label="강원 아일랜드 포커" onKeyDown={e => { if (helpOpen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(); } }}>
     <header className="poker-header"><div><small>GANGWON ISLAND · CARD ROOM</small><h2>텍사스 홀덤 <span>{room?.solo ? 'SINGLE · AI' : 'SINGLE / 2–6 PLAYERS'}</span></h2></div>
       <div className="poker-header-buttons"><button ref={helpButton} type="button" className="poker-help-toggle" aria-expanded={helpOpen} aria-controls="pokerHelp" onClick={() => setHelpOpen(open => !open)}>？ 도움말</button><button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label="포커 창 닫기">×</button></div></header>
-    <p className="poker-note">게임용 칩 1,000개로 시작해요 · 벨과 별도 · 방을 나가면 칩은 초기화돼요</p>
+    <p className="poker-note">게임용 칩 1,000개로 시작해요 · 냥과 별도 · 방을 나가면 칩은 초기화돼요</p>
     {error && <p className="poker-error" role="alert">{error}</p>}
     {!room ? <div className="poker-lobby">
       <div className="poker-intro"><div className="poker-emblem">♠</div><h3>혼자서도, 친구와도</h3><p>내 카드 2장과 공유 카드 5장으로<br />가장 강한 5장 조합을 만들어 보세요.</p><button type="button" className="primary poker-solo-start" disabled={busy || loading} onClick={() => perform(() => pokerApi.create('', true))}>혼자 플레이</button><small>나 + AI 2명 · 바로 시작<br />블라인드 10 / 20 · 차례당 30초</small></div>
@@ -121,6 +121,6 @@ export default function PokerPanel({ engine }) {
       </div>
       <p className="poker-note">창을 닫아도 판은 진행돼요 · 시간 초과 시 체크 또는 폴드 · 접속이 2분 끊기면 자동 퇴장</p>
     </>}
-    {helpOpen && <aside id="pokerHelp" className="poker-help-drawer" aria-label="포커 게임 방법과 족보"><header><h3>게임 방법 · 족보</h3><button ref={helpClose} type="button" onClick={closeHelp} aria-label="도움말 닫기">×</button></header><div className="poker-help-body"><h4>게임 방법</h4><p>내 카드 2장과 공유 카드 5장 중 가장 강한 5장을 사용해요.</p><dl><dt>체크</dt><dd>추가 베팅 없이 넘기기</dd><dt>콜</dt><dd>현재 베팅에 맞추기</dd><dt>레이즈</dt><dd>이번 라운드 총 베팅액 올리기</dd><dt>폴드</dt><dd>이번 판 포기</dd><dt>올인</dt><dd>남은 칩 전부 베팅하기</dd></dl><h4>족보 · 높은 순서</h4><ol><li>스트레이트 플러시</li><li>포카드</li><li>풀 하우스</li><li>플러시</li><li>스트레이트</li><li>트리플</li><li>투 페어</li><li>원 페어</li><li>하이 카드</li></ol><p>같은 족보는 조합의 숫자와 나머지 카드(키커)를 비교해요. 최선의 5장이 같으면 팟을 나눠요.</p><p>올인 금액이 다르면 사이드 팟을 계산해요. 도움말을 열어도 게임과 턴 제한은 계속 진행돼요.</p><p>게임용 칩은 벨과 별도이며 서버 재시작 시 방과 칩은 초기화돼요.</p></div></aside>}
+    {helpOpen && <aside id="pokerHelp" className="poker-help-drawer" aria-label="포커 게임 방법과 족보"><header><h3>게임 방법 · 족보</h3><button ref={helpClose} type="button" onClick={closeHelp} aria-label="도움말 닫기">×</button></header><div className="poker-help-body"><h4>게임 방법</h4><p>내 카드 2장과 공유 카드 5장 중 가장 강한 5장을 사용해요.</p><dl><dt>체크</dt><dd>추가 베팅 없이 넘기기</dd><dt>콜</dt><dd>현재 베팅에 맞추기</dd><dt>레이즈</dt><dd>이번 라운드 총 베팅액 올리기</dd><dt>폴드</dt><dd>이번 판 포기</dd><dt>올인</dt><dd>남은 칩 전부 베팅하기</dd></dl><h4>족보 · 높은 순서</h4><ol><li>스트레이트 플러시</li><li>포카드</li><li>풀 하우스</li><li>플러시</li><li>스트레이트</li><li>트리플</li><li>투 페어</li><li>원 페어</li><li>하이 카드</li></ol><p>같은 족보는 조합의 숫자와 나머지 카드(키커)를 비교해요. 최선의 5장이 같으면 팟을 나눠요.</p><p>올인 금액이 다르면 사이드 팟을 계산해요. 도움말을 열어도 게임과 턴 제한은 계속 진행돼요.</p><p>게임용 칩은 냥과 별도이며 서버 재시작 시 방과 칩은 초기화돼요.</p></div></aside>}
   </section></>;
 }

@@ -65,7 +65,7 @@ export default function FarmShop({ engine, player, kind, pick, onClose }) {
       onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       <div className="shop-head">
         <h2>{title}</h2>
-        <span className="pill shop-coins"><span className="coin" /><b>{player.coins.toLocaleString()}</b> 벨</span>
+        <span className="pill shop-coins"><span className="coin" /><b>{player.coins.toLocaleString()}</b> 냥</span>
         <button type="button" className="btn shop-x" onClick={onClose}>닫기</button>
       </div>
       {body}
@@ -73,7 +73,7 @@ export default function FarmShop({ engine, player, kind, pick, onClose }) {
   );
 }
 
-// 내 텃밭: 분양받기(서울섬 부동산과 같은 engine.claimFarmLot) · 넓히기 (심기 · 물 · 거두기는 농장 빌딩 칸 앞에서)
+// 내 텃밭: 분양받기(동글스울 부동산과 같은 engine.claimFarmLot) · 넓히기 (심기 · 물 · 거두기는 농장 빌딩 칸 앞에서)
 function Lots({ data, setData, busy, run, coins, engine, player }) {
   const [confirm, setConfirm] = useState(null); // 넓히기 확인 중인 farmId
   const claim = () => run(() => engine.claimFarmLot(), (r) => { if (r?.ok) setFarm(r.farm); }); // 성공 · 실패 알림은 engine 이 띄움
@@ -96,7 +96,7 @@ function Lots({ data, setData, busy, run, coins, engine, player }) {
             </div>
             {farm.expandPrice != null && (confirm === farm.farmId ? (
               <div className="farm-confirm">
-                <b>{farm.expandPrice.toLocaleString()}벨로 2칸 넓힐까요?</b>
+                <b>{farm.expandPrice.toLocaleString()}냥으로 2칸 넓힐까요?</b>
                 <small>넓힌 비용은 텃밭을 팔 때 돌려받지 못해요.</small>
                 <div className="farm-actions">
                   <button type="button" className="btn" disabled={busy} onClick={() => expand(farm)}>넓히기</button>
@@ -105,7 +105,7 @@ function Lots({ data, setData, busy, run, coins, engine, player }) {
               </div>
             ) : (
               <button type="button" className="phone-row" onClick={() => { sfx.click(); setConfirm(farm.farmId); }}>
-                <span aria-hidden="true">➕</span><b>2칸 넓히기</b><em>{farm.expandPrice.toLocaleString()}벨</em>
+                <span aria-hidden="true">➕</span><b>2칸 넓히기</b><em>{farm.expandPrice.toLocaleString()}냥</em>
                 <small>{farm.plotCount}칸 → {farm.plotCount + 2}칸 (최대 {farm.maxPlots}칸)</small>
               </button>
             ))}
@@ -115,8 +115,8 @@ function Lots({ data, setData, busy, run, coins, engine, player }) {
       {data.farms.length
         ? <p className="farm-note">🌱 텃밭은 한 사람당 하나예요. 위에서 칸을 넓혀 {FARM_RULES.maxPlots}칸까지 키워 보세요.</p>
         : <button type="button" className="phone-row" disabled={busy || player.coins < FARM_RULES.lotPrice} onClick={() => { sfx.click(); claim(); }}>
-          <span aria-hidden="true">🏠</span><b>텃밭 분양받기</b><em>{FARM_RULES.lotPrice.toLocaleString()}벨{player.coins < FARM_RULES.lotPrice ? ' · 벨 부족' : ''}</em>
-          <small>농장 빌딩 밭 {FARM_RULES.basePlots}칸 · 한 사람당 하나 · 서울섬 성북구 부동산에서도 받을 수 있어요</small>
+          <span aria-hidden="true">🏠</span><b>텃밭 분양받기</b><em>{FARM_RULES.lotPrice.toLocaleString()}냥{player.coins < FARM_RULES.lotPrice ? ' · 냥 부족' : ''}</em>
+          <small>농장 빌딩 밭 {FARM_RULES.basePlots}칸 · 한 사람당 하나 · 동글스울 성북구 부동산에서도 받을 수 있어요</small>
         </button>}
     </div>
   );
@@ -136,9 +136,9 @@ function Seeds({ data, busy, run, setItem, coins }) {
         <button key={c.code} type="button" className="phone-row" disabled={busy} onClick={() => buy(c)}>
           <span aria-hidden="true">{c.icon}</span>
           <b>{c.name} 씨앗</b>
-          <em>{(c.seedPrice * qty).toLocaleString()}벨</em>
+          <em>{(c.seedPrice * qty).toLocaleString()}냥</em>
           <small>
-            {durationText(growSeconds(c, data.timeScale))} · 팔면 {c.sellPrice}벨{c.rare ? ` · ${c.rare.icon || ''}${c.rare.name} ${c.rare.chanceBp / 100}%` : ''} · 가진 씨앗 {data.inventory?.[c.seedItem] || 0}개
+            {durationText(growSeconds(c, data.timeScale))} · 팔면 {c.sellPrice}냥{c.rare ? ` · ${c.rare.icon || ''}${c.rare.name} ${c.rare.chanceBp / 100}%` : ''} · 가진 씨앗 {data.inventory?.[c.seedItem] || 0}개
           </small>
         </button>
       ))}
@@ -150,7 +150,7 @@ function Sell({ data, busy, run, setItem, coins }) {
   const items = SELLABLE.map((it) => ({ ...it, have: data.inventory?.[it.code] || 0 })).filter((it) => it.have > 0);
   if (!items.length) return <p className="shop-empty">팔 작물이 없어요. 농장 빌딩 텃밭에서 거둔 작물을 여기서 팔 수 있어요.</p>;
   const sell = (it, n) => run(() => farmApi.sell(it.code, n), (r) => {
-    sfx.coin(); setItem(r.itemCode, r.quantity); coins(r.coinBalance); toast(`${it.icon} ${it.name} ${n}개를 ${r.amount.toLocaleString()}벨에 팔았어요`);
+    sfx.coin(); setItem(r.itemCode, r.quantity); coins(r.coinBalance); toast(`${it.icon} ${it.name} ${n}개를 ${r.amount.toLocaleString()}냥에 팔았어요`);
   });
   return (
     <div className="phone-list">
@@ -158,11 +158,11 @@ function Sell({ data, busy, run, setItem, coins }) {
         <div key={it.code} className="phone-row farm-sell">
           <span aria-hidden="true">{it.icon}</span>
           <b>{it.name} <small>×{it.have}</small></b>
-          <em>{it.price}벨</em>
+          <em>{it.price}냥</em>
           <div className="farm-actions">
             <button type="button" className="btn" disabled={busy} onClick={() => sell(it, 1)}>1개</button>
             {it.have > 1 && <button type="button" className="btn" disabled={busy} onClick={() => sell(it, Math.min(it.have, 99))}>
-              모두 {(it.price * Math.min(it.have, 99)).toLocaleString()}벨
+              모두 {(it.price * Math.min(it.have, 99)).toLocaleString()}냥
             </button>}
           </div>
         </div>

@@ -32,7 +32,7 @@ const OFFICE = [0xc9cdd1, 0xb7bcc2, 0xdedfe0];
 const INDUSTRIAL = [0xd5d8da, 0xb9c3ca, 0x93a6b6, 0xcac3b2, 0xa7b29f];
 const TILES = [0xb35d3d, 0xa65036, 0xc06a48, 0x9e5a42];
 const FLAT_ROOF = [0x8d8c88, 0x7c7d7c, 0x9a958c];
-// 서울섬 그림체(islandLook): 크림 · 버터 · 연분홍 · 민트 · 하늘 · 붉은 벽돌 (섬 상점 · 성수 창고 색) · 지붕은 따뜻한 갈색 · 민트 · 분홍
+// 동글스울 그림체(islandLook): 크림 · 버터 · 연분홍 · 민트 · 하늘 · 붉은 벽돌 (섬 상점 · 성수 창고 색) · 지붕은 따뜻한 갈색 · 민트 · 분홍
 const ISLAND = {
   plaster: [0xf6e8cf, 0xf7d98b, 0xf4bfb3, 0xbfe3c4, 0xc4dff0, 0xf5c69a, 0xfff3dc],
   brick: [0xb5563f, 0xa8452f, 0xc0674a],
@@ -484,7 +484,7 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
 }
 
 /**
- * 서울섬 그림체(islandLook) 건물 외벽: 유럽풍 덧문 · 타일 무늬 대신 섬 상점처럼 단순하게.
+ * 동글스울 그림체(islandLook) 건물 외벽: 유럽풍 덧문 · 타일 무늬 대신 섬 상점처럼 단순하게.
  * 1층 = 크림 틀 진열창 + 줄무늬 차양 + 꽃 상자, 위층 = 크림 틀 하늘색 창, 벽돌 건물은 굵은 가로 줄눈, 지붕은 단색.
  * 멀어지면(창 한 칸이 몇 픽셀) 무늬 없이 벽 색으로 (자글거리지 않게).
  */

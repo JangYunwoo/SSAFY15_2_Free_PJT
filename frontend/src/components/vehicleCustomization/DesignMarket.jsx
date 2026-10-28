@@ -42,7 +42,7 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
   }
 
   const buy = (it) => act(`buy:${it.listingId}`, '사는 중…', (k) => buyDesign(it.listingId, k),
-    (r) => setMsg({ kind: 'success', text: `"${it.name}" 디자인을 샀어요 (${r.paidCoins}벨). "산 디자인"에서 내 차에 입혀 보세요.` }));
+    (r) => setMsg({ kind: 'success', text: `"${it.name}" 디자인을 샀어요 (${r.paidCoins}냥). "산 디자인"에서 내 차에 입혀 보세요.` }));
   const use = (l) => act(`apply:${l.licenseId}:${vehicleAssetId}`, '내 차에 입히는 중…',
     (k) => applyLicense(l.licenseId, { vehicleAssetId, activate: fitsChassis(l, bodyClass) }, k),
     async (res) => { await onApplied?.(res); setMsg({ kind: 'success', text: res.active ? `"${l.name}" 을 입혔어요.` : `"${l.name}" 을 꾸미기로 받았어요. 이 차종에는 스티커가 맞지 않아 장착은 하지 않았어요.` }); });
@@ -76,7 +76,7 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
               <small className={fitsChassis(it, bodyClass) ? 'ok' : 'warn'}>맞는 차종: {chassisNames(it.compatibleBodyClasses)}</small>
               {it.licensed
                 ? <span className="garage-note">✔ 산 디자인</span>
-                : <button type="button" className="btn" disabled={off} onClick={() => buy(it)}>{it.price}벨에 사기</button>}
+                : <button type="button" className="btn" disabled={off} onClick={() => buy(it)}>{it.price}냥에 사기</button>}
             </li>
           ))}
         </ul>
@@ -99,8 +99,8 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
           {preset
             ? <div className="vc-row">
                 <span>"{preset.name}" 지금 버전을</span>
-                <input className="vc-price" inputMode="numeric" value={price} aria-label="판매 가격(벨)" onChange={(e) => setPrice(e.target.value.trim())} />
-                <span>벨에</span>
+                <input className="vc-price" inputMode="numeric" value={price} aria-label="판매 가격(냥)" onChange={(e) => setPrice(e.target.value.trim())} />
+                <span>냥에</span>
                 <button type="button" className="btn" disabled={off || !priceOk} onClick={sell}>팔기</button>
               </div>
             : <p className="garage-note">저장한 꾸미기를 열면 팔 수 있어요.</p>}
@@ -108,7 +108,7 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
           <ul className="vc-market-list">
             {mine.map((it) => (
               <li key={it.listingId} className="vc-market-item">
-                <b>{it.name}</b> <small>{it.price}벨 · {snapshotLabel(it.savedOn)}</small>
+                <b>{it.name}</b> <small>{it.price}냥 · {snapshotLabel(it.savedOn)}</small>
                 <button type="button" className="btn" disabled={off} onClick={() => stop(it)}>판매 멈추기</button>
               </li>
             ))}

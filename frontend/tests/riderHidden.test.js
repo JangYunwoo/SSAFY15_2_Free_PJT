@@ -19,14 +19,14 @@ const { invalidateRacingTitles, racingTitleOf } = await import('../src/game/raci
 
 test('own custom title is shown above the local character with its admin-selected color', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '서울섬 개척자', color: '#8B5CF6', colorTarget: 'NAME', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
   invalidateRacingTitles(); racingTitleOf('나');
   await new Promise((resolve) => setTimeout(resolve, 0));
   try {
     const { others, step, pose } = setup();
     step(pose(null));
     assert.equal(others.me.tag.label.hidden, false);
-    assert.equal(others.me.tag.label.textContent, '서울섬 개척자 · 나');
+    assert.equal(others.me.tag.label.textContent, '동글스울 개척자 · 나');
     assert.equal(others.me.tag.label.style['--title-color'], '#8B5CF6');
     assert.equal(others.me.tag.label.dataset.colorTarget, 'NAME');
   } finally { globalThis.fetch = originalFetch; }

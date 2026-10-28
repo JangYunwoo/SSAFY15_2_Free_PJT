@@ -37,7 +37,7 @@ function Header({ title, coins, onClose }) {
   return (
     <div className="shop-head">
       <h2>{title}</h2>
-      <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
+      <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 냥</span>
       <button type="button" className="btn shop-x" onClick={onClose}>닫기</button>
     </div>
   );
@@ -79,8 +79,8 @@ function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
   let action = null;
   if (it) {
     if (tab === 'buy') action = owned(it.id) && !isFree(it.id)
-      ? <button type="button" className="btn big" onClick={() => engine.buy(it.id)}>하나 더 사기 · {it.price}벨</button>
-      : <button type="button" className="btn big green" disabled={player.coins < it.price} onClick={() => engine.buy(it.id)}>{player.coins < it.price ? '벨이 모자라요' : `사기 · ${it.price}벨`}</button>;
+      ? <button type="button" className="btn big" onClick={() => engine.buy(it.id)}>하나 더 사기 · {it.price}냥</button>
+      : <button type="button" className="btn big green" disabled={player.coins < it.price} onClick={() => engine.buy(it.id)}>{player.coins < it.price ? '냥이 모자라요' : `사기 · ${it.price}냥`}</button>;
     if (tab === 'wear' || (tab === 'buy' && owned(it.id))) {
       const wearing = look[slot] === it.id;
       action = <>{action}<button type="button" className="btn big green" disabled={wearing} onClick={() => engine.changeLook({ [slot]: it.id }, 'wear')}>{wearing ? '입고 있어요' : '입기'}</button></>;
@@ -127,7 +127,7 @@ function Clinic({ engine, player }) {
           <div className="chips">
             {k === 'nose' && <button type="button" className={`chip face-chip${draft.nose === 'base' ? ' on' : ''}`} onClick={() => set('nose', 'base')}><Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={30} part="nose" />기본 코</button>}
             {customItems('face').filter((it) => it.slot === slot).map((it) => (
-              <button key={it.id} type="button" className={`chip face-chip${draft[k] === it.patch[k] ? ' on' : ''}`} onClick={() => set(k, it.patch[k])}><Portrait look={{ ...look, [k]: it.patch[k], hat: 'none' }} size={30} part={k} />{it.name} · {it.price}벨</button>
+              <button key={it.id} type="button" className={`chip face-chip${draft[k] === it.patch[k] ? ' on' : ''}`} onClick={() => set(k, it.patch[k])}><Portrait look={{ ...look, [k]: it.patch[k], hat: 'none' }} size={30} part={k} />{it.name} · {it.price}냥</button>
             ))}
           </div>
         </div>
@@ -135,7 +135,7 @@ function Clinic({ engine, player }) {
       <div className="shop-foot">
         <button type="button" className="btn" onClick={() => { const d = now(); setDraft(d); engine.previewLook(d); }}>처음대로</button>
         <button type="button" className="btn big green" disabled={!changed || player.coins < price} onClick={() => engine.changeLook(draft, 'clinic')}>
-          {!changed ? '바뀐 게 없어요' : player.coins < price ? '벨이 모자라요' : `이 얼굴로 결정 · ${price}벨`}
+          {!changed ? '바뀐 게 없어요' : player.coins < price ? '냥이 모자라요' : `이 얼굴로 결정 · ${price}냥`}
         </button>
       </div>
     </>
@@ -153,7 +153,7 @@ function Salon({ engine, player }) {
   const set = (k, v) => { const d = { ...draft, [k]: v }; setDraft(d); engine.previewLook(d); };
   return (
     <>
-      <p className="shop-desc">{human ? `머리 모양 ${SERVICES.hair.price}벨 · 색 ${SERVICES.dye.price}벨` : `털색 바꾸기 ${SERVICES.dye.price}벨`}</p>
+      <p className="shop-desc">{human ? `머리 모양 ${SERVICES.hair.price}냥 · 색 ${SERVICES.dye.price}냥` : `털색 바꾸기 ${SERVICES.dye.price}냥`}</p>
       {human && (
         <div className="opt"><span>모양</span>
           <div className="chips">{HAIR_STYLES.map((h) => <button key={h.id} type="button" className={`chip${draft.hairStyle === h.id ? ' on' : ''}`} onClick={() => set('hairStyle', h.id)}>{h.name}</button>)}</div>
@@ -165,7 +165,7 @@ function Salon({ engine, player }) {
       <div className="shop-foot">
         <button type="button" className="btn" onClick={() => { const d = human ? { hairStyle: look.hairStyle, hair: look.hair } : { fur: look.fur }; setDraft(d); engine.previewLook(d); }}>처음대로</button>
         <button type="button" className="btn big green" disabled={!price || player.coins < price} onClick={() => engine.changeLook(draft, 'salon')}>
-          {!price ? '바뀐 게 없어요' : player.coins < price ? '벨이 모자라요' : `이 머리로 결정 · ${price}벨`}
+          {!price ? '바뀐 게 없어요' : player.coins < price ? '냥이 모자라요' : `이 머리로 결정 · ${price}냥`}
         </button>
       </div>
     </>
@@ -193,7 +193,7 @@ function Furniture({ engine, player, openStudio, startTab }) {
       {sel && <FurniturePreview itemId={sel.id} />}
       <div className="shop-foot">
         {sel
-          ? <><span className="shop-sel">{sel.name}</span><button type="button" className="btn big green" disabled={player.coins < sel.price} onClick={() => engine.buy(sel.id)}>{player.coins < sel.price ? '벨이 모자라요' : `사기 · ${sel.price}벨`}</button></>
+          ? <><span className="shop-sel">{sel.name}</span><button type="button" className="btn big green" disabled={player.coins < sel.price} onClick={() => engine.buy(sel.id)}>{player.coins < sel.price ? '냥이 모자라요' : `사기 · ${sel.price}냥`}</button></>
           : <span className="shop-hint">산 가구는 종로 내 집에 놓을 수 있어요</span>}
       </div>
       </>}
@@ -201,13 +201,13 @@ function Furniture({ engine, player, openStudio, startTab }) {
   );
 }
 
-// 서울섬 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
+// 동글스울 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
 const num = (n) => (Number(n) || 0).toLocaleString();
 
 // 은행 대출 한도 (집값의 %) — 서버 LoanRules.LTV_PCT 와 같게. 서버가 다시 확인함
 const LOAN_LTV = 70;
 
-// 서울섬 은행 대출 탭: 내 대출 · 갚기 · 집 담보 현금 대출 — 이자·기한·압류는 서버가 정함
+// 동글스울 은행 대출 탭: 내 대출 · 갚기 · 집 담보 현금 대출 — 이자·기한·압류는 서버가 정함
 const LOAN_KIND = { MORTGAGE: '🏠 주택담보', CASH: '💵 현금' };
 const LOAN_STATUS = { ACTIVE: '갚는 중', OVERDUE: '연체', PAID: '다 갚음', FORECLOSED: '압류됨' };
 function dday(iso, now) {
@@ -268,7 +268,7 @@ function LoanTab({ engine, player }) {
       </div>
       <div className="loan-new">
         <b>💵 집 담보로 현금 빌리기</b>
-        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 성북구 서울섬 부동산에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
+        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 성북구 동글스울 부동산에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
           <div className="loan-actions">
             <select value={pick.propertyId} onChange={(e) => setHouse(e.target.value)}>
               {collateral.map((c) => <option key={c.propertyId} value={c.propertyId}>{c.name} (빚 {c.outstanding.toLocaleString()} · 한도 {c.cashLimit.toLocaleString()})</option>)}
@@ -276,14 +276,14 @@ function LoanTab({ engine, player }) {
             <input type="number" min={rules.minCash} max={limit} value={amount} onChange={(e) => setAmount(e.target.value)} />
             <button type="button" className="btn green" disabled={busy || overdue || active.length >= rules.maxActive || want < rules.minCash || want > limit} onClick={() => act(() => engine.takeCashLoan(pick.propertyId, want))}>빌리기</button>
           </div>
-          <small className="loan-hint">{rules.minCash}~{Math.min(rules.maxCash, limit).toLocaleString()}벨 · 하루 이자 약 {Math.ceil((want * rules.dailyRatePct) / 100)}벨 · 동시에 {rules.maxActive}건까지 ({active.length}건 빌리는 중)</small>
+          <small className="loan-hint">{rules.minCash}~{Math.min(rules.maxCash, limit).toLocaleString()}냥 · 하루 이자 약 {Math.ceil((want * rules.dailyRatePct) / 100)}냥 · 동시에 {rules.maxActive}건까지 ({active.length}건 빌리는 중)</small>
         </>}
       </div>
     </div>
   );
 }
 
-// 서울섬 은행 (회원): 로또 사기 · 지난 추첨 결과 · 대출 — 회차·가격·당첨은 서버가 정함
+// 동글스울 은행 (회원): 로또 사기 · 지난 추첨 결과 · 대출 — 회차·가격·당첨은 서버가 정함
 const BALL_COLORS = ['#FFD166', '#7BC8F6', '#FF8FA3', '#7FCB98']; // 1~5 · 6~10 · 11~15 · 16~20
 const Ball = ({ n, on, dim, small, onClick }) => {
   const style = { '--ball': BALL_COLORS[Math.min(3, Math.floor((n - 1) / 5))] };
@@ -342,7 +342,7 @@ function Bank({ engine, player }) {
         <div className="lotto-info">
           <span><b>{cur.roundNo}회</b> · {drawTimeText(cur.drawAt)} 추첨</span>
           <span className="lotto-left">{clock(left)}</span>
-          <span>1등 예상 <i className="coin" /><b>{cur.firstPrizePool.toLocaleString()}</b>벨{cur.carryover > 0 && <small> (이월 {cur.carryover.toLocaleString()})</small>} · 팔린 표 {cur.ticketCount}장</span>
+          <span>1등 예상 <i className="coin" /><b>{cur.firstPrizePool.toLocaleString()}</b>냥{cur.carryover > 0 && <small> (이월 {cur.carryover.toLocaleString()})</small>} · 팔린 표 {cur.ticketCount}장</span>
         </div>
         <p className="shop-desc">1~{rules.maxNumber} 중 {rules.pick}개를 골라요. 2개 이상 맞히면 당첨! 판매금의 {rules.shares.bank}%는 은행 몫, 1등 {rules.shares.first}%(+이월) · 2등 {rules.shares.second}% · 3등 {rules.shares.third}%를 같은 등수끼리 나눠요.</p>
         <div className="lotto-grid">{Array.from({ length: rules.maxNumber }, (_, i) => i + 1).map((n) => <Ball key={n} n={n} on={picks.includes(n)} dim={picks.length >= rules.pick && !picks.includes(n)} onClick={() => toggle(n)} />)}</div>
@@ -350,7 +350,7 @@ function Bank({ engine, player }) {
           <button type="button" className="btn" onClick={() => setPicks(quickPick(rules.pick, rules.maxNumber))}>🎲 자동</button>
           <button type="button" className="btn" disabled={!picks.length} onClick={() => setPicks([])}>지우기</button>
           <button type="button" className="btn green" disabled={busy || picks.length !== rules.pick || full || poor || left <= 0} onClick={buy}>
-            <i className="coin" />{cur.ticketPrice}{full ? ' · 다 샀어요' : poor ? ' · 벨 부족' : left <= 0 ? ' · 마감' : ` · 사기 (${mine}/${rules.maxTicketsPerRound})`}
+            <i className="coin" />{cur.ticketPrice}{full ? ' · 다 샀어요' : poor ? ' · 냥 부족' : left <= 0 ? ' · 마감' : ` · 사기 (${mine}/${rules.maxTicketsPerRound})`}
           </button>
         </div>
         <div className="lotto-tickets">
@@ -365,10 +365,10 @@ function Bank({ engine, player }) {
         <div className="lotto-tickets">
           {last.myTickets.length ? last.myTickets.map((t) => <div key={t.ticketId} className={`lotto-ticket${t.prize ? ' won' : ''}`}>
             {t.numbers.map((n) => <Ball key={n} n={n} small dim={!last.numbers.includes(n)} />)}
-            <em>{t.rank ? `${RANKS[t.rank]} · ${t.prize.toLocaleString()}벨` : `${t.matchCount}개 · 꽝`}</em>
+            <em>{t.rank ? `${RANKS[t.rank]} · ${t.prize.toLocaleString()}냥` : `${t.matchCount}개 · 꽝`}</em>
           </div>) : <p className="shop-empty">지난 회차에 산 표가 없어요</p>}
         </div>
-        <p className="lotto-hash">판매 {last.sales.toLocaleString()} · 은행 {last.bankCut.toLocaleString()} · 다음 회차 이월 {last.leftover.toLocaleString()}벨
+        <p className="lotto-hash">판매 {last.sales.toLocaleString()} · 은행 {last.bankCut.toLocaleString()} · 다음 회차 이월 {last.leftover.toLocaleString()}냥
           <button type="button" className="btn small" onClick={verify}>번호 검증</button>
           {check === 'ok' && <b> ✓ 공개된 seed 로 계산한 번호와 같아요</b>}{check === 'bad' && <b> ✗ 다시 확인해 주세요</b>}</p>
       </div> : <p className="shop-empty">아직 추첨한 회차가 없어요. 첫 추첨을 기다려 주세요!</p>)}
@@ -421,12 +421,12 @@ function HomeFurniture({ engine, player }) {
     })}</div>
     <div className="shop-foot">{selected
       ? <><span className="shop-sel">{selected.name}</span><button type="button" className="btn big green" disabled={busy || player.coins < selected.price}
-          onClick={buy}>{busy ? '구매 중…' : player.coins < selected.price ? '벨이 모자라요' : `사기 · ${selected.price}벨`}</button></>
+          onClick={buy}>{busy ? '구매 중…' : player.coins < selected.price ? '냥이 모자라요' : `사기 · ${selected.price}냥`}</button></>
       : <span className="shop-hint">가구를 골라 구매해 주세요</span>}</div>
   </>;
 }
 
-const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 서울섬 부동산', bank: '🏦 서울섬 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
+const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글스울 부동산', bank: '🏦 동글스울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입' };
 
 export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);

@@ -260,7 +260,7 @@ public class VehicleMarketService {
                 // 📱 판 사람 메일함
                 String buyer=db.sql("SELECT nickname FROM players WHERE id=?").param(actor).query(String.class).single();
                 mail.send(seller,com.ssafy.seoulisland.mail.MailService.Kind.VEHICLE_SOLD,"내 차가 팔렸어요",
-                    buyer+"님이 내 차를 "+price+"벨에 샀어요. 수수료를 빼고 "+earnings+"벨이 들어왔어요.",
+                    buyer+"님이 내 차를 "+price+"냥에 샀어요. 수수료를 빼고 "+earnings+"냥이 들어왔어요.",
                     Map.of("buyer",buyer,"price",price,"earnings",earnings),"vehicle-sale:"+trade);
                 update("UPDATE vehicle_listings SET status='SOLD',sold_at=now(),listing_version=listing_version+1 WHERE id=?",id);
                 update("UPDATE owned_assets SET owner_player_id=?,row_version=row_version+1,updated_at=now() WHERE id=?",actor,asset);

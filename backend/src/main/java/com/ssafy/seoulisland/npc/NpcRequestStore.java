@@ -11,11 +11,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
- * 주민 부탁 · 단짝 선물 저장 (설계 14-2 11단계). 실제 구현은 {@link NpcRequestRows} (DB {@code npc_requests} · {@code npc_gifts} · 벨 원장),
- * 테스트는 {@link Local} (메모리, 벨은 숫자만).
+ * 주민 부탁 · 단짝 선물 저장 (설계 14-2 11단계). 실제 구현은 {@link NpcRequestRows} (DB {@code npc_requests} · {@code npc_gifts} · 냥 원장),
+ * 테스트는 {@link Local} (메모리, 냥은 숫자만).
  *
- * <p>부탁 한 줄: open(받음) → ready(했음 — 주민에게 돌아가 알리면 끝) → done(벨 받음). 가져다주기는 건넬 때 바로 done.
- * 같은 줄은 한 번만 done 이 되고 그때만 벨이 들어간다 (멱등).
+ * <p>부탁 한 줄: open(받음) → ready(했음 — 주민에게 돌아가 알리면 끝) → done(냥 받음). 가져다주기는 건넬 때 바로 done.
+ * 같은 줄은 한 번만 done 이 되고 그때만 냥이 들어간다 (멱등).
  */
 interface NpcRequestStore {
 
@@ -26,7 +26,7 @@ interface NpcRequestStore {
      *
      * @param requestId 데이터 부탁 id (짧은 이름, {@link NpcRequests#find})
      * @param goal      kind 마다 할 것 ({@link NpcRequests.Request#goal})
-     * @param bells     done 때 받은 벨
+     * @param bells     done 때 받은 냥
      */
     record Row(UUID id, String npc, long day, String requestId, String kind, String goal, String state, int bells, Instant askedAt) {
         boolean done() {
@@ -34,7 +34,7 @@ interface NpcRequestStore {
         }
     }
 
-    /** 끝낸 부탁의 벨 (실제 하루 상한으로 줄었으면 0 일 수 있음) · 받은 뒤 잔액 (메모리 저장소는 null) */
+    /** 끝낸 부탁의 냥 (실제 하루 상한으로 줄었으면 0 일 수 있음) · 받은 뒤 잔액 (메모리 저장소는 null) */
     record Paid(int bells, Long balance) {
     }
 
@@ -57,7 +57,7 @@ interface NpcRequestStore {
     List<String> progress(UUID player, String kind, String goal, String npc, Instant since);
 
     /**
-     * 끝: ready 줄 (가져다주기면 열린 줄 — 작물 하나를 가방에서 뺌)을 done 으로 하고 벨을 준다 (실제 하루 since 뒤 받은 부탁 벨 합이 dayCap 까지).
+     * 끝: ready 줄 (가져다주기면 열린 줄 — 작물 하나를 가방에서 뺌)을 done 으로 하고 냥을 준다 (실제 하루 since 뒤 받은 부탁 냥 합이 dayCap 까지).
      * 이미 done 이거나 아직 못 끝내는 줄이면 null. 작물이 모자라면 {@code 422 INSUFFICIENT_ITEM}
      */
     Paid finish(UUID player, Row row, int bells, int dayCap, Instant since, Instant now);
@@ -69,14 +69,14 @@ interface NpcRequestStore {
     boolean gift(UUID player, String npc, String item);
 
     /**
-     * since 이후 같은 부탁에 벨이 두 번 넘게 나간 부탁 수 (6단계 관리자 경고, 0 이어야 한다). 멱등 키 · 행 잠금이 막지만
+     * since 이후 같은 부탁에 냥이 두 번 넘게 나간 부탁 수 (6단계 관리자 경고, 0 이어야 한다). 멱등 키 · 행 잠금이 막지만
      * 다른 경로(관리자 수동 지급 등)로 섞였는지 운영 화면에서 바로 보게 한다. 테스트 저장소는 0
      */
     default long duplicateRewards(Instant since) {
         return 0;
     }
 
-    /** 메모리에 두는 부탁 (테스트 · DB 없는 실행). items: 회원별 가방 작물 수 (가져다주기) · coins: 받은 벨 */
+    /** 메모리에 두는 부탁 (테스트 · DB 없는 실행). items: 회원별 가방 작물 수 (가져다주기) · coins: 받은 냥 */
     final class Local implements NpcRequestStore {
         final Map<String, Row> rows = new ConcurrentHashMap<>();
         final Map<String, Instant> doneAt = new ConcurrentHashMap<>();

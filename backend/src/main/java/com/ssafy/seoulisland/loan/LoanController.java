@@ -10,7 +10,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 서울섬 은행 대출 (회원만).
+ * 동글스울 은행 대출 (회원만).
  *
  * <pre>
  * GET  /api/v1/loans                      내 대출 · 담보로 쓸 수 있는 집과 한도 · 규칙

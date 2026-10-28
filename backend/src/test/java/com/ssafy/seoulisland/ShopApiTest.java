@@ -42,7 +42,7 @@ class ShopApiTest {
         return mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    /** 주민 등록 + 벨 넣기 (미니게임 기록은 이제 서버가 점수로 벨을 정한다 — S9) */
+    /** 주민 등록 + 냥 넣기 (미니게임 기록은 이제 서버가 점수로 냥을 정한다 — S9) */
     long rich(String name, int coins) throws Exception {
         String body = postJson("/api/players", "{\"nickname\":\"" + name + "\",\"look\":{\"type\":\"human\",\"top\":\"jacket_brown\",\"hair\":\"#6b4226\",\"hairStyle\":\"short\"}}")
                 .andReturn().getResponse().getContentAsString();
@@ -79,10 +79,10 @@ class ShopApiTest {
     }
 
     @Test
-    void 벨이_모자라거나_안_가진_옷은_안된다() throws Exception {
+    void 냥이_모자라거나_안_가진_옷은_안된다() throws Exception {
         long id = rich("가난이", 100);
         postJson("/api/players/" + id + "/items/buy", "{\"itemId\":\"piano\"}")
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", is("벨이 모자라요")));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", is("냥이 모자라요")));
         postJson("/api/players/" + id + "/look", "{\"service\":\"wear\",\"look\":{\"top\":\"dress_pink\"}}")
                 .andExpect(status().isBadRequest());
     }

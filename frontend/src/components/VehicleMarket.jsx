@@ -45,7 +45,7 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
     try {
       const result = await api.buy(detail.data.id, detail.etag);
       onWallet?.(result.coinBalance); setConfirm(false); setDetail(null);
-      return `구매 완료! ${coins(result.paidCoins)}벨 결제 · 판매자 ${coins(result.sellerEarnings)}벨 · 수수료 ${coins(result.platformFee)}벨. 차고에서 골라 타 보세요.`;
+      return `구매 완료! ${coins(result.paidCoins)}냥 결제 · 판매자 ${coins(result.sellerEarnings)}냥 · 수수료 ${coins(result.platformFee)}냥. 차고에서 골라 타 보세요.`;
     } catch (e) {
       setConfirm(false);
       // 가격 변경·판매 완료는 최신 상태를 다시 보여 주고 자동으로 결제하지 않는다.
@@ -65,15 +65,15 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
 
     {tab === 'market' && <>
       <div className="market-cards">{rows.map((l) => <button key={l.id} type="button" disabled={blocked} aria-pressed={selected?.id === l.id} className={`market-work${selected?.id === l.id ? ' selected' : ''}`} onClick={() => choose(l)}>
-        <Thumb url={l.thumbnailUrl} /><span className="market-work-text"><b>{l.creatorNickname || l.sellerNickname}님이 만든 차</b><small>{l.sellerNickname}님이 판매</small><strong>{coins(l.price)}<span> 벨</span></strong></span></button>)}</div>
+        <Thumb url={l.thumbnailUrl} /><span className="market-work-text"><b>{l.creatorNickname || l.sellerNickname}님이 만든 차</b><small>{l.sellerNickname}님이 판매</small><strong>{coins(l.price)}<span> 냥</span></strong></span></button>)}</div>
       {!rows.length && !loading && <p className="shop-empty">판매 중인 AI 차가 없어요.</p>}
       {selected && <div className="market-detail">
         <b>{selected.creatorNickname}님이 만든 차 · {selected.vehicleTemplate?.code || '자동차'}</b>
-        <span>{selected.status === 'ACTIVE' ? `${coins(selected.price)}벨` : selected.status === 'SOLD' ? '판매 완료' : '판매 중단'}</span>
+        <span>{selected.status === 'ACTIVE' ? `${coins(selected.price)}냥` : selected.status === 'SOLD' ? '판매 완료' : '판매 중단'}</span>
         {selected.sellerPlayerId === player.id ? <span>내가 올린 차예요</span>
           : selected.status !== 'ACTIVE' ? null
-          : !confirm ? <button type="button" className="btn green" disabled={blocked || !detail.etag || player.coins < selected.price} onClick={() => setConfirm(true)}>{player.coins < selected.price ? '벨이 모자라요' : `${coins(selected.price)}벨에 사기`}</button>
-          : <><span>{coins(selected.price)}벨을 내고 이 차의 주인이 돼요. 잔액 {coins(player.coins)}벨</span><button type="button" className="btn green" disabled={blocked} onClick={purchase}>{busy ? '구매 처리 중…' : '결제하기'}</button><button type="button" className="btn" disabled={busy} onClick={() => setConfirm(false)}>취소</button></>}
+          : !confirm ? <button type="button" className="btn green" disabled={blocked || !detail.etag || player.coins < selected.price} onClick={() => setConfirm(true)}>{player.coins < selected.price ? '냥이 모자라요' : `${coins(selected.price)}냥에 사기`}</button>
+          : <><span>{coins(selected.price)}냥을 내고 이 차의 주인이 돼요. 잔액 {coins(player.coins)}냥</span><button type="button" className="btn green" disabled={blocked} onClick={purchase}>{busy ? '구매 처리 중…' : '결제하기'}</button><button type="button" className="btn" disabled={busy} onClick={() => setConfirm(false)}>취소</button></>}
       </div>}
     </>}
 
@@ -81,11 +81,11 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
       const price = prices[v.vehicleAssetId] ?? v.listing?.price ?? 100;
       return <article key={v.vehicleAssetId} className="market-detail">
         <Thumb url={v.thumbnailUrl} />
-        <span>{v.listing ? `판매 중 · ${coins(v.listing.price)}벨` : v.sellable ? '판매할 수 있어요' : VEHICLE_BLOCK_REASONS[v.blockReason] || '판매할 수 없는 차예요'}</span>
-        {(v.sellable || v.listing) && <><label>판매 가격 (벨) <input type="number" min="1" max="1000000000" step="1" value={price} onChange={(e) => setPrices((p) => ({ ...p, [v.vehicleAssetId]: e.target.value }))} /></label>
+        <span>{v.listing ? `판매 중 · ${coins(v.listing.price)}냥` : v.sellable ? '판매할 수 있어요' : VEHICLE_BLOCK_REASONS[v.blockReason] || '판매할 수 없는 차예요'}</span>
+        {(v.sellable || v.listing) && <><label>판매 가격 (냥) <input type="number" min="1" max="1000000000" step="1" value={price} onChange={(e) => setPrices((p) => ({ ...p, [v.vehicleAssetId]: e.target.value }))} /></label>
           <button type="button" className="btn green" disabled={blocked || !validPrice(price)} onClick={() => act(async () => {
             if (v.listing) { const latest = await api.detail(v.listing.id); await api.change(v.listing.id, Number(price), latest.etag); return '판매 가격을 바꿨어요.'; }
-            await api.list(v.vehicleAssetId, Number(price)); return '판매를 시작했어요. 팔리면 벨이 바로 들어와요.';
+            await api.list(v.vehicleAssetId, Number(price)); return '판매를 시작했어요. 팔리면 냥이 바로 들어와요.';
           })}>{v.listing ? '가격 변경' : '판매 시작'}</button></>}
         {v.listing && <button type="button" className="btn" disabled={blocked} onClick={() => act(async () => { const latest = await api.detail(v.listing.id); await api.cancel(v.listing.id, latest.etag); return '판매를 취소했어요.'; })}>판매 취소</button>}
       </article>;

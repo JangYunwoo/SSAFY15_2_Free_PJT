@@ -387,7 +387,7 @@ test('roulette seats show a participant wager after it is placed', () => {
   const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
   assert.match(service, /seat\.put\("wager",/);
   assert.match(panel, /seat\.wager != null/);
-  assert.match(panel, /베팅 \{Number\(seat\.wager\)\.toLocaleString\(\)\}벨/);
+  assert.match(panel, /베팅 \{Number\(seat\.wager\)\.toLocaleString\(\)\}냥/);
 });
 
 test('roulette allows eight actual participants without rendering empty seats', () => {

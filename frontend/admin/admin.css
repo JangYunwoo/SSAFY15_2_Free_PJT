@@ -1,4 +1,4 @@
-/* 서울섬 관리자 콘솔: 일단 단순하게 (디자인은 나중에) */
+/* 동글스울 관리자 콘솔: 일단 단순하게 (디자인은 나중에) */
 :root { --bg: #f4f5f7; --card: #fff; --ink: #1d2330; --muted: #6b7280; --line: #dde1e7; --accent: #2f6fde; --warn: #fff4e5; --bad: #c62828; --good: #2e7d32; }
 @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1e232b; --ink: #e8ebf0; --muted: #9aa3b0; --line: #2f3641; --warn: #3a2d17; } }
 * { box-sizing: border-box; }

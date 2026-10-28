@@ -27,7 +27,7 @@ public class LotteryScheduler {
     public void run() {
         try {
             for (var d : lottery.drawDue()) {
-                log.info("로또 {}회 추첨: {} (판매 {}벨, 은행 {}벨, 지급 {}벨, 이월 {}벨)",
+                log.info("로또 {}회 추첨: {} (판매 {}냥, 은행 {}냥, 지급 {}냥, 이월 {}냥)",
                         d.roundNo(), d.numbers(), d.split().sales(), d.split().bankCut(), d.split().paid(), d.split().leftover());
                 Map<String, Object> msg = new LinkedHashMap<>();
                 msg.put("t", "lotto");

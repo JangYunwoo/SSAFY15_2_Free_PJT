@@ -1,5 +1,5 @@
 // ============================================================
-//  서울섬 그림체: 3단 툰 셰이딩 · 파스텔 색 · 둥근 상자 · 둥글게 휘는 지평선
+//  동글스울 그림체: 3단 툰 셰이딩 · 파스텔 색 · 둥근 상자 · 둥글게 휘는 지평선
 //  모든 재질·상자는 여기서 만들어요 (월드·랜드마크·미니게임 공통)
 // ============================================================
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ export const U = {
   uCurve: { value: 0 },
   stP: { value: new THREE.Vector3() }, stC: { value: new THREE.Vector3() }, stOn: { value: 0 }, stR: { value: PERSON },
   night: { value: 0 },
-  // 노을 색 보정 (원래 서울섬 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
+  // 노을 색 보정 (원래 동글스울 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
   uDusk: { value: 0 }, uNight: { value: 0 },
   // 낮 색 보정 세기 (0 = 그대로, 1 = 따뜻하고 또렷하게). 노을·밤에는 영향 없음
   uDaySoft: { value: 1 },
@@ -22,7 +22,7 @@ export const U = {
 };
 export const WORLD_CURVE = 0.0016;
 
-// 3단 그라데이션 (원래 서울섬과 같은 값)
+// 3단 그라데이션 (원래 동글스울과 같은 값)
 let GRAD = null;
 export function gradientMap() {
   if (GRAD) return GRAD;
@@ -31,7 +31,7 @@ export function gradientMap() {
   return GRAD;
 }
 
-// ---------- 색: 진한 원색을 서울섬 파스텔 쪽으로 ----------
+// ---------- 색: 진한 원색을 동글스울 파스텔 쪽으로 ----------
 const _hsl = {}, _c = new THREE.Color();
 export function soft(c, out = new THREE.Color()) {
   _c.set(c);
@@ -175,7 +175,7 @@ export function rbox(w, h, d) {
   return g;
 }
 
-// 바닥에 깔리는 동그란 그림자 (원래 서울섬 방식: 그림자 맵 대신 부드러운 원)
+// 바닥에 깔리는 동그란 그림자 (원래 동글스울 방식: 그림자 맵 대신 부드러운 원)
 let blobGeo = null, blobMat = null;
 export function blobShadow(parent, r = 0.5, y = 0.03) {
   blobGeo ||= (() => { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); return g; })();

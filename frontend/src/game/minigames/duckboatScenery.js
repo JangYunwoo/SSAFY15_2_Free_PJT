@@ -12,7 +12,7 @@ import { canvasTexture, FONT } from '../textures.js';
 // ============================================================
 const V = THREE.Vector3;
 const M = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(sx, sy, sz));
-// 호안 돌 색 (서울섬 한강 다리와 같은 색 · city.js)
+// 호안 돌 색 (동글스울 한강 다리와 같은 색 · city.js)
 const STONE_DK = '#e2c6a0';
 
 // 조각 하나에 색 입히기 (color: 색 또는 (c, x, y, z) => 색)

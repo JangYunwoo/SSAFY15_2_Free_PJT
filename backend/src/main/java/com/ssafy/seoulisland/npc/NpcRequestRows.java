@@ -16,7 +16,7 @@ import com.ssafy.seoulisland.farm.FarmInventory;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 
 /**
- * {@code npc_requests} · {@code npc_gifts} 저장소 (설계 14-2 11단계). 벨 · 작물은 기존 경제 경로 ({@link FarmInventory}: players 잔액 +
+ * {@code npc_requests} · {@code npc_gifts} 저장소 (설계 14-2 11단계). 냥 · 작물은 기존 경제 경로 ({@link FarmInventory}: players 잔액 +
  * coin_transactions {@code QUEST_REWARD} · item_transactions) — 금액은 서버 데이터로만 정하고 화면은 보내지 않는다.
  * 끝낼 때 players 줄을 먼저 잠근다 (다른 경제 쓰기와 같은 잠금 순서) · 같은 부탁 줄은 한 번만 done (멱등).
  * 선물은 회원 꾸미기 재고 ({@code customization_stock}, 가구는 하나씩 늘어남 — 레이싱 보상과 같은 규칙)

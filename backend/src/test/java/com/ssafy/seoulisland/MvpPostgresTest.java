@@ -183,7 +183,7 @@ class MvpPostgresTest {
     @Test void taxi_fare_debits_once_and_refuses_bad_fares() throws Exception {
         User u=new User();
         u.standAt(0,0);
-        // 서버 요금: (189 - 허용치 4) / 걷는 속도 6.3 → 30벨
+        // 서버 요금: (189 - 허용치 4) / 걷는 속도 6.3 → 30냥
         var ride=Map.of("destination","남산타워","fare",30,"x",189.0,"z",0.0);
         assertThat(u.write("/taxi-rides","poor",ride,422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
         db.sql("UPDATE players SET coin_balance=100 WHERE id=?").param(u.player).update();
@@ -419,7 +419,7 @@ class MvpPostgresTest {
     @Test void taxi_fare_is_recomputed_from_the_server_island_position() throws Exception {
         User u=new User();
         db.sql("UPDATE players SET coin_balance=500 WHERE id=?").param(u.player).update();
-        // 630 칸 떨어진 곳: (630 - 4) / 6.3 → 100벨
+        // 630 칸 떨어진 곳: (630 - 4) / 6.3 → 100냥
         var far=new HashMap<String,Object>(Map.of("destination","롯데월드타워","x",630.0,"z",0.0));
         far.put("fare",100);
         assertThat(u.write("/taxi-rides","offline",far,409).path("code").asText()).isEqualTo("NOT_ON_ISLAND");

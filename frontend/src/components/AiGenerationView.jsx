@@ -19,20 +19,20 @@ export function AiConfirm({ preview, cost, seconds, coins, busy, onCancel, onCon
       <div className="ai-confirm-body">
         {preview ? <img className="ai-original" src={preview} alt="AI 로 만들 그림" /> : <p className="garage-note">그림 미리보기를 준비하는 중…</p>}
         <div className="ai-facts">
-          <p><b>💰 {cost > 0 ? `${cost.toLocaleString()} 벨` : '무료'}</b> · ⏱ {formatDuration(seconds) ?? '약 1분'} 걸려요</p>
+          <p><b>💰 {cost > 0 ? `${cost.toLocaleString()} 냥` : '무료'}</b> · ⏱ {formatDuration(seconds) ?? '약 1분'} 걸려요</p>
           <p className="garage-note">{refundRule(cost)}</p>
           <p className="garage-note">쓸 수 있는 형식: {AI_RULES.formats}</p>
           <div className="ai-tips">
             <div><b>👍 이런 그림이 좋아요</b><ul>{AI_RULES.good.map((t) => <li key={t}>{t}</li>)}</ul></div>
             <div><b>✋ 이런 그림은 피해 주세요</b><ul>{AI_RULES.avoid.map((t) => <li key={t}>{t}</li>)}</ul></div>
           </div>
-          {short && <p className="garage-note" role="alert">벨이 {(cost - coins).toLocaleString()} 모자라요. 미니게임으로 벨을 모아 주세요.</p>}
+          {short && <p className="garage-note" role="alert">냥이 {(cost - coins).toLocaleString()} 모자라요. 미니게임으로 냥을 모아 주세요.</p>}
         </div>
       </div>
       <div className="garage-actions">
         <button type="button" className="btn" onClick={onCancel}>그림 고치기</button>
         <button type="button" className="btn green big" disabled={busy || short || !preview} onClick={onConfirm}>
-          {busy ? '보내는 중…' : `AI로 만들기${cost > 0 ? ` (${cost.toLocaleString()} 벨)` : ''}`}
+          {busy ? '보내는 중…' : `AI로 만들기${cost > 0 ? ` (${cost.toLocaleString()} 냥)` : ''}`}
         </button>
       </div>
     </div>
@@ -42,7 +42,7 @@ export function AiConfirm({ preview, cost, seconds, coins, busy, onCancel, onCon
 /** 만드는 중: 5단계 · 서버 진행률 · 자동 재시도 · 오래 걸림 · 취소 가능 여부 */
 export function AiProgress({ phase, job, note, cancelling, onCancel, onClose }) {
   if (phase === 'uploading') {
-    return <div className="ai-progress" role="status"><b>{note || '그림을 보내는 중…'}</b><small>아직 벨은 쓰지 않았어요.</small></div>;
+    return <div className="ai-progress" role="status"><b>{note || '그림을 보내는 중…'}</b><small>아직 냥은 쓰지 않았어요.</small></div>;
   }
   const v = progressView(job), notes = progressNotes(job), c = cancelView(cancelling ? { ...job, cancelRequested: true } : job);
   return (
@@ -73,7 +73,7 @@ export function AiProgress({ phase, job, note, cancelling, onCancel, onClose }) 
 
 /** 끝났는데 차가 없음: 무엇이 문제였는지 · 다음 행동 · 환불 */
 export function AiFailure({ job, note, notice, retryable, onRedraw, onRetry, onCustomize, onDrawn }) {
-  // 작업 상세가 없으면(그림 올리기 실패 · 접수 거절) 받은 안내를 그대로. 아직 벨을 쓰지 않았다
+  // 작업 상세가 없으면(그림 올리기 실패 · 접수 거절) 받은 안내를 그대로. 아직 냥을 쓰지 않았다
   const f = job?.status ? failureView(job) : { kind: 'request', title: note || '보내지 못했어요. 잠시 뒤 다시 해 주세요.', hint: '', refund: null, canRetry: false };
   return (
     <div className="ai-failure" role="alert">

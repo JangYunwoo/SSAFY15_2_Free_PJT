@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 섬에서 다른 주민에게 보여 줄 "내 AI 차" 확인.
  *
- * <p>클라이언트는 차 id 만 보낸다. 그 차가 정말 보낸 사람 것이고, 서울섬에서 지금 고른 차이고,
+ * <p>클라이언트는 차 id 만 보낸다. 그 차가 정말 보낸 사람 것이고, 동글스울에서 지금 고른 차이고,
  * 탈 수 있는 상태인지는 전부 DB 로 다시 본다. 남의 차 id 를 보내면 빈 값(거절)이다.
  *
  * <p>모델 파일은 검사를 통과했고(artifact PASSED) 스캔이 깨끗하고 아직 지워지지 않은 것만 내보낸다.
@@ -98,7 +98,7 @@ public class IslandVehicles {
         this.models = models;
     }
 
-    /** playerId 가 서울섬에서 지금 고른 차가 assetId 이고 탈 수 있으면 그 차, 아니면 빈 값 */
+    /** playerId 가 동글스울에서 지금 고른 차가 assetId 이고 탈 수 있으면 그 차, 아니면 빈 값 */
     @Transactional(readOnly = true)
     public Optional<Card> verify(UUID playerId, UUID assetId) {
         return worlds.findByCode(WORLD_CODE)

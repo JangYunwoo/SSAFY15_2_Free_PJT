@@ -12,7 +12,7 @@ export function openBlasterEditor(host, { saved, onPreview, onStart, startLabel 
     </div><div class="blaster-paper"><canvas width="480" height="300" aria-label="총과 스코프 함께 그리기"></canvas><span class="blaster-anchor grip">손잡이</span><span class="blaster-anchor muzzle">총구 →</span><span class="blaster-anchor scope" hidden>스코프</span></div>
     <div class="blaster-tools"><button type="button" data-action="undo">되돌리기</button><button type="button" data-action="clear">모두 지우기</button><button type="button" data-action="sample">예시 총</button><span class="blaster-gun-direction">총구 방향 →</span></div>
     <p class="blaster-start-rule">모두 단발 1발로 시작해요. 레벨업으로 연사 수·동시 탄환·공격력을 키워보세요.<br>시간 제한 없이 체력이 다할 때까지 생존해요. 30초마다 위험도가 올라가요.</p>
-    <p class="blaster-editor-message" role="status"></p><button type="button" class="btn green big" data-action="start">무제한 생존 시작하기 →</button><small>WASD 이동 · 마우스로 둘러보기 · 클릭 발사 · Space 회피<br>우클릭 / Q: 스코프 켜기·끄기<br>게임 중 Esc는 일시정지, 편집 중 Esc는 나가기예요.<br>그림은 이 브라우저에 저장돼요. 테스트 버전 · 벨 보상 없음.</small>`;
+    <p class="blaster-editor-message" role="status"></p><button type="button" class="btn green big" data-action="start">무제한 생존 시작하기 →</button><small>WASD 이동 · 마우스로 둘러보기 · 클릭 발사 · Space 회피<br>우클릭 / Q: 스코프 켜기·끄기<br>게임 중 Esc는 일시정지, 편집 중 Esc는 나가기예요.<br>그림은 이 브라우저에 저장돼요. 테스트 버전 · 냥 보상 없음.</small>`;
   if (startLabel) panel.querySelector('[data-action="start"]').textContent = startLabel;
   host.replaceChildren(panel);
   const canvas = panel.querySelector('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });

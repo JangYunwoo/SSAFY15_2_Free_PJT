@@ -355,7 +355,7 @@ public class RouletteService {
             case "bet" -> {
                 requirePhase(phase, "BETTING");
                 if (!RouletteRules.validWager(amount))
-                    throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "베팅 금액은 1벨 이상이며 지급 가능한 정수 범위여야 해요.");
+                    throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "베팅 금액은 1냥 이상이며 지급 가능한 정수 범위여야 해요.");
                 long wager = amount;
                 Map<String, Object> round = latestRound(roomId);
                 UUID roundId = id(round, "id");
@@ -372,7 +372,7 @@ public class RouletteService {
                     long balance = db.sql("SELECT coin_balance FROM players WHERE id=?")
                             .param(me.playerId()).query(Long.class).single();
                     if (balance < wager)
-                        throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.");
+                        throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.");
                     // A ×20 win must fit both the prize transaction and the player's BIGINT balance.
                     if (balance > Long.MAX_VALUE - 19 * wager)
                         throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "당첨금이 잔액의 저장 범위를 넘지 않게 베팅해 주세요.");

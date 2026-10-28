@@ -63,7 +63,7 @@ class SeoulIslandApiTest {
     }
 
     @Test
-    void 결과를_내면_최고기록과_벨이_쌓이고_순위가_나온다() throws Exception {
+    void 결과를_내면_최고기록과_냥이_쌓이고_순위가_나온다() throws Exception {
         long id = login("도토리");
         mvc.perform(post("/api/players/" + id + "/records").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"gameId\":\"fruit\",\"score\":40,\"coins\":40}"))
@@ -71,7 +71,7 @@ class SeoulIslandApiTest {
                 .andExpect(jsonPath("$.newBest", is(true)))
                 .andExpect(jsonPath("$.rank", is(1)))
                 .andExpect(jsonPath("$.player.coins", is(40)));
-        // 낮은 점수는 최고 기록을 안 바꾸지만 벨은 받음
+        // 낮은 점수는 최고 기록을 안 바꾸지만 냥은 받음
         mvc.perform(post("/api/players/" + id + "/records").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"gameId\":\"fruit\",\"score\":10,\"coins\":10}"))
                 .andExpect(jsonPath("$.bestScore", is(40)))
@@ -93,11 +93,11 @@ class SeoulIslandApiTest {
     }
 
     @Test
-    void 벨이_모자라면_택시를_못_탄다() throws Exception {
+    void 냥이_모자라면_택시를_못_탄다() throws Exception {
         long id = login("부릉");
         mvc.perform(post("/api/players/" + id + "/spend").contentType(MediaType.APPLICATION_JSON).content("{\"amount\":10,\"reason\":\"taxi\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", is("벨이 모자라요")));
+                .andExpect(jsonPath("$.message", is("냥이 모자라요")));
         submit(id, "kart", 30, 30);
         mvc.perform(post("/api/players/" + id + "/spend").contentType(MediaType.APPLICATION_JSON).content("{\"amount\":10,\"reason\":\"taxi\"}"))
                 .andExpect(status().isOk())

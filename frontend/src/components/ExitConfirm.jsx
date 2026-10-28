@@ -29,7 +29,7 @@ export default function ExitConfirm({ engine }) {
       onCancel={(event) => { event.preventDefault(); engine.cancelExit(); }}>
       <span className="exit-confirm-icon" aria-hidden="true">🏝️</span>
       <h2 id="exit-title">시작 화면으로 돌아갈까요?</h2>
-      <p id="exit-description">계속 서울섬을 둘러보려면 머무르기를 선택해 주세요.</p>
+      <p id="exit-description">계속 동글스울을 둘러보려면 머무르기를 선택해 주세요.</p>
       <section className="hud-scale-setting" aria-labelledby="hud-scale-label">
         <div className="hud-scale-heading">
           <label id="hud-scale-label" htmlFor="hud-scale-slider">UI 크기</label>

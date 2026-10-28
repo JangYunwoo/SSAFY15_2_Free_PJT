@@ -15,7 +15,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 /**
  * 포커 테이블 (메모리). S8:
  * <ul>
- *   <li>칩 escrow (설계 D-3): 사람끼리 테이블에 앉으면 {@link CasinoEscrow#open} (바이인 {@code app.casino.poker.buy-in} 벨, 기본 0 = 지금처럼 무료 칩),
+ *   <li>칩 escrow (설계 D-3): 사람끼리 테이블에 앉으면 {@link CasinoEscrow#open} (바이인 {@code app.casino.poker.buy-in} 냥, 기본 0 = 지금처럼 무료 칩),
  *       판이 끝날 때마다 확정 칩, 일어나기 · 테이블 닫힘이면 정산. 혼자(AI) 테이블은 원장 없음</li>
  *   <li>drain (설계 D-2): 새 테이블 · 참가 · 새 판 거절, 진행 중인 판은 끝까지 (턴 30초 제한이 끝을 보장). 판이 없는 테이블은 닫고 정산</li>
  * </ul>
@@ -71,7 +71,7 @@ public class PokerService implements RoomDrain.Part {
         PokerTable.require(rooms.size()<40,"게임방이 많아요. 잠시 뒤 다시 시도해 주세요");
         String title=name==null||name.isBlank()?me.nickname()+"의 포커":name.strip();PokerTable.require(title.length()<=30,"방 이름은 30자까지 가능해요");
         long now=System.currentTimeMillis();PokerTable r=new PokerTable(solo?"AI와 혼자 하는 포커":title,new SecureRandom(),now,solo);r.join(me.playerId(),me.nickname(),now);
-        sit(r,me.playerId()); // 벨이 모자라면 여기서 거절 (방은 아직 목록에 없음)
+        sit(r,me.playerId()); // 냥이 모자라면 여기서 거절 (방은 아직 목록에 없음)
         if(solo){r.addBot("AI 민트",now);r.addBot("AI 구름",now);r.start(me.playerId(),r.revision,now);}
         rooms.put(r.id,r);membership.put(me.playerId(),r.id);return state(me,r.id);
     }

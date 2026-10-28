@@ -16,7 +16,7 @@ import { ui, toast } from './ui.js';
 import { customizationApi } from '../api/customizationApi.js';
 import { CLINIC_PARTS, clinicItem } from '../data/customization.js';
 
-const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
+const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 냥을 모아 주세요.';
 const SUBMIT_FAILED = '이번 판 기록을 서버에 보내지 못했어요. 잠시 뒤 다시 해 주세요.';
 const blank = () => ({ playerId: null, name: '', look: defaultLook(), coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null });
 const SAVE_DELAY = 1000; // 바뀐 칸을 이만큼 모았다가 한 번에 서버로
@@ -151,7 +151,7 @@ export class Save {
     this.publish();
   }
 
-  // 서버가 알려 준 벨 잔액 반영 (퀘스트 보상 등)
+  // 서버가 알려 준 냥 잔액 반영 (퀘스트 보상 등)
   setCoins(balance) { if (!Number.isFinite(balance)) return; this.coinRevision += 1; this.data.coins = balance; this.publish(); }
   async refreshCoins() {
     if (!this.member || !this.authenticated) return;
@@ -201,12 +201,12 @@ export class Save {
     else this.tickets.clear();
   }
 
-  // 미니게임 결과. 회원: 티켓 + 점수를 서버로 → 서버가 벨 계산(하루 한도) · 검증. 손님: 이번 접속 메모리에만 (coins = 화면 공식)
+  // 미니게임 결과. 회원: 티켓 + 점수를 서버로 → 서버가 냥 계산(하루 한도) · 검증. 손님: 이번 접속 메모리에만 (coins = 화면 공식)
   async submit(gameId, score, coins) {
     const d = this.data, prev = d.best[gameId] || 0;
     if (this.member) {
       d.best[gameId] = Math.max(prev, score); this.store('best');
-      if (!this.authenticated) return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: '다시 로그인하면 미니게임 벨을 받을 수 있어요.' };
+      if (!this.authenticated) return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: '다시 로그인하면 미니게임 냥을 받을 수 있어요.' };
       const owner = this.owner;
       try {
         const r = await this.tickets.submit(gameId, score);
@@ -232,10 +232,10 @@ export class Save {
   }
 
   // 택시 요금 → { ok } 또는 { ok:false, message }
-  //  회원은 서버 원장에서 빠지고 남은 벨을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
+  //  회원은 서버 원장에서 빠지고 남은 냥을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
   // at: 내릴 자리 { x, z } (일반 목적지) — 서버가 요금을 다시 계산하는 데 씀
   async rideTaxi(destination, fare, parcelId, at, placeCode) {
-    if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '벨이 모자라요' };
+    if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '냥이 모자라요' };
     if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
     const spot = parcelId || !at ? null : { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 };
     const owner = this.owner, req = `${owner}:${destination}:${fare}:${parcelId || ""}:${spot ? `${spot.x},${spot.z}` : ''}`;
@@ -250,13 +250,13 @@ export class Save {
       if (e.status) this.taxiPending = null; // 서버가 답한 거절은 다시 보내도 같음
       if (e.code === 'INSUFFICIENT_COIN') {
         if (owner === this.owner) this.setCoins(e.details?.coinBalance);
-        return { ok: false, message: '벨이 모자라요' };
+        return { ok: false, message: '냥이 모자라요' };
       }
       return { ok: false, message: e.message || '택시를 부르지 못했어요' };
     }
   }
 
-  // 처음 한 번만 받는 도장 → 받았으면 보상 벨 수, 이미 받았으면 0
+  // 처음 한 번만 받는 도장 → 받았으면 보상 냥 수, 이미 받았으면 0
   async stamp(stampId, reward) {
     if (this.member) { toast(LIMITED); return 0; }
     const d = this.data;
@@ -324,7 +324,7 @@ export class Save {
     if (this.member) return this.memberAction(`buy:${itemId}:${count}`, (key) => customizationApi.buy(itemId, count, key));
     const it = ITEMS[itemId], d = this.data;
     return this.trade(() => {
-      if (it.price * count > d.coins) return '벨이 모자라요';
+      if (it.price * count > d.coins) return '냥이 모자라요';
       d.coins -= it.price * count; d.inventory[itemId] = (d.inventory[itemId] || 0) + count; return null;
     });
   }
@@ -335,7 +335,7 @@ export class Save {
       d.inventory[itemId] -= count; d.coins += sellPrice(it) * count; return null;
     });
   }
-  // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 벨이 모자라면 서버가 아무것도 안 바꾸고 부족한 벨을 알려 줌
+  // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 냥이 모자라면 서버가 아무것도 안 바꾸고 부족한 냥을 알려 줌
   checkout(outfit) {
     if (!this.member) return Promise.resolve({ ok: false, message: '피팅룸 구매는 회원만 할 수 있어요.' });
     const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
@@ -377,7 +377,7 @@ export class Save {
         if (ck in patch && patch[ck] !== d.look[ck]) cost += SERVICES.dye.price;
       }
       if (service === 'wear' && Object.entries(patch).some(([, id]) => !this.owned(id))) return '가지고 있지 않은 옷이에요';
-      if (cost > d.coins) return '벨이 모자라요';
+      if (cost > d.coins) return '냥이 모자라요';
       d.coins -= cost; d.look = wearing(d.look, patch); return null;
     });
   }

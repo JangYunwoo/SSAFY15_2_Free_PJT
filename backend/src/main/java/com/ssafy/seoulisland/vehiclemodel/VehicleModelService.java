@@ -160,7 +160,7 @@ public class VehicleModelService {
             long price = m.price();
             long balance = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
             if (balance < price)
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
             long after = balance - price;
             db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
                     .params(after, player).update();

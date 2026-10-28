@@ -25,7 +25,7 @@ public class RecordService {
         this.players = players;
     }
 
-    /** 미니게임 한 판 결과: 최고 기록 갱신 + 벨 지급 + 내 순위. 벨은 서버 공식(점수 → 코인)으로, 화면이 보낸 coins 는 쓰지 않는다 (S9). */
+    /** 미니게임 한 판 결과: 최고 기록 갱신 + 냥 지급 + 내 순위. 냥은 서버 공식(점수 → 코인)으로, 화면이 보낸 coins 는 쓰지 않는다 (S9). */
     @Transactional
     public SubmitResponse submit(Long playerId, String gameId, int score, int coins) {
         GameCatalog.Game game = GameCatalog.get(gameId);

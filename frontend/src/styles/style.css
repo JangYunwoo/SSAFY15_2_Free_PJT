@@ -300,7 +300,7 @@
 .game-intro .btn[disabled] { opacity: .45; cursor: not-allowed; }
 #dialogName .cam-bonus-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-style: normal; vertical-align: middle; background: #d6336c; color: #fff; }
 /* ============================================================
-   두근두근 서울섬 — 원래 서울섬의 크림색 알약 · 말풍선 · Jua 글씨
+   동글스울 — 원래 동글스울의 크림색 알약 · 말풍선 · Jua 글씨
    낮: Jua / 노을(해 질 녘~새벽): 같은 Jua 글씨 + 보랏빛 (body.dusk)
    ============================================================ */
 :root {
@@ -371,7 +371,7 @@ button, input { font-family: inherit; color: inherit; }
 .chip.on { background: var(--fg); color: var(--panel); }
 .chip.face-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; } /* 성형외과(손님): 칩 앞에 그 부위 얼굴 그림 */
 
-/* ---------- 월드 HUD (원래 서울섬 배치) ---------- */
+/* ---------- 월드 HUD (원래 동글스울 배치) ---------- */
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud-tl { position: absolute; left: 20px; top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 #zoneP { padding: 8px 20px 8px 10px; font-size: 20px; }
@@ -786,7 +786,7 @@ button, input { font-family: inherit; color: inherit; }
 .quest-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--sub); }
 .quest-checks li { display: flex; flex-direction: row; text-align: left; align-items: center; justify-content: space-between; gap: 8px; background: none; padding: 0; border-radius: 0; }
 .quest-checks li.got { color: var(--green); }
-/* 🎒 가방·벨 내역 */
+/* 🎒 가방·냥 내역 */
 .farm-note { margin: 6px 2px 0; font-size: 14px; line-height: 1.5; color: var(--sub); }
 /* 🔑 집 초대 (HomeInvitePanel) — 가방 창과 같은 자리 · 크기 */
 #homeInvite { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
@@ -893,7 +893,7 @@ button, input { font-family: inherit; color: inherit; }
 .fit-tried li.own small { color: var(--green, #3b9e5a); opacity: 1; }
 .fit-total { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .fit-total em { color: #e8413a; font-style: normal; font-weight: 700; }
-/* 서울섬 부동산: 분양 목록 */
+/* 동글스울 부동산: 분양 목록 */
 .realty-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .realty-row { display: flex; align-items: center; gap: 10px; border-radius: 18px; background: var(--chip); padding: 10px 12px; box-shadow: var(--shadow-md); }
 .realty-row.mine { background: #E3F4EA; }
@@ -910,7 +910,7 @@ button, input { font-family: inherit; color: inherit; }
 .realty-vehicle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .realty-vehicle span { flex: 1; min-width: 140px; }
 .realty-vehicle select { max-width: 200px; }
-/* 서울섬 은행 로또 */
+/* 동글스울 은행 로또 */
 .lotto { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .lotto-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-radius: 18px; background: var(--chip); padding: 10px 14px; box-shadow: var(--shadow-md, 0 3px 0 var(--shadow)); }
 .lotto-info small { opacity: 0.7; }
@@ -935,7 +935,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .lotto-tiers > div { display: grid; grid-template-columns: 3em 1fr 1fr auto; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 12px; background: var(--chip); font-size: 14px; }
 .lotto-hash { font-size: 12px; opacity: 0.7; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; overflow-wrap: anywhere; }
 .lotto-hash .btn.small { font-size: 12px; padding: 2px 10px; min-height: 0; }
-/* 서울섬 은행 대출 */
+/* 동글스울 은행 대출 */
 .loan { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .loan-warn { margin: 0; padding: 8px 12px; border-radius: 14px; background: #FFE1E1; color: #B23A3A; font-size: 14px; }
 .loan-list { display: flex; flex-direction: column; gap: 6px; }
@@ -1990,7 +1990,7 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud .navigation-hud { top: auto; bottom: 270px; }
   .hud-menu-items { max-width: calc(var(--hud-width) - 146px); }
 }
-/* 폰처럼 아주 좁으면 왼쪽 위 구역·벨과 부딪치니 지도+퀘스트 열 전체를 내림 (지도만 밀면 퀘스트 카드와 겹침) */
+/* 폰처럼 아주 좁으면 왼쪽 위 구역·냥과 부딪치니 지도+퀘스트 열 전체를 내림 (지도만 밀면 퀘스트 카드와 겹침) */
 @media (max-width: 560px) { #hud .hud-map-column:not(.expanded) { top: 108px; } }
 @media (prefers-reduced-motion: reduce) { .hud-menu-chevron { transition: none; } }
 

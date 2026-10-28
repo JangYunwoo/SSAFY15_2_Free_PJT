@@ -155,7 +155,7 @@ class LoanPostgresTest {
 
         // 동시에 3건까지
         u.coins(0);
-        var big = u.mortgage(parcel(8000), 5600, "big", 422); // 벨이 없어 30% 를 못 냄
+        var big = u.mortgage(parcel(8000), 5600, "big", 422); // 냥이 없어 30% 를 못 냄
         assertThat(big.path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
         u.coins(5000);
         UUID mansion = UUID.fromString(u.mortgage(parcel(8000), 3000, "mansion", 201).path("propertyId").asText());
@@ -203,7 +203,7 @@ class LoanPostgresTest {
         var listed = next.call("GET", "/properties", null, null, 200).path("items");
         listed.forEach(x -> { if (x.path("parcelId").asText().equals(parcel.toString())) assertThat(x.path("status").asText()).isEqualTo("AVAILABLE"); });
         next.call("POST", "/property-parcels/" + parcel + "/purchase", "resale", null, 201);
-        assertThat(u.balance()).isZero(); // 압류된다고 갚은 돈·벨이 돌아오지 않음
+        assertThat(u.balance()).isZero(); // 압류된다고 갚은 돈·냥이 돌아오지 않음
     }
 
     @Test void parallel_repayments_never_overpay() throws Exception {

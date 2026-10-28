@@ -25,7 +25,7 @@ public final class PlayerDtos {
     }
 
     public record SpendRequest(
-            @Min(value = 1, message = "1벨 이상만 쓸 수 있어요")
+            @Min(value = 1, message = "1냥 이상만 쓸 수 있어요")
             @Max(value = 100000, message = "한 번에 너무 많이 쓸 수 없어요")
             int amount,
             String reason) {

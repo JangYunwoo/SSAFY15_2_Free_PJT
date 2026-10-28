@@ -322,7 +322,7 @@ class FarmApiTest {
         u.fails("POST", "/me/farm-shop/seeds", Map.of("cropCode", "LETTUCE", "quantity", 1, "extra", true), 400, "INVALID_REQUEST");
         u.coins(10);
         u.fails("POST", "/me/farm-shop/seeds", Map.of("cropCode", "STRAWBERRY", "quantity", 1), 422, "INSUFFICIENT_COIN");
-        assertThat(u.balance()).as("실패한 요청은 벨을 움직이지 않음").isEqualTo(10);
+        assertThat(u.balance()).as("실패한 요청은 냥을 움직이지 않음").isEqualTo(10);
         assertThat(u.send("POST", "/me/farms/" + farm + "/expand", null, null).statusCode()).as("멱등키 필수").isEqualTo(400);
     }
 

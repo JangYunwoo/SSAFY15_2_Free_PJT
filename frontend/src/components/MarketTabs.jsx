@@ -63,7 +63,7 @@ export function MarketBuy({ engine, player, kind }) {
       )}
       <div className="shop-foot">
         {l ? <><span className="shop-sel">{l.name}</span>
-          <button type="button" className="btn big green" disabled={!!why} onClick={() => engine.marketBuy(l.id)}>{why || `사기 · ${l.price}벨`}</button></>
+          <button type="button" className="btn big green" disabled={!!why} onClick={() => engine.marketBuy(l.id)}>{why || `사기 · ${l.price}냥`}</button></>
           : <span className="shop-hint">작품을 누르면 자세히 볼 수 있어요</span>}
       </div>
     </>
@@ -80,9 +80,9 @@ function SellBox({ engine, l, onDone }) {
   const go = async () => { setBusy(true); const r = await engine.marketSell(l.id, price); setBusy(false); if (r.ok) onDone(); };
   return (
     <span className="work-sell">
-      <input type="number" min={PRICE.min} max={PRICE.max} step={PRICE.step} value={price} onChange={(e) => setPrice(Math.round(Number(e.target.value)))} aria-label="판매 가격 (벨)" />
-      <span>벨 · 내 몫 {ok ? creatorGets(price) : '?'}</span>
-      <button type="button" className="btn green" disabled={!ok || busy} onClick={go}>{busy ? '올리는 중…' : ok ? '판매로 올리기' : `${PRICE.min}~${PRICE.max}벨`}</button>
+      <input type="number" min={PRICE.min} max={PRICE.max} step={PRICE.step} value={price} onChange={(e) => setPrice(Math.round(Number(e.target.value)))} aria-label="판매 가격 (냥)" />
+      <span>냥 · 내 몫 {ok ? creatorGets(price) : '?'}</span>
+      <button type="button" className="btn green" disabled={!ok || busy} onClick={go}>{busy ? '올리는 중…' : ok ? '판매로 올리기' : `${PRICE.min}~${PRICE.max}냥`}</button>
     </span>
   );
 }
@@ -124,7 +124,7 @@ export function MyWorks({ engine, player, kind, onNew }) {
         <div className="work-info">
           <b>{l.name}</b>
           {l.creatorKey === me.key
-            ? <span>{market.review(l) === 'kept' ? '내 소장 · 팔지 않는 작품이에요' : <>{statusOf(l)} · {sold}번 팔림{l.price ? ` · 가격 ${l.price}벨` : ''}</>}{market.review(l) === 'rejected' && l.reviewNote ? ` · 반려 이유: ${l.reviewNote}` : ''}</span>
+            ? <span>{market.review(l) === 'kept' ? '내 소장 · 팔지 않는 작품이에요' : <>{statusOf(l)} · {sold}번 팔림{l.price ? ` · 가격 ${l.price}냥` : ''}</>}{market.review(l) === 'rejected' && l.reviewNote ? ` · 반려 이유: ${l.reviewNote}` : ''}</span>
             : <span>{l.creatorName}님 작품</span>}
           {!market.usable(l) && <small>집에 놓기는 3D 변환이 연결되면 열려요</small>}
         </div>
@@ -154,13 +154,13 @@ export function Earnings({ engine }) {
         <div><small>상점 수수료</small><b>−{e.commission.toLocaleString()}</b></div>
         <div className="mine"><small>내 몫</small><b><i className="coin" />{e.net.toLocaleString()}</b></div>
       </div>
-      <p className="shop-desc">내 몫은 팔릴 때마다 바로 벨로 들어와요</p>
+      <p className="shop-desc">내 몫은 팔릴 때마다 바로 냥으로 들어와요</p>
       <ul className="earn-list">
         {e.sales.length ? e.sales.map((s) => (
           <li key={s.id}>
             <span className="earn-kind">{MARKET_KINDS[s.kind]?.name}</span>
             <b>{s.name}</b>
-            <span>{s.buyerName}님이 {s.price}벨에 샀어요 · {ago(s.at)}</span>
+            <span>{s.buyerName}님이 {s.price}냥에 샀어요 · {ago(s.at)}</span>
             <strong>+{s.net}</strong>
           </li>
         )) : <li className="earn-empty">아직 팔린 작품이 없어요</li>}

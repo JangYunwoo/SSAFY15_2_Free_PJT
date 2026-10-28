@@ -102,11 +102,11 @@ public class CampaignService {
 
     private void checkAmount(Long amount) {
         if (amount == null || amount <= 0) {
-            throw new ApiProblem(400, "INVALID_AMOUNT", "1벨 이상을 넣어 주세요.");
+            throw new ApiProblem(400, "INVALID_AMOUNT", "1냥 이상을 넣어 주세요.");
         }
         if (amount > limits.coinLimitSingle()) {
             throw new ApiProblem(409, "ADMIN_SINGLE_LIMIT", "한 사람에게 " + limits.coinLimitSingle()
-                    + "벨까지만 줄 수 있어요 (단건 한도와 같음).", Map.of("limit", limits.coinLimitSingle()));
+                    + "냥까지만 줄 수 있어요 (단건 한도와 같음).", Map.of("limit", limits.coinLimitSingle()));
         }
     }
 
@@ -165,7 +165,7 @@ public class CampaignService {
         return Timestamp.from(Instant.now().minus(Duration.ofDays(days)));
     }
 
-    /** 미리보기 "N명 · 총 X벨" (명단은 아직 고정하지 않음) + 오늘 남은 예산 */
+    /** 미리보기 "N명 · 총 X냥" (명단은 아직 고정하지 않음) + 오늘 남은 예산 */
     public Map<String, Object> preview(UUID id) {
         Map<String, Object> c = view(id);
         Map<String, Object> out = new LinkedHashMap<>();
@@ -233,7 +233,7 @@ public class CampaignService {
         long total = n * amount;
         if (expected != null && expected != n) {
             // 예외로 트랜잭션이 되돌아가 명단도 사라진다 (DRAFT 그대로)
-            throw new ApiProblem(409, "PREVIEW_CHANGED", "미리 본 뒤로 대상이 바뀌었어요: " + n + "명 · 총 " + total + "벨. 다시 확인해 주세요.",
+            throw new ApiProblem(409, "PREVIEW_CHANGED", "미리 본 뒤로 대상이 바뀌었어요: " + n + "명 · 총 " + total + "냥. 다시 확인해 주세요.",
                     Map.of("count", n, "total", total));
         }
         if (n == 0) {
@@ -242,8 +242,8 @@ public class CampaignService {
         budget.lock();
         long used = budget.usedToday();
         if (used + total > budget.budget()) {
-            throw new ApiProblem(409, "ISSUE_BUDGET_EXCEEDED", "총 " + total + "벨이 오늘 남은 지급 예산 "
-                    + Math.max(0, budget.budget() - used) + "벨을 넘어요. 대상을 줄이거나 금액을 낮추세요.",
+            throw new ApiProblem(409, "ISSUE_BUDGET_EXCEEDED", "총 " + total + "냥이 오늘 남은 지급 예산 "
+                    + Math.max(0, budget.budget() - used) + "냥을 넘어요. 대상을 줄이거나 금액을 낮추세요.",
                     Map.of("total", total, "budget", budget.budget(), "usedToday", used));
         }
         db.sql("UPDATE reward_campaigns SET status = 'RUNNING', run_by = ?, frozen_at = now(), recipients = ? WHERE id = ?")
@@ -285,7 +285,7 @@ public class CampaignService {
             try {
                 after = Math.addExact(before, amount);
             } catch (ArithmeticException e) {
-                throw new ApiProblem(409, "COIN_RANGE_EXCEEDED", "지급 후 벨이 signed 64-bit 범위를 벗어납니다.",
+                throw new ApiProblem(409, "COIN_RANGE_EXCEEDED", "지급 후 냥이 signed 64-bit 범위를 벗어납니다.",
                         Map.of("balance", Long.toString(before), "amount", Long.toString(amount)));
             }
             db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
@@ -296,7 +296,7 @@ public class CampaignService {
                     VALUES (?, ?, ?, ?, ?, ?, ?, 'PRIMARY')
                     """).params(txId, player, amount, after, CoinReasonType.ADMIN_ADJUSTMENT.name(), id, op).update();
             String text = (body == null || body.isBlank() ? "운영팀이 보상을 보냈어요." : body)
-                    + "\n\n🎁 +" + String.format("%,d", amount) + "벨을 넣어 드렸어요.";
+                    + "\n\n🎁 +" + String.format("%,d", amount) + "냥을 넣어 드렸어요.";
             mail.send(player, MailService.Kind.ADMIN_NOTICE, title, text,
                     Map.of("type", "CAMPAIGN", "campaignId", id.toString(), "amount", amount, "balance", after), "campaign:" + id);
             return Map.of("transactionId", txId.toString(), "balanceAfter", after);
@@ -330,7 +330,7 @@ public class CampaignService {
 
     public record Cancel(String reason) {}
 
-    /** DRAFT 는 취소, RUNNING 이면 아직 못 받은 사람을 SKIPPED(CANCELLED) 로 두고 멈춘다 (이미 준 벨은 그대로) */
+    /** DRAFT 는 취소, RUNNING 이면 아직 못 받은 사람을 SKIPPED(CANCELLED) 로 두고 멈춘다 (이미 준 냥은 그대로) */
     public Map<String, Object> cancel(UUID admin, UUID id, Cancel in, String ip) {
         if (in == null || in.reason() == null || in.reason().isBlank() || in.reason().length() > 500) {
             throw new ApiProblem(400, "INVALID_REQUEST", "사유(500자 이내)를 넣어 주세요.");

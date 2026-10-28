@@ -243,7 +243,7 @@ test('member taxi fare is paid on the server and a lost reply is retried with th
   await save.rideTaxi('남산타워', 30);
   assert.notEqual(calls[2].key, calls[1].key);
   reply = 'poor';
-  assert.deepEqual(await save.rideTaxi('잠실', 80), { ok: false, message: '벨이 모자라요' });
+  assert.deepEqual(await save.rideTaxi('잠실', 80), { ok: false, message: '냥이 모자라요' });
   assert.equal(save.data.coins, 3);
 
   reply = 'ok'; calls.length = 0;

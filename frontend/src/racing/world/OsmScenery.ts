@@ -46,7 +46,7 @@ export interface SceneryResult {
   grandstands: TribuneSpec[];
   disposables: { dispose(): void }[];
   stats: { buildings: number; forests: number; roads: number };
-  /** 건물 · 길 · 주차장 · 물이 찬 칸 (서울섬 그림체 길가 소품이 비켜 감). */
+  /** 건물 · 길 · 주차장 · 물이 찬 칸 (동글스울 그림체 길가 소품이 비켜 감). */
   grid?: OccupancyGrid;
 }
 

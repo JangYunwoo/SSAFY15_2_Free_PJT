@@ -162,7 +162,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   const selling = goal === 'sell';
   const priceOk = Number.isFinite(price) && price >= PRICE.min && price <= PRICE.max;
   const why = !draft ? '먼저 3D로 바꿔 주세요' : stale ? '그림이 바뀌었어요. 다시 3D로 바꿔 주세요' : !nm ? '작품 이름을 지어 주세요'
-    : selling && !priceOk ? `가격은 ${PRICE.min}~${PRICE.max}벨이에요` : null;
+    : selling && !priceOk ? `가격은 ${PRICE.min}~${PRICE.max}냥이에요` : null;
   const submit = async () => {
     if (why || busy) return;
     setBusy(true);
@@ -184,7 +184,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
       <div className="panel studio-panel">
         <div className="shop-head">
           <h2>✏️ 작업실 · {info.name} 만들기</h2>
-          <span className="pill shop-coins"><span className="coin" /><b>{player.coins.toLocaleString()}</b> 벨</span>
+          <span className="pill shop-coins"><span className="coin" /><b>{player.coins.toLocaleString()}</b> 냥</span>
           <button type="button" className="btn shop-x" onClick={onClose}>닫기</button>
         </div>
         <ol className="studio-steps">
@@ -205,7 +205,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
               <label className="btn studio-file">🖼️ 사진·이미지 넣기
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { importTopImage(event.target.files?.[0]); event.target.value = ''; }} />
               </label>
-              <small>배경을 지우고 서울섬 그림체에 맞는 3가지 후보를 만들어요. 원본은 서버에 저장하지 않아요.</small>
+              <small>배경을 지우고 동글스울 그림체에 맞는 3가지 후보를 만들어요. 원본은 서버에 저장하지 않아요.</small>
               {photo && <>
                 <div className="studio-photo-name"><b>{photo.name}</b>{photoAnalysis && <span>분리 확신 {photoAnalysis.confidence}%</span>}</div>
                 <div className="studio-photo-candidates" role="radiogroup" aria-label="이미지 스타일 후보">
@@ -271,10 +271,10 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
             {selling && <>
             <div className="opt"><span>가격</span>
               <div className="studio-price">
-                <button type="button" className="chip" onClick={() => setPrice((p) => Math.max(PRICE.min, (Number(p) || 0) - 50))} aria-label="50벨 내리기">−</button>
-                <input type="number" min={PRICE.min} max={PRICE.max} step={PRICE.step} value={price} onChange={(e) => setPrice(Math.round(Number(e.target.value)))} aria-label="가격 (벨)" />
-                <span>벨</span>
-                <button type="button" className="chip" onClick={() => setPrice((p) => Math.min(PRICE.max, (Number(p) || 0) + 50))} aria-label="50벨 올리기">+</button>
+                <button type="button" className="chip" onClick={() => setPrice((p) => Math.max(PRICE.min, (Number(p) || 0) - 50))} aria-label="50냥 내리기">−</button>
+                <input type="number" min={PRICE.min} max={PRICE.max} step={PRICE.step} value={price} onChange={(e) => setPrice(Math.round(Number(e.target.value)))} aria-label="가격 (냥)" />
+                <span>냥</span>
+                <button type="button" className="chip" onClick={() => setPrice((p) => Math.min(PRICE.max, (Number(p) || 0) + 50))} aria-label="50냥 올리기">+</button>
               </div>
             </div>
             <dl className="studio-money">

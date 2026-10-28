@@ -59,7 +59,7 @@ export function buildPitBuilding(
   canvas.width = W;
   canvas.height = gH + fH;
   const g = canvas.getContext('2d')!;
-  // 서울섬 그림체(islandLook): 크림 벽 · 민트 셔터 · 분홍 · 민트 줄 · 갈색 둥근 글씨 · 하늘색 유리
+  // 동글스울 그림체(islandLook): 크림 벽 · 민트 셔터 · 분홍 · 민트 줄 · 갈색 둥근 글씨 · 하늘색 유리
   const isl = islandLook.on;
   const C = isl
     ? { frame: '#fff1d8', shutter: '#bfe3c4', line: 'rgba(107,79,46,0.12)', open: '#fff6e2', fascia: '#fff6e2', red: '#f49aa8', green: '#8fd6c0', text: '#6b4f2e', g0: '#d4eefa', g1: '#a9d8ef', mullion: '#fff8ec' }

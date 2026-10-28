@@ -143,7 +143,7 @@ public class PropertyEconomyService {
         m.put("paybackMinutes", PropertyIncome.payback(price, net));
         m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
         m.put("status", status);
-        m.put("ownerName", owner == null ? "서울섬 분양소" : rs.getString("owner_name"));
+        m.put("ownerName", owner == null ? "동글스울 분양소" : rs.getString("owner_name"));
         List<String> blockers = new ArrayList<>();
         if ("AVAILABLE".equals(status)) {
             if (!"FARM".equals(rs.getString("property_class")) && buyer.held >= PropertyService.MAX_HELD) blockers.add("PROPERTY_LIMIT_REACHED");

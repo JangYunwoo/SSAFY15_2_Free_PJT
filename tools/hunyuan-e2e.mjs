@@ -4,7 +4,7 @@
 //
 //  node tools/hunyuan-e2e.mjs --base http://localhost:8080 [--images assets/test/hunyuan-10] [--timeout-min 6] [--out r.json]
 //  준비: 백엔드 local 프로필(ai-worker 를 GPU hunyuan 으로 같이 띄움), GENERATION_COST_COINS=0 이면 생성 비용 없음.
-//        저장 비용은 템플릿 가격 → --grant 로 테스트 회원에게 개발 DB 에서 벨을 넣는다 (로컬 개발 DB 에서만)
+//        저장 비용은 템플릿 가격 → --grant 로 테스트 회원에게 개발 DB 에서 냥을 넣는다 (로컬 개발 DB 에서만)
 //
 //  1) 고정 그림 N장을 차례로: 올리기 → 생성 접수 → 끝날 때까지 기다림 (한 장 --timeout-min 넘으면 취소하고 다음)
 //     장마다 결과 · 걸린 시간 · 삼각형 · 크기 · 실패 코드 · 템플릿 대체 여부

@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
-/** 어획 개체·판매·벨 원장을 서버에서 관리한다. 요청에 어종, 길이, 가격, 소유자를 받지 않는다. */
+/** 어획 개체·판매·냥 원장을 서버에서 관리한다. 요청에 어종, 길이, 가격, 소유자를 받지 않는다. */
 @Service
 public class FishingMarketService {
     private static final SecureRandom RANDOM = new SecureRandom();

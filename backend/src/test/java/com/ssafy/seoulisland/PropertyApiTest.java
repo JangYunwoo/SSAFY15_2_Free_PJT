@@ -37,13 +37,13 @@ class PropertyApiTest {
                 .content("{\"nickname\":\"" + nickname + "\",\"look\":{\"type\":\"human\"}}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         long id = mapper.readTree(body).get("id").asLong();
-        // 미니게임 기록은 이제 서버가 점수로 벨을 정한다 (S9) — 테스트 벨은 바로 넣는다
+        // 미니게임 기록은 이제 서버가 점수로 냥을 정한다 (S9) — 테스트 냥은 바로 넣는다
         if (coins > 0) players.findById(id).orElseThrow().earn(coins);
         return id;
     }
 
     @Test
-    void 시작_집은_소급_차감하지_않고_다른_집은_실제_벨로_한번만_구매한다() throws Exception {
+    void 시작_집은_소급_차감하지_않고_다른_집은_실제_냥으로_한번만_구매한다() throws Exception {
         long id = player("집주인", 2000);
         String url = "/api/players/" + id + "/properties";
         mvc.perform(get(url)).andExpect(status().isOk())
@@ -97,7 +97,7 @@ class PropertyApiTest {
                 .andExpect(jsonPath("$.message", is("구매한 개수보다 많이 놓을 수 없어요")));
         mvc.perform(post("/api/players/" + id + "/properties/garden/buy"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", is("벨이 모자라요")));
+                .andExpect(jsonPath("$.message", is("냥이 모자라요")));
         mvc.perform(get("/api/players/" + id + "/properties"))
                 .andExpect(jsonPath("$.layouts.sunny.length()", is(0)));
     }

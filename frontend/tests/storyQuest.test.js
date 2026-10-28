@@ -74,7 +74,7 @@ test('talk: 잠김·제안·진행·보상 대사가 서버 데이터에서 나�
   const it = { npcCode: 'A', giver: '해치 안내원', tag: '#000' };
   const offer = q.talk(it);
   assert.deepEqual(offer.choices, ['할게요!', '다음에']);
-  assert.ok(offer.lines.some((l) => l.includes('30벨')));
+  assert.ok(offer.lines.some((l) => l.includes('30냥')));
   const locked = q.talk({ ...it, npcCode: 'B', giver: '물결' });
   assert.ok(locked.lines.join('\n').includes("해치 안내원의 '첫 산책'"));
   q.runs = [run('S1', 'IN_PROGRESS', ['G'])];

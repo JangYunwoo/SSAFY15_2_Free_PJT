@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useUi } from '../game/ui.js';
 
-// 🚕 폰 택시 앱: 검색 → 가까운 순 목록 → 골라서 벨 내고 이동 (T 키로도 바로 열림)
+// 🚕 폰 택시 앱: 검색 → 가까운 순 목록 → 골라서 냥 내고 이동 (T 키로도 바로 열림)
 export function CabApp({ engine }) {
   const cab = useUi((s) => s.cab);
   const inputRef = useRef(null), listRef = useRef(null);
@@ -23,7 +23,7 @@ export function CabApp({ engine }) {
         {cab.list.length ? cab.list.map((d, i) => (
           <button key={`${d.cat}-${d.parcelId||d.name}`} type="button" className={`cab-row${i === cab.sel ? ' sel' : ''}`} disabled={d.near || d.poor || d.unplaced} onClick={() => engine.rideCab(i)}>
             <em className={`cat-${d.cat}`}>{d.cat}</em><b>{d.name}</b>
-            <span>{d.unplaced?'위치 등록 전':d.near ? '바로 근처' : d.poor ? '벨 모자람' : `${d.secs}초`}</span>{!d.free&&<i className="coin" />}<strong>{d.free?'무료':d.fare}</strong>
+            <span>{d.unplaced?'위치 등록 전':d.near ? '바로 근처' : d.poor ? '냥 모자람' : `${d.secs}초`}</span>{!d.free&&<i className="coin" />}<strong>{d.free?'무료':d.fare}</strong>
           </button>
         )) : <p className="cab-empty">찾는 곳이 없어요</p>}
       </div>

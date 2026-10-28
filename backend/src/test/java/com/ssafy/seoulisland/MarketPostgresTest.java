@@ -71,7 +71,7 @@ class MarketPostgresTest {
         }
         void fund(long amount) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(amount,player).update(); }
         long balance() throws Exception { return get("/me/wallet").path("coinBalance").asLong(); }
-        UUID design(String title) throws Exception { return uuid(post("/designs",Map.of("title",title,"description","서울섬 제작 디자인"),201),"id"); }
+        UUID design(String title) throws Exception { return uuid(post("/designs",Map.of("title",title,"description","동글스울 제작 디자인"),201),"id"); }
         JsonNode upload(UUID design,String template,byte[] bytes,int expected) throws Exception {
             String boundary="market-boundary";
             byte[] head=("--"+boundary+"\r\nContent-Disposition: form-data; name=\"templateId\"\r\n\r\n"+template+
@@ -137,7 +137,7 @@ class MarketPostgresTest {
             .header("X-Player-ID",buyer.player.toString()).POST(HttpRequest.BodyPublishers.noBody()).build();
         assertThat(buyer.http.send(right,HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(201);
         assertThat(buyer.balance()).isEqualTo(0); assertThat(seller.balance()).isEqualTo(95);
-        // 📱 만든 사람 메일함: 검수 승인 한 통 · 판매 한 통 (+95벨)
+        // 📱 만든 사람 메일함: 검수 승인 한 통 · 판매 한 통 (+95냥)
         assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='DESIGN_REVIEWED' AND data->>'status'='APPROVED'").param(seller.player).query(Long.class).single()).isEqualTo(1);
         assertThat(db.sql("SELECT data->>'earnings' FROM player_mail WHERE player_id=? AND kind='MARKET_SOLD'").param(seller.player).query(String.class).list()).containsExactly("95");
         assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=?").param(buyer.player).query(Long.class).single()).isZero();

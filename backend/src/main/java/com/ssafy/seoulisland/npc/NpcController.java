@@ -52,7 +52,7 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *   <li>{@code POST /api/v1/npcs/{code}/act { action, place?, game?, clock? }} → {@code 200 { ok, action, walk, place, followId, seq, speech, emotion, buttons[], end, speechId }}:
  *       대화창 버튼 행동. 못 하면 ok=false + 주민다운 거절 대사 (GPU 가 꺼져 있으면 같이 하기는 거절, D9). 모르는 행동 {@code 400 INVALID_ACTION}</li>
  *   <li>{@code POST /api/v1/npcs/{code}/request} → {@code 200 { state, speech, emotion, label, bells, coinBalance, gift, bond, speechId }}:
- *       [부탁 있어?] (설계 14-2 11단계). state asked 새 부탁 · wait 아직 · done 끝냄(벨 · 친밀도 +3) · none 오늘은 없음 · gift 단짝 선물</li>
+ *       [부탁 있어?] (설계 14-2 11단계). state asked 새 부탁 · wait 아직 · done 끝냄(냥 · 친밀도 +3) · none 오늘은 없음 · gift 단짝 선물</li>
  *   <li>{@code POST /api/v1/npcs/{code}/report { speech, mode, note?, reason? }} → {@code 200 { ok }}: 주민 대사 신고 (관리자 목록).
  *       대사가 비었거나 200자 넘으면 {@code 400 INVALID_REPORT}</li>
  *   <li>{@code POST /api/v1/npcs/{code}/listen} (multipart {@code audio}) → {@code 200 { text }}: 말로 걸기</li>
@@ -161,7 +161,7 @@ public class NpcController {
     }
 
     /**
-     * [부탁 있어?] (설계 14-2 11단계): 새 부탁 · 끝내기(벨 · 친밀도) · 단짝 선물. 벨은 서버 데이터로만 정한다 (본문 없음).
+     * [부탁 있어?] (설계 14-2 11단계): 새 부탁 · 끝내기(냥 · 친밀도) · 단짝 선물. 냥은 서버 데이터로만 정한다 (본문 없음).
      * 운영 기록 한 줄: {@code npc.turn npc=rangi mode=request ... action=done}
      */
     @PostMapping("/{code}/request")

@@ -79,7 +79,7 @@ export function aiCard(opts, coins) {
     disabled: !available,
     cost: costCoins,
     time: formatDuration(estimatedSeconds),
-    // 벨이 모자라도 들어가서 그림은 준비할 수 있다. 접수할 때 서버가 다시 막는다
+    // 냥이 모자라도 들어가서 그림은 준비할 수 있다. 접수할 때 서버가 다시 막는다
     short: available && costCoins != null && coins < costCoins,
   };
 }

@@ -159,7 +159,7 @@ public class MinigameService {
                     """).params(UUID.randomUUID(), playerId, game.id(), at, grace ? "LEGACY" : "REJECTED", at, score, grace ? null : "no_ticket").update();
             if (!grace) return rejected("no_ticket", score, playerId, game, balance);
             int best = best(playerId, game.id());
-            return new SubmitResult(true, "legacy", "화면을 새로 고치면 미니게임 벨을 받을 수 있어요. 이번 판은 점수만 기록했어요.",
+            return new SubmitResult(true, "legacy", "화면을 새로 고치면 미니게임 냥을 받을 수 있어요. 이번 판은 점수만 기록했어요.",
                     score, best, best == score && score > 0, 0, false, balance);
         }
         Optional<Run> found = db.sql("SELECT player_id, game_id, started_at, status, score, awarded_coins, input_mode FROM minigame_runs WHERE id=? FOR UPDATE")
@@ -169,7 +169,7 @@ public class MinigameService {
             return rejected("bad_ticket", score, playerId, game, balance);
         Run run = found.get();
         if (!"OPEN".equals(run.status())) {
-            // 응답을 못 받고 같은 판을 다시 보낸 경우: 처음 결과 그대로 (벨은 다시 주지 않음)
+            // 응답을 못 받고 같은 판을 다시 보낸 경우: 처음 결과 그대로 (냥은 다시 주지 않음)
             if ("ACCEPTED".equals(run.status()) && run.score() != null && run.score() == score) {
                 int best = best(playerId, game.id());
                 return new SubmitResult(true, "replay", null, score, best, false, run.coins(), false, balance);
@@ -187,7 +187,7 @@ public class MinigameService {
             return rejected(reason, score, playerId, game, balance);
         }
 
-        // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 벨 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
+        // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 냥 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
         long formula = GameCatalog.rewardFor(game.id(), score, run.inputMode());
         boolean handBonus = formula > GameCatalog.coinsFor(game.id(), score);
         long coins = rewardCap.clamp(playerId, formula, now);

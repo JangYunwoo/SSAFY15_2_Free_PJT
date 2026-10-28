@@ -34,9 +34,9 @@ export const api = {
   getPlayer: (id) => req('GET', `/players/${id}`),
   // 생김새·낚시 도감 저장
   update: (id, patch) => req('PATCH', `/players/${id}`, patch),
-  // 미니게임 결과 → 최고 기록·벨 반영, 내 순위
+  // 미니게임 결과 → 최고 기록·냥 반영, 내 순위
   submitRecord: (id, { gameId, score, coins }) => req('POST', `/players/${id}/records`, { gameId, score, coins }),
-  // 택시 요금 등 벨 쓰기
+  // 택시 요금 등 냥 쓰기
   spend: (id, amount, reason) => req('POST', `/players/${id}/spend`, { amount, reason }),
   // 도장 (팔각정 야경 등) — 처음 한 번만 보상
   stamp: (id, stampId) => req('POST', `/players/${id}/stamps/${stampId}`),

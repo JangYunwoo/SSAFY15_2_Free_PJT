@@ -19,7 +19,7 @@ import jakarta.persistence.Table;
 /**
  * 생성물의 외형 통일 규칙 (셰이더 · 머티리얼 · 팔레트).
  *
- * <p>서울섬 전체가 같은 룩을 유지하도록 STYLING 단계에서 이 프로필을 적용한다.
+ * <p>동글스울 전체가 같은 룩을 유지하도록 STYLING 단계에서 이 프로필을 적용한다.
  * (code, version) 이 유일하고, 현행본은 같은 code 중 ACTIVE 이면서 version 이 가장 큰 행이다.
  */
 @Entity

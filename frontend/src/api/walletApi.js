@@ -1,5 +1,5 @@
 // ============================================================
-//  MVP 2 가방·벨 내역 API — docs/erd-api-design.md 8.5
+//  MVP 2 가방·냥 내역 API — docs/erd-api-design.md 8.5
 //  모든 증감은 서버 원장(item_transactions · coin_transactions)에 남음. 여기서 바꾸는 건 택시 요금뿐
 // ============================================================
 import { call } from './v1.js';
@@ -16,7 +16,7 @@ export const walletApi = {
   coinTransactions: (cursor, size = 20) => call('GET', `/me/coin-transactions?size=${size}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
   // POST /api/v1/taxi-rides { destination, fare, x, z } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
   //  x, z: 내릴 자리 — 서버가 섬 위치(WebSocket)에서 거리로 요금을 다시 계산해 적게 내면 FARE_TOO_LOW. 내 부동산(parcelId)은 무료라 안 보냄
-  //  벨이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
+  //  냥이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
   rideTaxi: (destination, fare, key, parcelId, at, placeCode) => call('POST', '/taxi-rides', { destination, fare, ...(placeCode ? { placeCode } : {}), ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
 };
 
@@ -24,7 +24,7 @@ export const walletApi = {
 //  찾는 순서: 여기 따로 둔 것 → 텃밭 씨앗 · 작물(shared/crops.json) → 옷 · 소품 · 가구 · 얼굴(shared/customization.json · items.json)
 export const ITEMS = {
   FRUIT: { name: '과일', icon: '🍎' },
-  VEHICLE_TEMPLATE_SEOUL_CAR: { name: '서울섬 자동차', icon: '🚗' },
+  VEHICLE_TEMPLATE_SEOUL_CAR: { name: '동글스울 자동차', icon: '🚗' },
 };
 const KIND_ICON = { top: '👕', bottom: '👖', hat: '🧢', acc: '👓', furniture: '🛋️', hair: '💇', face: '🙂' };
 const FACE_ICON = { brows: '〰️', eyes: '👀', nose: '👃', mouth: '👄', cheek: '😊' }; // 성형외과 부위: eyes_sparkle → eyes
@@ -40,7 +40,7 @@ export const itemInfo = (it) => {
   return { name: it.name || k?.name || it.itemCode, icon: k?.icon || '📦' };
 };
 
-// 벨이 늘고 준 까닭 (coin_transactions.reason_type, docs/mvp.md)
+// 냥이 늘고 준 까닭 (coin_transactions.reason_type, docs/mvp.md)
 export const REASONS = {
   QUEST_REWARD: '퀘스트 보상',
   GAME_REWARD: '미니게임 보상',

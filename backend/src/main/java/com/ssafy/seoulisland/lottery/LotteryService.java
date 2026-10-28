@@ -32,7 +32,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 서울섬 은행 로또. 규칙은 {@link LotteryRules}.
+ * 동글스울 은행 로또. 규칙은 {@link LotteryRules}.
  *
  * <p>잠금 순서는 언제나 회차 행(draw_at 오름차순) → players 행이다.
  * 구매는 회차를 FOR SHARE 로 잡아 추첨과 겹치지 않게 하고, 추첨은 회차를 FOR UPDATE 로 잡아
@@ -187,7 +187,7 @@ public class LotteryService {
                         Map.of("maxTicketsPerRound", LotteryRules.MAX_TICKETS_PER_ROUND));
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
             if (balance < price)
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
             long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                     .params(price, p).query(Long.class).single();
             UUID ticket = UUID.randomUUID();
@@ -292,7 +292,7 @@ public class LotteryService {
             boolean won = prize > 0;
             mail.send(p, com.ssafy.seoulisland.mail.MailService.Kind.LOTTERY_RESULT,
                     won ? "🎉 로또 " + roundNo + "회 당첨!" : "로또 " + roundNo + "회 결과",
-                    won ? c[0] + "장 중 " + c[1] + "장이 당첨돼서 " + prize + "벨이 들어왔어요. 당첨 번호 " + numbers
+                    won ? c[0] + "장 중 " + c[1] + "장이 당첨돼서 " + prize + "냥이 들어왔어요. 당첨 번호 " + numbers
                         : "아쉽게도 " + c[0] + "장 모두 당첨되지 않았어요. 당첨 번호 " + numbers,
                     Map.of("roundNo", roundNo, "numbers", winning, "tickets", c[0], "won", c[1], "prize", prize), "lotto:" + id);
         });

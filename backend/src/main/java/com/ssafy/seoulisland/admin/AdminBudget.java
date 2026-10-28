@@ -32,7 +32,7 @@ public class AdminBudget {
         return limits.dailyIssueBudget();
     }
 
-    /** 오늘 캠페인으로 지급한 벨 + 실행 중 캠페인이 아직 안 준 몫(잡아 둔 예산). */
+    /** 오늘 캠페인으로 지급한 냥 + 실행 중 캠페인이 아직 안 준 몫(잡아 둔 예산). */
     public long usedToday() {
         Timestamp dayStart = Timestamp.from(QuestService.periodStart(Instant.now()));
         long issued = db.sql("""

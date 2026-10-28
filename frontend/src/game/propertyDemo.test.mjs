@@ -21,7 +21,7 @@ function serverFixture(coins = 2000) {
     async properties(id) { calls.push(['get', id]); return copy(); },
     async buyProperty(id, propertyId) {
       calls.push(['buyProperty', id, propertyId]);
-      if (state.player.coins < 1900) throw new Error('벨이 모자라요');
+      if (state.player.coins < 1900) throw new Error('냥이 모자라요');
       state.player.coins -= 1900;
       state.owned.push(propertyId);
       state.layouts[propertyId] = [];
@@ -29,7 +29,7 @@ function serverFixture(coins = 2000) {
     },
     async buyPropertyFurniture(id, itemId) {
       calls.push(['buyFurniture', id, itemId]);
-      if (state.player.coins < 300) throw new Error('벨이 모자라요');
+      if (state.player.coins < 300) throw new Error('냥이 모자라요');
       state.player.coins -= 300;
       state.player.inventory[itemId] = (state.player.inventory[itemId] || 0) + 1;
       return copy();
@@ -43,7 +43,7 @@ function serverFixture(coins = 2000) {
   return { save, api, calls };
 }
 
-test('집 구매는 서버 응답의 실제 벨과 소유권을 사용한다', async () => {
+test('집 구매는 서버 응답의 실제 냥과 소유권을 사용한다', async () => {
   const { save, api, calls } = serverFixture();
   const property = new PropertyDemo(save, api);
   await property.refresh();
@@ -57,11 +57,11 @@ test('집 구매는 서버 응답의 실제 벨과 소유권을 사용한다', a
   assert.equal(reconnected.owns('garden'), true);
 });
 
-test('서버가 구매를 거절하면 실제 벨과 소유권을 바꾸지 않는다', async () => {
+test('서버가 구매를 거절하면 실제 냥과 소유권을 바꾸지 않는다', async () => {
   const { save, api } = serverFixture(1000);
   const property = new PropertyDemo(save, api);
   await property.refresh();
-  await assert.rejects(property.buyProperty('garden'), /벨이 모자라요/);
+  await assert.rejects(property.buyProperty('garden'), /냥이 모자라요/);
   assert.equal(property.snapshot().coins, 1000);
   assert.equal(property.owns('garden'), false);
 });

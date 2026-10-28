@@ -1,7 +1,7 @@
 // ============================================================
 //  창작물 판매 (주민이 그린 옷·가구·자동차를 상점에 올려 팔기)
 //
-//  작품 · 판매 기록 · 벨 이동은 서버 거래소(api/marketApi.js · backend/docs/CREATION_MARKET.md)에 있음.
+//  작품 · 판매 기록 · 냥 이동은 서버 거래소(api/marketApi.js · backend/docs/CREATION_MARKET.md)에 있음.
 //  여기는 서버에서 받은 목록을 화면이 바로 읽을 수 있는 모양으로 들고 있는 곳 (화면 함수는 예전처럼 동기)
 //
 //  흐름: 그리기 → 3D로 바꾸기(변환 담당 · requestConversion) → 이름 짓고 '내가 갖기' 또는 '상점에 올려 팔기'
@@ -165,7 +165,7 @@ export const market = {
   // 입기·타기에 쓸 수 있는지: 내가 만든 것(검수 전이어도) · 산 것. 가구 놓기는 아직
   usable: (l) => !!l && l.status !== 'SUSPENDED' && l.usable !== false && (l.mine || l.owned)
     && (l.kind === 'car' || (['top', 'hair'].includes(l.kind) && l.status === 'APPROVED')),
-  // 서버가 벨을 옮기고(산 주민 → 만든 주민, 수수료 뺌) 사용권을 줌 → { paidCoins, creatorEarnings, platformFee, coinBalance }
+  // 서버가 냥을 옮기고(산 주민 → 만든 주민, 수수료 뺌) 사용권을 줌 → { paidCoins, creatorEarnings, platformFee, coinBalance }
   async buy(who, id, mayWrite = () => false) {
     const l = market.get(id);
     const r = await marketApi.buy(l.listingId, l.listingVersion, who.key, mayWrite);
@@ -188,7 +188,7 @@ export const market = {
     if (!l?.listingId || !l.active || l.review !== 'approved') return '판매가 끝난 작품이에요';
     if (l.mine) return '내가 만든 작품이에요';
     if (l.owned) return '이미 산 작품이에요';
-    if (coins < l.price) return '벨이 모자라요';
+    if (coins < l.price) return '냥이 모자라요';
     return null;
   },
 };

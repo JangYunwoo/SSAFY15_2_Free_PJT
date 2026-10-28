@@ -23,9 +23,9 @@
     {"text": "남산은 저녁에 올라가야 해. 섬 불빛이 한눈에 다 보여.", "emotion": "happy"},
     {"text": "길이 좀 가파르지만 꼭대기 바람이 시원해.", "emotion": "neutral"}
   ], "polish": "allow"},
-  {"id": "rangi.bell.1", "kind": "reply", "topic": "bell", "says": ["돈 어떻게 벌어?", "벨 어떻게 모아?"], "keys": ["돈", "벨", "벌어", "모아"], "replies": [
-    {"text": "벨은 일하거나 미니 놀이 하거나 물건 팔아서 벌어. 나는 늘 빠듯해.", "emotion": "neutral"},
-    {"text": "벨 버는 법은 내가 알려 줄게. 나도 배달과 심부름으로 시작했거든.", "emotion": "happy"}
+  {"id": "rangi.bell.1", "kind": "reply", "topic": "bell", "says": ["돈 어떻게 벌어?", "냥 어떻게 모아?"], "keys": ["돈", "냥", "벌어", "모아"], "replies": [
+    {"text": "냥은 일하거나 미니 놀이 하거나 물건 팔아서 벌어. 나는 늘 빠듯해.", "emotion": "neutral"},
+    {"text": "냥 버는 법은 내가 알려 줄게. 나도 배달과 심부름으로 시작했거든.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "rangi.house.1", "kind": "reply", "topic": "house", "says": ["집 사고 싶어", "집 어떻게 사?"], "keys": ["집사", "집을사", "집살", "내집", "집값"], "replies": [
     {"text": "집은 몽실 사장한테 물어봐. 골목 사정은 그분이 제일 잘 알아.", "emotion": "neutral"},

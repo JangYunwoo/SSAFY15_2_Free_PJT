@@ -134,7 +134,7 @@ export default function PhotoAnalysis({ vehicleAssetId, onPick, disabled }) {
   );
 }
 
-// 분석 후보 (10단계: 서울섬풍 디자인 3종을 먼저, 사진 색 그대로는 아래에).
+// 분석 후보 (10단계: 동글스울풍 디자인 3종을 먼저, 사진 색 그대로는 아래에).
 // 고르면 편집기에 저장 전 사본으로 열린다 (source image) — 저장하기 전에는 서버 정본이 바뀌지 않음
 export function CandidatePicker({ candidates, onPick, onAgain }) {
   if (!candidates.length) return <p className="garage-note">후보를 만들지 못했어요. <button type="button" className="btn" onClick={onAgain}>다른 사진</button></p>;
@@ -152,7 +152,7 @@ export function CandidatePicker({ candidates, onPick, onAgain }) {
   return (
     <div className="vc-candidates-wrap">
       {hint && <p className="garage-note">{hint}</p>}
-      {designsMade.length > 0 && <div className="vc-candidates" aria-label="서울섬풍 디자인">{designsMade.map(card)}</div>}
+      {designsMade.length > 0 && <div className="vc-candidates" aria-label="동글스울풍 디자인">{designsMade.map(card)}</div>}
       {candidates[0]?.metrics?.designFallback && <p className="garage-note">디자인을 만들지 못해 사진 색 그대로의 결과만 보여 드려요.</p>}
       {analysis.length > 0 && <>
         <small className="vc-cap">사진 색 그대로</small>

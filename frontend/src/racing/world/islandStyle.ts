@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { gradientMap, soft } from '../../game/toon.js';
 
 /**
- * 레이싱 맵을 서울섬 그림체로: 서킷 · 주변(건물 · 관람석 · 광고판 · 땅 · 나무)의 재질을 섬과 같은 3단 툰 재질로 바꾼다.
+ * 레이싱 맵을 동글스울 그림체로: 서킷 · 주변(건물 · 관람석 · 광고판 · 땅 · 나무)의 재질을 섬과 같은 3단 툰 재질로 바꾼다.
  * - 색은 섬 파스텔 쪽으로 (game/toon.js `soft`) · 무늬(map) · 정점색 · 투명 · 빛나는 색은 그대로 옮김
  * - 섬처럼 톤 매핑을 받지 않음 (`toneMapped: false`) — 차(PBR · ACES)는 바꾸지 않아 지금 모습 그대로
  * - 셰이더를 덧붙인 재질(땅 무늬 GroundShading · 건물 외벽 Buildings · 관중 Crowd)은 그 덧붙임을 그대로 가져감

@@ -4,9 +4,9 @@ import { sfx } from '../game/sfx.js';
 import { walletApi, itemInfo, REASONS } from '../api/walletApi.js';
 import { fishingApi } from '../api/fishingApi.js';
 
-// 🎒 가방 · 🪙 벨 내역 (MVP 2, 서버 /api/v1/me/...): HUD 벨을 누르거나 I 키로 열고 Esc·I 로 닫음
+// 🎒 가방 · 🪙 냥 내역 (MVP 2, 서버 /api/v1/me/...): HUD 냥을 누르거나 I 키로 열고 Esc·I 로 닫음
 //  ui.bag = { tab: 'items' | 'coins' }
-const TABS = [['items', '🎒 가방'], ['fish', '🐟 생선'], ['coins', '🪙 벨 내역']];
+const TABS = [['items', '🎒 가방'], ['fish', '🐟 생선'], ['coins', '🪙 냥 내역']];
 
 export default function BagPanel({ engine }) {
   const bag = useUi((s) => s.bag);
@@ -38,7 +38,7 @@ function Bag({ engine, tab }) {
       .catch((e) => alive.current && setItems({ state: 'error', error: why(e) }));
   }, []);
 
-  // 벨 내역: 탭을 처음 열 때 한 번만 잔액 + 첫 20개
+  // 냥 내역: 탭을 처음 열 때 한 번만 잔액 + 첫 20개
   useEffect(() => {
     if (tab !== 'coins' || coinsAsked.current) return;
     coinsAsked.current = true;
@@ -69,7 +69,7 @@ function Bag({ engine, tab }) {
   };
 
   return (
-    <div id="bagPanel" className="panel" role="dialog" aria-label="가방과 벨 내역">
+    <div id="bagPanel" className="panel" role="dialog" aria-label="가방과 냥 내역">
       <div className="bag-head">
         <div className="auth-tabs" role="tablist">
           {TABS.map(([k, t]) => (
@@ -91,7 +91,7 @@ function FishItems({ fish }) {
   if (!fish.list.length) return <p className="bag-empty">아직 잡아 보관한 생선이 없어요.</p>;
   return <ul className="bag-items fish-bag-items">{fish.list.map((item) => <li key={item.id}>
     <span className="bag-icon" aria-hidden="true" style={{ color: item.color }}>🐟</span>
-    <b>{item.name}</b><em>{item.lengthCm}cm · {item.salePrice.toLocaleString()}벨</em>
+    <b>{item.name}</b><em>{item.lengthCm}cm · {item.salePrice.toLocaleString()}냥</em>
   </li>)}</ul>;
 }
 
@@ -117,12 +117,12 @@ const when = (iso) => {
 };
 
 function Coins({ coins, onMore }) {
-  if (coins.state === 'idle' || coins.state === 'loading') return <p className="bag-empty">벨 내역을 불러오는 중…</p>;
+  if (coins.state === 'idle' || coins.state === 'loading') return <p className="bag-empty">냥 내역을 불러오는 중…</p>;
   if (coins.state === 'error') return <p className="bag-empty">{coins.error}</p>;
   return (
     <>
-      <p className="bag-balance"><span className="coin" />지금 <b>{coins.balance.toLocaleString()}</b> 벨</p>
-      {!coins.list.length ? <p className="bag-empty">아직 벨이 오간 기록이 없어요.</p> : (
+      <p className="bag-balance"><span className="coin" />지금 <b>{coins.balance.toLocaleString()}</b> 냥</p>
+      {!coins.list.length ? <p className="bag-empty">아직 냥이 오간 기록이 없어요.</p> : (
         <ul className="bag-coins">
           {coins.list.map((t) => (
             <li key={t.id}>

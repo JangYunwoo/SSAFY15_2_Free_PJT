@@ -85,7 +85,7 @@ function ItemShop({ engine, player, kind }) {
           setSelected(item.id);
           if (face) tryOn({ ...trial, [slot]: item.id });
           else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
-        }}>{WEAR.includes(slot) || slot === 'hairItem' ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{icons[slot]}</span>}<b>{item.name}</b><span>{item.price}벨</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
+        }}>{WEAR.includes(slot) || slot === 'hairItem' ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{icons[slot]}</span>}<b>{item.name}</b><span>{item.price}냥</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
       })}</div>
       {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>가진 아이템이 없어요. 상점에서 먼저 구매해 주세요.</p>}
       {slot === 'furniture' && selected && <FurniturePreview itemId={selected} />}
@@ -93,7 +93,7 @@ function ItemShop({ engine, player, kind }) {
         const item = CUSTOM_ITEMS[selected], count = player.inventory[selected] || 0;
         const placed = player.house.filter((h) => h.itemId === selected).length;
         return <div className="shop-foot"><b>{item.name}</b>
-          {!ownedOnly && (slot === 'furniture' || !count) && <button className="btn green" disabled={player.coins < item.price} onClick={() => action(() => engine.buy(item.id))}>{player.coins < item.price ? '벨 부족' : count ? '하나 더 구매' : '구매'} · {item.price}벨</button>}
+          {!ownedOnly && (slot === 'furniture' || !count) && <button className="btn green" disabled={player.coins < item.price} onClick={() => action(() => engine.buy(item.id))}>{player.coins < item.price ? '냥 부족' : count ? '하나 더 구매' : '구매'} · {item.price}냥</button>}
           {count > 0 && slot !== 'furniture' && <button className="btn green" disabled={player.look[slot] === item.id} onClick={() => action(() => engine.changeLook({ [slot]: item.id }, 'wear'))}>장착</button>}
           {kind === 'homeEdit' && <button className="btn green" disabled={count <= placed} onClick={() => engine.startPlacing(item.id)}>배치 · 남은 {count - placed}개</button>}
         </div>;
@@ -102,7 +102,7 @@ function ItemShop({ engine, player, kind }) {
         <span className="shop-sel">입어 보는 중: {trying.map((it) => it.name).join(' · ')}</span>
         <button className="btn" onClick={() => { setTrial({}); setSelected(null); engine.previewLook({}); }}>그만 보기</button>
         <button className="btn green" disabled={trialDone || player.coins < trialCost} onClick={applyAll}>
-          {trialDone ? '모두 장착 중' : player.coins < trialCost ? '벨 부족' : trialCost ? `모두 구매·장착 · ${trialCost}벨` : '모두 장착'}
+          {trialDone ? '모두 장착 중' : player.coins < trialCost ? '냥 부족' : trialCost ? `모두 구매·장착 · ${trialCost}냥` : '모두 장착'}
         </button>
       </div>}
       {slot !== 'furniture' && <button className="btn" onClick={() => {

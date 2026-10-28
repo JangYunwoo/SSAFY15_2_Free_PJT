@@ -7,7 +7,7 @@ import {createBattleTrainingSettings} from './battleTrainingOptions.js';
 export function openBattleSettings(game,onClose=()=>{},initialSection='screen') {
   game.settingsDialog?.close();
   const dialog=document.createElement('dialog');dialog.className='battle-settings battle-settings-s3';dialog.setAttribute('aria-labelledby','battle-settings-title');
-  dialog.innerHTML='<header><span>서울섬 · 나에게 맞는 플레이</span><h2 id="battle-settings-title">플레이 설정</h2><p>바꾸면 바로 적용돼요. 보기 편한 화면과 조작을 골라 주세요.</p></header><div class="battle-settings-body"><nav class="battle-settings-nav" role="tablist" aria-label="설정 분류" aria-orientation="vertical"></nav><div class="battle-settings-fields"></div></div><footer><p class="battle-settings-message" role="status">설정을 바꾸면 저장 여부를 알려드려요.</p><div class="battle-settings-actions"></div></footer>';
+  dialog.innerHTML='<header><span>동글스울 · 나에게 맞는 플레이</span><h2 id="battle-settings-title">플레이 설정</h2><p>바꾸면 바로 적용돼요. 보기 편한 화면과 조작을 골라 주세요.</p></header><div class="battle-settings-body"><nav class="battle-settings-nav" role="tablist" aria-label="설정 분류" aria-orientation="vertical"></nav><div class="battle-settings-fields"></div></div><footer><p class="battle-settings-message" role="status">설정을 바꾸면 저장 여부를 알려드려요.</p><div class="battle-settings-actions"></div></footer>';
   const fields=dialog.querySelector('.battle-settings-fields'),message=dialog.querySelector('.battle-settings-message');
   message.tabIndex=0;
   const nav=dialog.querySelector('.battle-settings-nav'),sections={},tabs={};let selectedSection=initialSection;
@@ -36,7 +36,7 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   const commit=()=>{const saved=game.persistControls();message.textContent=saved?'설정을 저장했어요.':'이번 세션에 적용했어요. 브라우저 저장은 사용할 수 없어요.';};
   const layouts=document.createElement('fieldset');layouts.className='battle-layout-settings';
   const legend=document.createElement('legend');legend.textContent='HUD 배치';
-  const layoutHelp=document.createElement('p');layoutHelp.textContent='서울섬 스타일은 그대로, 보기 편한 위치를 골라 주세요. 선택하면 바로 적용됩니다.';
+  const layoutHelp=document.createElement('p');layoutHelp.textContent='동글스울 스타일은 그대로, 보기 편한 위치를 골라 주세요. 선택하면 바로 적용됩니다.';
   layouts.append(legend,layoutHelp);
   const selectedLayout=normalizeBattleControls(game.controls).hudLayout;
   for(const {id,name,description} of BATTLE_HUD_LAYOUTS){

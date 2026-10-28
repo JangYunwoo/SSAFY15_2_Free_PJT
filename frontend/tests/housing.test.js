@@ -47,7 +47,7 @@ test('furniture purchase retries with one key and updates the active home allowa
   assert.equal(h.allowance('sofa_mint'), 1);
   assert.equal(bought.coinBalance, 880);
   assert.equal(s.furnitureKeys[0], s.furnitureKeys[1]);
-  s.furniturePurchaseResult = () => { throw fail(422, 'INSUFFICIENT_COIN', '벨이 모자랍니다.', { coinBalance: 5 }); };
+  s.furniturePurchaseResult = () => { throw fail(422, 'INSUFFICIENT_COIN', '냥이 모자랍니다.', { coinBalance: 5 }); };
   assert.equal((await h.buyFurniture('sofa_mint')).coinBalance, 5);
   assert.notEqual(s.furnitureKeys[1], s.furnitureKeys[2]);
 });
@@ -62,7 +62,7 @@ test('purchase retries reuse the idempotency key only for unanswered requests', 
 
   s.purchaseResult = () => { throw fail(422, 'INSUFFICIENT_COIN', 'x', { coinBalance: 10 }); };
   const poor = await h.buy('p1');
-  assert.deepEqual([poor.ok, poor.message, poor.coinBalance], [false, '벨이 모자라요', 10]);
+  assert.deepEqual([poor.ok, poor.message, poor.coinBalance], [false, '냥이 모자라요', 10]);
   s.purchaseResult = () => { throw fail(409, 'PARCEL_SOLD'); };
   assert.equal((await h.buy('p1')).message, '다른 주민이 먼저 산 집이에요');
   assert.notEqual(s.keys[2], s.keys[3]); // 서버가 답한 거절 뒤에는 새 키

@@ -68,7 +68,7 @@ class DrawnVehicleApiTest {
         return b;
     }
 
-    /** 저장 비용(200벨)만큼 먼저 채워 두고 저장 — 비용 자체는 {@link #저장_비용} 이 따로 본다 */
+    /** 저장 비용(200냥)만큼 먼저 채워 두고 저장 — 비용 자체는 {@link #저장_비용} 이 따로 본다 */
     private Res create(Player p, Map<String, Object> body, String k) {
         jdbc.update("UPDATE players SET coin_balance = coin_balance + ? WHERE id = ?::uuid", DrawnVehicleRules.SAVE_COST, p.id());
         return fx().call(p, "POST", PATH, body, k);
@@ -112,7 +112,7 @@ class DrawnVehicleApiTest {
     }
 
     @Test
-    @DisplayName("저장 비용: 200벨 차감 · 원장 1건 (같은 키 재시도는 차감 없음), 모자라면 422 · 저장 안 됨, 지워도 환불 없음")
+    @DisplayName("저장 비용: 200냥 차감 · 원장 1건 (같은 키 재시도는 차감 없음), 모자라면 422 · 저장 안 됨, 지워도 환불 없음")
     void 저장_비용() {
         Player me = fx().newPlayer();
         jdbc.update("UPDATE players SET coin_balance = 250 WHERE id = ?::uuid", me.id());

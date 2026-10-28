@@ -43,6 +43,6 @@ test('solo create and result routes never submit browser score or coin amounts',
   assert.deepEqual(calls,[['POST','/survival/solo',{art:{pixels:[1]}}],['POST','/survival/rooms/one/result',{}]]);
 } );
 test('receipt rows explain daily cap reduction and unranked runs',()=>{
-  assert.ok(survivalRewardRows(receipt).some((r)=>r[1]==='10 / 190벨'));
+  assert.ok(survivalRewardRows(receipt).some((r)=>r[1]==='10 / 190냥'));
   assert.ok(survivalRewardRows({...receipt,ranked:false}).some((r)=>r[1].includes('미등록')));
 });

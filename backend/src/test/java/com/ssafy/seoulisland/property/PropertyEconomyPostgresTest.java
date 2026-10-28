@@ -141,7 +141,7 @@ class PropertyEconomyPostgresTest {
     static final Map<String, String> TYPE = Map.of("SMALL_GARAGE", "STUDIO", "WORKSHOP", "DELUXE", "APARTMENT", "PENTHOUSE");
 
     // 실제 매물은 V20261026012038 부터 보유 수익 0 (사고팔기만). 계산 엔진(PropertyIncome · 정산 · 압류 정산)은 남아 있어서
-    // 엔진을 검사하려고 테스트 필지에만 수익을 준다: 아파트 순 25벨/분 · 정비소 순 6벨/분 (예전 등급 값)
+    // 엔진을 검사하려고 테스트 필지에만 수익을 준다: 아파트 순 25냥/분 · 정비소 순 6냥/분 (예전 등급 값)
     static final Map<String, long[]> RATES = Map.of("APARTMENT", new long[] {40, 15}, "WORKSHOP", new long[] {9, 3});
 
     UUID parcel(String propertyClass, long price) {
@@ -190,7 +190,7 @@ class PropertyEconomyPostgresTest {
         UUID id = parcel("APARTMENT", 1500);
         String route = "/properties/" + id + "/market";
         var initial = u.call("GET", route, null, null, 200);
-        assertThat(initial.path("ownerName").asText()).isEqualTo("서울섬 분양소");
+        assertThat(initial.path("ownerName").asText()).isEqualTo("동글스울 분양소");
         assertThat(initial.path("history").size()).isEqualTo(1);
         assertThat(initial.path("history").get(0).path("price").asLong()).isEqualTo(1500);
         db.sql("UPDATE property_parcels SET name=name, base_price=base_price WHERE id=?").param(id).update();

@@ -105,7 +105,7 @@ public class PropertyService {
         }
         long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
         if (balance < price)
-            throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+            throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
 
         long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                 .params(price, p).query(Long.class).single();
@@ -236,7 +236,7 @@ public class PropertyService {
             long price = item.price();
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
             if (balance < price)
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
 
             String code = FURNITURE_CODE_PREFIX + itemId;
             db.sql("""

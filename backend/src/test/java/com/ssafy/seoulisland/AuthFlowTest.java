@@ -168,7 +168,7 @@ class AuthFlowTest {
     }
 
     @Test
-    @DisplayName("닉네임 변경은 10000벨을 원장에 남기며 중복과 잔액 부족을 거절한다")
+    @DisplayName("닉네임 변경은 10000냥을 원장에 남기며 중복과 잔액 부족을 거절한다")
     void paidNicknameChange() {
         String suffix = uniqueSuffix();
         String loginId = "nick" + suffix;

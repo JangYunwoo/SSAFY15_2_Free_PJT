@@ -38,7 +38,7 @@
   ], "polish": "allow"},
   {"id": "flight.bell.1", "topic": "bell", "replies": [
     {"text": "비행 일로 법니다. 쓰는 곳은 정해 두고, 남는 건 모읍니다.", "emotion": "neutral"},
-    {"text": "벨은 계획적으로 쓰면 모입니다. 큰돈 일은 섬 관리소에 물어보십시오.", "emotion": "neutral"}
+    {"text": "냥은 계획적으로 쓰면 모입니다. 큰돈 일은 섬 관리소에 물어보십시오.", "emotion": "neutral"}
   ]},
   {"id": "flight.lights.1", "topic": "lights", "replies": [
     {"text": "위에서 보는 섬 밤 불빛은 길을 그린 지도 같습니다.", "emotion": "happy"},

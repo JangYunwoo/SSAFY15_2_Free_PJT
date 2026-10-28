@@ -142,7 +142,7 @@ async function online() {
   await uploadAndAsk(carPng);
   const ask = await text('#garage .ai-confirm');
   out('만들기 전 확인: 그림 · 비용 · 시간 · 형식 · 권장/피할 그림 · 환불 규칙',
-    /100 벨/.test(ask) && /약 1분/.test(ask) && /PNG · JPEG · WebP/.test(ask) && /피해 주세요/.test(ask) && /돌려드려요/.test(ask) && !!(await evaluate(`document.querySelector('#garage .ai-confirm img')?.src`)), { ask });
+    /100 냥/.test(ask) && /약 1분/.test(ask) && /PNG · JPEG · WebP/.test(ask) && /피해 주세요/.test(ask) && /돌려드려요/.test(ask) && !!(await evaluate(`document.querySelector('#garage .ai-confirm img')?.src`)), { ask });
   const shotAsk = await shot('01-confirm');
   await confirmDouble();
   await waitFor('document.querySelector("#garage .ai-steps") || document.querySelector("#garage .ai-result")', 20000, 100);
@@ -183,9 +183,9 @@ async function online() {
   const fail = await text('#garage .ai-failure');
   const shotFail = await shot('04-input-failure-refund');
   const l3 = ledger(pid);
-  out('입력 실패: 그림 고치는 방법 · 다시 시도 없음 · 환불 표시', /자동차를 찾지 못했어요/.test(fail) && /그림 고치기/.test(fail) && !/다시 시도/.test(fail) && /100 벨을 돌려드렸어요/.test(fail) && /바로 탈것 만들기/.test(fail), { fail });
+  out('입력 실패: 그림 고치는 방법 · 다시 시도 없음 · 환불 표시', /자동차를 찾지 못했어요/.test(fail) && /그림 고치기/.test(fail) && !/다시 시도/.test(fail) && /100 냥을 돌려드렸어요/.test(fail) && /바로 탈것 만들기/.test(fail), { fail });
   await waitFor(`document.querySelector('#garage .shop-coins b')?.textContent === '400'`, 8000, 200).catch(() => {});
-  out('화면 벨도 서버 잔액(400)', Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) === 400, { shown: Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) });
+  out('화면 냥도 서버 잔액(400)', Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) === 400, { shown: Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) });
   out('원장: 차감 2 · 환불 1 · 잔액 400 · 원장 합 -100', l3.charges === 2 && l3.refunded === 1 && l3.captured === 1 && l3.held === 0 && l3.balance === 400 && l3.legs === -100, l3);
   return [shotAsk, shotSteps, shotResult, shotFail].filter(Boolean);
 }
@@ -235,9 +235,9 @@ async function offline() {
   const c = await text('#garage .ai-failure');
   const shotCancel = await shot('02-cancelled-refund');
   const l = ledger(pid);
-  out('취소: "취소했어요" · 100 벨 환불 표시', /취소했어요/.test(c) && /100 벨을 돌려드렸어요/.test(c), { c });
+  out('취소: "취소했어요" · 100 냥 환불 표시', /취소했어요/.test(c) && /100 냥을 돌려드렸어요/.test(c), { c });
   await waitFor(`document.querySelector('#garage .shop-coins b')?.textContent === '500'`, 8000, 200).catch(() => {});
-  out('화면 벨도 환불된 잔액(500)', Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) === 500, { shown: Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) });
+  out('화면 냥도 환불된 잔액(500)', Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) === 500, { shown: Number((await text('#garage .shop-coins b'))?.replace(/,/g, '')) });
   out('원장: 차감 1 · 환불 1 · 잔액 500 · 원장 합 0', l.charges === 1 && l.refunded === 1 && l.balance === 500 && l.legs === 0, l);
   return [shotQueue, shotCancel];
 }

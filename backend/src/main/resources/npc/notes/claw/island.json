@@ -27,7 +27,7 @@
     {"text": "홍대 놀이터 거리 공연. 레미 노래도 거기서 들을 수 있어.", "emotion": "happy"}
   ]},
   {"id": "claw.bell.1", "topic": "bell", "replies": [
-    {"text": "인형뽑기 가게로 벌지. 반대로 내가 뽑느라 쓰는 벨도 꽤 돼.", "emotion": "neutral"},
+    {"text": "인형뽑기 가게로 벌지. 반대로 내가 뽑느라 쓰는 냥도 꽤 돼.", "emotion": "neutral"},
     {"text": "미니 놀이 해서 모아 봐. 큰돈은 섬 관리소 일이고 나는 잘 몰라.", "emotion": "neutral"}
   ]},
   {"id": "claw.lights.1", "topic": "lights", "replies": [

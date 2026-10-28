@@ -19,7 +19,7 @@ export default function PropertyPanel({ engine, inside }) {
   return <section id="propertyPanel" className="panel" aria-label={title}>
     <div className="shop-head">
       <h2>{title}</h2>
-      <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
+      <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 냥</span>
       <button type="button" className="btn shop-x" onClick={() => engine.closeProperties()}>닫기</button>
     </div>
     {demo?.error && <p className="shop-desc">{demo.error}</p>}
@@ -30,9 +30,9 @@ export default function PropertyPanel({ engine, inside }) {
         const owned = demo.owned.includes(property.id);
         return <article className="property-card" key={property.id}>
           <span className="property-icon" style={{ background: property.accent }}>{property.icon}</span>
-          <div><b>{property.name}</b><small>{property.description}</small><span className="item-price"><i className="coin" />{property.price.toLocaleString()} 벨</span></div>
+          <div><b>{property.name}</b><small>{property.description}</small><span className="item-price"><i className="coin" />{property.price.toLocaleString()} 냥</span></div>
           {owned ? <button type="button" className="btn green" disabled={!demo.online || busy} onClick={() => engine.enterDemoProperty(property.id)}>입장</button>
-            : <button type="button" className="btn green" disabled={busy || !demo.online || coins < property.price} onClick={() => engine.buyDemoProperty(property.id)}>{coins < property.price ? '벨이 모자라요' : '구매'}</button>}
+            : <button type="button" className="btn green" disabled={busy || !demo.online || coins < property.price} onClick={() => engine.buyDemoProperty(property.id)}>{coins < property.price ? '냥이 모자라요' : '구매'}</button>}
         </article>;
       })}
       <p className="shop-desc">집을 선택해 입장하면 가구를 구매하고 배치할 수 있어요.</p>
@@ -43,8 +43,8 @@ export default function PropertyPanel({ engine, inside }) {
         {tab === 'decorate' && visibleFurniture.length === 0 && <p className="shop-desc">배치 가능한 가구가 없어요. 가구를 더 구매하거나 놓인 가구를 옮겨 주세요.</p>}
         {visibleFurniture.map((item) => <article className="property-card" key={item.id}>
           <span className="property-icon">{item.icon}</span>
-          <div><b>{item.name}</b><small>보유 {demo.inventory[item.id] || 0}개 · 배치 가능 {available(item.id)}개</small>{tab === 'furniture' && <span className="item-price"><i className="coin" />{item.price.toLocaleString()} 벨</span>}</div>
-          {tab === 'furniture' ? <button type="button" className="btn green" disabled={busy || !demo.online || coins < item.price} onClick={() => engine.buyDemoFurniture(item.id)}>{coins < item.price ? '벨이 모자라요' : '구매'}</button>
+          <div><b>{item.name}</b><small>보유 {demo.inventory[item.id] || 0}개 · 배치 가능 {available(item.id)}개</small>{tab === 'furniture' && <span className="item-price"><i className="coin" />{item.price.toLocaleString()} 냥</span>}</div>
+          {tab === 'furniture' ? <button type="button" className="btn green" disabled={busy || !demo.online || coins < item.price} onClick={() => engine.buyDemoFurniture(item.id)}>{coins < item.price ? '냥이 모자라요' : '구매'}</button>
             : <button type="button" className="btn green" disabled={!demo.online || !inside || !active || available(item.id) <= 0} onClick={() => engine.startPlacing(item.id)}>배치</button>}
         </article>)}
       </div>
