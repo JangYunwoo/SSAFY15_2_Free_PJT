@@ -15,6 +15,10 @@
 # 테스트가 실패해도 머지는 막지 않는다 (프로젝트 설정 "파이프라인 성공 시에만 머지" 꺼짐).
 # 테스트가 도는 중에 바로 머지하려면: glab mr merge --auto-merge=false
 workflow:
+  # main 머지가 연달아 들어오면 아직 시작하지 않은 예전 배포는 취소하고 최신 커밋만 남긴다.
+  # 이미 실행 중인 배포는 중간에 끊지 않는다. blue/green 전환 도중 취소되면 운영 상태가 애매해질 수 있다.
+  auto_cancel:
+    on_new_commit: conservative
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
@@ -96,6 +100,7 @@ frontend-test:
 # EC2 배포. main 에 push 되면 shell runner(tag: ec2-deploy)가 바로 실행한다. 실패하면 이전 버전이 계속 서비스한다.
 deploy-ec2:
   stage: deploy
+  interruptible: false
   tags:
     - ec2-deploy
   rules:

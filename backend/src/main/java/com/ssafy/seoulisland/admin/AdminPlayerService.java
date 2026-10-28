@@ -57,13 +57,15 @@ public class AdminPlayerService {
         this.json = json;
     }
 
-    /** 목록 거르기: 전체 · 지금 접속 · 최근 7일 가입 · 베타 테스터 · 관리자 · 정지 */
+    /** 목록 거르기: 기본 활성 계정 · 지금 접속 · 최근 7일 가입 · 베타 테스터 · 관리자 · 정지 · 삭제 · 전체 기록. */
     private static final Map<String, String> FILTERS = Map.of(
-            "online", "EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)",
-            "new", "p.created_at >= now() - interval '7 days'",
-            "beta", "p.beta_tester",
-            "admin", "a.role = 'ADMIN'",
-            "suspended", "a.status = 'SUSPENDED'");
+            "online", "a.status = 'ACTIVE' AND EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)",
+            "new", "a.status = 'ACTIVE' AND p.created_at >= now() - interval '7 days'",
+            "beta", "a.status = 'ACTIVE' AND p.beta_tester",
+            "admin", "a.status = 'ACTIVE' AND a.role = 'ADMIN'",
+            "suspended", "a.status = 'SUSPENDED'",
+            "deleted", "a.status = 'DELETED'",
+            "all", "TRUE");
     /** 목록 순서: 최근 가입 · 오래된 가입 · 잔액 많은 순 · 최근 접속 순 */
     private static final Map<String, String> SORTS = Map.of(
             "recent", "p.created_at DESC",
@@ -72,7 +74,7 @@ public class AdminPlayerService {
             "seen", "last_seen DESC NULLS LAST, p.created_at DESC");
 
     /**
-     * 유저 목록. 검색어가 없으면 전체를 {@code sort} 순서로 {@link #SEARCH_LIMIT} 명씩 ({@code offset} 부터).
+     * 유저 목록. 검색어가 없으면 활성 계정을 {@code sort} 순서로 {@link #SEARCH_LIMIT} 명씩 ({@code offset} 부터).
      * 검색어는 닉네임 일부 · 로그인 id(GitLab id 포함) · 플레이어 id · 섬 공개 번호(지금 섬에 있는 사람만).
      */
     @Transactional(readOnly = true)
@@ -93,9 +95,7 @@ public class AdminPlayerService {
             params.add(query);
         }
         String condition = FILTERS.get(filter == null ? "" : filter);
-        if (condition != null) {
-            where.add(condition);
-        }
+        where.add(condition == null ? "a.status = 'ACTIVE'" : condition);
         String order = SORTS.getOrDefault(sort == null ? "" : sort, SORTS.get("recent"));
         params.add(SEARCH_LIMIT + 1);
         params.add(Math.max(0, offset));
@@ -124,7 +124,32 @@ public class AdminPlayerService {
             UUID exact = id;
             rows.sort((x, y) -> Boolean.compare(exact.equals(y.get("id")), exact.equals(x.get("id"))));
         }
-        return Map.of("players", more ? rows.subList(0, SEARCH_LIMIT) : rows, "hasMore", more);
+        return Map.of(
+                "players", more ? rows.subList(0, SEARCH_LIMIT) : rows,
+                "hasMore", more,
+                "summary", summary(),
+                "updatedAt", Instant.now().toString());
+    }
+
+    /** 관리자 회원 화면 상단에 표시할 현재 계정 현황. 삭제 계정은 활성 수치와 분리한다. */
+    private Map<String, Object> summary() {
+        return db.sql("""
+                SELECT count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER') AS active_users,
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN') AS active_admins,
+                       count(*) FILTER (WHERE a.status = 'DELETED') AS deleted_accounts,
+                       count(*) AS total_accounts,
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER' AND EXISTS (
+                           SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)) AS online_users,
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN' AND EXISTS (
+                           SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)) AS online_admins
+                  FROM players p JOIN accounts a ON a.id = p.account_id
+                """).query((rs, i) -> Map.<String, Object>of(
+                        "activeUsers", rs.getLong("active_users"),
+                        "activeAdmins", rs.getLong("active_admins"),
+                        "onlineUsers", rs.getLong("online_users"),
+                        "onlineAdmins", rs.getLong("online_admins"),
+                        "deletedAccounts", rs.getLong("deleted_accounts"),
+                        "totalAccounts", rs.getLong("total_accounts"))).single();
     }
 
     /**
