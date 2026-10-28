@@ -57,6 +57,28 @@ class LayaChatModeratorTest {
         assertThat(moderator.classify("안녕하세요").abusive()).isFalse();
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"ㅇㅇ", "뭐해", "어디야", "나 왔어", "배틀 하자", "okay"})
+    void saturatedModelScoreDoesNotCensorOrdinaryChat(String text) {
+        response = "{\"answers\":{\"abuse\":{\"noul\":1.0}}}";
+        var decision = moderator.classify(text);
+        assertThat(decision.abusive()).as(text).isFalse();
+        assertThat(decision.probability()).isEqualTo(1.0);
+        assertThat(decision.basis()).isEqualTo("RULES");
+        assertThat(decision.model()).isEqualTo("multilingual");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(doubles = {0.0, 1.0})
+    void explicitProfanityOwnsCensorshipRegardlessOfModelScore(double probability) {
+        response = "{\"answers\":{\"abuse\":{\"noul\":" + probability + "}}}";
+        var decision = moderator.classify("씨발");
+        assertThat(decision.abusive()).isTrue();
+        assertThat(decision.probability()).isEqualTo(probability);
+        assertThat(decision.basis()).isEqualTo("EXPLICIT_PROFANITY");
+        assertThat(decision.model()).isEqualTo("multilingual");
+    }
+
     @Test
     void configuredFineTunedModelIsRequestedAndRecordedWithTheSharedQuestionSchema() throws Exception {
         org.springframework.test.util.ReflectionTestUtils.setField(moderator, "modelName", "seoulisland-chat");
