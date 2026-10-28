@@ -23,6 +23,8 @@ export const VEHICLE_H = 0.65;   // 실제 차 높이 (DEFAULT_LOOK.height × AC
 export const PORTAL_H = Math.max(1.4, VEHICLE_H + 0.75); // 입체교차 철도 높이
 export const CLEARANCE = 0.35;   // 상판 아래와 차 사이 최소 여유
 export const FLAT_XZ = 1.9;      // 이 거리 안의 지상 이동면은 선로와 같은 땅을 쓰는 것으로 봄
+export const WALK_HEAD = 0.85;   // 걸어서 고가 밑을 지나갈 상판 아래 높이 (캐릭터 키 PERSON 0.8 + 여유)
+export const PILLAR_R = 0.3;     // 땅 위 고가 기둥 충돌 반지름 (기둥 굵기 0.26 + 여유)
 const ROOM = 3, ROOM_COST = 2;   // 선로가 지상 이동면·랜드마크에서 이만큼 떨어지도록 (비용 배수)
 const CORRIDOR_DIST = 6;         // 철교 양쪽으로 이만큼(칸)은 강변 띠(모래·자전거길·강변도로)를 건너도 됨
 const BANK_DIST = 5;             // 이 안의 강변은 한강 높이 그대로 고가 (강변도로 위를 지나감)
@@ -360,6 +362,7 @@ export function flatOverlapTiles(m, samples) {
 // 고가 기둥·비탈 충돌 자리 (railway.js 가 그대로 씀). 지상 이동면 위(over)에는 기둥·충돌을 두지 않음 → 교각은 길 양옆에만
 // 고가 기둥: 땅·지천 위는 3칸마다 선로 양옆 한 쌍 · 한강 물 위는 한강 다리 교각과 같은 규칙 (bridgePiers.js)
 //  물 위 구간마다 강가에서 PIER_BANK_GAP 칸 넘게 · 기둥끼리 빈 물 PIER_CLEAR 칸 이상, 굵은 기둥 하나 (han: true)
+//  충돌: 상판 밑이 낮은 비탈(상판 아래 < WALK_HEAD)만 막고, 그보다 높은 고가 밑은 걸어서 지나감 (땅 위 기둥만 막음)
 //  pierRows: 예전엔 옆 한강 다리 교각 줄과 같은 z 에 세웠음 · 다리가 강둑에 직각으로 기울어진 뒤로는 철교 길이를 고르게 나눔 (인자는 호환용)
 export function railSupports(samples, pierRows = []) { // eslint-disable-line no-unused-vars
   const pillars = [], colliders = [];
@@ -388,6 +391,7 @@ export function railSupports(samples, pierRows = []) { // eslint-disable-line no
       pillars.push({ x: s.x, z: s.z, h: s.h, i, han: true, r: PIER_R });
     }
   }
-  for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i }); }
+  for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && s.h - DECK < WALK_HEAD && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i }); }
+  for (const p of pillars) if (!p.han) colliders.push({ x: p.x, z: p.z, r: PILLAR_R, i: p.i });
   return { pillars, colliders };
 }

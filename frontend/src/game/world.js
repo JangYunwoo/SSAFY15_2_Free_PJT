@@ -30,6 +30,7 @@ import { BanpoFountain } from './banpoFountain.js';
 import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
+import { bakeTrackDistance, STRIP_HW, STRIP_OUTER } from './railStrip.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
@@ -153,9 +154,10 @@ const SHADOW_SCAN = 8;
 const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0');   // 그림자 표시를 확인할 씬 자식 수 (프레임마다)
 
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
-//  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
+//  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255 · 선로 녹지 띠·연석 240 (셰이더 디테일 없이 매끈하게)
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
-const KIND_ALPHA = { city: 200, plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255 };
+const KIND_ALPHA = { city: 200, plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
+const STRIP_GREEN = [0x68, 0xb9, 0x47], STRIP_CURB_RGB = [0xe3, 0xde, 0xd3]; // 녹지 띠 (잔디 바탕색) · 연석 (차도 연석과 같은 크림색)
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
@@ -463,6 +465,10 @@ export class World {
     const t0 = performance.now();
     const apron = [];
     for (let k = 0; k < NX * NZ; k++) if (m.tile[k] === T.ROAD && m.express[k] === EX.NONE && !m.roadClass[k]) apron.push(k);
+    // 2호선 선로 녹지 띠 (railStrip.js): 포장 바닥(도심·광장) 위에서만 선로 중심선 거리로 잔디 띠 + 연석 · 반 픽셀 폭으로 경계를 부드럽게
+    const track = bakeTrackDistance(m.transport?.railSamples || [], W, H, P), AA = 0.5 / P;
+    const cover = (dist, edge) => Math.max(0, Math.min(1, (edge - dist) / (2 * AA) + 0.5)); // edge 안쪽 비율
+    this.railStrip = new Uint8Array(NX * NZ); // 녹지 띠가 깔린 칸 (덤불 자리 · props.js)
     // 차도 텍스처는 1칸 RQ px (거리값은 선형이라 땅 그림보다 낮은 해상도로도 경계·차선이 정확)
     const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = trimTEnds(smoothRoads(ROADS.roads)); // T 자 끝 넓은 길은 덜 그림 (roadNetwork.trimTEnds)
     const baked = bakeRoads([...curves, ...bridgeTapers(curves)], RW, RH, RQ, { extraTiles: apron }); // 다리 끝 깔때기는 그리기만
@@ -497,6 +503,14 @@ export class World {
         }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
+        if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255) {
+          const dist = track.at(i), g = cover(dist, STRIP_HW), c = cover(dist, STRIP_OUTER) - g, p = 1 - g - c;
+          if (g + c <= 0) continue;
+          const shade = 0.94 + 0.06 * Math.max(0, Math.min(1, (dist - STRIP_HW) / (STRIP_OUTER - STRIP_HW))); // 연석: 띠 쪽이 살짝 그늘 (차도 연석과 같게)
+          for (let ch = 0; ch < 3; ch++) d[o + ch] = Math.round(STRIP_GREEN[ch] * g + STRIP_CURB_RGB[ch] * shade * c + d[o + ch] * p);
+          if (dist < STRIP_OUTER + 1.5 / P) d[o + 3] = KIND_ALPHA.strip; // 연석 바깥 1.5픽셀까지 무늬 없이 → 보도블록 무늬가 연석에 번지지 않음
+          if (g >= 0.5) this.railStrip[Math.floor(fz) * NX + Math.floor(fx)] = 1;
+        }
       }
     }
     // 시멘트 차도 겉면 (roadSurface.js): 매끈한 경계·연석·아스팔트·차선 · 막는 정도는 차도 텍스처 해상도로 줄여 평균
