@@ -519,7 +519,6 @@ public class StoryProgressionService {
         }
     }
     private boolean hasStep(UUID id, String step) { return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code=?)").params(id, step).query(Boolean.class).single(); }
-    private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean earnedDeliveryBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
               JOIN quest_runs qr ON qr.id=ct.reason_id

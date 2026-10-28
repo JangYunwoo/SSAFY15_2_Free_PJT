@@ -169,6 +169,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!npcDriving.size || now - npcPoseAt < 92 || !net.online) return;
     npcPoseAt = now;
     for (const code of npcDriving) {
+      if (personalStoryNpc(code)) { npcDriving.delete(code); npcPoseSent.delete(code); continue; }
       const npc = llmNpcs.get(code)?.npc;
       if (!npc) continue;
       const m = npc.walker.puppetPose(code, npc.av.root.rotation.y, wrapTs(now));
@@ -1036,9 +1037,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn(),
-      npcMode: dialog.talk?.mode || null, ai: !!dialog.talk,
+      npcMode: dialog.talk?.mode || null, ai: !!dialog.talk && !dialog.personalStory,
       // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸을 흐리게 (1025 #8)
-      offer: !!dialog.talk && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
+      offer: !!dialog.talk && !dialog.personalStory && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
       // [🚩 신고] (설계 14-2 11단계): 서버가 준 주민 대답에만 · 한 대답에 한 번
       onboarding: dialog.onboarding || null,
       report: !!dialog.talk && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
@@ -1047,7 +1048,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   //  버튼 자리는 늘 4개 (설계 14-2 9단계): 서버가 미리 준 상태로 회색(풀리는 시각 · 주민다운 이유) · 시간 때문이면 [🤙 약속 잡기 ▸]
   //  쉬는 모드(GPU 꺼짐)도 숨기지 않고 회색 + 이유 한 줄. 제안 버튼은 대화 모드만 (D9)
   function npcButtons(d, last) {
-    if (!d.talk || d.thinking || !last) return null;
+    if (!d.talk || d.personalStory || d.thinking || !last) return null;
     const now = serverNow();
     const status = d.talk.status;
     if (d.talk.stale || statusStale(status, now)) { d.talk.stale = false; d.talk.refresh(() => { if (dialog === d) pushDialog(); }); }
@@ -1067,8 +1068,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
     const lookCode = it.llm || (it.kind === 'minigame' && it.resident) || null;
+    const rangiMember = it.llm === 'rangi' && save.member && save.authenticated;
+    if (rangiMember) mainStory.setOwner(save.playerId);
     if (lookCode && npcNick(lookCode) && dialog.name === llmNpcs.get(lookCode)?.def.name) { dialog.sub = dialog.name; dialog.name = npcNick(lookCode); }
     dialog.lookCode = it.llm || null;
+    dialog.personalStory = rangiMember && (!mainStory.snapshot || personalStoryNpc('rangi'));
     dialog.baseName = dialog.name;
     if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { dialog.choices = HOST_CHOICES; dialog.keys = HOST_KEYS; } // 주민이 된 미니 놀이 주인 (8단계)
     const opened = dialog;
@@ -1077,10 +1081,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
-      mainStory.setOwner(save.playerId);
       mainStory.refresh().then(async (snapshot) => {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentChapter === 1) await mainStory.meet();
-        if (dialog === opened) { opened.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
+        if (dialog === opened) { opened.personalStory = personalStoryNpc('rangi'); opened.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
     } else if (lookCode === 'kpop' && save.member && save.authenticated
       && ['TALK_TO_GANGNAM_LOCAL', 'RETURN_TO_GANGNAM_LOCAL'].includes(mainStory.snapshot?.currentStep)) {
@@ -2974,6 +2977,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
       return;
     }
+    npcDriving.delete('rangi');
+    npcPoseSent.delete('rangi');
     const now = performance.now();
     if (rangi?.npc.walker.mode !== 'story') rangi?.npc.walker.stage(GANGNAM_KIMSSAFY);
     if (now >= mainStoryRefreshAt) {
@@ -3174,7 +3179,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     //  말로는 주민이 움직이지 않음 (D5): 대답의 제안 버튼(같이 가기 · 따라와 …)을 눌러야 움직임
     async npcSay(text) {
       const d = dialog;
-      if (!d?.talk || d.thinking || !text.trim()) return;
+      if (!d?.talk || d.personalStory || d.thinking || !text.trim()) return;
       d.buttons = null; d.expand = null; d.accept = false;
       d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1;
       d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
@@ -3220,6 +3225,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         } catch (e) { toast(e?.message || '안내 상태를 갱신하지 못했어요.'); }
         return;
       }
+      if (d.personalStory) return;
       if (b.action === 'accept') { closeDialog(); return; } // 새 부탁 [👍 수락하기] → 받은 채로 대화 끝
       d.accept = false;
       if (b.action === 'talk') { gaEvent('npc_action', { npc_code: d.talk.def.code, action: 'talk', place: '' }); d.buttons = null; d.expand = null; pushDialog(); return; }
@@ -3261,7 +3267,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
     async npcMic() {
       const d = dialog;
-      if (!d?.talk || d.thinking) return;
+      if (!d?.talk || d.personalStory || d.thinking) return;
       if (!npcMic.recording) {
         npcSpeaker.stop();
         try { await npcMic.start(); } catch { toast('마이크를 쓸 수 없어요. 브라우저의 마이크 권한을 확인해 주세요'); return; }

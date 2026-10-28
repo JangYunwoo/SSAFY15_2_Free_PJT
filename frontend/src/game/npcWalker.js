@@ -94,16 +94,6 @@ export class NpcWalker {
 
   // 메인 스토리 동행은 일반 제안의 60초 제한과 달리, 1단계가 끝날 때까지 갱신된다.
   // 이미 가까이 있을 때 위치를 순간 이동시키지 않고 따라가기 시간만 연장한다.
-  keepFollowing(follow) {
-    if (!follow) return false;
-    if (this.mode !== 'follow' || this.followId !== follow) {
-      this.path = null; this.rm = null; this.remoteMoving = false;
-      this.mode = 'follow'; this.followId = follow; this.companionId = null; this.replanAt = 0;
-    }
-    this.until = this.clock + FOLLOW_SECONDS;
-    return true;
-  }
-
   // 서버가 알린 행동. 누른 사람 화면은 HTTP 대답과 섬 알림(나에게만)을 둘 다 받으므로 seq 로 한 번만 함
   // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
   // 번호(seq) 없는 섬 전체 알림(대화 멈춤 hold 등, 4단계)은 같이 다니는 동안 받지 않음 (5-5)

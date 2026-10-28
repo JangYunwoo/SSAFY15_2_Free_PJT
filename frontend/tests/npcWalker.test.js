@@ -107,18 +107,6 @@ test('story staging rejects invalid coordinates without replacing the current mo
   assert.equal(w.mode, 'remote');
 });
 
-test('story companion keeps following without teleporting until phase one ends', () => {
-  const target = { x: 0, z: 6 };
-  const w = walker({ whereIs: () => target });
-  w.summon('me', { x: 4, z: 1.5 });
-  run(w, FOLLOW_SECONDS - 1);
-  const before = { x: w.x, z: w.z };
-  assert.equal(w.keepFollowing('me'), true);
-  assert.deepEqual({ x: w.x, z: w.z }, before, 'renewing follow does not teleport');
-  run(w, 2);
-  assert.equal(w.mode, 'follow');
-});
-
 test('end (conversation wrap-up) waves goodbye without moving', () => {
   const w = walker();
   assert.equal(w.command({ act: 'end', seq: 1 }), true);

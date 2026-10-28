@@ -116,6 +116,10 @@ test('the COEX dialog action runs the Gangnam errand instead of opening the gara
 test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
   assert.match(engineSource, /!personalStoryNpc\(m\.code\) && m\.say/);
   assert.match(engineSource, /if \(code && !personalGuide\) npcApi\.leave\(code\)/);
+  assert.match(engineSource, /if \(personalStoryNpc\(code\)\) \{ npcDriving\.delete\(code\); npcPoseSent\.delete\(code\); continue; \}/);
+  assert.match(engineSource, /dialog\.personalStory = rangiMember && \(!mainStory\.snapshot \|\| personalStoryNpc\('rangi'\)\)/);
+  assert.match(engineSource, /!d\?\.talk \|\| d\.personalStory \|\| d\.thinking/);
+  assert.match(engineSource, /if \(d\.personalStory\) return;/);
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });
 
