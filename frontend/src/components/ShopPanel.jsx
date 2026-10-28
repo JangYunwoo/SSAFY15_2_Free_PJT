@@ -55,7 +55,7 @@ function MarketTab({ tab, ...p }) {
 
 function MemberMarket({ engine, player, kind, openStudio, startTab }) {
   const [tab, setTab] = useState(startTab || 'market');
-  const itemKind = kind === 'boutique' ? 'top' : kind === 'furniture' ? 'furniture' : 'car';
+  const itemKind = kind === 'boutique' ? 'top' : kind === 'furniture' ? 'furniture' : kind === 'salon' ? 'hair' : 'car';
   return <><div className="shop-tabs">{MARKET_TABS.map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>{label}</button>)}</div>
     <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
 }
@@ -432,7 +432,7 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);
   const player = useUi((s) => s.player);
   const account = useUi((s) => s.account);
-  const [studio, setStudio] = useState(null); // 작업실에서 만드는 종류 (top | furniture)
+  const [studio, setStudio] = useState(null); // 작업실에서 만드는 종류 (top | furniture) · 헤어는 미용실 그리기(DrawingStudio)로
   const [again, setAgain] = useState(0);       // 올린 뒤 '내 작품' 탭으로 새로 엶
   const [drawing, setDrawing] = useState(null);
   const [section, setSection] = useState(shop?.market ? 'market' : 'custom');
@@ -450,9 +450,9 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} style={drawing || studio ? { display: 'none' } : undefined} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
-        {account && ['boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="상점 종류"><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>기본 아이템</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>주민 작품 거래소</button></nav>}
+        {account && ['boutique', 'furniture', 'salon'].includes(shop.kind) && <nav className="shop-tabs" aria-label="상점 종류"><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>기본 아이템</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>주민 작품 거래소</button></nav>}
         {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'boutique' ? 'top' : shop.kind === 'salon' ? 'hair' : 'furniture')}>🎨 직접 그려서 만들기</button>}
-        {player.member && section === 'market' && ['boutique', 'furniture'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={setStudio} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${player.id}:${shop.kind}:${shop.parcelId || ''}:${again}`} engine={engine} player={player} parcelId={shop.parcelId} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} onTutorial={shop.kind === 'fishmarket' ? onMarketTutorial : undefined} />}
+        {player.member && section === 'market' && ['boutique', 'furniture', 'salon'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={(kind) => (kind === 'hair' ? setDrawing('hair') : setStudio(kind))} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${player.id}:${shop.kind}:${shop.parcelId || ''}:${again}`} engine={engine} player={player} parcelId={shop.parcelId} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} onTutorial={shop.kind === 'fishmarket' ? onMarketTutorial : undefined} />}
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
       {drawing && <DrawingStudio key={`${player.id || player.nickname}:${drawing}`} kind={drawing} player={player} engine={engine} onClose={() => setDrawing(null)} />}

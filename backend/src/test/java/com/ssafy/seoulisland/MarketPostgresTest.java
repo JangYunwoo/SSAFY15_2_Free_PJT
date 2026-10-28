@@ -136,7 +136,7 @@ class MarketPostgresTest {
 
     @Test void all_five_templates_buy_apply_relogin_and_preserve_server_performance() throws Exception {
         User seller=new User(),buyer=new User(); buyer.fund(1000);
-        var templates=buyer.get("/design-templates"); assertThat(templates.size()).isEqualTo(6); // V12 top-v1 은 MarketPreviewPostgresTest
+        var templates=buyer.get("/design-templates"); assertThat(templates.size()).isEqualTo(7); // V12 top-v1 은 MarketPreviewPostgresTest · hair-v1 은 아래 헤어 시험
         for(String template:List.of("vehicle-l1-v1","vehicle-l2-v1","vehicle-l3-v1","chair-v1","hat-v1")) {
             Sale sale=sale(seller,template,"시나리오 "+template); String type=template.startsWith("vehicle")?"VEHICLE":template.startsWith("chair")?"FURNITURE":"ACCESSORY";
             UUID owned=target(buyer,template); var buy=buyer.buy(sale.listing,"buy-"+template,"\"1\"",201);
@@ -264,6 +264,41 @@ class MarketPostgresTest {
         assertThat(removed.path("look").has("print")).isFalse();
         assertThat(removed.path("revision").asLong()).isEqualTo(current+1);
         assertThat(guest.http.send(guest.request("/appearance/design-versions/"+top.version+"/preview",null,null).GET().build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode()).isEqualTo(404);
+    }
+
+    @Test void salon_hair_design_is_sold_and_worn_on_its_hair_shape() throws Exception {
+        User seller=new User(),buyer=new User(); buyer.fund(1000);
+        buyer.call("PUT","/me/customization/profile",Map.of("type","human","gender","m"),"profile",null,200);
+        byte[] preview={(byte)0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A};
+        UUID design=seller.design("분홍 단발");
+        // 헤어 작품은 머리 겉면 그림과 그 그림이 맞춰진 머리 모양이 있어야 함
+        assertThatThrownBy(()->market.uploadVersion(seller.account,design,"hair-v1",glb(false,0.1f),preview,null,"no-style"))
+                .isInstanceOf(ApiProblem.class).hasMessageContaining("머리 모양");
+        assertThatThrownBy(()->market.uploadVersion(seller.account,design,"hair-v1",glb(false,0.1f),preview,"no-such-style","bad-style"))
+                .isInstanceOf(ApiProblem.class);
+        var uploaded=((com.ssafy.seoulisland.mvp.BusinessOperations.Result)market.uploadVersion(seller.account,design,"hair-v1",glb(false,0.1f),preview,"bob","hair")).body();
+        UUID version=uuid(uploaded,"id");
+        assertThat(uploaded.path("hairStyle").asText()).isEqualTo("bob");
+        seller.post("/designs/"+design+"/submit?versionId="+version,null,200);
+        admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","APPROVED","reason","헤어 그림 확인"),200);
+        UUID listing=uuid(seller.post("/market/listings",Map.of("designVersionId",version,"price",100),201),"id");
+
+        // 살롱 진열대는 템플릿으로 거름 (윗옷과 같은 CHARACTER 분류)
+        var shelf=buyer.get("/market/listings?templateId=hair-v1").path("items");
+        assertThat(shelf.toString()).contains(listing.toString()).contains("\"hairStyle\":\"bob\"");
+        long revision=buyer.get("/me/customization").path("revision").asLong();
+        assertThat(buyer.call("PUT","/me/design-targets/HAIR/application",Map.of("designVersionId",version,"expectedCustomizationRevision",revision),"wear-early",null,403)
+                .path("code").asText()).isEqualTo("LICENSE_REQUIRED");
+        buyer.buy(listing,"buy-hair","\"1\"",201);
+        var worn=buyer.call("PUT","/me/design-targets/HAIR/application",Map.of("designVersionId",version,"expectedCustomizationRevision",revision),"wear-hair",null,200);
+        assertThat(worn.path("look").path("hairPrint").asText()).isEqualTo(version.toString());
+        assertThat(worn.path("look").path("hairPrintStyle").asText()).isEqualTo("bob");
+        assertThat(worn.path("look").path("hairStyle").asText()).isEqualTo("bob");
+        assertThat(worn.path("look").path("print").isMissingNode()).isTrue(); // 상의 자리는 그대로
+
+        // 옷장에서 머리 모양을 바꾸면 그 모양에 맞춘 헤어 작품은 벗음
+        var changed=buyer.call("PUT","/me/customization/base",Map.of("hairStyle","short"),"short-hair",null,200);
+        assertThat(changed.path("look").has("hairPrint")).isFalse();
     }
 
     @Test void unsafe_files_are_quarantined_and_template_bounds_are_checked() throws Exception {

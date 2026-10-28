@@ -446,6 +446,14 @@ export class Save {
     this.store('look'); this.publish();
     return { ok: true };
   }
+  // 거래소 헤어 작품 쓰기 (헤어살롱): 머리 모양은 서버가 그림에 맞춰 바꿈 · 회원만 (그림은 서버에서 받아 옴)
+  async wearHairPrint(print) {
+    if (!this.member) return { ok: false };
+    const signature = `design:HAIR:${print || 'none'}`;
+    return this.memberAction(signature, (key) => print
+      ? customizationApi.applyDesign('HAIR', print, this.customRevision, undefined, key)
+      : customizationApi.removeDesign('HAIR', this.customRevision, key));
+  }
   async saveHouse(items) {
     if (this.member) {
       const snapshot = items.map((h) => ({ ...h }));

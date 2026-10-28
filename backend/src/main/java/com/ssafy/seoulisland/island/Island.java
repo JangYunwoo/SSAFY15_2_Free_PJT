@@ -1194,7 +1194,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             }
         }
         Map<String,Object> fallback=guestLook(claimed);
-        if(resident.member!=null) fallback.remove("print");
+        if(resident.member!=null) { fallback.remove("print"); fallback.remove("hairPrint"); }
         return fallback;
     }
 

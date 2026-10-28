@@ -4119,6 +4119,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         sfx.gold(); toast(`${got}바로 입었어요!`);
         return { ok: true };
       }
+      if (l.kind === 'hair') {
+        const worn = await save.wearHairPrint(l.versionId);
+        if (!worn.ok || owner !== save.playerId || epoch !== sessionVersion()) return worn;
+        showLook(); net.lookChanged(S.look);
+        sfx.gold(); toast(`${got}새 머리로 바꿨어요!`);
+        return { ok: true };
+      }
       const asset = market.carAsset(l);
       if (asset) {
         try { await api.chooseMyCar(asset, false); }
@@ -4138,6 +4145,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     marketInUse(l) {
       if (!l) return false;
       if (l.kind === 'top') return S.look.print === l.versionId;
+      if (l.kind === 'hair') return S.look.hairPrint === l.versionId;
       const asset = market.carAsset(l);
       return asset ? !prefs.get(CAR_DESIGN) && myAssetId === asset : prefs.get(CAR_DESIGN) === l.versionId;
     },
