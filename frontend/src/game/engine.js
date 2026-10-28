@@ -99,7 +99,7 @@ import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR, PERSON, HX, HZ, WORLD_SCALE, LANDMARKS } from './seoulMap.js';
-import { GANGNAM_KIMSSAFY } from './mainStoryLocation.js';
+import { GANGNAM_KIMSSAFY, gangnamStationDestination } from './mainStoryLocation.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
@@ -2543,6 +2543,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       toast(`${name}까지 길을 안내해요${extra ? ` · ${extra}` : ''}`);
     }
   }
+  function guideMainStoryToGangnamStation() {
+    if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
+    const target = gangnamStationDestination(currentMapPlaces());
+    if (!target) {
+      if (!ui.get().mapBig) toggleMap();
+      toast('지도에서 강남역을 찾지 못했어요. 지도를 확인해 주세요.');
+      return { ok: false, reason: 'invalid' };
+    }
+    const result = startNavigationTo(target);
+    if (result.ok) toast('지도에 표시된 강남역까지 길을 안내해요.');
+    return result;
+  }
   function startNavigation(id) {
     const place = currentMapPlaces().find((p) => p.id === id);
     if (!place) return { ok: false, reason: 'invalid' };
@@ -3137,6 +3149,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
+    guideMainStoryToGangnamStation,
     guideMainStoryJob,
     mainStoryGangnamErrand,
     mainStoryWalkingChallenge,
