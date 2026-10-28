@@ -65,13 +65,23 @@ test('auto-drive with the real car physics reaches the destination, stays on the
   assert.ok(Number.isFinite(run.car.pos.x) && Number.isFinite(run.car.heading));
 });
 
-test('auto-drive only presses driving keys (never boost) so speed and collision rules match manual driving', () => {
+test('auto-drive keeps turbo off for regular cars', () => {
   const from = at(0.2), to = at(0.3);
   const r = buildDriveRoute(map, from, to);
   const driver = createAutoDriver(r);
   const car = { pos: { x: from.x, z: from.z }, heading: 0, v: 0, tpl: { physics: DEFAULT_TEMPLATE.physics } };
   const { keys } = driver.step(car, 1 / 30);
   assert.ok([...keys].every((k) => ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(k)), [...keys].join());
+});
+
+test('auto-drive uses turbo for an F1 car while accelerating to its maximum speed', () => {
+  const from = at(0.2), to = at(0.3);
+  const r = buildDriveRoute(map, from, to);
+  const driver = createAutoDriver(r);
+  const car = { pos: { x: from.x, z: from.z }, heading: 0, v: 0, tpl: { realModel: 'f1', physics: DEFAULT_TEMPLATE.physics } };
+  const { keys } = driver.step(car, 1 / 30);
+  assert.ok(keys.has('KeyW'));
+  assert.ok(keys.has('ShiftLeft'));
 });
 
 test('navigator: start draws the route, reroute replaces it, stop clears it; failures keep nothing', () => {
