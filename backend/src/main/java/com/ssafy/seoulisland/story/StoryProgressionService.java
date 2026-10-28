@@ -19,6 +19,13 @@ public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
+    /** 차수 완료 스토리 체험 보상 (메인스토리.MD "벨 보상"). C < B < A 상대 크기를 유지한다. */
+    static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
+    static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
+    static final String ACT3_A_CORE_LOOP = "ACT3_A_CORE_LOOP";
+    static final long ACT1_C_EXPERIENCE_BELLS = 100;
+    static final long ACT2_B_EXPERIENCE_BELLS = 300;
+    static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -265,6 +272,8 @@ public class StoryProgressionService {
                 rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
                 db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
                         .param(playerId).update();
+                // 1차 메인 완료: C급 전체 해금 + 스토리 체험 보상 (같은 트랜잭션, reward_code 로 한 번만)
+                rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
                 p = progress(playerId);
             }
         }
@@ -311,6 +320,8 @@ public class StoryProgressionService {
                 rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
                 db.sql("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN',updated_at=now() WHERE player_id=? AND current_chapter=4")
                         .param(playerId).update();
+                // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
+                rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
                 p = progress(playerId);
             }
         }
@@ -356,6 +367,8 @@ public class StoryProgressionService {
             completeStep(playerId, 6, "UNLOCK_SECRET_STUDIO", Map.of("unlocks", "SECRET_STUDIO,DEMO_DAY"));
             db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND status='ACTIVE'")
                     .param(playerId).update();
+            // 3차 메인 완료: A급 전체 해금 + 핵심 루프 완료 보상
+            rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
         }
     }
 

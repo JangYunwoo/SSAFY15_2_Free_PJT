@@ -106,13 +106,18 @@ const PHASE_COMPLETION = {
 };
 
 const TREASURE_NAMES = ['첫', '두', '세', '네', '다섯', '여섯'];
+// 차수 완료 스토리 체험 보상 (서버 StoryProgressionService ACT*_ 코드와 같아야 한다). 단계 → [보상 코드, 해금 등급]
+export const ACT_REWARDS = Object.freeze({ 2: ['ACT1_C_EXPERIENCE', 'C'], 4: ['ACT2_B_EXPERIENCE', 'B'], 6: ['ACT3_A_CORE_LOOP', 'A'] });
 function rewardsForPhase(chapter, rewards = []) {
   const codes = new Set([`SEOUL_TREASURE_${chapter}`]);
   if (chapter === 1) codes.add('SEOUL_ARRIVAL_BONUS');
   if (chapter === 3) codes.add('FIRST_USED_CAR');
+  const [actCode, actTier] = ACT_REWARDS[chapter] || [];
+  if (actCode) codes.add(actCode);
   return rewards.filter((reward) => codes.has(reward.code)).map((reward) => {
     if (reward.code.startsWith('SEOUL_TREASURE_')) return `🗝️ ${TREASURE_NAMES[chapter - 1]} 번째 서울 보물`;
     if (reward.code === 'FIRST_USED_CAR') return '🚗 거래 불가 중고차';
+    if (reward.code === actCode) return `🔓 ${actTier}급 전체 해금${Number.isFinite(reward.amount) ? ` · +${reward.amount.toLocaleString()}벨` : ''}`;
     if (reward.type === 'COIN' && Number.isFinite(reward.amount)) return `🪙 정착 지원금 ${reward.amount.toLocaleString()}벨`;
     return null;
   }).filter(Boolean);
