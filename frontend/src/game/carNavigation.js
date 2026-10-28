@@ -10,7 +10,7 @@
 import { NX, HX, HZ, RC, EX } from './mapConst.js';
 import { gridPath, isDrivableTile, surfaceKind } from './roadPlan.js';
 import { groundMasks, surfacePassable } from './terrainSurface.js';
-import { TRAVEL_SCALE } from './movementSpeed.js';
+import { F1_AUTO_SPEED, TRAVEL_SCALE } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { projectLine, resample, smooth } from './pathLine.js';
 
@@ -104,7 +104,7 @@ export function createAutoDriver(route) {
       if (backT > 0) { backT -= dt; keys.add('KeyS'); keys.add(err > 0 ? 'KeyD' : 'KeyA'); } // 막힘: 반대로 꺾으며 잠깐 후진
       else {
         keys.add(car.v > allowed + 0.4 ? 'KeyS' : 'KeyW');
-        if (keys.has('KeyW') && car.tpl?.realModel === 'f1') keys.add('ShiftLeft');
+        if (keys.has('KeyW') && car.tpl?.realModel === 'f1') { keys.add('ShiftLeft'); keys.add(F1_AUTO_SPEED); }
         if (err > 0.04) keys.add('KeyA'); else if (err < -0.04) keys.add('KeyD');
       }
       if (last) {

@@ -4,6 +4,7 @@ import { buildDriveRoute, createAutoDriver, createCarNavigator, driveSeconds, ro
 import { Car, DEFAULT_TEMPLATE } from '../src/game/car.js';
 import { seoul } from './seoulWorld.js';
 import { NX, HX, HZ } from '../src/game/mapConst.js';
+import { F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH } from '../src/game/movementSpeed.js';
 
 const { map, world } = seoul();
 // 시청 앞 큰길을 따라 찍은 자리 (u = 길을 따라 간 비율) · 홍대 골목 두 곳
@@ -82,6 +83,8 @@ test('auto-drive uses turbo for an F1 car while accelerating to its maximum spee
   const { keys } = driver.step(car, 1 / 30);
   assert.ok(keys.has('KeyW'));
   assert.ok(keys.has('ShiftLeft'));
+  assert.ok(keys.has(F1_AUTO_SPEED));
+  assert.equal(F1_AUTO_TOP_SPEED_KMH, 300);
 });
 
 test('navigator: start draws the route, reroute replaces it, stop clears it; failures keep nothing', () => {
