@@ -16,6 +16,24 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .card.warn { background: var(--warn); }
 .login { width: min(360px, 92vw); }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.player-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.player-heading h2 { margin: 0; font-size: 18px; }
+.player-heading small { color: var(--muted); }
+.player-heading button.refresh { min-height: 34px; border: 1px solid var(--line); padding: 5px 10px; }
+.player-summary { display: grid; grid-template-columns: repeat(4, minmax(100px, 1fr)); margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
+.player-summary > div { min-width: 0; padding: 10px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.player-summary > div:last-child { border-right: 0; }
+.player-summary b { font-size: 22px; line-height: 1.2; }
+.player-summary span { color: var(--muted); font-size: 12px; }
+.player-summary span small { display: block; }
+.player-summary .excluded b { color: var(--muted); }
+.account-tabs { display: flex; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--line); }
+.account-tabs button { position: relative; margin-bottom: -1px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.account-tabs button.on { border-bottom-color: var(--accent); color: var(--accent); font-weight: 700; }
+.account-tabs button span { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 11px; }
+.deleted-note { padding: 6px 0; }
+.role-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(47, 111, 222, .12); color: var(--accent); font-size: 11px; font-weight: 600; }
+.player-table { min-width: 620px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > input { flex: 1; min-width: 120px; }
 input, select, button, textarea { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
@@ -36,7 +54,7 @@ pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px
 .error { color: var(--bad); }
 .plus { color: var(--good); }
 .minus { color: var(--bad); }
-@media (max-width: 760px) { .admin { flex-direction: column; } nav { width: auto; flex-direction: row; flex-wrap: wrap; } nav a { margin-top: 0; } .split { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .admin { flex-direction: column; } nav { width: auto; flex-direction: row; flex-wrap: wrap; } nav a { margin-top: 0; } .split { grid-template-columns: 1fr; } .player-summary { grid-template-columns: repeat(2, 1fr); } .player-summary > div:nth-child(2) { border-right: 0; } .player-summary > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); } }
 a.button { display: block; text-align: center; padding: 8px 10px; border-radius: 6px; background: #fc6d26; color: #fff; text-decoration: none; font-weight: 600; }
 .maint-banner { background: var(--bad); color: #fff; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .maint-banner button.ghost { color: #fff; text-decoration: underline; }
