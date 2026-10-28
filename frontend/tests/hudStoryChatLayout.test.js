@@ -35,3 +35,14 @@ test('open chat send controls stay above the phone launcher on narrow screens', 
   const chatZ = Number(css.match(/#chatBox\.open\s*\{[^}]*z-index:\s*(\d+)/)[1]);
   assert.ok(chatZ > phoneZ, 'the phone launcher must not intercept the send button');
 });
+
+
+test('battle royale is available inside the island menu without a standalone launcher', () => {
+  const menu = hud.indexOf('<HudMenu ');
+  const nav = hud.indexOf('<nav className="hud-menu-items"', menu);
+  const end = hud.indexOf('</nav>', nav);
+  const battle = hud.indexOf('onClick={() => engine?.openBattleRoyale()}', nav);
+  assert.ok(menu >= 0 && nav > menu && battle > nav && battle < end);
+  assert.doesNotMatch(hud, /hud-battle-launch/);
+  assert.match(hud.slice(nav, end), /!inside[^\n]+그림 총 배틀로얄/);
+});

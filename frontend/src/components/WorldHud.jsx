@@ -180,8 +180,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     const menu = worldMenu.current;
     const hudRoot = document.getElementById('hud');
     const origin = hudRoot.getBoundingClientRect();
-    const launch = hudRoot.querySelector('.hud-battle-launch');
-    if (launch) hudRoot.style.setProperty('--world-map-top', ((launch.getBoundingClientRect().bottom - origin.top) / hudScale + 12) + 'px');
+    const menuToggle = menu?.querySelector('summary');
+    if (menuToggle) hudRoot.style.setProperty('--world-map-top', ((menuToggle.getBoundingClientRect().bottom - origin.top) / hudScale + 12) + 'px');
     if (!menu?.open) return;
     const rect = menu.querySelector('summary').getBoundingClientRect();
     menu.style.setProperty('--world-menu-top', ((rect.bottom - origin.top) / hudScale + 8) + 'px');
@@ -191,7 +191,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   useLayoutEffect(() => {
     fitWorldMenu();
     const boundsObserver = new ResizeObserver(fitWorldMenu);
-    document.querySelectorAll('#hud .hud-battle-launch, #hud #clock, #hud .hud-status-row').forEach(node => boundsObserver.observe(node));
+    document.querySelectorAll('#hud .hud-menu-toggle, #hud #clock, #hud .hud-status-row').forEach(node => boundsObserver.observe(node));
     addEventListener('resize', fitWorldMenu);
     return () => { boundsObserver.disconnect(); removeEventListener('resize', fitWorldMenu); };
   }, [hudScale, show]);
@@ -214,9 +214,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           </button>
         </div>
-        {!inside && <button type="button" className="pill btn-pill hud-battle-launch" onClick={() => engine?.openBattleRoyale()}>
-          <span aria-hidden="true">🎨</span><span>그림 총 배틀로얄<small>대전 · 총 제작 · 연습</small></span><span aria-hidden="true">›</span>
-        </button>}
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle">☰ 메뉴 <span className="hud-menu-chevron" aria-hidden="true">⌄</span></summary>
           <nav className="hud-menu-items" aria-label="섬 메뉴" onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
@@ -225,6 +222,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             <ResidentsPanel engine={engine} />
             <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
+            {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('visit')}>🔑 초대 코드로 놀러 가기</button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
