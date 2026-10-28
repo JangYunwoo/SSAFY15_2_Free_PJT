@@ -27,6 +27,8 @@
 //    --bot-prefix p  봇 아이디를 p + 역할 + 번호로 고정 (다시 돌리면 같은 계정 재사용 · 끝나고 한 번에 지우기). 먼저 로그인, 없을 때만 가입
 //    --login-per-min n  분당 로그인할 봇 수 (운영은 IP 당 POST 60회/분 제한 — 가입 + 로그인이면 25, 재사용이면 50 이하)
 //    --metrics-base url  서버 지표(actuator)를 읽을 주소. 운영은 밖에서 안 열려 있으니 SSH 터널(-L) 로 연 로컬 주소
+//    --bot-name bot  섬 봇 닉네임을 bot1 · bot2 … 로 (게임방 · 느린 봇은 botg1 · bots1 …). 아이디는 --bot-prefix 그대로
+//    --bot-from n    닉네임 번호 시작 (기본 1). PC 여러 대면 PC2 는 --bot-from 35 처럼 겹치지 않게
 // ============================================================
 import { connect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -58,6 +60,8 @@ export async function runRealtime(args) {
   const RUN = Date.now().toString(36).slice(-5);
   const WS_BASE = BASE.replace(/^http/, 'ws');
   const BOT_PREFIX = args['bot-prefix'] && args['bot-prefix'] !== 'true' ? String(args['bot-prefix']) : '';
+  const BOT_NAME = args['bot-name'] && args['bot-name'] !== 'true' ? String(args['bot-name']) : '';
+  const BOT_FROM = Number(args['bot-from'] ?? 1);
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
   // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
@@ -105,7 +109,8 @@ export async function runRealtime(args) {
     // --bot-prefix: 고정 아이디 (재사용 · 정리용). 없으면 판마다 새 아이디
     const loginId = (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${i}` : `${prefix}${RUN}${i}`).slice(0, 20);
     const password = 'perf-password-1';
-    const nickname = (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${i}` : `${prefix}${i}`).slice(0, 8);
+    const nickname = BOT_NAME ? `${BOT_NAME}${prefix === 'r' ? '' : prefix}${BOT_FROM + i}`.slice(0, 8)
+      : (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${i}` : `${prefix}${i}`).slice(0, 8);
     const signIn = () => timed('POST /auth/login', fetch(BASE + '/api/v1/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId, password }),
     }));
