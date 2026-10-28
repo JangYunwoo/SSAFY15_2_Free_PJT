@@ -423,56 +423,24 @@ class CustomizationPostgresTest {
         int debits=db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE'").param(b.player).query(Integer.class).single();
         assertThat(debits).isEqualTo(10);
     }
-    /** 🎁 엔젤 세트: 없는 것만 할인가로 사고 세트 전체를 장착 (원피스는 상의 · 하의를 벗김) · 벨이 모자라면 아무것도 안 바뀜 · 같은 키는 한 번만 */
-    @Test void angel_set_buys_missing_items_at_set_price_and_wears_them() throws Exception {
-        Browser b=new Browser();
-        b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
-        db.sql("UPDATE players SET coin_balance=1000 WHERE id=?").param(b.player).update();
-        var poor=b.call("POST","/me/customization/sets/set_angel","angel-poor",null,422);
-        assertThat(poor.path("code").asText()).isEqualTo("INSUFFICIENT_COINS");
-        assertThat(poor.path("details").path("total").asLong()).isEqualTo(1480);
-        assertThat(b.state().path("inventory").has("halo_angel")).isFalse();
-        db.sql("UPDATE players SET coin_balance=3000 WHERE id=?").param(b.player).update();
-        b.buy("tank_white","tank",200); b.equip("top","tank_white",200);
-        b.buy("halo_angel","halo",200); // 헤일로는 이미 가짐 → 나머지 1300벨어치를 세트가 비율로 (1480 × 1300 / 1650 = 1166)
-        long before=b.state().path("coins").asLong();
-        var done=b.call("POST","/me/customization/sets/set_angel","angel-1",null,200);
-        assertThat(done.path("spent").asLong()).isEqualTo(1166);
-        assertThat(done.path("coins").asLong()).isEqualTo(before-1166);
-        var eq=done.path("equipped");
-        assertThat(eq.path("hat").asText()).isEqualTo("halo_angel");
-        assertThat(eq.path("onepiece").asText()).isEqualTo("dress_angel_ruffle");
-        assertThat(eq.path("socks").asText()).isEqualTo("socks_white_knee");
-        assertThat(eq.path("shoes").asText()).isEqualTo("shoes_pearl_mary");
-        assertThat(eq.has("top")).isFalse();
-        // 같은 키 재전송은 처음 응답 그대로 · 다시 사면 다 가져서 0벨
-        assertThat(b.call("POST","/me/customization/sets/set_angel","angel-1",null,200).path("coins").asLong()).isEqualTo(before-1166);
-        assertThat(b.call("POST","/me/customization/sets/set_angel","angel-2",null,200).path("spent").asLong()).isZero();
-        // 따로 벗을 수 있음 · 재접속해도 그대로
-        b.equip("hat","none",200);
-        b.login();
-        var st=b.state().path("equipped");
-        assertThat(st.has("hat")).isFalse();
-        assertThat(st.path("onepiece").asText()).isEqualTo("dress_angel_ruffle");
-        b.call("POST","/me/customization/sets/nope","angel-bad",null,400);
-    }
-    /** 🎁 동화풍 세트: 같이 쓰는 아이템(흰 양말 · 빨간 메리제인)을 이미 가지면 다음 세트는 그만큼 싸게 · 섞어 입기 · 재접속해도 그대로 */
-    @Test void story_sets_share_items_and_mix() throws Exception {
+    /** 새 편집샵 아이템 (엔젤 · 동화풍 코디): 하나씩 사서 입고 · 원피스는 상의를 벗기고 · 다른 코디 아이템과 섞어 입고 · 다시 로그인해도 그대로 */
+    @Test void new_boutique_items_buy_one_by_one_mix_and_persist() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
         db.sql("UPDATE players SET coin_balance=5000 WHERE id=?").param(b.player).update();
-        assertThat(b.call("POST","/me/customization/sets/set_country","story-1",null,200).path("spent").asLong()).isEqualTo(1390);
-        // 레드 리본 세트 1510벨어치 중 흰 양말 · 빨간 메리제인(550)은 이미 가짐 → 1360 × 960 / 1510 = 865
-        var red=b.call("POST","/me/customization/sets/set_red_ribbon","story-2",null,200);
-        assertThat(red.path("spent").asLong()).isEqualTo(865);
-        assertThat(red.path("equipped").path("onepiece").asText()).isEqualTo("dress_red_ribbon");
-        assertThat(red.path("equipped").path("hat").asText()).isEqualTo("ribbonband_red");
-        // 다른 세트 모자로 바꿔 쓰기 (원피스는 그대로)
-        b.equip("hat","boater_straw_red",200);
+        b.buy("tank_white","tank",200); b.equip("top","tank_white",200);
+        for(var id:List.of("halo_angel","dress_red_ribbon","socks_stripe_knee","shoes_brown_loafer","bag_clock")) b.buy(id,"buy-"+id,200);
+        var worn=b.equip("onepiece","dress_red_ribbon",200);
+        assertThat(worn.path("equipped").has("top")).isFalse();
+        b.equip("hat","halo_angel",200); b.equip("socks","socks_stripe_knee",200); b.equip("shoes","shoes_brown_loafer",200); b.equip("bag","bag_clock",200);
+        b.call("POST","/me/customization/sets/set_angel","no-sets",null,404); // 세트 상품은 없음
         b.login();
         var eq=b.state().path("equipped");
-        assertThat(eq.path("hat").asText()).isEqualTo("boater_straw_red");
         assertThat(eq.path("onepiece").asText()).isEqualTo("dress_red_ribbon");
-        assertThat(eq.path("socks").asText()).isEqualTo("socks_white");
+        assertThat(eq.path("hat").asText()).isEqualTo("halo_angel");
+        assertThat(eq.path("socks").asText()).isEqualTo("socks_stripe_knee");
+        assertThat(eq.path("shoes").asText()).isEqualTo("shoes_brown_loafer");
+        assertThat(eq.path("bag").asText()).isEqualTo("bag_clock");
+        assertThat(b.state().path("coins").asLong()).isEqualTo(5000-180-350-700-220-420-520);
     }
 }

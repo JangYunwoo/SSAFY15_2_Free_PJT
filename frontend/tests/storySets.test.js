@@ -6,48 +6,44 @@ import * as THREE from 'three';
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
 const { Avatar, defaultLook, outfitOf, drawPortrait, HAT_FIT } = await import('../src/game/character.js');
-const { CUSTOM_ITEMS, SETS, setCost, wearPatch } = await import('../src/data/customization.js');
+const { CUSTOM_ITEMS, wearPatch } = await import('../src/data/customization.js');
 
 const look = (patch) => ({ ...defaultLook(), gender: 'f', hairStyle: 'long', ...patch });
-const STORY = ['set_princess', 'set_country', 'set_blue_apron', 'set_red_ribbon', 'set_midnight_dot', 'set_brown_classic'];
-const setOf = (id) => SETS.find((s) => s.id === id);
-const wearSet = (id) => Object.fromEntries(setOf(id).items.map((it) => [CUSTOM_ITEMS[it].slot, it]));
+// 참고 사진 1~6번 코디 (세트 상품은 없음 · 아이템은 하나씩 따로 사서 자유롭게 섞어 입음)
+const LOOKS = {
+  princess: ['tiara_gold', 'dress_princess_mauve', 'shoes_white_mary'], country: ['boater_straw_red', 'dress_country_dirndl', 'socks_white', 'shoes_red_mary'],
+  blueApron: ['ribbonband_black', 'dress_blue_pinafore', 'bag_clock', 'socks_stripe_knee', 'shoes_black_mary'], redRibbon: ['ribbonband_red', 'dress_red_ribbon', 'socks_white', 'shoes_red_mary'],
+  midnightDot: ['hairpin_flower_pearl', 'dress_midnight_dot', 'shoes_white_mary'], brownClassic: ['boater_brown', 'dress_brown_classic', 'shoes_brown_loafer'],
+};
+const STORY = Object.keys(LOOKS);
+const setOf = (id) => ({ items: LOOKS[id] });
+const wearSet = (id) => Object.fromEntries(LOOKS[id].map((it) => [CUSTOM_ITEMS[it].slot, it]));
 
-test('동화풍 6세트: 세트마다 머리 장식 · 원피스 · 신발 (+ 양말 · 가방) · 세트가는 정가보다 10% 안팎 싸게', () => {
+test('동화풍 코디 6벌: 코디마다 머리 장식 · 원피스 · 신발 (+ 양말 · 가방) · 겹치는 아이템은 하나로 같이 씀 · 편집샵에 세트 상품은 없음', async () => {
   const want = {
-    set_princess: ['hat', 'onepiece', 'shoes'], set_country: ['hat', 'onepiece', 'socks', 'shoes'], set_blue_apron: ['hat', 'onepiece', 'bag', 'socks', 'shoes'],
-    set_red_ribbon: ['hat', 'onepiece', 'socks', 'shoes'], set_midnight_dot: ['hat', 'onepiece', 'shoes'], set_brown_classic: ['hat', 'onepiece', 'shoes'],
+    princess: ['hat', 'onepiece', 'shoes'], country: ['hat', 'onepiece', 'socks', 'shoes'], blueApron: ['hat', 'onepiece', 'bag', 'socks', 'shoes'],
+    redRibbon: ['hat', 'onepiece', 'socks', 'shoes'], midnightDot: ['hat', 'onepiece', 'shoes'], brownClassic: ['hat', 'onepiece', 'shoes'],
   };
-  for (const id of STORY) {
-    const set = setOf(id);
-    assert.ok(set, id);
-    assert.deepEqual(set.items.map((it) => CUSTOM_ITEMS[it]?.slot), want[id], id);
-    const { full, price } = setCost(set);
-    assert.equal(price, set.price);
-    assert.ok(price < full && price >= full * 0.85, `${id}: ${price} / ${full}`);
-  }
+  for (const id of STORY) assert.deepEqual(LOOKS[id].map((it) => CUSTOM_ITEMS[it]?.slot), want[id], id);
+  for (const it of Object.values(LOOKS).flat()) assert.ok(CUSTOM_ITEMS[it].price > 0 && !CUSTOM_ITEMS[it].reward, it);
+  const used = (item) => STORY.filter((id) => LOOKS[id].includes(item));
+  assert.deepEqual(used('shoes_white_mary'), ['princess', 'midnightDot']);
+  assert.deepEqual(used('socks_white'), ['country', 'redRibbon']);
+  assert.deepEqual(used('shoes_red_mary'), ['country', 'redRibbon']);
+  const catalog = (await import('../../shared/customization.json', { with: { type: 'json' } })).default;
+  assert.equal(catalog.sets, undefined);
 });
 
-test('겹치는 아이템은 하나로 여러 세트가 같이 씀 (기존 흰 · 검정 메리제인도 재사용)', () => {
-  const used = (item) => STORY.filter((id) => setOf(id).items.includes(item));
-  assert.deepEqual(used('shoes_white_mary'), ['set_princess', 'set_midnight_dot']);
-  assert.deepEqual(used('shoes_black_mary'), ['set_blue_apron']);
-  assert.deepEqual(used('socks_white'), ['set_country', 'set_red_ribbon']);
-  assert.deepEqual(used('shoes_red_mary'), ['set_country', 'set_red_ribbon']);
-  // 흰 양말을 이미 가지면 레드 리본 세트는 그만큼 싸짐
-  assert.ok(setCost(setOf('set_red_ribbon'), { socks_white: 1 }).price < setOf('set_red_ribbon').price);
-});
-
-test('세트 아이템은 따로 입고 벗고 다른 세트와 섞어 입음 · 원피스는 상의 · 하의를 벗김', () => {
+test('코디 아이템은 따로 입고 벗고 다른 코디와 섞어 입음 · 원피스는 상의 · 하의를 벗김', () => {
   for (const id of STORY) {
     const dress = setOf(id).items.find((it) => CUSTOM_ITEMS[it].slot === 'onepiece');
     assert.deepEqual(wearPatch('onepiece', dress), { onepiece: dress, top: 'tee', bottom: 'pants' });
   }
-  const mixed = outfitOf(look({ ...wearSet('set_brown_classic'), shoes: 'shoes_red_mary', bag: 'bag_clock', socks: 'socks_stripe_knee' }));
+  const mixed = outfitOf(look({ ...wearSet('brownClassic'), shoes: 'shoes_red_mary', bag: 'bag_clock', socks: 'socks_stripe_knee' }));
   assert.deepEqual([mixed.onepiece.id, mixed.shoes.id, mixed.bag.id, mixed.socks.id, mixed.top], ['dress_brown_classic', 'shoes_red_mary', 'bag_clock', 'socks_stripe_knee', null]);
 });
 
-test('세트를 입으면 부위마다 메시 · 원피스는 맨다리 · 치마 밑단은 무릎 위', () => {
+test('코디를 입으면 부위마다 메시 · 원피스는 맨다리 · 치마 밑단은 무릎 위', () => {
   for (const id of STORY) {
     const av = new Avatar(look(wearSet(id)));
     const parts = new Set(av.meshes.map((m) => m.userData.part));
