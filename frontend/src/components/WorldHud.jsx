@@ -17,6 +17,7 @@ import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import VoiceControls from './VoiceControls.jsx';
+import MusicToggle from './MusicToggle.jsx';
 import MapSearch from './MapSearch.jsx';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttribution.js';
 import CasinoPanel from './CasinoPanel.jsx';
@@ -266,6 +267,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </nav>
         </HudMenu>
         <VoiceControls engine={engine} />
+        <MusicToggle engine={engine} />
         <TutorialCard engine={engine} />
         {account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
         <OnboardingCard engine={engine} />

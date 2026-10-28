@@ -664,6 +664,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 🎵 장소별 배경음악 (bgm.js) · 보이스 채팅이 켜져 있으면 낮춤
   const bgm = new BgmPlayer({ publish: (music) => ui.set({ music }) });
   ui.subscribe(() => { const st = ui.get().voice.status; bgm.setDuck(st !== 'off' && st !== 'failed'); });
+  function toggleMusic() { bgm.toggle(); toast(bgm.settings.on ? '🎵 배경음악을 켰어요' : '배경음악을 껐어요 (Shift+M 으로 다시 켜기)'); }
   function syncBgm() {
     const p = player?.position, area = mode === 'world' && p ? world.areaName(p.x, p.z) : null;
     bgm.play(bgmTrackFor({ mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area }));
@@ -954,6 +955,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
+    // 🎵 Shift+M 배경음악 켜기 · 끄기 (M 은 지도 · 음악 버튼에 포커스가 있어도 됨)
+    if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) toggleMusic(); return; }
     // The on-screen E prompt is a button too; keep its keyboard shortcut usable
     // after it has received focus from a mouse or touch interaction.
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape' && !hudInput
@@ -3639,6 +3642,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     // 🎵 배경음악 켜기 · 음량 (설정 앱)
     musicToggle() { bgm.toggle(); },
+    toggleMusic,
     setMusicVolume(v) { bgm.setVolume(v); },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) npcSpeaker.stop(); pushDialog(); },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },

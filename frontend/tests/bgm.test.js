@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { BgmPlayer, bgmTrackFor, loadBgmSettings, BGM_FADE, LOOP_XFADE, VOICE_DUCK, DEFAULT_BGM } from '../src/game/bgm.js';
+import { BgmPlayer, bgmTrackFor, loadBgmSettings, BGM_FADE, LOOP_XFADE, VOICE_DUCK, DEFAULT_BGM, TOGGLE_FADE } from '../src/game/bgm.js';
 import { BGM_TRACKS, BGM_TRACK } from '../src/game/bgmTracks.js';
 
 // 가짜 브라우저: <audio> · localStorage · 탭 숨김 · 첫 입력
@@ -174,4 +174,18 @@ test('재생이 막히면(자동 재생 정책) 다음 입력 때 다시', async
   assert.equal(p.unlocked, false);
   block = false; env.gesture();
   assert.equal(playing(env).length, 1);
+});
+
+test('켜기 · 끄기: 0.5초 페이드 · 꺼진 채 장소가 바뀌어도 소리 없음 · 다시 켜면 지금 장소 곡', () => {
+  const { env, p } = started();
+  p.play('town'); run(p, 2);
+  const town = playing(env)[0];
+  p.toggle(); run(p, TOGGLE_FADE / 2);
+  assert.ok(!town.paused && town.volume > 0 && town.volume < DEFAULT_BGM.volume, '줄어드는 중');
+  run(p, TOGGLE_FADE / 2 + 0.1);
+  assert.equal(playing(env).length, 0, `${TOGGLE_FADE}초 뒤 멈춤`);
+  for (const id of ['lounge', 'casino', 'island', 'driving']) { p.play(id); run(p, 2); assert.equal(playing(env).length, 0, `꺼진 채 ${id}`); }
+  p.toggle(); run(p, TOGGLE_FADE + 0.05);
+  assert.deepEqual(playing(env).map((a) => a.src), [BGM_TRACK.driving.file], '지금 장소 곡만');
+  assert.ok(Math.abs(playing(env)[0].volume - DEFAULT_BGM.volume) < 1e-6, `${TOGGLE_FADE}초 만에 원래 음량`);
 });
