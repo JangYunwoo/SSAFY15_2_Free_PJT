@@ -638,6 +638,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     talk: (d) => { sfx.click(); openDialog(d); },
     openFarmApp: () => api.openPhone('farm'),
     openRealty: () => api.openRealty(),
+    openFarmShop: () => openShopPanel('farmshop'), // 농부 보리: 텃밭이 없으면 그 자리에서 분양 창
     pickSeed: (pick) => openShopPanel('farmseed', { pick }), // 씨앗이 여러 종류일 때 심을 씨앗 고르기 (components/FarmShop.jsx)
     enterTower: (door) => { sfx.open(); hideHint(); shopDoor = door; enterFarmFloor(1); },
     changed: () => { if (interior?.farmTower) interior.syncMine(farm.data?.farms); },
@@ -2639,14 +2640,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   //  농장섬 밖이면 농장섬 가는 수상택시 선착장으로, 농장섬 안이면 상점 · 빌딩 문 앞으로 안내한다
   function guideFarmStep(kind) {
     if (kind === 'farm_fund') { api.openPhone('mail'); toast('우편함에서 생활 정착 지원금 520벨을 받아 주세요'); return; }
-    if (kind === 'farm_land') { api.openRealty(); return; }
+    // 텃밭 분양: 농장섬 안이면 농장 상점에서도 받으니 상점으로, 밖이면 서울섬 부동산으로
+    if (kind === 'farm_land' && !(mode === 'world' && player && onFarmIsland(player.position.x, player.position.z))) { api.openRealty(); return; }
     if (mode !== 'world' || !player) return;
     if (!onFarmIsland(player.position.x, player.position.z)) { void guideMainStoryJob('farming'); return; }
-    const shop = kind === 'farm_seeds';
+    const shop = kind === 'farm_seeds' || kind === 'farm_land';
     const door = shop ? FARM_SHOP_DOOR : { x: FARM_TOWER_DOOR.x, z: FARM_TOWER_DOOR.retZ };
     const name = shop ? '농장 상점' : '🌱 농장 빌딩';
     if (startNavigationTo({ x: door.x, z: door.z, name }).ok) {
-      toast(shop ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 씨앗을 사세요'
+      toast(kind === 'farm_land' ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 텃밭을 분양받으세요'
+        : shop ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 씨앗을 사세요'
         : kind === 'farm_plant' ? '농장 빌딩까지 길을 안내해요 · 엘리베이터로 내 텃밭 층에 가서 씨앗을 심고 물을 주세요'
           : '농장 빌딩까지 길을 안내해요 · 다 자라면 수확해서 농장 상점에 파세요');
     }
