@@ -5,21 +5,22 @@ import { readFileSync } from 'node:fs';
 const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
 
-test('chat stays outside the story sidebar and above the restored bottom-left clock', () => {
+test('chat stays outside the story sidebar · clock heads the top-left column', () => {
   const columnStart = hud.indexOf('<div className="hud-tl">');
   const columnEnd = hud.indexOf('<div className={`hud-map-column', columnStart);
   const story = hud.indexOf('<MainStoryCard', columnStart);
   const chat = hud.indexOf('<ChatBox', columnStart);
-  const clock = hud.indexOf('<div id="clock">', columnStart);
+  const clock = hud.indexOf('<div id="clock" className="hud-where"', columnStart);
+  const menu = hud.indexOf('<HudMenu ', columnStart);
 
   assert.ok(columnStart >= 0 && story > columnStart && story < columnEnd);
   assert.ok(chat > columnEnd, 'a tall story/menu must not clip the chat input');
-  assert.ok(clock > columnEnd, 'clock must be independent of the top-left menu');
+  assert.ok(clock > columnStart && clock < menu, 'time · location card sits above the menu');
+  assert.doesNotMatch(hud.slice(columnEnd), /id="clock"/, 'no second bottom-left clock');
   const sidebarRule = css.match(/\.hud-tl\s*\{([^}]+)\}/)[1];
   assert.doesNotMatch(sidebarRule, /overflow:\s*hidden/);
-  assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*112px;/s);
-  assert.match(css, /#clock\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*18px;/s);
-  assert.match(css, /#hud #clock\s*\{[^}]*bottom:\s*12px;/s);
+  assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*18px;/s);
+  assert.match(css, /@media \(max-width:\s*760px\)\s*\{\s*#chatBox\s*\{\s*bottom:\s*12px;/);
   assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/s);
 });
 

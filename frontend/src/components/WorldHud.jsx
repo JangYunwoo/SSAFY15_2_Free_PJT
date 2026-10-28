@@ -196,18 +196,18 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     addEventListener('resize', fitWorldMenu);
     return () => { boundsObserver.disconnect(); removeEventListener('resize', fitWorldMenu); };
   }, [hudScale, show]);
-  // 메인 스토리 카드는 왼쪽 아래 채팅 줄 · 시계 위에서 끝나게: 카드 위쪽 ~ 둘 중 높은 쪽 위쪽까지를 --main-story-room 으로
+  // 메인 스토리 카드는 왼쪽 아래 채팅 줄 위에서 끝나게: 카드 위쪽 ~ 채팅 줄 위쪽까지를 --main-story-room 으로 (시계는 왼쪽 위 카드 안)
   useLayoutEffect(() => {
     const hudRoot = document.getElementById('hud');
     const fit = () => {
       const card = hudRoot.querySelector('.main-story-card');
-      const floors = [...hudRoot.querySelectorAll('#chatBox > :last-child, #clock')].map((node) => node.getBoundingClientRect().top).filter((top) => top > 0);
+      const floors = [...hudRoot.querySelectorAll('#chatBox > :last-child')].map((node) => node.getBoundingClientRect().top).filter((top) => top > 0);
       if (!card || !floors.length) { hudRoot.style.removeProperty('--main-story-room'); return; }
       hudRoot.style.setProperty('--main-story-room', Math.max(120, (Math.min(...floors) - card.getBoundingClientRect().top) / hudScale - 12) + 'px');
     };
     fit();
     const observer = new ResizeObserver(fit);
-    const watch = () => hudRoot.querySelectorAll('.hud-tl, #chatBox, #clock').forEach((node) => observer.observe(node));
+    const watch = () => hudRoot.querySelectorAll('.hud-tl, #chatBox').forEach((node) => observer.observe(node));
     watch();
     const mounts = new MutationObserver(() => { watch(); fit(); }); // 채팅창은 접속 뒤에 붙음
     mounts.observe(hudRoot, { childList: true });
@@ -227,15 +227,20 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        <div className="hud-status-row" aria-label="현재 위치와 재화">
-          <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
+        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글스울'은 뺌) */}
+        <div id="clock" className="hud-where" aria-label="시간과 현재 위치">
+          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글스울$/, '')}</small></div>
+          <span id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
+        </div>
+        <div className="hud-status-row" aria-label="재화">
           <button type="button" className="pill btn-pill" id="bell" title="냥 내역 보기" onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> 냥
             {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           </button>
           {onlineCount != null && <span className="pill" id="onlineCount" title="지금 섬에 접속한 주민 수">👥 <b>{onlineCount.toLocaleString()}</b>명 접속 중</span>}
         </div>
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
-          <summary className="pill btn-pill hud-menu-toggle">☰ 메뉴 <span className="hud-menu-chevron" aria-hidden="true">⌄</span></summary>
+          <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>메뉴
+            <span className="hud-menu-chevron" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 4.6 6 7.6 9 4.6" /></svg></span></summary>
           <nav className="hud-menu-items" aria-label="섬 메뉴" onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>🔑 로그인·회원가입</button>}
@@ -275,7 +280,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </div>
       <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
         title="현재 화면과 오류 정보를 함께 보내요">🐞 버그 신고</button>
-      <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />

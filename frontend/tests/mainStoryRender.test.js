@@ -119,7 +119,7 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
 test('expanded story panel does not clip the independent chat controls', async () => {
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css.match(/\.hud-tl\s*\{([^}]+)\}/)[1], /overflow:\s*hidden/);
-  assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*112px;/);
+  assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*18px;/);
   assert.doesNotMatch(css, /#hud:has\(\.main-story-card:not\(\.collapsed\)\) #chatBox\s*\{[^}]*display:\s*none;/);
 });
 
