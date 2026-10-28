@@ -59,7 +59,7 @@ public class PropertyIncomeMail {
             long amount = PropertyIncome.claimable(f.cursor(), now, f.income(), f.maintenance(), f.cap(), true);
             if (amount <= 0) continue;
             if (mail.send(f.owner(), MailService.Kind.PROPERTY_INCOME_FULL, "집 수익이 가득 찼어요",
-                    "'" + f.name() + "'에 수익 " + amount + "벨이 쌓였어요. 더는 쌓이지 않으니 내 부동산에서 받아 주세요.",
+                    "'" + f.name() + "'에 수익 " + amount + "냥이 쌓였어요. 더는 쌓이지 않으니 내 부동산에서 받아 주세요.",
                     Map.of("propertyId", f.property(), "propertyName", f.name(), "amount", amount),
                     "income-full:" + f.property() + ":" + f.cursor().toEpochMilli())) sent++;
         }

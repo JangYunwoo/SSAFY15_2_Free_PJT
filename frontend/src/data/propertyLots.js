@@ -1,5 +1,5 @@
-// 서버 필지에는 맵 좌표가 없다. 서울섬 외부 배치는 이 표 하나를 정본으로 쓴다.
-// +z가 건물 정면이며 rotY는 Three.js Y축 회전값이다. 좌표는 1.5배 넓힌 서울섬(WORLD_SCALE) 기준이다.
+// 서버 필지에는 맵 좌표가 없다. 동글스울 외부 배치는 이 표 하나를 정본으로 쓴다.
+// +z가 건물 정면이며 rotY는 Three.js Y축 회전값이다. 좌표는 1.5배 넓힌 동글스울(WORLD_SCALE) 기준이다.
 // 실제 서울 도로망(roads.json)으로 바꾸면서 정면이 차도 칸에 닿도록 다시 놓음 · 건물 배율(PROPERTY_SCALE)로 커진 뒤 다시 맞춤 (tests/propertyLots.test.js)
 
 import { RESIDENCE_UNIT_BY_CODE } from './residences.js';
@@ -63,7 +63,7 @@ export function mapParcelsToLots(parcels, warn = console.warn) {
     const lot = PROPERTY_LOT_BY_CODE.get(parcel.parcelCode);
     if (!lot && RESIDENCE_UNIT_BY_CODE.has(parcel.parcelCode)) continue; // 주거 건물 세대: 자리는 residences.js (residenceBuildings 가 표시)
     if (!lot) {
-      warn?.(`부동산 필지 ${parcel.parcelCode || '(코드 없음)'}의 서울섬 좌표가 없어 맵 표시를 건너뜁니다.`);
+      warn?.(`부동산 필지 ${parcel.parcelCode || '(코드 없음)'}의 동글스울 좌표가 없어 맵 표시를 건너뜁니다.`);
       continue;
     }
     mapped.push({ lot, parcel });
@@ -72,7 +72,7 @@ export function mapParcelsToLots(parcels, warn = console.warn) {
 }
 
 export function propertyStatusDisplay(status, price) {
-  if (status === 'AVAILABLE') return { kind: 'available', title: '분양 중', subtitle: `${Number(price || 0).toLocaleString('ko-KR')}벨` };
+  if (status === 'AVAILABLE') return { kind: 'available', title: '분양 중', subtitle: `${Number(price || 0).toLocaleString('ko-KR')}냥` };
   if (status === 'MINE') return { kind: 'mine', title: '내 집', subtitle: '' };
   return null;
 }

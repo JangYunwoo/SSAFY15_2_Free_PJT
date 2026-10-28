@@ -1,4 +1,4 @@
-// 실제 서울 도로 원본으로 서울섬 도로망을 만들어 src/data/roads.json 으로 저장
+// 실제 서울 도로 원본으로 동글스울 도로망을 만들어 src/data/roads.json 으로 저장
 //  node scripts/export-roads.mjs
 //  - 원본: shared/seoul-roads.src.json (노선) + shared/seoul-roads-minor.src.json (끊긴 도로를 잇는 실제 하위 도로)
 //    원본을 다시 받으려면 scripts/import-osm-roads.mjs → scripts/build-road-source.mjs

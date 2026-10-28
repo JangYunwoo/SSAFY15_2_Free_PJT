@@ -3,11 +3,11 @@ import { campaignBody } from './adminApi.js';
 
 // ============================================================
 //  보상 캠페인 (F-5, admin-console.md §3)
-//  만들기(DRAFT) → [미리보기] "N명 · 총 X벨" → [실행] 확인 → 명단 고정 · 지급
+//  만들기(DRAFT) → [미리보기] "N명 · 총 X냥" → [실행] 확인 → 명단 고정 · 지급
 //  멈춘 캠페인(RUNNING)은 [이어하기] — 같은 사람에게 두 번 안 줌
 // ============================================================
 
-const bell = (n) => `${Number(n ?? 0).toLocaleString('ko-KR')}벨`;
+const bell = (n) => `${Number(n ?? 0).toLocaleString('ko-KR')}냥`;
 const STATUS = { DRAFT: '준비', RUNNING: '지급 중 (멈춤)', DONE: '끝', CANCELLED: '취소' };
 const why = (e) => e?.message || '요청에 실패했어요';
 const AMOUNT_PRESETS = [1000, 5000, 10000, 50000];
@@ -102,7 +102,7 @@ function CampaignForm({ api, onDone }) {
       <div className="row">
         <label>1. 누구에게<select value={f.target} onChange={set('target')}><option value="ALL_MEMBERS">전체 회원</option><option value="ACTIVE_SINCE">최근 N일 접속한 회원</option></select></label>
         {f.target === 'ACTIVE_SINCE' && <label>최근 며칠<input type="number" min="1" max="90" value={f.days} onChange={set('days')} /></label>}
-        <label>2. 한 사람당 얼마<input type="number" min="1" step="1" placeholder="1인 벨" value={f.amount} onChange={set('amount')} /></label>
+        <label>2. 한 사람당 얼마<input type="number" min="1" step="1" placeholder="1인 냥" value={f.amount} onChange={set('amount')} /></label>
       </div>
       <div className="preset-row">{AMOUNT_PRESETS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => setF((x) => ({ ...x, amount: String(value) }))}>{bell(value)}</button>)}</div>
       <label>3. 왜 지급하나요<input placeholder="운영 기록용 사유 (필수)" value={f.reason} onChange={set('reason')} maxLength={500} /></label>

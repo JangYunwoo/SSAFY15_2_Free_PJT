@@ -139,7 +139,7 @@ public class NpcAdminController {
         double fail = ((Number) t.get("failRate")).doubleValue();
         long p95 = ((Number) t.get("firstP95")).longValue();
         if (duplicates > 0) {
-            out.add(alert("critical", "DUPLICATE_REWARD", "같은 부탁에 벨이 두 번 넘게 나간 부탁 " + duplicates + "건 — 원장 확인"));
+            out.add(alert("critical", "DUPLICATE_REWARD", "같은 부탁에 냥이 두 번 넘게 나간 부탁 " + duplicates + "건 — 원장 확인"));
         }
         if ("off".equals(status.get("control"))) {
             out.add(alert("warn", "NPC_OFF", "주민 대화가 꺼져 있어요 (화면은 고정 대사)"));

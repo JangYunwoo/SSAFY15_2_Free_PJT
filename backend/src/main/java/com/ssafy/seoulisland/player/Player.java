@@ -11,7 +11,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
-/** 서울섬 주민 (이름으로 구분, 비밀번호 없는 데모 방식) */
+/** 동글스울 주민 (이름으로 구분, 비밀번호 없는 데모 방식) */
 @Entity
 @Table(name = "player")
 public class Player {
@@ -73,7 +73,7 @@ public class Player {
         coins += amount;
     }
 
-    /** 벨이 모자라면 false */
+    /** 냥이 모자라면 false */
     public boolean spend(long amount) {
         if (amount > coins) {
             return false;

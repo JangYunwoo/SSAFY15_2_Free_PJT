@@ -39,7 +39,7 @@ class AdminProgressFillApiTest {
     }
 
     @Test
-    @DisplayName("관리자 로그인: 메인 스토리 완료 · 레이싱 경험치 5단계 · 다이아 F1 지급 차량 · 승급 보상 (벨 없이), 다시 로그인해도 한 번만")
+    @DisplayName("관리자 로그인: 메인 스토리 완료 · 레이싱 경험치 5단계 · 다이아 F1 지급 차량 · 승급 보상 (냥 없이), 다시 로그인해도 한 번만")
     void adminFilled() {
         AdminFixtures f = fixtures();
         Who admin = f.admin();
@@ -58,7 +58,7 @@ class AdminProgressFillApiTest {
         assertThat(count("SELECT count(*) FROM racing_rewards WHERE player_id = ? AND code IN ('promo:gold','promo:platinum','promo:diamond')",
                 admin.playerId())).isEqualTo(3);
         assertThat(count("SELECT count(*) FROM racing_rewards WHERE player_id = ? AND code LIKE 'promo:diamond:title:%'", admin.playerId())).isEqualTo(1);
-        // 승급 보상 벨은 주지 않는다
+        // 승급 보상 냥은 주지 않는다
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id = ?", Long.class, admin.playerId())).isEqualTo(coins);
         assertThat(count("SELECT count(*) FROM player_vehicle_models WHERE player_id = ? AND model_code = 'racing-f1'", admin.playerId())).isZero();
         assertThat(count("""

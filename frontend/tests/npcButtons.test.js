@@ -62,10 +62,10 @@ test('request chip: [부탁 있어?] by default, hand-over for deliveries, done 
 });
 
 test('request toast shows server amounts as they are', () => {
-  assert.equal(requestToast({ state: 'done', bells: 120 }), '🙋 부탁 끝! +120벨 · 친밀도가 올랐어요');
-  assert.match(requestToast({ state: 'done', bells: 0 }), /오늘 받을 벨은 다 받았어요/);
+  assert.equal(requestToast({ state: 'done', bells: 120 }), '🙋 부탁 끝! +120냥 · 친밀도가 올랐어요');
+  assert.match(requestToast({ state: 'done', bells: 0 }), /오늘 받을 냥은 다 받았어요/);
   assert.match(requestToast({ state: 'gift', label: '🎁 나무 의자' }), /^🎁 나무 의자을\(를\) 받았어요/);
-  assert.equal(requestToast({ state: 'asked', label: '🎁 상추 1개 가져다주기', bells: 100 }), '📝 새 부탁: 🎁 상추 1개 가져다주기 (100벨)');
+  assert.equal(requestToast({ state: 'asked', label: '🎁 상추 1개 가져다주기', bells: 100 }), '📝 새 부탁: 🎁 상추 1개 가져다주기 (100냥)');
   assert.equal(requestToast({ state: 'none' }), '');
 });
 

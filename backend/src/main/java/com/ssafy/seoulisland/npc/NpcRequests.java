@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>{@code go} 같이 가기 — 그 주민과 place 명소까지 동행을 끝냄 (같이 하기라 대화 모드만)</li>
  *   <li>{@code play} 같이 놀기 — 그 주민과 game 한 판을 끝까지 (대화 모드만)</li>
  * </ul>
- * 벨은 데이터의 bells 를 서버만 쓴다 (화면이 금액을 보내지 않음) · 친구 이상 {@code friendBoost} 배 · 실제 하루 {@code dayCap} 벨까지.
+ * 냥은 데이터의 bells 를 서버만 쓴다 (화면이 금액을 보내지 않음) · 친구 이상 {@code friendBoost} 배 · 실제 하루 {@code dayCap} 냥까지.
  * 단짝이 되면 선물 한 번 ({@code gift}: 기존 꾸미기 가구 아이템) + 집 초대 대사.
  */
 final class NpcRequests {
@@ -41,7 +41,7 @@ final class NpcRequests {
      * @param item   deliver: 작물 아이템 code
      * @param place  go: 명소 id ({@link NpcPersonas#PLACES})
      * @param game   play: 놀이 id ({@link NpcChatService#PLAYABLE})
-     * @param bells  들어주면 받는 벨 (친구 이상 1.5배 전)
+     * @param bells  들어주면 받는 냥 (친구 이상 1.5배 전)
      */
     record Request(String id, String kind, String target, String item, String place, String game, int bells, String emotion,
             String ask, String thanks) {
@@ -114,7 +114,7 @@ final class NpcRequests {
         return can.get(Math.floorMod(h, can.size()));
     }
 
-    /** 받을 벨: 친구 이상이면 {@code friendBoost} 배 (설계 14-2 11단계 단계 보상) */
+    /** 받을 냥: 친구 이상이면 {@code friendBoost} 배 (설계 14-2 11단계 단계 보상) */
     static int reward(Request r, String bond) {
         boolean friend = "friend".equals(bond) || "close".equals(bond);
         return (int) Math.round(r.bells() * (friend ? DATA.friendBoost() : 1.0));

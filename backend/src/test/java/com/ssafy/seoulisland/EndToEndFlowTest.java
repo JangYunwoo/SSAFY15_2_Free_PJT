@@ -169,7 +169,7 @@ class EndToEndFlowTest {
 
         assertThat(coinBalance(playerId)).isZero();
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid", playerId)).isZero();
-        step(15, "0 벨로 저장 (차감·원장 없음)");
+        step(15, "0 냥으로 저장 (차감·원장 없음)");
 
         String assetId = (String) saved.body().get("assetId");
         assertThat(count("SELECT count(*) FROM vehicle_instances WHERE owned_asset_id=?::uuid", assetId)).isEqualTo(1);

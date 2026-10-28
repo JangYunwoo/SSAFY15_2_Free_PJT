@@ -122,7 +122,7 @@ async function offline() {
   let s = await state();
   out('진입: 두 카드 · 처음 탭 "만드는 방식"', s.cards.length === 2 && s.currentTab === '만드는 방식', { titles: s.cards.map((c) => c.title), currentTab: s.currentTab });
   const ai = s.cards[0];
-  out('AI 카드: 비용 · 예상 시간 · 이미지 안내', /100 벨/.test(ai.text) && /약 1분/.test(ai.text) && /그림이나 사진이 필요/.test(ai.text), { text: ai.text });
+  out('AI 카드: 비용 · 예상 시간 · 이미지 안내', /100 냥/.test(ai.text) && /약 1분/.test(ai.text) && /그림이나 사진이 필요/.test(ai.text), { text: ai.text });
   out('AI 서비스 불가: AI 카드 막힘 + 이유', ai.disabled && /쉬고 있어요/.test(ai.text));
   out('꾸미기 카드: AI 필요 없음 · 기본 차 안내(차 없음)', !s.cards[1].disabled && /AI 생성이 필요 없어서/.test(s.cards[1].text) && /기본 차를 무료로/.test(s.cards[1].text), { text: s.cards[1].text });
   out('키보드: 열면 첫 카드에 초점', s.focused === 'AI로 새 자동차 만들기', { focused: s.focused });
@@ -196,7 +196,7 @@ async function online() {
   await openGarage();
   await waitFor('document.querySelectorAll(".vce-card").length === 2 && document.querySelector(".vce-card").getAttribute("aria-disabled") === "false"', 15000);
   let s = await state();
-  out('worker 있음: AI 카드 열림', !s.cards[0].disabled && !/쉬고 있어요/.test(s.cards[0].text) && /100 벨/.test(s.cards[0].text));
+  out('worker 있음: AI 카드 열림', !s.cards[0].disabled && !/쉬고 있어요/.test(s.cards[0].text) && /100 냥/.test(s.cards[0].text));
   const shotEntry = await shot('01-entry-ai-available');
   await clickCard('AI로 새 자동차 만들기');
   await waitFor('[...document.querySelectorAll("#garage button")].some((b) => b.textContent.includes("AI로 정교하게"))', 10000);

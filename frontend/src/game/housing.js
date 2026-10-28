@@ -12,7 +12,7 @@ import { newKey } from '../api/v1.js';
 
 // 서버 오류 코드 → 화면 문구
 export const PROPERTY_MESSAGES = {
-  INSUFFICIENT_COIN: '벨이 모자라요',
+  INSUFFICIENT_COIN: '냥이 모자라요',
   ALREADY_OWNED: '이미 가진 집이에요',
   PARCEL_SOLD: '다른 주민이 먼저 산 집이에요',
   PARCEL_NOT_FOR_SALE: '지금은 팔지 않는 집이에요',
@@ -26,7 +26,7 @@ export const PROPERTY_MESSAGES = {
   NOT_ON_ISLAND: '섬 바깥에 나와 있을 때 할 수 있어요',
   INVALID_HOME_SPOT: '집 자리를 다시 골라 주세요',
   INVALID_HOME_LOOK: '고를 수 없는 색이에요',
-  PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 서울섬 은행에서 먼저 갚아 주세요',
+  PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 동글스울 은행에서 먼저 갚아 주세요',
   PROPERTY_ALREADY_SOLD: '이미 팔렸거나 압류된 부동산이에요',
   PROPERTY_NOT_OWNED: '내 부동산을 찾을 수 없어요',
   PROPERTY_SUSPENDED: '지금은 쓸 수 없는 부동산이에요',

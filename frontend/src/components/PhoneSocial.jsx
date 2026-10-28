@@ -89,7 +89,7 @@ function Friends({ engine }) {
         <div key={f.playerId} className="phone-row friend-row">
           <span className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} />
           <b>{f.nickname}</b>
-          <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '서울섬에 있어요' : '접속 안 함'}</small>
+          <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '동글스울에 있어요' : '접속 안 함'}</small>
           <div className="friend-acts">
             {f.online && <button type="button" className="btn" title="친구 옆으로 자동으로 걸어가요" onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
             <button type="button" className="btn" title="메시지" onClick={() => engine.openDm(f)}>💬{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</button>

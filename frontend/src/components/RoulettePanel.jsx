@@ -246,7 +246,7 @@ export default function RoulettePanel({ engine, onTutorial }) {
                     <strong>{seat.nickname}</strong>
                     {seat.host && <em>방장</em>}
                   </div>
-                  {seat.wager != null && <small className="roulette-seat-wager">베팅 {Number(seat.wager).toLocaleString()}벨</small>}
+                  {seat.wager != null && <small className="roulette-seat-wager">베팅 {Number(seat.wager).toLocaleString()}냥</small>}
                   {!seat.host && <small>{seat.ready ? '준비 완료' : seat.playing || phase === 'START' ? '대기 중' : '다음 판'}</small>}
                 </div>)}
             </div>
@@ -266,7 +266,7 @@ export default function RoulettePanel({ engine, onTutorial }) {
                 <input id="roulette-bet-amount" type="number" min={1} step="1" inputMode="numeric"
                   value={wager == null ? betInput : String(wager)} onChange={(event) => setBetInput(event.target.value)}
                   disabled={!canAct || wager != null} />
-                <span>벨</span>
+                <span>냥</span>
                 <button type="button" disabled={!canAct || wager != null || !validBet}
                   onClick={() => engine?.rouletteAction('bet', betAmount)}>{wager == null ? '베팅' : '베팅 완료'}</button>
               </div>

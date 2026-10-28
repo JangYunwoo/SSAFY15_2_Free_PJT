@@ -64,7 +64,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
   await api.activateSeason('s1');
   await api.dashboard();
-  await api.setPlayerTitle('p1', { title: '서울섬 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  await api.setPlayerTitle('p1', { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   await api.removePlayerTitle('p1', '기간 종료');
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
     'POST /admin/reward-campaigns/c1/preview',
@@ -88,7 +88,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
-  assert.deepEqual(calls.at(-2).body, { title: '서울섬 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  assert.deepEqual(calls.at(-2).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   assert.deepEqual(calls.at(-1).body, { reason: '기간 종료' });
 });
 
@@ -108,7 +108,7 @@ test('캠페인 입력: 제목 · 정수 금액 · 사유 필수, 최근 접속�
   assert.equal(campaignBody({ title: 'a', amount: '5', reason: 'x', target: 'PLAYER_LIST' }).body.target, 'ALL_MEMBERS');
 });
 
-test('단건 벨 조정: 지급·회수를 명시하고 양수 정수와 사유만 받는다', () => {
+test('단건 냥 조정: 지급·회수를 명시하고 양수 정수와 사유만 받는다', () => {
   assert.ok(coinAdjustment({ mode: 'GRANT', amount: '-10', reason: 'x' }).error);
   assert.ok(coinAdjustment({ mode: 'GRANT', amount: '10', reason: ' ' }).error);
   assert.deepEqual(coinAdjustment({ mode: 'GRANT', amount: '1000', reason: ' 점검 ', mail: true, publicReason: ' 보상 ' }).body,

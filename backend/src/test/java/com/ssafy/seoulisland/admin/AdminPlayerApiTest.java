@@ -152,7 +152,7 @@ class AdminPlayerApiTest {
         Map<String, Object> mail = jdbc.queryForMap("SELECT kind, body FROM player_mail WHERE player_id = ? ORDER BY id DESC LIMIT 1",
                 target.playerId());
         assertThat(mail.get("kind")).isEqualTo("ADMIN_NOTICE");
-        assertThat((String) mail.get("body")).contains("+5,000벨").contains("점검 보상");
+        assertThat((String) mail.get("body")).contains("+5,000냥").contains("점검 보상");
         // 같은 키에 다른 금액은 거절
         assertThat(adjust(admin, target, 6_000, k).code()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
     }
@@ -178,7 +178,7 @@ class AdminPlayerApiTest {
     }
 
     @Test
-    @DisplayName("벨 조정은 signed 64-bit 전체 범위를 정확히 처리하고 오버플로를 거절")
+    @DisplayName("냥 조정은 signed 64-bit 전체 범위를 정확히 처리하고 오버플로를 거절")
     void signed_64_bit_범위() {
         Who admin = fx().admin();
         Who target = fx().member();
@@ -219,18 +219,18 @@ class AdminPlayerApiTest {
         Who target = fx().member();
         String path = "/api/v1/admin/players/" + target.playerId() + "/title";
 
-        Res set = fx().call(admin, "PUT", path, Map.of("title", "서울섬 개척자", "color", "#8b5cf6", "colorTarget", "NAME", "reason", "이벤트 우승"));
+        Res set = fx().call(admin, "PUT", path, Map.of("title", "동글스울 개척자", "color", "#8b5cf6", "colorTarget", "NAME", "reason", "이벤트 우승"));
         assertThat(set.status()).as(set.body().toString()).isEqualTo(200);
-        assertThat(set.body()).containsEntry("title", "서울섬 개척자").containsEntry("color", "#8B5CF6").containsEntry("colorTarget", "NAME");
+        assertThat(set.body()).containsEntry("title", "동글스울 개척자").containsEntry("color", "#8B5CF6").containsEntry("colorTarget", "NAME");
 
         Res detail = api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie());
         Map<?, ?> customTitle = (Map<?, ?>) detail.body().get("customTitle");
-        assertThat(customTitle.get("title")).isEqualTo("서울섬 개척자");
+        assertThat(customTitle.get("title")).isEqualTo("동글스울 개척자");
         assertThat(customTitle.get("color")).isEqualTo("#8B5CF6");
         assertThat(customTitle.get("colorTarget")).isEqualTo("NAME");
         assertThat(racingRewards.titles(java.time.Instant.now())).anySatisfy(row -> {
             assertThat(row.playerId()).isEqualTo(target.playerId());
-            assertThat(row.title()).isEqualTo("서울섬 개척자");
+            assertThat(row.title()).isEqualTo("동글스울 개척자");
             assertThat(row.color()).isEqualTo("#8B5CF6");
             assertThat(row.colorTarget()).isEqualTo("NAME");
             assertThat(row.custom()).isTrue();

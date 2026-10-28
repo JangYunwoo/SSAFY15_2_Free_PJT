@@ -201,7 +201,7 @@ class GitLabLoginTest {
                 """, String.class)).isEqualTo("운영-teamone");
     }
 
-    /** 관리자 로그인 = 다 깬 상태: 메인 스토리 완료 · 레이싱 경험치 5단계 · 탈 수 있는 다이아 F1 차 한 대 · 승급 보상 벨 없음 */
+    /** 관리자 로그인 = 다 깬 상태: 메인 스토리 완료 · 레이싱 경험치 5단계 · 탈 수 있는 다이아 F1 차 한 대 · 승급 보상 냥 없음 */
     private void assertFilled(String subject) {
         String player = jdbc.queryForObject("""
                 SELECT p.id::text FROM players p JOIN auth_identities ai ON ai.account_id = p.account_id

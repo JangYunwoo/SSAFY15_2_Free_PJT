@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 
 /**
- * 레이싱 속 사람 = 서울섬 주민 (game/npcs.js HOSTS). 패독 드라이버 · 정비사 · AI 선수 · 관중 · 피트 크루가 모두 섬 주민이다.
+ * 레이싱 속 사람 = 동글스울 주민 (game/npcs.js HOSTS). 패독 드라이버 · 정비사 · AI 선수 · 관중 · 피트 크루가 모두 섬 주민이다.
  * 드라이버는 섬 옷장의 레이싱 슈트(racing_suit) · 레이싱 헬멧(racing_helmet_*)을 입되, 색은 사람마다 (look.topColors · hatColors),
  * 바이저는 올려서 눈이 보이게(look.visorUp). 몸 · 얼굴 · 털 · 이름은 그 주민 그대로.
  * 섬 코드(character.js)는 레이싱 청크와 따로라 쓸 때만 불러온다 (섬에서 들어오면 이미 받아 둔 모듈).

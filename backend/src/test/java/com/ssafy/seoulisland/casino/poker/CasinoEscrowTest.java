@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * 포커 칩 escrow (S8, 설계 D-3, 실제 PostgreSQL): 앉으면 바이인을 원장에 잡고(벨 차감) · 일어나면 남은 칩만큼 정산 ·
+ * 포커 칩 escrow (S8, 설계 D-3, 실제 PostgreSQL): 앉으면 바이인을 원장에 잡고(냥 차감) · 일어나면 남은 칩만큼 정산 ·
  * 판이 끝날 때 확정 칩 · 프로세스가 죽은 뒤 기동하면 열린 자리를 마지막 확정 칩으로 돌려줌 (한 번만).
  */
 @SpringBootTest
@@ -84,18 +84,18 @@ class CasinoEscrowTest {
         assertThat(status(b)).isEqualTo("SETTLED");
         s.leave(a, t.id); // 마지막 사람 → 테이블 닫힘
         assertThat(coins(a)).isEqualTo(4000 + chipsA);
-        assertThat(coins(a) + coins(b)).isEqualTo(10_000); // 벨 합은 그대로
+        assertThat(coins(a) + coins(b)).isEqualTo(10_000); // 냥 합은 그대로
         assertThat(escrow.settle(CasinoEscrow.key(t.id, a.playerId(), UUID.randomUUID()), 999)).isZero(); // 없는 줄
     }
 
     @Test
-    void 벨이_모자라면_앉지_못하고_원장도_없다() {
+    void 냥이_모자라면_앉지_못하고_원장도_없다() {
         PokerService s = service();
         var a = player(5000);
         var poor = player(10);
         s.create(a, "친구 포커");
         PokerTable t = s.rooms.values().iterator().next();
-        assertThatThrownBy(() -> s.join(poor, t.id)).isInstanceOf(ApiProblem.class).hasMessageContaining("벨이 모자");
+        assertThatThrownBy(() -> s.join(poor, t.id)).isInstanceOf(ApiProblem.class).hasMessageContaining("냥이 모자");
         assertThat(coins(poor)).isEqualTo(10);
         assertThat(status(poor)).isNull();
         assertThat(t.seats.stream().filter(p -> !p.left)).hasSize(1);
@@ -139,7 +139,7 @@ class CasinoEscrowTest {
     }
 
     @Test
-    void 바이인_0_이면_벨은_안_움직이고_원장만_남는다() {
+    void 바이인_0_이면_냥은_안_움직이고_원장만_남는다() {
         when(island.atPokerCasino(any())).thenReturn(true);
         PokerService free = new PokerService(island);
         free.escrow(escrow, 0);

@@ -38,7 +38,7 @@ export class FruitQuest {
     this.onFocus = () => { this.syncPolling(); if (document.visibilityState === 'visible') this.refresh(); };
     document.addEventListener('visibilitychange', this.onFocus);
     window.addEventListener('focus', this.onFocus);
-    this.onCoins = null;   // 보상 받은 뒤 서버가 알려 준 벨 잔액을 반영할 곳
+    this.onCoins = null;   // 보상 받은 뒤 서버가 알려 준 냥 잔액을 반영할 곳
     // 청과상 주인
     Object.assign(GIVER, world.gyeongdongQuestSpot || {});
     const face = Math.atan2(MARKET[0] - GIVER.x, MARKET[1] - GIVER.z);
@@ -167,10 +167,10 @@ export class FruitQuest {
     if (!this.ready) return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', '미안해요, 지금은 심부름 장부를 못 찾겠어요.\n조금 있다 다시 와 줄래요?'] };
     const r = this.run, reward = this.quest.rewardCoins, target = this.quest.objectiveConfig.targetCount;
     if (!r) {
-      return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', `광장 분수 둘레에 과일이 떨어져 있어요.\n${target}개만 주워다 줄래요? ${reward}벨 줄게요!`],
+      return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', `광장 분수 둘레에 과일이 떨어져 있어요.\n${target}개만 주워다 줄래요? ${reward}냥 줄게요!`],
         choices: ['할게요!', '다음에'], onChoose: (c) => (c === 'yes' ? this.accept() : toast('언제든 다시 와요!')) };
     }
-    if (r.status === 'READY_TO_CLAIM') return { ...base, lines: [`와, ${r.targetCount}개 다 모았네요!`, `과일을 전달하면 ${r.rewardCoins}벨을 드릴게요!`], after: () => this.claim() };
+    if (r.status === 'READY_TO_CLAIM') return { ...base, lines: [`와, ${r.targetCount}개 다 모았네요!`, `과일을 전달하면 ${r.rewardCoins}냥을 드릴게요!`], after: () => this.claim() };
     return { ...base, lines: [`지금 ${r.currentCount}/${r.targetCount}개 모았네요.`, '시장 둘레 풀밭을 둘러봐요.\n주운 자리에는 조금 있으면 과일이 다시 생겨요.'] };
   }
 
@@ -216,7 +216,7 @@ export class FruitQuest {
     if (!this.run) return;
     const runId = this.run.questRunId;
     return this.action(`claim:${runId}`, (key) => questApi.claim(runId, key), (r) => {
-      this.run = null; this.onCoins?.(r.coinBalance); sfx.gold(); toast(`퀘스트 완료! +${r.grantedCoins}벨`);
+      this.run = null; this.onCoins?.(r.coinBalance); sfx.gold(); toast(`퀘스트 완료! +${r.grantedCoins}냥`);
     });
   }
   removeFruit(f) {

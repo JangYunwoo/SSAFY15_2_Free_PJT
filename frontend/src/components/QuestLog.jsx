@@ -66,7 +66,7 @@ function Log({ engine, tab, code }) {
       const [quests, runs, bonus] = await Promise.all([questApi.listQuests(), questApi.myQuestRuns(), questApi.dailyBonus()]);
       if (!alive.current) return;
       setData({ state: 'ok', quests: quests || [], runs: runs || [], bonus });
-      setMessage(run ? `완료! ${result.grantedCoins}벨을 받았어요.` : '퀘스트를 받았어요. 지도에서 목표 장소를 확인하세요.');
+      setMessage(run ? `완료! ${result.grantedCoins}냥을 받았어요.` : '퀘스트를 받았어요. 지도에서 목표 장소를 확인하세요.');
     } catch (error) {
       if (!alive.current) return;
       if (error.status && error.status < 500) keys.current.delete(action);
@@ -86,7 +86,7 @@ function Log({ engine, tab, code }) {
       const bonus = await questApi.dailyBonus();
       if (!alive.current) return;
       setData((old) => ({ ...old, bonus }));
-      setMessage(`일일 퀘스트 모두 완료! 추가 보상 ${result.grantedCoins}벨을 받았어요.`);
+      setMessage(`일일 퀘스트 모두 완료! 추가 보상 ${result.grantedCoins}냥을 받았어요.`);
     } catch (error) {
       if (!alive.current) return;
       if (error.status && error.status < 500) keys.current.delete(action);
@@ -118,7 +118,7 @@ function Log({ engine, tab, code }) {
         .sort((a, b) => priority(a) - priority(b));
       body = <>
         {routineTab === 'daily' && data.bonus && <div className="quest-daily-bonus" role="group" aria-label="일일 퀘스트 전체 완료 보상">
-          <span><b>🎁 전체 완료 보상 +{data.bonus.rewardCoins}벨</b><small>{data.bonus.completed}/{data.bonus.total} 완료</small></span>
+          <span><b>🎁 전체 완료 보상 +{data.bonus.rewardCoins}냥</b><small>{data.bonus.completed}/{data.bonus.total} 완료</small></span>
           <button type="button" className="btn green" disabled={busy || !data.bonus.eligible} onClick={claimBonus}>{data.bonus.claimed ? '오늘의 추가 보상 수령 완료' : '추가 보상 받기'}</button>
         </div>}
         <ul className="quest-list">{quests.map((q) => <Routine key={q.code} quest={q} runs={data.runs} engine={engine} busy={busy} act={act} />)}</ul></>;
@@ -157,7 +157,7 @@ function Routine({ quest, runs, engine, busy, act }) {
   }, [waiting]);
   const status = state.state === 'ready' ? '보상 대기' : state.state === 'active' ? '진행 중' : state.state === 'done' ? '완료' : state.state === 'locked' ? '잠김' : '수락 가능';
   return <li data-quest-code={quest.code} tabIndex={-1} className={`quest-routine-card ${state.state === 'ready' ? 'ready' : state.state === 'done' ? 'done' : ''}`}>
-    <div className="quest-row"><QuestTitle quest={quest} run={run} engine={engine} /><span className="quest-reward">{quest.rewardCoins}벨</span></div>
+    <div className="quest-row"><QuestTitle quest={quest} run={run} engine={engine} /><span className="quest-reward">{quest.rewardCoins}냥</span></div>
     <div className="quest-routine-meta"><span className={`quest-status ${state.state}`}>{status}</span>{run && <strong>{run.currentCount}/{run.targetCount}</strong>}{!daily && <small>{config.dailyLimit ? `오늘 ${used}/${config.dailyLimit}회` : '반복 가능'}</small>}</div>
     <p className="quest-state">{quest.description}</p>
     {run && <div className="quest-progress"><i style={{ width: `${Math.min(100, run.currentCount / Math.max(1, run.targetCount) * 100)}%` }} /></div>}

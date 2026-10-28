@@ -53,7 +53,7 @@ public class PropertyDevelopment {
                 .optional().orElseThrow(() -> new ApiProblem(404,"TEMPLATE_NOT_FOUND","없는 건축 설계예요."));
             long cost=(long)t[0];
             long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-            if (balance<cost) throw new ApiProblem(422,"INSUFFICIENT_COIN","건축에 필요한 벨이 모자라요.",Map.of("price",cost,"coinBalance",balance));
+            if (balance<cost) throw new ApiProblem(422,"INSUFFICIENT_COIN","건축에 필요한 냥이 모자라요.",Map.of("price",cost,"coinBalance",balance));
             long after=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                 .params(cost,p).query(Long.class).single();
             db.sql("""

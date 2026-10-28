@@ -1,5 +1,5 @@
 // ============================================================
-//  레이싱 속 사람 = 서울섬 주민 스모크 (AI 선수 · 관중 · 피트 크루) — Chrome DevTools Protocol · 추가 의존성 없음
+//  레이싱 속 사람 = 동글스울 주민 스모크 (AI 선수 · 관중 · 피트 크루) — Chrome DevTools Protocol · 추가 의존성 없음
 //
 //  준비: 개발 서버  npx vite --port 5191   (손님으로 충분)
 //  실행: node scripts/racing-npc-browser.mjs [--url http://localhost:5191/] [--headless] [--shots <폴더>]

@@ -2,7 +2,7 @@ package com.ssafy.seoulisland.casino.poker;
 
 import java.util.*;
 
-/** In-memory, server-owned no-limit hold'em table. 칩은 CasinoEscrow 원장에 앉을 때 잡히고 일어날 때 정산 (S8, 바이인 0 이면 벨은 안 움직임). */
+/** In-memory, server-owned no-limit hold'em table. 칩은 CasinoEscrow 원장에 앉을 때 잡히고 일어날 때 정산 (S8, 바이인 0 이면 냥은 안 움직임). */
 final class PokerTable {
     static final int STACK=1000, SMALL=10, BIG=20;
     static final long TURN_MS=30_000;

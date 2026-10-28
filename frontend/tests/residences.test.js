@@ -157,7 +157,7 @@ test('unit door labels follow the server status', async () => {
   assert.equal(st.get('SONGPA-OFT1-301').spaceId, 's1');
   assert.equal(unitDoorLabel(u, { status: 'SOLD', ownerName: '에이' }), '301호 · 에이님의 집');
   assert.equal(unitDoorLabel(u, { status: 'MINE' }), '301호 · 내 집 들어가기');
-  assert.equal(unitDoorLabel(u, { status: 'AVAILABLE', price: 5200 }), '301호 · 분양 중 5,200벨');
+  assert.equal(unitDoorLabel(u, { status: 'AVAILABLE', price: 5200 }), '301호 · 분양 중 5,200냥');
   assert.equal(unitDoorLabel(u, null), '301호 · 모델하우스 둘러보기');
 });
 

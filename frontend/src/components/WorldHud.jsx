@@ -94,7 +94,7 @@ function PromptOrDialog({ engine }) {
   return <button type="button" id="prompt" className={driving ? 'driving' : undefined} onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>;
 }
 
-// 원래 서울섬 화면 배치: 왼쪽 위 구역·벨, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
+// 원래 동글스울 화면 배치: 왼쪽 위 구역·냥, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
 export default function WorldHud({ engine, mapRef, visible, inside }) {
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
@@ -228,7 +228,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div className="hud-tl">
         <div className="hud-status-row" aria-label="현재 위치와 재화">
           <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
-          <button type="button" className="pill btn-pill" id="bell" title="벨 내역 보기" onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
+          <button type="button" className="pill btn-pill" id="bell" title="냥 내역 보기" onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> 냥
             {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           </button>
         </div>
@@ -319,7 +319,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {visible && engine && <ChatBox engine={engine} />}
       {placing?.kind === 'home' && (
         <div id="placingBar" className={`pill home-placing${placing.ok ? ' ok' : ''}`} role="group" aria-label={placing.name}>
-          <span className="home-placing-text"><b>{placing.name}</b> {placing.ok ? `여기 지을 수 있어요${placing.fee ? ` · 이사비 ${placing.fee.toLocaleString()}벨` : ' · 무료'}` : placing.reason}</span>
+          <span className="home-placing-text"><b>{placing.name}</b> {placing.ok ? `여기 지을 수 있어요${placing.fee ? ` · 이사비 ${placing.fee.toLocaleString()}냥` : ' · 무료'}` : placing.reason}</span>
           <button type="button" className="btn" disabled={placing.saving} onClick={() => engine.rotateHomePlacement()}>R 돌리기</button>
           <button type="button" className="btn green" disabled={placing.saving || !placing.ok} onClick={() => engine.confirmHomePlacement()}>{placing.saving ? '짓는 중…' : 'E 여기 짓기'}</button>
           <button type="button" className="btn" disabled={placing.saving} onClick={() => engine.cancelHomePlacement()}>그만</button>

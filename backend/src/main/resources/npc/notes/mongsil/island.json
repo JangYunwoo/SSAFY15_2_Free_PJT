@@ -28,9 +28,9 @@
     {"text": "조용한 게 좋으면 골목 안쪽, 북적이는 게 좋으면 명동 쪽이에요.", "emotion": "neutral"},
     {"text": "출근길이 짧은 동네가 제일이에요. 어디서 일하세요?", "emotion": "neutral"}
   ], "polish": "allow"},
-  {"id": "mongsil.bell.1", "kind": "reply", "topic": "bell", "says": ["돈 어떻게 벌어요?", "벨 어떻게 모아요?"], "keys": ["돈", "벨", "벌어", "모으"], "replies": [
-    {"text": "벨은 차곡차곡 모으는 거예요. 일하고 물건 팔면 금방 늘어요.", "emotion": "neutral"},
-    {"text": "집 사실 거면 벨부터 모으세요. 보증금이 있어야 시작하지요.", "emotion": "neutral"}
+  {"id": "mongsil.bell.1", "kind": "reply", "topic": "bell", "says": ["돈 어떻게 벌어요?", "냥 어떻게 모아요?"], "keys": ["돈", "냥", "벌어", "모으"], "replies": [
+    {"text": "냥은 차곡차곡 모으는 거예요. 일하고 물건 팔면 금방 늘어요.", "emotion": "neutral"},
+    {"text": "집 사실 거면 냥부터 모으세요. 보증금이 있어야 시작하지요.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "mongsil.train.1", "kind": "reply", "topic": "train", "says": ["순환열차 타 봤어요?"], "keys": ["순환열차", "열차", "기차"], "replies": [
     {"text": "순환열차 타면 섬을 한 바퀴 돌아요. 집 보러 다닐 때 편해요.", "emotion": "neutral"}

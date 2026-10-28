@@ -19,7 +19,7 @@ const MESSAGES = {
   LISTING_NOT_ACTIVE: '판매가 중단된 차예요.',
   PRICE_CHANGED: '가격이 바뀌었어요. 새 가격을 확인하고 다시 눌러 주세요.',
   OWN_VEHICLE: '내 차는 살 수 없어요.',
-  INSUFFICIENT_COIN: '벨이 모자라요.',
+  INSUFFICIENT_COIN: '냥이 모자라요.',
   VEHICLE_NOT_AVAILABLE: '지금은 이 차를 살 수 없어요.',
   NOT_VEHICLE_OWNER: '내 차만 판매할 수 있어요.',
   ALREADY_LISTED: '이미 판매 중인 차예요.',

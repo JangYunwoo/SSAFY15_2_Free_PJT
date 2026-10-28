@@ -34,7 +34,7 @@ import { rewardVehicleName, rewardVehicleThumbnail } from '../game/racingF1.js';
 //  - 저장하기 전까지는 전부 공짜. 마음에 안 들면 다시 그리면 됨
 //  - 생성이 오래 걸려서 진행률을 보여 주고, 창을 닫아도 작업은 서버에서 계속 돎
 //  - 다시 열면(새로고침·재로그인 뒤에도) 서버에서 내 작업을 찾아 이어서 보여 줌
-//  그린 탈것: 그리기·올리기 → 배경 지우기·실루엣 → 두께 있는 3D 몸통 (브라우저에서 바로, 서버·벨 없음)
+//  그린 탈것: 그리기·올리기 → 배경 지우기·실루엣 → 두께 있는 3D 몸통 (브라우저에서 바로, 서버·냥 없음)
 //  - 어떤 그림이든 탈것이 된다. 윤곽을 못 찾거나 AI 생성이 실패하면 기본 3D 실루엣으로 이어 감
 // ============================================================
 
@@ -62,7 +62,7 @@ const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 
 // AI 생성에 보낸 마지막 그림 (이번 판에서만). AI 가 실패하면 이 그림으로 3D 실루엣 탈것을 바로 만든다
 let lastAiSource = null;
 let lastAiUrl = null; // 같은 그림의 미리보기 주소 (새 화면: 결과와 비교 · 서버 주소가 없을 때)
-// AI 접수는 한 번에 하나: 빨리 두 번 눌러도 그림 올리기 · 생성 접수(벨 차감)가 두 번 가지 않게
+// AI 접수는 한 번에 하나: 빨리 두 번 눌러도 그림 올리기 · 생성 접수(냥 차감)가 두 번 가지 않게
 const submitOnce = singleFlight();
 let drawnSeq = 0;
 const blobImage = (blob) => async () => { const r = await readImage(blob); if (!r.ok) throw new Error(r.code); return r.image; };
@@ -158,7 +158,7 @@ export default function GaragePanel({ engine }) {
     setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, reason: 'ai-failed' });
   }, [phase]);
 
-  // 작업이 끝나거나(환불 · 확정) 다시 시도로 새로 빠지면 지갑을 다시 받아 화면 벨을 서버 값으로 (회원만)
+  // 작업이 끝나거나(환불 · 확정) 다시 시도로 새로 빠지면 지갑을 다시 받아 화면 냥을 서버 값으로 (회원만)
   const chargeKey = `${phase}:${job?.jobId ?? ''}:${job?.charge?.status ?? ''}:${job?.userRetryCount ?? 0}`;
   useEffect(() => {
     if (!open || !member || !['working', 'error', 'cancelled', 'ready'].includes(phase) || !job?.jobId) return;
@@ -222,10 +222,10 @@ export default function GaragePanel({ engine }) {
       lastAiSource = blob;
       const file = await uploadImage(blob, (step) => garageJob.uploadNote(g, STEP_LABEL[step] || ''));
       const created = await createJob(file.fileId);
-      engine?.coinsChanged?.(created?.coinBalance); // 접수 때 빠진 벨을 바로 보여 줌
+      engine?.coinsChanged?.(created?.coinBalance); // 접수 때 빠진 냥을 바로 보여 줌
       garageJob.start(g, created);
     } catch (e) {
-      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? '벨이 모자라요. 미니게임으로 벨을 모아 보세요.' : (e?.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.'));
+      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? '냥이 모자라요. 미니게임으로 냥을 모아 보세요.' : (e?.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.'));
     }
   });
   function confirmAi() {
@@ -237,7 +237,7 @@ export default function GaragePanel({ engine }) {
     submitAi(ask.blob);
   }
   function cancelAsk() { if (aiAsk?.url) URL.revokeObjectURL(aiAsk.url); setAiAsk(null); }
-  // 새 화면 실패: 같은 그림으로 브라우저에서 바로 3D 탈것 (벨 없음)
+  // 새 화면 실패: 같은 그림으로 브라우저에서 바로 3D 탈것 (냥 없음)
   const drawnFromAi = lastAiSource ? () => { const src = lastAiSource; setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, reason: 'ai-failed' }); } : null;
 
   // 그림 파일 올리기: 형식(매직 바이트)·크기·해상도를 먼저 보고, 통과하면 판 대신 이 그림을 쓴다
@@ -287,7 +287,7 @@ export default function GaragePanel({ engine }) {
         try { await saveAppearance(saved.assetId, 0, { schemaVersion: 1, paint: { primary: null }, wheels }); }
         catch { setHint('차는 저장했지만 바퀴 방식을 저장하지 못했어요. 내 차 > 색 바꾸기에서 다시 골라 주세요.'); }
       }
-      garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 벨을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
+      garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 냥을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
       void npcOnboarding.refresh();
       const list = await loadMine();
@@ -297,7 +297,7 @@ export default function GaragePanel({ engine }) {
       const made = list.find((v) => v.assetId === saved.assetId);
       if (made) setPainting(made);
     } catch (e) {
-      garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? '벨이 모자라요. 미니게임으로 벨을 모아 보세요.' : (e?.message || '저장하지 못했어요'));
+      garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? '냥이 모자라요. 미니게임으로 냥을 모아 보세요.' : (e?.message || '저장하지 못했어요'));
     }
   }
 
@@ -340,7 +340,7 @@ export default function GaragePanel({ engine }) {
       <div className={`panel garage${drawFit ? ' draw-fit' : ''}${flow ? ' vce-on' : ''}`}>
         <div className="shop-head">
           <h2>🚗 내 차고</h2>
-          <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨</span>
+          <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 냥</span>
           {showroom && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 매장 안내</button>}
           <button type="button" className="btn shop-x" onClick={close}>닫기</button>
         </div>

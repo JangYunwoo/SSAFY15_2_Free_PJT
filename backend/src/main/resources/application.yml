@@ -152,8 +152,8 @@ app:
     # 메인 스토리 3단계부터 선택형 카지노 탐험 미션을 노출한다.
     enabled: ${CASINO_ENABLED:true}
     poker:
-      # 포커 바이인 벨 (S8 칩 escrow, 설계 D-3). 0 = 지금처럼 무료 칩 1,000 (원장 줄만 남고 벨은 안 움직임).
-      # 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받음 — 벨이 걸리는 게임이 되므로 기획 결정 뒤에
+      # 포커 바이인 냥 (S8 칩 escrow, 설계 D-3). 0 = 지금처럼 무료 칩 1,000 (원장 줄만 남고 냥은 안 움직임).
+      # 켜면 칩 1,000 = 바이인 냥, 일어날 때 남은 칩만큼 돌려받음 — 냥이 걸리는 게임이 되므로 기획 결정 뒤에
       buy-in: ${POKER_BUY_IN:0}
   # docs/chat-moderation.md: Laya 공식 HTTP 서버 (한국어 다국어 모델)
   chat-moderation:
@@ -185,13 +185,13 @@ app:
     # 바이너리 v2 (서버 다듬기 S6, 설계 B-2 · B-3): hello 에 v:2 를 실은 클라이언트에게 state 를 양자화한 바이너리로 (옛 클라이언트는 JSON).
     # 위치가 틀리게 보이면 false 로 끈다 → 모두 JSON (클라이언트는 welcome 에 v 가 없으면 v1 로 돌아감)
     proto-v2: ${ISLAND_PROTO_V2:true}
-  # 서울섬 은행 로또. 기본은 매일 21:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
+  # 동글스울 은행 로또. 기본은 매일 21:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
   lottery:
     draw-time: ${LOTTERY_DRAW_TIME:21:00}
     zone: ${LOTTERY_ZONE:Asia/Seoul}
     round-minutes: ${LOTTERY_ROUND_MINUTES:1440}
     draw-check-ms: ${LOTTERY_DRAW_CHECK_MS:10000}
-  # 서울섬 은행 대출. 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
+  # 동글스울 은행 대출. 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
   loan:
     day-minutes: ${LOAN_DAY_MINUTES:1440}
     check-ms: ${LOAN_CHECK_MS:30000}

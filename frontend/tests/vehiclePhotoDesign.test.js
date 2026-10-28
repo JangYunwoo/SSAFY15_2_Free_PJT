@@ -1,4 +1,4 @@
-// 10단계: 사진 → 서울섬풍 디자인 — worker 가 만든 후보(shared fixture)를 편집기가 그대로 열고 고칠 수 있는가
+// 10단계: 사진 → 동글스울풍 디자인 — worker 가 만든 후보(shared fixture)를 편집기가 그대로 열고 고칠 수 있는가
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sharedJson, template } from './vehicleTestUtil.js';

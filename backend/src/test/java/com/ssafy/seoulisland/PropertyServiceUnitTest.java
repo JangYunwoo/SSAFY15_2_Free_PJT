@@ -28,7 +28,7 @@ import com.ssafy.seoulisland.shop.ShopService;
 
 class PropertyServiceUnitTest {
     @Test
-    void 시작_집은_무료이고_정원집은_실제_벨을_한번만_차감한다() {
+    void 시작_집은_무료이고_정원집은_실제_냥을_한번만_차감한다() {
         Player player = new Player("tester", "{}");
         ReflectionTestUtils.setField(player, "id", 1L);
         player.earn(2000);

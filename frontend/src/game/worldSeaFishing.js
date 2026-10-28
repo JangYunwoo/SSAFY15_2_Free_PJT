@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SEA_FISH } from './seaFishCatalog.js';
 
 // 기존 낚시의 힘 모으기 → 던지기 → 입질 → 끌어올리기를 월드 장면에서 진행한다.
-// 서버 미니게임 입장이나 벨 보상은 사용하지 않는다.
+// 서버 미니게임 입장이나 냥 보상은 사용하지 않는다.
 const MINNOW = SEA_FISH[0];
 export const WATER_Y = -0.48;
 const REEL_BAR_HEIGHT = 0.30;
@@ -216,7 +216,7 @@ export class WorldSeaFishing {
         Promise.resolve().then(() => this.onCatch?.(this.fish)).then((caught) => {
           if (token !== this.castToken || !this.active) return;
           if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error('어획 기록을 확인하지 못했어요');
-          this.pendingResult = { caught: true, text: `${caught.name} ${caught.lengthCm}cm 낚았다! · 지금까지 ${this.caught + 1}마리${caught.salePrice ? ` · 판매가 ${caught.salePrice}벨` : ''}` };
+          this.pendingResult = { caught: true, text: `${caught.name} ${caught.lengthCm}cm 낚았다! · 지금까지 ${this.caught + 1}마리${caught.salePrice ? ` · 판매가 ${caught.salePrice}냥` : ''}` };
           this.retrieve();
         }).catch((error) => {
           if (token !== this.castToken || !this.active) return;

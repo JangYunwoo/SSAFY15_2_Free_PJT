@@ -200,7 +200,7 @@ export interface ProceduralTrackOptions {
   pitBoxColors?: number[];
   /** Real landscape heights (circuits with elevation blend their surroundings into it). */
   realTerrain?: RealTerrain | null;
-  /** 관중 = 서울섬 주민 외형 몇 가지 (racing/center/islandNpcs). 없으면 예전 관중. */
+  /** 관중 = 동글스울 주민 외형 몇 가지 (racing/center/islandNpcs). 없으면 예전 관중. */
   crowdLooks?: NpcLookLite[];
   /** 섬 그림체: 관중을 섬 캐릭터 그대로 (world/avatarCrowd 가 브라우저에서 미리 구움). 있으면 crowdLooks 대신. */
   crowdFigures?: CrowdFigure[];
@@ -276,7 +276,7 @@ export class ProceduralTrack implements Track {
   private readonly coast: boolean;
   /** 바다 테마: 급한 코너 바깥 난간을 넓히는 폭 (m, 쪽마다 샘플마다). */
   private widen: Record<number, Float32Array> = { [-1]: new Float32Array(0), [1]: new Float32Array(0) };
-  /** 지도 데이터 건물 · 길 · 주차장 · 물 칸 (OsmScenery) — 서울섬 그림체 나무 · 소품이 비켜 감. */
+  /** 지도 데이터 건물 · 길 · 주차장 · 물 칸 (OsmScenery) — 동글스울 그림체 나무 · 소품이 비켜 감. */
   private occupancy: OccupancyGrid | null = null;
 
   constructor(
@@ -290,7 +290,7 @@ export class ProceduralTrack implements Track {
     this.barrierOffset = this.half + layout.runoff;
     this.coast = islandLook.on && !!islandLook.theme.coast && !layout.heights;
     this.materials = {
-      // 서울섬 그림체(islandLook): 노이즈 없는 단색 회색 아스팔트 · 섬 잔디 · 모래색 자갈받이
+      // 동글스울 그림체(islandLook): 노이즈 없는 단색 회색 아스팔트 · 섬 잔디 · 모래색 자갈받이
       asphalt: this.own(new THREE.MeshStandardMaterial({ color: this.coast ? SEA.asphalt : islandLook.on ? ISLE.asphalt : 0x55585e, roughness: 0.9 })),
       grass: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? islandLook.theme.grass : 0x4f7d3a, roughness: 1 })),
       gravel: this.own(new THREE.MeshStandardMaterial({ color: this.coast ? SEA.pave : islandLook.on ? ISLE.sand : 0xc9b48a, roughness: 1 })),
@@ -1059,7 +1059,7 @@ export class ProceduralTrack implements Track {
     ).name = 'Gravel';
   }
 
-  /** 서울섬 그림체: 연석 자리마다 빨강 · 흰 둥근 블록 (한 칸 = 샘플 하나, 번갈아 색). */
+  /** 동글스울 그림체: 연석 자리마다 빨강 · 흰 둥근 블록 (한 칸 = 샘플 하나, 번갈아 색). */
   private buildIslandKerbs(isKerb: (i: number) => boolean): void {
     const n = this.points.length;
     const blocks: { m: THREE.Matrix4; red: boolean }[] = [];
@@ -1082,7 +1082,7 @@ export class ProceduralTrack implements Track {
   }
 
   /**
-   * 서울섬 그림체: 이 코스가 지나는 동네의 섬 랜드마크 (world/islandRegion) — 트랙 밖 빈 땅에 출발선 쪽부터 찾아 세움.
+   * 동글스울 그림체: 이 코스가 지나는 동네의 섬 랜드마크 (world/islandRegion) — 트랙 밖 빈 땅에 출발선 쪽부터 찾아 세움.
    * 세운 자리는 나무 · 소품이 비켜 가게 reserved 에 넣음. 뚝섬 음악분수는 매 프레임 움직임.
    */
   private buildIslandRegion(): void {
@@ -1122,7 +1122,7 @@ export class ProceduralTrack implements Track {
   }
 
   /**
-   * 서울섬 그림체: 숲 · 공원 자리에 섬 나무 (섬과 같은 모양 · 레이싱 미터에 맞춰 키움) + 테마 비율로 종류 · 단풍 색.
+   * 동글스울 그림체: 숲 · 공원 자리에 섬 나무 (섬과 같은 모양 · 레이싱 미터에 맞춰 키움) + 테마 비율로 종류 · 단풍 색.
    * 숲이 적은 맵(랜덤 · 오늘의 서킷 · 시가지)은 테마 밀도만큼 벽 뒤 빈 땅에 무리 지어 더 심음. 너무 많으면 고르게 덜어냄.
    */
   private plantIslandTrees(spots: readonly [number, number][]): void {
@@ -1153,7 +1153,7 @@ export class ProceduralTrack implements Track {
     this.root.add(t.group);
   }
 
-  /** 서울섬 그림체: 테마 길가 소품 (world/islandDecor) — 벽 뒤 3~14 m 빈 땅, 12 m 마다 양쪽 번갈아. */
+  /** 동글스울 그림체: 테마 길가 소품 (world/islandDecor) — 벽 뒤 3~14 m 빈 땅, 12 m 마다 양쪽 번갈아. */
   private buildIslandDecorAlong(): void {
     const rand = mulberry32(99);
     const count = Math.min(120, Math.round(this.length / 16));
@@ -1298,7 +1298,7 @@ export class ProceduralTrack implements Track {
       }
     }
     if (islandLook.on) {
-      // 서울섬 그림체: 철망 · 금속 가드레일 대신 낮은 둥근 벽 + 생울타리 + 타이어 더미 (충돌체는 위 그대로)
+      // 동글스울 그림체: 철망 · 금속 가드레일 대신 낮은 둥근 벽 + 생울타리 + 타이어 더미 (충돌체는 위 그대로)
       const isl = this.coast ? seaRailing(islandSegs, 8) : islandBarrier(islandSegs, 2); // 바다: 흰 돌 난간 · 방파제 · 가로등 (약 20 m)
       this.disposables.push(...isl.disposables);
       this.root.add(isl.group);
@@ -1396,7 +1396,7 @@ export class ProceduralTrack implements Track {
     strip.name = 'StartLine';
 
     if (islandLook.on) {
-      // 서울섬 그림체: 둥근 아치 + 동그란 신호등 + 풍선 · 깃발
+      // 동글스울 그림체: 둥근 아치 + 동그란 신호등 + 풍선 · 깃발
       const arch = islandStartArch(this.barrierOffset + 0.6);
       this.disposables.push(...arch.disposables);
       arch.group.position.set(p.x, p.y, p.z);
@@ -1646,7 +1646,7 @@ export class ProceduralTrack implements Track {
   private addTribune(spec: TribuneSpec, rand: () => number): void {
     if (!this.standMaterials) {
       this.standMaterials = {
-        // 서울섬 그림체: 크림 계단 · 하늘색 자리 · 분홍 지붕
+        // 동글스울 그림체: 크림 계단 · 하늘색 자리 · 분홍 지붕
         concrete: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0xf1e3c8 : 0xbdb8ae, roughness: 0.9 })),
         seats: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0x9fd6f2 : 0x2a5fb0, roughness: 0.7, vertexColors: true })),
         roof: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? 0xf49aa8 : 0xe8e8e8, roughness: 0.5, metalness: 0.3 })),

@@ -221,7 +221,7 @@ class CustomizationPostgresTest {
         assertThat(worn.path("missing").size()).isZero();
     }
 
-    /** 👗 피팅룸 한 번에 구매: 없는 것만 사고 착장 그대로 장착 · 벨이 모자라면 아무것도 안 바뀜 · 같은 키는 한 번만 */
+    /** 👗 피팅룸 한 번에 구매: 없는 것만 사고 착장 그대로 장착 · 냥이 모자라면 아무것도 안 바뀜 · 같은 키는 한 번만 */
     @Test void fitting_room_checkout_buys_missing_items_and_wears_the_outfit_at_once() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
@@ -229,7 +229,7 @@ class CustomizationPostgresTest {
         b.buy("tank_white","owned",200); // 메리야스는 이미 가짐 (180)
         long before=b.state().path("coins").asLong();
         var outfit=Map.of("top","tank_white","bottom","slacks_black","outer","padding_brown","hat","beanie_cat_beige","neckAcc","necklace_gold_chain");
-        // 모자람: 450 + 850 + 450 + 550 = 2300 > 2000 → 아무것도 안 사고 부족한 벨을 알려 줌
+        // 모자람: 450 + 850 + 450 + 550 = 2300 > 2000 → 아무것도 안 사고 부족한 냥을 알려 줌
         db.sql("UPDATE players SET coin_balance=2000 WHERE id=?").param(b.player).update();
         var poor=b.call("POST","/me/customization/checkout","fit-poor",Map.of("outfit",outfit),422);
         assertThat(poor.path("code").asText()).isEqualTo("INSUFFICIENT_COINS");
@@ -249,7 +249,7 @@ class CustomizationPostgresTest {
         assertThat(b.state().path("coins").asLong()).isEqualTo(before-2300);
         int debits=db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE' AND amount=-2300").param(b.player).query(Integer.class).single();
         assertThat(debits).isEqualTo(1);
-        // 이미 가진 것만 입으면 벨이 안 듦 · 한벌옷은 상의 · 하의를 벗김 · 벗은 부위는 기본 옷
+        // 이미 가진 것만 입으면 냥이 안 듦 · 한벌옷은 상의 · 하의를 벗김 · 벗은 부위는 기본 옷
         db.sql("UPDATE players SET coin_balance=coin_balance+1000 WHERE id=?").param(b.player).update();
         b.buy("dress_pink","dress",200);
         var dress=b.call("POST","/me/customization/checkout","fit-2",Map.of("outfit",Map.of("onepiece","dress_pink","outer","none")),200);

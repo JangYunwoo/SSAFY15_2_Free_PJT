@@ -207,7 +207,7 @@ public class AuthService {
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
 
-    /** 마이페이지 닉네임 변경. 플레이어 잠금 안에서 이름과 10,000벨을 함께 바꾼다. */
+    /** 마이페이지 닉네임 변경. 플레이어 잠금 안에서 이름과 10,000냥을 함께 바꾼다. */
     public PlayerPrincipal paidRename(PlayerPrincipal principal, String rawNickname) {
         String nickname = rawNickname == null ? "" : rawNickname.trim();
         if (nickname.isEmpty() || nickname.length() > 8) {
@@ -222,7 +222,7 @@ public class AuthService {
             throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
         }
         if (!player.debit(NICKNAME_CHANGE_COST)) {
-            throw ApiV1Exception.of(ErrorCode.INSUFFICIENT_COIN, "닉네임 변경에는 10,000벨이 필요합니다.");
+            throw ApiV1Exception.of(ErrorCode.INSUFFICIENT_COIN, "닉네임 변경에는 10,000냥이 필요합니다.");
         }
 
         player.rename(nickname);

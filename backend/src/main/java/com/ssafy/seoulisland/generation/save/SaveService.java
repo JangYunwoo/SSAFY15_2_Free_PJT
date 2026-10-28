@@ -180,7 +180,7 @@ public class SaveService {
         VehicleTemplate template = job.getVehicleTemplate();
         ItemDefinition priced = template.getTemplateItem();
         long price = priced.getBasePrice();
-        // 무료(0 벨)면 차감도 원장도 없다. 원장은 0 원 거래를 허용하지 않는다 (ck_coin_transaction_amount).
+        // 무료(0 냥)면 차감도 원장도 없다. 원장은 0 원 거래를 허용하지 않는다 (ck_coin_transaction_amount).
         if (price > 0 && !buyer.debit(price)) {
             throw ApiV1Exception.detailed(ErrorCode.INSUFFICIENT_COIN,
                     "코인이 모자랍니다.",

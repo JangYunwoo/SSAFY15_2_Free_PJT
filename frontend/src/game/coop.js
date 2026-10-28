@@ -15,7 +15,7 @@ import { ARENA_SITE, ARENA_ENTRY, buildCoopSiteExterior } from './coopSiteExteri
 const SITE_POLL_MS = 8000;
 
 export class CoopSites {
-  // net: IslandNet (send) · save: 회원 여부 · 벨 잔액
+  // net: IslandNet (send) · save: 회원 여부 · 냥 잔액
   constructor({ world, net, save, onSession=()=>{} }) {
     this.world = world; this.net = net; this.save = save;
     this.onSession=onSession;this.inside=false;
@@ -73,7 +73,7 @@ export class CoopSites {
         this.publish();break;
       case 'coop.boosted':sfx.go();toast('크레인 지원! 2초 동안 지붕 설치가 빨라져요');break;
       case 'coop.reward':
-        sfx.coin(); toast(`🏗️ 공사 보상 ${m.amount.toLocaleString()}벨을 받았어요!`);
+        sfx.coin(); toast(`🏗️ 공사 보상 ${m.amount.toLocaleString()}냥을 받았어요!`);
         this.save.setCoins(m.coinBalance);
         break;
       case 'coop.build': {
@@ -134,7 +134,7 @@ export class CoopSites {
     this.leaving = true;
     try {
       const result=await coopApi.leave();
-      if(result?.shiftMinutes){const mine=result.results?.find(r=>r.playerId===this.myId);if(mine)toast(result.outcome==='SHIFT_COMPLETE'?`근무 완료! ${mine.amount}벨 정산`:`중도 정산 ${mine.amount}벨 · 장기 근무 추가금 제외`);}
+      if(result?.shiftMinutes){const mine=result.results?.find(r=>r.playerId===this.myId);if(mine)toast(result.outcome==='SHIFT_COMPLETE'?`근무 완료! ${mine.amount}냥 정산`:`중도 정산 ${mine.amount}냥 · 장기 근무 추가금 제외`);}
     } catch (e) { if (e.status !== 404) { toast(e.message);return; } }
     finally { this.leaving = false; }
     this.dismissedSessionId=this.session?.sessionId;

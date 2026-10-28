@@ -1,7 +1,7 @@
 import { ui, useUi } from '../game/ui.js';
 import RankingList from './RankingList.jsx';
 
-// 미니게임 결과: 점수 · 최고 기록 · 받은 벨 · 이 게임 랭킹
+// 미니게임 결과: 점수 · 최고 기록 · 받은 냥 · 이 게임 랭킹
 export default function ResultScreen({ engine }) {
   const r = useUi((s) => s.result);
   const me = useUi((s) => s.player?.nickname);
@@ -13,7 +13,7 @@ export default function ResultScreen({ engine }) {
         <div className="result-rows">
           <div id="resultRows">{r.rows.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}</div>
           <div>점수 <b>{r.score}</b> <span id="rBest">{r.settlement ? null : r.isBest ? '최고 기록!' : `(최고 ${r.best})`}</span></div>
-          <div className="earn"><i className="coin" /> +<b>{r.coins}</b>벨</div>
+          <div className="earn"><i className="coin" /> +<b>{r.coins}</b>냥</div>
         </div>
         <div className="result-rank">
           <h3>🏆 랭킹 {r.myRank ? <small>내 순위 {r.myRank}위</small> : null}</h3>
@@ -21,7 +21,7 @@ export default function ResultScreen({ engine }) {
         </div>
         <div className="btn-row">
           <button type="button" className="btn" onClick={() => engine.retry()}>다시 하기</button>
-          <button type="button" className="btn big green" onClick={() => engine.exitMini()}>서울섬으로 돌아가기</button>
+          <button type="button" className="btn big green" onClick={() => engine.exitMini()}>동글스울로 돌아가기</button>
         </div>
       </div>
     </section>

@@ -9,7 +9,7 @@ import { DECK_PAD, RAIL_OUT } from './roadBridges.js';
 import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, alongOf, acrossOf, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// 서울섬엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
+// 동글스울엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
 export const ST = U;
 export function seeThrough(m) { return stylize(m); }
 
@@ -28,7 +28,7 @@ const geoCache = {};
 const niCache = new WeakMap();
 const nonIndexed = (g) => { if (!g.index) return g; let n = niCache.get(g); if (!n) { n = g.toNonIndexed(); niCache.set(g, n); } return n; };
 export class Merger {
-  // round: 상자 모서리를 둥글게 (서울섬 그림체). 아주 많은 작은 조각(다리 상판)은 false
+  // round: 상자 모서리를 둥글게 (동글스울 그림체). 아주 많은 작은 조각(다리 상판)은 false
   constructor({ round = true } = {}) { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.lit = []; this.round = round; this.litNow = 0; }
   add(geom, color, matrix) {
     const g = nonIndexed(geom);
@@ -376,7 +376,7 @@ const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c'
 const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
 // 빨간 다리를 놓을 궁궐·성문 근처 (중심 x, z, 반경)
 const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map(([x, z, r]) => [W(x), warpZ(W(x), W(z)), W(r)]); // 한강 남쪽이면 warpZ // 넓히기 전 좌표 → W()
-// 한강 대교마다 모양 (실제 다리 사진 참고 · 서울섬 색감): 상판 옆판·바닥·난간·교각 색 + 위·아래 구조물
+// 한강 대교마다 모양 (실제 다리 사진 참고 · 동글스울 색감): 상판 옆판·바닥·난간·교각 색 + 위·아래 구조물
 //  rail: 'brick' 벽돌 벽 + 갓돌 (반포대교 · 기본) | 'metal' 흰 금속 난간 (기둥 + 손잡이 두 줄)
 //  lamp: 'brick' 난간 위 벽돌 기둥 등 | 'pole' 긴 금속 가로등
 //  extra: 'whiteArch' 가운데 흰 격자 아치 (양화대교) · 'blueArches' 교각 사이마다 파란 아치 트러스 (한강대교 = 동작대교식)

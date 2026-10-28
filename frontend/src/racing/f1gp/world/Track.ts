@@ -193,7 +193,7 @@ export interface ProceduralTrackOptions {
   pitBoxColors?: number[];
   /** Real landscape heights (circuits with elevation blend their surroundings into it). */
   realTerrain?: RealTerrain | null;
-  /** 관중 = 서울섬 주민 외형 몇 가지 (racing/center/islandNpcs). 없으면 예전 관중. */
+  /** 관중 = 동글스울 주민 외형 몇 가지 (racing/center/islandNpcs). 없으면 예전 관중. */
   crowdLooks?: NpcLookLite[];
 }
 

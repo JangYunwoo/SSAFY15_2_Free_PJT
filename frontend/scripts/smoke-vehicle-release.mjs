@@ -93,7 +93,7 @@ else {
   await models.applyVehicleModel(carA, target.modelCode);
   const after = (await vehicleApi.myVehicles()).find((v) => v.assetId === carA);
   ok(after?.bodyClass === target.bodyClass, `차에 적용 ${after?.bodyClass}`);
-  pass(`${target.modelCode} ${price}벨 구매 · 재시도 1회 차감 · ${target.bodyClass} 적용`);
+  pass(`${target.modelCode} ${price}냥 구매 · 재시도 1회 차감 · ${target.bodyClass} 적용`);
 }
 
 // ---------- 3) 디자인 저장 · 판매 ----------
@@ -103,7 +103,7 @@ const created = await api.createCustomization({ vehicleAssetId: carA, name: '출
 ok(created.active && created.snapshot?.version === 1, '저장 기록 v1 · 장착');
 const listing = await market.sellDesign({ customizationId: created.customizationId, price: 120 });
 ok(listing.listingId && listing.compatibleBodyClasses.length >= 1, '맞는 차종 표시');
-pass(`120벨 판매 · 맞는 차종 ${listing.compatibleBodyClasses.join(',')}`);
+pass(`120냥 판매 · 맞는 차종 ${listing.compatibleBodyClasses.join(',')}`);
 
 // ---------- 4) 다른 계정 구매 · 적용 · 재로그인 ----------
 step = '다른 계정 구매';

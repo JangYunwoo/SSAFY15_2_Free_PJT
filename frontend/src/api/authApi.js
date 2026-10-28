@@ -22,7 +22,7 @@ export const authApi = {
   me: () => call('GET', '/me'),
   // OAuth 설정 전 배포에서는 기존 로컬 로그인 화면을 안전한 대체 경로로 쓴다.
   gitlabConfig: () => call('GET', '/auth/gitlab/config'),
-  // PATCH /api/v1/me/nickname → 10,000벨 차감 후 변경된 회원 정보
+  // PATCH /api/v1/me/nickname → 10,000냥 차감 후 변경된 회원 정보
   renameNickname: (nickname) => call('PATCH', '/me/nickname', { nickname }),
 };
 

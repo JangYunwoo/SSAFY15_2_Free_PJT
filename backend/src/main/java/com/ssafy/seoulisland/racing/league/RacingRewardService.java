@@ -161,12 +161,12 @@ public class RacingRewardService {
             if (r.isMissingNode()) continue;
             long coins = r.path("coins").asLong(0);
             if (grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, coins, null)))
-                got.add(r.path("emoji").asString() + " " + r.path("label").asString() + (coins > 0 ? " + " + coins + "벨" : ""));
+                got.add(r.path("emoji").asString() + " " + r.path("label").asString() + (coins > 0 ? " + " + coins + "냥" : ""));
         }
         return got;
     }
 
-    /** 관리자 (AdminProgressFill): 승급 보상 전부 · 다이아 칭호를 벨 없이. 이미 받은 보상은 그대로. 같은 트랜잭션에서 부른다. */
+    /** 관리자 (AdminProgressFill): 승급 보상 전부 · 다이아 칭호를 냥 없이. 이미 받은 보상은 그대로. 같은 트랜잭션에서 부른다. */
     public void grantAllPromotions(UUID player) {
         for (String tier : RacingLeagueData.TIERS) {
             JsonNode r = RULES.path("promotion").path(tier);

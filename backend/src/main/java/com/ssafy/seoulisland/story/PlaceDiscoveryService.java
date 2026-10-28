@@ -55,7 +55,7 @@ public class PlaceDiscoveryService {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "메인 스토리를 시작한 뒤 지도를 밝힐 수 있습니다.");
         }
         double[] at = positions.outdoorPositionOf(playerId);
-        if (at == null) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "서울섬 밖에서는 지도를 밝힐 수 없습니다.");
+        if (at == null) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "동글스울 밖에서는 지도를 밝힐 수 없습니다.");
         int cellX = cell(at[0]);
         int cellZ = cell(at[1]);
         db.sql("""

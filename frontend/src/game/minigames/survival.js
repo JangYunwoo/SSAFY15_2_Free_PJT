@@ -102,7 +102,7 @@ export class SurvivalGame extends MiniGame {
     panel.querySelector('[data-mode="single"]').onclick = () => { this.selectedMode = 'single'; this.start(); };
     panel.querySelector('[data-mode="multi"]').onclick = () => this.ctx.survivalMultiplayer?.();
     const ranking = document.createElement('button'); ranking.type='button';ranking.className='btn';ranking.textContent='🏆 랭킹 · 보상 안내';ranking.onclick=()=>ui.set({survivalRanking:{mode:'solo',participants:2}});panel.append(ranking);
-    const notice=document.createElement('p');notice.textContent=ui.get().player?.id?'로그인 플레이는 서버에 기록되고 벨 보상을 받아요.':'손님 플레이는 연습용이며 랭킹과 벨 보상이 없어요.';panel.append(notice);
+    const notice=document.createElement('p');notice.textContent=ui.get().player?.id?'로그인 플레이는 서버에 기록되고 냥 보상을 받아요.':'손님 플레이는 연습용이며 랭킹과 냥 보상이 없어요.';panel.append(notice);
     document.getElementById('miniOverlay').replaceChildren(panel);
   }
   reset() {

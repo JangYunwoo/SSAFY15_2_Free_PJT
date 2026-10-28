@@ -38,7 +38,7 @@ export function SurvivalRankingContent({ initialMode = 'solo', initialParticipan
         </div>)}
       </div>
     </>}
-    <details className="survival-reward-guide"><summary>벨 보상 안내</summary><p>활동 30초당 10벨 · 기여한 보스 격파당 50벨 · 매일 첫 60초 이상 정상 완료 시 100벨. 한 판 최대 500벨이며 하루 게임 보상 한도는 {state.data?.dailyCap ?? 3000}벨이에요.</p><p>전투나 구조에 기여하며 조작한 시간만 인정돼요. 강화 선택·기절·대기 시간과 중도 이탈은 보상에서 제외해요. 멀티 랭킹은 전원이 30초 이상 활동하고 끝까지 참가해야 저장돼요. 같은 팀은 최고 기록 한 개만 표시해요.</p></details>
+    <details className="survival-reward-guide"><summary>냥 보상 안내</summary><p>활동 30초당 10냥 · 기여한 보스 격파당 50냥 · 매일 첫 60초 이상 정상 완료 시 100냥. 한 판 최대 500냥이며 하루 게임 보상 한도는 {state.data?.dailyCap ?? 3000}냥이에요.</p><p>전투나 구조에 기여하며 조작한 시간만 인정돼요. 강화 선택·기절·대기 시간과 중도 이탈은 보상에서 제외해요. 멀티 랭킹은 전원이 30초 이상 활동하고 끝까지 참가해야 저장돼요. 같은 팀은 최고 기록 한 개만 표시해요.</p></details>
   </div>;
 }
 

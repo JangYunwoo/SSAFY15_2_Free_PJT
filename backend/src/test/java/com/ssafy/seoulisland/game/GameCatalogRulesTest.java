@@ -22,7 +22,7 @@ class GameCatalogRulesTest {
     }
 
     /** 화면 공식: coins = this.coins?.() ?? this.score (21개 모두 coins() 없음) → 서버 min(점수, 2000) */
-    @ParameterizedTest(name = "{0}: 점수 {1} → {2}벨")
+    @ParameterizedTest(name = "{0}: 점수 {1} → {2}냥")
     @CsvSource({
             "fruit,0,0", "fruit,137,137", "fish,412,412", "chicken,130,130", "bug,95,95", "soccer,150,150",
             "duckboat,160,160", "locks,320,320", "catchball,600,600", "feed,900,900", "karaoke,999,999", "guide,700,700",

@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>만들기는 Idempotency-Key 로 한 번만 (같은 키 = 같은 응답 · 다른 본문이면 409). 플레이어 행을 먼저 잠근다.</li>
  *   <li>원본 그림은 내 CLEAN 업로드만, 한 탈것만. 저장하면 보관 기한을 풀고, 지우면 다시 걸어 정리 작업이 지운다.</li>
  *   <li>성능 모델은 가진 것만 (VehicleModelService). mesh · look 은 {@link DrawnVehicleRules} 로 검사.</li>
- *   <li>저장은 {@link DrawnVehicleRules#SAVE_COST} 벨 (지워도 환불 없음). 차와 합쳐 등급별 5대까지 ({@link VehicleGradeLimits}).</li>
+ *   <li>저장은 {@link DrawnVehicleRules#SAVE_COST} 냥 (지워도 환불 없음). 차와 합쳐 등급별 5대까지 ({@link VehicleGradeLimits}).</li>
  *   <li>고치기는 revision 이 맞을 때만 (늦게 온 저장이 새 편집을 덮지 않게) — 409 DRAWN_VEHICLE_CONFLICT.</li>
  * </ul>
  */
@@ -330,7 +330,7 @@ public class DrawnVehicleService {
         long balance = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
         if (price <= 0) return balance;
         if (balance < price)
-            throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자라요. 그린 탈것 저장에는 " + price + "벨이 들어요.",
+            throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자라요. 그린 탈것 저장에는 " + price + "냥이 들어요.",
                     Map.of("price", price, "coinBalance", balance));
         long after = balance - price;
         db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")

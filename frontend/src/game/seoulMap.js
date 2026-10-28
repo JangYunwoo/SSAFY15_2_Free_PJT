@@ -53,7 +53,7 @@ const STREAMS = [
 ];
 
 // 한강 다리 (이름, lon, 다리 중심 위도, 동서 타일 보정, 기울기°)
-// 서울섬엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
+// 동글스울엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
 //  기울기: 남북선 기준 (+ 남쪽 끝이 동쪽) · 실제 방향(OSM, shared/seoul-han-bridges.src.json)을 강둑에 직각 ±15° 안으로 (src/game/bridgeAngles.js · tests/bridgeAngles.test.js)
 //  가운데는 예전 남북 다리 자리 그대로 (동서 타일 보정 열 · 그 열의 강 가운데)
 export const BRIDGES = [
@@ -104,7 +104,7 @@ export const LANDMARKS = [
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
   { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
   { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (DDP 북쪽 · 팔각정에 자리를 내줌)
-  { id: 'bank', gu: '영등포구', x: -29.2, z: 27.5, hw: 3.3, hd: 2.5, zone: 1, ground: 'plaza', door: [0, 3.0] },   // 서울섬 은행 (한국은행 구 본관 모델 · 여의도 국회의사당과 63빌딩 사이 · 로또 · 대출)
+  { id: 'bank', gu: '영등포구', x: -29.2, z: 27.5, hw: 3.3, hd: 2.5, zone: 1, ground: 'plaza', door: [0, 3.0] },   // 동글스울 은행 (한국은행 구 본관 모델 · 여의도 국회의사당과 63빌딩 사이 · 로또 · 대출)
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)
   { id: 'gimpo', gu: '강서구', x: -104, z: 4, hw: 7, hd: 3.5, zone: 1, ground: 'road', door: [7.5, 0] },

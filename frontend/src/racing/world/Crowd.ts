@@ -259,7 +259,7 @@ export function buildTribune(
 }
 
 /**
- * 서울섬 주민 관중: 섬 주민 외형(npcFigure 머리 · 귀 · 눈 · 주둥이)에 응원 셔츠(인스턴스 색)를 입힌 앉은 모습.
+ * 동글스울 주민 관중: 섬 주민 외형(npcFigure 머리 · 귀 · 눈 · 주둥이)에 응원 셔츠(인스턴스 색)를 입힌 앉은 모습.
  * 몸 · 다리 · 팔은 personGeometries 와 같은 자리 (응원 애니메이션 · 셔츠 색 그대로).
  */
 export function npcPersonGeometries(look: NpcLookLite): { hi: THREE.BufferGeometry; lo: THREE.BufferGeometry } {
@@ -293,7 +293,7 @@ export interface CrowdFigure {
 
 /**
  * All spectators as tiled, LOD'd instances (near: detailed, far: blocks, very far: none).
- * looks: 서울섬 주민 외형 몇 가지 — 주면 자리마다 그중 한 주민(종류마다 인스턴스 묶음 하나), 없으면 예전 관중.
+ * looks: 동글스울 주민 외형 몇 가지 — 주면 자리마다 그중 한 주민(종류마다 인스턴스 묶음 하나), 없으면 예전 관중.
  * figures: 섬 캐릭터 그대로 구운 관중 (있으면 looks 대신, 셔츠 색 없이 그 주민 옷 그대로).
  */
 export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial, looks: readonly NpcLookLite[] = [], figures: readonly CrowdFigure[] = []): { group: THREE.Group; disposables: { dispose(): void }[] } {
@@ -413,7 +413,7 @@ export function dressFans(seats: CrowdSeat[], trackId: string, seed = 7): void {
 }
 
 /**
- * 서울섬 그림체(islandLook) 관중: 상자 몸 대신 동글동글 (섬 주민처럼 통통한 몸 · 둥근 발 · 든 팔 · 동그란 손).
+ * 동글스울 그림체(islandLook) 관중: 상자 몸 대신 동글동글 (섬 주민처럼 통통한 몸 · 둥근 발 · 든 팔 · 동그란 손).
  * 자리 · 응원 애니메이션(셔츠 = shirt 1)은 예전 관중과 같음. head = 머리 조각(섬 주민 머리 또는 동그란 얼굴).
  * 가까이(hi)는 매끈하게 · 멀리(lo)는 몸통 하나 — buildCrowd 가 섬 그림체면 가까운 칸만 hi 로 그림 (타일을 잘게 · 거리 짧게).
  */

@@ -63,7 +63,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
-        // 레거시 데모 API 는 로그인 없이 id 만으로 벨·기록을 바꾼다. local · test 에서만 연다.
+        // 레거시 데모 API 는 로그인 없이 id 만으로 냥·기록을 바꾼다. local · test 에서만 연다.
         // (컨트롤러도 같은 프로필에만 뜨지만, 경로까지 막아 두 겹으로 둔다)
         boolean legacyOpen = environment.acceptsProfiles(Profiles.of("local", "test"));
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();

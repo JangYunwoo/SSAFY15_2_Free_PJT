@@ -98,7 +98,7 @@ class GameTicketApiTest {
     }
 
     @Test
-    void 카메라_게임을_손_인식으로_한_판은_벨_4배_키보드와_카메라없는_게임은_그대로() throws Exception {
+    void 카메라_게임을_손_인식으로_한_판은_냥_4배_키보드와_카메라없는_게임은_그대로() throws Exception {
         UUID hand = start("fruit", "MEDIAPIPE");
         age(hand, 50);
         Res r = submit("fruit", hand, 120, null);

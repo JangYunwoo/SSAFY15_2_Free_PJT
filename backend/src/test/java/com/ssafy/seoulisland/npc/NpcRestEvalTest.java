@@ -173,7 +173,7 @@ class NpcRestEvalTest {
             new Case("애인 있어?", "love"),
             new Case("추천해 줄 데 있어?", "famous"),
             new Case("서울타워 가 봤어?", "namsan|famous"),
-            new Case("벨 많이 모았어?", "bell"),
+            new Case("냥 많이 모았어?", "bell"),
             new Case("집값 비싸?", "house|house_price"),
             new Case("기차 타 봤어?", "train"),
             new Case("야경 예뻐?", "lights"),

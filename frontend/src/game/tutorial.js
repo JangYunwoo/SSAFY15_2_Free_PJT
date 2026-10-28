@@ -30,8 +30,8 @@ export const STEPS = [
     text: ['M을 누르거나 오른쪽 위 지도를 눌러 큰 지도를 열어 보세요.\n가고 싶은 곳을 고르면 길을 안내해 줘요.',
       '지도 열기를 눌러 큰 지도를 열어 보세요.\n다음엔 오른쪽 위 작은 지도를 눌러도 돼요.'] },
   { id: 'bag', title: '인벤토리', key: ['I', '☰ 메뉴'], open: 'bag', act: '인벤토리 열기',
-    text: ['I를 누르거나 ☰ 메뉴 → 인벤토리를 눌러\n가진 물건과 벨을 확인해 보세요.',
-      '인벤토리 열기를 눌러 가진 물건과 벨을 확인해요.\n다음엔 ☰ 메뉴 → 인벤토리에서 열 수 있어요.'] },
+    text: ['I를 누르거나 ☰ 메뉴 → 인벤토리를 눌러\n가진 물건과 냥을 확인해 보세요.',
+      '인벤토리 열기를 눌러 가진 물건과 냥을 확인해요.\n다음엔 ☰ 메뉴 → 인벤토리에서 열 수 있어요.'] },
   { id: 'phone', title: '휴대폰', key: ['P', '휴대폰'], open: 'phone', act: '휴대폰 열기',
     text: ['P를 누르거나 오른쪽 아래 휴대폰을 눌러 보세요.\n택시 · 내 차 · 친구 · 농장 앱과 조작법이 들어 있어요.',
       '휴대폰 열기를 눌러 보세요. 오른쪽 아래 휴대폰에\n택시 · 내 차 · 친구 · 농장 앱이 있어요.'] },
@@ -102,7 +102,7 @@ export class Tutorial {
 
   go(i) {
     clearTimeout(this.doneT);
-    if (i >= STEPS.length) { this.finish(); toast('첫 산책 안내 끝! 이웃에게 말을 걸고 퀘스트를 받아 서울섬을 둘러보세요'); return; }
+    if (i >= STEPS.length) { this.finish(); toast('첫 산책 안내 끝! 이웃에게 말을 걸고 퀘스트를 받아 동글스울을 둘러보세요'); return; }
     this.step = i; this.from = null; this.walked = 0;
     prefs.set(KEY, i);
     this.publish(false);

@@ -264,16 +264,16 @@ class IslandSocketTest {
         Client a = new Client().open(cookie);
         a.send(Map.of("t", "hello", "look", Map.of()));
         a.await("welcome");
-        a.send(Map.of("t", "chat", "text", "  안녕\n  서울섬!  "));
+        a.send(Map.of("t", "chat", "text", "  안녕\n  동글스울!  "));
         JsonNode chat = a.await("chat");
-        assertThat(chat.path("text").stringValue()).isEqualTo("안녕 서울섬!");
+        assertThat(chat.path("text").stringValue()).isEqualTo("안녕 동글스울!");
         assertThat(chat.path("name").stringValue()).isEqualTo(nickname);
 
         Client b = guest("카타");
         JsonNode welcome = b.await("welcome");
         List<String> texts = new ArrayList<>();
         welcome.path("chat").forEach(c -> texts.add(c.path("text").stringValue()));
-        assertThat(texts).contains("안녕 서울섬!");
+        assertThat(texts).contains("안녕 동글스울!");
     }
 
     @Test

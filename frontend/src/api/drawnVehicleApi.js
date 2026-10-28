@@ -26,7 +26,7 @@ export const sharedDrawnVehicle = (id) => call('GET', `/drawn-vehicles/${enc(id)
 export const DRAWN_SAVE_COST = 200;
 
 export const SAVE_ERROR = {
-  INSUFFICIENT_COIN: `벨이 모자라요. 그린 탈것 저장에는 ${DRAWN_SAVE_COST}벨이 들어요.`,
+  INSUFFICIENT_COIN: `냥이 모자라요. 그린 탈것 저장에는 ${DRAWN_SAVE_COST}냥이 들어요.`,
   DRAWN_VEHICLE_LIMIT: '그린 탈것은 저장할 수 있는 수가 다 찼어요. 안 타는 탈것을 지워 주세요.',
   DRAWN_VEHICLE_SOURCE_USED: '이 그림은 이미 저장했어요.',
   DRAWN_VEHICLE_SUPERCAR_LOCKED: '슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.',

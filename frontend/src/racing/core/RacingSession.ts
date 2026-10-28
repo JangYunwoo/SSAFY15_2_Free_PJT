@@ -59,7 +59,7 @@ import type { NetRace } from '../net/NetRace';
 import { playerLabel } from './playerName';
 
 /**
- * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 서울섬용으로 줄인 것.
+ * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 동글스울용으로 줄인 것.
  *
  * - 렌더러 · 캔버스 · HUD · 입력 · 소리를 스스로 만들고 `dispose()` 에서 전부 정리한다
  *   (전역 키 리스너는 세션이 살아 있을 때만, `location.href` 이동 없음 — 나가기는 `onExit`).
@@ -90,11 +90,11 @@ export interface RacingSessionOptions {
   drawnBody?: (() => THREE.Object3D) | null;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
-  /** AI 선수 = 서울섬 주민 (racing/center/islandNpcs): 이름 · 레이싱 차림 외형. 카트는 그 주민이 자리에 앉는다. */
+  /** AI 선수 = 동글스울 주민 (racing/center/islandNpcs): 이름 · 레이싱 차림 외형. 카트는 그 주민이 자리에 앉는다. */
   aiDrivers?: { name: string; look?: unknown }[];
   /** create() 가 aiDrivers 로 만든 앉은 주민 (밖에서 넘기지 않음). */
   aiAvatars?: (THREE.Object3D | null)[];
-  /** 관중 = 서울섬 주민 외형 몇 가지. */
+  /** 관중 = 동글스울 주민 외형 몇 가지. */
   crowdLooks?: NpcLookLite[];
   laps?: number;
   /** 그래픽 수준 (없으면 `?quality=` · 저장한 값). */
@@ -174,7 +174,7 @@ export class RacingSession {
   readonly input = new InputManager();
   readonly followCamera: FollowCamera;
   readonly environment: Environment;
-  /** 맵 재질을 서울섬 툰 재질로 바꾼 것 (world/islandStyle) — 세션을 닫을 때 정리 */
+  /** 맵 재질을 동글스울 툰 재질로 바꾼 것 (world/islandStyle) — 세션을 닫을 때 정리 */
   private readonly islandStyle: { dispose(): void };
   readonly player: Vehicle;
   readonly vehicles: Vehicle[] = [];
@@ -268,7 +268,7 @@ export class RacingSession {
     // --- world --------------------------------------------------------
     this.environment = new Environment(this.scene, { shadows: gfx.shadows, shadowMapSize: gfx.shadowMapSize, theme });
     this.scene.add(this.track.root);
-    this.islandStyle = applyIslandStyle(this.track.root); // 서킷 · 주변을 서울섬 그림체로 (차는 그대로)
+    this.islandStyle = applyIslandStyle(this.track.root); // 서킷 · 주변을 동글스울 그림체로 (차는 그대로)
     const linePath = layout.minTimeLine ?? racingLineFor(track);
     this.racingLine = this.lineFor(car, linePath);
     this.racingLine.mesh.visible = false;
@@ -437,8 +437,8 @@ export class RacingSession {
   /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
-    islandLook.on = islandLookFor(entry.id); // 서울섬 그림체 레이스인지 (차 · 서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
-    islandLook.theme = islandThemeFor(entry.id); // 맵마다 서울섬 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
+    islandLook.on = islandLookFor(entry.id); // 동글스울 그림체 레이스인지 (차 · 서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
+    islandLook.theme = islandThemeFor(entry.id); // 맵마다 동글스울 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
     // 섬 그림체: F1 은 열린 섬 카트 차체(IslandCarVisual)라 카트처럼 캐릭터가 앉음 · 차가 커서 캐릭터도 크게
     const openSeat = car.spec.body === 'kart' || (islandLook.on && car.spec.body === 'f1');

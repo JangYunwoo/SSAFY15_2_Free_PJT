@@ -96,7 +96,7 @@ class NpcRequestIntegrityDbTest {
     }
 
     @Test
-    @DisplayName("두 탭 · 여러 창에서 같은 순간 완료 8번: done 은 한 번 · 벨 원장 한 줄 · 잔액 한 번 · 500 없음")
+    @DisplayName("두 탭 · 여러 창에서 같은 순간 완료 8번: done 은 한 번 · 냥 원장 한 줄 · 잔액 한 번 · 500 없음")
     void 동시_완료() throws Exception {
         ApiClient api = new ApiClient(port);
         AdminFixtures.Who me = new AdminFixtures(api, jdbc).member();
@@ -120,7 +120,7 @@ class NpcRequestIntegrityDbTest {
     }
 
     @Test
-    @DisplayName("응답 유실 뒤 재시도 · 재접속 뒤 다시 완료: 두 번째부터는 none (벨 그대로)")
+    @DisplayName("응답 유실 뒤 재시도 · 재접속 뒤 다시 완료: 두 번째부터는 none (냥 그대로)")
     void 재시도_재접속() {
         ApiClient api = new ApiClient(port);
         AdminFixtures.Who me = new AdminFixtures(api, jdbc).member();

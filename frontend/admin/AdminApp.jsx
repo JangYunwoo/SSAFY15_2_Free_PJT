@@ -10,7 +10,7 @@ import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Cont
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
 
 // ============================================================
-//  서울섬 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
+//  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
 //  화면은 일단 단순하게 (디자인은 나중에). 데이터는 모두 /api/v1/admin/** 에서.
 //  로그인은 게임과 같은 세션. 관리자가 아니면(403) 로그인 화면.
 // ============================================================
@@ -47,7 +47,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'num
 const bellValue = (n) => {
   try { return BigInt(n ?? 0); } catch { return 0n; }
 };
-const bell = (n) => `${bellValue(n).toLocaleString('ko-KR')}벨`;
+const bell = (n) => `${bellValue(n).toLocaleString('ko-KR')}냥`;
 const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function AdminApp() {
@@ -82,7 +82,7 @@ export default function AdminApp() {
   return (
     <div className="admin">
       <nav>
-        <h1>서울섬 관리자</h1>
+        <h1>동글스울 관리자</h1>
         {TABS.map(([id, label]) => (
           <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
         ))}
@@ -139,7 +139,7 @@ function Login({ onDone }) {
     return (
       <main className="center">
         <div className="card login">
-          <h1>서울섬 관리자</h1>
+          <h1>동글스울 관리자</h1>
           <p className="muted">팀원 GitLab(lab.ssafy.com) 계정으로 로그인해요.</p>
           {error && <p className="error">{error}</p>}
           <a className="button" href="/api/v1/admin/auth/gitlab/start">GitLab 으로 로그인</a>
@@ -150,7 +150,7 @@ function Login({ onDone }) {
   return (
     <main className="center">
       <form className="card login" onSubmit={submit}>
-        <h1>서울섬 관리자 로그인</h1>
+        <h1>동글스울 관리자 로그인</h1>
         <label>아이디<input value={loginId} onChange={(e) => setLoginId(e.target.value)} autoComplete="username" /></label>
         <label>비밀번호<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         {error && <p className="error">{error}</p>}
@@ -354,7 +354,7 @@ function PlayerDetail({ id, api }) {
           </div>
         </div>
         {titleForm.mode === 'TITLE' && <label>칭호 문구
-          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 서울섬 개척자" />
+          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 동글스울 개척자" />
           <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
         </label>}
         <fieldset className="title-colors">
@@ -472,14 +472,14 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
   };
   return (
     <form className="card inner" onSubmit={submit}>
-      <h3>벨 지급 · 회수</h3>
+      <h3>냥 지급 · 회수</h3>
       <p className="muted">한 명에게 주거나 회수해요. 모든 작업은 기록되고, 서버 한도와 중복 지급 방지가 적용돼요.</p>
-      <div className="segmented" aria-label="벨 작업 선택">
+      <div className="segmented" aria-label="냥 작업 선택">
         <button type="button" className={mode === 'GRANT' ? 'on' : ''} onClick={() => setMode('GRANT')}>지급</button>
         <button type="button" className={mode === 'RECLAIM' ? 'on danger-choice' : ''} onClick={() => setMode('RECLAIM')}>회수</button>
       </div>
       <div className="row">
-        <label>금액<input type="text" inputMode="numeric" pattern="[0-9]+" placeholder="1인 벨" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label>금액<input type="text" inputMode="numeric" pattern="[0-9]+" placeholder="1인 냥" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </div>
       <div className="preset-row" aria-label="금액 빠른 선택">
@@ -505,7 +505,7 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
   );
 }
 
-// 우편: 폰 메일 한 통 + (선택) 벨 첨부. 첨부도 signed 64-bit 문자열로 전송한다.
+// 우편: 폰 메일 한 통 + (선택) 냥 첨부. 첨부도 signed 64-bit 문자열로 전송한다.
 function MailForm({ playerId, balance, onDone }) {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -532,7 +532,7 @@ function MailForm({ playerId, balance, onDone }) {
       <h3>✉️ 우편 보내기</h3>
       <div className="row">
         <input placeholder="제목 (40자)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} />
-        <input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="벨 첨부 (선택)" value={coin} onChange={(e) => setCoin(e.target.value)} />
+        <input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="냥 첨부 (선택)" value={coin} onChange={(e) => setCoin(e.target.value)} />
       </div>
       <textarea placeholder="내용 (300자)" value={body} onChange={(e) => setBody(e.target.value)} maxLength={300} rows={3} />
       {n > 0n && <p className="muted">잔액 {bell(balance)} → <b>{bell(next)}</b></p>}
@@ -680,7 +680,7 @@ function AnnounceForm({ onDone }) {
 function MaintenanceForm({ open, onDone, act }) {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
-  const [message, setMessage] = useState('서울섬 점검 중이에요. 잠시 뒤에 다시 들어와 주세요.');
+  const [message, setMessage] = useState('동글스울 점검 중이에요. 잠시 뒤에 다시 들어와 주세요.');
   const [msg, setMsg] = useState('');
   if (open) {
     return (
@@ -717,7 +717,7 @@ function MaintenanceForm({ open, onDone, act }) {
 // ---------- 감사 로그 · 운영 상태 ----------
 
 const ACTION_LABEL = {
-  COIN_ADJUST: '벨 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화',
+  COIN_ADJUST: '냥 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화',
   NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제', REPORT_RESOLVE: '신고 처리', REPORT_DISMISS: '신고 기각',
   ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',

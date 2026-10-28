@@ -14,7 +14,7 @@ public final class RecordDtos {
     public record SubmitRequest(
             @NotBlank(message = "미니게임을 알려 주세요") String gameId,
             @Min(value = 0, message = "점수가 올바르지 않아요") @Max(value = 1_000_000, message = "점수가 올바르지 않아요") int score,
-            @Min(value = 0, message = "벨이 올바르지 않아요") int coins) {
+            @Min(value = 0, message = "냥이 올바르지 않아요") int coins) {
     }
 
     public record SubmitResponse(int bestScore, boolean newBest, Long rank, PlayerResponse player) {

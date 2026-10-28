@@ -108,7 +108,7 @@ test('each exploration departure uses a natural reply without a forced route', (
   }
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
-  assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 서울섬 주민 한 명/);
+  assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 동글스울 주민 한 명/);
 });
 
 test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
@@ -263,7 +263,7 @@ test('a phase transition produces one explicit reward celebration and syncable w
   assert.equal((await story.refresh()).celebration, null);
   const advanced = await story.meet();
   assert.equal(advanced.celebration.title, '1단계 · 서울 상경 완료!');
-  assert.match(advanced.celebration.rewards.join(' '), /1,000벨/);
+  assert.match(advanced.celebration.rewards.join(' '), /1,000냥/);
   assert.match(advanced.celebration.nextDescription, /배달.*미니게임.*낚시.*농사/);
   assert.equal(advanced.coinBalance, 1_000);
   assert.equal(advanced.walletRefreshVersion, 1);
@@ -294,9 +294,9 @@ test('act completion screens announce the newly unlocked tier with its one-time 
     story.setOwner(`act-${chapter}`);
     return (await story.refresh()).celebration.rewards;
   };
-  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100벨']);
-  assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300벨']);
-  assert.deepEqual(await celebration(6), ['🔓 A급 전체 해금 · +1,000벨']);
+  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100냥']);
+  assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300냥']);
+  assert.deepEqual(await celebration(6), ['🔓 A급 전체 해금 · +1,000냥']);
   assert.deepEqual(await celebration(3), []);
   // 지도 미니게임 별은 등급 잠금 동안 회색, 해금되면 노랗게 켜진다
   assert.match(engineSource, /mainStory\.tierLock\(it\.game\) \? '#9aa0a6' : '#ffd166'/);
@@ -460,8 +460,8 @@ test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the c
 test('farming onboarding walks the mail fund, land, seeds, planting and selling in order', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
-    FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520벨을 보냈어\. 먼저 받아 두자\./],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「서울섬 부동산」 복덕방 너구리나 농장섬 농장 상점/],
+    FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520냥을 보냈어\. 먼저 받아 두자\./],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「동글스울 부동산」 복덕방 너구리나 농장섬 농장 상점/],
     SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 이제 수상택시로 농장섬/],
     PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*30초/],
     HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /④ 다 자라면 수확해서/],
@@ -473,7 +473,7 @@ test('farming onboarding walks the mail fund, land, seeds, planting and selling 
     assert.match(view.speech, speech);
     assert.match(view.mission.objective, speech);
     const list = view.mission.farming;
-    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520벨 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '수확해서 팔기']);
+    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520냥 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '수확해서 팔기']);
     const at = list.findIndex((item) => item.active);
     assert.equal(list[at].code, `FARM_${farmingStep}`);
     assert.ok(list.slice(0, at).every((item) => item.done) && list.slice(at + 1).every((item) => !item.done));

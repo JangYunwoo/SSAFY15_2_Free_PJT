@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
- * 텃밭 아이템(씨앗 · 작물)과 벨 원장. 호출자는 같은 트랜잭션에서 players 행을 먼저 잠그고
+ * 텃밭 아이템(씨앗 · 작물)과 냥 원장. 호출자는 같은 트랜잭션에서 players 행을 먼저 잠그고
  * {@link com.ssafy.seoulisland.mvp.BusinessOperations} 작업(op) 안에서 부른다.
  *
  * <p>씨앗 · 작물 item_definitions 는 처음 지급할 때 {@code ON CONFLICT(code) DO NOTHING}으로 넣는다 (가구 구매와 같은 방식).
@@ -51,15 +51,15 @@ public class FarmInventory {
         return after;
     }
 
-    /** 벨을 쓴다. 모자라면 422 INSUFFICIENT_COIN (가구 구매와 같은 응답). @return 쓴 뒤 잔액 */
+    /** 냥을 쓴다. 모자라면 422 INSUFFICIENT_COIN (가구 구매와 같은 응답). @return 쓴 뒤 잔액 */
     public long debit(UUID p, long amount, String reason, UUID reasonId, UUID op) {
         long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
         if (balance < amount)
-            throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", amount, "coinBalance", balance));
+            throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("price", amount, "coinBalance", balance));
         return coins(p, -amount, reason, reasonId, op);
     }
 
-    /** 벨을 준다. 0 이면 원장을 남기지 않는다. @return 받은 뒤 잔액 */
+    /** 냥을 준다. 0 이면 원장을 남기지 않는다. @return 받은 뒤 잔액 */
     public long credit(UUID p, long amount, String reason, UUID reasonId, UUID op) {
         if (amount == 0) return db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
         return coins(p, amount, reason, reasonId, op);

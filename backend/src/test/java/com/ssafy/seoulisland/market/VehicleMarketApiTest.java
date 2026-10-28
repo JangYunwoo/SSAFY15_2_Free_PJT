@@ -357,7 +357,7 @@ class VehicleMarketApiTest {
     }
 
     @Test
-    @DisplayName("등급별 5대: 일반 탈것이 가득이면 거래소 구매 · AI 저장 409 (벨 · 주인 그대로), 하나 지우면 살 수 있다")
+    @DisplayName("등급별 5대: 일반 탈것이 가득이면 거래소 구매 · AI 저장 409 (냥 · 주인 그대로), 하나 지우면 살 수 있다")
     void 등급별_한도() {
         Player seller = newPlayer(0), buyer = newPlayer(1000);
         String asset = savedVehicle(seller);
@@ -446,7 +446,7 @@ class VehicleMarketApiTest {
         return new Player(session, id, (String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
     }
 
-    /** 실제 생성 경로로 만든 차를 저장한다. 정본 저장 가격은 0 벨(V9)이다. */
+    /** 실제 생성 경로로 만든 차를 저장한다. 정본 저장 가격은 0 냥(V9)이다. */
     private String savedVehicle(Player owner) {
         String jobId = new GenerationFixtures(api(), jdbc).succeededJob(owner.session());
         Res saved = api().sendWithHeaders("POST", "/api/v1/generation-jobs/" + jobId + "/save", null,

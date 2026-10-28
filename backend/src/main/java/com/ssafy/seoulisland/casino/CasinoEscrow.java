@@ -21,12 +21,12 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * 카지노 칩 escrow 원장 (서버 다듬기 S8, 설계 D-3) — 표 {@code casino_escrows}.
  *
  * <ul>
- *   <li>{@link #open}: 테이블에 앉을 때. 같은 트랜잭션에서 바이인 벨 차감(CASINO_BET) + OPEN 줄. 같은 키면 다시 하지 않음</li>
+ *   <li>{@link #open}: 테이블에 앉을 때. 같은 트랜잭션에서 바이인 냥 차감(CASINO_BET) + OPEN 줄. 같은 키면 다시 하지 않음</li>
  *   <li>{@link #confirm}: 판이 끝날 때마다 확정 칩</li>
- *   <li>{@link #settle}: 일어나기 · 테이블 닫힘. 남은 칩만큼 벨(CASINO_PRIZE). OPEN → SETTLED 한 번만</li>
+ *   <li>{@link #settle}: 일어나기 · 테이블 닫힘. 남은 칩만큼 냥(CASINO_PRIZE). OPEN → SETTLED 한 번만</li>
  *   <li>{@link #refundOpen}: 기동 때 이 프로세스 색의 OPEN 줄 = 죽기 전 테이블. 바이인 + 마지막 확정 칩 차이를 돌려줌 (REFUNDED)</li>
  * </ul>
- * 칩 → 벨은 바이인 비율 그대로 ({@code 칩 × 바이인 ÷ 바이인 칩}). 바이인이 0(지금 포커: 무료 칩 1,000)이면 벨은 움직이지 않고 줄만 남는다.
+ * 칩 → 냥은 바이인 비율 그대로 ({@code 칩 × 바이인 ÷ 바이인 칩}). 바이인이 0(지금 포커: 무료 칩 1,000)이면 냥은 움직이지 않고 줄만 남는다.
  */
 @Component
 public class CasinoEscrow {
@@ -48,12 +48,12 @@ public class CasinoEscrow {
         return "casino:" + table + ":" + seat + ":" + session;
     }
 
-    /** 칩 → 벨 */
+    /** 칩 → 냥 */
     static long value(long buyIn, int buyInChips, int chips) {
         return buyIn <= 0 || buyInChips <= 0 ? 0 : Math.max(0, chips) * buyIn / buyInChips;
     }
 
-    /** 앉기: 바이인을 잡아 둔다. 벨이 모자라면 422 INSUFFICIENT_COIN */
+    /** 앉기: 바이인을 잡아 둔다. 냥이 모자라면 422 INSUFFICIENT_COIN */
     public String open(String game, UUID table, UUID player, UUID session, int chips, long buyIn) {
         String key = key(table, player, session);
         tx.executeWithoutResult(status -> {
@@ -62,7 +62,7 @@ public class CasinoEscrow {
                 return;
             }
             if (balance < buyIn) {
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("buyIn", buyIn, "coinBalance", balance));
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("buyIn", buyIn, "coinBalance", balance));
             }
             UUID id = UUID.randomUUID();
             db.sql("""
@@ -87,7 +87,7 @@ public class CasinoEscrow {
                 .params(Math.max(0, chips), key).update();
     }
 
-    /** 일어나기 · 테이블 닫힘: 남은 칩을 벨로. 이미 정산했으면 0 */
+    /** 일어나기 · 테이블 닫힘: 남은 칩을 냥으로. 이미 정산했으면 0 */
     public long settle(String key, int chips) {
         Long paid = tx.execute(status -> close(key, "SETTLED", chips));
         return paid == null ? 0 : paid;

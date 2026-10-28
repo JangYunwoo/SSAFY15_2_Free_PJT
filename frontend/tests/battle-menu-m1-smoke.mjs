@@ -18,7 +18,7 @@ try{
   await page.waitForFunction(()=>window.fixtureReady);await page.evaluate(()=>document.fonts.ready);
   await page.evaluate(()=>multiplayerUI.entry({canResume:false,rooms:[{id:'one',name:'친구와 한 판',count:4,capacity:8,lobbyMode:'custom'},{id:'two',name:'가볍게 한 판',count:3,capacity:8,lobbyMode:'queue'}]}));
   check('M-1 mascot image loads',await page.locator('.battle-multi-mascot').evaluate(img=>img.complete&&img.naturalWidth>0));
-  for(const [name,event] of [['총 제작','back'],['연습','training'],['기록','history'],['설정','settings'],['서울섬으로','exit']]){
+  for(const [name,event] of [['총 제작','back'],['연습','training'],['기록','history'],['설정','settings'],['동글스울로','exit']]){
     await page.getByRole('navigation',{name:'배틀로얄 화면 이동'}).getByRole('button',{name,exact:true}).click();
     check(name+' invokes existing action once',await page.evaluate(event=>multiplayerUI.events.filter(e=>e[0]===event).length===1,event));
   }

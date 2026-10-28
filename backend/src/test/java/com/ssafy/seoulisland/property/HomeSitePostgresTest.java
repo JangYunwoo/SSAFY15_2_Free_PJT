@@ -164,7 +164,7 @@ class HomeSitePostgresTest {
     }
 
     @Test void aMortgageBuysAHomeSiteThatIsTheCollateralAndForeclosureTakesItDown() {
-        Who w = member(rules.price - 2_000); // 2,000벨 모자람
+        Who w = member(rules.price - 2_000); // 2,000냥 모자람
         long limit = rules.price * com.ssafy.seoulisland.loan.LoanRules.LTV_PCT / 100;
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", limit + 1, "too-much"))).isEqualTo("LOAN_LIMIT");
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", 1_000, "too-little"))).isEqualTo("INSUFFICIENT_COIN");

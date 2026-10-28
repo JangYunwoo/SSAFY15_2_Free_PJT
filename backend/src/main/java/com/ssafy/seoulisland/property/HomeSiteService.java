@@ -86,7 +86,7 @@ public class HomeSiteService {
         db.sql("""
             INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,
                                          development_stage,exterior_style,furniture_allowance)
-            VALUES(?,?,?,'서울섬','STUDIO','HOME',?,900,'BUILT','COTTAGE','{}'::jsonb)
+            VALUES(?,?,?,'동글스울','STUDIO','HOME',?,900,'BUILT','COTTAGE','{}'::jsonb)
             """).params(id, PREFIX + id.toString().replace("-", "").substring(0, 12), nickname + "의 집", rules.price).update();
         return id;
     }
@@ -153,7 +153,7 @@ public class HomeSiteService {
             }
             long fee = cur == null ? 0 : moved ? rules.moveFee : rules.recolorFee;
             if (fee > 0) {
-                if (balance < fee) throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자라요.", Map.of("price", fee, "coinBalance", balance));
+                if (balance < fee) throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자라요.", Map.of("price", fee, "coinBalance", balance));
                 balance = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                         .params(fee, p).query(Long.class).single();
                 db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_MOVE',?,?)")

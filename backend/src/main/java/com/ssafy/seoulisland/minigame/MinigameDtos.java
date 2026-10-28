@@ -24,9 +24,9 @@ public final class MinigameDtos {
     /**
      * 결과. 거절도 200 으로 돌려준다 (accepted=false · reason · 쉬운 말 message) — 화면은 결과 창을 그대로 보여 주고 보상만 0.
      *
-     * @param coins        이번 판에 실제로 준 벨 (서버 공식 · 하루 한도 뒤)
+     * @param coins        이번 판에 실제로 준 냥 (서버 공식 · 하루 한도 뒤)
      * @param capped       하루 한도 때문에 줄었는지
-     * @param coinBalance  지금 벨 잔액
+     * @param coinBalance  지금 냥 잔액
      */
     public record SubmitResult(boolean accepted, String reason, String message, int score, int best, boolean newBest,
             long coins, boolean capped, long coinBalance) {

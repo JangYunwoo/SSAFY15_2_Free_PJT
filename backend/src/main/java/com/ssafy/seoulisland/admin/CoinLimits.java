@@ -11,8 +11,8 @@ final class CoinLimits {
 
     /**
      * @param amount         이번 조정 (+ 지급, - 회수)
-     * @param adminUsedToday 이 관리자가 오늘 움직인 벨 (절댓값 합)
-     * @param issuedToday    서버 전체가 오늘 관리자 지급(+)으로 만든 벨
+     * @param adminUsedToday 이 관리자가 오늘 움직인 냥 (절댓값 합)
+     * @param issuedToday    서버 전체가 오늘 관리자 지급(+)으로 만든 냥
      */
     static void check(AdminProperties limits, long amount, long adminUsedToday, long issuedToday) {
         if (amount == 0) {
@@ -21,11 +21,11 @@ final class CoinLimits {
         long size = Math.abs(amount);
         if (size > limits.coinLimitSingle()) {
             throw new ApiProblem(409, "ADMIN_SINGLE_LIMIT",
-                    "한 번에 " + limits.coinLimitSingle() + "벨까지만 바꿀 수 있어요. 더 크게 하려면 보상 캠페인을 쓰거나 설정값을 바꿔 다시 배포하세요.",
+                    "한 번에 " + limits.coinLimitSingle() + "냥까지만 바꿀 수 있어요. 더 크게 하려면 보상 캠페인을 쓰거나 설정값을 바꿔 다시 배포하세요.",
                     Map.of("limit", limits.coinLimitSingle()));
         }
         if (adminUsedToday + size > limits.coinLimitDaily()) {
-            throw new ApiProblem(409, "ADMIN_DAILY_LIMIT", "오늘 관리자 한 명이 움직일 수 있는 벨을 넘어요.",
+            throw new ApiProblem(409, "ADMIN_DAILY_LIMIT", "오늘 관리자 한 명이 움직일 수 있는 냥을 넘어요.",
                     Map.of("limit", limits.coinLimitDaily(), "used", adminUsedToday));
         }
         if (amount > 0 && issuedToday + amount > limits.dailyIssueBudget()) {

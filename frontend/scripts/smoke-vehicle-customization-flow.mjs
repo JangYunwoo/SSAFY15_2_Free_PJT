@@ -3,7 +3,7 @@
 //
 //  준비: QA 백엔드(18080, QA 전용 DB) + 개발 서버  BACKEND_PORT=18080 npx vite --port 5173
 //  실행: SMOKE_DB_CONTAINER=<QA 전용 postgres 컨테이너> node scripts/smoke-vehicle-customization-flow.mjs [--headless] [--shots dir] [--tag name]
-//   1) 새 계정 → 차고 "기존 자동차 꾸미기" → 기본 차 받기 → (QA DB 에 벨을 넣고) 경차 사서 입히기
+//   1) 새 계정 → 차고 "기존 자동차 꾸미기" → 기본 차 받기 → (QA DB 에 냥을 넣고) 경차 사서 입히기
 //   2) 기본값(초보 모드 · 기본 바퀴 · 지금 차체) → 색 · 마감 · 스티커 · 스티커 옮기기 → 3D 정면/옆/뒤 · 확대
 //   3) 저장 안 하고 닫기 → 경고(취소하면 창 그대로) → 저장하고 장착
 //   4) 섬에서 부르기 · 타기 · 달리기 → 같은 겉모습

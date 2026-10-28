@@ -8,7 +8,7 @@ export function tutorialDialog({title,body,items=[],actions=[],onBack=()=>{},var
  const previous=document.activeElement,dialog=element('dialog',null,'battle-tutorial-menu');
  dialog.setAttribute('aria-label',title);let header=dialog,content=dialog;
  if(variant==='u2'){dialog.classList.add('battle-intro-u2');header=element('header');content=element('div',null,'battle-intro-content');content.tabIndex=0;content.setAttribute('aria-label','튜토리얼 안내 내용');dialog.append(header,content);}
- header.append(element('span',variant==='u2'?'서울섬 · 안전한 첫 연습':'작전 준비','battle-tutorial-eyebrow'),element('h2',title));content.append(element('p',body));
+ header.append(element('span',variant==='u2'?'동글스울 · 안전한 첫 연습':'작전 준비','battle-tutorial-eyebrow'),element('h2',title));content.append(element('p',body));
  if(items.length){const list=element('ol');for(const text of items)list.append(element('li',text));content.append(list);}
  if(variant==='u2')content.insertBefore(element('p','시간 제한 없음 · 공격하는 적 없음 · Esc로 멈추기','battle-intro-reassurance'),content.querySelector('ol'));
  const footer=element('footer'),padInput=new TutorialMenuPad();let disposed=false,frame=0;

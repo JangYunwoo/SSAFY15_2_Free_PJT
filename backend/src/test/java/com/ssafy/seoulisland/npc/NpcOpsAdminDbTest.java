@@ -129,6 +129,6 @@ class NpcOpsAdminDbTest {
         assertThat((Map<String, Object>) total.get("llmFallback")).containsKey("llm_error");
         Map<String, Object> status = (Map<String, Object>) ops.body().get("status");
         assertThat(status).containsKeys("control", "breaker", "breakerDetail", "model");
-        assertThat(ops.body().toString()).as("운영 화면에 시스템 프롬프트를 보내지 않음").doesNotContain("대화 규칙").doesNotContain("서울섬 이야기");
+        assertThat(ops.body().toString()).as("운영 화면에 시스템 프롬프트를 보내지 않음").doesNotContain("대화 규칙").doesNotContain("동글스울 이야기");
     }
 }

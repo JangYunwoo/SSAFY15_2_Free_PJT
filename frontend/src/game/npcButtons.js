@@ -75,11 +75,11 @@ export function requestHint(request) {
   return request.state === 'ready' ? `📝 ${request.label} — 했어요! 알려 주면 끝` : `📝 부탁: ${request.label}`;
 }
 
-// [부탁 있어?] 대답 → 토스트 한 줄 (없으면 빈 문자열). 벨 · 아이템은 서버가 정한 그대로
+// [부탁 있어?] 대답 → 토스트 한 줄 (없으면 빈 문자열). 냥 · 아이템은 서버가 정한 그대로
 export function requestToast(r) {
-  if (r?.state === 'done') return r.bells > 0 ? `🙋 부탁 끝! +${r.bells}벨 · 친밀도가 올랐어요` : '🙋 부탁 끝! 친밀도가 올랐어요 (오늘 받을 벨은 다 받았어요)';
+  if (r?.state === 'done') return r.bells > 0 ? `🙋 부탁 끝! +${r.bells}냥 · 친밀도가 올랐어요` : '🙋 부탁 끝! 친밀도가 올랐어요 (오늘 받을 냥은 다 받았어요)';
   if (r?.state === 'gift') return `${r.label || '🎁 선물'}을(를) 받았어요 — 집 꾸미기에서 놓을 수 있어요`;
-  if (r?.state === 'asked' && r.label) return `📝 새 부탁: ${r.label}${r.bells ? ` (${r.bells}벨)` : ''}`;
+  if (r?.state === 'asked' && r.label) return `📝 새 부탁: ${r.label}${r.bells ? ` (${r.bells}냥)` : ''}`;
   return '';
 }
 

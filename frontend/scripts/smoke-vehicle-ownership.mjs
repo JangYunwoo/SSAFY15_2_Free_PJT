@@ -4,9 +4,9 @@
 //  준비: QA 백엔드(18080, QA 전용 DB) + 개발 서버(5173) + fake worker (GENERATION_PROVIDER=fake)
 //  실행: SMOKE_DB_CONTAINER=<QA 전용 postgres 컨테이너> node scripts/smoke-vehicle-ownership.mjs [--headless] [--shots dir]
 //   1) G 키 차고: 내 차 고르기만 (그리기 · 만드는 방식 탭 없음 · 매장 안내)
-//   2) 자동차 매장 → 만들기: AI 300벨 · 그린 탈것 저장 200벨 (확인 창) · 잔액이 서버 값
+//   2) 자동차 매장 → 만들기: AI 300냥 · 그린 탈것 저장 200냥 (확인 창) · 잔액이 서버 값
 //   3) 내 차 목록: AI 차 · 그린 탈것에 원본 그림 · 등급 · 등급별 대수 줄 (일반 2/5)
-//   4) 일반 5대면 그린 탈것 저장 거절(등급 한도 문구) · 벨 그대로
+//   4) 일반 5대면 그린 탈것 저장 거절(등급 한도 문구) · 냥 그대로
 //   5) AI 차 지우기: 확인 → 목록에서 빠짐 · 환불 없음 · 기본 차는 지우기 버튼 없음
 //  결과는 JSON 한 줄씩. 하나라도 실패하면 종료 코드 1
 // ============================================================
@@ -150,7 +150,7 @@ async function run() {
   const shotG = await shot('01-g-key-mine', '#garage .panel');
   await closeGarage();
 
-  // ---------- 2) 매장 → AI 300벨 ----------
+  // ---------- 2) 매장 → AI 300냥 ----------
   await evaluate(`__game.api.openGarage('draw', 'dealer')`);
   await waitFor('document.querySelectorAll(".vce-card").length === 2 && document.querySelector(".vce-card").getAttribute("aria-disabled") === "false"', 20000, 200);
   const dTabs = await tabs();
@@ -161,7 +161,7 @@ async function run() {
   await waitFor('document.querySelector("#garage .drawn-upload img")', 10000);
   await clickButton('AI로 정교하게 만들기');
   const confirmText = await evaluate(`document.querySelector('#garage').innerText`);
-  out('AI 확인 화면에 300벨', /300/.test(confirmText), {});
+  out('AI 확인 화면에 300냥', /300/.test(confirmText), {});
   await clickButton('AI로 만들기');
   await waitFor('document.querySelector("#garage .ai-result")', 120000, 300);
   await sleep(800);
@@ -169,9 +169,9 @@ async function run() {
   await waitFor(`document.querySelector('#garage .paint-editor') || document.querySelectorAll('#garage .garage-card-wrap[data-asset]').length > 1`, 30000, 300);
   await sleep(600);
   const afterAi = Number(sql(`SELECT coin_balance FROM players WHERE id = '${pid}'`));
-  out('AI 제작 300벨 (1000 → 700)', afterAi === 700, { coinBalance: afterAi });
+  out('AI 제작 300냥 (1000 → 700)', afterAi === 700, { coinBalance: afterAi });
 
-  // ---------- 2b) 그린 탈것 200벨 ----------
+  // ---------- 2b) 그린 탈것 200냥 ----------
   await evaluate(`[...document.querySelectorAll('#garage .garage-tabs button')].find((b) => b.textContent.trim() === '그리기').click()`);
   await clickButton('한 대 더 만들기', 10000); // 방금 저장한 AI 결과 화면 → 새 판
   await waitFor('document.querySelector("#garage .garage-draw-side input[type=file]")', 10000);
@@ -180,14 +180,14 @@ async function run() {
   await uploadDrawing(drawnPng);
   await clickButton('3D 탈것 만들기');
   await clickButton('꾸미기 완료', 60000);
-  await waitFor(`${button('💾 저장 (200벨)')}`, 60000, 300);
-  out('그린 탈것 저장 단추에 200벨', true, {});
+  await waitFor(`${button('💾 저장 (200냥)')}`, 60000, 300);
+  out('그린 탈것 저장 단추에 200냥', true, {});
   await evaluate(`window.__asked = []`);
-  await clickButton('💾 저장 (200벨)');
+  await clickButton('💾 저장 (200냥)');
   await waitFor(`/저장했어요/.test(document.querySelector('#garage .drawn-save-note')?.textContent ?? '')`, 30000, 300);
   const asked = await evaluate('window.__asked');
   const afterDrawn = Number(sql(`SELECT coin_balance FROM players WHERE id = '${pid}'`));
-  out('저장 전 200벨 확인 창 · 200벨 차감 (700 → 500) · 화면 벨도 서버 값', asked.length === 1 && /200벨/.test(asked[0]) && afterDrawn === 500 && (await coins()) === '500',
+  out('저장 전 200냥 확인 창 · 200냥 차감 (700 → 500) · 화면 냥도 서버 값', asked.length === 1 && /200냥/.test(asked[0]) && afterDrawn === 500 && (await coins()) === '500',
     { asked, coinBalance: afterDrawn, shown: await coins() });
 
   // ---------- 3) 내 차 목록: 원본 그림 · 등급 · 대수 ----------
@@ -219,11 +219,11 @@ async function run() {
   await uploadDrawing(drawnPng);
   await clickButton('3D 탈것 만들기');
   await clickButton('꾸미기 완료', 60000);
-  await clickButton('💾 저장 (200벨)', 20000);
+  await clickButton('💾 저장 (200냥)', 20000);
   await waitFor(`document.querySelector('#garage .drawn-save-note.error')`, 30000, 300);
   const refused = await evaluate(`document.querySelector('#garage .drawn-save-note')?.textContent`);
   const afterRefuse = Number(sql(`SELECT coin_balance FROM players WHERE id = '${pid}'`));
-  out('일반 5대면 저장 거절 · 등급 한도 문구 · 벨 그대로', /일반 등급 탈것은 5대까지/.test(refused ?? '') && afterRefuse === 500, { refused, coinBalance: afterRefuse });
+  out('일반 5대면 저장 거절 · 등급 한도 문구 · 냥 그대로', /일반 등급 탈것은 5대까지/.test(refused ?? '') && afterRefuse === 500, { refused, coinBalance: afterRefuse });
   const shotFull = await shot('03-grade-full', '#garage .panel');
 
   // ---------- 5) AI 차 지우기 ----------
@@ -237,7 +237,7 @@ async function run() {
   const gone = await evaluate(`({ asked: window.__asked, cars: document.querySelectorAll('#garage .garage-card-wrap[data-asset]').length, del: document.querySelectorAll('#garage .garage-delete').length,
     grades: document.querySelector('#garage .garage-grades')?.innerText })`);
   const afterDelete = Number(sql(`SELECT coin_balance FROM players WHERE id = '${pid}'`));
-  out('지우기: 환불 없음 확인 창 → 목록에서 빠짐 · 일반 4/5 · 벨 그대로', /돌려받지 못해요/.test(gone.asked[0] ?? '') && gone.cars === 1 && gone.del === 0 && /일반\s*4\s*\/\s*5/.test(gone.grades ?? '') && afterDelete === 500,
+  out('지우기: 환불 없음 확인 창 → 목록에서 빠짐 · 일반 4/5 · 냥 그대로', /돌려받지 못해요/.test(gone.asked[0] ?? '') && gone.cars === 1 && gone.del === 0 && /일반\s*4\s*\/\s*5/.test(gone.grades ?? '') && afterDelete === 500,
     { ...gone, coinBalance: afterDelete });
   const shotDeleted = await shot('04-after-delete', '#garage .panel');
   return [shotG, shotList, shotCard, shotFull, shotDeleted];

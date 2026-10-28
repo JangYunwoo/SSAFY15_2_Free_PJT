@@ -86,13 +86,13 @@ export default function VehicleModelShop({ engine, coins }) {
 
       {goal && (
         <section className="vc-section vm-goal" aria-label="다음 목표">
-          <h3>다음 목표 <small>일과 기준 하루 {data.dailyRoutineCoins}벨</small></h3>
+          <h3>다음 목표 <small>일과 기준 하루 {data.dailyRoutineCoins}냥</small></h3>
           <div className="vc-row">
             <span className="vm-badge" style={{ background: goal.model.grade.color }}>{goal.model.grade.name}</span>
             <b>{goal.model.name}</b>
             <span className="vm-gain">{STAT_KEYS.map((k) => [k, statDiff(goal.model, currentModel)[k]]).filter(([, d]) => d > 0).map(([k, d]) => `${STAT_LABEL[k]} +${d}`).join(' · ') || '새 차종'}</span>
           </div>
-          <p className="vc-cap">{goal.remaining === 0 ? '지금 살 수 있어요!' : `${goal.remaining.toLocaleString()}벨 더 모으면 돼요 · 일과 기준 약 ${goal.days}일`}</p>
+          <p className="vc-cap">{goal.remaining === 0 ? '지금 살 수 있어요!' : `${goal.remaining.toLocaleString()}냥 더 모으면 돼요 · 일과 기준 약 ${goal.days}일`}</p>
         </section>
       )}
 
@@ -110,7 +110,7 @@ export default function VehicleModelShop({ engine, coins }) {
                 <span className="vm-badge" style={{ background: m.grade.color }}>{m.grade.name}</span>
                 <b>{m.name}</b>
                 <span className={`vm-status${short ? ' short' : ''}`}>
-                  {using ? '사용 중' : m.owned ? '✓ 보유' : short ? `${(m.price - (coins ?? 0)).toLocaleString()}벨 부족` : `${m.price.toLocaleString()}벨`}
+                  {using ? '사용 중' : m.owned ? '✓ 보유' : short ? `${(m.price - (coins ?? 0)).toLocaleString()}냥 부족` : `${m.price.toLocaleString()}냥`}
                 </span>
               </header>
               <ul className="vm-stats">

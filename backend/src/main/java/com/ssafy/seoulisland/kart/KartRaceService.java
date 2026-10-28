@@ -162,7 +162,7 @@ public class KartRaceService {
 
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS); // timestamptz 정밀도와 맞춘다
         OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
-        useTicket(playerId, req, now); // 서버가 출발을 기록한 판만 (콘솔에서 만든 결과로 벨 받기 막기)
+        useTicket(playerId, req, now); // 서버가 출발을 기록한 판만 (콘솔에서 만든 결과로 냥 받기 막기)
         UUID operationId = UUID.randomUUID();
         UUID rowId = UUID.randomUUID();
         db.sql("""

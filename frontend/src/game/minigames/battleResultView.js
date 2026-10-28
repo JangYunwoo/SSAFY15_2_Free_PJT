@@ -21,7 +21,7 @@ export function createBattleResultPanel(game){
   const room=game.snapshot,me=game.me,round=battleRoundPresentation(room,me),t=room.telemetry;
   const panel=node('section',null,'panel battle-result battle-result-r3');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','경기 결과');
   const header=node('header',null,'battle-round-header'),copy=node('div'),heading=node('h2','경기 결과');heading.tabIndex=-1;
-  copy.append(node('span',room.practice?'서울섬 · BOT 연습 경기':'서울섬 · 함께 노는 경기장','battle-round-eyebrow'),heading);
+  copy.append(node('span',room.practice?'동글스울 · BOT 연습 경기':'동글스울 · 함께 노는 경기장','battle-round-eyebrow'),heading);
   const status=node('p',null,'battle-round-status');status.dataset.resultState='';status.setAttribute('role','status');status.tabIndex=0;header.append(copy,status);panel.append(header);
   const body=node('div',null,'battle-round-content'),hero=node('div',null,'battle-result-hero'),gallery=node('section',null,'battle-result-gallery');gallery.setAttribute('aria-label','이번 판 내 총');
   const guns=resultLoadout(t);let selected=0;
@@ -68,7 +68,7 @@ export function createBattleResultPanel(game){
 export function createBattleHistoryPanel(game){
   const panel=node('section',null,'panel battle-workshop battle-history-r1');panel.setAttribute('aria-label','최근 경기 기록');
   const header=node('header',null,'battle-round-header'),copy=node('div'),heading=node('h2','최근 경기 기록');heading.tabIndex=-1;
-  copy.append(node('span','서울섬 · 나의 지난 경기','battle-round-eyebrow'),heading,node('p','서버에 확정된 최근 20판 · BOT 연습은 포함하지 않아요.'));header.append(copy);
+  copy.append(node('span','동글스울 · 나의 지난 경기','battle-round-eyebrow'),heading,node('p','서버에 확정된 최근 20판 · BOT 연습은 포함하지 않아요.'));header.append(copy);
   const body=node('div',null,'battle-round-content');body.setAttribute('aria-busy','true');body.append(node('p','경기 기록을 불러오고 있어요.','battle-history-notice'));body.firstChild.setAttribute('role','status');
   const footer=node('footer',null,'battle-round-footer');footer.append(button('대전으로',()=>game.openMultiplayer(),true),button('작업실로',()=>game.paintWorkshop()));panel.append(header,body,footer);return panel;
 }

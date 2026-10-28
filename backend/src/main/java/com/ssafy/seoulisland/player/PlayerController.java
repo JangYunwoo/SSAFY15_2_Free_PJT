@@ -17,7 +17,7 @@ import com.ssafy.seoulisland.player.PlayerDtos.UpdateRequest;
 
 import jakarta.validation.Valid;
 
-// 로그인 없이 id 만으로 벨·기록·소지품을 바꾸는 예전 데모 API. 지금 프론트는 /api/v1 만 쓴다.
+// 로그인 없이 id 만으로 냥·기록·소지품을 바꾸는 예전 데모 API. 지금 프론트는 /api/v1 만 쓴다.
 // local · test 프로필에만 있다. prod 에는 이 경로가 없다 (SecurityConfig 도 막는다).
 @Profile({"local", "test"})
 @RestController
@@ -47,7 +47,7 @@ public class PlayerController {
         return service.update(id, req.look(), req.dex());
     }
 
-    /** 택시 요금 등 벨 쓰기 */
+    /** 택시 요금 등 냥 쓰기 */
     @PostMapping("/{id}/spend")
     public PlayerResponse spend(@PathVariable Long id, @Valid @RequestBody SpendRequest req) {
         return service.spend(id, req.amount());

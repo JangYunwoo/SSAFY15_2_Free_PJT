@@ -58,8 +58,8 @@ export const npcApi = {
   promise: (code, body) => call('POST', `${npc(code)}/promise`, body, undefined, 10000),
 
   // POST /api/v1/npcs/{code}/request → 200 { state, speech, emotion, label, bells, coinBalance, gift, bond, speechId }
-  //  🙋 [부탁 있어?] (설계 14-2 11단계): asked 새 부탁 · wait 아직 · done 끝냄(벨 · 친밀도 +3) · none 오늘은 없음 · gift 단짝 선물.
-  //  벨은 서버가 정함 (본문 없음). 하루(섬 날짜) 한 번
+  //  🙋 [부탁 있어?] (설계 14-2 11단계): asked 새 부탁 · wait 아직 · done 끝냄(냥 · 친밀도 +3) · none 오늘은 없음 · gift 단짝 선물.
+  //  냥은 서버가 정함 (본문 없음). 하루(섬 날짜) 한 번
   request: (code) => call('POST', `${npc(code)}/request`, null, undefined, 15000),
 
   // POST /api/v1/npcs/{code}/report { speech, mode, note?, reason? } → 200 { ok } (주민 대사 신고 → 운영팀 목록)

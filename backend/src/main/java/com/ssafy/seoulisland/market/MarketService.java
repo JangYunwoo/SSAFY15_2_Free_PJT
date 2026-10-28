@@ -287,7 +287,7 @@ public class MarketService {
             // 📱 판 사람 메일함
             String buyer=db.sql("SELECT nickname FROM players WHERE id=?").param(actor).query(String.class).single(), title=String.valueOf(v.get("title"));
             mail.send(seller,com.ssafy.seoulisland.mail.MailService.Kind.MARKET_SOLD,"작품이 팔렸어요",
-                buyer+"님이 '"+title+"'을(를) "+price+"벨에 샀어요. 수수료를 빼고 "+earnings+"벨이 들어왔어요.",
+                buyer+"님이 '"+title+"'을(를) "+price+"냥에 샀어요. 수수료를 빼고 "+earnings+"냥이 들어왔어요.",
                 Map.of("title",title,"buyer",buyer,"price",price,"earnings",earnings),"market-sale:"+trade);
             return Map.of("tradeId",trade,"licenseId",license,"designVersionId",v.get("id"),"paidCoins",price,
                 "creatorEarnings",earnings,"platformFee",fee,"coinBalance",balance-price);

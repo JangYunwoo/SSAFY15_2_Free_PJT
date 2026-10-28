@@ -60,7 +60,7 @@ public class AdminActionService {
         this.sessions = sessions;
     }
 
-    /** coin: 첨부 벨 (없거나 0 이면 첨부 없음, 음수 불가) */
+    /** coin: 첨부 냥 (없거나 0 이면 첨부 없음, 음수 불가) */
     public record Mail(String title, String body, Object coin, String reason) {}
 
     @Transactional
@@ -76,7 +76,7 @@ public class AdminActionService {
         }
         long coin = in.coin() == null ? 0 : AdminPlayerService.parseAmount(in.coin());
         if (coin < 0) {
-            throw new ApiProblem(400, "INVALID_AMOUNT", "우편에는 벨을 붙여 보내기만 할 수 있어요. 회수는 벨 지급 · 회수에서 하세요.");
+            throw new ApiProblem(400, "INVALID_AMOUNT", "우편에는 냥을 붙여 보내기만 할 수 있어요. 회수는 냥 지급 · 회수에서 하세요.");
         }
         String request = target + ":" + title + ":" + body + ":" + coin + ":" + reason;
         // 같은 관리자의 같은 키 요청을 줄 세운다 (코인 조정과 같은 방식)
@@ -95,7 +95,7 @@ public class AdminActionService {
                 AdminPlayerService.CoinMove move = players.applyCoin(admin, target, coin, op);
                 data.put("amount", Long.toString(coin));
                 data.put("balance", Long.toString(move.after()));
-                text = body + "\n\n🎁 +" + String.format("%,d", coin) + "벨을 넣어 드렸어요.";
+                text = body + "\n\n🎁 +" + String.format("%,d", coin) + "냥을 넣어 드렸어요.";
                 res.put("balanceBefore", Long.toString(move.before()));
                 res.put("balanceAfter", Long.toString(move.after()));
                 res.put("transactionId", move.transactionId());

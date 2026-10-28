@@ -7,8 +7,8 @@ import java.util.Map;
 import com.ssafy.seoulisland.global.error.ApiException;
 
 /**
- * 서울섬 미니게임 목록 (프론트 src/game/minigames/index.js 의 id와 같아야 함)
- * maxCoins: 한 판에 받을 수 있는 벨 상한 (잘못된 요청으로 벨이 부풀지 않게)
+ * 동글스울 미니게임 목록 (프론트 src/game/minigames/index.js 의 id와 같아야 함)
+ * maxCoins: 한 판에 받을 수 있는 냥 상한 (잘못된 요청으로 냥이 부풀지 않게)
  *
  * <h2>판 검증 규칙 (S9, docs/designs/server-scale-and-admin.md D-4)</h2>
  * 섬 미니게임(혼자 · 화면에서 도는 21개)은 {@code POST /api/v1/games/{id}/start} 로 받은 티켓과 함께 결과를 낸다.
@@ -48,11 +48,11 @@ public final class GameCatalog {
 
     /**
      * 손 · 몸 인식(MediaPipe)으로도 할 수 있는 섬 미니게임 (프론트 src/game/cameraGames.js 의 CAMERA_GAMES 와 같아야 함).
-     * 이 게임을 MEDIAPIPE 입력으로 시작한 판은 벨 ×{@link #CAMERA_BONUS}, 메인 스토리 '미니게임' 미션(TRY_MINIGAME)도 이 게임만 인정한다.
+     * 이 게임을 MEDIAPIPE 입력으로 시작한 판은 냥 ×{@link #CAMERA_BONUS}, 메인 스토리 '미니게임' 미션(TRY_MINIGAME)도 이 게임만 인정한다.
      * 고척돔 캐치볼(catchball)은 지금 수비왕(fielding)으로 바뀌어 카메라가 없다.
      */
     public static final List<String> CAMERA_GAMES = List.of("fruit", "fish", "duckboat", "claw", "homerun", "conductor", "kpop", "parade", "factory", "garden");
-    /** 손 인식 보상 배수: 한 판 공식 벨(min(점수, maxCoins))에 곱한 뒤 하루 게임 보상 한도로 줄인다 (한도는 그대로). */
+    /** 손 인식 보상 배수: 한 판 공식 냥(min(점수, maxCoins))에 곱한 뒤 하루 게임 보상 한도로 줄인다 (한도는 그대로). */
     public static final int CAMERA_BONUS = 4;
 
     public static boolean cameraGame(String id) {
@@ -123,7 +123,7 @@ public final class GameCatalog {
         return GAMES;
     }
 
-    /** 처음 한 번만 받는 도장과 보상 벨 */
+    /** 처음 한 번만 받는 도장과 보상 냥 */
     public static int stampReward(String stampId) {
         return switch (stampId) {
             case "nightView" -> 50;

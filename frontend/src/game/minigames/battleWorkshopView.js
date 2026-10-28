@@ -12,13 +12,13 @@ const launch=(game,label,run,key,primary=false)=>{const node=button(label,run,ke
 
 function header(game,panel){
   const node=el('header',null,'battle-workbench-header'),copy=el('div');
-  copy.append(el('span','서울섬 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',game.workshopTab==='practice'?'연습하기':'그림 총 작업실'));
+  copy.append(el('span','동글스울 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',game.workshopTab==='practice'?'연습하기':'그림 총 작업실'));
   const nav=el('nav');nav.setAttribute('aria-label','작업실 화면 이동');
   nav.append(launch(game,'대전으로',()=>game.openMultiplayer(),'nav-match'));
   for(const [tab,label]of [['craft','총 제작'],['practice','연습']]){
     const entry=button(label,()=>game.paintWorkshop(tab),'nav-'+tab);if(game.workshopTab===tab)entry.setAttribute('aria-current','page');nav.append(entry);
   }
-  nav.append(button('기록',()=>game.showHistory(),'nav-history'),button('설정',()=>openBattleSettings(game),'nav-settings'),button('서울섬으로',exitIsland,'nav-exit'));
+  nav.append(button('기록',()=>game.showHistory(),'nav-history'),button('설정',()=>openBattleSettings(game),'nav-settings'),button('동글스울로',exitIsland,'nav-exit'));
   node.append(copy,nav);panel.append(node);
 }
 

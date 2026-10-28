@@ -80,7 +80,7 @@ public class PlayerService {
     public PlayerResponse spend(Long id, int amount) {
         Player player = findForUpdate(id);
         if (!player.spend(amount)) {
-            throw ApiException.badRequest("벨이 모자라요");
+            throw ApiException.badRequest("냥이 모자라요");
         }
         return toResponse(player);
     }

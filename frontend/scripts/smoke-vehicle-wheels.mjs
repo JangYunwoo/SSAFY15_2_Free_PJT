@@ -159,7 +159,7 @@ async function run() {
 
   // ---------- 2) 저장 → 섬 ----------
   await clickButton('저장하고 꾸미기');
-  await waitFor(`!document.querySelector('#garage .ai-result') || /내 차가 됐어요|벨을 내고/.test(document.querySelector('#garage')?.innerText ?? '')`, 30000, 300).catch(() => {});
+  await waitFor(`!document.querySelector('#garage .ai-result') || /내 차가 됐어요|냥을 내고/.test(document.querySelector('#garage')?.innerText ?? '')`, 30000, 300).catch(() => {});
   await sleep(1500);
   const asset = await evaluate(`(async () => { const v = await import('/src/api/vehicleApi.js'); const list = await v.myVehicles(); const car = list.find((x) => x.appearanceKind !== 'PROCEDURAL') ?? list[0];
     return { assetId: car?.assetId, appearance: car?.appearance, revision: car?.appearanceRevision }; })()`);

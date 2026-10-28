@@ -75,7 +75,7 @@ line.pop(); // 닫힌 선: 마지막 점 = 첫 점
 const seen = new Set(), stations = [];
 for (const id of stopIds) { const name = names.get(id)?.replace(/역$/, ''), p = pos.get(id); if (!name || !p || seen.has(name)) continue; seen.add(name); stations.push({ name, lon: p[0], lat: p[1] }); }
 const out = {
-  name: '서울 지하철 2호선 본선 (순환선) — 서울섬 트램 경로 원본',
+  name: '서울 지하철 2호선 본선 (순환선) — 동글스울 트램 경로 원본',
   source: `OpenStreetMap — BBBike 서울 추출본 (https://download.bbbike.org/osm/bbbike/Seoul/) · relation ${RELATION} (${rel.tags.name})`,
   extractDate,
   license: 'ODbL-1.0 — © OpenStreetMap contributors (https://www.openstreetmap.org/copyright)',

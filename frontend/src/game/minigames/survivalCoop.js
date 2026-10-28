@@ -26,7 +26,7 @@ export class SurvivalCoopGame extends SurvivalGame {
     const epoch = (this.lobbyEpoch || 0) + 1; this.lobbyEpoch = epoch;
     this.state = 'lobby'; this.firstPerson = false; this.firing = false; this.rescuing = false; this.localMenu = false; this.upgradeKey = null;
     this.releaseLook(); this.viewRig.visible = false; this.clearCombat(); this.clearFriends(); countdown(null);
-    miniHud({ title: this.meta.title, showTimer: false, maxHearts: 0, score: 0, combo: '', hint: this.meta.id === 'survival' ? '싱글 · 서버 기록 및 벨 보상' : '2~6명 협동 · 개인 경험치 · E를 3초 눌러 구조' });
+    miniHud({ title: this.meta.title, showTimer: false, maxHearts: 0, score: 0, combo: '', hint: this.meta.id === 'survival' ? '싱글 · 서버 기록 및 냥 보상' : '2~6명 협동 · 개인 경험치 · E를 3초 눌러 구조' });
     if (this.client) { await this.client.leave().catch(() => {}); if (epoch !== this.lobbyEpoch) return; }
     this.snapshot = null; this.soloStarted = null; this.lobbySignature = ''; this.connection = 'off'; this.lobbyError = ''; this.roomItems = []; this.busy = false;
     this.client = new SurvivalClient({ onRoom: (room) => { if (epoch === this.lobbyEpoch) this.receiveRoom(room); }, onStatus: (status) => {
@@ -231,7 +231,7 @@ export class SurvivalCoopGame extends SurvivalGame {
     if (['done', 'settling'].includes(this.state)) return;
     this.state = 'settling'; this.stopInput(); this.setScoped(false); this.releaseLook(); countdown(null);
     const client=this.client, epoch=this.lobbyEpoch;
-    const panel=node('section','','panel game-intro');panel.append(node('h2','생존 기록 저장'),node('p','기록과 벨 보상을 확인하고 있어요…'));
+    const panel=node('section','','panel game-intro');panel.append(node('h2','생존 기록 저장'),node('p','기록과 냥 보상을 확인하고 있어요…'));
     document.getElementById('miniOverlay').replaceChildren(panel);
     const settle=async()=>{
       try {

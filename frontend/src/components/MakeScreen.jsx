@@ -127,7 +127,7 @@ export default function MakeScreen({ engine }) {
                 }} />
               <span className="make-count">{name.length}/8</span>
               {nameError ? <p className="make-error" role="alert">{nameError}</p>
-                : <p className="make-note">{nicknameLocked ? '닉네임 변경은 휴대폰 마이페이지에서 10,000벨로 할 수 있어요.'
+                : <p className="make-note">{nicknameLocked ? '닉네임 변경은 휴대폰 마이페이지에서 10,000냥으로 할 수 있어요.'
                   : account ? '첫 주민 이름은 한 번 무료로 정할 수 있어요. 모습·위치는 계정에 저장돼요.' : '손님 체험 기록은 이 브라우저에 저장돼요.'}</p>}
             </div>
           )}
@@ -152,7 +152,7 @@ export default function MakeScreen({ engine }) {
               <div>
                 <b>{name.trim()}</b>
                 <span>광화문광장에서 시작해요</span>
-                <p className="make-note">{account ? `지금 ${engine.saved()?.coins ?? 0}벨이에요. 농부의마켓 보리의 과일 퀘스트를 해 보세요!` : '처음 벨은 0개예요. 손님 체험의 벨은 이 브라우저에 저장돼요.'}</p>
+                <p className="make-note">{account ? `지금 ${engine.saved()?.coins ?? 0}냥이에요. 농부의마켓 보리의 과일 퀘스트를 해 보세요!` : '처음 냥은 0개예요. 손님 체험의 냥은 이 브라우저에 저장돼요.'}</p>
               </div>
             </div>
           )}
@@ -161,7 +161,7 @@ export default function MakeScreen({ engine }) {
         <div className="make-foot">
           <button type="button" className="btn" onClick={() => go(step - 1)} disabled={busy}>{step === 0 ? '처음으로' : '이전'}</button>
           {cur.id === 'done'
-            ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '서울섬으로 출발!'}</button>
+            ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '동글스울로 출발!'}</button>
             : <button type="button" className="btn green" onClick={() => go(step + 1)}>다음 ▶</button>}
         </div>
       </div>

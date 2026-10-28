@@ -107,7 +107,7 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
-  assert.deepEqual(propertyStatusDisplay('AVAILABLE', 1500), { kind: 'available', title: '분양 중', subtitle: '1,500벨' });
+  assert.deepEqual(propertyStatusDisplay('AVAILABLE', 1500), { kind: 'available', title: '분양 중', subtitle: '1,500냥' });
   assert.deepEqual(propertyStatusDisplay('MINE', 1500), { kind: 'mine', title: '내 집', subtitle: '' });
   assert.equal(propertyStatusDisplay('SOLD', 1500), null);
   assert.equal(propertyStatusDisplay('UNAVAILABLE', 1500), null);

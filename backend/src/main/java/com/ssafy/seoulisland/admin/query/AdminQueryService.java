@@ -48,8 +48,8 @@ public class AdminQueryService {
                       FROM players p JOIN accounts a ON a.id = p.account_id
                      WHERE a.role = 'USER' ORDER BY p.coin_balance DESC LIMIT :limit
                     """),
-            new Preset("coin-spikes", "코인 급증", "최근 N일 동안 들어온 벨(+)이 기준 이상인 사람 · 가장 많이 들어온 까닭",
-                    List.of(days(1), new Param("min", "기준 벨", 10_000, 1, 1_000_000_000), limit(100)), """
+            new Preset("coin-spikes", "코인 급증", "최근 N일 동안 들어온 냥(+)이 기준 이상인 사람 · 가장 많이 들어온 까닭",
+                    List.of(days(1), new Param("min", "기준 냥", 10_000, 1, 1_000_000_000), limit(100)), """
                     SELECT t.player_id, p.nickname, SUM(t.amount) AS gained, count(*) AS lines,
                            (SELECT x.reason_type FROM coin_transactions x WHERE x.player_id = t.player_id AND x.amount > 0
                                AND x.created_at >= now() - make_interval(days => :days)
@@ -75,7 +75,7 @@ public class AdminQueryService {
                      WHERE r.score >= cut.p999
                      ORDER BY r.game_id, r.score DESC LIMIT :limit
                     """),
-            new Preset("minigame-coins", "미니게임 하루 코인 상위", "최근 N일 미니게임으로 받은 벨이 많은 사람", List.of(days(1), limit(50)), """
+            new Preset("minigame-coins", "미니게임 하루 코인 상위", "최근 N일 미니게임으로 받은 냥이 많은 사람", List.of(days(1), limit(50)), """
                     SELECT r.player_id, p.nickname, SUM(r.awarded_coins) AS coins, count(*) AS runs, count(DISTINCT r.game_id) AS games
                       FROM minigame_runs r JOIN players p ON p.id = r.player_id
                      WHERE r.status = 'ACCEPTED' AND r.submitted_at >= now() - make_interval(days => :days)
@@ -142,7 +142,7 @@ public class AdminQueryService {
                        AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now())
                      ORDER BY s.ends_at NULLS LAST LIMIT :limit
                     """),
-            new Preset("admin-coin", "관리자 지급 · 회수", "최근 N일 관리자 벨 이동 (단건 · 우편 · 캠페인)", List.of(days(7), limit(200)), """
+            new Preset("admin-coin", "관리자 지급 · 회수", "최근 N일 관리자 냥 이동 (단건 · 우편 · 캠페인)", List.of(days(7), limit(200)), """
                     SELECT ct.created_at, bo.operation_type, p.nickname AS player, ct.amount, ct.balance_after,
                            CASE WHEN bo.operation_type = 'ADMIN_CAMPAIGN' THEN NULL ELSE ap.nickname END AS admin
                       FROM coin_transactions ct JOIN players p ON p.id = ct.player_id

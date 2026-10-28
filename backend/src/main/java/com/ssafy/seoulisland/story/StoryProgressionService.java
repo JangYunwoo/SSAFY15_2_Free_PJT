@@ -22,7 +22,7 @@ public class StoryProgressionService {
     /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
     static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
-    /** 차수 완료 스토리 체험 보상 (메인스토리.MD "벨 보상"). C < B < A 상대 크기를 유지한다. */
+    /** 차수 완료 스토리 체험 보상 (메인스토리.MD "냥 보상"). C < B < A 상대 크기를 유지한다. */
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
     static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
     static final String ACT3_A_CORE_LOOP = "ACT3_A_CORE_LOOP";
@@ -414,15 +414,15 @@ public class StoryProgressionService {
 
     /**
      * 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금.
-     * 지갑에 바로 넣지 않고 벨 첨부 메일로 보낸다 — 회원이 메일함에서 [받기] 를 눌러야 들어간다 (MailService.claim).
-     * main_story_reward_claims 는 메일을 보낼 때 한 번 남긴다 (한 사람에게 한 통). 받은 뒤에는 벨 내역이 같은 작업으로 묶여 금액이 보인다.
+     * 지갑에 바로 넣지 않고 냥 첨부 메일로 보낸다 — 회원이 메일함에서 [받기] 를 눌러야 들어간다 (MailService.claim).
+     * main_story_reward_claims 는 메일을 보낼 때 한 번 남긴다 (한 사람에게 한 통). 받은 뒤에는 냥 내역이 같은 작업으로 묶여 금액이 보인다.
      */
     private void grantFarmStarterFund(UUID playerId) {
         if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND')")
                 .param(playerId).query(Boolean.class).single()) return;
         UUID operation = operation(playerId, "FARM_STARTER_FUND");
-        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520벨",
-                "김싸피가 보낸 생활 정착 지원금이에요. [받기] 를 누르면 520벨이 들어와요. "
+        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520냥",
+                "김싸피가 보낸 생활 정착 지원금이에요. [받기] 를 누르면 520냥이 들어와요. "
                         + "부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.",
                 Map.of("type", "STORY_REWARD", "rewardCode", "FARM_STARTER_FUND", "amount", FARM_STARTER_FUND),
                 FARM_STARTER_FUND_MAIL, FARM_STARTER_FUND, "MAIN_STORY_REWARD", operation);

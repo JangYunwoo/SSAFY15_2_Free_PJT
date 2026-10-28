@@ -27,7 +27,7 @@ import com.ssafy.seoulisland.property.PropertyEconomyService;
 import com.ssafy.seoulisland.property.PropertyService;
 
 /**
- * 서울섬 은행 대출. 규칙은 {@link LoanRules}.
+ * 동글스울 은행 대출. 규칙은 {@link LoanRules}.
  *
  * <p>잠금 순서: players 행 → (주택담보) parcel 행 → 새 loan / (현금 대출) 담보 집 → 새 loan / (상환) loans 행.
  * 압류도 같은 방향이다: 후보를 잠금 없이 고른 뒤 players → 담보 집(owned_assets · property_instances)
@@ -150,11 +150,11 @@ public class LoanService {
 
     /**
      * 주택담보대출로 집 사기. 대출금이 지갑에 들어왔다가 같은 작업에서 바로 집값으로 나간다.
-     * 집값에서 대출금을 뺀 나머지(최소 30%)는 내 벨로 낸다.
+     * 집값에서 대출금을 뺀 나머지(최소 30%)는 내 냥으로 낸다.
      */
     @Transactional
     public BusinessOperations.Result mortgage(UUID account, UUID parcelId, long loanAmount, String key) {
-        if (loanAmount < 1) throw new ApiProblem(400, "INVALID_AMOUNT", "빌릴 금액은 1벨 이상이어야 합니다.");
+        if (loanAmount < 1) throw new ApiProblem(400, "INVALID_AMOUNT", "빌릴 금액은 1냥 이상이어야 합니다.");
         UUID p = player(account, true);
         return operations.execute(p, "LOAN_MORTGAGE", key, "mortgage:" + parcelId + ":" + loanAmount, 201, op -> {
             checkCanBorrow(p);
@@ -178,11 +178,11 @@ public class LoanService {
 
     /**
      * 주택담보대출로 배치형 단독주택 사기 (필지가 사는 순간 생기므로 parcelId 대신 고른 색). 규칙은 {@link #mortgage} 와 같다:
-     * 집값의 {@link LoanRules#LTV_PCT}% 까지 빌리고 나머지는 내 벨. 담보는 새로 산 그 집 — 못 갚아 압류되면 섬에서 집이 내려간다.
+     * 집값의 {@link LoanRules#LTV_PCT}% 까지 빌리고 나머지는 내 냥. 담보는 새로 산 그 집 — 못 갚아 압류되면 섬에서 집이 내려간다.
      */
     @Transactional
     public BusinessOperations.Result mortgageHome(UUID account, String roof, String wall, long loanAmount, String key) {
-        if (loanAmount < 1) throw new ApiProblem(400, "INVALID_AMOUNT", "빌릴 금액은 1벨 이상이어야 합니다.");
+        if (loanAmount < 1) throw new ApiProblem(400, "INVALID_AMOUNT", "빌릴 금액은 1냥 이상이어야 합니다.");
         UUID p = player(account, true);
         return operations.execute(p, "LOAN_MORTGAGE_HOME", key, "mortgage-home:" + roof + ":" + wall + ":" + loanAmount, 201, op -> {
             homeSites.requireRoom(p, roof, wall);
@@ -207,7 +207,7 @@ public class LoanService {
     @Transactional
     public BusinessOperations.Result cash(UUID account, UUID propertyId, long amount, String key) {
         if (amount < LoanRules.MIN_CASH || amount > LoanRules.MAX_CASH)
-            throw new ApiProblem(400, "INVALID_AMOUNT", "현금 대출은 " + LoanRules.MIN_CASH + "~" + LoanRules.MAX_CASH + "벨이에요.");
+            throw new ApiProblem(400, "INVALID_AMOUNT", "현금 대출은 " + LoanRules.MIN_CASH + "~" + LoanRules.MAX_CASH + "냥이에요.");
         UUID p = player(account, true);
         return operations.execute(p, "LOAN_CASH", key, "cash:" + propertyId + ":" + amount, 201, op -> {
             checkCanBorrow(p);
@@ -222,7 +222,7 @@ public class LoanService {
                     .param(propertyId).query(Long.class).single();
             long limit = Math.min(LoanRules.MAX_CASH, LoanRules.headroom(price, outstanding));
             if (amount > limit)
-                throw new ApiProblem(422, "LOAN_LIMIT", "이 집으로는 " + limit + "벨까지 빌릴 수 있어요.", Map.of("limit", limit));
+                throw new ApiProblem(422, "LOAN_LIMIT", "이 집으로는 " + limit + "냥까지 빌릴 수 있어요.", Map.of("limit", limit));
             UUID loan = UUID.randomUUID();
             long after = disburse(p, loan, amount, op, "PRIMARY");
             insertLoan(loan, p, "CASH", propertyId, amount, op);
@@ -269,7 +269,7 @@ public class LoanService {
     /** 갚기. 이자부터, 남는 만큼 원금. 갚을 돈보다 많이 보내면 갚을 돈까지만 빠진다. */
     @Transactional
     public BusinessOperations.Result repay(UUID account, UUID loanId, long amount, String key) {
-        if (amount < 1) throw new ApiProblem(400, "INVALID_AMOUNT", "갚을 금액은 1벨 이상이어야 합니다.");
+        if (amount < 1) throw new ApiProblem(400, "INVALID_AMOUNT", "갚을 금액은 1냥 이상이어야 합니다.");
         UUID p = player(account, true);
         return operations.execute(p, "LOAN_REPAY", key, "repay:" + loanId + ":" + amount, 201, op -> {
             String status = db.sql("SELECT status FROM loans WHERE id=? AND player_id=? FOR UPDATE").params(loanId, p).query(String.class).optional()
@@ -282,7 +282,7 @@ public class LoanService {
             LoanRules.Payment pay = LoanRules.split(amount, left[0], left[1]);
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
             if (balance < pay.total())
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("amount", pay.total(), "coinBalance", balance));
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("amount", pay.total(), "coinBalance", balance));
             long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                     .params(pay.total(), p).query(Long.class).single();
             db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'LOAN_REPAY',?,?)")
@@ -355,7 +355,7 @@ public class LoanService {
         List<UUID> ids = locked.stream().map(r -> (UUID) r[0]).toList();
         db.sql("UPDATE loans SET status='FORECLOSED', closed_at=now() WHERE collateral_asset_id=? AND status='ACTIVE'").param(house).update();
         // 📱 압류된 회원 메일함 (같은 압류 트랜잭션 · 집마다 한 번)
-        String more = income > 0 ? " 그동안 쌓인 수익 " + income + "벨은 받았어요." : "";
+        String more = income > 0 ? " 그동안 쌓인 수익 " + income + "냥은 받았어요." : "";
         mail.send(player, com.ssafy.seoulisland.mail.MailService.Kind.LOAN_FORECLOSED, "집이 압류됐어요",
                 "대출을 기한 안에 다 갚지 못해서 '" + name + "'이(가) 압류됐어요." + more,
                 Map.of("propertyName", name, "loans", ids.size(), "settledIncome", income), "foreclose:" + house);

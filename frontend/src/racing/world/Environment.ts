@@ -7,7 +7,7 @@ import { islandLook } from '../islandLook';
 const SKY_WIDTH = 2048;
 
 /**
- * 서울섬 그림체 (islandStyle.ts 와 짝): 낮 서킷은 섬과 같은 파스텔 하늘 · 빛 (game/world.js 값). 밤 서킷은 원래대로.
+ * 동글스울 그림체 (islandStyle.ts 와 짝): 낮 서킷은 섬과 같은 파스텔 하늘 · 빛 (game/world.js 값). 밤 서킷은 원래대로.
  * HDRI 는 하늘에 보이지 않고 차 도장의 비침(환경맵)에만 씀.
  */
 const ISLAND = { skyTop: '#8fd0f2', skyHorizon: '#e2f4fb', hemiSky: '#ffffff', hemiGround: '#6aa84a', hemi: 1.8, sun: '#fff1d6', sunIntensity: 2.2, ambient: 0.1 };

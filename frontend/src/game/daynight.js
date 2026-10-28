@@ -3,7 +3,7 @@ import { U } from './toon.js';
 
 // ============================================================
 //  하루의 흐름 (실제 7초 = 게임 10분)
-//  낮은 원래 서울섬 '낮 12:30', 해 질 녘은 원래 서울섬 '노을 6:40' 그대로:
+//  낮은 원래 동글스울 '낮 12:30', 해 질 녘은 원래 동글스울 '노을 6:40' 그대로:
 //   하늘: 보라 → 분홍 → 살구 그라데이션 + 큰 해 + 분홍 구름 줄 (화면에 고정된 그림, 원래처럼)
 //   빛: 복숭아빛 하늘광 + 낮게 깔리는 주황 햇빛 + 보랏빛 그늘, 살구색 안개
 //   땅 색: 잔디는 올리브·황금빛, 물은 연보라 (toon.js의 uDusk 색 보정)
@@ -26,7 +26,7 @@ const KEYS = [
 
 const SUNRISE = 6, SUNSET = 19;
 
-// ---------- 하늘 그림 (원래 서울섬 배경 그대로, 1024×576을 절반 크기로) ----------
+// ---------- 하늘 그림 (원래 동글스울 배경 그대로, 1024×576을 절반 크기로) ----------
 const SW = 512, SH = 288, S = 0.5;
 function skyLayer(kind) {
   const c = document.createElement('canvas'); c.width = SW; c.height = SH;
@@ -183,7 +183,7 @@ export class DayNight {
     w.setLamps?.(Math.max(s.dusk * 0.9, s.night));
     this.drawSky(s.dusk, s.night, t);
 
-    // 빛 방향: 낮엔 해를 따라, 노을엔 원래 서울섬처럼 낮게 서쪽에서, 밤엔 달
+    // 빛 방향: 낮엔 해를 따라, 노을엔 원래 동글스울처럼 낮게 서쪽에서, 밤엔 달
     const day = (hour - SUNRISE) / (SUNSET - SUNRISE);
     const sa = THREE.MathUtils.clamp(day, 0, 1) * Math.PI;
     const dir = new THREE.Vector3(Math.cos(sa) * 0.8 + 0.55, Math.max(0.45, Math.sin(sa) * 0.95), 0.3).normalize(); // 옆에서 비스듬히 비춰서 그림자가 화면에 보이게

@@ -5,7 +5,7 @@
 //  GET  /games/played → { games: ['kpop', ...] } (끝까지 해 본 게임 · 메인 스토리 미니게임 추천 · 지도 🎮)
 //  GET  /games/{id}/rankings?size=&period=all|season → { gameId, items: [{ rank, nickname, score }], me, period, season, seasonEndsAt }
 //       (손님도 · me 는 로그인했을 때만 · season = 이번 게임 시즌 서버 인정 기록만)
-//  벨은 서버가 점수로 계산한다 (화면이 정하지 않음). 검증에 걸린 판도 200 · accepted=false
+//  냥은 서버가 점수로 계산한다 (화면이 정하지 않음). 검증에 걸린 판도 200 · accepted=false
 // ============================================================
 import { call } from './v1.js';
 

@@ -1,12 +1,12 @@
 // ============================================================
-//  서울섬 은행 대출 (회원) — 대출·이자·압류는 서버가 정본
+//  동글스울 은행 대출 (회원) — 대출·이자·압류는 서버가 정본
 //  - 빌리기·갚기는 응답을 못 받으면 같은 키로 다시 보내 두 번 빌리거나 갚지 않게 (택시·집 구매와 같은 방식)
 // ============================================================
 import { loanApi } from '../api/loanApi.js';
 import { newKey } from '../api/v1.js';
 
 const MESSAGES = {
-  INSUFFICIENT_COIN: '벨이 모자라요',
+  INSUFFICIENT_COIN: '냥이 모자라요',
   LOAN_LIMIT: '빌릴 수 있는 한도를 넘었어요',
   LOAN_OVERDUE: '연체 중인 대출을 먼저 갚아야 해요',
   TOO_MANY_LOANS: '대출은 동시에 3건까지예요',
@@ -38,7 +38,7 @@ export class Loans {
     } catch (e) {
       if (e.status) this.pending.delete(req); // 서버가 답한 거절은 다시 보내도 같음
       const limit = e.details?.limit;
-      const message = (MESSAGES[e.code] && (limit !== undefined ? `${MESSAGES[e.code]} (최대 ${limit}벨)` : MESSAGES[e.code])) || e.message || fallback;
+      const message = (MESSAGES[e.code] && (limit !== undefined ? `${MESSAGES[e.code]} (최대 ${limit}냥)` : MESSAGES[e.code])) || e.message || fallback;
       return { ok: false, code: e.code, message, coinBalance: e.details?.coinBalance };
     }
   }

@@ -12,11 +12,11 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  *
  * <pre>
  * GET  /api/v1/me/mail?before=id     최근 30통 → { items: [{ id, kind, title, body, data, at, read, attachment? }], more, unread }
- *                                    attachment = { coins, claimed } (벨이 첨부된 메일만)
+ *                                    attachment = { coins, claimed } (냥이 첨부된 메일만)
  * GET  /api/v1/me/mail/unread        → { unread }
  * POST /api/v1/me/mail/{id}/read     → { unread }
  * POST /api/v1/me/mail/read-all      → { unread: 0 }
- * POST /api/v1/me/mail/{id}/claim    첨부 벨 받기 → { id, coins, coinBalance, unread } (첨부 없음 · 이미 받음 409)
+ * POST /api/v1/me/mail/{id}/claim    첨부 냥 받기 → { id, coins, coinBalance, unread } (첨부 없음 · 이미 받음 409)
  * </pre>
  */
 @RestController

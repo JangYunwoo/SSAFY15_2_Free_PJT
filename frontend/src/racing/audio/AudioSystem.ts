@@ -118,7 +118,7 @@ export class AudioSystem {
     wet.gain.value = 0.5;
     reverb.connect(wet).connect(master);
     const noise = makeNoiseBuffer(ctx);
-    // 서울섬: F1 레포의 b206 음성 팩(재배포 불가)은 옮기지 않았다 — 녹음된 엔진 루프만.
+    // 동글스울: F1 레포의 b206 음성 팩(재배포 불가)은 옮기지 않았다 — 녹음된 엔진 루프만.
     const pack = false;
     const loop = { file: 'racing/audio/engine_loop.wav', rate: 1, baseHz: LOOP_BASE_HZ, rateExp: 1 };
     void this.loadBuffer(`${import.meta.env.BASE_URL}${loop.file}`).then((engineLoop) => {

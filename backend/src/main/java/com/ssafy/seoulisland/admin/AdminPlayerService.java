@@ -364,8 +364,8 @@ public class AdminPlayerService {
                             "balanceBefore", Long.toString(before), "balanceAfter", Long.toString(after),
                             "notify", notify), op, ip));
             if (notify) {
-                String title = amount > 0 ? "운영팀이 벨을 보냈어요" : "운영팀이 벨을 회수했어요";
-                String body = (amount > 0 ? "+" : "") + String.format("%,d", amount) + "벨"
+                String title = amount > 0 ? "운영팀이 냥을 보냈어요" : "운영팀이 냥을 회수했어요";
+                String body = (amount > 0 ? "+" : "") + String.format("%,d", amount) + "냥"
                         + (publicReason == null || publicReason.isEmpty() ? "" : " · " + publicReason);
                 mail.send(targetId, MailService.Kind.ADMIN_NOTICE, title, body,
                         Map.of("type", "COIN", "amount", Long.toString(amount),
@@ -386,12 +386,12 @@ public class AdminPlayerService {
 
     static long parseAmount(Object raw) {
         String value = String.valueOf(raw).strip();
-        if (!value.matches("-?[0-9]+")) throw new ApiProblem(400, "INVALID_AMOUNT", "벨은 정수로 입력해 주세요.");
+        if (!value.matches("-?[0-9]+")) throw new ApiProblem(400, "INVALID_AMOUNT", "냥은 정수로 입력해 주세요.");
         try {
             long amount = Long.parseLong(value);
             return amount;
         } catch (NumberFormatException e) {
-            throw new ApiProblem(400, "COIN_RANGE_EXCEEDED", "벨은 signed 64-bit 정수 범위여야 합니다.");
+            throw new ApiProblem(400, "COIN_RANGE_EXCEEDED", "냥은 signed 64-bit 정수 범위여야 합니다.");
         }
     }
 
@@ -407,7 +407,7 @@ public class AdminPlayerService {
         try {
             after = Math.addExact(before, amount);
         } catch (ArithmeticException e) {
-            throw new ApiProblem(409, "COIN_RANGE_EXCEEDED", "조정 후 벨이 signed 64-bit 범위를 벗어납니다.",
+            throw new ApiProblem(409, "COIN_RANGE_EXCEEDED", "조정 후 냥이 signed 64-bit 범위를 벗어납니다.",
                     Map.of("balance", Long.toString(before), "amount", Long.toString(amount)));
         }
         if (after < 0) {

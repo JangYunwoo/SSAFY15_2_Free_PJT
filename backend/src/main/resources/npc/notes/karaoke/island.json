@@ -8,7 +8,7 @@
   ]},
   {"id": "karaoke.bell.1", "topic": "bell", "replies": [
     {"text": "노래방 일해서 벌지. 많진 않아도 노래하며 버니까 좋아냥.", "emotion": "happy"},
-    {"text": "벨? 버는 족족 붕어빵이랑 목캔디로 나가.", "emotion": "neutral"}
+    {"text": "냥? 버는 족족 붕어빵이랑 목캔디로 나가.", "emotion": "neutral"}
   ]},
   {"id": "karaoke.lights.1", "topic": "lights", "replies": [
     {"text": "홍대 밤 불빛은 노래방 간판이 반이야. 반짝반짝 예쁘다냥.", "emotion": "happy"},

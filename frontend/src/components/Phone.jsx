@@ -18,7 +18,7 @@ import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
 //  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
-// 홈 화면 위 카드는 폭이 좁아 큰 벨은 줄여 씀 (100만 · 1.2억 · 20억) · 정확한 값은 눌러서 여는 가방·마이페이지에서
+// 홈 화면 위 카드는 폭이 좁아 큰 냥은 줄여 씀 (100만 · 1.2억 · 20억) · 정확한 값은 눌러서 여는 가방·마이페이지에서
 const COMPACT = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 1 });
 const shortCoins = (n) => (n >= 1e6 ? COMPACT.format(n) : n.toLocaleString());
 
@@ -88,11 +88,11 @@ function Home({ engine, inside }) {
       <header className="phone-top">
         <div className="phone-clock">
           <b>{hud.time}<span>{hud.ampm === 'AM' ? '오전' : '오후'}</span></b>
-          <small>☀️ {hud.date || '서울섬'}</small>
+          <small>☀️ {hud.date || '동글스울'}</small>
           <small className="phone-where">{inside ? '실내' : `${hud.area} · ${hud.zone}`}</small>
         </div>
         <div className="phone-widget">
-          <button type="button" title={`${coins.toLocaleString()}벨`} onClick={() => open(APPS.find((a) => a.id === 'bag'))}><i className="coin" /><b>{shortCoins(coins)}</b><small>벨</small></button>
+          <button type="button" title={`${coins.toLocaleString()}냥`} onClick={() => open(APPS.find((a) => a.id === 'bag'))}><i className="coin" /><b>{shortCoins(coins)}</b><small>냥</small></button>
           <button type="button" onClick={() => open(APPS[0])} className={ready ? 'ready' : ''}>
             <span aria-hidden="true">📖</span>
             {shown ? <><b>{shown.current}/{shown.target}</b><small>{ready ? '보상 받기' : shown.title}</small></> : <><b>-</b><small>퀘스트 없음</small></>}
@@ -146,7 +146,7 @@ function ProfileApp({ engine }) {
   const valid = next.length >= 1 && next.length <= 8 && next !== player.nickname && player.coins >= 10_000;
   const submit = async (event) => {
     event.preventDefault();
-    if (!valid || busy || !confirm(`닉네임을 '${next}'(으)로 바꾸고 10,000벨을 사용할까요?`)) return;
+    if (!valid || busy || !confirm(`닉네임을 '${next}'(으)로 바꾸고 10,000냥을 사용할까요?`)) return;
     setBusy(true); setMessage('');
     const result = await engine.renameNickname(next);
     setBusy(false);
@@ -155,14 +155,14 @@ function ProfileApp({ engine }) {
   };
   return (
     <div className="phone-list phone-profile">
-      <div className="phone-row profile-summary"><span>👤</span><b>{player.nickname}</b><small><i className="coin" /> {player.coins.toLocaleString()}벨</small></div>
+      <div className="phone-row profile-summary"><span>👤</span><b>{player.nickname}</b><small><i className="coin" /> {player.coins.toLocaleString()}냥</small></div>
       <form className="phone-add" onSubmit={submit}>
         <input value={nickname} onChange={(e) => { setNickname(e.target.value); setMessage(''); }} maxLength={8}
           aria-label="새 닉네임" placeholder="닉네임 1~8글자" disabled={busy} />
         <button type="submit" className="btn" disabled={!valid || busy}>{busy ? '변경 중' : '변경'}</button>
       </form>
-      <p className="phone-hint">변경 비용 10,000벨 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>
-      {player.coins < 10_000 && <p className="phone-hint profile-error">벨이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
+      <p className="phone-hint">변경 비용 10,000냥 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>
+      {player.coins < 10_000 && <p className="phone-hint profile-error">냥이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
       {message && <p className="phone-hint" role="status">{message}</p>}
       <GameTitlesSection />
     </div>
@@ -219,7 +219,7 @@ function SettingsApp({ engine }) {
       <h3 className="phone-sub">지도 데이터</h3>
       <p className="phone-credit">
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}
-        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 서울섬 모양에 맞게 고쳐 씀</small>
+        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 동글스울 모양에 맞게 고쳐 씀</small>
       </p>
     </div>
   );

@@ -8,7 +8,7 @@ import { PrimitiveCarVisual } from '../VehicleVisual';
 const ISLAND_BODY: Record<string, keyof typeof CHASSIS> = { gt4: 'KEI', gt3: 'SPORTS', f1: 'OPEN', kart: 'OPEN' };
 
 /**
- * 서울섬 그림체 레이스(islandLook)의 GT4 · GT3 · F1 겉모습: 섬 상점 차체(game/vehicleChassis.js)를 그 차 크기로 키워 쓴다.
+ * 동글스울 그림체 레이스(islandLook)의 GT4 · GT3 · F1 겉모습: 섬 상점 차체(game/vehicleChassis.js)를 그 차 크기로 키워 쓴다.
  * 보이는 모델만 바뀜 — 물리 · 충돌 크기 · 바퀴 자리는 그 차 그대로 (바퀴는 레이싱 바퀴를 크림색 휠 · 고무색으로).
  * 길이 · 폭은 그 차에 맞추고 높이는 둘의 평균 배율 (납작해지지 않고 장난감처럼 통통하게).
  * 차체색 = 그 차 색 (AI 끼리도 색으로 구분) · 보조색 = 그 차 강조색. 섬 재질 캐시는 복제해서 씀 (섬 차 색을 바꾸지 않게).

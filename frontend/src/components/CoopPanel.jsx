@@ -25,7 +25,7 @@ export default function CoopPanel({ engine }) {
       <div className="coop-panel" aria-label="공사 대기">
         <b>🏗️ {c.siteName} · 일꾼 {c.players.length}/{c.maxPlayers}</b>
         {c.shiftMinutes>0&&<fieldset className="coop-shifts"><legend>{c.host?'근무 시간을 골라 주세요':'방장이 선택한 근무 시간'}</legend>
-          <div>{c.shiftPlans.map(plan=><button type="button" key={plan.minutes} aria-pressed={c.shiftMinutes===plan.minutes} disabled={!c.host||shiftBusy} onClick={async()=>{if(shiftBusy)return;setShiftBusy(true);try{await engine?.coopShift(plan.minutes);}finally{setShiftBusy(false);}}}><b>{plan.minutes}분</b><span>최대 {plan.pay}벨</span></button>)}</div>
+          <div>{c.shiftPlans.map(plan=><button type="button" key={plan.minutes} aria-pressed={c.shiftMinutes===plan.minutes} disabled={!c.host||shiftBusy} onClick={async()=>{if(shiftBusy)return;setShiftBusy(true);try{await engine?.coopShift(plan.minutes);}finally{setShiftBusy(false);}}}><b>{plan.minutes}분</b><span>최대 {plan.pay}냥</span></button>)}</div>
           <small>완료한 작업만큼 급여가 쌓여요. 퍼펙트 성과급은 별도! 시간 변경 시 모두 다시 준비해요.</small>
         </fieldset>}
         <ul className="coop-players">
@@ -47,7 +47,7 @@ export default function CoopPanel({ engine }) {
     return (
       <div className="coop-panel playing" aria-label="공사 진행">
         <div className="coop-row"><b>🏗️ {celebrating?`${c.completedRounds}동 완공!`:roof?'2 / 2 · 지붕 올리기':c.skillGame?`1 / 2 · 시공 ${c.assembled}/${c.goal-1}`:`조립 ${c.assembled}/${c.goal}`}</b><span className="coop-time">⏱ {clock(c.left)}</span></div>
-        {c.shiftMinutes>0&&<div className="coop-wage"><b>{c.shiftMinutes}분 근무 · 쌓인 기본급 {c.me?.earnedBase||0}벨</b><small>지금 작업량 기준 만기 예상 {c.me?.projectedPay||0}벨 · 완공 {c.completedRounds}동</small></div>}
+        {c.shiftMinutes>0&&<div className="coop-wage"><b>{c.shiftMinutes}분 근무 · 쌓인 기본급 {c.me?.earnedBase||0}냥</b><small>지금 작업량 기준 만기 예상 {c.me?.projectedPay||0}냥 · 완공 {c.completedRounds}동</small></div>}
         {celebrating?<p>완공 건물을 감상해요. {c.cycleLeft}초 뒤 다음 작업이 시작됩니다.</p>:<>
         <div className="coop-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
         <small>{roof?`함께 E를 유지해요 · ${Math.round(c.roofProgress*100)}%`:c.skillGame?'자재 운반 → 타이밍 조립 → 마지막 지붕 설치':`${STAGE_NAMES[Math.min(4, Math.floor(pct / 25))]} · ${pct}%`}</small>
@@ -89,9 +89,9 @@ export default function CoopPanel({ engine }) {
         {award&&<div className="coop-award"><strong>{'★'.repeat(award.stars)}{'☆'.repeat(3-award.stars)} {award.title}</strong><small>팀 PERFECT {award.perfect} · GOOD {award.good} · MISS {award.misses}</small><small>내 퍼펙트 {c.me?.perfect||0}회 · 크레인 지원 {c.me?.boostUsed||0}회</small></div>}
         <span>{c.shiftMinutes?`${c.shiftMinutes}분 근무가 끝났어요. 완료한 작업으로 급여와 성과급을 정산했어요.`:c.outcome === 'SUCCESS' ? '서울아레나 완공! 카메라가 건물을 한 바퀴 둘러본 뒤 공사 전 모습으로 돌아가요. 닫기를 누르면 감상을 마쳐요.' : '공사가 종료되어 건물이 공사 전 모습으로 돌아갔어요.'}</span>
         <ul className="coop-players">
-          {c.results.map((r) => <li key={r.playerId} className={r.me ? 'me' : ''}>{r.nickname}{r.me ? ' (나)' : ''} · ⭐{r.score} · {r.amount > 0 ? `${r.amount}벨${r.pay === 'PENDING' ? ' (지급 중)' : ''}` : r.left === 'VOLUNTARY' ? '먼저 나감' : '0벨'}</li>)}
+          {c.results.map((r) => <li key={r.playerId} className={r.me ? 'me' : ''}>{r.nickname}{r.me ? ' (나)' : ''} · ⭐{r.score} · {r.amount > 0 ? `${r.amount}냥${r.pay === 'PENDING' ? ' (지급 중)' : ''}` : r.left === 'VOLUNTARY' ? '먼저 나감' : '0냥'}</li>)}
         </ul>
-        {mine && <small>내 보상: {mine.amount}벨</small>}
+        {mine && <small>내 보상: {mine.amount}냥</small>}
         <div className="coop-actions"><button type="button" className="btn green" onClick={() => engine?.coopClose()}>닫기</button></div>
       </div>
     );

@@ -82,7 +82,7 @@ export default function MainStoryCard({ engine }) {
     {!paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}`} aria-label="숨은 메인 미션">
       <span>✨ 선택 미션</span><strong>{mission.sideMission.title}</strong><p>{mission.sideMission.objective}</p>
       {mission.sideMission.status === 'COMPLETED'
-        ? <small>완료 · 보너스 {mission.sideMission.rewardCoins.toLocaleString()}벨</small>
+        ? <small>완료 · 보너스 {mission.sideMission.rewardCoins.toLocaleString()}냥</small>
         : <button type="button" className="btn" onClick={() => engine?.guideMainStoryJob?.('casino')}>단서 따라가기</button>}
     </section>}
     {snapshot.status === 'COMPLETED' && <div className="main-story-unlocks">
@@ -129,7 +129,7 @@ export function PhaseCelebration({ celebration, onClose }) {
       </section>
       {celebration.unlocks.length > 0 && <div className="main-story-unlock-preview">
         <button type="button" className="main-story-unlock-toggle" aria-expanded={showUnlocks} aria-controls={`story-unlocks-${celebration.chapter}`} onClick={() => setShowUnlocks((open) => !open)}>
-          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 서울섬에서 앞으로 즐길 수 있는 콘텐츠
+          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 동글스울에서 앞으로 즐길 수 있는 콘텐츠
         </button>
         {showUnlocks && <ul id={`story-unlocks-${celebration.chapter}`} aria-label="앞으로 즐길 수 있는 큰 카테고리">
           {celebration.unlocks.map((item) => <li key={item}>{item}</li>)}

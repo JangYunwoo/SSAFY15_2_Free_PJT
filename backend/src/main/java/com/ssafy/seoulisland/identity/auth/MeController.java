@@ -59,7 +59,7 @@ public class MeController {
         return authService.me(renamed);
     }
 
-    /** 마이페이지에서 10,000벨을 내고 닉네임을 변경한다. */
+    /** 마이페이지에서 10,000냥을 내고 닉네임을 변경한다. */
     @PatchMapping("/nickname")
     public MeResponse changeNickname(@CurrentPlayer PlayerPrincipal me,
             @Valid @RequestBody RenameNicknameRequest request,

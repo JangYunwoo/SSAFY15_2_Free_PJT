@@ -71,7 +71,7 @@ const bridges = Object.entries(WANT).map(([name, { kind }]) => {
   return { name, kind, a: ll(A), b: ll(B), mid: ll([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]), lengthM: Math.round(hi - lo), bearing: +bearing.toFixed(1), ways: geom.length };
 });
 const out = {
-  name: '한강 다리·철교 양 끝 — 서울섬 다리 방향 원본',
+  name: '한강 다리·철교 양 끝 — 동글스울 다리 방향 원본',
   source: 'OpenStreetMap — BBBike 서울 추출본 (https://download.bbbike.org/osm/bbbike/Seoul/) · bridge 태그 way 이름으로 모음',
   license: '© OpenStreetMap contributors, ODbL 1.0',
   extractDate,

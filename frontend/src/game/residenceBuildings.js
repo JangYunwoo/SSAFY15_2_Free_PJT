@@ -1,5 +1,5 @@
 // 주거 건물 겉모습 (단독주택·아파트·오피스텔) — 위치·종류는 src/data/residences.js
-//  서울섬 그림체: Merger(둥근 상자 + 정점색) 한 덩어리 + 공유 정점색 재질(vcMat)
+//  동글스울 그림체: Merger(둥근 상자 + 정점색) 한 덩어리 + 공유 정점색 재질(vcMat)
 //  창문은 Merger.pane (밤에 vcMat 셰이더가 창마다 켜짐/꺼짐을 정해 불을 켬 → 땅에 빛 얼룩 없음)
 //  같은 종류·같은 모양은 지오메트리를 한 번만 만들어 공유 (주택 몸통 1개 + 지붕 3가지)
 import * as THREE from 'three';
@@ -187,7 +187,7 @@ export function residenceStates(parcels = [], mine = []) {
 export function unitDoorLabel(unit, st) {
   if (st?.status === 'MINE') return `${unit.no}호 · 내 집 들어가기`;
   if (st?.status === 'SOLD') return `${unit.no}호 · ${st.ownerName}님의 집`;
-  if (st?.status === 'AVAILABLE') return `${unit.no}호 · 분양 중 ${st.price.toLocaleString()}벨`;
+  if (st?.status === 'AVAILABLE') return `${unit.no}호 · 분양 중 ${st.price.toLocaleString()}냥`;
   return `${unit.no}호 · 모델하우스 둘러보기`;
 }
 
@@ -234,7 +234,7 @@ export function buildResidences(world) {
       for (const e of out) if (e.units.length === 1) {
         const st = states.get(e.units[0].parcelCode);
         e.door.label = st?.status === 'MINE' ? `${e.b.name} · 내 집 들어가기` : st?.status === 'SOLD' ? `${e.b.name} · ${st.ownerName}님의 집`
-          : st?.status === 'AVAILABLE' ? `${e.b.name} · 분양 중 ${st.price.toLocaleString()}벨` : `${e.b.name} 들어가기`;
+          : st?.status === 'AVAILABLE' ? `${e.b.name} · 분양 중 ${st.price.toLocaleString()}냥` : `${e.b.name} 들어가기`;
       }
     },
   };

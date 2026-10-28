@@ -1,4 +1,4 @@
-# 서울섬 게임방 소켓을 "판이 돌던 색" 으로 고정 — 서버 다듬기 S8, docs/designs/server-scale-and-admin.md D-2
+# 동글스울 게임방 소켓을 "판이 돌던 색" 으로 고정 — 서버 다듬기 S8, docs/designs/server-scale-and-admin.md D-2
 #
 # 운영 nginx 설정은 EC2 에만 있고 저장소에는 없다. 이 파일은 견본이다 (사람이 붙여 넣음).
 # 넣을 곳: /etc/nginx/sites-enabled/default 와 /etc/nginx/sites-enabled/jngbnmn.com 의 server { } 안,

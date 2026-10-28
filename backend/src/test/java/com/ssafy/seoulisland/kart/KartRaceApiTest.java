@@ -365,7 +365,7 @@ class KartRaceApiTest {
         assertThat(r.code()).isEqualTo("AUTH_REQUIRED");
     }
 
-    // ---- 출발 티켓: 콘솔에서 결과만 만들어 보내 벨을 받는 것 막기 ----
+    // ---- 출발 티켓: 콘솔에서 결과만 만들어 보내 냥을 받는 것 막기 ----
 
     Res raw(String key, Object body) throws Exception {
         return send("POST", "/api/v1/kart-races", key, json.writeValueAsString(body), cookie);
@@ -409,7 +409,7 @@ class KartRaceApiTest {
         ok(raw("k-" + id, race(id, 1, "90", "30")));
         assertThat(balance()).isGreaterThan(before);
         long after = balance();
-        // 다른 키로 같은 판을 다른 결과로 다시 → 409 · 벨 그대로
+        // 다른 키로 같은 판을 다른 결과로 다시 → 409 · 냥 그대로
         assertThat(raw("k2-" + id, race(id, 1, "80", "25")).status()).isEqualTo(409);
         assertThat(balance()).isEqualTo(after);
     }

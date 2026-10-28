@@ -9,7 +9,7 @@
   ]},
   {"id": "fashion.bell.1", "topic": "bell", "replies": [
     {"text": "사진 찍어 주고 조금씩 받아. 많진 않아.", "emotion": "neutral"},
-    {"text": "벨은 관리소에서 하는 일 하면 모여. 나는 필름값 정도만 벌어냥.", "emotion": "neutral"}
+    {"text": "냥은 관리소에서 하는 일 하면 모여. 나는 필름값 정도만 벌어냥.", "emotion": "neutral"}
   ]},
   {"id": "fashion.lights.1", "topic": "lights", "replies": [
     {"text": "밤 카페거리 불빛은 노란색이라 따뜻해.", "emotion": "happy"},
