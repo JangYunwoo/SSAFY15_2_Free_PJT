@@ -75,8 +75,11 @@ export class NpcWalker {
 
   // 신규 스토리 첫 장면처럼 이 화면에서 반드시 만나야 하는 경우에만 사용한다.
   // 다른 주민이 동행 중인 원격 상태여도 로컬 화면의 분신을 지정 위치로 불러 바로 따라오게 한다.
-  summon(follow, { x, z }) {
+  // snap(goal) → 실제로 설 자리 | null (김싸피: 물 · 다리 위가 아닌 가장 가까운 땅, guideLand.js)
+  summon(follow, { x, z }, { snap = null } = {}) {
     if (!follow || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (snap) { const p = snap({ x, z }); if (!p) return false; x = p.x; z = p.z; }
+    this.followSnap = snap;
     this.x = x; this.z = z; this.path = null; this.rm = null; this.remoteMoving = false;
     this.mode = 'follow'; this.followId = follow; this.companionId = null;
     this.until = this.clock + FOLLOW_SECONDS; this.replanAt = 0;
@@ -94,6 +97,18 @@ export class NpcWalker {
 
   // 메인 스토리 동행은 일반 제안의 60초 제한과 달리, 1단계가 끝날 때까지 갱신된다.
   // 이미 가까이 있을 때 위치를 순간 이동시키지 않고 따라가기 시간만 연장한다.
+  keepFollowing(follow, { snap = null } = {}) {
+    if (typeof follow !== 'string' || !follow) return false;
+    this.followSnap = snap;
+    if (this.mode !== 'follow' || this.followId !== follow) {
+      this.path = null; this.index = 0; this.replanAt = 0; this.heading = null;
+    }
+    this.rm = null; this.remoteMoving = false; this.holdBy = null;
+    this.mode = 'follow'; this.followId = follow; this.companionId = null;
+    this.until = this.clock + FOLLOW_SECONDS;
+    return true;
+  }
+
   // 서버가 알린 행동. 누른 사람 화면은 HTTP 대답과 섬 알림(나에게만)을 둘 다 받으므로 seq 로 한 번만 함
   // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
   // 번호(seq) 없는 섬 전체 알림(대화 멈춤 hold 등, 4단계)은 같이 다니는 동안 받지 않음 (5-5)
@@ -119,6 +134,7 @@ export class NpcWalker {
     }
     if (act === 'follow') {
       if (!follow) return false;
+      this.followSnap = null;
       this.mode = 'follow'; this.followId = follow;
       this.until = this.clock + FOLLOW_SECONDS; this.replanAt = 0;
       return true;
@@ -238,11 +254,14 @@ export class NpcWalker {
     if (!target || this.clock >= this.until) { this.goHome(); return; }
     const d = dist(this, target);
     if (d <= FOLLOW_GAP) { this.path = null; return; }
-    if ((!this.path && d > FOLLOW_RESUME) || (this.path && this.clock >= this.replanAt)) {
+    if ((!this.path && d > FOLLOW_RESUME && this.clock >= (this.landWaitUntil || 0)) || (this.path && this.clock >= this.replanAt)) {
       this.replanAt = this.clock + REPLAN_SECONDS;
       // 주민 바로 옆이 아니라 FOLLOW_GAP 만큼 떨어진 곳까지
       const k = (d - FOLLOW_GAP) / d;
-      if (!this.walkTo({ x: this.x + (target.x - this.x) * k, z: this.z + (target.z - this.z) * k })) this.path = null;
+      let goal = { x: this.x + (target.x - this.x) * k, z: this.z + (target.z - this.z) * k };
+      // 땅에만 서는 주민: 따라갈 자리가 물 · 다리 위면 가장 가까운 땅까지만 (이미 거기면 멈춰 기다림)
+      if (this.followSnap) { goal = this.followSnap(goal); if (!goal || dist(this, goal) < 0.6) { this.path = null; this.landWaitUntil = this.clock + REPLAN_SECONDS; return; } }
+      if (!this.walkTo(goal)) this.path = null;
     }
   }
 

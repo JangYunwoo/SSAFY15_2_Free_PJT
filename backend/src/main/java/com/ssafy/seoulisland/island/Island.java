@@ -15,6 +15,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
@@ -194,6 +198,23 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 신고 증거용 채팅 메모리 (S4). 테스트에서 직접 만들면 혼자 쓰는 것 */
     private IslandChatLog chatLog = new IslandChatLog();
 
+    private LayaChatModerator moderator;
+    private com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports;
+    private final Set<Resident> pendingChats = new java.util.HashSet<>();
+    private final ExecutorService chatChecks = new ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(100), task -> {
+                Thread thread = new Thread(task, "chat-moderation");
+                thread.setDaemon(true);
+                return thread;
+            });
+
+    @Autowired
+    void moderation(LayaChatModerator moderator,
+            com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports) {
+        this.moderator = moderator;
+        this.automaticReports = automaticReports;
+    }
+
     @Autowired(required = false)
     void chatLog(IslandChatLog chatLog) {
         this.chatLog = chatLog;
@@ -202,6 +223,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     @Autowired(required = false)
     void customizations(com.ssafy.seoulisland.mvp.CustomizationService customizations) {
         this.customizations = customizations;
+    }
+
+    /** 지금 DB 의 회원 닉네임 (없으면 null). 섬 메시지 {@code t:name} 이 부름 */
+    private java.util.function.Function<UUID, String> nicknames;
+
+    @Autowired(required = false)
+    void nicknames(com.ssafy.seoulisland.identity.GamePlayerRepository players) {
+        nicknames(id -> players.findById(id).map(com.ssafy.seoulisland.identity.GamePlayer::getNickname).orElse(null));
+    }
+
+    void nicknames(java.util.function.Function<UUID, String> lookup) {
+        this.nicknames = lookup;
     }
 
     @Autowired(required = false)
@@ -255,6 +288,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     @PreDestroy
     void stopSender() {
+        chatChecks.shutdownNow();
         sender.shutdownNow();
     }
 
@@ -379,6 +413,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "fishing" -> fishing(r, m);
             case "clk" -> clk(r, m);
             case "look" -> look(r, m);
+            case "name" -> refreshName(r);
             case "vehicle" -> vehicle(r, m.path("id"), true);
             case "ride.ask" -> rides.ask(r, m);
             case "ride.cancel" -> rides.cancel(r);
@@ -935,6 +970,38 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /**
+     * 회원 닉네임이 바뀜 (커밋 뒤에 {@link IslandNicknameRelay} 가 부름).
+     *
+     * <p>섬 이름(8자) · 회원 닉네임을 바꾸고 { t:name, id, name, m } 를 본인 포함 모두에게 보낸다
+     * → 이름표 · 채팅 이름이 바로 바뀜. 이후 채팅 · 새로 들어온 주민이 받는 목록도 새 이름.
+     */
+    public synchronized void renamed(UUID playerId, String nickname) {
+        String name = clean(nickname, 8);
+        if (name.isEmpty()) {
+            return;
+        }
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.member == null || !r.member.playerId().equals(playerId)) {
+                continue;
+            }
+            r.member = new PlayerPrincipal(r.member.accountId(), r.member.playerId(), nickname);
+            if (name.equals(r.name)) {
+                continue;
+            }
+            r.name = name;
+            if (!r.joined) {
+                continue;
+            }
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "name");
+            msg.put("id", r.id);
+            msg.put("name", name);
+            msg.put("m", nickname);
+            broadcast(msg, null);
+        }
+    }
+
+    /**
      * 보는 쪽이 그릴 차 { id, vehicleAssetId, glb, tpl, app } (기본 차면 null).
      * GLB 주소는 보낼 때마다 새로 서명한다 — 늦게 들어온 사람도 만료되지 않은 주소를 받음.
      * 모델이 미검증이거나 서명을 못 하면 glb=null (보는 쪽이 기본 차로 그림).
@@ -1065,6 +1132,58 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             send(r, Map.of("t", "muted", "message", refusal));
             return;
         }
+        String place = r.place;
+        if (place.startsWith("space:")
+                && !propertyVisits.present(r.member.playerId(), UUID.fromString(place.substring(6)))) return;
+        if (moderator != null && moderator.enabled()) {
+            if (!pendingChats.add(r)) {
+                send(r, Map.of("t", "muted", "message", "앞선 채팅을 확인 중이에요. 잠시 뒤에 다시 보내 주세요."));
+                return;
+            }
+            IslandChatLog.Line line = new IslandChatLog.Line(r.member.playerId(), r.id, r.name, place, text, now);
+            try {
+                chatChecks.execute(() -> moderateChat(r, line));
+            } catch (RejectedExecutionException busy) {
+                pendingChats.remove(r);
+                send(r, Map.of("t", "muted", "message", "채팅 확인이 밀리고 있어요. 잠시 뒤에 다시 보내 주세요."));
+            }
+            return;
+        }
+        publishChat(r, text, now);
+    }
+
+    /** 네트워크와 DB 작업은 섬 잠금 밖에서, 전달은 장소·제재를 다시 확인한 뒤 실행한다. */
+    private void moderateChat(Resident r, IslandChatLog.Line line) {
+        try {
+            LayaChatModerator.Decision decision = moderator.classify(line.text());
+            if (decision.abusive()) automaticReports.report(UUID.randomUUID(), line, decision);
+            synchronized (this) {
+                if (residents.containsValue(r) && r.joined && line.place().equals(r.place) && chatRefusal(r) == null) {
+                    if (!r.place.startsWith("space:")
+                            || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6)))) {
+                        // 원문은 신고 증거 메모리에만 보관한다. 공개 기록에는 검열된 문구만 들어간다.
+                        chatLog.record(line);
+                        publishChat(r, decision.abusive() ? LayaChatModerator.CENSORED : line.text(), line.at(), false);
+                    }
+                }
+            }
+        } catch (Exception failure) {
+            log.warn("Chat moderation failed: {}", failure.getClass().getSimpleName());
+            synchronized (this) {
+                if (residents.containsValue(r) && r.joined) {
+                    send(r, Map.of("t", "muted", "message", "채팅을 확인하지 못했어요. 잠시 뒤에 다시 보내 주세요."));
+                }
+            }
+        } finally {
+            synchronized (this) { pendingChats.remove(r); }
+        }
+    }
+
+    private void publishChat(Resident r, String text, long now) {
+        publishChat(r, text, now, true);
+    }
+
+    private void publishChat(Resident r, String text, long now, boolean record) {
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "chat");
         msg.put("id", r.id);
@@ -1074,7 +1193,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         // 신고 증거: 회원별 최근 50줄 메모리만 (DB 에 안 남김). 집 안 대화도 신고할 수 있게 담는다
         boolean delivered = !r.place.startsWith("space:")
                 || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6)));
-        if (delivered) {
+        if (delivered && record) {
             chatLog.record(new IslandChatLog.Line(r.member.playerId(), r.id, r.name, r.place, text, now));
         }
         if (r.place.startsWith("space:")) {
@@ -1179,6 +1298,33 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */
+    /**
+     * 내 닉네임을 바꿨어요 { t:name } (회원만): DB 의 지금 이름으로 {@link #renamed} — 이름은 보낸 값이 아니라 DB 기준.
+     *
+     * <p>커밋 뒤 알림({@link IslandNicknameRelay})은 그 요청을 받은 프로세스의 섬에만 간다. 배포 전환(blue/green) 중이면
+     * 섬 접속은 옛 색에 남아 있어 다른 주민에게 안 갈 수 있어서, 바꾼 사람이 자기 섬 접속으로 한 번 더 알린다. 같은 이름이면 아무것도 안 보냄.
+     */
+    private void refreshName(Resident r) {
+        if (r.member == null || nicknames == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - r.nameCheckedAt < 2_000) {
+            return; // 연타 · 장난 메시지로 DB 를 두드리지 않게
+        }
+        r.nameCheckedAt = now;
+        String nickname;
+        try {
+            nickname = nicknames.apply(r.member.playerId());
+        } catch (RuntimeException e) {
+            log.debug("닉네임 다시 읽기 실패 ({}): {}", r.name, e.getMessage());
+            return;
+        }
+        if (nickname != null) {
+            renamed(r.member.playerId(), nickname);
+        }
+    }
+
     private void look(Resident r, JsonNode m) {
         r.look = authoritativeLook(r,m.path("look"));
         broadcast(Map.of("t", "look", "id", r.id, "look", r.look), r);
@@ -1194,7 +1340,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             }
         }
         Map<String,Object> fallback=guestLook(claimed);
-        if(resident.member!=null) fallback.remove("print");
+        if(resident.member!=null) { fallback.remove("print"); fallback.remove("hairPrint"); }
         return fallback;
     }
 

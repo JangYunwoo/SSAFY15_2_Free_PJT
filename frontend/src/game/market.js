@@ -25,8 +25,8 @@ export const ART_SIZE = 256;
 const WATCH_MS = 2000; // 내 작품이 검수 중이면 이 간격으로 결과를 확인
 const NO_EARNINGS = { sales: [], count: 0, gross: 0, commission: 0, net: 0 };
 // 게임 종류 ↔ 서버 템플릿
-const TEMPLATE = { top: 'top-v1', furniture: 'chair-v1', car: 'vehicle-l1-v1' };
-const kindOf = (templateId) => (templateId === 'top-v1' ? 'top' : templateId === 'chair-v1' ? 'furniture' : templateId?.startsWith('vehicle-') ? 'car' : null);
+const TEMPLATE = { top: 'top-v1', furniture: 'chair-v1', car: 'vehicle-l1-v1', hair: 'hair-v1' };
+const kindOf = (templateId) => (templateId === 'top-v1' ? 'top' : templateId === 'hair-v1' ? 'hair' : templateId === 'chair-v1' ? 'furniture' : templateId?.startsWith('vehicle-') ? 'car' : null);
 const REVIEW = { DRAFT: 'pending', PENDING_REVIEW: 'pending', APPROVED: 'approved', REJECTED: 'rejected', SUSPENDED: 'rejected' };
 const priceKey = (versionId) => `market.price.${versionId}`;
 const carKey = (versionId) => `market.car.${versionId}`;
@@ -43,7 +43,7 @@ const bump = () => ui.set({ marketRev: ++rev });
 function fromListing(l, owned) {
   return {
     id: l.id, listingId: l.id, listingVersion: l.listingVersion, versionId: l.designVersionId,
-    kind: kindOf(l.templateId), name: l.title, price: l.price, art: marketApi.previewUrl(l.designVersionId), base: '#ffffff', modelUrl: null,
+    kind: kindOf(l.templateId), name: l.title, price: l.price, art: marketApi.previewUrl(l.designVersionId), base: '#ffffff', modelUrl: null, hairStyle: l.hairStyle || null,
     creatorKey: `p${l.sellerPlayerId}`, creatorName: l.creatorNickname, at: Date.parse(l.createdAt),
     active: true, status: 'APPROVED', review: 'approved', soldCount: l.soldCount || 0, mine: `p${l.sellerPlayerId}` === me, owned: owned.has(l.designVersionId),
   };
@@ -54,7 +54,7 @@ function fromDesign(d, v, sold) {
   const review = v.moderationStatus === 'DRAFT' && !wanted ? 'kept' : REVIEW[v.moderationStatus] || 'pending';
   return {
     id: `v:${v.id}`, listingId: null, versionId: v.id, designId: d.id, status: v.moderationStatus,
-    kind: kindOf(v.templateId), name: d.title, price: wanted || 0, art: marketApi.previewUrl(v.id), base: '#ffffff', modelUrl: null,
+    kind: kindOf(v.templateId), name: d.title, price: wanted || 0, art: marketApi.previewUrl(v.id), base: '#ffffff', modelUrl: null, hairStyle: v.hairStyle || null,
     creatorKey: me, creatorName: '', at: Date.parse(v.createdAt),
     active: !!wanted && review !== 'rejected', review, reviewNote: '',
     soldCount: sold.get(v.id) || 0, mine: true, owned: false,
@@ -64,7 +64,7 @@ function fromDesign(d, v, sold) {
 function fromLicense(a) {
   return {
     id: `v:${a.designVersionId}`, listingId: null, versionId: a.designVersionId,
-    kind: kindOf(a.templateId), name: a.title, price: 0, art: marketApi.previewUrl(a.designVersionId), base: '#ffffff', modelUrl: null,
+    kind: kindOf(a.templateId), name: a.title, price: 0, art: marketApi.previewUrl(a.designVersionId), base: '#ffffff', modelUrl: null, hairStyle: a.hairStyle || null,
     creatorKey: null, creatorName: '주민', at: Date.parse(a.createdAt), active: false, usable: a.usable,
     status: a.usable === false ? 'SUSPENDED' : 'APPROVED', review: a.usable === false ? 'rejected' : 'approved', soldCount: 0, mine: false, owned: true,
   };
@@ -164,7 +164,7 @@ export const market = {
   },
   // 입기·타기에 쓸 수 있는지: 내가 만든 것(검수 전이어도) · 산 것. 가구 놓기는 아직
   usable: (l) => !!l && l.status !== 'SUSPENDED' && l.usable !== false && (l.mine || l.owned)
-    && (l.kind === 'car' || (l.kind === 'top' && l.status === 'APPROVED')),
+    && (l.kind === 'car' || (['top', 'hair'].includes(l.kind) && l.status === 'APPROVED')),
   // 서버가 벨을 옮기고(산 주민 → 만든 주민, 수수료 뺌) 사용권을 줌 → { paidCoins, creatorEarnings, platformFee, coinBalance }
   async buy(who, id, mayWrite = () => false) {
     const l = market.get(id);

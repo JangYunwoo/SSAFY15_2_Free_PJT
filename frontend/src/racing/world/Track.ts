@@ -3,7 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { BARRIER_GROUPS, type PhysicsWorld } from '../physics/PhysicsWorld';
 import type { Pose } from '../vehicle/VehiclePhysics';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildCrowd, buildTribune, CrowdMaterial, dressFans, type CrowdSeat, type TribuneSpec } from './Crowd';
+import { buildCrowd, buildTribune, CrowdMaterial, dressFans, type CrowdFigure, type CrowdSeat, type TribuneSpec } from './Crowd';
 import type { NpcLookLite } from './npcFigure';
 import { shadeAsphalt, shadeGrass, shadeGravel } from './GroundShading';
 import { buildOsmScenery, type OsmData } from './OsmScenery';
@@ -14,6 +14,7 @@ import { islandLook } from '../islandLook';
 import { ISLE, islandBarrier, islandKerbs, islandStartArch, islandTrees } from './islandTrack';
 import { PIECE_SIZE, regionPiece, regionPiecesFor } from './islandRegion';
 import { buildIslandDecor } from './islandDecor';
+import { floorY, SEA, seaBeds, seaDistance, seaFish, seaPier, seaRailing, seaReef, seaRocks, seaWater, type BedSpot, type PierFrame } from './seaCoast';
 import type { OccupancyGrid } from './Props';
 import { buildPaddock, PADDOCK_DEPTH } from './Paddock';
 import { buildPitBuilding, PIT_BUILDING_DEPTH, PIT_BUILDING_FRONT } from './PitBuilding';
@@ -201,6 +202,8 @@ export interface ProceduralTrackOptions {
   realTerrain?: RealTerrain | null;
   /** 관중 = 서울섬 주민 외형 몇 가지 (racing/center/islandNpcs). 없으면 예전 관중. */
   crowdLooks?: NpcLookLite[];
+  /** 섬 그림체: 관중을 섬 캐릭터 그대로 (world/avatarCrowd 가 브라우저에서 미리 구움). 있으면 crowdLooks 대신. */
+  crowdFigures?: CrowdFigure[];
 }
 
 interface RibbonOptions {
@@ -269,6 +272,10 @@ export class ProceduralTrack implements Track {
   private readonly animations: ((time: number) => void)[] = [];
   /** Footprints kept free of OSM scenery (famous grandstands). */
   private reserved: { x: number; z: number; yaw: number; hl: number; hd: number }[] = [];
+  /** 바다 방파제 도로 테마 (islandTheme coast · world/seaCoast): 땅 · 경치 대신 바다 · 난간 · 화단 · 부두. */
+  private readonly coast: boolean;
+  /** 바다 테마: 급한 코너 바깥 난간을 넓히는 폭 (m, 쪽마다 샘플마다). */
+  private widen: Record<number, Float32Array> = { [-1]: new Float32Array(0), [1]: new Float32Array(0) };
   /** 지도 데이터 건물 · 길 · 주차장 · 물 칸 (OsmScenery) — 서울섬 그림체 나무 · 소품이 비켜 감. */
   private occupancy: OccupancyGrid | null = null;
 
@@ -281,11 +288,12 @@ export class ProceduralTrack implements Track {
     this.root.name = `Track:${layout.name}`;
     this.half = layout.roadWidth / 2;
     this.barrierOffset = this.half + layout.runoff;
+    this.coast = islandLook.on && !!islandLook.theme.coast && !layout.heights;
     this.materials = {
       // 서울섬 그림체(islandLook): 노이즈 없는 단색 회색 아스팔트 · 섬 잔디 · 모래색 자갈받이
-      asphalt: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? ISLE.asphalt : 0x55585e, roughness: 0.9 })),
+      asphalt: this.own(new THREE.MeshStandardMaterial({ color: this.coast ? SEA.asphalt : islandLook.on ? ISLE.asphalt : 0x55585e, roughness: 0.9 })),
       grass: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? islandLook.theme.grass : 0x4f7d3a, roughness: 1 })),
-      gravel: this.own(new THREE.MeshStandardMaterial({ color: islandLook.on ? ISLE.sand : 0xc9b48a, roughness: 1 })),
+      gravel: this.own(new THREE.MeshStandardMaterial({ color: this.coast ? SEA.pave : islandLook.on ? ISLE.sand : 0xc9b48a, roughness: 1 })),
     };
 
     this.street = !!layout.street;
@@ -299,6 +307,7 @@ export class ProceduralTrack implements Track {
     this.elevated = !!layout.heights && layout.heights.length === layout.points.length;
     this.sampleCenterline();
     this.classifyCorners();
+    if (this.coast) this.widenCorners();
 
     const pad = this.barrierOffset + 2;
     for (const p of this.points) this.bounds.expandByPoint(p);
@@ -369,12 +378,13 @@ export class ProceduralTrack implements Track {
     this.reserved = stands.map((s) => ({ x: s.x, z: s.z, yaw: s.yaw, hl: s.length / 2 + 6, hd: s.depth / 2 + 6 }));
     for (const [x, z, r] of layout.clearings ?? []) this.reserved.push({ x, z, yaw: 0, hl: r, hd: r });
     if (layout.ferrisWheel) this.buildFerrisWheel(layout.ferrisWheel);
-    if (options.scenery) forestTrees = this.buildScenery(options.scenery);
+    if (this.coast) this.buildSeaCoast(); // 바다 방파제 도로: 땅 · 건물 · 숲 · 랜드마크 · 길가 소품 없이 바다와 부두
+    else if (options.scenery) forestTrees = this.buildScenery(options.scenery);
     else this.buildPitAndGrandstand();
     this.forestSpots = forestTrees;
-    if (islandLook.on) this.buildIslandRegion();
-    if (islandLook.on) this.plantIslandTrees(forestTrees);
-    if (islandLook.on) this.buildIslandDecorAlong();
+    if (islandLook.on && !this.coast) this.buildIslandRegion();
+    if (islandLook.on && !this.coast) this.plantIslandTrees(forestTrees);
+    if (islandLook.on && !this.coast) this.buildIslandDecorAlong();
     // With OSM data, trees come from real forests (random ones could land in lakes or buildings).
     // These low-poly trees are opt-in (treesPerKm > 0, instancing experiments): the game
     // itself plants impostor trees on forestSpots (see TreeImpostors).
@@ -384,10 +394,10 @@ export class ProceduralTrack implements Track {
     }
     const standRand = mulberry32(2024);
     for (const s of stands) this.addTribune(s, standRand);
-    this.buildSpectatorBanks();
+    if (!this.coast) this.buildSpectatorBanks(); // 바다 테마 관중은 부두 위 (buildSeaCoast)
     if (this.crowdSeats.length) {
       dressFans(this.crowdSeats, layout.id);
-      const crowd = buildCrowd(this.crowdSeats, this.crowdMaterial, options.crowdLooks ?? []);
+      const crowd = buildCrowd(this.crowdSeats, this.crowdMaterial, options.crowdLooks ?? [], options.crowdFigures ?? []);
       this.disposables.push(...crowd.disposables, this.crowdMaterial);
       this.root.add(crowd.group);
     }
@@ -661,6 +671,122 @@ export class ProceduralTrack implements Track {
     }
   }
 
+  /**
+   * 바다 테마: 급한 코너(반경 < 22 m) 바깥쪽 난간을 2 m 넓혀 주행 공간을 늘림 (화단은 그만큼 좁아짐).
+   * 넓힌 난간이 다른 구간 도로 · 갓길에 걸리는 곳은 넓히지 않음. 충돌 벽 · 리셋 판정도 이 거리를 씀 (barrierAt).
+   */
+  private widenCorners(): void {
+    const n = this.points.length, WIDEN = 2, reach = Math.round(15 / this.layout.sampleSpacing);
+    this.widen = { [-1]: new Float32Array(n), [1]: new Float32Array(n) };
+    const p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const c = this.curvature[i];
+      if (Math.abs(c) < 1 / 22) continue;
+      const side = c > 0 ? 1 : -1; // 왼쪽으로 돌면 바깥은 오른쪽
+      for (let j = -reach; j <= reach; j++) {
+        const k = (i + j + n) % n;
+        p.copy(this.points[k]).addScaledVector(this.rights[k], side * (this.barrierOffset + WIDEN + 1.5));
+        if (this.clearance(p.x, p.z) < this.barrierOffset + WIDEN) continue; // 다른 구간이 가까움
+        this.widen[side][k] = WIDEN;
+      }
+    }
+  }
+
+  /**
+   * 바다 방파제 도로 (world/seaCoast): 도로 가장자리 밝은 돌 띠 · 화단 바닥 (코너 바깥은 좁게 + 그 안쪽은 밝은 포장) · 화단 식물,
+   * 바다 바닥 · 수면 · 산호 · 물고기 · 바위섬, 출발선 바깥 나무 부두 (관중은 부두 위).
+   */
+  private buildSeaCoast(): void {
+    const n = this.points.length, half = this.half, rand = mulberry32(4242);
+    const add = (b: { group: THREE.Group; disposables: { dispose(): void }[]; tick?: (t: number) => void }) => {
+      this.disposables.push(...b.disposables);
+      this.root.add(b.group);
+      if (b.tick) this.animations.push(b.tick);
+    };
+    const CURB = 0.45;
+    const wall = (side: number, i: number) => this.barrierAt(side, i, this.barrierOffset);
+    const bedIn = (side: number, i: number) => (this.widen[side][i] ? wall(side, i) - 1.3 : half + CURB);
+    // 다른 구간 도로가 더 가까운 곳(머리핀 안쪽 · 나란한 구간 사이)은 띠를 깔지 않음 (남의 아스팔트를 덮지 않게)
+    const own = (side: number, i: number, lat: number) => {
+      const q = this.points[i].clone().addScaledVector(this.rights[i], side * lat);
+      return this.clearance(q.x, q.z) > lat - 0.6 || this.clearance(q.x, q.z) > half + 1.5;
+    };
+    const ok = { [-1]: new Uint8Array(n), [1]: new Uint8Array(n) } as Record<number, Uint8Array>;
+    for (const side of [-1, 1]) for (let i = 0; i < n; i++) ok[side][i] = own(side, i, wall(side, i)) ? 1 : 0;
+    const curbMat = this.own(new THREE.MeshStandardMaterial({ color: SEA.curb, roughness: 1 }));
+    const bedMat = this.own(new THREE.MeshStandardMaterial({ color: SEA.bed, roughness: 1 }));
+    const paveMat = this.own(new THREE.MeshStandardMaterial({ color: SEA.pave, roughness: 1 }));
+    for (const side of [-1, 1]) {
+      const lr = (a: (i: number) => number, b: (i: number) => number, y: number, mat: THREE.Material, include: (i: number) => boolean, name: string) =>
+        (this.addMesh(side > 0 ? this.ribbon(a, b, y, { include }) : this.ribbon((i) => -b(i), (i) => -a(i), y, { include }), mat).name = name);
+      lr(() => half, () => half + CURB, 0.045, curbMat, () => true, 'SeaCurb');
+      lr((i) => bedIn(side, i), (i) => wall(side, i) + 0.15, 0.04, bedMat, (i) => !!ok[side][i], 'SeaBed');
+      lr(() => half + CURB, (i) => bedIn(side, i), 0.025, paveMat, (i) => !!this.widen[side][i] && !!ok[side][i], 'SeaPave');
+    }
+    // 화단 식물: 샘플마다 화단 가운데 · 폭
+    const beds: BedSpot[] = [];
+    for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
+      if (!ok[side][i]) continue;
+      const a = bedIn(side, i) + 0.15, b = wall(side, i) - 0.35, mid = (a + b) / 2;
+      const c = this.points[i].clone().addScaledVector(this.rights[i], side * mid);
+      if (this.clearance(c.x, c.z) < mid - 0.5) continue;
+      beds.push({ x: c.x, z: c.z, yaw: Math.atan2(this.rights[i].x * side, this.rights[i].z * side), width: b - a });
+    }
+    add(seaBeds(beds, rand));
+
+    // 바다
+    const min = new THREE.Vector2(this.bounds.min.x, this.bounds.min.z), max = new THREE.Vector2(this.bounds.max.x, this.bounds.max.z);
+    const wallDistance = seaDistance(this.points, min, max, this.barrierOffset); // 거리 격자 한 번 (바닥 · 수면 · 산호 · 바위 자리가 같이 씀)
+    add(seaWater({ min, max, wallDistance }, rand));
+    const reef: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i < n; i++) for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const off = wall(side, i) + 1.3 + 26 * rand() ** 2.2; // 방파제 옆에 빽빽하게, 멀수록 드문드문
+      const q = this.points[i].clone().addScaledVector(this.rights[i], side * off).addScaledVector(this.tangents[i], (rand() - 0.5) * 2.5);
+      const d = wallDistance(q.x, q.z);
+      if (d < 1) continue;
+      reef.push({ x: q.x, y: floorY(d) - 0.12, z: q.z });
+    }
+    add(seaReef(reef, rand));
+    // 물고기 무리 · 바위섬: 코스를 돌며 물 위 빈 자리
+    const schools: { x: number; z: number; y: number; r: number }[] = [];
+    const rocks: { x: number; z: number; r: number }[] = [];
+    for (let t = 0; t < 400 && (schools.length < 6 || rocks.length < 6); t++) {
+      const i = Math.floor(rand() * n), side = rand() < 0.5 ? -1 : 1;
+      if (schools.length < 6) {
+        const q = this.points[i].clone().addScaledVector(this.rights[i], side * (wall(side, i) + 9 + rand() * 8));
+        if (wallDistance(q.x, q.z) > 6 && !schools.some((s) => Math.hypot(s.x - q.x, s.z - q.z) < 60)) schools.push({ x: q.x, z: q.z, y: -1.25, r: 3 + rand() * 3 });
+      }
+      if (rocks.length < 6) {
+        const r = 6 + rand() * 9;
+        const q = this.points[i].clone().addScaledVector(this.rights[i], side * (wall(side, i) + 55 + rand() * 110));
+        if (wallDistance(q.x, q.z) > 45 + r && !rocks.some((s) => Math.hypot(s.x - q.x, s.z - q.z) < 110)) rocks.push({ x: q.x, z: q.z, r });
+      }
+    }
+    add(seaFish(schools, rand));
+    add(seaRocks(rocks, rand));
+
+    // 나무 부두: 출발선 둘레(뒤 16 · 앞 24 샘플)에서 바깥이 트인 쪽, 트인 동안만 이어서
+    const open = (side: number, i: number) => {
+      const q = this.points[i].clone().addScaledVector(this.rights[i], side * (wall(side, i) + 18));
+      return this.clearance(q.x, q.z) > wall(side, i) + 17 && this.widen[side][i] === 0;
+    };
+    const side = open(1, 0) ? 1 : open(-1, 0) ? -1 : 0;
+    if (!side) return;
+    let lo = 0, hi = 0;
+    while (lo > -16 && open(side, (lo - 1 + n) % n)) lo--;
+    while (hi < 24 && open(side, (hi + 1) % n)) hi++;
+    const frames: PierFrame[] = [];
+    for (let k = lo; k <= hi; k++) {
+      const i = (k + n) % n;
+      frames.push({ p: this.points[i].clone(), t: this.tangents[i].clone().setY(0).normalize(), out: this.rights[i].clone().setY(0).normalize().multiplyScalar(side), wall: wall(side, i) });
+    }
+    if (frames.length < 8) return;
+    const pier = seaPier(frames, rand);
+    add(pier);
+    const shirts = islandLook.theme.shirts;
+    for (const m of pier.seats) this.crowdSeats.push({ matrix: m, color: new THREE.Color(shirts[Math.floor(rand() * shirts.length)]) });
+  }
+
   private fixedBody(): RAPIER.RigidBody {
     const { rapier, world } = this.physics;
     const body = world.createRigidBody(rapier.RigidBodyDesc.fixed());
@@ -684,6 +810,12 @@ export class ProceduralTrack implements Track {
     this.bounds.getCenter(center);
     const w = size.x + 1600; // covers the OSM scenery margin
     const d = size.z + 1600;
+    if (this.coast) {
+      // 바다 테마: 잔디 판 없이 바닥 충돌만 (보이는 바다는 buildSeaCoast) — 난간을 넘은 차는 지금처럼 리셋
+      const { rapier, world } = this.physics;
+      world.createCollider(rapier.ColliderDesc.cuboid(w / 2, 1, d / 2).setTranslation(center.x, -1, center.z).setFriction(1.0), this.fixedBody());
+      return;
+    }
 
     // Subdivided: a single huge quad loses depth precision and z-fights with the road.
     const cell = this.ground ? 10 : 40; // elevated ground needs the detail
@@ -780,6 +912,8 @@ export class ProceduralTrack implements Track {
     const lineMat = this.own(new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.7 }));
     this.addMesh(this.ribbon(-half + 0.25, -half + 0.45, 0.03), lineMat);
     this.addMesh(this.ribbon(half - 0.45, half - 0.25, 0.03), lineMat);
+    // 바다 테마: 굵고 짧은 흰 점선 중앙선 (2.5 m 칠하고 5 m 띄움)
+    if (this.coast) this.addMesh(this.ribbon(-0.2, 0.2, 0.03, { include: (i) => i % 3 === 0 }), lineMat).name = 'CenterDashes';
     if (this.elevated) this.buildRunoff();
   }
 
@@ -1073,6 +1207,15 @@ export class ProceduralTrack implements Track {
     // Street circuits: the town (buildings, tall fences) stands right behind the wall.
     const colliderTop = FENCE_TOP + (this.street ? 4 : 0.5);
     const colliderThickness = 1.5;
+    // Under a bridge deck the wall stops below the slab (a street wall is taller than a kart bridge).
+    const deckSamples = this.points.filter((_, i) => this.deck[i] === 1);
+    const topAt = (x: number, y: number, z: number): number => {
+      let top = colliderTop;
+      for (const d of deckSamples) {
+        if (d.y - y > SAME_LEVEL && Math.hypot(d.x - x, d.z - z) < this.barrierOffset + 2) top = Math.min(top, d.y - y - 1.6);
+      }
+      return top;
+    };
 
     // Three W-beam rails in one unit-length geometry (scaled along Z per segment).
     const railParts = [0.42, 0.68, 0.94].map((y) => new THREE.BoxGeometry(0.08, 0.22, 1).translate(0, y, 0));
@@ -1142,9 +1285,10 @@ export class ProceduralTrack implements Track {
           .setY(0)
           .normalize()
           .multiplyScalar(side * (colliderThickness / 2 - 0.25));
+        const top = deckSamples.length ? topAt(p.x, p.y, p.z) : colliderTop;
         world.createCollider(
-          rapier.ColliderDesc.cuboid(colliderThickness / 2, (colliderTop - colliderBottom) / 2, len / 2)
-            .setTranslation(p.x + c.x, p.y + (colliderTop + colliderBottom) / 2, p.z + c.z)
+          rapier.ColliderDesc.cuboid(colliderThickness / 2, (top - colliderBottom) / 2, len / 2)
+            .setTranslation(p.x + c.x, p.y + (top + colliderBottom) / 2, p.z + c.z)
             .setRotation(q)
             .setFriction(0.05)
             .setRestitution(0.1)
@@ -1155,7 +1299,7 @@ export class ProceduralTrack implements Track {
     }
     if (islandLook.on) {
       // 서울섬 그림체: 철망 · 금속 가드레일 대신 낮은 둥근 벽 + 생울타리 + 타이어 더미 (충돌체는 위 그대로)
-      const isl = islandBarrier(islandSegs, 2);
+      const isl = this.coast ? seaRailing(islandSegs, 8) : islandBarrier(islandSegs, 2); // 바다: 흰 돌 난간 · 방파제 · 가로등 (약 20 m)
       this.disposables.push(...isl.disposables);
       this.root.add(isl.group);
       return;
@@ -1172,6 +1316,7 @@ export class ProceduralTrack implements Track {
 
   private barrierAt(side: number, i: number, offset: number): number {
     const pit = this.pit;
+    if (this.coast) offset += this.widen[side][i] ?? 0;
     if (!pit || side !== pit.side || !pit.inRange(i)) return offset;
     return Math.max(offset, pit.lateralAt(i) + PIT_LANE_WIDTH / 2 + 1.5);
   }
@@ -1548,7 +1693,9 @@ export class ProceduralTrack implements Track {
       for (const side of sides) {
         for (let row = 0; row < 4; row++) {
           if (rand() > 0.55) continue;
-          const off = this.barrierOffset + 3.5 + row * 1.1 + rand() * 0.4;
+          // 섬 그림체 관중 = 섬 캐릭터 키(1.7 m, 큰 머리): 줄 간격을 넓게 · 둘에 하나만 (머리끼리 겹치지 않게)
+          if (islandLook.on && (i + row) % 2) continue;
+          const off = this.barrierOffset + 3.5 + row * (islandLook.on ? 1.5 : 1.1) + rand() * 0.4;
           p.copy(this.points[i]).addScaledVector(this.rights[i], side * off).addScaledVector(this.tangents[i], (rand() - 0.5) * 2);
           if (this.clearance(p.x, p.z) < this.barrierOffset + 2.5) continue;
           // Face the track: -Z towards the centerline point.
@@ -1556,7 +1703,7 @@ export class ProceduralTrack implements Track {
           const dz = this.points[i].z - p.z;
           q.setFromAxisAngle(UP, Math.atan2(-dx, -dz) + (rand() - 0.5) * 0.5);
           const color = new THREE.Color(shirts[Math.floor(rand() * shirts.length)]);
-          this.crowdSeats.push({ matrix: new THREE.Matrix4().compose(p.clone().setY((this.ground?.height(p.x, p.z) ?? 0) + 0.25), q, one), color });
+          this.crowdSeats.push({ matrix: new THREE.Matrix4().compose(p.clone().setY((this.ground?.height(p.x, p.z) ?? 0) + (islandLook.on ? 0.02 : 0.25)), q, one), color });
           placed++;
         }
       }

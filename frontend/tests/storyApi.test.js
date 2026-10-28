@@ -5,7 +5,7 @@ import { invalidateSession } from '../src/api/v1.js';
 
 const response = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
 
-test('COEX poster check posts to the story event with session CSRF', async () => {
+test('map-opened story event posts with session CSRF', async () => {
   invalidateSession();
   const oldFetch = globalThis.fetch;
   const calls = [];
@@ -13,16 +13,35 @@ test('COEX poster check posts to the story event with session CSRF', async () =>
     calls.push({ url, options });
     return response(url.endsWith('/auth/csrf')
       ? { headerName: 'X-CSRF-TOKEN', token: 'story-test-token' }
-      : { currentStep: 'RETURN_TO_GANGNAM_LOCAL' });
+      : { currentStep: 'RETURN_AFTER_MAP' });
   };
   try {
-    const result = await storyApi.coexPosterChecked();
-    const request = calls.find((entry) => entry.url.endsWith('/me/main-story/events/coex-poster-checked'));
+    const result = await storyApi.mapOpened();
+    const request = calls.find((entry) => entry.url.endsWith('/me/main-story/events/map-opened'));
 
-    assert.equal(result.currentStep, 'RETURN_TO_GANGNAM_LOCAL');
+    assert.equal(result.currentStep, 'RETURN_AFTER_MAP');
     assert.equal(request.options.method, 'POST');
     assert.equal(request.options.credentials, 'include');
     assert.equal(request.options.headers['X-CSRF-TOKEN'], 'story-test-token');
+  } finally {
+    globalThis.fetch = oldFetch;
+    invalidateSession();
+  }
+});
+
+test('pause and resume post to the main story endpoints', async () => {
+  invalidateSession();
+  const oldFetch = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url, options) => {
+    urls.push(`${options?.method || 'GET'} ${url}`);
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 't' } : { status: 'PAUSED' });
+  };
+  try {
+    await storyApi.pause();
+    await storyApi.resume();
+    assert.ok(urls.some((u) => u.startsWith('POST') && u.endsWith('/me/main-story/pause')));
+    assert.ok(urls.some((u) => u.startsWith('POST') && u.endsWith('/me/main-story/resume')));
   } finally {
     globalThis.fetch = oldFetch;
     invalidateSession();

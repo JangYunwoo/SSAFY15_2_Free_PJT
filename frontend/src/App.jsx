@@ -6,6 +6,7 @@ import MakeScreen from './components/MakeScreen.jsx';
 import WorldHud from './components/WorldHud.jsx';
 import MiniHud from './components/MiniHud.jsx';
 import ResultScreen from './components/ResultScreen.jsx';
+import SurvivalRankingPanel from './components/SurvivalRankingPanel.jsx';
 import Overlays from './components/Overlays.jsx';
 import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
@@ -47,6 +48,7 @@ export default function App() {
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && mode === 'construction' && <ConstructionHud engine={engine}/>}
       {engine && <ResultScreen engine={engine} />}
+      {engine && <SurvivalRankingPanel />}
       {engine && <SessionExpired engine={engine} />}
       <Overlays />
       <ServerStatus />

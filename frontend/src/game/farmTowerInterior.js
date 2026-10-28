@@ -95,9 +95,15 @@ export class FarmTowerInterior extends Interior {
       for (const sx of [-1, 1]) box(0.08, 0.08, LOT_D + 0.2, WOOD, site.x + sx * hw, 0.32, site.z, S);
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.14, 0.5, 0.14, WOOD, site.x + sx * hw, 0.25, site.z + sz * hd, S);
       box(0.1, 1.0, 0.1, WOOD, site.x - LOT_W / 2 + 0.6, 0.5, site.z - hd, S);
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5), toonMat('#fff6dc'));
-      plate.position.set(site.x - LOT_W / 2 + 0.6, 1.15, site.z - hd + 0.06); S.add(plate);
-      this.plates.set(site.index, { mesh: plate, text: null });
+      // 이름표는 양면: 남쪽 길 · 북쪽 엘리베이터 쪽 어디서 봐도 글자가 바로 읽히게 기둥 앞뒤로 한 장씩
+      const meshes = [1, -1].map((side) => {
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5), toonMat('#fff6dc'));
+        plate.position.set(site.x - LOT_W / 2 + 0.6, 1.15, site.z - hd + side * 0.06);
+        if (side < 0) plate.rotation.y = Math.PI;
+        S.add(plate);
+        return plate;
+      });
+      this.plates.set(site.index, { meshes, text: null });
     }
     // 흙길 갈림길 가로등 (밭 사이 세로 길 x = ±8 과 가로 길이 만나는 곳)
     for (const [x, z] of [[-8, -4.9], [8, -4.9], [-8, 6.9], [8, 6.9]]) {
@@ -240,8 +246,9 @@ export class FarmTowerInterior extends Interior {
     const p = this.plates.get(index);
     if (!p || p.text === text) return;
     p.text = text;
-    p.mesh.material.map?.dispose();
-    p.mesh.material = toonMat({ map: signTexture(text, { w: 170, h: 36, size: 17, bg: mine ? '#7fb24a' : '#fff6dc', fg: mine ? '#ffffff' : '#5a4a3a' }) });
+    p.meshes[0].material.map?.dispose();
+    const material = toonMat({ map: signTexture(text, { w: 170, h: 36, size: 17, bg: mine ? '#7fb24a' : '#fff6dc', fg: mine ? '#ffffff' : '#5a4a3a' }) });
+    for (const mesh of p.meshes) mesh.material = material;
   }
 
   update(dt, t, keys, busy, mirror, stick) {

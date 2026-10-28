@@ -6,7 +6,7 @@ import { CROPS, FARM_RULES } from '../data/catalog.js';
 import { SELLABLE, farmSummary, leftText, growSeconds, durationText, josa, clockSkew } from '../game/farmView.js';
 
 // 🌾 농장섬 농장 상점 창 (ui.shop.kind)
-//  'farmshop': 주인에게 말 건 뒤 — 내 텃밭(넓히기) · 씨앗 사기 · 작물 팔기. 텃밭 분양은 부동산 창(engine.claimFarmLot)
+//  'farmshop': 주인에게 말 건 뒤 — 내 텃밭(분양받기 · 넓히기) · 씨앗 사기 · 작물 팔기. 분양은 부동산 창과 같은 engine.claimFarmLot
 //  'farmseed': 농장 빌딩 칸 앞 E 에서 씨앗이 여러 종류일 때 — 심을 씨앗 고르기 (ui.shop.pick = { farmId, slot })
 //  바뀐 결과는 engine.farmChanged(빌딩 밭 모형) · engine.coinsChanged(HUD 잔액)로 알림
 
@@ -46,7 +46,7 @@ export default function FarmShop({ engine, player, kind, pick, onClose }) {
   else if (!data) body = <p className="shop-empty">{error || '상점을 여는 중이에요…'}</p>;
   else if (kind === 'farmseed') body = <SeedPick data={data} pick={pick} busy={busy} run={run} onClose={onClose} />;
   else {
-    const ctx = { data, setData, busy, run, setItem, coins, engine };
+    const ctx = { data, setData, busy, run, setItem, coins, engine, player };
     body = (
       <div className="farm-app">
         <div className="farm-tabs" role="tablist">
@@ -73,9 +73,10 @@ export default function FarmShop({ engine, player, kind, pick, onClose }) {
   );
 }
 
-// 내 텃밭: 넓히기 (분양은 부동산, 심기 · 물 · 거두기는 농장 빌딩 칸 앞에서)
-function Lots({ data, setData, busy, run, coins, engine }) {
+// 내 텃밭: 분양받기(서울섬 부동산과 같은 engine.claimFarmLot) · 넓히기 (심기 · 물 · 거두기는 농장 빌딩 칸 앞에서)
+function Lots({ data, setData, busy, run, coins, engine, player }) {
   const [confirm, setConfirm] = useState(null); // 넓히기 확인 중인 farmId
+  const claim = () => run(() => engine.claimFarmLot(), (r) => { if (r?.ok) setFarm(r.farm); }); // 성공 · 실패 알림은 engine 이 띄움
   const now = Date.now() + data.skew;
   const setFarm = (farm) => setData((d) => ({ ...d, farms: d.farms.some((f) => f.farmId === farm.farmId) ? d.farms.map((f) => (f.farmId === farm.farmId ? farm : f)) : [...d.farms, farm] }));
   const expand = (farm) => run(() => farmApi.expand(farm.farmId), (r) => {
@@ -83,7 +84,7 @@ function Lots({ data, setData, busy, run, coins, engine }) {
   });
   return (
     <div className="phone-list">
-      {!data.farms.length && <p className="phone-hint">🏢 텃밭은 부동산에서 분양받아요. 받으면 옆 농장 빌딩에 밭 {FARM_RULES.basePlots}칸이 생겨요.</p>}
+      {!data.farms.length && <p className="phone-hint">🏢 텃밭을 여기서 바로 분양받을 수 있어요. 받으면 옆 농장 빌딩에 밭 {FARM_RULES.basePlots}칸이 생겨요.</p>}
       {data.farms.map((farm) => {
         const sum = farmSummary(farm);
         return (
@@ -113,9 +114,9 @@ function Lots({ data, setData, busy, run, coins, engine }) {
       })}
       {data.farms.length
         ? <p className="farm-note">🌱 텃밭은 한 사람당 하나예요. 위에서 칸을 넓혀 {FARM_RULES.maxPlots}칸까지 키워 보세요.</p>
-        : <button type="button" className="phone-row" onClick={() => { sfx.click(); engine.openRealty?.(); }}>
-          <span aria-hidden="true">🏠</span><b>텃밭 분양받기</b><em>부동산</em>
-          <small>서울섬 성북구 부동산 건물 안 복덕방 너구리에게서 받아요 · 한 사람당 하나</small>
+        : <button type="button" className="phone-row" disabled={busy || player.coins < FARM_RULES.lotPrice} onClick={() => { sfx.click(); claim(); }}>
+          <span aria-hidden="true">🏠</span><b>텃밭 분양받기</b><em>{FARM_RULES.lotPrice.toLocaleString()}벨{player.coins < FARM_RULES.lotPrice ? ' · 벨 부족' : ''}</em>
+          <small>농장 빌딩 밭 {FARM_RULES.basePlots}칸 · 한 사람당 하나 · 서울섬 성북구 부동산에서도 받을 수 있어요</small>
         </button>}
     </div>
   );

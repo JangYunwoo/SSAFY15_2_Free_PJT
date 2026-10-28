@@ -22,13 +22,15 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>{@link #send} 는 알림을 만든 일(판매 · 추첨 · 압류 …)과 <b>같은 트랜잭션</b>에서 부른다. 그 일이 롤백되면 메일도 없다.
  * dedupeKey 가 있으면 같은 회원에게 같은 키로는 한 번만 남는다 (스케줄러가 다시 돌아도 두 번 안 감).
  * 새 메일은 커밋된 뒤 섬 WebSocket 으로 { t:mail, mail } 을 보낸다 ({@link IslandNotice}).
+ *
+ * <p>{@link #sendCoins} 는 벨을 첨부한다. 보낼 때는 지갑에 넣지 않고, 회원이 {@link #claim} 으로 받을 때 한 번만 넣는다.
  */
 @Service
 public class MailService {
     static final int PAGE = 30;
 
     /** 메일 종류 (V34 ck_mail_kind 와 같다) */
-    public enum Kind { FRIEND_REQUEST, FRIEND_ACCEPTED, MARKET_SOLD, VEHICLE_SOLD, LOTTERY_RESULT, LOAN_FORECLOSED, PROPERTY_INCOME_FULL, DESIGN_REVIEWED, ADMIN_NOTICE, TICKET_REPLY }
+    public enum Kind { FRIEND_REQUEST, FRIEND_ACCEPTED, MARKET_SOLD, VEHICLE_SOLD, LOTTERY_RESULT, LOAN_FORECLOSED, PROPERTY_INCOME_FULL, DESIGN_REVIEWED, ADMIN_NOTICE, TICKET_REPLY, STORY_REWARD }
 
     private final JdbcClient db;
     private final JsonMapper json;
@@ -40,12 +42,30 @@ public class MailService {
 
     /** 메일 한 통. 같은 dedupeKey 로 이미 보냈으면 아무것도 안 하고 false */
     public boolean send(UUID player, Kind kind, String title, String body, Map<String, Object> data, String dedupeKey) {
+        return insert(player, kind, title, body, data, dedupeKey, null, null, null);
+    }
+
+    /**
+     * 벨을 첨부한 메일 한 통 (받기 전까지 지갑에 안 들어간다). reasonType 은 받을 때 남길 coin_transactions.reason_type,
+     * operation 은 보낸 일의 business_operations.id (받은 벨 내역이 그 작업으로 묶인다). dedupeKey 가 같으면 한 번만.
+     */
+    public boolean sendCoins(UUID player, Kind kind, String title, String body, Map<String, Object> data, String dedupeKey,
+                             long coins, String reasonType, UUID operation) {
+        if (coins <= 0) throw new IllegalArgumentException("coins must be positive");
+        return insert(player, kind, title, body, data, dedupeKey, coins, reasonType, operation);
+    }
+
+    private boolean insert(UUID player, Kind kind, String title, String body, Map<String, Object> data, String dedupeKey,
+                           Long coins, String reasonType, UUID operation) {
         var row = db.sql("""
-            INSERT INTO player_mail (player_id, kind, title, body, data, dedupe_key) VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?)
+            INSERT INTO player_mail (player_id, kind, title, body, data, dedupe_key, attachment_coins, attachment_reason, attachment_operation_id)
+            VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)
             ON CONFLICT (player_id, dedupe_key) DO NOTHING
             RETURNING id, created_at
-            """).params(player, kind.name(), cut(title, 80), cut(body, 300), json.writeValueAsString(data == null ? Map.of() : data), dedupeKey)
-                .query((rs, i) -> view(rs.getLong("id"), kind.name(), cut(title, 80), cut(body, 300), data, rs.getTimestamp("created_at").toInstant(), false))
+            """).params(player, kind.name(), cut(title, 80), cut(body, 300), json.writeValueAsString(data == null ? Map.of() : data), dedupeKey,
+                        coins, reasonType, operation)
+                .query((rs, i) -> view(rs.getLong("id"), kind.name(), cut(title, 80), cut(body, 300), data, rs.getTimestamp("created_at").toInstant(), false,
+                        coins, false))
                 .optional();
         if (row.isEmpty()) return false;
         Map<String, Object> msg = new LinkedHashMap<>();
@@ -55,16 +75,48 @@ public class MailService {
         return true;
     }
 
+    /**
+     * 첨부 벨 받기 → { id, coins, coinBalance, unread }. 읽음도 같이 남긴다.
+     * 내 메일이 아니면 404, 첨부가 없으면 409 MAIL_NO_ATTACHMENT, 이미 받았으면 409 MAIL_ALREADY_CLAIMED.
+     */
+    @Transactional
+    public Map<String, Object> claim(UUID me, long id) {
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(me).query(UUID.class).single();
+        record Attachment(Long coins, String reason, UUID operation, boolean claimed) {}
+        Attachment a = db.sql("""
+            SELECT attachment_coins, attachment_reason, attachment_operation_id, claimed_at IS NOT NULL
+            FROM player_mail WHERE id = ? AND player_id = ? FOR UPDATE
+            """).params(id, me).query((rs, i) -> new Attachment((Long) rs.getObject(1), rs.getString(2), rs.getObject(3, UUID.class), rs.getBoolean(4)))
+                .optional().orElseThrow(() -> new ApiProblem(404, "MAIL_NOT_FOUND", "메일을 찾지 못했어요."));
+        if (a.coins() == null) throw new ApiProblem(409, "MAIL_NO_ATTACHMENT", "받을 벨이 없는 메일이에요.");
+        if (a.claimed()) throw new ApiProblem(409, "MAIL_ALREADY_CLAIMED", "이미 받은 벨이에요.");
+        db.sql("UPDATE player_mail SET claimed_at = now(), read_at = COALESCE(read_at, now()) WHERE id = ?").param(id).update();
+        long balance = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
+                .params(a.coins(), me).query(Long.class).single();
+        db.sql("""
+            INSERT INTO coin_transactions (id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """).params(UUID.randomUUID(), me, a.coins(), balance, a.reason(), a.operation(), a.operation()).update();
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", id);
+        r.put("coins", a.coins());
+        r.put("coinBalance", balance);
+        r.put("unread", unread(me));
+        return r;
+    }
+
     /** 최근 메일 30통씩 (before 를 주면 그보다 앞) + 안 읽은 수 */
     @Transactional(readOnly = true)
     public Map<String, Object> list(UUID me, Long before) {
         List<Map<String, Object>> items = new ArrayList<>(db.sql("""
-            SELECT id, kind, title, body, data::text AS data, created_at, read_at IS NOT NULL AS read FROM player_mail
+            SELECT id, kind, title, body, data::text AS data, created_at, read_at IS NOT NULL AS read,
+                   attachment_coins, claimed_at IS NOT NULL AS claimed FROM player_mail
             WHERE player_id = :me AND (CAST(:before AS BIGINT) IS NULL OR id < :before)
             ORDER BY id DESC LIMIT :limit
             """).param("me", me).param("before", before).param("limit", PAGE + 1)
                 .query((rs, i) -> view(rs.getLong("id"), rs.getString("kind"), rs.getString("title"), rs.getString("body"),
-                        json.readValue(rs.getString("data"), Map.class), rs.getTimestamp("created_at").toInstant(), rs.getBoolean("read")))
+                        json.readValue(rs.getString("data"), Map.class), rs.getTimestamp("created_at").toInstant(), rs.getBoolean("read"),
+                        (Long) rs.getObject("attachment_coins"), rs.getBoolean("claimed")))
                 .list());
         boolean more = items.size() > PAGE;
         if (more) items = new ArrayList<>(items.subList(0, PAGE));
@@ -95,7 +147,8 @@ public class MailService {
         return Map.of("unread", 0);
     }
 
-    private static Map<String, Object> view(long id, String kind, String title, String body, Map<?, ?> data, java.time.Instant at, boolean read) {
+    private static Map<String, Object> view(long id, String kind, String title, String body, Map<?, ?> data, java.time.Instant at, boolean read,
+                                            Long coins, boolean claimed) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
         m.put("kind", kind);
@@ -104,6 +157,7 @@ public class MailService {
         m.put("data", data == null ? Map.of() : data);
         m.put("at", at);
         m.put("read", read);
+        if (coins != null) m.put("attachment", Map.of("coins", coins, "claimed", claimed)); // 첨부 벨 (없으면 키 없음)
         return m;
     }
 

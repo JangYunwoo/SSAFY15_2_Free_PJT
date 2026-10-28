@@ -8,7 +8,7 @@ import FittingRoom from './FittingRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 // 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지
-const icons = { top: '👕', bottom: '👖', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
+const icons = { top: '👕', bottom: '👖', belt: '🎗️', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
 // 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서 무료)
 const FACE_SLOTS = CLINIC_PARTS.map(([slot]) => slot);
@@ -17,7 +17,7 @@ const RESET_NAME = { browItem: '기본 눈썹', eyeItem: '기본 눈', noseItem:
 // 입어 보는 중인 얼굴 { 부위: 아이템 id } → 미리보기 patch (탭을 바꿔도 같이 보임)
 const trialPatch = (trial) => Object.assign({}, ...Object.values(trial).map((id) => ({ [CUSTOM_ITEMS[id].slot]: id, ...CUSTOM_ITEMS[id].patch })));
 
-// 성수 편집샵 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
+// 성수 옷가게 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
 export default function CustomizationShop({ engine, player, kind }) {
   const [room, setRoom] = useState(false);
   if (kind === 'boutique' && player.customReady) return <>
@@ -28,6 +28,14 @@ export default function CustomizationShop({ engine, player, kind }) {
     </div>
     <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷모습도 볼 수 있어요.</p>
     {room ? <FittingRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
+  </>;
+  // 미용실: 옷가게처럼 거울 앞에서 돌려 보기 (피팅룸은 옷 전용)
+  if (kind === 'salon' && player.customReady) return <>
+    <div className="shop-tabs fit-mode">
+      <button type="button" className="btn fit-front" title="화면을 끌면 캐릭터를 돌려 볼 수 있어요" onClick={() => engine.faceFront()}>↺ 정면</button>
+    </div>
+    <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷머리도 볼 수 있어요.</p>
+    <ItemShop engine={engine} player={player} kind={kind} />
   </>;
   return <ItemShop engine={engine} player={player} kind={kind} />;
 }
@@ -65,6 +73,7 @@ function ItemShop({ engine, player, kind }) {
   const ownedOnly = kind === 'wardrobe' || kind === 'homeEdit';
   return <>
     <p className="shop-desc">{slot === 'furniture' ? '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.'
+      : slot === 'hairItem' ? '한 번 구매하면 계속 사용할 수 있어요. 헤어는 하나만 쓸 수 있고, 새로 고르면 지금 머리와 바꿔요. 주민 작품 거래소에서는 다른 주민이 그린 헤어를 살 수 있어요.'
       : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·눈·입·볼은 옷장에서 무료로 골라요.'
       : '한 번 구매하면 계속 사용할 수 있어요. 다른 부위끼리는 겹쳐 입고 같은 부위는 바꿔 입어요. 한벌옷을 입으면 상의·하의를 벗어요.'}</p>
     {slot === 'hairItem' && player.look.type !== 'human' ? <p>헤어 아이템은 사람 캐릭터 전용이에요. 동물도 옷과 액세서리를 착용할 수 있어요.</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
@@ -76,7 +85,7 @@ function ItemShop({ engine, player, kind }) {
           setSelected(item.id);
           if (face) tryOn({ ...trial, [slot]: item.id });
           else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
-        }}>{WEAR.includes(slot) ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{icons[slot]}</span>}<b>{item.name}</b><span>{item.price}벨</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
+        }}>{WEAR.includes(slot) || slot === 'hairItem' ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{icons[slot]}</span>}<b>{item.name}</b><span>{item.price}벨</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
       })}</div>
       {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>가진 아이템이 없어요. 상점에서 먼저 구매해 주세요.</p>}
       {slot === 'furniture' && selected && <FurniturePreview itemId={selected} />}

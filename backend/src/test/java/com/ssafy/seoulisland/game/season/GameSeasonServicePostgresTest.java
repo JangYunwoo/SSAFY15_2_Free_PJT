@@ -1,0 +1,172 @@
+package com.ssafy.seoulisland.game.season;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+import com.ssafy.seoulisland.game.title.PlayerTitleService;
+import com.ssafy.seoulisland.minigame.MinigameService;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+
+/** 게임 시즌: 서버 인정 기록만 순위 · 상위 10% / 1위 칭호 · 참가 하한 · 정산 한 번만 · 시즌 랭킹. */
+@Tag("postgres")
+@SpringBootTest
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = PostgresInitializer.class)
+class GameSeasonServicePostgresTest {
+    @Autowired JdbcClient db;
+    @Autowired GameSeasonService seasons;
+    @Autowired GameSeasonStandings standings;
+    @Autowired PlayerTitleService titles;
+    @Autowired MinigameService minigames;
+
+    Instant start;
+    int season;
+
+    /** 지금 시즌을 다른 테스트 기록과 겹치지 않는 지난 4주 창으로 옮긴다. */
+    @BeforeEach
+    void pastSeason() {
+        start = Instant.parse("1990-01-01T00:00:00Z").plus(ThreadLocalRandom.current().nextInt(0, 10_000), ChronoUnit.DAYS);
+        db.sql("UPDATE game_seasons SET starts_at=?, ends_at=? WHERE status='ACTIVE'")
+                .params(utc(start), utc(start.plus(GameSeasonService.LENGTH))).update();
+        season = standings.current().id();
+    }
+
+    UUID player() {
+        UUID account = UUID.randomUUID(), id = UUID.randomUUID();
+        db.sql("INSERT INTO accounts(id, role, status) VALUES (?, 'USER', 'ACTIVE')").param(account).update();
+        db.sql("INSERT INTO players(id, account_id, nickname, coin_balance) VALUES (?, ?, ?, 0)")
+                .params(id, account, "s" + id.toString().substring(0, 7)).update();
+        return id;
+    }
+
+    void run(UUID player, String game, int score, String status, Instant at) {
+        db.sql("""
+                INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at, status, submitted_at, score)
+                VALUES (?, ?, ?, 1, ?, ?, ?, ?)
+                """).params(UUID.randomUUID(), player, game, utc(at.minusSeconds(60)), status, utc(at), score).update();
+    }
+
+    List<String> codes(UUID player) {
+        return db.sql("SELECT code FROM player_titles WHERE player_id=? AND kind='SEASON'").param(player).query(String.class).list();
+    }
+
+    int results(String game) {
+        return db.sql("SELECT count(*) FROM game_season_results WHERE season=? AND game_id=?").params(season, game).query(Integer.class).single();
+    }
+
+    @Test
+    void 상위_10퍼센트는_시즌_칭호_1위는_금색_챔피언_칭호() {
+        Instant mid = start.plus(3, ChronoUnit.DAYS);
+        List<UUID> fish = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            UUID p = player();
+            fish.add(p);
+            run(p, "fish", 1000 - i * 10, "ACCEPTED", mid);
+            run(p, "fish", 5, "ACCEPTED", mid.plusSeconds(10)); // 주민마다 최고 기록 하나
+        }
+        UUID cheater = player();
+        run(cheater, "fish", 99_999, "REJECTED", mid); // 거절된 판 · 옛 기록 · 시즌 밖 기록은 세지 않는다
+        run(cheater, "fish", 99_999, "LEGACY", mid);
+        run(cheater, "fish", 99_999, "ACCEPTED", start.minusSeconds(1));
+        run(cheater, "fish", 99_999, "ACCEPTED", start.plus(GameSeasonService.LENGTH));
+
+        assertThat(seasons.rollover(Instant.now())).isEqualTo(1);
+
+        assertThat(results("fish")).isEqualTo(12);
+        // 12명 → 상위 10% = 2명: 1위 챔피언(금색), 2위 시즌 한정 칭호, 3위 없음
+        assertThat(titles.mine(fish.get(0)).items()).singleElement().satisfies(t -> {
+            assertThat(t.code()).isEqualTo("season:fish:" + season + ":champion");
+            assertThat(t.label()).isEqualTo("S" + season + " 이번 시즌 월척왕");
+            assertThat(t.color()).isEqualTo(GameSeasonService.CHAMPION_COLOR);
+            assertThat(t.kind()).isEqualTo("SEASON");
+            assertThat(t.season()).isEqualTo(season);
+        });
+        assertThat(titles.mine(fish.get(1)).items()).singleElement().satisfies(t -> {
+            assertThat(t.code()).isEqualTo("season:fish:" + season + ":top10");
+            assertThat(t.label()).isEqualTo("S" + season + " 낚시 상위 10%");
+            assertThat(t.color()).isNull();
+        });
+        assertThat(codes(fish.get(2))).isEmpty();
+        assertThat(codes(cheater)).isEmpty();
+    }
+
+    @Test
+    void 참가_주민이_하한보다_적은_게임은_칭호를_주지_않는다() {
+        Instant mid = start.plus(1, ChronoUnit.DAYS);
+        List<UUID> few = new ArrayList<>();
+        for (int i = 0; i < GameSeasonService.MIN_PARTICIPANTS - 1; i++) {
+            UUID p = player();
+            few.add(p);
+            run(p, "homerun", 500 - i, "ACCEPTED", mid);
+        }
+        assertThat(seasons.rollover(Instant.now())).isEqualTo(1);
+        assertThat(results("homerun")).isEqualTo(GameSeasonService.MIN_PARTICIPANTS - 1);
+        for (UUID p : few) assertThat(codes(p)).isEmpty();
+    }
+
+    @Test
+    void 정산은_한_번만_하고_다음_시즌은_지금을_담는다() {
+        Instant mid = start.plus(2, ChronoUnit.DAYS);
+        List<UUID> players = new ArrayList<>();
+        for (int i = 0; i < GameSeasonService.MIN_PARTICIPANTS; i++) {
+            UUID p = player();
+            players.add(p);
+            run(p, "bug", 300 - i, "ACCEPTED", mid);
+        }
+        Instant now = Instant.now();
+        assertThat(seasons.rollover(now)).isEqualTo(1);
+        assertThat(seasons.rollover(now)).isZero();
+        assertThat(seasons.rollover(now.plusSeconds(60))).isZero();
+        // 5명 → 1위만 (챔피언), 두 번 불러도 하나
+        assertThat(codes(players.get(0))).containsExactly("season:bug:" + season + ":champion");
+        assertThat(codes(players.get(1))).isEmpty();
+        assertThat(results("bug")).isEqualTo(5);
+
+        assertThat(db.sql("SELECT status FROM game_seasons WHERE id=?").param(season).query(String.class).single()).isEqualTo("ENDED");
+        var next = standings.current();
+        assertThat(next.id()).isEqualTo(season + 1);
+        assertThat(next.startsAt()).isBeforeOrEqualTo(now);
+        assertThat(next.endsAt()).isAfter(now);
+        assertThat(Duration.between(next.startsAt(), next.endsAt())).isEqualTo(GameSeasonService.LENGTH);
+    }
+
+    @Test
+    void 시즌_랭킹은_이번_시즌_인정_기록만_보인다() {
+        Instant now = Instant.now();
+        db.sql("UPDATE game_seasons SET starts_at=?, ends_at=? WHERE status='ACTIVE'")
+                .params(utc(now.minus(1, ChronoUnit.DAYS)), utc(now.plus(1, ChronoUnit.DAYS))).update();
+        UUID me = player();
+        run(me, "garden", 77, "ACCEPTED", now.minusSeconds(30));
+        run(me, "garden", 9999, "ACCEPTED", now.minus(3, ChronoUnit.DAYS)); // 지난 시즌 기록
+
+        var ranking = minigames.ranking("garden", 10, me, "season");
+        assertThat(ranking.period()).isEqualTo("season");
+        assertThat(ranking.season()).isEqualTo(season);
+        assertThat(ranking.me()).isNotNull();
+        assertThat(ranking.me().score()).isEqualTo(77);
+        assertThat(minigames.ranking("garden", 10, me).me().score()).isEqualTo(9999);
+        assertThat(standings.mine(standings.current(), me).get("garden").rank()).isEqualTo(ranking.me().rank());
+    }
+
+    static OffsetDateTime utc(Instant t) {
+        return t.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
+    }
+}

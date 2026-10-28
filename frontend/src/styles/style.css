@@ -294,6 +294,11 @@
 .game-intro .btn-row { flex-wrap: wrap; }
 .game-intro .btn small { display: block; font-size: 11px; font-weight: 400; margin-top: 3px; }
 .gi-foot { margin: 10px 0 0; font-size: 11px; opacity: .8; }
+/* 손 인식 보상 ×4 · 메인 스토리 미니게임 미션 (카메라 필수) */
+.gi-bonus { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #d6336c; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
+.gi-mission { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: #fff3bf; color: #5c3d00; font-size: 13px; line-height: 1.5; word-break: keep-all; }
+.game-intro .btn[disabled] { opacity: .45; cursor: not-allowed; }
+#dialogName .cam-bonus-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-style: normal; vertical-align: middle; background: #d6336c; color: #fff; }
 /* ============================================================
    두근두근 서울섬 — 원래 서울섬의 크림색 알약 · 말풍선 · Jua 글씨
    낮: Jua / 노을(해 질 녘~새벽): 같은 Jua 글씨 + 보랏빛 (body.dusk)
@@ -301,7 +306,8 @@
 :root {
   --bg: #CFEAF6; --panel: #FFFAEA; --fg: #6B4F2E; --sub: #8A6B45; --shadow: rgba(107,79,46,.18);
   --line: rgba(107,79,46,.28); --ink: #6B4F2E;
-  --font: 'Jua', sans-serif; --weight: 400; --accent: #F2A73B; --accentFg: #FFFFFF; --areaBg: #DCF1FA; --areaFg: #23607A;
+  /* Jua 는 한글 2,350자 남짓만 있음 → 주민이 쓴 채팅 · 닉네임의 나머지 글자(됬 · 햏 · 기호 …)는 시스템 글꼴 대신 Gowun Dodum(거의 다 있음)으로 */
+  --font: 'Jua', 'Gowun Dodum', sans-serif; --weight: 400; --accent: #F2A73B; --accentFg: #FFFFFF; --areaBg: #DCF1FA; --areaFg: #23607A;
   --bubble: 26px; /* 대화창 둥글기 (시작 화면 소개 · 인게임 대화 같은 모양) */
   --green: #7FCB98; --greenDk: #5FAE7A; --pink: #FF8FA3; --chip: #FFF3D6;
   --mm-sea: #36B2E0; --mm-me: #F2A73B;
@@ -367,7 +373,7 @@ button, input { font-family: inherit; color: inherit; }
 
 /* ---------- 월드 HUD (원래 서울섬 배치) ---------- */
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-.hud-tl { position: absolute; left: 20px; top: 18px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; overflow: hidden; }
+.hud-tl { position: absolute; left: 20px; top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 #zoneP { padding: 8px 20px 8px 10px; font-size: 20px; }
 #area { background: var(--areaBg); color: var(--areaFg); border-radius: 999px; padding: 3px 12px; font-size: 15px; }
 #bell { padding: 6px 16px; font-size: 17px; }
@@ -539,7 +545,7 @@ button, input { font-family: inherit; color: inherit; }
 .tutorial-quit { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 2px; min-height: 32px; }
 .tutorial-card.done { background: var(--chip); }
 .tutorial-card.done kbd { background: var(--greenDk); }
-.main-story-card { display: flex; flex-direction: column; min-height: 0; max-height: 520px; flex: 0 1 auto; overflow: hidden; }
+.main-story-card { display: flex; flex-direction: column; min-height: 0; max-height: min(520px, var(--main-story-room, 520px)); flex: 0 1 auto; overflow: hidden; }
 .main-story-card.collapsed { display: block; width: auto; max-height: none; padding-block: 10px; overflow: visible; }
 .main-story-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .main-story-card #main-story-card-content { min-height: 0; padding: 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -552,10 +558,10 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-phases li.active { color: var(--ink); background: color-mix(in srgb, var(--accent) 24%, var(--chip)); outline: 2px solid var(--accent); }
 .main-story-phases li.completed { color: var(--greenDk); }
 .main-story-objective { margin: 0 0 10px; border: 2px solid #d77b23; padding: 11px 12px; background: #fff8e9; color: #302414; border-radius: 12px; box-shadow: 0 3px 10px #6b42151f; }
-.main-story-objective span, .story-mission-callout > span { display: block; color: #8c4d12; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
-.main-story-objective strong, .story-mission-callout > strong { display: block; margin-top: 3px; color: #241b12; font-size: 17px; line-height: 1.35; }
-.main-story-objective p, .story-mission-callout > p { margin: 5px 0; color: #302414; font-size: 14px; font-weight: 650; line-height: 1.5; }
-.main-story-objective small, .story-mission-callout > small { display: block; color: #6e5337; font-size: 12px; line-height: 1.4; }
+.main-story-objective span { display: block; color: #8c4d12; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.main-story-objective strong { display: block; margin-top: 3px; color: #241b12; font-size: 17px; line-height: 1.35; }
+.main-story-objective p { margin: 5px 0; color: #302414; font-size: 14px; font-weight: 650; line-height: 1.5; }
+.main-story-objective small { display: block; color: #6e5337; font-size: 12px; line-height: 1.4; }
 .main-story-jobs { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .main-story-jobs li { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 4px; border-radius: 9px; background: var(--chip); color: var(--muted); font-size: 12px; }
 .main-story-jobs li span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.1); font-weight: 800; }
@@ -564,7 +570,7 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-card .tutorial-actions { position: sticky; bottom: 0; margin: 0 -2px -2px; padding: 10px 2px 2px; background: linear-gradient(transparent, var(--panel) 9px); }
 .main-story-unlocks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
 .main-story-unlocks span { padding: 5px 8px; border-radius: 999px; background: var(--chip); font-size: 13px; }
-.beta-feedback-button { pointer-events: auto; position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
+.beta-feedback-button { pointer-events: auto; position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, 'Gowun Dodum', sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
 .beta-feedback-button:hover { transform: translateY(-1px); background: #fff; }
 @media (max-width: 760px) { .beta-feedback-button { right: 8px; top: auto; bottom: 126px; padding: 9px; font-size: 12px; } }
 .tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.55; }
@@ -575,7 +581,7 @@ button, input { font-family: inherit; color: inherit; }
   .tutorial-card h2 { font-size: 19px; margin: 0 0 4px; }
   .tutorial-text { font-size: 15px; margin-bottom: 8px; }
   .tutorial-card.howto ul { font-size: 14px; line-height: 1.45; }
-  .main-story-card { max-height: calc(var(--hud-height, 100dvh) - 300px); }
+  .main-story-card { max-height: min(calc(var(--hud-height, 100dvh) - 300px), var(--main-story-room, 100dvh)); }
   .main-story-phases { display: flex; padding: 2px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; }
   .main-story-phases li { flex: 0 0 132px; scroll-snap-align: start; }
   .main-story-jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -585,6 +591,7 @@ button, input { font-family: inherit; color: inherit; }
 @media (prefers-reduced-motion: no-preference) { .tutorial-card { animation: tutorial-in .25s ease-out; } }
 @keyframes tutorial-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 #prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); pointer-events: auto; font-size: 18px; font-weight: var(--weight); background: var(--panel); border: none; border-radius: 999px; padding: 6px 20px 6px 8px; min-height: 46px; display: inline-flex; align-items: center; gap: 8px; box-shadow: var(--shadow-md); cursor: pointer; white-space: nowrap; max-width: calc(100vw - 32px); }
+#prompt.driving { bottom: 168px; }
 #prompt .k { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accentFg); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 #dialog { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); pointer-events: auto; }
 #dialogName { position: absolute; top: -14px; left: 50px; z-index: 1; color: #FFFFFF; font-size: 20px; font-weight: var(--weight); padding: 6px 20px; border-radius: 999px; transform: rotate(-4deg); box-shadow: var(--shadow-md); }
@@ -594,15 +601,15 @@ button, input { font-family: inherit; color: inherit; }
 .choice.on::before { content: ''; position: absolute; left: 12px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 8px solid var(--accent); }
 .choice.on { background: var(--chip); }
 #dialogChoice { top: auto; bottom: calc(100% + 18px); }
+.game-progress { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 8px; padding: 8px 14px; border-radius: 14px; background: rgba(255,250,240,.96); color: #2d251d; font-size: 14px; box-shadow: var(--shadow-md); }
+.game-progress b { font-size: 15px; }
+.game-progress-next { color: #8a5a12; font-weight: 700; }
 .npc-onboarding { margin-top: 10px; padding: 12px 16px; border-radius: 16px; background: rgba(255,250,240,.98); color: #2d251d; box-shadow: var(--shadow-md); }
 .npc-onboarding-speech { margin: 0; color: #2d251d; font-size: 15px; font-weight: 700; line-height: 1.5; white-space: pre-line; }
-.story-mission-callout { margin-top: 10px; padding: 10px 12px; border: 2px solid #d77b23; border-radius: 12px; background: #fff0cf; }
-.story-mission-jobs { list-style: none; margin: 9px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.story-mission-jobs li { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 5px 3px; border-radius: 8px; background: #fffaf0; color: #705b43; font-size: 11px; font-weight: 700; }
-.story-mission-jobs li span { width: 17px; height: 17px; flex: 0 0 17px; display: grid; place-items: center; border-radius: 50%; background: #ead9ba; }
-.story-mission-jobs li.active { color: #2d2115; outline: 2px solid #d77b23; background: #fff; }
-.story-mission-jobs li.done { color: var(--greenDk); }
 .npc-onboarding #dialogChoice { right: 12px; }
+.npc-onboarding.answer-only { padding: 0; background: none; box-shadow: none; }
+.npc-onboarding.answer-only #dialogChoice { position: static; }
+.npc-onboarding.answer-only .choice { width: 100%; padding: 10px 22px; text-align: center; }
 #dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 #dialogTalk .heard { margin: 0 0 0 20px; font-size: 15px; opacity: .8; }
 #dialogTalk .heard b { margin-right: 8px; }
@@ -634,6 +641,7 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-celebration-card p { line-height: 1.55; }
 .main-story-reward-list { display: grid; gap: 8px; margin: 18px 0; }
 .main-story-reward-list strong { padding: 12px; border: 2px solid #e7b43f; border-radius: 14px; background: #fff; font-size: 18px; }
+.main-story-treasure-note { margin: -8px 0 16px; font-size: 14px; color: #6b5317; line-height: 1.5; }
 .main-story-celebration-card section { padding: 14px; border-radius: 16px; background: #efe9ff; }
 .main-story-celebration-card section span { color: #66519c; font-size: 12px; font-weight: 900; }
 .main-story-celebration-card section h3 { margin: 4px 0; }
@@ -1048,7 +1056,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 @keyframes placeLabelFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @media (max-width: 760px) { .plabel-pill { font-size: 14px; gap: 6px; } .plabel-ico { width: 26px; height: 26px; } }
 
-#chatBox { position: static; width: min(380px, calc(100vw - 40px)); margin-top: auto; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+#chatBox { position: absolute; left: 20px; bottom: 112px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+/* Keep the send control above the decorative phone launcher while typing. */
+#chatBox.open { z-index: 14; }
 .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
 .chat-log li { align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
 .chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
@@ -1094,7 +1104,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .voice-device { display: flex; gap: 6px; align-items: center; }
 .voice-device select { font-family: inherit; font-size: 13px; max-width: 220px; border-radius: 10px; border: var(--edge); background: var(--panel); color: var(--fg); padding: 3px 6px; }
 .voice-device select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-@media (max-width: 760px) { #chatBox { width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
+@media (max-width: 760px) { #chatBox { bottom: 96px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
 
 /* ---------- 시작 화면 (제목 · 이어하기 · 냥시장 소개) ---------- */
 .portrait { display: block; border-radius: 50%; background: var(--areaBg); flex: none; }
@@ -1107,7 +1117,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .title-logo h1 span { color: var(--pink); font-size: 1.3em; }
 .title-kicker { display: inline-block; margin: 0 0 12px; background: var(--panel); color: var(--sub); border-radius: 999px; padding: 4px 16px; font-size: 16px; box-shadow: var(--shadow-md); }
 .title-heart { position: absolute; right: -0.4em; top: 38%; font-style: normal; color: var(--pink); font-size: clamp(32px, 5vw, 56px); text-shadow: 0 3px 0 var(--fg); animation: heartBeat 1.1s ease-in-out infinite; }
-.title-menu { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(380px, 100%); animation: titleIn .7s .15s cubic-bezier(.2,1.4,.4,1) both; }
+.title-menu { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(480px, 100%); animation: titleIn .7s .15s cubic-bezier(.2,1.4,.4,1) both; }
 .title-card { display: flex; align-items: center; gap: 14px; border: none; text-align: left; cursor: pointer; background: var(--panel); border-radius: 26px; padding: 12px 18px 12px 12px; box-shadow: var(--shadow-lg); transition: transform .1s; }
 .title-card:hover { transform: translateY(-2px); }
 .title-card:active { transform: translateY(2px); box-shadow: var(--shadow-sm); }
@@ -1121,11 +1131,19 @@ button.lotto-ball:hover { opacity: 0.85; }
 .title-start { width: 100%; }
 .title-note { margin: -2px 6px 0; font-size: 12px; color: var(--fg); text-align: center; background: rgba(255,250,234,.8); border-radius: 12px; padding: 6px 10px; }
 /* 계정 (로그인·회원가입) */
-.title-account { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.title-account .btn { padding: 7px 18px; font-size: 15px; }
-.title-account .who { padding: 6px 16px; font-size: 15px; }
+.title-account { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; width: 100%; }
+.title-account .btn { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 7px 12px; font-size: 15px; white-space: nowrap; }
+.title-account .btn.green { grid-column: 1 / -1; grid-row: 1; }
+.title-account .btn:not(.green) { grid-row: 2; }
+.title-account .who { grid-column: 1 / -1; justify-self: center; padding: 6px 16px; font-size: 15px; }
 .title-account .who b { font-weight: var(--weight); color: var(--accent); }
+@media (max-width: 560px) {
+  .title-menu { width: min(380px, 100%); }
+  .title-account .btn { padding-inline: 10px; font-size: 14px; }
+}
 .link-btn { background: none; border: none; padding: 0 0 0 4px; font: inherit; font-size: 13px; color: var(--sub); text-decoration: underline; cursor: pointer; pointer-events: auto; }
+/* 메인 스토리로 열리는 단추(자동 이동 · 내 차고): 잠긴 동안 회색, 누르면 해금 조건 토스트 */
+[data-story-locked] { opacity: .5; filter: grayscale(1); cursor: not-allowed; }
 .npc-edit-chip { margin-left: 4px; padding: 0 8px; border: 1px solid var(--sub); border-radius: 999px; background: none; font: inherit; font-size: 12px; line-height: 20px; color: var(--sub); cursor: pointer; pointer-events: auto; }
 .npc-edit-chip:hover { background: #00000014; }
 #authScreen { padding: 16px; }
@@ -1477,7 +1495,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .market-apply p { margin: 0; line-height: 1.6; }
 .server-market .earn-sum small, .server-market .earn-list span { font-size: 14px; }
 @media (max-width: 760px) {
-  #shopPanel:has(.server-market) { left: 12px; right: 12px; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; max-height: 88dvh; transform: none; padding: 16px; gap: 12px; border-radius: 22px; }
+  #shopPanel:has(.server-market) { left: 12px; right: 12px; top: auto; width: auto; max-height: 88dvh; transform: none; padding: 16px; gap: 12px; border-radius: 22px; }
   #shopPanel:has(.server-market) .shop-head { gap: 6px; padding-bottom: 12px; flex-wrap: wrap; }
   #shopPanel:has(.server-market) .shop-head h2 { flex-basis: 60%; font-size: 20px; }
   #shopPanel:has(.server-market) .shop-tabs .chip { padding: 7px 12px; font-size: 15px; }
@@ -1736,6 +1754,10 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-add input:focus-visible, .chat-send input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .phone-add .btn, .chat-send .btn { margin: 0; padding: 8px 14px; }
 .phone-hint { margin: 2px 6px; color: var(--sub); font-size: 13px; text-align: center; }
+.title-pick select { grid-column: 2 / 4; min-width: 0; width: 100%; border: 1px solid #E6D9C4; border-radius: 10px; background: #FFFBF3; padding: 6px 8px; font: inherit; font-size: 14px; }
+.title-pick small, .game-mastery small { grid-column: 2 / 4; }
+.game-mastery { cursor: default; }
+.game-mastery-steps { line-height: 1.5; }
 
 /* 🐞 폰 버그 · 의견 보내기 */
 .fb-tabs, .fb-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1819,6 +1841,9 @@ body.dusk .phone-screen { color: #3A3150; }
 .mail-row.unread { box-shadow: inset 3px 0 0 #EE7FA6, var(--shadow-sm); }
 .mail-row.unread b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #FF5A6E; vertical-align: middle; }
 .mail-row.read { opacity: .72; }
+.mail-attach { grid-column: 2 / span 2; justify-self: start; font-style: normal; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #E4F6D8; color: #3F7A22; }
+.mail-attach.claimed { background: var(--line, #eee); color: var(--sub); font-weight: 600; }
+p.mail-attach { margin: 4px auto 0; display: inline-block; font-size: 14px; padding: 4px 12px; }
 .mail-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-top: 38%; color: var(--fg); }
 .mail-empty .phone-icon { width: 76px; height: 76px; font-size: 36px; }
 .mail-empty b { font-size: 19px; font-weight: var(--weight); }
@@ -1842,6 +1867,10 @@ body.dusk .phone-screen { color: #3A3150; }
 .ranking-app .rank-list { flex: 1; max-height: none; margin: 0; padding-bottom: 6px; }
 .ranking-app .rank-list li { background: #fff; box-shadow: var(--shadow-sm); }
 .ranking-app .rank-list li.me { background: #FFE7A0; }
+.ranking-app .rank-period { gap: 8px; margin-bottom: 8px; }
+.ranking-app .rank-period .btn { flex: 1; padding: 6px 10px; font-size: 14px; }
+.rank-season { margin: 0 0 8px; font-size: 14px; text-align: center; }
+.rank-season small { display: block; font-size: 12px; color: var(--sub); line-height: 1.5; }
 
 /* 👕 옷장: 오른쪽 판 (왼쪽에 내 주민이 크게) */
 #hud > #shopPanel.wardrobe { left: auto; right: 20px; top: 20px; bottom: 20px; transform: none; width: min(420px, calc(var(--hud-width, 100vw) * 0.42)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 18px; z-index: 14; }
@@ -1945,7 +1974,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .hud-scale-setting :is(input, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 1100px) { #hud #help { display: none; } }
 @media (max-width: 760px) {
-  .hud-tl { left: 10px; top: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100% - 20px); }
+  .hud-tl { left: 10px; top: 12px; max-width: calc(100% - 20px); }
   .hud-status-row { gap: 6px; }
   #hud #zoneP { padding: 6px 8px; gap: 5px; font-size: 15px; }
   #hud #area { padding: 3px 5px; font-size: 12px; }
@@ -1957,6 +1986,7 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud #pad { right: 14px; bottom: 145px; width: 120px; height: 120px; } /* 휴대폰·E 버튼 위로 */
   #hud #pad .joystick-knob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
   #hud #prompt { bottom: 90px; font-size: 16px; white-space: normal; }
+  #hud #prompt.driving { bottom: 148px; }
   #hud .navigation-hud { top: auto; bottom: 270px; }
   .hud-menu-items { max-width: calc(var(--hud-width) - 146px); }
 }
@@ -2166,3 +2196,23 @@ body:has(#garage) #phoneBtn { display: none; }
 .survival-mode-actions .btn { display: flex; flex-direction: column; gap: 10px; padding: 24px 16px; }
 .survival-mode-actions small { font-size: 12px; font-weight: 400; }
 @media(max-width:600px) { .survival-mode-actions { grid-template-columns: 1fr; } }
+/* Survival rankings use one bounded window, including long six-player team names. */
+.survival-ranking-overlay{position:fixed;inset:0;z-index:5000;background:rgba(20,32,42,.6);display:grid;place-items:center;padding:20px;pointer-events:auto}
+.survival-ranking-panel{width:min(720px,100%);max-height:calc(100dvh - 40px);overflow:auto;text-align:left}
+.survival-ranking-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.survival-ranking-heading h2{margin:0}
+.survival-rank-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.survival-rank-filters select{max-width:100%;padding:10px;border:2px solid #d2d8bd;border-radius:12px;background:#fffdf2;font:inherit;color:#435548}
+.survival-rank-rule{font-size:13px;line-height:1.7;opacity:.8}
+.survival-my-rank{padding:12px 14px;background:#e2edce;border-radius:12px;margin:14px 0;font-weight:bold;color:#435548}
+.survival-ranking-list{max-height:330px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.survival-ranking-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 8px;border-bottom:1px solid #d7decd}
+.survival-ranking-row.mine{background:#eff4df;border-radius:10px}
+.survival-ranking-row strong{display:block;overflow-wrap:anywhere}
+.survival-ranking-row small{display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:4px}
+.survival-rank-number{color:#7c8d4e;font-size:20px}
+.survival-reward-guide{margin-top:16px;font-size:13px;line-height:1.7}
+.survival-reward-guide summary{cursor:pointer;font-weight:bold}
+.survival-ranking-content .btn-row{margin:0;gap:8px}
+.phone-body .survival-ranking-row{gap:6px;padding:10px 2px;font-size:13px}
+@media(max-width:540px){.survival-ranking-overlay{padding:10px}.survival-ranking-panel{padding:18px;max-height:calc(100dvh - 20px)}.survival-ranking-row{gap:8px;font-size:13px}.survival-ranking-heading h2{font-size:21px}}

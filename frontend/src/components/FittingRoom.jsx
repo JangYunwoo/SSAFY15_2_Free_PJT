@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, fittingOutfit } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
 
-// 👗 피팅룸 (성수 편집샵 · 회원): 여러 벌을 겹쳐 입어 보고 없는 것만 한 번에 사서 그대로 입기
+// 👗 피팅룸 (성수 옷가게 · 회원): 여러 벌을 겹쳐 입어 보고 없는 것만 한 번에 사서 그대로 입기
 //  들어오기 전 착장 위에 입어 본 것만 덮어 미리보기 · 같은 부위는 바꿔 입고 한벌옷 ↔ 상의/하의는 부위 규칙(wearPatch) 그대로
 //  입어 본 순서를 기억해 하나를 벗으면 그 옷 때문에 벗겨졌던 부위도 되돌아옴 · 사지 않고 나가면 원래 착장 (미리보기만 지움)
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
 const TITLES = Object.fromEntries(WEAR_SLOTS);
-const icons = { top: '👕', bottom: '👖', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒' };
+const icons = { top: '👕', bottom: '👖', belt: '🎗️', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', backAcc: '🎒' };
 
 
 export default function FittingRoom({ engine, player }) {
@@ -24,6 +24,8 @@ export default function FittingRoom({ engine, player }) {
   const short = Math.max(0, cost - player.coins);
   useEffect(() => { engine.previewLook(outfit); }, [engine, outfit]);
   useEffect(() => () => engine.previewLook({}), [engine]); // 사지 않고 나가면 원래 착장으로
+  // 천막 친 탈의실 배경 (가게 · 다른 주민 안 보임) · 상점 탭으로 돌아가거나 가게를 나가면 되돌림
+  useEffect(() => { engine.fittingRoom?.(true); return () => engine.fittingRoom?.(false); }, [engine]);
 
   const tryOn = (id) => {
     setMessage('');

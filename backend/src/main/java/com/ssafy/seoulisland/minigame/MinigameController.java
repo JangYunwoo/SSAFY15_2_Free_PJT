@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.minigame.MinigameDtos.Played;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ranking;
+import com.ssafy.seoulisland.minigame.MinigameDtos.StartRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitResult;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
@@ -24,7 +26,9 @@ import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
  * <pre>
  * POST /api/v1/games/{id}/start                       → 200 { ticketId, gameId, seed, startedAt }
  * POST /api/v1/games/{id}/results { ticketId, score } → 200 { accepted, reason, message, score, best, newBest, coins, capped, coinBalance }
- * GET  /api/v1/games/{id}/rankings?size=10            → 200 { gameId, items: [{ rank, nickname, score }], me } (손님도 · me 는 로그인했을 때만)
+ * GET  /api/v1/games/played                          → 200 { games: ["kpop", ...] } (끝까지 해 본 게임 · 메인 스토리 추천용)
+ * GET  /api/v1/games/{id}/rankings?size=10&period=all → 200 { gameId, items: [{ rank, nickname, score }], me, period, season, seasonEndsAt }
+ *                                                       (손님도 · me 는 로그인했을 때만 · period=season 이면 이번 시즌 순위)
  * </pre>
  * 코인은 서버가 점수로 계산한다 (GameCatalog.coinsFor). 검증에 걸린 판도 200 · accepted=false 로 답한다.
  */
@@ -38,14 +42,20 @@ public class MinigameController {
     }
 
     @PostMapping("/{id}/start")
-    Ticket start(@CurrentPlayer PlayerPrincipal me, @PathVariable String id) {
-        return service.start(me.playerId(), id);
+    Ticket start(@CurrentPlayer PlayerPrincipal me, @PathVariable String id, @RequestBody(required = false) StartRequest body) {
+        return service.start(me.playerId(), id, body == null ? null : body.inputMode());
+    }
+
+    @GetMapping("/played")
+    Played played(@CurrentPlayer PlayerPrincipal me) {
+        return new Played(service.played(me.playerId()));
     }
 
     @GetMapping("/{id}/rankings")
-    Ranking ranking(@PathVariable String id, @RequestParam(defaultValue = "10") int size, Authentication auth) {
+    Ranking ranking(@PathVariable String id, @RequestParam(defaultValue = "10") int size, @RequestParam(defaultValue = "all") String period,
+            Authentication auth) {
         UUID me = auth != null && auth.getPrincipal() instanceof PlayerPrincipal p ? p.playerId() : null;
-        return service.ranking(id, size, me);
+        return service.ranking(id, size, me, period);
     }
 
     @PostMapping("/{id}/results")

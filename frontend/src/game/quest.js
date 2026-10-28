@@ -13,7 +13,7 @@ import { createQuestMarker, questMarkerHeight } from './questMarker.js';
 import { nearLandmark } from './seoulMap.js';
 
 // ============================================================
-//  MVP 2 과일 심부름: 경동시장 청과상 보리에게 퀘스트 받기 → 시장 둘레 풀밭에서 과일 줍기 → 보리에게 가져다주기
+//  MVP 2 과일 심부름: 농부의마켓 청과상 보리에게 퀘스트 받기 → 시장 둘레 풀밭에서 과일 줍기 → 보리에게 가져다주기
 //  퀘스트 내용·과일 자리·수량·보상은 모두 서버(questApi)가 정함. 여기는 보여 주기만
 //  서버에 연결하지 못하면 보리가 "지금은 심부름을 줄 수 없어요"라고 말함
 //  ui.quest: HUD 진행 표시 { title, current, target, status }
@@ -21,9 +21,9 @@ import { nearLandmark } from './seoulMap.js';
 const GIVER = {
   name: '청과상 보리', tag: '#E0703A',
   look: npcLook({ shirt: '#ff9f43', pants: '#6b4a33', hair: '#3b2416', skin: '#f2c29b', hairStyle: 'short' }),
-  ...(([x, z]) => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }))(nearLandmark('gyeongdong', 39.5, -8.8)), // 서버 npc_definitions FRUIT_GUIDE 와 같은 자리 (V67: 커진 경동시장 출입구 동쪽 풀밭 · 차도 경계 0.6칸+)
+  ...(([x, z]) => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }))(nearLandmark('gyeongdong', 39.5, -8.8)), // 서버 npc_definitions FRUIT_GUIDE 와 같은 자리 (V67: 커진 농부의마켓 출입구 동쪽 풀밭 · 차도 경계 0.6칸+)
 };
-const MARKET = nearLandmark('gyeongdong', 37.5, -13.5); // 경동시장 가운데 (주인이 바라보는 쪽)
+const MARKET = nearLandmark('gyeongdong', 37.5, -13.5); // 농부의마켓 가운데 (주인이 바라보는 쪽)
 const COLLECTING = ['ACCEPTED', 'IN_PROGRESS'];
 const ACTIVE = [...COLLECTING, 'READY_TO_CLAIM'];
 
@@ -40,11 +40,12 @@ export class FruitQuest {
     window.addEventListener('focus', this.onFocus);
     this.onCoins = null;   // 보상 받은 뒤 서버가 알려 준 벨 잔액을 반영할 곳
     // 청과상 주인
+    Object.assign(GIVER, world.gyeongdongQuestSpot || {});
     const face = Math.atan2(MARKET[0] - GIVER.x, MARKET[1] - GIVER.z);
     this.giver = new Villager(world, GIVER, GIVER.x, GIVER.z, face);
     world.villagers.push(this.giver);
     // questCode·giver·place: 퀘스트 수첩의 '누가 주는지'와 '지도에서 보기'가 씀 (서버가 퀘스트에 NPC·장소를 주면 그걸로 바꿈)
-    this.giverIt = { x: GIVER.x, z: GIVER.z, r: 1.8, label: `${GIVER.name}에게 말 걸기 · 과일 심부름`, kind: 'quest', questCode: FRUIT_QUEST, giver: GIVER.name, place: '경동시장' };
+    this.giverIt = { x: GIVER.x, z: GIVER.z, r: 1.8, label: `${GIVER.name}에게 말 걸기 · 과일 심부름`, kind: 'quest', questCode: FRUIT_QUEST, giver: GIVER.name, place: '농부의마켓' };
     world.interactables.push(this.giverIt);
     this.marker = createQuestMarker(); world.scene.add(this.marker.sprite);
     // 과일 (자리는 서버가 알려 줌 → load 에서 만듦)
@@ -163,10 +164,10 @@ export class FruitQuest {
   talk() {
     const base = { name: this.giverIt.giver, tag: GIVER.tag };
     if (!this.owner) return { ...base, lines: ['과일 심부름은 회원에게 맡기고 있어요.', '시작 화면에서 로그인한 뒤 다시 와 주세요!'] };
-    if (!this.ready) return { ...base, lines: ['어서 와요! 경동시장 청과상 보리예요.', '미안해요, 지금은 심부름 장부를 못 찾겠어요.\n조금 있다 다시 와 줄래요?'] };
+    if (!this.ready) return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', '미안해요, 지금은 심부름 장부를 못 찾겠어요.\n조금 있다 다시 와 줄래요?'] };
     const r = this.run, reward = this.quest.rewardCoins, target = this.quest.objectiveConfig.targetCount;
     if (!r) {
-      return { ...base, lines: ['어서 와요! 경동시장 청과상 보리예요.', `시장 둘레 풀밭에 과일이 떨어져 있어요.\n${target}개만 주워다 줄래요? ${reward}벨 줄게요!`],
+      return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', `광장 분수 둘레에 과일이 떨어져 있어요.\n${target}개만 주워다 줄래요? ${reward}벨 줄게요!`],
         choices: ['할게요!', '다음에'], onChoose: (c) => (c === 'yes' ? this.accept() : toast('언제든 다시 와요!')) };
     }
     if (r.status === 'READY_TO_CLAIM') return { ...base, lines: [`와, ${r.targetCount}개 다 모았네요!`, `과일을 전달하면 ${r.rewardCoins}벨을 드릴게요!`], after: () => this.claim() };

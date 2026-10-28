@@ -82,6 +82,60 @@ class GameTicketApiTest {
         return UUID.fromString(r.body().path("ticketId").asString());
     }
 
+    @Test
+    void cameraGameRecordsSelectedInputMode() throws Exception {
+        Res r = send("POST", "/api/v1/games/kpop/start", Map.of("inputMode", "MEDIAPIPE"), me);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        UUID ticket = UUID.fromString(r.body().path("ticketId").asString());
+        assertThat(db.sql("SELECT input_mode FROM minigame_runs WHERE id=?").param(ticket).query(String.class).single())
+                .isEqualTo("MEDIAPIPE");
+    }
+
+    UUID start(String game, String inputMode) throws Exception {
+        Res r = send("POST", "/api/v1/games/" + game + "/start", Map.of("inputMode", inputMode), me);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        return UUID.fromString(r.body().path("ticketId").asString());
+    }
+
+    @Test
+    void 카메라_게임을_손_인식으로_한_판은_벨_4배_키보드와_카메라없는_게임은_그대로() throws Exception {
+        UUID hand = start("fruit", "MEDIAPIPE");
+        age(hand, 50);
+        Res r = submit("fruit", hand, 120, null);
+        assertThat(r.body().path("coins").asLong()).isEqualTo(480);
+        assertThat(r.body().path("message").asString()).contains("×4");
+
+        UUID keyboard = start("fruit", "KEYBOARD");
+        age(keyboard, 50);
+        assertThat(submit("fruit", keyboard, 120, null).body().path("coins").asLong()).isEqualTo(120);
+
+        UUID noCamera = start("bug", "MEDIAPIPE"); // 화면이 MEDIAPIPE 라고 해도 카메라 없는 게임은 배수 없음
+        age(noCamera, 50);
+        assertThat(submit("bug", noCamera, 100, null).body().path("coins").asLong()).isEqualTo(100);
+        assertThat(balance()).isEqualTo(100 + 480 + 120 + 100);
+    }
+
+    @Test
+    void 손_인식_4배도_하루_한도는_그대로() throws Exception {
+        UUID hand = start("kpop", "MEDIAPIPE");
+        age(hand, 60);
+        Res r = submit("kpop", hand, 1000, null); // 1000 × 4 = 4000 → 하루 한도 3000
+        assertThat(r.body().path("coins").asLong()).isEqualTo(3000);
+        assertThat(r.body().path("capped").asBoolean()).isTrue();
+    }
+
+    @Test
+    void 끝까지_해_본_게임만_played_에_나온다() throws Exception {
+        UUID done = start("kpop", "KEYBOARD");
+        age(done, 60);
+        submit("kpop", done, 10, null);
+        start("parade", "MEDIAPIPE"); // 아직 열린 판
+        start("fruit", "MEDIAPIPE"); // parade 판은 ABANDONED 로 닫힘 → 해 본 판 아님
+        Res r = send("GET", "/api/v1/games/played", null, me);
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.body().path("games").toString()).isEqualTo("[\"kpop\"]");
+    }
+
     /** 티켓을 받은 지 seconds 초 지난 것처럼 */
     void age(UUID ticket, int seconds) {
         db.sql("UPDATE minigame_runs SET started_at = started_at - make_interval(secs => ?) WHERE id=?").params(seconds, ticket).update();
@@ -118,6 +172,28 @@ class GameTicketApiTest {
         assertThat(balance()).isEqualTo(220);
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='GAME_REWARD' AND amount=120").param(me.id())
                 .query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void 인정한_판만_게임_경험치가_쌓이고_내_진행에_보인다() throws Exception {
+        UUID t = start("fruit");
+        age(t, 50);
+        submit("fruit", t, 120, null);
+        submit("fruit", t, 120, null); // 재전송: 다시 안 쌓임
+        UUID fast = start("fruit");
+        submit("fruit", fast, 120, null); // too_fast 거절: 경험치 없음
+        Res one = send("GET", "/api/v1/me/games/fruit/progress", null, me);
+        assertThat(one.status()).as(one.body().toString()).isEqualTo(200);
+        assertThat(one.body().path("xp").asInt()).isEqualTo(16);
+        assertThat(one.body().path("plays").asInt()).isEqualTo(1);
+        assertThat(one.body().path("best").asInt()).isEqualTo(120);
+        assertThat(one.body().path("tier").asString()).isEqualTo("BRONZE");
+        assertThat(one.body().path("nextMilestone").path("level").asInt()).isEqualTo(10);
+        Res all = send("GET", "/api/v1/me/games/progress", null, me);
+        assertThat(all.status()).isEqualTo(200);
+        assertThat(all.body().path("items").size()).isGreaterThan(20);
+        assertThat(send("GET", "/api/v1/me/games/nope/progress", null, me).status()).isEqualTo(400);
+        assertThat(send("GET", "/api/v1/me/games/progress", null, null).status()).isEqualTo(401);
     }
 
     @Test

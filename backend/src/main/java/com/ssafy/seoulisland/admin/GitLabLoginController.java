@@ -57,6 +57,7 @@ public class GitLabLoginController {
     private final GitLabProperties gitlab;
     private final GitLabAdminAccounts accounts;
     private final GitLabAccountService gameAccounts;
+    private final AdminProgressFill progressFill;
     private final AuthService auth;
     private final JsonMapper json;
     private final Environment environment;
@@ -64,10 +65,12 @@ public class GitLabLoginController {
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     public GitLabLoginController(GitLabProperties gitlab, GitLabAdminAccounts accounts,
-            GitLabAccountService gameAccounts, AuthService auth, JsonMapper json, Environment environment) {
+            GitLabAccountService gameAccounts, AdminProgressFill progressFill, AuthService auth, JsonMapper json,
+            Environment environment) {
         this.gitlab = gitlab;
         this.accounts = accounts;
         this.gameAccounts = gameAccounts;
+        this.progressFill = progressFill;
         this.auth = auth;
         this.json = json;
         this.environment = environment;
@@ -129,6 +132,7 @@ public class GitLabLoginController {
             return;
         }
         PlayerPrincipal principal = gameLogin ? gameAccounts.signIn(username) : accounts.signIn(username);
+        progressFill.afterLogin(principal.playerId()); // 관리자면 미션 · F1 · 경험치를 다 깬 상태로
         Authentication authentication = auth.authenticationFor(principal);
         request.changeSessionId(); // 로그인 전 세션 id 를 그대로 쓰지 않게
         SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();

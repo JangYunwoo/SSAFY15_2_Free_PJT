@@ -86,7 +86,10 @@ export function trackInfo(layout: TrackLayout): Omit<TrackInfo, 'refLap'> {
   const xs = m.map((q) => q[0]), zs = m.map((q) => q[1]);
   const minX = Math.min(...xs), minZ = Math.min(...zs), span = Math.max(Math.max(...xs) - minX, Math.max(...zs) - minZ, 1);
   const outline = m.map(([x, z]) => [Math.round(((x - minX) / span) * 1000) / 1000, Math.round(((z - minZ) / span) * 1000) / 1000] as [number, number]);
-  return { km, corners, longestStraightM: Math.round(longest), highSpeedShare: Math.round(high * 100) / 100, minRadiusM: minR, difficulty, character, overtaking: over, roadWidth: width, outline };
+  // 코스에 정해 둔 카드 값 (실제 서킷 모양 카트 코스): 축척 코너 수 · 난이도
+  if (layout.card?.corners !== undefined) corners = layout.card.corners;
+  const shownDifficulty = layout.card?.difficulty ?? difficulty;
+  return { km, corners, longestStraightM: Math.round(longest), highSpeedShare: Math.round(high * 100) / 100, minRadiusM: minR, difficulty: shownDifficulty, character, overtaking: over, roadWidth: width, outline };
 }
 
 const maps = readMaps();

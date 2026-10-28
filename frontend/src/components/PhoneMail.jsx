@@ -3,10 +3,12 @@ import { createPortal } from 'react-dom';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { mailApi } from '../api/mailApi.js';
+import { mainStory } from '../game/mainStory.js';
 
 // ✉️ 폰 메일함 (회원만, 서버 /api/v1/me/mail)
 //  서버가 넣어 둔 알림을 보여 줌. 새 메일은 섬 WebSocket { t:mail } → ui.socialEvent 로 와서 다시 불러옴
 //  누르면 읽음 처리 + 화면 가운데 읽기 창 (전체 내용) → 관련 화면 버튼 (친구 · 벨 내역)
+//  벨이 첨부된 메일(생활 정착 지원금 …)은 읽기 창의 [받기] 로 지갑에 넣는다 (서버 POST /me/mail/{id}/claim)
 
 const KINDS = {
   FRIEND_REQUEST: { icon: '👥', tone: 'sky' },
@@ -19,6 +21,7 @@ const KINDS = {
   DESIGN_REVIEWED: { icon: '🎨', tone: 'coral' },
   ADMIN_NOTICE: { icon: '📢', tone: 'sky' },
   TICKET_REPLY: { icon: '🐞', tone: 'coral' },
+  STORY_REWARD: { icon: '🎁', tone: 'green' },
 };
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
 // 읽기 창 아래 '바로 가기' 버튼 (없으면 닫기만)
@@ -88,6 +91,24 @@ function Mailbox({ engine }) {
     } catch (e) { sfx.miss(); toast(why(e)); }
     finally { setBusy(false); }
   };
+  // 첨부 벨 받기: 지갑 · 메인 스토리(4/4 농사 다음 순서) 새로 고침
+  const claim = async (m) => {
+    if (busy || !m.attachment || m.attachment.claimed) return;
+    setBusy(true);
+    const patch = (x) => (x && x.id === m.id ? { ...x, read: true, attachment: { ...x.attachment, claimed: true } } : x);
+    try {
+      const r = await mailApi.claim(m.id);
+      setState((s) => ({ ...s, unread: r.unread, items: s.items.map(patch) }));
+      setReading(patch);
+      sfx.coin(); toast(`🎁 ${Number(r.coins).toLocaleString()}벨을 받았어요`);
+      void engine.refreshWallet?.()?.catch?.(() => {});
+      void mainStory.refresh().catch(() => {});
+      engine.refreshSocial();
+    } catch (e) {
+      sfx.miss(); toast(why(e));
+      if (e?.code === 'MAIL_ALREADY_CLAIMED') { setState((s) => ({ ...s, items: s.items.map(patch) })); setReading(patch); }
+    } finally { setBusy(false); }
+  };
   const more = async () => {
     const last = state.items?.[state.items.length - 1];
     if (!last || busy) return;
@@ -111,17 +132,18 @@ function Mailbox({ engine }) {
             <b>{m.title}</b>
             <time dateTime={m.at}>{ago(m.at)}</time>
             <small>{m.body}</small>
+            {m.attachment && <em className={`mail-attach${m.attachment.claimed ? ' claimed' : ''}`}>🎁 {Number(m.attachment.coins).toLocaleString()}벨 {m.attachment.claimed ? '받음' : '받기 전'}</em>}
           </button>
         );
       })}
       {state.more && <button type="button" className="btn mail-more" disabled={busy} onClick={more}>이전 메일</button>}
-      {reading && <MailReader engine={engine} mail={reading} onClose={() => setReading(null)} />}
+      {reading && <MailReader engine={engine} mail={reading} busy={busy} onClaim={() => claim(reading)} onClose={() => setReading(null)} />}
     </div>
   );
 }
 
 // 화면 가운데 읽기 창 — 폰 안 작은 칸 대신 큰 글씨로 전체 내용 (HUD 밖 body 에 띄움)
-function MailReader({ engine, mail, onClose }) {
+function MailReader({ engine, mail, busy, onClaim, onClose }) {
   const ref = useRef(null);
   const closeRef = useRef(null);
   useEffect(() => {
@@ -142,8 +164,14 @@ function MailReader({ engine, mail, onClose }) {
       <h2 id="mail-reader-title">{mail.title}</h2>
       <time dateTime={mail.at}>{new Date(mail.at).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} · {ago(mail.at)}</time>
       <p className="mail-reader-body">{mail.body}</p>
+      {mail.attachment && <p className={`mail-attach${mail.attachment.claimed ? ' claimed' : ''}`}>
+        🎁 첨부 <i className="coin" />{Number(mail.attachment.coins).toLocaleString()}벨{mail.attachment.claimed ? ' · 받았어요' : ''}
+      </p>}
       <div className="exit-confirm-actions">
         <button ref={closeRef} type="button" className="btn" onClick={close}>닫기 <kbd>Esc</kbd></button>
+        {mail.attachment && !mail.attachment.claimed && <button type="button" className="btn green" disabled={busy} onClick={() => { sfx.click(); onClaim(); }}>
+          🎁 {Number(mail.attachment.coins).toLocaleString()}벨 받기
+        </button>}
         {go && <button type="button" className="btn green" onClick={jump}>{go.label}</button>}
       </div>
     </dialog>,

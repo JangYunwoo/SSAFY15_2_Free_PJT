@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { GYEONGDONG_MARKET_PLAN } from '../src/game/gyeongdongMarketPlan.js';
+
+const P = GYEONGDONG_MARKET_PLAN;
+const SCALE = 1.5, CENTER = [62.5, -26.5]; // 부지 가운데 (landmarkSites dx · dz 를 반영한 섬 좌표)
+
+test('농부의마켓은 23×23 정사각형 광장 · 서쪽 목문 입구', () => {
+  const sites = readFileSync(new URL('../src/data/landmarkSites.js', import.meta.url), 'utf8');
+  assert.match(sites, /gyeongdong: \{[^\n]+size: \[11\.5, 11\.5\][^\n]+door: \[-4, 0\][^\n]+dx: 6, dz: -6\.5/);
+  assert.ok(Math.abs(P.half * SCALE - 11.5) < 0.01, '한 변 23');
+  assert.deepEqual(P.bounds, { x0: -P.half, x1: P.half, z0: -P.half, z1: P.half });
+  assert.ok(P.entrance.x < -P.half + 0.5, '입구는 서쪽 면');
+});
+
+test('일곱 노점은 품목 · 차양이 모두 다르고 북 · 동 · 남 세 면 테두리에서 안쪽을 봄', () => {
+  const stalls = P.stalls;
+  assert.equal(stalls.length, 7);
+  assert.equal(new Set(stalls.map((s) => s.id)).size, 7);
+  assert.equal(new Set(stalls.map((s) => s.name)).size, 7);
+  assert.equal(new Set(stalls.map((s) => s.awning.join('/'))).size, 7);
+  const face = (s) => (s.z < -6 ? 'N' : s.z > 6 ? 'S' : s.x > 6 ? 'E' : 'W');
+  assert.deepEqual([...new Set(stalls.map(face))].sort(), ['E', 'N', 'S']);
+  for (const s of stalls) {
+    // 앞(+z 를 rot 만큼 돌린 쪽)이 광장 가운데를 봄
+    const fx = Math.sin(s.rot), fz = Math.cos(s.rot);
+    assert.ok(fx * -s.x + fz * -s.z > 0, `${s.id} 앞이 가운데`);
+  }
+});
+
+test('가운데는 분수 · 분수와 노점 · 먹거리 · 자판기 사이는 한 바퀴 돌 만큼 비움', () => {
+  const clear = P.clearRing;
+  assert.ok(clear - P.fountain.r >= 2.2, '분수 둘레 통로 폭 (모델 단위)');
+  const things = [...P.stalls.map((s) => [s.x, s.z, 1.15]), ...P.food.tables.map(([x, z]) => [x, z, 0.75 + 0.72]), ...P.vending.map(([x, z]) => [x, z, 0.4]), [...P.trash, 0.3]];
+  for (const [x, z, r] of things) assert.ok(Math.hypot(x, z) - r >= clear, `${x},${z}`);
+  const market = readFileSync(new URL('../src/game/gyeongdongMarket.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(market, /addPottery|addJar|옹기/, '옹기 · 장독 진열 없음');
+  assert.match(market, /benchSpot\(l\.x \+ Math\.cos\(a\)/, '분수 가장자리 앉기');
+});
+
+test('채소 상인은 기존 농장 판매창에 연결되고 야간 전구는 가로등 상태를 따른다', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const world = readFileSync(new URL('../src/game/world.js', import.meta.url), 'utf8');
+  const market = readFileSync(new URL('../src/game/gyeongdongMarket.js', import.meta.url), 'utf8');
+  assert.match(engine, /nearest\.kind === 'marketFarmShop'.+openShopPanel\('farmshop'\)/);
+  assert.match(world, /marketBulbMats.+LAMP_DIM.+LAMP_LIT/);
+  assert.match(market, /new THREE\.InstancedMesh\([^\n]+bulbMat/);
+  assert.match(market, /flagSets = colors\.map\([^\n]+InstancedMesh/);
+  assert.equal(P.features.tables, P.food.tables.length);
+  assert.equal(P.features.tableSeats, 9);
+  assert.match(market, /benchSpot\(.+\[0\]\)/);
+});
+
+test('과일 퀘스트 상인 DB 좌표는 청과 노점 앞과 일치하고 과일은 분수 둘레 통로에', () => {
+  const guide = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261028041721__move_fruit_guide_to_market_stall.sql', import.meta.url), 'utf8');
+  const [lx, lz] = P.fruitSeller;
+  const m = guide.match(/\{"x":([\d.-]+),"y":0,"z":([\d.-]+)\}/);
+  assert.ok(m);
+  assert.ok(Math.abs(Number(m[1]) - (CENTER[0] + lx * SCALE)) < 1e-6 && Math.abs(Number(m[2]) - (CENTER[1] + lz * SCALE)) < 1e-6);
+  const fruit = P.stalls.find((s) => s.id === 'fruit');
+  assert.ok(Math.hypot(lx - fruit.x, lz - fruit.z) < 2.6, '보리는 청과 노점 바로 앞');
+  const spots = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261028063116__gyeongdong_square_fruit_spots.sql', import.meta.url), 'utf8');
+  const pts = [...spots.matchAll(/\('FRUIT_\d+',([\d.-]+),([\d.-]+)\)/g)].map((x) => [Number(x[1]), Number(x[2])]);
+  assert.equal(pts.length, 10);
+  for (const [x, z] of pts) {
+    const r = Math.hypot(x - CENTER[0], z - CENTER[1]) / SCALE;
+    assert.ok(r > P.fountain.r + 0.6 && r < P.clearRing, `${x},${z} 분수 둘레 통로`);
+  }
+});

@@ -5,8 +5,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
-// Value: protects=Kimssafy's dialogue renders the repeated mission and all four livelihood states as accessible content; fails_when=the callout or job list is removed/miswired; why_new=mainStory.test.js covers data only, not JSX consumption; seam=none; no_claim=visual contrast and responsive layout (SSR structure only)
-test('Kimssafy dialogue renders a readable mission callout and all livelihood jobs', async () => {
+// Value: protects=conversation stays focused on Kimssafy's speech and response buttons instead of duplicating the HUD mission card; fails_when=the large mission callout returns inside dialogue; why_new=the HUD card owns progress details; seam=none; no_claim=visual contrast and responsive layout
+test('Kimssafy dialogue omits the duplicate mission panel and keeps only response actions', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
@@ -25,12 +25,47 @@ test('Kimssafy dialogue renders a readable mission callout and all livelihood jo
     }));
 
     assert.match(html, /aria-label="김싸피 메인 스토리 안내"/);
-    assert.match(html, /2단계 · 먹고살기 · 현재 목표/);
-    assert.match(html, /먹고살기 2\/4 · 미니게임/);
-    assert.match(html, /aria-label="현재 단계 진행 체크리스트"/);
-    for (const label of ['배달', '미니게임', '낚시', '농사']) assert.match(html, new RegExp(label));
-    assert.match(html, /class="done"/);
-    assert.match(html, /class="active"/);
+    assert.doesNotMatch(html, /story-mission-callout/);
+    assert.doesNotMatch(html, /현재 단계 진행 체크리스트/);
+    assert.doesNotMatch(html, /먹고살기 2\/4 · 미니게임/);
+    assert.match(html, /npc-onboarding-speech/);
+  } finally {
+    await vite.close();
+  }
+});
+
+// Value: protects=the answer CTA appears only after every character of Kimssafy's guidance is visible; fails_when=the CTA overlays an unfinished line again; why_new=this timing is assembled in engine state, not Dialog JSX; seam=engine source contract; no_claim=frame timing
+test('Kimssafy response actions wait until the final dialogue line is fully shown', async () => {
+  const source = await readFile(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(source, /onboarding:\s*last \? dialog\.onboarding \|\| null : null/);
+});
+
+// Value: protects=the current onboarding step replaces the repeated stock greeting with actionable guidance; fails_when=mainStory speech moves back to a secondary panel; why_new=copy tests do not cover engine wiring; seam=engine source contract; no_claim=server progression
+test('Kimssafy speaks the current main-story guidance as the dialogue line', async () => {
+  const source = await readFile(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(source, /opened\.lines = \[storyGuide\.speech\]; opened\.i = 0; opened\.shown = 0/);
+  assert.match(source, /opened\.onboarding = \{ \.\.\.storyGuide, speech: '' \}/);
+});
+
+// Value: protects=the story answer replaces the empty strip below Kimssafy's bubble; fails_when=the global absolute choice style moves it back above the dialogue; why_new=main-story guidance intentionally clears secondary speech; seam=Dialog markup and CSS; no_claim=exact rendered pixels
+test('Kimssafy story answer sits in normal flow directly below the dialogue', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
+    const html = renderToStaticMarkup(React.createElement(Dialog, {
+      engine: { npcButton() {}, interact() {} },
+      dialog: {
+        name: '김싸피', tag: '#3F6FD8', text: '이제 큰 지도를 열어 봐.',
+        onboarding: { speech: '', mission: null, buttons: [{ action: 'main_story_accept', label: '지도를 열어볼게' }] },
+      },
+    }));
+    const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+
+    assert.match(html, /class="npc-onboarding answer-only"/);
+    assert.match(html, />지도를 열어볼게<\/button>/);
+    assert.doesNotMatch(html, /npc-onboarding-speech/);
+    assert.match(css, /\.npc-onboarding\.answer-only #dialogChoice\s*\{[^}]*position:\s*static;/);
+    assert.match(css, /\.npc-onboarding\.answer-only \.choice\s*\{[^}]*width:\s*100%;[^}]*text-align:\s*center;/);
   } finally {
     await vite.close();
   }
@@ -75,15 +110,16 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.main-story-card\s*\{[^}]*overflow:\s*hidden;/);
   assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/);
-  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-card\s*\{[^}]*max-height:\s*calc\(var\(--hud-height, 100dvh\) - 300px\);/);
+  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-card\s*\{[^}]*max-height:\s*min\(calc\(var\(--hud-height, 100dvh\) - 300px\), var\(--main-story-room/);
+  assert.match(css, /\.main-story-card\s*\{[^}]*max-height:\s*min\(520px, var\(--main-story-room/);
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
 });
 
-// Value: protects=chat and reaction controls stay visible below the expanded story without covering it; fails_when=chat is hidden or absolutely overlaps the card again; why_new=players need both controls at once; seam=style.css; no_claim=exact pixel gap
-test('expanded story panel and chat share the bounded HUD column', async () => {
+// Value: protects=chat remains available independently of the expandable story sidebar; seam=style.css; no_claim=exact pixel gap
+test('expanded story panel does not clip the independent chat controls', async () => {
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(css, /\.hud-tl\s*\{[^}]*bottom:[^;}]+;[^}]*display:\s*flex;[^}]*overflow:\s*hidden;/);
-  assert.match(css, /#chatBox\s*\{[^}]*position:\s*static;[^}]*margin-top:\s*auto;/);
+  assert.doesNotMatch(css.match(/\.hud-tl\s*\{([^}]+)\}/)[1], /overflow:\s*hidden/);
+  assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*112px;/);
   assert.doesNotMatch(css, /#hud:has\(\.main-story-card:not\(\.collapsed\)\) #chatBox\s*\{[^}]*display:\s*none;/);
 });
 
@@ -94,6 +130,13 @@ test('main story panel exposes an accessible collapse and reopen control', async
   assert.match(source, /aria-controls="main-story-card-content"/);
   assert.match(source, /collapsed \? '메인 스토리 열기' : '접기'/);
   assert.match(source, /!collapsed && <div id="main-story-card-content">/);
+});
+
+// Value: protects=the first story CTA starts the local Kimssafy introduction; fails_when=the restored exploration onboarding routes back to Gangnam; why_new=chapter one now begins beside the player; seam=none; no_claim=live pathfinding
+test('first story guide action starts the local Kimssafy introduction', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /currentStep === 'ARRIVE_GWANGHWAMUN'\) return engine\?\.startMainStory\?\.\(\)/);
+  assert.doesNotMatch(source, /guideMainStoryToGangnamStation|ARRIVE_GANGNAM/);
 });
 
 // Value: protects=admins do not see the player progression card because their content is unrestricted; fails_when=WorldHud renders the card for ADMIN again; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization

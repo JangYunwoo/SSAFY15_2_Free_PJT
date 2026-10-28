@@ -13,6 +13,10 @@ public final class MinigameDtos {
     public record Ticket(UUID ticketId, String gameId, long seed, String startedAt) {
     }
 
+    /** Camera-capable games record the selected control mode at run start. */
+    public record StartRequest(String inputMode) {
+    }
+
     /** {@code POST /api/v1/games/{id}/results} 본문. ticketId 가 없으면 옛 클라이언트 (유예 기간에만 점수만 기록). 화면이 보낸 coins 는 무시. */
     public record SubmitRequest(UUID ticketId, Integer score, Integer coins) {
     }
@@ -28,15 +32,26 @@ public final class MinigameDtos {
             long coins, boolean capped, long coinBalance) {
     }
 
+    /** {@code GET /api/v1/games/played} 응답: 한 번이라도 끝까지 해 본 미니게임 id */
+    public record Played(List<String> games) {
+    }
+
     /** 랭킹 한 줄. 같은 점수면 그 점수를 먼저 낸 주민이 앞 (순위가 겹치지 않음). */
     public record RankingEntry(int rank, String nickname, int score) {
     }
 
     /**
-     * {@code GET /api/v1/games/{id}/rankings} 응답. 주민마다 가장 높은 인정 점수(ACCEPTED · LEGACY) 하나씩.
+     * {@code GET /api/v1/games/{id}/rankings} 응답. 주민마다 가장 높은 인정 점수 하나씩.
+     * 전체(all): ACCEPTED · LEGACY, 시즌(season): 이번 시즌 창 안 ACCEPTED 만 (GameSeasonStandings).
      *
-     * @param me 로그인한 주민의 순위 (기록이 없거나 손님이면 null)
+     * @param me           로그인한 주민의 순위 (기록이 없거나 손님이면 null)
+     * @param period       all | season
+     * @param season       시즌 번호 (season 일 때만)
+     * @param seasonEndsAt 이번 시즌이 끝나는 때 (ISO-8601, season 일 때만)
      */
-    public record Ranking(String gameId, List<RankingEntry> items, RankingEntry me) {
+    public record Ranking(String gameId, List<RankingEntry> items, RankingEntry me, String period, Integer season, String seasonEndsAt) {
+        public Ranking(String gameId, List<RankingEntry> items, RankingEntry me) {
+            this(gameId, items, me, "all", null, null);
+        }
     }
 }

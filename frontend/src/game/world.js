@@ -17,6 +17,7 @@ import { buildDowntown } from './gangnamCityScene.js';
 import { buildMulticampus } from './multicampusScene.js';
 import { buildIndustrial } from './gasanIndustrialScene.js';
 import { buildLicenseYard } from './licenseYardScene.js';
+import { buildPlateau } from './licenseHillScene.js';
 import { buildBotanicPark } from './botanicParkScene.js';
 import { HAN_PARKS, hanParkAt } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
@@ -232,6 +233,7 @@ export class World {
     this.buildGround();
     this.buildWater();
     buildBridges(this, this.map);
+    buildPlateau(this); // 창포원 · 시험장 뒤 고지대 (licenseHill.js · 랜드마크 · 나무보다 먼저 걷는 높이를 감쌈)
     buildLandmarks(this, this.map);
     buildMulticampus(this);
     buildGangwonCasino(this);
@@ -841,6 +843,7 @@ export class World {
     this._lampK = k;
     this.lampLevel = k * 0.9;
     this.lampBulb.color.copy(LAMP_DIM).lerp(LAMP_LIT, k);
+    for (const m of this.marketBulbMats || []) m.color.copy(LAMP_DIM).lerp(LAMP_LIT, k);
     for (const m of this.glowMats || []) { m.opacity = k * 0.95; m.visible = k > 0.01; }
   }
 
@@ -897,6 +900,7 @@ export class World {
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k]) continue;
+      if (this.flowerClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // 랜드마크가 비워 두는 자리 (농부의마켓 문 앞 포장 띠)
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
       for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }

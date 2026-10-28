@@ -26,6 +26,12 @@ public class MainStoryController {
     @PostMapping("/opt-in")
     Snapshot optIn(@CurrentPlayer PlayerPrincipal me) { return service.optIn(me.playerId()); }
 
+    @PostMapping("/pause")
+    Snapshot pause(@CurrentPlayer PlayerPrincipal me) { return service.pause(me.playerId()); }
+
+    @PostMapping("/resume")
+    Snapshot resume(@CurrentPlayer PlayerPrincipal me) { return service.resume(me.playerId()); }
+
     @PostMapping("/events/kimssafy-met")
     Snapshot kimssafyMet(@CurrentPlayer PlayerPrincipal me) {
         progression.talkedToKimssafy(me.playerId()); return service.get(me.playerId());
@@ -44,11 +50,6 @@ public class MainStoryController {
     @PostMapping("/events/local-npc-talked")
     Snapshot localNpcTalked(@CurrentPlayer PlayerPrincipal me) {
         progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
-    }
-
-    @PostMapping("/events/coex-poster-checked")
-    Snapshot coexPosterChecked(@CurrentPlayer PlayerPrincipal me) {
-        progression.checkedCoexPoster(me.playerId()); return service.get(me.playerId());
     }
 
     @PostMapping("/events/tutorial-complete")

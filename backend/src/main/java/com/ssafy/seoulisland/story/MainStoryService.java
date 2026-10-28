@@ -4,6 +4,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,6 +20,7 @@ import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
 import com.ssafy.seoulisland.story.MainStoryDtos.Phase;
 import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
 import com.ssafy.seoulisland.story.MainStoryDtos.SideMission;
+import com.ssafy.seoulisland.story.MainStoryDtos.TierStatus;
 import com.ssafy.seoulisland.admin.AdminGuard;
 
 @Service
@@ -28,15 +31,17 @@ public class MainStoryService {
     private final StoryProgressionService progression;
     private final boolean casinoEnabled;
     private final AdminGuard admins;
+    private final ContentTierGate tierGate;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
-            StoryProgressionService progression, AdminGuard admins,
+            StoryProgressionService progression, AdminGuard admins, ContentTierGate tierGate,
             @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
         this.progression = progression;
         this.admins = admins;
+        this.tierGate = tierGate;
         this.casinoEnabled = casinoEnabled;
     }
 
@@ -58,7 +63,6 @@ public class MainStoryService {
     @Transactional
     public Snapshot get(UUID playerId) {
         if (!features.mainStory()) return Snapshot.disabled();
-        if (admins.isActiveAdminPlayer(playerId)) return unrestrictedAdmin(playerId);
         // 기존 계정도 조회 시 안전하게 참가시킨다. 기존 자산/지갑/퀘스트에는 손대지 않고
         // 메인 스토리 진행 행과 최초 발견 지역만 멱등 생성한다.
         insertEnrollment(playerId, "OPT_IN");
@@ -89,17 +93,83 @@ public class MainStoryService {
         long coinBalance = db.sql("SELECT coin_balance FROM players WHERE id=?")
                 .param(playerId).query(Long.class).single();
         List<Integer> pendingCompletions = pendingCompletionChapters(playerId, row);
+        boolean everything = tierGate.everythingUnlocked(playerId);
+        List<SideMission> sideMissions = sideMissions(row, steps);
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                phases(row), unlockedContent(row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
+                phases(row), unlockedContent(playerId, row, everything), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
+                ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
+                everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
+                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null);
     }
 
-    private Snapshot unrestrictedAdmin(UUID playerId) {
-        Instant now = Instant.now();
-        Row row = new Row(1, "ADMIN", "COMPLETED", 6, "COMPLETED", 0, 0, now, now);
-        long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(playerId).query(Long.class).single();
-        return new Snapshot(true, true, 1, "ADMIN", "COMPLETED", 6, "COMPLETED", 0, 0, now, now,
-                List.of(), phases(row), unlockedContent(row), List.of(), List.of(), List.of(), balance, false);
+    /**
+     * 4/4 농사의 지금 세부 단계 (김싸피 대사 · 임무 카드 체크리스트 · 길 안내 버튼이 쓴다). 지금 상태로만 판단한다.
+     * <ol>
+     *   <li>FUND: 메일함의 생활 정착 지원금 520벨을 아직 안 받음</li>
+     *   <li>LAND: 부동산에서 농장 빌딩 텃밭(FARM 부동산)을 아직 안 삼</li>
+     *   <li>SEEDS: 씨앗 · 심은 작물 · 거둔 작물이 하나도 없음 → 농장 상점에서 씨앗 사기</li>
+     *   <li>PLANT: 씨앗이 있거나 심었지만 아직 물을 안 줌 → 심고 물 주기</li>
+     *   <li>HARVEST: 물을 줘서 자라는 중 · 다 자람 · 거둔 작물이 있음 → 수확해서 팔기</li>
+     * </ol>
+     */
+    private String farmingStep(UUID playerId) {
+        boolean fundWaiting = db.sql("""
+                SELECT EXISTS(SELECT 1 FROM player_mail WHERE player_id=? AND dedupe_key=? AND attachment_coins IS NOT NULL AND claimed_at IS NULL)
+                """).params(playerId, StoryProgressionService.FARM_STARTER_FUND_MAIL).query(Boolean.class).single();
+        if (fundWaiting) return "FUND";
+        boolean land = db.sql("""
+                SELECT EXISTS(SELECT 1 FROM owned_assets oa
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                  JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class='FARM'
+                 WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE')
+                """).param(playerId).query(Boolean.class).single();
+        if (!land) return "LAND";
+        if (holds(playerId, "CROP_%") || planted(playerId, true)) return "HARVEST";
+        return holds(playerId, "SEED_%") || planted(playerId, false) ? "PLANT" : "SEEDS";
+    }
+
+    private boolean holds(UUID playerId, String itemCodePrefix) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id
+                               WHERE s.player_id=? AND s.quantity>0 AND d.code LIKE ?)
+                """).params(playerId, itemCodePrefix).query(Boolean.class).single();
+    }
+
+    /** 내 텃밭에 심은 칸이 있는가 (watered=true 면 물을 줘서 자라기 시작한 칸만). */
+    private boolean planted(UUID playerId, boolean watered) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM farm_plots fp JOIN owned_assets oa ON oa.id=fp.property_asset_id
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                 WHERE oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE' AND fp.crop_code IS NOT NULL
+                   AND (NOT ? OR fp.stage>0 OR fp.stage_ready_at IS NOT NULL))
+                """).params(playerId, watered).query(Boolean.class).single();
+    }
+
+    /**
+     * 김싸피 '나중에 진행할게': 메인 스토리와 동행을 멈춘다. 진행 위치(차수 · 단계)는 그대로 두고,
+     * 자유 탐색 · 대화 · 이미 해금한 콘텐츠는 계속 쓸 수 있다. 이미 멈춘 상태면 그대로 돌려준다.
+     */
+    @Transactional
+    public Snapshot pause(UUID playerId) {
+        requireEnabled();
+        Row row = row(playerId);
+        if ("COMPLETED".equals(row.status())) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 완료한 메인 스토리입니다.");
+        }
+        db.sql("UPDATE main_story_progress SET status='PAUSED',updated_at=now() WHERE player_id=? AND status='ACTIVE'")
+                .param(playerId).update();
+        return get(playerId);
+    }
+
+    /** 다시 김싸피와 대화하면 멈춘 차수 · 단계부터 이어 간다. 진행 중이거나 완료한 스토리는 그대로 둔다. */
+    @Transactional
+    public Snapshot resume(UUID playerId) {
+        requireEnabled();
+        row(playerId);
+        db.sql("UPDATE main_story_progress SET status='ACTIVE',updated_at=now() WHERE player_id=? AND status='PAUSED'")
+                .param(playerId).update();
+        return get(playerId);
     }
 
     @Transactional
@@ -164,7 +234,9 @@ public class MainStoryService {
     private static List<String> unlockedContent(Row row) {
         List<String> result = new ArrayList<>(List.of("MAIN_STORY", "KIMSSAFY", "MAP"));
         if (row.chapter() >= 2) result.addAll(List.of("FISHING", "FARMING", "DELIVERY", "MINIGAMES"));
+        if (StoryAccessGate.autoMoveOpen(row.chapter(), row.status())) result.add(StoryAccessGate.AUTO_MOVE);
         if (row.chapter() >= 3) result.add("AI_CREATION");
+        if (StoryAccessGate.garageOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.GARAGE);
         if (row.chapter() > 3 || row.chapter() == 3 && List.of("GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE").contains(row.step()))
             result.addAll(List.of("DRIVING_LICENSE", "RACING"));
         if (row.chapter() >= 4) result.addAll(List.of("PROPERTY", "FURNITURE", "NPC_INVITES"));
@@ -172,6 +244,36 @@ public class MainStoryService {
         if (row.chapter() >= 6) result.addAll(List.of("CLUE_HUNT", "LANDMARK_EXPLORATION"));
         if ("COMPLETED".equals(row.status())) result.addAll(List.of("SECRET_STUDIO", "DEMO_DAY"));
         return List.copyOf(result);
+    }
+
+    private List<String> unlockedContent(UUID playerId, Row row, boolean everything) {
+        if (!admins.isActiveAdminPlayer(playerId)) {
+            List<String> result = unlockedContent(row);
+            // 메인 스토리 전 계정: 원래 쓰던 자동 이동 · 차고는 그대로 (콘텐츠 등급 잠금과 같은 예외)
+            if (!everything) return result;
+            List<String> legacy = new ArrayList<>(result);
+            for (String code : List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE)) if (!legacy.contains(code)) legacy.add(code);
+            return List.copyOf(legacy);
+        }
+        return List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE, "MAIN_STORY", "KIMSSAFY", "MAP", "FISHING", "FARMING", "DELIVERY", "MINIGAMES",
+                "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE", "NPC_INVITES",
+                "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
+    }
+
+    /** 지금 임무가 요구하는 잠긴 콘텐츠 + 진행 중인 숨은 미션(강원 아일랜드 777 슬롯 → 카지노). */
+    private static List<String> missionContent(Row row, List<SideMission> sideMissions) {
+        List<String> result = new ArrayList<>(ContentTiers.missionContent(row.chapter(), row.step(), row.status()));
+        boolean casinoMission = sideMissions.stream()
+                .anyMatch(m -> "CASINO_NIGHT".equals(m.code()) && "AVAILABLE".equals(m.status()));
+        if (casinoMission && !"PAUSED".equals(row.status())) result.add("CASINO");
+        return List.copyOf(result);
+    }
+
+    private static Map<String, TierStatus> contentTiers(Row row, boolean everything) {
+        Map<String, TierStatus> result = new LinkedHashMap<>();
+        ContentTiers.unlocked(row.chapter(), row.status(), everything).forEach((tier, unlocked) ->
+                result.put(tier.name(), new TierStatus(unlocked, tier.unlockAfter(), tier.lockMessage())));
+        return result;
     }
 
     private List<SideMission> sideMissions(Row row, List<StepCompletion> steps) {

@@ -13,6 +13,7 @@ import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
 import { paintChangpowon } from './changpowonGarden.js';
 import { paintLicenseYard } from './licenseYard.js';
+import { paintPlateau } from './licenseHill.js';
 import { paintBotanicPark } from './botanicPark.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
@@ -98,8 +99,8 @@ export const LANDMARKS = [
   { id: 'license', gu: '노원구', x: 54, z: -77, hw: 4.6, hd: 3.4, zone: 1, ground: 'plaza', door: [0, 3.6] },          // 도봉운전면허시험장 (카트 레이싱)
   { id: 'worldcup', gu: '마포구', x: -46, z: -4, hw: 4.8, hd: 4, zone: 1, ground: 'plaza', door: [0, 4.3] },
   // 상점·내 집 (가게 안으로 들어갈 수 있음 — interior.js)
-  // 편집샵은 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
-  { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 편집샵
+  // 옷가게는 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
+  { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 옷가게
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
   { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
   { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (DDP 북쪽 · 팔각정에 자리를 내줌)
@@ -117,7 +118,7 @@ export const LANDMARKS = [
   { id: 'coex', gu: '강남구', x: 50, z: 41, hw: 3.6, hd: 4.4, zone: 1, ground: 'plaza', door: [0, -4.6] }, // 봉은사와 띄우고 사이를 앞마당으로 (선로가 끼어들지 않게)
   { id: 'bongeunsa', gu: '강남구', x: 50, z: 33.5, hw: 2.2, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
   { id: 'gangnamstn', gu: '강남구', x: 31, z: 49, hw: 1.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
-  // 성형외과·가구점은 강남역 앞에 줄지어 겹쳐 보여서, 강남역은 두고 코엑스 남쪽 빈 땅으로 띄워 놓음
+  // 성형외과·가구점: 실제 자리는 landmarkSites.js (강남역 북쪽 한 줄에 나란히 · 가구점 서쪽 · 성형외과 동쪽)
   { id: 'clinic', gu: '강남구', x: 44, z: 53.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 성형외과 (강남역 동쪽)
   { id: 'furniture', gu: '강남구', x: 55, z: 62, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },    // 가구거리 (코엑스 남쪽)
   { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 2.5, hd: 2.9, zone: 1, ground: 'plaza', door: [0, 3.1] },  // 잠실야구장 (홈런 더비) — 실제보다 조금 동쪽 (탄천 자리를 피함)
@@ -275,6 +276,7 @@ export class SeoulMap {
     if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon'));
     if (roads) paintBotanicPark(this, LANDMARKS.find((l) => l.id === 'botanic')); // 서울식물원 정원 (botanicPark.js · 도로를 깐 뒤)
     if (roads) paintLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js · 창포원 정원 다음 · 도로를 깐 뒤) // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
+    if (roads) paintPlateau(this); // 창포원 · 시험장 뒤 고지대 칸 (licenseHill.js · 정원 · 마당 다음)
     if (roads) this.dropStrayStreamBridges();
     if (roads) this.clearStrayApron();
     this.paintGangwonIsland();

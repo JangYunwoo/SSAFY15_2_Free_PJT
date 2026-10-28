@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import type { WorldTheme } from './themes';
+import { islandLook } from '../islandLook';
 
 /** Width of the sky HDRIs (public/hdri, 2k): sets the PMREM size, part of every PBR shader's key. */
 const SKY_WIDTH = 2048;
@@ -41,19 +42,24 @@ export class Environment {
   ) {
     const theme = (this.theme = options.theme);
     const island = (this.island = !theme.night);
-    const skyTop = island ? ISLAND.skyTop : theme.skyTop, skyHorizon = island ? ISLAND.skyHorizon : theme.skyHorizon;
-    scene.background = new THREE.Color(skyHorizon);
-    scene.fog = new THREE.FogExp2(skyHorizon, theme.fogDensity);
+    // 섬 테마가 하늘을 정하면 (바다 방파제 도로 = 해 질 녘) 그 값: 연보라 위 · 분홍 가운데 · 연주황 수평선
+    const dusk = island && islandLook.on ? islandLook.theme.sky : undefined;
+    const skyTop = dusk ? dusk.top : island ? ISLAND.skyTop : theme.skyTop, skyHorizon = dusk ? dusk.horizon : island ? ISLAND.skyHorizon : theme.skyHorizon;
+    scene.background = new THREE.Color(dusk ? dusk.fog : skyHorizon);
+    scene.fog = new THREE.FogExp2(dusk ? dusk.fog : skyHorizon, theme.fogDensity);
 
-    this.sky = this.createSky(new THREE.Color(skyTop), new THREE.Color(skyHorizon), theme.night ? 1 : 0);
+    this.sky = this.createSky(new THREE.Color(skyTop), new THREE.Color(skyHorizon), theme.night ? 1 : 0, dusk ? new THREE.Color(dusk.mid) : null);
     scene.add(this.sky);
 
     const ambient = (this.ambient = new THREE.AmbientLight(0xffffff, theme.night ? 0.06 : island ? ISLAND.ambient : 0.35));
     const hemi = (this.hemi = theme.night ? new THREE.HemisphereLight(0x5a6c94, 0x10140e, 0.5)
+      : dusk ? new THREE.HemisphereLight(dusk.hemiSky, dusk.hemiGround, dusk.hemi)
       : island ? new THREE.HemisphereLight(ISLAND.hemiSky, ISLAND.hemiGround, ISLAND.hemi) : new THREE.HemisphereLight(0xcfe6ff, 0x4f6b3a, 1.1));
     // Night: the "sun" stands in for the floodlights, high above the track.
     if (theme.night) this.sunOffset.set(-35, 125, 25);
-    this.sun = island ? new THREE.DirectionalLight(ISLAND.sun, ISLAND.sunIntensity) : new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
+    this.sun = dusk ? new THREE.DirectionalLight(dusk.sun, dusk.sunIntensity)
+      : island ? new THREE.DirectionalLight(ISLAND.sun, ISLAND.sunIntensity) : new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
+    if (dusk) this.sunOffset.set(...dusk.sunOffset); // 낮게 기운 해 (그림자가 길게)
     this.sun.position.copy(this.sunOffset);
 
     if (options.shadows) {
@@ -198,7 +204,7 @@ export class Environment {
   }
 
   /** Vertical-gradient sky dome (with stars at night); 1 draw call, no textures. */
-  private createSky(top: THREE.Color, horizon: THREE.Color, stars: number): THREE.Mesh {
+  private createSky(top: THREE.Color, horizon: THREE.Color, stars: number, mid: THREE.Color | null = null): THREE.Mesh {
     // Inside the camera far plane, beyond the distant hills.
     const geo = new THREE.SphereGeometry(13000, 24, 12);
     const mat = new THREE.ShaderMaterial({
@@ -209,6 +215,8 @@ export class Environment {
         top: { value: top },
         horizon: { value: horizon },
         stars: { value: stars },
+        mid: { value: mid ?? new THREE.Color() },
+        hasMid: { value: mid ? 1 : 0 },
       },
       vertexShader: /* glsl */ `
         varying float vHeight;
@@ -222,11 +230,15 @@ export class Environment {
         uniform vec3 top;
         uniform vec3 horizon;
         uniform float stars;
+        uniform vec3 mid;
+        uniform float hasMid;
         varying float vHeight;
         varying vec3 vDir;
         void main() {
           float t = pow(clamp(vHeight, 0.0, 1.0), 0.6);
           vec3 col = mix(horizon, top, t);
+          // 노을: 수평선 → 분홍 띠 → 위 (가운데 색이 있을 때)
+          if (hasMid > 0.5) col = t < 0.38 ? mix(horizon, mid, smoothstep(0.0, 0.38, t)) : mix(mid, top, smoothstep(0.38, 1.0, t));
           if (stars > 0.0) {
             vec3 cell = floor(vDir * 420.0);
             float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);

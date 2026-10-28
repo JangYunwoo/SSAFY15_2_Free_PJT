@@ -10,7 +10,9 @@ import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
+import { GameTitlesSection } from './PhoneTitles.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
+import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
@@ -162,6 +164,7 @@ function ProfileApp({ engine }) {
       <p className="phone-hint">변경 비용 10,000벨 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>
       {player.coins < 10_000 && <p className="phone-hint profile-error">벨이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
       {message && <p className="phone-hint" role="status">{message}</p>}
+      <GameTitlesSection />
     </div>
   );
 }
@@ -169,13 +172,14 @@ function ProfileApp({ engine }) {
 function CarApp({ engine }) {
   const inside = useUi((s) => s.mode === 'interior');
   const driving = useUi((s) => s.driving);
+  const gates = useStoryGates();
   return (
     <div className="phone-list">
       <button type="button" className="phone-row" disabled={inside || driving} onClick={() => engine.fromPhone(() => engine.callCar())}>
         <span>🚗</span><b>내 차 부르기</b><small>{driving ? '이미 타고 있어요' : inside ? '밖에서 부를 수 있어요' : 'V · 내 옆에 세워 줘요'}</small>
       </button>
-      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
-        <span>🅿️</span><b>내 차고</b><small>만든 차 중에서 골라 타요</small>
+      <button type="button" className="phone-row" {...garageLockedProps(gates.garage)} onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
+        <span>🅿️</span><b>{gates.garage ? '' : '🔒 '}내 차고</b><small>{gates.garage ? '만든 차 중에서 골라 타요' : "3단계 '첫 자동차'에서 열려요"}</small>
       </button>
       <p className="phone-hint">🎨 차를 직접 그려서 만드는 건 자동차 매장에서 할 수 있어요</p>
     </div>

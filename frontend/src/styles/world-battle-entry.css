@@ -1,0 +1,28 @@
+/* World menu and tutorial layout. */
+#hud .hud-status-row { flex-wrap:wrap; }
+#hud #zoneP { max-width:100%; white-space:normal; }
+#hud #zoneP>span:last-child { min-width:0; overflow-wrap:anywhere; }
+#hud .hud-menu { position:relative; z-index:6; }
+#hud .hud-menu-items { position:fixed; left:var(--world-menu-left,20px); top:var(--world-menu-top,300px); z-index:6; width:min(330px,calc(var(--hud-width) - 40px)); max-width:calc(var(--hud-width) - 40px); max-height:var(--world-menu-room,calc(var(--hud-height) - 340px)); margin:0; padding:12px; align-items:stretch; gap:8px; box-sizing:border-box; border:1px solid var(--line); border-radius:20px; background:var(--panel); box-shadow:var(--shadow-lg); }
+#hud .hud-menu-items>.btn-pill { width:100%; min-height:44px; white-space:normal; text-align:left; }
+#hud .tutorial-card:has(.world-walkthrough) { padding:0; width:min(320px,calc(var(--hud-width) - 40px)); }
+.world-walkthrough>summary { display:flex; align-items:center; gap:10px; min-height:44px; padding:10px 14px; cursor:pointer; list-style:none; font-size:14px; }
+.world-walkthrough>summary::-webkit-details-marker { display:none; }
+.world-walkthrough>summary>span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.world-walkthrough-step,.world-walkthrough-more { color:var(--sub); font-size:12px; }
+.world-walkthrough-content { padding:4px 14px 14px; max-height:35dvh; overflow:auto; overscroll-behavior:contain; }
+#hud .world-walkthrough-content .tutorial-quit { min-height:44px; }
+#hud .world-walkthrough-content .tutorial-actions .btn { min-height:44px; }
+.world-walkthrough>summary:focus-visible { outline:3px solid var(--accent); outline-offset:2px; border-radius:18px; }
+#hud:not(.inside) .hud-map-column:not(.expanded) { width:min(220px,calc((var(--hud-width) - 40px)*.45)); }
+#hud .quest-tracker-head { min-height:44px; }
+@media(max-width:760px) {
+  #hud .tutorial-card:has(.world-walkthrough:not([open])) { width:min(320px,calc(var(--hud-width)*.52 - 24px)); }
+  .world-walkthrough>summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; }
+  .world-walkthrough>summary>span:nth-child(2) { grid-column:1/-1; grid-row:2; }
+  .world-walkthrough-more { grid-column:2; grid-row:1; }
+}
+@media(max-width:560px) {
+  #hud:not(.inside) .hud-map-column:not(.expanded) { top:var(--world-map-top,240px); }
+  #hud .quest-tracker:not(:has(ul))>p,#hud .quest-tracker-head>span { display:none; }
+}

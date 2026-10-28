@@ -24,6 +24,8 @@ import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.game.season.GameSeasonStandings;
+import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ranking;
@@ -31,6 +33,7 @@ import com.ssafy.seoulisland.minigame.MinigameDtos.RankingEntry;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitResult;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
+import com.ssafy.seoulisland.story.ContentTierGate;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -62,15 +65,31 @@ public class MinigameService {
     private final TransactionTemplate tx;
     private final DailyGameRewardCap rewardCap;
     private final MeterRegistry meters;
+    private final ContentTierGate tierGate;
     private volatile LocalDate legacyUntil;
+    /** 게임별 경험치 (인정한 판과 같은 트랜잭션). 없으면(단위 테스트) 주지 않음. */
+    private GameXpService gameXp;
+    /** 시즌 랭킹 (period=season). 없으면(단위 테스트) 시즌 랭킹을 주지 않음. */
+    private GameSeasonStandings seasons;
 
     public MinigameService(JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap, MeterRegistry meters,
-            @Value("${app.games.legacy-submit-until:2026-11-01}") LocalDate legacyUntil) {
+            ContentTierGate tierGate, @Value("${app.games.legacy-submit-until:2026-11-01}") LocalDate legacyUntil) {
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
         this.rewardCap = rewardCap;
         this.meters = meters;
+        this.tierGate = tierGate;
         this.legacyUntil = legacyUntil;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(GameXpService gameXp) {
+        this.gameXp = gameXp;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void seasonStandings(GameSeasonStandings seasons) {
+        this.seasons = seasons;
     }
 
     /** 테스트용: 옛 클라이언트 유예 마지막 날 바꾸기 */
@@ -89,20 +108,30 @@ public class MinigameService {
     }
 
     public Ticket start(UUID playerId, String gameId) {
+        return start(playerId, gameId, null);
+    }
+
+    public Ticket start(UUID playerId, String gameId, String inputMode) {
         soloGame(gameId);
+        // 콘텐츠 등급 잠금 (app.story.features.content-tier-gates, 기본 꺼짐): 잠긴 등급은 티켓을 주지 않는다. 지금 임무가 요구하는 판은 예외.
+        tierGate.requirePlayable(playerId, gameId);
+        String mode = switch (inputMode == null ? "" : inputMode) {
+            case "MEDIAPIPE", "KEYBOARD" -> inputMode;
+            default -> null;
+        };
         return tx.execute(status -> {
             lockPlayer(playerId);
             db.sql("UPDATE minigame_runs SET status='ABANDONED' WHERE player_id=? AND status='OPEN'").param(playerId).update();
             UUID id = UUID.randomUUID();
             long seed = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
-            db.sql("INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at) VALUES (?, ?, ?, ?, ?)")
-                    .params(id, playerId, gameId, seed, at).update();
+            db.sql("INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at, input_mode) VALUES (?, ?, ?, ?, ?, ?)")
+                    .params(id, playerId, gameId, seed, at, mode).update();
             return new Ticket(id, gameId, seed, at.toInstant().toString());
         });
     }
 
-    private record Run(UUID player, String game, OffsetDateTime startedAt, String status, Integer score, int coins) {
+    private record Run(UUID player, String game, OffsetDateTime startedAt, String status, Integer score, int coins, String inputMode) {
     }
 
     public SubmitResult submit(UUID playerId, String gameId, SubmitRequest req) {
@@ -133,9 +162,9 @@ public class MinigameService {
             return new SubmitResult(true, "legacy", "화면을 새로 고치면 미니게임 벨을 받을 수 있어요. 이번 판은 점수만 기록했어요.",
                     score, best, best == score && score > 0, 0, false, balance);
         }
-        Optional<Run> found = db.sql("SELECT player_id, game_id, started_at, status, score, awarded_coins FROM minigame_runs WHERE id=? FOR UPDATE")
+        Optional<Run> found = db.sql("SELECT player_id, game_id, started_at, status, score, awarded_coins, input_mode FROM minigame_runs WHERE id=? FOR UPDATE")
                 .param(ticketId).query((rs, i) -> new Run(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class),
-                        rs.getString(4), (Integer) rs.getObject(5), rs.getInt(6))).optional();
+                        rs.getString(4), (Integer) rs.getObject(5), rs.getInt(6), rs.getString(7))).optional();
         if (found.isEmpty() || !found.get().player().equals(playerId) || !found.get().game().equals(game.id()))
             return rejected("bad_ticket", score, playerId, game, balance);
         Run run = found.get();
@@ -158,7 +187,9 @@ public class MinigameService {
             return rejected(reason, score, playerId, game, balance);
         }
 
-        int formula = GameCatalog.coinsFor(game.id(), score);
+        // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 벨 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
+        long formula = GameCatalog.rewardFor(game.id(), score, run.inputMode());
+        boolean handBonus = formula > GameCatalog.coinsFor(game.id(), score);
         long coins = rewardCap.clamp(playerId, formula, now);
         int previousBest = best(playerId, game.id());
         db.sql("UPDATE minigame_runs SET status='ACCEPTED', submitted_at=?, score=?, awarded_coins=? WHERE id=?")
@@ -178,8 +209,10 @@ public class MinigameService {
                     """).params(UUID.randomUUID(), playerId, coins, total, CoinReasonType.GAME_REWARD.name(), ticketId, op,
                     CoinLegType.PRIMARY.name(), at).update();
         }
+        // 게임 경험치: 인정한 판만 (거절 · 옛 클라이언트 · 재전송은 여기까지 오지 않음)
+        if (gameXp != null) gameXp.grant(GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
         boolean capped = coins < formula;
-        return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : null,
+        return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : handBonus ? "🖐️ 손 인식 보상 ×" + GameCatalog.CAMERA_BONUS + "!" : null,
                 score, Math.max(previousBest, score), score > previousBest, coins, capped, total);
     }
 
@@ -211,9 +244,23 @@ public class MinigameService {
 
     /** 미니게임 랭킹 (손님도). me: 로그인한 주민이면 그 사람 순위도 같이 */
     public Ranking ranking(String gameId, int size, UUID me) {
+        return ranking(gameId, size, me, "all");
+    }
+
+    /** period: all (전체 최고 기록) | season (이번 시즌 창 안 서버 인정 기록, 시즌 정산과 같은 식) */
+    public Ranking ranking(String gameId, int size, UUID me, String period) {
         if (gameId == null || GameCatalog.all().get(gameId) == null)
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "없는 미니게임이에요: " + gameId);
         int limit = Math.max(1, Math.min(size, RANKING_MAX));
+        if ("season".equals(period) && seasons != null) {
+            GameSeasonStandings.Season s = seasons.current();
+            List<RankingEntry> items = seasons.top(s, gameId, limit).stream()
+                    .map(st -> new RankingEntry(st.rank(), st.nickname(), st.score())).toList();
+            GameSeasonStandings.Standing own = me == null ? null : seasons.mine(s, me).get(gameId);
+            return new Ranking(gameId, items, own == null ? null : new RankingEntry(own.rank(), own.nickname(), own.score()),
+                    "season", s.id(), s.endsAt().toString());
+        }
+        if (!"all".equals(period)) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "랭킹 기간을 확인해 주세요");
         List<RankingEntry> items = db.sql(RANKED + "SELECT rank, nickname, score FROM ranked ORDER BY rank LIMIT :limit")
                 .param("game", gameId).param("limit", limit)
                 .query((rs, i) -> new RankingEntry(rs.getInt(1), rs.getString(2), rs.getInt(3))).list();
@@ -221,6 +268,12 @@ public class MinigameService {
                 .param("game", gameId).param("me", me)
                 .query((rs, i) -> new RankingEntry(rs.getInt(1), rs.getString(2), rs.getInt(3))).optional().orElse(null);
         return new Ranking(gameId, items, mine);
+    }
+
+    /** 한 번이라도 해 본 섬 미니게임 id (끝까지 낸 판만 · 다시 시작으로 닫힌 ABANDONED 판은 빼고). 메인 스토리 미니게임 추천 · 지도 표시용 */
+    public List<String> played(UUID playerId) {
+        return db.sql("SELECT DISTINCT game_id FROM minigame_runs WHERE player_id=? AND status NOT IN ('OPEN', 'ABANDONED') ORDER BY game_id")
+                .param(playerId).query(String.class).list();
     }
 
     private int best(UUID playerId, String gameId) {

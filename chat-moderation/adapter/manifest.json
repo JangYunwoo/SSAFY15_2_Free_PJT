@@ -1,0 +1,36 @@
+{
+  "base_model": "convaiinnovations/laya",
+  "base_revision": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+  "base_subfolder": "multilingual",
+  "laya_version": "0.4.15",
+  "training_stage": "continued hard-negative fine tuning after 5 epochs of policy training",
+  "encoder_frozen": true,
+  "head_parameters": 14969350,
+  "head_sha256": "973804e1ff0c003237417da3c7d202aa64b6b67ccb308fbabce8537f30e7403f",
+  "dataset": {
+    "unique_terms": 269,
+    "section_counts": {
+      "korean": 93,
+      "korean-word": 14,
+      "korean-initials": 10,
+      "latin": 125,
+      "latin-word": 51
+    },
+    "train": {
+      "total": 24035,
+      "positive": 6092,
+      "negative": 17943
+    },
+    "eval": {
+      "total": 810,
+      "positive": 538,
+      "negative": 272
+    },
+    "dictionary_sha256": "c4abb0b15022dc33665845e7a939b1c1902ab1da4893cf7622cc99e477573b7d",
+    "evaluation_scope": "Synthetic known vocabulary. eval is a development set used for iteration; test uses reserved message templates. No real player data; not a multilingual generalization benchmark."
+  },
+  "epoch_loss": [
+    0.12416823259051386,
+    0.03714306016981199
+  ]
+}

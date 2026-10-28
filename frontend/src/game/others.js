@@ -31,6 +31,7 @@ import { bindReport } from './reportTarget.js';
 import { passengerSeat } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
+import { friendNicknameSet, isMapFriend } from './friendMap.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
@@ -46,7 +47,9 @@ export class Others {
   constructor(world, layer, { where }) {
     this.world = world; this.layer = layer; this.where = where;
     this.list = new Map();
+    this.riderNames = new Map(); // 매 프레임 재사용: 동승자 수만큼 Map/문자열만 갱신
     this.me = { id: null, name: '', tag: null };
+    this.friends = new Set(); // 서버가 확인한 친구 닉네임 (회원 프로필 m 과 대조)
     this.listT = 0; this.listKey = '';
     this.models = new ModelCache(); // 차 GLB 는 id 당 한 번만 받음 (다시 접속해도 그대로 씀)
     this.npcTags = new Map(); // LLM NPC 말풍선: code → { tag, pos() }
@@ -105,6 +108,15 @@ export class Others {
     r.av.dispose();
     r.look = look; r.av = this.makeAvatar(look);
     r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
+  }
+  // 닉네임 변경 (net 'name'): 이름표는 매 프레임 r.name · this.me.name 으로 다시 그림 · member 는 친구 찾기 · 칭호가 씀
+  rename(id, name, member) {
+    if (id === this.me.id) { this.me.name = name; return; }
+    const r = this.list.get(id);
+    if (!r) return;
+    r.name = name;
+    if (member && r.member) r.member = member;
+    this.publish(true);
   }
   // 자리 비움 💤 (그 주민 탭이 뒤로 감). 모르는 주민이면 무시
   away(id, on) { const r = this.list.get(id); if (r) { r.away = !!on; this.publish(true); } }
@@ -186,28 +198,43 @@ export class Others {
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
   //  room: 같이 들어가는 방 안 (그 장소 주민만 방 좌표 그대로 · 몸 크기 1) — 부동산 방문 space:<id> · 카지노 shop:casino
-  update(dt, t, camera, { show, me, meVisible = true, space = null, room = space ? `space:${space}` : null, scene = this.world.scene }) {
+  update(dt, t, camera, { show, me, meVisible = true, localCar = null, space = null, room = space ? `space:${space}` : null, scene = this.world.scene }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
-    const riders = new Map(); // 운전자 id → 동승자 이름들
+    const riders = this.riderNames; // 운전자 id → 동승자 이름들
+    riders.clear();
     for (const r of this.list.values()) if (r.on) riders.set(r.on, riders.has(r.on) ? `${riders.get(r.on)}, ${r.name}` : r.name);
+    const hasRiders = riders.size > 0;
+    // 동승자가 있을 때만 모든 차를 먼저 같은 시각으로 샘플링한다. 주민별 임시 객체/Map은 만들지 않는다.
+    if (hasRiders) {
+      for (const r of this.list.values()) {
+        r.framePose = this.sample(r, now, dt);
+        r.carNow = r.framePose?.c ?? null;
+        r.frameCar = (r.fast && this.fastCar(r, now)) || r.framePose?.c;
+      }
+    }
     for (const r of this.list.values()) {
-      const s = this.sample(r, now, dt), root = r.av.root;
-      r.carNow = s?.c ?? null;
-      const shownCar = (r.fast && this.fastCar(r, now)) || s?.c; // 내가 탄 차는 빠른 길 (동승 카메라와 같은 값)
+      const s = hasRiders ? r.framePose : this.sample(r, now, dt), root = r.av.root;
+      if (!hasRiders) r.carNow = s?.c ?? null;
+      const shownCar = hasRiders ? r.frameCar : (r.fast && this.fastCar(r, now)) || s?.c;
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
-      const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
-      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
       // 차를 탄 주민도 보인다: 운전자는 운전석(보내 온 자리 그대로), 동승자는 운전자 차 조수석 · 운전자와 같은 높이
       r.av.setRiderHidden(false);
       const driver = r.on ? this.list.get(r.on) : null;
-      if (driver?.carNow) { const [px, pz] = passengerSeat(driver.carNow); root.position.set(px, driver.av.root.position.y, pz); }
+      const ownDriverCar = r.on === this.me.id ? localCar : null;
+      const driverCar = ownDriverCar || driver?.frameCar;
+      if (driverCar) {
+        const [px, pz] = passengerSeat(driverCar);
+        root.position.set(px, ownDriverCar?.y ?? driver?.framePose?.y ?? driver.av.root.position.y, pz);
+      }
+      const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
+      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
       // 차에 탄 주민은 그 차 지붕에 맞춰 줄임 (주인 화면과 같은 계산 · 자리 높이는 보내 온 값)
-      const seatCar = s?.c?.d ? r.car : driver?.car;
+      const seatCar = s?.c?.d ? r.car : ownDriverCar || driver?.car;
       if (r.anim === 'sit' && seatCar?.body) {
         const { top, hip } = sizeOf(r.av);
         const k = seatScale({ headTop: top, hip, carTop: bodyTop(seatCar.body), seatY: (seatCar.tpl?.attachment?.seat?.[1] ?? 0.3) * ACTOR, base: PERSON }); // 주인 화면과 같은 좌석 높이 (차 템플릿)
@@ -228,9 +255,10 @@ export class Others {
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
       const assignedTitle = racingTitleOf(r.member);
-      const developmentTitle = assignedTitle?.custom ? '' : developmentTitleOf(r.member);
-      const racingTitle = assignedTitle?.custom || !developmentTitle ? assignedTitle : null;
-      const title = assignedTitle?.custom ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 개발 성장 > 레이싱
+      const picked = assignedTitle?.custom || assignedTitle?.chosen; // 관리자 칭호 · 직접 고른 대표 칭호는 개발 성장 칭호보다 먼저
+      const developmentTitle = picked ? '' : developmentTitleOf(r.member);
+      const racingTitle = picked || !developmentTitle ? assignedTitle : null;
+      const title = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 대표 칭호 > 개발 성장 > 레이싱
       const shownName = (r.away ? '💤 ' : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
@@ -239,8 +267,9 @@ export class Others {
     }
     if (this.me.tag) {
       const assignedTitle = racingTitleOf(this.me.name);
-      const developmentTitle = assignedTitle?.custom ? '' : developmentTitleOf(this.me.name);
-      const ownTitle = assignedTitle?.custom ? assignedTitle.text : developmentTitle || assignedTitle?.text || '';
+      const picked = assignedTitle?.custom || assignedTitle?.chosen;
+      const developmentTitle = picked ? '' : developmentTitleOf(this.me.name);
+      const ownTitle = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || '';
       const ownStyle = developmentTitle ? null : assignedTitle;
       this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
       this.me.tag.label.hidden = !(ownTitle || ownStyle?.custom);
@@ -253,11 +282,12 @@ export class Others {
   }
 
   styleTitle(label, title) {
-    label.classList.toggle('racing-title', !!title && !title.custom);
-    label.classList.toggle('custom-title', !!title?.custom);
-    if (title?.custom && title.color) label.style.setProperty?.('--title-color', title.color);
+    const tinted = !!(title?.custom || title?.chosen); // 대표 칭호(게임 숙련 · 시즌)도 관리자 칭호처럼 서버가 준 색으로
+    label.classList.toggle('racing-title', !!title && !tinted);
+    label.classList.toggle('custom-title', tinted);
+    if (tinted && title.color) label.style.setProperty?.('--title-color', title.color);
     else label.style.removeProperty?.('--title-color');
-    label.dataset.colorTarget = title?.custom ? title.colorTarget || 'TITLE' : '';
+    label.dataset.colorTarget = tinted ? title.colorTarget || 'TITLE' : '';
   }
 
   renderNameTag(label, title, name, custom = false) {
@@ -346,6 +376,9 @@ export class Others {
     return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, riding: !!r.on }));
   }
 
+  // 친구 목록은 소셜 API가 정본이다. 공개 표시 이름(name)은 잘릴 수 있어 전체 회원 닉네임(member)으로 구분한다.
+  setFriends(names = []) { this.friends = friendNicknameSet(names); }
+
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
   countNear(x, z, hw, hd) {
     let n = 0;
@@ -399,7 +432,10 @@ export class Others {
   // 미니맵 점
   dots() {
     const out = [];
-    for (const r of this.list.values()) if (r.av.root.visible || (SEEN_ON_ISLAND.has(r.place) && r.buf.length)) out.push({ x: r.av.root.position.x, z: r.av.root.position.z, name: r.name });
+    for (const r of this.list.values()) if (r.av.root.visible || (SEEN_ON_ISLAND.has(r.place) && r.buf.length)) out.push({
+      x: r.av.root.position.x, z: r.av.root.position.z, name: r.name,
+      friend: isMapFriend(r.member, this.friends),
+    });
     return out;
   }
 }

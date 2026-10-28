@@ -62,9 +62,14 @@ public class RacingRewardService {
     public record RewardView(String code, String kind, String ref, String label, Integer season, long coins, String expiresAt, String grantedAt, boolean seen) {
     }
 
-    /** 이름표 위 칭호 (손님도 GET /racing/public/titles). */
+    /**
+     * 이름표 위 칭호 (손님도 GET /racing/public/titles).
+     *
+     * @param custom 관리자 칭호
+     * @param chosen 주민이 고른 대표 칭호 (게임 숙련 · 시즌 칭호, player_representative_title)
+     */
     public record TitleView(UUID playerId, String nickname, String title, String color, String colorTarget,
-                            String expiresAt, boolean custom) {
+                            String expiresAt, boolean custom, boolean chosen) {
     }
 
     /** 명예의 전당 동상: 가장 최근 끝난 시즌 다이아 1위. */
@@ -161,6 +166,16 @@ public class RacingRewardService {
         return got;
     }
 
+    /** 관리자 (AdminProgressFill): 승급 보상 전부 · 다이아 칭호를 벨 없이. 이미 받은 보상은 그대로. 같은 트랜잭션에서 부른다. */
+    public void grantAllPromotions(UUID player) {
+        for (String tier : RacingLeagueData.TIERS) {
+            JsonNode r = RULES.path("promotion").path(tier);
+            if (r.isMissingNode()) continue;
+            grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, 0, null));
+        }
+        ensureDiamondTitle(player);
+    }
+
     /** 롤링 배포나 과거 데이터에서 빠진 다이아 영구 칭호도 다음 랭크 처리 때 한 번만 복구한다. */
     String ensureDiamondTitle(UUID player) {
         boolean exists = db.sql("SELECT EXISTS (SELECT 1 FROM racing_rewards WHERE player_id=? AND code LIKE 'promo:diamond:title:%')")
@@ -185,22 +200,35 @@ public class RacingRewardService {
         db.sql("UPDATE racing_rewards SET seen_at = now() WHERE player_id = ? AND seen_at IS NULL").param(player).update();
     }
 
-    /** 지금 보이는 칭호: 사람마다 가장 최근에 받은 것 하나. */
+    /** 고른 대표 칭호에 색이 없을 때 (게임 숙련 칭호) 이름표 칭호 색 */
+    static final String CHOSEN_TITLE_COLOR = "#2a5d8f";
+
+    /**
+     * 지금 보이는 칭호: 사람마다 하나.
+     * 관리자 칭호 &gt; 고른 대표 칭호 (게임 숙련 · 시즌, {@code PlayerTitleService}) &gt; 가장 최근에 받은 레이싱 칭호.
+     */
     public List<TitleView> titles(Instant now) {
         return db.sql("""
-                SELECT c.player_id, p.nickname, c.title_text, c.color, c.color_target, NULL::timestamptz AS expires_at, TRUE AS custom
+                SELECT c.player_id, p.nickname, c.title_text, c.color, c.color_target, NULL::timestamptz AS expires_at, TRUE AS custom, FALSE AS chosen
                   FROM player_custom_titles c JOIN players p ON p.id = c.player_id
                 UNION ALL
-                SELECT recent.player_id, recent.nickname, recent.label, '#6f4300', 'TITLE', recent.expires_at, FALSE
+                SELECT r.player_id, p.nickname, t.label, COALESCE(t.color, ?), 'TITLE', NULL::timestamptz, FALSE, TRUE
+                  FROM player_representative_title r
+                  JOIN player_titles t ON t.player_id = r.player_id AND t.code = r.code
+                  JOIN players p ON p.id = r.player_id
+                 WHERE NOT EXISTS (SELECT 1 FROM player_custom_titles c WHERE c.player_id = r.player_id)
+                UNION ALL
+                SELECT recent.player_id, recent.nickname, recent.label, '#6f4300', 'TITLE', recent.expires_at, FALSE, FALSE
                   FROM (
                     SELECT DISTINCT ON (r.player_id) r.player_id, p.nickname, r.label, r.expires_at
                       FROM racing_rewards r JOIN players p ON p.id = r.player_id
                      WHERE r.kind = 'title' AND (r.expires_at IS NULL OR r.expires_at > ?)
                        AND NOT EXISTS (SELECT 1 FROM player_custom_titles c WHERE c.player_id = r.player_id)
+                       AND NOT EXISTS (SELECT 1 FROM player_representative_title c WHERE c.player_id = r.player_id)
                      ORDER BY r.player_id, r.granted_at DESC
                   ) recent
-                """).param(utc(now)).query((rs, i) -> new TitleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getString(5), iso(rs.getObject(6, OffsetDateTime.class)), rs.getBoolean(7))).list();
+                """).params(CHOSEN_TITLE_COLOR, utc(now)).query((rs, i) -> new TitleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getString(5), iso(rs.getObject(6, OffsetDateTime.class)), rs.getBoolean(7), rs.getBoolean(8))).list();
     }
 
     public HallOfFame hallOfFame() {

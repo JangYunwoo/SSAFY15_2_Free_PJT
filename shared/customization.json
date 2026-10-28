@@ -269,6 +269,18 @@
       "slot": "neckAcc"
     },
     {
+      "id": "bow_white_big",
+      "kind": "hat",
+      "name": "큰 흰 리본",
+      "price": 300,
+      "style": "bigbow",
+      "colors": [
+        "#ffffff",
+        "#ebe6df"
+      ],
+      "slot": "hat"
+    },
+    {
       "id": "beanie_cat_beige",
       "kind": "hat",
       "name": "베이지 고양이귀 퍼 비니",
@@ -486,6 +498,595 @@
         "#fbe1e8"
       ],
       "slot": "hat"
+    },
+    {
+      "id": "halo_angel",
+      "kind": "hat",
+      "name": "천사의 링",
+      "price": 350,
+      "style": "halo",
+      "colors": [
+        "#f2d84b",
+        "#fff6b8"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_angel_ruffle",
+      "kind": "top",
+      "name": "엔젤 러플 원피스",
+      "price": 680,
+      "style": "angeldress",
+      "colors": [
+        "#f4f2ec",
+        "#d9d6cc"
+      ],
+      "slot": "onepiece"
+    },
+    {
+      "id": "socks_white_knee",
+      "kind": "legwear",
+      "name": "화이트 니삭스",
+      "price": 200,
+      "style": "kneesocks",
+      "colors": [
+        "#f7f6f2",
+        "#e4e1d9"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_pearl_mary",
+      "kind": "shoes",
+      "name": "펄 메리제인",
+      "price": 420,
+      "style": "maryjane",
+      "colors": [
+        "#f1f0ec",
+        "#d3d1cb"
+      ],
+      "slot": "shoes",
+      "pearl": true
+    },
+    {
+      "id": "tiara_gold",
+      "kind": "hat",
+      "name": "작은 금관",
+      "price": 380,
+      "style": "tiara",
+      "colors": [
+        "#d9a93a",
+        "#d3333c"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_princess_mauve",
+      "kind": "top",
+      "name": "프린세스 레이스업 원피스",
+      "price": 650,
+      "style": "princessdress",
+      "colors": [
+        "#c18f8f",
+        "#ddb3b0",
+        "#7c5052",
+        "#f2e9dc",
+        "#e7b9b6",
+        "#5a3a35"
+      ],
+      "paint": "princess",
+      "slot": "onepiece"
+    },
+    {
+      "id": "boater_straw_red",
+      "kind": "hat",
+      "name": "밀짚 보터햇",
+      "price": 320,
+      "style": "boater",
+      "colors": [
+        "#e6c27e",
+        "#d0353a"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_country_dirndl",
+      "kind": "top",
+      "name": "컨트리 앞치마 원피스",
+      "price": 680,
+      "style": "dirndl",
+      "colors": [
+        "#c9464e",
+        "#c43a3f",
+        "#8f2f2a",
+        "#f8f4ec",
+        "#6b4329",
+        "#d9b26a",
+        "#ea9e38"
+      ],
+      "paint": "dirndl",
+      "slot": "onepiece"
+    },
+    {
+      "id": "socks_white",
+      "kind": "legwear",
+      "name": "흰 양말",
+      "price": 150,
+      "style": "socks",
+      "colors": [
+        "#f7f6f2",
+        "#f7f6f2",
+        "#ffffff"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_red_mary",
+      "kind": "shoes",
+      "name": "빨간 메리제인",
+      "price": 400,
+      "style": "maryjane",
+      "colors": [
+        "#d6343b",
+        "#b02a30"
+      ],
+      "slot": "shoes"
+    },
+    {
+      "id": "ribbonband_black",
+      "kind": "hat",
+      "name": "검정 리본 헤어밴드",
+      "price": 260,
+      "style": "ribbonband",
+      "colors": [
+        "#24242a",
+        "#141418"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_blue_pinafore",
+      "kind": "top",
+      "name": "블루 에이프런 원피스",
+      "price": 680,
+      "style": "pinafore",
+      "colors": [
+        "#8fb4dc",
+        "#8fb4dc",
+        "#f7f6f2",
+        "#26282c",
+        "#6f96c4"
+      ],
+      "paint": "pinafore",
+      "slot": "onepiece"
+    },
+    {
+      "id": "bag_clock",
+      "kind": "bag",
+      "name": "시계 크로스백",
+      "price": 520,
+      "style": "clockbag",
+      "colors": [
+        "#c4974a",
+        "#fbf7ea",
+        "#2b2b30",
+        "#7a5a3a"
+      ],
+      "slot": "bag"
+    },
+    {
+      "id": "socks_stripe_knee",
+      "kind": "legwear",
+      "name": "줄무늬 니삭스",
+      "price": 220,
+      "style": "stripeknee",
+      "colors": [
+        "#202024",
+        "#f7f6f2"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "ribbonband_red",
+      "kind": "hat",
+      "name": "빨간 리본 헤어밴드",
+      "price": 260,
+      "style": "ribbonband",
+      "colors": [
+        "#d8262f",
+        "#a81c24"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_red_ribbon",
+      "kind": "top",
+      "name": "레드 리본 원피스",
+      "price": 700,
+      "style": "snowdress",
+      "colors": [
+        "#4a76b5",
+        "#f1e08a",
+        "#f2f4f8",
+        "#c63a3a",
+        "#365c96",
+        "#d6c160",
+        "#7b3a1e"
+      ],
+      "paint": "snowdress",
+      "slot": "onepiece"
+    },
+    {
+      "id": "hairpin_flower_pearl",
+      "kind": "hat",
+      "name": "꽃 진주 헤어핀",
+      "price": 280,
+      "style": "flowerpin",
+      "colors": [
+        "#c9b3e6",
+        "#fbfaf6",
+        "#fbf6ec",
+        "#f2b8c6"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_midnight_dot",
+      "kind": "top",
+      "name": "미드나잇 도트 원피스",
+      "price": 700,
+      "style": "dotdress",
+      "colors": [
+        "#3f4a86",
+        "#5a6aa8",
+        "#eef1f8",
+        "#e6e8f2",
+        "#5e86b4",
+        "#2f3f75",
+        "#8fa6d4"
+      ],
+      "paint": "dotdress",
+      "slot": "onepiece"
+    },
+    {
+      "id": "boater_brown",
+      "kind": "hat",
+      "name": "브라운 보터햇",
+      "price": 320,
+      "style": "boater",
+      "colors": [
+        "#7a4a2b",
+        "#1d1b1f"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "dress_brown_classic",
+      "kind": "top",
+      "name": "브라운 클래식 원피스",
+      "price": 700,
+      "style": "stripedress",
+      "colors": [
+        "#5a4232",
+        "#8a7a50",
+        "#ece2c8",
+        "#f6efe0",
+        "#2b2320",
+        "#64613e",
+        "#3e3022"
+      ],
+      "paint": "stripedress",
+      "slot": "onepiece"
+    },
+    {
+      "id": "shoes_brown_loafer",
+      "kind": "shoes",
+      "name": "브라운 로퍼",
+      "price": 420,
+      "style": "loafer",
+      "colors": [
+        "#7a4a2b",
+        "#4f2f1c"
+      ],
+      "slot": "shoes"
+    },
+    {
+      "id": "beret_cream",
+      "kind": "hat",
+      "name": "볼륨 베레모 (크림)",
+      "price": 320,
+      "style": "beret",
+      "colors": [
+        "#e6e1d6",
+        "#c9c1b2"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "cardigan_sage",
+      "kind": "top",
+      "name": "니트 가디건 (세이지)",
+      "price": 560,
+      "style": "cardigan",
+      "colors": [
+        "#a9b0a4",
+        "#9aa295",
+        "#c9cfc4",
+        "#e8e2d4"
+      ],
+      "paint": "cardigan",
+      "slot": "outer"
+    },
+    {
+      "id": "blouse_ribbon_brown",
+      "kind": "top",
+      "name": "리본 타이 블라우스 (브라운 리본)",
+      "price": 380,
+      "style": "ribbonblouse",
+      "colors": [
+        "#f7f4ee",
+        "#8c6450",
+        ""
+      ],
+      "paint": "ribbonBlouse",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_check_beige",
+      "kind": "bottom",
+      "name": "체크 플리츠 스커트 (베이지)",
+      "price": 440,
+      "style": "checkskirt",
+      "colors": [
+        "#cdb999",
+        "#efe5d2",
+        "#8f7a63",
+        "#c2ad8c"
+      ],
+      "paint": "checkSkirt",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_ankle_white",
+      "kind": "legwear",
+      "name": "앵클 삭스 (화이트)",
+      "price": 150,
+      "style": "anklesocks",
+      "colors": [
+        "#f7f6f2",
+        "#f7f6f2",
+        "#ffffff"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "beret_mustard",
+      "kind": "hat",
+      "name": "볼륨 베레모 (머스타드)",
+      "price": 320,
+      "style": "beret",
+      "colors": [
+        "#c9a53a",
+        "#a9862a"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "cardigan_mustard",
+      "kind": "top",
+      "name": "니트 가디건 (머스타드)",
+      "price": 560,
+      "style": "cardigan",
+      "colors": [
+        "#c49a45",
+        "#b28838",
+        "",
+        "#6b4a2e"
+      ],
+      "paint": "cardigan",
+      "slot": "outer"
+    },
+    {
+      "id": "blouse_ribbon_stripe",
+      "kind": "top",
+      "name": "리본 타이 블라우스 (줄무늬)",
+      "price": 380,
+      "style": "ribbonblouse",
+      "colors": [
+        "#f7f4ee",
+        "#3e2a1f",
+        "#cfc6bb"
+      ],
+      "paint": "ribbonBlouse",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_check_brown",
+      "kind": "bottom",
+      "name": "체크 플리츠 스커트 (브라운)",
+      "price": 440,
+      "style": "checkskirt",
+      "colors": [
+        "#7a5a43",
+        "#9a7a62",
+        "#4a3426",
+        "#6e5039"
+      ],
+      "paint": "checkSkirt",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_ankle_olive",
+      "kind": "legwear",
+      "name": "앵클 삭스 (올리브)",
+      "price": 150,
+      "style": "anklesocks",
+      "colors": [
+        "#8a7f45",
+        "#8a7f45",
+        "#7c7240"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "beret_burgundy",
+      "kind": "hat",
+      "name": "볼륨 베레모 (버건디)",
+      "price": 320,
+      "style": "beret",
+      "colors": [
+        "#8e2a45",
+        "#6f1f35"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "cardigan_burgundy",
+      "kind": "top",
+      "name": "니트 가디건 (버건디)",
+      "price": 560,
+      "style": "cardigan",
+      "colors": [
+        "#a8464b",
+        "#8e3a3f",
+        "",
+        "#e8dccb"
+      ],
+      "paint": "cardigan",
+      "slot": "outer"
+    },
+    {
+      "id": "blouse_ribbon_burgundy",
+      "kind": "top",
+      "name": "리본 타이 블라우스 (버건디 리본)",
+      "price": 380,
+      "style": "ribbonblouse",
+      "colors": [
+        "#f7f4ee",
+        "#8e2a3a",
+        ""
+      ],
+      "paint": "ribbonBlouse",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_check_greygreen",
+      "kind": "bottom",
+      "name": "체크 플리츠 스커트 (그레이그린)",
+      "price": 440,
+      "style": "checkskirt",
+      "colors": [
+        "#6f7d72",
+        "#8e9b90",
+        "#3f4a43",
+        "#66736a"
+      ],
+      "paint": "checkSkirt",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_ankle_charcoal",
+      "kind": "legwear",
+      "name": "앵클 삭스 (차콜)",
+      "price": 150,
+      "style": "anklesocks",
+      "colors": [
+        "#4a3f38",
+        "#4a3f38",
+        "#3e342e"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "shirt_suspender_gray",
+      "kind": "top",
+      "name": "서스펜더 셔츠 (그레이)",
+      "price": 480,
+      "style": "untuckshirt",
+      "colors": [
+        "#f3efe4",
+        "#ddd7c8"
+      ],
+      "png": "top-suspender-shirt-gray",
+      "slot": "top"
+    },
+    {
+      "id": "shirt_suspender_navy",
+      "kind": "top",
+      "name": "서스펜더 셔츠 (네이비)",
+      "price": 480,
+      "style": "untuckshirt",
+      "colors": [
+        "#f3efe4",
+        "#ddd7c8"
+      ],
+      "png": "top-suspender-shirt-navy",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_check_gray",
+      "kind": "bottom",
+      "name": "그레이 체크 스커트",
+      "price": 460,
+      "style": "checkskirt",
+      "colors": [
+        "#8c8c94",
+        "#2e3550",
+        "#9c3a3a"
+      ],
+      "png": "skirt-check-gray",
+      "len": "knee",
+      "slot": "bottom"
+    },
+    {
+      "id": "skirt_long_navy",
+      "kind": "bottom",
+      "name": "네이비 롱스커트",
+      "price": 480,
+      "style": "maxiskirt",
+      "colors": [
+        "#1f2a5c"
+      ],
+      "png": "skirt-long-navy",
+      "slot": "bottom"
+    },
+    {
+      "id": "cap_newsboy_mustard",
+      "kind": "hat",
+      "name": "머스타드 뉴스보이 캡",
+      "price": 340,
+      "style": "beret",
+      "colors": [
+        "#c9a23a",
+        "#a8852b"
+      ],
+      "png": "cap-newsboy-mustard",
+      "brim": true,
+      "slot": "hat"
+    },
+    {
+      "id": "tights_gray",
+      "kind": "legwear",
+      "name": "그레이 타이츠",
+      "price": 200,
+      "style": "tights",
+      "colors": [
+        "#5e5a5e"
+      ],
+      "slot": "stocking"
+    },
+    {
+      "id": "shoes_moccasin_camel",
+      "kind": "shoes",
+      "name": "카멜 모카신",
+      "price": 400,
+      "style": "moccasin",
+      "colors": [
+        "#b07a3e",
+        "#6e4620"
+      ],
+      "png": "shoes-moccasin-camel",
+      "slot": "shoes"
     },
     {
       "id": "glasses_red_square",
@@ -809,6 +1410,223 @@
       "slot": "bag"
     },
     {
+      "id": "crop_tee_white",
+      "kind": "top",
+      "name": "7부 흰색 크롭 티",
+      "price": 300,
+      "style": "croptee",
+      "colors": [
+        "#fbfbf8",
+        "#e6e4de"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "blouse_babydoll_white",
+      "kind": "top",
+      "name": "흰색 브이넥 베이비돌 블라우스",
+      "price": 400,
+      "style": "babydoll",
+      "colors": [
+        "#fbfbf8",
+        "#e8e5de"
+      ],
+      "len": -0.75,
+      "slot": "top"
+    },
+    {
+      "id": "tube_black",
+      "kind": "top",
+      "name": "블랙 튜브탑",
+      "price": 300,
+      "style": "tubetop",
+      "colors": [
+        "#1f2026",
+        "#34363e"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "cami_stripe_lilac",
+      "kind": "top",
+      "name": "잔스트라이프 나시",
+      "price": 260,
+      "style": "stripecami",
+      "colors": [
+        "#c6b4ec",
+        "#ffffff"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "shorts_denim_light",
+      "kind": "bottom",
+      "name": "연청 데님 쇼츠",
+      "price": 380,
+      "style": "denimshorts",
+      "colors": [
+        "#9cbbe0",
+        "#cfe0f2",
+        "#f0e3c4"
+      ],
+      "lowrise": true,
+      "flap": true,
+      "slot": "bottom"
+    },
+    {
+      "id": "shorts_denim_dark",
+      "kind": "bottom",
+      "name": "진청 데님 쇼츠",
+      "price": 380,
+      "style": "denimshorts",
+      "colors": [
+        "#2c4877",
+        "#3f5f93",
+        "#e3c27e"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "id": "skirt_pleat_pinkcheck",
+      "kind": "bottom",
+      "name": "핑크 체크 플리츠 미니스커트",
+      "price": 420,
+      "style": "pleatskirt",
+      "colors": [
+        "#f6c4d1",
+        "#ffffff",
+        "#b8926f"
+      ],
+      "check": true,
+      "pleats": 28,
+      "slot": "bottom"
+    },
+    {
+      "id": "skirt_pleat_navy",
+      "kind": "bottom",
+      "name": "네이비 플리츠 미니스커트",
+      "price": 420,
+      "style": "pleatskirt",
+      "colors": [
+        "#34497c",
+        "#e9d7a4"
+      ],
+      "pleats": 14,
+      "slot": "bottom"
+    },
+    {
+      "id": "dress_collar_puff_white",
+      "kind": "top",
+      "name": "흰색 카라 퍼프 미니 원피스",
+      "price": 550,
+      "style": "puffdress",
+      "colors": [
+        "#fbfbf8",
+        "#e8e4dc"
+      ],
+      "slot": "onepiece"
+    },
+    {
+      "id": "zipup_hotpink_half",
+      "kind": "top",
+      "name": "핫핑크 후드집업",
+      "price": 550,
+      "style": "ziphalf",
+      "colors": [
+        "#ff3f8e",
+        "#e02a76",
+        "#27315a",
+        "#ffffff"
+      ],
+      "slot": "outer"
+    },
+    {
+      "id": "belt_brown_gold",
+      "kind": "acc",
+      "name": "갈색 금장 벨트",
+      "price": 280,
+      "style": "belt",
+      "colors": [
+        "#6a3f24",
+        "#e3b443"
+      ],
+      "slot": "belt"
+    },
+    {
+      "id": "boots_brown_long",
+      "kind": "shoes",
+      "name": "갈색 가죽 롱부츠",
+      "price": 550,
+      "style": "longboots",
+      "colors": [
+        "#4b2b1b",
+        "#32190f"
+      ],
+      "glossy": true,
+      "slot": "shoes"
+    },
+    {
+      "id": "socks_knee_white",
+      "kind": "legwear",
+      "name": "흰색 반스타킹",
+      "price": 200,
+      "style": "halfknee",
+      "colors": [
+        "#fbfbf8",
+        "#e9e7e1"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "headband_black",
+      "kind": "hat",
+      "name": "검정 머리띠",
+      "price": 180,
+      "style": "headband",
+      "colors": [
+        "#1f2026"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "sunglasses_brown",
+      "kind": "acc",
+      "name": "브라운 선글라스",
+      "price": 320,
+      "style": "ovalshades",
+      "colors": [
+        "#6a4128",
+        "#141418",
+        "#1b1b20"
+      ],
+      "slot": "faceAcc"
+    },
+    {
+      "id": "bag_shoulder_red",
+      "kind": "bag",
+      "name": "빨강 가죽 숄더백",
+      "price": 520,
+      "style": "shoulderbag",
+      "colors": [
+        "#c51f2c",
+        "#e3b443"
+      ],
+      "glossy": true,
+      "slot": "bag"
+    },
+    {
+      "id": "bag_shoulder_black",
+      "kind": "bag",
+      "name": "검정 숄더백",
+      "price": 480,
+      "style": "dotshoulder",
+      "colors": [
+        "#1d1e24",
+        "#ffffff"
+      ],
+      "slot": "bag"
+    },
+    {
       "id": "sofa_mint",
       "kind": "furniture",
       "name": "민트 소파",
@@ -909,6 +1727,56 @@
       "slot": "hairItem",
       "patch": {
         "hairStyle": "curly"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_bubble",
+      "name": "버블 양갈래 뱅",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "bubble"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_wavy",
+      "name": "소프트 웨이브",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "wavy"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_wavy_full",
+      "name": "글로시 웨이브",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "wavyFull"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_long_straight",
+      "name": "롱 스트레이트",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "longStraight"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_rollcurl",
+      "name": "엔젤 롤컬 뱅",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "rollcurl"
       },
       "price": 150,
       "kind": "hair"
@@ -1074,6 +1942,16 @@
       "kind": "face"
     },
     {
+      "id": "eyes_mongle",
+      "name": "반짝 동글눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "mongle"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -1184,6 +2062,16 @@
       "kind": "face"
     },
     {
+      "id": "mouth_nyang",
+      "name": "냥냥 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "nyang"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
       "id": "brows_arch",
       "name": "갈매기 눈썹",
       "slot": "browItem",
@@ -1211,6 +2099,16 @@
         "brows": "heart"
       },
       "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "brows_mongle",
+      "name": "동글 눈썹",
+      "slot": "browItem",
+      "patch": {
+        "brows": "mongle"
+      },
+      "price": 200,
       "kind": "face"
     },
     {

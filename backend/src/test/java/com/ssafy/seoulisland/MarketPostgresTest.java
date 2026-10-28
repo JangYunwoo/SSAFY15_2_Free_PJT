@@ -98,6 +98,15 @@ class MarketPostgresTest {
     UUID target(User owner,String template) throws Exception {
         return uuid(admin.post("/admin/players/"+owner.player+"/design-targets",Map.of("templateId",template),201),"id");
     }
+    UUID targetFixture(User owner,String template) {
+        UUID id=UUID.randomUUID();
+        db.sql("""
+            INSERT INTO design_targets(id,player_id,template_id,slot,character_type)
+            SELECT ?,?,id,slot,CASE WHEN category='CHARACTER' THEN 'human' ELSE 'any' END
+              FROM design_templates WHERE id=?
+            """).params(id,owner.player,template).update();
+        return id;
+    }
     JsonNode apply(User user,String type,UUID target,UUID version,int status) throws Exception {
         return user.call("PUT","/me/design-applications/"+type+"/"+target,Map.of("designVersionId",version),UUID.randomUUID().toString(),null,status);
     }
@@ -136,7 +145,7 @@ class MarketPostgresTest {
 
     @Test void all_five_templates_buy_apply_relogin_and_preserve_server_performance() throws Exception {
         User seller=new User(),buyer=new User(); buyer.fund(1000);
-        var templates=buyer.get("/design-templates"); assertThat(templates.size()).isEqualTo(6); // V12 top-v1 은 MarketPreviewPostgresTest
+        var templates=buyer.get("/design-templates"); assertThat(templates.size()).isEqualTo(7); // V12 top-v1 은 MarketPreviewPostgresTest · hair-v1 은 아래 헤어 시험
         for(String template:List.of("vehicle-l1-v1","vehicle-l2-v1","vehicle-l3-v1","chair-v1","hat-v1")) {
             Sale sale=sale(seller,template,"시나리오 "+template); String type=template.startsWith("vehicle")?"VEHICLE":template.startsWith("chair")?"FURNITURE":"ACCESSORY";
             UUID owned=target(buyer,template); var buy=buyer.buy(sale.listing,"buy-"+template,"\"1\"",201);
@@ -209,19 +218,28 @@ class MarketPostgresTest {
         seller.post("/market/listings",Map.of("designVersionId",version,"price",100),409);
         assertThat(buyer.buy(listing,"poor","\"1\"",422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
         assertThat(seller.buy(listing,"own","\"1\"",409).path("code").asText()).isEqualTo("OWN_DESIGN");
-        UUID owned=target(buyer,"vehicle-l1-v1"); apply(buyer,"VEHICLE",owned,version,403);
+        UUID owned=targetFixture(buyer,"vehicle-l1-v1");
+        apply(buyer,"VEHICLE",owned,version,403);
         buyer.fund(100); buyer.buy(listing,"paid","\"1\"",201);
         apply(buyer,"VEHICLE",owned,version,200);
-        apply(buyer,"VEHICLE",target(buyer,"vehicle-l2-v1"),version,422);
-        apply(buyer,"FURNITURE",target(buyer,"chair-v1"),version,422);
+        apply(buyer,"VEHICLE",targetFixture(buyer,"vehicle-l2-v1"),version,422);
+        apply(buyer,"FURNITURE",targetFixture(buyer,"chair-v1"),version,422);
         apply(seller,"VEHICLE",owned,version,404);
         buyer.post("/admin/players/"+buyer.player+"/design-targets",Map.of("templateId","vehicle-l3-v1"),403);
-        UUID report=uuid(buyer.post("/reports",Map.of("designVersionId",version,"reason","권리 침해 검토 요청"),201),"id");
-        admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","SUSPENDED","reason","신고 확인","reportId",report),200);
+        long listingVersion=db.sql("SELECT listing_version FROM market_listings WHERE id=?").param(listing).query(Long.class).single();
+        JsonNode submittedReport=buyer.post("/reports",Map.of("designVersionId",version,"reason","권리 침해 검토 요청"),201);
+        UUID report=uuid(submittedReport,"id");
+        assertThat(submittedReport.path("contentStatus").asText()).isEqualTo("SUSPENDED");
+        assertThat(db.sql("SELECT moderation_status FROM design_versions WHERE id=?").param(version).query(String.class).single()).isEqualTo("SUSPENDED");
+        assertThat(db.sql("SELECT listing_version FROM market_listings WHERE id=?").param(listing).query(Long.class).single()).isEqualTo(listingVersion+1);
+        assertThat(buyer.get("/market/listings").path("items").toString()).doesNotContain(listing.toString());
         assertThat(buyer.get("/me/licenses").path("items").get(0).path("usable").asBoolean()).isFalse();
         assertThat(buyer.get("/me/design-targets").path("items").findValues("designUsable")).anyMatch(n->n.isBoolean() && !n.asBoolean());
         apply(buyer,"VEHICLE",owned,version,409);
         buyer.call("GET","/design-versions/"+version+"/artifact",null,null,null,409);
+        assertThat(buyer.post("/reports",Map.of("designVersionId",version,"reason","중복 신고"),409).path("code").asText())
+            .isEqualTo("CONTENT_NOT_USABLE");
+        admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","SUSPENDED","reason","신고 확인","reportId",report),200);
         assertThat(admin.get("/admin/content-reports").path("items").toString()).contains("RESOLVED");
         admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","APPROVED","reason","재검수 후 복원"),200);
         apply(buyer,"VEHICLE",owned,version,200);
@@ -264,6 +282,41 @@ class MarketPostgresTest {
         assertThat(removed.path("look").has("print")).isFalse();
         assertThat(removed.path("revision").asLong()).isEqualTo(current+1);
         assertThat(guest.http.send(guest.request("/appearance/design-versions/"+top.version+"/preview",null,null).GET().build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode()).isEqualTo(404);
+    }
+
+    @Test void salon_hair_design_is_sold_and_worn_on_its_hair_shape() throws Exception {
+        User seller=new User(),buyer=new User(); buyer.fund(1000);
+        buyer.call("PUT","/me/customization/profile",Map.of("type","human","gender","m"),"profile",null,200);
+        byte[] preview={(byte)0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A};
+        UUID design=seller.design("분홍 단발");
+        // 헤어 작품은 머리 겉면 그림과 그 그림이 맞춰진 머리 모양이 있어야 함
+        assertThatThrownBy(()->market.uploadVersion(seller.account,design,"hair-v1",glb(false,0.1f),preview,null,"no-style"))
+                .isInstanceOf(ApiProblem.class).hasMessageContaining("머리 모양");
+        assertThatThrownBy(()->market.uploadVersion(seller.account,design,"hair-v1",glb(false,0.1f),preview,"no-such-style","bad-style"))
+                .isInstanceOf(ApiProblem.class);
+        var uploaded=((com.ssafy.seoulisland.mvp.BusinessOperations.Result)market.uploadVersion(seller.account,design,"hair-v1",glb(false,0.1f),preview,"bob","hair")).body();
+        UUID version=uuid(uploaded,"id");
+        assertThat(uploaded.path("hairStyle").asText()).isEqualTo("bob");
+        seller.post("/designs/"+design+"/submit?versionId="+version,null,200);
+        admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","APPROVED","reason","헤어 그림 확인"),200);
+        UUID listing=uuid(seller.post("/market/listings",Map.of("designVersionId",version,"price",100),201),"id");
+
+        // 살롱 진열대는 템플릿으로 거름 (윗옷과 같은 CHARACTER 분류)
+        var shelf=buyer.get("/market/listings?templateId=hair-v1").path("items");
+        assertThat(shelf.toString()).contains(listing.toString()).contains("\"hairStyle\":\"bob\"");
+        long revision=buyer.get("/me/customization").path("revision").asLong();
+        assertThat(buyer.call("PUT","/me/design-targets/HAIR/application",Map.of("designVersionId",version,"expectedCustomizationRevision",revision),"wear-early",null,403)
+                .path("code").asText()).isEqualTo("LICENSE_REQUIRED");
+        buyer.buy(listing,"buy-hair","\"1\"",201);
+        var worn=buyer.call("PUT","/me/design-targets/HAIR/application",Map.of("designVersionId",version,"expectedCustomizationRevision",revision),"wear-hair",null,200);
+        assertThat(worn.path("look").path("hairPrint").asText()).isEqualTo(version.toString());
+        assertThat(worn.path("look").path("hairPrintStyle").asText()).isEqualTo("bob");
+        assertThat(worn.path("look").path("hairStyle").asText()).isEqualTo("bob");
+        assertThat(worn.path("look").path("print").isMissingNode()).isTrue(); // 상의 자리는 그대로
+
+        // 옷장에서 머리 모양을 바꾸면 그 모양에 맞춘 헤어 작품은 벗음
+        var changed=buyer.call("PUT","/me/customization/base",Map.of("hairStyle","short"),"short-hair",null,200);
+        assertThat(changed.path("look").has("hairPrint")).isFalse();
     }
 
     @Test void unsafe_files_are_quarantined_and_template_bounds_are_checked() throws Exception {

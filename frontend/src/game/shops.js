@@ -122,13 +122,13 @@ export const SHOP_BUILDERS = {
     registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67); // 가운데(C) 출입구 앞 광장
     ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.'], -3.5, 2);
   },
-  // ── 성동구: 성수동 편집샵 (카페거리와 같은 붉은 벽돌 창고 · 검은 철골 · 담쟁이 · 문 앞 뽑기 기계·장바구니·카트) ──
+  // ── 성동구: 성수동 옷가게 (카페거리와 같은 붉은 벽돌 창고 · 검은 철골 · 담쟁이 · 문 앞 뽑기 기계·장바구니·카트) ──
   boutique(ctx) {
     const { M, add, sign, colC } = ctx;
     acShop(ctx, {
-      shop: 'boutique', label: '편집샵 들어가기', wall: SEONGSU.brick, wainscot: SEONGSU.brickDk, roof: SEONGSU.roof, seam: SEONGSU.steel,
+      shop: 'boutique', label: '옷가게 들어가기', wall: SEONGSU.brick, wainscot: SEONGSU.brickDk, roof: SEONGSU.roof, seam: SEONGSU.steel,
       ...FRONTS.boutique, vines: true, bunting: false,
-      sign: { text: 'SEONGSU SELECT\n성수 편집샵', bg: SEONGSU.cream, fg: SEONGSU.brick, rim: SEONGSU.steel, w: 2.9, h: 1.05 },
+      sign: { text: 'SEONGSU CLOTHES\n성수 옷가게', bg: SEONGSU.cream, fg: SEONGSU.brick, rim: SEONGSU.steel, w: 2.9, h: 1.05 },
       items: [[['#ffd166', 'tall'], ['#fff8ec', 'ball'], ['#7bc8f6', 'box']], [['#c3a6ff', 'tall'], ['#ff8fa3', 'box'], ['#fff8ec', 'ball']]],
     });
     brickCourses(M, { w: W, d: D, y0: 0.75, y1: 2.5 }); // 아래 벽판(0.2~0.75) 위로 줄눈
@@ -140,7 +140,7 @@ export const SHOP_BUILDERS = {
     basket(M, { x: 1.55, z: D / 2 + 1.25, col: '#ffd166' }); basket(M, { x: 1.95, z: D / 2 + 1.35, col: '#ff8fa3' });
     cart(M, { x: 2.75, z: D / 2 + 0.75, ry: -0.4 }); colC(2.75, D / 2 + 0.75, 0.3);
     easel(M, add, { x: 1.1, z: D / 2 + 0.5, text: '새 옷\n들어왔어요!' });
-    sign('성수 편집샵', '성수 편집샵 (성동구)', ['성수동 카페거리 옆 편집샵이에요.\n옷을 사고, 안 입는 옷은 반값에 팔 수 있어요.'], -2.9, D / 2 + 0.9);
+    sign('성수 옷가게', '성수 옷가게 (성동구)', ['성수동 카페거리 옆 옷가게예요.\n옷을 사고, 안 입는 옷은 반값에 팔 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 뷰티 성형외과 (연분홍 벽 · 민트 금속 지붕 · 하트 아치 간판 · 분홍 줄무늬 차양 · 옆으로 내민 십자 간판 · 문 앞 전신 거울) ──
   clinic(ctx) {
@@ -190,9 +190,9 @@ export const SHOP_BUILDERS = {
     pole.position.set(2.45, 1.4, D / 2 + 0.25); add(pole);
     M.sphere(0.2, '#ffffff', 2.45, 2.0, D / 2 + 0.25); M.sphere(0.2, '#ffffff', 2.45, 0.8, D / 2 + 0.25);
     world.spinners = world.spinners || []; world.spinners.push(t);
-    const plate = signboard(add, '홍대 헤어살롱', { w: 2.6, h: 0.5, bg: '#ffffff', fg: '#8a6bc7', y: 1.45, z: 1.8 });
+    const plate = signboard(add, '홍대 미용실', { w: 2.6, h: 0.5, bg: '#ffffff', fg: '#8a6bc7', y: 1.45, z: 1.8 });
     plate.position.x = -0.7;
-    sign('홍대 헤어살롱', '홍대 헤어살롱 (마포구)', ['홍대 거리의 미용실이에요.\n머리 모양과 색을 바꿀 수 있어요. 동물 주민은 털색도!'], -2.9, D / 2 + 0.9);
+    sign('홍대 미용실', '홍대 미용실 (마포구)', ['홍대 거리의 미용실이에요.\n머리 모양과 색을 바꿀 수 있어요. 동물 주민은 털색도!'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 논현동 가구점 (노란 벽 · 파란 금속 지붕 · 아치 간판 · 깃발 줄 · 나무 데크 · 창 안에 소파) ──
   furniture(ctx) {

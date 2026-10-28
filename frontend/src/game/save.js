@@ -196,8 +196,8 @@ export class Save {
   }
 
   // 미니게임 한 판 시작 (base.js start → engine onStart): 회원이면 서버 판 티켓을 받아 둠
-  startGame(gameId) {
-    if (this.member && this.authenticated) this.tickets.start(gameId);
+  startGame(gameId, inputMode = null) {
+    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode);
     else this.tickets.clear();
   }
 
@@ -446,6 +446,14 @@ export class Save {
     this.store('look'); this.publish();
     return { ok: true };
   }
+  // 거래소 헤어 작품 쓰기 (미용실): 머리 모양은 서버가 그림에 맞춰 바꿈 · 회원만 (그림은 서버에서 받아 옴)
+  async wearHairPrint(print) {
+    if (!this.member) return { ok: false };
+    const signature = `design:HAIR:${print || 'none'}`;
+    return this.memberAction(signature, (key) => print
+      ? customizationApi.applyDesign('HAIR', print, this.customRevision, undefined, key)
+      : customizationApi.removeDesign('HAIR', this.customRevision, key));
+  }
   async saveHouse(items) {
     if (this.member) {
       const snapshot = items.map((h) => ({ ...h }));
@@ -457,11 +465,12 @@ export class Save {
     return { ok: true };
   }
 
-  // 미니게임 랭킹 (손님도 · 회원이면 내 순위도) → { list: [{ rank, nickname, score }], me } · 못 불러오면 null
-  async ranking(gameId) {
+  // 미니게임 랭킹 (손님도 · 회원이면 내 순위도) → { list: [{ rank, nickname, score }], me, season, seasonEndsAt } · 못 불러오면 null
+  //  period: 'all' (전체 최고 기록) | 'season' (이번 게임 시즌)
+  async ranking(gameId, period = 'all') {
     try {
-      const r = await gameApi.ranking(gameId);
-      return { list: r?.items || [], me: r?.me || null };
+      const r = period === 'season' ? await gameApi.ranking(gameId, 10, 'season') : await gameApi.ranking(gameId);
+      return { list: r?.items || [], me: r?.me || null, season: r?.season ?? null, seasonEndsAt: r?.seasonEndsAt ?? null };
     } catch { return null; }
   }
 }

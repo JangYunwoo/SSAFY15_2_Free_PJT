@@ -3,7 +3,7 @@ import { SurvivalGame } from './survival.js';
 import { BattleClient } from './battleClient.js';
 import { BattleTraining } from './battleTraining.js';
 import { battleCameraFrame,easeBattleCamera,cameraBodyOpacity } from './battleCamera.js';
-import {localBodyFade,upgradeKeyChoice,damageRecapText} from './battleExperience.js';
+import {localBodyFade,upgradeKeyChoice} from './battleExperience.js';
 import { BATTLE_RULES as RULES, battleCategory, moveBattle, reconcileBattle, nearbyBattleLoot, battleUpgradeLabel } from './battleModel.js';
 import {BattlePlayerFeedback,lootCapacityReason,selectBattleLoot,battleMovementPermission,nearbyAimBlock,weaponPickupComparison} from './battlePlayerFeedback.js';
 import {PLAYER_RULES,battleVaultPlan,battleEyeHeight,battlePostureBlocked} from './battleLocomotion.js';
@@ -31,12 +31,14 @@ import {battlePlayLogKey,loadBattlePlayLog,recordBattlePlay,linkBattleRematch,su
 import {battleCrosshairBloom,weaponHandlingHint,nextBattleZoneAdvice} from './battleTuning.js';
 import {BattleOnboarding} from './battleOnboarding.js';
 import {BattleFrameStats,battlePerformanceText,applyBattleQuality,restoreBattleQuality} from './battlePerformance.js';
-import {appendBattleResultArt,nextBattleTip,battleRoundPresentation} from './battleResults.js';
+import {battleRoundPresentation} from './battleResults.js';
+import {createBattleResultPanel,updateBattleResultStatus,createBattleHistoryPanel,updateBattleHistory} from './battleResultView.js';
 import {exportBattleStudy,downloadBattleJson} from './battleStudy.js';
 import {finishBattleWorkshopLoad} from './battleWorkshop.js';
 import {paintBattleWorkshop} from './battleWorkshopView.js';
 import {BattleTutorialTraining,BattleTutorialProgress,TUTORIAL_STEPS} from './battleTutorial.js';
 import {BattleTutorialView,tutorialDialog} from './battleTutorialView.js';
+import {BattleGuidanceLayout} from './battleGuidanceLayout.js';
 import '../../styles/battle-tutorial.css';
 import '../../styles/battle-royale.css';
 import '../../styles/battle-seoul.css';
@@ -46,10 +48,14 @@ import {BattleFireIntent} from './battleFireInput.js';
 import {BattleAimTraining,aimSensitivityFields,saveAimProfile} from './battleAimCoach.js';
 import {BattleAimCoachView} from './battleAimCoachView.js';
 import {BattleMultiplayerView} from './battleMultiplayerView.js';
+import {BattleEntryLoading} from './battleEntryLoading.js';
 import {battleConnectionModel} from './battleSessionConnection.js';
 import '../../styles/battle-multiplayer.css';
-import '../../styles/battle-workbench.css';
 import '../../styles/battle-hud-layout.css';
+import '../../styles/battle-workbench.css';
+import '../../styles/battle-menu-settings.css';
+import '../../styles/battle-round-screens.css';
+import '../../styles/battle-guidance.css';
 
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (label, action) => { const e = node('button', label, 'btn'); e.type = 'button'; e.onclick = action; return e; };
@@ -79,13 +85,15 @@ export class BattleRoyaleGame extends SurvivalGame {
       onFailure:error=>{this.lookError=error.name||'Error';this.lookErrorMessage=error.message||'';this.firing=false;this.sendStop();this.feedback('마우스 잠금이 연결되지 않았어요. ‘마우스 잠금 시작’을 다시 눌러 주세요.',6000);},
     });
     this.mouseLook=event=>this.pointer(event);document.addEventListener('mousemove',this.mouseLook);
+    // Survival scenery is a group; hiding only top-level meshes leaves it in the battle map.
+    if(this.arena)this.arena.visible=false;
     for(const child of [...this.scene.children]){if(child.isMesh)child.visible=false;if(child.isLight)this.scene.remove(child);}
     this.camera.far=2000;this.camera.updateProjectionMatrix();
     this.daylight=createBattleDaylight(this.scene);this.sun=this.daylight.sun;this.fixedDaylight=true;
     this.viewmodel=new BattleViewmodel(this);
     this.zoneMesh=new THREE.Group();this.scene.add(this.zoneMesh);
     this.presentation=new BattlePresentation(this);this.assetProgress='새 지형 불러오는 중…';
-    this.assetsReady=this.presentation.load(text=>{this.assetProgress=text;const el=document.querySelector('[data-battle-loading]');if(el)el.textContent=text;}).catch(error=>{this.assetError=error;return false;});
+    this.assetsReady=this.presentation.load(text=>{this.assetProgress=text;this.entryLoading?.setProgress(text);const el=document.querySelector('[data-battle-loading]');if(el)el.textContent=text;}).catch(error=>{this.assetError=error;return false;});
     this.lootMeshes = new Map(); this.opponents = new Map(); this.pending = []; this.sampleArt = demoBattleArt();
     this.predicted = { x: 0, z: 0 }; this.epoch = 0; this.inputClock = 0;
     this.localCorrection=new BattleLocalCorrection();this.remoteTimeline=new BattleRemoteTimeline();this.bulletPool=[];
@@ -110,6 +118,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       onError: (message) => { if (epoch !== this.epoch||this.snapshot?.phase==='finished') return; toast(message); this.error = message; if (this.state === 'lobby') this.paintLobby(true);this.paintConnection(); } });
   }
   async openWorkshop({main=false,tab=this.workshopTab||'craft'}={}) {
+    this.entryLoading?.dispose();this.entryLoading=null;
     this.closeMultiplayerView();this.stopConnectionTimer();
     this.clearTutorial();this.tutorialIntent=null;this.aimCoachReturn=null;
     if(this.snapshot&&!this.training)recordBattlePlay(globalThis.localStorage,this.playLogKey,this.snapshot,this.me,{left:true,performance:this.frameStats.view(),graphics:this.controls.graphics});
@@ -124,11 +133,14 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.player.visible = true; this.player.position.set(0,battleHeight(0,0),0); this.camera.fov = 46; this.camera.position.set(2.8, 2.5, 4.8); this.camera.lookAt(-1.1, .9, 0); this.camera.updateProjectionMatrix();
     miniHud({ title: this.meta.title, maxHearts: 0, score: 0, combo: '', showTimer: false, hint: '그림은 외형만 변경 · 카테고리가 성능 결정 · 경기 시작은 빈손' });
     this.workshopLoading = true;this.workshopTab=tab;
+    const loading=main&&!this.entryPrepared?new BattleEntryLoading({onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else this.leave();},onRetry:()=>{if(this.presentation.ready)void this.openMain();else location.reload();},reload:!this.presentation.ready}):null;
+    this.entryLoading=loading;loading?.setProgress(this.assetProgress);
     if(main){this.workshopView='multiplayer';this.state='multiplayer';this.multiplayerScreen='entry';this.ensureMultiplayerView().showEntry({rooms:[],loading:true,busy:true});}
     else this.paintWorkshop();
     await Promise.all([finishBattleWorkshopLoad(this,epoch),leaving]);
     if(main&&epoch===this.epoch&&this.workshopView==='multiplayer'){
-      if(this.presentation.ready)this.openMultiplayer();
+      if(loading&&this.error){loading.fail(this.error,!this.presentation.ready);return;}
+      if(this.presentation.ready){loading?.setPhase(2);await this.openMultiplayer();if(loading&&epoch===this.epoch&&this.entryLoading===loading){if(await loading.reveal()){this.entryPrepared=true;this.entryLoading=null;this.multiplayerView?.focusFirst();}}}
       else this.ensureMultiplayerView().showEntry({rooms:[],error:this.error||'에셋을 준비하지 못했어요. 새로고침해 주세요.',busy:true});
     }
   }
@@ -157,7 +169,7 @@ export class BattleRoyaleGame extends SurvivalGame {
         finally { this.saving = false; if (save?.isConnected) save.disabled = false; }
       }
     });
-    const panel = document.querySelector('.blaster-editor'); panel.querySelector('h2').textContent = battleCategory(category).name + ' 외형 만들기';
+    const panel = document.querySelector('.blaster-editor');panel.classList.add('battle-art-editor');panel.querySelector('.blaster-eyebrow').textContent='서울섬 · 내 그림 총'; panel.querySelector('h2').textContent = battleCategory(category).name + ' 외형 만들기';
     panel.querySelector('.blaster-start-rule').textContent = '외형만 저장합니다. 피해·탄창·확대율은 카테고리 규칙이며, 경기에서는 빈손으로 출발해요.';
     panel.querySelector('[data-action="start"]').textContent = '계정에 그림 저장';
     panel.querySelector('small').textContent = '그림의 크기·총구·스코프는 전투 판정을 바꾸지 않아요. 저장은 로그인 계정에 보관돼요.';
@@ -168,15 +180,13 @@ export class BattleRoyaleGame extends SurvivalGame {
     }); panel.append(legacy);
   }
   async showHistory() {
-    this.workshopView='history';
-    const epoch = this.epoch;
+    this.closeMultiplayerView();this.workshopView='history';
+    const epoch=this.epoch,serial=this.historyRequestSerial=(this.historyRequestSerial||0)+1,panel=createBattleHistoryPanel(this);
+    document.getElementById('miniOverlay').replaceChildren(panel);panel.querySelector('h2').focus();
+    const current=()=>epoch===this.epoch&&serial===this.historyRequestSerial&&this.workshopView==='history'&&panel.isConnected;
     try {
-      const { items } = await this.client.history(); if (epoch !== this.epoch||this.workshopView!=='history') return;
-      const panel = node('section', '', 'panel battle-workshop'); panel.append(node('h2', '최근 경기 기록'));
-      for (const r of items) panel.append(node('p', r.placement + '위 · 처치 ' + r.kills + ' · 피해 ' + r.damage + ' · ' + survivalClock(r.survived)));
-      if (!items.length) panel.append(node('p', '확정된 경기 기록이 없어요.'));
-      panel.append(button('작업실로', () => this.paintWorkshop())); document.getElementById('miniOverlay').replaceChildren(panel);
-    } catch (e) { toast(e.message); }
+      const {items}=await this.client.history();if(current())updateBattleHistory(panel,{items});
+    } catch (error) {if(current())updateBattleHistory(panel,{error:error.message||'경기 기록을 불러오지 못했어요.',onRetry:()=>this.showHistory()});}
   }
   showPlayReport(){
     this.workshopView='report';
@@ -196,7 +206,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   ensureMultiplayerView() {
     if(this.multiplayerView)return this.multiplayerView;
     return this.multiplayerView=new BattleMultiplayerView({host:document.getElementById('miniOverlay'),
-      onQuickMatch:()=>this.enterQueue(),onPractice:()=>this.enterQueue(true),onTraining:()=>this.openWorkshop({tab:'practice'}),onHistory:()=>{this.closeMultiplayerView();return this.showHistory();},onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else location.href='/';},onSettings:()=>openBattleSettings(this),onCreateRoom:payload=>this.enterMultiplayer('create',payload),
+      onQuickMatch:()=>this.enterQueue(),onPractice:()=>this.enterQueue(true),onTraining:()=>this.openWorkshop({tab:'practice'}),onHistory:()=>{this.closeMultiplayerView();return this.showHistory();},onSettings:()=>openBattleSettings(this),onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else location.href='/';},onCreateRoom:payload=>this.enterMultiplayer('create',payload),
       onJoinCode:code=>this.enterMultiplayer('code',{code}),onJoinRoom:id=>this.enterMultiplayer('join',{id}),
       onRefresh:()=>this.refreshMultiplayer(),onResume:()=>this.enterMultiplayer('resume'),
       onReady:ready=>{if(this.connection==='online')this.client?.setReady(ready);},
@@ -208,7 +218,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.clearTutorial();this.firing=false;this.fireIntent.clear();this.releaseLook();this.localMenu=false;
     this.workshopView='multiplayer';this.state='multiplayer';this.multiplayerScreen='entry';this.firstPerson=false;this.error='';
     this.ensureMultiplayerView().showEntry({rooms:[],loading:true,error:'',canResume:false});
-    void this.refreshMultiplayer();
+    return this.refreshMultiplayer();
   }
   async refreshMultiplayer() {
     if(this.multiplayerScreen!=='entry')return;
@@ -340,13 +350,16 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.paintHud();
   }
   drawHud() {
+    this.guidanceLayout?.dispose();
     this.damageOverlay?.dispose();
     const host = document.getElementById('miniOverlay'); host.innerHTML = '<div class="battle-hud"><div class="battle-top"></div><canvas class="battle-minimap" width="220" height="220" aria-label="안전지대와 내 위치"></canvas><div class="battle-compass" role="group" aria-label="바라보는 방향"></div><div class="survival-crosshair" role="img" aria-label="중앙 조준점"><i></i><i></i><i></i><i></i></div><div class="battle-health"><div><span>체력</span> <strong data-hp></strong></div><div class="battle-health-track"><div></div></div><small data-supplies></small></div><div class="battle-inventory"><div class="battle-weapon-name"></div><div class="battle-ammo"><strong></strong><span></span></div><div class="battle-action-state" role="status"></div><div class="battle-slots"></div></div><div class="battle-pickup" role="status"></div><div class="battle-connection" role="status"></div><div class="battle-feedback" role="status"></div><div class="battle-controls-hint"></div><div class="battle-tools"></div></div>';
-    this.hud = host.firstElementChild; this.hud.dataset.hudLayout=this.controls.hudLayout; this.resultPanel = null; this.upgradePanel = null; this.upgradeVisible = false;
+    this.hud = host.firstElementChild; this.resultPanel = null; this.upgradePanel = null; this.upgradeVisible = false;
+    this.hud.dataset.hudLayout=this.controls.hudLayout;
     this.sessionPanel=node('section','','battle-session-status');this.sessionPanel.hidden=true;this.sessionPanel.setAttribute('aria-label','경기 연결 상태');
     this.sessionCopy=node('p','','battle-session-copy');this.sessionCopy.setAttribute('role','status');this.sessionCount=node('span','','battle-session-count');this.sessionCount.setAttribute('role','timer');this.sessionCount.setAttribute('aria-live','off');
     this.sessionRetry=button('다시 연결',()=>this.reconnectBattle());const sessionActions=node('div','','battle-session-actions');sessionActions.append(this.sessionRetry,button('경기 나가기',()=>this.leaveMultiplayer()));this.sessionPanel.append(this.sessionCopy,this.sessionCount,sessionActions);this.hud.append(this.sessionPanel);this.paintConnection();
     const loadout=node('div','','battle-loadout'),weaponTools=node('div','','battle-weapon-tools');loadout.append(weaponTools,this.hud.querySelector('.battle-inventory'));this.hud.append(loadout);
+    const slots=this.hud.querySelector('.battle-slots');for(let i=0;i<2;i++){const slot=node('span');slot.dataset.weaponSlot=i;slots.append(slot,document.createTextNode(' '));}
     this.damageOverlay=new BattleDamageOverlay(this.hud);
     this.damageIndicator=node('div','','battle-damage-direction');this.damageIndicator.setAttribute('role','img');this.damageIndicator.setAttribute('aria-label','공격받은 방향');this.damageIndicator.hidden=true;this.hud.append(this.damageIndicator);
     this.damageStatus=node('div','','battle-damage-status');this.damageStatus.setAttribute('role','status');this.coverHint=node('div','','battle-cover-hint');this.audioCaption=node('div','','battle-audio-caption');this.audioCaption.setAttribute('role','status');this.hud.append(this.damageStatus,this.coverHint,this.audioCaption);
@@ -355,11 +368,12 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.handlingHint=node('div','','battle-handling-hint');this.hud.querySelector('.battle-inventory').append(this.handlingHint);
     this.guide=node('div','','battle-first-guide');this.guide.setAttribute('role','status');this.hud.append(this.guide);
     this.actionProgress=node('div','','battle-action-progress');this.actionProgress.setAttribute('role','progressbar');this.actionProgress.setAttribute('aria-label','행동 진행');this.actionProgress.setAttribute('aria-valuemin','0');this.actionProgress.setAttribute('aria-valuemax','100');this.actionProgress.append(node('div'));this.hud.querySelector('.battle-action-state').after(this.actionProgress);
-    const tools = this.hud.querySelector('.battle-tools');this.lookButton=button('마우스 잠금 시작',()=>this.requestLook());tools.append(this.lookButton); this.viewButton = button('', () => this.toggleBattleView()); tools.append(this.viewButton); if (!this.training) {this.upgradeButton=button('', () => this.openUpgrade());weaponTools.append(this.upgradeButton);}this.helpButton=button('조작 · H',()=>this.toggleBattleHelp());this.helpButton.setAttribute('aria-expanded','false');tools.append(this.helpButton,button('설정 · Esc', () => this.pauseFirstPerson()));
+    const tools = this.hud.querySelector('.battle-tools');tools.setAttribute('role','group');tools.setAttribute('aria-label','시점과 도움말');this.lookButton=button('마우스 잠금 시작',()=>this.requestLook());tools.append(this.lookButton); this.viewButton = button('', () => this.toggleBattleView()); tools.append(this.viewButton); if (!this.training) {this.upgradeButton=button('', () => this.openUpgrade());weaponTools.append(this.upgradeButton);}this.helpButton=button('조작 · H',()=>this.toggleBattleHelp());this.helpButton.setAttribute('aria-expanded','false');tools.append(this.helpButton,button('설정 · Esc', () => this.pauseFirstPerson()));
     this.hudNodes=Object.fromEntries([...this.hud.querySelectorAll('[class],[data-hp],[data-supplies]')].map(el=>[el.dataset.hp!==undefined?'hp':el.dataset.supplies!==undefined?'supplies':el.className,el]));this.hudPaintAt=0;
     if(this.debugLook){this.inputCheck=node('div','','battle-input-check');this.inputCheck.setAttribute('role','group');this.inputCheck.setAttribute('aria-label','마우스 입력 실측');this.hud.append(this.inputCheck);}
     miniHud({ title: this.meta.title, maxHearts: 0, score: 0, showTimer: false, combo: '', hint: this.meta.hint }); this.crosshair = this.hud.querySelector('.survival-crosshair'); this.scopeOverlay = null;
     this.updateBattleOptic();
+    this.guidanceLayout=new BattleGuidanceLayout(this);
   }
   paintHud() {
     if (!this.hud?.isConnected || !this.me || !this.snapshot) return;
@@ -377,7 +391,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.hud.querySelector('.battle-inventory').style.setProperty('--battle-gun-icon',`url('/battle-assets/ui/category_${gun?.category||'pistol'}_32.png')`);
     this.hud.querySelector('.battle-inventory').classList.toggle('has-gun',!!gun);
     this.viewButton?.style.setProperty('--battle-view-icon',`url('/battle-assets/ui/camera_${this.cameraMode}_32.png')`);
-    text('battle-top',this.training ? '사격 연습 · 적중 '+this.training.hits+' · 피해 '+Math.round(me.damage) : (r.practice?'BOT '+(PLAYER_RULES.difficulty[r.difficulty]?.name||'보통')+'  /  ':'')+(roundView.finished?'경기 종료 · '+roundView.standing:'생존 '+alive+'  ·  '+survivalClock(remaining)+(me.alive?'':'  ·  관전 중')));
+    text('battle-top',this.training ? '사격 연습 · 적중 '+this.training.hits+' · 피해 '+Math.round(me.damage) : (r.practice?'BOT '+(PLAYER_RULES.difficulty[r.difficulty]?.name||'보통')+'  /  ':'')+(roundView.finished?'경기 종료 · '+roundView.standing:'생존 '+alive+' / '+r.players.length+'  ·  처치 '+(me.kills||0)+'  ·  '+survivalClock(remaining)+(me.alive?'':'  ·  관전 중')));
     text('hp',Math.ceil(eye.hp||0)+' / 100');n['battle-health'].querySelector('span').textContent=me.alive?'체력':'관전 체력';n['battle-health-track'].firstElementChild.style.width=Math.max(0,Math.min(100,eye.hp||0))+'%';n['battle-health'].classList.toggle('is-low',eye.hp<=30);
     text('supplies',me.alive?`[${key('heal')}] 회복 ${me.heals||0}   ·   [${key('upgrade')}] 칩 ${me.chips||0}`:(eye.botIntent?'봇 '+eye.botIntent+' · ':'관전 중 · ')+'[Esc] 결과 보기');
     text('battle-weapon-name',gun?c.name:'빈손 · 총부터 찾아보세요');
@@ -387,7 +401,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     text('battle-action-state',eye.reloadMs>0?'장전 중 · '+(eye.reloadMs/1000).toFixed(1)+'초':eye.healMs>0?'회복 중 · '+(eye.healMs/1000).toFixed(1)+'초':gun?.magazine===0?(infiniteAmmo||eye.ammo?.[gun.category]>0?'탄창 비었음 · ['+key('reload')+'] 장전':'탄약 없음 · 다른 총이나 탄약을 찾아보세요'):gun&&!infiniteAmmo&&eye.ammo?.[gun.category]===0?'예비 탄약 없음 · 탄약을 찾아보세요':'');
     const remainingMs=eye.reloadMs||eye.healMs||0,duration=eye.reloadMs?(c?.reload||1)*(1-.1*(gun?.mods?.reload||0))*1000:3000,progress=Math.max(0,Math.min(100,100-remainingMs/duration*100));
     this.actionProgress.hidden=remainingMs<=0;this.actionProgress.firstElementChild.style.width=progress+'%';this.actionProgress.setAttribute('aria-valuenow',String(Math.round(progress)));this.actionProgress.setAttribute('aria-label',eye.reloadMs?'장전 진행':'회복 진행');
-    text('battle-slots',(eye.guns||[]).map((g,i)=>(i===eye.slot?'● ':'')+'['+(i+1)+'] '+(g?battleCategory(g.category).name:'빈 슬롯')).join('   '));
+    for(const slot of n['battle-slots'].querySelectorAll('[data-weapon-slot]')){const i=Number(slot.dataset.weaponSlot),g=eye.guns?.[i];slot.textContent=(i===eye.slot?'● ':'')+'['+(i+1)+'] '+(g?battleCategory(g.category).name:'빈 슬롯');slot.dataset.active=String(i===eye.slot);}
     const degrees=((this.yaw*180/Math.PI)%360+360)%360; text('battle-compass',['N','NE','E','SE','S','SW','W','NW'][Math.round(degrees/45)%8]+'  '+Math.round(degrees)+'°');
     text('battle-controls-hint',!me.alive?'관전 중 · [Esc] 결과 보기':(this.lookControl.locked?'마우스 잠금 ON   ':'클릭해서 잠금 시작   ')+`[${key('pickup')}] 줍기   [${key('reload')}] 장전   우클릭 / ${key('scope')} 조준   [${key('shoulder')}] ${this.shoulder<0?'왼':'오른'}어깨   [${key('map')}] 지도`);
     const notice=this.playerFeedback.notice;
@@ -410,7 +424,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     const zoneCenter = r.zoneCenter || [0,0];
     text('battle-connection',r.phase==='finished'?'경기 종료':this.connection !== 'online' ? '연결 복구 중 · 캐릭터는 공격받을 수 있어요' : Math.hypot(eye.x-zoneCenter[0], eye.z-zoneCenter[1]) > r.zone[0] ? '⚠ 안전지대 밖 · 지도 원 안으로 '+Math.ceil(Math.hypot(eye.x-zoneCenter[0],eye.z-zoneCenter[1])-r.zone[0])+'m 이동' : '');
     n['battle-minimap'].setAttribute('aria-label',roundView.finished?'경기 종료 · 최종 생존 '+alive+'명':'안전지대 · 다음 단계 '+Math.ceil(r.zone[2])+'초');
-    let zone=n['battle-zone-label'];if(!zone){zone=node('div','','battle-zone-label');this.hud.append(zone);n['battle-zone-label']=zone;}
+    let zone=n['battle-zone-label'];if(!zone){zone=node('div','','battle-zone-label');this.hud.append(zone);n['battle-zone-label']=zone;this.guidanceLayout?.watch();}
     text('battle-zone-label',this.training?'로컬 연습 · 기록 없음':roundView.finished?'경기 종료 · 최종 생존 '+alive+'명':'안전지대 '+Math.round(r.zone[0])+'m · '+Math.ceil(r.zone[2])+'초');
     const zoneAdvice=!this.training&&!roundView.finished&&nextBattleZoneAdvice(r,eye,this.yaw);if(zoneAdvice)n['battle-zone-label'].textContent+='\n'+zoneAdvice;
     this.hud.classList.toggle('battle-hurt', performance.now() < (this.hitUntil || 0));
@@ -433,7 +447,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.viewButton.textContent = (this.cameraMode === 'third' ? '3인칭' : '1인칭') + ' ['+key('view')+']'; this.viewButton.setAttribute('aria-pressed', String(this.cameraMode === 'first'));
     this.paintMinimap(eye);
     if (me.choices?.length) this.showUpgrade(); else if (this.upgradePanel) { this.upgradePanel.remove(); this.upgradePanel = null; this.upgradeVisible = false; }
-    if (this.resultPanel && roundView.finished) this.resultPanel.querySelector('[data-result-state]').textContent = roundView.status;
+    if(this.resultPanel)updateBattleResultStatus(this.resultPanel,r,me);
   }
   artFor(player, category) { return player.art?.[category]?.art || this.presentation.world?.arts[category] || this.sampleArt; }
   paintMinimap(me) {
@@ -454,30 +468,23 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(this.localMenu||this.settingsDialog?.open)return;
     if (this.closedUpgrade === this.me.upgradeToken) return;
     const timing=this.training?.isTutorial?'훈련은 시간 제한 없음 · 숫자키로 직접 선택하세요.':'이동·시점 유지 / 사격 잠시 중단 · '+(this.me.upgradeMs/1000).toFixed(1)+'초 후 첫 항목 자동 적용';
-    if (this.upgradePanel?.dataset.token === this.me.upgradeToken) { this.upgradePanel.querySelector('p').textContent=timing; return; }
+    if (this.upgradePanel?.dataset.token === this.me.upgradeToken) { const text=this.upgradePanel.querySelector('[data-upgrade-timing]');if(text.textContent!==timing)text.textContent=timing;return; }
     this.upgradeVisible = true; this.firing = false;this.setScoped(false);this.upgradePanel?.remove();
-    const panel = node('section', '', 'panel battle-upgrade'); panel.dataset.token = this.me.upgradeToken; panel.append(node('h3', '이동하면서 강화 선택'), node('p',timing));
+    const panel=node('section','','panel battle-upgrade battle-upgrade-u2');panel.dataset.token=this.me.upgradeToken;
+    const heading=node('header'),clock=node('p',timing);clock.dataset.upgradeTiming='';clock.setAttribute('role',this.training?.isTutorial?'note':'timer');clock.setAttribute('aria-live','off');heading.append(node('h3','이동하면서 강화 선택'),clock);panel.append(heading);
     const gun = this.me.guns[this.me.slot], token = this.me.upgradeToken;
-    this.me.choices.forEach((choice,index)=>panel.append(button('['+(index+1)+'] '+battleUpgradeLabel(choice, gun), () => this.chooseUpgrade(choice))));
-    panel.append(button('['+battleKeyLabel(this.controls.bindings.upgrade)+'] 접기'+(this.training?.isTutorial?' · 다시 눌러 열기':' · 마감 유지'), () => this.foldUpgrade()));
+    const choices=node('div','','battle-upgrade-choices');
+    this.me.choices.forEach((choice,index)=>{const label=battleUpgradeLabel(choice,gun),entry=button('',()=>this.chooseUpgrade(choice)),[title,effect]=label.split(' · '),cap=node('span',String(index+1),'battle-upgrade-key'),copy=node('span');cap.setAttribute('aria-hidden','true');copy.append(node('strong',title),node('small',effect));entry.setAttribute('aria-label','['+(index+1)+'] '+label);entry.append(cap,copy);choices.append(entry);});panel.append(choices);
+    const fold=button('['+battleKeyLabel(this.controls.bindings.upgrade)+'] 접기'+(this.training?.isTutorial?' · 다시 눌러 열기':' · 마감 유지'),()=>this.foldUpgrade());fold.classList.add('battle-upgrade-fold');panel.append(fold);
     panel.setAttribute('role','group');panel.setAttribute('aria-label','현재 총 강화');this.upgradePanel = panel; document.getElementById('miniOverlay').append(panel);
+    this.guidanceLayout?.watch();
   }
-  foldUpgrade(){this.closedUpgrade=this.me?.upgradeToken;this.upgradePanel?.remove();this.upgradePanel=null;this.upgradeVisible=false;document.getElementById('view')?.focus();}
+  foldUpgrade(){this.closedUpgrade=this.me?.upgradeToken;this.upgradePanel?.remove();this.upgradePanel=null;this.upgradeVisible=false;this.guidanceLayout?.watch();document.getElementById('view')?.focus();}
   chooseUpgrade(choice){if(!this.me?.choices?.includes(choice))return;this.client.action('upgrade',-1,{token:this.me.upgradeToken,choice});this.foldUpgrade();}
   showBattleResult() {
     this.settingsDialog?.close();this.menuPanel?.remove();this.menuPanel=null;
     this.resultPanel?.remove(); this.upgradePanel?.remove(); this.upgradeVisible = false; this.localMenu = true; this.releaseLook(); this.setScoped(false);
-    const roundView=battleRoundPresentation(this.snapshot,this.me);
-    const panel = node('section', '', 'panel battle-result'); if(this.snapshot.practice)panel.append(node('span','BOT 연습 경기','battle-mode-stamp')); panel.append(node('h2',roundView.outcome), node('p', '처치 ' + this.me.kills + ' · 피해 ' + this.me.damage + ' · 다음 판은 다시 빈손으로 시작해요.'));
-    if(this.snapshot.recap){const recap=damageRecapText(this.snapshot.recap),details=node('details','','battle-recap');details.open=!this.me.alive;details.append(node('summary',recap.reason+' · 최근 피격'));const list=node('ol');for(const row of recap.rows)list.append(node('li',row));details.append(recap.rows.length?list:node('p','기록된 최근 피해가 없어요.'));panel.append(details);}
-    if(this.snapshot.telemetry){const metrics=node('details','','battle-recap');metrics.open=true;metrics.append(node('summary','이번 판 플레이 지표'));for(const line of battleMetricLines(this.snapshot.telemetry))metrics.append(node('p',line));panel.append(metrics);}
-    appendBattleResultArt(panel,this.snapshot.telemetry,category=>this.artFor(this.me,category));panel.append(node('p',nextBattleTip(this.snapshot.telemetry),'battle-next-tip'));
-    const status = node('p',roundView.status); status.dataset.resultState = ''; panel.append(status);
-    panel.append(button(this.snapshot.practice?'봇과 다시 한 판':this.snapshot.lobbyMode==='custom'?'멀티플레이에서 다음 판':'바로 다음 판', () => { this.localMenu=false;this.restart(); }));
-    if(roundView.canSpectate)panel.append(button('관전 계속', () => { panel.remove(); this.resultPanel = null; this.localMenu = false; }));
-    panel.append(button('그림 수정 · 작업실', () => this.openWorkshop()));
-    const used=this.snapshot.telemetry?.loadout?.[0]?.category;if(used)panel.append(button('이 총 사격 연습',()=>this.startTraining(used)),button('이 총 그림 수정',async()=>{await this.openWorkshop();this.editCategory(used);}));
-    panel.setAttribute('role','dialog');panel.setAttribute('aria-label','경기 결과');this.resultPanel = panel; document.getElementById('miniOverlay').append(panel);const heading=panel.querySelector('h2');heading.tabIndex=-1;heading.focus();
+    const panel=createBattleResultPanel(this);this.resultPanel=panel;document.getElementById('miniOverlay').append(panel);panel.querySelector('h2').focus();
   }
   updateBattleOptic(){
     this.scopeOverlay?.remove();this.scopeOverlay=null;
@@ -500,14 +507,15 @@ export class BattleRoyaleGame extends SurvivalGame {
   pauseFirstPerson() {
     if (!this.firstPerson || this.localMenu) return;this.foldUpgrade(); this.localMenu = true; this.firing = false; this.setScoped(false); this.releaseLook(); this.sendStop();
     this.menuOpenedAt=performance.now();this.lookDragging=false;this.lastPointer=null;
-    const panel=node('section','','panel battle-result battle-menu');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','개인 메뉴');panel.append(node('h2','개인 메뉴'),node('p',this.training?.isTutorial?'튜토리얼 일시정지 · 시간과 목표 판정이 멈춰 있어요.':this.training?'사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.':'경기는 계속됩니다. 메뉴 중에도 피해를 받습니다.','battle-menu-notice'));
-    this.menuResume=button('계속하기',()=>this.resumeBattleMenu());panel.append(this.menuResume,this.training?.isAimCoach?button('에임 테스트 처음부터',()=>this.startTraining('pistol',{defaultArt:true,aimCoach:true})):button('조작 · 감도 설정',()=>openBattleSettings(this,()=>panel.querySelectorAll('button')[1]?.focus())),button('멀티플레이 메인으로',()=>this.openMain()));
+    const panel=node('section','','panel battle-result battle-menu battle-menu-s1');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','개인 메뉴');panel.append(node('span','서울섬 · 함께 노는 경기장','battle-menu-eyebrow'),node('h2','게임 메뉴'),node('p',this.training?.isTutorial?'튜토리얼 일시정지 · 시간과 목표 판정이 멈춰 있어요.':this.training?'사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.':'경기는 계속됩니다. 메뉴 중에도 피해를 받습니다.','battle-menu-notice'));
+    const settingsButton=this.training?.isAimCoach?button('에임 테스트 처음부터',()=>this.startTraining('pistol',{defaultArt:true,aimCoach:true})):button('조작 · 감도 설정',()=>openBattleSettings(this,()=>settingsButton.focus()));
+    this.menuResume=button('계속하기',()=>this.resumeBattleMenu());panel.append(this.menuResume,settingsButton,button('멀티플레이 메인으로',()=>this.openMain()));
     if(this.training?.isTutorial)panel.append(node('h3',this.training.step?.title||'훈련 완료'),node('p',this.training.description(this.controls.bindings,this.controls)),node('p',this.training.status(this.controls.bindings)));
     if(this.training?.isTutorial)panel.append(button('현재 훈련 다시 시도',()=>{this.training.retry();this.predicted={...this.me};this.yaw=0;this.pitch=0;this.crouchWanted=!!this.me.crouched;this.proneWanted=!!this.me.prone;this.sprintLatched=false;this.closedUpgrade=null;this.hud.classList.remove('battle-map-large');this.resumeBattleMenu();}));
     panel.append(button(this.onboarding.enabled?'첫 경기 안내 끄기':'첫 경기 안내 켜기',()=>{this.onboarding.setEnabled(!this.onboarding.enabled);this.resumeBattleMenu();}),node('p',battlePerformanceText(this.frameStats),'battle-perf-note'));
     if(this.debugLook)panel.append(button('입력 측정 초기화 · 계속',()=>{this.lookMeasurement=null;this.resumeBattleMenu();}),button('입력 출처 진단 기록',()=>this.inputTrace.show()),button('새 입력 출처 기록 시작',()=>{this.inputTrace.reset();toast('입력 출처 기록을 새로 시작했어요.');}));
     panel.append(node('p',`이동 ${['forward','left','back','right'].map(id=>battleKeyLabel(this.controls.bindings[id])).join(' / ')} · 왼쪽 클릭 발사 · 우클릭 조준 전환 · 1 / 2 무기 교체`,'battle-menu-help'));
-    panel.onkeydown=event=>{if(event.code==='Tab'){const buttons=[...panel.querySelectorAll('button')].filter(el=>!el.disabled&&el.getClientRects().length);const i=buttons.indexOf(document.activeElement);if(event.shiftKey&&i===0){event.preventDefault();buttons.at(-1).focus();}else if(!event.shiftKey&&i===buttons.length-1){event.preventDefault();buttons[0].focus();}}};
+    panel.onkeydown=event=>{const buttons=[...panel.querySelectorAll('button')].filter(el=>!el.disabled&&el.getClientRects().length>0),i=buttons.indexOf(document.activeElement);if(event.code==='Tab'){if(event.shiftKey&&i===0){event.preventDefault();buttons.at(-1).focus();}else if(!event.shiftKey&&i===buttons.length-1){event.preventDefault();buttons[0].focus();}}else if(['ArrowUp','ArrowDown','Home','End'].includes(event.key)){event.preventDefault();event.stopPropagation();const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[next]?.focus();}};
     document.getElementById('miniOverlay').append(panel);this.menuPanel=panel;this.paintConnection();[...panel.querySelectorAll('button')].find(el=>!el.disabled&&el.getClientRects().length)?.focus();
   }
   handleEscape() {
@@ -655,7 +663,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     actions.push({label:'먼저 내 감도 찾기 · 에임 테스트',run:()=>this.showAimCoachIntro(intent)});
     if(intent!=='workshop')actions.push({label:'건너뛰고 '+(intent==='practice'?'봇 경기 시작':'매칭 참가'),run:()=>{if(!this.tutorialProgress.save('skip'))toast('건너뛰기는 이번 세션에 적용됐지만 브라우저에 저장하지 못했어요.');void this.enterQueue(intent==='practice');}});
     actions.push({label:'작업실로 돌아가기',run:returnToWorkshop});
-    this.tutorialDialog=tutorialDialog({title:'경기 전에, 내 손으로 한 번',body:'키보드와 마우스로 배우는 안전한 훈련입니다. 시작하면 커서가 사라지고 마우스로 시선을 돌려요. Esc로 언제든 멈추고 도움말·현재 단계 재시도·나가기를 선택할 수 있어요. 시간 제한과 공격하는 적은 없습니다.',items:['시점·이동·총 줍기','조준·명중·장전·무기 교체','달리기·웅크리기·회복·강화','지도 확인·다음 안전지대 이동'],actions,onBack:returnToWorkshop});
+    this.tutorialDialog=tutorialDialog({variant:'u2',title:'경기 전에, 내 손으로 한 번',body:'키보드와 마우스로 배우는 안전한 훈련입니다. 시작하면 커서가 사라지고 마우스로 시선을 돌려요. Esc로 언제든 멈추고 도움말·현재 단계 재시도·나가기를 선택할 수 있어요.',items:['시점·이동·총 줍기','조준·명중·장전·무기 교체','달리기·웅크리기·회복·강화','지도 확인·다음 안전지대 이동'],actions,onBack:returnToWorkshop});
   }
   startTutorial(intent='workshop'){this.tutorialIntent=intent;this.cameraMode='first';this.startTraining('pistol',{tutorial:true});}
   finishTutorial(){
@@ -758,9 +766,9 @@ export class BattleRoyaleGame extends SurvivalGame {
     for(const b of r.bullets.slice(0,64)){shots.add(b.id);let mesh=this.bulletMeshes.get(b.id);if(!mesh&&this.presentation.ready){mesh=this.bulletPool.pop()||new THREE.Mesh(this.presentation.bulletGeometry,this.presentation.bulletMaterial);this.scene.add(mesh);this.bulletMeshes.set(b.id,mesh);}if(mesh){const [direction,toward,across,normal,scale]=this.bulletScratch;direction.set(b.vx,b.vy,b.vz).normalize();toward.copy(this.camera.position).sub(normal.set(b.x,b.y,b.z)).normalize();across.crossVectors(toward,direction).normalize();if(across.lengthSq()<.01)across.set(0,1,0);normal.crossVectors(direction,across);mesh.matrixAutoUpdate=false;mesh.matrix.makeBasis(direction,across,normal).scale(scale.set(b.category==='shotgun'?.35:.7,.025,1)).setPosition(b.x,b.y,b.z);mesh.matrixWorldNeedsUpdate=true;}}
     for (const [id, mesh] of this.bulletMeshes) if (!shots.has(id)) { mesh.removeFromParent(); this.bulletMeshes.delete(id);if(this.bulletPool.length<64)this.bulletPool.push(mesh); }
   }
-  clearBattleMeshes() { this.remoteTimeline?.reset();this.localCorrection?.reset();this.inputClock=0;this.proneWanted=false;this.crouchWanted=false;this.viewmodel?.reset();this.bodyFade?.dispose();this.bodyFade=null;this.cameraDistance=undefined;this.aimMarker.visible=false;for (const mesh of this.lootMeshes?.values() || []) { mesh.removeFromParent(); } this.lootMeshes?.clear(); for (const peer of this.opponents?.values() || []) { peer.pack?.removeFromParent(); peer.weapon?.dispose(); peer.avatar.dispose(); peer.avatar.root.removeFromParent(); } this.opponents?.clear(); this.localActor?.pack?.removeFromParent();this.localActor=null;this.presentation?.clear();this.clearCombat();this.bulletPool=[]; this.mountedArt = null; this.mountedCategory = null; }
+  clearBattleMeshes() { this.guidanceLayout?.dispose();this.guidanceLayout=null;this.remoteTimeline?.reset();this.localCorrection?.reset();this.inputClock=0;this.proneWanted=false;this.crouchWanted=false;this.viewmodel?.reset();this.bodyFade?.dispose();this.bodyFade=null;this.cameraDistance=undefined;this.aimMarker.visible=false;for (const mesh of this.lootMeshes?.values() || []) { mesh.removeFromParent(); } this.lootMeshes?.clear(); for (const peer of this.opponents?.values() || []) { peer.pack?.removeFromParent(); peer.weapon?.dispose(); peer.avatar.dispose(); peer.avatar.root.removeFromParent(); } this.opponents?.clear(); this.localActor?.pack?.removeFromParent();this.localActor=null;this.presentation?.clear();this.clearCombat();this.bulletPool=[]; this.mountedArt = null; this.mountedCategory = null; }
   restart() { if(this.snapshot&&(!this.me?.alive||this.snapshot.phase==='finished'))this.pendingRematch=this.snapshot.id;if(this.snapshot?.lobbyMode==='custom'){void this.openMain();return;}void this.enterQueue(!!this.snapshot?.practice); }
   renderScene(renderer) { applyBattleQuality(this,renderer);renderer.info.reset();const auto=renderer.info.autoReset;renderer.info.autoReset=false;try{this.daylight.render(renderer,this.camera);this.viewmodel.render(renderer);}finally{renderer.info.autoReset=auto;}this.frameStats.sample(performance.now(),this.firstPerson&&!document.hidden&&!this.localMenu&&this.snapshot?.phase==='playing',renderer.info.render); }
-  dispose() { this.closeMultiplayerView();this.stopConnectionTimer();this.targetsDisposed=true;this.clearBattleMeshes();disposeBattleTrainingTargetSource(this.targetSource);disposeBattleTrainingTargetSource();this.targetSource=null;this.inputTrace?.dispose();this.clearTutorial();restoreBattleQuality(this);this.viewmodel?.dispose();this.damageOverlay?.dispose();this.bodyFade?.dispose();this.bodyFade=null;this.settingsDialog?.close();this.lookControl?.dispose();document.removeEventListener('mousemove',this.mouseLook);this.daylight?.dispose();super.dispose();this.presentation?.dispose(); }
-  leave() { this.closeMultiplayerView();this.stopConnectionTimer();this.clearTutorial();restoreBattleQuality(this);if(this.snapshot&&!this.training)recordBattlePlay(globalThis.localStorage,this.playLogKey,this.snapshot,this.me,{left:true,performance:this.frameStats.view(),graphics:this.controls.graphics});++this.epoch; this.sendStop(); void this.client?.leave().catch(() => {}); this.client = null; this.training = null; this.clearBattleMeshes(); this.pending = []; this.snapshot = null; this.hud = null; this.resultPanel = null; this.localMenu = false;super.leave(); }
+  dispose() { this.entryLoading?.dispose();this.entryLoading=null;this.closeMultiplayerView();this.stopConnectionTimer();this.targetsDisposed=true;this.clearBattleMeshes();disposeBattleTrainingTargetSource(this.targetSource);disposeBattleTrainingTargetSource();this.targetSource=null;this.inputTrace?.dispose();this.clearTutorial();restoreBattleQuality(this);this.viewmodel?.dispose();this.damageOverlay?.dispose();this.bodyFade?.dispose();this.bodyFade=null;this.settingsDialog?.close();this.lookControl?.dispose();document.removeEventListener('mousemove',this.mouseLook);this.daylight?.dispose();super.dispose();this.presentation?.dispose(); }
+  leave() { this.entryLoading?.dispose();this.entryLoading=null;this.closeMultiplayerView();this.stopConnectionTimer();this.clearTutorial();restoreBattleQuality(this);if(this.snapshot&&!this.training)recordBattlePlay(globalThis.localStorage,this.playLogKey,this.snapshot,this.me,{left:true,performance:this.frameStats.view(),graphics:this.controls.graphics});++this.epoch; this.sendStop(); void this.client?.leave().catch(() => {}); this.client = null; this.training = null; this.clearBattleMeshes(); this.pending = []; this.snapshot = null; this.hud = null; this.resultPanel = null; this.localMenu = false;super.leave(); }
 }

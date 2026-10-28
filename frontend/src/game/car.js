@@ -3,7 +3,7 @@ import { rbox, toonMat, basic, blobShadow } from './toon.js';
 import { T, ACTOR } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
-import { carSpeedLimit, F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH, isShiftHeld, movementSteps, SPEEDOMETER_KMH_PER_UNIT, surfaceMultiplier, TRAVEL_SCALE } from './movementSpeed.js';
+import { carSpeedLimit, F1_AUTO_ACCEL_MULTIPLIER, F1_AUTO_BRAKE_MULTIPLIER, F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH, isShiftHeld, movementSteps, SPEEDOMETER_KMH_PER_UNIT, surfaceMultiplier, TRAVEL_SCALE } from './movementSpeed.js';
 import { driveSlopeFactor } from './terrainHeight.js';
 
 // ============================================================
@@ -126,14 +126,12 @@ export class Car {
     return true;
   }
 
-  // 내 옆에 부르기: 옆 → 앞 → 뒤 순서로 빈 자리 (yaw = 내가 보는 방향)
-  call(px, pz, yaw) {
-    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
-    for (const [side, fwd] of [[1.9, 0.4], [-1.9, 0.4], [0, 3], [2.6, 2], [-2.6, 2], [0, -3]]) {
-      const x = px + (rx * side + fx * fwd) * ACTOR, z = pz + (rz * side + fz * fwd) * ACTOR;
-      if (this.fits(x, z, yaw)) { this.place(x, z, yaw); return true; }
-    }
-    return false;
+  // 현재 위치에 부르기 (yaw = 내가 보는 방향). 차가 들어갈 수 없으면 이동시키지 않는다.
+  call(px, pz, yaw, floorY = this.root.position.y) {
+    if (!this.fits(px, pz, yaw)) return false;
+    this.root.position.y = floorY; // 고가도로에서도 현재 층을 기준으로 배치
+    this.place(px, pz, yaw);
+    return true;
   }
   place(x, z, h) {
     this.pos.set(x, 0, z); this.heading = h; this.v = 0; this.steer = 0;
@@ -142,8 +140,9 @@ export class Car {
     this.sync(0, 0);
   }
   enter() { this.driving = true; this.parked = false; this.it.hidden = true; this.v = 0; }
-  // 내릴 자리: 운전석 옆 → 반대쪽 → 뒤 → 앞
+  // 차량을 치우므로 제자리에서 내린다. 걸을 수 없는 지형이면 옆 → 뒤 → 앞을 확인한다.
   exitSpot() {
+    if (this.world.canWalk(this.pos.x, this.pos.z, 0.35)) return [this.pos.x, this.pos.z];
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx, { width, length } = this.tpl.size;
     for (const [side, fwd] of [[-(width / 2 + 0.7), 0], [width / 2 + 0.7, 0], [0, -(length / 2 + 0.8)], [0, length / 2 + 0.8]]) {
       const x = this.pos.x + (rx * side + fx * fwd) * ACTOR, z = this.pos.z + (rz * side + fz * fwd) * ACTOR;
@@ -172,8 +171,13 @@ export class Car {
     const maxV = f1Auto
       ? (F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT) * surfaceMultiplier(P, surface) * Math.min(1, slope)
       : carSpeedLimit(P, { turbo: boost, surface }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
-    if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
-    else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
+    const accel = P.accel * (f1Auto ? F1_AUTO_ACCEL_MULTIPLIER : 1);
+    const brake = P.brake * (f1Auto ? F1_AUTO_BRAKE_MULTIPLIER : 1);
+    if (thr > 0) {
+      this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? accel : 3));
+      if (f1Auto && this.v >= maxV * 0.99) this.v = maxV;
+    }
+    else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
     // 핸들: 속도가 있을 때만 돎 (후진이면 반대로)
     const h0 = this.heading, grip = Math.min(1, Math.abs(this.v) / 3) * Math.sign(this.v || 1);
@@ -194,6 +198,25 @@ export class Car {
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
     return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, surface };
+  }
+
+  // F1 자동 운전 (일직선): 목적지를 바로 보고 600km/h 까지 · 건물 · 바다 · 섬 무시 (fits 안 봄) · 남은 거리에 맞춰 멈춤
+  flyTo(dt, t, goal) {
+    const P = this.tpl.physics, stride = ACTOR * TRAVEL_SCALE;
+    const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, remain = Math.hypot(dx, dz);
+    if (remain > 0.05) this.heading = Math.atan2(dx, dz);
+    const brake = P.brake * F1_AUTO_BRAKE_MULTIPLIER;
+    const maxV = Math.min(F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT, Math.sqrt((2 * brake * remain) / stride));
+    if (this.v < maxV) this.v += (maxV - this.v) * Math.min(1, dt * P.accel * F1_AUTO_ACCEL_MULTIPLIER);
+    else this.v = Math.max(maxV, this.v - dt * brake);
+    const d = Math.min(remain, Math.max(0, this.v) * stride * dt);
+    if (remain > 0) { this.pos.x += (dx / remain) * d; this.pos.z += (dz / remain) * d; }
+    const done = remain - d < 0.05;
+    if (done) this.v = 0;
+    this.steer += (0 - this.steer) * Math.min(1, dt * 10);
+    this.sync(dt, t);
+    const hx = Math.sin(this.heading), hz = Math.cos(this.heading), [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
+    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, done };
   }
 
   // 차가 달리는 높이: 한강공원 고가 진입로 밑·위 중 지금 높이에 가까운 층 (world.levelY · 없으면 땅 높이)

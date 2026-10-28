@@ -76,7 +76,7 @@ export class SurvivalGame extends MiniGame {
         this.editor?.load?.(it.data);
       }).catch(() => { /* 못 읽으면 새 그림으로 */ });
       this.editor = openBlasterEditor(document.getElementById('miniOverlay'), {
-        saved, startLabel: this.coopMode ? '멀티 게임방으로 →' : undefined, onPreview: (art) => this.applyArt(art),
+        saved, startLabel: this.meta.id === 'survival' && this.coopMode ? '혼자 생존 시작 →' : this.coopMode ? '멀티 게임방으로 →' : undefined, onPreview: (art) => this.applyArt(art),
         onStart: (art) => {
           if (validateBlaster(art)) return;
           this.applyArt(art);
@@ -101,6 +101,8 @@ export class SurvivalGame extends MiniGame {
     panel.innerHTML = '<h2>그림 총 서바이벌</h2><p>직접 그린 총으로 살아남으세요.</p><div class="survival-mode-actions"><button type="button" class="btn green big" data-mode="single">혼자 플레이<small>싱글 · 나만의 속도로 생존</small></button><button type="button" class="btn big" data-mode="multi">함께 플레이<small>멀티 · 2~6명 협동 생존</small></button></div><p>모드를 선택한 다음 총을 그릴 수 있어요.</p><small>Esc · 나가기</small>';
     panel.querySelector('[data-mode="single"]').onclick = () => { this.selectedMode = 'single'; this.start(); };
     panel.querySelector('[data-mode="multi"]').onclick = () => this.ctx.survivalMultiplayer?.();
+    const ranking = document.createElement('button'); ranking.type='button';ranking.className='btn';ranking.textContent='🏆 랭킹 · 보상 안내';ranking.onclick=()=>ui.set({survivalRanking:{mode:'solo',participants:2}});panel.append(ranking);
+    const notice=document.createElement('p');notice.textContent=ui.get().player?.id?'로그인 플레이는 서버에 기록되고 벨 보상을 받아요.':'손님 플레이는 연습용이며 랭킹과 벨 보상이 없어요.';panel.append(notice);
     document.getElementById('miniOverlay').replaceChildren(panel);
   }
   reset() {

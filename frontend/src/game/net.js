@@ -262,6 +262,13 @@ export class IslandNet {
       case 'rc': this.on.rc?.(m); break; // 같은 차 빠른 길 (v3 가 아닌 접속은 JSON)
       case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;
+      case 'name': { // 닉네임 변경 (서버가 커밋 뒤 알림 · 본인 포함): 이름표와 이미 받은 채팅 줄 이름도 바로 바꿈
+        if (typeof m.name !== 'string' || !m.name) break;
+        this.chat = this.chat.map((c) => (c.id === m.id ? { ...c, name: m.name } : c));
+        ui.set({ chat: this.chat });
+        this.on.name?.(m.id, m.name, m.m ?? null);
+        break;
+      }
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
@@ -317,6 +324,7 @@ export class IslandNet {
 
   say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
   emote(e) { this.send({ t: 'emote', e }); }
+  renamed() { this.send({ t: 'name' }); } // 닉네임을 바꿈 → 섬 서버가 DB 이름으로 모두에게 { t:name } (배포 전환 중에도)
   lookChanged(look) { this.send({ t: 'look', look }); }
   // 내가 탈 AI 차 (서버에 저장·선택한 차 id, 기본 차·그린 차면 null). 끊겨 있으면 다시 들어갈 때 hello 로 보냄
   vehicleChanged(id) { this.send({ t: 'vehicle', id: id ?? null }); }

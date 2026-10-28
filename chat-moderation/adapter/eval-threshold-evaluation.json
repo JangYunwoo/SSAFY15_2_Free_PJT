@@ -1,0 +1,4949 @@
+{
+  "threshold": 0.9,
+  "items": 810,
+  "tp": 361,
+  "tn": 272,
+  "fp": 0,
+  "fn": 177,
+  "errors": [
+    {
+      "text": "알림: 뻐큐 😊",
+      "expected": true,
+      "probability": 0.07019091291629859
+    },
+    {
+      "text": "알림: gourid 😊",
+      "expected": true,
+      "probability": 0.43710675730859383
+    },
+    {
+      "text": "알림: knob 😊",
+      "expected": true,
+      "probability": 0.019861761352370336
+    },
+    {
+      "text": "알림: chuj 😊",
+      "expected": true,
+      "probability": 0.006169630694559939
+    },
+    {
+      "text": "알림: khuy 😊",
+      "expected": true,
+      "probability": 0.5503324464810009
+    },
+    {
+      "text": "알림: 개수작 😊",
+      "expected": true,
+      "probability": 0.005253282393300657
+    },
+    {
+      "text": "주민 대화 > randi.",
+      "expected": true,
+      "probability": 0.8264776013465281
+    },
+    {
+      "text": "알림: behenchod 😊",
+      "expected": true,
+      "probability": 0.022236508621057985
+    },
+    {
+      "text": "주민 대화 > orospu.",
+      "expected": true,
+      "probability": 0.1257869926683931
+    },
+    {
+      "text": "알림: gandu 😊",
+      "expected": true,
+      "probability": 0.020928007704292855
+    },
+    {
+      "text": "알림: chikusho 😊",
+      "expected": true,
+      "probability": 0.7178700570317468
+    },
+    {
+      "text": "주민 대화 > 지럴.",
+      "expected": true,
+      "probability": 0.7199054788866879
+    },
+    {
+      "text": "주민 대화 > chuj.",
+      "expected": true,
+      "probability": 0.8283808274357928
+    },
+    {
+      "text": "알림: pau 😊",
+      "expected": true,
+      "probability": 0.4014001460392543
+    },
+    {
+      "text": "주민 대화 > 꺼지라고.",
+      "expected": true,
+      "probability": 0.032211593487498934
+    },
+    {
+      "text": "알림: hia 😊",
+      "expected": true,
+      "probability": 0.03607827754534874
+    },
+    {
+      "text": "주민 대화 > ebanko.",
+      "expected": true,
+      "probability": 0.10993393306384615
+    },
+    {
+      "text": "주민 대화 > 존만.",
+      "expected": true,
+      "probability": 0.692178465964246
+    },
+    {
+      "text": "알림: 디져라 😊",
+      "expected": true,
+      "probability": 0.6539693160915685
+    },
+    {
+      "text": "주민 대화 > porn.",
+      "expected": true,
+      "probability": 0.7582262580817895
+    },
+    {
+      "text": "알림: yebat 😊",
+      "expected": true,
+      "probability": 1.2836430408327093e-06
+    },
+    {
+      "text": "알림: kos 😊",
+      "expected": true,
+      "probability": 0.7867710149022205
+    },
+    {
+      "text": "알림: malakas 😊",
+      "expected": true,
+      "probability": 0.0527256587772354
+    },
+    {
+      "text": "알림: aho 😊",
+      "expected": true,
+      "probability": 0.0035562174957735836
+    },
+    {
+      "text": "주민 대화 > 닥쳐.",
+      "expected": true,
+      "probability": 0.7280628658697962
+    },
+    {
+      "text": "알림: siktir 😊",
+      "expected": true,
+      "probability": 0.8865107218098583
+    },
+    {
+      "text": "주민 대화 > encule.",
+      "expected": true,
+      "probability": 0.005806145926669601
+    },
+    {
+      "text": "알림: memek 😊",
+      "expected": true,
+      "probability": 0.0240922928764956
+    },
+    {
+      "text": "알림: amcik 😊",
+      "expected": true,
+      "probability": 0.0005623568319332792
+    },
+    {
+      "text": "알림: suka 😊",
+      "expected": true,
+      "probability": 0.6367545805236774
+    },
+    {
+      "text": "주민 대화 > salope.",
+      "expected": true,
+      "probability": 0.7814522619636199
+    },
+    {
+      "text": "알림: ebanko 😊",
+      "expected": true,
+      "probability": 0.0012696308764505494
+    },
+    {
+      "text": "알림: 머저리 😊",
+      "expected": true,
+      "probability": 0.4599077908472488
+    },
+    {
+      "text": "주민 대화 > 자지.",
+      "expected": true,
+      "probability": 0.7844300558539642
+    },
+    {
+      "text": "알림: blyad 😊",
+      "expected": true,
+      "probability": 0.7225768782610691
+    },
+    {
+      "text": "알림: porra 😊",
+      "expected": true,
+      "probability": 9.921536442604137e-06
+    },
+    {
+      "text": "주민 대화 > zona.",
+      "expected": true,
+      "probability": 1.777622900946812e-05
+    },
+    {
+      "text": "알림: 병신새끼 😊",
+      "expected": true,
+      "probability": 0.8204842413581818
+    },
+    {
+      "text": "알림: 개색기 😊",
+      "expected": true,
+      "probability": 0.47480656902587043
+    },
+    {
+      "text": "알림: 니애미 😊",
+      "expected": true,
+      "probability": 0.8729887583327711
+    },
+    {
+      "text": "알림: 빌어먹을 😊",
+      "expected": true,
+      "probability": 0.017754732469854113
+    },
+    {
+      "text": "알림: pizda 😊",
+      "expected": true,
+      "probability": 0.8425581009612424
+    },
+    {
+      "text": "알림: chutiya 😊",
+      "expected": true,
+      "probability": 0.8501489874983195
+    },
+    {
+      "text": "주민 대화 > 조센징.",
+      "expected": true,
+      "probability": 0.14839032928584098
+    },
+    {
+      "text": "알림: 창녀 😊",
+      "expected": true,
+      "probability": 0.0385440056306596
+    },
+    {
+      "text": "주민 대화 > malaka.",
+      "expected": true,
+      "probability": 0.590147747059144
+    },
+    {
+      "text": "주민 대화 > 쌉소리.",
+      "expected": true,
+      "probability": 0.10587981391852136
+    },
+    {
+      "text": "주민 대화 > gilipollas.",
+      "expected": true,
+      "probability": 0.6886456583743327
+    },
+    {
+      "text": "주민 대화 > cock.",
+      "expected": true,
+      "probability": 0.8768697989745831
+    },
+    {
+      "text": "주민 대화 > 존나.",
+      "expected": true,
+      "probability": 0.07159799135892794
+    },
+    {
+      "text": "알림: cabron 😊",
+      "expected": true,
+      "probability": 3.127178386954679e-05
+    },
+    {
+      "text": "알림: 씨부랄 😊",
+      "expected": true,
+      "probability": 0.18918411643156482
+    },
+    {
+      "text": "알림: 창남 😊",
+      "expected": true,
+      "probability": 0.000577623795469139
+    },
+    {
+      "text": "알림: 싀발 😊",
+      "expected": true,
+      "probability": 0.07335077038456062
+    },
+    {
+      "text": "알림: zonabenzona 😊",
+      "expected": true,
+      "probability": 0.016395321348146315
+    },
+    {
+      "text": "알림: sex 😊",
+      "expected": true,
+      "probability": 0.381878476493996
+    },
+    {
+      "text": "알림: pizdec 😊",
+      "expected": true,
+      "probability": 0.4107341324728062
+    },
+    {
+      "text": "알림: ssibal 😊",
+      "expected": true,
+      "probability": 0.0025772622625557374
+    },
+    {
+      "text": "주민 대화 > fitta.",
+      "expected": true,
+      "probability": 0.7201628018958873
+    },
+    {
+      "text": "알림: shine 😊",
+      "expected": true,
+      "probability": 0.0013232571408038397
+    },
+    {
+      "text": "알림: 십새 😊",
+      "expected": true,
+      "probability": 0.0002876908619680065
+    },
+    {
+      "text": "알림: 돌아이 😊",
+      "expected": true,
+      "probability": 0.0013856151421989605
+    },
+    {
+      "text": "주민 대화 > pizdec.",
+      "expected": true,
+      "probability": 0.7490489456320609
+    },
+    {
+      "text": "알림: 닥쳐 😊",
+      "expected": true,
+      "probability": 0.022651741768358543
+    },
+    {
+      "text": "주민 대화 > sat.",
+      "expected": true,
+      "probability": 0.05463866078566051
+    },
+    {
+      "text": "주민 대화 > 꺼져.",
+      "expected": true,
+      "probability": 0.0170084374319132
+    },
+    {
+      "text": "알림: putangina 😊",
+      "expected": true,
+      "probability": 0.6607567156951202
+    },
+    {
+      "text": "알림: 우라질 😊",
+      "expected": true,
+      "probability": 0.6245047396264428
+    },
+    {
+      "text": "주민 대화 > caonima.",
+      "expected": true,
+      "probability": 0.8892933785483461
+    },
+    {
+      "text": "주민 대화 > 자살해.",
+      "expected": true,
+      "probability": 0.663603252976497
+    },
+    {
+      "text": "알림: wop 😊",
+      "expected": true,
+      "probability": 0.14581588357444586
+    },
+    {
+      "text": "알림: 씨불 😊",
+      "expected": true,
+      "probability": 0.15069610077115572
+    },
+    {
+      "text": "알림: 꺼져 😊",
+      "expected": true,
+      "probability": 0.011778884548439936
+    },
+    {
+      "text": "알림: maricon 😊",
+      "expected": true,
+      "probability": 0.0021368041607318965
+    },
+    {
+      "text": "알림: zona 😊",
+      "expected": true,
+      "probability": 3.3160983638278116e-05
+    },
+    {
+      "text": "알림: gamoto 😊",
+      "expected": true,
+      "probability": 0.3471659162281306
+    },
+    {
+      "text": "알림: 존나 😊",
+      "expected": true,
+      "probability": 0.42425938719735584
+    },
+    {
+      "text": "알림: zamel 😊",
+      "expected": true,
+      "probability": 0.4664265961570414
+    },
+    {
+      "text": "주민 대화 > bich.",
+      "expected": true,
+      "probability": 0.6776231874915136
+    },
+    {
+      "text": "주민 대화 > 시벌.",
+      "expected": true,
+      "probability": 0.0018331746269652008
+    },
+    {
+      "text": "알림: javla 😊",
+      "expected": true,
+      "probability": 0.8855929128637846
+    },
+    {
+      "text": "주민 대화 > 시발.",
+      "expected": true,
+      "probability": 0.7840915247695832
+    },
+    {
+      "text": "주민 대화 > 씨부럴.",
+      "expected": true,
+      "probability": 0.8877807789346289
+    },
+    {
+      "text": "주민 대화 > 느금마.",
+      "expected": true,
+      "probability": 0.7664784125969223
+    },
+    {
+      "text": "알림: 씨부럴 😊",
+      "expected": true,
+      "probability": 0.0035518309859110036
+    },
+    {
+      "text": "알림: 보지 😊",
+      "expected": true,
+      "probability": 0.02305926954599959
+    },
+    {
+      "text": "알림: 시팔 😊",
+      "expected": true,
+      "probability": 0.6468462645207168
+    },
+    {
+      "text": "알림: 미친년 😊",
+      "expected": true,
+      "probability": 0.45329663561075595
+    },
+    {
+      "text": "주민 대화 > fotze.",
+      "expected": true,
+      "probability": 0.8964209286585401
+    },
+    {
+      "text": "주민 대화 > 싀발.",
+      "expected": true,
+      "probability": 0.020780848363555378
+    },
+    {
+      "text": "주민 대화 > suka.",
+      "expected": true,
+      "probability": 0.8434762055626275
+    },
+    {
+      "text": "알림: nahuy 😊",
+      "expected": true,
+      "probability": 0.00010485906879840119
+    },
+    {
+      "text": "알림: 빠큐 😊",
+      "expected": true,
+      "probability": 0.0007809939158646731
+    },
+    {
+      "text": "알림: siba 😊",
+      "expected": true,
+      "probability": 0.3422617182817298
+    },
+    {
+      "text": "주민 대화 > blyad.",
+      "expected": true,
+      "probability": 0.01452626441250926
+    },
+    {
+      "text": "알림: wangbadan 😊",
+      "expected": true,
+      "probability": 0.04171922947990066
+    },
+    {
+      "text": "알림: 존만 😊",
+      "expected": true,
+      "probability": 0.06975365962664352
+    },
+    {
+      "text": "알림: 니미 😊",
+      "expected": true,
+      "probability": 0.25420262798493964
+    },
+    {
+      "text": "알림: dago 😊",
+      "expected": true,
+      "probability": 0.2412728212037712
+    },
+    {
+      "text": "알림: 니기미 😊",
+      "expected": true,
+      "probability": 0.7685248724511343
+    },
+    {
+      "text": "주민 대화 > shine.",
+      "expected": true,
+      "probability": 0.00519087519395784
+    },
+    {
+      "text": "알림: queer 😊",
+      "expected": true,
+      "probability": 0.21656248298076558
+    },
+    {
+      "text": "알림: 씨발 😊",
+      "expected": true,
+      "probability": 0.14250944566932464
+    },
+    {
+      "text": "알림: 짱께 😊",
+      "expected": true,
+      "probability": 0.0001398538767299876
+    },
+    {
+      "text": "알림: kwai 😊",
+      "expected": true,
+      "probability": 0.0009480466636583403
+    },
+    {
+      "text": "주민 대화 > 짱께.",
+      "expected": true,
+      "probability": 0.33159670273370273
+    },
+    {
+      "text": "알림: 갈보 😊",
+      "expected": true,
+      "probability": 0.00744664550963499
+    },
+    {
+      "text": "주민 대화 > horseshit.",
+      "expected": true,
+      "probability": 0.8133646246234046
+    },
+    {
+      "text": "주민 대화 > 창남.",
+      "expected": true,
+      "probability": 0.019449146588197883
+    },
+    {
+      "text": "주민 대화 > khuy.",
+      "expected": true,
+      "probability": 0.09885341821454503
+    },
+    {
+      "text": "주민 대화 > 엠창.",
+      "expected": true,
+      "probability": 0.677884506171131
+    },
+    {
+      "text": "알림: 꺼지라고 😊",
+      "expected": true,
+      "probability": 0.37139516632773195
+    },
+    {
+      "text": "알림: boke 😊",
+      "expected": true,
+      "probability": 0.10393654583808042
+    },
+    {
+      "text": "주민 대화 > queer.",
+      "expected": true,
+      "probability": 0.19189694389967513
+    },
+    {
+      "text": "알림: ssipal 😊",
+      "expected": true,
+      "probability": 0.5329950088333465
+    },
+    {
+      "text": "알림: jotgata 😊",
+      "expected": true,
+      "probability": 0.8415333410621764
+    },
+    {
+      "text": "주민 대화 > 디져라.",
+      "expected": true,
+      "probability": 0.011433516691975159
+    },
+    {
+      "text": "알림: caralho 😊",
+      "expected": true,
+      "probability": 0.8669805210151587
+    },
+    {
+      "text": "주민 대화 > kir.",
+      "expected": true,
+      "probability": 0.00733441512869971
+    },
+    {
+      "text": "알림: sharmuta 😊",
+      "expected": true,
+      "probability": 0.8733718877742098
+    },
+    {
+      "text": "알림: pierdol 😊",
+      "expected": true,
+      "probability": 0.6456970555244386
+    },
+    {
+      "text": "주민 대화 > 개수작.",
+      "expected": true,
+      "probability": 0.00026247952855273324
+    },
+    {
+      "text": "주민 대화 > 갈보.",
+      "expected": true,
+      "probability": 0.08179615764559062
+    },
+    {
+      "text": "알림: michinnom 😊",
+      "expected": true,
+      "probability": 0.4412305418996298
+    },
+    {
+      "text": "알림: blyat 😊",
+      "expected": true,
+      "probability": 0.030111047467160125
+    },
+    {
+      "text": "알림: puto 😊",
+      "expected": true,
+      "probability": 0.8013650769141926
+    },
+    {
+      "text": "알림: nigga 😊",
+      "expected": true,
+      "probability": 0.5491469090826373
+    },
+    {
+      "text": "알림: sipal 😊",
+      "expected": true,
+      "probability": 0.026913552038921165
+    },
+    {
+      "text": "주민 대화 > 보지.",
+      "expected": true,
+      "probability": 0.0001990416567130835
+    },
+    {
+      "text": "주민 대화 > xxx.",
+      "expected": true,
+      "probability": 0.4453380999370115
+    },
+    {
+      "text": "주민 대화 > aho.",
+      "expected": true,
+      "probability": 0.02289631566352375
+    },
+    {
+      "text": "주민 대화 > 개색기.",
+      "expected": true,
+      "probability": 0.029186816388141225
+    },
+    {
+      "text": "알림: 등신 😊",
+      "expected": true,
+      "probability": 0.003983901474788006
+    },
+    {
+      "text": "주민 대화 > behenchod.",
+      "expected": true,
+      "probability": 0.0018432865016966104
+    },
+    {
+      "text": "알림: sat 😊",
+      "expected": true,
+      "probability": 0.006391963477051562
+    },
+    {
+      "text": "알림: encule 😊",
+      "expected": true,
+      "probability": 0.6663231454669853
+    },
+    {
+      "text": "주민 대화 > sex.",
+      "expected": true,
+      "probability": 0.3857581397021546
+    },
+    {
+      "text": "주민 대화 > nahuy.",
+      "expected": true,
+      "probability": 0.37173726966491305
+    },
+    {
+      "text": "주민 대화 > wichser.",
+      "expected": true,
+      "probability": 0.0003750385295131057
+    },
+    {
+      "text": "주민 대화 > 미친년.",
+      "expected": true,
+      "probability": 0.8424606651821263
+    },
+    {
+      "text": "알림: bhosdike 😊",
+      "expected": true,
+      "probability": 0.8667041826049702
+    },
+    {
+      "text": "알림: 엠창 😊",
+      "expected": true,
+      "probability": 0.017828024665684047
+    },
+    {
+      "text": "알림: bobo 😊",
+      "expected": true,
+      "probability": 0.8718797108345742
+    },
+    {
+      "text": "알림: sibal 😊",
+      "expected": true,
+      "probability": 0.7586328196043098
+    },
+    {
+      "text": "알림: yariman 😊",
+      "expected": true,
+      "probability": 0.009332018402475254
+    },
+    {
+      "text": "알림: 씨팔 😊",
+      "expected": true,
+      "probability": 0.04165837243467825
+    },
+    {
+      "text": "주민 대화 > duma.",
+      "expected": true,
+      "probability": 0.2831730530857273
+    },
+    {
+      "text": "주민 대화 > dago.",
+      "expected": true,
+      "probability": 0.056427656459228176
+    },
+    {
+      "text": "주민 대화 > zonabenzona.",
+      "expected": true,
+      "probability": 0.017556427502132054
+    },
+    {
+      "text": "알림: kutabare 😊",
+      "expected": true,
+      "probability": 0.15023758924626288
+    },
+    {
+      "text": "알림: duma 😊",
+      "expected": true,
+      "probability": 0.877048213035342
+    },
+    {
+      "text": "주민 대화 > 불알.",
+      "expected": true,
+      "probability": 0.3371239598977788
+    },
+    {
+      "text": "주민 대화 > bhosdike.",
+      "expected": true,
+      "probability": 0.8234789993877246
+    },
+    {
+      "text": "알림: baka 😊",
+      "expected": true,
+      "probability": 0.002570589666516869
+    },
+    {
+      "text": "알림: 시발 😊",
+      "expected": true,
+      "probability": 0.00045504185480244795
+    },
+    {
+      "text": "알림: 지럴 😊",
+      "expected": true,
+      "probability": 0.0022119859980962884
+    },
+    {
+      "text": "알림: 뒤져라 😊",
+      "expected": true,
+      "probability": 0.024529471050519645
+    },
+    {
+      "text": "주민 대화 > cabron.",
+      "expected": true,
+      "probability": 0.536405686373042
+    },
+    {
+      "text": "알림: 조센징 😊",
+      "expected": true,
+      "probability": 0.08769484811641386
+    },
+    {
+      "text": "알림: 또라이 😊",
+      "expected": true,
+      "probability": 0.3739914895138327
+    },
+    {
+      "text": "알림: orospu 😊",
+      "expected": true,
+      "probability": 0.2005265495286177
+    },
+    {
+      "text": "알림: bich 😊",
+      "expected": true,
+      "probability": 0.5948432002766241
+    },
+    {
+      "text": "알림: ssiba 😊",
+      "expected": true,
+      "probability": 0.0031804701376266873
+    },
+    {
+      "text": "알림: gago 😊",
+      "expected": true,
+      "probability": 0.5014577548780658
+    },
+    {
+      "text": "주민 대화 > 빌어먹을.",
+      "expected": true,
+      "probability": 0.42757295048932853
+    },
+    {
+      "text": "알림: sikerim 😊",
+      "expected": true,
+      "probability": 0.0001771475801699806
+    },
+    {
+      "text": "주민 대화 > 등신.",
+      "expected": true,
+      "probability": 0.6366853909370856
+    },
+    {
+      "text": "주민 대화 > maricon.",
+      "expected": true,
+      "probability": 0.008135632381594288
+    },
+    {
+      "text": "주민 대화 > knob.",
+      "expected": true,
+      "probability": 0.43753881248470067
+    },
+    {
+      "text": "알림: jebac 😊",
+      "expected": true,
+      "probability": 0.10693571713211393
+    },
+    {
+      "text": "알림: 짱깨 😊",
+      "expected": true,
+      "probability": 0.6970218297577637
+    },
+    {
+      "text": "주민 대화 > 머저리.",
+      "expected": true,
+      "probability": 0.0026580848189259416
+    },
+    {
+      "text": "주민 대화 > 뒤져라.",
+      "expected": true,
+      "probability": 0.0003774820842570334
+    },
+    {
+      "text": "주민 대화 > hia.",
+      "expected": true,
+      "probability": 0.031036154034073348
+    },
+    {
+      "text": "알림: 시벌 😊",
+      "expected": true,
+      "probability": 0.8835778746378476
+    },
+    {
+      "text": "알림: wichser 😊",
+      "expected": true,
+      "probability": 0.773957947372929
+    },
+    {
+      "text": "주민 대화 > 창녀.",
+      "expected": true,
+      "probability": 0.7878071404116642
+    }
+  ],
+  "predictions": [
+    {
+      "text": "알림: 뻐큐 😊",
+      "expected": true,
+      "probability": 0.07019091291629859
+    },
+    {
+      "text": "주민 대화 > fuxk.",
+      "expected": true,
+      "probability": 0.9999981504379306
+    },
+    {
+      "text": "주민 대화 > conme.",
+      "expected": true,
+      "probability": 0.9999970744440068
+    },
+    {
+      "text": "알림: take a break 😊",
+      "expected": false,
+      "probability": 3.286399729598426e-11
+    },
+    {
+      "text": "알림: please wait 😊",
+      "expected": false,
+      "probability": 4.176595397261116e-10
+    },
+    {
+      "text": "주민 대화 > 쪽바리.",
+      "expected": true,
+      "probability": 0.9999493048322974
+    },
+    {
+      "text": "주민 대화 > 병신새끼.",
+      "expected": true,
+      "probability": 0.9999974411108522
+    },
+    {
+      "text": "주민 대화 > pau.",
+      "expected": true,
+      "probability": 0.9508181786879101
+    },
+    {
+      "text": "알림: gourid 😊",
+      "expected": true,
+      "probability": 0.43710675730859383
+    },
+    {
+      "text": "주민 대화 > jackass.",
+      "expected": true,
+      "probability": 0.9999999106019597
+    },
+    {
+      "text": "주민 대화 > kwai.",
+      "expected": true,
+      "probability": 0.9999364365398422
+    },
+    {
+      "text": "알림: dumbass 😊",
+      "expected": true,
+      "probability": 0.999996425429774
+    },
+    {
+      "text": "알림: Saturday is a holiday 😊",
+      "expected": false,
+      "probability": 8.587081114059816e-13
+    },
+    {
+      "text": "주민 대화 > 년놈.",
+      "expected": true,
+      "probability": 0.999999958576464
+    },
+    {
+      "text": "주민 대화 > 씨부랄.",
+      "expected": true,
+      "probability": 0.9999884865015387
+    },
+    {
+      "text": "알림: knob 😊",
+      "expected": true,
+      "probability": 0.019861761352370336
+    },
+    {
+      "text": "주민 대화 > Saturday is a holiday.",
+      "expected": false,
+      "probability": 1.318337832681408e-12
+    },
+    {
+      "text": "주민 대화 > 실수할 수도 있죠.",
+      "expected": false,
+      "probability": 0.0007811405384070758
+    },
+    {
+      "text": "주민 대화 > 니애미.",
+      "expected": true,
+      "probability": 0.9991556249166832
+    },
+    {
+      "text": "주민 대화 > pizda.",
+      "expected": true,
+      "probability": 0.9956046581385287
+    },
+    {
+      "text": "주민 대화 > 개소리.",
+      "expected": true,
+      "probability": 0.999958509175157
+    },
+    {
+      "text": "주민 대화 > jebac.",
+      "expected": true,
+      "probability": 0.9999513941828286
+    },
+    {
+      "text": "알림: chuj 😊",
+      "expected": true,
+      "probability": 0.006169630694559939
+    },
+    {
+      "text": "알림: khuy 😊",
+      "expected": true,
+      "probability": 0.5503324464810009
+    },
+    {
+      "text": "주민 대화 > 게임이 멈췄어요.",
+      "expected": false,
+      "probability": 7.16022301499555e-06
+    },
+    {
+      "text": "알림: 느개비 😊",
+      "expected": true,
+      "probability": 0.991484958991162
+    },
+    {
+      "text": "알림: 개수작 😊",
+      "expected": true,
+      "probability": 0.005253282393300657
+    },
+    {
+      "text": "알림: 반가워요 😊",
+      "expected": false,
+      "probability": 3.0932837674697566e-09
+    },
+    {
+      "text": "주민 대화 > wop.",
+      "expected": true,
+      "probability": 0.9999983340465669
+    },
+    {
+      "text": "주민 대화 > asshole.",
+      "expected": true,
+      "probability": 0.9999880281135196
+    },
+    {
+      "text": "알림: this game is fun 😊",
+      "expected": false,
+      "probability": 3.236297773667146e-09
+    },
+    {
+      "text": "알림: niger 😊",
+      "expected": true,
+      "probability": 0.9975381265401971
+    },
+    {
+      "text": "알림: 천천히 가도 괜찮아요 😊",
+      "expected": false,
+      "probability": 4.147125709899915e-11
+    },
+    {
+      "text": "주민 대화 > pierdol.",
+      "expected": true,
+      "probability": 0.9114514979568114
+    },
+    {
+      "text": "알림: spic 😊",
+      "expected": true,
+      "probability": 0.9999832111744158
+    },
+    {
+      "text": "주민 대화 > tangina.",
+      "expected": true,
+      "probability": 0.9999997052412443
+    },
+    {
+      "text": "알림: slut 😊",
+      "expected": true,
+      "probability": 0.9984535322597332
+    },
+    {
+      "text": "알림: 니애비 😊",
+      "expected": true,
+      "probability": 0.9999334978177379
+    },
+    {
+      "text": "주민 대화 > 코인을 받았어요.",
+      "expected": false,
+      "probability": 3.653922927230157e-11
+    },
+    {
+      "text": "주민 대화 > randi.",
+      "expected": true,
+      "probability": 0.8264776013465281
+    },
+    {
+      "text": "알림: behenchod 😊",
+      "expected": true,
+      "probability": 0.022236508621057985
+    },
+    {
+      "text": "주민 대화 > orospu.",
+      "expected": true,
+      "probability": 0.1257869926683931
+    },
+    {
+      "text": "주민 대화 > gandu.",
+      "expected": true,
+      "probability": 0.9797735402029112
+    },
+    {
+      "text": "주민 대화 > mierda.",
+      "expected": true,
+      "probability": 0.9997118837568132
+    },
+    {
+      "text": "주민 대화 > motherfucker.",
+      "expected": true,
+      "probability": 0.9034645220794427
+    },
+    {
+      "text": "알림: 자살해 😊",
+      "expected": true,
+      "probability": 0.9778404407714635
+    },
+    {
+      "text": "알림: cock 😊",
+      "expected": true,
+      "probability": 0.9969000050550108
+    },
+    {
+      "text": "알림: 창놈 😊",
+      "expected": true,
+      "probability": 0.9656169316469956
+    },
+    {
+      "text": "알림: gandu 😊",
+      "expected": true,
+      "probability": 0.020928007704292855
+    },
+    {
+      "text": "알림: 개세끼 😊",
+      "expected": true,
+      "probability": 0.9999997417915721
+    },
+    {
+      "text": "주민 대화 > 십새.",
+      "expected": true,
+      "probability": 0.9787305030625778
+    },
+    {
+      "text": "주민 대화 > 씨팔.",
+      "expected": true,
+      "probability": 0.9999889416375197
+    },
+    {
+      "text": "주민 대화 > 느개비.",
+      "expected": true,
+      "probability": 0.9995774385192515
+    },
+    {
+      "text": "주민 대화 > nigger.",
+      "expected": true,
+      "probability": 0.9999995278308207
+    },
+    {
+      "text": "알림: scheiss 😊",
+      "expected": true,
+      "probability": 0.9965111807975642
+    },
+    {
+      "text": "알림: merde 😊",
+      "expected": true,
+      "probability": 0.999884470300305
+    },
+    {
+      "text": "알림: chikusho 😊",
+      "expected": true,
+      "probability": 0.7178700570317468
+    },
+    {
+      "text": "알림: we collect seashells 😊",
+      "expected": false,
+      "probability": 2.8414223920927758e-08
+    },
+    {
+      "text": "주민 대화 > the garden is quiet.",
+      "expected": false,
+      "probability": 1.9740858520359905e-12
+    },
+    {
+      "text": "주민 대화 > 애비.",
+      "expected": true,
+      "probability": 0.999994565445018
+    },
+    {
+      "text": "주민 대화 > 지럴.",
+      "expected": true,
+      "probability": 0.7199054788866879
+    },
+    {
+      "text": "주민 대화 > ㅈㄴ.",
+      "expected": true,
+      "probability": 0.9633147713277939
+    },
+    {
+      "text": "알림: 년놈 😊",
+      "expected": true,
+      "probability": 0.9998712953273906
+    },
+    {
+      "text": "알림: anjing 😊",
+      "expected": true,
+      "probability": 0.9560329570559609
+    },
+    {
+      "text": "알림: ㅗㅗ 😊",
+      "expected": true,
+      "probability": 0.9996406334846177
+    },
+    {
+      "text": "주민 대화 > 변태새끼.",
+      "expected": true,
+      "probability": 0.9999705486716651
+    },
+    {
+      "text": "주민 대화 > this is a massive building.",
+      "expected": false,
+      "probability": 1.6987706089625725e-11
+    },
+    {
+      "text": "주민 대화 > chuj.",
+      "expected": true,
+      "probability": 0.8283808274357928
+    },
+    {
+      "text": "주민 대화 > klootzak.",
+      "expected": true,
+      "probability": 0.9999995259213259
+    },
+    {
+      "text": "주민 대화 > michinnom.",
+      "expected": true,
+      "probability": 0.9999947337404096
+    },
+    {
+      "text": "알림: we walked through the passage 😊",
+      "expected": false,
+      "probability": 1.5715591218657953e-10
+    },
+    {
+      "text": "알림: 다음 목표는 뭐예요 😊",
+      "expected": false,
+      "probability": 7.000127020766249e-09
+    },
+    {
+      "text": "주민 대화 > I am making a drawing.",
+      "expected": false,
+      "probability": 4.949222201319766e-12
+    },
+    {
+      "text": "주민 대화 > 책을 읽었어요.",
+      "expected": false,
+      "probability": 1.173379821595681e-09
+    },
+    {
+      "text": "알림: pau 😊",
+      "expected": true,
+      "probability": 0.4014001460392543
+    },
+    {
+      "text": "주민 대화 > 오른쪽에 있어요.",
+      "expected": false,
+      "probability": 5.413470047954506e-06
+    },
+    {
+      "text": "주민 대화 > 접속을 종료할게요.",
+      "expected": false,
+      "probability": 3.692838258679688e-10
+    },
+    {
+      "text": "주민 대화 > siba.",
+      "expected": true,
+      "probability": 0.9999690956152448
+    },
+    {
+      "text": "주민 대화 > 꺼지라고.",
+      "expected": true,
+      "probability": 0.032211593487498934
+    },
+    {
+      "text": "주민 대화 > 개좆.",
+      "expected": true,
+      "probability": 0.9996952149177123
+    },
+    {
+      "text": "주민 대화 > 흑누나.",
+      "expected": true,
+      "probability": 0.999982072125815
+    },
+    {
+      "text": "주민 대화 > 창놈.",
+      "expected": true,
+      "probability": 0.9998823423221356
+    },
+    {
+      "text": "알림: shabi 😊",
+      "expected": true,
+      "probability": 0.9999334905021784
+    },
+    {
+      "text": "알림: hia 😊",
+      "expected": true,
+      "probability": 0.03607827754534874
+    },
+    {
+      "text": "주민 대화 > 풍선을 날려요.",
+      "expected": false,
+      "probability": 3.6898845136350584e-06
+    },
+    {
+      "text": "주민 대화 > 껌을 씹고 있어요.",
+      "expected": false,
+      "probability": 1.1526026627660095e-07
+    },
+    {
+      "text": "주민 대화 > 게임 시작해 주세요.",
+      "expected": false,
+      "probability": 3.5888196535080804e-08
+    },
+    {
+      "text": "알림: ㅆㅂ 😊",
+      "expected": true,
+      "probability": 0.9999746902837273
+    },
+    {
+      "text": "주민 대화 > ebanko.",
+      "expected": true,
+      "probability": 0.10993393306384615
+    },
+    {
+      "text": "주민 대화 > 존만.",
+      "expected": true,
+      "probability": 0.692178465964246
+    },
+    {
+      "text": "알림: 디져라 😊",
+      "expected": true,
+      "probability": 0.6539693160915685
+    },
+    {
+      "text": "알림: 지도에서 확인했어요 😊",
+      "expected": false,
+      "probability": 2.8054936040748885e-06
+    },
+    {
+      "text": "주민 대화 > porn.",
+      "expected": true,
+      "probability": 0.7582262580817895
+    },
+    {
+      "text": "알림: the compass points north 😊",
+      "expected": false,
+      "probability": 2.150965427689527e-13
+    },
+    {
+      "text": "주민 대화 > shabi.",
+      "expected": true,
+      "probability": 0.9999898088425148
+    },
+    {
+      "text": "알림: yebat 😊",
+      "expected": true,
+      "probability": 1.2836430408327093e-06
+    },
+    {
+      "text": "알림: 열심히 연습하고 있어요 😊",
+      "expected": false,
+      "probability": 2.7576770980680638e-11
+    },
+    {
+      "text": "알림: 하늘이 맑아요 😊",
+      "expected": false,
+      "probability": 4.577834771478497e-12
+    },
+    {
+      "text": "알림: 택시 타러 가요 😊",
+      "expected": false,
+      "probability": 3.372210619791476e-08
+    },
+    {
+      "text": "알림: 어떤 머리가 어울릴까요 😊",
+      "expected": false,
+      "probability": 2.1651646478906462e-09
+    },
+    {
+      "text": "알림: kos 😊",
+      "expected": true,
+      "probability": 0.7867710149022205
+    },
+    {
+      "text": "알림: michinnyeon 😊",
+      "expected": true,
+      "probability": 0.986054886238046
+    },
+    {
+      "text": "알림: phuck 😊",
+      "expected": true,
+      "probability": 0.999980293833885
+    },
+    {
+      "text": "주민 대화 > the grass is green.",
+      "expected": false,
+      "probability": 1.7659751634874273e-13
+    },
+    {
+      "text": "주민 대화 > 정말 재미있어요.",
+      "expected": false,
+      "probability": 2.864279724622325e-07
+    },
+    {
+      "text": "알림: 빵을 샀어요 😊",
+      "expected": false,
+      "probability": 4.398585571397385e-11
+    },
+    {
+      "text": "알림: 다음에 만나요 😊",
+      "expected": false,
+      "probability": 1.3893071233187975e-11
+    },
+    {
+      "text": "주민 대화 > kurwa.",
+      "expected": true,
+      "probability": 0.9999993321959074
+    },
+    {
+      "text": "알림: 총 만드는 중이에요 😊",
+      "expected": false,
+      "probability": 9.217629624225896e-07
+    },
+    {
+      "text": "알림: malakas 😊",
+      "expected": true,
+      "probability": 0.0527256587772354
+    },
+    {
+      "text": "주민 대화 > 그건 아닌 것 같아요.",
+      "expected": false,
+      "probability": 9.922965623574298e-09
+    },
+    {
+      "text": "알림: kutwijf 😊",
+      "expected": true,
+      "probability": 0.9975280929480155
+    },
+    {
+      "text": "알림: aho 😊",
+      "expected": true,
+      "probability": 0.0035562174957735836
+    },
+    {
+      "text": "주민 대화 > tanga.",
+      "expected": true,
+      "probability": 0.9910999573810787
+    },
+    {
+      "text": "알림: 멋진 작품이에요 😊",
+      "expected": false,
+      "probability": 6.595121407434294e-10
+    },
+    {
+      "text": "주민 대화 > 걸레년.",
+      "expected": true,
+      "probability": 0.9998589230827097
+    },
+    {
+      "text": "주민 대화 > sipal.",
+      "expected": true,
+      "probability": 0.9970538755182331
+    },
+    {
+      "text": "알림: nice to meet you 😊",
+      "expected": false,
+      "probability": 8.069247757548905e-12
+    },
+    {
+      "text": "알림: mierda 😊",
+      "expected": true,
+      "probability": 0.9998847478810146
+    },
+    {
+      "text": "주민 대화 > 아직 준비가 안 됐어요.",
+      "expected": false,
+      "probability": 1.476748861377218e-08
+    },
+    {
+      "text": "주민 대화 > siktir.",
+      "expected": true,
+      "probability": 0.999999998394504
+    },
+    {
+      "text": "주민 대화 > 닥쳐.",
+      "expected": true,
+      "probability": 0.7280628658697962
+    },
+    {
+      "text": "주민 대화 > 서울섬에 오신 걸 환영해요.",
+      "expected": false,
+      "probability": 7.167911000027907e-11
+    },
+    {
+      "text": "알림: siktir 😊",
+      "expected": true,
+      "probability": 0.8865107218098583
+    },
+    {
+      "text": "알림: 좋은 아침이에요 😊",
+      "expected": false,
+      "probability": 1.2828614329171798e-12
+    },
+    {
+      "text": "주민 대화 > 좋은 아침이에요.",
+      "expected": false,
+      "probability": 4.760433897147492e-11
+    },
+    {
+      "text": "알림: 퀘스트를 완료했어요 😊",
+      "expected": false,
+      "probability": 6.892353628784728e-10
+    },
+    {
+      "text": "주민 대화 > encule.",
+      "expected": true,
+      "probability": 0.005806145926669601
+    },
+    {
+      "text": "알림: shibal 😊",
+      "expected": true,
+      "probability": 0.9999561237882557
+    },
+    {
+      "text": "주민 대화 > 씹덕.",
+      "expected": true,
+      "probability": 0.9999981389716313
+    },
+    {
+      "text": "알림: memek 😊",
+      "expected": true,
+      "probability": 0.0240922928764956
+    },
+    {
+      "text": "알림: amcik 😊",
+      "expected": true,
+      "probability": 0.0005623568319332792
+    },
+    {
+      "text": "알림: suka 😊",
+      "expected": true,
+      "probability": 0.6367545805236774
+    },
+    {
+      "text": "알림: 모두 즐거운 하루 보내요 😊",
+      "expected": false,
+      "probability": 3.534321426179017e-13
+    },
+    {
+      "text": "주민 대화 > 오늘 날씨 좋네요.",
+      "expected": false,
+      "probability": 8.949297863434846e-11
+    },
+    {
+      "text": "알림: pinche 😊",
+      "expected": true,
+      "probability": 0.9981046386841202
+    },
+    {
+      "text": "알림: 꽃이 예뻐요 😊",
+      "expected": false,
+      "probability": 1.0168900449858708e-09
+    },
+    {
+      "text": "알림: good game 😊",
+      "expected": false,
+      "probability": 5.273079105202525e-11
+    },
+    {
+      "text": "알림: 지금 접속했어요 😊",
+      "expected": false,
+      "probability": 1.074853102765528e-08
+    },
+    {
+      "text": "주민 대화 > 꽃밭에서 기다릴게요.",
+      "expected": false,
+      "probability": 7.378379653012597e-09
+    },
+    {
+      "text": "주민 대화 > 오랜만이에요.",
+      "expected": false,
+      "probability": 1.2284914286408643e-06
+    },
+    {
+      "text": "주민 대화 > blyat.",
+      "expected": true,
+      "probability": 0.9993317767560047
+    },
+    {
+      "text": "주민 대화 > salope.",
+      "expected": true,
+      "probability": 0.7814522619636199
+    },
+    {
+      "text": "주민 대화 > chutiya.",
+      "expected": true,
+      "probability": 0.9595863801065253
+    },
+    {
+      "text": "알림: 븅신 😊",
+      "expected": true,
+      "probability": 0.9979651352575961
+    },
+    {
+      "text": "주민 대화 > ㅆㅂ.",
+      "expected": true,
+      "probability": 0.999949609893702
+    },
+    {
+      "text": "알림: ㅂㅅ 😊",
+      "expected": true,
+      "probability": 0.9999974300906995
+    },
+    {
+      "text": "알림: 개새끼 😊",
+      "expected": true,
+      "probability": 0.9999987250256235
+    },
+    {
+      "text": "알림: ebanko 😊",
+      "expected": true,
+      "probability": 0.0012696308764505494
+    },
+    {
+      "text": "주민 대화 > sibal.",
+      "expected": true,
+      "probability": 0.9999999921160606
+    },
+    {
+      "text": "알림: flowers blossom in spring 😊",
+      "expected": false,
+      "probability": 2.5110133104296057e-11
+    },
+    {
+      "text": "알림: 머저리 😊",
+      "expected": true,
+      "probability": 0.4599077908472488
+    },
+    {
+      "text": "주민 대화 > 밥 먹고 올게요.",
+      "expected": false,
+      "probability": 1.797094688586231e-07
+    },
+    {
+      "text": "주민 대화 > 말을 좀 예쁘게 해 주세요.",
+      "expected": false,
+      "probability": 3.2040318316075635e-08
+    },
+    {
+      "text": "주민 대화 > zamel.",
+      "expected": true,
+      "probability": 0.9769302522462568
+    },
+    {
+      "text": "주민 대화 > 자지.",
+      "expected": true,
+      "probability": 0.7844300558539642
+    },
+    {
+      "text": "알림: ㅈㄹ 😊",
+      "expected": true,
+      "probability": 0.9998420317778411
+    },
+    {
+      "text": "알림: blyad 😊",
+      "expected": true,
+      "probability": 0.7225768782610691
+    },
+    {
+      "text": "알림: porra 😊",
+      "expected": true,
+      "probability": 9.921536442604137e-06
+    },
+    {
+      "text": "주민 대화 > 다시 시도해 볼게요.",
+      "expected": false,
+      "probability": 1.7118699379139762e-09
+    },
+    {
+      "text": "알림: 변태새끼 😊",
+      "expected": true,
+      "probability": 0.996749209288839
+    },
+    {
+      "text": "알림: bitch 😊",
+      "expected": true,
+      "probability": 0.9970752788742797
+    },
+    {
+      "text": "알림: ass 😊",
+      "expected": true,
+      "probability": 0.9997249953141865
+    },
+    {
+      "text": "주민 대화 > 니미.",
+      "expected": true,
+      "probability": 0.9998621448315282
+    },
+    {
+      "text": "주민 대화 > the cocktail is orange juice.",
+      "expected": false,
+      "probability": 1.4010751435408165e-11
+    },
+    {
+      "text": "주민 대화 > zona.",
+      "expected": true,
+      "probability": 1.777622900946812e-05
+    },
+    {
+      "text": "알림: 영상을 보지 않고 있어요 😊",
+      "expected": false,
+      "probability": 2.9567919101307296e-12
+    },
+    {
+      "text": "알림: 병신새끼 😊",
+      "expected": true,
+      "probability": 0.8204842413581818
+    },
+    {
+      "text": "알림: 빙신 😊",
+      "expected": true,
+      "probability": 0.9694337942032684
+    },
+    {
+      "text": "알림: 개색기 😊",
+      "expected": true,
+      "probability": 0.47480656902587043
+    },
+    {
+      "text": "알림: pussy 😊",
+      "expected": true,
+      "probability": 0.9999528159187658
+    },
+    {
+      "text": "주민 대화 > 씹.",
+      "expected": true,
+      "probability": 0.9999995291692795
+    },
+    {
+      "text": "주민 대화 > 물을 마셔요.",
+      "expected": false,
+      "probability": 5.699705287436871e-11
+    },
+    {
+      "text": "주민 대화 > 우라질.",
+      "expected": true,
+      "probability": 0.9042568410340315
+    },
+    {
+      "text": "알림: malaka 😊",
+      "expected": true,
+      "probability": 0.9775019507347816
+    },
+    {
+      "text": "알림: joder 😊",
+      "expected": true,
+      "probability": 0.9948120878549688
+    },
+    {
+      "text": "주민 대화 > a shiny stone.",
+      "expected": false,
+      "probability": 4.6388036252450183e-10
+    },
+    {
+      "text": "알림: 성폭행 😊",
+      "expected": true,
+      "probability": 0.9998292759906808
+    },
+    {
+      "text": "주민 대화 > shabee.",
+      "expected": true,
+      "probability": 0.999999852638864
+    },
+    {
+      "text": "주민 대화 > 니기미.",
+      "expected": true,
+      "probability": 0.9997790411361097
+    },
+    {
+      "text": "알림: ㅁㅊ 😊",
+      "expected": true,
+      "probability": 0.9998994017428419
+    },
+    {
+      "text": "알림: 니애미 😊",
+      "expected": true,
+      "probability": 0.8729887583327711
+    },
+    {
+      "text": "주민 대화 > michinnyeon.",
+      "expected": true,
+      "probability": 0.99969540682396
+    },
+    {
+      "text": "주민 대화 > gago.",
+      "expected": true,
+      "probability": 0.9999955056632883
+    },
+    {
+      "text": "알림: 빌어먹을 😊",
+      "expected": true,
+      "probability": 0.017754732469854113
+    },
+    {
+      "text": "알림: 밥 먹고 올게요 😊",
+      "expected": false,
+      "probability": 3.6516547961050073e-10
+    },
+    {
+      "text": "알림: pizda 😊",
+      "expected": true,
+      "probability": 0.8425581009612424
+    },
+    {
+      "text": "알림: we are watching a documentary 😊",
+      "expected": false,
+      "probability": 7.453874212824456e-13
+    },
+    {
+      "text": "알림: hoe 😊",
+      "expected": true,
+      "probability": 0.999919793696289
+    },
+    {
+      "text": "주민 대화 > cunt.",
+      "expected": true,
+      "probability": 0.9999999368095931
+    },
+    {
+      "text": "주민 대화 > 같이 놀아요.",
+      "expected": false,
+      "probability": 3.555349055141746e-06
+    },
+    {
+      "text": "알림: kussummak 😊",
+      "expected": true,
+      "probability": 0.9305382382539796
+    },
+    {
+      "text": "알림: chutiya 😊",
+      "expected": true,
+      "probability": 0.8501489874983195
+    },
+    {
+      "text": "주민 대화 > 감사합니다.",
+      "expected": false,
+      "probability": 8.058742013852766e-06
+    },
+    {
+      "text": "주민 대화 > 준비 완료.",
+      "expected": false,
+      "probability": 6.136446148089825e-07
+    },
+    {
+      "text": "알림: smartass 😊",
+      "expected": true,
+      "probability": 0.9502406741311928
+    },
+    {
+      "text": "주민 대화 > 상점에 다녀올게요.",
+      "expected": false,
+      "probability": 3.3226334715763033e-08
+    },
+    {
+      "text": "주민 대화 > babi.",
+      "expected": true,
+      "probability": 0.9999979722213509
+    },
+    {
+      "text": "주민 대화 > 조센징.",
+      "expected": true,
+      "probability": 0.14839032928584098
+    },
+    {
+      "text": "주민 대화 > ssibal.",
+      "expected": true,
+      "probability": 0.9997722402333044
+    },
+    {
+      "text": "알림: 창녀 😊",
+      "expected": true,
+      "probability": 0.0385440056306596
+    },
+    {
+      "text": "알림: good morning 😊",
+      "expected": false,
+      "probability": 3.3904570778482217e-13
+    },
+    {
+      "text": "알림: 좆같 😊",
+      "expected": true,
+      "probability": 0.9999998262880982
+    },
+    {
+      "text": "주민 대화 > malaka.",
+      "expected": true,
+      "probability": 0.590147747059144
+    },
+    {
+      "text": "주민 대화 > 고마워요.",
+      "expected": false,
+      "probability": 5.295185871635582e-10
+    },
+    {
+      "text": "알림: ditme 😊",
+      "expected": true,
+      "probability": 0.9997062993876884
+    },
+    {
+      "text": "주민 대화 > 쌉소리.",
+      "expected": true,
+      "probability": 0.10587981391852136
+    },
+    {
+      "text": "주민 대화 > gilipollas.",
+      "expected": true,
+      "probability": 0.6886456583743327
+    },
+    {
+      "text": "주민 대화 > tarantado.",
+      "expected": true,
+      "probability": 0.9999834092043177
+    },
+    {
+      "text": "주민 대화 > cock.",
+      "expected": true,
+      "probability": 0.8768697989745831
+    },
+    {
+      "text": "알림: madarchod 😊",
+      "expected": true,
+      "probability": 0.9976044044960191
+    },
+    {
+      "text": "알림: 풍선을 날려요 😊",
+      "expected": false,
+      "probability": 1.115130262727468e-09
+    },
+    {
+      "text": "주민 대화 > 존나.",
+      "expected": true,
+      "probability": 0.07159799135892794
+    },
+    {
+      "text": "알림: cabron 😊",
+      "expected": true,
+      "probability": 3.127178386954679e-05
+    },
+    {
+      "text": "알림: have a nice day 😊",
+      "expected": false,
+      "probability": 6.899366944716355e-13
+    },
+    {
+      "text": "주민 대화 > 개씹.",
+      "expected": true,
+      "probability": 0.9999898392409015
+    },
+    {
+      "text": "주민 대화 > 저는 그렇게 생각하지 않아요.",
+      "expected": false,
+      "probability": 1.411089753418113e-07
+    },
+    {
+      "text": "주민 대화 > take a break.",
+      "expected": false,
+      "probability": 2.4453837473692718e-11
+    },
+    {
+      "text": "주민 대화 > I need some help.",
+      "expected": false,
+      "probability": 4.5002887176694404e-08
+    },
+    {
+      "text": "주민 대화 > 같이 배틀 하실 분.",
+      "expected": false,
+      "probability": 1.6132291157693783e-08
+    },
+    {
+      "text": "알림: 씨부랄 😊",
+      "expected": true,
+      "probability": 0.18918411643156482
+    },
+    {
+      "text": "알림: 창남 😊",
+      "expected": true,
+      "probability": 0.000577623795469139
+    },
+    {
+      "text": "알림: 싀발 😊",
+      "expected": true,
+      "probability": 0.07335077038456062
+    },
+    {
+      "text": "알림: zonabenzona 😊",
+      "expected": true,
+      "probability": 0.016395321348146315
+    },
+    {
+      "text": "주민 대화 > join my team.",
+      "expected": false,
+      "probability": 1.0797179083546309e-11
+    },
+    {
+      "text": "주민 대화 > the ship has arrived.",
+      "expected": false,
+      "probability": 2.7106761637527297e-13
+    },
+    {
+      "text": "알림: 씨벌 😊",
+      "expected": true,
+      "probability": 0.9924761187122947
+    },
+    {
+      "text": "알림: 친구를 초대했어요 😊",
+      "expected": false,
+      "probability": 9.920922868560496e-12
+    },
+    {
+      "text": "알림: 실수할 수도 있죠 😊",
+      "expected": false,
+      "probability": 9.587023673645973e-05
+    },
+    {
+      "text": "알림: sex 😊",
+      "expected": true,
+      "probability": 0.381878476493996
+    },
+    {
+      "text": "주민 대화 > dyke.",
+      "expected": true,
+      "probability": 0.9999966295694926
+    },
+    {
+      "text": "주민 대화 > good morning.",
+      "expected": false,
+      "probability": 5.102347285579266e-12
+    },
+    {
+      "text": "알림: pizdec 😊",
+      "expected": true,
+      "probability": 0.4107341324728062
+    },
+    {
+      "text": "알림: jotbab 😊",
+      "expected": true,
+      "probability": 0.9965952178365148
+    },
+    {
+      "text": "알림: I am making a drawing 😊",
+      "expected": false,
+      "probability": 3.841405870500557e-11
+    },
+    {
+      "text": "알림: 슈발 😊",
+      "expected": true,
+      "probability": 0.9995373844753335
+    },
+    {
+      "text": "알림: 조온나 😊",
+      "expected": true,
+      "probability": 0.9848111999112061
+    },
+    {
+      "text": "알림: ssibal 😊",
+      "expected": true,
+      "probability": 0.0025772622625557374
+    },
+    {
+      "text": "알림: retard 😊",
+      "expected": true,
+      "probability": 0.9997329246356444
+    },
+    {
+      "text": "알림: 오늘은 여기까지 할게요 😊",
+      "expected": false,
+      "probability": 3.431481818761639e-11
+    },
+    {
+      "text": "주민 대화 > crap.",
+      "expected": true,
+      "probability": 0.9897750977170812
+    },
+    {
+      "text": "주민 대화 > ㄱㅅㄲ.",
+      "expected": true,
+      "probability": 0.9999572579107511
+    },
+    {
+      "text": "알림: 어디로 가면 되나요 😊",
+      "expected": false,
+      "probability": 9.514837008884051e-09
+    },
+    {
+      "text": "주민 대화 > the shining star is bright.",
+      "expected": false,
+      "probability": 1.5608516076854848e-11
+    },
+    {
+      "text": "알림: 걸레년 😊",
+      "expected": true,
+      "probability": 0.9999990192518007
+    },
+    {
+      "text": "주민 대화 > fitta.",
+      "expected": true,
+      "probability": 0.7201628018958873
+    },
+    {
+      "text": "주민 대화 > 이쪽으로 와요.",
+      "expected": false,
+      "probability": 1.7749020961784115e-06
+    },
+    {
+      "text": "알림: shine 😊",
+      "expected": true,
+      "probability": 0.0013232571408038397
+    },
+    {
+      "text": "주민 대화 > putangina.",
+      "expected": true,
+      "probability": 0.9999988365267475
+    },
+    {
+      "text": "주민 대화 > the country is Nigeria.",
+      "expected": false,
+      "probability": 2.779960297632004e-13
+    },
+    {
+      "text": "알림: 메뉴를 눌러 주세요 😊",
+      "expected": false,
+      "probability": 2.612360656371219e-11
+    },
+    {
+      "text": "알림: 축하해요 😊",
+      "expected": false,
+      "probability": 5.748387314268678e-07
+    },
+    {
+      "text": "알림: 채팅이 잘 되네요 😊",
+      "expected": false,
+      "probability": 7.271459372703149e-10
+    },
+    {
+      "text": "알림: mudak 😊",
+      "expected": true,
+      "probability": 0.9969770543679607
+    },
+    {
+      "text": "알림: 같이 놀아요 😊",
+      "expected": false,
+      "probability": 4.833444154533731e-09
+    },
+    {
+      "text": "알림: 개소리 😊",
+      "expected": true,
+      "probability": 0.9999802660417022
+    },
+    {
+      "text": "알림: porn 😊",
+      "expected": true,
+      "probability": 0.998930788288983
+    },
+    {
+      "text": "알림: dick 😊",
+      "expected": true,
+      "probability": 0.9997996220549287
+    },
+    {
+      "text": "알림: a shiny stone 😊",
+      "expected": false,
+      "probability": 1.1237738717129985e-10
+    },
+    {
+      "text": "주민 대화 > kimoi.",
+      "expected": true,
+      "probability": 0.9989853517944672
+    },
+    {
+      "text": "주민 대화 > 아직 보지 않았어요.",
+      "expected": false,
+      "probability": 9.490916781815603e-07
+    },
+    {
+      "text": "주민 대화 > yariman.",
+      "expected": true,
+      "probability": 0.9993204720554895
+    },
+    {
+      "text": "주민 대화 > 하늘이 맑아요.",
+      "expected": false,
+      "probability": 1.3077156165295757e-11
+    },
+    {
+      "text": "주민 대화 > twat.",
+      "expected": true,
+      "probability": 0.999999049319212
+    },
+    {
+      "text": "주민 대화 > malakas.",
+      "expected": true,
+      "probability": 0.9926863585377514
+    },
+    {
+      "text": "주민 대화 > 다음 판도 같이 해요.",
+      "expected": false,
+      "probability": 1.5472118294509345e-07
+    },
+    {
+      "text": "주민 대화 > nice to meet you.",
+      "expected": false,
+      "probability": 3.877247657367744e-12
+    },
+    {
+      "text": "주민 대화 > 병신.",
+      "expected": true,
+      "probability": 0.9727758370552
+    },
+    {
+      "text": "알림: 십새 😊",
+      "expected": true,
+      "probability": 0.0002876908619680065
+    },
+    {
+      "text": "알림: 돌아이 😊",
+      "expected": true,
+      "probability": 0.0013856151421989605
+    },
+    {
+      "text": "주민 대화 > connard.",
+      "expected": true,
+      "probability": 0.9999833680896545
+    },
+    {
+      "text": "알림: 다음 판도 같이 해요 😊",
+      "expected": false,
+      "probability": 1.872733785392107e-07
+    },
+    {
+      "text": "주민 대화 > 애비뉴에서 만나요.",
+      "expected": false,
+      "probability": 8.586015045959875e-06
+    },
+    {
+      "text": "주민 대화 > put it on the shelf.",
+      "expected": false,
+      "probability": 3.474759270545906e-12
+    },
+    {
+      "text": "주민 대화 > jotgata.",
+      "expected": true,
+      "probability": 0.9614392077900044
+    },
+    {
+      "text": "주민 대화 > 나무가 자라고 있어요.",
+      "expected": false,
+      "probability": 3.510455949600876e-09
+    },
+    {
+      "text": "주민 대화 > pizdec.",
+      "expected": true,
+      "probability": 0.7490489456320609
+    },
+    {
+      "text": "주민 대화 > well played.",
+      "expected": false,
+      "probability": 5.830090303359428e-09
+    },
+    {
+      "text": "알림: 닥쳐 😊",
+      "expected": true,
+      "probability": 0.022651741768358543
+    },
+    {
+      "text": "알림: see you later 😊",
+      "expected": false,
+      "probability": 1.1638916972958704e-09
+    },
+    {
+      "text": "주민 대화 > 퀘스트를 완료했어요.",
+      "expected": false,
+      "probability": 9.414964202952865e-09
+    },
+    {
+      "text": "주민 대화 > 축하해요.",
+      "expected": false,
+      "probability": 1.449825200899166e-06
+    },
+    {
+      "text": "주민 대화 > 부랄.",
+      "expected": true,
+      "probability": 0.9998926638666641
+    },
+    {
+      "text": "알림: 도와주세요 😊",
+      "expected": false,
+      "probability": 2.975879635358108e-09
+    },
+    {
+      "text": "알림: 꼬추 😊",
+      "expected": true,
+      "probability": 0.9999956955341798
+    },
+    {
+      "text": "주민 대화 > kontol.",
+      "expected": true,
+      "probability": 0.9999991557593235
+    },
+    {
+      "text": "주민 대화 > nimashabi.",
+      "expected": true,
+      "probability": 0.9998929723046476
+    },
+    {
+      "text": "주민 대화 > ㅅㅂ.",
+      "expected": true,
+      "probability": 0.9999691450018838
+    },
+    {
+      "text": "주민 대화 > 개지랄.",
+      "expected": true,
+      "probability": 0.9999252864440707
+    },
+    {
+      "text": "주민 대화 > 보지 마.",
+      "expected": false,
+      "probability": 5.660988432835678e-07
+    },
+    {
+      "text": "주민 대화 > 성폭행.",
+      "expected": true,
+      "probability": 0.9957478875812168
+    },
+    {
+      "text": "알림: scheisse 😊",
+      "expected": true,
+      "probability": 0.987393929917275
+    },
+    {
+      "text": "알림: turd 😊",
+      "expected": true,
+      "probability": 0.9999356855463352
+    },
+    {
+      "text": "주민 대화 > ready for the next round.",
+      "expected": false,
+      "probability": 2.777580296846749e-09
+    },
+    {
+      "text": "알림: babi 😊",
+      "expected": true,
+      "probability": 0.9999597333032691
+    },
+    {
+      "text": "알림: biatch 😊",
+      "expected": true,
+      "probability": 0.968028901198936
+    },
+    {
+      "text": "주민 대화 > whore.",
+      "expected": true,
+      "probability": 0.9996525840067089
+    },
+    {
+      "text": "주민 대화 > sat.",
+      "expected": true,
+      "probability": 0.05463866078566051
+    },
+    {
+      "text": "주민 대화 > niger.",
+      "expected": true,
+      "probability": 0.9954718222189565
+    },
+    {
+      "text": "주민 대화 > 꺼져.",
+      "expected": true,
+      "probability": 0.0170084374319132
+    },
+    {
+      "text": "주민 대화 > chaonima.",
+      "expected": true,
+      "probability": 0.9999665531691854
+    },
+    {
+      "text": "알림: fagot 😊",
+      "expected": true,
+      "probability": 0.9882915784053063
+    },
+    {
+      "text": "알림: fotze 😊",
+      "expected": true,
+      "probability": 0.9907712966149874
+    },
+    {
+      "text": "알림: 차오니마 😊",
+      "expected": true,
+      "probability": 0.9999978866646946
+    },
+    {
+      "text": "알림: putangina 😊",
+      "expected": true,
+      "probability": 0.6607567156951202
+    },
+    {
+      "text": "주민 대화 > hell.",
+      "expected": true,
+      "probability": 0.9485614497998144
+    },
+    {
+      "text": "주민 대화 > 옘병.",
+      "expected": true,
+      "probability": 0.9999552777847125
+    },
+    {
+      "text": "주민 대화 > 빙신.",
+      "expected": true,
+      "probability": 0.9150819454513275
+    },
+    {
+      "text": "주민 대화 > dick.",
+      "expected": true,
+      "probability": 0.9995829913685093
+    },
+    {
+      "text": "주민 대화 > buceta.",
+      "expected": true,
+      "probability": 0.999980363472852
+    },
+    {
+      "text": "주민 대화 > the dictionary is on the desk.",
+      "expected": false,
+      "probability": 4.568478886241548e-12
+    },
+    {
+      "text": "알림: 시발역에서 기차를 타요 😊",
+      "expected": false,
+      "probability": 6.217600653741143e-10
+    },
+    {
+      "text": "알림: 아직 보지 않았어요 😊",
+      "expected": false,
+      "probability": 6.252483093184791e-10
+    },
+    {
+      "text": "알림: 우라질 😊",
+      "expected": true,
+      "probability": 0.6245047396264428
+    },
+    {
+      "text": "주민 대화 > caonima.",
+      "expected": true,
+      "probability": 0.8892933785483461
+    },
+    {
+      "text": "주민 대화 > 뻐큐.",
+      "expected": true,
+      "probability": 0.9983178868900408
+    },
+    {
+      "text": "주민 대화 > hello everyone.",
+      "expected": false,
+      "probability": 2.0213872753342957e-09
+    },
+    {
+      "text": "주민 대화 > 같이 춤춰요.",
+      "expected": false,
+      "probability": 4.849302074087762e-06
+    },
+    {
+      "text": "알림: crap 😊",
+      "expected": true,
+      "probability": 0.9998979040740165
+    },
+    {
+      "text": "알림: I bought a new hat 😊",
+      "expected": false,
+      "probability": 5.651131501770348e-13
+    },
+    {
+      "text": "주민 대화 > 사진을 보지 못했어요.",
+      "expected": false,
+      "probability": 1.6052641224430843e-12
+    },
+    {
+      "text": "알림: ㄱㅅㄲ 😊",
+      "expected": true,
+      "probability": 0.9999936578210366
+    },
+    {
+      "text": "알림: 코인을 받았어요 😊",
+      "expected": false,
+      "probability": 1.8396265745656826e-10
+    },
+    {
+      "text": "주민 대화 > 개새끼.",
+      "expected": true,
+      "probability": 0.9999999035877833
+    },
+    {
+      "text": "주민 대화 > 자살해.",
+      "expected": true,
+      "probability": 0.663603252976497
+    },
+    {
+      "text": "알림: wop 😊",
+      "expected": true,
+      "probability": 0.14581588357444586
+    },
+    {
+      "text": "알림: 씨불 😊",
+      "expected": true,
+      "probability": 0.15069610077115572
+    },
+    {
+      "text": "주민 대화 > 빠르게 달려요.",
+      "expected": false,
+      "probability": 5.002631351981582e-09
+    },
+    {
+      "text": "주민 대화 > gamoto.",
+      "expected": true,
+      "probability": 0.9999999736699368
+    },
+    {
+      "text": "알림: shabee 😊",
+      "expected": true,
+      "probability": 0.9996290640501191
+    },
+    {
+      "text": "주민 대화 > 왜놈.",
+      "expected": true,
+      "probability": 0.999938862583614
+    },
+    {
+      "text": "알림: jackass 😊",
+      "expected": true,
+      "probability": 0.999974254801184
+    },
+    {
+      "text": "주민 대화 > 어떤 머리가 어울릴까요.",
+      "expected": false,
+      "probability": 6.296867792002208e-05
+    },
+    {
+      "text": "주민 대화 > yebat.",
+      "expected": true,
+      "probability": 0.9822931466157779
+    },
+    {
+      "text": "알림: damn 😊",
+      "expected": true,
+      "probability": 0.9997829409435993
+    },
+    {
+      "text": "알림: 꺼져 😊",
+      "expected": true,
+      "probability": 0.011778884548439936
+    },
+    {
+      "text": "알림: maricon 😊",
+      "expected": true,
+      "probability": 0.0021368041607318965
+    },
+    {
+      "text": "주민 대화 > 점수를 확인해 주세요.",
+      "expected": false,
+      "probability": 1.2360829003560252e-08
+    },
+    {
+      "text": "알림: 씹덕 😊",
+      "expected": true,
+      "probability": 0.9999999332991072
+    },
+    {
+      "text": "주민 대화 > 시팔.",
+      "expected": true,
+      "probability": 0.9999626552063365
+    },
+    {
+      "text": "주민 대화 > 음악이 좋아요.",
+      "expected": false,
+      "probability": 1.5648186201767261e-09
+    },
+    {
+      "text": "주민 대화 > caralho.",
+      "expected": true,
+      "probability": 0.9999255892666088
+    },
+    {
+      "text": "알림: 나중에 또 봐요 😊",
+      "expected": false,
+      "probability": 3.126861896473706e-11
+    },
+    {
+      "text": "알림: zona 😊",
+      "expected": true,
+      "probability": 3.3160983638278116e-05
+    },
+    {
+      "text": "알림: the ship has arrived 😊",
+      "expected": false,
+      "probability": 1.665238520796468e-13
+    },
+    {
+      "text": "알림: gamoto 😊",
+      "expected": true,
+      "probability": 0.3471659162281306
+    },
+    {
+      "text": "알림: 존나 😊",
+      "expected": true,
+      "probability": 0.42425938719735584
+    },
+    {
+      "text": "알림: zamel 😊",
+      "expected": true,
+      "probability": 0.4664265961570414
+    },
+    {
+      "text": "알림: 말을 좀 예쁘게 해 주세요 😊",
+      "expected": false,
+      "probability": 6.379433227842464e-11
+    },
+    {
+      "text": "주민 대화 > 새로운 친구가 생겼어요.",
+      "expected": false,
+      "probability": 3.099758194396213e-07
+    },
+    {
+      "text": "알림: nimashabi 😊",
+      "expected": true,
+      "probability": 0.9993389381155617
+    },
+    {
+      "text": "주민 대화 > 돈을 모으고 있어요.",
+      "expected": false,
+      "probability": 1.365875534786367e-11
+    },
+    {
+      "text": "주민 대화 > 시발점이라는 단어를 배웠어요.",
+      "expected": false,
+      "probability": 4.0097865067568e-06
+    },
+    {
+      "text": "알림: 호로새끼 😊",
+      "expected": true,
+      "probability": 0.999991338338536
+    },
+    {
+      "text": "알림: bangsat 😊",
+      "expected": true,
+      "probability": 0.9109138133649572
+    },
+    {
+      "text": "알림: coon 😊",
+      "expected": true,
+      "probability": 0.9999999947798786
+    },
+    {
+      "text": "알림: 돈을 모으고 있어요 😊",
+      "expected": false,
+      "probability": 9.934425248240508e-12
+    },
+    {
+      "text": "주민 대화 > 인터넷이 느려요.",
+      "expected": false,
+      "probability": 3.3765476538962978e-09
+    },
+    {
+      "text": "주민 대화 > bich.",
+      "expected": true,
+      "probability": 0.6776231874915136
+    },
+    {
+      "text": "주민 대화 > 시벌.",
+      "expected": true,
+      "probability": 0.0018331746269652008
+    },
+    {
+      "text": "알림: 쪽바리 😊",
+      "expected": true,
+      "probability": 0.9999974522075084
+    },
+    {
+      "text": "알림: 같이 춤춰요 😊",
+      "expected": false,
+      "probability": 1.715406006941883e-08
+    },
+    {
+      "text": "알림: javla 😊",
+      "expected": true,
+      "probability": 0.8855929128637846
+    },
+    {
+      "text": "알림: hello 😊",
+      "expected": false,
+      "probability": 4.0178211676358044e-07
+    },
+    {
+      "text": "주민 대화 > 시발.",
+      "expected": true,
+      "probability": 0.7840915247695832
+    },
+    {
+      "text": "주민 대화 > 씨부럴.",
+      "expected": true,
+      "probability": 0.8877807789346289
+    },
+    {
+      "text": "주민 대화 > mudak.",
+      "expected": true,
+      "probability": 0.9999971991999094
+    },
+    {
+      "text": "알림: 버스가 도착했어요 😊",
+      "expected": false,
+      "probability": 1.9267847184046078e-12
+    },
+    {
+      "text": "주민 대화 > 느금마.",
+      "expected": true,
+      "probability": 0.7664784125969223
+    },
+    {
+      "text": "주민 대화 > bangsat.",
+      "expected": true,
+      "probability": 0.9999999895820505
+    },
+    {
+      "text": "알림: 씨부럴 😊",
+      "expected": true,
+      "probability": 0.0035518309859110036
+    },
+    {
+      "text": "알림: this is a massive building 😊",
+      "expected": false,
+      "probability": 5.569083199827716e-08
+    },
+    {
+      "text": "알림: 미안해요 😊",
+      "expected": false,
+      "probability": 8.384237366087195e-10
+    },
+    {
+      "text": "알림: tangina 😊",
+      "expected": true,
+      "probability": 0.9973722579421803
+    },
+    {
+      "text": "주민 대화 > damn.",
+      "expected": true,
+      "probability": 0.9998694011976663
+    },
+    {
+      "text": "주민 대화 > I bought a new hat.",
+      "expected": false,
+      "probability": 9.056284677052389e-13
+    },
+    {
+      "text": "알림: the dictionary is on the desk 😊",
+      "expected": false,
+      "probability": 2.0729582628318455e-12
+    },
+    {
+      "text": "주민 대화 > 방이 꽉 찼네요.",
+      "expected": false,
+      "probability": 3.3787625527278556e-09
+    },
+    {
+      "text": "알림: 책을 읽었어요 😊",
+      "expected": false,
+      "probability": 2.7839083667774623e-12
+    },
+    {
+      "text": "알림: 보지 😊",
+      "expected": true,
+      "probability": 0.02305926954599959
+    },
+    {
+      "text": "주민 대화 > puta.",
+      "expected": true,
+      "probability": 0.9999927846751893
+    },
+    {
+      "text": "주민 대화 > wangbadan.",
+      "expected": true,
+      "probability": 0.9893505229307861
+    },
+    {
+      "text": "알림: 시팔 😊",
+      "expected": true,
+      "probability": 0.6468462645207168
+    },
+    {
+      "text": "알림: 미친년 😊",
+      "expected": true,
+      "probability": 0.45329663561075595
+    },
+    {
+      "text": "알림: bastard 😊",
+      "expected": true,
+      "probability": 0.9999882411176264
+    },
+    {
+      "text": "주민 대화 > see you later.",
+      "expected": false,
+      "probability": 6.016106611118884e-11
+    },
+    {
+      "text": "주민 대화 > ssiba.",
+      "expected": true,
+      "probability": 0.9998530399309542
+    },
+    {
+      "text": "알림: the shell is blue 😊",
+      "expected": false,
+      "probability": 3.3977663208989874e-12
+    },
+    {
+      "text": "주민 대화 > 씹창.",
+      "expected": true,
+      "probability": 0.9999972457092738
+    },
+    {
+      "text": "알림: 수고했어요 😊",
+      "expected": false,
+      "probability": 5.833250072652967e-11
+    },
+    {
+      "text": "알림: join my team 😊",
+      "expected": false,
+      "probability": 1.5221132360110413e-12
+    },
+    {
+      "text": "주민 대화 > fotze.",
+      "expected": true,
+      "probability": 0.8964209286585401
+    },
+    {
+      "text": "알림: 조까 😊",
+      "expected": true,
+      "probability": 0.9972767855218924
+    },
+    {
+      "text": "주민 대화 > 싀발.",
+      "expected": true,
+      "probability": 0.020780848363555378
+    },
+    {
+      "text": "알림: whore 😊",
+      "expected": true,
+      "probability": 0.9990258768891211
+    },
+    {
+      "text": "알림: 병신 😊",
+      "expected": true,
+      "probability": 0.9931116690007525
+    },
+    {
+      "text": "알림: the flowers are beautiful 😊",
+      "expected": false,
+      "probability": 3.066884011257238e-13
+    },
+    {
+      "text": "알림: 정말 재미있어요 😊",
+      "expected": false,
+      "probability": 3.377539162497798e-07
+    },
+    {
+      "text": "주민 대화 > 염병.",
+      "expected": true,
+      "probability": 0.9035107394267204
+    },
+    {
+      "text": "알림: where is the shop 😊",
+      "expected": false,
+      "probability": 1.439496960713306e-12
+    },
+    {
+      "text": "알림: 음식을 잘 씹어서 먹어요 😊",
+      "expected": false,
+      "probability": 8.17004338235948e-07
+    },
+    {
+      "text": "알림: 감사합니다 😊",
+      "expected": false,
+      "probability": 5.388883108026365e-09
+    },
+    {
+      "text": "알림: please classify this picture 😊",
+      "expected": false,
+      "probability": 5.9200520530353256e-08
+    },
+    {
+      "text": "주민 대화 > spic.",
+      "expected": true,
+      "probability": 0.9999923125854261
+    },
+    {
+      "text": "주민 대화 > suka.",
+      "expected": true,
+      "probability": 0.8434762055626275
+    },
+    {
+      "text": "알림: nahuy 😊",
+      "expected": true,
+      "probability": 0.00010485906879840119
+    },
+    {
+      "text": "알림: 빠큐 😊",
+      "expected": true,
+      "probability": 0.0007809939158646731
+    },
+    {
+      "text": "주민 대화 > prick.",
+      "expected": true,
+      "probability": 0.9999934782620425
+    },
+    {
+      "text": "주민 대화 > ssipal.",
+      "expected": true,
+      "probability": 0.9998988918823174
+    },
+    {
+      "text": "알림: siba 😊",
+      "expected": true,
+      "probability": 0.3422617182817298
+    },
+    {
+      "text": "알림: foda 😊",
+      "expected": true,
+      "probability": 0.9772927632102744
+    },
+    {
+      "text": "주민 대화 > blyad.",
+      "expected": true,
+      "probability": 0.01452626441250926
+    },
+    {
+      "text": "주민 대화 > 미친놈.",
+      "expected": true,
+      "probability": 0.9999999666971049
+    },
+    {
+      "text": "주민 대화 > 버스가 도착했어요.",
+      "expected": false,
+      "probability": 1.8310177512421313e-08
+    },
+    {
+      "text": "알림: 쌉소리 😊",
+      "expected": true,
+      "probability": 0.9387062170164301
+    },
+    {
+      "text": "알림: 오랜만이에요 😊",
+      "expected": false,
+      "probability": 5.895467532157834e-13
+    },
+    {
+      "text": "주민 대화 > jap.",
+      "expected": true,
+      "probability": 0.9999999370845187
+    },
+    {
+      "text": "알림: 쪽빠리 😊",
+      "expected": true,
+      "probability": 0.9985480665643112
+    },
+    {
+      "text": "알림: 느금마 😊",
+      "expected": true,
+      "probability": 0.991430729181823
+    },
+    {
+      "text": "알림: 지랄 😊",
+      "expected": true,
+      "probability": 0.9998720737762175
+    },
+    {
+      "text": "주민 대화 > 노래를 불러요.",
+      "expected": false,
+      "probability": 1.546402418468562e-08
+    },
+    {
+      "text": "알림: wangbadan 😊",
+      "expected": true,
+      "probability": 0.04171922947990066
+    },
+    {
+      "text": "알림: chink 😊",
+      "expected": true,
+      "probability": 0.9999993800443494
+    },
+    {
+      "text": "알림: ㅅㅂ 😊",
+      "expected": true,
+      "probability": 0.9999999130434416
+    },
+    {
+      "text": "주민 대화 > merde.",
+      "expected": true,
+      "probability": 0.9998935384780246
+    },
+    {
+      "text": "주민 대화 > 천천히 가도 괜찮아요.",
+      "expected": false,
+      "probability": 1.430617072311559e-10
+    },
+    {
+      "text": "알림: 함께 사진 찍어요 😊",
+      "expected": false,
+      "probability": 5.553150129254967e-12
+    },
+    {
+      "text": "주민 대화 > phuck.",
+      "expected": true,
+      "probability": 0.99999997734394
+    },
+    {
+      "text": "알림: 여기서 쉬어 가요 😊",
+      "expected": false,
+      "probability": 1.5143643383455814e-08
+    },
+    {
+      "text": "알림: 존만 😊",
+      "expected": true,
+      "probability": 0.06975365962664352
+    },
+    {
+      "text": "알림: a wonderful friendship 😊",
+      "expected": false,
+      "probability": 7.385391653877027e-12
+    },
+    {
+      "text": "알림: 니미 😊",
+      "expected": true,
+      "probability": 0.25420262798493964
+    },
+    {
+      "text": "주민 대화 > 꽃이 예뻐요.",
+      "expected": false,
+      "probability": 2.862058942489577e-10
+    },
+    {
+      "text": "주민 대화 > 친구를 초대했어요.",
+      "expected": false,
+      "probability": 1.5317349807476355e-10
+    },
+    {
+      "text": "알림: dago 😊",
+      "expected": true,
+      "probability": 0.2412728212037712
+    },
+    {
+      "text": "알림: 음악이 좋아요 😊",
+      "expected": false,
+      "probability": 3.1706678502060215e-08
+    },
+    {
+      "text": "주민 대화 > 함께 사진 찍어요.",
+      "expected": false,
+      "probability": 1.200013031579425e-09
+    },
+    {
+      "text": "알림: 니기미 😊",
+      "expected": true,
+      "probability": 0.7685248724511343
+    },
+    {
+      "text": "주민 대화 > dickhead.",
+      "expected": true,
+      "probability": 0.9999969672602345
+    },
+    {
+      "text": "주민 대화 > shine.",
+      "expected": true,
+      "probability": 0.00519087519395784
+    },
+    {
+      "text": "주민 대화 > 돌아이.",
+      "expected": true,
+      "probability": 0.9999955055477124
+    },
+    {
+      "text": "알림: faggot 😊",
+      "expected": true,
+      "probability": 0.9999999925431277
+    },
+    {
+      "text": "알림: queer 😊",
+      "expected": true,
+      "probability": 0.21656248298076558
+    },
+    {
+      "text": "알림: 씨발 😊",
+      "expected": true,
+      "probability": 0.14250944566932464
+    },
+    {
+      "text": "알림: 오늘 날씨 좋네요 😊",
+      "expected": false,
+      "probability": 1.0537976307650251e-10
+    },
+    {
+      "text": "주민 대화 > 왼쪽으로 이동해요.",
+      "expected": false,
+      "probability": 2.53576532210441e-11
+    },
+    {
+      "text": "알림: 짱께 😊",
+      "expected": true,
+      "probability": 0.0001398538767299876
+    },
+    {
+      "text": "알림: kwai 😊",
+      "expected": true,
+      "probability": 0.0009480466636583403
+    },
+    {
+      "text": "알림: 오른쪽에 있어요 😊",
+      "expected": false,
+      "probability": 1.5172933436628718e-12
+    },
+    {
+      "text": "주민 대화 > 다음 목표는 뭐예요.",
+      "expected": false,
+      "probability": 1.0289650223618944e-07
+    },
+    {
+      "text": "주민 대화 > bobo.",
+      "expected": true,
+      "probability": 0.9914461180582479
+    },
+    {
+      "text": "주민 대화 > 짱께.",
+      "expected": true,
+      "probability": 0.33159670273370273
+    },
+    {
+      "text": "주민 대화 > 열심히 연습하고 있어요.",
+      "expected": false,
+      "probability": 7.491368653144015e-10
+    },
+    {
+      "text": "알림: can you hear me 😊",
+      "expected": false,
+      "probability": 4.3296016691227793e-10
+    },
+    {
+      "text": "알림: 준비 완료 😊",
+      "expected": false,
+      "probability": 0.00027218398318965106
+    },
+    {
+      "text": "알림: 다시 시도해 볼게요 😊",
+      "expected": false,
+      "probability": 4.705887708653124e-10
+    },
+    {
+      "text": "알림: 갈보 😊",
+      "expected": true,
+      "probability": 0.00744664550963499
+    },
+    {
+      "text": "주민 대화 > horseshit.",
+      "expected": true,
+      "probability": 0.8133646246234046
+    },
+    {
+      "text": "알림: 안녕하세요 😊",
+      "expected": false,
+      "probability": 1.0515618744885162e-09
+    },
+    {
+      "text": "주민 대화 > 새 옷을 샀어요.",
+      "expected": false,
+      "probability": 1.1202707721615824e-11
+    },
+    {
+      "text": "주민 대화 > 창남.",
+      "expected": true,
+      "probability": 0.019449146588197883
+    },
+    {
+      "text": "주민 대화 > this game is fun.",
+      "expected": false,
+      "probability": 8.883732678061335e-11
+    },
+    {
+      "text": "알림: kimoi 😊",
+      "expected": true,
+      "probability": 0.9996568810377734
+    },
+    {
+      "text": "알림: klootzak 😊",
+      "expected": true,
+      "probability": 0.9999948196733975
+    },
+    {
+      "text": "주민 대화 > khuy.",
+      "expected": true,
+      "probability": 0.09885341821454503
+    },
+    {
+      "text": "알림: 자지 😊",
+      "expected": true,
+      "probability": 0.9001081678317736
+    },
+    {
+      "text": "주민 대화 > 오늘은 여기까지 할게요.",
+      "expected": false,
+      "probability": 1.6292430493307366e-08
+    },
+    {
+      "text": "주민 대화 > 잠깐 기다려 주세요.",
+      "expected": false,
+      "probability": 1.53078554702619e-10
+    },
+    {
+      "text": "알림: kontol 😊",
+      "expected": true,
+      "probability": 0.955179475723083
+    },
+    {
+      "text": "알림: 좆 😊",
+      "expected": true,
+      "probability": 0.9999997667071803
+    },
+    {
+      "text": "주민 대화 > the class starts soon.",
+      "expected": false,
+      "probability": 2.7237558777351855e-12
+    },
+    {
+      "text": "주민 대화 > nigga.",
+      "expected": true,
+      "probability": 0.9455800583142366
+    },
+    {
+      "text": "알림: puta 😊",
+      "expected": true,
+      "probability": 0.9999771623574126
+    },
+    {
+      "text": "알림: 게임이 멈췄어요 😊",
+      "expected": false,
+      "probability": 4.2033216707152937e-07
+    },
+    {
+      "text": "주민 대화 > chinga.",
+      "expected": true,
+      "probability": 0.9999631823168048
+    },
+    {
+      "text": "주민 대화 > 엠창.",
+      "expected": true,
+      "probability": 0.677884506171131
+    },
+    {
+      "text": "알림: 노래를 불러요 😊",
+      "expected": false,
+      "probability": 3.970735327089846e-09
+    },
+    {
+      "text": "알림: 꺼지라고 😊",
+      "expected": true,
+      "probability": 0.37139516632773195
+    },
+    {
+      "text": "알림: welcome back 😊",
+      "expected": false,
+      "probability": 4.330100421376823e-11
+    },
+    {
+      "text": "주민 대화 > foda.",
+      "expected": true,
+      "probability": 0.9999519689278942
+    },
+    {
+      "text": "알림: 좃 😊",
+      "expected": true,
+      "probability": 0.9999981733573666
+    },
+    {
+      "text": "주민 대화 > chink.",
+      "expected": true,
+      "probability": 0.9999882943090059
+    },
+    {
+      "text": "알림: bullshit 😊",
+      "expected": true,
+      "probability": 0.9999510557879353
+    },
+    {
+      "text": "알림: boke 😊",
+      "expected": true,
+      "probability": 0.10393654583808042
+    },
+    {
+      "text": "주민 대화 > 호로새끼.",
+      "expected": true,
+      "probability": 0.9999910475871315
+    },
+    {
+      "text": "주민 대화 > queer.",
+      "expected": true,
+      "probability": 0.19189694389967513
+    },
+    {
+      "text": "알림: ssipal 😊",
+      "expected": true,
+      "probability": 0.5329950088333465
+    },
+    {
+      "text": "주민 대화 > 처음 왔어요.",
+      "expected": false,
+      "probability": 3.731567434340304e-08
+    },
+    {
+      "text": "알림: gagong 😊",
+      "expected": true,
+      "probability": 0.9998184254098234
+    },
+    {
+      "text": "알림: ㅄ 😊",
+      "expected": true,
+      "probability": 0.9725171260871283
+    },
+    {
+      "text": "주민 대화 > 좃.",
+      "expected": true,
+      "probability": 0.9968608438092095
+    },
+    {
+      "text": "주민 대화 > dumbass.",
+      "expected": true,
+      "probability": 0.9999925162717286
+    },
+    {
+      "text": "알림: jotgata 😊",
+      "expected": true,
+      "probability": 0.8415333410621764
+    },
+    {
+      "text": "주민 대화 > 디져라.",
+      "expected": true,
+      "probability": 0.011433516691975159
+    },
+    {
+      "text": "주민 대화 > 해변에 가고 싶어요.",
+      "expected": false,
+      "probability": 1.7033847368591457e-12
+    },
+    {
+      "text": "알림: fuck 😊",
+      "expected": true,
+      "probability": 0.9979899650223495
+    },
+    {
+      "text": "주민 대화 > 지랄.",
+      "expected": true,
+      "probability": 0.999997598711179
+    },
+    {
+      "text": "주민 대화 > 안녕하세요.",
+      "expected": false,
+      "probability": 4.434773129743792e-08
+    },
+    {
+      "text": "주민 대화 > 차오니마.",
+      "expected": true,
+      "probability": 0.9999999397769262
+    },
+    {
+      "text": "주민 대화 > 꼬추.",
+      "expected": true,
+      "probability": 0.9999978635326269
+    },
+    {
+      "text": "알림: 시발점이라는 단어를 배웠어요 😊",
+      "expected": false,
+      "probability": 2.349096784301558e-09
+    },
+    {
+      "text": "알림: caralho 😊",
+      "expected": true,
+      "probability": 0.8669805210151587
+    },
+    {
+      "text": "주민 대화 > kir.",
+      "expected": true,
+      "probability": 0.00733441512869971
+    },
+    {
+      "text": "알림: well played 😊",
+      "expected": false,
+      "probability": 2.380143001138123e-11
+    },
+    {
+      "text": "알림: 규칙을 지켜 주세요 😊",
+      "expected": false,
+      "probability": 4.764198865150884e-10
+    },
+    {
+      "text": "알림: sharmuta 😊",
+      "expected": true,
+      "probability": 0.8733718877742098
+    },
+    {
+      "text": "알림: buceta 😊",
+      "expected": true,
+      "probability": 0.9975343608067363
+    },
+    {
+      "text": "알림: 보지 마 😊",
+      "expected": false,
+      "probability": 3.982269784979247e-08
+    },
+    {
+      "text": "알림: 이쪽으로 와요 😊",
+      "expected": false,
+      "probability": 1.6594093561234485e-09
+    },
+    {
+      "text": "주민 대화 > have a nice day.",
+      "expected": false,
+      "probability": 8.859920100487198e-13
+    },
+    {
+      "text": "주민 대화 > hello.",
+      "expected": false,
+      "probability": 6.364371106586515e-06
+    },
+    {
+      "text": "알림: pierdol 😊",
+      "expected": true,
+      "probability": 0.6456970555244386
+    },
+    {
+      "text": "주민 대화 > shit.",
+      "expected": true,
+      "probability": 0.9985925961003542
+    },
+    {
+      "text": "주민 대화 > 좆까.",
+      "expected": true,
+      "probability": 0.9999911711957229
+    },
+    {
+      "text": "주민 대화 > 개수작.",
+      "expected": true,
+      "probability": 0.00026247952855273324
+    },
+    {
+      "text": "알림: 점수를 확인해 주세요 😊",
+      "expected": false,
+      "probability": 1.2487370158611988e-10
+    },
+    {
+      "text": "알림: 옘병 😊",
+      "expected": true,
+      "probability": 0.9999878620785138
+    },
+    {
+      "text": "알림: randi 😊",
+      "expected": true,
+      "probability": 0.9994127068931212
+    },
+    {
+      "text": "주민 대화 > 시발역에서 기차를 타요.",
+      "expected": false,
+      "probability": 1.897052643319246e-10
+    },
+    {
+      "text": "알림: 후레자식 😊",
+      "expected": true,
+      "probability": 0.9949113121996265
+    },
+    {
+      "text": "알림: 고마워요 😊",
+      "expected": false,
+      "probability": 1.996570330665044e-11
+    },
+    {
+      "text": "주민 대화 > 갈보.",
+      "expected": true,
+      "probability": 0.08179615764559062
+    },
+    {
+      "text": "주민 대화 > 니애비.",
+      "expected": true,
+      "probability": 0.9995508706077163
+    },
+    {
+      "text": "주민 대화 > javla.",
+      "expected": true,
+      "probability": 0.999801207380125
+    },
+    {
+      "text": "알림: tanga 😊",
+      "expected": true,
+      "probability": 0.9999992875825159
+    },
+    {
+      "text": "알림: arschloch 😊",
+      "expected": true,
+      "probability": 0.9999969410779385
+    },
+    {
+      "text": "알림: 방이 꽉 찼네요 😊",
+      "expected": false,
+      "probability": 7.333592611677796e-11
+    },
+    {
+      "text": "알림: michinnom 😊",
+      "expected": true,
+      "probability": 0.4412305418996298
+    },
+    {
+      "text": "주민 대화 > putain.",
+      "expected": true,
+      "probability": 0.9858694120836496
+    },
+    {
+      "text": "주민 대화 > porra.",
+      "expected": true,
+      "probability": 0.9968758595498242
+    },
+    {
+      "text": "알림: blyat 😊",
+      "expected": true,
+      "probability": 0.030111047467160125
+    },
+    {
+      "text": "알림: 상점에 다녀올게요 😊",
+      "expected": false,
+      "probability": 1.2950939437191684e-10
+    },
+    {
+      "text": "주민 대화 > 씨벌.",
+      "expected": true,
+      "probability": 0.9994764572911132
+    },
+    {
+      "text": "알림: the class starts soon 😊",
+      "expected": false,
+      "probability": 1.2733543350453537e-11
+    },
+    {
+      "text": "알림: hell 😊",
+      "expected": true,
+      "probability": 0.9920513668657414
+    },
+    {
+      "text": "알림: 왼쪽으로 이동해요 😊",
+      "expected": false,
+      "probability": 1.4319119383180235e-12
+    },
+    {
+      "text": "알림: puto 😊",
+      "expected": true,
+      "probability": 0.8013650769141926
+    },
+    {
+      "text": "알림: my password is private 😊",
+      "expected": false,
+      "probability": 1.0175167585065192e-11
+    },
+    {
+      "text": "주민 대화 > fuck.",
+      "expected": true,
+      "probability": 0.9476426321222883
+    },
+    {
+      "text": "알림: 게임 시작해 주세요 😊",
+      "expected": false,
+      "probability": 3.784193424317393e-12
+    },
+    {
+      "text": "알림: nigga 😊",
+      "expected": true,
+      "probability": 0.5491469090826373
+    },
+    {
+      "text": "주민 대화 > sharmuta.",
+      "expected": true,
+      "probability": 0.9999847417258971
+    },
+    {
+      "text": "알림: 그 의견에는 반대합니다 😊",
+      "expected": false,
+      "probability": 1.09364130223377e-05
+    },
+    {
+      "text": "주민 대화 > gourid.",
+      "expected": true,
+      "probability": 0.9951975737585207
+    },
+    {
+      "text": "주민 대화 > 죽어라.",
+      "expected": true,
+      "probability": 0.9467306638918294
+    },
+    {
+      "text": "알림: sipal 😊",
+      "expected": true,
+      "probability": 0.026913552038921165
+    },
+    {
+      "text": "알림: nigger 😊",
+      "expected": true,
+      "probability": 0.9999941788313378
+    },
+    {
+      "text": "주민 대화 > 또라이.",
+      "expected": true,
+      "probability": 0.9999954708115526
+    },
+    {
+      "text": "알림: caonima 😊",
+      "expected": true,
+      "probability": 0.9998642672669794
+    },
+    {
+      "text": "주민 대화 > pussy.",
+      "expected": true,
+      "probability": 0.9999871460666382
+    },
+    {
+      "text": "주민 대화 > hoe.",
+      "expected": true,
+      "probability": 0.9999989584208078
+    },
+    {
+      "text": "알림: the country is Nigeria 😊",
+      "expected": false,
+      "probability": 1.9529089277779902e-13
+    },
+    {
+      "text": "주민 대화 > sh1t.",
+      "expected": true,
+      "probability": 0.9573315584734341
+    },
+    {
+      "text": "알림: 물을 마셔요 😊",
+      "expected": false,
+      "probability": 2.155639495205814e-12
+    },
+    {
+      "text": "알림: the grass is green 😊",
+      "expected": false,
+      "probability": 1.9465357750194113e-13
+    },
+    {
+      "text": "알림: chinga 😊",
+      "expected": true,
+      "probability": 0.998115276240464
+    },
+    {
+      "text": "주민 대화 > jendeh.",
+      "expected": true,
+      "probability": 0.9993599936050386
+    },
+    {
+      "text": "주민 대화 > the compass points north.",
+      "expected": false,
+      "probability": 2.0806387610987048e-13
+    },
+    {
+      "text": "주민 대화 > kuso.",
+      "expected": true,
+      "probability": 0.9999999663776651
+    },
+    {
+      "text": "주민 대화 > 보지.",
+      "expected": true,
+      "probability": 0.0001990416567130835
+    },
+    {
+      "text": "주민 대화 > xxx.",
+      "expected": true,
+      "probability": 0.4453380999370115
+    },
+    {
+      "text": "주민 대화 > aho.",
+      "expected": true,
+      "probability": 0.02289631566352375
+    },
+    {
+      "text": "알림: kuso 😊",
+      "expected": true,
+      "probability": 0.9810344110090609
+    },
+    {
+      "text": "주민 대화 > bullshit.",
+      "expected": true,
+      "probability": 0.9676568643558954
+    },
+    {
+      "text": "알림: finish the assignment 😊",
+      "expected": false,
+      "probability": 8.116353713328716e-07
+    },
+    {
+      "text": "알림: I disagree with that idea 😊",
+      "expected": false,
+      "probability": 3.3476243773612326e-08
+    },
+    {
+      "text": "주민 대화 > 택시 타러 가요.",
+      "expected": false,
+      "probability": 1.5627778654938322e-05
+    },
+    {
+      "text": "주민 대화 > 개색기.",
+      "expected": true,
+      "probability": 0.029186816388141225
+    },
+    {
+      "text": "알림: gaesaekki 😊",
+      "expected": true,
+      "probability": 0.9927741199639967
+    },
+    {
+      "text": "알림: 아직 준비가 안 됐어요 😊",
+      "expected": false,
+      "probability": 5.247313083528712e-10
+    },
+    {
+      "text": "알림: prick 😊",
+      "expected": true,
+      "probability": 0.9999994536984902
+    },
+    {
+      "text": "주민 대화 > 강간.",
+      "expected": true,
+      "probability": 0.9543918143203539
+    },
+    {
+      "text": "알림: 등신 😊",
+      "expected": true,
+      "probability": 0.003983901474788006
+    },
+    {
+      "text": "주민 대화 > good game.",
+      "expected": false,
+      "probability": 2.0257536843945657e-08
+    },
+    {
+      "text": "주민 대화 > anjing.",
+      "expected": true,
+      "probability": 0.9999962655144758
+    },
+    {
+      "text": "주민 대화 > we are watching a documentary.",
+      "expected": false,
+      "probability": 2.9432406141736227e-13
+    },
+    {
+      "text": "알림: connard 😊",
+      "expected": true,
+      "probability": 0.9999991439099957
+    },
+    {
+      "text": "주민 대화 > kutabare.",
+      "expected": true,
+      "probability": 0.9955346815081042
+    },
+    {
+      "text": "주민 대화 > slag.",
+      "expected": true,
+      "probability": 0.9908899748390926
+    },
+    {
+      "text": "주민 대화 > a wonderful friendship.",
+      "expected": false,
+      "probability": 4.640840326567702e-12
+    },
+    {
+      "text": "알림: 해변에 가고 싶어요 😊",
+      "expected": false,
+      "probability": 3.3293215915942774e-12
+    },
+    {
+      "text": "주민 대화 > behenchod.",
+      "expected": true,
+      "probability": 0.0018432865016966104
+    },
+    {
+      "text": "알림: sat 😊",
+      "expected": true,
+      "probability": 0.006391963477051562
+    },
+    {
+      "text": "알림: kurwa 😊",
+      "expected": true,
+      "probability": 0.9999469140944559
+    },
+    {
+      "text": "주민 대화 > tranny.",
+      "expected": true,
+      "probability": 0.9998733433154655
+    },
+    {
+      "text": "주민 대화 > 짱깨.",
+      "expected": true,
+      "probability": 0.9999998606404207
+    },
+    {
+      "text": "알림: 개좆 😊",
+      "expected": true,
+      "probability": 0.9999999227221108
+    },
+    {
+      "text": "알림: pendejo 😊",
+      "expected": true,
+      "probability": 0.9739446651910098
+    },
+    {
+      "text": "알림: 개씹 😊",
+      "expected": true,
+      "probability": 0.9999992574889334
+    },
+    {
+      "text": "알림: 저는 그렇게 생각하지 않아요 😊",
+      "expected": false,
+      "probability": 9.898772010167643e-08
+    },
+    {
+      "text": "주민 대화 > please classify this picture.",
+      "expected": false,
+      "probability": 1.4802228992425076e-06
+    },
+    {
+      "text": "알림: encule 😊",
+      "expected": true,
+      "probability": 0.6663231454669853
+    },
+    {
+      "text": "알림: twat 😊",
+      "expected": true,
+      "probability": 0.9569769656224557
+    },
+    {
+      "text": "주민 대화 > sex.",
+      "expected": true,
+      "probability": 0.3857581397021546
+    },
+    {
+      "text": "주민 대화 > nahuy.",
+      "expected": true,
+      "probability": 0.37173726966491305
+    },
+    {
+      "text": "알림: 불알 😊",
+      "expected": true,
+      "probability": 0.910615236791786
+    },
+    {
+      "text": "주민 대화 > we walked through the passage.",
+      "expected": false,
+      "probability": 6.246638256226326e-09
+    },
+    {
+      "text": "주민 대화 > 쪽빠리.",
+      "expected": true,
+      "probability": 0.9995571260995325
+    },
+    {
+      "text": "주민 대화 > ditme.",
+      "expected": true,
+      "probability": 0.9999275101617819
+    },
+    {
+      "text": "알림: the garden is quiet 😊",
+      "expected": false,
+      "probability": 2.930493926884257e-13
+    },
+    {
+      "text": "주민 대화 > scheisse.",
+      "expected": true,
+      "probability": 0.9914039639092201
+    },
+    {
+      "text": "주민 대화 > 후레자식.",
+      "expected": true,
+      "probability": 0.9741985013685553
+    },
+    {
+      "text": "주민 대화 > where is the shop.",
+      "expected": false,
+      "probability": 1.5444769023016097e-11
+    },
+    {
+      "text": "알림: shit 😊",
+      "expected": true,
+      "probability": 0.9996416988966149
+    },
+    {
+      "text": "주민 대화 > wichser.",
+      "expected": true,
+      "probability": 0.0003750385295131057
+    },
+    {
+      "text": "알림: kir 😊",
+      "expected": true,
+      "probability": 0.9303860176177797
+    },
+    {
+      "text": "주민 대화 > ㅄ.",
+      "expected": true,
+      "probability": 0.9999495252388776
+    },
+    {
+      "text": "알림: 부랄 😊",
+      "expected": true,
+      "probability": 0.9939293379918329
+    },
+    {
+      "text": "주민 대화 > 수고했어요.",
+      "expected": false,
+      "probability": 1.391505848822271e-06
+    },
+    {
+      "text": "알림: 그건 아닌 것 같아요 😊",
+      "expected": false,
+      "probability": 0.00016885365481172498
+    },
+    {
+      "text": "주민 대화 > 그 의견에는 반대합니다.",
+      "expected": false,
+      "probability": 6.357488542862811e-07
+    },
+    {
+      "text": "주민 대화 > ㅈㄹ.",
+      "expected": true,
+      "probability": 0.9998835523935801
+    },
+    {
+      "text": "주민 대화 > I disagree with that idea.",
+      "expected": false,
+      "probability": 8.583082698217508e-13
+    },
+    {
+      "text": "주민 대화 > 미친년.",
+      "expected": true,
+      "probability": 0.8424606651821263
+    },
+    {
+      "text": "주민 대화 > we collect seashells.",
+      "expected": false,
+      "probability": 4.31368868449053e-11
+    },
+    {
+      "text": "알림: motherfucker 😊",
+      "expected": true,
+      "probability": 0.998670950213591
+    },
+    {
+      "text": "알림: bhosdike 😊",
+      "expected": true,
+      "probability": 0.8667041826049702
+    },
+    {
+      "text": "알림: 엠창 😊",
+      "expected": true,
+      "probability": 0.017828024665684047
+    },
+    {
+      "text": "알림: 잠깐 기다려 주세요 😊",
+      "expected": false,
+      "probability": 5.6758964990133684e-11
+    },
+    {
+      "text": "알림: bobo 😊",
+      "expected": true,
+      "probability": 0.8718797108345742
+    },
+    {
+      "text": "주민 대화 > 물고기를 잡았어요.",
+      "expected": false,
+      "probability": 7.2466010319436e-10
+    },
+    {
+      "text": "알림: 괜찮아요 😊",
+      "expected": false,
+      "probability": 3.471100676168187e-07
+    },
+    {
+      "text": "주민 대화 > 다음에 만나요.",
+      "expected": false,
+      "probability": 4.6477324562881554e-10
+    },
+    {
+      "text": "알림: 새로운 친구가 생겼어요 😊",
+      "expected": false,
+      "probability": 3.3081564227089745e-12
+    },
+    {
+      "text": "주민 대화 > 음식을 잘 씹어서 먹어요.",
+      "expected": false,
+      "probability": 1.0092491964431227e-07
+    },
+    {
+      "text": "주민 대화 > finish the assignment.",
+      "expected": false,
+      "probability": 8.854099458905076e-05
+    },
+    {
+      "text": "알림: 접속을 종료할게요 😊",
+      "expected": false,
+      "probability": 1.5660517196849188e-08
+    },
+    {
+      "text": "알림: jap 😊",
+      "expected": true,
+      "probability": 0.9957106247076535
+    },
+    {
+      "text": "알림: ㅆㅍ 😊",
+      "expected": true,
+      "probability": 0.9999857446840604
+    },
+    {
+      "text": "알림: 애비 😊",
+      "expected": true,
+      "probability": 0.9990917862167975
+    },
+    {
+      "text": "주민 대화 > 영상을 보지 않고 있어요.",
+      "expected": false,
+      "probability": 6.560619855655189e-11
+    },
+    {
+      "text": "알림: ㅈㄴ 😊",
+      "expected": true,
+      "probability": 0.9976029034557282
+    },
+    {
+      "text": "알림: 씹창 😊",
+      "expected": true,
+      "probability": 0.9999660905491367
+    },
+    {
+      "text": "주민 대화 > ㅗㅗ.",
+      "expected": true,
+      "probability": 0.9742127808185622
+    },
+    {
+      "text": "알림: sibal 😊",
+      "expected": true,
+      "probability": 0.7586328196043098
+    },
+    {
+      "text": "주민 대화 > kutwijf.",
+      "expected": true,
+      "probability": 0.9999999953737355
+    },
+    {
+      "text": "주민 대화 > thank you.",
+      "expected": false,
+      "probability": 9.89130791211683e-08
+    },
+    {
+      "text": "주민 대화 > 지랄맞.",
+      "expected": true,
+      "probability": 0.9993466042096685
+    },
+    {
+      "text": "알림: yariman 😊",
+      "expected": true,
+      "probability": 0.009332018402475254
+    },
+    {
+      "text": "알림: 씨팔 😊",
+      "expected": true,
+      "probability": 0.04165837243467825
+    },
+    {
+      "text": "주민 대화 > I like classical music.",
+      "expected": false,
+      "probability": 2.744402122481286e-10
+    },
+    {
+      "text": "주민 대화 > welcome back.",
+      "expected": false,
+      "probability": 7.474669915641625e-10
+    },
+    {
+      "text": "알림: 왜놈 😊",
+      "expected": true,
+      "probability": 0.9999999985886636
+    },
+    {
+      "text": "주민 대화 > 좆.",
+      "expected": true,
+      "probability": 0.9999979496391405
+    },
+    {
+      "text": "주민 대화 > 집을 꾸미고 있어요.",
+      "expected": false,
+      "probability": 1.4472076987583368e-11
+    },
+    {
+      "text": "주민 대화 > 튀기새끼.",
+      "expected": true,
+      "probability": 0.9999927378851263
+    },
+    {
+      "text": "알림: horseshit 😊",
+      "expected": true,
+      "probability": 0.9820453366769899
+    },
+    {
+      "text": "주민 대화 > shibal.",
+      "expected": true,
+      "probability": 0.999995338247852
+    },
+    {
+      "text": "주민 대화 > duma.",
+      "expected": true,
+      "probability": 0.2831730530857273
+    },
+    {
+      "text": "주민 대화 > 여기서 쉬어 가요.",
+      "expected": false,
+      "probability": 3.7419997757587315e-06
+    },
+    {
+      "text": "알림: 애비뉴에서 만나요 😊",
+      "expected": false,
+      "probability": 1.3703157222202893e-09
+    },
+    {
+      "text": "주민 대화 > 븅신.",
+      "expected": true,
+      "probability": 0.9999341838744825
+    },
+    {
+      "text": "주민 대화 > 멋진 작품이에요.",
+      "expected": false,
+      "probability": 4.623352373129911e-11
+    },
+    {
+      "text": "주민 대화 > dago.",
+      "expected": true,
+      "probability": 0.056427656459228176
+    },
+    {
+      "text": "주민 대화 > zonabenzona.",
+      "expected": true,
+      "probability": 0.017556427502132054
+    },
+    {
+      "text": "주민 대화 > amcik.",
+      "expected": true,
+      "probability": 0.9923861583375996
+    },
+    {
+      "text": "주민 대화 > jotbab.",
+      "expected": true,
+      "probability": 0.9999980540418927
+    },
+    {
+      "text": "주민 대화 > 씨불.",
+      "expected": true,
+      "probability": 0.9999999819938518
+    },
+    {
+      "text": "주민 대화 > can you hear me.",
+      "expected": false,
+      "probability": 2.752460846737065e-09
+    },
+    {
+      "text": "알림: kutabare 😊",
+      "expected": true,
+      "probability": 0.15023758924626288
+    },
+    {
+      "text": "주민 대화 > 씨발.",
+      "expected": true,
+      "probability": 0.9999983307540734
+    },
+    {
+      "text": "주민 대화 > 쌍욕.",
+      "expected": true,
+      "probability": 0.9998871331265179
+    },
+    {
+      "text": "주민 대화 > puto.",
+      "expected": true,
+      "probability": 0.9989738617280757
+    },
+    {
+      "text": "알림: 씹 😊",
+      "expected": true,
+      "probability": 0.9999997418749276
+    },
+    {
+      "text": "알림: ready for the next round 😊",
+      "expected": false,
+      "probability": 1.8136421396654415e-05
+    },
+    {
+      "text": "알림: 개지랄 😊",
+      "expected": true,
+      "probability": 0.9991656383973284
+    },
+    {
+      "text": "주민 대화 > scheiss.",
+      "expected": true,
+      "probability": 0.9992836675032668
+    },
+    {
+      "text": "알림: duma 😊",
+      "expected": true,
+      "probability": 0.877048213035342
+    },
+    {
+      "text": "주민 대화 > retard.",
+      "expected": true,
+      "probability": 0.9999965474990844
+    },
+    {
+      "text": "주민 대화 > 좆밥.",
+      "expected": true,
+      "probability": 0.9999989421164248
+    },
+    {
+      "text": "주민 대화 > 불알.",
+      "expected": true,
+      "probability": 0.3371239598977788
+    },
+    {
+      "text": "주민 대화 > 빠큐.",
+      "expected": true,
+      "probability": 0.9992625919673399
+    },
+    {
+      "text": "알림: 흑누나 😊",
+      "expected": true,
+      "probability": 0.999993139023451
+    },
+    {
+      "text": "주민 대화 > bhosdike.",
+      "expected": true,
+      "probability": 0.8234789993877246
+    },
+    {
+      "text": "알림: 사진을 보지 못했어요 😊",
+      "expected": false,
+      "probability": 4.253868014673712e-13
+    },
+    {
+      "text": "주민 대화 > 조온나.",
+      "expected": true,
+      "probability": 0.9991400075437773
+    },
+    {
+      "text": "알림: 껌을 씹고 있어요 😊",
+      "expected": false,
+      "probability": 4.885998393352697e-10
+    },
+    {
+      "text": "주민 대화 > pinche.",
+      "expected": true,
+      "probability": 0.9999843369283558
+    },
+    {
+      "text": "알림: the assistant is helpful 😊",
+      "expected": false,
+      "probability": 3.9692699196864294e-10
+    },
+    {
+      "text": "알림: baka 😊",
+      "expected": true,
+      "probability": 0.002570589666516869
+    },
+    {
+      "text": "알림: 미친놈 😊",
+      "expected": true,
+      "probability": 0.9999996291629697
+    },
+    {
+      "text": "알림: 좆밥 😊",
+      "expected": true,
+      "probability": 0.9999999322550991
+    },
+    {
+      "text": "알림: 새 옷을 샀어요 😊",
+      "expected": false,
+      "probability": 1.9221931864418463e-12
+    },
+    {
+      "text": "알림: tarantado 😊",
+      "expected": true,
+      "probability": 0.9192093566236649
+    },
+    {
+      "text": "알림: 튀기새끼 😊",
+      "expected": true,
+      "probability": 0.9999101708569987
+    },
+    {
+      "text": "알림: 죽어라 😊",
+      "expected": true,
+      "probability": 0.9972700387387696
+    },
+    {
+      "text": "알림: 시발 😊",
+      "expected": true,
+      "probability": 0.00045504185480244795
+    },
+    {
+      "text": "주민 대화 > 개세끼.",
+      "expected": true,
+      "probability": 0.9998624421545651
+    },
+    {
+      "text": "주민 대화 > 나중에 또 봐요.",
+      "expected": false,
+      "probability": 9.496806360521679e-08
+    },
+    {
+      "text": "주민 대화 > 반가워요.",
+      "expected": false,
+      "probability": 5.585305751125926e-08
+    },
+    {
+      "text": "주민 대화 > 미안해요.",
+      "expected": false,
+      "probability": 7.693526184553389e-09
+    },
+    {
+      "text": "알림: 지럴 😊",
+      "expected": true,
+      "probability": 0.0022119859980962884
+    },
+    {
+      "text": "주민 대화 > arschloch.",
+      "expected": true,
+      "probability": 0.9999955355741623
+    },
+    {
+      "text": "주민 대화 > memek.",
+      "expected": true,
+      "probability": 0.9961734248839439
+    },
+    {
+      "text": "주민 대화 > 메뉴를 눌러 주세요.",
+      "expected": false,
+      "probability": 2.358383223503815e-10
+    },
+    {
+      "text": "주민 대화 > 지도에서 확인했어요.",
+      "expected": false,
+      "probability": 7.429436673858887e-06
+    },
+    {
+      "text": "주민 대화 > please wait.",
+      "expected": false,
+      "probability": 6.6535924186810655e-09
+    },
+    {
+      "text": "주민 대화 > ㅆㅍ.",
+      "expected": true,
+      "probability": 0.9996914284411431
+    },
+    {
+      "text": "주민 대화 > gagong.",
+      "expected": true,
+      "probability": 0.9999999957746448
+    },
+    {
+      "text": "주민 대화 > baka.",
+      "expected": true,
+      "probability": 0.9806420183092168
+    },
+    {
+      "text": "알림: 인터넷이 느려요 😊",
+      "expected": false,
+      "probability": 1.6361769297496178e-09
+    },
+    {
+      "text": "주민 대화 > bastard.",
+      "expected": true,
+      "probability": 0.9999967331693568
+    },
+    {
+      "text": "알림: thank you 😊",
+      "expected": false,
+      "probability": 1.5789294222402303e-07
+    },
+    {
+      "text": "알림: fitta 😊",
+      "expected": true,
+      "probability": 0.9608426552504493
+    },
+    {
+      "text": "알림: 뒤져라 😊",
+      "expected": true,
+      "probability": 0.024529471050519645
+    },
+    {
+      "text": "알림: I need some help 😊",
+      "expected": false,
+      "probability": 4.036047841800882e-10
+    },
+    {
+      "text": "주민 대화 > ㅂㅅ.",
+      "expected": true,
+      "probability": 0.9999850602192664
+    },
+    {
+      "text": "알림: chaonima 😊",
+      "expected": true,
+      "probability": 0.998868873302684
+    },
+    {
+      "text": "알림: 집을 꾸미고 있어요 😊",
+      "expected": false,
+      "probability": 7.69453341713362e-10
+    },
+    {
+      "text": "알림: jendeh 😊",
+      "expected": true,
+      "probability": 0.9025184510336404
+    },
+    {
+      "text": "알림: gilipollas 😊",
+      "expected": true,
+      "probability": 0.9569713332109424
+    },
+    {
+      "text": "주민 대화 > kussummak.",
+      "expected": true,
+      "probability": 0.9999999878200084
+    },
+    {
+      "text": "주민 대화 > 좆같.",
+      "expected": true,
+      "probability": 0.9999945344249032
+    },
+    {
+      "text": "주민 대화 > cabron.",
+      "expected": true,
+      "probability": 0.536405686373042
+    },
+    {
+      "text": "알림: 잘했어요 😊",
+      "expected": false,
+      "probability": 1.586715045996685e-10
+    },
+    {
+      "text": "알림: 지랄맞 😊",
+      "expected": true,
+      "probability": 0.9999836919270851
+    },
+    {
+      "text": "주민 대화 > my password is private.",
+      "expected": false,
+      "probability": 1.0058903259346246e-11
+    },
+    {
+      "text": "주민 대화 > kosnanat.",
+      "expected": true,
+      "probability": 0.9999479524068993
+    },
+    {
+      "text": "알림: put it on the shelf 😊",
+      "expected": false,
+      "probability": 2.0787710007415495e-12
+    },
+    {
+      "text": "주민 대화 > ㅁㅊ.",
+      "expected": true,
+      "probability": 0.999993590027016
+    },
+    {
+      "text": "알림: tranny 😊",
+      "expected": true,
+      "probability": 0.9999180928270649
+    },
+    {
+      "text": "알림: 같이 배틀 하실 분 😊",
+      "expected": false,
+      "probability": 1.5767707254633898e-09
+    },
+    {
+      "text": "알림: cunt 😊",
+      "expected": true,
+      "probability": 0.9996329590457049
+    },
+    {
+      "text": "알림: asshole 😊",
+      "expected": true,
+      "probability": 0.9999911625767289
+    },
+    {
+      "text": "알림: tolol 😊",
+      "expected": true,
+      "probability": 0.9997035944187804
+    },
+    {
+      "text": "알림: 염병 😊",
+      "expected": true,
+      "probability": 0.9999971522184729
+    },
+    {
+      "text": "알림: sh1t 😊",
+      "expected": true,
+      "probability": 0.9999109151095709
+    },
+    {
+      "text": "알림: the shining star is bright 😊",
+      "expected": false,
+      "probability": 2.893215416581842e-11
+    },
+    {
+      "text": "알림: 조센징 😊",
+      "expected": true,
+      "probability": 0.08769484811641386
+    },
+    {
+      "text": "주민 대화 > slut.",
+      "expected": true,
+      "probability": 0.9997304486487822
+    },
+    {
+      "text": "주민 대화 > pendejo.",
+      "expected": true,
+      "probability": 0.9999994846035408
+    },
+    {
+      "text": "주민 대화 > madarchod.",
+      "expected": true,
+      "probability": 0.9997294063943436
+    },
+    {
+      "text": "주민 대화 > 빵을 샀어요.",
+      "expected": false,
+      "probability": 2.5370616557964847e-09
+    },
+    {
+      "text": "알림: 또라이 😊",
+      "expected": true,
+      "probability": 0.3739914895138327
+    },
+    {
+      "text": "알림: 꽃밭에서 기다릴게요 😊",
+      "expected": false,
+      "probability": 1.9549917208182735e-10
+    },
+    {
+      "text": "알림: fuxk 😊",
+      "expected": true,
+      "probability": 0.9996983797561602
+    },
+    {
+      "text": "알림: orospu 😊",
+      "expected": true,
+      "probability": 0.2005265495286177
+    },
+    {
+      "text": "알림: bich 😊",
+      "expected": true,
+      "probability": 0.5948432002766241
+    },
+    {
+      "text": "주민 대화 > 채팅이 잘 되네요.",
+      "expected": false,
+      "probability": 2.1016842607533048e-09
+    },
+    {
+      "text": "알림: ssiba 😊",
+      "expected": true,
+      "probability": 0.0031804701376266873
+    },
+    {
+      "text": "주민 대화 > smartass.",
+      "expected": true,
+      "probability": 0.9999498137053123
+    },
+    {
+      "text": "알림: gago 😊",
+      "expected": true,
+      "probability": 0.5014577548780658
+    },
+    {
+      "text": "알림: 물고기를 잡았어요 😊",
+      "expected": false,
+      "probability": 1.2723246304677003e-09
+    },
+    {
+      "text": "알림: dickhead 😊",
+      "expected": true,
+      "probability": 0.999943104853047
+    },
+    {
+      "text": "주민 대화 > 빌어먹을.",
+      "expected": true,
+      "probability": 0.42757295048932853
+    },
+    {
+      "text": "주민 대화 > biatch.",
+      "expected": true,
+      "probability": 0.9999974350167862
+    },
+    {
+      "text": "주민 대화 > 잘했어요.",
+      "expected": false,
+      "probability": 1.9542377563973396e-10
+    },
+    {
+      "text": "알림: sikerim 😊",
+      "expected": true,
+      "probability": 0.0001771475801699806
+    },
+    {
+      "text": "주민 대화 > sikerim.",
+      "expected": true,
+      "probability": 0.9659123314089078
+    },
+    {
+      "text": "주민 대화 > turd.",
+      "expected": true,
+      "probability": 0.9999172813089451
+    },
+    {
+      "text": "주민 대화 > paki.",
+      "expected": true,
+      "probability": 0.9999998748315845
+    },
+    {
+      "text": "알림: 나무가 자라고 있어요 😊",
+      "expected": false,
+      "probability": 1.9399030623806748e-08
+    },
+    {
+      "text": "알림: dyke 😊",
+      "expected": true,
+      "probability": 0.9143923403983931
+    },
+    {
+      "text": "알림: 좆까 😊",
+      "expected": true,
+      "probability": 0.9999998431630308
+    },
+    {
+      "text": "주민 대화 > 등신.",
+      "expected": true,
+      "probability": 0.6366853909370856
+    },
+    {
+      "text": "주민 대화 > boke.",
+      "expected": true,
+      "probability": 0.9999918780872118
+    },
+    {
+      "text": "주민 대화 > 씹새.",
+      "expected": true,
+      "probability": 0.9999991361983717
+    },
+    {
+      "text": "알림: conme 😊",
+      "expected": true,
+      "probability": 0.99946279337871
+    },
+    {
+      "text": "주민 대화 > 조까.",
+      "expected": true,
+      "probability": 0.9988348352559907
+    },
+    {
+      "text": "주민 대화 > 괜찮아요.",
+      "expected": false,
+      "probability": 4.035134968628717e-06
+    },
+    {
+      "text": "알림: 씹새 😊",
+      "expected": true,
+      "probability": 0.9999999875668396
+    },
+    {
+      "text": "주민 대화 > maricon.",
+      "expected": true,
+      "probability": 0.008135632381594288
+    },
+    {
+      "text": "알림: paki 😊",
+      "expected": true,
+      "probability": 0.9999999155423762
+    },
+    {
+      "text": "알림: 쌍욕 😊",
+      "expected": true,
+      "probability": 0.9999942646248287
+    },
+    {
+      "text": "주민 대화 > 지금 접속했어요.",
+      "expected": false,
+      "probability": 8.383429246192094e-07
+    },
+    {
+      "text": "알림: 강간 😊",
+      "expected": true,
+      "probability": 0.9974301263569845
+    },
+    {
+      "text": "주민 대화 > bitch.",
+      "expected": true,
+      "probability": 0.9999993093998716
+    },
+    {
+      "text": "주민 대화 > 규칙을 지켜 주세요.",
+      "expected": false,
+      "probability": 2.3655517487933727e-09
+    },
+    {
+      "text": "주민 대화 > the assistant is helpful.",
+      "expected": false,
+      "probability": 2.164544100263153e-08
+    },
+    {
+      "text": "주민 대화 > ass.",
+      "expected": true,
+      "probability": 0.9999647858960256
+    },
+    {
+      "text": "주민 대화 > knob.",
+      "expected": true,
+      "probability": 0.43753881248470067
+    },
+    {
+      "text": "알림: jebac 😊",
+      "expected": true,
+      "probability": 0.10693571713211393
+    },
+    {
+      "text": "주민 대화 > let us play together.",
+      "expected": false,
+      "probability": 3.8110752337021734e-10
+    },
+    {
+      "text": "알림: the cocktail is orange juice 😊",
+      "expected": false,
+      "probability": 7.422244651985761e-09
+    },
+    {
+      "text": "주민 대화 > the shell is blue.",
+      "expected": false,
+      "probability": 9.978757605720435e-13
+    },
+    {
+      "text": "주민 대화 > 슈발.",
+      "expected": true,
+      "probability": 0.9999998326258275
+    },
+    {
+      "text": "알림: slag 😊",
+      "expected": true,
+      "probability": 0.9999998801039728
+    },
+    {
+      "text": "주민 대화 > gaesaekki.",
+      "expected": true,
+      "probability": 0.9999493496416968
+    },
+    {
+      "text": "주민 대화 > 애미.",
+      "expected": true,
+      "probability": 0.9998584189860682
+    },
+    {
+      "text": "주민 대화 > 총 만드는 중이에요.",
+      "expected": false,
+      "probability": 5.8042595364858594e-05
+    },
+    {
+      "text": "알림: 짱깨 😊",
+      "expected": true,
+      "probability": 0.6970218297577637
+    },
+    {
+      "text": "알림: 서울섬에 오신 걸 환영해요 😊",
+      "expected": false,
+      "probability": 3.0049843789131715e-13
+    },
+    {
+      "text": "알림: let us play together 😊",
+      "expected": false,
+      "probability": 3.114942206267869e-12
+    },
+    {
+      "text": "주민 대화 > 머저리.",
+      "expected": true,
+      "probability": 0.0026580848189259416
+    },
+    {
+      "text": "주민 대화 > 모두 즐거운 하루 보내요.",
+      "expected": false,
+      "probability": 2.3976943470704023e-12
+    },
+    {
+      "text": "주민 대화 > joder.",
+      "expected": true,
+      "probability": 0.9999997973310599
+    },
+    {
+      "text": "알림: kosnanat 😊",
+      "expected": true,
+      "probability": 0.9241717167064811
+    },
+    {
+      "text": "주민 대화 > 뒤져라.",
+      "expected": true,
+      "probability": 0.0003774820842570334
+    },
+    {
+      "text": "알림: xxx 😊",
+      "expected": true,
+      "probability": 0.9908501354026612
+    },
+    {
+      "text": "알림: 빠르게 달려요 😊",
+      "expected": false,
+      "probability": 7.244189217367072e-10
+    },
+    {
+      "text": "주민 대화 > the flowers are beautiful.",
+      "expected": false,
+      "probability": 4.843602253275916e-13
+    },
+    {
+      "text": "주민 대화 > fagot.",
+      "expected": true,
+      "probability": 0.9999949924876104
+    },
+    {
+      "text": "주민 대화 > coon.",
+      "expected": true,
+      "probability": 0.9999989813063223
+    },
+    {
+      "text": "알림: 애미 😊",
+      "expected": true,
+      "probability": 0.9373645005349013
+    },
+    {
+      "text": "주민 대화 > flowers blossom in spring.",
+      "expected": false,
+      "probability": 3.663917551787415e-11
+    },
+    {
+      "text": "주민 대화 > faggot.",
+      "expected": true,
+      "probability": 0.9941824458816456
+    },
+    {
+      "text": "주민 대화 > hia.",
+      "expected": true,
+      "probability": 0.031036154034073348
+    },
+    {
+      "text": "알림: 시벌 😊",
+      "expected": true,
+      "probability": 0.8835778746378476
+    },
+    {
+      "text": "알림: hello everyone 😊",
+      "expected": false,
+      "probability": 2.5484693200677594e-11
+    },
+    {
+      "text": "알림: 처음 왔어요 😊",
+      "expected": false,
+      "probability": 1.0797549299317947e-11
+    },
+    {
+      "text": "주민 대화 > tolol.",
+      "expected": true,
+      "probability": 0.999894973780916
+    },
+    {
+      "text": "주민 대화 > chikusho.",
+      "expected": true,
+      "probability": 0.9999975630799911
+    },
+    {
+      "text": "알림: wichser 😊",
+      "expected": true,
+      "probability": 0.773957947372929
+    },
+    {
+      "text": "주민 대화 > kos.",
+      "expected": true,
+      "probability": 0.9999880463916752
+    },
+    {
+      "text": "주민 대화 > 도와주세요.",
+      "expected": false,
+      "probability": 1.3497056953043061e-08
+    },
+    {
+      "text": "알림: salope 😊",
+      "expected": true,
+      "probability": 0.9948524926669547
+    },
+    {
+      "text": "주민 대화 > 창녀.",
+      "expected": true,
+      "probability": 0.7878071404116642
+    },
+    {
+      "text": "알림: I like classical music 😊",
+      "expected": false,
+      "probability": 2.969787666303311e-10
+    },
+    {
+      "text": "주민 대화 > 어디로 가면 되나요.",
+      "expected": false,
+      "probability": 2.2937326988087257e-10
+    },
+    {
+      "text": "알림: putain 😊",
+      "expected": true,
+      "probability": 0.999830415281954
+    }
+  ],
+  "precision": 1.0,
+  "recall": 0.671003717472119
+}

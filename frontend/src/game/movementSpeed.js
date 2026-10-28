@@ -2,7 +2,7 @@ import { WORLD_SCALE } from './mapConst.js';
 
 // 섬을 WORLD_SCALE 배 넓힌 만큼 걷기·차도 빠르게 (장소 사이 이동 시간·택시 요금은 넓히기 전과 같게)
 export const TRAVEL_WALK_SPEED = 4.2 * WORLD_SCALE; // 택시 요금·NPC의 기존 이동 기준
-export const WALK_SPEED = 5 * WORLD_SCALE;
+export const WALK_SPEED = 6 * WORLD_SCALE;
 export const TRAVEL_SCALE = WORLD_SCALE; // 차 물리값(서버 템플릿)은 그대로 두고 움직일 때만 곱함
 export const ADMIN_SPRINT_MULTIPLIER = 4;
 export const SPRINT_MULTIPLIER = 1.6;
@@ -10,7 +10,9 @@ export const CAR_TURBO_MULTIPLIER = 2.5;
 export const EXPRESS_ROAD_MULTIPLIER = 1.5;
 export const MAX_MOVEMENT_STEP = 0.25;
 export const SPEEDOMETER_KMH_PER_UNIT = 9;
-export const F1_AUTO_TOP_SPEED_KMH = 300;
+export const F1_AUTO_TOP_SPEED_KMH = 600;
+export const F1_AUTO_ACCEL_MULTIPLIER = 16;
+export const F1_AUTO_BRAKE_MULTIPLIER = 12;
 export const F1_AUTO_SPEED = Symbol('f1-auto-speed');
 
 export function isShiftHeld(keys) {

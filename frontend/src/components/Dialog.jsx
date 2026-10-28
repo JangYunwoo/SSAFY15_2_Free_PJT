@@ -9,6 +9,7 @@ import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
 // 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 조용(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
 // 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 회색 `AI 대사` (캐릭터 밖 고지, 문구 초안)
 // 1025 #8: 주민이 부탁 · 같이 가기를 제안하면 [수락하기 | 같이 가기] [다음에 하기] 두 버튼 (누르면 대화를 맺음) · 그동안 입력칸은 흐리게
+// 게임 입구: 내 기록 · 숙련 레벨(브론즈~다이아) · 경험치 · 다음 숙련 칭호까지 (회원, progress)
 // 14-3: 이름표 끝 작은 "편집" 칩 = 내 화면에서만 주민 꾸미기 (버튼 줄 4칸은 그대로) · 별명이면 이름표에 작은 (원래 이름)
 export default function Dialog({ engine, dialog }) {
   return (
@@ -19,12 +20,20 @@ export default function Dialog({ engine, dialog }) {
           <i className={`mode-dot ${dialog.npcMode}`} title={MODE_DOT[dialog.npcMode].title}>{MODE_DOT[dialog.npcMode].label}</i>
         )}
         {dialog.ai && <i className="ai-tag" title={AI_NOTICE}>AI 대사</i>}
+        {dialog.bonus && <i className="cam-bonus-tag" title="카메라를 켜고 손(몸) 인식으로 하면 이 게임 벨이 4배예요">{dialog.bonus}</i>}
         {dialog.look && (
           <button type="button" className="npc-look-btn" title="꾸미기 — 내 화면에서만 몸 · 별명 바꾸기" aria-label="주민 꾸미기"
             onMouseDown={(e) => e.preventDefault()} onClick={() => engine.openNpcLook(dialog.look)}>편집</button>
         )}
       </span>
       <button type="button" id="dialogText" onClick={() => engine.interact()}>{dialog.text}</button>
+      {dialog.progress && (
+        <div className="game-progress" aria-label="내 게임 기록과 숙련 레벨">
+          <b>{dialog.progress.head}</b>
+          <span>{dialog.progress.xp}</span>
+          <span className="game-progress-next">{dialog.progress.next}</span>
+        </div>
+      )}
       {dialog.ask && (
         <div id="dialogChoice">
           {(dialog.choices || ['할래!', '다음에']).map((t, i) => (
@@ -41,19 +50,8 @@ export default function Dialog({ engine, dialog }) {
         </div>
       )}
       {dialog.onboarding && (
-        <div className="npc-onboarding" aria-label="김싸피 메인 스토리 안내">
-          <p className="npc-onboarding-speech">{dialog.onboarding.speech}</p>
-          {dialog.onboarding.mission && <div className="story-mission-callout" role="status">
-            <span>{dialog.onboarding.mission.eyebrow} · 현재 목표</span>
-            <strong>{dialog.onboarding.mission.title}</strong>
-            <p>{dialog.onboarding.mission.objective}</p>
-            <small>{dialog.onboarding.mission.reminder}</small>
-            {(dialog.onboarding.mission.checklist || dialog.onboarding.mission.jobs)?.length > 0 && <ol className="story-mission-jobs" aria-label="현재 단계 진행 체크리스트">
-              {(dialog.onboarding.mission.checklist || dialog.onboarding.mission.jobs).map((job) => <li key={job.code} className={job.done ? 'done' : job.active ? 'active' : ''}>
-                <span>{job.done ? '✓' : job.number}</span>{job.label}
-              </li>)}
-            </ol>}
-          </div>}
+        <div className={`npc-onboarding${dialog.onboarding.speech ? '' : ' answer-only'}`} aria-label="김싸피 메인 스토리 안내">
+          {dialog.onboarding.speech && <p className="npc-onboarding-speech">{dialog.onboarding.speech}</p>}
           <div id="dialogChoice" className="trip-choice">
             {dialog.onboarding.buttons.map((b) => <button key={b.action} type="button" className="choice" onClick={() => engine.npcButton(b)}>{b.label}</button>)}
           </div>

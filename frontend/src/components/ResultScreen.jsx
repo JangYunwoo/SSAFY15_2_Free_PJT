@@ -1,4 +1,4 @@
-import { useUi } from '../game/ui.js';
+import { ui, useUi } from '../game/ui.js';
 import RankingList from './RankingList.jsx';
 
 // 미니게임 결과: 점수 · 최고 기록 · 받은 벨 · 이 게임 랭킹
@@ -12,12 +12,12 @@ export default function ResultScreen({ engine }) {
         <h2>{r.title}</h2>
         <div className="result-rows">
           <div id="resultRows">{r.rows.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}</div>
-          <div>점수 <b>{r.score}</b> <span id="rBest">{r.isBest ? '최고 기록!' : `(최고 ${r.best})`}</span></div>
+          <div>점수 <b>{r.score}</b> <span id="rBest">{r.settlement ? null : r.isBest ? '최고 기록!' : `(최고 ${r.best})`}</span></div>
           <div className="earn"><i className="coin" /> +<b>{r.coins}</b>벨</div>
         </div>
         <div className="result-rank">
           <h3>🏆 랭킹 {r.myRank ? <small>내 순위 {r.myRank}위</small> : null}</h3>
-          <RankingList list={r.ranking} me={me} online={r.online} />
+          {['survival', 'survivalcoop'].includes(r.id) ? <button className="btn green" onClick={() => ui.set({ survivalRanking: { mode: r.id === 'survival' ? 'solo' : 'coop', participants: r.settlement?.participants || 2 } })}>랭킹 · 내 최고 기록 보기</button> : <RankingList list={r.ranking} me={me} online={r.online} />}
         </div>
         <div className="btn-row">
           <button type="button" className="btn" onClick={() => engine.retry()}>다시 하기</button>

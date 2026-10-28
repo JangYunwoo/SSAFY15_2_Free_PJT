@@ -7,14 +7,14 @@ const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorS
 globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
 const { Avatar, defaultLook, outfitOf } = await import('../src/game/character.js');
 const { soft } = await import('../src/game/toon.js');
-const { WEAR_SLOTS, BARE, wearPatch, CUSTOM_ITEMS } = await import('../src/data/customization.js');
+const { WEAR_SLOTS, BARE, wearPatch, CUSTOM_ITEMS, iconBase } = await import('../src/data/customization.js');
 
 const SLOTS = WEAR_SLOTS.map(([s]) => s);
 const wearables = CATALOG.items.filter((it) => SLOTS.includes(it.slot));
 const look = (patch) => ({ ...defaultLook(), ...patch });
 
 test('옷 부위: 상의 · 하의 · 한벌옷 · 니트 · 아우터 · 목 소품 · 모자 · 얼굴 · 등 소품 (기존 옷은 새 부위로)', () => {
-  assert.deepEqual(SLOTS, ['top', 'bottom', 'onepiece', 'knit', 'outer', 'stocking', 'socks', 'shoes', 'hat', 'faceAcc', 'neckAcc', 'bag', 'backAcc']);
+  assert.deepEqual(SLOTS, ['top', 'bottom', 'belt', 'onepiece', 'knit', 'outer', 'stocking', 'socks', 'shoes', 'hat', 'faceAcc', 'neckAcc', 'bag', 'backAcc']);
   const slot = (id) => CUSTOM_ITEMS[id].slot;
   assert.equal(slot('hoodie_yellow'), 'top');
   assert.equal(slot('stripe_navy'), 'top');
@@ -83,7 +83,7 @@ test('racing prestige gear renders black leather, team panels and a dark full-fa
 
 test('모든 옷 · 소품이 사람 · 동물 몸에 그려지고, 상점 아이콘이 찍을 그 부위 메시가 있음', () => {
   for (const type of ['human', 'cat']) for (const it of wearables) {
-    const av = new Avatar(look({ type, ...wearPatch(it.slot, it.id) }));
+    const av = new Avatar(look({ type, ...iconBase(it), ...wearPatch(it.slot, it.id) }));
     assert.ok(av.meshes.some((m) => m.userData.part === it.slot), `${type} ${it.id}`);
   }
 });
@@ -105,8 +105,8 @@ test('머리를 덮는 모자를 쓰면 양쪽 번 머리는 모자 속으로', 
   assert.ok(buns(bare) > buns(hat));
 });
 
-test('기존 헤어 7종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
-  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz']) {
+test('기존 헤어 12종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
+  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl']) {
     const avatar = new Avatar(look({ hairStyle }));
     const surface = avatar.meshes.find((mesh) => mesh.userData.hairPaint);
     assert.ok(surface, `${hairStyle}: paint surface`);
@@ -144,7 +144,7 @@ test('모자를 쓰면 모자 아랫선 위 머리카락은 모자 안쪽에 들
   const hats = [...new Set([...Object.values(CUSTOM_ITEMS), ...Object.values(ITEMS)].filter((it) => HAT_FIT[it.style]).map((it) => it.id))];
   assert.ok(hats.length >= 7);
   const v = new THREE.Vector3();
-  for (const hat of hats) for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz']) {
+  for (const hat of hats) for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl']) {
     const av = new Avatar(look({ hat, hairStyle }));
     av.root.updateMatrixWorld(true);
     const fit = HAT_FIT[(CUSTOM_ITEMS[hat] || ITEMS[hat]).style], inv = av.hatRoot.matrixWorld.clone().invert();
@@ -202,7 +202,7 @@ test('겹침: 스타킹 → 양말 → 하의 → 신발 · 치마면 스타킹�
   assert.ok(fs.existsSync(new URL('../public/textures/tee-egennam.png', import.meta.url)));
 });
 
-test('성수 편집샵 새 아이템 22개 · 부위 · 가격 · 청멜빵은 하의(가격 그대로)', () => {
+test('성수 옷가게 새 아이템 22개 · 부위 · 가격 · 청멜빵은 하의(가격 그대로)', () => {
   const added = {
     hoodie_ivory_pocket: ['top', 450], shirt_white_over: ['top', 380], tee_charcoal: ['top', 280], tee_raglan_blue: ['top', 320], tee_stripe_ringer: ['top', 320],
     sweat_henley_ivory: ['top', 400], shirt_gingham_blue: ['top', 380], knit_white_over: ['knit', 480], jacket_beige_shirt: ['outer', 650],
@@ -249,4 +249,117 @@ test('겹쳐 입기 그림: 니트 속 셔츠 깃 · 소맷단 · 밑단이 보�
   const ov = new Avatar(look({ top: 'tee_stripe_ringer', bottom: 'overalls_denim' }));
   assert.ok(ov.meshes.some((m) => m.userData.part === 'top'));
   assert.ok(box(ov, 'bottom').max.y > box(ov, 'top').max.y * 0.8, '가슴판 · 멜빵끈이 상의 위로');
+});
+
+test('성수 옷가게 새 아이템 17개 · 부위 · 가격 (롱부츠는 550) · 벨트 부위', () => {
+  const added = {
+    crop_tee_white: ['top', 300], blouse_babydoll_white: ['top', 400], tube_black: ['top', 300], cami_stripe_lilac: ['top', 260],
+    shorts_denim_light: ['bottom', 380], shorts_denim_dark: ['bottom', 380], skirt_pleat_pinkcheck: ['bottom', 420], skirt_pleat_navy: ['bottom', 420],
+    dress_collar_puff_white: ['onepiece', 550], zipup_hotpink_half: ['outer', 550], belt_brown_gold: ['belt', 280], boots_brown_long: ['shoes', 550],
+    socks_knee_white: ['socks', 200], headband_black: ['hat', 180], sunglasses_brown: ['faceAcc', 320], bag_shoulder_red: ['bag', 520], bag_shoulder_black: ['bag', 480],
+  };
+  assert.equal(Object.keys(added).length, 17);
+  for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);
+  assert.equal(BARE.belt, 'none');
+  assert.ok(CUSTOM_ITEMS.shorts_denim_light.lowrise, '연청 쇼츠는 로우라이즈');
+});
+
+test('벨트: 하의 · 치마 위 (크롭 상의 아래로 보임) · 긴 상의면 그 속 · 한벌옷 · 코스튬 · 청멜빵이면 숨김 (장착은 그대로)', async () => {
+  const { fittingOutfit } = await import('../src/data/customization.js');
+  const belt = (l) => new Avatar(look({ belt: 'belt_brown_gold', ...l })).meshes.some((m) => m.userData.part === 'belt');
+  assert.ok(belt({ top: 'crop_tee_white' }), '기본 청바지 + 크롭 티');
+  assert.ok(belt({ top: 'tube_black', bottom: 'shorts_denim_light' }), '로우라이즈 쇼츠');
+  assert.ok(belt({ top: 'crop_tee_white', bottom: 'skirt_pleat_pinkcheck' }), '플리츠 치마');
+  assert.ok(!belt({}), '기본 티셔츠가 허리를 덮음');
+  assert.ok(!belt({ top: 'blouse_babydoll_white', bottom: 'shorts_denim_dark' }), '베이비돌이 허리를 덮음');
+  assert.ok(!belt({ top: 'crop_tee_white', bottom: 'overalls_denim' }), '청멜빵');
+  assert.equal(outfitOf(look({ belt: 'belt_brown_gold', onepiece: 'dress_collar_puff_white', top: 'tee', bottom: 'pants' })).belt, null, '한벌옷');
+  assert.equal(outfitOf(look({ belt: 'belt_brown_gold', onepiece: 'costume_shrimp' })).belt, null, '코스튬');
+  // 피팅룸: 한벌옷 · 코스튬을 입어도 벨트는 벗기지 않음 (숨김만)
+  assert.equal(fittingOutfit(['belt_brown_gold', 'dress_collar_puff_white']).belt, 'belt_brown_gold');
+  assert.equal(fittingOutfit(['belt_brown_gold', 'costume_shrimp']).belt, 'belt_brown_gold');
+});
+
+test('크롭 · 튜브탑: 몸통은 맨살 · 밑단 아래 배와 하의 허리가 이어짐 (빈 틈 없이) · 튜브탑 · 나시는 어깨도 맨살', async () => {
+  const THREE = await import('three');
+  const box = (av, part, root = av.joints.body) => { const b = new THREE.Box3(); av.root.updateMatrixWorld(true); root.traverse((m) => m.isMesh && m.userData.part === part && b.expandByObject(m)); return b; };
+  for (const top of ['crop_tee_white', 'tube_black']) for (const bottom of ['pants', 'shorts_denim_light', 'skirt_pleat_navy']) {
+    const av = new Avatar(look({ top, bottom }));
+    const t = box(av, 'top'), b = box(av, 'bottom');
+    assert.ok(b.max.y < t.min.y && b.max.y > t.min.y - 0.4, `${top} + ${bottom}: 하의 허리 윗선이 크롭 밑단 아래 (배가 보임)`);
+    // 맨살 몸통이 크롭 밑단 ~ 하의 허리 사이를 채움 (뚫린 곳 없이)
+    const skin = box(av, 'body');
+    assert.ok(skin.min.y < b.max.y && skin.max.y > t.min.y, `${top} + ${bottom}: 맨살 몸통`);
+  }
+  const armParts = (av) => new Set(['armL', 'armR'].flatMap((j) => { const s = []; av.joints[j].traverse((o) => o.isMesh && s.push(o.userData.part)); return s; }));
+  assert.ok(!armParts(new Avatar(look({ top: 'tube_black' }))).has('top'), '튜브탑: 소매 없음');
+  assert.ok(!armParts(new Avatar(look({ top: 'cami_stripe_lilac' }))).has('top'), '나시: 소매 없음');
+  assert.ok(armParts(new Avatar(look({ top: 'crop_tee_white' }))).has('top'), '크롭 티: 7부 소매');
+  // 쇼츠 · 미니스커트: 맨다리 (무릎 아래는 하의가 없음)
+  for (const bottom of ['shorts_denim_dark', 'skirt_pleat_pinkcheck']) {
+    const av = new Avatar(look({ bottom })), legs = [];
+    av.joints.kneeL.traverse((o) => o.isMesh && legs.push(o.userData.part));
+    assert.ok(!legs.includes('bottom'), `${bottom}: 무릎 아래는 하의가 없음`);
+  }
+});
+
+test('롱부츠: 무릎 아래까지 · 양말 끝이 부츠 위로 · 스타킹은 부츠 속 · 긴바지 · 와이드 팬츠는 부츠를 덮음', async () => {
+  const THREE = await import('three');
+  // 무릎 관절 기준 높이 (칸)
+  const top = (av, part) => { av.root.updateMatrixWorld(true); const b = new THREE.Box3(); av.joints.kneeL.traverse((o) => o.isMesh && o.userData.part === part && b.expandByObject(o)); return (b.max.y - av.joints.kneeL.getWorldPosition(new THREE.Vector3()).y) / av.s; };
+  const bare = new Avatar(look({ shoes: 'boots_brown_long', bottom: 'shorts_denim_light' })), sneaker = new Avatar(look({ shoes: 'shoes_sneaker_white', bottom: 'shorts_denim_light' }));
+  assert.ok(top(bare, 'shoes') > -0.3 && top(sneaker, 'shoes') < -0.8, '부츠 목이 무릎 바로 아래까지 (운동화는 발목)');
+  for (const socks of ['socks_knee_white', 'socks_dot_red']) {
+    const av = new Avatar(look({ shoes: 'boots_brown_long', socks, bottom: 'skirt_pleat_navy' }));
+    const s = top(av, 'socks'), b = top(av, 'shoes');
+    assert.ok(s > b + 0.05 && s < b + 0.4, `${socks}: 양말 끝이 부츠 위로 살짝 (${(s - b).toFixed(3)})`);
+  }
+  const st = new Avatar(look({ shoes: 'boots_brown_long', stocking: 'stocking_red', bottom: 'skirt_pleat_navy' }));
+  assert.ok(st.meshes.some((m) => m.userData.part === 'stocking'));
+  for (const bottom of ['pants', 'wide_jeans_light', 'slacks_black']) {
+    const av = new Avatar(look({ shoes: 'boots_brown_long', bottom }));
+    assert.ok(top(av, 'shoes') < top(bare, 'shoes') - 0.5, `${bottom}: 부츠 목이 바지 밑단 속`);
+  }
+});
+
+test('머리띠: 모자 부위 (모자와 같이 못 씀) · 머리카락을 누르지 않고 겉면 바로 위에 얹힘 (헤어 12종 모두)', async () => {
+  const THREE = await import('three');
+  const { HAT_FIT } = await import('../src/game/character.js');
+  assert.equal(HAT_FIT.headband, undefined, '머리카락을 모자 속으로 누르지 않음');
+  assert.equal(wearPatch('hat', 'headband_black').hat, 'headband_black');
+  const v = new THREE.Vector3(), c = new THREE.Vector3();
+  const hairOf = (av) => av.joints.head.children.filter((m) => m.isMesh && m.userData.part === 'body' && m.geometry.attributes.position.count > 500);
+  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'rollcurl', 'wavy', 'wavyFull', 'longStraight']) {
+    const plain = new Avatar(look({ hairStyle })), band = new Avatar(look({ hairStyle, hat: 'headband_black' }));
+    assert.deepEqual(hairOf(band).map((m) => m.geometry.uuid), hairOf(plain).map((m) => m.geometry.uuid), `${hairStyle}: 머리카락 모양 그대로`);
+    // 띠 안쪽 면 꼭짓점이 그 방향 머리카락 가장 바깥보다 크게 낮지도(묻힘) 높지도(뜸) 않음 · 머리 관절 기준 머리 가운데에서
+    const hb = band.meshes.find((m) => m.userData.part === 'hat'), s = band.s, hc = band.P.hc;
+    const hp = [];
+    for (const m of hairOf(band)) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) hp.push(v.fromBufferAttribute(p, i).clone()); }
+    const dirs = hp.map((h) => h.clone().normalize()), lens = hp.map((h) => h.length());
+    const p = hb.geometry.attributes.position, N = p.count / 4;
+    let buried = 0, floating = 0;
+    for (let i = 3; i < N - 3; i++) for (const k of [2, 3]) {
+      c.fromBufferAttribute(p, i * 4 + k); const d = c.clone().normalize(); let r = 0;
+      for (let j = 0; j < dirs.length; j++) if (lens[j] > r && dirs[j].dot(d) > Math.cos(0.06)) r = lens[j];
+      if (r && c.length() < r - 0.3) buried++;
+      if (r && c.length() > r + 0.8) floating++;
+    }
+    assert.ok(buried <= 3, `${hairStyle}: 머리카락에 묻힌 곳 ${buried}`);
+    assert.ok(floating <= 3, `${hairStyle}: 뜬 곳 ${floating}`);
+    assert.ok(s > 0 && hc > 0);
+  }
+});
+
+test('숄더백: 가방 부위 · 끈(검정은 손잡이 둘)을 입은 사람 왼쪽 어깨에 · 가방은 옆구리 · 아우터를 입으면 그 위에', async () => {
+  const THREE = await import('three');
+  const bagBox = (l) => { const av = new Avatar(look(l)); av.root.updateMatrixWorld(true); const b = new THREE.Box3(); for (const m of av.meshes) if (m.userData.part === 'bag') b.expandByObject(m); return { av, b }; };
+  for (const bag of ['bag_shoulder_red', 'bag_shoulder_black']) {
+    const { av, b } = bagBox({ bag });
+    assert.ok(b.min.x > -0.02, `${bag}: 한쪽(+x) 어깨 · 옆구리에만 (${b.min.x.toFixed(3)})`);
+    const neck = av.joints.head.getWorldPosition(new THREE.Vector3()).y;
+    assert.ok(b.max.y > neck - 0.15, `${bag}: 끈이 어깨 위까지`);
+    const coat = bagBox({ bag, outer: 'zipup_hotpink_half' }).b;
+    assert.ok(coat.max.x > b.max.x, `${bag}: 아우터 위로 메면 더 바깥`);
+  }
 });

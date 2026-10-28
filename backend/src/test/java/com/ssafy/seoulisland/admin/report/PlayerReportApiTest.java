@@ -1,6 +1,8 @@
 package com.ssafy.seoulisland.admin.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
 
 import com.ssafy.seoulisland.support.AdminFixtures;
 import com.ssafy.seoulisland.support.AdminFixtures.Who;
@@ -47,6 +49,100 @@ class PlayerReportApiTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    AutomaticChatReportService automaticReports;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.ssafy.seoulisland.island.LayaChatModerator moderator;
+
+    @Test
+    void 웹소켓_욕설은_자동신고되고_수신자와_재접속자에게는_검열문구만_보인다() throws Exception {
+        when(moderator.enabled()).thenReturn(true);
+        when(moderator.classify(anyString())).thenReturn(new com.ssafy.seoulisland.island.LayaChatModerator.Decision(true, 0.99));
+        Who author = fx().member();
+        Who reader = fx().member();
+        Listener a = new Listener().open(author.cookie());
+        a.await("welcome");
+        Listener r = new Listener().open(reader.cookie());
+        r.await("welcome");
+        String original = "욕설-" + UUID.randomUUID();
+        a.chat(original);
+        String censored = com.ssafy.seoulisland.island.LayaChatModerator.CENSORED;
+        a.awaitChat(censored);
+        r.awaitChat(censored);
+        Map<String, Object> report = jdbc.queryForMap("SELECT type, source, evidence::text AS evidence FROM player_reports WHERE target_player_id = ?", author.playerId());
+        assertThat(report.get("type")).isEqualTo("ABUSE");
+        assertThat(report.get("source")).isEqualTo("LAYA");
+        assertThat(report.get("evidence").toString()).contains(original);
+        Listener later = new Listener().open(fx().member().cookie());
+        assertThat(later.await("welcome").path("chat").toString()).contains(censored).doesNotContain(original);
+    }
+
+    @Test
+    void 자동신고는_관리자_신고함에서_원문과_점수를_보여주고_기각시_감사로그를_남긴다() {
+        Who author = fx().member();
+        Who admin = fx().admin();
+        UUID id = UUID.randomUUID();
+        var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(author.playerId(), "m-auto", "작성자", "world", "욕설 증거", System.currentTimeMillis());
+        var decision = new com.ssafy.seoulisland.island.LayaChatModerator.Decision(true, 0.99);
+        automaticReports.report(id, line, decision);
+        automaticReports.report(id, line, decision);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_reports WHERE id = ?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT reporter_player_id FROM player_reports WHERE id = ?", UUID.class, id)).isNull();
+        Res list = fx().call(admin, "GET", "/api/v1/admin/player-reports?reason=ABUSE", null);
+        assertThat(list.list("groups").toString()).contains(id.toString(), "Laya 자동 신고");
+        Res detail = fx().call(admin, "GET", "/api/v1/admin/player-reports/" + id, null);
+        assertThat(detail.status()).isEqualTo(200);
+        assertThat(detail.body().get("source")).isEqualTo("LAYA");
+        assertThat(detail.body().get("evidence").toString()).contains("욕설 증거", "0.99");
+        Res done = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id + "/resolve",
+                Map.of("action", "DISMISS", "reason", "자동 신고 확인"));
+        assertThat(done.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'REPORT_DISMISS' AND target_id = ?",
+                Integer.class, id.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id = ? AND data ->> 'type' = 'REPORT_HANDLED'",
+                Integer.class, author.playerId())).isZero();
+    }
+
+    @Test
+    void fallbackReportKeepsOriginalWithoutClaimingAModelProbability() {
+        var author = fx().member();
+        var id = UUID.randomUUID();
+        var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(author.playerId(), "m-fallback", "검증주민", "world", "ㅅㅂ", System.currentTimeMillis());
+        automaticReports.report(id, line, new com.ssafy.seoulisland.island.LayaChatModerator.Decision(true, null, "EXPLICIT_PROFANITY_FALLBACK"));
+        var evidence = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?", String.class, id));
+        assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isFalse();
+        assertThat(evidence.path("moderation").has("probability")).isFalse();
+        assertThat(evidence.path("moderation").path("basis").asString()).isEqualTo("EXPLICIT_PROFANITY_FALLBACK");
+        assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo("ㅅㅂ");
+    }
+
+    @Test
+    void 실제모델이_연결되지_않아도_정상채팅은_전달하고_욕설은_검열신고한다() throws Exception {
+        var offline = new com.ssafy.seoulisland.island.LayaChatModerator(JSON, true,
+                "http://127.0.0.1:1", "", java.time.Duration.ofMillis(100), 0.9);
+        when(moderator.enabled()).thenReturn(true);
+        when(moderator.classify(anyString())).thenAnswer(call -> offline.classify(call.getArgument(0)));
+        Who author = fx().member();
+        Listener sender = new Listener().open(author.cookie());
+        sender.await("welcome");
+        Listener reader = new Listener().open(fx().member().cookie());
+        reader.await("welcome");
+        sender.chat("모델 장애 중 정상 채팅");
+        sender.awaitChat("모델 장애 중 정상 채팅");
+        reader.awaitChat("모델 장애 중 정상 채팅");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_reports WHERE target_player_id = ?", Integer.class, author.playerId())).isZero();
+        Thread.sleep(550);
+        sender.chat("ㅅㅂ");
+        String censored = com.ssafy.seoulisland.island.LayaChatModerator.CENSORED;
+        sender.awaitChat(censored);
+        reader.awaitChat(censored);
+        var evidence = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE target_player_id = ?", String.class, author.playerId()));
+        assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isFalse();
+        assertThat(evidence.path("moderation").has("probability")).isFalse();
+        assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo("ㅅㅂ");
+    }
 
     private final List<WebSocketSession> sockets = new ArrayList<>();
 

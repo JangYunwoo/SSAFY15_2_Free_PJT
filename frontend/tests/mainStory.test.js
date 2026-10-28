@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory } from '../src/game/mainStory.js';
+import { MainStory, mainStory, farmingGuide } from '../src/game/mainStory.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 
@@ -56,61 +56,73 @@ test('disabled Kimssafy tutorial falls back to the legacy flow', () => {
 test('an existing account can explicitly opt in before Kimssafy starts the story', async () => {
   const calls = [];
   const story = new MainStory({
-    optIn: async () => { calls.push('opt-in'); return { enabled: true, enrolled: true, currentStep: 'ARRIVE_GANGNAM' }; },
+    optIn: async () => { calls.push('opt-in'); return { enabled: true, enrolled: true, currentStep: 'ARRIVE_GWANGHWAMUN' }; },
   });
   story.setOwner('existing-account');
 
   const snapshot = await story.optIn();
   assert.equal(snapshot.enrolled, true);
-  assert.equal(snapshot.currentStep, 'ARRIVE_GANGNAM');
+  assert.equal(snapshot.currentStep, 'ARRIVE_GWANGHWAMUN');
   assert.deepEqual(calls, ['opt-in']);
 });
 
-test('missing story state defaults to the Gangnam arrival mission', () => {
+test('missing story state defaults to meeting Kimssafy before free exploration', () => {
   const story = new MainStory({});
 
-  assert.match(story.mission().objective, /강남/);
   assert.match(story.mission().objective, /김싸피/);
   story.snapshot = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, assistLevel: 0 };
-  assert.match(story.presentation().speech, /강남/);
   assert.match(story.presentation().speech, /김싸피/);
 });
 
-test('phase one routes through Yuna and the COEX errand before returning to Kimssafy', async () => {
+test('phase one closes exploration tasks and returns to Kimssafy between them', async () => {
   const story = new MainStory({
-    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'CHECK_COEX_POSTER' }),
-    coexPosterChecked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_TO_GANGNAM_LOCAL' }),
+    completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_TOUR' }),
+    mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_MAP' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_LOCAL' }),
   });
-  story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_GANGNAM_LOCAL' };
-  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_job_gangnam-local', label: '유나에게 가는 길 보기' }]);
+  story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
+  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '좋아, 같이 걸어보자' }]);
+  await story.completeTour();
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_TOUR');
+  await story.mapOpened();
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_MAP');
   await story.localNpcTalked();
-  assert.equal(story.get().currentStep, 'CHECK_COEX_POSTER');
-  await story.coexPosterChecked();
-  assert.equal(story.get().currentStep, 'RETURN_TO_GANGNAM_LOCAL');
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_LOCAL');
 });
 
-test('each Gangnam onboarding step exposes one direct route or check action', () => {
+test('each exploration departure uses a natural reply without a forced route', () => {
   const expected = {
-    TALK_TO_GANGNAM_LOCAL: 'main_story_job_gangnam-local',
-    CHECK_COEX_POSTER: 'main_story_gangnam_errand',
-    RETURN_TO_GANGNAM_LOCAL: 'main_story_job_gangnam-local',
-    RETURN_TO_KIMSSAFY: 'main_story_job_kimssafy',
+    TOUR_GWANGHWAMUN: '좋아, 같이 걸어보자',
+    OPEN_MAP: '지도를 열어볼게',
+    TALK_TO_LOCAL: '주민에게 인사하고 올게',
+    DISCOVER_FIRST_PLACE: '직접 찾아보고 올게',
   };
-  for (const [currentStep, action] of Object.entries(expected)) {
+  for (const [currentStep, label] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep,
       phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
     const view = mainStory.presentation();
-    assert.equal(view.buttons[0].action, action);
+    assert.equal(view.buttons[0].action, 'main_story_accept');
+    assert.equal(view.buttons[0].label, label);
     assert.equal(view.mission.eyebrow, '1단계 · 서울 상경');
     assert.match(view.mission.reminder, /완료할 때까지/);
   }
-  mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_GANGNAM_LOCAL',
+  mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
-  assert.match(mainStory.presentation().mission.objective, /연습생 유나/);
+  assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 서울섬 주민 한 명/);
 });
 
-test('the COEX dialog action runs the Gangnam errand instead of opening the garage fallback', () => {
-  assert.match(engineSource, /b\.action === 'main_story_gangnam_errand'\) \{ closeDialog\(\); await mainStoryGangnamErrand\(\); return; \}/);
+test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
+  const expected = {
+    TOUR_GWANGHWAMUN: /광화문광장을 한 바퀴/,
+    OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
+    TALK_TO_LOCAL: /주민 한 명에게 먼저 말을 걸어/,
+    DISCOVER_FIRST_PLACE: /광화문 밖을 직접 걸어 첫 장소/,
+  };
+  for (const [currentStep, guidance] of Object.entries(expected)) {
+    mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep,
+      phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
+    assert.match(mainStory.presentation().speech, guidance);
+  }
 });
 
 test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
@@ -129,9 +141,11 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });
 
-test('personal Kimssafy refreshes story progress at a bounded interval', () => {
-  assert.match(engineSource, /mainStoryRefreshAt = now \+ 30_000/);
-  assert.doesNotMatch(engineSource, /mainStoryJourneyAt|now \+ 2500/);
+test('personal Kimssafy follows locally while free-roam distance advances the tour', () => {
+  assert.match(engineSource, /mainStoryJourneyAt = now \+ 2500/);
+  assert.match(engineSource, /keepFollowing\('__main_story_player__', \{ snap: guideSnap \}\)/);
+  assert.match(engineSource, /mainStoryTour\.distance >= 18/);
+  assert.match(engineSource, /mainStory\.completeTour\(\)/);
 });
 
 test('livelihood mission names the active job and its four-part progress', () => {
@@ -150,11 +164,27 @@ test('livelihood mission names the active job and its four-part progress', () =>
   ]);
 });
 
+test('livelihood minigame names the recommended camera game and requires hand or body tracking', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
+  mainStory.setMinigamePick(null);
+  assert.doesNotMatch(mainStory.mission().objective, /K-팝/);
+  assert.match(mainStory.mission().objective, /카메라를 켜고 손\(몸\) 인식으로 플레이해야 인정돼/);
+  mainStory.setMinigamePick('홍대 인형뽑기');
+  assert.match(mainStory.mission().objective, /「홍대 인형뽑기」/);
+  assert.match(mainStory.presentation().speech, /홍대 인형뽑기/);
+  // 미션 판: 카메라 게임 · 아직 안 해 본 게임만
+  assert.equal(mainStory.minigameMission('claw', new Set()), true);
+  assert.equal(mainStory.minigameMission('claw', new Set(['claw'])), false);
+  assert.equal(mainStory.minigameMission('bug', new Set()), false);
+  mainStory.setMinigamePick(null);
+  assert.match(engineSource, /pickStoryMinigame\(world\.interactables/);
+});
+
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {
   const expected = {
     TRY_DELIVERY: 'main_story_job_delivery',
     TRY_MINIGAME: 'main_story_job_minigame',
-    TRY_FISHING: 'main_story_job_fishing',
+    TRY_FISHING: 'main_story_job_fishing_spot',
     TRY_FARMING: 'main_story_job_farming',
     CREATE_FIRST_VEHICLE: 'main_story_create_vehicle',
     EQUIP_FIRST_VEHICLE: 'main_story_equip_vehicle',
@@ -220,7 +250,7 @@ test('completed story mission switches from repetition to unlocked-content guida
 });
 
 test('a phase transition produces one explicit reward celebration and syncable wallet balance', async () => {
-  const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_TO_KIMSSAFY', coinBalance: 0, pendingCompletionChapters: [] };
+  const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_WITH_DISCOVERY', coinBalance: 0, pendingCompletionChapters: [] };
   const phaseTwo = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', coinBalance: 1_000,
     pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: 1_000 }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] };
   const story = new MainStory({
@@ -251,6 +281,27 @@ test('a pending server acknowledgement restores a missed celebration after reloa
   assert.deepEqual(loaded.celebration.rewards, ['🚗 거래 불가 중고차']);
 });
 
+test('act completion screens announce the newly unlocked tier with its one-time bell bonus', async () => {
+  const claimed = [
+    { code: 'FARM_STARTER_FUND', type: 'COIN', amount: 520 },
+    { code: 'SEOUL_TREASURE_2', type: 'TREASURE' },
+    { code: 'ACT1_C_EXPERIENCE', type: 'COIN', amount: 100 },
+    { code: 'ACT2_B_EXPERIENCE', type: 'COIN', amount: 300 },
+    { code: 'ACT3_A_CORE_LOOP', type: 'COIN', amount: 1_000 },
+  ];
+  const celebration = async (chapter) => {
+    const story = new MainStory({ progress: async () => ({ ...snapshot, pendingCompletionChapters: [chapter], claimedRewards: claimed }) });
+    story.setOwner(`act-${chapter}`);
+    return (await story.refresh()).celebration.rewards;
+  };
+  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100벨']);
+  assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300벨']);
+  assert.deepEqual(await celebration(6), ['🔓 A급 전체 해금 · +1,000벨']);
+  assert.deepEqual(await celebration(3), []);
+  // 지도 미니게임 별은 등급 잠금 동안 회색, 해금되면 노랗게 켜진다
+  assert.match(engineSource, /mainStory\.tierLock\(it\.game\) \? '#9aa0a6' : '#ffd166'/);
+});
+
 test('disabled reward flags never produce a fake treasure or vehicle in the completion modal', async () => {
   const story = new MainStory({ progress: async () => ({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME',
     pendingCompletionChapters: [3], claimedRewards: [] }) });
@@ -278,7 +329,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['강남의 김싸피 만나기', '연습생 유나 만나기', '코엑스 포스터 확인', '유나에게 보고', '김싸피에게 최종 보고'],
+    1: ['김싸피 만나기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '보물 받기'],
     2: ['배달', '미니게임', '낚시', '농사'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
     4: ['집 구매', '가구 배치', '초대 준비', 'AI 주민 대화', '주민 부탁 완료'],
@@ -305,4 +356,132 @@ test('chapter checklist marks only the first unfinished task active', () => {
     { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
+});
+
+test('Kimssafy offers "나중에 진행할게" while active and a resume prompt while paused', async () => {
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, act: 1,
+    currentChapter: 2, currentStep: 'TRY_FISHING', assistLevel: 0, phases: [] };
+  const calls = [];
+  const story = new MainStory({
+    progress: async () => ({ ...base, status: 'ACTIVE' }),
+    pause: async () => { calls.push('pause'); return { ...base, status: 'PAUSED' }; },
+    resume: async () => { calls.push('resume'); return { ...base, status: 'ACTIVE' }; },
+  });
+  story.setOwner('player-1');
+  await story.refresh();
+  const active = story.presentation().buttons.map((b) => b.action);
+  assert.deepEqual(active, ['main_story_job_fishing_spot', 'main_story_stay', 'main_story_pause']);
+
+  await story.pause();
+  assert.equal(story.paused(), true);
+  const paused = story.presentation();
+  assert.deepEqual(paused.buttons, [{ action: 'main_story_resume', label: '이어서 진행할게' }]);
+  assert.match(paused.speech, /1차 메인/);
+  assert.match(story.mission().reminder, /다시 말을 걸면/);
+
+  await story.resume();
+  assert.equal(story.get().currentStep, 'TRY_FISHING');
+  assert.equal(story.paused(), false);
+  assert.deepEqual(calls, ['pause', 'resume']);
+});
+
+test('paused story stops companion follow and skips story events in the engine', () => {
+  assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter <= 3/);
+  assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter === 1\) await mainStory\.meet\(\)/);
+  assert.match(engineSource, /b\.action === 'main_story_pause'/);
+  assert.match(engineSource, /b\.action === 'main_story_resume'/);
+});
+
+// Value: protects=1~3단계 김싸피 동행을 '그만 따라와도 돼'로 끄고 '다시 같이 가자'로 켬 (플레이어별 저장); fails_when=버튼이 없거나 끈 상태가 저장되지 않거나 4단계 이후에도 보임; why_new=동행 끄기 신규; seam=가짜 storage; no_claim=실제 김싸피 걷기
+test('Kimssafy can be told to stop following in chapters 1-3 and to come along again', async () => {
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v), removeItem: (k) => items.delete(k) };
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', assistLevel: 0, phases: [] };
+  const story = new MainStory({ progress: async () => base }, storage);
+  story.setOwner('player-1');
+  await story.refresh();
+  assert.equal(story.following(), true);
+  assert.ok(story.presentation().buttons.some((b) => b.action === 'main_story_stay' && b.label === '그만 따라와도 돼'));
+
+  story.setFollowing(false);
+  assert.equal(story.following(), false);
+  assert.ok(story.presentation().buttons.some((b) => b.action === 'main_story_follow' && b.label === '다시 같이 가자'));
+  story.setOwner('player-2');
+  assert.equal(story.following(), true);
+  story.setOwner('player-1');
+  assert.equal(story.following(), false);
+  story.setFollowing(true);
+  assert.equal(story.following(), true);
+
+  story.snapshot = { ...base, currentChapter: 4, currentStep: 'BUY_FIRST_HOME' };
+  assert.ok(!story.presentation().buttons.some((b) => b.action === 'main_story_stay' || b.action === 'main_story_follow'));
+  assert.match(engineSource, /b\.action === 'main_story_stay'/);
+  assert.match(engineSource, /rangi && !mainStory\.following\(\)/);
+});
+
+// Value: protects=낚시 단계가 '잡는 법 → 노량진 판매' 두 단계로 안내되고 2단계 인트로가 배달 때만 나옴; fails_when=물고기 유무와 관계없이 같은 대사·버튼이거나 인트로가 매번 반복; why_new=분기 안내 신규; seam=fishingApi.inventory 가짜; no_claim=실제 길 안내 경로
+test('fishing step teaches casting first, then routes to Noryangjin once a fish is caught since the step began', async () => {
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FISHING', assistLevel: 0, phases: [],
+    claimedRewards: [{ code: 'SEOUL_TREASURE_1' }], completedSteps: [{ stepCode: 'TRY_MINIGAME', completedAt: '2026-10-28T01:00:00Z' }] };
+  const story = new MainStory({ progress: async () => base });
+  story.setOwner('player-1');
+  await story.refresh();
+  let view = story.presentation();
+  assert.doesNotMatch(view.speech, /서울 상경은 끝났어/);
+  assert.match(view.speech, /E 키.*Space/);
+  assert.deepEqual(view.buttons[0], { action: 'main_story_job_fishing_spot', label: '가까운 낚시터로 길 안내' });
+
+  assert.equal(await story.syncFishCatch(async () => ({ items: [{ caughtAt: '2026-10-27T23:00:00Z' }] })), false); // 단계 전 생선은 제외
+  assert.equal(await story.syncFishCatch(async () => ({ items: [{ caughtAt: '2026-10-28T02:00:00Z' }] })), true);
+  view = story.presentation();
+  assert.match(view.speech, /잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자/);
+  assert.deepEqual(view.buttons[0], { action: 'main_story_job_fishing', label: '노량진으로 길 안내' });
+
+  story.adopt({ ...base, currentStep: 'TRY_FARMING' });
+  assert.equal(story.fishCaught, false);
+  story.adopt({ ...base, currentStep: 'TRY_DELIVERY' });
+  assert.match(story.presentation().speech, /서울 상경은 끝났어! 첫 번째 보물 「광화문 현판 조각」/);
+  assert.match(engineSource, /mainStory\.noteFishCaught\(\)/);
+  assert.match(engineSource, /kind === 'fishing_spot'/);
+});
+
+test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the celebration and dialogue', async () => {
+  const s = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_WITH_DISCOVERY', assistLevel: 0, phases: [] };
+  const story = new MainStory({ progress: async () => ({ ...s, pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_TREASURE_1' }] }) });
+  story.setOwner('player-1');
+  const loaded = await story.refresh();
+  assert.deepEqual(loaded.celebration.rewards, ['🗝️ 첫 번째 서울 보물 · 광화문 현판 조각']);
+  assert.match(loaded.celebration.treasure.description, /서울 생활을 시작한 광화문에서 받은 첫 단서/);
+  assert.match(story.presentation().speech, /광화문 현판 조각/);
+  story.adopt({ ...s, currentStep: 'OPEN_MAP' });
+  assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
+});
+
+test('farming onboarding walks the mail fund, land, seeds, planting and selling in order', () => {
+  const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
+  const expected = {
+    FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520벨을 보냈어\. 먼저 받아 두자\./],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「서울섬 부동산」 복덕방 너구리나 농장섬 농장 상점/],
+    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 이제 수상택시로 농장섬/],
+    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*30초/],
+    HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /④ 다 자라면 수확해서/],
+  };
+  for (const [farmingStep, [action, label, speech]] of Object.entries(expected)) {
+    mainStory.snapshot = { ...farming, farmingStep };
+    const view = mainStory.presentation();
+    assert.deepEqual(view.buttons[0], { action, label });
+    assert.match(view.speech, speech);
+    assert.match(view.mission.objective, speech);
+    const list = view.mission.farming;
+    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520벨 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '수확해서 팔기']);
+    const at = list.findIndex((item) => item.active);
+    assert.equal(list[at].code, `FARM_${farmingStep}`);
+    assert.ok(list.slice(0, at).every((item) => item.done) && list.slice(at + 1).every((item) => !item.done));
+  }
+  assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
+  mainStory.snapshot = farming;
+  assert.match(mainStory.presentation().speech, /① 부동산이나 농장섬 농장 상점에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기/);
+  assert.equal(mainStory.missionAllows('PROPERTY'), true);
+  assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
+  assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
 });

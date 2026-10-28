@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
-import { isSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
+import { isSeaFishingShore, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
 import { WorldSeaFishing, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
@@ -46,6 +46,15 @@ test('sea fishing points the character toward open water without entering a game
   assert.ok(Math.abs(Math.hypot(shore.dx, shore.dz) - 1) < 1e-8);
   const [tx, tz] = map.t(shore.x, shore.z);
   assert.equal(map.wk[map.i(tx, tz)], WK.OUT);
+});
+
+// Value: protects=김싸피 낚시 길 안내가 실제 바다 낚시가 되는 해안 칸을 고름; fails_when=고른 자리에서 '바다 낚시하기'가 안 뜸; why_new=길 안내 대상 신규; seam=none; no_claim=걷는 경로
+test('nearest sea fishing shore from the city center is a spot where sea fishing actually starts', () => {
+  const t0 = performance.now();
+  const spot = nearestSeaFishingShore(map, 0, 0);
+  assert.ok(spot);
+  assert.equal(isSeaFishingShore(map, spot.x, spot.z), true);
+  assert.ok(performance.now() - t0 < 500, 'shore search stays fast enough for a button press');
 });
 
 test('world fishing charges and casts toward the sea without switching scenes', () => {

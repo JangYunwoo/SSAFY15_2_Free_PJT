@@ -1,0 +1,8 @@
+Laya chat moderation head, modified 2026-10-28 for the Seoul Island chat policy.
+Original model: convaiinnovations/laya, multilingual subfolder.
+Base revision: 7b928d828b7b0e022f929d9bd2e44165aa270148
+Upstream: https://github.com/NandhaKishorM/laya
+Model card: https://huggingface.co/convaiinnovations/laya
+License: Apache License 2.0 (LICENSE.laya).
+The encoder remains unchanged; the decision head was fine tuned on the provided
+profanity list and synthetic normal game conversation. See adapter/manifest.json.

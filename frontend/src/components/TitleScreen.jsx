@@ -4,6 +4,7 @@ import { authApi } from '../api/authApi.js';
 import { ui, useUi, toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 import AuthScreen from './AuthScreen.jsx';
+import { authEntryTarget, authenticatedAccount } from '../game/authShortcut.js';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 서울섬 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
@@ -11,7 +12,7 @@ const INTRO = [
   { shot: 'home', text: '어서 와요! 나는 서울섬 냥시장이에요.\n서울을 꼭 닮은 이 섬에 새 주민이 온다고 해서 기다리고 있었어요.' },
   { shot: 'seoul', text: '경복궁, 남산, 롯데타워…\n서울 25개 구의 명소를 직접 걸어 다니며 구경할 수 있어요.' },
   { shot: 'river', text: '한강엔 다리가 여섯 개나 있어요.\n초록 순환열차와 수상택시를 타고 섬 끝까지 가 봐요.' },
-  { shot: 'games', text: '노란 별 옆 주민에게 말을 걸면 미니게임을 할 수 있어요.\n회원의 벨은 경동시장 보리의 과일 심부름으로 모아 보세요.' },
+  { shot: 'games', text: '노란 별 옆 주민에게 말을 걸면 미니게임을 할 수 있어요.\n회원의 벨은 농부의마켓 보리의 과일 심부름으로 모아 보세요.' },
   { shot: 'friends', text: '서울섬의 주민들을 만나 이야기를 나눠 보세요.\n실시간 채팅은 아직 준비 중이에요.' },
   { shot: 'friends', text: '그럼 먼저… 어떤 주민인지 소개해 줄래요?' },
 ];
@@ -23,10 +24,17 @@ export default function TitleScreen({ engine }) {
   useUi((s) => s.player);
   const saved = engine.saved();
   const online = null;
-  const account = useUi((s) => s.account); // { nickname } · 로그인 안 했으면 null
+  const rawAccount = useUi((s) => s.account);
+  const account = authenticatedAccount(rawAccount); // 만료된 세션도 로그인 화면을 다시 보여 준다
   // 다른 곳에서 "이 화면을 열어 줘" (로그인 풀림 → 다시 로그인)
   const want = useUi((s) => s.titleView);
-  useEffect(() => { if (want) { setView(want); ui.set({ titleView: null }); } }, [want]);
+  useEffect(() => {
+    if (!want) return;
+    if (want !== 'auth') { setView(want); ui.set({ titleView: null }); return; }
+    const target = authEntryTarget();
+    ui.set({ titleView: null });
+    setView(target);
+  }, [want]);
   useEffect(() => { authApi.gitlabConfig().then((v) => setGitlabEnabled(v.enabled === true)).catch(() => setGitlabEnabled(null)); }, []);
 
   const signedIn = (me) => engine.adoptAccount(me);
@@ -82,19 +90,16 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
           </button>
         )}
         {account && <button type="button" className={`btn big ${saved ? '' : 'green'} title-start`} onClick={onNew}>회원 모습 고르기</button>}
-        {!account && <p className="title-note">{gitlabEnabled === false
-          ? 'GitLab OAuth 설정 전 임시 로그인입니다. 손님 체험은 제공하지 않아요.'
-          : 'GitLab 계정으로 로그인하면 처음 접속 시 일반 회원 계정이 자동 생성돼요.'}</p>}
+        {!account && <p className="title-note">{gitlabEnabled === true
+          ? '아이디·비밀번호 또는 GitLab 계정으로 로그인할 수 있어요.'
+          : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}
         <div className="title-account">
           {account ? (
             <span className="pill who">👤 <b>{account.nickname}</b> 님 <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
-          ) : gitlabEnabled === false ? (
-            <><button type="button" className="btn" onClick={() => onAuth('login')}>로그인</button>
-              <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button></>
-          ) : gitlabEnabled === true ? (
-            <button type="button" className="btn green" onClick={() => location.assign('/api/v1/auth/gitlab/start')}>GitLab로 로그인 · 가입</button>
           ) : (
-            <button type="button" className="btn" disabled>로그인 준비 중</button>
+            <><button type="button" className="btn" onClick={() => onAuth('login')}>아이디 로그인</button>
+              <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button>
+              {gitlabEnabled === true && <button type="button" className="btn green" onClick={() => location.assign('/api/v1/auth/gitlab/start')}>GitLab로 로그인 · 가입</button>}</>
           )}
         </div>
         {online && (
@@ -104,8 +109,7 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
           </p>
         )}
       </div>
-      <p className="title-foot">{account ? (saved ? 'Enter 이어하기' : 'Enter 시작')
-        : gitlabEnabled === false ? '로그인이 필요해요' : 'GitLab 로그인이 필요해요'}</p>
+      <p className="title-foot">{account ? (saved ? 'Enter 이어하기' : 'Enter 시작') : '로그인이 필요해요'}</p>
     </section>
   );
 }

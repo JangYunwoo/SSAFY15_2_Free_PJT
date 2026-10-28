@@ -13,26 +13,31 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.island.IslandPositions;
 import com.ssafy.seoulisland.customization.CustomizationStore;
+import com.ssafy.seoulisland.mail.MailService;
 
 @Service
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
+    /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
+    static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
-    private static final double GANGNAM_KIMSSAFY_X = 27.8;
-    private static final double GANGNAM_KIMSSAFY_Z = 51.0;
-    private static final double GANGNAM_YUNA_X = 31.0;
-    private static final double GANGNAM_YUNA_Z = 50.35;
-    private static final double COEX_POSTER_X = 50.0;
-    private static final double COEX_POSTER_Z = 45.6;
+    /** 차수 완료 스토리 체험 보상 (메인스토리.MD "벨 보상"). C < B < A 상대 크기를 유지한다. */
+    static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
+    static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
+    static final String ACT3_A_CORE_LOOP = "ACT3_A_CORE_LOOP";
+    static final long ACT1_C_EXPERIENCE_BELLS = 100;
+    static final long ACT2_B_EXPERIENCE_BELLS = 300;
+    static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
     private final CustomizationStore customization;
+    private final MailService mail;
 
     public StoryProgressionService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features,
-            CustomizationStore customization) {
-        this.db = db; this.positions = positions; this.features = features; this.customization = customization;
+            CustomizationStore customization, MailService mail) {
+        this.db = db; this.positions = positions; this.features = features; this.customization = customization; this.mail = mail;
     }
 
     @Transactional
@@ -42,22 +47,21 @@ public class StoryProgressionService {
         Progress p = progress(playerId);
         if (p == null || p.chapter() != 1) return;
         switch (p.step()) {
-            case "ARRIVE_GANGNAM" -> {
-                requireNear(playerId, GANGNAM_KIMSSAFY_X, GANGNAM_KIMSSAFY_Z, 7,
-                        "강남에 있는 김싸피에게 직접 찾아가 말을 걸어 주세요.");
-                completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi", "place", "gangnam"));
-                setStepIf(playerId, "ARRIVE_GANGNAM", "TALK_TO_GANGNAM_LOCAL");
+            case "ARRIVE_GWANGHWAMUN" -> {
+                completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
+                setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
             }
-            case "RETURN_TO_KIMSSAFY" -> {
-                requireNear(playerId, GANGNAM_KIMSSAFY_X, GANGNAM_KIMSSAFY_Z, 7,
-                        "강남에 있는 김싸피에게 돌아가 임무 결과를 보고해 주세요.");
-                completeStep(playerId, 1, "REPORT_GANGNAM_ERRAND", Map.of("npc", "rangi", "place", "gangnam"));
+            case "RETURN_AFTER_TOUR" -> setStepIf(playerId, "RETURN_AFTER_TOUR", "OPEN_MAP");
+            case "RETURN_AFTER_MAP" -> setStepIf(playerId, "RETURN_AFTER_MAP", "TALK_TO_LOCAL");
+            case "RETURN_AFTER_LOCAL" -> setStepIf(playerId, "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
+            case "RETURN_WITH_DISCOVERY" -> {
+                completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
                 rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
                 rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
                 db.sql("""
                         UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY',
                           consecutive_failures=0,assist_level=0,updated_at=now()
-                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_TO_KIMSSAFY'
+                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
                         """).param(playerId).update();
             }
             default -> { /* 수행 중인 과제는 대화만 보여 주고 상태를 건너뛰지 않는다. */ }
@@ -91,30 +95,9 @@ public class StoryProgressionService {
     public void talkedToLocalNpc(UUID playerId) {
         requireActive(playerId);
         requireKimssafyTutorial();
-        if (chapter(playerId) != 1) return;
-        String current = step(playerId);
-        if ("TALK_TO_GANGNAM_LOCAL".equals(current)) {
-            requireNear(playerId, GANGNAM_YUNA_X, GANGNAM_YUNA_Z, 7,
-                    "강남역 무대의 연습생 유나에게 직접 말을 걸어 주세요.");
-            completeStep(playerId, 1, "MEET_GANGNAM_LOCAL", Map.of("npc", "kpop", "place", "gangnamstn"));
-            setStepIf(playerId, "TALK_TO_GANGNAM_LOCAL", "CHECK_COEX_POSTER");
-        } else if ("RETURN_TO_GANGNAM_LOCAL".equals(current)) {
-            requireNear(playerId, GANGNAM_YUNA_X, GANGNAM_YUNA_Z, 7,
-                    "강남역 무대의 연습생 유나에게 돌아가 주세요.");
-            completeStep(playerId, 1, "REPORT_TO_GANGNAM_LOCAL", Map.of("npc", "kpop", "place", "gangnamstn"));
-            setStepIf(playerId, "RETURN_TO_GANGNAM_LOCAL", "RETURN_TO_KIMSSAFY");
-        }
-    }
-
-    @Transactional
-    public void checkedCoexPoster(UUID playerId) {
-        requireActive(playerId);
-        requireKimssafyTutorial();
-        if (chapter(playerId) != 1 || !"CHECK_COEX_POSTER".equals(step(playerId))) return;
-        requireNear(playerId, COEX_POSTER_X, COEX_POSTER_Z, 9,
-                "코엑스 앞 데모데이 포스터까지 직접 걸어가 확인해 주세요.");
-        completeStep(playerId, 1, "CHECK_COEX_POSTER", Map.of("place", "coex", "verifiedBy", "server_position"));
-        setStepIf(playerId, "CHECK_COEX_POSTER", "RETURN_TO_GANGNAM_LOCAL");
+        if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
+        completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
+        setStepIf(playerId, "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL");
     }
 
     @Transactional
@@ -122,7 +105,7 @@ public class StoryProgressionService {
         requireActive(playerId);
         requireKimssafyTutorial();
         completeStep(playerId, 1, "LEARN_CONTROLS", Map.of("movement", true, "dialog", true, "map", true));
-        if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TALK_TO_GANGNAM_LOCAL");
+        if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
     }
 
     @Transactional
@@ -253,13 +236,14 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
-        // 초기 베타에서 1단계 도중이던 계정도 새 여섯 과제를 처음부터 이어 간다.
+        // 초기 베타에서 조작 연습에 머문 계정도 자유 탐험의 첫 단계부터 이어 간다.
         if (p.chapter() == 1 && "LEARN_CONTROLS".equals(p.step())) {
-            setStepIf(playerId, "LEARN_CONTROLS", "TALK_TO_GANGNAM_LOCAL");
+            setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
             p = progress(playerId);
         }
-        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step())) {
-            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "CHECK_COEX_POSTER");
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
+            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
+            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {
@@ -275,7 +259,7 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
-                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "game_reward"));
+                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "mediapipe_game_reward"));
                 setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
                 p = progress(playerId);
             }
@@ -286,12 +270,14 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
                 p = progress(playerId);
             }
-            if ("TRY_FARMING".equals(p.step()) && earnedReason(playerId, "FARM_CROP_SELL", stepCompletedAt(playerId, "TRY_FISHING", since))) {
-                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "crop_sale"));
+            if ("TRY_FARMING".equals(p.step()) && completedFarmLoop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since))) {
+                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
                 completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
                 rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
                 db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
                         .param(playerId).update();
+                // 1차 메인 완료: C급 전체 해금 + 스토리 체험 보상 (같은 트랜잭션, reward_code 로 한 번만)
+                rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
                 p = progress(playerId);
             }
         }
@@ -338,6 +324,8 @@ public class StoryProgressionService {
                 rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
                 db.sql("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN',updated_at=now() WHERE player_id=? AND current_chapter=4")
                         .param(playerId).update();
+                // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
+                rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
                 p = progress(playerId);
             }
         }
@@ -383,6 +371,8 @@ public class StoryProgressionService {
             completeStep(playerId, 6, "UNLOCK_SECRET_STUDIO", Map.of("unlocks", "SECRET_STUDIO,DEMO_DAY"));
             db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND status='ACTIVE'")
                     .param(playerId).update();
+            // 3차 메인 완료: A급 전체 해금 + 핵심 루프 완료 보상
+            rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
         }
     }
 
@@ -422,22 +412,25 @@ public class StoryProgressionService {
         return asset;
     }
 
-    /** 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸과 가장 싼 씨앗을 바로 마련할 수 있는 일회성 지원금. */
+    /**
+     * 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금.
+     * 지갑에 바로 넣지 않고 벨 첨부 메일로 보낸다 — 회원이 메일함에서 [받기] 를 눌러야 들어간다 (MailService.claim).
+     * main_story_reward_claims 는 메일을 보낼 때 한 번 남긴다 (한 사람에게 한 통). 받은 뒤에는 벨 내역이 같은 작업으로 묶여 금액이 보인다.
+     */
     private void grantFarmStarterFund(UUID playerId) {
         if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND')")
                 .param(playerId).query(Boolean.class).single()) return;
         UUID operation = operation(playerId, "FARM_STARTER_FUND");
-        long balance = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                .params(FARM_STARTER_FUND, playerId).query(Long.class).single();
-        db.sql("""
-                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
-                VALUES (?,?,?,?,'MAIN_STORY_REWARD',?,?)
-                """).params(UUID.randomUUID(), playerId, FARM_STARTER_FUND, balance, operation, operation).update();
+        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520벨",
+                "김싸피가 보낸 생활 정착 지원금이에요. [받기] 를 누르면 520벨이 들어와요. "
+                        + "부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.",
+                Map.of("type", "STORY_REWARD", "rewardCode", "FARM_STARTER_FUND", "amount", FARM_STARTER_FUND),
+                FARM_STARTER_FUND_MAIL, FARM_STARTER_FUND, "MAIN_STORY_REWARD", operation);
         db.sql("""
                 INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id)
                 VALUES (?,'FARM_STARTER_FUND','COIN',?)
                 """).params(playerId, operation).update();
-        commit(operation, Map.of("coins", FARM_STARTER_FUND, "coinBalance", balance));
+        commit(operation, Map.of("coins", FARM_STARTER_FUND, "delivery", "MAIL"));
     }
 
     private void rewardCoins(UUID playerId, String rewardCode, long amount) {
@@ -529,13 +522,35 @@ public class StoryProgressionService {
     private boolean earnedMinigameBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
               JOIN business_operations bo ON bo.id=ct.business_operation_id
+              JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
-               AND bo.operation_type IN ('MINIGAME_RUN','KART_RACE','KART_ROOM','ROAD_RACE','DUCKBOAT_ROOM','COOP_ROOM'))
-            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+               AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
+               AND mr.input_mode='MEDIAPIPE' AND mr.game_id IN (%s)
+               AND NOT EXISTS(SELECT 1 FROM minigame_runs prev
+                 WHERE prev.player_id=mr.player_id AND prev.game_id=mr.game_id AND prev.id<>mr.id
+                   AND prev.status<>'ABANDONED' AND prev.started_at<mr.started_at))
+            """.formatted(CAMERA_GAME_SQL)).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 손 · 몸 인식(MEDIAPIPE)으로 끝낸 판만. 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
+    private static final String CAMERA_GAME_SQL = String.join(",", com.ssafy.seoulisland.game.GameCatalog.CAMERA_GAMES.stream().map(g -> "'" + g + "'").toList());
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions
              WHERE player_id=? AND amount>0 AND reason_type=? AND created_at>=?)
             """).params(id, reason, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean completedFarmLoop(UUID id, Instant since) { return db.sql("""
+            SELECT EXISTS(
+              SELECT 1 FROM item_transactions harvested
+              JOIN item_transactions sold
+                ON sold.player_id=harvested.player_id
+               AND sold.item_definition_id=harvested.item_definition_id
+               AND sold.reason_type='FARM_CROP_SELL' AND sold.quantity_delta<0
+               AND sold.created_at>=harvested.created_at
+              JOIN coin_transactions paid
+                ON paid.player_id=sold.player_id
+               AND paid.business_operation_id=sold.business_operation_id
+               AND paid.reason_type='FARM_CROP_SELL' AND paid.amount>0
+             WHERE harvested.player_id=? AND harvested.reason_type='FARM_HARVEST'
+               AND harvested.quantity_delta>0 AND harvested.created_at>=?)
+            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private Instant stepCompletedAt(UUID id, String code, Instant fallback) { return db.sql("SELECT completed_at FROM main_story_step_completions WHERE player_id=? AND step_code=?")
             .params(id, code).query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().orElse(fallback); }
     private Instant phaseStartedAt(UUID id, int previousChapter, Instant fallback) {
@@ -622,6 +637,7 @@ public class StoryProgressionService {
             SELECT count(*) >= 6 AND bool_or(place_code='namsan')
               FROM player_place_discoveries WHERE player_id=?
             """).param(id).query(Boolean.class).single(); }
+    private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private int chapter(UUID id) { return db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?").param(id).query(Integer.class).single(); }
     private Progress progress(UUID id) { return db.sql("SELECT current_chapter,current_step,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant())).optional().orElse(null); }
     private void requireActive(UUID id) { Progress p = features.mainStory() ? progress(id) : null; if (p == null || !"ACTIVE".equals(p.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "활성 메인 스토리가 없습니다."); }

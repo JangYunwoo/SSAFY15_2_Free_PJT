@@ -29,6 +29,12 @@ spring:
         await-termination-period: 0s  # 1s 여도 테스트 끝 종료에서 스케줄러마다 1초씩 (CI 34초)
 
 app:
+  # 메인 스토리 차고 잠금(3단계 전 기본 차 거절): 새 계정으로 바로 기본 차를 받는 기존 차량 테스트를 위해 끈다.
+  # 잠금 자체는 StoryAccessGatePostgresTest 가 켜서 확인한다.
+  story:
+    garage-gate: false
+  chat-moderation:
+    enabled: false # 모델 연동은 별도 테스트에서 켠다. 기존 통합 테스트는 외부 모델 없이 실행.
   # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
   qa:
     gitlab:
@@ -37,6 +43,10 @@ app:
       cron: "-"
   # 레이싱 리그 시즌 전환 · 오늘의 서킷 정산은 테스트가 직접 부른다 (정기 작업 끔)
   racing:
+    season-job:
+      enabled: false
+  # 게임 시즌 전환도 테스트가 직접 부른다
+  game:
     season-job:
       enabled: false
   # 옛 카트 기록 쓰기(운영은 꺼짐 · 410)를 기존 카트 · 랭킹 · 시즌 테스트가 그대로 쓰도록 켠다

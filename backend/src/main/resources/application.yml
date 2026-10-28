@@ -120,6 +120,10 @@ app:
       place-discovery: ${PLACE_DISCOVERY_ENABLED:true}
       first-vehicle-reward: ${FIRST_VEHICLE_REWARD_ENABLED:true}
       treasure-collection: ${TREASURE_COLLECTION_ENABLED:true}
+      # 콘텐츠 등급(C/B/A) 잠금 — 기본 꺼짐. 켜면 메인 차수를 끝내야 그 등급을 자유 이용 (임무가 요구하는 한 판은 예외).
+      content-tier-gates: ${CONTENT_TIER_GATES_ENABLED:false}
+    # 이 시각 전에 만든 계정은 메인 스토리 이전부터 모든 콘텐츠를 쓰던 주민이라 등급 잠금을 받지 않는다.
+    content-tier-legacy-before: ${CONTENT_TIER_LEGACY_BEFORE:2026-10-27T00:00:00Z}
   racing:
     # 데모 테스트: 랭크전에서 모든 클래스 차를 고를 수 있다. 내 클래스가 아닌 차로 달린 판은 순위만 보여 주고 RP 는 그대로.
     # 정식 시즌에는 RACING_DEMO_UNLOCK=false.
@@ -151,6 +155,14 @@ app:
       # 포커 바이인 벨 (S8 칩 escrow, 설계 D-3). 0 = 지금처럼 무료 칩 1,000 (원장 줄만 남고 벨은 안 움직임).
       # 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받음 — 벨이 걸리는 게임이 되므로 기획 결정 뒤에
       buy-in: ${POKER_BUY_IN:0}
+  # docs/chat-moderation.md: Laya 공식 HTTP 서버 (한국어 다국어 모델)
+  chat-moderation:
+    enabled: ${CHAT_MODERATION_ENABLED:true}
+    model: ${LAYA_MODEL:seoulisland-chat}
+    base-url: ${LAYA_BASE_URL:http://127.0.0.1:8791}
+    api-key: ${LAYA_API_KEY:}
+    timeout: ${CHAT_MODERATION_TIMEOUT:3s}
+    threshold: ${CHAT_MODERATION_THRESHOLD:0.9}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:100}
     # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
