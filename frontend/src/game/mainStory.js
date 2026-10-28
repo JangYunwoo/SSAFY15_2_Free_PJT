@@ -169,9 +169,12 @@ function pendingCompletion(snapshot) {
   return copy ? { ...copy, chapter, treasure, rewards: rewardsForPhase(chapter, snapshot.claimedRewards) } : null;
 }
 
+// 김싸피 '그만 따라와도 돼' (1~3단계 동행 끄기): 이 기기에만, 플레이어별로 저장
+const STAY_PREFIX = 'seoulisland.kimssafyStay.v1';
+
 export class MainStory {
-  constructor(api = storyApi) {
-    this.api = api; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set();
+  constructor(api = storyApi, storage = globalThis) {
+    this.api = api; this.storage = storage; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set();
     this.generation = 0; this.requestVersion = 0; this.walletRefreshVersion = 0;
     this.fishCaught = false; // 낚시 단계(TRY_FISHING)에 들어온 뒤 물고기를 한 마리라도 잡았는가 (클라이언트 안내용)
   }
@@ -240,6 +243,20 @@ export class MainStory {
     return this.fishCaught;
   }
   paused() { return this.snapshot?.status === 'PAUSED'; }
+  /** 1~3단계 김싸피 동행 중인가 (스토리는 그대로, 따라오기만 끔) */
+  following() {
+    if (!this.owner) return true;
+    try { return (this.storage.localStorage ?? this.storage).getItem(`${STAY_PREFIX}:${this.owner}`) !== '1'; }
+    catch { return true; }
+  }
+  setFollowing(on) {
+    if (!this.owner) return;
+    try {
+      const store = this.storage.localStorage ?? this.storage;
+      if (on) store.removeItem(`${STAY_PREFIX}:${this.owner}`); else store.setItem(`${STAY_PREFIX}:${this.owner}`, '1');
+    } catch { /* 저장이 막혀 있으면 이번에도 그대로 따라옴 */ }
+    this.emit();
+  }
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
   /** 지금 임무가 잠긴 콘텐츠를 잠깐 열어 주는가 (서버 missionContent · 예: 4/4 농사의 부동산 텃밭 분양) */
   missionAllows(code) { return !!this.snapshot?.missionContent?.includes(code); }
@@ -306,6 +323,9 @@ export class MainStory {
       ? `서울 상경은 끝났어! ${firstTreasure ? `첫 번째 보물 「${SEOUL_TREASURES[0].name}」과 ` : ''}정착 지원금을 챙겼지. ${firstTreasure ? '그 조각은 광화문 현판에서 떨어진 작은 나무 조각인데, 서울 생활을 시작한 광화문에서 받은 첫 단서야. ' : ''}이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
     const line = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || COPY[s.currentStep];
+    if (s.status === 'ACTIVE' && s.currentChapter <= 3) {
+      buttons.push(this.following() ? { action: 'main_story_stay', label: '그만 따라와도 돼' } : { action: 'main_story_follow', label: '다시 같이 가자' });
+    }
     if (s.status === 'ACTIVE') buttons.push({ action: 'main_story_pause', label: '나중에 진행할게' });
     return { speech: `${phaseTwoIntro}${line || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
   }
