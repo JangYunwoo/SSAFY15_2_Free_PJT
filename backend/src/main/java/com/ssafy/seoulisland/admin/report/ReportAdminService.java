@@ -58,12 +58,13 @@ public class ReportAdminService {
             throw new ApiProblem(400, "INVALID_REQUEST", "까닭은 ABUSE · SPAM · SCAM · INAPPROPRIATE · OTHER 예요.");
         }
         List<Map<String, Object>> rows = db.sql("""
-                SELECT r.id, r.target_player_id, t.nickname AS target_name, r.reporter_player_id, p.nickname AS reporter_name,
+                SELECT r.id, r.target_player_id, t.nickname AS target_name, r.reporter_player_id, r.source,
+                       COALESCE(p.nickname, 'Laya 자동 신고') AS reporter_name,
                        r.type, r.description, r.status, r.place, r.repeat_count, r.created_at, r.updated_at,
                        jsonb_array_length(COALESCE(r.evidence -> 'chat', '[]'::jsonb)) AS chat_lines
                   FROM player_reports r
                   JOIN players t ON t.id = r.target_player_id
-                  JOIN players p ON p.id = r.reporter_player_id
+                  LEFT JOIN players p ON p.id = r.reporter_player_id
                  WHERE (? = 'ALL' OR r.status = ?) AND (?::text IS NULL OR r.type = ?)
                  ORDER BY r.created_at DESC
                  LIMIT 500
@@ -74,6 +75,7 @@ public class ReportAdminService {
                     m.put("targetName", x.getString("target_name"));
                     m.put("reporterId", x.getObject("reporter_player_id", UUID.class));
                     m.put("reporterName", x.getString("reporter_name"));
+                    m.put("source", x.getString("source"));
                     m.put("reason", x.getString("type"));
                     m.put("note", x.getString("description"));
                     m.put("status", x.getString("status"));
@@ -120,12 +122,12 @@ public class ReportAdminService {
     @Transactional(readOnly = true)
     public Map<String, Object> detail(UUID id) {
         return db.sql("""
-                SELECT r.*, t.nickname AS target_name, p.nickname AS reporter_name, h.nickname AS handler_name,
+                SELECT r.*, t.nickname AS target_name, COALESCE(p.nickname, 'Laya 자동 신고') AS reporter_name, h.nickname AS handler_name,
                        (SELECT count(*) FROM player_reports o WHERE o.target_player_id = r.target_player_id) AS target_total,
                        (SELECT count(*) FROM player_reports o WHERE o.target_player_id = r.target_player_id AND o.status = 'OPEN') AS target_open
                   FROM player_reports r
                   JOIN players t ON t.id = r.target_player_id
-                  JOIN players p ON p.id = r.reporter_player_id
+                  LEFT JOIN players p ON p.id = r.reporter_player_id
                   LEFT JOIN players h ON h.id = r.handled_by
                  WHERE r.id = ?
                 """).param(id).query((x, i) -> {
@@ -135,6 +137,7 @@ public class ReportAdminService {
                     m.put("targetName", x.getString("target_name"));
                     m.put("reporterId", x.getObject("reporter_player_id", UUID.class));
                     m.put("reporterName", x.getString("reporter_name"));
+                    m.put("source", x.getString("source"));
                     m.put("reason", x.getString("type"));
                     m.put("note", x.getString("description"));
                     m.put("status", x.getString("status"));
@@ -187,13 +190,15 @@ public class ReportAdminService {
         }
         String status = action.equals("DISMISS") ? "DISMISSED" : "RESOLVED";
         for (UUID rid : ids) {
-            UUID reporter = db.sql("""
+            record Handled(UUID reporter) {}
+            Handled handled = db.sql("""
                     UPDATE player_reports SET status = ?, handled_by = ?, handled_at = now(), handle_note = ?,
                            resolution_sanction_id = ?, updated_at = now()
                      WHERE id = ? AND status = 'OPEN'
                     RETURNING reporter_player_id
-                    """).params(status, admin, reason, sanctionId, rid).query(UUID.class).optional().orElse(null);
-            if (reporter == null) {
+                    """).params(status, admin, reason, sanctionId, rid)
+                    .query((x, i) -> new Handled(x.getObject("reporter_player_id", UUID.class))).optional().orElse(null);
+            if (handled == null) {
                 continue;
             }
             Map<String, Object> payload = new LinkedHashMap<>();
@@ -205,7 +210,7 @@ public class ReportAdminService {
             audit.record(new AdminAuditLog.Entry(admin, status.equals("RESOLVED") ? "REPORT_RESOLVE" : "REPORT_DISMISS",
                     "PLAYER_REPORT", rid.toString(), reason, payload, null, ip));
             // 누가 무슨 제재를 받았는지는 말하지 않는다 (admin-console §4)
-            mail.send(reporter, MailService.Kind.ADMIN_NOTICE, "🚨 신고가 처리됐어요",
+            if (handled.reporter() != null) mail.send(handled.reporter(), MailService.Kind.ADMIN_NOTICE, "🚨 신고가 처리됐어요",
                     status.equals("RESOLVED") ? "신고하신 내용을 확인하고 조치했어요. 알려 주셔서 고마워요."
                             : "신고하신 내용을 확인했어요. 알려 주셔서 고마워요.",
                     Map.of("type", "REPORT_HANDLED", "reportId", rid.toString()), "report-handled:" + rid);

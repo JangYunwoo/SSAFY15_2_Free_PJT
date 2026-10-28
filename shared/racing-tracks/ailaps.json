@@ -3,25 +3,25 @@
  "pace": 1,
  "tiers": {
   "silver": {
-   "seoul-isl-kart-gangnam": {
-    "lap": 29.37,
-    "start": 4.22
+   "seoul-isl-kart-gwangjin-v2": {
+    "lap": 81.57,
+    "start": 3.43
    },
-   "seoul-isl-kart-seocho": {
-    "lap": 29.62,
-    "start": 3.72
+   "seoul-isl-kart-gangnam-v2": {
+    "lap": 72.55,
+    "start": 4
    },
-   "seoul-isl-kart-yongsan": {
-    "lap": 30.05,
-    "start": 3.97
+   "seoul-isl-kart-seocho-v2": {
+    "lap": 60.68,
+    "start": 3.7
    },
-   "seoul-isl-kart-nowon": {
-    "lap": 27.6,
-    "start": 3.88
+   "seoul-isl-kart-yongsan-v2": {
+    "lap": 81.87,
+    "start": 3.8
    },
-   "seoul-isl-kart-gwangjin": {
-    "lap": 26.65,
-    "start": 3.77
+   "seoul-isl-kart-nowon-v2": {
+    "lap": 80.67,
+    "start": 5.15
    },
    "seoul-isl-kart-seongbuk": {
     "lap": 28.22,
@@ -46,30 +46,6 @@
    "seoul-namsan": {
     "lap": 129.85,
     "start": 4.02
-   },
-   "seoul-isl-kart-gangnam-rev": {
-    "lap": 29.6,
-    "start": 3.8
-   },
-   "seoul-isl-kart-seocho-rev": {
-    "lap": 29.45,
-    "start": 4
-   },
-   "seoul-isl-kart-yongsan-rev": {
-    "lap": 30.07,
-    "start": 3.73
-   },
-   "seoul-isl-kart-nowon-rev": {
-    "lap": 27.3,
-    "start": 3.6
-   },
-   "seoul-isl-kart-gwangjin-rev": {
-    "lap": 26.38,
-    "start": 3.72
-   },
-   "seoul-isl-kart-seongbuk-rev": {
-    "lap": 28.02,
-    "start": 3.55
    }
   },
   "gold": {
@@ -341,8 +317,8 @@
  },
  "factor": {
   "silver": {
-   "lap": 1.176,
-   "start": 3.77
+   "lap": 1.17,
+   "start": 3.8
   },
   "gold": {
    "lap": 1.105,

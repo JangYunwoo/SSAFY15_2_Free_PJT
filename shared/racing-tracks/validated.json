@@ -1,26 +1,20 @@
 {
   "_doc": "맵 고르기에 보이는 맵 = 이 검증(scripts/racing-validate-tracks.mjs)을 통과한 맵: 화면 없이 그 클래스 차 + AI 3대가 불러오기 · 출발 · 체크포인트 · 랩 완주",
-  "checkedAt": "2026-10-27",
+  "checkedAt": "2026-10-28",
   "laps": 1,
   "tiers": {
     "silver": [
-      "seoul-isl-kart-gangnam",
-      "seoul-isl-kart-seocho",
-      "seoul-isl-kart-yongsan",
-      "seoul-isl-kart-nowon",
-      "seoul-isl-kart-gwangjin",
+      "seoul-isl-kart-gwangjin-v2",
+      "seoul-isl-kart-gangnam-v2",
+      "seoul-isl-kart-seocho-v2",
+      "seoul-isl-kart-yongsan-v2",
+      "seoul-isl-kart-nowon-v2",
       "seoul-isl-kart-seongbuk",
       "seoul-cityhall-short",
       "seoul-yeouido-park",
       "seoul-banpo-short",
       "seoul-jamsil",
-      "seoul-namsan",
-      "seoul-isl-kart-gangnam-rev",
-      "seoul-isl-kart-seocho-rev",
-      "seoul-isl-kart-yongsan-rev",
-      "seoul-isl-kart-nowon-rev",
-      "seoul-isl-kart-gwangjin-rev",
-      "seoul-isl-kart-seongbuk-rev"
+      "seoul-namsan"
     ],
     "gold": [
       "seoul-namsan",

@@ -461,7 +461,11 @@ export class RacingSession {
       // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
       car.spec.glb && !islandLook.on ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
-    const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery, crowdLooks: opts.crowdLooks });
+    // 섬 그림체 관중 = 섬 캐릭터 그대로 (섬 캐릭터 모듈은 여기서만 받음 · 실패하면 예전 관중)
+    const crowdFigures = islandLook.on
+      ? await import('../world/avatarCrowd').then((m) => m.avatarCrowdFigures(opts.crowdLooks ?? [])).catch((e) => { console.warn('avatar crowd failed', e); return undefined; })
+      : undefined;
+    const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery, crowdLooks: opts.crowdLooks, crowdFigures });
     const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());
     if (session.isTouch) {
       const { TouchControls } = await import('../ui/TouchControls');

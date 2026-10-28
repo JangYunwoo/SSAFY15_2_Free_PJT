@@ -48,23 +48,44 @@ export function setCrowdExcitement(v: number): void {
   excitement.value = v;
 }
 
+/** 응원 들썩임 (정점 셰이더): 무리마다 다른 때 뛰고 평소엔 살짝 흔들림. 관중 재질 · 섬 캐릭터 관중의 무늬 재질이 같이 씀. */
+const CHEER_VERTEX = `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            float id = float(gl_InstanceID);
+            // Groups of fans jump at different moments; most of the time a small sway.
+            float phase = uTime * (5.0 + mod(id, 3.0)) * mix(1.0, 1.35, clamp(uExcite - 1.0, 0.0, 1.0)) + id * 1.37;
+            float jump = max(0.0, sin(phase)) * (0.06 + 0.14 * step(0.7, fract(sin(id * 12.9898) * 43758.5))) * uExcite;
+            transformed.y += jump;
+            // Arms-up swaying when the whole stand is up on its feet.
+            transformed.x += sin(phase * 0.5 + id) * 0.03 * max(0.0, uExcite - 1.0);
+          #endif`;
+
+type CheerUniforms = { uTime: { value: number }; uExcite: { value: number } };
+
+function cheerShader(shader: THREE.WebGLProgramParametersWithUniforms, uniforms: CheerUniforms): void {
+  shader.uniforms.uTime = uniforms.uTime;
+  shader.uniforms.uExcite = uniforms.uExcite;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>
+          uniform float uTime;
+          uniform float uExcite;`)
+    .replace('#include <begin_vertex>', CHEER_VERTEX);
+}
+
 /** Shared material with the cheering animation; call `setTime` every frame. */
 export class CrowdMaterial extends THREE.MeshStandardMaterial {
-  private readonly uniforms = { uTime: { value: 0 }, uExcite: excitement };
+  readonly uniforms: CheerUniforms = { uTime: { value: 0 }, uExcite: excitement };
 
   constructor() {
     super({ vertexColors: true, roughness: 0.9 });
     this.userData.softToon = true; // 섬 그림체(islandStyle): 작은 둥근 몸이라 매끈한 음영
     this.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = this.uniforms.uTime;
-      shader.uniforms.uExcite = this.uniforms.uExcite;
+      cheerShader(shader, this.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
-          attribute float shirt;
-          uniform float uTime;
-          uniform float uExcite;`,
+          attribute float shirt;`,
         )
         .replace(
           '#include <color_vertex>',
@@ -74,19 +95,6 @@ export class CrowdMaterial extends THREE.MeshStandardMaterial {
           #ifdef USE_INSTANCING_COLOR
             vColor.rgb *= mix(vec3(1.0), instanceColor.xyz, shirt);
           #endif`,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-          #ifdef USE_INSTANCING
-            float id = float(gl_InstanceID);
-            // Groups of fans jump at different moments; most of the time a small sway.
-            float phase = uTime * (5.0 + mod(id, 3.0)) * mix(1.0, 1.35, clamp(uExcite - 1.0, 0.0, 1.0)) + id * 1.37;
-            float jump = max(0.0, sin(phase)) * (0.06 + 0.14 * step(0.7, fract(sin(id * 12.9898) * 43758.5))) * uExcite;
-            transformed.y += jump;
-            // Arms-up swaying when the whole stand is up on its feet.
-            transformed.x += sin(phase * 0.5 + id) * 0.03 * max(0.0, uExcite - 1.0);
-          #endif`,
         );
     };
     this.customProgramCacheKey = () => 'crowd-v2';
@@ -95,9 +103,26 @@ export class CrowdMaterial extends THREE.MeshStandardMaterial {
   setTime(t: number): void {
     this.uniforms.uTime.value = t;
   }
+
+  /**
+   * 섬 캐릭터 관중의 무늬 재질(얼굴 그림 등)도 같은 들썩임으로 — 몸(이 재질)과 얼굴이 같이 뛴다.
+   * 원래 재질의 셰이더 덧붙임(섬 캐릭터 림 라이트)은 먼저 그대로.
+   */
+  cheering(src: THREE.Material): THREE.Material {
+    const m = src.clone();
+    const base = src.onBeforeCompile;
+    const key = src.customProgramCacheKey();
+    m.onBeforeCompile = (shader, renderer) => {
+      base.call(m, shader, renderer);
+      cheerShader(shader, this.uniforms);
+    };
+    m.customProgramCacheKey = () => `cheer:${key}`;
+    return m;
+  }
 }
 
-function part(geo: THREE.BufferGeometry, color: number, shirt: number): THREE.BufferGeometry {
+/** 조각 하나를 관중 형식으로: 정점색(color) + 셔츠 표시(shirt 1 = 인스턴스 셔츠 색을 받음). */
+export function part(geo: THREE.BufferGeometry, color: number, shirt: number): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;
   if (g !== geo) geo.dispose();
   g.deleteAttribute('uv');
@@ -219,7 +244,7 @@ export function buildTribune(
   const local = new THREE.Matrix4();
   const pos = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
-  const spacing = 0.62;
+  const spacing = islandLook.on ? 0.95 : 0.62; // 섬 그림체 관중은 섬 캐릭터 크기 (큰 머리)
   const perRow = Math.floor((spec.length - 1) / spacing);
   for (let k = 0; k < rows; k++) {
     for (let i = 0; i < perRow; i++) {
@@ -258,19 +283,50 @@ export function npcPersonGeometries(look: NpcLookLite): { hi: THREE.BufferGeomet
 }
 
 /**
+ * 섬 캐릭터 관중 한 종류 (racing/world/avatarCrowd: 섬 Avatar 를 실제 키로 굽고 줄인 것).
+ * near: 가까이 — 몸(정점색, 관중 재질) + 무늬 조각(얼굴 그림 등, 섬 캐릭터 재질 — 그릴 때 들썩임을 붙인 복제로). far: 멀리 — 많이 줄인 몸 하나 (정점색).
+ */
+export interface CrowdFigure {
+  near: { geometry: THREE.BufferGeometry; texture?: THREE.Material }[];
+  far: THREE.BufferGeometry;
+}
+
+/**
  * All spectators as tiled, LOD'd instances (near: detailed, far: blocks, very far: none).
  * looks: 서울섬 주민 외형 몇 가지 — 주면 자리마다 그중 한 주민(종류마다 인스턴스 묶음 하나), 없으면 예전 관중.
+ * figures: 섬 캐릭터 그대로 구운 관중 (있으면 looks 대신, 셔츠 색 없이 그 주민 옷 그대로).
  */
-export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial, looks: readonly NpcLookLite[] = []): { group: THREE.Group; disposables: { dispose(): void }[] } {
+export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial, looks: readonly NpcLookLite[] = [], figures: readonly CrowdFigure[] = []): { group: THREE.Group; disposables: { dispose(): void }[] } {
   // Weaker devices fill fewer seats (evenly spread: golden-ratio sampling keeps every stand populated).
   const seats = QUALITY.crowd >= 1 ? all : all.filter((_, i) => ((i * 0.6180339887) % 1) < QUALITY.crowd);
-  const kinds = looks.length ? looks.map((l) => npcPersonGeometries(l)) : [personGeometries()];
   const group = new THREE.Group();
   group.name = 'Crowd';
   const disposables: { dispose(): void }[] = [];
+  const share = (count: number, k: number) => (count === 1 ? seats : seats.filter((s, i) => (Math.imul(i + 1, 2654435761) >>> 0) % count === k));
+  if (figures.length) {
+    // 가까운 칸만 실제 캐릭터 (조각이 많아 거리 짧게 · 칸 작게), 그 밖은 줄인 몸, 아주 멀면 없음
+    const NEAR = 28, FAR = 260, TILE = 40, FAR_TILE = 120; // 먼 관중은 칸을 크게 (그리기 수를 줄임)
+    figures.forEach((f, k) => {
+      const mine = share(figures.length, k);
+      for (const p of f.near) disposables.push(p.geometry);
+      disposables.push(f.far);
+      if (!mine.length) return;
+      const matrices = mine.map((s) => s.matrix);
+      f.near.forEach((p, j) => {
+        const mat = p.texture ? material.cheering(p.texture) : material;
+        if (mat !== material) disposables.push(mat);
+        const tiles = new TiledInstances([{ geometry: p.geometry, material: mat, distance: 0 }, { geometry: null, material: null, distance: NEAR }], matrices, null, { name: `CrowdNear${k}.${j}`, tileSize: TILE });
+        group.add(tiles.group);
+      });
+      const far = new TiledInstances([{ geometry: null, material: null, distance: 0 }, { geometry: f.far, material, distance: NEAR }, { geometry: null, material: null, distance: FAR }], matrices, null, { name: `CrowdFar${k}`, tileSize: FAR_TILE });
+      group.add(far.group);
+    });
+    return { group, disposables };
+  }
+  const kinds = looks.length ? looks.map((l) => npcPersonGeometries(l)) : [personGeometries()];
   kinds.forEach(({ hi, lo }, k) => {
     // 자리마다 주민 하나 (위치로 정해 늘 같은 자리에 같은 주민)
-    const mine = kinds.length === 1 ? seats : seats.filter((s, i) => (Math.imul(i + 1, 2654435761) >>> 0) % kinds.length === k);
+    const mine = share(kinds.length, k);
     disposables.push(hi, lo);
     if (!mine.length) return;
     const tiles = new TiledInstances(

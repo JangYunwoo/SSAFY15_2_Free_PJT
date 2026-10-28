@@ -151,6 +151,13 @@ app:
       # 포커 바이인 벨 (S8 칩 escrow, 설계 D-3). 0 = 지금처럼 무료 칩 1,000 (원장 줄만 남고 벨은 안 움직임).
       # 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받음 — 벨이 걸리는 게임이 되므로 기획 결정 뒤에
       buy-in: ${POKER_BUY_IN:0}
+  # docs/chat-moderation.md: Laya 공식 HTTP 서버 (한국어 다국어 모델)
+  chat-moderation:
+    enabled: ${CHAT_MODERATION_ENABLED:true}
+    base-url: ${LAYA_BASE_URL:http://127.0.0.1:8791}
+    api-key: ${LAYA_API_KEY:}
+    timeout: ${CHAT_MODERATION_TIMEOUT:3s}
+    threshold: ${CHAT_MODERATION_THRESHOLD:0.9}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:100}
     # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)

@@ -818,7 +818,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (m === 'world') ui.set({ firstPerson: cam.fp });
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null, roomView: null });
     if (m !== 'world' && car.driving) { car.leave(); car.dismiss(); }
-    if (m !== 'world' && (ride.riding || ride.hasRiders)) { ride.leave(); if (ride.riding) { getOffRide(); ride.clear(); } } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
+    if (m !== 'world') {
+      ride.setDriving(false);
+      if (ride.riding) { ride.leave(); getOffRide(); ride.clear(); }
+    } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
     if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
     if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
@@ -1075,7 +1078,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const spot = world.interactables.find((i) => i.at === place);
     if (!spot) return;
     const name = (spot.name || '목적지').replace(/ \(.+\)$/, '');
-    toast(`${who}가 내 차에 탔어요! ${name}까지 운전해 주세요 (V 로 차 부르기)`);
+    toast(`${who}가 내 차에 탔어요! ${name}까지 운전해 주세요 (V 로 바로 타기)`);
     startNavigationTo({ x: spot.x, z: spot.z, name, id: place }); // 차에 타 있으면 차 길로 안내
   }
 
@@ -1294,11 +1297,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       toast(coarsePointer() ? '수상택시 출발! 조이스틱으로 운전하거나 가고 싶은 물 위를 탭 · ⚡ 가속 · 선착장 앞에서 내리기 버튼' : '수상택시 출발! WASD 운전 · Shift 가속 · 물 위 클릭으로 자동 운항 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
-      hipOf(avatar, true); // 서 있을 때 엉덩이 높이를 재 둠 (운전석에 앉힐 때 몸을 내릴 만큼)
-      car.enter(); airborne = false; vy = 0; sfx.open();
-      canvas.focus({ preventScroll: true });
-      if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId); // 베타 분석: 내가 만든 차로 첫 운전 (실패해도 무시)
-      toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · E 내리기');
+      enterCar();
       return;
     }
     if (nearest.kind === 'askRide') { sfx.click(); ride.ask(nearest); return; }
@@ -1306,11 +1305,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'bench') { sitOnBench(nearest); return; }
     if (nearest.kind === 'leaveBench') { standUp(); return; }
     if (nearest.kind === 'leaveCar') {
-      canvas.focus({ preventScroll: true });
-      const s = car.exitSpot();
-      if (!s) { toast('여기서는 내릴 자리가 없어요. 조금 넓은 곳에서 내려 주세요'); return; }
-      car.leave(); car.dismiss(); player.position.set(s[0], world.groundY(s[0], s[1]), s[1]); sfx.open();
-      toast('차는 차고로 돌아갔어요. V 로 언제든 다시 불러요');
+      leaveCar();
       return;
     }
     if (nearest.kind === 'leaveTaxi') {
@@ -1726,15 +1721,40 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cab.sel = Math.min(cab.sel, Math.max(0, cab.list.length - 1));
     ui.set({ cab: { query: cab.query, list: cab.list, sel: cab.sel, propertyError:cab.propertyError } });
   }
-  // 🚗 내 차 부르기 (MVP 3): 내 옆 빈자리에 세움
+  function enterCar() {
+    hipOf(avatar, true);
+    seated = null; goal = null;
+    car.enter(); airborne = false; vy = 0;
+    ride.setDriving(true);
+    const seat = car.update(0, 0, new Set());
+    player.position.set(seat.x, seat.y, seat.z); yaw = seat.heading;
+    ui.set({ driving: true, speed: 0 });
+    canvas.focus({ preventScroll: true }); sfx.open();
+    if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId);
+    tutorial.near('car');
+    toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
+  }
+  function leaveCar() {
+    const s = car.exitSpot();
+    if (!s) { toast('여기서는 내릴 자리가 없어요. 조금 넓은 곳에서 내려 주세요'); return; }
+    const floorY = car.levelAt()(s[0], s[1]);
+    car.leave(); car.dismiss();
+    ride.setDriving(false);
+    player.position.set(s[0], floorY, s[1]);
+    airborne = false; vy = 0; goal = null;
+    ui.set({ driving: false, speed: 0, prompt: null });
+    net.forcePose();
+    canvas.focus({ preventScroll: true }); sfx.open();
+    toast('차에서 내렸어요. V 로 제자리에서 다시 탈 수 있어요');
+  }
+  // 🚗 V · 폰 내 차: 현재 위치에서 바로 승하차
   function callCar() {
-    if (mode !== 'world' || dialog || tour || trainRide) return;
-    if (taxi.riding) { toast('수상택시에서 내린 다음 차를 부를 수 있어요'); return; }
-    if (car.driving) { toast('이미 차를 타고 있어요'); return; }
-    if (ride.riding) { toast('친구 차에서 내린 다음 내 차를 부를 수 있어요'); return; }
-    goal = null;
-    if (car.call(player.position.x, player.position.z, yaw)) { sfx.open(); toast('내 차가 왔어요! 차 옆에서 E를 눌러 타요'); }
-    else { sfx.miss(); toast('여기는 차를 세울 자리가 없어요. 넓은 길에서 불러 주세요'); }
+    if (mode !== 'world' || dialog || tour || trainRide || seaFishing.active) return;
+    if (taxi.riding) { toast('수상택시에서 내린 다음 내 차를 탈 수 있어요'); return; }
+    if (car.driving) { leaveCar(); return; }
+    if (ride.riding) { toast('친구 차에서 내린 다음 내 차를 탈 수 있어요'); return; }
+    if (car.call(player.position.x, player.position.z, yaw, player.position.y)) enterCar();
+    else { sfx.miss(); toast('여기는 차를 탈 공간이 없어요. 넓은 길에서 타 주세요'); }
   }
   // 서버에 저장해 둔 내 차(그려서 만든 GLB)를 끼운다. 못 가져오면 기본 차로 탄다
   let drawnBase = null;
@@ -1835,11 +1855,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sharedVehicle = null; net.vehicleChanged(null); myVehicleAssetId = null; myVehicleDetail = null;
       return { applied: true, drawnVehicle: true, world: r.world };
     }
-    if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
+    if (r.applied && announce) toast('내 차로 바꿨어요! V 로 바로 타 보세요');
     return r;
   }
 
-  // 그린 탈것을 내 차로 → 차고를 닫고 내 옆에 부른다 (E 로 타기). 이전 그린 탈것의 GPU 자원은 놓음
+  // 그린 탈것을 내 차로 → 차고를 닫고 제자리에서 바로 탄다. 이전 그린 탈것의 GPU 자원은 놓음
   // perf = { modelCode, physics } (상점 목록의 보유 모델). 없으면 기본 성능
   // savedId: 서버에 저장한 그린 탈것이면 소환 선택을 서버에도 남겨 다음 입장 때 되살린다 (회원)
   function rideDrawnVehicle(model, perf = null, savedId = null) {
