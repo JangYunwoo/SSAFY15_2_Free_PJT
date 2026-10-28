@@ -243,7 +243,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
         // 1차 메인 완료 보상 100벨은 차수 전환과 함께 한 번만
         assertThat(claims("ACT1_C_EXPERIENCE")).isOne();
-        assertThat(balance()).isEqualTo(660 + 45 + 100);
+        assertThat(balance()).isEqualTo(750 + 45 + 45 + 100); // 농장 지원금 후 750 + 수확 없는 판매 45 + 수확 후 판매 45 + 1차 완료 100
         assertThat(vehicle.claimedRewards()).anySatisfy(reward -> {
             assertThat(reward.code()).isEqualTo("ACT1_C_EXPERIENCE");
             assertThat(reward.amount()).isEqualTo(100);
