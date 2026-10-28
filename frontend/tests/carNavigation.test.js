@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDriveRoute, createAutoDriver, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from '../src/game/carNavigation.js';
+import { buildDriveRoute, createAutoDriver, createCarNavigator, driveSeconds, routeOn, straightRoute, CAR_NAV } from '../src/game/carNavigation.js';
 import { Car, DEFAULT_TEMPLATE } from '../src/game/car.js';
 import { seoul } from './seoulWorld.js';
 import { NX, HX, HZ } from '../src/game/mapConst.js';
@@ -133,4 +133,24 @@ test('routes cross tram tracks but do not run along them (the car gets blocked a
     }
   }
   assert.ok(worst <= 6, `longest stretch along tram tracks ${worst} m`);
+});
+
+test('F1 자동 운전: 일직선 길 · 건물 · 바다 무시하고 600km/h 로 가서 목적지에 멈춤', () => {
+  const from = { x: -60, z: 60 }, place = { x: 60, z: -60, name: '반대편' };
+  const r = straightRoute(from, place);
+  assert.ok(r.ok);
+  assert.ok(Math.abs(r.length - Math.hypot(120, 120)) < 1e-6);
+  const nav = createCarNavigator({ route: () => assert.fail('차도 길 찾기 안 함'), draw: () => {}, clear: () => {} });
+  assert.ok(nav.start(from, place, { straight: true }).ok);
+  assert.equal(nav.current.straight, true);
+  assert.ok(nav.reroute({ x: 0, z: 0 }));
+
+  const car = new Car(world, { template: { ...DEFAULT_TEMPLATE, realModel: 'f1', physics: { ...DEFAULT_TEMPLATE.physics } } });
+  car.place(from.x, from.z, 0);
+  let top = 0, c = null;
+  for (let i = 0; i < 60 * 60 && !c?.done; i++) { c = car.flyTo(1 / 60, i / 60, place); top = Math.max(top, c.speed); }
+  assert.ok(c.done, '도착');
+  assert.ok(Math.hypot(car.pos.x - place.x, car.pos.z - place.z) < 0.1);
+  assert.ok(Math.abs(top * 9 - F1_AUTO_TOP_SPEED_KMH) < 1, `최고 ${top * 9}km/h`);
+  assert.equal(car.v, 0);
 });

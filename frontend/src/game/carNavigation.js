@@ -6,6 +6,7 @@
 //  - 자동 운전: 앞 커브 반경에서 그 차가 돌 수
 //    있는 속도까지만 내고, 막히면 잠깐 후진. 터보는 쓰지 않는다. 남은 거리에 맞춰 멈춤
 //  - 차 성능(physics)은 그대로 쓴다. 자동 운전은 키(W/A/S/D)만 대신 누른다 → 벽 · 충돌 규칙은 손 운전과 같음
+//  - 예외: F1 자동 운전은 straightRoute 일직선 (건물 · 바다 · 섬 모두 무시, car.js flyTo)
 // ============================================================
 import { NX, HX, HZ, RC, EX } from './mapConst.js';
 import { gridPath, isDrivableTile, surfaceKind } from './roadPlan.js';
@@ -132,21 +133,29 @@ export function createAutoDriver(route) {
   };
 }
 
-/** 차 길 안내 (걷기 createNavigator 와 같은 모양): start · reroute · stop · current */
+/** 일직선 길 (F1 자동 운전): 지금 자리 → 목적지, 1m 간격 { x, z, s } · 막는 것 없음 */
+export function straightRoute(pos, place) {
+  const points = resample([{ x: pos.x, z: pos.z }, { x: place.x, z: place.z }]);
+  return { ok: true, points, length: points[points.length - 1].s };
+}
+
+/** 차 길 안내 (걷기 createNavigator 와 같은 모양): start · reroute · stop · current
+ *  straight: true 면 차도 대신 straightRoute (다시 찾기도 일직선) */
 export function createCarNavigator({ route, draw, clear }) {
   let current = null;
+  const find = (pos, place, straight) => (straight ? straightRoute(pos, place) : route(pos, place));
   return {
     get current() { return current; },
-    start(pos, place) {
-      const r = route(pos, place);
+    start(pos, place, { straight = false } = {}) {
+      const r = find(pos, place, straight);
       if (!r.ok) return r;
-      current = { mode: 'car', place, points: r.points, path: r.points, length: r.length, automatic: false, rerouteT: 0, driver: createAutoDriver(r) };
+      current = { mode: 'car', place, straight, points: r.points, path: r.points, length: r.length, automatic: false, rerouteT: 0, driver: createAutoDriver(r) };
       draw(r.points);
       return { ok: true, navigation: current };
     },
     reroute(pos) {
       if (!current) return null;
-      const r = route(pos, current.place);
+      const r = find(pos, current.place, current.straight);
       if (!r.ok) return null;
       Object.assign(current, { points: r.points, path: r.points, length: r.length, rerouteT: 0, driver: createAutoDriver(r) });
       draw(r.points);
