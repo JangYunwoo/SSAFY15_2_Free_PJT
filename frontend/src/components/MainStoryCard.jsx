@@ -29,7 +29,7 @@ export default function MainStoryCard({ engine }) {
   if (!snapshot.enrolled) return null;
   const mission = mainStory.mission();
   const act = async () => {
-    if (snapshot.currentStep === 'ARRIVE_GANGNAM') return engine?.startMainStory?.();
+    if (snapshot.currentStep === 'ARRIVE_GANGNAM') return engine?.guideMainStoryToGangnamStation?.();
     if (snapshot.currentStep === 'TALK_TO_GANGNAM_LOCAL' || snapshot.currentStep === 'RETURN_TO_GANGNAM_LOCAL') return engine?.guideMainStoryJob?.('gangnam-local');
     if (snapshot.currentStep === 'CHECK_COEX_POSTER') return engine?.mainStoryGangnamErrand?.();
     if (snapshot.currentStep === 'RETURN_TO_KIMSSAFY') return engine?.guideMainStoryJob?.('kimssafy');
