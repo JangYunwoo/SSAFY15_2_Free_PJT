@@ -165,6 +165,10 @@
     ],
     [
       "GET",
+      "/npcs/plan"
+    ],
+    [
+      "GET",
       "/worlds"
     ],
     [
@@ -174,10 +178,6 @@
     [
       "GET",
       "/me/design-targets"
-    ],
-    [
-      "GET",
-      "/npcs/plan"
     ],
     [
       "GET",
@@ -205,11 +205,11 @@
     ],
     [
       "GET",
-      "/me/main-story"
+      "/npcs/plan"
     ],
     [
       "GET",
-      "/npcs/plan"
+      "/me/main-story"
     ],
     [
       "GET",
