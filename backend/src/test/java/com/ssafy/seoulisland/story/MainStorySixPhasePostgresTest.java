@@ -145,6 +145,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(snapshot.currentStep()).isEqualTo("ARRIVE_GWANGHWAMUN");
         assertThat(snapshot.phases()).extracting(MainStoryDtos.Phase::status)
                 .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
+        assertThat(snapshot.unlockedContent()).contains("RACING", "PROPERTY", "AI_CREATION", "SECRET_STUDIO", "DEMO_DAY");
         assertThat(map.restricted()).isFalse();
         assertThat(map.fogEnabled()).isFalse();
         assertThat(discoveries.canUseDestination(playerId, "namsan")).isTrue();
