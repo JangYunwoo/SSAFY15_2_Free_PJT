@@ -1,10 +1,11 @@
 // 강남 도심 빌딩 모양 (자리는 gangnamCity.downtownLots · 사무 빌딩: 흰·회색 몸체 + 층마다 유리 띠창 + 옥상 기계실)
 import { Merger, vcMat } from './city.js';
-import { downtownLots } from './gangnamCity.js';
+import { downtownLots, DOWNTOWN_SHOPS } from './gangnamCity.js';
+import { LANDMARKS } from './seoulMap.js';
 
 const GLASS = ['#8fb6d8', '#a7c3d9', '#7fa3c4', '#b4c9d6'], FRAME = ['#e6e3dc', '#cfd5db', '#9aa6b2', '#dcd2c2'];
 export function buildDowntown(world) {
-  const lots = downtownLots(world.map);
+  const lots = downtownLots(world.map, LANDMARKS.filter((L) => DOWNTOWN_SHOPS.includes(L.id)));
   if (!lots.length) return;
   const M = new Merger();
   for (const b of lots) {
