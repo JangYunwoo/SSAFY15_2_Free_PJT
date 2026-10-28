@@ -58,6 +58,10 @@ public class LayaChatModerator {
         RestClient.Builder builder = RestClient.builder().baseUrl(baseUrl).requestFactory(factory);
         if (!apiKey.isBlank()) builder.defaultHeader("Authorization", "Bearer " + apiKey);
         this.client = builder.build();
+        // Log only connection metadata. Never log credentials, URL user-info/query, or chat text.
+        var endpoint = java.net.URI.create(baseUrl);
+        log.info("Laya HTTP endpoint: scheme={} host={} port={} timeoutMs={}",
+                endpoint.getScheme(), endpoint.getHost(), endpoint.getPort(), timeout.toMillis());
         this.json = json;
         this.enabled = enabled;
         this.threshold = threshold;
