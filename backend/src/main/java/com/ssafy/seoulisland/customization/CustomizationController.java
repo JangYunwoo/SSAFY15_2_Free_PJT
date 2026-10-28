@@ -31,6 +31,7 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.story.StoryAccessGate;
 
 import tools.jackson.databind.JsonNode;
 
@@ -58,16 +59,20 @@ public class CustomizationController {
 
     private final CustomizationService customizations;
     private final CustomizationFileService files;
+    private final StoryAccessGate storyGate;
 
-    public CustomizationController(CustomizationService customizations, CustomizationFileService files) {
+    public CustomizationController(CustomizationService customizations, CustomizationFileService files,
+            StoryAccessGate storyGate) {
         this.customizations = customizations;
         this.files = files;
+        this.storyGate = storyGate;
     }
 
     @PostMapping("/api/v1/me/base-vehicle")
     public ResponseEntity<JsonNode> baseVehicle(
             @CurrentPlayer PlayerPrincipal me,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+        storyGate.requireGarage(me.playerId()); // 메인 스토리 3단계 '첫 자동차' 전에는 기본 차를 주지 않는다
         return respond(customizations.grantBaseVehicle(me.playerId(), idempotencyKey));
     }
 

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { useStoryGates, autoMoveLockedProps } from './useStoryGates.js';
 
 export default function MapSearch({ engine }) {
   const [query, setQuery] = useState('');
   const selected = useUi((state) => state.mapSelection);
   const [active, setActive] = useState(-1);
   const mapPick = useUi((s) => s.mapPick);
+  const gates = useStoryGates();
   const results = engine?.searchMap(query) || [];
   const searching = !!query.trim() && !selected && !mapPick;
   const choose = (place) => {
@@ -55,7 +57,7 @@ export default function MapSearch({ engine }) {
       {selected && !mapPick && <div className="map-search-selected">
         <div role="status">📍 {selected.name} <span>{selected.cat}</span></div>
         <button type="button" className="btn green" onClick={() => engine.startNavigation(selected.id)}>여기로 길 안내</button>
-        <button type="button" className="btn green" onClick={() => engine.startAutoWalk(selected.id)}>여기로 자동 이동</button>
+        <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.startAutoWalk(selected.id)}>{gates.autoMove ? '' : '🔒 '}여기로 자동 이동</button>
       </div>}
       {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}>
         <div role="status" aria-live="polite">
@@ -64,7 +66,7 @@ export default function MapSearch({ engine }) {
         </div>
         <div className="map-pick-actions">
           {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>이곳으로 길 안내</button>}
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick(true)}>이곳으로 자동 이동</button>}
+          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.confirmMapPick(true)}>{gates.autoMove ? '' : '🔒 '}이곳으로 자동 이동</button>}
           <button type="button" className="btn" onClick={() => engine.cancelMapPick()}>취소</button>
         </div>
       </div>}

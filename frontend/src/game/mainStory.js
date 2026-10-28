@@ -1,6 +1,9 @@
 import { storyApi } from '../api/storyApi.js';
 import { tierLock, tierUnlocked } from './contentTiers.js';
 
+export const AUTO_MOVE_LOCK_MESSAGE = '서울 상경(1단계)을 마치면 자동 이동이 열려요. 지금은 길 안내를 따라 걸어 보세요.';
+export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 직접 그린 차를 만들면 차고가 열려요.";
+
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 서울섬에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
   TOUR_GWANGHWAMUN: '우선 나랑 광화문광장을 한 바퀴 걸어 보자. 자유롭게 둘러본 뒤 다시 말을 걸어 줘.',
@@ -214,6 +217,10 @@ export class MainStory {
   }
   paused() { return this.snapshot?.status === 'PAUSED'; }
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
+  /** 자동 이동(지도 · 수첩 · 퀘스트 · 자동 운전): 1단계 '서울 상경'을 마치면 열림 (서버 unlockedContent AUTO_MOVE) */
+  autoMoveUnlocked() { return this.unlocked('AUTO_MOVE'); }
+  /** 내 차고 · 기본 차: 3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터 열림 (서버 unlockedContent GARAGE) */
+  garageUnlocked() { return this.unlocked('GARAGE'); }
   /** 콘텐츠 등급(C/B/A)이 열렸는가 */
   unlockedTier(tier) { return tierUnlocked(this.snapshot, tier); }
   /** 등급 잠금 문구 ("1차 메인 완료 후 C급 해금") 또는 null (열림 · 임무 예외 · 게이트 꺼짐) */
