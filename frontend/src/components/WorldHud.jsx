@@ -101,6 +101,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const coins = useUi((s) => s.player?.coins ?? 0);
   const player = useUi((s) => s.player);
   const server = useUi((s) => s.server);
+  const onlineCount = useUi((s) => (s.net?.status === 'online' ? (s.net.count ?? 1) : null));
   const account = useUi((s) => s.account);
   const hint = useUi((s) => s.hint);
   const mapBig = useUi((s) => s.mapBig);
@@ -231,6 +232,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <button type="button" className="pill btn-pill" id="bell" title="냥 내역 보기" onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> 냥
             {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           </button>
+          {onlineCount != null && <span className="pill" id="onlineCount" title="지금 섬에 접속한 주민 수">👥 <b>{onlineCount.toLocaleString()}</b>명 접속 중</span>}
         </div>
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle">☰ 메뉴 <span className="hud-menu-chevron" aria-hidden="true">⌄</span></summary>
