@@ -55,6 +55,7 @@ node tools/perf/loadtest.mjs --base https://k15b206.p.ssafy.io --scenario A --us
   --out docs/perf/results/ec2/EC2-A-100-pc1.json --md docs/perf/results/ec2/rows.md
 ```
 
+- 섬에서 봇 이름을 `bot1` · `bot2` … 로 보이게 하려면 `--bot-name bot` 을 붙인다 (PC 여러 대면 `--bot-from 35` 처럼 번호를 나눔). 닉네임은 가입할 때 정해지니 **처음 쓰는 `--bot-prefix`** 와 같이 쓴다.
 - `--metrics-base` 는 터널을 연 PC(운영자 PC) 한 대만 넣는다. 다른 PC 는 빼면 봇 쪽 숫자(받은 state/s · 끊김)만 남긴다.
 - 섬 정원은 운영 기본 100명 — 100명 판에 팀원이 들어오면 자리가 모자라니 그 시간엔 들어오지 말아 달라고 공지.
 
