@@ -12,7 +12,7 @@ export const BATTLE_ACTIONS = {
 };
 export const BINDABLE_KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(k=>'Key'+k).concat(['Digit1','Digit2','Digit3','Digit4','Digit5','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Space']);
 // 1 / 2 and Escape are reserved so a remap cannot strand weapon selection or menus.
-export const DEFAULT_CONTROLS = Object.freeze({hudLayout:'explore',sensitivity:.7, sensitivityMode:'relative',dpiDeclared:800,targetCm360:40,calibrationScale:1,ads:.55, invertY:false, rawInput:true, crosshair:1.2,audioCaptions:false,autoAmmo:true,sprintToggle:false,weaponSway:1,cameraShake:1,damageMask:1,graphics:'high',
+export const DEFAULT_CONTROLS = Object.freeze({hudLayout:'explore',sensitivity:.7, sensitivityMode:'relative',dpiDeclared:800,targetCm360:40,calibrationScale:1,ads:.55, invertY:false, rawInput:true, crosshair:1.2,audioCaptions:false,autoAmmo:true,sprintToggle:false,weaponSway:1,cameraShake:1,damageMask:1,adaptiveGraphics:true,graphics:'high',
   bindings:Object.freeze(Object.fromEntries(Object.entries(BATTLE_ACTIONS).map(([id,[,key]])=>[id,key])))});
 const bounded = (v,min,max,fallback) => typeof v==='number'&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
 export function normalizeBattleControls(value={}) {
@@ -31,7 +31,7 @@ export function normalizeBattleControls(value={}) {
     sensitivity:bounded(value.sensitivity,.2,2,.7),sensitivityMode:value.sensitivityMode==='cm360'?'cm360':'relative',
     dpiDeclared:bounded(value.dpiDeclared,100,32000,800),targetCm360:bounded(value.targetCm360,5,200,40),calibrationScale:bounded(value.calibrationScale,.1,10,1),ads:bounded(value.ads,.2,1.2,.55),
     invertY:value.invertY===true,rawInput:value.rawInput!==false,crosshair:bounded(value.crosshair,1,2,1.2),audioCaptions:value.audioCaptions===true,autoAmmo:value.autoAmmo!==false,sprintToggle:value.sprintToggle===true,
-    weaponSway:bounded(value.weaponSway,0,1,1),cameraShake:bounded(value.cameraShake,0,1,1),damageMask:bounded(value.damageMask,0,1,1),graphics:['low','balanced','high'].includes(value.graphics)?value.graphics:'high',bindings};
+    weaponSway:bounded(value.weaponSway,0,1,1),cameraShake:bounded(value.cameraShake,0,1,1),damageMask:bounded(value.damageMask,0,1,1),adaptiveGraphics:value.adaptiveGraphics!==false,graphics:['low','balanced','high'].includes(value.graphics)?value.graphics:'high',bindings};
 }
 export function loadBattleControls(storage) {try{return normalizeBattleControls(JSON.parse(storage.getItem(CONTROL_KEY)));}catch{return normalizeBattleControls();}}
 export function saveBattleControls(storage,value) {try{storage.setItem(CONTROL_KEY,JSON.stringify(normalizeBattleControls(value)));return true;}catch{return false;}}
