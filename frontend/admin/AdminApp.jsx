@@ -44,7 +44,10 @@ const TITLE_COLORS = [
 ];
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
-const bell = (n) => `${Number(n ?? 0).toLocaleString('ko-KR')}벨`;
+const bellValue = (n) => {
+  try { return BigInt(n ?? 0); } catch { return 0n; }
+};
+const bell = (n) => `${bellValue(n).toLocaleString('ko-KR')}벨`;
 const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function AdminApp() {
@@ -454,12 +457,13 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const parsed = coinAdjustment({ mode, amount, reason, mail, publicReason });
-  const n = parsed.body?.amount || 0;
-  const valid = !parsed.error && balance + n >= 0;
+  const n = bellValue(parsed.body?.amount);
+  const current = bellValue(balance);
+  const valid = !parsed.error && current + n >= 0n;
   const submit = (e) => {
     e.preventDefault();
     if (!valid || busy) return;
-    if (!window.confirm(`${playerName} 님에게 ${bell(Math.abs(n))} ${n > 0 ? '지급' : '회수'}할까요?\n잔액 ${bell(balance)} → ${bell(balance + n)}`)) return;
+    if (!window.confirm(`${playerName} 님에게 ${bell(n < 0n ? -n : n)} ${n > 0n ? '지급' : '회수'}할까요?\n잔액 ${bell(current)} → ${bell(current + n)}`)) return;
     setBusy(true); setMsg('');
     call('POST', `/admin/players/${playerId}/coin-adjustments`, parsed.body, newKey())
       .then((r) => { setMsg(`완료: 잔액 ${bell(r.balanceAfter)}`); setAmount(''); setReason(''); setPublicReason(''); onDone(); })
@@ -475,7 +479,7 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
         <button type="button" className={mode === 'RECLAIM' ? 'on danger-choice' : ''} onClick={() => setMode('RECLAIM')}>회수</button>
       </div>
       <div className="row">
-        <label>금액<input type="number" min="1" step="1" placeholder="1인 벨" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label>금액<input type="text" inputMode="numeric" pattern="[0-9]+" placeholder="1인 벨" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </div>
       <div className="preset-row" aria-label="금액 빠른 선택">
@@ -484,24 +488,24 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
       <div className="preset-row" aria-label="사유 빠른 선택">
         {COIN_REASONS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => { setReason(value); setPublicReason(value); }}>{value}</button>)}
       </div>
-      {Number.isInteger(n) && n !== 0 && (
-        <div className={`reward-preview ${balance + n < 0 ? 'bad' : ''}`}>
-          <strong>{playerName} · {n > 0 ? '지급' : '회수'} {bell(Math.abs(n))}</strong>
-          <span>현재 {bell(balance)} → 처리 후 {bell(balance + n)}</span>
-          {balance + n < 0 && <span>잔액보다 많이 회수할 수 없어요.</span>}
+      {n !== 0n && (
+        <div className={`reward-preview ${current + n < 0n ? 'bad' : ''}`}>
+          <strong>{playerName} · {n > 0n ? '지급' : '회수'} {bell(n < 0n ? -n : n)}</strong>
+          <span>현재 {bell(current)} → 처리 후 {bell(current + n)}</span>
+          {current + n < 0n && <span>잔액보다 많이 회수할 수 없어요.</span>}
         </div>
       )}
       <div className="row">
         <input placeholder="유저에게 보일 사유 (선택)" value={publicReason} onChange={(e) => setPublicReason(e.target.value)} maxLength={100} />
         <label className="check"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} /> 폰 메일로 알림</label>
-        <button type="submit" className={mode === 'RECLAIM' ? 'danger' : ''} disabled={!valid || busy}>{busy ? '처리 중…' : n ? `${bell(Math.abs(n))} ${mode === 'GRANT' ? '지급' : '회수'}` : '금액과 사유 입력'}</button>
+        <button type="submit" className={mode === 'RECLAIM' ? 'danger' : ''} disabled={!valid || busy}>{busy ? '처리 중…' : n !== 0n ? `${bell(n < 0n ? -n : n)} ${mode === 'GRANT' ? '지급' : '회수'}` : '금액과 사유 입력'}</button>
       </div>
       {msg && <p className="muted">{msg}</p>}
     </form>
   );
 }
 
-// 우편: 폰 메일 한 통 + (선택) 벨 첨부. 첨부는 벨 지급과 같은 한도 · 원장
+// 우편: 폰 메일 한 통 + (선택) 벨 첨부. 첨부도 signed 64-bit 문자열로 전송한다.
 function MailForm({ playerId, balance, onDone }) {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -509,14 +513,16 @@ function MailForm({ playerId, balance, onDone }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const n = coin === '' ? 0 : Number(coin);
-  const valid = title.trim() && body.trim() && reason.trim() && Number.isInteger(n) && n >= 0;
+  const coinValid = coin === '' || /^[0-9]+$/.test(coin);
+  const n = coinValid && coin !== '' ? bellValue(coin) : 0n;
+  const next = bellValue(balance) + n;
+  const valid = title.trim() && body.trim() && reason.trim() && coinValid && n <= 9223372036854775807n && next <= 9223372036854775807n;
   const submit = (e) => {
     e.preventDefault();
     if (!valid || busy) return;
-    if (!window.confirm(`우편을 보낼까요?${n > 0 ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(balance + n)})` : ''}`)) return;
+    if (!window.confirm(`우편을 보낼까요?${n > 0n ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(next)})` : ''}`)) return;
     setBusy(true); setMsg('');
-    call('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n || null, reason }, newKey())
+    call('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason }, newKey())
       .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); onDone(); })
       .catch((err) => setMsg(why(err)))
       .finally(() => setBusy(false));
@@ -526,10 +532,10 @@ function MailForm({ playerId, balance, onDone }) {
       <h3>✉️ 우편 보내기</h3>
       <div className="row">
         <input placeholder="제목 (40자)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} />
-        <input type="number" min="0" placeholder="벨 첨부 (선택)" value={coin} onChange={(e) => setCoin(e.target.value)} />
+        <input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="벨 첨부 (선택)" value={coin} onChange={(e) => setCoin(e.target.value)} />
       </div>
       <textarea placeholder="내용 (300자)" value={body} onChange={(e) => setBody(e.target.value)} maxLength={300} rows={3} />
-      {n > 0 && <p className="muted">잔액 {bell(balance)} → <b>{bell(balance + n)}</b></p>}
+      {n > 0n && <p className="muted">잔액 {bell(balance)} → <b>{bell(next)}</b></p>}
       <div className="row">
         <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         <button type="submit" disabled={!valid || busy}>{busy ? '보내는 중…' : '보내기'}</button>

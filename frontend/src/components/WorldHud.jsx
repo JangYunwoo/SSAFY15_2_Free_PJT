@@ -216,7 +216,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </details>
         <VoiceControls engine={engine} />
         <TutorialCard engine={engine} />
-        <MainStoryCard engine={engine} />
+        {account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
         <OnboardingCard engine={engine} />
         {visible && engine && <ChatBox engine={engine} />}
       </div>
