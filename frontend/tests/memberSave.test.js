@@ -62,7 +62,15 @@ globalThis.fetch = async (url, options = {}) => {
 const blankProfile = () => ({ look: null, best: {}, dex: {}, house: [], settings: {}, position: null });
 profileApi.get = async () => ({ ...blankProfile(), ...server.get(current) });
 profileApi.patch = async (fields) => { patches.push({ player: current, fields }); server.set(current, { ...server.get(current), ...fields }); return profileApi.get(); };
-const signIn = (save, id, nickname, coinBalance = 0) => { current = id; return save.adoptMember({ player: { id, nickname, coinBalance } }); };
+const signIn = (save, id, nickname, coinBalance = 0, role = 'USER') => { current = id; return save.adoptMember({ account: { id, role }, player: { id, nickname, coinBalance } }); };
+
+test('member role is published from the authenticated server response', async () => {
+  const save = new Save();
+  await signIn(save, 'admin-player', 'admin', 0, 'ADMIN');
+  assert.equal(ui.get().account.role, 'ADMIN');
+  save.expire();
+  assert.equal(ui.get().account.role, null);
+});
 
 test('member economy never falls back and member data lives on the server', async () => {
   server.clear(); patches = []; renameRequests.length = 0;
