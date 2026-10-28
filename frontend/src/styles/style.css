@@ -589,6 +589,7 @@ button, input { font-family: inherit; color: inherit; }
 @media (prefers-reduced-motion: no-preference) { .tutorial-card { animation: tutorial-in .25s ease-out; } }
 @keyframes tutorial-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 #prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); pointer-events: auto; font-size: 18px; font-weight: var(--weight); background: var(--panel); border: none; border-radius: 999px; padding: 6px 20px 6px 8px; min-height: 46px; display: inline-flex; align-items: center; gap: 8px; box-shadow: var(--shadow-md); cursor: pointer; white-space: nowrap; max-width: calc(100vw - 32px); }
+#prompt.driving { bottom: 168px; }
 #prompt .k { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accentFg); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 #dialog { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); pointer-events: auto; }
 #dialogName { position: absolute; top: -14px; left: 50px; z-index: 1; color: #FFFFFF; font-size: 20px; font-weight: var(--weight); padding: 6px 20px; border-radius: 999px; transform: rotate(-4deg); box-shadow: var(--shadow-md); }
@@ -1957,6 +1958,7 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud #pad { right: 14px; bottom: 145px; width: 120px; height: 120px; } /* 휴대폰·E 버튼 위로 */
   #hud #pad .joystick-knob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
   #hud #prompt { bottom: 90px; font-size: 16px; white-space: normal; }
+  #hud #prompt.driving { bottom: 148px; }
   #hud .navigation-hud { top: auto; bottom: 270px; }
   .hud-menu-items { max-width: calc(var(--hud-width) - 146px); }
 }
