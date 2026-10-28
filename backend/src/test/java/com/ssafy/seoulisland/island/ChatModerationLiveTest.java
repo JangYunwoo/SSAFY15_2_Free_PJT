@@ -67,20 +67,20 @@ class ChatModerationLiveTest {
         var receiver = new Chat(reader.cookie());
         receiver.await("welcome");
 
-        for (String normal : List.of("안녕하세요! 같이 게임해요", "시발역에서 기차를 타요")) {
+        for (String normal : List.of("안녕하세요! 같이 게임해요", "시발역에서 기차를 타요", "보지 마", "class assignment", "hello Saturday")) {
             sender.say(normal);
             assertThat(sender.await("chat").path("text").asString()).isEqualTo(normal);
             assertThat(receiver.await("chat").path("text").asString()).isEqualTo(normal);
         }
         assertThat(reportCount(author.playerId())).isZero();
 
-        List<String> profane = List.of("씨발 병신아 꺼져", "ㅅㅂ ㅂㅅ아");
+        List<String> profane = List.of("씨발 병신아 꺼져", "ㅅㅂ ㅂㅅ아", "슈발", "빙신", "ㅄ", "fuxk", "gandu", "sex");
         for (String text : profane) {
             sender.say(text);
             assertThat(sender.await("chat").path("text").asString()).isEqualTo(LayaChatModerator.CENSORED);
             assertThat(receiver.await("chat").path("text").asString()).isEqualTo(LayaChatModerator.CENSORED);
         }
-        assertThat(reportCount(author.playerId())).isEqualTo(2);
+        assertThat(reportCount(author.playerId())).isEqualTo(profane.size());
         List<Map<String, Object>> reports = jdbc.queryForList("""
                 SELECT id, type, source, reporter_player_id, evidence::text AS evidence
                   FROM player_reports WHERE target_player_id = ? ORDER BY created_at
@@ -92,7 +92,8 @@ class ChatModerationLiveTest {
             assertThat(report.get("reporter_player_id")).isNull();
             JsonNode evidence = JSON.readTree((String) report.get("evidence"));
             assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo(profane.get(i));
-            assertThat(evidence.path("moderation").path("model").asString()).isEqualTo("multilingual");
+            assertThat(evidence.path("moderation").path("model").asString()).isEqualTo(System.getenv().getOrDefault("LAYA_MODEL", "seoulisland-chat"));
+            assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isTrue();
             assertThat(evidence.path("moderation").path("probability").asDouble()).isBetween(0.0, 1.0);
             var detail = fx.call(admin, "GET", "/api/v1/admin/player-reports/" + report.get("id"), null);
             assertThat(detail.status()).isEqualTo(200);

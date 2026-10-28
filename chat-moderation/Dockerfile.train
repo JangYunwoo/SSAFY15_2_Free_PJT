@@ -1,0 +1,5 @@
+FROM python:3.11-slim@sha256:96909ccf1d448a93a966e9fc47a607781b0f22975f3dc17a4cec879600d0a827
+RUN pip install --no-cache-dir torch==2.14.0 --index-url https://download.pytorch.org/whl/cu130
+RUN pip install --no-cache-dir "laya[serve]==0.4.15"
+WORKDIR /workspace/chat-moderation
+CMD ["python", "-u", "train.py"]

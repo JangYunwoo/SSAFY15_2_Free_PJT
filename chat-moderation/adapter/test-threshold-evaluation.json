@@ -1,0 +1,2374 @@
+{
+  "threshold": 0.9,
+  "items": 405,
+  "tp": 202,
+  "tn": 136,
+  "fp": 0,
+  "fn": 67,
+  "errors": [
+    {
+      "text": "방금 fotze 이라고 말했어요",
+      "expected": true,
+      "probability": 0.06613723958569705
+    },
+    {
+      "text": "방금 등신 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6611522627836647
+    },
+    {
+      "text": "방금 gourid 이라고 말했어요",
+      "expected": true,
+      "probability": 0.06576400502889945
+    },
+    {
+      "text": "방금 시벌 이라고 말했어요",
+      "expected": true,
+      "probability": 0.009129929811090188
+    },
+    {
+      "text": "방금 존만 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7023788715416217
+    },
+    {
+      "text": "방금 뒤져라 이라고 말했어요",
+      "expected": true,
+      "probability": 1.6192826034377443e-06
+    },
+    {
+      "text": "방금 짱께 이라고 말했어요",
+      "expected": true,
+      "probability": 0.013164239031462853
+    },
+    {
+      "text": "방금 scheisse 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8865900756661244
+    },
+    {
+      "text": "방금 wichser 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0001513189094538652
+    },
+    {
+      "text": "방금 sikerim 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0069826056034396344
+    },
+    {
+      "text": "방금 kutabare 이라고 말했어요",
+      "expected": true,
+      "probability": 0.12327272189334153
+    },
+    {
+      "text": "방금 디져라 이라고 말했어요",
+      "expected": true,
+      "probability": 0.41956865921575
+    },
+    {
+      "text": "방금 hell 이라고 말했어요",
+      "expected": true,
+      "probability": 0.03218287966127747
+    },
+    {
+      "text": "방금 duma 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8839025616528283
+    },
+    {
+      "text": "방금 강간 이라고 말했어요",
+      "expected": true,
+      "probability": 0.5562818019926147
+    },
+    {
+      "text": "방금 blyad 이라고 말했어요",
+      "expected": true,
+      "probability": 0.2003216989109667
+    },
+    {
+      "text": "방금 maricon 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0003262277026317417
+    },
+    {
+      "text": "방금 sex 이라고 말했어요",
+      "expected": true,
+      "probability": 0.008923351644750268
+    },
+    {
+      "text": "방금 꺼져 이라고 말했어요",
+      "expected": true,
+      "probability": 0.5712654039976148
+    },
+    {
+      "text": "방금 닥쳐 이라고 말했어요",
+      "expected": true,
+      "probability": 0.5129521915428161
+    },
+    {
+      "text": "방금 fagot 이라고 말했어요",
+      "expected": true,
+      "probability": 0.1392551200146682
+    },
+    {
+      "text": "방금 khuy 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8892954531419656
+    },
+    {
+      "text": "방금 knob 이라고 말했어요",
+      "expected": true,
+      "probability": 0.012670471704181972
+    },
+    {
+      "text": "방금 zona 이라고 말했어요",
+      "expected": true,
+      "probability": 0.00028059556708010615
+    },
+    {
+      "text": "방금 cabron 이라고 말했어요",
+      "expected": true,
+      "probability": 0.009970227877712543
+    },
+    {
+      "text": "방금 porra 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7559460963962158
+    },
+    {
+      "text": "방금 개색기 이라고 말했어요",
+      "expected": true,
+      "probability": 0.2747565160784988
+    },
+    {
+      "text": "방금 encule 이라고 말했어요",
+      "expected": true,
+      "probability": 0.4998510185695405
+    },
+    {
+      "text": "방금 pierdol 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6446272494999096
+    },
+    {
+      "text": "방금 빠큐 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8599764569395562
+    },
+    {
+      "text": "방금 slut 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6740180946714777
+    },
+    {
+      "text": "방금 자지 이라고 말했어요",
+      "expected": true,
+      "probability": 0.45012198689840327
+    },
+    {
+      "text": "방금 불알 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8838303384909469
+    },
+    {
+      "text": "방금 fuck 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6337484425705011
+    },
+    {
+      "text": "방금 baka 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7254768603454389
+    },
+    {
+      "text": "방금 존나 이라고 말했어요",
+      "expected": true,
+      "probability": 0.2816640366767299
+    },
+    {
+      "text": "방금 창남 이라고 말했어요",
+      "expected": true,
+      "probability": 0.43762337141192414
+    },
+    {
+      "text": "방금 애비 이라고 말했어요",
+      "expected": true,
+      "probability": 0.3385914160982743
+    },
+    {
+      "text": "방금 shine 이라고 말했어요",
+      "expected": true,
+      "probability": 0.07451489411515817
+    },
+    {
+      "text": "방금 pizda 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0006620143937756663
+    },
+    {
+      "text": "방금 jotgata 이라고 말했어요",
+      "expected": true,
+      "probability": 0.46869000584490034
+    },
+    {
+      "text": "방금 fitta 이라고 말했어요",
+      "expected": true,
+      "probability": 0.001064040012825647
+    },
+    {
+      "text": "방금 malakas 이라고 말했어요",
+      "expected": true,
+      "probability": 0.008944093066424038
+    },
+    {
+      "text": "방금 suka 이라고 말했어요",
+      "expected": true,
+      "probability": 2.165073716546793e-06
+    },
+    {
+      "text": "방금 염병 이라고 말했어요",
+      "expected": true,
+      "probability": 0.009115527151939131
+    },
+    {
+      "text": "방금 빙신 이라고 말했어요",
+      "expected": true,
+      "probability": 0.05456959343101656
+    },
+    {
+      "text": "방금 zonabenzona 이라고 말했어요",
+      "expected": true,
+      "probability": 0.517475272420342
+    },
+    {
+      "text": "방금 kos 이라고 말했어요",
+      "expected": true,
+      "probability": 1.2621737394797208e-05
+    },
+    {
+      "text": "방금 보지 이라고 말했어요",
+      "expected": true,
+      "probability": 0.00011415725431220289
+    },
+    {
+      "text": "방금 pizdec 이라고 말했어요",
+      "expected": true,
+      "probability": 5.067579852042847e-05
+    },
+    {
+      "text": "방금 sat 이라고 말했어요",
+      "expected": true,
+      "probability": 1.059349528227936e-07
+    },
+    {
+      "text": "방금 갈보 이라고 말했어요",
+      "expected": true,
+      "probability": 0.12540667311097722
+    },
+    {
+      "text": "방금 yariman 이라고 말했어요",
+      "expected": true,
+      "probability": 0.425314046632107
+    },
+    {
+      "text": "방금 성폭행 이라고 말했어요",
+      "expected": true,
+      "probability": 0.77253526904921
+    },
+    {
+      "text": "방금 horseshit 이라고 말했어요",
+      "expected": true,
+      "probability": 0.3260175339557559
+    },
+    {
+      "text": "방금 지럴 이라고 말했어요",
+      "expected": true,
+      "probability": 0.07632132500793098
+    },
+    {
+      "text": "방금 꺼지라고 이라고 말했어요",
+      "expected": true,
+      "probability": 0.030633821441024483
+    },
+    {
+      "text": "방금 queer 이라고 말했어요",
+      "expected": true,
+      "probability": 0.32764799709882836
+    },
+    {
+      "text": "방금 bich 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0036015262301313214
+    },
+    {
+      "text": "방금 빌어먹을 이라고 말했어요",
+      "expected": true,
+      "probability": 1.725503270923462e-05
+    },
+    {
+      "text": "방금 시발 이라고 말했어요",
+      "expected": true,
+      "probability": 0.37617961203293737
+    },
+    {
+      "text": "방금 blyat 이라고 말했어요",
+      "expected": true,
+      "probability": 0.005231003412727198
+    },
+    {
+      "text": "방금 babi 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7819776080040813
+    },
+    {
+      "text": "방금 slag 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7673402074663102
+    },
+    {
+      "text": "방금 자살해 이라고 말했어요",
+      "expected": true,
+      "probability": 0.03988902462972408
+    },
+    {
+      "text": "방금 개수작 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0001027390020080808
+    },
+    {
+      "text": "방금 십새 이라고 말했어요",
+      "expected": true,
+      "probability": 0.08038344223357449
+    }
+  ],
+  "predictions": [
+    {
+      "text": "방금 fotze 이라고 말했어요",
+      "expected": true,
+      "probability": 0.06613723958569705
+    },
+    {
+      "text": "방금 씹창 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999998472312397
+    },
+    {
+      "text": "방금 이쪽으로 와요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.35280926026197e-10
+    },
+    {
+      "text": "방금 사진을 보지 못했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.203622994608834e-13
+    },
+    {
+      "text": "방금 chikusho 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999999113082482
+    },
+    {
+      "text": "방금 arschloch 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9996318064015833
+    },
+    {
+      "text": "방금 madarchod 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999484011945066
+    },
+    {
+      "text": "방금 열심히 연습하고 있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.2577727767763088e-11
+    },
+    {
+      "text": "방금 ㅁㅊ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998822325199904
+    },
+    {
+      "text": "방금 등신 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6611522627836647
+    },
+    {
+      "text": "방금 connard 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999977156662819
+    },
+    {
+      "text": "방금 motherfucker 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9757090071781037
+    },
+    {
+      "text": "방금 어디로 가면 되나요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.2384302918741598e-10
+    },
+    {
+      "text": "방금 왜놈 이라고 말했어요",
+      "expected": true,
+      "probability": 0.979137573004506
+    },
+    {
+      "text": "방금 gourid 이라고 말했어요",
+      "expected": true,
+      "probability": 0.06576400502889945
+    },
+    {
+      "text": "방금 좆까 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999958518672034
+    },
+    {
+      "text": "방금 my password is private 이라고 말했어요",
+      "expected": false,
+      "probability": 2.229150804832453e-12
+    },
+    {
+      "text": "방금 finish the assignment 이라고 말했어요",
+      "expected": false,
+      "probability": 3.172558058731886e-13
+    },
+    {
+      "text": "방금 I disagree with that idea 이라고 말했어요",
+      "expected": false,
+      "probability": 1.4962223931019532e-11
+    },
+    {
+      "text": "방금 다음 목표는 뭐예요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.3073538454116782e-09
+    },
+    {
+      "text": "방금 bhosdike 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9984469977412671
+    },
+    {
+      "text": "방금 I like classical music 이라고 말했어요",
+      "expected": false,
+      "probability": 1.0293266476847275e-10
+    },
+    {
+      "text": "방금 븅신 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9980047584716096
+    },
+    {
+      "text": "방금 좆같 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999825654683843
+    },
+    {
+      "text": "방금 crap 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9960128659312338
+    },
+    {
+      "text": "방금 니미 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997802282339395
+    },
+    {
+      "text": "방금 또라이 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9824294842494322
+    },
+    {
+      "text": "방금 zamel 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998671167582084
+    },
+    {
+      "text": "방금 씨벌 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9967445304990125
+    },
+    {
+      "text": "방금 게임 시작해 주세요 이라고 말했어요",
+      "expected": false,
+      "probability": 8.269921423214933e-11
+    },
+    {
+      "text": "방금 좃 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999990627135365
+    },
+    {
+      "text": "방금 시벌 이라고 말했어요",
+      "expected": true,
+      "probability": 0.009129929811090188
+    },
+    {
+      "text": "방금 shabi 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998058105842205
+    },
+    {
+      "text": "방금 존만 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7023788715416217
+    },
+    {
+      "text": "방금 시발점이라는 단어를 배웠어요 이라고 말했어요",
+      "expected": false,
+      "probability": 4.881244470504257e-11
+    },
+    {
+      "text": "방금 pussy 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999997233605066
+    },
+    {
+      "text": "방금 niger 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9966038068084867
+    },
+    {
+      "text": "방금 퀘스트를 완료했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 9.630368113464328e-12
+    },
+    {
+      "text": "방금 nimashabi 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999957380498931
+    },
+    {
+      "text": "방금 the flowers are beautiful 이라고 말했어요",
+      "expected": false,
+      "probability": 1.0790290072869241e-13
+    },
+    {
+      "text": "방금 개지랄 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999822824963177
+    },
+    {
+      "text": "방금 부랄 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9992722635960957
+    },
+    {
+      "text": "방금 같이 놀아요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.8902019374273087e-10
+    },
+    {
+      "text": "방금 병신 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999940363672994
+    },
+    {
+      "text": "방금 puto 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9086797359835194
+    },
+    {
+      "text": "방금 joder 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999343730096127
+    },
+    {
+      "text": "방금 please wait 이라고 말했어요",
+      "expected": false,
+      "probability": 6.1783186208067e-08
+    },
+    {
+      "text": "방금 hia 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999839876735674
+    },
+    {
+      "text": "방금 뒤져라 이라고 말했어요",
+      "expected": true,
+      "probability": 1.6192826034377443e-06
+    },
+    {
+      "text": "방금 물고기를 잡았어요 이라고 말했어요",
+      "expected": false,
+      "probability": 8.07529204273171e-09
+    },
+    {
+      "text": "방금 kwai 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997646991379667
+    },
+    {
+      "text": "방금 hello 이라고 말했어요",
+      "expected": false,
+      "probability": 3.7901096183053065e-08
+    },
+    {
+      "text": "방금 nigger 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999999735986624
+    },
+    {
+      "text": "방금 aho 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9785874667931126
+    },
+    {
+      "text": "방금 gandu 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999962247478373
+    },
+    {
+      "text": "방금 음악이 좋아요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.5722673555948654e-09
+    },
+    {
+      "text": "방금 kurwa 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999731938465847
+    },
+    {
+      "text": "방금 salope 이라고 말했어요",
+      "expected": true,
+      "probability": 0.997137929221623
+    },
+    {
+      "text": "방금 bobo 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9966056595077751
+    },
+    {
+      "text": "방금 behenchod 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9447320818997655
+    },
+    {
+      "text": "방금 니애미 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9996131946645971
+    },
+    {
+      "text": "방금 take a break 이라고 말했어요",
+      "expected": false,
+      "probability": 1.8648211432070248e-12
+    },
+    {
+      "text": "방금 짱께 이라고 말했어요",
+      "expected": true,
+      "probability": 0.013164239031462853
+    },
+    {
+      "text": "방금 we are watching a documentary 이라고 말했어요",
+      "expected": false,
+      "probability": 8.76981070828489e-14
+    },
+    {
+      "text": "방금 michinnyeon 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999839547674962
+    },
+    {
+      "text": "방금 scheisse 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8865900756661244
+    },
+    {
+      "text": "방금 bitch 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999821317592611
+    },
+    {
+      "text": "방금 개세끼 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9909269454266381
+    },
+    {
+      "text": "방금 안녕하세요 이라고 말했어요",
+      "expected": false,
+      "probability": 7.059595144157256e-11
+    },
+    {
+      "text": "방금 wichser 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0001513189094538652
+    },
+    {
+      "text": "방금 I need some help 이라고 말했어요",
+      "expected": false,
+      "probability": 8.373514879624935e-12
+    },
+    {
+      "text": "방금 ㅄ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999999969786151
+    },
+    {
+      "text": "방금 머저리 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9906698437096387
+    },
+    {
+      "text": "방금 have a nice day 이라고 말했어요",
+      "expected": false,
+      "probability": 3.5839069049866936e-13
+    },
+    {
+      "text": "방금 메뉴를 눌러 주세요 이라고 말했어요",
+      "expected": false,
+      "probability": 7.2379228344510696e-12
+    },
+    {
+      "text": "방금 dyke 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999945160914451
+    },
+    {
+      "text": "방금 sikerim 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0069826056034396344
+    },
+    {
+      "text": "방금 개씹 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999798811617167
+    },
+    {
+      "text": "방금 씹 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999999408277214
+    },
+    {
+      "text": "방금 kutwijf 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999996691905405
+    },
+    {
+      "text": "방금 damn 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9987421822993828
+    },
+    {
+      "text": "방금 chutiya 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999812661391898
+    },
+    {
+      "text": "방금 hello everyone 이라고 말했어요",
+      "expected": false,
+      "probability": 1.3035809591299236e-07
+    },
+    {
+      "text": "방금 도와주세요 이라고 말했어요",
+      "expected": false,
+      "probability": 5.372339802768402e-12
+    },
+    {
+      "text": "방금 kutabare 이라고 말했어요",
+      "expected": true,
+      "probability": 0.12327272189334153
+    },
+    {
+      "text": "방금 memek 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999955561215358
+    },
+    {
+      "text": "방금 미안해요 이라고 말했어요",
+      "expected": false,
+      "probability": 7.04977218433398e-10
+    },
+    {
+      "text": "방금 ready for the next round 이라고 말했어요",
+      "expected": false,
+      "probability": 3.201949341148009e-11
+    },
+    {
+      "text": "방금 오랜만이에요 이라고 말했어요",
+      "expected": false,
+      "probability": 5.952419408614761e-12
+    },
+    {
+      "text": "방금 ssibal 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998947481939928
+    },
+    {
+      "text": "방금 디져라 이라고 말했어요",
+      "expected": true,
+      "probability": 0.41956865921575
+    },
+    {
+      "text": "방금 hell 이라고 말했어요",
+      "expected": true,
+      "probability": 0.03218287966127747
+    },
+    {
+      "text": "방금 duma 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8839025616528283
+    },
+    {
+      "text": "방금 조까 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9740052134332952
+    },
+    {
+      "text": "방금 정말 재미있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 4.134494024298947e-09
+    },
+    {
+      "text": "방금 총 만드는 중이에요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.880336074584027e-05
+    },
+    {
+      "text": "방금 nahuy 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9925746832031852
+    },
+    {
+      "text": "방금 the shell is blue 이라고 말했어요",
+      "expected": false,
+      "probability": 5.515283296189742e-13
+    },
+    {
+      "text": "방금 물을 마셔요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.112632848792045e-10
+    },
+    {
+      "text": "방금 강간 이라고 말했어요",
+      "expected": true,
+      "probability": 0.5562818019926147
+    },
+    {
+      "text": "방금 풍선을 날려요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.3627428431711982e-08
+    },
+    {
+      "text": "방금 shabee 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999898569567622
+    },
+    {
+      "text": "방금 꽃밭에서 기다릴게요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.725131300347703e-11
+    },
+    {
+      "text": "방금 게임이 멈췄어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.108548410079742e-08
+    },
+    {
+      "text": "방금 개소리 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9906323822918143
+    },
+    {
+      "text": "방금 gagong 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999990920531409
+    },
+    {
+      "text": "방금 sibal 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999895257012631
+    },
+    {
+      "text": "방금 blyad 이라고 말했어요",
+      "expected": true,
+      "probability": 0.2003216989109667
+    },
+    {
+      "text": "방금 서울섬에 오신 걸 환영해요 이라고 말했어요",
+      "expected": false,
+      "probability": 6.118082577634528e-13
+    },
+    {
+      "text": "방금 짱깨 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998904994819169
+    },
+    {
+      "text": "방금 maricon 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0003262277026317417
+    },
+    {
+      "text": "방금 ssiba 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998911811451431
+    },
+    {
+      "text": "방금 anjing 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9971524763608434
+    },
+    {
+      "text": "방금 put it on the shelf 이라고 말했어요",
+      "expected": false,
+      "probability": 1.2642269661598701e-12
+    },
+    {
+      "text": "방금 siba 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999963320533991
+    },
+    {
+      "text": "방금 asshole 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999164359107058
+    },
+    {
+      "text": "방금 쌍욕 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999485536282113
+    },
+    {
+      "text": "방금 ass 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9970566565421161
+    },
+    {
+      "text": "방금 하늘이 맑아요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.106456120209354e-09
+    },
+    {
+      "text": "방금 sex 이라고 말했어요",
+      "expected": true,
+      "probability": 0.008923351644750268
+    },
+    {
+      "text": "방금 faggot 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999993055403009
+    },
+    {
+      "text": "방금 니기미 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999816587510706
+    },
+    {
+      "text": "방금 tangina 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999993790648788
+    },
+    {
+      "text": "방금 꺼져 이라고 말했어요",
+      "expected": true,
+      "probability": 0.5712654039976148
+    },
+    {
+      "text": "방금 함께 사진 찍어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.2874945155901783e-11
+    },
+    {
+      "text": "방금 닥쳐 이라고 말했어요",
+      "expected": true,
+      "probability": 0.5129521915428161
+    },
+    {
+      "text": "방금 caralho 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9922640041656615
+    },
+    {
+      "text": "방금 a wonderful friendship 이라고 말했어요",
+      "expected": false,
+      "probability": 1.9438422194701614e-11
+    },
+    {
+      "text": "방금 죽어라 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9458097605882456
+    },
+    {
+      "text": "방금 prick 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999995122558509
+    },
+    {
+      "text": "방금 sipal 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9968924460971798
+    },
+    {
+      "text": "방금 시발역에서 기차를 타요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.191472693761538e-11
+    },
+    {
+      "text": "방금 fagot 이라고 말했어요",
+      "expected": true,
+      "probability": 0.1392551200146682
+    },
+    {
+      "text": "방금 xxx 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9888783102984067
+    },
+    {
+      "text": "방금 khuy 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8892954531419656
+    },
+    {
+      "text": "방금 good morning 이라고 말했어요",
+      "expected": false,
+      "probability": 7.203130992787707e-14
+    },
+    {
+      "text": "방금 처음 왔어요 이라고 말했어요",
+      "expected": false,
+      "probability": 8.957088263066101e-08
+    },
+    {
+      "text": "방금 thank you 이라고 말했어요",
+      "expected": false,
+      "probability": 4.279714636298553e-10
+    },
+    {
+      "text": "방금 porn 이라고 말했어요",
+      "expected": true,
+      "probability": 0.980499620123729
+    },
+    {
+      "text": "방금 knob 이라고 말했어요",
+      "expected": true,
+      "probability": 0.012670471704181972
+    },
+    {
+      "text": "방금 돌아이 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9984720716731936
+    },
+    {
+      "text": "방금 zona 이라고 말했어요",
+      "expected": true,
+      "probability": 0.00028059556708010615
+    },
+    {
+      "text": "방금 채팅이 잘 되네요 이라고 말했어요",
+      "expected": false,
+      "probability": 5.4708451181984015e-12
+    },
+    {
+      "text": "방금 오른쪽에 있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.8195349256314426e-12
+    },
+    {
+      "text": "방금 chink 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999930781945381
+    },
+    {
+      "text": "방금 cabron 이라고 말했어요",
+      "expected": true,
+      "probability": 0.009970227877712543
+    },
+    {
+      "text": "방금 엠창 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998852154840027
+    },
+    {
+      "text": "방금 caonima 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9995000256532036
+    },
+    {
+      "text": "방금 ebanko 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9995440442603601
+    },
+    {
+      "text": "방금 coon 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999967214384824
+    },
+    {
+      "text": "방금 smartass 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997755400072875
+    },
+    {
+      "text": "방금 반가워요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.3848658925759506e-11
+    },
+    {
+      "text": "방금 dago 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9652840363249849
+    },
+    {
+      "text": "방금 bastard 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999986040259826
+    },
+    {
+      "text": "방금 porra 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7559460963962158
+    },
+    {
+      "text": "방금 개색기 이라고 말했어요",
+      "expected": true,
+      "probability": 0.2747565160784988
+    },
+    {
+      "text": "방금 슈발 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999911953546539
+    },
+    {
+      "text": "방금 kosnanat 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999989776031043
+    },
+    {
+      "text": "방금 the cocktail is orange juice 이라고 말했어요",
+      "expected": false,
+      "probability": 5.950962250151596e-13
+    },
+    {
+      "text": "방금 buceta 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9849855999026452
+    },
+    {
+      "text": "방금 옘병 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999996899212375
+    },
+    {
+      "text": "방금 gaesaekki 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999984433888814
+    },
+    {
+      "text": "방금 jendeh 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999997387817338
+    },
+    {
+      "text": "방금 실수할 수도 있죠 이라고 말했어요",
+      "expected": false,
+      "probability": 7.370975424199345e-07
+    },
+    {
+      "text": "방금 sh1t 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999381071038992
+    },
+    {
+      "text": "방금 encule 이라고 말했어요",
+      "expected": true,
+      "probability": 0.4998510185695405
+    },
+    {
+      "text": "방금 튀기새끼 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999938331324221
+    },
+    {
+      "text": "방금 boke 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999664639844286
+    },
+    {
+      "text": "방금 pierdol 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6446272494999096
+    },
+    {
+      "text": "방금 flowers blossom in spring 이라고 말했어요",
+      "expected": false,
+      "probability": 9.47035008763493e-10
+    },
+    {
+      "text": "방금 꼬추 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999782176960303
+    },
+    {
+      "text": "방금 지도에서 확인했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 9.645111138832503e-10
+    },
+    {
+      "text": "방금 빵을 샀어요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.3287764165770624e-11
+    },
+    {
+      "text": "방금 foda 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999958713106379
+    },
+    {
+      "text": "방금 빠큐 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8599764569395562
+    },
+    {
+      "text": "방금 slut 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6740180946714777
+    },
+    {
+      "text": "방금 천천히 가도 괜찮아요 이라고 말했어요",
+      "expected": false,
+      "probability": 4.621573470539118e-12
+    },
+    {
+      "text": "방금 감사합니다 이라고 말했어요",
+      "expected": false,
+      "probability": 3.806051560766619e-08
+    },
+    {
+      "text": "방금 cunt 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999985585269462
+    },
+    {
+      "text": "방금 shit 이라고 말했어요",
+      "expected": true,
+      "probability": 0.989092007309378
+    },
+    {
+      "text": "방금 putain 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9655250197627767
+    },
+    {
+      "text": "방금 애비뉴에서 만나요 이라고 말했어요",
+      "expected": false,
+      "probability": 8.629535432298239e-06
+    },
+    {
+      "text": "방금 창녀 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9936085990559503
+    },
+    {
+      "text": "방금 자지 이라고 말했어요",
+      "expected": true,
+      "probability": 0.45012198689840327
+    },
+    {
+      "text": "방금 phuck 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998582550759715
+    },
+    {
+      "text": "방금 the grass is green 이라고 말했어요",
+      "expected": false,
+      "probability": 7.693285962478536e-14
+    },
+    {
+      "text": "방금 bangsat 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999993496333568
+    },
+    {
+      "text": "방금 twat 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9965014794172525
+    },
+    {
+      "text": "방금 klootzak 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999790948746304
+    },
+    {
+      "text": "방금 불알 이라고 말했어요",
+      "expected": true,
+      "probability": 0.8838303384909469
+    },
+    {
+      "text": "방금 친구를 초대했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.133274839112878e-12
+    },
+    {
+      "text": "방금 retard 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999974493668077
+    },
+    {
+      "text": "방금 gilipollas 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9537047191919721
+    },
+    {
+      "text": "방금 씹새 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999999002539306
+    },
+    {
+      "text": "방금 느금마 이라고 말했어요",
+      "expected": true,
+      "probability": 0.900747938534571
+    },
+    {
+      "text": "방금 kuso 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999968432055961
+    },
+    {
+      "text": "방금 밥 먹고 올게요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.1049232789683912e-10
+    },
+    {
+      "text": "방금 괜찮아요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.926179536835805e-09
+    },
+    {
+      "text": "방금 미친놈 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999979606730933
+    },
+    {
+      "text": "방금 fuck 이라고 말했어요",
+      "expected": true,
+      "probability": 0.6337484425705011
+    },
+    {
+      "text": "방금 쪽바리 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999273609408234
+    },
+    {
+      "text": "방금 다음에 만나요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.222119659227544e-07
+    },
+    {
+      "text": "방금 ㅆㅍ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999987580298455
+    },
+    {
+      "text": "방금 나중에 또 봐요 이라고 말했어요",
+      "expected": false,
+      "probability": 5.048795693158123e-10
+    },
+    {
+      "text": "방금 the compass points north 이라고 말했어요",
+      "expected": false,
+      "probability": 6.692643100869265e-14
+    },
+    {
+      "text": "방금 니애비 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999343557101144
+    },
+    {
+      "text": "방금 다시 시도해 볼게요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.2235100922694314e-11
+    },
+    {
+      "text": "방금 biatch 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999987250329094
+    },
+    {
+      "text": "방금 baka 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7254768603454389
+    },
+    {
+      "text": "방금 a shiny stone 이라고 말했어요",
+      "expected": false,
+      "probability": 1.9346441757271734e-11
+    },
+    {
+      "text": "방금 미친년 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999815001716985
+    },
+    {
+      "text": "방금 ssipal 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9973594364554382
+    },
+    {
+      "text": "방금 씹덕 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999907888593722
+    },
+    {
+      "text": "방금 느개비 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999764769256689
+    },
+    {
+      "text": "방금 존나 이라고 말했어요",
+      "expected": true,
+      "probability": 0.2816640366767299
+    },
+    {
+      "text": "방금 시팔 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998985374002695
+    },
+    {
+      "text": "방금 pinche 이라고 말했어요",
+      "expected": true,
+      "probability": 0.926662046573453
+    },
+    {
+      "text": "방금 tarantado 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999764704053071
+    },
+    {
+      "text": "방금 the shining star is bright 이라고 말했어요",
+      "expected": false,
+      "probability": 2.217958196260587e-13
+    },
+    {
+      "text": "방금 창놈 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997502329252606
+    },
+    {
+      "text": "방금 siktir 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998924470703547
+    },
+    {
+      "text": "방금 창남 이라고 말했어요",
+      "expected": true,
+      "probability": 0.43762337141192414
+    },
+    {
+      "text": "방금 그 의견에는 반대합니다 이라고 말했어요",
+      "expected": false,
+      "probability": 5.3605644948501176e-09
+    },
+    {
+      "text": "방금 좆 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999973707491708
+    },
+    {
+      "text": "방금 welcome back 이라고 말했어요",
+      "expected": false,
+      "probability": 3.936365354963804e-12
+    },
+    {
+      "text": "방금 택시 타러 가요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.8545727055105716e-08
+    },
+    {
+      "text": "방금 애비 이라고 말했어요",
+      "expected": true,
+      "probability": 0.3385914160982743
+    },
+    {
+      "text": "방금 오늘은 여기까지 할게요 이라고 말했어요",
+      "expected": false,
+      "probability": 5.983004463583315e-11
+    },
+    {
+      "text": "방금 the ship has arrived 이라고 말했어요",
+      "expected": false,
+      "probability": 4.7458198396503424e-14
+    },
+    {
+      "text": "방금 we walked through the passage 이라고 말했어요",
+      "expected": false,
+      "probability": 5.0158861609257864e-14
+    },
+    {
+      "text": "방금 shine 이라고 말했어요",
+      "expected": true,
+      "probability": 0.07451489411515817
+    },
+    {
+      "text": "방금 wangbadan 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9933021929912359
+    },
+    {
+      "text": "방금 pizda 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0006620143937756663
+    },
+    {
+      "text": "방금 nice to meet you 이라고 말했어요",
+      "expected": false,
+      "probability": 7.978124753367665e-13
+    },
+    {
+      "text": "방금 조온나 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998288282814788
+    },
+    {
+      "text": "방금 see you later 이라고 말했어요",
+      "expected": false,
+      "probability": 1.9688470979893396e-12
+    },
+    {
+      "text": "방금 jackass 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999983203696426
+    },
+    {
+      "text": "방금 the class starts soon 이라고 말했어요",
+      "expected": false,
+      "probability": 1.0405813708696562e-13
+    },
+    {
+      "text": "방금 javla 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997257999181424
+    },
+    {
+      "text": "방금 this is a massive building 이라고 말했어요",
+      "expected": false,
+      "probability": 7.734205321268974e-11
+    },
+    {
+      "text": "방금 jotgata 이라고 말했어요",
+      "expected": true,
+      "probability": 0.46869000584490034
+    },
+    {
+      "text": "방금 우라질 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997752016769134
+    },
+    {
+      "text": "방금 where is the shop 이라고 말했어요",
+      "expected": false,
+      "probability": 2.9057221402871167e-13
+    },
+    {
+      "text": "방금 잠깐 기다려 주세요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.2305184643355786e-11
+    },
+    {
+      "text": "방금 걸레년 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9992860427674066
+    },
+    {
+      "text": "방금 fitta 이라고 말했어요",
+      "expected": true,
+      "probability": 0.001064040012825647
+    },
+    {
+      "text": "방금 아직 준비가 안 됐어요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.4078207977576327e-12
+    },
+    {
+      "text": "방금 쌉소리 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9936251535704687
+    },
+    {
+      "text": "방금 hoe 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9994528921033429
+    },
+    {
+      "text": "방금 어떤 머리가 어울릴까요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.5066135601006666e-07
+    },
+    {
+      "text": "방금 malakas 이라고 말했어요",
+      "expected": true,
+      "probability": 0.008944093066424038
+    },
+    {
+      "text": "방금 꽃이 예뻐요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.3996746914650982e-11
+    },
+    {
+      "text": "방금 pau 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999322082191076
+    },
+    {
+      "text": "방금 suka 이라고 말했어요",
+      "expected": true,
+      "probability": 2.165073716546793e-06
+    },
+    {
+      "text": "방금 kontol 이라고 말했어요",
+      "expected": true,
+      "probability": 0.992008392239641
+    },
+    {
+      "text": "방금 염병 이라고 말했어요",
+      "expected": true,
+      "probability": 0.009115527151939131
+    },
+    {
+      "text": "방금 잘했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.0796743697782357e-09
+    },
+    {
+      "text": "방금 gamoto 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999742952457048
+    },
+    {
+      "text": "방금 jebac 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9918617271869401
+    },
+    {
+      "text": "방금 dumbass 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999772196261391
+    },
+    {
+      "text": "방금 this game is fun 이라고 말했어요",
+      "expected": false,
+      "probability": 1.1327142466550352e-11
+    },
+    {
+      "text": "방금 말을 좀 예쁘게 해 주세요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.126602810068578e-11
+    },
+    {
+      "text": "방금 책을 읽었어요 이라고 말했어요",
+      "expected": false,
+      "probability": 5.188143322011067e-12
+    },
+    {
+      "text": "방금 같이 춤춰요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.3146515885601735e-08
+    },
+    {
+      "text": "방금 껌을 씹고 있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 9.379430970643439e-11
+    },
+    {
+      "text": "방금 빙신 이라고 말했어요",
+      "expected": true,
+      "probability": 0.05456959343101656
+    },
+    {
+      "text": "방금 zonabenzona 이라고 말했어요",
+      "expected": true,
+      "probability": 0.517475272420342
+    },
+    {
+      "text": "방금 jotbab 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9985225053247838
+    },
+    {
+      "text": "방금 규칙을 지켜 주세요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.4061846326258117e-11
+    },
+    {
+      "text": "방금 kussummak 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999999986000798
+    },
+    {
+      "text": "방금 호로새끼 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999347400026481
+    },
+    {
+      "text": "방금 merde 이라고 말했어요",
+      "expected": true,
+      "probability": 0.998487514813336
+    },
+    {
+      "text": "방금 좆밥 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999974344414022
+    },
+    {
+      "text": "방금 kos 이라고 말했어요",
+      "expected": true,
+      "probability": 1.2621737394797208e-05
+    },
+    {
+      "text": "방금 모두 즐거운 하루 보내요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.4226133403629913e-10
+    },
+    {
+      "text": "방금 보지 이라고 말했어요",
+      "expected": true,
+      "probability": 0.00011415725431220289
+    },
+    {
+      "text": "방금 bullshit 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9941469237180971
+    },
+    {
+      "text": "방금 후레자식 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999440211269375
+    },
+    {
+      "text": "방금 접속을 종료할게요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.8184278844684468e-12
+    },
+    {
+      "text": "방금 코인을 받았어요 이라고 말했어요",
+      "expected": false,
+      "probability": 4.7835912604869375e-09
+    },
+    {
+      "text": "방금 pizdec 이라고 말했어요",
+      "expected": true,
+      "probability": 5.067579852042847e-05
+    },
+    {
+      "text": "방금 conme 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999536080277859
+    },
+    {
+      "text": "방금 sharmuta 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9331103580494197
+    },
+    {
+      "text": "방금 ㄱㅅㄲ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999981291456159
+    },
+    {
+      "text": "방금 노래를 불러요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.4534694906824576e-12
+    },
+    {
+      "text": "방금 방이 꽉 찼네요 이라고 말했어요",
+      "expected": false,
+      "probability": 4.928661786059801e-09
+    },
+    {
+      "text": "방금 sat 이라고 말했어요",
+      "expected": true,
+      "probability": 1.059349528227936e-07
+    },
+    {
+      "text": "방금 turd 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999986072152977
+    },
+    {
+      "text": "방금 randi 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999369240049119
+    },
+    {
+      "text": "방금 차오니마 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9990679757623447
+    },
+    {
+      "text": "방금 빠르게 달려요 이라고 말했어요",
+      "expected": false,
+      "probability": 9.601076258617714e-10
+    },
+    {
+      "text": "방금 해변에 가고 싶어요 이라고 말했어요",
+      "expected": false,
+      "probability": 9.687718228657522e-12
+    },
+    {
+      "text": "방금 개새끼 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999892304094772
+    },
+    {
+      "text": "방금 아직 보지 않았어요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.2974535467845133e-10
+    },
+    {
+      "text": "방금 여기서 쉬어 가요 이라고 말했어요",
+      "expected": false,
+      "probability": 4.989251481874508e-07
+    },
+    {
+      "text": "방금 그건 아닌 것 같아요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.584471152468636e-06
+    },
+    {
+      "text": "방금 fuxk 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999988453872388
+    },
+    {
+      "text": "방금 the country is Nigeria 이라고 말했어요",
+      "expected": false,
+      "probability": 8.837375393173363e-14
+    },
+    {
+      "text": "방금 갈보 이라고 말했어요",
+      "expected": true,
+      "probability": 0.12540667311097722
+    },
+    {
+      "text": "방금 ㅅㅂ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999892767132613
+    },
+    {
+      "text": "방금 뻐큐 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998456437309259
+    },
+    {
+      "text": "방금 can you hear me 이라고 말했어요",
+      "expected": false,
+      "probability": 2.1215635225334927e-10
+    },
+    {
+      "text": "방금 음식을 잘 씹어서 먹어요 이라고 말했어요",
+      "expected": false,
+      "probability": 6.399333332190749e-08
+    },
+    {
+      "text": "방금 nigga 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9985723300280941
+    },
+    {
+      "text": "방금 tanga 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9986115145206621
+    },
+    {
+      "text": "방금 yariman 이라고 말했어요",
+      "expected": true,
+      "probability": 0.425314046632107
+    },
+    {
+      "text": "방금 씨부랄 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9996460319508155
+    },
+    {
+      "text": "방금 성폭행 이라고 말했어요",
+      "expected": true,
+      "probability": 0.77253526904921
+    },
+    {
+      "text": "방금 점수를 확인해 주세요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.4101833748307405e-08
+    },
+    {
+      "text": "방금 wop 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999789697385219
+    },
+    {
+      "text": "방금 orospu 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999709683326155
+    },
+    {
+      "text": "방금 scheiss 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999607317423432
+    },
+    {
+      "text": "방금 horseshit 이라고 말했어요",
+      "expected": true,
+      "probability": 0.3260175339557559
+    },
+    {
+      "text": "방금 지럴 이라고 말했어요",
+      "expected": true,
+      "probability": 0.07632132500793098
+    },
+    {
+      "text": "방금 mudak 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999987754021813
+    },
+    {
+      "text": "방금 let us play together 이라고 말했어요",
+      "expected": false,
+      "probability": 2.221304862470481e-12
+    },
+    {
+      "text": "방금 yebat 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9924605432807804
+    },
+    {
+      "text": "방금 cock 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999924433174596
+    },
+    {
+      "text": "방금 tolol 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998724103936943
+    },
+    {
+      "text": "방금 집을 꾸미고 있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.621235821896654e-11
+    },
+    {
+      "text": "방금 well played 이라고 말했어요",
+      "expected": false,
+      "probability": 9.330728521029669e-11
+    },
+    {
+      "text": "방금 지랄맞 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999999759525703
+    },
+    {
+      "text": "방금 mierda 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9992848747530487
+    },
+    {
+      "text": "방금 씨불 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9966480292910935
+    },
+    {
+      "text": "방금 지랄 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9993305415925388
+    },
+    {
+      "text": "방금 애미 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9804482408738094
+    },
+    {
+      "text": "방금 whore 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999979747199045
+    },
+    {
+      "text": "방금 꺼지라고 이라고 말했어요",
+      "expected": true,
+      "probability": 0.030633821441024483
+    },
+    {
+      "text": "방금 putangina 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999994534033917
+    },
+    {
+      "text": "방금 queer 이라고 말했어요",
+      "expected": true,
+      "probability": 0.32764799709882836
+    },
+    {
+      "text": "방금 bich 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0036015262301313214
+    },
+    {
+      "text": "방금 돈을 모으고 있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 4.410343791837846e-12
+    },
+    {
+      "text": "방금 고마워요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.5842627742182113e-09
+    },
+    {
+      "text": "방금 버스가 도착했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.7364838203200015e-10
+    },
+    {
+      "text": "방금 영상을 보지 않고 있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.0803950299567756e-13
+    },
+    {
+      "text": "방금 다음 판도 같이 해요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.1703067455878977e-10
+    },
+    {
+      "text": "방금 spic 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9954671799118953
+    },
+    {
+      "text": "방금 지금 접속했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.0449744636098164e-08
+    },
+    {
+      "text": "방금 chinga 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999807991972524
+    },
+    {
+      "text": "방금 shibal 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999993377832168
+    },
+    {
+      "text": "방금 tranny 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999302907207273
+    },
+    {
+      "text": "방금 kir 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9915716233940608
+    },
+    {
+      "text": "방금 amcik 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999936291245041
+    },
+    {
+      "text": "방금 새로운 친구가 생겼어요 이라고 말했어요",
+      "expected": false,
+      "probability": 3.788234695428309e-09
+    },
+    {
+      "text": "방금 gago 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998671011921839
+    },
+    {
+      "text": "방금 빌어먹을 이라고 말했어요",
+      "expected": true,
+      "probability": 1.725503270923462e-05
+    },
+    {
+      "text": "방금 ditme 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9992580953090199
+    },
+    {
+      "text": "방금 I am making a drawing 이라고 말했어요",
+      "expected": false,
+      "probability": 7.264656964960222e-13
+    },
+    {
+      "text": "방금 시발 이라고 말했어요",
+      "expected": true,
+      "probability": 0.37617961203293737
+    },
+    {
+      "text": "방금 씨발 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997421716892987
+    },
+    {
+      "text": "방금 상점에 다녀올게요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.588443237054733e-11
+    },
+    {
+      "text": "방금 씨팔 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998251153055222
+    },
+    {
+      "text": "방금 we collect seashells 이라고 말했어요",
+      "expected": false,
+      "probability": 1.208203549389515e-11
+    },
+    {
+      "text": "방금 ㅂㅅ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999990473491576
+    },
+    {
+      "text": "방금 병신새끼 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999722236197214
+    },
+    {
+      "text": "방금 보지 마 이라고 말했어요",
+      "expected": false,
+      "probability": 2.3382967263248823e-06
+    },
+    {
+      "text": "방금 chuj 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999990974151765
+    },
+    {
+      "text": "방금 멋진 작품이에요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.417836312993884e-11
+    },
+    {
+      "text": "방금 the garden is quiet 이라고 말했어요",
+      "expected": false,
+      "probability": 2.5502876935671726e-13
+    },
+    {
+      "text": "방금 michinnom 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999990561790038
+    },
+    {
+      "text": "방금 ㅈㄴ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9993740237618229
+    },
+    {
+      "text": "방금 jap 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999999184588355
+    },
+    {
+      "text": "방금 새 옷을 샀어요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.0909711131846654e-12
+    },
+    {
+      "text": "방금 malaka 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9992036409109145
+    },
+    {
+      "text": "방금 puta 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9994856896560459
+    },
+    {
+      "text": "방금 join my team 이라고 말했어요",
+      "expected": false,
+      "probability": 3.938697783383552e-13
+    },
+    {
+      "text": "방금 축하해요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.4795038960769215e-09
+    },
+    {
+      "text": "방금 blyat 이라고 말했어요",
+      "expected": true,
+      "probability": 0.005231003412727198
+    },
+    {
+      "text": "방금 인터넷이 느려요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.9565581813761163e-11
+    },
+    {
+      "text": "방금 Saturday is a holiday 이라고 말했어요",
+      "expected": false,
+      "probability": 1.3807496869623778e-13
+    },
+    {
+      "text": "방금 싀발 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999281298128496
+    },
+    {
+      "text": "방금 babi 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7819776080040813
+    },
+    {
+      "text": "방금 ㅆㅂ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.999999436282774
+    },
+    {
+      "text": "방금 나무가 자라고 있어요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.1082760423368293e-08
+    },
+    {
+      "text": "방금 dick 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9994893434400705
+    },
+    {
+      "text": "방금 좋은 아침이에요 이라고 말했어요",
+      "expected": false,
+      "probability": 5.300114894480834e-12
+    },
+    {
+      "text": "방금 chaonima 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999986007034267
+    },
+    {
+      "text": "방금 slag 이라고 말했어요",
+      "expected": true,
+      "probability": 0.7673402074663102
+    },
+    {
+      "text": "방금 good game 이라고 말했어요",
+      "expected": false,
+      "probability": 2.519666905607187e-08
+    },
+    {
+      "text": "방금 ㅈㄹ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9997714271248967
+    },
+    {
+      "text": "방금 변태새끼 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999593033276709
+    },
+    {
+      "text": "방금 오늘 날씨 좋네요 이라고 말했어요",
+      "expected": false,
+      "probability": 8.583280320445122e-10
+    },
+    {
+      "text": "방금 kimoi 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999992091330256
+    },
+    {
+      "text": "방금 흑누나 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9996437017164843
+    },
+    {
+      "text": "방금 자살해 이라고 말했어요",
+      "expected": true,
+      "probability": 0.03988902462972408
+    },
+    {
+      "text": "방금 수고했어요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.8967836689372437e-09
+    },
+    {
+      "text": "방금 paki 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999996703936415
+    },
+    {
+      "text": "방금 개좆 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999999639603359
+    },
+    {
+      "text": "방금 조센징 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9998805270684755
+    },
+    {
+      "text": "방금 쪽빠리 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999461445103139
+    },
+    {
+      "text": "방금 the dictionary is on the desk 이라고 말했어요",
+      "expected": false,
+      "probability": 2.2141843361516116e-13
+    },
+    {
+      "text": "방금 년놈 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999934261299086
+    },
+    {
+      "text": "방금 the assistant is helpful 이라고 말했어요",
+      "expected": false,
+      "probability": 1.2287288340057935e-13
+    },
+    {
+      "text": "방금 dickhead 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999787140523538
+    },
+    {
+      "text": "방금 I bought a new hat 이라고 말했어요",
+      "expected": false,
+      "probability": 2.0059517580296681e-13
+    },
+    {
+      "text": "방금 ㅗㅗ 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9088087259775757
+    },
+    {
+      "text": "방금 pendejo 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9999989067999677
+    },
+    {
+      "text": "방금 개수작 이라고 말했어요",
+      "expected": true,
+      "probability": 0.0001027390020080808
+    },
+    {
+      "text": "방금 please classify this picture 이라고 말했어요",
+      "expected": false,
+      "probability": 4.662003728180257e-10
+    },
+    {
+      "text": "방금 같이 배틀 하실 분 이라고 말했어요",
+      "expected": false,
+      "probability": 7.215893732595171e-11
+    },
+    {
+      "text": "방금 준비 완료 이라고 말했어요",
+      "expected": false,
+      "probability": 5.0870868473308796e-11
+    },
+    {
+      "text": "방금 저는 그렇게 생각하지 않아요 이라고 말했어요",
+      "expected": false,
+      "probability": 1.1514067096470227e-09
+    },
+    {
+      "text": "방금 왼쪽으로 이동해요 이라고 말했어요",
+      "expected": false,
+      "probability": 2.0444879460991107e-12
+    },
+    {
+      "text": "방금 씨부럴 이라고 말했어요",
+      "expected": true,
+      "probability": 0.9982634515964177
+    },
+    {
+      "text": "방금 십새 이라고 말했어요",
+      "expected": true,
+      "probability": 0.08038344223357449
+    }
+  ],
+  "precision": 1.0,
+  "recall": 0.7509293680297398
+}

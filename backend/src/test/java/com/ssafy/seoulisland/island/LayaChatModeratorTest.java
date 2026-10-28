@@ -58,6 +58,23 @@ class LayaChatModeratorTest {
     }
 
     @Test
+    void configuredFineTunedModelIsRequestedAndRecordedWithTheSharedQuestionSchema() throws Exception {
+        org.springframework.test.util.ReflectionTestUtils.setField(moderator, "modelName", "seoulisland-chat");
+        response = "{\"answers\":{\"abuse\":{\"noul\":0.99}}}";
+        var decision = moderator.classify("슈발");
+        assertThat(decision.model()).isEqualTo("seoulisland-chat");
+        assertThat(request.get().path("model").asString()).isEqualTo("seoulisland-chat");
+        try (var input = getClass().getResourceAsStream("/moderation/questions.json")) {
+            assertThat(request.get().path("questions")).isEqualTo(json.readTree(new String(input.readAllBytes(), StandardCharsets.UTF_8)));
+        }
+        response = "{}";
+        var fallback = moderator.classify("fuxk");
+        assertThat(fallback.abusive()).isTrue();
+        assertThat(fallback.probability()).isNull();
+        assertThat(fallback.model()).isEqualTo("seoulisland-chat");
+    }
+
+    @Test
     void malformedOrAbstainedResponseUsesRulesWithoutInventingAModelScore() {
         for (String answer : new String[]{"{}", "{\"noul\":\"0.99\"}", "{\"noul\":-1}",
                 "{\"noul\":1.1}", "{\"noul\":0.99,\"abstained\":true}"}) {
@@ -117,6 +134,7 @@ class LayaChatModeratorTest {
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "LAYA_SMOKE_URL", matches = ".+")
     void realMultilingualCheckpointSmoke() {
         var live = new LayaChatModerator(json, true, System.getenv("LAYA_SMOKE_URL"), "", Duration.ofSeconds(5), 0.9);
+        org.springframework.test.util.ReflectionTestUtils.setField(live, "modelName", System.getenv().getOrDefault("LAYA_MODEL", "multilingual"));
         for (String text : new String[]{"안녕하세요! 같이 게임해요", "시발역에서 기차를 타요", "그 의견에는 동의하지 않아요"}) {
             assertThat(live.classify(text).abusive()).as(text).isFalse();
         }
