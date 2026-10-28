@@ -67,13 +67,13 @@ function tagTexture(number: number, name: string, color: number): THREE.CanvasTe
   g.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
   roundRect(g, 6, 10, 52, 44, isle ? 22 : 10);
   g.fill();
-  g.font = isle ? '30px "Jua", sans-serif' : '900 30px "Arial Black", Arial, sans-serif';
+  g.font = isle ? '30px "Jua", "Gothic A1", sans-serif' : '900 30px "Arial Black", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const light = ((color >> 16) & 255) * 0.3 + ((color >> 8) & 255) * 0.59 + (color & 255) * 0.11 > 150;
   g.fillStyle = light ? '#141518' : '#ffffff';
   g.fillText(String(number), 32, 33);
-  g.font = '700 26px "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  g.font = '700 26px "Jua", "Gothic A1", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   g.textAlign = 'left';
   g.fillStyle = isle ? '#6b4f2e' : '#ffffff';
   g.fillText(name.length > 9 ? `${name.slice(0, 8)}…` : name, 68, 34);

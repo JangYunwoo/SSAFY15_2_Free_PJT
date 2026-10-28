@@ -7,7 +7,7 @@ function keyTexture(k) {
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const g = c.getContext('2d');
   g.fillStyle = '#3f1d0b'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#fff3d0'; g.fillRect(3, 3, 26, 26);
-  g.fillStyle = '#3f1d0b'; g.font = '22px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k, 16, 18);
+  g.fillStyle = '#3f1d0b'; g.font = '22px Jua, "Gothic A1", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k, 16, 18);
   return canvasTexture(c);
 }
 import { sfx } from '../sfx.js';

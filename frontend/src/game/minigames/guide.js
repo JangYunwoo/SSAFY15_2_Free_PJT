@@ -99,7 +99,7 @@ export class GuideGame extends MiniGame {
       for (const r of roads) { g.strokeStyle = r.color; g.lineCap = r.cap; g.lineWidth = Math.max(r.width, 1 / k); g.stroke(r.path); }
       g.restore();
     }
-    g.font = '13px Jua'; g.textAlign = 'center';
+    g.font = '13px Jua, "Gothic A1", sans-serif'; g.textAlign = 'center';
     for (const n of ['북', '동', '남', '서']) { const [x, y] = { 북: [cv.width / 2, 16], 동: [cv.width - 12, cv.height / 2], 남: [cv.width / 2, cv.height - 6], 서: [12, cv.height / 2] }[n]; g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(n, x, y); g.fillStyle = '#3a2410'; g.fillText(n, x, y); }
     const ox = sx(ORIGIN[0]), oy = sy(ORIGIN[1]);
     if (target) {

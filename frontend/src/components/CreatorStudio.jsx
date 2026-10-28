@@ -54,11 +54,11 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
     const g = guideRef.current.getContext('2d'), S = ART_SIZE;
     g.clearRect(0, 0, S, S);
     g.setLineDash([6, 6]); g.lineWidth = 2; g.strokeStyle = 'rgba(107,79,46,0.35)';
-    g.font = '12px Jua, sans-serif'; g.fillStyle = 'rgba(107,79,46,0.45)'; g.textAlign = 'center';
+    g.font = '12px Jua, "Gothic A1", sans-serif'; g.fillStyle = 'rgba(107,79,46,0.45)'; g.textAlign = 'center';
     if (kind === 'top') { g.beginPath(); g.arc(S / 2, 0, S * 0.16, 0, Math.PI); g.stroke(); g.fillText('목둘레', S / 2, S * 0.22); }
     else { g.beginPath(); g.moveTo(8, S - 6); g.lineTo(S - 8, S - 6); g.stroke(); g.fillText('바닥 (여기에 닿게 그려요)', S / 2, S - 12); }
     // 자동차: 그림 왼쪽이 차 앞 (AI 생성이 그림 왼쪽을 앞(+z)으로 봄 · 차 만들기 판과 같은 표시)
-    if (kind === 'car') { g.font = '13px Jua, sans-serif'; g.textAlign = 'left'; g.fillText(FRONT_LABEL, 6, 18); g.textAlign = 'right'; g.fillText(BACK_LABEL, S - 6, 18); }
+    if (kind === 'car') { g.font = '13px Jua, "Gothic A1", sans-serif'; g.textAlign = 'left'; g.fillText(FRONT_LABEL, 6, 18); g.textAlign = 'right'; g.fillText(BACK_LABEL, S - 6, 18); }
   }, [kind]);
 
   const ctx = () => canvasRef.current.getContext('2d', { willReadFrequently: true });

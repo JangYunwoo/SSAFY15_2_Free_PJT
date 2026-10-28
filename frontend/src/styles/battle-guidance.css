@@ -1,6 +1,6 @@
 /* Approved U-2 choice tray + tutorial entry and U-1 in-training card. */
 .battle-guidance-safe { position:absolute; inset:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); visibility:hidden; pointer-events:none; }
-.battle-upgrade-u2,.battle-intro-u2,.battle-training-u1 { --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38; --font:'Jua',sans-serif; color:var(--fg); background:var(--panel); font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--font); }
+.battle-upgrade-u2,.battle-intro-u2,.battle-training-u1 { --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38; --font:'Jua', 'Gothic A1',sans-serif; color:var(--fg); background:var(--panel); font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--font); }
 #miniOverlay>.battle-upgrade-u2 {
   position:absolute; inset:auto; transform:none; width:min(680px,calc(100% - 28px)); max-height:44dvh;
   left:50%; top:60%; margin:0; padding:16px; box-sizing:border-box; overflow:auto; overscroll-behavior:contain;

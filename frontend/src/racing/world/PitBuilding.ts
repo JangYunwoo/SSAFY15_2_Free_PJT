@@ -107,7 +107,7 @@ export function buildPitBuilding(
   g.fillStyle = C.green;
   g.fillRect(0, gH, W, 3);
   g.fillStyle = C.text;
-  g.font = isl ? `${Math.round(fH * 0.66)}px Jua, sans-serif` : `900 ${Math.round(fH * 0.62)}px "Arial Black", Arial, sans-serif`;
+  g.font = isl ? `${Math.round(fH * 0.66)}px Jua, "Gothic A1", sans-serif` : `900 ${Math.round(fH * 0.62)}px "Arial Black", Arial, sans-serif`;
   g.textBaseline = 'middle';
   const label = `${title.toUpperCase()}     `;
   const step = g.measureText(label).width;

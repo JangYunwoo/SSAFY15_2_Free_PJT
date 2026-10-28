@@ -151,7 +151,7 @@ export class KpopGame extends MiniGame {
     const { g, c, tex } = this.led;
     for (let x = 0; x < c.width; x += 4) { g.fillStyle = `hsl(${(x * 4 + t * 120) % 360},90%,${30 + flash * 25}%)`; g.fillRect(x, 0, 4, c.height); }
     g.fillStyle = 'rgba(10,6,20,.55)'; g.fillRect(0, 9, c.width, 14);
-    g.fillStyle = '#ffffff'; g.font = '11px Jua, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff'; g.font = '11px Jua, "Gothic A1", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('GANGNAM K-POP', c.width / 2, 16);
     tex.needsUpdate = true;
   }

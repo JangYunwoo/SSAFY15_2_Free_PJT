@@ -1,7 +1,7 @@
 /* Approved R-3 result + R-1 confirmed history, in the Seoul Island A palette. */
 .battle-result-r3,.battle-history-r1 {
   --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38;
-  --font:'Jua',sans-serif; --green:#7fcb98; --accent:#f2a73b;
+  --font:'Jua', 'Gothic A1',sans-serif; --green:#7fcb98; --accent:#f2a73b;
   color:var(--fg); background:var(--panel); font:calc(18px * var(--battle-round-scale,1))/1.5 var(--font);
 }
 #miniOverlay>:is(.battle-result-r3,.battle-history-r1) {

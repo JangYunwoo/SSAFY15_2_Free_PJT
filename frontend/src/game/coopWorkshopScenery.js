@@ -54,7 +54,7 @@ export function buildWorkshopScenery() {
   if(typeof document!=='undefined'){
     const canvas=document.createElement('canvas');canvas.width=1560;canvas.height=104;
     const ctx=canvas.getContext('2d');ctx.fillStyle='#527e75';ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.fillStyle='#fff3d0';ctx.font='bold 76px Jua, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#fff3d0';ctx.font='bold 76px Jua, "Gothic A1", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText('섬으로 돌아가기',canvas.width/2,canvas.height/2,canvas.width-120);
     const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
     const material=new THREE.MeshBasicMaterial({map,toneMapped:false});
