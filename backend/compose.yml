@@ -1,5 +1,10 @@
-# backend 내부에서 독립 실행. 루트 compose.yml과 같은 DB/볼륨을 사용합니다.
+# backend 내부에서 독립 실행. 루트 compose.yml과 같은 DB·Laya/볼륨을 사용합니다.
 services:
+  laya:
+    extends:
+      file: ../compose.yml
+      service: laya
+    build: ../chat-moderation
   postgres:
     image: postgres:16
     container_name: seoulisland-postgres
@@ -19,5 +24,7 @@ services:
       timeout: 3s
       retries: 20
 volumes:
+  laya-cache:
+    name: seoulisland-laya-cache
   postgres-data:
     name: seoulisland-postgres-data
