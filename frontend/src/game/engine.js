@@ -3270,7 +3270,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     npcDriving.delete('rangi');
     npcPoseSent.delete('rangi');
     const now = performance.now();
-    if (rangi && now >= mainStoryJourneyAt) {
+    if (rangi && !mainStory.following()) {
+      // '그만 따라와도 돼': 따라가던 자리에 그대로 서 있음 (다시 말을 걸어 '다시 같이 가자'로 동행)
+      if (rangi.npc.walker.followId === '__main_story_player__') rangi.npc.walker.stage({ x: rangi.npc.x, z: rangi.npc.z });
+    } else if (rangi && now >= mainStoryJourneyAt) {
       mainStoryJourneyAt = now + 2500;
       const gap = Math.hypot(rangi.npc.x - player.position.x, rangi.npc.z - player.position.z);
       if (gap > 28) rangi.npc.walker.summon('__main_story_player__', { x: player.position.x + 4, z: player.position.z + 1.5 }, { snap: guideSnap });
@@ -3536,6 +3539,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
               if (guide) { d.lines = [guide.speech]; d.i = 0; d.shown = 0; d.onboarding = { ...guide, speech: '' }; pushDialog(); return; }
             }
           }
+          else if (b.action === 'main_story_stay') { mainStory.setFollowing(false); closeDialog(); toast('김싸피가 여기서 기다려요. 다시 말을 걸면 같이 갈 수 있어요.'); return; }
+          else if (b.action === 'main_story_follow') { mainStory.setFollowing(true); mainStoryJourneyAt = 0; closeDialog(); toast('김싸피가 다시 따라와요.'); return; }
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
