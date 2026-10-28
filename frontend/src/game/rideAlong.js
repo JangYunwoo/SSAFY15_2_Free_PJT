@@ -68,6 +68,7 @@ export class RideAlong {
   constructor({ net }) {
     this.net = net;
     this.friends = new Set();
+    this.driving = false;
     this.clear();
   }
 
@@ -83,6 +84,18 @@ export class RideAlong {
   get riding() { return !!this.driver; }
 
   setFriends(names) { this.friends = new Set(names.filter(Boolean)); }
+
+  // 운전자 하차는 서버의 다음 move/ride 알림을 기다리지 않고 끝낸다.
+  setDriving(driving) {
+    const wasDriving = this.driving;
+    this.driving = driving;
+    if (driving) return;
+    // 수락 직후라 아직 riders가 비어 있어도 서버의 탑승을 끝내야 한다.
+    if (wasDriving || this.hasRiders) this.net.send({ t: 'ride.leave' });
+    if (this.req) this.net.send({ t: 'ride.answer', req: this.req.req, ok: false });
+    this.riders = []; this.riderNames = []; this.req = null;
+    this.publish();
+  }
 
   ask(target) {
     if (this.asking || this.riding) return;
@@ -131,14 +144,17 @@ export class RideAlong {
         toast('차에서 내렸어요');
       }
       if (m.driver === me) {
+        // 하차 전에 전송된 탑승 알림이 뒤늦게 와도 동승 UI를 되살리지 않는다.
+        if (!this.driving && riders.length) this.net.send({ t: 'ride.leave' });
         const before = this.riders;
-        this.riders = riders; this.riderNames = riders.map(nameOf);
-        const on = riders.filter((id) => !before.includes(id)), off = before.filter((id) => !riders.includes(id));
+        this.riders = this.driving ? riders : []; this.riderNames = this.riders.map(nameOf);
+        const on = this.riders.filter((id) => !before.includes(id)), off = before.filter((id) => !this.riders.includes(id));
         if (on.length) toast(`👥 ${on.map(nameOf).join(', ')}님이 탔어요`);
-        else if (off.length) toast(riders.length ? '동승자가 내렸어요' : '동승자가 모두 내렸어요');
+        else if (off.length) toast(this.hasRiders ? '동승자가 내렸어요' : '동승자가 모두 내렸어요');
       }
     } else if (m.t === 'ride.req') {
-      this.req = { req: m.req, from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
+      if (this.driving) this.req = { req: m.req, from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
+      else this.net.send({ t: 'ride.answer', req: m.req, ok: false });
     } else if (m.t === 'ride.req.gone') {
       if (this.req?.req === m.req) this.req = null;
     } else if (m.t === 'ride.denied') {
