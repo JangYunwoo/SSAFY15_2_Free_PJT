@@ -47,6 +47,30 @@ test('Kimssafy speaks the current main-story guidance as the dialogue line', asy
   assert.match(source, /opened\.onboarding = \{ \.\.\.storyGuide, speech: '' \}/);
 });
 
+// Value: protects=the story answer replaces the empty strip below Kimssafy's bubble; fails_when=the global absolute choice style moves it back above the dialogue; why_new=main-story guidance intentionally clears secondary speech; seam=Dialog markup and CSS; no_claim=exact rendered pixels
+test('Kimssafy story answer sits in normal flow directly below the dialogue', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
+    const html = renderToStaticMarkup(React.createElement(Dialog, {
+      engine: { npcButton() {}, interact() {} },
+      dialog: {
+        name: '김싸피', tag: '#3F6FD8', text: '이제 큰 지도를 열어 봐.',
+        onboarding: { speech: '', mission: null, buttons: [{ action: 'main_story_accept', label: '지도를 열어볼게' }] },
+      },
+    }));
+    const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+
+    assert.match(html, /class="npc-onboarding answer-only"/);
+    assert.match(html, />지도를 열어볼게<\/button>/);
+    assert.doesNotMatch(html, /npc-onboarding-speech/);
+    assert.match(css, /\.npc-onboarding\.answer-only #dialogChoice\s*\{[^}]*position:\s*static;/);
+    assert.match(css, /\.npc-onboarding\.answer-only \.choice\s*\{[^}]*width:\s*100%;[^}]*text-align:\s*center;/);
+  } finally {
+    await vite.close();
+  }
+});
+
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
 test('phase completion renders the treasure, Bell reward, next phase, and content preview', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });

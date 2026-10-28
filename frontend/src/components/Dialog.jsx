@@ -41,7 +41,7 @@ export default function Dialog({ engine, dialog }) {
         </div>
       )}
       {dialog.onboarding && (
-        <div className="npc-onboarding" aria-label="김싸피 메인 스토리 안내">
+        <div className={`npc-onboarding${dialog.onboarding.speech ? '' : ' answer-only'}`} aria-label="김싸피 메인 스토리 안내">
           {dialog.onboarding.speech && <p className="npc-onboarding-speech">{dialog.onboarding.speech}</p>}
           <div id="dialogChoice" className="trip-choice">
             {dialog.onboarding.buttons.map((b) => <button key={b.action} type="button" className="choice" onClick={() => engine.npcButton(b)}>{b.label}</button>)}

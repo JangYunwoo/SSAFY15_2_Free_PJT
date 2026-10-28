@@ -602,6 +602,9 @@ button, input { font-family: inherit; color: inherit; }
 .npc-onboarding { margin-top: 10px; padding: 12px 16px; border-radius: 16px; background: rgba(255,250,240,.98); color: #2d251d; box-shadow: var(--shadow-md); }
 .npc-onboarding-speech { margin: 0; color: #2d251d; font-size: 15px; font-weight: 700; line-height: 1.5; white-space: pre-line; }
 .npc-onboarding #dialogChoice { right: 12px; }
+.npc-onboarding.answer-only { padding: 0; background: none; box-shadow: none; }
+.npc-onboarding.answer-only #dialogChoice { position: static; }
+.npc-onboarding.answer-only .choice { width: 100%; padding: 10px 22px; text-align: center; }
 #dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 #dialogTalk .heard { margin: 0 0 0 20px; font-size: 15px; opacity: .8; }
 #dialogTalk .heard b { margin-right: 8px; }
