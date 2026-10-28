@@ -859,19 +859,19 @@ function drawFace(g, look, closed) {
   });
   // 맑은 초록 눈 (세 번째 참고 사진): 동그란 흰자 + 윗눈꺼풀에 걸친 큰 초록 눈동자 (가장자리 진하고 가운데가 밝음 · 반사광 없음)
   //  + 가는 갈색 윗눈꺼풀 선 (코 쪽 끝은 눈 가운데 높이, 바깥 끝은 속눈썹 한 가닥으로 말려 올라감) + 바깥쪽을 따라 내려오는 가는 선
-  //  · 크기는 두 눈 사이 대비 너비 0.4 · 높이 0.36 (머리 곡면에 입힌 모습 기준)
+  //  · 크기는 두 눈 사이 대비 너비 0.42 · 높이 0.44 (머리 곡면에 입힌 모습 기준)
   const sage = (sx) => eyeAt(sx * 1.95, -0.4, () => {
-    const W = 0.66, H = 0.72, ix = -sx * 0.06, iy = -0.1;
+    const W = 0.7, H = 0.88, ix = -sx * 0.06, iy = -0.12;
     g.save(); ell(0, 0, W, H, '#f7f4ee'); g.clip();
-    const gr = g.createRadialGradient(ix, iy + 0.05, 0.05, ix, iy, 0.56);
+    const gr = g.createRadialGradient(ix, iy + 0.05, 0.05, ix, iy, 0.68);
     gr.addColorStop(0, '#93ad95'); gr.addColorStop(0.6, '#7a9580'); gr.addColorStop(1, '#55705d');
-    soft(() => { ell(ix, iy, 0.44, 0.56, gr); ell(ix, iy, 0.16, 0.21, '#3e5446'); });
+    soft(() => { ell(ix, iy, 0.5, 0.68, gr); ell(ix, iy, 0.18, 0.25, '#3e5446'); });
     soft(() => ell(0, -H, W * 1.1, 0.26, 'rgba(60,40,28,0.2)')); // 윗눈꺼풀 그늘
     g.restore();
     const lw = W * 1.02, lh = H * 1.04, ly = 0.02, ox = sx * lw * Math.cos(PI * 0.1), oy = ly - lh * Math.sin(PI * 0.1);
     g.save(); g.filter = 'blur(0.4px)'; g.lineCap = 'round';
     g.strokeStyle = '#5a3328';
-    g.beginPath(); g.ellipse(0, ly, lw, lh, 0, sx > 0 ? PI : PI * 1.1, sx > 0 ? PI * 1.9 : PI * 2); g.lineWidth = 0.14; g.stroke();
+    g.beginPath(); g.ellipse(0, ly, lw, lh, 0, sx > 0 ? PI : PI * 1.1, sx > 0 ? PI * 1.9 : PI * 2); g.lineWidth = 0.18; g.stroke();
     g.beginPath(); g.moveTo(ox, oy); g.quadraticCurveTo(ox + sx * 0.2, oy - 0.02, ox + sx * 0.3, oy - 0.3); g.lineWidth = 0.1; g.stroke(); // 속눈썹 한 가닥
     g.strokeStyle = '#6b4636';
     g.beginPath(); g.ellipse(0, 0, W, H, 0, sx > 0 ? PI * 1.92 : PI * 0.62, sx > 0 ? PI * 2.38 : PI * 1.08); g.lineWidth = 0.08; g.stroke();
@@ -902,12 +902,12 @@ function drawFace(g, look, closed) {
   });
   // 곁눈질 갈색 눈 (다섯 번째 참고 사진): 진한 갈색 테두리가 눈 전체를 감쌈 (위가 더 굵음) + 회백색 흰자 (위쪽이 그늘져 어두움)
   //  + 한쪽으로 쏠린 단색 갈색 눈동자 · 작은 동공 (두 눈 같은 방향 · 반사광 없음) + 바깥 위에 작게 말린 속눈썹 둘
-  //  · 크기는 두 눈 사이 대비 너비 0.47 · 높이 0.42 (머리 곡면에 입힌 모습 기준)
+  //  · 크기는 두 눈 사이 대비 너비 0.5 · 높이 0.48 (머리 곡면에 입힌 모습 기준)
   const glance = (sx) => eyeAt(sx * 1.95, -0.4, () => {
-    const W = 0.87, H = 0.9, ix = 0.33, iy = 0.02;
+    const W = 0.92, H = 1.05, ix = 0.35, iy = 0.02;
     g.save(); const sg = g.createLinearGradient(0, -H, 0, H); sg.addColorStop(0, '#c4c4cc'); sg.addColorStop(0.35, '#e4e4e9'); sg.addColorStop(1, '#ededf1');
     ell(0, 0, W, H, sg); g.clip();
-    soft(() => { ell(ix, iy, 0.7, 0.74, '#6f4838'); ell(ix, iy, 0.64, 0.68, '#84594a'); ell(ix - 0.04, iy + 0.02, 0.15, 0.17, '#3d2a22'); });
+    soft(() => { ell(ix, iy, 0.72, 0.86, '#6f4838'); ell(ix, iy, 0.66, 0.8, '#84594a'); ell(ix - 0.04, iy + 0.02, 0.16, 0.19, '#3d2a22'); });
     g.restore();
     g.save(); g.filter = 'blur(0.4px)'; g.strokeStyle = '#563628'; g.lineCap = 'round';
     g.beginPath(); g.ellipse(0, 0, W, H, 0, 0, TAU); g.lineWidth = 0.11; g.stroke();
