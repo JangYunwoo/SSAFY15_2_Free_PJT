@@ -105,6 +105,45 @@ class PlayerReportApiTest {
                 Integer.class, author.playerId())).isZero();
     }
 
+    @Test
+    void fallbackReportKeepsOriginalWithoutClaimingAModelProbability() {
+        var author = fx().member();
+        var id = UUID.randomUUID();
+        var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(author.playerId(), "m-fallback", "검증주민", "world", "ㅅㅂ", System.currentTimeMillis());
+        automaticReports.report(id, line, new com.ssafy.seoulisland.island.LayaChatModerator.Decision(true, null, "EXPLICIT_PROFANITY_FALLBACK"));
+        var evidence = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?", String.class, id));
+        assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isFalse();
+        assertThat(evidence.path("moderation").has("probability")).isFalse();
+        assertThat(evidence.path("moderation").path("basis").asString()).isEqualTo("EXPLICIT_PROFANITY_FALLBACK");
+        assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo("ㅅㅂ");
+    }
+
+    @Test
+    void 실제모델이_연결되지_않아도_정상채팅은_전달하고_욕설은_검열신고한다() throws Exception {
+        var offline = new com.ssafy.seoulisland.island.LayaChatModerator(JSON, true,
+                "http://127.0.0.1:1", "", java.time.Duration.ofMillis(100), 0.9);
+        when(moderator.enabled()).thenReturn(true);
+        when(moderator.classify(anyString())).thenAnswer(call -> offline.classify(call.getArgument(0)));
+        Who author = fx().member();
+        Listener sender = new Listener().open(author.cookie());
+        sender.await("welcome");
+        Listener reader = new Listener().open(fx().member().cookie());
+        reader.await("welcome");
+        sender.chat("모델 장애 중 정상 채팅");
+        sender.awaitChat("모델 장애 중 정상 채팅");
+        reader.awaitChat("모델 장애 중 정상 채팅");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_reports WHERE target_player_id = ?", Integer.class, author.playerId())).isZero();
+        Thread.sleep(550);
+        sender.chat("ㅅㅂ");
+        String censored = com.ssafy.seoulisland.island.LayaChatModerator.CENSORED;
+        sender.awaitChat(censored);
+        reader.awaitChat(censored);
+        var evidence = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE target_player_id = ?", String.class, author.playerId()));
+        assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isFalse();
+        assertThat(evidence.path("moderation").has("probability")).isFalse();
+        assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo("ㅅㅂ");
+    }
+
     private final List<WebSocketSession> sockets = new ArrayList<>();
 
     @AfterEach

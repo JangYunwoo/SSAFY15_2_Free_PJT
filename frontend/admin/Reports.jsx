@@ -148,7 +148,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         <dt>까닭</dt><dd>{REASON_LABEL[r.reason] || r.reason}{r.repeat > 1 ? ` (같은 신고자 ${r.repeat}번)` : ''}</dd>
         <dt>설명</dt><dd>{r.note || '-'}</dd>
         <dt>신고자</dt><dd>{r.reporterName}</dd>
-        {ev.moderation && <><dt>자동 판정</dt><dd>Laya · {ev.moderation.model} · 모델 욕설 점수 {Math.round(ev.moderation.probability * 100)}%{ev.moderation.basis === 'EXPLICIT_PROFANITY' ? ' · 명시적 욕설 보정 적용' : ''}</dd></>}
+        {ev.moderation && <><dt>자동 판정</dt><dd>Laya · {ev.moderation.model} · {Number.isFinite(ev.moderation.probability) ? `모델 욕설 점수 ${Math.round(ev.moderation.probability * 100)}%` : '모델 응답 없음 · 규칙 판정'}{ev.moderation.basis?.startsWith('EXPLICIT_PROFANITY') ? ' · 명시적 욕설 보정 적용' : ''}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
         <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>

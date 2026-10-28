@@ -9,7 +9,9 @@ import { FARM_ISLAND } from '../src/game/farmIsland.js';
 
 const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const startCab = engine.slice(engine.indexOf('  function startCab() {'), engine.indexOf('  // 폰 앱을 떠날 때'));
-const renderCab = engine.slice(engine.indexOf('  function renderCab() {'), engine.indexOf('  // 🚗 내 차 부르기'));
+// Bound the function by code rather than a removed comment; the old slice evaluated the rest of engine.js.
+const renderCabStart = engine.indexOf('  function renderCab() {');
+const renderCab = engine.slice(renderCabStart, engine.indexOf('\n  function ', renderCabStart + 1));
 const world = {
   landmarkPins: [{ id: 'namsan', name: '남산타워', x: 100, z: 100 },
     { id: 'casino', name: '강원 아일랜드 카지노', x: GANGWON_ISLAND.x, z: GANGWON_ISLAND.z },

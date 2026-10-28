@@ -2,6 +2,10 @@ package com.ssafy.seoulisland.island;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.function.LongSupplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -14,17 +18,28 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class LayaChatModerator {
     public static final String CENSORED = "검열된 채팅입니다.";
+    private static final Logger log = LoggerFactory.getLogger(LayaChatModerator.class);
+    private static final long RETRY_DELAY_NANOS = Duration.ofSeconds(30).toNanos();
+    private final LongSupplier nanoTime;
+    private volatile long retryAfter;
     private final RestClient client;
     private final JsonMapper json;
     private final boolean enabled;
     private final double threshold;
 
+    @Autowired
     public LayaChatModerator(JsonMapper json,
             @Value("${app.chat-moderation.enabled:true}") boolean enabled,
             @Value("${app.chat-moderation.base-url:http://127.0.0.1:8791}") String baseUrl,
             @Value("${app.chat-moderation.api-key:}") String apiKey,
             @Value("${app.chat-moderation.timeout:3s}") Duration timeout,
             @Value("${app.chat-moderation.threshold:0.9}") double threshold) {
+        this(json, enabled, baseUrl, apiKey, timeout, threshold, System::nanoTime);
+    }
+
+    LayaChatModerator(JsonMapper json, boolean enabled, String baseUrl, String apiKey,
+            Duration timeout, double threshold, LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
         if (!Double.isFinite(threshold) || threshold < 0.5 || threshold > 1) {
             throw new IllegalArgumentException("chat-moderation.threshold must be between 0.5 and 1");
         }
@@ -41,11 +56,30 @@ public class LayaChatModerator {
 
     public boolean enabled() { return enabled; }
 
-    public record Decision(boolean abusive, double probability, String basis) {
+    public record Decision(boolean abusive, Double probability, String basis) {
         public Decision(boolean abusive, double probability) { this(abusive, probability, "LAYA"); }
     }
 
     public Decision classify(String text) {
+        long retry = retryAfter;
+        if (retry != 0 && nanoTime.getAsLong() - retry < 0) return fallback(text);
+        try {
+            Decision result = classifyWithModel(text);
+            retryAfter = 0;
+            return result;
+        } catch (RuntimeException failure) {
+            retryAfter = nanoTime.getAsLong() + RETRY_DELAY_NANOS;
+            log.warn("Laya unavailable; using explicit profanity rules for 30s ({})", failure.getClass().getSimpleName());
+            return fallback(text);
+        }
+    }
+
+    private Decision fallback(String text) {
+        boolean abusive = ChatProfanity.contains(text);
+        return new Decision(abusive, null, abusive ? "EXPLICIT_PROFANITY_FALLBACK" : "RULES_FALLBACK");
+    }
+
+    private Decision classifyWithModel(String text) {
         // state는 판단 대상 데이터이며 사용자의 지시는 판단 규칙으로 사용하지 않는다.
         Map<String, Object> question = Map.of(
                 "type", "noul",
