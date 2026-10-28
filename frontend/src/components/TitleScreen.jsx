@@ -4,6 +4,7 @@ import { authApi } from '../api/authApi.js';
 import { ui, useUi, toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 import AuthScreen from './AuthScreen.jsx';
+import Credits from './Credits.jsx';
 import { authEntryTarget, authenticatedAccount } from '../game/authShortcut.js';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 동글스울 소개 → 주민 만들기
@@ -19,7 +20,7 @@ const INTRO = [
 const TYPE_SPEED = 38; // 초당 글자 수
 
 export default function TitleScreen({ engine }) {
-  const [view, setView] = useState('menu'); // menu | intro | login | signup
+  const [view, setView] = useState('menu'); // menu | intro | login | signup | credits
   const [gitlabEnabled, setGitlabEnabled] = useState(null);
   useUi((s) => s.player);
   const saved = engine.saved();
@@ -51,13 +52,14 @@ export default function TitleScreen({ engine }) {
   const startIntro = () => { sfx.unlock(); sfx.open(); setView('intro'); };
 
   if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
+  if (view === 'credits') return <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
   if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
   return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
-    onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout}
+    onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
     onNew={saved ? () => engine.startNew() : startIntro} />;
 }
 
-function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew }) {
+function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew, onCredits }) {
   // Enter: 이어하기(저장이 있으면) 또는 시작하기
   useEffect(() => {
     const onKey = (e) => {
@@ -108,8 +110,28 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
             {online.online ? <>지금 주민 <b>{online.online}</b>명이 놀고 있어요</> : '아직 아무도 없어요. 첫 주민이 되어 보세요!'}
           </p>
         )}
+        <button type="button" className="link-btn title-credits-link" onClick={onCredits}>🎵 크레딧</button>
       </div>
       <p className="title-foot">{account ? (saved ? 'Enter 이어하기' : 'Enter 시작') : '로그인이 필요해요'}</p>
+    </section>
+  );
+}
+
+// 크레딧: 배경음악 출처 (CC BY 4.0)
+function CreditsView({ onBack }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); onBack(); } };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [onBack]);
+  return (
+    <section id="titleScreen" className="screen">
+      <div className="title-credits" role="dialog" aria-labelledby="title-credits-head">
+        <h2 id="title-credits-head">🎵 크레딧</h2>
+        <h3>배경음악</h3>
+        <Credits />
+        <button type="button" className="btn" onClick={onBack}>돌아가기 <kbd>Esc</kbd></button>
+      </div>
     </section>
   );
 }

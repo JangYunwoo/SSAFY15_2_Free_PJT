@@ -13,6 +13,7 @@ import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
+import Credits from './Credits.jsx';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
@@ -35,6 +36,7 @@ const APPS = [
   { id: 'learning', label: '학습', icon: '💻', tone: 'blue', screen: true },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
+  { id: 'credits', label: '크레딧', icon: '🎵', tone: 'sky', screen: true },
 ];
 const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));
 
@@ -117,6 +119,7 @@ function AppScreen({ engine, app }) {
         {app === 'feedback' && <FeedbackApp engine={engine} />}
         {app === 'learning' && <LearningApp engine={engine} />}
         {app === 'profile' && <ProfileApp engine={engine} />}
+        {app === 'credits' && <CreditsApp />}
       </div>
     </section>
   );
@@ -176,9 +179,19 @@ function CarApp({ engine }) {
 const KEYS = [['WASD', '이동'], ['Shift', '달리기 · 자동차 터보 · 배 가속'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소 (끝까지 당기면 1인칭)'], ['F', '1인칭 · 3인칭'],
   ['P', '폰'], ['Q', '퀘스트'], ['J', '주민 수첩'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['R', '시점 처음대로'], ['Enter', '채팅'], ['Esc', '나가기']];
 
+function CreditsApp() {
+  return (
+    <div className="phone-list">
+      <h3 className="phone-sub">배경음악</h3>
+      <Credits />
+    </div>
+  );
+}
+
 function SettingsApp({ engine }) {
   const [soundOff, setSoundOff] = useState(() => !!prefs.get(SOUND_OFF));
   const firstPerson = useUi((s) => s.firstPerson);
+  const music = useUi((s) => s.music);
   const toggleSound = () => {
     const off = !soundOff;
     prefs.set(SOUND_OFF, off || undefined);
@@ -190,6 +203,14 @@ function SettingsApp({ engine }) {
       <button type="button" className="phone-row" role="switch" aria-checked={!soundOff} onClick={toggleSound}>
         <span>{soundOff ? '🔇' : '🔊'}</span><b>효과음</b><em className={`phone-switch${soundOff ? '' : ' on'}`} aria-hidden="true"><i /></em>
       </button>
+      <button type="button" className="phone-row" role="switch" aria-checked={music.on} onClick={() => engine.musicToggle()}>
+        <span>{music.on ? '🎵' : '🔇'}</span><b>배경음악</b><em className={`phone-switch${music.on ? ' on' : ''}`} aria-hidden="true"><i /></em><small>장소마다 다른 곡 · 이 브라우저에 저장</small>
+      </button>
+      <label className="phone-row phone-volume">
+        <span aria-hidden="true">🔉</span><b>배경음악 음량</b><output>{Math.round(music.volume * 100)}%</output>
+        <input type="range" min="0" max="100" step="5" value={Math.round(music.volume * 100)} disabled={!music.on}
+          aria-label="배경음악 음량" onChange={(e) => engine.setMusicVolume(e.currentTarget.valueAsNumber / 100)} />
+      </label>
       <button type="button" className="phone-row" role="switch" aria-checked={!!firstPerson} onClick={() => engine.toggleFirstPerson()}>
         <span>👁️</span><b>1인칭 시점</b><em className={`phone-switch${firstPerson ? ' on' : ''}`} aria-hidden="true"><i /></em><small>F · 휠 끝까지 당기기</small>
       </button>
