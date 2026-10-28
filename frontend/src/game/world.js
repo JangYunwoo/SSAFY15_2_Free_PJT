@@ -845,6 +845,7 @@ export class World {
     this.lampBulb.color.copy(LAMP_DIM).lerp(LAMP_LIT, k);
     for (const m of this.marketBulbMats || []) m.color.copy(LAMP_DIM).lerp(LAMP_LIT, k);
     for (const m of this.glowMats || []) { m.opacity = k * 0.95; m.visible = k > 0.01; }
+    for (const f of this.nightHooks || []) f(k); // 밤에 빛나는 간판 (멀티캠퍼스 SSAFY 로고)
   }
 
   // ---------- 나무 흩뿌리기 (숲은 빽빽하게, 공원·길가는 적당히, 빈 풀밭은 드문드문) ----------
