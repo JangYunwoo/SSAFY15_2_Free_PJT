@@ -3035,7 +3035,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (room) {
         const p=interior.player.position;
         placeLabels.update(camera,{show:false,me:player.position,others});
-        others.update(dt,t,interior.camera,{show:true,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene});
+        others.update(dt,t,interior.camera,{show:!interior.fitting,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
         if (housing.active) pollHome();
       }
       renderer.render(interior.scene, interior.camera);
@@ -4051,6 +4051,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     previewLook(patch) { showLook({ ...S.look, ...patch }); marketAppearance.render(); },
     // 거울 보며 돌려 본 캐릭터를 다시 앞모습으로 (상점 · 피팅룸 '정면' 버튼)
     faceFront() { interior?.faceFront?.(); },
+    // 👗 피팅룸 탭: 천막 친 탈의실 배경으로 (가게 · 다른 주민 안 보임) · 탭을 닫거나 가게를 나가면 되돌림
+    fittingRoom(on) { interior?.setFitting?.(on); },
     drawingPlayer: () => ({ id: S.playerId, nickname: S.name }),
     applyDrawingState(state) {
       if (!save.member || !save.authenticated || state?.playerId !== save.playerId || !state.look || !Array.isArray(state.house) || !state.inventory || !Number.isFinite(state.coins) || !Number.isFinite(state.revision)) {

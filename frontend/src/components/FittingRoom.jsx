@@ -24,6 +24,8 @@ export default function FittingRoom({ engine, player }) {
   const short = Math.max(0, cost - player.coins);
   useEffect(() => { engine.previewLook(outfit); }, [engine, outfit]);
   useEffect(() => () => engine.previewLook({}), [engine]); // 사지 않고 나가면 원래 착장으로
+  // 천막 친 탈의실 배경 (가게 · 다른 주민 안 보임) · 상점 탭으로 돌아가거나 가게를 나가면 되돌림
+  useEffect(() => { engine.fittingRoom?.(true); return () => engine.fittingRoom?.(false); }, [engine]);
 
   const tryOn = (id) => {
     setMessage('');
