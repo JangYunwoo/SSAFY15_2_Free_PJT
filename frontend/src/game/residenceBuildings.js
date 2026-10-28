@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { RESIDENCES, RESIDENCE_UNIT_BY_CODE, RESIDENCE_SCALE, residenceType, residencePoint, residenceBounds, residenceDoor, residenceUnits } from '../data/residences.js';
+import { RESIDENCES, RESIDENCE_UNIT_BY_CODE, RESIDENCE_SCALE, residenceType, residencePoint, residenceBounds, residenceDoor, residenceUnits, setResidenceFloors } from '../data/residences.js';
 
 const BASE = 0.14;          // 바닥판 두께 (층은 이 위부터)
 const GLASS = '#bfe3f2';    // 창 (Merger.pane: 밤에 불이 켜짐)
@@ -157,12 +157,12 @@ export function residenceModel(b, houseIndex = 0) {
     sign = nameSign(group, b.name.replace('송파 ', ''), BASE + 2.2, front + 0.06, '#fff6dc', look.trim, 1.5);
     sign.position.x = -0.55;
   } else if (b.type === 'apartment') {
-    group.add(new THREE.Mesh(shared('apartment', (m, q) => apartment(m, q, t)), mat));
+    group.add(new THREE.Mesh(shared(`apartment:${t.floors}`, (m, q) => apartment(m, q, t)), mat)); // 층이 늘면 (서버가 윗층 분양) 새 모양
     const front = (t.md - 0.4) / 2 - 0.1;
     lamp = [0, BASE + 1.72, front + 0.75];
     nameSign(group, b.name, BASE + 2.15, front + 1.04, '#fff6dc', '#4f6f86', 2.2);
   } else {
-    group.add(new THREE.Mesh(shared('officetel', (m, q) => officetel(m, q, t)), mat));
+    group.add(new THREE.Mesh(shared(`officetel:${t.floors}`, (m, q) => officetel(m, q, t)), mat));
     const front = (t.md - 0.4) / 2 - 0.1;
     lamp = [0.9, BASE + 1.66, front + 0.75];
     nameSign(group, b.name, BASE + 2.05, front + 1.06, '#3f3b66', '#ffffff', 2.4);
@@ -191,6 +191,8 @@ export function unitDoorLabel(unit, st) {
   return `${unit.no}호 · 모델하우스 둘러보기`;
 }
 
+const buildingHeight = (t) => (BASE + t.floors * t.floorHeight) * RESIDENCE_SCALE;
+
 export function buildResidences(world) {
   let houseIndex = 0;
   const out = [];
@@ -207,18 +209,27 @@ export function buildResidences(world) {
     const lp = residencePoint(b, lamp[0], lamp[2]);
     world.glowSpots.push([lp.x, lamp[1], lp.z, 1.6, LAMP_LIT, [lp.x, lp.z]]);
     // 문 E 자리는 현관에 바짝 (단지 길 건너 마주 보는 건물 문과 겹치지 않게 · 반경도 조금 작게)
-    const door = residenceDoor(b, 0.5), units = residenceUnits(b), height = (BASE + t.floors * t.floorHeight) * RESIDENCE_SCALE;
+    const door = residenceDoor(b, 0.5), units = residenceUnits(b), height = buildingHeight(t);
     // 문 앞 E: 주택은 바로 집 안, 아파트·오피스텔은 1층 로비 (engine.enterResidence) · 나오면 ret(출입구 앞)으로
     const back = residenceDoor(b, 1.5);
     world.interactables.push({ x: door.x, z: door.z, r: 1.2, label: `${b.name} 들어가기`, kind: 'residence', code: b.code, ret: [back.x, back.z], retYaw: b.rotY, units: units.length }); // retYaw: 나오면 건물 반대쪽(길 쪽)을 봄
     world.landmarkPins?.push({ id: `residence-${b.code}`, name: `${t.icon} ${b.name}`, x: door.x, z: door.z, a: { x: b.x, z: b.z, y: height + 1, hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2 } });
-    out.push({ b, group, door: world.interactables.at(-1), units });
+    out.push({ b, group, door: world.interactables.at(-1), units, pin: world.landmarkPins?.at(-1) });
   }
+  // 층이 늘어난 건물: 겉모습을 새 층 수로 다시 그림 (자리 · 충돌 · 출입구는 그대로) · 지도 핀 높이 · 세대 수도
+  const regrow = (e) => {
+    const { group } = residenceModel(e.b);
+    group.name = e.group.name; group.position.copy(e.group.position); group.rotation.copy(e.group.rotation);
+    world.scene.remove(e.group); world.scene.add(group);
+    e.group = group; e.units = residenceUnits(e.b); e.door.units = e.units.length;
+    if (e.pin?.a) e.pin.a.y = buildingHeight(residenceType(e.b)) + 1;
+  };
   return {
     entries: out,
     state: (code) => states.get(code) || null,
     // 서버 상태가 바뀌면 (로그인·구매·판매) 주택 문 앞 안내 글도 바꿈
     update(parcels, mine) {
+      for (const code of setResidenceFloors(parcels)) { const e = out.find((x) => x.b.code === code); if (e) regrow(e); }
       states = residenceStates(parcels, mine);
       for (const e of out) if (e.units.length === 1) {
         const st = states.get(e.units[0].parcelCode);

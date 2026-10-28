@@ -1,7 +1,7 @@
 import { useUi } from '../game/ui.js';
 
 // 주거 건물 엘리베이터 버튼판: 층 버튼(위층이 위) · 지금 층 표시 · 닫기
-//  클릭 또는 숫자키(1~9)·방향키+Enter·Esc (키는 engine.js 가 받음 → 화면에 고른 층 테두리)
+//  클릭 또는 숫자키(1~9)·방향키+Enter·Esc (10층 넘게는 클릭 · 방향키) (키는 engine.js 가 받음 → 화면에 고른 층 테두리)
 export default function ElevatorPanel({ engine }) {
   const el = useUi((s) => s.elevator);
   if (!el) return null;

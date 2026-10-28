@@ -3919,7 +3919,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await housing.buy(parcelId);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast('새 공간을 마련했어요! 부동산 소개서에서 이용해 보세요'); }
+      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast(r.releasedFloors?.length ? `새 집을 마련했어요! 건물이 다 팔려서 ${r.releasedFloors[0]}~${r.releasedFloors.at(-1)}층 분양이 새로 열렸어요` : '새 공간을 마련했어요! 부동산 소개서에서 이용해 보세요'); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },

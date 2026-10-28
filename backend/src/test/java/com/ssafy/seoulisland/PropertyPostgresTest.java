@@ -546,6 +546,44 @@ class PropertyPostgresTest {
         return id;
     }
 
+    /** 송파 세대를 본뜬 테스트 건물 (코드 = 건물-호수, 시드 건물을 다 사지 않게) */
+    UUID songpaUnit(String building, String no, String from) {
+        UUID id=UUID.randomUUID();
+        db.sql("""
+            INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,
+              income_per_minute,maintenance_per_minute,building_code,unit_label,description,furniture_allowance,starter_layout)
+            SELECT ?,?,regexp_replace(name,'[0-9]+호$',?),district,property_type,property_class,base_price,1000,development_stage,exterior_style,income_per_minute,maintenance_per_minute,
+              ?,?,description,furniture_allowance,starter_layout FROM property_parcels WHERE parcel_code=?
+            """).params(id,building+"-"+no,no+"호",building,no+"호",from).update();
+        return id;
+    }
+
+    // 아파트 · 오피스텔 세대가 다 팔리면 바로 윗층부터 3개 층을 더 분양 (꼭대기 층 세대를 본떠서 · 같은 값)
+    @Test void selling_out_a_residence_building_releases_the_next_three_floors() throws Exception {
+        String building="TB"+UUID.randomUUID().toString().substring(0,6).toUpperCase();
+        UUID low=songpaUnit(building,"101","SONGPA-OFT1-201"), topA=songpaUnit(building,"201","SONGPA-OFT1-601"), topB=songpaUnit(building,"202","SONGPA-OFT1-602");
+        User a=new User(); a.coins(100000);
+        assertThat(a.buy(low,"tb-1",201).has("releasedFloors")).isFalse();
+        assertThat(a.buy(topA,"tb-2",201).has("releasedFloors")).as("한 세대가 남음").isFalse();
+        var last=a.buy(topB,"tb-3",201);
+        assertThat(last.path("releasedFloors").toString()).isEqualTo("[3,4,5]");
+        var released=db.sql("SELECT parcel_code||'|'||unit_label||'|'||name||'|'||base_price||'|'||sale_status FROM property_parcels WHERE building_code=? AND parcel_code NOT IN (?,?,?) ORDER BY parcel_code")
+                .params(building,building+"-101",building+"-201",building+"-202").query(String.class).list();
+        long priceA=db.sql("SELECT base_price FROM property_parcels WHERE id=?").param(topA).query(Long.class).single();
+        long priceB=db.sql("SELECT base_price FROM property_parcels WHERE id=?").param(topB).query(Long.class).single();
+        assertThat(released).containsExactly(
+            building+"-301|301호|송파 별빛오피스텔 301호|"+priceA+"|AVAILABLE", building+"-302|302호|송파 별빛오피스텔 302호|"+priceB+"|AVAILABLE",
+            building+"-401|401호|송파 별빛오피스텔 401호|"+priceA+"|AVAILABLE", building+"-402|402호|송파 별빛오피스텔 402호|"+priceB+"|AVAILABLE",
+            building+"-501|501호|송파 별빛오피스텔 501호|"+priceA+"|AVAILABLE", building+"-502|502호|송파 별빛오피스텔 502호|"+priceB+"|AVAILABLE");
+        // 새 층이 남아 있는 동안은 더 풀지 않음 · 새 세대도 산 사람만 들어감
+        UUID five=db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(building+"-501").query(UUID.class).single();
+        User b=new User(); b.coins(100000);
+        var mine=b.buy(five,"tb-4",201);
+        assertThat(mine.has("releasedFloors")).isFalse();
+        a.call("POST","/spaces/"+mine.path("spaceId").asText()+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
+        b.call("POST","/spaces/"+mine.path("spaceId").asText()+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),200);
+    }
+
     // 구매하면 빈 집 (starter_layout 은 모델하우스용) · 판매 뒤 다른 주민이 다시 사도 새 공간 · 기본 가구 개수 안에서는 직접 놓을 수 있음
     @Test void buying_a_residence_unit_starts_empty_and_resale_starts_fresh() throws Exception {
         UUID unit=songpaCopy("SONGPA-OFT1-301");

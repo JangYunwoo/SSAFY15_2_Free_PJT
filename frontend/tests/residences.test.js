@@ -160,3 +160,19 @@ test('unit door labels follow the server status', async () => {
   assert.equal(unitDoorLabel(u, { status: 'AVAILABLE', price: 5200 }), '301호 · 분양 중 5,200벨');
   assert.equal(unitDoorLabel(u, null), '301호 · 모델하우스 둘러보기');
 });
+
+// 서버가 윗층을 더 풀면 (세대가 다 팔림 → 바로 윗층부터 3개 층) 매물 목록의 가장 높은 층만큼 건물 · 엘리베이터 · 세대가 늘어남
+test('released upper floors grow the building, elevator and units from the server listings', async () => {
+  const m = await import('../src/data/residences.js');
+  const b = m.RESIDENCE_BY_CODE.get('SONGPA-OFT1'), base = m.RESIDENCE_TYPES.officetel.floors;
+  assert.equal(m.RESIDENCE_UNIT_BY_CODE.has('SONGPA-OFT1-702'), true, '윗층 세대 코드도 알아봄');
+  assert.equal(m.RESIDENCE_UNIT_BY_CODE.has('SONGPA-OFT1-703'), false, '층당 2세대');
+  assert.equal(m.RESIDENCE_UNIT_BY_CODE.has('SONGPA-OFT1-102'), false, '오피스텔 1층은 로비');
+  assert.deepEqual(m.setResidenceFloors([{ parcelCode: 'SONGPA-OFT1-302' }]), [], '기본보다 낮으면 그대로');
+  assert.deepEqual(m.setResidenceFloors([{ parcelCode: 'SONGPA-OFT1-901' }, { parcelCode: 'SONGPA-OFT1-902' }, { parcelCode: 'JONGNO-301' }]), ['SONGPA-OFT1']);
+  assert.equal(m.residenceType(b).floors, base + 3);
+  assert.equal(m.elevatorFloors(b)[0].note, '901·902호');
+  assert.equal(m.residenceUnits(b).length, (base + 3 - 1) * 2);
+  assert.deepEqual(m.setResidenceFloors([]), [], '로그아웃해도 줄지 않음');
+  assert.equal(m.residenceType(b).floors, base + 3);
+});

@@ -126,7 +126,52 @@ public class PropertyService {
         body.put("spaceId", space);
         body.put("price", price);
         body.put("coinBalance", after);
+        List<Integer> released = releaseFloorsIfSoldOut(parcelId);
+        if (!released.isEmpty()) body.put("releasedFloors", released);
         return body;
+    }
+
+    /** 다 팔리면 한 번에 더 푸는 층 수 */
+    public static final int RELEASE_FLOORS = 3;
+    /** 세대 필지 코드 = 건물 코드 + '-' + 호수 (SONGPA-APT1-501) · 호수 = 층 × 100 + 순번 */
+    private static final String UNIT_CODE = "pp.parcel_code LIKE pp.building_code || '-%' AND substr(pp.parcel_code, length(pp.building_code) + 2) ~ '^[0-9]{3,4}$'";
+    private static final String UNIT_NO = "substr(pp.parcel_code, length(pp.building_code) + 2)::int";
+
+    /**
+     * 송파 아파트 · 오피스텔: 방금 산 세대의 건물에 남은 분양 세대가 없으면 꼭대기 바로 윗층부터 {@link #RELEASE_FLOORS}개 층을 더 분양한다.
+     * 새 세대는 꼭대기 층 세대를 본뜬다 (같은 값 · 같은 기본 가구 · 층당 세대 수). 호수 = 층 × 100 + 순번 (SONGPA-APT1-601 · 601호).
+     * 건물마다 advisory lock 으로 한 줄로 세워서, 마지막 두 세대가 동시에 팔려도 한 번만 푼다 (구매 행을 넣은 뒤에 잠그므로 늦게 잠근 쪽이 둘 다 팔린 걸 본다).
+     * 층 수는 서버 매물이 정본 — 프론트는 매물 목록의 가장 높은 층만큼 건물 · 엘리베이터를 그린다 (residences.js setResidenceFloors).
+     *
+     * @return 새로 푼 층 (안 풀었으면 빈 목록)
+     */
+    List<Integer> releaseFloorsIfSoldOut(UUID parcelId) {
+        String building = db.sql("SELECT building_code FROM property_parcels pp WHERE id=? AND exterior_style IN ('APT_SONGPA','OFFICE_SONGPA') AND " + UNIT_CODE)
+                .param(parcelId).query(String.class).optional().orElse(null);
+        if (building == null) return List.of();
+        db.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").param("residence-floors:" + building).query((rs, i) -> 1).single();
+        long unsold = db.sql("""
+            SELECT count(*) FROM property_parcels pp WHERE pp.building_code=? AND pp.sale_status='AVAILABLE'
+              AND NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id=pp.id AND pi.released_at IS NULL)
+            """).param(building).query(Long.class).single();
+        if (unsold > 0) return List.of();
+        Integer top = db.sql("SELECT max(" + UNIT_NO + " / 100) FROM property_parcels pp WHERE building_code=? AND " + UNIT_CODE)
+                .param(building).query(Integer.class).single();
+        if (top == null) return List.of();
+        db.sql("""
+            INSERT INTO property_parcels(id, parcel_code, name, district, property_type, property_class, base_price, sale_status, furniture_allowance, sort_order,
+                development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description, starter_layout)
+            SELECT gen_random_uuid(), pp.building_code || '-' || (f * 100 + u.slot), regexp_replace(pp.name, '[0-9]+호$', (f * 100 + u.slot) || '호'), pp.district,
+                pp.property_type, pp.property_class, pp.base_price, 'AVAILABLE', pp.furniture_allowance, pp.sort_order,
+                pp.development_stage, pp.exterior_style, pp.income_per_minute, pp.maintenance_per_minute, pp.building_code, (f * 100 + u.slot) || '호',
+                regexp_replace(pp.description, '[0-9]+층', f || '층'), pp.starter_layout
+            FROM property_parcels pp
+            CROSS JOIN LATERAL (SELECT {no} % 100 AS slot) u
+            CROSS JOIN generate_series(?::int + 1, ?::int + ?::int) f
+            WHERE pp.building_code=? AND {code} AND {no} / 100 = ?
+            ON CONFLICT DO NOTHING
+            """.replace("{no}", UNIT_NO).replace("{code}", UNIT_CODE)).params(top, top, RELEASE_FLOORS, building, top).update();
+        return java.util.stream.IntStream.rangeClosed(top + 1, top + RELEASE_FLOORS).boxed().toList();
     }
 
     /** 지금 보유 중인 부동산 수 (보유 한도용). SUSPENDED 도 센다. */
