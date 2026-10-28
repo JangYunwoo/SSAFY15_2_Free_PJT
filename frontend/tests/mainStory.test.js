@@ -363,7 +363,7 @@ test('Kimssafy offers "나중에 진행할게" while active and a resume prompt 
   story.setOwner('player-1');
   await story.refresh();
   const active = story.presentation().buttons.map((b) => b.action);
-  assert.deepEqual(active, ['main_story_job_fishing_spot', 'main_story_pause']);
+  assert.deepEqual(active, ['main_story_job_fishing_spot', 'main_story_stay', 'main_story_pause']);
 
   await story.pause();
   assert.equal(story.paused(), true);
@@ -383,6 +383,33 @@ test('paused story stops companion follow and skips story events in the engine',
   assert.match(engineSource, /snapshot\.status === 'ACTIVE' && snapshot\.currentChapter === 1\) await mainStory\.meet\(\)/);
   assert.match(engineSource, /b\.action === 'main_story_pause'/);
   assert.match(engineSource, /b\.action === 'main_story_resume'/);
+});
+
+// Value: protects=1~3단계 김싸피 동행을 '그만 따라와도 돼'로 끄고 '다시 같이 가자'로 켬 (플레이어별 저장); fails_when=버튼이 없거나 끈 상태가 저장되지 않거나 4단계 이후에도 보임; why_new=동행 끄기 신규; seam=가짜 storage; no_claim=실제 김싸피 걷기
+test('Kimssafy can be told to stop following in chapters 1-3 and to come along again', async () => {
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v), removeItem: (k) => items.delete(k) };
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', assistLevel: 0, phases: [] };
+  const story = new MainStory({ progress: async () => base }, storage);
+  story.setOwner('player-1');
+  await story.refresh();
+  assert.equal(story.following(), true);
+  assert.ok(story.presentation().buttons.some((b) => b.action === 'main_story_stay' && b.label === '그만 따라와도 돼'));
+
+  story.setFollowing(false);
+  assert.equal(story.following(), false);
+  assert.ok(story.presentation().buttons.some((b) => b.action === 'main_story_follow' && b.label === '다시 같이 가자'));
+  story.setOwner('player-2');
+  assert.equal(story.following(), true);
+  story.setOwner('player-1');
+  assert.equal(story.following(), false);
+  story.setFollowing(true);
+  assert.equal(story.following(), true);
+
+  story.snapshot = { ...base, currentChapter: 4, currentStep: 'BUY_FIRST_HOME' };
+  assert.ok(!story.presentation().buttons.some((b) => b.action === 'main_story_stay' || b.action === 'main_story_follow'));
+  assert.match(engineSource, /b\.action === 'main_story_stay'/);
+  assert.match(engineSource, /rangi && !mainStory\.following\(\)/);
 });
 
 // Value: protects=낚시 단계가 '잡는 법 → 노량진 판매' 두 단계로 안내되고 2단계 인트로가 배달 때만 나옴; fails_when=물고기 유무와 관계없이 같은 대사·버튼이거나 인트로가 매번 반복; why_new=분기 안내 신규; seam=fishingApi.inventory 가짜; no_claim=실제 길 안내 경로
