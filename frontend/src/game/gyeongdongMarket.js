@@ -9,7 +9,7 @@ import { signTexture, stripeTexture } from './textures.js';
 import { GYEONGDONG_MARKET_PLAN as P } from './gyeongdongMarketPlan.js';
 export { GYEONGDONG_MARKET_PLAN } from './gyeongdongMarketPlan.js';
 
-// 경동시장 정사각형 광장 (부지 23×23 = 모델 ±7.67, 배율 1.5): 서쪽 면 입구 · 북 · 동 · 남 테두리 노점 · 남동 먹거리 · 정중앙 흰 돌 분수
+// 농부의마켓 정사각형 광장 (부지 23×23 = 모델 ±7.67, 배율 1.5): 서쪽 면 입구 · 북 · 동 · 남 테두리 노점 · 남동 먹거리 · 정중앙 흰 돌 분수
 const WOOD = '#87552f', WOOD_DARK = '#5f3824', FST = '#f1ece2', FST2 = '#ddd5c6';
 const MERCHANTS = Object.freeze({
   vegetable: ['채소상 새봄', '#4f9a62', npcLook({ type: 'bunny', fur: '#f4efe4', shirt: '#70bb78', accent: '#fff4dc' }), '오늘 들어온 배추와 무가 아주 싱싱해요.'],
@@ -99,7 +99,7 @@ function addMerchant(ctx, stall) {
   if (stall.id === 'fruit') return; // 과일 심부름 청과상 보리가 이 노점 주인 (quest.js)
   const { world, l, s } = ctx, [name, tag, look, line] = MERCHANTS[stall.id], f = frame(stall.x, stall.z, stall.rot);
   const [lx, lz] = f.at(0, 1.02), x = l.x + lx * s, z = l.z + lz * s;
-  const def = { name, tag, look, lines: [line, '경동시장 광장을 천천히 둘러보세요.'] };
+  const def = { name, tag, look, lines: [line, '농부의마켓 광장을 천천히 둘러보세요.'] };
   const npc = new Villager(world, def, x, z, stall.rot); world.villagers.push(npc); // 광장 쪽(손님)을 봄
   world.interactables.push({ x, z, r: 1.25, kind: stall.id === 'vegetable' ? 'marketFarmShop' : 'dialog', label: `${name}에게 말 걸기`, name, tag, lines: def.lines });
 }
@@ -286,7 +286,7 @@ function addEntrance(ctx) {
   // 현판 판 (가로보에 붙은 두꺼운 판) + 양면 글씨판: 판 앞면이 ±x 를 봄 (가로보와 나란히 → 입구에서 정면으로 읽힘)
   //  판 두께(0.4)가 가로보(0.28)보다 두꺼워 글씨판이 가로보 앞에 나옴
   M.box(0.4, 0.66, 2.3, '#a5732f', x, 2.43, 0);
-  const tex = signTexture('경동시장', { w: 210, h: 58, size: 34, bg: '#d5a34a', fg: '#4e2e1f' });
+  const tex = signTexture('농부의마켓', { w: 210, h: 58, size: 34, bg: '#d5a34a', fg: '#4e2e1f' });
   for (const side of [-1, 1]) {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.58), toonMat({ map: tex }));
     face.position.set(x + side * 0.205, 2.43, 0); face.rotation.y = side * Math.PI / 2; add(face); // side -1: 서쪽(바깥)을 봄 · +1: 동쪽(안)을 봄
@@ -311,7 +311,7 @@ export function buildGyeongdongMarket(ctx) {
   P.stalls.forEach((stall) => addMerchant(ctx, stall));
   // 과일 받기 (도토리): 입구 안쪽 남쪽 · 돌아오는 자리는 그 앞
   mini('fruit', '과일 받기 시작', -6.6, 2.2, -6.0, 1.6, 1.55); // 도토리는 이 둘레 빈자리에 섬 (보리 자리와 겹치지 않게 입구 쪽)
-  sign('경동시장', '경동시장 (동대문구)', ['청과·채소·약재·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수 가장자리에 걸터앉아 쉬어 가요. 저녁이면 전구줄이 따뜻하게 켜져요.'], P.entrance.x, 0);
+  sign('농부의마켓', '농부의마켓 (동대문구)', ['청과·채소·약재·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수 가장자리에 걸터앉아 쉬어 가요. 저녁이면 전구줄이 따뜻하게 켜져요.'], P.entrance.x, 0);
   // 청과상 보리는 서버 좌표(청과 노점 앞)에 · 서버를 불러오기 전에도 같은 자리
   world.gyeongdongQuestSpot = { x: l.x + P.fruitSeller[0] * s, z: l.z + P.fruitSeller[1] * s };
 }

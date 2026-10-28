@@ -18,7 +18,7 @@ import com.ssafy.seoulisland.property.PlayerPropertyRepository;
 import com.ssafy.seoulisland.shop.ItemCatalog.Item;
 import com.ssafy.seoulisland.shop.ShopDtos.HouseItem;
 
-/** 편집샵(옷) · 가구점 · 성형외과 · 미용실 · 내 집 */
+/** 옷가게(옷) · 가구점 · 성형외과 · 미용실 · 내 집 */
 @Service
 @Transactional
 public class ShopService {
@@ -73,7 +73,7 @@ public class ShopService {
 
     /**
      * 모습 바꾸기
-     *  wear  : 옷장/편집샵 — 가진 옷만 입을 수 있음 (무료)
+     *  wear  : 옷장/옷가게 — 가진 옷만 입을 수 있음 (무료)
      *  clinic: 성형외과 — 눈·입·눈썹·볼이 바뀌면 face 요금
      *  salon : 미용실 — 머리 모양이 바뀌면 hair 요금, 머리·털 색이 바뀌면 dye 요금
      */

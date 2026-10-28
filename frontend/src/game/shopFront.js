@@ -201,7 +201,7 @@ export function vines(M, { x0, x1, y, z, drop = 0.6 }) {
   }
 }
 
-// ---------- 성수동 붉은 벽돌 창고 (카페거리 · 편집샵이 같은 색·부품을 씀) ----------
+// ---------- 성수동 붉은 벽돌 창고 (카페거리 · 옷가게가 같은 색·부품을 씀) ----------
 export const SEONGSU = { brick: '#a8452f', brickDk: '#8a3726', mortar: '#7a2f22', steel: '#2f3238', roof: '#3a3f4a', cream: '#fff8e6', glass: '#cfe8f3' };
 // 벽돌 줄눈: 가운데 (x, z) · 폭 w · 깊이 d 벽 상자를 y0 ~ y1 높이로 감싸는 가로줄
 export function brickCourses(M, { x = 0, z = 0, w, d, y0, y1, step = 0.35 }) {

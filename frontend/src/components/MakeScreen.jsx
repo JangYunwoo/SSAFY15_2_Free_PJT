@@ -11,7 +11,7 @@ import Portrait from './Portrait.jsx';
 const STEPS = [
   { id: 'name', label: '이름', title: '이름이 뭐예요?', desc: '섬 주민들이 부를 이름이에요. 8글자까지 쓸 수 있어요.' },
   { id: 'base', label: '나', title: '어떤 주민인가요?', desc: '눈·입은 옷장에서, 특별한 눈·코·입은 압구정 성형외과, 머리 모양·색은 홍대 미용실에서 바꿀 수 있어요.', zoom: 'face' },
-  { id: 'outfit', label: '옷', title: '처음 입을 옷 색', desc: '다른 옷은 성수 편집샵에서 살 수 있어요.' },
+  { id: 'outfit', label: '옷', title: '처음 입을 옷 색', desc: '다른 옷은 성수 옷가게에서 살 수 있어요.' },
   { id: 'done', label: '완성', title: '이 모습으로 할까요?', desc: '' },
 ];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -152,7 +152,7 @@ export default function MakeScreen({ engine }) {
               <div>
                 <b>{name.trim()}</b>
                 <span>광화문광장에서 시작해요</span>
-                <p className="make-note">{account ? `지금 ${engine.saved()?.coins ?? 0}벨이에요. 경동시장 보리의 과일 퀘스트를 해 보세요!` : '처음 벨은 0개예요. 손님 체험의 벨은 이 브라우저에 저장돼요.'}</p>
+                <p className="make-note">{account ? `지금 ${engine.saved()?.coins ?? 0}벨이에요. 농부의마켓 보리의 과일 퀘스트를 해 보세요!` : '처음 벨은 0개예요. 손님 체험의 벨은 이 브라우저에 저장돼요.'}</p>
               </div>
             </div>
           )}

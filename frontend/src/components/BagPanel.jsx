@@ -98,7 +98,7 @@ function FishItems({ fish }) {
 function Items({ items }) {
   if (items.state === 'loading') return <p className="bag-empty">가방을 여는 중…</p>;
   if (items.state === 'error') return <p className="bag-empty">{items.error}</p>;
-  if (!items.list.length) return <p className="bag-empty">아직 가방이 비어 있어요.<br />경동시장 청과상 보리의 과일 심부름을 해 보세요!</p>;
+  if (!items.list.length) return <p className="bag-empty">아직 가방이 비어 있어요.<br />농부의마켓 청과상 보리의 과일 심부름을 해 보세요!</p>;
   return (
     <ul className="bag-items">
       {items.list.map((it) => {

@@ -2927,7 +2927,7 @@ export class Avatar {
     const geo = fit ? hatHair(`${st}_${hatStyle}`, (GC[`hair_${st}`] ||= hairGeometry(HAIR[st])), fit) : (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
     const shell = add(head, geo, st in STRANDS ? hairStrandMat(h, STRANDS[st]) : h, 0, hc, 0, 1); shell.userData.hairPaint = true;
     add(head, geo, hairInside(h), 0, hc, 0, 1);
-    // 헤어살롱 거래소 헤어 작품(hairPrint): 머리 겉면 그림 = 그 디자인 버전의 미리보기 PNG (미용실 헤어를 입어 보는 중이면 안 씌움)
+    // 미용실 거래소 헤어 작품(hairPrint): 머리 겉면 그림 = 그 디자인 버전의 미리보기 PNG (미용실 헤어를 입어 보는 중이면 안 씌움)
     const hairPrint = !look.drawnHair && (!look.hairItem || look.hairItem === 'none') && look.hairPrintStyle === st && DRAWN_HAIR_ID.test(look.hairPrint || '')
       ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/design-versions/${look.hairPrint}/preview` : null;
     const surfaceSource = look.drawnHairCanvas || look.drawnHairSurfaceArt || (look.drawnHairMode === 'surface' && DRAWN_HAIR_ID.test(look.drawnHair || '')

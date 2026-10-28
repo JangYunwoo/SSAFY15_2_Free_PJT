@@ -19,7 +19,7 @@ const STORY = Object.keys(LOOKS);
 const setOf = (id) => ({ items: LOOKS[id] });
 const wearSet = (id) => Object.fromEntries(LOOKS[id].map((it) => [CUSTOM_ITEMS[it].slot, it]));
 
-test('동화풍 코디 6벌: 코디마다 머리 장식 · 원피스 · 신발 (+ 양말 · 가방) · 겹치는 아이템은 하나로 같이 씀 · 편집샵에 세트 상품은 없음', async () => {
+test('동화풍 코디 6벌: 코디마다 머리 장식 · 원피스 · 신발 (+ 양말 · 가방) · 겹치는 아이템은 하나로 같이 씀 · 옷가게에 세트 상품은 없음', async () => {
   const want = {
     princess: ['hat', 'onepiece', 'shoes'], country: ['hat', 'onepiece', 'socks', 'shoes'], blueApron: ['hat', 'onepiece', 'bag', 'socks', 'shoes'],
     redRibbon: ['hat', 'onepiece', 'socks', 'shoes'], midnightDot: ['hat', 'onepiece', 'shoes'], brownClassic: ['hat', 'onepiece', 'shoes'],
