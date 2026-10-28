@@ -269,6 +269,18 @@
       "slot": "neckAcc"
     },
     {
+      "id": "bow_white_big",
+      "kind": "hat",
+      "name": "큰 흰 리본",
+      "price": 300,
+      "style": "bigbow",
+      "colors": [
+        "#ffffff",
+        "#ebe6df"
+      ],
+      "slot": "hat"
+    },
+    {
       "id": "beanie_cat_beige",
       "kind": "hat",
       "name": "베이지 고양이귀 퍼 비니",
@@ -909,6 +921,56 @@
       "slot": "hairItem",
       "patch": {
         "hairStyle": "curly"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_bubble",
+      "name": "버블 양갈래 뱅",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "bubble"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_wavy",
+      "name": "소프트 웨이브",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "wavy"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_wavy_full",
+      "name": "글로시 웨이브",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "wavyFull"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_long_straight",
+      "name": "롱 스트레이트",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "longStraight"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_rollcurl",
+      "name": "엔젤 롤컬 뱅",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "rollcurl"
       },
       "price": 150,
       "kind": "hair"

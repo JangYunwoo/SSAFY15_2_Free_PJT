@@ -32,7 +32,9 @@ function wearing(item) {
   const av = new Avatar(look, { height: 1.7 });
   av.animate(0.016, 0, {});
   let shown = 0;
-  for (const m of av.meshes) { m.visible = m.userData.part === item.slot; shown += m.visible; }
+  // 헤어는 머리째로 (머리카락만 찍으면 속이 빈 껍질이라) · 그 밖에는 그 부위 메시만
+  const head = item.slot === 'hairItem' ? av.joints.head : null, onHead = (m) => { for (let o = m.parent; o; o = o.parent) if (o === head) return true; return false; };
+  for (const m of av.meshes) { m.visible = head ? onHead(m) : m.userData.part === item.slot; shown += m.visible; }
   av.root.traverse((o) => { if (o.isMesh && !av.meshes.includes(o)) o.visible = false; }); // 발밑 그림자
   return shown ? av : null;
 }
@@ -46,7 +48,7 @@ export function itemIcon(id) {
     const av = wearing(item);
     if (av) {
       const { renderer, scene, camera } = s;
-      av.root.rotation.y = item.style === 'hoops' ? 1.25 : item.slot === 'faceAcc' ? 0.5 : 0.35; // 귀걸이는 옆에서 (양쪽이 겹쳐 크게)
+      av.root.rotation.y = item.style === 'hoops' ? 1.25 : item.slot === 'faceAcc' ? 0.5 : item.slot === 'hairItem' ? 0.45 : 0.35; // 귀걸이는 옆에서 (양쪽이 겹쳐 크게)
       scene.add(av.root); av.root.updateMatrixWorld(true);
       const box = new THREE.Box3();
       for (const m of av.meshes) if (m.visible) box.expandByObject(m);
