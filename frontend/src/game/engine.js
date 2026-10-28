@@ -107,7 +107,7 @@ import { trackDriveStarted } from '../api/analyticsApi.js';
 import { voiceApi } from '../api/voiceApi.js';
 import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
-import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+import { WALK_SPEED, movementSteps, walkSpeed } from './movementSpeed.js';
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels } from './minimapLabels.js';
@@ -2113,7 +2113,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ride.tick();
     if (seated) { if (mv.lengthSq() && !autoStep) standUp(); else mv.set(0, 0, 0); } // 벤치: 걸으려 하면 일어남
     const moving = mv.lengthSq() > 0;
-    const running = moving && !autoStep && isShiftHeld(keys);
+    const running = false;
     if (moving) {
       if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;

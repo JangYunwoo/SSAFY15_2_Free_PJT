@@ -9,7 +9,7 @@ import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
 import { CASINO_EXIT_CARPET, CASINO_EXIT_INTERACTION, casinoSpotDistance, CASINO_MACHINES, CASINO_ROOM, CASINO_ROULETTE, CASINO_ROULETTE_COLLIDER, CASINO_ROULETTE_INTERACTION, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
-import { SPRINT_MULTIPLIER, WALK_SPEED } from '../src/game/movementSpeed.js';
+import { WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { ROULETTE_MULTIPLIERS, ROULETTE_ODDS, ROULETTE_TOTAL_WEIGHT, ROULETTE_EXPECTED_RETURN } from '../src/game/rouletteRules.js';
 import { visibleRouletteResults } from '../src/game/roulettePresentation.js';
@@ -456,7 +456,7 @@ function casinoRoom({ position = new THREE.Vector3(), cameraYaw = 0, canWalk = (
   return room;
 }
 
-test('Shift sprints inside the casino without crossing a narrow collision barrier', () => {
+test('Shift does not sprint inside the casino', () => {
   function move(keys, canWalk = () => true) {
     const poses = [];
     const room = casinoRoom({ canWalk, animate: (_, __, pose) => poses.push(pose) });
@@ -466,11 +466,11 @@ test('Shift sprints inside the casino without crossing a narrow collision barrie
   const walking = move(new Set(['KeyW']));
   const sprinting = move(new Set(['KeyW', 'ShiftLeft']));
   assert.ok(Math.abs(walking.z + WALK_SPEED * 0.05) < 1e-9);
-  assert.ok(Math.abs(sprinting.z + WALK_SPEED * SPRINT_MULTIPLIER * 0.05) < 1e-9);
+  assert.ok(Math.abs(sprinting.z + WALK_SPEED * 0.05) < 1e-9);
   assert.equal(walking.pose.run, false);
-  assert.equal(sprinting.pose.run, true);
+  assert.equal(sprinting.pose.run, false);
   const blocked = move(new Set(['KeyW', 'ShiftRight']), (_, z) => !(z < -0.3 && z > -0.65));
-  assert.ok(blocked.z > -0.3, 'sprint substeps do not jump over a thin obstacle');
+  assert.ok(blocked.z > -0.3, 'walking substeps do not jump over a thin obstacle');
 });
 
 test('casino WASD follows the outdoor camera-relative movement directions', () => {

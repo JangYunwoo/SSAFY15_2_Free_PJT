@@ -35,7 +35,7 @@ import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import MainStoryCard from './MainStoryCard.jsx';
 
-// 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
+// 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 터보/배 가속
 function Joystick({ engine }) {
   const base = useRef(null), id = useRef(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
@@ -233,7 +233,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />
-        <button type="button" className="pad-boost" aria-label="초고속 달리기 · 자동차 터보 · 배 가속" {...pad('ShiftLeft')}><b aria-hidden="true">⚡</b></button>
+        <button type="button" className="pad-boost" aria-label="자동차 터보 · 배 가속" {...pad('ShiftLeft')}><b aria-hidden="true">⚡</b></button>
         {/* 건물 안 시점 (키보드 F · C 대신) — 꾸미기·가구 놓기·가게 창이 열려 있을 땐 숨김 */}
         {inside && roomView && !placing && !propertyEditing && !shop && <div className="pad-view" role="group" aria-label="건물 안 시점">
           <button type="button" aria-pressed={!!firstPerson && !roomView.overview} aria-label="1인칭 시점 켜고 끄기" onClick={() => engine?.toggleFirstPerson()}><b aria-hidden="true">👁️</b><small>1인칭</small></button>
@@ -243,7 +243,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {!inside && <Speedo />}
       {!inside && <CarRidePanel engine={engine} />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.wait !== undefined ? `${ride.to}역 가는 열차 기다리는 중 · ${ride.wait ? `약 ${ride.wait}초 뒤 도착` : '곧 탑승'} · Esc 그만두기` : `${ride.to}역 가는 중`}</span></div>}
-      {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />Shift/⚡를 누르면 초고속으로 달려요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
+      {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />차에 타면 Shift/⚡로 터보를 쓸 수 있어요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       <PromptOrDialog engine={engine} />
       {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />

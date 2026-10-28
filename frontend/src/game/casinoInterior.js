@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Avatar } from './character.js';
 import { toonMat } from './toon.js';
 import { canvasTexture, signTexture } from './textures.js';
-import { isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+import { movementSteps, walkSpeed } from './movementSpeed.js';
 import { InteriorView } from './interiorCamera.js';
 import { moveDir } from './followCamera.js';
 
@@ -403,7 +403,7 @@ export class CasinoInterior {
       if (!forward && !right && stick) { forward = stick.y; right = stick.x; push = Math.max(0.35, Math.min(1, Math.hypot(forward, right))); }
     }
     const moving = !!(forward || right);
-    const running = moving && isShiftHeld(keys);
+    const running = false;
     const p = this.player.position;
     if (moving) {
       // Match the outdoor controls: W moves away from the camera, A/D strafe across its view.
