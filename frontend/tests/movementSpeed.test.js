@@ -43,6 +43,7 @@ function makeCar() {
 }
 
 test('either Shift sprints for residents and guests while admins retain their boost', () => {
+  assert.equal(ADMIN_SPRINT_MULTIPLIER, 4);
   assert.equal(walkSpeed(new Set()), WALK_SPEED);
   assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED * SPRINT_MULTIPLIER);
   assert.equal(walkSpeed(new Set(['ShiftRight']), 'USER'), WALK_SPEED * SPRINT_MULTIPLIER);
