@@ -61,7 +61,7 @@ class HomeSitePostgresTest {
     UUID buy(Who w) { return UUID.fromString(homes.purchase(w.account, "pink", "cream", UUID.randomUUID().toString()).body().get("propertyId").asString()); }
     Map<String, Object> place(Who w, UUID home, double x, double z, int rot, String roof) {
         @SuppressWarnings("unchecked") Map<String, Object> m = new tools.jackson.databind.json.JsonMapper().convertValue(
-                homes.place(w.account, home, x, z, rot, roof, "cream", UUID.randomUUID().toString()).body(), Map.class);
+                homes.place(w.account, home, x, z, rot, null, roof, "cream", UUID.randomUUID().toString()).body(), Map.class);
         return m;
     }
     static long fee(Map<String, Object> placed) { return ((Number) placed.get("fee")).longValue(); }
@@ -111,6 +111,23 @@ class HomeSitePostgresTest {
         assertThat(balance(w)).isEqualTo(before - rules.recolorFee - rules.moveFee);
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='PROPERTY_MOVE'").param(w.player).query(Long.class).single()).isEqualTo(2);
         assertThat(db.sql("SELECT revision FROM home_placements WHERE property_asset_id=?").param(home).query(Long.class).single()).isEqualTo(3);
+    }
+
+    @Test void changingTheShapeCostsTheRecolorFeeAndNoShapeKeepsTheCurrentOne() {
+        Who w = member(20_000);
+        UUID home = buy(w);
+        double[] a = spot(142.5);
+        positions.put(w.player, a[0], a[1] + 3);
+        place(w, home, a[0], a[1], 0, "pink");
+        assertThat(homes.list().get("items").toString()).as("처음엔 기본 모양").contains("style=" + rules.defaultStyle());
+        long before = balance(w);
+        var round = homes.place(w.account, home, a[0], a[1], 0, "round", "pink", "cream", UUID.randomUUID().toString());
+        assertThat(round.body().get("fee").asLong()).as("모양만 바꾸면 색칠비").isEqualTo(rules.recolorFee);
+        assertThat(fee(place(w, home, a[0], a[1], 0, "pink"))).as("모양을 안 보내면 그대로").isZero();
+        assertThat(balance(w)).isEqualTo(before - rules.recolorFee);
+        assertThat(db.sql("SELECT house_style FROM home_placements WHERE property_asset_id=?").param(home).query(String.class).single()).isEqualTo("round");
+        assertThat(economy.mine(w.account).get("items").toString()).contains("style=round");
+        assertThat(code(() -> homes.place(w.account, home, a[0], a[1], 0, "castle", "pink", "cream", "bad-style"))).isEqualTo("INVALID_HOME_LOOK");
     }
 
     @Test void housesKeepTheirGapAndAHouseInsideMovesItsGuestsDoorstep() {

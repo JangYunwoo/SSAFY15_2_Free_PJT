@@ -42,7 +42,7 @@ public class AdminHomeSiteService {
     public List<Map<String, Object>> list(UUID owner, String q) {
         String like = q == null || q.isBlank() ? null : "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         return db.sql("""
-                SELECT hp.property_asset_id, pp.name, oa.owner_player_id, p.nickname, hp.x, hp.z, hp.rot, hp.roof_color, hp.wall_color,
+                SELECT hp.property_asset_id, pp.name, oa.owner_player_id, p.nickname, hp.x, hp.z, hp.rot, hp.house_style, hp.roof_color, hp.wall_color,
                        hp.placed_at, hp.updated_at, b.until AS ban_until
                   FROM home_placements hp
                   JOIN owned_assets oa ON oa.id = hp.property_asset_id
@@ -62,6 +62,7 @@ public class AdminHomeSiteService {
                     m.put("x", rs.getDouble("x"));
                     m.put("z", rs.getDouble("z"));
                     m.put("rot", rs.getInt("rot"));
+                    m.put("style", rs.getString("house_style"));
                     m.put("roof", rs.getString("roof_color"));
                     m.put("wall", rs.getString("wall_color"));
                     m.put("placedAt", rs.getTimestamp("placed_at").toInstant().toString());

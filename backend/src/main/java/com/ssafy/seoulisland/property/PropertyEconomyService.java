@@ -175,7 +175,7 @@ public class PropertyEconomyService {
                    c.display_name, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
                    si.id AS space_id, si.layout_version,
                    COALESCE(l.active, 0) AS active_loans, COALESCE(l.overdue, 0) AS overdue_loans,
-                   hp.x AS home_x, hp.z AS home_z, hp.rot AS home_rot, hp.roof_color, hp.wall_color, hp.revision AS home_revision
+                   hp.x AS home_x, hp.z AS home_z, hp.rot AS home_rot, hp.house_style, hp.roof_color, hp.wall_color, hp.revision AS home_revision
             FROM owned_assets oa
             JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL
             JOIN property_parcels pp ON pp.id = pi.parcel_id
@@ -219,7 +219,7 @@ public class PropertyEconomyService {
                 if (homeSite) {
                     Object hx = rs.getObject("home_x");
                     m.put("placement", hx == null ? null : Map.of("x", rs.getDouble("home_x"), "z", rs.getDouble("home_z"), "rot", rs.getInt("home_rot"),
-                            "roof", rs.getString("roof_color"), "wall", rs.getString("wall_color"), "revision", rs.getLong("home_revision")));
+                            "style", rs.getString("house_style"), "roof", rs.getString("roof_color"), "wall", rs.getString("wall_color"), "revision", rs.getLong("home_revision")));
                 }
                 m.put("layoutVersion", rs.getLong("layout_version"));
                 m.put("incomePerMinute", income);

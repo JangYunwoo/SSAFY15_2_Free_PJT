@@ -974,6 +974,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 #placingBar .btn { padding: 6px 12px; font-size: 14px; }
 .shop-realty .home-build { align-items: flex-start; flex-wrap: wrap; }
 .shop-realty .home-swatch { width: 64px; height: 56px; flex: none; }
+.shop-realty .home-swatch.small { width: 34px; height: 30px; }
+.shop-realty .home-styles { align-items: center; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
+.shop-realty .home-styles .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; }
 .shop-realty .home-build .realty-actions { flex-basis: 100%; }
 .shop-realty .home-colors { align-items: center; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
 .shop-realty .home-colors .chip:has(i) { min-height: 28px; padding: 4px; }

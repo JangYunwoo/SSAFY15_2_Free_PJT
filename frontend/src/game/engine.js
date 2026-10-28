@@ -166,7 +166,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 배치형 단독주택: 주민이 사서 빈 땅에 지은 집 (서버 GET /home-sites · 섬 알림 {t:'home'}) — 손님에게도 보임
   const placedHomes = new PlacedHomes(world);
   let homeSitesAt = 0, homeSitesPending = false;
-  let homePlacing = null; // 집 자리 정하는 중 { propertyId, roof, wall, moving, turn, x, z, rot, err, checkT, saving }
+  let homePlacing = null; // 집 자리 정하는 중 { propertyId, style, roof, wall, moving, turn, x, z, rot, err, checkT, saving }
   const refreshHomeSites = async () => {
     if (homeSitesPending) return;
     homeSitesPending = true; homeSitesAt = performance.now() + 60000;
@@ -1481,7 +1481,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
     keys.clear(); closeDialog(); if (cab) closeCab();
     ui.set({ shop: null, phone: null, bag: null, questLog: null, npcBook: null });
-    homePlacing = { propertyId, roof: look.roof, wall: look.wall, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
+    homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
     updateHomePlacement(0);
     toast(coarsePointer() ? '걸어 다니며 빈 땅을 골라요 · 아래 버튼으로 돌리기 · 여기 짓기' : '걸어 다니며 빈 땅을 골라요 · R 돌리기 · E 여기 짓기 · Esc 그만 (택시 · 지도도 쓸 수 있어요)');
     return true;
@@ -1508,18 +1508,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const err = placedHomes.placementError(x, z, rot, hp.moving ? hp.propertyId : null);
       if (err !== hp.err) { hp.err = err; pushHomePlacing(); }
     }
-    placedHomes.showGhost(x, z, rot, hp.roof, hp.wall, !hp.err);
+    placedHomes.showGhost(x, z, rot, hp, !hp.err);
   }
   async function confirmHomePlacement() {
     const hp = homePlacing;
     if (!hp || hp.saving) return;
     if (hp.err) { sfx.miss(); toast(hp.err === 'WALK' ? '걸어서 다니며 자리를 골라요' : HOME_SPOT_REASONS[hp.err] || '여기에는 지을 수 없어요'); return; }
     hp.saving = true; pushHomePlacing();
-    const session = propertySession(), spot = { x: hp.x, z: hp.z, rot: hp.rot, roof: hp.roof, wall: hp.wall };
+    const session = propertySession(), spot = { x: hp.x, z: hp.z, rot: hp.rot, style: hp.style, roof: hp.roof, wall: hp.wall };
     const r = await housing.placeHome(hp.propertyId, spot);
     if (homePlacing === hp) hp.saving = false;
     if (r.ok && isCurrentPropertySession(session)) {
-      placedHomes.put({ propertyId: hp.propertyId, ownerName: S.name, ...spot, revision: r.placement?.revision ?? 1 });
+      placedHomes.put({ propertyId: hp.propertyId, ownerName: S.name, ...spot, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? 1 });
       if (homePlacing === hp) cancelHomePlacement();
     } else {
       if (r.code === 'HOME_SPOT_TAKEN') void refreshHomeSites();
@@ -4242,13 +4242,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cancelHomePlacement: () => cancelHomePlacement(true),
     async recolorHome(propertyId, placement, look) {
       if (!placement) { toast('먼저 집 자리를 정해 주세요'); return { ok: false }; }
-      const session = propertySession(), spot = { x: placement.x, z: placement.z, rot: placement.rot, roof: look.roof, wall: look.wall };
+      const session = propertySession(), spot = { x: placement.x, z: placement.z, rot: placement.rot, style: look.style, roof: look.roof, wall: look.wall };
       const r = await housing.placeHome(propertyId, spot);
       if (r.ok && isCurrentPropertySession(session)) {
         const h = placedHomes.list().find((it) => it.propertyId === propertyId);
-        placedHomes.put({ propertyId, ownerName: h?.ownerName || S.name, ...spot, revision: r.placement?.revision ?? (h?.revision || 0) + 1 });
+        placedHomes.put({ propertyId, ownerName: h?.ownerName || S.name, ...spot, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? (h?.revision || 0) + 1 });
       }
-      return homeResult(r, r.fee > 0 ? `집 색을 바꿨어요 (-${r.fee.toLocaleString()}벨)` : '집 색은 그대로예요', session);
+      return homeResult(r, r.fee > 0 ? `집 외관을 바꿨어요 (-${r.fee.toLocaleString()}벨)` : '집 외관은 그대로예요', session);
     },
     async buyHomeFurniture(itemId) {
       if (!housing.active || !save.member || !save.authenticated) {
