@@ -1,0 +1,18 @@
+{
+  "at": "2026-10-28T12:57:42.815Z",
+  "baseline": 3,
+  "step": 50,
+  "fine": 10,
+  "holdS": 150,
+  "limits": {
+    "tickTime": 0.1,
+    "tickLag": 0.2,
+    "cpu": 0.9,
+    "api": 1,
+    "state": 5
+  },
+  "interrupted": null,
+  "lastGoodBots": 350,
+  "failedAtBots": 360,
+  "why": "tick처리 120ms · CPU 92%"
+}

@@ -1,0 +1,174 @@
+{
+  "label": "ramp-ec2p-152-50",
+  "scenario": "A",
+  "local": true,
+  "cpuCores": 12,
+  "users": 50,
+  "loggedIn": 50,
+  "moving": 1,
+  "spread": "clusters",
+  "proto": "v2",
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 14400,
+  "elapsedS": 85.2,
+  "steadyWindowS": 0,
+  "tick": {
+    "island": {
+      "lagP99EndMs": null,
+      "lagP99MaxMs": null,
+      "timeP99EndMs": null,
+      "timeP99MaxMs": null
+    }
+  },
+  "allTicks": {},
+  "server": {
+    "islandSentKBps": null,
+    "islandSentMsgsPerSec": null,
+    "cpuAvgPct": null,
+    "cpuMaxPct": null,
+    "systemCpuAvgPct": null,
+    "heapMaxMB": null,
+    "liveDataAfterGcMB": null,
+    "gcPauseCount": 0,
+    "gcPauseMaxMs": null,
+    "wsOpenIslandMax": null,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 50,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 9.75,
+    "byProto": {
+      "v2": {
+        "bots": 50,
+        "recvKBPerClientPerSec": 9.75,
+        "binaryFrames": 39666,
+        "welcomeV2": 50
+      }
+    },
+    "statePerBotPerSecAvg": 10,
+    "statePerBotPerSecMin": 9.64,
+    "rosterPerBotPerMin": 11.27,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/login": {
+      "n": 100,
+      "fail": 0,
+      "p50": 390.5,
+      "p95": 666.4,
+      "p99": 898.6,
+      "max": 898.6
+    },
+    "POST /auth/signup": {
+      "n": 50,
+      "fail": 0,
+      "p50": 495.8,
+      "p95": 757,
+      "p99": 904.3,
+      "max": 904.3
+    },
+    "(전체)": {
+      "n": 150,
+      "fail": 0,
+      "p50": 409.2,
+      "p95": 681.4,
+      "p99": 898.6,
+      "max": 904.3
+    }
+  },
+  "windows": [
+    {
+      "at": 1793191940927,
+      "statePerBotPerSec": 5.86
+    },
+    {
+      "at": 1793191945929,
+      "statePerBotPerSec": 12.59
+    },
+    {
+      "at": 1793191950938,
+      "statePerBotPerSec": 10.15
+    },
+    {
+      "at": 1793191955939,
+      "statePerBotPerSec": 10.03
+    },
+    {
+      "at": 1793191960952,
+      "statePerBotPerSec": 9.97
+    },
+    {
+      "at": 1793191965957,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793191970958,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191975967,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793191980967,
+      "statePerBotPerSec": 10
+    },
+    {
+      "at": 1793191985974,
+      "statePerBotPerSec": 9.79
+    },
+    {
+      "at": 1793191990974,
+      "statePerBotPerSec": 10.2
+    },
+    {
+      "at": 1793191995980,
+      "statePerBotPerSec": 9.64
+    },
+    {
+      "at": 1793192000982,
+      "statePerBotPerSec": 10.34
+    },
+    {
+      "at": 1793192005993,
+      "statePerBotPerSec": 9.98
+    },
+    {
+      "at": 1793192011000,
+      "statePerBotPerSec": 9.99
+    },
+    {
+      "at": 1793192016007,
+      "statePerBotPerSec": 9.99
+    }
+  ],
+  "samples": []
+}

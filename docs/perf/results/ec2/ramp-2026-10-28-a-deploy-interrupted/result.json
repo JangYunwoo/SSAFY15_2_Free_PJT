@@ -1,0 +1,17 @@
+{
+  "at": "2026-10-28T12:27:31.828Z",
+  "baseline": 3,
+  "step": 50,
+  "fine": 10,
+  "holdS": 150,
+  "limits": {
+    "tickTime": 0.1,
+    "tickLag": 0.2,
+    "cpu": 0.9,
+    "api": 1,
+    "state": 5
+  },
+  "lastGoodBots": 100,
+  "failedAtBots": 150,
+  "why": "봇 state/s 0.04 · 서버가 끊음 +150"
+}
