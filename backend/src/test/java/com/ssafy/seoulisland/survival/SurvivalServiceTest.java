@@ -13,6 +13,11 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 class SurvivalServiceTest {
+    @Test void privateSoloRoomIsNotListedAndCannotBeJoinedByAnotherPlayer(){
+        var me=player();UUID id=(UUID)service.solo(me,art(),null).get("id");
+        assertThat(service.list()).isEmpty();assertThat(service.room(id).solo).isTrue();
+        assertThatThrownBy(()->service.join(player(),id,art(),null)).isInstanceOf(IllegalArgumentException.class);
+    }
     final JsonMapper mapper=JsonMapper.builder().build();
     final SurvivalService service=new SurvivalService(mapper);
     PlayerPrincipal player(){return new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"테스터");}

@@ -2174,3 +2174,23 @@ body:has(#garage) #phoneBtn { display: none; }
 .survival-mode-actions .btn { display: flex; flex-direction: column; gap: 10px; padding: 24px 16px; }
 .survival-mode-actions small { font-size: 12px; font-weight: 400; }
 @media(max-width:600px) { .survival-mode-actions { grid-template-columns: 1fr; } }
+/* Survival rankings use one bounded window, including long six-player team names. */
+.survival-ranking-overlay{position:fixed;inset:0;z-index:5000;background:rgba(20,32,42,.6);display:grid;place-items:center;padding:20px;pointer-events:auto}
+.survival-ranking-panel{width:min(720px,100%);max-height:calc(100dvh - 40px);overflow:auto;text-align:left}
+.survival-ranking-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.survival-ranking-heading h2{margin:0}
+.survival-rank-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.survival-rank-filters select{max-width:100%;padding:10px;border:2px solid #d2d8bd;border-radius:12px;background:#fffdf2;font:inherit;color:#435548}
+.survival-rank-rule{font-size:13px;line-height:1.7;opacity:.8}
+.survival-my-rank{padding:12px 14px;background:#e2edce;border-radius:12px;margin:14px 0;font-weight:bold;color:#435548}
+.survival-ranking-list{max-height:330px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.survival-ranking-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 8px;border-bottom:1px solid #d7decd}
+.survival-ranking-row.mine{background:#eff4df;border-radius:10px}
+.survival-ranking-row strong{display:block;overflow-wrap:anywhere}
+.survival-ranking-row small{display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:4px}
+.survival-rank-number{color:#7c8d4e;font-size:20px}
+.survival-reward-guide{margin-top:16px;font-size:13px;line-height:1.7}
+.survival-reward-guide summary{cursor:pointer;font-weight:bold}
+.survival-ranking-content .btn-row{margin:0;gap:8px}
+.phone-body .survival-ranking-row{gap:6px;padding:10px 2px;font-size:13px}
+@media(max-width:540px){.survival-ranking-overlay{padding:10px}.survival-ranking-panel{padding:18px;max-height:calc(100dvh - 20px)}.survival-ranking-row{gap:8px;font-size:13px}.survival-ranking-heading h2{font-size:21px}}

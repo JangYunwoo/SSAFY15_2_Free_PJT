@@ -11,9 +11,13 @@ import tools.jackson.databind.JsonNode;
 @RequestMapping("/api/v1/survival")
 public class SurvivalController {
     private final SurvivalService service;
-    public SurvivalController(SurvivalService service){this.service=service;}
+    private final SurvivalResults results;
+    public SurvivalController(SurvivalService service,SurvivalResults results){this.service=service;this.results=results;}
     public record Create(String name,Integer capacity,JsonNode art,JsonNode look){}
     public record Join(JsonNode art,JsonNode look){}
+    @PostMapping("/solo") public Object solo(@CurrentPlayer PlayerPrincipal me,@RequestBody Join body){return service.solo(me,body.art(),body.look());}
+    @PostMapping("/rooms/{id}/result") public Object result(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){return service.result(me.playerId(),id);}
+    @GetMapping("/rankings") public Object rankings(@CurrentPlayer PlayerPrincipal me,@RequestParam(defaultValue="solo") String mode,@RequestParam(defaultValue="2") int participants,@RequestParam(defaultValue="weekly") String period){return results.rankings(me.playerId(),mode,participants,period);}
     @GetMapping("/rooms") public Object rooms(){return Map.of("items",service.list());}
     @GetMapping("/me") public ResponseEntity<?> me(@CurrentPlayer PlayerPrincipal me){Object r=service.me(me.playerId());return r==null?ResponseEntity.noContent().build():ResponseEntity.ok(r);}
     @PostMapping("/rooms") public Object create(@CurrentPlayer PlayerPrincipal me,@RequestBody Create body){return service.create(me,body.name(),body.capacity(),body.art(),body.look());}
