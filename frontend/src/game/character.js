@@ -63,7 +63,7 @@ export const CLOTH_COLORS = ['#7bc8f6', '#ff8fa3', '#ffd166', '#7fcb98', '#c3a6f
 export function defaultLook() {
   return {
     type: 'human', gender: 'm', skin: '#ffdcbf', hair: '#6b4226', fur: '#ffffff', shirt: '#ffffff', pants: '#4a6fa5', ribbon: '#ff8fa3',
-    top: 'tee', bottom: 'pants', belt: 'none', onepiece: 'none', knit: 'none', outer: 'none', neckAcc: 'none', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', browItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', cheekItem: 'none', eyes: 'dot', nose: 'base', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
+    top: 'tee', bottom: 'pants', belt: 'none', onepiece: 'none', knit: 'none', outer: 'none', neckAcc: 'none', hat: 'none', acc: 'none', faceAcc: 'none', faceDeco: 'none', backAcc: 'none', hairItem: 'none', browItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', cheekItem: 'none', eyes: 'dot', nose: 'base', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
   };
 }
 export function validLook(l) { return !!l && typeof l === 'object' && TYPES.some((t) => t.id === l.type) && typeof l.shirt === 'string'; }
@@ -139,7 +139,7 @@ const BABYDOLL_SEAM = 3.35, PUFF_HEM = -1.35;
 // 하의 허리 윗선 (몸 관절 기준): 크롭 상의 아래로 보이는 허리 밴드 · 벨트 자리 (로우라이즈는 골반에 걸침)
 const riseOf = (b) => (b?.lowrise ? 0.42 : b?.style === 'pleatskirt' ? 0.82 : 0.95);
 // 긴소매 윗옷 · 민소매 윗옷 · 머리를 덮는 모자 (모자 속에 번 · 곱슬 윗부분 · 핀을 숨김)
-const LONG_SLEEVE = new Set(['untuckshirt', 'hoodie', 'jacket', 'stripe', 'racesuit', 'shirt', 'pockethood', 'overshirt', 'henley', 'gingham', 'croptee', 'ribbonblouse']);
+const LONG_SLEEVE = new Set(['untuckshirt', 'cableknit', 'hoodie', 'jacket', 'stripe', 'racesuit', 'shirt', 'pockethood', 'overshirt', 'henley', 'gingham', 'croptee', 'ribbonblouse']);
 // 후드 · 깃 있는 셔츠 (니트를 입으면 깃을 니트 목선 밖으로 · 넥타이가 깃에 매임)
 const HOODS = new Set(['hoodie', 'pockethood']);
 const COLLARED = new Set(['untuckshirt', 'shirt', 'overshirt', 'gingham', 'ribbonblouse']);
@@ -149,7 +149,7 @@ const OVER_K = 1.08, KNIT_K = 1.13;
 const topHem = (it) => it?.len ?? -0.12;
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood']);
-const COVER_HATS = new Set(['cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie']);
+const COVER_HATS = new Set(['knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -411,7 +411,7 @@ export const HAT_FIT = {
   cap: { cut: 2.6, r: dome(5.6, 2.6, 4.2), cz: -0.2 },
   helmet: { cut: 1.25, r: dome(6.3, 1.4, 6.0), cz: -0.2 },
   straw: { cut: 0.26 * 11.3, r: (y) => (y > 0.57 * 11.3 ? 0 : 0.41 * 11.3 - 0.05 * 11.3 * Math.max(0, (y - 0.27 * 11.3) / (0.3 * 11.3))), cz: 0 }, // 챙 위는 모자 몸통 안
-  catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE,
+  catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE, knitbeanie: FUR_BEANIE,
   boater: { cut: 0.26 * 11.3, r: (y) => (y > 0.53 * 11.3 ? 0 : 0.4 * 11.3), cz: 0 }, // 곧은 원통 몸통 · 평평한 윗면 아래
 };
 const HAT_COS = Math.cos(HAT_TILT), HAT_SIN = Math.sin(HAT_TILT), _hl = new THREE.Vector3();
@@ -480,6 +480,8 @@ const leg = (pts) => stretch(pts, LEG_K).map(([r, y]) => [r * LEG_W, y]);
 const THIGH = leg([[0.68, -3.0], [0.78, -2.5], [0.88, -1.5], [0.98, -0.1], [0.74, 0.5], [0, 0.7]]);
 const SHIN = leg([[0.5, -2.42], [0.56, -2.15], [0.7, -1.2], [0.76, -0.4], [0.72, 0.1], [0.44, 0.34], [0, 0.42]]);
 const PANTS_UP = leg([[0.86, -3.0], [0.94, -2.5], [0.98, -1.5], [1.08, -0.1], [0.8, 0.55], [0, 0.75]]);
+// 그림 PNG 청바지 아래통: 밑단을 길고 조금 넓게 (운동화 목을 살짝 덮음)
+const JEANS_LOW = leg([[1.0, -1.96], [1.02, -1.86], [0.93, -1.0], [0.9, -0.3], [0.85, 0.12], [0.52, 0.34], [0, 0.42]]);
 const PANTS_LOW = leg([[0.8, -1.85], [0.9, -1.8], [0.9, -1.0], [0.9, -0.3], [0.85, 0.12], [0.52, 0.34], [0, 0.42]]);
 const SHORTS = leg([[0.96, -2.0], [1.16, -1.95], [1.12, -1.0], [1.08, -0.1], [0.8, 0.55], [0, 0.75]]);
 // 버뮤다 (엉덩이 관절): 무릎을 살짝 덮는 넓은 반바지 · 와이드 (엉덩이 → 무릎 관절): 허벅지부터 넓게 떨어져 밑단이 바닥에 끌림 (신발 앞코만 보임)
@@ -505,13 +507,13 @@ function hoodParts(add, body, col, k = 1, open = 0) {
   const gap = add(body, sph(12, 8), shade(col, -0.16), 0, 6.62, -1.72 - 0.2 * k, 1.35 * k, 0.36 * k, 0.42 * k); gap.rotation.x = -0.42;
 }
 // 아우터 아랫단 높이 (몸 관절 기준 · buildOuter 와 같은 값) · 앞이 열린 아우터 → 그 위 높이는 아우터가 덮음
-const OUTER_HEM = { cardigan: 0.35, ziphalf: -0.3, puffer: 1.38, zipcrop: 2.2, zipopen: -1.0, tailored: -1.25, suitjacket: -1.05, jacket: -0.2, ssafyhood: -0.65, shirtjacket: -1.15, zipover: -1.0, flannel: -1.2 };
-const OPEN_OUTERS = new Set(['cardigan', 'ziphalf', 'zipopen', 'tailored', 'suitjacket', 'jacket', 'shirtjacket', 'zipover', 'flannel']);
+const OUTER_HEM = { bomber: 0.45, cardigan: 0.35, ziphalf: -0.3, puffer: 1.38, zipcrop: 2.2, zipopen: -1.0, tailored: -1.25, suitjacket: -1.05, jacket: -0.2, ssafyhood: -0.65, shirtjacket: -1.15, zipover: -1.0, flannel: -1.2 };
+const OPEN_OUTERS = new Set(['bomber', 'cardigan', 'ziphalf', 'zipopen', 'tailored', 'suitjacket', 'jacket', 'shirtjacket', 'zipover', 'flannel']);
 // 아우터 껍질 안쪽 반지름 배율 (가장 좁은 곳) → 속에 오버핏 상의 · 멜빵 · 니트를 입으면 그 둘레보다 크게 옆으로 부풀려 입힘 (속옷이 뚫고 나오지 않게)
-const OUTER_IN = { cardigan: 1.08, ziphalf: 1.03, puffer: 1.1, zipcrop: 1.03, zipopen: 1.13, tailored: 1.02, suitjacket: 1.07, jacket: 1.07, ssafyhood: 1.06, shirtjacket: 1.12, zipover: 1.15, flannel: 1.12 };
+const OUTER_IN = { bomber: 1.1, cardigan: 1.08, ziphalf: 1.03, puffer: 1.1, zipcrop: 1.03, zipopen: 1.13, tailored: 1.02, suitjacket: 1.07, jacket: 1.07, ssafyhood: 1.06, shirtjacket: 1.12, zipover: 1.15, flannel: 1.12 };
 const coveredByOuter = (outer, y) => !!outer && y >= (OUTER_HEM[outer.style] ?? -1.3) - 0.05;
 // 아우터 겉 반지름 배율 (크로스백 끈이 그 위로 지나가게)
-const OUTER_K = { cardigan: 1.13, ziphalf: 1.08, puffer: 1.27, zipopen: 1.2, zipcrop: 1.07, ssafyhood: 1.1, tailored: 1.12, suitjacket: 1.1, jacket: 1.1, shirtjacket: 1.2, zipover: 1.23, flannel: 1.2 };
+const OUTER_K = { bomber: 1.2, cardigan: 1.13, ziphalf: 1.08, puffer: 1.27, zipopen: 1.2, zipcrop: 1.07, ssafyhood: 1.1, tailored: 1.12, suitjacket: 1.1, jacket: 1.1, shirtjacket: 1.2, zipover: 1.23, flannel: 1.2 };
 // 새우튀김 껍질 (몸통 묶음 기준 칸 · 바닥 0 ~ 머리 꼭대기 21.15): 머리부터 정강이까지 감싼 큰 타원 (위가 조금 더 통통) · 앞뒤는 TEMPURA_D 배
 //  발은 아래로 나옴 · 얼굴 구멍: 앞쪽(z>0)에서 가운데 (0, TEMPURA_FACE[0]) 반지름 TEMPURA_FACE[1] × [2] 타원 안쪽 면을 뺌
 const TEMPURA = [[0, 1.2], [3.4, 1.7], [5.0, 3.4], [5.6, 6.0], [5.8, 9.0], [6.4, 12.0], [6.6, 15.0], [6.2, 18.0], [4.8, 20.6], [2.6, 22.2], [0, 22.8]];
@@ -711,31 +713,55 @@ function paintGeoOpen(key, src) {
 const bodyR = (y) => torsoRadius(Math.max(y, 0.1));
 // ---------- 그림 PNG 입힌 옷 (아이템 png: public/textures/<png>.png · 1024×1024 펼친 그림 · scripts/paint-garment-pngs.mjs 로 그림) ----------
 //  처음엔 바탕색 재질 → 그림을 받으면 그 재질에 입힘 (node 테스트 · 못 받으면 바탕색) · 같은 그림은 한 장만 받음
-const pngMats = new Map(), pngLoads = new Map();
+const pngTex = new Map(), pngDone = new Map(), pngMats = new Map(), decalMats = new Map();
+// PNG 한 장은 한 번만 받음 · 받은 뒤 만든 재질은 바로 입힘 (아이콘이 받은 직후 찍어도 그림이 나오게)
+function loadPng(name) {
+  if (!pngTex.has(name)) pngTex.set(name, typeof Image === 'undefined' ? Promise.resolve(null) : new Promise((resolve) => new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}textures/${name}.png`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; pngDone.set(name, t); resolve(t);
+  }, undefined, () => resolve(null))));
+  return pngTex.get(name);
+}
+function withPng(name, m, apply) {
+  if (pngDone.has(name)) apply(pngDone.get(name));
+  else loadPng(name).then((t) => t && apply(t));
+  return m;
+}
 function pngMat(name, base = '#ffffff') {
   if (!pngMats.has(name)) {
     const m = charMat({ color: base });
-    pngMats.set(name, m);
-    pngLoads.set(name, typeof Image === 'undefined' ? Promise.resolve(null) : new Promise((resolve) => new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}textures/${name}.png`, (t) => {
-      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
-      m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; resolve(m);
-    }, undefined, () => resolve(null))));
+    pngMats.set(name, withPng(name, m, (t) => { m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; }));
   }
   return pngMats.get(name);
 }
 // 상점 아이콘이 그림까지 찍게 그림을 받을 때까지 기다림
-export function garmentPngReady(name) { pngMat(name); return pngLoads.get(name); }
+export function garmentPngReady(name) { return loadPng(name); }
+// 얼굴 꾸밈 그림 (투명 배경 PNG): 그림을 받기 전에는 안 보임 · 얼굴 그림 위에 겹침
+function pngDecalMat(name) {
+  if (!decalMats.has(name)) {
+    const m = charMat({ color: '#ffffff', transparent: true, alphaTest: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    m.visible = false;
+    decalMats.set(name, withPng(name, m, (t) => { m.map = t; m.visible = true; m.needsUpdate = true; }));
+  }
+  return decalMats.get(name);
+}
+// 얼굴 그림 PNG 좌표 (그리는 쪽): 머리 위 (x, y) 칸 → PNG 픽셀 [px, py, 가로 배율, 세로 배율] (얼굴 그림 캔버스를 PNG 크기로 늘린 것)
+export function pngFaceAt(x, y, W = PNG_SIZE, H = PNG_SIZE) {
+  const [px, py, sx, sy] = facePx(x, y), kx = W / FACE.W, ky = H / FACE.H;
+  return [px * kx, py * ky, sx * kx, sy * ky];
+}
 // 펼친 그림 좌표 (PNG 를 그리는 쪽 · scripts/garment-png): 가로 = 둘레 각도 (가운데 정면) · 세로 = 높이 [y0, y1] · 겉면 반지름 R(y) 로 칸 거리 → 각도
 export const PNG_SIZE = 1024;
 const PNG_FRAMES = {
   shirt: { R: (y) => bodyR(y) * 1.1, y0: PAINT_Y0, y1: PAINT_Y1 },
+  knit: { R: bodyR, y0: PAINT_Y0, y1: PAINT_Y1 },
+  bomber: { R: (y) => bodyR(y) * 1.14, y0: PAINT_Y0, y1: PAINT_Y1 },
   pleat: { R: (y) => skirtR('pleat')(y), y0: PAINT_Y0, y1: PAINT_Y1 },
   pleatLong: { R: (y) => skirtR('pleatLong')(y), y0: PAINT_Y0, y1: PAINT_Y1 },
   maxi: { R: (y) => skirtR('maxi')(y), y0: -4.8, y1: 1.2 },
 };
 export function pngFrame(kind, W = PNG_SIZE, H = PNG_SIZE) {
   const { R, y0, y1 } = PNG_FRAMES[kind], XA = (a) => W * (0.5 + a / TAU), dx = (d, y) => (W * (d / R(y))) / TAU;
-  return { W, H, XA, dx, X: (d, y) => W / 2 + dx(d, y), Y: (y) => ((y1 - y) / (y1 - y0)) * H, y0, y1 };
+  return { W, H, XA, dx, X: (d, y) => W / 2 + dx(d, y), Y: (y) => ((y1 - y) / (y1 - y0)) * H, y0, y1, gap: kind === 'bomber' ? BOMBER_GAP : null, hem: kind === 'bomber' ? BOMBER_HEM : null };
 }
 // 회전체 그림 가로를 du 만큼 밀어 가운데를 정면으로 (모자 · 신발처럼 원래 uv 가 앞에서 시작하지 않는 조각)
 function uvShiftGeo(key, src, du) {
@@ -753,6 +779,21 @@ function stripGeo(key, src, u0, u1, v0, v1) {
 }
 // 서스펜더 셔츠 (오버핏 · 밑단을 밖으로 뺀 블라우징): 몸통 껍질 반지름 배율 (높이 y) · 밑단 위가 둥글게 부풀고 아랫단에서 살짝 오므림 · 목으로 가며 몸에 붙음
 const SHIRT_HEM = -0.75;
+// 다리 그림 PNG (하의 · 양말): 다리 회전체 uv (둘레 · 높이) → 그림 한 칸 [v0, v1] · 가운데 = 다리 앞 · 오른다리는 좌우를 뒤집어 바깥쪽이 같은 자리 (그림 0.25 = 바깥쪽)
+//  높이는 관절 기준 칸 [y0, y1] (반바지 · 양말 = 그림 전체 · 청바지 = 위 절반 허벅지 · 아래 절반 종아리)
+export const LEG_PNG = { shorts: [-2.75, 0.8], jeansUp: [-2.75, 0.85], jeansLow: [-2.0, 0.5], socks: [-2.2, -0.35] };
+function legGeo(key, src, [y0, y1], v0, v1, mirror) {
+  return (GC[`legPng_${key}_${v0}_${mirror}`] ||= (() => {
+    const g = src.clone(), p = g.attributes.position, uv = g.attributes.uv.clone();
+    for (let i = 0; i < p.count; i++) { const u = uv.getX(i); uv.setXY(i, mirror ? 0.5 - u : u + 0.5, v0 + ((p.getY(i) - y0) / (y1 - y0)) * (v1 - v0)); }
+    g.setAttribute('uv', uv);
+    return g;
+  })());
+}
+// 그림 PNG 긴소매 [위팔 굵기 · 아래팔 굵기 · 아래팔 길이 배율]
+const PNG_SLEEVES = { untuckshirt: [1.3, 1.32, 1.08], cableknit: [1.08, 1.08, 1] };
+// 봄버 재킷: 앞을 연 짧은 껍질 (앞섶 반각 · 위로 갈수록 조금 더 벌어짐) · 엉덩이 위 기장
+const BOMBER_GAP = (y) => mix(0.36, 0.5, sstep(4.6, 6.36, y)), BOMBER_HEM = 0.45;
 const shirtK = (y) => 1.075 + 0.12 * Math.exp(-(((y - 0.25) / 0.85) ** 2)) - 0.06 * sstep(-0.3, SHIRT_HEM, y) - 0.06 * sstep(5.7, 6.3, y);
 // 니트 짜임 작은 칸 (소매 · 양말처럼 둘레가 작은 곳 · 반복)
 const knitTileMat = (c, rep) => canvasMat(`knitTile${c}${rep}`, 32, 32, (g) => {
@@ -992,6 +1033,8 @@ function stripeMat(a, b) {
 // ============================================================
 const FACE = { phi: 2.2, t0: Math.PI * 0.36, tl: Math.PI * 0.42, W: 512, H: 353 };
 const faceGeo = () => (GC.face ||= warpHead(new THREE.SphereGeometry(1, 36, 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl)));
+// 동물 둥근 머리 앞면 (얼굴 꾸밈 그림 · 사람 얼굴 그림과 같은 uv · 머리 모양만 공)
+const animalFaceGeo = () => (GC.animalFace ||= new THREE.SphereGeometry(1, 36, 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl));
 
 // 동숲 머리: 정수리까지 넓고 둥근 모양
 //  yn = 머리 중심 기준 높이 / 세로 반지름 (-1 턱 ~ 1 정수리) → 가로 배율 (앞뒤는 그 60%)
@@ -1722,14 +1765,21 @@ export class Avatar {
         const knees = fitting.socks.style === 'halfknee', pts = knees ? KNEESOCK : SOCK;
         const [c0, c1 = '#ffffff', c2 = c0] = fitting.socks.colors;
         const ankle = fitting.socks.style === 'anklesocks', prof = knees ? pts : ankle ? ANKLE_SOCK : SOCK;
-        add(knee, hlathe(knees ? 'kneesock' : ankle ? 'ankleSock' : 'sock', prof), fitting.socks.style === 'dotsocks' ? dotMat(c0, c1, 0.34, [9, 16]) : ankle ? knitTileMat(c0, [14, 30]) : c0, 0, 0, 0, slim, 1, slim);
+        const sockGeo = hlathe(knees ? 'kneesock' : ankle ? 'ankleSock' : 'sock', prof), png = fitting.socks.png && !knees && !ankle; // 그림 PNG 크루 양말 (줄무늬 등)
+        add(knee, png ? legGeo('sock', sockGeo, LEG_PNG.socks, 0, 1, sx > 0) : sockGeo, png ? pngMat(fitting.socks.png, c0) : fitting.socks.style === 'dotsocks' ? dotMat(c0, c1, 0.34, [9, 16]) : ankle ? knitTileMat(c0, [14, 30]) : c0, 0, 0, 0, slim, 1, slim);
         let [rTop, yTop] = prof[prof.length - 1];
         if (boots && yTop < BOOT_TOP + SOCK_PEEK) { rTop = 0.82; yTop = BOOT_TOP + SOCK_PEEK; } // 짧은 양말: 부츠 목 위로 접힌 단만
         const bh = boots ? Math.min(knees ? 0.34 : 0.24, yTop - BOOT_TOP - 0.02) : knees ? 0.34 : 0.24; // 밴드는 부츠 목 위에만 (부츠를 뚫지 않게)
         add(knee, cyl(1, 1, 18), knees ? ribMat(c2) : c2, 0, yTop - bh / 2, 0, (rTop + 0.05) * slim, bh, (rTop + 0.05) * slim);
       }
       this.part = legPart;
-      if (legStyle === 'pants') {
+      if (legStyle === 'pants' && bottom?.png) {
+        // 그림 PNG 청바지: 위 절반 = 허벅지 · 아래 절반 = 종아리 (찢어진 무릎 · 워싱 · 박음질) · 밑단은 운동화 목을 살짝 덮음
+        const m = pngMat(bottom.png, legCol), r = sx > 0;
+        add(j, legGeo('pantsUp', hlathe('pantsUp', PANTS_UP), LEG_PNG.jeansUp, 0.5, 1, r), m, 0, 0, 0, 1);
+        add(knee, legGeo('jeansLow', hlathe('jeansLow', JEANS_LOW), LEG_PNG.jeansLow, 0, 0.5, r), m, 0, 0, 0, 1);
+        add(knee, hlathe('jeansLow', JEANS_LOW), hairInside(legCol), 0, 0, 0, 1);
+      } else if (legStyle === 'pants') {
         add(j, hlathe('pantsUp', PANTS_UP), legCol, 0, 0, 0, 1);
         add(knee, hlathe('pantsLow', PANTS_LOW), legCol, 0, 0, 0, 1);
         add(knee, sph(12, 8), legCol, 0, 0, 0, 0.92);
@@ -1843,13 +1893,14 @@ export class Avatar {
       const fl = P.hand - P.elbow; // 아래팔 길이 (음수)
       if (sleeve === 'outer') { this.part = 'outer'; this.buildOuterSleeve(j, elbow, outer); }
       else if (sleeve === 'knit') { this.part = 'knit'; this.buildKnitSleeve(j, elbow, knit, innerCuff, innerPart); }
-      else if (sleeve === 'long' && inner.style === 'untuckshirt') {
-        // 넓고 긴 소매 (손등 쪽으로 조금 내려옴) · 그림 PNG 아래 띠 (왼팔 왼쪽 절반 · 오른팔 오른쪽 절반 · 위팔 위 · 아래팔 아래)
+      else if (sleeve === 'long' && PNG_SLEEVES[inner.style]) {
+        // 그림 PNG 긴소매 (서스펜더 셔츠: 넓고 손등 쪽으로 · 꽈배기 니트): 그림 아래 띠 (왼팔 왼쪽 절반 · 오른팔 오른쪽 절반 · 위팔 위 · 아래팔 아래)
         this.part = innerPart;
-        const mat = inner.png ? pngMat(inner.png, topCol) : topCol, u0 = name === 'armL' ? 0 : 0.5, up = sleeveGeo('ushirtUp', SLEEVE_UP, 1.3), fore = sleeveGeo('ushirtFore', SLEEVE_FORE, 1.32, 0, 1.08);
-        add(j, inner.png ? stripGeo(`ushirtUp${u0}`, up, u0, u0 + 0.5, 0.07, 0.14) : up, mat, 0, 0, 0, 1);
-        add(elbow, sph(12, 8), topCol, 0, 0, 0, 0.92);
-        add(elbow, inner.png ? stripGeo(`ushirtFore${u0}`, fore, u0, u0 + 0.5, 0, 0.07) : fore, mat, 0, 0, 0, 1);
+        const [ku, kf, ky] = PNG_SLEEVES[inner.style], st = inner.style;
+        const mat = inner.png ? pngMat(inner.png, topCol) : topCol, u0 = name === 'armL' ? 0 : 0.5, up = sleeveGeo(`${st}Up`, SLEEVE_UP, ku), fore = sleeveGeo(`${st}Fore`, SLEEVE_FORE, kf, 0, ky);
+        add(j, inner.png ? stripGeo(`${st}Up${u0}`, up, u0, u0 + 0.5, 0.07, 0.14) : up, mat, 0, 0, 0, 1);
+        add(elbow, sph(12, 8), topCol, 0, 0, 0, 0.7 * ku);
+        add(elbow, inner.png ? stripGeo(`${st}Fore${u0}`, fore, u0, u0 + 0.5, 0, 0.07) : fore, mat, 0, 0, 0, 1);
       } else if (sleeve === 'long') {
         this.part = innerPart;
         // 오버핏은 소매도 굵게 · 헨리넥 맨투맨은 소매를 살짝 걷어 올림 (아래팔이 조금 보이고 접힌 단) · 7부 크롭 티는 팔꿈치 아래까지 (밑단 선)
@@ -1927,6 +1978,11 @@ export class Avatar {
     if (!costume) this.buildHat(head, hc, look);
     this.part = 'faceAcc';
     this.buildAcc(head, torsoG, hc, { ...look, acc: look.faceAcc !== 'none' ? look.faceAcc : look.acc });
+    // 얼굴 꾸밈 (반창고 등): 얼굴 그림 위에 투명 그림 PNG 한 겹 (얼굴 그림과 같은 자리 · 안경 · 헤어 아래)
+    this.part = 'faceDeco';
+    //  동물은 둥근 머리 크기에 맞춰 같은 자리 (주둥이 · 입체 눈보다 조금 바깥)
+    const deco = look.faceDeco && look.faceDeco !== 'none' ? CUSTOM_ITEMS[look.faceDeco] : null;
+    if (deco?.png) { const [rx, ry, rz] = P.head3, k = human ? 1.012 : 1.05; this.add(head, human ? faceGeo() : animalFaceGeo(), pngDecalMat(deco.png), 0, human ? hc : hc + 0.6, 0, rx * k, ry * k, rz * k); }
     this.part = 'backAcc';
     if (!costume && look.backAcc && look.backAcc !== 'none' && look.backAcc !== look.acc) this.buildAcc(head, torsoG, hc, { ...look, acc: look.backAcc });
     // 크로스백: 끈이 상의 · 아우터 위로 어깨에서 반대쪽 옆구리까지 대각선 (등 소품과 같이 멤)
@@ -2384,7 +2440,13 @@ export class Avatar {
   //  (fade: 무릎 · 허벅지 앞이 밝게 바랜 워싱 · loop: 한쪽 허벅지 작은 고리 · pin: 흰 핀스트라이프 · pleat: 앞 주름 · wide: 통 배율)
   buildPantsLeg(j, knee, it, sx) {
     const add = this.add, [c, c2 = shade(c, 0.12)] = it.colors;
-    if (it.style === 'bermuda') {
+    if (it.style === 'bermuda' && it.png) {
+      // 그림 PNG 카고 반바지: 옆 큰 카고 주머니 · 박음질 · 롤업 밑단은 그림 · 주머니 두께만 입체 (바깥쪽)
+      add(j, legGeo('bermuda', hlathe('bermuda', BERMUDA), LEG_PNG.shorts, 0, 1, sx > 0), pngMat(it.png, c), 0, 0, 0, 1);
+      add(j, hlathe('bermuda', BERMUDA), hairInside(c), 0, 0, 0, 1);
+      add(j, cyl(1, 1, 18), shade(c, 0.06), 0, BERMUDA[0][1] + 0.18, 0, BERMUDA[0][0] + 0.06, 0.36, BERMUDA[0][0] + 0.06); // 접어 올린 단
+      return;
+    } else if (it.style === 'bermuda') {
       add(j, hlathe('bermuda', BERMUDA), c, 0, 0, 0, 1);
       add(j, hlathe('bermuda', BERMUDA), hairInside(c), 0, 0, 0, 1);
       add(j, box(), shade(c, -0.04), sx * 1.24, -1.42, 0.05, 0.2, 0.95, 0.85); // 카고 주머니 + 덮개
@@ -2536,9 +2598,10 @@ export class Avatar {
     }
     if (it.style === 'hightop' || it.style === 'sneaker') {
       const high = it.style === 'hightop', trim = high ? c1 : '#ffffff', sole = high ? '#ffffff' : c1;
-      add(knee, halfSph(), c0, 0, foot + 0.2, 0.42, 1.04, 1.06, 1.95);
-      add(knee, halfSph(), trim, 0, foot + 0.2, 1.2, 0.98, 0.72, 1.2); // 둥근 앞코 (하이탑은 흰 캡)
-      if (!high) add(knee, halfSph(), c0, 0, foot + 0.2, 0.1, 1.05, 1.07, 1.45); // 운동화는 앞코도 같은 흰색 → 캡 경계만 살짝
+      // 그림 PNG 면 신발 윗부분 (캔버스 결 · 박음질 · 끈 구멍 · 가운데 = 앞코) · 앞코 캡은 그림이 있으면 생략
+      add(knee, it.png ? uvShiftGeo('shoeFront', halfSph(), 0.25) : halfSph(), it.png ? pngMat(it.png, c0) : c0, 0, foot + 0.2, 0.42, 1.04, 1.06, 1.95);
+      if (!it.png) add(knee, halfSph(), trim, 0, foot + 0.2, 1.2, 0.98, 0.72, 1.2); // 둥근 앞코 (하이탑은 흰 캡)
+      if (!high && !it.png) add(knee, halfSph(), c0, 0, foot + 0.2, 0.1, 1.05, 1.07, 1.45); // 운동화는 앞코도 같은 흰색 → 캡 경계만 살짝
       add(knee, cyl(1, 1, 18), sole, 0, foot + 0.14, 0.45, 1.1, 0.3, 2.04);
       add(knee, cyl(1, 1, 18), shade(sole, -0.08), 0, foot + 0.02, 0.45, 1.11, 0.06, 2.05);
       if (high) {
@@ -2784,6 +2847,16 @@ export class Avatar {
       }
       if (st === 'jacket') add(body, torsoPatch('jacketPlacket', 0.3, vTop, () => [-0.04, 0.04], 1.1, 6, 2), c2, 0, 0, 0, 1);
       for (const y of btn) { const p = torsoPoint(0.06, y, 1.11); add(body, sph(8, 6), st === 'jacket' ? '#6b4f2e' : shade(c1, 0.2), p.x, p.y, p.z, 0.22, 0.22, 0.1); }
+    } else if (st === 'bomber') {
+      // 무스탕 칼라 봄버: 앞을 연 짧은 껍질 (엉덩이 위) · 목을 두른 두툼한 양털 칼라 (어깨로 젖혀짐) · 지퍼 테두리 스티치 · 플랩 포켓 · 검정 골지 밑단은 그림 (PNG)
+      const hem = BOMBER_HEM, yOf = (v) => mix(hem, 6.36, v), k = (v) => 1.13 + 0.03 * (1 - v) - 0.05 * sstep(0.9, 1, v);
+      const opt = { y0: hem, y1: 6.36, gap: (v) => BOMBER_GAP(yOf(v)), k, ny: 26, nu: 72 }, mat = it.png ? pngMat(it.png, c1) : c1;
+      add(body, it.png ? paintGeoOpen('bomber', wrapGeo('bomber', opt)) : wrapGeo('bomber', opt), mat, 0, 0, 0, 1);
+      add(body, wrapGeo('bomberIn', { ...opt, k: (v) => k(v) - 0.006 }), hairInside(c1), 0, 0, 0, 1);
+      // 양털 칼라: 목둘레에 두툼하게 선 띠 (뒤는 높게 · 앞은 앞섶 따라 내려감) · 그림의 칼라 자리 (위쪽 크림 양털) 를 같이 씀
+      const col = { y0: 5.55, y1: (a) => 6.55 + 0.35 * Math.cos(a / 2) ** 2, gap: () => 0.24, k: (v) => 1.22 - 0.08 * v, ny: 8, nu: 56 };
+      add(body, it.png ? paintGeoOpen('bomberCollar', wrapGeo('bomberCollar', col)) : wrapGeo('bomberCollar', col), it.png ? mat : it.colors[2] || '#e8dcc4', 0, 0, 0, 1);
+      add(body, wrapGeo('bomberCollarIn', { ...col, k: (v) => col.k(v) - 0.01 }), hairInside(it.colors[2] || '#e8dcc4'), 0, 0, 0, 1);
     } else if (st === 'cardigan') {
       // 니트 가디건: 앞을 연 껍질 (아래는 좁게 · 가슴 위로 V) · 엉덩이 위 기장 · 니트 짜임 · 체크 · 골지 단 · 단추는 그림 · 뒷목 골지 깃만 입체
       const hem = OUTER_HEM.cardigan, K = 1.115, yOf = (v) => mix(hem, 6.36, v), k = (v) => K + 0.025 * (1 - v) - 0.04 * sstep(0.9, 1, v);
@@ -2809,15 +2882,18 @@ export class Avatar {
   // 아우터 소매: 위팔 · 아래팔 소매를 윗옷 소매보다 굵게 (패딩은 퀼팅 칸 · 오버핏은 더 굵게)
   buildOuterSleeve(j, elbow, it) {
     const add = this.add, c1 = it.colors[0], st = it.style;
-    const k = { cardigan: 1.14, ziphalf: 1.07, puffer: 1.32, zipopen: 1.2, zipcrop: 1.06, tailored: 1.1, suitjacket: 1.1, jacket: 1.1, ssafyhood: 1.12, shirtjacket: 1.2, zipover: 1.26, flannel: 1.2 }[st] || 1.1;
+    const k = { bomber: 1.22, cardigan: 1.14, ziphalf: 1.07, puffer: 1.32, zipopen: 1.2, zipcrop: 1.06, tailored: 1.1, suitjacket: 1.1, jacket: 1.1, ssafyhood: 1.12, shirtjacket: 1.2, zipover: 1.26, flannel: 1.2 }[st] || 1.1;
     // 블랙 오버핏 후드집업은 소매가 손등까지 덮음 (아래팔 소매를 길게)
-    const ky = st === 'zipover' ? 1.13 : 1, mat = patternMat(it, 'sleeve') || c1;
+    const ky = st === 'zipover' ? 1.13 : 1, mat = it.png ? pngMat(it.png, c1) : patternMat(it, 'sleeve') || c1;
     const up = sleeveGeo(`up${k}${st === 'puffer'}`, SLEEVE_UP, k, st === 'puffer' ? 2 : 0), fore = sleeveGeo(`fore${k}${st === 'puffer'}`, SLEEVE_FORE, k, st === 'puffer' ? 2 : 0, ky);
-    add(j, up, mat, 0, 0, 0, 1);
+    // 그림 PNG 아우터 (봄버): 소매는 그림 아래 띠 (왼팔 왼쪽 절반 · 오른팔 오른쪽 절반 · 위팔 위 · 아래팔 아래)
+    const u0 = j === this.joints.armL ? 0 : 0.5;
+    add(j, it.png ? stripGeo(`oUp${st}${u0}`, up, u0, u0 + 0.5, 0.07, 0.14) : up, mat, 0, 0, 0, 1);
     add(elbow, sph(12, 8), c1, 0, 0, 0, 0.7 * k);
-    add(elbow, fore, mat, 0, 0, 0, 1);
-    // 소맷부리 (시보리 · 패딩은 어두운 띠 · 셔츠형은 단추 커프스)
-    if (st === 'ziphalf') add(elbow, cyl(1, 1, 14), ribStripeMat(it.colors, true), 0, SLEEVE_FORE[0][1] * ky + 0.16, 0, 0.68 * k, 0.42, 0.68 * k); // 줄무늬 골지 소맷단
+    add(elbow, it.png ? stripGeo(`oFore${st}${u0}`, fore, u0, u0 + 0.5, 0, 0.07) : fore, mat, 0, 0, 0, 1);
+    // 소맷부리 (시보리 · 패딩은 어두운 띠 · 셔츠형은 단추 커프스 · 봄버는 검정 골지)
+    if (st === 'bomber') add(elbow, cyl(1, 1, 14), ribMat(it.colors[1] || '#2a2a2a'), 0, SLEEVE_FORE[0][1] * ky + 0.2, 0, 0.7 * k, 0.44, 0.7 * k);
+    else if (st === 'ziphalf') add(elbow, cyl(1, 1, 14), ribStripeMat(it.colors, true), 0, SLEEVE_FORE[0][1] * ky + 0.16, 0, 0.68 * k, 0.42, 0.68 * k); // 줄무늬 골지 소맷단
     else if (st !== 'tailored' && st !== 'suitjacket' && st !== 'jacket') add(elbow, cyl(1, 1, 14), st === 'flannel' ? c1 : shade(c1, st === 'zipover' ? 0.05 : -0.07), 0, SLEEVE_FORE[0][1] * ky + 0.12, 0, (st === 'zipover' ? 0.74 : 0.66) * k, 0.32, (st === 'zipover' ? 0.74 : 0.66) * k);
   }
 
@@ -3083,9 +3159,11 @@ export class Avatar {
       add(h, cyl(1, 1, 28), shade(body, 0.04), 0, 0.551 * K + lift, 0, 0.405 * K, 0.004 * K, 0.405 * K); // 평평한 윗면
       add(h, cyl(1, 1, 28), c[1] || '#d0353a', 0, 0.33 * K + lift, 0, 0.416 * K, 0.1 * K, 0.416 * K);
     } else if (it.style === 'cap') {
-      add(h, halfSph(), c[0], 0, 2.6 + lift, -0.2, 5.6, 4.2, 5.6);
-      add(h, cyl(1, 1, 20), c[0], 0, 2.7 + lift, 4.4, 3.4, 0.3, 2.6);
-      add(h, sph(6, 6), '#ffffff', 0, 6.8 + lift, -0.2, 0.6);
+      // 볼캡: 반구 몸통 + 앞 챙 · 그림 PNG 면 6쪽 패널 · 앞면 레터링 · 아이렛 (가운데 = 정면) · 챙은 조금 어둡게 앞으로 살짝 숙임
+      add(h, it.png ? uvShiftGeo('capCrown', halfSph(), 0.25) : halfSph(), it.png ? pngMat(it.png, c[0]) : c[0], 0, 2.6 + lift, -0.2, 5.6, 4.2, 5.6);
+      const visor = add(h, cyl(1, 1, 20), it.png ? shade(c[0], -0.06) : c[0], 0, 2.7 + lift, 4.4, 3.4, 0.3, 2.6);
+      if (it.png) visor.rotation.x = 0.12;
+      add(h, sph(6, 6), it.png ? shade(c[0], -0.08) : '#ffffff', 0, 6.8 + lift, -0.2, 0.6);
     } else if (it.style === 'beanie') {
       add(h, halfSph(), c[0], 0, 2.2 + lift, -0.2, 5.7, 5.2, 5.7);
       add(h, cyl(1, 1, 22), c[0], 0, 2.4 + lift, -0.2, 5.8, 1.2, 5.8);
@@ -3193,6 +3271,11 @@ export class Avatar {
     } else if (it.style === 'crown') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(h, sph(8, 6), c[i % c.length], Math.cos(a) * 4.6, 3.4 + lift, Math.sin(a) * 4.6 - 0.2, 0.75); }
       add(h, torus(Math.PI * 2, 0.08), '#7fcb98', 0, 3.3 + lift, -0.2, 4.6, 4.6, 4.6).rotation.x = Math.PI / 2;
+    } else if (it.style === 'knitbeanie') {
+      // 니트 비니 (곰돌이 비니 몸통 · 접힌 밴드를 그대로 · 귀 없음): 그림 PNG 위 = 몸통 (세로 골지가 정수리로 모임) · 아래 = 접어 올린 밴드
+      const top = hlathe('beanieTop', BEANIE_TOP, 32, 22), band = hlathe('beanieBand', BEANIE_BAND, 32, 10), m = it.png ? pngMat(it.png, c[0]) : c[0];
+      add(h, it.png ? stripGeo('beanieTopPng', top, 0.5, 1.5, 0.3, 1) : top, m, 0, lift, -0.2, 1);
+      add(h, it.png ? stripGeo('beanieBandPng', band, 0.5, 1.5, 0, 0.3) : band, m, 0, lift, -0.2, 1);
     } else if (it.style === 'bearbeanie') {
       // 곰돌이 비니 (단색 · 한 겹 접힌 밴드): 위 양쪽에 동그란 곰 귀 · 귀 안쪽은 더 연한 분홍
       add(h, hlathe('beanieTop', BEANIE_TOP, 32, 22), c[0], 0, lift, -0.2, 1);
@@ -3518,6 +3601,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     else if (hat.style === 'cap' || hat.style === 'beanie') { ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 1.02, Math.PI, 0); ctx.fill(); if (hat.style === 'cap') { ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.35, r * 0.75, r * 0.15, 0, 0, 7); ctx.fill(); } else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy - r * 1.42, r * 0.2, 0, 7); ctx.fill(); } }
     else if (hat.style === 'ribbonband') { for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.32, cy - r * 1.12, r * 0.32, r * 0.22, -sx * 0.45, 0, 7); ctx.fill(); } ctx.beginPath(); ctx.arc(cx, cy - r * 1.05, r * 0.13, 0, 7); ctx.fill(); }
     else if (hat.style === 'flowerpin') { for (const [dx, dy, col] of [[0.3, -0.95, c[0]], [0.52, -0.82, c[1]], [0.42, -1.1, c[3] || c[0]]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx + r * dx, cy + r * dy, r * 0.13, 0, 7); ctx.fill(); } }
+    else if (hat.style === 'knitbeanie') { ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 1.02, Math.PI, 0); ctx.fill(); ctx.fillRect(cx - r * 1.04, cy - r * 0.55, r * 2.08, r * 0.3); }
     else if (hat.style === 'beret') { ctx.beginPath(); ctx.ellipse(cx + r * 0.08, cy - r * 0.82, r * 1.25, r * 0.48, -0.12, 0, 7); ctx.fill(); ctx.fillRect(cx - r * 0.98, cy - r * 0.62, r * 1.96, r * 0.16); }
     else if (hat.style === 'tiara') { ctx.beginPath(); ctx.moveTo(cx - r * 0.32, cy - r * 0.92); for (let i = 0; i <= 4; i++) { ctx.lineTo(cx - r * 0.32 + i * r * 0.16, cy - r * (i % 2 ? 1.05 : 1.3)); } ctx.lineTo(cx + r * 0.32, cy - r * 0.92); ctx.fill(); }
     else if (hat.style === 'halo') { ctx.strokeStyle = c[0]; ctx.lineWidth = r * 0.11; ctx.beginPath(); ctx.ellipse(cx, cy - r * 1.3, r * 0.62, r * 0.17, 0, 0, 7); ctx.stroke(); }
