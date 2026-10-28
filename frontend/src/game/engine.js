@@ -358,7 +358,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
-    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
 

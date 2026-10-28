@@ -266,8 +266,8 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
                 p = progress(playerId);
             }
-            if ("TRY_FARMING".equals(p.step()) && earnedReason(playerId, "FARM_CROP_SELL", stepCompletedAt(playerId, "TRY_FISHING", since))) {
-                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "crop_sale"));
+            if ("TRY_FARMING".equals(p.step()) && completedFarmLoop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since))) {
+                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
                 completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
                 rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
                 db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
@@ -518,12 +518,27 @@ public class StoryProgressionService {
               JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
                AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
-               AND mr.game_id IN ('kpop','parade'))
+               AND mr.game_id='kpop' AND mr.input_mode='MEDIAPIPE')
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions
              WHERE player_id=? AND amount>0 AND reason_type=? AND created_at>=?)
             """).params(id, reason, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean completedFarmLoop(UUID id, Instant since) { return db.sql("""
+            SELECT EXISTS(
+              SELECT 1 FROM item_transactions harvested
+              JOIN item_transactions sold
+                ON sold.player_id=harvested.player_id
+               AND sold.item_definition_id=harvested.item_definition_id
+               AND sold.reason_type='FARM_CROP_SELL' AND sold.quantity_delta<0
+               AND sold.created_at>=harvested.created_at
+              JOIN coin_transactions paid
+                ON paid.player_id=sold.player_id
+               AND paid.business_operation_id=sold.business_operation_id
+               AND paid.reason_type='FARM_CROP_SELL' AND paid.amount>0
+             WHERE harvested.player_id=? AND harvested.reason_type='FARM_HARVEST'
+               AND harvested.quantity_delta>0 AND harvested.created_at>=?)
+            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private Instant stepCompletedAt(UUID id, String code, Instant fallback) { return db.sql("SELECT completed_at FROM main_story_step_completions WHERE player_id=? AND step_code=?")
             .params(id, code).query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().orElse(fallback); }
     private Instant phaseStartedAt(UUID id, int previousChapter, Instant fallback) {

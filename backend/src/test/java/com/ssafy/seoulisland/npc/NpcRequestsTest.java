@@ -234,11 +234,11 @@ class NpcRequestsTest {
         befriend(s, me.playerId(), "rangi", 45);
         ChatReply secret = s.chat(me, "rangi", say("비밀 하나 알려 줘"));
         assertThat(secret.mode()).isEqualTo("talk");
-        assertThat(secret.speech()).contains("경복궁 담장 밑");
+        assertThat(secret.speech()).contains("고향에서 가져온 작은 돌");
         assertThat(secret.note()).startsWith("rangi.secret.1.");
 
         PlayerPrincipal stranger = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "처음");
-        assertThat(s.chat(stranger, "rangi", say("비밀 하나 알려 줘")).speech()).doesNotContain("경복궁 담장 밑");
+        assertThat(s.chat(stranger, "rangi", say("비밀 하나 알려 줘")).speech()).doesNotContain("고향에서 가져온 작은 돌");
 
         Map<String, Object> book = s.notebook(me);
         assertThat(NpcNotebookTest.card(book, "rangi")).containsEntry("photo", true).containsEntry("secret", true);

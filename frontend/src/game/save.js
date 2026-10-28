@@ -196,8 +196,8 @@ export class Save {
   }
 
   // 미니게임 한 판 시작 (base.js start → engine onStart): 회원이면 서버 판 티켓을 받아 둠
-  startGame(gameId) {
-    if (this.member && this.authenticated) this.tickets.start(gameId);
+  startGame(gameId, inputMode = null) {
+    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode);
     else this.tickets.clear();
   }
 

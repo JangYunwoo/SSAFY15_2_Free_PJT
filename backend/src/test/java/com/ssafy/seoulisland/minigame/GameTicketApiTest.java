@@ -82,6 +82,15 @@ class GameTicketApiTest {
         return UUID.fromString(r.body().path("ticketId").asString());
     }
 
+    @Test
+    void cameraGameRecordsSelectedInputMode() throws Exception {
+        Res r = send("POST", "/api/v1/games/kpop/start", Map.of("inputMode", "MEDIAPIPE"), me);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        UUID ticket = UUID.fromString(r.body().path("ticketId").asString());
+        assertThat(db.sql("SELECT input_mode FROM minigame_runs WHERE id=?").param(ticket).query(String.class).single())
+                .isEqualTo("MEDIAPIPE");
+    }
+
     /** 티켓을 받은 지 seconds 초 지난 것처럼 */
     void age(UUID ticket, int seconds) {
         db.sql("UPDATE minigame_runs SET started_at = started_at - make_interval(secs => ?) WHERE id=?").params(seconds, ticket).update();
