@@ -190,6 +190,8 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   const snap = (c, h) => Math.round(c - h) + h;
   for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island ? p[0] : snap(p[0], L.hw); L.z = L.island ? p[1] : snap(p[1], L.hd); } } // 물 위 랜드마크(세빛섬)도 칸에 맞춤 (보행 다리·출입구가 칸 가운데)
 }
+// 노들섬 수상택시 선착장 (보행교 없음 · 섬 북쪽 가운데에서 강북 쪽으로 · islandPier.js 배치 · watertaxi.js 가 놓음)
+export const NODEUL_PIER = (() => { const L = LANDMARKS.find((l) => l.id === 'nodeul'); return Object.freeze({ id: 'nodeul', name: '노들섬', x: L.x, shore: L.z - L.hd + 0.5, dir: -1 }); })();
 // 물가가 안쪽으로 파여 그 옆 차도가 물 위로 끊겨 보이던 곳 (섬 좌표 타원): 땅 그림·물가 절벽·걷기 판정만 땅으로 (terrainSurface.visibleTerrain)
 //  칸(tile)은 그대로 둠 — 칸을 바꾸면 도로 원본을 섬에 맞춰 자르는 결과가 달라져 먼 곳 도로까지 바뀜 · 지천 물은 그대로
 //  고척돔 북동쪽 서해 물가: 안양천로 서쪽 가장자리가 물 위로 나가던 홈
@@ -261,7 +263,6 @@ export class SeoulMap {
     this.expressways();
     this.reclaimHanParks();
     this.paintHanParks();
-    this.nodeulFootbridge();
     // 교통 계획 입력: 구 중심 · 건물·부지 출입구까지 들어가는 짧은 차도는 내지 않음 (걸어서 들어감) · 레이스 출발 깃발이 출입구 앞인 곳(carDoor · 운전면허시험장)만
     this.doors = LANDMARKS.filter((L) => L.door && LANDMARK_SITES[L.id]?.carDoor).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
     this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
@@ -281,21 +282,6 @@ export class SeoulMap {
     if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
     paintFarmIsland(this);
-  }
-
-  // 노들섬 보행교: 강 가운데 섬에서 북쪽·남쪽 강둑까지 땅 높이의 나무 다리 (2칸 폭 · 섬 가운데 줄)
-  //  북쪽 강둑에서 강변도로와 만나는 곳은 건널목으로 열어 걸어서 섬(벌레 잡기)까지 가고, 섬을 지나 강 건너편까지 감
-  nodeulFootbridge() {
-    const L = LANDMARKS.find((l) => l.id === 'nodeul'), tx0 = Math.floor(L.x + HX) - 1, tzc = Math.floor(L.z + HZ);
-    for (const dz of [-1, 1]) for (const tx of [tx0, tx0 + 1]) {
-      let tz = tzc;
-      while (tz > 0 && tz < NZ - 1 && this.tile[this.i(tx, tz)] !== T.WATER) tz += dz;   // 섬 끝
-      const run = [];
-      while (tz > 0 && tz < NZ - 1 && this.tile[this.i(tx, tz)] === T.WATER && this.wk[this.i(tx, tz)] === WK.HAN) { run.push(this.i(tx, tz)); tz += dz; }
-      if (!run.length || run.length > W(28) || this.tile[this.i(tx, tz)] === T.WATER) continue; // 강둑에 못 닿으면 놓지 않음
-      for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; }
-      if (dz < 0) this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5); // 북쪽 강변도로만 건널목 (남쪽은 건널목을 열면 한강대교 남쪽 끝 연결로가 그리로 굽이침 · 사람은 강변도로를 그냥 걸어서 건넘)
-    }
   }
 
   // 지천 보행 다리 (STREAM_FOOTBRIDGES): 건널 곳이 60칸 넘게 없던 구간(중랑천)·DDP 앞 청계천에 사람만 건너는 나무 다리 · 도로를 다 깐 뒤 (차도가 이 다리로 오지 않게)

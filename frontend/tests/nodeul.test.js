@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SeoulMap, LANDMARKS, T, WK } from '../src/game/seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, NODEUL_PIER } from '../src/game/seoulMap.js';
+import { islandPierLayout } from '../src/game/islandPier.js';
 
-// 노들섬: 넓힌 한강 가운데 · 예전(반지름 4.8×2.4)보다 크게 · 남북 강둑에서 걸어 오는 나무 보행교 (seoulMap.nodeulFootbridge)
+// 노들섬: 넓힌 한강 가운데 · 예전(반지름 4.8×2.4)보다 크게 · 보행교 없이 북쪽 수상택시 선착장으로만 (NODEUL_PIER)
 const map = new SeoulMap();
 const L = LANDMARKS.find((l) => l.id === 'nodeul');
 const tileAt = (x, z) => map.tile[map.i(...map.t(x, z))];
@@ -19,11 +20,18 @@ test('노들섬 sits in the middle of the widened Han, bigger than before, west 
   assert.ok(a < -b.hw - 2, 'east tip stays clear of the 한강대교 deck');
 });
 
-test('wooden footbridges run from the island to both banks so people can walk across the river', () => {
-  for (const dz of [-1, 1]) {
-    let z = L.z + dz * (L.hd + 0.25), planks = 0;
-    while (tileAt(L.x - 0.5, z) === T.BRIDGE) { planks++; z += dz * 0.5; }
-    assert.ok(planks > 10, `${dz < 0 ? 'north' : 'south'} footbridge has ${planks / 2} tiles`);
-    assert.ok(!han(L.x - 0.5, z) && tileAt(L.x - 0.5, z) !== T.WATER, `${dz < 0 ? 'north' : 'south'} footbridge reaches land`);
+test('보행교 없음: 섬 남북 강 위에 다리 칸이 없음 (섬 가운데 줄 · 걸어서 못 건넘)', () => {
+  for (const dz of [-1, 1]) for (const x of [L.x - 1.5, L.x - 0.5, L.x + 0.5]) {
+    let z = L.z + dz * (L.hd + 0.5), bridge = 0, water = 0;
+    while (water < 6) { const t = tileAt(x, z); if (t === T.BRIDGE) bridge++; if (han(x, z)) water++; z += dz * 0.5; }
+    assert.equal(bridge, 0, `${dz < 0 ? '북' : '남'}쪽 x=${x}`);
   }
+});
+
+test('수상택시 선착장: 섬 북쪽 땅에서 한강으로 뻗고 배 대는 자리는 한강 물', () => {
+  const P = islandPierLayout(NODEUL_PIER);
+  assert.notEqual(tileAt(...P.land), T.WATER, '선착장 뒤는 섬 땅');
+  assert.ok(han(NODEUL_PIER.x, P.deckEnd), '데크 끝은 한강 위');
+  assert.ok(han(...P.boatAt), '배 대는 자리는 한강 물');
+  assert.ok(P.deckEnd < L.z - L.hd, '섬 북쪽(강북 쪽)으로');
 });
