@@ -162,9 +162,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 운전면허시험장 연습 마당을 장내기능시험 코스로 넓힘 (서쪽 · 남쪽 · 북쪽 잔디까지 · 바닥은 포장 대신 잔디 화단): 잔디 칸 1892 → 1911 · 길가 장식 1095 → 1038개
   // 송파 단독주택 3채 철거(빈 잔디 · 배치형 단독주택 자리)를 main 과 합침: 잔디 칸 1911 그대로 · 길가 장식 1038 → 1050개
   // 운전면허시험장 뒤 창포원 고지대 (licenseHill.js · 부지 뒤쪽 언덕 띠 바닥을 보도블록 → 잔디): 잔디 칸 1911 → 1914 · 길가 장식 1050 → 1047개
-  assert.equal(seeded, 1914);
-  assert.equal(props.length, 1047);
-  assert.equal((h >>> 0).toString(16), 'bd24589c');
+  // 경동시장을 동쪽 빈 땅까지 23×8칸으로 넓혀 해당 부지 장식과 진입로 주변 소품이 빠짐.
+  assert.equal(seeded, 1909);
+  assert.equal(props.length, 1030);
+  assert.equal((h >>> 0).toString(16), '24f29e58');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

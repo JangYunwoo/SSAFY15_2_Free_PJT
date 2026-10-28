@@ -1,0 +1,18 @@
+flowchart LR
+  Gate["입구문<br/>경동시장"] --> Main["중앙 통로<br/>최소 2.4m"] --> Onggi["옹기 전시<br/>원형 돗자리"] --> Far["동쪽 회차 공간"]
+
+  subgraph North["북측 노점열"]
+    Fruit["청과"] --- Veg["채소"] --- Herb["약재"] --- Dry["건어물"]
+  end
+
+  subgraph South["남측 노점열"]
+    Rice["떡"] --- Flower["꽃·화분"] --- Goods["잡화"] --- Food["먹거리<br/>호떡·어묵·좌석"]
+  end
+
+  Gate --- Vending["자판기 2대"]
+  Main --- North
+  Main --- South
+  Far --- Food
+  Fence["나무 울타리·과일나무"] --- North
+  Fence --- South
+  Lights["기둥·지그재그 전구줄<br/>오방색 깃발"] --- Main

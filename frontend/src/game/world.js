@@ -843,6 +843,7 @@ export class World {
     this._lampK = k;
     this.lampLevel = k * 0.9;
     this.lampBulb.color.copy(LAMP_DIM).lerp(LAMP_LIT, k);
+    for (const m of this.marketBulbMats || []) m.color.copy(LAMP_DIM).lerp(LAMP_LIT, k);
     for (const m of this.glowMats || []) { m.opacity = k * 0.95; m.visible = k > 0.01; }
   }
 
