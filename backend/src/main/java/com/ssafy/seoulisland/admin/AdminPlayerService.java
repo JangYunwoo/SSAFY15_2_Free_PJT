@@ -507,4 +507,11 @@ public class AdminPlayerService {
             return null;
         }
     }
+
+    /** 지금 섬에 접속한 사람 (섬 메모리 기준 · 손님 포함). 섬이 없으면 빈 목록 */
+    public Map<String, Object> online() {
+        Island live = island.getIfAvailable();
+        List<Map<String, Object>> list = live == null ? List.of() : live.liveList();
+        return Map.of("count", list.size(), "max", live == null ? 0 : live.maxPlayers(), "players", list);
+    }
 }

@@ -1723,6 +1723,24 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return null;
     }
 
+    /** 관리자 [접속 중] 탭: 지금 섬에 들어온 모두 (손님 포함), 먼저 들어온 순. 섬 상태를 바꾸지 않는 읽기 (복사본만 돌려줌) */
+    public synchronized List<Map<String, Object>> liveList() {
+        return residents.values().stream().filter(r -> r.joined)
+                .sorted(java.util.Comparator.comparingLong(r -> r.joinedAt))
+                .map(r -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("publicId", r.id);
+                    m.put("playerId", r.member == null ? null : r.member.playerId());
+                    m.put("name", r.name);
+                    m.put("member", r.member != null);
+                    m.put("place", r.place);
+                    m.put("joinedAt", java.time.Instant.ofEpochMilli(r.joinedAt).toString());
+                    m.put("away", r.away);
+                    m.put("reconnecting", r.detached());
+                    return m;
+                }).toList();
+    }
+
     /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */
     public synchronized UUID playerIdByPublicId(String publicId) {
         for (Resident r : residents.values()) {
