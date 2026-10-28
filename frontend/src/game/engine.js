@@ -48,6 +48,7 @@ import { npcTalkLabel } from './npcTalkLabel.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
+import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
 import { createNavigator, nearestWalkable, routeProgress, reachedDestination, walkingStep, pickMapPlace, routeTo } from './navigation.js';
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from './carNavigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
@@ -839,12 +840,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 키보드 ----------
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   function hideHint() { if (hint) { hint = false; ui.set({ hint: false }); } }
+  let worldFocused = true;
+  const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
+    const islandMenu = e.code==='Escape' && e.target.closest?.('details.hud-menu[open]');
+    if(islandMenu){e.preventDefault();islandMenu.open=false;canvas.focus({preventScroll:true});return;}
     if (mode === 'mini' && mini?.meta.id === 'battleroyale') { handleBattleKeyDown(mini, e, keys); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
@@ -878,6 +883,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else if (['KeyE', 'Escape'].includes(e.code) && !e.repeat) endSeaFishing();
       return;
     }
+    if(mode==='world' && MOVE_KEYS.includes(e.code) && !movementAccess().manual)return;
     keys.add(e.code);
     if(mode==='construction') {
       if(ui.get().coopExitPrompt)return;
@@ -893,7 +899,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else if (navigation?.automatic) stopNavigation();
       goal = null; hideHint();
     }
-    if (e.code === 'Escape' && navigation?.automatic && !dialog && !ui.get().bag && !ui.get().questLog && !ui.get().npcBook) { stopNavigation(); return; }
+    if (stopAutoOnEscape(e.code, navigation?.automatic, movementAccess())) { stopNavigation(); return; }
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (ui.get().authExpired) { if (e.code === 'Escape') ui.set({ authExpired: false }); return; } // 로그인 풀림 안내
@@ -988,7 +994,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
   }
   const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
-  const onBlur = () => { keys.clear(); voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); if (navigation?.automatic) stopNavigation(); };
+  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; goal=null; voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
+  const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
     if (e.target !== canvas) return;
     if (mode === 'world') {
@@ -1005,6 +1012,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
   addEventListener('blur', onBlur);
+  addEventListener('focus', onFocus);
   addEventListener('wheel', onWheel, { passive: true });
   addEventListener('pointermove', onPointerMoveWin);
   addEventListener('pointerup', onPointerUpWin);
@@ -2079,6 +2087,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     player.scale.setScalar(trainRide || taxi.riding ? ACTOR : PERSON); // 트램·수상택시 안에선 지붕 아래로 들어가게 차 크기로
     if (trainRide) { updateTrain(dt, t); return; }
     const mv = _mv.set(0, 0, 0);
+    const access = movementAccess();
     let autoStep = false;
     if (taxi.riding) {
       const b = taxi.update(dt, t, dialog || ui.get().tutorialDialogOpen ? new Set() : keys, cam.yaw, dialog || ui.get().tutorialDialogOpen ? null : stick);
@@ -2097,23 +2106,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       player.visible = true;
     } else if (car.driving) {
-      const busy = dialog || subway || cab || ui.get().tutorialDialogOpen || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
-      if (carNav.current?.automatic && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
-      const drive = carNav.current?.automatic && !busy ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
-      const c = car.update(dt, t, busy ? new Set() : drive ?? stickKeys(keys, stick));
+      const busy = !access.manual;
+      if (carNav.current?.automatic && access.manual && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
+      const drive = carNav.current?.automatic && access.automatic ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
+      const c = car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)));
       yaw = c.heading;
       player.visible = true; // 1인칭으로 걷다 탔으면 다시 보이게
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
-    } else if (!seaFishing.active && !dialog && !subway && !cab && !ui.get().tutorialDialogOpen && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().casino && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().shop && !tour) {
+    } else if (access.manual || (navigation?.automatic && access.automatic)) {
       let f = 0, r = 0;
-      if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
-      if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
-      if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
-      if (!f && !r && stick) { f = stick.y; r = stick.x; }
+      if (access.manual && (keys.has('KeyW') || keys.has('ArrowUp'))) f += 1;
+      if (access.manual && (keys.has('KeyS') || keys.has('ArrowDown'))) f -= 1;
+      if (access.manual && (keys.has('KeyA') || keys.has('ArrowLeft'))) r -= 1;
+      if (access.manual && (keys.has('KeyD') || keys.has('ArrowRight'))) r += 1;
+      if (access.manual && !f && !r && stick) { f = stick.y; r = stick.x; }
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       mv.set(-sy * f + cy * r, 0, -cy * f - sy * r);
       if (!mv.lengthSq() && navigation?.automatic) {
@@ -2121,7 +2130,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         navigation.index = step.index;
         mv.set(step.x, 0, step.z); autoStep = true;
       }
-      if (!mv.lengthSq() && goal) {
+      if (access.manual && !mv.lengthSq() && goal) {
         const gx = goal.x - player.position.x, gz = goal.z - player.position.z, gl = Math.hypot(gx, gz);
         if (gl < 0.35) goal = null; else mv.set(gx, 0, gz);
       }
@@ -3119,9 +3128,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     titleShot: (key) => titleShot(key),
     resizeHud() { sizeMinimap(); if (mode === 'world' && player) drawMinimap(); },
     setTutorialDialogOpen(open) {
-      keys.clear(); stick = null; goal = null;
-      if (navigation?.automatic) stopNavigation();
-      ui.set({ tutorialDialogOpen: !!open });
+      setTutorialInputBlock(open, {get:ui.get,set:ui.set,clearInput:()=>{keys.clear();stick=null;goal=null;}});
     },
     requestExit() {
       if (mode !== 'world' || ui.get().exitConfirm) return;
@@ -4126,7 +4133,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       net.close(); voice.dispose(); offVoiceGate(); others.clear(); placeLabels.dispose(); offReviewed();
-      removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
+      removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
