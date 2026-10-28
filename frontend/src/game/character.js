@@ -857,6 +857,24 @@ function drawFace(g, look, closed) {
     g.beginPath(); g.moveTo(sx * 0.67, -0.46); g.quadraticCurveTo(sx * 0.9, -0.52, sx * 1.04, -0.7); g.lineWidth = 0.12; g.stroke();
     g.restore();
   });
+  // 맑은 초록 눈 (세 번째 참고 사진): 흰자 + 코 쪽으로 치우쳐 윗눈꺼풀에 걸친 큰 초록 눈동자 (가장자리 진하고 아래가 밝음)
+  //  + 굵은 윗눈꺼풀 선 · 바깥 끝 속눈썹 둘 · 바깥 아래 가는 선 · 크기는 두 눈 사이 대비 너비 0.46 · 높이 0.43
+  const sage = (sx) => eyeAt(sx * 1.95, -0.4, () => {
+    const ix = -sx * 0.12, iy = -0.08;
+    g.save(); ell(0, 0, 0.86, 0.92, '#f8f4ec'); g.clip();
+    const gr = g.createRadialGradient(ix, iy + 0.22, 0.05, ix, iy, 0.78);
+    gr.addColorStop(0, '#9db8a3'); gr.addColorStop(0.55, '#7a9682'); gr.addColorStop(1, '#4d6455');
+    soft(() => { ell(ix, iy, 0.64, 0.74, gr); ell(ix, iy - 0.02, 0.27, 0.32, '#2e3b33'); });
+    ell(ix + sx * 0.18, iy - 0.22, 0.1, 0.09, 'rgba(255,255,255,0.8)');
+    soft(() => ell(0, -0.86, 1.0, 0.42, 'rgba(60,40,28,0.28)')); // 윗눈꺼풀 그늘
+    g.restore();
+    g.save(); g.filter = 'blur(0.4px)'; g.strokeStyle = '#4a2b1d';
+    g.beginPath(); g.ellipse(0, 0.04, 0.87, 0.97, 0, PI * 1.04, PI * 1.96); g.lineWidth = 0.24; g.stroke();
+    g.beginPath(); g.moveTo(sx * 0.68, -0.64); g.quadraticCurveTo(sx * 0.95, -0.74, sx * 1.08, -0.98); g.lineWidth = 0.13; g.stroke();
+    g.beginPath(); g.moveTo(sx * 0.82, -0.38); g.quadraticCurveTo(sx * 1.05, -0.42, sx * 1.18, -0.62); g.lineWidth = 0.12; g.stroke();
+    g.beginPath(); g.ellipse(0, 0, 0.86, 0.92, 0, sx > 0 ? PI * 1.97 : PI * 0.62, sx > 0 ? PI * 2.38 : PI * 1.03); g.lineWidth = 0.09; g.stroke();
+    g.restore();
+  });
 
   for (const sx of [-1, 1]) {
     switch (look.eyes) {
@@ -876,6 +894,7 @@ function drawFace(g, look, closed) {
       case 'dreamy': dreamy(sx); break;
       case 'drowsy': (closed ? lidShut : (s) => halfLid(s, '#c6c7d3', '#a2a1ae', null, [0.12, 0.24], '#b0b2c2'))(sx); break;
       case 'doe': (closed ? lashShut : doe)(sx); break;
+      case 'sage': (closed ? lashShut : sage)(sx); break;
       case 'smug': (closed ? lidShut : (s) => halfLid(s, '#cd9f7a', '#b08262', '#e2bc98', [0.26, 0.1], null, 0.52))(sx); break;
       default: (closed ? dotShut : dot)(sx);
     }
@@ -922,6 +941,13 @@ function drawFace(g, look, closed) {
     });
   } else if (look.cheek === 'whisker') {
     for (const sx of [-1, 1]) faceAt(g, sx * 3.25, -2.0, () => { g.lineCap = 'round'; for (const i of [-1, 0, 1]) line(-sx * 0.7, i * 0.22, sx * 0.75, i * 0.42, 0.09, '#5a3a2a'); });
+  } else if (look.cheek === 'peach') { // 복숭아 볼 (세 번째 참고 사진): 기본 볼보다 크고 둥근 살구빛 홍조 + 바깥 위쪽 작은 윤기 점
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -2.0, () => {
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1.2);
+      rg.addColorStop(0, 'rgba(238,140,128,0.6)'); rg.addColorStop(0.6, 'rgba(240,150,138,0.35)'); rg.addColorStop(1, 'rgba(240,150,138,0)');
+      g.save(); g.scale(1, 0.8); ell(0, 0, 1.2, 1.2, rg); g.restore();
+      soft(() => ell(sx * 0.42, -0.32, 0.13, 0.11, 'rgba(255,255,255,0.85)'));
+    });
   } else if (look.cheek !== 'none') {
     for (const sx of [-1, 1]) faceAt(g, sx * 3.35, -1.95, () => {
       const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -1919,7 +1945,7 @@ export class Avatar {
     };
     const arc = (sx) => add(head, torus(Math.PI, 0.28), eyeM, sx * 1.7, hc + 0.2, 4.6, 0.75, 0.75, 0.75);
     switch (look.eyes) {
-      case 'round': case 'sparkle': case 'lash': case 'heart': case 'acorn': case 'acornGreen': case 'doe': dot(-1, true); dot(1, true); break;
+      case 'round': case 'sparkle': case 'lash': case 'heart': case 'acorn': case 'acornGreen': case 'doe': case 'sage': dot(-1, true); dot(1, true); break;
       case 'smile': case 'beam': case 'grin': arc(-1); arc(1); break;
       case 'calm': case 'dreamy': for (const sx of [-1, 1]) arc(sx).rotation.z = Math.PI; break; // 감은 눈 ︶
       case 'sleepy': case 'cool': case 'drowsy': case 'smug': for (const sx of [-1, 1]) add(head, sph(16, 12), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
@@ -1958,6 +1984,7 @@ export class Avatar {
       for (const sx of [-1, 1]) for (const i of [-1, 0, 1]) add(head, sph(8, 6), '#5a3a2a', sx * 3.0, hc - 1.0 + i * 0.28, 3.95, 0.7, 0.05, 0.05).rotation.z = sx * i * 0.18;
     } else if (look.cheek !== 'none') {
       for (const sx of [-1, 1]) add(head, sph(16, 12), blushM(), sx * 2.95, hc - 1.1, 3.7, 0.8, 0.45, 0.35);
+      if (look.cheek === 'peach') for (const sx of [-1, 1]) add(head, sph(10, 8), '#ffffff', sx * 3.3, hc - 0.85, 3.8, 0.13, 0.11, 0.1); // 복숭아 볼 윤기 점
     }
   }
 
@@ -2496,6 +2523,13 @@ export function drawPortrait(lookIn, canvas, only = null) {
         stroke(0.045, '#3e1f12', () => ctx.ellipse(x, y + r * 0.005, r * 0.15, r * 0.15, 0, Math.PI * 1.08, Math.PI * 1.92));
         stroke(0.025, '#3e1f12', () => { ctx.moveTo(x + sx * r * 0.13, y - r * 0.07); ctx.lineTo(x + sx * r * 0.19, y - r * 0.11); });
       }
+      else if (kind === 'sage') { // 흰자 + 코 쪽 큰 초록 눈동자 + 굵은 윗눈꺼풀 선 · 바깥 끝 속눈썹
+        ell(x, y, r * 0.15, r * 0.165, '#f8f4ec');
+        ell(x - sx * r * 0.022, y - r * 0.012, r * 0.105, r * 0.125, '#6f8b77'); ell(x - sx * r * 0.022, y - r * 0.016, r * 0.045, r * 0.055, '#2e3b33');
+        ell(x + sx * r * 0.01, y - r * 0.05, r * 0.018, r * 0.016, 'rgba(255,255,255,0.85)');
+        stroke(0.045, '#4a2b1d', () => ctx.ellipse(x, y + r * 0.008, r * 0.155, r * 0.17, 0, Math.PI * 1.04, Math.PI * 1.96));
+        stroke(0.025, '#4a2b1d', () => { ctx.moveTo(x + sx * r * 0.13, y - r * 0.08); ctx.lineTo(x + sx * r * 0.2, y - r * 0.13); });
+      }
       else {
         const big = ['round', 'sparkle', 'lash'].includes(kind);
         ell(x, y, r * (big ? 0.15 : 0.12), r * (big ? 0.19 : 0.17), ink);
@@ -2549,6 +2583,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
         for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, k = i % 2 ? 0.05 : 0.12; ctx.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); }
         ctx.closePath(); ctx.fillStyle = '#ffc94a'; ctx.fill();
       } else if (look.cheek === 'whisker') for (const i of [-1, 0, 1]) stroke(0.02, '#5a3a2a', () => { ctx.moveTo(x - sx * r * 0.12, y + i * r * 0.04); ctx.lineTo(x + sx * r * 0.14, y + i * r * 0.08); });
+      else if (look.cheek === 'peach') { ell(x, y, r * 0.16, r * 0.12, 'rgba(238,140,128,0.55)'); ell(x + sx * r * 0.06, y - r * 0.04, r * 0.025, r * 0.022, 'rgba(255,255,255,0.9)'); }
       else if (look.cheek !== 'none') { ctx.fillStyle = 'rgba(255,143,163,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, r * 0.15, r * 0.09, 0, 0, 7); ctx.fill(); }
     });
   }
