@@ -4,6 +4,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,6 +20,7 @@ import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
 import com.ssafy.seoulisland.story.MainStoryDtos.Phase;
 import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
 import com.ssafy.seoulisland.story.MainStoryDtos.SideMission;
+import com.ssafy.seoulisland.story.MainStoryDtos.TierStatus;
 import com.ssafy.seoulisland.admin.AdminGuard;
 
 @Service
@@ -28,15 +31,17 @@ public class MainStoryService {
     private final StoryProgressionService progression;
     private final boolean casinoEnabled;
     private final AdminGuard admins;
+    private final ContentTierGate tierGate;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
-            StoryProgressionService progression, AdminGuard admins,
+            StoryProgressionService progression, AdminGuard admins, ContentTierGate tierGate,
             @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
         this.progression = progression;
         this.admins = admins;
+        this.tierGate = tierGate;
         this.casinoEnabled = casinoEnabled;
     }
 
@@ -88,9 +93,13 @@ public class MainStoryService {
         long coinBalance = db.sql("SELECT coin_balance FROM players WHERE id=?")
                 .param(playerId).query(Long.class).single();
         List<Integer> pendingCompletions = pendingCompletionChapters(playerId, row);
+        boolean everything = tierGate.everythingUnlocked(playerId);
+        List<SideMission> sideMissions = sideMissions(row, steps);
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                phases(row), unlockedContent(playerId, row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
+                phases(row), unlockedContent(playerId, row), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
+                ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
+                everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced());
     }
 
     @Transactional
@@ -170,6 +179,22 @@ public class MainStoryService {
         return List.of("MAIN_STORY", "KIMSSAFY", "MAP", "FISHING", "FARMING", "DELIVERY", "MINIGAMES",
                 "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE", "NPC_INVITES",
                 "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
+    }
+
+    /** 지금 임무가 요구하는 잠긴 콘텐츠 + 진행 중인 숨은 미션(강원 아일랜드 777 슬롯 → 카지노). */
+    private static List<String> missionContent(Row row, List<SideMission> sideMissions) {
+        List<String> result = new ArrayList<>(ContentTiers.missionContent(row.chapter(), row.step(), row.status()));
+        boolean casinoMission = sideMissions.stream()
+                .anyMatch(m -> "CASINO_NIGHT".equals(m.code()) && "AVAILABLE".equals(m.status()));
+        if (casinoMission && !"PAUSED".equals(row.status())) result.add("CASINO");
+        return List.copyOf(result);
+    }
+
+    private static Map<String, TierStatus> contentTiers(Row row, boolean everything) {
+        Map<String, TierStatus> result = new LinkedHashMap<>();
+        ContentTiers.unlocked(row.chapter(), row.status(), everything).forEach((tier, unlocked) ->
+                result.put(tier.name(), new TierStatus(unlocked, tier.unlockAfter(), tier.lockMessage())));
+        return result;
     }
 
     private List<SideMission> sideMissions(Row row, List<StepCompletion> steps) {

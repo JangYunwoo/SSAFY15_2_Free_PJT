@@ -1,4 +1,5 @@
 import { storyApi } from '../api/storyApi.js';
+import { tierLock, tierUnlocked } from './contentTiers.js';
 
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 서울섬에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
@@ -179,6 +180,10 @@ export class MainStory {
   combineClues() { return this.mutate('combineClues'); }
   walkingChallenge() { return this.mutate('walkingChallenge'); }
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
+  /** 콘텐츠 등급(C/B/A)이 열렸는가 */
+  unlockedTier(tier) { return tierUnlocked(this.snapshot, tier); }
+  /** 등급 잠금 문구 ("1차 메인 완료 후 C급 해금") 또는 null (열림 · 임무 예외 · 게이트 꺼짐) */
+  tierLock(code) { return tierLock(this.snapshot, code); }
   mission() {
     const s = this.snapshot;
     const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';

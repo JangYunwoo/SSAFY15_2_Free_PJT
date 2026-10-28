@@ -120,6 +120,10 @@ app:
       place-discovery: ${PLACE_DISCOVERY_ENABLED:true}
       first-vehicle-reward: ${FIRST_VEHICLE_REWARD_ENABLED:true}
       treasure-collection: ${TREASURE_COLLECTION_ENABLED:true}
+      # 콘텐츠 등급(C/B/A) 잠금 — 기본 꺼짐. 켜면 메인 차수를 끝내야 그 등급을 자유 이용 (임무가 요구하는 한 판은 예외).
+      content-tier-gates: ${CONTENT_TIER_GATES_ENABLED:false}
+    # 이 시각 전에 만든 계정은 메인 스토리 이전부터 모든 콘텐츠를 쓰던 주민이라 등급 잠금을 받지 않는다.
+    content-tier-legacy-before: ${CONTENT_TIER_LEGACY_BEFORE:2026-10-27T00:00:00Z}
   racing:
     # 데모 테스트: 랭크전에서 모든 클래스 차를 고를 수 있다. 내 클래스가 아닌 차로 달린 판은 순위만 보여 주고 RP 는 그대로.
     # 정식 시즌에는 RACING_DEMO_UNLOCK=false.
