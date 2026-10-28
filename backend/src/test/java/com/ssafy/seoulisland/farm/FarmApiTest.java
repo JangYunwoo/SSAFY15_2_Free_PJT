@@ -113,6 +113,17 @@ class FarmApiTest {
         void fails(String method, String path, Object body, int status, String code) throws Exception {
             assertThat(call(method, path, key(), body, status).path("code").asString()).isEqualTo(code);
         }
+        /** 예전에 한 번 수확해 본 주민으로 만든다 (첫 작물 빨리 키우기 대상에서 빠짐 → 평소 단계 시간). */
+        void veteran() {
+            UUID op = UUID.randomUUID();
+            db.sql("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash) VALUES (?,?,'FARM_HARVEST',?,?)")
+                .params(op, player, "veteran-" + op, "0".repeat(64)).update();
+            db.sql("INSERT INTO item_definitions(code,name,item_type,base_price,stackable,tradable) VALUES('CROP_TOMATO','토마토','RESOURCE',95,TRUE,FALSE) ON CONFLICT(code) DO NOTHING").update();
+            db.sql("""
+                INSERT INTO item_transactions(player_id,item_definition_id,quantity_delta,reason_type,reason_id,business_operation_id)
+                SELECT ?,id,1,'FARM_HARVEST',?,? FROM item_definitions WHERE code='CROP_TOMATO'
+                """).params(player, op, op).update();
+        }
         void coins(long c) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(c, player).update(); }
         long balance() { return db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single(); }
         UUID buyFarm() throws Exception {
@@ -160,6 +171,7 @@ class FarmApiTest {
     @Test
     void the_whole_lettuce_loop_from_buying_land_to_selling_the_harvest() throws Exception {
         var u = new User();
+        u.veteran();
         u.coins(1000);
         UUID farm = u.buyFarm();
         assertThat(u.balance()).isEqualTo(500);
@@ -212,6 +224,34 @@ class FarmApiTest {
     }
 
     @Test
+    void a_first_ever_crop_is_ripe_30_seconds_after_one_watering_and_the_next_crop_grows_normally() throws Exception {
+        var u = new User();
+        u.coins(1000);
+        UUID farm = u.buyFarm();
+        u.seeds("LETTUCE", 3, 200);
+        clock.fixed = Instant.parse("2026-10-22T07:00:00Z");
+        u.plant(farm, 0, "LETTUCE", 200);
+        u.plant(farm, 1, "LETTUCE", 200);
+
+        u.water(farm, 0, 200);
+        var quick = u.plot(farm, 0);
+        assertThat(quick.path("readyAt").asString()).as("첫 작물은 물 한 번 · 30초").isEqualTo("2026-10-22T07:00:30Z");
+        assertThat(quick.path("stage").asInt()).isEqualTo(2);
+        u.water(farm, 1, 200);
+        assertThat(u.plot(farm, 1).path("readyAt").asString()).as("빨리 자라는 칸은 하나만").isEqualTo("2026-10-22T07:02:00Z");
+
+        clock.fixed = clock.fixed.plusSeconds(30);
+        assertThat(u.plot(farm, 0).path("harvestable").asBoolean()).isTrue();
+        u.harvest(farm, 0, key(), 200);
+        assertThat(u.held("CROP_LETTUCE")).isEqualTo(1);
+
+        u.plant(farm, 0, "LETTUCE", 200);
+        u.water(farm, 0, 200);
+        assertThat(u.plot(farm, 0).path("readyAt").asString()).as("한 번 수확한 뒤로는 평소 단계 시간")
+            .isEqualTo(clock.fixed.plusSeconds(120).toString());
+    }
+
+    @Test
     void a_retried_request_moves_seeds_and_crops_only_once_and_a_reused_key_is_refused() throws Exception {
         var u = new User();
         u.coins(1000);
@@ -229,6 +269,7 @@ class FarmApiTest {
     @Test
     void a_forced_rare_strawberry_is_granted_once_even_when_the_harvest_is_retried() throws Exception {
         var u = new User();
+        u.veteran();
         u.coins(1000);
         UUID farm = u.buyFarm();
         u.seeds("STRAWBERRY", 1, 200);

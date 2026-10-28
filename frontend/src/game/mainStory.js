@@ -22,7 +22,7 @@ const COPY = {
   // 아직 물고기를 못 잡았을 때 김싸피가 먼저 들려주는 낚시 방법 (서버 단계는 TRY_FISHING 그대로)
   TRY_FISHING_LEARN: '3/4 낚시 · 먼저 바닷가 물가로 가 보자. 물가에 서면 「바다 낚시하기」가 떠. E 키로 낚싯대를 꺼내고, Space나 마우스를 꾹 눌러 힘을 모았다가 떼면 던져져. 입질이 오면 바로 눌러서 끌어올리면 돼!',
   TRY_FISHING_SELL: '3/4 낚시 · 잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자.',
-  TRY_FARMING: '4/4 농사 · 생활 정착 지원금 520벨로 농장섬 텃밭과 상추 씨앗을 마련해 심고, 키운 작물을 농장 상점에 팔아 보자.',
+  TRY_FARMING: '4/4 농사 · 우편함에 생활 정착 지원금 520벨을 보냈어. 먼저 받아 두자. 그다음 ① 부동산에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기 순서로 해 보자.',
   WALKING_CHALLENGE: '차를 타기 전에 두 발로 먼저 달려 보자. 광화문광장 출발 → 경복궁 체크포인트 → 청계광장 결승 순서로 체크인해.',
   CREATE_FIRST_VEHICLE: '두 발 레이스를 마쳤으니 이제 자동차 매장 캔버스에 직접 그림을 그리고 첫 자동차를 만들어 저장해 보자.',
   EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 서울섬에서 탈 차로 장착해 보자.',
@@ -42,6 +42,30 @@ const COPY = {
   EXPLORE_FINAL_LANDMARK: '서울 명소를 탐험하고 남산의 마지막 보물을 찾아 봐.',
   COMPLETED: '보물 여섯 개를 모두 모았어! 비밀 창작 작업실과 데모데이가 열렸어.',
 };
+
+// 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST)
+//  [코드, 체크리스트 번호, 체크리스트 문구, 김싸피 대사, 길 안내 종류(engine.guideMainStoryJob), 버튼 문구]
+const FARMING_STEPS = [
+  ['FUND', '✉', '우편함에서 지원금 520벨 받기', COPY.TRY_FARMING, 'farm_fund', '우편함 열기'],
+  ['LAND', 1, '부동산에서 농장 땅 사기', '4/4 농사 · 지원금 잘 받았지? ① 먼저 성북구 「서울섬 부동산」에 가서 복덕방 너구리에게 농장 빌딩 텃밭(500벨)을 분양받자. 그다음 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기 순서야.', 'farm_land', '부동산으로 길 안내'],
+  ['SEEDS', 2, '농장에서 씨앗 사기', '4/4 농사 · 텃밭이 생겼어! ② 이제 수상택시로 농장섬에 가서 농장 상점 주인에게 상추 씨앗을 사자. 남은 순서는 ③ 심고 물 주기 ④ 수확해서 팔기야.', 'farm_seeds', '농장 상점으로 길 안내'],
+  ['PLANT', 3, '심고 물 주기', '4/4 농사 · 씨앗을 샀구나. ③ 농장 빌딩 엘리베이터로 내 텃밭 층에 올라가 씨앗을 심고 물을 주자. 첫 작물은 물 한 번이면 30초 만에 다 자라!', 'farm_plant', '농장 빌딩으로 길 안내'],
+  ['HARVEST', 4, '수확해서 팔기', '4/4 농사 · 잘 자라고 있어! ④ 다 자라면 수확해서 농장 상점에 팔자. 그러면 먹고살기 체험 끝이야.', 'farm_harvest', '농장 빌딩으로 길 안내'],
+];
+/** 지금 농사 세부 단계 (TRY_FARMING 이고 서버가 farmingStep 을 줄 때만) → { code, index, line, kind, label } */
+export function farmingGuide(snapshot) {
+  if (snapshot?.currentStep !== 'TRY_FARMING') return null;
+  const index = FARMING_STEPS.findIndex(([code]) => code === snapshot.farmingStep);
+  if (index < 0) return null;
+  const [code, , , line, kind, label] = FARMING_STEPS[index];
+  return { code, index, line, kind, label };
+}
+/** 농사 체크리스트: 지원금 받기 + ①~④ (지금 단계 앞은 완료) */
+export function farmingChecklist(snapshot) {
+  const guide = farmingGuide(snapshot);
+  if (!guide) return [];
+  return FARMING_STEPS.map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
+}
 
 const STEP_META = {
   ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어 서울 생활 안내를 시작하자.'],
@@ -217,6 +241,8 @@ export class MainStory {
   }
   paused() { return this.snapshot?.status === 'PAUSED'; }
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
+  /** 지금 임무가 잠긴 콘텐츠를 잠깐 열어 주는가 (서버 missionContent · 예: 4/4 농사의 부동산 텃밭 분양) */
+  missionAllows(code) { return !!this.snapshot?.missionContent?.includes(code); }
   /** 자동 이동(지도 · 수첩 · 퀘스트 · 자동 운전): 1단계 '서울 상경'을 마치면 열림 (서버 unlockedContent AUTO_MOVE) */
   autoMoveUnlocked() { return this.unlocked('AUTO_MOVE'); }
   /** 내 차고 · 기본 차: 3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터 열림 (서버 unlockedContent GARAGE) */
@@ -228,7 +254,8 @@ export class MainStory {
   mission() {
     const s = this.snapshot;
     const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';
-    const [title, objective] = STEP_META[step] || ['새로운 임무 확인하기', COPY[step] || '김싸피에게 말을 걸어 다음 안내를 확인해 보자.'];
+    const [title, metaObjective] = STEP_META[step] || ['새로운 임무 확인하기', COPY[step] || '김싸피에게 말을 걸어 다음 안내를 확인해 보자.'];
+    const objective = farmingGuide(s)?.line || metaObjective;
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
     const checklist = (CHAPTER_TASKS[s?.currentChapter] || []).map(([code, label], index, all) => ({
@@ -246,6 +273,7 @@ export class MainStory {
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
       checklist,
+      farming: farmingChecklist(s),
       sideMission: s?.sideMissions?.find((item) => item.status !== 'COMPLETED') || s?.sideMissions?.[0] || null,
     };
   }
@@ -262,6 +290,8 @@ export class MainStory {
     }
     const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
       TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'] };
+    const farm = farmingGuide(s);
+    if (farm) jobs.TRY_FARMING = [farm.kind, farm.label];
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
     if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 위치 확인' });
     if (s.currentStep === 'CREATE_FIRST_VEHICLE') buttons.push({ action: 'main_story_create_vehicle', label: '자동차 그리기 시작' });
@@ -275,7 +305,7 @@ export class MainStory {
     const phaseTwoIntro = s.currentChapter === 2 && s.currentStep === 'TRY_DELIVERY'
       ? `서울 상경은 끝났어! ${firstTreasure ? `첫 번째 보물 「${SEOUL_TREASURES[0].name}」과 ` : ''}정착 지원금을 챙겼지. ${firstTreasure ? '그 조각은 광화문 현판에서 떨어진 작은 나무 조각인데, 서울 생활을 시작한 광화문에서 받은 첫 단서야. ' : ''}이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
-    const line = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : COPY[s.currentStep];
+    const line = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || COPY[s.currentStep];
     if (s.status === 'ACTIVE') buttons.push({ action: 'main_story_pause', label: '나중에 진행할게' });
     return { speech: `${phaseTwoIntro}${line || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
   }

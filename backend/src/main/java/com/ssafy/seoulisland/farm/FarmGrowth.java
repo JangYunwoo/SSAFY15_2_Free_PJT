@@ -19,6 +19,9 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * 수확       = 수확 가능한 칸만. 빈 칸으로
  * </pre>
  *
+ * 첫 작물(quickStart) = 아직 한 번도 수확해 본 적 없는 주민의 첫 물주기: 마지막 단계 타이머(seconds)만 남기고 바로 그 단계로
+ *            → 물 한 번 · seconds 뒤 수확 (튜토리얼이 빨리 끝나게, FarmService 가 판단)
+ *
  * 물을 안 주면 멈출 뿐 죽지 않는다. 시연 배속(timeScale)은 물을 줄 때 타이머 길이에만 쓴다
  * — 배속을 바꿔도 이미 돌고 있는 타이머는 그대로다.
  */
@@ -60,6 +63,17 @@ public final class FarmGrowth {
         View v = view(plot, stageSeconds, now);
         if (!v.needsWater()) throw new ApiProblem(409, "FARM_WATER_NOT_NEEDED", "지금은 물을 줄 필요가 없어요.");
         return new Plot(plot.cropCode(), v.stage(), now.plusSeconds(duration(stageSeconds[v.stage()], timeScale)));
+    }
+
+    /**
+     * 첫 작물 빨리 키우기: 심고 아직 물을 한 번도 안 준 칸에 물을 주면 마지막 단계(N-1)로 올리고 seconds 뒤 다 자라게 한다.
+     * 물을 줄 수 없는 칸이면 water 와 같은 409.
+     */
+    public static Plot quickStart(Plot plot, int[] stageSeconds, long seconds, Instant now) {
+        View v = view(plot, stageSeconds, now);
+        if (!v.needsWater()) throw new ApiProblem(409, "FARM_WATER_NOT_NEEDED", "지금은 물을 줄 필요가 없어요.");
+        if (seconds <= 0) throw new IllegalArgumentException("quick start seconds must be positive");
+        return new Plot(plot.cropCode(), v.stages() - 1, now.plusSeconds(seconds));
     }
 
     public static Plot harvest(Plot plot, int[] stageSeconds, Instant now) {

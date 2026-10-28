@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useUi } from '../game/ui.js';
-import { mainStory } from '../game/mainStory.js';
+import { mainStory, farmingGuide } from '../game/mainStory.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', TOUR_GWANGHWAMUN: '광화문 한 바퀴', RETURN_AFTER_TOUR: '김싸피에게 보고',
@@ -26,7 +26,9 @@ export default function MainStoryCard({ engine }) {
   if (!snapshot?.enabled || tutorial) return null;
   if (!snapshot.enrolled) return null;
   const mission = mainStory.mission();
+  const farm = farmingGuide(snapshot); // 4/4 농사: 지금 세부 단계 자리로 안내 (우편함 → 부동산 → 농장 상점 → 농장 빌딩)
   const act = async () => {
+    if (farm) return engine?.guideMainStoryJob?.(farm.kind);
     if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
     if (['RETURN_AFTER_TOUR', 'RETURN_AFTER_MAP', 'RETURN_AFTER_LOCAL', 'RETURN_WITH_DISCOVERY'].includes(snapshot.currentStep)) return engine?.startMainStory?.();
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.toggleMap?.();
@@ -75,6 +77,7 @@ export default function MainStoryCard({ engine }) {
     {paused && <div className="tutorial-actions">
       <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
     </div>}
+    {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" />}
     {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} />}
     {!paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}`} aria-label="숨은 메인 미션">
       <span>✨ 선택 미션</span><strong>{mission.sideMission.title}</strong><p>{mission.sideMission.objective}</p>
@@ -87,7 +90,7 @@ export default function MainStoryCard({ engine }) {
       <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
     </div>}
     {actionable && <div className="tutorial-actions">
-      {actionable && <button type="button" className="btn green" onClick={() => void act()}>{GUIDE_LABEL[snapshot.currentStep]}</button>}
+      {actionable && <button type="button" className="btn green" onClick={() => void act()}>{farm?.label || GUIDE_LABEL[snapshot.currentStep]}</button>}
     </div>}
     </div>}
     </aside>}
@@ -138,9 +141,9 @@ export function PhaseCelebration({ celebration, onClose }) {
   </div>;
 }
 
-function StoryChecklist({ mission }) {
-  return <ol className="main-story-jobs" aria-label={`${mission.eyebrow} 진행 체크리스트`}>
-    {mission.checklist.map(({ code, label, number, done, active }) => <li key={code} className={done ? 'done' : active ? 'active' : ''}>
+function StoryChecklist({ mission, items = mission.checklist, label = '진행 체크리스트' }) {
+  return <ol className="main-story-jobs" aria-label={`${mission.eyebrow} ${label}`}>
+    {items.map(({ code, label, number, done, active }) => <li key={code} className={done ? 'done' : active ? 'active' : ''}>
       <span>{done ? '✓' : number}</span>{label}
     </li>)}
   </ol>;

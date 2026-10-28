@@ -48,6 +48,7 @@ import { FarmShopInterior } from './farmShop.js';
 import { MulticampusInterior } from './multicampusInterior.js';
 import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
+import { onFarmIsland, FARM_SHOP_DOOR, FARM_TOWER_DOOR } from './farmIsland.js';
 import { Others } from './others.js';
 import { npcTalkLabel } from './npcTalkLabel.js';
 import { PlaceLabels } from './placeLabels.js';
@@ -2628,7 +2629,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = best.giver || best.name || '이웃';
     if (startNavigationTo({ x: best.x, z: best.z, name }).ok) toast(`${name}에게 길을 안내해요`);
   }
+  // 4/4 농사 세부 순서 (서버 farmingStep): 지원금 메일 → 부동산 텃밭 → 농장 상점 씨앗 → 농장 빌딩 심기 · 물 · 수확 → 판매
+  //  농장섬 밖이면 농장섬 가는 수상택시 선착장으로, 농장섬 안이면 상점 · 빌딩 문 앞으로 안내한다
+  function guideFarmStep(kind) {
+    if (kind === 'farm_fund') { api.openPhone('mail'); toast('우편함에서 생활 정착 지원금 520벨을 받아 주세요'); return; }
+    if (kind === 'farm_land') { api.openRealty(); return; }
+    if (mode !== 'world' || !player) return;
+    if (!onFarmIsland(player.position.x, player.position.z)) { void guideMainStoryJob('farming'); return; }
+    const shop = kind === 'farm_seeds';
+    const door = shop ? FARM_SHOP_DOOR : { x: FARM_TOWER_DOOR.x, z: FARM_TOWER_DOOR.retZ };
+    const name = shop ? '농장 상점' : '🌱 농장 빌딩';
+    if (startNavigationTo({ x: door.x, z: door.z, name }).ok) {
+      toast(shop ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 씨앗을 사세요'
+        : kind === 'farm_plant' ? '농장 빌딩까지 길을 안내해요 · 엘리베이터로 내 텃밭 층에 가서 씨앗을 심고 물을 주세요'
+          : '농장 빌딩까지 길을 안내해요 · 다 자라면 수확해서 농장 상점에 파세요');
+    }
+  }
   async function guideMainStoryJob(kind) {
+    if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
     if (mode !== 'world' || !player) return;
     let target = null;
     if (kind === 'delivery') {
@@ -4073,7 +4091,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 부동산 창은 서울섬 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
     openRealty() {
       if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
-      if (storyLocked('PROPERTY', '부동산')) return;
+      if (!mainStory.missionAllows('PROPERTY') && storyLocked('PROPERTY', '부동산')) return; // 4/4 농사: 텃밭 분양은 임무라 열림
       if (mode === 'interior' && interior?.kind === 'realty') { hideHint(); openShopPanel('realty'); return; }
       const door = world.shopDoors?.realty;
       toast('부동산은 성북구 "서울섬 부동산" 건물 안에서 이용해요');

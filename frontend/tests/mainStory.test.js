@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory } from '../src/game/mainStory.js';
+import { MainStory, mainStory, farmingGuide } from '../src/game/mainStory.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 
@@ -421,4 +421,33 @@ test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the c
   assert.match(story.presentation().speech, /광화문 현판 조각/);
   story.adopt({ ...s, currentStep: 'OPEN_MAP' });
   assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
+});
+
+test('farming onboarding walks the mail fund, land, seeds, planting and selling in order', () => {
+  const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
+  const expected = {
+    FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520벨을 보냈어\. 먼저 받아 두자\./],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「서울섬 부동산」/],
+    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 이제 수상택시로 농장섬/],
+    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*30초/],
+    HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /④ 다 자라면 수확해서/],
+  };
+  for (const [farmingStep, [action, label, speech]] of Object.entries(expected)) {
+    mainStory.snapshot = { ...farming, farmingStep };
+    const view = mainStory.presentation();
+    assert.deepEqual(view.buttons[0], { action, label });
+    assert.match(view.speech, speech);
+    assert.match(view.mission.objective, speech);
+    const list = view.mission.farming;
+    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520벨 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '수확해서 팔기']);
+    const at = list.findIndex((item) => item.active);
+    assert.equal(list[at].code, `FARM_${farmingStep}`);
+    assert.ok(list.slice(0, at).every((item) => item.done) && list.slice(at + 1).every((item) => !item.done));
+  }
+  assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
+  mainStory.snapshot = farming;
+  assert.match(mainStory.presentation().speech, /① 부동산에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기/);
+  assert.equal(mainStory.missionAllows('PROPERTY'), true);
+  assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
+  assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
 });
