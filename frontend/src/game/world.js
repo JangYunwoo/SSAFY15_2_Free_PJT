@@ -900,6 +900,7 @@ export class World {
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k]) continue;
+      if (this.flowerClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // 랜드마크가 비워 두는 자리 (경동시장 문 앞 포장 띠)
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
       for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }

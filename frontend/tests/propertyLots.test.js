@@ -102,7 +102,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 독립문 자리 서울역을 서쪽 빈 땅까지 넓힘 (16×11칸 · 통일로 끝이 의주로 위 노드로)
   // 서울아레나는 기존 도로를 보존하고 빈 부지만 사용한다.
   //  · 흥인지문 · 숭례문을 지움 (두 출입구 연결로가 빠짐 · 옛 숭례문 자리는 roadCuts 로 차도 없이)
-  assert.equal(planHash(map.transport), '1c7092bb');
+  //  · 경동시장 23×23 광장 · 내부순환로 시작 구간을 광장 서쪽으로 옮김 (율곡로에서 갈라지는 하위 도로로 이음)
+  assert.equal(planHash(map.transport), '59d73972');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
