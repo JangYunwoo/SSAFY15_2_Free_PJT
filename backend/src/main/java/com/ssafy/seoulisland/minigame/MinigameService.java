@@ -24,6 +24,7 @@ import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ranking;
@@ -65,6 +66,8 @@ public class MinigameService {
     private final MeterRegistry meters;
     private final ContentTierGate tierGate;
     private volatile LocalDate legacyUntil;
+    /** 게임별 경험치 (인정한 판과 같은 트랜잭션). 없으면(단위 테스트) 주지 않음. */
+    private GameXpService gameXp;
 
     public MinigameService(JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap, MeterRegistry meters,
             ContentTierGate tierGate, @Value("${app.games.legacy-submit-until:2026-11-01}") LocalDate legacyUntil) {
@@ -74,6 +77,11 @@ public class MinigameService {
         this.meters = meters;
         this.tierGate = tierGate;
         this.legacyUntil = legacyUntil;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(GameXpService gameXp) {
+        this.gameXp = gameXp;
     }
 
     /** 테스트용: 옛 클라이언트 유예 마지막 날 바꾸기 */
@@ -191,6 +199,8 @@ public class MinigameService {
                     """).params(UUID.randomUUID(), playerId, coins, total, CoinReasonType.GAME_REWARD.name(), ticketId, op,
                     CoinLegType.PRIMARY.name(), at).update();
         }
+        // 게임 경험치: 인정한 판만 (거절 · 옛 클라이언트 · 재전송은 여기까지 오지 않음)
+        if (gameXp != null) gameXp.grant(GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
         boolean capped = coins < formula;
         return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : null,
                 score, Math.max(previousBest, score), score > previousBest, coins, capped, total);

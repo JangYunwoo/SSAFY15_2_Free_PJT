@@ -1,0 +1,244 @@
+package com.ssafy.seoulisland.game.xp;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
+
+/**
+ * 게임별 영구 경험치 · 숙련 레벨 (player_game_xp · game_xp_grants, 메인스토리.MD "게임별 경험치·랭킹·칭호 설계").
+ *
+ * <p>서버가 검증한 판만 쌓는다: 미니게임 티켓 ACCEPTED ({@code MinigameService}), 서바이벌 정산 ({@code SurvivalResults}),
+ * 오리배 방 정산 ({@code DuckboatResults}), 레이싱 결과 ({@code RacingXpService.award} 가 함께 부름 → 게임 id {@code kart}).
+ * {@link #grant} 는 결과를 저장하는 쪽 트랜잭션 안에서만 부른다.
+ *
+ * <p>어뷰징 막기:
+ * <ul>
+ *   <li>같은 판(source_type · source_id · 주민) 두 번 = UNIQUE 로 0 (재전송 · 재정산)</li>
+ *   <li>{@value #MIN_SECONDS}초보다 짧은 판 = 0 ({@code too_short})</li>
+ *   <li>같은 게임 {@value #LOSS_WINDOW_MINUTES}분 안 패배 {@value #LOSS_STREAK}번 뒤 패배 = 0 ({@code repeat_loss})</li>
+ *   <li>잠수 · 대신 몰아 준(봇) 참가자 = 부르는 쪽이 0 ({@code inactive})</li>
+ *   <li>한 게임 하루(한국 시간) {@value #DAILY_SOFT_CAP} 넘으면 절반 ({@code daily_soft_cap})</li>
+ * </ul>
+ * 거절된 판(점수 상한 · 너무 빠름 · 만료)은 부르지 않으므로 경험치가 없다.
+ *
+ * <p>레벨이 오르면 {@link GameLevelUpEvent} 를 같은 트랜잭션에서 발행한다 (칭호 10 · 25 · 50 은 여기서 받는다).
+ */
+@Service
+public class GameXpService {
+    public static final String MINIGAME = "MINIGAME";
+    public static final String SURVIVAL = "SURVIVAL";
+    public static final String DUCKBOAT_ROOM = "DUCKBOAT_ROOM";
+    public static final String RACING = "RACING";
+    /** 레이싱 리그 · 방 결과가 쌓이는 게임 id (GameCatalog "kart") */
+    public static final String RACING_GAME = "kart";
+
+    static final int MIN_SECONDS = 8;
+    static final int LOSS_WINDOW_MINUTES = 10;
+    static final int LOSS_STREAK = 3;
+    static final int DAILY_SOFT_CAP = 600;
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
+    public enum Outcome { WIN, COMPLETE, LOSS }
+
+    /** 한 판 몫. xp 는 깎기 전 기본 값, reason 은 부르는 쪽이 이미 0 으로 정한 이유 (inactive 등). seconds · score 는 모르면 null. */
+    public record Award(String sourceType, String sourceId, UUID playerId, String gameId, Outcome outcome, int xp, String reason,
+            Integer score, Double seconds) {
+        public Award withSource(String type, String id) {
+            return new Award(type, id, playerId, gameId, outcome, xp, reason, score, seconds);
+        }
+    }
+
+    /** 실제로 쌓인 결과. duplicate = 이미 받은 판이라 아무것도 안 바뀜. */
+    public record XpChange(String gameId, int gained, int xp, int levelBefore, int level, String tier, String reason, boolean duplicate) {
+        public boolean leveledUp() {
+            return level > levelBefore;
+        }
+    }
+
+    /** 다음 칭호 레벨까지 (다 닿았으면 null). */
+    public record Milestone(int level, int xpRequired, int xpRemaining) {
+    }
+
+    /**
+     * {@code GET /api/v1/me/games/progress} 한 줄.
+     *
+     * @param best 가장 높은 인정 점수 (점수가 없는 게임 · 기록 전이면 null)
+     */
+    public record GameProgress(String gameId, String title, int xp, int level, String tier, String tierLabel, int levelXp, Integer nextLevelXp,
+            int plays, int wins, Integer best, Milestone nextMilestone) {
+    }
+
+    private final JdbcClient db;
+    private final ApplicationEventPublisher events;
+
+    public GameXpService(JdbcClient db, ApplicationEventPublisher events) {
+        this.db = db;
+        this.events = events;
+    }
+
+    // ------------------------------------------------------------------ 게임별 기본 경험치
+
+    /** 미니게임 ACCEPTED 판: 0점 = 패배 2, 아니면 8 + 점수 크기(최대 7) + 개인 최고 5. */
+    public static Award minigame(UUID ticketId, UUID playerId, String gameId, int score, boolean newBest, double seconds) {
+        if (score <= 0) return new Award(MINIGAME, ticketId.toString(), playerId, gameId, Outcome.LOSS, 2, null, score, seconds);
+        int size = (int) Math.min(7, Math.floor(Math.log(1 + score) / Math.log(2) / 2));
+        return new Award(MINIGAME, ticketId.toString(), playerId, gameId, Outcome.COMPLETE, 8 + size + (newBest ? 5 : 0), null, score, seconds);
+    }
+
+    /** 서바이벌 정산: 기여 조건(30초 · 피해 또는 부활)을 못 채운 참가자 0, 아니면 10 + 30초마다 2(최대 20) + 보스 5(최대 10). */
+    public static Award survival(UUID runId, UUID playerId, boolean coop, boolean eligible, int activeSeconds, int bosses, int score) {
+        String game = coop ? "survivalcoop" : "survival";
+        if (!eligible) return new Award(SURVIVAL, runId.toString(), playerId, game, Outcome.LOSS, 0, "inactive", null, (double) activeSeconds);
+        int xp = 10 + Math.min(20, activeSeconds / 30 * 2) + Math.min(10, bosses * 5);
+        return new Award(SURVIVAL, runId.toString(), playerId, game, Outcome.COMPLETE, xp, null, score, (double) activeSeconds);
+    }
+
+    /** 오리배 방: 대신 몰아 준(봇) 참가자 0, 미완주 패배 2, 1위 20, 그 밑은 한 순위마다 2 씩 (최소 8). */
+    public static Award duckboatRoom(UUID roomId, UUID playerId, Integer rank, boolean finished, boolean bot, Double seconds) {
+        if (bot) return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.LOSS, 0, "inactive", null, seconds);
+        if (!finished || rank == null) return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.LOSS, 2, null, null, seconds);
+        if (rank == 1) return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.WIN, 20, null, null, seconds);
+        return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.COMPLETE, Math.max(8, 20 - 2 * (rank - 1)), null, null, seconds);
+    }
+
+    /** 레이싱 (레이싱 경험치 점수 0~10 을 그대로 씀): 미완주 패배 1, 완주 6 + 점수, 1위 +4. */
+    public static Award racing(UUID raceId, UUID playerId, int points, Integer place, boolean finished, Double seconds) {
+        if (!finished) return new Award(RACING, raceId.toString(), playerId, RACING_GAME, Outcome.LOSS, 1, null, null, seconds);
+        boolean win = place != null && place == 1;
+        return new Award(RACING, raceId.toString(), playerId, RACING_GAME, win ? Outcome.WIN : Outcome.COMPLETE, 6 + points + (win ? 4 : 0), null, null, seconds);
+    }
+
+    // ------------------------------------------------------------------ 쌓기
+
+    /** 한 판 몫을 쌓는다. 결과 저장과 같은 트랜잭션에서만 부른다. */
+    public XpChange grant(Award a) {
+        Instant now = Instant.now();
+        String gameId = a.gameId();
+        boolean seen = db.sql("SELECT EXISTS(SELECT 1 FROM game_xp_grants WHERE source_type=? AND source_id=? AND player_id=?)")
+                .params(a.sourceType(), a.sourceId(), a.playerId()).query(Boolean.class).single();
+        if (seen) return unchanged(a.playerId(), gameId);
+
+        int xp = Math.max(0, a.xp());
+        String reason = a.reason();
+        if (xp > 0 && a.seconds() != null && a.seconds() < MIN_SECONDS) {
+            xp = 0;
+            reason = "too_short";
+        }
+        if (xp > 0 && a.outcome() == Outcome.LOSS) {
+            int losses = db.sql("""
+                    SELECT count(*) FROM game_xp_grants WHERE player_id=? AND game_id=? AND outcome='LOSS' AND created_at >= ?
+                    """).params(a.playerId(), gameId, now.minusSeconds(LOSS_WINDOW_MINUTES * 60L).atOffset(ZoneOffset.UTC)).query(Integer.class).single();
+            if (losses >= LOSS_STREAK) {
+                xp = 0;
+                reason = "repeat_loss";
+            }
+        }
+        if (xp > 0) {
+            OffsetDateTime dayStart = LocalDate.ofInstant(now, KST).atStartOfDay(KST).toOffsetDateTime();
+            int today = db.sql("SELECT COALESCE(SUM(xp), 0) FROM game_xp_grants WHERE player_id=? AND game_id=? AND created_at >= ?")
+                    .params(a.playerId(), gameId, dayStart).query(Integer.class).single();
+            if (today >= DAILY_SOFT_CAP) {
+                xp = Math.max(1, xp / 2);
+                reason = "daily_soft_cap";
+            }
+        }
+        int inserted = db.sql("""
+                INSERT INTO game_xp_grants(id, source_type, source_id, player_id, game_id, xp, outcome, reason, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source_type, source_id, player_id) DO NOTHING
+                """).params(UUID.randomUUID(), a.sourceType(), a.sourceId(), a.playerId(), gameId, xp, a.outcome().name(), reason,
+                now.atOffset(ZoneOffset.UTC)).update();
+        if (inserted == 0) return unchanged(a.playerId(), gameId);
+
+        int total = db.sql("""
+                INSERT INTO player_game_xp(player_id, game_id, xp, plays, wins, best_score, updated_at) VALUES (?, ?, ?, 1, ?, ?, now())
+                ON CONFLICT (player_id, game_id) DO UPDATE SET xp = player_game_xp.xp + EXCLUDED.xp, plays = player_game_xp.plays + 1,
+                  wins = player_game_xp.wins + EXCLUDED.wins,
+                  best_score = CASE WHEN EXCLUDED.best_score IS NULL THEN player_game_xp.best_score
+                                    ELSE GREATEST(COALESCE(player_game_xp.best_score, EXCLUDED.best_score), EXCLUDED.best_score) END,
+                  updated_at = now()
+                RETURNING xp
+                """).params(a.playerId(), gameId, xp, a.outcome() == Outcome.WIN ? 1 : 0, a.score()).query(Integer.class).single();
+        int before = total - xp;
+        int levelBefore = GameMastery.level(before), level = GameMastery.level(total);
+        if (level > levelBefore)
+            events.publishEvent(new GameLevelUpEvent(a.playerId(), gameId, levelBefore, level, GameMastery.milestonesCrossed(levelBefore, level),
+                    a.sourceType(), a.sourceId()));
+        return new XpChange(gameId, xp, total, levelBefore, level, GameMastery.tier(level).name(), reason, false);
+    }
+
+    private XpChange unchanged(UUID playerId, String gameId) {
+        int xp = db.sql("SELECT xp FROM player_game_xp WHERE player_id=? AND game_id=?").params(playerId, gameId).query(Integer.class).optional().orElse(0);
+        int level = GameMastery.level(xp);
+        return new XpChange(gameId, 0, xp, level, level, GameMastery.tier(level).name(), "duplicate", true);
+    }
+
+    // ------------------------------------------------------------------ 읽기
+
+    private record Row(int xp, int plays, int wins, Integer best) {
+    }
+
+    /** 모든 게임 (GameCatalog 순서). 한 번도 안 한 게임은 Lv 1 · 0. */
+    public List<GameProgress> progress(UUID playerId) {
+        Map<String, Row> rows = new HashMap<>();
+        db.sql("SELECT game_id, xp, plays, wins, best_score FROM player_game_xp WHERE player_id=?").param(playerId)
+                .query(rs -> {
+                    rows.put(rs.getString(1), new Row(rs.getInt(2), rs.getInt(3), rs.getInt(4), (Integer) rs.getObject(5)));
+                });
+        Map<String, Integer> bests = historicBests(playerId);
+        List<GameProgress> out = new ArrayList<>();
+        for (GameCatalog.Game game : GameCatalog.all().values())
+            out.add(view(game, rows.getOrDefault(game.id(), new Row(0, 0, 0, null)), bests.get(game.id())));
+        return out;
+    }
+
+    public GameProgress progress(UUID playerId, String gameId) {
+        GameCatalog.Game game = gameId == null ? null : GameCatalog.all().get(gameId);
+        if (game == null) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "없는 게임이에요: " + gameId);
+        Row row = db.sql("SELECT xp, plays, wins, best_score FROM player_game_xp WHERE player_id=? AND game_id=?").params(playerId, gameId)
+                .query((rs, i) -> new Row(rs.getInt(1), rs.getInt(2), rs.getInt(3), (Integer) rs.getObject(4))).optional().orElse(new Row(0, 0, 0, null));
+        return view(game, row, historicBests(playerId).get(gameId));
+    }
+
+    /** 경험치가 생기기 전 기록도 "내 기록"에 보이게: 미니게임 인정 점수 · 서바이벌 점수 최고. */
+    private Map<String, Integer> historicBests(UUID playerId) {
+        Map<String, Integer> out = new HashMap<>();
+        db.sql("SELECT game_id, MAX(score) FROM minigame_runs WHERE player_id=? AND status IN ('ACCEPTED', 'LEGACY') AND score > 0 GROUP BY game_id")
+                .param(playerId).query(rs -> {
+                    out.put(rs.getString(1), rs.getInt(2));
+                });
+        db.sql("""
+                SELECT CASE WHEN r.mode='coop' THEN 'survivalcoop' ELSE 'survival' END, MAX(r.score)
+                  FROM survival_runs r JOIN survival_run_players p ON p.run_id=r.id
+                 WHERE p.player_id=? AND p.eligible GROUP BY 1
+                """).param(playerId).query(rs -> {
+                    out.put(rs.getString(1), rs.getInt(2));
+                });
+        return out;
+    }
+
+    static GameProgress view(GameCatalog.Game game, Row row, Integer historicBest) {
+        int level = GameMastery.level(row.xp());
+        GameMastery.Tier tier = GameMastery.tier(level);
+        Integer best = row.best();
+        if (best == null || historicBest != null && historicBest > best) best = historicBest;
+        Integer next = GameMastery.nextMilestone(level);
+        Milestone milestone = next == null ? null : new Milestone(next, GameMastery.xpForLevel(next), Math.max(0, GameMastery.xpForLevel(next) - row.xp()));
+        return new GameProgress(game.id(), game.title(), row.xp(), level, tier.name(), tier.label(), GameMastery.xpForLevel(level),
+                level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1), row.plays(), row.wins(), best, milestone);
+    }
+}

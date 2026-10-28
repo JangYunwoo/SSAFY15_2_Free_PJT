@@ -381,7 +381,8 @@ public class RacingLeagueService {
 
         // 경험치: 1위 10점 · 한 순위마다 1점씩 (미완주 0), 결과 행과 같은 트랜잭션
         // AI 없는 혼자 판은 순위가 없어 0점 (혼자 1등으로 쌓지 못하게)
-        RacingXpService.XpChange gained = xp == null ? null : xp.award(playerId, rank, !dnf && rank != null);
+        RacingXpService.XpChange gained = xp == null ? null : xp.award(playerId, rank, !dnf && rank != null, req.raceId(),
+                finish == null ? null : finish.doubleValue());
         ResultResponse response = new ResultResponse(req.raceId(), false, t.tier(), t.mapId(), t.laps(), dnf, rank, finish,
                 dnf ? null : bestLap, laps, records, now.toString(), t.ranked() ? "ranked" : "record",
                 ranked == null ? null : ranked.change(), ranked == null ? null : ranked.standings(), gained);

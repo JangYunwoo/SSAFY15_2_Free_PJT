@@ -3,6 +3,8 @@ package com.ssafy.seoulisland.racing.league;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
+
+import com.ssafy.seoulisland.game.xp.GameXpService;
 import org.springframework.stereotype.Service;
 
 /**
@@ -13,9 +15,16 @@ import org.springframework.stereotype.Service;
 public class RacingXpService {
     static final int PER_LEVEL = 50;
     private final JdbcClient db;
+    /** 게임별 경험치 (게임 id kart) 도 같은 트랜잭션에서. 없으면(단위 테스트) 레이싱 경험치만. */
+    private GameXpService gameXp;
 
     public RacingXpService(JdbcClient db) {
         this.db = db;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(GameXpService gameXp) {
+        this.gameXp = gameXp;
     }
 
     /** 순위 → 점수. */
@@ -33,6 +42,19 @@ public class RacingXpService {
     }
 
     public record XpView(int xp, int level, int races, int wins, int levelAt, int nextLevelAt) {
+    }
+
+    /**
+     * 이번 판 점수를 쌓고 게임별 경험치(kart)도 같이 쌓는다. raceId 가 같은 판은 게임 경험치를 두 번 주지 않는다.
+     *
+     * @param seconds 경기 시간 (미완주 · 모르면 null)
+     */
+    public XpChange award(UUID playerId, Integer place, boolean finished, UUID raceId, Double seconds) {
+        XpChange change = award(playerId, place, finished);
+        // 완주 = 순위가 있거나 경기 시간이 있는 판 (AI 없는 혼자 판은 순위가 없어도 완주)
+        if (gameXp != null && raceId != null)
+            gameXp.grant(GameXpService.racing(raceId, playerId, change.points(), place, finished || seconds != null, seconds));
+        return change;
     }
 
     /** 이번 판 점수를 쌓는다 (같은 트랜잭션에서 결과 행을 넣는 쪽이 부름). */

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.QuestService;
@@ -20,6 +21,10 @@ public class SurvivalResults {
     private final TransactionTemplate tx;
     private final BusinessOperations operations;
     private final DailyGameRewardCap cap;
+    /** 게임별 경험치 (정산과 같은 트랜잭션, 기여 못 한 참가자 0). 없으면 주지 않음. */
+    private GameXpService gameXp;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void gameXpService(GameXpService gameXp){this.gameXp=gameXp;}
     record Participant(UUID id, boolean eligible, int active, int bosses, int revives) {}
     record Run(UUID id, String mode, List<Participant> players, int seconds, int kills, int bosses, Instant finished) {}
     public SurvivalResults(JdbcClient db, PlatformTransactionManager manager, BusinessOperations operations, DailyGameRewardCap cap) {
@@ -78,6 +83,7 @@ public class SurvivalResults {
                 INSERT INTO survival_run_players(run_id,player_id,eligible,active_seconds,boss_contributions,revives,time_coins,boss_coins,daily_bonus,requested_coins,awarded_coins)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?)
                 """).params(r.id(),p.id(),p.eligible(),p.active(),p.bosses(),p.revives(),time,boss,daily,requested,paid.body().path("grantedCoins").asInt()).update();
+            if(gameXp!=null)gameXp.grant(GameXpService.survival(r.id(),p.id(),r.mode().equals("coop"),p.eligible(),p.active(),p.bosses(),points));
         }
     }
     public Map<String,Object> receipt(UUID run,UUID player){
