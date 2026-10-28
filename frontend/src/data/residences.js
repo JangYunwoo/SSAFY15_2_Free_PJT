@@ -45,7 +45,13 @@ export const RESIDENCE_LAMPS = Object.freeze([
   Object.freeze({ x: 152.1, z: 121.6 }),  // 단독주택 2·3 사이
 ]);
 
-export const residenceType = (b) => RESIDENCE_TYPES[b.type];
+// 층 수: 종류의 기본 층(floors) + 서버가 더 푼 층 — 아파트 · 오피스텔 세대가 다 팔리면 서버가 바로 윗층부터 3개 층을 더 분양
+//  (PropertyService.releaseFloorsIfSoldOut) · 매물 목록의 가장 높은 층으로 setResidenceFloors 가 맞춤 (줄지는 않음)
+const grownFloors = new Map(); // 건물 코드 → 층 수 (기본보다 높을 때만)
+export const residenceType = (b) => {
+  const t = RESIDENCE_TYPES[b.type], floors = grownFloors.get(b.code);
+  return floors > t.floors ? { ...t, floors } : t;
+};
 
 export function residencePoint(b, localX = 0, localZ = 0) {
   const c = Math.cos(b.rotY), s = Math.sin(b.rotY);
@@ -66,13 +72,14 @@ export function residenceLotBounds(b) {
   return { x0: Math.min(...corners.map((p) => p.x)), x1: Math.max(...corners.map((p) => p.x)), z0: Math.min(...corners.map((p) => p.z)), z1: Math.max(...corners.map((p) => p.z)) };
 }
 
-// 세대: firstUnitFloor 층부터 꼭대기까지 층당 unitsPerFloor 개 · 호수는 층 + 두 자리 순번 (301, 302 …)
+// 세대: firstUnitFloor 층부터 꼭대기까지 층당 unitsPerFloor 개 · 호수는 층 + 두 자리 순번 (301, 302 … 1001)
+const unitOf = (b, floor, slot) => {
+  const t = RESIDENCE_TYPES[b.type], no = `${floor}${String(slot + 1).padStart(2, '0')}`;
+  return { parcelCode: `${b.code}-${no}`, building: b.code, floor, slot, no, name: t.floors === 1 && t.unitsPerFloor === 1 ? b.name : `${b.name} ${no}호` };
+};
 export function residenceUnits(b) {
   const t = residenceType(b), units = [];
-  for (let floor = t.firstUnitFloor; floor <= t.floors; floor++) for (let slot = 0; slot < t.unitsPerFloor; slot++) {
-    const no = `${floor}${String(slot + 1).padStart(2, '0')}`;
-    units.push({ parcelCode: `${b.code}-${no}`, building: b.code, floor, slot, no, name: t.unitsPerFloor * (t.floors - t.firstUnitFloor + 1) === 1 ? b.name : `${b.name} ${no}호` });
-  }
+  for (let floor = t.firstUnitFloor; floor <= t.floors; floor++) for (let slot = 0; slot < t.unitsPerFloor; slot++) units.push(unitOf(b, floor, slot));
   return units;
 }
 
@@ -86,9 +93,28 @@ export function elevatorFloors(b) {
   return out;
 }
 
-export const RESIDENCE_UNITS = Object.freeze(RESIDENCES.flatMap(residenceUnits));
-export const RESIDENCE_UNIT_BY_CODE = new Map(RESIDENCE_UNITS.map((u) => [u.parcelCode, u]));
+export const RESIDENCE_UNITS = Object.freeze(RESIDENCES.flatMap(residenceUnits)); // 처음 지은 세대 (기본 층까지)
 export const RESIDENCE_BY_CODE = new Map(RESIDENCES.map((b) => [b.code, b]));
+// 필지 코드 → 세대: 건물 코드 + '-' + 호수 (SONGPA-APT1-501) · 서버가 더 푼 윗층 세대(601 …)도 알아봄
+function residenceUnitOf(code) {
+  const b = typeof code === 'string' && RESIDENCES.find((r) => code.startsWith(`${r.code}-`));
+  const m = b && /^(\d{1,2})(\d{2})$/.exec(code.slice(b.code.length + 1));
+  if (!m) return null;
+  const t = RESIDENCE_TYPES[b.type], floor = +m[1], slot = +m[2] - 1;
+  return floor >= t.firstUnitFloor && slot >= 0 && slot < t.unitsPerFloor ? unitOf(b, floor, slot) : null;
+}
+export const RESIDENCE_UNIT_BY_CODE = Object.freeze({ has: (code) => !!residenceUnitOf(code), get: (code) => residenceUnitOf(code) || undefined });
+
+// 서버 매물 목록의 가장 높은 층으로 건물 층 수를 맞춤 → 층이 늘어난 건물 코드 목록 (건물 다시 그리기 · residenceBuildings.update)
+export function setResidenceFloors(parcels = []) {
+  const top = new Map();
+  for (const p of parcels) { const u = residenceUnitOf(p?.parcelCode); if (u) top.set(u.building, Math.max(top.get(u.building) || 0, u.floor)); }
+  const grown = [];
+  for (const [code, floors] of top) {
+    if (floors > residenceType(RESIDENCE_BY_CODE.get(code)).floors) { grownFloors.set(code, floors); grown.push(code); }
+  }
+  return grown;
+}
 
 // 비워 둘 자리: 건물 바닥(CLEAR_PAD 만큼 넓게) + 출입구 앞마당(정면에서 출입구 너머 APRON_BEYOND 까지, 폭 APRON_W)
 //  가로등·나무·꽃·벤치·덤불이 이 안에 놓이지 않음 · (world.buildLamps·scatter·buildFlowers, props.buildProps)
