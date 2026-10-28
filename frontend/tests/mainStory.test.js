@@ -461,7 +461,7 @@ test('farming onboarding walks the mail fund, land, seeds, planting and selling 
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
     FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520벨을 보냈어\. 먼저 받아 두자\./],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「서울섬 부동산」/],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「서울섬 부동산」 복덕방 너구리나 농장섬 농장 상점/],
     SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 이제 수상택시로 농장섬/],
     PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*30초/],
     HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /④ 다 자라면 수확해서/],
@@ -480,7 +480,7 @@ test('farming onboarding walks the mail fund, land, seeds, planting and selling 
   }
   assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
   mainStory.snapshot = farming;
-  assert.match(mainStory.presentation().speech, /① 부동산에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기/);
+  assert.match(mainStory.presentation().speech, /① 부동산이나 농장섬 농장 상점에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기/);
   assert.equal(mainStory.missionAllows('PROPERTY'), true);
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
   assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);

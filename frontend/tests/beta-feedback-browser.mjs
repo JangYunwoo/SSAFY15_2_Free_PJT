@@ -30,7 +30,7 @@ try {
     await page.setContent('<div id="root"></div>');
     await page.addStyleTag({ content: css });
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
-    const button = page.getByRole('button', { name: '🐞 디버그 신고', exact: true });
+    const button = page.getByRole('button', { name: '🐞 버그 신고', exact: true });
     await button.waitFor(); const box = await button.boundingBox();
     assert.ok(box && box.width > 0 && box.height > 0, 'report button is visible');
     // Real coordinates exercise browser hit testing and inherited pointer-events.
