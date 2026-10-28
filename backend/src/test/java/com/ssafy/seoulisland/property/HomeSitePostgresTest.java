@@ -147,14 +147,14 @@ class HomeSitePostgresTest {
     }
 
     @Test void aMortgageBuysAHomeSiteThatIsTheCollateralAndForeclosureTakesItDown() {
-        Who w = member(1_500);
+        Who w = member(rules.price - 2_000); // 2,000벨 모자람
         long limit = rules.price * com.ssafy.seoulisland.loan.LoanRules.LTV_PCT / 100;
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", limit + 1, "too-much"))).isEqualTo("LOAN_LIMIT");
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", 1_000, "too-little"))).isEqualTo("INSUFFICIENT_COIN");
         var bought = loans.mortgageHome(w.account, "sky", "mint", 2_000, "mortgage-home").body();
         UUID home = UUID.fromString(bought.get("propertyId").asString());
         assertThat(bought.get("homeSite").asBoolean()).isTrue();
-        assertThat(balance(w)).isEqualTo(1_500 + 2_000 - rules.price);
+        assertThat(balance(w)).isZero();
         String loan = db.sql("SELECT id::text FROM loans WHERE collateral_asset_id=? AND status='ACTIVE' AND kind='MORTGAGE'").param(home).query(String.class).single();
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", 2_000, "second"))).as("1인 1채").isEqualTo("HOME_LIMIT_REACHED");
         double[] s = spot(148.9);
