@@ -28,3 +28,10 @@ test('driving exit prompt sits above the speedometer on desktop and mobile', () 
   assert.match(css, /#prompt\.driving\s*\{\s*bottom:\s*168px;\s*\}/);
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?#hud #prompt\.driving\s*\{\s*bottom:\s*148px;\s*\}/);
 });
+
+
+test('open chat send controls stay above the phone launcher on narrow screens', () => {
+  const phoneZ = Number(css.match(/#phoneBtn\s*\{[^}]*z-index:\s*(\d+)/)[1]);
+  const chatZ = Number(css.match(/#chatBox\.open\s*\{[^}]*z-index:\s*(\d+)/)[1]);
+  assert.ok(chatZ > phoneZ, 'the phone launcher must not intercept the send button');
+});
