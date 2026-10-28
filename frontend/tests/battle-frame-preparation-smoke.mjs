@@ -8,12 +8,12 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const output=resolve(process.env.BATTLE_FRAME_OUTPUT||'.runtime/battle-frame-preparation');
 await mkdir(output,{recursive:true});
 let html=await readFile('tests/fixtures/battle-royale.html','utf8');
-html=html.replace("import * as THREE from 'three';","import * as THREE from 'three';import {BATTLE_RULES} from '/src/game/minigames/battleModel.js';");
+if(!html.includes('import {BATTLE_RULES}'))html=html.replace("import * as THREE from 'three';","import * as THREE from 'three';import {BATTLE_RULES} from '/src/game/minigames/battleModel.js';");
 html=html.replace("ctx:{save:{look:npcLook({})}}","ctx:{renderer,save:{look:npcLook({})}}");
 html=html.replace('let storage={pistol:{revision:1,art},rifle:{revision:1,art}};','let storage={};');
 html=html.replace('renderer.render(game.scene,game.camera);','game.renderScene(renderer);');
 html=html.replace('window.fixtureReady=true;','window.fixtureReady=true;window.renderer=renderer;');
-html=html.replace("return{id:'fixture',","return{ruleVersion:BATTLE_RULES.version,mapVersion:BATTLE_RULES.map.terrain.version,id:'fixture',");
+if(!html.includes('ruleVersion:'))html=html.replace("return{id:'fixture',","return{ruleVersion:BATTLE_RULES.version,mapVersion:BATTLE_RULES.map.terrain.version,id:'fixture',");
 const server=await createServer({root:process.cwd(),cacheDir:resolve('.runtime/frame-smoke-vite-cache'),server:{host:'127.0.0.1',port:0},plugins:[{
   name:'battle-frame-fixture',configureServer(vite){vite.middlewares.use('/frame-preparation.html',async(req,res,next)=>{
     try{res.setHeader('Content-Type','text/html');res.end(await vite.transformIndexHtml('/frame-preparation.html',html));}catch(error){next(error);}
