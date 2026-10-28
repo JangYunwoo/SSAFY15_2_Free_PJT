@@ -12,6 +12,23 @@ function walker({ whereIs = () => null } = {}) {
 }
 const run = (w, seconds, dt = 0.1) => { for (let t = 0; t < seconds; t += dt) w.update(dt); };
 
+test('main story refresh keeps following without teleporting or resetting an active path',()=>{
+  const target={x:0,z:12},w=walker({whereIs:id=>id==='__main_story_player__'?target:null});
+  assert.equal(w.keepFollowing('__main_story_player__'),true);w.update(.5);
+  const position=[w.x,w.z],path=w.path,index=w.index,until=w.until;
+  assert.equal(w.keepFollowing('__main_story_player__'),true);
+  assert.deepEqual([w.x,w.z],position);assert.equal(w.path,path);assert.equal(w.index,index);assert.ok(w.until>until);
+  for(let i=0;i<50;i++){run(w,2.5);w.keepFollowing('__main_story_player__');}
+  assert.equal(w.mode,'follow');assert.ok(Math.hypot(w.x-target.x,w.z-target.z)<2);
+});
+
+test('personal story follow leaves remote/hold state in place and rejects an empty target',()=>{
+  const w=walker({whereIs:()=>({x:0,z:12})});w.startRemote();w.x=2;w.z=3;w.holdBy='other';
+  assert.equal(w.keepFollowing('__main_story_player__'),true);
+  assert.deepEqual([w.x,w.z],[2,3]);assert.equal(w.mode,'follow');assert.equal(w.rm,null);assert.equal(w.holdBy,null);
+  const until=w.until;assert.equal(w.keepFollowing(null),false);assert.equal(w.until,until);assert.equal(w.followId,'__main_story_player__');
+});
+
 test('go_to: walks a straight line to the landmark door, stays, then walks home', () => {
   const w = walker();
   assert.equal(w.command({ act: 'go_to', place: 'gyeongbok', seq: 1 }), true);

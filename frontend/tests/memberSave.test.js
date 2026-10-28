@@ -132,7 +132,9 @@ test('paid nickname change updates name and balance only after server success', 
 test('title screen uses GitLab when configured, keeps safe login fallback, and has no guest entry', async () => {
   const source = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
   assert.match(source, /\/api\/v1\/auth\/gitlab\/start/);
-  assert.match(source, /gitlabEnabled === false/);
+  assert.match(source, /onAuth\('login'\)/);
+  assert.match(source, /onAuth\('signup'\)/);
+  assert.match(source, /gitlabEnabled === true && <button/);
   assert.doesNotMatch(source, /손님으로 체험하기/);
 });
 

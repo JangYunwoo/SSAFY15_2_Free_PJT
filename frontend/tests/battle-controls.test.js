@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {battleLook,normalizeBattleControls,loadBattleControls,saveBattleControls,rebindBattleAction,battleAction,battleMoveInput,CONTROL_KEY} from '../src/game/minigames/battleControls.js';
+import * as graphics from '../src/game/minigames/battlePerformance.js';
 
 test('mouse rotation is independent of event frequency and uses separate ADS gain',()=>{
   const settings=normalizeBattleControls();const one=battleLook(0,0,120,50,settings);
@@ -42,4 +43,39 @@ test('HUD defaults and legacy profiles use exploration; all three layouts surviv
     assert.equal(saveBattleControls(storage,controls),true);
     const loaded=loadBattleControls(storage);assert.equal(loaded.hudLayout,hudLayout);assert.equal(loaded.sensitivity,.45);
   }
+});
+
+test('legacy controls enable frame priority without losing the selected quality or an explicit opt-out',()=>{
+  assert.equal(normalizeBattleControls({graphics:'high',sensitivity:.45}).adaptiveGraphics,true);
+  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  const controls=normalizeBattleControls({graphics:'high',adaptiveGraphics:false,sensitivity:.45});
+  assert.equal(saveBattleControls(storage,controls),true);assert.equal(loadBattleControls(storage).adaptiveGraphics,false);
+  assert.equal(loadBattleControls(storage).graphics,'high');assert.equal(loadBattleControls(storage).sensitivity,.45);
+});
+
+test('adaptive rendering starts within the chosen ceiling and fixed mode restores full quality and the shared renderer',()=>{
+  const r={ratio:2,shadowMap:{enabled:true},getPixelRatio(){return this.ratio;},setPixelRatio(v){this.ratio=v;},getSize:v=>v.set(1280,720),setSize(){}};
+  const shadow={map:null,mapSize:{x:2048,set(x){this.x=x;}},needsUpdate:false};
+  const g={controls:normalizeBattleControls({graphics:'high'}),daylight:{sun:{castShadow:true,shadow}}};
+  graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,1024);
+  g.qualityBudget.tier=0;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,.75);assert.equal(shadow.mapSize.x,512);
+  g.controls.adaptiveGraphics=false;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,2048);
+  graphics.restoreBattleQuality(g);assert.equal(r.ratio,2);assert.equal(r.shadowMap.enabled,true);assert.equal(g.qualityBudget,null);
+});
+
+test('sustained slow frames reduce work; a single pause and menu time do not change quality',()=>{
+  const budget=new graphics.BattleGraphicsBudget();let now=0;budget.update(now,true);
+  budget.update(now+=1000,true);assert.equal(budget.tier,1,'A tab or debugger pause is not a rendering budget sample');
+  for(let i=0;i<80;i++)budget.update(now+=25,true);assert.equal(budget.tier,0);
+  for(let i=0;i<3000;i++)budget.update(now+=8,false);assert.equal(budget.tier,0,'Menus must not restore quality from artificially light frames');
+  for(let i=0;i<7000;i++)budget.update(now+=8,true);assert.equal(budget.tier,1);
+  assert.equal(new graphics.BattleGraphicsBudget(1).maxTier,1);
+});
+
+test('quality recovery has hysteresis and quickly backs off when a higher tier overloads recording',()=>{
+  const budget=new graphics.BattleGraphicsBudget();let now=0;
+  for(let i=0;i<2400;i++)budget.update(now+=8,true);assert.equal(budget.tier,2);
+  for(let i=0;i<150;i++)budget.update(now+=25,true);assert.equal(budget.tier,1);
+  for(let i=0;i<150;i++)budget.update(now+=25,true);assert.equal(budget.tier,0);
+  for(let i=0;i<1000;i++)budget.update(now+=8,true);assert.equal(budget.tier,0,'Do not bounce resolution back during a brief recovery');
 });

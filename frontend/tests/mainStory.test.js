@@ -111,6 +111,20 @@ test('each exploration departure uses a natural reply without a forced route', (
   assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 서울섬 주민 한 명/);
 });
 
+test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
+  const expected = {
+    TOUR_GWANGHWAMUN: /광화문광장을 한 바퀴/,
+    OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
+    TALK_TO_LOCAL: /주민 한 명에게 먼저 말을 걸어/,
+    DISCOVER_FIRST_PLACE: /광화문 밖을 직접 걸어 첫 장소/,
+  };
+  for (const [currentStep, guidance] of Object.entries(expected)) {
+    mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep,
+      phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
+    assert.match(mainStory.presentation().speech, guidance);
+  }
+});
+
 test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
   assert.match(engineSource, /!personalStoryNpc\(m\.code\) && m\.say/);
   assert.match(engineSource, /if \(code && !personalGuide\) npcApi\.leave\(code\)/);

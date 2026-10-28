@@ -21,7 +21,7 @@ final class SurvivalBoss {
     static double blastRadius(int rank){return Math.min(3.2,1.8+.2*(rank-1));}
     static double blastPower(int rank){return Math.min(1,.4+.1*rank);}
     static void spawn(SurvivalMatch r){
-        double edge=SurvivalArena.BOSS_SPAWN_RADIUS;
+        double edge=r.bossSpawnRadius();
         double[][] positions={{0,-edge},{edge,0},{0,edge},{-edge,0}};double best=-1,x=0,z=-edge;
         for(double[] at:positions){double distance=r.players.values().stream().filter(p->!p.left).mapToDouble(p->Math.hypot(p.x-at[0],p.z-at[1])).min().orElse(100);if(distance>best){best=distance;x=at[0];z=at[1];}}
         r.mobs.clear();r.bullets.removeIf(b->b.enemy);r.bossRound++;

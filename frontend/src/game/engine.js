@@ -10,6 +10,7 @@ import { World } from './world.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi } from './watertaxi.js';
+import { SurvivalSoloGame } from './minigames/survivalSolo.js';
 import { GAMES } from './minigames/index.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
@@ -18,6 +19,7 @@ import { Tour } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast } from './ui.js';
+import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
@@ -354,8 +356,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[id].resize(innerWidth / innerHeight); }
-    return games[id];
+    const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
+    const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId) => save.startGame(gameId), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    return games[key];
   };
 
   let mode = 'make';
@@ -887,11 +891,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if(islandMenu){e.preventDefault();islandMenu.open=false;canvas.focus({preventScroll:true});return;}
     if (mode === 'mini' && mini?.meta.id === 'battleroyale') { handleBattleKeyDown(mini, e, keys); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    let hudInput = false;
+    if (mode === 'world' || mode === 'interior') {
+      if (isTextEntry(e.target)) return;
+      if (leaveDialogOnMove(e, dialog) && navigationControls(ui.get(), { focused: worldFocused, subway, cab, tour, seaFishing: seaFishing.active }).manual) {
+        e.preventDefault(); closeDialog(); hudInput = true;
+      }
+      hudInput = reclaimHudInput(e, canvas, movementAccess()) || hudInput;
+    }
     // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
     // The on-screen E prompt is a button too; keep its keyboard shortcut usable
     // after it has received focus from a mouse or touch interaction.
-    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape'
+    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape' && !hudInput
       && !(e.target.id === 'prompt' && e.code === 'KeyE')
       && !(mode==='construction' && (MOVE_KEYS.includes(e.code)||e.code==='KeyE'))) return;
     if ((mode === 'world' || mode === 'interior') && ui.get().casino) {
@@ -1090,7 +1102,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸을 흐리게 (1025 #8)
       offer: !!dialog.talk && !dialog.personalStory && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
       // [🚩 신고] (설계 14-2 11단계): 서버가 준 주민 대답에만 · 한 대답에 한 번
-      onboarding: dialog.onboarding || null,
+      // 단계 안내 버튼은 김싸피가 현재 대사를 끝까지 말한 뒤에만 답변으로 보여 준다.
+      onboarding: last ? dialog.onboarding || null : null,
       report: !!dialog.talk && !dialog.personalStory && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
   }
   // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸) · hint 줄 아래 한 줄. 생각하는 중엔 안 보임
@@ -1114,6 +1127,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       request: member ? (d.accept ? ACCEPT_CHIP : npcRequestChip(status?.request)) : null, ask: member ? requestHint(status?.request) : '' };
   }
   function openDialog(it) {
+    focusGame(canvas);
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
     const lookCode = it.llm || (it.kind === 'minigame' && it.resident) || null;
@@ -1133,7 +1147,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       npcOnboarding.setOwner(save.playerId);
       mainStory.refresh().then(async (snapshot) => {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.currentChapter === 1) await mainStory.meet();
-        if (dialog === opened) { opened.personalStory = personalStoryNpc('rangi'); opened.onboarding = mainStory.presentation() || npcOnboarding.presentation('rangi'); pushDialog(); }
+        if (dialog === opened) {
+          opened.personalStory = personalStoryNpc('rangi');
+          const storyGuide = mainStory.presentation();
+          if (storyGuide) {
+            // 고정 인사 대신 현재 진행 단계의 사용법을 실제 김싸피 대사로 재생한다.
+            opened.lines = [storyGuide.speech]; opened.i = 0; opened.shown = 0;
+            opened.onboarding = { ...storyGuide, speech: '' };
+          } else opened.onboarding = npcOnboarding.presentation('rangi');
+          pushDialog();
+        }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
     } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
@@ -1148,10 +1171,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     pushDialog();
   }
   function closeDialog() {
+    const wasOpen = !!dialog;
     const code = dialog?.talk && save.member ? dialog.talk.def.code : null;
     const personalGuide = !!dialog?.personalStorySession;
     if (dialog?.tick) clearInterval(dialog.tick);
     dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
+    if (wasOpen) { keys.clear(); focusGame(canvas); }
     if (code && !personalGuide) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
   }
   function islandClock() {
@@ -1911,17 +1936,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 결과 · 랭킹 ----------
-  async function showResult({ id, title, score, coins, rows }) {
+  async function showResult({ id, title, score, coins, rows, settlement }) {
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
-    const r = await save.submit(id, score, coins);
+    const r = settlement ? { ...settlement, best: score, isBest: false } : await save.submit(id, score, coins);
+    if (settlement && owner === save.owner) { save.setCoins(settlement.coinBalance); void save.refreshCoins(); }
     if (owner !== save.owner) return;
     coins = r.grantedCoins ?? coins;
     if (r.message) toast(r.message);
-    const ranking = await save.ranking(id);
+    const ranking = settlement ? null : await save.ranking(id);
     setTimeout(() => {
       if (owner !== save.owner || mode !== 'mini') return;
-      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking } });
+      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement } });
       if (coins > 0) sfx.coin();
     }, 700);
   }
@@ -3406,16 +3432,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     pickFloor, closeElevator,
     retry, exitMini, quitMini, toggleMap,
     async openRanking(gameId) {
+      if (['survival', 'survivalcoop'].includes(gameId)) { ui.set({ ranking: { gameId, list: null, loading: false } }); return; }
       ui.set({ ranking: { gameId, list: null, loading: true } });
       const r = await save.ranking(gameId);
       if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list: r?.list ?? null, loading: false, online: !!r } });
     },
-    closeRanking() { ui.set({ ranking: null }); },
+    closeRanking() { ui.set({ ranking: null }); focusGame(canvas); },
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'
     openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null, npcBook: null }); },
     // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
     openQuestLog(tab = 'active', code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null, npcBook: null }); },
-    closeQuestLog() { ui.set({ questLog: null }); },
+    closeQuestLog() { ui.set({ questLog: null }); focusGame(canvas); },
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
     closeNpcNotebook() { ui.set({ npcBook: null }); canvas.focus({ preventScroll: true }); },
@@ -3579,7 +3606,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!ui.get().mapBig) toggleMap();
       mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
     },
-    closeBag() { ui.set({ bag: null }); },
+    closeBag() { ui.set({ bag: null }); focusGame(canvas); },
     openSurvival() {
       if (mode !== 'world') return;
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }

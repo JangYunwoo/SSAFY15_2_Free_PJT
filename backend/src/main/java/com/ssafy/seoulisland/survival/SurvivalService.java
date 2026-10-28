@@ -22,11 +22,14 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
     final Map<UUID,SurvivalMatch> rooms;
     final Map<UUID,UUID> membership;
     final Map<String,RoomHub.Conn<SurvivalMatch>> connections;
+    private SurvivalResults results;
+    @org.springframework.beans.factory.annotation.Autowired
+    public SurvivalService(JsonMapper mapper,SurvivalResults results){this(mapper);this.results=results;}
     public SurvivalService(JsonMapper mapper){hub=new RoomHub<>(SPEC,new Rules(),mapper);rooms=hub.rooms;membership=hub.membership;connections=hub.connections;}
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void roomRuntime(RoomRuntime runtime){hub.bind(runtime);}
     SurvivalMatch room(UUID id){SurvivalMatch r=hub.room(id);if(r==null)throw new ApiProblem(404,"SURVIVAL_ROOM_NOT_FOUND","게임방을 찾을 수 없어요");return r;}
-    public List<Map<String,Object>> list(){return rooms.values().stream().filter(r->r.phase.equals("waiting")).map(SurvivalMatch::summary).toList();}
+    public List<Map<String,Object>> list(){return rooms.values().stream().filter(r->!r.solo&&r.phase.equals("waiting")).map(SurvivalMatch::summary).toList();}
     public Map<String,Object> me(UUID player){UUID id=membership.get(player);SurvivalMatch r=id==null?null:rooms.get(id);if(r==null)return null; synchronized(r){SurvivalMatch.Fighter p=r.players.get(player);return p==null||p.left?null:hub.addressed(r.id,r.view(player,System.currentTimeMillis(),true));}}
     public synchronized Map<String,Object> create(PlayerPrincipal me,String name,Integer capacity,JsonNode art,JsonNode look){
         requireFree(me.playerId());validateArt(art);hub.requireSlot(()->new ApiProblem(503,"SURVIVAL_BUSY","현재 게임방이 많아요. 잠시 뒤 다시 시도해 주세요"));
@@ -34,9 +37,26 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
         String title=name==null||name.isBlank()?me.nickname()+"의 서바이벌":name.strip();SurvivalMatch.require(title.length()<=30,"방 이름은 30자까지 가능해요");
         SurvivalMatch r=new SurvivalMatch(title,count,System.currentTimeMillis(),new Random());r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.opened(r,me.playerId());return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
     }
+    public synchronized Map<String,Object> solo(PlayerPrincipal me,JsonNode art,JsonNode look){
+        requireFree(me.playerId());validateArt(art);hub.requireSlot(()->new ApiProblem(503,"SURVIVAL_BUSY","잠시 뒤 다시 시도해 주세요"));
+        SurvivalMatch r=new SurvivalMatch(me.nickname()+"의 싱글 생존",1,System.currentTimeMillis(),new Random(),true);
+        r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.opened(r,me.playerId());return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
+    }
+    public Object result(UUID player,UUID id){
+        SurvivalMatch r=rooms.get(id);
+        if(r!=null){synchronized(r){if(!r.players.containsKey(player))throw new ApiProblem(403,"SURVIVAL_NOT_MEMBER","참가한 게임만 확인할 수 있어요");}
+            settle(r);
+        }
+        return results.receipt(id,player);
+    }
+    void settle(SurvivalMatch r){
+        synchronized(r){if(results==null||r.settled||!r.phase.equals("finished")||System.currentTimeMillis()<r.resultRetryAt)return;r.resultRetryAt=System.currentTimeMillis()+5_000;}
+        try{results.settle(r);synchronized(r){r.settled=true;}}
+        catch(RuntimeException ex){org.slf4j.LoggerFactory.getLogger(SurvivalService.class).warn("survival result save failed room={}",r.id,ex);}
+    }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode art,JsonNode look){
         UUID existing=membership.get(me.playerId());if(existing!=null&&existing.equals(id)){Map<String,Object> old=this.me(me.playerId());if(old!=null)return old;}
-        requireFree(me.playerId());validateArt(art);SurvivalMatch r=room(id);r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
+        requireFree(me.playerId());validateArt(art);SurvivalMatch r=room(id);SurvivalMatch.require(!r.solo,"싱글 방에는 참가할 수 없어요");r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
     }
     private void requireFree(UUID id){Map<String,Object> current=me(id);if(current!=null&&!"finished".equals(current.get("phase")))throw new ApiProblem(409,"SURVIVAL_ALREADY_JOINED","참여 중인 게임방으로 먼저 돌아가 주세요");membership.remove(id);}
     public synchronized void leave(UUID player){leave(player,membership.get(player));}
@@ -88,7 +108,8 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
             }
         }
         @Override public void tick(SurvivalMatch r,long now){r.tick(now);}
+        @Override public void result(SurvivalMatch r){settle(r);}
         @Override public Object snapshot(SurvivalMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
-        @Override public String closeReason(SurvivalMatch r,long now){return (r.phase.equals("finished")&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)||r.players.isEmpty()?"게임방이 종료됐어요":null;}
+        @Override public String closeReason(SurvivalMatch r,long now){return (r.phase.equals("finished")&&r.settled&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)||r.players.isEmpty()?"게임방이 종료됐어요":null;}
     }
 }
