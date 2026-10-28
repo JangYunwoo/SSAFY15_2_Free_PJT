@@ -4,6 +4,7 @@ import { authApi } from '../api/authApi.js';
 import { ui, useUi, toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 import AuthScreen from './AuthScreen.jsx';
+import { authEntryTarget } from '../game/authShortcut.js';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 서울섬 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
@@ -26,7 +27,15 @@ export default function TitleScreen({ engine }) {
   const account = useUi((s) => s.account); // { nickname } · 로그인 안 했으면 null
   // 다른 곳에서 "이 화면을 열어 줘" (로그인 풀림 → 다시 로그인)
   const want = useUi((s) => s.titleView);
-  useEffect(() => { if (want) { setView(want); ui.set({ titleView: null }); } }, [want]);
+  useEffect(() => {
+    if (!want) return;
+    if (want !== 'auth') { setView(want); ui.set({ titleView: null }); return; }
+    const target = authEntryTarget(gitlabEnabled);
+    if (!target) return;
+    ui.set({ titleView: null });
+    if (target === 'gitlab') location.assign('/api/v1/auth/gitlab/start');
+    else setView(target);
+  }, [want, gitlabEnabled]);
   useEffect(() => { authApi.gitlabConfig().then((v) => setGitlabEnabled(v.enabled === true)).catch(() => setGitlabEnabled(null)); }, []);
 
   const signedIn = (me) => engine.adoptAccount(me);
