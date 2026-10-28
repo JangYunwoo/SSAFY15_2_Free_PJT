@@ -19,7 +19,16 @@ case "$1" in
   container)
     name="${@: -1}"
     test -f "$state/$name";;
+  network)
+    if [ "$2" = connect ]; then
+      if [ "$FAKE_SCENARIO" = network_failure ]; then exit 1; fi
+      touch "$state/model-network"
+    fi;;
   inspect)
+    if [[ "$*" == *'.NetworkSettings.Networks'* ]]; then
+      if [ -f "$state/model-network" ]; then echo connected; fi
+      exit 0
+    fi
     if [ "$FAKE_SCENARIO" = already_current ]; then echo "$FAKE_FINGERPRINT"; exit 0; fi
     if [[ "$*" == *'.State.Running'* ]]; then echo false; else echo old-fingerprint; fi;;
   run)
@@ -74,12 +83,18 @@ class DeploymentTest(unittest.TestCase):
         code, log = self.run_scenario('sudo_required')
         self.assertEqual(code, 0)
         self.assertIn('run -d', log)
+        self.assertIn('network connect --alias laya backend_default seoulisland-laya-prod', log)
 
     def test_missing_docker_access_fails_without_touching_service(self):
         code, log = self.run_scenario('denied')
         self.assertNotEqual(code, 0)
         self.assertNotIn('stop ', log)
         self.assertNotIn('run -d', log)
+
+    def test_network_attachment_failure_rolls_back_service(self):
+        code, log = self.run_scenario('network_failure')
+        self.assertNotEqual(code, 0)
+        self.assertIn('rename seoulisland-laya-prod-previous seoulisland-laya-prod', log)
 
     def test_current_healthy_model_is_not_rebuilt_or_restarted(self):
         code, log = self.run_scenario('already_current')

@@ -31,12 +31,22 @@ fingerprint=$(cat Dockerfile serve.py adapter/manifest.json adapter/rl_agent_con
 
 # A leftover candidate is disposable; it has no data except the shared model cache.
 if docker container inspect "$candidate" >/dev/null 2>&1; then docker rm -f "$candidate" >/dev/null; fi
+connect_backend_network() {
+  # Production blue/green backends run on this existing Compose network.
+  # Keep the host listener on loopback, and expose the service only to the app network.
+  docker network inspect backend_default >/dev/null
+  attached=$(docker inspect --format '{{if index .NetworkSettings.Networks "backend_default"}}connected{{end}}' "$name")
+  if [ "$attached" != connected ]; then
+    docker network connect --alias laya backend_default "$name"
+  fi
+}
 healthy() {
   docker exec "$1" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8791/health', timeout=4)" >/dev/null 2>&1
 }
 # Every main pipeline checks this, so an obsolete/cancelled pipeline cannot skip the first model rollout.
 current=$(docker inspect --format '{{index .Config.Labels "seoulisland.laya-build"}}' "$name" 2>/dev/null || true)
 if [ "$current" = "$fingerprint" ] && healthy "$name"; then
+  connect_backend_network
   echo 'Current trained chat model is already healthy'
   diagnose_backend || true
   exit 0
@@ -79,7 +89,7 @@ if docker container inspect "$name" >/dev/null 2>&1; then
   if docker container inspect "$name-previous" >/dev/null 2>&1; then docker rm "$name-previous" >/dev/null; fi
   docker rename "$name" "$name-previous"
 fi
-if ! start_model "$name" -p 127.0.0.1:8791:8791 || ! wait_model "$name"; then
+if ! start_model "$name" -p 127.0.0.1:8791:8791 || ! wait_model "$name" || ! connect_backend_network; then
   docker rm -f "$name" >/dev/null 2>&1 || true
   if [ "$had_previous" = true ]; then docker rename "$name-previous" "$name"; docker start "$name" >/dev/null; fi
   exit 1
