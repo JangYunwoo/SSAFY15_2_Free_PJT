@@ -93,6 +93,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private long tickNo;
     private final java.util.Random phases = new java.util.Random();
 
+    /** 테스트: 중간 거리 차례(aoiPhase)를 같은 순서로 (일꾼 1 · 여럿 비교) */
+    void seedPhases(long seed) {
+        phases.setSeed(seed);
+    }
+
     // ---------- 바이너리 v2 (S6, 설계 B-2 · B-3) — 값은 app.island.proto-v2 ----------
     /** 끄면 hello 의 v:2 를 무시하고 모두 JSON (v1) */
     private boolean protoV2 = true;
@@ -119,12 +124,31 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** tick 안에서 돌려 쓰는 바이너리 칸 */
     private final IslandWire.Buf wireBuf = new IslandWire.Buf();
 
+    /**
+     * 섬 tick 일꾼 수 (1 = 예전 그대로 한 줄). 2 이상이면 받는 사람마다 묶음 만들기를 나눠서 동시에 한다
+     * (docs/perf/EC2-이벤트부하-실험설계.md). 같이 쓰는 값은 나누기 전에 만들어 두고 읽기만 — 자물쇠 없음.
+     */
+    private volatile int tickWorkers = 1;
+    static final int MAX_TICK_WORKERS = 4;
+    private final ExecutorService tickPool = Executors.newFixedThreadPool(MAX_TICK_WORKERS - 1, new java.util.concurrent.ThreadFactory() {
+        private final java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        @Override public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "island-tick-" + n.incrementAndGet());
+            t.setDaemon(true);
+            return t;
+        }
+    });
+    private final ThreadLocal<IslandWire.Buf> tickBufs = ThreadLocal.withInitial(IslandWire.Buf::new);
+    /** 최근 tick 처리 시간 (ns) — 일꾼 수 · 정원을 바꾸면 비움. 실험에서 설정마다 깨끗하게 재려고 */
+    private final long[] tickNanos = new long[600];
+    private int tickCount;
+
     private final Map<String, Resident> residents = new LinkedHashMap<>(); // WebSocket 세션 id → 주민
     private final Deque<Map<String, Object>> recentChat = new ArrayDeque<>();
     /** 차 모습 순서 번호 (12단계): 보낼 때마다 커지고, 서버를 다시 켜도 시계 기준이라 줄지 않는다. 보는 쪽은 더 작은 번호를 버린다 */
     private final AtomicLong lookSeq = new AtomicLong();
     private final JsonMapper mapper;
-    private final int maxPlayers;
+    private volatile int maxPlayers;
     private final IslandVehicles vehicles;
     private final ObjectStorage storage;
     private final Duration glbUrlTtl;
@@ -1378,11 +1402,48 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     @Scheduled(fixedRate = 100, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public synchronized void tick() {
         long started = tickMeter.begin();
+        long t0 = System.nanoTime();
         try {
             tickNow();
         } finally {
             tickMeter.end(started);
+            tickNanos[tickCount++ % tickNanos.length] = System.nanoTime() - t0;
         }
+    }
+
+    @Autowired(required = false)
+    void tickWorkers(@Value("${app.island.tick-workers:1}") int workers) {
+        this.tickWorkers = Math.max(1, Math.min(MAX_TICK_WORKERS, workers));
+    }
+
+    /** 운영 중에 일꾼 수 · 정원 바꾸기 (재시작 없이). 바꾸면 tick 기록을 비운다. null 은 그대로 */
+    public synchronized Map<String, Object> tune(Integer workers, Integer max) {
+        if (workers != null) {
+            tickWorkers = Math.max(1, Math.min(MAX_TICK_WORKERS, workers));
+        }
+        if (max != null && max > 0) {
+            maxPlayers = max;
+        }
+        tickCount = 0;
+        return tickStats();
+    }
+
+    /** 일꾼 수 · 정원 · 최근 tick 처리 시간 (마지막으로 바꾼 뒤, 최대 600 tick = 1분) */
+    public synchronized Map<String, Object> tickStats() {
+        int n = Math.min(tickCount, tickNanos.length);
+        long[] ms = java.util.Arrays.copyOf(tickNanos, n);
+        java.util.Arrays.sort(ms);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("workers", tickWorkers);
+        m.put("maxPlayers", maxPlayers);
+        m.put("joined", joinedCount());
+        m.put("ticks", n);
+        m.put("p50Ms", n == 0 ? null : ms[(int) (n * 0.50)] / 1e6);
+        m.put("p95Ms", n == 0 ? null : ms[Math.min(n - 1, (int) (n * 0.95))] / 1e6);
+        m.put("p99Ms", n == 0 ? null : ms[Math.min(n - 1, (int) (n * 0.99))] / 1e6);
+        m.put("maxMs", n == 0 ? null : ms[n - 1] / 1e6);
+        m.put("over100", n == 0 ? 0 : java.util.Arrays.stream(ms).filter(v -> v > 100_000_000L).count());
+        return m;
     }
 
     private void tickNow() {
@@ -1405,60 +1466,109 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         aoi.rebuild(joined);
+        int workers = Math.min(tickWorkers, joined.size());
+        if (workers > 1) {
+            tickSplit(joined, now, workers);
+            return;
+        }
         Map<Resident, IslandAoi.Level> set = new java.util.IdentityHashMap<>();
-        Map<Resident, String> coarse = null;
+        Map<Resident, String> coarse = new java.util.IdentityHashMap<>();
         for (Resident to : joined) {
-            IslandOutbox out = to.outbox;
-            if (out == null) {
-                continue;
-            }
-            aoi.around(to, set);
-            boolean midTurn = (now + to.aoiPhase) % MID_EVERY == 0;
-            boolean resync = to.aoiResync;
-            to.aoiResync = false;
-            Map<Resident, Long> sent = to.aoiSent;
-            Map<Resident, Long> next = new java.util.IdentityHashMap<>(set.size() * 2);
-            if (resync) {
-                to.wireKnown.clear(); // 덮어써 못 간 묶음이 있음 → v2 는 모든 칸으로 다시
-            }
-            StateFrame ps = new StateFrame(to);
-            for (Map.Entry<Resident, IslandAoi.Level> e : set.entrySet()) {
-                Resident o = e.getKey();
-                IslandAoi.Level level = e.getValue();
-                Long last = sent.get(o);
-                boolean send = last == null // 처음 내 범위에 들어옴: 바로 전체 자세 (튀어나오는 지연 없음)
-                        || (resync && level != IslandAoi.Level.GLANCE)
-                        || (level == IslandAoi.Level.NEAR && o.changedTick > last)
-                        || (level == IslandAoi.Level.MID && midTurn && o.changedTick > last);
-                if (send) {
-                    ps.add(o, level == IslandAoi.Level.MID);
-                    next.put(o, now);
-                } else {
-                    next.put(o, last);
+            tickOne(to, joined, now, set, wireBuf, coarse);
+        }
+    }
+
+    /**
+     * 일꾼 여럿으로 나눠 묶음 만들기. 받는 사람(to)마다 자기 칸만 고치고 남의 것은 읽기만 한다.
+     * 같이 쓰는 값: 접속자 대략 위치({@code coarse})는 나누기 전에 다 만들어 두고 읽기만, 근처 목록 · 바이너리 버퍼는 일꾼마다 따로.
+     */
+    private void tickSplit(List<Resident> joined, long now, int workers) {
+        Map<Resident, String> coarse = new java.util.IdentityHashMap<>();
+        for (Resident to : joined) {
+            if (to.outbox != null && now >= to.nextRosterTick) {
+                for (Resident o : joined) {
+                    coarse.put(o, coarseJson(o));
                 }
+                break;
             }
-            // 내 범위를 막 벗어난 주민: 못 보낸 마지막 자세 한 번 (장소가 바뀌어 나갔으면 그 장소가 가야 화면이 숨긴다)
-            for (Map.Entry<Resident, Long> e : sent.entrySet()) {
-                Resident o = e.getKey();
-                if (!set.containsKey(o) && o.changedTick > e.getValue() && residents.get(o.session.getId()) == o) {
-                    ps.add(o, false);
-                }
+        }
+        int size = joined.size();
+        int chunk = (size + workers - 1) / workers;
+        List<java.util.concurrent.Future<?>> parts = new ArrayList<>(workers - 1);
+        for (int from = chunk; from < size; from += chunk) {
+            List<Resident> slice = joined.subList(from, Math.min(size, from + chunk));
+            parts.add(tickPool.submit(() -> tickSlice(slice, joined, now, coarse)));
+        }
+        tickSlice(joined.subList(0, Math.min(size, chunk)), joined, now, coarse);
+        for (java.util.concurrent.Future<?> part : parts) {
+            try {
+                part.get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (java.util.concurrent.ExecutionException e) {
+                log.warn("Island tick slice failed", e.getCause());
             }
-            to.aoiSent = next;
-            if (to.v2) {
-                to.wireKnown.keySet().retainAll(next.keySet()); // 범위를 나간 주민은 잊음 → 다시 들어오면 모든 칸
+        }
+    }
+
+    private void tickSlice(List<Resident> slice, List<Resident> joined, long now, Map<Resident, String> coarse) {
+        Map<Resident, IslandAoi.Level> set = new java.util.IdentityHashMap<>();
+        IslandWire.Buf buf = tickBufs.get();
+        for (Resident to : slice) {
+            tickOne(to, joined, now, set, buf, coarse);
+        }
+    }
+
+    /** 받는 사람 한 명에게 보낼 state 묶음 (+ 차례면 roster). to 의 칸만 고친다 */
+    private void tickOne(Resident to, List<Resident> joined, long now, Map<Resident, IslandAoi.Level> set,
+            IslandWire.Buf buf, Map<Resident, String> coarse) {
+        IslandOutbox out = to.outbox;
+        if (out == null) {
+            return;
+        }
+        aoi.around(to, set);
+        boolean midTurn = (now + to.aoiPhase) % MID_EVERY == 0;
+        boolean resync = to.aoiResync;
+        to.aoiResync = false;
+        Map<Resident, Long> sent = to.aoiSent;
+        Map<Resident, Long> next = new java.util.IdentityHashMap<>(set.size() * 2);
+        if (resync) {
+            to.wireKnown.clear(); // 덮어써 못 간 묶음이 있음 → v2 는 모든 칸으로 다시
+        }
+        StateFrame ps = new StateFrame(to, buf);
+        for (Map.Entry<Resident, IslandAoi.Level> e : set.entrySet()) {
+            Resident o = e.getKey();
+            IslandAoi.Level level = e.getValue();
+            Long last = sent.get(o);
+            boolean send = last == null // 처음 내 범위에 들어옴: 바로 전체 자세 (튀어나오는 지연 없음)
+                    || (resync && level != IslandAoi.Level.GLANCE)
+                    || (level == IslandAoi.Level.NEAR && o.changedTick > last)
+                    || (level == IslandAoi.Level.MID && midTurn && o.changedTick > last);
+            if (send) {
+                ps.add(o, level == IslandAoi.Level.MID);
+                next.put(o, now);
+            } else {
+                next.put(o, last);
             }
-            WebSocketMessage<?> frame = ps.message();
-            if (frame != null && out.state(frame)) {
-                to.aoiResync = true; // 느린 접속: 덮어쓴 묶음의 내용을 다음 tick 에 다시
+        }
+        // 내 범위를 막 벗어난 주민: 못 보낸 마지막 자세 한 번 (장소가 바뀌어 나갔으면 그 장소가 가야 화면이 숨긴다)
+        for (Map.Entry<Resident, Long> e : sent.entrySet()) {
+            Resident o = e.getKey();
+            if (!set.containsKey(o) && o.changedTick > e.getValue() && residents.get(o.session.getId()) == o) {
+                ps.add(o, false);
             }
-            if (now >= to.nextRosterTick) {
-                to.nextRosterTick = now + rosterTicks;
-                if (coarse == null) {
-                    coarse = new java.util.IdentityHashMap<>();
-                }
-                roster(to, joined, set, coarse);
-            }
+        }
+        to.aoiSent = next;
+        if (to.v2) {
+            to.wireKnown.keySet().retainAll(next.keySet()); // 범위를 나간 주민은 잊음 → 다시 들어오면 모든 칸
+        }
+        WebSocketMessage<?> frame = ps.message();
+        if (frame != null && out.state(frame)) {
+            to.aoiResync = true; // 느린 접속: 덮어쓴 묶음의 내용을 다음 tick 에 다시
+        }
+        if (now >= to.nextRosterTick) {
+            to.nextRosterTick = now + rosterTicks;
+            roster(to, joined, set, coarse);
         }
     }
 
@@ -1534,7 +1644,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 to.aoiResync = false;
                 to.wireKnown.clear();
             }
-            StateFrame ps = new StateFrame(to);
+            StateFrame ps = new StateFrame(to, wireBuf);
             for (Resident o : moved) {
                 if (o != to) {
                     ps.add(o, false);
@@ -1557,12 +1667,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         private final StringBuilder json;
         private List<Map<String, Object>> places;
         private boolean any;
+        private final IslandWire.Buf buf;
 
-        StateFrame(Resident to) {
+        StateFrame(Resident to, IslandWire.Buf buf) {
             this.to = to;
+            this.buf = buf;
             this.json = to.v2 ? null : new StringBuilder();
             if (to.v2) {
-                IslandWire.begin(wireBuf);
+                IslandWire.begin(buf);
             }
         }
 
@@ -1584,7 +1696,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 }
                 places.add(p);
             }
-            any |= IslandWire.record(wireBuf, o.sid, o.wire, k == null ? null : k.pose, mid, placeChanged, to.v3 ? o.wireTs : IslandWire.NO_TS);
+            any |= IslandWire.record(buf, o.sid, o.wire, k == null ? null : k.pose, mid, placeChanged, to.v3 ? o.wireTs : IslandWire.NO_TS);
             if (k == null) {
                 k = new IslandWire.Known();
                 to.wireKnown.put(o, k);
@@ -1605,7 +1717,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 pl.put("ps", places);
                 send(to, pl);
             }
-            return any ? new BinaryMessage(wireBuf.copy()) : null;
+            return any ? new BinaryMessage(buf.copy()) : null;
         }
     }
 
