@@ -30,6 +30,7 @@ import { developmentTitleOf } from './developmentTitles.js';
 import { bindReport } from './reportTarget.js';
 import { passengerSeat } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
+import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
@@ -214,8 +215,11 @@ export class Others {
       } else if (r.anim !== 'sit') hipOf(r.av, true); // 서 있을 때 엉덩이 높이를 재 둠
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
-        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, work: r.anim === 'study', fidget: r.anim !== 'study' });
-        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || r.anim === 'study'); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        const study = r.anim === 'study';
+        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: !study });
+        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        // 학습 의자: 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에 · 손은 책상 위
+        if (study) { r.av.studyDrop ??= r.av.seatDrop(); root.position.y = (MULTICAMPUS_CHAIR.seatTop - r.av.studyDrop) * sw; r.av.deskPose(t, sw, true); }
         // 벤치: 받은 y 는 0.25칸 단위로 뭉개져 와서(서버 state) 판보다 낮게 · 높게 앉음 → 그 자리 판 높이로 주인 화면과 같은 계산 (engine 벤치 앉기)
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
         if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;

@@ -4,8 +4,11 @@ import { box } from './world.js';
 import { toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import {
-  MULTICAMPUS_CHAIR, MULTICAMPUS_DESK_X, MULTICAMPUS_STUDY_SEAT, MULTICAMPUS_STUDY_SPOTS,
+  MULTICAMPUS_CHAIR, MULTICAMPUS_DESK, MULTICAMPUS_DESK_X, MULTICAMPUS_STUDY_SPOTS, STUDY_KNEE,
 } from './multicampusLayout.js';
+
+// 앉은 동안 카메라 (의자에서 옆 · 위 · 뒤, 바라보는 높이)
+const STUDY_VIEW = { side: 1.75, height: 3.35, back: 2.25, lookY: 0.85 };
 
 SHOP_INFO.multicampus ||= {
   title: '멀티캠퍼스', floor: '#e6dccb', wall: '#fffaf2', accent: '#ec9d68', panel: null,
@@ -16,46 +19,80 @@ export class MulticampusInterior extends Interior {
     super('multicampus', options);
   }
 
+  // 앉기: 서 있을 때 앉을 높이를 재 두고 (옷 · 종류마다 다름) 1인칭이면 잠깐 끔 → 카메라는 heldView 로 책상 뒤 위에서
   sitStudy(spot) {
+    if (!this.studySeat) {
+      this.studyDrop = this.avatar.seatDrop();
+      this.fpBeforeStudy = !!this.view?.fp;
+      if (this.fpBeforeStudy) this.view.setFirstPerson(false);
+    }
     this.studySeat = spot.seat;
     this.studyTyping = false;
+    this.yaw = this.player.rotation.y = spot.seat.yaw;
+    this.camSwitchT = 2;
   }
 
+  // 일어나기: 의자 옆 바닥 (가운데 통로 쪽) · 카메라는 앉기 전 따라가기로 부드럽게 돌아감
   standStudy() {
     if (!this.studySeat) return;
-    this.player.position.set(this.studySeat.x, 0, MULTICAMPUS_STUDY_SEAT.standZ);
+    const [x, z] = this.studySeat.stand;
+    this.player.position.set(x, 0, z);
     this.studySeat = null;
     this.studyTyping = false;
+    this.camSwitchT = 2;
+    if (this.fpBeforeStudy) this.view?.setFirstPerson(true);
+    this.fpBeforeStudy = false;
   }
 
   setStudyStatus(state) {
     this.studyTyping = !!state?.session && ['STARTED', 'COMPLETED'].includes(state.session.status);
   }
 
+  // 앉은 동안: 캐릭터 뒤쪽 오른쪽 위에서 어깨 너머로 모니터까지 보이게
+  heldView() {
+    const s = this.studySeat;
+    if (!s) return null;
+    return { position: [s.x + STUDY_VIEW.side, STUDY_VIEW.height, s.z + STUDY_VIEW.back], target: [s.x, STUDY_VIEW.lookY, MULTICAMPUS_DESK.z] };
+  }
+
+  animatePlayer(dt, t, moving) {
+    if (!this.studySeat) { this.avatar.seatPose(dt, false); super.animatePlayer(dt, t, moving); return; }
+    this.avatar.animate(dt, t, { yaw: this.yaw });
+    this.avatar.deskPose(t, this.avatar.seatPose(dt, true, STUDY_KNEE), this.studyTyping);
+  }
+
   update(dt, t, keys, busy, mirror, stick) {
-    const nearest = super.update(dt, t, keys, busy || !!this.studySeat, mirror, stick);
-    if (!this.studySeat) return nearest;
-    this.player.position.set(this.studySeat.x, MULTICAMPUS_STUDY_SEAT.y, this.studySeat.z);
-    this.yaw = this.studySeat.yaw;
-    this.avatar.animate(dt, t, { yaw: this.yaw, work: this.studyTyping, fidget: !this.studyTyping });
-    this.avatar.seatPose(dt, true);
-    return { kind: 'leaveStudy', x: this.studySeat.x, z: this.studySeat.z, r: 1, label: '자리에서 일어나기' };
+    const s = this.studySeat;
+    if (s) {
+      // 엉덩이가 좌석 윗면에 닿게 (Avatar.seatDrop)
+      this.player.position.set(s.x, (MULTICAMPUS_CHAIR.seatTop - this.studyDrop) * (this.avatar.seatW || 0), s.z);
+      this.yaw = s.yaw;
+      if (this.view?.fp) this.view.setFirstPerson(false);
+    }
+    const nearest = super.update(dt, t, keys, busy || !!s, mirror, stick);
+    if (!s) return nearest;
+    return { kind: 'leaveStudy', x: s.x, z: s.z, r: 1, label: '자리에서 일어나기' };
   }
 
   build_multicampus() {
     const S = this.scene;
 
     // A single, uncluttered training room with three usable workstations.
+    //  책상 정면 가운데에 의자 (등받이는 통로 쪽) · 모니터는 의자 쪽을 봄
+    const D = MULTICAMPUS_DESK, C = MULTICAMPUS_CHAIR;
     for (const [i, x] of MULTICAMPUS_DESK_X.entries()) {
-      box(1.75, 0.08, 0.72, '#c99b70', x, 0.78, -1.35, S);
-      box(0.08, 0.76, 0.08, '#7a5a43', x - 0.7, 0.38, -1.35, S);
-      box(0.08, 0.76, 0.08, '#7a5a43', x + 0.7, 0.38, -1.35, S);
-      box(0.92, 0.58, 0.08, '#334b5d', x, 1.18, -1.62, S);
-      box(0.78, 0.44, 0.02, i === 0 ? '#82d6bd' : '#8ebfe2', x, 1.18, -1.57, S);
-      box(0.08, 0.4, 0.08, '#56616b', x, 0.82, -1.58, S);
-      box(0.75, MULTICAMPUS_CHAIR.seatHeight, 0.68, '#7890a3', x, MULTICAMPUS_CHAIR.seatY, -0.35, S);
-      box(0.75, MULTICAMPUS_CHAIR.backHeight, 0.12, '#7890a3', x, MULTICAMPUS_CHAIR.backY, 0, S);
-      this.rect(x - 0.92, x + 0.92, -1.72, -0.92);
+      box(D.width, 0.06, D.depth, '#c99b70', x, D.top - 0.03, D.z, S);
+      for (const sx of [-1, 1]) box(0.08, D.top - 0.06, 0.08, '#7a5a43', x + sx * (D.width / 2 - 0.17), (D.top - 0.06) / 2, D.z, S);
+      box(0.08, 0.14, 0.08, '#56616b', x, D.top + 0.07, -1.6, S);
+      box(0.92, 0.58, 0.08, '#334b5d', x, D.top + 0.41, -1.62, S);
+      box(0.78, 0.44, 0.02, i === 0 ? '#82d6bd' : '#8ebfe2', x, D.top + 0.41, -1.57, S);
+      box(0.5, 0.025, 0.16, '#e9edf0', x, D.top + 0.012, D.z + 0.12, S); // 자판
+      box(C.width, C.seatHeight, C.depth, '#7890a3', x, C.seatTop - C.seatHeight / 2, C.z, S);
+      box(C.width, C.backHeight, 0.08, '#7890a3', x, C.seatTop + C.backHeight / 2, C.z + C.depth / 2 - 0.04, S);
+      box(0.07, C.seatTop - C.seatHeight - 0.04, 0.07, '#56616b', x, (C.seatTop - C.seatHeight) / 2, C.z, S);
+      box(0.5, 0.04, 0.06, '#56616b', x, 0.02, C.z, S);
+      box(0.06, 0.04, 0.5, '#56616b', x, 0.02, C.z, S);
+      this.rect(x - 0.92, x + 0.92, -1.72, D.z + D.depth / 2);
     }
     this.spots.push(...MULTICAMPUS_STUDY_SPOTS);
 

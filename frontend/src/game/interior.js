@@ -463,6 +463,9 @@ export class Interior {
     if (this.canWalk(p.x, p.z + dz)) p.z += dz;
   }
 
+  // 매 프레임 몸 움직임 (앉는 자리가 있는 실내는 바꿔 씀)
+  animatePlayer(dt, t, moving) { this.avatar.animate(dt, t, { moving, yaw: this.yaw, fidget: true }); }
+
   // 거울 보며 캐릭터 돌리기 (mirrorSpin.js): 끄는 동안 손을 따라 돌고 놓으면 부드럽게 멈춤 · 정면 버튼
   spinMirror(dx, dt) { spinMirror(this.mirror, dx, dt); }
   releaseMirror(still = false) { releaseMirror(this.mirror, still); }
@@ -504,7 +507,7 @@ export class Interior {
     // 거울 보기: 정면을 보다가 끌어서 돌린 만큼 (손을 떼면 돌던 힘이 부드럽게 줄어듦) · 거울을 그만 보면 다음에 다시 정면부터
     if (mirror) { stepMirror(this.mirror, dt); this.yaw = this.mirror.yaw; }
     else Object.assign(this.mirror, { yaw: 0, spin: 0, held: false });
-    this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw, fidget: true });
+    this.animatePlayer(dt, t, moving && !this.editMode);
     if (this.keeper) {
       const d = Math.hypot(p.x, p.z + 2.9);
       this.keeper.animate(dt, t, { yaw: Math.atan2(p.x, p.z + 2.9), wave: d < 3 && Math.sin(t * 0.9) > 0.6 });
@@ -541,7 +544,9 @@ export class Interior {
       wantPos = _camPos.set(...pose.position);
       wantLook = _camLook.set(...pose.target);
     } else if (camMode === 'follow') {
-      wantPos = _fPos; wantLook = _fLook;
+      const held = this.heldView?.(p); // 앉은 자리처럼 따로 잡은 시점 (멀티캠퍼스 책상)
+      wantPos = held ? _camPos.set(...held.position) : _fPos;
+      wantLook = held ? _camLook.set(...held.target) : _fLook;
     } else {
       const cx = p.x * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);

@@ -117,6 +117,8 @@ export function outfitOf(look) {
     stocking: off('stocking'), socks: off('socks'), shoes: off('shoes'), bag: off('bag'), costume };
 }
 // 어깨가 드러나는 윗옷 (맨살 몸통 위에 따로 입힘 · 팔은 맨살): 민소매 · 홀터넥 · 캐미솔 · 전신 코스튬
+// 책상 위에 손 얹기 (deskPose): 위팔을 앞으로 · 안으로 모으기 · 팔꿈치 굽힘 · 아래팔 안으로
+const DESK_ARM = -1.0, DESK_ARM_IN = 0.1, DESK_ELBOW = 0.5, DESK_ELBOW_IN = 0.15;
 const BARE_TOPS = new Set(['tank', 'halterzip', 'halterstripe', 'cami', 'shrimp']);
 // 긴소매 윗옷 · 민소매 윗옷 · 머리를 덮는 모자 (모자 속에 번 · 곱슬 윗부분 · 핀을 숨김)
 const LONG_SLEEVE = new Set(['hoodie', 'jacket', 'stripe', 'racesuit', 'shirt', 'pockethood', 'overshirt', 'henley', 'gingham']);
@@ -2328,14 +2330,33 @@ export class Avatar {
   // state: { moving, run, air, wave, yaw, armsUp, clap, fidget }
   //  fidget: 서 있을 때 가끔 귀여운 포즈를 섞음 (팔을 직접 덮어쓰는 미니게임에서는 넘기지 않음)
   // 벤치에 앉기: animate 뒤에 다리를 앞으로 접음 (llmNpc POSES.sit 과 같은 각도) · 0..1 무게를 돌려줌 (on 이 꺼지면 천천히 폄)
-  seatPose(dt, on) {
+  //  knee: 무릎 굽힘 (벤치 0.1 = 다리를 앞으로 뻗음 · 의자는 더 굽혀 정강이를 내림)
+  seatPose(dt, on, knee = 0.1) {
     const J = this.joints;
     this.seatW = (this.seatW || 0) + ((on ? 1 : 0) - (this.seatW || 0)) * Math.min(1, dt * 8);
     if (this.seatW < 0.001 || !J?.legL) return 0;
     const w = this.seatW, mixTo = (o, v) => { o.rotation.x += (v - o.rotation.x) * w; };
     mixTo(J.legL, -1.45); mixTo(J.legR, -1.45);
-    for (const knee of [J.kneeL, J.kneeR]) if (knee) mixTo(knee, 0.1);
+    for (const k of [J.kneeL, J.kneeR]) if (k) mixTo(k, knee);
     return w;
+  }
+  // 책상 앞에 앉아 공부하기: seatPose 뒤에 — 두 손을 앞으로 내밀어 책상 위에 얹음 · w = seatPose 무게
+  //  typing: 손을 번갈아 까딱 (자판) · 아니면 한 손으로 가끔 끄적임 · 둘 다 고개를 천천히 살짝 끄덕임
+  deskPose(t, w, typing = false) {
+    const J = this.joints;
+    if (w < 0.001 || !J?.armL) return;
+    const mixTo = (o, ax, v) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
+    const tapL = typing ? Math.max(0, Math.sin(t * 11)) * 0.12 : 0;
+    const tapR = typing ? Math.max(0, Math.sin(t * 11 + 2)) * 0.12 : Math.max(0, Math.sin(t * 3)) * (Math.sin(t * 0.7) > 0.3 ? 0.1 : 0);
+    mixTo(J.armL, 'x', DESK_ARM - tapL); mixTo(J.armR, 'x', DESK_ARM - tapR);
+    mixTo(J.armL, 'z', -DESK_ARM_IN); mixTo(J.armR, 'z', DESK_ARM_IN);
+    if (J.elbowL) {
+      mixTo(J.elbowL, 'x', -DESK_ELBOW); mixTo(J.elbowR, 'x', -DESK_ELBOW);
+      mixTo(J.elbowL, 'z', DESK_ELBOW_IN); mixTo(J.elbowR, 'z', -DESK_ELBOW_IN);
+    }
+    mixTo(J.head, 'x', 0.1 + Math.max(0, Math.sin(t * 1.6)) * 0.07);
+    mixTo(J.head, 'y', 0);
+    mixTo(this.torso, 'x', 0.06);
   }
   // 서 있을 때 엉덩이(다리 관절) 높이 (발바닥 기준 · 앉을 때 몸을 내릴 만큼)
   hipHeight() {
@@ -2344,6 +2365,12 @@ export class Avatar {
     this.root.updateMatrixWorld(true);
     const v = J.legL.getWorldPosition(this.root.position.clone());
     return Math.max(0, v.y - this.root.position.y);
+  }
+  // 의자에 앉을 때 좌석 윗면에서 발밑(root)까지 내릴 높이: 엉덩이가 판 위 (벤치 앉기와 같은 +0.03)
+  //  전신 코스튬(새우튀김)은 정강이까지 덮은 껍질이 판을 뚫지 않게 껍질 밑바닥을 판에 얹음 (그만큼 높이 앉음)
+  seatDrop() {
+    const hip = this.hipHeight() - 0.03;
+    return this.outfit?.costume ? Math.min(hip, TEMPURA[0][1] * this.s) : hip;
   }
   animate(dt, t, st = {}) {
     const k = 1 - Math.exp(-dt * 14);

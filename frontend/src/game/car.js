@@ -3,7 +3,7 @@ import { rbox, toonMat, basic, blobShadow } from './toon.js';
 import { T, ACTOR } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
-import { carSpeedLimit, isShiftHeld, movementSteps, TRAVEL_SCALE } from './movementSpeed.js';
+import { carSpeedLimit, F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH, isShiftHeld, movementSteps, SPEEDOMETER_KMH_PER_UNIT, surfaceMultiplier, TRAVEL_SCALE } from './movementSpeed.js';
 import { driveSlopeFactor } from './terrainHeight.js';
 
 // ============================================================
@@ -167,7 +167,11 @@ export class Car {
     const road = surface !== 'offroad';
     const L = this.tpl.size.length / 2 * ACTOR, hx0 = Math.sin(this.heading), hz0 = Math.cos(this.heading);
     const lv = this.levelAt(), grade = (lv(this.pos.x + hx0 * L, this.pos.z + hz0 * L) - lv(this.pos.x - hx0 * L, this.pos.z - hz0 * L)) / (2 * L) * Math.sign(this.v || 1);
-    const maxV = carSpeedLimit(P, { turbo: boost, surface }) * driveSlopeFactor(grade); // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
+    const slope = driveSlopeFactor(grade);
+    const f1Auto = this.tpl.realModel === 'f1' && keys.has(F1_AUTO_SPEED);
+    const maxV = f1Auto
+      ? (F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT) * surfaceMultiplier(P, surface) * Math.min(1, slope)
+      : carSpeedLimit(P, { turbo: boost, surface }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
