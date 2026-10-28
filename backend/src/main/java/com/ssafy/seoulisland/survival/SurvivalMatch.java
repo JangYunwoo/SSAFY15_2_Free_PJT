@@ -5,7 +5,7 @@ import tools.jackson.databind.JsonNode;
 
 /** 방 하나의 권위 있는 전투 상태. 모든 호출은 방 잠금 안에서 처리한다. */
 final class SurvivalMatch {
-    static final double[][] COVER = {{-4,3},{4,-3},{-5,-5},{5,5}};
+    static final double[][] COVER = SurvivalArena.COVER;
     static final double STEP = .05;
     static double clamp(double value,double low,double high){return Math.max(low,Math.min(high,value));}
     final UUID id = UUID.randomUUID();
@@ -26,7 +26,7 @@ final class SurvivalMatch {
         String socket; long detachedAt, upgradeUntil, invincibleUntil;
         boolean ready, left, down; double x,z,yaw,pitch,hp=5,maxHp=5,damage=1,speed=1,rate=1,xp,needXp=72;
         int level=1,pending,burst=1,pellets=1,burstLeft,kills; double fireAt,burstAt,dashCooldown,dashLeft,reviveProgress;
-        int pierce,ricochet,blast;
+        int pierce,ricochet,blast,crit,range,dash,sustain,sustainKills;
         UUID reviveTarget;
         final Deque<Integer> rewardLevels = new ArrayDeque<>();
         List<SurvivalRewards.Card> offers = List.of();
@@ -66,7 +66,7 @@ final class SurvivalMatch {
     synchronized void start(UUID id,long now) {
         require(Objects.equals(id,host),"방장만 시작할 수 있어요");require(phase.equals("waiting"),"이미 시작했어요");
         require(players.size()>=2&&players.values().stream().allMatch(p->p.ready&&p.connected()),"2명 이상 모두 연결하고 준비해 주세요");
-        startingPlayers=players.size();int n=0;for(Fighter p:players.values()){double a=n++*Math.PI*2/startingPlayers;p.x=Math.cos(a)*1.5;p.z=Math.sin(a)*1.5;stop(p);}
+        startingPlayers=players.size();int n=0;for(Fighter p:players.values()){double a=n++*Math.PI*2/startingPlayers;p.x=Math.cos(a)*3;p.z=Math.sin(a)*3;stop(p);}
         phase="countdown";startsAt=now+3_000;lastTick=startsAt;
     }
     synchronized void input(UUID id,double x,double z,double yaw,double pitch,boolean fire,boolean dash,boolean revive,long now) {
@@ -100,7 +100,7 @@ final class SurvivalMatch {
     void award(Mob mob,UUID killer,long now){
         List<Fighter> credited=mob.contributors.stream().map(players::get).filter(Objects::nonNull).filter(p->!p.left).toList();
         if(!credited.isEmpty())for(Fighter p:credited){p.xp+=12.0/credited.size();while(p.xp+1e-8>=p.needXp){p.level++;p.needXp+=72+(p.level-1)*24;p.pending++;p.rewardLevels.addLast(p.level);}openUpgrade(p,now);}
-        Fighter k=players.get(killer);if(k!=null)k.kills++;
+        Fighter k=players.get(killer);if(k!=null){k.kills++;if(k.sustain>0&&!k.down&&++k.sustainKills>=SurvivalRewards.sustainNeed(k)){k.sustainKills=0;k.hp=Math.min(k.maxHp,k.hp+1);}}
     }
     synchronized void tick(long now){
         for(Fighter p:new ArrayList<>(players.values()))if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)leave(p.id,now);
@@ -113,7 +113,7 @@ final class SurvivalMatch {
             if(!p.connected()||now-p.input.at>350){stop(p);continue;}
             if(!p.targetable(now))continue;
             Input i=p.input;double length=Math.max(1,Math.hypot(i.x,i.z));
-            if(i.dash&&p.dashCooldown==0&&length>0&&(i.x!=0||i.z!=0)){p.dashLeft=.18;p.dashCooldown=2;}i.dash=false;
+            if(i.dash&&p.dashCooldown==0&&length>0&&(i.x!=0||i.z!=0)){p.dashLeft=.18;p.dashCooldown=2-SurvivalRewards.extra("dashReduction")*p.dash;}i.dash=false;
             double speed=p.dashLeft>0?18:5.2*p.speed, dx=(i.x*Math.cos(p.yaw)-i.z*Math.sin(p.yaw))/length*speed*dt,dz=(i.x*Math.sin(p.yaw)+i.z*Math.cos(p.yaw))/length*speed*dt;
             movePlayer(p,dx,dz);shoot(p,now);
         }
@@ -121,7 +121,7 @@ final class SurvivalMatch {
         int cap=Math.min(80,(18+(int)stage*3)+6*(startingPlayers-1));
         if(elapsed>=nextBossAt&&mobs.stream().noneMatch(m->SurvivalBoss.isBoss(m)&&m.hp>0))SurvivalBoss.spawn(this);
         boolean bossActive=mobs.stream().anyMatch(m->SurvivalBoss.isBoss(m)&&m.hp>0);
-        if(elapsed>=spawnAt&&mobs.size()<(bossActive?9:cap)){spawn(now);spawnAt=elapsed+(bossActive?3:interval);}
+        if(!bossActive&&elapsed>=spawnAt&&mobs.size()<cap){spawn(now);spawnAt=elapsed+interval;}
         for(Mob m:mobs){
             Fighter target=players.values().stream().filter(p->p.targetable(now)).min(Comparator.comparingDouble(p->Math.hypot(p.x-m.x,p.z-m.z))).orElse(null);
             if(target==null)continue;double dx=target.x-m.x,dz=target.z-m.z,d=Math.hypot(dx,dz);
@@ -146,8 +146,12 @@ final class SurvivalMatch {
         for(Fighter p:players.values())revive(p,dt,now);
         endIfNeeded(now);
     }
-    void moveMob(Mob m,double dx,double dz){
-        int steps=Math.max(1,(int)Math.ceil(Math.hypot(dx,dz)/.12));double radius=SurvivalBoss.radius(m);
+    void moveMob(Mob m,double dx,double dz){moveMob(m,dx,dz,false);}
+    void moveMob(Mob m,double dx,double dz,boolean ignoreCover){
+        double radius=SurvivalBoss.radius(m);
+        boolean escaping=SurvivalBoss.isBoss(m)&&Arrays.stream(COVER).anyMatch(c->Math.hypot(c[0]-m.x,c[1]-m.z)<1.05+radius);
+        if(ignoreCover||escaping){m.x=clamp(m.x+dx,-SurvivalArena.HALF+radius,SurvivalArena.HALF-radius);m.z=clamp(m.z+dz,-SurvivalArena.HALF+radius,SurvivalArena.HALF-radius);return;}
+        int steps=Math.max(1,(int)Math.ceil(Math.hypot(dx,dz)/.12));
         for(int i=0;i<steps;i++){if(walkable(m.x+dx/steps,m.z,radius))m.x+=dx/steps;if(walkable(m.x,m.z+dz/steps,radius))m.z+=dz/steps;}
     }
     void damageMob(Mob m,double amount,UUID owner,long now){
@@ -160,12 +164,12 @@ final class SurvivalMatch {
         }
         award(m,owner,now);
     }
-    boolean clearShot(Mob from,Mob to){return coverHit(from.x,SurvivalBoss.height(from),from.z,to.x,SurvivalBoss.height(to),to.z)>1;}
+    boolean clearShot(Mob from,Mob to){return coverHit(from.x,SurvivalCombat.height(from,elapsed),from.z,to.x,SurvivalCombat.height(to,elapsed),to.z)>1;}
     void playerBullet(Bullet b,double dt,long now){
         double left=dt;
         for(int n=0;n<8&&left>1e-6&&b.life>0;n++){
             double x=b.x+b.vx*left,y=b.y+b.vy*left,z=b.z+b.vz*left,first=coverHit(b.x,b.y,b.z,x,y,z);Mob hit=null;
-            for(Mob m:mobs)if(m.hp>0&&!b.hits.contains(m.id)){double t=sphere(b.x,b.y,b.z,x,y,z,m.x,SurvivalBoss.height(m),m.z,SurvivalBoss.radius(m)+.08);if(t>=0&&t<first){first=t;hit=m;}}
+            for(Mob m:mobs)if(m.hp>0&&!b.hits.contains(m.id)){double t=sphere(b.x,b.y,b.z,x,y,z,m.x,SurvivalCombat.height(m,elapsed),m.z,SurvivalBoss.radius(m)+SurvivalCombat.bulletRadius());if(t>=0&&t<first){first=t;hit=m;}}
             if(first>1){b.x=x;b.y=y;b.z=z;break;}
             b.x+=(x-b.x)*first;b.y+=(y-b.y)*first;b.z+=(z-b.z)*first;
             if(hit==null){b.life=0;break;}
@@ -180,13 +184,13 @@ final class SurvivalMatch {
             if(b.bouncesLeft>0){
                 Mob next=null;double closest=6;
                 for(Mob other:mobs){double d=Math.hypot(other.x-hit.x,other.z-hit.z);if(other.hp>0&&!b.hits.contains(other.id)&&d<=closest&&clearShot(hit,other)){next=other;closest=d;}}
-                if(next!=null){double dx=next.x-b.x,dy=SurvivalBoss.height(next)-b.y,dz=next.z-b.z,d=Math.max(.001,Math.sqrt(dx*dx+dy*dy+dz*dz));b.vx=dx/d*24;b.vy=dy/d*24;b.vz=dz/d*24;b.damage*=Math.min(.95,.65+.05*b.ricochet);b.bouncesLeft--;continue;}
+                if(next!=null){double dx=next.x-b.x,dy=SurvivalCombat.height(next,elapsed)-b.y,dz=next.z-b.z,d=Math.max(.001,Math.sqrt(dx*dx+dy*dy+dz*dz)),speed=Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz);b.vx=dx/d*speed;b.vy=dy/d*speed;b.vz=dz/d*speed;b.damage*=Math.min(.95,.65+.05*b.ricochet);b.bouncesLeft--;continue;}
             }
             b.life=0;
         }
     }
     void spawn(long now){
-        double a=random.nextDouble()*Math.PI*2,x=Math.cos(a)*12.5,z=Math.sin(a)*12.5;
+        double a=random.nextDouble()*Math.PI*2,x=Math.cos(a)*SurvivalArena.SPAWN_RADIUS,z=Math.sin(a)*SurvivalArena.SPAWN_RADIUS;
         if(players.values().stream().filter(p->!p.left).anyMatch(p->Math.hypot(p.x-x,p.z-z)<5))return;
         double stage=Math.floor(elapsed/30),roll=random.nextDouble();Mob m=new Mob();m.id=nextId++;m.x=x;m.z=z;
         m.type=elapsed>25&&roll>.7?"shooter":elapsed>12&&roll<.3?"runner":"chaser";
@@ -197,7 +201,8 @@ final class SurvivalMatch {
         boolean next=p.burstLeft>0;
         if(next){if(elapsed<p.burstAt)return;p.burstLeft--;p.burstAt=elapsed+.09;}
         else{if(!p.input.fire||elapsed<p.fireAt)return;p.burstLeft=p.burst-1;p.burstAt=elapsed+.09;p.fireAt=elapsed+(p.burst-1)*.09+.28/p.rate;}
-        for(int n=0;n<p.pellets;n++){double yaw=p.yaw+(n-(p.pellets-1)/2.0)*.075;Bullet b=new Bullet();b.id=nextId++;b.owner=p.id;b.x=p.x;b.z=p.z;b.y=1.25;b.vx=Math.sin(yaw)*Math.cos(p.pitch)*24;b.vy=Math.sin(p.pitch)*24;b.vz=-Math.cos(yaw)*Math.cos(p.pitch)*24;b.life=1.8;b.damage=1.5*p.damage*SurvivalBoss.specialDamage(p);b.pierceLeft=Math.min(4,p.pierce);b.bouncesLeft=Math.min(3,p.ricochet);b.ricochet=p.ricochet;b.blast=p.blast;bullets.add(b);}
+        double speed=24*(1+SurvivalRewards.extra("rangeSpeed")*p.range);
+        for(int n=0;n<p.pellets;n++){double yaw=p.yaw+(n-(p.pellets-1)/2.0)*.075;Bullet b=new Bullet();b.id=nextId++;b.owner=p.id;b.x=p.x;b.z=p.z;b.y=1.25;b.vx=Math.sin(yaw)*Math.cos(p.pitch)*speed;b.vy=Math.sin(p.pitch)*speed;b.vz=-Math.cos(yaw)*Math.cos(p.pitch)*speed;b.life=1.8*(1+SurvivalRewards.extra("rangeLife")*p.range);b.damage=1.5*p.damage*SurvivalBoss.specialDamage(p)*(p.crit>0&&random.nextDouble()<p.crit*SurvivalRewards.extra("critChance")?2:1);b.pierceLeft=Math.min(4,p.pierce);b.bouncesLeft=Math.min(3,p.ricochet);b.ricochet=p.ricochet;b.blast=p.blast;bullets.add(b);}
         p.event("shot",p.x,p.z);
     }
     void revive(Fighter p,double dt,long now){
@@ -209,15 +214,15 @@ final class SurvivalMatch {
     }
     void endIfNeeded(long now){if((phase.equals("playing")||phase.equals("countdown"))&&players.values().stream().noneMatch(p->!p.left&&!p.down)){phase="finished";finishedAt=now;players.values().forEach(SurvivalMatch::stop);}}
     static void movePlayer(Fighter p,double dx,double dz){int steps=Math.max(1,(int)Math.ceil(Math.hypot(dx,dz)/.15));for(int n=0;n<steps;n++){if(walkable(p.x+dx/steps,p.z,.36))p.x+=dx/steps;if(walkable(p.x,p.z+dz/steps,.36))p.z+=dz/steps;}}
-    static boolean walkable(double x,double z,double r){if(Math.abs(x)>13-r||Math.abs(z)>13-r)return false;for(double[]c:COVER)if(Math.hypot(x-c[0],z-c[1])<1.05+r)return false;return true;}
+    static boolean walkable(double x,double z,double r){if(Math.abs(x)>SurvivalArena.HALF-r||Math.abs(z)>SurvivalArena.HALF-r)return false;for(double[]c:COVER)if(Math.hypot(x-c[0],z-c[1])<1.05+r)return false;return true;}
     static double sphere(double ax,double ay,double az,double bx,double by,double bz,double x,double y,double z,double r){double dx=bx-ax,dy=by-ay,dz=bz-az,ox=ax-x,oy=ay-y,oz=az-z,c=ox*ox+oy*oy+oz*oz-r*r;if(c<=0)return 0;double len=dx*dx+dy*dy+dz*dz;if(len==0)return-1;double dot=ox*dx+oy*dy+oz*dz,disc=dot*dot-len*c;if(disc<0)return-1;double t=(-dot-Math.sqrt(disc))/len;return t>=0&&t<=1?t:-1;}
-    static double coverHit(double ax,double ay,double az,double bx,double by,double bz){double first=2;for(double[]c:COVER){double near=0,far=1;double[]a={ax,ay,az},b={bx,by,bz},low={c[0]-.87,-.08,c[1]-.87},high={c[0]+.87,1.38,c[1]+.87};for(int n=0;n<3;n++){double d=b[n]-a[n];if(Math.abs(d)<1e-9){if(a[n]<low[n]||a[n]>high[n]){near=2;break;}}else{double t0=(low[n]-a[n])/d,t1=(high[n]-a[n])/d;near=Math.max(near,Math.min(t0,t1));far=Math.min(far,Math.max(t0,t1));}}if(near<=far)first=Math.min(first,near);}return first;}
+    static double coverHit(double ax,double ay,double az,double bx,double by,double bz){double first=2;for(double[]c:COVER){double near=0,far=1;double[]a={ax,ay,az},b={bx,by,bz},low={c[0]-.79-SurvivalCombat.bulletRadius(),-SurvivalCombat.bulletRadius(),c[1]-.79-SurvivalCombat.bulletRadius()},high={c[0]+.79+SurvivalCombat.bulletRadius(),1.3+SurvivalCombat.bulletRadius(),c[1]+.79+SurvivalCombat.bulletRadius()};for(int n=0;n<3;n++){double d=b[n]-a[n];if(Math.abs(d)<1e-9){if(a[n]<low[n]||a[n]>high[n]){near=2;break;}}else{double t0=(low[n]-a[n])/d,t1=(high[n]-a[n])/d;near=Math.max(near,Math.min(t0,t1));far=Math.min(far,Math.max(t0,t1));}}if(near<=far)first=Math.min(first,near);}return first;}
     Fighter member(UUID id){Fighter p=players.get(id);require(p!=null&&!p.left,"방 참가자가 아니에요");return p;}
     static void require(boolean ok,String message){if(!ok)throw new IllegalArgumentException(message);}
     synchronized Map<String,Object> view(UUID you,long now,boolean roster){
         Map<String,Object> r=new LinkedHashMap<>();r.put("id",id);r.put("name",name);r.put("capacity",capacity);r.put("host",host==null?"":host);r.put("phase",phase);r.put("elapsed",elapsed);r.put("stage",(int)(elapsed/30)+1);r.put("countdown",Math.max(0,(startsAt-now)/1000.0));r.put("rosterVersion",rosterVersion);
         List<Map<String,Object>> ps=new ArrayList<>();
-        for(Fighter p:players.values()){if(p.left)continue;Map<String,Object> v=new LinkedHashMap<>();v.put("id",p.id);v.put("name",p.name);v.put("connected",p.connected());v.put("ready",p.ready);v.put("x",p.x);v.put("z",p.z);v.put("yaw",p.yaw);v.put("pitch",p.pitch);v.put("hp",p.hp);v.put("maxHp",p.maxHp);v.put("state",p.down?"down":p.upgradeUntil>now?"upgrading":"alive");v.put("level",p.level);v.put("xp",p.xp);v.put("needXp",p.needXp);v.put("pending",p.pending);v.put("upgradeMs",Math.max(0,p.upgradeUntil-now));v.put("choices",p.id.equals(you)?p.offers:List.of());v.put("pierce",p.pierce);v.put("ricochet",p.ricochet);v.put("blast",p.blast);v.put("damage",p.damage);v.put("burstCount",p.burst);v.put("pellets",p.pellets);v.put("fireRate",p.rate);v.put("speed",p.speed);v.put("kills",p.kills);v.put("dashCooldown",p.dashCooldown);v.put("reviveProgress",p.reviveProgress/3);v.put("reviveTarget",p.reviveTarget==null?"":p.reviveTarget);
+        for(Fighter p:players.values()){if(p.left)continue;Map<String,Object> v=new LinkedHashMap<>();v.put("id",p.id);v.put("name",p.name);v.put("connected",p.connected());v.put("ready",p.ready);v.put("x",p.x);v.put("z",p.z);v.put("yaw",p.yaw);v.put("pitch",p.pitch);v.put("hp",p.hp);v.put("maxHp",p.maxHp);v.put("state",p.down?"down":p.upgradeUntil>now?"upgrading":"alive");v.put("level",p.level);v.put("xp",p.xp);v.put("needXp",p.needXp);v.put("pending",p.pending);v.put("upgradeMs",Math.max(0,p.upgradeUntil-now));v.put("choices",p.id.equals(you)?p.offers:List.of());v.put("crit",p.crit);v.put("range",p.range);v.put("dash",p.dash);v.put("sustain",p.sustain);v.put("pierce",p.pierce);v.put("ricochet",p.ricochet);v.put("blast",p.blast);v.put("damage",p.damage);v.put("burstCount",p.burst);v.put("pellets",p.pellets);v.put("fireRate",p.rate);v.put("speed",p.speed);v.put("kills",p.kills);v.put("dashCooldown",p.dashCooldown);v.put("reviveProgress",p.reviveProgress/3);v.put("reviveTarget",p.reviveTarget==null?"":p.reviveTarget);
             if(roster){v.put("art",p.art);v.put("look",p.look);}ps.add(v);
         }r.put("players",ps);r.put("you",you);
         r.put("bossKills",bossKills);r.put("nextBossIn",Double.isFinite(nextBossAt)?Math.max(0,nextBossAt-elapsed):0);

@@ -30,7 +30,7 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
     public Map<String,Object> me(UUID player){UUID id=membership.get(player);SurvivalMatch r=id==null?null:rooms.get(id);if(r==null)return null; synchronized(r){SurvivalMatch.Fighter p=r.players.get(player);return p==null||p.left?null:hub.addressed(r.id,r.view(player,System.currentTimeMillis(),true));}}
     public synchronized Map<String,Object> create(PlayerPrincipal me,String name,Integer capacity,JsonNode art,JsonNode look){
         requireFree(me.playerId());validateArt(art);hub.requireSlot(()->new ApiProblem(503,"SURVIVAL_BUSY","현재 게임방이 많아요. 잠시 뒤 다시 시도해 주세요"));
-        int count=capacity==null?4:capacity;SurvivalMatch.require(count>=2&&count<=4,"게임방은 2~4명이에요");
+        int count=capacity==null?6:capacity;SurvivalMatch.require(count>=2&&count<=6,"게임방은 2~6명이에요");
         String title=name==null||name.isBlank()?me.nickname()+"의 서바이벌":name.strip();SurvivalMatch.require(title.length()<=30,"방 이름은 30자까지 가능해요");
         SurvivalMatch r=new SurvivalMatch(title,count,System.currentTimeMillis(),new Random());r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.opened(r,me.playerId());return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
     }

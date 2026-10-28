@@ -1,7 +1,7 @@
 import { ART_W, ART_H, SCOPE_W, SCOPE_H, scopeDimensions, validateBlaster } from './drawnBlaster.js';
 import { combineScopeDrawing } from './drawnScope.js';
 
-export function openBlasterEditor(host, { saved, onPreview, onStart }) {
+export function openBlasterEditor(host, { saved, onPreview, onStart, startLabel }) {
   const panel = document.createElement('section'); panel.className = 'panel blaster-editor'; panel.setAttribute('aria-label', '그림 총 만들기');
   panel.innerHTML = `<header><span class="blaster-eyebrow">DRAW & SURVIVE</span><h2>내가 그린 총으로 살아남기</h2><p>총과 스코프를 한 그림에 함께 그려주세요.</p></header>
     <div class="blaster-tools" role="group" aria-label="그림 선택"><button type="button" data-edit="gun" aria-pressed="true">총 + 스코프 함께 그리기</button><button type="button" data-edit="reticle" aria-pressed="false">조준선</button><label><input type="checkbox" data-scope-enabled> 스코프 확대 사용</label></div>
@@ -13,6 +13,7 @@ export function openBlasterEditor(host, { saved, onPreview, onStart }) {
     <div class="blaster-tools"><button type="button" data-action="undo">되돌리기</button><button type="button" data-action="clear">모두 지우기</button><button type="button" data-action="sample">예시 총</button><span class="blaster-gun-direction">총구 방향 →</span></div>
     <p class="blaster-start-rule">모두 단발 1발로 시작해요. 레벨업으로 연사 수·동시 탄환·공격력을 키워보세요.<br>시간 제한 없이 체력이 다할 때까지 생존해요. 30초마다 위험도가 올라가요.</p>
     <p class="blaster-editor-message" role="status"></p><button type="button" class="btn green big" data-action="start">무제한 생존 시작하기 →</button><small>WASD 이동 · 마우스로 둘러보기 · 클릭 발사 · Space 회피<br>우클릭 / Q: 스코프 켜기·끄기<br>게임 중 Esc는 일시정지, 편집 중 Esc는 나가기예요.<br>그림은 이 브라우저에 저장돼요. 테스트 버전 · 벨 보상 없음.</small>`;
+  if (startLabel) panel.querySelector('[data-action="start"]').textContent = startLabel;
   host.replaceChildren(panel);
   const canvas = panel.querySelector('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
   const surfaces = {}, histories = { gun: [], reticle: [] };
