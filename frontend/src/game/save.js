@@ -159,6 +159,24 @@ export class Save {
     this.setCoins(wallet?.coinBalance);
   }
 
+  async renameNickname(nickname) {
+    if (!this.member || !this.authenticated) return { ok: false, message: '로그인해 주세요.' };
+    const owner = this.owner;
+    try {
+      const me = await authApi.renameNickname(nickname.trim());
+      if (owner !== this.owner || !this.authenticated) return { ok: false, message: '로그인 상태가 바뀌었어요.' };
+      this.data.name = me.player.nickname;
+      this.data.coins = me.player.coinBalance;
+      this.coinRevision += 1;
+      if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
+      this.publish();
+      return { ok: true, nickname: me.player.nickname, coinBalance: me.player.coinBalance };
+    } catch (error) {
+      if (error?.details?.coinBalance != null) this.setCoins(error.details.coinBalance);
+      return { ok: false, message: error?.message || '닉네임을 바꾸지 못했어요.' };
+    }
+  }
+
   // 마지막 위치 (섬 위 자리): 이어하기 하면 여기서 시작
   //  회원은 서버(players.last_position)에 저장 · 다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠
   savePosition(x, z, ry) {

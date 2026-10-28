@@ -3541,6 +3541,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.click(); ui.set({ phone: { app, ...onsite, ...extra } });
     },
     studyStatus(state) { interior?.setStudyStatus?.(state); },
+    renameNickname: (nickname) => save.renameNickname(nickname),
     learningClaimed(xp, title) { sfx.coin(); toast(`✨ 개발 경험치 +${xp} · ${title}`); },
     // 💬 친구와 1:1 대화 열기 (폰 친구 앱 안)
     openDm(friend) {

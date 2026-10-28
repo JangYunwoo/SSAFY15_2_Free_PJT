@@ -46,6 +46,7 @@ function Row({ label, children }) {
 
 export default function MakeScreen({ engine }) {
   const account = ui.get().account;
+  const nicknameLocked = !!account && !!engine.saved();
   const [look, setLook] = useState(() => baseLook(engine.look()));
   const [name, setName] = useState(() => ui.get().account?.nickname || (engine.saved() ? '' : engine.name())); // 로그인했으면 닉네임
   const [step, setStep] = useState(0);
@@ -118,6 +119,7 @@ export default function MakeScreen({ engine }) {
           {cur.id === 'name' && (
             <div className="make-name">
               <input ref={nameRef} value={name} maxLength={8} placeholder="이름 입력" autoComplete="off" spellCheck={false} aria-label="이름"
+                disabled={nicknameLocked}
                 aria-invalid={!!nameError} onChange={(e) => { setName(e.target.value); setNameError(''); }}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
@@ -125,7 +127,8 @@ export default function MakeScreen({ engine }) {
                 }} />
               <span className="make-count">{name.length}/8</span>
               {nameError ? <p className="make-error" role="alert">{nameError}</p>
-                : <p className="make-note">{account ? '회원가입한 닉네임을 주민 이름으로 바꿀 수 있어요. 모습·위치는 계정에 저장돼요.' : '손님 체험 기록은 이 브라우저에 저장돼요.'}</p>}
+                : <p className="make-note">{nicknameLocked ? '닉네임 변경은 휴대폰 마이페이지에서 10,000벨로 할 수 있어요.'
+                  : account ? '첫 주민 이름은 한 번 무료로 정할 수 있어요. 모습·위치는 계정에 저장돼요.' : '손님 체험 기록은 이 브라우저에 저장돼요.'}</p>}
             </div>
           )}
 

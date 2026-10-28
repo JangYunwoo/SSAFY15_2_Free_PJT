@@ -118,6 +118,10 @@ public class GamePlayer {
         this.lastPosition = lastPosition;
     }
 
+    public void rename(String nickname) {
+        this.nickname = nickname;
+    }
+
     public UUID getId() {
         return id;
     }
