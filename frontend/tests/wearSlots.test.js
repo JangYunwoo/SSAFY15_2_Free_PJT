@@ -105,8 +105,8 @@ test('머리를 덮는 모자를 쓰면 양쪽 번 머리는 모자 속으로', 
   assert.ok(buns(bare) > buns(hat));
 });
 
-test('기존 헤어 7종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
-  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz']) {
+test('기존 헤어 12종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
+  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl']) {
     const avatar = new Avatar(look({ hairStyle }));
     const surface = avatar.meshes.find((mesh) => mesh.userData.hairPaint);
     assert.ok(surface, `${hairStyle}: paint surface`);
@@ -144,7 +144,7 @@ test('모자를 쓰면 모자 아랫선 위 머리카락은 모자 안쪽에 들
   const hats = [...new Set([...Object.values(CUSTOM_ITEMS), ...Object.values(ITEMS)].filter((it) => HAT_FIT[it.style]).map((it) => it.id))];
   assert.ok(hats.length >= 7);
   const v = new THREE.Vector3();
-  for (const hat of hats) for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz']) {
+  for (const hat of hats) for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl']) {
     const av = new Avatar(look({ hat, hairStyle }));
     av.root.updateMatrixWorld(true);
     const fit = HAT_FIT[(CUSTOM_ITEMS[hat] || ITEMS[hat]).style], inv = av.hatRoot.matrixWorld.clone().invert();

@@ -327,6 +327,48 @@ function canvasMat(key, w, h, draw, repeat = [1, 1]) {
   }
   return texCache.get(key);
 }
+// ---------- 머리결 그림 (그림 입히기) ----------
+//  머리카락 껍질 uv: 가로 = 머리 둘레 (0.25 가 정면) · 세로 = 위(정수리) → 아래(머리끝)
+//  머리색 c 를 바탕으로 정수리에서 아래로 빗어 내린 결(골 · 결 사이 밝은 줄) + 윗머리를 두르는 윤기 띠 + 머리끝 그늘
+//  wave: 결이 아래로 갈수록 물결침 (웨이브 머리) · 구 · 원뿔 (땋은 마디 · 술) 에 입히면 결이 양 끝으로 모임
+//  머리색을 바꿔도 그 색 바탕으로 다시 그림 (색마다 한 장씩 만들어 둠)
+const hairStrandMat = (c, wave = 0) => canvasMat(`hairStrand${c}_${wave}`, 512, 256, (g, W, H) => {
+  g.fillStyle = c; g.fillRect(0, 0, W, H);
+  const edge = g.createLinearGradient(0, H * 0.7, 0, H); edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, shade(c, -0.1) + 'aa');
+  g.fillStyle = edge; g.fillRect(0, H * 0.7, W, H * 0.3);
+  const sheen = g.createLinearGradient(0, H * 0.2, 0, H * 0.48);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0.32)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = sheen; g.fillRect(0, H * 0.2, W, H * 0.28);
+  const N = 56, dark = shade(c, -0.1), light = shade(c, 0.07);
+  // 결 하나: 위에서 아래로 내려가며 살짝 흔들리고 (wave 면 아래쪽이 크게 물결침)
+  const strand = (x0, y0, y1) => {
+    g.beginPath();
+    for (let k = 0; k <= 24; k++) {
+      const t = k / 24, y = y0 + (y1 - y0) * t;
+      const dx = Math.sin(x0 * 0.07 + t * 3) * 2.5 + wave * 9 * Math.sin(t * Math.PI * 5) * t;
+      k ? g.lineTo(x0 + dx, y) : g.moveTo(x0 + dx, y);
+    }
+    g.stroke();
+  };
+  for (let i = 0; i < N; i++) {
+    const x = (i / N) * W;
+    g.strokeStyle = dark; g.lineWidth = 2.2; g.globalAlpha = 0.75; strand(x, 0, H);
+    g.strokeStyle = light; g.lineWidth = 1.4; g.globalAlpha = 0.6; strand(x + W / N / 2, H * 0.05, H * 0.92);
+  }
+  g.globalAlpha = 1;
+});
+//  롤 컬: 말린 머리다발이 비스듬히 감겨 도는 결 (구 uv 를 빙 두르는 사선 골) + 윗면 윤기
+const curlStrandMat = (c) => canvasMat(`curlStrand${c}`, 256, 128, (g, W, H) => {
+  g.fillStyle = c; g.fillRect(0, 0, W, H);
+  const sheen = g.createLinearGradient(0, 0, 0, H);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.05)'); sheen.addColorStop(0.32, 'rgba(255,255,255,0.3)'); sheen.addColorStop(0.6, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,0.12)');
+  g.fillStyle = sheen; g.fillRect(0, 0, W, H);
+  g.strokeStyle = shade(c, -0.12); g.lineWidth = 3; g.globalAlpha = 0.7;
+  for (let i = -6; i < 14; i++) { const x = (i / 8) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + W * 0.55, H); g.stroke(); }
+  g.strokeStyle = shade(c, 0.08); g.lineWidth = 1.5; g.globalAlpha = 0.6;
+  for (let i = -6; i < 14; i++) { const x = (i / 8 + 1 / 16) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + W * 0.55, H); g.stroke(); }
+  g.globalAlpha = 1;
+});
 const ribMat = (c) => canvasMat(`rib${c}`, 4, 2, (g) => { g.fillStyle = c; g.fillRect(0, 0, 4, 2); g.fillStyle = shade(c, -0.07); g.fillRect(3, 0, 1, 2); }, [72, 1]);
 // ---------- 모자 쓴 머리 ----------
 //  머리 · 머리카락은 위에서 보면 둥근 사각형(headBox · 단발은 아랫단이 부풂)이고 모자는 둥근 회전체라서, 옆 · 뒤 모서리 머리카락이
@@ -1170,6 +1212,32 @@ const HAIR = {
   buns: { line: UP_LINE, off: UP_OFF },
   curly: { line: hairLine({ front: 0.37, side: 0.56, back: 0.74, tip: 0.03, k: 11, ph: 0 }), off: hairOff({ top: 1.4, edgeF: 0.35, edgeS: 0.6, ridge: 0.25, k: 11 }) },
   buzz: { line: hairLine({ front: 0.36, side: 0.5, back: 0.72 }), off: hairOff({ top: 0.45, edgeF: 0.2, edgeS: 0.25, ridge: 0.03 }) },
+  // 버블 양갈래 뱅: 눈썹 바로 위 일자 앞머리 · 정수리에서 아래로 퍼지는 빗질 결 · 뒷머리는 목덜미 위에서 깔끔하게
+  bubble: { line: hairLine({ front: 0.41, side: 0.53, back: 0.7, round: true }), off: hairOff({ top: 1.0, edgeF: 0.34, edgeS: 0.4, ridge: 0.06, k: 14 }) },
+  // 엔젤 롤컬 뱅: 눈썹 위 일자 앞머리 · 둥글고 매끈한 정수리 · 옆 · 뒷머리 아랫단은 롤 컬이 덮어서 짧게
+  rollcurl: { line: hairLine({ front: 0.41, side: 0.56, back: 0.66, round: true }), off: hairOff({ top: 1.4, edgeF: 0.36, edgeS: 0.55, ridge: 0.04, k: 12 }) },
+  // 웨이브: 앞머리 없이 옆으로 넘긴 가르마 · 귀를 덮는 옆머리 · 결이 굵게 (글로시는 더 부풀게)
+  wavy: {
+    line: hairLine({ front: 0.25, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.6, sweep: 0.22 }),
+    off: hairOff({ top: 1.0, edgeF: 0.25, edgeS: 0.85, sideAt: BOB_SIDE, pow: 2, bulge: 0.8, curl: 0.1, ridge: 0.1, k: 9 }),
+  },
+  wavyFull: {
+    line: hairLine({ front: 0.26, side: 0.88, back: 0.92, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.6, sweep: 0.26 }),
+    off: hairOff({ top: 1.25, edgeF: 0.3, edgeS: 1.1, sideAt: BOB_SIDE, pow: 2, bulge: 1.15, curl: 0.1, ridge: 0.14, k: 8 }),
+  },
+  // 롱 스트레이트: 긴 머리처럼 옆으로 넘긴 앞머리 · 뒷머리가 어깨 한참 아래까지
+  longStraight: {
+    line: hairLine({ front: 0.3, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.5, sweep: 0.18 }),
+    off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.75, sideAt: BOB_SIDE, pow: 2, bulge: 0.6, curl: 0.15, ridge: 0 }),
+  },
+};
+// 머리결 그림을 입히는 머리 모양 (값: 0 곧은 결 · 1 물결 결) · 나머지 머리는 색만
+const STRANDS = { rollcurl: 0, bubble: 0, longStraight: 0, wavy: 1, wavyFull: 1 };
+// 웨이브 · 롱 스트레이트의 뒷머리 장막 (hairCurtain 옵션 · 긴 머리는 기본값)
+const CURTAINS = {
+  wavy: { key: 'curtainWavy', y1: -10.5, wave: 0.65, waveK: 1.6, puff: 0.5, arc: 1.85 },
+  wavyFull: { key: 'curtainWavyFull', y1: -11, wave: 0.9, waveK: 1.35, puff: 1.1, arc: 1.95 },
+  longStraight: { key: 'curtainLongStraight', y1: -12.5, wave: 0.12, waveK: 0.8, puff: 0.2, arc: 1.8 },
 };
 
 function hairGeometry({ line, off }) {
@@ -1196,18 +1264,23 @@ function hairGeometry({ line, off }) {
 // 긴 머리 뒷머리 (머리 중심 기준 칸): 뒤통수 머리카락 속에서 나와 등 뒤로 곧게 떨어지는 두께 있는 장막
 //  단면은 뒤쪽 호 (바깥 → 안쪽으로 한 바퀴) · 머리 아래로 내려가면 좁아지고 앞 끝이 등 뒤로 물러나서 팔이 앞뒤로 흔들려도 안 닿음
 //  가운데가 가장 길고 양옆은 짧은 U자 끝 · 두께는 양옆·아랫단으로 갈수록 0 으로 오므라들어 둥글게 닫힘
-function hairCurtain() {
-  return (GC.hairCurtain ||= (() => {
-    const V = 22, N = 20, T = 0.9, y0 = -1.0, y1 = -9.1, pos = [], idx = [], L = 2 * N;
+//  옵션 (웨이브 · 롱 머리): y1 아랫단 높이 · wave 물결 깊이 · waveK 물결 촘촘함 · puff 옆으로 부푼 정도 · arc 양옆으로 감싸는 각도
+const CURTAIN_LONG = { key: 'hairCurtain' };
+function hairCurtain({ key, y1 = -9.1, wave = 0, waveK = 1.1, puff = 0, arc = 1.75 } = CURTAIN_LONG) {
+  return (GC[key] ||= (() => {
+    const V = 30, N = 20, T = 0.9, y0 = -1.0, pos = [], uv = [], idx = [], L = 2 * N;
     for (let i = 0; i <= V; i++) {
       const v = i / V;
       for (let j = 0; j < L; j++) {
         const outer = j < N, u = outer ? j / (N - 1) : 1 - (j - N) / (N - 1), uu = Math.abs(2 * u - 1);
         const y = mix(y0, y1 + 3.4 * uu * uu, v), s = sstep(-4.5, -8.5, y);
-        const rx = mix(6.0, 4.3, s), rz = mix(5.7, 3.3, s), c = mix(0, -2.4, s), A = mix(1.75, 1.35, s), a = mix(-A, A, u);
+        // 물결: 목덜미 아래부터 생겨 아래로 갈수록 깊어지고 옆으로 부풂 (뒤통수 바로 아래는 매끈하게)
+        const w = wave * Math.sin((-3.2 - y) * waveK + u * 0.6) * sstep(-3.2, -6, y) + puff * sstep(-3.2, -7.5, y) * (1 - 0.5 * s);
+        const rx = mix(6.0, 4.3, s) + w, rz = mix(5.7, 3.3, s) + w * 0.6, c = mix(0, -2.4, s), A = mix(arc, 1.35, s), a = mix(-A, A, u);
         const t = T * Math.sqrt(1 - uu ** 4) * (v > 0.8 ? Math.sqrt(Math.max(0, 1 - ((v - 0.8) / 0.2) ** 2)) : 1);
         const d = outer ? t / 2 : -t / 2;
         pos.push((rx + d) * Math.sin(a), y, c - (rz + d) * Math.cos(a));
+        uv.push(u * 0.5, 1 - v); // 머리결 그림: 가로 = 장막 너비 (머리 둘레의 반쯤) · 세로 = 위 → 아래
       }
     }
     for (let i = 0; i < V; i++) for (let j = 0; j < L; j++) {
@@ -1215,7 +1288,7 @@ function hairCurtain() {
       idx.push(p, p1, q, p1, q1, q);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     return g;
   })());
 }
@@ -2090,7 +2163,7 @@ export class Avatar {
     const hatStyle = wear('hat', look.hat, look)?.style, covered = COVER_HATS.has(hatStyle), fit = HAT_FIT[hatStyle];
     // 모자를 쓰면 모자 속(아랫선 위) 머리카락을 모자 안쪽으로 눌러 넣은 '모자용 머리' (모자 모양 × 머리 모양마다 한 번 만들어 씀 · uv 그대로라 칠한 머리도 같이)
     const geo = fit ? hatHair(`${st}_${hatStyle}`, (GC[`hair_${st}`] ||= hairGeometry(HAIR[st])), fit) : (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
-    const shell = add(head, geo, h, 0, hc, 0, 1); shell.userData.hairPaint = true;
+    const shell = add(head, geo, st in STRANDS ? hairStrandMat(h, STRANDS[st]) : h, 0, hc, 0, 1); shell.userData.hairPaint = true;
     add(head, geo, hairInside(h), 0, hc, 0, 1);
     // 헤어살롱 거래소 헤어 작품(hairPrint): 머리 겉면 그림 = 그 디자인 버전의 미리보기 PNG (미용실 헤어를 입어 보는 중이면 안 씌움)
     const hairPrint = !look.drawnHair && (!look.hairItem || look.hairItem === 'none') && look.hairPrintStyle === st && DRAWN_HAIR_ID.test(look.hairPrint || '')
@@ -2117,6 +2190,10 @@ export class Avatar {
     } else if (st === 'long') {
       add(head, hairCurtain(), h, 0, hc, 0, 1);
       add(head, hairCurtain(), hairInside(h), 0, hc, 0, 1);
+    } else if (CURTAINS[st]) {
+      // 웨이브 · 롱 스트레이트: 뒷머리 장막을 스타일마다 길이 · 물결 · 볼륨만 다르게
+      add(head, hairCurtain(CURTAINS[st]), hairStrandMat(h, STRANDS[st]), 0, hc, 0, 1);
+      add(head, hairCurtain(CURTAINS[st]), hairInside(h), 0, hc, 0, 1);
     } else if (st === 'ponytail') {
       // 뒤통수에서 묶은 자리(곱창 밴드)부터 굵기가 이어지는 꼬리가 아래로 흘러 끝이 살짝 안으로 말림
       const tie = new THREE.Group(); tie.position.set(0, (hc + 0.9) * this.s, -(rz + 0.45) * this.s); head.add(tie);
@@ -2124,6 +2201,35 @@ export class Avatar {
       add(tie, torus(Math.PI * 2, 0.42), look.ribbon || '#ff8fa3', 0, -0.5, -1.15, 1.3, 1.3, 1.3).rotation.x = 2.28; // 꼬리를 두르는 밴드
     } else if (st === 'buns') {
       if (!covered) for (const sx of [-1, 1]) add(head, sph(16, 12), h, sx * 4.0, hc + 5.0, -0.9, 2.3);
+    } else if (st === 'rollcurl') {
+      // 롤 컬 (a: 정면 기준 둘레 각도 · y: 머리 중심 기준 높이): 머리 겉면에 붙여 둥글게 말린 가로 롤을 둘레 방향으로 눕힘
+      //  얼굴 양옆은 관자놀이부터 턱선까지 셋이 바깥으로 부풀어 쌓이고, 뒤는 양옆을 타고 내려와 아랫단을 둘러 U자로 이어짐
+      const roll = (a, y, k) => {
+        const f = Math.sqrt(Math.max(0.3, 1 - (y / 6.8) ** 2));
+        add(head, sph(20, 14), curlStrandMat(h), Math.sin(a) * (5.9 * f + 0.95 * k), hc + y, Math.cos(a) * (5.6 * f + 0.95 * k) - 0.3, 1.3 * k, 1.1 * k, 1.55 * k).rotation.y = a + Math.PI / 2;
+      };
+      for (const sx of [-1, 1]) {
+        [[1.45, 1.9, 1.22], [1.5, -0.05, 1.2], [1.6, -2.0, 1.1]].forEach(([a, y, k]) => roll(sx * a, y, k)); // 얼굴 옆
+        [[2.05, 1.4, 1.12], [2.05, -0.55, 1.12], [2.1, -2.45, 1.05]].forEach(([a, y, k]) => roll(sx * a, y, k)); // 뒤 양옆 기둥
+        [[2.5, -3.2, 1.0], [2.85, -3.45, 0.98]].forEach(([a, y, k]) => roll(sx * a, y, k)); // 아랫단
+      }
+      roll(Math.PI, -3.55, 0.98);
+    } else if (st === 'bubble') {
+      // 버블 브레이드: 귀 뒤 아래에서 묶어 동그란 마디 셋이 고무줄로 이어지고, 끝은 붓끝처럼 넓게 퍼진 술
+      const band = shade(h, -0.14);
+      for (const sx of [-1, 1]) {
+        const braid = new THREE.Group(); braid.position.set(sx * 4.9 * this.s, (hc - 2.2) * this.s, -1.9 * this.s); braid.rotation.z = sx * 0.12; head.add(braid);
+        const strands = hairStrandMat(h); // 마디마다 결이 위아래 고무줄로 모임
+        add(braid, sph(20, 14), strands, 0, 0, 0, 1.25, 1.3, 1.2); // 묶은 자리
+        for (let i = 0; i < 3; i++) {
+          const y = -2.0 - i * 1.95, k = 1 - i * 0.08;
+          add(braid, cyl(1, 1, 10), band, 0, y + 1.05, 0.12 * i, 0.5 * k, 0.32, 0.5 * k); // 마디 사이 고무줄
+          add(braid, sph(20, 14), strands, 0, y, 0.14 * i, 1.15 * k, 1.0 * k, 1.1 * k);
+        }
+        add(braid, cyl(1, 1, 10), band, 0, -7.0, 0.42, 0.42, 0.32, 0.42);
+        add(braid, cone(14), strands, 0, -8.0, 0.45, 1.05, 1.7, 0.9); // 술: 아래로 갈수록 퍼짐
+        add(braid, sph(14, 8), strands, 0, -8.85, 0.45, 1.05, 0.28, 0.9); // 술 끝을 둥글게
+      }
     } else if (st === 'curly') {
       // 곱슬 뭉치: 아랫선 위로 올라가 모자 몸통 밖으로 비어져 나올 뭉치는 빼고 (모자 속), 밴드 아래 뭉치만
       const shown = (x, y, z, r) => {
@@ -2217,6 +2323,15 @@ export class Avatar {
       const g = new THREE.Group(); g.position.set((3.2 + puff * 1.0) * this.s, (4.4 + lift + puff * 1.9) * this.s, (0.8 + puff * 0.4) * this.s); g.rotation.z = -0.4 - puff * 0.15; h.add(g);
       for (const sx of [-1, 1]) add(g, cone(4), c[0], sx * 1.1, 0, 0, 1.3, 2.0, 0.8).rotation.z = sx * Math.PI / 2;
       add(g, sph(8, 6), c[0], 0, 0, 0, 0.6);
+    } else if (it.style === 'bigbow') {
+      // 정수리 가운데에 얹는 큰 리본: 도톰한 날개 둘 + 안쪽 주름 + 가운데 매듭 (곱슬머리 · 양갈래 똥머리는 뭉치 위로 조금 올림)
+      const puff = human && look.hairStyle === 'curly' ? 1.6 : human && look.hairStyle === 'buns' ? 0.6 : 0;
+      const g = new THREE.Group(); g.position.set(0, (5.5 + lift + puff) * this.s, -0.7 * this.s); g.rotation.x = -0.35; h.add(g);
+      for (const sx of [-1, 1]) {
+        add(g, sph(16, 12), c[0], sx * 1.95, 0.25, 0, 2.05, 1.45, 0.95).rotation.z = sx * 0.28;
+        add(g, sph(10, 8), c[1] || c[0], sx * 1.2, 0.05, 0.55, 0.75, 0.55, 0.35).rotation.z = sx * 0.2; // 날개 안쪽 주름
+      }
+      add(g, sph(14, 10), c[0], 0, 0, 0.3, 0.85, 0.95, 0.75); // 매듭
     } else if (it.style === 'helmet') {
       // Matte-black full-face helmet. Tier colour becomes a slim livery, never a plastic shell.
       const accent = c[0], trim = c[1] || '#f7f7f2', shell = '#101217', visor = '#070a10';
@@ -2323,7 +2438,7 @@ export class Avatar {
       for (const sx of [-1.4, 1.4]) add(body, box(), c, sx, 5.2, 0, 0.5, 4.4, 7.8);
     } else if (it.style === 'hoops') {
       // 큼직한 은색 링 귀걸이: 귀를 덮는 머리(단발 · 긴 머리 · 곱슬)는 귀 앞쪽 턱선에 걸어 머리카락에 가려지지 않게
-      const human = look.type === 'human', front = human && ['bob', 'long', 'curly'].includes(look.hairStyle);
+      const human = look.type === 'human', front = human && ['bob', 'long', 'curly', 'wavy', 'wavyFull', 'longStraight', 'rollcurl'].includes(look.hairStyle);
       const a = front ? 0.72 : 1.38, R = human ? 5.75 : this.P.head3[0] * 0.98, y = hc - (human ? (front ? 2.5 : 1.85) : 1.6);
       for (const sx of [-1, 1]) {
         const ring = add(head, torus(Math.PI * 2, 0.11), c, sx * R * Math.sin(a), y - 1.3, R * Math.cos(a) + 0.2, 1.3, 1.3, 1.3);
@@ -2534,6 +2649,9 @@ export function drawPortrait(lookIn, canvas, only = null) {
     if (st === 'bob') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.85, cy + r * 0.2, r * 0.3, r * 0.6, 0, 0, 7); ctx.fill(); }
     if (st === 'buns') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.7, cy - r * 0.95, r * 0.36, 0, 7); ctx.fill(); }
     if (st === 'ponytail') { ctx.beginPath(); ctx.ellipse(cx + r * 1.0, cy - r * 0.1, r * 0.25, r * 0.55, -0.4, 0, 7); ctx.fill(); }
+    if (CURTAINS[st]) { const w = st === 'wavyFull' ? 1.14 : 1.04; ctx.fillRect(cx - r * w, cy - r * 0.1, r * 2 * w, r * (st === 'longStraight' ? 1.5 : 1.35)); }
+    if (st === 'rollcurl') for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.98, cy - r * 0.02 + i * r * 0.3, r * 0.21, 0, 7); ctx.fill(); }
+    if (st === 'bubble') for (const sx of [-1, 1]) { for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.92, cy + r * (0.28 + i * 0.27), r * 0.15, 0, 7); ctx.fill(); } ctx.beginPath(); ctx.moveTo(cx + sx * r * 0.92, cy + r * 0.95); ctx.lineTo(cx + sx * r * 0.76, cy + r * 1.2); ctx.lineTo(cx + sx * r * 1.08, cy + r * 1.2); ctx.fill(); }
   }
   ctx.fillStyle = fur;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
@@ -2542,6 +2660,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     const thin = look.hairStyle === 'buzz';
     ctx.beginPath(); ctx.arc(cx, cy - r * 0.05, r * 1.02, Math.PI * (thin ? 1.12 : 1.02), Math.PI * (thin ? 1.88 : 1.98)); ctx.fill();
     if (look.hairStyle === 'curly') for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(cx + (i - 3) * r * 0.32, cy - r * 0.85 - (i % 2) * r * 0.12, r * 0.24, 0, 7); ctx.fill(); }
+    if (look.hairStyle === 'bubble' || look.hairStyle === 'rollcurl') ctx.fillRect(cx - r * 0.95, cy - r * 0.55, r * 1.9, r * 0.32); // 일자 앞머리
   }
   const hat = !only && look.hat !== 'none' ? (wearItem(look.hat) || null) : null;
   if (hat) {
@@ -2549,6 +2668,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     ctx.fillStyle = c[0];
     if (hat.style === 'straw') { ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.62, r * 1.45, r * 0.22, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.85, r * 0.78, r * 0.42, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = look.ribbon || c[1]; ctx.fillRect(cx - r * 0.78, cy - r * 0.8, r * 1.56, r * 0.15); }
     else if (hat.style === 'cap' || hat.style === 'beanie') { ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 1.02, Math.PI, 0); ctx.fill(); if (hat.style === 'cap') { ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.35, r * 0.75, r * 0.15, 0, 0, 7); ctx.fill(); } else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy - r * 1.42, r * 0.2, 0, 7); ctx.fill(); } }
+    else if (hat.style === 'bigbow') { for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.36, cy - r * 1.12, r * 0.36, r * 0.24, sx * 0.3, 0, 7); ctx.fill(); } ctx.beginPath(); ctx.arc(cx, cy - r * 1.1, r * 0.15, 0, 7); ctx.fill(); }
     else if (hat.style === 'bow') { ctx.beginPath(); ctx.ellipse(cx + r * 0.55, cy - r * 0.85, r * 0.3, r * 0.18, 0.4, 0, 7); ctx.ellipse(cx + r * 0.95, cy - r * 0.65, r * 0.3, r * 0.18, 0.4, 0, 7); ctx.fill(); }
     else if (hat.style === 'crown') for (let i = 0; i < 7; i++) { ctx.fillStyle = c[i % c.length]; ctx.beginPath(); ctx.arc(cx + (i - 3) * r * 0.3, cy - r * 0.92 + Math.abs(i - 3) * r * 0.07, r * 0.14, 0, 7); ctx.fill(); }
     else if (['catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie'].includes(hat.style)) {
