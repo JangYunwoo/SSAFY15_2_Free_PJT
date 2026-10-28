@@ -8,7 +8,7 @@ import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
 import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
-import { CASINO_EXIT_CARPET, CASINO_EXIT_INTERACTION, casinoSpotDistance, CASINO_MACHINES, CASINO_ROOM, CASINO_ROULETTE, CASINO_ROULETTE_COLLIDER, CASINO_ROULETTE_INTERACTION, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
+import { CASINO_EXIT_CARPET, CASINO_EXIT_INTERACTION, casinoSpotDistance, CASINO_MACHINES, CASINO_ROOM, CASINO_ROULETTE, CASINO_ROULETTE_COLLIDER, CASINO_ROULETTE_INTERACTION, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_POKER_COLLIDER, CASINO_POKER_COLLIDERS, CASINO_POKER_INTERACTION, CASINO_BLACKJACK_TABLE, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
 import { WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { ROULETTE_MULTIPLIERS, ROULETTE_ODDS, ROULETTE_TOTAL_WEIGHT, ROULETTE_EXPECTED_RETURN } from '../src/game/rouletteRules.js';
@@ -183,7 +183,10 @@ test('casino exterior enters a spacious hall with an asymmetric layout and room 
       z1: bank.z + 1.82 * bank.scale,
     });
   }
-  assert.equal(CASINO_TABLES.some((table) => table.x > 0 && table.z > 3), false, 'southeast table bay stays open');
+  assert.equal(CASINO_BLACKJACK_TABLE.kind, 'blackjack');
+  assert.ok(CASINO_BLACKJACK_TABLE.x > CASINO_TABLES[0].x && CASINO_BLACKJACK_TABLE.z > CASINO_TABLES[0].z,
+    'blackjack sits to the right and below hold’em');
+  assert.ok(CASINO_BLACKJACK_TABLE.x + 4 < CASINO_ROOM.halfX, 'blackjack table fits inside the east wall');
   assert.equal(CASINO_MACHINES.some((machine) => machine.x > 0 && machine.z > 3), false, 'southeast machine bay stays open');
   const walk = CasinoInterior.prototype.canWalk;
   const room = { colliders: [...CASINO_SLOT_COLLIDERS] };
@@ -198,11 +201,47 @@ test('casino exterior enters a spacious hall with an asymmetric layout and room 
     assert.equal(walk.call(room, machine.useX, machine.z), true, `${machine.id} interaction position is walkable`);
     assert.equal(walk.call(room, machine.x, machine.z), false, `${machine.id} cabinet blocks walking`);
   }
-  for (const table of CASINO_TABLES) {
-    assert.ok(table.x - 4 > CASINO_ZONE_WALL.x, 'table stays beyond the slot zone wall');
-    assert.ok(Math.abs(table.x) - 4 > 2.45, 'central aisle remains open');
-  }
+  assert.equal(CASINO_TABLES[0].scale, 1.75);
+  assert.deepEqual([CASINO_TABLES[0].x, CASINO_TABLES[0].z], [5.4, -6.5], 'holdem moves one chair width right toward the rear counter');
+  assert.ok(CASINO_POKER_COLLIDER.x0 > CASINO_ZONE_WALL.x + 0.75, 'the enlarged table clears the slot-zone passage');
+  assert.ok(CASINO_POKER_COLLIDER.z0 > -CASINO_ROOM.halfZ + 2, 'there is walking space behind the table');
+  assert.ok(CASINO_POKER_COLLIDER.x1 < CASINO_ROOM.halfX - 1, 'the table fits inside the east wall');
+  assert.equal(CASINO_POKER_COLLIDERS.length, 6, 'one oval table and five separate chairs block walking');
+  assert.ok(CASINO_BLACKJACK_TABLE.x - 4 > CASINO_ZONE_WALL.x);
   assert.equal(walk.call({ colliders: [] }, 0, CASINO_ROOM.halfZ + 1), false);
+});
+
+test('holdem table blocks only its oval top and chairs and can be used from every side', () => {
+  const table = CASINO_TABLES[0];
+  const walk = CasinoInterior.prototype.canWalk;
+  const room = { colliders: [...CASINO_POKER_COLLIDERS] };
+  const at = (localX, localZ) => ({
+    x: table.x + localX * Math.cos(table.turn) + localZ * Math.sin(table.turn),
+    z: table.z - localX * Math.sin(table.turn) + localZ * Math.cos(table.turn),
+  });
+  assert.equal(walk.call(room, table.x, table.z), false, 'the tabletop blocks movement');
+  for (const chair of CASINO_POKER_COLLIDERS.slice(1)) {
+    assert.equal(walk.call(room, chair.x, chair.z), false, 'each chair blocks movement');
+  }
+  const formerBoxCorner = at(2.6 * table.scale, -1.2 * table.scale);
+  assert.equal(walk.call(room, formerBoxCorner.x, formerBoxCorner.z), true,
+    'empty space beside the rounded table is no longer blocked by a rectangle');
+  const reach = 1.22 * table.scale + 0.6;
+  const chairReach = (3.34 + 0.46) * table.scale + 0.6;
+  const frontReach = (2.03 + 0.46) * table.scale + 0.6;
+  for (const [side, point] of Object.entries({
+    rear: at(0, -reach),
+    front: at(0, frontReach),
+    left: at(-chairReach, 0),
+    right: at(chairReach, 0),
+  })) {
+    assert.equal(walk.call(room, point.x, point.z), true, `${side} approach is walkable`);
+    assert.ok(casinoSpotDistance(CASINO_POKER_INTERACTION, point.x, point.z) < CASINO_POKER_INTERACTION.r,
+      `${side} approach shows the holdem interaction`);
+  }
+  const distant = at(0, -reach - 1.2);
+  assert.ok(casinoSpotDistance(CASINO_POKER_INTERACTION, distant.x, distant.z) > CASINO_POKER_INTERACTION.r,
+    'the interaction stays local to the table');
 });
 
 test('casino exit prompt covers the full doorway carpet without reaching the rest of the hall', () => {

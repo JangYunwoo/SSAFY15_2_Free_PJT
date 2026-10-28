@@ -1597,6 +1597,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (n.kind === 'slot') { sfx.open(); api.openCasino(); }
     else if (n.kind === 'roulette') { sfx.open(); api.openRoulette(); }
     else if (n.kind === 'poker') { sfx.open(); api.openPoker(); }
+    else if (n.kind === 'blackjack') { sfx.open(); api.openBlackjack(); }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
     else if (n.kind === 'fish-buyer') {
       sfx.click();
@@ -3713,6 +3714,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.member || !save.authenticated) { toast('포커는 로그인한 주민만 이용할 수 있어요'); return; }
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
       keys.clear(); hideHint(); ui.set({ casino: { kind: 'poker' } });
+    },
+    openBlackjack() {
+      if (!save.member || !save.authenticated) { toast('블랙잭은 로그인한 주민만 이용할 수 있어요'); return; }
+      if (mode !== 'interior' || interior?.kind !== 'casino') return;
+      keys.clear(); hideHint(); ui.set({ casino: { kind: 'blackjack' } });
     },
     async openRoulette() {
       if (!save.member || !save.authenticated) { toast('룰렛은 로그인한 주민만 이용할 수 있어요'); return; }

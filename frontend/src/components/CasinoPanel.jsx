@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useUi } from '../game/ui.js';
 import PokerPanel from './PokerPanel.jsx';
 import RoulettePanel from './RoulettePanel.jsx';
+import BlackjackPanel from './BlackjackPanel.jsx';
 
 const REEL_DIGITS = Array.from({ length: 10 }, (_, digit) => digit);
 
@@ -65,6 +66,7 @@ export default function CasinoPanel({ engine, onTutorial }) {
   if (!state) return null;
   if (state.kind === 'poker') return <PokerPanel engine={engine} />;
   if (state.kind === 'roulette') return <RoulettePanel engine={engine} onTutorial={onTutorial} />;
+  if (state.kind === 'blackjack') return <BlackjackPanel engine={engine} />;
   const reels = state.reels || ['7', '7', '7'];
   const spinning = state.spinning || [false, false, false];
   const hasRules = Number.isFinite(state.wager);
