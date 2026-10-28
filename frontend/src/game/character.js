@@ -664,7 +664,7 @@ function stripeMat(a, b) {
 //  머리 앞쪽 곡면(가로 ±54°, 세로 65°~137°)에 입히는 캔버스. 그릴 때는 칸 단위 (x, y) 를 씀
 //  (x: 오른쪽 +, y: 머리 중심 기준 위 +) · 눈·입·눈썹·볼 모양별로 한 장씩 만들어 같이 씀
 // ============================================================
-const FACE = { phi: 2.2, t0: Math.PI * 0.36, tl: Math.PI * 0.4, W: 512, H: 336 };
+const FACE = { phi: 2.2, t0: Math.PI * 0.36, tl: Math.PI * 0.42, W: 512, H: 353 };
 const faceGeo = () => (GC.face ||= warpHead(new THREE.SphereGeometry(1, 36, 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl)));
 
 // 동숲 머리: 정수리까지 넓고 둥근 모양
@@ -1000,8 +1000,8 @@ function drawFace(g, look, closed) {
       g.scale(1.05, 0.6); ell(0, 0, 1, 1, rg);
     });
   }
-  // 입
-  faceAt(g, 0, -2.55, () => {
+  // 입 (코와 입 사이: 두 눈 사이 대비 약 0.22)
+  faceAt(g, 0, -2.8, () => {
     const red = '#8a3b2b';
     if (look.mouth === 'tongue') {
       // 메롱: 웃는 입 아래로 혀
@@ -1060,7 +1060,7 @@ function faceMat(look, closed) {
 
 // 옷장 · 성형외과 카드 (사람): 3D 얼굴에 입히는 그 얼굴 그림(drawFace)에서 한 부위만 잘라 동그랗게 보여 줌
 //  PART_BOX: [왼쪽 x, 위 y, 오른쪽 x, 아래 y] (얼굴 칸 단위 · 위가 +) · 그림은 머리 곡면에서 가로로 조금 넓어 보이므로 FACE_STRETCH 만큼 펴서 보여 줌
-const PART_BOX = { brows: [-3.9, 2.6, 3.9, 0.5], eyes: [-3.7, 0.9, 3.7, -1.75], nose: [-1.2, -1.15, 1.2, -2.45], mouth: [-1.3, -2.05, 1.3, -3.1], cheek: [1.9, -1.3, 4.8, -2.7] }; // 볼은 한쪽만 크게
+const PART_BOX = { brows: [-3.9, 2.6, 3.9, 0.5], eyes: [-3.7, 0.9, 3.7, -1.75], nose: [-1.2, -1.15, 1.2, -2.45], mouth: [-1.3, -2.3, 1.3, -3.35], cheek: [1.9, -1.3, 4.8, -2.7] }; // 볼은 한쪽만 크게
 const FACE_STRETCH = 1.19;
 const partCache = new Map();
 export function drawFacePart(lookIn, canvas, part) {
@@ -1078,7 +1078,7 @@ export function drawFacePart(lookIn, canvas, part) {
     if (part === 'cheek') { const [ex, ey] = facePx(-4.5, 1.2), [fx, fy] = facePx(4.5, -1.66); g.clearRect(ex, ey, fx - ex, fy - ey); } // 볼 칸에 눈 끝이 안 걸리게
     partCache.set(key, src);
   }
-  const [x0, yt, x1, yb] = PART_BOX[part], [ax, ay] = facePx(x0, yt), [bx, by] = facePx(x1, yb);
+  const [x0, yt, x1, yb] = part === 'mouth' && look.mouth === 'laugh' ? [-1.45, -2.3, 1.45, -4.55] : PART_BOX[part], [ax, ay] = facePx(x0, yt), [bx, by] = facePx(x1, yb);
   const sw = bx - ax, sh = by - ay, ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
   const k = Math.min((W * 0.92) / (sw * FACE_STRETCH), (H * 0.92) / sh), dw = sw * FACE_STRETCH * k, dh = sh * k;
   ctx.clearRect(0, 0, W, H);
@@ -2636,7 +2636,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     else { ctx.fillStyle = 'rgba(205,120,95,0.75)'; ctx.beginPath(); ctx.ellipse(cx, ny, r * 0.035, r * 0.022, 0, 0, 7); ctx.fill(); }
   });
   // 입 (기본 · 성형외과 mouthItem · NPC smile)
-  const my = cy + r * 0.42, red = '#8a3b2b';
+  const my = cy + r * 0.44, red = '#8a3b2b';
   const smile = (w = 0.035) => stroke(w, red, () => ctx.arc(cx, my - r * 0.06, r * 0.1, Math.PI * 0.15, Math.PI * 0.85));
   part('mouth', cx, my, () => {
     if (look.mouth === 'tongue') { ctx.fillStyle = '#ff7b8f'; ctx.beginPath(); ctx.ellipse(cx + r * 0.02, my + r * 0.05, r * 0.045, r * 0.055, 0, 0, 7); ctx.fill(); smile(); }
