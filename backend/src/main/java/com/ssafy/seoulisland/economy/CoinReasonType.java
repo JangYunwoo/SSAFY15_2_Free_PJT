@@ -50,5 +50,9 @@ public enum CoinReasonType {
     /** 그린 탈것 저장 비용 (지워도 환불 없음). */
     DRAWN_VEHICLE_SAVE,
     /** 메인 스토리의 일회성 생활 정착 지원금. */
-    MAIN_STORY_REWARD
+    MAIN_STORY_REWARD,
+    /** 회원이 마이페이지에서 닉네임을 바꿀 때 내는 비용. */
+    NICKNAME_CHANGE,
+    /** 배치형 단독주택 이사 · 색 바꾸기 (V20261026072949 · 원장 제약 V20261028012415). */
+    PROPERTY_MOVE
 }

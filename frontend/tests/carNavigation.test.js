@@ -4,6 +4,7 @@ import { buildDriveRoute, createAutoDriver, createCarNavigator, driveSeconds, ro
 import { Car, DEFAULT_TEMPLATE } from '../src/game/car.js';
 import { seoul } from './seoulWorld.js';
 import { NX, HX, HZ } from '../src/game/mapConst.js';
+import { F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH } from '../src/game/movementSpeed.js';
 
 const { map, world } = seoul();
 // 시청 앞 큰길을 따라 찍은 자리 (u = 길을 따라 간 비율) · 홍대 골목 두 곳
@@ -13,21 +14,21 @@ const HONGDAE = [{ x: -19.5, z: 6.5 }, { x: -57.36, z: 2.64 }];
 const at = (u) => ({ ...CITY[u] });
 
 // 실제 Car.update 로 자동 운전 (손 운전과 같은 벽 · 충돌 규칙)
-function autoDrive(route, from, { fps = 30, maxTime = 300 } = {}) {
-  const car = new Car(world, { template: { ...DEFAULT_TEMPLATE } });
+function autoDrive(route, from, { fps = 30, maxTime = 300, template = { ...DEFAULT_TEMPLATE } } = {}) {
+  const car = new Car(world, { template });
   car.sync = () => {};
   const p1 = route.points[Math.min(3, route.points.length - 1)];
   car.place(from.x, from.z, Math.atan2(p1.x - from.x, p1.z - from.z)); car.enter();
   const driver = createAutoDriver(route), dt = 1 / fps;
-  let t = 0, maxOff = 0, step;
+  let t = 0, maxOff = 0, maxKmh = 0, step;
   while (t < maxTime) {
     step = driver.step(car, dt);
-    maxOff = Math.max(maxOff, step.dist);
+    maxOff = Math.max(maxOff, step.dist); maxKmh = Math.max(maxKmh, Math.abs(car.v) * 9);
     if (step.done && Math.abs(car.v) < 0.3) break;
     if (step.stuck) break;
     car.update(dt, t, step.keys); t += dt;
   }
-  return { t, car, step, maxOff };
+  return { t, car, step, maxOff, maxKmh };
 }
 
 test('a drive route uses drivable map tiles only, prefers roads and is a smooth 1 m centre line', () => {
@@ -65,13 +66,35 @@ test('auto-drive with the real car physics reaches the destination, stays on the
   assert.ok(Number.isFinite(run.car.pos.x) && Number.isFinite(run.car.heading));
 });
 
-test('auto-drive only presses driving keys (never boost) so speed and collision rules match manual driving', () => {
+test('auto-drive keeps turbo off for regular cars', () => {
   const from = at(0.2), to = at(0.3);
   const r = buildDriveRoute(map, from, to);
   const driver = createAutoDriver(r);
   const car = { pos: { x: from.x, z: from.z }, heading: 0, v: 0, tpl: { physics: DEFAULT_TEMPLATE.physics } };
   const { keys } = driver.step(car, 1 / 30);
   assert.ok([...keys].every((k) => ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(k)), [...keys].join());
+});
+
+test('auto-drive uses turbo for an F1 car while accelerating to its maximum speed', () => {
+  const r = { points: Array.from({ length: 81 }, (_, i) => ({ x: 0, z: i, s: i })) };
+  const driver = createAutoDriver(r);
+  const car = { pos: { x: 0, z: 0 }, heading: 0, v: 0, tpl: { realModel: 'f1', physics: DEFAULT_TEMPLATE.physics } };
+  const { keys } = driver.step(car, 1 / 30);
+  assert.ok(keys.has('KeyW'));
+  assert.ok(keys.has('ShiftLeft'));
+  assert.ok(keys.has(F1_AUTO_SPEED));
+  assert.equal(F1_AUTO_TOP_SPEED_KMH, 600);
+});
+
+test('F1 auto-drive reaches 600 km/h on a long straight while staying on route and stopping', () => {
+  const from = at(0.3), to = HONGDAE[1];
+  const route = buildDriveRoute(map, from, to);
+  assert.ok(route.ok);
+  const run = autoDrive(route, from, { fps: 60, template: { ...DEFAULT_TEMPLATE, realModel: 'f1', physics: { ...DEFAULT_TEMPLATE.physics } } });
+  assert.equal(Math.round(run.maxKmh), F1_AUTO_TOP_SPEED_KMH);
+  assert.ok(run.maxOff < CAR_NAV.offRoute, `kept on route (max ${run.maxOff.toFixed(2)})`);
+  assert.ok(run.step.done, 'arrived');
+  assert.ok(Math.abs(run.car.v) < 0.3, 'stopped');
 });
 
 test('navigator: start draws the route, reroute replaces it, stop clears it; failures keep nothing', () => {

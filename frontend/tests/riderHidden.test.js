@@ -9,11 +9,43 @@ registerHooks({ resolve: (spec, ctx, next) => (spec === './watertaxi.js' && ctx.
 
 // 이름표 DOM · 캐릭터 얼굴 캔버스 흉내 — 이름표가 계속 보이는지 확인하려고 style.display 를 남긴다
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
-const node = () => ({ className: '', textContent: '', style: {}, isConnected: true, width: 0, height: 0, getContext: () => ctx2d, classList: { toggle() {}, add() {}, remove() {} }, append() {}, appendChild() {}, remove() {} });
+const node = () => { const style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; return { className: '', textContent: '', style, dataset: {}, hidden: false, isConnected: true, width: 0, height: 0, getContext: () => ctx2d, classList: { toggle() {}, add() {}, remove() {} }, append() {}, appendChild() {}, replaceChildren(...xs) { this.textContent = xs.map((x) => x.textContent).join(''); }, remove() {} }; };
 globalThis.document ??= { createElement: node };
 globalThis.innerWidth ??= 800; globalThis.innerHeight ??= 600;
 const { Avatar } = await import('../src/game/character.js');
 const { Others } = await import('../src/game/others.js');
+const { passengerSeat } = await import('../src/game/rideAlong.js');
+const { invalidateRacingTitles, racingTitleOf } = await import('../src/game/racingTitles.js');
+
+test('own custom title is shown above the local character with its admin-selected color', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '서울섬 개척자', color: '#8B5CF6', colorTarget: 'NAME', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  invalidateRacingTitles(); racingTitleOf('나');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  try {
+    const { others, step, pose } = setup();
+    step(pose(null));
+    assert.equal(others.me.tag.label.hidden, false);
+    assert.equal(others.me.tag.label.textContent, '서울섬 개척자 · 나');
+    assert.equal(others.me.tag.label.style['--title-color'], '#8B5CF6');
+    assert.equal(others.me.tag.label.dataset.colorTarget, 'NAME');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('name-only decoration colors the local name without showing a title separator', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '', color: '#2563EB', colorTarget: 'NAME', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  invalidateRacingTitles(); racingTitleOf('나');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  try {
+    const { others, step, pose } = setup();
+    step(pose(null));
+    assert.equal(others.me.tag.label.hidden, false);
+    assert.equal(others.me.tag.label.textContent, '나');
+    assert.equal(others.me.tag.label.style['--title-color'], '#2563EB');
+    assert.equal(others.me.tag.label.dataset.colorTarget, 'NAME');
+  } finally { globalThis.fetch = originalFetch; }
+});
 
 const bodyShown = (av) => av.root.children.some((c) => c.visible);
 const allShown = (av) => av.root.children.every((c) => c.visible);
@@ -56,7 +88,7 @@ function setup({ interactables = [] } = {}) {
   const me = { x: 0, y: 0, z: 0, place: 'world' };
   const pose = (car, a = 'idle', pl = 'world') => ({ id: 'p2', x: 1, y: 0, z: 1, yaw: 0, a, pl, car });
   const step = (p, opts = {}) => {
-    others.state([p]);
+    others.state(Array.isArray(p) ? p : [p]);
     // 보간 지연(DELAY) 뒤의 값을 보도록 시간을 넘김
     const now = performance.now; performance.now = () => now.call(performance) + 1000;
     try { others.update(0.016, 0, camera, { show: true, me, ...opts }); } finally { performance.now = now; }
@@ -102,6 +134,46 @@ test('remote: a resident driving a car sits visibly in the driver seat, shrunk t
   assert.ok(allShown(r().av));
   assert.equal(r().av.root.scale.x, PERSON, 'normal size again');
   assert.equal(r().car.root.visible, false, 'car removed from the map');
+});
+
+test('remote: my passenger uses my current local car pose instead of trailing server positions', () => {
+  const { step, pose, r } = setup();
+  const localCar = { x: 30, z: 12, h: Math.PI / 2, y: 1.25, body: r().car.body, tpl: r().car.tpl };
+  step({ ...pose(null, 'sit'), x: -20, z: -10, on: 'me' }, { localCar });
+  const [x, z] = passengerSeat(localCar);
+  assert.ok(Math.abs(r().av.root.position.x - x) < 1e-9);
+  assert.ok(Math.abs(r().av.root.position.z - z) < 1e-9);
+  assert.equal(r().av.root.position.y, localCar.y);
+  assert.ok(seatedInCar(r().av), 'passenger stays seated at the local car pose');
+});
+
+test('remote: passenger rendered before its remote driver uses the driver car pose from the same frame', () => {
+  const { others, step, pose, r } = setup();
+  others.add({ id: 'p3', name: '운전자', x: 0, y: 0, z: 0, yaw: 0 });
+  const driverCar = { x: 22, z: -7, h: Math.PI, d: true };
+  step([
+    { ...pose(null, 'sit'), x: -10, y: -2, z: -10, on: 'p3' },
+    { id: 'p3', x: 22, y: 0.75, z: -7, yaw: Math.PI, a: 'sit', pl: 'world', car: driverCar },
+  ]);
+  const [x, z] = passengerSeat(driverCar);
+  assert.ok(Math.abs(r().av.root.position.x - x) < 1e-9);
+  assert.ok(Math.abs(r().av.root.position.z - z) < 1e-9);
+  assert.equal(r().av.root.position.y, 0.75);
+});
+
+test('remote: passenger frame cache reuses its Map and samples each resident only once per frame', () => {
+  const { others, step, pose } = setup();
+  others.add({ id: 'p3', name: '운전자', x: 0, y: 0, z: 0, yaw: 0 });
+  const riderNames = others.riderNames;
+  let samples = 0;
+  const sample = others.sample.bind(others);
+  others.sample = (...args) => { samples++; return sample(...args); };
+  step([
+    { ...pose(null, 'sit'), on: 'p3' },
+    { id: 'p3', x: 2, y: 0, z: 2, yaw: 0, a: 'sit', pl: 'world', car: { x: 2, z: 2, h: 0, d: true } },
+  ]);
+  assert.equal(others.riderNames, riderNames, 'same Map is cleared and reused');
+  assert.equal(samples, others.list.size, 'one pose sample per resident, not one per pass');
 });
 
 test('remote: repeated rides, vehicle change, car removal and forced exit never leave the rider stuck small or hidden', () => {

@@ -152,6 +152,16 @@ class RacingSeasonApiTest {
                    AND vi.model_code = 'racing-f1'
                 """).param(w.id()).query(UUID.class).single();
         assertThat(f1Asset).isNotNull();
+        JsonNode assets = send("GET", "/api/v1/me/assets?type=VEHICLE", null, w, null).body();
+        JsonNode f1Item = null;
+        for (JsonNode item : assets.path("items")) {
+            if (f1Asset.toString().equals(item.path("assetId").asString())) f1Item = item;
+        }
+        assertThat(f1Item).isNotNull();
+        assertThat(f1Item.path("customizable").asBoolean()).isFalse();
+        Res customizeAttempt = send("GET", "/api/v1/vehicles/" + f1Asset + "/customizations", null, w, null);
+        assertThat(customizeAttempt.status()).isEqualTo(422);
+        assertThat(customizeAttempt.body().path("code").asString()).isEqualTo("INCOMPATIBLE_TEMPLATE");
         JsonNode worlds = send("GET", "/api/v1/worlds", null, w, null).body();
         String worldId = worlds.path("items").get(0).path("id").asString();
         assertThat(send("PUT", "/api/v1/me/worlds/" + worldId + "/active-vehicle",

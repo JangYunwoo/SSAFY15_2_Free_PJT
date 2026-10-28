@@ -52,7 +52,7 @@ export class BattleMultiplayerView{
       this.resumeButton=this.requestButton(COPY.resume,'resume',this.callbacks.onResume);this.resumeButton.classList.add('battle-multi-resume');this.root.append(this.resumeButton);
       const launch=el('div',null,'battle-multi-launch'),quick=el('section',null,'battle-multi-quick');
       const quickButton=this.requestButton(COPY.quick,'quick',this.callbacks.onQuickMatch);quickButton.classList.add('is-primary');quickButton.setAttribute('aria-label',COPY.quick);
-      const mascot=el('img',null,'battle-multi-mascot');mascot.src='/battle-assets/ui/category_rifle_128.png';mascot.alt='';mascot.width=170;mascot.height=180;mascot.decoding='async';
+      const mascot=el('img',null,'battle-multi-mascot');mascot.src='/battle-assets/ui/match-mascot-a.png';mascot.alt='';mascot.width=170;mascot.height=180;mascot.decoding='async';
       const quickCopy=el('span',null,'battle-multi-quick-copy');quickCopy.append(el('strong',COPY.quick),el('span','4~8명 · 빈손 출발'),el('small','총과 탄약은 경기장에서 찾아요'));
       quickButton.replaceChildren(mascot,quickCopy);quick.append(quickButton);
       const together=el('section',null,'battle-multi-together');together.append(el('h3','친구들과 함께'),el('p','같은 대기실로 모여 한 판 즐겨요.'));

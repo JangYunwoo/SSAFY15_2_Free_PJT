@@ -67,8 +67,8 @@ public class PropertyEconomyService {
     public Map<String, Object> parcels(UUID account) {
         UUID p = player(account, false);
         Buyer buyer = buyer(p);
-        // 농장 빌딩 텃밭(FARMTOWER-*)은 한 칸씩 팔지 않고 [텃밭 분양받기](FarmService.claim)로만 준다
-        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' AND pp.parcel_code NOT LIKE 'FARMTOWER-%' ORDER BY pp.sort_order, pp.parcel_code")
+        // 농장 빌딩 텃밭(FARMTOWER-*)은 한 칸씩 팔지 않고 [텃밭 분양받기](FarmService.claim)로만 준다 · 배치형 단독주택(HOMESITE-*)은 [내 집 짓기](HomeSiteService)로만
+        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' AND pp.parcel_code NOT LIKE 'FARMTOWER-%' AND pp.parcel_code NOT LIKE 'HOMESITE-%' ORDER BY pp.sort_order, pp.parcel_code")
                 .query((rs, i) -> parcelView(rs, p, buyer)).list();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("maxProperties", PropertyService.MAX_HELD);
@@ -174,12 +174,14 @@ public class PropertyEconomyService {
                    pi.property_type, pp.property_class, pp.base_price, pi.purchase_price, pi.created_at, pi.income_calculated_at, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description, pp.area_m2, pp.soil_type, pp.water_supply,
                    c.display_name, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
                    si.id AS space_id, si.layout_version,
-                   COALESCE(l.active, 0) AS active_loans, COALESCE(l.overdue, 0) AS overdue_loans
+                   COALESCE(l.active, 0) AS active_loans, COALESCE(l.overdue, 0) AS overdue_loans,
+                   hp.x AS home_x, hp.z AS home_z, hp.rot AS home_rot, hp.roof_color, hp.wall_color, hp.revision AS home_revision
             FROM owned_assets oa
             JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL
             JOIN property_parcels pp ON pp.id = pi.parcel_id
             JOIN property_class_configs c ON c.property_class = pp.property_class
             JOIN space_instances si ON si.property_asset_id = oa.id
+            LEFT JOIN home_placements hp ON hp.property_asset_id = oa.id
             LEFT JOIN (SELECT collateral_asset_id, count(*) AS active, count(*) FILTER (WHERE due_at < now()) AS overdue
                        FROM loans WHERE player_id = ? AND status = 'ACTIVE' GROUP BY collateral_asset_id) l
                    ON l.collateral_asset_id = oa.id
@@ -211,6 +213,14 @@ public class PropertyEconomyService {
                 m.put("purchasePrice", rs.getLong("purchase_price"));
                 m.put("purchasedAt", rs.getObject("created_at", OffsetDateTime.class).toString());
                 m.put("spaceId", rs.getObject("space_id"));
+                // 배치형 단독주택: 놓은 자리 (아직 안 놓았으면 null) · homeSite 로 구분
+                boolean homeSite = rs.getString("parcel_code").startsWith("HOMESITE-");
+                m.put("homeSite", homeSite);
+                if (homeSite) {
+                    Object hx = rs.getObject("home_x");
+                    m.put("placement", hx == null ? null : Map.of("x", rs.getDouble("home_x"), "z", rs.getDouble("home_z"), "rot", rs.getInt("home_rot"),
+                            "roof", rs.getString("roof_color"), "wall", rs.getString("wall_color"), "revision", rs.getLong("home_revision")));
+                }
                 m.put("layoutVersion", rs.getLong("layout_version"));
                 m.put("incomePerMinute", income);
                 m.put("maintenancePerMinute", maintenance);

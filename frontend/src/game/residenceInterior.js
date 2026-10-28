@@ -45,8 +45,9 @@ export class ResidenceInterior extends Interior {
     this.spots.push({ kind: 'elevator', x: HX - 0.9, z: 0, r: 1.1, label: floor === 1 ? '엘리베이터 타기' : '엘리베이터 타기 (1층으로 나가기)' });
     if (floor === 1) {
       // 로비: 왼쪽 우편함 · 층별 안내판 · 입구 러그 · 소파·화분
-      const dir = elevatorFloors(building).filter((f) => f.floor > 1 || f.note !== '로비').map((f) => `${f.floor}층  ${f.note}`).join('\n');
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7), toonMat({ map: signTexture(`층별 안내\n${dir}`, { w: 150, h: 170, size: 13, bg: '#fff6dc', fg: '#4f6f86' }) }));
+      const lines = elevatorFloors(building).filter((f) => f.floor > 1 || f.note !== '로비').map((f) => `${f.floor}층  ${f.note}`);
+      const size = Math.max(7, Math.min(13, Math.floor(130 / (lines.length + 1)))); // 서버가 윗층을 더 풀면 줄이 늘어남 → 글씨를 줄여 판 안에
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7), toonMat({ map: signTexture(`층별 안내\n${lines.join('\n')}`, { w: 150, h: 170, size, bg: '#fff6dc', fg: '#4f6f86' }) }));
       board.position.set(-HX - 0.15 + 0.06, 1.55, 1.9); board.rotation.y = Math.PI / 2; S.add(board);
       box(1.62, 1.82, 0.06, accent, -HX - 0.13, 1.55, 1.9, S).rotation.y = Math.PI / 2;
       box(2.2, 0.025, 1.3, '#e8c9a0', 0, 0.015, HZ - 1.3, S);

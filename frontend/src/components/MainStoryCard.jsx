@@ -3,8 +3,6 @@ import { useUi } from '../game/ui.js';
 import { mainStory } from '../game/mainStory.js';
 
 const GUIDE_LABEL = {
-  ARRIVE_GANGNAM: '강남 김싸피에게 길 안내', TALK_TO_GANGNAM_LOCAL: '연습생 유나에게 길 안내',
-  CHECK_COEX_POSTER: '코엑스 포스터 확인', RETURN_TO_GANGNAM_LOCAL: '유나에게 돌아가기', RETURN_TO_KIMSSAFY: '김싸피에게 돌아가기',
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', TOUR_GWANGHWAMUN: '광화문 한 바퀴', RETURN_AFTER_TOUR: '김싸피에게 보고',
   OPEN_MAP: '큰 지도 열기', RETURN_AFTER_MAP: '김싸피에게 보고', TALK_TO_LOCAL: '주민에게 말 걸기', RETURN_AFTER_LOCAL: '김싸피에게 보고',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기', RETURN_WITH_DISCOVERY: '김싸피에게 보고',
@@ -18,6 +16,7 @@ const GUIDE_LABEL = {
 };
 
 export default function MainStoryCard({ engine }) {
+  const [collapsed, setCollapsed] = useState(false);
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
@@ -28,10 +27,7 @@ export default function MainStoryCard({ engine }) {
   if (!snapshot.enrolled) return null;
   const mission = mainStory.mission();
   const act = async () => {
-    if (snapshot.currentStep === 'ARRIVE_GANGNAM') return engine?.startMainStory?.();
-    if (snapshot.currentStep === 'TALK_TO_GANGNAM_LOCAL' || snapshot.currentStep === 'RETURN_TO_GANGNAM_LOCAL') return engine?.guideMainStoryJob?.('gangnam-local');
-    if (snapshot.currentStep === 'CHECK_COEX_POSTER') return engine?.mainStoryGangnamErrand?.();
-    if (snapshot.currentStep === 'RETURN_TO_KIMSSAFY') return engine?.guideMainStoryJob?.('kimssafy');
+    if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
     if (['RETURN_AFTER_TOUR', 'RETURN_AFTER_MAP', 'RETURN_AFTER_LOCAL', 'RETURN_WITH_DISCOVERY'].includes(snapshot.currentStep)) return engine?.startMainStory?.();
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
@@ -56,8 +52,14 @@ export default function MainStoryCard({ engine }) {
   const actionable = !!GUIDE_LABEL[snapshot.currentStep];
   return <>
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => mainStory.acknowledgeCompletion()} />}
-    {!covered && <aside className="tutorial-card main-story-card" aria-live="polite" aria-label="서울쥐 메인 스토리">
-    <p className="tutorial-progress">서울쥐 메인 스토리 · 보물 {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</p>
+    {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
+    <div className="main-story-card-head">
+      <p className="tutorial-progress">서울쥐 메인 스토리 · 보물 {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</p>
+      <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
+        {collapsed ? '메인 스토리 열기' : '접기'}
+      </button>
+    </div>
+    {!collapsed && <div id="main-story-card-content">
     <ol className="main-story-phases">
       {snapshot.phases.map((phase) => <li key={phase.code} className={phase.status.toLowerCase()} aria-current={phase.status === 'ACTIVE' ? 'step' : undefined}>
         <span>{phase.status === 'COMPLETED' ? '✓' : phase.chapter}</span>{phase.title}
@@ -82,6 +84,7 @@ export default function MainStoryCard({ engine }) {
     </div>}
     {actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => void act()}>{GUIDE_LABEL[snapshot.currentStep]}</button>}
+    </div>}
     </div>}
     </aside>}
   </>;

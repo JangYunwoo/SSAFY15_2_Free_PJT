@@ -59,6 +59,7 @@ export const REASONS = {
   LOAN_DISBURSE: '은행 대출금',
   LOAN_REPAY: '대출 상환',
   PROPERTY_INCOME: '부동산 수익',
+  PROPERTY_MOVE: '집 이사 · 색칠',
   CASINO_BET: '777 판돈',
   CASINO_PRIZE: '777 당첨금',
   PROPERTY_BUILD: '부동산 건축',

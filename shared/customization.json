@@ -1044,6 +1044,46 @@
       "kind": "face"
     },
     {
+      "id": "eyes_sage",
+      "name": "맑은 초록 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "sage"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_sassy",
+      "name": "새침한 남색 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "sassy"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_glance",
+      "name": "곁눈질 갈색 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "glance"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_mongle",
+      "name": "반짝 동글눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "mongle"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -1134,6 +1174,36 @@
       "kind": "face"
     },
     {
+      "id": "mouth_laugh",
+      "name": "함박 웃는 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "laugh"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_wavy",
+      "name": "물결 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "wavy"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_nyang",
+      "name": "냥냥 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "nyang"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
       "id": "brows_arch",
       "name": "갈매기 눈썹",
       "slot": "browItem",
@@ -1164,6 +1234,16 @@
       "kind": "face"
     },
     {
+      "id": "brows_mongle",
+      "name": "동글 눈썹",
+      "slot": "browItem",
+      "patch": {
+        "brows": "mongle"
+      },
+      "price": 200,
+      "kind": "face"
+    },
+    {
       "id": "cheek_heart",
       "name": "하트 볼",
       "slot": "cheekItem",
@@ -1189,6 +1269,16 @@
       "slot": "cheekItem",
       "patch": {
         "cheek": "whisker"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_peach",
+      "name": "복숭아 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "peach"
       },
       "price": 250,
       "kind": "face"

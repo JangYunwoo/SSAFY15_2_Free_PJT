@@ -83,6 +83,19 @@ public class CustomizationService {
                 look.put("top","tee");
                 look.put("print",version.toString());
             });
+        // 거래소 헤어 작품: 머리 겉면 그림 (머리 모양은 착용할 때 base_look.hairStyle 로 맞춰 둠)
+        db.sql("""
+            SELECT v.id,v.hair_style FROM design_applications application
+            JOIN design_targets target ON target.id=application.target_id
+            JOIN design_versions v ON v.id=application.design_version_id
+            JOIN design_templates template ON template.id=v.template_id
+            WHERE target.player_id=? AND target.slot='HAIR' AND target.character_type='human'
+              AND v.scan_status='PASSED' AND v.moderation_status='APPROVED'
+              AND v.preview IS NOT NULL AND v.hair_style IS NOT NULL AND template.enabled=true
+            """).param(p).query((rs,n)->new String[]{rs.getString(1),rs.getString(2)}).optional().ifPresent(hair->{
+                if(!look.path("type").asText().equals("human")) return;
+                look.put("hairPrint",hair[0]); look.put("hairPrintStyle",hair[1]); // 그림은 이 머리 모양의 겉면에만 맞음
+            });
         return Map.of("look",look,"configured",!base.isEmpty(),"equipped",equipped,"inventory",stock(p),"house",column(p,"house"),
             "revision",db.sql("SELECT revision FROM player_customization WHERE player_id=?").param(p).query(Long.class).single(),
             "coins",db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single());
@@ -91,6 +104,7 @@ public class CustomizationService {
         db.sql("INSERT INTO player_customization(player_id) VALUES (?) ON CONFLICT DO NOTHING").param(playerId).update();
         return view(playerId);
     }
+    public boolean validHairStyle(String id) { return shapes.validHairStyle(id); }
     private void clearGeneratedSlot(UUID p,String slot) {
         db.sql("DELETE FROM design_applications WHERE target_id IN (SELECT id FROM design_targets WHERE player_id=? AND slot=?)")
             .params(p,slot).update();
@@ -170,6 +184,7 @@ public class CustomizationService {
                     if(!human) throw new ApiProblem(422,"HUMAN_ONLY","머리 모양은 사람 캐릭터만 바꿀 수 있어요.");
                     if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
                     if(equipped.remove("hairItem")!=null) equipChanged=true;
+                    clearGeneratedSlot(p,"HAIR"); // 머리 모양을 바꾸면 그 모양에 맞춘 거래소 헤어도 벗음
                     base.remove("drawnHair");
                     base.remove("drawnHairMode");
                 } else if(COLORS.contains(k)) {
@@ -322,6 +337,7 @@ public class CustomizationService {
             }
             if(slot.equals("top") || slot.equals("onepiece")) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
             if(slot.equals("hairItem")) {
+                clearGeneratedSlot(p,"HAIR");
                 var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look"); base.remove("drawnHair"); base.remove("drawnHairMode");
                 db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
                     .params(json.writeValueAsString(equipped),json.writeValueAsString(base),p).update();
@@ -346,6 +362,7 @@ public class CustomizationService {
                 base.put("hairStyle",style); base.put("drawnHairMode","surface");
             } else base.remove("drawnHairMode");
             var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped"); equipped.remove("hairItem");
+            clearGeneratedSlot(p,"HAIR");
             base.put("drawnHair",creationId.toString());
             db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb),base_look=CAST(? AS jsonb),revision=revision+1,updated_at=now() WHERE player_id=?")
                 .params(json.writeValueAsString(equipped),json.writeValueAsString(base),p).update();

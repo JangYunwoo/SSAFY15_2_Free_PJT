@@ -142,11 +142,38 @@ export const SHOP_BUILDERS = {
     easel(M, add, { x: 1.1, z: D / 2 + 0.5, text: '새 옷\n들어왔어요!' });
     sign('성수 편집샵', '성수 편집샵 (성동구)', ['성수동 카페거리 옆 편집샵이에요.\n옷을 사고, 안 입는 옷은 반값에 팔 수 있어요.'], -2.9, D / 2 + 0.9);
   },
-  // ── 강남구: Blender로 제작한 도심 코너 성형외과 ──
+  // ── 강남구: 뷰티 성형외과 (연분홍 벽 · 민트 금속 지붕 · 하트 아치 간판 · 분홍 줄무늬 차양 · 옆으로 내민 십자 간판 · 문 앞 전신 거울) ──
   clinic(ctx) {
-    const { sign, world, l } = ctx;
-    addBuildingAsset(ctx, 'clinic');
-    registerDoor(world, l, 'clinic', '성형외과 들어가기', -0.37, 1.17); // 모델 현관 앞 돌계단
+    const { M, add, sign, colC } = ctx;
+    acShop(ctx, {
+      shop: 'clinic', label: '성형외과 들어가기', wall: '#fbdde3', wainscot: '#f2b9c5', roof: '#79c6b4', seam: '#4f9d8b', ...FRONTS.clinic,
+      bunting: false,
+      sign: { text: '뷰티 성형외과', bg: '#fffafa', fg: '#d9587a', rim: '#d9587a', deco: '♥ ✿ ♥', w: 2.7, h: 1.05 },
+    });
+    // 처마 밑 하트 줄 (가구점 깃발 줄 대신)
+    for (let i = 0; i < 9; i++) {
+      const x = -1.9 + i * 0.475, y = 2.4 - 0.12 * Math.sin((i / 8) * Math.PI);
+      M.sphere(0.06, i % 2 ? '#ffffff' : '#ff8fa3', x - 0.035, y, D / 2 + 0.12); M.sphere(0.06, i % 2 ? '#ffffff' : '#ff8fa3', x + 0.035, y, D / 2 + 0.12);
+      M.box(0.085, 0.085, 0.06, i % 2 ? '#ffffff' : '#ff8fa3', x, y - 0.05, D / 2 + 0.12, 0, 0, Math.PI / 4);
+    }
+    // 오른쪽 모서리에 옆으로 내민 십자 간판 (약국·병원 간판처럼 길 따라 걸어오며 보임)
+    const px = W / 2 + 0.42, py = 1.95, pz = D / 2 - 0.25;
+    M.box(0.5, 0.05, 0.05, '#55504a', W / 2 + 0.22, py + 0.36, pz);
+    for (const dz of [-0.2, 0.2]) M.box(0.02, 0.1, 0.02, '#55504a', px, py + 0.3, pz + dz);
+    M.box(0.08, 0.56, 0.56, '#fffafa', px, py, pz);
+    for (const sx of [-1, 1]) { M.box(0.03, 0.38, 0.12, '#ff6b81', px + sx * 0.045, py, pz); M.box(0.03, 0.12, 0.38, '#ff6b81', px + sx * 0.045, py, pz); }
+    // 문 앞: 칠판 · 꽃 상자 · 분홍 전신 거울 · 하얀 화분
+    easel(M, add, { x: 1.15, z: D / 2 + 0.5, text: '오늘의\n새 얼굴!' });
+    planterBox(M, { x: -2.55, z: D / 2 + 0.55, w: 0.8, col: '#f2b9c5' }); colC(-2.55, D / 2 + 0.55, 0.3);
+    const mx = 2.7, mz = D / 2 + 0.6;
+    M.box(0.6, 0.06, 0.3, '#d9587a', mx, 0.03, mz);
+    for (const sx of [-1, 1]) M.box(0.05, 1.05, 0.05, '#d9587a', mx + sx * 0.3, 0.55, mz);
+    M.sphere(1, '#ff8fa3', mx, 1.0, mz, 0.3, 0.46, 0.05);
+    M.sphere(1, '#e6f6ff', mx, 1.0, mz + 0.03, 0.24, 0.39, 0.03);
+    M.box(0.06, 0.2, 0.02, '#ffffff', mx - 0.08, 1.1, mz + 0.06, 0, 0, 0.5); // 거울 반짝
+    colC(mx, mz, 0.3);
+    M.cyl(0.16, 0.12, 0.3, '#ffffff', -1.05, 0.15, D / 2 + 0.6, 12);
+    for (const [dx, dz, c] of [[-0.05, -0.04, '#ff8fa3'], [0.05, 0, '#ffffff'], [0, 0.06, '#ff6b81']]) { M.box(0.02, 0.28, 0.02, '#5aa452', -1.05 + dx, 0.44, D / 2 + 0.6 + dz); M.sphere(0.06, c, -1.05 + dx, 0.6, D / 2 + 0.6 + dz, 1, 1.2, 1); }
     sign('뷰티 성형외과', '뷰티 성형외과 (강남구)', ['강남의 성형외과예요.\n여기서만 파는 눈·코·입으로 새 얼굴이 될 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 마포구: 모던 외관의 홍대 미용실 · 빙글빙글 이발소 기둥 ──

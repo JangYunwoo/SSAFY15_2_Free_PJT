@@ -7,7 +7,7 @@ import { MARKET_CAMERAS, marketCameraPose } from './marketCamera.js';
 import { Avatar, npcLook } from './character.js';
 import { makeSeaFishModel } from './seaFishModel.js';
 import { marketDisplaySpeciesForTub } from './seaFishCatalog.js';
-import { MARKET_WALKER_ROUTES, MARKET_STATIONARY_NPCS, advanceMarketWalker } from './marketNpcRoutes.js';
+import { MarketNpcVisitors, MARKET_CROWD_LOOKS } from './marketNpcVisitors.js';
 
 let modelPromise;
 const MARKET_OUTER_WALL_HEIGHT = 5.4;
@@ -82,8 +82,7 @@ export class NoryangjinInterior extends Interior {
       this.buyer.root.visible = true;
       this.buyerCounter.visible = true;
       this.buyerSign.visible = true;
-      this.marketWalkers.forEach(({ avatar }) => { avatar.root.visible = true; });
-      this.marketObservers.forEach(({ avatar }) => { avatar.root.visible = true; });
+      this.marketVisitors.setVisible(true);
       this.filletWorkers.forEach((avatar) => { avatar.root.visible = true; });
       this.view?.resetWalls(); // 모델의 벽까지 다시 모음
       this.waitingFloor.visible = false;
@@ -113,31 +112,6 @@ export class NoryangjinInterior extends Interior {
     this.buyerSign = this.addSign('생선 매입', -20.38, 0.64, 9, 1.5);
     this.buyerSign.rotation.y = Math.PI / 2;
     this.buyerSign.visible = false;
-    const walkerLooks = [
-      { type: 'human', shirt: '#789aab', pants: '#3d4d5c', hair: '#473027' },
-      { type: 'cat', fur: '#cfb8a0', shirt: '#e0a672', pants: '#34485b' },
-      { type: 'human', shirt: '#b5b49d', pants: '#425878', hair: '#2e292a', hairStyle: 'bob' },
-      { type: 'bear', fur: '#ac8061', shirt: '#79a6a1', pants: '#405369' },
-    ];
-    this.marketWalkers = MARKET_WALKER_ROUTES.map((route, index) => {
-      const avatar = new Avatar(npcLook(walkerLooks[index]), { height: 1.7 });
-      avatar.root.position.set(route.points[0][0], 0, route.points[0][1]);
-      avatar.root.visible = false;
-      this.scene.add(avatar.root);
-      return { avatar, route, target: 1, direction: 1, wait: index * 0.5 };
-    });
-    const observerLooks = [
-      { type: 'human', shirt: '#e2b69e', pants: '#40526b', hair: '#4e332b', hairStyle: 'bob' },
-      { type: 'dog', fur: '#c99d72', shirt: '#92b8c4', pants: '#495365' },
-    ];
-    this.marketObservers = MARKET_STATIONARY_NPCS.map((spot, index) => {
-      const avatar = new Avatar(npcLook(observerLooks[index]), { height: 1.7 });
-      avatar.root.position.set(spot.x, 0, spot.z);
-      avatar.root.rotation.y = spot.yaw;
-      avatar.root.visible = false;
-      this.scene.add(avatar.root);
-      return { avatar, spot };
-    });
     this.filletWorkers = [-8, 3].map((x, index) => {
       const avatar = new Avatar(npcLook({ type: 'human', shirt: index ? '#f0efe5' : '#dbeef0',
         pants: '#304e62', hair: index ? '#44302b' : '#252d31', hairStyle: index ? 'bob' : 'short' }), { height: 1.7 });
@@ -146,6 +120,10 @@ export class NoryangjinInterior extends Interior {
       avatar.root.visible = false;
       this.scene.add(avatar.root);
       return avatar;
+    });
+    this.marketVisitors = new MarketNpcVisitors({
+      scene: this.scene, navigation: this.navigation, pooled: true,
+      createAvatar: (_route, index) => new Avatar(npcLook(MARKET_CROWD_LOOKS[index]), { height: 1.7 }),
     });
     this.spots.push({ kind: 'fish-buyer', x: -18.95, y: 0, z: 9, r: 1.5,
       label: '수산시장 매입상에게 생선 팔기', name: '수산시장 매입상' });
@@ -394,8 +372,7 @@ export class NoryangjinInterior extends Interior {
     const nearest = super.update(dt, t, keys, busy, mirror, stick);
     this.buyer?.animate(dt, t, { fidget: true, yaw: Math.PI / 2 });
     if (this.loadState === 'ready') {
-      for (const walker of this.marketWalkers) advanceMarketWalker(walker, dt, t, this.navigation);
-      this.marketObservers.forEach(({ avatar, spot }) => avatar.animate(dt, t, { fidget: true, yaw: spot.yaw }));
+      this.marketVisitors.update(dt, t);
       this.filletWorkers.forEach((avatar, index) => {
         avatar.animate(dt, t, { yaw: 0 });
         const slice = Math.sin(t * 5 + index * 1.7);
@@ -411,8 +388,7 @@ export class NoryangjinInterior extends Interior {
   dispose() {
     this.disposed = true;
     this.buyer?.dispose();
-    this.marketWalkers?.forEach(({ avatar }) => avatar.dispose());
-    this.marketObservers?.forEach(({ avatar }) => avatar.dispose());
+    this.marketVisitors?.dispose();
     this.filletWorkers?.forEach((avatar) => avatar.dispose());
     for (const group of [this.marketExtension, this.perimeterWalls, this.auctionFloor, this.filletStations, this.buyerCounter]) group?.traverse((o) => {
       if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); }

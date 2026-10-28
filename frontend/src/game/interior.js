@@ -18,6 +18,7 @@ import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.j
 import { moveDir } from './followCamera.js';
 import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
+import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -44,8 +45,7 @@ export const SHOP_INFO = {
     lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '옷과 머리·얼굴·등 액세서리를 골라 보세요.\n회원은 한 번 구매하면 계속 사용할 수 있어요.'],
   },
   clinic: {
-    title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
-    front: { door: '#ff8fa3', trim: '#ffffff', glass: '#e6f6ff', awnings: ['#ff8fa3', '#ffffff'] },
+    title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic', front: FRONTS.clinic,
     keeper: { name: '닥터 하트', tag: '#E0628A', look: npcLook({ shirt: '#ffffff', pants: '#7bc8f6', hair: '#3b2416', skin: '#ffdcbf', hairStyle: 'bob' }) },
     lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·코·입을 하나씩 골라 보세요.', '여기서만 파는 눈·코·입이에요.\n한 번 사면 옷장에서 언제든 바꿔 낄 수 있어요.'],
   },
@@ -452,6 +452,25 @@ export class Interior {
     this.player.visible = !this.editMode;
     this.scene.add(this.player);
   }
+  // 👗 피팅룸 (성수 편집샵): 천막 친 탈의실로 바꿈 — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 탈의실 · 빛만 (카메라는 거울 시점 그대로)
+  //  입어 볼 때마다 setLook 이 새 캐릭터를 장면에 붙여도 그대로 보임 · 끄면 숨겼던 것을 되돌림 (다른 주민은 engine 이 다음 프레임에 다시 보임)
+  setFitting(on) {
+    if (!!on === !!this.fitting) return;
+    if (on) {
+      this.booth ||= fittingBooth();
+      this.booth.position.set(this.player.position.x, 0, this.player.position.z);
+      const hidden = this.scene.children.filter((o) => o.visible && !o.isLight && o !== this.player);
+      for (const o of hidden) o.visible = false;
+      this.fitting = { hidden, background: this.scene.background };
+      this.scene.background = new THREE.Color(BOOTH_BG);
+      this.scene.add(this.booth);
+    } else {
+      for (const o of this.fitting.hidden) if (o.parent === this.scene) o.visible = true;
+      this.scene.background = this.fitting.background;
+      this.scene.remove(this.booth);
+      this.fitting = null;
+    }
+  }
   canWalk(x, z) {
     if (Math.abs(x) > HALF_X - 0.35 || z < -HALF_Z + 0.35 || z > HALF_Z - 0.05) return false;
     for (const c of [...this.colliders, ...this.furnColliders(), ...(this.marketCollider ? [this.marketCollider] : [])]) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return false;
@@ -463,6 +482,9 @@ export class Interior {
     if (this.canWalk(p.x + dx, p.z)) p.x += dx;
     if (this.canWalk(p.x, p.z + dz)) p.z += dz;
   }
+
+  // 매 프레임 몸 움직임 (앉는 자리가 있는 실내는 바꿔 씀)
+  animatePlayer(dt, t, moving) { this.avatar.animate(dt, t, { moving, yaw: this.yaw, fidget: true }); }
 
   // 거울 보며 캐릭터 돌리기 (mirrorSpin.js): 끄는 동안 손을 따라 돌고 놓으면 부드럽게 멈춤 · 정면 버튼
   spinMirror(dx, dt) { spinMirror(this.mirror, dx, dt); }
@@ -505,7 +527,7 @@ export class Interior {
     // 거울 보기: 정면을 보다가 끌어서 돌린 만큼 (손을 떼면 돌던 힘이 부드럽게 줄어듦) · 거울을 그만 보면 다음에 다시 정면부터
     if (mirror) { stepMirror(this.mirror, dt); this.yaw = this.mirror.yaw; }
     else Object.assign(this.mirror, { yaw: 0, spin: 0, held: false });
-    this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw, fidget: true });
+    this.animatePlayer(dt, t, moving && !this.editMode);
     if (this.keeper) {
       const d = Math.hypot(p.x, p.z + 2.9);
       this.keeper.animate(dt, t, { yaw: Math.atan2(p.x, p.z + 2.9), wave: d < 3 && Math.sin(t * 0.9) > 0.6 });
@@ -542,7 +564,9 @@ export class Interior {
       wantPos = _camPos.set(...pose.position);
       wantLook = _camLook.set(...pose.target);
     } else if (camMode === 'follow') {
-      wantPos = _fPos; wantLook = _fLook;
+      const held = this.heldView?.(p); // 앉은 자리처럼 따로 잡은 시점 (멀티캠퍼스 책상)
+      wantPos = held ? _camPos.set(...held.position) : _fPos;
+      wantLook = held ? _camLook.set(...held.target) : _fLook;
     } else {
       const cx = p.x * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);

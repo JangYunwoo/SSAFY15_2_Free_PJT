@@ -2,6 +2,9 @@ import { Vehicle, Vector3, SeekBehavior } from 'yuka';
 import { rollRewards, rollBossRewards, applyReward } from './survivalRewards.js';
 import { BOSS_RULES, makeBoss, stepBoss, specialDamage, blastRadius, blastPower } from './survivalBoss.js';
 
+import {COMBAT,enemyHitHeight} from './survivalCombat.js';
+import {shotSpeed,shotLife,dashDelay,sustainNeed,criticalMultiplier} from './survivalGrowth.js';
+
 export const ARENA_HALF = 13;
 export const COVER = [{ x: -4, z: 3, r: 1.05 }, { x: 4, z: -3, r: 1.05 }, { x: -5, z: -5, r: 1.05 }, { x: 5, z: 5, r: 1.05 }];
 export const WEAPONS = {
@@ -51,7 +54,7 @@ export function segmentCover(a, b, cover, extra = 0) {
   return near;
 }
 
-export function traceProjectile(a, b, targets, extra = 0.08) {
+export function traceProjectile(a, b, targets, extra = COMBAT.bulletRadius) {
   let hit = null, first = Infinity;
   for (const target of [...COVER, ...targets]) {
     const t = 'hp' in target || target.player ? segmentSphere(a, b, target, extra) : segmentCover(a, b, target, extra);
@@ -68,6 +71,7 @@ export class SurvivalModel {
     this.elapsed = 0; this.spawnAt = 0.8; this.fireAt = 0; this.invincible = 0; this.dashLeft = 0; this.dashCooldown = 0;
     this.hp = 5; this.maxHp = 5; this.kills = 0; this.level = 1; this.upgradeDue = false; this.damage = 1; this.speed = 1;
     this.burstCount = 1; this.pellets = 1; this.fireRate = 1; this.burstRemaining = 0; this.burstAt = 0; this.nextLevelKills = 6;
+    this.crit=0;this.range=0;this.dash=0;this.sustain=0;this.sustainKills=0;
     this.rewardChoices = null;
     this.rewardQueue = []; this.pierce = 0; this.ricochet = 0; this.blast = 0;
     this.nextBossAt = BOSS_RULES.interval; this.bossRound = 0; this.bossKills = 0;
@@ -83,8 +87,10 @@ export class SurvivalModel {
     const enemy = { id: this.nextId++, x, z, r: 0.46, hp, maxHp: hp, type, ai, fireAt: this.elapsed + 1.8 };
     this.enemies.push(enemy); return enemy;
   }
-  move(body, dx, dz) {
-    const valid = (x, z) => Math.abs(x) <= ARENA_HALF - body.r && Math.abs(z) <= ARENA_HALF - body.r && !COVER.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + body.r);
+  move(body, dx, dz, ignoreCover = false) {
+    // A boss that finishes a charge inside cover must still be able to leave it.
+    const escaping = body.type === 'boss' && COVER.some(c => Math.hypot(c.x-body.x,c.z-body.z)<c.r+body.r);
+    const valid = (x, z) => Math.abs(x) <= ARENA_HALF - body.r && Math.abs(z) <= ARENA_HALF - body.r && (ignoreCover || escaping || !COVER.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + body.r));
     if (valid(body.x + dx, body.z)) body.x += dx;
     if (valid(body.x, body.z + dz)) body.z += dz;
   }
@@ -107,9 +113,10 @@ export class SurvivalModel {
     if (COVER.some((cover) => segmentCover(from, start, cover) !== null)) return;
     const yaw = Math.atan2(aim.x - origin.x, aim.z - origin.z);
     const pitch = Math.atan2((aim.y ?? 0.95) - start.y, Math.hypot(aim.x - origin.x, aim.z - origin.z));
+    const speed=shotSpeed(this);
     for (let n = 0; n < this.pellets; n++) {
       const spread = (n - (this.pellets - 1) / 2) * 0.075;
-      this.bullets.push({ id: this.nextId++, x: origin.x, y: start.y, z: origin.z, vx: Math.sin(yaw + spread) * Math.cos(pitch) * 24, vy: Math.sin(pitch) * 24, vz: Math.cos(yaw + spread) * Math.cos(pitch) * 24, life: 1.8, enemy: false, damage: this.weapon.damage * this.damage * specialDamage(this), pierceLeft: Math.min(4, this.pierce), bouncesLeft: Math.min(3, this.ricochet), ricochet: this.ricochet, blast: this.blast });
+      this.bullets.push({ id: this.nextId++, x: origin.x, y: start.y, z: origin.z, vx: Math.sin(yaw + spread) * Math.cos(pitch) * speed, vy: Math.sin(pitch) * speed, vz: Math.cos(yaw + spread) * Math.cos(pitch) * speed, life: shotLife(this), enemy: false, damage: this.weapon.damage * this.damage * specialDamage(this) * criticalMultiplier(this,this.random), pierceLeft: Math.min(4, this.pierce), bouncesLeft: Math.min(3, this.ricochet), ricochet: this.ricochet, blast: this.blast });
     }
     this.events.push({ type: 'shot' });
   }
@@ -138,7 +145,9 @@ export class SurvivalModel {
     if (enemy.hp <= 0) return;
     enemy.hp -= amount * (enemy.type === 'boss' ? enemy.phase === 'recover' ? BOSS_RULES.weakness : BOSS_RULES.armor : 1);
     if (enemy.hp > 0) return;
-    this.kills++; this.events.push({type:'kill',x:enemy.x,z:enemy.z});
+    this.kills++;
+    if(this.hp>0&&this.sustain>0&&++this.sustainKills>=sustainNeed(this)){this.sustainKills=0;this.hp=Math.min(this.maxHp,this.hp+1);}
+    this.events.push({type:'kill',x:enemy.x,z:enemy.z});
     if (enemy.type === 'boss') {
       this.bossKills++; this.nextBossAt = this.elapsed + BOSS_RULES.interval;
       for (const b of this.bullets) if (b.enemy) b.life = 0;
@@ -164,7 +173,7 @@ export class SurvivalModel {
       if (bullet.bouncesLeft>0) {
         const center={x:hit.x,y:hit.y??.65,z:hit.z};
         const next=this.enemies.filter((e)=>e.hp>0&&!bullet.hitIds.has(e.id)&&Math.hypot(e.x-hit.x,e.z-hit.z)<=6&&!COVER.some((c)=>segmentCover(center,{x:e.x,y:e.y??.65,z:e.z},c)!==null)).sort((a,b)=>Math.hypot(a.x-hit.x,a.z-hit.z)-Math.hypot(b.x-hit.x,b.z-hit.z))[0];
-        if (next) { const dx=next.x-bullet.x,dy=(next.y??.65)-bullet.y,dz=next.z-bullet.z,d=Math.max(.001,Math.hypot(dx,dy,dz));bullet.vx=dx/d*24;bullet.vy=dy/d*24;bullet.vz=dz/d*24;bullet.damage*=Math.min(.95,.65+.05*bullet.ricochet);bullet.bouncesLeft--;continue; }
+        if (next) { const dx=next.x-bullet.x,dy=(next.y??.65)-bullet.y,dz=next.z-bullet.z,d=Math.max(.001,Math.hypot(dx,dy,dz)),speed=Math.hypot(bullet.vx,bullet.vy||0,bullet.vz);bullet.vx=dx/d*speed;bullet.vy=dy/d*speed;bullet.vz=dz/d*speed;bullet.damage*=Math.min(.95,.65+.05*bullet.ricochet);bullet.bouncesLeft--;continue; }
       }
       bullet.life=0;
     }
@@ -174,7 +183,7 @@ export class SurvivalModel {
     if (this.hp <= 0 || this.upgradeDue) return;
     dt = Math.min(0.05, Math.max(0, dt)); this.elapsed += dt;
     this.invincible = Math.max(0, this.invincible - dt); this.dashCooldown = Math.max(0, this.dashCooldown - dt);
-    if (input.dash && this.dashCooldown === 0 && (input.x || input.z)) { this.dashLeft = 0.18; this.dashCooldown = 2; }
+    if (input.dash && this.dashCooldown === 0 && (input.x || input.z)) { this.dashLeft = 0.18; this.dashCooldown = dashDelay(this); }
     const length = Math.hypot(input.x || 0, input.z || 0) || 1, speed = this.dashLeft > 0 ? 18 : 5.2 * this.speed;
     this.move(this.player, (input.x || 0) / length * speed * dt, (input.z || 0) / length * speed * dt);
     this.dashLeft = Math.max(0, this.dashLeft - dt);
@@ -182,16 +191,17 @@ export class SurvivalModel {
     const difficulty = survivalDifficulty(this.elapsed);
     if (this.spawning && this.elapsed >= this.nextBossAt && !this.enemies.some((e)=>e.type==='boss'&&e.hp>0)) this.startBoss();
     const bossActive = this.enemies.some((e)=>e.type==='boss'&&e.hp>0);
-    if (this.spawning && this.elapsed >= this.spawnAt && this.enemies.length < (bossActive ? 9 : difficulty.maxEnemies)) {
+    if (this.spawning && !bossActive && this.elapsed >= this.spawnAt && this.enemies.length < difficulty.maxEnemies) {
       const roll = this.random(); this.spawn(this.elapsed > 25 && roll > 0.7 ? 'shooter' : this.elapsed > 12 && roll < 0.3 ? 'runner' : 'chaser');
-      this.spawnAt = this.elapsed + (bossActive ? 3 : difficulty.spawnInterval);
+      this.spawnAt = this.elapsed + difficulty.spawnInterval;
     }
     for (const enemy of this.enemies) {
+      enemy.y=enemyHitHeight(enemy,this.elapsed);
       if (enemy.type === 'boss') {
         for (const action of stepBoss(enemy,dt,this.elapsed,this.player)) {
-          if(action.type==='move') { const steps=Math.max(1,Math.ceil(Math.hypot(action.x,action.z)/.12));for(let i=0;i<steps;i++)this.move(enemy,action.x/steps,action.z/steps); }
+          if(action.type==='move') { const steps=Math.max(1,Math.ceil(Math.hypot(action.x,action.z)/.12));for(let i=0;i<steps;i++)this.move(enemy,action.x/steps,action.z/steps,enemy.phase==='charge'); }
           if(action.type==='quake'&&Math.hypot(this.player.x-action.x,this.player.z-action.z)<=action.radius+this.player.r)this.hurt({x:action.x,z:action.z});
-          if(action.type==='nova') for(let i=0;i<16;i++){const a=i/16*Math.PI*2;this.bullets.push({id:this.nextId++,enemy:true,x:enemy.x,y:.95,z:enemy.z,vx:Math.sin(a)*7,vy:0,vz:Math.cos(a)*7,life:4,source:{x:enemy.x,z:enemy.z}});}
+          if(action.type==='nova') for(let i=0;i<action.count;i++){const a=i/action.count*Math.PI*2;this.bullets.push({id:this.nextId++,enemy:true,x:enemy.x,y:.95,z:enemy.z,vx:Math.sin(a)*action.speed,vy:0,vz:Math.cos(a)*action.speed,life:4,source:{x:enemy.x,z:enemy.z}});}
         }
         if(Math.hypot(enemy.x-this.player.x,enemy.z-this.player.z)<enemy.r+this.player.r)this.hurt(enemy);
         continue;

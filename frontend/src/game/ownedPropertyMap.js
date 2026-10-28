@@ -2,10 +2,12 @@ import { PROPERTY_LOT_BY_CODE, propertyLotDoor } from '../data/propertyLots.js';
 import { RESIDENCE_UNIT_BY_CODE, RESIDENCE_BY_CODE, residenceDoor } from '../data/residences.js';
 import { FARM_PIER } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
+import { homeDoor } from './homeSites.js';
 
 // Only server-confirmed ownership gets a badge. Never invent a location for an unplaced house.
-export function ownedPropertyMapPlaces(parcels = []) {
-  return parcels.filter(p => p.status === 'MINE' && ['HOME','APARTMENT','OFFICETEL','FARM'].includes(p.propertyClass)
+// mine: 내 부동산 목록 — 배치형 단독주택(homeSite)은 매물 목록에 없어서 여기서 놓은 자리(문 앞)로 표시
+export function ownedPropertyMapPlaces(parcels = [], mine = []) {
+  return [...parcels.filter(p => p.status === 'MINE' && ['HOME','APARTMENT','OFFICETEL','FARM'].includes(p.propertyClass)
     && (p.propertyClass !== 'FARM' || p.parcelCode === 'FARMISLAND')).map(p => {
     const lot=PROPERTY_LOT_BY_CODE.get(p.parcelCode);
     const unit=RESIDENCE_UNIT_BY_CODE.get(p.parcelCode),building=unit&&RESIDENCE_BY_CODE.get(unit.building);
@@ -15,7 +17,11 @@ export function ownedPropertyMapPlaces(parcels = []) {
     return {id:`owned-property:${p.parcelCode}`,parcelCode:p.parcelCode,name:p.name,
       cat:p.propertyClass==='FARM'?'내 농장섬':'내 집',aliases:['내 집','내 부동산'],
       buildingCode:building?.code,buildingName:building?.name,placed:!!point,x:point?.x??null,z:point?.z??null};
-  });
+  }), ...mine.filter(m => m.homeSite && !m.releasedAt).map(m => {
+    const p=m.placement,door=p&&homeDoor(p.x,p.z,p.rot);
+    return {id:`owned-property:${m.parcelCode}`,parcelCode:m.parcelCode,name:m.name,cat:'내 집',aliases:['내 집','내 부동산'],
+      placed:!!door,x:door?.retX??null,z:door?.retZ??null};
+  })];
 }
 
 export function mapPlacesWithOwnedHomes(places, homes) {

@@ -18,6 +18,7 @@ import com.ssafy.seoulisland.story.MainStoryDtos.StepCompletion;
 import com.ssafy.seoulisland.story.MainStoryDtos.Phase;
 import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
 import com.ssafy.seoulisland.story.MainStoryDtos.SideMission;
+import com.ssafy.seoulisland.admin.AdminGuard;
 
 @Service
 public class MainStoryService {
@@ -26,13 +27,16 @@ public class MainStoryService {
     private final PlaceDiscoveryService discoveries;
     private final StoryProgressionService progression;
     private final boolean casinoEnabled;
+    private final AdminGuard admins;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
-            StoryProgressionService progression, @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
+            StoryProgressionService progression, AdminGuard admins,
+            @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
         this.progression = progression;
+        this.admins = admins;
         this.casinoEnabled = casinoEnabled;
     }
 
@@ -86,7 +90,7 @@ public class MainStoryService {
         List<Integer> pendingCompletions = pendingCompletionChapters(playerId, row);
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                phases(row), unlockedContent(row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
+                phases(row), unlockedContent(playerId, row), rewards, pendingCompletions, sideMissions(row, steps), coinBalance, features.kimssafyTutorial());
     }
 
     @Transactional
@@ -159,6 +163,13 @@ public class MainStoryService {
         if (row.chapter() >= 6) result.addAll(List.of("CLUE_HUNT", "LANDMARK_EXPLORATION"));
         if ("COMPLETED".equals(row.status())) result.addAll(List.of("SECRET_STUDIO", "DEMO_DAY"));
         return List.copyOf(result);
+    }
+
+    private List<String> unlockedContent(UUID playerId, Row row) {
+        if (!admins.isActiveAdminPlayer(playerId)) return unlockedContent(row);
+        return List.of("MAIN_STORY", "KIMSSAFY", "MAP", "FISHING", "FARMING", "DELIVERY", "MINIGAMES",
+                "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE", "NPC_INVITES",
+                "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
     }
 
     private List<SideMission> sideMissions(Row row, List<StepCompletion> steps) {

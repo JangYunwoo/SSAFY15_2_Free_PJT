@@ -101,6 +101,14 @@ class GitLabLoginTest {
         return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> getGame(String path, String cookie) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
+        if (cookie != null) {
+            b.header("Cookie", cookie);
+        }
+        return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private static String cookie(HttpResponse<?> res, String fallback) {
         return res.headers().firstValue("Set-Cookie").map(c -> c.split(";", 2)[0]).orElse(fallback);
     }
@@ -132,6 +140,42 @@ class GitLabLoginTest {
     }
 
     @Test
+    @DisplayName("게임 OAuth 설정이 없으면 활성화된 관리자 GitLab 앱으로 일반 회원 로그인을 이어 간다")
+    void gameLoginFallsBackToAdminOAuthApplication() throws Exception {
+        HttpResponse<String> config = getGame("/api/v1/auth/gitlab/config", null);
+        assertThat(config.statusCode()).isEqualTo(200);
+        assertThat(config.body()).contains("\"enabled\":true");
+
+        HttpResponse<String> gameStart = getGame("/api/v1/auth/gitlab/start", null);
+        assertThat(gameStart.statusCode()).isEqualTo(302);
+        assertThat(gameStart.headers().firstValue("Location").orElseThrow())
+                .isEqualTo("/api/v1/admin/auth/gitlab/start?target=game");
+
+        USER.set("gameplayer");
+        HttpResponse<String> oauthStart = get("/api/v1/admin/auth/gitlab/start?target=game", null);
+        String location = oauthStart.headers().firstValue("Location").orElseThrow();
+        Matcher matcher = Pattern.compile("state=([0-9a-f]+)").matcher(location);
+        assertThat(matcher.find()).isTrue();
+        String consoleCookie = cookie(oauthStart, null);
+
+        HttpResponse<String> callback = get(
+                "/api/v1/admin/auth/gitlab/callback?code=abc&state=" + matcher.group(1), consoleCookie);
+        assertThat(callback.statusCode()).isEqualTo(302);
+        assertThat(callback.headers().firstValue("Location").orElseThrow()).isEqualTo("/");
+        String gameCookie = callback.headers().allValues("Set-Cookie").stream()
+                .map(value -> value.split(";", 2)[0])
+                .filter(value -> value.startsWith("SEOULISLAND_SESSION="))
+                .findFirst().orElseThrow();
+
+        HttpResponse<String> me = getGame("/api/v1/me", gameCookie);
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(me.body()).contains("gameplay");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM auth_identities WHERE provider='GITLAB' AND provider_subject='gameplayer'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("허용 목록의 GitLab 사용자는 관리자 세션을 받고, 다시 로그인해도 같은 운영자 계정이다")
     void 허용된_사용자() throws Exception {
         Login first = login("teamone", false);
@@ -140,6 +184,13 @@ class GitLabLoginTest {
         assertThat(LAST_TOKEN_FORM.get()).contains("code=abc").contains("client_secret=test-secret").contains("grant_type=authorization_code");
         assertThat(get("/api/v1/admin/audit?limit=1", first.cookie()).statusCode()).isEqualTo(200);
         assertThat(first.cookie()).startsWith("SEOULISLAND_ADMIN_SESSION=");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM player_vehicle_models pvm
+                  JOIN players p ON p.id = pvm.player_id
+                  JOIN auth_identities ai ON ai.account_id = p.account_id
+                 WHERE ai.provider = 'GITLAB' AND ai.provider_subject = 'teamone'
+                   AND pvm.model_code = 'racing-f1'
+                """, Long.class)).isEqualTo(1);
         // 게임 쪽 요청(헤더 없음)에는 콘솔 로그인이 안 따라간다
         HttpResponse<String> game = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
                 .header("Cookie", first.cookie()).GET().build(), HttpResponse.BodyHandlers.ofString());
@@ -149,6 +200,13 @@ class GitLabLoginTest {
         assertThat(get("/api/v1/admin/audit?limit=1", again.cookie()).statusCode()).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_identities WHERE provider = 'GITLAB' AND provider_subject = 'teamone'",
                 Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM business_operations bo
+                  JOIN players p ON p.id = bo.actor_player_id
+                  JOIN auth_identities ai ON ai.account_id = p.account_id
+                 WHERE ai.provider = 'GITLAB' AND ai.provider_subject = 'teamone'
+                   AND bo.operation_type = 'ADMIN_F1_GRANT'
+                """, Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 SELECT p.nickname FROM players p JOIN auth_identities ai ON ai.account_id = p.account_id
                  WHERE ai.provider = 'GITLAB' AND ai.provider_subject = 'teamone'

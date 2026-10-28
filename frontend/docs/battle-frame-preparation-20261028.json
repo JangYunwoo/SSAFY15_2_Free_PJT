@@ -1,0 +1,141 @@
+{
+  "date": "2026-10-28",
+  "base": "186a074930a3ec8dfa87940d6018de01bd106945",
+  "beforeWarmupSource": "10e4418a7ccef95e2011a304bd1556461c90501c",
+  "method": "Same real Three r186.1 renderer and production assets, local fixture room accepted by matching rule/map versions, 1280x720 high quality, Intel Arc integrated D3D11, Chromium 1234; three fresh pages in sequential before/after browser processes. No video, screenshots only after timing, no profiler during comparison. 30 initial gun renders + 600 steady renders per trial. Unit tests and build completed before comparison.",
+  "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "variants": {
+    "release-before": {
+      "trials": [
+        {
+          "firstMaxMs": 457.89999997615814,
+          "lazyProgramQueries": 4,
+          "steadySamples": 600,
+          "steadyMeanMs": 9.312166666388512,
+          "steadyP95Ms": 13.699999988079071,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "initialGeometries": 131,
+          "firstUseNewGeometries": 3,
+          "gpuPrepared": false,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 24.80000001192093,
+          "lazyProgramQueries": 4,
+          "steadySamples": 600,
+          "steadyMeanMs": 4.256500001053015,
+          "steadyP95Ms": 7.400000035762787,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "initialGeometries": 131,
+          "firstUseNewGeometries": 3,
+          "gpuPrepared": false,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 24.399999976158142,
+          "lazyProgramQueries": 4,
+          "steadySamples": 600,
+          "steadyMeanMs": 4.031833333671093,
+          "steadyP95Ms": 7.5,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 40,
+          "initialGeometries": 131,
+          "firstUseNewGeometries": 3,
+          "gpuPrepared": false,
+          "firstPerson": true,
+          "gunVisible": true
+        }
+      ],
+      "errors": [],
+      "meanRenderMs": 5.866833333704207
+    },
+    "release-after": {
+      "trials": [
+        {
+          "firstMaxMs": 4.699999988079071,
+          "lazyProgramQueries": 0,
+          "steadySamples": 600,
+          "steadyMeanMs": 2.1673333316047985,
+          "steadyP95Ms": 3.300000011920929,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 42,
+          "initialGeometries": 162,
+          "firstUseNewGeometries": 0,
+          "gpuPrepared": true,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 12.300000011920929,
+          "lazyProgramQueries": 0,
+          "steadySamples": 600,
+          "steadyMeanMs": 7.604500000278155,
+          "steadyP95Ms": 11.100000023841858,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 42,
+          "initialGeometries": 162,
+          "firstUseNewGeometries": 0,
+          "gpuPrepared": true,
+          "firstPerson": true,
+          "gunVisible": true
+        },
+        {
+          "firstMaxMs": 16.600000023841858,
+          "lazyProgramQueries": 0,
+          "steadySamples": 600,
+          "steadyMeanMs": 7.113166666428248,
+          "steadyP95Ms": 9.599999964237213,
+          "drawCalls": 344,
+          "triangles": 1367742,
+          "programs": 42,
+          "initialGeometries": 162,
+          "firstUseNewGeometries": 0,
+          "gpuPrepared": true,
+          "firstPerson": true,
+          "gunVisible": true
+        }
+      ],
+      "errors": [],
+      "meanRenderMs": 5.6283333327704
+    }
+  },
+  "limits": [
+    "Local fixture isolates graphics, not live multiplayer or server latency.",
+    "The first browser trial is colder than later trials; raw individual results are retained.",
+    "This hardware already reaches its 120Hz presentation cadence; render CPU time is not equivalent to total frame time or FPS.",
+    "Natural production matches use different bot trajectories and are supplemental verification, not a controlled performance experiment.",
+    "Steady CPU times varied widely across trials; no reliable steady-state CPU improvement percentage is claimed."
+  ],
+  "effectsRegression": {
+    "beforeCommit": "0912b4df",
+    "before": [
+      {
+        "lazyQueries": 2,
+        "newGeometries": 1
+      }
+    ],
+    "after": [
+      {
+        "lazyQueries": 0,
+        "newGeometries": 0
+      },
+      {
+        "lazyQueries": 0,
+        "newGeometries": 0
+      },
+      {
+        "lazyQueries": 0,
+        "newGeometries": 0
+      }
+    ]
+  }
+}

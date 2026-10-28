@@ -16,6 +16,9 @@ const MESSAGES = {
   ALREADY_OWNED: '이미 가진 집이에요',
   PARCEL_SOLD: '다른 주민이 먼저 산 집이에요',
   PARCEL_NOT_FOR_SALE: '지금은 팔지 않는 집이에요',
+  HOME_LIMIT_REACHED: '단독주택은 한 사람당 한 채만 가질 수 있어요',
+  PROPERTY_LIMIT_REACHED: '부동산은 5개까지 가질 수 있어요',
+  INVALID_HOME_LOOK: '고를 수 없는 색이에요',
 };
 
 export class Loans {
@@ -41,6 +44,7 @@ export class Loans {
   }
 
   mortgage(parcelId, loanAmount) { return this.send(`m:${parcelId}:${loanAmount}`, (k) => this.api.mortgage(parcelId, loanAmount, k), '대출을 받지 못했어요'); }
+  mortgageHome(look, loanAmount) { return this.send(`mh:${look.roof}:${look.wall}:${loanAmount}`, (k) => this.api.mortgageHome(look, loanAmount, k), '대출을 받지 못했어요'); }
   cash(propertyId, amount) { return this.send(`c:${propertyId}:${amount}`, (k) => this.api.cash(propertyId, amount, k), '대출을 받지 못했어요'); }
   repay(loanId, amount) { return this.send(`r:${loanId}:${amount}`, (k) => this.api.repay(loanId, amount, k), '갚지 못했어요'); }
 }

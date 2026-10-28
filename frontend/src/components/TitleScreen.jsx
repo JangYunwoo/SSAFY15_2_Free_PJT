@@ -4,6 +4,7 @@ import { authApi } from '../api/authApi.js';
 import { ui, useUi, toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 import AuthScreen from './AuthScreen.jsx';
+import { authEntryTarget, authenticatedAccount } from '../game/authShortcut.js';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 서울섬 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
@@ -19,46 +20,55 @@ const TYPE_SPEED = 38; // 초당 글자 수
 
 export default function TitleScreen({ engine }) {
   const [view, setView] = useState('menu'); // menu | intro | login | signup
+  const [gitlabEnabled, setGitlabEnabled] = useState(null);
   useUi((s) => s.player);
   const saved = engine.saved();
   const online = null;
-  const account = useUi((s) => s.account); // { nickname } · 로그인 안 했으면 null
+  const rawAccount = useUi((s) => s.account);
+  const account = authenticatedAccount(rawAccount); // 만료된 세션도 로그인 화면을 다시 보여 준다
   // 다른 곳에서 "이 화면을 열어 줘" (로그인 풀림 → 다시 로그인)
   const want = useUi((s) => s.titleView);
-  useEffect(() => { if (want) { setView(want); ui.set({ titleView: null }); } }, [want]);
+  useEffect(() => {
+    if (!want) return;
+    if (want !== 'auth') { setView(want); ui.set({ titleView: null }); return; }
+    const target = authEntryTarget();
+    ui.set({ titleView: null });
+    setView(target);
+  }, [want]);
+  useEffect(() => { authApi.gitlabConfig().then((v) => setGitlabEnabled(v.enabled === true)).catch(() => setGitlabEnabled(null)); }, []);
 
   const signedIn = (me) => engine.adoptAccount(me);
   const logout = async () => {
     sfx.click();
     try { await authApi.logout(); engine.endSession(); toast('로그아웃했어요'); } catch (e) { toast(e.message); }
   };
-  // 가입했으면 냥시장 소개 → 주민 만들기, 로그인했으면 이어하기(저장이 있으면) 또는 주민 만들기
   const afterAuth = async (me, joined) => {
-    await signedIn(me); // 서버에서 프로필(생김새·위치 등)을 받아 온 뒤에 이어하기
+    await signedIn(me);
     if (joined) { setView('intro'); return; }
     setView('menu');
     if (engine.saved()) engine.continueGame(); else engine.startNew();
   };
-
   const startIntro = () => { sfx.unlock(); sfx.open(); setView('intro'); };
 
   if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
   if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
-  return <Menu engine={engine} saved={saved} online={online} account={account} onAuth={(m) => { sfx.unlock(); sfx.click(); setView(m); }} onLogout={logout}
+  return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
+    onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout}
     onNew={saved ? () => engine.startNew() : startIntro} />;
 }
 
-function Menu({ engine, saved, online, account, onAuth, onLogout, onNew }) {
+function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew }) {
   // Enter: 이어하기(저장이 있으면) 또는 시작하기
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Enter' || e.repeat) return;
       e.preventDefault();
+      if (!account) return;
       if (saved) engine.continueGame(); else onNew();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [engine, saved, onNew]);
+  }, [engine, saved, account, onNew]);
 
   return (
     <section id="titleScreen" className="screen">
@@ -68,7 +78,7 @@ function Menu({ engine, saved, online, account, onAuth, onLogout, onNew }) {
         <i className="title-heart" aria-hidden="true">♥</i>
       </div>
       <div className="title-menu">
-        {saved && (
+        {account && saved && (
           <button type="button" className="title-card" onClick={() => engine.continueGame()}>
             <Portrait look={saved.look} size={58} />
             <span className="title-card-text">
@@ -79,18 +89,17 @@ function Menu({ engine, saved, online, account, onAuth, onLogout, onNew }) {
             <span className="title-card-go" aria-hidden="true">▶</span>
           </button>
         )}
-        <button type="button" className={`btn big ${saved ? '' : 'green'} title-start`} onClick={onNew}>
-          {account ? '회원 모습 고르기' : saved ? '새 손님으로 체험하기' : '손님으로 체험하기'}
-        </button>
-        {!account && <p className="title-note">손님 데이터는 이 브라우저에 저장돼요. 과일 퀘스트와 회원 잔액은 로그인 후 이용할 수 있어요.</p>}
+        {account && <button type="button" className={`btn big ${saved ? '' : 'green'} title-start`} onClick={onNew}>회원 모습 고르기</button>}
+        {!account && <p className="title-note">{gitlabEnabled === true
+          ? '아이디·비밀번호 또는 GitLab 계정으로 로그인할 수 있어요.'
+          : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}
         <div className="title-account">
           {account ? (
-            <span className="pill who">👤 <b>{account.nickname}</b> 님 {!account.authenticated && <button type="button" className="link-btn" onClick={() => onAuth('login')}>다시 로그인</button>} <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
+            <span className="pill who">👤 <b>{account.nickname}</b> 님 <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
           ) : (
-            <>
-              <button type="button" className="btn" onClick={() => onAuth('login')}>로그인</button>
+            <><button type="button" className="btn" onClick={() => onAuth('login')}>아이디 로그인</button>
               <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button>
-            </>
+              {gitlabEnabled === true && <button type="button" className="btn green" onClick={() => location.assign('/api/v1/auth/gitlab/start')}>GitLab로 로그인 · 가입</button>}</>
           )}
         </div>
         {online && (
@@ -100,7 +109,7 @@ function Menu({ engine, saved, online, account, onAuth, onLogout, onNew }) {
           </p>
         )}
       </div>
-      <p className="title-foot">{saved ? 'Enter 이어하기' : 'Enter 시작'}</p>
+      <p className="title-foot">{account ? (saved ? 'Enter 이어하기' : 'Enter 시작') : '로그인이 필요해요'}</p>
     </section>
   );
 }

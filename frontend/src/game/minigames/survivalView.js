@@ -16,3 +16,19 @@ export function movementFromView(x, z, yaw) {
 export function viewDirection(yaw, pitch) {
   return { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
 }
+
+export const REAR_ENEMY_WARNING_RANGE = 5;
+// Rear three compass sectors; retain only the closest living enemy per direction.
+export function rearEnemyThreats(enemies, player, yaw, range = REAR_ENEMY_WARNING_RANGE) {
+  const sectors = new Map();
+  for (const enemy of enemies || []) {
+    if (!(enemy.hp > 0)) continue;
+    const distanceSq = (enemy.x - player.x) ** 2 + (enemy.z - player.z) ** 2;
+    if (distanceSq > range * range) continue;
+    const direction = threatDirection(enemy, player, yaw);
+    if (direction.sector < 3 || direction.sector > 5) continue;
+    const previous = sectors.get(direction.sector);
+    if (!previous || distanceSq < previous.distanceSq) sectors.set(direction.sector, { ...direction, distanceSq, marker: { kind: 'nearby', hit: false, until: Infinity } });
+  }
+  return [...sectors.values()];
+}

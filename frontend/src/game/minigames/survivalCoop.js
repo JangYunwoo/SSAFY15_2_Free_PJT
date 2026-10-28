@@ -8,6 +8,7 @@ import { buildDrawnBlaster, validateBlaster } from './drawnBlaster.js';
 import { attachDrawnScope } from './drawnScope.js';
 import { survivalClock } from './survivalView.js';
 import { rewardButton } from './survivalRewards.js';
+import { BOSS_RULES } from './survivalBoss.js';
 
 const STATE = { alive: '전투 중', down: '기절 · 구조 대기', upgrading: '강화 선택 중 · 무적' };
 const node = (tag, text, cls) => { const el = document.createElement(tag); if (text) el.textContent = text; if (cls) el.className = cls; return el; };
@@ -24,7 +25,7 @@ export class SurvivalCoopGame extends SurvivalGame {
     const epoch = (this.lobbyEpoch || 0) + 1; this.lobbyEpoch = epoch;
     this.state = 'lobby'; this.firstPerson = false; this.firing = false; this.rescuing = false; this.localMenu = false; this.upgradeKey = null;
     this.releaseLook(); this.viewRig.visible = false; this.clearCombat(); this.clearFriends(); countdown(null);
-    miniHud({ title: this.meta.title, showTimer: false, maxHearts: 0, score: 0, combo: '', hint: '2~4명 협동 · 개인 경험치 · E를 3초 눌러 구조' });
+    miniHud({ title: this.meta.title, showTimer: false, maxHearts: 0, score: 0, combo: '', hint: '2~6명 협동 · 개인 경험치 · E를 3초 눌러 구조' });
     if (this.client) { await this.client.leave().catch(() => {}); if (epoch !== this.lobbyEpoch) return; }
     this.snapshot = null; this.lobbySignature = ''; this.connection = 'off'; this.lobbyError = ''; this.roomItems = []; this.busy = false;
     this.client = new SurvivalClient({ onRoom: (room) => { if (epoch === this.lobbyEpoch) this.receiveRoom(room); }, onStatus: (status) => {
@@ -63,7 +64,7 @@ export class SurvivalCoopGame extends SurvivalGame {
       panel.append(node('p', this.connection === 'online' ? '모두 준비한 뒤 방장이 시작할 수 있어요.' : '연결 중이에요. 끊기면 최대 30초 동안 다시 연결해요.'));
     } else {
       const name = node('input'); name.placeholder = '방 이름 (선택)'; name.maxLength = 30; name.setAttribute('aria-label', '게임방 이름');
-      const capacity = node('select'); capacity.setAttribute('aria-label', '최대 인원'); for (const n of [2, 3, 4]) { const option = node('option', `${n}명`); option.value = String(n); capacity.append(option); } capacity.value = '4'; panel.append(name, capacity);
+      const capacity = node('select'); capacity.setAttribute('aria-label', '최대 인원'); for (const n of [2, 3, 4, 5, 6]) { const option = node('option', `${n}명`); option.value = String(n); capacity.append(option); } capacity.value = '6'; panel.append(name, capacity);
       const create = node('button', '새 게임방 만들기', 'btn green'); create.disabled = this.busy; create.onclick = () => this.roomAction(() => this.client.create({ name: name.value, capacity: Number(capacity.value), art: this.art, look: this.ctx.save.look })); panel.append(create);
       const refresh = node('button', '방 목록 새로고침', 'btn'); refresh.disabled = this.busy; refresh.onclick = () => this.refreshRooms(); panel.append(refresh);
       const list = node('div', '', 'survival-room-list');
@@ -87,7 +88,7 @@ export class SurvivalCoopGame extends SurvivalGame {
     this.me = me; this.state = room.phase === 'countdown' ? 'countdown' : room.phase === 'finished' ? this.state : 'play';
     this.model = { player: { x: me.x, z: me.z }, enemies: room.enemies || [], bullets: room.bullets || [], kills: me.kills, xp: me.xp, needXp: me.needXp, hp: me.hp, maxHp: me.maxHp, elapsed: room.elapsed, level: me.level, weapon: { damage: 1.5 }, damage: me.damage, burstCount: me.burstCount, pellets: me.pellets, fireRate: me.fireRate, dashCooldown: me.dashCooldown };
     this.hearts = me.hp; this.maxHearts = me.maxHp; this.score = me.kills * 10;
-    Object.assign(this.model,{pierce:me.pierce||0,ricochet:me.ricochet||0,blast:me.blast||0,bossKills:room.bossKills||0,nextBossAt:room.enemies.some((e)=>e.type==='boss')?Infinity:room.elapsed+(room.nextBossIn??180)});
+    Object.assign(this.model,{crit:me.crit||0,range:me.range||0,dash:me.dash||0,sustain:me.sustain||0,pierce:me.pierce||0,ricochet:me.ricochet||0,blast:me.blast||0,bossKills:room.bossKills||0,nextBossAt:room.enemies.some((e)=>e.type==='boss')?Infinity:room.elapsed+(room.nextBossIn??BOSS_RULES.interval)});
     miniHud({ maxHearts: me.maxHp });
     if (room.phase === 'countdown') countdown(Math.max(1, Math.ceil(room.countdown))); else countdown(null);
     for (const event of room.events || []) {
@@ -95,7 +96,7 @@ export class SurvivalCoopGame extends SurvivalGame {
       if (event.type === 'hurt') { this.damageUntil = this.model.elapsed + .25; sfx.hurt(); }
       if (['hurt', 'threat'].includes(event.type) && event.source) this.addThreat(event.source, event.type === 'hurt');
       if(event.type==='blast')this.addBlast(event);
-      if(event.type==='bossStart')toast('보스 출현! 공격 예고를 피하고 약점이 열리면 공격하세요.');
+      if(event.type==='bossStart'){this.clearBossWave();toast('보스전 시작! 일반 몹이 사라졌어요. 공격 예고를 피하세요.');}
       if(event.type==='bossDefeated')toast('보스 격파! 각자 특수 탄환을 선택할 수 있어요.');
     }
     if (me.state !== 'alive') { this.firing = false; this.rescuing = false; this.setScoped(false); }
@@ -105,6 +106,7 @@ export class SurvivalCoopGame extends SurvivalGame {
     if (room.phase === 'finished' && this.state !== 'done') this.finish();
   }
   setupTeamHud() {
+    this.teamRows = new Map();
     this.teamLabel = node('div', '', 'survival-team'); this.teamLabel.setAttribute('aria-label', '협동 생존 팀 상태');
     this.actionLabel = node('div', '', 'survival-coop-action'); this.actionLabel.setAttribute('role', 'status');
     document.getElementById('miniOverlay').append(this.teamLabel, this.actionLabel);
@@ -158,19 +160,34 @@ export class SurvivalCoopGame extends SurvivalGame {
     if (this.me.state === 'down') this.camera.position.y = .45;
     this.viewRig.visible = this.me.state === 'alive' && !this.scoped;
     this.flashTime = Math.max(0, (this.flashTime || 0) - dt); this.flash.visible = this.flashTime > 0 && !this.scoped && this.me.state === 'alive'; this.flash.position.copy(this.muzzleWorld);
-    this.syncMeshes(); this.syncFriends(dt, t); this.renderHud();
-    if (!this.localMenu && !this.upgradeKey) { this.paintThreats(); this.renderSurvivalStatus(); this.paintTeam(); if (this.hitVignette) this.hitVignette.style.opacity = this.model.elapsed < this.damageUntil ? '1' : '0'; }
+    this.syncMeshes(); this.syncFriends(dt, t);
+    // Text/React HUD follows server snapshots; transforms and warnings remain frame smooth.
+    if (this.hudSnapshot !== this.snapshot || this.hudTeamLabel !== this.teamLabel) {
+      this.hudSnapshot = this.snapshot; this.hudTeamLabel = this.teamLabel;
+      this.renderHud();
+      if (!this.localMenu && !this.upgradeKey) { this.renderSurvivalStatus(); this.paintTeam(); }
+    }
+    if (!this.localMenu && !this.upgradeKey) { this.paintThreats(); if (this.hitVignette) this.hitVignette.style.opacity = this.model.elapsed < this.damageUntil ? '1' : '0'; }
   }
   renderSurvivalStatus() {
     if (!this.statusLabel || !this.model) return;
     const me = this.me;
-    this.statusLabel.textContent = this.snapshot ? `생존 ${survivalClock(this.model.elapsed)} · 위험도 ${this.snapshot.stage} · ${me?.burstCount || 1}연사 × ${me?.pellets || 1}발 · 관통 ${me?.pierce||0} / 도탄 ${me?.ricochet||0} / 폭발 ${me?.blast||0}${this.model.enemies.some((e)=>e.type==='boss')?'':` · 다음 보스 ${survivalClock(Math.ceil(this.snapshot.nextBossIn??180))}`}${this.connection !== 'online' ? ' · 재접속 중 (캐릭터는 맵에 남아요)' : ''}` : '';
+    this.statusLabel.textContent = this.snapshot ? `생존 ${survivalClock(this.model.elapsed)} · 위험도 ${this.snapshot.stage} · ${me?.burstCount || 1}연사 × ${me?.pellets || 1}발 · 관통 ${me?.pierce||0} / 도탄 ${me?.ricochet||0} / 폭발 ${me?.blast||0}${this.model.enemies.some((e)=>e.type==='boss')?'':` · 다음 보스 ${survivalClock(Math.ceil(this.snapshot.nextBossIn??BOSS_RULES.interval))}`}${this.connection !== 'online' ? ' · 재접속 중 (캐릭터는 맵에 남아요)' : ''}` : '';
   }
   paintTeam() {
     if (!this.teamLabel || !this.snapshot) return;
-    this.teamLabel.replaceChildren(...this.snapshot.players.map((p) => node('div', `${p.name}${p.id === this.snapshot.you ? ' (나)' : ''} · Lv.${p.level} · ♥ ${p.hp}/${p.maxHp} · ${p.connected ? STATE[p.state] : '재접속 대기'}`)));
+    const members = new Set();
+    for (const p of this.snapshot.players) {
+      members.add(p.id);
+      let row = this.teamRows.get(p.id);
+      if (!row) { row = node('div'); this.teamRows.set(p.id, row); this.teamLabel.append(row); }
+      const text = `${p.name}${p.id === this.snapshot.you ? ' (나)' : ''} · Lv.${p.level} · ♥ ${p.hp}/${p.maxHp} · ${p.connected ? STATE[p.state] : '재접속 대기'}`;
+      if (row.textContent !== text) row.textContent = text;
+    }
+    for (const [id, row] of this.teamRows) if (!members.has(id)) { row.remove(); this.teamRows.delete(id); }
     const rescuer = this.snapshot.players.find((p) => p.reviveTarget === this.snapshot.you);
-    this.actionLabel.textContent = this.me.state === 'down' ? `기절했어요. 동료의 구조를 기다려요.${rescuer ? ` · 구조 ${Math.round(rescuer.reviveProgress * 100)}%` : ''}` : this.me.reviveTarget ? `동료 구조 중 ${Math.round(this.me.reviveProgress * 100)}% · E를 계속 누르세요` : this.snapshot.players.some((p) => p.state === 'down' && Math.hypot(p.x - this.me.x, p.z - this.me.z) <= 2) ? 'E를 3초간 눌러 동료 구조' : '';
+    const action = this.me.state === 'down' ? `기절했어요. 동료의 구조를 기다려요.${rescuer ? ` · 구조 ${Math.round(rescuer.reviveProgress * 100)}%` : ''}` : this.me.reviveTarget ? `동료 구조 중 ${Math.round(this.me.reviveProgress * 100)}% · E를 계속 누르세요` : this.snapshot.players.some((p) => p.state === 'down' && Math.hypot(p.x - this.me.x, p.z - this.me.z) <= 2) ? 'E를 3초간 눌러 동료 구조' : '';
+    if (this.actionLabel.textContent !== action) this.actionLabel.textContent = action;
   }
   syncFriends(dt, t) {
     const alive = new Set();
@@ -193,9 +210,9 @@ export class SurvivalCoopGame extends SurvivalGame {
       if (weapon) { avatar.joints.handR.getWorldPosition(weapon.mesh.position); weapon.mesh.rotation.set(0, Math.PI - p.yaw, 0); weapon.mesh.visible = p.state !== 'down'; }
       shield.visible = p.state === 'upgrading';
       if (!label.isConnected && !this.localMenu && !this.upgradeKey) document.getElementById('miniOverlay').append(label);
-      const at = new THREE.Vector3(root.position.x, 2, root.position.z).project(this.camera);
+      const at = (friend.labelPosition ||= new THREE.Vector3()).set(root.position.x, 2, root.position.z).project(this.camera);
       label.hidden = at.z > 1 || at.z < -1 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1 || this.localMenu || !!this.upgradeKey;
-      label.textContent = `${p.name} · ${STATE[p.state]}`; label.style.left = `${(at.x * .5 + .5) * 100}%`; label.style.top = `${(-at.y * .5 + .5) * 100}%`;
+      const text = `${p.name} · ${STATE[p.state]}`; if (label.textContent !== text) label.textContent = text; label.style.left = `${(at.x * .5 + .5) * 100}%`; label.style.top = `${(-at.y * .5 + .5) * 100}%`;
     }
     for (const [id, friend] of this.friends) if (!alive.has(id)) { this.disposeFriend(friend); this.friends.delete(id); }
   }

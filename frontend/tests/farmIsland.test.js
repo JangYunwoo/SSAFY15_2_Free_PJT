@@ -109,13 +109,13 @@ test('island pier layout keeps the Gangwon dock exactly where it was', () => {
   });
 });
 
-test('regular taxi search hides the farm island but keeps mainland piers', () => {
+test('regular taxi search includes the farm island and mainland piers', () => {
   const places = cabPlaces({
     landmarkPins: [{ name: '농장섬', x, z: z - 10 }, { name: '서울 은행', x: 0, z: 0 }],
     interactables: [], stations: [],
     piers: [{ name: '농장섬', land: islandPierLayout(FARM_PIER).land }, { name: '강동', land: GANGDONG_PIER_TARGET }],
   });
-  assert.deepEqual(places.map((place) => place.name), ['서울 은행', '강동 선착장']);
+  assert.deepEqual(places.map((place) => place.name), ["농장섬","서울 은행","농장섬 선착장","강동 선착장"]);
 });
 
 test('the farm shop sits west of the plaza with its door facing the plaza', () => {

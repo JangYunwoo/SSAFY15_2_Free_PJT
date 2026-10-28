@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canDeleteVehicle, deleteConfirmText, firstGarageTab, garageTabs, gradeSummary, hasRoom, PER_GRADE } from '../src/vehicle/ownership.js';
 
-test('등급별 보유 줄: 네 등급 · 5대면 가득', () => {
+test('등급별 보유 줄: 세 등급 · 5대면 가득', () => {
   const rows = gradeSummary({ COMMON: 5, ELITE: 2 });
-  assert.deepEqual(rows.map((r) => r.code), ['COMMON', 'PREMIUM', 'RARE', 'ELITE']);
-  assert.equal(rows[0].name, '일반');
+  assert.deepEqual(rows.map((r) => r.code), ['COMMON', 'PREMIUM', 'ELITE']);
+  assert.equal(rows[0].name, '기본');
   assert.equal(rows[0].full, true);
-  assert.equal(rows[3].count, 2);
-  assert.equal(rows[3].full, false);
+  assert.equal(rows[2].count, 2);
+  assert.equal(rows[2].full, false);
   assert.equal(rows[1].count, 0);
   assert.equal(PER_GRADE, 5);
-  assert.deepEqual(gradeSummary(null).map((r) => r.count), [0, 0, 0, 0]);
+  assert.deepEqual(gradeSummary(null).map((r) => r.count), [0, 0, 0]);
 });
 
 test('자리: 모르면 막지 않음 · 한도에서 막음', () => {

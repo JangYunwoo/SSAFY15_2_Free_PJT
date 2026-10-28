@@ -281,7 +281,13 @@ public class CampaignService {
         db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(player).query(UUID.class).single();
         var result = operations.execute(player, "ADMIN_CAMPAIGN", "campaign:" + id + ":" + player, id + ":" + amount, 200, op -> {
             long before = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
-            long after = before + amount;
+            final long after;
+            try {
+                after = Math.addExact(before, amount);
+            } catch (ArithmeticException e) {
+                throw new ApiProblem(409, "COIN_RANGE_EXCEEDED", "지급 후 벨이 signed 64-bit 범위를 벗어납니다.",
+                        Map.of("balance", Long.toString(before), "amount", Long.toString(amount)));
+            }
             db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
                     .params(after, player).update();
             UUID txId = UUID.randomUUID();

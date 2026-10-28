@@ -159,9 +159,13 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 흥인지문 · 숭례문을 지움 (부지가 시가지로 · 옛 숭례문 자리는 차도 없이)
   // DDP 를 청계천에서 떼어 북쪽으로 (13×6칸 · 옛 부지 남쪽이 잔디 · 청계천이 제 폭): main(서울아레나)과 합쳐 잔디 칸 1896 → 1895 · 길가 장식 1059 → 1110개
   // 뚝섬한강공원 물가 쪽을 보도블록 광장으로 (분수를 물가 가까이 · 자벌레 전망대는 뺌): 잔디 칸 1895 → 1892 · 길가 장식 1110 → 1095개
-  assert.equal(seeded, 1892);
-  assert.equal(props.length, 1095);
-  assert.equal((h >>> 0).toString(16), '70f7c349');
+  // 운전면허시험장 연습 마당을 장내기능시험 코스로 넓힘 (서쪽 · 남쪽 · 북쪽 잔디까지 · 바닥은 포장 대신 잔디 화단): 잔디 칸 1892 → 1911 · 길가 장식 1095 → 1038개
+  // 송파 단독주택 3채 철거(빈 잔디 · 배치형 단독주택 자리)를 main 과 합침: 잔디 칸 1911 그대로 · 길가 장식 1038 → 1050개
+  // 운전면허시험장 뒤 창포원 고지대 (licenseHill.js · 부지 뒤쪽 언덕 띠 바닥을 보도블록 → 잔디): 잔디 칸 1911 → 1914 · 길가 장식 1050 → 1047개
+  // 경동시장을 동쪽 빈 땅까지 23×8칸으로 넓혀 해당 부지 장식과 진입로 주변 소품이 빠짐.
+  assert.equal(seeded, 1909);
+  assert.equal(props.length, 1030);
+  assert.equal((h >>> 0).toString(16), '24f29e58');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
@@ -197,7 +201,7 @@ test('benches, bushes and planters keep off residence footprints and entrance ap
   const w = fakeWorld(true);
   Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
   buildProps(w);
-  assert.ok(RESIDENCE_CLEAR.length >= 10);
+  assert.ok(RESIDENCE_CLEAR.length >= 4); // 아파트 · 오피스텔 (단독주택 3채는 2026-10-26 철거)
   const inside = w.colliders.filter((c) => c.decor && !clearOfResidences(c.x, c.z, c.r));
   assert.deepEqual(inside.map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), []);
 });

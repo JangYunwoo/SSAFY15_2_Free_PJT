@@ -262,6 +262,13 @@ export class IslandNet {
       case 'rc': this.on.rc?.(m); break; // 같은 차 빠른 길 (v3 가 아닌 접속은 JSON)
       case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;
+      case 'name': { // 닉네임 변경 (서버가 커밋 뒤 알림 · 본인 포함): 이름표와 이미 받은 채팅 줄 이름도 바로 바꿈
+        if (typeof m.name !== 'string' || !m.name) break;
+        this.chat = this.chat.map((c) => (c.id === m.id ? { ...c, name: m.name } : c));
+        ui.set({ chat: this.chat });
+        this.on.name?.(m.id, m.name, m.m ?? null);
+        break;
+      }
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
@@ -269,6 +276,7 @@ export class IslandNet {
       case 'emote': this.on.emote?.(m.id, m.e); break;
       case 'fishing': this.on.fishing?.(m.id, m.phase); break;
       case 'lotto': this.on.lotto?.(m); break;
+      case 'home': this.on.home?.(m); break;   // 배치형 단독주택 짓기 · 옮기기(op put) · 팔림(op del) — 섬 모두에게
       case 'npc': this.on.npc?.(m); break;     // LLM NPC 행동 (손 흔들기 · 걷기 · 따라가기)
       case 'casino-jackpot': this.on.casinoJackpot?.(m); break;
       case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)

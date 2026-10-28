@@ -90,6 +90,41 @@ class MvpPostgresTest {
     double spawnX(UUID spawn) { return db.sql("SELECT (position->>'x')::float8 FROM collectible_spawns WHERE id=?").param(spawn).query(Double.class).single(); }
     double spawnZ(UUID spawn) { return db.sql("SELECT (position->>'z')::float8 FROM collectible_spawns WHERE id=?").param(spawn).query(Double.class).single(); }
 
+    @Test void newAccountCanRideToEveryUnvisitedDestinationWithoutStoryProgress() throws Exception {
+        User user = new User(); // Real signup, login, session and CSRF; no story steps completed.
+        var initial = user.call("GET", "/me/place-discoveries", null, null, 200);
+        assertThat(initial.path("restricted").asBoolean()).isTrue();
+        assertThat(db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?")
+                .param(user.player).query(Integer.class).single()).isEqualTo(1);
+        long discovered = db.sql("SELECT count(*) FROM player_place_discoveries WHERE player_id=?")
+                .param(user.player).query(Long.class).single();
+        db.sql("UPDATE players SET coin_balance=100000 WHERE id=?").param(user.player).update();
+        user.standAt(0, 0);
+        var destinations = db.sql("SELECT place_code,display_name,center_x,center_z FROM story_discoverable_places ORDER BY place_code")
+                .query(new org.springframework.jdbc.core.ColumnMapRowMapper()).list();
+        assertThat(destinations).hasSizeGreaterThan(1);
+        long remaining = 100000;
+        for (var destination : destinations) {
+            double x = ((Number)destination.get("center_x")).doubleValue();
+            double z = ((Number)destination.get("center_z")).doubleValue();
+            long fare = TaxiService.fare(Math.hypot(x, z));
+            var body = Map.of("destination", destination.get("display_name"), "fare", fare,
+                    "x", x, "z", z, "placeCode", destination.get("place_code"));
+            String key = UUID.randomUUID().toString();
+            var first = user.write("/taxi-rides", key, body, 201);
+            remaining -= fare;
+            assertThat(first.path("coinBalance").asLong()).isEqualTo(remaining);
+            assertThat(user.write("/taxi-rides", key, body, 201)).isEqualTo(first);
+        }
+        // New frontends no longer need discovery codes, including destinations with offset entrances.
+        user.write("/taxi-rides", "without-discovery-code", Map.of("destination", "미방문 역 출구", "fare", 30, "x", 189.0, "z", 0.0), 201);
+        assertThat(user.balance()).isEqualTo(remaining - 30);
+        assertThat(db.sql("SELECT count(*) FROM player_place_discoveries WHERE player_id=?")
+                .param(user.player).query(Long.class).single()).isEqualTo(discovered);
+        assertThat(db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?")
+                .param(user.player).query(Integer.class).single()).isEqualTo(1);
+    }
+
     @Test void fruit_flow_replay_relogin_and_ledger() throws Exception {
         User u=new User();
         String before=u.sessionId(); u.login();

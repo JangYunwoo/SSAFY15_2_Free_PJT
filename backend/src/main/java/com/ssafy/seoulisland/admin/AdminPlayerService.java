@@ -13,8 +13,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -31,35 +33,35 @@ import tools.jackson.databind.json.JsonMapper;
 public class AdminPlayerService {
 
     private static final int SEARCH_LIMIT = 50;
+    private static final int TITLE_MAX_LENGTH = 20;
+    private static final Pattern TITLE_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final AdminAuditLog audit;
     private final MailService mail;
-    private final AdminProperties limits;
     private final JsonMapper json;
     private final ObjectProvider<Island> island;
-    private final AdminBudget budget;
 
     public AdminPlayerService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
-                              AdminProperties limits, JsonMapper json, ObjectProvider<Island> island, AdminBudget budget) {
+                              JsonMapper json, ObjectProvider<Island> island) {
         this.island = island;
-        this.budget = budget;
         this.db = db;
         this.operations = operations;
         this.audit = audit;
         this.mail = mail;
-        this.limits = limits;
         this.json = json;
     }
 
-    /** 목록 거르기: 전체 · 지금 접속 · 최근 7일 가입 · 베타 테스터 · 관리자 · 정지 */
+    /** 목록 거르기: 기본 활성 계정 · 지금 접속 · 최근 7일 가입 · 베타 테스터 · 관리자 · 정지 · 삭제 · 전체 기록. */
     private static final Map<String, String> FILTERS = Map.of(
-            "online", "EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)",
-            "new", "p.created_at >= now() - interval '7 days'",
-            "beta", "p.beta_tester",
-            "admin", "a.role = 'ADMIN'",
-            "suspended", "a.status = 'SUSPENDED'");
+            "online", "a.status = 'ACTIVE' AND EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)",
+            "new", "a.status = 'ACTIVE' AND p.created_at >= now() - interval '7 days'",
+            "beta", "a.status = 'ACTIVE' AND p.beta_tester",
+            "admin", "a.status = 'ACTIVE' AND a.role = 'ADMIN'",
+            "suspended", "a.status = 'SUSPENDED'",
+            "deleted", "a.status = 'DELETED'",
+            "all", "TRUE");
     /** 목록 순서: 최근 가입 · 오래된 가입 · 잔액 많은 순 · 최근 접속 순 */
     private static final Map<String, String> SORTS = Map.of(
             "recent", "p.created_at DESC",
@@ -68,7 +70,7 @@ public class AdminPlayerService {
             "seen", "last_seen DESC NULLS LAST, p.created_at DESC");
 
     /**
-     * 유저 목록. 검색어가 없으면 전체를 {@code sort} 순서로 {@link #SEARCH_LIMIT} 명씩 ({@code offset} 부터).
+     * 유저 목록. 검색어가 없으면 활성 계정을 {@code sort} 순서로 {@link #SEARCH_LIMIT} 명씩 ({@code offset} 부터).
      * 검색어는 닉네임 일부 · 로그인 id(GitLab id 포함) · 플레이어 id · 섬 공개 번호(지금 섬에 있는 사람만).
      */
     @Transactional(readOnly = true)
@@ -89,9 +91,7 @@ public class AdminPlayerService {
             params.add(query);
         }
         String condition = FILTERS.get(filter == null ? "" : filter);
-        if (condition != null) {
-            where.add(condition);
-        }
+        where.add(condition == null ? "a.status = 'ACTIVE'" : condition);
         String order = SORTS.getOrDefault(sort == null ? "" : sort, SORTS.get("recent"));
         params.add(SEARCH_LIMIT + 1);
         params.add(Math.max(0, offset));
@@ -105,7 +105,7 @@ public class AdminPlayerService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("nickname", rs.getString("nickname"));
-                    m.put("coinBalance", rs.getLong("coin_balance"));
+                    m.put("coinBalance", Long.toString(rs.getLong("coin_balance")));
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
                     Timestamp seen = rs.getTimestamp("last_seen");
                     m.put("lastSeenAt", seen == null ? null : seen.toInstant().toString());
@@ -120,7 +120,32 @@ public class AdminPlayerService {
             UUID exact = id;
             rows.sort((x, y) -> Boolean.compare(exact.equals(y.get("id")), exact.equals(x.get("id"))));
         }
-        return Map.of("players", more ? rows.subList(0, SEARCH_LIMIT) : rows, "hasMore", more);
+        return Map.of(
+                "players", more ? rows.subList(0, SEARCH_LIMIT) : rows,
+                "hasMore", more,
+                "summary", summary(),
+                "updatedAt", Instant.now().toString());
+    }
+
+    /** 관리자 회원 화면 상단에 표시할 현재 계정 현황. 삭제 계정은 활성 수치와 분리한다. */
+    private Map<String, Object> summary() {
+        return db.sql("""
+                SELECT count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER') AS active_users,
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN') AS active_admins,
+                       count(*) FILTER (WHERE a.status = 'DELETED') AS deleted_accounts,
+                       count(*) AS total_accounts,
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER' AND EXISTS (
+                           SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)) AS online_users,
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN' AND EXISTS (
+                           SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)) AS online_admins
+                  FROM players p JOIN accounts a ON a.id = p.account_id
+                """).query((rs, i) -> Map.<String, Object>of(
+                        "activeUsers", rs.getLong("active_users"),
+                        "activeAdmins", rs.getLong("active_admins"),
+                        "onlineUsers", rs.getLong("online_users"),
+                        "onlineAdmins", rs.getLong("online_admins"),
+                        "deletedAccounts", rs.getLong("deleted_accounts"),
+                        "totalAccounts", rs.getLong("total_accounts"))).single();
     }
 
     /**
@@ -139,7 +164,7 @@ public class AdminPlayerService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("nickname", rs.getString("nickname"));
-                    m.put("coinBalance", rs.getLong("coin_balance"));
+                    m.put("coinBalance", Long.toString(rs.getLong("coin_balance")));
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
                     m.put("status", rs.getString("status"));
                     m.put("role", rs.getString("role"));
@@ -154,13 +179,18 @@ public class AdminPlayerService {
         Island live = island.getIfAvailable();
         p.put("publicId", live == null ? null : live.publicIdOf(playerId));
         p.put("live", live == null ? null : live.liveOf(playerId));
+        p.put("customTitle", db.sql("SELECT title_text, color, color_target, updated_at FROM player_custom_titles WHERE player_id = ?")
+                .param(playerId).query((rs, i) -> Map.<String, Object>of(
+                        "title", rs.getString("title_text"), "color", rs.getString("color"),
+                        "colorTarget", rs.getString("color_target"),
+                        "updatedAt", rs.getTimestamp("updated_at").toInstant().toString())).optional().orElse(null));
 
         p.put("ledger", db.sql("""
                 SELECT id, amount, balance_after, reason_type, created_at FROM coin_transactions
                  WHERE player_id = ? ORDER BY created_at DESC, id DESC LIMIT 50
                 """).param(playerId).query((rs, i) -> Map.<String, Object>of(
-                        "id", rs.getObject("id", UUID.class), "amount", rs.getLong("amount"),
-                        "balanceAfter", rs.getLong("balance_after"), "reasonType", rs.getString("reason_type"),
+                        "id", rs.getObject("id", UUID.class), "amount", Long.toString(rs.getLong("amount")),
+                        "balanceAfter", Long.toString(rs.getLong("balance_after")), "reasonType", rs.getString("reason_type"),
                         "createdAt", rs.getTimestamp("created_at").toInstant().toString())).list());
         // 세션마다 가장 오래 머문 장소
         p.put("sessions", db.sql("""
@@ -212,6 +242,54 @@ public class AdminPlayerService {
         return p;
     }
 
+    public record SetTitle(String title, String color, String colorTarget, String reason) {}
+    public record RemoveTitle(String reason) {}
+
+    /** 관리자 지정 칭호는 레이싱·개발 칭호보다 우선한다. */
+    @Transactional
+    public Map<String, Object> setTitle(UUID adminPlayerId, UUID playerId, SetTitle input, String ip) {
+        if (input == null) throw new ApiProblem(400, "INVALID_TITLE", "칭호 내용을 입력해 주세요.");
+        String title = input.title() == null ? "" : input.title().strip();
+        String color = input.color() == null ? "" : input.color().strip();
+        String colorTarget = input.colorTarget() == null ? "TITLE" : input.colorTarget().strip().toUpperCase(Locale.ROOT);
+        String reason = input.reason() == null ? "" : input.reason().strip();
+        if (!colorTarget.equals("TITLE") && !colorTarget.equals("NAME"))
+            throw new ApiProblem(400, "INVALID_COLOR_TARGET", "색 적용 대상은 칭호 또는 이름이어야 해요.");
+        boolean nameOnly = title.isEmpty() && colorTarget.equals("NAME");
+        if ((!nameOnly && title.isEmpty()) || title.codePointCount(0, title.length()) > TITLE_MAX_LENGTH)
+            throw new ApiProblem(400, "INVALID_TITLE", "칭호는 1~20자로 입력하거나 이름만 꾸미기를 선택해 주세요.");
+        if (!TITLE_COLOR.matcher(color).matches())
+            throw new ApiProblem(400, "INVALID_TITLE_COLOR", "이름표 색상은 #RRGGBB 형식이어야 해요.");
+        if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
+        requirePlayer(playerId);
+        db.sql("""
+                INSERT INTO player_custom_titles(player_id, title_text, color, color_target, granted_by, updated_at)
+                VALUES (?, ?, ?, ?, ?, now())
+                ON CONFLICT (player_id) DO UPDATE SET title_text=EXCLUDED.title_text, color=EXCLUDED.color,
+                    color_target=EXCLUDED.color_target,
+                    granted_by=EXCLUDED.granted_by, updated_at=EXCLUDED.updated_at
+                """).params(playerId, title, color.toUpperCase(Locale.ROOT), colorTarget, adminPlayerId).update();
+        audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_SET", "PLAYER", playerId.toString(), reason,
+                Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget), null, ip));
+        return Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget);
+    }
+
+    @Transactional
+    public Map<String, Object> removeTitle(UUID adminPlayerId, UUID playerId, RemoveTitle input, String ip) {
+        String reason = input == null || input.reason() == null ? "" : input.reason().strip();
+        if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
+        requirePlayer(playerId);
+        boolean removed = db.sql("DELETE FROM player_custom_titles WHERE player_id = ?").param(playerId).update() == 1;
+        audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_REMOVE", "PLAYER", playerId.toString(), reason,
+                Map.of("removed", removed), null, ip));
+        return Map.of("removed", removed);
+    }
+
+    private void requirePlayer(UUID playerId) {
+        if (!db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE id = ?)").param(playerId).query(Boolean.class).single())
+            throw new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요.");
+    }
+
     /** 미니게임 기록 상위: 카트 코스별 · 오리배 최고 기록과 판 수, F1 최고 랩 5개 */
     private List<Map<String, Object>> records(UUID playerId) {
         List<Map<String, Object>> out = new ArrayList<>();
@@ -256,7 +334,7 @@ public class AdminPlayerService {
     }
 
     /** mail: 유저에게 폰 메일로 알릴지 (기본 true) */
-    public record Adjust(Long amount, String reason, Boolean mail, String publicReason) {}
+    public record Adjust(Object amount, String reason, Boolean mail, String publicReason) {}
 
     /** 코인 지급(+) · 회수(-). 회수는 잔액까지만. */
     @Transactional
@@ -264,7 +342,10 @@ public class AdminPlayerService {
         if (in == null || in.amount() == null || in.reason() == null || in.reason().isBlank() || in.reason().length() > 500) {
             throw new ApiProblem(400, "INVALID_REQUEST", "금액과 사유(500자 이내)를 넣어 주세요.");
         }
-        long amount = in.amount();
+        long amount = parseAmount(in.amount());
+        if (amount == 0) {
+            throw new ApiProblem(400, "INVALID_AMOUNT", "0이 아닌 금액을 입력해 주세요.");
+        }
         boolean notify = !Boolean.FALSE.equals(in.mail());
         String publicReason = in.publicReason() == null ? null : in.publicReason().strip();
         if (publicReason != null && publicReason.length() > 100) {
@@ -279,20 +360,22 @@ public class AdminPlayerService {
             long after = move.after();
             UUID tx = move.transactionId();
             audit.record(new AdminAuditLog.Entry(adminPlayerId, "COIN_ADJUST", "PLAYER", targetId.toString(),
-                    in.reason().strip(), Map.of("amount", amount, "balanceBefore", before, "balanceAfter", after,
+                    in.reason().strip(), Map.of("amount", Long.toString(amount),
+                            "balanceBefore", Long.toString(before), "balanceAfter", Long.toString(after),
                             "notify", notify), op, ip));
             if (notify) {
                 String title = amount > 0 ? "운영팀이 벨을 보냈어요" : "운영팀이 벨을 회수했어요";
                 String body = (amount > 0 ? "+" : "") + String.format("%,d", amount) + "벨"
                         + (publicReason == null || publicReason.isEmpty() ? "" : " · " + publicReason);
                 mail.send(targetId, MailService.Kind.ADMIN_NOTICE, title, body,
-                        Map.of("type", "COIN", "amount", amount, "balance", after), "admin-coin:" + op);
+                        Map.of("type", "COIN", "amount", Long.toString(amount),
+                                "balance", Long.toString(after)), "admin-coin:" + op);
             }
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("playerId", targetId);
-            res.put("amount", amount);
-            res.put("balanceBefore", before);
-            res.put("balanceAfter", after);
+            res.put("amount", Long.toString(amount));
+            res.put("balanceBefore", Long.toString(before));
+            res.put("balanceAfter", Long.toString(after));
             res.put("transactionId", tx);
             return res;
         });
@@ -301,31 +384,35 @@ public class AdminPlayerService {
     /** 원장 한 줄로 움직인 결과 */
     record CoinMove(long before, long after, UUID transactionId) {}
 
+    static long parseAmount(Object raw) {
+        String value = String.valueOf(raw).strip();
+        if (!value.matches("-?[0-9]+")) throw new ApiProblem(400, "INVALID_AMOUNT", "벨은 정수로 입력해 주세요.");
+        try {
+            long amount = Long.parseLong(value);
+            return amount;
+        } catch (NumberFormatException e) {
+            throw new ApiProblem(400, "COIN_RANGE_EXCEEDED", "벨은 signed 64-bit 정수 범위여야 합니다.");
+        }
+    }
+
     /**
-     * 관리자 코인 이동 한 번: 한도(한 번 · 관리자 하루 · 서버 하루 예산) 확인 → 잔액 잠금 → 원장 {@code ADMIN_ADJUSTMENT}.
+     * 관리자 코인 이동 한 번: 잔액 잠금 → signed 64-bit 범위 확인 → 원장 {@code ADMIN_ADJUSTMENT}.
      * 코인 조정과 우편 첨부가 같이 쓴다. {@link BusinessOperations#execute} 안(같은 트랜잭션)에서 부른다.
      */
     CoinMove applyCoin(UUID adminPlayerId, UUID targetId, long amount, UUID op) {
-        // 관리자 여러 명이 동시에 예산을 보지 않게 줄 세운다
-        budget.lock();
-        Timestamp dayStart = Timestamp.from(QuestService.periodStart(Instant.now()));
-        // 보상 캠페인 지급(ADMIN_CAMPAIGN)은 관리자 한 명 한도가 아니라 서버 예산에서만 센다
-        long adminUsed = db.sql("""
-                SELECT COALESCE(SUM(ABS(ct.amount)), 0) FROM coin_transactions ct
-                  JOIN business_operations bo ON bo.id = ct.business_operation_id
-                 WHERE bo.actor_player_id = ? AND bo.operation_type <> 'ADMIN_CAMPAIGN'
-                   AND ct.reason_type = 'ADMIN_ADJUSTMENT' AND ct.created_at >= ?
-                """).params(adminPlayerId, dayStart).query(Long.class).single();
-        long issued = budget.usedToday();
-        CoinLimits.check(limits, amount, adminUsed, issued);
-
         Long before = db.sql("SELECT coin_balance FROM players WHERE id = ? FOR UPDATE").param(targetId)
                 .query(Long.class).optional()
                 .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
-        long after = before + amount;
+        final long after;
+        try {
+            after = Math.addExact(before, amount);
+        } catch (ArithmeticException e) {
+            throw new ApiProblem(409, "COIN_RANGE_EXCEEDED", "조정 후 벨이 signed 64-bit 범위를 벗어납니다.",
+                    Map.of("balance", Long.toString(before), "amount", Long.toString(amount)));
+        }
         if (after < 0) {
             throw new ApiProblem(409, "INSUFFICIENT_COIN", "잔액보다 많이 회수할 수 없어요.",
-                    Map.of("balance", before));
+                    Map.of("balance", Long.toString(before)));
         }
         db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
                 .params(after, targetId).update();

@@ -56,61 +56,59 @@ test('disabled Kimssafy tutorial falls back to the legacy flow', () => {
 test('an existing account can explicitly opt in before Kimssafy starts the story', async () => {
   const calls = [];
   const story = new MainStory({
-    optIn: async () => { calls.push('opt-in'); return { enabled: true, enrolled: true, currentStep: 'ARRIVE_GANGNAM' }; },
+    optIn: async () => { calls.push('opt-in'); return { enabled: true, enrolled: true, currentStep: 'ARRIVE_GWANGHWAMUN' }; },
   });
   story.setOwner('existing-account');
 
   const snapshot = await story.optIn();
   assert.equal(snapshot.enrolled, true);
-  assert.equal(snapshot.currentStep, 'ARRIVE_GANGNAM');
+  assert.equal(snapshot.currentStep, 'ARRIVE_GWANGHWAMUN');
   assert.deepEqual(calls, ['opt-in']);
 });
 
-test('missing story state defaults to the Gangnam arrival mission', () => {
+test('missing story state defaults to meeting Kimssafy before free exploration', () => {
   const story = new MainStory({});
 
-  assert.match(story.mission().objective, /강남/);
   assert.match(story.mission().objective, /김싸피/);
   story.snapshot = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, assistLevel: 0 };
-  assert.match(story.presentation().speech, /강남/);
   assert.match(story.presentation().speech, /김싸피/);
 });
 
-test('phase one routes through Yuna and the COEX errand before returning to Kimssafy', async () => {
+test('phase one closes exploration tasks and returns to Kimssafy between them', async () => {
   const story = new MainStory({
-    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'CHECK_COEX_POSTER' }),
-    coexPosterChecked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_TO_GANGNAM_LOCAL' }),
+    completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_TOUR' }),
+    mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_MAP' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_LOCAL' }),
   });
-  story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_GANGNAM_LOCAL' };
-  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_job_gangnam-local', label: '유나에게 가는 길 보기' }]);
+  story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
+  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '좋아, 같이 걸어보자' }]);
+  await story.completeTour();
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_TOUR');
+  await story.mapOpened();
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_MAP');
   await story.localNpcTalked();
-  assert.equal(story.get().currentStep, 'CHECK_COEX_POSTER');
-  await story.coexPosterChecked();
-  assert.equal(story.get().currentStep, 'RETURN_TO_GANGNAM_LOCAL');
+  assert.equal(story.get().currentStep, 'RETURN_AFTER_LOCAL');
 });
 
-test('each Gangnam onboarding step exposes one direct route or check action', () => {
+test('each exploration departure uses a natural reply without a forced route', () => {
   const expected = {
-    TALK_TO_GANGNAM_LOCAL: 'main_story_job_gangnam-local',
-    CHECK_COEX_POSTER: 'main_story_gangnam_errand',
-    RETURN_TO_GANGNAM_LOCAL: 'main_story_job_gangnam-local',
-    RETURN_TO_KIMSSAFY: 'main_story_job_kimssafy',
+    TOUR_GWANGHWAMUN: '좋아, 같이 걸어보자',
+    OPEN_MAP: '지도를 열어볼게',
+    TALK_TO_LOCAL: '주민에게 인사하고 올게',
+    DISCOVER_FIRST_PLACE: '직접 찾아보고 올게',
   };
-  for (const [currentStep, action] of Object.entries(expected)) {
+  for (const [currentStep, label] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep,
       phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
     const view = mainStory.presentation();
-    assert.equal(view.buttons[0].action, action);
+    assert.equal(view.buttons[0].action, 'main_story_accept');
+    assert.equal(view.buttons[0].label, label);
     assert.equal(view.mission.eyebrow, '1단계 · 서울 상경');
     assert.match(view.mission.reminder, /완료할 때까지/);
   }
-  mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_GANGNAM_LOCAL',
+  mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
-  assert.match(mainStory.presentation().mission.objective, /연습생 유나/);
-});
-
-test('the COEX dialog action runs the Gangnam errand instead of opening the garage fallback', () => {
-  assert.match(engineSource, /b\.action === 'main_story_gangnam_errand'\) \{ closeDialog\(\); await mainStoryGangnamErrand\(\); return; \}/);
+  assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 서울섬 주민 한 명/);
 });
 
 test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
@@ -129,9 +127,11 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });
 
-test('personal Kimssafy refreshes story progress at a bounded interval', () => {
-  assert.match(engineSource, /mainStoryRefreshAt = now \+ 30_000/);
-  assert.doesNotMatch(engineSource, /mainStoryJourneyAt|now \+ 2500/);
+test('personal Kimssafy follows locally while free-roam distance advances the tour', () => {
+  assert.match(engineSource, /mainStoryJourneyAt = now \+ 2500/);
+  assert.match(engineSource, /keepFollowing\('__main_story_player__'\)/);
+  assert.match(engineSource, /mainStoryTour\.distance >= 18/);
+  assert.match(engineSource, /mainStory\.completeTour\(\)/);
 });
 
 test('livelihood mission names the active job and its four-part progress', () => {
@@ -229,7 +229,7 @@ test('completed story mission switches from repetition to unlocked-content guida
 });
 
 test('a phase transition produces one explicit reward celebration and syncable wallet balance', async () => {
-  const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_TO_KIMSSAFY', coinBalance: 0, pendingCompletionChapters: [] };
+  const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_WITH_DISCOVERY', coinBalance: 0, pendingCompletionChapters: [] };
   const phaseTwo = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', coinBalance: 1_000,
     pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: 1_000 }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] };
   const story = new MainStory({
@@ -287,7 +287,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['강남의 김싸피 만나기', '연습생 유나 만나기', '코엑스 포스터 확인', '유나에게 보고', '김싸피에게 최종 보고'],
+    1: ['김싸피 만나기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '보물 받기'],
     2: ['배달', '미니게임', '낚시', '농사'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
     4: ['집 구매', '가구 배치', '초대 준비', 'AI 주민 대화', '주민 부탁 완료'],

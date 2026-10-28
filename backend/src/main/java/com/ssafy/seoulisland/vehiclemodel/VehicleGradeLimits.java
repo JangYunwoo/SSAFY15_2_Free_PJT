@@ -76,7 +76,7 @@ public class VehicleGradeLimits {
 
     private Map<String, Long> counts(UUID player, UUID ignoreAsset, UUID ignoreDrawn) {
         Map<String, Long> out = new LinkedHashMap<>();
-        for (String g : new String[] {"COMMON", "PREMIUM", "RARE", "ELITE"}) out.put(g, 0L);
+        for (String g : new String[] {"COMMON", "PREMIUM", "ELITE"}) out.put(g, 0L);
         db.sql("""
             SELECT grade, count(*) AS n FROM (
               SELECT %s AS grade

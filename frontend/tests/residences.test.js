@@ -60,7 +60,7 @@ test('residences keep their distance from each other, property lots and landmark
 // 세대: 주택 1 · 아파트 5 (1~5층 층당 1) · 오피스텔 10 (1층 로비, 2~6층 층당 2)
 test('units per building follow the type (house 1, apartment 5, officetel 10) with unique parcel codes', () => {
   const count = (type) => RESIDENCES.filter((b) => b.type === type).map((b) => residenceUnits(b).length);
-  assert.deepEqual(count('house'), [1, 1, 1]);
+  assert.deepEqual(count('house'), []); // 단독주택 3채는 2026-10-26 철거 → 사서 빈 땅에 놓음 (homeSites.js)
   assert.deepEqual(count('apartment'), [5]);
   assert.deepEqual(count('officetel'), [10]);
   const oft = residenceUnits(RESIDENCES.find((b) => b.type === 'officetel'));
@@ -130,7 +130,10 @@ const seeded = [...V63.matchAll(/\('50000000-[^']+','([A-Z0-9-]+)',[\s\S]*?'(\{[
 
 test('every residence unit has a server parcel in V63 with the same code', () => {
   assert.equal(seeded.length, 18);
-  assert.deepEqual(seeded.map((s) => s.code).sort(), RESIDENCE_UNITS.map((u) => u.parcelCode).sort());
+  const units = RESIDENCE_UNITS.map((u) => u.parcelCode);
+  assert.ok(units.every((c) => seeded.some((s) => s.code === c)));
+  // 지도에 없는 V63 세대 = 철거한 단독주택 3채 (마이그레이션 retire_songpa_houses 가 환불 · 판매 중지)
+  assert.deepEqual(seeded.map((s) => s.code).filter((c) => !units.includes(c)).sort(), ['SONGPA-H1-101', 'SONGPA-H2-101', 'SONGPA-H3-101']);
 });
 
 // 기본 가구: 프런트 배치 규칙(방 안·옷장·출입구·서로 안 겹침)과 필지 기본 가구 개수 안 (서버 검사는 PropertyPostgresTest)
@@ -156,4 +159,20 @@ test('unit door labels follow the server status', async () => {
   assert.equal(unitDoorLabel(u, { status: 'MINE' }), '301호 · 내 집 들어가기');
   assert.equal(unitDoorLabel(u, { status: 'AVAILABLE', price: 5200 }), '301호 · 분양 중 5,200벨');
   assert.equal(unitDoorLabel(u, null), '301호 · 모델하우스 둘러보기');
+});
+
+// 서버가 윗층을 더 풀면 (세대가 다 팔림 → 바로 윗층부터 3개 층) 매물 목록의 가장 높은 층만큼 건물 · 엘리베이터 · 세대가 늘어남
+test('released upper floors grow the building, elevator and units from the server listings', async () => {
+  const m = await import('../src/data/residences.js');
+  const b = m.RESIDENCE_BY_CODE.get('SONGPA-OFT1'), base = m.RESIDENCE_TYPES.officetel.floors;
+  assert.equal(m.RESIDENCE_UNIT_BY_CODE.has('SONGPA-OFT1-702'), true, '윗층 세대 코드도 알아봄');
+  assert.equal(m.RESIDENCE_UNIT_BY_CODE.has('SONGPA-OFT1-703'), false, '층당 2세대');
+  assert.equal(m.RESIDENCE_UNIT_BY_CODE.has('SONGPA-OFT1-102'), false, '오피스텔 1층은 로비');
+  assert.deepEqual(m.setResidenceFloors([{ parcelCode: 'SONGPA-OFT1-302' }]), [], '기본보다 낮으면 그대로');
+  assert.deepEqual(m.setResidenceFloors([{ parcelCode: 'SONGPA-OFT1-901' }, { parcelCode: 'SONGPA-OFT1-902' }, { parcelCode: 'JONGNO-301' }]), ['SONGPA-OFT1']);
+  assert.equal(m.residenceType(b).floors, base + 3);
+  assert.equal(m.elevatorFloors(b)[0].note, '901·902호');
+  assert.equal(m.residenceUnits(b).length, (base + 3 - 1) * 2);
+  assert.deepEqual(m.setResidenceFloors([]), [], '로그아웃해도 줄지 않음');
+  assert.equal(m.residenceType(b).floors, base + 3);
 });

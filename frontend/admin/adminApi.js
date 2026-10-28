@@ -52,14 +52,19 @@ export function campaignBody(form) {
 
 /** 단건 벨 조정 입력 — 화면에서는 양수만 받고 지급/회수를 명시적으로 고른다. */
 export function coinAdjustment(form) {
-  const value = Number(form.amount);
+  const raw = String(form.amount || '').trim();
   const reason = (form.reason || '').trim();
-  if (!Number.isInteger(value) || value <= 0) return { error: '1벨 이상 정수로 넣어 주세요.' };
+  if (!/^[0-9]+$/.test(raw)) return { error: '1벨 이상 정수로 넣어 주세요.' };
+  const value = BigInt(raw);
+  if (value <= 0n) return { error: '1벨 이상 정수로 넣어 주세요.' };
   if (!reason) return { error: '사유(기록용)를 써 주세요.' };
   const amount = form.mode === 'RECLAIM' ? -value : value;
+  if (amount < -9223372036854775808n || amount > 9223372036854775807n) {
+    return { error: 'signed 64-bit 정수 범위로 넣어 주세요.' };
+  }
   return {
     body: {
-      amount,
+      amount: amount.toString(),
       reason,
       mail: Boolean(form.mail),
       publicReason: (form.publicReason || '').trim() || null,
@@ -136,8 +141,13 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     moderate: (versionId, status, reason, reportId) => call('POST', `/admin/design-versions/${versionId}/moderation`,
       { status, reason, ...(reportId ? { reportId } : {}) }, newKey()),
     drawnVehicles: (params) => call('GET', `/admin/drawn-vehicles${q(params)}`),
+    homeSites: (params) => call('GET', `/admin/home-sites${q(params)}`),
+    removeHomeSite: (id, reason, message, banHours) => call('POST', `/admin/home-sites/${id}/remove`, { reason, message: message || null, banHours: banHours || 0 }),
+    liftHomeBan: (playerId, reason) => call('POST', `/admin/home-sites/bans/${playerId}/lift`, { reason }),
     hideDrawn: (id, reason, message) => call('POST', `/admin/drawn-vehicles/${id}/hide`, { reason, message: message || null }),
     unhideDrawn: (id, reason) => call('POST', `/admin/drawn-vehicles/${id}/unhide`, { reason }),
+    setPlayerTitle: (id, body) => call('PUT', `/admin/players/${id}/title`, body),
+    removePlayerTitle: (id, reason) => call('DELETE', `/admin/players/${id}/title`, { reason }),
 
     seasons: () => call('GET', '/admin/race-seasons'),
     createSeason: (body) => call('POST', '/admin/race-seasons', body),

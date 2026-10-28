@@ -7,6 +7,37 @@
 // ============================================================
 export const RELOAD_KEY = 'seoulisland.chunkReloadAt';
 export const RELOAD_GAP = 60_000;
+const ENTRY_ASSET = /\/assets\/main-[A-Za-z0-9_-]+\.js$/;
+
+function assetPath(src, base) {
+  try { return new URL(src, base).pathname; } catch { return ''; }
+}
+
+export function entryAssetFromHtml(html, base) {
+  const src = String(html).match(/<script\b[^>]*\bsrc=["']([^"']*\/assets\/main-[^"']+\.js)["']/i)?.[1];
+  return src ? assetPath(src, base) : '';
+}
+
+export async function reloadIfStaleBuild(win = window, {
+  doc = win.document,
+  fetcher = (...args) => win.fetch(...args),
+  now = () => Date.now(),
+} = {}) {
+  const current = [...(doc?.scripts || [])]
+    .map((script) => assetPath(script.src, win.location.href))
+    .find((path) => ENTRY_ASSET.test(path));
+  if (!current) return false;
+  try {
+    const response = await fetcher(`/?_build_check=${now()}`, {
+      cache: 'no-store', credentials: 'same-origin', headers: { 'Cache-Control': 'no-cache' },
+    });
+    if (!response.ok) return false;
+    const live = entryAssetFromHtml(await response.text(), win.location.href);
+    if (!live || live === current) return false;
+    win.location.reload();
+    return true;
+  } catch { return false; }
+}
 
 export function installChunkReload(win = window, { storage = win.sessionStorage, now = () => Date.now() } = {}) {
   const onError = (event) => {

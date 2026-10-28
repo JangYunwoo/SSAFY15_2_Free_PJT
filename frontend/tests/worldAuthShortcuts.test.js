@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { authEntryTarget, authenticatedAccount, openAuthShortcut } from '../src/game/authShortcut.js';
+
+test('게스트는 게임 메뉴에서 로그인·회원가입 진입점을 바로 연다', async () => {
+  const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
+  assert.match(hud, /!account\?\.authenticated/);
+  assert.match(hud, /engine\?\.openAuth\(\)/);
+  assert.match(hud, /로그인·회원가입/);
+});
+
+test('실내에서 인증 화면을 열면 기존 퇴장 정리를 먼저 수행한다', async () => {
+  const engine = await readFile(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /leaveShop\(\(\) => beginAuth\(\(change\) => change\(\)\), 'title'\)/);
+  assert.match(engine, /if \(destination === 'world'\) \{ setMode\('world'\); snapCamera\(\); \}/);
+});
+
+test('인증 바로가기는 진행 중 기능을 멈춘 뒤 인증 진입 화면으로 전환한다', () => {
+  const calls = [], actions = {
+    stopQuest: () => calls.push('quest'), stopStory: () => calls.push('story'), click: () => calls.push('click'),
+    setTitleView: (view) => calls.push(`view:${view}`),
+    transition: (change) => { calls.push('transition'); change(); },
+    setMode: (mode) => calls.push(`mode:${mode}`), titleShot: (shot) => calls.push(`shot:${shot}`),
+  };
+  openAuthShortcut(actions);
+  assert.deepEqual(calls, ['quest', 'story', 'click', 'view:auth', 'transition', 'mode:title', 'shot:home']);
+});
+
+test('게임 메뉴 인증 진입점은 GitLab 설정과 무관하게 아이디 로그인을 연다', () => {
+  assert.equal(authEntryTarget(), 'login');
+});
+
+test('만료된 계정 객체는 로그인된 계정으로 취급하지 않는다', () => {
+  const active = { id: 1, nickname: '주민', authenticated: true };
+  assert.equal(authenticatedAccount(null), null);
+  assert.equal(authenticatedAccount({ ...active, authenticated: false }), null);
+  assert.equal(authenticatedAccount(active), active);
+});
+
+test('시작 화면은 아이디 로그인·회원가입을 항상 보이고 GitLab도 함께 제공한다', async () => {
+  const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
+  assert.match(title, /authEntryTarget\(\)/);
+  assert.match(title, />아이디 로그인<\/button>/);
+  assert.match(title, />회원가입<\/button>/);
+  assert.match(title, /location\.assign\('\/api\/v1\/auth\/gitlab\/start'\)/);
+});
+
+test('인증 버튼 세 개는 넓은 화면에서 한 줄이고 좁은 화면에서는 버튼 안에서 재배치된다', async () => {
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.title-menu \{[^}]*width: min\(640px, 100%\)/);
+  assert.match(css, /\.title-account \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\) minmax\(0, 1\.65fr\)/);
+  assert.match(css, /\.title-account \.btn \{[^}]*white-space: nowrap/);
+  assert.match(css, /@media \(max-width: 560px\)[\s\S]*\.title-account \.btn\.green \{ grid-column: 1 \/ -1; \}/);
+});

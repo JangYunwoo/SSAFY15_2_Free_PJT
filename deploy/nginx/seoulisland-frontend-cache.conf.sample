@@ -1,0 +1,8 @@
+# Load from nginx's http context (for example /etc/nginx/conf.d/).
+# HTML must always be revalidated after a deploy. Hashed assets remain cacheable.
+map $uri $seoulisland_frontend_cache_control {
+    default "";
+    ~^/(?:index\.html)?$ "no-store, no-cache, must-revalidate";
+}
+
+add_header Cache-Control $seoulisland_frontend_cache_control always;

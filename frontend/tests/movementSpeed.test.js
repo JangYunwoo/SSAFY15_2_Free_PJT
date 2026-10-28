@@ -4,11 +4,18 @@ import * as THREE from 'three';
 import { Car } from '../src/game/car.js';
 import { ACTOR, EX, T } from '../src/game/seoulMap.js';
 import {
+  ADMIN_SPRINT_MULTIPLIER,
+  SPRINT_MULTIPLIER,
   CAR_TURBO_MULTIPLIER,
   EXPRESS_ROAD_MULTIPLIER,
+  F1_AUTO_SPEED,
+  F1_AUTO_TOP_SPEED_KMH,
   MAX_MOVEMENT_STEP,
   TRAVEL_SCALE,
   WALK_SPEED,
+  TRAVEL_WALK_SPEED,
+  SPEEDOMETER_KMH_PER_UNIT,
+  adminSprint,
   carSpeedLimit,
   isShiftHeld,
   movementSteps,
@@ -35,11 +42,26 @@ function makeCar() {
   return car;
 }
 
-test('Shift does not change walking speed', () => {
+test('either Shift sprints for residents and guests while admins retain their boost', () => {
+  assert.equal(ADMIN_SPRINT_MULTIPLIER, 4);
   assert.equal(walkSpeed(new Set()), WALK_SPEED);
-  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED);
-  assert.equal(walkSpeed(new Set(['ShiftRight'])), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftRight']), 'USER'), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftLeft', 'ShiftRight']), 'USER'), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftLeft']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftRight']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
+  assert.equal(adminSprint(new Set(['ShiftLeft']), 'ADMIN'), true);
+  assert.equal(adminSprint(new Set(['ShiftLeft']), 'USER'), false);
   assert.equal(isShiftHeld(new Set(['KeyW'])), false);
+  assert.equal(walkSpeed(new Set(['KeyW']), 'ADMIN'), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['KeyW']), 'USER'), WALK_SPEED);
+  const held = new Set(['KeyW', 'ShiftRight']); held.delete('ShiftRight');
+  assert.equal(walkSpeed(held, 'USER'), WALK_SPEED, 'releasing Shift restores walking speed');
+});
+
+test('walking is moderately faster without changing taxi and NPC travel units', () => {
+  assert.ok(Math.abs(WALK_SPEED / TRAVEL_WALK_SPEED - 5 / 4.2) < 1e-12);
+  assert.ok(Math.abs(TRAVEL_WALK_SPEED - 6.3) < 1e-12);
 });
 
 test('Shift turbo raises car speed while preserving road surface modifiers', () => {
@@ -61,6 +83,21 @@ test('Car.update wires Shift turbo into the real driving speed limit', () => {
   car.fits = () => true;
   const pose = car.update(1, 0, new Set(['KeyW', 'ShiftRight']));
   assert.equal(pose.speed, physics.boostSpeed * CAR_TURBO_MULTIPLIER);
+});
+
+test('F1 automatic navigation is capped at 600 km/h without changing manual turbo', () => {
+  const car = makeCar();
+  car.tpl = { ...car.tpl, realModel: 'f1' };
+  car.fits = () => true;
+  const autoKeys = new Set(['KeyW', 'ShiftLeft', F1_AUTO_SPEED]);
+  const automatic = car.update(1, 0, autoKeys);
+  assert.equal(Math.round(automatic.speed * SPEEDOMETER_KMH_PER_UNIT), F1_AUTO_TOP_SPEED_KMH);
+
+  const manual = makeCar();
+  manual.tpl = { ...manual.tpl, realModel: 'f1' };
+  manual.fits = () => true;
+  const manualPose = manual.update(1, 0, new Set(['KeyW', 'ShiftLeft']));
+  assert.equal(manualPose.speed, physics.boostSpeed * CAR_TURBO_MULTIPLIER);
 });
 
 test('Car.update subdivides turbo travel so collision probes stay within the safe step', () => {

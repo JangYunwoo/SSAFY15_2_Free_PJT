@@ -10,7 +10,7 @@
 import { NX, HX, HZ, RC, EX } from './mapConst.js';
 import { gridPath, isDrivableTile, surfaceKind } from './roadPlan.js';
 import { groundMasks, surfacePassable } from './terrainSurface.js';
-import { TRAVEL_SCALE } from './movementSpeed.js';
+import { F1_AUTO_BRAKE_MULTIPLIER, F1_AUTO_SPEED, TRAVEL_SCALE } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { projectLine, resample, smooth } from './pathLine.js';
 
@@ -20,6 +20,15 @@ export const CAR_NAV = { snap: 6, arrive: 3, offRoute: 6, rerouteEvery: 1.5, stu
 const K = (x, z) => Math.floor(z + HZ) * NX + Math.floor(x + HX);
 const C = (k) => ({ x: (k % NX) + 0.5 - HX, z: Math.floor(k / NX) + 0.5 - HZ });
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const f1Straight = (points, index, headingError) => {
+  if (Math.abs(headingError) > 0.035 || index + 32 >= points.length) return false;
+  const direction = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+  const base = direction(points[index], points[index + 4]);
+  for (let i = index + 4; i <= index + 28; i += 4) {
+    if (Math.abs(wrap(direction(points[i], points[i + 4]) - base)) > 0.035) return false;
+  }
+  return true;
+};
 const masks = new WeakMap();
 const masksOf = (map) => { if (!masks.has(map)) masks.set(map, groundMasks(map)); return masks.get(map); };
 
@@ -84,26 +93,31 @@ export function createAutoDriver(route) {
   return {
     get index() { return idx; },
     step(car, dt) {
-      const P = car.tpl.physics, pts = route.points;
+      const P = car.tpl.physics, pts = route.points, f1Auto = car.tpl?.realModel === 'f1';
+      const brake = P.brake * (f1Auto ? F1_AUTO_BRAKE_MULTIPLIER : 1);
+      const steer = P.steer;
       const pr = routeOn(route, car.pos, idx); idx = pr.index;
       if (pr.remain <= CAR_NAV.arrive) return { keys: new Set(Math.abs(car.v) > 0.3 ? ['KeyS'] : []), done: true, remain: pr.remain, dist: pr.dist };
       const vW = Math.abs(car.v) * STRIDE, look = 1.6 + vW * 0.22;
       const tgt = pts[Math.min(pts.length - 1, idx + Math.round(look))];
       const err = wrap(Math.atan2(tgt.x - car.pos.x, tgt.z - car.pos.z) - car.heading);
+      const straight = f1Auto && f1Straight(pts, idx, err);
       // 앞 구간 반경 → 그 차가 돌 수 있는 속도 (제동 거리 포함) · 끝에서는 남은 거리 안에 멈출 속도
-      let allowed = Math.sqrt((2 * P.brake * Math.max(0, pr.remain - CAR_NAV.arrive + 0.5)) / STRIDE);
-      const brakeD = (car.v * car.v) / (2 * P.brake) * STRIDE + 8;
+      let allowed = Math.sqrt((2 * brake * Math.max(0, pr.remain - CAR_NAV.arrive + 0.5)) / STRIDE);
+      const brakeD = (car.v * car.v) / (2 * brake) * STRIDE + 8;
       for (let d = 2; d < brakeD && idx + d + 2 < pts.length; d += 1) {
         const a = pts[idx + d - 2], b = pts[idx + d], c = pts[idx + d + 2];
         const turn = Math.abs(wrap(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z)));
         if (turn < 1e-3) continue;
-        const R = Math.hypot(c.x - b.x, c.z - b.z) / turn, vmax = (R * P.steer) / STRIDE;
-        allowed = Math.min(allowed, Math.sqrt(vmax * vmax + (2 * P.brake * Math.max(0, d - 2)) / STRIDE));
+        const R = Math.hypot(c.x - b.x, c.z - b.z) / turn, vmax = (R * steer) / STRIDE;
+        allowed = Math.min(allowed, Math.sqrt(vmax * vmax + (2 * brake * Math.max(0, d - 2)) / STRIDE));
       }
       const keys = new Set();
       if (backT > 0) { backT -= dt; keys.add('KeyS'); keys.add(err > 0 ? 'KeyD' : 'KeyA'); } // 막힘: 반대로 꺾으며 잠깐 후진
       else {
-        keys.add(car.v > allowed + 0.4 ? 'KeyS' : 'KeyW');
+        keys.add(car.v > allowed + 0.4 || (f1Auto && !straight && car.v > P.maxSpeed + 0.4) ? 'KeyS' : 'KeyW');
+        if (f1Auto && keys.has('KeyW')) keys.add('ShiftLeft');
+        if (f1Auto && ((keys.has('KeyW') && straight) || keys.has('KeyS'))) keys.add(F1_AUTO_SPEED);
         if (err > 0.04) keys.add('KeyA'); else if (err < -0.04) keys.add('KeyD');
       }
       if (last) {

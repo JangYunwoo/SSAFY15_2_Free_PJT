@@ -47,7 +47,7 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.StartResponse;
  *
  * 시즌 · 보상 (6a)
  * GET  /api/v1/racing/rewards              내 보상함 { season{id, startsAt, endsAt}, items[{code, kind, ref, label, season, coins, expiresAt, grantedAt}] }
- * GET  /api/v1/racing/public/titles        이름표 위 칭호 [{playerId, nickname, title, expiresAt}] (손님도)
+ * GET  /api/v1/racing/public/titles        이름표 위 칭호 [{playerId, nickname, title, color, colorTarget, custom, expiresAt}] (손님도)
  * GET  /api/v1/racing/public/hall-of-fame  명예의 전당 동상 {season, playerId, nickname, rp} 또는 204 (손님도)
  * </pre>
  */

@@ -13,6 +13,7 @@ import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
 import { paintChangpowon } from './changpowonGarden.js';
 import { paintLicenseYard } from './licenseYard.js';
+import { paintPlateau } from './licenseHill.js';
 import { paintBotanicPark } from './botanicPark.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
@@ -117,7 +118,7 @@ export const LANDMARKS = [
   { id: 'coex', gu: '강남구', x: 50, z: 41, hw: 3.6, hd: 4.4, zone: 1, ground: 'plaza', door: [0, -4.6] }, // 봉은사와 띄우고 사이를 앞마당으로 (선로가 끼어들지 않게)
   { id: 'bongeunsa', gu: '강남구', x: 50, z: 33.5, hw: 2.2, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
   { id: 'gangnamstn', gu: '강남구', x: 31, z: 49, hw: 1.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
-  // 성형외과·가구점은 강남역 앞에 줄지어 겹쳐 보여서, 강남역은 두고 코엑스 남쪽 빈 땅으로 띄워 놓음
+  // 성형외과·가구점: 실제 자리는 landmarkSites.js (강남역 북쪽 한 줄에 나란히 · 가구점 서쪽 · 성형외과 동쪽)
   { id: 'clinic', gu: '강남구', x: 44, z: 53.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 성형외과 (강남역 동쪽)
   { id: 'furniture', gu: '강남구', x: 55, z: 62, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },    // 가구거리 (코엑스 남쪽)
   { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 2.5, hd: 2.9, zone: 1, ground: 'plaza', door: [0, 3.1] },  // 잠실야구장 (홈런 더비) — 실제보다 조금 동쪽 (탄천 자리를 피함)
@@ -275,6 +276,7 @@ export class SeoulMap {
     if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon'));
     if (roads) paintBotanicPark(this, LANDMARKS.find((l) => l.id === 'botanic')); // 서울식물원 정원 (botanicPark.js · 도로를 깐 뒤)
     if (roads) paintLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js · 창포원 정원 다음 · 도로를 깐 뒤) // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
+    if (roads) paintPlateau(this); // 창포원 · 시험장 뒤 고지대 칸 (licenseHill.js · 정원 · 마당 다음)
     if (roads) this.dropStrayStreamBridges();
     if (roads) this.clearStrayApron();
     this.paintGangwonIsland();

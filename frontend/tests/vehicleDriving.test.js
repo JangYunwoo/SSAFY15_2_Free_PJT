@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, DEFAULT_TEMPLATE } from '../src/game/car.js';
 import { CAR_TURBO_MULTIPLIER, MAX_MOVEMENT_STEP, carSpeedLimit, surfaceMultiplier } from '../src/game/movementSpeed.js';
-import { statsFor, GRADE_ORDER, CLASS_ORDER, STARTER } from '../src/game/vehicleModels.js';
+import { statsFor, DRAWABLE_GRADE_ORDER, CLASS_ORDER, STARTER } from '../src/game/vehicleModels.js';
 import { K, MODELS, BY, code, keysOf, world, straightTime, mixedTime, alleyTime, to95, stopDistance, minRadius, winner } from './driveCourses.js';
 
 test('surface multipliers: road 1, plaza per class, offroad per class (old road flag still works)', () => {
@@ -29,7 +29,7 @@ test('every model: top speed, 0→95%, stopping distance and turning radius foll
 });
 
 test('30 / 60 / 120 fps give the same course times within 3% and the same rankings', () => {
-  for (const grade of ['COMMON', 'ELITE']) {
+  for (const grade of ['COMMON']) {
     const rank = (fps) => CLASS_ORDER.map((c) => [c, mixedTime(code(c, grade), { fps })]).sort((a, b) => a[1] - b[1]).map(([c]) => c);
     for (const c of CLASS_ORDER) {
       const mc = code(c, grade), base = mixedTime(mc), alley = alleyTime(mc);
@@ -44,7 +44,7 @@ test('30 / 60 / 120 fps give the same course times within 3% and the same rankin
 });
 
 test('each class wins its own course at every grade; OPEN is never last on the mixed course', () => {
-  for (const grade of GRADE_ORDER) {
+  for (const grade of DRAWABLE_GRADE_ORDER) {
     assert.equal(winner(grade, (mc) => straightTime(mc)), 'SPORTS', `${grade} straight`);
     assert.equal(winner(grade, (mc) => alleyTime(mc)), 'KEI', `${grade} alley`);
     assert.equal(winner(grade, (mc) => straightTime(mc, { surface: () => 'offroad' })), 'SUV', `${grade} offroad`);
@@ -56,12 +56,12 @@ test('each class wins its own course at every grade; OPEN is never last on the m
   assert.ok(straightTime('sports-common', { surface: () => 'plaza' }) > straightTime('sedan-common', { surface: () => 'plaza' }));
 });
 
-test('grades help but never decide: ELITE is at most 15% faster than the free car on the mixed course', () => {
+test('grades help but never decide: PREMIUM is at most 15% faster than the free car on the mixed course', () => {
   const base = mixedTime(STARTER);
   for (const m of MODELS) assert.ok(base / mixedTime(m.modelCode) <= 1.15, m.modelCode);
   for (const c of CLASS_ORDER) {
-    const t = GRADE_ORDER.map((g) => mixedTime(code(c, g)));
-    for (let i = 1; i < t.length; i++) assert.ok(t[i] <= t[i - 1] + 1e-9, `${c} grade ${GRADE_ORDER[i]} is not slower`);
+    const t = DRAWABLE_GRADE_ORDER.map((g) => mixedTime(code(c, g)));
+    for (let i = 1; i < t.length; i++) assert.ok(t[i] <= t[i - 1] + 1e-9, `${c} grade ${DRAWABLE_GRADE_ORDER[i]} is not slower`);
   }
 });
 

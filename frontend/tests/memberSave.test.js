@@ -62,7 +62,15 @@ globalThis.fetch = async (url, options = {}) => {
 const blankProfile = () => ({ look: null, best: {}, dex: {}, house: [], settings: {}, position: null });
 profileApi.get = async () => ({ ...blankProfile(), ...server.get(current) });
 profileApi.patch = async (fields) => { patches.push({ player: current, fields }); server.set(current, { ...server.get(current), ...fields }); return profileApi.get(); };
-const signIn = (save, id, nickname, coinBalance = 0) => { current = id; return save.adoptMember({ player: { id, nickname, coinBalance } }); };
+const signIn = (save, id, nickname, coinBalance = 0, role = 'USER') => { current = id; return save.adoptMember({ account: { id, role }, player: { id, nickname, coinBalance } }); };
+
+test('member role is published from the authenticated server response', async () => {
+  const save = new Save();
+  await signIn(save, 'admin-player', 'admin', 0, 'ADMIN');
+  assert.equal(ui.get().account.role, 'ADMIN');
+  save.expire();
+  assert.equal(ui.get().account.role, null);
+});
 
 test('member economy never falls back and member data lives on the server', async () => {
   server.clear(); patches = []; renameRequests.length = 0;
@@ -102,6 +110,30 @@ test('member can edit the prefilled resident name', async () => {
   const source = await readFile(new URL('../src/components/MakeScreen.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /readOnly=\{!!account\}/);
   assert.match(source, /value=\{name\} maxLength=\{8\}/);
+});
+
+test('paid nickname change updates name and balance only after server success', async () => {
+  server.clear();
+  const save = new Save();
+  await signIn(save, 'rename-user', '기존이름', 15_000);
+  const original = authApi.renameNickname;
+  authApi.renameNickname = async (nickname) => ({ player: { id: 'rename-user', nickname, coinBalance: 5_000 } });
+  assert.deepEqual(await save.renameNickname('새이름'), { ok: true, nickname: '새이름', coinBalance: 5_000 });
+  assert.equal(ui.get().player.nickname, '새이름');
+  assert.equal(ui.get().player.coins, 5_000);
+
+  authApi.renameNickname = async () => { throw Object.assign(new Error('이미 사용 중인 닉네임입니다.'), { status: 409 }); };
+  assert.deepEqual(await save.renameNickname('중복이름'), { ok: false, message: '이미 사용 중인 닉네임입니다.' });
+  assert.equal(ui.get().player.nickname, '새이름');
+  assert.equal(ui.get().player.coins, 5_000);
+  authApi.renameNickname = original;
+});
+
+test('title screen uses GitLab when configured, keeps safe login fallback, and has no guest entry', async () => {
+  const source = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
+  assert.match(source, /\/api\/v1\/auth\/gitlab\/start/);
+  assert.match(source, /gitlabEnabled === false/);
+  assert.doesNotMatch(source, /손님으로 체험하기/);
 });
 
 test('a delayed wallet refresh cannot overwrite a newer purchase balance', async () => {

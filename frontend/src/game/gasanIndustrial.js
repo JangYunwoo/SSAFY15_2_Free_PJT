@@ -5,6 +5,7 @@
 //  - paintIndustrial 은 도로를 깐 뒤(seoulMap) · 칸만 바꿔서 도로망(roads.json)은 그대로 · 모양은 gasanIndustrialScene.js
 // ============================================================
 import { NX, NZ, HX, HZ, T, ZN, EX } from './mapConst.js';
+import { stripNear, lotOnStrip } from './railStrip.js';
 
 // 안양천 동쪽 · 남부순환로 위아래 · 1호선 양옆 빈 땅 (섬 좌표 [x0, x1, z0, z1])
 export const INDUSTRIAL_RECTS = Object.freeze([
@@ -12,7 +13,7 @@ export const INDUSTRIAL_RECTS = Object.freeze([
 ]);
 const GRID = 2.6;      // 건물 자리 간격 (칸) · 강남 도심(3칸)보다 촘촘
 const ROAD_GAP = 1;    // 차도 칸에서 이만큼(칸) 떨어진 곳에만 건물
-const RAIL_GAP = 1;    // 선로 칸 둘레 이만큼은 포장도 건물도 안 함 (선로 옆 잔디 띠)
+const RAIL_GAP = 1;    // 선로 칸 둘레 이만큼은 건물 자리(map.industrial)에서 뺌 · 바닥은 포장으로 채우고 녹지 띠는 선로 곡선을 따라 따로 (railStrip.js)
 
 export const inIndustrialRect = (x, z) => INDUSTRIAL_RECTS.some(([x0, x1, z0, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
 
@@ -27,7 +28,9 @@ export function paintIndustrial(map) {
   for (let k = 0; k < NX * NZ; k++) {
     const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
     if (!inIndustrialRect(x, z) || map.gu[k] < 0) continue;
-    if (map.tile[k] !== T.GRASS || map.zone[k] !== ZN.NONE || map.roadClass?.[k] || map.express[k] !== EX.NONE || map.railReserve?.[k] || rail[k]) continue;
+    if ((map.tile[k] === T.ROAD || map.roadClass?.[k]) && map.express[k] === EX.NONE) { map.downtown[k] = 1; continue; } // 차도 칸 밑도 바닥 그림만 포장 (곡선 차도 가장자리에 잔디 얼룩이 안 남게)
+    if (map.tile[k] !== T.GRASS || map.zone[k] !== ZN.NONE || map.roadClass?.[k] || map.express[k] !== EX.NONE || map.railReserve?.[k]) continue;
+    if (rail[k]) { map.downtown[k] = 1; continue; } // 바닥 그림만 (칸은 잔디 그대로)
     ind[k] = 1; map.downtown[k] = 1;
     map.tile[k] = T.PLAZA;
   }
@@ -42,7 +45,7 @@ const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed -
 export function industrialLots(map) {
   const ind = map.industrial;
   if (!ind) return [];
-  const out = [], r = rnd(20261025);
+  const out = [], r = rnd(20261025), track = stripNear(map.transport?.railSamples || []);
   const at = (x, z) => { const [tx, tz] = map.t(x, z); return map.inb(tx, tz) ? map.i(tx, tz) : -1; };
   const nearRoad = (x, z, w, d) => {
     for (let dz = -d / 2 - ROAD_GAP; dz <= d / 2 + ROAD_GAP; dz += 0.5) for (let dx = -w / 2 - ROAD_GAP; dx <= w / 2 + ROAD_GAP; dx += 0.5) {
@@ -59,7 +62,7 @@ export function industrialLots(map) {
       const [fw, fd] = ry ? [d, w] : [w, d]; // 바닥에서 차지하는 폭
       let ok = true;
       for (let dz = -fd / 2 - 0.3; dz <= fd / 2 + 0.3 && ok; dz += 0.5) for (let dx = -fw / 2 - 0.3; dx <= fw / 2 + 0.3 && ok; dx += 0.5) { const k = at(cx + dx, cz + dz); if (k < 0 || !ind[k]) ok = false; }
-      if (!ok || nearRoad(cx, cz, fw, fd)) continue;
+      if (!ok || nearRoad(cx, cz, fw, fd) || lotOnStrip(track, cx, cz, fw, fd)) continue;
       out.push({ kind, x: cx, z: cz, w, d, h, c, ry, fw, fd });
     }
   }

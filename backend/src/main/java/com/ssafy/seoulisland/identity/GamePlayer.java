@@ -91,7 +91,7 @@ public class GamePlayer {
     /** 코인을 지급한다. 금액은 1 이상이어야 한다. */
     public void credit(long amount) {
         requirePositive(amount);
-        coinBalance += amount;
+        coinBalance = Math.addExact(coinBalance, amount);
     }
 
     /**
@@ -116,6 +116,10 @@ public class GamePlayer {
 
     public void updateLastPosition(String lastPosition) {
         this.lastPosition = lastPosition;
+    }
+
+    public void rename(String nickname) {
+        this.nickname = nickname;
     }
 
     public UUID getId() {

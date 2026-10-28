@@ -170,6 +170,14 @@ class DrawnVehicleApiTest {
         Res notOwned = create(me, body(file, "sports-elite"), key());
         assertThat(notOwned.status()).isEqualTo(403);
         assertThat(notOwned.code()).isEqualTo("VEHICLE_MODEL_NOT_OWNED");
+        UUID rewardOperation = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?::uuid, 'SEED', ?, ?, 'COMMITTED')",
+                rewardOperation, me.id(), "seed-f1-" + rewardOperation, "0".repeat(64));
+        jdbc.update("INSERT INTO player_vehicle_models(player_id, model_code, price_paid, business_operation_id) VALUES (?::uuid, 'racing-f1', 0, ?)",
+                me.id(), rewardOperation);
+        Res rewardModel = create(me, body(file, "racing-f1"), key());
+        assertThat(rewardModel.status()).isEqualTo(422);
+        assertThat(rewardModel.code()).isEqualTo("REWARD_VEHICLE_NOT_CUSTOMIZATION");
         Res stolen = create(other, body(file, "open-common"), key());
         assertThat(stolen.status()).isEqualTo(404);
         assertThat(stolen.code()).isEqualTo("SOURCE_FILE_NOT_FOUND");
@@ -276,7 +284,7 @@ class DrawnVehicleApiTest {
         assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key()).status()).isEqualTo(201);
         Res elite = create(me, body(drawing(me), "super-italia"), key());
         assertThat(elite.status()).as(elite.body().toString()).isEqualTo(201);
-        assertThat(fx().get(me, PATH).child("gradeCounts")).containsEntry("COMMON", 5).containsEntry("ELITE", 1);
+        assertThat(fx().get(me, PATH).child("gradeCounts")).containsEntry("COMMON", 5).containsEntry("PREMIUM", 1);
 
         for (int i = 0; i < 4; i++) seed(me, "super-italia");
         String common = (String) fx().get(me, PATH).list("items").stream().map(o -> (Map<?, ?>) o)
