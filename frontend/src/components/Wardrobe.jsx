@@ -7,7 +7,7 @@ import { toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 
 // 👕 옷장 (폰 · 집 안 옷장): 오른쪽 판 + 왼쪽에 내 주민을 크게 (얼굴 · 머리 탭이면 얼굴로 줌)
-//  얼굴 · 피부톤 · 머리 · 신발/바지 색은 무료로 바로 바뀜 (engine.changeBase)
+//  얼굴 · 피부톤 · 머리는 무료로 바로 바뀜 (engine.changeBase)
 //  옷은 가진 것만 입기/해제 (engine.changeLook) · 코디는 지금 입은 옷 조합을 저장해 두고 한 번에 입기
 //  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 니트 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
@@ -17,8 +17,6 @@ const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'knit', 'outer', 'legwear', 'sh
 // 꾸미기 부위 → 옷장 칸 (스타킹 · 양말 = 스타킹·양말 · 신발 = 신발 · 모자 · 소품 · 가방 = 소품)
 const catOf = (slot) => ({ stocking: 'legwear', socks: 'legwear', shoes: 'shoe' }[slot] || (CLOTH_CATS.includes(slot) ? slot : 'etc'));
 const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);
-const SHOE_COLORS = ['#7a5a43', '#3b3b44', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#e8413a', '#4a6fa5'];
-const PANTS_COLORS = ['#4a6fa5', '#3b3b44', '#7a5a43', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#ff9f43'];
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 
 // 내가 가진 옷 목록 → [{ id, slot, cat, name, style, colors }]  (cat: top · bottom · etc)
@@ -213,19 +211,6 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
         ))}
       </nav>
       {sub === 'outfit' && <Outfits engine={engine} player={player} saved={saved} />}
-      {sub === 'shoe' && (
-        <section className="wd-section">
-          <h3>신발 색</h3>
-          <Swatches label="신발 색" list={SHOE_COLORS} value={look.shoe || '#7a5a43'} onPick={(c) => engine.changeBase({ shoe: c })} />
-          <p className="wd-hint">신발 아이템을 안 신으면 이 색의 기본 신발을 신어요</p>
-        </section>
-      )}
-      {sub === 'bottom' && (
-        <section className="wd-section">
-          <h3>바지 색</h3>
-          <Swatches label="바지 색" list={PANTS_COLORS} value={look.pants} onPick={(c) => engine.changeBase({ pants: c })} />
-        </section>
-      )}
       {['all', ...CLOTH_CATS, 'etc'].includes(sub) && (
         shown.length ? (
           <div className="wd-grid items">
@@ -242,7 +227,7 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
               );
             })}
           </div>
-        ) : !['bottom', 'shoe'].includes(sub) && <p className="wd-hint">아직 가진 옷이 없어요. 성수 편집샵에서 사 보세요!</p>
+        ) : <p className="wd-hint">아직 가진 옷이 없어요. 성수 편집샵에서 사 보세요!</p>
       )}
     </>
   );
