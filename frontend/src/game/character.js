@@ -2736,7 +2736,7 @@ export class Avatar {
       shell(st, { y0: hem + 0.1, y1: 6.36, gap: G, k: (v) => K + 0.03 * (1 - v), ny: 16 });
       band(`${st}Hem`, hem, hem + 0.45, K + 0.03, shade(c1, big ? 0.05 : -0.05), G(0));
       for (const sx of [-1, 1]) add(body, torsoPatch(`zipTape${st}${sx}`, hem + 0.1, 6.3, (v) => (sx > 0 ? [G(v), G(v) + 0.04] : [-G(v) - 0.04, -G(v)]), K + 0.06, 12, 2), big ? '#8d9098' : shade(c2, -0.05), 0, 0, 0, 1);
-      hood(big ? 1.18 : 1.12, c1);
+      hood(big ? 1.18 : 1.12, c1, 0.62); // 앞이 열린 집업: 목둘레 테두리 앞쪽을 비움 (열린 앞섶 위로 목을 가로지르는 천이 보이지 않게)
       for (const sx of [-1, 1]) {
         const a = sx * (big ? 0.4 : 0.34), cord = c2;
         add(body, torsoPatch(`pcord${st}${sx}`, 3.4, 6.2, () => [a - 0.035, a + 0.035], K + 0.07), cord, 0, 0, 0, 1);

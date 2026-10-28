@@ -1568,12 +1568,12 @@
     {
       "id": "socks_knee_white",
       "kind": "legwear",
-      "name": "흰색 반스타킹",
+      "name": "검정 반스타킹",
       "price": 200,
       "style": "halfknee",
       "colors": [
-        "#fbfbf8",
-        "#e9e7e1"
+        "#232327",
+        "#34343a"
       ],
       "slot": "socks"
     },
