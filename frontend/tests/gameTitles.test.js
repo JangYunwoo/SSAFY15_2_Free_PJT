@@ -18,3 +18,8 @@ test('title picker labels name the game or the season', () => {
   assert.equal(titleOptionLabel({ kind: 'SEASON', label: '이번 시즌 월척왕', season: 3 }), '🏆 이번 시즌 월척왕 (S3)');
   assert.equal(titleOptionLabel({ kind: 'SEASON', label: 'S3 월척왕', season: 3 }), '🏆 S3 월척왕');
 });
+
+test('profile game line shows this season rank when the server sends one', () => {
+  const g = gameSummaryLine({ level: 12, tier: 'SILVER', tierLabel: '실버', plays: 3, wins: 0, best: 90, rank: 3, seasonRank: 2, steps: [] });
+  assert.equal(g.line, '실버 Lv 12 · 숙련 3위 · 시즌 2위 · 내 기록 90점');
+});

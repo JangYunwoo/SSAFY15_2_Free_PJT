@@ -25,7 +25,8 @@ import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
  * <pre>
  * POST /api/v1/games/{id}/start                       → 200 { ticketId, gameId, seed, startedAt }
  * POST /api/v1/games/{id}/results { ticketId, score } → 200 { accepted, reason, message, score, best, newBest, coins, capped, coinBalance }
- * GET  /api/v1/games/{id}/rankings?size=10            → 200 { gameId, items: [{ rank, nickname, score }], me } (손님도 · me 는 로그인했을 때만)
+ * GET  /api/v1/games/{id}/rankings?size=10&period=all → 200 { gameId, items: [{ rank, nickname, score }], me, period, season, seasonEndsAt }
+ *                                                       (손님도 · me 는 로그인했을 때만 · period=season 이면 이번 시즌 순위)
  * </pre>
  * 코인은 서버가 점수로 계산한다 (GameCatalog.coinsFor). 검증에 걸린 판도 200 · accepted=false 로 답한다.
  */
@@ -44,9 +45,10 @@ public class MinigameController {
     }
 
     @GetMapping("/{id}/rankings")
-    Ranking ranking(@PathVariable String id, @RequestParam(defaultValue = "10") int size, Authentication auth) {
+    Ranking ranking(@PathVariable String id, @RequestParam(defaultValue = "10") int size, @RequestParam(defaultValue = "all") String period,
+            Authentication auth) {
         UUID me = auth != null && auth.getPrincipal() instanceof PlayerPrincipal p ? p.playerId() : null;
-        return service.ranking(id, size, me);
+        return service.ranking(id, size, me, period);
     }
 
     @PostMapping("/{id}/results")

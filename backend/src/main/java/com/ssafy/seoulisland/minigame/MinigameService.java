@@ -24,6 +24,7 @@ import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.game.season.GameSeasonStandings;
 import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
@@ -68,6 +69,8 @@ public class MinigameService {
     private volatile LocalDate legacyUntil;
     /** 게임별 경험치 (인정한 판과 같은 트랜잭션). 없으면(단위 테스트) 주지 않음. */
     private GameXpService gameXp;
+    /** 시즌 랭킹 (period=season). 없으면(단위 테스트) 시즌 랭킹을 주지 않음. */
+    private GameSeasonStandings seasons;
 
     public MinigameService(JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap, MeterRegistry meters,
             ContentTierGate tierGate, @Value("${app.games.legacy-submit-until:2026-11-01}") LocalDate legacyUntil) {
@@ -82,6 +85,11 @@ public class MinigameService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void gameXpService(GameXpService gameXp) {
         this.gameXp = gameXp;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void seasonStandings(GameSeasonStandings seasons) {
+        this.seasons = seasons;
     }
 
     /** 테스트용: 옛 클라이언트 유예 마지막 날 바꾸기 */
@@ -234,9 +242,23 @@ public class MinigameService {
 
     /** 미니게임 랭킹 (손님도). me: 로그인한 주민이면 그 사람 순위도 같이 */
     public Ranking ranking(String gameId, int size, UUID me) {
+        return ranking(gameId, size, me, "all");
+    }
+
+    /** period: all (전체 최고 기록) | season (이번 시즌 창 안 서버 인정 기록, 시즌 정산과 같은 식) */
+    public Ranking ranking(String gameId, int size, UUID me, String period) {
         if (gameId == null || GameCatalog.all().get(gameId) == null)
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "없는 미니게임이에요: " + gameId);
         int limit = Math.max(1, Math.min(size, RANKING_MAX));
+        if ("season".equals(period) && seasons != null) {
+            GameSeasonStandings.Season s = seasons.current();
+            List<RankingEntry> items = seasons.top(s, gameId, limit).stream()
+                    .map(st -> new RankingEntry(st.rank(), st.nickname(), st.score())).toList();
+            GameSeasonStandings.Standing own = me == null ? null : seasons.mine(s, me).get(gameId);
+            return new Ranking(gameId, items, own == null ? null : new RankingEntry(own.rank(), own.nickname(), own.score()),
+                    "season", s.id(), s.endsAt().toString());
+        }
+        if (!"all".equals(period)) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "랭킹 기간을 확인해 주세요");
         List<RankingEntry> items = db.sql(RANKED + "SELECT rank, nickname, score FROM ranked ORDER BY rank LIMIT :limit")
                 .param("game", gameId).param("limit", limit)
                 .query((rs, i) -> new RankingEntry(rs.getInt(1), rs.getString(2), rs.getInt(3))).list();

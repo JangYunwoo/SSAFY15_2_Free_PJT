@@ -37,10 +37,17 @@ public final class MinigameDtos {
     }
 
     /**
-     * {@code GET /api/v1/games/{id}/rankings} 응답. 주민마다 가장 높은 인정 점수(ACCEPTED · LEGACY) 하나씩.
+     * {@code GET /api/v1/games/{id}/rankings} 응답. 주민마다 가장 높은 인정 점수 하나씩.
+     * 전체(all): ACCEPTED · LEGACY, 시즌(season): 이번 시즌 창 안 ACCEPTED 만 (GameSeasonStandings).
      *
-     * @param me 로그인한 주민의 순위 (기록이 없거나 손님이면 null)
+     * @param me           로그인한 주민의 순위 (기록이 없거나 손님이면 null)
+     * @param period       all | season
+     * @param season       시즌 번호 (season 일 때만)
+     * @param seasonEndsAt 이번 시즌이 끝나는 때 (ISO-8601, season 일 때만)
      */
-    public record Ranking(String gameId, List<RankingEntry> items, RankingEntry me) {
+    public record Ranking(String gameId, List<RankingEntry> items, RankingEntry me, String period, Integer season, String seasonEndsAt) {
+        public Ranking(String gameId, List<RankingEntry> items, RankingEntry me) {
+            this(gameId, items, me, "all", null, null);
+        }
     }
 }

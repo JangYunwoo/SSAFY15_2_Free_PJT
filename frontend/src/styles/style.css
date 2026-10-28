@@ -1859,6 +1859,10 @@ body.dusk .phone-screen { color: #3A3150; }
 .ranking-app .rank-list { flex: 1; max-height: none; margin: 0; padding-bottom: 6px; }
 .ranking-app .rank-list li { background: #fff; box-shadow: var(--shadow-sm); }
 .ranking-app .rank-list li.me { background: #FFE7A0; }
+.ranking-app .rank-period { gap: 8px; margin-bottom: 8px; }
+.ranking-app .rank-period .btn { flex: 1; padding: 6px 10px; font-size: 14px; }
+.rank-season { margin: 0 0 8px; font-size: 14px; text-align: center; }
+.rank-season small { display: block; font-size: 12px; color: var(--sub); line-height: 1.5; }
 
 /* 👕 옷장: 오른쪽 판 (왼쪽에 내 주민이 크게) */
 #hud > #shopPanel.wardrobe { left: auto; right: 20px; top: 20px; bottom: 20px; transform: none; width: min(420px, calc(var(--hud-width, 100vw) * 0.42)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 18px; z-index: 14; }

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.game.season.GameSeasonStandings;
 import com.ssafy.seoulisland.game.xp.GameLevelUpEvent;
 import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.game.xp.GameXpService;
@@ -25,7 +26,7 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
  * <ul>
  *   <li>숙련 칭호: 숙련 레벨 10 · 25 · 50 에 닿으면 {@link GameLevelUpEvent} 를 받아 경험치와 같은 트랜잭션에서 준다.
  *       칭호 단계가 생기기 전에 이미 레벨을 넘긴 주민은 내 칭호를 읽을 때 ({@link #mine}) 한 번 채워 준다 (늦은 채움).</li>
- *   <li>시즌 칭호: {@link #grantSeason} (시즌 정산이 부른다). 칭호에 시즌 번호가 남는다.</li>
+ *   <li>시즌 칭호: {@link #grantSeason} (GameSeasonService 시즌 정산이 부른다). 칭호에 시즌 번호가 남는다.</li>
  *   <li>대표 칭호: 받은 칭호 하나를 골라 닉네임 아래 보인다 ({@code RacingRewardService.titles}: 관리자 칭호 &gt; 대표 칭호 &gt; 레이싱 칭호).</li>
  * </ul>
  * 모두 (player_id, code) 유일 키로 한 번만 준다.
@@ -47,22 +48,29 @@ public class PlayerTitleService {
     /**
      * 프로필 게임 요약 한 줄 (한 판이라도 한 게임만, 경험치 많은 순).
      *
-     * @param rank 이 게임 숙련 경험치 순위 (1 = 가장 높음)
+     * @param rank       이 게임 숙련 경험치 순위 (1 = 가장 높음)
+     * @param seasonRank 이번 시즌 순위 (이번 시즌 서버 인정 기록이 없으면 null, GameSeasonStandings)
      */
     public record GameSummary(String gameId, String title, int level, String tier, String tierLabel, int xp, int plays, int wins,
-            Integer best, int rank, List<MasteryStep> steps) {
+            Integer best, int rank, Integer seasonRank, List<MasteryStep> steps) {
     }
 
-    /** {@code GET /api/v1/me/titles} */
-    public record MyTitles(String representative, List<TitleItem> items, List<GameSummary> games) {
+    /**
+     * {@code GET /api/v1/me/titles}
+     *
+     * @param season 이번 게임 시즌 번호
+     */
+    public record MyTitles(String representative, List<TitleItem> items, List<GameSummary> games, int season) {
     }
 
     private final JdbcClient db;
     private final GameXpService xp;
+    private final GameSeasonStandings seasons;
 
-    public PlayerTitleService(JdbcClient db, GameXpService xp) {
+    public PlayerTitleService(JdbcClient db, GameXpService xp, GameSeasonStandings seasons) {
         this.db = db;
         this.xp = xp;
+        this.seasons = seasons;
     }
 
     // ------------------------------------------------------------------ 주기
@@ -120,7 +128,8 @@ public class PlayerTitleService {
         List<TitleItem> items = items(playerId);
         String representative = db.sql("SELECT code FROM player_representative_title WHERE player_id=?").param(playerId)
                 .query(String.class).optional().orElse(null);
-        return new MyTitles(representative, items, games(playerId, items));
+        GameSeasonStandings.Season season = seasons.current();
+        return new MyTitles(representative, items, games(playerId, items, seasons.mine(season, playerId)), season.id());
     }
 
     /** 대표 칭호 고르기 (null · 빈 값 = 내림 → 예전처럼 레이싱 칭호). 받지 않은 칭호는 400. */
@@ -154,7 +163,7 @@ public class PlayerTitleService {
                 }).list();
     }
 
-    private List<GameSummary> games(UUID playerId, List<TitleItem> items) {
+    private List<GameSummary> games(UUID playerId, List<TitleItem> items, Map<String, GameSeasonStandings.Standing> season) {
         Map<String, Integer> ranks = new HashMap<>();
         db.sql("""
                 SELECT g.game_id, (SELECT count(*) FROM player_game_xp o WHERE o.game_id = g.game_id AND o.xp > g.xp) + 1
@@ -168,7 +177,8 @@ public class PlayerTitleService {
             if (rank == null) continue;
             List<MasteryStep> steps = GameMastery.MILESTONES.stream().map(level -> new MasteryStep(level, GameTitles.label(p.gameId(), level),
                     items.stream().anyMatch(t -> t.code().equals(GameTitles.code(p.gameId(), level))))).toList();
-            out.add(new GameSummary(p.gameId(), p.title(), p.level(), p.tier(), p.tierLabel(), p.xp(), p.plays(), p.wins(), p.best(), rank, steps));
+            out.add(new GameSummary(p.gameId(), p.title(), p.level(), p.tier(), p.tierLabel(), p.xp(), p.plays(), p.wins(), p.best(), rank,
+                    season.containsKey(p.gameId()) ? season.get(p.gameId()).rank() : null, steps));
         }
         out.sort((a, b) -> b.xp() - a.xp());
         return out;
