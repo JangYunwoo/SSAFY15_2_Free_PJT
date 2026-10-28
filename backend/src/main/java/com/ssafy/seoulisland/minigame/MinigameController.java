@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.minigame.MinigameDtos.Played;
 import com.ssafy.seoulisland.minigame.MinigameDtos.Ranking;
 import com.ssafy.seoulisland.minigame.MinigameDtos.StartRequest;
 import com.ssafy.seoulisland.minigame.MinigameDtos.SubmitRequest;
@@ -25,6 +26,7 @@ import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
  * <pre>
  * POST /api/v1/games/{id}/start                       → 200 { ticketId, gameId, seed, startedAt }
  * POST /api/v1/games/{id}/results { ticketId, score } → 200 { accepted, reason, message, score, best, newBest, coins, capped, coinBalance }
+ * GET  /api/v1/games/played                          → 200 { games: ["kpop", ...] } (끝까지 해 본 게임 · 메인 스토리 추천용)
  * GET  /api/v1/games/{id}/rankings?size=10&period=all → 200 { gameId, items: [{ rank, nickname, score }], me, period, season, seasonEndsAt }
  *                                                       (손님도 · me 는 로그인했을 때만 · period=season 이면 이번 시즌 순위)
  * </pre>
@@ -42,6 +44,11 @@ public class MinigameController {
     @PostMapping("/{id}/start")
     Ticket start(@CurrentPlayer PlayerPrincipal me, @PathVariable String id, @RequestBody(required = false) StartRequest body) {
         return service.start(me.playerId(), id, body == null ? null : body.inputMode());
+    }
+
+    @GetMapping("/played")
+    Played played(@CurrentPlayer PlayerPrincipal me) {
+        return new Played(service.played(me.playerId()));
     }
 
     @GetMapping("/{id}/rankings")

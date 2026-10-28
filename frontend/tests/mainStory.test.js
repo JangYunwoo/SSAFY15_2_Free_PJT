@@ -164,13 +164,20 @@ test('livelihood mission names the active job and its four-part progress', () =>
   ]);
 });
 
-test('livelihood minigame requires the MediaPipe K-pop pose challenge', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
-  const mission = mainStory.mission();
-  assert.match(mission.objective, /MediaPipe/);
-  assert.match(mission.objective, /K-팝 포즈/);
-  assert.match(engineSource, /it\.kind === 'minigame' && it\.game === 'kpop'/);
-  assert.match(engineSource, /MediaPipe 몸 인식/);
+test('livelihood minigame names the recommended camera game and requires hand or body tracking', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
+  mainStory.setMinigamePick(null);
+  assert.doesNotMatch(mainStory.mission().objective, /K-팝/);
+  assert.match(mainStory.mission().objective, /카메라를 켜고 손\(몸\) 인식으로 플레이해야 인정돼/);
+  mainStory.setMinigamePick('홍대 인형뽑기');
+  assert.match(mainStory.mission().objective, /「홍대 인형뽑기」/);
+  assert.match(mainStory.presentation().speech, /홍대 인형뽑기/);
+  // 미션 판: 카메라 게임 · 아직 안 해 본 게임만
+  assert.equal(mainStory.minigameMission('claw', new Set()), true);
+  assert.equal(mainStory.minigameMission('claw', new Set(['claw'])), false);
+  assert.equal(mainStory.minigameMission('bug', new Set()), false);
+  mainStory.setMinigamePick(null);
+  assert.match(engineSource, /pickStoryMinigame\(world\.interactables/);
 });
 
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {

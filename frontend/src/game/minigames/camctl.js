@@ -2,6 +2,7 @@ import { HandInput } from '../hands.js';
 import { sfx } from '../sfx.js';
 import { miniHud } from '../ui.js';
 import { prefs } from '../prefs.js';
+import { cameraErrorText } from '../cameraGames.js';
 
 const $ = (id) => document.getElementById(id);
 const hands = new HandInput(); // 카메라는 하나만 (게임끼리 같이 씀)
@@ -50,7 +51,7 @@ export class CamControl {
       if (this.left) hands.stop();
     }).catch((e) => {
       this.pending = false;
-      this.err = e?.name === 'NotAllowedError' ? '카메라를 허용하지 않아서 키보드로 할게요' : `카메라를 켜지 못했어요 (${e?.message || e})`;
+      this.err = cameraErrorText(e, this.game.storyMission);
       if (this.left) this.save(false); else this.set(false);
     });
   }

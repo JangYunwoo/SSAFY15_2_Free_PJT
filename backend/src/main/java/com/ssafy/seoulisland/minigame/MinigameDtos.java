@@ -32,6 +32,10 @@ public final class MinigameDtos {
             long coins, boolean capped, long coinBalance) {
     }
 
+    /** {@code GET /api/v1/games/played} 응답: 한 번이라도 끝까지 해 본 미니게임 id */
+    public record Played(List<String> games) {
+    }
+
     /** 랭킹 한 줄. 같은 점수면 그 점수를 먼저 낸 주민이 앞 (순위가 겹치지 않음). */
     public record RankingEntry(int rank, String nickname, int score) {
     }

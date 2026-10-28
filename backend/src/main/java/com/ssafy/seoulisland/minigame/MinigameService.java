@@ -131,7 +131,7 @@ public class MinigameService {
         });
     }
 
-    private record Run(UUID player, String game, OffsetDateTime startedAt, String status, Integer score, int coins) {
+    private record Run(UUID player, String game, OffsetDateTime startedAt, String status, Integer score, int coins, String inputMode) {
     }
 
     public SubmitResult submit(UUID playerId, String gameId, SubmitRequest req) {
@@ -162,9 +162,9 @@ public class MinigameService {
             return new SubmitResult(true, "legacy", "화면을 새로 고치면 미니게임 벨을 받을 수 있어요. 이번 판은 점수만 기록했어요.",
                     score, best, best == score && score > 0, 0, false, balance);
         }
-        Optional<Run> found = db.sql("SELECT player_id, game_id, started_at, status, score, awarded_coins FROM minigame_runs WHERE id=? FOR UPDATE")
+        Optional<Run> found = db.sql("SELECT player_id, game_id, started_at, status, score, awarded_coins, input_mode FROM minigame_runs WHERE id=? FOR UPDATE")
                 .param(ticketId).query((rs, i) -> new Run(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class),
-                        rs.getString(4), (Integer) rs.getObject(5), rs.getInt(6))).optional();
+                        rs.getString(4), (Integer) rs.getObject(5), rs.getInt(6), rs.getString(7))).optional();
         if (found.isEmpty() || !found.get().player().equals(playerId) || !found.get().game().equals(game.id()))
             return rejected("bad_ticket", score, playerId, game, balance);
         Run run = found.get();
@@ -187,7 +187,9 @@ public class MinigameService {
             return rejected(reason, score, playerId, game, balance);
         }
 
-        int formula = GameCatalog.coinsFor(game.id(), score);
+        // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 벨 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
+        long formula = GameCatalog.rewardFor(game.id(), score, run.inputMode());
+        boolean handBonus = formula > GameCatalog.coinsFor(game.id(), score);
         long coins = rewardCap.clamp(playerId, formula, now);
         int previousBest = best(playerId, game.id());
         db.sql("UPDATE minigame_runs SET status='ACCEPTED', submitted_at=?, score=?, awarded_coins=? WHERE id=?")
@@ -210,7 +212,7 @@ public class MinigameService {
         // 게임 경험치: 인정한 판만 (거절 · 옛 클라이언트 · 재전송은 여기까지 오지 않음)
         if (gameXp != null) gameXp.grant(GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
         boolean capped = coins < formula;
-        return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : null,
+        return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : handBonus ? "🖐️ 손 인식 보상 ×" + GameCatalog.CAMERA_BONUS + "!" : null,
                 score, Math.max(previousBest, score), score > previousBest, coins, capped, total);
     }
 
@@ -266,6 +268,12 @@ public class MinigameService {
                 .param("game", gameId).param("me", me)
                 .query((rs, i) -> new RankingEntry(rs.getInt(1), rs.getString(2), rs.getInt(3))).optional().orElse(null);
         return new Ranking(gameId, items, mine);
+    }
+
+    /** 한 번이라도 해 본 섬 미니게임 id (끝까지 낸 판만 · 다시 시작으로 닫힌 ABANDONED 판은 빼고). 메인 스토리 미니게임 추천 · 지도 표시용 */
+    public List<String> played(UUID playerId) {
+        return db.sql("SELECT DISTINCT game_id FROM minigame_runs WHERE player_id=? AND status NOT IN ('OPEN', 'ABANDONED') ORDER BY game_id")
+                .param(playerId).query(String.class).list();
     }
 
     private int best(UUID playerId, String gameId) {
