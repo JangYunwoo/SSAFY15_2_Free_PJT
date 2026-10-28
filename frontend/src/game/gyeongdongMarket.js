@@ -10,9 +10,11 @@ import { Merger } from './city.js';
 import { CARD_LABELS, stallWares } from './gyeongdongWares.js';
 import { drawProp, wareGeometry, wareMaterial, wareMatrix } from './gyeongdongWareModels.js';
 import { GYEONGDONG_MARKET_PLAN as P } from './gyeongdongMarketPlan.js';
+import { buildFountainFlowerbed } from './gyeongdongFlowerbed.js';
+import { fountainSeatAngles } from './gyeongdongFlowerbedPlan.js';
 export { GYEONGDONG_MARKET_PLAN } from './gyeongdongMarketPlan.js';
 
-// 농부의마켓 정사각형 광장 (부지 23×23 = 모델 ±7.67, 배율 1.5): 서쪽 면 입구 · 북 · 동 · 남 테두리 노점 · 남동 먹거리 · 정중앙 흰 돌 분수
+// 농부의마켓 정사각형 광장 (부지 23×23 = 모델 ±7.67, 배율 1.5): 서쪽 면 입구 · 북 · 동 · 남 테두리 노점 · 남동 먹거리 · 정중앙 흰 돌 분수 + 둘레 꽃 화단
 const WOOD = '#87552f', WOOD_DARK = '#5f3824', FST = '#f1ece2', FST2 = '#ddd5c6';
 const MERCHANTS = Object.freeze({
   vegetable: ['채소상 새봄', '#4f9a62', npcLook({ type: 'bunny', fur: '#f4efe4', shirt: '#70bb78', accent: '#fff4dc' }), '오늘 들어온 배추와 무가 아주 싱싱해요.'],
@@ -292,19 +294,13 @@ function addFountain(ctx) {
     ripples.forEach((m, k) => { const u = (t * 0.4 + k * 0.5) % 1; m.scale.setScalar(0.4 + u * (R - 0.35)); m.material.opacity = 0.42 * (1 - u); });
   });
   world.glowSpots?.push([l.x, 1.0 * s, l.z, 2.8, '#bfe6ff', [l.x, l.z]]);
-  // 가장자리에 걸터앉기 (밖을 봄) · 여덟 자리
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2 + Math.PI / 8, ry = Math.atan2(Math.cos(a), Math.sin(a)), r = R - 0.1;
-    // benchSpot: 앉는 자리 = 가장자리 위 · ry = 앉아서 보는 쪽 (바깥) · 부르는 자리는 그 앞 0.45
+  // 가장자리에 걸터앉기 (밖을 봄) · 여덟 자리: 꽃 화단 십자 통로 끝마다 둘
+  for (const a of fountainSeatAngles()) {
+    const ry = Math.atan2(Math.cos(a), Math.sin(a)), r = R - 0.1;
+    // benchSpot: 앉는 자리 = 가장자리 위 · ry = 앉아서 보는 쪽 (바깥 = 통로) · 부르는 자리는 그 앞 0.45
     world.interactables.push(benchSpot(l.x + Math.cos(a) * r * s, l.z + Math.sin(a) * r * s, ry, RIM * s + 0.02, [0], { label: '분수 가장자리에 앉기' }));
   }
-  // 분수 둘레 작은 돌 · 화분 몇 개 (한 바퀴 통로는 비움: 수반 바로 옆에만)
-  for (const [a, kind] of [[0.35, 'pot'], [1.45, 'stone'], [2.6, 'pot'], [3.55, 'stone'], [4.35, 'pot'], [5.5, 'stone']]) {
-    const x = Math.cos(a) * (R + 0.42), z = Math.sin(a) * (R + 0.42);
-    if (kind === 'stone') { M.sphere(0.16, '#b6aea2', x, 0.1, z, 1.3, 0.7, 1); M.sphere(0.1, '#c9c2b6', x + 0.18, 0.07, z + 0.06, 1.2, 0.7, 1); continue; }
-    M.cyl(0.16, 0.12, 0.26, '#c8664a', x, 0.13, z, 12); M.sphere(0.2, ['#7fbf6a', '#f07c91', '#f1c34e'][Math.round(a) % 3], x, 0.4, z, 1, 0.9, 1);
-    colC(x, z, 0.2);
-  }
+  buildFountainFlowerbed(ctx); // 분수를 둘러싼 꽃 화단 (예전 화분 · 돌 자리)
 }
 
 function addFoodZone(ctx) {
@@ -377,7 +373,7 @@ export function buildGyeongdongMarket(ctx) {
   P.stalls.forEach((stall) => addMerchant(ctx, stall));
   // 과일 받기 (도토리): 입구 안쪽 남쪽 · 돌아오는 자리는 그 앞
   mini('fruit', '과일 받기 시작', -6.6, 2.2, -6.0, 1.6, 1.55); // 도토리는 이 둘레 빈자리에 섬 (보리 자리와 겹치지 않게 입구 쪽)
-  sign('농부의마켓', '농부의마켓 (동대문구)', ['청과·채소·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수 가장자리에 걸터앉아 쉬어 가요. 저녁이면 전구줄이 따뜻하게 켜져요.'], P.entrance.x, 0);
+  sign('농부의마켓', '농부의마켓 (동대문구)', ['청과·채소·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수는 꽃 화단이 둘러싸고 있어요. 통로를 따라 들어가 분수 가장자리에 걸터앉아 쉬어 가요.', '저녁이면 전구줄과 화단 가로등이 따뜻하게 켜져요.'], P.entrance.x, 0);
   // 청과상 보리는 서버 좌표(청과 노점 앞)에 · 서버를 불러오기 전에도 같은 자리
   world.gyeongdongQuestSpot = { x: l.x + P.fruitSeller[0] * s, z: l.z + P.fruitSeller[1] * s };
 }

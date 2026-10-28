@@ -1,6 +1,6 @@
 // 농부의마켓 정사각형 광장 배치 (부지 기준 좌표, 배율 1.5 전 단위 · 북 = -z)
 //  23×23 부지 (landmarkSites size [11.5, 11.5] · 가운데 섬 좌표 (62.5, -26.5)) = 모델 ±7.67 · 서쪽 면 가운데 입구(옮긴 내부순환로 쪽)
-//  노점은 북 · 동 · 남 세 면 테두리를 따라 안쪽을 봄 (rot: 노점 앞이 +z 에서 몇 도 돌았는지) · 가운데는 분수와 한 바퀴 통로
+//  노점은 북 · 동 · 남 세 면 테두리를 따라 안쪽을 봄 (rot: 노점 앞이 +z 에서 몇 도 돌았는지) · 가운데는 분수 · 둘레 꽃 화단 · 한 바퀴 산책로
 export const GYEONGDONG_MARKET_PLAN = Object.freeze({
   half: 7.67,
   bounds: Object.freeze({ x0: -7.67, x1: 7.67, z0: -7.67, z1: 7.67 }),
@@ -34,7 +34,11 @@ export const GYEONGDONG_MARKET_PLAN = Object.freeze({
     [3.7, 7.15], [0, 7.15], [-3.14, 7.15], [-7.15, 7.15],
     [-7.15, 3.4], [-7.15, -3.4],
   ]),
+  // 분수를 둘러싼 링 꽃 화단 (gyeongdongFlowerbed): 안쪽은 분수 받침돌(반지름 1.97)에 붙고 바깥은 낮은 돌 경계석
+  //  네 구역 사이 십자 통로는 서쪽 입구 · 북 · 동 · 남 노점 쪽 · path = 통로 반폭 (폭 1.2 = 섬 1.8, 두 사람이 나란히)
+  //  curb · grass = 경계석 · 잔디 테두리 폭 · lampR = 구역마다 바깥 대각선 가로등
+  flowerbed: Object.freeze({ rIn: 1.97, rOut: 3.35, path: 0.6, curb: 0.12, grass: 0.1, lampR: 3.5 }),
   features: Object.freeze({ merchants: 6, foodCarts: 2, tables: 3, tableSeats: 9, vendingMachines: 2, stringBulbs: 78, flagColors: 5, fountainSeats: 8 }),
-  // 분수 둘레를 한 바퀴 도는 통로: 분수 바깥에서 이 반지름까지는 아무것도 두지 않음
+  // 화단 둘레를 한 바퀴 도는 산책로: 화단 바깥에서 이 반지름까지는 화단 가로등 말고 아무것도 두지 않음 (과일 심부름 과일 자리)
   clearRing: 4.0,
 });
