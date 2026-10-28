@@ -46,10 +46,11 @@ test('시작 화면은 아이디 로그인·회원가입을 항상 보이고 Git
   assert.match(title, /location\.assign\('\/api\/v1\/auth\/gitlab\/start'\)/);
 });
 
-test('인증 버튼 세 개는 넓은 화면에서 한 줄이고 좁은 화면에서는 버튼 안에서 재배치된다', async () => {
+test('GitLab 버튼은 위 전체 폭, 아이디 로그인과 회원가입은 아래 한 줄에 배치된다', async () => {
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(css, /\.title-menu \{[^}]*width: min\(640px, 100%\)/);
-  assert.match(css, /\.title-account \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\) minmax\(0, 1\.65fr\)/);
+  assert.match(css, /\.title-menu \{[^}]*width: min\(480px, 100%\)/);
+  assert.match(css, /\.title-account \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.title-account \.btn \{[^}]*white-space: nowrap/);
-  assert.match(css, /@media \(max-width: 560px\)[\s\S]*\.title-account \.btn\.green \{ grid-column: 1 \/ -1; \}/);
+  assert.match(css, /\.title-account \.btn\.green \{ grid-column: 1 \/ -1; grid-row: 1; \}/);
+  assert.match(css, /\.title-account \.btn:not\(\.green\) \{ grid-row: 2; \}/);
 });
