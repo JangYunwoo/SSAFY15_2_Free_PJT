@@ -200,9 +200,10 @@ class MainStorySixPhasePostgresTest {
         reward("QUEST_REWARD", run, null, 100);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID ordinaryRun = acceptedMinigame("fruit", null);
-        UUID ordinaryOperation = operation("MINIGAME_RUN", "living-game-fruit");
-        reward("GAME_REWARD", ordinaryRun, ordinaryOperation, 30);
+        // 카메라가 없는 게임은 MEDIAPIPE 로 적혀 있어도 인정하지 않는다
+        UUID noCameraRun = acceptedMinigame("bug", "MEDIAPIPE");
+        UUID noCameraOperation = operation("MINIGAME_RUN", "living-game-bug");
+        reward("GAME_REWARD", noCameraRun, noCameraOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
         UUID keyboardRun = acceptedMinigame("kpop", "KEYBOARD");
@@ -210,12 +211,16 @@ class MainStorySixPhasePostgresTest {
         reward("GAME_REWARD", keyboardRun, keyboardOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID paradeRun = acceptedMinigame("parade", "MEDIAPIPE");
-        UUID paradeOperation = operation("MINIGAME_RUN", "living-game-parade");
-        reward("GAME_REWARD", paradeRun, paradeOperation, 30);
+        // 이미 키보드로 해 본 게임은 손 인식으로 다시 해도 미션이 아니다 (처음 해 보는 게임만)
+        UUID replayRun = acceptedMinigame("kpop", "MEDIAPIPE");
+        UUID replayOperation = operation("MINIGAME_RUN", "living-game-replay");
+        reward("GAME_REWARD", replayRun, replayOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        UUID mediaPipeRun = acceptedMinigame("kpop", "MEDIAPIPE");
+        // 처음 해 보는 카메라 게임을 손 · 몸 인식으로 끝내면 완료 (다시 시작으로 닫힌 판은 '해 본 판'이 아님)
+        jdbc.update("INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,input_mode) VALUES (?,?,'parade',1,now()-interval '2 minutes','ABANDONED','KEYBOARD')",
+                UUID.randomUUID(), playerId);
+        UUID mediaPipeRun = acceptedMinigame("parade", "MEDIAPIPE");
         UUID gameOperation = operation("MINIGAME_RUN", "living-game-mediapipe");
         reward("GAME_REWARD", mediaPipeRun, gameOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");

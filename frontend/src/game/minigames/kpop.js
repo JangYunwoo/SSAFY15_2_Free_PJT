@@ -6,6 +6,7 @@ import { canvasTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
+import { cameraErrorText } from '../cameraGames.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { PoseInput } from '../pose.js';
 import { prefs } from '../prefs.js';
@@ -192,7 +193,7 @@ export class KpopGame extends MiniGame {
       if (this.left) cam.stop(); // 켜는 사이에 나감
     }).catch((e) => {
       this.camPending = false;
-      this.camError = e?.name === 'NotAllowedError' ? '카메라를 허용하지 않아서 키보드로 할게요' : `카메라를 켜지 못했어요 (${e?.message || e})`;
+      this.camError = cameraErrorText(e, this.storyMission);
       if (this.left) { this.useCam = false; savePref(false); } else this.setCam(false);
     });
   }

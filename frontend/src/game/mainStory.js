@@ -1,8 +1,15 @@
 import { storyApi } from '../api/storyApi.js';
 import { tierLock, tierUnlocked } from './contentTiers.js';
+import { isCameraGame } from './cameraGames.js';
 
 export const AUTO_MOVE_LOCK_MESSAGE = '서울 상경(1단계)을 마치면 자동 이동이 열려요. 지금은 길 안내를 따라 걸어 보세요.';
 export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 직접 그린 차를 만들면 차고가 열려요.";
+
+/** 미니게임 미션 안내: 추천 게임(아직 안 해 본 가장 가까운 카메라 게임) 이름을 넣는다 */
+export function minigameCopy(name) {
+  const where = name ? `가까운 「${name}」처럼 ` : '';
+  return `2/4 미니게임 · ${where}아직 안 해 본 🎮 카메라 미니게임 하나를 끝내고 보상 벨을 받아 보자. 카메라를 켜고 손(몸) 인식으로 플레이해야 인정돼. 손 인식으로 하면 벨도 ×4야!`;
+}
 
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 서울섬에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
@@ -17,7 +24,7 @@ const COPY = {
   RETURN_WITH_DISCOVERY: '새 장소를 발견했어! 김싸피에게 돌아가 첫 번째 보물 「광화문 현판 조각」을 받아 보자.',
   EARN_FIRST_BELL: '배달·미니게임·낚시·농사를 하나씩 직접 해 보고, 각 일거리로 벨을 버는 법을 익히자.',
   TRY_DELIVERY: '1/4 배달 · 경동시장 청과상 보리에게 과일 심부름을 받고, 과일 10개를 전달해 보상 벨을 받아 보자.',
-  TRY_MINIGAME: '2/4 미니게임 · 강남역 유나의 K-팝 포즈 챌린지를 MediaPipe 몸 인식으로 끝내고 보상 벨을 받아 보자.',
+  TRY_MINIGAME: minigameCopy(null),
   TRY_FISHING: '3/4 낚시 · 물가에서 물고기를 한 마리 잡은 뒤 노량진 수산시장 매입상에게 팔아 벨을 벌어 보자.',
   // 아직 물고기를 못 잡았을 때 김싸피가 먼저 들려주는 낚시 방법 (서버 단계는 TRY_FISHING 그대로)
   TRY_FISHING_LEARN: '3/4 낚시 · 먼저 바닷가 물가로 가 보자. 물가에 서면 「바다 낚시하기」가 떠. E 키로 낚싯대를 꺼내고, Space나 마우스를 꾹 눌러 힘을 모았다가 떼면 던져져. 입질이 오면 바로 눌러서 끌어올리면 돼!',
@@ -174,7 +181,11 @@ export class MainStory {
     this.api = api; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set();
     this.generation = 0; this.requestVersion = 0; this.walletRefreshVersion = 0;
     this.fishCaught = false; // 낚시 단계(TRY_FISHING)에 들어온 뒤 물고기를 한 마리라도 잡았는가 (클라이언트 안내용)
+    this.minigamePick = null; // 미니게임 단계 추천 게임 이름 (engine 이 플레이어 위치 · 해 본 게임으로 정함)
   }
+  /** 미니게임 미션 추천 게임 이름 (바뀌면 안내 문구 · 수첩을 다시 그림) */
+  setMinigamePick(name) { if ((name || null) !== this.minigamePick) { this.minigamePick = name || null; this.emit(); } }
+  line(step) { return step === 'TRY_MINIGAME' ? minigameCopy(this.minigamePick) : COPY[step]; }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   get = () => this.snapshot;
   emit() { for (const fn of this.listeners) fn(this.snapshot); }
@@ -255,7 +266,7 @@ export class MainStory {
     const s = this.snapshot;
     const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';
     const [title, metaObjective] = STEP_META[step] || ['새로운 임무 확인하기', COPY[step] || '김싸피에게 말을 걸어 다음 안내를 확인해 보자.'];
-    const objective = farmingGuide(s)?.line || metaObjective;
+    const objective = step === 'TRY_MINIGAME' ? this.line(step) : farmingGuide(s)?.line || metaObjective;
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
     const checklist = (CHAPTER_TASKS[s?.currentChapter] || []).map(([code, label], index, all) => ({
@@ -305,11 +316,16 @@ export class MainStory {
     const phaseTwoIntro = s.currentChapter === 2 && s.currentStep === 'TRY_DELIVERY'
       ? `서울 상경은 끝났어! ${firstTreasure ? `첫 번째 보물 「${SEOUL_TREASURES[0].name}」과 ` : ''}정착 지원금을 챙겼지. ${firstTreasure ? '그 조각은 광화문 현판에서 떨어진 작은 나무 조각인데, 서울 생활을 시작한 광화문에서 받은 첫 단서야. ' : ''}이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
-    const line = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || COPY[s.currentStep];
+    const line = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || this.line(s.currentStep);
     if (s.status === 'ACTIVE') buttons.push({ action: 'main_story_pause', label: '나중에 진행할게' });
     return { speech: `${phaseTwoIntro}${line || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
   }
-  objective() { return COPY[this.snapshot?.currentStep] || COPY.ARRIVE_GWANGHWAMUN; }
+  objective() { return this.line(this.snapshot?.currentStep) || COPY.ARRIVE_GWANGHWAMUN; }
+  /** 지금 메인 스토리 미니게임 미션 중이고 이 게임이 미션으로 인정될 수 있는가 (카메라 게임 · 아직 안 해 봄) */
+  minigameMission(game, played) {
+    const s = this.snapshot;
+    return !!s?.enabled && !!s.enrolled && s.status === 'ACTIVE' && s.currentStep === 'TRY_MINIGAME' && isCameraGame(game) && !played?.has(game);
+  }
 }
 
 export const mainStory = new MainStory();
