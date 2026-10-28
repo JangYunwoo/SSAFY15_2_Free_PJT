@@ -563,7 +563,7 @@ button, input { font-family: inherit; color: inherit; }
 .main-story-card .tutorial-actions { position: sticky; bottom: 0; margin: 0 -2px -2px; padding: 10px 2px 2px; background: linear-gradient(transparent, var(--panel) 9px); }
 .main-story-unlocks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
 .main-story-unlocks span { padding: 5px 8px; border-radius: 999px; background: var(--chip); font-size: 13px; }
-.beta-feedback-button { position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
+.beta-feedback-button { pointer-events: auto; position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
 .beta-feedback-button:hover { transform: translateY(-1px); background: #fff; }
 @media (max-width: 760px) { .beta-feedback-button { right: 8px; top: auto; bottom: 126px; padding: 9px; font-size: 12px; } }
 .tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.55; }
