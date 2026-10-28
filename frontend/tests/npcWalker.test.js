@@ -85,6 +85,19 @@ test('story summon overrides a remote companion and approaches the local player 
   assert.ok(Math.hypot(w.x, w.z) < Math.hypot(4, 1.5));
 });
 
+test('story staging keeps a quest giver fixed locally without following or remote companion state', () => {
+  const w = walker();
+  w.startRemote();
+
+  assert.equal(w.stage({ x: 27.8, z: 51 }), true);
+  w.update(120);
+
+  assert.equal(w.mode, 'story');
+  assert.equal(w.companion, false);
+  assert.equal(w.followId, null);
+  assert.deepEqual({ x: w.x, z: w.z }, { x: 27.8, z: 51 });
+});
+
 test('story companion keeps following without teleporting until phase one ends', () => {
   const target = { x: 0, z: 6 };
   const w = walker({ whereIs: () => target });

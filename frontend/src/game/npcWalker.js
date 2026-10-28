@@ -46,7 +46,7 @@ export class NpcWalker {
   constructor({ home, speed, canWalk, route, placeSpot, whereIs, life = () => null, now = () => performance.now() }) {
     Object.assign(this, { home, speed, canWalk, route, placeSpot, whereIs, life, now });
     this.x = home.x; this.z = home.z;
-    this.mode = 'home';        // home · life · hold · catchup · goto · stay · ride · follow · return
+    this.mode = 'home';        // home · life · hold · catchup · goto · stay · ride · follow · return · story
     this.pose = null;          // 마지막으로 따른 계획표 자리 (동작 · 행동)
     this.holdUntil = 0; this.holdBy = null; this.woke = false; this.catchupUntil = 0;
     this.path = null; this.index = 0;
@@ -80,6 +80,15 @@ export class NpcWalker {
     this.x = x; this.z = z; this.path = null; this.rm = null; this.remoteMoving = false;
     this.mode = 'follow'; this.followId = follow; this.companionId = null;
     this.until = this.clock + FOLLOW_SECONDS; this.replanAt = 0;
+    return true;
+  }
+
+  // 개인 스토리 전용 분신. 서버 동행/공용 일정에 위치를 보내지 않고 이 화면에만 고정한다.
+  stage({ x, z }) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (this.mode === 'story' && this.x === x && this.z === z) return true;
+    this.x = x; this.z = z; this.path = null; this.rm = null; this.remoteMoving = false;
+    this.mode = 'story'; this.followId = null; this.companionId = null; this.heading = null;
     return true;
   }
 
