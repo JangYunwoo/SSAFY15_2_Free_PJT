@@ -35,7 +35,7 @@ export function buildCoopSiteExterior() {
   box(3.5,.57,.18,'#577e77',0,2.43,5.85);
   if(typeof document!=='undefined'){
     const c=document.createElement('canvas');c.width=978;c.height=132;const ctx=c.getContext('2d');
-    ctx.fillStyle='#fff3d0';ctx.font='bold 76px Jua, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ARENA_SITE.name,c.width/2,c.height/2,c.width-72);
+    ctx.fillStyle='#fff3d0';ctx.font='bold 76px Jua, "Gothic A1", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ARENA_SITE.name,c.width/2,c.height/2,c.width-72);
     const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;
     // 간판과 글자가 같은 지평선 곡면·가림 처리를 받아야 시점을 돌려도 떨어져 보이지 않는다.
     const material=basic({map:texture,transparent:true,depthWrite:false});

@@ -2,7 +2,7 @@
 .battle-hud[data-hud-layout] {
   --panel: #fffaea; --chip: #fff3d6; --fg: #6b4f2e; --sub: #795d39;
   --line: #6b4f2e40; --green: #7fcb98; --greenDk: #5fae7a; --accent: #f2a73b;
-  --font: 'Jua', sans-serif;
+  --font: 'Jua', 'Gothic A1', sans-serif;
   --battle-safe: clamp(16px, 2.5vw, 48px);
   --hud-top: max(var(--battle-safe), env(safe-area-inset-top));
   --hud-bottom: max(var(--battle-safe), env(safe-area-inset-bottom));

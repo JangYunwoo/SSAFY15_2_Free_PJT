@@ -2,7 +2,7 @@
 #miniOverlay>.battle-workbench {
   --workbench-safe:max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom));
   --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38;
-  --font:'Jua',sans-serif; --green:#7fcb98; --accent:#f2a73b;
+  --font:'Jua', 'Gothic A1',sans-serif; --green:#7fcb98; --accent:#f2a73b;
   position:relative; left:auto; top:auto; transform:none; margin:auto;
   width:min(1200px,calc(100% - var(--workbench-safe)*2)); max-height:calc(100dvh - var(--workbench-safe)*2);
   padding:clamp(18px,2.5vw,30px); overflow:auto; pointer-events:auto;
@@ -72,8 +72,8 @@ body:has(.battle-workbench) #miniHud>.mini-top,body:has(.battle-workbench) #mini
 body:has(.battle-launcher):has(.battle-workbench) #miniOverlay { top:42px; }
 body:has(.battle-launcher) #miniOverlay>.battle-workbench { max-height:calc(100dvh - 42px - var(--workbench-safe)*2); }
 /* Only the battle editor receives this palette; other survival modes share the drawing tool. */
-#miniOverlay>.battle-art-editor { background:#fffaea; color:#6b4f2e; font-family:'Jua',sans-serif; border:1px solid #6b4f2e38; border-radius:28px; }
-.battle-art-editor :is(h2,h3) { font-family:'Jua',sans-serif; color:inherit; font-weight:400; }
+#miniOverlay>.battle-art-editor { background:#fffaea; color:#6b4f2e; font-family:'Jua', 'Gothic A1',sans-serif; border:1px solid #6b4f2e38; border-radius:28px; }
+.battle-art-editor :is(h2,h3) { font-family:'Jua', 'Gothic A1',sans-serif; color:inherit; font-weight:400; }
 .battle-art-editor :is(p,small) { font-family:'Gowun Dodum',sans-serif; color:#795d39; font-size:16px; }
 .battle-art-editor .blaster-eyebrow { color:#795d39; font-size:14px; letter-spacing:0; font-weight:400; }
 .battle-art-editor .blaster-tools { font-size:16px; }
@@ -81,7 +81,7 @@ body:has(.battle-launcher) #miniOverlay>.battle-workbench { max-height:calc(100d
 .battle-art-editor .blaster-tools input[type=color] { width:44px; height:44px; }
 .battle-art-editor .blaster-tools input[type=range] { min-height:44px; width:130px; }
 .battle-art-editor .blaster-anchor { font-size:14px; }
-.battle-art-editor button { min-height:44px; background:#fff3d6; color:#6b4f2e; border:1px solid #6b4f2e38; border-radius:12px; font-family:'Jua',sans-serif; }
+.battle-art-editor button { min-height:44px; background:#fff3d6; color:#6b4f2e; border:1px solid #6b4f2e38; border-radius:12px; font-family:'Jua', 'Gothic A1',sans-serif; }
 .battle-art-editor button[aria-pressed=true] { border:2px solid #a36315; background:#ffe2a1; color:#6b4f2e; }
 .battle-art-editor [data-action=start] { background:#f2a73b!important; color:#5d3d1c!important; border-color:#b57721; }
 .battle-art-editor :focus-visible { outline:3px solid #9a5d22; outline-offset:3px; }

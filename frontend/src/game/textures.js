@@ -7,7 +7,18 @@ import { rng } from './rng.js';
 import { softHex } from './toon.js';
 export { rng };
 
-export const FONT = 'Jua, "Gowun Dodum", sans-serif';
+// 주아 → 주아에 없는 한글은 Gothic A1 (크기 맞춤) → 고운돋움 (public/fonts/game-fonts.css)
+export const FONT = 'Jua, "Gothic A1", "Gowun Dodum", sans-serif';
+
+/**
+ * 캔버스 글씨: 글꼴이 글자 범위별 조각(unicode-range)이라 그 글자가 든 조각을 아직 안 받았으면 받은 뒤 다시 그림
+ *  (게임 글에 나오는 글자는 엔진이 시작할 때 미리 받음 · 여기는 주민 이름처럼 나중에 들어오는 글자)
+ */
+export function redrawWhenFontReady(font, text, redraw) {
+  const fonts = typeof document !== 'undefined' ? document.fonts : null;
+  if (!fonts?.check || !text || fonts.check(font, text)) return;
+  fonts.load(font, text).then(redraw, () => {});
+}
 
 export function canvasTexture(canvas, repeat = false) {
   const tex = new THREE.CanvasTexture(canvas);
@@ -120,23 +131,29 @@ export function stripeTexture(a = '#ff8fa3', b = '#ffffff') {
 
 // 표지판: 둥근 크림색 판 + 나무 테두리 + Jua 글씨 (작은 크기로 불러도 4배로 크게 그림)
 export function signTexture(text, { w = 128, h = 48, bg = '#fff6dc', fg = '#6b4f2e', size = 16 } = {}) {
-  const S = 4, [c, ctx] = makeCanvas(w * S, h * S);
-  ctx.scale(S, S);
-  const plain = bg === '#c98a46' || bg === '#fff6dc';
-  ctx.fillStyle = plain ? '#fff6dc' : softHex(bg); ctx.fillRect(0, 0, w, h);
-  const bw = Math.max(2, Math.min(w, h) * 0.07);
-  ctx.strokeStyle = plain ? '#d8b88a' : 'rgba(107,79,46,0.35)'; ctx.lineWidth = bw;
-  rrect(ctx, bw / 2, bw / 2, w - bw, h - bw, Math.min(w, h) * 0.18); ctx.stroke();
-  ctx.fillStyle = fg === '#3f1d0b' ? '#6b4f2e' : fg;
-  ctx.font = `${size * 1.08}px ${FONT}`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const lines = String(text).split('\n');
-  lines.forEach((ln, i) => {
-    const y = h / 2 + (i - (lines.length - 1) / 2) * (size + 2) + 1;
-    const mw = ctx.measureText(ln).width, sx = Math.min(1, (w - bw * 3) / mw);
-    ctx.save(); ctx.translate(w / 2, y); ctx.scale(sx, 1); ctx.fillText(ln, 0, 0); ctx.restore();
-  });
-  return canvasTexture(c);
+  const S = 4, [c, ctx] = makeCanvas(w * S, h * S), font = `${size * 1.08}px ${FONT}`;
+  const draw = () => {
+    ctx.setTransform(S, 0, 0, S, 0, 0); ctx.clearRect(0, 0, w, h);
+    const plain = bg === '#c98a46' || bg === '#fff6dc';
+    ctx.fillStyle = plain ? '#fff6dc' : softHex(bg); ctx.fillRect(0, 0, w, h);
+    const bw = Math.max(2, Math.min(w, h) * 0.07);
+    ctx.strokeStyle = plain ? '#d8b88a' : 'rgba(107,79,46,0.35)'; ctx.lineWidth = bw;
+    rrect(ctx, bw / 2, bw / 2, w - bw, h - bw, Math.min(w, h) * 0.18); ctx.stroke();
+    ctx.fillStyle = fg === '#3f1d0b' ? '#6b4f2e' : fg;
+    ctx.font = font;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lines = String(text).split('\n');
+    lines.forEach((ln, i) => {
+      const y = h / 2 + (i - (lines.length - 1) / 2) * (size + 2) + 1;
+      const mw = ctx.measureText(ln).width, sx = Math.min(1, (w - bw * 3) / mw);
+      ctx.save(); ctx.translate(w / 2, y); ctx.scale(sx, 1); ctx.fillText(ln, 0, 0); ctx.restore();
+    });
+  };
+  draw();
+  const tex = canvasTexture(c);
+  // 그 글자의 글꼴 조각이 아직 없으면 (주민 이름 · 입력한 글) 받은 뒤 다시 그림
+  redrawWhenFontReady(font, String(text), () => { draw(); tex.needsUpdate = true; });
+  return tex;
 }
 
 // 랜드마크 외벽 (부드러운 창문 무늬)

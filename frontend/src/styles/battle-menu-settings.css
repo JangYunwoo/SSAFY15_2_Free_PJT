@@ -1,7 +1,7 @@
 /* Approved S-1 game menu and S-3 local settings, using Seoul Island's existing fonts. */
 .battle-menu-s1,.battle-settings-s3 {
   --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38;
-  --font:'Jua',sans-serif; --green:#7fcb98; --accent:#f2a73b;
+  --font:'Jua', 'Gothic A1',sans-serif; --green:#7fcb98; --accent:#f2a73b;
   color:var(--fg); background:var(--panel); font:calc(18px * var(--battle-menu-scale,1))/1.5 var(--font);
 }
 #miniOverlay>.battle-menu-s1 {

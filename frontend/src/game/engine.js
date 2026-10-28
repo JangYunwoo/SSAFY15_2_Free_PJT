@@ -118,6 +118,7 @@ import { socialApi } from '../api/socialApi.js';
 import { mailApi } from '../api/mailApi.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
 import { voiceApi } from '../api/voiceApi.js';
+import { JUA_TEXT, FALLBACK_TEXT } from '../data/gameGlyphs.js';
 import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, TRAVEL_WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
@@ -157,7 +158,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   const realCars = preloadRealCars(); // 실제 차 모델 차체(스포츠카): 글꼴 기다리는 동안 같이 받음 · 차를 만들기 전에 끝냄
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
-  await document.fonts.load('20px Jua').catch(() => {});
+  // 글꼴은 글자 범위별 조각(public/fonts/game-fonts.css): 캔버스(간판 · 이름판)에 그릴 게임 글자가 든 조각을 먼저 받음
+  await Promise.all([document.fonts.load('20px Jua', JUA_TEXT), FALLBACK_TEXT && document.fonts.load('20px "Gothic A1"', FALLBACK_TEXT)]).catch(() => {});
   await new Promise((r) => setTimeout(r, 50));
   const world = new World();
   // 나무 위치를 뽑은 뒤 필지를 예약한다. 시드는 유지하고 필지 안 장식만 finishTrees에서 비운다.
