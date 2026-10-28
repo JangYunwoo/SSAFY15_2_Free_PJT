@@ -15,7 +15,7 @@ import { GAMES } from './minigames/index.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
-import { BgmPlayer, bgmTrackFor } from './bgm.js';
+import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
@@ -662,12 +662,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 채팅창 · 대화창 · 폰 · 화면 전환이 바뀌면 바로 마이크 판단 (B 를 누른 채여도 닫힘)
   const offVoiceGate = ui.subscribe(() => voice.refreshGate());
   // 🎵 장소별 배경음악 (bgm.js) · 보이스 채팅이 켜져 있으면 낮춤
-  const bgm = new BgmPlayer({ publish: (music) => ui.set({ music }) });
-  ui.subscribe(() => { const st = ui.get().voice.status; bgm.setDuck(st !== 'off' && st !== 'failed'); });
-  function toggleMusic() { bgm.toggle(); toast(bgm.settings.on ? '🎵 배경음악을 켰어요' : '배경음악을 껐어요 (Shift+M 으로 다시 켜기)'); }
+  //  플레이어는 페이지에 하나 (getBgm · 엔진을 다시 만들어도 같은 것 → 예전 엔진의 곡이 뒤에 남아 겹치지 않게)
+  const bgm = getBgm({ publish: (music) => ui.set({ music }) });
+  const offBgmDuck = ui.subscribe(() => { const st = ui.get().voice.status; bgm.setDuck(st !== 'off' && st !== 'failed'); });
+  function toggleMusic() {
+    const resting = bgm.resting;
+    bgm.toggle();
+    toast(resting ? '🎵 배경음악을 다시 틀었어요' : bgm.settings.on ? '🎵 배경음악을 켰어요' : '배경음악을 껐어요 (Shift+M 으로 다시 켜기)');
+  }
   function syncBgm() {
-    const p = player?.position, area = mode === 'world' && p ? world.areaName(p.x, p.z) : null;
-    bgm.play(bgmTrackFor({ mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area }));
+    const p = player?.position, out = mode === 'world' && p;
+    const at = { mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area: out ? world.areaName(p.x, p.z) : null };
+    bgm.play(bgmTrackFor(at), bgmPlaceFor({ ...at, interiorPlace: mode === 'interior' ? interiorPlace() : null, placeName: out ? world.placeName(p.x, p.z) : null }));
   }
   // 섬 위: 운전 · 수상택시 · 구역이 바뀌는 걸 실제 시간 0.2초마다 확인 (프레임이 느려 dt 가 잘려도 늦지 않게)
   let bgmAt = 0;
@@ -3641,7 +3647,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await api.npcSay(text);
     },
     // 🎵 배경음악 켜기 · 음량 (설정 앱)
-    musicToggle() { bgm.toggle(); },
+    musicToggle() { toggleMusic(); },
     toggleMusic,
     setMusicVolume(v) { bgm.setVolume(v); },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) npcSpeaker.stop(); pushDialog(); },
@@ -4538,6 +4544,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
+      offBgmDuck(); bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
       workshop?.dispose();
       seaFishing.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
