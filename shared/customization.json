@@ -791,6 +791,213 @@
       "slot": "shoes"
     },
     {
+      "id": "beret_cream",
+      "kind": "hat",
+      "name": "볼륨 베레모 (크림)",
+      "price": 320,
+      "style": "beret",
+      "colors": [
+        "#e6e1d6",
+        "#c9c1b2"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "cardigan_sage",
+      "kind": "top",
+      "name": "니트 가디건 (세이지)",
+      "price": 560,
+      "style": "cardigan",
+      "colors": [
+        "#a9b0a4",
+        "#9aa295",
+        "#c9cfc4",
+        "#e8e2d4"
+      ],
+      "paint": "cardigan",
+      "slot": "outer"
+    },
+    {
+      "id": "blouse_ribbon_brown",
+      "kind": "top",
+      "name": "리본 타이 블라우스 (브라운 리본)",
+      "price": 380,
+      "style": "ribbonblouse",
+      "colors": [
+        "#f7f4ee",
+        "#8c6450",
+        ""
+      ],
+      "paint": "ribbonBlouse",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_check_beige",
+      "kind": "bottom",
+      "name": "체크 플리츠 스커트 (베이지)",
+      "price": 440,
+      "style": "checkskirt",
+      "colors": [
+        "#cdb999",
+        "#efe5d2",
+        "#8f7a63",
+        "#c2ad8c"
+      ],
+      "paint": "checkSkirt",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_ankle_white",
+      "kind": "legwear",
+      "name": "앵클 삭스 (화이트)",
+      "price": 150,
+      "style": "anklesocks",
+      "colors": [
+        "#f7f6f2",
+        "#f7f6f2",
+        "#ffffff"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "beret_mustard",
+      "kind": "hat",
+      "name": "볼륨 베레모 (머스타드)",
+      "price": 320,
+      "style": "beret",
+      "colors": [
+        "#c9a53a",
+        "#a9862a"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "cardigan_mustard",
+      "kind": "top",
+      "name": "니트 가디건 (머스타드)",
+      "price": 560,
+      "style": "cardigan",
+      "colors": [
+        "#c49a45",
+        "#b28838",
+        "",
+        "#6b4a2e"
+      ],
+      "paint": "cardigan",
+      "slot": "outer"
+    },
+    {
+      "id": "blouse_ribbon_stripe",
+      "kind": "top",
+      "name": "리본 타이 블라우스 (줄무늬)",
+      "price": 380,
+      "style": "ribbonblouse",
+      "colors": [
+        "#f7f4ee",
+        "#3e2a1f",
+        "#cfc6bb"
+      ],
+      "paint": "ribbonBlouse",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_check_brown",
+      "kind": "bottom",
+      "name": "체크 플리츠 스커트 (브라운)",
+      "price": 440,
+      "style": "checkskirt",
+      "colors": [
+        "#7a5a43",
+        "#9a7a62",
+        "#4a3426",
+        "#6e5039"
+      ],
+      "paint": "checkSkirt",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_ankle_olive",
+      "kind": "legwear",
+      "name": "앵클 삭스 (올리브)",
+      "price": 150,
+      "style": "anklesocks",
+      "colors": [
+        "#8a7f45",
+        "#8a7f45",
+        "#7c7240"
+      ],
+      "slot": "socks"
+    },
+    {
+      "id": "beret_burgundy",
+      "kind": "hat",
+      "name": "볼륨 베레모 (버건디)",
+      "price": 320,
+      "style": "beret",
+      "colors": [
+        "#8e2a45",
+        "#6f1f35"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "cardigan_burgundy",
+      "kind": "top",
+      "name": "니트 가디건 (버건디)",
+      "price": 560,
+      "style": "cardigan",
+      "colors": [
+        "#a8464b",
+        "#8e3a3f",
+        "",
+        "#e8dccb"
+      ],
+      "paint": "cardigan",
+      "slot": "outer"
+    },
+    {
+      "id": "blouse_ribbon_burgundy",
+      "kind": "top",
+      "name": "리본 타이 블라우스 (버건디 리본)",
+      "price": 380,
+      "style": "ribbonblouse",
+      "colors": [
+        "#f7f4ee",
+        "#8e2a3a",
+        ""
+      ],
+      "paint": "ribbonBlouse",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_check_greygreen",
+      "kind": "bottom",
+      "name": "체크 플리츠 스커트 (그레이그린)",
+      "price": 440,
+      "style": "checkskirt",
+      "colors": [
+        "#6f7d72",
+        "#8e9b90",
+        "#3f4a43",
+        "#66736a"
+      ],
+      "paint": "checkSkirt",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_ankle_charcoal",
+      "kind": "legwear",
+      "name": "앵클 삭스 (차콜)",
+      "price": 150,
+      "style": "anklesocks",
+      "colors": [
+        "#4a3f38",
+        "#4a3f38",
+        "#3e342e"
+      ],
+      "slot": "socks"
+    },
+    {
       "id": "glasses_red_square",
       "kind": "acc",
       "name": "빨간 뿔테 안경",
