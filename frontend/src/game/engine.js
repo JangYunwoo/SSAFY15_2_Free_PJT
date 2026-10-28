@@ -3229,6 +3229,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_tutorial') await mainStory.tutorial();
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
+          else if (b.action === 'main_story_gangnam_errand') { closeDialog(); await mainStoryGangnamErrand(); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
           else if (b.action === 'main_story_create_vehicle') { closeDialog(); openGarage('create'); return; }
           else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }

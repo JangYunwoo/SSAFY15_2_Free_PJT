@@ -72,19 +72,35 @@ class MainStorySixPhasePostgresTest {
         positions.put(playerId, 27.8, 51.0);
         progression.talkedToKimssafy(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
+        progression.talkedToKimssafy(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_GANGNAM_LOCAL");
 
+        assertThatThrownBy(() -> progression.talkedToLocalNpc(playerId))
+                .hasMessageContaining("강남역");
         positions.put(playerId, 31.0, 50.35);
         progression.talkedToLocalNpc(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CHECK_COEX_POSTER");
 
+        assertThatThrownBy(() -> progression.checkedCoexPoster(playerId))
+                .hasMessageContaining("코엑스");
         positions.put(playerId, 50.0, 45.6);
         progression.checkedCoexPoster(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_GANGNAM_LOCAL");
+        progression.checkedCoexPoster(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_GANGNAM_LOCAL");
+        assertThatThrownBy(() -> progression.talkedToLocalNpc(playerId))
+                .hasMessageContaining("유나");
         positions.put(playerId, 31.0, 50.35);
+        progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_KIMSSAFY");
         progression.talkedToLocalNpc(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_TO_KIMSSAFY");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
 
+        assertThatThrownBy(() -> progression.talkedToKimssafy(playerId))
+                .hasMessageContaining("김싸피");
         positions.put(playerId, 27.8, 51.0);
         progression.talkedToKimssafy(playerId);
         var secondPhase = story.get(playerId);

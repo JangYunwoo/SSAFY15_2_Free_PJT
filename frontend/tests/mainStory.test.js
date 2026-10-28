@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { MainStory, mainStory } from '../src/game/mainStory.js';
+
+const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 
 const snapshot = {
   enabled: true,
@@ -63,6 +66,16 @@ test('an existing account can explicitly opt in before Kimssafy starts the story
   assert.deepEqual(calls, ['opt-in']);
 });
 
+test('missing story state defaults to the Gangnam arrival mission', () => {
+  const story = new MainStory({});
+
+  assert.match(story.mission().objective, /강남/);
+  assert.match(story.mission().objective, /김싸피/);
+  story.snapshot = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, assistLevel: 0 };
+  assert.match(story.presentation().speech, /강남/);
+  assert.match(story.presentation().speech, /김싸피/);
+});
+
 test('phase one routes through Yuna and the COEX errand before returning to Kimssafy', async () => {
   const story = new MainStory({
     localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'CHECK_COEX_POSTER' }),
@@ -94,6 +107,10 @@ test('each Gangnam onboarding step exposes one direct route or check action', ()
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_GANGNAM_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
   assert.match(mainStory.presentation().mission.objective, /연습생 유나/);
+});
+
+test('the COEX dialog action runs the Gangnam errand instead of opening the garage fallback', () => {
+  assert.match(engineSource, /b\.action === 'main_story_gangnam_errand'\) \{ closeDialog\(\); await mainStoryGangnamErrand\(\); return; \}/);
 });
 
 test('livelihood mission names the active job and its four-part progress', () => {
