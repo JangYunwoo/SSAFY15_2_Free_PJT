@@ -18,6 +18,7 @@ import { Tour } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast } from './ui.js';
+import { openAuthShortcut } from './authShortcut.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { buildResidences } from './residenceBuildings.js';
@@ -1321,7 +1322,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
   }
   let leaving = false;
-  async function leaveShop(onExit) {
+  async function leaveShop(onExit, destination = 'world') {
     if (interior?.saving) { toast('가구를 저장하는 중이에요. 잠시 기다려 주세요.'); return; }
     if (leaving) return;
     leaving = true;
@@ -1339,7 +1340,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const ok = back && Number.isFinite(back.x) && world.canWalk(back.x, back.z, 0.4);
       const x = ok ? back.x : shopDoor.ret[0], z = ok ? back.z : shopDoor.ret[1];
       player.position.set(x, ok ? world.groundY(x, z) : 0, z); yaw = ok ? back.ry || 0 : shopDoor.retYaw || 0; player.rotation.y = yaw;
-      setMode('world'); snapCamera();
+      if (destination === 'world') { setMode('world'); snapCamera(); }
       leaving = false;
       onExit?.();
     });
@@ -3233,6 +3234,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       api.toTitle();
     },
     toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
+    openAuth() {
+      const beginAuth = (runTransition = transition) => openAuthShortcut({
+        stopQuest: () => quest.stop(), stopStory: () => story.stop(), click: () => sfx.click(),
+        setTitleView: (titleView) => ui.set({ titleView }), transition: runTransition,
+        setMode, titleShot,
+      });
+      if (mode === 'interior') { void leaveShop(() => beginAuth((change) => change()), 'title'); return; }
+      beginAuth();
+    },
     startNew() {
       sfx.unlock(); sfx.open();
       makeLook = S.name ? defaultLook() : { ...makeLook };
