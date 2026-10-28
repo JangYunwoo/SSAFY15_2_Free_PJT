@@ -31,6 +31,7 @@ import { bindReport } from './reportTarget.js';
 import { passengerSeat } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
+import { friendNicknameSet, isMapFriend } from './friendMap.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
@@ -47,6 +48,7 @@ export class Others {
     this.world = world; this.layer = layer; this.where = where;
     this.list = new Map();
     this.me = { id: null, name: '', tag: null };
+    this.friends = new Set(); // 서버가 확인한 친구 닉네임 (회원 프로필 m 과 대조)
     this.listT = 0; this.listKey = '';
     this.models = new ModelCache(); // 차 GLB 는 id 당 한 번만 받음 (다시 접속해도 그대로 씀)
     this.npcTags = new Map(); // LLM NPC 말풍선: code → { tag, pos() }
@@ -346,6 +348,9 @@ export class Others {
     return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, riding: !!r.on }));
   }
 
+  // 친구 목록은 소셜 API가 정본이다. 공개 표시 이름(name)은 잘릴 수 있어 전체 회원 닉네임(member)으로 구분한다.
+  setFriends(names = []) { this.friends = friendNicknameSet(names); }
+
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
   countNear(x, z, hw, hd) {
     let n = 0;
@@ -399,7 +404,10 @@ export class Others {
   // 미니맵 점
   dots() {
     const out = [];
-    for (const r of this.list.values()) if (r.av.root.visible || (SEEN_ON_ISLAND.has(r.place) && r.buf.length)) out.push({ x: r.av.root.position.x, z: r.av.root.position.z, name: r.name });
+    for (const r of this.list.values()) if (r.av.root.visible || (SEEN_ON_ISLAND.has(r.place) && r.buf.length)) out.push({
+      x: r.av.root.position.x, z: r.av.root.position.z, name: r.name,
+      friend: isMapFriend(r.member, this.friends),
+    });
     return out;
   }
 }
