@@ -410,7 +410,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
 
     private Map<String, Object> record(RacingRoomMatch r, RacingRoomMatch.Racer p, int place, int field, Map<String, Object> result) {
         RankChange change = null;
-        RacingXpService.XpChange gained = xp == null ? null : xp.award(p.id, place, p.finished);
+        RacingXpService.XpChange gained = xp == null ? null : xp.award(p.id, place, p.finished, raceId(r.id, p.id), p.finished ? p.finishTime : null);
         if (r.ranked()) {
             Profile before = rank.lock(p.id);
             change = rank.record(p.id, RacingRank.apply(before, place, field));

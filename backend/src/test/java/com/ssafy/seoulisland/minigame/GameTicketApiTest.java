@@ -121,6 +121,28 @@ class GameTicketApiTest {
     }
 
     @Test
+    void 인정한_판만_게임_경험치가_쌓이고_내_진행에_보인다() throws Exception {
+        UUID t = start("fruit");
+        age(t, 50);
+        submit("fruit", t, 120, null);
+        submit("fruit", t, 120, null); // 재전송: 다시 안 쌓임
+        UUID fast = start("fruit");
+        submit("fruit", fast, 120, null); // too_fast 거절: 경험치 없음
+        Res one = send("GET", "/api/v1/me/games/fruit/progress", null, me);
+        assertThat(one.status()).as(one.body().toString()).isEqualTo(200);
+        assertThat(one.body().path("xp").asInt()).isEqualTo(16);
+        assertThat(one.body().path("plays").asInt()).isEqualTo(1);
+        assertThat(one.body().path("best").asInt()).isEqualTo(120);
+        assertThat(one.body().path("tier").asString()).isEqualTo("BRONZE");
+        assertThat(one.body().path("nextMilestone").path("level").asInt()).isEqualTo(10);
+        Res all = send("GET", "/api/v1/me/games/progress", null, me);
+        assertThat(all.status()).isEqualTo(200);
+        assertThat(all.body().path("items").size()).isGreaterThan(20);
+        assertThat(send("GET", "/api/v1/me/games/nope/progress", null, me).status()).isEqualTo(400);
+        assertThat(send("GET", "/api/v1/me/games/progress", null, null).status()).isEqualTo(401);
+    }
+
+    @Test
     void 한_티켓은_한_번만_같은_점수_재전송은_처음_결과() throws Exception {
         UUID t = start("bug");
         age(t, 45);
