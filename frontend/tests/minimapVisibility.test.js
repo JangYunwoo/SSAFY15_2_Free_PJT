@@ -34,7 +34,7 @@ test('first map render shows the whole map even when the server enables discover
     mm: { width: 1000, height: 1000, style: { width: '1000px' } }, world, mctx: context,
     mmView: () => ({ k: 1, cx: 0, cz: 0, zoom: 1, big: true }),
     minimapColors: () => ({ sea: '#sea' }), minimapHi: () => world.minimap,
-    HX: 500, HZ: 500, MM_HI: 8, MAP_ROAD_MIN: 1.2, WORLD_SCALE: 1, LINE2: '#rail',
+    HX: 500, HZ: 500, MM_HI: 8, FONT: 'Jua, "Gowun Dodum", sans-serif', MAP_ROAD_MIN: 1.2, WORLD_SCALE: 1, LINE2: '#rail',
     ownedMapHomes: [], walkGuide: {}, carNav: {}, mmv: {}, mapFocus: null,
     story: { targets: () => [] }, others: { dots: () => [] },
     mapNpcDots: () => [{ code: 'npc', label: 'Unvisited resident', x: 300, z: 0 }],

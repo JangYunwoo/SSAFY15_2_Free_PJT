@@ -96,6 +96,13 @@ test('main story panel exposes an accessible collapse and reopen control', async
   assert.match(source, /!collapsed && <div id="main-story-card-content">/);
 });
 
+// Value: protects=the first story CTA starts the local Kimssafy introduction; fails_when=the restored exploration onboarding routes back to Gangnam; why_new=chapter one now begins beside the player; seam=none; no_claim=live pathfinding
+test('first story guide action starts the local Kimssafy introduction', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /currentStep === 'ARRIVE_GWANGHWAMUN'\) return engine\?\.startMainStory\?\.\(\)/);
+  assert.doesNotMatch(source, /guideMainStoryToGangnamStation|ARRIVE_GANGNAM/);
+});
+
 // Value: protects=admins do not see the player progression card because their content is unrestricted; fails_when=WorldHud renders the card for ADMIN again; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization
 test('admin HUD omits the main story progression card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
