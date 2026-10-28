@@ -38,9 +38,10 @@ public class MarketController {
     @PostMapping(value="/designs/{id}/versions",consumes="multipart/form-data")
     ResponseEntity<?> upload(Authentication auth,@PathVariable UUID id,@RequestParam String templateId,
             @RequestPart MultipartFile file,@RequestPart(required=false) MultipartFile preview,
-            @RequestHeader("Idempotency-Key") String key) throws IOException {
+            @RequestParam(required=false) String hairStyle,@RequestHeader("Idempotency-Key") String key) throws IOException {
         if(!templateId.matches("[a-zA-Z0-9_-]{1,60}") || file.isEmpty()) throw new ApiProblem(400,"INVALID_REQUEST","템플릿과 GLB 파일을 확인해 주세요.");
-        return result(market.uploadVersion(account(auth),id,templateId,file.getBytes(),preview==null||preview.isEmpty()?null:preview.getBytes(),key));
+        if(hairStyle!=null && !hairStyle.matches("[a-zA-Z0-9_-]{1,40}")) throw new ApiProblem(400,"INVALID_REQUEST","머리 모양을 확인해 주세요.");
+        return result(market.uploadVersion(account(auth),id,templateId,file.getBytes(),preview==null||preview.isEmpty()?null:preview.getBytes(),hairStyle,key));
     }
     @GetMapping("/me/designs") Object designs(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
         return market.designs(account(auth),cursor,size);

@@ -2,7 +2,7 @@ import { call, sessionVersion, V1Error } from './v1.js';
 import { PendingActions } from '../game/questActions.js';
 import { sha256Hex } from '../lib/secureCrypto.js';
 
-export const MARKET_CATEGORIES = { car: 'VEHICLE', furniture: 'FURNITURE', top: 'ACCESSORY' };
+export const MARKET_CATEGORIES = { car: 'VEHICLE', furniture: 'FURNITURE', top: 'ACCESSORY', hair: 'CHARACTER' };
 export const MODERATION_LABELS = { DRAFT: '초안', PENDING_REVIEW: '검수 중', APPROVED: '승인', REJECTED: '반려', SUSPENDED: '사용 정지' };
 const id = encodeURIComponent;
 export const artifactPath = (version) => `/design-versions/${id(version)}/artifact`;
@@ -64,17 +64,19 @@ export class MarketSession {
   moderate = (version, status, reason, reportId) => this.write('POST', `/admin/design-versions/${id(version)}/moderation`, { status, reason, ...(reportId ? { reportId } : {}) }, JSON.stringify([status, reason, reportId]));
   provision = (player, template) => this.write('POST', `/admin/players/${id(player)}/design-targets`, { templateId: template }, template);
   // submit=false 면 초안 · 버전까지만 (내가 갖기: 검수에 내지 않음) → 버전 + designId
-  async register({ title, description = '', templateId, file, preview }, { submit = true } = {}) {
+  // hairStyle: 헤어(hair-v1) 그림이 맞춰진 머리 모양
+  async register({ title, description = '', templateId, file, preview, hairStyle }, { submit = true } = {}) {
     if (!file || file.size === 0 || file.size > 10485760) throw new Error('10MiB 이하의 GLB 파일을 골라 주세요.');
     const bytes = await file.arrayBuffer(); this.assertCurrent();
     const digest = await sha256Hex(bytes);
     const previewDigest = preview ? await sha256Hex(await preview.arrayBuffer()) : null;
     this.assertCurrent();
-    const group = JSON.stringify([title, description, templateId, digest, previewDigest]);
+    const group = JSON.stringify([title, description, templateId, digest, previewDigest, ...(hairStyle ? [hairStyle] : [])]);
     // 전체 과정이 끝날 때까지 성공한 단계의 키도 보존한다. 업로드/제출 실패 후 재시도 시 초안을 중복 생성하지 않는다.
     const design = await this.write('POST', '/designs', { title, description }, group, null, true);
     const form = new FormData(); form.append('templateId', templateId); form.append('file', file, file.name || 'design.glb');
     if (preview) form.append('preview', preview, 'preview.png');
+    if (hairStyle) form.append('hairStyle', hairStyle);
     const uploadPath = `/designs/${id(design.id)}/versions`;
     const version = await this.write('POST', uploadPath, form, group, null, true);
     if (!submit) {

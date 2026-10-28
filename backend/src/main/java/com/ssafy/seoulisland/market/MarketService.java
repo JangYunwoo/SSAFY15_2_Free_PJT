@@ -26,15 +26,18 @@ public class MarketService {
     private final BusinessOperations operations;
     private final GlbValidator files;
     private final int feeBps;
+    private static final String HAIR_TEMPLATE="hair-v1";
+    // 주민 외형 자리 → 그 자리에 입는 템플릿 (상의: 앞판 그림 · 헤어: 머리 겉면 그림)
+    private static final Map<String,String> SLOT_TEMPLATES=Map.of("TOP","top-v1","HAIR",HAIR_TEMPLATE);
     private static final String VERSION_SELECT="""
         SELECT v.id,v.design_id,v.version_no,v.template_id,v.checksum,v.scan_status,v.moderation_status,v.created_at,
-               d.creator_player_id,d.title,d.description,t.category,t.version AS template_version,t.slot,t.enabled,(v.preview IS NOT NULL) AS has_preview
+               d.creator_player_id,d.title,d.description,t.category,t.version AS template_version,t.slot,t.enabled,(v.preview IS NOT NULL) AS has_preview,v.hair_style
         FROM design_versions v JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id
         """;
     private static final String LISTING_SELECT="""
         SELECT l.id,l.design_version_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,
                d.title,d.description,p.nickname AS creator_nickname,t.category,t.id AS template_id,t.slot,
-               v.checksum,v.moderation_status,(v.preview IS NOT NULL) AS has_preview,
+               v.checksum,v.moderation_status,(v.preview IS NOT NULL) AS has_preview,v.hair_style,
                (SELECT count(*) FROM market_trades m WHERE m.listing_id=l.id) AS sold_count
         FROM market_listings l JOIN design_versions v ON v.id=l.design_version_id
         JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id
@@ -139,12 +142,21 @@ public class MarketService {
 
     @Transactional
     public Result uploadVersion(UUID account,UUID design,String templateId,byte[] artifact,byte[] preview,String key) {
+        return uploadVersion(account,design,templateId,artifact,preview,null,key);
+    }
+    // hairStyle: 헤어(hair-v1) 그림이 맞춰진 머리 모양 · 겉면 그림은 머리 모양마다 펼친 자리가 달라서 함께 저장
+    @Transactional
+    public Result uploadVersion(UUID account,UUID design,String templateId,byte[] artifact,byte[] preview,String hairStyle,String key) {
         // 검사 실패는 DB에 저장하지 않는다. 사용자 제출 파일은 승인 전에는 제작자/관리자만 볼 수 있다.
         String checksum=files.validate(artifact);
         if(preview!=null && (preview.length<8 || preview.length>524288 || !png(preview)))
             throw new ApiProblem(422,"INVALID_PREVIEW","미리보기는 512KB 이하의 PNG만 등록할 수 있습니다.");
+        boolean hair=HAIR_TEMPLATE.equals(templateId);
+        if(hair && (preview==null || hairStyle==null || !customizations.validHairStyle(hairStyle)))
+            throw new ApiProblem(422,"INVALID_HAIR_DESIGN","헤어 작품은 머리 겉면 그림과 머리 모양이 필요합니다.");
+        String style=hair?hairStyle:null;
         UUID actor=player(account,true);
-        return operations.execute(actor,"MARKET_VERSION_UPLOAD",key,design+":"+templateId+":"+checksum,201,op->{
+        return operations.execute(actor,"MARKET_VERSION_UPLOAD",key,design+":"+templateId+":"+checksum+(style==null?"":":"+style),201,op->{
             row("SELECT id FROM designs WHERE id=? AND creator_player_id=? FOR UPDATE",design,actor);
             var template=row("SELECT id,category,rules FROM design_templates WHERE id=? AND enabled=true",templateId);
             if(exists("SELECT EXISTS(SELECT 1 FROM design_versions v JOIN design_templates t ON t.id=v.template_id WHERE v.design_id=? AND t.category<>?)",design,template.get("category")))
@@ -152,8 +164,8 @@ public class MarketService {
             files.compatible(artifact,json.readTree(template.get("rules").toString()));
             int number=db.sql("SELECT COALESCE(MAX(version_no),0)+1 FROM design_versions WHERE design_id=?").param(design).query(Integer.class).single();
             UUID id=UUID.randomUUID();
-            update("INSERT INTO design_versions(id,design_id,version_no,template_id,artifact,checksum,scan_status,preview) VALUES(?,?,?,?,?,?,'PASSED',?)",
-                id,design,number,templateId,artifact,checksum,preview);
+            update("INSERT INTO design_versions(id,design_id,version_no,template_id,artifact,checksum,scan_status,preview,hair_style) VALUES(?,?,?,?,?,?,'PASSED',?,?)",
+                id,design,number,templateId,artifact,checksum,preview,style);
             return view(version(id,false));
         });
     }
@@ -320,7 +332,7 @@ public class MarketService {
         String filter=cursor(after,"a",args,size); args.add(size+1);
         return page(rows("""
             SELECT a.id,a.trade_id,a.design_version_id,a.license_type,a.created_at,d.title,t.id AS template_id,t.category,t.slot,
-                   (v.moderation_status='APPROVED' AND t.enabled=true) AS usable,(v.preview IS NOT NULL) AS has_preview
+                   (v.moderation_status='APPROVED' AND t.enabled=true) AS usable,(v.preview IS NOT NULL) AS has_preview,v.hair_style
             FROM asset_licenses a JOIN design_versions v ON v.id=a.design_version_id
             JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id WHERE a.player_id=?
             """+filter+" ORDER BY a.created_at DESC,a.id DESC LIMIT ?",args.toArray()),size);
@@ -405,9 +417,12 @@ public class MarketService {
     }
 
     @Transactional
-    public Result applySlot(UUID account,String rawSlot,UUID versionId,long expectedRevision,String shirt,String key) {
+    public Result applySlot(UUID account,String rawSlot,UUID versionId,long expectedRevision,String rawShirt,String key) {
         String slot=rawSlot==null?"":rawSlot.toUpperCase(Locale.ROOT);
-        if(!"TOP".equals(slot)) throw new ApiProblem(400,"INVALID_SLOT","현재는 TOP 슬롯만 지원합니다.");
+        String templateId=SLOT_TEMPLATES.get(slot);
+        if(templateId==null) throw new ApiProblem(400,"INVALID_SLOT","현재는 TOP · HAIR 슬롯만 지원합니다.");
+        boolean hair="HAIR".equals(slot);
+        String shirt=hair?null:rawShirt; // 바탕색은 상의 그림에만
         UUID actor=player(account,true);
         return operations.execute(actor,versionId==null?"RESIDENT_DESIGN_UNEQUIP":"RESIDENT_DESIGN_EQUIP",key,
                 slot+":"+versionId+":"+expectedRevision+":"+shirt,200,operation->{
@@ -417,31 +432,34 @@ public class MarketService {
             if(current!=expectedRevision) throw new ApiProblem(409,"CUSTOMIZATION_CHANGED","외형이 다른 곳에서 변경되었습니다. 다시 불러와 주세요.");
             JsonNode base=json.readTree((String)customization.get("base_look"));
             if(base.isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
-            if(!"human".equals(base.path("type").asString())) throw new ApiProblem(422,"HUMAN_ONLY","그린 상의는 사람형 주민만 입을 수 있습니다.");
+            if(!"human".equals(base.path("type").asString())) throw new ApiProblem(422,"HUMAN_ONLY",hair?"그린 헤어는 사람형 주민만 쓸 수 있습니다.":"그린 상의는 사람형 주민만 입을 수 있습니다.");
 
             UUID targetId=db.sql("SELECT id FROM design_targets WHERE player_id=? AND slot=? FOR UPDATE")
                     .params(actor,slot).query(UUID.class).optional().orElseGet(()->{
                         UUID created=UUID.randomUUID();
-                        update("INSERT INTO design_targets(id,player_id,template_id,slot,character_type) VALUES(?,?,'top-v1','TOP','human')",created,actor);
+                        update("INSERT INTO design_targets(id,player_id,template_id,slot,character_type) VALUES(?,?,?,?,'human')",created,actor,templateId,slot);
                         return created;
                     });
             UUID applied=db.sql("SELECT design_version_id FROM design_applications WHERE target_id=?")
                     .param(targetId).query(UUID.class).optional().orElse(null);
             String normalizedShirt=shirt==null?null:shirt.toUpperCase(Locale.ROOT);
             boolean sameShirt=normalizedShirt==null || normalizedShirt.equals(base.path("shirt").asString().toUpperCase(Locale.ROOT));
-            if(Objects.equals(applied,versionId) && sameShirt && !base.has("drawnTop")) return customizations.viewForPlayer(actor);
+            boolean drawn=hair?base.has("drawnHair"):base.has("drawnTop");
+            if(Objects.equals(applied,versionId) && sameShirt && !drawn) return customizations.viewForPlayer(actor);
 
             if(versionId==null) update("DELETE FROM design_applications WHERE target_id=?",targetId);
             else {
                 Map<String,Object> v=version(versionId,true);
                 approved(v);
-                if(!"top-v1".equals(v.get("template_id")) || !Boolean.TRUE.equals(v.get("has_preview")))
-                    throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE","앞판 이미지가 있는 사람형 상의만 착용할 수 있습니다.");
+                if(!templateId.equals(v.get("template_id")) || !Boolean.TRUE.equals(v.get("has_preview")) || hair && v.get("hair_style")==null)
+                    throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE",hair?"머리 겉면 그림이 있는 헤어 작품만 쓸 수 있습니다.":"앞판 이미지가 있는 사람형 상의만 착용할 수 있습니다.");
                 if(!actor.equals(v.get("creator_player_id")) && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
                     throw new ApiProblem(403,"LICENSE_REQUIRED","사용권이 필요합니다.");
                 update("INSERT INTO design_applications(target_id,player_id,design_version_id) VALUES(?,?,?) ON CONFLICT(target_id) DO UPDATE SET design_version_id=excluded.design_version_id,applied_at=now()",targetId,actor,versionId);
+                if(hair) // 헤어 작품은 머리 자리 → 미용실 헤어 · 직접 그린 헤어는 벗고, 그림이 맞춰진 머리 모양으로 바꿈
+                    update("UPDATE player_customization SET equipped=equipped-'hairItem',base_look=jsonb_set(base_look-'drawnHair'-'drawnHairMode','{hairStyle}',to_jsonb(CAST(? AS text))) WHERE player_id=?",v.get("hair_style"),actor);
                 // 그린 상의는 상의 자리 → 상의 · 하의를 함께 차지하던 한벌옷은 벗음 (CustomizationService.exclusive 와 같은 규칙)
-                update("UPDATE player_customization SET equipped=equipped-'onepiece',base_look=base_look-'drawnTop'-'drawnTopMode' WHERE player_id=?",actor);
+                else update("UPDATE player_customization SET equipped=equipped-'onepiece',base_look=base_look-'drawnTop'-'drawnTopMode' WHERE player_id=?",actor);
             }
             if(versionId!=null && shirt!=null)
                 update("UPDATE player_customization SET base_look=jsonb_set(base_look,'{shirt}',to_jsonb(CAST(? AS text))),revision=revision+1,updated_at=now() WHERE player_id=?",normalizedShirt,actor);
