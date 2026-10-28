@@ -366,7 +366,7 @@ button, input { font-family: inherit; color: inherit; }
 
 /* ---------- 월드 HUD (원래 서울섬 배치) ---------- */
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-.hud-tl { position: absolute; left: 20px; top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.hud-tl { position: absolute; left: 20px; top: 18px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; overflow: hidden; }
 #zoneP { padding: 8px 20px 8px 10px; font-size: 20px; }
 #area { background: var(--areaBg); color: var(--areaFg); border-radius: 999px; padding: 3px 12px; font-size: 15px; }
 #bell { padding: 6px 16px; font-size: 17px; }
@@ -538,7 +538,7 @@ button, input { font-family: inherit; color: inherit; }
 .tutorial-quit { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 2px; min-height: 32px; }
 .tutorial-card.done { background: var(--chip); }
 .tutorial-card.done kbd { background: var(--greenDk); }
-.main-story-card { display: flex; flex-direction: column; max-height: min(520px, calc(var(--hud-height, 100dvh) - 210px)); overflow: hidden; }
+.main-story-card { display: flex; flex-direction: column; min-height: 0; max-height: 520px; flex: 0 1 auto; overflow: hidden; }
 .main-story-card.collapsed { display: block; width: auto; max-height: none; padding-block: 10px; overflow: visible; }
 .main-story-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .main-story-card #main-story-card-content { min-height: 0; padding: 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -1044,7 +1044,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 @keyframes placeLabelFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @media (max-width: 760px) { .plabel-pill { font-size: 14px; gap: 6px; } .plabel-ico { width: 26px; height: 26px; } }
 
-#chatBox { position: absolute; left: 20px; bottom: 112px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+#chatBox { position: static; width: min(380px, calc(100vw - 40px)); margin-top: auto; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
 .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
 .chat-log li { align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
 .chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
@@ -1090,12 +1090,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .voice-device { display: flex; gap: 6px; align-items: center; }
 .voice-device select { font-family: inherit; font-size: 13px; max-width: 220px; border-radius: 10px; border: var(--edge); background: var(--panel); color: var(--fg); padding: 3px 6px; }
 .voice-device select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-@media (max-width: 760px) { #chatBox { bottom: 96px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
-/* A full story panel and the bottom chat/reaction bar cannot share a narrow viewport.
-   Collapsing the story restores chat immediately. */
-@media (max-width: 900px) {
-  #hud:has(.main-story-card:not(.collapsed)) #chatBox { display: none; }
-}
+@media (max-width: 760px) { #chatBox { width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
 
 /* ---------- 시작 화면 (제목 · 이어하기 · 냥시장 소개) ---------- */
 .portrait { display: block; border-radius: 50%; background: var(--areaBg); flex: none; }
@@ -1946,7 +1941,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .hud-scale-setting :is(input, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 1100px) { #hud #help { display: none; } }
 @media (max-width: 760px) {
-  .hud-tl { left: 10px; top: 12px; max-width: calc(100% - 20px); }
+  .hud-tl { left: 10px; top: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100% - 20px); }
   .hud-status-row { gap: 6px; }
   #hud #zoneP { padding: 6px 8px; gap: 5px; font-size: 15px; }
   #hud #area { padding: 3px 5px; font-size: 12px; }
