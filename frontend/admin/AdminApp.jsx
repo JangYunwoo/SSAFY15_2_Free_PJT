@@ -6,7 +6,7 @@ import Dashboard from './Dashboard.jsx';
 import Campaigns from './Campaigns.jsx';
 import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
-import { ContentReports, DesignReview, DrawnVehicles } from './Content.jsx';
+import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
 
 // ============================================================
@@ -416,6 +416,7 @@ function PlayerDetail({ id, api }) {
       <h3>자산</h3>
       <p>AI 차 {a.aiCars} · 그린 차 {a.drawnCars} · 산 차 {a.boughtCars} · 집 {a.houses} · 아이템 {a.items}개</p>
       {a.drawnCars > 0 && <DrawnVehicles api={api} playerId={id} compact />}
+      {a.houses > 0 && <PlacedHomes api={api} playerId={id} compact />}
     </div>
   );
 }

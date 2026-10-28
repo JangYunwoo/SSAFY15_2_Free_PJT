@@ -6,6 +6,7 @@
 //  - 부동산 경제: 판매(· 늘 0 인 수익 받기)도 응답을 못 받은 재시도만 같은 키. 성공하면 지갑·매물·내 부동산을 다시 받음
 // ============================================================
 import { propertyApi } from '../api/propertyApi.js';
+import { homeSiteApi } from '../api/homeSiteApi.js';
 import { walletApi } from '../api/walletApi.js';
 import { newKey } from '../api/v1.js';
 
@@ -17,6 +18,14 @@ export const PROPERTY_MESSAGES = {
   PARCEL_NOT_FOR_SALE: '지금은 팔지 않는 집이에요',
   PROPERTY_LIMIT_REACHED: '텃밭을 뺀 부동산은 5개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요',
   FARM_LIMIT_REACHED: '텃밭은 한 사람당 하나만 가질 수 있어요. 가진 텃밭을 넓혀 보세요',
+  HOME_LIMIT_REACHED: '단독주택은 한 사람당 한 채만 가질 수 있어요. 가진 집을 옮겨 보세요',
+  HOME_SPOT_BLOCKED: '빈 잔디에만 지을 수 있어요 (차도 · 물 · 명소 · 다른 건물 근처 안 돼요)',
+  HOME_SPOT_TAKEN: '다른 집과 너무 가까워요',
+  HOME_TOO_FAR: '집을 놓을 자리 가까이 가 주세요',
+  HOME_PLACEMENT_BANNED: '운영 정책으로 지금은 집을 새로 놓을 수 없어요',
+  NOT_ON_ISLAND: '섬 바깥에 나와 있을 때 할 수 있어요',
+  INVALID_HOME_SPOT: '집 자리를 다시 골라 주세요',
+  INVALID_HOME_LOOK: '고를 수 없는 색이에요',
   PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 서울섬 은행에서 먼저 갚아 주세요',
   PROPERTY_ALREADY_SOLD: '이미 팔렸거나 압류된 부동산이에요',
   PROPERTY_NOT_OWNED: '내 부동산을 찾을 수 없어요',
@@ -107,6 +116,13 @@ export class Housing {
 
   sell(propertyId) {
     return this.idempotent(`sell:${propertyId}`, (key) => this.api.sell(propertyId, key), '팔지 못했어요');
+  }
+
+  // 배치형 단독주택 (homeSiteApi): 사기 · 놓기 · 옮기기 · 색 바꾸기 — 응답을 못 받은 재시도만 같은 키
+  homeSites() { return homeSiteApi.list(); }
+  buyHomeSite(look) { return this.idempotent(`home-buy:${look.roof}:${look.wall}`, (key) => homeSiteApi.purchase(look, key), '단독주택을 사지 못했어요'); }
+  placeHome(propertyId, spot) {
+    return this.idempotent(`home-place:${propertyId}:${spot.x}:${spot.z}:${spot.rot}:${spot.roof}:${spot.wall}`, (key) => homeSiteApi.place(propertyId, spot, key), '집을 놓지 못했어요');
   }
 
   async buy(parcelId) {

@@ -4,7 +4,7 @@ import { call } from '../src/api/v1.js';
 // ============================================================
 //  디자인 심사 · 콘텐츠 신고 (F-7)
 //  - 디자인 심사: 검수 대기 마켓 디자인 → 승인 / 거절 (기존 /admin/design-versions)
-//  - 콘텐츠 신고: 디자인 신고 → 숨기기(SUSPENDED) · 거절 / 그린 차(그림으로 만든 탈것) 숨기기 · 되돌리기
+//  - 콘텐츠 신고: 디자인 신고 → 숨기기(SUSPENDED) · 거절 / 그린 차(그림으로 만든 탈것) 숨기기 · 되돌리기 / 배치한 단독주택 철거 · 놓기 금지
 //  모두 사유 필수 · 감사 로그
 // ============================================================
 
@@ -100,6 +100,7 @@ export function ContentReports({ api, focusPlayer }) {
         </table>
       )}
       <DrawnVehicles api={api} playerId={focusPlayer} />
+      <PlacedHomes api={api} playerId={focusPlayer} />
     </section>
   );
 }
@@ -144,6 +145,73 @@ export function DrawnVehicles({ api, playerId, compact = false }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** 배치형 단독주택 철거 (괴롭힘 배치: 역 입구 · 남의 집 앞 막기 등). playerId 가 있으면 그 사람 집만 (유저 화면에서도 씀) */
+export function PlacedHomes({ api, playerId, compact = false }) {
+  const [q, setQ] = useState('');
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    api.homeSites({ playerId, q: playerId ? '' : q }).then((r) => setList(r.homes)).catch((e) => setError(why(e)));
+  }, [api, playerId, q]);
+  useEffect(() => { load(); }, [playerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const remove = (h) => {
+    const reason = window.prompt(`'${h.name}' (${h.owner}) 철거 — 사유 (기록용, 꼭 써 주세요)`, '');
+    if (reason === null) return;
+    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    const message = window.prompt('주인에게 보일 말 (100자, 비워도 돼요)', '') ?? '';
+    const hours = window.prompt('집 새로 놓기 금지 시간 (0 = 막지 않음, 최대 720)', '0');
+    if (hours === null) return;
+    const banHours = Number(hours);
+    if (!Number.isInteger(banHours) || banHours < 0 || banHours > 720) { setMsg('금지 시간은 0~720 사이 정수예요.'); return; }
+    setMsg('');
+    api.removeHomeSite(h.propertyId, reason.trim(), message.trim(), banHours)
+      .then(() => { setMsg(`'${h.name}'을(를) 섬에서 내렸어요${banHours ? ` · ${banHours}시간 놓기 금지` : ''}.`); load(); })
+      .catch((e) => setMsg(why(e)));
+  };
+  const lift = (h) => {
+    const reason = window.prompt(`${h.owner} 놓기 금지 풀기 — 사유`, '');
+    if (reason === null) return;
+    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    api.liftHomeBan(h.ownerId, reason.trim()).then(() => { setMsg('놓기 금지를 풀었어요.'); load(); }).catch((e) => setMsg(why(e)));
+  };
+  return (
+    <div className={compact ? '' : 'card inner'}>
+      <h3>🏡 배치한 단독주택</h3>
+      {!playerId && (
+        <form className="row" onSubmit={(e) => { e.preventDefault(); load(); }}>
+          <input placeholder="주인 닉네임 · 집 이름" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="submit">찾기</button>
+        </form>
+      )}
+      <p className="muted">철거하면 섬에서 집이 내려가요 (주인은 집 · 가구를 그대로 갖고 다른 자리에 무료로 다시 놓을 수 있고 메일을 받아요). 놓기 금지를 걸면 그동안 새로 놓거나 옮길 수 없어요.</p>
+      {error && <p className="error">{error}</p>}
+      {msg && <p className="muted">{msg}</p>}
+      {list && list.length === 0 && <p className="muted">섬에 놓인 집이 없어요.</p>}
+      {list && list.length > 0 && (
+        <table>
+          <thead><tr><th>집</th><th>주인</th><th>자리 (x, z)</th><th>놓은 · 옮긴 때</th><th /></tr></thead>
+          <tbody>
+            {list.map((h) => (
+              <tr key={h.propertyId} className={h.banUntil ? 'warn' : ''}>
+                <td>{h.name}<br /><small>{h.roof} 지붕 · {h.wall} 벽</small></td>
+                <td>{h.owner}{h.banUntil && <><br /><small>놓기 금지 ~{when(h.banUntil)}</small></>}</td>
+                <td><code>{h.x.toFixed(1)}, {h.z.toFixed(1)}</code></td>
+                <td>{when(h.placedAt)}<br /><small>{when(h.updatedAt)}</small></td>
+                <td>
+                  <button type="button" onClick={() => remove(h)}>철거</button>
+                  {h.banUntil && <button type="button" className="ghost" onClick={() => lift(h)}>금지 풀기</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { HALF, STREAM_KEEP, noFillMask } from './roadPlan.js';
 import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
-import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
+import { RESIDENCE_LANES, ROAD_PLAN_RESIDENCES as RESIDENCES, residenceLotBounds } from '../data/residences.js'; // 철거한 단독주택 자리도 도로 계획엔 그대로
 import { inRoadCut, STREAM_ROAD_CROSSINGS, FIXED_ROADS, LATE_CUTS, LATE_CLIPS, LATE_MERGES } from '../data/roadCuts.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 

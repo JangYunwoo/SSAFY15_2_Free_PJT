@@ -521,8 +521,9 @@ class PropertyPostgresTest {
     @Test void songpa_residence_units_are_seeded_with_buildings_and_starter_layouts() throws Exception {
         var items=new User().call("GET","/properties",null,null,200).path("items");
         var songpa=new ArrayList<JsonNode>(); items.forEach(i->{ if(i.path("parcelCode").asText().startsWith("SONGPA-")) songpa.add(i); });
-        assertThat(songpa).hasSize(18);
-        assertThat(songpa.stream().filter(i->i.path("propertyClass").asText().equals("HOME")).count()).isEqualTo(3);
+        // 송파 단독주택 3채는 배치형 단독주택으로 바뀌며 판매 중지 (V20261026072951) → 아파트 5 + 오피스텔 10
+        assertThat(songpa).hasSize(15);
+        assertThat(songpa.stream().filter(i->i.path("propertyClass").asText().equals("HOME")).count()).isZero();
         assertThat(songpa.stream().filter(i->i.path("buildingCode").asText().equals("SONGPA-APT1")).count()).isEqualTo(5);
         assertThat(songpa.stream().filter(i->i.path("buildingCode").asText().equals("SONGPA-OFT1")).count()).isEqualTo(10);
         for(var i:songpa){

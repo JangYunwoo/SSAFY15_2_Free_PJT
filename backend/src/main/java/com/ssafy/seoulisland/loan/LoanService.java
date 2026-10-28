@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.property.HomeSiteService;
 import com.ssafy.seoulisland.property.PropertyClock;
 import com.ssafy.seoulisland.property.PropertyEconomyService;
 import com.ssafy.seoulisland.property.PropertyService;
@@ -47,9 +48,10 @@ public class LoanService {
     private final Duration day;
 
     private final com.ssafy.seoulisland.mail.MailService mail;
+    private final HomeSiteService homeSites;
 
     public LoanService(JdbcClient db, BusinessOperations operations, PropertyService properties, PropertyEconomyService economy,
-            PropertyClock clock, PlatformTransactionManager txManager, com.ssafy.seoulisland.mail.MailService mail,
+            PropertyClock clock, PlatformTransactionManager txManager, com.ssafy.seoulisland.mail.MailService mail, HomeSiteService homeSites,
             @Value("${app.loan.day-minutes:1440}") long dayMinutes) {
         if (dayMinutes < 1) throw new IllegalArgumentException("app.loan.day-minutes 는 1 이상이어야 합니다.");
         this.db = db;
@@ -57,6 +59,7 @@ public class LoanService {
         this.properties = properties;
         this.economy = economy;
         this.mail = mail;
+        this.homeSites = homeSites;
         this.clock = clock;
         this.tx = new TransactionTemplate(txManager);
         this.day = Duration.ofMinutes(dayMinutes);
@@ -167,6 +170,33 @@ public class LoanService {
             UUID loan = UUID.randomUUID();
             disburse(p, loan, loanAmount, op, "LOAN_CREDIT");
             Map<String, Object> body = properties.buyParcel(p, parcelId, op);
+            insertLoan(loan, p, "MORTGAGE", (UUID) body.get("propertyId"), loanAmount, op);
+            body.put("loan", loanView(loan));
+            return body;
+        });
+    }
+
+    /**
+     * 주택담보대출로 배치형 단독주택 사기 (필지가 사는 순간 생기므로 parcelId 대신 고른 색). 규칙은 {@link #mortgage} 와 같다:
+     * 집값의 {@link LoanRules#LTV_PCT}% 까지 빌리고 나머지는 내 벨. 담보는 새로 산 그 집 — 못 갚아 압류되면 섬에서 집이 내려간다.
+     */
+    @Transactional
+    public BusinessOperations.Result mortgageHome(UUID account, String roof, String wall, long loanAmount, String key) {
+        if (loanAmount < 1) throw new ApiProblem(400, "INVALID_AMOUNT", "빌릴 금액은 1벨 이상이어야 합니다.");
+        UUID p = player(account, true);
+        return operations.execute(p, "LOAN_MORTGAGE_HOME", key, "mortgage-home:" + roof + ":" + wall + ":" + loanAmount, 201, op -> {
+            homeSites.requireRoom(p, roof, wall);
+            checkCanBorrow(p);
+            long price = homeSites.price(), limit = LoanRules.headroom(price, 0);
+            if (loanAmount > limit)
+                throw new ApiProblem(422, "LOAN_LIMIT", "집값의 " + LoanRules.LTV_PCT + "% 까지만 빌릴 수 있어요.", Map.of("limit", limit));
+            long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+            if (balance + loanAmount < price)
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "대출을 받아도 집값이 모자랍니다.",
+                        Map.of("price", price, "coinBalance", balance, "loanAmount", loanAmount));
+            UUID loan = UUID.randomUUID();
+            disburse(p, loan, loanAmount, op, "LOAN_CREDIT");
+            Map<String, Object> body = homeSites.buyInside(p, roof, wall, op);
             insertLoan(loan, p, "MORTGAGE", (UUID) body.get("propertyId"), loanAmount, op);
             body.put("loan", loanView(loan));
             return body;

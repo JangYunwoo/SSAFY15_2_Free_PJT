@@ -340,6 +340,7 @@ export function buildTrees(world, map, list) {
   shadow.renderOrder = 1; shadow.frustumCulled = false;
   let si = 0;
   world.treeMeshes ||= [];
+  world.treeSlots ||= []; // 나무 하나 = 인스턴스 자리 (배치형 단독주택이 집 자리 나무를 숨겼다 되살림 — placedHomes.js)
   const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length;
   for (const kind of kinds) {
     const items = list.filter((t) => t.kind === kind);
@@ -351,7 +352,9 @@ export function buildTrees(world, map, list) {
       dummy.position.set(t.x, gy, t.z); dummy.rotation.set(0, t.ry || 0, 0); dummy.scale.setScalar(t.s); dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
       im.setColorAt(i, tint.setScalar(0.94 + ((i * 13) % 9) / 140));
+      const tree = dummy.matrix.clone();
       dummy.position.y = gy + 0.04; dummy.scale.setScalar(t.s * 1.35); dummy.updateMatrix();
+      world.treeSlots.push({ x: t.x, z: t.z, im, i, shadow, si, tree, shade: dummy.matrix.clone() });
       shadow.setMatrixAt(si++, dummy.matrix);
     });
     im.frustumCulled = false; im.userData.c = [cx, cz]; im.userData.lod = [near, far]; // 멀면 far 로 바꿔 그림 (world.update)

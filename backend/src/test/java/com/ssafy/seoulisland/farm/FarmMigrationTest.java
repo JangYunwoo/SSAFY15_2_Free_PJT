@@ -106,8 +106,11 @@ class FarmMigrationTest {
         for (String code : List.of("GARDEN-HOME", "BUKCHON-HOME", "HANNAM-HOME", "JONGNO-302", "JONGNO-501", "GANGNAM-OFFICE-601", "GANGNAM-OFFICE-602"))
             assertThat(status.get(code)).as(code + " 은 지도에 건물이 없음").isEqualTo("DISABLED");
         assertThat(status.get("JONGNO-301")).isEqualTo("AVAILABLE");
-        assertThat(status.entrySet().stream().filter(e -> e.getKey().startsWith("SONGPA-")).map(Map.Entry::getValue).distinct().toList())
-            .as("송파 주거 단지 세대는 계속 판매").containsExactly("AVAILABLE");
+        assertThat(status.entrySet().stream().filter(e -> e.getKey().startsWith("SONGPA-APT") || e.getKey().startsWith("SONGPA-OFT")).map(Map.Entry::getValue).distinct().toList())
+            .as("송파 아파트 · 오피스텔 세대는 계속 판매").containsExactly("AVAILABLE");
+        // 송파 단독주택은 배치형 단독주택으로 바뀌며 판매 중지 (V20261026072951)
+        for (String code : List.of("SONGPA-H1-101", "SONGPA-H2-101", "SONGPA-H3-101"))
+            assertThat(status.get(code)).as(code).isEqualTo("DISABLED");
     }
 
     @Test

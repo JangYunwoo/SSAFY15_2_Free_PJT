@@ -271,7 +271,15 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
       {show && marketTutorialOpen && <CasinoTutorial content={MARKET_TUTORIAL} onClose={closeMarketTutorial} />}
       <ReportDialog />
-      {placing && (
+      {placing?.kind === 'home' && (
+        <div id="placingBar" className={`pill home-placing${placing.ok ? ' ok' : ''}`} role="group" aria-label={placing.name}>
+          <span className="home-placing-text"><b>{placing.name}</b> {placing.ok ? `여기 지을 수 있어요${placing.fee ? ` · 이사비 ${placing.fee.toLocaleString()}벨` : ' · 무료'}` : placing.reason}</span>
+          <button type="button" className="btn" disabled={placing.saving} onClick={() => engine.rotateHomePlacement()}>R 돌리기</button>
+          <button type="button" className="btn green" disabled={placing.saving || !placing.ok} onClick={() => engine.confirmHomePlacement()}>{placing.saving ? '짓는 중…' : 'E 여기 짓기'}</button>
+          <button type="button" className="btn" disabled={placing.saving} onClick={() => engine.cancelHomePlacement()}>그만</button>
+        </div>
+      )}
+      {placing && placing.kind !== 'home' && (
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> 놓을 자리를 골라요
           <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>R 돌리기</button>
