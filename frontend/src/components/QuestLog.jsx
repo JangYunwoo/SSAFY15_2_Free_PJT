@@ -245,7 +245,7 @@ function Active({ run, quest, engine }) {
 
 function CollectionLocations({ code, engine }) {
   const locations = engine.questCollectLocations(code);
-  return <div className="quest-state">진행 장소: 경동시장 둘레 풀밭
+  return <div className="quest-state">진행 장소: 농부의마켓 광장 분수 둘레
     {locations.length ? <ul className="quest-checks">{locations.map((p, i) => <li key={`${p.x}:${p.z}`}><span>과일 수집 장소 {i + 1}</span><LocationActions {...p} engine={engine} /></li>)}</ul>
       : <p>과일이 다시 나타나면 수집 장소를 안내해요.</p>}
   </div>;

@@ -99,8 +99,8 @@ export const LANDMARKS = [
   { id: 'license', gu: '노원구', x: 54, z: -77, hw: 4.6, hd: 3.4, zone: 1, ground: 'plaza', door: [0, 3.6] },          // 도봉운전면허시험장 (카트 레이싱)
   { id: 'worldcup', gu: '마포구', x: -46, z: -4, hw: 4.8, hd: 4, zone: 1, ground: 'plaza', door: [0, 4.3] },
   // 상점·내 집 (가게 안으로 들어갈 수 있음 — interior.js)
-  // 편집샵은 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
-  { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 편집샵
+  // 옷가게는 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
+  { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 옷가게
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
   { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
   { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (DDP 북쪽 · 팔각정에 자리를 내줌)

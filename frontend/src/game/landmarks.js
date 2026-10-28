@@ -797,7 +797,7 @@ const B = {
       plate.material.needsUpdate = true;
     });
   },
-  // ── 동대문구: 경동시장 (과일 받기) ──
+  // ── 동대문구: 농부의마켓 (과일 받기) ──
   gyeongdong(ctx) { buildGyeongdongMarket(ctx); },
   // ── 중랑구: 중랑 장미공원 ── 대칭 정원 (분수 · 돌길 · 장미 화단 · 벤치 · 서쪽 장미 아치 입구) · roseGarden.js
   rosepark(ctx) {
@@ -940,7 +940,7 @@ const B = {
   },
   // ── 성동구: 성수동 카페거리 (스트리트 스냅) ──
   seongsu({ M, col, sign, marker, mini, add }) {
-    // 빨간 벽돌 공장을 고친 카페·팝업 가게 — 편집샵(shops.js)과 같은 벽돌·검은 철골·크림 간판 (shopFront.js SEONGSU)
+    // 빨간 벽돌 공장을 고친 카페·팝업 가게 — 옷가게(shops.js)과 같은 벽돌·검은 철골·크림 간판 (shopFront.js SEONGSU)
     const S = SEONGSU;
     for (const [x, w, h, name] of [[-1.8, 1.65, 2.1, '카페'], [0, 1.65, 2.1, 'POP-UP'], [1.8, 1.65, 2.1, '편집숍']]) { // 세 건물 같은 크기
       M.box(w, h, 1.4, S.brick, x, h / 2, -1.0);

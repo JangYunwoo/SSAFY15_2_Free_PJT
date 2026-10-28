@@ -118,11 +118,11 @@ export class Housing {
     return this.idempotent(`sell:${propertyId}`, (key) => this.api.sell(propertyId, key), '팔지 못했어요');
   }
 
-  // 배치형 단독주택 (homeSiteApi): 사기 · 놓기 · 옮기기 · 색 바꾸기 — 응답을 못 받은 재시도만 같은 키
+  // 배치형 단독주택 (homeSiteApi): 사기 · 놓기 · 옮기기 · 모양 · 색 바꾸기 — 응답을 못 받은 재시도만 같은 키
   homeSites() { return homeSiteApi.list(); }
   buyHomeSite(look) { return this.idempotent(`home-buy:${look.roof}:${look.wall}`, (key) => homeSiteApi.purchase(look, key), '단독주택을 사지 못했어요'); }
   placeHome(propertyId, spot) {
-    return this.idempotent(`home-place:${propertyId}:${spot.x}:${spot.z}:${spot.rot}:${spot.roof}:${spot.wall}`, (key) => homeSiteApi.place(propertyId, spot, key), '집을 놓지 못했어요');
+    return this.idempotent(`home-place:${propertyId}:${spot.x}:${spot.z}:${spot.rot}:${spot.style}:${spot.roof}:${spot.wall}`, (key) => homeSiteApi.place(propertyId, spot, key), '집을 놓지 못했어요');
   }
 
   async buy(parcelId) {

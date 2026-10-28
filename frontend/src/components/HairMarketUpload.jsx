@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { readDrawings } from '../game/drawingDesigns.js';
 import { cardGlb } from '../game/designGlb.js';
 
-// ✂️ 헤어살롱 '내 작품': 미용실에서 그려 보관한 헤어(머리 겉면 그림)를 거래소 작품으로 올리기
+// ✂️ 미용실 '내 작품': 미용실에서 그려 보관한 헤어(머리 겉면 그림)를 거래소 작품으로 올리기
 //  올리면 판매하지 않는 내 작품(초안)으로 담기고, 아래 '판매로 올리기 (검수 요청)'로 팔 수 있음
 const PREVIEW_MAX = 524288; // 서버 미리보기 한도 (512KB PNG)
 

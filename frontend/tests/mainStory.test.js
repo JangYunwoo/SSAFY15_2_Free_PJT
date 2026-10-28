@@ -294,7 +294,7 @@ test('act completion screens announce the newly unlocked tier with its one-time 
     story.setOwner(`act-${chapter}`);
     return (await story.refresh()).celebration.rewards;
   };
-  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 경동시장 놋쇠 저울추', '🔓 C급 전체 해금 · +100냥']);
+  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100냥']);
   assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300냥']);
   assert.deepEqual(await celebration(6), ['🔓 A급 전체 해금 · +1,000냥']);
   assert.deepEqual(await celebration(3), []);

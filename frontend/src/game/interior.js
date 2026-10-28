@@ -40,9 +40,9 @@ export function freeArea() {
 export const SHOP_INFO = {
   noryangjin: { title: '노량진 수산시장', wall: '#ffffff', accent: '#3f8cb5', panel: null },
   boutique: {
-    title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique', front: FRONTS.boutique,
+    title: '성수 옷가게', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique', front: FRONTS.boutique,
     keeper: { name: '세련', tag: '#3B9E7A', look: npcLook({ type: 'cat', fur: '#3b3b44', shirt: '#ffffff', pants: '#3b3b44', accent: '#ffffff' }) },
-    lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '옷과 머리·얼굴·등 액세서리를 골라 보세요.\n회원은 한 번 구매하면 계속 사용할 수 있어요.'],
+    lines: ['어서 오세요, 성수 옷가게예요!\n오늘 들어온 옷 구경하고 가세요~', '옷과 머리·얼굴·등 액세서리를 골라 보세요.\n회원은 한 번 구매하면 계속 사용할 수 있어요.'],
   },
   clinic: {
     title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic', front: FRONTS.clinic,
@@ -50,10 +50,10 @@ export const SHOP_INFO = {
     lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·코·입을 하나씩 골라 보세요.', '여기서만 파는 눈·코·입이에요.\n한 번 사면 옷장에서 언제든 바꿔 낄 수 있어요.'],
   },
   salon: {
-    title: '홍대 헤어살롱', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon',
+    title: '홍대 미용실', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon',
     front: { door: '#8a6bc7', trim: '#ffffff', glass: '#e6f6ff', awnings: ['#c3a6ff', '#ffffff'] },
     keeper: { name: '가위손 미미', tag: '#8A6BC7', look: npcLook({ type: 'bunny', fur: '#ffd6e0', shirt: '#c3a6ff', accent: '#ff8fa3' }) },
-    lines: ['홍대 헤어살롱이에요깡총!\n오늘은 어떤 머리로 해 드릴까깡총?', '회원은 헤어를 구매하면 무료로 다시 장착할 수 있어깡총.\n헤어 아이템은 사람 친구 전용이야깡총!'],
+    lines: ['홍대 미용실이에요깡총!\n오늘은 어떤 머리로 해 드릴까깡총?', '회원은 헤어를 구매하면 무료로 다시 장착할 수 있어깡총.\n헤어 아이템은 사람 친구 전용이야깡총!'],
   },
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture', front: FRONTS.furniture,
@@ -450,7 +450,7 @@ export class Interior {
     this.player.visible = !this.editMode;
     this.scene.add(this.player);
   }
-  // 👗 피팅룸 (성수 편집샵): 천막 친 탈의실로 바꿈 — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 탈의실 · 빛만 (카메라는 거울 시점 그대로)
+  // 👗 피팅룸 (성수 옷가게): 천막 친 탈의실로 바꿈 — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 탈의실 · 빛만 (카메라는 거울 시점 그대로)
   //  입어 볼 때마다 setLook 이 새 캐릭터를 장면에 붙여도 그대로 보임 · 끄면 숨겼던 것을 되돌림 (다른 주민은 engine 이 다음 프레임에 다시 보임)
   setFitting(on) {
     if (!!on === !!this.fitting) return;

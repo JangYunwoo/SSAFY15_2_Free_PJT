@@ -102,6 +102,8 @@ frontend-test:
 
 # A trained head is built locally and committed; EC2 only reconstructs and serves it on CPU.
 deploy-chat-model:
+  # A model-host outage must not block shipping the backend rules fallback.
+  allow_failure: true
   stage: model
   tags:
     - ec2-deploy

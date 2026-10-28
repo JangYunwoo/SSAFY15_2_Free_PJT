@@ -1,7 +1,24 @@
 #!/usr/bin/env bash
 # Run on the existing EC2 shell runner. Bind only loopback; chat uses rules while warming up.
 set -euo pipefail
+# EC2's shell runner runs as ubuntu; use its existing non-interactive sudo access
+# when the Docker socket is not accessible directly. Do not change groups or permissions.
+if ! docker info >/dev/null 2>&1; then
+  if sudo -n docker info >/dev/null 2>&1; then
+    docker() { command sudo -n docker "$@"; }
+  else
+    echo 'Docker is inaccessible to this runner, including existing non-interactive sudo' >&2
+    exit 1
+  fi
+fi
 cd "$(dirname "$0")"
+diagnose_backend() {
+  [ -n "${CI_JOB_ID:-}" ] || return 0
+  docker ps --format '{{.Names}} {{.Ports}}'
+  docker inspect --format 'model status={{.State.Status}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} network={{.HostConfig.NetworkMode}}' seoulisland-laya-prod || true
+  docker logs --tail 50 seoulisland-laya-prod 2>&1 | grep -E 'GET /health|POST /v1/systemone|Serving trained' | tail -12 || true
+  sudo -n journalctl -u seoulisland-backend-blue -u seoulisland-backend-green --since '15 minutes ago' --no-pager 2>/dev/null | grep -E 'Laya unavailable|Laya HTTP endpoint' | tail -8 || true
+}
 name=seoulisland-laya-prod
 candidate=seoulisland-laya-candidate
 image="seoulisland-laya:${CI_COMMIT_SHA:-local}"
@@ -17,6 +34,7 @@ healthy() {
 current=$(docker inspect --format '{{index .Config.Labels "seoulisland.laya-build"}}' "$name" 2>/dev/null || true)
 if [ "$current" = "$fingerprint" ] && healthy "$name"; then
   echo 'Current trained chat model is already healthy'
+  diagnose_backend || true
   exit 0
 fi
 docker build --tag "$image" .
@@ -63,3 +81,4 @@ if ! start_model "$name" -p 127.0.0.1:8791:8791 || ! wait_model "$name"; then
   exit 1
 fi
 echo 'Trained Laya chat model is healthy on 127.0.0.1:8791'
+diagnose_backend || true

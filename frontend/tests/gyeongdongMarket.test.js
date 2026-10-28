@@ -6,7 +6,7 @@ import { GYEONGDONG_MARKET_PLAN } from '../src/game/gyeongdongMarketPlan.js';
 const P = GYEONGDONG_MARKET_PLAN;
 const SCALE = 1.5, CENTER = [62.5, -26.5]; // 부지 가운데 (landmarkSites dx · dz 를 반영한 섬 좌표)
 
-test('경동시장은 23×23 정사각형 광장 · 서쪽 목문 입구', () => {
+test('농부의마켓은 23×23 정사각형 광장 · 서쪽 목문 입구', () => {
   const sites = readFileSync(new URL('../src/data/landmarkSites.js', import.meta.url), 'utf8');
   assert.match(sites, /gyeongdong: \{[^\n]+size: \[11\.5, 11\.5\][^\n]+door: \[-4, 0\][^\n]+dx: 6, dz: -6\.5/);
   assert.ok(Math.abs(P.half * SCALE - 11.5) < 0.01, '한 변 23');

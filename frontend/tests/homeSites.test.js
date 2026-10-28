@@ -99,3 +99,25 @@ test('hundreds of placed homes draw as one instanced mesh per colour pair, far o
   homes.setAll([]);
   assert.deepEqual(meshes().map((m) => m.count), [0, 0]);
 });
+
+test('every house style draws inside its plot, sky walls stay walls, and a style change is its own instanced mesh', async () => {
+  const THREE = await import('three');
+  const { PlacedHomes } = await import('../src/game/placedHomes.js');
+  const { HOUSE_STYLES, houseStyle } = await import('../src/game/homeSites.js');
+  assert.deepEqual(HOUSE_STYLES.map((s) => s.id), ['gable', 'round', 'scallop']);
+  assert.equal(houseStyle(undefined), 'gable', '모양 없는 옛 응답은 기본 모양');
+  const world = { scene: new THREE.Scene(), interactables: [], treeSlots: [], colliders: [], groundY: () => 0, addCollider() {}, removeCollider() {} };
+  const homes = new PlacedHomes(world);
+  homes.setAll(HOUSE_STYLES.map((s, i) => ({ propertyId: s.id, ownerName: '주민', x: 0, z: i * 20, rot: 0, style: s.id, roof: 'coral', wall: 'sky', revision: 1 })));
+  const meshes = world.scene.children.filter((o) => o.isInstancedMesh);
+  assert.equal(meshes.length, 3);
+  const f = HOME_RULES.footprint;
+  for (const m of meshes) {
+    m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox;
+    assert.ok(b.min.x >= f.x0 && b.max.x <= f.x1 && b.min.z >= f.z0 && b.max.z <= f.z1, `차지 영역 안 (${b.min.x.toFixed(2)}~${b.max.x.toFixed(2)}, ${b.min.z.toFixed(2)}~${b.max.z.toFixed(2)})`);
+    assert.ok(b.max.y > 4 && b.max.y < 6, `지붕 높이 ${b.max.y.toFixed(2)}`);
+    const lit = m.geometry.getAttribute('lit').array.filter((v) => v).length, all = m.geometry.getAttribute('position').count;
+    assert.ok(lit / all < 0.2, `밤에 불 켜지는 창은 일부만 (${lit}/${all})`);
+  }
+});

@@ -1,58 +1,214 @@
 // ============================================================
 //  배치형 단독주택 — 섬 위 집 그리기 · 충돌체 · 문 앞 E · 놓을 자리 미리보기 (서버 GET /home-sites · 섬 알림 {t:'home'})
-//  모양은 흥인지문 옆 '내 집'(shops.js myhome)과 같은 형태 · 지붕 · 벽 색은 주인이 고름 · 간판 "OO의 집"
+//  모양 세 가지(박공집 · 둥근 오두막 · 비늘 지붕집, shared/home-sites.json styles) · 지붕 · 벽 색은 주인이 고름 · 앞마당 팻말 "OO의 집"
 //  자리 규칙은 homeSites.js (칸 지도는 shared/home-buildable.json — 서버와 같은 파일)
 //  - 집 자리(앞마당 포함)의 나무는 숨기고 나무 충돌체도 치움 → 집이 사라지면 되살림
-//  - 집이 수백 채여도 가볍게: 같은 색 조합의 집은 InstancedMesh 하나로 그림 (그리기 호출 = 쓰인 색 조합 수, 최대 30)
+//  - 집이 수백 채여도 가볍게: 같은 모양 · 색 조합의 집은 InstancedMesh 하나로 그림 (그리기 호출 = 쓰인 조합 수)
 //    멀리 있는 집(SHOW_R 밖)은 인스턴스에서 빼고 문 앞 E 탐색에서도 숨김 (0.5초마다) · 간판 글씨 텍스처는 가까운 집만 만듦
 // ============================================================
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { HOME_RULES, homeRect, homeDoor, homePoint, homeYaw, roofHex, wallHex, homeSpotError, decodeMask } from './homeSites.js';
+import { HOME_RULES, homeRect, homeDoor, homePoint, homeYaw, roofHex, wallHex, houseStyle, homeSpotError, decodeMask } from './homeSites.js';
 import MASK_JSON from '../../../shared/home-buildable.json' with { type: 'json' };
 
 export const HOME_MASK = decodeMask(MASK_JSON);
-const W = 4.4, D = 3.4, H = 2.6;           // shops.js building() 과 같은 크기
+const W = 4.4, D = 3.4;                    // 몸통 충돌 상자 (세 모양 모두 대략 이 안: 문 쪽 앞 칸 · 기둥만 조금 나옴)
+const SIGN = { x: -1.95, y: 0.8, z: 2.4, w: 1.1, h: 0.3 }; // 앞마당 왼쪽 팻말 (세 모양 같은 자리)
+const GLASS = '#bfe3f2';
 const SHOW_R = 110, SIGN_IN = 40, SIGN_OUT = 60, DOOR_R = 30;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
-// ---------- 모양 (색 조합마다 지오메트리 한 번) ----------
-const shells = new Map();
-function shell(roof, wall) {
-  const key = `${roof}|${wall}`;
-  if (shells.has(key)) return shells.get(key);
-  const M = new Merger(), R = roofHex(roof), Wc = wallHex(wall), trim = R;
-  M.box(W + 0.3, 0.2, D + 0.3, '#e8dcc8', 0, 0.1, 0);
-  M.box(W, H, D, Wc, 0, H / 2 + 0.2, 0);
-  M.box(W + 0.12, 0.18, D + 0.12, trim, 0, H + 0.2, 0);
-  M.box(1.0, 1.85, 0.12, '#c99468', 0, 1.13, D / 2 + 0.02);           // 문
-  M.box(1.16, 0.08, 0.16, trim, 0, 2.09, D / 2 + 0.06);
-  M.sphere(0.07, '#ffd166', 0.32, 1.1, D / 2 + 0.1);
-  M.box(1.5, 0.1, 0.42, '#d9ccb4', 0, 0.05, D / 2 + 0.36);              // 돌계단
-  for (const sx of [-1, 1]) {
-    M.box(1.0, 0.9, 0.08, '#ffffff', sx * 1.45, 1.35, D / 2 + 0.03);
-    M.pane(0.86, 0.76, 0.06, '#bfe6f7', sx * 1.45, 1.35, D / 2 + 0.07);
+// ---------- 모양 (모양 · 색 조합마다 지오메트리 한 번) ----------
+const _hsl = {};
+const tone = (hex, dl) => { const c = new THREE.Color(hex); c.getHSL(_hsl, THREE.SRGBColorSpace); return `#${c.setHSL(_hsl.h, _hsl.s, Math.min(1, Math.max(0, _hsl.l + dl)), THREE.SRGBColorSpace).getHexString()}`; };
+const geo = {};
+// 삼각 기둥 (밑변 -0.5~0.5 · 높이 0~1 · 두께 z -0.5~0.5): 박공 벽
+const TRI = () => geo.tri ||= (() => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(0.5, 0); s.lineTo(0, 1); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).toNonIndexed(); })();
+// 반원판: geom(HALF, c, x, y, z, 0, r, 두께, r, -π/2) → 위쪽 반원 · 앞뒤 두께 (아치 문 · 아치 창)
+const HALF = () => geo.half ||= new THREE.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI / 2, Math.PI).toNonIndexed();
+const DISK = () => geo.disk ||= new THREE.CylinderGeometry(1, 1, 1, 14).toNonIndexed(); // 비늘 기와
+const OCT = (rt, rb) => geo[`o${rt}_${rb}`] ||= new THREE.CylinderGeometry(rt, rb, 1, 8).rotateY(Math.PI / 8).toNonIndexed(); // 팔각 지붕 단 (평평한 면이 정면)
+// 모임지붕: 처마 사각형(±ex, ±ez) 에서 용마루(±rx, h) 까지
+function hipGeom(ex, ez, rx, h) {
+  const A = [-ex, 0, ez], B = [ex, 0, ez], C = [ex, 0, -ez], E = [-ex, 0, -ez], P = [-rx, h, 0], Q = [rx, h, 0];
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([A, B, Q, A, Q, P, C, E, P, C, P, Q, B, C, Q, E, A, P, A, E, C, A, C, B].flat(), 3));
+  g.computeVertexNormals();
+  return g;
+}
+const arch = (M, c, x, y, z, r, d) => M.geom(HALF(), c, x, y, z, 0, r, d, r, -Math.PI / 2);
+// 벽 색에서 나온 얇은 판은 plain (하늘색 벽이면 창문으로 바뀌지 않게)
+const plate = (M, w, h, d, c, x, y, z, ry = 0) => M.box(w, h, d, c, x, y, z, ry, 0, 0, true);
+// 원기둥 벽 위 자리 (중심 cx, cz · 반지름 r · 정면에서 a 만큼 돈 방향)
+const onRing = (cx, cz, r, a) => [cx + r * Math.sin(a), cz + r * Math.cos(a)];
+
+// 1) 박공집: 빨간 기와 박공지붕 · 문 위로 앞으로 나온 박공 · 아치 장식 · 크림 문틀 · 돌 아랫단 · 벽등 · 아치 창 · 굴뚝
+function gableHouse(M, R, Wc) {
+  const H = 2.3, top = 0.2 + H, hw = 2.15, hd = 1.6, trim = '#f1e8d6', stone = '#b3a895', door = tone(R, -0.08);
+  const bx = 0.4, bw = 2.3, bf = hd + 0.3; // 문 쪽 앞 칸 (x bx 중심 · 앞면 z bf)
+  M.box(4.7, 0.2, 3.6, '#cfc6b6', 0, 0.1, 0);
+  M.box(hw * 2, H, hd * 2, Wc, 0, 0.2 + H / 2, 0);
+  M.box(bw, H, 0.32, Wc, bx, 0.2 + H / 2, bf - 0.16);
+  M.box(hw * 2 + 0.08, 0.55, hd * 2 + 0.08, stone, 0, 0.475, 0);          // 아랫단 돌
+  M.box(bw + 0.08, 0.55, 0.4, stone, bx, 0.475, bf - 0.16);
+  M.box(hw * 2 + 0.14, 0.07, hd * 2 + 0.14, trim, 0, 0.78, 0);
+  for (const s of [-1, 1]) M.box(0.14, H, 0.14, trim, s * (hw + 0.02), 0.2 + H / 2, hd + 0.02); // 모서리 띠
+  // 큰 지붕: 용마루는 x 방향 · 처마는 벽 밖으로 ov
+  const rise = 1.25, ov = 0.32, drop = ov * rise / hd, half = hd + ov, len = Math.hypot(half, rise + drop), a = Math.atan2(rise, hd);
+  M.geom(TRI(), Wc, 0, top, 0, Math.PI / 2, hd * 2, rise, hw * 2);           // 양옆 박공 벽
+  for (const s of [-1, 1]) {
+    M.box(hw * 2 + 0.6, 0.16, len, R, 0, top + (rise - drop) / 2, s * half / 2, 0, s * a);
+    for (const t of [0.28, 0.52, 0.76]) M.box(hw * 2 + 0.64, 0.07, 0.12, tone(R, -0.07), 0, top + rise - t * (rise + drop) + 0.1, s * half * t, 0, s * a); // 기와 줄
+    M.box(hw * 2 + 0.62, 0.1, 0.1, tone(R, -0.12), 0, top - drop + 0.02, s * (half - 0.02), 0, s * a);
   }
-  M.geom(new THREE.ConeGeometry(1, 1, 4, 1).rotateY(Math.PI / 4).toNonIndexed(), R, 0, H + 0.2 + 0.7, 0, 0, (W + 0.9) * 0.72, 1.4, (D + 0.9) * 0.72);
-  M.box(1.6, 0.08, 0.7, R, 0, 2.3, D / 2 + 0.33, 0, 0.26);             // 문 위 작은 지붕
-  for (const sx of [-0.68, 0.68]) M.box(0.07, 0.3, 0.07, trim, sx, 2.16, D / 2 + 0.58);
-  M.box(0.4, 1.0, 0.4, '#c99468', 1.2, 3.8, -0.6);                      // 굴뚝
-  M.cyl(0.05, 0.05, 0.9, '#c99468', -2.6, 0.45, D / 2 + 0.7, 6);        // 우체통
-  M.box(0.45, 0.32, 0.3, R, -2.6, 1.0, D / 2 + 0.7);
-  for (let i = 0; i < 6; i++) M.sphere(0.13, [R, '#ffd166', '#ffffff'][i % 3], -2.1 + i * 0.25 + (i > 2 ? 3.0 : 0), 0.3, D / 2 + 0.35); // 꽃밭
+  // 문 위 박공 (용마루는 z 방향 · 앞면은 삼각 벽)
+  const gh = 1.2, gov = 0.22, gdrop = gov * gh / (bw / 2), glen = Math.hypot(bw / 2 + gov, gh + gdrop), b = Math.atan2(gh, bw / 2), gz0 = 0.2;
+  M.geom(TRI(), Wc, bx, top, (gz0 + bf) / 2, 0, bw, gh, bf - gz0);
+  for (const s of [-1, 1]) {
+    const cx = bx + s * (bw / 2 + gov) / 2, cy = top + (gh - gdrop) / 2;
+    M.box(glen, 0.16, bf - gz0 + 0.18, R, cx, cy, (gz0 + bf + 0.18) / 2, 0, 0, -s * b);
+    M.box(glen + 0.04, 0.2, 0.1, trim, cx, cy + 0.02, bf + 0.24, 0, 0, -s * b); // 박공 테두리 (지붕판 앞)
+  }
+  M.box(bw + 0.12, 0.14, 0.12, trim, bx, top + 0.02, bf + 0.02);
+  // 문틀 · 위 아치 장식 · 문
+  arch(M, trim, bx, 2.32, bf + 0.03, 0.82, 0.1);
+  arch(M, tone(Wc, -0.05), bx, 2.32, bf + 0.06, 0.66, 0.08);
+  M.box(1.8, 0.2, 0.3, trim, bx, 2.3, bf + 0.08);
+  for (const s of [-1, 1]) { M.box(0.24, 2.0, 0.24, trim, bx + s * 0.75, 1.2, bf + 0.06); M.box(0.36, 0.26, 0.34, trim, bx + s * 0.75, 0.13, bf + 0.08); }
+  M.box(1.06, 1.95, 0.1, door, bx, 1.17, bf + 0.03);
+  M.pane(0.62, 0.66, 0.05, '#cfe5c4', bx, 1.6, bf + 0.08);
+  for (const i of [-1, 0, 1]) M.box(0.26, 0.42, 0.03, tone(door, -0.07), bx + i * 0.31, 0.66, bf + 0.09);
+  M.box(0.07, 0.26, 0.07, '#8d8d8d', bx - 0.38, 1.15, bf + 0.11);           // 손잡이
+  M.box(1.6, 0.12, 0.6, '#8f8b84', bx, 0.06, bf + 0.32);                   // 돌계단
+  M.box(1.4, 0.1, 0.32, '#a29d95', bx, 0.17, bf + 0.18);
+  // 벽등 · 왼쪽 아치 창 · 옆 창 · 굴뚝
+  const lx = -0.95, lz = hd + 0.2;
+  M.box(0.06, 0.06, 0.22, '#2d2d2d', lx, 2.12, hd + 0.1);
+  M.box(0.28, 0.08, 0.28, '#2d2d2d', lx, 2.08, lz); M.box(0.18, 0.06, 0.18, '#2d2d2d', lx, 1.72, lz);
+  M.sphere(0.12, '#ffe7a8', lx, 1.9, lz, 1, 1.4, 1);
+  M.box(0.96, 0.86, 0.08, trim, -1.6, 1.33, hd + 0.02);
+  arch(M, trim, -1.6, 1.76, hd + 0.02, 0.48, 0.08);
+  M.pane(0.72, 0.68, 0.06, GLASS, -1.6, 1.32, hd + 0.06);
+  arch(M, GLASS, -1.6, 1.68, hd + 0.05, 0.36, 0.06);
+  M.box(1.1, 0.08, 0.2, trim, -1.6, 0.86, hd + 0.08);
+  for (const s of [-1, 1]) M.pane(0.06, 0.62, 0.72, GLASS, s * (hw + 0.02), 1.4, -0.3);
+  M.box(0.55, 1.5, 0.55, '#6e6a66', 1.35, top + 0.95, -0.55);
+  M.box(0.66, 0.1, 0.66, '#5a5652', 1.35, top + 1.72, -0.55);
+}
+
+// 2) 둥근 오두막: 둥근 벽 두 덩이 · 층층 팔각 지붕 · 검은 굴뚝 · 아치 나무 문 · 나뭇가지 창 · 등잔 · 벽에 박힌 벽돌
+function roundHouse(M, R, Wc) {
+  const H = 2.3, top = 0.2 + H, band = tone(Wc, -0.05), brick = tone(R, 0.06), wood = '#c98a2e', sand = '#ead3b2';
+  const cx = 0.35, cz = -0.05, r = 1.75, lx = -1.25, lz = 0.15, lr = 1.0;  // 큰 원 · 왼쪽 작은 원
+  for (const [x, z, rr, h] of [[cx, cz, r, H], [lx, lz, lr, H - 0.1]]) {
+    M.cyl(rr + 0.14, rr + 0.18, 0.2, '#e6dcc8', x, 0.1, z, 24);
+    M.cyl(rr, rr, h, Wc, x, 0.2 + h / 2, z, 24);
+    M.cyl(rr + 0.03, rr + 0.05, 0.55, band, x, 0.47, z, 24);               // 아랫단
+    M.cyl(rr + 0.04, rr + 0.04, 0.16, sand, x, 0.2 + h - 0.08, z, 24);      // 지붕 밑 띠
+  }
+  // 지붕: 팔각 세 단 (단 사이 턱)
+  const ox = 0.1, oct = (rt, rb, h, c, y) => M.geom(OCT(rt, rb), c, ox, y, 0, 0, 1, h, 0.82); // 앞뒤로 조금 납작 (차지 영역 안)
+  oct(2.6, 2.6, 0.14, tone(R, -0.12), top - 0.02);
+  oct(1.85, 2.55, 0.72, R, top + 0.41);
+  oct(1.95, 1.95, 0.12, tone(R, -0.1), top + 0.8);
+  oct(1.15, 1.9, 0.62, tone(R, 0.03), top + 1.12);
+  oct(1.25, 1.25, 0.1, tone(R, -0.1), top + 1.45);
+  oct(0.3, 1.2, 0.72, tone(R, -0.02), top + 1.85);
+  oct(0.38, 0.38, 0.12, tone(R, -0.12), top + 2.2);
+  M.cyl(0.2, 0.2, 1.7, '#2c2c30', 1.3, top + 1.15, -0.9, 16);              // 굴뚝
+  M.cyl(0.25, 0.25, 0.14, '#1f1f22', 1.3, top + 2.0, -0.9, 16);
+  // 아치 나무 문 (큰 원 앞)
+  const dx = 0.45, dz = cz + Math.sqrt(r * r - (dx - cx) ** 2);
+  plate(M, 1.24, 1.5, 0.1, tone(Wc, -0.08), dx, 0.95, dz);
+  arch(M, tone(Wc, -0.08), dx, 1.7, dz, 0.62, 0.1);
+  M.box(1.0, 1.5, 0.12, wood, dx, 0.95, dz + 0.04);
+  arch(M, wood, dx, 1.7, dz + 0.04, 0.5, 0.12);
+  M.pane(0.58, 0.42, 0.05, '#cfe5c4', dx, 1.72, dz + 0.11);
+  M.box(0.86, 0.07, 0.03, tone(wood, -0.1), dx, 1.38, dz + 0.11);
+  for (const i of [-1, 0, 1]) M.box(0.22, 0.46, 0.03, tone(wood, -0.08), dx + i * 0.27, 0.72, dz + 0.11);
+  M.sphere(0.08, '#b08a3e', dx - 0.34, 1.08, dz + 0.14);
+  M.box(1.5, 0.14, 0.5, '#ebe1cd', dx, 0.07, dz + 0.35);                   // 계단
+  M.box(1.3, 0.12, 0.32, '#f2eadb', dx, 0.2, dz + 0.2);
+  // 왼쪽 원: 나뭇가지 창
+  const wa = -0.45, [wx, wz] = onRing(lx, lz, lr + 0.01, wa), [px, pz] = onRing(lx, lz, lr + 0.05, wa), [tx, tz] = onRing(lx, lz, lr + 0.09, wa);
+  plate(M, 0.84, 0.84, 0.08, tone(Wc, -0.06), wx, 1.4, wz, wa);
+  M.pane(0.66, 0.66, 0.06, GLASS, px, 1.4, pz, wa);
+  M.box(0.07, 0.72, 0.05, '#a86b32', tx, 1.4, tz, wa); M.box(0.72, 0.07, 0.05, '#a86b32', tx, 1.4, tz, wa);
+  // 등잔 자리 (두 원 사이)
+  const la = -0.57, [nx, nz] = onRing(cx, cz, r + 0.02, la), [gx, gz] = onRing(cx, cz, r + 0.12, la);
+  plate(M, 0.46, 0.52, 0.08, '#f6eddd', nx, 1.7, nz, la);
+  M.cyl(0.13, 0.13, 0.3, '#ffb38a', gx, 1.7, gz, 12);
+  // 벽에 박힌 벽돌
+  for (const [ccx, ccz, rr, as] of [[cx, cz, r, [[-1.25, 1.05], [0.95, 2.05], [1.45, 0.65], [1.0, 1.0]]], [lx, lz, lr, [[-1.05, 1.9], [-0.15, 0.55], [-1.3, 0.75]]]])
+    for (const [ba, by] of as) { const [bx2, bz2] = onRing(ccx, ccz, rr + 0.02, ba); M.box(0.3, 0.15, 0.08, brick, bx2, by, bz2, ba); }
+}
+
+// 3) 비늘 지붕집: 물고기 비늘 기와 모임지붕 · 문 위 아치 · 통나무 기둥 · 벽돌 아랫단 · 아치 나무 문 · 벽등 · 나무 창
+function scallopHouse(M, R, Wc) {
+  const base = 0.32, H = 2.2, top = base + H, hw = 2.1, hd = 1.45, brick = '#8e4a3d', log = '#b26f3a', trim = '#9a6a43', wood = '#c98a2e';
+  const ax = 0.2, aw = 1.05, af = hd + 0.4;  // 문 쪽 앞 칸 (x ax ± aw · 앞면 z af)
+  M.box(4.6, base, 3.75, brick, 0, base / 2, 0.08);
+  M.box(hw * 2, H, hd * 2, Wc, 0, base + H / 2, 0);
+  M.box(aw * 2, H - 0.15, af - hd, Wc, ax, base + (H - 0.15) / 2, (hd + af) / 2);
+  // 지붕
+  const h = 1.3, ov = 0.32, ex = hw + 0.45, ez = hd + ov, rx = ex - 1.1, y0 = top - ov * h / hd, L = Math.hypot(ez, h + ov * h / hd), a = Math.atan2(h + ov * h / hd, ez);
+  M.geom(geo.hip ||= hipGeom(ex, ez, rx, h + ov * h / hd), R, 0, y0, 0);
+  const ay = top - 0.15;
+  for (const s of [-1, 1]) for (let i = 0, d = 0.1; d < L - 0.12; i++, d += 0.27) {
+    const y = y0 + d * Math.sin(a), z = s * (ez - d * Math.cos(a)), off = 0.04 + 0.012 * i, w = ex - (ex - rx) * (d / L) - 0.14;
+    for (let k = 0, x = -w + (i % 2) * 0.19; x <= w + 1e-6; k++, x += 0.38) {
+      if (s > 0 && Math.hypot(x - ax, y - ay) < aw + 0.05) continue; // 아치에 가려짐
+      M.geom(DISK(), tone(R, (k + i) % 2 ? 0.03 : -0.02), x, y + off * Math.cos(a), z + s * off * Math.sin(a), 0, 0.23, 0.05, 0.23, s * a);
+    }
+  }
+  // 문 위 아치 (갈색 테 + 벽)
+  arch(M, trim, ax, ay, (hd + af) / 2 - 0.02, aw + 0.17, af - hd - 0.04);
+  arch(M, Wc, ax, ay, (hd + af) / 2, aw, af - hd);
+  for (const s of [-1, 1]) {                                                // 통나무 기둥 (아치 양끝)
+    M.cyl(0.15, 0.17, ay + 0.05, log, ax + s * (aw + 0.1), (ay + 0.05) / 2, af + 0.02, 12);
+    M.sphere(0.07, tone(log, -0.06), ax + s * (aw + 0.27), 1.9, af + 0.02, 1.4, 0.8, 0.8);
+  }
+  // 아치 나무 문 · 벽등
+  M.box(1.0, 1.45, 0.1, wood, ax, base + 0.72, af + 0.03);
+  arch(M, wood, ax, base + 1.45, af + 0.03, 0.5, 0.1);
+  arch(M, tone(wood, -0.07), ax, base + 1.45, af + 0.09, 0.36, 0.03);
+  for (const s of [-1, 1]) M.box(0.04, 0.95, 0.03, tone(wood, -0.08), ax + s * 0.17, base + 1.1, af + 0.09);
+  M.box(0.92, 0.08, 0.03, tone(wood, -0.08), ax, base + 0.6, af + 0.09);
+  for (const i of [-1, 0, 1]) M.box(0.24, 0.38, 0.03, tone(wood, -0.06), ax + i * 0.29, base + 0.3, af + 0.09);
+  M.sphere(0.09, '#a8843a', ax - 0.33, base + 0.82, af + 0.12);
+  M.box(0.56, 0.14, 0.18, '#454b55', ax, top + 0.55, af + 0.05);
+  M.box(0.46, 0.05, 0.14, '#fff3cf', ax, top + 0.47, af + 0.08);
+  M.box(1.7, 0.16, 0.5, '#9b5545', ax, 0.08, af + 0.3);                     // 벽돌 계단
+  // 나무 창 · 옆 창 · 굴뚝
+  M.box(0.92, 0.92, 0.08, trim, -1.6, base + 1.15, hd + 0.02);
+  M.pane(0.74, 0.72, 0.06, GLASS, -1.6, base + 1.15, hd + 0.06);
+  M.box(1.02, 0.08, 0.18, trim, -1.6, base + 0.66, hd + 0.08);
+  for (const s of [-1, 1]) M.pane(0.06, 0.6, 0.72, GLASS, s * (hw + 0.02), base + 1.2, -0.3);
+  M.box(0.5, 1.2, 0.5, '#9a9c9f', 1.5, top + 0.85, -0.6);
+  M.box(0.6, 0.1, 0.6, '#85878a', 1.5, top + 1.48, -0.6);
+}
+
+const lookKey = (style, roof, wall) => `${houseStyle(style)}|${roof}|${wall}`; // 모양을 모르는 옛 응답은 기본 모양
+const BUILD = { gable: gableHouse, round: roundHouse, scallop: scallopHouse };
+const shells = new Map();
+function shell(style, roof, wall) {
+  const key = `${style}|${roof}|${wall}`;
+  if (shells.has(key)) return shells.get(key);
+  const M = new Merger();
+  (BUILD[style] || gableHouse)(M, roofHex(roof), wallHex(wall));
+  for (const s of [-1, 1]) M.cyl(0.05, 0.05, SIGN.y + SIGN.h / 2 + 0.1, '#8a6446', SIGN.x + s * 0.5, (SIGN.y + SIGN.h / 2 + 0.1) / 2, SIGN.z - 0.06, 8); // 팻말 기둥
   const g = M.geometry();
   shells.set(key, g);
   return g;
 }
 const wood = () => toonMat('#e9b98f');
-// 간판은 집 인스턴스와 따로 섬에 놓음 (집 행렬로 옮김)
+// 간판(앞마당 팻말 글씨판)은 집 인스턴스와 따로 섬에 놓음 (집 행렬로 옮김)
 function signMesh(text, matrix) {
   const tex = signTexture(text, { w: 72, h: 17, size: 10 }), w = wood();
-  const m = new THREE.Mesh(rbox(1.8, 0.42, 0.12), [w, w, w, w, toonMat({ map: tex }), w]);
-  m.position.set(0, 2.72, D / 2 + 0.08);
+  const m = new THREE.Mesh(rbox(SIGN.w, SIGN.h, 0.08), [w, w, w, w, toonMat({ map: tex }), w]);
+  m.position.set(SIGN.x, SIGN.y, SIGN.z);
   m.applyMatrix4(matrix);
   return m;
 }
@@ -77,7 +233,7 @@ export class PlacedHomes {
     this.world = world;
     this.items = new Map(); // propertyId → { data, key, matrix, near, sign, collider, interaction, trees }
     this.mine = new Map();  // 내 집 propertyId → spaceId (내 부동산 목록)
-    this.batches = new Map(); // 색 조합 → { mesh: InstancedMesh, cap }
+    this.batches = new Map(); // 모양 · 색 조합 → { mesh: InstancedMesh, cap }
     this.ghost = null; this.updateT = 0; this.px = null; this.pz = null; this.defer = false;
   }
 
@@ -103,7 +259,7 @@ export class PlacedHomes {
     const door = homeDoor(h.x, h.z, h.rot);
     const interaction = { x: door.x, z: door.z, r: 1.5, kind: 'placedHome', hidden: this.px != null && Math.hypot(h.x - this.px, h.z - this.pz) > DOOR_R, propertyId: h.propertyId, ownerName: h.ownerName, ret: [door.retX, door.retZ], retYaw: door.retYaw, label: '' };
     w.interactables.push(interaction);
-    const entry = { data: h, key: `${h.roof}|${h.wall}`, matrix, near, sign: null, collider, interaction, trees: this.hideTrees(homeRect(h.x, h.z, h.rot)) };
+    const entry = { data: h, key: lookKey(h.style, h.roof, h.wall), matrix, near, sign: null, collider, interaction, trees: this.hideTrees(homeRect(h.x, h.z, h.rot)) };
     this.items.set(h.propertyId, entry);
     this.label(entry);
     if (!this.defer) this.rebuild();
@@ -119,8 +275,8 @@ export class PlacedHomes {
     if (!this.defer) this.rebuild();
   }
 
-  // ---------- 인스턴스 (색 조합마다 하나) ----------
-  /** 가까운 집만 색 조합별 InstancedMesh 에 다시 채움 · 안 쓰는 조합은 숨김 */
+  // ---------- 인스턴스 (모양 · 색 조합마다 하나) ----------
+  /** 가까운 집만 조합별 InstancedMesh 에 다시 채움 · 안 쓰는 조합은 숨김 */
   rebuild() {
     const groups = new Map();
     for (const e of this.items.values()) if (e.near) (groups.get(e.key) || groups.set(e.key, []).get(e.key)).push(e);
@@ -136,9 +292,9 @@ export class PlacedHomes {
   batch(key, n) {
     const old = this.batches.get(key);
     if (old && old.cap >= n) return old.mesh;
-    const [roof, wall] = key.split('|');
+    const [style, roof, wall] = key.split('|');
     let cap = 8; while (cap < n) cap *= 2;
-    const mesh = new THREE.InstancedMesh(shell(roof, wall), vcMat(), cap);
+    const mesh = new THREE.InstancedMesh(shell(style, roof, wall), vcMat(), cap);
     mesh.castShadow = mesh.receiveShadow = true;
     if (old) { old.mesh.removeFromParent(); old.mesh.dispose(); } // 지오메트리 · 재질은 같이 쓰므로 인스턴스 버퍼만 버림
     this.world.scene.add(mesh);
@@ -215,18 +371,19 @@ export class PlacedHomes {
     if (w.interactables.some((it) => !it.hidden && it !== own?.interaction && inRect(rect, it.x, it.z, 1))) return 'BLOCKED';
     return null;
   }
-  showGhost(x, z, rot, roof, wall, ok) {
-    if (!this.ghost || this.ghost.key !== `${roof}|${wall}`) {
+  showGhost(x, z, rot, look, ok) {
+    const key = lookKey(look.style, look.roof, look.wall);
+    if (!this.ghost || this.ghost.key !== key) {
       this.hideGhost();
       const g = new THREE.Group();
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false });
-      g.add(new THREE.Mesh(shell(roof, wall), mat));
+      g.add(new THREE.Mesh(shell(...key.split('|')), mat));
       const f = HOME_RULES.footprint, pad = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ color: '#7fcb98', transparent: true, opacity: 0.35, depthWrite: false }));
       pad.position.set((f.x0 + f.x1) / 2, 0.06, (f.z0 + f.z1) / 2); g.add(pad);
       g.scale.setScalar(HOME_RULES.scale);
       this.world.scene.add(g);
-      this.ghost = { key: `${roof}|${wall}`, group: g, pad, mat };
+      this.ghost = { key, group: g, pad, mat };
     }
     const { group, pad } = this.ghost;
     group.position.set(x, this.world.groundY?.(x, z) || 0, z); group.rotation.y = homeYaw(rot);

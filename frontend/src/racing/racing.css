@@ -332,7 +332,7 @@
 .racing-root[data-class='silver'] .board li.me { background: linear-gradient(90deg, rgba(232, 50, 60, 0.22), rgba(242, 193, 78, 0.22)); color: #6b4f2e; }
 
 /* 동글스울 그림체 레이스(root[data-look='island'], islandLook.ts): 클래스와 상관없이 섬 UI 와 같게 —
-   성수 편집샵 창처럼 크림 둥근 판 · 갈색 글씨 · Jua · 부드러운 그림자. 위 data-class 색보다 나중에 와서 덮음. */
+   성수 옷가게 창처럼 크림 둥근 판 · 갈색 글씨 · Jua · 부드러운 그림자. 위 data-class 색보다 나중에 와서 덮음. */
 .racing-root[data-look='island'] { font-family: 'Jua', system-ui, sans-serif; }
 .racing-root[data-look='island'] .laps, .racing-root[data-look='island'] .race-pos, .racing-root[data-look='island'] .board,
 .racing-root[data-look='island'] .speedo, .racing-root[data-look='island'] .toast, .racing-root[data-look='island'] .help,

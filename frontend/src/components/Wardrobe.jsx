@@ -227,7 +227,7 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
               );
             })}
           </div>
-        ) : <p className="wd-hint">아직 가진 옷이 없어요. 성수 편집샵에서 사 보세요!</p>
+        ) : <p className="wd-hint">아직 가진 옷이 없어요. 성수 옷가게에서 사 보세요!</p>
       )}
     </>
   );

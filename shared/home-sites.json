@@ -10,19 +10,27 @@
   "door": { "z": 2.6, "retZ": 3.4 },
   "gap": 1.5,
   "nearRadius": 25,
+  "styles": [
+    { "id": "gable", "name": "박공집" },
+    { "id": "round", "name": "둥근 오두막" },
+    { "id": "scallop", "name": "비늘 지붕집" }
+  ],
   "roofColors": [
     { "id": "pink", "name": "분홍", "hex": "#ff8fa3" },
     { "id": "sky", "name": "하늘", "hex": "#7fb3d5" },
     { "id": "leaf", "name": "초록", "hex": "#8fc28a" },
     { "id": "orange", "name": "주황", "hex": "#f2a65a" },
     { "id": "violet", "name": "보라", "hex": "#b39ddb" },
-    { "id": "brown", "name": "갈색", "hex": "#a9746e" }
+    { "id": "brown", "name": "갈색", "hex": "#a9746e" },
+    { "id": "coral", "name": "빨강", "hex": "#e0716c" },
+    { "id": "yellow", "name": "노랑", "hex": "#f4c64e" }
   ],
   "wallColors": [
     { "id": "cream", "name": "크림", "hex": "#fff8ec" },
     { "id": "lemon", "name": "노랑", "hex": "#fff1b8" },
     { "id": "mint", "name": "민트", "hex": "#e3f6ec" },
     { "id": "sky", "name": "하늘", "hex": "#e6f1fb" },
-    { "id": "peach", "name": "분홍", "hex": "#fde8ec" }
+    { "id": "peach", "name": "분홍", "hex": "#fde8ec" },
+    { "id": "stone", "name": "베이지", "hex": "#e7ded2" }
   ]
 }

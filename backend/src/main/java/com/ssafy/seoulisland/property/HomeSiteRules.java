@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.property;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,7 @@ public class HomeSiteRules {
     public final int maxPerPlayer;
     public final double grid, scale, gap, nearRadius;
     private final double fx0, fx1, fz0, fz1, doorZ, retZ;
-    private final Set<String> roofs = new HashSet<>(), walls = new HashSet<>();
+    private final Set<String> roofs = new HashSet<>(), walls = new HashSet<>(), styles = new LinkedHashSet<>(); // styles: 집 모양 (첫째가 기본)
     private final int nx, nz;
     private final double originX, originZ;
     private final boolean[] buildable;
@@ -50,7 +51,8 @@ public class HomeSiteRules {
         doorZ = r.path("door").path("z").asDouble(); retZ = r.path("door").path("retZ").asDouble();
         r.path("roofColors").forEach(c -> roofs.add(c.path("id").asString()));
         r.path("wallColors").forEach(c -> walls.add(c.path("id").asString()));
-        check(price > 0 && moveFee >= 0 && recolorFee >= 0 && grid > 0 && fx0 < fx1 && fz0 < fz1 && !roofs.isEmpty() && !walls.isEmpty(), "home-sites.json 값이 올바르지 않아요");
+        r.path("styles").forEach(c -> styles.add(c.path("id").asString()));
+        check(price > 0 && moveFee >= 0 && recolorFee >= 0 && grid > 0 && fx0 < fx1 && fz0 < fz1 && !roofs.isEmpty() && !walls.isEmpty() && !styles.isEmpty(), "home-sites.json 값이 올바르지 않아요");
         nx = mask.path("nx").asInt(); nz = mask.path("nz").asInt();
         originX = mask.path("originX").asDouble(); originZ = mask.path("originZ").asDouble();
         buildable = new boolean[nx * nz];
@@ -70,6 +72,8 @@ public class HomeSiteRules {
     public boolean validLook(String roof, String wall) { return roof != null && wall != null && roofs.contains(roof) && walls.contains(wall); }
     public String defaultRoof() { return roofs.contains("pink") ? "pink" : roofs.iterator().next(); }
     public String defaultWall() { return walls.contains("cream") ? "cream" : walls.iterator().next(); }
+    public boolean validStyle(String style) { return style != null && styles.contains(style); }
+    public String defaultStyle() { return styles.iterator().next(); }
 
     // three.js Y 회전과 같은 식 (frontend homePoint)
     private static double[] point(double x, double z, int rot, double lx, double lz) {
