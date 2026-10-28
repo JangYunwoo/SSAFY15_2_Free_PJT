@@ -243,7 +243,26 @@ class AdminPlayerApiTest {
     }
 
     @Test
-    @DisplayName("칭호는 빈 값·20자 초과·잘못된 색·빈 사유를 거절하고 일반 회원은 지정할 수 없다")
+    @DisplayName("관리자는 칭호 없이 이름 색상만 꾸밀 수 있다")
+    void 관리자_이름만_꾸미기() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        String path = "/api/v1/admin/players/" + target.playerId() + "/title";
+
+        Res set = fx().call(admin, "PUT", path, Map.of("title", "", "color", "#2563EB", "colorTarget", "NAME", "reason", "운영 꾸미기"));
+        assertThat(set.status()).as(set.body().toString()).isEqualTo(200);
+        assertThat(set.body()).containsEntry("title", "").containsEntry("color", "#2563EB").containsEntry("colorTarget", "NAME");
+        assertThat(racingRewards.titles(java.time.Instant.now())).anySatisfy(row -> {
+            assertThat(row.playerId()).isEqualTo(target.playerId());
+            assertThat(row.title()).isEmpty();
+            assertThat(row.color()).isEqualTo("#2563EB");
+            assertThat(row.colorTarget()).isEqualTo("NAME");
+            assertThat(row.custom()).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("칭호 모드의 빈 값·20자 초과·잘못된 색·빈 사유를 거절하고 일반 회원은 지정할 수 없다")
     void 칭호_입력과_권한() {
         Who admin = fx().admin();
         Who target = fx().member();

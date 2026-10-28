@@ -32,6 +32,17 @@ const TABS = [
   ['npc', '주민 (NPC)'],
 ];
 
+const TITLE_COLORS = [
+  { label: '보라', value: '#8B5CF6' },
+  { label: '파랑', value: '#2563EB' },
+  { label: '민트', value: '#0D9488' },
+  { label: '초록', value: '#16A34A' },
+  { label: '주황', value: '#EA580C' },
+  { label: '빨강', value: '#DC2626' },
+  { label: '분홍', value: '#DB2777' },
+  { label: '검정', value: '#1F2937' },
+];
+
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
 const bell = (n) => `${Number(n ?? 0).toLocaleString('ko-KR')}벨`;
 const why = (e) => e?.message || '요청에 실패했어요';
@@ -273,15 +284,15 @@ function PlayerDetail({ id, api }) {
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
   const [allLedger, setAllLedger] = useState(false);
-  const [titleForm, setTitleForm] = useState({ title: '', color: '#8B5CF6', colorTarget: 'TITLE', reason: '' });
+  const [titleForm, setTitleForm] = useState({ mode: 'TITLE', title: '', color: '#8B5CF6', colorTarget: 'TITLE', reason: '' });
   const load = useCallback(() => {
     setError('');
     call('GET', `/admin/players/${id}`).then(setP).catch((e) => setError(why(e)));
   }, [id]);
   useEffect(() => { setIdentity(null); setAllLedger(false); load(); }, [load]);
   useEffect(() => {
-    if (p?.customTitle) setTitleForm((f) => ({ ...f, title: p.customTitle.title, color: p.customTitle.color, colorTarget: p.customTitle.colorTarget || 'TITLE' }));
-    else if (p) setTitleForm((f) => ({ ...f, title: '' }));
+    if (p?.customTitle) setTitleForm((f) => ({ ...f, mode: p.customTitle.title ? 'TITLE' : 'NAME_ONLY', title: p.customTitle.title, color: p.customTitle.color, colorTarget: p.customTitle.colorTarget || 'TITLE' }));
+    else if (p) setTitleForm((f) => ({ ...f, mode: 'TITLE', title: '', colorTarget: 'TITLE' }));
   }, [p?.id, p?.customTitle?.title, p?.customTitle?.color, p?.customTitle?.colorTarget]);
   const [actMsg, act] = useAction(load);
 
@@ -305,7 +316,8 @@ function PlayerDetail({ id, api }) {
     (reason) => call('POST', `/admin/players/${id}/npc-nicknames-reset`, { reason }).then((r) => `별명 ${r.cleared}개를 지웠어요.`));
   const saveTitle = (e) => {
     e.preventDefault(); setError('');
-    api.setPlayerTitle(id, { title: titleForm.title.trim(), color: titleForm.color, colorTarget: titleForm.colorTarget, reason: titleForm.reason.trim() })
+    const nameOnly = titleForm.mode === 'NAME_ONLY';
+    api.setPlayerTitle(id, { title: nameOnly ? '' : titleForm.title.trim(), color: titleForm.color, colorTarget: nameOnly ? 'NAME' : titleForm.colorTarget, reason: titleForm.reason.trim() })
       .then(() => { setTitleForm((f) => ({ ...f, reason: '' })); load(); })
       .catch((err) => setError(why(err)));
   };
@@ -323,6 +335,45 @@ function PlayerDetail({ id, api }) {
   return (
     <div className="card">
       <h2>{p.nickname} {live ? <small>🟢 접속 중</small> : p.online ? <small>🟡 방금까지 접속</small> : null}</h2>
+      <form className="title-form" onSubmit={saveTitle}>
+        <div className="title-form-head">
+          <div><h3>이름표 꾸미기</h3><small>게임에서 보일 모습을 바로 확인하고 저장해요.</small></div>
+          <div className="title-mode" role="group" aria-label="꾸미기 방식">
+            <button type="button" aria-pressed={titleForm.mode === 'TITLE'} className={titleForm.mode === 'TITLE' ? 'on' : ''} onClick={() => setTitleForm({ ...titleForm, mode: 'TITLE', colorTarget: 'TITLE' })}>칭호 + 이름</button>
+            <button type="button" aria-pressed={titleForm.mode === 'NAME_ONLY'} className={titleForm.mode === 'NAME_ONLY' ? 'on' : ''} onClick={() => setTitleForm({ ...titleForm, mode: 'NAME_ONLY', colorTarget: 'NAME' })}>이름만 꾸미기</button>
+          </div>
+        </div>
+        <div className="title-preview-box">
+          <small>실제 표시 미리보기</small>
+          <div className="title-preview" style={{ '--preview-color': titleForm.color }}>
+            {titleForm.mode === 'TITLE' && <><span style={{ color: titleForm.colorTarget === 'TITLE' ? titleForm.color : undefined }}>{titleForm.title.trim() || '칭호 미리보기'}</span><span> · </span></>}
+            <span style={{ color: titleForm.mode === 'NAME_ONLY' || titleForm.colorTarget === 'NAME' ? titleForm.color : undefined }}>{p.nickname}</span>
+          </div>
+        </div>
+        {titleForm.mode === 'TITLE' && <label>칭호 문구
+          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 서울섬 개척자" />
+          <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
+        </label>}
+        <fieldset className="title-colors">
+          <legend>색깔 선택</legend>
+          <div className="color-swatches">
+            {TITLE_COLORS.map((c) => <button key={c.value} type="button" aria-pressed={titleForm.color === c.value} className={titleForm.color === c.value ? 'on' : ''} style={{ '--swatch': c.value }} onClick={() => setTitleForm({ ...titleForm, color: c.value })} aria-label={`${c.label} 색 선택`} title={c.label}><span />{c.label}</button>)}
+            <label className="custom-color"><input type="color" value={titleForm.color} onChange={(e) => setTitleForm({ ...titleForm, color: e.target.value.toUpperCase() })} />직접 선택</label>
+          </div>
+        </fieldset>
+        {titleForm.mode === 'TITLE' && <fieldset className="color-target">
+          <legend>선택한 색을 어디에 입힐까요?</legend>
+          <label><input type="radio" name="colorTarget" checked={titleForm.colorTarget === 'TITLE'} onChange={() => setTitleForm({ ...titleForm, colorTarget: 'TITLE' })} /> 칭호</label>
+          <label><input type="radio" name="colorTarget" checked={titleForm.colorTarget === 'NAME'} onChange={() => setTitleForm({ ...titleForm, colorTarget: 'NAME' })} /> 이름</label>
+        </fieldset>}
+        <label>변경 사유
+          <input value={titleForm.reason} required onChange={(e) => setTitleForm({ ...titleForm, reason: e.target.value })} placeholder="예: 이벤트 우승" />
+        </label>
+        <div className="title-actions">
+          <button type="submit">{p.customTitle ? '꾸미기 저장' : '꾸미기 적용'}</button>
+          {p.customTitle && <button type="button" className="danger" onClick={removeTitle}>꾸미기 해제</button>}
+        </div>
+      </form>
 
       <h3>지금</h3>
       {live ? (
@@ -351,33 +402,6 @@ function PlayerDetail({ id, api }) {
         <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
       </div>
       {actMsg && <p className="muted">{actMsg}</p>}
-      <form className="title-form" onSubmit={saveTitle}>
-        <h3>칭호</h3>
-        <div className="title-preview" style={{ '--preview-color': titleForm.color }}>
-          <span style={{ color: titleForm.colorTarget === 'TITLE' ? titleForm.color : undefined }}>{titleForm.title.trim() || '칭호 미리보기'}</span>
-          {' · '}
-          <span style={{ color: titleForm.colorTarget === 'NAME' ? titleForm.color : undefined }}>{p.nickname}</span>
-        </div>
-        <label>문구
-          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 서울섬 개척자" />
-          <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
-        </label>
-        <label>색깔
-          <input type="color" value={titleForm.color} onChange={(e) => setTitleForm({ ...titleForm, color: e.target.value.toUpperCase() })} />
-        </label>
-        <label>색을 입힐 곳
-          <select value={titleForm.colorTarget} onChange={(e) => setTitleForm({ ...titleForm, colorTarget: e.target.value })}>
-            <option value="TITLE">칭호 문구</option><option value="NAME">이름만</option>
-          </select>
-        </label>
-        <label>사유
-          <input value={titleForm.reason} required onChange={(e) => setTitleForm({ ...titleForm, reason: e.target.value })} placeholder="예: 이벤트 우승" />
-        </label>
-        <div className="row">
-          <button type="submit">{p.customTitle ? '칭호 바꾸기' : '칭호 달기'}</button>
-          {p.customTitle && <button type="button" className="danger" onClick={removeTitle}>칭호 해제</button>}
-        </div>
-      </form>
       <CoinForm playerId={id} playerName={p.nickname} balance={p.coinBalance} onDone={load} />
       <MailForm playerId={id} balance={p.coinBalance} onDone={load} />
       <Sanctions playerId={id} />

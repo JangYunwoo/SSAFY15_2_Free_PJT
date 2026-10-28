@@ -232,7 +232,7 @@ export class Others {
       const racingTitle = assignedTitle?.custom || !developmentTitle ? assignedTitle : null;
       const title = assignedTitle?.custom ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 개발 성장 > 레이싱
       const shownName = (r.away ? '💤 ' : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
-      this.renderNameTag(r.tag.label, title, shownName);
+      this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
       this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!room);
@@ -242,8 +242,8 @@ export class Others {
       const developmentTitle = assignedTitle?.custom ? '' : developmentTitleOf(this.me.name);
       const ownTitle = assignedTitle?.custom ? assignedTitle.text : developmentTitle || assignedTitle?.text || '';
       const ownStyle = developmentTitle ? null : assignedTitle;
-      this.renderNameTag(this.me.tag.label, ownTitle, this.me.name);
-      this.me.tag.label.hidden = !ownTitle;
+      this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
+      this.me.tag.label.hidden = !(ownTitle || ownStyle?.custom);
       this.styleTitle(this.me.tag.label, ownStyle);
       this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!room);
     }
@@ -260,14 +260,18 @@ export class Others {
     label.dataset.colorTarget = title?.custom ? title.colorTarget || 'TITLE' : '';
   }
 
-  renderNameTag(label, title, name) {
-    const key = `${title}\0${name}`;
+  renderNameTag(label, title, name, custom = false) {
+    const key = `${title}\0${name}\0${custom}`;
     if (label.dataset.contentKey === key) return;
     label.dataset.contentKey = key;
-    if (!title) { label.textContent = name; return; }
+    const namePart = document.createElement('span'); namePart.className = 'n-player-name'; namePart.textContent = name;
+    if (!title) {
+      if (custom) label.replaceChildren(namePart);
+      else label.textContent = name;
+      return;
+    }
     const titlePart = document.createElement('span'); titlePart.className = 'n-title'; titlePart.textContent = title;
     const separator = document.createElement('span'); separator.textContent = ' · ';
-    const namePart = document.createElement('span'); namePart.className = 'n-player-name'; namePart.textContent = name;
     label.replaceChildren(titlePart, separator, namePart);
   }
 
