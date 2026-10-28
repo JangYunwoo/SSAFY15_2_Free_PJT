@@ -161,9 +161,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 뚝섬한강공원 물가 쪽을 보도블록 광장으로 (분수를 물가 가까이 · 자벌레 전망대는 뺌): 잔디 칸 1895 → 1892 · 길가 장식 1110 → 1095개
   // 운전면허시험장 연습 마당을 장내기능시험 코스로 넓힘 (서쪽 · 남쪽 · 북쪽 잔디까지 · 바닥은 포장 대신 잔디 화단): 잔디 칸 1892 → 1911 · 길가 장식 1095 → 1038개
   // 송파 단독주택 3채 철거(빈 잔디 · 배치형 단독주택 자리)를 main 과 합침: 잔디 칸 1911 그대로 · 길가 장식 1038 → 1050개
-  assert.equal(seeded, 1911);
-  assert.equal(props.length, 1050);
-  assert.equal((h >>> 0).toString(16), 'cada2403');
+  // 운전면허시험장 뒤 창포원 고지대 (licenseHill.js · 부지 뒤쪽 언덕 띠 바닥을 보도블록 → 잔디): 잔디 칸 1911 → 1914 · 길가 장식 1050 → 1047개
+  assert.equal(seeded, 1914);
+  assert.equal(props.length, 1047);
+  assert.equal((h >>> 0).toString(16), 'bd24589c');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

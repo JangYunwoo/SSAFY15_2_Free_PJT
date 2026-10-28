@@ -17,6 +17,7 @@ import { buildDowntown } from './gangnamCityScene.js';
 import { buildMulticampus } from './multicampusScene.js';
 import { buildIndustrial } from './gasanIndustrialScene.js';
 import { buildLicenseYard } from './licenseYardScene.js';
+import { buildPlateau } from './licenseHillScene.js';
 import { buildBotanicPark } from './botanicParkScene.js';
 import { HAN_PARKS, hanParkAt } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
@@ -232,6 +233,7 @@ export class World {
     this.buildGround();
     this.buildWater();
     buildBridges(this, this.map);
+    buildPlateau(this); // 창포원 · 시험장 뒤 고지대 (licenseHill.js · 랜드마크 · 나무보다 먼저 걷는 높이를 감쌈)
     buildLandmarks(this, this.map);
     buildMulticampus(this);
     buildGangwonCasino(this);

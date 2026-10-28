@@ -185,7 +185,7 @@ export function buildLicenseYard(world) {
   cone(CROSS.x - ROAD_W / 2 - 0.5, CROSS.z + ROAD_W / 2 + 0.6);
 
   // 8) 화단: 꽃 · 작은 나무 (코스에서 떨어진 잔디에만)
-  const yard = map.licenseYard, inYard = (x, z) => { const [tx, tz] = map.t(x, z); return map.inb(tx, tz) && yard[map.i(tx, tz)] === 1; };
+  const yard = map.licenseYard, inYard = (x, z) => { const [tx, tz] = map.t(x, z); return map.inb(tx, tz) && yard[map.i(tx, tz)] === 1 && !map.plateau?.[map.i(tx, tz)]; }; // 창포원 고지대 칸은 빼고 (licenseHill.js)
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const clear = (x, z, m) => inYard(x, z) && !onCourse(x, z) && courseNearest(x, z).d > ROAD_W / 2 + m && !inCross(x, z) && Math.hypot(x - 40.2, z + 104.5) > 2 && !(x > PARKING.x0 - 0.6 && x < PARKING.roadX && z < PARKING.zs[0] + 1.3 && z > PARKING.zs[2] - 1.3);
   const PETALS = ['#ff8fa3', '#ffd166', '#ffffff', '#c3a6ff', '#ff9f43'];

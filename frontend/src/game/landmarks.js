@@ -9,6 +9,8 @@ import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
 import { buildEunpyeongHanok } from './eunpyeongHanok.js';
 import { gyeongbokNight } from './gyeongbokNight.js';
 import { buildChangpowonGarden } from './changpowonScene.js';
+import { buildLicenseSite } from './licenseSiteScene.js';
+import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
@@ -769,29 +771,18 @@ const B = {
     mini('claw', '홍대 인형뽑기', 0, 1.1, 0, 1.7, 1.4);
   },
   // ── 노원구: 도봉운전면허시험장 (카트 레이싱) ──
-  license({ M, col, sign, marker, mini, add, l }) {
-    // 기능시험 코스 느낌의 작은 트랙 (아스팔트 + 흰 선 + 라바콘)
-    M.box(l.hw * 2 - 0.4, 0.03, l.hd * 2 - 0.6, '#5d6066', 0, 0.02, -0.3);
-    M.box(l.hw * 2 - 2.4, 0.04, l.hd * 2 - 2.6, '#6cbb48', 0, 0.03, -0.3);
-    for (let i = 0; i < 8; i++) M.box(0.5, 0.045, 0.08, '#ffffff', -3.4 + i * 1.0, 0.03, l.hd - 0.85);
-    for (const [x, z] of [[-3.8, -2.8], [-1.8, -2.8], [0.2, -2.8], [2.2, -2.8], [3.9, -1.2], [3.9, 0.8], [-3.9, 0.2]]) { M.cyl(0.02, 0.14, 0.32, '#f28c28', x, 0.16, z, 6); M.box(0.22, 0.03, 0.22, '#f28c28', x, 0.02, z); }
-    // 시험장 건물 + 신호등
-    M.box(2.2, 1.4, 1.2, '#e8e4dc', 0, 0.7, -0.6); M.box(2.4, 0.12, 1.4, '#2f7fd8', 0, 1.46, -0.6);
-    col(-1.1, 1.1, -1.2, 0);
-    M.box(0.1, 1.6, 0.1, '#3a3f46', -1.6, 0.8, 1.4); M.box(0.5, 0.18, 0.16, '#222222', -1.6, 1.62, 1.4);
-    for (const [i, c] of [[-1, '#e8413a'], [0, '#ffd23f'], [1, '#5fc04a']]) M.box(0.12, 0.12, 0.04, c, -1.6 + i * 0.15, 1.62, 1.49);
-    // 카트 한 대 전시
-    const kart = new THREE.Group(); kart.position.set(1.6, 0, 1.5); kart.rotation.y = -0.6;
-    box(0.6, 0.2, 0.9, '#e8413a', 0, 0.18, 0, kart); box(0.3, 0.3, 0.3, '#222', 0, 0.38, -0.1, kart);
-    for (const [x, z] of [[-0.32, -0.3], [0.32, -0.3], [-0.32, 0.32], [0.32, 0.32]]) box(0.12, 0.2, 0.2, '#1a1a1a', x, 0.1, z, kart);
-    add(kart);
-    const bsg = new THREE.Mesh(rbox(2.2, 0.32, 0.06), toonMat({ map: signTexture('운전면허시험장', { w: 112, h: 18, size: 12, bg: '#ffffff', fg: '#1f4f9a' }) }));
-    bsg.position.set(0, 1.25, 0.02); add(bsg);
-    marker(0, 2.4, 2.4);
-    mini('racing', '레이싱 센터', 0, 2.4, 0, 3.4, 1.7); // 레이싱 리그 (src/racing) — 전체 화면 전환
-    sign('운전면허시험장', '도봉운전면허시험장 (노원구)', ['노원구 상계동에 있는 도봉운전면허시험장이에요.\n레이싱 센터에서 카트부터 F1까지 달려 봐요!'], -2.6, 3.0);
-    // 명예의 전당 동상: 지난 시즌 레이싱 리그 다이아 1위 (레이싱 리그 6a) — 이름판은 서버에서 받아 바꿈
-    const hof = new THREE.Group(); hof.position.set(-3.2, 0, -1.4);
+  //  오두막 시험장 · 주차장 · 뒤쪽 창포원 언덕은 licenseSiteScene.js (월드 좌표) · 여기는 레이싱 센터 입구 · 안내판 · 명예의 전당만
+  license({ sign, marker, mini, add, l, s, world }) {
+    buildLicenseSite(world);
+    const at = (x, z) => [(x - l.x) / s, (z - l.z) / s]; // 월드 좌표 → 부지 기준 (배율 전)
+    const [dx, dz] = at(HOUSE.doorX, HOUSE.z1 + 0.75), [rx, rz] = at(HOUSE.doorX, HOUSE.z1 + 1.5);
+    marker(dx, 2.3, dz - 0.3);
+    mini('racing', '레이싱 센터', dx, dz, rx, rz, 1.4); // 레이싱 리그 (src/racing) — 전체 화면 전환 · 오두막 문 앞 (부릉이 지킴)
+    sign('운전면허시험장', '도봉운전면허시험장 (노원구)', ['노원구 상계동에 있는 도봉운전면허시험장이에요.\n레이싱 센터에서 카트부터 F1까지 달려 봐요!', '시험장 옆 나무 계단을 오르면 창포원이에요.'], 0, 0);
+    // 명예의 전당 동상: 지난 시즌 레이싱 리그 다이아 1위 (레이싱 리그 6a) — 이름판은 서버에서 받아 바꿈 · 오두막 앞마당
+    const [hx, hz] = at(56.25, -115.9);
+    world.addCollider({ type: 'c', x: 56.25, z: -115.9, r: 0.5 });
+    const hof = new THREE.Group(); hof.position.set(hx, 0, hz);
     const gold = '#f2c14e';
     box(0.9, 0.5, 0.9, '#e8e4dc', 0, 0.25, 0, hof);
     box(0.24, 0.5, 0.18, gold, 0, 0.78, 0, hof); // 몸
