@@ -1,6 +1,7 @@
-export function authEntryTarget(gitlabEnabled) {
-  if (gitlabEnabled == null) return null;
-  return gitlabEnabled ? 'gitlab' : 'login';
+export function authEntryTarget() { return 'login'; }
+
+export function authenticatedAccount(account) {
+  return account?.authenticated === true ? account : null;
 }
 
 export function openAuthShortcut(actions) {

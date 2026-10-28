@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { authEntryTarget, openAuthShortcut } from '../src/game/authShortcut.js';
+import { authEntryTarget, authenticatedAccount, openAuthShortcut } from '../src/game/authShortcut.js';
 
 test('게스트는 게임 메뉴에서 로그인·회원가입 진입점을 바로 연다', async () => {
   const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
@@ -27,14 +27,21 @@ test('인증 바로가기는 진행 중 기능을 멈춘 뒤 인증 진입 화�
   assert.deepEqual(calls, ['quest', 'story', 'click', 'view:auth', 'transition', 'mode:title', 'shot:home']);
 });
 
-test('인증 진입점은 서버 설정에 따라 GitLab 또는 자체 로그인으로 연결된다', () => {
-  assert.equal(authEntryTarget(null), null);
-  assert.equal(authEntryTarget(false), 'login');
-  assert.equal(authEntryTarget(true), 'gitlab');
+test('게임 메뉴 인증 진입점은 GitLab 설정과 무관하게 아이디 로그인을 연다', () => {
+  assert.equal(authEntryTarget(), 'login');
 });
 
-test('시작 화면은 GitLab 설정을 확인한 뒤 올바른 인증 경로를 연다', async () => {
+test('만료된 계정 객체는 로그인된 계정으로 취급하지 않는다', () => {
+  const active = { id: 1, nickname: '주민', authenticated: true };
+  assert.equal(authenticatedAccount(null), null);
+  assert.equal(authenticatedAccount({ ...active, authenticated: false }), null);
+  assert.equal(authenticatedAccount(active), active);
+});
+
+test('시작 화면은 아이디 로그인·회원가입을 항상 보이고 GitLab도 함께 제공한다', async () => {
   const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
-  assert.match(title, /authEntryTarget\(gitlabEnabled\)/);
+  assert.match(title, /authEntryTarget\(\)/);
+  assert.match(title, />아이디 로그인<\/button>/);
+  assert.match(title, />회원가입<\/button>/);
   assert.match(title, /location\.assign\('\/api\/v1\/auth\/gitlab\/start'\)/);
 });
