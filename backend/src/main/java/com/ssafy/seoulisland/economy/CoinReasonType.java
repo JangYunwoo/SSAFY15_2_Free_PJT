@@ -46,5 +46,7 @@ public enum CoinReasonType {
     /** 베타 테스터 QA 신고 보상 — 기본 · 좋은 신고 추가 (V20261024151227). */
     QA_REWARD,
     /** 바다낚시로 잡은 생선을 노량진 수산시장 매입상에게 판매. */
-    FISH_SALE
+    FISH_SALE,
+    /** 배치형 단독주택 이사 · 색 바꾸기 (V20261026072949). */
+    PROPERTY_MOVE
 }

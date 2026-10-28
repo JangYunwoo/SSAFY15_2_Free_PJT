@@ -19,6 +19,8 @@ import { ui, toast } from './ui.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { buildResidences } from './residenceBuildings.js';
+import { PlacedHomes } from './placedHomes.js';
+import { HOME_RULES, HOME_SPOT_REASONS } from './homeSites.js';
 import { ResidenceInterior } from './residenceInterior.js';
 import { RESIDENCE_BY_CODE, residenceType, residenceUnits, elevatorFloors } from '../data/residences.js';
 import { Interior, SHOP_INFO, freeArea } from './interior.js';
@@ -138,6 +140,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 나무 위치를 뽑은 뒤 필지를 예약한다. 시드는 유지하고 필지 안 장식만 finishTrees에서 비운다.
   const propertyBuildings = buildPropertyBuildings(world);
   const residences = buildResidences(world); // 송파 주거 단지 (src/data/residences.js) · 세대 상태는 부동산 목록과 같이 갱신
+  // 배치형 단독주택: 주민이 사서 빈 땅에 지은 집 (서버 GET /home-sites · 섬 알림 {t:'home'}) — 손님에게도 보임
+  const placedHomes = new PlacedHomes(world);
+  let homeSitesAt = 0, homeSitesPending = false;
+  let homePlacing = null; // 집 자리 정하는 중 { propertyId, roof, wall, moving, turn, x, z, rot, err, checkT, saving }
+  const refreshHomeSites = async () => {
+    if (homeSitesPending) return;
+    homeSitesPending = true; homeSitesAt = performance.now() + 60000;
+    try { const r = await housing.homeSites(); placedHomes.setAll(r?.items || []); }
+    catch (error) { console.warn('섬에 선 집 목록을 불러오지 못했습니다.', error); homeSitesAt = performance.now() + 15000; }
+    finally { homeSitesPending = false; }
+  };
   const dayNight = new DayNight(world);
   buildSubway(world); // 역·선로는 교통 계획(map.transport) 그대로 · 계획이 깨지면 SeoulMap 이 오류를 던짐
   world.railway = buildRailway(world);
@@ -237,20 +250,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   let propertyRefresh = 0;
   let ownedMapHomes=[];
-  const updateOwnedMapHomes=parcels=>{ownedMapHomes=ownedPropertyMapPlaces(parcels);ui.set({ownedMapHomes});};
+  const updateOwnedMapHomes=(parcels,mine=[])=>{ownedMapHomes=ownedPropertyMapPlaces(parcels,mine);ui.set({ownedMapHomes});};
   const propertySession = () => ({ owner: save.playerId, epoch: sessionVersion() });
   const isCurrentPropertySession = ({ owner, epoch }) => save.authenticated && save.playerId === owner && sessionVersion() === epoch;
   const changedPropertySession = () => ({ ok: false, code: 'SESSION_CHANGED', message: '로그인 상태가 바뀌었어요. 다시 열어 주세요.' });
   let refreshResidenceLabels = () => {}; // 복도 세대 문 안내 다시 쓰기 (interior 선언 뒤에 연결)
-  const updateResidences = (parcels, mine) => { residences.update(parcels, mine); refreshResidenceLabels(); };
-  const clearPropertyBuildings = () => { propertyRefresh++; propertyBuildings.update([]); updateResidences([], []); updateOwnedMapHomes([]); };
+  const updateResidences = (parcels, mine) => { residences.update(parcels, mine); placedHomes.setMine(mine); refreshResidenceLabels(); };
+  const clearPropertyBuildings = () => { propertyRefresh++; cancelHomePlacement(); propertyBuildings.update([]); updateResidences([], []); updateOwnedMapHomes([]); };
   const refreshPropertyBuildings = async () => {
     const request = ++propertyRefresh, session = propertySession();
     if (!save.member || !save.authenticated) { propertyBuildings.update([]); updateResidences([], []); updateOwnedMapHomes([]); return null; }
     try {
       const homes = await housing.load();
       if (request !== propertyRefresh || !isCurrentPropertySession(session)) return null;
-      propertyBuildings.update(homes.parcels); updateResidences(homes.parcels, homes.mine); updateOwnedMapHomes(homes.parcels);
+      propertyBuildings.update(homes.parcels); updateResidences(homes.parcels, homes.mine); updateOwnedMapHomes(homes.parcels, homes.mine);
       return homes;
     } catch (error) {
       console.warn('부동산 건물 상태를 갱신하지 못했습니다.', error);
@@ -259,7 +272,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const updatePropertyBuildings = (result, session) => {
     if (!isCurrentPropertySession(session)) return;
-    if (result?.fresh?.parcels) { propertyRefresh++; propertyBuildings.update(result.fresh.parcels); updateResidences(result.fresh.parcels, result.fresh.mine || []); updateOwnedMapHomes(result.fresh.parcels); }
+    if (result?.fresh?.parcels) { propertyRefresh++; propertyBuildings.update(result.fresh.parcels); updateResidences(result.fresh.parcels, result.fresh.mine || []); updateOwnedMapHomes(result.fresh.parcels, result.fresh.mine || []); }
     else if (result?.ok) void refreshPropertyBuildings();
   };
   let homePollAt=0,homePollPending=false,homePollFailed=false;
@@ -302,6 +315,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   world.finishTrees();
   const resumed = await save.resume();
   void refreshPropertyBuildings();
+  void refreshHomeSites();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
 
   const games = {};
@@ -409,6 +423,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     on: {
       welcome: (m) => {
         others.welcome(m, S.name);
+        void refreshHomeSites(); // 끊긴 동안 지어지거나 팔린 집
         coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
         refreshSocial();
         // "환영해요" 알림 다음에 보여 줌
@@ -448,6 +463,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (m.say && (m.from !== net.me || m.promise)) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
         // 약속 시각 (설계 14-2 9단계, 내 화면에만): 분신이 내 옆에 나타나 먼저 말 걸고 같이 감
         if (m.promise && m.say) { sfx.talk(); toast(`🤙 ${npcShown(m.code, n.def.name)}: ${m.say}`); }
+      },
+      // 배치형 단독주택: 누가 짓거나 옮김(put) · 팔림(del)
+      home: (m) => {
+        if (m.op === 'put' && m.home) placedHomes.put(m.home);
+        else if (m.op === 'del' && m.propertyId) { placedHomes.remove(m.propertyId); if (homePlacing?.propertyId === m.propertyId) cancelHomePlacement(); }
       },
       lotto: (m) => {
         if (!Array.isArray(m.numbers)) return;
@@ -672,7 +692,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function setMode(m) {
     if (m !== 'world' && seaFishing.active) endSeaFishing();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
-    if (m !== 'world') { stopNavigation(); cancelMapPick(); }
+    if (m !== 'world') { stopNavigation(); cancelMapPick(); cancelHomePlacement(); }
     const prev = mode;
     mode = m;
     if (m !== 'racing' && racing) closeRacing();
@@ -855,6 +875,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
         if (choiceKeyDown(e)) return;
+      }
+      if (homePlacing && !dialog) { // 집 자리 정하기: R 돌리기 · E/Enter 여기 짓기 · Esc 그만 (걷기 · 지도 · 택시는 그대로)
+        if (e.code === 'KeyR' && !e.repeat) { rotateHomePlacement(); return; }
+        if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); void confirmHomePlacement(); return; }
+        if (e.code === 'Escape' && !e.repeat && !ui.get().mapBig) { e.preventDefault(); cancelHomePlacement(true); return; }
       }
       if (ride.req) { // 운전 중 같이 타기 요청: Y 수락 · N 거절
         if (e.code === 'KeyY' && !e.repeat) { ride.answer(true); return; }
@@ -1073,7 +1098,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'shop') {
       if (nearest.shop === 'home' && save.member && save.authenticated) {
         shopDoor = nearest;
-        openShopPanel('realty', { tab: 'mine' }); // 내 집 문: 가진 집 고르기 (사기는 서울섬 부동산 건물)
+        openShopPanel('realty', { tab: 'mine', remote: true }); // 내 집 문: 가진 집 고르기 (매물 · 사기는 서울섬 부동산 건물에서만)
       } else {
         sfx.open();
         enterShop(nearest);
@@ -1081,6 +1106,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind === 'residence') { sfx.open(); enterResidence(nearest); return; }
+    if (nearest.kind === 'placedHome') { enterPlacedHome(nearest); return; }
     if (nearest.kind === 'property') {
       if (!save.member || !save.authenticated) { sfx.miss(); toast('매물 상세는 로그인한 주민만 볼 수 있어요'); return; }
       if (!nearest.parcelId) { sfx.miss(); toast('매물 정보를 불러오는 중이에요. 잠시 뒤 다시 봐 주세요'); void refreshPropertyBuildings(); return; }
@@ -1205,6 +1231,77 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 공간을 둘러보세요` : `${r.name}이에요. 가구를 배치해 나만의 공간으로 꾸며 보세요`), 400);
     });
     return true;
+  }
+  // ---------- 배치형 단독주택 (placedHomes.js · 규칙 homeSites.js) ----------
+  //  문 앞 E: 내 집 → 들어가기 (나오면 이 문 앞) · 남의 집 → 잠김 안내
+  function enterPlacedHome(door) {
+    if (door.mine && save.member && save.authenticated) {
+      const spaceId = placedHomes.spaceOf(door.propertyId);
+      if (spaceId) { sfx.open(); shopDoor = door; void enterHome(spaceId); return; }
+      toast('집 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); return;
+    }
+    sfx.miss();
+    openDialog({ name: `${door.ownerName}님의 집`, tag: '#d98aa0', lines: [`${door.ownerName}님의 집이에요. 문이 잠겨 있어요.`, '집주인에게 초대 코드를 받으면 놀러 갈 수 있어요.\n☰ 메뉴 → 초대 코드로 놀러 가기에 넣어 주세요.'] });
+  }
+  //  자리 정하기: 내 앞에 반투명 집 (문은 나를 봄) · 걸으면서 고르고 R 돌리기 · E 짓기 · Esc 그만
+  //  처음 놓기는 무료 · 옮기기는 이사비 (서버가 칸 지도 · 다른 집 · 내 위치로 다시 확인)
+  const homeWalking = () => !car.driving && !taxi.riding && !ride.riding && !trainRide && !subway;
+  function pushHomePlacing() {
+    const hp = homePlacing;
+    if (!hp) { ui.set({ placing: null }); return; }
+    const reason = hp.err === 'WALK' ? '걸어서 다니며 자리를 골라요' : hp.err ? HOME_SPOT_REASONS[hp.err] || '여기에는 지을 수 없어요' : null;
+    ui.set({ placing: { kind: 'home', name: hp.moving ? '집 옮기기' : '내 집 짓기', ok: !hp.err, reason, fee: hp.moving ? HOME_RULES.moveFee : 0, saving: hp.saving } });
+  }
+  function startHomePlacement(propertyId, look, moving = false) {
+    if (!save.member || !save.authenticated) { toast('로그인한 주민만 집을 지을 수 있어요'); return false; }
+    if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
+    keys.clear(); closeDialog(); if (cab) closeCab();
+    ui.set({ shop: null, phone: null, bag: null, questLog: null, npcBook: null });
+    homePlacing = { propertyId, roof: look.roof, wall: look.wall, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
+    updateHomePlacement(0);
+    toast(coarsePointer() ? '걸어 다니며 빈 땅을 골라요 · 아래 버튼으로 돌리기 · 여기 짓기' : '걸어 다니며 빈 땅을 골라요 · R 돌리기 · E 여기 짓기 · Esc 그만 (택시 · 지도도 쓸 수 있어요)');
+    return true;
+  }
+  function cancelHomePlacement(say = false) {
+    if (!homePlacing) return;
+    homePlacing = null; placedHomes.hideGhost(); pushHomePlacing();
+    if (say) toast('집 자리 정하기를 그만뒀어요. 부동산 → 내 부동산에서 다시 정할 수 있어요');
+  }
+  function rotateHomePlacement() {
+    if (!homePlacing || homePlacing.saving) return;
+    homePlacing.turn = (homePlacing.turn + 1) % 4; homePlacing.checkT = 0; sfx.click();
+  }
+  function updateHomePlacement(dt) {
+    const hp = homePlacing;
+    if (!hp || hp.saving) return;
+    if (!homeWalking()) { placedHomes.hideGhost(); if (hp.err !== 'WALK') { hp.err = 'WALK'; hp.x = NaN; pushHomePlacing(); } return; }
+    const g = HOME_RULES.grid, ahead = 5;
+    const x = Math.round((player.position.x + Math.sin(yaw) * ahead) / g) * g, z = Math.round((player.position.z + Math.cos(yaw) * ahead) / g) * g;
+    const rot = ((Math.round((yaw + Math.PI) / (Math.PI / 2)) + hp.turn) % 4 + 4) % 4; // 집 문(+z)이 나를 보게 + R 로 돌린 만큼
+    hp.checkT -= dt;
+    if (x !== hp.x || z !== hp.z || rot !== hp.rot || hp.checkT <= 0) {
+      hp.x = x; hp.z = z; hp.rot = rot; hp.checkT = 0.5;
+      const err = placedHomes.placementError(x, z, rot, hp.moving ? hp.propertyId : null);
+      if (err !== hp.err) { hp.err = err; pushHomePlacing(); }
+    }
+    placedHomes.showGhost(x, z, rot, hp.roof, hp.wall, !hp.err);
+  }
+  async function confirmHomePlacement() {
+    const hp = homePlacing;
+    if (!hp || hp.saving) return;
+    if (hp.err) { sfx.miss(); toast(hp.err === 'WALK' ? '걸어서 다니며 자리를 골라요' : HOME_SPOT_REASONS[hp.err] || '여기에는 지을 수 없어요'); return; }
+    hp.saving = true; pushHomePlacing();
+    const session = propertySession(), spot = { x: hp.x, z: hp.z, rot: hp.rot, roof: hp.roof, wall: hp.wall };
+    const r = await housing.placeHome(hp.propertyId, spot);
+    if (homePlacing === hp) hp.saving = false;
+    if (r.ok && isCurrentPropertySession(session)) {
+      placedHomes.put({ propertyId: hp.propertyId, ownerName: S.name, ...spot, revision: r.placement?.revision ?? 1 });
+      if (homePlacing === hp) cancelHomePlacement();
+    } else {
+      if (r.code === 'HOME_SPOT_TAKEN') void refreshHomeSites();
+      if (homePlacing === hp) { hp.checkT = 0; pushHomePlacing(); }
+    }
+    return homeResult(r, r.fee > 0 ? `집을 옮겼어요 (-${r.fee.toLocaleString()}벨) · 문 앞에서 E로 들어가요` : '집을 지었어요! 문 앞에서 E로 들어가요', session);
   }
   // ---------- 주거 건물 (src/data/residences.js) ----------
   //  주택: 문 → 집 안 · 아파트·오피스텔: 문 → 1층 로비 → 엘리베이터 → 층 복도 → 세대 문 → 세대 안
@@ -2013,6 +2110,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     pollDuckDock();
     coop.update(dt, player.position);
     farm.update(dt, player.position);
+    placedHomes.update(dt, player.position.x, player.position.z);
+    updateHomePlacement(dt);
+    if (performance.now() > homeSitesAt) void refreshHomeSites();
 
     cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
@@ -3217,7 +3317,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (car.driving || ride.riding || taxi.riding) { toast('내린 다음 집에 갈 수 있어요'); return; }
       const door = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'home');
       if (!door) return;
-      if (save.member && save.authenticated) { shopDoor = door; openShopPanel('realty', { tab: 'mine' }); }
+      if (save.member && save.authenticated) { shopDoor = door; openShopPanel('realty', { tab: 'mine', remote: true }); } // 폰: 매물은 안 보여 줌
       else { sfx.open(); enterShop(door); }
     },
     // 📷 카메라: HUD 를 숨기고 지금 화면을 그대로 찍음
@@ -3410,7 +3510,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const request = ++propertyRefresh, session = propertySession();
       const homes = await housing.load();
       if (!isCurrentPropertySession(session)) throw Object.assign(new Error('로그인 상태가 바뀌었어요. 다시 열어 주세요.'), { code: 'SESSION_CHANGED' });
-      if (request === propertyRefresh) { propertyBuildings.update(homes.parcels); updateResidences(homes.parcels, homes.mine); updateOwnedMapHomes(homes.parcels); }
+      if (request === propertyRefresh) { propertyBuildings.update(homes.parcels); updateResidences(homes.parcels, homes.mine); updateOwnedMapHomes(homes.parcels, homes.mine); }
       return homes;
     },
     // 부동산 [텃밭 분양받기] → 농장 빌딩 빈 자리 중 가장 아래층 (서버 FarmService.claim)
@@ -3483,8 +3583,51 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async sellHome(propertyId) {
       const session = propertySession();
       const r = await housing.sell(propertyId);
-      if (isCurrentPropertySession(session) && r.ok) { farm.reset(); farm.refresh(true); }
+      if (isCurrentPropertySession(session) && r.ok) { farm.reset(); farm.refresh(true); placedHomes.remove(propertyId); }
       return homeResult(r, `${(r.payout || 0).toLocaleString()}벨에 팔았어요${r.settledIncome > 0 ? ` · 남은 수익 ${r.settledIncome.toLocaleString()}벨도 받았어요` : ''}`, session);
+    },
+    // 배치형 단독주택: 사기 → 섬으로 나가 자리 정하기 · 자리 정하기/옮기기 · 색 바꾸기 (규칙 shared/home-sites.json)
+    homeSiteRules: () => HOME_RULES,
+    async buyHomeSite(look) {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인한 주민만 집을 살 수 있어요'); return { ok: false }; }
+      const session = propertySession();
+      const r = homeResult(await housing.buyHomeSite(look), null, session);
+      if (!r.ok) return r;
+      sfx.coin(); toast('단독주택을 샀어요! 섬으로 나가 집을 지을 빈 땅을 골라요');
+      api.startHomePlacement(r.propertyId, look, false);
+      return r;
+    },
+    // 대출로 단독주택 사기: 모자란 만큼 은행이 빌려줘서 그 자리에서 집값으로 나감 (담보 = 그 집 · 압류되면 섬에서 내려감)
+    async buyHomeSiteWithLoan(look, loanAmount) {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인한 주민만 집을 살 수 있어요'); return { ok: false }; }
+      const session = propertySession();
+      const r = await loans.mortgageHome(look, loanAmount);
+      if (!isCurrentPropertySession(session)) return changedPropertySession();
+      if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance);
+      if (!r.ok) { sfx.miss(); toast(r.message); return r; }
+      void refreshPropertyBuildings();
+      sfx.coin(); toast(`${loanAmount.toLocaleString()}벨을 빌려 단독주택을 샀어요! 14일 안에 서울섬 은행에서 갚아요 · 섬으로 나가 자리를 골라요`);
+      api.startHomePlacement(r.propertyId, look, false);
+      return r;
+    },
+    // 부동산 창 [자리 정하기] · [옮기기]: 건물 안이면 먼저 섬으로 나감
+    startHomePlacement(propertyId, look, moving = false) {
+      ui.set({ shop: null });
+      if (mode === 'interior') { void leaveShop(() => startHomePlacement(propertyId, look, moving)); return true; }
+      return startHomePlacement(propertyId, look, moving);
+    },
+    rotateHomePlacement: () => rotateHomePlacement(),
+    confirmHomePlacement: () => confirmHomePlacement(),
+    cancelHomePlacement: () => cancelHomePlacement(true),
+    async recolorHome(propertyId, placement, look) {
+      if (!placement) { toast('먼저 집 자리를 정해 주세요'); return { ok: false }; }
+      const session = propertySession(), spot = { x: placement.x, z: placement.z, rot: placement.rot, roof: look.roof, wall: look.wall };
+      const r = await housing.placeHome(propertyId, spot);
+      if (r.ok && isCurrentPropertySession(session)) {
+        const h = placedHomes.list().find((it) => it.propertyId === propertyId);
+        placedHomes.put({ propertyId, ownerName: h?.ownerName || S.name, ...spot, revision: r.placement?.revision ?? (h?.revision || 0) + 1 });
+      }
+      return homeResult(r, r.fee > 0 ? `집 색을 바꿨어요 (-${r.fee.toLocaleString()}벨)` : '집 색은 그대로예요', session);
     },
     async buyHomeFurniture(itemId) {
       if (!housing.active || !save.member || !save.authenticated) {
@@ -3751,6 +3894,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용: 개발 서버에서만 (배포본 콘솔에선 게임 내부 · 저장 · 서버 호출을 못 만지게)
-  if (import.meta.env.DEV) window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, taxi, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  if (import.meta.env.DEV) window.__game = { api, world, cam, U, save, net, others, placedHomes, voice, mk, tcam, stage, car, taxi, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

@@ -60,7 +60,7 @@ test('residences keep their distance from each other, property lots and landmark
 // 세대: 주택 1 · 아파트 5 (1~5층 층당 1) · 오피스텔 10 (1층 로비, 2~6층 층당 2)
 test('units per building follow the type (house 1, apartment 5, officetel 10) with unique parcel codes', () => {
   const count = (type) => RESIDENCES.filter((b) => b.type === type).map((b) => residenceUnits(b).length);
-  assert.deepEqual(count('house'), [1, 1, 1]);
+  assert.deepEqual(count('house'), []); // 단독주택 3채는 2026-10-26 철거 → 사서 빈 땅에 놓음 (homeSites.js)
   assert.deepEqual(count('apartment'), [5]);
   assert.deepEqual(count('officetel'), [10]);
   const oft = residenceUnits(RESIDENCES.find((b) => b.type === 'officetel'));
@@ -130,7 +130,10 @@ const seeded = [...V63.matchAll(/\('50000000-[^']+','([A-Z0-9-]+)',[\s\S]*?'(\{[
 
 test('every residence unit has a server parcel in V63 with the same code', () => {
   assert.equal(seeded.length, 18);
-  assert.deepEqual(seeded.map((s) => s.code).sort(), RESIDENCE_UNITS.map((u) => u.parcelCode).sort());
+  const units = RESIDENCE_UNITS.map((u) => u.parcelCode);
+  assert.ok(units.every((c) => seeded.some((s) => s.code === c)));
+  // 지도에 없는 V63 세대 = 철거한 단독주택 3채 (마이그레이션 retire_songpa_houses 가 환불 · 판매 중지)
+  assert.deepEqual(seeded.map((s) => s.code).filter((c) => !units.includes(c)).sort(), ['SONGPA-H1-101', 'SONGPA-H2-101', 'SONGPA-H3-101']);
 });
 
 // 기본 가구: 프런트 배치 규칙(방 안·옷장·출입구·서로 안 겹침)과 필지 기본 가구 개수 안 (서버 검사는 PropertyPostgresTest)

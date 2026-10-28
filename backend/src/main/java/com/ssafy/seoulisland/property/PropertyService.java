@@ -8,10 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.island.IslandBroadcast;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.shop.ItemCatalog;
@@ -48,14 +50,16 @@ public class PropertyService {
     private final JsonMapper json;
     private final PropertyClock clock;
     private final PropertyVisits visits;
+    private final ApplicationEventPublisher events;
 
     /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것). */
     public static final int MAX_HELD = 5;
     /** 농장 빌딩 텃밭(FARM)은 5개 한도와 따로 한 사람당 하나 — 더 키우려면 칸 넓히기 (4 → 12칸). 이미 더 가진 주민은 그대로 */
     public static final int MAX_FARMS = 1;
 
-    public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock, PropertyVisits visits) {
-        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock; this.visits = visits;
+    public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock, PropertyVisits visits,
+            ApplicationEventPublisher events) {
+        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock; this.visits = visits; this.events = events;
     }
 
     public record Placement(String itemId, double x, double z, int rot) {}
@@ -170,6 +174,9 @@ public class PropertyService {
             """).param(propertyAsset).update();
         db.sql("DELETE FROM player_space_presence WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
         db.sql("DELETE FROM placed_assets WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
+        // 배치형 단독주택: 섬 위 집을 내림 (커밋 뒤 같은 섬 모두에게 — IslandBroadcastRelay)
+        if (db.sql("DELETE FROM home_placements WHERE property_asset_id=?").param(propertyAsset).update() > 0)
+            events.publishEvent(new IslandBroadcast(Map.of("t", "home", "op", "del", "propertyId", propertyAsset.toString())));
         return name.get();
     }
 

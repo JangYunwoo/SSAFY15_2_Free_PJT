@@ -1,0 +1,28 @@
+{
+  "_comment": "배치형 단독주택 규칙 — 프론트(frontend/src/game/homeSites.js)와 서버(HomeSiteRules)가 같이 읽는다. 지을 수 있는 칸 지도는 home-buildable.json (scripts/export-home-buildable.mjs 로 만듦)",
+  "price": 3500,
+  "moveFee": 300,
+  "recolorFee": 100,
+  "maxPerPlayer": 1,
+  "grid": 0.5,
+  "scale": 1.0,
+  "footprint": { "x0": -2.9, "x1": 2.9, "z0": -2.0, "z1": 3.6 },
+  "door": { "z": 2.6, "retZ": 3.4 },
+  "gap": 1.5,
+  "nearRadius": 25,
+  "roofColors": [
+    { "id": "pink", "name": "분홍", "hex": "#ff8fa3" },
+    { "id": "sky", "name": "하늘", "hex": "#7fb3d5" },
+    { "id": "leaf", "name": "초록", "hex": "#8fc28a" },
+    { "id": "orange", "name": "주황", "hex": "#f2a65a" },
+    { "id": "violet", "name": "보라", "hex": "#b39ddb" },
+    { "id": "brown", "name": "갈색", "hex": "#a9746e" }
+  ],
+  "wallColors": [
+    { "id": "cream", "name": "크림", "hex": "#fff8ec" },
+    { "id": "lemon", "name": "노랑", "hex": "#fff1b8" },
+    { "id": "mint", "name": "민트", "hex": "#e3f6ec" },
+    { "id": "sky", "name": "하늘", "hex": "#e6f1fb" },
+    { "id": "peach", "name": "분홍", "hex": "#fde8ec" }
+  ]
+}

@@ -18,13 +18,19 @@ export const RESIDENCE_TYPES = Object.freeze({
 });
 
 // 건물: 코드(세대 필지 코드의 앞부분)·이름·종류·자리 (송파구 남쪽 끝 단지 길 북쪽에 한 줄 · 석촌호수·롯데월드를 넓히면서 남쪽으로 옮김)
+//  단독주택 3채(SONGPA-H1~H3)는 2026-10-26 철거 (마이그레이션 retire_songpa_houses · 산 값 환불) → 단독주택은 사서 빈 땅에 직접 놓음 (homeSites.js)
 export const RESIDENCES = Object.freeze([
   Object.freeze({ code: 'SONGPA-APT1', name: '송파 햇살아파트', type: 'apartment', x: 124.5, z: 116.25, rotY: 0 }),
   Object.freeze({ code: 'SONGPA-OFT1', name: '송파 별빛오피스텔', type: 'officetel', x: 135, z: 116.25, rotY: 0 }),
+]);
+// 철거한 단독주택 자리: 도로망(roads.json)을 만든 입력이라 도로 계획에만 그대로 남김 (roadSource · roadQuality) — 빼면 도로 · 레이스 코스가 다시 만들어짐
+//  섬 위에선 빈 잔디 (단지 길을 보고 집을 놓기 좋은 자리)
+export const RETIRED_HOUSE_SITES = Object.freeze([
   Object.freeze({ code: 'SONGPA-H1', name: '송파 단독주택 1', type: 'house', x: 142.5, z: 114.6, rotY: 0 }),
   Object.freeze({ code: 'SONGPA-H2', name: '송파 단독주택 2', type: 'house', x: 148.9, z: 114.6, rotY: 0 }),
   Object.freeze({ code: 'SONGPA-H3', name: '송파 단독주택 3', type: 'house', x: 155.3, z: 114.6, rotY: 0 }),
 ]);
+export const ROAD_PLAN_RESIDENCES = Object.freeze([...RESIDENCES, ...RETIRED_HOUSE_SITES]);
 
 // 주거 단지 안 길: 도로망(roads.json)에 같이 들어감 (roadSource.buildFromSource) · 끝은 건물 출입구 옆 종점
 export const RESIDENCE_LANES = Object.freeze([

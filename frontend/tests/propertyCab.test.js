@@ -53,7 +53,7 @@ test('a purchased building is never duplicated as a paid landmark destination',(
 });
 
 test('songpa residence units take the free cab to their building entrance (same spot as the map badge)',()=>{
-  const owned=[{parcelId:'h1',parcelCode:'SONGPA-H1-101',name:'송파 단독주택 1',status:'ACTIVE',propertyClass:'HOME'},
+  const owned=[{parcelId:'o1',parcelCode:'SONGPA-OFT1-201',name:'송파 별빛오피스텔 201호',status:'ACTIVE',propertyClass:'OFFICETEL'},
     {parcelId:'a1',parcelCode:'SONGPA-APT1-301',name:'송파 햇살아파트 301호',status:'ACTIVE',propertyClass:'APARTMENT'}];
   const cab=propertyCabPlaces(owned);
   assert.equal(cab.length,2);

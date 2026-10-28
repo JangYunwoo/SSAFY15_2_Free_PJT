@@ -72,7 +72,8 @@ public class SecurityConfig {
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
             paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
-            paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"));
+            paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"),
+            paths.matcher("/api/v1/home-sites/purchase"), paths.matcher("/api/v1/me/properties/{propertyId}/home-placement"));
         http
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.requireCsrfProtectionMatcher(new org.springframework.security.web.util.matcher.AndRequestMatcher(
@@ -88,6 +89,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         // 협동 퀘스트 공사 현장 완공도: 손님도 섬 건물 모습을 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/coop/sites").permitAll()
+                        // 배치형 단독주택: 손님도 섬에 선 집을 본다 (읽기 전용)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/home-sites").permitAll()
                         // 차종 · 등급 성능 상점 목록: 손님도 둘러본다 (보유 여부는 회원만, 구매는 아래 인증 구간)
                         .requestMatchers(HttpMethod.GET, "/api/v1/vehicle-models").permitAll()
                         // 점검 · 공지 배너 (로그인 화면에서도 보여야 함)

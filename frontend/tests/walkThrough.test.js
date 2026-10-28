@@ -152,9 +152,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 서울식물원 정원 · 스타벅스 가든 DT 남쪽으로: 잔디 칸 1909 → 1905 · 길가 장식 1055 → 1048개
   // 석촌호수 불규칙한 둥근 호수: 잔디 칸 1905 → 1903 · 길가 장식 1048 → 1048개
   // 중랑장미공원 서쪽 중랑천을 두 번 건너던 화랑로·북부간선도로 다리와 그 사이 길을 뺌: 잔디 칸 1903 → 1907 · 길가 장식 1048 → 1067개
+  // 송파 단독주택 3채 철거(빈 잔디 · 배치형 단독주택 자리): 잔디 칸 1907 → 1907 · 길가 장식 1067 → 1079개
   assert.equal(seeded, 1907);
-  assert.equal(props.length, 1067);
-  assert.equal((h >>> 0).toString(16), '19631231');
+  assert.equal(props.length, 1079);
+  assert.equal((h >>> 0).toString(16), 'd5109ad5');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
@@ -190,7 +191,7 @@ test('benches, bushes and planters keep off residence footprints and entrance ap
   const w = fakeWorld(true);
   Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
   buildProps(w);
-  assert.ok(RESIDENCE_CLEAR.length >= 10);
+  assert.ok(RESIDENCE_CLEAR.length >= 4); // 아파트 · 오피스텔 (단독주택 3채는 2026-10-26 철거)
   const inside = w.colliders.filter((c) => c.decor && !clearOfResidences(c.x, c.z, c.r));
   assert.deepEqual(inside.map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), []);
 });
