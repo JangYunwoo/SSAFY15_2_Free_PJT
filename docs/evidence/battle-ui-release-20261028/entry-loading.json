@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "url": "http://127.0.0.1:5242/",
+  "kind": "actual root App + actual assets/GPU; API responses controlled; delayed assets and room API, failure/retry and cancellation; no backend writes",
+  "checks": [
+    "loading covers the initial disabled menu as a real modal",
+    "no invented progress percentage",
+    "opaque viewport cover and no horizontal overflow at 1440×900",
+    "keyboard focus stays inside loading at 1440",
+    "opaque viewport cover and no horizontal overflow at 555×975",
+    "keyboard focus stays inside loading at 555",
+    "opaque viewport cover and no horizontal overflow at 320×640",
+    "keyboard focus stays inside loading at 320",
+    "opaque viewport cover and no horizontal overflow at 844×390",
+    "keyboard focus stays inside loading at 844",
+    "reduced motion stops progress animation",
+    "slow entry has a useful wait/exit message",
+    "cover remains while actual graphics are ready but the menu API is pending",
+    "menu is usable after readiness and paint",
+    "returning to an already prepared main does not flash startup loading",
+    "initial account data failure remains recoverable instead of enabling an empty menu",
+    "retry fetches fresh account data and reaches the menu",
+    "Escape cancels loading and returns to the actual island",
+    "late loading completion never pulls the player back into battle",
+    "no uncaught browser errors"
+  ],
+  "errors": []
+}

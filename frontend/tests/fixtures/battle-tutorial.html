@@ -14,7 +14,7 @@ for(const entry of Object.values(bank)){const pixels=new Array(192*120*4).fill(0
 const calls={mine:0,practice:0,create:0,saveArt:0};
 if(live){const factory=game.makeClient.bind(game);game.makeClient=epoch=>{const client=factory(epoch);for(const name of ['mine','practice','create']){const original=client[name].bind(client);client[name]=(...args)=>{calls[name]++;return original(...args);};}return client;};}
 else game.makeClient=()=>({artworks:async()=>({items:bank}),leave:async()=>{},mine:async()=>{calls.mine++;return null;},practice:async()=>{calls.practice++;},create:async()=>{calls.create++;},input:()=>-1});
-await game.openWorkshop();await game.viewmodel.ready;let clock=0,previous=performance.now();
+await game.openWorkshop({tab:'practice'});await game.viewmodel.ready;let clock=0,previous=performance.now();
 const draw=dt=>{clock+=dt;game.update(dt,clock,keys);game.renderScene(renderer);};
 window.tutorialAudit={game,renderer,bank:live?game.bank:bank,calls,keys,step:(n=1)=>{for(let i=0;i<n;i++)draw(.05);},capture:()=>game.renderScene(renderer)};
 addEventListener('keydown',e=>handleBattleKeyDown(game,e,keys));addEventListener('keyup',e=>keys.delete(e.code));
