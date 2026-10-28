@@ -129,12 +129,14 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     npcOnboarding.setOwner(account?.id || null);
     placeDiscovery.setOwner(account?.id || null);
     mainStory.setOwner(account?.id || null);
-    if (account?.id) void npcOnboarding.refresh();
-    if (account?.id) void placeDiscovery.refresh();
-    if (account?.id) void mainStory.refresh();
-    const storyTimer = account?.id ? setInterval(() => void mainStory.refresh(), 8000) : null;
-    return () => { if (storyTimer) clearInterval(storyTimer); };
-  }, [account?.id]);
+    if (!visible || !account?.id) return;
+    // Optional island data must neither poll during a game nor reject outside an error handler.
+    void npcOnboarding.refresh().catch(() => {});
+    void placeDiscovery.refresh().catch(() => {});
+    void mainStory.refresh().catch(() => {});
+    const storyTimer = setInterval(() => void mainStory.refresh().catch(() => {}), 8000);
+    return () => clearInterval(storyTimer);
+  }, [account?.id, visible]);
 
   useEffect(() => {
     if (!visible || !player?.nickname || !casinoGame) return;
