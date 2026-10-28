@@ -909,10 +909,11 @@ function logoMat() {
 // 둥근 삼각 귀 (밑변 반지름 1, 높이 1 기준): 끝이 뾰족하지 않고 둥글게
 const EAR = [[0, -0.5], [0.95, -0.46], [0.8, -0.05], [0.45, 0.32], [0, 0.5]];
 // 굵기가 이어지는 굽은 관 (꼬리): 점 pts 를 지나는 곡선 + 점마다 반지름 rs, 양 끝은 둥글게 닫힘
-function taperTube(key, pts, rs, seg = 40, rad = 14) {
+//  withUv: 그림(머리결)을 입힐 uv 도 만듦 (가로 = 둘레 · 세로 = 길이) · 둘레 이음매 점은 uv 가 달라 합치지 않음
+function taperTube(key, pts, rs, seg = 40, rad = 14, withUv = false) {
   return (GC[`tt_${key}`] ||= (() => {
     const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)));
-    const frames = curve.computeFrenetFrames(seg, false), pos = [], idx = [];
+    const frames = curve.computeFrenetFrames(seg, false), pos = [], uv = [], idx = [];
     const rAt = (t) => { const f = t * (rs.length - 1), i = Math.min(rs.length - 2, Math.floor(f)), u = f - i; return rs[i] + (rs[i + 1] - rs[i]) * (u * u * (3 - 2 * u)); };
     for (let i = 0; i <= seg; i++) {
       const t = i / seg, c = curve.getPointAt(t), N = frames.normals[i], B = frames.binormals[i];
@@ -921,6 +922,7 @@ function taperTube(key, pts, rs, seg = 40, rad = 14) {
       for (let j = 0; j <= rad; j++) {
         const a = (j / rad) * TAU, cx = Math.cos(a) * r, sy = Math.sin(a) * r;
         pos.push(c.x + N.x * cx + B.x * sy, c.y + N.y * cx + B.y * sy, c.z + N.z * cx + B.z * sy);
+        uv.push(j / rad, 1 - t);
       }
     }
     for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) {
@@ -929,6 +931,7 @@ function taperTube(key, pts, rs, seg = 40, rad = 14) {
     }
     let g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    if (withUv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g = mergeVertices(g, 1e-5); g.computeVertexNormals();
     return g;
   })());
@@ -1492,7 +1495,8 @@ const HAIR = {
   curly: { line: hairLine({ front: 0.37, side: 0.56, back: 0.74, tip: 0.03, k: 11, ph: 0 }), off: hairOff({ top: 1.4, edgeF: 0.35, edgeS: 0.6, ridge: 0.25, k: 11 }) },
   buzz: { line: hairLine({ front: 0.36, side: 0.5, back: 0.72 }), off: hairOff({ top: 0.45, edgeF: 0.2, edgeS: 0.25, ridge: 0.03 }) },
   // 버블 양갈래 뱅: 눈썹 바로 위 일자 앞머리 · 정수리에서 아래로 퍼지는 빗질 결 · 뒷머리는 목덜미 위에서 깔끔하게
-  bubble: { line: hairLine({ front: 0.47, side: 0.53, back: 0.7, round: true }), off: hairOff({ top: 1.0, edgeF: 0.34, edgeS: 0.4, ridge: 0.06, k: 14 }) },
+  //  (귀 바로 뒤부터 뒷머리가 땋은 머리 묶은 자리까지 내려와 옆머리와 땋은 머리 사이가 끊기지 않음)
+  bubble: { line: hairLine({ front: 0.47, side: 0.53, back: 0.72, backAt: [1.72, 2.05], round: true }), off: hairOff({ top: 1.0, edgeF: 0.34, edgeS: 0.4, ridge: 0.06, k: 14 }) },
   // 엔젤 롤컬 뱅: 눈썹 위 일자 앞머리 · 둥글고 매끈한 정수리 · 옆 · 뒷머리 아랫단은 롤 컬이 덮어서 짧게
   rollcurl: { line: hairLine({ front: 0.47, side: 0.56, back: 0.66, round: true }), off: hairOff({ top: 1.4, edgeF: 0.36, edgeS: 0.55, ridge: 0.04, k: 12 }) },
   // 웨이브: 앞머리 없이 옆으로 넘긴 가르마 · 귀를 덮는 옆머리 · 결이 굵게 (글로시는 더 부풀게)
@@ -2974,10 +2978,12 @@ export class Avatar {
       roll(Math.PI, -3.55, 0.98);
     } else if (st === 'bubble') {
       // 버블 브레이드: 귀 뒤 아래에서 묶어 동그란 마디 셋이 고무줄로 이어지고, 끝은 붓끝처럼 넓게 퍼진 술
-      const band = shade(h, -0.14);
+      const band = shade(h, -0.14), strands = hairStrandMat(h); // 마디마다 결이 위아래 고무줄로 모임
       for (const sx of [-1, 1]) {
-        const braid = new THREE.Group(); braid.position.set(sx * 4.9 * this.s, (hc - 2.2) * this.s, -1.9 * this.s); braid.rotation.z = sx * 0.12; head.add(braid);
-        const strands = hairStrandMat(h); // 마디마다 결이 위아래 고무줄로 모임
+        // 귀 뒤 옆머리 속에서 묶은 자리까지 모여 내려오는 머리다발 (옆머리와 땋은 머리 사이가 끊겨 보이지 않게)
+        //  귀 뒤 (정면 기준 둘레 1.95 라디안) 머리 겉면을 따라 옆머리 끝 위에서 시작해 묶은 자리로
+        add(head, taperTube(`bubbleRoot${sx}`, [[sx * 5.15, hc + 1.0, -2.05], [sx * 5.45, hc - 0.7, -2.15], [sx * 5.4, hc - 2.1, -2.05]], [1.25, 1.3, 1.2], 16, 16, true), strands, 0, 0, 0, 1);
+        const braid = new THREE.Group(); braid.position.set(sx * 5.35 * this.s, (hc - 2.35) * this.s, -2.0 * this.s); braid.rotation.z = sx * 0.12; head.add(braid);
         add(braid, sph(20, 14), strands, 0, 0, 0, 1.25, 1.3, 1.2); // 묶은 자리
         for (let i = 0; i < 3; i++) {
           const y = -2.0 - i * 1.95, k = 1 - i * 0.08;
