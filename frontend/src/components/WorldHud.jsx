@@ -195,6 +195,24 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     addEventListener('resize', fitWorldMenu);
     return () => { boundsObserver.disconnect(); removeEventListener('resize', fitWorldMenu); };
   }, [hudScale, show]);
+  // 메인 스토리 카드는 왼쪽 아래 채팅 줄 · 시계 위에서 끝나게: 카드 위쪽 ~ 둘 중 높은 쪽 위쪽까지를 --main-story-room 으로
+  useLayoutEffect(() => {
+    const hudRoot = document.getElementById('hud');
+    const fit = () => {
+      const card = hudRoot.querySelector('.main-story-card');
+      const floors = [...hudRoot.querySelectorAll('#chatBox > :last-child, #clock')].map((node) => node.getBoundingClientRect().top).filter((top) => top > 0);
+      if (!card || !floors.length) { hudRoot.style.removeProperty('--main-story-room'); return; }
+      hudRoot.style.setProperty('--main-story-room', Math.max(120, (Math.min(...floors) - card.getBoundingClientRect().top) / hudScale - 12) + 'px');
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    const watch = () => hudRoot.querySelectorAll('.hud-tl, #chatBox, #clock').forEach((node) => observer.observe(node));
+    watch();
+    const mounts = new MutationObserver(() => { watch(); fit(); }); // 채팅창은 접속 뒤에 붙음
+    mounts.observe(hudRoot, { childList: true });
+    addEventListener('resize', fit);
+    return () => { observer.disconnect(); mounts.disconnect(); removeEventListener('resize', fit); };
+  }, [hudScale, show]);
   // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
   useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
 
