@@ -27,6 +27,7 @@ import com.ssafy.seoulisland.island.IslandNotice;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.mvp.CustomizationService;
 
 /**
  * 📱 폰 친구 · 1:1 메시지 (회원끼리만, V33).
@@ -59,19 +60,21 @@ public class SocialService {
     private final BusinessOperations operations;
     private final FarmInventory inventory;
     private final MarketBoothCatalog booths;
+    private final CustomizationService looks;
     private final Map<UUID, Long> lastSend = new ConcurrentHashMap<>();
     /** 친한 친구 점수의 하루 경계 */
     static final ZoneId BOND_ZONE = ZoneId.of("Asia/Seoul");
 
     public SocialService(JdbcClient db, Island island, ApplicationEventPublisher events, MailService mail,
-                         BusinessOperations operations, FarmInventory inventory, MarketBoothCatalog booths) {
+                         BusinessOperations operations, FarmInventory inventory, MarketBoothCatalog booths,
+                         CustomizationService looks) {
         this.db = db; this.island = island; this.events = events; this.mail = mail;
-        this.operations = operations; this.inventory = inventory; this.booths = booths;
+        this.operations = operations; this.inventory = inventory; this.booths = booths; this.looks = looks;
     }
 
     // --- 친구 -----------------------------------------------------------------
 
-    /** 친구 · 받은 신청 · 보낸 신청. 친구는 접속 여부 · 안 읽은 메시지 수 · 마지막 메시지와 함께 */
+    /** 친구 · 받은 신청 · 보낸 신청. 친구는 접속 여부 · 안 읽은 메시지 수 · 마지막 메시지 · 생김새(프로필 얼굴)와 함께 */
     @Transactional(readOnly = true)
     public Map<String, Object> friends(UUID me) {
         Set<UUID> online = island.onlineMembers();
@@ -118,6 +121,8 @@ public class SocialService {
                 }
                 return m;
             }).list();
+        // 프로필 얼굴로 그릴 생김새 (캐릭터를 아직 안 만들었으면 null)
+        for (Map<String, Object> f : friends) f.put("look", looks.lookOf((UUID) f.get("playerId")));
         // 베스트프렌드가 맨 위, 그다음 메시지가 최근에 온 친구, 접속한 친구, 나머지는 이름순
         friends.sort((a, b) -> {
             int best = Boolean.compare((boolean) b.get("bestFriend"), (boolean) a.get("bestFriend"));
