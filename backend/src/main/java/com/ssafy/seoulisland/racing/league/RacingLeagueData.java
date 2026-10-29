@@ -69,6 +69,8 @@ public final class RacingLeagueData {
     private static final Map<String, String> DEFAULT_ASSIST;
     /** 티어 → 차 id 앞부분 (차체 body + "-": kart- · gt4- · gt3- · f1-, 프런트 racing/vehicle/cars 티어 차). */
     private static final Map<String, String> CAR_PREFIX;
+    /** 티어(클래스) → 이 레이싱 레벨부터 탈 수 있음 (racing-tiers.json tiers[].unlockLevel, 카트 1 → F1 가장 높음). */
+    private static final Map<String, Integer> UNLOCK_LEVEL;
     private static final StatRule STATS;
     /** 티어 → 맵 id → 기준 기록 (실제 맵). */
     private static final Map<String, Map<String, Ref>> REAL;
@@ -102,6 +104,17 @@ public final class RacingLeagueData {
             if (prefix.get(t).length() < 2 || !t.equals(assist.get(defaults.get(t))))
                 throw new IllegalStateException("racing-tiers.json: body · assistProfile for " + t);
         CAR_PREFIX = Map.copyOf(prefix);
+        Map<String, Integer> unlock = new HashMap<>();
+        int prevLevel = 0;
+        for (String t : TIERS) {
+            int lv = 1;
+            for (JsonNode n : tiers.path("tiers"))
+                if (t.equals(n.path("id").asString())) lv = n.path("unlockLevel").asInt(1);
+            if (lv < 1 || lv < prevLevel) throw new IllegalStateException("racing-tiers.json: unlockLevel for " + t);
+            unlock.put(t, lv);
+            prevLevel = lv;
+        }
+        UNLOCK_LEVEL = Map.copyOf(unlock);
         DEFAULT_ASSIST = Map.copyOf(defaults);
         ASSIST_TIER = Map.copyOf(assist);
 
@@ -220,6 +233,11 @@ public final class RacingLeagueData {
     }
 
     /** 그 클래스 기본 주행 보조 프로필 (KART_ASSISTED · GT4_BALANCED · GT3_LIMITED · F1_RAW). */
+    /** 이 클래스를 탈 수 있는 레이싱 레벨 (없는 티어 = 아주 큰 값). */
+    public static int unlockLevel(String tier) {
+        return tier == null ? Integer.MAX_VALUE : UNLOCK_LEVEL.getOrDefault(tier, Integer.MAX_VALUE);
+    }
+
     public static String defaultAssist(String tier) {
         return tier == null ? null : DEFAULT_ASSIST.get(tier);
     }

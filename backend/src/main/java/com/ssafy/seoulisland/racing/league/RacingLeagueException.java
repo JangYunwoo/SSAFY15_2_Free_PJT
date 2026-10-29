@@ -28,6 +28,7 @@ public class RacingLeagueException extends RuntimeException {
     public static final String ROOM_NOT_FOUND = "RACING_ROOM_NOT_FOUND";
     public static final String ROOM_CONFLICT = "RACING_ROOM_CONFLICT";
     public static final String ROOM_BUSY = "RACING_ROOM_BUSY";
+    public static final String VEHICLE_LOCKED = "RACING_VEHICLE_LOCKED";
 
     private final int status;
     private final String code;
@@ -73,6 +74,12 @@ public class RacingLeagueException extends RuntimeException {
     /** 랭크전은 내 랭크 티어로만 (다른 티어는 친선 · 기록전). */
     static RacingLeagueException rankedTier(String tier) {
         return new RacingLeagueException(409, RANKED_TIER, "랭크전은 내 티어(" + tier + ")로만 달릴 수 있어요.", null);
+    }
+
+    /** 레이싱 레벨이 모자라 아직 못 타는 클래스 (racing-tiers.json unlockLevel). */
+    static RacingLeagueException vehicleLocked(String tier, int need) {
+        return new RacingLeagueException(403, VEHICLE_LOCKED, "레이싱 레벨 " + need + "부터 탈 수 있는 차예요.",
+                List.of(new FieldError("tier", tier + " 클래스는 레벨 " + need + " 필요")));
     }
 
     static RacingLeagueException roomNotFound() {

@@ -88,13 +88,13 @@ test('hundreds of placed homes draw as one instanced mesh per colour pair, far o
   const meshes = () => world.scene.children.filter((o) => o.isInstancedMesh);
   assert.equal(meshes().length, 2, '색 조합 두 개 → 그리기 두 번');
   assert.deepEqual(meshes().map((m) => m.count).sort(), [150, 150]);
-  assert.equal(world.interactables.length, 300);
+  assert.equal(world.interactables.length, 600, '집마다 문 + 우체통');
   homes.update(1, -100, 45); // 왼쪽 끝 바깥 (간판 거리 밖)
   const shown = meshes().reduce((n, m) => n + m.count, 0);
   assert.ok(shown > 0 && shown < 300, `먼 집은 빠짐 (${shown})`);
-  assert.ok(world.interactables.every((it) => it.hidden), '30m 밖 문은 E 탐색에서 숨김');
+  assert.ok(world.interactables.every((it) => it.hidden), '30m 밖 문 · 우체통은 E 탐색에서 숨김');
   homes.setAll(list.slice(0, 10));
-  assert.equal(world.interactables.length, 10);
+  assert.equal(world.interactables.length, 20);
   assert.equal(colliders.length, 10);
   homes.setAll([]);
   assert.deepEqual(meshes().map((m) => m.count), [0, 0]);
@@ -128,4 +128,29 @@ test('집 색: 정해 둔 색 id 또는 직접 고른 아무 색 (#rrggbb 소문
   assert.equal(wallHex('#000000'), '#000000');
   for (const bad of ['#3A7BD5', '#fff', '3a7bd5', 'gold', null]) assert.equal(isCustomColor(bad), false, String(bad));
   assert.equal(roofHex('gold'), HOME_RULES.roofColors[0].hex, '모르는 id 는 첫 색');
+});
+
+test('anyone can visit a placed home through its space, and the front-yard mailbox opens the guestbook', async () => {
+  const THREE = await import('three');
+  const { PlacedHomes } = await import('../src/game/placedHomes.js');
+  const world = { scene: new THREE.Scene(), interactables: [], treeSlots: [], colliders: [], groundY: () => 0, addCollider() {}, removeCollider() {} };
+  const homes = new PlacedHomes(world);
+  homes.setAll([{ propertyId: 'p1', spaceId: 's1', ownerName: '나현', x: 10, z: 20, rot: 1, roof: 'pink', wall: 'cream', revision: 1 },
+    { propertyId: 'p2', spaceId: 's2', ownerName: '도윤', x: 40, z: 20, rot: 0, roof: 'sky', wall: 'mint', revision: 1 }]);
+  homes.setMine([{ propertyId: 'p2', spaceId: 's2', homeSite: true }]);
+  const door = (id) => world.interactables.find((it) => it.kind === 'placedHome' && it.propertyId === id);
+  const post = (id) => world.interactables.find((it) => it.kind === 'homeMailbox' && it.propertyId === id);
+  assert.equal(homes.spaceOf('p1'), 's1', '남의 집도 공간 번호로 들어감');
+  assert.equal(door('p1').label, '나현님의 집 구경하기');
+  assert.equal(door('p2').label, '내 집 들어가기');
+  assert.match(post('p1').label, /나현님 우체통/);
+  assert.equal(post('p2').mine, true);
+  // 우체통은 문 옆 앞마당 (차지 영역 안 · 문과 겹치지 않게)
+  const rect = homeRect(10, 20, 1);
+  assert.ok(post('p1').x > rect.x0 && post('p1').x < rect.x1 && post('p1').z > rect.z0 && post('p1').z < rect.z1);
+  assert.ok(Math.hypot(post('p1').x - door('p1').x, post('p1').z - door('p1').z) > 1.8);
+  // 옮길 때 내 우체통은 걸리지 않음
+  assert.equal(homes.placementError(40, 20, 0, 'p2') === 'BLOCKED', false);
+  homes.remove('p1');
+  assert.equal(world.interactables.filter((it) => it.propertyId === 'p1').length, 0);
 });

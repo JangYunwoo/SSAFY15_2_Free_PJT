@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { islandLook } from '../islandLook';
-import { ArcadeItems, ARCADE, boxLayout, ITEM_ICON, ITEM_NAME, type CarView, type ItemEvent } from '../race/ArcadeItems';
+import { ArcadeItems, ARCADE, boxLayout, ITEM_ICON, ITEM_NAME, ITEM_ROWS, type CarView, type ItemEvent } from '../race/ArcadeItems';
 import type { RaceManager } from '../race/RaceManager';
 import type { VehicleInput } from '../input/VehicleInput';
 import type { Track } from '../world/Track';
@@ -12,7 +12,7 @@ const SPIN: VehicleInput = { throttle: 0, brake: 0.3, steer: 0, handbrake: 0 };
 const SPIN_YAW = 7;
 
 /**
- * 전 클래스 아케이드 아이템전을 세션에 붙이는 곳: 10m 상자 · 미사일 · 스파이크 · 박격포,
+ * 전 클래스 아케이드 아이템전을 세션에 붙이는 곳: 상자 줄 (약 8초마다 · ITEM_ROWS) · 미사일 · 스파이크 · 박격포,
  * 부스터 · 실드 · 펑크 수리 · 피격 스핀. 규칙은 `race/ArcadeItems` (순수).
  */
 export class ArcadeMode {
@@ -53,9 +53,11 @@ export class ArcadeMode {
     private readonly race: RaceManager,
     private readonly toast: (text: string) => void,
     seed = 1,
+    /** 이 판 차체 (kart · gt4 · gt3 · f1) — 상자 줄 간격을 그 클래스 예상 주행 시간으로. */
+    body = 'kart',
     private readonly network?: { owns(slot: number): boolean; sendArcade(slot: number, action: ArcadeAction): void; onArcade(handler: (slot: number, action: ArcadeAction) => void): () => void },
   ) {
-    this.items = new ArcadeItems(boxLayout(track.getCenterline(), track.halfWidth), race.racers.length, seed);
+    this.items = new ArcadeItems(boxLayout(track.getCenterline(), track.halfWidth, ITEM_ROWS.pace[body] ?? ITEM_ROWS.pace.kart), race.racers.length, seed);
     this.playerIndex = Math.max(0, race.racers.findIndex((r) => r.isPlayer));
     this.views = race.racers.map((r, i) => ({ x: 0, z: 0, ai: !!r.ai, active: !network || network.owns(i), place: 1 }));
     for (const b of this.items.boxes) {

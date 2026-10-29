@@ -22,6 +22,7 @@ import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
+import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -174,6 +175,54 @@ public class RacingRewardService {
             grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, 0, null));
         }
         ensureDiamondTitle(player);
+    }
+
+    /** 관리자 콘솔이 주는 F1 의 보상 코드 (V20261028013936 운영자 F1 과 같음). */
+    static final String OPERATOR_F1 = "admin:f1";
+
+    /** 지금 쓸 수 있는 F1 지급 차량이 있나 (승급 보상 · 운영자 지급 어느 쪽이든). */
+    public boolean hasF1(UUID player) {
+        return db.sql("""
+                SELECT EXISTS (SELECT 1 FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                                WHERE a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status = 'ACTIVE'
+                                  AND vi.model_code = ?)
+                """).params(player, VehicleModelService.REWARD_F1).query(Boolean.class).single();
+    }
+
+    /** 관리자 콘솔 F1 켜기: 없으면 운영자 F1 한 대를 차고에 준다. 이미 있으면 false. 같은 트랜잭션에서 부른다. */
+    public boolean grantOperatorF1(UUID player) {
+        if (hasF1(player)) return false;
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        db.sql("""
+                INSERT INTO racing_rewards(player_id, code, kind, ref, label, season, coins, granted_at)
+                VALUES (?, ?, 'vehicle', ?, '운영자 F1 (섬 차고)', NULL, 0, ?) ON CONFLICT DO NOTHING
+                """).params(player, OPERATOR_F1, VehicleModelService.REWARD_F1, utc(now)).update();
+        // 전에 거둔 운영자 F1 연결은 지우고 새 차로 잇는다
+        db.sql("DELETE FROM racing_reward_vehicles WHERE player_id = ? AND reward_code = ?").params(player, OPERATOR_F1).update();
+        UUID op = UUID.randomUUID();
+        db.sql("""
+                INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
+                VALUES (?, ?, ?, ?, ?, 'COMMITTED', ?)
+                """).params(op, player, OPERATION_TYPE, "admin-f1:" + op, "0".repeat(64), utc(now)).update();
+        grantRewardVehicle(player, new Grant(OPERATOR_F1, "vehicle", VehicleModelService.REWARD_F1, "운영자 F1 (섬 차고)", null, 0, null), op);
+        return true;
+    }
+
+    /** 관리자 콘솔 F1 끄기: 쓸 수 있는 F1 지급 차량을 모두 거둔다 (장착 해제 · 소각). 거둔 대수. 같은 트랜잭션에서 부른다. */
+    public int revokeF1(UUID player) {
+        List<UUID> assets = db.sql("""
+                SELECT a.id FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                 WHERE a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status = 'ACTIVE' AND vi.model_code = ?
+                 FOR UPDATE OF a
+                """).params(player, VehicleModelService.REWARD_F1).query(UUID.class).list();
+        for (UUID asset : assets) {
+            db.sql("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id = ?").param(asset).update();
+            db.sql("""
+                    UPDATE owned_assets SET lifecycle_status = 'BURNED', row_version = row_version + 1, updated_at = now()
+                     WHERE id = ?
+                    """).param(asset).update();
+        }
+        return assets.size();
     }
 
     /** 롤링 배포나 과거 데이터에서 빠진 다이아 영구 칭호도 다음 랭크 처리 때 한 번만 복구한다. */

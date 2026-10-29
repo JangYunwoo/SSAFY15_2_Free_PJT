@@ -64,7 +64,7 @@ export const HOWTOS = {
   fishing: { title: '🎣 바다낚시', lines: (touch) => {
     const k = touch ? '화면을' : 'Space(또는 클릭)를';
     return [
-      `${touch ? '바다 낚시하기 버튼' : '물가에서 E'}로 낚싯대를 꺼내요`,
+      `${touch ? '낚시하기 버튼' : '물가에서 E'}로 낚싯대를 꺼내요`,
       `${k} 누르고 있으면 힘이 모이고, 떼면 찌를 던져요`,
       `찌가 흔들리면(입질!) 바로 ${touch ? '눌러요' : 'Space'}`,
       `초록 바를 🐟와 겹치게 — 누르면 ↑ 떼면 ↓`,

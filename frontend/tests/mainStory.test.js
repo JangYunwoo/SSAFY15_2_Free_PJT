@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MainStory, mainStory, farmingGuide } from '../src/game/mainStory.js';
+import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 
@@ -345,25 +346,31 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
 test('walking challenge and optional casino clue have direct actions', () => {
   mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [],
     sideMissions: [{ code: 'CASINO_NIGHT', title: '숨은 미션', objective: '카지노 찾기', status: 'AVAILABLE', rewardCoins: 250 }] };
-  assert.deepEqual(mainStory.presentation().buttons, [{ action: 'main_story_walking', label: '두 발 레이스 위치 확인' }]);
+  assert.deepEqual(mainStory.presentation().buttons, [{ action: 'main_story_walking', label: '두 발 레이스 길 안내' }]);
   assert.equal(mainStory.mission().sideMission.code, 'CASINO_NIGHT');
   assert.deepEqual(mainStory.mission().walking.map(({ label, done, active }) => ({ label, done, active })), [
-    { label: '광화문', done: false, active: true },
-    { label: '경복궁', done: false, active: false },
-    { label: '경동시장', done: false, active: false },
-    { label: '장미정원', done: false, active: false },
+    { label: '광화문광장', done: false, active: true },
+    { label: '월드컵경기장', done: false, active: false },
+    { label: '은평한옥마을', done: false, active: false },
     { label: '자동차 매장', done: false, active: false },
   ]);
 });
 
-test('walking challenge checklist makes the next of five car-dealer-bound checkpoints obvious', () => {
+test('walking challenge checklist makes the next of four car-dealer-bound checkpoints obvious', () => {
   mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [
-    { stepCode: 'WALKING_START' }, { stepCode: 'WALKING_GYEONGBOK' },
+    { stepCode: 'WALKING_START' }, { stepCode: 'WALKING_WORLDCUP' },
   ] };
   assert.deepEqual(mainStory.mission().walking.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: false, active: true },
-    { done: false, active: false }, { done: false, active: false },
+    { done: true, active: false }, { done: true, active: false }, { done: false, active: true }, { done: false, active: false },
   ]);
+});
+
+test('walking checkpoints are circles: anywhere inside the radius counts, outside does not', () => {
+  const [start] = WALKING_CHALLENGE_ROUTE;
+  assert.equal(insideWalkingCheckpoint(start, start.x + start.r - 0.1, start.z), true);
+  assert.equal(insideWalkingCheckpoint(start, start.x, start.z - start.r - 0.1), false);
+  assert.deepEqual(WALKING_CHALLENGE_ROUTE.map((c) => c.code),
+    ['WALKING_START', 'WALKING_WORLDCUP', 'WALKING_EUNPYEONG', 'COMPLETE_WALKING_CHALLENGE']);
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {

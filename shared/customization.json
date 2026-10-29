@@ -1099,6 +1099,61 @@
       "slot": "bottom"
     },
     {
+      "id": "tee_cherry_yellow",
+      "kind": "top",
+      "name": "체리 반팔 티",
+      "price": 1400,
+      "style": "tee",
+      "colors": [
+        "#eef0a8",
+        "#e89aae"
+      ],
+      "fit": "over",
+      "png": "top-tee-cherry-yellow",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_denim_mini",
+      "kind": "bottom",
+      "name": "데님 미니스커트",
+      "price": 1600,
+      "style": "checkskirt",
+      "colors": [
+        "#3e4558",
+        "#8a90a0"
+      ],
+      "waist": "low",
+      "png": "skirt-denim-mini-navy",
+      "slot": "bottom"
+    },
+    {
+      "id": "shoes_canvas_black",
+      "kind": "shoes",
+      "name": "블랙 캔버스 스니커즈",
+      "price": 400,
+      "style": "sneaker",
+      "colors": [
+        "#24242a",
+        "#f2f2f2",
+        "#f2f2f2"
+      ],
+      "png": "shoes-canvas-black",
+      "slot": "shoes"
+    },
+    {
+      "id": "backpack_charcoal",
+      "kind": "bag",
+      "name": "차콜 백팩",
+      "price": 520,
+      "style": "backpack",
+      "colors": [
+        "#3a3a44",
+        "#5c5c68"
+      ],
+      "png": "bag-backpack-charcoal",
+      "slot": "bag"
+    },
+    {
       "id": "cap_newsboy_mustard",
       "kind": "hat",
       "name": "머스타드 뉴스보이 캡",
@@ -2085,6 +2140,16 @@
       "slot": "hairItem",
       "patch": {
         "hairStyle": "bowlcut"
+      },
+      "price": 300,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_twintail",
+      "name": "일자뱅 양갈래",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "twintail"
       },
       "price": 300,
       "kind": "hair"

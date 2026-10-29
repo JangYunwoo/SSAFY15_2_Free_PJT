@@ -188,6 +188,11 @@ public class AdminPlayerService {
                         "effect", rs.getString("effect"),
                         "updatedAt", rs.getTimestamp("updated_at").toInstant().toString())).optional().orElse(null));
         p.put("mainStory", mainStory.state(playerId));
+        p.put("f1", db.sql("""
+                SELECT EXISTS (SELECT 1 FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                                WHERE a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status = 'ACTIVE'
+                                  AND vi.model_code = 'racing-f1')
+                """).param(playerId).query(Boolean.class).single());
 
         p.put("ledger", db.sql("""
                 SELECT id, amount, balance_after, reason_type, created_at FROM coin_transactions

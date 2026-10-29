@@ -255,6 +255,12 @@ function SettingsApp({ engine }) {
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}
         <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 동글스울 모양에 맞게 고쳐 씀</small>
       </p>
+      <h3 className="phone-sub">레이싱 차 모델</h3>
+      {/* 투어링 · GT3 · F1 차체 (Sketchfab CC BY 4.0, 원래 제목 · 주소는 public/racing/CREDITS.md) */}
+      <p className="phone-credit">
+        투어링 · GT3: ddiaz-design · kaleemullah550 · supercarmodels<br />F1: Qvist_designs
+        <br /><small>Sketchfab · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · 로고 · 엠블럼을 빼고 단순화 · 색칠 자리를 나눠 씀</small>
+      </p>
     </div>
   );
 }

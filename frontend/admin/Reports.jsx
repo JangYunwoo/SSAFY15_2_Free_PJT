@@ -155,6 +155,12 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
       </dl>
       <h3>대상의 최근 채팅 <small className="muted">(신고 순간 서버가 복사{ev.note === 'NO_CHAT_IN_BUFFER' ? ' · 버퍼에 채팅 없음' : ''})</small></h3>
       <ChatLines lines={ev.chat} />
+      {(ev.selected || ev.selectedNote) && (
+        <>
+          <h3>신고자가 고른 줄 <small className="muted">(서버 기록과 맞춘 것만{ev.selectedNote ? ' · 버퍼에 없어 비움' : ''})</small></h3>
+          {ev.selected && <ChatLines lines={[ev.selected]} />}
+        </>
+      )}
       <h3>주변 대화 <small className="muted">({ev.contextPlace || '-'} · 최근 2분, 다른 사람은 주민A · B)</small></h3>
       <ChatLines lines={ev.context} />
       {r.status === 'OPEN' && (
