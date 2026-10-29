@@ -40,13 +40,18 @@ export function boardMessage(from, pier) {
   return `${compassWord(from, pier)}쪽 ${pier.name} 선착장으로 가세요. 도착하면 E로 내려요.`;
 }
 
+export const boatGuideTarget = (pier) => ({ x: pier.boatAt?.[0] ?? pier.x, z: pier.boatAt?.[1] ?? pier.z });
+
 // 배 안내 표시값 (WorldHud NavigationHud: angle 은 화면 기준 화살표 각도)
-export function boatGuideHud(boat, pier, camYaw, speed) {
-  const to = { x: pier.boatAt?.[0] ?? pier.x, z: pier.boatAt?.[1] ?? pier.z };
-  const dx = to.x - boat.x, dz = to.z - boat.z, remain = Math.hypot(dx, dz);
+// progress: 물길(boatRoute.js)을 따라 남은 거리 · 다음 꺾는 곳 { remaining, next } — 없으면 일직선
+export function boatGuideHud(boat, pier, camYaw, speed, progress = null) {
+  const to = boatGuideTarget(pier);
+  const direct = Math.hypot(to.x - boat.x, to.z - boat.z);
+  const aim = progress?.next || to, dx = aim.x - boat.x, dz = aim.z - boat.z;
+  const remain = progress ? Math.max(direct, progress.remaining) : direct;
   return {
     mode: 'boat', name: `${pier.name} 선착장`, automatic: false, steps: Math.ceil(remain),
-    secs: Math.max(1, Math.ceil(remain / Math.max(1, speed))), arrived: remain <= BOAT_ARRIVE,
+    secs: Math.max(1, Math.ceil(remain / Math.max(1, speed))), arrived: direct <= BOAT_ARRIVE,
     angle: Math.round((Math.atan2(dx, -dz) + camYaw) * 180 / Math.PI),
   };
 }

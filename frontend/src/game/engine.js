@@ -67,7 +67,7 @@ import { casinoApi } from '../api/casinoApi.js';
 import { gaEvent } from '../lib/ga.js';
 import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
-import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
+import { nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
@@ -113,7 +113,8 @@ import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR, PERSON, HX, HZ, WORLD_SCALE, LANDMARKS, T as TILE } from './seoulMap.js';
 import { nearestLand, landChecker } from './guideLand.js';
-import { boatLegFor, boardMessage, boatGuideHud } from './boatGuide.js';
+import { boatLegFor, boardMessage, boatGuideHud, boatGuideTarget } from './boatGuide.js';
+import { buildBoatRoute, createBoatRouteGuide, BOAT_ROUTE_Y } from './boatRoute.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
@@ -402,7 +403,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }, () => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast() : pickGuestSeaFish();
-  }, world.map);
+  }, world.map, () => world.piers);
   let seaFishingView = null;
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
@@ -1487,7 +1488,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const pending = boatPending && performance.now() - boatPending.at < 15 * 60 * 1000 ? { hint: boatPending.pier, final: boatPending.final } : {};
       const leg = boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...pending });
       boatPending = null;
-      if (leg) { stopNavigation(); boatGuide = leg; navigationTick = 1; toast(boardMessage(pier, leg.pier)); }
+      if (leg) { stopNavigation(); startBoatGuide(leg); toast(boardMessage(pier, leg.pier)); }
       else toast(coarsePointer() ? '수상택시 출발! 조이스틱으로 운전하거나 가고 싶은 물 위를 탭 · ⚡ 가속 · 선착장 앞에서 내리기 버튼' : '수상택시 출발! WASD 운전 · Shift 가속 · 물 위 클릭으로 자동 운항 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
@@ -1509,6 +1510,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
+    if (nearest.kind === 'fishingBlocked') { toast(PIER_NO_FISHING_MESSAGE); return; }
     if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시') && !tierLocked('FISHING')) startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
@@ -2610,10 +2612,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (d < best) { best = d; nearest = it; }
     }
     const fishingSpot = !nearest && !seated && !ride.riding && !taxi.riding && !car.driving
-      ? seaFishingSpot(world.map, player.position.x, player.position.z) : null;
+      ? seaFishingSpot(world.map, player.position.x, player.position.z, world.piers) : null;
     if (fishingSpot) {
-      nearest = { x: player.position.x, z: player.position.z, r: 1,
-        label: '바다 낚시하기', kind: 'seaFishing', spot: fishingSpot };
+      nearest = { x: player.position.x, z: player.position.z, r: 1, spot: fishingSpot,
+        ...(fishingSpot.blocked ? { label: '낚시 금지 (선착장 근처)', kind: 'fishingBlocked' }
+          : { label: fishingSpot.water === 'han' ? '한강 낚시하기' : '바다 낚시하기', kind: 'seaFishing' }) };
     }
     // 운전 중인 친구 차 옆(4m): 타기 요청이 다른 상호작용보다 먼저
     if (!seaFishing.active && !taxi.riding && !car.driving && !ride.riding && !ride.asking && mode === 'world') {
@@ -2698,13 +2701,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationDots.material.dispose(); navigationDots = null; // 꺾쇠 모양(NAVIGATION_CHEVRON)은 같이 쓰므로 남김
   }
   function stopNavigation() {
-    walkGuide.stop(); carNav.stop(); navigation = null; boatGuide = null; ui.set({ navigation: null });
+    walkGuide.stop(); carNav.stop(); boatRoute.stop(); navigation = null; boatGuide = null; ui.set({ navigation: null });
   }
   const NAVIGATION_CHEVRON = (() => { // -z 쪽을 가리키는 납작한 꺾쇠 (폭 0.56칸)
     const shape = new THREE.Shape([[-0.28, -0.12], [0, 0.16], [0.28, -0.12], [0.28, 0.04], [0, 0.32], [-0.28, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
     return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
   })();
-  function drawNavigationDots(path) {
+  function drawNavigationDots(path, y = null) { // y: 정해진 높이 (배 물길은 물 위)
     clearNavigationDots();
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
@@ -2722,7 +2725,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const q = points[Math.min(points.length - 1, i + 1)], o = points[Math.max(0, i - 1)];
       const dx = q.x - o.x, dz = q.z - o.z;
       turn.setFromAxisAngle(up, Math.atan2(-dx, -dz));
-      matrix.compose(at.set(p.x, world.groundY(p.x, p.z) + 0.12, p.z), turn, one);
+      matrix.compose(at.set(p.x, y ?? world.groundY(p.x, p.z) + 0.12, p.z), turn, one);
       navigationDots.setMatrixAt(i, matrix);
     });
     navigationDots.frustumCulled = false; world.scene.add(navigationDots);
@@ -2793,7 +2796,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function startNavigationTo({ x, z, name, id }, automatic = false) {
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
     if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
-    if (taxi.riding || trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
+    if (taxi.riding) return startBoatGuideTo({ x, z, name: name || '선택한 위치', id }); // 배 위: 목적지에 가까운 선착장까지 물길 안내
+    if (trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
     boatPending = null;
     if (car.driving) {
       return startCarNavigation({ x, z, name, id }, automatic);
@@ -2873,7 +2877,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = storyMinigamePick();
       if (!target) { toggleMap(); toast('아직 안 해 본 🎮 카메라 미니게임을 지도에서 찾아 주세요 (흐린 🎮 는 이미 해 본 게임)'); return; }
     } else if (kind === 'fishing_spot') {
-      target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk);
+      target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk, 400, world.piers);
     } else if (kind === 'fishing') {
       target = world.interactables.find((it) => it.shop === 'noryangjin' || it.label?.includes('노량진수산시장'));
     } else if (kind === 'farming') {
@@ -2920,7 +2924,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function updateBoatGuide(dt) {
     const leg = boatGuide;
     if (!taxi.riding) {
-      boatGuide = null; ui.set({ navigation: null });
+      boatGuide = null; boatRoute.stop(); ui.set({ navigation: null });
       const here = Math.hypot(player.position.x - leg.pier.x, player.position.z - leg.pier.z) < 8;
       if (here && leg.final && startNavigationTo(leg.final).ok) toast(`${leg.pier.name} 선착장에 도착했어요. ${leg.final.name}까지 걸어서 이어서 안내해요`);
       return;
@@ -2928,8 +2932,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationTick += dt;
     if (navigationTick < 0.2) return;
     navigationTick = 0;
-    const hud = boatGuideHud(taxi.pos, leg.pier, cam.yaw, Math.max(Math.abs(taxi.v), 6 * WORLD_SCALE));
-    if (hud.arrived && !leg.told) { leg.told = true; sfx.gold(); toast(`${leg.pier.name} 선착장이에요. E를 눌러 내려요`); }
+    const progress = leg.told ? null : boatRoute.tick(taxi.pos, 0.2);
+    const hud = boatGuideHud(taxi.pos, leg.pier, cam.yaw, Math.max(Math.abs(taxi.v), 6 * WORLD_SCALE), progress);
+    if (hud.arrived && !leg.told) { leg.told = true; boatRoute.stop(); sfx.gold(); toast(`${leg.pier.name} 선착장이에요. E를 눌러 내려요`); }
     ui.set({ navigation: hud });
   }
   function updateNavigation(dt) {
@@ -2966,6 +2971,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       angle: Math.round((Math.atan2(dx, -dz) + cam.yaw) * 180 / Math.PI) } });
   }
   const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
+  // 배 위 물길 (boatRoute.js): 배 → 도착 선착장까지 물 위 주황 꺾쇠
+  const boatRoute = createBoatRouteGuide({ route: (from, to) => world.boatNav ? buildBoatRoute(world.boatNav, from, to) : null, draw: (path) => drawNavigationDots(path, BOAT_ROUTE_Y), clear: clearNavigationDots });
+  function startBoatGuide(leg) {
+    boatGuide = leg; navigationTick = 1;
+    boatRoute.start({ x: taxi.pos.x, z: taxi.pos.z }, boatGuideTarget(leg.pier));
+  }
+  function startBoatGuideTo(place) {
+    const leg = boatLegFor({ piers: world.piers, place });
+    if (!leg) { toast('갈 선착장을 찾지 못했어요'); return { ok: false, reason: 'noPier' }; }
+    stopNavigation(); boatPending = null;
+    startBoatGuide(leg);
+    cancelMapPick();
+    if (ui.get().mapBig) toggleMap();
+    canvas.focus({ preventScroll: true });
+    toast(boardMessage({ x: taxi.pos.x, z: taxi.pos.z }, leg.pier));
+    return { ok: true, navigation: leg };
+  }
   const carNav = createCarNavigator({ route: (from, to) => buildDriveRoute(world.map, from, to, { canDrive: world.canDrive ? (x, z, r) => world.canDrive(x, z, r) : null }), draw: drawNavigationDots, clear: clearNavigationDots }); // 차 길 안내 (차도를 따라감)
   const mctx = mm.getContext('2d');
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
@@ -3175,7 +3197,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const boatPier = boatGuide && { x: boatGuide.pier.boatAt?.[0] ?? boatGuide.pier.x, z: boatGuide.pier.boatAt?.[1] ?? boatGuide.pier.z, name: `${boatGuide.pier.name} 선착장` };
     if (boatPier && taxi.riding) { // 배 위 안내: 배 → 도착 선착장 점선
       mctx.save(); mctx.strokeStyle = '#007f96'; mctx.lineWidth = (big ? 3 : 2) * dpr; mctx.setLineDash([6 * dpr, 5 * dpr]);
-      mctx.beginPath(); mctx.moveTo(sx(taxi.pos.x), sy(taxi.pos.z)); mctx.lineTo(sx(boatPier.x), sy(boatPier.z)); mctx.stroke(); mctx.restore();
+      const line = boatRoute.path || [taxi.pos, boatPier]; // 물길이 있으면 물길을 따라
+      mctx.beginPath(); mctx.moveTo(sx(taxi.pos.x), sy(taxi.pos.z)); for (const p of line.slice(1)) mctx.lineTo(sx(p.x), sy(p.z)); mctx.stroke(); mctx.restore();
     }
     const mapTarget = mmv.target || navigation?.place || boatPier;
     if (mapTarget) {
