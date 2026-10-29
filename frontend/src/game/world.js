@@ -6,7 +6,7 @@ import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
 import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
-import { flowerGeometries, lampGeometries } from './nature.js';
+import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
@@ -768,7 +768,7 @@ export class World {
     const dummy = new THREE.Object3D();
     this.lampMeshes = [];
     this.treeMeshes ||= [];
-    for (const kind of ['basic', 'rose', 'hall', 'garden']) {
+    for (const kind of ['basic', 'rose', 'hall', 'garden', 'hallBig']) {
       const list = spots.filter((p) => kindOf(p) === kind);
       if (!list.length) continue;
       // LAMP_CELL 구역별로 묶음: 먼 구역은 안 그리고 해 그림자는 주변만 (나무와 같은 update 의 treeMeshes)
@@ -776,7 +776,8 @@ export class World {
       for (const p of list) { const key = `${Math.floor(p.x / LAMP_CELL)},${Math.floor(p.z / LAMP_CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
       for (const [key, cell] of cells) {
         const [ix, iz] = key.split(',').map(Number);
-        for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb]]) {
+        // 큰 깃발 가로등(hallBig)은 깃발 천을 따로 (lampBannerMaterial · 무늬 텍스처를 나중에 갈아 끼움)
+        for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb], ...(L[kind].banner ? [[L[kind].banner, lampBannerMaterial()]] : [])]) {
           const im = new THREE.InstancedMesh(g, mt, cell.length);
           // 등이 길 쪽을 보게 (팔이 길과 나란히)
           cell.forEach((p, i) => { dummy.position.set(p.x, this.groundY(p.x, p.z), p.z); dummy.rotation.set(0, p.ry || 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); // 언덕 위면 땅 높이에
