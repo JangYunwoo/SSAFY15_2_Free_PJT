@@ -43,6 +43,13 @@ public class MainStoryController {
         progression.completedGwanghwamunTour(me.playerId()); return service.get(me.playerId());
     }
 
+    @PostMapping("/events/gyeongbok-lap")
+    Snapshot gyeongbokLap(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) GyeongbokLapRequest body) {
+        progression.advanceGyeongbokLap(me.playerId(), body == null ? null : body.checkpoint()); return service.get(me.playerId());
+    }
+
+    record GyeongbokLapRequest(String checkpoint) {}
+
     @PostMapping("/events/map-opened")
     Snapshot mapOpened(@CurrentPlayer PlayerPrincipal me) {
         progression.openedMap(me.playerId()); return service.get(me.playerId());

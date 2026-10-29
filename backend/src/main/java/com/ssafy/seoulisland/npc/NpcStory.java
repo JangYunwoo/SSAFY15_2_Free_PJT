@@ -207,7 +207,7 @@ final class NpcStory {
         Map<String, Scene> m = new LinkedHashMap<>();
         put(m, 1, "ARRIVE_GWANGHWAMUN", "김싸피 다시 만나기", null, "광화문광장에서 김싸피에게 말 걸기");
         put(m, 1, "REUNION_TALK", "옛날 이야기", "어릴 적 추억", "김싸피와 재회 대화 마치기");
-        put(m, 1, "TOUR_GWANGHWAMUN", "광화문 산책", null, "광화문광장 한 바퀴 걷기");
+        put(m, 1, "TOUR_GWANGHWAMUN", "경복궁 한 바퀴", null, "화살표를 따라 경복궁을 시계방향으로 한 바퀴 걷기");
         put(m, 1, "OPEN_MAP", "지도 배우기", null, "큰 지도 열기");
         put(m, 1, "TALK_TO_LOCAL", "레미 만나기", "취미 · 쉴 때", "홍대 코인노래방 레미와 이야기하기");
         put(m, 1, "SUBWAY_RIDE", "2호선 타기", null, "시청역에서 2호선을 타고 홍대입구역에서 내리기");

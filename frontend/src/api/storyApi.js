@@ -10,6 +10,7 @@ export const storyApi = {
   resume: () => call('POST', '/me/main-story/resume'),
   meetKimssafy: () => call('POST', '/me/main-story/events/kimssafy-met'),
   completeGwanghwamunTour: () => call('POST', '/me/main-story/events/gwanghwamun-tour-complete'),
+  gyeongbokLap: (checkpoint) => call('POST', '/me/main-story/events/gyeongbok-lap', { checkpoint }),
   mapOpened: () => call('POST', '/me/main-story/events/map-opened'),
   localNpcTalked: () => call('POST', '/me/main-story/events/local-npc-talked'),
   subwayRide: (from, to) => call('POST', '/me/main-story/events/subway-ride', { from, to }),
