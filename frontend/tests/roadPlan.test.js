@@ -5,6 +5,7 @@ import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } f
 import { LANDMARK_SITES } from '../src/data/landmarkSites.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
+import { STATION_ROAD_R } from '../src/game/roadPaint.js';
 import { DECK, CLEARANCE, railSupports } from '../src/game/railPlan.js';
 import { bridgePierRows } from '../src/game/bridgePiers.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
@@ -72,8 +73,8 @@ test('every landmark door and station exit is next to a cement road', () => {
   assert.deepEqual(plan.targets.filter((t) => t.type === 'door').map((t) => t.name), LANDMARKS.filter((L) => L.door && LANDMARK_SITES[L.id]?.carDoor).map((L) => L.id));
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
   for (const t of plan.targets.filter((q) => q.type === 'door')) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
-  // 역(2호선 정류장)은 차도 진입로 없이 걸어서 (roadSource.trimStationStubs) · 그래도 도로망 근처
-  for (const t of plan.targets.filter((q) => q.type === 'station')) assert.ok(t.k >= 0 && t.dist <= 16, `station ${t.name} is ${t.dist} tiles from a road`);
+  // 역(2호선 정류장)은 차도 진입로 없이 걸어서 (roadSource.trimStationStubs) · 그래도 도로망 근처 (STATION_ROAD_R · 시청역은 남산 · 광화문 둘레에 차도가 없어 26칸)
+  for (const t of plan.targets.filter((q) => q.type === 'station')) assert.ok(t.k >= 0 && t.dist <= STATION_ROAD_R, `station ${t.name} is ${t.dist} tiles from a road`);
 });
 
 // 역으로 가는 막다른 진입로가 없음: 역 출구 가까이에서 끝나는 짧은 막다른 토막 · 역 연결로

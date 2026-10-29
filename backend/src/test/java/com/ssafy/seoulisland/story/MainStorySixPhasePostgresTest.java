@@ -215,7 +215,8 @@ class MainStorySixPhasePostgresTest {
     @Test
     void everyMainMapLandmarkCanBeDiscovered() {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
-        assertThat(count).isGreaterThanOrEqualTo(50);
+        // 2026-10-29 지도 정리로 은평한옥마을 · 서울역 · 스타벅스 팀버 DT 를 섬에서 빼 52 → 49
+        assertThat(count).isGreaterThanOrEqualTo(49);
     }
 
     // Value: protects=ADMIN QA accounts can replay onboarding while retaining the unrestricted QA map; fails_when=admin story is force-completed or map QA access becomes restricted; why_new=QA progress must start at chapter one; seam=none; no_claim=admin console authorization
@@ -462,7 +463,7 @@ class MainStorySixPhasePostgresTest {
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_START");
 
-        positions.put(playerId, -57, -14.5);
+        positions.put(playerId, -47, -33.5);
         positions.putDriving(playerId, true);
         positions.putDriving(playerId, false);
         progression.advanceWalkingChallenge(playerId);
@@ -471,15 +472,15 @@ class MainStorySixPhasePostgresTest {
 
         positions.put(playerId, 0.5, -3);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -57, -14.5 - 8);
+        positions.put(playerId, -47, -33.5 - 8);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_WORLDCUP");
 
         positions.put(playerId, 57.6, -86.3);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("은평한옥마을");
-        positions.put(playerId, -36, -62.5 - 15);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("은평한옥마을");
-        positions.put(playerId, -36, -62.5);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("북악 팔각정");
+        positions.put(playerId, 4.5, -55.5 - 15);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("북악 팔각정");
+        positions.put(playerId, 4.5, -55.5);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("WALKING_EUNPYEONG")
@@ -494,9 +495,9 @@ class MainStorySixPhasePostgresTest {
 
         positions.put(playerId, 0.5, -3);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -57, -14.5);
+        positions.put(playerId, -47, -33.5);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -36, -62.5);
+        positions.put(playerId, 4.5, -55.5);
         progression.advanceWalkingChallenge(playerId);
         positions.put(playerId, 57.6 + 5, -86.3);
         progression.advanceWalkingChallenge(playerId);

@@ -103,7 +103,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 흥인지문 · 숭례문을 지움 (두 출입구 연결로가 빠짐 · 옛 숭례문 자리는 roadCuts 로 차도 없이)
   //  · 농부의마켓 23×23 광장 · 내부순환로 시작 구간을 광장 서쪽으로 옮김 (율곡로에서 갈라지는 하위 도로로 이음)
   // 멀티캠퍼스 앞 철도 상판을 높여 보행 통과 공간 확보.
-  assert.equal(planHash(map.transport), 'd24907aa');
+  //  · 2026-10-29 지도 정리: 경복궁 · 북악 팔각정 · 월드컵경기장 이동 · 은평한옥마을 · 서울역 삭제 · 외곽 순환도로 · 율곡로 · 성북 남북 길을 목표 지도대로
+  assert.equal(planHash(map.transport), '34a5e3b1');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
