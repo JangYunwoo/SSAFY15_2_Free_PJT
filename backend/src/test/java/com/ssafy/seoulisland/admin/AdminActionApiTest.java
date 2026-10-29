@@ -241,6 +241,41 @@ class AdminActionApiTest {
     }
 
     @Test
+    @DisplayName("닉네임 변경: 지정한 한글 이름으로 바꾸고 메일 · 감사 로그를 남기며 세션을 지운다")
+    void 닉네임_지정_변경() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        Who other = fx().member();
+        String path = "/api/v1/admin/players/" + target.playerId() + "/nickname";
+        String before = jdbc.queryForObject("SELECT nickname FROM players WHERE id = ?", String.class, target.playerId());
+        String taken = jdbc.queryForObject("SELECT nickname FROM players WHERE id = ?", String.class, other.playerId());
+
+        assertThat(fx().call(admin, "PATCH", path, Map.of("nickname", "", "reason", "CS 요청")).status()).isEqualTo(400);
+        assertThat(fx().call(admin, "PATCH", path, Map.of("nickname", "아홉글자닉네임초과", "reason", "CS 요청")).status()).isEqualTo(400);
+        Res duplicate = fx().call(admin, "PATCH", path, Map.of("nickname", taken, "reason", "CS 요청"));
+        assertThat(duplicate.status()).isEqualTo(409);
+        assertThat(duplicate.code()).isEqualTo("NICKNAME_TAKEN");
+
+        Res changed = fx().call(admin, "PATCH", path,
+                Map.of("nickname", " 한주민 ", "reason", "본인 요청", "message", "요청하신 이름으로 바꿨어요"));
+        assertThat(changed.status()).as(changed.body().toString()).isEqualTo(200);
+        assertThat(changed.body()).containsEntry("nickname", "한주민").containsEntry("before", before).containsEntry("changed", true);
+        assertThat(jdbc.queryForObject("SELECT nickname FROM players WHERE id = ?", String.class, target.playerId())).isEqualTo("한주민");
+        assertThat(jdbc.queryForObject("SELECT body FROM player_mail WHERE player_id = ? ORDER BY id DESC LIMIT 1", String.class,
+                target.playerId())).contains("한주민").contains("요청하신 이름");
+        assertThat(jdbc.queryForMap("""
+                SELECT reason, payload->>'before' AS before, payload->>'after' AS after FROM admin_actions
+                 WHERE admin_player_id = ? AND action = 'ADMIN_NICKNAME_CHANGE'
+                """, admin.playerId())).containsEntry("reason", "본인 요청").containsEntry("before", before).containsEntry("after", "한주민");
+        assertThat(api().send("GET", "/api/v1/me/mail", null, target.cookie()).status()).isIn(401, 403);
+
+        Res same = fx().call(admin, "PATCH", path, Map.of("nickname", "한주민", "reason", "재확인"));
+        assertThat(same.body()).containsEntry("nickname", "한주민").containsEntry("changed", false);
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id = ? AND action = 'ADMIN_NICKNAME_CHANGE'", admin.playerId()))
+                .isOne();
+    }
+
+    @Test
     @DisplayName("주민 별명 초기화: 별명만 지우고 몸(탈것)은 둔다, 감사 로그에 지운 주민")
     void 주민_별명_초기화() {
         Who admin = fx().admin();

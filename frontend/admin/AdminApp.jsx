@@ -291,6 +291,9 @@ function PlayerDetail({ id, api }) {
   const [identity, setIdentity] = useState(null);
   const [allLedger, setAllLedger] = useState(false);
   const [titleForm, setTitleForm] = useState({ mode: 'TITLE', title: '', color: '#8B5CF6', colorTarget: 'TITLE', reason: '' });
+  const [nicknameForm, setNicknameForm] = useState({ nickname: '', reason: '', message: '' });
+  const [nicknameMsg, setNicknameMsg] = useState('');
+  const [nicknameBusy, setNicknameBusy] = useState(false);
   const load = useCallback(() => {
     setError('');
     call('GET', `/admin/players/${id}`).then(setP).catch((e) => setError(why(e)));
@@ -300,6 +303,10 @@ function PlayerDetail({ id, api }) {
     if (p?.customTitle) setTitleForm((f) => ({ ...f, mode: p.customTitle.title ? 'TITLE' : 'NAME_ONLY', title: p.customTitle.title, color: p.customTitle.color, colorTarget: p.customTitle.colorTarget || 'TITLE' }));
     else if (p) setTitleForm((f) => ({ ...f, mode: 'TITLE', title: '', colorTarget: 'TITLE' }));
   }, [p?.id, p?.customTitle?.title, p?.customTitle?.color, p?.customTitle?.colorTarget]);
+  useEffect(() => {
+    if (p) setNicknameForm({ nickname: p.nickname, reason: '', message: '' });
+    setNicknameMsg('');
+  }, [p?.id, p?.nickname]);
   const [actMsg, act] = useAction(load);
 
   const reveal = () => {
@@ -331,6 +338,19 @@ function PlayerDetail({ id, api }) {
     const reason = window.prompt('칭호 해제 사유 (기록용, 꼭 써 주세요)', '');
     if (reason === null) return;
     api.removePlayerTitle(id, reason.trim()).then(load).catch((err) => setError(why(err)));
+  };
+  const renameNickname = (e) => {
+    e.preventDefault();
+    const nickname = nicknameForm.nickname.trim(), reason = nicknameForm.reason.trim();
+    if (!nickname || nickname.length > 8) { setNicknameMsg('닉네임은 1~8글자로 써 주세요.'); return; }
+    if (!reason) { setNicknameMsg('변경 사유를 써 주세요.'); return; }
+    if (nickname === p.nickname) { setNicknameMsg('현재 닉네임과 같아요.'); return; }
+    if (!window.confirm(`${p.nickname} 님의 닉네임을 ${nickname}(으)로 바꿀까요? 유저는 다시 로그인해야 해요.`)) return;
+    setNicknameBusy(true); setNicknameMsg('');
+    api.renamePlayer(id, { nickname, reason, message: nicknameForm.message.trim() || null })
+      .then((r) => { setNicknameMsg(`닉네임을 ${r.nickname}(으)로 바꿨어요.`); load(); })
+      .catch((err) => setNicknameMsg(why(err)))
+      .finally(() => setNicknameBusy(false));
   };
 
   if (error) return <p className="error">{error}</p>;
@@ -399,6 +419,24 @@ function PlayerDetail({ id, api }) {
         <dt>상태 · 권한</dt><dd>{p.status} · {p.role}{p.betaTester ? ' · 🧪 베타 테스터' : ''}</dd>
         <dt>가입</dt><dd>{when(p.createdAt)}</dd>
       </dl>
+
+      <form className="nickname-form" onSubmit={renameNickname}>
+        <h3>닉네임 변경</h3>
+        <label>새 닉네임 (1~8글자)
+          <input value={nicknameForm.nickname} maxLength={8} required disabled={nicknameBusy}
+            onChange={(e) => { setNicknameForm({ ...nicknameForm, nickname: e.target.value }); setNicknameMsg(''); }} />
+        </label>
+        <label>변경 사유 (기록용, 필수)
+          <input value={nicknameForm.reason} required disabled={nicknameBusy} placeholder="예: 본인 요청"
+            onChange={(e) => { setNicknameForm({ ...nicknameForm, reason: e.target.value }); setNicknameMsg(''); }} />
+        </label>
+        <label>유저에게 보일 사유 (선택)
+          <input value={nicknameForm.message} maxLength={100} disabled={nicknameBusy} placeholder="우편에 함께 보여요"
+            onChange={(e) => setNicknameForm({ ...nicknameForm, message: e.target.value })} />
+        </label>
+        <button type="submit" disabled={nicknameBusy}>{nicknameBusy ? '바꾸는 중…' : '닉네임 변경'}</button>
+        {nicknameMsg && <p className="muted" role="status">{nicknameMsg}</p>}
+      </form>
 
       <h3>바로 조치</h3>
       <div className="row">
@@ -720,7 +758,7 @@ function MaintenanceForm({ open, onDone, act }) {
 // ---------- 감사 로그 · 운영 상태 ----------
 
 const ACTION_LABEL = {
-  COIN_ADJUST: '냥 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화',
+  COIN_ADJUST: '냥 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화', ADMIN_NICKNAME_CHANGE: '닉네임 변경',
   NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제', REPORT_RESOLVE: '신고 처리', REPORT_DISMISS: '신고 기각',
   ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
