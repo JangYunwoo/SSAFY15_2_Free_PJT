@@ -120,6 +120,7 @@ export const LANDMARKS = [
   // 성형외과·가구점: 실제 자리는 landmarkSites.js (강남역 북쪽 한 줄에 나란히 · 가구점 서쪽 · 성형외과 동쪽)
   { id: 'clinic', gu: '강남구', x: 44, z: 53.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 성형외과 (강남역 동쪽)
   { id: 'furniture', gu: '강남구', x: 55, z: 62, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },    // 가구거리 (코엑스 남쪽)
+  { id: 'homedecor', gu: '강남구', x: 55, z: 62, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },    // 논현 홈데코 (가구점 서쪽 길 건너 · 자리는 landmarkSites anchor)
   { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 2.5, hd: 2.9, zone: 1, ground: 'plaza', door: [0, 3.1] },  // 잠실야구장 (홈런 더비) — 실제보다 조금 동쪽 (탄천 자리를 피함)
   { id: 'lotte', gu: '송파구', x: 74.5, z: 37.5, hw: 2.2, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.4] },
   { id: 'seokchon', gu: '송파구', x: 75, z: 42.5, hw: 3.6, hd: 2.3, zone: 1, door: [0, -2.4] },

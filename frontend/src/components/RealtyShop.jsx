@@ -20,7 +20,7 @@ const num = (n) => (Number(n) || 0).toLocaleString();
 
 // 단독주택 미리보기 (모양 · 지붕 · 벽 색) — 섬 위 집 모양은 placedHomes.js
 const SWATCH_LINE = { stroke: '#7a6550', strokeWidth: 1.5, strokeLinejoin: 'round' };
-function HouseSwatch({ style, roof, wall, small }) {
+export function HouseSwatch({ style, roof, wall, small }) {
   const R = roofHex(roof), Wc = wallHex(wall), shape = houseStyle(style);
   return <svg className={small ? 'home-swatch small' : 'home-swatch'} viewBox="0 0 64 56" aria-hidden="true">
     {shape === 'gable' && <>
@@ -57,7 +57,7 @@ function HouseSwatch({ style, roof, wall, small }) {
     </>}
   </svg>;
 }
-function StyleChips({ look, onPick, disabled }) {
+export function StyleChips({ look, onPick, disabled }) {
   return <div className="shop-tabs home-styles" role="radiogroup" aria-label="모양">
     <span className="home-colors-label">모양</span>
     {HOUSE_STYLES.map((s) => <button key={s.id} type="button" role="radio" aria-checked={look.style === s.id} title={s.name}
@@ -65,7 +65,7 @@ function StyleChips({ look, onPick, disabled }) {
       <HouseSwatch style={s.id} roof={look.roof} wall={look.wall} small />{s.name}</button>)}
   </div>;
 }
-function ColorChips({ label, colors, value, onPick, disabled }) {
+export function ColorChips({ label, colors, value, onPick, disabled }) {
   const custom = isCustomColor(value);
   return <div className="shop-tabs home-colors" role="radiogroup" aria-label={label}>
     <span className="home-colors-label">{label}</span>

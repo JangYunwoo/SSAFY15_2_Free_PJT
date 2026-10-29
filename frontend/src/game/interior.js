@@ -63,7 +63,13 @@ export const SHOP_INFO = {
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture', front: FRONTS.furniture,
     keeper: { name: '목수 곰돌이', tag: '#A86F1F', look: npcLook({ type: 'bear', fur: '#9b6b43', shirt: '#7bc8f6', pants: '#4a6fa5', accent: '#e6c8a0' }) },
-    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.', '[🎨 벽지] 탭에서 내 집 벽지도\n원하는 색으로 발라 준다곰.'],
+    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.', '집 외관 · 벽지 · 바닥은\n길 건너 논현 홈데코에서 바꿔 준다곰.'],
+  },
+  // 논현 홈데코: 내 집 외관(배치형 단독주택) · 벽지 · 바닥 꾸미기 (HomeDecorShop.jsx)
+  homedecor: {
+    title: '논현 홈데코', floor: '#e9c99a', wall: '#eaf7f1', accent: '#7fc8b3', panel: 'homedecor', front: FRONTS.homedecor,
+    keeper: { name: '페인트공 코코', tag: '#3F7D6E', look: npcLook({ type: 'cat', fur: '#f2a65a', shirt: '#ffffff', pants: '#3f7d6e', accent: '#ffffff' }) },
+    lines: ['논현 홈데코예요냥! 집을 예쁘게 칠해 드려요냥.', '단독주택 외관 색 · 모양, 집 안 벽지랑 바닥을\n원하는 색으로 바꿔 드려요냥.', '놀러 온 주민도 바뀐 집을 보게 돼요냥!'],
   },
   cardealer: {
     title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
@@ -89,7 +95,7 @@ export const SHOP_INFO = {
 };
 
 export class Interior {
-  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front, homeLevel = 1, wallpaper = null } = {}) {
+  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front, homeLevel = 1, wallpaper = null, floorColor = null } = {}) {
     this.kind = kind;
     this.propertyId = propertyId;
     this.canEdit = canEdit;
@@ -108,7 +114,8 @@ export class Interior {
         WORKSHOP: ['#dcc9ab','#fff4df','#b17d46'], SHOP: ['#efdbca','#fff6ed','#c67379'] }[exteriorStyle];
       this.info = { ...this.info, title: propertyName || this.info.title,
         ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}),
-        ...(wallpaper ? { wall: wallpaper } : {}) }; // 논현 가구점에서 바른 벽지 (서버 space_instances.wallpaper_color)
+        ...(wallpaper ? { wall: wallpaper } : {}), ...(floorColor ? { floor: floorColor } : {}) }; // 논현 홈데코에서 바른 벽지 · 바닥 (서버 space_instances.wallpaper_color · floor_color)
+      this.customFloor = floorColor; // 2층도 같은 바닥
     }
     this.onLayout = onLayout;
     this.front = front === undefined ? this.info.front : front; // 입구 벽 문·창 (없으면 벽을 세우지 않음 — 카메라는 그대로 열린 앞)
@@ -216,7 +223,7 @@ export class Interior {
     this.rect(st.x0, st.x1, st.z0, st.z1);
     this.spots.push({ kind: 'stairs', to: 1, x: sx, z: st.z1 + 0.55, r: 1.1, label: '⬆ 2층으로 올라가기' });
     // 2층 방: 같은 크기 · 조금 더 밝은 벽 · 앞벽에 창 · 계단 구멍(난간) — 내려가기는 구멍 앞에서 E
-    const cx = FLOOR2_X, wall2 = info.wall, floor2 = '#e8c9a0';
+    const cx = FLOOR2_X, wall2 = info.wall, floor2 = this.customFloor || '#e8c9a0';
     this.buildShell(cx, floor2, wall2, info.accent);
     box(hx * 2 + 0.6, WALL_H, 0.3, wall2, cx, WALL_H / 2, hz + 0.35, S);
     box(hx * 2 + 0.6, 0.25, 0.32, info.accent, cx, 0.12, hz + 0.32, S);
@@ -356,6 +363,18 @@ export class Interior {
     this.rect(1.55, 3.65, 1.45, 2.2);
     box(0.4, 1.1, 0.35, '#3b4a6b', 3.9, 0.55, -0.6, S); box(0.3, 0.12, 0.05, '#ffd166', 3.9, 0.9, -0.42, S);
     this.rect(3.65, 4.15, -0.85, -0.35);
+  }
+  // 홈데코: 양옆 벽에 벽지 견본 띠 · 바닥재 견본 판 · 페인트 통 (입구 통로는 비움)
+  build_homedecor() {
+    const S = this.scene, walls = ['#fde8ec', '#fff1b8', '#e3f6ec', '#e6f1fb', '#ece3fb', '#d7e4c8', '#3d4f7a'], floors = ['#e9c99a', '#cbd3d8', '#a9746e', '#d9d4b3', '#7a5a3c'];
+    for (const sx of [-1, 1]) {
+      walls.forEach((c, i) => box(0.04, 2.1, 0.52, c, sx * (HALF_X + 0.17), 1.4, -2.2 + i * 0.6, S));
+      box(0.06, 0.12, 4.4, '#7fc8b3', sx * (HALF_X + 0.16), 2.5, -0.4, S);
+    }
+    // 바닥재 견본: 바닥에 납작하게 깔아 밟고 지나갈 수 있음 (충돌체 없음)
+    floors.forEach((c, i) => { const p = box(0.9, 0.02, 0.6, c, -2.6 + i * 1.3, 0.02, 0.9, S); p.rotation.y = (i % 2 ? 1 : -1) * 0.12; });
+    [['#ff8fa3', 3.6, 2.6], ['#7fb3d5', 3.95, 2.3], ['#ffd166', 3.6, 2.15]].forEach(([c, x, z]) => { box(0.32, 0.36, 0.32, '#d9dde2', x, 0.18, z, S); box(0.3, 0.03, 0.3, c, x, 0.37, z, S); });
+    this.rect(3.35, 4.2, 1.95, 2.85);
   }
   build_furniture() {
     const S = this.scene, list = Object.values(ITEMS).filter((it) => it.kind === 'furniture' && !it.flat);
