@@ -1,5 +1,5 @@
 {
-  "len": 612,
+  "len": 611,
   "speed": 16.5,
   "ramp": 1.5,
   "dwell": 6,
@@ -8,7 +8,7 @@
   "stations": [
     {
       "id": "wangsimni",
-      "d": 131.6
+      "d": 131.1
     },
     {
       "id": "cityhall",

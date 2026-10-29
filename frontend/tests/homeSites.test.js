@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, HX, HZ, NX, nearLandmark } from '../src/game/seoulMap.js';
 import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex } from '../src/game/homeSites.js';
-import { PROPERTY_LOT_BY_CODE } from '../src/data/propertyLots.js';
 import { RETIRED_HOUSE_SITES } from '../src/data/residences.js';
 
 const map = new SeoulMap();
@@ -19,8 +18,6 @@ test('shared/home-buildable.json is the buildable map of the current island (re-
 test('buildable land excludes spawn, roads, sold-out lots and keeps the retired Songpa house sites open', () => {
   const [sx, sz] = nearLandmark('gwanghwamun', 1.6, -1.4);
   assert.equal(at(sx, sz), 0, 'spawn');
-  const lot = PROPERTY_LOT_BY_CODE.get('JONGNO-201');
-  assert.equal(at(lot.x, lot.z), 0, 'property lot');
   let road = -1; for (let k = 0; k < mask.length && road < 0; k++) if (map.roadClass[k]) road = k;
   assert.equal(mask[road], 0, 'road tile');
   for (const h of RETIRED_HOUSE_SITES) assert.equal(at(h.x, h.z), 1, `${h.code} site is open land now`);

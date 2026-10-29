@@ -17,10 +17,8 @@ export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
 // retired: 새로 팔지 않는 매물 (V20261026041813 차고 · 정비소 판매 중지) — 건물은 섬 풍경으로 남기고 "매물 상세 보기" · 지도 핀은 내림
 // 종로 하늘아파트(JONGNO-301)는 지도 · 매물 · DB 에서 없앰 (V20261029061652)
 // 북악 팔각정 뒤 종로 차고 101 · 102호 · 정비소 202호는 지도에서 지움 (2026-10-29 · 팔각정 뒤 잔디를 비움 · 서버 필지는 판매 중지 그대로)
-export const PROPERTY_LOTS = Object.freeze([
-  // 201 (정비소): 종로 큰길가에서 강동구 동쪽 빈 땅으로 (암사동 유적 남동쪽 · 정면은 서쪽 동네 길 · 이름·필지 코드는 그대로, 서버 district 는 마이그레이션으로 강동구)
-  Object.freeze({ parcelCode: 'JONGNO-201', name: '강동 정비소 201호', propertyClass: 'WORKSHOP', x: 154, z: 44.5, rotY: -Math.PI / 2, gu: '강동구' , retired: true }),
-]);
+// 잠실~천호 강동구 빈 땅의 강동 정비소 201호도 지도에서 지움 (2026-10-30 · 서버 필지는 판매 중지 그대로) → 섬 위 매물 건물 없음
+export const PROPERTY_LOTS = Object.freeze([]);
 
 export const PROPERTY_LOT_BY_CODE = new Map(PROPERTY_LOTS.map((lot) => [lot.parcelCode, lot]));
 
