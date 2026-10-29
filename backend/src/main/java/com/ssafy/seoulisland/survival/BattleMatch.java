@@ -211,7 +211,7 @@ final class BattleMatch {
         }
         if(consumed)loot.remove(it);p.event("pickup",it.type);
     }
-    static boolean canReachLoot(Fighter p,Item it){double[] from={p.x,BattleLocomotion.eye(p),p.z},to={it.x,BattleTerrain.height(it.x,it.z)+.18,it.z};return !Double.isFinite(BattleRules.worldHit(from,to));}
+    static boolean canReachLoot(Fighter p,Item it){double[] from={p.x,BattleLocomotion.eye(p),p.z},to={it.x,BattleTerrain.height(it.x,it.z)+.18,it.z};return BattleRules.clearSight(from,to,1);}
     void autoAmmo(Fighter p){if(!p.autoAmmo||p.bot||p.vault!=null)return;for(var it:new ArrayList<>(loot))if(it.type.equals("ammo")&&Math.hypot(it.x-p.x,it.z-p.z)<=1.6&&Arrays.stream(p.guns).anyMatch(g->g!=null&&g.category.equals(it.category))&&p.ammo.get(it.category)<BattleRules.stat(it.category,"maxAmmo")&&canReachLoot(p,it))pickup(p,it.id);}
     void drop(Fighter p,int slot){
         Gun g=p.guns[slot];if(g==null)return;
@@ -408,9 +408,9 @@ final class BattleMatch {
             double x=((Number)e.get("x")).doubleValue(),z=((Number)e.get("z")).doubleValue(),y=((Number)e.get("y")).doubleValue();
             if(((Number)e.get("at")).doubleValue()<elapsed-1.0||Math.hypot(x-eye.x,z-eye.z)>90)continue;
             boolean own=Objects.equals(e.get("actor"),you)||Objects.equals(e.get("target"),you);
+            if(own){effects.add(e);continue;}
             double[] from={eye.x,BattleLocomotion.eye(eye),eye.z},to={x,y+.04,z};
-            double hit=BattleRules.worldHit(from,to);
-            if(own||!Double.isFinite(hit)||hit>.999)effects.add(e);
+            if(BattleRules.clearSight(from,to,.999))effects.add(e);
         }
         Map<String,Object> result=map("ruleVersion",BattleRules.DATA.path("version").asText(),"telemetry",me.telemetry.view(me,elapsed),"difficulty",difficulty,"id",id,"mapVersion",BattleTerrain.VERSION,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"supplyCount",supplies.size(),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90&&(Objects.equals(b.owner,you)||Objects.equals(b.owner,eye.id)||visibleProjectile(eye,b))).map(Bullet::view).toList(),"audio",audible,"recap",!me.alive||phase.equals("finished")?BattleDamageRecap.view(me):null,"effects",effects,"events",events);
         result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
@@ -418,8 +418,8 @@ final class BattleMatch {
     Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"visibility",visibility,"minPlayers",4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}
     synchronized Object summary(){Map<String,Object> result=map("id",id,"name",roomName,"count",players.size(),"host",host,"created",created);result.putAll(lobbyDetails());return result;}
     static boolean visible(Fighter a,Fighter b){return BattleHitboxes.visiblePoint(a,b)!=null;}
-    static boolean visibleProjectile(Fighter eye,Bullet b){double hit=BattleRules.worldHit(new double[]{eye.x,BattleLocomotion.eye(eye),eye.z},new double[]{b.x,b.y,b.z});return !Double.isFinite(hit)||hit>1-1e-9;}
-    static boolean visible(double x,double z,double tx,double tz){return !Double.isFinite(BattleRules.worldHit(new double[]{x,BattleTerrain.height(x,z)+1.25,z},new double[]{tx,BattleTerrain.height(tx,tz)+1.25,tz}));}
+    static boolean visibleProjectile(Fighter eye,Bullet b){return BattleRules.clearSight(new double[]{eye.x,BattleLocomotion.eye(eye),eye.z},new double[]{b.x,b.y,b.z},1-1e-9);}
+    static boolean visible(double x,double z,double tx,double tz){return BattleRules.clearSight(new double[]{x,BattleTerrain.height(x,z)+1.25,z},new double[]{tx,BattleTerrain.height(tx,tz)+1.25,tz},1);}
     Fighter member(UUID id){Fighter p=players.get(id);require(p!=null,"참가 중인 방이 아니에요");return p;}
     static void stop(Fighter p){p.ix=p.iz=0;p.fire=false;p.fireIntent=null;p.sprintWanted=false;p.inputAt=0;}
     static void require(boolean yes,String message){if(!yes)throw new IllegalArgumentException(message);}

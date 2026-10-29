@@ -58,12 +58,12 @@ class BattleTransportTest {
             URI url=URI.create("ws://localhost:"+tomcat.getConnector().getLocalPort()+"/ws/battle/"+roomId);
             HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
             for(int i=0;i<4;i++){Inbox box=new Inbox();inboxes.add(box);WebSocket socket=http.newWebSocketBuilder().header("X-Test-Player","p"+i).header("Origin","http://localhost").buildAsync(url,box).get(5,TimeUnit.SECONDS);sockets.add(socket);JsonNode welcome=box.take(mapper);assertThat(welcome.path("room").path("you").asText()).isEqualTo(people.get(i).playerId().toString());}
-            var r=service.room(roomId);
+            var r=service.room(roomId);synchronized(r){r.lastBroadcast=System.currentTimeMillis()+5_000;}
             sockets.getFirst().sendText("{\"t\":\"start\"}",true).join();
             long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
-            while(r.phase.equals("waiting")&&System.nanoTime()<deadline)Thread.sleep(10);
+            while(r.phase.equals("waiting")&&System.nanoTime()<deadline){service.tick();Thread.sleep(10);}
             assertThat(r.phase).isEqualTo("countdown");
-            synchronized(r){r.startsAt=System.currentTimeMillis()-100;}service.tick();
+            synchronized(r){r.startsAt=System.currentTimeMillis()-100;r.lastBroadcast=0;}service.tick();
             for(int i=0;i<4;i++){
                 JsonNode snapshot=inboxes.get(i).take(mapper);assertThat(snapshot.path("room").path("phase").asText()).isEqualTo("playing");
                 for(JsonNode p:snapshot.path("room").path("players"))if(p.path("id").asText().equals(people.get(i).playerId().toString())){assertThat(p.path("weapon").isNull()).isTrue();assertThat(p.path("guns").get(0).isNull()).isTrue();assertThat(p.path("heals").asInt()).isZero();}
@@ -84,7 +84,7 @@ class BattleTransportTest {
             sockets.getFirst().sendText("{\"t\":\"input\",\"seq\":4,\"x\":0,\"z\":0,\"yaw\":0,\"pitch\":0,\"fire\":false,\"cancelFire\":true}",true).join();
             waitForInput(r,shooter,4);
             synchronized(r){assertThat(shooter.fireIntent).isNull();shooter.fireAt=0;r.tick(r.lastStep+50);assertThat(shooter.gun().magazine).isEqualTo(23);}
-            verify(spring.getBean(BattleStore.class)).started(r);
+            verify(spring.getBean(BattleStore.class)).startedSnapshot(BattleStore.startOf(r));
         }finally{for(WebSocket s:sockets)s.abort();tomcat.stop();tomcat.destroy();spring.close();}
     }
     static void waitForInput(BattleMatch room,BattleMatch.Fighter player,long seq)throws Exception{

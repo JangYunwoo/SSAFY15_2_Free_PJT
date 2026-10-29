@@ -62,11 +62,20 @@ class BattleCombatRegionsTest {
         p.x=109;p.z=0;p.yaw=Math.PI/2;assertThat(BattleLocomotion.postureBlocked(p,p.x,p.z,p.yaw,true,false)).isTrue();
     }
     @Test void lowCeilingPreventsProneReleaseUntilBothBodyAndHeadHaveClearance(){
-        var r=room();var p=first(r);var ceiling=BattleObstacles.ALL.stream().filter(s->Math.abs(s.x-59.68)<.01&&Math.abs(s.z+11)<.01).findFirst().orElseThrow();double oldY=ceiling.y,oldH=ceiling.h;
-        try{p.x=ceiling.x;p.z=ceiling.z;p.yaw=0;p.prone=true;ceiling.y=BattleTerrain.height(p.x,p.z)+1;ceiling.h=1;
+        var r=room();var p=first(r);var ceiling=BattleObstacles.ALL.stream().filter(s->Math.abs(s.x-59.68)<.01&&Math.abs(s.z+11)<.01).findFirst().orElseThrow();
+        p.x=ceiling.x;p.z=ceiling.z;p.yaw=0;p.prone=true;
+        var low=ceilingAt(ceiling,BattleTerrain.height(p.x,p.z)+1);var higher=ceilingAt(ceiling,BattleTerrain.height(p.x,p.z)+1.2);
+        replaceGridSolid(ceiling,low);
+        try{
             assertThat(BattleLocomotion.postureBlocked(p,p.x,p.z,p.yaw,true,false)).isFalse();BattleLocomotion.posture(p,false,false,0);assertThat(p.prone).isTrue();assertThat(p.crouched).isFalse();
-            ceiling.y=BattleTerrain.height(p.x,p.z)+1.2;BattleLocomotion.posture(p,false,false,0);assertThat(p.prone).isFalse();assertThat(p.crouched).isTrue();
-        }finally{ceiling.y=oldY;ceiling.h=oldH;}
+            replaceGridSolid(low,higher);BattleLocomotion.posture(p,false,false,0);assertThat(p.prone).isFalse();assertThat(p.crouched).isTrue();
+        }finally{replaceGridSolid(low,ceiling);replaceGridSolid(higher,ceiling);}
+    }
+    static BattleObstacles.Solid ceilingAt(BattleObstacles.Solid source,double baseY){
+        var mapper=new JsonMapper();return new BattleObstacles.Solid(mapper.readTree(mapper.writeValueAsString(BattleMatch.map("x",source.x,"z",source.z,"baseY",baseY,"width",source.w*2,"depth",source.d*2,"height",1,"planes",source.planes,"footprintPlanes",source.foot))));
+    }
+    static void replaceGridSolid(BattleObstacles.Solid original,BattleObstacles.Solid replacement){
+        for(var cell:BattleObstacles.GRID.values())cell.replaceAll(solid->solid==original?replacement:solid);
     }
     @Test void botsChooseAClearExposedPointInsteadOfShootingTheBlockedEye(){
         var r=room();var a=first(r);var target=second(r);a.x=target.x=62.75;a.z=-12.8;target.z=-15.2;a.crouched=true;a.yaw=0;var bots=new BattleBots(r);assertThat(bots.canSee(a,target)).isTrue();
