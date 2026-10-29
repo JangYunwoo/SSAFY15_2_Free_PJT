@@ -89,6 +89,12 @@ class BattleMatchTest {
         for(var p:json.path("players"))if(p.path("id").asText().equals(b.id.toString())){assertThat(p.path("visible").asBoolean()).isFalse();assertThat(p.has("x")).isFalse();assertThat(p.has("hp")).isFalse();}
         assertThat(BattleRules.coverHit(new double[]{-5,1.25,18},new double[]{5,1.25,18})).isFinite();
     }
+    @Test void telemetryIsSentOnlyWhenThePlayerNeedsAResult(){
+        var r=room();var p=first(r);var playing=new JsonMapper().valueToTree(r.view(p.id,r.lastStep,false));
+        assertThat(playing.has("telemetry")).isFalse();
+        r.hurt(p,100,null);var eliminated=new JsonMapper().valueToTree(r.view(p.id,r.lastStep,false));
+        assertThat(eliminated.path("telemetry").path("cause").asText()).isEqualTo("zone");
+    }
     @Test void simultaneousLastDeathsShareFirstPlaceAndNoArbitraryWinner(){
         var r=room();var ps=new ArrayList<>(r.players.values());for(int i=0;i<2;i++){ps.get(i).alive=false;ps.get(i).placement=3;}
         r.hurt(ps.get(2),100,null);r.hurt(ps.get(3),100,null);r.resolveDeaths(r.lastStep);
