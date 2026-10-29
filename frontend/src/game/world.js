@@ -1054,6 +1054,8 @@ export class World {
 
   // 사람·차 모두 강변도로(자동차 전용)와 장식물(나무·덤불·꽃 화분·벤치)을 지나감
   canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
+  // 길찾기 · 주민 걸음: 걷기 판정 + 2호선 상판 높이 (머리가 닿는 낮은 비탈 밑은 못 지나감 · 높은 고가 밑은 지나감 · 플레이어 한 걸음은 walkStepOk 가 같은 기준)
+  canWalkUnder(x, z, rad = 0.3) { return this.canWalk(x, z, rad) && (!this.walkCeiling || this.walkCeiling(x, z) >= this.groundY(x, z) - 0.01); }
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
   passable(x, z, rad, vehicle) { return passableAt(this, x, z, rad, vehicle); }
 

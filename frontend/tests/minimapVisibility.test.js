@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { layoutMinimapLabels } from '../src/game/minimapLabels.js';
+import { layoutMinimapLabels, nudgeOffRoads } from '../src/game/minimapLabels.js';
 import { mapPlaces, searchMapPlaces } from '../src/game/mapSearch.js';
 import { mapPlacesWithOwnedHomes } from '../src/game/ownedPropertyMap.js';
 import { npcMapPlaces } from '../src/game/mapNpcs.js';
@@ -39,7 +39,7 @@ test('first map render shows the whole map even when the server enables discover
     story: { targets: () => [] }, mainStory: { tierLock: () => null }, playedGames: { has: () => false }, mapStarPulse: 0, starPath: () => {}, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
     mapNpcDots: () => [{ code: 'npc', label: 'Unvisited resident', x: 300, z: 0 }],
     player: { position: { x: 0, z: 0 } }, yaw: 0,
-    drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels,
+    drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads,
     placeDiscovery: discovery, LANDMARKS: [], mapPlaceVisible,
   });
   assert.equal(calls.filter(([method]) => method === 'drawImage').length, 1);

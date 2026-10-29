@@ -107,7 +107,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 올림픽공원 · 강동 정비소 201호를 지움 (올림픽공원 출입구 연결로가 빠짐)
   //  · 광화문광장을 큰길 바로 밑으로 올리고 앞에 청계천 물길 (옛 광장 자리 잔디 · 2호선이 그 옆을 땅 높이로 · 시청 정류장 자리를 직접)
   //  · 홍대 거리 재배치 (서쪽부터 놀이터 · 코인노래방 · 인형뽑기 · 미용실은 철길 북쪽): 옛 놀이터 자리가 비며 마포대로가 하나로 이어짐 · 트램 궤도 칸 몇 곳 1칸씩
-  assert.equal(planHash(map.transport), '847d43a6');
+  //  · 2차 지도 (2026-10-30): 율곡로 직선화 · 왕십리로 · 아차산로 삭제 · 2호선 왕십리 서쪽 곡선 · 고가를 사람 머리 위(1.85)로
+  assert.equal(planHash(map.transport), '9ae2d0d1');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

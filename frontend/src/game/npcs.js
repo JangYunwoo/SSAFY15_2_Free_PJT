@@ -94,7 +94,7 @@ export function buildVillagers(world) {
       for (const rad of [1.7, 2.2, 2.7, 1.3, 3.2]) {
         for (let i = 0; i < 12 && !spot; i++) {
           const a = (i / 12) * Math.PI * 2 + 0.3, x = it.x + Math.cos(a) * rad, z = it.z + Math.sin(a) * rad;
-          if (!world.canWalk(x, z, 0.55)) continue;
+          if (!(world.canWalkUnder ? world.canWalkUnder(x, z, 0.55) : world.canWalk(x, z, 0.55))) continue;
           if (it.ret && Math.hypot(x - it.ret[0], z - it.ret[1]) < 1.1) continue;
           if (!roadOk(x, z, edge)) continue;
           spot = [x, z];

@@ -50,7 +50,8 @@ export function lifeSpot(world, id, cache = new Map(), extra = null) {
     const it = world.interactables.find((i) => i.kind === 'minigame' && hostCode(i) === id.slice(HOST_SPOT.length));
     if (it?.hostSpot) raw = { x: it.hostSpot.x, z: it.hostSpot.z };
   } else { const it = world.interactables.find((i) => i.at === id); if (it) raw = { x: it.x, z: it.z }; }
-  const spot = raw ? (world.canWalk(raw.x, raw.z) ? raw : nearestWalkable((x, z) => world.canWalk(x, z), raw.x, raw.z) || raw) : null;
+  const walk = (x, z) => (world.canWalkUnder ? world.canWalkUnder(x, z) : world.canWalk(x, z)); // 2호선 낮은 비탈 밑은 피함
+  const spot = raw ? (walk(raw.x, raw.z) ? raw : nearestWalkable(walk, raw.x, raw.z) || raw) : null;
   const out = spot ? { x: spot.x, z: spot.z } : null;
   if (out) cache.set(id, out);
   return out;
