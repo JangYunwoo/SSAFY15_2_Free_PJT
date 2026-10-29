@@ -1118,7 +1118,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 #residents li b { font-weight: var(--weight); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #residents li b small { font-size: 12px; color: var(--sub); }
 #residents li span { grid-column: 2; font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#residents li { grid-template-columns: 14px 1fr auto; }
+#residents li { grid-template-columns: 28px 1fr auto; }
+#residents li i { justify-self: center; }
+#residents li .resident-face { grid-row: span 2; }
 #residents li.speaking { box-shadow: inset 0 0 0 2px var(--green); }
 #residents .voice-speaking { font-style: normal; margin-left: 6px; font-size: 13px; }
 #residents .voice-mute { grid-column: 3; grid-row: 1 / span 2; border: none; background: var(--chip); border-radius: 999px; width: 32px; height: 32px; font-size: 15px; cursor: pointer; box-shadow: var(--shadow-sm); }

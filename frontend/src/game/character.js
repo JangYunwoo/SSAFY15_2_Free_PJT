@@ -771,6 +771,8 @@ function pngMat(name, base = '#ffffff') {
 }
 // 상점 아이콘이 그림까지 찍게 그림을 받을 때까지 기다림
 export function garmentPngReady(name) { return loadPng(name); }
+// 지금까지 받기 시작한 그림 PNG · 직접 그린 머리를 다 받을 때까지 (프로필 얼굴을 그림까지 다시 찍을 때)
+export function charTexturesSettled() { return Promise.all([...pngTex.values(), ...drawnHairCache.values()]).then(() => {}); }
 // 얼굴 꾸밈 그림 (투명 배경 PNG): 그림을 받기 전에는 안 보임 · 얼굴 그림 위에 겹침
 function pngDecalMat(name) {
   if (!decalMats.has(name)) {
