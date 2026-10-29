@@ -14,10 +14,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 import com.ssafy.seoulisland.shop.ItemCatalog;
 
 /**
- * 🛍️ 상점 새 물건 공지. 상점 물건은 배포로 늘어난다 (shared/items.json · vehicle_models 마이그레이션) →
+ * 🛍️ 상점 새 물건 공지. 상점 물건은 배포로 늘어난다 (shared/items.json · 옷가게 shared/customization.json · vehicle_models 마이그레이션) →
  * 서버가 켜질 때 {@code shop_items_seen} 에 없는 물건을 모아 공지 하나로 올린다.
  *
  * <p>종류마다 처음 켤 때(아직 하나도 없을 때)는 지금 있는 물건을 조용히 채우기만 한다. 서버가 여럿 같이 켜져도
@@ -34,11 +35,12 @@ class NewShopItemsNotice {
 
     private final JdbcClient db;
     private final ItemCatalog catalog;
+    private final CustomizationCatalog outfits;
     private final GameNoticeService notices;
     private final TransactionTemplate tx;
 
-    NewShopItemsNotice(JdbcClient db, ItemCatalog catalog, GameNoticeService notices, PlatformTransactionManager txManager) {
-        this.db = db; this.catalog = catalog; this.notices = notices; this.tx = new TransactionTemplate(txManager);
+    NewShopItemsNotice(JdbcClient db, ItemCatalog catalog, CustomizationCatalog outfits, GameNoticeService notices, PlatformTransactionManager txManager) {
+        this.db = db; this.catalog = catalog; this.outfits = outfits; this.notices = notices; this.tx = new TransactionTemplate(txManager);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -55,6 +57,9 @@ class NewShopItemsNotice {
     List<Item> check() {
         List<Item> added = new ArrayList<>();
         added.addAll(fresh("item", catalog.all().stream().filter(i -> !i.reward()).map(i -> new Item("item", i.id(), i.name())).toList()));
+        // 옷가게 · 미용실 · 성형외과 · 가구 (customization.json): 돈 주고 사는 것만 (보상 · 기본 무료는 빼고)
+        added.addAll(fresh("outfit", outfits.all().stream().filter(i -> i.path("price").asLong(0) > 0 && !i.path("reward").asBoolean(false))
+                .map(i -> new Item("outfit", i.path("id").asText(), i.path("name").asText())).toList()));
         added.addAll(fresh("vehicle", db.sql("SELECT model_code, display_name FROM vehicle_models WHERE status = 'ACTIVE' AND NOT starter ORDER BY sort_order")
                 .query((rs, i) -> new Item("vehicle", rs.getString(1), rs.getString(2))).list()));
         if (added.isEmpty()) return added;
