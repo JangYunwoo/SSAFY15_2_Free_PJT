@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { fishingApi } from '../api/fishingApi.js';
+import { fishingApi, fishSaleLimitText } from '../api/fishingApi.js';
 import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
 
 export default function FishMarket({ engine, player, onTutorial }) {
-  const [state, setState] = useState({ loading: true, items: [], error: '' });
+  const [state, setState] = useState({ loading: true, items: [], error: '', sale: null });
   const [selling, setSelling] = useState(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [notice, setNotice] = useState('');
@@ -13,8 +13,8 @@ export default function FishMarket({ engine, player, onTutorial }) {
 
   useEffect(() => {
     let alive = true;
-    fishingApi.inventory().then(({ items }) => {
-      if (alive) setState({ loading: false, items: items || [], error: '' });
+    fishingApi.inventory().then(({ items, dailySale }) => {
+      if (alive) setState({ loading: false, items: items || [], error: '', sale: dailySale || null });
     }).catch((e) => {
       if (alive) setState({ loading: false, items: [], error: e.message || '생선을 불러오지 못했어요' });
     });
@@ -29,13 +29,14 @@ export default function FishMarket({ engine, player, onTutorial }) {
     try {
       const result = await fishingApi.sell(fish.id, key);
       engine.marketWallet(result.coinBalance, player.id);
-      setState((before) => ({ ...before, items: before.items.filter((item) => item.id !== fish.id) }));
+      setState((before) => ({ ...before, items: before.items.filter((item) => item.id !== fish.id), sale: result.dailySale || before.sale }));
       keys.current.delete(fish.id);
       allKey.current = null;
       setConfirmAll(false);
       setNotice(`${fish.name} ${fish.lengthCm}cm 판매 · +${result.salePrice}냥`);
       sfx.coin();
     } catch (e) {
+      if (e.code === 'FISH_SALE_DAILY_LIMIT') setState((before) => ({ ...before, sale: e.details || before.sale }));
       setNotice(e.message || '판매하지 못했어요. 다시 시도해 주세요.');
       sfx.miss();
     } finally { setSelling(null); }
@@ -49,13 +50,18 @@ export default function FishMarket({ engine, player, onTutorial }) {
     try {
       const result = await fishingApi.sellAll(key);
       engine.marketWallet(result.coinBalance, player.id);
-      setState((before) => ({ ...before, items: [] }));
+      // 한도가 차면 일부만 팔린다 — 판 생선만 목록에서 뺀다
+      const sold = new Set(result.soldIds || []);
+      setState((before) => ({ ...before, items: result.soldIds ? before.items.filter((item) => !sold.has(item.id)) : [], sale: result.dailySale || before.sale }));
       keys.current.clear();
       allKey.current = null;
       setConfirmAll(false);
-      setNotice(`${result.soldCount}마리 모두 판매 · +${result.totalPrice.toLocaleString()}냥`);
+      setNotice(result.keptCount > 0
+        ? `${result.soldCount}마리 판매 · +${result.totalPrice.toLocaleString()}냥 · 오늘 한도가 차서 ${result.keptCount}마리는 가방에 남겼어요`
+        : `${result.soldCount}마리 모두 판매 · +${result.totalPrice.toLocaleString()}냥`);
       sfx.coin();
     } catch (e) {
+      if (e.code === 'FISH_SALE_DAILY_LIMIT') setState((before) => ({ ...before, sale: e.details || before.sale }));
       setNotice(e.message || '모두 팔지 못했어요. 다시 시도해 주세요.');
       sfx.miss();
     } finally { setSelling(null); }
@@ -72,6 +78,7 @@ export default function FishMarket({ engine, player, onTutorial }) {
               <p className="fish-market-total">보유 {state.items.length}마리 · 예상 판매가 합계 <b>{total.toLocaleString()}냥</b></p>
               {!confirmAll && <button type="button" className="btn fish-market-all" disabled={!!selling} onClick={() => setConfirmAll(true)}>모두 팔기</button>}
             </div>
+            {state.sale && <p className="fish-market-limit">{fishSaleLimitText(state.sale)}</p>}
             {confirmAll && <div className="fish-market-confirm" role="group" aria-label="모두 팔기 확인">
               <span>전부 판매할까요?</span>
               <div>

@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.booth;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.farm.CropCatalog;
 import com.ssafy.seoulisland.farm.FarmInventory;
+import com.ssafy.seoulisland.fishing.DailyFishSaleCap;
 import com.ssafy.seoulisland.fishing.FishPricing;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
@@ -26,6 +28,8 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
  * <p>팔기: 부스가 사들이는 품목만 (청과 = 딸기 · 황금딸기, 채소 = 상추 · 토마토, 건어물 = 바다 생선).
  * 값은 서버가 정한다 — 작물은 crops.json 판매가(텃밭 상점과 같음), 생선은 기본가 + 길이(노량진과 같음).
  * 사기: 꽃 부스의 꽃다발. 요청에는 품목 · 수량(생선은 내 생선 id)만 받고 가격 · 소유자는 받지 않는다.
+ *
+ * <p>생선은 노량진과 같은 하루 판매 한도({@link DailyFishSaleCap})를 나눠 쓴다. 한도가 차면 작물만 팔리고 생선은 가방에 남는다.
  *
  * <p>사고팔기는 광장 안에 서 있을 때만 ({@link Island#atGyeongdongMarket}). players 행을 잠그고
  * {@link BusinessOperations} 로 같은 요청이 두 번 처리되지 않게 한다. 냥 · 아이템 변경은 모두 원장에 남는다.
@@ -40,10 +44,12 @@ public class MarketBoothService {
     private final MarketBoothCatalog booths;
     private final CropCatalog crops;
     private final FarmInventory inventory;
+    private final DailyFishSaleCap fishCap;
 
     public MarketBoothService(JdbcClient db, BusinessOperations operations, Island island, MarketBoothCatalog booths,
-                              CropCatalog crops, FarmInventory inventory) {
+                              CropCatalog crops, FarmInventory inventory, DailyFishSaleCap fishCap) {
         this.db = db; this.operations = operations; this.island = island; this.booths = booths; this.crops = crops; this.inventory = inventory;
+        this.fishCap = fishCap;
     }
 
     public record CropLine(String itemCode, int quantity) {}
@@ -71,6 +77,10 @@ public class MarketBoothService {
         out.put("crops", cropRows);
         out.put("fish", booth.buysFish() ? ownedFish(p, null, false).stream().map(f -> Map.<String, Object>of(
                 "id", f.id(), "speciesCode", f.code(), "name", f.name(), "lengthCm", f.lengthCm(), "salePrice", f.price())).toList() : List.of());
+        if (booth.buysFish()) {
+            Instant now = Instant.now();
+            out.put("fishSale", fishCap.view(fishCap.soldToday(p, now), now));
+        }
         var bouquet = booths.bouquet();
         out.put("goods", booth.sells().stream().map(code -> Map.<String, Object>of(
                 "itemCode", code, "name", bouquet.name(), "price", bouquet.price(), "owned", quantities(p, List.of(code)).getOrDefault(code, 0))).toList());
@@ -117,21 +127,32 @@ public class MarketBoothService {
             long cropTotal = total;
             if (cropTotal > 0) inventory.credit(p, cropTotal, "FARM_CROP_SELL", op, op);
             long fishTotal = 0;
+            int fishKept = 0;
+            Instant now = Instant.now();
+            long fishSold = fishIds.isEmpty() ? 0 : fishCap.soldToday(p, now);
             if (!fishIds.isEmpty()) {
-                List<Fish> fish = ownedFish(p, fishIds, true);
-                if (fish.size() != fishIds.size()) throw new ApiProblem(409, "FISH_NOT_OWNED", "팔 수 없는 생선이 있어요. 다시 확인해 주세요.");
+                List<Fish> held = ownedFish(p, fishIds, true);
+                if (held.size() != fishIds.size()) throw new ApiProblem(409, "FISH_NOT_OWNED", "팔 수 없는 생선이 있어요. 다시 확인해 주세요.");
+                List<Fish> fish = fishCap.take(held, Fish::price, fishSold);
+                fishKept = held.size() - fish.size();
+                if (fish.isEmpty() && cropTotal == 0) throw fishCap.limitReached(fishSold, now);
                 for (Fish f : fish) {
                     int changed = db.sql("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=? WHERE id=? AND player_id=? AND status='OWNED'")
                             .params(f.price(), f.id(), p).update();
                     if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "팔 수 없는 생선이 있어요. 다시 확인해 주세요.");
                     fishTotal = Math.addExact(fishTotal, f.price());
                 }
-                inventory.credit(p, fishTotal, "FISH_SALE", op, op);
+                if (fishTotal > 0) inventory.credit(p, fishTotal, "FISH_SALE", op, op);
                 count += fish.size();
                 total = Math.addExact(total, fishTotal);
             }
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-            return Map.of("soldCount", count, "total", total, "coinBalance", balance, "thanks", booth.thanks());
+            Map<String, Object> out = new LinkedHashMap<>(Map.of("soldCount", count, "total", total, "coinBalance", balance, "thanks", booth.thanks()));
+            if (!fishIds.isEmpty()) {
+                out.put("fishKept", fishKept);
+                out.put("fishSale", fishCap.view(fishSold + fishTotal, now));
+            }
+            return out;
         });
     }
 

@@ -205,6 +205,11 @@ app:
   # 자동으로 판을 돌리는 봇이 하루에 찍어 낼 수 있는 코인만 묶는다. 경제가 커지면 GAME_REWARD_DAILY_CAP 으로 올린다
   game-reward:
     daily-cap: ${GAME_REWARD_DAILY_CAP:3000}
+  # 🎣 바다 생선 판매(FISH_SALE) 하루 한도. 노량진 매입상 · 농부의마켓 건어물 부스가 같이 쓴다 (한국시간 오전 5시에 초기화)
+  # 한 마리 평균 약 58냥 → 1500 = 하루 25마리쯤. 한도가 없으면 시간당 1만 냥 넘게 나와 게임 보상 한도가 의미 없어졌다.
+  # 남은 한도가 있으면 그 생선은 제값에 사므로 마지막 한 마리만큼(최대 약 300) 넘을 수 있다. 못 판 생선은 가방에 남는다
+  fishing:
+    daily-sale-cap: ${FISH_SALE_DAILY_CAP:1500}
   # 🎮 섬 미니게임 판 티켓 (S9). 티켓 없이 내는 옛 클라이언트는 이 날(한국 시간)까지 코인 0 · 점수만 기록, 그 뒤 거절
   games:
     legacy-submit-until: ${GAMES_LEGACY_SUBMIT_UNTIL:2026-11-01}

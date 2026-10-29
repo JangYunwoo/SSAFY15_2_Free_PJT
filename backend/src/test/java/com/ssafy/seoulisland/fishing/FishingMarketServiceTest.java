@@ -25,6 +25,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class FishingMarketServiceTest {
     @Autowired FishingMarketService fishing;
+    @Autowired DailyFishSaleCap saleCap;
     @Autowired JdbcTemplate db;
     @MockitoBean Island island;
 
@@ -98,5 +99,60 @@ class FishingMarketServiceTest {
         assertThat((java.util.List<?>) fishing.inventory(me).get("items")).isEmpty();
         assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, outsider)).isEqualTo("OWNED");
         assertThatThrownBy(() -> fishing.sellAll(me, "empty-" + me.playerId())).isInstanceOf(ApiProblem.class);
+    }
+
+    private void soldEarlierToday(PlayerPrincipal me, long amount) {
+        db.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type) VALUES (?,?,?,?,'FISH_SALE')",
+                UUID.randomUUID(), me.playerId(), amount, amount);
+        db.update("UPDATE players SET coin_balance=? WHERE id=?", amount, me.playerId());
+    }
+
+    private UUID casting(PlayerPrincipal me, int secondsAgo) {
+        UUID id = UUID.randomUUID();
+        db.update("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,cast_at) VALUES (?,?,'MINNOW',6,now() - make_interval(secs => ?))",
+                id, me.playerId(), secondsAgo);
+        return id;
+    }
+
+    @Test
+    void sales_stop_at_the_daily_cap_and_unsold_fish_stay_in_the_bag() {
+        PlayerPrincipal me = player();
+        when(island.atNoryangjinMarket(me.accountId())).thenReturn(true);
+        long cap = saleCap.cap();
+        soldEarlierToday(me, cap - 20);
+        UUID first = owned(me, 5);   // 15냥 · 남은 20 → 팔림
+        UUID second = owned(me, 6);  // 17냥 · 남은 5 → 그래도 팔림 (남은 한도가 있으면 제값)
+        UUID third = owned(me, 6);   // 남은 0 → 가방에 남음
+
+        assertThat(fishing.inventory(me).get("dailySale")).isEqualTo(saleCap.view(cap - 20, java.time.Instant.now()));
+        var all = fishing.sellAll(me, "cap-all-" + me.playerId());
+        assertThat(all.body().path("soldCount").asInt()).isEqualTo(2);
+        assertThat(all.body().path("keptCount").asInt()).isEqualTo(1);
+        assertThat(all.body().path("totalPrice").asLong()).isEqualTo(32L);
+        assertThat(all.body().path("dailySale").path("remaining").asLong()).isZero();
+        assertThat(all.body().path("soldIds").toString()).contains(first.toString(), second.toString()).doesNotContain(third.toString());
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, third)).isEqualTo("OWNED");
+
+        assertThatThrownBy(() -> fishing.sell(me, third, "cap-one-" + third))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", DailyFishSaleCap.LIMIT_CODE);
+        assertThatThrownBy(() -> fishing.sellAll(me, "cap-all-2-" + me.playerId()))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", DailyFishSaleCap.LIMIT_CODE);
+        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(cap - 20 + 32);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, third)).isEqualTo("OWNED");
+    }
+
+    @Test
+    void only_the_latest_cast_can_be_claimed_and_not_before_four_seconds() {
+        PlayerPrincipal me = player();
+        UUID older = casting(me, 20);
+        UUID latest = casting(me, 10);
+        assertThatThrownBy(() -> fishing.claim(me, older, "old-" + older))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+        assertThat(fishing.claim(me, latest, "new-" + latest).body().path("lengthCm").asInt()).isEqualTo(6);
+
+        PlayerPrincipal quick = player();
+        UUID tooSoon = casting(quick, 3);
+        assertThatThrownBy(() -> fishing.claim(quick, tooSoon, "soon-" + tooSoon))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
     }
 }

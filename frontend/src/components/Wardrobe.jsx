@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import CATALOG, { ITEMS, isFree, FACES, HAIR_STYLES, ITEM_ICON } from '../data/catalog.js';
-import { CUSTOM_ITEMS, WEAR_SLOTS, BARE, CLINIC_PARTS, clinicItem } from '../data/customization.js';
+import { CUSTOM_ITEMS, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON, clinicItem } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
 import { normalizeLook, SKIN_TONES } from '../game/character.js';
 import { toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 
 // 👕 옷장 (폰 · 집 안 옷장): 오른쪽 판 + 왼쪽에 내 주민을 크게 (얼굴 · 머리 탭이면 얼굴로 줌)
-//  얼굴 · 피부톤 · 머리는 무료로 바로 바뀜 (engine.changeBase)
+//  얼굴 · 피부톤 · 머리는 무료로 바로 바뀜 (engine.changeBase) · 가진 옷 · 헤어 카드는 상점 카드와 같은 모양
 //  옷은 가진 것만 입기/해제 (engine.changeLook) · 코디는 지금 입은 옷 조합을 저장해 두고 한 번에 입기
 //  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 니트 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
@@ -33,6 +33,20 @@ function myClothes(player) {
 }
 // 벗으면 돌아가는 값 (손님 소품 acc 포함)
 const UNWEAR = { ...BARE, acc: 'none' };
+
+// 가진 옷 · 헤어 카드: 상점 카드(item-card)와 같은 그림 (회원 = 3D 아이콘 · 손님 = 이모지 + 색 동그라미) · 누르면 입기/해제
+function ItemCard({ it, on, onClick }) {
+  return (
+    <button type="button" className={`item-card${on ? ' sel' : ''}`} aria-pressed={on} title={on ? '눌러서 해제' : '눌러서 입기'} onClick={onClick}>
+      {it.custom ? <ItemIcon id={it.id} fallback={SLOT_ICON[it.slot]} /> : <>
+        <span className="item-icon">{ITEM_ICON[it.style] || '✨'}</span>
+        <span className="item-swatches">{(it.colors || []).slice(0, 3).map((c) => <i key={c} style={{ background: c }} />)}</span>
+      </>}
+      <b>{it.name}</b>
+      {on && <em>장착 중</em>}
+    </button>
+  );
+}
 
 export default function Wardrobe({ engine, player }) {
   const [tab, setTab] = useState('clothes');
@@ -182,17 +196,19 @@ function HairTab({ engine, look, player }) {
               </button>
             );
           })}
-          {items.map((it) => {
-            const on = look.hairItem === it.id;
-            return (
-              <button key={it.id} type="button" className={`wd-card${on ? ' on' : ''}`} onClick={() => engine.changeLook({ hairItem: on ? 'none' : it.id }, 'wear')}>
-                <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} />
-                <small>{on ? '해제' : `${it.name} (산 것)`}</small>
-              </button>
-            );
-          })}
         </div>
       </section>
+      {items.length > 0 && (
+        <section className="wd-section">
+          <h3>산 헤어</h3>
+          <div className="wd-grid items">
+            {items.map((it) => {
+              const on = look.hairItem === it.id;
+              return <ItemCard key={it.id} it={{ ...it, custom: true }} on={on} onClick={() => engine.changeLook({ hairItem: on ? 'none' : it.id }, 'wear')} />;
+            })}
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -216,15 +232,7 @@ function ClothesTab({ engine, look, player, sub, setSub, saved }) {
           <div className="wd-grid items">
             {shown.map((it) => {
               const on = look[it.slot] === it.id;
-              return (
-                <div key={it.id} className={`wd-item${on ? ' on' : ''}`}>
-                  <span className="wd-item-art" aria-hidden="true">{it.custom ? <ItemIcon id={it.id} fallback={ITEM_ICON[it.style] || '✨'} /> : ITEM_ICON[it.style] || '✨'}
-                    {(it.colors || []).length > 0 && <i>{it.colors.slice(0, 3).map((c) => <b key={c} style={{ background: c }} />)}</i>}
-                  </span>
-                  <b>{it.name}</b>
-                  <button type="button" className={`btn${on ? ' off' : ' green'}`} onClick={() => engine.changeLook({ [it.slot]: on ? UNWEAR[it.slot] : it.id }, 'wear')}>{on ? '해제' : '입기'}</button>
-                </div>
-              );
+              return <ItemCard key={it.id} it={it} on={on} onClick={() => engine.changeLook({ [it.slot]: on ? UNWEAR[it.slot] : it.id }, 'wear')} />;
             })}
           </div>
         ) : <p className="wd-hint">아직 가진 옷이 없어요. 성수 옷가게에서 사 보세요!</p>
