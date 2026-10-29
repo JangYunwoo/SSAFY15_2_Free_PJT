@@ -52,21 +52,21 @@ class BattleStoreTest {
         assertThat(mapper.valueToTree(store.artworks(id)).path("rifle").path("art").path("pixels").size()).isEqualTo(64*40*4);
     }
     @Test void resultCommitIsAtomicAndRepeatedFinishDoesNotDuplicateRecords(){
-        BattleMatch r=match();store.started(r);for(var p:r.players.values())p.placement=1;r.phase="finished";
-        store.finished(r);store.finished(r);
+        BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));for(var p:r.players.values())p.placement=1;r.phase="finished";
+        store.finishedSnapshot(BattleStore.resultOf(r));store.finishedSnapshot(BattleStore.resultOf(r));
         assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results",Integer.class)).isEqualTo(4);
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("finished");
-        assertThatThrownBy(()->store.started(r)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->store.startedSnapshot(BattleStore.startOf(r))).isInstanceOf(IllegalArgumentException.class);
     }
     @Test void failedResultTransactionRollsBackEveryParticipant(){
-        BattleMatch r=match();store.started(r);var last=new ArrayList<>(r.players.values()).getLast();sql.update("DELETE FROM players WHERE id=?",last.id);
+        BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));var last=new ArrayList<>(r.players.values()).getLast();sql.update("DELETE FROM players WHERE id=?",last.id);
         for(var p:r.players.values())p.placement=1;
-        assertThatThrownBy(()->store.finished(r)).isInstanceOf(Exception.class);
+        assertThatThrownBy(()->store.finishedSnapshot(BattleStore.resultOf(r))).isInstanceOf(Exception.class);
         assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results",Integer.class)).isZero();
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("playing");
     }
     @Test void recoveryAbortsOnlyUnfinishedPreviousRunAndKeepsConfirmedResults(){
-        BattleMatch a=match(),b=match();store.started(a);store.started(b);for(var p:a.players.values())p.placement=1;store.finished(a);
+        BattleMatch a=match(),b=match();store.startedSnapshot(BattleStore.startOf(a));store.startedSnapshot(BattleStore.startOf(b));for(var p:a.players.values())p.placement=1;store.finishedSnapshot(BattleStore.resultOf(a));
         BattleStore next=new BattleStore(context.getBean(JdbcClient.class),mapper);next.abortPreviousRun();
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,a.id)).isEqualTo("finished");
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,b.id)).isEqualTo("aborted");

@@ -129,6 +129,8 @@ final class IslandRides {
         }
         drop(q -> q.from() == from, "busy");
         from.seatOf = to;
+        // 위치가 이미 차와 같아도 on(운전자 id)은 바뀌었다. 다음 state에 반드시 실어 보낸다.
+        from.dirty = true;
         to.riders.add(from);
         follow(to);
         announce(to);

@@ -3,7 +3,7 @@ import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, SLO
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
 import Portrait from './Portrait.jsx';
-import { normalizeLook } from '../game/character.js';
+import { normalizeLook, baseHair } from '../game/character.js';
 import FittingRoom from './FittingRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
@@ -46,7 +46,8 @@ function ItemShop({ engine, player, kind }) {
   const busy = player.customBusy;
   const face = FACE_SLOTS.includes(slot);
   const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : WEAR;
-  const list = slotItems(slot);
+  // 미용실: 자기 성별 기본 머리는 옷장에서 무료라 팔지 않음
+  const list = slotItems(slot).filter((it) => slot !== 'hairItem' || it.patch?.hairStyle !== baseHair(player.look?.gender));
   // 장착하면 엔진이 미리보기를 지우므로 입어 보던 얼굴을 다시 씌움
   const action = async (fn, keep = trial) => {
     setMessage('');

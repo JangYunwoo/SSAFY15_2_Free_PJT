@@ -39,7 +39,7 @@ final class BattleHitboxes {
     /** A bot receives an actually clear aim point; a fully covered target grants no position. */
     static double[] visiblePoint(BattleMatch.Fighter from,BattleMatch.Fighter to){
         double[] origin={from.x,BattleLocomotion.eye(from),from.z};
-        for(double[] offset:LOCAL_SAMPLES.get(posture(to))){double[] point=world(offset,to);double world=BattleRules.worldHit(origin,point);if(!Double.isFinite(world)||world>1-1e-9)return point;}return null;
+        for(double[] offset:LOCAL_SAMPLES.get(posture(to))){double[] point=world(offset,to);if(BattleRules.clearSight(origin,point,1-1e-9))return point;}return null;
     }
     /** Four corners of the yaw-oriented horizontal envelope, including prone head/feet. */
     static List<double[]> footprint(BattleMatch.Fighter p){

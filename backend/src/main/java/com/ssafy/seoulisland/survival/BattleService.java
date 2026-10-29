@@ -1,7 +1,8 @@
 package com.ssafy.seoulisland.survival;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -21,24 +22,76 @@ public class BattleService {
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
     final Map<String,Connection> connections=new ConcurrentHashMap<>();
     final Set<UUID> recorded=ConcurrentHashMap.newKeySet();
+    final Map<UUID,CompletableFuture<Void>> saving=new ConcurrentHashMap<>();
+    private final Map<UUID,Lifecycle> lifecycles=new ConcurrentHashMap<>();
+    private static final class Lifecycle {
+        StartAttempt start;
+        boolean abortRequired;
+        Object inFlight;
+        BattleStore.Result result;
+    }
+    private static final class StartAttempt {
+        final BattleStore.Start snapshot;
+        final int revision;
+        final CompletableFuture<Void> completion=new CompletableFuture<>();
+        boolean committed,cancelled;
+        StartAttempt(BattleStore.Start snapshot,int revision){this.snapshot=snapshot;this.revision=revision;}
+    }
+    private record AbortAttempt(UUID id) {}
+    private final ThreadPoolExecutor persistence;
+    private final long drainMillis;
+    private volatile boolean closing;
     private final BattleStore store;private final JsonMapper mapper;
     private final java.security.SecureRandom codeRandom=new java.security.SecureRandom();
     private final BattleOutbound outbound;
-    public BattleService(BattleStore store,JsonMapper mapper){
+    @Autowired public BattleService(BattleStore store,JsonMapper mapper){this(store,mapper,16,2_000);}
+    BattleService(BattleStore store,JsonMapper mapper,int queueCapacity,long drainMillis){
         this.store=store;this.mapper=mapper;
+        this.drainMillis=drainMillis;
+        persistence=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(queueCapacity),task->{Thread thread=new Thread(task,"battle-persistence");thread.setDaemon(true);return thread;},new ThreadPoolExecutor.AbortPolicy());
         outbound=new BattleOutbound((socket,error)->{detach(socket.getId());com.ssafy.seoulisland.game.room.RoomHub.close(socket,1011,"연결이 끊겼어요");});
     }
-    @PreDestroy public void close(){connections.clear();outbound.close();}
+    @PreDestroy public void close(){
+        closing=true;
+        for(BattleMatch r:rooms.values())synchronized(r){
+            Lifecycle state=lifecycles.get(r.id);
+            if(state!=null&&state.start!=null){state.start.cancelled=true;if(state.start.committed)state.abortRequired=true;}
+            if(state!=null&&state.abortRequired&&state.inFlight==null)submitAbort(r,state);
+        }
+        connections.clear();outbound.close();persistence.shutdown();
+        try{if(!persistence.awaitTermination(drainMillis,TimeUnit.MILLISECONDS))persistence.shutdownNow();}
+        catch(InterruptedException ex){persistence.shutdownNow();Thread.currentThread().interrupt();}
+        var stopped=new CancellationException("Battle persistence stopped");
+        for(BattleMatch r:rooms.values())synchronized(r){
+            Lifecycle state=lifecycles.get(r.id);
+            if(state!=null&&state.start!=null)state.start.completion.completeExceptionally(stopped);
+            CompletableFuture<Void> save=saving.remove(r.id);if(save!=null)save.completeExceptionally(stopped);
+        }
+    }
     @EventListener(ApplicationReadyEvent.class) public void recover(){store.abortPreviousRun();}
     BattleMatch room(UUID id){BattleMatch r=rooms.get(id);if(r==null)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요. 다시 매칭해 주세요");return r;}
     public List<Object> list(){return rooms.values().stream().filter(r->!r.practice&&r.phase.equals("waiting")&&r.visibility.equals("public")).sorted(Comparator.comparingLong(r->r.created)).map(BattleMatch::summary).toList();}
     public synchronized Object queue(PlayerPrincipal me,JsonNode look){
         UUID existing=membership.get(me.playerId());
-        if(existing!=null){BattleMatch old=rooms.get(existing);if(old!=null&&!old.member(me.playerId()).left&&!old.phase.equals("finished"))return old.view(me.playerId(),System.currentTimeMillis(),true);leave(me.playerId(),existing);}
-        long now=System.currentTimeMillis();
-        BattleMatch r=rooms.values().stream().filter(v->!v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8).min(Comparator.comparingLong(v->v.created)).orElse(null);
-        if(r==null){if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");r=new BattleMatch(now,new Random());rooms.put(r.id,r);}
-        synchronized(r){r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);}
+        if(existing!=null){
+            BattleMatch old=rooms.get(existing);
+            if(old!=null)synchronized(old){if(rooms.get(existing)==old&&old.players.containsKey(me.playerId())&&!old.member(me.playerId()).left&&!old.phase.equals("finished"))return old.view(me.playerId(),System.currentTimeMillis(),true);}
+            leave(me.playerId(),existing);
+        }
+        JsonNode bank=store.bank(me.playerId()),cleanLook=SurvivalService.cleanLook(look);
+        while(true){
+            long now=System.currentTimeMillis();
+            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8;}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
+            if(r==null){
+                if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
+                r=new BattleMatch(now,new Random());
+                synchronized(r){r.join(me.playerId(),me.nickname(),bank,cleanLook,now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);}
+            }
+            synchronized(r){
+                if(rooms.get(r.id)!=r||!r.phase.equals("waiting")||r.players.size()>=8)continue;
+                r.join(me.playerId(),me.nickname(),bank,cleanLook,now);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
+            }
+        }
     }
     public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility){
         requireAvailable(me.playerId(),null);String cleaned=name==null?"":name.strip().replaceAll("\\s+"," ");
@@ -56,11 +109,12 @@ public class BattleService {
         BattleMatch r=rooms.values().stream().filter(v->cleaned.equals(v.joinCode)).findFirst().orElseThrow(()->new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","참가 코드를 확인해 주세요"));return joinRoom(me,r,look);
     }
     private Object joinRoom(PlayerPrincipal me,BattleMatch r,JsonNode look){
-        requireAvailable(me.playerId(),r.id);long now=System.currentTimeMillis();
+        requireAvailable(me.playerId(),r.id);JsonNode bank=store.bank(me.playerId());long now=System.currentTimeMillis();
         synchronized(r){
+            if(rooms.get(r.id)!=r)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요. 다시 매칭해 주세요");
             if(r.players.containsKey(me.playerId())&&!r.member(me.playerId()).left)return r.view(me.playerId(),now,true);
             BattleMatch.require(!r.practice&&r.phase.equals("waiting"),"이미 시작했거나 종료된 방에는 새로 참가할 수 없어요");
-            r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
+            r.join(me.playerId(),me.nickname(),bank,SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
         }
     }
     private void requireAvailable(UUID player,UUID target){
@@ -101,7 +155,7 @@ public class BattleService {
         synchronized(c.room){try{
             switch(m.path("t").asText()){
                 case "input" -> c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);
-                case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now);}
+                case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
@@ -109,16 +163,105 @@ public class BattleService {
             }
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
     }
-    void start(BattleMatch r,long now){BattleMatch.require(r.canStart(),r.startReason());if(!r.practice)store.started(r);r.start(now);}
+    CompletableFuture<Void> start(BattleMatch r,long now){
+        synchronized(r){
+            BattleMatch.require(!closing&&rooms.get(r.id)==r,"경기방이 종료됐어요");
+            Lifecycle state=lifecycles.computeIfAbsent(r.id,id->new Lifecycle());
+            if(state.start!=null)return state.start.completion;
+            BattleMatch.require(!state.abortRequired&&state.inFlight==null,"이전 시작 취소를 저장하고 있어요. 잠시 후 다시 시도해 주세요");
+            BattleMatch.require(r.canStart(),r.startReason());
+            if(r.practice){r.start(now);return CompletableFuture.completedFuture(null);}
+            StartAttempt attempt=new StartAttempt(BattleStore.startOf(r),r.rosterVersion);
+            state.start=attempt;state.inFlight=attempt;
+            try{persistence.execute(()->persistStart(r,state,attempt));}
+            catch(RejectedExecutionException ex){state.inFlight=null;state.start=null;attempt.completion.completeExceptionally(ex);}
+            return attempt.completion;
+        }
+    }
+    private boolean validStart(BattleMatch r,Lifecycle state,StartAttempt attempt){
+        return !closing&&rooms.get(r.id)==r&&state.start==attempt&&!attempt.cancelled&&r.rosterVersion==attempt.revision&&r.canStart();
+    }
+    private void persistStart(BattleMatch r,Lifecycle state,StartAttempt attempt){
+        try{store.startedSnapshot(attempt.snapshot);}
+        catch(Exception ex){
+            synchronized(r){if(state.inFlight==attempt)state.inFlight=null;if(state.start==attempt)state.start=null;attempt.completion.completeExceptionally(ex);}
+            persistenceFailure(r,ex);return;
+        }
+        AbortAttempt abort=null;
+        synchronized(r){
+            if(state.inFlight==attempt)state.inFlight=null;
+            attempt.committed=true;
+            if(!validStart(r,state,attempt)){
+                attempt.cancelled=true;state.abortRequired=true;
+                abort=new AbortAttempt(r.id);state.inFlight=abort;
+            }
+        }
+        // Compensation stays in this worker task so shutdown cannot reject it after a start commits.
+        if(abort!=null)persistAbort(r,state,abort);
+    }
+    private void activateStart(BattleMatch r,Lifecycle state,long now){
+        StartAttempt attempt=state.start;
+        if(attempt==null||!attempt.committed||state.inFlight!=null)return;
+        if(!validStart(r,state,attempt)||expiredWaiting(r,now)){
+            attempt.cancelled=true;state.abortRequired=true;submitAbort(r,state);return;
+        }
+        r.start(now);state.start=null;attempt.completion.complete(null);
+    }
+    private void submitAbort(BattleMatch r,Lifecycle state){
+        if(state.inFlight!=null||!state.abortRequired)return;
+        AbortAttempt attempt=new AbortAttempt(r.id);state.inFlight=attempt;
+        try{persistence.execute(()->persistAbort(r,state,attempt));}
+        catch(RejectedExecutionException ex){state.inFlight=null;persistenceFailure(r,ex);}
+    }
+    private void persistAbort(BattleMatch r,Lifecycle state,AbortAttempt attempt){
+        try{
+            store.aborted(attempt.id());
+            synchronized(r){
+                if(state.inFlight!=attempt)return;
+                state.inFlight=null;state.abortRequired=false;
+                StartAttempt start=state.start;state.start=null;
+                if(start!=null)start.completion.complete(null);
+            }
+        }catch(Exception ex){synchronized(r){if(state.inFlight==attempt)state.inFlight=null;}persistenceFailure(r,ex);}
+    }
+    private void saveResult(BattleMatch r,Lifecycle state){
+        if(state.result==null)state.result=BattleStore.resultOf(r);
+        if(state.inFlight!=null||state.start!=null||state.abortRequired||closing||recorded.contains(r.id))return;
+        CompletableFuture<Void> attempt=new CompletableFuture<>();
+        state.inFlight=attempt;saving.put(r.id,attempt);
+        BattleStore.Result snapshot=state.result;
+        try{persistence.execute(()->{
+            try{
+                store.finishedSnapshot(snapshot);
+                synchronized(r){
+                    if(rooms.get(r.id)==r)recorded.add(r.id);
+                    if(state.inFlight==attempt)state.inFlight=null;
+                    attempt.complete(null);saving.remove(r.id,attempt);
+                }
+            }catch(Exception ex){
+                synchronized(r){if(state.inFlight==attempt)state.inFlight=null;saving.remove(r.id,attempt);attempt.completeExceptionally(ex);}
+                persistenceFailure(r,ex);
+            }
+        });}catch(RejectedExecutionException ex){state.inFlight=null;saving.remove(r.id,attempt);attempt.completeExceptionally(ex);persistenceFailure(r,ex);}
+    }
+    private void startDenied(Connection c){
+        synchronized(c.room){if(!closing&&rooms.get(c.room.id)==c.room&&connections.get(c.socket.getId())==c)send(c.socket,BattleMatch.map("t","denied","message","경기 시작을 저장하지 못했어요. 다시 시도해 주세요"));}
+    }
+    private static void persistenceFailure(BattleMatch r,Exception ex){org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle room {} persistence failed",r.id,ex);}
+    private static boolean expiredWaiting(BattleMatch r,long now){return r.phase.equals("waiting")&&now-r.created>600_000;}
     @Scheduled(fixedRate=50, scheduler=com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick(){tickAt(System.currentTimeMillis());}
     void tickAt(long now){
+        if(closing)return;
         for(BattleMatch r:rooms.values())synchronized(r){
             try {
-                if(r.canStart()&&(r.practice||r.lobbyMode.equals("queue")&&now-r.created>=45_000))start(r,now);
+                Lifecycle state=lifecycles.computeIfAbsent(r.id,id->new Lifecycle());
+                if(state.abortRequired)submitAbort(r,state);
+                else activateStart(r,state,now);
+                if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.canStart()&&(r.practice||r.lobbyMode.equals("queue")&&now-r.created>=45_000))start(r,now);
                 String previous=r.phase;r.tick(now);
-                if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting"))store.aborted(r.id);
-                if(r.phase.equals("finished")&&!recorded.contains(r.id)){if(!r.practice)store.finished(r);recorded.add(r.id);}
+                if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting")){state.abortRequired=true;submitAbort(r,state);}
+                if(r.phase.equals("finished")&&!recorded.contains(r.id)){if(r.practice)recorded.add(r.id);else saveResult(r,state);}
                 if(now-r.lastBroadcast>=100){
                     // Keep the 100ms phase: 50ms scheduler jitter must not turn every 99ms gap
                     // into a 150ms send. After a stall send one current state, never a burst.
@@ -126,8 +269,11 @@ public class BattleService {
                     for(Connection c:connections.values())if(c.room==r)send(c.socket,BattleMatch.map("t","state","room",r.view(c.player,now,false),"resultSaved",!r.practice&&recorded.contains(r.id)));
                 }
                 membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left));
-                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)){
+                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||expiredWaiting(r,now)){
+                    if(state.start!=null){state.start.cancelled=true;if(state.start.committed){state.abortRequired=true;submitAbort(r,state);}}
+                    if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id))continue;
                     rooms.remove(r.id);recorded.remove(r.id);for(UUID p:r.players.keySet())membership.remove(p,r.id);
+                    lifecycles.remove(r.id,state);
                     for(Connection c:new ArrayList<>(connections.values()))if(c.room==r){connections.remove(c.socket.getId());outbound.closeConnection(c.socket,1000,"경기방이 종료됐어요");}
                 }
             } catch(Exception ex) {

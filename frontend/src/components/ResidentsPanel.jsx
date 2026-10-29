@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { openReport } from '../game/reportTarget.js';
+import Portrait from './Portrait.jsx';
 
 const STATUS = {
   off: '멀티플레이 준비 중',
@@ -21,11 +22,12 @@ export default function ResidentsPanel({ engine }) {
   const net = useUi((s) => s.net);
   const residents = useUi((s) => s.residents);
   const voice = useUi((s) => s.voice);
+  const myLook = useUi((s) => s.player?.look);
   const [open, setOpen] = useState(false);
   const online = net.status === 'online';
   const voiceOn = voice.status !== 'off';
   return (
-    <>
+    <div className="residents-anchor">
       <button type="button" className={`pill btn-pill${online ? '' : ' muted'}`} title={STATUS_TITLE[net.status] || '같은 섬에 있는 주민'}
         onClick={() => online && setOpen((o) => !o)} aria-expanded={open && online}>
         👥 {online ? <>주민 <b>{net.count}</b>명</> : STATUS[net.status] || '연결 중…'}
@@ -38,7 +40,8 @@ export default function ResidentsPanel({ engine }) {
               const muted = !!r.vk && voice.muted.includes(r.vk);
               return (
                 <li key={r.id} className={`${r.me ? 'me' : ''}${speaking ? ' speaking' : ''}`}>
-                  <i style={{ background: r.shirt || 'var(--accent)' }} />
+                  {/* 프로필 얼굴 (꾸민 모습 그대로) · 생김새를 모르면 윗옷 색 점 */}
+                  {(r.me ? myLook : r.look) ? <Portrait look={r.me ? myLook : r.look} size={28} className="resident-face" /> : <i style={{ background: r.shirt || 'var(--accent)' }} />}
                   <b>{r.name}{r.me && <small> (나)</small>}{voiceOn && speaking && <em className="voice-speaking" role="img" aria-label="말하는 중" title="말하는 중">🔊</em>}</b>
                   <span>{r.where}</span>
                   {/* 목록 열기·닫기 버튼과 따로: 클릭이 위로 번지지 않게 */}
@@ -59,6 +62,6 @@ export default function ResidentsPanel({ engine }) {
           </ul>
         </div>
       )}
-    </>
+    </div>
   );
 }

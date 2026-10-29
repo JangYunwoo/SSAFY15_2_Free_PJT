@@ -81,8 +81,8 @@ class CustomizationPostgresTest {
         assertThat(equipped.has("browItem")).isFalse();
         assertThat(equipped.path("cheekItem").asText()).isEqualTo("cheek_star");
         assertThat(equipped.path("noseItem").asText()).isEqualTo("nose_tall");
-        look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","ponytail","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
-        assertThat(look.path("hairStyle").asText()).isEqualTo("ponytail");
+        look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","bob","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
+        assertThat(look.path("hairStyle").asText()).isEqualTo("bob");
         assertThat(human.state().path("equipped").has("hairItem")).isFalse();
         assertThat(human.state().path("coins").asLong()).isEqualTo(coins);
         // 같은 키 재전송은 처음 응답 · 없는 모양 · 바꿀 수 없는 항목 · 동물 머리 모양은 거절
@@ -93,6 +93,9 @@ class CustomizationPostgresTest {
         human.call("PUT","/me/customization/base","clinic-nose",Map.of("nose","tall"),400);
         human.call("PUT","/me/customization/base","clinic-brows",Map.of("brows","arch"),400);
         human.call("PUT","/me/customization/base","clinic-cheek",Map.of("cheek","star"),400);
+        // 미용실에서 파는 머리 모양 · 다른 성별 기본 머리도 옷장에서 공짜로 고를 수 없음
+        human.call("PUT","/me/customization/base","salon-hair",Map.of("hairStyle","ponytail"),422);
+        human.call("PUT","/me/customization/base","other-gender-hair",Map.of("hairStyle","short"),422);
         human.call("PUT","/me/customization/base","bad-key",Map.of("top","hoodie_yellow"),400);
         human.call("PUT","/me/customization/base","bad-color",Map.of("shoe","red"),400);
         cat.call("PUT","/me/customization/base","cat-hair",Map.of("hairStyle","bob"),422);
@@ -263,7 +266,7 @@ class CustomizationPostgresTest {
         b.call("POST","/me/customization/checkout","bad-4",Map.of("outfit",Map.of("onepiece","racing_suit")),422);
     }
 
-    /** 스타킹 · 양말 · 신발 · 가방 부위 · 전신 코스튬(새우튀김 옷)은 상의 · 하의 · 아우터 · 모자 · 양말 · 신발을 벗기고, 그중 하나를 입으면 벗음 */
+    /** 스타킹 · 양말 · 신발 · 가방 · 손 소품 부위 · 전신 코스튬(새우튀김 옷)은 상의 · 하의 · 아우터 · 모자 · 양말 · 신발을 벗기고, 그중 하나를 입으면 벗음 */
     @Test void legwear_bag_slots_and_full_body_costume() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
@@ -278,14 +281,15 @@ class CustomizationPostgresTest {
         // 가방은 등 소품과 같이 · 부위가 틀리면 거절 (가방을 등 소품에 · 양말을 스타킹에)
         b.buy("backpack_yellow","bp",200); b.equip("backAcc","backpack_yellow",200);
         assertThat(b.state().path("equipped").path("bag").asText()).isEqualTo("bag_apple");
-        b.equip("backAcc","bag_apple",422); b.equip("stocking","socks_dot_red",422);
+        b.equip("backAcc","bag_apple",422); b.equip("stocking","socks_dot_red",422); // 손 소품 (테디베어 인형): 제 부위에만 · 가방 부위엔 거절
+        b.buy("doll_teddy_beige","teddy",200); b.equip("handAcc","doll_teddy_beige",200); b.equip("bag","doll_teddy_beige",422);
         // 코스튬: 상의 · 하의 · 양말 · 신발을 벗기고 (스타킹 · 가방 · 안경 · 등 소품은 그대로)
         b.buy("costume_shrimp","shrimp",200); b.buy("beanie_bear_pink","bear",200); b.buy("shoes_black_mary","black",200);
         b.equip("hat","beanie_bear_pink",200);
         b.equip("onepiece","costume_shrimp",200);
         var eq=b.state().path("equipped");
         for(String s:List.of("top","bottom","socks","shoes","hat")) assertThat(eq.has(s)).as(s).isFalse();
-        for(String s:List.of("stocking","bag","faceAcc","backAcc")) assertThat(eq.has(s)).as(s).isTrue();
+        for(String s:List.of("stocking","bag","faceAcc","backAcc","handAcc")) assertThat(eq.has(s)).as(s).isTrue();
         assertThat(eq.path("onepiece").asText()).isEqualTo("costume_shrimp");
         // 신발을 신으면 코스튬을 벗음 · 보통 한벌옷은 신발과 같이
         b.equip("shoes","shoes_black_mary",200);
@@ -301,6 +305,7 @@ class CustomizationPostgresTest {
         var saved=b.call("POST","/me/customization/outfits",null,Map.of("name","새우"),201).path("outfit");
         assertThat(saved.path("onepiece").asText()).isEqualTo("costume_shrimp"); assertThat(saved.path("stocking").asText()).isEqualTo("stocking_red");
         assertThat(saved.path("shoes").asText()).isEqualTo("none"); assertThat(saved.path("bag").asText()).isEqualTo("bag_apple");
+        assertThat(saved.path("handAcc").asText()).isEqualTo("doll_teddy_beige");
     }
 
     /** V20261027023059 wear_slots_layering: 옛 top 에 입던 재킷 · 원피스 · 멜빵 · 슈트를 새 부위로 (장착 · 저장한 코디) */

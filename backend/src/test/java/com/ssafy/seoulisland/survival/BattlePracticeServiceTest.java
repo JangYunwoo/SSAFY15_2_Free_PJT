@@ -22,10 +22,10 @@ class BattlePracticeServiceTest {
         var p=player();var r=practice(p);service.tick();assertThat(r.phase).isEqualTo("waiting");
         r.attach(p.playerId(),"test",System.currentTimeMillis());service.tick();assertThat(r.phase).isEqualTo("countdown");
         r.phase="finished";r.finishedAt=System.currentTimeMillis();service.tick();
-        assertThat(service.recorded).contains(r.id);verify(store,never()).started(any());verify(store,never()).finished(any());
+        assertThat(service.recorded).contains(r.id);verify(store,never()).startedSnapshot(any());verify(store,never()).finishedSnapshot(any());
     }
     @Test void leavingTheOnlyHumanStopsAndRemovesPracticeRoom(){
         var p=player();var r=practice(p);service.leave(p.playerId(),r.id);service.tick();
-        assertThat(service.rooms).doesNotContainKey(r.id);assertThat(service.membership).doesNotContainKey(p.playerId());verify(store,never()).started(any());
+        assertThat(service.rooms).doesNotContainKey(r.id);assertThat(service.membership).doesNotContainKey(p.playerId());verify(store,never()).startedSnapshot(any());
     }
 }

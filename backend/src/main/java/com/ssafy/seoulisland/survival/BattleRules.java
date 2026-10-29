@@ -49,4 +49,5 @@ final class BattleRules {
         return BattleObstacles.firstHit(a,b);
     }
     static double worldHit(double[] a,double[] b){return Math.min(coverHit(a,b),BattleTerrain.groundHit(a,b));}
+    static boolean clearSight(double[] a,double[] b,double limit){return BattleObstacles.clearSight(a,b,limit)&&BattleTerrain.groundHit(a,b)>limit;}
 }

@@ -25,15 +25,15 @@ public class CustomizationService {
     private static final java.util.regex.Pattern HEX=java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
     private static final java.util.regex.Pattern PNG_DATA=java.util.regex.Pattern.compile("^data:image/png;base64,([A-Za-z0-9+/=]+)$");
     private static final Set<String> FACE=Set.of("eyes","mouth","brows","cheek"), COLORS=Set.of("skin","fur","hair","shoe","pants");
-    /** 옷 부위 (겹쳐 입기 · 안 → 밖: 스타킹 → 양말 → 하의 → 신발 · 하의 → 벨트 → 상의 → 목 소품 → 니트 → 아우터 → 등 소품 · 가방) · 한벌옷은 상의 · 하의와 함께 입지 않는다 · 벨트는 한벌옷 · 코스튬 · 멜빵을 입으면 그리지만 않고 그대로 둔다 */
-    private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","belt","onepiece","knit","outer","neckAcc","hat","faceAcc","faceDeco","backAcc","stocking","socks","shoes","bag");
+    /** 옷 부위 (겹쳐 입기 · 안 → 밖: 스타킹 → 양말 → 하의 → 신발 · 하의 → 벨트 → 상의 → 목 소품 → 니트 → 아우터 → 등 소품 · 가방 · 손 소품) · 한벌옷은 상의 · 하의와 함께 입지 않는다 · 벨트는 한벌옷 · 코스튬 · 멜빵을 입으면 그리지만 않고 그대로 둔다 */
+    private static final List<String> OUTFIT_SLOTS=List.of("top","bottom","belt","onepiece","knit","outer","neckAcc","hat","faceAcc","faceDeco","backAcc","stocking","socks","shoes","bag","handAcc");
     /** 전신 코스튬(아이템 costume: true · 한벌옷 부위)을 입으면 함께 벗는 부위 (니트 포함) · 이 중 하나를 입으면 코스튬을 벗는다 */
     private static final Set<String> COSTUME_CLEARS=Set.of("top","bottom","knit","outer","hat","socks","shoes");
     /** 벗으면 돌아가는 기본 옷 (기본 티셔츠 · 기본 청바지) → equipped 에는 남기지 않는다 */
     private static final Map<String,String> BARE=Map.of("top","tee","bottom","pants");
     /** 성형외과 눈썹 · 눈 · 코 · 입 · 볼은 따로 장착 · 옷장에서 기본 눈썹 · 눈 · 입 · 볼을 고르면 그 부위 아이템만 벗는다 */
     private static final Map<String,String> FACE_ITEM=Map.of("brows","browItem","eyes","eyeItem","mouth","mouthItem","cheek","cheekItem");
-    private static final Set<String> SLOTS=Set.of("top","bottom","belt","onepiece","knit","outer","neckAcc","hat","faceAcc","faceDeco","backAcc","stocking","socks","shoes","bag","hairItem","browItem","eyeItem","noseItem","mouthItem","cheekItem");
+    private static final Set<String> SLOTS=Set.of("top","bottom","belt","onepiece","knit","outer","neckAcc","hat","faceAcc","faceDeco","backAcc","stocking","socks","shoes","bag","handAcc","hairItem","browItem","eyeItem","noseItem","mouthItem","cheekItem");
     private static boolean bare(String slot,String id) { return "none".equals(id) || id.equals(BARE.get(slot)); }
     private boolean costume(String id) { return id!=null && !id.isBlank() && !"none".equals(id) && catalog.item(id).path("costume").asBoolean(false); }
     /**
@@ -105,6 +105,8 @@ public class CustomizationService {
         return view(playerId);
     }
     public boolean validHairStyle(String id) { return shapes.validHairStyle(id); }
+    // 처음 주는 머리 (남자=짧은 머리 · 여자=단발) · 옷장에서 공짜로 고를 수 있는 건 자기 성별 것뿐, 나머지는 미용실에서 사서 헤어 아이템으로
+    private static String baseHair(String gender) { return "f".equals(gender)?"bob":"short"; }
     private void clearGeneratedSlot(UUID p,String slot) {
         db.sql("DELETE FROM design_applications WHERE target_id IN (SELECT id FROM design_targets WHERE player_id=? AND slot=?)")
             .params(p,slot).update();
@@ -155,9 +157,9 @@ public class CustomizationService {
             Object v=supplied.get(k); if(v instanceof String s && s.matches("#[0-9a-fA-F]{6}")) base.put(k,v);
         }
         base.put("top","tee"); base.put("bottom","pants"); base.put("hat","none"); base.put("acc","none");
-        base.put("faceAcc","none"); base.put("faceDeco","none"); base.put("backAcc","none"); base.put("hairItem","none");
+        base.put("faceAcc","none"); base.put("faceDeco","none"); base.put("backAcc","none"); base.put("handAcc","none"); base.put("hairItem","none");
         base.put("browItem","none"); base.put("eyeItem","none"); base.put("noseItem","none"); base.put("mouthItem","none"); base.put("cheekItem","none");
-        base.put("hairStyle","f".equals(base.get("gender"))?"bob":"short");
+        base.put("hairStyle",baseHair((String)base.get("gender")));
         base.put("eyes","dot");base.put("mouth","small");base.put("brows","none");base.put("cheek","blush");
         update(p,"base_look",base); return view(p);
     }
@@ -183,6 +185,7 @@ public class CustomizationService {
                 } else if(k.equals("hairStyle")) {
                     if(!human) throw new ApiProblem(422,"HUMAN_ONLY","머리 모양은 사람 캐릭터만 바꿀 수 있어요.");
                     if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
+                    if(!v.equals(baseHair(base.path("gender").asText()))) throw new ApiProblem(422,"NOT_OWNED","미용실에서 사야 하는 머리 모양이에요: "+v);
                     if(equipped.remove("hairItem")!=null) equipChanged=true;
                     clearGeneratedSlot(p,"HAIR"); // 머리 모양을 바꾸면 그 모양에 맞춘 거래소 헤어도 벗음
                     base.remove("drawnHair");

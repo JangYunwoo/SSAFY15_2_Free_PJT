@@ -54,7 +54,7 @@ class BattleMobilityTest {
     @Test void difficultyIsAnExplicitPracticeRoomSettingWithIdenticalWeaponStats(){
         var store=mock(BattleStore.class);var service=new BattleService(store,json);var id=UUID.randomUUID();var principal=new PlayerPrincipal(id,UUID.randomUUID(),"tester");when(store.bank(id)).thenReturn(json.readTree("{}"));
         var view=json.valueToTree(service.practice(principal,null,"easy"));var r=service.room(UUID.fromString(view.path("id").asText()));assertThat(r.difficulty).isEqualTo("easy");assertThat(r.bots.profile().path("reactionMs").asLong()).isEqualTo(1400);assertThat(view.path("difficulty").asText()).isEqualTo("easy");
-        assertThatThrownBy(()->service.practice(principal,null,"cheat")).isInstanceOf(IllegalArgumentException.class);assertThat(service.rooms).containsKey(r.id);assertThat(BattleRules.stat("pistol","damage")).isEqualTo(20);verify(store,never()).started(any());
+        assertThatThrownBy(()->service.practice(principal,null,"cheat")).isInstanceOf(IllegalArgumentException.class);assertThat(service.rooms).containsKey(r.id);assertThat(BattleRules.stat("pistol","damage")).isEqualTo(20);verify(store,never()).startedSnapshot(any());
     }
     @Test void crouchAndSprintFootstepsShareTheSameDistanceContractForAllListeners(){
         assertThat(BattleAcoustics.hear(100,0,100,12,"step","","crouch")).isNull();assertThat(BattleAcoustics.hear(100,0,100,12,"step","","walk")).isNotNull();assertThat(BattleAcoustics.hear(100,0,100,24,"step","","sprint")).isNotNull();

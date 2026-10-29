@@ -102,9 +102,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const coins = useUi((s) => s.player?.coins ?? 0);
   const player = useUi((s) => s.player);
   const server = useUi((s) => s.server);
-  const onlineCount = useUi((s) => (s.net?.status === 'online' ? (s.net.count ?? 1) : null));
   const account = useUi((s) => s.account);
-  const hint = useUi((s) => s.hint);
   const mapBig = useUi((s) => s.mapBig);
   const touring = useUi((s) => s.touring);
   const photo = useUi((s) => s.photo);
@@ -233,11 +231,11 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글스울$/, '')}</small></div>
           <span id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
         </div>
-        <div className="hud-status-row" aria-label="재화">
+        <div className="hud-status-row" aria-label="재화와 주민">
           <button type="button" className="pill btn-pill" id="bell" title="냥 내역 보기" onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> 냥
             {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           </button>
-          {onlineCount != null && <span className="pill" id="onlineCount" title="지금 섬에 접속한 주민 수">👥 <b>{onlineCount.toLocaleString()}</b>명 접속 중</span>}
+          <ResidentsPanel engine={engine} />
         </div>
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>메뉴
@@ -245,7 +243,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <nav className="hud-menu-items" aria-label="섬 메뉴" onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>🔑 로그인·회원가입</button>}
-            <ResidentsPanel engine={engine} />
             <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
@@ -295,7 +292,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {!inside && <Speedo />}
       {!inside && <CarRidePanel engine={engine} />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.wait !== undefined ? `${ride.to}역 가는 열차 기다리는 중 · ${ride.wait ? `약 ${ride.wait}초 뒤 도착` : '곧 탑승'} · Esc 그만두기` : `${ride.to}역 가는 중`}</span></div>}
-      {hint && <div id="hint">WASD로 이동 · Shift/⚡를 누르면 달려요<br />차에 타면 Shift/⚡로 터보를 쓸 수 있어요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       <PromptOrDialog engine={engine} />
       {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
