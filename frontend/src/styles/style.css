@@ -2340,5 +2340,8 @@ body:has(#garage) #phoneBtn { display: none; }
 .friend-row.bonded { grid-template-columns: 26px 1fr; row-gap: 6px; }
 .friend-row.bonded > span.friend-dot { grid-row: span 3; }
 .friend-row.bonded .friend-acts { grid-column: 2; grid-row: auto; justify-content: flex-end; }
+.friend-row.bonded:has(.friend-face) { grid-template-columns: 44px 1fr; column-gap: 10px; }
+.friend-row.bonded > .friend-face { grid-row: span 3; align-self: start; position: relative; width: 44px; height: 44px; }
+.friend-face .friend-dot { position: absolute; right: -1px; bottom: -1px; border: 2px solid #fff; box-sizing: content-box; }
 /* 부스 창은 섬 위에서 열려 왼쪽 HUD 와 겹치지 않게 화면 가운데 */
 #shopPanel.shop-booth { left: 50%; transform: translate(-50%, -50%); }

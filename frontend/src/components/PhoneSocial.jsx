@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useUi, toast, mailPopup } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { socialApi } from '../api/socialApi.js';
+import Portrait from './Portrait.jsx';
 
 // 📱 폰 친구 앱: 친구 목록 · 신청 · 1:1 대화 (회원만, 서버 /api/v1/me/friends · /me/messages)
 //  대화는 친구 앱 안에서 열림 (ui.phone.with = 대화 중인 친구)
@@ -97,7 +98,9 @@ function Friends({ engine }) {
       {state.friends.length === 0 && <p className="phone-hint">아직 친구가 없어요. 섬에서 만난 주민에게 신청해 보세요!</p>}
       {state.friends.map((f) => (
         <div key={f.playerId} className="phone-row friend-row bonded">
-          <span className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} />
+          {/* 친구 캐릭터 얼굴 (꾸민 모습 그대로) · 접속 점은 얼굴 오른쪽 아래 · 캐릭터를 아직 안 만들었으면 점만 */}
+          {f.look ? <span className="friend-face"><Portrait look={f.look} size={44} /><i className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} /></span>
+            : <span className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} />}
           <b>{f.bestFriend && <span className="best-badge" title="베스트프렌드" aria-label="베스트프렌드">💗</span>}{f.nickname}</b>
           <span className={`bond-gauge${f.bestFriend ? ' best' : ''}`} title={`친한 친구 ${Math.min(f.bond || 0, target)}/${target}`} aria-label={`친한 친구 점수 ${Math.min(f.bond || 0, target)}/${target}`}>
             <i style={{ width: `${Math.min(100, ((f.bond || 0) / target) * 100)}%` }} /><em>{f.bestFriend ? '베프' : `${Math.min(f.bond || 0, target)}/${target}`}</em>
