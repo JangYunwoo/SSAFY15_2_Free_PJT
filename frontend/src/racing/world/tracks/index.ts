@@ -113,6 +113,21 @@ export function offeredTracks(tier: TierId): TrackEntry[] {
   return list.length ? list : tierTracks(tier);
 }
 
+/**
+ * 혼자 연습 · AI 레이스 · 아케이드에서 고를 수 있는 맵 = offer + maps.json casual (다른 클래스 코스, 예: 카트 블록 서킷을 투어링 · GT3 · F1 로).
+ * casual 은 기록 · 랭크전 · 방 맵이 아니다 (서버 refs 가 없어 기록하지 않음).
+ */
+export function casualTracks(tier: TierId): TrackEntry[] {
+  const list = offeredTracks(tier);
+  const extra = ((MAPS as RacingMaps).casual?.[tier] ?? []).filter((id) => !list.some((t) => t.id === id));
+  return [...list, ...extra.map((id) => SEOUL_TRACKS.find((t) => t.id === id)).filter((t): t is TrackEntry => !!t)];
+}
+
+/** 그 클래스로 기록하는 맵인지 (tierTracks · 서버 RacingLeagueData 와 같은 표). */
+export function isRecordTrack(tier: TierId, id: string): boolean {
+  return tierTracks(tier).some((t) => t.id === id);
+}
+
 /** Circuits offered in the menu: every real circuit, in calendar order (the test track stays reachable by URL, ?track=test). */
 export const FEATURED_TRACKS: TrackEntry[] = TRACKS.filter((t) => t.id !== 'test');
 

@@ -32,6 +32,8 @@ export interface RacingMaps {
   tiers: Record<string, string[]>;
   /** 맵 고르기 · 방 · 랭크전에 내놓는 맵 (동글스울 지도 코스). */
   offer?: Record<string, string[]>;
+  /** 혼자 연습 · AI 레이스 · 아케이드에서만 더 고르는 맵 (기록 · 랭크전 · 방 없음, world/tracks casualTracks). */
+  casual?: Record<string, string[]>;
   seoul: { id: string; name: string; location: string; km: number; roads: string[] }[];
 }
 

@@ -397,7 +397,7 @@ export class RacingSession {
     this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
     this.minimap = new Minimap(track.getCenterline(), root);
     if (opts.items && this.race) {
-      this.arcade = new ArcadeMode(this.scene, root, track, this.race, (t) => this.hud.toast(t), opts.itemSeed ?? 1, opts.net);
+      this.arcade = new ArcadeMode(this.scene, root, track, this.race, (t) => this.hud.toast(t), opts.itemSeed ?? 1, car.spec.body, opts.net);
     }
     this.unwatchDrive = driveSettings.watch((s) => {
       this.player.physics.brakeAssist = s.brakeAssist || this.assist.abs;
@@ -437,17 +437,16 @@ export class RacingSession {
   /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
-    islandLook.on = islandLookFor(entry.id); // 동글스울 그림체 레이스인지 (차 · 서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
-    islandLook.theme = islandThemeFor(entry.id); // 맵마다 동글스울 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
-    // 섬 그림체: F1 은 열린 섬 카트 차체(IslandCarVisual)라 카트처럼 캐릭터가 앉음 · 차가 커서 캐릭터도 크게
-    const openSeat = car.spec.body === 'kart' || (islandLook.on && car.spec.body === 'f1');
-    const seatH = car.spec.body === 'kart' ? 1.15 : 1.7;
+    islandLook.on = islandLookFor(car.spec.body); // 동글스울 그림체 레이스인지 = Z 카트 (서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
+    islandLook.theme = islandThemeFor(entry.id); // 맵마다 동글스울 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
+    const openSeat = car.spec.body === 'kart';
+    const seatH = 1.15;
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
     if (opts.driverLook && (openSeat || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, openSeat ? seatH : 1.1) };
     // AI 카트: 그 주민이 운전석에 (닫힌 GT · F1 조종석은 헬멧 운전자 그대로, 이름만 주민)
     // AI 운전석에 섬 주민: 카트(열린 자리) · GT(유리 너머 운전석, 지붕 안에 들게 작게). F1 은 좁은 조종석이라 헬멧 운전자 그대로
-    const seated = openSeat || (!islandLook.on && !!car.spec.glb);
+    const seated = openSeat || !!car.spec.glb;
     if (opts.aiDrivers?.length && seated && !opts.net) {
       // AI 자리 수: 혼자 = ai, 같이 달리기(grid) = grid 의 AI 칸 (멀티는 차마다 화면이 달라 앉히지 않음)
       const n = opts.grid ? opts.grid.filter((g) => g.driver === 'ai').length : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
@@ -457,9 +456,9 @@ export class RacingSession {
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
-      car.cls === 'formula' && !islandLook.on ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
+      car.cls === 'formula' ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
       // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
-      car.spec.glb && !islandLook.on ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
+      car.spec.glb ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
     // 섬 그림체 관중 = 섬 캐릭터 그대로 (섬 캐릭터 모듈은 여기서만 받음 · 실패하면 예전 관중)
     const crowdFigures = islandLook.on
