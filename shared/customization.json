@@ -258,6 +258,21 @@
       "slot": "neckAcc"
     },
     {
+      "id": "necklace_crystal_pendant",
+      "kind": "acc",
+      "name": "크리스탈 펜던트 목걸이",
+      "price": 800,
+      "style": "pendant",
+      "colors": [
+        "#d6d3dc",
+        "#e6ecf4",
+        "#b7c3d6",
+        "#d7cde5"
+      ],
+      "png": "acc-crystal-pendant",
+      "slot": "neckAcc"
+    },
+    {
       "id": "tie_black",
       "kind": "acc",
       "name": "블랙 넥타이",
@@ -497,6 +512,21 @@
         "#f6c3cf",
         "#fbe1e8"
       ],
+      "slot": "hat"
+    },
+    {
+      "id": "hood_bear_gray",
+      "kind": "hat",
+      "name": "곰돌이 귀 후드",
+      "price": 900,
+      "style": "bearhood",
+      "colors": [
+        "#aaa6c6",
+        "#8985a8",
+        "#78739a",
+        "#cfcde4"
+      ],
+      "png": "hat-hood-bear-gray",
       "slot": "hat"
     },
     {
@@ -776,6 +806,24 @@
         "#3e3022"
       ],
       "paint": "stripedress",
+      "slot": "onepiece"
+    },
+    {
+      "id": "dress_stripe_lavender",
+      "kind": "top",
+      "name": "라벤더 스트라이프 원피스",
+      "price": 2800,
+      "style": "alinedress",
+      "colors": [
+        "#ede6e1",
+        "#b8adb8",
+        "#8f8490",
+        "#f7f4f3",
+        "#c4b8c2",
+        "#faf8f7",
+        "#9c919d"
+      ],
+      "png": "dress-stripe-lavender",
       "slot": "onepiece"
     },
     {
@@ -1203,6 +1251,19 @@
         "#8c8676"
       ],
       "png": "shoes-hightop-khaki",
+      "slot": "shoes"
+    },
+    {
+      "id": "shoes_bootie_beige",
+      "kind": "shoes",
+      "name": "베이지 앵클부츠",
+      "price": 420,
+      "style": "bootie",
+      "colors": [
+        "#c4b48f",
+        "#ad9d78"
+      ],
+      "png": "shoes-bootie-beige",
       "slot": "shoes"
     },
     {
@@ -1804,6 +1865,24 @@
         "#ffffff"
       ],
       "slot": "bag"
+    },
+    {
+      "id": "doll_teddy_beige",
+      "kind": "acc",
+      "name": "테디베어 인형",
+      "price": 1000,
+      "style": "teddy",
+      "colors": [
+        "#d8c1ad",
+        "#bba08b",
+        "#f0e5da",
+        "#c6a797",
+        "#3a3036",
+        "#f2eef0",
+        "#d5d0d9"
+      ],
+      "png": "acc-teddy-bear-beige",
+      "slot": "handAcc"
     },
     {
       "id": "sofa_mint",

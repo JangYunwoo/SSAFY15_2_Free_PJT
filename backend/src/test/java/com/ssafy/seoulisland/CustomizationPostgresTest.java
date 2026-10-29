@@ -263,7 +263,7 @@ class CustomizationPostgresTest {
         b.call("POST","/me/customization/checkout","bad-4",Map.of("outfit",Map.of("onepiece","racing_suit")),422);
     }
 
-    /** 스타킹 · 양말 · 신발 · 가방 부위 · 전신 코스튬(새우튀김 옷)은 상의 · 하의 · 아우터 · 모자 · 양말 · 신발을 벗기고, 그중 하나를 입으면 벗음 */
+    /** 스타킹 · 양말 · 신발 · 가방 · 손 소품 부위 · 전신 코스튬(새우튀김 옷)은 상의 · 하의 · 아우터 · 모자 · 양말 · 신발을 벗기고, 그중 하나를 입으면 벗음 */
     @Test void legwear_bag_slots_and_full_body_costume() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
@@ -278,14 +278,15 @@ class CustomizationPostgresTest {
         // 가방은 등 소품과 같이 · 부위가 틀리면 거절 (가방을 등 소품에 · 양말을 스타킹에)
         b.buy("backpack_yellow","bp",200); b.equip("backAcc","backpack_yellow",200);
         assertThat(b.state().path("equipped").path("bag").asText()).isEqualTo("bag_apple");
-        b.equip("backAcc","bag_apple",422); b.equip("stocking","socks_dot_red",422);
+        b.equip("backAcc","bag_apple",422); b.equip("stocking","socks_dot_red",422); // 손 소품 (테디베어 인형): 제 부위에만 · 가방 부위엔 거절
+        b.buy("doll_teddy_beige","teddy",200); b.equip("handAcc","doll_teddy_beige",200); b.equip("bag","doll_teddy_beige",422);
         // 코스튬: 상의 · 하의 · 양말 · 신발을 벗기고 (스타킹 · 가방 · 안경 · 등 소품은 그대로)
         b.buy("costume_shrimp","shrimp",200); b.buy("beanie_bear_pink","bear",200); b.buy("shoes_black_mary","black",200);
         b.equip("hat","beanie_bear_pink",200);
         b.equip("onepiece","costume_shrimp",200);
         var eq=b.state().path("equipped");
         for(String s:List.of("top","bottom","socks","shoes","hat")) assertThat(eq.has(s)).as(s).isFalse();
-        for(String s:List.of("stocking","bag","faceAcc","backAcc")) assertThat(eq.has(s)).as(s).isTrue();
+        for(String s:List.of("stocking","bag","faceAcc","backAcc","handAcc")) assertThat(eq.has(s)).as(s).isTrue();
         assertThat(eq.path("onepiece").asText()).isEqualTo("costume_shrimp");
         // 신발을 신으면 코스튬을 벗음 · 보통 한벌옷은 신발과 같이
         b.equip("shoes","shoes_black_mary",200);
@@ -301,6 +302,7 @@ class CustomizationPostgresTest {
         var saved=b.call("POST","/me/customization/outfits",null,Map.of("name","새우"),201).path("outfit");
         assertThat(saved.path("onepiece").asText()).isEqualTo("costume_shrimp"); assertThat(saved.path("stocking").asText()).isEqualTo("stocking_red");
         assertThat(saved.path("shoes").asText()).isEqualTo("none"); assertThat(saved.path("bag").asText()).isEqualTo("bag_apple");
+        assertThat(saved.path("handAcc").asText()).isEqualTo("doll_teddy_beige");
     }
 
     /** V20261027023059 wear_slots_layering: 옛 top 에 입던 재킷 · 원피스 · 멜빵 · 슈트를 새 부위로 (장착 · 저장한 코디) */
