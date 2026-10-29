@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {readFileSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -35,4 +36,16 @@ test('the build check rejects a missing model, binary buffer or image even when 
     assert.ok(path.basename(root).startsWith('battle-delivery-'));
     await rm(root,{recursive:true,force:true});
   }
+});
+
+test('runtime environment textures prefer smaller lossless WebP files with PNG fallbacks',()=>{
+  const root=path.join(frontend,'public/battle-assets'),layout=JSON.parse(readFileSync(path.join(root,'exports/arena_layout.json'))),kit=JSON.parse(readFileSync(path.join(root,layout.environment.kit)));
+  const pngs=new Set(),webps=new Set();
+  for(const model of Object.values(kit.models)){
+    const file=path.join(root,model.runtimeFile),gltf=JSON.parse(readFileSync(file));
+    assert.ok(gltf.extensionsUsed?.includes('EXT_texture_webp'),model.runtimeFile);
+    for(const texture of gltf.textures||[]){const source=gltf.images?.[texture.source]?.uri;if(!source?.endsWith('.png'))continue;const alternative=gltf.images?.[texture.extensions?.EXT_texture_webp?.source]?.uri;assert.equal(alternative,source.replace(/\.png$/,'.webp'));pngs.add(path.resolve(path.dirname(file),source));webps.add(path.resolve(path.dirname(file),alternative));}
+  }
+  const pngBytes=[...pngs].reduce((sum,file)=>sum+statSync(file).size,0),webpBytes=[...webps].reduce((sum,file)=>sum+statSync(file).size,0);
+  assert.equal(webps.size,pngs.size);assert.ok(webpBytes<pngBytes*.75,`${webpBytes} must remain below 75% of ${pngBytes}`);
 });
