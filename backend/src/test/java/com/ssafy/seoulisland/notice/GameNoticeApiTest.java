@@ -157,15 +157,32 @@ class GameNoticeApiTest {
     }
 
     @Test
-    @DisplayName("옷가게(customization.json)에 새로 들어온 옷도 새 물건 공지가 된다")
-    void 옷가게_새_물건() {
-        String code = jdbc.queryForObject("SELECT code FROM shop_items_seen WHERE source = 'outfit' ORDER BY code LIMIT 1", String.class);
-        jdbc.update("DELETE FROM shop_items_seen WHERE source = 'outfit' AND code = ?", code);
+    @DisplayName("옷가게 · 미용실 · 성형외과 · 농장 상점 · 부동산 · 자동차에 새로 들어온 것도 가게 이름과 함께 공지된다")
+    void 가게마다_새_물건() {
+        for (String source : List.of("outfit", "seed", "property", "vehicle")) {
+            String code = jdbc.queryForObject("SELECT code FROM shop_items_seen WHERE source = ? ORDER BY code LIMIT 1", String.class, source);
+            jdbc.update("DELETE FROM shop_items_seen WHERE source = ? AND code = ?", source, code);
 
-        List<NewShopItemsNotice.Item> added = newItems.check();
-        assertThat(added).extracting(NewShopItemsNotice.Item::code).containsExactly(code);
-        assertThat(jdbc.queryForObject("SELECT body FROM game_notices WHERE kind = 'NEW_ITEM' ORDER BY id DESC LIMIT 1", String.class))
-                .contains(added.getFirst().name());
+            List<NewShopItemsNotice.Item> added = newItems.check();
+            assertThat(added).as(source).extracting(NewShopItemsNotice.Item::code).containsExactly(code);
+            NewShopItemsNotice.Item item = added.getFirst();
+            assertThat(jdbc.queryForObject("SELECT body FROM game_notices WHERE kind = 'NEW_ITEM' ORDER BY id DESC LIMIT 1", String.class))
+                    .as(source).contains(item.shop() + ": " + item.name());
+        }
+    }
+
+    @Test
+    @DisplayName("송파 아파트 위층이 풀려도 (같은 건물) 새 매물 공지는 다시 뜨지 않는다")
+    void 부동산은_건물_단위() {
+        String building = jdbc.queryForObject("SELECT building_code FROM property_parcels WHERE building_code IS NOT NULL ORDER BY building_code LIMIT 1", String.class);
+        jdbc.update("""
+            INSERT INTO property_parcels (id, parcel_code, name, district, property_type, property_class, base_price, sale_status, furniture_allowance,
+                sort_order, development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description, starter_layout)
+            SELECT gen_random_uuid(), building_code || '-9901', name, district, property_type, property_class, base_price, 'AVAILABLE', furniture_allowance,
+                sort_order, development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, '9901호', description, starter_layout
+              FROM property_parcels WHERE building_code = ? LIMIT 1
+            """, building);
+        assertThat(newItems.check()).extracting(NewShopItemsNotice.Item::source).doesNotContain("property");
     }
 
     /** 섬 접속 하나: 받은 메시지를 모은다 */
