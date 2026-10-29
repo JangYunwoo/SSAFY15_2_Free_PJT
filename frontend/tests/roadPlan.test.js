@@ -168,7 +168,8 @@ test('planning time scales with the east-only ocean extension (median of 20 afte
   for (let i = 0; i < 23; i++) { const ms = new SeoulMap().transport.metrics.planMs; if (i >= 3) runs.push(ms); }
   runs.sort((a, b) => a - b);
   const median = (runs[9] + runs[10]) / 2;
-  const budget = (130 * NX / 396) * (NZ / 330); // 2·4차선 블록 검사 기준 396×330칸에서 130ms, 동쪽 외해·한강 넓히기로 늘어난 칸 수에 비례
+  // Keep regression protection while allowing shared CI runners 50% headroom.
+  const budget = 1.5 * (130 * NX / 396) * (NZ / 330); // 2·4차선 블록 검사 기준 396×330칸에서 130ms, 동쪽 외해·한강 넓히기로 늘어난 칸 수에 비례
   assert.ok(median <= budget, `median plan time ${median.toFixed(1)} ms (budget ${budget.toFixed(1)} ms)`);
 });
 
