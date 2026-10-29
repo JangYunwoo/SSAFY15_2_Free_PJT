@@ -333,7 +333,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     1: ['김싸피 만나기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '보물 받기'],
     2: ['배달', '미니게임', '낚시', '농사'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
-    4: ['집 구매', '가구 배치', '초대 준비', 'AI 주민 대화', '주민 부탁 완료'],
+    4: ['집 구매', '가구 배치', '김싸피와 대화', '주민 부탁 완료'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
     6: ['다섯 단서 조합', '서울 명소 6곳·남산 탐험', '비밀 작업실 해금'],
   };
@@ -375,9 +375,9 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 
 test('chapter checklist marks only the first unfinished task active', () => {
   mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'TALK_WITH_AI_NPC',
-    completedSteps: [{ stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'INVITE_NPC_HOME' }] };
+    completedSteps: [{ stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
+    { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
 });
