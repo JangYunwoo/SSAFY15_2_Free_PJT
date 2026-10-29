@@ -19,7 +19,7 @@ test('shared/home-buildable.json is the buildable map of the current island (re-
 test('buildable land excludes spawn, roads, sold-out lots and keeps the retired Songpa house sites open', () => {
   const [sx, sz] = nearLandmark('gwanghwamun', 1.6, -1.4);
   assert.equal(at(sx, sz), 0, 'spawn');
-  const lot = PROPERTY_LOT_BY_CODE.get('JONGNO-202');
+  const lot = PROPERTY_LOT_BY_CODE.get('JONGNO-201');
   assert.equal(at(lot.x, lot.z), 0, 'property lot');
   let road = -1; for (let k = 0; k < mask.length && road < 0; k++) if (map.roadClass[k]) road = k;
   assert.equal(mask[road], 0, 'road tile');
