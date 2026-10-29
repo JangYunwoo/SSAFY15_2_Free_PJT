@@ -77,7 +77,7 @@ public final class GameCatalog {
         solo("feed", "동물 먹이 주기", ContentTier.C, 3, 40, 40);
         add("kart", "면허시험장 카트", ContentTier.B);
         solo("karaoke", "코인노래방", ContentTier.C, 3, 25, 20);
-        solo("guide", "명동 길 안내", ContentTier.C, 3, 30, 40);
+        solo("guide", "광장 안내소 길 안내", ContentTier.C, 3, 30, 40);
         solo("parade", "지구촌 축제 퍼레이드", ContentTier.C, 3, 20, 40);
         solo("flight", "DS1017 비행기 조종", ContentTier.C, 3, 10, 160);
         solo("fashion", "성수동 스트리트 스냅", ContentTier.C, 3, 25, 50);

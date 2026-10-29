@@ -26,8 +26,8 @@
       "speech": "에구, 많이 힘들었구나. 오늘은 무리하지 말고 따뜻한 거 먹으면서 쉬어요.", "memory": "요즘 힘들다고 했음" },
     { "player": "도윤", "context": "처음 만남", "says": "너 AI지?", "emotion": "surprised",
       "speech": "에이아이요? 처음 듣는 말인데, 새로 들어온 동물 이름이에요?", "memory": "" },
-    { "player": "지수", "context": "처음 만남", "says": "같이 명동 가요", "emotion": "happy",
-      "speech": "명동이요? 좋아요, 가는 길에 뭐라도 먹고 가요.", "memory": "" },
+    { "player": "지수", "context": "처음 만남", "says": "같이 청계광장 가요", "emotion": "happy",
+      "speech": "청계광장이요? 좋아요, 가는 길에 뭐라도 먹고 가요.", "memory": "" },
     { "player": "도윤", "context": "3번째 만남 · 지금 이야기 중", "says": "다음 주에 시험 있어요", "emotion": "neutral",
       "speech": "그럼 요즘 많이 긴장되겠어요. 공부도 좋지만 끼니는 꼭 챙겨요.", "memory": "다음 주에 시험이 있다고 했음" }
   ],

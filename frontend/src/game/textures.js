@@ -115,6 +115,17 @@ export function plankTexture(base = '#e9b98f', dark = '#c99468', light = '#f3cfa
   return canvasTexture(c, true);
 }
 
+// 붉은 벽돌 바닥 (광장): 한 장 = 1칸 · 벽돌 0.5 × 0.25 칸 어긋나게 쌓기 · 벽돌마다 색을 조금씩 달리
+export function brickPaveTexture(base = '#c97a58', joint = '#a9604a') {
+  const [c, ctx] = makeCanvas(64, 64), r = rng(11), SH = ['#c27050', '#d08563', '#bd6c4f'];
+  ctx.fillStyle = softHex(joint); ctx.fillRect(0, 0, 64, 64);
+  for (let row = 0; row < 4; row++) for (let i = -1; i < 2; i++) {
+    ctx.fillStyle = softHex(r() < 0.55 ? base : SH[(r() * SH.length) | 0]);
+    ctx.fillRect(i * 32 + (row % 2) * 16 + 1, row * 16 + 1, 30, 14);
+  }
+  return canvasTexture(c, true);
+}
+
 // 분홍 기와 (원래 동글스울 단독주택 지붕 색)
 export function roofTexture() {
   const [c, ctx] = makeCanvas(64, 64);

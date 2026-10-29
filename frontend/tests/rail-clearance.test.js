@@ -43,11 +43,15 @@ function track(h, over = true) {
   return Array.from({ length: 25 }, (_, i) => ({ x: 0, z: i * 0.5 - 6, tx: 0, tz: 1, h, over }));
 }
 
+// 신고된 자리(옛 광화문광장 서쪽 모서리 앞 오르막 선로)는 광장을 경복궁 앞 큰길 밑으로 올리며 선로가 땅 높이로 내려옴
+//  → 시청 서쪽에서 고가로 오르는 낮은 오르막에서 같은 검사 (높은 고가 밑은 걸어서 지나감: 아래 viaduct 검사)
 test('reported Gwanghwamun position cannot be entered through the raised track bed', () => {
-  const map = new SeoulMap(), world = worldFor(map.transport.railSamples);
-  let z = 1.8;
-  while (z < 3.9 && world.step(-3.2, z, -3.2, z + 0.05)) z += 0.05;
-  assert.ok(z < 3.9, 'walking from the plaza stops before the reported position');
+  const map = new SeoulMap(), S = map.transport.railSamples, world = worldFor(S);
+  const at = S.find((s) => s.x < -15 && s.x > -32 && Math.abs(s.z - 3) < 3 && s.h > 0.45 && s.h < 1.0);
+  assert.ok(at, 'low ramp west of the 시청 stop');
+  let z = at.z - 2.2;
+  while (z < at.z && world.step(at.x, z, at.x, z + 0.05)) z += 0.05;
+  assert.ok(z < at.z, 'walking from the north stops before the raised track bed');
 });
 
 test('the road in front of Multicampus can be crossed beneath the track', () => {

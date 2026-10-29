@@ -161,7 +161,7 @@ class NpcCompanionsTest {
         PlayerPrincipal a = player("에이"), b = player("비"), c = player("씨");
         stage.car.put(a.playerId(), Set.of(b.playerId()));
         assertThat(s.pose(a.playerId(), pose("rangi", 1, 2))).as("동행 전").isFalse();
-        assertThat(s.act(a, "rangi", press("go_ride", "myeongdong")).ok()).isTrue();
+        assertThat(s.act(a, "rangi", press("go_ride", "cheonggye")).ok()).isTrue();
 
         assertThat(s.pose(b.playerId(), pose("rangi", 5, 5))).as("일행").isFalse();
         assertThat(s.pose(c.playerId(), pose("rangi", 5, 5))).as("지나가던 사람").isFalse();
@@ -194,7 +194,7 @@ class NpcCompanionsTest {
         Stage stage = new Stage();
         NpcChatService s = service(new FakeLlm(m -> "{}"), true, 100, stage);
         PlayerPrincipal a = player("에이"), b = player("비"), c = player("씨");
-        NpcChatService.ActReply ride = s.act(a, "rangi", press("go_ride", "myeongdong"));
+        NpcChatService.ActReply ride = s.act(a, "rangi", press("go_ride", "cheonggye"));
         assertThat(ride.ok()).isTrue();
 
         stage.near.put(a.playerId(), Set.of(c.playerId()));

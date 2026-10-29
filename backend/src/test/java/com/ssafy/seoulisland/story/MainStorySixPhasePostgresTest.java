@@ -217,7 +217,8 @@ class MainStorySixPhasePostgresTest {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
         // 2026-10-29 지도 정리로 은평한옥마을 · 서울역 · 스타벅스 팀버 DT 를 섬에서 빼 52 → 49
         // 올림픽공원을 섬에서 빼 49 → 48
-        assertThat(count).isGreaterThanOrEqualTo(48);
+        // 명동 부지를 지우고 관광안내소를 청계광장 '광장 안내소'로 옮겨 48 → 47
+        assertThat(count).isGreaterThanOrEqualTo(47);
     }
 
     // Value: protects=ADMIN QA accounts can replay onboarding while retaining the unrestricted QA map; fails_when=admin story is force-completed or map QA access becomes restricted; why_new=QA progress must start at chapter one; seam=none; no_claim=admin console authorization
@@ -457,7 +458,7 @@ class MainStorySixPhasePostgresTest {
         positions.put(playerId, 80, 80);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId))
                 .hasMessageContaining("광화문광장 출발점");
-        positions.put(playerId, 0.5 + 8, -3);
+        positions.put(playerId, 1 + 8, -10.5);
         positions.putDriving(playerId, true);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
         positions.putDriving(playerId, false);
@@ -471,7 +472,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .doesNotContain("WALKING_START", "WALKING_WORLDCUP");
 
-        positions.put(playerId, 0.5, -3);
+        positions.put(playerId, 1, -10.5);
         progression.advanceWalkingChallenge(playerId);
         positions.put(playerId, -47, -33.5 - 8);
         progression.advanceWalkingChallenge(playerId);
@@ -494,7 +495,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .doesNotContain("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG");
 
-        positions.put(playerId, 0.5, -3);
+        positions.put(playerId, 1, -10.5);
         progression.advanceWalkingChallenge(playerId);
         positions.put(playerId, -47, -33.5);
         progression.advanceWalkingChallenge(playerId);

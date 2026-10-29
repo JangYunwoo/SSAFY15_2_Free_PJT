@@ -23,7 +23,7 @@ const tx = (k) => k % NX, tz = (k) => (k / NX) | 0;
 // ---------- 지천 다리 금지 칸: 기존 지형 계약 (scripts/check-terrain.mjs) ----------
 //  청계천 흥인지문·광화문 구간, 왕십리 옆 청계천·중랑천 합류부, 창포원 옛 T자 다리 자리, 면허시험장 서쪽 물길은 물로 남겨야 함
 const wideBox = ([x0, x1, z0, z1]) => [Math.floor(W(x0)), Math.ceil(W(x1)), Math.floor(W(z0)), Math.ceil(W(z1))]; // 넓히기 전 좌표 → 넓힌 칸
-export const STREAM_KEEP = [[3, 34, -1, 1], [35, 45, -1, 1], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]].map(wideBox);
+export const STREAM_KEEP = [[-4, 3, -1, 1], [3, 34, -1, 1], [35, 45, -1, 1], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]].map(wideBox);
 // 메우면 안 되는 물길 칸 (물이거나 다리면 됨): 성수대교 북단 옆 물길 — 차도는 작은 다리로 건넘, 한쪽 둑 다리가 돼도 땅으로 메우지 않음
 export const NO_FILL = [[37, 38, 12, 13]].map(wideBox);
 export function noFillMask() {

@@ -24,7 +24,7 @@
   ], "polish": "allow"},
   {"id": "mongsil.today.1", "kind": "reply", "topic": "today", "says": ["오늘 뭐 했어요?", "오늘 어땠어요?"], "keys": ["오늘뭐했", "오늘어땠", "하루어땠", "뭐했어"], "replies": [
     {"text": "아침에 문 열고, 손님 셋 받고, 장부 봤어요. 늘 같은 하루지요.", "emotion": "neutral"},
-    {"text": "오늘은 명동 쪽 집 보러 온 손님이 있었어요. 좋은 집 찾으셨으면 좋겠어요.", "emotion": "happy"}
+    {"text": "오늘은 청계천 쪽 집 보러 온 손님이 있었어요. 좋은 집 찾으셨으면 좋겠어요.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "mongsil.tomorrow.1", "kind": "reply", "topic": "tomorrow", "says": ["내일 뭐 해요?", "주말엔 뭐 해요?"], "keys": ["내일뭐", "주말", "내일은"], "replies": [
     {"text": "내일도 일곱 시에 문 열어요. 하루도 안 쉬어요.", "emotion": "neutral"}

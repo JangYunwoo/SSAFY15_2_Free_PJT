@@ -26,7 +26,7 @@ public final class GameTitles {
             Map.entry("feed", List.of("먹이 당번", "꼼꼼한 사육사", "동물들의 친구")),
             Map.entry("kart", List.of("초보 운전자", "코너링 장인", "서킷 마스터")),
             Map.entry("karaoke", List.of("노래방 새내기", "탬버린 에이스", "코인노래방 가왕")),
-            Map.entry("guide", List.of("길 안내 알바", "명동 안내원", "걸어 다니는 지도")),
+            Map.entry("guide", List.of("길 안내 알바", "광장 안내원", "걸어 다니는 지도")),
             Map.entry("parade", List.of("퍼레이드 꼬마", "축제 기수", "퍼레이드 대장")),
             Map.entry("flight", List.of("연습 조종사", "부기장", "DS1017 기장")),
             Map.entry("fashion", List.of("패션 새내기", "스냅 단골", "성수 패셔니스타")),

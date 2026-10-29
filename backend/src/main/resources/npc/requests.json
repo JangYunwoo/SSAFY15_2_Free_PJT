@@ -23,7 +23,7 @@
     "mongsil": {
       "requests": [
         {"id": "tell_guide", "kind": "tell", "target": "guide", "bells": 80, "emotion": "happy",
-         "ask": "명동 별이한테 이번 달 보증금 장부 정리 다 됐다고 좀 전해 주시겠어요? 걱정하고 있을 거예요.",
+         "ask": "청계광장 별이한테 이번 달 보증금 장부 정리 다 됐다고 좀 전해 주시겠어요? 걱정하고 있을 거예요.",
          "thanks": "아이고, 전해 주셨군요. 그 아이 마음이 한결 놓였겠어요. 고마워요."},
         {"id": "deliver_lettuce", "kind": "deliver", "item": "CROP_LETTUCE", "bells": 100, "emotion": "happy",
          "ask": "텃밭 상추 한 포기 있으면 갖다주실래요? 오늘 점심에 쌈 싸 먹고 싶어서요.",
@@ -40,7 +40,7 @@
     "guide": {
       "requests": [
         {"id": "tell_rangi", "kind": "tell", "target": "rangi", "bells": 80, "emotion": "happy",
-         "ask": "있잖아요, 광장 오빠한테 이번 주말 명동 골목 지도 새로 나왔다고 전해 줄래요? 오빠가 길 안내할 때 쓰거든요.",
+         "ask": "있잖아요, 광장 오빠한테 이번 주말 청계천 골목 지도 새로 나왔다고 전해 줄래요? 오빠가 길 안내할 때 쓰거든요.",
          "thanks": "전해 줬어요? 오빠가 엄청 좋아했겠다! 고마워요."},
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "happy",
          "ask": "혹시 딸기 하나 있어요? 안내소에 놓아두면 손님들이 엄청 좋아하거든요.",
@@ -52,7 +52,7 @@
       "later": "있잖아요, 아까 그 부탁은 시간 날 때 해 줘도 돼요!",
       "none": "오늘은 부탁할 거 없어요! 대신 가 보고 싶은 동네 있으면 물어봐요.",
       "gift": {"item": "lamp_floor", "emotion": "happy",
-               "line": "이 스탠드 조명, 제 하숙집 방에 있는 거랑 같은 거예요. 밤에 지도 볼 때 딱이에요. 명동 하숙집 앞에도 놀러 와요!"}
+               "line": "이 스탠드 조명, 제 하숙집 방에 있는 거랑 같은 거예요. 밤에 지도 볼 때 딱이에요. 청계천 골목 하숙집 앞에도 놀러 와요!"}
     },
     "fish": {
       "requests": [
@@ -147,9 +147,9 @@
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "happy",
          "ask": "딸기 하나만 갖다줄 수 있어요? 팀원들이랑 연습 끝나고 하나씩 나눠 먹고 싶어서요.",
          "thanks": "와, 고마워요! 다섯 조각으로 잘라서 다섯별 모두 나눠 먹을게요."},
-        {"id": "go_myeongdong", "kind": "go", "place": "myeongdong", "bells": 100, "emotion": "happy",
-         "ask": "명동에 무대 옷 구경 가고 싶은데 같이 가 줄래요? 혼자 가면 망설이다 그냥 와요.",
-         "thanks": "덕분에 용기 내서 잘 골랐어요! 무대에서 입으면 꼭 보러 와요."}
+        {"id": "go_cheonggye", "kind": "go", "place": "cheonggye", "bells": 100, "emotion": "happy",
+         "ask": "청계광장 버스킹 무대 구경 가고 싶은데 같이 가 줄래요? 혼자 가면 망설이다 그냥 와요.",
+         "thanks": "덕분에 용기 내서 끝까지 봤어요! 저도 언젠가 저기 서 볼래요, 그땐 꼭 보러 와요."}
       ],
       "later": "아까 그 부탁은 천천히 해도 괜찮아요. 무리하지 마요!",
       "none": "오늘은 부탁할 거 없어요! 대신 응원 한마디만 해 줄래요?",
@@ -210,7 +210,7 @@
     "flight": {
       "requests": [
         {"id": "tell_guide", "kind": "tell", "target": "guide", "bells": 80, "emotion": "neutral",
-         "ask": "명동 별이에게 이번 주말 즉흥 여행은 날씨부터 확인하라고 전해 주겠습니까. 제가 말하면 잔소리로 듣습니다.",
+         "ask": "청계광장 별이에게 이번 주말 즉흥 여행은 날씨부터 확인하라고 전해 주겠습니까. 제가 말하면 잔소리로 듣습니다.",
          "thanks": "전해 주셨군요. 이번엔 우산을 챙기겠지요. 고맙습니다, 이상입니다."},
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "neutral",
          "ask": "딸기 하나 가져다주실 수 있습니까. 긴 비행 전에 단 것을 하나 챙기는 습관이 있습니다.",

@@ -22,7 +22,7 @@
     {"text": "광화문 복덕방 사장님이요? 철이 공장장님 거래처라고 들었어요, 꼼꼼하시대요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.about_guide.1", "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
-    {"text": "명동 별이는 하늘 기장님 사촌 동생이죠. 섬을 다 걸어 보는 게 목표라니, 멋진 목표예요!", "emotion": "happy"}
+    {"text": "청계광장 별이는 하늘 기장님 사촌 동생이죠. 섬을 다 걸어 보는 게 목표라니, 멋진 목표예요!", "emotion": "happy"}
   ]},
   {"id": "stairs.building63.1", "kind": "reply", "topic": "building63", "says": ["63빌딩 어때?", "63빌딩 높아요?"], "keys": ["63빌딩", "63층", "육십삼"], "replies": [
     {"text": "63층 꼭대기에 전망대가 있어요! 맑은 날은 섬 끝까지 보여요.", "emotion": "happy"},

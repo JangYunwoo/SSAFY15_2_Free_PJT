@@ -105,7 +105,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   // 멀티캠퍼스 앞 철도 상판을 높여 보행 통과 공간 확보.
   //  · 2026-10-29 지도 정리: 경복궁 · 북악 팔각정 · 월드컵경기장 이동 · 은평한옥마을 · 서울역 삭제 · 외곽 순환도로 · 율곡로 · 성북 남북 길을 목표 지도대로
   //  · 올림픽공원 · 강동 정비소 201호를 지움 (올림픽공원 출입구 연결로가 빠짐)
-  assert.equal(planHash(map.transport), '33547cc9');
+  //  · 광화문광장을 큰길 바로 밑으로 올리고 앞에 청계천 물길 (옛 광장 자리 잔디 · 2호선이 그 옆을 땅 높이로 · 시청 정류장 자리를 직접)
+  assert.equal(planHash(map.transport), '6899848c');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

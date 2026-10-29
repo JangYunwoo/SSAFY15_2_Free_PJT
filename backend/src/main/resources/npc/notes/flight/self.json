@@ -4,7 +4,7 @@
     {"text": "김포 비행 기장, 하늘입니다. 이름과 일이 같아서 기억하기 쉬울 겁니다.", "emotion": "happy"},
     {"text": "김포 기장 하늘입니다. 등대지기 집 딸이라 하늘 보는 일이 익숙합니다.", "emotion": "neutral"},
     {"text": "이름은 하늘, 김포 하늘길 열두 해째입니다. 반갑습니다.", "emotion": "happy"},
-    {"text": "명동 별이의 사촌 언니, 하늘입니다. 별이보다는 조용한 편입니다.", "emotion": "neutral"}
+    {"text": "청계광장 별이의 사촌 언니, 하늘입니다. 별이보다는 조용한 편입니다.", "emotion": "neutral"}
   ]},
   {"id": "flight.age.1", "reveals": ["flight.age"], "topic": "age", "replies": [
     {"text": "서른둘입니다. 비행은 열두 해째입니다, 이상입니다.", "emotion": "neutral"},
@@ -16,7 +16,7 @@
   ]},
   {"id": "flight.family.1", "reveals": ["flight.family"], "topic": "family", "replies": [
     {"text": "아버지는 섬 동쪽 끝 바닷가 마을에서 등대를 지키십니다.", "emotion": "neutral"},
-    {"text": "명동 별이가 사촌 동생입니다. 저보다 걸음이 빠르고 계획은 느슨합니다.", "emotion": "happy"}
+    {"text": "청계광장 별이가 사촌 동생입니다. 저보다 걸음이 빠르고 계획은 느슨합니다.", "emotion": "happy"}
   ]},
   {"id": "flight.job.1", "reveals": ["flight.job"], "topic": "job", "replies": [
     {"text": "김포에서 비행기를 몹니다. 김포 하늘길을 열두 해째 날고 있습니다.", "emotion": "neutral"},
