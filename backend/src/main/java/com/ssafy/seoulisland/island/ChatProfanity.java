@@ -23,7 +23,7 @@ final class ChatProfanity {
     private static final Pattern KOREAN = separatedPattern(koreanTerms(), null);
     private static final Pattern WORDS = separatedPattern(TERMS.get("korean-word"), KOREAN_BOUNDARY);
     private static final Pattern LATIN = latinPattern();
-    private static final Pattern KOREAN_EXCEPTIONS = separatedPattern(Set.of("시발점", "시발역"), null);
+    private static final Pattern KOREAN_EXCEPTIONS = separatedPattern(Set.of("시발점", "시발역", "시바견", "시바이누", "시바개"), null);
     private static final Pattern BOJI_EXCEPTIONS = Pattern.compile(
             separated("보지") + "[\\p{Z}\\p{Cf}\\s]{0,12}(?:마|말|못|않)");
 
