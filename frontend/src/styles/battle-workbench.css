@@ -1,4 +1,4 @@
-/* Approved combination: W-2 crafting preview and W-1 practice cards inside the M-1 shell. */
+/* Workshop and practice share the palette; craft comparison rules stay below. */
 #miniOverlay>.battle-workbench {
   --workbench-safe:max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom));
   --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38;
@@ -106,3 +106,55 @@ body:has(.battle-launcher) #miniOverlay>.battle-workbench { max-height:calc(100d
   .battle-art-preview { padding:16px 16px 65px; min-height:190px; }
 }
 @media(prefers-reduced-motion:reduce) { .battle-workbench * { scroll-behavior:auto; transition:none; } }
+
+#miniOverlay>.battle-workbench[data-workshop-tab=craft] { width:min(1120px,calc(100% - var(--workbench-safe)*2)); padding:0; }
+.battle-workbench[data-workshop-tab=craft] .battle-workbench-header { margin:0; padding:18px 24px; }
+.battle-workbench[data-workshop-tab=craft] .battle-workbench-header h2 { font-size:1.65em; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-utilities { gap:8px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation { display:flex; flex-wrap:wrap; gap:6px; padding:0 24px 12px; border-bottom:1px solid var(--line); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation .btn { min-width:100px; padding:.55em 1em; border-color:transparent; background:transparent; box-shadow:none; font-size:.95em; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation [aria-current=page] { border:1px solid #d9ad5e; background:#ffdfa0; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-comparison { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.4fr); gap:20px; padding:18px 24px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-types { min-width:0; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-types>h3 { margin:0 0 12px; font-size:1.3em; line-height:1.4; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs { display:flex; flex-direction:column; gap:10px; margin:0; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs .btn { display:flex; flex:initial; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-radius:16px; background:#fffdf5; text-align:left; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs [aria-selected=true] { border:2px solid #b98936; padding:13px 15px; background:#fff0c9; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-type-copy { min-width:0; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-type-copy strong { display:block; font-size:1.2em; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs small { display:block; margin-top:3px; font-size:.78em; line-height:1.6; color:var(--sub); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-type-numbers { flex-shrink:0; text-align:right; font-size:.95em; font-variant-numeric:tabular-nums; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-panels { min-width:0; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-card { display:flex; flex-direction:column; gap:0; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:12px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading h3 { margin:0; font-size:1.3em; line-height:1.4; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading p { margin:0; color:var(--sub); font-size:.78em; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview { min-height:206px; padding:16px 16px 52px; border-radius:20px; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview-canvas { max-height:180px; width:90%; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview>img { width:75%; height:146px; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-status { bottom:12px; font-size:.78em; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-details { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-actions>.btn { flex:1 1 8em; min-width:0; font-size:1.1em; text-align:center; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-details>.btn { align-self:flex-start; width:auto; font-size:.8em; min-height:44px; background:transparent; box-shadow:none; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:12px 24px; border-top:1px solid var(--line); background:#fff6df; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-footer p { flex:1 1 20em; margin:0; font-size:.78em; color:var(--sub); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-footer .btn { font-size:.85em; }
+.battle-workbench[data-workshop-tab=craft] .battle-workbench-more { margin:0; padding:8px 24px 12px; }
+.battle-workbench[data-workshop-tab=craft] :is(.battle-asset-loading,.battle-error) { margin:12px 24px; }
+@media(max-width:760px) {
+  .battle-workbench[data-workshop-tab=craft] .battle-workbench-header { align-items:flex-start; gap:12px; padding:16px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-workbench-header>div { flex:1 1 10em; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-utilities { flex-wrap:wrap; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-navigation { padding:0 16px 10px; gap:2px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-navigation .btn { flex:1 1 5em; min-width:0; padding:.55em .5em; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-comparison { grid-template-columns:1fr; padding:16px; gap:18px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-footer { padding:12px 16px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-workbench-more { padding:8px 16px 12px; }
+}
+@media(min-width:761px) and (max-height:850px) {
+  .battle-workbench[data-workshop-tab=craft] .battle-workbench-header { padding:14px 24px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-comparison { padding:14px 24px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-art-preview { min-height:188px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-art-preview-canvas { max-height:150px; }
+}
