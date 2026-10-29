@@ -161,6 +161,6 @@ export class BattlePresentation{
   const geometries=new Set(),materials=new Set(),textures=new Set();
   for(const root of [this.world.group,...Object.values(this.world.prototypes),...Object.values(this.world.ammoVariants),...Object.values(this.world.guns).map(g=>g.mesh),this.zones?.root].filter(Boolean))root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [].concat(o.material||[])){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);for(const tex of m.userData.terrainMaps||[])textures.add(tex);}});
   for(const d of Object.values(this.fx?.definitions||{}))if(d.texture)textures.add(d.texture);
-  for(const set of [textures,materials,geometries])for(const resource of set)resource.dispose();this.bulletMaterial?.dispose();this.bulletGeometry?.dispose();this.fx?.geometry.dispose();this.world.group.removeFromParent();this.zones?.root.removeFromParent();
+  for(const set of [textures,materials,geometries])for(const resource of set)resource.dispose();this.bulletMaterial?.dispose();this.bulletGeometry?.dispose();this.fx?.dispose();this.world.group.removeFromParent();this.zones?.root.removeFromParent();
  }
 }
