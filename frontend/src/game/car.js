@@ -205,7 +205,7 @@ export class Car {
     return { x: this.pos.x + (rx * sx + hx * sz) * CAR_SCALE, y: this.root.position.y + sy * CAR_SCALE, z: this.pos.z + (rz * sx + hz * sz) * CAR_SCALE, heading: this.heading, speed: this.v, road, surface };
   }
 
-  // F1 자동 운전 (일직선): 목적지를 바로 보고 600km/h 까지 · 건물 · 바다 · 섬 무시 (fits 안 봄) · 남은 거리에 맞춰 멈춤
+  // F1 자동 운전 (일직선): 목적지를 바로 보고 3000km/h 까지 · 건물 · 바다 · 섬 무시 (fits 안 봄) · 남은 거리에 맞춰 멈춤
   flyTo(dt, t, goal) {
     const P = this.tpl.physics, stride = ACTOR * TRAVEL_SCALE;
     const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, remain = Math.hypot(dx, dz);

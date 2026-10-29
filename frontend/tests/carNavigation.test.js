@@ -83,10 +83,10 @@ test('auto-drive uses turbo for an F1 car while accelerating to its maximum spee
   assert.ok(keys.has('KeyW'));
   assert.ok(keys.has('ShiftLeft'));
   assert.ok(keys.has(F1_AUTO_SPEED));
-  assert.equal(F1_AUTO_TOP_SPEED_KMH, 600);
+  assert.equal(F1_AUTO_TOP_SPEED_KMH, 3000);
 });
 
-test('F1 auto-drive reaches 600 km/h on a long straight while staying on route and stopping', () => {
+test('F1 auto-drive reaches 3000 km/h on a long straight while staying on route and stopping', () => {
   const from = at(0.3), to = HONGDAE[1];
   const route = buildDriveRoute(map, from, to);
   assert.ok(route.ok);
