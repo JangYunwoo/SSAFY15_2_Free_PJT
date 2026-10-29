@@ -64,11 +64,12 @@ export async function createZones(heightAt){
  const wall=new THREE.Mesh(wallGeometry,new THREE.ShaderMaterial({vertexShader:cv,fragmentShader:cf,uniforms:currentUniforms,side:THREE.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true}));wall.frustumCulled=false;root.add(wall);
  const nextUniforms={nextCenterXZ:{value:new THREE.Vector2()},nextRadius:{value:75},lineWidth:{value:.24},dashLength:{value:1.2},gapLength:{value:.8},opacity:{value:.92}};
  const next=new THREE.Mesh(ringGeometry(),new THREE.ShaderMaterial({vertexShader:nv,fragmentShader:nf,uniforms:nextUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide}));next.frustumCulled=false;root.add(next);
- const line=new THREE.LineLoop(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#76a7b2',transparent:true,opacity:.85}));root.add(line);
+ const linePositions=new Float32Array(512*3),lineGeometry=new THREE.BufferGeometry(),linePositionAttribute=new THREE.BufferAttribute(linePositions,3).setUsage(THREE.DynamicDrawUsage);lineGeometry.setAttribute('position',linePositionAttribute);
+ const line=new THREE.LineLoop(lineGeometry,new THREE.LineBasicMaterial({color:'#76a7b2',transparent:true,opacity:.85}));line.frustumCulled=false;root.add(line);
  const update=(radius,nextRadius,center=[0,0],nextCenter=[0,0])=>{
   currentUniforms.radius.value=Math.max(.05,radius);currentUniforms.centerXZ.value.set(...center);nextUniforms.nextRadius.value=Math.max(.05,nextRadius);nextUniforms.nextCenterXZ.value.set(...nextCenter);wall.visible=line.visible=radius>.1;next.visible=nextRadius>.1;
   for(const [mesh,r,c,width]of [[wall,radius,center,0],[next,nextRadius,nextCenter,.24]]){const pos=mesh.geometry.attributes.position,uv=mesh.geometry.attributes.uv,attr=mesh.geometry.attributes.groundHeight;for(let i=0;i<pos.count;i++){const rr=r+(width?(uv.getY(i)-.5)*width:0);attr.setX(i,heightAt(c[0]+pos.getX(i)*rr,c[1]+pos.getZ(i)*rr));}attr.needsUpdate=true;}
-  const points=Array.from({length:512},(_,i)=>{const a=i/512*Math.PI*2,x=center[0]+Math.cos(a)*radius,z=center[1]+Math.sin(a)*radius;return new THREE.Vector3(x,heightAt(x,z)+.035,z);});const old=line.geometry;line.geometry=new THREE.BufferGeometry().setFromPoints(points);old.dispose();
+  for(let i=0;i<512;i++){const a=i/512*Math.PI*2,x=center[0]+Math.cos(a)*radius,z=center[1]+Math.sin(a)*radius,o=i*3;linePositions[o]=x;linePositions[o+1]=heightAt(x,z)+.035;linePositions[o+2]=z;}linePositionAttribute.needsUpdate=true;
  };
  update(110,75);return {root,update,tick:time=>{currentUniforms.time.value=time;},reduced:value=>{currentUniforms.effectStrength.value=value?.15:1;}};
 }
