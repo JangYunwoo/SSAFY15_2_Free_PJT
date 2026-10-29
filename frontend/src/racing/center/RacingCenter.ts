@@ -5,7 +5,7 @@ import type { RaceResult, RacingSession } from '../core/RacingSession';
 import { playerLabel } from '../core/playerName';
 import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
 import { CARS, customCar, findCar, type CarDefinition } from '../vehicle/cars';
-import { offeredTracks, tierTracks } from '../world/tracks';
+import { casualTracks, isRecordTrack, offeredTracks, tierTracks } from '../world/tracks';
 import { dailyTrackId, kstDate, randomTrackId, TRACK_RULES } from '../world/TrackGenerator';
 import { DIAMOND_ASSISTS, findTier, TIERS, type AssistProfileId, type TierId } from '../tiers';
 import { adjustStat, drivingPreset, DRIVING_PRESETS, loadBuild, mergeBuilds, recommendStats, saveBuild, shapeOfMesh, STAT_DEFS, STAT_RULES, type CarBuild, type DrawnShape, type DrivingPresetId, type StatId, type Stats } from '../stats';
@@ -545,7 +545,7 @@ export class RacingCenter {
         return `<div class="rc-modes">
             ${card('mode:race', '🏁 기본 레이스', '클래스 · 차 · 맵을 골라 AI와 레이스 · 기록과 경험치', s.mode === 'race' ? 'selected' : '')}
             ${card('mode:arcade', '🎮 아케이드', '모든 클래스 · 공격 아이템 · 수리 · 완주 경험치', s.mode === 'arcade' ? 'selected' : '')}
-          </div>${s.mode === 'arcade' ? '<p class="rc-note">10m마다 아이템. E로 사용, 빈손일 때 Shift로 펑크 수리. 미사일 · 스파이크 · 박격포를 피하세요.</p>' : ''}${next(this.flow === 'unified' ? 'class' : 'car')}`;
+          </div>${s.mode === 'arcade' ? '<p class="rc-note">코너를 빠져나온 직선에 아이템 상자 줄 (약 8초마다). E로 사용, 빈손일 때 Shift로 펑크 수리. 미사일 · 스파이크 · 박격포를 피하세요.</p>' : ''}${next(this.flow === 'unified' ? 'class' : 'car')}`;
       case 'class':
         return this.classBody();
       case 'design':
@@ -608,7 +608,7 @@ export class RacingCenter {
       return `<aside class="rc-map-focus rc-map-plain" aria-live="polite"><div><small>${s.map === 'random' ? `시드 ${s.seed}` : kstDate()}</small><h2>${s.map === 'random' ? '🎲 랜덤 맵' : '📅 오늘의 서킷'}</h2>
         <p>${lo}~${hi} km · 출발하면 코스가 만들어져요</p><p class="rc-tags"><span>${esc(t.name)} 맞춤</span></p></div></aside>`;
     }
-    const track = offeredTracks(s.tier).find((x) => x.id === s.trackId);
+    const track = casualTracks(s.tier).find((x) => x.id === s.trackId);
     const info = track ? INFO[track.id] : null;
     if (!track || !info) return '';
     const pts = info.outline.map(([x, z]) => `${(8 + x * 84).toFixed(1)},${(8 + z * 84).toFixed(1)}`).join(' ');
@@ -623,7 +623,7 @@ export class RacingCenter {
       <svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts}"/><circle cx="${(8 + info.outline[0][0] * 84).toFixed(1)}" cy="${(8 + info.outline[0][1] * 84).toFixed(1)}" r="3"/></svg>
       <div><small>${esc(track.location)}</small><h2>${esc(track.name.replace(/\s*역방향$/, ''))}${dirTag}</h2>
       <p class="rc-facts"><span><b>${info.km}</b> km</span><span>코너 <b>${info.corners}</b></span><span>예상 랩 <b>${lap ? formatTime(lap) : '—'}</b></span></p>
-      <p class="rc-tags"><span>${CHARACTER[info.character]}</span><span>${OVERTAKE[info.overtaking]}</span><span>난이도 ${'★'.repeat(info.difficulty)}${'☆'.repeat(5 - info.difficulty)}</span></p>
+      <p class="rc-tags"><span>${CHARACTER[info.character]}</span><span>${OVERTAKE[info.overtaking]}</span><span>난이도 ${'★'.repeat(info.difficulty)}${'☆'.repeat(5 - info.difficulty)}</span>${isRecordTrack(s.tier, track.id) ? '' : '<span>연습 · 아케이드 전용 (기록 없음)</span>'}</p>
       <button type="button" class="rc-chip" data-act="preset:${preset}">추천 스탯 «${presetName}» 바로 적용</button></div>
     </aside>`;
   }
@@ -767,7 +767,7 @@ export class RacingCenter {
    */
   private courseCards(act: 'track' | 'rpick', chosen: boolean): string {
     const s = this.selection;
-    const tracks = offeredTracks(s.tier);
+    const tracks = act === 'rpick' ? offeredTracks(s.tier) : this.soloTracks();
     const groups: { base: string; fwd?: (typeof tracks)[number]; rev?: (typeof tracks)[number] }[] = [];
     for (const t of tracks) {
       const base = t.id.replace(/-rev$/, '');
@@ -850,7 +850,7 @@ export class RacingCenter {
     s.carId = typeof v.carId === 'string' && classCarIds(s.tier).includes(v.carId) ? v.carId : tierCars(s.tier)[0].id;
     // 예전 카트 블록 서킷 (정방향 · 역방향)은 같은 구의 새 코스로 (실제 서킷 모양으로 바뀌며 id 가 …-v2)
     const saved = typeof v.trackId === 'string' ? v.trackId.replace(/^(seoul-isl-kart-[a-z]+)(-rev)?$/, '$1-v2') : null;
-    s.trackId = saved && offeredTracks(s.tier).some((t) => t.id === saved) ? saved : offeredTracks(s.tier)[0].id;
+    s.trackId = saved && casualTracks(s.tier).some((t) => t.id === saved) ? saved : offeredTracks(s.tier)[0].id;
     if (v.map === 'track' || v.map === 'daily') s.map = v.map;
     if (typeof v.laps === 'number' && LAP_OPTIONS.includes(v.laps)) s.laps = v.laps;
     if (typeof v.ai === 'number' && AI_OPTIONS.includes(v.ai)) s.ai = v.ai;
@@ -1100,8 +1100,13 @@ export class RacingCenter {
 
   /** 티어를 바꾸면 그 티어 실제 맵 목록 안의 맵으로 (실버 · 골드 서울, 플래티넘 · 다이아 F1). */
   private fitTrack(): void {
-    const list = offeredTracks(this.selection.tier);
+    const list = casualTracks(this.selection.tier);
     if (!list.some((t) => t.id === this.selection.trackId)) this.selection.trackId = list[0].id;
+  }
+
+  /** 혼자 맵 고르기 목록: 연습 · AI 레이스 · 아케이드 = casual 포함, 랭크전 = 서버 맵(offer)만. */
+  private soloTracks(): ReturnType<typeof offeredTracks> {
+    return this.selection.mode === 'ranked' ? offeredTracks(this.selection.tier) : casualTracks(this.selection.tier);
   }
 
   private statLine(): string {
@@ -1327,6 +1332,11 @@ export class RacingCenter {
     const s = this.selection;
     this.finished = false;
     if (s.mode !== 'race' || !this.member()) return null;
+    // 다른 클래스 코스(maps.json casual): 서버 기준 랩이 없어 기록하지 않음 (AI 는 화면 속 실력 그대로)
+    if (s.map === 'track' && !isRecordTrack(s.tier, mapId)) {
+      this.record = { raceId: randomId(), state: 'off', message: '연습 · 아케이드 전용 맵' };
+      return null;
+    }
     if (s.map === 'random') {
       try {
         if (!(await loadSeedPool(s.tier)).seeds.some((x) => x.seed === s.seed)) return null; // 풀 밖 시드: 연습 · 친선만
@@ -1615,7 +1625,7 @@ export class RacingCenter {
     // 공통 흐름: 클래스 화면에서 고른 클래스 (랭크방은 classChoices 가 내 랭크 티어로 잠금)
     const tier = ranked ? this.profile?.tier ?? this.selection.tier : this.flow === 'unified' ? this.selection.tier : this.multi.tier;
     const s = this.selection;
-    const mapId = d.map === 'pick' && s.tier === tier ? (s.map === 'daily' && !ranked ? dailyTrackId(tier) : s.map === 'track' ? s.trackId : undefined) : undefined;
+    const mapId = d.map === 'pick' && s.tier === tier ? (s.map === 'daily' && !ranked ? dailyTrackId(tier) : s.map === 'track' && offeredTracks(tier).some((t) => t.id === s.trackId) ? s.trackId : undefined) : undefined; // 혼자 전용 맵(casual)은 방에 못 씀
     return { kind: d.kind, tier, capacity: d.capacity, laps: d.laps, aiFill: !ranked && d.aiFill, mapId, ...this.carBody(tier) };
   }
 
