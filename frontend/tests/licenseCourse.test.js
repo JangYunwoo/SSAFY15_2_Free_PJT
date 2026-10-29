@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSE, COURSE_LEN, ROAD_W, S_W, SLOPE, SLOPE_STOP_Z, CROSS, PARKING, YARD, onCourse, slopeHeight } from '../src/game/licenseYard.js';
 
+test('tree clearance covers the driving course, entrance and parking without covering the garden', () => {
+  for (const [x, z] of COURSE) assert.ok(onCourse(x, z, 0.5), `${x},${z}`);
+  assert.ok(onCourse(CROSS.entryX + 0.4, CROSS.z, 0.5));
+  assert.ok(onCourse(PARKING.x0 - 0.4, PARKING.zs[1], 0.5));
+  assert.ok(!onCourse(40, -104, 0.5));
+  assert.ok(!onCourse(38, -118, 0.5));
+});
+
 // 게임 차 (car.js 기본 템플릿 × ACTOR): 폭 0.75 · 길이 1.3칸 · 천천히 돌 때 회전 반경 약 1.2칸
 const CAR_W = 0.75, MIN_TURN_R = 1.2;
 
