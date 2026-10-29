@@ -31,14 +31,17 @@ class BattleLobbyTest {
         assertThat(row.path("roomName").asText()).isEqualTo("같이 한 판");assertThat(row.path("readyCount").asInt()).isEqualTo(1);
         assertThat(row.path("connectedCount").asInt()).isEqualTo(1);assertThat(row.path("minPlayers").asInt()).isEqualTo(4);assertThat(row.path("maxPlayers").asInt()).isEqualTo(8);assertThat(row.has("joinCode")).isFalse();
     }
-    @Test void customRequiresEveryPlayersReadinessAndNeverAutoStarts(){
+    @Test void customRequiresEveryPlayersReadinessAndNeverAutoStarts()throws Exception{
         var host=player();var r=create(host,"public");long now=System.currentTimeMillis();
         for(int i=0;i<3;i++)service.join(player(),r.id,null);
         for(var p:r.players.values()){r.attach(p.id,"s"+p.id,now);r.ready(p.id,true);}
         assertThat(r.canStart()).isTrue();r.lastStep=now-100_000;service.tick();assertThat(r.phase).isEqualTo("waiting");
         var peer=r.players.values().stream().filter(p->!p.id.equals(host.playerId())).findFirst().orElseThrow();r.ready(peer.id,false);
         assertThat(r.canStart()).isFalse();assertThatThrownBy(()->service.start(r,now)).hasMessageContaining("준비");
-        r.ready(peer.id,true);service.start(r,now);assertThat(r.phase).isEqualTo("countdown");verify(store).started(r);
+        r.ready(peer.id,true);var started=service.start(r,now);
+        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+        while(!started.isDone()&&System.nanoTime()<deadline){service.tickAt(now);Thread.sleep(1);}
+        started.get(1,java.util.concurrent.TimeUnit.SECONDS);assertThat(r.phase).isEqualTo("countdown");verify(store).startedSnapshot(BattleStore.startOf(r));
         assertThatThrownBy(()->r.ready(peer.id,false)).hasMessageContaining("대기실");
         assertThatThrownBy(()->service.join(player(),r.id,null)).hasMessageContaining("이미 시작");
         assertThatThrownBy(()->service.joinCode(player(),r.joinCode,null)).hasMessageContaining("이미 시작");
@@ -55,7 +58,7 @@ class BattleLobbyTest {
     @Test void anOldCustomLobbyStillRequiresTheHostsExplicitStart(){
         long now=System.currentTimeMillis();var r=new BattleMatch(now-60_000,new Random(31));r.lobbyMode="custom";service.rooms.put(r.id,r);
         for(int i=0;i<4;i++){var p=player();r.join(p.playerId(),p.nickname(),mapper.readTree("{}"),null,now);r.attach(p.playerId(),"old-room-"+i,now);r.ready(p.playerId(),true);}
-        assertThat(r.canStart()).isTrue();service.tick();assertThat(r.phase).isEqualTo("waiting");verify(store,never()).started(any());
+        assertThat(r.canStart()).isTrue();service.tick();assertThat(r.phase).isEqualTo("waiting");verify(store,never()).startedSnapshot(any());
     }
     @Test void hostLeavesTransfersAuthorityAndOnePlayerCannotJoinTwoLiveRooms(){
         var host=player();var first=create(host,"public");var peer=player();service.join(peer,first.id,null);

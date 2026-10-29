@@ -51,7 +51,14 @@ class BattleMultiplayerTransportTest {
         void send(int index,String json){sockets.get(index).sendText(json,true).join();}
         void waitFor(BooleanSupplier condition)throws Exception{long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);while(System.nanoTime()<deadline){synchronized(room){if(condition.getAsBoolean())return;}Thread.sleep(10);}throw new AssertionError("Server condition did not settle");}
         void prepare()throws Exception{for(int i=0;i<4;i++)send(i,"{\"t\":\"ready\",\"ready\":true}");waitFor(()->room.players.values().stream().allMatch(p->p.ready));}
-        void play()throws Exception{prepare();send(0,"{\"t\":\"start\"}");waitFor(()->room.phase.equals("countdown"));synchronized(room){room.startsAt=System.currentTimeMillis()-100;room.lastBroadcast=0;}service.tick();assertThat(room.phase).isEqualTo("playing");}
+        void play()throws Exception{
+            prepare();send(0,"{\"t\":\"start\"}");
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            while(System.nanoTime()<deadline){service.tick();synchronized(room){if(room.phase.equals("countdown"))break;}Thread.sleep(10);}
+            assertThat(room.phase).isEqualTo("countdown");
+            synchronized(room){room.startsAt=System.currentTimeMillis()-100;room.lastBroadcast=0;}
+            service.tick();assertThat(room.phase).isEqualTo("playing");
+        }
         JsonNode nextState(int index,Predicate<JsonNode> roomMatch)throws Exception{return inboxes.get(index).until(mapper,n->n.path("t").asText().equals("state")&&roomMatch.test(n.path("room"))).path("room");}
         public void close()throws Exception{for(var socket:sockets)socket.abort();tomcat.stop();tomcat.destroy();spring.close();}
     }

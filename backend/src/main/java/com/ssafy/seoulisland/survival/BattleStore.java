@@ -10,6 +10,25 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class BattleStore {
+    public record Start(UUID id,String ruleVersion) {}
+    public record Row(UUID playerId,int placement,int kills,long damage,double survived) {}
+    public record Result(UUID id,List<Row> rows) {
+        public Result { rows=List.copyOf(rows); }
+    }
+    static Start startOf(BattleMatch match){
+        synchronized(match){
+            BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
+            return new Start(match.id,BattleRules.DATA.path("version").asText());
+        }
+    }
+    static Result resultOf(BattleMatch match){
+        synchronized(match){
+            BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
+            List<Row> rows=new ArrayList<>(match.players.size());
+            for(BattleMatch.Fighter p:match.players.values())rows.add(new Row(p.id,Math.max(1,p.placement),p.kills,Math.round(p.damage),p.survived));
+            return new Result(match.id,rows);
+        }
+    }
     private final JdbcClient db;
     private final JsonMapper mapper;
     final UUID runId=UUID.randomUUID();
@@ -69,26 +88,24 @@ public class BattleStore {
         return artworks(player);
     }
     @Transactional
-    public void started(BattleMatch match){
-        BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
-        int changed=db.sql("UPDATE battle_matches SET status='playing',server_run_id=:run,started_at=now(),finished_at=NULL WHERE id=:id AND status<>'finished'").param("id",match.id).param("run",runId).update();
+    public void startedSnapshot(Start match){
+        int changed=db.sql("UPDATE battle_matches SET status='playing',server_run_id=:run,started_at=now(),finished_at=NULL WHERE id=:id AND status<>'finished'").param("id",match.id()).param("run",runId).update();
         if(changed==0)changed=db.sql("INSERT INTO battle_matches(id,rule_version,server_run_id,status) VALUES(:id,:v,:run,'playing') ON CONFLICT DO NOTHING")
-          .param("id",match.id).param("v",BattleRules.DATA.path("version").asText()).param("run",runId).update();
+          .param("id",match.id()).param("v",match.ruleVersion()).param("run",runId).update();
         BattleMatch.require(changed==1,"이미 확정된 경기는 다시 시작할 수 없어요");
     }
     @Transactional
     public void aborted(UUID id){db.sql("UPDATE battle_matches SET status='aborted',finished_at=now() WHERE id=:id AND status='playing'").param("id",id).update();}
     @Transactional
-    public void finished(BattleMatch match){
-        BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
-        String status=db.sql("SELECT status FROM battle_matches WHERE id=:id FOR UPDATE").param("id",match.id).query(String.class).single();
+    public void finishedSnapshot(Result match){
+        String status=db.sql("SELECT status FROM battle_matches WHERE id=:id FOR UPDATE").param("id",match.id()).query(String.class).single();
         if(status.equals("finished"))return;
         BattleMatch.require(status.equals("playing"),"종료된 경기를 다시 확정할 수 없어요");
-        for(BattleMatch.Fighter p:match.players.values()){
+        for(Row p:match.rows()){
             db.sql("INSERT INTO battle_results(match_id,player_id,placement,kills,damage,survived) VALUES(:m,:p,:rank,:kills,:damage,:time) ON CONFLICT DO NOTHING")
-              .param("m",match.id).param("p",p.id).param("rank",Math.max(1,p.placement)).param("kills",p.kills).param("damage",Math.round(p.damage)).param("time",p.survived).update();
+              .param("m",match.id()).param("p",p.playerId()).param("rank",p.placement()).param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).update();
         }
-        db.sql("UPDATE battle_matches SET status='finished',finished_at=now() WHERE id=:id").param("id",match.id).update();
+        db.sql("UPDATE battle_matches SET status='finished',finished_at=now() WHERE id=:id").param("id",match.id()).update();
     }
     public Object history(UUID player){
         return db.sql("SELECT r.match_id,r.placement,r.kills,r.damage,r.survived,m.finished_at FROM battle_results r JOIN battle_matches m ON m.id=r.match_id WHERE r.player_id=:p AND m.status='finished' ORDER BY m.finished_at DESC LIMIT 20").param("p",player).query().listOfRows();
