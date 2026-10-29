@@ -1,7 +1,6 @@
 package com.ssafy.seoulisland.admin.report;
 
 import com.ssafy.seoulisland.island.IslandChatLog;
-import com.ssafy.seoulisland.island.LayaChatModerator;
 import java.time.Instant;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -24,13 +23,10 @@ public class AutomaticChatReportService {
     }
 
     @Transactional
-    public void report(UUID messageId, IslandChatLog.Line line, LayaChatModerator.Decision decision) {
+    public void report(UUID messageId, IslandChatLog.Line line, String censoredText) {
         Map<String, Object> moderation = new LinkedHashMap<>();
-        moderation.put("provider", "LAYA");
-        moderation.put("model", decision.model());
-        moderation.put("modelAvailable", decision.probability() != null);
-        if (decision.probability() != null) moderation.put("probability", decision.probability());
-        moderation.put("basis", decision.basis());
+        moderation.put("provider", "PROFANITY");
+        moderation.put("basis", "PROFANITY_RULE");
         moderation.put("messageId", messageId);
         Map<String, Object> evidence = Map.of(
                 "capturedAt", Instant.ofEpochMilli(line.at()).toString(),
@@ -38,12 +34,14 @@ public class AutomaticChatReportService {
                         "nickname", line.name(), "place", line.place()),
                 "chat", List.of(Map.of("at", Instant.ofEpochMilli(line.at()).toString(),
                         "who", "TARGET", "name", line.name(), "place", line.place(), "text", line.text())),
+                "publicChat", List.of(Map.of("at", Instant.ofEpochMilli(line.at()).toString(),
+                        "who", "TARGET", "name", line.name(), "place", line.place(), "text", censoredText)),
                 "context", List.of(),
                 "moderation", moderation);
         db.sql("""
                 INSERT INTO player_reports
                     (id, reporter_player_id, target_player_id, type, description, evidence, place, source)
-                VALUES (?, NULL, ?, 'ABUSE', 'Laya 채팅 검열: 욕설 자동 신고', ?::jsonb, ?, 'LAYA')
+                VALUES (?, NULL, ?, 'ABUSE', '욕설 필터 자동 신고', ?::jsonb, ?, 'PROFANITY')
                 ON CONFLICT (id) DO NOTHING
                 """).params(messageId, line.playerId(), json.writeValueAsString(evidence), line.place()).update();
     }

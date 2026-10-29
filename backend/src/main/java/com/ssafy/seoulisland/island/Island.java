@@ -15,10 +15,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
@@ -222,20 +218,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 신고 증거용 채팅 메모리 (S4). 테스트에서 직접 만들면 혼자 쓰는 것 */
     private IslandChatLog chatLog = new IslandChatLog();
 
-    private LayaChatModerator moderator;
     private com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports;
-    private final Set<Resident> pendingChats = new java.util.HashSet<>();
-    private final ExecutorService chatChecks = new ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS,
-            new ArrayBlockingQueue<>(100), task -> {
-                Thread thread = new Thread(task, "chat-moderation");
-                thread.setDaemon(true);
-                return thread;
-            });
 
     @Autowired
-    void moderation(LayaChatModerator moderator,
-            com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports) {
-        this.moderator = moderator;
+    void moderation(com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports) {
         this.automaticReports = automaticReports;
     }
 
@@ -312,7 +298,6 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     @PreDestroy
     void stopSender() {
-        chatChecks.shutdownNow();
         sender.shutdownNow();
     }
 
@@ -1159,48 +1144,19 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         String place = r.place;
         if (place.startsWith("space:")
                 && !propertyVisits.present(r.member.playerId(), UUID.fromString(place.substring(6)))) return;
-        if (moderator != null && moderator.enabled()) {
-            if (!pendingChats.add(r)) {
-                send(r, Map.of("t", "muted", "message", "앞선 채팅을 확인 중이에요. 잠시 뒤에 다시 보내 주세요."));
+        ChatProfanity.Result result = ChatProfanity.censor(text);
+        if (result.abusive()) {
+            IslandChatLog.Line original = new IslandChatLog.Line(
+                    r.member.playerId(), r.id, r.name, place, text, now);
+            try {
+                automaticReports.report(UUID.randomUUID(), original, result.censored());
+            } catch (RuntimeException failure) {
+                log.warn("Chat profanity report failed: {}", failure.getClass().getSimpleName());
+                send(r, Map.of("t", "muted", "message", "채팅을 확인하지 못했어요. 잠시 뒤에 다시 보내 주세요."));
                 return;
             }
-            IslandChatLog.Line line = new IslandChatLog.Line(r.member.playerId(), r.id, r.name, place, text, now);
-            try {
-                chatChecks.execute(() -> moderateChat(r, line));
-            } catch (RejectedExecutionException busy) {
-                pendingChats.remove(r);
-                send(r, Map.of("t", "muted", "message", "채팅 확인이 밀리고 있어요. 잠시 뒤에 다시 보내 주세요."));
-            }
-            return;
         }
-        publishChat(r, text, now);
-    }
-
-    /** 네트워크와 DB 작업은 섬 잠금 밖에서, 전달은 장소·제재를 다시 확인한 뒤 실행한다. */
-    private void moderateChat(Resident r, IslandChatLog.Line line) {
-        try {
-            LayaChatModerator.Decision decision = moderator.classify(line.text());
-            if (decision.abusive()) automaticReports.report(UUID.randomUUID(), line, decision);
-            synchronized (this) {
-                if (residents.containsValue(r) && r.joined && line.place().equals(r.place) && chatRefusal(r) == null) {
-                    if (!r.place.startsWith("space:")
-                            || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6)))) {
-                        // 원문은 신고 증거 메모리에만 보관한다. 공개 기록에는 검열된 문구만 들어간다.
-                        chatLog.record(line);
-                        publishChat(r, decision.abusive() ? LayaChatModerator.CENSORED : line.text(), line.at(), false);
-                    }
-                }
-            }
-        } catch (Exception failure) {
-            log.warn("Chat moderation failed: {}", failure.getClass().getSimpleName());
-            synchronized (this) {
-                if (residents.containsValue(r) && r.joined) {
-                    send(r, Map.of("t", "muted", "message", "채팅을 확인하지 못했어요. 잠시 뒤에 다시 보내 주세요."));
-                }
-            }
-        } finally {
-            synchronized (this) { pendingChats.remove(r); }
-        }
+        publishChat(r, result.censored(), now);
     }
 
     private void publishChat(Resident r, String text, long now) {

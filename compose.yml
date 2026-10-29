@@ -2,22 +2,6 @@
 # (Spring Boot·프론트·AI Worker 는 호스트에서 실행)
 # 비밀번호·키는 프로젝트 루트 .env 에서 읽는다 (예시: .env.example). .env 는 Git 에 올리지 않는다.
 services:
-  # 일반 채팅·집 안 채팅 욕설 판정. 처음 기동할 때 Hugging Face 모델을 받는다.
-  laya:
-    build: ./chat-moderation
-    restart: unless-stopped
-    environment:
-      LAYA_API_KEY: ${LAYA_API_KEY:-}
-    ports:
-      - "127.0.0.1:8791:8791"
-    volumes:
-      - laya-cache:/root/.cache/huggingface
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8791/health', timeout=4)"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10m
   postgres:
     image: postgres:16
     container_name: seoulisland-postgres
@@ -90,8 +74,6 @@ services:
       - npc-voice-cache:/root/.cache
 
 volumes:
-  laya-cache:
-    name: seoulisland-laya-cache
   postgres-data:
     name: seoulisland-postgres-data
   objectstorage-data:
