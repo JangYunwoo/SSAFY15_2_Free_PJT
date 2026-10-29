@@ -2476,7 +2476,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!taxi.riding && !car.driving) {
       const gy = world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z); // 고가 승강장·계단 위면 그 높이
       if (airborne) {
+        const previousY = player.position.y;
         vy -= 26 * PERSON * dt; player.position.y += vy * dt;
+        const ceiling = world.walkCeiling?.(player.position.x, player.position.z) ?? Infinity;
+        if (vy > 0 && player.position.y > ceiling) { player.position.y = Math.max(previousY, ceiling); vy = 0; }
         if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }
       } else player.position.y = gy;
       player.visible = true;
