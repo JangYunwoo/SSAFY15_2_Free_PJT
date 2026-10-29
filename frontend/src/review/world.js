@@ -86,9 +86,11 @@ export function treeLodChanges(placements,states,camera,distance=38,changed=[]){
 export function scatterChunks(group,geometry,material,placements,name){
  const meshes=[];
  for(const cell of spatialChunks(placements)){const mesh=new THREE.InstancedMesh(geometry,material,cell.placements.length);mesh.name=`${name}/cell-${cell.key}`;mesh.userData.spatialChunk=cell.key;
-  cell.placements.forEach((p,i)=>{quaternion.setFromAxisAngle(UP,p.rotationY||0);tmpScale.set(...(Array.isArray(p.scale)?p.scale:[p.scale,p.scale,p.scale]));matrix.compose(tmpPosition.set(p.x,p.y,p.z),quaternion,tmpScale);mesh.setMatrixAt(i,matrix);if(p.color)mesh.setColorAt(i,tmpColor.setHSL(...p.color));});mesh.computeBoundingSphere();group.add(mesh);meshes.push(mesh);
+  cell.placements.forEach((p,i)=>{quaternion.setFromAxisAngle(UP,p.rotationY||0);tmpScale.set(...(Array.isArray(p.scale)?p.scale:[p.scale,p.scale,p.scale]));matrix.compose(tmpPosition.set(p.x,p.y,p.z),quaternion,tmpScale);mesh.setMatrixAt(i,matrix);if(p.color)mesh.setColorAt(i,tmpColor.setHSL(...p.color));});mesh.userData.fullCount=cell.placements.length;mesh.computeBoundingSphere();group.add(mesh);meshes.push(mesh);
  }return meshes;
 }
+
+export function applyScatterDensity(meshes,density=1){for(const mesh of meshes)mesh.count=Math.max(0,Math.min(mesh.userData.fullCount,Math.ceil(mesh.userData.fullCount*density)));}
 
 async function stamp(group,texture,x,z,width,depth,heightAt){
  const geometry=new THREE.PlaneGeometry(width,depth,12,12);geometry.rotateX(-Math.PI/2);
@@ -114,9 +116,9 @@ function makeScatter(group,layout,heights){
   accepted.push({x,z,y:heights.heightAt(x,z),rotationY:rand()*Math.PI,scale:.4+rand()*.8});
  }
  for(const p of accepted)p.color=[.17+rand()*.05,.12+rand()*.13,.20+rand()*.12];
- scatterChunks(group,grassGeometry,new THREE.MeshStandardMaterial({color:'#72734c',roughness:.97,side:THREE.DoubleSide}),accepted,'Display-only shoulder grass');
+ const grass=scatterChunks(group,grassGeometry,new THREE.MeshStandardMaterial({color:'#72734c',roughness:.97,side:THREE.DoubleSide}),accepted,'Display-only shoulder grass');
  const rocks=[];for(let i=0;i<500;i++){const x=(rand()-.5)*212,z=(rand()-.5)*212,s=(layout.environment?.pois||[]).some(p=>Math.abs(x-p.x)<p.width/2&&Math.abs(z-p.z)<p.depth/2)?0:.025+rand()*.09;rocks.push({x,z,y:heights.heightAt(x,z)+s*.35,rotationY:rand()*6.28,scale:[s,s*.55,s*.8]});}
- scatterChunks(group,new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#888373',roughness:.95}),rocks,'Display-only loose gravel');
+ const gravel=scatterChunks(group,new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#888373',roughness:.95}),rocks,'Display-only loose gravel');return [...grass,...gravel];
 }
 
 export async function createWorld(renderer,onProgress=()=>{},{populateLoot=true}={}){
@@ -159,11 +161,11 @@ export async function createWorld(renderer,onProgress=()=>{},{populateLoot=true}
  }
  if(populateLoot)for(const [type,kind]of [['heal','heal'],['chip','chip']])instances(group,prototypes[kind],layout.sampleLoot.filter(i=>i.type===type).map(i=>({...i,y:heights.heightAt(i.x,i.z)+.012})),kind);
  await Promise.all([...layout.spawns.map(p=>stamp(group,p.texture,p.positionXZ[0],p.positionXZ[1],2,2,heights.heightAt)),stamp(group,'textures/supply_pad_basecolor.png',0,8,4,4,heights.heightAt)]);
- makeScatter(group,layout,heights);
+ const scatter=makeScatter(group,layout,heights);
  const colliders=new THREE.Group();colliders.name='Authoritative cover footprints, shown on display terrain';colliders.visible=false;
  for(const c of layout.covers){const helper=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(c.width,c.height,c.depth)),new THREE.LineBasicMaterial({color:'#e6b85c'}));helper.position.set(c.x,c.y+c.height/2,c.z);colliders.add(helper);}group.add(colliders);
  for(const c of layout.blockers||[]){const helper=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(c.width,c.height,c.depth)),new THREE.LineBasicMaterial({color:c.kind==='building'?'#dcaa67':'#76a7b2',transparent:true,opacity:.6}));helper.position.set(c.x,c.baseY+c.height/2,c.z);colliders.add(helper);}
  const supply=prototypes.supply.clone(true);supply.position.set(0,layout.supply.y+.02,8);supply.visible=false;
  supply.traverse(obj=>{if(obj.isMesh){obj.material=obj.material.clone();obj.material.transparent=true;obj.material.opacity=.45;obj.material.depthWrite=false;}});group.add(supply);
- return {group,terrain,prototypes,ammoVariants,guns,arts,layout,field,manifest,heights,colliders,supply,coverMeshes,updateEnvironment};
+ return {group,terrain,prototypes,ammoVariants,guns,arts,layout,field,manifest,heights,colliders,supply,coverMeshes,updateEnvironment,setQuality:profile=>applyScatterDensity(scatter,profile?.scatter??1)};
 }

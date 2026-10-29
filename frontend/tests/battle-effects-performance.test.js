@@ -21,3 +21,9 @@ test('battle tracers reuse meshes and keep one shared material',()=>{
  fx.tracer(new THREE.Vector3(),new THREE.Vector3(0,0,1));assert.equal(fx.tracers[0].mesh,mesh);assert.equal(fx.tracers[0].mesh.material,material);assert.equal(fx.tracerPool.length,0);
  fx.dispose();assert.equal(fx.scene.children.length,0);
 });
+
+test('low battle quality bounds sprite and tracer work without disabling feedback',()=>{
+ const fx=effects(),position=new THREE.Vector3(),direction=new THREE.Vector3(1,0,0);fx.setBudget(.5);
+ for(let i=0;i<20;i++)fx.spawn('spark',position,{duration:1000});assert.equal(fx.active.length,8);
+ for(let i=0;i<40;i++)fx.tracer(position,direction);assert.equal(fx.tracers.length,32);fx.dispose();
+});

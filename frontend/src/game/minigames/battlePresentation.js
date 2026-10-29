@@ -38,6 +38,7 @@ export class BattlePresentation{
   this.game.scene.add(world.group,zones.root);this.ready=true;progress('새 지형과 P0 에셋 준비 완료');
  }
  async enableSound(){if(!this.ready)return;try{await this.audio.enable();this.sound=true;await Promise.allSettled(WEAPON_SOUND_IDS.map(id=>this.audio.buffer(id)));}catch{this.sound=false;}}
+ setQuality(profile={}){const key=(profile.scatter??1)+':'+(profile.effects??1);if(this.qualityKey===key)return;this.combat.setBudget(profile.effects??1);if(!this.world||!this.fx)return;this.qualityKey=key;this.world.setQuality(profile);this.fx.setBudget(profile.effects??1);}
  play(id,options){this.audio?.play(id,options).catch(()=>{});}
  connectionChanged(status){if(status==='online')return;this.weaponAudio?.stop();this.spatialAudio?.suspend();this.audio?.stop();this.heardCue=null;}
  clear(){this.spatialAudio?.clear();this.weaponAudio?.stop();this.fx?.cancel();this.combat.clear();this.lastTick=null;this.hitUntil=0;this.game.hitUntil=0;this.damageFrom=null;this.audio?.stop();if(this.game.avatar)resetPresentationPose(this.game.avatar,true);if(this.game.firstPack)this.game.firstPack.visible=false;for(const c of this.corpses){c.avatar.dispose();c.avatar.root.removeFromParent();}this.corpses=[];this.states.clear();this.lastEffect=0;this.lastSound=0;this.lastRoom=null;this.lastPhase=null;this.supplyCount=0;this.warning=false;this.beaconAt=0;this.countTick=null;this.zoneWarning=null;if(this.world)this.world.supply.visible=false;if(this.zones)this.zones.root.visible=false;}
