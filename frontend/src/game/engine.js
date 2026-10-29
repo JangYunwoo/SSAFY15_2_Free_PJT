@@ -1932,7 +1932,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           : openShopPanel(interior.info.panel)),
       });
     }
-    else if (n.kind === 'closet') openShopPanel('wardrobe');
+    else if (n.kind === 'closet') {
+      if (!interior.canEdit) { toast('다른 사람 집 옷장은 열 수 없어요'); return; }
+      openShopPanel('wardrobe');
+    }
     else if (n.kind === 'stairs') goHomeFloor(n.to);
     else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
   }

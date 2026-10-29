@@ -382,7 +382,8 @@ export class Interior {
     box(0.02, 1.9, 0.02, '#a8743f', cx, 1.05, cz + 0.36, S);
     for (const sx of [-0.12, 0.12]) box(0.05, 0.3, 0.05, '#ffd166', cx + sx, 1.1, cz + 0.38, S);
     this.rect(cx - 0.75, cx + 0.75, -this.halfZ, cz + 0.4);
-    this.spots.push({ kind: 'closet', x: cx, z: cz + 0.9, r: 1.2, label: '옷장 열기 (옷 갈아입기)' });
+    // 남의 집(친구 집 · 모델하우스)은 옷장을 열 수 없음 — 내 집에서만 E 지점
+    if (this.canEdit) this.spots.push({ kind: 'closet', x: cx, z: cz + 0.9, r: 1.2, label: '옷장 열기 (옷 갈아입기)' });
     this.furnRoot = new THREE.Group(); S.add(this.furnRoot);
   }
 
