@@ -22,6 +22,8 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  */
 @Service
 public class PokerService implements RoomDrain.Part {
+    private static final long WINDOW_GRACE_MS = 5_000;
+    private record WindowState(String token, long lastSeen, boolean closed) {}
     /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
     private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
 
@@ -50,6 +52,7 @@ public class PokerService implements RoomDrain.Part {
     final Map<UUID,PokerTable> rooms=new LinkedHashMap<>();
     final Map<UUID,UUID> membership=new HashMap<>();
     final Map<UUID,Long> seen=new HashMap<>();
+    private final Map<UUID,WindowState> windows=new HashMap<>();
     private final Island island;
     public PokerService(Island island){this.island=island;}
     private void atCasino(PlayerPrincipal me){if(!island.atPokerCasino(me.accountId()))throw new ApiProblem(403,"POKER_TOO_FAR","강원 아일랜드 카지노 안의 포커 테이블에서 이용해 주세요");}
@@ -57,10 +60,33 @@ public class PokerService implements RoomDrain.Part {
     private PokerTable room(UUID id){PokerTable r=rooms.get(id);if(r==null)throw new ApiProblem(404,"POKER_NOT_FOUND","게임방이 종료됐어요");return r;}
     public synchronized Object list(PlayerPrincipal me){atCasino(me);return Map.of("items",rooms.values().stream().filter(r->!r.solo).map(PokerTable::summary).toList());}
     public synchronized Map<String,Object> me(PlayerPrincipal me){
-        UUID id=membership.get(me.playerId());if(id==null)return null;return state(me,id);
+        return me(me,null);
+    }
+    public synchronized Map<String,Object> me(PlayerPrincipal me,String windowId){
+        UUID id=membership.get(me.playerId());if(id==null)return null;return state(me,id,windowId);
     }
     public synchronized Map<String,Object> state(PlayerPrincipal me,UUID id){
-        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);r.tick(now);sync(r);return r.view(me.playerId(),now);
+        return state(me,id,null);
+    }
+    public synchronized Map<String,Object> state(PlayerPrincipal me,UUID id,String windowId){
+        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);
+        if(windowId!=null&&!windowId.isBlank()){
+            WindowState previous=windows.get(me.playerId());
+            if(previous==null||!previous.token().equals(windowId)||!previous.closed())
+                windows.put(me.playerId(),new WindowState(windowId,now,false));
+        }
+        r.tick(now);sync(r);return r.view(me.playerId(),now);
+    }
+    public synchronized void closeWindow(PlayerPrincipal me,UUID id,String windowId){
+        if(windowId==null||!id.equals(membership.get(me.playerId())))return;
+        WindowState current=windows.get(me.playerId());
+        if(current!=null&&current.token().equals(windowId))
+            windows.put(me.playerId(),new WindowState(windowId,current.lastSeen(),true));
+    }
+    private boolean windowClosed(UUID player,long now){
+        WindowState state=windows.get(player);
+        return state!=null?(state.closed()||now-state.lastSeen()>WINDOW_GRACE_MS)
+            :now-seen.getOrDefault(player,0L)>WINDOW_GRACE_MS;
     }
     public synchronized Object create(PlayerPrincipal me,String name){
         return create(me,name,false);
@@ -91,7 +117,7 @@ public class PokerService implements RoomDrain.Part {
     }
     public synchronized void leave(PlayerPrincipal me,UUID id){
         if(!membership.remove(me.playerId(),id))return;
-        PokerTable r=rooms.get(id);seen.remove(me.playerId());if(r!=null){r.leave(me.playerId(),System.currentTimeMillis());sync(r);if(r.host==null)close(r);}
+        PokerTable r=rooms.get(id);seen.remove(me.playerId());windows.remove(me.playerId());if(r!=null){r.leave(me.playerId(),System.currentTimeMillis());sync(r);if(r.host==null)close(r);}
     }
     @Scheduled(fixedDelay=1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public synchronized void tick(){
@@ -108,7 +134,11 @@ public class PokerService implements RoomDrain.Part {
         boolean draining=drain!=null&&drain.draining();
         for(PokerTable r:List.copyOf(rooms.values())){
             r.tick(now);
-            for(PokerTable.Seat p:r.seats)if(!p.bot&&!p.left&&now-seen.getOrDefault(p.id,0L)>120_000){r.leave(p.id,now);membership.remove(p.id,r.id);seen.remove(p.id);}
+            // Keep an absent player's hand until it finishes; only then vacate the seat.
+            if(!r.phase.equals("playing"))for(PokerTable.Seat p:r.seats)
+                if(!p.bot&&!p.left&&windowClosed(p.id,now)){
+                    r.leave(p.id,now);membership.remove(p.id,r.id);seen.remove(p.id);windows.remove(p.id);
+                }
             sync(r);
             // drain 중엔 판이 없는 테이블을 바로 닫는다 (진행 중인 판은 끝난 뒤)
             if(r.host==null||!r.phase.equals("playing")&&(draining||now-r.lastActivity>600_000))close(r);
@@ -140,7 +170,7 @@ public class PokerService implements RoomDrain.Part {
         rooms.remove(r.id);
         boolean playing=r.phase.equals("playing");
         for(PokerTable.Seat p:r.seats){
-            membership.remove(p.id,r.id);seen.remove(p.id);
+            membership.remove(p.id,r.id);seen.remove(p.id);windows.remove(p.id);
             if(escrow!=null&&p.escrow!=null){escrow.settle(p.escrow,playing&&p.inHand?p.confirmed:p.chips);p.escrow=null;}
         }
     }

@@ -3,10 +3,11 @@ import { call } from './v1.js';
 const path = '/casino/poker';
 export const pokerApi = {
   rooms: () => call('GET', `${path}/rooms`),
-  me: () => call('GET', `${path}/me`),
+  me: (windowId) => call('GET', `${path}/me`, null, null, 5000, windowId ? { headers: { 'X-Casino-Window': windowId } } : {}),
   create: (name, solo = false) => call('POST', `${path}/rooms`, { name, solo }),
   join: (id) => call('POST', `${path}/rooms/${id}/join`),
-  state: (id) => call('GET', `${path}/rooms/${id}`),
+  state: (id, windowId) => call('GET', `${path}/rooms/${id}`, null, null, 5000, windowId ? { headers: { 'X-Casino-Window': windowId } } : {}),
+  closeWindow: (id, windowId) => call('POST', `${path}/rooms/${id}/window/close`, { windowId }, null, 5000, { keepalive: true }),
   action: (id, revision, kind, amount) => call('POST', `${path}/rooms/${id}/actions`, { revision, kind, amount }),
   leave: (id) => call('POST', `${path}/rooms/${id}/leave`),
 };

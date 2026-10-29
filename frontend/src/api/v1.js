@@ -29,7 +29,7 @@ async function request(method, path, body, key, timeout, token, options = {}) {
     const headers = { ...(body != null && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...consoleHeaders, ...options.headers };
     if (token) headers[token.headerName] = token.token;
     options.beforeSend?.();
-    const res = await fetch(BASE + path, { method, headers, body: multipart ? body : body != null ? JSON.stringify(body) : undefined, credentials: 'include', signal: ctrl.signal });
+    const res = await fetch(BASE + path, { method, headers, body: multipart ? body : body != null ? JSON.stringify(body) : undefined, credentials: 'include', signal: ctrl.signal, keepalive: options.keepalive === true });
     if (res.ok && options.responseType === 'blob') return await res.blob();
     const text = await res.text();
     let data = null;
