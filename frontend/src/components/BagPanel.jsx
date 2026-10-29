@@ -102,8 +102,8 @@ function Items({ items }) {
   return (
     <ul className="bag-items">
       {items.list.map((it) => {
-        const { name, icon } = itemInfo(it);
-        return <li key={it.itemCode}><span className="bag-icon" aria-hidden="true">{icon}</span><b>{name}</b><em>×{it.quantity.toLocaleString()}</em></li>;
+        const { name, icon, image } = itemInfo(it);
+        return <li key={it.itemCode}><span className="bag-icon" aria-hidden="true">{image ? <img src={image} alt="" /> : icon}</span><b>{name}</b><em>×{it.quantity.toLocaleString()}</em></li>;
       })}
     </ul>
   );

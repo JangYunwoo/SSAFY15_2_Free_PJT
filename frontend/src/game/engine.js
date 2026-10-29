@@ -1780,6 +1780,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (n.kind === 'roulette') { if (!tierLocked('CASINO')) { sfx.open(); api.openRoulette(); } }
     else if (n.kind === 'poker') { if (!tierLocked('CASINO')) { sfx.open(); api.openPoker(); } }
     else if (n.kind === 'blackjack') { if (!tierLocked('CASINO')) { sfx.open(); api.openBlackjack(); } }
+    else if (n.kind === 'casino-cashier') {
+      if (tierLocked('CASINO')) return;
+      if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인하면 칩을 환전할 수 있어요.'); return; }
+      openShopPanel('casinochips');
+    }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
     else if (n.kind === 'fish-buyer') {
       sfx.click();
