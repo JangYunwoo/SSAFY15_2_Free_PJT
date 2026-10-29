@@ -635,7 +635,7 @@ const B = {
   },
   // ── 용산구: 이태원 지구촌 축제 (퍼레이드) · 무대 · 먹거리 부스 · 입구 아치 (itaewonFestival.js · 배치 itaewonFestivalPlan.js) ──
   itaewon(ctx) { buildItaewonFestival(ctx); },
-  // ── 마포구: 홍대 놀이터 (홍대 거리 동쪽 끝) ──
+  // ── 마포구: 홍대 놀이터 (홍대 거리 서쪽 끝 · 동쪽으로 코인노래방 · 인형뽑기) ──
   hongdaePark(ctx) { buildHongdaePlayground(ctx); },
   // ── 마포구: 홍대 코인노래방 (리듬게임) · 홍대 인형뽑기 가게 (코인노래방 옆) ── 두 가게는 같은 크기 (hongdaeShops.js)
   karaoke(ctx) { buildKaraoke(ctx); },
