@@ -38,6 +38,9 @@ public class CropCatalog {
         public int[] stages() { return stageSeconds.stream().mapToInt(Integer::intValue).toArray(); }
     }
 
+    /** 비료: 자라는 중인 칸에 주면 지금 단계가 바로 끝난다 (FarmGrowth.fertilize). 팔 수 없다. */
+    public record Fertilizer(String item, String name, long price) {}
+
     /**
      * 확장 가격 = expandPriceUnit × (지금 칸 수 − basePlots + expandStep) — 4칸 기준 400 · 800 · 1200 · 1600.
      * lotPrice: 농장 빌딩 텃밭 분양가 · lotsPerFloor: 빌딩 한 층의 텃밭 수 (프론트 층 배치와 같은 값)
@@ -56,7 +59,7 @@ public class CropCatalog {
         }
     }
 
-    public enum ItemRole { SEED, CROP, RARE }
+    public enum ItemRole { SEED, CROP, RARE, FERTILIZER }
 
     /** item_definitions 에 넣을 행 (item_type RESOURCE). basePrice 는 참고용이고 실제 가격은 이 카탈로그가 정한다. */
     public record ItemDef(String code, String name, ItemRole role, long basePrice, String cropCode) {}
@@ -66,6 +69,7 @@ public class CropCatalog {
     private static final Pattern ITEM_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,59}");   // item_definitions.code VARCHAR(60)
 
     private final FarmRules rules;
+    private final Fertilizer fertilizer;
     private final Map<String, Crop> crops = new LinkedHashMap<>();
     private final Map<String, ItemDef> items = new LinkedHashMap<>();
 
@@ -93,9 +97,17 @@ public class CropCatalog {
             item(new ItemDef(crop.cropItem(), crop.name(), ItemRole.CROP, crop.sellPrice(), crop.code()));
             if (crop.rare() != null) item(new ItemDef(crop.rare().item(), crop.rare().name(), ItemRole.RARE, crop.rare().sellPrice(), crop.code()));
         }
+
+        JsonNode fz = root.path("fertilizer");
+        check(fz.isObject(), "fertilizer 가 없어요");
+        fertilizer = new Fertilizer(itemCode(fz, "item"), text(fz, "name"), fz.path("price").asLong(-1));
+        check(fertilizer.price() > 0, "fertilizer.price 는 0 보다 커야 해요");
+        item(new ItemDef(fertilizer.item(), fertilizer.name(), ItemRole.FERTILIZER, fertilizer.price(), null));
     }
 
     public FarmRules rules() { return rules; }
+
+    public Fertilizer fertilizer() { return fertilizer; }
 
     public List<Crop> all() { return new ArrayList<>(crops.values()); }
 
@@ -105,10 +117,10 @@ public class CropCatalog {
         return crop;
     }
 
-    /** 팔 수 있는 아이템(작물 · 희귀 작물)의 판매가. 씨앗과 그 밖의 코드는 팔 수 없다. */
+    /** 팔 수 있는 아이템(작물 · 희귀 작물)의 판매가. 씨앗 · 비료와 그 밖의 코드는 팔 수 없다. */
     public long sellPrice(String itemCode) {
         ItemDef def = itemCode == null ? null : items.get(itemCode);
-        if (def == null || def.role() == ItemRole.SEED)
+        if (def == null || (def.role() != ItemRole.CROP && def.role() != ItemRole.RARE))
             throw new ApiProblem(400, "FARM_ITEM_NOT_SELLABLE", "팔 수 없는 물건이에요.");
         return def.basePrice();
     }

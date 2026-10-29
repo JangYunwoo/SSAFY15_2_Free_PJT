@@ -1160,6 +1160,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       if (e.code === 'KeyF' && !e.repeat && !dialog) { toggleFirstPerson(); return; }
       if (e.code === 'KeyC' && !e.repeat && !dialog) { toggleRoomView(); return; }
+      if (e.code === 'KeyR' && !e.repeat && !dialog && insideNearest?.kind === 'farmPlot' && !tierLocked('FARMING') && farm.switchSeed(insideNearest)) return; // 빈 칸: 씨앗 바꾸기
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); return; }
       if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !e.repeat) { if (dialog) interact(); else interactInside(); }
       if (e.code === 'Escape' && dialog) closeDialog();
@@ -1767,7 +1768,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const fromElevator = !!interior?.farmTower;
     farmTower = { floor, floors };
-    const room = new FarmTowerInterior({ look: S.look, floor, floors, now: () => farm.now });
+    const room = new FarmTowerInterior({ look: S.look, floor, floors, now: () => farm.now, hints: () => farm.promptHints });
     room.setLots(r?.lots); room.syncMine(farm.data?.farms);
     if (fromElevator || floor > 1) room.standAtElevator();
     const mine = r?.lots?.filter((l) => l.mine).length || 0;
@@ -3560,6 +3561,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🏗️ 협동 건설 퀘스트 창 버튼
     coopReady: (on) => coop.ready(on),
     farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장 빌딩 밭 모형에도
+    farmSeed: () => farm.seed, // 빈 칸 E 로 계속 심을 씨앗 (고르기 창 · 폰 농장 앱에서 바꿈)
+    chooseFarmSeed: (code) => farm.chooseSeed(code),
     farmClaimed: (r) => farm.hooks.claimed?.(r), // 농장 상점에서 분양받으면 빌딩 높이를 다시
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),

@@ -1,14 +1,17 @@
 // 🌱 텃밭 화면 계산 (순수 — DOM/three 없이). 폰 농장 앱과 농장섬 3D 밭이 같이 쓴다.
 //  칸 상태는 서버(GET /me/farms)가 정하고, 여기서는 표시만 정한다. 남은 시간은 서버 시각 차이를 보정해 센다.
-import { CROP, CROPS } from '../data/catalog.js';
+import { CROP, CROPS, FERTILIZER } from '../data/catalog.js';
 
-// 아이템 코드 → { name, icon, sellPrice, cropCode, role } (씨앗 · 작물 · 희귀 작물)
-export const FARM_ITEMS = Object.fromEntries(CROPS.flatMap((c) => [
-  [c.seedItem, { name: `${c.name} 씨앗`, icon: '🌰', cropCode: c.code, role: 'seed', price: c.seedPrice }],
-  [c.cropItem, { name: c.name, icon: c.icon, cropCode: c.code, role: 'crop', price: c.sellPrice }],
-  ...(c.rare ? [[c.rare.item, { name: c.rare.name, icon: c.rare.icon || c.icon, cropCode: c.code, role: 'rare', price: c.rare.sellPrice }]] : []),
-]));
-export const SELLABLE = Object.entries(FARM_ITEMS).filter(([, it]) => it.role !== 'seed').map(([code, it]) => ({ code, ...it }));
+// 아이템 코드 → { name, icon, sellPrice, cropCode, role } (씨앗 · 작물 · 희귀 작물 · 비료)
+export const FARM_ITEMS = Object.fromEntries([
+  ...CROPS.flatMap((c) => [
+    [c.seedItem, { name: `${c.name} 씨앗`, icon: '🌰', cropCode: c.code, role: 'seed', price: c.seedPrice }],
+    [c.cropItem, { name: c.name, icon: c.icon, cropCode: c.code, role: 'crop', price: c.sellPrice }],
+    ...(c.rare ? [[c.rare.item, { name: c.rare.name, icon: c.rare.icon || c.icon, cropCode: c.code, role: 'rare', price: c.rare.sellPrice }]] : []),
+  ]),
+  [FERTILIZER.item, { name: FERTILIZER.name, icon: FERTILIZER.icon, cropCode: null, role: 'fertilizer', price: FERTILIZER.price }],
+]);
+export const SELLABLE = Object.entries(FARM_ITEMS).filter(([, it]) => it.role === 'crop' || it.role === 'rare').map(([code, it]) => ({ code, ...it }));
 
 /**
  * 칸 하나의 표시 상태.
@@ -69,15 +72,36 @@ export function josa(word, withFinal, withoutFinal) {
   return word + (final ? withFinal : withoutFinal);
 }
 
-/** 밭 칸 앞 E 알약 문구 */
-export function plotPrompt(plot, now) {
+/**
+ * 빈 칸 앞 E 에 심을 씨앗. remembered: 마지막으로 고른 작물 코드
+ *  → { crop: 바로 심을 작물 | null(고르기 창), kinds: 가진 씨앗 종류 수 }
+ *  고른 씨앗이 남아 있으면 그것, 아니면 한 종류만 가졌을 때 그것, 여러 종류면 고르기
+ */
+export function plantingSeed(inventory = {}, remembered = null) {
+  const have = CROPS.filter((c) => (inventory[c.seedItem] || 0) > 0);
+  const kept = have.find((c) => c.code === remembered);
+  return { crop: kept || (have.length === 1 ? have[0] : null), kinds: have.length };
+}
+
+/**
+ * 밭 칸 앞 E 알약 문구. hints: { fertilizers: 가진 비료 수(있으면 자라는 칸 E = 비료 주기),
+ *  inventory · seed: 가방 · 마지막으로 고른 작물 코드 (빈 칸 E 로 무엇을 심는지, 여러 종류면 R 로 바꾸기) }
+ */
+export function plotPrompt(plot, now, { fertilizers = 0, inventory = null, seed = null } = {}) {
   const st = plotState(plot);
   const n = `${plot.slot + 1}번 칸`;
-  if (st.kind === 'empty') return `🌱 씨앗 심기 (${n})`;
+  if (st.kind === 'empty') {
+    if (!inventory) return `🌱 씨앗 심기 (${n})`;
+    const { crop, kinds } = plantingSeed(inventory, seed);
+    if (!crop) return kinds ? `🌱 심을 씨앗 고르기 (${n})` : `🌱 씨앗 심기 (${n})`;
+    return `${crop.icon} ${josa(crop.name, '을', '를')} 심기 (${n})${kinds > 1 ? ' · R 씨앗 바꾸기' : ''}`;
+  }
   if (st.kind === 'unknown') return `${n} · 알 수 없는 작물`;
   if (plot.harvestable) return `🧺 ${st.crop.name} 거두기`;
   if (plot.needsWater) return `💧 ${st.crop.name}에 물 주기`;
-  return `${st.crop.name} 자라는 중 · ${plot.readyAt ? leftText(Date.parse(plot.readyAt) - now) : ''}`;
+  const left = plot.readyAt ? leftText(Date.parse(plot.readyAt) - now) : '';
+  if (plot.readyAt && fertilizers > 0) return `${FERTILIZER.icon} ${st.crop.name}에 ${FERTILIZER.name} 주기 · ${left}`;
+  return `${st.crop.name} 자라는 중 · ${left}`;
 }
 
 /**

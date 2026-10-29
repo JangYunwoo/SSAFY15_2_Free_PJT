@@ -66,6 +66,27 @@ class AdminQueryApiTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void 오래된_신고_프리셋에_자동_욕설_신고도_표시된다() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        UUID reportId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO player_reports
+                    (id, reporter_player_id, target_player_id, type, description, evidence, place, source, created_at)
+                VALUES (?, NULL, ?, 'ABUSE', '욕설 필터 자동 신고', '{}'::jsonb, 'world', 'PROFANITY', now() - interval '2 hours')
+                """, reportId, target.playerId());
+
+        Res out = fx().call(admin, "GET", "/api/v1/admin/queries/stale-player-reports?hours=1", null);
+        List<String> columns = (List<String>) out.body().get("columns");
+        List<List<Object>> rows = (List<List<Object>>) out.body().get("rows");
+        assertThat(rows).anySatisfy(row -> {
+            assertThat(row.get(columns.indexOf("id")).toString()).isEqualTo(reportId.toString());
+            assertThat(row.get(columns.indexOf("reporter"))).isEqualTo("욕설 필터 자동 신고");
+        });
+    }
+
+    @Test
     @DisplayName("미니게임 점수 상위 0.1% 프리셋이 튀는 판을 찾고, 거절 까닭 프리셋이 S9 거절을 센다")
     @SuppressWarnings("unchecked")
     void 이상치() {
