@@ -5,7 +5,7 @@
 //   T.X(d, y): 정면 가운데에서 겉면 따라 d 칸 · T.XA(a): 둘레 각도 a · T.Y(y): 높이 · T.dx(d, y): 겉면 d 칸의 가로 픽셀
 //   셔츠 소매는 아래 띠 (v 0 ~ 0.14 · 왼쪽 절반 = 왼팔 · 오른쪽 절반 = 오른팔 · 아래 절반 = 아래팔 · 위 절반 = 위팔)
 // ============================================================
-import { HOOD, HOOD_EDGE, TEDDY_UV as U } from '../../src/game/character.js';
+import { HOOD, HOOD_EDGE, TEDDY_UV as U, BACKPACK } from '../../src/game/character.js';
 
 const TAU = Math.PI * 2;
 const hex = (h, d) => { const n = parseInt(h.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + d)); return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, '0')).join('')}`; };
@@ -594,6 +594,172 @@ function teddy(g, T, { base, shade, cream, pad, eye }) {
   }
 }
 
+// ---------- 체리 반팔 티 (오버핏 티 껍질 · frame tee): 연노랑 몸판 · 가슴 가운데 체리 두 알 (진한 테두리 · 왼쪽 위 하이라이트) · V자 꼭지 + 잎 하나 ----------
+//  핑크 골지 트림 (밑단 · 목둘레 · 소맷단) · 겨드랑이 아래 · 밑단 위 은은한 주름 그늘 · 뒤판은 단색 · 소매 (아래 띠) 는 단색 + 소맷단 트림
+function cherryTee(g, T, { base, fold, trim, trimShade, fruit, light, dark, rim, stem, stemShade }) {
+  const { W, H, X, XA, Y, dx } = T, hem = -0.12, top = 6.6, ky = Y(0) - Y(1);
+  g.fillStyle = base; g.fillRect(0, Y(top), W, Y(hem - 0.35) - Y(top));
+  // 겨드랑이 아래 주름: 옆구리 (±90°) 에서 비스듬히 내려오는 부드러운 그늘
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const a = s * (Math.PI / 2 - 0.12 + i * 0.1);
+    g.strokeStyle = rgba(fold, 0.45 - i * 0.1); g.lineWidth = 18 - i * 4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(XA(a), Y(5.0 - i * 0.15)); g.quadraticCurveTo(XA(a - s * 0.12), Y(4.2), XA(a - s * (0.22 + i * 0.05)), Y(3.4 - i * 0.2)); g.stroke();
+  }
+  // 밑단 위 주름: 가로로 깔리는 그늘 + 짧은 세로 결
+  let gr = g.createLinearGradient(0, Y(1.0), 0, Y(hem + 0.3)); gr.addColorStop(0, rgba(fold, 0)); gr.addColorStop(1, rgba(fold, 0.6));
+  g.fillStyle = gr; g.fillRect(0, Y(1.0), W, Y(hem + 0.3) - Y(1.0));
+  for (let i = 0; i < 22; i++) {
+    const a = -Math.PI + (i / 22) * TAU + rnd(i, 7) * 0.15;
+    g.strokeStyle = rgba(fold, 0.5); g.lineWidth = 7 + rnd(i, 8) * 6;
+    g.beginPath(); g.moveTo(XA(a), Y(0.95 - rnd(i, 9) * 0.3)); g.quadraticCurveTo(XA(a + 0.04), Y(0.5), XA(a + 0.02), Y(hem + 0.3)); g.stroke();
+  }
+  // 골지 트림 띠 (세로 결 · 아래 · 위 가장자리 그늘)
+  const rib = (y0, y1, x0 = 0, x1 = W) => {
+    g.fillStyle = trim; g.fillRect(x0, Y(y1), x1 - x0, Y(y0) - Y(y1));
+    for (let x = x0; x < x1; x += 9) { g.fillStyle = rgba(trimShade, 0.55); g.fillRect(x, Y(y1), 3, Y(y0) - Y(y1)); }
+    g.fillStyle = rgba(trimShade, 0.8); g.fillRect(x0, Y(y1), x1 - x0, 3); g.fillRect(x0, Y(y0) - 3, x1 - x0, 3);
+  };
+  rib(hem - 0.35, hem + 0.3); // 밑단 (아래로 넉넉히 · 껍질 아랫단까지)
+  rib(6.12, top); // 목둘레 (입체 목 테두리 아래로 이어짐)
+  // 체리 (칸 단위로 그림: 가로는 겉면 칸 → 픽셀 · 세로는 높이 칸 → 픽셀)
+  const cy = 2.5, at = (d, y, draw) => { g.save(); g.translate(X(d, y), Y(y)); g.scale(dx(1, y), ky); draw(); g.restore(); };
+  const cherries = [[-0.9, cy, 0.95], [0.84, cy - 0.12, 0.97]];
+  // 꼭지: 두 열매 윗부분에서 올라와 위에서 만나는 V자 (굵은 초록 선 · 아래쪽 그늘) · 위에 잎 하나
+  const knot = [0.15, cy + 2.1];
+  at(0, cy, () => {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, c] of [[0.2, stemShade], [0.13, stem]]) {
+      g.strokeStyle = c; g.lineWidth = w;
+      for (const [x, y, r] of cherries) { g.beginPath(); g.moveTo(x + 0.05, cy - y - r * 0.82); g.quadraticCurveTo(x * 0.55 + 0.05, cy - y - r - 0.7, knot[0], cy - knot[1]); g.stroke(); }
+    }
+    // 잎: 꼭지 만나는 곳에서 오른쪽 위로 · 가운데 잎맥
+    g.save(); g.translate(knot[0], cy - knot[1]); g.rotate(-0.5);
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(0.42, 0.42, 1.0, 0.05); g.quadraticCurveTo(0.45, -0.38, 0, 0); g.closePath();
+    g.fillStyle = stem; g.fill(); g.strokeStyle = stemShade; g.lineWidth = 0.07; g.stroke();
+    g.beginPath(); g.moveTo(0.05, 0.01); g.lineTo(0.85, 0.05); g.lineWidth = 0.05; g.stroke();
+    g.restore();
+    g.fillStyle = stemShade; g.beginPath(); g.arc(knot[0], cy - knot[1], 0.1, 0, TAU); g.fill();
+  });
+  // 열매: 음영 그라데이션 · 진한 테두리 · 왼쪽 위 하이라이트 · 꼭지 자리 오목한 그늘
+  for (const [x, y, r] of cherries) at(0, cy, () => {
+    const yy = cy - y; // 캔버스는 아래가 + → 높이 칸을 뒤집음
+    let fg = g.createRadialGradient(x - r * 0.3, yy - r * 0.35, r * 0.1, x, yy, r);
+    fg.addColorStop(0, light); fg.addColorStop(0.35, fruit); fg.addColorStop(1, dark);
+    g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fillStyle = fg; g.fill();
+    g.strokeStyle = rim; g.lineWidth = 0.11; g.stroke();
+    g.fillStyle = rgba(dark, 0.6); g.beginPath(); g.ellipse(x + 0.05, yy - r * 0.8, r * 0.22, r * 0.1, 0, 0, TAU); g.fill();
+    g.fillStyle = rgba('#ffffff', 0.85); g.beginPath(); g.ellipse(x - r * 0.42, yy - r * 0.4, r * 0.2, r * 0.12, -0.7, 0, TAU); g.fill();
+    g.fillStyle = rgba(light, 0.9); g.beginPath(); g.arc(x - r * 0.15, yy - r * 0.55, r * 0.07, 0, TAU); g.fill();
+  });
+  // 소매 (아래 띠): 단색 · 겨드랑이 쪽 (위) 살짝 그늘 · 소맷단 트림
+  const sv0 = H * (1 - 0.14);
+  g.fillStyle = base; g.fillRect(0, sv0, W, H - sv0);
+  gr = g.createLinearGradient(0, sv0, 0, sv0 + (H - sv0) * 0.4); gr.addColorStop(0, rgba(fold, 0.5)); gr.addColorStop(1, rgba(fold, 0));
+  g.fillStyle = gr; g.fillRect(0, sv0, W, (H - sv0) * 0.4);
+  const cuff = H - 26; g.fillStyle = trim; g.fillRect(0, cuff, W, H - cuff);
+  for (let x = 0; x < W; x += 9) { g.fillStyle = rgba(trimShade, 0.55); g.fillRect(x, cuff, 3, H - cuff); }
+  g.fillStyle = trimShade; g.fillRect(0, cuff, W, 3);
+}
+
+// ---------- 데님 미니스커트 (허리 낮은 미니 · frame pleatLow): 데님 바탕 · 잔잔한 밝은 점 · 사선 능직 결 · 세로 부드러운 주름 그늘 ----------
+//  허리 밴드 (위 · 아래 박음질 · 상의 밑단 아래로 조금 보임) · 밑단 위 스티치 한 줄 · 앞뒤 같은 무늬 (포켓 없음)
+function denimMini(g, T, { base, shade, dot, stitch, waistTop, hem }) {
+  const { W, XA, Y } = T, top = waistTop + 0.1;
+  g.fillStyle = base; g.fillRect(0, Y(top), W, Y(hem - 0.3) - Y(top));
+  for (let y = Y(top); y < Y(hem - 0.3); y += 7) { g.strokeStyle = rgba(dot, 0.16); g.lineWidth = 2; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + 28); g.stroke(); } // 사선 능직 결
+  for (let i = 0; i < 2600; i++) { // 잔잔한 밝은 점 · 짧은 결
+    const x = rnd(i, 1) * W, y = Y(top) + rnd(i, 2) * (Y(hem - 0.3) - Y(top));
+    g.fillStyle = rgba(rnd(i, 3) > 0.25 ? dot : '#ffffff', 0.25 + rnd(i, 4) * 0.3); g.fillRect(x, y, 2 + rnd(i, 5) * 3, 2);
+  }
+  // 세로 주름 그늘 (주름 회전체 10결 · 아래로 갈수록 진하게) + 옆 밝은 결
+  const n = 10, fold = TAU / n;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI + i * fold + fold * 0.25;
+    const gr = g.createLinearGradient(0, Y(-0.3), 0, Y(hem));
+    gr.addColorStop(0, rgba(shade, 0)); gr.addColorStop(1, rgba(shade, 0.55));
+    g.fillStyle = gr; g.beginPath();
+    g.moveTo(XA(a), Y(-0.3)); g.quadraticCurveTo(XA(a - 0.05), Y(hem + 0.6), XA(a - 0.13), Y(hem - 0.3)); g.lineTo(XA(a + 0.13), Y(hem - 0.3)); g.quadraticCurveTo(XA(a + 0.05), Y(hem + 0.6), XA(a), Y(-0.3)); g.fill();
+    g.strokeStyle = rgba(dot, 0.35); g.lineWidth = 5; g.beginPath(); g.moveTo(XA(a + 0.22), Y(-0.4)); g.quadraticCurveTo(XA(a + 0.24), Y(hem + 0.6), XA(a + 0.3), Y(hem)); g.stroke();
+  }
+  // 허리 밴드: 조금 진한 띠 · 위 · 아래 박음질 (점선)
+  const band = waistTop - 0.62;
+  g.fillStyle = shade; g.fillRect(0, Y(top), W, Y(band) - Y(top));
+  g.fillStyle = rgba(dot, 0.35); for (let i = 0; i < 500; i++) g.fillRect(rnd(i, 11) * W, Y(top) + rnd(i, 12) * (Y(band) - Y(top)), 3, 2);
+  g.setLineDash([12, 8]); g.strokeStyle = stitch; g.lineWidth = 3;
+  for (const y of [band + 0.1, waistTop - 0.12]) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(W, Y(y)); g.stroke(); }
+  // 밑단 스티치 한 줄 · 밑단 테 살짝 어둡게
+  g.beginPath(); g.moveTo(0, Y(hem + 0.28)); g.lineTo(W, Y(hem + 0.28)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = rgba(shade, 0.7); g.fillRect(0, Y(hem + 0.1), W, Y(hem - 0.3) - Y(hem + 0.1));
+}
+
+// ---------- 블랙 캔버스 스니커즈 (반구 uv · 가운데 = 앞코 · 세로 = 밑창 쪽 0 → 발등 꼭대기 1): 검은 캔버스 결 · 흰 고무 앞코 · 둘레 흰 고무 띠 (밑창 위) ----------
+//  발등 흰 끈 X 자 교차 (끈 구멍 두 줄 · 그 위 입체 가로 끈 3줄) · 박음질 · 밑창 경계선 (입체 밑창은 colors[1] 흰색)
+function canvasSneaker(g, T, { base, shade, rubber, line }) {
+  const { W, H } = T, cx = W / 2;
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 5) { g.fillStyle = rgba('#000000', 0.18); g.fillRect(0, y, W, 2); } // 캔버스 가로 · 세로 결
+  for (let x = 0; x < W; x += 5) { g.fillStyle = rgba('#ffffff', 0.05); g.fillRect(x, 0, 2, H); }
+  let gr = g.createLinearGradient(0, H * 0.55, 0, H); gr.addColorStop(0, rgba(shade, 0)); gr.addColorStop(1, rgba(shade, 0.7)); // 아래쪽 그늘
+  g.fillStyle = gr; g.fillRect(0, H * 0.55, W, H * 0.45);
+  // 둘레 흰 고무 띠 (밑창 위 · 위아래 경계선) · 흰 고무 앞코 (반원)
+  const band = H * 0.86;
+  g.fillStyle = rubber; g.fillRect(0, band, W, H - band);
+  g.fillStyle = line; g.fillRect(0, band, W, 4); g.fillRect(0, band + (H - band) * 0.55, W, 3);
+  g.fillStyle = rubber; g.beginPath(); g.ellipse(cx, H, W * 0.11, H * 0.34, 0, Math.PI, 0); g.fill();
+  g.strokeStyle = line; g.lineWidth = 4; g.beginPath(); g.ellipse(cx, H, W * 0.11, H * 0.34, 0, Math.PI, 0); g.stroke();
+  for (let i = 1; i < 4; i++) { g.strokeStyle = rgba(line, 0.6); g.lineWidth = 2; g.beginPath(); g.ellipse(cx, H, W * (0.11 - i * 0.02), H * (0.34 - i * 0.06), 0, Math.PI, 0); g.stroke(); } // 앞코 고무 결
+  // 옆 패널 박음질 (회색 점선)
+  g.setLineDash([9, 7]); g.strokeStyle = rgba(line, 0.55); g.lineWidth = 3;
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * W * 0.2, band); g.quadraticCurveTo(cx + s * W * 0.18, H * 0.4, cx + s * W * 0.07, H * 0.06); g.stroke(); }
+  g.setLineDash([]);
+  // 발등 끈: 끈 구멍 두 줄 (은색 테) · 흰 끈 X 자 교차 (가늘게 · 입체 가로 끈과 겹쳐 보이게)
+  const ys = [0.1, 0.2, 0.3, 0.4].map((k) => H * k), ex = W * 0.05;
+  for (const y of ys) for (const s of [-1, 1]) { g.fillStyle = line; g.beginPath(); g.arc(cx + s * ex, y, 9, 0, TAU); g.fill(); g.fillStyle = '#16161a'; g.beginPath(); g.arc(cx + s * ex, y, 5, 0, TAU); g.fill(); }
+  g.lineCap = 'round';
+  for (let i = 0; i < ys.length - 1; i++) for (const s of [-1, 1]) {
+    g.strokeStyle = line; g.lineWidth = 10; g.beginPath(); g.moveTo(cx + s * ex, ys[i]); g.lineTo(cx - s * ex, ys[i + 1]); g.stroke();
+    g.strokeStyle = rubber; g.lineWidth = 7; g.beginPath(); g.moveTo(cx + s * ex, ys[i]); g.lineTo(cx - s * ex, ys[i + 1]); g.stroke();
+  }
+}
+
+// ---------- 차콜 백팩 (본체 평면 uv · character.js BACKPACK: 뒤에서 본 모습 · 가운데 = 본체 가운데 · 가로 = 폭 · 세로 = 높이): 나일론 결 · 가장자리 그늘 ----------
+//  위쪽 둥근 덮개 + 덮개 아래 곡선 지퍼 (이빨 · 손잡이 탭) · 가운데 아래 작은 앞주머니 (입체 조각과 같은 자리 · 위 지퍼) · 둘레 박음질
+function backpack(g, T, { base, shade, zip }) {
+  const { W, H } = T, b = BACKPACK.bevel, PW = BACKPACK.W + 2 * b, PH = BACKPACK.H + 2 * b;
+  const px = (x) => (0.5 + x / PW) * W, py = (y) => (0.5 - y / PH) * H, sx = W / PW, sy = H / PH; // 칸 → 픽셀 (위가 + 높이)
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? '#ffffff' : shade, 0.08 + rnd(i, 2) * 0.08); g.fillRect(rnd(i, 3) * W, rnd(i, 4) * H, 3, 2); } // 나일론 결
+  // 가장자리 (옆면 · 둥근 모서리로 넘어가는 곳) 그늘
+  const hw = BACKPACK.W / 2, hh = BACKPACK.H / 2;
+  for (const [x0, y0, x1, y1] of [[px(-hw - b), 0, px(-hw + 0.35), 0], [px(hw + b), 0, px(hw - 0.35), 0]]) { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, shade); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H); }
+  for (const [y0, y1] of [[py(-hh - b), py(-hh + 0.35)], [py(hh + b), py(hh - 0.4)]]) { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, shade); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); }
+  // 둥근 사각 둘레 박음질
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(px(x + r), py(y)); g.lineTo(px(x + w - r), py(y)); g.quadraticCurveTo(px(x + w), py(y), px(x + w), py(y - r)); g.lineTo(px(x + w), py(y - h + r)); g.quadraticCurveTo(px(x + w), py(y - h), px(x + w - r), py(y - h)); g.lineTo(px(x + r), py(y - h)); g.quadraticCurveTo(px(x), py(y - h), px(x), py(y - h + r)); g.lineTo(px(x), py(y - r)); g.quadraticCurveTo(px(x), py(y), px(x + r), py(y)); g.closePath(); };
+  g.setLineDash([12, 9]); g.strokeStyle = zip; g.lineWidth = 3; rr(-hw + 0.2, hh - 0.2, BACKPACK.W - 0.4, BACKPACK.H - 0.4, 1.1); g.stroke(); g.setLineDash([]);
+  // 위쪽 둥근 덮개: 위 모서리에서 아래로 둥글게 내려오는 곡선 (덮개 아래 그늘 · 덮개 살짝 밝게)
+  const flap = (k = 1) => { g.beginPath(); g.moveTo(px(-hw - b), py(0.95)); g.bezierCurveTo(px(-hw * 0.7), py(0.95 - 0.85 * k), px(hw * 0.7), py(0.95 - 0.85 * k), px(hw + b), py(0.95)); g.lineTo(px(hw + b), 0); g.lineTo(px(-hw - b), 0); g.closePath(); };
+  g.save(); flap(1.08); g.fillStyle = rgba(shade, 0.9); g.fill(); g.restore();
+  flap(); g.fillStyle = hex(base, 8); g.fill();
+  g.save(); flap(); g.clip(); for (let i = 0; i < 1200; i++) { g.fillStyle = rgba('#ffffff', 0.06); g.fillRect(rnd(i, 5) * W, rnd(i, 6) * py(0.2), 3, 2); } g.restore();
+  // 덮개 아래 곡선 지퍼: 테이프 + 이빨 + 손잡이 탭
+  const zc = (t, k = 1) => { const u = 1 - t, X = [-hw - b, -hw * 0.7, hw * 0.7, hw + b], Y = [0.95, 0.95 - 0.85 * k, 0.95 - 0.85 * k, 0.95]; return [u ** 3 * X[0] + 3 * u * u * t * X[1] + 3 * u * t * t * X[2] + t ** 3 * X[3], u ** 3 * Y[0] + 3 * u * u * t * Y[1] + 3 * u * t * t * Y[2] + t ** 3 * Y[3]]; };
+  g.strokeStyle = shade; g.lineWidth = 14; g.beginPath(); for (let t = 0; t <= 1.001; t += 0.02) { const [x, y] = zc(t, 1.04); t ? g.lineTo(px(x), py(y)) : g.moveTo(px(x), py(y)); } g.stroke();
+  g.strokeStyle = zip; g.lineWidth = 4;
+  for (let t = 0.03; t < 0.98; t += 0.012) { const [x, y] = zc(t, 1.04); g.beginPath(); g.moveTo(px(x), py(y) - 5); g.lineTo(px(x), py(y) + 5); g.stroke(); }
+  const [tx, ty] = zc(0.68, 1.04); g.fillStyle = zip; g.beginPath(); g.roundRect(px(tx) - 9, py(ty), 18, 46, 6); g.fill(); g.fillStyle = shade; g.fillRect(px(tx) - 3, py(ty) + 26, 6, 12);
+  // 앞주머니 (입체 조각 자리: 가운데 (0, -1.05) · 2.3 × 1.5): 옆면 그늘 테 · 위 지퍼 · 둘레 박음질
+  const pw = 2.3, ph = 1.5, pcy = -1.05;
+  rr(-pw / 2 - 0.3, pcy + ph / 2 + 0.3, pw + 0.6, ph + 0.6, 0.7); g.fillStyle = hex(base, -14); g.fill();
+  rr(-pw / 2, pcy + ph / 2, pw, ph, 0.42); g.fillStyle = hex(base, 4); g.fill();
+  g.setLineDash([10, 8]); g.strokeStyle = zip; g.lineWidth = 3; rr(-pw / 2 + 0.12, pcy + ph / 2 - 0.12, pw - 0.24, ph - 0.24, 0.32); g.stroke(); g.setLineDash([]);
+  const zy = py(pcy + ph / 2 - 0.3);
+  g.fillStyle = shade; g.fillRect(px(-pw / 2 + 0.3), zy - 6, (pw - 0.6) * sx, 12);
+  g.strokeStyle = zip; g.lineWidth = 3; for (let x = px(-pw / 2 + 0.32); x < px(pw / 2 - 0.3); x += 7) { g.beginPath(); g.moveTo(x, zy - 4); g.lineTo(x, zy + 4); g.stroke(); }
+  g.fillStyle = zip; g.beginPath(); g.roundRect(px(pw / 2 - 0.55) - 8, zy, 16, 0.38 * sy, 5); g.fill();
+  // 아래 바닥 쪽 살짝 진한 띠 (바닥 덧댐)
+  g.fillStyle = rgba(shade, 0.6); g.fillRect(0, py(-hh + 0.35), W, H - py(-hh + 0.35));
+}
+
 export const JOBS = [
   { file: 'top-suspender-shirt-gray', frame: 'shirt', paint: suspenderShirt, opts: { base: '#f3efe4', fold: '#ddd7c8', ribbon: '#2b2b2b', strap: '#8b7f78', clip: '#c9b27a', hemTint: '#6e6a72' } },
   { file: 'top-suspender-shirt-navy', frame: 'shirt', paint: suspenderShirt, opts: { base: '#f3efe4', fold: '#ddd7c8', ribbon: '#2b2b2b', strap: '#8b7f78', clip: '#c9b27a', hemTint: '#1f2a5c' } },
@@ -621,4 +787,8 @@ export const JOBS = [
   { file: 'acc-teddy-bear-beige', paint: teddy, opts: { base: '#d8c1ad', shade: '#bba08b', cream: '#f0e5da', pad: '#c6a797', eye: '#3a3036' } },
   { file: 'acc-crystal-pendant', paint: crystal, opts: { base: '#e6ecf4', shade: '#b7c3d6', violet: '#d7cde5', spark: '#ffffff' } },
   { file: 'skirt-long-navy', frame: 'maxi', paint: maxiSkirt, opts: { base: '#1f2a5c', light: '#5a6a9a', dark: '#141c40' } },
+  { file: 'skirt-denim-mini-navy', frame: 'pleatLow', paint: denimMini, opts: { base: '#3e4558', shade: '#2c3242', dot: '#5a6278', stitch: '#8a90a0', waistTop: 0.3, hem: -1.72 } },
+  { file: 'shoes-canvas-black', paint: canvasSneaker, opts: { base: '#24242a', shade: '#16161a', rubber: '#f2f2f2', line: '#bdbdc4' } },
+  { file: 'bag-backpack-charcoal', paint: backpack, opts: { base: '#3a3a44', shade: '#26262e', zip: '#5c5c68' } },
+  { file: 'top-tee-cherry-yellow', frame: 'tee', paint: cherryTee, opts: { base: '#eef0a8', fold: '#d6d88c', trim: '#e89aae', trimShade: '#c97a90', fruit: '#c8344a', light: '#f07a88', dark: '#8e1f33', rim: '#9a2236', stem: '#6fa86a', stemShade: '#4e8a4e' } },
 ];
