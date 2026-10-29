@@ -36,7 +36,7 @@ test('first map render shows the whole map even when the server enables discover
     minimapColors: () => ({ sea: '#sea' }), minimapHi: () => world.minimap,
     HX: 500, HZ: 500, MM_HI: 8, FONT: 'Jua, "Gowun Dodum", sans-serif', MAP_ROAD_MIN: 1.2, WORLD_SCALE: 1, LINE2: '#rail',
     ownedMapHomes: [], walkGuide: {}, carNav: {}, mmv: {}, mapFocus: null, boatGuide: null, navigation: null,
-    story: { targets: () => [] }, mainStory: { tierLock: () => null }, playedGames: { has: () => false }, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
+    story: { targets: () => [] }, mainStory: { tierLock: () => null }, playedGames: { has: () => false }, mapStarPulse: 0, starPath: () => {}, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
     mapNpcDots: () => [{ code: 'npc', label: 'Unvisited resident', x: 300, z: 0 }],
     player: { position: { x: 0, z: 0 } }, yaw: 0,
     drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels,
