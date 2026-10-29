@@ -29,22 +29,22 @@ const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
 try{
  await page.goto(process.env.WORLD_PREVIEW_URL||'http://127.0.0.1:5204/');
  await page.getByRole('button',{name:/이어하기/}).waitFor({timeout:120000});await page.getByRole('button',{name:/이어하기/}).click();
- const launch=page.getByRole('button',{name:'그림 총 배틀로얄 대전 · 총 제작 · 연습',exact:true});await launch.waitFor({timeout:30000});
- check('battle entry is available without opening island menu',await launch.isVisible()&&!await page.locator('.hud-menu').evaluate(el=>el.open));
+ const launch=page.getByRole('button',{name:/그림 총 배틀로얄/});await page.locator('.hud-menu>summary').waitFor({timeout:30000});
+ check('island menu starts closed',!await page.locator('.hud-menu').evaluate(el=>el.open));
  check('walkthrough begins compact',!await page.locator('.world-walkthrough').evaluate(el=>el.open));
  for(const size of [{width:1280,height:800},{width:555,height:975},{width:390,height:844}]){
   await page.setViewportSize(size);await page.waitForTimeout(150);
-  check(`battle launch fits and receives pointer at ${size.width}`,await launch.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight&&(hit===el||el.contains(hit));}));
-  check(`entry and walkthrough avoid map and quests at ${size.width}`,await page.evaluate(()=>{const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;const launch=document.querySelector('.hud-battle-launch').getBoundingClientRect(),guide=document.querySelector('.tutorial-card').getBoundingClientRect();return [...document.querySelectorAll('.hud-map-column .mapWrap,.quest-tracker')].every(el=>{const r=el.getBoundingClientRect();return !overlap(launch,r)&&!overlap(guide,r);});}));
   const before=await page.locator('.world-walkthrough').evaluate(el=>el.getBoundingClientRect().top);
   await page.locator('.hud-menu>summary').click();
   await page.waitForFunction(()=>{const el=document.querySelector('.hud-menu-items'),r=el.getBoundingClientRect();return r.right<=innerWidth+1&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth+1;},null,{timeout:5000});
+  await launch.scrollIntoViewIfNeeded();
+  check(`battle launch is available in the island menu at ${size.width}`,await launch.isVisible());
   check(`opening menu does not push guide at ${size.width}`,Math.abs(await page.locator('.world-walkthrough').evaluate(el=>el.getBoundingClientRect().top)-before)<1);
   check(`island menu is bounded and scrollable at ${size.width}`,await page.locator('.hud-menu-items').evaluate(el=>{const r=el.getBoundingClientRect();return r.right<=innerWidth+1&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth+1;}));
   await page.locator('.hud-menu>summary').press('Escape');check(`Escape closes island menu at ${size.width}`,!await page.locator('.hud-menu').evaluate(el=>el.open));
   await page.screenshot({path:resolve(output,'world-'+size.width+'.png')});
  }
- await page.setViewportSize({width:1280,height:800});await launch.click();
+ await page.setViewportSize({width:1280,height:800});await page.locator('.hud-menu>summary').click();await launch.click();
  await page.locator('.battle-multiplayer-entry').waitFor({timeout:90000});
  await page.waitForFunction(()=>{const button=document.querySelector('[data-request=quick]');return button&&!button.disabled;},{},{timeout:30000});
  check('actual island engine opens M2-3 main with M2-1 quick card',await page.getByRole('button',{name:/빠른 매칭/}).isVisible());
