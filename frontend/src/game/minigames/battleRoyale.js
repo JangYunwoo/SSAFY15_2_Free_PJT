@@ -206,7 +206,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   ensureMultiplayerView() {
     if(this.multiplayerView)return this.multiplayerView;
     return this.multiplayerView=new BattleMultiplayerView({host:document.getElementById('miniOverlay'),
-      onQuickMatch:()=>this.enterQueue(),onPractice:()=>this.enterQueue(true),onTraining:()=>this.openWorkshop({tab:'practice'}),onHistory:()=>{this.closeMultiplayerView();return this.showHistory();},onSettings:()=>openBattleSettings(this),onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else location.href='/';},onCreateRoom:payload=>this.enterMultiplayer('create',payload),
+      onQuickMatch:()=>this.enterQueue(),onPractice:()=>this.enterQueue(true),onTutorial:()=>{this.closeMultiplayerView();this.showTutorialIntro('entry');},onAimCoach:()=>{this.closeMultiplayerView();this.showAimCoachIntro('entry');},onTraining:()=>this.openWorkshop({tab:'practice'}),onHistory:()=>{this.closeMultiplayerView();return this.showHistory();},onSettings:()=>openBattleSettings(this),onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else location.href='/';},onCreateRoom:payload=>this.enterMultiplayer('create',payload),
       onJoinCode:code=>this.enterMultiplayer('code',{code}),onJoinRoom:id=>this.enterMultiplayer('join',{id}),
       onRefresh:()=>this.refreshMultiplayer(),onResume:()=>this.enterMultiplayer('resume'),
       onReady:ready=>{if(this.connection==='online')this.client?.setReady(ready);},
@@ -287,7 +287,6 @@ export class BattleRoyaleGame extends SurvivalGame {
   }
   async enterQueue(practice = false) {
     if(!this.presentation.ready)return;
-    if(this.tutorialProgress.shouldOffer&&!this.training?.isTutorial){this.showTutorialIntro(practice?'practice':'match');return;}
     this.clearTutorial();
     this.tutorialIntent=null;
     if(this.snapshot&&!this.training)recordBattlePlay(globalThis.localStorage,this.playLogKey,this.snapshot,this.me,{left:true,performance:this.frameStats.view(),graphics:this.controls.graphics});
@@ -637,13 +636,14 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(!this.presentation.ready||this.workshopLoading)return;
     this.aimCoachReturn=returnIntent;
     this.tutorialDialog?.dispose();
-    this.tutorialDialog=tutorialDialog({title:'숫자 대신 움직임으로 감도 찾기',body:'현재 감도와 이웃한 후보를 번갈아 써 봅니다. 빛나는 원을 조준하고 클릭하세요. 테스트 중에는 설정을 저장하지 않으며 결과를 보고 직접 적용할 수 있어요.',items:['DPI를 몰라도 시작할 수 있어요.','표적 18개 · 약 1분 · 이동과 확대 조준은 사용하지 않아요.','비슷한 결과면 현재 감도를 유지해요. 추천은 시작점이며 정답은 아니에요.'],actions:[{label:'에임 테스트 시작',primary:true,run:()=>{this.cameraMode='first';this.startTraining('pistol',{defaultArt:true,aimCoach:true});}},{label:'작업실로 돌아가기',run:()=>this.openWorkshop()}],onBack:()=>this.openWorkshop()});
+    const goBack=returnIntent==='entry'?()=>this.openMultiplayer():()=>this.openWorkshop(),backLabel=returnIntent==='entry'?'대전 화면으로':'연습 선택으로';
+    this.tutorialDialog=tutorialDialog({title:'숫자 대신 움직임으로 감도 찾기',body:'현재 감도와 이웃한 후보를 번갈아 써 봅니다. 빛나는 원을 조준하고 클릭하세요. 테스트 중에는 설정을 저장하지 않으며 결과를 보고 직접 적용할 수 있어요.',items:['DPI를 몰라도 시작할 수 있어요.','표적 18개 · 약 1분 · 이동과 확대 조준은 사용하지 않아요.','비슷한 결과면 현재 감도를 유지해요. 추천은 시작점이며 정답은 아니에요.'],actions:[{label:'에임 테스트 시작',primary:true,run:()=>{this.cameraMode='first';this.startTraining('pistol',{defaultArt:true,aimCoach:true});}},{label:backLabel,run:goBack}],onBack:goBack});
   }
   finishAimCoach(){
     this.aimCoachResultShown=true;this.firing=false;this.fireIntent.clear();this.localMenu=true;this.releaseLook();this.sendStop();this.aimCoachView?.dispose();this.aimCoachView=null;
     const summary=this.training.coach.summary(),recommended=summary.profiles.find(p=>p.id===summary.recommendedId);
-    const nextLabel=this.aimCoachReturn?'튜토리얼 계속':'사격 연습';
-    const continuePractice=()=>{const intent=this.aimCoachReturn;this.aimCoachReturn=null;if(intent)this.startTutorial(intent);else this.startTraining('pistol',{defaultArt:true});};
+    const nextLabel=this.aimCoachReturn==='entry'?'대전 화면으로':this.aimCoachReturn?'튜토리얼 계속':'사격 연습';
+    const continuePractice=()=>{const intent=this.aimCoachReturn;this.aimCoachReturn=null;if(intent==='entry')this.openMultiplayer();else if(intent)this.startTutorial(intent);else this.startTraining('pistol',{defaultArt:true});};
     const body=!summary.enough?'명중 표본이 적어 새 감도를 추천하지 않았어요. 현재 감도를 유지하고 원한다면 다시 검사해 보세요.':summary.changed?'속도와 빗나감을 함께 비교했을 때 아래 후보가 더 편안한 시작점으로 나왔어요. 적용한 뒤 일반 사격 연습에서 느낌을 확인해 보세요.':'후보 사이의 차이가 작거나 현재 감도가 더 안정적이어서 기존 감도를 권합니다.';
     const actions=[];
     if(summary.enough&&summary.changed)actions.push({label:'추천 감도 적용하고 '+nextLabel,primary:true,run:()=>{
@@ -651,32 +651,34 @@ export class BattleRoyaleGame extends SurvivalGame {
       const saved=this.persistControls();const history=saved&&saveAimProfile(globalThis.localStorage,before,this.controls);
       continuePractice();this.feedback(saved?(history?'추천 감도를 저장했어요. 설정에서 이전 감도로 되돌릴 수 있어요.':'감도를 저장했어요. 이전 감도 기록은 저장하지 못했어요.'):'추천 감도를 이번 세션에 적용했어요. 브라우저 저장은 사용할 수 없어요.',6000);
     }});
-    actions.push({label:'현재 감도로 '+nextLabel,primary:!summary.changed,run:continuePractice},{label:'에임 테스트 다시 하기',run:()=>{this.cameraMode='first';this.startTraining('pistol',{defaultArt:true,aimCoach:true});}},{label:'작업실로 돌아가기',run:()=>this.openWorkshop()});
+    const goBack=this.aimCoachReturn==='entry'?()=>this.openMultiplayer():()=>this.openWorkshop(),backLabel=this.aimCoachReturn==='entry'?'대전 화면으로':'연습 선택으로';
+    actions.push({label:'현재 감도로 '+nextLabel,primary:!summary.changed,run:continuePractice},{label:'에임 테스트 다시 하기',run:()=>{this.cameraMode='first';this.startTraining('pistol',{defaultArt:true,aimCoach:true});}},{label:backLabel,run:goBack});
     const items=summary.profiles.map(p=>`${p.label}${p.id===recommended.id?' · 추천':''}: ${p.hits}/${p.trials} 표적 완료 · 중앙 ${p.seconds.toFixed(2)}초 · 빗나간 클릭 ${p.misses}회 · 지나침 ${p.overshoots}회`);
-    this.tutorialDialog=tutorialDialog({title:'내 감도 에임 테스트 결과',body,items,actions,onBack:()=>this.openWorkshop()});
+    this.tutorialDialog=tutorialDialog({title:'내 감도 에임 테스트 결과',body,items,actions,onBack:goBack});
   }
   showTutorialIntro(intent='workshop'){
     if(!this.presentation.ready||this.workshopLoading)return;
     this.tutorialIntent=intent;this.workshopView='tutorial';this.tutorialDialog?.dispose();
     const returnToWorkshop=()=>{this.tutorialDialog=null;this.tutorialIntent=null;this.paintWorkshop();document.querySelector('.battle-tutorial-launch button')?.focus();};
+    const returnToStart=intent==='entry'?()=>{this.tutorialDialog=null;this.tutorialIntent=null;void this.openMultiplayer();}:returnToWorkshop;
     const actions=[{label:'튜토리얼 시작',primary:true,run:()=>this.startTutorial(intent)}];
     actions.push({label:'먼저 내 감도 찾기 · 에임 테스트',run:()=>this.showAimCoachIntro(intent)});
-    if(intent!=='workshop')actions.push({label:'건너뛰고 '+(intent==='practice'?'봇 경기 시작':'매칭 참가'),run:()=>{if(!this.tutorialProgress.save('skip'))toast('건너뛰기는 이번 세션에 적용됐지만 브라우저에 저장하지 못했어요.');void this.enterQueue(intent==='practice');}});
-    actions.push({label:'작업실로 돌아가기',run:returnToWorkshop});
-    this.tutorialDialog=tutorialDialog({variant:'u2',title:'경기 전에, 내 손으로 한 번',body:'키보드와 마우스로 배우는 안전한 훈련입니다. 시작하면 커서가 사라지고 마우스로 시선을 돌려요. Esc로 언제든 멈추고 도움말·현재 단계 재시도·나가기를 선택할 수 있어요.',items:['시점·이동·총 줍기','조준·명중·장전·무기 교체','달리기·웅크리기·회복·강화','지도 확인·다음 안전지대 이동'],actions,onBack:returnToWorkshop});
+    if(['match','practice'].includes(intent))actions.push({label:'건너뛰고 '+(intent==='practice'?'봇 경기 시작':'매칭 참가'),run:()=>{if(!this.tutorialProgress.save('skip'))toast('건너뛰기는 이번 세션에 적용됐지만 브라우저에 저장하지 못했어요.');void this.enterQueue(intent==='practice');}});
+    actions.push({label:intent==='entry'?'대전 화면으로':'연습 선택으로',run:returnToStart});
+    this.tutorialDialog=tutorialDialog({variant:'u2',title:'경기 전에, 내 손으로 한 번',body:'키보드와 마우스로 배우는 안전한 훈련입니다. 시작하면 커서가 사라지고 마우스로 시선을 돌려요. Esc로 언제든 멈추고 도움말·현재 단계 재시도·나가기를 선택할 수 있어요.',items:['시점·이동·총 줍기','조준·명중·장전·무기 교체','달리기·웅크리기·회복·강화','지도 확인·다음 안전지대 이동'],actions,onBack:returnToStart});
   }
   startTutorial(intent='workshop'){this.tutorialIntent=intent;this.cameraMode='first';this.startTraining('pistol',{tutorial:true});}
   finishTutorial(){
     this.tutorialProgress.save('done');this.firing=false;this.setScoped(false);this.localMenu=true;this.releaseLook();this.sendStop();this.tutorialView?.dispose();this.tutorialView=null;
-    const intent=['match','practice'].includes(this.tutorialIntent)?this.tutorialIntent:null;
-    const returnToWorkshop=()=>this.openWorkshop();
-    const primary=intent?{label:intent==='practice'?'봇 7명과 한 판 시작':'빈손으로 매칭 참가',primary:true,run:()=>{this.tutorialIntent=null;return this.enterQueue(intent==='practice');}}:{label:'작업실로 돌아가기',primary:true,run:returnToWorkshop};
-    const secondary=intent?{label:'작업실로 돌아가기',run:returnToWorkshop}:{label:'새로 봇 7명과 연습하기',run:()=>this.enterQueue(true)};
+    const intent=['match','practice'].includes(this.tutorialIntent)?this.tutorialIntent:null,fromEntry=this.tutorialIntent==='entry';
+    const returnToWorkshop=()=>this.openWorkshop(),returnToStart=fromEntry?()=>this.openMultiplayer():returnToWorkshop;
+    const primary=intent?{label:intent==='practice'?'봇 7명과 한 판 시작':'빈손으로 매칭 참가',primary:true,run:()=>{this.tutorialIntent=null;return this.enterQueue(intent==='practice');}}:{label:fromEntry?'대전 화면으로':'연습 선택으로',primary:true,run:returnToStart};
+    const secondary=intent?{label:'연습 선택으로',run:returnToWorkshop}:fromEntry?{label:'BOT 연습 경기',run:()=>this.enterQueue(true)}:{label:'새로 봇 7명과 연습하기',run:()=>this.enterQueue(true)};
     this.tutorialDialog=tutorialDialog({title:'기본 훈련을 마쳤어요',body:'직접 해 본 조작으로 이제 한 판을 시작할 수 있어요. 실제 경기는 총과 아이템 없이 출발합니다.'+(this.tutorialProgress.persisted?'':' 완료는 이번 세션에 적용됐지만 브라우저에 저장하지 못했어요.'),items:TUTORIAL_STEPS.map(s=>s.title+' ✓'),actions:[
       primary,secondary,
       {label:'내 감도 찾기 · 에임 테스트',run:()=>this.showAimCoachIntro()},
       {label:'처음부터 다시 연습',run:()=>this.startTutorial(this.tutorialIntent)},
-    ],onBack:()=>this.openWorkshop()});
+    ],onBack:returnToStart});
   }
   startTraining(category,{defaultArt=false,mobility=false,tutorial=false,aimCoach=false}={}) {
     this.closeMultiplayerView();this.stopConnectionTimer();
