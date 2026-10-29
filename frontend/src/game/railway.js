@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
 import { makeTramCar, makeStop, TRAM } from './tramLook.js';
-import { railSupports } from './railPlan.js';
+import { railSupports, railWalkCeiling, WALK_HEAD } from './railPlan.js';
 import { TRAM_STEP as STEP, STAIR_RUN, STOP_TOP, stopWalkY, stopStepOk } from './tramPlan.js';
 import { TramSim } from './tramSim.js';
 import { CAR_GAP } from './tramLine.js';
@@ -178,10 +178,17 @@ export function buildRailway(world) {
   world.walkY = (x, z, y) => stopWalkY(raised, x, z, y, world.levelY ? world.levelY(x, z, y) : world.groundY(x, z)); // 한강공원 고가 진입로 밑·위 (city.js levelY)
   // 한강 다리 상판 → 공원 위 고가: 같은 층(levelY)으로 이어 걸음 (땅 높이로 재면 상판 끝이 낭떠러지라 막힘) · 고가 밑에서 상판으로 훌쩍 오르지 않음
   const level = (y) => (gx, gz) => (world.levelY ? world.levelY(gx, gz, y) : world.groundY(gx, gz));
+  const ceilingAt = railWalkCeiling(samples);
+  world.walkCeiling = (x, z) => ceilingAt(x, z) - WALK_HEAD; // 머리가 상판 하단에 닿기 전의 최대 발 높이
   world.walkStepOk = (x, z, nx, nz, y) => {
     if (!stopStepOk(raised, x, z, nx, nz, y, level(y))) return false;
     const cur = world.walkY(x, z, y), next = world.walkY(nx, nz, cur);
-    return next - cur <= VIADUCT_CLIMB;
+    if (next - cur > VIADUCT_CLIMB) return false;
+    const overlap = Math.max(y, next) - world.walkCeiling(nx, nz);
+    if (overlap <= 0) return true;
+    // 수정 전에 상판 안에 저장된 주민은 더 깊이 들어가지 않는 방향으로 빠져나올 수 있다.
+    const previousOverlap = Math.max(y, cur) - world.walkCeiling(x, z);
+    return previousOverlap > 0 && overlap <= previousOverlap;
   };
   const rail = new Railway(world, samples, stationIdx);
   rail.update();
