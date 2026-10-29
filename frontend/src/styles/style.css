@@ -1100,6 +1100,11 @@ button.lotto-ball:hover { opacity: 0.85; }
 .chat-log li { align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
 .chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
 .chat-log li.mine { background: #FFE7A0; }
+#chatBox .chat-log li:has(.chat-report) { display: flex; align-items: flex-start; gap: 6px; }
+#chatBox .chat-log .chat-say { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#chatBox .chat-report { flex: none; margin: 1px -4px 0 0; padding: 1px 8px; border: 1px solid rgba(214,80,70,.35); border-radius: 999px; background: #fff; color: #C2453B; font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
+#chatBox .chat-report:hover { background: #FFE9E6; }
+#chatBox .chat-report:focus-visible { outline: 2px solid #C2453B; outline-offset: 2px; }
 #chatBox.open .chat-log { pointer-events: auto; background: rgba(255,250,234,.55); border-radius: 18px; padding: 8px; }
 .chat-input { pointer-events: auto; padding: 5px 5px 5px 16px; gap: 6px; }
 .chat-input input { flex: 1; min-width: 0; border: none; background: transparent; font-size: 16px; outline: none; padding: 6px 0; }
