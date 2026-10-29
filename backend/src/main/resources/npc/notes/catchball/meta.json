@@ -72,7 +72,7 @@
   ]},
   {"id": "catchball.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일? 내 할 일은 공이 왜 튀는지 알아내는 거야.", "emotion": "neutral"},
-    {"text": "심부름 같은 거면 명동 안내원한테 물어봐.", "emotion": "neutral"}
+    {"text": "심부름 같은 거면 광장 안내소 안내원한테 물어봐.", "emotion": "neutral"}
   ]},
   {"id": "catchball.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호 같은 거야? 음, 풀어 보고 싶긴 한데.", "emotion": "neutral"},

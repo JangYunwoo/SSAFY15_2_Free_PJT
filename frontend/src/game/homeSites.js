@@ -69,7 +69,7 @@ export function homeDoor(x, z, rot) {
 const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
 
 // ---------- 지을 수 있는 칸 지도 ----------
-const SPAWN = (() => { const [x, z] = nearLandmark('gwanghwamun', 1.6, -1.4); return { x, z }; })();
+const SPAWN = (() => { const [x, z] = nearLandmark('gwanghwamun', 0.5, -0.7); return { x, z }; })();
 /** 칸 지도에서 뺄 곳 (사각형 · 원) — 지도(map)의 문 · 역 출구와 데이터 표의 부지 */
 export function homeBlockers(map) {
   const rects = [...PROPERTY_CLEAR, ...RESIDENCE_CLEAR,

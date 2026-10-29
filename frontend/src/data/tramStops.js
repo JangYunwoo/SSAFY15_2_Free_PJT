@@ -3,7 +3,7 @@
 //  승강장은 tramPlan 이 실제 역(at 이 있으면 그 섬 좌표 [x, z])에서 가장 가까운 선로 옆에 놓음 · prefer [dx, dz]: 승강장을 붙일 쪽
 //  menu: 역 이동 창(SubwayPanel)의 순환선 그림에서 자리 [왼쪽 %, 위 %] · look: 'canopy' 면 골판 처마가 달린 간이역 (없으면 시계·의자 기본 역, tramLook.makeStop)
 export const TRAM_STOPS = Object.freeze([
-  Object.freeze({ id: 'cityhall', name: '시청', lon: 126.973964, lat: 37.563091, at: [-9.5, 4], prefer: [0, 1], near: '덕수궁·광화문', menu: [50, 22] }), // 광화문광장 앞을 비우고 남서쪽 새 선로 옆 · 승강장은 남쪽(협동 공사 현장 쪽)
+  Object.freeze({ id: 'cityhall', name: '시청', lon: 126.973964, lat: 37.563091, at: [2.9, 6], prefer: [0, 1], near: '덕수궁·광화문', menu: [50, 22] }), // 광화문광장 남쪽 (광장을 큰길 밑으로 올리며 선로가 땅 높이로 내려와 자리를 직접 · 예전 자리 그대로) · 승강장은 남쪽
   Object.freeze({ id: 'hongdae', name: '홍대입구', lon: 126.923464, lat: 37.556676, near: '홍대 거리·연남동', menu: [18, 22] }),
   Object.freeze({ id: 'sindorim', name: '신도림', lon: 126.891191, lat: 37.508951, near: '구로·영등포', menu: [18, 78], look: 'canopy' }),
   Object.freeze({ id: 'sadang', name: '사당', lon: 126.982546, lat: 37.476478, near: '사당역 사거리·관악산 입구', menu: [38, 78] }),

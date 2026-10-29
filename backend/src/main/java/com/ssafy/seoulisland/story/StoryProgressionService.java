@@ -34,7 +34,7 @@ public class StoryProgressionService {
     static final long ACT2_B_EXPERIENCE_BELLS = 300;
     static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
     private static final List<WalkingCheckpoint> WALKING_CHALLENGE = List.of(
-            new WalkingCheckpoint("WALKING_START", 0.5, -3, 9, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
+            new WalkingCheckpoint("WALKING_START", 1, -14.5, 9, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
             new WalkingCheckpoint("WALKING_WORLDCUP", -47, -33.5, 9, "서울월드컵경기장 체크포인트까지 직접 달려가 주세요.", "worldcup"),
             new WalkingCheckpoint("WALKING_EUNPYEONG", 4.5, -55.5, 10, "북악 팔각정 체크포인트까지 직접 달려가 주세요.", "bugak"), // 은평한옥마을을 지우며 북악 팔각정으로 (단계 코드는 그대로)
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 결승점까지 직접 달려가 주세요.", "car-dealer"));

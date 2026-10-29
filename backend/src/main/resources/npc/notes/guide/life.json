@@ -10,7 +10,7 @@
   ], "polish": "allow"},
   {"id": "guide.mutter.street.1", "kind": "mutter", "topic": "mutter.street", "replies": [
     {"text": "어, 저 가게 새로 생겼네? 적어 둬야지.", "emotion": "surprised"},
-    {"text": "명동 아침 공기는 늘 좋아.", "emotion": "happy"}
+    {"text": "청계천 아침 공기는 늘 좋아.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "guide.mutter.desk.1", "kind": "mutter", "topic": "mutter.desk", "replies": [
     {"text": "남산은 이쪽, 서울역은 저쪽… 오늘도 바쁘다!", "emotion": "happy"},

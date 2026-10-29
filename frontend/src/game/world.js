@@ -228,7 +228,7 @@ export class World {
     this.map = new SeoulMap();
     this.terrain = terrain(this.map, LANDMARKS); // 언덕 높이 (terrainHeight.js) — 땅·차도 판 · 걷는 높이(groundY) · 나무·가로등 자리가 같이 씀
     this.occ = new Uint8Array(NX * NZ); // 건물 칸 (동글스울엔 없음)
-    this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 1.6, -1.4))); // 광화문광장
+    this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 0.5, -0.7))); // 광화문광장 (분수 남쪽 · 돌다리 앞 · 섬 좌표 (1, −11.2) · 랜드마크 기준이라 광장을 옮기면 같이 옮겨짐)
 
     this.buildLights();
     this.buildGround();
@@ -968,7 +968,7 @@ export class World {
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
-    for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', -0.6, -3.2), 6], [...WXZ([1.2, 9]), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
+    for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', 2.5, -6.6), 6], [...WXZ([1.2, 9]), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
       for (let i = 0; i < n; i++) {
         const p = makePigeon(); p.scale.setScalar(PERSON);
         p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2); p.position.y = this.groundY(p.position.x, p.position.z);
@@ -982,7 +982,7 @@ export class World {
     const cat = catAv.root;
     cat.scale.setScalar(PERSON); // 주민들과 같은 비율
     cat.userData.avatar = catAv;
-    cat.position.set(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', -1.1, -3.4)));
+    cat.position.set(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', -2.1, -6.7))); // 분수 북서쪽 통로
     cat.userData.home = cat.position.clone(); cat.userData.target = cat.position.clone(); cat.userData.wait = 1;
     this.scene.add(cat);
     this.cat = cat;

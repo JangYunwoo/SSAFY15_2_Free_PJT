@@ -1,11 +1,7 @@
-// 명동 관광안내소 (중구): 짙은 갈색 나무 가로살 부스 하나 · 안에 계산대 · 안내원 별이 · 위에 동그라미 i 간판 · 앞에 지도 진열대 · 입간판
-//  부지는 seoulMap LANDMARKS myeongdong (landmarkSites size 4×3칸 · 앞은 남쪽) · 모양은 부지 가운데 기준 칸 (배율 전, 그룹이 1.5배)
+// 광장 안내소 (청계광장 · 옛 소라스프링 자리): 짙은 갈색 나무 가로살 부스 하나 · 안에 계산대 · 안내원 별이 · 위에 동그라미 i 간판 · 앞에 지도 진열대 · 입간판
+//  모양은 부스 가운데 기준 칸 (배율 전 · 청계광장이 부스 그룹을 1.5배로 그림: landmarks.js cheonggye) · 앞은 남쪽 (+z)
 //  부스 뒤는 터 둠: 별이는 걸어 다니는 주민이라(서버 시간표) 안내소 시간(host.guide)에 뒤로 들어와 계산대 뒤에 섬
-//  부지 밖 둘레(옛 가게 거리 자리)는 섬 좌표 그대로 화단 · 벤치 · 가로등 (배율 없이 · 벤치 앉기는 섬 좌표 자리)
 import * as THREE from 'three';
-import { Merger, vcMat } from './city.js';
-import { bench } from './hanParkScene.js';
-import { planterBox } from './shopFront.js';
 
 const WOOD = '#6a4128', WOOD_DK = '#4a2c1a', WOOD_LT = '#83563a', PAPER = '#fff6dc';
 // 부스 (배율 전): 폭 BW · 앞 z FRONT · 뒤 z BACK · 높이 TOP · 계산대 높이 DESK
@@ -30,7 +26,7 @@ function slats(M, x0, z0, x1, z1, y0, y1, step = 0.13) {
   for (let y = y0 + 0.04; y < y1; y += step) M.box(len, 0.07, 0.04, WOOD, (x0 + x1) / 2, y, (z0 + z1) / 2, ry);
 }
 
-export function buildMyeongdongBooth({ M, col, colC, sign, marker, mini, add, world, l, s }) {
+export function buildInfoBooth({ M, col, colC, marker, mini, world, l, s }) {
   const g = shapes();
   // 기둥 넷 · 위 테두리 · 지붕 살 (앞뒤로 걸친 살 · 사이로 하늘이 조금 보임)
   for (const x of [-HX, HX]) for (const z of [BACK, FRONT]) M.box(0.09, TOP, 0.09, WOOD_DK, x, TOP / 2, z);
@@ -87,26 +83,7 @@ export function buildMyeongdongBooth({ M, col, colC, sign, marker, mini, add, wo
   col(-HX - 0.4, -HX, (FRONT + BACK) / 2 - 0.2, (FRONT + BACK) / 2 + 0.3);
   // 말 걸기는 계산대 앞 · 안내원 별이는 계산대 뒤 (npcs.js buildVillagers 가 hostAt 자리에 세움 · 남쪽을 봄)
   marker(0, TOP + 1.0, FRONT - 0.3);
-  mini('guide', '명동 길 안내 도우미', 0, 0.55, 0, 1.35, 1.4);
+  mini('guide', '광장 안내소 길 안내', 0, 0.55, 0, 1.35, 1.4);
   world.interactables.at(-1).hostAt = { x: l.x, z: l.z + (FRONT - 0.55) * s, face: 0 };
-  sign('명동', '명동 (중구)', ['쇼핑과 길거리 음식으로 유명한 명동이에요.\n작은 관광안내소에서 여행자들에게 길을 알려 줘요.', '길을 묻는 여행자를 도와줄 수 있을까요?'], 1.3, 0.9);
-  surroundings({ world, l });
 }
 
-// 부지 밖 둘레 (옛 가게 거리 자리 · 섬 좌표 그대로): 양옆 벤치 · 네 귀퉁이 화단 · 앞 양옆 가로등
-//  비워 두는 자리: 앞쪽 가운데 (출입구 · 별이 생활 지점 myeongdong.shops) · 북동쪽 하숙집 지점 · 부스 뒤 (별이가 드나드는 길)
-function surroundings({ world, l }) {
-  const D = new Merger(), x0 = l.x - 3, x1 = l.x + 3; // 부지 양옆 바깥 (부지 반폭 2 + 1칸)
-  const solid = (x, z, hw, hd) => world.addCollider({ type: 'r', x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd });
-  for (const [x, ry] of [[x0 - 0.1, Math.PI / 2], [x1 + 0.1, -Math.PI / 2]]) { bench(D, x, l.z, ry, world); solid(x, l.z, 0.32, 0.9); }
-  for (const x of [x0, x1]) for (const z of [l.z - 1.9, l.z + 1.7]) { planterBox(D, { x, z, w: 1.1, col: WOOD }); solid(x, z, 0.58, 0.22); }
-  for (const x of [x0 + 0.9, x1 - 0.9]) {
-    const z = l.z + 2.1;
-    D.cyl(0.05, 0.07, 2.0, '#4c5560', x, 1.0, z, 6); D.box(0.28, 0.06, 0.28, '#4c5560', x, 2.02, z); D.sphere(0.13, '#fff3cf', x, 2.14, z);
-    world.glowSpots?.push([x, (world.groundY?.(x, z) || 0) + 2.14, z, 2.4, '#ffb867', [x, z]]);
-    world.addCollider({ type: 'c', x, z, r: 0.12 });
-  }
-  const mesh = D.build(vcMat());
-  mesh.position.y = world.groundY?.(l.x, l.z) || 0;
-  world.scene.add(mesh);
-}

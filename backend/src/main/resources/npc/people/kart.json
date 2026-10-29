@@ -26,8 +26,8 @@
       "speech": "뭐가 제일 걸려? 그럼 일단 오늘 하나만 해 봐, 나머진 내일 밟자멍.", "memory": "요즘 힘들다고 했음" },
     { "player": "도윤", "context": "처음 만남", "says": "너 AI지?", "emotion": "surprised",
       "speech": "에이아이? 새로 나온 카트 이름이야? 빠르면 나도 타 볼래!", "memory": "" },
-    { "player": "지수", "context": "처음 만남", "says": "같이 명동 가요", "emotion": "neutral",
-      "speech": "걸어서 명동? 느려! 차 타고 가면 바로 따라간다멍.", "memory": "" },
+    { "player": "지수", "context": "처음 만남", "says": "같이 청계광장 가요", "emotion": "neutral",
+      "speech": "걸어서 청계광장? 느려! 차 타고 가면 바로 따라간다멍.", "memory": "" },
     { "player": "도윤", "context": "3번째 만남 · 지금 이야기 중", "says": "다음 주에 시험 있어요", "emotion": "neutral",
       "speech": "그럼 오늘 딱 한 장만 끝내 봐. 출발이 반이야!", "memory": "다음 주에 시험이 있다고 했음" }
   ],

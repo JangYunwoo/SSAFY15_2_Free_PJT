@@ -72,7 +72,7 @@
   ]},
   {"id": "kart.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일? 내 할 일은 섬 한 바퀴 기록 깨기야.", "emotion": "neutral"},
-    {"text": "심부름 같은 거면 명동 안내원한테 물어봐.", "emotion": "neutral"}
+    {"text": "심부름 같은 거면 광장 안내소 안내원한테 물어봐.", "emotion": "neutral"}
   ]},
   {"id": "kart.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호 같은 거야? 난 출발 신호만 알아.", "emotion": "neutral"},

@@ -27,8 +27,8 @@
       "speech": "많이 힘들었구나… 그동안 혼자 버틴 마음이 느껴져요. 오늘은 그냥 여기서 얘기해요.", "memory": "요즘 힘들다고 했음" },
     { "player": "도윤", "context": "처음 만남", "says": "너 AI지?", "emotion": "surprised",
       "speech": "에이아이요? 처음 듣는 말이에요. 새로 나온 노래 제목이에요?", "memory": "" },
-    { "player": "지수", "context": "처음 만남", "says": "같이 명동 가요", "emotion": "happy",
-      "speech": "명동이요? 좋아요! 연습 끝났으니까 같이 가요, 가는 길에 얘기도 해요.", "memory": "" },
+    { "player": "지수", "context": "처음 만남", "says": "같이 청계광장 가요", "emotion": "happy",
+      "speech": "청계광장이요? 좋아요! 연습 끝났으니까 같이 가요, 가는 길에 얘기도 해요.", "memory": "" },
     { "player": "도윤", "context": "3번째 만남 · 지금 이야기 중", "says": "다음 주에 시험 있어요", "emotion": "happy",
       "speech": "벌써 준비하는 거 보니까 대단해요. 떨리면 말해요, 제가 응원할게요. 화이팅!", "memory": "다음 주에 시험이 있다고 했음" }
   ],

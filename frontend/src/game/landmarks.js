@@ -10,15 +10,16 @@ import { buildChangpowonGarden } from './changpowonScene.js';
 import { buildLicenseSite } from './licenseSiteScene.js';
 import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
-import { buildMyeongdongBooth } from './myeongdongBooth.js';
+import { buildInfoBooth } from './plazaInfoBooth.js';
+import { buildGwanghwamunPlaza } from './gwanghwamunPlaza.js';
 import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
 import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
-import { signTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
+import { signTexture, plankTexture, roofTexture, waterTexture, brickPaveTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { SEONGSU, brickCourses } from './shopFront.js';
-import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
+import { CAFE_BUILDERS } from './seoulBuildingModels.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
@@ -327,71 +328,33 @@ const B = {
     for (const x of [-2.4, 0, 2.4]) ctx.world.glowSpots?.push([l.x + x * ctx.s, 0.8 * ctx.s, l.z + (hd + 1.0) * ctx.s, 2.4, '#ffc35c', [l.x + x * ctx.s, l.z + (hd + 0.7) * ctx.s]]); // 광화문 석축 앞 빛 고임
     sign('경복궁', '경복궁 (종로구)', ['조선의 법궁, 경복궁이에요.\n1395년 태조 때 처음 지어졌어요.', '광화문 → 흥례문 → 영제교 → 근정문을 지나면\n왕이 나랏일을 보던 근정전이 나와요.', '서쪽 연못 위 누각은 경회루,\n북쪽 둥근 연못 속 정자는 향원정이에요.'], 0, hd + 0.8);
   },
-  // ── 광화문광장 (남북으로 긴 광장 · 북쪽 끝이 광화문) ──
-  //  가운데 세종대왕 동상(꽃밭 둘) · 남쪽 이순신 장군 동상 · 북쪽 육조마당 잔디 · 서쪽 역사물길과 나무 그늘
-  //  남서쪽 해치마당 내려가는 길 · 동쪽 가장자리는 세종대로 쪽 낮은 돌 턱 (모델 단위 · 그룹이 BUILDING_SCALE 배)
-  gwanghwamun(ctx) {
-    const { M, sign, tree, world, l, s } = ctx;
-    // 받침대가 포함된 GLB로 교체한다. 두 동상 모두 정면 +Z(남쪽).
-    addBuildingAsset(ctx, 'king_sejong', { z: -1.2 });
-    addBuildingAsset(ctx, 'yi_sun_sin', { z: 2 });
-    // 화강석 판석 바닥 + 줄눈
-    M.box(10, 0.03, 8, '#e6dfd1', 0, 0.015, 0);
-    for (let x = -4; x <= 4; x++) M.box(0.025, 0.032, 8, '#d1c8b6', x, 0.016, 0);
-    for (let z = -3; z <= 3; z++) M.box(10, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
-    // 육조마당 (북쪽 잔디 · 광화문 앞)
-    M.box(5.6, 0.04, 1.75, '#cfc6b4', 0.5, 0.02, -3.0); M.box(5.3, 0.06, 1.45, '#7dbf5e', 0.5, 0.03, -3.0);
-    // 세종대왕 동상 양옆 꽃밭
-    const FLOWER = ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c', '#ffffff'];
-    for (const sx of [-1, 1]) {
-      M.box(1.0, 0.14, 1.4, '#8a6a48', sx * 1.95, 0.07, -1.2); M.box(0.9, 0.06, 1.3, '#6aa84f', sx * 1.95, 0.16, -1.2);
-      for (let i = 0; i < 12; i++) M.sphere(0.06, FLOWER[i % 5], sx * 1.95 - 0.33 + (i % 4) * 0.22, 0.22, -1.7 + Math.floor(i / 4) * 0.5);
-    }
-    // 역사물길 (서쪽 가장자리 얕은 물길 · 돌 표석)
-    M.box(0.5, 0.05, 7.8, '#bfb6a4', -4.55, 0.026, 0); M.box(0.26, 0.06, 7.8, '#6fbfe8', -4.55, 0.035, 0);
-    for (let z = -3.5; z <= 3.6; z += 0.9) M.box(0.42, 0.03, 0.08, '#9e9585', -4.55, 0.06, z);
-    // 서쪽 나무 그늘 + 벤치
-    for (const z of [-2.7, -1.0, 0.7, 2.4]) {
-      tree(-3.75, z, 'ginkgo', 0.75);
-      M.box(0.7, 0.07, 0.24, '#a0703a', -3.15, 0.27, z + 0.55); for (const dx of [-0.28, 0.28]) M.box(0.06, 0.24, 0.2, '#6b4a2a', -3.15 + dx, 0.12, z + 0.55);
-    }
-    // 해치마당 (남서쪽 · 땅 밑으로 내려가는 경사로 + 난간 + 해치 조각)
-    M.box(1.5, 0.04, 1.1, '#8f877a', -3.0, 0.03, 3.3);
-    for (let i = 0; i < 5; i++) M.box(1.4, 0.02, 0.05, '#7a7266', -3.0, 0.055, 2.85 + i * 0.22);
-    for (const sx of [-1, 1]) M.box(0.06, 0.32, 1.1, '#8b9096', -3.0 + sx * 0.75, 0.18, 3.3);
-    M.box(1.5, 0.32, 0.06, '#8b9096', -3.0, 0.18, 2.75);
-    M.box(0.32, 0.22, 0.42, '#bdb5a5', -1.85, 0.11, 3.45); M.sphere(0.15, '#c6beae', -1.85, 0.36, 3.55);
-    // 세종대로 쪽 낮은 돌 턱 (동쪽 가장자리)
-    M.box(0.1, 0.1, 7.6, '#cfc6b4', 4.93, 0.05, 0);
-    // 가로등 (동·서 가장자리)
-    for (const [x, z] of [[-4.2, -3.4], [-4.2, 0], [-4.2, 3.4], [4.6, -3.4], [4.6, 0], [4.6, 3.4]]) {
-      M.cyl(0.035, 0.05, 1.15, '#3b3f45', x, 0.58, z, 6); M.box(0.16, 0.05, 0.16, '#3b3f45', x, 1.17, z); M.sphere(0.08, '#fff2c4', x, 1.24, z);
-      world.glowSpots?.push([l.x + x * s, 1.24 * s, l.z + z * s, 1.5, '#ffb867', [l.x + x * s, l.z + z * s]]);
-    }
-    sign('광화문광장', '광화문광장', ['세종대왕 동상과 이순신 장군 동상이 있는\n서울의 한가운데 광장이에요.', '서쪽 가장자리 얕은 물길은 역사물길이에요.', '북쪽으로 가면 경복궁, 동쪽엔 청계천이\n시작되는 청계광장이 있어요.'], 1.7, 0.4);
-  },
-  // ── 청계광장 (청계천이 시작되는 곳 · 광화문광장 동쪽) ──
-  //  스프링(소라탑): 붉은·파란 리본이 용수철처럼 감겨 올라간 탑 · 동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 흐름
-  //  팔석담(팔도에서 가져온 돌 여덟) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
-  cheonggye({ M, col, colC, sign, world, l }) {
+  // ── 광화문광장 (경복궁 정문 앞 분수 광장 · gwanghwamunPlaza.js) ──
+  gwanghwamun(ctx) { buildGwanghwamunPlaza(ctx); },
+  // ── 청계광장 (청계천이 시작되는 곳 · 광화문광장 동쪽 · 남쪽 가장자리 바로 밑으로 청계천 물길) ──
+  //  옛 소라스프링 자리: 벽돌 바닥 위 광장 안내소 부스 (plazaInfoBooth.js · 1.5배 · 길 안내 미니게임 · 안내원 별이)
+  //  동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 · 팔석담(팔도에서 가져온 돌 여덟) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
+  cheonggye({ M, col, colC, sign, add, world, l }) {
     M.box(8, 0.03, 6, '#e2dbcc', 0, 0.015, 0);
     for (let x = -3; x <= 3; x++) M.box(0.025, 0.032, 6, '#d1c8b6', x, 0.016, 0);
     for (let z = -2; z <= 2; z++) M.box(8, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
-    // 스프링 (소라탑): 붉은·파란 리본 두 가닥이 용수철처럼 감겨 올라간 탑
-    const sx = -1.4, sz = -0.6, H = 4.3;
-    M.cyl(1.05, 1.12, 0.2, '#cfc8bc', sx, 0.1, sz, 28); M.cyl(0.95, 0.95, 0.04, '#b9b1a3', sx, 0.22, sz, 28);
-    const helix = (r0, phase, turns, n) => Array.from({ length: n + 1 }, (_, i) => {
-      const t = i / n, a = phase + t * turns * Math.PI * 2, r = r0 * Math.pow(1 - t, 1.25) + 0.05; // 아래는 넓게 벌어진 소라 입 · 위로 갈수록 빠르게 좁아짐
-      return new THREE.Vector3(sx + Math.cos(a) * r, 0.24 + t * H + Math.sin(a * 0.5) * 0.04, sz + Math.sin(a) * r);
+    // 광장 안내소: 광화문광장과 같은 붉은 벽돌 바닥 + 부스 (부스 모양은 배율 전 단위라 그룹째 1.5배)
+    const bx = -1.4, bz = -1.0, K = 1.5;
+    const tex = brickPaveTexture(); tex.repeat.set(3.6, 3.9);
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.9), toonMat({ map: tex }));
+    patch.rotation.x = -Math.PI / 2; patch.position.set(bx, 0.035, bz + 0.25); patch.receiveShadow = true; add(patch);
+    M.box(3.7, 0.05, 4.0, STONE2, bx, 0.02, bz + 0.25);
+    const bg = new THREE.Group(), BM = new Merger(), bl = { x: l.x + bx, z: l.z + bz };
+    bg.position.set(bx, 0, bz); bg.scale.setScalar(K);
+    buildInfoBooth({
+      M: BM, world, l: bl, s: K,
+      col: (x0, x1, z0, z1) => world.addCollider({ type: 'r', x0: bl.x + Math.min(x0, x1) * K, x1: bl.x + Math.max(x0, x1) * K, z0: bl.z + Math.min(z0, z1) * K, z1: bl.z + Math.max(z0, z1) * K }),
+      colC: (x, z, r) => world.addCollider({ type: 'c', x: bl.x + x * K, z: bl.z + z * K, r: r * K }),
+      marker: (x, y, z) => world.addMarker(bl.x + x * K, y * K, bl.z + z * K),
+      mini: (game, label, x, z, rx, rz, r = 1.8) => world.interactables.push({ x: bl.x + x * K, z: bl.z + z * K, r, label, kind: 'minigame', game, ret: [bl.x + rx * K, bl.z + rz * K] }),
     });
-    for (const [r0, phase, rad, c] of [[1.0, 0, 0.1, '#d8333b'], [0.84, Math.PI * 0.8, 0.075, '#2c4da6']]) {
-      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix(r0, phase, 3.8, 160)), 320, rad, 6, false);
-      M.geom(g, c); g.dispose();
-    }
-    M.sphere(0.12, '#d8333b', sx, 0.24 + H + 0.05, sz);
-    colC(sx, sz, 1.1);
-    // 2단 폭포 → 못 → 청계천 (동쪽 끝 · 청계천이 칸 밖 바로 동쪽에서 이어짐)
-    const fx = 2.95, fz = 1.0;
+    bg.add(BM.build(vcMat())); add(bg);
+    // 2단 폭포 → 못 → 청계천 (동쪽 끝 · 남쪽 가장자리 · 청계천이 칸 밖 바로 동쪽·남쪽에서 이어짐)
+    const fx = 2.95, fz = 1.85;
     M.box(2.1, 0.3, 2.3, STONE2, fx, 0.15, fz); M.box(1.8, 0.06, 2.0, '#5fb4e6', fx + 0.1, 0.3, fz);
     M.box(0.55, 0.95, 2.3, STONE, fx - 1.25, 0.47, fz);                   // 위 단 돌벽
     M.box(0.1, 0.62, 1.9, '#a9dcf5', fx - 0.93, 0.62, fz);                // 첫째 물줄기
@@ -402,14 +365,17 @@ const B = {
     // 팔석담 (못 가장자리 · 팔도 돌 여덟)
     ['#9c8f7c', '#b8a68a', '#8f9a9c', '#a89584', '#7f8c7a', '#b0a493', '#968a8e', '#a39a7f'].forEach((c, i) => M.box(0.26, 0.14, 0.26, c, fx - 0.6 + (i % 4) * 0.42, 0.37, fz + (i < 4 ? -1.02 : 1.02)));
     col(fx - 1.55, fx + 1.05, fz - 1.15, fz + 1.15);
+    // 남쪽 물길 둑 돌 턱 (보행교 자리 x −1~0 은 비움)
+    for (const [x0, x1] of [[-4, -1.05], [0.05, fx - 1.55]]) M.box(x1 - x0, 0.16, 0.16, STONE, (x0 + x1) / 2, 0.08, 3.06);
     // 청계천 표석 + 꽃 화분 + 가로등
     M.box(0.9, 0.5, 0.32, '#8a8476', -3.1, 0.25, 2.35); M.box(0.7, 0.18, 0.02, '#2f3e46', -3.1, 0.32, 2.52);
-    for (const x of [-3.2, -1.6, 0, 1.6]) { M.box(0.6, 0.3, 0.6, '#9a8b78', x, 0.15, -2.55); for (let i = 0; i < 4; i++) M.sphere(0.09, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c'][i], x - 0.15 + (i % 2) * 0.3, 0.36, -2.55 - 0.15 + Math.floor(i / 2) * 0.3); }
+    for (const x of [1.0, 2.3]) { M.box(0.6, 0.3, 0.6, '#9a8b78', x, 0.15, -2.55); for (let i = 0; i < 4; i++) M.sphere(0.09, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c'][i], x - 0.15 + (i % 2) * 0.3, 0.36, -2.55 - 0.15 + Math.floor(i / 2) * 0.3); }
     for (const [x, z] of [[-3.6, -2.6], [-3.6, 2.6], [3.6, -2.6]]) {
       M.cyl(0.035, 0.05, 1.5, '#3b3f45', x, 0.75, z, 6); M.sphere(0.1, '#fff2c4', x, 1.55, z);
       world.glowSpots?.push([l.x + x, 1.55, l.z + z, 1.5, '#ffb867', [l.x + x, l.z + z]]);
     }
-    sign('청계광장', '청계광장 (종로구)', ['청계천이 시작되는 청계광장이에요.\n소라처럼 감겨 올라간 탑은 \'스프링\'이라는 작품이에요.', '두 단 폭포에서 떨어진 물이 동쪽으로 흘러\n중랑천과 만나요.'], -4.3, 0, -Math.PI / 2);
+    void colC;
+    sign('청계광장', '청계광장 (종로구)', ['청계천이 시작되는 청계광장이에요.\n광화문광장 앞 물길이 이 앞을 지나 동쪽으로 흘러요.', '광장 안내소에서 길을 묻는 여행자들을 도와줄 수 있어요.', '두 단 폭포에서 떨어진 물이 청계천과 만나\n중랑천까지 흘러가요.'], -4.3, 0, -Math.PI / 2);
   },
   ddp({ M, col, sign, add, world, l, s }) {
     ddpGarden({ M, add, world, l, s }); // 양옆 LED 장미 정원 (밤에 빛남) + DDP 글씨 조형 (landmarkDetails.js)
@@ -482,7 +448,7 @@ const B = {
     for (let i = 0; i < 9; i++) { M.box(0.5, 0.5, 0.06, '#8a8f96', -2 + i * 0.5, 0.35, 2.0); M.box(0.08, 0.08, 0.03, ['#e8413a', '#ffd23f', '#9b5de5', '#3fb8e8'][i % 4], -2 + i * 0.5, 0.4, 2.04); }
     col(-2.3, 2.3, 1.9, 2.1);
     const r = (a) => Math.sin(a * 12.9898) * 0.5 + 0.5;
-    // 둘레 나무는 듬성듬성, 명동·시청 쪽(북쪽)은 비워서 시내가 보이게
+    // 둘레 나무는 듬성듬성, 시청 쪽(북쪽)은 비워서 시내가 보이게
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2, d = 3.4 + r(i) * (l.hw - 4);
       const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.9;
@@ -669,8 +635,6 @@ const B = {
     world.addCollider({ type: 'r', x0: l.x - l.hw, x1: l.x + l.hw, z0: l.z - l.hd, z1: l.z + l.hd, decor: true }); // 공원 안엔 흩어 심는 나무·소품 없음
     sign('어린이대공원', '어린이대공원 (광진구)', ['동물원과 놀이동산이 있는 어린이대공원이에요.\n돌길을 따라 판다·플라밍고를 만나고 회전목마도 타 봐요!', '분수대 옆 판매대에서 동물 먹이를 줄 수 있어요.'], 0, H - 0.3);
   },
-  // ── 중구: 명동 거리 (길 안내 도우미) ──
-  myeongdong(ctx) { buildMyeongdongBooth(ctx); }, // 관광안내소 부스 하나 (myeongdongBooth.js)
   // ── 용산구: 이태원 지구촌 축제 (퍼레이드) · 무대 · 먹거리 부스 · 입구 아치 (itaewonFestival.js · 배치 itaewonFestivalPlan.js) ──
   itaewon(ctx) { buildItaewonFestival(ctx); },
   // ── 마포구: 홍대 놀이터 (홍대 거리 동쪽 끝) ──

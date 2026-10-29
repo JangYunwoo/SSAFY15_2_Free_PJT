@@ -47,7 +47,7 @@
     {"text": "홍대 골목 오락실 집에서 태어났지. 그러니 집게랑 친할 수밖에.", "emotion": "happy"}
   ]},
   {"id": "claw.friend.1", "reveals": ["claw.with.guide", "claw.with.karaoke", "claw.with.catchball"], "topic": "friend", "replies": [
-    {"text": "명동 별이랑은 계획 없이 놀러 다니고, 옆집 레미랑은 매일 투닥거려.", "emotion": "happy"},
+    {"text": "청계광장 별이랑은 계획 없이 놀러 다니고, 옆집 레미랑은 매일 투닥거려.", "emotion": "happy"},
     {"text": "고척 피융이 있지. 공이 왜 튀는지로 한 시간씩 싸운다냥.", "emotion": "happy"}
   ]},
   {"id": "claw.love.1", "topic": "love", "replies": [

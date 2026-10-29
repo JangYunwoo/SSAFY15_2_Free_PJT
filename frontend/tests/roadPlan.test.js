@@ -15,7 +15,7 @@ import { Car, DEFAULT_TEMPLATE, DEFAULT_LOOK } from '../src/game/car.js';
 const map = new SeoulMap();
 const plan = map.transport;
 const center = (k) => ({ x: (k % NX) + 0.5 - HX, z: Math.floor(k / NX) + 0.5 - HZ });
-const SPAWN = (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)); // 광화문광장 (World.spawn)
+const SPAWN = (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 0.5, -0.7)); // 광화문광장 (World.spawn)
 
 test('same seed builds identical transport plans', () => {
   const again = new SeoulMap().transport;

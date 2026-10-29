@@ -19,7 +19,7 @@ import { residentDef, hostCode } from './npcResidents.js';
 //    adoptHostResident 가 그 주인을 걸어 다니는 주민으로 바꾸고 말 걸기 창에 [이야기하기] 를 단다. 새 생김새 · 새 자리가 필요한 주민만 여기 LLM_NPCS 에
 // ============================================================
 export const RANGI = {
-  code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
+  code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 0], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
   look: { ...npcLook({ shirt: '#3f6fd8', pants: '#2f3542', shoe: '#2b2b33', hair: '#2b1d14', skin: '#ffdcbf' }), gender: 'm', bottom: 'pants_black', eyes: 'smile', mouth: 'open', brows: 'thick', cheek: 'none' },
   lines: ['…어? 진짜 오랜만이다! 고향 친구 김싸피야.', '내가 동글스울에 먼저 와 봤으니, 적응할 때까지 옆에서 도와줄게.'],
   fallback: ['…미안, 방금 깜빡 졸았어.\n조금 있다 다시 말 걸어 줄래?', '응? 바람 소리 때문에 잘 못 들었어. 다시 말해 줄래?'],
@@ -32,7 +32,7 @@ export const RANGI = {
   stuck: '어? 잠깐, 발이 안 떨어지네. 조금 있다 다시 해 보자.', // 버튼 행동을 서버에 못 보냄
 };
 export const MONGSIL = {
-  code: 'mongsil', name: '몽실 사장', tag: '#B0875A', offset: [-2.4, 1.2], pitch: 1.15,
+  code: 'mongsil', name: '몽실 사장', tag: '#B0875A', offset: [-2.4, 0], pitch: 1.15,
   look: { ...npcLook({ type: 'sheep', fur: '#ffffff', shirt: '#c9a27a', pants: '#6b5a4e', shoe: '#5a4636', accent: '#ffffff' }), faceAcc: 'glasses_round', eyes: 'smile' },
   lines: ['어서 오세요, 광화문 복덕방 몽실이에요.', '집 이야기든 동네 이야기든 아래 칸에 편하게 물어보세요. 좋지요~'],
   fallback: ['아이고, 손님 잠깐만요. 장부 정리 중이라… 조금 있다 다시 오세요.', '보리차 끓이느라 못 들었네요. 다시 한번 말씀해 주시겠어요?'],
@@ -60,7 +60,7 @@ export const LLM_NPCS = [RANGI, MONGSIL];
 // 대화창 늘 있는 버튼 줄 · 버튼 미리 상태 (회색 · 풀리는 시각 · 약속 잡기) — npcButtons.js (설계 14-2 9단계)
 export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './npcButtons.js';
 // [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
-export const NPC_PLACES = ['gyeongbok', 'myeongdong', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+export const NPC_PLACES = ['gyeongbok', 'cheonggye', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
 // [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
 export const NPC_GAMES = [{ id: 'catchball', name: '야구' }, { id: 'kart', name: '카트' }, { id: 'karaoke', name: '노래방' }, { id: 'fish', name: '낚시' }];
 

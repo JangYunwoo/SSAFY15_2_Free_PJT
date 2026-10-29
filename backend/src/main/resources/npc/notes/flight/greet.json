@@ -35,7 +35,7 @@
   ]},
   {"id": "flight.newcomer.1", "topic": "newcomer", "replies": [
     {"text": "섬에 처음 오셨군요. 김포 쪽은 하늘이 넓어서 길 잃을 걱정이 적습니다.", "emotion": "neutral"},
-    {"text": "환영합니다. 길이 궁금하면 명동 별이한테 가 보십시오, 제 사촌 동생입니다.", "emotion": "happy"}
+    {"text": "환영합니다. 길이 궁금하면 청계광장 별이한테 가 보십시오, 제 사촌 동생입니다.", "emotion": "happy"}
   ]},
   {"id": "flight.call_me.1", "kind": "reply", "topic": "call_me", "says": ["기장님", "하늘 기장님"], "keys": ["기장님", "하늘기장님", "하늘씨", "하늘언니"], "replies": [
     {"text": "네, 말씀하십시오.", "emotion": "neutral"},

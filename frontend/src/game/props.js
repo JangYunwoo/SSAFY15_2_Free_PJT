@@ -27,7 +27,7 @@ const PILLAR_BUSH = { out: 0.42, s: 0.55, rad: 0.3, every: 3 }; // 선로 녹지
 // ---------- 모양 (원점 = 바닥 가운데, +z 가 앞) ----------
 // 벤치: 두 사람이 나란히 앉는 길이 · 앉는 자리 BENCH_SEATS (가까이 가서 E → 앉기, engine.sitOnBench)
 export const BENCH_W = 1.7, BENCH_SEAT_H = 0.36, BENCH_SEATS = [-0.42, 0.42];
-function benchGeo() {
+export function benchGeo() {
   const M = new Merger();
   const wood = '#c08a56', woodDk = '#a8733f', iron = '#5d4b3f', W = BENCH_W, H = BENCH_SEAT_H;
   for (const i of [0, 1, 2]) M.box(W, 0.05, 0.11, i % 2 ? woodDk : wood, 0, H, -0.12 + i * 0.12); // 앉는 판

@@ -21,11 +21,11 @@
   ], "polish": "allow"},
   {"id": "guide.famous.1", "topic": "famous", "replies": [
     {"text": "남산 어때요? 저녁에 올라가면 섬 불빛이 한눈에 보여요!", "emotion": "happy"},
-    {"text": "있잖아요, 명동 뒷골목에 아무도 모르는 지름길이 있어요. 제 수첩에만 있어요!", "emotion": "happy"},
+    {"text": "있잖아요, 청계천 뒷골목에 아무도 모르는 지름길이 있어요. 제 수첩에만 있어요!", "emotion": "happy"},
     {"text": "안 가 본 데 가 봐요! 이태원 골목은 걸을 때마다 새로운 게 나와요.", "emotion": "happy"},
-    {"text": "명동성당 가 봐요! 언덕 위 빨간 벽돌 건물이 정말 예뻐요.", "emotion": "happy"},
+    {"text": "광화문광장 분수 가 봐요! 물줄기 사이로 햇빛 비칠 때 정말 예뻐요.", "emotion": "happy"},
     {"text": "남대문시장도 좋아요! 골목마다 먹을 게 있어서 수첩이 꽉 찼어요.", "emotion": "happy"},
-    {"text": "청계천 밤 산책 추천해요. 명동에서 걸어서 금방이에요!", "emotion": "happy"}
+    {"text": "청계천 밤 산책 추천해요. 안내소에서 걸어서 금방이에요!", "emotion": "happy"}
   ]},
   {"id": "guide.myeongdong.1", "kind": "reply", "topic": "myeongdong", "says": ["명동 어때?", "명동 뭐 있어?"], "keys": ["명동"], "replies": [
     {"text": "명동은 가게가 매일 바뀌어요! 아침마다 한 바퀴 돌아야 안내를 제대로 하죠.", "emotion": "happy"},
@@ -40,7 +40,7 @@
   ], "polish": "allow"},
   {"id": "guide.bell.1", "topic": "bell", "replies": [
     {"text": "저는 안내소 일해서 벌어요. 보증금 모으느라 호떡도 참는 중이에요!", "emotion": "neutral"},
-    {"text": "미니 놀이도 해 보세요! 명동 길 안내 놀이는 제가 직접 내요.", "emotion": "happy"}
+    {"text": "미니 놀이도 해 보세요! 광장 안내소 길 안내 놀이는 제가 직접 내요.", "emotion": "happy"}
   ]},
   {"id": "guide.train.1", "topic": "train", "replies": [
     {"text": "순환열차 좋아요! 창밖으로 안 가 본 동네 보면서 다음엔 저기 걸어야지 해요.", "emotion": "happy"},
@@ -52,10 +52,10 @@
   ]},
   {"id": "guide.lights.1", "topic": "lights", "replies": [
     {"text": "밤 불빛은 남산 위에서 보는 게 최고예요! 섬이 반짝반짝해요.", "emotion": "happy"},
-    {"text": "명동 밤거리도 예뻐요. 간판 불빛이 하나씩 켜질 때 걸어 봐요!", "emotion": "happy"}
+    {"text": "청계천 밤거리도 예뻐요. 물가 불빛이 하나씩 켜질 때 걸어 봐요!", "emotion": "happy"}
   ]},
   {"id": "guide.photo.1", "topic": "photo", "replies": [
-    {"text": "좋아요! 이쪽 서요, 뒤에 명동 간판이 다 나오게요.", "emotion": "happy"},
+    {"text": "좋아요! 이쪽 서요, 뒤에 광장 안내소 간판이 다 나오게요.", "emotion": "happy"},
     {"text": "사진은 성수동 찰칵이가 잘 찍어요. 저는 찍기보다 찍힐 자리 찾는 걸 잘해요!", "emotion": "happy"}
   ]}
 ]

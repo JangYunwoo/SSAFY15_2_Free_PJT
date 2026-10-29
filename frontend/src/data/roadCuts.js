@@ -21,6 +21,8 @@ export const ROAD_CUTS = Object.freeze([
   Object.freeze({ id: 'sungnyemun-hook', rect: Object.freeze([-2.4, 10, 6.5, 13.2]) }),
   // 옛 숭례문 부지: 부지를 지운 뒤에도 한강대로가 북쪽 2호선 철길까지 올라오지 않게 (시청 정류장 승강장 자리 · 남쪽 길 모양은 그대로)
   Object.freeze({ id: 'sungnyemun-site', rect: Object.freeze([-3.0, 2.0, 7.0, 11.0]) }),
+  // 옛 광화문광장 자리 (광장을 경복궁 앞 큰길 바로 밑으로 올린 뒤 비운 잔디): 시청 앞에서 광장 쪽으로 올라오던 세종대로 토막이 다시 생기지 않게
+  Object.freeze({ id: 'gwanghwamun-old-site', rect: Object.freeze([-7.0, 8.0, -7.0, 3.4]) }),
   // 강남역: 남부순환로 북쪽으로 ㄱ자로 튀어나왔던 강남대로 끝 · 경부고속도로로 꺾이던 잇는 길 (처음부터 잘라 트램 고가·승강장 높이가 같은 길로 정해지게)
   Object.freeze({ id: 'gangnamstn-north', rect: Object.freeze([48, 55, 100, 111]) }),
   // 옛 논현 가구점 · 성형외과 부지: 두 가게를 한 줄에 나란히 세운 뒤에도 길 모양은 그대로

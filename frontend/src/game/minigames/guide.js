@@ -3,7 +3,7 @@ import { rbox, toonMat } from '../toon.js';
 import { box } from '../world.js';
 import { Avatar } from '../character.js';
 import { signTexture } from '../textures.js';
-import { geo, W } from '../seoulMap.js';
+import { LANDMARKS, W } from '../seoulMap.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
@@ -14,14 +14,14 @@ const DIRS = [
   { name: '북', key: 'KeyW', k: 'W' }, { name: '북동', key: 'KeyE', k: 'E' }, { name: '동', key: 'KeyD', k: 'D' }, { name: '남동', key: 'KeyC', k: 'C' },
   { name: '남', key: 'KeyX', k: 'X' }, { name: '남서', key: 'KeyZ', k: 'Z' }, { name: '서', key: 'KeyA', k: 'A' }, { name: '북서', key: 'KeyQ', k: 'Q' },
 ];
-const GRID = [7, 0, 1, 6, -1, 2, 5, 4, 3]; // 3×3 버튼 배치 (가운데는 명동)
+const GRID = [7, 0, 1, 6, -1, 2, 5, 4, 3]; // 3×3 버튼 배치 (가운데는 안내소)
 const HELLO = ['Excuse me!', '不好意思!', 'すみません!', 'Excusez-moi!', '¡Perdón!', 'Entschuldigung!', 'Xin lỗi!', 'Com licença!'];
-const ORIGIN = geo(126.9856, 37.5636); // 명동 (지도 위 진짜 위치 기준으로 방향을 잼)
+const ORIGIN = ((c) => [c.x - 1.4, c.z - 1.0])(LANDMARKS.find((l) => l.id === 'cheonggye')); // 광장 안내소 부스 (청계광장 · landmarks.js cheonggye 의 부스 자리) — 섬 지도 위 자리 기준으로 방향을 잼
 
-// 명동 길 안내 도우미: 여행자가 묻는 곳이 명동에서 어느 쪽인지 8방향으로 알려 주기
+// 광장 안내소 길 안내: 여행자가 묻는 곳이 안내소에서 어느 쪽인지 8방향으로 알려 주기
 export class GuideGame extends MiniGame {
   static meta = {
-    id: 'guide', title: '명동 길 안내', duration: 60, hearts: 3, resultTitle: '길 안내 끝!', fov: 46, sky: '#a8dcf5',
+    id: 'guide', title: '광장 안내소 길 안내', duration: 60, hearts: 3, resultTitle: '길 안내 끝!', fov: 46, sky: '#a8dcf5',
     hint: 'Q W E / A · D / Z X C = 8방향으로 알려 주기 (버튼 클릭도 OK) · M = 서울 지도 보기 (보는 동안 여행자가 더 빨리 지쳐요)',
   };
 
@@ -30,7 +30,7 @@ export class GuideGame extends MiniGame {
     this.lights({ pos: [-5, 14, 8], size: 14 });
     this.tileGround(16, 30, (x) => (x >= 5 && x <= 10 ? 'path' : 'path'), 51).position.z = -8;
     box(5.4, 0.02, 30, '#cfc6b5', 0, 0.01, -8, s).castShadow = false; // 보도블록 길
-    // 양쪽 가게 줄 (명동 거리 느낌)
+    // 양쪽 가게 줄 (도심 거리 느낌)
     const shops = [['#f4a6c0', '화장품'], ['#7fc8f0', '환전'], ['#ffd23f', '기념품'], ['#a5e07f', '카페'], ['#ff9e7a', '분식'], ['#c39bf0', '옷가게'], ['#f6f3ea', '편의점'], ['#ffcf8a', '빵집']];
     for (let i = 0; i < 8; i++) for (const side of [-1, 1]) {
       const [c, name] = shops[(i * 3 + (side > 0 ? 1 : 0)) % shops.length], z = 3 - i * 3.2;
@@ -52,12 +52,12 @@ export class GuideGame extends MiniGame {
 
   onAvatar() { this.player.position.set(0.9, 0, 2.2); this.player.rotation.y = Math.PI; }
 
-  // 갈 곳: 지도 안내판이 있는 랜드마크 + 지하철역 (명동에서 너무 가까운 곳은 빼고)
+  // 갈 곳: 지도 안내판이 있는 랜드마크 + 지하철역 (안내소에서 너무 가까운 곳은 빼고)
   places() {
     const w = this.ctx.world;
     const list = [...w.landmarkPins.map((p) => ({ name: p.name, x: p.x, z: p.z })), ...(w.stations || []).map((s) => ({ name: `${s.name}역`, x: s.x, z: s.z }))];
     const seen = new Set();
-    return list.filter((p) => { const d = Math.hypot(p.x - ORIGIN[0], p.z - ORIGIN[1]); if (d < W(9) || seen.has(p.name) || p.name === '명동') return false; seen.add(p.name); return true; });
+    return list.filter((p) => { const d = Math.hypot(p.x - ORIGIN[0], p.z - ORIGIN[1]); if (d < W(9) || seen.has(p.name) || p.name === '청계광장') return false; seen.add(p.name); return true; });
   }
   dirOf(p) { const a = Math.atan2(p.x - ORIGIN[0], -(p.z - ORIGIN[1])); return ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; }
 
@@ -73,7 +73,7 @@ export class GuideGame extends MiniGame {
     const o = $('miniOverlay');
     const q = document.createElement('div'); q.className = 'guide-q panel small hidden'; o.appendChild(q); this.qEl = q;
     const pad = document.createElement('div'); pad.className = 'guide-pad';
-    pad.innerHTML = GRID.map((d) => (d < 0 ? '<div class="mid">명동</div>' : `<button class="btn" data-d="${d}"><b>${DIRS[d].k}</b>${DIRS[d].name}</button>`)).join('') ;
+    pad.innerHTML = GRID.map((d) => (d < 0 ? '<div class="mid">안내소</div>' : `<button class="btn" data-d="${d}"><b>${DIRS[d].k}</b>${DIRS[d].name}</button>`)).join('') ;
     pad.onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) this.answer(+b.dataset.d); };
     o.appendChild(pad);
     const mb = document.createElement('button'); mb.className = 'btn guide-mapbtn'; mb.textContent = '🗺️ 지도 (M)'; mb.onclick = () => this.toggleMap(); o.appendChild(mb);
@@ -86,7 +86,7 @@ export class GuideGame extends MiniGame {
     this.drawMap();
     this.mapCv.classList.toggle('hidden', !this.mapOpen && this.reveal <= 0);
   }
-  // 서울 지도 (월드 미니맵 그림 재사용) + 명동 위치, 정답 공개 때는 화살표
+  // 서울 지도 (월드 미니맵 그림 재사용) + 안내소 위치, 정답 공개 때는 화살표
   drawMap(target) {
     const img = this.ctx.world.minimap, cv = this.mapCv, k = 2;
     cv.width = img.width * k; cv.height = img.height * k;
@@ -108,7 +108,7 @@ export class GuideGame extends MiniGame {
       g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(target.name, sx(target.x), sy(target.z) - 10); g.fillStyle = '#3a2410'; g.fillText(target.name, sx(target.x), sy(target.z) - 10);
     }
     g.fillStyle = '#ffd23f'; g.strokeStyle = '#3a2410'; g.lineWidth = 2; g.beginPath(); g.arc(ox, oy, 6, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText('명동', ox, oy + 20); g.fillStyle = '#3a2410'; g.fillText('명동', ox, oy + 20);
+    g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText('안내소', ox, oy + 20); g.fillStyle = '#3a2410'; g.fillText('안내소', ox, oy + 20);
   }
 
   spawn() {
