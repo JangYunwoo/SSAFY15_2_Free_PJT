@@ -49,6 +49,7 @@ const initial = {
   chat: [],                 // 채팅 [{ key, id, name, text, mine, old }]
   chatOpen: false,          // 채팅 입력 중
   homeInvite: null,         // 🔑 집 초대 창 { mode: 'make' | 'visit' } (HomeInvitePanel)
+  guestbook: null,          // 📮 집 앞 우체통 · 방명록 창 { propertyId, ownerName, mine } (GuestbookPanel)
   report: null,             // 🚨 신고 창 { id(섬 공개 번호), name, guest? }
   // 🎙️ 근접 보이스 (voice.js 가 채움 · 직렬화 가능한 값만)
   music: { on: true, volume: 0.5, track: null, resting: false }, // 🎵 배경음악 설정 · 지금 곡 · 피로 방지로 쉬는 중 (bgm.js 가 채움)
@@ -63,6 +64,7 @@ const initial = {
   photo: null,              // 카메라 사진 모드 { shot: null | dataURL }
   social: null,             // 회원 폰 배지 { unread(메시지), requests(받은 친구 신청), mail(안 읽은 메일) }
   socialEvent: null,        // 마지막 친구·메시지 소식 { type: 'friend' | 'dm' | 'mail', kind?, from?, msg?, mail?, seq } (열린 폰 화면이 새로 불러옴)
+  mailPopups: [],           // ✉️ 오른쪽 위 새 메일 알림 [{ key, mail }] (MailPopups · 잠시 뒤 저절로 · X 로 바로 닫음)
 };
 
 let state = initial;
@@ -108,6 +110,17 @@ export function useUi(select) {
 // 미니게임 공통 표시줄 (base.js에서 씀)
 export const miniHud = (patch) => ui.merge('mini', patch);
 export const countdown = (text) => ui.set({ countdown: text });
+
+// ✉️ 새 메일 알림 (오른쪽 위): 최근 MAIL_POPUP_MAX 통만 쌓음 · 닫기는 MailPopups 가 (시간 끝 · X)
+//  mail = { kind, title, body, app? } — 받은 메일 말고 친구 · 꽃다발 소식도 같은 모양 (app: 누르면 열 폰 앱)
+const MAIL_POPUP_MAX = 3;
+let mailPopupKey = 0;
+export function mailPopup(mail) {
+  ui.set({ mailPopups: [...state.mailPopups, { key: ++mailPopupKey, mail }].slice(-MAIL_POPUP_MAX) });
+}
+export function dismissMailPopup(key) {
+  ui.set({ mailPopups: state.mailPopups.filter((p) => p.key !== key) });
+}
 
 let toastT = 0, toastId = 0;
 export function toast(msg, ms = 2600) {

@@ -68,7 +68,8 @@ public class SecurityConfig {
             paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
             paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"),
-            paths.matcher("/api/v1/home-sites/purchase"), paths.matcher("/api/v1/me/properties/{propertyId}/home-placement"));
+            paths.matcher("/api/v1/home-sites/purchase"), paths.matcher("/api/v1/me/properties/{propertyId}/home-placement"),
+            paths.matcher("/api/v1/home-sites/{propertyId}/guestbook"));
         http
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.requireCsrfProtectionMatcher(new org.springframework.security.web.util.matcher.AndRequestMatcher(

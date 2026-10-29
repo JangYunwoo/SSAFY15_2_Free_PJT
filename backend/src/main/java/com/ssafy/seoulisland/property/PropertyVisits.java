@@ -13,7 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
-/** 초대 코드는 로그인한 방문자에게만 읽기 권한을 준다. 원문 코드는 DB에 남기지 않는다. */
+/**
+ * 초대 코드는 로그인한 방문자에게만 읽기 권한을 준다. 원문 코드는 DB에 남기지 않는다.
+ * 배치형 단독주택(HOMESITE-…)은 초대 없이 로그인한 누구나 구경할 수 있다 (가구 배치는 주인만).
+ */
 @Service
 public class PropertyVisits {
     private final JdbcClient db;
@@ -26,7 +29,7 @@ public class PropertyVisits {
         JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
         JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.development_stage='BUILT'
         WHERE si.id=? AND oa.lifecycle_status='ACTIVE' AND
-        (oa.owner_player_id=? OR EXISTS(SELECT 1 FROM space_visit_grants g
+        (oa.owner_player_id=? OR pp.parcel_code LIKE 'HOMESITE-%' OR EXISTS(SELECT 1 FROM space_visit_grants g
           JOIN space_invitations i ON i.id=g.invitation_id
           WHERE g.space_id=si.id AND g.player_id=? AND i.revoked_at IS NULL AND i.expires_at>now())))
         """;
