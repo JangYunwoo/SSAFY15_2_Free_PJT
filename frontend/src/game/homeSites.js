@@ -23,6 +23,31 @@ export const roofHex = (id) => (isCustomColor(id) ? id : (ROOF_COLORS.find((c) =
 export const wallHex = (id) => (isCustomColor(id) ? id : (WALL_COLORS.find((c) => c.id === id) || WALL_COLORS[0]).hex);
 export const homeYaw = (rot) => (((rot % 4) + 4) % 4) * Math.PI / 2;
 
+// ---------- 집 넓히기 (levels · 서버 HomeSiteRules.level · room 과 같은 식) ----------
+//  1단계 = 처음 산 집 (예전 고정 방) · 한 단계씩 넓힘 (price) · 4단계부터 2층집 (floors 2)
+export const HOME_LEVELS = RULES.levels;
+export const MAX_HOME_LEVEL = HOME_LEVELS.length;
+/** 단계 정보 (범위 밖이면 가장 가까운 단계 — 단계가 없는 다른 집은 1단계) */
+export const homeLevel = (n) => HOME_LEVELS[Math.max(1, Math.min(MAX_HOME_LEVEL, Math.round(n) || 1)) - 1];
+const cm = (v) => Math.round(v * 100) / 100;
+/** 계단 (2층집 1층 뒷벽 오른쪽 · 2층은 같은 자리가 계단 구멍) */
+export const stairsRect = (hx, hz) => ({ x0: cm(hx - 1.5), x1: cm(hx), z0: cm(-hz), z1: cm(-hz + 3.2) });
+/**
+ * 그 단계 · 층의 가구 바닥 (propertyDemo 배치 판정이 받는 모양): 가구 가운데 범위(min/max) · 가구 끝 범위(floor) · 못 놓는 칸(blocks)
+ *  1단계 1층 = 예전 고정 값 (가운데 |x| ≤ 4.1, -3.1 ≤ z ≤ 3.0 · 끝 ±4.8 × ±3.8 · 옷장 · 문 앞)
+ */
+export function homeRoom(level, floor = 0) {
+  const l = homeLevel(level), hx = l.halfX, hz = l.halfZ, blocks = [];
+  if (floor === 0) {
+    blocks.push({ x0: cm(-hx + 0.35), x1: cm(-hx + 1.85), z0: cm(-hz), z1: cm(-hz + 0.9), why: '옷장과 겹쳐요' });
+    blocks.push({ x0: -0.8, x1: 0.8, z0: cm(hz - 1.3), z1: cm(hz + 0.3), why: '출입 통로를 막을 수 없어요' });
+  }
+  if (l.floors > 1) blocks.push({ ...stairsRect(hx, hz), why: floor ? '계단 구멍 위에는 놓을 수 없어요' : '계단을 막을 수 없어요' });
+  return { level: l.level, halfX: hx, halfZ: hz, floors: l.floors, maxFurniture: l.maxFurniture,
+    minX: cm(-hx + 0.5), maxX: cm(hx - 0.5), minZ: cm(-hz + 0.5), maxZ: cm(hz - 0.6),
+    floor: { minX: cm(-hx - 0.2), maxX: cm(hx + 0.2), minZ: cm(-hz - 0.2), maxZ: cm(hz + 0.2) }, blocks };
+}
+
 // three.js Y 회전과 같은 식: 로컬 (lx, lz) → 월드 (rot 1 이면 문(+z)이 +x 를 봄)
 export function homePoint(x, z, rot, lx, lz) {
   const a = homeYaw(rot), c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));

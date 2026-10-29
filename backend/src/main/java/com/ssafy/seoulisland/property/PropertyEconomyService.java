@@ -176,7 +176,7 @@ public class PropertyEconomyService {
             SELECT oa.id AS property_id, oa.lifecycle_status, pp.id AS parcel_id, pp.parcel_code, pp.name, pp.district,
                    pi.property_type, pp.property_class, pp.base_price, pi.purchase_price, pi.created_at, pi.income_calculated_at, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description, pp.area_m2, pp.soil_type, pp.water_supply,
                    c.display_name, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
-                   si.id AS space_id, si.layout_version,
+                   si.id AS space_id, si.layout_version, si.home_level,
                    COALESCE(l.active, 0) AS active_loans, COALESCE(l.overdue, 0) AS overdue_loans,
                    hp.x AS home_x, hp.z AS home_z, hp.rot AS home_rot, hp.house_style, hp.roof_color, hp.wall_color, hp.revision AS home_revision
             FROM owned_assets oa
@@ -225,6 +225,7 @@ public class PropertyEconomyService {
                             "style", rs.getString("house_style"), "roof", rs.getString("roof_color"), "wall", rs.getString("wall_color"), "revision", rs.getLong("home_revision")));
                 }
                 m.put("layoutVersion", rs.getLong("layout_version"));
+                m.put("homeLevel", rs.getInt("home_level")); // 집 넓히기 단계 (배치형 단독주택만 2단계 이상 · shared/home-sites.json levels)
                 m.put("incomePerMinute", income);
                 m.put("maintenancePerMinute", maintenance);
                 m.put("netIncomePerMinute", PropertyIncome.net(income, maintenance));

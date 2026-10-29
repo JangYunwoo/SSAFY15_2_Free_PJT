@@ -50,10 +50,11 @@ public class PropertyController {
     record Enter(@NotNull Map<String, Object> returnPosition) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
-    record Item(@NotNull String itemId, @NotNull Double x, @NotNull Double z, @NotNull Integer rot) {
+    /** floor: 2층집의 층 (0 = 1층 · 1 = 2층, 안 보내면 1층) */
+    record Item(@NotNull String itemId, @NotNull Double x, @NotNull Double z, @NotNull Integer rot, Integer floor) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
-    record Layout(@NotNull Long layoutVersion, @NotNull @Size(max = PropertyService.MAX_PLACEMENTS, message = "가구는 40개까지 놓을 수 있어요") List<@Valid @NotNull Item> items) {
+    record Layout(@NotNull Long layoutVersion, @NotNull @Size(max = PropertyService.MAX_PLACEMENTS, message = "가구를 너무 많이 놓았어요") List<@Valid @NotNull Item> items) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
 
@@ -138,7 +139,7 @@ public class PropertyController {
 
     @PutMapping("/spaces/{spaceId}/placements")
     Object save(Authentication auth, @PathVariable UUID spaceId, @Valid @RequestBody Layout body) {
-        var items = body.items().stream().map(i -> new PropertyService.Placement(i.itemId(), i.x(), i.z(), i.rot())).toList();
+        var items = body.items().stream().map(i -> new PropertyService.Placement(i.itemId(), i.x(), i.z(), i.rot(), i.floor() == null ? 0 : i.floor())).toList();
         return properties.saveLayout(account(auth), spaceId, body.layoutVersion(), items);
     }
 }

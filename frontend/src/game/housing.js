@@ -23,6 +23,8 @@ export const PROPERTY_MESSAGES = {
   HOME_SPOT_TAKEN: '다른 집과 너무 가까워요',
   HOME_TOO_FAR: '집을 놓을 자리 가까이 가 주세요',
   HOME_PLACEMENT_BANNED: '운영 정책으로 지금은 집을 새로 놓을 수 없어요',
+  HOME_LEVEL_CHANGED: '집 단계가 바뀌었어요. 다시 확인해 주세요',
+  HOME_MAX_LEVEL: '이미 가장 큰 집이에요',
   NOT_ON_ISLAND: '섬 바깥에 나와 있을 때 할 수 있어요',
   INVALID_HOME_SPOT: '집 자리를 다시 골라 주세요',
   INVALID_HOME_LOOK: '고를 수 없는 색이에요',
@@ -46,7 +48,8 @@ const failure = (e, fallback) => ({ ok: false, code: e.code, status: e.status, d
 
 const DEFAULT_SOURCES = { wallet: () => walletApi.wallet() };
 
-const plain = (items) => items.map(({ itemId, x, z, rot }) => ({ itemId, x, z, rot: rot || 0 }));
+// floor: 2층집의 2층 가구만 보냄 (1층은 생략 — 옛 서버도 받게)
+const plain = (items) => items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
 
 export class Housing {
   constructor(api = propertyApi, sources = DEFAULT_SOURCES) {
@@ -120,6 +123,9 @@ export class Housing {
   // 배치형 단독주택 (homeSiteApi): 사기 · 놓기 · 옮기기 · 모양 · 색 바꾸기 — 응답을 못 받은 재시도만 같은 키
   homeSites() { return homeSiteApi.list(); }
   buyHomeSite(look) { return this.idempotent(`home-buy:${look.roof}:${look.wall}`, (key) => homeSiteApi.purchase(look, key), '단독주택을 사지 못했어요'); }
+  expandHome(propertyId, level) {
+    return this.idempotent(`home-expand:${propertyId}:${level}`, (key) => homeSiteApi.expand(propertyId, level, key), '집을 넓히지 못했어요');
+  }
   placeHome(propertyId, spot) {
     return this.idempotent(`home-place:${propertyId}:${spot.x}:${spot.z}:${spot.rot}:${spot.style}:${spot.roof}:${spot.wall}`, (key) => homeSiteApi.place(propertyId, spot, key), '집을 놓지 못했어요');
   }
