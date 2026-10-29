@@ -82,6 +82,11 @@ class MainStorySixPhasePostgresTest {
         progression.openedMap(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
         progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("SUBWAY_RIDE");
+        progression.completedSubwayRide(playerId, "cityhall", "gangnam");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("SUBWAY_RIDE");
+        progression.completedSubwayRide(playerId, "cityhall", "hongdae");
+        progression.completedSubwayRide(playerId, "cityhall", "hongdae");
         assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
         // 진행 중인 과제에서 김싸피에게 말을 걸어도 단계를 건너뛰지 않는다.
         progression.talkedToKimssafy(playerId);
@@ -117,7 +122,10 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
-                        "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+                        "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+        assertThat(jdbc.queryForObject("""
+                SELECT evidence_json->>'source' FROM main_story_step_completions WHERE player_id=? AND step_code='SUBWAY_RIDE'
+                """, String.class, playerId)).isEqualTo("CLIENT_UI_EVENT");
     }
 
     // Value: protects=players parked on the removed chapter-1 round-trip steps keep progressing; fails_when=a RETURN_* step is left stranded or the arrival reward is paid twice; why_new=S1 removed RETURN_* transitions; seam=none; no_claim=client copy
@@ -147,6 +155,17 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
         progression.talkedToKimssafy(playerId);
         assertThat(balance()).isEqualTo(1_000);
+    }
+
+    @Test
+    void insertedRelayStepsNeverMoveExistingPlayersBackward() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=1,current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
     }
 
     @Test
@@ -234,6 +253,11 @@ class MainStorySixPhasePostgresTest {
                   FROM quest_definitions WHERE code='FRUIT_DELIVERY_001'
                 """, run, playerId);
         reward("QUEST_REWARD", run, null, 100);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("MEET_YUNA");
+        jdbc.update("""
+                INSERT INTO player_place_discoveries(player_id,place_code,discovery_source)
+                VALUES (?,'gangnamstn','VISIT') ON CONFLICT DO NOTHING
+                """, playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
         // 카메라가 없는 게임은 MEDIAPIPE 로 적혀 있어도 인정하지 않는다
@@ -307,7 +331,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(vehicle.currentStep()).isEqualTo("WALKING_CHALLENGE");
         assertThat(vehicle.farmingStep()).isNull();
         assertThat(vehicle.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("TRY_DELIVERY", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
+                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
         story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
         // 1차 메인 완료 보상 100냥은 차수 전환과 함께 한 번만

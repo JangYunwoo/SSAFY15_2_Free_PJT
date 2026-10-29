@@ -5,9 +5,9 @@ import { itemsOf } from '../data/catalog.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '광화문 한 바퀴',
-  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기',
+  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기', SUBWAY_RIDE: '시청역에서 2호선 타기',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
-  EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', TRY_MINIGAME: '미니게임 찾기',
+  EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', MEET_YUNA: '강남역으로 길 안내', TRY_MINIGAME: '미니게임 찾기',
   TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', CREATE_FIRST_VEHICLE: '자동차 매장 길 안내',
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
   EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터',
@@ -39,8 +39,9 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();
+    if (snapshot.currentStep === 'SUBWAY_RIDE') return engine?.guideMainStoryJob?.('subway');
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
-    const jobs = { TRY_DELIVERY: 'delivery', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming' };
+    const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming' };
     if (jobs[snapshot.currentStep]) return engine?.guideMainStoryJob?.(jobs[snapshot.currentStep]);
     if (snapshot.currentStep === 'WALKING_CHALLENGE') return engine?.mainStoryWalkingChallenge?.();
     if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('car_dealer');

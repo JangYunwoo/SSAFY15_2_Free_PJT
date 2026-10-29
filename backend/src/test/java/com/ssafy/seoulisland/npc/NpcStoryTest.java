@@ -52,6 +52,14 @@ class NpcStoryTest {
     }
 
     @Test
+    void insertedRelayScenesHaveResidentFacingObjectives() {
+        assertThat(story.assemble(NpcPeople.of("karaoke"), new NpcStory.Snapshot(1, "SUBWAY_RIDE", Map.of())).user())
+                .contains("1장 2호선 타기", "홍대입구역");
+        assertThat(story.assemble(NpcPeople.of("bori"), new NpcStory.Snapshot(2, "MEET_YUNA", Map.of())).user())
+                .contains("2장 유나 만나기", "강남역 무대");
+    }
+
+    @Test
     void additionsStayInsideBudgetsAndDropProfileBeforeScene() {
         String longText = "가".repeat(200);
         NpcStory.Augment out = story.assemble(NpcPeople.of("kpop"), new NpcStory.Snapshot(2, "TRY_MINIGAME", Map.of(

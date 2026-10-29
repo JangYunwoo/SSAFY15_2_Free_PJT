@@ -47,3 +47,22 @@ test('pause and resume post to the main story endpoints', async () => {
     invalidateSession();
   }
 });
+
+test('subway arrival posts its station evidence', async () => {
+  invalidateSession();
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 't' } : { currentStep: 'DISCOVER_FIRST_PLACE' });
+  };
+  try {
+    await storyApi.subwayRide('cityhall', 'hongdae');
+    const request = calls.find((entry) => entry.url.endsWith('/me/main-story/events/subway-ride'));
+    assert.equal(request.options.method, 'POST');
+    assert.deepEqual(JSON.parse(request.options.body), { from: 'cityhall', to: 'hongdae' });
+  } finally {
+    globalThis.fetch = oldFetch;
+    invalidateSession();
+  }
+});

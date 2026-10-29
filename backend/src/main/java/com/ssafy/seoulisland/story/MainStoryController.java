@@ -53,6 +53,14 @@ public class MainStoryController {
         progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
     }
 
+    @PostMapping("/events/subway-ride")
+    Snapshot subwayRide(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) SubwayRideRequest body) {
+        progression.completedSubwayRide(me.playerId(), body == null ? null : body.from(), body == null ? null : body.to());
+        return service.get(me.playerId());
+    }
+
+    record SubwayRideRequest(String from, String to) {}
+
     @PostMapping("/events/tutorial-complete")
     Snapshot tutorialComplete(@CurrentPlayer PlayerPrincipal me) {
         progression.completedTutorial(me.playerId()); return service.get(me.playerId());

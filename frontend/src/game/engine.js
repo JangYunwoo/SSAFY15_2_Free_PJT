@@ -2576,7 +2576,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (r.wait !== undefined && ui.get().ride?.wait !== Math.ceil(r.wait)) ui.set({ ride: { to: trainRide.to.name, wait: Math.ceil(r.wait) } });
     if (r.event === 'boarding') { toast('열차가 들어왔어요. 탑승!'); ui.set({ ride: { to: trainRide.to.name } }); }
     if (r.event === 'stop') { const st = world.stations.find((q) => q.id === r.stop); if (st) toast(`이번 역은 ${st.name}역입니다`); }
-    if (r.event === 'arrived') { sfx.open(); toast(`${trainRide.to.name}역 도착! 띵동~`); }
+    if (r.event === 'arrived') {
+      const { from, to } = trainRide;
+      sfx.open(); toast(`${to.name}역 도착! 띵동~`);
+      if (save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot?.currentStep === 'SUBWAY_RIDE') {
+        void mainStory.subwayRide(from.id, to.id).catch(() => {});
+      }
+    }
     // 달리는 동안 카메라는 열차 뒤에서 따라감
     if (r.heading) {
       const want = Math.atan2(-r.heading[0], -r.heading[1]);
@@ -3017,10 +3023,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let target = null;
     if (kind === 'delivery') {
       target = world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
+    } else if (kind === 'subway') {
+      const station = world.stations.find((s) => s.id === 'cityhall');
+      target = station ? { x: station.exit[0], z: station.exit[1] } : null;
     } else if (kind === 'minigame') {
       if (playedGames.owner !== save.playerId) await loadPlayedGames();
       target = storyMinigamePick();
       if (!target) { toggleMap(); toast('아직 안 해 본 카메라 미니게임을 지도의 노란 별 ⭐ 에서 찾아 주세요 (흐린 별은 이미 해 본 게임)'); return; }
+    } else if (kind === 'gangnam') {
+      const place = currentMapPlaces().find((p) => p.id === 'gangnamstn');
+      target = place ? { ...place, label: '강남역 무대' } : null;
     } else if (kind === 'fishing_spot') {
       target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk, 400, world.piers);
     } else if (kind === 'fishing') {
@@ -3043,7 +3055,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
-    const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피' : name;
+    const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피' : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
       const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
