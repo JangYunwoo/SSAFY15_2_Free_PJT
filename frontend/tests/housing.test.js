@@ -137,3 +137,20 @@ test('logout drops the space so a late reply never leaks into the next account',
   await h.save([{ itemId: 'bed_pink', x: 0, z: 0, rot: 0 }]);
   assert.equal(s.calls.filter((c) => c[0] === 'save').length, 0);
 });
+
+test('wallpaper paint retries with one key and maps server errors', async () => {
+  const s = fakeApi(), keys = [];
+  const h = new Housing(s.api, { wallet: async () => ({ coinBalance: 700 }) });
+  let n = 0;
+  s.api.wallpaper = async (spaceId, color, key) => {
+    keys.push(key);
+    if (++n === 1) throw fail(0, 'NETWORK', '연결 실패');
+    if (color === '#BAD') throw fail(400, 'INVALID_WALLPAPER');
+    return { spaceId, wallpaper: color, price: 300, coinBalance: 700 };
+  };
+  assert.equal((await h.wallpaper('sp1', '#3d4f7a')).ok, false);
+  const ok = await h.wallpaper('sp1', '#3d4f7a');
+  assert.deepEqual([ok.ok, ok.wallpaper, ok.price, ok.fresh.coinBalance], [true, '#3d4f7a', 300, 700]);
+  assert.equal(keys[0], keys[1]); // 응답을 못 받은 같은 벽지는 같은 키 → 두 번 빠지지 않음
+  assert.equal((await h.wallpaper('sp1', '#BAD')).message, '고를 수 없는 벽지 색이에요');
+});

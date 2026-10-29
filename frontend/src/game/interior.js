@@ -63,7 +63,7 @@ export const SHOP_INFO = {
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture', front: FRONTS.furniture,
     keeper: { name: '목수 곰돌이', tag: '#A86F1F', look: npcLook({ type: 'bear', fur: '#9b6b43', shirt: '#7bc8f6', pants: '#4a6fa5', accent: '#e6c8a0' }) },
-    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
+    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.', '[🎨 벽지] 탭에서 내 집 벽지도\n원하는 색으로 발라 준다곰.'],
   },
   cardealer: {
     title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
@@ -89,7 +89,7 @@ export const SHOP_INFO = {
 };
 
 export class Interior {
-  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front, homeLevel = 1 } = {}) {
+  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front, homeLevel = 1, wallpaper = null } = {}) {
     this.kind = kind;
     this.propertyId = propertyId;
     this.canEdit = canEdit;
@@ -107,7 +107,8 @@ export class Interior {
         APT_SONGPA: ['#e3d6c2','#fbf7ef','#7aa0b8'], OFFICE_SONGPA: ['#d6dbe2','#f4f6fa','#6f6aa8'],
         WORKSHOP: ['#dcc9ab','#fff4df','#b17d46'], SHOP: ['#efdbca','#fff6ed','#c67379'] }[exteriorStyle];
       this.info = { ...this.info, title: propertyName || this.info.title,
-        ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}) };
+        ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}),
+        ...(wallpaper ? { wall: wallpaper } : {}) }; // 논현 가구점에서 바른 벽지 (서버 space_instances.wallpaper_color)
     }
     this.onLayout = onLayout;
     this.front = front === undefined ? this.info.front : front; // 입구 벽 문·창 (없으면 벽을 세우지 않음 — 카메라는 그대로 열린 앞)

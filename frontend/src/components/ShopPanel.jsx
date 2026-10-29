@@ -14,6 +14,7 @@ import FarmShop from './FarmShop.jsx';
 import FishMarket from './FishMarket.jsx';
 import CasinoExchange from './CasinoExchange.jsx';
 import MarketBooth from './MarketBooth.jsx';
+import WallpaperShop from './WallpaperShop.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -311,9 +312,9 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} style={drawing || studio ? { display: 'none' } : undefined} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
-        {account && ['boutique', 'furniture', 'salon'].includes(shop.kind) && <nav className="shop-tabs" aria-label="상점 종류"><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>기본 아이템</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>주민 작품 거래소</button></nav>}
-        {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'boutique' ? 'top' : shop.kind === 'salon' ? 'hair' : 'furniture')}>🎨 직접 그려서 만들기</button>}
-        {player.member && section === 'market' && ['boutique', 'furniture', 'salon'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={(kind) => (kind === 'hair' ? setDrawing('hair') : setStudio(kind))} startTab={again ? 'mine' : undefined} /> : ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : P ? <P key={`${player.id}:${shop.kind}`} engine={engine} player={player} onTutorial={shop.kind === 'fishmarket' ? onMarketTutorial : undefined} /> : null}
+        {account && ['boutique', 'furniture', 'salon'].includes(shop.kind) && <nav className="shop-tabs" aria-label="상점 종류"><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>기본 아이템</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>주민 작품 거래소</button>{shop.kind === 'furniture' && <button className={`chip${section === 'wallpaper' ? ' on' : ''}`} onClick={() => setSection('wallpaper')}>🎨 벽지</button>}</nav>}
+        {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && section !== 'wallpaper' && <button className="btn" onClick={() => setDrawing(shop.kind === 'boutique' ? 'top' : shop.kind === 'salon' ? 'hair' : 'furniture')}>🎨 직접 그려서 만들기</button>}
+        {account && player.member && section === 'wallpaper' && shop.kind === 'furniture' ? <WallpaperShop key={player.id} engine={engine} player={player} /> : player.member && section === 'market' && ['boutique', 'furniture', 'salon'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={(kind) => (kind === 'hair' ? setDrawing('hair') : setStudio(kind))} startTab={again ? 'mine' : undefined} /> : ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : P ? <P key={`${player.id}:${shop.kind}`} engine={engine} player={player} onTutorial={shop.kind === 'fishmarket' ? onMarketTutorial : undefined} /> : null}
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
       {drawing && <DrawingStudio key={`${player.id || player.nickname}:${drawing}`} kind={drawing} player={player} engine={engine} onClose={() => setDrawing(null)} />}

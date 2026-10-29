@@ -35,7 +35,7 @@ export const propertyApi = {
   transfers: () => call('GET', '/me/property-transfers'),
   // GET /me/space-presence → { spaceId, returnPosition } | null (204)
   presence: () => call('GET', '/me/space-presence'),
-  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, returnPosition }
+  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, wallpaper, returnPosition }
   enter: (spaceId, returnPosition) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/enter`, { returnPosition }),
   // POST /spaces/{id}/exit → { returnPosition }
   exit: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/exit`),
@@ -43,4 +43,7 @@ export const propertyApi = {
   placements: (spaceId) => call('GET', `/spaces/${encodeURIComponent(spaceId)}/placements`),
   // PUT /spaces/{id}/placements { layoutVersion, items } → 새 배치 · 409 STALE_VERSION
   saveLayout: (spaceId, layoutVersion, items) => call('PUT', `/spaces/${encodeURIComponent(spaceId)}/placements`, { layoutVersion, items }),
+  // PUT /me/spaces/{id}/wallpaper + Idempotency-Key { color: '#rrggbb' | null } → 200 { spaceId, wallpaper, price, coinBalance }
+  //  논현 가구점 벽지 (값은 shared/wallpaper.json) · 같은 색 · null(기본 벽) 은 무료 · 400 INVALID_WALLPAPER · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
+  wallpaper: (spaceId, color, key) => call('PUT', `/me/spaces/${encodeURIComponent(spaceId)}/wallpaper`, { color }, key),
 };
