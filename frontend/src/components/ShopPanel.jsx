@@ -14,6 +14,7 @@ import FarmShop from './FarmShop.jsx';
 import FishMarket from './FishMarket.jsx';
 import CasinoExchange from './CasinoExchange.jsx';
 import MarketBooth from './MarketBooth.jsx';
+import HomeDecorShop from './HomeDecorShop.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -281,7 +282,7 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글스울 부동산', bank: '🏦 동글스울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전' };
+const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homedecor: '🎨 논현 홈데코', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글스울 부동산', bank: '🏦 동글스울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전' };
 
 export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);
@@ -298,7 +299,7 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
   if (shop.kind === 'cardealer') return null; // 자동차 매장은 직원 대화 뒤 차고 화면을 직접 연다.
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
-  const P = { homeFurniture: HomeFurniture, homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket, casinochips: CasinoExchange }[shop.kind];
+  const P = { homeFurniture: HomeFurniture, homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket, casinochips: CasinoExchange, homedecor: HomeDecorShop }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
   if (shop.kind === 'booth') return ( // 🧺 농부의마켓 부스 사기 · 팔기
     <div id="shopPanel" className="panel shop-booth" role="dialog" aria-label={`${shop.merchant} 부스`} onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
