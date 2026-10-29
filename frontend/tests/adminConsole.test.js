@@ -69,6 +69,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.removePlayerTitle('p1', '기간 종료');
   await api.renamePlayer('p1', { nickname: '한주민', reason: 'CS 요청', message: null });
   await api.restartMainStory('p1', 3, '3차 자동차 QA');
+  await api.mainStoryFunnel(7);
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
     'POST /admin/reward-campaigns/c1/preview',
     'POST /admin/reward-campaigns/c1/run',
@@ -85,6 +86,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
     'DELETE /admin/players/p1/title',
     'PATCH /admin/players/p1/nickname',
     'POST /admin/players/p1/main-story/restart',
+    'GET /admin/main-story/funnel?days=7',
   ]);
   assert.deepEqual(calls[1].body, { expectedCount: null });
   assert.ok(calls[1].timeout >= 60000, '지급은 오래 걸릴 수 있어 긴 시간 제한');
@@ -93,10 +95,10 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
-  assert.deepEqual(calls.at(-4).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
-  assert.deepEqual(calls.at(-3).body, { reason: '기간 종료' });
-  assert.deepEqual(calls.at(-2).body, { nickname: '한주민', reason: 'CS 요청', message: null });
-  assert.deepEqual(calls.at(-1).body, { chapter: 3, reason: '3차 자동차 QA' });
+  assert.deepEqual(calls.at(-5).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  assert.deepEqual(calls.at(-4).body, { reason: '기간 종료' });
+  assert.deepEqual(calls.at(-3).body, { nickname: '한주민', reason: 'CS 요청', message: null });
+  assert.deepEqual(calls.at(-2).body, { chapter: 3, reason: '3차 자동차 QA' });
 });
 
 test('유저 상세 메인 미션 관리 UI는 상태와 3차 재시작, 미래 차수 잠금을 제공한다', () => {

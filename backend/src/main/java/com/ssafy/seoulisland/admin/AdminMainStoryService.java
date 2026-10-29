@@ -4,6 +4,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -50,6 +51,90 @@ public class AdminMainStoryService {
                     state.put("completedAt", completed == null ? null : completed.toInstant().toString());
                     return state;
                 }).optional().orElse(null);
+    }
+
+    /**
+     * 이탈 퍼널: 최근 {@code days} 일 안에 스토리를 시작한 플레이어(관리자 제외)가
+     * 단계마다 몇 명 완료했고 직전 단계에서 몇 분 걸렸는지, 지금 어느 단계에 몇 명이 머물러 있는지.
+     * 완료 기록과 현재 단계 코드는 이름이 다를 수 있어(ARRIVE_GWANGHWAMUN ↔ MEET_KIMSSAFY) 두 표로 따로 준다.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> funnel(int days) {
+        if (days < 1 || days > 365) {
+            throw new ApiProblem(400, "INVALID_DAYS", "기간은 1~365일로 입력해 주세요.");
+        }
+        String cohort = """
+                WITH cohort AS (
+                    SELECT m.player_id,m.story_version,m.status,m.current_chapter,m.current_step,m.started_at
+                      FROM main_story_progress m
+                      JOIN players p ON p.id=m.player_id
+                      JOIN accounts a ON a.id=p.account_id
+                     WHERE a.role<>'ADMIN' AND m.started_at>=now()-make_interval(days=>?)
+                )
+                """;
+
+        Map<String, Object> players = db.sql(cohort + """
+                SELECT count(*) total,
+                       count(*) FILTER (WHERE status='ACTIVE') active,
+                       count(*) FILTER (WHERE status='PAUSED') paused,
+                       count(*) FILTER (WHERE status='COMPLETED') completed
+                  FROM cohort
+                """).param(days).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("total", rs.getInt("total"));
+                    m.put("active", rs.getInt("active"));
+                    m.put("paused", rs.getInt("paused"));
+                    m.put("completed", rs.getInt("completed"));
+                    return m;
+                }).single();
+
+        List<Map<String, Object>> steps = db.sql(cohort + """
+                , done AS (
+                    SELECT c.chapter,c.step_code,
+                           c.completed_at-coalesce(lag(c.completed_at) OVER w,k.started_at) took,
+                           row_number() OVER w pos
+                      FROM main_story_step_completions c
+                      JOIN cohort k ON k.player_id=c.player_id AND k.story_version=c.story_version
+                     WHERE c.completed_at>=k.started_at
+                    WINDOW w AS (PARTITION BY c.player_id ORDER BY c.completed_at)
+                )
+                SELECT chapter,step_code,count(*) players,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM took))/60 median_minutes
+                  FROM done GROUP BY chapter,step_code ORDER BY chapter,avg(pos),step_code
+                """).param(days).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("chapter", rs.getInt("chapter"));
+                    m.put("stepCode", rs.getString("step_code"));
+                    m.put("players", rs.getInt("players"));
+                    m.put("medianMinutes", Math.round(rs.getDouble("median_minutes") * 10) / 10.0);
+                    return m;
+                }).list();
+
+        List<Map<String, Object>> waiting = db.sql(cohort + """
+                SELECT k.current_chapter,k.current_step,count(*) players,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM now()-coalesce(
+                           (SELECT max(c.completed_at) FROM main_story_step_completions c
+                             WHERE c.player_id=k.player_id AND c.story_version=k.story_version
+                               AND c.completed_at>=k.started_at),
+                           k.started_at)))/60 median_idle_minutes
+                  FROM cohort k WHERE k.status<>'COMPLETED'
+                 GROUP BY k.current_chapter,k.current_step
+                 ORDER BY count(*) DESC,k.current_chapter,k.current_step
+                """).param(days).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("chapter", rs.getInt("current_chapter"));
+                    m.put("stepCode", rs.getString("current_step"));
+                    m.put("players", rs.getInt("players"));
+                    m.put("medianIdleMinutes", Math.round(rs.getDouble("median_idle_minutes") * 10) / 10.0);
+                    return m;
+                }).list();
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("days", days);
+        result.put("players", players);
+        result.put("steps", steps);
+        result.put("waiting", waiting);
+        return result;
     }
 
     @Transactional

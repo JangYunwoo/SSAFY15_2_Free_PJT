@@ -3,6 +3,8 @@
 //  - 문에서 E → 이 장면으로 바뀜 (engine.js 의 mode 'interior')
 //  - 주인에게 E → 대화 후 사고팔기 창 (React), 문 앞 발판에서 E → 밖으로
 //  - 내 집: 옷장에서 E → 옷 갈아입기, 🛋 가구 배치 → 놓기·옮기기·돌리기
+//  - 넓힌 단독주택 (homeSites.js levels): 단계마다 방이 넓어지고 4단계부터 2층 — 계단 E 로 오르내림
+//    2층 방은 같은 장면에서 x 로 FLOOR2_X 만큼 옆에 지음 (카메라 먼 거리 · 다른 주민 숨김 거리 밖 → 서로 안 보임 · 같은 방 주민 동기화는 그대로)
 // ============================================================
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
@@ -19,9 +21,12 @@ import { moveDir } from './followCamera.js';
 import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
 import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
+import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 
-export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
+export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
+export const FLOOR2_X = 200; // 2층 방 가운데 x (1층은 0)
+const WALL_H = 3.4;
 const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3(), _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3();
 
 // 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
@@ -84,12 +89,17 @@ export const SHOP_INFO = {
 };
 
 export class Interior {
-  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front } = {}) {
+  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front, homeLevel = 1 } = {}) {
     this.kind = kind;
     this.propertyId = propertyId;
     this.canEdit = canEdit;
     const property = DEMO_PROPERTIES.find((entry) => entry.id === propertyId);
-    this.placementLimits = propertyId && !property ? SERVER_CENTER_LIMITS : null;
+    // 서버 집은 단계(homeLevel)만큼 넓은 방 · 4단계부터 2층 (단계가 없는 집 · 가게 · 데모 집은 예전 방)
+    const level = kind === 'home' && propertyId && !property ? levelOf(homeLevel) : null;
+    this.homeLevel = level?.level || 1;
+    this.halfX = level?.halfX ?? HALF_X; this.halfZ = level?.halfZ ?? HALF_Z;
+    this.floors = level?.floors || 1; this.floor = 0;
+    this.serverRoom = !!level;
     this.info = property && kind === 'home' ? { ...SHOP_INFO.home, ...property, title: property.name } : SHOP_INFO[kind];
     if (kind === 'home' && propertyId && !property) {
       const palette = { COTTAGE: ['#d9d4b3','#eaffed','#7fcb98'], GARAGE: ['#cbd3d8','#edf2f4','#5c8295'],
@@ -123,15 +133,24 @@ export class Interior {
     // 따라가기 카메라 (cameraPose 로만 잡는 실내 = 농장 빌딩은 그대로)
     this.view = this.followCamera ? new InteriorView(this) : null;
   }
+  // 가구 배치 판정 범위 (서버 집만 · 지금 층): homeSites.homeRoom — 1단계 1층은 예전 SERVER_CENTER_LIMITS 와 같음
+  get placementLimits() { return this.serverRoom ? homeRoom(this.homeLevel, this.floor) : this.propertyId && !DEMO_PROPERTIES.some((e) => e.id === this.propertyId) ? SERVER_CENTER_LIMITS : null; }
+  // 층의 방 가운데 x (2층은 옆으로 FLOOR2_X)
+  get ox() { return this.floor ? FLOOR2_X : 0; }
+  floorX(floor) { return floor ? FLOOR2_X : 0; }
+  // 지금 층에 놓인 가구 (배치 판정은 같은 층 가구끼리만)
+  floorLayout() { return this.layout.filter((h) => (h.floor || 0) === this.floor); }
   // 따라가기 카메라를 쓸지: cameraPose 가 있는 실내는 기본으로 그 시점만 (노량진은 둘 다 — C 전체 보기가 cameraPose)
   get followCamera() { return !this.cameraPose; }
   // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z) 입구 벽은 카메라가 넘어가면 반투명이라 앞으로 더 나가도 됨 (FOLLOW.front)
-  cameraRoom() { return { halfX: HALF_X, halfZ: HALF_Z, wallH: 3.4 }; }
-  // 카메라가 넘어가면 반투명으로 잘라 낼 벽: at = 안쪽 면, out = 방 밖 방향, slab = 벽에 붙은 것으로 볼 두께
+  //  centerX: 지금 층 방 가운데 (2층은 옆 방)
+  cameraRoom() { return { halfX: this.halfX, halfZ: this.halfZ, wallH: WALL_H, centerX: this.ox }; }
+  // 카메라가 넘어가면 반투명으로 잘라 낼 벽: at = 안쪽 면, out = 방 밖 방향, slab = 벽에 붙은 것으로 볼 두께 (x 벽은 지금 층 방 가운데 기준)
   cameraWalls() {
-    const wall = (id, axis, half, out) => ({ id, axis, out, at: out * (half + 0.2),
-      slab: out < 0 ? [-half - 0.75, -half + 0.12] : [half - 0.12, half + 0.75] });
-    return [wall('back', 'z', HALF_Z, -1), wall('left', 'x', HALF_X, -1), wall('right', 'x', HALF_X, 1), ...(this.front ? [wall('front', 'z', HALF_Z, 1)] : [])];
+    const wall = (id, axis, half, out, c = 0) => ({ id, axis, out, at: c + out * (half + 0.2),
+      slab: out < 0 ? [c - half - 0.75, c - half + 0.12] : [c + half - 0.12, c + half + 0.75] });
+    const ox = this.ox, front = this.floor ? true : !!this.front;
+    return [wall('back', 'z', this.halfZ, -1), wall('left', 'x', this.halfX, -1, ox), wall('right', 'x', this.halfX, 1, ox), ...(front ? [wall('front', 'z', this.halfZ, 1)] : [])];
   }
 
   setEditMode(enabled) {
@@ -149,30 +168,82 @@ export class Interior {
   buildEntrance() {
     const S = this.scene;
     // 문 앞 발판 = 나가기
-    const mat = (this.exitMat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, HALF_Z - 0.1, S));
+    const mat = (this.exitMat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, this.halfZ - 0.1, S));
     mat.receiveShadow = false;
-    this.spots.push({ kind: 'exit', x: 0, z: HALF_Z - 0.2, r: 1.0, label: '밖으로 나가기' });
+    this.spots.push({ kind: 'exit', x: 0, z: this.halfZ - 0.2, r: 1.0, label: '밖으로 나가기' });
   }
 
   // ---------- 방 ----------
   buildRoom() {
     const S = this.scene, info = this.info;
-    const tex = plankTexture(info.floor, '#c99468', '#ffffff'); tex.repeat.set(5, 4);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2 + 0.4, HALF_Z * 2 + 0.4), toonMat({ map: tex }));
-    floor.rotation.x = -Math.PI / 2; S.add(floor);
-    box(HALF_X * 2 + 0.6, 3.4, 0.3, info.wall, 0, 1.7, -HALF_Z - 0.35, S);
-    for (const sx of [-1, 1]) box(0.3, 3.4, HALF_Z * 2 + 0.6, info.wall, sx * (HALF_X + 0.35), 1.7, 0, S);
-    box(HALF_X * 2 + 0.6, 0.25, 0.32, info.accent, 0, 0.12, -HALF_Z - 0.32, S);
-    for (const sx of [-1, 1]) box(0.32, 0.25, HALF_Z * 2 + 0.6, info.accent, sx * (HALF_X + 0.32), 0.12, 0, S);
-    // 뒷벽 창문
-    for (const sx of [-2.6, 2.6]) { box(1.3, 1.0, 0.1, '#ffffff', sx, 2.2, -HALF_Z - 0.18, S); box(1.12, 0.82, 0.08, '#bfe6f7', sx, 2.2, -HALF_Z - 0.12, S); }
+    this.buildShell(0, info.floor, info.wall, info.accent);
     // 간판 (뒷벽 가운데)
     const t = signTexture(info.title, { w: 160, h: 40, size: 22 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), toonMat({ map: t }));
-    m.position.set(0, 2.85, -HALF_Z - 0.18); S.add(m);
+    m.position.set(0, 2.85, -this.halfZ - 0.18); S.add(m);
     this.signMesh = m;
     // 입구 벽: 겉모습 문·창을 안에서 본 모습 (interiorEntrance.js) · 창턱 꽃 상자는 걷기 막음
-    if (this.front) this.colliders.push(...entranceWall(S, { halfX: HALF_X, halfZ: HALF_Z, wall: info.wall, accent: info.accent, front: this.front }));
+    if (this.front) this.colliders.push(...entranceWall(S, { halfX: this.halfX, halfZ: this.halfZ, wall: info.wall, accent: info.accent, front: this.front }));
+    if (this.floors > 1) this.buildUpstairs();
+  }
+  // 바닥 · 세 벽 · 걸레받이 · 뒷벽 창 (cx: 층 방 가운데 x). 벽 · 창은 장면 바로 아래에 붙임 (카메라 벽 잘라 내기가 장면 자식만 봄)
+  buildShell(cx, floorColor, wallColor, accent) {
+    const S = this.scene, hx = this.halfX, hz = this.halfZ;
+    const tex = plankTexture(floorColor, '#c99468', '#ffffff'); tex.repeat.set(Math.round(5 * hx / HALF_X), Math.round(4 * hz / HALF_Z));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2 + 0.4, hz * 2 + 0.4), toonMat({ map: tex }));
+    floor.rotation.x = -Math.PI / 2; floor.position.x = cx; S.add(floor);
+    box(hx * 2 + 0.6, WALL_H, 0.3, wallColor, cx, WALL_H / 2, -hz - 0.35, S);
+    for (const sx of [-1, 1]) box(0.3, WALL_H, hz * 2 + 0.6, wallColor, cx + sx * (hx + 0.35), WALL_H / 2, 0, S);
+    box(hx * 2 + 0.6, 0.25, 0.32, accent, cx, 0.12, -hz - 0.32, S);
+    for (const sx of [-1, 1]) box(0.32, 0.25, hz * 2 + 0.6, accent, cx + sx * (hx + 0.32), 0.12, 0, S);
+    // 뒷벽 창문 (넓은 방은 양끝에 하나씩 더 — 2층집은 오른쪽 끝이 계단이라 왼쪽만)
+    const wins = hx > HALF_X + 0.5 ? [-2.6, 2.6, -(hx - 1.3), ...(this.floors > 1 ? [] : [hx - 1.3])] : [-2.6, 2.6];
+    for (const sx of wins) { box(1.3, 1.0, 0.1, '#ffffff', cx + sx, 2.2, -hz - 0.18, S); box(1.12, 0.82, 0.08, '#bfe6f7', cx + sx, 2.2, -hz - 0.12, S); }
+  }
+  // ---------- 2층집 (4단계부터): 1층 뒷벽 오른쪽 계단 · 2층 방 (옆으로 FLOOR2_X) ----------
+  buildUpstairs() {
+    const S = this.scene, info = this.info, hx = this.halfX, hz = this.halfZ, st = stairsRect(hx, hz), wood = '#c99468', rail = '#a8743f';
+    // 1층: 뒤로 올라가는 나무 계단 (뒷벽에 닿는 끝이 2층) · 옆 난간
+    const steps = 8, run = (st.z1 - st.z0) / steps, w = st.x1 - st.x0 - 0.1, sx = (st.x0 + st.x1) / 2 - 0.05;
+    for (let i = 0; i < steps; i++) {
+      const h = (i + 1) * (WALL_H / steps), z = st.z1 - (i + 0.5) * run;
+      box(w, h, run, i % 2 ? wood : '#d6a678', sx, h / 2, z, S);
+    }
+    const len = st.z1 - st.z0, slope = Math.atan2(WALL_H, len); // 손잡이: 계단 따라 앞(+z)이 낮게
+    box(0.07, 0.07, Math.hypot(len, WALL_H), rail, st.x0 + 0.04, WALL_H / 2 + 0.9, (st.z0 + st.z1) / 2, S).rotation.x = slope;
+    box(0.1, 1.3, 0.1, rail, st.x0 + 0.04, 0.65, st.z1 - 0.06, S);
+    this.rect(st.x0, st.x1, st.z0, st.z1);
+    this.spots.push({ kind: 'stairs', to: 1, x: sx, z: st.z1 + 0.55, r: 1.1, label: '⬆ 2층으로 올라가기' });
+    // 2층 방: 같은 크기 · 조금 더 밝은 벽 · 앞벽에 창 · 계단 구멍(난간) — 내려가기는 구멍 앞에서 E
+    const cx = FLOOR2_X, wall2 = info.wall, floor2 = '#e8c9a0';
+    this.buildShell(cx, floor2, wall2, info.accent);
+    box(hx * 2 + 0.6, WALL_H, 0.3, wall2, cx, WALL_H / 2, hz + 0.35, S);
+    box(hx * 2 + 0.6, 0.25, 0.32, info.accent, cx, 0.12, hz + 0.32, S);
+    for (const fx of [-2.2, 2.2]) { box(1.6, 1.1, 0.1, '#ffffff', cx + fx, 1.9, hz + 0.18, S); box(1.42, 0.92, 0.08, '#bfe6f7', cx + fx, 1.9, hz + 0.12, S); }
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(st.x1 - st.x0, st.z1 - st.z0), toonMat('#7a5a3c'));
+    hole.rotation.x = -Math.PI / 2; hole.position.set(cx + (st.x0 + st.x1) / 2, 0.01, (st.z0 + st.z1) / 2); S.add(hole);
+    box(0.08, 0.9, st.z1 - st.z0, rail, cx + st.x0, 0.45, (st.z0 + st.z1) / 2, S);
+    box(st.x1 - st.x0 - 1.0, 0.9, 0.08, rail, cx + (st.x0 + st.x1 + 1.0) / 2, 0.45, st.z1, S); // 앞 난간 (왼쪽 1m 는 내려가는 입구)
+    for (const [x, z] of [[st.x0, st.z0], [st.x0, st.z1], [st.x1, st.z1]]) box(0.12, 1.0, 0.12, rail, cx + x, 0.5, z, S);
+    this.rect(cx + st.x0, cx + st.x1, st.z0, st.z1);
+    this.spots.push({ kind: 'stairs', to: 0, x: cx + st.x0 + 0.5, z: st.z1 + 0.55, r: 1.1, label: '⬇ 1층으로 내려가기' });
+    const t = signTexture('2층', { w: 64, h: 32, size: 20 });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), toonMat({ map: t }));
+    sign.position.set(cx, 2.85, -hz - 0.18); S.add(sign);
+  }
+  /** 계단 E: 다른 층으로 (그 층 계단 앞에 서서 방 쪽을 봄) · 꾸미기 중이면 그 층 가구를 꾸밈 */
+  goFloor(floor) {
+    if (floor === this.floor || floor < 0 || floor >= this.floors || this.saving) return false;
+    if (this.placing) this.cancelPlacing();
+    const st = stairsRect(this.halfX, this.halfZ);
+    this.floor = floor;
+    const x = floor ? FLOOR2_X + st.x0 + 0.5 : (st.x0 + st.x1) / 2 - 0.05;
+    this.player.position.set(x, 0, st.z1 + 0.7);
+    this.yaw = 0; this.player.rotation.y = 0;
+    this.editFocus = { x: 0, z: 0 };
+    this.camPos = null; this.camLook = null; this.editBasePos = null; this.editBaseLook = null; // 새 층에서 카메라 바로 잡음
+    this.view?.reroom();
+    return true;
   }
   rect(x0, x1, z0, z1) { this.colliders.push({ x0, x1, z0, z1 }); }
 
@@ -305,11 +376,13 @@ export class Interior {
       this.signMesh.material = toonMat({ map: t });
     }
     // 옷장 (뒷벽 왼쪽) — E: 옷 갈아입기
-    box(1.4, 2.1, 0.7, '#e9b98f', -3.5, 1.05, -3.1, S);
-    box(0.02, 1.9, 0.02, '#a8743f', -3.5, 1.05, -2.74, S);
-    for (const sx of [-0.12, 0.12]) box(0.05, 0.3, 0.05, '#ffd166', -3.5 + sx, 1.1, -2.72, S);
-    this.rect(-4.25, -2.75, -3.6, -2.7);
-    this.spots.push({ kind: 'closet', x: -3.5, z: -2.2, r: 1.2, label: '옷장 열기 (옷 갈아입기)' });
+    // 넓힌 방도 뒷벽 왼쪽 구석 그대로 (1단계: x -3.5 · z -3.1)
+    const cx = -this.halfX + 1.1, cz = -this.halfZ + 0.5;
+    box(1.4, 2.1, 0.7, '#e9b98f', cx, 1.05, cz, S);
+    box(0.02, 1.9, 0.02, '#a8743f', cx, 1.05, cz + 0.36, S);
+    for (const sx of [-0.12, 0.12]) box(0.05, 0.3, 0.05, '#ffd166', cx + sx, 1.1, cz + 0.38, S);
+    this.rect(cx - 0.75, cx + 0.75, -this.halfZ, cz + 0.4);
+    this.spots.push({ kind: 'closet', x: cx, z: cz + 0.9, r: 1.2, label: '옷장 열기 (옷 갈아입기)' });
     this.furnRoot = new THREE.Group(); S.add(this.furnRoot);
   }
 
@@ -318,7 +391,7 @@ export class Interior {
     this.furnRoot.clear();
     this.furn = this.layout.map((h) => {
       const it = ITEMS[h.itemId]; if (!it) return null;
-      const g = makeFurniture(it); g.position.set(h.x, 0, h.z); g.rotation.y = (h.rot || 0) * Math.PI / 2;
+      const g = makeFurniture(it); g.position.set(h.x + this.floorX(h.floor), 0, h.z); g.rotation.y = (h.rot || 0) * Math.PI / 2;
       this.furnRoot.add(g);
       return { h, g, it };
     }).filter(Boolean);
@@ -326,8 +399,8 @@ export class Interior {
   furnColliders() {
     if (this.kind !== 'home') return [];
     return this.furn.filter((f) => !f.it.flat).map(({ h, it }) => {
-      const [w, d] = it.size || [1, 1], rot = (h.rot || 0) % 2, hw = (rot ? d : w) / 2 * 0.9, hd = (rot ? w : d) / 2 * 0.9;
-      return { x0: h.x - hw, x1: h.x + hw, z0: h.z - hd, z1: h.z + hd };
+      const [w, d] = it.size || [1, 1], rot = (h.rot || 0) % 2, hw = (rot ? d : w) / 2 * 0.9, hd = (rot ? w : d) / 2 * 0.9, x = h.x + this.floorX(h.floor);
+      return { x0: x - hw, x1: x + hw, z0: h.z - hd, z1: h.z + hd };
     });
   }
   startPlacing(itemId, from = null) {
@@ -336,12 +409,12 @@ export class Interior {
     if (this.placing) this.cancelPlacing();
     const rot = from?.rot || 0;
     const center = this.propertyId
-      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? 0, rot, this.layout, this.placementLimits)
+      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? 0, rot, this.floorLayout(), this.placementLimits)
       : { x: 0, z: 0 };
     if (!center) return false;
     const real = makeFurniture(it), ghost = ghostOf(real);
     this.scene.add(ghost);
-    ghost.position.set(center.x, 0.02, center.z);
+    ghost.position.set(center.x + this.ox, 0.02, center.z);
     this.placing = { it, ghost, rot, from, ...center };
     return true;
   }
@@ -350,7 +423,7 @@ export class Interior {
     const placing = this.placing;
     const nextRot = (placing.rot + 1) % 4;
     const next = this.propertyId ? clampPlacementCenter(placing.it.id, placing.x, placing.z, nextRot, this.placementLimits) : null;
-    if (this.propertyId && placementError(placing.it.id, next.x, next.z, nextRot, this.layout, this.placementLimits)) return;
+    if (this.propertyId && placementError(placing.it.id, next.x, next.z, nextRot, this.floorLayout(), this.placementLimits)) return;
     placing.rot = nextRot;
     if (next) Object.assign(placing, next);
   }
@@ -383,11 +456,13 @@ export class Interior {
   }
   async confirmPlacing() {
     const p = this.placing; if (!p || this.placementSaving) return false;
-    const { x, z } = p.ghost.position;
+    const x = p.ghost.position.x - this.ox, z = p.ghost.position.z;
     const grid = this.propertyId ? 100 : 2;
-    const next = { itemId: p.it.id, x: Math.round(x * grid) / grid, z: Math.round(z * grid) / grid, rot: p.rot };
+    const next = { itemId: p.it.id, x: Math.round(x * grid) / grid, z: Math.round(z * grid) / grid, rot: p.rot, ...(this.floor ? { floor: this.floor } : {}) };
     {
-      this.lastPlacementError = this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.layout, this.placementLimits) : layoutError([...this.layout, next]);
+      const max = this.placementLimits?.maxFurniture;
+      this.lastPlacementError = max && this.layout.length >= max ? `이 집에는 가구를 ${max}개까지 놓을 수 있어요`
+        : this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.floorLayout(), this.placementLimits) : layoutError([...this.layout, next]);
       if (this.lastPlacementError) return false;
       this.placementSaving = true;
       try {
@@ -433,7 +508,7 @@ export class Interior {
   setLayout(items) {
     if (this.kind !== 'home') return;
     if (this.placing) { this.scene.remove(this.placing.ghost); this.placing = null; }
-    this.layout = items.map(({ itemId, x, z, rot }) => ({ itemId, x, z, rot: rot || 0 }));
+    this.layout = items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
     this.rebuildFurniture();
   }
   // 가구를 더 놓을 수 있는지: 가진 개수 - 놓인 개수
@@ -441,7 +516,7 @@ export class Interior {
 
   // ---------- 플레이어 ----------
   setLook(look) {
-    const pos = this.player ? this.player.position.clone() : new THREE.Vector3(...(this.spawn || [0, 0, HALF_Z - 1.2]));
+    const pos = this.player ? this.player.position.clone() : new THREE.Vector3(...(this.spawn || [0, 0, this.halfZ - 1.2]));
     const ry = this.player ? this.player.rotation.y : Math.PI;
     if (this.avatar) this.scene.remove(this.avatar.root);
     this.avatar = new Avatar(look, { height: 1.7 });
@@ -470,7 +545,7 @@ export class Interior {
     }
   }
   canWalk(x, z) {
-    if (Math.abs(x) > HALF_X - 0.35 || z < -HALF_Z + 0.35 || z > HALF_Z - 0.05) return false;
+    if (Math.abs(x - this.ox) > this.halfX - 0.35 || z < -this.halfZ + 0.35 || z > this.halfZ - 0.05) return false;
     for (const c of [...this.colliders, ...this.furnColliders(), ...(this.marketCollider ? [this.marketCollider] : [])]) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return false;
     return true;
   }
@@ -509,11 +584,11 @@ export class Interior {
     if (moving && this.editMode && this.propertyId && this.placing) {
       const step = 3.8 * dt / Math.hypot(f, r);
       Object.assign(this.placing, movePlacement(this.placing.it.id, this.placing.x, this.placing.z,
-        this.placing.rot, r * step, -f * step, this.layout, this.placementLimits));
+        this.placing.rot, r * step, -f * step, this.floorLayout(), this.placementLimits));
     } else if (moving && this.editMode && this.propertyId) {
       const step = 4.8 * dt / Math.hypot(f, r);
-      this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -HALF_X, HALF_X);
-      this.editFocus.z = THREE.MathUtils.clamp(this.editFocus.z - f * step, -HALF_Z, HALF_Z);
+      this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -this.halfX, this.halfX);
+      this.editFocus.z = THREE.MathUtils.clamp(this.editFocus.z - f * step, -this.halfZ, this.halfZ);
     } else if (moving && !this.editMode) {
       // 따라가기: W = 카메라 앞 (월드와 같음) · 고정 시점: W = 방 안쪽(-z)
       const m = moveDir(camMode === 'follow' ? this.view.yaw : 0, f, r), l = Math.hypot(m.x, m.z), sp = 3.8 * dt * push;
@@ -533,8 +608,8 @@ export class Interior {
     // 집 꾸미기 모드는 선택한 가구를 직접 움직이고, 기존 내 집 모드는 캐릭터 앞에 둔다.
     if (this.placing) {
       const g = this.placing.ghost;
-      const gx = this.editMode && this.propertyId ? this.placing.x : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, -HALF_X + 0.5, HALF_X - 0.5);
-      const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -HALF_Z + 0.5, HALF_Z - 0.6);
+      const gx = this.editMode && this.propertyId ? this.placing.x + this.ox : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, this.ox - this.halfX + 0.5, this.ox + this.halfX - 0.5);
+      const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -this.halfZ + 0.5, this.halfZ - 0.6);
       g.position.set(gx, 0.02 + Math.sin(t * 5) * 0.03, gz);
       g.rotation.y = this.placing.rot * Math.PI / 2;
     }
@@ -544,16 +619,16 @@ export class Interior {
     this.view?.update(dt, p, _fPos, _fLook, camMode === 'follow');
     if (this.editMode && this.kind === 'home') {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
-      const height = Math.max(9, (HALF_Z * 2 + 0.5) / (2 * Math.tan(halfFov)),
-        (HALF_X * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5;
-      wantPos = _camPos.set(this.editFocus.x, height, this.editFocus.z);
-      wantLook = _camLook.set(this.editFocus.x, 0, this.editFocus.z);
+      const height = Math.max(9, (this.halfZ * 2 + 0.5) / (2 * Math.tan(halfFov)),
+        (this.halfX * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5;
+      wantPos = _camPos.set(this.editFocus.x + this.ox, height, this.editFocus.z);
+      wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z);
     } else if (mirror) {
       const a = freeArea(), face = mirror === 'face', asp = this.camera.aspect;
       const size = face ? 1.2 : 2.1, focusY = face ? 1.45 : 0.95, fill = 0.65; // 머리+모자 / 온몸 (m)
       const half = Math.max(size / (fill * a.h), size / (fill * a.w * asp)) / 2; // 화면 절반 높이 (m)
       const d = half / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-      const lx = THREE.MathUtils.clamp(p.x - a.x * half * asp, -HALF_X + 0.6, HALF_X - 0.6);
+      const lx = THREE.MathUtils.clamp(p.x - a.x * half * asp, this.ox - this.halfX + 0.6, this.ox + this.halfX - 0.6);
       const ly = p.y + focusY - a.y * half;
       wantLook = _camLook.set(lx, ly, p.z);
       wantPos = _camPos.set(lx, ly + d * 0.12, p.z + d); // 살짝 내려다봄
@@ -566,7 +641,7 @@ export class Interior {
       wantPos = held ? _camPos.set(...held.position) : _fPos;
       wantLook = held ? _camLook.set(...held.target) : _fLook;
     } else {
-      const cx = p.x * 0.35;
+      const cx = this.ox + (p.x - this.ox) * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);
       wantLook = _camLook.set(cx, 0.6, -0.3);
     }

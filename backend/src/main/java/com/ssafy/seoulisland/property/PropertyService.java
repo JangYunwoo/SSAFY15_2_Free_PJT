@@ -38,9 +38,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class PropertyService {
     private static final String FURNITURE_CODE_PREFIX = "MVP5_FURNITURE_";
-    /** 프론트 interior.js 에서 가구 놓는 칸이 닿는 범위 (V15 CHECK 와 같다). */
-    static final double MAX_X = 4.1, MIN_Z = -3.1, MAX_Z = 3.0;
-    static final int MAX_PLACEMENTS = 40;
+    // 방 크기 · 놓을 수 없는 칸 · 가구 수는 집 단계(space_instances.home_level)마다 HomeSiteRules.room · level (shared/home-sites.json levels).
+    //  배치형 단독주택이 아닌 집은 늘 1단계 = 예전 고정 방 (가운데 |x| ≤ 4.1, -3.1 ≤ z ≤ 3.0 · 40개)
+    /** 요청 하나에 받는 가구 수 상한 (가장 큰 집 5단계). 단계별 실제 한도는 validate 가 본다 */
+    static final int MAX_PLACEMENTS = 120;
     /** 섬 밖 좌표를 막는 넉넉한 상한. 실제로 걸을 수 있는 자리인지는 프론트가 다시 확인한다. */
     static final double MAX_WORLD = 10_000;
 
@@ -51,6 +52,7 @@ public class PropertyService {
     private final PropertyClock clock;
     private final PropertyVisits visits;
     private final ApplicationEventPublisher events;
+    private final HomeSiteRules homes;
 
     /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것). */
     public static final int MAX_HELD = 5;
@@ -58,11 +60,14 @@ public class PropertyService {
     public static final int MAX_FARMS = 1;
 
     public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock, PropertyVisits visits,
-            ApplicationEventPublisher events) {
-        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock; this.visits = visits; this.events = events;
+            ApplicationEventPublisher events, HomeSiteRules homes) {
+        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock; this.visits = visits; this.events = events; this.homes = homes;
     }
 
-    public record Placement(String itemId, double x, double z, int rot) {}
+    /** floor: 0 = 1층, 1 = 2층 (2층집만) */
+    public record Placement(String itemId, double x, double z, int rot, int floor) {
+        public Placement(String itemId, double x, double z, int rot) { this(itemId, x, z, rot, 0); }
+    }
 
     // --- 구매 ----------------------------------------------------------------
 
@@ -385,38 +390,43 @@ public class PropertyService {
         if (s.version != layoutVersion)
             throw new ApiProblem(409, "STALE_VERSION", "다른 곳에서 배치가 바뀌었습니다. 다시 불러와 주세요.",
                     Map.of("layoutVersion", s.version));
-        validate(items, effectiveAllowance(s));
+        validate(items, effectiveAllowance(s), s.homeLevel);
         db.sql("DELETE FROM placed_assets WHERE space_id=?").param(spaceId).update();
         for (int i = 0; i < items.size(); i++) {
             Placement it = items.get(i);
-            db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z,rotation_quarter,sort_order) VALUES(?,?,?,?,?,?,?)")
-                    .params(UUID.randomUUID(), spaceId, it.itemId(), round(it.x()), round(it.z()), it.rot(), i).update();
+            db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z,rotation_quarter,sort_order,floor) VALUES(?,?,?,?,?,?,?,?)")
+                    .params(UUID.randomUUID(), spaceId, it.itemId(), round(it.x()), round(it.z()), it.rot(), i, it.floor()).update();
         }
         db.sql("UPDATE space_instances SET layout_version=layout_version+1,updated_at=now() WHERE id=?").param(spaceId).update();
         return layout(ownedSpace(p, spaceId, false));
     }
 
-    private void validate(List<Placement> items, Map<String, Integer> allowance) {
-        if (items.size() > MAX_PLACEMENTS)
-            throw new ApiProblem(400, "INVALID_PLACEMENT", "가구는 " + MAX_PLACEMENTS + "개까지 놓을 수 있습니다.");
+    private void validate(List<Placement> items, Map<String, Integer> allowance, int homeLevel) {
+        var level = homes.level(homeLevel);
+        if (items.size() > level.maxFurniture())
+            throw new ApiProblem(400, "INVALID_PLACEMENT", "가구는 " + level.maxFurniture() + "개까지 놓을 수 있습니다.", Map.of("maxFurniture", level.maxFurniture()));
         Map<String, Integer> used = new HashMap<>();
         List<Placement> accepted = new ArrayList<>();
         for (Placement it : items) {
             if (it.itemId() == null || catalog.all().stream().noneMatch(c -> c.id().equals(it.itemId()) && c.furnitureKind()))
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "놓을 수 없는 물건입니다.", Map.of("itemId", String.valueOf(it.itemId())));
-            if (!Double.isFinite(it.x()) || !Double.isFinite(it.z()) || Math.abs(it.x()) > MAX_X || it.z() < MIN_Z || it.z() > MAX_Z)
+            if (it.floor() < 0 || it.floor() >= level.floors())
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "이 집에는 그 층이 없습니다.", Map.of("itemId", it.itemId(), "floor", it.floor()));
+            var room = homes.room(homeLevel, it.floor());
+            if (!Double.isFinite(it.x()) || !Double.isFinite(it.z()) || Math.abs(it.x()) > room.centerX() + 1e-9 || it.z() < room.centerMinZ() - 1e-9 || it.z() > room.centerMaxZ() + 1e-9)
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "방 밖에는 놓을 수 없습니다.", Map.of("itemId", it.itemId()));
             if (it.rot() < 0 || it.rot() > 3)
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "회전은 0~3(90도 단위)입니다.", Map.of("itemId", it.itemId()));
             var furniture = catalog.item(it.itemId());
             double hw = (it.rot() % 2 == 0 ? furniture.width() : furniture.depth()) / 2;
             double hd = (it.rot() % 2 == 0 ? furniture.depth() : furniture.width()) / 2;
-            if (it.x() - hw < -4.8 || it.x() + hw > 4.8 || it.z() - hd < -3.8 || it.z() + hd > 3.8)
+            if (it.x() - hw < -room.edgeX() || it.x() + hw > room.edgeX() || it.z() - hd < -room.edgeZ() || it.z() + hd > room.edgeZ())
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "집 밖에는 놓을 수 없습니다.");
-            if (overlaps(it.x(), it.z(), hw, hd, -4.25, -2.75, -3.6, -2.7)
-                    || overlaps(it.x(), it.z(), hw, hd, -0.8, 0.8, 2.3, 3.9))
-                throw new ApiProblem(400, "INVALID_PLACEMENT", "출입구나 고정 가구와 겹칩니다.");
+            for (var b : room.blocks())
+                if (overlaps(it.x(), it.z(), hw, hd, b.x0(), b.x1(), b.z0(), b.z1()))
+                    throw new ApiProblem(400, "INVALID_PLACEMENT", "출입구 · 계단이나 고정 가구와 겹칩니다.");
             for (Placement other : accepted) {
+                if (other.floor() != it.floor()) continue;
                 var otherFurniture = catalog.item(other.itemId());
                 double ow = (other.rot() % 2 == 0 ? otherFurniture.width() : otherFurniture.depth()) / 2;
                 double od = (other.rot() % 2 == 0 ? otherFurniture.depth() : otherFurniture.width()) / 2;
@@ -441,7 +451,7 @@ public class PropertyService {
 
     // --- 공통 ----------------------------------------------------------------
 
-    private record Space(UUID id, UUID propertyId, UUID owner, String name, String propertyType, long version, JsonNode allowance, String exteriorStyle) {}
+    private record Space(UUID id, UUID propertyId, UUID owner, String name, String propertyType, long version, JsonNode allowance, String exteriorStyle, int homeLevel) {}
 
     private Space readableSpace(UUID p, UUID spaceId, boolean lock) {
         return findSpace(p,spaceId,false,lock);
@@ -455,7 +465,7 @@ public class PropertyService {
     private Space findSpace(UUID p, UUID spaceId, boolean ownerOnly, boolean lock) {
         // 공간/자산 잠금 뒤 권한 검사. 판매·철회와 입장이 서로 엇갈리지 않는다.
         Space s = db.sql("""
-            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance, pp.exterior_style
+            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance, pp.exterior_style, si.home_level
             FROM space_instances si
             JOIN owned_assets oa ON oa.id = si.property_asset_id
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
@@ -464,7 +474,7 @@ public class PropertyService {
               AND pi.released_at IS NULL AND pp.development_stage='BUILT' AND pp.property_class<>'FARM'
             """ + (lock ? (ownerOnly ? " FOR UPDATE OF si,oa" : " FOR SHARE OF si,oa") : "")).param(spaceId)
                 .query((rs, i) -> new Space(rs.getObject("id", UUID.class), rs.getObject("property_id", UUID.class), rs.getObject("owner", UUID.class), rs.getString("name"),
-                        rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance")),rs.getString("exterior_style")))
+                        rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance")),rs.getString("exterior_style"), rs.getInt("home_level")))
                 .optional().orElseThrow(() -> new ApiProblem(404, "SPACE_NOT_FOUND", "공간을 찾을 수 없습니다."));
         if (!s.owner.equals(p) && (ownerOnly || !visits.allowed(p,spaceId)))
             throw new ApiProblem(404,"SPACE_NOT_FOUND","공간을 찾을 수 없습니다.");
@@ -515,7 +525,7 @@ public class PropertyService {
 
     private Map<String, Object> layout(Space s) {
         var items = db.sql("""
-            SELECT id, item_code, position_x, position_z, rotation_quarter FROM placed_assets
+            SELECT id, item_code, position_x, position_z, rotation_quarter, floor FROM placed_assets
             WHERE space_id=? ORDER BY sort_order, id
             """).param(s.id).query((rs, i) -> {
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -524,6 +534,7 @@ public class PropertyService {
                 m.put("x", rs.getBigDecimal("position_x").doubleValue());
                 m.put("z", rs.getBigDecimal("position_z").doubleValue());
                 m.put("rot", rs.getInt("rotation_quarter"));
+                m.put("floor", rs.getInt("floor"));
                 return m;
             }).list();
         Map<String, Object> body = new LinkedHashMap<>();
@@ -532,6 +543,7 @@ public class PropertyService {
         body.put("name", s.name);
         body.put("propertyType", s.propertyType);
         body.put("exteriorStyle",s.exteriorStyle);
+        body.put("homeLevel", s.homeLevel); // 방 크기 · 층 수 (shared/home-sites.json levels — 배치형 단독주택만 2단계 이상)
         body.put("layoutVersion", s.version);
         body.put("furnitureAllowance", effectiveAllowance(s));
         body.put("items", new ArrayList<>(items));

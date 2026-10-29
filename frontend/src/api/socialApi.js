@@ -7,7 +7,7 @@ import { call, newKey } from './v1.js';
 const id = (playerId) => encodeURIComponent(playerId);
 
 export const socialApi = {
-  // GET /me/friends → { friends: [{ playerId, nickname, online, unread, last: { text, at, mine } | null }], incoming: [{ playerId, nickname, at }], outgoing: [...], limit }
+  // GET /me/friends → { friends: [{ playerId, nickname, online, unread, last: { text, at, mine } | null, bond, bestFriend, look | null }], incoming: [{ playerId, nickname, at }], outgoing: [...], limit }
   friends: () => call('GET', '/me/friends'),
   // POST /me/friends/requests { nickname } → 201 { status: 'PENDING' | 'ACCEPTED', friend: { playerId, nickname } }
   request: (nickname) => call('POST', '/me/friends/requests', { nickname }),

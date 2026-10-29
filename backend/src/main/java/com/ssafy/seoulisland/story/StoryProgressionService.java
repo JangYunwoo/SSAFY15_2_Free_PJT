@@ -366,13 +366,11 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "BUY_FIRST_HOME") && hasPlacedFurniture(playerId, since)) {
                 completeStep(playerId, 4, "PLACE_FIRST_FURNITURE", Map.of("verifiedBy", "placed_assets"));
-                setStep(playerId, 4, "INVITE_NPC_HOME");
-            }
-            if (hasStep(playerId, "PLACE_FIRST_FURNITURE") && hasHomeInvitation(playerId, since)) {
-                completeStep(playerId, 4, "INVITE_NPC_HOME", Map.of("verifiedBy", "space_invitations"));
                 setStep(playerId, 4, "TALK_WITH_AI_NPC");
             }
-            if (hasStep(playerId, "INVITE_NPC_HOME") && completedAiConversation(playerId, stepCompletedAt(playerId, "INVITE_NPC_HOME", since))) {
+            // 집 초대 단계는 뺐음: 그 단계에 머물던 계정은 AI 대화 단계로 넘김
+            if (hasStep(playerId, "PLACE_FIRST_FURNITURE")) setStepIf(playerId, 4, "INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
+            if (hasStep(playerId, "PLACE_FIRST_FURNITURE") && completedAiConversation(playerId, stepCompletedAt(playerId, "PLACE_FIRST_FURNITURE", since))) {
                 completeStep(playerId, 4, "TALK_WITH_AI_NPC", Map.of("verifiedBy", "npc_ai_turn"));
                 setStep(playerId, 4, "BUILD_NPC_AFFECTION");
             }
@@ -635,17 +633,11 @@ public class StoryProgressionService {
               JOIN owned_assets oa ON oa.id=si.property_asset_id
              WHERE oa.owner_player_id=? AND pa.created_at>=?)
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean hasHomeInvitation(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM space_invitations i
-              JOIN space_instances si ON si.id=i.space_id
-              JOIN owned_assets oa ON oa.id=si.property_asset_id
-             WHERE oa.owner_player_id=? AND i.created_at>=?)
-            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean completedAiConversation(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_ai_turns WHERE player_id=? AND npc_code<>'rangi' AND created_at>=?)")
+    private boolean completedAiConversation(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_ai_turns WHERE player_id=? AND created_at>=?)") // 지금 AI 주민은 김싸피뿐이라 김싸피 대화도 인정
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID submittedDesignJob(UUID id, Instant since) { return db.sql("""
             SELECT j.id FROM generation_jobs j

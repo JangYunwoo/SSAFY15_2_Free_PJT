@@ -4,10 +4,10 @@ import { sfx } from '../game/sfx.js';
 import { blockerText } from '../game/housing.js';
 import { isBrowsableProperty, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORIES } from '../game/propertyDashboard.js';
 import { FARM_RULES } from '../data/catalog.js';
-import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, houseStyle, isCustomColor, roofHex, wallHex } from '../game/homeSites.js';
+import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, MAX_HOME_LEVEL, homeLevel, houseStyle, isCustomColor, roofHex, wallHex } from '../game/homeSites.js';
 
 // 🏘️ 동글스울 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
-//  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기) · 텃밭 분양(농장 빌딩)
+//  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기 · 넓히기) · 텃밭 분양(농장 빌딩)
 //  부동산은 사고팔기만 해요 — 가지고 있어도 수익은 쌓이지 않음 (V20261026012038). 서버가 순수익을 주면(옛 응답) 수익 받기를 보여 줌
 //  가격 · 소유 · 수익 · 판매 조건은 모두 서버가 정함. 매물 건물 앞 · 주거 세대 문 앞에서는 parcelId 로 그 매물 구매 확인을 바로 연다
 //  결과 안내(토스트) · 냥 잔액은 engine(homeResult) 이 맞춤
@@ -90,6 +90,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   const [loanFor, setLoanFor] = useState(null); // 대출로 사려고 고른 매물 parcelId
   const [selling, setSelling] = useState(null); // 판매 확인 중인 propertyId
   const [sold, setSold] = useState(null);       // 방금 판 결과
+  const [expanding, setExpanding] = useState(false); // 집 넓히기 확인 중
   const [look, setLook] = useState({ style: HOUSE_STYLES[0].id, roof: ROOF_COLORS[0].id, wall: WALL_COLORS[0].id }); // 내 집 짓기: 고른 모양 · 색
 
   const apply = (fresh) => setState({ loading: false, parcels: fresh.parcels, mine: fresh.mine, owned: fresh.owned, error: null });
@@ -135,7 +136,9 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   const recolored = housePlacement && (look.style !== houseStyle(housePlacement.style) || look.roof !== housePlacement.roof || look.wall !== housePlacement.wall);
   const houseShort = HOME_RULES.price - player.coins;
   const houseLoan = !house && !atLimit && houseShort > 0 && houseShort <= Math.floor(HOME_RULES.price * LOAN_RATE); // 모자란 만큼 빌려서 사기
-  const placeHouse = (moving) => { sfx.click(); onClose(); engine.startHomePlacement(house.propertyId, look, moving); };
+  const houseLevel = house?.homeLevel || 1, nextLevel = houseLevel < MAX_HOME_LEVEL ? homeLevel(houseLevel + 1) : null;
+  const placeHouse = (moving) => { sfx.click(); onClose(); engine.startHomePlacement(house.propertyId, { ...look, level: houseLevel }, moving); };
+  const roomText = (l) => `방 ${num(l.halfX * 2)} × ${num(l.halfZ * 2)}m${l.floors > 1 ? ' · 2층' : ''} · 가구 ${l.maxFurniture}개`;
   // 폰 · 내 집 문(remote)에서는 가진 것만: 매물 · 단독주택 사기 · 텃밭 분양은 동글스울 부동산 건물에서만 (가진 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기는 내 부동산 탭에서)
   const tabs = [['list', '매물'], ['mine', `내 부동산${mine.length ? ` (${mine.length})` : ''}`], ['farm', '🌱 텃밭 분양']]
     .filter(([k]) => !remote || k === 'mine');
@@ -154,6 +157,10 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
         {!house && atLimit && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
         {houseLoan && loanFor === 'house' && <small>내 냥 {num(player.coins)} + 대출 {num(houseShort)}. 하루 이자 1% · 14일 안에 동글스울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼 섬에서 집이 내려가요</small>}
         {house?.status === 'SUSPENDED' && <small className="realty-blocker">운영 중지된 집이에요</small>}
+        {house && <small>🏗️ {houseLevel}단계 · {homeLevel(houseLevel).name} ({roomText(homeLevel(houseLevel))}){nextLevel
+          ? <> · 다음 {nextLevel.level}단계 {nextLevel.name}: {roomText(nextLevel)}{nextLevel.floors > 1 && homeLevel(houseLevel).floors < 2 ? ' — 계단으로 오르는 2층이 생겨요' : ''}</>
+          : ' · 가장 큰 집이에요'}</small>}
+        {house && expanding && nextLevel && <small>넓히는 데 <i className="coin" />{num(nextLevel.price)} · 낸 돈은 집값에 더해져 팔 때 · 대출 받을 때 반영돼요 · 가구는 그대로예요</small>}
       </span>
       <span className="realty-actions">
         {houseLoan && (loanFor === 'house'
@@ -173,6 +180,15 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
           <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || player.coins < HOME_RULES.moveFee} onClick={() => placeHouse(true)}>옮기기 · {num(HOME_RULES.moveFee)}냥</button>
           {house.spaceId && <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE'} onClick={() => act(() => engine.enterHome(house.spaceId))}>들어가기</button>}
         </>}
+        {house && nextLevel && (expanding
+          ? <>
+            <button type="button" className="btn" disabled={busy} onClick={() => setExpanding(false)}>취소</button>
+            <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE' || player.coins < nextLevel.price}
+              onClick={() => act(async () => { const r = await engine.expandHome(house.propertyId, nextLevel.level); setExpanding(false); return r; })}>
+              {nextLevel.name}으로 넓히기 · {num(nextLevel.price)}냥</button>
+          </>
+          : <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || player.coins < nextLevel.price} onClick={() => setExpanding(true)}>
+            🏗️ 집 넓히기 · {num(nextLevel.price)}냥{player.coins < nextLevel.price ? ' · 냥 부족' : ''}</button>)}
       </span>
     </div>
   );
