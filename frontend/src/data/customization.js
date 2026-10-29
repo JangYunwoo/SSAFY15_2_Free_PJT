@@ -13,6 +13,8 @@ export const WEAR_SLOTS = [
   ['hat', '모자'], ['faceAcc', '얼굴 소품'], ['faceDeco', '얼굴 꾸밈'], ['neckAcc', '목 소품'], ['bag', '가방'], ['backAcc', '등 소품'],
 ];
 export const EQUIPMENT = [...WEAR_SLOTS, ['hairItem', '헤어'], ['browItem', '눈썹'], ['eyeItem', '눈'], ['noseItem', '코'], ['mouthItem', '입'], ['cheekItem', '볼']];
+// 아이콘을 아직 못 찍었을 때 (또는 WebGL 이 없을 때) 부위 이모지 (상점 · 피팅룸 · 옷장 카드)
+export const SLOT_ICON = { top: '👕', bottom: '👖', belt: '🎗️', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', faceDeco: '🩹', backAcc: '🎒', hairItem: '✂️', browItem: '〰️', eyeItem: '👀', noseItem: '👃', mouthItem: '👄', cheekItem: '😊', furniture: '🪑' };
 // 벗으면 돌아가는 값 (상의 = 기본 티셔츠 · 하의 = 기본 청바지 · 나머지는 안 입음)
 // 상점 아이콘에서 그 아이템이 다 보이게 같이 입힐 옷: 벨트는 크롭 상의 아래로만 보이고, 롱부츠는 긴바지를 입으면 목이 바지 속
 export const iconBase = (item) => (item.slot === 'belt' ? { top: 'crop_tee_white' } : item.style === 'longboots' ? { bottom: 'shorts_denim_dark' } : {});
