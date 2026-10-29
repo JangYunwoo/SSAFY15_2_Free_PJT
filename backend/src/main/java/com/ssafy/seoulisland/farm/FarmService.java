@@ -24,7 +24,7 @@ import com.ssafy.seoulisland.property.PropertyClock;
 import com.ssafy.seoulisland.property.PropertyService;
 
 /**
- * 텃밭: 내 농지 보기 · 심기 · 물주기 · 수확 · 넓히기 · 씨앗 사기 · 작물 팔기 (docs/designs/farming-mvp.md).
+ * 텃밭: 내 농지 보기 · 심기 · 물주기 · 비료 · 수확 · 넓히기 · 씨앗 · 비료 사기 · 작물 팔기 (docs/designs/farming-mvp.md).
  *
  * <p>농지는 경제 등급 FARM 인 내 부동산(살아 있는 자산, 끝나지 않은 소유)이다. 텃밭 행(farm_instances · farm_plots)은
  * 처음 바꿀 때 만들고, 그 전에는 빈 칸 basePlots 개로 보여 준다. 부동산 구매 · 판매 코드는 건드리지 않는다.
@@ -215,6 +215,21 @@ public class FarmService {
         });
     }
 
+    /** 비료 1개를 써서 자라는 중인 칸의 지금 단계를 바로 끝낸다. 자라는 중이 아니면 409 (비료는 그대로). */
+    @Transactional
+    public BusinessOperations.Result fertilize(UUID account, UUID farmId, int slot, String key) {
+        UUID p = player(account, true);
+        return operations.execute(p, "FARM_FERTILIZE", key, "fertilize:" + farmId + ":" + slot, 200, op -> {
+            Owned farm = lock(p, farmId);
+            Instant now = clock.now();
+            Plot plot = plot(farm, slot);
+            Plot next = FarmGrowth.fertilize(plot, stagesOf(plot), now);
+            inventory.consume(p, catalog.fertilizer().item(), 1, "FARM_FERTILIZE", farmId, op);
+            save(farmId, slot, next, now);
+            return Map.of("farm", view(farm, now), "inventory", inventory.quantities(p));
+        });
+    }
+
     @Transactional
     public BusinessOperations.Result harvest(UUID account, UUID farmId, int slot, String key) {
         UUID p = player(account, true);
@@ -271,6 +286,19 @@ public class FarmService {
             long balance = inventory.debit(p, price, "FARM_SEED_BUY", op, op);
             int held = inventory.grant(p, crop.seedItem(), quantity, "FARM_SEED_BUY", op, op);
             return Map.of("itemCode", crop.seedItem(), "quantity", held, "price", price, "coinBalance", balance);
+        });
+    }
+
+    @Transactional
+    public BusinessOperations.Result buyFertilizer(UUID account, int quantity, String key) {
+        UUID p = player(account, true);
+        return operations.execute(p, "FARM_FERTILIZER_BUY", key, "fertilizer:" + quantity, 200, op -> {
+            var fertilizer = catalog.fertilizer();
+            quantity(quantity);
+            long price = fertilizer.price() * quantity;
+            long balance = inventory.debit(p, price, "FARM_FERTILIZER_BUY", op, op);
+            int held = inventory.grant(p, fertilizer.item(), quantity, "FARM_FERTILIZER_BUY", op, op);
+            return Map.of("itemCode", fertilizer.item(), "quantity", held, "price", price, "coinBalance", balance);
         });
     }
 

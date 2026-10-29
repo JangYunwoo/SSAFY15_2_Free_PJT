@@ -47,6 +47,7 @@ test('item table names seeds, crops and the rare crop with catalog prices', () =
   assert.equal(FARM_ITEMS.SEED_LETTUCE.name, '상추 씨앗');
   assert.equal(FARM_ITEMS.CROP_GOLDEN_STRAWBERRY.price, 400);
   assert.deepEqual(SELLABLE.map((s) => s.code), ['CROP_LETTUCE', 'CROP_TOMATO', 'CROP_STRAWBERRY', 'CROP_GOLDEN_STRAWBERRY']);
+  assert.equal(FARM_ITEMS.FERTILIZER.role, 'fertilizer', '비료는 가방 이름만 있고 팔 수 없음');
 });
 
 test('harvest messages pick the right Korean particle for each crop name', () => {
@@ -65,6 +66,22 @@ test('E prompts tell the player what pressing E will do on each plot', async () 
   assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), now), '💧 상추에 물 주기');
   assert.equal(plotPrompt(plot({ cropCode: 'TOMATO', stage: 3, stages: 3, harvestable: true }), now), '🧺 토마토 거두기');
   assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:05Z' }), now), '상추 자라는 중 · 1:05');
+  const fz = { fertilizers: 2 };
+  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:05Z' }), now, fz), '🧪 상추에 비료 주기 · 1:05');
+  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), now, fz), '💧 상추에 물 주기', '물이 먼저');
+  // 빈 칸: 고른 씨앗이면 E 한 번에 심기, 여러 종류면 R 로 바꾸기
+  const bag = { SEED_LETTUCE: 2, SEED_TOMATO: 1 };
+  assert.equal(plotPrompt(plot({ slot: 0 }), now, { inventory: bag, seed: 'TOMATO' }), '🍅 토마토를 심기 (1번 칸) · R 씨앗 바꾸기');
+  assert.equal(plotPrompt(plot({ slot: 0 }), now, { inventory: bag }), '🌱 심을 씨앗 고르기 (1번 칸)');
+  assert.equal(plotPrompt(plot({ slot: 0 }), now, { inventory: { SEED_LETTUCE: 3 }, seed: 'TOMATO' }), '🥬 상추를 심기 (1번 칸)', '한 종류뿐이면 그것');
+});
+
+test('the remembered seed is planted until it runs out, then the player picks again', async () => {
+  const { plantingSeed } = await import('../src/game/farmView.js');
+  assert.equal(plantingSeed({ SEED_LETTUCE: 1, SEED_TOMATO: 1 }, 'TOMATO').crop.code, 'TOMATO');
+  assert.equal(plantingSeed({ SEED_LETTUCE: 1, SEED_TOMATO: 0, SEED_STRAWBERRY: 2 }, 'TOMATO').crop, null, '다 떨어지면 고르기');
+  assert.equal(plantingSeed({ SEED_LETTUCE: 1, SEED_TOMATO: 0 }, 'TOMATO').crop.code, 'LETTUCE');
+  assert.deepEqual(plantingSeed({}, 'TOMATO'), { crop: null, kinds: 0 });
 });
 
 test('farmer Bori picks one line from the farm state, ripe first, then water, then waiting', async () => {

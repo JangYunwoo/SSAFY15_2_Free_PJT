@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { sfx } from '../game/sfx.js';
 import { farmApi } from '../api/farmApi.js';
-import { CROPS } from '../data/catalog.js';
+import { CROPS, FERTILIZER } from '../data/catalog.js';
 import { SELLABLE, plotState, clockSkew, farmSummary, earliestReady, leftText } from '../game/farmView.js';
 
 // 🌱 폰 농장 앱 — 보기 전용 (회원만, 서버 /api/v1/me/farms)
-//  내 텃밭 칸 상태 · 남은 시간 · 가진 씨앗 · 작물. 분양은 부동산, 넓히기 · 씨앗 사기 · 작물 팔기는 농장섬 농장 상점(FarmShop.jsx),
+//  내 텃밭 칸 상태 · 남은 시간 · 가진 씨앗 · 작물 · 빈 칸 E 로 심을 씨앗 고르기(이 브라우저에만 기억). 분양은 부동산, 넓히기 · 씨앗 사기 · 작물 팔기는 농장섬 농장 상점(FarmShop.jsx),
 //  심기 · 물주기 · 거두기는 농장 빌딩 층 칸 앞 E
 
 const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요' : e?.message || '잠시 뒤에 다시 해 주세요');
@@ -31,6 +32,7 @@ function Farm({ engine }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [pick, setPick] = useState(0);
+  const [seed, setSeed] = useState(() => engine.farmSeed?.() || null); // 빈 칸 E 로 계속 심을 씨앗
   const [, setTick] = useState(0);
 
   const load = useCallback(async () => {
@@ -55,6 +57,9 @@ function Farm({ engine }) {
   const sum = farmSummary(farm);
   const seeds = CROPS.filter((c) => data.inventory?.[c.seedItem]).map((c) => `${c.icon}${data.inventory[c.seedItem]}`);
   const crops = SELLABLE.filter((it) => data.inventory?.[it.code]).map((it) => `${it.icon}${data.inventory[it.code]}`);
+  const fertilizers = data.inventory?.[FERTILIZER.item] || 0;
+  const seedKinds = CROPS.filter((c) => data.inventory?.[c.seedItem]);
+  const chooseSeed = (code) => { sfx.click(); setSeed(code); engine.chooseFarmSeed?.(code); };
   return (
     <div className="farm-app farm-readonly">
       {data.farms.length > 1 && (
@@ -83,7 +88,18 @@ function Farm({ engine }) {
       <div className="farm-summary">
         <span>씨앗 <b>{seeds.length ? seeds.join(' ') : '없음'}</b></span>
         <span>작물 <b>{crops.length ? crops.join(' ') : '없음'}</b></span>
+        {fertilizers > 0 && <span>{FERTILIZER.name} <b>{FERTILIZER.icon}{fertilizers}</b></span>}
       </div>
+      {seedKinds.length > 1 && <p className="phone-hint">🌱 빈 칸 앞 E로 바로 심을 씨앗</p>}
+      {seedKinds.length > 1 && (
+        <div className="farm-qty" role="radiogroup" aria-label="빈 칸 E로 심을 씨앗">
+          {seedKinds.map((c) => (
+            <button key={c.code} type="button" role="radio" aria-checked={seed === c.code} className={seed === c.code ? 'on' : ''} onClick={() => chooseSeed(c.code)}>
+              {c.icon} {c.name}
+            </button>
+          ))}
+        </div>
+      )}
       <p className="phone-hint">🌾 {SHOP_HINT}</p>
     </div>
   );
