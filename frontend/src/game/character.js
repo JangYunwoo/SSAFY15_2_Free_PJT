@@ -744,9 +744,9 @@ function pngDecalMat(name) {
   }
   return decalMats.get(name);
 }
-// 얼굴 그림 PNG 좌표 (그리는 쪽): 머리 위 (x, y) 칸 → PNG 픽셀 [px, py, 가로 배율, 세로 배율] (얼굴 그림 캔버스를 PNG 크기로 늘린 것)
-export function pngFaceAt(x, y, W = PNG_SIZE, H = PNG_SIZE) {
-  const [px, py, sx, sy] = facePx(x, y), kx = W / FACE.W, ky = H / FACE.H;
+// 얼굴 그림 PNG 좌표 (그리는 쪽): 머리 위 (x, y) 칸 → PNG 픽셀 [px, py, 가로 배율, 세로 배율] (얼굴 그림 캔버스를 PNG 크기로 늘린 것 · low = 턱까지 덮는 수염 범위)
+export function pngFaceAt(x, y, W = PNG_SIZE, H = PNG_SIZE, low = false) {
+  const [px, py, sx, sy] = facePx(x, y, low ? FACE_LOW : FACE), kx = W / FACE.W, ky = H / FACE.H;
   return [px * kx, py * ky, sx * kx, sy * ky];
 }
 // 펼친 그림 좌표 (PNG 를 그리는 쪽 · scripts/garment-png): 가로 = 둘레 각도 (가운데 정면) · 세로 = 높이 [y0, y1] · 겉면 반지름 R(y) 로 칸 거리 → 각도
@@ -1032,9 +1032,11 @@ function stripeMat(a, b) {
 //  (x: 오른쪽 +, y: 머리 중심 기준 위 +) · 눈·입·눈썹·볼 모양별로 한 장씩 만들어 같이 씀
 // ============================================================
 const FACE = { phi: 2.2, t0: Math.PI * 0.36, tl: Math.PI * 0.42, W: 512, H: 353 };
-const faceGeo = () => (GC.face ||= warpHead(new THREE.SphereGeometry(1, 36, 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl)));
+// 턱까지 내려오는 얼굴 꾸밈 (수염): 얼굴 그림 아랫선(140°) 아래 턱 앞까지 (155°) 더 덮는 곡면 · 그림 좌표도 이 범위로 (pngFaceAt low)
+const FACE_LOW = { ...FACE, tl: Math.PI * 0.5 }, LOW_DECOS = new Set(['mustache']);
+const faceGeo = (low) => (GC[low ? 'faceLow' : 'face'] ||= warpHead(new THREE.SphereGeometry(1, 36, low ? 26 : 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, low ? FACE_LOW.tl : FACE.tl)));
 // 동물 둥근 머리 앞면 (얼굴 꾸밈 그림 · 사람 얼굴 그림과 같은 uv · 머리 모양만 공)
-const animalFaceGeo = () => (GC.animalFace ||= new THREE.SphereGeometry(1, 36, 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl));
+const animalFaceGeo = (low) => (GC[low ? 'animalFaceLow' : 'animalFace'] ||= new THREE.SphereGeometry(1, 36, low ? 26 : 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, low ? FACE_LOW.tl : FACE.tl));
 
 // 동숲 머리: 정수리까지 넓고 둥근 모양
 //  yn = 머리 중심 기준 높이 / 세로 반지름 (-1 턱 ~ 1 정수리) → 가로 배율 (앞뒤는 그 60%)
@@ -1060,11 +1062,11 @@ function warpHead(g) {
 }
 const headGeo = () => (GC.head ||= (() => { const g = new THREE.SphereGeometry(1, 40, 28); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return warpHead(mergeVertices(g)); })());
 // 머리 위 (x, y) 칸 → 캔버스 픽셀 [px, py, 가로 배율, 세로 배율]
-function facePx(x, y) {
+function facePx(x, y, F = FACE) {
   const [rx, ry] = PROP.human.head3, clamp = THREE.MathUtils.clamp;
   const th = Math.acos(clamp(y / ry, -1, 1));
   const d = Math.asin(clamp(x / (rx * Math.sin(th)), -1, 1));
-  return [((d + FACE.phi / 2) / FACE.phi) * FACE.W, ((th - FACE.t0) / FACE.tl) * FACE.H, FACE.W / (FACE.phi * rx * Math.sin(th)), FACE.H / (FACE.tl * ry)];
+  return [((d + F.phi / 2) / F.phi) * F.W, ((th - F.t0) / F.tl) * F.H, F.W / (F.phi * rx * Math.sin(th)), F.H / (F.tl * ry)];
 }
 // (x, y) 자리에 칸 단위 좌표를 깔고 그림 (그 안에서는 아래가 +) · k: 그 안의 그림 크기 배율
 function faceAt(g, x, y, draw, k = 1) {
@@ -1982,7 +1984,7 @@ export class Avatar {
     this.part = 'faceDeco';
     //  동물은 둥근 머리 크기에 맞춰 같은 자리 (주둥이 · 입체 눈보다 조금 바깥)
     const deco = look.faceDeco && look.faceDeco !== 'none' ? CUSTOM_ITEMS[look.faceDeco] : null;
-    if (deco?.png) { const [rx, ry, rz] = P.head3, k = human ? 1.012 : 1.05; this.add(head, human ? faceGeo() : animalFaceGeo(), pngDecalMat(deco.png), 0, human ? hc : hc + 0.6, 0, rx * k, ry * k, rz * k); }
+    if (deco?.png) { const [rx, ry, rz] = P.head3, k = human ? 1.012 : 1.05, low = LOW_DECOS.has(deco.style); this.add(head, human ? faceGeo(low) : animalFaceGeo(low), pngDecalMat(deco.png), 0, human ? hc : hc + 0.6, 0, rx * k, ry * k, rz * k); }
     this.part = 'backAcc';
     if (!costume && look.backAcc && look.backAcc !== 'none' && look.backAcc !== look.acc) this.buildAcc(head, torsoG, hc, { ...look, acc: look.backAcc });
     // 크로스백: 끈이 상의 · 아우터 위로 어깨에서 반대쪽 옆구리까지 대각선 (등 소품과 같이 멤)
