@@ -912,7 +912,7 @@ const B = {
     sign('롯데월드', '롯데월드 (송파구)', ['123층, 555m! 우리나라에서 가장 높은 롯데월드타워예요.\n(이 섬에서도 제일 높아요)', '유리 돔 아래는 실내 놀이공원 롯데월드 어드벤처!\n남쪽 석촌호수엔 매직아일랜드 성이 떠 있어요.'], 0, 3.6);
   },
   //  석촌호수 (부지 18×15칸 · 배율 1.0 = 칸): 물·둘레 산책로 칸은 seoulMap.paintSeokchon · 서호 매직아일랜드(성·자이로드롭) + 나무다리 · 동호 러버덕 · 산책로 밖 벚나무
-  seokchon({ M, col, colC, sign, tree, add, l, map }) {
+  seokchon({ M, col, colC, sign, tree, add, l, map, world }) {
     const [ix, iz] = SEOKCHON_ISLAND;
     const CM = new Merger(); magicCastle({ M: CM }); const castle = CM.build(VC); castle.scale.setScalar(1.6); castle.position.set(ix, 0, iz - 0.4); add(castle);
     col(ix - 0.9, ix + 0.9, iz - 3.4, iz + 2.6);
@@ -923,6 +923,13 @@ const B = {
     for (const sx of [-1, 1]) { M.box(0.07, 0.4, z0 - z1, '#8a5f38', ix + sx * 0.5, 0.55, (z0 + z1) / 2); for (let z = z1; z <= z0; z += 0.8) M.box(0.1, 0.5, 0.1, '#8a5f38', ix + sx * 0.5, 0.45, z); }
     for (const sx of [-1, 1]) col(ix + sx * 0.5 - 0.05, ix + sx * 0.5 + 0.05, z1, z0);
     rubberDuck(M, SEOKCHON_LAKES[1].x, SEOKCHON_LAKES[1].z + 0.3, 1.5);
+    const [duckViewX, duckViewZ] = seokchonLakePoint(SEOKCHON_LAKES[1], 0, 1.08);
+    world.interactables.push({
+      x: l.x + duckViewX, z: l.z + duckViewZ, r: 1.5,
+      label: '러버덕 바라보기', kind: 'dialog', storyEvent: 'RUBBER_DUCK_VIEWED',
+      name: '석촌호수 러버덕', tag: '#F3B51B',
+      lines: ['물 위에 커다란 노란 러버덕이 둥둥 떠 있어요.', '복잡한 수수께끼는 잠깐 내려놓고, 오늘 서울 구경은 이 장면으로 마무리해요.'],
+    });
     // 산책로 밖 벚꽃길: 산책로 바깥부터 부지 둘레 잔디(부지 밖 1~1.5칸)까지 벚나무를 촘촘히 (엇갈린 줄 · 가운데 남북 산책로와 출입구 앞은 비움) · 산책로 안쪽 가장자리 벤치
     //  부지 밖은 잔디 칸만 (차도 옆은 world 가 다시 거름)
     const grassOut = (x, z) => (Math.abs(x) < l.hw && Math.abs(z) < l.hd) || map.tileAt(l.x + x, l.z + z) === T.GRASS;

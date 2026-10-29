@@ -20,7 +20,7 @@ const snapshot = {
 test('main story exposes six phases, unlocks, and the clue action from server state', async () => {
   const api = {
     progress: async () => snapshot,
-    combineClues: async () => ({ ...snapshot, currentStep: 'EXPLORE_FINAL_LANDMARK' }),
+    combineClues: async () => ({ ...snapshot, currentStep: 'CLUE_JAMSIL' }),
   };
   const story = new MainStory(api);
   let changes = 0;
@@ -34,7 +34,7 @@ test('main story exposes six phases, unlocks, and the clue action from server st
   assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_combine_clues', label: '보물 단서 조합하기' }]);
 
   await story.combineClues();
-  assert.equal(story.get().currentStep, 'EXPLORE_FINAL_LANDMARK');
+  assert.equal(story.get().currentStep, 'CLUE_JAMSIL');
   assert.ok(changes >= 3);
 });
 
@@ -396,7 +396,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료', '오리배 한 판'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
-    6: ['다섯 단서 조합', '서울 명소 6곳·남산 탐험', '비밀 작업실 해금'],
+    6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: Number(chapter), currentStep: 'ANY', completedSteps: [] };

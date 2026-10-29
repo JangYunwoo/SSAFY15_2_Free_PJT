@@ -20,6 +20,7 @@ export const storyApi = {
   licenseTest: () => call('POST', '/me/main-story/license/test'),
   license: (attemptId) => call('POST', '/me/main-story/license', { attemptId }),
   combineClues: () => call('POST', '/me/main-story/events/combine-clues'),
+  rubberDuckViewed: () => call('POST', '/me/main-story/events/rubber-duck-viewed'),
   acknowledgeCompletion: (chapter) => call('POST', `/me/main-story/completions/${chapter}/ack`),
   walkingChallenge: () => call('POST', '/me/main-story/events/walking-challenge'),
   receiveFirstVehicle: () => call('POST', '/me/main-story/events/first-vehicle-received'),

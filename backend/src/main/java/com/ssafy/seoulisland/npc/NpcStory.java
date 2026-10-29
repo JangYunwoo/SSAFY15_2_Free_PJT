@@ -241,8 +241,9 @@ final class NpcStory {
         put(m, 5, "USE_CREATION", "내 작품 사용", null, "완성한 작품 장착하거나 배치하기");
         put(m, 5, "FULFILL_NPC_COMMISSION", "창작 의뢰", null, "주민 창작 의뢰 하나 완료하기");
         put(m, 6, "COMBINE_CLUES", "보물 단서 조합", null, "다섯 보물의 단서 조합하기");
-        put(m, 6, "EXPLORE_FINAL_LANDMARK", "마지막 명소", null, "서울 명소를 돌아 남산 탐험하기");
-        put(m, 6, "UNLOCK_SECRET_STUDIO", "비밀 작업실", null, "남산에서 마지막 이야기 마치기");
+        put(m, 6, "CLUE_JAMSIL", "마지막 구경", null, "석촌호수 러버덕 한 번 보고 오기");
+        put(m, 6, "EXPLORE_FINAL_LANDMARK", "마지막 명소", null, "석촌호수 러버덕 바라보기");
+        put(m, 6, "UNLOCK_SECRET_STUDIO", "비밀 작업실", null, "러버덕 앞에서 마지막 이야기 마치기");
         return Map.copyOf(m);
     }
 

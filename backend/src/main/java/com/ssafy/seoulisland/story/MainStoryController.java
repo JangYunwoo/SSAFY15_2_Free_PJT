@@ -105,6 +105,11 @@ public class MainStoryController {
         progression.combineClues(me.playerId()); return service.get(me.playerId());
     }
 
+    @PostMapping("/events/rubber-duck-viewed")
+    Snapshot rubberDuckViewed(@CurrentPlayer PlayerPrincipal me) {
+        progression.viewedRubberDuck(me.playerId()); return service.get(me.playerId());
+    }
+
     @PostMapping("/completions/{chapter}/ack")
     Snapshot acknowledgeCompletion(@CurrentPlayer PlayerPrincipal me, @PathVariable int chapter) {
         return service.acknowledgeCompletion(me.playerId(), chapter);
