@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
-import { isSeaFishingShore, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
-import { WorldSeaFishing, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
+import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
+import { WorldSeaFishing, fishingTurnInput, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
 const map = new SeoulMap();
@@ -74,6 +74,75 @@ test('world fishing charges and casts toward the sea without switching scenes', 
   fishing.release();
   assert.equal(fishing.phase, 'fly');
   assert.ok(Math.abs(fishing.to.x - 12.6) < 1e-8);
+});
+
+test('A and D turn the fishing aim in place and the next cast follows it', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.phase = 'ready';
+  fishing.spot = { dx: 0, dz: 1 };
+  const a = fishingTurnInput(new Set(['KeyA']));
+  const d = fishingTurnInput(new Set(['KeyD']));
+  assert.equal(a, 1);
+  assert.equal(d, -1);
+  assert.equal(fishingTurnInput(new Set(['KeyA', 'KeyD'])), 0);
+  const cameraYaw = Math.PI - 0.45;
+  const cameraAfterD = cameraYaw + fishing.turn(d, 1);
+  assert.ok(fishing.spot.dx < -0.99 && fishing.spot.dz < 0.08, 'D turns screen-right from the fishing camera');
+  assert.ok(Math.abs(cameraAfterD - (Math.atan2(fishing.spot.dx, fishing.spot.dz) + Math.PI - 0.45)) < 1e-8,
+    'camera follows the same turn while retaining its initial offset');
+  fishing.turn(a, 1);
+  assert.ok(Math.abs(fishing.spot.dx) < 1e-8 && Math.abs(fishing.spot.dz - 1) < 1e-8, 'A turns screen-left');
+  fishing.phase = 'wait';
+  fishing.turn(d, 1);
+  assert.ok(Math.abs(fishing.spot.dx) < 1e-8, 'aim stays fixed while the bobber is in the water');
+
+  fishing.phase = 'charge'; fishing.held = true; fishing.power = 0;
+  fishing.turn(d, 1);
+  fishing.player = new THREE.Group();
+  fishing.tip = new THREE.Object3D(); fishing.tmp = new THREE.Vector3();
+  fishing.from = new THREE.Vector3(); fishing.to = new THREE.Vector3();
+  fishing.meter = () => {}; fishing.message = () => {};
+  fishing.release();
+  assert.ok(fishing.to.x < -6.5 && fishing.to.z < 0.5, 'the cast uses the turned direction');
+});
+
+test('a cast starts only after the bobber lands in open sea, never on land', async () => {
+  const tiles = new Uint8Array(100).fill(T.SAND), waterKinds = new Uint8Array(100);
+  const landingMap = {
+    tile: tiles, wk: waterKinds,
+    t: (x, z) => [Math.floor(x), Math.floor(z)],
+    inb: (x, z) => x >= 0 && z >= 0 && x < 10 && z < 10,
+    i: (x, z) => z * 10 + x,
+  };
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.phase = 'charge'; fishing.held = true; fishing.power = 0;
+  fishing.map = landingMap; fishing.player = new THREE.Group(); fishing.spot = { dx: 1, dz: 0 };
+  fishing.tip = new THREE.Object3D(); fishing.tmp = new THREE.Vector3();
+  fishing.from = new THREE.Vector3(); fishing.to = new THREE.Vector3();
+  fishing.bobber = { position: new THREE.Vector3() };
+  fishing.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]));
+  fishing.avatar = { joints: { armR: { rotation: { x: 0, z: 0 } } } };
+  fishing.arm = fishing.armX = 0; fishing.reelEl = { hidden: true };
+  fishing.message = () => {}; fishing.meter = () => {};
+  let casts = 0;
+  fishing.onCast = () => { casts++; return { name: '송사리', difficulty: 0 }; };
+
+  fishing.release();
+  assert.equal(casts, 0, 'release alone must not create a catch');
+  assert.equal(isSeaFishingWater(landingMap, fishing.to.x, fishing.to.z), false);
+  fishing.update(0.6, 0);
+  assert.equal(fishing.phase, 'retrieve');
+  assert.equal(casts, 0, 'a land landing must not call the server');
+
+  tiles[landingMap.i(...landingMap.t(fishing.to.x, fishing.to.z))] = T.WATER;
+  waterKinds[landingMap.i(...landingMap.t(fishing.to.x, fishing.to.z))] = WK.OUT;
+  fishing.phase = 'charge'; fishing.held = true;
+  fishing.release();
+  assert.equal(casts, 0);
+  fishing.update(0.6, 0);
+  assert.equal(fishing.phase, 'wait');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(casts, 1);
 });
 
 test('waiting for a cast response never punishes an early press', () => {
