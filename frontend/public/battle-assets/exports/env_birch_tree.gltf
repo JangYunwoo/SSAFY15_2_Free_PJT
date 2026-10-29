@@ -144,7 +144,12 @@
   "textures": [
     {
       "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 4
+        }
+      }
     },
     {
       "source": 2,
@@ -152,11 +157,21 @@
     },
     {
       "source": 1,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 5
+        }
+      }
     },
     {
       "source": 3,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 6
+        }
+      }
     }
   ],
   "images": [
@@ -179,6 +194,21 @@
       "name": "birch_roughness",
       "mimeType": "image/png",
       "uri": "pbr/8bd63d11a06b922e542dfbcb.png"
+    },
+    {
+      "name": "leaf_birch",
+      "mimeType": "image/webp",
+      "uri": "pbr/459c38778dfef93c53e03142.webp"
+    },
+    {
+      "name": "birch_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/1767a0c227bf09a7ea501e11.webp"
+    },
+    {
+      "name": "birch_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/8bd63d11a06b922e542dfbcb.webp"
     }
   ],
   "buffers": [
@@ -280,5 +310,8 @@
       ]
     }
   ],
-  "scene": 0
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ]
 }

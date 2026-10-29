@@ -208,11 +208,21 @@
     },
     {
       "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 3
+        }
+      }
     },
     {
       "source": 2,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 4
+        }
+      }
     }
   ],
   "images": [
@@ -230,6 +240,16 @@
       "name": "timber_roughness",
       "mimeType": "image/png",
       "uri": "pbr/3f5e872fbd46997795f42d60.png"
+    },
+    {
+      "name": "timber_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/54fca7b61a9f4c85ed78d1b4.webp"
+    },
+    {
+      "name": "timber_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/3f5e872fbd46997795f42d60.webp"
     }
   ],
   "buffers": [
@@ -348,5 +368,8 @@
       ]
     }
   ],
-  "scene": 0
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ]
 }

@@ -88,11 +88,21 @@
     },
     {
       "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 3
+        }
+      }
     },
     {
       "source": 2,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 4
+        }
+      }
     }
   ],
   "images": [
@@ -110,6 +120,16 @@
       "name": "concrete_roughness",
       "mimeType": "image/png",
       "uri": "pbr/244c6d24938368af511b5056.png"
+    },
+    {
+      "name": "concrete_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/368339b2c88be441c315e48c.webp"
+    },
+    {
+      "name": "concrete_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/244c6d24938368af511b5056.webp"
     }
   ],
   "buffers": [
@@ -176,5 +196,8 @@
       ]
     }
   ],
-  "scene": 0
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ]
 }

@@ -84,7 +84,12 @@
   "textures": [
     {
       "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
     }
   ],
   "images": [
@@ -92,6 +97,11 @@
       "name": "leaf_oak",
       "mimeType": "image/png",
       "uri": "pbr/4c4206cb070580bf73de3085.png"
+    },
+    {
+      "name": "leaf_oak",
+      "mimeType": "image/webp",
+      "uri": "pbr/4c4206cb070580bf73de3085.webp"
     }
   ],
   "buffers": [
@@ -154,5 +164,8 @@
       ]
     }
   ],
-  "scene": 0
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ]
 }

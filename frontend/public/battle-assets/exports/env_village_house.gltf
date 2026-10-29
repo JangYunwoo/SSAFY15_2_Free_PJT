@@ -268,11 +268,21 @@
     },
     {
       "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 12
+        }
+      }
     },
     {
       "source": 2,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 13
+        }
+      }
     },
     {
       "source": 4,
@@ -280,11 +290,21 @@
     },
     {
       "source": 3,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 14
+        }
+      }
     },
     {
       "source": 5,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 15
+        }
+      }
     },
     {
       "source": 7,
@@ -292,11 +312,21 @@
     },
     {
       "source": 6,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 16
+        }
+      }
     },
     {
       "source": 8,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 17
+        }
+      }
     },
     {
       "source": 10,
@@ -304,11 +334,21 @@
     },
     {
       "source": 9,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 18
+        }
+      }
     },
     {
       "source": 11,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 19
+        }
+      }
     }
   ],
   "images": [
@@ -371,6 +411,46 @@
       "name": "concrete_roughness",
       "mimeType": "image/png",
       "uri": "pbr/244c6d24938368af511b5056.png"
+    },
+    {
+      "name": "plaster_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/6a2bf289cc6f8a2663d87352.webp"
+    },
+    {
+      "name": "plaster_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/60a774164c7c88bc278abad3.webp"
+    },
+    {
+      "name": "clay_roof_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/8d5d1a552f61d8326ad03825.webp"
+    },
+    {
+      "name": "clay_roof_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/65460707456106ae11627841.webp"
+    },
+    {
+      "name": "timber_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/54fca7b61a9f4c85ed78d1b4.webp"
+    },
+    {
+      "name": "timber_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/3f5e872fbd46997795f42d60.webp"
+    },
+    {
+      "name": "concrete_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/368339b2c88be441c315e48c.webp"
+    },
+    {
+      "name": "concrete_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/244c6d24938368af511b5056.webp"
     }
   ],
   "buffers": [
@@ -524,5 +604,8 @@
       ]
     }
   ],
-  "scene": 0
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ]
 }

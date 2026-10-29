@@ -144,7 +144,12 @@
   "textures": [
     {
       "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 4
+        }
+      }
     },
     {
       "source": 2,
@@ -152,11 +157,21 @@
     },
     {
       "source": 1,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 5
+        }
+      }
     },
     {
       "source": 3,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 6
+        }
+      }
     }
   ],
   "images": [
@@ -179,6 +194,21 @@
       "name": "oak_roughness",
       "mimeType": "image/png",
       "uri": "pbr/f7b6b3c5cf035bfb25eea856.png"
+    },
+    {
+      "name": "leaf_oak",
+      "mimeType": "image/webp",
+      "uri": "pbr/4c4206cb070580bf73de3085.webp"
+    },
+    {
+      "name": "oak_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/a5082ba6531d5929d8c7eb93.webp"
+    },
+    {
+      "name": "oak_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/f7b6b3c5cf035bfb25eea856.webp"
     }
   ],
   "buffers": [
@@ -280,5 +310,8 @@
       ]
     }
   ],
-  "scene": 0
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ]
 }
