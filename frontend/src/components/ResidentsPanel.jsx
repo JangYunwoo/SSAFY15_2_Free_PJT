@@ -27,7 +27,7 @@ export default function ResidentsPanel({ engine }) {
   const online = net.status === 'online';
   const voiceOn = voice.status !== 'off';
   return (
-    <>
+    <div className="residents-anchor">
       <button type="button" className={`pill btn-pill${online ? '' : ' muted'}`} title={STATUS_TITLE[net.status] || '같은 섬에 있는 주민'}
         onClick={() => online && setOpen((o) => !o)} aria-expanded={open && online}>
         👥 {online ? <>주민 <b>{net.count}</b>명</> : STATUS[net.status] || '연결 중…'}
@@ -62,6 +62,6 @@ export default function ResidentsPanel({ engine }) {
           </ul>
         </div>
       )}
-    </>
+    </div>
   );
 }
