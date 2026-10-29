@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
 import { makeTramCar, makeStop, TRAM } from './tramLook.js';
-import { railSupports, railWalkCeiling, WALK_HEAD } from './railPlan.js';
+import { railSupports, railWalkCeiling, WALK_HEAD, PILLAR_R } from './railPlan.js';
 import { TRAM_STEP as STEP, STAIR_RUN, STOP_TOP, stopWalkY, stopStepOk } from './tramPlan.js';
 import { TramSim } from './tramSim.js';
 import { CAR_GAP } from './tramLine.js';
@@ -256,7 +256,7 @@ function buildTrackMeshes(world, S) {
   const fenceMesh = new THREE.Mesh(fg, toonMat({ color: '#e9b98f', side: THREE.DoubleSide })); fenceMesh.frustumCulled = false; scene.add(fenceMesh);
   // 고가 기둥 (원래 동글스울 다리처럼 둥근 나무 기둥) · 도로·강변도로 위(over)에는 세우지 않음 → 입체교차는 길 양옆에만 교각
   //  한강 물 위(han)는 한강 다리 교각과 같은 규칙·모양: 굵은 기둥 하나 + 물에 닿는 받침 + 선로 폭 머리 보 (bridgePiers.js)
-  const { pillars } = railSupports(S, bridgePierRows(world.map)); // 한강 다리 교각 줄과 같은 z
+  const { pillars, colliders } = railSupports(S, bridgePierRows(world.map)); // 한강 다리 교각 줄과 같은 z
   world.railPillars = pillars; // 기둥 옆 덤불 자리 (props.js)
   const pillarMat = toonMat(WOOD_DK), capMat = toonMat(BED);
   for (const p of pillars) {
@@ -275,7 +275,8 @@ function buildTrackMeshes(world, S) {
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
     world.bridgePiers?.push({ x: p.x, z: p.z, r: 0.3 });
   }
-  // 고가 비탈·기둥은 시각 요소다. 사람과 차량 모두 통과하며 건물·물 충돌은 기존대로 유지한다.
+  // 땅 위 고가 기둥은 막고 기둥 사이는 지나감 (2026-10-30 2차 지도) · 낮은 비탈 밑은 railWalkCeiling 이 사람을 막음 (차는 그대로 지나감)
+  for (const c of colliders) if (c.r === PILLAR_R) world.addCollider?.({ type: 'c', x: c.x, z: c.z, r: c.r });
 }
 
 

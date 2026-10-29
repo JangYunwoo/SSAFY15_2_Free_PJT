@@ -137,7 +137,7 @@ import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, TRAVEL_WALK_SPEED, automaticWalkSpeed, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
-import { layoutMinimapLabels } from './minimapLabels.js';
+import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
 import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
 import { PeopleToasts } from './peopleToasts.js';
@@ -238,7 +238,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   });
   const spotCache = new Map();
   const npcLife = new NpcLife({
-    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalk(x, z), route: routeTo,
+    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalkUnder(x, z), route: routeTo,
     speed: NPC_WALK_SPEED, now: serverNow, ready: () => !world.placing,
     onHolds: (holds) => { for (const [code, until] of Object.entries(holds)) if (!personalStoryNpc(code)) llmNpcs.get(code)?.npc.walker.hold((until - serverNow()) / 1000); }, // 늦게 들어온 화면: 지금 대화로 멈춰 있는 주민
     // 늦게 들어온 화면: 지금 누군가와 같이 다니는 주민 (S6) → 원격 주민으로, 마지막 자세에 세움 (내가 모는 중이면 그대로)
@@ -2869,7 +2869,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
-  const navigationCanWalk = (x, z) => world.canWalk(x, z, 0.3);
+  const navigationCanWalk = (x, z) => world.canWalkUnder(x, z, 0.3); // 2호선 낮은 비탈 밑으로 길을 내지 않음
   let navigationDotsOwner = null;
   function clearNavigationDots() {
     if (!navigationDots) return;
@@ -3392,7 +3392,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (showNames) label(`${s.name}역`, x, y + 16 * labelUnit, '#2f7a3a');
     }
     if (big) {
-      for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2 });
+      for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2, offRoad: true });
     }
     const npcDots = mapNpcDots();
     if (mmv.target?.npc) { // 고른 주민이 걸어가면 빨간 표시도 따라감
@@ -3441,7 +3441,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = '#2E9E5B'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y - r * 0.9, r, 0, 7); mctx.fill(); mctx.stroke(); // 머리
       mctx.beginPath(); mctx.ellipse(x, y + r * 1.3, r * 1.25, r * 1.1, 0, Math.PI, 0); mctx.closePath(); mctx.fill(); mctx.stroke(); // 어깨
-      if (big && mmv.target?.npc !== d.code) label(d.label, x, y - r * 2.4 - 4 * labelUnit, '#1F6E3F', { priority: 1 });
+      if (big && mmv.target?.npc !== d.code) label(d.label, x, y - r * 2.4 - 4 * labelUnit, '#1F6E3F', { priority: 1, offRoad: true });
     }
     // 지도에서 보기: 콕 찍은 핀 + 이름 (살짝 콩콩)
     if (mapFocus) {
@@ -3475,11 +3475,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const meX = sx(player.position.x), meY = sy(player.position.z);
     const meScale = (big ? 1 : 0.8) * Math.pow(zoom, 0.1);
     const meRadius = 13 * meScale * dpr;
+    // 차도 선 위인지 (차도를 그린 것과 같은 변환 · 두께)
+    const onRoad = (px, py) => {
+      if (!world.mapRoads) return false;
+      mctx.save(); mctx.setTransform(k, 0, 0, k, W / 2 - cx * k, H / 2 - cz * k);
+      let hit = false;
+      for (const r of world.mapRoads) { mctx.lineWidth = Math.max(r.width, (MAP_ROAD_MIN * dpr) / k); if (mctx.isPointInStroke(r.path, px, py)) { hit = true; break; } }
+      mctx.restore();
+      return hit;
+    };
     const measuredLabels = mapLabels.map((item) => {
       mctx.font = font(item.size);
       const halfWidth = mctx.measureText(item.txt).width / 2 + 3 * labelUnit;
-      return { ...item, bounds: { left: item.x - halfWidth, right: item.x + halfWidth,
+      const measured = { ...item, bounds: { left: item.x - halfWidth, right: item.x + halfWidth,
         top: item.y - (item.size + 3) * labelUnit, bottom: item.y + 5 * labelUnit } };
+      return item.offRoad ? nudgeOffRoads(measured, onRoad) : measured; // 구 · 주민 이름이 차도 선에 가리지 않게
     });
     const meSpace = 36 * meScale * dpr;
     const reserved = [{ left: meX - meSpace, right: meX + meSpace,
