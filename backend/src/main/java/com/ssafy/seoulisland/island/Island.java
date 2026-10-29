@@ -1531,7 +1531,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         boolean resync = to.aoiResync;
         to.aoiResync = false;
         Map<Resident, Long> sent = to.aoiSent;
-        Map<Resident, Long> next = new java.util.IdentityHashMap<>(set.size() * 2);
+        // 접속자 수 × 10Hz로 새 map/table을 만들지 않도록 지난 tick의 빈 scratch map을 교대로 쓴다.
+        Map<Resident, Long> next = to.aoiNext;
+        next.clear();
         if (resync) {
             to.wireKnown.clear(); // 덮어써 못 간 묶음이 있음 → v2 는 모든 칸으로 다시
         }
@@ -1559,6 +1561,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             }
         }
         to.aoiSent = next;
+        to.aoiNext = sent;
         if (to.v2) {
             to.wireKnown.keySet().retainAll(next.keySet()); // 범위를 나간 주민은 잊음 → 다시 들어오면 모든 칸
         }

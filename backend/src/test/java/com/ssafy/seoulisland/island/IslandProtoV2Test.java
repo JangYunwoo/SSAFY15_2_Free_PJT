@@ -324,6 +324,29 @@ class IslandProtoV2Test {
     }
 
     @Test
+    @DisplayName("AOI 전송 기록은 두 map을 재사용하고 범위를 벗어난 주민을 다음 tick에 남기지 않음")
+    void aoi_전송_map_재사용() throws Exception {
+        Guest me = new Guest(0, 0, true);
+        Guest near = new Guest(10, 0, false);
+        Resident resident = residentOf(me);
+        Map<Resident, Long> first = resident.aoiSent;
+        Map<Resident, Long> second = resident.aoiNext;
+
+        ticks(1);
+        assertThat(resident.aoiSent).isSameAs(second).containsKey(residentOf(near));
+        assertThat(resident.aoiNext).isSameAs(first);
+
+        near.moveJson(500, 0, "world");
+        ticks(1);
+        assertThat(resident.aoiSent).isSameAs(first).doesNotContainKey(residentOf(near));
+        assertThat(resident.aoiNext).isSameAs(second);
+
+        ticks(1);
+        assertThat(resident.aoiSent).isSameAs(second).doesNotContainKey(residentOf(near));
+        assertThat(resident.aoiNext).isSameAs(first);
+    }
+
+    @Test
     @DisplayName("v2 가 아닌 접속의 바이너리 move · 모양이 틀린 바이너리는 무시")
     void 바이너리_무시() throws Exception {
         Guest old = new Guest(0, 0, false);

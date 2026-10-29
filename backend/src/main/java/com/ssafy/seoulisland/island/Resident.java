@@ -86,6 +86,8 @@ final class Resident {
     long changedTick;
     /** 받는 쪽으로서: 지금 내 가까움 · 중간 안의 주민 → 그 주민 위치를 마지막으로 넣은 tick */
     java.util.Map<Resident, Long> aoiSent = new java.util.IdentityHashMap<>();
+    /** 다음 tick AOI 기록용. 두 map을 교대로 써서 접속자마다 매 tick map/table을 할당하지 않는다. */
+    java.util.Map<Resident, Long> aoiNext = new java.util.IdentityHashMap<>();
     /** 받는 쪽으로서: 중간 거리 차례 (0~4, 접속마다 흩어 5 tick 째에 몰리지 않게) · 다음 roster tick */
     int aoiPhase;
     long nextRosterTick;
