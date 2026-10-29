@@ -18,9 +18,8 @@ function footprint(lot) {
 }
 
 test('all seeded parcels have one class-specific Jongno lot beside a road (or a walk-in lot on open ground)', () => {
-  assert.deepEqual(PROPERTY_LOTS.map((lot) => lot.parcelCode).sort(), [
-    'JONGNO-101', 'JONGNO-102', 'JONGNO-201', 'JONGNO-202',
-  ]);
+  // 북악 팔각정 뒤 차고 101 · 102호 · 정비소 202호는 지도에서 지움 → 섬 위 매물 건물은 강동 정비소 201호 하나
+  assert.deepEqual(PROPERTY_LOTS.map((lot) => lot.parcelCode).sort(), ['JONGNO-201']);
   assert.equal(new Set(PROPERTY_LOTS.map((lot) => lot.parcelCode)).size, PROPERTY_LOTS.length);
 
   for (const lot of PROPERTY_LOTS) {
@@ -117,7 +116,7 @@ test('status maps only available and mine parcels to visible markers', () => {
 test('a parcel without a coordinate is warned and not rendered', () => {
   const warnings = [];
   const mapped = mapParcelsToLots([
-    { parcelCode: 'JONGNO-101', parcelId: 'known' },
+    { parcelCode: 'JONGNO-201', parcelId: 'known' },
     { parcelCode: 'UNKNOWN-999', parcelId: 'missing' },
   ], (message) => warnings.push(message));
   assert.deepEqual(mapped.map(({ parcel }) => parcel.parcelId), ['known']);
@@ -147,9 +146,9 @@ test('seed lots expose two visually distinct classes and preserve parcel respons
   assert.equal(new Set(Object.values(PROPERTY_CLASS_LAYOUTS).map(({ width, depth, height }) => `${width}:${depth}:${height}`)).size, 2);
   assert.deepEqual(
     PROPERTY_LOTS.reduce((counts, lot) => ({ ...counts, [lot.propertyClass]: (counts[lot.propertyClass] || 0) + 1 }), {}),
-    { SMALL_GARAGE: 2, WORKSHOP: 2 },
+    { WORKSHOP: 1 },
   );
   const reversed = PROPERTY_LOTS.toReversed().map((lot, index) => ({ parcelCode: lot.parcelCode, parcelId: `p${index}` }));
-  assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), ['p0', 'p1', 'p2', 'p3']);
+  assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), ['p0']);
   assert.deepEqual(mapParcelsToLots(null), []);
 });
