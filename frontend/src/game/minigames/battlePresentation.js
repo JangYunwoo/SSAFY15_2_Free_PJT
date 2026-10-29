@@ -146,7 +146,7 @@ export class BattlePresentation{
  createLoot(item){
   let mesh;
   if(item.type==='gun'){
-   mesh=new THREE.Group();const model=this.defaultWeapon(item.category),gun=model?this.createWeapon(this.world.arts[item.category],item.category).mesh:this.world.guns[item.category].mesh.clone();gun.rotation.z=Math.PI/2;gun.updateMatrix();const box=new THREE.Box3().setFromObject(gun),span=Math.max(box.max.x-box.min.x,box.max.z-box.min.z),scale=.9/span;gun.scale.setScalar(scale);gun.position.y=-box.min.y*scale+.02;mesh.add(gun);
+   mesh=new THREE.Group();const model=this.defaultWeapon(item.category),weapon=model?this.createWeapon(this.world.arts[item.category],item.category):null,gun=weapon?.mesh||this.world.guns[item.category].mesh.clone();if(weapon)mesh.userData.disposeBattleLoot=()=>weapon.dispose();gun.rotation.z=Math.PI/2;gun.updateMatrix();const box=new THREE.Box3().setFromObject(gun),span=Math.max(box.max.x-box.min.x,box.max.z-box.min.z),scale=.9/span;gun.scale.setScalar(scale);gun.position.y=-box.min.y*scale+.02;mesh.add(gun);
   }else mesh=(item.type==='ammo'?this.world.ammoVariants[item.category]:this.world.prototypes[item.type==='heal'?'heal':'chip']).clone(true);
   mesh.position.set(item.x,battleHeight(item.x,item.z)+.02,item.z);return mesh;
  }
