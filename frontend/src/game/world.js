@@ -39,6 +39,7 @@ import { roadBridges } from './roadBridges.js';
 import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
 import ROADS from '../data/roads.json';
+import { snapShadowCenter } from './shadowSnap.js';
 
 // ============================================================
 //  동글스울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -142,13 +143,12 @@ const SIGN_CLEAR = 3.5;
 const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
-const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
 const TREE_SHADOW_R = SHADOW_R * 1.5 + 17; // 나무 구역(24칸) 가운데까지 거리: 그림자 상자 대각선 + 구역 반 대각선
 const TREE_LOD_R = 60;   // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
 const LAMP_CELL = 24;    // 가로등을 묶어 그리는 구역 크기 (나무 구역과 같게 → TREE_SHADOW_R 그대로)
 const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
 const CHUNK_MIN_TRIS = 50000;
-const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3();
+const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3();
 const FLOWER_CELL = 32;  // 꽃을 묶어 그리는 구역 크기
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
 const FLOWER_LOD_R = 40; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
@@ -383,10 +383,10 @@ export class World {
     this._shadowN = -1; this._shadowI = 0;
   }
   followSun(p) {
-    // 그림자 칸에 맞춰 조금씩 끊어 따라감 (걸을 때 가장자리가 떨리지 않게)
-    const s = SHADOW_STEP, x = Math.round(p.x / s) * s, z = Math.round(p.z / s) * s;
-    this.sun.position.set(x, 0, z).add(this.sunOffset);
-    this.sun.target.position.set(x, 0, z);
+    // 그림자 지도 한 칸 단위로 맞춰 따라감 (해에서 본 좌표 · shadowSnap.js) → 걷거나 타고 갈 때 그림자 모서리가 깜빡이지 않게
+    const sc = this.sun.shadow.camera, c = snapShadowCenter(_sunAt.set(p.x, 0, p.z), this.sunOffset, (sc.right - sc.left) / this.sun.shadow.mapSize.x, _sunAt);
+    this.sun.position.copy(c).add(this.sunOffset);
+    this.sun.target.position.copy(c);
     // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게
     //  씬 전체를 한 번에 훑으면 그 프레임이 끊기므로: 새로 붙은 것만 바로, 나머지는 프레임마다 몇 개씩 돌아가며
     const kids = this.scene.children, n = kids.length;

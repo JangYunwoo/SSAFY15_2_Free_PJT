@@ -145,6 +145,7 @@ export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
 const MM_FPS = 20;        // 작은 지도 다시 그리기 (초당)
 const SHADOW_EVERY = 2;   // 섬의 해 그림자 갱신 간격 (프레임)
+const SHADOW_TRAIN_R = 45; // 지하철 차량이 그림자 상자 가운데에서 이 안이면 매 프레임 갱신 (상자 반 변 30 + 차량 길이)
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
@@ -3538,11 +3539,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const titleFocus = new THREE.Vector3(), shadowAt = new THREE.Vector3();
   // 섬 그리기 (타이틀 · 월드): 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
   //  내가 걷거나 차로 움직이는 동안은 매 프레임: 격프레임이면 내 발밑 · 몸 그림자가 한 프레임씩 옛 자리에 남아 캐릭터가 지직거림
+  //  지하철이 그림자 상자 근처를 지나가는 동안도 매 프레임: 빠른 열차 몸 · 땅 그림자가 한 프레임씩 옛 자리라 번쩍였음 (역에 들어올 때)
   function renderIsland() {
     const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
     const moved = mode === 'world' && !!player && player.position.distanceToSquared(shadowAt) > 1e-6;
     renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = sk !== shadowKey || moved || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
+    const train = mode === 'world' && !!world.railway?.near(world.sun.target.position, SHADOW_TRAIN_R);
+    renderer.shadowMap.needsUpdate = sk !== shadowKey || moved || train || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
     shadowKey = sk;
     if (renderer.shadowMap.needsUpdate && player) shadowAt.copy(player.position);
     camera.updateMatrixWorld();

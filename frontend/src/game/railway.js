@@ -72,6 +72,11 @@ export class Railway {
     return a && b ? Math.round(this.wrap(b.d - a.d) / LINE.speed + LINE.ramp) : 0;
   }
 
+  // 차량 하나라도 p 에서 r 안에 있나 (해 그림자를 매 프레임 갱신할지 · engine renderIsland)
+  near(p, r) {
+    const r2 = r * r;
+    return this.trains.some((tr) => tr.cars.some((c) => (c.position.x - p.x) ** 2 + (c.position.z - p.z) ** 2 < r2));
+  }
   placeCars(cars, head) {
     for (let i = 0; i < 3; i++) {
       const d = head - i * CAR_GAP, p = this.at(d), q = this.at(d + 0.6);
