@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import CHECKLIST from '../../docs/qa/checklist.json' with { type: 'json' };
 import { CATEGORY_LABEL, gitlabIssueText } from './gitlabIssue.js';
-import { isTicketDetailDismissKey } from './qaBoardUx.js';
 
 // ============================================================
 //  🐞 QA 보드 · ✅ QA 체크리스트 (docs/designs/server-scale-and-admin.md F-1, admin-console.md §2)
@@ -47,7 +46,6 @@ export function QaBoard({ focus, onFocused }) {
   const [data, setData] = useState(null);
   const [admins, setAdmins] = useState([]);
   const [selected, setSelected] = useState(null);
-  const selectedCard = useRef(null);
   const [error, setError] = useState('');
   const [todoOpen, setTodoOpen] = useState(false);
   const load = useCallback(() => {
@@ -58,30 +56,6 @@ export function QaBoard({ focus, onFocused }) {
   useEffect(load, [load]);
   useEffect(() => { call('GET', '/admin/tickets/assignees').then((r) => setAdmins(r.admins)).catch(() => {}); }, []);
   useEffect(() => { if (focus) { setSelected(focus); onFocused?.(); } }, [focus, onFocused]);
-  useEffect(() => {
-    if (!selected) return undefined;
-    const previousOverflow = document.body.style.overflow;
-    const close = (e) => {
-      if (!isTicketDetailDismissKey(e.key)) return;
-      setSelected(null);
-      selectedCard.current?.focus();
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', close);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', close);
-    };
-  }, [selected]);
-
-  const openTicket = (id, element) => {
-    selectedCard.current = element || selectedCard.current;
-    setSelected(id);
-  };
-  const closeTicket = () => {
-    setSelected(null);
-    requestAnimationFrame(() => selectedCard.current?.focus());
-  };
 
   const move = (id, status) => {
     const body = { status };
@@ -129,8 +103,7 @@ export function QaBoard({ focus, onFocused }) {
               <h3>{label} <small>{data.counts[s] ?? 0}</small></h3>
               {list.map((t) => (
                 <button key={t.id} type="button" draggable className={`ticket-card${selected === t.id ? ' on' : ''}`}
-                  aria-haspopup="dialog" aria-expanded={selected === t.id}
-                  onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} onClick={(e) => openTicket(t.id, e.currentTarget)}>
+                  onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} onClick={() => setSelected(t.id)}>
                   <span className="ticket-meta">{t.priority && <b className={`prio ${t.priority}`}>{t.priority}</b>} {CATEGORY_LABEL[t.category]} <code>{short(t.id)}</code></span>
                   <b>{t.title}</b>
                   <small>{t.good ? '👍 ' : ''}{t.reporterBetaTester ? '🧪' : ''}{t.reporter} · {when(t.createdAt)}{t.hasScreenshot ? ' · 📷' : ''}{t.notes ? ` · 💬${t.notes}` : ''}{t.assignee ? ` · 👤${t.assignee}` : ''}</small>
@@ -140,11 +113,7 @@ export function QaBoard({ focus, onFocused }) {
           ))}
         </div>
       )}
-      {selected && (
-        <div className="ticket-detail-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) closeTicket(); }}>
-          <TicketDetail id={selected} admins={admins} onChanged={load} onClose={closeTicket} onOpen={(id) => openTicket(id)} />
-        </div>
-      )}
+      {selected && <TicketDetail id={selected} admins={admins} onChanged={load} onClose={() => setSelected(null)} onOpen={setSelected} />}
     </section>
   );
 }
@@ -190,7 +159,6 @@ function AutoFix({ id, t, onDone }) {
 }
 
 function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
-  const panel = useRef(null);
   const [t, setT] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -200,7 +168,6 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
     setT(null); setError('');
     call('GET', `/admin/tickets/${id}`).then(setT).catch((e) => setError(why(e)));
   }, [id]);
-  useEffect(() => { panel.current?.focus(); }, [id]);
   const patch = (body) => {
     setError('');
     call('PATCH', `/admin/tickets/${id}`, body).then((r) => { setT(r); onChanged(); }).catch((e) => setError(why(e)));
@@ -227,15 +194,15 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
     navigator.clipboard?.writeText(gitlabIssueText(t)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })
       .catch(() => window.prompt('복사해서 쓰세요', gitlabIssueText(t)));
   };
-  if (error && !t) return <aside ref={panel} className="card ticket-detail" role="dialog" aria-modal="true" aria-label="티켓 상세" tabIndex={-1}><p className="error">{error}</p><button type="button" className="ghost ticket-detail-close" onClick={onClose}>닫기</button></aside>;
-  if (!t) return <aside ref={panel} className="card ticket-detail" role="dialog" aria-modal="true" aria-label="티켓 상세 불러오는 중" tabIndex={-1}><p className="muted">불러오는 중…</p></aside>;
+  if (error && !t) return <div className="card"><p className="error">{error}</p></div>;
+  if (!t) return <div className="card"><p className="muted">불러오는 중…</p></div>;
   const c = t.context || {};
   return (
-    <aside ref={panel} className="card ticket-detail" role="dialog" aria-modal="true" aria-labelledby="ticket-detail-title" tabIndex={-1}>
-      <div className="row ticket-detail-head">
-        <h2 id="ticket-detail-title">{CATEGORY_LABEL[t.category]} {t.title}</h2>
+    <div className="card ticket-detail">
+      <div className="row">
+        <h2>{CATEGORY_LABEL[t.category]} {t.title}</h2>
         <button type="button" className="ghost" onClick={copy}>{copied ? '복사했어요' : 'GitLab 이슈 내용 복사'}</button>
-        <button type="button" className="ghost ticket-detail-close" onClick={onClose} aria-label="티켓 상세 닫기">✕</button>
+        <button type="button" className="ghost" onClick={onClose}>닫기</button>
       </div>
       {error && <p className="error">{error}</p>}
       <p className="muted"><code>{t.id}</code> · {t.reporter}{t.reporterBetaTester ? ' 🧪베타' : ''} (문의 {t.reporterTickets}건) · {when(t.createdAt)}
@@ -297,7 +264,7 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
           <button type="submit" disabled={!note.trim()}>{pub ? '답장 보내기' : '메모 남기기'}</button>
         </div>
       </form>
-    </aside>
+    </div>
   );
 }
 
