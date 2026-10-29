@@ -17,6 +17,8 @@ const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'knit', 'outer', 'legwear', 'sh
 // 꾸미기 부위 → 옷장 칸 (스타킹 · 양말 = 스타킹·양말 · 신발 = 신발 · 모자 · 소품 · 가방 = 소품)
 const catOf = (slot) => ({ stocking: 'legwear', socks: 'legwear', shoes: 'shoe' }[slot] || (CLOTH_CATS.includes(slot) ? slot : 'etc'));
 const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);
+// 머리 모양: 미용실에서 파는 모양(헤어 아이템)은 빼고 무료 · 산 헤어는 '산 헤어' 칸에
+const FREE_HAIR = HAIR_STYLES.filter((h) => !Object.values(CUSTOM_ITEMS).some((it) => it.slot === 'hairItem' && it.patch?.hairStyle === h.id));
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 
 // 내가 가진 옷 목록 → [{ id, slot, cat, name, style, colors }]  (cat: top · bottom · etc)
@@ -187,7 +189,7 @@ function HairTab({ engine, look, player }) {
       <section className="wd-section">
         <h3>머리 모양</h3>
         <div className="wd-grid faces">
-          {HAIR_STYLES.map((h) => {
+          {FREE_HAIR.map((h) => {
             const on = look.hairStyle === h.id && (!look.hairItem || look.hairItem === 'none');
             return (
               <button key={h.id} type="button" className={`wd-card${on ? ' on' : ''}`} onClick={() => !on && engine.changeBase({ hairStyle: h.id })}>

@@ -183,6 +183,7 @@ public class CustomizationService {
                 } else if(k.equals("hairStyle")) {
                     if(!human) throw new ApiProblem(422,"HUMAN_ONLY","머리 모양은 사람 캐릭터만 바꿀 수 있어요.");
                     if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
+                    if(catalog.soldHairStyle(v)) throw new ApiProblem(422,"PAID_HAIR","미용실에서 사야 하는 머리 모양이에요.");
                     if(equipped.remove("hairItem")!=null) equipChanged=true;
                     clearGeneratedSlot(p,"HAIR"); // 머리 모양을 바꾸면 그 모양에 맞춘 거래소 헤어도 벗음
                     base.remove("drawnHair");
@@ -270,16 +271,16 @@ public class CustomizationService {
         });
     }
     /**
-     * 👗 피팅룸 한 번에 구매: 입어 본 착장 { 부위: 아이템 id } 중 없는 것을 모두 사고, 착장 그대로 장착한다 (한 트랜잭션 · 같은 키는 처음 응답).
-     * 부위는 옷 부위(OUTFIT_SLOTS)만 · 벗은 부위는 기본 옷(tee · pants · none) · 한벌옷과 상의/하의를 같이 입은 착장은 거절.
+     * 👗 피팅룸 한 번에 구매 (옷가게 · 미용실 · 성형외과): 입어 본 착장 { 부위: 아이템 id } 중 없는 것을 모두 사고, 착장 그대로 장착한다 (한 트랜잭션 · 같은 키는 처음 응답).
+     * 부위는 장착 부위(SLOTS) 모두 · 벗은 부위는 기본 옷(tee · pants · none) · 한벌옷과 상의/하의를 같이 입은 착장은 거절 · 헤어는 사람만.
      * 냥이 모자라면 아무것도 사거나 바꾸지 않고 INSUFFICIENT_COINS (details: total 합계 · coins 가진 냥 · shortfall 모자란 냥).
      */
     public Object checkout(UUID account,Map<String,String> outfit,String key) {
         UUID p=player(account);
-        if(outfit==null || outfit.isEmpty() || outfit.size()>OUTFIT_SLOTS.size()) throw new ApiProblem(400,"INVALID_OUTFIT","입어 본 옷이 없어요.");
+        if(outfit==null || outfit.isEmpty() || outfit.size()>SLOTS.size()) throw new ApiProblem(400,"INVALID_OUTFIT","입어 본 옷이 없어요.");
         for(var e:outfit.entrySet()) {
             String slot=e.getKey(), id=e.getValue();
-            if(!OUTFIT_SLOTS.contains(slot) || id==null || id.isBlank()) throw new ApiProblem(400,"INVALID_OUTFIT","옷 부위가 올바르지 않습니다: "+slot);
+            if(!SLOTS.contains(slot) || id==null || id.isBlank()) throw new ApiProblem(400,"INVALID_OUTFIT","옷 부위가 올바르지 않습니다: "+slot);
             if(!bare(slot,id) && !slot.equals(catalog.item(id).path("slot").asText())) throw new ApiProblem(400,"INVALID_OUTFIT","부위에 맞지 않는 아이템입니다: "+id);
         }
         String onepiece=outfit.getOrDefault("onepiece","none");
@@ -288,7 +289,10 @@ public class CustomizationService {
         if(costume(onepiece) && COSTUME_CLEARS.stream().anyMatch(s->!bare(s,outfit.getOrDefault(s,"none"))))
             throw new ApiProblem(400,"INVALID_OUTFIT","전신 코스튬은 니트 · 아우터 · 모자 · 양말 · 신발과 함께 입을 수 없어요.");
         return once(p,"CUSTOMIZATION_CHECKOUT",key,new TreeMap<>(outfit),operation->{
-            if(column(p,"base_look").isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
+            var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look");
+            if(base.isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
+            boolean hair=!bare("hairItem",outfit.getOrDefault("hairItem","none"));
+            if(hair && !"human".equals(base.path("type").asText())) throw new ApiProblem(422,"HUMAN_ONLY","헤어는 사람 캐릭터 전용입니다.");
             var stock=stock(p);
             List<String> buy=outfit.entrySet().stream().filter(e->!bare(e.getKey(),e.getValue()) && !stock.containsKey(e.getValue())).map(Map.Entry::getValue).distinct().toList();
             long total=0;
@@ -317,6 +321,7 @@ public class CustomizationService {
             }
             update(p,"equipped",equipped);
             if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece)) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
+            if(hair) { clearGeneratedSlot(p,"HAIR"); base.remove("drawnHair"); base.remove("drawnHairMode"); update(p,"base_look",base); } // 그린 · 거래소 헤어는 벗음
             Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("bought",buy); r.put("spent",total);
             return r;
         });

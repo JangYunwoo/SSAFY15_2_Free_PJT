@@ -81,8 +81,8 @@ class CustomizationPostgresTest {
         assertThat(equipped.has("browItem")).isFalse();
         assertThat(equipped.path("cheekItem").asText()).isEqualTo("cheek_star");
         assertThat(equipped.path("noseItem").asText()).isEqualTo("nose_tall");
-        look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","ponytail","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
-        assertThat(look.path("hairStyle").asText()).isEqualTo("ponytail");
+        look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","buns","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
+        assertThat(look.path("hairStyle").asText()).isEqualTo("buns");
         assertThat(human.state().path("equipped").has("hairItem")).isFalse();
         assertThat(human.state().path("coins").asLong()).isEqualTo(coins);
         // 같은 키 재전송은 처음 응답 · 없는 모양 · 바꿀 수 없는 항목 · 동물 머리 모양은 거절
@@ -96,6 +96,7 @@ class CustomizationPostgresTest {
         human.call("PUT","/me/customization/base","bad-key",Map.of("top","hoodie_yellow"),400);
         human.call("PUT","/me/customization/base","bad-color",Map.of("shoe","red"),400);
         cat.call("PUT","/me/customization/base","cat-hair",Map.of("hairStyle","bob"),422);
+        assertThat(human.call("PUT","/me/customization/base","paid-hair",Map.of("hairStyle","ponytail"),422).path("code").asText()).isEqualTo("PAID_HAIR"); // 미용실에서 파는 모양은 무료로 못 바꿈
         cat.call("PUT","/me/customization/base","cat-fur",Map.of("fur","#a7b0c2"),200);
 
         // 코디: 지금 입은 옷을 저장 → 갈아입고 → 코디를 입으면 그대로 돌아옴
@@ -256,10 +257,17 @@ class CustomizationPostgresTest {
         assertThat(dress.path("spent").asLong()).isZero();
         assertThat(dress.path("equipped").has("top")).isFalse(); assertThat(dress.path("equipped").has("bottom")).isFalse(); assertThat(dress.path("equipped").has("outer")).isFalse();
         assertThat(dress.path("equipped").path("onepiece").asText()).isEqualTo("dress_pink");
-        // 잘못된 착장: 한벌옷 + 상의 · 부위가 틀린 아이템 · 옷이 아닌 부위
+        // 미용실 · 성형외과 피팅룸: 헤어 · 얼굴 부위도 한 번에 사고 장착
+        db.sql("UPDATE players SET coin_balance=coin_balance+5000 WHERE id=?").param(b.player).update();
+        var face=b.call("POST","/me/customization/checkout","fit-face",Map.of("outfit",Map.of("hairItem","hair_curly","eyeItem","eyes_sparkle")),200);
+        assertThat(face.path("equipped").path("hairItem").asText()).isEqualTo("hair_curly");
+        assertThat(face.path("equipped").path("eyeItem").asText()).isEqualTo("eyes_sparkle");
+        assertThat(face.path("look").path("hairStyle").asText()).isEqualTo("curly");
+        assertThat(face.path("inventory").has("hair_curly")).isTrue();
+        // 잘못된 착장: 한벌옷 + 상의 · 부위가 틀린 아이템 · 없는 부위
         b.call("POST","/me/customization/checkout","bad-1",Map.of("outfit",Map.of("onepiece","dress_pink","top","tank_white")),400);
         b.call("POST","/me/customization/checkout","bad-2",Map.of("outfit",Map.of("top","padding_brown")),400);
-        b.call("POST","/me/customization/checkout","bad-3",Map.of("outfit",Map.of("hairItem","hair_curly")),400);
+        b.call("POST","/me/customization/checkout","bad-3",Map.of("outfit",Map.of("hairItem","eyes_sparkle")),400);
         b.call("POST","/me/customization/checkout","bad-4",Map.of("outfit",Map.of("onepiece","racing_suit")),422);
     }
 

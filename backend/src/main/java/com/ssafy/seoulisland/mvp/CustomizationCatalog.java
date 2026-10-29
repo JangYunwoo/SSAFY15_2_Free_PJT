@@ -22,4 +22,8 @@ public class CustomizationCatalog {
         return item;
     }
     public Collection<JsonNode> all() { return items.values(); }
+    /** 미용실에서 파는 머리 모양 (헤어 아이템 patch.hairStyle) · 옷장에서 무료로 고를 수 없다 */
+    public boolean soldHairStyle(String style) {
+        return items.values().stream().anyMatch(item -> "hairItem".equals(item.path("slot").asText()) && style.equals(item.path("patch").path("hairStyle").asText(null)));
+    }
 }
