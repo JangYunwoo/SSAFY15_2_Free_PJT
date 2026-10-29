@@ -17,6 +17,7 @@ import { buildDowntown } from './gangnamCityScene.js';
 import { buildMulticampus } from './multicampusScene.js';
 import { buildIndustrial } from './gasanIndustrialScene.js';
 import { buildLicenseYard } from './licenseYardScene.js';
+import { onCourse } from './licenseYard.js';
 import { buildPlateau } from './licenseHillScene.js';
 import { buildBotanicPark } from './botanicParkScene.js';
 import { HAN_PARKS, hanParkAt } from './hanParks.js';
@@ -627,7 +628,7 @@ export class World {
     this.treeList = this.treeList.filter((t) => {
       if (byHanDeck(t.x, t.z)) { gone.add(`${t.x},${t.z}`); return false; }
       // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
-      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR) return true;
+      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR && !onCourse(t.x, t.z, TREE_ROAD_CLEAR)) return true;
       gone.add(`${t.x},${t.z}`); return false;
     });
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));

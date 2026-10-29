@@ -67,12 +67,12 @@ export function courseNearest(x, z) {
   return { d: best, w, s: at };
 }
 // 차가 차도 속도로 달리는 곳: 코스 · 교차로 상자 · 입구 · 주차 칸
-export function onCourse(x, z) {
-  if (x < YARD.x0 - 1 || x > CROSS.entryX + 0.5 || z < YARD.z0 || z > YARD.z1) return false;
-  if (Math.abs(z - CROSS.z) <= ROAD_W / 2 && x >= CROSS.x - ROAD_W / 2 && x <= CROSS.entryX) return true;
-  if (x >= PARKING.x0 && x <= PARKING.roadX && z <= PARKING.zs[0] + PARKING.w / 2 && z >= PARKING.zs[PARKING.zs.length - 1] - PARKING.w / 2) return true;
+export function onCourse(x, z, clearance = 0) {
+  if (x < YARD.x0 - 1 - clearance || x > CROSS.entryX + 0.5 + clearance || z < YARD.z0 - clearance || z > YARD.z1 + clearance) return false;
+  if (Math.abs(z - CROSS.z) <= ROAD_W / 2 + clearance && x >= CROSS.x - ROAD_W / 2 - clearance && x <= CROSS.entryX + clearance) return true;
+  if (x >= PARKING.x0 - clearance && x <= PARKING.roadX + clearance && z <= PARKING.zs[0] + PARKING.w / 2 + clearance && z >= PARKING.zs[PARKING.zs.length - 1] - PARKING.w / 2 - clearance) return true;
   const { d, w } = courseNearest(x, z);
-  return d <= w / 2 + 0.05;
+  return d <= w / 2 + 0.05 + clearance;
 }
 // 경사로 높이 (북쪽으로 오르막 → 꼭대기 → 내리막) · 경사로 밖은 null
 const smooth = (t) => t * t * (3 - 2 * t);
