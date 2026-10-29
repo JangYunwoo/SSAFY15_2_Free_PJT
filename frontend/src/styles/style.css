@@ -1882,6 +1882,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .chat-peer .btn { margin: 0; padding: 5px 12px; font-size: 13px; }
 .chat-peer b { display: flex; align-items: center; gap: 6px; font-weight: var(--weight); font-size: 16px; }
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 8px; -webkit-user-select: text; user-select: text; }
+.chat .chat-log { max-height: none; } /* 섬 채팅창(ChatBox) 의 40vh 제한이 폰 DM 에 새면 입력칸이 화면 중간에 뜬다 */
 .chat-more { align-self: center; margin: 0 0 4px; padding: 4px 12px; font-size: 12px; }
 .chat-msg { display: flex; align-items: flex-end; gap: 5px; max-width: 86%; }
 .chat-msg p { margin: 0; padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: #fff; box-shadow: var(--shadow-sm); font-size: 14px; line-height: 1.35; word-break: break-word; white-space: pre-wrap; }
