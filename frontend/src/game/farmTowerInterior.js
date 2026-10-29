@@ -41,12 +41,13 @@ function tree(S, x, z, s = 1, y = 0) {
 }
 
 export class FarmTowerInterior extends Interior {
-  /** now: () => 서버 기준 지금(ms) — 칸 E 문구의 남은 시간 */
-  constructor({ look, floor, floors, now = () => Date.now() }) {
+  /** now: () => 서버 기준 지금(ms) — 칸 E 문구의 남은 시간 · hints: () => 칸 E 문구 재료 (farmView.plotPrompt hints) */
+  constructor({ look, floor, floors, now = () => Date.now(), hints = () => ({}) }) {
     super('farmtower', { look });
     const S = this.scene;
     this.farmTower = { floor, floors };
     this.now = now;
+    this.hints = hints;
     S.background = new THREE.Color(SKY);
     S.fog = new THREE.Fog(SKY, 45, 150);
     this.camera.far = 400; this.camera.updateProjectionMatrix();
@@ -237,7 +238,7 @@ export class FarmTowerInterior extends Interior {
         if (!cell) continue;
         const { group, markers } = plotModel(plot, { ...cell, y: 0.1 }, CROP_SCALE);
         this.crops.add(group); this.markers.push(...markers);
-        if (lot.mine) this.spots.push({ kind: 'farmPlot', farmId: lot.farm.farmId, slot: plot.slot, plot, x: cell.x, z: cell.z, r: PLOT_REACH, label: plotPrompt(plot, this.now()) });
+        if (lot.mine) this.spots.push({ kind: 'farmPlot', farmId: lot.farm.farmId, slot: plot.slot, plot, x: cell.x, z: cell.z, r: PLOT_REACH, label: plotPrompt(plot, this.now(), this.hints()) });
       }
     }
   }
@@ -255,8 +256,8 @@ export class FarmTowerInterior extends Interior {
     animateMarkers(this.markers, t);
     if ((this.labelT += dt) > 0.5) {
       this.labelT = 0;
-      const now = this.now();
-      for (const s of this.spots) if (s.kind === 'farmPlot') s.label = plotPrompt(s.plot, now);
+      const now = this.now(), hints = this.hints();
+      for (const s of this.spots) if (s.kind === 'farmPlot') s.label = plotPrompt(s.plot, now, hints);
     }
     return super.update(dt, t, keys, busy, mirror, stick); // stick: 모바일 조이스틱
   }

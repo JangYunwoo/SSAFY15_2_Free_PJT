@@ -3,7 +3,7 @@
 //  - 텃밭은 농장 빌딩 층(야외 테라스, farmTowerInterior.js)에 있다. 여기는 내 텃밭 데이터(서버 /me/farms) · 칸 E · 농부
 //  - 텃밭 분양은 부동산 창 · 농장 상점, 넓히기 · 씨앗 · 작물 팔기는 농장섬 농장 상점(farmShop.js · FarmShop.jsx), 폰 농장 앱은 보기만
 //  - 작물 모형 plotModel: 빈 흙 · 새싹 · 자라는 중 · 다 자람(작물별), 물 필요 💧 · 수확 ✨
-//  - 칸 앞 E: 심기(씨앗이 한 종류면 바로, 여러 종류면 폰 농장 앱에서 고르기) · 물주기 · 거두기
+//  - 칸 앞 E: 심기(고른 씨앗 · 한 종류뿐인 씨앗은 바로, 처음 · 다 떨어지면 고르기 창 · R 로 바꾸기) · 물주기 · 비료(자라는 중 · 비료가 있으면) · 거두기
 //  - 다시 부르기: 섬에 들어올 때 · 농부 근처에 올 때(10초에 한 번까지) · 가장 이른 다음 단계 시각에 한 번 · 폰에서 바꿨을 때
 //  밭 앞에서만 하는 것은 클라이언트 UX 다 (서버는 위치를 믿지 않음)
 // ============================================================
@@ -14,12 +14,13 @@ import { sfx } from './sfx.js';
 import { Villager } from './npcs.js';
 import { npcLook } from './character.js';
 import { farmApi } from '../api/farmApi.js';
-import { CROP, CROPS } from '../data/catalog.js';
+import { CROP, FERTILIZER } from '../data/catalog.js';
 import { onFarmIsland, FARMER_SPOT, FARM_TOWER_DOOR } from './farmIsland.js';
-import { plotState, farmerLine, clockSkew, earliestReady, leftText, josa } from './farmView.js';
+import { plotState, farmerLine, clockSkew, earliestReady, leftText, josa, plantingSeed } from './farmView.js';
 
 const REFRESH_GAP_MS = 10_000;     // 섬 진입 · 농부 근처 다시 부르기 간격
 const NEAR_FARMER = 5;
+const SEED_KEY = 'farm.seed';   // 마지막으로 고른 씨앗 (이 브라우저에만, 빈 칸 E 로 바로 심음)
 const CROP_SCALE = 1.6;          // 작물 모형 크기 (실내 카메라에서도 잘 보이게 — 칸보다 살짝 커도 됨, 흙두둑은 칸 크기)
 
 export const FARMER = {
@@ -113,6 +114,8 @@ export class FarmField {
     this.loadGeneration = 0;
     this.lastLoad = -Infinity;
     this.wasOnIsland = false; this.wasNearFarmer = false;
+    this.seed = null;          // 마지막으로 고른 작물 코드
+    try { this.seed = globalThis.localStorage?.getItem(SEED_KEY) || null; } catch { /* 저장소 막힘: 이번만 기억 */ }
     this.farmer = new Villager(world, FARMER, FARMER_SPOT.x, FARMER_SPOT.z, FARMER_SPOT.face);
     world.villagers.push(this.farmer);
     this.farmerItem = { x: FARMER_SPOT.x, z: FARMER_SPOT.z, r: 1.6, label: `${FARMER.name}에게 말 걸기`, kind: 'farmNpc' };
@@ -124,6 +127,17 @@ export class FarmField {
 
   get member() { return this.save.member && this.save.authenticated; }
   get now() { return Date.now() + this.skew; }
+  /** 가진 비료 수 (자라는 칸 E = 비료 주기) */
+  get fertilizers() { return this.data?.inventory?.[FERTILIZER.item] || 0; }
+  /** 칸 E 문구에 쓰는 것 (farmView.plotPrompt hints) */
+  get promptHints() { return { fertilizers: this.fertilizers, inventory: this.data?.inventory || null, seed: this.seed }; }
+
+  /** 빈 칸 E 로 계속 심을 씨앗을 정한다 (고르기 창 · 폰 농장 앱) */
+  chooseSeed(code) {
+    this.seed = code;
+    try { globalThis.localStorage?.setItem(SEED_KEY, code); } catch { /* 저장소 막힘 */ }
+    this.hooks.changed?.();
+  }
   /** 내 텃밭 번호들 (농장 빌딩 밖 FARM 필지는 빠짐) */
   get myLots() { return (this.data?.farms || []).map((f) => f.lotNo).filter((n) => n != null); }
 
@@ -193,14 +207,27 @@ export class FarmField {
     if (st.kind === 'empty') { this.plant(farm, plot); return; }
     if (plot.harvestable) { this.act(() => farmApi.harvest(farm.farmId, plot.slot), (r) => this.harvested(r, plot)); return; }
     if (plot.needsWater) { this.act(() => farmApi.water(farm.farmId, plot.slot), () => sfx.click()); return; }
-    if (plot.readyAt) toast(`${st.crop?.name || '작물'} 다음 단계까지 ${leftText(Date.parse(plot.readyAt) - this.now)}`);
+    if (plot.readyAt && this.fertilizers > 0) {
+      this.act(() => farmApi.fertilize(farm.farmId, plot.slot), () => { sfx.coin(); toast(`${FERTILIZER.icon} ${josa(FERTILIZER.name, '을', '를')} 줬어요 · ${josa(st.crop?.name || '작물', '이', '가')} 쑥 자랐어요`); });
+      return;
+    }
+    if (plot.readyAt) toast(`${st.crop?.name || '작물'} 다음 단계까지 ${leftText(Date.parse(plot.readyAt) - this.now)} · 농장 상점 ${josa(FERTILIZER.name, '으로', '로')} 바로 키울 수 있어요`);
+  }
+
+  /** 빈 칸 앞 R: 심을 씨앗 바꾸기 (고르기 창에서 고른 씨앗으로 이 칸에 심고 다음부터 그걸로) */
+  switchSeed(it) {
+    if (it?.kind !== 'farmPlot' || !this.data) return false;
+    const plot = this.data.farms.find((f) => f.farmId === it.farmId)?.plots[it.slot];
+    if (!plot || plot.cropCode) return false;
+    if (plantingSeed(this.data.inventory, this.seed).kinds < 2) return false;
+    sfx.click(); this.hooks.pickSeed({ farmId: it.farmId, slot: it.slot });
+    return true;
   }
 
   plant(farm, plot) {
-    const have = CROPS.filter((c) => (this.data.inventory?.[c.seedItem] || 0) > 0);
-    if (!have.length) { sfx.miss(); toast('씨앗이 없어요 · 농장섬 광장 옆 농장 상점에서 살 수 있어요'); this.refresh(true); return; }
-    if (have.length > 1) { sfx.click(); this.hooks.pickSeed({ farmId: farm.farmId, slot: plot.slot }); return; }
-    const crop = have[0];
+    const { crop, kinds } = plantingSeed(this.data.inventory, this.seed);
+    if (!kinds) { sfx.miss(); toast('씨앗이 없어요 · 농장섬 광장 옆 농장 상점에서 살 수 있어요'); this.refresh(true); return; }
+    if (!crop) { sfx.click(); this.hooks.pickSeed({ farmId: farm.farmId, slot: plot.slot }); return; }
     this.act(() => farmApi.plant(farm.farmId, plot.slot, crop.code), () => { sfx.click(); toast(`${crop.icon} ${josa(crop.name, '을', '를')} 심었어요 · 이제 물을 주세요`); });
   }
 

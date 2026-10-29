@@ -26,9 +26,11 @@ import jakarta.validation.constraints.Size;
  * GET  /api/v1/me/farms                                   내 농지 · 칸 상태 · 텃밭 아이템 수량
  * POST /api/v1/me/farms/{farmId}/plots/{slot}/plant       {cropCode}
  * POST /api/v1/me/farms/{farmId}/plots/{slot}/water
+ * POST /api/v1/me/farms/{farmId}/plots/{slot}/fertilize   비료 1개로 지금 단계 바로 끝내기
  * POST /api/v1/me/farms/{farmId}/plots/{slot}/harvest
  * POST /api/v1/me/farms/{farmId}/expand
  * POST /api/v1/me/farm-shop/seeds                         {cropCode, quantity}
+ * POST /api/v1/me/farm-shop/fertilizer                    {quantity}
  * POST /api/v1/me/farm-shop/crops/sell                    {itemCode, quantity}
  * POST /api/v1/me/farm-lots                               농장 빌딩 텃밭 분양받기 (빈 칸 중 가장 아래, 없으면 새 칸)
  * GET  /api/v1/me/farm-lots?floor=N                       농장 빌딩 N층 텃밭들 · 층 수
@@ -53,6 +55,9 @@ public class FarmController {
     record Seeds(@NotNull @Size(max = 40) String cropCode, @NotNull Integer quantity) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
+    record Fertilizer(@NotNull Integer quantity) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
+    }
     record Sell(@NotNull @Size(max = 60) String itemCode, @NotNull Integer quantity) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
@@ -71,6 +76,11 @@ public class FarmController {
         return reply(farms.water(account(auth), farmId, slot, key));
     }
 
+    @PostMapping("/farms/{farmId}/plots/{slot}/fertilize")
+    ResponseEntity<?> fertilize(Authentication auth, @PathVariable UUID farmId, @PathVariable int slot, @RequestHeader("Idempotency-Key") String key) {
+        return reply(farms.fertilize(account(auth), farmId, slot, key));
+    }
+
     @PostMapping("/farms/{farmId}/plots/{slot}/harvest")
     ResponseEntity<?> harvest(Authentication auth, @PathVariable UUID farmId, @PathVariable int slot, @RequestHeader("Idempotency-Key") String key) {
         return reply(farms.harvest(account(auth), farmId, slot, key));
@@ -84,6 +94,11 @@ public class FarmController {
     @PostMapping("/farm-shop/seeds")
     ResponseEntity<?> seeds(Authentication auth, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Seeds body) {
         return reply(farms.buySeeds(account(auth), body.cropCode(), body.quantity(), key));
+    }
+
+    @PostMapping("/farm-shop/fertilizer")
+    ResponseEntity<?> fertilizer(Authentication auth, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Fertilizer body) {
+        return reply(farms.buyFertilizer(account(auth), body.quantity(), key));
     }
 
     @PostMapping("/farm-shop/crops/sell")

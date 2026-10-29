@@ -124,6 +124,23 @@ class FarmGrowthTest {
         assertProblem(() -> FarmGrowth.quickStart(Plot.EMPTY, LETTUCE, 30, T0), "FARM_WATER_NOT_NEEDED");
     }
 
+    @Test void fertilizer_ends_the_running_stage_now_and_is_refused_when_nothing_is_growing() {
+        var planted = FarmGrowth.plant(Plot.EMPTY, "LETTUCE");
+        assertProblem(() -> FarmGrowth.fertilize(planted, LETTUCE, T0), "FARM_FERTILIZER_NOT_NEEDED");
+        assertProblem(() -> FarmGrowth.fertilize(Plot.EMPTY, LETTUCE, T0), "FARM_FERTILIZER_NOT_NEEDED");
+
+        var p = FarmGrowth.fertilize(FarmGrowth.water(planted, LETTUCE, 1, T0), LETTUCE, T0.plusSeconds(10));
+        var v = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(10));
+        assertThat(v.stage()).isEqualTo(1);
+        assertThat(v.needsWater()).isTrue();
+        assertThat(v.readyAt()).isNull();
+        assertProblem(() -> FarmGrowth.fertilize(p, LETTUCE, T0.plusSeconds(10)), "FARM_FERTILIZER_NOT_NEEDED");
+
+        // 마지막 단계에 주면 바로 수확
+        var last = new Plot("LETTUCE", 2, T0.plusSeconds(240));
+        assertThat(FarmGrowth.view(FarmGrowth.fertilize(last, LETTUCE, T0), LETTUCE, T0).harvestable()).isTrue();
+    }
+
     @Test void time_scale_shortens_new_timers_rounding_up_to_at_least_one_second() {
         assertThat(FarmGrowth.duration(120, 6)).isEqualTo(20);
         assertThat(FarmGrowth.duration(180, 6)).isEqualTo(30);
