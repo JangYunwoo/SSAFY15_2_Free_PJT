@@ -866,6 +866,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .fish-market-list strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fish-market-list button { flex: none; }
 .fish-market-notice { margin: 0; color: #245f58; font-weight: var(--weight); }
+.fish-market-limit { margin: 0; color: #6b5a2e; font-size: 13px; }
 .fish-bag-items em { white-space: nowrap; }
 .shop-x { padding: 6px 14px; font-size: 14px; }
 .shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }

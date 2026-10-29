@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.ssafy.seoulisland.fishing.DailyFishSaleCap;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -26,6 +27,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class MarketBoothServiceTest {
     @Autowired MarketBoothService booths;
+    @Autowired DailyFishSaleCap fishCap;
     @Autowired JdbcTemplate db;
     @MockitoBean Island island;
 
@@ -134,5 +136,27 @@ class MarketBoothServiceTest {
         // 꽃다발은 어느 부스에서도 되팔 수 없음
         assertThatThrownBy(() -> booths.sell(me, "fruit", crops("FLOWER_BOUQUET", 1), "x"))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "BOOTH_DOES_NOT_BUY");
+    }
+
+    @Test
+    void dry_booth_shares_the_daily_fish_cap_and_crops_still_sell() {
+        PlayerPrincipal me = player(0);
+        long cap = fishCap.cap();
+        db.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type) VALUES (?,?,?,?,'FISH_SALE')",
+                UUID.randomUUID(), me.playerId(), cap, cap);
+        db.update("UPDATE players SET coin_balance=? WHERE id=?", cap, me.playerId());
+        UUID minnow = fish(me, "MINNOW", 6);
+
+        assertThat(booths.view(me, "dry")).containsKey("fishSale");
+        assertThatThrownBy(() -> booths.sell(me, "dry", new MarketBoothService.SellRequest(null, null, true), "cap-dry"))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", DailyFishSaleCap.LIMIT_CODE);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, minnow)).isEqualTo("OWNED");
+        assertThat(coins(me)).isEqualTo(cap);
+
+        // 작물은 생선 한도와 상관없이 팔린다
+        give(me, "CROP_LETTUCE", "상추", 2);
+        var sold = booths.sell(me, "vegetable", crops("CROP_LETTUCE", 2), "cap-veg");
+        assertThat(sold.body().path("soldCount").asInt()).isEqualTo(2);
+        assertThat(coins(me)).isEqualTo(cap + 90);
     }
 }
