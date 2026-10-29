@@ -43,6 +43,7 @@ class AdminGuardApiTest {
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/identity"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/coin-adjustments"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/main-story/restart"},
+            new String[] {"PUT", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/main-story/status"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/mail"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/kick"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/nickname-reset"},

@@ -79,7 +79,7 @@ class AdminMainStoryApiTest {
     }
 
     @Test
-    void rejectsFutureChapterAndRequiresAdmin() {
+    void jumpsToUnreachedChapterTogglesStatusAndRequiresAdmin() {
         Who admin = fx().admin();
         Who member = fx().member();
         Who target = fx().member();
@@ -87,12 +87,25 @@ class AdminMainStoryApiTest {
                 target.playerId());
         String path = "/api/v1/admin/players/" + target.playerId() + "/main-story/restart";
 
-        Res future = fx().call(admin, "POST", path, Map.of("chapter", 4, "reason", "미래 차수 검사"));
-        assertThat(future.status()).isEqualTo(409);
-        assertThat(future.code()).isEqualTo("STORY_CHAPTER_NOT_REACHED");
         assertThat(fx().call(member, "POST", path, Map.of("chapter", 2, "reason", "권한 검사")).status()).isEqualTo(403);
+        String statusPath = "/api/v1/admin/players/" + target.playerId() + "/main-story/status";
+        assertThat(fx().call(member, "PUT", statusPath, Map.of("active", false, "reason", "권한 검사")).status()).isEqualTo(403);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE target_id=?", Long.class,
                 target.playerId().toString())).isZero();
+
+        // 아직 도달하지 않은 차수도 관리자가 바로 켬 · 도달 최고 차수도 올라감
+        Res future = fx().call(admin, "POST", path, Map.of("chapter", 5, "reason", "5차 QA"));
+        assertThat(future.status()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,current_step,max_reached_chapter,status FROM main_story_progress WHERE player_id=?",
+                target.playerId())).containsEntry("current_chapter", 5).containsEntry("current_step", "CREATE_2D_DESIGN")
+                .containsEntry("max_reached_chapter", 5).containsEntry("status", "ACTIVE");
+
+        // 메인 미션 끄기 · 켜기
+        assertThat(fx().call(admin, "PUT", statusPath, Map.of("active", false, "reason", "미션 끄기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?", String.class, target.playerId())).isEqualTo("PAUSED");
+        assertThat(fx().call(admin, "PUT", statusPath, Map.of("active", true, "reason", "미션 켜기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?", String.class, target.playerId())).isEqualTo("ACTIVE");
+        assertThat(fx().call(admin, "PUT", statusPath, Map.of("active", true)).status()).isEqualTo(400);
     }
 
     @Test
