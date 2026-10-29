@@ -1064,18 +1064,33 @@ button.lotto-ball:hover { opacity: 0.85; }
 #shopPanel .opt > span { padding-top: 6px; }
 #placingBar { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 6px 8px 6px 18px; font-size: 16px; pointer-events: auto; gap: 8px; }
 #placingBar .btn { padding: 6px 12px; font-size: 14px; }
-.shop-realty .home-build { align-items: flex-start; flex-wrap: wrap; }
-.shop-realty .home-swatch { width: 64px; height: 56px; flex: none; }
-.shop-realty .home-swatch.small { width: 34px; height: 30px; }
-.shop-realty .home-styles { align-items: center; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
-.shop-realty .home-styles .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; }
-.shop-realty .home-build .realty-actions { flex-basis: 100%; }
-.shop-realty .home-colors { align-items: center; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
-.shop-realty .home-colors .chip:has(i) { min-height: 28px; padding: 4px; }
-.shop-realty .home-colors-label { font-size: 13px; color: var(--sub); min-width: 2.4em; }
-.shop-realty .home-color-custom { position: relative; display: inline-flex; cursor: pointer; }
-.shop-realty .home-color-custom.off { cursor: default; opacity: .6; }
-.shop-realty .home-color-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; border: 0; padding: 0; }
+:is(.shop-realty, .shop-homedecor) .home-build { align-items: flex-start; flex-wrap: wrap; }
+:is(.shop-realty, .shop-homedecor) .home-swatch { width: 64px; height: 56px; flex: none; }
+:is(.shop-realty, .shop-homedecor) .home-swatch.small { width: 34px; height: 30px; }
+:is(.shop-realty, .shop-homedecor) .home-styles { align-items: center; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
+:is(.shop-realty, .shop-homedecor) .home-styles .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; }
+:is(.shop-realty, .shop-homedecor) .home-build .realty-actions { flex-basis: 100%; }
+:is(.shop-realty, .shop-homedecor) .home-colors { align-items: center; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
+:is(.shop-realty, .shop-homedecor) .home-colors .chip:has(i) { min-height: 28px; padding: 4px; }
+:is(.shop-realty, .shop-homedecor) .home-colors-label { font-size: 13px; color: var(--sub); min-width: 2.4em; }
+:is(.shop-realty, .shop-homedecor) .home-color-custom { position: relative; display: inline-flex; cursor: pointer; }
+:is(.shop-realty, .shop-homedecor) .home-color-custom.off { cursor: default; opacity: .6; }
+:is(.shop-realty, .shop-homedecor) .home-color-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; border: 0; padding: 0; }
+/* 논현 홈데코 (HomeDecorShop.jsx): 외관 탭은 부동산 단독주택 칸과 같은 모양 · 벽지 · 바닥 탭은 집 고르기 · 미리보기 방 · 색 고르기 */
+.homedecor .decor-home:has(i) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; }
+.homedecor .decor-home i { width: 14px; height: 14px; }
+.homedecor .decor-home i.plain { background: repeating-linear-gradient(45deg, #fff8ec 0 3px, #e7ded2 3px 6px); }
+.decor-room { --wall: #fff8ec; --floor: #f3d3a6; position: relative; height: 110px; margin: 8px 0; border-radius: 14px; overflow: hidden; background: var(--wall); box-shadow: inset 0 0 0 2px rgba(0,0,0,.08); }
+.decor-room.plain-wall { background: repeating-linear-gradient(45deg, #fff8ec 0 10px, #f4ead9 10px 20px); }
+.decor-room .decor-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: repeating-linear-gradient(90deg, var(--floor) 0 38px, rgba(0,0,0,.12) 38px 40px), var(--floor); border-top: 6px solid #ff8fa3; }
+.decor-room.plain-floor .decor-floor { background: repeating-linear-gradient(90deg, #f3d3a6 0 38px, #e2bf8e 38px 40px); }
+.decor-room .decor-window { position: absolute; left: 50%; top: 14%; width: 74px; height: 42px; transform: translateX(-50%); background: #bfe6f7; border: 5px solid #fff; border-radius: 4px; }
+.decor-room em { position: absolute; right: 8px; bottom: 6px; font-style: normal; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.85); color: var(--ink); }
+.homedecor .decor-colors { align-items: center; gap: 4px; flex-wrap: wrap; }
+.homedecor .decor-colors .chip:has(i) { min-height: 28px; padding: 4px; }
+.homedecor .decor-custom { position: relative; display: inline-flex; cursor: pointer; }
+.homedecor .decor-custom.off { cursor: default; opacity: .6; }
+.homedecor .decor-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; border: 0; padding: 0; }
 #placingBar.home-placing { max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; }
 #placingBar.home-placing { padding: 8px 12px; }
 #placingBar.home-placing .home-placing-text { flex-basis: 100%; text-align: center; color: #c0392b; }

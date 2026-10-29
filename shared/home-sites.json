@@ -2,7 +2,7 @@
   "_comment": "배치형 단독주택 규칙 — 프론트(frontend/src/game/homeSites.js)와 서버(HomeSiteRules)가 같이 읽는다. 지을 수 있는 칸 지도는 home-buildable.json (scripts/export-home-buildable.mjs 로 만듦)",
   "price": 10000,
   "moveFee": 300,
-  "recolorFee": 100,
+  "recolorFee": 300,
   "maxPerPlayer": 1,
   "grid": 0.5,
   "scale": 1.0,
