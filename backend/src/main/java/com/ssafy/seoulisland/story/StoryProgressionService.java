@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.story;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -136,7 +137,17 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "SUBWAY_RIDE");
+        setStepIf(playerId, "TALK_TO_LOCAL", "FIRST_DOODLE");
+    }
+
+    @Transactional
+    public void completedFirstDoodle(UUID playerId, String thumbnail) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"FIRST_DOODLE".equals(step(playerId))) return;
+        completeStep(playerId, 1, "FIRST_DOODLE", Map.of(
+                "source", "CLIENT_UI_EVENT", "thumbnail", verifiedDoodleThumbnail(thumbnail)));
+        setStepIf(playerId, "FIRST_DOODLE", "SUBWAY_RIDE");
     }
 
     /** 실제 순환 열차의 도착 이벤트. 중복·늦은 전송은 아무 효과가 없다. */
@@ -901,6 +912,23 @@ public class StoryProgressionService {
         if (value == null) return "";
         String shortened = value.substring(0, Math.min(value.length(), 80));
         return shortened.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+    private static String verifiedDoodleThumbnail(String thumbnail) {
+        String prefix = "data:image/png;base64,";
+        if (thumbnail == null || !thumbnail.startsWith(prefix) || thumbnail.length() > 350_000) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "낙서 썸네일은 256KB 이하 PNG여야 합니다.");
+        }
+        try {
+            byte[] png = Base64.getDecoder().decode(thumbnail.substring(prefix.length()));
+            if (png.length < 8 || png.length > 256 * 1024
+                    || png[0] != (byte) 0x89 || png[1] != 0x50 || png[2] != 0x4e || png[3] != 0x47
+                    || png[4] != 0x0d || png[5] != 0x0a || png[6] != 0x1a || png[7] != 0x0a) {
+                throw new IllegalArgumentException("not png");
+            }
+            return thumbnail;
+        } catch (IllegalArgumentException e) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "낙서 썸네일은 256KB 이하 PNG여야 합니다.");
+        }
     }
     private int chapter(UUID id) { return db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?").param(id).query(Integer.class).single(); }
     private Progress progress(UUID id) { return db.sql("SELECT current_chapter,current_step,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant())).optional().orElse(null); }

@@ -5,7 +5,7 @@ import { itemsOf } from '../data/catalog.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
-  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기', SUBWAY_RIDE: '시청역에서 2호선 타기',
+  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기', FIRST_DOODLE: '낙서판 열기', SUBWAY_RIDE: '시청역에서 2호선 타기',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', MEET_YUNA: '강남역으로 길 안내', TRY_MINIGAME: '미니게임 찾기',
   TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', FARM_HARVEST: '농장 빌딩 길 안내', SELL_AT_BOOTH: '농부의마켓 길 안내', CREATE_FIRST_VEHICLE: '자동차 매장 길 안내',
@@ -22,7 +22,7 @@ export default function MainStoryCard({ engine }) {
   const [collapsed, setCollapsed] = useState(true);
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
-  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
+  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.storyDoodle || !!s.phone || !!s.shop || !!s.mapBig);
   const atHome = useUi((s) => !!s.home);
   const hasFurniture = useUi((s) => FURNITURE_IDS.some((id) => (s.player?.inventory?.[id] || 0) > 0)); // 가구점에서 산 가구가 있으면 집으로 안내
   useEffect(() => {
@@ -39,6 +39,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.showGyeongbokLapGuide?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();
+    if (snapshot.currentStep === 'FIRST_DOODLE') return engine?.openStoryDoodle?.();
     if (snapshot.currentStep === 'SUBWAY_RIDE') return engine?.guideMainStoryJob?.('subway');
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
     const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming', FARM_HARVEST: 'farm_harvest', SELL_AT_BOOTH: 'market_booth', TRY_TEAM_SPORT: 'duckboat' };

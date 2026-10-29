@@ -1139,6 +1139,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
+    if (ui.get().storyDoodle) {
+      e.preventDefault();
+      if (e.code === 'Escape' && !e.repeat) api.closeStoryDoodle();
+      return;
+    }
     const islandMenu = e.code==='Escape' && e.target.closest?.('details.hud-menu[open]');
     if(islandMenu){e.preventDefault();islandMenu.open=false;canvas.focus({preventScroll:true});return;}
     if (mode === 'mini' && mini?.meta.id === 'battleroyale') { handleBattleKeyDown(mini, e, keys); return; }
@@ -1441,7 +1446,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
     } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
-        .then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
+        .then((snapshot) => {
+          if (snapshot?.currentStep === 'FIRST_DOODLE') { closeDialog(); api.openStoryDoodle(); return; }
+          if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); }
+        })
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
     }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
@@ -4339,6 +4347,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
     closeNpcNotebook() { ui.set({ npcBook: null }); canvas.focus({ preventScroll: true }); },
+    openStoryDoodle() { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ storyDoodle: true }); },
+    closeStoryDoodle() { ui.set({ storyDoodle: null }); canvas.focus({ preventScroll: true }); },
     // 🧭 첫 산책 안내: 단계 건너뛰기 · 그만 보기 · 메뉴에서 다시 보기 · 처음 보는 기능 사용법 닫기
     tutorialSkip() { tutorial.skip(); canvas.focus({ preventScroll: true }); },
     tutorialQuit() { tutorial.quit(); canvas.focus({ preventScroll: true }); },
@@ -4509,7 +4519,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world') return;
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null, ranking: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survival');
       transition(() => setMode('mini'));
     },
@@ -4533,7 +4543,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 협동 생존에 참가해 주세요'); return; }
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null, ranking: null, phone: null, photo: null });
       if (fromSelector) mini.leave();
       else miniEntry = { ret: [player.position.x, player.position.z] };
       mini = getGame('survivalcoop');
@@ -4544,7 +4554,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 배틀로얄에 참가해 주세요'); return; }
       if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, garage: null, storyDoodle: null, ranking: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('battleroyale');
       transition(() => setMode('mini'));
     },
@@ -4555,7 +4565,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); closeDialog();
       if (cab) closeCab();
       if (ui.get().shop) closeShop();
-      ui.set({ bag: null, questLog: null, npcBook: null, ranking: null, garage: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, ranking: null, garage: null, storyDoodle: null });
       if (app && !enterPhoneApp(app)) { if (!ui.get().phone) return; app = null; } // 못 여는 앱이면 홈 화면 (이미 열려 있으면 그대로)
       sfx.open();
       ui.set({ phone: { app, ...extra } });

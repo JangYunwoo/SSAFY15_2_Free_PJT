@@ -17,6 +17,7 @@ const COLORS = ['#2b2b33', '#ff6b6b', '#ff8fa3', '#ffb703', '#6ad28a', '#5aa9e6'
 const SIZES = [{ id: 'thin', label: '가늘게', px: 4 }, { id: 'mid', label: '보통', px: 10 }, { id: 'bold', label: '굵게', px: 22 }];
 const W = 768, H = 512;   // 가로로 긴 판: 차는 옆·앞에서 보면 가로가 길다
 const GUIDES = { side: guideRect(W, H, 'side'), front: guideRect(W, H, 'front') };
+const SQUARE_GUIDE = guideRect(H, H, 'front');
 
 // 가이드 박스 안에 흐리게 깔 옆모습 (판 좌표, 박스 77~691 × 115~397 안에 들어감)
 const CAR_BODY = 'M112 338 L112 296 Q116 268 152 262 L250 250 L318 192 Q334 178 362 177 L522 177 Q548 177 564 194 L616 250 L646 256 Q666 262 666 290 L666 338 Z';
@@ -26,8 +27,40 @@ const CAR_WINDOWS = 'M272 250 L326 202 Q336 194 352 194 L430 194 L430 250 Z M446
 const FRONT_BODY = 'M384 168 C470 168 530 236 530 318 C530 396 466 440 384 440 C302 440 238 396 238 318 C238 236 298 168 384 168 Z';
 const FRONT_EARS = 'M300 196 L272 84 L338 176 Z M468 196 L496 84 L430 176 Z';
 
-export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side', toolsTo, active = true }) {
-  const G = GUIDES[view] ?? GUIDES.side;
+const curve = (count, point) => Array.from({ length: count + 1 }, (_, i) => point((i / count) * Math.PI * 2));
+function doodleStrokes(kind, w, h, color, px) {
+  const stroke = (points) => ({ color, px, erase: false, points });
+  const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.27;
+  if (kind === 'face') return [
+    stroke(curve(48, (a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r])),
+    stroke([[cx - r * .38, cy - r * .2], [cx - r * .38 + .01, cy - r * .2]]),
+    stroke([[cx + r * .38, cy - r * .2], [cx + r * .38 + .01, cy - r * .2]]),
+    stroke(Array.from({ length: 17 }, (_, i) => {
+      const a = Math.PI * .18 + (Math.PI * .64 * i) / 16;
+      return [cx + Math.cos(a) * r * .55, cy + Math.sin(a) * r * .48];
+    })),
+  ];
+  if (kind === 'star') {
+    const points = Array.from({ length: 11 }, (_, i) => {
+      const a = -Math.PI / 2 + (Math.PI * 2 * i) / 10;
+      const radius = i % 2 ? r * .45 : r;
+      return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius];
+    });
+    return [stroke(points)];
+  }
+  if (kind === 'heart') {
+    const points = Array.from({ length: 49 }, (_, i) => {
+      const t = (Math.PI * 2 * i) / 48;
+      return [cx + (16 * Math.sin(t) ** 3 / 18) * r, cy - ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 18) * r];
+    });
+    return [stroke(points)];
+  }
+  return [];
+}
+
+export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side', toolsTo, active = true, square = false }) {
+  const w = square ? H : W, h = H;
+  const G = square ? SQUARE_GUIDE : GUIDES[view] ?? GUIDES.side;
   const front = vehicleGuide && view === 'front';
   const canvasRef = useRef(null);
   const drawing = useRef(false);
@@ -47,7 +80,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, w, h);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const s of strokes.current) {
@@ -59,13 +92,13 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
       if (s.points.length === 1) ctx.lineTo(s.points[0][0] + 0.01, s.points[0][1]);
       ctx.stroke();
     }
-  }, []);
+  }, [h, w]);
 
   useEffect(() => { repaint(); }, [repaint]);
 
   const at = (e) => {
     const r = canvasRef.current.getBoundingClientRect();
-    return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H];
+    return [((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h];
   };
 
   const start = (e) => {
@@ -119,6 +152,18 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     repaint();
   };
 
+  const addTemplate = useCallback((kind) => {
+    const additions = doodleStrokes(kind, w, h, color, Math.max(px, 10));
+    if (!additions.length) return;
+    past.current.push(strokes.current);
+    if (past.current.length > 100) past.current.shift();
+    future.current = [];
+    strokes.current = [...strokes.current, ...additions];
+    setCount(strokes.current.length);
+    setRedoCount(0);
+    repaint();
+  }, [color, h, px, repaint, w]);
+
   useEffect(() => {
     if (!active || disabled) return undefined;
     const shortcut = (e) => {
@@ -141,12 +186,12 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
   // 실제 칠해진 픽셀로 크기를 잰다. 지우개로 지운 자리·흰색 선은 빠짐
   const measure = useCallback(() => {
     const ctx = canvasRef.current?.getContext('2d');
-    const bounds = ctx ? inkBounds(ctx.getImageData(0, 0, W, H).data, W, H) : null;
+    const bounds = ctx ? inkBounds(ctx.getImageData(0, 0, w, h).data, w, h) : null;
     return { bounds, guide: G, tooSmall: isTooSmall(bounds, G) };
-  }, [G]);
+  }, [G, h, w]);
   useEffect(() => {
-    onReady?.({ toBlob, measure, isEmpty: () => strokes.current.length === 0 });
-  }, [onReady, toBlob, measure, count]);
+    onReady?.({ toBlob, measure, isEmpty: () => strokes.current.length === 0, addTemplate });
+  }, [onReady, toBlob, measure, addTemplate, count]);
 
   const tip = (
     <p className="draw-tip" id={tipId}>
@@ -186,16 +231,16 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
       {fit && active && toolsTo && createPortal(<>{tools}{tip}</>, toolsTo)}
       <div className="draw-stage">
         <canvas
-          ref={canvasRef} width={W} height={H} className="draw-board"
+          ref={canvasRef} width={w} height={h} className="draw-board"
           aria-label={`${label} 그리기 판`} aria-describedby={!fit || (active && toolsTo) ? tipId : undefined}
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
         />
         {/* viewBox 가 판과 같은 768×512 라서 화면이 줄면 점선·글자도 같은 비율로 줄어든다 */}
         <svg
-          className={`draw-guide${down || count ? ' faded' : ''}`} viewBox={`0 0 ${W} ${H}`}
+          className={`draw-guide${down || count ? ' faded' : ''}`} viewBox={`0 0 ${w} ${h}`}
           aria-hidden="true" data-testid="draw-guide"
         >
-          <text x={W / 2} y={Math.max(24, G.y - 22)} textAnchor="middle" className="draw-guide-text">{front ? FRONT_GUIDE_TEXT : vehicleGuide ? GUIDE_TEXT : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
+          <text x={w / 2} y={Math.max(24, G.y - 22)} textAnchor="middle" className="draw-guide-text">{front ? FRONT_GUIDE_TEXT : vehicleGuide ? GUIDE_TEXT : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
           {front && <><path d={FRONT_BODY} className="draw-guide-car" /><path d={FRONT_EARS} className="draw-guide-car" />
           <circle cx="342" cy="300" r="12" className="draw-guide-glass" /><circle cx="426" cy="300" r="12" className="draw-guide-glass" /></>}
           {vehicleGuide && !front && <><path d={CAR_BODY} className="draw-guide-car" />
@@ -206,9 +251,9 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
           <rect x={G.x} y={G.y} width={G.w} height={G.h} rx="14" className="draw-guide-box" />
           <text x={G.x + 12} y={G.y + G.h - 12} className="draw-guide-label">권장 영역</text>
         </svg>
-        {vehicleGuide && !front && <svg className="draw-heading" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-testid="draw-heading">
-          <text x={G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-front">{FRONT_LABEL}</text>
-          <text x={W - G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-back">{BACK_LABEL}</text>
+        {vehicleGuide && !front && <svg className="draw-heading" viewBox={`0 0 ${w} ${h}`} aria-hidden="true" data-testid="draw-heading">
+          <text x={G.x / 2} y={h / 2} textAnchor="middle" className="draw-heading-front">{FRONT_LABEL}</text>
+          <text x={w - G.x / 2} y={h / 2} textAnchor="middle" className="draw-heading-back">{BACK_LABEL}</text>
         </svg>}
       </div>
       {!fit && tip}

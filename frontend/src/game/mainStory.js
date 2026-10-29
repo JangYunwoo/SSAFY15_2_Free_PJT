@@ -18,6 +18,7 @@ const COPY = {
   TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 바닥의 주황색 화살표를 따라 출발점으로 돌아오면 다음 할 일을 알려 줄게.',
   OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 아직 가 보지 않은 곳은 회색이고, 직접 방문하면 선명하게 열려.',
   TALK_TO_LOCAL: '홍대 코인노래방 레미를 만나 봐. 김싸피가 노래 진짜 잘하는 친구라고 자랑했어! 다른 주민과 먼저 대화해도 완료로 인정돼.',
+  FIRST_DOODLE: '레미가 가게 앞 낙서판에 그림 하나를 남겨 달래. 잘 그릴 필요 없어. 동그라미 얼굴·별·하트 밑그림을 눌러 시작해도 돼.',
   SUBWAY_RIDE: '레미가 있는 홍대로 가자. 시청역에서 2호선을 타고 홍대입구역에서 내려! 시청역 입구는 광장 남쪽 계단이야. 지도에서 🚇 아이콘을 눌러도 돼.',
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
   DISCOVER_FIRST_PLACE: '레미가 추천한 홍대 골목을 둘러봐. 코인노래방·인형뽑기·홍대공원·미용실 중 한 곳을 찾아보자. 다른 장소를 먼저 발견해도 인정돼!',
@@ -84,6 +85,7 @@ const STEP_META = {
   TOUR_GWANGHWAMUN: ['경복궁 시계방향 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
   OPEN_MAP: ['큰 지도 직접 열어 보기', COPY.OPEN_MAP, '지도를 열어볼게'],
   TALK_TO_LOCAL: ['홍대 레미와 대화하기', COPY.TALK_TO_LOCAL, '레미에게 인사하고 올게'],
+  FIRST_DOODLE: ['레미와 첫 낙서 남기기', COPY.FIRST_DOODLE],
   SUBWAY_RIDE: ['2호선 타고 홍대로 가기', COPY.SUBWAY_RIDE, '시청역으로 갈게'],
   LEARN_CONTROLS: ['걷기·대화·지도 연습 끝내기', COPY.LEARN_CONTROLS],
   DISCOVER_FIRST_PLACE: ['광화문 밖 첫 장소 직접 발견하기', COPY.DISCOVER_FIRST_PLACE, '직접 찾아보고 올게'],
@@ -125,7 +127,7 @@ const LIVELIHOODS = [
 ];
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['FIRST_DOODLE', '레미 벽 낙서'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']],
   3: [['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '자동차 매장에서 선물 받기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
@@ -253,6 +255,7 @@ export class MainStory {
   gyeongbokLap(checkpoint) { return this.mutate('gyeongbokLap', checkpoint); }
   mapOpened() { return this.mutate('mapOpened'); }
   localNpcTalked() { return this.mutate('localNpcTalked'); }
+  firstDoodle(thumbnail) { return this.mutate('firstDoodle', thumbnail); }
   subwayRide(from, to) { return this.mutate('subwayRide', from, to); }
   optIn() { return this.mutate('optIn'); }
   tutorial() { return this.mutate('tutorialComplete'); }

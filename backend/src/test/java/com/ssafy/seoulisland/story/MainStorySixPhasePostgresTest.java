@@ -15,6 +15,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.FakeIslandPositions;
 
@@ -90,6 +91,11 @@ class MainStorySixPhasePostgresTest {
         progression.openedMap(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
         progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("FIRST_DOODLE");
+        assertThatThrownBy(() -> progression.completedFirstDoodle(playerId, "not-a-png"))
+                .isInstanceOf(ApiV1Exception.class).hasMessageContaining("PNG");
+        String doodle = "data:image/png;base64,iVBORw0KGgo=";
+        progression.completedFirstDoodle(playerId, doodle);
         assertThat(story.get(playerId).currentStep()).isEqualTo("SUBWAY_RIDE");
         progression.completedSubwayRide(playerId, "cityhall", "gangnam");
         assertThat(story.get(playerId).currentStep()).isEqualTo("SUBWAY_RIDE");
@@ -130,7 +136,10 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
-                        "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+                        "FIRST_DOODLE", "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+        assertThat(jdbc.queryForObject("""
+                SELECT evidence_json->>'thumbnail' FROM main_story_step_completions WHERE player_id=? AND step_code='FIRST_DOODLE'
+                """, String.class, playerId)).isEqualTo(doodle);
         assertThat(jdbc.queryForObject("""
                 SELECT evidence_json->>'source' FROM main_story_step_completions WHERE player_id=? AND step_code='SUBWAY_RIDE'
                 """, String.class, playerId)).isEqualTo("CLIENT_UI_EVENT");
