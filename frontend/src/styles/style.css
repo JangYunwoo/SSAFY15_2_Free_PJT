@@ -986,6 +986,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .lotto { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .lotto-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-radius: 18px; background: var(--chip); padding: 10px 14px; box-shadow: var(--shadow-md, 0 3px 0 var(--shadow)); }
 .lotto-info small { opacity: 0.7; }
+.lotto-claim { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-radius: 18px; background: #fff3c4; border: 2px solid #f2c14e; padding: 10px 14px; margin-bottom: 8px; }
+.lotto-claim small { opacity: 0.7; }
 .lotto-left { color: #3B4A6B; }
 .lotto-win { display: inline-flex; gap: 4px; }
 .lotto-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }

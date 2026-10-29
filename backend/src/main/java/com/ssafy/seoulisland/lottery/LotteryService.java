@@ -36,9 +36,10 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>잠금 순서는 언제나 회차 행(draw_at 오름차순) → players 행이다.
  * 구매는 회차를 FOR SHARE 로 잡아 추첨과 겹치지 않게 하고, 추첨은 회차를 FOR UPDATE 로 잡아
- * 진행 중인 구매가 끝나길 기다린다. 당첨자 여러 명은 SQL 의 id 순서로 한 번에 잠근다.
+ * 진행 중인 구매가 끝나길 기다린다. 추첨은 players 를 건드리지 않고, 당첨금 받기는 players → 표 순서로 잠근다.
  *
- * <p>당첨금은 추첨할 때 바로 지갑에 들어간다 (받으러 올 필요 없음, 접속하지 않아도 들어감).
+ * <p>당첨금은 추첨할 때 표에 적어 두기만 하고, 회원이 은행에 와서 받는다({@link #claim}). 안 받은 당첨금은 status 의 unclaimed 로
+ * 알려 주어 화면이 접속하자마자 축하 알림을 띄운다.
  */
 @Service
 public class LotteryService {
@@ -60,7 +61,7 @@ public class LotteryService {
 
     public LotteryService(JdbcClient db, BusinessOperations operations, JsonMapper json, PlatformTransactionManager txManager,
             com.ssafy.seoulisland.mail.MailService mail, com.ssafy.seoulisland.notice.GameNoticeService notices,
-            @Value("${app.lottery.draw-time:21:00}") LocalTime drawTime,
+            @Value("${app.lottery.draw-time:17:00}") LocalTime drawTime,
             @Value("${app.lottery.zone:Asia/Seoul}") ZoneId zone,
             @Value("${app.lottery.round-minutes:1440}") int roundMinutes) {
         if (roundMinutes < 1) throw new IllegalArgumentException("app.lottery.round-minutes 는 1 이상이어야 합니다.");
@@ -89,7 +90,26 @@ public class LotteryService {
         body.put("current", currentView(current, p));
         body.put("last", db.sql("SELECT id FROM lottery_rounds WHERE status='DRAWN' ORDER BY draw_at DESC LIMIT 1")
                 .query(UUID.class).optional().map(id -> drawnView(id, p)).orElse(null));
+        body.put("unclaimed", unclaimed(p));
         return body;
+    }
+
+    /** 아직 은행에서 받지 않은 당첨금: { total, tickets: [{ roundNo, rank, prize }] } (오래된 회차부터). */
+    private Map<String, Object> unclaimed(UUID p) {
+        var tickets = db.sql("""
+                SELECT r.round_no, t.match_count, t.prize FROM lottery_tickets t JOIN lottery_rounds r ON r.id = t.round_id
+                WHERE t.player_id=? AND t.prize > 0 AND t.claimed_at IS NULL ORDER BY r.draw_at, t.created_at, t.id
+                """).param(p).query((rs, i) -> {
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("roundNo", rs.getInt("round_no"));
+            t.put("rank", LotteryRules.rank(rs.getInt("match_count")));
+            t.put("prize", rs.getLong("prize"));
+            return t;
+        }).list();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("total", tickets.stream().mapToLong(t -> (long) t.get("prize")).sum());
+        m.put("tickets", tickets);
+        return m;
     }
 
     private Map<String, Object> rules() {
@@ -98,8 +118,8 @@ public class LotteryService {
         r.put("maxNumber", LotteryRules.MAX_NUMBER);
         r.put("ticketPrice", LotteryRules.TICKET_PRICE);
         r.put("maxTicketsPerRound", LotteryRules.MAX_TICKETS_PER_ROUND);
-        r.put("shares", Map.of("bank", LotteryRules.BANK_BPS / 100, "first", LotteryRules.FIRST_BPS / 100,
-                "second", LotteryRules.SECOND_BPS / 100, "third", LotteryRules.THIRD_BPS / 100));
+        r.put("firstPrize", LotteryRules.FIRST_PRIZE);
+        r.put("shares", Map.of("bank", LotteryRules.BANK_BPS / 100, "second", LotteryRules.SECOND_BPS / 100, "third", LotteryRules.THIRD_BPS / 100));
         r.put("roundMinutes", roundMinutes);
         return r;
     }
@@ -120,7 +140,7 @@ public class LotteryService {
             m.put("ticketCount", rs.getLong("tickets"));
             m.put("sales", sales);
             m.put("carryover", carry);
-            m.put("firstPrizePool", sales * LotteryRules.FIRST_BPS / 10_000 + carry);
+            m.put("firstPrize", LotteryRules.FIRST_PRIZE);
             m.put("myTickets", myTickets(round, p, false));
             return m;
         }).single();
@@ -129,7 +149,8 @@ public class LotteryService {
     private Map<String, Object> drawnView(UUID round, UUID p) {
         return db.sql("""
                 SELECT round_no, draw_at, drawn_at, seed, seed_hash, winning_numbers, sales, carryover,
-                       bank_cut, leftover, prizes_json::text AS prizes
+                       bank_cut, leftover, prizes_json::text AS prizes, picked_ticket_index,
+                       (SELECT count(*) FROM lottery_tickets t WHERE t.round_id = lottery_rounds.id) AS ticket_count
                 FROM lottery_rounds WHERE id = ?
                 """).param(round).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -144,13 +165,16 @@ public class LotteryService {
             m.put("bankCut", rs.getLong("bank_cut"));
             m.put("leftover", rs.getLong("leftover"));
             m.put("tiers", json.readTree(rs.getString("prizes")));
+            // 1등 표 고르기 검증용: pickIndex(seed, ticketCount) == pickedIndex 이고 당첨 번호 = 그 표의 번호
+            m.put("ticketCount", rs.getLong("ticket_count"));
+            m.put("pickedIndex", rs.getObject("picked_ticket_index"));
             m.put("myTickets", myTickets(round, p, true));
             return m;
         }).single();
     }
 
     private List<Map<String, Object>> myTickets(UUID round, UUID p, boolean drawn) {
-        return db.sql("SELECT id, numbers, match_count, prize FROM lottery_tickets WHERE round_id=? AND player_id=? ORDER BY created_at, id")
+        return db.sql("SELECT id, numbers, match_count, prize, claimed_at FROM lottery_tickets WHERE round_id=? AND player_id=? ORDER BY created_at, id")
                 .params(round, p).query((rs, i) -> {
                     Map<String, Object> t = new LinkedHashMap<>();
                     t.put("ticketId", rs.getObject("id"));
@@ -160,6 +184,7 @@ public class LotteryService {
                         t.put("matchCount", match);
                         t.put("rank", LotteryRules.rank(match));
                         t.put("prize", rs.getLong("prize"));
+                        t.put("claimed", rs.getObject("claimed_at") != null);
                     }
                     return t;
                 }).list();
@@ -209,6 +234,41 @@ public class LotteryService {
         });
     }
 
+    // --- 당첨금 받기 (은행 창구) -----------------------------------------------
+
+    /** 아직 받지 않은 당첨금을 한 번에 받는다. 같은 Idempotency-Key 로 다시 보내면 한 번만 들어간다. 받을 게 없으면 409. */
+    @Transactional
+    public BusinessOperations.Result claim(UUID account, String key) {
+        UUID p = player(account, true);
+        return operations.execute(p, "LOTTERY_CLAIM", key, "lottery:claim", 201, op -> {
+            record Won(UUID ticket, UUID round, int roundNo, long prize) {}
+            List<Won> won = db.sql("""
+                    SELECT t.id, t.round_id, r.round_no, t.prize FROM lottery_tickets t JOIN lottery_rounds r ON r.id = t.round_id
+                    WHERE t.player_id=? AND t.prize > 0 AND t.claimed_at IS NULL ORDER BY r.draw_at, t.id FOR UPDATE OF t
+                    """).param(p).query((rs, i) -> new Won(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3), rs.getLong(4))).list();
+            if (won.isEmpty()) throw new ApiProblem(409, "NOTHING_TO_CLAIM", "받을 로또 당첨금이 없어요.");
+            // 잠근 표만 (그사이 추첨이 끝난 표는 다음에 받는다)
+            db.sql("UPDATE lottery_tickets SET claimed_at=now() WHERE id = ANY(CAST(? AS uuid[]))").param(pgArray(won.stream().map(Won::ticket).toList())).update();
+            // 회차마다 원장 한 줄 (reason_id = 회차)
+            Map<UUID, Long> byRound = new LinkedHashMap<>();
+            for (Won w : won) byRound.merge(w.round(), w.prize(), Long::sum);
+            long after = 0, total = 0;
+            for (var e : byRound.entrySet()) {
+                after = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                        .params(e.getValue(), p).query(Long.class).single();
+                db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id) VALUES(?,?,?,?,'LOTTERY_PRIZE',?)")
+                        .params(UUID.randomUUID(), p, e.getValue(), after, e.getKey()).update();
+                total += e.getValue();
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("operationId", op);
+            body.put("claimed", total);
+            body.put("rounds", won.stream().map(Won::roundNo).distinct().toList());
+            body.put("coinBalance", after);
+            return body;
+        });
+    }
+
     // --- 추첨 ----------------------------------------------------------------
 
     /** 추첨 결과 한 회차 (섬 알림용). */
@@ -237,13 +297,19 @@ public class LotteryService {
         if (round.isEmpty()) return Optional.empty(); // 다른 인스턴스가 추첨 중이거나 이미 끝남
         int roundNo = (int) round.get()[0];
         Instant drawAt = ((OffsetDateTime) round.get()[1]).toInstant();
-        List<Integer> winning = LotteryRules.winningNumbers((String) round.get()[2]);
+        String seed = (String) round.get()[2];
         long carryover = (long) round.get()[3];
 
+        record Sold(UUID id, UUID player, long price, List<Integer> numbers) {}
+        List<Sold> sold = db.sql("SELECT id, player_id, price, numbers FROM lottery_tickets WHERE round_id=? ORDER BY created_at, id")
+                .param(id).query((rs, i) -> new Sold(rs.getObject("id", UUID.class), rs.getObject("player_id", UUID.class), rs.getLong("price"),
+                        numbers(rs, "numbers"))).list();
+        // 산 사람이 있으면 그중 한 장을 seed 로 골라 그 번호가 당첨 번호 → 1등이 꼭 나온다. 아무도 안 샀으면 당첨자 없음
+        Integer picked = sold.isEmpty() ? null : LotteryRules.pickIndex(seed, sold.size());
+        List<Integer> winning = picked == null ? LotteryRules.winningNumbers(seed) : sold.get(picked).numbers();
+
         record Ticket(UUID id, UUID player, long price, int match) {}
-        List<Ticket> tickets = db.sql("SELECT id, player_id, price, numbers FROM lottery_tickets WHERE round_id=? ORDER BY created_at, id")
-                .param(id).query((rs, i) -> new Ticket(rs.getObject("id", UUID.class), rs.getObject("player_id", UUID.class), rs.getLong("price"),
-                        LotteryRules.matches(numbers(rs, "numbers"), winning))).list();
+        List<Ticket> tickets = sold.stream().map(t -> new Ticket(t.id(), t.player(), t.price(), LotteryRules.matches(t.numbers(), winning))).toList();
         long sales = tickets.stream().mapToLong(Ticket::price).sum();
         int[] winners = new int[3];
         for (Ticket t : tickets) {
@@ -252,9 +318,8 @@ public class LotteryService {
         }
         LotteryRules.Split split = LotteryRules.split(sales, carryover, winners);
 
-        // 다음 회차(이월금 받을 곳)를 players 보다 먼저 잠근다
-        UUID next = nextRoundAfter(drawAt);
-        db.sql("SELECT id FROM lottery_rounds WHERE id=? FOR UPDATE").param(next).query(UUID.class).single();
+        // 추첨이 끝나면 바로 다음 회차가 있게 (이월은 없음)
+        nextRoundAfter(drawAt);
 
         Map<UUID, Long> prizeByPlayer = new LinkedHashMap<>();
         for (Ticket t : tickets) {
@@ -263,24 +328,12 @@ public class LotteryService {
             db.sql("UPDATE lottery_tickets SET match_count=?, prize=? WHERE id=?").params(t.match(), prize, t.id()).update();
             if (prize > 0) prizeByPlayer.merge(t.player(), prize, Long::sum);
         }
-        if (!prizeByPlayer.isEmpty()) {
-            List<UUID> locked = db.sql("SELECT id FROM players WHERE id = ANY(CAST(? AS uuid[])) ORDER BY id FOR UPDATE")
-                    .param(pgArray(prizeByPlayer.keySet())).query(UUID.class).list();
-            for (UUID p : locked) {
-                long prize = prizeByPlayer.get(p);
-                long after = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                        .params(prize, p).query(Long.class).single();
-                db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id) VALUES(?,?,?,?,'LOTTERY_PRIZE',?)")
-                        .params(UUID.randomUUID(), p, prize, after, id).update();
-            }
-        }
+        // 당첨금은 여기서 지갑에 넣지 않는다 — 은행에 와서 받는다 (claim)
         db.sql("""
                 UPDATE lottery_rounds SET status='DRAWN', sales=?, winning_numbers=CAST(? AS integer[]), prizes_json=CAST(? AS jsonb),
-                       bank_cut=?, leftover=?, drawn_at=now()
+                       bank_cut=?, leftover=?, picked_ticket_index=?, drawn_at=now()
                 WHERE id=?
-                """).params(sales, pgArray(winning), prizesJson(split), split.bankCut(), split.leftover(), id).update();
-        if (split.leftover() > 0)
-            db.sql("UPDATE lottery_rounds SET carryover=carryover+? WHERE id=?").params(split.leftover(), next).update();
+                """).params(sales, pgArray(winning), prizesJson(split), split.bankCut(), split.leftover(), picked, id).update();
         // 📱 표를 산 회원마다 메일 한 통 (같은 추첨 트랜잭션 · 회차마다 한 번)
         Map<UUID, int[]> byPlayer = new LinkedHashMap<>(); // [산 표, 당첨 표]
         for (Ticket t : tickets) {
@@ -294,7 +347,7 @@ public class LotteryService {
             boolean won = prize > 0;
             mail.send(p, com.ssafy.seoulisland.mail.MailService.Kind.LOTTERY_RESULT,
                     won ? "🎉 로또 " + roundNo + "회 당첨!" : "로또 " + roundNo + "회 결과",
-                    won ? c[0] + "장 중 " + c[1] + "장이 당첨돼서 " + prize + "냥이 들어왔어요. 당첨 번호 " + numbers
+                    won ? c[0] + "장 중 " + c[1] + "장이 당첨됐어요! 동글스울 은행에 가서 " + prize + "냥을 받아 가세요. 당첨 번호 " + numbers
                         : "아쉽게도 " + c[0] + "장 모두 당첨되지 않았어요. 당첨 번호 " + numbers,
                     Map.of("roundNo", roundNo, "numbers", winning, "tickets", c[0], "won", c[1], "prize", prize), "lotto:" + id);
         });
@@ -303,7 +356,7 @@ public class LotteryService {
         for (LotteryRules.Tier t : split.tiers()) {
             result.append(t.rank() == 1 ? " · " : ", ").append(t.rank()).append("등 ").append(t.winners()).append("명");
         }
-        if (split.leftover() > 0) result.append(" · 남은 ").append(split.leftover()).append("냥은 다음 회차로 넘어가요");
+        if (split.tiers().get(0).winners() > 0) result.append(" · 1등은 동글스울 은행에서 ").append(LotteryRules.FIRST_PRIZE).append("냥을 받아요");
         notices.post(com.ssafy.seoulisland.notice.GameNoticeService.Kind.LOTTO, "로또 " + roundNo + "회 추첨 결과", result.toString(),
                 Map.of("roundNo", roundNo, "numbers", winning, "winners", split.tiers().stream().map(LotteryRules.Tier::winners).toList()),
                 "lotto:" + roundNo);

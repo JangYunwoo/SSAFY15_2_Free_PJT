@@ -118,7 +118,7 @@ import { boatLegFor, boardMessage, boatGuideHud, boatGuideTarget } from './boatG
 import { buildBoatRoute, createBoatRouteGuide, BOAT_ROUTE_Y } from './boatRoute.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
-import { Lottery } from './lottery.js';
+import { Lottery, unclaimedText } from './lottery.js';
 import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
@@ -502,6 +502,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
         refreshSocial();
         void refreshNotices(); // 📢 섬에 없던 동안 온 게임 공지 → 들어오자마자 플레이 화면에
+        void checkLottoWins(); // 🎉 추첨 때 없었어도 안 받은 로또 당첨금이 있으면 들어오자마자 축하 알림
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
           const n = others.list.size;
@@ -572,8 +573,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (!Array.isArray(m.numbers)) return;
         // 당첨 번호는 게임 공지({ t:notice })로 따로 와서 플레이 화면에 뜸 (소리도 거기서)
         ui.set({ lottoDrawn: m.roundNo });
-        // 당첨금은 추첨할 때 서버가 바로 넣어 줌 → 냥 잔액을 다시 받아 옴
-        if (save.member && save.authenticated) walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+        // 당첨금은 바로 들어오지 않고 은행에서 받음 → 당첨됐으면 축하 알림
+        void checkLottoWins();
       },
       // 📢 게임 공지 (로또 추첨 · 상점 새 물건): 지금 섬에 있으면 바로 플레이 화면에
       notice: (m) => {
@@ -619,11 +620,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mail: (m) => {
         if (!m.mail) return;
         // 친구 신청 · 수락 · 꽃다발 · 베프는 friend 소식이 이미 팝업을 띄웠으니 한 번만
-        if (!m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); mailPopup(m.mail); }
+        // 로또 당첨 메일은 checkLottoWins 축하 알림이 대신 알림
+        const lottoWin = m.mail.kind === 'LOTTERY_RESULT' && m.mail.data?.prize > 0;
+        if (!lottoWin && !m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); mailPopup(m.mail); }
         ui.merge('social', { mail: (ui.get().social?.mail || 0) + 1 });
         socialEvent({ ...m, type: 'mail' });
         // 판매 · 당첨금 · 압류 정산은 냥이 바뀜 → 잔액 다시
-        const coinMail = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT', 'LOAN_FORECLOSED'].includes(m.mail.kind)
+        const coinMail = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOAN_FORECLOSED'].includes(m.mail.kind)
           || (m.mail.kind === 'ADMIN_NOTICE' && m.mail.data?.type === 'COIN');
         if (coinMail && save.member && save.authenticated)
           walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
@@ -760,9 +763,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if ((mode !== 'world' && mode !== 'interior') || photo) { noticeT = setTimeout(() => { noticeT = 0; pumpNotices(); }, 1000); return; }
     shownNotices.add(n.id);
     ui.set({ notices: rest });
-    sfx.gold(); toast(noticeText(n), NOTICE_MS);
-    if (save.member && save.authenticated) noticeApi.seen(n.id).catch(() => { /* 다음에 들어오면 다시 뜸 */ });
+    sfx.gold(); toast(n.local ? n.title : noticeText(n), NOTICE_MS);
+    if (!n.local && save.member && save.authenticated) noticeApi.seen(n.id).catch(() => { /* 다음에 들어오면 다시 뜸 */ });
     noticeT = setTimeout(() => { noticeT = 0; pumpNotices(); }, NOTICE_MS);
+  }
+  // 🎉 안 받은 로또 당첨금: 공지 줄에 축하 알림 한 번 (같은 당첨은 이번 접속에서 다시 띄우지 않음 · 은행에서 받으면 끝)
+  let lottoCheer = '';
+  async function checkLottoWins() {
+    if (!save.member || !save.authenticated) return;
+    const owner = save.playerId;
+    try {
+      const r = await lottery.load();
+      if (owner !== save.playerId) return;
+      const text = unclaimedText(r.unclaimed), key = `${owner}:${(r.unclaimed?.tickets || []).map((t) => t.roundNo).join(',')}`;
+      if (!text || key === lottoCheer) return;
+      lottoCheer = key;
+      ui.set({ notices: [...ui.get().notices, { id: `lotto-win:${key}`, local: true, title: text }] });
+      pumpNotices();
+    } catch { /* 다음에 들어올 때 다시 */ }
   }
   async function refreshNotices() {
     if (!save.member || !save.authenticated) return;
@@ -4562,6 +4580,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     inviteMyHome() { if (!housing.space) throw new Error('내 집 안에서 친구를 초대할 수 있어요'); return housing.invite(housing.space.spaceId); },
     revokeMyHomeInvites() { if (!housing.space) throw new Error('내 집 안에서 초대를 끊을 수 있어요'); return housing.revokeInvites(housing.space.spaceId); },
     loadLottery: () => lottery.load(),
+    async claimLottery() {
+      const r = await lottery.claim();
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.gold(); toast(`🎉 로또 당첨금 ${r.claimed.toLocaleString()}냥을 받았어요!`); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
+    },
     async buyLottery(roundNo, numbers) {
       if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인한 주민만 로또를 살 수 있어요'); return { ok: false }; }
       const r = await lottery.buy(roundNo, numbers);

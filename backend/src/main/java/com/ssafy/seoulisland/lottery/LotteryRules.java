@@ -15,26 +15,28 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * 동글스울 로또 규칙 (v1). 숫자를 바꾸려면 여기와 V19 의 ck_lottery_ticket_numbers 를 같이 고친다.
+ * 동글스울 로또 규칙 (v2). 숫자를 바꾸려면 여기와 V22 의 ck_lottery_ticket_numbers 를 같이 고친다.
  *
  * <ul>
  *   <li>1~20 중 서로 다른 4개를 고른다. 한 장 100냥, 한 회차에 한 사람 5장까지.</li>
- *   <li>판매금의 20% 는 은행 몫(아무에게도 지급하지 않음 = 냥이 줄어드는 곳).</li>
- *   <li>1등(4개) 40% + 이월금, 2등(3개) 25%, 3등(2개) 15%. 같은 등수끼리 똑같이 나누고 1냥 아래는 버림.</li>
- *   <li>당첨자가 없는 등수의 몫과 나누고 남은 자투리는 다음 회차 1등 이월금이 된다.</li>
+ *   <li>표를 산 사람이 있으면 1등이 꼭 나온다: 당첨 번호 = 팔린 표 중 seed 로 고른 한 장({@link #pickIndex})의 번호.</li>
+ *   <li>1등(4개)은 표마다 {@link #FIRST_PRIZE}냥 — 판매금과 상관없이 은행이 낸다.</li>
+ *   <li>2등(3개) 판매금의 25%, 3등(2개) 15% 를 같은 등수끼리 똑같이 나누고 1냥 아래는 버림.</li>
+ *   <li>나머지 판매금(60% + 당첨자 없는 등수 몫 + 자투리)과 예전 이월금은 은행 몫. 이월은 더 없다.</li>
  * </ul>
  *
- * 그래서 언제나 {@code 판매금 + 이월금 = 은행 몫 + 지급한 당첨금 + 다음 회차 이월금} 이다.
+ * 그래서 언제나 {@code 판매금 + 예전 이월금 + 은행이 낸 1등 당첨금 = 은행 몫 + 지급한 당첨금} 이다.
  */
 public final class LotteryRules {
     public static final int PICK = 4;
     public static final int MAX_NUMBER = 20;
     public static final long TICKET_PRICE = 100;
     public static final int MAX_TICKETS_PER_ROUND = 5;
+    /** 1등 당첨금 (표마다, 은행이 낸다). */
+    public static final long FIRST_PRIZE = 4000;
 
     /** 판매금에서 떼는 비율 (만분율). 합이 10000 이어야 한다. */
-    public static final int BANK_BPS = 2000;
-    public static final int FIRST_BPS = 4000;
+    public static final int BANK_BPS = 6000;
     public static final int SECOND_BPS = 2500;
     public static final int THIRD_BPS = 1500;
 
@@ -89,36 +91,43 @@ public final class LotteryRules {
         return List.copyOf(set);
     }
 
+    /** 팔린 표 count 장(created_at, id 순) 중 1등으로 고를 표의 순번. SHA-256("seed:pick") 앞 8자리 % count. */
+    public static int pickIndex(String seed, int count) {
+        if (count <= 0) throw new IllegalArgumentException("count");
+        return (int) (Long.parseLong(sha256Hex(seed + ":pick").substring(0, 8), 16) % count);
+    }
+
     // --- 당첨금 나누기 -------------------------------------------------------
 
     public record Tier(int rank, int match, long pool, int winners, long each) {}
 
     public record Split(long sales, long carryover, long bankCut, List<Tier> tiers, long paid, long leftover) {}
 
-    /** winners[0..2] = 1·2·3등 당첨 표 수. */
+    /** winners[0..2] = 1·2·3등 당첨 표 수. paid 는 1등(은행 부담)까지 합친 지급액, leftover 는 늘 0 (이월 없음). */
     public static Split split(long sales, long carryover, int[] winners) {
-        long bank = sales * BANK_BPS / 10_000;
         long[] pools = {
-            sales * FIRST_BPS / 10_000 + carryover,
+            FIRST_PRIZE * winners[0],
             sales * SECOND_BPS / 10_000,
             sales * THIRD_BPS / 10_000,
         };
         var tiers = new ArrayList<Tier>();
-        long paid = 0;
+        long paid = 0, paidFromSales = 0;
         for (int i = 0; i < 3; i++) {
-            long each = winners[i] > 0 ? pools[i] / winners[i] : 0;
-            paid += each * winners[i];
-            tiers.add(new Tier(i + 1, PICK - i, pools[i], winners[i], each));
+            long each = i == 0 ? FIRST_PRIZE : winners[i] > 0 ? pools[i] / winners[i] : 0;
+            long out = winners[i] > 0 ? each * winners[i] : 0;
+            paid += out;
+            if (i > 0) paidFromSales += out;
+            tiers.add(new Tier(i + 1, PICK - i, pools[i], winners[i], winners[i] > 0 ? each : 0));
         }
-        // 비율 버림 자투리 + 당첨자 없는 등수 몫 + 나누고 남은 몫 → 다음 회차 1등
-        long leftover = sales + carryover - bank - paid;
-        return new Split(sales, carryover, bank, List.copyOf(tiers), paid, leftover);
+        // 2·3등에 나가지 않은 판매금과 예전 이월금은 모두 은행 몫
+        long bank = sales + carryover - paidFromSales;
+        return new Split(sales, carryover, bank, List.copyOf(tiers), paid, 0);
     }
 
     // --- 추첨 시각 -----------------------------------------------------------
 
     /**
-     * now 보다 뒤인 가장 가까운 추첨 시각. drawTime(예: 21:00)을 기준으로 roundMinutes 간격.
+     * now 보다 뒤인 가장 가까운 추첨 시각. drawTime(예: 17:00)을 기준으로 roundMinutes 간격.
      * roundMinutes = 1440 이면 매일 drawTime, 10 이면 10분마다(개발용).
      */
     public static Instant nextDrawAfter(Instant now, LocalTime drawTime, ZoneId zone, int roundMinutes) {
