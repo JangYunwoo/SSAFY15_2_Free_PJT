@@ -4043,7 +4043,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
     },
-    saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
+    saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, playSeconds: save.member ? save.playSeconds || 0 : 0, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
     resizeHud() { sizeMinimap(); if (mode === 'world' && player) drawMinimap(); },
@@ -4066,7 +4066,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         openLogin: () => { ui.set({ exitConfirm: false, titleView: 'login' }); api.toTitle(); },
       });
     },
-    toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
+    toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); void save.refreshPlayTime().catch(() => {}); },
     openAuth() {
       const beginAuth = (runTransition = transition) => openAuthShortcut({
         stopQuest: () => quest.stop(), stopStory: () => story.stop(), click: () => sfx.click(),
