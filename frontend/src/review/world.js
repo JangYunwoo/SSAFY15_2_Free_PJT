@@ -79,6 +79,10 @@ export function spatialChunks(placements,cellSize=48){
  return [...cells.values()];
 }
 
+export function treeLodChanges(placements,states,camera,distance=38,changed=[]){
+ changed.length=0;for(let i=0;i<placements.length;i++){const p=placements[i],distant=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>distance?1:0;if(states[i]===distant)continue;states[i]=distant;changed.push(i);}return changed;
+}
+
 export function scatterChunks(group,geometry,material,placements,name){
  const meshes=[];
  for(const cell of spatialChunks(placements)){const mesh=new THREE.InstancedMesh(geometry,material,cell.placements.length);mesh.name=`${name}/cell-${cell.key}`;mesh.userData.spatialChunk=cell.key;
@@ -132,11 +136,11 @@ export async function createWorld(renderer,onProgress=()=>{},{populateLoot=true}
  if(environmentKit)for(const name of Object.keys(environmentKit.models).filter(n=>!n.endsWith('_lod1'))){
   const placed=layout.environment.placements.filter(p=>p.model===name);if(!placed.length)continue;
   const parts=instances(group,prototypes['env_'+name],placed,'environment/'+name);coverMeshes.push(...parts.filter(p=>!p.name.includes('leaves')));
-  if(name.endsWith('_tree')){const far=instances(group,prototypes['env_'+name+'_lod1'],placed,'environment/'+name+'/lod1');treeLayers.push({placed,near:parts,far});}
+  if(name.endsWith('_tree')){const far=instances(group,prototypes['env_'+name+'_lod1'],placed,'environment/'+name+'/lod1'),states=new Int8Array(placed.length);states.fill(-1);treeLayers.push({placed,near:parts,far,states,changed:[]});}
  }
  let lastEnvironmentUpdate=-Infinity;
  function updateEnvironment(camera){const now=performance.now();if(now-lastEnvironmentUpdate<350)return;lastEnvironmentUpdate=now;
-  for(const layer of treeLayers)for(const [parts,far]of [[layer.near,false],[layer.far,true]])for(const mesh of parts){layer.placed.forEach((p,i)=>{const distant=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>38;quaternion.setFromAxisAngle(UP,p.rotationY);matrix.compose(tmpPosition.set(p.x,p.y,p.z),quaternion,tmpScale.setScalar(distant===far?(p.scale||1):0)).multiply(mesh.userData.sourceMatrix);mesh.setMatrixAt(i,matrix);});mesh.instanceMatrix.needsUpdate=true;}
+  for(const layer of treeLayers){const changed=treeLodChanges(layer.placed,layer.states,camera,38,layer.changed);if(!changed.length)continue;const partial=changed.length<=8;for(const [parts,far]of [[layer.near,false],[layer.far,true]])for(const mesh of parts){mesh.instanceMatrix.clearUpdateRanges();for(const i of changed){const p=layer.placed[i];quaternion.setFromAxisAngle(UP,p.rotationY);matrix.compose(tmpPosition.set(p.x,p.y,p.z),quaternion,tmpScale.setScalar(layer.states[i]===(far?1:0)?(p.scale||1):0)).multiply(mesh.userData.sourceMatrix);mesh.setMatrixAt(i,matrix);if(partial)mesh.instanceMatrix.addUpdateRange(i*16,16);}mesh.instanceMatrix.needsUpdate=true;}}
  }
  const guns={};
  for(const category of ['pistol','rifle','shotgun']){
