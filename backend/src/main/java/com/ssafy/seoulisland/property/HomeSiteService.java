@@ -24,7 +24,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
  *       (FarmService 텃밭과 같은 방식). 그래서 판매 · 압류 · 무료 택시 · 입장 · 가구 배치는 기존 부동산 흐름 그대로다.</li>
  *   <li>놓기 · 옮기기 · 모양 · 색 바꾸기: 처음 놓기는 무료, 옮기면 이사비, 모양(박공집 · 둥근 오두막 · 비늘 지붕집) · 색만 바꾸면 색칠비 (shared/home-sites.json).
  *       서버가 다시 확인: 격자 · 칸 지도(빈 땅) · 지금 내 섬 위치 근처 · 다른 집과의 간격(advisory lock + 겹침 금지 제약).</li>
- *   <li>넓히기: 1~5단계 (4단계부터 2층집) — 한 단계씩, 낸 돈은 집값(필지 base_price · 담보 purchase_price)에 더해 판매 · 대출에 반영 (shared/home-sites.json levels).</li>
+ *   <li>넓히기: 1~5단계 (4단계부터 2층집) — 동글스울 부동산 건물 안(섬에 알린 장소 shop:realty)에서만 · 한 단계씩, 낸 돈은 집값(필지 base_price · 담보 purchase_price)에 더해 판매 · 대출에 반영 (shared/home-sites.json levels).</li>
  *   <li>섬의 모두가 본다: 공개 목록 + 바뀌면 커밋 뒤 섬 알림 {t:home}. 판매 · 압류로 집이 끝나면 {@link PropertyService#terminate} 가 내린다.</li>
  * </ul>
  * 잠금 순서: players → 부동산 owned_assets → home_placements(advisory lock) — 판매(players → 부동산)와 같은 방향.
@@ -32,6 +32,8 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 @Service
 public class HomeSiteService {
     public static final String PREFIX = "HOMESITE-";
+    /** 집 넓히기를 할 수 있는 곳: 동글스울 부동산 건물 안 (프론트 interiorPlace 'shop:realty') */
+    static final String REALTY = "shop:realty";
     private static final double EPS = 1e-6; // 저장 영역을 아주 조금 줄임: 딱 맞닿은 두 집(간격 정확히 gap)을 DB 겹침(&&, 경계 포함)이 막지 않게
 
     private final JdbcClient db;
@@ -225,6 +227,8 @@ public class HomeSiteService {
                 throw new ApiProblem(404, "PROPERTY_NOT_OWNED", "내 단독주택을 찾을 수 없어요.");
             if ((boolean) owned[2]) throw new ApiProblem(409, "PROPERTY_ALREADY_SOLD", "이미 팔렸거나 압류된 집이에요.");
             if (!"ACTIVE".equals(owned[1])) throw new ApiProblem(409, "PROPERTY_SUSPENDED", "지금은 쓸 수 없는 집이에요.");
+            if (!REALTY.equals(positions.placeOf(p)))
+                throw new ApiProblem(409, "NOT_AT_REALTY", "집 넓히기는 동글스울 부동산에서 할 수 있어요.");
             int now = (int) owned[5];
             if (now >= rules.maxLevel()) throw new ApiProblem(409, "HOME_MAX_LEVEL", "이미 가장 큰 집이에요.", Map.of("homeLevel", now, "maxLevel", rules.maxLevel()));
             if (level != now + 1) throw new ApiProblem(409, "HOME_LEVEL_CHANGED", "집 단계가 바뀌었어요. 다시 확인해 주세요.", Map.of("homeLevel", now));

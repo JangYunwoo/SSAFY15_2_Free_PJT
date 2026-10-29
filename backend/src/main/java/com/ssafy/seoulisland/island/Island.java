@@ -1925,6 +1925,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     @Override
+    public synchronized String placeOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) return r.place;
+        }
+        return null;
+    }
+
+    @Override
     public synchronized boolean drivingOf(UUID playerId) {
         for (Resident r : residents.values()) {
             if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {

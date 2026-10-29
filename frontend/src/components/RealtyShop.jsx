@@ -136,6 +136,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   const recolored = housePlacement && (look.style !== houseStyle(housePlacement.style) || look.roof !== housePlacement.roof || look.wall !== housePlacement.wall);
   const houseShort = HOME_RULES.price - player.coins;
   const houseLoan = !house && !atLimit && houseShort > 0 && houseShort <= Math.floor(HOME_RULES.price * LOAN_RATE); // 모자란 만큼 빌려서 사기
+  const atRealty = !remote && !!engine.atRealty?.(); // 집 넓히기는 동글스울 부동산 건물 안에서만 (폰 · 매물 건물 앞 X — 서버도 확인)
   const houseLevel = house?.homeLevel || 1, nextLevel = houseLevel < MAX_HOME_LEVEL ? homeLevel(houseLevel + 1) : null;
   const placeHouse = (moving) => { sfx.click(); onClose(); engine.startHomePlacement(house.propertyId, { ...look, level: houseLevel }, moving); };
   const roomText = (l) => `방 ${num(l.halfX * 2)} × ${num(l.halfZ * 2)}m${l.floors > 1 ? ' · 2층' : ''} · 가구 ${l.maxFurniture}개`;
@@ -160,6 +161,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
         {house && <small>🏗️ {houseLevel}단계 · {homeLevel(houseLevel).name} ({roomText(homeLevel(houseLevel))}){nextLevel
           ? <> · 다음 {nextLevel.level}단계 {nextLevel.name}: {roomText(nextLevel)}{nextLevel.floors > 1 && homeLevel(houseLevel).floors < 2 ? ' — 계단으로 오르는 2층이 생겨요' : ''}</>
           : ' · 가장 큰 집이에요'}</small>}
+        {house && nextLevel && !atRealty && <small>🏗️ 집 넓히기는 동글스울 부동산 건물 안에서 할 수 있어요</small>}
         {house && expanding && nextLevel && <small>넓히는 데 <i className="coin" />{num(nextLevel.price)} · 낸 돈은 집값에 더해져 팔 때 · 대출 받을 때 반영돼요 · 가구는 그대로예요</small>}
       </span>
       <span className="realty-actions">
@@ -180,7 +182,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
           <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || player.coins < HOME_RULES.moveFee} onClick={() => placeHouse(true)}>옮기기 · {num(HOME_RULES.moveFee)}냥</button>
           {house.spaceId && <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE'} onClick={() => act(() => engine.enterHome(house.spaceId))}>들어가기</button>}
         </>}
-        {house && nextLevel && (expanding
+        {house && nextLevel && atRealty && (expanding
           ? <>
             <button type="button" className="btn" disabled={busy} onClick={() => setExpanding(false)}>취소</button>
             <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE' || player.coins < nextLevel.price}

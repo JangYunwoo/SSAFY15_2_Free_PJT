@@ -1629,7 +1629,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
       canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name, homeLevel: r.homeLevel || 1,
       onLayout: (items) => housing.saveChecked(items) });
-    room.homeInfo = { ...r, exitLabel };
     if (exitLabel) for (const sp of room.spots) if (sp.kind === 'exit') sp.label = exitLabel;
     return room;
   }
@@ -1645,21 +1644,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const home = ui.get().home;
       if (home) ui.set({ home: { ...home, floor: room.floor } });
       toast(room.floor ? '2층이에요' : '1층이에요');
-    });
-  }
-  // 집을 넓혔을 때 그 집 안에 있으면: 가구 · 층은 그대로 두고 넓어진 방으로 다시 지음
-  function rebuildHomeRoom(propertyId, level) {
-    const old = interior;
-    if (!old || old.kind !== 'home' || !housing.active || String(old.propertyId) !== String(propertyId) || !old.homeInfo) return;
-    transition(async () => {
-      if (interior !== old) return;
-      old.cancelPlacing(); old.setEditMode(false);
-      const room = homeInterior({ ...old.homeInfo, homeLevel: level, items: old.layout }, old.homeInfo.exitLabel);
-      room.resize(innerWidth / innerHeight);
-      await warmUp(room.scene, room.camera);
-      if (interior !== old) return;
-      interior = room;
-      ui.set({ home: homeUi(room.homeInfo, room), propertyEditing: false, placing: null, shop: null });
     });
   }
   // ---------- 배치형 단독주택 (placedHomes.js · 규칙 homeSites.js) ----------
@@ -4616,13 +4600,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     rotateHomePlacement: () => rotateHomePlacement(),
     confirmHomePlacement: () => confirmHomePlacement(),
     cancelHomePlacement: () => cancelHomePlacement(true),
-    // 집 넓히기 (한 단계씩 · 값은 shared/home-sites.json levels) — 놓인 집이면 섬의 겉모습도 (4단계부터 2층), 그 집 안이면 방을 다시 지음
+    // 집 넓히기 (한 단계씩 · 값은 shared/home-sites.json levels) — 동글스울 부동산 건물 안에서만 (서버도 섬 장소 shop:realty 로 확인)
+    //  놓인 집이면 섬의 겉모습도 바뀜 (4단계부터 2층) · 넓어진 방은 다음에 들어갈 때부터
+    atRealty: () => mode === 'interior' && interior?.kind === 'realty',
     async expandHome(propertyId, level) {
+      if (mode !== 'interior' || interior?.kind !== 'realty') { sfx.miss(); toast('집 넓히기는 동글스울 부동산에서 할 수 있어요'); return { ok: false }; }
       const session = propertySession(), r = await housing.expandHome(propertyId, level);
       if (r.ok && isCurrentPropertySession(session)) {
         const h = placedHomes.list().find((it) => it.propertyId === propertyId);
         if (h && r.revision != null) placedHomes.put({ ...h, level: r.homeLevel, revision: r.revision });
-        rebuildHomeRoom(propertyId, r.homeLevel);
       }
       const info = homeLevel(level);
       return homeResult(r, r.ok ? `집을 넓혔어요! ${info.name}이 됐어요 (-${(r.price ?? info.price).toLocaleString()}냥)${info.floors > 1 && level === 4 ? ' · 계단으로 2층에 올라가 보세요' : ''}` : null, session);

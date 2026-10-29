@@ -12,6 +12,9 @@ public interface IslandPositions {
     /** 섬 지도 위(바깥) 위치 {x, z}. 섬에 접속해 있지 않거나 가게 · 집 · 미니게임 안이면 null */
     double[] outdoorPositionOf(UUID playerId);
 
+    /** 섬에 알린 지금 장소 (world · shop:<가게> · space:<공간 id> · mini:<게임> …). 섬에 접속해 있지 않으면 null */
+    String placeOf(UUID playerId);
+
     /** 현재 서버 동기화 상태에서 자동차를 직접 운전 중인지. */
     boolean drivingOf(UUID playerId);
 

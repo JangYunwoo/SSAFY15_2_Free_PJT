@@ -170,7 +170,7 @@ class HomeSitePostgresTest {
         long version = db.sql("SELECT layout_version FROM space_instances WHERE property_asset_id=?").param(home).query(Long.class).single();
         return code(() -> properties.saveLayout(w.account, space(home), version, List.of(new PropertyService.Placement("chair_wood", x, z, 0, floor))));
     }
-    String expand(Who w, UUID home, int level) { return code(() -> homes.expand(w.account, home, level, UUID.randomUUID().toString())); }
+    String expand(Who w, UUID home, int level) { positions.putPlace(w.player, "shop:realty"); return code(() -> homes.expand(w.account, home, level, UUID.randomUUID().toString())); }
 
     @Test void expandingGoesOneLevelAtATimeRaisesTheHouseValueAndWidensTheRoomUpToTwoFloors() {
         long all = rules.price;
@@ -210,6 +210,12 @@ class HomeSitePostgresTest {
     @Test void expandingNeedsTheCoinsAndOnlyWorksOnMyOwnHome() {
         Who w = member(rules.price), other = member(100_000);
         UUID home = buy(w);
+        for (String place : new String[] {"world", "space:" + space(home), "shop:bank"}) {
+            positions.putPlace(w.player, place);
+            assertThat(code(() -> homes.expand(w.account, home, 2, UUID.randomUUID().toString()))).as("부동산 밖 (" + place + ")").isEqualTo("NOT_AT_REALTY");
+        }
+        positions.clear(w.player);
+        assertThat(code(() -> homes.expand(w.account, home, 2, UUID.randomUUID().toString()))).as("섬에 없음").isEqualTo("NOT_AT_REALTY");
         assertThat(expand(w, home, 2)).isEqualTo("INSUFFICIENT_COIN");
         assertThat(expand(other, home, 2)).isEqualTo("PROPERTY_NOT_OWNED");
         assertThat(db.sql("SELECT home_level FROM space_instances WHERE property_asset_id=?").param(home).query(Integer.class).single()).isEqualTo(1);

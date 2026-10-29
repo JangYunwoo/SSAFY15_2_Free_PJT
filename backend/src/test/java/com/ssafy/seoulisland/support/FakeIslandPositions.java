@@ -19,6 +19,7 @@ public class FakeIslandPositions implements IslandPositions {
     private final Map<UUID, double[]> at = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> driving = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> walkingRevision = new ConcurrentHashMap<>();
+    private final Map<UUID, String> places = new ConcurrentHashMap<>();
     private final Island island;
 
     public FakeIslandPositions(Island island) { this.island = island; }
@@ -29,8 +30,11 @@ public class FakeIslandPositions implements IslandPositions {
         else driving.remove(playerId);
     }
 
-    /** 이 회원은 다시 진짜 섬 위치를 쓴다 (섬에 없으면 null). */
-    public void clear(UUID playerId) { at.remove(playerId); }
+    /** 섬에 알린 장소 (예: shop:realty) */
+    public void putPlace(UUID playerId, String place) { places.put(playerId, place); }
+
+    /** 이 회원은 다시 진짜 섬 위치 · 장소를 쓴다 (섬에 없으면 null). */
+    public void clear(UUID playerId) { at.remove(playerId); places.remove(playerId); }
 
     @Override
     public double[] outdoorPositionOf(UUID playerId) {
@@ -38,6 +42,7 @@ public class FakeIslandPositions implements IslandPositions {
         return p != null ? p.clone() : island.outdoorPositionOf(playerId);
     }
 
+    @Override public String placeOf(UUID playerId) { String p = places.get(playerId); return p != null ? p : island.placeOf(playerId); }
     @Override public boolean drivingOf(UUID playerId) { return driving.contains(playerId) || island.drivingOf(playerId); }
     @Override public long walkingRevisionOf(UUID playerId) { return walkingRevision.getOrDefault(playerId, island.walkingRevisionOf(playerId)); }
 

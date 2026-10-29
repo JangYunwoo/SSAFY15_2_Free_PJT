@@ -25,6 +25,7 @@ export const PROPERTY_MESSAGES = {
   HOME_PLACEMENT_BANNED: '운영 정책으로 지금은 집을 새로 놓을 수 없어요',
   HOME_LEVEL_CHANGED: '집 단계가 바뀌었어요. 다시 확인해 주세요',
   HOME_MAX_LEVEL: '이미 가장 큰 집이에요',
+  NOT_AT_REALTY: '집 넓히기는 동글스울 부동산에서 할 수 있어요',
   NOT_ON_ISLAND: '섬 바깥에 나와 있을 때 할 수 있어요',
   INVALID_HOME_SPOT: '집 자리를 다시 골라 주세요',
   INVALID_HOME_LOOK: '고를 수 없는 색이에요',

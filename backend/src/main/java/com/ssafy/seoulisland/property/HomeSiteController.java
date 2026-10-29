@@ -32,7 +32,8 @@ import org.springframework.web.bind.annotation.RestController;
  *                                                          409 HOME_SPOT_TAKEN | HOME_TOO_FAR | NOT_ON_ISLAND | HOME_PLACEMENT_BANNED{until} | PROPERTY_SUSPENDED | PROPERTY_ALREADY_SOLD · 404 PROPERTY_NOT_OWNED
  * POST /api/v1/me/properties/{propertyId}/home-expansion  Idempotency-Key, { level } → 200 { propertyId, homeLevel, price, coinBalance, revision }
  *                                                          level = 넓힐 단계 (지금 + 1) · 값은 shared/home-sites.json levels[level-1].price · 4단계부터 2층집
- *                                                          409 HOME_LEVEL_CHANGED{homeLevel} | HOME_MAX_LEVEL | PROPERTY_SUSPENDED | PROPERTY_ALREADY_SOLD · 422 INSUFFICIENT_COIN · 404 PROPERTY_NOT_OWNED
+ *                                                          동글스울 부동산 건물 안에서만 (섬에 알린 장소 shop:realty)
+ *                                                          409 NOT_AT_REALTY | HOME_LEVEL_CHANGED{homeLevel} | HOME_MAX_LEVEL | PROPERTY_SUSPENDED | PROPERTY_ALREADY_SOLD · 422 INSUFFICIENT_COIN · 404 PROPERTY_NOT_OWNED
  * </pre>
  */
 @RestController
