@@ -38,19 +38,23 @@ export const HOSTS = {
 
 export class Villager {
   // solid: 제자리에 부딪힘 판정을 둠 (걸어 다니는 NPC 는 끔 — 자기 길찾기가 막히지 않게)
-  constructor(world, def, x, z, face, { solid = true } = {}) {
+  //  y: 땅 대신 이 높이에 섬 (무대 위) · dance(av, dt, t, villager): 제자리 춤 (이태원 축제 삼바) · dress(av): 소품 붙이기
+  constructor(world, def, x, z, face, { solid = true, y = null, dance = null, dress = null } = {}) {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.7 }); // 내 캐릭터와 같은 키
     this.gy = (px, pz) => world.groundY?.(px, pz) || 0; // 언덕 위면 땅 높이에
-    this.av.root.position.set(x, this.gy(x, z), z);
+    this.y = y ?? this.gy(x, z); this.dance = dance;
+    this.av.root.position.set(x, this.y, z);
     this.av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 비율
     this.av.root.rotation.y = face;
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
+    dress?.(this.av);
     this.collider = solid ? { type: 'c', x, z, r: 0.45 * PERSON } : null;
     if (solid) world.addCollider(this.collider);
   }
   update(dt, t, p) {
+    if (this.dance) { this.dance(this.av, dt, t + this.ph, this); return; }
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;
     const yaw = near ? Math.atan2(p.x - this.x, p.z - this.z) : this.face;
     const close = p && Math.hypot(p.x - this.x, p.z - this.z) < 3;
@@ -74,6 +78,15 @@ export function buildVillagers(world) {
     const def = HOSTS[hostCode(it)];
     if (!def) continue;
     // 입구 옆 걸을 수 있는 자리 (돌아오는 자리·입구 바로 앞은 피함) · 차도 위·바로 옆은 먼저 피함 (차가 걸리지 않게)
+    // 자리를 정해 둔 주인 (hostAt: 이태원 축제 무대 위 삼바) · 말 걸기는 입구(it) 자리 그대로
+    if (it.hostAt) {
+      const { x, z, y, face, dance, dress } = it.hostAt;
+      const v = new Villager(world, def, x, z, face, { y, dance, dress });
+      world.villagers.push(v);
+      v.game = it.game; it.villager = v; it.hostSpot = { x, z };
+      it.host = def; it.title = it.label; it.label = `${def.name}에게 말 걸기 · ${it.title}`;
+      continue;
+    }
     let spot = null;
     // 그린 차도 경계에서 몸 반지름만큼 더 → 0.5칸(길가 소품과 같은 PROP_ROAD_EDGE) → 판정 칸만 → 아무 데나 순서로 자리를 찾음
     const roadOk = (x, z, edge) => edge === null || (!nearRoad(world.map, x, z, 0.6) && (!world.roadEdge || world.roadEdge(x, z) >= edge));
