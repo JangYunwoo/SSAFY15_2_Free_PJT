@@ -1632,6 +1632,11 @@ const HAIR = {
     line: hairLine({ front: 0.47, side: 0.75, back: 0.72, sideAt: BOWL_SIDE, backAt: [2.0, 2.6], tip: 0.012, k: 16, round: true }),
     off: hairOff({ top: 1.55, edgeF: 0.42, edgeS: 0.75, sideAt: BOWL_SIDE, pow: 2, bulge: 0.95, curl: 0.5, ridge: 0.02, k: 14 }),
   },
+  // 일자뱅 양갈래: 눈썹 바로 위 두꺼운 일자 앞머리(끝이 살짝 갈라짐) · 귀를 덮고 턱선 근처까지 내려오는 뾰족한 옆머리 · 목덜미 위 짧은 뒷머리 · 둥근 정수리
+  twintail: {
+    line: hairLine({ front: 0.47, side: 0.66, back: 0.68, sideAt: BOWL_SIDE, backAt: [2.0, 2.6], tip: 0.022, k: 7, ph: 0, round: true, tipS: 0.05 }),
+    off: hairOff({ top: 1.35, edgeF: 0.4, edgeS: 0.55, sideAt: BOWL_SIDE, pow: 2, bulge: 0.45, curl: 0.3, ridge: 0.04, k: 12 }),
+  },
   // 롱 스트레이트: 긴 머리처럼 옆으로 넘긴 앞머리 · 뒷머리가 어깨 한참 아래까지
   longStraight: {
     line: hairLine({ front: 0.3, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.5, sweep: 0.18 }),
@@ -1639,7 +1644,7 @@ const HAIR = {
   },
 };
 // 머리결 그림을 입히는 머리 모양 (값: 0 곧은 결 · 1 물결 결 · 'gloss' 가발처럼 반짝이는 결) · 나머지 머리는 색만
-const STRANDS = { rollcurl: 0, bubble: 0, longStraight: 0, wavy: 1, wavyFull: 1, bowlcut: 'gloss' };
+const STRANDS = { rollcurl: 0, bubble: 0, twintail: 0, longStraight: 0, wavy: 1, wavyFull: 1, bowlcut: 'gloss' };
 const strandMat = (c, st) => (STRANDS[st] === 'gloss' ? glossStrandMat(c, HAIR[st].line) : hairStrandMat(c, STRANDS[st]));
 // 웨이브 · 롱 스트레이트의 뒷머리 장막 (hairCurtain 옵션 · 긴 머리는 기본값)
 const CURTAINS = {
@@ -3194,6 +3199,16 @@ export class Avatar {
         add(braid, cone(14), strands, 0, -8.0, 0.45, 1.05, 1.7, 0.9); // 술: 아래로 갈수록 퍼짐
         add(braid, sph(14, 8), strands, 0, -8.85, 0.45, 1.05, 0.28, 0.9); // 술 끝을 둥글게
       }
+    } else if (st === 'twintail') {
+      // 일자뱅 양갈래: 귀보다 높은 머리 양옆에서 묶어(끈은 머리색 매듭 속) 바깥 위로 뻗었다가 아래로 떨어지는 짧은 다발 · 끝은 셋으로 갈라져 뾰족
+      const strands = hairStrandMat(h);
+      for (const sx of [-1, 1]) {
+        add(head, sph(18, 12), strands, sx * 5.0, hc + 3.0, -0.8, 1.35, 1.3, 1.3); // 묶은 자리 (머리 겉면에서 살짝 솟은 매듭)
+        [[0, 0, 1.0], [-0.6, -0.4, 0.8], [0.55, 0.45, 0.76]].forEach(([dx, dz, k], i) => add(head, taperTube(`twintail${sx}_${i}`, [
+          [sx * 5.3, hc + 3.1, -0.8], [sx * 7.4, hc + 4.0, -0.9 + dz * 0.3], [sx * 9.2, hc + 3.0, -1.0 + dz * 0.6],
+          [sx * (9.8 + dx * 0.4), hc + 0.4, -1.0 + dz], [sx * (9.6 + dx), hc - 2.4 - k * 0.8, -0.9 + dz * 1.4],
+        ], [1.3 * k, 1.6 * k, 1.5 * k, 1.05 * k, 0.08], 24, 12, true), strands, 0, 0, 0, 1));
+      }
     } else if (st === 'curly') {
       // 곱슬 뭉치: 아랫선 위로 올라가 모자 몸통 밖으로 비어져 나올 뭉치는 빼고 (모자 속), 밴드 아래 뭉치만
       const shown = (x, y, z, r) => {
@@ -3503,7 +3518,7 @@ export class Avatar {
       for (const sx of [-1.4, 1.4]) add(body, box(), c, sx, 5.2, 0, 0.5, 4.4, 7.8);
     } else if (it.style === 'hoops') {
       // 큼직한 은색 링 귀걸이: 귀를 덮는 머리(단발 · 긴 머리 · 곱슬)는 귀 앞쪽 턱선에 걸어 머리카락에 가려지지 않게
-      const human = look.type === 'human', front = human && ['bob', 'bowlcut', 'long', 'curly', 'wavy', 'wavyFull', 'longStraight', 'rollcurl'].includes(look.hairStyle);
+      const human = look.type === 'human', front = human && ['bob', 'bowlcut', 'long', 'curly', 'wavy', 'wavyFull', 'longStraight', 'rollcurl', 'twintail'].includes(look.hairStyle);
       const a = front ? 0.72 : 1.38, R = human ? 5.75 : this.P.head3[0] * 0.98, y = hc - (human ? (front ? 2.5 : 1.85) : 1.6);
       for (const sx of [-1, 1]) {
         const ring = add(head, torus(Math.PI * 2, 0.11), c, sx * R * Math.sin(a), y - 1.3, R * Math.cos(a) + 0.2, 1.3, 1.3, 1.3);
@@ -3713,7 +3728,8 @@ export function drawPortrait(lookIn, canvas, only = null) {
     ctx.fillStyle = look.hair;
     const st = look.hairStyle;
     if (st === 'long') ctx.fillRect(cx - r * 1.02, cy - r * 0.1, r * 2.04, r * 1.25);
-    if (st === 'bob' || st === 'bowlcut') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.85, cy + r * 0.2, r * 0.3, r * 0.6, 0, 0, 7); ctx.fill(); }
+    if (st === 'bob' || st === 'bowlcut' || st === 'twintail') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.85, cy + r * 0.2, r * 0.3, r * 0.6, 0, 0, 7); ctx.fill(); }
+    if (st === 'twintail') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 1.2, cy - r * 0.15, r * 0.26, r * 0.6, sx * -0.35, 0, 7); ctx.fill(); }
     if (st === 'buns') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.7, cy - r * 0.95, r * 0.36, 0, 7); ctx.fill(); }
     if (st === 'ponytail') { ctx.beginPath(); ctx.ellipse(cx + r * 1.0, cy - r * 0.1, r * 0.25, r * 0.55, -0.4, 0, 7); ctx.fill(); }
     if (CURTAINS[st]) { const w = st === 'wavyFull' ? 1.14 : 1.04; ctx.fillRect(cx - r * w, cy - r * 0.1, r * 2 * w, r * (st === 'longStraight' ? 1.5 : 1.35)); }
@@ -3727,7 +3743,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     const thin = look.hairStyle === 'buzz';
     ctx.beginPath(); ctx.arc(cx, cy - r * 0.05, r * 1.02, Math.PI * (thin ? 1.12 : 1.02), Math.PI * (thin ? 1.88 : 1.98)); ctx.fill();
     if (look.hairStyle === 'curly') for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(cx + (i - 3) * r * 0.32, cy - r * 0.85 - (i % 2) * r * 0.12, r * 0.24, 0, 7); ctx.fill(); }
-    if (look.hairStyle === 'bubble' || look.hairStyle === 'rollcurl') ctx.fillRect(cx - r * 0.95, cy - r * 0.55, r * 1.9, r * 0.32); // 일자 앞머리
+    if (look.hairStyle === 'bubble' || look.hairStyle === 'rollcurl' || look.hairStyle === 'twintail') ctx.fillRect(cx - r * 0.95, cy - r * 0.55, r * 1.9, r * 0.32); // 일자 앞머리
   }
   const hat = !only && look.hat !== 'none' ? (wearItem(look.hat) || null) : null;
   if (hat) {
