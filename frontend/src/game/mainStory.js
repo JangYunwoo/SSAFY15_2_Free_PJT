@@ -34,7 +34,7 @@ const COPY = {
   WALKING_CHALLENGE: '광화문광장에서 출발해 서울월드컵경기장, 은평한옥마을을 지나 부릉부릉 자동차 매장까지 두 발로 달려 보자. 바닥의 큰 원 안에 들어가면 저절로 체크되고 다음 길 안내가 이어져.',
   CREATE_FIRST_VEHICLE: '자동차 매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려. 직접 그림을 그리고 첫 자동차를 만들어 저장해 보자.',
   EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 동글스울에서 탈 차로 장착해 보자.',
-  GET_DRIVING_LICENSE: '운전면허시험장을 찾아가 면허를 발급받자.',
+  GET_DRIVING_LICENSE: '운전면허시험장 출발선에서 장내기능시험을 보자. 경사로·신호에서 멈추고 주차까지 하면 합격이야!',
   COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
   RECEIVE_FIRST_VEHICLE: '첫 레이스 보상인 거래 불가 중고차를 확인해 보자.',
   BUY_FIRST_HOME: '이제 서울에 정착할 차례야. 작은 집을 직접 구매해 봐.',
@@ -226,9 +226,9 @@ export class MainStory {
     }
     return this.flight;
   }
-  async mutate(method) {
+  async mutate(method, ...args) {
     const generation = this.generation; const version = ++this.requestVersion;
-    const snapshot = await this.api[method]();
+    const snapshot = await this.api[method](...args);
     if (generation !== this.generation || version !== this.requestVersion) return this.snapshot;
     return this.adopt(snapshot);
   }
@@ -238,7 +238,8 @@ export class MainStory {
   localNpcTalked() { return this.mutate('localNpcTalked'); }
   optIn() { return this.mutate('optIn'); }
   tutorial() { return this.mutate('tutorialComplete'); }
-  license() { return this.mutate('license'); }
+  /** 운전면허 장내기능시험 합격 신고 (licenseTestRun.js · 서버가 연 판 번호) */
+  license(attemptId) { return this.mutate('license', attemptId); }
   combineClues() { return this.mutate('combineClues'); }
   walkingChallenge() { return this.mutate('walkingChallenge'); }
   /** 김싸피 '나중에 진행할게' — 스토리 · 동행만 멈추고 자유 탐색 · 대화 · 해금 콘텐츠는 그대로 */
@@ -326,7 +327,7 @@ export class MainStory {
     if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 길 안내' });
     if (s.currentStep === 'CREATE_FIRST_VEHICLE') buttons.push({ action: 'main_story_create_vehicle', label: '자동차 그리기 시작' });
     if (s.currentStep === 'EQUIP_FIRST_VEHICLE') buttons.push({ action: 'main_story_equip_vehicle', label: '완성한 자동차 장착' });
-    if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 발급받기' });
+    if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 시험 보러 가기' });
     if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
       : s.assistLevel >= 1 ? '\n힌트: 지도 안개 경계를 따라가면 다음 발견 지점을 찾기 쉬워.' : '';

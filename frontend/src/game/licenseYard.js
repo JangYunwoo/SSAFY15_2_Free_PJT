@@ -20,6 +20,8 @@ export const CROSS = Object.freeze({ x: 47.5, z: -112.5, entryX: 53.2 });
 // 직각주차 T자 칸: 북쪽으로 가는 길(x 44) 서쪽 · 칸 폭 1.5 · 깊이 2.3
 export const PARKING = Object.freeze({ roadX: 44, x0: 40.6, x1: 42.9, zs: [-116.2, -117.8, -119.4], w: 1.5 });
 export const LINES = Object.freeze({ start: { x: 47.5, z: -99 }, finish: { x: 43.4, z: -94.5 }, accel: [36, 42] });
+// 종료 앞 속도 제한 구간 (LINES.accel 사이 · 표지판 숫자 · 면허 시험 판정 licenseTest.js)
+export const SPEED_LIMIT_KMH = 20;
 
 // 가운데 선 그리기: 시작점 · 진행 방향에서 직선(L) · 굽이(A: 반지름, 각도 + 왼쪽) · S자(S: 길이, 좌우 폭)를 차례로
 //  섬 좌표는 북쪽이 -z → 왼쪽으로 꺾기 = 화면에서 반시계
