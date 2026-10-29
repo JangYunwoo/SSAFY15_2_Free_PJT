@@ -107,7 +107,12 @@ public class PlaceDiscoveryService {
         db.sql("""
                 INSERT INTO player_place_discoveries(player_id,place_code,discovery_source,source_ref)
                 SELECT ?,place_code,?,? FROM story_discoverable_places WHERE place_code=?
-                ON CONFLICT(player_id,place_code) DO NOTHING
+                ON CONFLICT(player_id,place_code) DO UPDATE
+                  SET discovery_source=EXCLUDED.discovery_source,source_ref=EXCLUDED.source_ref,discovered_at=now()
+                WHERE player_place_discoveries.discovered_at < COALESCE((
+                    SELECT started_at FROM main_story_progress
+                     WHERE player_id=EXCLUDED.player_id AND status='ACTIVE'
+                ), player_place_discoveries.discovered_at)
                 """).params(playerId, source, ref, code).update();
     }
 

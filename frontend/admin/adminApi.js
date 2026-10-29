@@ -150,6 +150,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     setPlayerTitle: (id, body) => call('PUT', `/admin/players/${id}/title`, body),
     removePlayerTitle: (id, reason) => call('DELETE', `/admin/players/${id}/title`, { reason }),
     renamePlayer: (id, body) => call('PATCH', `/admin/players/${id}/nickname`, body),
+    restartMainStory: (id, chapter, reason) => call('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }),
 
     seasons: () => call('GET', '/admin/race-seasons'),
     createSeason: (body) => call('POST', '/admin/race-seasons', body),

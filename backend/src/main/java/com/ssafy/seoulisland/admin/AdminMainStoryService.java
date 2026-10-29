@@ -1,0 +1,150 @@
+package com.ssafy.seoulisland.admin;
+
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Administrator-only main-story inspection and restart operations. */
+@Service
+public class AdminMainStoryService {
+    private static final Map<Integer, String> START_STEPS = Map.of(
+            1, "ARRIVE_GWANGHWAMUN",
+            2, "TRY_DELIVERY",
+            3, "WALKING_CHALLENGE",
+            4, "BUY_FIRST_HOME",
+            5, "CREATE_2D_DESIGN",
+            6, "COMBINE_CLUES");
+
+    private final JdbcClient db;
+    private final AdminAuditLog audit;
+
+    public AdminMainStoryService(JdbcClient db, AdminAuditLog audit) {
+        this.db = db;
+        this.audit = audit;
+    }
+
+    public record RestartRequest(Integer chapter, String reason) {}
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> state(UUID playerId) {
+        return db.sql("""
+                SELECT current_chapter,current_step,status,max_reached_chapter,
+                       consecutive_failures,assist_level,started_at,completed_at
+                  FROM main_story_progress WHERE player_id=?
+                """).param(playerId).query((rs, n) -> {
+                    Map<String, Object> state = new LinkedHashMap<>();
+                    state.put("currentChapter", rs.getInt("current_chapter"));
+                    state.put("currentStep", rs.getString("current_step"));
+                    state.put("status", rs.getString("status"));
+                    state.put("maxReachedChapter", rs.getInt("max_reached_chapter"));
+                    state.put("consecutiveFailures", rs.getInt("consecutive_failures"));
+                    state.put("assistLevel", rs.getInt("assist_level"));
+                    state.put("startedAt", rs.getTimestamp("started_at").toInstant().toString());
+                    Timestamp completed = rs.getTimestamp("completed_at");
+                    state.put("completedAt", completed == null ? null : completed.toInstant().toString());
+                    return state;
+                }).optional().orElse(null);
+    }
+
+    @Transactional
+    public Map<String, Object> restart(UUID adminPlayerId, UUID playerId, RestartRequest input, String ip) {
+        if (input == null || input.chapter() == null || !START_STEPS.containsKey(input.chapter())) {
+            throw new ApiProblem(400, "INVALID_STORY_CHAPTER", "재시작 차수는 1~6 중에서 선택해 주세요.");
+        }
+        String reason = input.reason() == null ? "" : input.reason().strip();
+        if (reason.isEmpty() || reason.length() > 500) {
+            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
+        }
+
+        Progress before = db.sql("""
+                SELECT story_version,status,current_chapter,current_step,max_reached_chapter,
+                       consecutive_failures,assist_level,started_at,completed_at
+                  FROM main_story_progress WHERE player_id=? FOR UPDATE
+                """).param(playerId).query((rs, n) -> new Progress(
+                    rs.getInt("story_version"), rs.getString("status"), rs.getInt("current_chapter"),
+                    rs.getString("current_step"), rs.getInt("max_reached_chapter"),
+                    rs.getInt("consecutive_failures"), rs.getInt("assist_level"),
+                    rs.getTimestamp("started_at").toInstant(),
+                    rs.getTimestamp("completed_at") == null ? null : rs.getTimestamp("completed_at").toInstant()))
+                .optional().orElseThrow(() -> new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다."));
+
+        int chapter = input.chapter();
+        if (chapter > before.maxReachedChapter()) {
+            throw new ApiProblem(409, "STORY_CHAPTER_NOT_REACHED", "아직 도달하지 않은 차수로 재시작할 수 없습니다.",
+                    Map.of("requestedChapter", chapter, "maxReachedChapter", before.maxReachedChapter()));
+        }
+
+        int deletedSteps = db.sql("""
+                DELETE FROM main_story_step_completions
+                 WHERE player_id=? AND story_version=? AND chapter>=?
+                """).params(playerId, before.storyVersion(), chapter).update();
+        int deletedAcknowledgements = db.sql("""
+                DELETE FROM main_story_completion_acknowledgements
+                 WHERE player_id=? AND story_version=? AND chapter>=?
+                """).params(playerId, before.storyVersion(), chapter).update();
+
+        if (chapter == 1) {
+            db.sql("DELETE FROM player_place_discoveries WHERE player_id=?").param(playerId).update();
+            db.sql("DELETE FROM player_map_exploration_cells WHERE player_id=?").param(playerId).update();
+            db.sql("""
+                    INSERT INTO player_place_discoveries(player_id,place_code,discovery_source,source_ref)
+                    SELECT ?,place_code,'STORY','ADMIN_RESTART' FROM story_discoverable_places WHERE place_code='gwanghwamun'
+                    ON CONFLICT(player_id,place_code) DO NOTHING
+                    """).param(playerId).update();
+        }
+
+        Instant restartedAt = db.sql("""
+                UPDATE main_story_progress
+                   SET status='ACTIVE',current_chapter=?,current_step=?,consecutive_failures=0,assist_level=0,
+                       started_at=now(),completed_at=NULL,updated_at=now()
+                 WHERE player_id=? RETURNING started_at
+                """).params(chapter, START_STEPS.get(chapter), playerId)
+                .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
+
+        Map<String, Object> previousState = previousState(before);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("operation", "MAIN_STORY_RESTART");
+        payload.put("playerId", playerId.toString());
+        payload.put("previousState", previousState);
+        payload.put("selectedChapter", chapter);
+        payload.put("deletedStepCompletions", deletedSteps);
+        payload.put("deletedAcknowledgements", deletedAcknowledgements);
+        payload.put("deletedCompletionRecords", deletedSteps + deletedAcknowledgements);
+        payload.put("restartedAt", restartedAt.toString());
+        audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_RESTART", "PLAYER", playerId.toString(),
+                reason, payload, null, ip));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("playerId", playerId);
+        result.put("previousState", previousState);
+        result.put("selectedChapter", chapter);
+        result.put("deletedStepCompletions", deletedSteps);
+        result.put("deletedAcknowledgements", deletedAcknowledgements);
+        result.put("deletedCompletionRecords", deletedSteps + deletedAcknowledgements);
+        result.put("mainStory", state(playerId));
+        return result;
+    }
+
+    private static Map<String, Object> previousState(Progress p) {
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("status", p.status());
+        state.put("currentChapter", p.currentChapter());
+        state.put("currentStep", p.currentStep());
+        state.put("maxReachedChapter", p.maxReachedChapter());
+        state.put("consecutiveFailures", p.consecutiveFailures());
+        state.put("assistLevel", p.assistLevel());
+        state.put("startedAt", p.startedAt().toString());
+        state.put("completedAt", p.completedAt() == null ? null : p.completedAt().toString());
+        return state;
+    }
+
+    private record Progress(int storyVersion, String status, int currentChapter, String currentStep,
+                            int maxReachedChapter, int consecutiveFailures, int assistLevel,
+                            Instant startedAt, Instant completedAt) {}
+}

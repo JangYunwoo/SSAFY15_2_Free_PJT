@@ -48,11 +48,14 @@ public class AdminPlayerController {
     private final AdminGuard admins;
     private final AdminPlayerService players;
     private final AdminActionService actions;
+    private final AdminMainStoryService mainStory;
 
-    public AdminPlayerController(AdminGuard admins, AdminPlayerService players, AdminActionService actions) {
+    public AdminPlayerController(AdminGuard admins, AdminPlayerService players, AdminActionService actions,
+                                 AdminMainStoryService mainStory) {
         this.admins = admins;
         this.players = players;
         this.actions = actions;
+        this.mainStory = mainStory;
     }
 
     @GetMapping("/api/v1/admin/players")
@@ -73,6 +76,14 @@ public class AdminPlayerController {
     public Map<String, Object> detail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         admins.require(me.accountId());
         return players.detail(id);
+    }
+
+    @PostMapping("/api/v1/admin/players/{id}/main-story/restart")
+    public Map<String, Object> restartMainStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                                @RequestBody(required = false) AdminMainStoryService.RestartRequest body,
+                                                HttpServletRequest request) {
+        admins.require(me.accountId());
+        return mainStory.restart(me.playerId(), id, body, request.getRemoteAddr());
     }
 
     public record Reveal(String reason) {}

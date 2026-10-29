@@ -42,15 +42,17 @@ public class AdminPlayerService {
     private final MailService mail;
     private final JsonMapper json;
     private final ObjectProvider<Island> island;
+    private final AdminMainStoryService mainStory;
 
     public AdminPlayerService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
-                              JsonMapper json, ObjectProvider<Island> island) {
+                              JsonMapper json, ObjectProvider<Island> island, AdminMainStoryService mainStory) {
         this.island = island;
         this.db = db;
         this.operations = operations;
         this.audit = audit;
         this.mail = mail;
         this.json = json;
+        this.mainStory = mainStory;
     }
 
     /** 목록 거르기: 기본 활성 계정 · 지금 접속 · 최근 7일 가입 · 베타 테스터 · 관리자 · 정지 · 삭제 · 전체 기록. */
@@ -185,6 +187,7 @@ public class AdminPlayerService {
                         "colorTarget", rs.getString("color_target"),
                         "effect", rs.getString("effect"),
                         "updatedAt", rs.getTimestamp("updated_at").toInstant().toString())).optional().orElse(null));
+        p.put("mainStory", mainStory.state(playerId));
 
         p.put("ledger", db.sql("""
                 SELECT id, amount, balance_after, reason_type, created_at FROM coin_transactions

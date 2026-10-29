@@ -66,7 +66,7 @@ public class StoryProgressionService {
                 rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
                 rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
                 db.sql("""
-                        UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY',
+                        UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
                           consecutive_failures=0,assist_level=0,updated_at=now()
                          WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
                         """).param(playerId).update();
@@ -229,7 +229,7 @@ public class StoryProgressionService {
         completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", vehicle == null
                 ? Map.of("rewardDisabled", true) : Map.of("ownedAssetId", vehicle.toString()));
         db.sql("""
-                UPDATE main_story_progress SET current_chapter=4,current_step='BUY_FIRST_HOME',
+                UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='BUY_FIRST_HOME',
                   consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=3
                 """).param(playerId).update();
     }
@@ -277,7 +277,7 @@ public class StoryProgressionService {
                 completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
                 completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
                 rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-                db.sql("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
+                db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
                         .param(playerId).update();
                 // 1차 메인 완료: C급 전체 해금 + 스토리 체험 보상 (같은 트랜잭션, reward_code 로 한 번만)
                 rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
@@ -325,7 +325,7 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "BUILD_NPC_AFFECTION")) {
                 rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
-                db.sql("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN',updated_at=now() WHERE player_id=? AND current_chapter=4")
+                db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='CREATE_2D_DESIGN',updated_at=now() WHERE player_id=? AND current_chapter=4")
                         .param(playerId).update();
                 // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
                 rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
@@ -363,12 +363,13 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "FULFILL_NPC_COMMISSION")) {
                 rewardTreasure(playerId, 5, "SEOUL_TREASURE_5");
-                db.sql("UPDATE main_story_progress SET current_chapter=6,current_step='COMBINE_CLUES',updated_at=now() WHERE player_id=? AND current_chapter=5")
+                db.sql("UPDATE main_story_progress SET current_chapter=6,max_reached_chapter=GREATEST(max_reached_chapter,6),current_step='COMBINE_CLUES',updated_at=now() WHERE player_id=? AND current_chapter=5")
                         .param(playerId).update();
                 p = progress(playerId);
             }
         }
-        if (p != null && p.chapter() == 6 && hasStep(playerId, "COMBINE_CLUES") && exploredFinalLandmarks(playerId)) {
+        if (p != null && p.chapter() == 6 && hasStep(playerId, "COMBINE_CLUES")
+                && exploredFinalLandmarks(playerId, p.startedAt())) {
             completeStep(playerId, 6, "EXPLORE_FINAL_LANDMARK", Map.of("verifiedBy", "player_place_discoveries"));
             rewardTreasure(playerId, 6, "SEOUL_TREASURE_6");
             completeStep(playerId, 6, "UNLOCK_SECRET_STUDIO", Map.of("unlocks", "SECRET_STUDIO,DEMO_DAY"));
@@ -492,8 +493,8 @@ public class StoryProgressionService {
     }
 
     private void setStep(UUID playerId, int chapter, String step) {
-        db.sql("UPDATE main_story_progress SET current_chapter=?,current_step=?,consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter<=?")
-                .params(chapter, step, playerId, chapter).update();
+        db.sql("UPDATE main_story_progress SET current_chapter=?,max_reached_chapter=GREATEST(max_reached_chapter,?),current_step=?,consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter<=?")
+                .params(chapter, chapter, step, playerId, chapter).update();
     }
     private void setStepIf(UUID playerId, String expected, String next) {
         db.sql("UPDATE main_story_progress SET current_step=?,consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=1 AND current_step=?")
@@ -560,7 +561,9 @@ public class StoryProgressionService {
         return db.sql("SELECT max(completed_at) FROM main_story_step_completions WHERE player_id=? AND chapter=?")
                 .params(id, previousChapter).query((rs, n) -> {
                     Timestamp value = rs.getTimestamp(1);
-                    return value == null ? fallback : value.toInstant();
+                    if (value == null) return fallback;
+                    Instant completedAt = value.toInstant();
+                    return completedAt.isAfter(fallback) ? completedAt : fallback;
                 }).single();
     }
     private boolean hasHome(UUID id, Instant since) { return db.sql("""
@@ -636,10 +639,10 @@ public class StoryProgressionService {
               FROM main_story_step_completions
              WHERE player_id=? AND story_version=1 AND step_code=?
             """).params(field, id, step).query(UUID.class).optional().orElse(null); }
-    private boolean exploredFinalLandmarks(UUID id) { return db.sql("""
+    private boolean exploredFinalLandmarks(UUID id, Instant since) { return db.sql("""
             SELECT count(*) >= 6 AND bool_or(place_code='namsan')
-              FROM player_place_discoveries WHERE player_id=?
-            """).param(id).query(Boolean.class).single(); }
+              FROM player_place_discoveries WHERE player_id=? AND discovered_at>=?
+            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private int chapter(UUID id) { return db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?").param(id).query(Integer.class).single(); }
     private Progress progress(UUID id) { return db.sql("SELECT current_chapter,current_step,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant())).optional().orElse(null); }
