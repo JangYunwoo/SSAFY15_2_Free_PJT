@@ -534,7 +534,6 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #pad .pad-view button:focus-visible { outline: 3px solid #db9b35; outline-offset: 2px; }
 @media (max-height: 520px) { #pad .pad-view { bottom: auto; top: calc(50% - 27px); right: calc(100% + 72px); } } /* 가로 휴대폰: 위가 모자라 ⚡ 왼쪽에 */
 @media (hover: hover) and (pointer: fine) { #pad { display: none; } }
-#hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--panel); border-radius: 24px; padding: 18px 28px; font-size: 20px; box-shadow: var(--shadow-lg); text-align: center; line-height: 1.6; }
 /* 🧭 첫 산책 안내 · 처음 보는 기능 사용법 (TutorialCard) — 왼쪽 위 메뉴 아래 (.hud-tl 열 안: 메뉴를 펼치면 아래로 밀림) */
 .tutorial-card { width: min(360px, calc(var(--hud-width, 100vw) - 40px)); background: var(--panel); color: var(--ink); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 14px 18px 12px; pointer-events: auto; z-index: 2; }
 .tutorial-card h2 { margin: 2px 0 6px; font-size: 21px; font-weight: var(--weight); display: flex; align-items: center; gap: 10px; }
@@ -1965,7 +1964,7 @@ p.mail-attach { margin: 4px auto 0; display: inline-block; font-size: 14px; padd
   .wd-grid.items { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 }
 /* 옷장을 보는 동안은 장소 이름표 · 이름표 · 첫 안내를 숨겨 주민이 잘 보이게 */
-body:has(#shopPanel.wardrobe) #nameTags, body:has(#shopPanel.wardrobe) #hint { display: none; }
+body:has(#shopPanel.wardrobe) #nameTags { display: none; }
 /* 차고(내 차 만들기·꾸미기)를 여는 동안은 휴대폰 버튼이 창 아래 버튼을 가리지 않게 숨김 (닫기·Esc 로 나감) */
 body:has(#garage) #phoneBtn { display: none; }
 
