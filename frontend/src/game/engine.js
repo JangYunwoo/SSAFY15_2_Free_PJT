@@ -1341,6 +1341,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     focusGame(canvas);
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
+    if (it.sub) dialog.sub = it.sub; // 이름 옆 작은 설명 (시험관 박문기: 전 무도 심판 · 현 운전면허 시험관)
     const lookCode = it.llm || (it.kind === 'minigame' && it.resident) || null;
     const rangiMember = it.llm === 'rangi' && save.member && save.authenticated;
     if (rangiMember) mainStory.setOwner(save.playerId);
