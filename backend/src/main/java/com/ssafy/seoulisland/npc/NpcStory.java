@@ -226,7 +226,9 @@ final class NpcStory {
         put(m, 3, "GET_DRIVING_LICENSE", "장내기능시험", null, "도봉 운전면허시험장에서 합격하기");
         put(m, 3, "COMPLETE_FIRST_RACE", "첫 레이스", null, "도봉 레이싱 센터에서 카트 한 판 완주하기");
         put(m, 3, "RECEIVE_FIRST_VEHICLE", "첫 레이스 선물", null, "부릉부릉 자동차 매장에서 선물 받기");
-        put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글스울 부동산에서 집 사기");
+        put(m, 4, "CONSULT_REALTOR", "몽실 집 상담", "서울 온 이유", "광화문 복덕방 몽실 사장과 상담하기");
+        put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글스울 부동산에서 대출 100냥 이상 끼고 집 사기");
+        put(m, 4, "REPAY_STORY_LOAN", "첫 대출 상환", "서울 온 이유", "은행에서 집 대출을 한 번 갚기");
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
         put(m, 4, "TALK_WITH_AI_NPC", "김싸피와 수다", null, "김싸피에게 직접 질문하기");
         put(m, 4, "BUILD_NPC_AFFECTION", "주민 부탁", null, "주민 부탁 하나 완료하기");

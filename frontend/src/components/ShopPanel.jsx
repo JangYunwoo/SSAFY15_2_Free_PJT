@@ -15,6 +15,7 @@ import FishMarket from './FishMarket.jsx';
 import CasinoExchange from './CasinoExchange.jsx';
 import MarketBooth from './MarketBooth.jsx';
 import HomeDecorShop from './HomeDecorShop.jsx';
+import { mainStory } from '../game/mainStory.js';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -90,6 +91,7 @@ function LoanTab({ engine, player }) {
   if (state.loading) return <p className="shop-empty">대출 창구를 여는 중이에요…</p>;
   if (!state.data) return <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>;
   const { rules, loans, collateral, overdue } = state.data, now = Date.now() + state.skew;
+  const storyStep = mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot?.currentChapter === 4 ? mainStory.snapshot.currentStep : null;
   const act = async (fn) => { if (busy) return; setBusy(true); try { if ((await fn())?.ok) await reload(); } finally { setBusy(false); } };
   const pick = collateral.find((c) => c.propertyId === house) || collateral[0];
   const limit = pick?.cashLimit || 0, want = Math.max(0, Math.floor(Number(amount) || 0));
@@ -97,6 +99,8 @@ function LoanTab({ engine, player }) {
   return (
     <div className="loan">
       <p className="shop-desc">하루 이자 {rules.dailyRatePct}% (남은 원금에 붙어요) · {rules.termDays}일 안에 갚기 · 그 뒤 {rules.graceDays}일 안에도 못 갚으면 담보 집이 압류돼요. 한 집으로 집값의 {rules.ltvPct}%까지 빌릴 수 있어요.{rules.dayMinutes !== 1440 && ` (시험용: 하루 = ${rules.dayMinutes}분)`}</p>
+      {storyStep === 'BUY_FIRST_HOME' && <p className="loan-warn">이미 마련한 집을 담보로 100냥 이상 빌린 뒤 한 번 갚으면 4장 집 대출 연습을 이어갈 수 있어요.</p>}
+      {storyStep === 'REPAY_STORY_LOAN' && <p className="loan-warn">스토리에서 받은 집 대출을 원하는 만큼 한 번 갚아 주세요. 전부 갚지 않아도 완료돼요.</p>}
       {overdue && <p className="loan-warn">⚠️ 연체 중인 대출이 있어요. 압류되기 전에 갚아 주세요. 연체 중에는 새로 빌릴 수 없어요.</p>}
       <div className="loan-list">
         {loans.length ? loans.map((l) => {
@@ -129,8 +133,8 @@ function LoanTab({ engine, player }) {
             <select value={pick.propertyId} onChange={(e) => setHouse(e.target.value)}>
               {collateral.map((c) => <option key={c.propertyId} value={c.propertyId}>{c.name} (빚 {c.outstanding.toLocaleString()} · 한도 {c.cashLimit.toLocaleString()})</option>)}
             </select>
-            <input type="number" min={rules.minCash} max={limit} value={amount} onChange={(e) => setAmount(e.target.value)} />
-            <button type="button" className="btn green" disabled={busy || overdue || active.length >= rules.maxActive || want < rules.minCash || want > limit} onClick={() => act(() => engine.takeCashLoan(pick.propertyId, want))}>빌리기</button>
+            <input type="number" min={storyStep === 'BUY_FIRST_HOME' ? 100 : rules.minCash} max={limit} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <button type="button" className="btn green" disabled={busy || overdue || active.length >= rules.maxActive || want < (storyStep === 'BUY_FIRST_HOME' ? 100 : rules.minCash) || want > limit} onClick={() => act(() => engine.takeCashLoan(pick.propertyId, want))}>빌리기</button>
           </div>
           <small className="loan-hint">{rules.minCash}~{Math.min(rules.maxCash, limit).toLocaleString()}냥 · 하루 이자 약 {Math.ceil((want * rules.dailyRatePct) / 100)}냥 · 동시에 {rules.maxActive}건까지 ({active.length}건 빌리는 중)</small>
         </>}

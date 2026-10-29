@@ -503,10 +503,48 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void phaseFourConsultationStoresReasonAndOnlyAQualifiedMortgagePurchaseCounts() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='CONSULT_REALTOR' WHERE player_id=?", playerId);
+        profiles.consultRealtor(playerId, new StoryProfileService.RealtorRequest("FRESH_START", null));
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+        assertThat(profiles.get(playerId)).containsEntry("reason", "새 출발");
+
+        UUID home = ownedHome();
+        // 현금으로 산 집과 100냥 미만 대출은 신규 스토리 구매로 인정하지 않는다.
+        mortgage(home, 99, true);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+
+        UUID storyLoan = mortgage(home, 100, true);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("PLACE_FIRST_FURNITURE");
+        jdbc.update("UPDATE main_story_progress SET current_step='REPAY_STORY_LOAN' WHERE player_id=?", playerId);
+        UUID repay = operation("LOAN_REPAY", "story-repay-" + storyLoan);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?, -1,0,'LOAN_REPAY',?,?)",
+                UUID.randomUUID(), playerId, storyLoan, repay);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
+    }
+
+    @Test
+    void phaseFourLegacyHomeUsesCashMortgageAndDoesNotMoveLaterChaptersBack() {
+        UUID home = ownedHome();
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TALK_WITH_AI_NPC' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUY_FIRST_HOME')", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+        mortgage(home, 100, true);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+        mortgage(home, 100, false);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("PLACE_FIRST_FURNITURE");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_2D_DESIGN");
+    }
+
+    @Test
     void phaseFourRequiresASuccessfulAiResidentConversationBeforeARequest() {
         // 집 초대 단계는 빠졌음: 그 단계에 머물던 계정도 가구 배치 뒤 AI 대화 단계로 넘어감
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='INVITE_NPC_HOME' WHERE player_id=?", playerId);
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUY_FIRST_HOME'),(?,1,4,'PLACE_FIRST_FURNITURE')", playerId, playerId);
+        UUID home = ownedHome();
+        mortgage(home, 100, true);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'CONSULT_REALTOR'),(?,1,4,'BUY_FIRST_HOME'),(?,1,4,'PLACE_FIRST_FURNITURE'),(?,1,4,'REPAY_STORY_LOAN')", playerId, playerId, playerId, playerId);
         jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'rangi','오래된 김싸피 대화',1,now()-interval '1 day')", playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
         jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'haechi','서울 생활이 궁금해요',1,now())", playerId);
@@ -608,6 +646,35 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,?,?,repeat('0',64),'COMMITTED')",
                 id, playerId, type, key);
         return id;
+    }
+
+    private UUID ownedHome() {
+        UUID asset = UUID.randomUUID();
+        UUID parcel = jdbc.queryForObject("""
+                SELECT pp.id FROM property_parcels pp
+                 WHERE pp.property_class IN ('HOME','APARTMENT','OFFICETEL')
+                   AND NOT EXISTS(SELECT 1 FROM property_instances pi WHERE pi.parcel_id=pp.id AND pi.released_at IS NULL)
+                 ORDER BY pp.id LIMIT 1
+                """, UUID.class);
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status,tradable) VALUES (?,'PROPERTY',?,'ACTIVE',FALSE)", asset, playerId);
+        jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES (?,?, 'HOME',1000)", asset, parcel);
+        return asset;
+    }
+
+    private UUID mortgage(UUID home, long amount, boolean purchaseInSameOperation) {
+        UUID loan = UUID.randomUUID();
+        UUID op = operation(purchaseInSameOperation ? "LOAN_MORTGAGE" : "LOAN_CASH", "story-loan-" + loan);
+        jdbc.update("""
+                INSERT INTO loans(id,player_id,kind,collateral_asset_id,principal,principal_left,daily_rate_bps,accrued_until,due_at,foreclose_at,business_operation_id)
+                VALUES (?,?,?,?,?,?,100,now(),now()+interval '14 days',now()+interval '21 days',?)
+                """, loan, playerId, purchaseInSameOperation ? "MORTGAGE" : "CASH", home, amount, amount, op);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES (?,?,?,?, 'LOAN_DISBURSE',?,?,?)",
+                UUID.randomUUID(), playerId, amount, amount, loan, op, purchaseInSameOperation ? "LOAN_CREDIT" : "PRIMARY");
+        if (purchaseInSameOperation) {
+            jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?, -1000,0,'PROPERTY_BUY',?,?)",
+                    UUID.randomUUID(), playerId, home, op);
+        }
+        return loan;
     }
 
     private UUID acceptedMinigame(String gameId, String inputMode) {

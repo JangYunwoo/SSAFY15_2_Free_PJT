@@ -52,7 +52,7 @@ public class StoryProfileService {
         m.put("rest", 20);
         m.put("food", 20);
         m.put("dream", 20);
-        m.put("reason", 20);
+        m.put("reason", 30);
         m.put("travel", 20);
         return Map.copyOf(m);
     }
@@ -63,6 +63,15 @@ public class StoryProfileService {
     }
 
     public record ReunionRequest(String nickname, String memoryChoice, String memoryText, Boolean skip) {}
+    public record RealtorRequest(String reasonChoice, String reasonText) {}
+
+    private static final Map<String, String> REASON_CHOICES = Map.of(
+            "FRESH_START", "새 출발",
+            "WORK", "일",
+            "DREAM", "꿈",
+            "FOLLOW_FRIEND", "친구 따라",
+            "CURIOUS", "그냥 궁금해서",
+            "NONE", "말 안 할래");
 
     private final JdbcClient db;
     private final ObjectMapper json;
@@ -128,6 +137,25 @@ public class StoryProfileService {
             write(playerId, set, List.of());
         }
         progression.completedReunion(playerId, skip);
+        return get(playerId);
+    }
+
+    /** 4장 몽실 상담: 고정 선택지 또는 직접 입력한 서울 온 이유를 저장하고 단계를 함께 끝낸다. */
+    @Transactional
+    public Map<String, Object> consultRealtor(UUID playerId, RealtorRequest req) {
+        if (req == null) throw invalid("reason", "서울에 온 이유를 골라 주세요.");
+        String reason;
+        if (!blank(req.reasonText())) {
+            reason = clean("reason", req.reasonText());
+        } else {
+            reason = REASON_CHOICES.get(req.reasonChoice());
+            if (reason == null) throw invalid("reasonChoice", "모르는 선택지예요.");
+        }
+        ObjectNode set = json.createObjectNode();
+        set.put("reason", reason);
+        set.put("realtorConsulted", true);
+        write(playerId, set, List.of());
+        progression.completedRealtorConsultation(playerId, reason);
         return get(playerId);
     }
 

@@ -38,6 +38,7 @@ import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import MainStoryCard from './MainStoryCard.jsx';
 import StoryReunion from './StoryReunion.jsx';
+import StoryRealtorConsultation from './StoryRealtorConsultation.jsx';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 
@@ -271,6 +272,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {!firstTutorial && <TutorialCard engine={engine} />}
         {!firstTutorial && account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
         {!firstTutorial && <StoryReunion engine={engine} />}
+        {!firstTutorial && <StoryRealtorConsultation engine={engine} />}
         {!firstTutorial && <OnboardingCard engine={engine} />}
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
