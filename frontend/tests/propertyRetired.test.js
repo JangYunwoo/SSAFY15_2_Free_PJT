@@ -16,8 +16,8 @@ test('retired garages and workshops keep their buildings but lose the for-sale p
   try {
   const world = { scene: new THREE.Scene(), interactables: [], signSpots: [], landmarkPins: [], addCollider() {}, groundY: () => 0 };
   buildPropertyBuildings(world);
-  assert.deepEqual(world.interactables.map((it) => it.parcelCode), ['JONGNO-301']);
-  assert.deepEqual(world.landmarkPins.map((p) => p.id), ['property-JONGNO-301']);
+  assert.deepEqual(world.interactables.map((it) => it.parcelCode), [], '하늘아파트를 없애서 분양 중인 섬 위 매물 건물은 없음');
+  assert.deepEqual(world.landmarkPins.map((p) => p.id), []);
   assert.equal(world.scene.children.filter((c) => c.name?.startsWith('property-')).length, PROPERTY_LOTS.length, '건물은 모두 남음');
   } finally { globalThis.document = previous; }
 });

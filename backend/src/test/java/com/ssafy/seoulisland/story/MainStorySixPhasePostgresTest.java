@@ -400,6 +400,45 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void drivingLicenseNeedsAServerIssuedTestFinishedInTheYardWhileDriving() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='GET_DRIVING_LICENSE' WHERE player_id=?", playerId);
+        // 시험 없이 받아 둔 예전 면허만으로는 메인 미션 면허 단계가 넘어가지 않는다
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?) ON CONFLICT(player_id) DO NOTHING", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
+        assertThatThrownBy(() -> progression.passLicenseTest(playerId, null)).hasMessageContaining("코스를 완주");
+
+        positions.put(playerId, 0, 0);
+        assertThatThrownBy(() -> progression.startLicenseTest(playerId)).hasMessageContaining("출발선");
+        positions.put(playerId, 47.5, -99);
+        var tooFast = progression.startLicenseTest(playerId);
+        positions.putDriving(playerId, true);
+        assertThatThrownBy(() -> progression.passLicenseTest(playerId, tooFast.attemptId())).hasMessageContaining("다시 달려");
+        assertThat(jdbc.queryForObject("SELECT reject_reason FROM driving_license_tests WHERE id=?", String.class, tooFast.attemptId())).isEqualTo("too_fast");
+        assertThatThrownBy(() -> progression.passLicenseTest(playerId, tooFast.attemptId())).hasMessageContaining("이미 끝난");
+
+        var walked = progression.startLicenseTest(playerId);
+        jdbc.update("UPDATE driving_license_tests SET started_at=now()-interval '40 seconds' WHERE id=?", walked.attemptId());
+        positions.putDriving(playerId, false);
+        assertThatThrownBy(() -> progression.passLicenseTest(playerId, walked.attemptId())).hasMessageContaining("직접 운전");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
+
+        var first = progression.startLicenseTest(playerId);
+        var second = progression.startLicenseTest(playerId);
+        assertThat(jdbc.queryForObject("SELECT status FROM driving_license_tests WHERE id=?", String.class, first.attemptId())).isEqualTo("ABANDONED");
+        jdbc.update("UPDATE driving_license_tests SET started_at=now()-interval '70 seconds' WHERE id=?", second.attemptId());
+        positions.putDriving(playerId, true);
+        positions.put(playerId, 43.4, -94.5);
+        progression.passLicenseTest(playerId, second.attemptId());
+        progression.passLicenseTest(playerId, second.attemptId()); // 응답을 못 받고 다시 보낸 신고
+
+        var after = story.get(playerId);
+        assertThat(after.currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+        assertThat(after.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("GET_DRIVING_LICENSE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_driving_licenses WHERE player_id=?", Integer.class, playerId)).isEqualTo(1);
+        positions.putDriving(playerId, false);
+    }
+
+    @Test
     void phaseFourRequiresASuccessfulAiResidentConversationBeforeARequest() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TALK_WITH_AI_NPC' WHERE player_id=?", playerId);
         jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'INVITE_NPC_HOME')", playerId);

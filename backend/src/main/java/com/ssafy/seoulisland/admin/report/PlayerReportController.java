@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 🚨 주민 신고 (회원만). 기존 디자인 신고 {@code POST /api/v1/reports} 와 다른 경로 (admin-console eng review E4).
  *
  * <pre>
- * POST /api/v1/player-reports  {targetPublicId | targetPlayerId, reason: ABUSE|SPAM|SCAM|INAPPROPRIATE|OTHER, note?}
+ * POST /api/v1/player-reports  {targetPublicId | targetPlayerId, reason: ABUSE|SPAM|SCAM|INAPPROPRIATE|OTHER, note?, messageAt?}
  *      → 201 {id, merged}. 시간당 10건(429) · 자기 자신 409 · 10분 안 같은 사람은 합침. 증거는 서버가 붙인다
  * </pre>
  */

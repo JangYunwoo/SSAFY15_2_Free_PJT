@@ -3,6 +3,7 @@
   "tiers": [
     {
       "id": "silver",
+      "unlockLevel": 1,
       "name": "Z 카트",
       "car": "카트",
       "body": "kart",
@@ -18,6 +19,7 @@
     },
     {
       "id": "gold",
+      "unlockLevel": 2,
       "name": "투어링 클래스",
       "car": "투어링카",
       "body": "gt4",
@@ -33,6 +35,7 @@
     },
     {
       "id": "platinum",
+      "unlockLevel": 4,
       "name": "GT3 클래스",
       "car": "GT3",
       "body": "gt3",
@@ -48,6 +51,7 @@
     },
     {
       "id": "diamond",
+      "unlockLevel": 6,
       "name": "F1",
       "car": "F1",
       "body": "f1",

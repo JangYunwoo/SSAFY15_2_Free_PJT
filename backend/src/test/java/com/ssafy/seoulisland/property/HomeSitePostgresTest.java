@@ -77,6 +77,8 @@ class HomeSitePostgresTest {
         assertThat(db.sql("SELECT sale_status FROM property_parcels pp JOIN property_instances pi ON pi.parcel_id=pp.id WHERE pi.owned_asset_id=?").param(home).query(String.class).single())
                 .as("다시 분양되지 않게").isEqualTo("DISABLED");
         assertThat(code(() -> homes.purchase(w.account, "gold", "cream", "bad-look"))).isEqualTo("INVALID_HOME_LOOK");
+        assertThat(code(() -> homes.purchase(w.account, "#FF00AA", "cream", "bad-hex"))).as("직접 고른 색은 #rrggbb 소문자만").isEqualTo("INVALID_HOME_LOOK");
+        assertThat(rules.validLook("#ff00aa", "#0a0b0c")).as("아무 색이나").isTrue();
     }
 
     @Test void placingChecksIslandPresenceDistanceBuildableLandAndGrid() {

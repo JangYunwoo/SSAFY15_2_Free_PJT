@@ -1,6 +1,7 @@
 // ============================================================
 //  배치형 단독주택 — 섬 위 집 그리기 · 충돌체 · 문 앞 E · 놓을 자리 미리보기 (서버 GET /home-sites · 섬 알림 {t:'home'})
 //  모양 세 가지(박공집 · 둥근 오두막 · 비늘 지붕집, shared/home-sites.json styles) · 지붕 · 벽 색은 주인이 고름 · 앞마당 팻말 "OO의 집"
+//  - 문 앞 E: 내 집이면 들어가기 · 남의 집이면 구경하기 (로그인한 누구나) · 앞마당 오른쪽 우체통 E: 방명록 (남의 집 쓰기 · 내 집 받은 편지)
 //  자리 규칙은 homeSites.js (칸 지도는 shared/home-buildable.json — 서버와 같은 파일)
 //  - 집 자리(앞마당 포함)의 나무는 숨기고 나무 충돌체도 치움 → 집이 사라지면 되살림
 //  - 집이 수백 채여도 가볍게: 같은 모양 · 색 조합의 집은 InstancedMesh 하나로 그림 (그리기 호출 = 쓰인 조합 수)
@@ -16,6 +17,7 @@ import MASK_JSON from '../../../shared/home-buildable.json' with { type: 'json' 
 export const HOME_MASK = decodeMask(MASK_JSON);
 const W = 4.4, D = 3.4;                    // 몸통 충돌 상자 (세 모양 모두 대략 이 안: 문 쪽 앞 칸 · 기둥만 조금 나옴)
 const SIGN = { x: -1.95, y: 0.8, z: 2.4, w: 1.1, h: 0.3 }; // 앞마당 왼쪽 팻말 (세 모양 같은 자리)
+const MAILBOX = { x: 2.2, z: 2.5, r: 1.1 };                 // 앞마당 오른쪽 우체통 (세 모양 같은 자리 · E 로 방명록)
 const GLASS = '#bfe3f2';
 const SHOW_R = 110, SIGN_IN = 40, SIGN_OUT = 60, DOOR_R = 30;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -199,9 +201,20 @@ function shell(style, roof, wall) {
   const M = new Merger();
   (BUILD[style] || gableHouse)(M, roofHex(roof), wallHex(wall));
   for (const s of [-1, 1]) M.cyl(0.05, 0.05, SIGN.y + SIGN.h / 2 + 0.1, '#8a6446', SIGN.x + s * 0.5, (SIGN.y + SIGN.h / 2 + 0.1) / 2, SIGN.z - 0.06, 8); // 팻말 기둥
+  mailbox(M);
   const g = M.geometry();
   shells.set(key, g);
   return g;
+}
+// 우체통: 나무 기둥 · 빨간 둥근 지붕 통 · 앞쪽 투입구 · 옆 노란 깃발
+function mailbox(M) {
+  const { x, z } = MAILBOX, red = '#e0574f';
+  M.cyl(0.05, 0.06, 0.86, '#8a6446', x, 0.43, z, 8);
+  M.box(0.36, 0.26, 0.52, red, x, 0.98, z);
+  arch(M, red, x, 1.11, z, 0.18, 0.52);
+  M.box(0.22, 0.04, 0.02, '#5a2623', x, 1.04, z + 0.27);
+  M.box(0.03, 0.26, 0.04, '#8a8a8a', x + 0.2, 1.08, z - 0.12);
+  M.box(0.03, 0.1, 0.16, '#f4c64e', x + 0.2, 1.17, z - 0.04);
 }
 const wood = () => toonMat('#e9b98f');
 // 간판(앞마당 팻말 글씨판)은 집 인스턴스와 따로 섬에 놓음 (집 행렬로 옮김)
@@ -257,9 +270,12 @@ export class PlacedHomes {
     const near = this.px == null || Math.hypot(h.x - this.px, h.z - this.pz) < SHOW_R;
     const collider = bodyRect(h); w.addCollider(collider);
     const door = homeDoor(h.x, h.z, h.rot);
-    const interaction = { x: door.x, z: door.z, r: 1.5, kind: 'placedHome', hidden: this.px != null && Math.hypot(h.x - this.px, h.z - this.pz) > DOOR_R, propertyId: h.propertyId, ownerName: h.ownerName, ret: [door.retX, door.retZ], retYaw: door.retYaw, label: '' };
-    w.interactables.push(interaction);
-    const entry = { data: h, key: lookKey(h.style, h.roof, h.wall), matrix, near, sign: null, collider, interaction, trees: this.hideTrees(homeRect(h.x, h.z, h.rot)) };
+    const far = this.px != null && Math.hypot(h.x - this.px, h.z - this.pz) > DOOR_R;
+    const interaction = { x: door.x, z: door.z, r: 1.5, kind: 'placedHome', hidden: far, propertyId: h.propertyId, spaceId: h.spaceId || null, ownerName: h.ownerName, ret: [door.retX, door.retZ], retYaw: door.retYaw, label: '' };
+    const box = homePoint(h.x, h.z, h.rot, MAILBOX.x * HOME_RULES.scale, MAILBOX.z * HOME_RULES.scale);
+    const post = { x: box.x, z: box.z, r: MAILBOX.r, kind: 'homeMailbox', hidden: far, propertyId: h.propertyId, ownerName: h.ownerName, label: '' };
+    w.interactables.push(interaction, post);
+    const entry = { data: h, key: lookKey(h.style, h.roof, h.wall), matrix, near, sign: null, collider, interaction, post, trees: this.hideTrees(homeRect(h.x, h.z, h.rot)) };
     this.items.set(h.propertyId, entry);
     this.label(entry);
     if (!this.defer) this.rebuild();
@@ -269,7 +285,7 @@ export class PlacedHomes {
     const w = this.world;
     disposeSign(e.sign);
     w.removeCollider(e.collider);
-    const i = w.interactables.indexOf(e.interaction); if (i >= 0) w.interactables.splice(i, 1);
+    for (const it of [e.interaction, e.post]) { const i = w.interactables.indexOf(it); if (i >= 0) w.interactables.splice(i, 1); }
     this.restoreTrees(e.trees);
     this.items.delete(id);
     if (!this.defer) this.rebuild();
@@ -301,17 +317,20 @@ export class PlacedHomes {
     this.batches.set(key, { mesh, cap });
     return mesh;
   }
-  /** 내 부동산 목록에서 내 배치형 단독주택 (문 앞 E: 내 집이면 들어가기) */
+  /** 내 부동산 목록에서 내 배치형 단독주택 (문 앞 E: 내 집이면 들어가기 · 남의 집이면 구경하기) */
   setMine(mineItems = []) {
     this.mine = new Map(mineItems.filter((m) => m.homeSite).map((m) => [String(m.propertyId), m.spaceId]));
     for (const e of this.items.values()) this.label(e);
   }
   label(e) {
     const mine = this.mine.has(e.data.propertyId);
-    e.interaction.mine = mine;
-    e.interaction.label = mine ? '내 집 들어가기' : `${e.data.ownerName}님의 집`;
+    e.interaction.mine = e.post.mine = mine;
+    e.interaction.label = mine ? '내 집 들어가기' : `${e.data.ownerName}님의 집 구경하기`;
+    e.post.label = mine ? '📮 내 우체통 · 받은 방명록' : `📮 ${e.data.ownerName}님 우체통 · 방명록 쓰기`;
   }
-  spaceOf(id) { return this.mine.get(id) || null; }
+  spaceOf(id) { return this.mine.get(id) || this.items.get(id)?.data.spaceId || null; }
+  /** 문 앞 E 자리 ({ ret: [x, z], retYaw } · 나오면 여기) */
+  doorOf(id) { return this.items.get(id)?.interaction || null; }
   list() { return [...this.items.values()].map((e) => e.data); }
 
   // ---------- 나무 숨기기 ----------
@@ -346,7 +365,7 @@ export class PlacedHomes {
     for (const e of this.items.values()) {
       const d = Math.hypot(e.data.x - px, e.data.z - pz), near = d < SHOW_R;
       if (near !== e.near) { e.near = near; changed = true; }
-      e.interaction.hidden = d > DOOR_R;
+      e.interaction.hidden = e.post.hidden = d > DOOR_R;
       if (!e.sign && d < SIGN_IN) { e.sign = signMesh(`${e.data.ownerName}의 집`, e.matrix); this.world.scene.add(e.sign); }
       else if (e.sign && d > SIGN_OUT) { disposeSign(e.sign); e.sign = null; }
     }
@@ -368,7 +387,7 @@ export class PlacedHomes {
       }
     }
     // 문 · 입구 같은 상호작용 자리(다른 집 문 포함)가 집 자리에 걸리면 안 됨
-    if (w.interactables.some((it) => !it.hidden && it !== own?.interaction && inRect(rect, it.x, it.z, 1))) return 'BLOCKED';
+    if (w.interactables.some((it) => !it.hidden && it !== own?.interaction && it !== own?.post && inRect(rect, it.x, it.z, 1))) return 'BLOCKED';
     return null;
   }
   showGhost(x, z, rot, look, ok) {

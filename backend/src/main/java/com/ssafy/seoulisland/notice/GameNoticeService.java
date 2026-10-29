@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.island.IslandBroadcast;
+import com.ssafy.seoulisland.mvp.ApiProblem;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>공지를 올리면 섬에 있는 모두에게 { t:notice, notice } 가 <b>커밋된 뒤</b> 간다. 섬에 없던 회원은 다음에 들어와서
  * {@link #pending} 으로 밀린 공지를 받는다. 회원이 플레이 화면에서 [확인] 하면 {@link #seen} 으로 커서를 옮긴다.
+ * 폰 공지 앱의 읽음 · 안 읽음({@link #read} · {@link #readAll})은 메일처럼 공지마다 따로 남는다 (커서와 별개).
  */
 @Service
 public class GameNoticeService {
@@ -60,20 +62,65 @@ public class GameNoticeService {
         return true;
     }
 
-    /** 공지 기록: 최근 30개씩 (before 를 주면 그보다 앞) → { items, more } */
+    /**
+     * 공지 기록: 최근 30개씩 (before 를 주면 그보다 앞) → { items, more }.
+     * 회원(me)이면 공지마다 read 와 안 읽은 수 unread 도 (메일처럼, 가입 전 공지는 읽은 것으로)
+     */
     @Transactional(readOnly = true)
-    public Map<String, Object> list(Long before) {
+    public Map<String, Object> list(Long before, UUID me) {
         List<Map<String, Object>> items = new ArrayList<>(db.sql("""
-            SELECT id, kind, title, body, data::text AS data, created_at FROM game_notices
-            WHERE CAST(:before AS BIGINT) IS NULL OR id < :before
-            ORDER BY id DESC LIMIT :limit
-            """).param("before", before).param("limit", PAGE + 1).query(this::row).list());
+            SELECT n.id, n.kind, n.title, n.body, n.data::text AS data, n.created_at,
+                   (r.notice_id IS NOT NULL OR n.created_at <= p.created_at) AS read
+              FROM game_notices n
+              LEFT JOIN players p ON p.id = CAST(:me AS UUID)
+              LEFT JOIN player_notice_reads r ON r.player_id = p.id AND r.notice_id = n.id
+             WHERE CAST(:before AS BIGINT) IS NULL OR n.id < :before
+             ORDER BY n.id DESC LIMIT :limit
+            """).param("me", me).param("before", before).param("limit", PAGE + 1).query((rs, i) -> {
+                Map<String, Object> m = row(rs, i);
+                if (me != null) m.put("read", rs.getBoolean("read"));
+                return m;
+            }).list());
         boolean more = items.size() > PAGE;
         if (more) items = new ArrayList<>(items.subList(0, PAGE));
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("items", items);
         r.put("more", more);
+        if (me != null) r.put("unread", unread(me));
         return r;
+    }
+
+    /** 폰 공지 앱에서 아직 안 읽은 공지 수 (가입한 뒤에 온 것만) */
+    @Transactional(readOnly = true)
+    public int unread(UUID me) {
+        return db.sql("""
+            SELECT count(*) FROM game_notices n JOIN players p ON p.id = ?
+             WHERE n.created_at > p.created_at
+               AND NOT EXISTS (SELECT 1 FROM player_notice_reads r WHERE r.player_id = p.id AND r.notice_id = n.id)
+            """).param(me).query(Integer.class).single();
+    }
+
+    /** 공지 하나 읽음 → { unread } (없는 공지면 404) */
+    @Transactional
+    public Map<String, Object> read(UUID me, long id) {
+        int n = db.sql("""
+            INSERT INTO player_notice_reads (player_id, notice_id) SELECT ?, id FROM game_notices WHERE id = ?
+            ON CONFLICT DO NOTHING
+            """).params(me, id).update();
+        if (n == 0 && db.sql("SELECT count(*) FROM game_notices WHERE id = ?").param(id).query(Integer.class).single() == 0)
+            throw new ApiProblem(404, "NOTICE_NOT_FOUND", "공지를 찾지 못했어요.");
+        return Map.of("unread", unread(me));
+    }
+
+    /** 모두 읽음 → { unread: 0 } */
+    @Transactional
+    public Map<String, Object> readAll(UUID me) {
+        db.sql("""
+            INSERT INTO player_notice_reads (player_id, notice_id)
+            SELECT p.id, n.id FROM game_notices n JOIN players p ON p.id = ? WHERE n.created_at > p.created_at
+            ON CONFLICT DO NOTHING
+            """).param(me).update();
+        return Map.of("unread", 0);
     }
 
     /**

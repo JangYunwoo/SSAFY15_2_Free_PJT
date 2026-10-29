@@ -9,7 +9,6 @@ export const propertyApi = {
   build: (propertyId, templateCode, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/build`, { templateCode }, key),
   invite: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
   revokeInvites: (spaceId) => call('DELETE', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
-  visit: (code) => call('POST', '/property-visits', { code }),
   // GET /properties → { maxProperties, heldProperties, items: [{ parcelId, name, district, propertyType, propertyClass, classDisplayName,
   //   price, incomePerMinute, maintenancePerMinute, netIncomePerMinute, paybackMinutes, status: AVAILABLE|SOLD|MINE|UNAVAILABLE,
   //   requirements: { maxProperties, heldProperties, coinBalance, blockers: [PROPERTY_LIMIT_REACHED|INSUFFICIENT_COIN] }, furnitureAllowance }] }

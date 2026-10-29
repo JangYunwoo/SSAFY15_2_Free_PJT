@@ -19,7 +19,7 @@ function footprint(lot) {
 
 test('all seeded parcels have one class-specific Jongno lot beside a road (or a walk-in lot on open ground)', () => {
   assert.deepEqual(PROPERTY_LOTS.map((lot) => lot.parcelCode).sort(), [
-    'JONGNO-101', 'JONGNO-102', 'JONGNO-201', 'JONGNO-202', 'JONGNO-301',
+    'JONGNO-101', 'JONGNO-102', 'JONGNO-201', 'JONGNO-202',
   ]);
   assert.equal(new Set(PROPERTY_LOTS.map((lot) => lot.parcelCode)).size, PROPERTY_LOTS.length);
 
@@ -139,16 +139,16 @@ test('lot transforms keep the building footprint and road-facing entrance aligne
   assert.ok(Math.abs(door.z - lot.z) < 1e-9);
 });
 
-test('seed lots expose three visually distinct classes and preserve parcel response order', () => {
+test('seed lots expose two visually distinct classes and preserve parcel response order', () => {
   assert.deepEqual(Object.fromEntries(Object.entries(PROPERTY_CLASS_LAYOUTS).map(([key, value]) => [key, [value.label, value.icon]])), {
-    SMALL_GARAGE: ['작은 차고', '🅿️'], WORKSHOP: ['정비소', '🔧'], APARTMENT: ['아파트', '🏢'],
+    SMALL_GARAGE: ['작은 차고', '🅿️'], WORKSHOP: ['정비소', '🔧'],
   });
-  assert.equal(new Set(Object.values(PROPERTY_CLASS_LAYOUTS).map(({ width, depth, height }) => `${width}:${depth}:${height}`)).size, 3);
+  assert.equal(new Set(Object.values(PROPERTY_CLASS_LAYOUTS).map(({ width, depth, height }) => `${width}:${depth}:${height}`)).size, 2);
   assert.deepEqual(
     PROPERTY_LOTS.reduce((counts, lot) => ({ ...counts, [lot.propertyClass]: (counts[lot.propertyClass] || 0) + 1 }), {}),
-    { SMALL_GARAGE: 2, WORKSHOP: 2, APARTMENT: 1 },
+    { SMALL_GARAGE: 2, WORKSHOP: 2 },
   );
   const reversed = PROPERTY_LOTS.toReversed().map((lot, index) => ({ parcelCode: lot.parcelCode, parcelId: `p${index}` }));
-  assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), ['p0', 'p1', 'p2', 'p3', 'p4']);
+  assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), ['p0', 'p1', 'p2', 'p3']);
   assert.deepEqual(mapParcelsToLots(null), []);
 });

@@ -76,7 +76,7 @@ function Home({ engine, inside }) {
   const story = useUi((s) => s.storyQuest);
   const ready = [quest, story].some((q) => q?.status === 'READY_TO_CLAIM');
   const social = useUi((s) => s.social);
-  const badge = { quest: ready ? '!' : null, friends: (social?.requests || 0) + (social?.unread || 0) || null, mail: social?.mail || null };
+  const badge = { quest: ready ? '!' : null, friends: (social?.requests || 0) + (social?.unread || 0) || null, mail: social?.mail || null, notices: social?.notices || null };
   const open = (app) => {
     if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
     if (app.screen) engine.phoneApp(app.id);
@@ -116,7 +116,7 @@ function AppScreen({ engine, app }) {
         {app === 'settings' && <SettingsApp engine={engine} />}
         {app === 'friends' && <FriendsApp engine={engine} />}
         {app === 'mail' && <MailApp engine={engine} />}
-        {app === 'notices' && <NoticesApp />}
+        {app === 'notices' && <NoticesApp engine={engine} />}
         {app === 'cab' && <CabApp engine={engine} />}
         {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}

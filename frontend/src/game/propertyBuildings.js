@@ -39,25 +39,6 @@ function workshop(group) {
   mesh(group, 0.32, 0.8, 0.32, '#596b66', -1.9, 3.18, -0.85);
 }
 
-// 하늘아파트: 5층 · 층마다 두 집 · 이 매물(301호) 창만 따뜻한 색 — 부동산 창 미리보기(propertyExteriors APT_301)와 같은 모양
-//  예전엔 스타벅스 팀버 DT 모델(cafe_timber)에 아파트 간판만 붙여 두었음
-function apartment(group, layout, unit = '301') {
-  const floor = Number(unit[0]), column = Number(unit[2]) - 1, front = 0.95;
-  mesh(group, layout.width, 0.18, layout.depth, '#d6ccbb', 0, 0.09, 0);
-  mesh(group, 3.9, 5.2, 2.3, '#e4dfcc', 0, 2.78, -0.2);
-  mesh(group, 4.2, 0.24, 2.55, '#637f82', 0, 5.5, -0.2);
-  mesh(group, 0.8, 0.9, 0.1, '#63817d', 0, 0.63, front + 0.03);
-  for (let level = 1; level <= 5; level++) for (let col = 0; col < 2; col++) {
-    const x = col === 0 ? -0.95 : 0.95, y = 0.55 + level * 0.88, mine = level === floor && col === column;
-    mesh(group, 1.24, 0.72, 0.12, mine ? '#e2ae62' : '#869d9a', x, y, front + 0.04);
-    mesh(group, 1.04, 0.53, 0.06, mine ? '#ffe7a0' : '#b5d5dc', x, y, front + 0.11);
-    mesh(group, 1.38, 0.08, 0.4, mine ? '#b07868' : '#a5b9b2', x, y - 0.43, front + 0.2);
-  }
-  for (const x of [-2.05, 2.05]) mesh(group, 0.55, 0.55, 0.55, '#739762', x, 0.45, 1.0);
-  const sign = new THREE.Mesh(rbox(1.9, 0.5, 0.1), toonMat({ map: signTexture('하늘아파트', { w: 150, h: 42, size: 21, bg: '#5f4634', fg: '#fff6dc' }) }));
-  sign.position.set(0, 5.95, front - 0.1); group.add(sign);
-}
-
 // x0~z1 은 모델 단위 (그룹이 PROPERTY_SCALE 배로 커지므로 충돌체도 같은 배율)
 function addRotatedCollider(world, lot, x0, x1, z0, z1) {
   const s = PROPERTY_SCALE; x0 *= s; x1 *= s; z0 *= s; z1 *= s;
@@ -100,11 +81,8 @@ function buildLot(world, lot) {
   if (lot.propertyClass === 'SMALL_GARAGE') {
     garage(group);
     addRotatedCollider(world, lot, -layout.width / 2, layout.width / 2, -layout.depth / 2, layout.depth / 2);
-  } else if (lot.propertyClass === 'WORKSHOP') {
-    workshop(group);
-    addRotatedCollider(world, lot, -layout.width / 2, layout.width / 2, -layout.depth / 2, layout.depth / 2);
   } else {
-    apartment(group, layout, lot.parcelCode.slice(-3));
+    workshop(group);
     addRotatedCollider(world, lot, -layout.width / 2, layout.width / 2, -layout.depth / 2, layout.depth / 2);
   }
 

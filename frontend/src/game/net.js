@@ -324,7 +324,7 @@ export class IslandNet {
     this.clkSendT = []; clearTimeout(this.clkWaitT); this.clkWaitT = 0;
   }
 
-  chatLine(c, old) { return { key: `${c.id}-${c.at}`, id: c.id, name: c.name, text: c.text, got: Date.now(), mine: c.id === this.me, old }; }
+  chatLine(c, old) { return { key: `${c.id}-${c.at}`, id: c.id, name: c.name, text: c.text, at: c.at, got: Date.now(), mine: c.id === this.me, old }; }
 
   say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
   emote(e) { this.send({ t: 'emote', e }); }

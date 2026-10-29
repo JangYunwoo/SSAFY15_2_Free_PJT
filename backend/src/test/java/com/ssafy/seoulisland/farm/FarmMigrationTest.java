@@ -103,9 +103,9 @@ class FarmMigrationTest {
             SELECT parcel_code, sale_status FROM property_parcels WHERE property_class IN ('HOME','APARTMENT','OFFICETEL') ORDER BY parcel_code""");
         Map<String, String> status = new java.util.TreeMap<>();
         for (var r : rows) status.put((String) r.get("parcel_code"), (String) r.get("sale_status"));
-        for (String code : List.of("GARDEN-HOME", "BUKCHON-HOME", "HANNAM-HOME", "JONGNO-302", "JONGNO-501", "GANGNAM-OFFICE-601", "GANGNAM-OFFICE-602"))
+        for (String code : List.of("GARDEN-HOME", "BUKCHON-HOME", "HANNAM-HOME", "GANGNAM-OFFICE-601", "GANGNAM-OFFICE-602"))
             assertThat(status.get(code)).as(code + " 은 지도에 건물이 없음").isEqualTo("DISABLED");
-        assertThat(status.get("JONGNO-301")).isEqualTo("AVAILABLE");
+        assertThat(status).as("종로 하늘아파트는 없앰 (V20261029061652)").doesNotContainKeys("JONGNO-301", "JONGNO-302", "JONGNO-501");
         assertThat(status.entrySet().stream().filter(e -> e.getKey().startsWith("SONGPA-APT") || e.getKey().startsWith("SONGPA-OFT")).map(Map.Entry::getValue).distinct().toList())
             .as("송파 아파트 · 오피스텔 세대는 계속 판매").containsExactly("AVAILABLE");
         // 송파 단독주택은 배치형 단독주택으로 바뀌며 판매 중지 (V20261026072951)

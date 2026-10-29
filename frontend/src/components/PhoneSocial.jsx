@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useUi, toast } from '../game/ui.js';
+import { useUi, toast, mailPopup } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { socialApi } from '../api/socialApi.js';
 
@@ -38,6 +38,8 @@ function useFriends() {
   return [state, () => setAgain((n) => n + 1)];
 }
 
+const became = (nickname) => ({ kind: 'FRIEND_ACCEPTED', title: '친구가 됐어요', body: `${nickname}님과 친구가 됐어요. 이제 메시지를 주고받을 수 있어요.` });
+
 export function FriendsApp({ engine }) {
   const peer = useUi((s) => s.phone?.with);
   return <MembersOnly>{peer ? <Chat key={peer.playerId} engine={engine} peer={peer} /> : <Friends engine={engine} />}</MembersOnly>;
@@ -51,14 +53,20 @@ function Friends({ engine }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(null); // 친구 끊기 한 번 더 누르기
+  // ok(r): 된 일 { kind, title, body } → 오른쪽 위 팝업 (받는 메일 팝업과 같은 모양 · 누르면 친구 앱) · 실패는 위 가운데 알림
   const act = async (fn, ok) => {
     if (busy) return;
     setBusy(true);
-    try { const r = await fn(); if (ok) toast(ok(r)); sfx.gold(); }
+    try {
+      const r = await fn(), say = ok?.(r);
+      if (say) mailPopup({ ...say, app: 'friends' });
+      sfx.gold();
+    }
     catch (e) { sfx.miss(); toast(why(e)); }
     finally { setBusy(false); setSure(null); reload(); engine.refreshSocial(); }
   };
-  const ask = (nickname) => act(() => socialApi.request(nickname), (r) => (r.status === 'ACCEPTED' ? `${r.friend.nickname}님과 친구가 됐어요!` : `${r.friend.nickname}님에게 친구 신청을 보냈어요`));
+  const ask = (nickname) => act(() => socialApi.request(nickname), (r) => (r.status === 'ACCEPTED' ? became(r.friend.nickname)
+    : { kind: 'FRIEND_REQUEST', title: '친구 신청을 보냈어요', body: `${r.friend.nickname}님이 받아 주면 친구가 돼요.` }));
   const submit = (e) => { e.preventDefault(); const n = name.trim(); if (n) { ask(n); setName(''); } };
 
   if (state.loading) return <p className="phone-empty">불러오는 중…</p>;
@@ -78,7 +86,7 @@ function Friends({ engine }) {
           <div key={f.playerId} className="phone-row friend-row">
             <span>📩</span><b>{f.nickname}</b><small>{ago(f.at)}</small>
             <div className="friend-acts">
-              <button type="button" className="btn green" disabled={busy} onClick={() => act(() => socialApi.accept(f.playerId), () => `${f.nickname}님과 친구가 됐어요!`)}>수락</button>
+              <button type="button" className="btn green" disabled={busy} onClick={() => act(() => socialApi.accept(f.playerId), () => became(f.nickname))}>수락</button>
               <button type="button" className="btn" disabled={busy} onClick={() => act(() => socialApi.remove(f.playerId))}>거절</button>
             </div>
           </div>
@@ -97,11 +105,12 @@ function Friends({ engine }) {
           <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '동글스울에 있어요' : '접속 안 함'}</small>
           <div className="friend-acts">
             {f.online && <button type="button" className="btn" title="친구 옆으로 자동으로 걸어가요" onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
+            {engine.friendHome(f.nickname) && <button type="button" className="btn" title="친구 집에 바로 놀러 가요 · 나오면 그 집 앞" aria-label={`${f.nickname}님 집에 놀러 가기`} onClick={() => engine.visitFriendHome(f.nickname)}>🏠</button>}
             <button type="button" className="btn" title={bouquets > 0 ? `꽃다발 보내기 (가진 것 ${bouquets}개)` : '꽃다발이 없어요 · 농부의마켓 꽃 부스에서 살 수 있어요'} aria-label={`${f.nickname}님에게 꽃 보내기`}
               disabled={busy} onClick={async () => { setBusy(true); try { await engine.giveFlower(f.playerId, f.nickname); } finally { setBusy(false); reload(); } }}>💐</button>
             <button type="button" className="btn" title="메시지" onClick={() => engine.openDm(f)}>💬{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</button>
             <button type="button" className={`btn${sure === f.playerId ? ' warn' : ''}`} title="친구 끊기" disabled={busy}
-              onClick={() => (sure === f.playerId ? act(() => socialApi.remove(f.playerId), () => `${f.nickname}님과 친구를 끊었어요`) : setSure(f.playerId))}>
+              onClick={() => (sure === f.playerId ? act(() => socialApi.remove(f.playerId), () => ({ kind: 'FRIEND_REQUEST', title: '친구를 끊었어요', body: `${f.nickname}님과 더는 친구가 아니에요.` })) : setSure(f.playerId))}>
               {sure === f.playerId ? '끊기?' : '✕'}
             </button>
           </div>
