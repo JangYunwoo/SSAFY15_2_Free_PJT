@@ -41,7 +41,7 @@ public final class MainStoryDtos {
             Map<String, TierStatus> contentTiers,
             List<String> missionContent,
             boolean contentTierGates,
-            /* 4/4 농사(TRY_FARMING) 안 세부 순서: FUND → LAND → SEEDS → PLANT → HARVEST. 그 밖의 단계는 null */
+            /* 4/4 농사(TRY_FARMING) 안 세부 순서: FUND → LAND → SEEDS → PLANT → HARVEST(물 주기 완료). 그 밖의 단계는 null */
             String farmingStep,
             /* 맛보기(하루 1판 · 보상 · 랭킹 없음)를 지원하는 콘텐츠 코드 (ContentTiers.TASTE_CONTENT) */
             List<String> tasteContent,

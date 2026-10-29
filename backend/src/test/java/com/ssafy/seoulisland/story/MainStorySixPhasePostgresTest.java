@@ -344,13 +344,21 @@ class MainStorySixPhasePostgresTest {
         });
 
         UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
+        operation("FARM_WATER", "story-farm-water");
+        var harvestMission = story.get(playerId);
+        assertThat(harvestMission.currentChapter()).isEqualTo(3);
+        assertThat(harvestMission.currentStep()).isEqualTo("FARM_HARVEST");
+        assertThat(harvestMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_FARMING", "EARN_FIRST_BELL");
+
         UUID saleWithoutHarvest = operation("FARM_CROP_SELL", "story-farm-sale-without-harvest");
         itemTransaction(crop, -1, "FARM_CROP_SELL", saleWithoutHarvest, "-2 seconds");
         reward("FARM_CROP_SELL", saleWithoutHarvest, saleWithoutHarvest, 45);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FARMING");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("FARM_HARVEST");
 
         UUID harvest = operation("FARM_HARVEST", "story-farm-harvest");
         itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("SELL_AT_BOOTH");
         UUID earnedSale = operation("FARM_CROP_SELL", "story-farm-earned-sale");
         itemTransaction(crop, -1, "FARM_CROP_SELL", earnedSale, "2 seconds");
         reward("FARM_CROP_SELL", earnedSale, earnedSale, 45);
@@ -359,7 +367,8 @@ class MainStorySixPhasePostgresTest {
         assertThat(vehicle.currentStep()).isEqualTo("WALKING_CHALLENGE");
         assertThat(vehicle.farmingStep()).isNull();
         assertThat(vehicle.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
+                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL",
+                        "FARM_HARVEST", "SELL_AT_BOOTH");
         story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
         // 1차 메인 완료 보상 100냥은 차수 전환과 함께 한 번만
@@ -397,6 +406,28 @@ class MainStorySixPhasePostgresTest {
         assertThat(balance()).isEqualTo(300 + 1_000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'",
                 Integer.class, playerId)).isEqualTo(2);
+    }
+
+    @Test
+    void farmingPlayerWhoHarvestedBeforeTheSplitContinuesAtTheSaleStep() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_FARMING',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,2,'TRY_FISHING',now()-interval '10 minutes')",
+                playerId);
+        operation("FARM_WATER", "legacy-farm-water");
+        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
+        UUID harvest = operation("FARM_HARVEST", "legacy-farm-harvest");
+        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
+
+        var saleMission = story.get(playerId);
+        assertThat(saleMission.currentChapter()).isEqualTo(3);
+        assertThat(saleMission.currentStep()).isEqualTo("SELL_AT_BOOTH");
+        assertThat(saleMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_FARMING", "FARM_HARVEST");
+
+        UUID sale = operation("FARM_CROP_SELL", "legacy-farm-sale");
+        itemTransaction(crop, -1, "FARM_CROP_SELL", sale, "2 seconds");
+        reward("FARM_CROP_SELL", sale, sale, 45);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
     }
 
     @Test
