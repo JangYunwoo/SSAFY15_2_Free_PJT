@@ -3242,13 +3242,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const timer = new THREE.Timer();
   timer.connect(document);
   let raf = 0, shadowKey = NaN, shadowFrame = 0;
-  const titleFocus = new THREE.Vector3();
+  const titleFocus = new THREE.Vector3(), shadowAt = new THREE.Vector3();
   // 섬 그리기 (타이틀 · 월드): 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
+  //  내가 걷거나 차로 움직이는 동안은 매 프레임: 격프레임이면 내 발밑 · 몸 그림자가 한 프레임씩 옛 자리에 남아 캐릭터가 지직거림
   function renderIsland() {
     const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
+    const moved = mode === 'world' && !!player && player.position.distanceToSquared(shadowAt) > 1e-6;
     renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = sk !== shadowKey || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
+    renderer.shadowMap.needsUpdate = sk !== shadowKey || moved || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
     shadowKey = sk;
+    if (renderer.shadowMap.needsUpdate && player) shadowAt.copy(player.position);
     camera.updateMatrixWorld();
     world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
     renderer.render(world.scene, camera);
