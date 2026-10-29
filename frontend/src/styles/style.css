@@ -2361,3 +2361,46 @@ body:has(#garage) #phoneBtn { display: none; }
 .friend-face .friend-dot { position: absolute; right: -1px; bottom: -1px; border: 2px solid #fff; box-sizing: content-box; }
 /* 부스 창은 섬 위에서 열려 왼쪽 HUD 와 겹치지 않게 화면 가운데 */
 #shopPanel.shop-booth { left: 50%; transform: translate(-50%, -50%); }
+
+/* 🎬 신규 가입자 첫 튜토리얼 (components/FirstTutorial.jsx): 위아래 검은 띠 · 아래 자막 · 오른쪽 위 건너뛰기 · 조작 단계 목표 띠
+   크림색 둥근 패널 + 진한 남보라 글씨 · 토스트(40) · 화면 전환(50) 아래 */
+.first-tut { position: fixed; inset: 0; z-index: 30; pointer-events: none; --ft-ink: #3A3150; --ft-bar: max(44px, 9vh); }
+.first-tut button { pointer-events: auto; }
+.ft-bar { position: absolute; left: 0; right: 0; height: var(--ft-bar); background: #0d0b14; animation: ftBar .5s ease-out; }
+.ft-bar.top { top: 0; transform-origin: top; }
+.ft-bar.bottom { bottom: 0; transform-origin: bottom; }
+@keyframes ftBar { from { transform: scaleY(0); } }
+.ft-fade { position: absolute; inset: 0; background: #0d0b14; animation: ftFade .45s ease-out forwards; }
+@keyframes ftFade { from { opacity: 1; } to { opacity: 0; } }
+.ft-caption { position: absolute; left: 50%; bottom: calc(var(--ft-bar) * 0.5); transform: translateX(-50%); width: min(640px, calc(100vw - 32px));
+  background: var(--panel); color: var(--ft-ink); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: 12px 22px 14px; text-align: center; animation: pop .3s ease-out; }
+.ft-caption b { display: inline-block; font-size: 13px; color: #fff; background: #3F6FD8; border-radius: 999px; padding: 2px 12px; margin-bottom: 6px; font-weight: var(--weight); }
+.ft-caption span { display: block; font-size: 19px; line-height: 1.45; word-break: keep-all; }
+.ft-skip { position: absolute; top: calc(var(--ft-bar) * 0.5); right: 16px; transform: translateY(-50%); font: inherit; font-size: 15px; color: var(--ft-ink);
+  background: var(--panel); border: none; border-radius: 999px; padding: 7px 16px; cursor: pointer; box-shadow: var(--shadow-md); }
+.ft-skip small { opacity: .6; font-size: 12px; }
+.ft-skip.inline { position: static; transform: none; margin-top: 6px; font-size: 13px; padding: 5px 14px; background: var(--chip); box-shadow: none; }
+.ft-badge { position: absolute; left: 50%; top: calc(var(--ft-bar) + 44px); transform: translate(-50%, -50%); background: var(--panel); color: var(--ft-ink); border-radius: 999px;
+  padding: 10px 22px; font-size: 22px; box-shadow: var(--shadow-lg); animation: ftBadge .5s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: .35s; }
+@keyframes ftBadge { from { opacity: 0; transform: translate(-50%, -30%) scale(.5); } }
+@keyframes ftIn { from { opacity: 0; } }
+.ft-goal { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--panel); color: var(--ft-ink); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: 10px 18px 12px; text-align: center; animation: pop .3s ease-out; }
+.ft-goal .ft-step { font-size: 12px; color: #fff; background: #3F6FD8; border-radius: 999px; padding: 1px 10px; }
+.ft-goal b { font-size: 18px; font-weight: var(--weight); }
+.ft-goal small { font-size: 13px; opacity: .8; }
+.ft-map { position: absolute; right: max(24px, 8vw); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; animation: ftIn .45s ease-out both; }
+.ft-map canvas { width: min(260px, 42vw); height: auto; aspect-ratio: 1; border-radius: 50%; background: var(--panel); padding: 8px; box-shadow: 0 0 0 4px #ffd166, var(--shadow-lg); }
+.ft-map span { background: var(--panel); color: var(--ft-ink); border-radius: 999px; padding: 4px 14px; font-size: 15px; box-shadow: var(--shadow-md); }
+.ft-confirm-back { position: absolute; inset: 0; background: rgba(13, 11, 20, .35); display: grid; place-items: center; pointer-events: auto; }
+.ft-confirm { width: min(380px, calc(100vw - 32px)); color: var(--ft-ink); text-align: center; animation: ftIn .3s ease-out both; }
+.ft-confirm b { display: block; font-size: 20px; margin-bottom: 8px; font-weight: var(--weight); }
+.ft-confirm p { font-size: 15px; line-height: 1.5; margin: 0 0 16px; word-break: keep-all; }
+.ft-confirm-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .ft-caption span { font-size: 16px; }
+  .ft-caption { padding: 10px 16px 12px; }
+  .ft-goal { top: 56px; }
+  .ft-map { right: 50%; transform: translate(50%, -60%); }
+  .ft-map canvas { width: min(220px, 60vw); }
+}
