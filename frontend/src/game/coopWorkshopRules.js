@@ -2,6 +2,11 @@ import { DOME_BOUNDS } from './coopDome.js';
 
 export const WORKSHOP_SCALE = 4;
 export const WORKSHOP_SPAWN = { x: 0, z: 11.2 };
+export function workshopActivity(session, now, online = true) {
+  const celebrate=session.phase==='CELEBRATE',touringTime=now<(session.tourEndsAt||session.resetAt||0);
+  return {canMove:online&&(!celebrate||!touringTime)&&['WAITING','READY','PLAYING'].includes(session.status),
+    touring:(session.status==='FINISHED'&&session.outcome==='SUCCESS'||celebrate)&&touringTime};
+}
 export function roomPoint(session, point) {
   const k=session.workshopScale || WORKSHOP_SCALE;
   return {x:(point.x-session.siteX)*k,z:(point.z-session.siteZ)*k};
@@ -19,7 +24,7 @@ export function workshopStep(pos, dx, dz, scale=WORKSHOP_SCALE) {
 }
 export function workshopActions(session,myId) {
   const me=session?.players?.find(p=>p.playerId===myId);
-  if(session?.status!=='PLAYING'||!me||!me.online||me.left!=='NONE')return [];
+  if(session?.status!=='PLAYING'||session.phase==='CELEBRATE'||!me||!me.online||me.left!=='NONE')return [];
   const actions=[];
   for(const slot of session.slots || []) {
     if(slot.by&&slot.by!==myId)continue;

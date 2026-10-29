@@ -98,13 +98,14 @@ export class CoopSites {
     if (session) this.offset = session.serverNow - Date.now();
     if (prev?.status !== 'PLAYING' && session?.status === 'PLAYING') { sfx.go(); toast(session.skillGame?'공사 시작! 자재 운반 → E로 조립 시작 → 초록에서 E / Space!':'공사 시작! 자재를 필요한 작업 지점으로 가져가 놓고 E를 길게 눌러요'); }
     if(prev?.phase!=='ROOF'&&session?.phase==='ROOF'&&session.status==='PLAYING'){this.hold=null;sfx.go();toast('마지막 단계! 앞쪽 작업 지점에서 E를 길게 눌러 지붕을 함께 올려요');}
+    if(prev?.sessionId===session?.sessionId&&session?.status==='PLAYING'&&session.phase==='BUILD'&&session.buildStage&&session.buildStage.index!==prev.buildStage?.index){this.hold=null;sfx.go();toast(`${session.buildStage.index+1}/${session.buildStage.count} · ${session.buildStage.name} 시작! 완성한 부분은 유지돼요.`);}
     if (prev?.status === 'PLAYING' && session?.status === 'FINISHED') sfx.end();
     if (session?.status !== 'PLAYING') this.hold = null;
     else if (this.hold && !session.slots?.some((s) => s.by === this.myId)) this.hold = null;
     const site = this.sites.find((s) => s.siteId === (session?.siteId || prev?.siteId));
     if (site && session && session.serverNow >= (site.construction?.serverNow || 0)) {
       const finished = session.status === 'FINISHED';
-      site.construction = { ...session, resetAt: finished && session.outcome === 'SUCCESS' ? session.resetAt : 0 };
+      site.construction = { ...session, resetAt: finished && (session.outcome === 'SUCCESS'||session.completedRounds>0) ? session.resetAt : 0 };
     }
     this.publish();
     this.onSession(session);

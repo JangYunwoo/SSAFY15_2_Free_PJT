@@ -44,18 +44,67 @@ class CoopShiftTest {
         assertThat(CoopShifts.pay(5,300000,0,999,true).total()).isZero();
         assertThat(CoopShifts.pay(5,300000,4,0,true).total()).isEqualTo(120);
     }
-    @Test void 완공해도_근무는_계속되고_감상후_새작업이_다른_토큰으로_시작된다(){
+    @Test void 긴_근무는_한_건물의_공정과_작업량과_지붕_작업이_늘어난다(){
+        for(int minutes:new int[]{1,3,5}){
+            var s=start(minutes,false);var v=s.view(13000);
+            assertThat((List<?>)v.get("buildStages")).hasSize(minutes+3);
+            assertThat(v.get("goal")).isEqualTo(6*minutes+1);
+            assertThat(v.get("roofTargetMs")).isEqualTo(6000L*minutes);
+            assertThat(v.get("completedRounds")).isEqualTo(0);
+            var duo=start(minutes,true);assertThat(duo.view(13000).get("goal")).isEqualTo(12*minutes+1);
+        }
+        assertThat(CoopShifts.workGoal(5,4,2)).isEqualTo(60);
+        assertThat(CoopShifts.plans()).extracting(p->p.get("stages")).containsExactly(4,6,8);
+    }
+    @Test void 다음_공정에서도_건물과_기여도를_유지하고_이전_작업_토큰은_거절한다(){
         var s=start(1,false);int first=(Integer)slots(s,13000).get(0).get("task");
-        long end=build(s,13000);end=build(s,end+1000);var roof=slots(s,end).get(0);
+        long end=build(s,13000);int before=(Integer)player(s,a).get("completedUnits");
+        end=build(s,end+1000);var v=s.view(end);
+        assertThat(v.get("assembled")).isEqualTo(2);assertThat(v.get("goal")).isEqualTo(7);
+        var stage=(java.util.Map<?,?>)v.get("buildStage");assertThat(stage.get("index")).isEqualTo(1);assertThat(stage.get("completed")).isEqualTo(0);
+        assertThat((Integer)player(s,a).get("completedUnits")).isGreaterThan(before);
+        assertThat(v.get("boostCharges")).isEqualTo(2);
+        var slot=slots(s,end).get(0);assertThat(slot.get("task")).isNotEqualTo(first);
+        s.assembleStart(a,0,first,end+1);s.assembleHit(a,0,first,end+2);
+        assertThat(slots(s,end+2).get(0).get("by")).isNull();assertThat(s.delta()).isEqualTo(2);
+    }
+    @Test void 장기_근무의_단계와_진행은_재조회해도_그대로이고_끝나면_공사장이_복원된다(){
+        var s=start(5,false);long now=13000;
+        for(int i=0;i<5;i++)now=build(s,now+100);
+        var before=s.view(now);assertThat(((java.util.Map<?,?>)before.get("buildStage")).get("index")).isEqualTo(1);
+        s.online(a,false,now);s.online(a,true,now+100);
+        var restored=s.view(now+100);assertThat(restored.get("buildStage")).isEqualTo(before.get("buildStage"));
+        assertThat(restored.get("assembled")).isEqualTo(5);assertThat(restored.get("completedRounds")).isEqualTo(0);
+        s.tick(313000);assertThat(s.view(313000).get("outcome")).isEqualTo("SHIFT_COMPLETE");
+        assertThat(s.construction(313000).get("status")).isEqualTo("IDLE");
+    }
+    @Test void 마감까지_유지한_지붕_작업은_마지막_구간까지_정확히_반영한다(){
+        var s=start(1,false);long now=13000;int goal=(Integer)s.view(now).get("goal");
+        for(int i=0;i<goal-1;i++)now=build(s,now+100);
+        var roof=slots(s,now).get(0);s.move(a,0,2.65);s.assembleStart(a,0,(Integer)roof.get("task"),67000);
+        s.tick(73000);assertThat(s.view(73000).get("completedRounds")).isEqualTo(1);
+        assertThat(s.view(73000).get("assembled")).isEqualTo(goal);
+        assertThat(s.unpaid()).singleElement().extracting(CoopSession.Result::amount).isEqualTo(110);
+        assertThat(s.construction(73001).get("assembled")).isEqualTo(goal);
+        assertThat(s.construction(79000).get("status")).isEqualTo("IDLE");
+    }
+    @Test void 한_건물의_공정을_이어_완공하고_감상후에도_새_건물을_만들지_않는다(){
+        var s=start(1,false);int first=(Integer)slots(s,13000).get(0).get("task");
+        int goal=(Integer)s.view(13000).get("goal");assertThat(goal).isEqualTo(7);
+        long end=13000;
+        for(int i=0;i<goal-1;i++){end=build(s,end+100);assertThat(s.view(end).get("assembled")).isEqualTo(i+1);}
+        var roof=slots(s,end).get(0);
         s.move(a,((Number)roof.get("x")).doubleValue(),((Number)roof.get("z")).doubleValue());
         s.assembleStart(a,0,(Integer)roof.get("task"),end);s.tick(end+6000);
         assertThat(s.status()).isEqualTo(CoopSession.Status.PLAYING);assertThat(s.view(end+6000).get("phase")).isEqualTo("CELEBRATE");
-        assertThat(s.view(end+6000).get("completedRounds")).isEqualTo(1);assertThat(s.delta()).isEqualTo(3);
-        s.tick(end+12000);assertThat(s.view(end+12000).get("phase")).isEqualTo("BUILD");
-        assertThat(slots(s,end+12000).get(0).get("task")).isNotEqualTo(first);assertThat(s.delta()).isEqualTo(3);
+        assertThat(s.view(end+6000).get("completedRounds")).isEqualTo(1);assertThat(s.delta()).isEqualTo(goal);
+        s.tick(end+12000);assertThat(s.view(end+12000).get("phase")).isEqualTo("CELEBRATE");
+        assertThat(slots(s,end+12000)).isEmpty();assertThat(s.delta()).isEqualTo(goal);
+        assertThat(s.workshopMove(a,.2,2.65,0,end+12000)).isNotNull();
+        s.assembleStart(a,0,first,end+12000);assertThat(slots(s,end+12000)).isEmpty();
         s.tick(73000);assertThat(s.status()).isEqualTo(CoopSession.Status.FINISHED);
         assertThat(s.view(73000).get("outcome")).isEqualTo("SHIFT_COMPLETE");
-        assertThat(s.unpaid()).singleElement().extracting(CoopSession.Result::amount).isEqualTo(104);
+        assertThat(s.unpaid()).singleElement().extracting(CoopSession.Result::amount).isEqualTo(110);
     }
     @Test void 중도정산은_다른_플레이어_근무와_분리하고_마지막_정산에서_다시_지급하지_않는다(){
         var s=start(3,true);build(s,13000);s.leave(a,CoopSession.Left.VOLUNTARY,43000);
