@@ -1,8 +1,7 @@
 // ============================================================
 //  레이싱 리그 F1 을 섬에서 (6b)
 //  - 다이아 승급 보상 = 성능 모델 racing-f1 (appearance.realModel 'f1' · realCars.js f1.glb). 섬 물리는 car.js 그대로
-//  - 황금 F1 리버리(시즌 다이아 1위 · racing_rewards livery:gold)가 있으면 내 F1 차체색을 금색으로 (내 화면만)
-//    다른 주민 화면은 차고 색 그대로 — 차 꾸미기 원장(vehicle_customizations)을 건드리지 않는다
+//  - 섬에서는 차고 색을 정본으로 쓴다. 운전자만 별도 리버리를 덮으면 다른 주민 화면과 색이 달라진다.
 // ============================================================
 import { racingLeagueApi } from '../api/racingLeagueApi.js';
 import { applyVehicleAppearance, instantiateVehicleModel } from './vehicleAppearance.js';
@@ -37,13 +36,8 @@ export async function withGoldLivery(body, chassis, owned = goldLiveryOwned) {
   return applyVehicleAppearance(inst, { schemaVersion: 1, paint: { primary: GOLD_LIVERY_HEX } }) ? inst : body;
 }
 
-/** Reward F1 always gets a race livery; season gold overrides the standard crimson. */
-export async function withRewardF1Livery(body, chassis, owned = goldLiveryOwned) {
-  if (chassis?.realModel !== F1_REAL_MODEL) return body;
-  const inst = instantiateVehicleModel(body);
-  const primary = (await owned()) ? GOLD_LIVERY_HEX : '#E4252A';
-  return applyVehicleAppearance(inst, { schemaVersion: 1, paint: { primary } }) ? inst : body;
-}
+/** 섬 F1도 차고 색을 그대로 쓴다. 모든 화면이 서버가 공유한 같은 외형을 그려야 한다. */
+export async function withRewardF1Livery(body) { return body; }
 
 export const rewardVehicleThumbnail = (vehicle) => vehicle?.thumbnailUrl
   || (vehicle?.modelCode === REWARD_F1_MODEL ? F1_REWARD_THUMBNAIL : null);

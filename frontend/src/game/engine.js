@@ -891,6 +891,39 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function warmUp(scene, cam) {
     return renderer.compileAsync(scene, cam).catch(() => {});
   }
+  // 섬의 지오메트리 · 텍스처 · 그림자 셰이더를 불러오는 화면 동안 GPU 로 미리 올림
+  //  compileAsync 는 화면 셰이더만 만들어서, 큰 랜드마크(합본 하나가 30MB) · 거리로 꺼 둔 먼 구역 · 해 그림자 셰이더는
+  //  처음 보이는 프레임에 올리고 컴파일하느라 수십~수백 ms 멈칫함 → 숨긴 것 · 카메라 밖까지 1×1 칸에 그림자와 같이 한 번 그림
+  //  섬에 들어갈 때(화면이 어두운 동안) 한 번 더: 그 사이 늦게 붙은 GLB(카지노 · 건물)만 그림 (이미 올린 덩어리는 잠깐 숨김 · 빛은 그대로)
+  const preloaded = new WeakSet();
+  function preloadIsland() {
+    const hidden = [], culled = [], skipped = [], vp = renderer.getViewport(new THREE.Vector4()), auto = renderer.shadowMap.autoUpdate;
+    let any = false;
+    for (const kid of world.scene.children) {
+      let fresh = false;
+      kid.traverse((o) => { if (o.geometry && !preloaded.has(o.geometry)) fresh = true; });
+      if (!fresh) { if (kid.visible && !kid.isLight) { skipped.push(kid); kid.visible = false; } continue; }
+      any = true;
+      kid.traverse((o) => {
+        if (o.geometry) preloaded.add(o.geometry);
+        if (!o.visible) { hidden.push(o); o.visible = true; }
+        if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+      });
+    }
+    if (!any) { for (const o of skipped) o.visible = true; return; }
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    renderer.setViewport(0, 0, 1, 1);
+    try { renderer.render(world.scene, camera); }
+    finally {
+      renderer.setViewport(vp);
+      renderer.shadowMap.autoUpdate = auto;
+      for (const o of skipped) o.visible = true;
+      for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
+      shadowKey = NaN; // 그림자 지도를 엉뚱한 것까지 그렸으니 다음 프레임에 다시
+    }
+  }
 
   function rebuildPlayer(look = S.look) {
     if (seaFishing.active) endSeaFishing();
@@ -951,6 +984,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (prev === 'make') player.position.copy(world.spawn); // 새 주민은 광화문광장에서 시작
       if (prev === 'make' || prev === 'interior' || prev === 'title') rebuildPlayer();
       player.visible = true;
+      if (prev === 'title' || prev === 'make') preloadIsland(); // 늦게 붙은 GLB 를 들어가는 어두운 화면 동안 미리 올림
     }
     if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); }
     if (m !== 'mini') { const o = document.getElementById('miniOverlay'); if (o) o.innerHTML = ''; }
@@ -3310,10 +3344,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 🐞 버그 신고에 붙일 FPS (1초 평균)
   let fps = 0, fpsN = 0, fpsT0 = 0;
+  // 섬이 3초 내리 40fps 아래면 그리는 해상도를 0.25 씩 내림 (1배까지) · 다시 올리진 않음: 오르내릴 때마다 화면 버퍼를 새로 잡아 그 프레임이 끊김
+  //  모드가 막 바뀐 뒤 · 탭을 가렸다 돌아온 1초는 셈에서 뺌 (불러오기 · 멈춤이라 느린 게 아님)
+  let slowSecs = 0, fpsMode = '';
+  function adaptResolution(span) {
+    if (mode !== 'world' || fpsMode !== mode || span > 1500) { slowSecs = 0; fpsMode = mode; return; }
+    slowSecs = fps < 40 ? slowSecs + 1 : 0;
+    const pr = renderer.getPixelRatio();
+    if (slowSecs < 3 || pr <= 1) return;
+    renderer.setPixelRatio(Math.max(1, pr - 0.25));
+    slowSecs = 0;
+  }
   function frame(ts) {
     timer.update(ts);
     fpsN++;
-    if (ts - fpsT0 >= 1000) { fps = fpsT0 ? fpsN * 1000 / (ts - fpsT0) : 0; fpsN = 0; fpsT0 = ts; }
+    if (ts - fpsT0 >= 1000) { const span = ts - fpsT0; fps = fpsT0 ? fpsN * 1000 / span : 0; fpsN = 0; fpsT0 = ts; adaptResolution(span); }
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
@@ -3519,6 +3564,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   rebuildPlayer();
   setMode('title');
   await warmUp(world.scene, camera);
+  preloadIsland();
   raf = requestAnimationFrame(frame);
 
   // ---------- React가 부르는 함수들 ----------

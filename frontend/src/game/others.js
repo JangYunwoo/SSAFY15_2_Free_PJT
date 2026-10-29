@@ -438,7 +438,7 @@ export class Others {
     if (this.me.id) rows.push({ id: this.me.id, name: this.me.name, where: me ? this.where(me.place, me.x, me.z) : '', me: true });
     for (const r of this.list.values()) {
       const p = r.av.root.position;
-      rows.push({ id: r.id, name: r.name, member: r.member, vk: r.vk, where: (r.away ? '💤 자리 비움 · ' : '') + this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
+      rows.push({ id: r.id, name: r.name, member: r.member, vk: r.vk, where: (r.away ? '💤 자리 비움 · ' : '') + this.where(r.place, p.x, p.z), shirt: r.look?.shirt, look: r.look });
     }
     const key = JSON.stringify(rows);
     if (!force && key === this.listKey) return;
