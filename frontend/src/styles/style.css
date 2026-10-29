@@ -1974,6 +1974,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .hud-tl { max-width: calc(100% - 40px); }
 .hud-status-row { display: flex; align-items: center; gap: 10px; max-width: 100%; }
 .hud-status-row > .pill { min-height: 44px; }
+.hud-status-row > #residents { flex-basis: 100%; } /* 주민 목록은 냥·주민 버튼 아래 줄에 펼침 */
 .hud-menu { pointer-events: auto; max-width: 100%; }
 .hud-menu-toggle { min-height: 36px; list-style: none; width: fit-content; }
 .hud-menu-toggle::-webkit-details-marker { display: none; }
