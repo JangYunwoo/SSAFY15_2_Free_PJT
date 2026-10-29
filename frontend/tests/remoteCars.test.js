@@ -1,10 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { Car } from '../src/game/car.js';
 import { DrawnCache, ModelCache, RemoteCar, lerpCar, usableModel } from '../src/game/remoteCars.js';
+import { passengerSeat } from '../src/game/rideAlong.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const carMesh = () => new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.45, 4.3));
+const primaryPaints = (root) => {
+  const colors = [];
+  root.traverse((o) => {
+    if (o.isMesh && o.userData?.seoulislandPaintSlot === 'primary') colors.push(`#${o.material.color.getHexString()}`);
+  });
+  return [...new Set(colors)];
+};
+
+test('local and remote default cars use the same colour and passenger-sized proportions', () => {
+  const scene = new THREE.Scene();
+  const world = { scene, interactables: [] };
+  const local = new Car(world);
+  const remote = new RemoteCar(scene, new ModelCache());
+
+  assert.equal(local.root.scale.x, 0.65, 'car grows from map prop scale to a passenger-sized visual scale');
+  assert.equal(remote.root.scale.x, local.root.scale.x, 'driver and passenger screens render the same car size');
+  assert.deepEqual(primaryPaints(remote.body), primaryPaints(local.body), 'default car colour is identical on both screens');
+  assert.deepEqual(passengerSeat({ x: 0, z: 0, h: 0 }), [-0.325, 0], 'passenger seat follows the larger car width');
+});
 
 // 받은 횟수를 세는 가짜 로더: url 마다 결과를 정해 둠
 function fakeLoader(results) {
