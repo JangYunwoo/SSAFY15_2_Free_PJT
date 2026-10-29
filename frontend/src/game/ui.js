@@ -62,7 +62,7 @@ const initial = {
   // 📱 폰
   phone: null,              // { app: null | 'car' | 'settings' | 'friends' | 'mail', with?: { playerId, nickname } (친구 앱 대화) }
   photo: null,              // 카메라 사진 모드 { shot: null | dataURL }
-  social: null,             // 회원 폰 배지 { unread(메시지), requests(받은 친구 신청), mail(안 읽은 메일) }
+  social: null,             // 회원 폰 배지 { unread(메시지), requests(받은 친구 신청), mail(안 읽은 메일), notices(안 읽은 공지) }
   socialEvent: null,        // 마지막 친구·메시지 소식 { type: 'friend' | 'dm' | 'mail', kind?, from?, msg?, mail?, seq } (열린 폰 화면이 새로 불러옴)
   mailPopups: [],           // ✉️ 오른쪽 위 새 메일 알림 [{ key, mail }] (MailPopups · 잠시 뒤 저절로 · X 로 바로 닫음)
 };

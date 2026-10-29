@@ -140,6 +140,55 @@ class GameNoticeApiTest {
         assertThat(api().send("GET", "/api/v1/me/notices/pending", null, null).status()).isEqualTo(401);
     }
 
+    @SuppressWarnings("unchecked")
+    private static Object readOf(Res res, String title) {
+        return res.list("items").stream().map(o -> (Map<String, Object>) o).filter(m -> title.equals(m.get("title")))
+                .map(m -> m.get("read")).findFirst().orElseThrow();
+    }
+
+    private static int unread(Res res) {
+        return ((Number) res.body().get("unread")).intValue();
+    }
+
+    @Test
+    @DisplayName("폰 공지 앱은 메일처럼 읽음 · 안 읽음을 센다 (가입 전 공지는 읽은 것 · 플레이 화면 [확인] 과는 따로 · 손님은 표시 없음)")
+    void 읽음_안읽음() {
+        String old = "읽음옛 " + tag();
+        notices.post(GameNoticeService.Kind.LOTTO, old, "", Map.of(), null);
+        Who member = fx().member();
+        String a = "읽음A " + tag(), b = "읽음B " + tag();
+        notices.post(GameNoticeService.Kind.LOTTO, a, "", Map.of(), null);
+        notices.post(GameNoticeService.Kind.NEW_ITEM, b, "", Map.of(), null);
+
+        Res list = fx().call(member, "GET", "/api/v1/notices", null);
+        assertThat(readOf(list, old)).isEqualTo(true);
+        assertThat(readOf(list, a)).isEqualTo(false);
+        assertThat(readOf(list, b)).isEqualTo(false);
+        assertThat(unread(list)).isEqualTo(2);
+        assertThat(unread(fx().call(member, "GET", "/api/v1/me/notices/unread", null))).isEqualTo(2);
+
+        // 플레이 화면 [확인] 은 읽음이 아니다
+        fx().call(member, "POST", "/api/v1/me/notices/seen", Map.of("upTo", idOf(list, b)));
+        assertThat(unread(fx().call(member, "GET", "/api/v1/me/notices/unread", null))).isEqualTo(2);
+
+        Res read = fx().call(member, "POST", "/api/v1/me/notices/" + idOf(list, a) + "/read", null);
+        assertThat(read.status()).isEqualTo(200);
+        assertThat(unread(read)).isEqualTo(1);
+        assertThat(unread(fx().call(member, "POST", "/api/v1/me/notices/" + idOf(list, a) + "/read", null))).as("두 번 읽어도").isEqualTo(1);
+        assertThat(readOf(fx().call(member, "GET", "/api/v1/notices", null), a)).isEqualTo(true);
+        assertThat(fx().call(member, "POST", "/api/v1/me/notices/999999999/read", null).status()).isEqualTo(404);
+
+        assertThat(unread(fx().call(member, "POST", "/api/v1/me/notices/read-all", null))).isZero();
+        Res after = fx().call(member, "GET", "/api/v1/notices", null);
+        assertThat(unread(after)).isZero();
+        assertThat(readOf(after, b)).isEqualTo(true);
+
+        Res guest = api().send("GET", "/api/v1/notices", null, null);
+        assertThat(readOf(guest, a)).isNull();
+        assertThat(guest.body()).doesNotContainKey("unread");
+        assertThat(api().send("POST", "/api/v1/me/notices/read-all", null, null).status()).isEqualTo(401);
+    }
+
     @Test
     @DisplayName("서버가 켜질 때 처음 보는 상점 물건은 공지 하나로 알리고, 다음 번엔 다시 알리지 않는다")
     void 상점_새_물건() {
