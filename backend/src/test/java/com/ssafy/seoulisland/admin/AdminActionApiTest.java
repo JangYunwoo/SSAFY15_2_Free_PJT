@@ -241,6 +241,34 @@ class AdminActionApiTest {
     }
 
     @Test
+    @DisplayName("비밀번호 초기화: test1234 로 바뀌고 메일 · 감사 로그, 세션은 지워지며 마이페이지에서 다시 바꾼다")
+    void 비밀번호_초기화_후_재설정() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+
+        Res res = fx().call(admin, "POST", "/api/v1/admin/players/" + target.playerId() + "/password-reset",
+                Map.of("reason", "비밀번호 분실 문의"));
+        assertThat(res.status()).as(res.body().toString()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT title FROM player_mail WHERE player_id = ? ORDER BY id DESC LIMIT 1", String.class,
+                target.playerId())).contains("비밀번호");
+        assertThat(jdbc.queryForObject("SELECT reason FROM admin_actions WHERE admin_player_id = ? AND action = 'PASSWORD_RESET'",
+                String.class, admin.playerId())).isEqualTo("비밀번호 분실 문의");
+        assertThat(api().send("GET", "/api/v1/me/mail", null, target.cookie()).status()).isIn(401, 403);
+        assertThat(api().send("POST", "/api/v1/auth/login", Map.of("loginId", target.loginId(), "password", "testpassword1"), null)
+                .status()).isEqualTo(401);
+        Res login = api().send("POST", "/api/v1/auth/login", Map.of("loginId", target.loginId(), "password", "test1234"), null);
+        assertThat(login.status()).isEqualTo(200);
+
+        Who again = new Who(login.cookie(), target.playerId(), target.accountId(), target.loginId());
+        Res wrong = fx().call(again, "PATCH", "/api/v1/me/password", Map.of("currentPassword", "nope12345", "newPassword", "newpass123"));
+        assertThat(wrong.status()).isEqualTo(400);
+        Res changed = fx().call(again, "PATCH", "/api/v1/me/password", Map.of("currentPassword", "test1234", "newPassword", "newpass123"));
+        assertThat(changed.status()).as(String.valueOf(changed.body())).isEqualTo(204);
+        assertThat(api().send("POST", "/api/v1/auth/login", Map.of("loginId", target.loginId(), "password", "newpass123"), null)
+                .status()).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("닉네임 변경: 지정한 한글 이름으로 바꾸고 메일 · 감사 로그를 남기며 세션을 지운다")
     void 닉네임_지정_변경() {
         Who admin = fx().admin();

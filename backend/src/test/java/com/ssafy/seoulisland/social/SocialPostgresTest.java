@@ -87,6 +87,18 @@ class SocialPostgresTest {
         assertThat(a.ask(b, 201).path("status").asText()).isEqualTo("PENDING"); // 끊은 뒤 다시 신청 가능
     }
 
+    @Test void friends_carry_their_look_for_the_profile_face() throws Exception {
+        User a = new User(), b = new User();
+        a.ask(b, 201);
+        b.ask(a, 201);
+        assertThat(a.friends().path("friends").get(0).path("look").isNull()).isTrue(); // 캐릭터를 아직 안 만듦
+        db.sql("INSERT INTO player_customization(player_id, base_look) VALUES (?, CAST(? AS jsonb)) ON CONFLICT (player_id) DO UPDATE SET base_look = EXCLUDED.base_look")
+                .params(b.player, "{\"type\":\"human\",\"hairStyle\":\"bob\",\"skin\":\"#f2c9a0\"}").update();
+        JsonNode look = a.friends().path("friends").get(0).path("look");
+        assertThat(look.path("hairStyle").asText()).isEqualTo("bob");
+        assertThat(look.path("skin").asText()).isEqualTo("#f2c9a0");
+    }
+
     @Test void crossed_requests_become_friends_and_bad_targets_are_refused() throws Exception {
         User a = new User(), b = new User();
         a.ask(b, 201);

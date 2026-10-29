@@ -658,6 +658,16 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-unlock-preview li { padding: 10px 12px; border-radius: 12px; background: #f4edda; font-weight: 800; text-align: center; }
 .main-story-celebration-card .btn { min-width: 230px; margin-top: 8px; }
 .main-story-celebration-error { color: #a12635; font-weight: 800; }
+/* 장 끝 폰 보고: 김싸피 폰 메시지 모양 */
+.main-story-phone { padding: 0 22px 22px; border-color: #302746; text-align: left; }
+.main-story-phone-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0 -22px 4px; padding: 14px 22px; border-bottom: 2px solid #eadfc4; background: #302746; color: #fff; }
+.main-story-phone-head > span:last-child { display: grid; line-height: 1.2; }
+.main-story-phone-head small { color: #cfc7ea; font-size: 12px; }
+.main-story-phone-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #f0b83f; font-size: 20px; }
+.main-story-phone h2 { font-size: clamp(20px, 4vw, 26px); text-align: center; }
+.main-story-phone-chat { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.main-story-phone-chat li { justify-self: start; max-width: 88%; padding: 10px 14px; border-radius: 4px 18px 18px 18px; background: #fff; box-shadow: 0 2px 0 #eadfc4; line-height: 1.5; }
+.main-story-phone .btn { display: block; margin: 8px auto 0; }
 .main-story-side { display: grid; gap: 6px; margin-top: 10px; padding: 12px; border: 2px dashed #8c6bc0; border-radius: 14px; background: #f2ecff; color: #35294d; }
 .main-story-side > span { color: #6a4b9b; font-size: 11px; font-weight: 900; }
 .main-story-side > strong { font-size: 14px; }
@@ -1131,10 +1141,10 @@ button.lotto-ball:hover { opacity: 0.85; }
 #chatBox { position: absolute; left: 20px; bottom: 18px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
 /* Keep the send control above the decorative phone launcher while typing. */
 #chatBox.open { z-index: 14; }
-.chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
-.chat-log li { align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
-.chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
-.chat-log li.mine { background: #FFE7A0; }
+#chatBox .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+#chatBox .chat-log li { flex: none; align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
+#chatBox .chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
+#chatBox .chat-log li.mine { background: #FFE7A0; }
 #chatBox .chat-log li:has(.chat-report) { display: flex; align-items: flex-start; gap: 6px; }
 #chatBox .chat-log .chat-say { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 #chatBox .chat-report { flex: none; margin: 1px -4px 0 0; padding: 1px 8px; border: 1px solid rgba(214,80,70,.35); border-radius: 999px; background: #fff; color: #C2453B; font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
@@ -1839,6 +1849,9 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-add { display: flex; gap: 6px; }
 .phone-add input, .chat-send input { flex: 1; min-width: 0; height: 40px; border: var(--edge); border-radius: 14px; padding: 0 12px; background: #fff; font-size: 15px; -webkit-user-select: text; user-select: text; }
 .phone-add input:focus-visible, .chat-send input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.phone-password { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.phone-password input { height: 40px; border: var(--edge); border-radius: 14px; padding: 0 12px; background: #fff; font-size: 15px; -webkit-user-select: text; user-select: text; }
+.phone-password input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .phone-add .btn, .chat-send .btn { margin: 0; padding: 8px 14px; }
 .phone-hint { margin: 2px 6px; color: var(--sub); font-size: 13px; text-align: center; }
 .phone-profile-confirm { margin: 4px 0; padding: 12px; border: 2px solid #a99be1; border-radius: 16px; background: #fffdf5; color: #6c5a9b; text-align: center; box-shadow: var(--shadow-sm); }
@@ -1915,8 +1928,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .chat-peer { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .chat-peer .btn { margin: 0; padding: 5px 12px; font-size: 13px; }
 .chat-peer b { display: flex; align-items: center; gap: 6px; font-weight: var(--weight); font-size: 16px; }
-.chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 8px; -webkit-user-select: text; user-select: text; }
-.chat .chat-log { max-height: none; } /* 섬 채팅창(ChatBox) 의 40vh 제한이 폰 DM 에 새면 입력칸이 화면 중간에 뜬다 */
+.chat > .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 8px; -webkit-user-select: text; user-select: text; }
 .chat-more { align-self: center; margin: 0 0 4px; padding: 4px 12px; font-size: 12px; }
 .chat-msg { display: flex; align-items: flex-end; gap: 5px; max-width: 86%; }
 .chat-msg p { margin: 0; padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: #fff; box-shadow: var(--shadow-sm); font-size: 14px; line-height: 1.35; word-break: break-word; white-space: pre-wrap; }
@@ -2338,8 +2350,12 @@ body:has(#garage) #phoneBtn { display: none; }
 .bond-gauge i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffb3c6, #ff7aa2); border-radius: 999px; }
 .bond-gauge em { position: relative; display: block; text-align: center; font-size: 10px; line-height: 14px; font-style: normal; color: #6b2a3d; }
 .bond-gauge.best i { background: linear-gradient(90deg, #ff7aa2, #ff4f87); }
-.friend-row.bonded { grid-template-columns: 26px 1fr; row-gap: 6px; }
+/* minmax(0, 1fr): 버튼 줄이 길어도 칸이 카드 밖으로 늘지 않게 · 좁은 폰에선 버튼이 다음 줄로 */
+.friend-row.bonded { grid-template-columns: 26px minmax(0, 1fr); row-gap: 6px; }
 .friend-row.bonded > span.friend-dot { grid-row: span 3; }
-.friend-row.bonded .friend-acts { grid-column: 2; grid-row: auto; justify-content: flex-end; }
+.friend-row.bonded .friend-acts { grid-column: 2; grid-row: auto; justify-content: flex-end; flex-wrap: wrap; }
+.friend-row.bonded:has(.friend-face) { grid-template-columns: 44px minmax(0, 1fr); column-gap: 10px; }
+.friend-row.bonded > .friend-face { grid-row: span 3; align-self: start; position: relative; width: 44px; height: 44px; }
+.friend-face .friend-dot { position: absolute; right: -1px; bottom: -1px; border: 2px solid #fff; box-sizing: content-box; }
 /* 부스 창은 섬 위에서 열려 왼쪽 HUD 와 겹치지 않게 화면 가운데 */
 #shopPanel.shop-booth { left: 50%; transform: translate(-50%, -50%); }

@@ -1,11 +1,13 @@
 package com.ssafy.seoulisland.identity.auth;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
@@ -34,6 +36,22 @@ public class MeController {
             @NotBlank(message = "닉네임을 입력해 주세요.")
             @Size(max = 8, message = "닉네임은 8글자까지 쓸 수 있어요.")
             String nickname) {
+    }
+
+    public record ChangePasswordRequest(
+            @NotBlank(message = "지금 비밀번호를 입력해 주세요.")
+            @Size(max = 64, message = "비밀번호는 8~64자로 써 주세요.")
+            String currentPassword,
+
+            @NotBlank(message = "새 비밀번호를 입력해 주세요.")
+            @Size(min = 8, max = 64, message = "새 비밀번호는 8~64자로 써 주세요.")
+            String newPassword) {
+
+        /** 검증 실패 로그·디버거에 비밀번호 원문이 찍히지 않게 가린다. */
+        @Override
+        public String toString() {
+            return "ChangePasswordRequest[currentPassword=***, newPassword=***]";
+        }
     }
 
     public MeController(AuthService authService) {
@@ -70,5 +88,12 @@ public class MeController {
         SecurityContextHolder.setContext(context);
         securityContexts.saveContext(context, httpRequest, httpResponse);
         return authService.me(renamed);
+    }
+
+    /** 마이페이지 비밀번호 재설정 {currentPassword, newPassword} → 204 */
+    @PatchMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@CurrentPlayer PlayerPrincipal me, @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(me, request.currentPassword(), request.newPassword());
     }
 }

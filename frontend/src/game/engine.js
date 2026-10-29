@@ -28,7 +28,7 @@ import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { buildResidences } from './residenceBuildings.js';
 import { PlacedHomes } from './placedHomes.js';
-import { HOME_RULES, HOME_SPOT_REASONS } from './homeSites.js';
+import { HOME_RULES, HOME_SPOT_REASONS, homeLevel } from './homeSites.js';
 import { ResidenceInterior } from './residenceInterior.js';
 import { RESIDENCE_BY_CODE, residenceType, residenceUnits, elevatorFloors } from '../data/residences.js';
 import { Interior, SHOP_INFO, freeArea } from './interior.js';
@@ -1613,19 +1613,54 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     shopDoor ||= hereDoor();
     keys.clear(); closeDialog();
     transition(async () => {
-      const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
-        canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name,
-        onLayout: (items) => housing.saveChecked(items) });
-      if (exitLabel) for (const sp of room.spots) if (sp.kind === 'exit') sp.label = exitLabel;
+      const room = homeInterior(r, exitLabel);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
       setMode('interior');
       marketAppearance.render();
-      ui.set({ place: r.name, home: { name: r.name, allowance: r.furnitureAllowance || {},canEdit:r.canEdit !== false }, propertyActive: r.propertyId, propertyEditing: false });
+      ui.set({ place: r.name, home: homeUi(r, room), propertyActive: r.propertyId, propertyEditing: false });
       setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 공간을 둘러보세요` : `${r.name}이에요. 가구를 배치해 나만의 공간으로 꾸며 보세요`), 400);
     });
     return true;
+  }
+  // 회원 집 방 (r: 들어가기 · 배치 응답) — homeLevel 만큼 넓은 방 · 4단계부터 2층
+  function homeInterior(r, exitLabel = null) {
+    const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
+      canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name, homeLevel: r.homeLevel || 1,
+      onLayout: (items) => housing.saveChecked(items) });
+    room.homeInfo = { ...r, exitLabel };
+    if (exitLabel) for (const sp of room.spots) if (sp.kind === 'exit') sp.label = exitLabel;
+    return room;
+  }
+  const homeUi = (r, room) => ({ name: r.name, allowance: r.furnitureAllowance || {}, canEdit: r.canEdit !== false, floors: room.floors, floor: room.floor });
+  // 계단 E · 꾸미기 중 층 버튼: 다른 층으로 (잠깐 어두워졌다가)
+  function goHomeFloor(floor) {
+    const room = interior;
+    if (!room?.floors || room.floors < 2 || floor === room.floor || room.saving) return;
+    if (room.placing) { room.cancelPlacing(); ui.set({ placing: null }); }
+    keys.clear(); sfx.step();
+    transition(() => {
+      if (interior !== room || !room.goFloor(floor)) return;
+      const home = ui.get().home;
+      if (home) ui.set({ home: { ...home, floor: room.floor } });
+      toast(room.floor ? '2층이에요' : '1층이에요');
+    });
+  }
+  // 집을 넓혔을 때 그 집 안에 있으면: 가구 · 층은 그대로 두고 넓어진 방으로 다시 지음
+  function rebuildHomeRoom(propertyId, level) {
+    const old = interior;
+    if (!old || old.kind !== 'home' || !housing.active || String(old.propertyId) !== String(propertyId) || !old.homeInfo) return;
+    transition(async () => {
+      if (interior !== old) return;
+      old.cancelPlacing(); old.setEditMode(false);
+      const room = homeInterior({ ...old.homeInfo, homeLevel: level, items: old.layout }, old.homeInfo.exitLabel);
+      room.resize(innerWidth / innerHeight);
+      await warmUp(room.scene, room.camera);
+      if (interior !== old) return;
+      interior = room;
+      ui.set({ home: homeUi(room.homeInfo, room), propertyEditing: false, placing: null, shop: null });
+    });
   }
   // ---------- 배치형 단독주택 (placedHomes.js · 규칙 homeSites.js) ----------
   //  문 앞 E: 내 집 → 들어가기 · 남의 집 → 구경하기 (로그인한 누구나 · 가구는 주인만) — 나오면 이 문 앞
@@ -1659,7 +1694,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
     keys.clear(); closeDialog(); if (cab) closeCab();
     ui.set({ shop: null, phone: null, bag: null, questLog: null, npcBook: null });
-    homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
+    homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, level: look.level || 1, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
     updateHomePlacement(0);
     toast(coarsePointer() ? '걸어 다니며 빈 땅을 골라요 · 아래 버튼으로 돌리기 · 여기 짓기' : '걸어 다니며 빈 땅을 골라요 · R 돌리기 · E 여기 짓기 · Esc 그만 (택시 · 지도도 쓸 수 있어요)');
     return true;
@@ -1697,7 +1732,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const r = await housing.placeHome(hp.propertyId, spot);
     if (homePlacing === hp) hp.saving = false;
     if (r.ok && isCurrentPropertySession(session)) {
-      placedHomes.put({ propertyId: hp.propertyId, ownerName: S.name, ...spot, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? 1 });
+      placedHomes.put({ propertyId: hp.propertyId, ownerName: S.name, ...spot, level: hp.level, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? 1 });
       if (homePlacing === hp) cancelHomePlacement();
     } else {
       if (r.code === 'HOME_SPOT_TAKEN') void refreshHomeSites();
@@ -1898,6 +1933,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       });
     }
     else if (n.kind === 'closet') openShopPanel('wardrobe');
+    else if (n.kind === 'stairs') goHomeFloor(n.to);
     else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
   }
   async function placeHere() {
@@ -2923,11 +2959,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'cardealer');
     } else if (kind === 'furniture_shop') {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'furniture');
+    } else if (kind === 'kimssafy') {
+      const rangi = llmNpcs.get('rangi')?.npc;
+      target = rangi ? { x: rangi.x, z: rangi.z } : null;
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
-    const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : name;
+    const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피' : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
       const extra = kind === 'minigame' ? `처음 해 보는 게임을 카메라를 켜고 손(몸) 인식으로 끝내야 인정돼요 · 손 인식 보상 ×${CAMERA_BONUS}`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
@@ -2935,7 +2974,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
           : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
       const dealerExtra = kind === 'car_dealer' ? '매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.'
-        : kind === 'furniture_shop' ? '목수 곰돌이에게 가구를 산 뒤 내 집에서 배치하세요.' : '';
+        : kind === 'furniture_shop' ? '목수 곰돌이에게 가구를 산 뒤 내 집에서 배치하세요.'
+        : kind === 'kimssafy' ? '김싸피에게 말을 걸어 궁금한 걸 직접 물어보세요.' : '';
       toast(`${destinationName}까지 길을 안내해요${extra || dealerExtra ? ` · ${extra || dealerExtra}` : ''}`);
       // 선착장에서 배를 타면 섬 선착장까지 배 위 안내 → 내리면 섬 안 목적지(농부 · 카지노)까지 걸어서
       if (kind === 'farming' || kind === 'casino') {
@@ -4576,13 +4616,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     rotateHomePlacement: () => rotateHomePlacement(),
     confirmHomePlacement: () => confirmHomePlacement(),
     cancelHomePlacement: () => cancelHomePlacement(true),
+    // 집 넓히기 (한 단계씩 · 값은 shared/home-sites.json levels) — 놓인 집이면 섬의 겉모습도 (4단계부터 2층), 그 집 안이면 방을 다시 지음
+    async expandHome(propertyId, level) {
+      const session = propertySession(), r = await housing.expandHome(propertyId, level);
+      if (r.ok && isCurrentPropertySession(session)) {
+        const h = placedHomes.list().find((it) => it.propertyId === propertyId);
+        if (h && r.revision != null) placedHomes.put({ ...h, level: r.homeLevel, revision: r.revision });
+        rebuildHomeRoom(propertyId, r.homeLevel);
+      }
+      const info = homeLevel(level);
+      return homeResult(r, r.ok ? `집을 넓혔어요! ${info.name}이 됐어요 (-${(r.price ?? info.price).toLocaleString()}냥)${info.floors > 1 && level === 4 ? ' · 계단으로 2층에 올라가 보세요' : ''}` : null, session);
+    },
+    homeFloor(floor) { goHomeFloor(floor); },
     async recolorHome(propertyId, placement, look) {
       if (!placement) { toast('먼저 집 자리를 정해 주세요'); return { ok: false }; }
       const session = propertySession(), spot = { x: placement.x, z: placement.z, rot: placement.rot, style: look.style, roof: look.roof, wall: look.wall };
       const r = await housing.placeHome(propertyId, spot);
       if (r.ok && isCurrentPropertySession(session)) {
         const h = placedHomes.list().find((it) => it.propertyId === propertyId);
-        placedHomes.put({ propertyId, ownerName: h?.ownerName || S.name, ...spot, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? (h?.revision || 0) + 1 });
+        placedHomes.put({ propertyId, ownerName: h?.ownerName || S.name, ...spot, level: h?.level || look.level || 1, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? (h?.revision || 0) + 1 });
       }
       return homeResult(r, r.fee > 0 ? `집 외관을 바꿨어요 (-${r.fee.toLocaleString()}냥)` : '집 외관은 그대로예요', session);
     },

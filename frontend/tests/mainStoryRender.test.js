@@ -79,7 +79,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
     const html = renderToStaticMarkup(React.createElement(PhaseCelebration, {
       onClose() {},
       celebration: {
-        title: '1단계 · 서울 상경 완료!', message: '김싸피가 계속 안내해 줄게.',
+        title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '이거 정착 지원금이야.'],
         rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000냥'],
         next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
         unlocks: ['이동·레이싱', '주거·꾸미기'],
@@ -88,6 +88,10 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
 
     assert.match(html, /role="dialog"/);
     assert.match(html, /서울 상경 완료/);
+    assert.match(html, /📱/);
+    assert.match(html, /<strong>김싸피<\/strong>/);
+    assert.match(html, /aria-label="김싸피 메시지"/);
+    assert.match(html, /서울섬 첫날 완전 잘했다/);
     assert.match(html, /첫 번째 서울 보물/);
     assert.match(html, /1,000냥/);
     assert.match(html, /2단계 · 먹고살기/);

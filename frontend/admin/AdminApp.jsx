@@ -7,6 +7,7 @@ import Campaigns from './Campaigns.jsx';
 import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
+import MainStoryFunnel from './MainStoryFunnel.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
 
@@ -20,6 +21,7 @@ const TABS = [
   ['dashboard', '대시보드'],
   ['players', '유저'],
   ['online', '접속 중'],
+  ['story', '스토리 퍼널'],
   ['reports', '신고함'],
   ['content', '콘텐츠 신고'],
   ['design', '디자인 심사'],
@@ -101,6 +103,7 @@ export default function AdminApp() {
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={setTab} />}
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
+        {tab === 'story' && <MainStoryFunnel api={api} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
         {tab === 'campaigns' && <Campaigns api={api} />}
@@ -324,6 +327,8 @@ function PlayerDetail({ id, api }) {
   };
   const resetNickname = () => act('닉네임 초기화', `${p.nickname} 님의 닉네임을 기본 이름(주민…)으로 바꿀까요? 유저에게 메일이 가고, 다시 로그인해야 해요.`,
     (reason) => call('POST', `/admin/players/${id}/nickname-reset`, { reason }).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
+  const resetPassword = () => act('비밀번호 초기화', `${p.nickname} 님의 비밀번호를 test1234 로 초기화할까요? 유저에게 메일이 가고, 다시 로그인한 뒤 마이페이지에서 비밀번호를 바꿔야 해요.`,
+    (reason) => call('POST', `/admin/players/${id}/password-reset`, { reason }).then(() => '비밀번호를 test1234 로 초기화했어요.'));
   const toggleBeta = () => act(p.betaTester ? '베타 테스터 끄기' : '베타 테스터 켜기',
     p.betaTester ? `${p.nickname} 님을 베타 테스터에서 뺄까요? 이미 받은 보상은 그대로예요.` : `${p.nickname} 님을 베타 테스터로 할까요? QA 신고가 받아들여지면 보상을 받아요.`,
     (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
@@ -454,6 +459,7 @@ function PlayerDetail({ id, api }) {
       <div className="row">
         <button type="button" onClick={kick} disabled={!live}>지금 섬에서 내보내기</button>
         <button type="button" onClick={resetNickname}>닉네임 초기화</button>
+        <button type="button" onClick={resetPassword}>비밀번호 초기화</button>
         <button type="button" onClick={toggleBeta}>{p.betaTester ? '🧪 베타 테스터 끄기' : '🧪 베타 테스터 켜기'}</button>
         <button type="button" onClick={toggleF1} aria-pressed={!!p.f1}>{p.f1 ? '🏎️ F1 지급 끄기' : '🏎️ F1 지급 켜기'}</button>
         <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
@@ -500,12 +506,12 @@ function PlayerDetail({ id, api }) {
 }
 
 const STORY_CHAPTERS = [
-  [1, '1차부터 다시 · 서울 상경'],
-  [2, '2차부터 다시 · 첫 생업'],
-  [3, '3차부터 다시 · 첫 자동차'],
-  [4, '4차부터 다시 · 첫 집'],
-  [5, '5차부터 다시 · 2D 디자인'],
-  [6, '6차부터 다시 · 단서 결합'],
+  [1, '1차 켜기 · 서울 상경'],
+  [2, '2차 켜기 · 첫 생업'],
+  [3, '3차 켜기 · 첫 자동차'],
+  [4, '4차 켜기 · 첫 집'],
+  [5, '5차 켜기 · 2D 디자인'],
+  [6, '6차 켜기 · 단서 결합'],
 ];
 
 function MainStoryManagement({ player, api, onDone }) {
@@ -518,14 +524,25 @@ function MainStoryManagement({ player, api, onDone }) {
   const restart = (chapter, label) => {
     const reasonText = reason.trim();
     if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
-    if (!window.confirm(`${player.nickname} 님의 메인 스토리를 ${chapter}차 처음부터 다시 시작할까요?\n완료 기록은 삭제되지만 보상과 자산은 유지됩니다.`)) return;
+    if (!window.confirm(`${player.nickname} 님의 메인 스토리를 ${chapter}차 처음으로 켤까요?\n${chapter}차 이후 완료 기록은 지워지고, 건너뛴 차수 보상은 주지 않아요. 이미 받은 보상과 자산은 유지됩니다.`)) return;
     setBusy(true); setMsg('');
     api.restartMainStory(player.id, chapter, reasonText)
       .then((result) => {
         setReason('');
-        setMsg(`${label}로 재시작했습니다. 완료 기록 ${result.deletedCompletionRecords}건을 정리했습니다.`);
+        setMsg(`${label}: ${chapter}차 처음으로 켰습니다. 완료 기록 ${result.deletedCompletionRecords}건을 정리했습니다.`);
         return onDone?.();
       })
+      .catch((e) => setMsg(why(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const paused = story.status === 'PAUSED';
+  const toggle = () => {
+    const reasonText = reason.trim();
+    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
+    setBusy(true); setMsg('');
+    api.setMainStoryActive(player.id, paused, reasonText)
+      .then(() => { setReason(''); setMsg(paused ? '메인 미션을 켰습니다.' : '메인 미션을 껐습니다.'); return onDone?.(); })
       .catch((e) => setMsg(why(e)))
       .finally(() => setBusy(false));
   };
@@ -539,19 +556,22 @@ function MainStoryManagement({ player, api, onDone }) {
         <dt>진행 상태</dt><dd><b>{story.status}</b></dd>
         <dt>도달한 최고 차수</dt><dd>{story.maxReachedChapter}차</dd>
       </dl>
-      <label>재시작 사유 (감사 로그 기록 필수)
+      {story.status !== 'COMPLETED' && <button type="button" className={paused ? 'primary' : 'ghost'} disabled={busy} onClick={toggle}>
+        {paused ? '메인 미션 켜기 (진행 재개)' : '메인 미션 끄기 (일시 정지)'}
+      </button>}
+      <label>작업 사유 (감사 로그 기록 필수)
         <input value={reason} maxLength={500} disabled={busy} placeholder="예: 3차 자동차 흐름 QA 재검증"
           onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
       </label>
       <div className="story-restart-actions">
         {STORY_CHAPTERS.map(([chapter, label]) => (
           <button key={chapter} type="button" className={chapter === 3 ? 'danger' : 'ghost'}
-            disabled={busy || chapter > story.maxReachedChapter} onClick={() => restart(chapter, label)}>
+            disabled={busy} onClick={() => restart(chapter, label)}>
             {label}
           </button>
         ))}
       </div>
-      <small className="muted">아직 도달하지 않은 차수는 선택할 수 없습니다. 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
+      <small className="muted">아직 도달하지 않은 차수도 바로 켤 수 있어요 (건너뛴 차수 보상은 주지 않음). 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
       {msg && <p role="status" className="muted">{msg}</p>}
     </section>
   );

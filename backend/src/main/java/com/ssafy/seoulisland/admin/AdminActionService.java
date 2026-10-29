@@ -15,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   <li>우편 보내기: 폰 메일 한 통 + (선택) 코인 첨부. 첨부는 코인 조정과 같은 원장 · Idempotency-Key</li>
  *   <li>지금 섬에서 내보내기: 안내 후 끊음. 다시 들어오는 건 막지 않는다 (막으려면 이용 정지)</li>
  *   <li>닉네임 초기화: 안전한 기본 이름으로 + 메일 알림. 로그인 세션에 옛 이름이 남아 있어서 세션을 지우고 섬에서 내보낸다</li>
+ *   <li>비밀번호 초기화: 로컬 로그인 비밀번호를 {@value #RESET_PASSWORD} 로 + 메일 알림. 세션을 지우고 섬에서 내보낸다</li>
  *   <li>주민 별명 초기화: 이 유저가 주민(NPC)에게 붙인 별명(npc_looks.nickname)을 모두 지운다</li>
  *   <li>베타 테스터 켜기 · 끄기: QA 신고 보상을 받는 계정 (docs/designs/qa-pipeline.md §1)</li>
  *   <li>F1 지급 켜기 · 끄기: 차고에서 고르는 F1 지급 차량을 주거나 거둔다</li>
@@ -40,6 +42,8 @@ public class AdminActionService {
     private static final Logger log = LoggerFactory.getLogger(AdminActionService.class);
     static final int TITLE_MAX = 40;
     static final int BODY_MAX = 300;
+    /** 관리자가 비밀번호를 초기화하면 이 값이 된다 (유저는 마이페이지에서 다시 바꾼다) */
+    static final String RESET_PASSWORD = "test1234";
 
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -50,11 +54,12 @@ public class AdminActionService {
     private final ApplicationEventPublisher events;
     private final ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions;
     private final RacingRewardService racingRewards;
+    private final PasswordEncoder passwordEncoder;
 
     public AdminActionService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
                               AdminPlayerService players, ObjectProvider<Island> island, ApplicationEventPublisher events,
                               ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions,
-                              RacingRewardService racingRewards) {
+                              RacingRewardService racingRewards, PasswordEncoder passwordEncoder) {
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -64,6 +69,7 @@ public class AdminActionService {
         this.events = events;
         this.sessions = sessions;
         this.racingRewards = racingRewards;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /** coin: 첨부 냥 (없거나 0 이면 첨부 없음, 음수 불가) */
@@ -142,7 +148,7 @@ public class AdminActionService {
         return Map.of("playerId", target, "kicked", n);
     }
 
-    /** 닉네임을 바꾼 뒤(커밋 후) 세션 정리 · 섬에서 내보내기 */
+    /** 닉네임 · 비밀번호를 바꾼 뒤(커밋 후) 세션 정리 · 섬에서 내보내기 */
     public record Renamed(UUID playerId, String message) {}
 
     /** 관리자가 지정한 닉네임으로 변경한다. 세션의 옛 이름이 남지 않게 다시 로그인시킨다. */
@@ -217,6 +223,28 @@ public class AdminActionService {
                 Map.of("before", before, "after", after), null, ip));
         events.publishEvent(new Renamed(target, "닉네임이 '" + after + "' 으로 바뀌었어요. 다시 로그인해 주세요."));
         return Map.of("playerId", target, "nickname", after, "before", before, "changed", true);
+    }
+
+    /** 비밀번호 초기화: 로컬(아이디 · 비밀번호) 로그인만. GitLab 로그인만 쓰는 계정은 409 NO_LOCAL_LOGIN */
+    @Transactional
+    public Map<String, Object> resetPassword(UUID admin, UUID target, Reason in, String ip) {
+        String reason = reason(in == null ? null : in.reason());
+        UUID account = db.sql("SELECT account_id FROM players WHERE id = ?").param(target).query(UUID.class)
+                .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+        int updated = db.sql("UPDATE auth_identities SET password_hash = ? WHERE account_id = ? AND provider = 'LOCAL'")
+                .params(passwordEncoder.encode(RESET_PASSWORD), account).update();
+        if (updated == 0) {
+            throw new ApiProblem(409, "NO_LOCAL_LOGIN", "아이디 · 비밀번호로 로그인하는 계정이 아니에요.");
+        }
+        String shown = in == null || in.message() == null || in.message().isBlank() ? null : in.message().strip();
+        mail.send(target, MailService.Kind.ADMIN_NOTICE, "비밀번호가 초기화됐어요",
+                "운영팀에서 비밀번호를 초기화했어요. 임시 비밀번호로 로그인한 뒤 마이페이지에서 비밀번호를 다시 설정해 주세요."
+                        + (shown == null ? "" : " · " + shown),
+                Map.of("type", "PASSWORD_RESET"), null);
+        audit.record(new AdminAuditLog.Entry(admin, "PASSWORD_RESET", "PLAYER", target.toString(), reason,
+                Map.of(), null, ip));
+        events.publishEvent(new Renamed(target, "비밀번호가 초기화됐어요. 다시 로그인해 주세요."));
+        return Map.of("playerId", target, "reset", true);
     }
 
     /** 로그인 세션 안의 이름(PlayerPrincipal)은 바뀌지 않으므로 세션을 지워 다시 로그인하게 한다 */

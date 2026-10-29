@@ -59,7 +59,8 @@ function keepResumeToken(rt) { try { if (rt) sessionStorage.setItem(RT_KEY, rt);
 const SEND_EVERY = 100, KEEPALIVE = 2000;
 // 프레임 경계에 맞춰 보내므로 조금 일찍(1프레임 안)도 허용 → 60fps 에서 6프레임마다 = 평균 0.1초
 const SEND_SLACK = 8;
-const CHAT_KEEP = 40;
+// 열린 채팅창 기록: 서버 welcome 의 최근 공개 채팅(Island.CHAT_KEEP)과 같은 30줄. 31번째가 오면 가장 오래된 줄을 뺀다
+export const CHAT_KEEP = 30;
 // 내 연결이 끊겼다는 알림 · 주민 목록 비우기는 이만큼 넘게 못 붙을 때만 (설계 A-4)
 const LOST_NOTICE_MS = 3000;
 

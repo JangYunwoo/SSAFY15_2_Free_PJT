@@ -75,20 +75,25 @@ test('missing story state defaults to meeting Kimssafy before free exploration',
   assert.match(story.presentation().speech, /김싸피/);
 });
 
-test('phase one closes exploration tasks and returns to Kimssafy between them', async () => {
+// Value: protects=chapter one flows task to task without walking back to Kimssafy; fails_when=a RETURN_* round trip or "돌아가/돌아오" copy returns; why_new=S1 removed the round trips; seam=none; no_claim=server transitions (MainStorySixPhasePostgresTest)
+test('phase one moves straight from task to task without returning to Kimssafy', async () => {
   const story = new MainStory({
-    completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_TOUR' }),
-    mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_MAP' }),
-    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_LOCAL' }),
+    completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'OPEN_MAP' }),
+    mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE' }),
   });
   story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
   assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '좋아, 같이 걸어보자' }]);
   await story.completeTour();
-  assert.equal(story.get().currentStep, 'RETURN_AFTER_TOUR');
+  assert.equal(story.get().currentStep, 'OPEN_MAP');
   await story.mapOpened();
-  assert.equal(story.get().currentStep, 'RETURN_AFTER_MAP');
+  assert.equal(story.get().currentStep, 'TALK_TO_LOCAL');
   await story.localNpcTalked();
-  assert.equal(story.get().currentStep, 'RETURN_AFTER_LOCAL');
+  assert.equal(story.get().currentStep, 'DISCOVER_FIRST_PLACE');
+  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE']) {
+    story.snapshot = { ...snapshot, currentChapter: 1, currentStep };
+    assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /돌아가|돌아오|다시 말을 걸어/);
+  }
 });
 
 test('each exploration departure uses a natural reply without a forced route', () => {
@@ -234,12 +239,12 @@ test('a newer mutation wins over an older refresh for the same owner', async () 
   story.setOwner('player');
   const refresh = story.refresh();
   const mutation = story.mapOpened();
-  resolveMutation({ ...snapshot, currentChapter: 1, currentStep: 'RETURN_AFTER_MAP' });
+  resolveMutation({ ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL' });
   await mutation;
   resolveRefresh({ ...snapshot, currentChapter: 1, currentStep: 'OPEN_MAP' });
   await refresh;
 
-  assert.equal(story.get().currentStep, 'RETURN_AFTER_MAP');
+  assert.equal(story.get().currentStep, 'TALK_TO_LOCAL');
 });
 
 test('completed story mission switches from repetition to unlocked-content guidance', () => {
@@ -251,7 +256,7 @@ test('completed story mission switches from repetition to unlocked-content guida
 });
 
 test('a phase transition produces one explicit reward celebration and syncable wallet balance', async () => {
-  const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_WITH_DISCOVERY', coinBalance: 0, pendingCompletionChapters: [] };
+  const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE', coinBalance: 0, pendingCompletionChapters: [] };
   const phaseTwo = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', coinBalance: 1_000,
     pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: 1_000 }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] };
   const story = new MainStory({
@@ -266,6 +271,7 @@ test('a phase transition produces one explicit reward celebration and syncable w
   assert.equal(advanced.celebration.title, '1단계 · 서울 상경 완료!');
   assert.match(advanced.celebration.rewards.join(' '), /1,000냥/);
   assert.match(advanced.celebration.nextDescription, /배달.*미니게임.*낚시.*농사/);
+  assert.match(advanced.celebration.phone.join(' '), /정착 지원금/);
   assert.equal(advanced.coinBalance, 1_000);
   assert.equal(advanced.walletRefreshVersion, 1);
 
@@ -330,10 +336,10 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '보물 받기'],
+    1: ['김싸피 만나기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '미니게임', '낚시', '농사'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
-    4: ['집 구매', '가구 배치', '초대 준비', 'AI 주민 대화', '주민 부탁 완료'],
+    4: ['집 구매', '가구 배치', '김싸피와 대화', '주민 부탁 완료'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
     6: ['다섯 단서 조합', '서울 명소 6곳·남산 탐험', '비밀 작업실 해금'],
   };
@@ -375,9 +381,9 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 
 test('chapter checklist marks only the first unfinished task active', () => {
   mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'TALK_WITH_AI_NPC',
-    completedSteps: [{ stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'INVITE_NPC_HOME' }] };
+    completedSteps: [{ stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
+    { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
 });
@@ -470,14 +476,14 @@ test('fishing step teaches casting first, then routes to Noryangjin once a fish 
 });
 
 test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the celebration and dialogue', async () => {
-  const s = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 1, currentStep: 'RETURN_WITH_DISCOVERY', assistLevel: 0, phases: [] };
+  const s = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', assistLevel: 0, phases: [] };
   const story = new MainStory({ progress: async () => ({ ...s, pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_TREASURE_1' }] }) });
   story.setOwner('player-1');
   const loaded = await story.refresh();
   assert.deepEqual(loaded.celebration.rewards, ['🗝️ 첫 번째 서울 보물 · 광화문 현판 조각']);
   assert.match(loaded.celebration.treasure.description, /서울 생활을 시작한 광화문에서 받은 첫 단서/);
   assert.match(story.presentation().speech, /광화문 현판 조각/);
-  story.adopt({ ...s, currentStep: 'OPEN_MAP' });
+  story.adopt({ ...s, currentChapter: 1, currentStep: 'OPEN_MAP' });
   assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
 });
 
