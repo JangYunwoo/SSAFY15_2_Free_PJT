@@ -33,6 +33,7 @@ class HomeGuestbookPostgresTest {
     @Autowired HomeSiteRules rules;
     @Autowired HomeGuestbookService guestbook;
     @Autowired PropertyService properties;
+    @Autowired PropertyEconomyService economy;
     @Autowired FakeIslandPositions positions;
 
     record Who(UUID account, UUID player) {}
@@ -69,6 +70,23 @@ class HomeGuestbookPostgresTest {
         Object space = items.stream().filter(h -> home.toString().equals(h.get("propertyId"))).findFirst().orElseThrow().get("spaceId");
         assertThat(space).as("공개 목록에 공간 번호").isNotNull();
         var r = properties.enter(guest.account, UUID.fromString((String) space), Map.of("x", 0.0, "z", 0.0, "ry", 0.0));
+        assertThat(r.get("canEdit")).isEqualTo(false);
+    }
+
+    @Test void residenceUnitsAreOpenToAnyMemberToo() {
+        Who owner = member(20_000), guest = member(0);
+        UUID parcel = UUID.randomUUID();
+        String building = "TV-" + parcel.toString().substring(0, 8);
+        db.sql("""
+            INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,furniture_allowance,sort_order,building_code,unit_label)
+            VALUES(?,?,'테스트 세대','종로구','STUDIO','APARTMENT',1500,'{}'::jsonb,1000,?,'101호')
+            """).params(parcel, building + "-101", building).update();
+        String space = properties.purchase(owner.account, parcel, UUID.randomUUID().toString()).body().get("spaceId").asString();
+        @SuppressWarnings("unchecked") var items = (List<Map<String, Object>>) economy.parcels(guest.account).get("items");
+        var unit = items.stream().filter(i -> parcel.equals(i.get("parcelId"))).findFirst().orElseThrow();
+        assertThat(unit.get("status")).isEqualTo("SOLD");
+        assertThat(String.valueOf(unit.get("spaceId"))).as("남의 세대도 공간 번호로 들어감").isEqualTo(space);
+        var r = properties.enter(guest.account, UUID.fromString(space), Map.of("x", 0.0, "z", 0.0, "ry", 0.0));
         assertThat(r.get("canEdit")).isEqualTo(false);
     }
 

@@ -1736,17 +1736,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (floor > 1 || interior?.residence) { const el = room.spots.find((s) => s.kind === 'elevator'); room.player.position.set(el.x - 0.6, 0, el.z); room.yaw = -Math.PI / 2; }
     enterRoom(room, `${b.name} ${room.floorLabel}`, floor === 1 ? `${b.name} 로비예요. 엘리베이터에서 층을 골라요` : `${floor}층이에요. 세대 문 앞에서 E로 들어가요`);
   }
-  //  세대 문: 내 집 → 서버 입장(enterHome, 가구 저장) · 남의 집 → "OOO님의 집" 안내 · 빈 세대 → 분양 안내 / 모델하우스 둘러보기
+  //  세대 문: 내 집 → 서버 입장(enterHome, 가구 저장) · 남의 집 → 구경하기 (로그인한 누구나 · 가구는 주인만) · 빈 세대 → 분양 안내 / 모델하우스 둘러보기
   function enterResidenceUnit(unit) {
     const st = residences.state(unit.parcelCode), member = save.member && save.authenticated;
-    if (st?.status === 'MINE' && st.spaceId) {
+    if (member && (st?.status === 'MINE' || st?.status === 'SOLD') && st.spaceId) {
       residence.unit = unit; residence.floor = unit.floor;
       void enterHome(st.spaceId, residenceType(residence.b).floors > 1 ? `${unit.floor}층 복도로 나가기` : null).then((ok) => { if (!ok && residence) residence.unit = null; });
       return;
     }
     if (st?.status === 'SOLD') {
       sfx.miss();
-      openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${st.ownerName}님의 집이에요. 문이 잠겨 있어요.`, '집주인에게 초대 코드를 받으면 놀러 갈 수 있어요.\n☰ 메뉴 → 초대 코드로 놀러 가기에 넣어 주세요.'] });
+      openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${st.ownerName}님의 집이에요.`, member ? '집 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요.' : '로그인한 주민은 누구나 놀러 가서 집을 구경할 수 있어요.'] });
+      if (member) void refreshPropertyBuildings();
       return;
     }
     if (member && !st) { sfx.miss(); toast('세대 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); return; }
@@ -4495,23 +4496,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요',session); },
     inviteHome: (spaceId) => housing.invite(spaceId),
     revokeHomeInvites: (spaceId) => housing.revokeInvites(spaceId),
-    // 🔑 집 초대 창: 내 집 안(만들기) · 섬 위(코드로 놀러 가기)
-    openHomeInvite(kind) {
+    // 🔑 집 초대 창: 내 집 안에서 코드 만들기 (메인 스토리 '집 초대 준비하기') — 남의 집은 문 앞에서 바로 들어가 구경
+    openHomeInvite(kind = 'make') {
+      if (kind !== 'make') return;
       if (!save.member || !save.authenticated) { toast('초대는 로그인한 주민만 쓸 수 있어요'); return; }
       if (kind === 'make' && storyLocked('NPC_INVITES', '집 초대')) return;
       if (kind === 'make' && !(mode === 'interior' && housing.active && housing.canEdit)) { toast('내 집 안에서 친구를 초대할 수 있어요'); return; }
-      if (kind === 'visit' && mode !== 'world') { toast('섬으로 나간 다음 놀러 갈 수 있어요'); return; }
       keys.clear(); ui.set({ homeInvite: { mode: kind }, bag: null, questLog: null, npcBook: null, phone: null });
     },
     closeHomeInvite() { ui.set({ homeInvite: null }); canvas.focus({ preventScroll: true }); },
     closeGuestbook() { ui.set({ guestbook: null }); canvas.focus({ preventScroll: true }); },
     inviteMyHome() { if (!housing.space) throw new Error('내 집 안에서 친구를 초대할 수 있어요'); return housing.invite(housing.space.spaceId); },
     revokeMyHomeInvites() { if (!housing.space) throw new Error('내 집 안에서 초대를 끊을 수 있어요'); return housing.revokeInvites(housing.space.spaceId); },
-    async visitHome(code) {
-      const r=await housing.visit(code);
-      ui.set({shop:null});
-      return enterHome(r.spaceId);
-    },
     loadLottery: () => lottery.load(),
     async buyLottery(roundNo, numbers) {
       if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인한 주민만 로또를 살 수 있어요'); return { ok: false }; }

@@ -81,7 +81,6 @@ export class Housing {
   }
   invite(spaceId) { return this.api.invite(spaceId); }
   revokeInvites(spaceId) { return this.api.revokeInvites(spaceId); }
-  visit(code) { return this.api.visit(code.trim()); }
   get canEdit() { return this.active && this.space.canEdit !== false; }
 
   // 성공한 변경 뒤: 지갑 · 매물 · 내 부동산을 함께 다시 받음. 실패해도 변경 자체는 성공이므로 null
