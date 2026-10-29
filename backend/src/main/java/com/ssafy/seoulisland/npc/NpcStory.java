@@ -210,9 +210,11 @@ final class NpcStory {
         put(m, 1, "TOUR_GWANGHWAMUN", "광화문 산책", null, "광화문광장 한 바퀴 걷기");
         put(m, 1, "OPEN_MAP", "지도 배우기", null, "큰 지도 열기");
         put(m, 1, "TALK_TO_LOCAL", "레미 만나기", "취미 · 쉴 때", "홍대 코인노래방 레미와 이야기하기");
+        put(m, 1, "SUBWAY_RIDE", "2호선 타기", null, "시청역에서 2호선을 타고 홍대입구역에서 내리기");
         put(m, 1, "DISCOVER_FIRST_PLACE", "첫 장소 발견", null, "홍대에서 새 장소 찾아보기");
         put(m, 1, "REPORT_FIRST_DISCOVERY", "첫 발견 보고", null, "김싸피에게 폰으로 보고하기");
         put(m, 2, "TRY_DELIVERY", "보리 배달", "음식", "농부의마켓 보리의 과일 심부름하기");
+        put(m, 2, "MEET_YUNA", "유나 만나기", "꿈", "강남역 무대에서 유나 만나기");
         put(m, 2, "TRY_MINIGAME", "유나 손 게임", "꿈", "강남역 무대에서 손 게임 한 판 하기");
         put(m, 2, "TRY_FISHING", "첨벙 낚시", null, "노량진 한강 낚시터에서 물고기 잡아 팔기");
         put(m, 2, "FARM_STARTER_FUND", "텃밭 지원금", null, "우편함에서 생활 정착 지원금 받기");

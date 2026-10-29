@@ -114,7 +114,19 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
+        setStepIf(playerId, "TALK_TO_LOCAL", "SUBWAY_RIDE");
+    }
+
+    /** 실제 순환 열차의 도착 이벤트. 중복·늦은 전송은 아무 효과가 없다. */
+    @Transactional
+    public void completedSubwayRide(UUID playerId, String from, String to) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"SUBWAY_RIDE".equals(step(playerId))) return;
+        if (!"cityhall".equals(from) || !"hongdae".equals(to)) return;
+        completeStep(playerId, 1, "SUBWAY_RIDE", Map.of(
+                "source", "CLIENT_UI_EVENT", "from", safeEvidence(from), "to", safeEvidence(to)));
+        setStepIf(playerId, "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE");
     }
 
     @Transactional
@@ -334,7 +346,12 @@ public class StoryProgressionService {
             Instant since = phaseStartedAt(playerId, 1, p.startedAt());
             if ("TRY_DELIVERY".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
                 completeStep(playerId, 2, "TRY_DELIVERY", Map.of("verifiedBy", "fruit_delivery_reward"));
-                setStepIf(playerId, 2, "TRY_DELIVERY", "TRY_MINIGAME");
+                setStepIf(playerId, 2, "TRY_DELIVERY", "MEET_YUNA");
+                p = progress(playerId);
+            }
+            if ("MEET_YUNA".equals(p.step()) && discovered(playerId, "gangnamstn")) {
+                completeStep(playerId, 2, "MEET_YUNA", Map.of("verifiedBy", "player_place_discoveries"));
+                setStepIf(playerId, 2, "MEET_YUNA", "TRY_MINIGAME");
                 p = progress(playerId);
             }
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
@@ -737,6 +754,8 @@ public class StoryProgressionService {
               FROM player_place_discoveries WHERE player_id=? AND discovered_at>=?
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
+    private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
+    private static String safeEvidence(String value) { return value == null ? "" : value.substring(0, Math.min(value.length(), 80)); }
     private int chapter(UUID id) { return db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?").param(id).query(Integer.class).single(); }
     private Progress progress(UUID id) { return db.sql("SELECT current_chapter,current_step,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant())).optional().orElse(null); }
     private void requireActive(UUID id) { Progress p = features.mainStory() ? progress(id) : null; if (p == null || !"ACTIVE".equals(p.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "활성 메인 스토리가 없습니다."); }

@@ -80,7 +80,8 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   const story = new MainStory({
     completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'OPEN_MAP' }),
     mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL' }),
-    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'SUBWAY_RIDE' }),
+    subwayRide: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE' }),
   });
   story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
   assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '좋아, 같이 걸어보자' }]);
@@ -89,8 +90,10 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   await story.mapOpened();
   assert.equal(story.get().currentStep, 'TALK_TO_LOCAL');
   await story.localNpcTalked();
+  assert.equal(story.get().currentStep, 'SUBWAY_RIDE');
+  await story.subwayRide('cityhall', 'hongdae');
   assert.equal(story.get().currentStep, 'DISCOVER_FIRST_PLACE');
-  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE']) {
+  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']) {
     story.snapshot = { ...snapshot, currentChapter: 1, currentStep };
     assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /돌아가|돌아오|다시 말을 걸어/);
   }
@@ -101,6 +104,7 @@ test('each exploration departure uses a natural reply without a forced route', (
     TOUR_GWANGHWAMUN: '좋아, 같이 걸어보자',
     OPEN_MAP: '지도를 열어볼게',
     TALK_TO_LOCAL: '레미에게 인사하고 올게',
+    SUBWAY_RIDE: '시청역으로 갈게',
     DISCOVER_FIRST_PLACE: '직접 찾아보고 올게',
   };
   for (const [currentStep, label] of Object.entries(expected)) {
@@ -122,6 +126,7 @@ test('personal Kimssafy gives distinct actionable guidance for each first-day on
     TOUR_GWANGHWAMUN: /광화문광장을 한 바퀴/,
     OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
     TALK_TO_LOCAL: /홍대 코인노래방 레미|다른 주민.*인정/,
+    SUBWAY_RIDE: /시청역에서 2호선.*홍대입구역/,
     DISCOVER_FIRST_PLACE: /레미가 추천한 홍대 골목/,
   };
   for (const [currentStep, guidance] of Object.entries(expected)) {
@@ -191,6 +196,7 @@ test('livelihood minigame names the recommended camera game, recommends the came
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {
   const expected = {
     TRY_DELIVERY: 'main_story_job_delivery',
+    MEET_YUNA: 'main_story_job_gangnam',
     TRY_MINIGAME: 'main_story_job_minigame',
     TRY_FISHING: 'main_story_job_fishing_spot',
     TRY_FARMING: 'main_story_job_farming',
@@ -201,8 +207,14 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     mainStory.snapshot = { ...snapshot, currentChapter: currentStep.startsWith('TRY_') ? 2 : 3, currentStep };
     const view = mainStory.presentation();
     assert.equal(view.buttons[0].action, action);
-    assert.match(view.speech, /배달|미니게임|낚시|농사|자동차/);
+    assert.match(view.speech, /배달|유나|미니게임|낚시|농사|자동차/);
   }
+});
+
+test('actual train arrival reports the idempotent subway story event', () => {
+  assert.match(engineSource, /r\.event === 'arrived'[\s\S]*mainStory\.snapshot\?\.currentStep === 'SUBWAY_RIDE'[\s\S]*mainStory\.subwayRide\(from\.id, to\.id\)/);
+  assert.match(engineSource, /kind === 'subway'[\s\S]*s\.id === 'cityhall'/);
+  assert.match(engineSource, /kind === 'gangnam'[\s\S]*p\.id === 'gangnamstn'/);
 });
 
 test('late refresh and mutation responses from a previous owner never leak story progress', async () => {
@@ -338,8 +350,8 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
-    2: ['배달', '미니게임', '낚시', '농사'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '광화문 산책', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
     4: ['집 구매', '가구 배치', '김싸피와 대화', '주민 부탁 완료'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
