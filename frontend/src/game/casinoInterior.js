@@ -1,7 +1,7 @@
 // The casino exterior is a landmark; this is its separate, walkable interior scene.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Avatar } from './character.js';
+import { Avatar, npcLook } from './character.js';
 import { toonMat } from './toon.js';
 import { canvasTexture, signTexture } from './textures.js';
 import { movementSteps, WALK_SPEED } from './movementSpeed.js';
@@ -144,6 +144,16 @@ export const CASINO_BLACKJACK_INTERACTION = Object.freeze({
   footprint: CASINO_BLACKJACK_COLLIDERS, r: 0.95 * blackjackTable.scale,
   label: '블랙잭 테이블 · 혼자 / 최대 6명',
 });
+export const CASINO_STAFF = Object.freeze([
+  Object.freeze({ role: 'cashier', name: '환전 직원', x: -1.55, z: -15.05, turn: 0,
+    useX: -1.55, useZ: -12.35, shirt: '#7b2635', pants: '#2b2028', hair: '#453126', hairStyle: 'bob' }),
+  Object.freeze({ role: 'cashier', name: '환전 직원', x: 1.55, z: -15.05, turn: 0,
+    useX: 1.55, useZ: -12.35, shirt: '#7b2635', pants: '#2b2028', hair: '#242329', hairStyle: 'short' }),
+  Object.freeze({ role: 'dealer', name: '홀덤 딜러', x: 5.4, z: -9.55, turn: 0,
+    shirt: '#7b2635', pants: '#241d26', hair: '#33241e', hairStyle: 'short' }),
+  Object.freeze({ role: 'dealer', name: '블랙잭 딜러', x: 12.7, z: 3.62, turn: 0,
+    shirt: '#253d72', pants: '#20273b', hair: '#5b3929', hairStyle: 'bob' }),
+]);
 const _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3(), _oPos = new THREE.Vector3(), _oLook = new THREE.Vector3();
 // C 홀 전체 보기: 입구 쪽 높은 곳에서 홀 전체를 내려다봄
 const OVERVIEW = { position: [0, 30, 31], target: [0, 0, -1.5] };
@@ -286,7 +296,6 @@ export class CasinoInterior {
       box(5.8, 0.13, 0.12, '#d4a452', x < 0 ? x + 3.9 : x - 3.9, 4.8, -halfZ + 0.05, scene);
     }
     wallSign('CRIMSON CASINO', 8.2, 1.8, 0, 3.55, -halfZ + 0.04, scene);
-    wallSign('777  SLOT HALL', 4.6, 0.9, 0, 1.9, -halfZ + 0.05, scene);
 
     // Gold-edged ceiling coffers stay over the edges: the overhead game camera
     // still has an unobstructed view of the playable floor.
@@ -318,14 +327,28 @@ export class CasinoInterior {
     for (const table of CASINO_TABLES) this.buildPokerTable(table);
     this.buildBlackjackTable();
     // The rear bar is scenery for now; it does not claim to offer another game.
-    box(6.8, 1.2, 1.2, '#8a4b36', 0, 0.6, -13.9, scene);
-    box(7.2, 0.16, 1.3, '#e4b66d', 0, 1.25, -13.9, scene);
+    box(6.8, 0.82, 1.2, '#8a4b36', 0, 0.41, -13.9, scene);
+    box(7.2, 0.12, 1.3, '#e4b66d', 0, 0.88, -13.9, scene);
     for (const x of [-2.4, 0, 2.4]) {
       box(0.42, 1.5, 0.42, '#d6a657', x, 2.05, -15.15, scene);
       box(0.58, 0.18, 0.58, '#fff0ce', x, 2.9, -15.15, scene);
     }
     this.colliders.push({ x0: -3.7, x1: 3.7, z0: -14.8, z1: -13.1 });
+    this.buildStaff();
     this.buildMachine();
+  }
+
+  buildStaff() {
+    this.staff = CASINO_STAFF.map((member) => {
+      const avatar = new Avatar(npcLook({ type: 'human', shirt: member.shirt, pants: member.pants,
+        hair: member.hair, hairStyle: member.hairStyle, skin: '#f6cba6' }), { height: 1.7 });
+      avatar.root.position.set(member.x, 0, member.z);
+      avatar.root.rotation.y = member.turn;
+      this.scene.add(avatar.root);
+      if (member.role === 'cashier') this.spots.push({ kind: 'casino-cashier', x: member.useX,
+        z: member.useZ, r: 1.2, label: '카지노 칩 환전', name: member.name });
+      return avatar;
+    });
   }
 
   buildExitDoor() {

@@ -805,6 +805,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .bag-items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; overflow-y: auto; }
 .bag-items li { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--chip); border-radius: 18px; padding: 12px 8px; }
 .bag-icon { font-size: 30px; line-height: 1.1; }
+.bag-icon img { display: block; width: 40px; height: 40px; object-fit: contain; }
 .bag-items b { font-weight: var(--weight); font-size: 16px; }
 .bag-items em { font-style: normal; color: var(--sub); font-variant-numeric: tabular-nums; }
 .bag-balance { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 17px; }
@@ -868,6 +869,29 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .fish-market-notice { margin: 0; color: #245f58; font-weight: var(--weight); }
 .fish-market-limit { margin: 0; color: #6b5a2e; font-size: 13px; }
 .fish-bag-items em { white-space: nowrap; }
+#shopPanel.shop-casinochips { width: min(720px, calc(100vw - 32px)); }
+.casino-exchange-list { display: grid; gap: 10px; }
+.casino-exchange-row { display: grid; grid-template-columns: minmax(150px, 1.45fr) minmax(105px, 1fr) 92px 88px; align-items: center; gap: 12px; padding: 12px; border: 2px solid #d3ae71; border-radius: 16px; background: #fff4da; color: #4b2524; }
+.casino-exchange-product { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.casino-exchange-product > div, .casino-exchange-price { display: flex; flex-direction: column; min-width: 0; }
+.casino-exchange-product b { font-size: 18px; line-height: 1.2; }
+.casino-exchange-product small, .casino-exchange-price small { color: #826457; font-size: 12px; }
+.casino-exchange-item-icon { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border-radius: 12px; background: #ead6ad; }
+.casino-exchange-item-icon img { display: block; width: 52px; height: 52px; object-fit: contain; }
+.casino-exchange-item-icon .coin { width: 34px; height: 34px; box-shadow: inset 0 0 0 4px #D9A23B; }
+.casino-exchange-price b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.casino-exchange-count { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #826457; }
+.casino-exchange-count input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; border: 1px solid #b99266; border-radius: 8px; background: #fffdf7; color: #4b2524; font: inherit; font-size: 16px; text-align: right; }
+.casino-exchange-button { align-self: center; min-height: 42px; }
+.casino-exchange-message { grid-column: 1 / -1; margin: 0; font-size: 13px; color: #245f58; }
+.casino-exchange-message.error { color: #a33c3c; }
+@media (max-width: 620px) {
+  .casino-exchange-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 78px; gap: 8px; }
+  .casino-exchange-product { grid-column: 1 / -1; }
+  .casino-exchange-button { grid-column: 3; grid-row: 2; }
+  .casino-exchange-count { grid-column: 2; grid-row: 2; }
+  .casino-exchange-price { grid-column: 1; grid-row: 2; }
+}
 .shop-x { padding: 6px 14px; font-size: 14px; }
 .shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .shop-tabs .chip { font-size: 15px; padding: 5px 14px; }
