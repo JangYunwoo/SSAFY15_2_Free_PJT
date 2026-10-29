@@ -29,7 +29,7 @@ class BattleLobbyTest {
         var host=player();var r=create(host,"public");r.attach(host.playerId(),"host",System.currentTimeMillis());r.ready(host.playerId(),true);
         JsonNode row=mapper.valueToTree(service.list().getFirst());
         assertThat(row.path("roomName").asText()).isEqualTo("같이 한 판");assertThat(row.path("readyCount").asInt()).isEqualTo(1);
-        assertThat(row.path("connectedCount").asInt()).isEqualTo(1);assertThat(row.path("minPlayers").asInt()).isEqualTo(4);assertThat(row.path("maxPlayers").asInt()).isEqualTo(8);assertThat(row.has("joinCode")).isFalse();
+        assertThat(row.path("connectedCount").asInt()).isEqualTo(1);assertThat(row.path("minPlayers").asInt()).isEqualTo(2);assertThat(row.path("maxPlayers").asInt()).isEqualTo(8);assertThat(row.has("joinCode")).isFalse();
     }
     @Test void customRequiresEveryPlayersReadinessAndNeverAutoStarts()throws Exception{
         var host=player();var r=create(host,"public");long now=System.currentTimeMillis();
@@ -56,9 +56,18 @@ class BattleLobbyTest {
         assertThat(mapper.valueToTree(service.mine(peer.id)).path("id").asText()).isEqualTo(r.id.toString());
     }
     @Test void anOldCustomLobbyStillRequiresTheHostsExplicitStart(){
-        long now=System.currentTimeMillis();var r=new BattleMatch(now-60_000,new Random(31));r.lobbyMode="custom";service.rooms.put(r.id,r);
+        long now=System.currentTimeMillis();var r=new BattleMatch(now-60_000,new Random(31));r.manualStart=true;r.lobbyMode="custom";service.rooms.put(r.id,r);
         for(int i=0;i<4;i++){var p=player();r.join(p.playerId(),p.nickname(),mapper.readTree("{}"),null,now);r.attach(p.playerId(),"old-room-"+i,now);r.ready(p.playerId(),true);}
         assertThat(r.canStart()).isTrue();service.tick();assertThat(r.phase).isEqualTo("waiting");verify(store,never()).startedSnapshot(any());
+    }
+    @Test void quickQueueStartsOnlyWhenTwoPlayersAreReadyAndTheHostRequestsIt()throws Exception{
+        long now=System.currentTimeMillis();var host=player();var peer=player();service.queue(host,null);var r=service.room(service.membership.get(host.playerId()));service.queue(peer,null);
+        r.attach(host.playerId(),"host",now);r.attach(peer.playerId(),"peer",now);assertThat(r.canStart()).isFalse();
+        r.ready(host.playerId(),true);r.ready(peer.playerId(),true);assertThat(r.canStart()).isTrue();
+        service.tickAt(now+60_000);assertThat(r.phase).isEqualTo("waiting");verify(store,never()).startedSnapshot(any());
+        var started=service.start(r,now+60_001);long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+        while(!started.isDone()&&System.nanoTime()<deadline){service.tickAt(now+60_001);Thread.sleep(1);}
+        started.get(1,java.util.concurrent.TimeUnit.SECONDS);assertThat(r.phase).isEqualTo("countdown");
     }
     @Test void hostLeavesTransfersAuthorityAndOnePlayerCannotJoinTwoLiveRooms(){
         var host=player();var first=create(host,"public");var peer=player();service.join(peer,first.id,null);
