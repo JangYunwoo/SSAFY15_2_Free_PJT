@@ -34,7 +34,7 @@ export function terrainGeometry(data){
 }
 
 export async function terrainMaterial(renderer){
- const loader=new THREE.TextureLoader(),maps={};
+ const loader=new THREE.TextureLoader(),maps={},terrainDetail={value:1};
  await Promise.all(['grass','gravel','mud'].flatMap(kind=>['basecolor','roughness','normal'].map(async channel=>{
   const tex=await loader.loadAsync(ASSET_BASE+`terrain/${kind}_${channel}.jpg`);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=Math.min(8,renderer?.capabilities.getMaxAnisotropy()??4);
@@ -44,20 +44,22 @@ export async function terrainMaterial(renderer){
  const material=new THREE.MeshStandardMaterial({map:maps.grass_basecolor,normalMap:maps.grass_normal,normalScale:new THREE.Vector2(.38,.38),roughness:1});
  material.name='Arena shared metre-scale layered PBR';
  material.onBeforeCompile=shader=>{
-  for(const [key,value]of Object.entries(maps))shader.uniforms['u_'+key]={value};
+  for(const [key,value]of Object.entries(maps))shader.uniforms['u_'+key]={value};shader.uniforms.u_terrain_detail=terrainDetail;
   const common='varying vec2 vArenaUV; varying vec2 vArenaWeights;';
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>\nattribute vec2 aGroundWeights; ${common}`).replace('#include <begin_vertex>',`#include <begin_vertex>\nvArenaUV=vec2(position.x,-position.z);vArenaUV+=1.8*vec2(sin(vArenaUV.y*.17+sin(vArenaUV.x*.11)),cos(vArenaUV.x*.13+sin(vArenaUV.y*.09)));vNormalMapUv=vArenaUV/2.51;vArenaWeights=aGroundWeights;`);
-  const uniforms=Object.keys(maps).map(key=>'uniform sampler2D u_'+key+';').join('\n');
+  const uniforms=Object.keys(maps).map(key=>'uniform sampler2D u_'+key+';').join('\n')+'\nuniform float u_terrain_detail;';
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>\n${common}\n${uniforms}`);
   const sampler=channel=>`mix(mix(texture2D(u_grass_${channel},vArenaUV/2.51),texture2D(u_gravel_${channel},vArenaUV/3.0),vArenaWeights.x),texture2D(u_mud_${channel},vArenaUV/1.3),vArenaWeights.y)`;
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`diffuseColor *= ${sampler('basecolor')};float macroTone=.93+.08*sin(vArenaUV.x*.035+sin(vArenaUV.y*.04))+.045*sin(vArenaUV.y*.075+vArenaUV.x*.025);diffuseColor.rgb*=mix(1.0,.70,vArenaWeights.y)*macroTone;`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`float roughnessFactor=mix(${sampler('roughness')}.g,.28,vArenaWeights.y*.65);`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`vec3 mapN=${sampler('normal')}.xyz*2.0-1.0;mapN.xy*=normalScale;normal=normalize(tbn*normalize(mapN));`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`vec4 arenaColor;if(u_terrain_detail<.5){arenaColor=texture2D(u_grass_basecolor,vArenaUV/2.51);arenaColor.rgb*=mix(mix(vec3(1.0),vec3(.74,.72,.67),vArenaWeights.x),vec3(.58,.50,.42),vArenaWeights.y);}else{arenaColor=${sampler('basecolor')};}diffuseColor *= arenaColor;float macroTone=.93+.08*sin(vArenaUV.x*.035+sin(vArenaUV.y*.04))+.045*sin(vArenaUV.y*.075+vArenaUV.x*.025);diffuseColor.rgb*=mix(1.0,.70,vArenaWeights.y)*macroTone;`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`float roughnessFactor=1.0;if(u_terrain_detail>=.5)roughnessFactor=mix(${sampler('roughness')}.g,.28,vArenaWeights.y*.65);`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`if(u_terrain_detail>=.5){vec3 mapN=${sampler('normal')}.xyz*2.0-1.0;mapN.xy*=normalScale;normal=normalize(tbn*normalize(mapN));}`);
  };
  material.customProgramCacheKey=()=> 'arena-layered-pbr-2';
- material.userData.terrainMaps=Object.values(maps);
+ material.userData.terrainMaps=Object.values(maps);material.userData.terrainDetail=terrainDetail;
  return material;
 }
+
+export function applyTerrainDetail(material,detail=1){const uniform=material?.userData?.terrainDetail;if(uniform)uniform.value=detail>=.5?1:0;}
 
 function instances(group,prototype,placements,name){
  prototype.updateMatrixWorld(true);
@@ -167,5 +169,5 @@ export async function createWorld(renderer,onProgress=()=>{},{populateLoot=true}
  for(const c of layout.blockers||[]){const helper=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(c.width,c.height,c.depth)),new THREE.LineBasicMaterial({color:c.kind==='building'?'#dcaa67':'#76a7b2',transparent:true,opacity:.6}));helper.position.set(c.x,c.baseY+c.height/2,c.z);colliders.add(helper);}
  const supply=prototypes.supply.clone(true);supply.position.set(0,layout.supply.y+.02,8);supply.visible=false;
  supply.traverse(obj=>{if(obj.isMesh){obj.material=obj.material.clone();obj.material.transparent=true;obj.material.opacity=.45;obj.material.depthWrite=false;}});group.add(supply);
- return {group,terrain,prototypes,ammoVariants,guns,arts,layout,field,manifest,heights,colliders,supply,coverMeshes,updateEnvironment,setQuality:profile=>applyScatterDensity(scatter,profile?.scatter??1)};
+ return {group,terrain,prototypes,ammoVariants,guns,arts,layout,field,manifest,heights,colliders,supply,coverMeshes,updateEnvironment,setQuality:profile=>{applyScatterDensity(scatter,profile?.scatter??1);applyTerrainDetail(terrain.material,profile?.terrain??1);}};
 }
