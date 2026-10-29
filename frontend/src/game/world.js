@@ -157,7 +157,7 @@ const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255 · 선로 녹지 띠·연석 240 (셰이더 디테일 없이 매끈하게)
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
-const KIND_ALPHA = { city: 200, plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
+const KIND_ALPHA = { city: 200, plaza: 200, plazaDark: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
 const STRIP_GREEN = [0x68, 0xb9, 0x47], STRIP_CURB_RGB = [0xe3, 0xde, 0xd3]; // 녹지 띠 (잔디 바탕색) · 연석 (차도 연석과 같은 크림색)
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
@@ -457,6 +457,7 @@ export class World {
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
       // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
       plaza: pattern(GROUND.plaza),
+      plazaDark: pattern(GROUND.plazaDark), // 같은 보도블록 · 조금 진하게 (운전면허시험장 앞마당 차로)
       city: pattern('#a9aba7'),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
@@ -487,6 +488,8 @@ export class World {
     // 막는 픽셀: 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     //  예전 강변도로 띠(m.express)는 칸 데이터로만 남고 땅에는 그리지 않음 (아래 바닥 그대로)
     const block = new Uint8Array(W * H);
+    // 바닥 종류 덮어 칠하기 (곧은 테두리로 까는 앞마당 · map.groundOverride: 섬 좌표 범위 + kind(x, z, 원래 종류))
+    const ov = m.groundOverride, ovX0 = ov ? (ov.x0 + HX) * P : 0, ovX1 = ov ? (ov.x1 + HX) * P : 0, ovZ0 = ov ? (ov.z0 + HZ) * P : 0, ovZ1 = ov ? (ov.z1 + HZ) * P : 0;
     // 차도용 작은 다리 상판 위 (roadBridges · 차도 곡선을 따라 칸 밖 물 위까지) → 차도 겉면이 끊기지 않고 이어짐
     const roadDeck = (fx, fz) => this.roadBridges.deckAt(fx - HX, fz - HZ);
     for (let py = 0; py < H; py++) {
@@ -504,6 +507,7 @@ export class World {
           kind = name; pt = PT[kind];
           break;
         }
+        if (ov && px >= ovX0 && px < ovX1 && py >= ovZ0 && py < ovZ1) { kind = ov.kind(fx - HX, fz - HZ, kind); pt = PT[kind]; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
         if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255) {
