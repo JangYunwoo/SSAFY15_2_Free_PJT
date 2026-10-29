@@ -102,7 +102,7 @@ final class NpcPersonas {
 
     private static Map<String, Persona> all() {
         Map<String, Persona> out = new LinkedHashMap<>();
-        for (String code : NpcPeople.CODES) {
+        for (String code : NpcPeople.PERSONA_CODES) {
             NpcPeople.Person p = NpcPeople.of(code);
             if (p.name() == null || p.style() == null || p.voice() == null || p.persona().isEmpty()) {
                 throw new IllegalStateException("주민 성격 데이터가 모자람 (name · style · voice · persona): " + code);
