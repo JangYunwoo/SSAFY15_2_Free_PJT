@@ -99,7 +99,8 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   const story = new MainStory({
     completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'OPEN_MAP' }),
     mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL' }),
-    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'SUBWAY_RIDE' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'FIRST_DOODLE' }),
+    firstDoodle: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'SUBWAY_RIDE' }),
     subwayRide: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE' }),
   });
   story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
@@ -109,10 +110,12 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   await story.mapOpened();
   assert.equal(story.get().currentStep, 'TALK_TO_LOCAL');
   await story.localNpcTalked();
+  assert.equal(story.get().currentStep, 'FIRST_DOODLE');
+  await story.firstDoodle('data:image/png;base64,iVBORw0KGgo=');
   assert.equal(story.get().currentStep, 'SUBWAY_RIDE');
   await story.subwayRide('cityhall', 'hongdae');
   assert.equal(story.get().currentStep, 'DISCOVER_FIRST_PLACE');
-  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']) {
+  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'FIRST_DOODLE', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']) {
     story.snapshot = { ...snapshot, currentChapter: 1, currentStep };
     assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /김싸피에게 돌아|다시 말을 걸어/);
   }
@@ -388,7 +391,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '레미 벽 낙서', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
     3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료', '오리배 한 판'],

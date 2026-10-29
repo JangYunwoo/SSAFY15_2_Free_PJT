@@ -210,6 +210,7 @@ final class NpcStory {
         put(m, 1, "TOUR_GWANGHWAMUN", "경복궁 한 바퀴", null, "화살표를 따라 경복궁을 시계방향으로 한 바퀴 걷기");
         put(m, 1, "OPEN_MAP", "지도 배우기", null, "큰 지도 열기");
         put(m, 1, "TALK_TO_LOCAL", "레미 만나기", "취미 · 쉴 때", "홍대 코인노래방 레미와 이야기하기");
+        put(m, 1, "FIRST_DOODLE", "레미의 벽 낙서", null, "레미 가게 앞에서 첫 낙서 남기기");
         put(m, 1, "SUBWAY_RIDE", "2호선 타기", null, "시청역에서 2호선을 타고 홍대입구역에서 내리기");
         put(m, 1, "DISCOVER_FIRST_PLACE", "첫 장소 발견", null, "홍대에서 새 장소 찾아보기");
         put(m, 1, "REPORT_FIRST_DISCOVERY", "첫 발견 보고", null, "김싸피에게 폰으로 보고하기");

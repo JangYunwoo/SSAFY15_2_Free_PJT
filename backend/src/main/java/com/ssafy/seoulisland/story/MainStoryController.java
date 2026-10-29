@@ -60,6 +60,14 @@ public class MainStoryController {
         progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
     }
 
+    @PostMapping("/events/first-doodle")
+    Snapshot firstDoodle(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) FirstDoodleRequest body) {
+        progression.completedFirstDoodle(me.playerId(), body == null ? null : body.thumbnail());
+        return service.get(me.playerId());
+    }
+
+    record FirstDoodleRequest(String thumbnail) {}
+
     @PostMapping("/events/subway-ride")
     Snapshot subwayRide(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) SubwayRideRequest body) {
         progression.completedSubwayRide(me.playerId(), body == null ? null : body.from(), body == null ? null : body.to());
