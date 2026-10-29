@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Merger, vcMat, treeGeometry } from './city.js';
 import { toonMat } from './toon.js';
 import { signTexture, canvasTexture, FONT } from './textures.js';
-import { COURSE, ROAD_W, S_W, SLOPE, SLOPE_STOP_Z, CROSS, PARKING, LINES, onCourse, courseNearest, slopeHeight } from './licenseYard.js';
+import { COURSE, ROAD_W, S_W, SLOPE, SLOPE_STOP_Z, CROSS, PARKING, LINES, SPEED_LIMIT_KMH, onCourse, courseNearest, slopeHeight } from './licenseYard.js';
 import { onPaved } from './licenseHill.js';
 
 const ASPHALT = '#4f5459', ASPHALT_DK = '#43474c', LINE = '#f4f2ea', YEL = '#ffd23f', CURB_DK = '#2a2c31', CONE = '#f28c28', POLE = '#3a3f46';
@@ -152,12 +152,12 @@ export function buildLicenseYard(world) {
   board('교차로', CROSS.x - ROAD_W / 2 - 0.7, CROSS.z + ROAD_W / 2 + 2.2, -Math.PI / 2 + 0.4);
   board('직각주차', PARKING.roadX + ROAD_W / 2 + 0.7, PARKING.zs[0] + 1.0, Math.PI / 2 + 0.4);
   board('S자', 35.4, -121.2, Math.PI / 4);
-  board('가속', LINES.accel[0] - 0.2, LINES.finish.z - ROAD_W / 2 - 0.7, Math.PI + 0.4);
+  board('속도 제한', LINES.accel[0] - 0.2, LINES.finish.z - ROAD_W / 2 - 0.7, Math.PI + 0.4);
   board('종료', LINES.finish.x + 0.3, LINES.finish.z - ROAD_W / 2 - 0.7, Math.PI - 0.3, '#e8413a');
   { // 속도 제한 20: 가속 구간 옆 (서쪽에서 오는 차를 봄)
     const x = (LINES.accel[0] + LINES.accel[1]) / 2, z = LINES.finish.z - ROAD_W / 2 - 0.65;
     M.cyl(0.04, 0.05, 1.1, '#6b7178', x, 0.55, z, 6); col(x, z, 0.08);
-    signs.push({ round: true, text: '20', x, y: 1.25, z, ry: -Math.PI / 2 + 0.5 });
+    signs.push({ round: true, text: String(SPEED_LIMIT_KMH), x, y: 1.25, z, ry: -Math.PI / 2 + 0.5 });
   }
 
   // 7) 검사원 부스 (가운데 화단 · 코스가 내려다보이게 계단 위 작은 방) · 깃발 · 고깔

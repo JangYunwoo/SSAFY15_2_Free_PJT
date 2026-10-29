@@ -78,6 +78,7 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRo
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
+import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
@@ -299,6 +300,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   await realCars;
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const localCarFrame = { x: 0, z: 0, h: 0, y: 0, body: null, tpl: null }; // 동승자 렌더에 매 프레임 재사용
+  // 🚦 운전면허 장내기능시험 (licenseTestRun.js): 출발선에 내 차를 세워 태우는 것만 여기서
+  const licenseRun = createLicenseTestRun({ world, car, mainStory, ui, toast, sfx,
+    member: () => save.member && save.authenticated, playerPos: () => player.position,
+    navigateTo: (place) => mode === 'world' && startNavigationTo(place).ok,
+    placeCar(x, z, h) {
+      if (mode !== 'world' || dialog || tour || trainRide || seaFishing.active || taxi.riding || ride.riding || !car.fits(x, z, h)) return false;
+      stopNavigation();
+      if (car.driving) { car.place(x, z, h); car.enter(); } else { car.call(x, z, h, world.groundY(x, z)); enterCar(); }
+      cam.yaw = h + Math.PI; return true;
+    } });
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   let propertyRefresh = 0;
   let ownedMapHomes=[];
@@ -1481,6 +1492,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사') && !tierLocked('FARMING')) farm.interact(nearest); return; }
     if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
+    if (nearest.kind === 'licenseTest') { void licenseRun.begin(); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
     if (nearest.kind === 'marketBooth') {
@@ -2650,6 +2662,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (tutorial.active) tutorial.tick(player.position);
 
     if (dialog) typeDialog(dt);
+    licenseRun.tick(dt);
 
     updateZone(dt);
     updateNavigation(dt);
@@ -3663,6 +3676,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     startMainStory: () => startMainStoryIntro(false),
     guideMainStoryJob,
     mainStoryWalkingChallenge,
+    licenseTest: () => licenseRun.begin(),
+    licenseTestRetry: () => licenseRun.retry(),
+    licenseTestQuit: () => licenseRun.quit(),
     async refreshWallet() {
       await save.refreshCoins();
     },
@@ -3845,7 +3861,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
           else if (b.action === 'main_story_create_vehicle') { closeDialog(); await guideMainStoryJob('car_dealer'); return; }
           else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }
-          else if (b.action === 'main_story_license') await mainStory.license();
+          else if (b.action === 'main_story_license') { closeDialog(); void licenseRun.begin(); return; }
           else if (b.action === 'main_story_combine_clues') await mainStory.combineClues();
           else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }
           else { closeDialog(); openGarage(b.action === 'onboarding_open_garage' ? 'create' : 'mine'); return; }
