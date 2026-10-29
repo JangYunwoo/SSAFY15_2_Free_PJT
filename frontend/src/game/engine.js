@@ -66,7 +66,7 @@ import { gaEvent } from '../lib/ga.js';
 import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
 import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
-import { WorldSeaFishing } from './worldSeaFishing.js';
+import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
@@ -398,7 +398,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }, () => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast() : pickGuestSeaFish();
-  });
+  }, world.map);
   let seaFishingView = null;
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
@@ -1042,6 +1042,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (mode === 'world' && seaFishing.active) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
       if (e.code === 'Space' && !e.repeat) seaFishing.press();
       else if (['KeyE', 'Escape'].includes(e.code) && !e.repeat) endSeaFishing();
       return;
@@ -2493,7 +2494,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const dressing = ui.get().shop?.kind === 'wardrobe';
     if (dressing) yaw = cam.yaw; // 옷장: 카메라 쪽으로 돌아섬
-    else if (seaFishing.active) yaw = Math.atan2(seaFishing.spot.dx, seaFishing.spot.dz);
+    else if (seaFishing.active) {
+      cam.yaw += seaFishing.turn(fishingTurnInput(keys), dt) || 0;
+      yaw = Math.atan2(seaFishing.spot.dx, seaFishing.spot.dz);
+    }
     else if (fpOn()) yaw = fpBodyYaw(cam.yaw); // 1인칭: 몸은 늘 보는 쪽 (옆걸음도 앞을 본 채)
     motion = { moving, run: running, air: airborne && !taxi.riding };
     if (seated) yaw = seated.yaw;
