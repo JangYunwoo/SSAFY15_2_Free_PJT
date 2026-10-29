@@ -25,8 +25,8 @@ export default function CoopPanel({ engine }) {
       <div className="coop-panel" aria-label="공사 대기">
         <b>🏗️ {c.siteName} · 일꾼 {c.players.length}/{c.maxPlayers}</b>
         {c.shiftMinutes>0&&<fieldset className="coop-shifts"><legend>{c.host?'근무 시간을 골라 주세요':'방장이 선택한 근무 시간'}</legend>
-          <div>{c.shiftPlans.map(plan=><button type="button" key={plan.minutes} aria-pressed={c.shiftMinutes===plan.minutes} disabled={!c.host||shiftBusy} onClick={async()=>{if(shiftBusy)return;setShiftBusy(true);try{await engine?.coopShift(plan.minutes);}finally{setShiftBusy(false);}}}><b>{plan.minutes}분</b><span>최대 {plan.pay}냥</span></button>)}</div>
-          <small>완료한 작업만큼 급여가 쌓여요. 퍼펙트 성과급은 별도! 시간 변경 시 모두 다시 준비해요.</small>
+          <div>{c.shiftPlans.map(plan=><button type="button" key={plan.minutes} aria-pressed={c.shiftMinutes===plan.minutes} disabled={!c.host||shiftBusy} onClick={async()=>{if(shiftBusy)return;setShiftBusy(true);try{await engine?.coopShift(plan.minutes);}finally{setShiftBusy(false);}}}><b>{plan.minutes}분 · {plan.stages||(plan.minutes+3)}단계</b><span>최대 {plan.pay}냥</span></button>)}</div>
+          <small>한 근무에 한 건물만 지어요. 긴 시간을 고르면 공정과 작업량이 늘어나요. 완료한 작업만큼 급여가 쌓이고 퍼펙트 성과급도 받아요. 시간 변경 시 모두 다시 준비해요.</small>
         </fieldset>}
         <ul className="coop-players">
           {c.players.map((p) => <li key={p.playerId} className={p.me ? 'me' : ''}>{p.ready ? '✅' : '⏳'} {p.nickname}{p.me ? ' (나)' : ''}{!p.online && <em> · 연결 끊김</em>}</li>)}
@@ -41,16 +41,18 @@ export default function CoopPanel({ engine }) {
   }
 
   if (c.status === 'PLAYING') {
-    const pct = c.goal ? Math.min(100, Math.round((c.assembled / c.goal) * 100)) : 0;
+    const pct = Math.round((c.progress??0)*100);
     const roof=c.skillGame&&c.phase==='ROOF';
     const celebrating=c.shiftMinutes>0&&c.phase==='CELEBRATE';
     return (
       <div className="coop-panel playing" aria-label="공사 진행">
-        <div className="coop-row"><b>🏗️ {celebrating?`${c.completedRounds}동 완공!`:roof?'2 / 2 · 지붕 올리기':c.skillGame?`1 / 2 · 시공 ${c.assembled}/${c.goal-1}`:`조립 ${c.assembled}/${c.goal}`}</b><span className="coop-time">⏱ {clock(c.left)}</span></div>
+        <div className="coop-row"><b>🏗️ {celebrating?'서울아레나 한 동 완공!':c.buildStage?`${c.buildStage.index+1} / ${c.buildStage.count} · ${c.buildStage.name}`:roof?'2 / 2 · 지붕 올리기':c.skillGame?`1 / 2 · 시공 ${c.assembled}/${c.goal-1}`:`조립 ${c.assembled}/${c.goal}`}</b><span className="coop-time">⏱ {clock(c.left)}</span></div>
         {c.shiftMinutes>0&&<div className="coop-wage"><b>{c.shiftMinutes}분 근무 · 쌓인 기본급 {c.me?.earnedBase||0}냥</b><small>지금 작업량 기준 만기 예상 {c.me?.projectedPay||0}냥 · 완공 {c.completedRounds}동</small></div>}
-        {celebrating?<p>완공 건물을 감상해요. {c.cycleLeft}초 뒤 다음 작업이 시작됩니다.</p>:<>
+        {c.buildStage&&<ol className="coop-build-stages" aria-label="한 건물의 공정 순서">{c.buildStages.map((name,index)=><li key={name} className={celebrating||index<c.buildStage.index?'done':index===c.buildStage.index?'current':''} aria-current={!celebrating&&index===c.buildStage.index?'step':undefined}>{index+1}. {name}</li>)}</ol>}
+        {celebrating?<p>{c.tourLeft>0?`완공한 건물을 감상해요 · ${c.tourLeft}초`:'한 건물의 공사가 모두 끝났어요. 자유롭게 둘러보며 근무 종료 정산을 기다리세요.'}</p>:<>
         <div className="coop-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
         <small>{roof?`함께 E를 유지해요 · ${Math.round(c.roofProgress*100)}%`:c.skillGame?'자재 운반 → 타이밍 조립 → 마지막 지붕 설치':`${STAGE_NAMES[Math.min(4, Math.floor(pct / 25))]} · ${pct}%`}</small>
+        {c.buildStage&&!roof&&<small>현재 공정 {c.buildStage.completed}/{c.buildStage.total} · 건물 전체 {pct}%</small>}
         {timing&&<div className="coop-timing">
           <b>초록에서 E / Space!</b>
           <div className="coop-timing-track" role="progressbar" aria-label="조립 타이밍" aria-valuenow={Math.round(timingProgress(c.timingSlot,c.serverOffset,now)*100)} aria-valuemin={0} aria-valuemax={100}>
