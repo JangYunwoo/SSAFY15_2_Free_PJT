@@ -521,10 +521,10 @@
       "price": 900,
       "style": "bearhood",
       "colors": [
-        "#a9a5ae",
-        "#8a8691",
-        "#7c7883",
-        "#c6c3ca"
+        "#aaa6c6",
+        "#8985a8",
+        "#78739a",
+        "#cfcde4"
       ],
       "png": "hat-hood-bear-gray",
       "slot": "hat"
@@ -812,7 +812,7 @@
       "id": "dress_stripe_lavender",
       "kind": "top",
       "name": "라벤더 스트라이프 원피스",
-      "price": 700,
+      "price": 2800,
       "style": "alinedress",
       "colors": [
         "#ede6e1",

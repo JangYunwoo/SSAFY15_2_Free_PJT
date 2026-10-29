@@ -492,7 +492,7 @@ function bearHood(g, T, { base, shade, light }) {
   }
   // 귀 아래 음영 (귀 밑동 둘레 · 아래쪽으로 번짐)
   for (const s of [-1, 1]) {
-    g.save(); g.translate(X(s * 1.15), Yv(vOf(0.7))); g.scale(1, 0.55);
+    g.save(); g.translate(X(s * 1.45), Yv(vOf(0.55))); g.scale(1, 0.55);
     gr = g.createRadialGradient(0, 0, 4, 0, 0, W * 0.07); gr.addColorStop(0, rgba(shade, 0.6)); gr.addColorStop(1, rgba(shade, 0));
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, W * 0.07, 0, TAU); g.fill(); g.restore();
   }
@@ -616,7 +616,7 @@ export const JOBS = [
   { file: 'face-bandage-both', frame: 'face', paint: bandageBoth, opts: {} },
   { file: 'face-mustache-marker', frame: 'faceLow', paint: markerMustache, opts: { ink: '#2a2a2e', bleed: '#4a4a50' } },
   { file: 'dress-stripe-lavender', frame: 'dress', paint: alineDress, opts: { base: '#ede6e1', stripe: '#b8adb8', motif: '#8f8490', white: '#f7f4f3', band: '#c4b8c2', lace: '#faf8f7', shade: '#9c919d' } },
-  { file: 'hat-hood-bear-gray', paint: bearHood, opts: { base: '#a9a5ae', shade: '#8a8691', light: '#c6c3ca' } },
+  { file: 'hat-hood-bear-gray', paint: bearHood, opts: { base: '#aaa6c6', shade: '#8985a8', light: '#cfcde4' } },
   { file: 'shoes-bootie-beige', paint: bootie, opts: { base: '#c4b48f', dark: '#8a7a58', stitch: '#e8dfc8' } },
   { file: 'acc-teddy-bear-beige', paint: teddy, opts: { base: '#d8c1ad', shade: '#bba08b', cream: '#f0e5da', pad: '#c6a797', eye: '#3a3036' } },
   { file: 'acc-crystal-pendant', paint: crystal, opts: { base: '#e6ecf4', shade: '#b7c3d6', violet: '#d7cde5', spark: '#ffffff' } },

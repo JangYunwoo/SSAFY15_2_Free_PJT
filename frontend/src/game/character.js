@@ -483,9 +483,9 @@ const bandMat = (a, b, n) => canvasMat(`band${a}${b}${n}`, 8, n * 64, (g) => { g
 //  BEANIE_TOP: 몸통 (밴드 위 → 정수리) · BEANIE_BAND: 접힌 밴드 (아랫단 안쪽 → 바깥으로 둥글게 → 윗단이 몸통 속으로)
 // 곰돌이 귀 후드 (모자 묶음 기준): 머리를 덮는 큰 타원 껍질 · 얼굴 앞은 열리고 옆은 뺨 · 턱까지, 뒤는 목덜미까지 내려옴
 //  HOOD_EDGE(θ): 둘레 각도 θ (0 = 정면) 에서 껍질이 끝나는 높이각 (이마 위 → 뺨 옆 → 목덜미) · 그림 PNG 세로 = 높이각 HOOD_LOW(아래 0) ~ 정수리(1)
-//  얼굴 구멍: 이마 위는 거의 평평 · 눈 높이에서 뺨 바깥 · 그 아래로 빠르게 턱까지 내려감 → 옆 · 뒤는 턱 높이 아랫단
-export const HOOD = { c: [0, 1.0, -0.3], r: [6.0, 6.9, 5.9], low: -1.3, rim: 1.2 };
-export const HOOD_EDGE = (t) => { const a = Math.abs(t); return a < 0.3 ? 0.2 : a < 1.2 ? 0.2 - 1.3 * ((a - 0.3) / 0.9) ** 2 : mix(-1.1, -1.28, sstep(1.2, Math.PI, a)); };
+//  얼굴 구멍: 크게 열림 (앞머리 위 정수리 쪽은 거의 평평 · 옆은 머리카락 바깥 뒤로 둘러 턱 높이까지) → 앞머리 · 옆머리가 다 보임 · 옆 · 뒤는 턱 높이 아랫단
+export const HOOD = { c: [0, 1.0, -0.3], r: [6.0, 6.9, 5.9], low: -1.3, rim: 1.45 };
+export const HOOD_EDGE = (t) => { const a = Math.abs(t); return a < 0.45 ? 0.55 : a < 1.45 ? 0.55 - 1.6 * ((a - 0.45) / 1.0) ** 2 : mix(-1.05, -1.28, sstep(1.45, Math.PI, a)); };
 //  가운데 아래는 덜 오므림 (턱 · 뒤통수 아래 모서리까지 감쌈): 가로 배율 cos(e) ^ 0.45 · hoodR(y) = 그 높이 안쪽 반지름 (머리카락 누르기)
 const hoodF = (e) => (e >= 0 ? Math.cos(e) : Math.cos(e) ** 0.45);
 const hoodPoint = (t, e, k = 1) => new THREE.Vector3(HOOD.r[0] * k * hoodF(e) * Math.sin(t), HOOD.c[1] + HOOD.r[1] * k * Math.sin(e), HOOD.c[2] + HOOD.r[2] * k * hoodF(e) * Math.cos(t));
@@ -3404,9 +3404,9 @@ export class Avatar {
       add(h, hoodGeo(0.985), hairInside(shade(c[0], -0.06)), 0, lift, 0, 1);
       add(h, hoodRimGeo(), shade(c[0], 0.02), 0, lift, 0, 1);
       for (const sx of [-1, 1]) {
-        const p = hoodPoint(sx * 1.15, 0.88), e = add(h, sph(16, 12), c[0], p.x, p.y + lift, p.z, 1.75, 1.7, 0.95);
-        e.rotation.set(-0.15, sx * 0.55, -sx * 0.42);
-        const q = new THREE.Vector3(0, -0.08, 0.68).multiplyScalar(this.s).applyEuler(e.rotation).add(e.position), ei = add(h, sph(16, 12), c[2] || shade(c[0], -0.22), 0, 0, 0, 1.0, 0.98, 0.34); // 귀 앞면 가운데
+        const p = hoodPoint(sx * 1.45, 0.7), e = add(h, sph(16, 12), c[0], p.x, p.y + lift, p.z, 2.15, 2.1, 1.0);
+        e.rotation.set(-0.1, sx * 0.75, -sx * 0.7);
+        const q = new THREE.Vector3(0, -0.08, 0.68).multiplyScalar(this.s).applyEuler(e.rotation).add(e.position), ei = add(h, sph(16, 12), c[2] || shade(c[0], -0.22), 0, 0, 0, 1.3, 1.25, 0.34); // 귀 앞면 가운데
         ei.position.copy(q);
         ei.rotation.copy(e.rotation);
       }

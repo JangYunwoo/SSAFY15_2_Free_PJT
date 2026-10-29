@@ -16,7 +16,7 @@ const pngSize = (file) => { const b = readFileSync(file); return [b.readUInt32BE
 const box = (av, pred) => { av.root.updateMatrixWorld(true); const b = new THREE.Box3(); for (const m of av.meshes) if (pred(m)) b.expandByObject(m); return b; };
 
 test('새 아이템 5종 · 부위 · 가격 · 개별 판매 · 그림 PNG 는 1024×1024 RGBA', () => {
-  const want = { hood_bear_gray: ['hat', 900], dress_stripe_lavender: ['onepiece', 700], necklace_crystal_pendant: ['neckAcc', 800], doll_teddy_beige: ['handAcc', 1000], shoes_bootie_beige: ['shoes', 420] };
+  const want = { hood_bear_gray: ['hat', 900], dress_stripe_lavender: ['onepiece', 2800], necklace_crystal_pendant: ['neckAcc', 800], doll_teddy_beige: ['handAcc', 1000], shoes_bootie_beige: ['shoes', 420] };
   for (const [id, [slot, price]] of Object.entries(want)) {
     const it = CUSTOM_ITEMS[id];
     assert.equal(it?.slot, slot, id);
