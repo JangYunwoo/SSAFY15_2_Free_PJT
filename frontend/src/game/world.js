@@ -969,7 +969,7 @@ export class World {
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
-    for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', 2.5, -9.5), 6], [...WXZ([1.2, 9]), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
+    for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', 2.5, -9.5), 6], [...nearLandmark('gwanghwamun', -1, 0), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
       for (let i = 0; i < n; i++) {
         const p = makePigeon(); p.scale.setScalar(PERSON);
         p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2); p.position.y = this.groundY(p.position.x, p.position.z);

@@ -251,6 +251,8 @@ export function buildGwanghwamunPlaza(ctx) {
   for (const [x, z] of P.bankLamps) world.gardenLamps.push({ x: l.x + x, z: l.z + z, ry: 0, kind: 'hallBig' });
   // 둑 띠에 섬 나무·덤불·꽃이 흩뿌려지지 않게
   for (let x = -hw; x <= bank.east + 1e-6; x += 1.4) (world.propClear ||= []).push({ x: l.x + x, z: l.z + (bank.z0 + P.bankHedge.z1) / 2, r: 1.2 });
+  // 벽돌 보도 위에 섬 꽃이 피지 않게 (보도 전체 · 꽃 세 송이가 ±0.35 퍼짐)
+  for (let x = -hw - 0.5; x <= bank.east + 0.5; x += 0.9) (world.flowerClear ||= []).push({ x: l.x + x, z: l.z + (bank.z0 + bank.z1) / 2, r: (bank.z1 - bank.z0) / 2 + 0.5 });
 
   sign('광화문광장', '광화문광장', ['경복궁 정문 광화문 앞, 분수와 꽃밭이 있는 정원 광장이에요.\n벤치에 앉아 쉬어 가도 좋아요.', '광장 남쪽 물길은 청계천이 시작되는 곳이에요.\n돌다리를 건너면 시청 정류장이에요.', '동쪽 청계광장엔 길을 알려 주는 광장 안내소가 있어요.'], 0, hd - 0.5);
 }
