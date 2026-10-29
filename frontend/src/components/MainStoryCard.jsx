@@ -12,7 +12,7 @@ const GUIDE_LABEL = {
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
   EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터', RECEIVE_FIRST_VEHICLE: '자동차 매장 길 안내',
   BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
-  TALK_WITH_AI_NPC: '김싸피에게 길 안내', BUILD_NPC_AFFECTION: '주민 부탁 확인', CREATE_2D_DESIGN: '창작 시작', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
+  TALK_WITH_AI_NPC: '김싸피에게 길 안내', BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내', CREATE_2D_DESIGN: '창작 시작', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
   FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', EXPLORE_FINAL_LANDMARK: '명소 지도 열기',
 };
 
@@ -41,7 +41,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();
     if (snapshot.currentStep === 'SUBWAY_RIDE') return engine?.guideMainStoryJob?.('subway');
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
-    const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming', FARM_HARVEST: 'farm_harvest', SELL_AT_BOOTH: 'market_booth' };
+    const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming', FARM_HARVEST: 'farm_harvest', SELL_AT_BOOTH: 'market_booth', TRY_TEAM_SPORT: 'duckboat' };
     if (jobs[snapshot.currentStep]) return engine?.guideMainStoryJob?.(jobs[snapshot.currentStep]);
     if (snapshot.currentStep === 'WALKING_CHALLENGE') return engine?.mainStoryWalkingChallenge?.();
     if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('car_dealer');

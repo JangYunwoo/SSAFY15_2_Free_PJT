@@ -385,7 +385,14 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUILD_NPC_AFFECTION' WHERE player_id=?", playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(4);
         assertThat(claims("ACT2_B_EXPERIENCE")).isZero();
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUILD_NPC_AFFECTION')", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'BUILD_NPC_AFFECTION',now()-interval '1 second')", playerId);
+
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_TEAM_SPORT");
+        assertThat(claims("ACT2_B_EXPERIENCE")).isZero();
+        jdbc.update("""
+                INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins,input_mode)
+                VALUES (?,?, 'duckboat',1,now(),'ACCEPTED',now(),100,0,'KEYBOARD')
+                """, UUID.randomUUID(), playerId);
 
         assertThat(story.get(playerId).currentChapter()).isEqualTo(5);
         story.get(playerId);
@@ -406,6 +413,32 @@ class MainStorySixPhasePostgresTest {
         assertThat(balance()).isEqualTo(300 + 1_000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'",
                 Integer.class, playerId)).isEqualTo(2);
+    }
+
+    @Test
+    void teamSportRequiresANewDuckboatRunAndAcceptsABotRoomResult() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUILD_NPC_AFFECTION' WHERE player_id=?", playerId);
+        jdbc.update("""
+                INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins,input_mode)
+                VALUES (?,?, 'duckboat',1,now()-interval '10 minutes','ACCEPTED',now()-interval '10 minutes',100,0,'KEYBOARD')
+                """, UUID.randomUUID(), playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'BUILD_NPC_AFFECTION',now()-interval '1 minute')", playerId);
+
+        var mission = story.get(playerId);
+        assertThat(mission.currentChapter()).isEqualTo(4);
+        assertThat(mission.currentStep()).isEqualTo("TRY_TEAM_SPORT");
+
+        UUID operation = operation("DUCKBOAT_ROOM", "story-duckboat-room");
+        jdbc.update("""
+                INSERT INTO duckboat_room_results(room_id,player_id,business_operation_id,rank,humans,finish_time,dnf,bot_finished,awarded_coins)
+                VALUES (?,?,?,6,1,NULL,true,true,0)
+                """, UUID.randomUUID(), playerId, operation);
+
+        var completed = story.get(playerId);
+        assertThat(completed.currentChapter()).isEqualTo(5);
+        assertThat(completed.currentStep()).isEqualTo("CREATE_2D_DESIGN");
+        assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
     }
 
     @Test

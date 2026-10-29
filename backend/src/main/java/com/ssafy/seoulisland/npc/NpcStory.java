@@ -234,6 +234,7 @@ final class NpcStory {
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
         put(m, 4, "TALK_WITH_AI_NPC", "김싸피와 수다", null, "김싸피에게 직접 질문하기");
         put(m, 4, "BUILD_NPC_AFFECTION", "주민 부탁", null, "주민 부탁 하나 완료하기");
+        put(m, 4, "TRY_TEAM_SPORT", "한강 오리배", null, "한강 오리배 선착장에서 오리배 한 판 완주하기");
         put(m, 5, "CREATE_2D_DESIGN", "첫 창작 그림", null, "창작 캔버스에서 그림 완성하기");
         put(m, 5, "AI_3D_TRANSFORM", "그림을 작품으로", null, "그림의 입체 작품 생성 확인하기");
         put(m, 5, "USE_CREATION", "내 작품 사용", null, "완성한 작품 장착하거나 배치하기");
