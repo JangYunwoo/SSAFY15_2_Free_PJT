@@ -246,9 +246,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <nav className="hud-menu-items" aria-label="섬 메뉴" onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>🔑 로그인·회원가입</button>}
-            <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {!inside && !firstTutorial && <button type="button" className="pill btn-pill" onClick={() => engine?.replayFirstTutorial()}>🎬 튜토리얼 다시 보기</button>}
-            {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
