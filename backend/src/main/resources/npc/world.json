@@ -117,7 +117,7 @@
     "cheonggye.boarding": { "near": ["cheonggye", 15.2, -6.8] },
     "hongdae.alley": { "near": ["karaoke", -33.0, 9.2] },
     "hongdae.salon": { "near": ["salon", -31.8, 4.9] },
-    "karaoke.back": { "near": ["karaoke", -36.8, 5.2] },
+    "karaoke.back": { "near": ["karaoke", -34.5, 5.2] },
     "clawshop.side": { "near": ["clawshop", -29.4, 6.6] },
     "seongsu.alley_w": { "near": ["seongsu", 43.8, 14.9] },
     "seongsu.alley_e": { "near": ["seongsu", 51.2, 14.9] },
