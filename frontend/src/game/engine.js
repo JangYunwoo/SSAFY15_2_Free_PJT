@@ -78,7 +78,7 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRo
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
-import { walkingChallengeTarget } from './walkingChallenge.js';
+import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
@@ -1545,7 +1545,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       setMode('interior');
       marketAppearance.render();
       ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.marketMode?.() ?? null });
-      if (door.shop === 'cardealer') openGarage('draw', 'showroom');
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
       if (door.shop === 'noryangjin') void guideFishSale(room);
     });
@@ -2641,6 +2640,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
     updateZone(dt);
     updateNavigation(dt);
+    updateWalkingZone(dt, t);
     tickMinimap(dt);
     tickClock(dt);
   }
@@ -2702,11 +2702,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function clearNavigationDots() {
     if (!navigationDots) return;
     world.scene.remove(navigationDots);
-    navigationDots.geometry.dispose(); navigationDots.material.dispose(); navigationDots = null;
+    navigationDots.material.dispose(); navigationDots = null; // 꺾쇠 모양(NAVIGATION_CHEVRON)은 같이 쓰므로 남김
   }
   function stopNavigation() {
     walkGuide.stop(); carNav.stop(); navigation = null; boatGuide = null; ui.set({ navigation: null });
   }
+  const NAVIGATION_CHEVRON = (() => { // -z 쪽을 가리키는 납작한 꺾쇠 (폭 0.56칸)
+    const shape = new THREE.Shape([[-0.28, -0.12], [0, 0.16], [0.28, -0.12], [0.28, 0.04], [0, 0.32], [-0.28, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
+    return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+  })();
   function drawNavigationDots(path) {
     clearNavigationDots();
     let length = 0;
@@ -2717,10 +2721,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (let j = 0; j < n; j++) points.push({ x: a.x + (b.x - a.x) * j / n, z: a.z + (b.z - a.z) * j / n });
     }
     points.push(path[path.length - 1]);
-    navigationDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), basic({ color: '#23cbd5', depthWrite: false }), points.length);
-    const matrix = new THREE.Matrix4();
+    // 바닥에 진행 방향을 가리키는 주황 화살표 (점선은 잔디·도로 위에서 잘 안 보였음)
+    navigationDots = new THREE.InstancedMesh(NAVIGATION_CHEVRON, basic({ color: '#ff7a1a', transparent: true, opacity: 0.95, depthWrite: false }), points.length);
+    navigationDots.renderOrder = 2;
+    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
     points.forEach((p, i) => {
-      matrix.makeScale(1, 0.3, 1); matrix.setPosition(p.x, world.groundY(p.x, p.z) + 0.12, p.z);
+      const q = points[Math.min(points.length - 1, i + 1)], o = points[Math.max(0, i - 1)];
+      const dx = q.x - o.x, dz = q.z - o.z;
+      turn.setFromAxisAngle(up, Math.atan2(-dx, -dz));
+      matrix.compose(at.set(p.x, world.groundY(p.x, p.z) + 0.12, p.z), turn, one);
       navigationDots.setMatrixAt(i, matrix);
     });
     navigationDots.frustumCulled = false; world.scene.add(navigationDots);
@@ -3535,32 +3544,74 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }, 500);
   }
 
+  // 두 발 레이스: 현재 체크포인트 둘레에 큰 원 · 걸어서 원에 들어가면 자동 체크인하고 다음 지점 길 안내를 이어 감
+  const walkingRidingNow = () => car.driving || taxi.riding || ride.riding || trainRide;
+  const walkingZone = (() => {
+    const color = '#ffd21f';
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 72).rotateX(-Math.PI / 2), basic({ color, transparent: true, opacity: 0.95, depthWrite: false }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), basic({ color, transparent: true, opacity: 0.16, depthWrite: false }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 14, 16, 1, true), basic({ color, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+    ring.renderOrder = fill.renderOrder = beam.renderOrder = 2;
+    beam.position.y = 7;
+    group.add(ring, fill, beam); group.visible = false; world.scene.add(group);
+    return { group, ring, fill };
+  })();
+  let walkingZoneCode = null, walkingCheckBusy = false, walkingCheckRetry = 0;
+  function walkingTarget() {
+    const s = mainStory.snapshot;
+    if (mode !== 'world' || !player || s?.status !== 'ACTIVE' || s.currentChapter !== 3 || s.currentStep !== 'WALKING_CHALLENGE') return null;
+    return walkingChallengeTarget(s.completedSteps || []);
+  }
+  function updateWalkingZone(dt, t) {
+    const target = walkingTarget();
+    walkingZone.group.visible = !!target;
+    if (!target) { walkingZoneCode = null; return; }
+    if (walkingZoneCode !== target.code) {
+      walkingZoneCode = target.code;
+      walkingZone.ring.scale.setScalar(target.r); walkingZone.fill.scale.setScalar(target.r);
+      walkingZone.group.position.set(target.x, world.groundY(target.x, target.z) + 0.15, target.z);
+      if (!walkGuide.current && !carNav.current && !dialog && !walkingRidingNow()) startNavigationTo(target); // 레이스 단계에 들어오면 첫 목적지 안내를 바로
+    }
+    walkingZone.ring.material.opacity = 0.7 + 0.25 * Math.sin(t * 4);
+    walkingCheckRetry -= dt;
+    if (walkingCheckBusy || walkingCheckRetry > 0 || !insideWalkingCheckpoint(target, player.position.x, player.position.z)) return;
+    if (walkingRidingNow()) { walkingCheckRetry = 4; toast('차에서 내린 뒤 두 발로 원 안에 들어와야 체크돼요.'); return; }
+    void walkingCheckIn();
+  }
+  async function walkingCheckIn() {
+    walkingCheckBusy = true;
+    try {
+      const done = new Set((mainStory.snapshot?.completedSteps || []).map((step) => step.stepCode));
+      const result = await mainStory.walkingChallenge();
+      const afterSteps = result?.completedSteps || [];
+      const after = new Set(afterSteps.map((step) => step.stepCode));
+      if (done.has('WALKING_START') && !after.has('WALKING_START')) {
+        const restart = walkingChallengeTarget(afterSteps);
+        if (restart) startNavigationTo(restart);
+        toast('차량 이동이 감지되어 광화문광장 출발점부터 다시 시작해요.');
+        return;
+      }
+      sfx.gold();
+      const next = walkingChallengeTarget(afterSteps);
+      if (next) { walkingZoneCode = next.code; walkingZone.group.visible = false; startNavigationTo(next); walkingZoneCode = null; }
+      else stopNavigation();
+      toast(result?.currentStep === 'CREATE_FIRST_VEHICLE'
+        ? '두 발 레이스 완주! 자동차 매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.'
+        : `체크 완료! 다음은 ${next?.name || '자동차 매장'}이에요. 길 안내를 이어갈게요.`);
+    } catch (error) {
+      walkingCheckRetry = 4;
+      toast(error?.message || '체크인하지 못했어요. 잠시 뒤 다시 시도할게요.');
+    } finally {
+      walkingCheckBusy = false;
+    }
+  }
   async function mainStoryWalkingChallenge() {
-    if (mode !== 'world' || !player) return;
-    if (car.driving || taxi.riding || ride.riding || trainRide) { toast('차에서 내린 뒤 두 발로 달려야 해요.'); return; }
-    const beforeSteps = mainStory.snapshot?.completedSteps || [];
-    const done = new Set(beforeSteps.map((step) => step.stepCode));
-    const target = walkingChallengeTarget(beforeSteps);
+    const target = walkingTarget();
     if (!target) return;
-    if (Math.hypot(player.position.x - target.x, player.position.z - target.z) > target.r) {
-      if (startNavigationTo(target).ok) toast(`${target.name}까지 도보 길 안내를 시작해요.`);
-      return;
-    }
-    const result = await mainStory.walkingChallenge();
-    const afterSteps = result?.completedSteps || [];
-    const after = new Set(afterSteps.map((step) => step.stepCode));
-    if (done.has('WALKING_START') && !after.has('WALKING_START')) {
-      const restart = walkingChallengeTarget(afterSteps);
-      if (restart) startNavigationTo(restart);
-      toast('차량 이동이 감지되어 광화문 출발점부터 다시 시작해요.');
-      return;
-    }
-    sfx.gold();
-    const next = walkingChallengeTarget(afterSteps);
-    if (next) startNavigationTo(next);
-    toast(result.currentStep === 'CREATE_FIRST_VEHICLE'
-      ? '두 발 레이스 완주! 바로 앞 자동차 매장에 들어가면 그림판이 열려요.'
-      : `체크인 완료! 다음은 ${next?.name || '자동차 매장'}이에요. 길 안내를 이어갈게요.`);
+    if (walkingRidingNow()) { toast('차에서 내린 뒤 두 발로 달려야 해요.'); return; }
+    if (insideWalkingCheckpoint(target, player.position.x, player.position.z)) { if (!walkingCheckBusy) await walkingCheckIn(); return; }
+    if (startNavigationTo(target).ok) toast(`${target.name}까지 도보 길 안내를 시작해요. 노란 원 안에 들어가면 저절로 체크돼요.`);
   }
 
   rebuildPlayer();

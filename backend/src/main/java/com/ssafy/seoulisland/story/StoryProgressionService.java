@@ -31,11 +31,10 @@ public class StoryProgressionService {
     static final long ACT2_B_EXPERIENCE_BELLS = 300;
     static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
     private static final List<WalkingCheckpoint> WALKING_CHALLENGE = List.of(
-            new WalkingCheckpoint("WALKING_START", 0.5, -3, 8, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
-            new WalkingCheckpoint("WALKING_GYEONGBOK", 1, -23, 10, "경복궁 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
-            new WalkingCheckpoint("WALKING_GYEONGDONG", 37.5, -10.9, 9, "경동시장 앞 체크포인트까지 직접 달려가 주세요.", "gyeongdong"),
-            new WalkingCheckpoint("WALKING_ROSEPARK", 62.3, -34, 9, "중랑 장미정원 체크포인트까지 직접 달려가 주세요.", "rosepark"),
-            new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 58.385, -63.47, 8, "자동차 매장 입구 결승점까지 직접 달려가 주세요.", "car-dealer"));
+            new WalkingCheckpoint("WALKING_START", 0.5, -3, 9, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
+            new WalkingCheckpoint("WALKING_WORLDCUP", -57, -14.5, 9, "서울월드컵경기장 체크포인트까지 직접 달려가 주세요.", "worldcup"),
+            new WalkingCheckpoint("WALKING_EUNPYEONG", -36, -62.5, 10, "은평한옥마을 체크포인트까지 직접 달려가 주세요.", "eunpyeong_hanok"),
+            new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 결승점까지 직접 달려가 주세요.", "car-dealer"));
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -199,7 +198,8 @@ public class StoryProgressionService {
         db.sql("""
                 DELETE FROM main_story_step_completions
                  WHERE player_id=? AND story_version=1
-                   AND step_code IN ('WALKING_START','WALKING_GYEONGBOK','WALKING_GYEONGDONG','WALKING_ROSEPARK')
+                   AND step_code IN ('WALKING_START','WALKING_WORLDCUP','WALKING_EUNPYEONG',
+                                     'WALKING_GYEONGBOK','WALKING_GYEONGDONG','WALKING_ROSEPARK')
                 """).param(playerId).update();
     }
 

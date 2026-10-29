@@ -324,60 +324,58 @@ class MainStorySixPhasePostgresTest {
         return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
     }
 
-    // Value: protects=a vehicle movement after any intermediate stop clears the whole five-stop walking attempt; fails_when=new checkpoint codes are omitted from reset cleanup; why_new=the earlier reset assertion only exercises the original first two stops; seam=none; no_claim=live client navigation after the server reset
+    // Value: protects=a vehicle movement after any intermediate stop clears the whole four-stop walking attempt, and a checkpoint counts anywhere inside its circle; fails_when=new checkpoint codes are omitted from reset cleanup or the radius shrinks to a dot; why_new=route moved to Gwanghwamun → World Cup Stadium → Eunpyeong Hanok Village → car dealer; seam=none; no_claim=live client auto check-in
     @Test
-    void phaseThreeRequiresAFivePointWalkingRaceEndingAtTheCarDealerBeforeDrawingACar() {
+    void phaseThreeRequiresAFourPointWalkingRaceEndingAtTheCarDealerBeforeDrawingACar() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?", playerId);
 
         positions.put(playerId, 80, 80);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId))
                 .hasMessageContaining("광화문광장 출발점");
-        positions.put(playerId, 0.5, -3);
+        positions.put(playerId, 0.5 + 8, -3);
         positions.putDriving(playerId, true);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
         positions.putDriving(playerId, false);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_START");
 
-        positions.put(playerId, 1, -23);
+        positions.put(playerId, -57, -14.5);
         positions.putDriving(playerId, true);
         positions.putDriving(playerId, false);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .doesNotContain("WALKING_START", "WALKING_GYEONGBOK");
+                .doesNotContain("WALKING_START", "WALKING_WORLDCUP");
 
         positions.put(playerId, 0.5, -3);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 1, -23);
+        positions.put(playerId, -57, -14.5 - 8);
         progression.advanceWalkingChallenge(playerId);
-        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_GYEONGBOK");
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_WORLDCUP");
 
-        positions.put(playerId, 58.385, -63.47);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("경동시장");
-        positions.put(playerId, 37.5, -10.9);
-        progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 62.3, -34);
+        positions.put(playerId, 57.6, -86.3);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("은평한옥마을");
+        positions.put(playerId, -36, -62.5 - 15);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("은평한옥마을");
+        positions.put(playerId, -36, -62.5);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("WALKING_GYEONGDONG", "WALKING_ROSEPARK")
+                .contains("WALKING_EUNPYEONG")
                 .doesNotContain("COMPLETE_WALKING_CHALLENGE");
 
         positions.putDriving(playerId, true);
         positions.putDriving(playerId, false);
-        positions.put(playerId, 58.385, -63.47);
+        positions.put(playerId, 57.6, -86.3);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .doesNotContain("WALKING_START", "WALKING_GYEONGBOK", "WALKING_GYEONGDONG", "WALKING_ROSEPARK");
+                .doesNotContain("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG");
 
         positions.put(playerId, 0.5, -3);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 1, -23);
+        positions.put(playerId, -57, -14.5);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 37.5, -10.9);
+        positions.put(playerId, -36, -62.5);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 62.3, -34);
-        progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 58.385, -63.47);
+        positions.put(playerId, 57.6 + 5, -86.3);
         progression.advanceWalkingChallenge(playerId);
         var readyToDraw = story.get(playerId);
         assertThat(readyToDraw.currentStep()).isEqualTo("CREATE_FIRST_VEHICLE");
