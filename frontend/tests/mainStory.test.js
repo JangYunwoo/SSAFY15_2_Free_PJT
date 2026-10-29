@@ -95,7 +95,7 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   assert.equal(story.get().currentStep, 'DISCOVER_FIRST_PLACE');
   for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']) {
     story.snapshot = { ...snapshot, currentChapter: 1, currentStep };
-    assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /돌아가|돌아오|다시 말을 걸어/);
+    assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /김싸피에게 돌아|다시 말을 걸어/);
   }
 });
 
@@ -123,7 +123,7 @@ test('each exploration departure uses a natural reply without a forced route', (
 
 test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
   const expected = {
-    TOUR_GWANGHWAMUN: /광화문광장을 한 바퀴/,
+    TOUR_GWANGHWAMUN: /경복궁을 시계방향으로 한 바퀴/,
     OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
     TALK_TO_LOCAL: /홍대 코인노래방 레미|다른 주민.*인정/,
     SUBWAY_RIDE: /시청역에서 2호선.*홍대입구역/,
@@ -152,11 +152,12 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });
 
-test('personal Kimssafy follows locally while free-roam distance advances the tour', () => {
+test('personal Kimssafy follows locally while the verified clockwise Gyeongbok lap advances the tour', () => {
   assert.match(engineSource, /mainStoryJourneyAt = now \+ 2500/);
   assert.match(engineSource, /keepFollowing\('__main_story_player__', \{ snap: guideSnap \}\)/);
-  assert.match(engineSource, /mainStoryTour\.distance >= 18/);
-  assert.match(engineSource, /mainStory\.completeTour\(\)/);
+  assert.match(engineSource, /GYEONGBOK_LAP_CHECKPOINTS/);
+  assert.match(engineSource, /insideGyeongbokLapCheckpoint/);
+  assert.match(engineSource, /mainStory\.gyeongbokLap\(checkpoint\.code\)/);
 });
 
 test('livelihood mission names the active job and its four-part progress', () => {
@@ -350,7 +351,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '광화문 산책', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료'],
