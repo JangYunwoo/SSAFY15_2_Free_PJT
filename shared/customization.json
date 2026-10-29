@@ -53,7 +53,7 @@
       "id": "dress_pink",
       "kind": "top",
       "name": "분홍 원피스",
-      "price": 900,
+      "price": 3500,
       "style": "dress",
       "colors": [
         "#ff9fb8"
@@ -515,7 +515,7 @@
       "id": "dress_angel_ruffle",
       "kind": "top",
       "name": "엔젤 러플 원피스",
-      "price": 680,
+      "price": 3500,
       "style": "angeldress",
       "colors": [
         "#f4f2ec",
@@ -564,7 +564,7 @@
       "id": "dress_princess_mauve",
       "kind": "top",
       "name": "프린세스 레이스업 원피스",
-      "price": 650,
+      "price": 3500,
       "style": "princessdress",
       "colors": [
         "#c18f8f",
@@ -593,7 +593,7 @@
       "id": "dress_country_dirndl",
       "kind": "top",
       "name": "컨트리 앞치마 원피스",
-      "price": 680,
+      "price": 3500,
       "style": "dirndl",
       "colors": [
         "#c9464e",
@@ -648,7 +648,7 @@
       "id": "dress_blue_pinafore",
       "kind": "top",
       "name": "블루 에이프런 원피스",
-      "price": 680,
+      "price": 3500,
       "style": "pinafore",
       "colors": [
         "#8fb4dc",
@@ -702,7 +702,7 @@
       "id": "dress_red_ribbon",
       "kind": "top",
       "name": "레드 리본 원피스",
-      "price": 700,
+      "price": 3500,
       "style": "snowdress",
       "colors": [
         "#4a76b5",
@@ -734,7 +734,7 @@
       "id": "dress_midnight_dot",
       "kind": "top",
       "name": "미드나잇 도트 원피스",
-      "price": 700,
+      "price": 3500,
       "style": "dotdress",
       "colors": [
         "#3f4a86",
@@ -764,7 +764,7 @@
       "id": "dress_brown_classic",
       "kind": "top",
       "name": "브라운 클래식 원피스",
-      "price": 700,
+      "price": 3500,
       "style": "stripedress",
       "colors": [
         "#5a4232",
@@ -1685,7 +1685,7 @@
       "id": "dress_collar_puff_white",
       "kind": "top",
       "name": "흰색 카라 퍼프 미니 원피스",
-      "price": 550,
+      "price": 3500,
       "style": "puffdress",
       "colors": [
         "#fbfbf8",

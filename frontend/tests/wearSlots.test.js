@@ -269,7 +269,7 @@ test('성수 옷가게 새 아이템 17개 · 부위 · 가격 (롱부츠는 550
   const added = {
     crop_tee_white: ['top', 300], blouse_babydoll_white: ['top', 400], tube_black: ['top', 300], cami_stripe_lilac: ['top', 260],
     shorts_denim_light: ['bottom', 380], shorts_denim_dark: ['bottom', 380], skirt_pleat_pinkcheck: ['bottom', 420], skirt_pleat_navy: ['bottom', 420],
-    dress_collar_puff_white: ['onepiece', 550], zipup_hotpink_half: ['outer', 550], belt_brown_gold: ['belt', 280], boots_brown_long: ['shoes', 550],
+    dress_collar_puff_white: ['onepiece', 3500], zipup_hotpink_half: ['outer', 550], belt_brown_gold: ['belt', 280], boots_brown_long: ['shoes', 550],
     socks_knee_white: ['socks', 200], headband_black: ['hat', 180], sunglasses_brown: ['faceAcc', 320], bag_shoulder_red: ['bag', 520], bag_shoulder_black: ['bag', 480],
   };
   assert.equal(Object.keys(added).length, 17);
