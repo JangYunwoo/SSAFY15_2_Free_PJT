@@ -156,6 +156,18 @@ class GameNoticeApiTest {
         assertThat(newItems.check()).isEmpty();
     }
 
+    @Test
+    @DisplayName("옷가게(customization.json)에 새로 들어온 옷도 새 물건 공지가 된다")
+    void 옷가게_새_물건() {
+        String code = jdbc.queryForObject("SELECT code FROM shop_items_seen WHERE source = 'outfit' ORDER BY code LIMIT 1", String.class);
+        jdbc.update("DELETE FROM shop_items_seen WHERE source = 'outfit' AND code = ?", code);
+
+        List<NewShopItemsNotice.Item> added = newItems.check();
+        assertThat(added).extracting(NewShopItemsNotice.Item::code).containsExactly(code);
+        assertThat(jdbc.queryForObject("SELECT body FROM game_notices WHERE kind = 'NEW_ITEM' ORDER BY id DESC LIMIT 1", String.class))
+                .contains(added.getFirst().name());
+    }
+
     /** 섬 접속 하나: 받은 메시지를 모은다 */
     private final class Listener extends TextWebSocketHandler {
         final BlockingQueue<JsonNode> inbox = new LinkedBlockingQueue<>();
