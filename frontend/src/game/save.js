@@ -204,9 +204,13 @@ export class Save {
 
   // 미니게임 한 판 시작 (base.js start → engine onStart): 회원이면 서버 판 티켓을 받아 둠
   startGame(gameId, inputMode = null) {
-    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode);
+    const taste = this.tasteGameId === gameId;
+    this.tasteGameId = null;
+    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode, taste);
     else this.tickets.clear();
   }
+
+  startTaste(gameId) { this.tasteGameId = gameId; }
 
   // 미니게임 결과. 회원: 티켓 + 점수를 서버로 → 서버가 냥 계산(하루 한도) · 검증. 손님: 이번 접속 메모리에만 (coins = 화면 공식)
   async submit(gameId, score, coins) {
@@ -219,8 +223,9 @@ export class Save {
         const r = await this.tickets.submit(gameId, score);
         if (owner !== this.owner) return { best: d.best[gameId], isBest: false, myRank: null, grantedCoins: 0 };
         this.setCoins(r.coinBalance);
-        if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
-        return { best: Math.max(d.best[gameId], r.best || 0), isBest: score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null };
+        if (r.taste) { d.best[gameId] = Math.max(prev, r.best || 0); this.store('best'); }
+        else if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
+        return { best: Math.max(d.best[gameId], r.best || 0), isBest: !r.taste && score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null, taste: !!r.taste || r.reason === 'taste' };
       } catch {
         return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: SUBMIT_FAILED };
       }

@@ -42,17 +42,21 @@ public final class MainStoryDtos {
             List<String> missionContent,
             boolean contentTierGates,
             /* 4/4 농사(TRY_FARMING) 안 세부 순서: FUND → LAND → SEEDS → PLANT → HARVEST. 그 밖의 단계는 null */
-            String farmingStep) {
+            String farmingStep,
+            /* 맛보기(하루 1판 · 보상 · 랭킹 없음)를 지원하는 콘텐츠 코드 (ContentTiers.TASTE_CONTENT) */
+            List<String> tasteContent,
+            /* 오늘(한국시간 오전 5시 기준) 맛보기를 이미 쓴 콘텐츠 코드 */
+            List<String> tastedToday) {
         static Snapshot disabled() {
             return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null,
                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, false,
-                    0, Map.of(), List.of(), false, null);
+                    0, Map.of(), List.of(), false, null, List.of(), List.of());
         }
 
         static Snapshot available(boolean tutorialEnabled) {
             return new Snapshot(true, false, 1, null, null, 0, null, 0, 0, null, null,
                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, tutorialEnabled,
-                    0, Map.of(), List.of(), false, null);
+                    0, Map.of(), List.of(), false, null, List.of(), List.of());
         }
     }
 }

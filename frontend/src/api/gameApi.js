@@ -10,7 +10,10 @@
 import { call } from './v1.js';
 
 export const gameApi = {
-  start: (gameId, inputMode = null) => call('POST', `/games/${encodeURIComponent(gameId)}/start`, inputMode ? { inputMode } : null, null, 5000),
+  start: (gameId, inputMode = null, taste = false) => {
+    const body = { ...(inputMode ? { inputMode } : {}), ...(taste ? { taste: true } : {}) };
+    return call('POST', `/games/${encodeURIComponent(gameId)}/start`, Object.keys(body).length ? body : null, null, 5000);
+  },
   submit: (gameId, ticketId, score) => call('POST', `/games/${encodeURIComponent(gameId)}/results`, { ticketId, score }, null, 8000),
   played: () => call('GET', '/games/played', null, null, 5000),
   ranking: (gameId, size = 10, period = 'all') =>
