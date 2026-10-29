@@ -440,14 +440,16 @@ class MainStorySixPhasePostgresTest {
 
     @Test
     void phaseFourRequiresASuccessfulAiResidentConversationBeforeARequest() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TALK_WITH_AI_NPC' WHERE player_id=?", playerId);
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'INVITE_NPC_HOME')", playerId);
+        // 집 초대 단계는 빠졌음: 그 단계에 머물던 계정도 가구 배치 뒤 AI 대화 단계로 넘어감
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='INVITE_NPC_HOME' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUY_FIRST_HOME'),(?,1,4,'PLACE_FIRST_FURNITURE')", playerId, playerId);
         jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'rangi','오래된 김싸피 대화',1,now()-interval '1 day')", playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
         jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'haechi','서울 생활이 궁금해요',1,now())", playerId);
 
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
-        jdbc.update("INSERT INTO npc_ai_turns(player_id,npc_code,response_hash) VALUES (?,'haechi',repeat('a',64))", playerId);
+        // 지금 AI 주민은 김싸피뿐이라 김싸피(rangi)와의 실제 AI 답변도 인정
+        jdbc.update("INSERT INTO npc_ai_turns(player_id,npc_code,response_hash) VALUES (?,'rangi',repeat('a',64))", playerId);
 
         var afterTalk = story.get(playerId);
         assertThat(afterTalk.currentStep()).isEqualTo("BUILD_NPC_AFFECTION");
