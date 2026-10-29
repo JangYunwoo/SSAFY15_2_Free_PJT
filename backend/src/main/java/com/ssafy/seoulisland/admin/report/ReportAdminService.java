@@ -59,7 +59,10 @@ public class ReportAdminService {
         }
         List<Map<String, Object>> rows = db.sql("""
                 SELECT r.id, r.target_player_id, t.nickname AS target_name, r.reporter_player_id, r.source,
-                       COALESCE(p.nickname, 'Laya 자동 신고') AS reporter_name,
+                       COALESCE(p.nickname, CASE r.source
+                           WHEN 'PROFANITY' THEN '욕설 필터 자동 신고'
+                           WHEN 'LAYA' THEN 'Laya 자동 신고'
+                           ELSE '알 수 없는 신고자' END) AS reporter_name,
                        r.type, r.description, r.status, r.place, r.repeat_count, r.created_at, r.updated_at,
                        jsonb_array_length(COALESCE(r.evidence -> 'chat', '[]'::jsonb)) AS chat_lines
                   FROM player_reports r
@@ -122,7 +125,10 @@ public class ReportAdminService {
     @Transactional(readOnly = true)
     public Map<String, Object> detail(UUID id) {
         return db.sql("""
-                SELECT r.*, t.nickname AS target_name, COALESCE(p.nickname, 'Laya 자동 신고') AS reporter_name, h.nickname AS handler_name,
+                SELECT r.*, t.nickname AS target_name, COALESCE(p.nickname, CASE r.source
+                           WHEN 'PROFANITY' THEN '욕설 필터 자동 신고'
+                           WHEN 'LAYA' THEN 'Laya 자동 신고'
+                           ELSE '알 수 없는 신고자' END) AS reporter_name, h.nickname AS handler_name,
                        (SELECT count(*) FROM player_reports o WHERE o.target_player_id = r.target_player_id) AS target_total,
                        (SELECT count(*) FROM player_reports o WHERE o.target_player_id = r.target_player_id AND o.status = 'OPEN') AS target_open
                   FROM player_reports r

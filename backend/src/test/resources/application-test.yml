@@ -33,8 +33,6 @@ app:
   # 잠금 자체는 StoryAccessGatePostgresTest 가 켜서 확인한다.
   story:
     garage-gate: false
-  chat-moderation:
-    enabled: false # 모델 연동은 별도 테스트에서 켠다. 기존 통합 테스트는 외부 모델 없이 실행.
   # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
   qa:
     gitlab:
