@@ -173,8 +173,9 @@ public class StoryProgressionService {
     private void requireInLicenseYard(UUID id, String message) {
         if (!inLicenseYard(positions.outdoorPositionOf(id))) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, message);
     }
-    private boolean hasDrivingLicense(UUID id) {
-        return db.sql("SELECT EXISTS(SELECT 1 FROM player_driving_licenses WHERE player_id=?)").param(id).query(Boolean.class).single();
+    /** 메인 스토리 면허 단계는 장내기능시험 합격 판이 있어야 인정 (예전 방식으로 받아 둔 면허만으로는 넘어가지 않음) */
+    private boolean passedLicenseTest(UUID id) {
+        return db.sql("SELECT EXISTS(SELECT 1 FROM driving_license_tests WHERE player_id=? AND status='PASSED')").param(id).query(Boolean.class).single();
     }
 
     @Transactional
@@ -350,8 +351,8 @@ public class StoryProgressionService {
                 setStepIf(playerId, 3, "EQUIP_FIRST_VEHICLE", "GET_DRIVING_LICENSE");
                 p = progress(playerId);
             }
-            // 장내기능시험에 합격해 면허가 있으면 면허 단계 완료 (단계 전에 미리 딴 면허도 인정)
-            if ("GET_DRIVING_LICENSE".equals(p.step()) && hasDrivingLicense(playerId)) {
+            // 장내기능시험 미니게임에 합격해야 면허 단계 완료 (단계 전에 미리 합격한 판도 인정 · 시험 없이 받은 예전 면허는 불인정)
+            if ("GET_DRIVING_LICENSE".equals(p.step()) && passedLicenseTest(playerId)) {
                 completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC", "verifiedBy", "driving_license_test"));
                 setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
                 p = progress(playerId);
