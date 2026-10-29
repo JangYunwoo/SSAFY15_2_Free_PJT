@@ -192,6 +192,8 @@ export const SHOP_BUILDERS = {
     world.spinners = world.spinners || []; world.spinners.push(t);
     const plate = signboard(add, '홍대 미용실', { w: 2.6, h: 0.5, bg: '#ffffff', fg: '#8a6bc7', y: 1.45, z: 1.8 });
     plate.position.x = -0.7;
+    // 입구 앞 (부지 앞 끝에서 남쪽 철길 쪽으로 3칸): 섬을 짓는 동안 나무·길가 소품이 문과 간판을 가리지 않게 비움 (장식 충돌체 → 다 지은 뒤엔 사람이 지나감)
+    world.addCollider({ type: 'r', x0: l.x - l.hw, x1: l.x + l.hw, z0: l.z + l.hd, z1: l.z + l.hd + 3, decor: true });
     sign('홍대 미용실', '홍대 미용실 (마포구)', ['홍대 거리의 미용실이에요.\n머리 모양과 색을 바꿀 수 있어요. 동물 주민은 털색도!'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 논현동 가구점 (노란 벽 · 파란 금속 지붕 · 아치 간판 · 깃발 줄 · 나무 데크 · 창 안에 소파) ──
