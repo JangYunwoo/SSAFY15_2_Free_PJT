@@ -29,6 +29,7 @@ class MainStorySixPhasePostgresTest {
     @Autowired PlaceDiscoveryService discoveries;
     @Autowired FakeIslandPositions positions;
     @Autowired MailService mail;
+    @Autowired StoryProfileService profiles;
     private UUID playerId;
 
     @BeforeEach
@@ -62,7 +63,7 @@ class MainStorySixPhasePostgresTest {
         progression.metKimssafy(playerId);
 
         var started = story.get(playerId);
-        assertThat(started.currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
+        assertThat(started.currentStep()).isEqualTo("REUNION_TALK");
         assertThat(started.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY");
     }
@@ -71,6 +72,8 @@ class MainStorySixPhasePostgresTest {
     void phaseOneRunsWithoutRoundTripsAndFinishesWithAPhoneReport() {
         progression.talkedToKimssafy(playerId);
         progression.talkedToKimssafy(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("REUNION_TALK");
+        profiles.reunion(playerId, new StoryProfileService.ReunionRequest(null, "SECRET_BASE", null, false));
         assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
 
         positions.put(playerId, 10, -3);
@@ -113,7 +116,7 @@ class MainStorySixPhasePostgresTest {
         // 1장 스토리 냥은 정착 보상 1,000냥 하나뿐 (StoryCoinRewardLockTest 와 같은 합계 고정)
         assertThat(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("MEET_KIMSSAFY", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
+                .contains("MEET_KIMSSAFY", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
                         "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
     }
 

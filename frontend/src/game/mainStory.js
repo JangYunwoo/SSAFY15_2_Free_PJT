@@ -14,6 +14,7 @@ export function minigameCopy(name) {
 
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글스울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
+  REUNION_TALK: '야, 우리 진짜 오랜만이잖아! 옛날 이야기 좀 하고 가자 ㅋㅋ',
   TOUR_GWANGHWAMUN: '우선 나랑 광화문광장을 한 바퀴 걸어 보자. 한 바퀴 돌면 바로 다음 할 일을 알려 줄게.',
   OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 아직 가 보지 않은 곳은 회색이고, 직접 방문하면 선명하게 열려.',
   TALK_TO_LOCAL: '동글스울 주민 한 명에게 먼저 말을 걸어 봐. 대화를 끝까지 마치면 바로 다음 할 일이 이어져.',
@@ -72,6 +73,7 @@ export function farmingChecklist(snapshot) {
 
 const STEP_META = {
   ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어 서울 생활 안내를 시작하자.'],
+  REUNION_TALK: ['김싸피와 옛날 이야기', '김싸피가 너를 뭐라고 불렀는지, 어릴 때 뭐 하고 놀았는지 같이 떠올려 보자. 건너뛰어도 돼.'],
   TOUR_GWANGHWAMUN: ['광화문광장 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
   OPEN_MAP: ['큰 지도 직접 열어 보기', COPY.OPEN_MAP, '지도를 열어볼게'],
   TALK_TO_LOCAL: ['동글스울 주민 한 명과 대화하기', '김싸피가 아닌 동글스울 주민 한 명에게 말을 걸어 대화를 끝까지 마쳐 보자.', '주민에게 인사하고 올게'],
@@ -109,7 +111,7 @@ const LIVELIHOODS = [
 ];
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: LIVELIHOODS,
   3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
   4: [['BUY_FIRST_HOME', '집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
@@ -170,6 +172,10 @@ function pendingCompletion(snapshot) {
 
 // 김싸피 '그만 따라와도 돼' (1~3단계 동행 끄기): 이 기기에만, 플레이어별로 저장
 const STAY_PREFIX = 'seoulisland.kimssafyStay.v1';
+// 재회 대화 뒤 김싸피가 1장 대사에서 부르는 호칭 ({nick}, 없으면 캐릭터 이름 · 둘 다 없으면 부르지 않음)
+const NICK_STEPS = new Set(['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE']);
+// 재회 대화(1장 시작)를 지났는가: 옛 계정은 REUNION_TALK 완료 기록이 없어도 체크리스트에서 지난 일로 본다
+const BEFORE_REUNION = new Set(['ARRIVE_GWANGHWAMUN', 'REUNION_TALK']);
 
 export class MainStory {
   constructor(api = storyApi, storage = globalThis) {
@@ -177,7 +183,12 @@ export class MainStory {
     this.generation = 0; this.requestVersion = 0; this.walletRefreshVersion = 0;
     this.fishCaught = false; // 낚시 단계(TRY_FISHING)에 들어온 뒤 물고기를 한 마리라도 잡았는가 (클라이언트 안내용)
     this.minigamePick = null; // 미니게임 단계 추천 게임 이름 (engine 이 플레이어 위치 · 해 본 게임으로 정함)
+    this.nick = null; this.playerName = null; // 재회 때 정한 호칭 (storyReunion.js 저장소가 채움) · 캐릭터 이름
   }
+  setNick(nick) { if ((nick || null) !== this.nick) { this.nick = nick || null; this.emit(); } }
+  setPlayerName(name) { this.playerName = name || null; }
+  /** 김싸피가 부르는 말: 재회 호칭 → 캐릭터 이름 */
+  callName() { return this.nick || this.playerName || ''; }
   /** 미니게임 미션 추천 게임 이름 (바뀌면 안내 문구 · 수첩을 다시 그림) */
   setMinigamePick(name) { if ((name || null) !== this.minigamePick) { this.minigamePick = name || null; this.emit(); } }
   line(step) { return step === 'TRY_MINIGAME' ? minigameCopy(this.minigamePick) : COPY[step]; }
@@ -187,7 +198,7 @@ export class MainStory {
   setOwner(owner) {
     if (owner === this.owner) return;
     this.generation += 1; this.requestVersion += 1;
-    this.owner = owner; this.snapshot = null; this.flight = null; this.fishCaught = false; this.emit();
+    this.owner = owner; this.snapshot = null; this.flight = null; this.fishCaught = false; this.nick = null; this.emit();
   }
   adopt(snapshot) {
     const knownCoins = new Set(this.snapshot?.claimedRewards?.filter((reward) => reward.type === 'COIN').map((reward) => reward.code) || []);
@@ -279,9 +290,10 @@ export class MainStory {
     const objective = step === 'TRY_MINIGAME' ? this.line(step) : farmingGuide(s)?.line || metaObjective;
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
+    const done = (code) => completed.has(code) || (code === 'REUNION_TALK' && completed.has('MEET_KIMSSAFY') && !BEFORE_REUNION.has(step));
     const checklist = (CHAPTER_TASKS[s?.currentChapter] || []).map(([code, label], index, all) => ({
-      code, label, number: index + 1, done: completed.has(code),
-      active: !completed.has(code) && all.slice(0, index).every(([previous]) => completed.has(previous)),
+      code, label, number: index + 1, done: done(code),
+      active: !done(code) && all.slice(0, index).every(([previous]) => done(previous)),
     }));
     return {
       eyebrow: s?.status === 'COMPLETED' ? '메인 스토리 완료' : `${s?.currentChapter || 1}단계${phase?.title ? ` · ${phase.title}` : ''}`,
@@ -315,6 +327,7 @@ export class MainStory {
     const farm = farmingGuide(s);
     if (farm) jobs.TRY_FARMING = [farm.kind, farm.label];
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
+    if (s.currentStep === 'REUNION_TALK') buttons.push({ action: 'main_story_reunion', label: '옛날 이야기 하자' });
     if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 길 안내' });
     if (s.currentStep === 'CREATE_FIRST_VEHICLE') buttons.push({ action: 'main_story_create_vehicle', label: '자동차 그리기 시작' });
     if (s.currentStep === 'EQUIP_FIRST_VEHICLE') buttons.push({ action: 'main_story_equip_vehicle', label: '완성한 자동차 장착' });
@@ -327,7 +340,9 @@ export class MainStory {
     const phaseTwoIntro = s.currentChapter === 2 && s.currentStep === 'TRY_DELIVERY'
       ? `서울 상경은 끝났어! ${firstTreasure ? `첫 번째 보물 「${SEOUL_TREASURES[0].name}」과 ` : ''}정착 지원금을 챙겼지. ${firstTreasure ? '그 조각은 광화문 현판에서 떨어진 작은 나무 조각인데, 서울 생활을 시작한 광화문에서 받은 첫 단서야. ' : ''}이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
-    const line = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || this.line(s.currentStep);
+    const base = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || this.line(s.currentStep);
+    const call = s.currentChapter === 1 && NICK_STEPS.has(s.currentStep) ? this.callName() : '';
+    const line = call && base ? `${call}! ${base}` : base;
     if (s.status === 'ACTIVE' && s.currentChapter <= 3) {
       buttons.push(this.following() ? { action: 'main_story_stay', label: '그만 따라와도 돼' } : { action: 'main_story_follow', label: '다시 같이 가자' });
     }

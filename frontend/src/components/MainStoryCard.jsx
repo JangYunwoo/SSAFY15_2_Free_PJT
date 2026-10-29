@@ -4,7 +4,7 @@ import { mainStory, farmingGuide } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 
 const GUIDE_LABEL = {
-  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', TOUR_GWANGHWAMUN: '광화문 한 바퀴',
+  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '광화문 한 바퀴',
   OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', TRY_MINIGAME: '미니게임 찾기',
@@ -35,6 +35,7 @@ export default function MainStoryCard({ engine }) {
   const act = async () => {
     if (farm) return engine?.guideMainStoryJob?.(farm.kind);
     if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
+    if (snapshot.currentStep === 'REUNION_TALK') return engine?.openReunion?.('story');
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();

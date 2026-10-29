@@ -6,7 +6,7 @@ import { call, invalidateSession } from './v1.js';
 
 export const authApi = {
   // POST /api/v1/auth/signup → 201 { player: { id, nickname, coinBalance } }
-  signup: ({ loginId, password, nickname }) => call('POST', '/auth/signup', { loginId, password, nickname }),
+  signup: ({ loginId, password }) => call('POST', '/auth/signup', { loginId, password }),
   // POST /api/v1/auth/login → 세션 쿠키 발급
   login: ({ loginId, password }) => call('POST', '/auth/login', { loginId, password }),
   // POST /api/v1/auth/logout → 204
@@ -24,19 +24,19 @@ export const authApi = {
   gitlabConfig: () => call('GET', '/auth/gitlab/config'),
   // PATCH /api/v1/me/nickname → 10,000냥 차감 후 변경된 회원 정보
   renameNickname: (nickname) => call('PATCH', '/me/nickname', { nickname }),
+  // GET /api/v1/me/onboarding/nickname-availability → 주민 만들기에서 닉네임 중복 확인
+  checkNickname: (nickname) => call('GET', `/me/onboarding/nickname-availability?nickname=${encodeURIComponent(nickname)}`),
   // PATCH /api/v1/me/password → 204 (아이디 · 비밀번호 로그인 계정만, 지금 비밀번호 확인)
   changePassword: ({ currentPassword, newPassword }) => call('PATCH', '/me/password', { currentPassword, newPassword }),
 };
 
 // 입력 확인 (서버도 다시 확인함). 문제가 없으면 null
 export const LIMITS = { loginId: [4, 20], password: [8, 64], nickname: [1, 8] };
-export function checkSignup({ loginId, password, password2, nickname }) {
+export function checkSignup({ loginId, password, password2 }) {
   if (!/^[a-zA-Z0-9_]+$/.test(loginId) || loginId.length < LIMITS.loginId[0] || loginId.length > LIMITS.loginId[1]) return { field: 'loginId', message: `아이디는 영문·숫자·_ ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자로 써 주세요` };
   if (password.length < LIMITS.password[0] || password.length > LIMITS.password[1]) return { field: 'password', message: `비밀번호는 ${LIMITS.password[0]}자 이상으로 써 주세요` };
   if (new TextEncoder().encode(password).length > 72) return { field: 'password', message: '비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요 (한글은 보통 1글자당 3바이트).' };
   if (password !== password2) return { field: 'password2', message: '비밀번호가 서로 달라요' };
-  const nick = nickname.trim();
-  if (nick.length < LIMITS.nickname[0] || nick.length > LIMITS.nickname[1]) return { field: 'nickname', message: `닉네임은 ${LIMITS.nickname[1]}글자까지 쓸 수 있어요` };
   return null;
 }
 

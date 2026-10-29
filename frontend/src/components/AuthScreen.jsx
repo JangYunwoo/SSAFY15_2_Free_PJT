@@ -13,7 +13,7 @@ const COPY = {
 
 export default function AuthScreen({ mode, onMode, onBack, onDone }) {
   const signup = mode === 'signup', copy = COPY[mode];
-  const [f, setF] = useState({ loginId: '', password: '', password2: '', nickname: '' });
+  const [f, setF] = useState({ loginId: '', password: '', password2: '' });
   const [err, setErr] = useState(null); // { field?, message }
   const [busy, setBusy] = useState(false);
   const firstRef = useRef(null);
@@ -38,7 +38,7 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
     let joined = false;
     try {
       if (await reloadIfStaleBuild()) return;
-      if (signup) { await authApi.signup({ loginId: f.loginId, password: f.password, nickname: f.nickname.trim() }); joined = true; }
+      if (signup) { await authApi.signup({ loginId: f.loginId, password: f.password }); joined = true; }
       await authApi.login({ loginId: f.loginId, password: f.password });
       const me = await authApi.me();
       sfx.gold();
@@ -74,7 +74,6 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
           {field('loginId', '아이디', { ref: firstRef, autoComplete: 'username', maxLength: LIMITS.loginId[1], placeholder: signup ? `영문·숫자 ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자` : '' })}
           {field('password', '비밀번호', { type: 'password', autoComplete: signup ? 'new-password' : 'current-password', maxLength: LIMITS.password[1], placeholder: signup ? `${LIMITS.password[0]}자 이상` : '' })}
           {signup && field('password2', '비밀번호 확인', { type: 'password', autoComplete: 'new-password', maxLength: LIMITS.password[1] })}
-          {signup && field('nickname', '닉네임 (주민 이름)', { autoComplete: 'nickname', maxLength: LIMITS.nickname[1], placeholder: `${LIMITS.nickname[1]}글자까지` })}
           {err && <p className="make-error" role="alert">{err.message}</p>}
           <div className="auth-foot">
             <button type="button" className="btn" onClick={() => { sfx.click(); onBack(); }} disabled={busy}>처음으로</button>
