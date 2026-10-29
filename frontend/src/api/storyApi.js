@@ -19,4 +19,9 @@ export const storyApi = {
   combineClues: () => call('POST', '/me/main-story/events/combine-clues'),
   acknowledgeCompletion: (chapter) => call('POST', `/me/main-story/completions/${chapter}/ack`),
   walkingChallenge: () => call('POST', '/me/main-story/events/walking-challenge'),
+  // 고향 친구 개인화 프로필 (player_profiles.story) · 재회 대화 (REUNION_TALK)
+  storyProfile: () => call('GET', '/me/story-profile'),
+  updateStoryProfile: (fields) => call('PUT', '/me/story-profile', fields),
+  deleteStoryProfileField: (field) => call('DELETE', `/me/story-profile/${encodeURIComponent(field)}`),
+  reunion: (body) => call('POST', '/story/reunion', body),
 };

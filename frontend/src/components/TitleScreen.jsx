@@ -117,7 +117,7 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
           : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}
         <div className="title-account">
           {account ? (
-            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nickname}</b> 님 <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
+            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nicknamePending ? '닉네임 미설정' : account.nickname}</b>{account.nicknamePending ? '' : ' 님'} <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
           ) : (
             <><button type="button" className="btn" onClick={() => onAuth('login')}>아이디 로그인</button>
               <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button>

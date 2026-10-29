@@ -284,6 +284,7 @@ public class AdminPlayerService {
                 """).params(playerId, title, color.toUpperCase(Locale.ROOT), colorTarget, effect, adminPlayerId).update();
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_SET", "PLAYER", playerId.toString(), reason,
                 Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect), null, ip));
+        island.ifAvailable(i -> i.titlesChanged("racing")); // 접속한 모두의 이름표가 다시 받게 (커밋 뒤)
         return Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect);
     }
 
@@ -295,6 +296,7 @@ public class AdminPlayerService {
         boolean removed = db.sql("DELETE FROM player_custom_titles WHERE player_id = ?").param(playerId).update() == 1;
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_REMOVE", "PLAYER", playerId.toString(), reason,
                 Map.of("removed", removed), null, ip));
+        if (removed) island.ifAvailable(i -> i.titlesChanged("racing"));
         return Map.of("removed", removed);
     }
 

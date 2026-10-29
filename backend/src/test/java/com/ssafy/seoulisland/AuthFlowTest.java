@@ -117,6 +117,45 @@ class AuthFlowTest {
     }
 
     @Test
+    @DisplayName("가입 때 닉네임을 생략하고 주민 만들기에서 중복 확인 후 확정한다")
+    void signupWithoutNicknameAndCheckAvailability() {
+        String loginId = "new" + uniqueSuffix();
+        Res signup = send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", loginId, "password", "carcarcar1"), null);
+        assertThat(signup.status()).isEqualTo(201);
+        assertThat(signup.child("player").get("nicknamePending")).isEqualTo(true);
+
+        Res login = send("POST", "/api/v1/auth/login",
+                Map.of("loginId", loginId, "password", "carcarcar1"), null);
+        String cookie = login.cookie();
+        String chosen = uniqueNickname();
+        Res available = send("GET", "/api/v1/me/onboarding/nickname-availability?nickname=" + chosen, null, cookie);
+        assertThat(available.body().get("available")).isEqualTo(true);
+        Res csrf = send("GET", "/api/v1/auth/csrf", null, cookie);
+        Map<String, String> header = Map.of((String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+        Res renamed = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", chosen), cookie, header);
+        assertThat(renamed.status()).isEqualTo(200);
+        assertThat(renamed.child("player").get("nicknamePending")).isEqualTo(false);
+
+        String otherId = "new" + uniqueSuffix();
+        Res other = send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", otherId, "password", "carcarcar1"), null);
+        assertThat(other.status()).isEqualTo(201);
+        Res otherLogin = send("POST", "/api/v1/auth/login",
+                Map.of("loginId", otherId, "password", "carcarcar1"), null);
+        assertThat(send("GET", "/api/v1/me/onboarding/nickname-availability?nickname=" + chosen, null,
+                otherLogin.cookie()).body().get("available")).isEqualTo(false);
+        assertThat(send("GET", "/api/v1/me/onboarding/nickname-availability?nickname=" + chosen, null,
+                cookie).body().get("available")).isEqualTo(true); // 자기 이름은 사용 가능
+        Res otherCsrf = send("GET", "/api/v1/auth/csrf", null, otherLogin.cookie());
+        Map<String, String> otherHeader = Map.of((String) otherCsrf.body().get("headerName"),
+                (String) otherCsrf.body().get("token"));
+        Res taken = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", chosen),
+                otherLogin.cookie(), otherHeader);
+        assertThat(taken.status()).isEqualTo(409);
+    }
+
+    @Test
     @DisplayName("없는 아이디와 틀린 비밀번호는 구분되지 않는다")
     void 로그인_실패는_같은_응답() {
         String loginId = "drv" + uniqueSuffix();

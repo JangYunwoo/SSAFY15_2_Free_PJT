@@ -26,6 +26,7 @@
 // ============================================================
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
+import { titlesChanged } from './titleSync.js';
 import { ClockSync, CLOCK_SAMPLES, CLOCK_GAP_MS, CLOCK_EVERY_MS } from './clockSync.js';
 import { PROTO_V2, PROTO_V3, KIND_RIDE_CAR, StateTable, decodeRideCar, encodeMove, wrapTs } from './netWire.js';
 
@@ -244,6 +245,7 @@ export class IslandNet {
         for (const p of m.players || []) this.table.learn(p);
         this.chat = (m.chat || []).map((c) => this.chatLine(c, true));
         ui.set({ chat: this.chat });
+        titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
         this.on.welcome?.(m);
         gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
@@ -270,6 +272,7 @@ export class IslandNet {
         this.on.name?.(m.id, m.name, m.m ?? null);
         break;
       }
+      case 'titles': titlesChanged(m.list); break; // 누군가의 칭호가 바뀜 (서버가 커밋 뒤 모두에게) → 이름표 칭호 목록 다시
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;

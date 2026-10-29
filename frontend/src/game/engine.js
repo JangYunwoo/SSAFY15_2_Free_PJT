@@ -78,6 +78,7 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRo
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
+import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
@@ -1359,8 +1360,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
+      mainStory.setPlayerName(S.name);
+      void storyProfile.load(save.playerId).catch(() => {}); // 1장 대사의 {nick}
       mainStory.refresh().then(async (snapshot) => {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1) await mainStory.meet();
+        // 김싸피를 만나면 바로 재회 대화(REUNION_TALK · 고정 대사 창)로 이어진다
+        if (dialog === opened && reunionPending()) { closeDialog(); openReunion('story'); return; }
         if (snapshot?.currentStep === 'TRY_FISHING') await mainStory.syncFishCatch(() => fishingApi.inventory());
         if (dialog === opened) {
           opened.personalStory = personalStoryNpc('rangi');
@@ -3610,6 +3615,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
   }
 
+  // 재회 대화 창 (StoryReunion.jsx): story = 1장 REUNION_TALK 단계 · legacy = 1장 시작을 지난 옛 계정의 한 번짜리 모달
+  function reunionPending() { const s = mainStory.snapshot; return s?.status === 'ACTIVE' && s.currentChapter === 1 && s.currentStep === 'REUNION_TALK'; }
+  function openReunion(mode = 'story') {
+    if (!save.member || !save.authenticated) return;
+    mainStory.setPlayerName(S.name);
+    ui.set({ reunion: { mode, name: S.name || '' } });
+  }
+
   async function startMainStoryIntro(auto = false) {
     if (!save.member || !save.authenticated || !save.playerId || mainStoryApproachOwner === save.playerId) return;
     mainStory.setOwner(save.playerId);
@@ -3729,6 +3742,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
+    openReunion,
+    closeReunion: () => ui.set({ reunion: null }),
     guideMainStoryJob,
     mainStoryWalkingChallenge,
     licenseTest: () => licenseRun.begin(),
@@ -3902,6 +3917,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           } else if (b.action === 'main_story_resume') {
             const resumed = await mainStory.resume();
             if (resumed?.status === 'ACTIVE' && resumed.currentChapter === 1) await mainStory.meet();
+            if (dialog === d && reunionPending()) { closeDialog(); openReunion('story'); return; }
             if (dialog === d) {
               d.personalStory = personalStoryNpc('rangi'); // 대화 자리(hold/leave)는 연 때의 personalStorySession 그대로
               d.buttons = null; d.expand = null;
@@ -3912,6 +3928,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_stay') { mainStory.setFollowing(false); closeDialog(); toast('김싸피가 여기서 기다려요. 다시 말을 걸면 같이 갈 수 있어요.'); return; }
           else if (b.action === 'main_story_follow') { mainStory.setFollowing(true); mainStoryJourneyAt = 0; closeDialog(); toast('김싸피가 다시 따라와요.'); return; }
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
+          else if (b.action === 'main_story_reunion') { closeDialog(); openReunion('story'); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
           else if (b.action === 'main_story_create_vehicle') { closeDialog(); await guideMainStoryJob('car_dealer'); return; }

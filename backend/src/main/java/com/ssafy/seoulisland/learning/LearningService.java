@@ -9,10 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
@@ -22,9 +24,10 @@ public class LearningService {
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final LearningClock clock;
+    private final ObjectProvider<Island> island;
 
-    public LearningService(JdbcClient db, BusinessOperations operations, LearningClock clock) {
-        this.db = db; this.operations = operations; this.clock = clock;
+    public LearningService(JdbcClient db, BusinessOperations operations, LearningClock clock, ObjectProvider<Island> island) {
+        this.db = db; this.operations = operations; this.clock = clock; this.island = island;
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +107,10 @@ public class LearningService {
             db.sql("""
                     UPDATE learning_sessions SET status='CLAIMED',completed_at=completes_at,claimed_at=?,claim_operation_id=? WHERE id=?
                     """).params(Timestamp.from(now), op, sessionId).update();
+            // 학습 칭호 단계가 바뀐 경우만 섬에 알림 (모두가 칭호 목록을 다시 받으니 매 수령마다 보내지 않는다)
+            if (!LearningRules.title(balance - reward).equals(LearningRules.title(balance))) {
+                island.ifAvailable(i -> i.titlesChanged("development"));
+            }
             var response = new LinkedHashMap<String, Object>(view(player, now));
             response.put("claimedXp", reward);
             response.put("claimedSessionId", sessionId);
