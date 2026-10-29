@@ -11,6 +11,7 @@ import { buildChangpowonGarden } from './changpowonScene.js';
 import { buildLicenseSite } from './licenseSiteScene.js';
 import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
+import { buildMyeongdongBooth } from './myeongdongBooth.js';
 import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
 import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { giraffeGeometry } from './animalModels.js';
@@ -670,33 +671,7 @@ const B = {
     sign('어린이대공원', '어린이대공원 (광진구)', ['동물원과 놀이동산이 있는 어린이대공원이에요.\n돌길을 따라 판다·플라밍고를 만나고 회전목마도 타 봐요!', '분수대 옆 판매대에서 동물 먹이를 줄 수 있어요.'], 0, H - 0.3);
   },
   // ── 중구: 명동 거리 (길 안내 도우미) ──
-  myeongdong({ M, col, sign, marker, mini, add }) {
-    // 양쪽 작은 가게들 + 가운데 길거리 음식 수레
-    const shops = [['#f4a6c0', '화장품'], ['#7fc8f0', '환전'], ['#ffd23f', '기념품'], ['#a5e07f', '카페']];
-    shops.forEach(([c, name], i) => {
-      const x = -1.95 + i * 1.3;
-      M.box(1.2, 1.6, 0.9, c, x, 0.8, -1.05); M.box(1.24, 0.14, 1.0, '#ffffff', x, 1.66, -1.0);
-      M.box(0.9, 0.6, 0.04, '#bfe6fa', x, 0.65, -0.58);
-      const sg = new THREE.Mesh(rbox(1.0, 0.26, 0.05), toonMat({ map: signTexture(name, { w: 48, h: 14, size: 10, bg: '#ffffff' }) }));
-      sg.position.set(x, 1.35, -0.57); add(sg);
-    });
-    col(-2.6, 2.6, -1.55, -0.55);
-    // 길거리 음식 수레 2개
-    for (const [x, c] of [[-1.2, '#e8413a'], [1.4, '#2f7fd8']]) {
-      M.box(0.8, 0.5, 0.5, '#c98a46', x, 0.45, 0.6); M.box(0.9, 0.06, 0.6, c, x, 1.15, 0.6);
-      for (const dx of [-0.38, 0.38]) M.box(0.05, 0.5, 0.05, '#ddd', x + dx, 0.9, 0.6);
-      M.box(0.12, 0.2, 0.12, '#1a1a1a', x - 0.3, 0.12, 0.6); M.box(0.12, 0.2, 0.12, '#1a1a1a', x + 0.3, 0.12, 0.6);
-      col(x - 0.45, x + 0.45, 0.35, 0.85);
-    }
-    // 관광안내소 부스 (미니게임 입구)
-    M.box(0.9, 1.1, 0.7, '#e8413a', 0.1, 0.55, 0.65); M.box(1.0, 0.1, 0.8, '#ffffff', 0.1, 1.15, 0.65);
-    const ib = new THREE.Mesh(rbox(0.5, 0.5, 0.06), toonMat({ map: signTexture('i', { w: 16, h: 16, size: 14, bg: '#e8413a', fg: '#ffffff' }) }));
-    ib.position.set(0.1, 1.5, 1.0); add(ib);
-    col(-0.35, 0.55, 0.3, 1.0);
-    marker(0.1, 2.3, 1.3);
-    mini('guide', '명동 길 안내 도우미', 0.1, 1.5, 0.1, 2.0, 1.4);
-    sign('명동', '명동 (중구)', ['쇼핑과 길거리 음식으로 유명한 명동이에요.\n세계 곳곳에서 온 여행자들로 늘 북적여요.', '길을 묻는 여행자를 도와줄 수 있을까요?'], 2.3, 1.2);
-  },
+  myeongdong(ctx) { buildMyeongdongBooth(ctx); }, // 관광안내소 부스 하나 (myeongdongBooth.js)
   // ── 용산구: 이태원 지구촌 축제 (퍼레이드) · 무대 · 먹거리 부스 · 입구 아치 (itaewonFestival.js · 배치 itaewonFestivalPlan.js) ──
   itaewon(ctx) { buildItaewonFestival(ctx); },
   // ── 마포구: 홍대 놀이터 (홍대 거리 동쪽 끝) ──
