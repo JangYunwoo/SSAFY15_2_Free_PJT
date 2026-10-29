@@ -7,6 +7,7 @@ import Campaigns from './Campaigns.jsx';
 import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
+import MainStoryFunnel from './MainStoryFunnel.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
 
@@ -20,6 +21,7 @@ const TABS = [
   ['dashboard', '대시보드'],
   ['players', '유저'],
   ['online', '접속 중'],
+  ['story', '스토리 퍼널'],
   ['reports', '신고함'],
   ['content', '콘텐츠 신고'],
   ['design', '디자인 심사'],
@@ -101,6 +103,7 @@ export default function AdminApp() {
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={setTab} />}
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
+        {tab === 'story' && <MainStoryFunnel api={api} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
         {tab === 'campaigns' && <Campaigns api={api} />}

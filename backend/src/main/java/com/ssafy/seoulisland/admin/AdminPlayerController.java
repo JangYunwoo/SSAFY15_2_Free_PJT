@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
  * PUT  /api/v1/admin/players/{id}/beta-tester      베타 테스터 켜기 · 끄기 {betaTester, reason} (QA 신고 보상 대상)
  * PUT  /api/v1/admin/players/{id}/title            이름표 칭호 지정 {title, color, colorTarget, effect(NONE|SHINE), reason}
  * DELETE /api/v1/admin/players/{id}/title          관리자 지정 칭호 해제 {reason}
+ * GET  /api/v1/admin/main-story/funnel?days=30    메인 스토리 이탈 퍼널 (최근 days 일 시작자, 관리자 제외)
  * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
  * </pre>
@@ -76,6 +77,13 @@ public class AdminPlayerController {
     public Map<String, Object> detail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         admins.require(me.accountId());
         return players.detail(id);
+    }
+
+    @GetMapping("/api/v1/admin/main-story/funnel")
+    public Map<String, Object> mainStoryFunnel(@CurrentPlayer PlayerPrincipal me,
+                                               @RequestParam(defaultValue = "30") int days) {
+        admins.require(me.accountId());
+        return mainStory.funnel(days);
     }
 
     @PostMapping("/api/v1/admin/players/{id}/main-story/restart")
