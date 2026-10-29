@@ -297,4 +297,35 @@ class AdminPlayerApiTest {
         assertThat(actions).hasSize(2);
         assertThat(((Map<?, ?>) ((Map<?, ?>) actions.get(0)).get("payload")).get("amount")).isEqualTo("20");
     }
+    @Test
+    @DisplayName("F1 지급 켜기 · 끄기: 켜면 차고에 F1 한 대, 끄면 거두고, 다시 켜면 새 차")
+    void f1Toggle() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        String path = "/api/v1/admin/players/" + target.playerId() + "/f1";
+        String active = """
+                SELECT count(*) FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                 WHERE a.owner_player_id = ? AND a.lifecycle_status = 'ACTIVE' AND vi.model_code = 'racing-f1'
+                """;
+        assertThat(api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie()).body().get("f1")).isEqualTo(false);
+
+        Res on = api().sendWithHeaders("PUT", path, Map.of("f1", true, "reason", "테스트"), fx().headers(admin));
+        assertThat(on.status()).isEqualTo(200);
+        assertThat(on.body().get("changed")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(active, Long.class, target.playerId())).isEqualTo(1);
+        assertThat(api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie()).body().get("f1")).isEqualTo(true);
+        // 이미 있으면 한 대 더 주지 않는다
+        assertThat(api().sendWithHeaders("PUT", path, Map.of("f1", true, "reason", "테스트"), fx().headers(admin)).body().get("changed")).isEqualTo(0);
+
+        Res off = api().sendWithHeaders("PUT", path, Map.of("f1", false, "reason", "테스트"), fx().headers(admin));
+        assertThat(off.status()).isEqualTo(200);
+        assertThat(off.body().get("changed")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(active, Long.class, target.playerId())).isZero();
+
+        assertThat(api().sendWithHeaders("PUT", path, Map.of("f1", true, "reason", "테스트"), fx().headers(admin)).body().get("changed")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(active, Long.class, target.playerId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'F1_VEHICLE_SET' AND target_id = ?",
+                Long.class, target.playerId().toString())).isEqualTo(4);
+        assertThat(api().sendWithHeaders("PUT", path, Map.of("reason", "테스트"), fx().headers(admin)).status()).isEqualTo(400);
+    }
 }
