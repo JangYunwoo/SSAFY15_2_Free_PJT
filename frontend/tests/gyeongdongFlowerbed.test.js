@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { GYEONGDONG_MARKET_PLAN as P } from '../src/game/gyeongdongMarketPlan.js';
 import { BED_COMBOS, QUADS, SOIL, bedColliderRects, bedGroundY, bedLamps, bloomCenter, flowerbedLayout, fountainSeatAngles, quadOf, soilDist } from '../src/game/gyeongdongFlowerbedPlan.js';
 
-const B = P.flowerbed, SCALE = 1.5, CENTER = [62.5, -26.5];
+const B = P.flowerbed, SCALE = 1.5, CENTER = [59, -30];
 const PLAYER_R = 0.3 / SCALE; // 걷기 충돌 반지름 (collision.js 기본 0.3 · 모델 단위)
 const inRect = (x, z, [x0, x1, z0, z1], pad = 0) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad;
 const blocked = (x, z, pad = 0) => bedColliderRects().some((r) => inRect(x, z, r, pad));
@@ -12,7 +12,7 @@ const L = flowerbedLayout();
 
 test('화단: 분수 받침돌에서 바깥 경계석까지 링 · 노점 · 먹거리와 사이에 넉넉한 산책로', () => {
   assert.ok(Math.abs(B.rIn - (P.fountain.r + 0.24)) < 1e-9, '안쪽은 분수 받침돌에 붙음');
-  assert.ok(B.rOut * 2 * SCALE < 23 * 0.45, '바깥 지름이 광장 한 변의 45% 안');
+  assert.ok(B.rOut * 2 * SCALE < 16 * 0.55, '바깥 지름이 광장 한 변의 55% 안 (16×16)');
   assert.ok(B.rOut < P.clearRing - 0.5, '화단 바깥에 한 바퀴 산책로');
   // 화단 테두리에서 가장 가까운 노점 앞 · 파라솔 의자 · 자판기까지 섬 단위 1.8 넘게 (사람 셋이 나란히)
   const chairs = P.food.tables.flatMap(([x, z]) => [[-0.72, 0], [0.72, 0], [0, -0.72]].map(([dx, dz]) => [x + dx, z + dz, 0.3]));
@@ -61,7 +61,7 @@ test('분수 가장자리 앉기 여덟 자리는 통로 끝 · 부르는 자리
 test('가로등 넷: 구역마다 바깥 대각선 (화단 · 통로 · 과일 자리와 겹치지 않음)', () => {
   const lamps = bedLamps();
   assert.equal(lamps.length, 4);
-  const fruit = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261028144904__gyeongdong_fruit_spots_around_flowerbed.sql', import.meta.url), 'utf8');
+  const fruit = readFileSync(new URL('../../backend/src/main/resources/db/migration/V20261029200408__move_gyeongdong_market_square.sql', import.meta.url), 'utf8');
   const spots = [...fruit.matchAll(/\('FRUIT_\d+',([\d.-]+),([\d.-]+)\)/g)].map((m) => [(Number(m[1]) - CENTER[0]) / SCALE, (Number(m[2]) - CENTER[1]) / SCALE]);
   assert.equal(spots.length, 10);
   for (const [x, z] of lamps) {
@@ -73,7 +73,7 @@ test('가로등 넷: 구역마다 바깥 대각선 (화단 · 통로 · 과일 �
 });
 
 test('꽃: 흙에 박힌 줄기 · 잎 1~2장 · 거의 곧게 섬 · 덤불과 안 겹침', () => {
-  assert.ok(L.flowers.length > 400, `꽃 ${L.flowers.length}`);
+  assert.ok(L.flowers.length > 200, `꽃 ${L.flowers.length}`); // 16×16 광장의 작은 화단 (23×23 일 때는 400 넘게)
   assert.equal(L.bushes.length, 8);
   for (const q of QUADS) assert.ok(L.bushes.filter((b) => b.q === q).length >= 1 && L.bushes.filter((b) => b.q === q).length <= 2);
   for (const f of L.flowers) {

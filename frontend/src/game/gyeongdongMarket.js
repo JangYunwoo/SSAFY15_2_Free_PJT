@@ -15,7 +15,7 @@ import { fountainSeatAngles } from './gyeongdongFlowerbedPlan.js';
 import BOOTHS from '../../../shared/marketBooths.json' with { type: 'json' };
 export { GYEONGDONG_MARKET_PLAN } from './gyeongdongMarketPlan.js';
 
-// 농부의마켓 정사각형 광장 (부지 23×23 = 모델 ±7.67, 배율 1.5): 서쪽 면 입구 · 북 · 동 · 남 테두리 노점 · 남동 먹거리 · 정중앙 흰 돌 분수 + 둘레 꽃 화단
+// 농부의마켓 정사각형 광장 (부지 16×16 = 모델 ±5.33, 배율 1.5): 서쪽 면 입구 · 북 · 동 · 남 테두리 노점 · 남동 먹거리 · 정중앙 흰 돌 분수 + 둘레 꽃 화단
 const WOOD = '#87552f', WOOD_DARK = '#5f3824', FST = '#f1ece2', FST2 = '#ddd5c6';
 const MERCHANTS = Object.freeze({
   vegetable: ['채소상 새봄', '#4f9a62', npcLook({ type: 'bunny', fur: '#f4efe4', shirt: '#70bb78', accent: '#fff4dc' }), '오늘 들어온 배추와 무가 아주 싱싱해요.'],
@@ -229,8 +229,8 @@ function addFenceAndTrees(ctx) {
   rails(-F, -F, F, -F); rails(F, -F, F, F); rails(-F, F, F, F); rails(-F, -F, -F, -gate - 0.2); rails(-F, gate + 0.2, -F, F);
   // 과일나무: 울타리 바깥 북 · 남 · 동 줄 (나무 옆 허공에 띄우던 열매 공은 뺌: 나무가 다른 것에 밀려 안 서면 공만 떠 있었음)
   const fruitTrees = [];
-  for (let x = -6.4; x <= 6.5; x += 2.15) fruitTrees.push([x, -H + 0.12], [x, H - 0.12]);
-  for (let z = -4.3; z <= 4.4; z += 2.15) fruitTrees.push([H - 0.12, z]);
+  for (let x = -H + 1.03; x <= H - 1; x += 2.15) fruitTrees.push([x, -H + 0.12], [x, H - 0.12]);
+  for (let z = -H + 2.1; z <= H - 2.1; z += 2.15) fruitTrees.push([H - 0.12, z]);
   fruitTrees.forEach(([x, z], i) => tree(x, z, i % 2 ? 'round' : 'apple', 0.62));
   // 생울타리: 서쪽 면 (문 양옆) · 모서리 덤불
   for (const [z0, z1] of [[-H + 0.3, -gate - 0.45], [gate + 0.45, H - 0.3]]) {
@@ -315,9 +315,9 @@ function addFountain(ctx) {
 
 function addFoodZone(ctx) {
   const { M, add, world, l, s } = ctx;
-  // 가판대 둘: 남쪽 면을 등지고 광장을 봄
+  // 가판대: 남쪽 면을 등지고 광장을 봄
   P.food.carts.forEach(([name, x, color]) => {
-    const z = 6.7;
+    const z = P.half - 0.97;
     M.box(1.25, 0.74, 0.72, WOOD, x, 0.4, z); M.box(1.42, 0.09, 0.9, color, x, 1.55, z);
     for (const dx of [-0.58, 0.58]) M.box(0.07, 1.5, 0.07, WOOD_DARK, x + dx, 0.78, z);
     addSign(add, name, x, 1.18, z - 0.4, 0.62, 0.32, color, '#fff4d6', Math.PI);
@@ -325,7 +325,7 @@ function addFoodZone(ctx) {
     else for (let n = 0; n < 8; n++) { M.box(0.025, 0.55, 0.025, '#a77a4d', x - 0.45 + n * 0.13, 1.02, z - 0.37); M.box(0.12, 0.25, 0.035, '#e1be80', x - 0.45 + n * 0.13, 1.1, z - 0.37, n % 2 ? 0.18 : -0.18); }
     ctx.col(x - 0.66, x + 0.66, z - 0.4, z + 0.4);
   });
-  // 파라솔 테이블 셋 · 의자 셋씩 (앉기: 테이블 중심을 보고 앉고 · 일어서면 테이블 반대쪽으로)
+  // 파라솔 테이블 · 의자 셋씩 (앉기: 테이블 중심을 보고 앉고 · 일어서면 테이블 반대쪽으로)
   for (const [x, z, color] of P.food.tables) {
     M.cyl(0.52, 0.48, 0.09, '#9a6a43', x, 0.62, z, 16); M.cyl(0.06, 0.07, 1.52, '#8a674b', x, 1.32, z, 8); M.cyl(0, 0.88, 0.48, color, x, 2.02, z, 16);
     ctx.colC(x, z, 0.5);
@@ -378,11 +378,12 @@ export function buildGyeongdongMarket(ctx) {
   P.stalls.forEach((stall) => addStall(ctx, stall));
   finishWares(ctx);
   addFountain(ctx); addFoodZone(ctx); addVendingAndTrash(ctx); addLightingAndFlags(ctx);
-  addSign(ctx.add, '오늘의 장터', -6.3, 0.4, -1.95, 0.92, 0.38, '#25342e', '#fff4d6', Math.PI / 2);
-  ctx.M.box(0.06, 0.4, 0.06, WOOD_DARK, -6.3, 0.2, -1.95);
+  const signX = P.entrance.x + 0.74; // 문 안쪽 북쪽
+  addSign(ctx.add, '오늘의 장터', signX, 0.4, -1.95, 0.92, 0.38, '#25342e', '#fff4d6', Math.PI / 2);
+  ctx.M.box(0.06, 0.4, 0.06, WOOD_DARK, signX, 0.2, -1.95);
   P.stalls.forEach((stall) => addMerchant(ctx, stall));
   // 과일 받기 (도토리): 입구 안쪽 남쪽 · 돌아오는 자리는 그 앞
-  mini('fruit', '과일 받기 시작', -6.6, 2.2, -6.0, 1.6, 2.0); // 도토리는 이 둘레 빈자리에 섬 (보리 자리와 겹치지 않게 입구 쪽)
+  mini('fruit', '과일 받기 시작', P.entrance.x + 0.69, 2.0, P.entrance.x + 1.19, 1.45, 2.0); // 도토리는 이 둘레 빈자리에 섬 (보리 자리와 겹치지 않게 입구 쪽)
   world.interactables.at(-1).interactionAtHost = true; // 판정 중심은 입구가 아닌 실제 도토리 자리
   sign('농부의마켓', '농부의마켓 (동대문구)', ['청과·채소·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수는 꽃 화단이 둘러싸고 있어요. 통로를 따라 들어가 분수 가장자리에 걸터앉아 쉬어 가요.', '저녁이면 전구줄과 화단 가로등이 따뜻하게 켜져요.'], P.entrance.x, 0);
   // 청과상 보리는 서버 좌표(청과 노점 앞)에 · 서버를 불러오기 전에도 같은 자리

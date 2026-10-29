@@ -223,7 +223,7 @@ export function seokchonWaterAt(x, z) {
 }
 export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => seokchonLakeD(e, lx, lz)));
 // 중랑천 보행 다리 자리 (섬 좌표 · 물길 가운데): 동대문구 · 중랑구 사이 건널 곳이 없던 구간 (seoulMap.streamFootbridges)
-export const STREAM_FOOTBRIDGES = [[86, -36], [77, -17], [61, 8], [58, 15.5], [37, 0.2], [12.5, -0.5]]; // 동대문구·중랑구 사이 둘 · 서울숲 서쪽 둘 (예전 동부간선도로·잇는 길이 건너던 자리 · 차도는 roadCuts.js 로 뺌) · 청계광장 남쪽 (광장 안내소 ↔ 시청)
+export const STREAM_FOOTBRIDGES = [[86, -36], [77, -17], [61, 8], [58, 15.5], [12.5, -0.5]]; // 동대문구·중랑구 사이 둘 · 서울숲 서쪽 둘 (예전 동부간선도로·잇는 길이 건너던 자리 · 차도는 roadCuts.js 로 뺌) · 청계광장 남쪽 (광장 안내소 ↔ 시청) · DDP 앞 청계천 다리 [37, 0.2] 는 2026-10-30 2차 지도에서 뺌 (동쪽은 왕십리로 다리로 건넘)
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
@@ -279,7 +279,7 @@ export class SeoulMap {
     paintFarmIsland(this);
   }
 
-  // 지천 보행 다리 (STREAM_FOOTBRIDGES): 건널 곳이 60칸 넘게 없던 구간(중랑천)·DDP 앞 청계천에 사람만 건너는 나무 다리 · 도로를 다 깐 뒤 (차도가 이 다리로 오지 않게)
+  // 지천 보행 다리 (STREAM_FOOTBRIDGES): 건널 곳이 60칸 넘게 없던 구간(중랑천)·청계광장 남쪽 청계천에 사람만 건너는 나무 다리 · 도로를 다 깐 뒤 (차도가 이 다리로 오지 않게)
   //  자리에서 동서로 물 칸을 이어 깔고 양쪽 강둑에 닿으면 놓음 (모양·걷는 띠는 footBridges.js)
   streamFootbridges() {
     for (const [x, z] of STREAM_FOOTBRIDGES) {

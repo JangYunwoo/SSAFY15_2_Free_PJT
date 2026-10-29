@@ -85,7 +85,7 @@ class WalkingNpc extends Villager {
   constructor(world, def, x, z, face, { whereIs, life }) {
     super(world, def, x, z, face, { solid: false });
     this.walker = new NpcWalker({
-      home: { x, z }, speed: NPC_WALK_SPEED, canWalk: (px, pz) => world.canWalk(px, pz), route: routeTo,
+      home: { x, z }, speed: NPC_WALK_SPEED, canWalk: (px, pz) => world.canWalkUnder(px, pz), route: routeTo,
       placeSpot: (id) => world.interactables.find((i) => i.at === id) || null, whereIs,
       life: () => life?.(def.code) || null,
     });

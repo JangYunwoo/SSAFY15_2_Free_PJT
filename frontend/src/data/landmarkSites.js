@@ -25,7 +25,7 @@ export const LANDMARK_SITES = Object.freeze({
   seongsu: { name: '성수동 카페거리', lon: 127.0560, lat: 37.5440, dx: 17, dz: 9, footOnly: true }, // 어린이대공원 남쪽 · 강변북로 북쪽 (동일로 동쪽 · 옷가게가 바로 동쪽) · 걸어서만 · // 서울숲을 넓히면서 동쪽(어린이대공원 서쪽)으로
   childrenpark: { name: '어린이대공원', lon: 127.0817, lat: 37.5480, scale: 1.1, size: [8.5, 5.5], dx: -1, dz: 1.5, footOnly: true }, // 천호대로 남쪽 · 성수동 자리까지 크게 (동물원 우리·꽃길·회전목마) · // 걸어서만 (입구까지 들어가던 차도 연결로 없음)
   // 강북 북부
-  gyeongdong: { name: '농부의마켓', lon: 127.0390, lat: 37.5800, size: [11.5, 11.5], door: [-4, 0], dx: 6, dz: -6.5, footOnly: true }, // 23×23 정사각형 광장 (예전 23×8 장터에서 북쪽으로 넓힘 · 내부순환로 시작 구간은 서쪽으로 옮김, roadCuts.js) · 서쪽 목문 입구
+  gyeongdong: { name: '농부의마켓', lon: 127.0390, lat: 37.5800, size: [8, 8], door: [-4, 0], dx: 2.5, dz: -10, footOnly: true }, // 16×16 정사각형 광장 (2026-10-30 2차 지도: 북쪽 · 서쪽 변은 그대로 두고 곧게 편 율곡로 북쪽까지로 줄임) · 옛 23×23 정사각형 광장 (예전 23×8 장터에서 북쪽으로 넓힘 · 내부순환로 시작 구간은 서쪽으로 옮김, roadCuts.js) · 서쪽 목문 입구
   rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, scale: 1.0, size: [9, 9], door: [-2, 0], footOnly: true, dx: 26.5, dz: -0.7 }, // 18×18칸 대칭 정원 (roseGarden.js) · 화랑대 철도공원 남쪽 · 서쪽 장미 아치 입구는 장미터널 T자 가지로 이어짐 (차도 연결로 없음)
   changpowon: { name: '서울창포원', lon: 127.0475, lat: 37.6890, dx: -2.5, dz: 2.5 },
   hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197, dz: -3, footOnly: true }, // 남쪽에 장미공원 자리를 내주려고 북쪽으로 · 장미공원 둘레 돌길에서 걸어서 (차도 연결로 없음)

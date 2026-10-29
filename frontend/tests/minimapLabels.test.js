@@ -26,3 +26,14 @@ test('labels outside the viewport are omitted and input order stays unchanged', 
   assert.deepEqual(layoutMinimapLabels(labels, 200, 100).map((l) => l.id), ['high', 'low']);
   assert.deepEqual(labels.map((l) => l.id), ['clipped', 'low', 'high']);
 });
+
+test('a district or resident name lying on a road moves to the nearest clear side', async () => {
+  const { nudgeOffRoads } = await import('../src/game/minimapLabels.js');
+  const road = (x, y) => y > 95 && y < 105; // 가로 차도 (y 95~105)
+  const label = { txt: '동대문구', x: 50, y: 102, bounds: { left: 30, right: 70, top: 88, bottom: 107 } };
+  const moved = nudgeOffRoads(label, road);
+  assert.ok(moved.bounds.bottom <= 95 || moved.bounds.top >= 105, `moved off the road: ${JSON.stringify(moved.bounds)}`);
+  assert.equal(moved.x, 50);
+  const clear = { txt: '광진구', x: 50, y: 40, bounds: { left: 30, right: 70, top: 26, bottom: 45 } };
+  assert.equal(nudgeOffRoads(clear, road), clear, 'labels off the road stay put');
+});
