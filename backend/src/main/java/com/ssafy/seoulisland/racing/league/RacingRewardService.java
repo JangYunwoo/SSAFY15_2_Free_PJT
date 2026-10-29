@@ -68,7 +68,7 @@ public class RacingRewardService {
      * @param custom 관리자 칭호
      * @param chosen 주민이 고른 대표 칭호 (게임 숙련 · 시즌 칭호, player_representative_title)
      */
-    public record TitleView(UUID playerId, String nickname, String title, String color, String colorTarget,
+    public record TitleView(UUID playerId, String nickname, String title, String color, String colorTarget, String effect,
                             String expiresAt, boolean custom, boolean chosen) {
     }
 
@@ -209,16 +209,16 @@ public class RacingRewardService {
      */
     public List<TitleView> titles(Instant now) {
         return db.sql("""
-                SELECT c.player_id, p.nickname, c.title_text, c.color, c.color_target, NULL::timestamptz AS expires_at, TRUE AS custom, FALSE AS chosen
+                SELECT c.player_id, p.nickname, c.title_text, c.color, c.color_target, c.effect, NULL::timestamptz AS expires_at, TRUE AS custom, FALSE AS chosen
                   FROM player_custom_titles c JOIN players p ON p.id = c.player_id
                 UNION ALL
-                SELECT r.player_id, p.nickname, t.label, COALESCE(t.color, ?), 'TITLE', NULL::timestamptz, FALSE, TRUE
+                SELECT r.player_id, p.nickname, t.label, COALESCE(t.color, ?), 'TITLE', 'NONE', NULL::timestamptz, FALSE, TRUE
                   FROM player_representative_title r
                   JOIN player_titles t ON t.player_id = r.player_id AND t.code = r.code
                   JOIN players p ON p.id = r.player_id
                  WHERE NOT EXISTS (SELECT 1 FROM player_custom_titles c WHERE c.player_id = r.player_id)
                 UNION ALL
-                SELECT recent.player_id, recent.nickname, recent.label, '#6f4300', 'TITLE', recent.expires_at, FALSE, FALSE
+                SELECT recent.player_id, recent.nickname, recent.label, '#6f4300', 'TITLE', 'SHINE', recent.expires_at, FALSE, FALSE
                   FROM (
                     SELECT DISTINCT ON (r.player_id) r.player_id, p.nickname, r.label, r.expires_at
                       FROM racing_rewards r JOIN players p ON p.id = r.player_id
@@ -228,7 +228,7 @@ public class RacingRewardService {
                      ORDER BY r.player_id, r.granted_at DESC
                   ) recent
                 """).params(CHOSEN_TITLE_COLOR, utc(now)).query((rs, i) -> new TitleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getString(5), iso(rs.getObject(6, OffsetDateTime.class)), rs.getBoolean(7), rs.getBoolean(8))).list();
+                        rs.getString(4), rs.getString(5), rs.getString(6), iso(rs.getObject(7, OffsetDateTime.class)), rs.getBoolean(8), rs.getBoolean(9))).list();
     }
 
     public HallOfFame hallOfFame() {

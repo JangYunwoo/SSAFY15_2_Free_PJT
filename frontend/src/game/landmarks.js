@@ -21,11 +21,12 @@ import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
-import { lotteTower, lotteAdventure, gyroDrop, rubberDuck, magicCastle, ddpGarden, itaewonStreet, coexComplex, gangnamTower, b63Building, assemblyHall, mokdongApts, gasanTowers } from './landmarkDetails.js';
+import { lotteTower, lotteAdventure, gyroDrop, rubberDuck, magicCastle, ddpGarden, coexComplex, gangnamTower, b63Building, assemblyHall, mokdongApts, gasanTowers } from './landmarkDetails.js';
 import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
 import { FOUNTAIN_RAINBOW } from './glowSpots.js';
 import { flowerGeometries } from './nature.js';
 import { buildGyeongdongMarket } from './gyeongdongMarket.js';
+import { buildItaewonFestival } from './itaewonFestival.js';
 
 const RED = '#a8322d', RED_DOOR = '#8e2a26', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -691,24 +692,8 @@ const B = {
     mini('guide', '명동 길 안내 도우미', 0.1, 1.5, 0.1, 2.0, 1.4);
     sign('명동', '명동 (중구)', ['쇼핑과 길거리 음식으로 유명한 명동이에요.\n세계 곳곳에서 온 여행자들로 늘 북적여요.', '길을 묻는 여행자를 도와줄 수 있을까요?'], 2.3, 1.2);
   },
-  // ── 용산구: 이태원 지구촌 축제 (퍼레이드) ──
-  itaewon({ M, col, sign, marker, mini, add }) {
-    // 축제 아치 + 만국기 줄
-    for (const x of [-2.2, 2.2]) { M.box(0.25, 2.6, 0.25, '#f4ead8', x, 1.3, -0.4); col(x - 0.15, x + 0.15, -0.55, -0.25); }
-    const banner = new THREE.Mesh(rbox(4.6, 0.5, 0.08), toonMat({ map: signTexture('이태원 지구촌 축제', { w: 128, h: 16, size: 11, bg: '#2f7fd8', fg: '#ffffff' }) }));
-    banner.position.set(0, 2.45, -0.4); add(banner);
-    const flagC = ['#e8413a', '#ffd23f', '#2f7fd8', '#5fc04a', '#ffffff', '#9b5de5', '#f28c28'];
-    for (let i = 0; i < 18; i++) { const x = -2.1 + i * 0.25; M.box(0.18, 0.2, 0.02, flagC[i % flagC.length], x, 2.02 - Math.sin((i / 17) * Math.PI) * 0.25, -0.4); }
-    // 작은 무대
-    M.box(3.2, 0.3, 1.2, '#8a5428', 0, 0.15, -1.1); M.box(3.2, 0.06, 1.2, '#c98a46', 0, 0.32, -1.1);
-    col(-1.6, 1.6, -1.7, -0.5);
-    for (const [x, c] of [[-1.0, '#e8413a'], [0, '#ffd23f'], [1.0, '#5fc04a']]) { M.box(0.08, 0.9, 0.08, '#ddd', x, 0.8, -1.5); M.box(0.4, 0.26, 0.02, c, x + 0.22, 1.1, -1.5); }
-    itaewonStreet({ M, add }); // 서울중앙성원 · 푸드트럭 · 등불 줄 (landmarkDetails.js)
-    col(-2.6, -1.5, 0.5, 1.35); col(1.0, 2.75, 0.95, 1.45);
-    marker(0, 2.4, 0.6);
-    mini('parade', '지구촌 축제 퍼레이드', 0, 0.8, 0, 1.5, 1.6);
-    sign('이태원', '이태원 (용산구)', ['세계 여러 나라 음식점과 사람들이 모이는 이태원이에요.\n해마다 지구촌 축제가 열려요!'], 2.4, 0.9);
-  },
+  // ── 용산구: 이태원 지구촌 축제 (퍼레이드) · 무대 · 먹거리 부스 · 입구 아치 (itaewonFestival.js · 배치 itaewonFestivalPlan.js) ──
+  itaewon(ctx) { buildItaewonFestival(ctx); },
   // ── 마포구: 홍대 놀이터 (홍대 거리 동쪽 끝) ──
   hongdaePark(ctx) { buildHongdaePlayground(ctx); },
   // ── 마포구: 홍대 코인노래방 (리듬게임) ──

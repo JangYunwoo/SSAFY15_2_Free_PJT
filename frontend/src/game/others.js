@@ -32,6 +32,7 @@ import { passengerSeat } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
 import { friendNicknameSet, isMapFriend } from './friendMap.js';
+import { CAR_SCALE } from './car.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
@@ -245,7 +246,7 @@ export class Others {
       const seatCar = s?.c?.d ? r.car : ownDriverCar || driver?.car;
       if (r.anim === 'sit' && seatCar?.body) {
         const { top, hip } = sizeOf(r.av);
-        const k = seatScale({ headTop: top, hip, carTop: bodyTop(seatCar.body), seatY: (seatCar.tpl?.attachment?.seat?.[1] ?? 0.3) * ACTOR, base: PERSON }); // 주인 화면과 같은 좌석 높이 (차 템플릿)
+        const k = seatScale({ headTop: top, hip, carTop: bodyTop(seatCar.body), seatY: (seatCar.tpl?.attachment?.seat?.[1] ?? 0.3) * CAR_SCALE, base: PERSON }); // 주인 화면과 같은 좌석 높이 (차 템플릿)
         root.scale.setScalar(k);
       } else if (r.anim !== 'sit') hipOf(r.av, true); // 서 있을 때 엉덩이 높이를 재 둠
       if (root.visible) {
@@ -294,9 +295,11 @@ export class Others {
     const tinted = !!(title?.custom || title?.chosen); // 대표 칭호(게임 숙련 · 시즌)도 관리자 칭호처럼 서버가 준 색으로
     label.classList.toggle('racing-title', !!title && !tinted);
     label.classList.toggle('custom-title', tinted);
+    label.classList.toggle('title-effect-shine', tinted && title.effect === 'SHINE');
     if (tinted && title.color) label.style.setProperty?.('--title-color', title.color);
     else label.style.removeProperty?.('--title-color');
     label.dataset.colorTarget = tinted ? title.colorTarget || 'TITLE' : '';
+    label.dataset.effect = tinted ? title.effect || 'NONE' : '';
   }
 
   renderNameTag(label, title, name, custom = false) {

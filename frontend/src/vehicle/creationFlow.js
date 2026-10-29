@@ -59,8 +59,8 @@ export const flowOn = (opts) => (opts.status === 'loading' ? null : opts.status 
  * 차고를 열 때 처음 보여 줄 탭.
  * 그리기 탭(G 키 · 기본값)으로 열 때만 진입 화면을 앞에 둔다. 폰 차고 · 성능 상점처럼 탭을 정해 열면 그대로
  */
-export function entryTab(requested, opts, { phone = false } = {}) {
-  if (phone || requested !== 'draw') return requested;
+export function entryTab(requested, opts, { phone = false, direct = false } = {}) {
+  if (phone || direct || requested !== 'draw') return requested;
   return flowOn(opts) === false ? 'draw' : 'home';
 }
 

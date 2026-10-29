@@ -57,6 +57,7 @@ const initial = {
   lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)
   casino: null,             // 강원 아일랜드 777 { wager, jackpot, reels?, payout?, busy?, error? }
   casinoAnnouncement: null, // 같은 섬 주민의 잭팟 알림
+  notices: [],              // 📢 플레이 화면에 띄울 게임 공지 (로또 추첨 · 상점 새 물건). id 오름차순, 맨 앞부터 알림(toast)으로 하나씩
   // 📱 폰
   phone: null,              // { app: null | 'car' | 'settings' | 'friends' | 'mail', with?: { playerId, nickname } (친구 앱 대화) }
   photo: null,              // 카메라 사진 모드 { shot: null | dataURL }
@@ -109,8 +110,8 @@ export const miniHud = (patch) => ui.merge('mini', patch);
 export const countdown = (text) => ui.set({ countdown: text });
 
 let toastT = 0, toastId = 0;
-export function toast(msg) {
+export function toast(msg, ms = 2600) {
   ui.set({ toast: { msg, id: ++toastId } });
   clearTimeout(toastT);
-  toastT = setTimeout(() => ui.set({ toast: null }), 2600);
+  toastT = setTimeout(() => ui.set({ toast: null }), ms);
 }

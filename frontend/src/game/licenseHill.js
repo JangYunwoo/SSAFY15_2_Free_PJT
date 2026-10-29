@@ -22,13 +22,31 @@ export const STAIRWAYS = Object.freeze([STAIRS, ...SIDE_STAIRS]);
 // ---------- 시험장 부지 아래층 배치 (licenseSiteScene.js) ----------
 // 오두막: 계단 동쪽 · 앞(+z, 남쪽)이 부지 앞마당 · 정면 서쪽에 퇴창, 동쪽에 출입문
 export const HOUSE = Object.freeze({ x0: 57, x1: 61, z0: -120.7, z1: -117.4, wall: 1.75, doorX: 60, bayX: 58.25 });
-// 주차장: 언덕 밑 북쪽 줄 6칸(앞이 절벽) · 남쪽 줄 4칸 · 가운데 통로 · 동쪽 들어오는 길(부지 출입구 → 큰 도로까지 이어지는 길)
+// 주차장: 언덕 밑 북쪽 줄 6칸(앞이 절벽) · 남쪽 줄 4칸 · 가운데 통로 · 남쪽 울타리 동쪽 끝 틈(laneX0 ~ x1)으로 차가 드나듦
+//  apronZ: 틈에서 앞마당을 건너 큰 도로(코스 입구 끝 · 연결로)에 닿는 데까지 (진한 블록 차로 · 차도 속도 · 앞마당 남쪽 끝보다 반 칸 더 내려가 도로와 이음)
 export const PARK = Object.freeze({
-  x0: 47.3, x1: 54.7, z0: -120.9, z1: -115.25, laneX0: 53.7, apronZ: -113.4,
+  x0: 47.3, x1: 54.7, z0: -120.9, z1: -115.25, laneX0: 53.7, apronZ: -113.2,
   w: 1.0, depth: 1.6, north: { x0: 47.5, n: 6 }, south: { x0: 49.7, n: 4 },
 });
-// 보행로: 부지 출입구 → 계단 발치 (주차장 들어오는 길 동쪽 · 점자블록)
+// 계단 앞 가로등 자리 (예전 보행로 동쪽 끝)
 export const WALK = Object.freeze({ x0: 54.85, x1: 55.55 });
+// 앞마당 보도블록 (한 장으로 이어진 크림 보도블록 · 곧은 테두리 · world.js 땅 그림을 groundOverride 로 덮어 칠함 · 잔디와 맞닿는 테두리는 낮은 경계석)
+//  주차장 쪽: 서쪽 울타리 줄 ~ 차로 · 언덕 절벽 밑 ~ 연습 코스 입구 도로(CROSS 동쪽 팔) 연석 바로 위 (큰 도로를 따라 걷는 인도)
+//  오두막 쪽: 계단 · 명예의 전당 · 문 앞까지만 (오두막 동쪽 끝 · 문 앞 한 칸 남짓) — 그 앞 빈 땅은 잔디로 남겨 둘레 풍경과 섞임
+export const FRONT = Object.freeze({ x0: 47.2, x1: HOUSE.x1, z0: HILL.z1, z1: -113.8 }); // 두 조각을 다 담는 범위
+export const FRONT_RECTS = Object.freeze([
+  Object.freeze({ x0: FRONT.x0, x1: PARK.x1, z0: FRONT.z0, z1: FRONT.z1 }),
+  Object.freeze({ x0: PARK.x1, x1: HOUSE.x1, z0: FRONT.z0, z1: -114.8 }),
+]);
+export const inFront = (x, z) => FRONT_RECTS.some((r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1);
+export const onLane = (x, z) => x >= PARK.laneX0 && x < PARK.x1 && z >= PARK.z1 && z < PARK.apronZ;
+export const onPaved = (x, z) => inFront(x, z) || onLane(x, z);
+// 땅 그림 덮어 칠하기: 앞마당 안 → 보도블록 (차로는 진한 블록) · 둘레로 번진 보도블록 → 잔디 (부지 칸 가장자리가 둥글게 울퉁불퉁하던 것)
+const FRONT_BLEED = 1.5;
+export const FRONT_OVERRIDE = Object.freeze({
+  x0: FRONT.x0 - FRONT_BLEED, x1: FRONT.x1 + FRONT_BLEED, z0: FRONT.z0, z1: FRONT.z1 + FRONT_BLEED,
+  kind: (x, z, kind) => (onLane(x, z) ? 'plazaDark' : inFront(x, z) ? 'plaza' : kind === 'plaza' ? 'grass' : kind),
+});
 // 언덕 위 작은 습지 연못 · 가로지르는 데크 (z) · 데크 폭
 export const MARSH = Object.freeze({ x: 51.1, z: -124.2, rx: 2.1, rz: 1.1, deckZ: -124.2, deckW: 1.0 });
 export const inMarsh = (x, z, k = 1) => ((x - MARSH.x) / (MARSH.rx * k)) ** 2 + ((z - MARSH.z) / (MARSH.rz * k)) ** 2 < 1;
@@ -56,6 +74,7 @@ export function paintPlateau(map) {
     for (let dz = -1; dz <= 1 && !shore; dz++) for (let dx = -1; dx <= 1; dx++) if (outerWater(tx + dx, tz + dz)) { shore = true; break; }
     if (!shore) out[k] = 1;
   }
+  map.groundOverride = FRONT_OVERRIDE; // 앞마당 보도블록 (칸은 그대로 · 땅 그림만 곧은 테두리로 덮어 칠함 · 나무 · 꽃 · 덤불은 licenseSiteScene.js 가 비움)
   map.plateau = out;
   return out;
 }

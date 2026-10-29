@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
 import { FriendsApp } from './PhoneSocial.jsx';
 import { MailApp } from './PhoneMail.jsx';
+import { NoticesApp } from './PhoneNotices.jsx';
 import { CabApp } from './PhoneCab.jsx';
 import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
@@ -16,7 +17,7 @@ import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
-//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
+//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' | 'notices' …, with?: 친구 앱에서 대화 중인 친구 }
 //  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
 const APPS = [
@@ -25,6 +26,7 @@ const APPS = [
   { id: 'npcbook', label: '주민', icon: '🗒️', tone: 'teal', run: (e) => e.fromPhone(() => e.openNpcNotebook()) },
   { id: 'friends', label: '친구', icon: '👥', tone: 'sky', screen: true },
   { id: 'mail', label: '메일', icon: '✉️', tone: 'pink', screen: true },
+  { id: 'notices', label: '공지', icon: '📢', tone: 'sky', screen: true },
   { id: 'cab', label: '택시', icon: '🚕', tone: 'yellow', outside: true, screen: true },
   { id: 'car', label: '내 차', icon: '🚗', tone: 'red', screen: true },
   { id: 'bag', label: '가방', icon: '👜', tone: 'brown', run: (e) => e.fromPhone(() => e.openBag()) },
@@ -113,6 +115,7 @@ function AppScreen({ engine, app }) {
         {app === 'settings' && <SettingsApp engine={engine} />}
         {app === 'friends' && <FriendsApp engine={engine} />}
         {app === 'mail' && <MailApp engine={engine} />}
+        {app === 'notices' && <NoticesApp />}
         {app === 'cab' && <CabApp engine={engine} />}
         {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
@@ -129,17 +132,32 @@ function ProfileApp({ engine }) {
   const player = useUi((s) => s.player);
   const account = useUi((s) => s.account);
   const [nickname, setNickname] = useState(player?.nickname || '');
+  const [pendingNickname, setPendingNickname] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const nicknameInput = useRef(null);
+  const confirmButton = useRef(null);
+  useEffect(() => { if (pendingNickname) confirmButton.current?.focus(); }, [pendingNickname]);
   if (!account || !player) return <p className="phone-empty">GitLab로 로그인해 주세요.</p>;
   const next = nickname.trim();
   const valid = next.length >= 1 && next.length <= 8 && next !== player.nickname && player.coins >= 10_000;
-  const submit = async (event) => {
+  const submit = (event) => {
     event.preventDefault();
-    if (!valid || busy || !confirm(`닉네임을 '${next}'(으)로 바꾸고 10,000냥을 사용할까요?`)) return;
+    if (!valid || busy) return;
+    setPendingNickname(next);
+    setMessage('');
+    sfx.click();
+  };
+  const cancel = () => {
+    setPendingNickname(null);
+    nicknameInput.current?.focus();
+  };
+  const confirmChange = async () => {
+    if (!pendingNickname || busy || !valid || pendingNickname !== next) return;
     setBusy(true); setMessage('');
-    const result = await engine.renameNickname(next);
+    const result = await engine.renameNickname(pendingNickname);
     setBusy(false);
+    setPendingNickname(null);
     if (result.ok) { sfx.gold(); setNickname(result.nickname); setMessage('닉네임을 바꿨어요.'); }
     else { sfx.miss(); setMessage(result.message); }
   };
@@ -147,11 +165,18 @@ function ProfileApp({ engine }) {
     <div className="phone-list phone-profile">
       <div className="phone-row profile-summary"><span>👤</span><b>{player.nickname}</b><small><i className="coin" /> {player.coins.toLocaleString()}냥</small></div>
       <form className="phone-add" onSubmit={submit}>
-        <input value={nickname} onChange={(e) => { setNickname(e.target.value); setMessage(''); }} maxLength={8}
+        <input ref={nicknameInput} value={nickname} onChange={(e) => { setNickname(e.target.value); setPendingNickname(null); setMessage(''); }} maxLength={8}
           aria-label="새 닉네임" placeholder="닉네임 1~8글자" disabled={busy} />
-        <button type="submit" className="btn" disabled={!valid || busy}>{busy ? '변경 중' : '변경'}</button>
+        <button type="submit" className="btn" disabled={!valid || busy || !!pendingNickname}>변경</button>
       </form>
-      <p className="phone-hint">변경 비용 10,000냥 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>
+      {pendingNickname ? <div className="phone-profile-confirm" role="group" aria-label="닉네임 변경 확인"
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } }}>
+        <p>닉네임을 변경할까요?<br /><strong>{player.nickname} → {pendingNickname}</strong><br />비용 <strong>10,000냥</strong></p>
+        <div className="phone-profile-confirm-actions">
+          <button type="button" className="btn" disabled={busy} onClick={cancel}>취소</button>
+          <button ref={confirmButton} type="button" className="btn" disabled={busy} onClick={() => void confirmChange()}>{busy ? '변경 중…' : '확인'}</button>
+        </div>
+      </div> : <p className="phone-hint">변경 비용 10,000냥 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>}
       {player.coins < 10_000 && <p className="phone-hint profile-error">냥이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
       {message && <p className="phone-hint" role="status">{message}</p>}
       <GameTitlesSection />

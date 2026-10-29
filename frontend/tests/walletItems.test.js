@@ -22,3 +22,11 @@ test('unknown codes still show something and a server name wins', () => {
   assert.deepEqual(itemInfo({ itemCode: 'MYSTERY', quantity: 1 }), { name: 'MYSTERY', icon: '📦' });
   assert.equal(itemInfo({ itemCode: 'FRUIT', name: '사과', quantity: 1 }).name, '사과');
 });
+
+test('casino chips keep a deploy-safe image path in browser and Node tests', () => {
+  assert.deepEqual(itemInfo({ itemCode: 'CASINO_CHIP', quantity: 1 }), {
+    name: '카지노 칩',
+    icon: '📦',
+    image: '/assets/casino-chip-red-45deg.png',
+  });
+});

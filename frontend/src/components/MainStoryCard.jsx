@@ -7,7 +7,7 @@ const GUIDE_LABEL = {
   OPEN_MAP: '큰 지도 열기', RETURN_AFTER_MAP: '김싸피에게 보고', TALK_TO_LOCAL: '주민에게 말 걸기', RETURN_AFTER_LOCAL: '김싸피에게 보고',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기', RETURN_WITH_DISCOVERY: '김싸피에게 보고',
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', TRY_MINIGAME: '미니게임 찾기',
-  TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', CREATE_FIRST_VEHICLE: '자동차 그리기',
+  TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', CREATE_FIRST_VEHICLE: '자동차 매장 길 안내',
   WALKING_CHALLENGE: '두 발 레이스 계속하기',
   EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 발급', COMPLETE_FIRST_RACE: '레이싱 센터',
   BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '가구 배치하기', INVITE_NPC_HOME: '집 초대하기',
@@ -38,7 +38,7 @@ export default function MainStoryCard({ engine }) {
     const jobs = { TRY_DELIVERY: 'delivery', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming' };
     if (jobs[snapshot.currentStep]) return engine?.guideMainStoryJob?.(jobs[snapshot.currentStep]);
     if (snapshot.currentStep === 'WALKING_CHALLENGE') return engine?.mainStoryWalkingChallenge?.();
-    if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.openGarage?.('create');
+    if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('car_dealer');
     if (snapshot.currentStep === 'EQUIP_FIRST_VEHICLE') return engine?.openGarage?.('mine');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return mainStory.license();
     if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues();
@@ -78,6 +78,7 @@ export default function MainStoryCard({ engine }) {
       <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
     </div>}
     {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" />}
+    {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label="두 발 레이스 경로" />}
     {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} />}
     {!paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}`} aria-label="숨은 메인 미션">
       <span>✨ 선택 미션</span><strong>{mission.sideMission.title}</strong><p>{mission.sideMission.objective}</p>
@@ -142,8 +143,9 @@ export function PhaseCelebration({ celebration, onClose }) {
 }
 
 function StoryChecklist({ mission, items = mission.checklist, label = '진행 체크리스트' }) {
-  return <ol className="main-story-jobs" aria-label={`${mission.eyebrow} ${label}`}>
-    {items.map(({ code, label, number, done, active }) => <li key={code} className={done ? 'done' : active ? 'active' : ''}>
+  const walking = label === '두 발 레이스 경로';
+  return <ol className={`main-story-jobs${walking ? ' main-story-walking' : ''}`} aria-label={`${mission.eyebrow} ${label}`}>
+    {items.map(({ code, label, number, done, active }) => <li key={code} className={done ? 'done' : active ? 'active' : ''} aria-current={active ? 'step' : undefined}>
       <span>{done ? '✓' : number}</span>{label}
     </li>)}
   </ol>;

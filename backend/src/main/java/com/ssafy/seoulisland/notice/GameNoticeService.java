@@ -1,0 +1,131 @@
+package com.ssafy.seoulisland.notice;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ssafy.seoulisland.island.IslandBroadcast;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 📢 게임 공지 (로또 추첨 · 상점 새 물건). 플레이 화면에 띄우고 폰 '공지' 앱에 기록으로 남는다.
+ *
+ * <p>공지를 올리면 섬에 있는 모두에게 { t:notice, notice } 가 <b>커밋된 뒤</b> 간다. 섬에 없던 회원은 다음에 들어와서
+ * {@link #pending} 으로 밀린 공지를 받는다. 회원이 플레이 화면에서 [확인] 하면 {@link #seen} 으로 커서를 옮긴다.
+ */
+@Service
+public class GameNoticeService {
+
+    public enum Kind { LOTTO, NEW_ITEM }
+
+    static final int PAGE = 30;
+    /** 오래 안 들어온 회원에게 한꺼번에 띄울 최대 공지 수 (더 오래된 것은 기록에서만) */
+    static final int PENDING_MAX = 20;
+
+    private final JdbcClient db;
+    private final JsonMapper json;
+    private final ApplicationEventPublisher events;
+
+    public GameNoticeService(JdbcClient db, JsonMapper json, ApplicationEventPublisher events) {
+        this.db = db; this.json = json; this.events = events;
+    }
+
+    /** 공지 하나 올리기. 같은 dedupeKey 로 이미 올렸으면 아무것도 안 하고 false (호출한 트랜잭션 안에서 같이 커밋된다) */
+    public boolean post(Kind kind, String title, String body, Map<String, Object> data, String dedupeKey) {
+        Map<String, Object> d = data == null ? Map.of() : data;
+        var row = db.sql("""
+            INSERT INTO game_notices (kind, title, body, data, dedupe_key) VALUES (?, ?, ?, CAST(? AS jsonb), ?)
+            ON CONFLICT (dedupe_key) DO NOTHING
+            RETURNING id, created_at
+            """).params(kind.name(), cut(title, 60), cut(body, 500), json.writeValueAsString(d), dedupeKey)
+                .query((rs, i) -> view(rs.getLong("id"), kind.name(), cut(title, 60), cut(body, 500), d, rs.getTimestamp("created_at").toInstant()))
+                .optional();
+        if (row.isEmpty()) return false;
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "notice");
+        msg.put("notice", row.get());
+        events.publishEvent(new IslandBroadcast(msg));
+        return true;
+    }
+
+    /** 공지 기록: 최근 30개씩 (before 를 주면 그보다 앞) → { items, more } */
+    @Transactional(readOnly = true)
+    public Map<String, Object> list(Long before) {
+        List<Map<String, Object>> items = new ArrayList<>(db.sql("""
+            SELECT id, kind, title, body, data::text AS data, created_at FROM game_notices
+            WHERE CAST(:before AS BIGINT) IS NULL OR id < :before
+            ORDER BY id DESC LIMIT :limit
+            """).param("before", before).param("limit", PAGE + 1).query(this::row).list());
+        boolean more = items.size() > PAGE;
+        if (more) items = new ArrayList<>(items.subList(0, PAGE));
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("items", items);
+        r.put("more", more);
+        return r;
+    }
+
+    /**
+     * 아직 [확인] 안 한 공지 (오래된 것부터, 많으면 최근 20개) → { items }.
+     * 커서가 없는 회원은 가입한 뒤에 온 공지만 친다 (새 회원에게 옛 공지를 쏟지 않게).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> pending(UUID me) {
+        List<Map<String, Object>> items = new ArrayList<>(db.sql("""
+            SELECT n.id, n.kind, n.title, n.body, n.data::text AS data, n.created_at
+              FROM game_notices n
+              JOIN players p ON p.id = :me
+              LEFT JOIN player_notice_cursors c ON c.player_id = p.id
+             WHERE (c.seen_id IS NOT NULL AND n.id > c.seen_id) OR (c.seen_id IS NULL AND n.created_at > p.created_at)
+             ORDER BY n.id DESC LIMIT :limit
+            """).param("me", me).param("limit", PENDING_MAX).query(this::row).list());
+        Collections.reverse(items);
+        return Map.of("items", items);
+    }
+
+    /** 플레이 화면에서 upTo 까지 [확인] 함 → 커서를 앞으로만 옮긴다 (늦게 온 요청이 되돌리지 않게) → { seenId } */
+    @Transactional
+    public Map<String, Object> seen(UUID me, long upTo) {
+        long last = db.sql("SELECT COALESCE(max(id), 0) FROM game_notices").query(Long.class).single();
+        long to = Math.min(Math.max(upTo, 0), last);
+        long seenId = db.sql("""
+            INSERT INTO player_notice_cursors (player_id, seen_id) VALUES (?, ?)
+            ON CONFLICT (player_id) DO UPDATE SET seen_id = GREATEST(player_notice_cursors.seen_id, EXCLUDED.seen_id), updated_at = now()
+            RETURNING seen_id
+            """).params(me, to).query(Long.class).single();
+        return Map.of("seenId", seenId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> row(ResultSet rs, int i) throws SQLException {
+        return view(rs.getLong("id"), rs.getString("kind"), rs.getString("title"), rs.getString("body"),
+                json.readValue(rs.getString("data"), Map.class), rs.getTimestamp("created_at").toInstant());
+    }
+
+    private static Map<String, Object> view(long id, String kind, String title, String body, Map<String, Object> data, Instant at) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("kind", kind);
+        m.put("title", title);
+        m.put("body", body);
+        m.put("data", data);
+        m.put("at", at.toString());
+        return m;
+    }
+
+    private static String cut(String s, int max) {
+        if (s == null) return "";
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+}

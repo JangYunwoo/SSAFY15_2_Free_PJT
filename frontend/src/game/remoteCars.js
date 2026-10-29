@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { makeWheel, DEFAULT_TEMPLATE } from './car.js';
-import { ACTOR } from './seoulMap.js';
+import { CAR_SCALE, DEFAULT_CAR_COLOR, makeWheel, DEFAULT_TEMPLATE } from './car.js';
 import { chassisOf, chassisTemplate, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadGlb, toonify, fitBody, showTemplateWheels } from './myVehicle.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView, wheelsOf } from './vehicleAppearance.js';
@@ -38,8 +37,6 @@ export function readLook(look) {
 // ============================================================
 
 const MAX_SIZE = 50; // m: 이보다 크거나 크기가 없는 GLB 는 깨진 것으로 보고 기본 차로
-const OTHER_COLOR = '#8fc7ff';
-
 // 두 차 자리 사이 (방향은 짧은 쪽으로 돎). 한쪽이 없거나 순간이동이면 나중 자리 그대로
 export { lerpCar } from './remoteMotion.js'; // 보간은 remoteMotion.js (가벼운 모듈)
 
@@ -121,7 +118,7 @@ export class RemoteCar {
     this.scene = scene; this.models = models; this.art = art; this.drawnModels = drawnModels;
     this.drawn = null; this.lastV = null; // 지금 그린 탈것 { key } · 그린 탈것을 내리면 돌아갈 마지막 차 카드
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
-    this.root.scale.setScalar(ACTOR); // 주인 화면의 차(car.js)와 같은 크기 (전에는 빠져서 다른 주민 차가 두 배로 보였음)
+    this.root.scale.setScalar(CAR_SCALE);
     this.body = null; this.wheels = [];
     this.key = null; this.token = 0; this.modelId = null; this.disposed = false;
     this.vehicleId = null; this.app = null; // 지금 차 id · 가진 외형 { revision, appearance }
@@ -200,10 +197,10 @@ export class RemoteCar {
   }
 
   // 차종 절차형 차 (기본 차 · 기준 차 · GLB 를 아직 못 받았거나 못 받는 차). 바퀴도 차종 자리
-  //  주인이 장착한 꾸미기 색(tpl.look)이 있으면 그 차체색·보조색·마감 (주인 화면 · 차고와 같은 색), 없으면 다른 주민 기본색
+  //  주인이 장착한 꾸미기 색(tpl.look)이 있으면 그 차체색·보조색·마감, 없으면 주인 화면과 같은 기본색
   useDefault(tpl) {
     const { bodyClass, grade, realModel } = chassisOf(tpl), look = readLook(tpl?.look);
-    this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look, realModel) : makeChassisBody(bodyClass, OTHER_COLOR, { grade, realModel }));
+    this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look, realModel) : makeChassisBody(bodyClass, DEFAULT_CAR_COLOR, { grade, realModel }));
     const a = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, grade, realModel).attachment;
     this.setWheels(a.wheels, a.wheelRadius, a.hub);
     if (look?.art) this.artReady = this.useArt(bodyClass, grade, look, this.token, realModel);

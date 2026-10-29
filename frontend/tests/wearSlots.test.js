@@ -22,7 +22,7 @@ test('옷 부위: 상의 · 하의 · 한벌옷 · 니트 · 아우터 · 목 �
   for (const id of ['dress_pink', 'racing_suit']) assert.equal(slot(id), 'onepiece');
   assert.equal(slot('overalls_denim'), 'bottom', '청멜빵은 상의와 같이 입는 하의');
   // 새 아이템 19개 · 가격 · 부위
-  const added = { tank_white: ['top', 180], blouse_pintuck: ['top', 380], shirt_white: ['top', 350], skirt_h_black: ['bottom', 400], slacks_black: ['bottom', 450],
+  const added = { tank_white: ['top', 1300], blouse_pintuck: ['top', 1500], shirt_white: ['top', 1400], skirt_h_black: ['bottom', 1500], slacks_black: ['bottom', 1600],
     padding_brown: ['outer', 1500], zipup_white_crop: ['outer', 480], zipup_pink: ['outer', 480], jacket_tailored_black: ['outer', 1200], suit_jacket_black: ['outer', 1200],
     ssafy_hood_blue: ['outer', 500], ssafy_hood_white: ['outer', 500], ssafy_hood_black: ['outer', 500], beanie_cat_beige: ['hat', 900], beanie_cat_stripe: ['hat', 900],
     beanie_bunny_pink: ['hat', 900], earring_silver_ring: ['faceAcc', 220], necklace_gold_chain: ['neckAcc', 3000], tie_black: ['neckAcc', 250] };
@@ -177,8 +177,8 @@ test('모자를 쓰면 모자 아랫선 위 머리카락은 모자 안쪽에 들
 });
 
 test('새 부위(스타킹 · 양말 · 신발 · 가방)와 새 아이템 17개 · 가격', () => {
-  const added = { tee_egennam: ['top', 300], tee_404: ['top', 300], halter_ultramarine: ['top', 350], cami_ivory_red: ['top', 320], halter_pinkstripe: ['top', 260],
-    tee_mint_layered: ['top', 380], jeans_light: ['bottom', 400], skirt_denim_flare: ['bottom', 420], stocking_red: ['stocking', 200], stocking_dot: ['stocking', 200],
+  const added = { tee_egennam: ['top', 1400], tee_404: ['top', 1400], halter_ultramarine: ['top', 1500], cami_ivory_red: ['top', 1400], halter_pinkstripe: ['top', 1400],
+    tee_mint_layered: ['top', 1600], jeans_light: ['bottom', 1500], skirt_denim_flare: ['bottom', 1600], stocking_red: ['stocking', 200], stocking_dot: ['stocking', 200],
     socks_dot_red: ['socks', 180], shoes_white_mary: ['shoes', 380], shoes_black_mary: ['shoes', 450], beanie_bear_pink: ['hat', 900], glasses_red_square: ['faceAcc', 250],
     bag_apple: ['bag', 1000], costume_shrimp: ['onepiece', 3500] };
   for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);
@@ -219,15 +219,15 @@ test('겹침: 스타킹 → 양말 → 하의 → 신발 · 치마면 스타킹�
 
 test('성수 옷가게 새 아이템 22개 · 부위 · 가격 · 청멜빵은 하의', () => {
   const added = {
-    hoodie_ivory_pocket: ['top', 450], shirt_white_over: ['top', 380], tee_charcoal: ['top', 280], tee_raglan_blue: ['top', 320], tee_stripe_ringer: ['top', 320],
-    sweat_henley_ivory: ['top', 400], shirt_gingham_blue: ['top', 380], knit_white_over: ['knit', 800], jacket_beige_shirt: ['outer', 1000],
-    zipup_black_over: ['outer', 800], shirt_flannel_check: ['outer', 420], bermuda_cargo_navy: ['bottom', 420], bermuda_cargo_khaki: ['bottom', 420],
-    wide_jeans_light: ['bottom', 480], wide_jeans_black: ['bottom', 480], wide_pants_brown: ['bottom', 450], wide_pinstripe_navy: ['bottom', 500],
+    hoodie_ivory_pocket: ['top', 1600], shirt_white_over: ['top', 1500], tee_charcoal: ['top', 1300], tee_raglan_blue: ['top', 1400], tee_stripe_ringer: ['top', 1400],
+    sweat_henley_ivory: ['top', 1500], shirt_gingham_blue: ['top', 1500], knit_white_over: ['knit', 800], jacket_beige_shirt: ['outer', 1000],
+    zipup_black_over: ['outer', 800], shirt_flannel_check: ['outer', 420], bermuda_cargo_navy: ['bottom', 1700], bermuda_cargo_khaki: ['bottom', 1700],
+    wide_jeans_light: ['bottom', 1700], wide_jeans_black: ['bottom', 1700], wide_pants_brown: ['bottom', 1600], wide_pinstripe_navy: ['bottom', 1800],
     tie_red: ['neckAcc', 250], shoes_hightop_yellow: ['shoes', 420], shoes_sneaker_white: ['shoes', 380], sunglasses_star: ['faceAcc', 300], bag_mackerel: ['bag', 1000],
   };
   assert.equal(Object.keys(added).length, 22);
   for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);
-  assert.deepEqual([CUSTOM_ITEMS.overalls_denim.slot, CUSTOM_ITEMS.overalls_denim.price], ['bottom', 800]);
+  assert.deepEqual([CUSTOM_ITEMS.overalls_denim.slot, CUSTOM_ITEMS.overalls_denim.price], ['bottom', 1800]);
   assert.equal(BARE.knit, 'none');
   // 오버핏 셔츠가 베이지 자켓보다 길어 밑단이 자켓 아래로 · 잔체크 셔츠가 니트보다 길어 밑단이 니트 아래로
   assert.ok(CUSTOM_ITEMS.shirt_white_over.len < CUSTOM_ITEMS.jacket_beige_shirt.len);
@@ -268,9 +268,9 @@ test('겹쳐 입기 그림: 니트 속 셔츠 깃 · 소맷단 · 밑단이 보�
 
 test('성수 옷가게 새 아이템 17개 · 부위 · 가격 (롱부츠는 550) · 벨트 부위', () => {
   const added = {
-    crop_tee_white: ['top', 300], blouse_babydoll_white: ['top', 400], tube_black: ['top', 300], cami_stripe_lilac: ['top', 260],
-    shorts_denim_light: ['bottom', 380], shorts_denim_dark: ['bottom', 380], skirt_pleat_pinkcheck: ['bottom', 420], skirt_pleat_navy: ['bottom', 420],
-    dress_collar_puff_white: ['onepiece', 3500], zipup_hotpink_half: ['outer', 550], belt_brown_gold: ['belt', 280], boots_brown_long: ['shoes', 550],
+    crop_tee_white: ['top', 1300], blouse_babydoll_white: ['top', 1600], tube_black: ['top', 1300], cami_stripe_lilac: ['top', 1400],
+    shorts_denim_light: ['bottom', 1500], shorts_denim_dark: ['bottom', 1500], skirt_pleat_pinkcheck: ['bottom', 1700], skirt_pleat_navy: ['bottom', 1600],
+    dress_collar_puff_white: ['onepiece', 2400], zipup_hotpink_half: ['outer', 550], belt_brown_gold: ['belt', 280], boots_brown_long: ['shoes', 550],
     socks_knee_white: ['socks', 200], headband_black: ['hat', 180], sunglasses_brown: ['faceAcc', 320], bag_shoulder_red: ['bag', 520], bag_shoulder_black: ['bag', 480],
   };
   assert.equal(Object.keys(added).length, 17);
