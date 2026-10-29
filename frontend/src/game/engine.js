@@ -22,6 +22,8 @@ import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstP
 import { ui, toast } from './ui.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
+import { logoutFromWorld } from './logoutFromWorld.js';
+import { authApi } from '../api/authApi.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { buildResidences } from './residenceBuildings.js';
@@ -3600,11 +3602,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ exitConfirm: true, chatOpen: false });
     },
     cancelExit() { ui.set({ exitConfirm: false }); canvas.focus({ preventScroll: true }); },
-    confirmExit() {
+    async confirmExit() {
       if (!ui.get().exitConfirm) return;
-      rememberPos(0, true); save.flush(true);
-      ui.set({ exitConfirm: false });
-      api.toTitle();
+      await logoutFromWorld({
+        save: async () => { rememberPos(0, true); await save.flush(); },
+        logout: () => authApi.logout(),
+        endSession: () => api.endSession(),
+        openLogin: () => { ui.set({ exitConfirm: false, titleView: 'login' }); api.toTitle(); },
+      });
     },
     toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
     openAuth() {

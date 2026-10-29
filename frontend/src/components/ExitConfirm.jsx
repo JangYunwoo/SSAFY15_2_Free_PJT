@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ui, useUi } from '../game/ui.js';
+import { ui, useUi, toast } from '../game/ui.js';
 import { DEFAULT_HUD_SCALE, HUD_SCALE_STEPS } from '../game/hudScale.js';
 
 const SCALE_LABELS = ['작게', '보통', '조금 크게', '크게', '아주 크게', '최대'];
@@ -13,6 +13,14 @@ export default function ExitConfirm({ engine }) {
   const lastIndex = HUD_SCALE_STEPS.length - 1;
   const dialogRef = useRef(null);
   const cancelRef = useRef(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try { await engine.confirmExit(); }
+    catch (error) { toast(error.message); }
+    finally { setLoggingOut(false); }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -26,7 +34,7 @@ export default function ExitConfirm({ engine }) {
   // 조절 도중 슬라이더 자체의 위치와 크기가 바뀌지 않도록 HUD 밖에 표시한다.
   return createPortal(
     <dialog ref={dialogRef} className="panel exit-confirm" aria-labelledby="exit-title" aria-describedby="exit-description"
-      onCancel={(event) => { event.preventDefault(); engine.cancelExit(); }}>
+      onCancel={(event) => { event.preventDefault(); if (!loggingOut) engine.cancelExit(); }}>
       <span className="exit-confirm-icon" aria-hidden="true">🏝️</span>
       <h2 id="exit-title">시작 화면으로 돌아갈까요?</h2>
       <p id="exit-description">계속 동글스울을 둘러보려면 머무르기를 선택해 주세요.</p>
@@ -55,8 +63,8 @@ export default function ExitConfirm({ engine }) {
         <p id="hud-scale-help">바로 적용되고 이 브라우저에 저장돼요.</p>
       </section>
       <div className="exit-confirm-actions">
-        <button ref={cancelRef} type="button" className="btn" onClick={() => engine.cancelExit()}>머무르기 <kbd>Esc</kbd></button>
-        <button type="button" className="btn green" onClick={() => engine.confirmExit()}>돌아가기</button>
+        <button ref={cancelRef} type="button" className="btn" disabled={loggingOut} onClick={() => engine.cancelExit()}>머무르기 <kbd>Esc</kbd></button>
+        <button type="button" className="btn green" disabled={loggingOut} onClick={logout}>로그아웃</button>
       </div>
     </dialog>, document.body
   );
