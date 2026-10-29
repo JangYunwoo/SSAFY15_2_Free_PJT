@@ -59,7 +59,7 @@ public class MeController {
         this.authService = authService;
     }
 
-    /** {@code { "account": { "id", "role" }, "player": { "id", "nickname", "coinBalance" } }} */
+    /** {@code { "account": { "id", "role" }, "player": { "id", "nickname", "coinBalance", "playSeconds" } }} */
     @GetMapping
     public MeResponse me(@CurrentPlayer PlayerPrincipal me) {
         return authService.me(me);

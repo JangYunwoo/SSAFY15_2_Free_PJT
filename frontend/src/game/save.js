@@ -80,6 +80,7 @@ export class Save {
     this.profileLook = null; this.printLook = null; this.customLook = null;
     this.coinRevision += 1;
     Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
+    this.playSeconds = Number(p.playSeconds) || 0; // 누적 플레이 시간 (서버가 섬 접속 중 1분마다 더함 · 시작 화면 이어하기 카드)
     prefs.replace({});
     try {
       const pr = await profileApi.get();
@@ -97,7 +98,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null; this.nicknamePending = false;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null; this.nicknamePending = false; this.playSeconds = 0;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -115,7 +116,7 @@ export class Save {
   }
   publish() {
     const d = this.data;
-    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house,
+    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, playSeconds: this.playSeconds || 0, look: d.look, inventory: d.inventory, house: d.house,
       member: this.member, customReady: this.customReady, customBusy: this.customBusy },
       account: this.member ? { id: d.playerId, nickname: d.name, nicknamePending: this.nicknamePending, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
@@ -159,6 +160,15 @@ export class Save {
 
   // 서버가 알려 준 냥 잔액 반영 (퀘스트 보상 등)
   setCoins(balance) { if (!Number.isFinite(balance)) return; this.coinRevision += 1; this.data.coins = balance; this.publish(); }
+  // 시작 화면으로 돌아올 때 누적 플레이 시간 다시 받기
+  async refreshPlayTime() {
+    if (!this.member || !this.authenticated) return;
+    const owner = this.owner;
+    const me = await authApi.me();
+    if (owner !== this.owner || !Number.isFinite(me?.player?.playSeconds)) return;
+    this.playSeconds = me.player.playSeconds;
+    this.publish();
+  }
   async refreshCoins() {
     if (!this.member || !this.authenticated) return;
     const owner = this.owner, revision = this.coinRevision;
