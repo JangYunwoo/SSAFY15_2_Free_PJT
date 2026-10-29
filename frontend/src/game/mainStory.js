@@ -36,8 +36,10 @@ const COPY = {
   GET_DRIVING_LICENSE: '부릉이 기다리는 도봉 운전면허시험장에서 장내기능시험을 보자. 경사로·신호 정지·직각주차·속도 제한을 지키면 합격!',
   COMPLETE_FIRST_RACE: '면허를 땄으니 도봉 레이싱 센터에서 카트 한 판! 혼자 달려도 완주만 하면 돼.',
   RECEIVE_FIRST_VEHICLE: '첫 레이스를 축하하며 부릉이 자동차 매장에 차 한 대를 빼 놨어. 매장으로 가서 확인해 보자.',
-  BUY_FIRST_HOME: '광화문 몽실 사장이 김싸피 친구라면 잘 챙겨 달라고 전해 왔어. 성북 동글스울 부동산 너구리에게 작은 집을 사 보자.',
+  CONSULT_REALTOR: '광화문 골목 복덕방 몽실 사장과 먼저 상담해 봐. 서울에 온 이유를 말하면 맞는 동네와 첫 대출을 설명해 줄 거야.',
+  BUY_FIRST_HOME: '몽실 사장이 말한 대로 성북 동글스울 부동산 너구리에게 대출을 100냥 이상 끼고 첫 집을 사 보자.',
   PLACE_FIRST_FURNITURE: '김싸피가 빈집이면 썰렁하다네 ㅋㅋ 논현 가구점에서 가구를 하나 사서 [우리 집 가기]로 들어가 배치해 보자.',
+  REPAY_STORY_LOAN: '동글스울 은행 창구에서 방금 받은 집 대출을 원하는 만큼 한 번 갚아 보자. 전부 갚지 않아도 돼.',
   TALK_WITH_AI_NPC: '김싸피에게 말을 걸고(E), 대화창 아래 입력칸에 아무 질문이나 써서 [말하기]를 눌러 봐. 김싸피가 직접 대답해 주면 완료야!',
   BUILD_NPC_AFFECTION: '주민 부탁을 하나 완료해 친밀도를 쌓아 봐.',
   CREATE_2D_DESIGN: '홍대 코인노래방 레미가 이번엔 진짜 작품을 보고 싶대. 창작 캔버스에 자동차나 가구를 그려 첫 디자인을 제출해 보자.',
@@ -94,8 +96,10 @@ const STEP_META = {
   GET_DRIVING_LICENSE: ['운전면허 발급받기', COPY.GET_DRIVING_LICENSE],
   COMPLETE_FIRST_RACE: ['첫 레이스 완주하기', COPY.COMPLETE_FIRST_RACE],
   RECEIVE_FIRST_VEHICLE: ['첫 자동차 보상 확인하기', COPY.RECEIVE_FIRST_VEHICLE],
+  CONSULT_REALTOR: ['몽실 사장과 집 상담하기', COPY.CONSULT_REALTOR],
   BUY_FIRST_HOME: ['동글스울에 첫 집 구매하기', COPY.BUY_FIRST_HOME],
   PLACE_FIRST_FURNITURE: ['내 집에 가구 배치하기', COPY.PLACE_FIRST_FURNITURE],
+  REPAY_STORY_LOAN: ['집 대출 한 번 상환하기', COPY.REPAY_STORY_LOAN],
   TALK_WITH_AI_NPC: ['김싸피에게 직접 질문하기', COPY.TALK_WITH_AI_NPC],
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   CREATE_2D_DESIGN: ['첫 2D 창작 그림 완성하기', COPY.CREATE_2D_DESIGN],
@@ -118,7 +122,7 @@ const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']],
   3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
-  4: [['BUY_FIRST_HOME', '집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
+  4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
   5: [['CREATE_2D_DESIGN', '2D 그림 완성'], ['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['EXPLORE_FINAL_LANDMARK', '서울 명소 6곳·남산 탐험'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
 };
@@ -326,11 +330,15 @@ export class MainStory {
         mission: this.mission(), buttons: [{ action: 'main_story_resume', label: '이어서 진행할게' }] };
     }
     const buttons = [];
+    const completed = new Set(s.completedSteps?.map((item) => item.stepCode) || []);
     if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
       buttons.push({ action: 'main_story_accept', label: STEP_META[s.currentStep][2] });
     }
+    const legacyHome = s.currentStep === 'BUY_FIRST_HOME' && completed.has('BUY_FIRST_HOME');
     const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], MEET_YUNA: ['gangnam', '강남역으로 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
-      TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'] };
+      TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'],
+      CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
+      PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'], TALK_WITH_AI_NPC: ['kimssafy', '김싸피에게 길 안내'] };
     const farm = farmingGuide(s);
     if (farm) jobs.TRY_FARMING = [farm.kind, farm.label];
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });

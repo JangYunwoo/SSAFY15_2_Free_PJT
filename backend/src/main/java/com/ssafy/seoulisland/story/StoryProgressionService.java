@@ -302,7 +302,7 @@ public class StoryProgressionService {
         completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", vehicle == null
                 ? Map.of("rewardDisabled", true) : Map.of("ownedAssetId", vehicle.toString()));
         db.sql("""
-                UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='BUY_FIRST_HOME',
+                UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='CONSULT_REALTOR',
                   consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=3
                 """).param(playerId).update();
     }
@@ -403,19 +403,37 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 4) {
             Instant since = phaseStartedAt(playerId, 3, p.startedAt());
-            if (hasHome(playerId, since)) {
-                completeStep(playerId, 4, "BUY_FIRST_HOME", Map.of("verifiedBy", "property_instances"));
-                setStep(playerId, 4, "PLACE_FIRST_FURNITURE");
+            // S6 이전 4장 진행자는 현금으로 산 집을 다시 사지 않는다. 이미 완료된 BUY 기록을 표식으로 삼아
+            // 현재 4장 안에서만 보유 집 담보 100냥 대출 경로로 돌린다. 5장 이후 계정은 절대 되돌리지 않는다.
+            if (legacyPhaseFourWithoutStoryLoan(playerId, since)
+                    && List.of("PLACE_FIRST_FURNITURE", "INVITE_NPC_HOME", "TALK_WITH_AI_NPC", "BUILD_NPC_AFFECTION").contains(p.step())) {
+                setStep(playerId, 4, "BUY_FIRST_HOME");
+                p = progress(playerId);
             }
-            if (hasStep(playerId, "BUY_FIRST_HOME") && hasPlacedFurniture(playerId, since)) {
+            StoryLoan storyLoan = storyLoan(playerId, since);
+            if ("BUY_FIRST_HOME".equals(p.step()) && storyLoan != null) {
+                completeStep(playerId, 4, "BUY_FIRST_HOME", Map.of(
+                        "verifiedBy", storyLoan.path(), "loanId", storyLoan.loanId(), "propertyId", storyLoan.propertyId()));
+                setStepIf(playerId, 4, "BUY_FIRST_HOME", "PLACE_FIRST_FURNITURE");
+                p = progress(playerId);
+            }
+            if ("PLACE_FIRST_FURNITURE".equals(p.step()) && hasPlacedFurniture(playerId, since)) {
                 completeStep(playerId, 4, "PLACE_FIRST_FURNITURE", Map.of("verifiedBy", "placed_assets"));
-                setStep(playerId, 4, "TALK_WITH_AI_NPC");
+                setStepIf(playerId, 4, "PLACE_FIRST_FURNITURE", "REPAY_STORY_LOAN");
+                p = progress(playerId);
+            }
+            if ("REPAY_STORY_LOAN".equals(p.step()) && storyLoan != null && repaidStoryLoan(playerId, storyLoan.loanId())) {
+                completeStep(playerId, 4, "REPAY_STORY_LOAN", Map.of(
+                        "verifiedBy", "LOAN_REPAY", "loanId", storyLoan.loanId()));
+                setStepIf(playerId, 4, "REPAY_STORY_LOAN", "TALK_WITH_AI_NPC");
+                p = progress(playerId);
             }
             // 집 초대 단계는 뺐음: 그 단계에 머물던 계정은 AI 대화 단계로 넘김
-            if (hasStep(playerId, "PLACE_FIRST_FURNITURE")) setStepIf(playerId, 4, "INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
-            if (hasStep(playerId, "PLACE_FIRST_FURNITURE") && completedAiConversation(playerId, stepCompletedAt(playerId, "PLACE_FIRST_FURNITURE", since))) {
+            if (hasStep(playerId, "REPAY_STORY_LOAN")) setStepIf(playerId, 4, "INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
+            if ("TALK_WITH_AI_NPC".equals(p.step()) && completedAiConversation(playerId, stepCompletedAt(playerId, "REPAY_STORY_LOAN", since))) {
                 completeStep(playerId, 4, "TALK_WITH_AI_NPC", Map.of("verifiedBy", "npc_ai_turn"));
-                setStep(playerId, 4, "BUILD_NPC_AFFECTION");
+                setStepIf(playerId, 4, "TALK_WITH_AI_NPC", "BUILD_NPC_AFFECTION");
+                p = progress(playerId);
             }
             if (hasStep(playerId, "TALK_WITH_AI_NPC") && completedNpcRequest(playerId, stepCompletedAt(playerId, "TALK_WITH_AI_NPC", since))) {
                 completeStep(playerId, 4, "BUILD_NPC_AFFECTION", Map.of("verifiedBy", "npc_requests"));
@@ -475,6 +493,16 @@ public class StoryProgressionService {
             // 3차 메인 완료: A급 전체 해금 + 핵심 루프 완료 보상
             rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
         }
+    }
+
+    /** 몽실 고정 상담 선택을 서버 프로필에 저장한 트랜잭션에서만 4장 첫 단계를 끝낸다. */
+    @Transactional
+    public void completedRealtorConsultation(UUID playerId, String reason) {
+        if (!features.mainStory()) return;
+        Progress p = progress(playerId);
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 4 || !"CONSULT_REALTOR".equals(p.step())) return;
+        completeStep(playerId, 4, "CONSULT_REALTOR", Map.of("npc", "mongsil", "reason", safeEvidence(reason)));
+        setStepIf(playerId, 4, "CONSULT_REALTOR", "BUY_FIRST_HOME");
     }
 
     /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상 · 첫 보물을 주고 2장으로 넘긴다. */
@@ -682,13 +710,44 @@ public class StoryProgressionService {
                     return completedAt.isAfter(fallback) ? completedAt : fallback;
                 }).single();
     }
-    private boolean hasHome(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM owned_assets oa
-              JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
-              JOIN property_parcels pp ON pp.id=pi.parcel_id
-             WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
-               AND pp.property_class IN ('HOME','APARTMENT','OFFICETEL') AND pi.created_at>=?)
-            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    private record StoryLoan(UUID loanId, UUID propertyId, String path) {}
+
+    /** 신규 경로는 같은 작업의 대출 지급+집 구매, 이전 경로는 이미 BUY 완료된 4장 계정의 보유 집 현금 대출만 인정한다. */
+    private StoryLoan storyLoan(UUID id, Instant since) {
+        boolean legacy = hasStep(id, "BUY_FIRST_HOME") && !hasStep(id, "CONSULT_REALTOR");
+        if (!legacy) {
+            StoryLoan purchased = db.sql("""
+                    SELECT l.id,l.collateral_asset_id,'LOAN_DISBURSE+PROPERTY_BUY'
+                      FROM loans l
+                      JOIN coin_transactions disburse ON disburse.player_id=l.player_id AND disburse.reason_type='LOAN_DISBURSE'
+                           AND disburse.reason_id=l.id AND disburse.business_operation_id=l.business_operation_id
+                      JOIN coin_transactions bought ON bought.player_id=l.player_id AND bought.reason_type='PROPERTY_BUY'
+                           AND bought.business_operation_id=l.business_operation_id AND bought.reason_id=l.collateral_asset_id
+                     WHERE l.player_id=? AND l.kind='MORTGAGE' AND l.principal>=100 AND l.created_at>=?
+                     ORDER BY l.created_at LIMIT 1
+                    """).params(id, Timestamp.from(since)).query((rs, n) ->
+                    new StoryLoan(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).optional().orElse(null);
+            if (purchased != null) return purchased;
+        }
+        if (!legacy) return null;
+        return db.sql("""
+                SELECT l.id,l.collateral_asset_id,'EXISTING_HOME_MORTGAGE'
+                  FROM loans l
+                  JOIN owned_assets oa ON oa.id=l.collateral_asset_id AND oa.owner_player_id=l.player_id
+                 WHERE l.player_id=? AND l.kind='CASH' AND l.principal>=100 AND l.created_at>=?
+                 ORDER BY l.created_at LIMIT 1
+                """).params(id, Timestamp.from(since)).query((rs, n) ->
+                new StoryLoan(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).optional().orElse(null);
+    }
+
+    private boolean legacyPhaseFourWithoutStoryLoan(UUID id, Instant since) {
+        return hasStep(id, "BUY_FIRST_HOME") && !hasStep(id, "CONSULT_REALTOR") && storyLoan(id, since) == null;
+    }
+
+    private boolean repaidStoryLoan(UUID id, UUID loanId) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM coin_transactions
+             WHERE player_id=? AND reason_type='LOAN_REPAY' AND reason_id=? AND amount<0)
+            """).params(id, loanId).query(Boolean.class).single(); }
     private boolean hasPlacedFurniture(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM placed_assets pa
               JOIN space_instances si ON si.id=pa.space_id
@@ -755,7 +814,11 @@ public class StoryProgressionService {
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
-    private static String safeEvidence(String value) { return value == null ? "" : value.substring(0, Math.min(value.length(), 80)); }
+    private static String safeEvidence(String value) {
+        if (value == null) return "";
+        String shortened = value.substring(0, Math.min(value.length(), 80));
+        return shortened.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
     private int chapter(UUID id) { return db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?").param(id).query(Integer.class).single(); }
     private Progress progress(UUID id) { return db.sql("SELECT current_chapter,current_step,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant())).optional().orElse(null); }
     private void requireActive(UUID id) { Progress p = features.mainStory() ? progress(id) : null; if (p == null || !"ACTIVE".equals(p.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "활성 메인 스토리가 없습니다."); }

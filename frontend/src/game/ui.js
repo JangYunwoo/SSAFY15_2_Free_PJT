@@ -18,6 +18,7 @@ const initial = {
   marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
   dialog: null,             // { name, tag, text, ask, pick }
   reunion: null,            // 김싸피 재회 대화 창 { mode: 'story' | 'legacy', name } (StoryReunion.jsx)
+  realtorConsultation: null,// 4장 몽실 복덕방 상담 고정 대화
   toast: null,              // { msg, id }
   cab: null,                // { query, list, sel }
   subway: null,             // { here, stops }

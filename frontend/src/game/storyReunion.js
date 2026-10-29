@@ -81,7 +81,7 @@ export const PROFILE_FIELDS = Object.freeze([
   ['food', '좋아하는 음식', 20],
   ['dream', '꿈', 20],
   ['dreamMood', '요즘 꿈 상태', [['GOOD', '잘 되는 중'], ['STRUGGLING', '고생 중'], ['SEARCHING', '아직 찾는 중']]],
-  ['reason', '서울 온 이유', 20],
+  ['reason', '서울 온 이유', 30],
   ['mbti', 'MBTI', 'ISTJ ISFJ INFJ INTJ ISTP ISFP INFP INTP ESTP ESFP ENFP ENTP ESTJ ESFJ ENFJ ENTJ'.split(' ').map((t) => [t, t])],
   ['travel', '여행 · 가 본 곳', 20],
 ]);

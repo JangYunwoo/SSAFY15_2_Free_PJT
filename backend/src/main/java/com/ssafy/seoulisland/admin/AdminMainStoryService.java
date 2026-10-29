@@ -19,7 +19,7 @@ public class AdminMainStoryService {
             1, "ARRIVE_GWANGHWAMUN",
             2, "TRY_DELIVERY",
             3, "WALKING_CHALLENGE",
-            4, "BUY_FIRST_HOME",
+            4, "CONSULT_REALTOR",
             5, "CREATE_2D_DESIGN",
             6, "COMBINE_CLUES");
 

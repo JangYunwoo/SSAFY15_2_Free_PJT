@@ -1391,6 +1391,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       request: member ? (d.accept ? ACCEPT_CHIP : npcRequestChip(status?.request)) : null, ask: member ? requestHint(status?.request) : '' };
   }
   function openDialog(it) {
+    if (it.llm === 'mongsil' && save.member && save.authenticated
+        && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentChapter === 4
+        && mainStory.snapshot.currentStep === 'CONSULT_REALTOR') {
+      focusGame(canvas);
+      ui.set({ realtorConsultation: { name: S.name || '' }, tutorialDialogOpen: true });
+      return;
+    }
     focusGame(canvas);
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
@@ -3051,11 +3058,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (kind === 'kimssafy') {
       const rangi = llmNpcs.get('rangi')?.npc;
       target = rangi ? { x: rangi.x, z: rangi.z } : null;
+    } else if (kind === 'realtor') {
+      const mongsil = llmNpcs.get('mongsil')?.npc;
+      target = mongsil ? { x: mongsil.x, z: mongsil.z } : null;
+    } else if (kind === 'realty') {
+      const door = world.shopDoors?.realty;
+      target = door ? { x: door.x, z: door.z } : null;
+    } else if (kind === 'bank') {
+      target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'bank');
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
-    const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피' : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : name;
+    const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
+      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행'
+        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
       const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
@@ -3952,6 +3969,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     startMainStory: () => startMainStoryIntro(false),
     openReunion,
     closeReunion: () => ui.set({ reunion: null }),
+    closeRealtorConsultation: () => { ui.set({ realtorConsultation: null, tutorialDialogOpen: false }); canvas.focus({ preventScroll: true }); },
     // 🎬 첫 튜토리얼: 건너뛰기(확인창) · 메뉴의 '튜토리얼 다시 보기'
     firstTutorialSkip() { if (!firstTut || firstTut.confirm) return; firstTut.confirm = true; keys.clear(); goal = null; publishFirstTutorial(); },
     firstTutorialCancelSkip() { if (!firstTut) return; firstTut.confirm = false; publishFirstTutorial(); canvas.focus({ preventScroll: true }); },
