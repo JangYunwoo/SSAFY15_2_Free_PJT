@@ -111,7 +111,7 @@ public class MainStoryService {
      *   <li>LAND: 부동산에서 농장 빌딩 텃밭(FARM 부동산)을 아직 안 삼</li>
      *   <li>SEEDS: 씨앗 · 심은 작물 · 거둔 작물이 하나도 없음 → 농장 상점에서 씨앗 사기</li>
      *   <li>PLANT: 씨앗이 있거나 심었지만 아직 물을 안 줌 → 심고 물 주기</li>
-     *   <li>HARVEST: 물을 줘서 자라는 중 · 다 자람 · 거둔 작물이 있음 → 수확해서 팔기</li>
+     *   <li>HARVEST: 물을 줌 → 2장을 마치고 3장에서 수확하기</li>
      * </ol>
      */
     private String farmingStep(UUID playerId) {

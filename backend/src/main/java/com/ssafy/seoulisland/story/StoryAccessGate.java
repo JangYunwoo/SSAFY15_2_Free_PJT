@@ -43,7 +43,7 @@ public class StoryAccessGate {
 
     public static boolean garageOpen(int chapter, String step, String status) {
         if ("COMPLETED".equals(status) || chapter > 3) return true;
-        return chapter == 3 && !"WALKING_CHALLENGE".equals(step);
+        return chapter == 3 && !java.util.Set.of("FARM_HARVEST", "SELL_AT_BOOTH", "WALKING_CHALLENGE").contains(step);
     }
 
     /** 기본 차 받기 등 차고 기능: 진행이 CREATE_FIRST_VEHICLE 전이면 거절한다. */

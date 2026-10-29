@@ -201,6 +201,8 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     TRY_MINIGAME: 'main_story_job_minigame',
     TRY_FISHING: 'main_story_job_fishing_spot',
     TRY_FARMING: 'main_story_job_farming',
+    FARM_HARVEST: 'main_story_job_farm_harvest',
+    SELL_AT_BOOTH: 'main_story_job_market_booth',
     CREATE_FIRST_VEHICLE: 'main_story_create_vehicle',
     EQUIP_FIRST_VEHICLE: 'main_story_equip_vehicle',
   };
@@ -208,7 +210,7 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     mainStory.snapshot = { ...snapshot, currentChapter: currentStep.startsWith('TRY_') ? 2 : 3, currentStep };
     const view = mainStory.presentation();
     assert.equal(view.buttons[0].action, action);
-    assert.match(view.speech, /배달|유나|미니게임|낚시|농사|자동차/);
+    assert.match(view.speech, /배달|유나|미니게임|낚시|농사|수확|농부의마켓|자동차/);
   }
 });
 
@@ -353,7 +355,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
-    3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
+    3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
     6: ['다섯 단서 조합', '서울 명소 6곳·남산 탐험', '비밀 작업실 해금'],
@@ -502,14 +504,14 @@ test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the c
   assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
 });
 
-test('farming onboarding walks the mail fund, land, seeds, planting and selling in order', () => {
+test('chapter two farming stops after planting and watering', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
-    FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520냥을 보냈어\. 먼저 받아 두자\./],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「동글스울 부동산」 복덕방 너구리나 농장섬 농장 상점/],
-    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 이제 수상택시로 농장섬/],
-    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*30초/],
-    HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /④ 다 자라면 수확해서/],
+    FUND: ['main_story_job_farm_fund', '우편함 열기', /생활 정착 지원금 520냥/],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 성북구 「동글스울 부동산」/],
+    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 수상택시로 농장섬/],
+    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*심고 물을 주자/],
+    HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /오늘은 여기까지.*다 자라면 다음 장/],
   };
   for (const [farmingStep, [action, label, speech]] of Object.entries(expected)) {
     mainStory.snapshot = { ...farming, farmingStep };
@@ -518,15 +520,19 @@ test('farming onboarding walks the mail fund, land, seeds, planting and selling 
     assert.match(view.speech, speech);
     assert.match(view.mission.objective, speech);
     const list = view.mission.farming;
-    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520냥 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '수확해서 팔기']);
+    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520냥 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '심고 물 주기 완료']);
     const at = list.findIndex((item) => item.active);
     assert.equal(list[at].code, `FARM_${farmingStep}`);
     assert.ok(list.slice(0, at).every((item) => item.done) && list.slice(at + 1).every((item) => !item.done));
   }
   assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
   mainStory.snapshot = farming;
-  assert.match(mainStory.presentation().speech, /성북 동글스울 부동산 너구리.*농장섬.*보리.*① 씨앗 사기 ② 심고 물 주기 ③ 수확해서 팔기/);
+  assert.match(mainStory.presentation().speech, /성북 동글스울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
+  assert.doesNotMatch(mainStory.line('TRY_FARMING'), /수확해서 팔기 순서/);
+  assert.match(mainStory.line('FARM_HARVEST'), /다 자란 작물을 하나 수확/);
+  assert.match(mainStory.line('SELL_AT_BOOTH'), /농부의마켓 채소 부스/);
   assert.equal(mainStory.missionAllows('PROPERTY'), true);
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
   assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
+  assert.match(engineSource, /kind === 'market_booth'[\s\S]*it\.kind === 'marketBooth'/);
 });

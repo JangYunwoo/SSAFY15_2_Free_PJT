@@ -48,6 +48,8 @@ class ContentTiersTest {
         assertThat(ContentTiers.playable("duckboat", 2, "TRY_FISHING", "ACTIVE", false)).isFalse();
         assertThat(ContentTiers.playable("FISHING", 2, "TRY_FISHING", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("FARMING", 2, "TRY_FARMING", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("FARMING", 3, "FARM_HARVEST", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("FARMING", 3, "SELL_AT_BOOTH", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("RACING", 3, "COMPLETE_FIRST_RACE", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("RACING", 4, "BUY_FIRST_HOME", "ACTIVE", false)).isFalse();
         // 멈춘 스토리의 임무는 잠긴 콘텐츠를 열지 않는다.

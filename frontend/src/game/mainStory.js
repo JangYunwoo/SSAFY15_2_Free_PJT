@@ -29,7 +29,9 @@ const COPY = {
   // 아직 물고기를 못 잡았을 때 김싸피가 먼저 들려주는 낚시 방법 (서버 단계는 TRY_FISHING 그대로)
   TRY_FISHING_LEARN: '3/4 낚시 · 먼저 바닷가나 한강 물가로 가 보자. 물가에 서면 「바다 낚시하기」나 「한강 낚시하기」가 떠. 선착장 근처에서는 낚시할 수 없어! E 키로 낚싯대를 꺼내고, Space나 마우스를 꾹 눌러 힘을 모았다가 떼면 던져져. 입질이 오면 바로 눌러서 끌어올리면 돼!',
   TRY_FISHING_SELL: '3/4 낚시 · 잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자.',
-  TRY_FARMING: '4/4 농사 · 우편함에 생활 정착 지원금 520냥을 보냈어. 먼저 받아 두자. 성북 동글스울 부동산 너구리에게 텃밭을 분양받고, 농장섬에서 다시 만난 보리와 ① 씨앗 사기 ② 심고 물 주기 ③ 수확해서 팔기 순서로 해 보자.',
+  TRY_FARMING: '4/4 농사 · 우편함의 생활 정착 지원금 520냥을 받고, 성북 동글스울 부동산 너구리에게 텃밭을 분양받자. 농장섬에서 보리와 씨앗을 사서 심고 물을 주면 오늘 할 일은 끝이야. 다 자란 작물은 다음 장에서 같이 거두자.',
+  FARM_HARVEST: '보리와 약속한 수확 날이야. 농장섬 텃밭으로 가서 다 자란 작물을 하나 수확해 보자.',
+  SELL_AT_BOOTH: '첫 수확 축하해! 수확한 작물을 농부의마켓 채소 부스에 팔면 김싸피의 두 발 레이스로 이어져.',
   WALKING_CHALLENGE: '김싸피와 두 발 레이스! 광화문광장에서 서울월드컵경기장·은평한옥마을을 지나 부릉부릉 자동차 매장까지 달려 보자.',
   CREATE_FIRST_VEHICLE: '자동차 매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려. 첫 자동차를 그려 보자. 낙서도 괜찮고, 어렵다면 밑그림을 따라 그려도 돼.',
   EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 동글스울에서 탈 차로 장착해 보자.',
@@ -51,14 +53,14 @@ const COPY = {
   COMPLETED: '보물 여섯 개를 모두 모았어! 비밀 창작 작업실과 데모데이가 열렸어.',
 };
 
-// 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST)
+// 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST[물 주기 완료])
 //  [코드, 체크리스트 번호, 체크리스트 문구, 김싸피 대사, 길 안내 종류(engine.guideMainStoryJob), 버튼 문구]
 const FARMING_STEPS = [
   ['FUND', '✉', '우편함에서 지원금 520냥 받기', COPY.TRY_FARMING, 'farm_fund', '우편함 열기'],
-  ['LAND', 1, '부동산에서 농장 땅 사기', '4/4 농사 · 지원금 잘 받았지? ① 먼저 성북구 「동글스울 부동산」 복덕방 너구리나 농장섬 농장 상점 주인에게 농장 빌딩 텃밭(500냥)을 분양받자. 그다음 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기 순서야.', 'farm_land', '부동산으로 길 안내'],
-  ['SEEDS', 2, '농장에서 씨앗 사기', '4/4 농사 · 텃밭이 생겼어! ② 이제 수상택시로 농장섬에 가서 농장 상점 주인에게 상추 씨앗을 사자. 남은 순서는 ③ 심고 물 주기 ④ 수확해서 팔기야.', 'farm_seeds', '농장 상점으로 길 안내'],
-  ['PLANT', 3, '심고 물 주기', '4/4 농사 · 씨앗을 샀구나. ③ 농장 빌딩 엘리베이터로 내 텃밭 층에 올라가 씨앗을 심고 물을 주자. 첫 작물은 물 한 번이면 30초 만에 다 자라!', 'farm_plant', '농장 빌딩으로 길 안내'],
-  ['HARVEST', 4, '수확해서 팔기', '4/4 농사 · 잘 자라고 있어! ④ 다 자라면 수확해서 농장 상점에 팔자. 그러면 먹고살기 체험 끝이야.', 'farm_harvest', '농장 빌딩으로 길 안내'],
+  ['LAND', 1, '부동산에서 농장 땅 사기', '4/4 농사 · 지원금 잘 받았지? ① 성북구 「동글스울 부동산」 너구리나 농장섬 농장 상점 주인에게 농장 빌딩 텃밭(500냥)을 분양받자. 그다음 ② 씨앗을 사고 ③ 심고 물을 주면 오늘 농사는 끝이야.', 'farm_land', '부동산으로 길 안내'],
+  ['SEEDS', 2, '농장에서 씨앗 사기', '4/4 농사 · 텃밭이 생겼어! ② 수상택시로 농장섬에 가서 농장 상점 주인에게 상추 씨앗을 사자. 이제 ③ 심고 물만 주면 돼.', 'farm_seeds', '농장 상점으로 길 안내'],
+  ['PLANT', 3, '심고 물 주기', '4/4 농사 · 씨앗을 샀구나. ③ 농장 빌딩 엘리베이터로 내 텃밭 층에 올라가 씨앗을 심고 물을 주자. 보리가 내일 같이 거두자고 했어.', 'farm_plant', '농장 빌딩으로 길 안내'],
+  ['HARVEST', '✓', '심고 물 주기 완료', '4/4 농사 · 물까지 잘 줬어! 오늘은 여기까지. 다 자라면 다음 장에서 보리와 같이 수확하자.', 'farm_harvest', '농장 빌딩으로 길 안내'],
 ];
 /** 지금 농사 세부 단계 (TRY_FARMING 이고 서버가 farmingStep 을 줄 때만) → { code, index, line, kind, label } */
 export function farmingGuide(snapshot) {
@@ -90,6 +92,8 @@ const STEP_META = {
   TRY_MINIGAME: ['먹고살기 2/4 · 미니게임', COPY.TRY_MINIGAME],
   TRY_FISHING: ['먹고살기 3/4 · 낚시', COPY.TRY_FISHING],
   TRY_FARMING: ['먹고살기 4/4 · 농사', COPY.TRY_FARMING],
+  FARM_HARVEST: ['보리와 첫 작물 수확하기', COPY.FARM_HARVEST],
+  SELL_AT_BOOTH: ['첫 작물을 농부의마켓에 팔기', COPY.SELL_AT_BOOTH],
   WALKING_CHALLENGE: ['자동차보다 먼저, 두 발 레이스', COPY.WALKING_CHALLENGE],
   CREATE_FIRST_VEHICLE: ['직접 그린 첫 자동차 만들기', COPY.CREATE_FIRST_VEHICLE],
   EQUIP_FIRST_VEHICLE: ['완성한 자동차 장착하기', COPY.EQUIP_FIRST_VEHICLE],
@@ -121,7 +125,7 @@ const LIVELIHOODS = [
 const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']],
-  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
+  3: [['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
   5: [['CREATE_2D_DESIGN', '2D 그림 완성'], ['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['EXPLORE_FINAL_LANDMARK', '서울 명소 6곳·남산 탐험'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
@@ -136,7 +140,7 @@ const PHASE_COMPLETION = {
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 냥을 벌어 보자.',
     unlocks: ['이동·레이싱', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
   },
-  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고 농사까지?? 너 서울 체질이다 ㅋㅋ', '다음엔 두 발로 자동차 매장까지 달려 봐. 내가 진짜 재밌는 거 준비해 놨다 ㅋㅋ'], next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 먼저 완주하고 직접 그린 자동차를 만든 뒤 면허와 자동차 레이스에 도전하자.', unlocks: [] },
+  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고 씨앗까지 심었다고?? 너 서울 체질이다 ㅋㅋ', '오늘은 푹 자고, 다음엔 보리 누나랑 수확해! 그 뒤에 내가 진짜 재밌는 걸 준비해 놨어 ㅋㅋ'], next: '3단계 · 첫 자동차', nextDescription: '보리와 첫 작물을 수확해 농부의마켓에 판 뒤, 두 발 레이스와 직접 그린 자동차에 도전하자.', unlocks: [] },
   3: { title: '3단계 · 첫 자동차 완료!', phone: ['면허 따고 첫 레이스까지 완주했다며? 네가 그린 차 진짜 멋지더라 ㅋㅋ', '이제 차도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
   4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '다음은 네 작품 차례야. 직접 그린 그림을 진짜 작품으로 만들어 보자!'], next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
   5: { title: '5단계 · 창작자 성장 완료!', phone: ['네 작품 봤어 ㅋㅋ 이제 진짜 작가네!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 보물', nextDescription: '모은 단서를 조합하고 남산의 마지막 보물을 찾자.', unlocks: [] },
@@ -338,6 +342,7 @@ export class MainStory {
     const legacyHome = s.currentStep === 'BUY_FIRST_HOME' && completed.has('BUY_FIRST_HOME');
     const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], MEET_YUNA: ['gangnam', '강남역으로 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
       TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'],
+      FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'],
       CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
       PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'], TALK_WITH_AI_NPC: ['kimssafy', '김싸피에게 길 안내'] };
     const farm = farmingGuide(s);

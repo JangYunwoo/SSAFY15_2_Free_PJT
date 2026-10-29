@@ -388,11 +388,12 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
                 p = progress(playerId);
             }
-            if ("TRY_FARMING".equals(p.step()) && completedFarmLoop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since))) {
-                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
+            if ("TRY_FARMING".equals(p.step()) && performedOperation(playerId, "FARM_WATER", stepCompletedAt(playerId, "TRY_FISHING", since))) {
+                boolean priorHarvest = harvestedCrop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since));
+                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "planted_and_watered", "priorHarvest", priorHarvest));
                 completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
                 rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-                db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
+                db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='FARM_HARVEST',updated_at=now() WHERE player_id=? AND current_chapter=2")
                         .param(playerId).update();
                 // 1차 메인 완료: C급 전체 해금 + 스토리 체험 보상 (같은 트랜잭션, reward_code 로 한 번만)
                 rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
@@ -401,6 +402,20 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 3) {
             Instant since = phaseStartedAt(playerId, 2, p.startedAt());
+            // S8 배포 직전 2장에서 이미 수확한 진행자는 그 수확을 재사용하고 판매부터 이어 간다.
+            // 새 진행자는 2장 완료 이후의 수확과 같은 작물 판매만 인정한다.
+            Instant farmSince = "true".equals(stepEvidence(playerId, "TRY_FARMING"))
+                    ? stepCompletedAt(playerId, "TRY_FISHING", since) : since;
+            if ("FARM_HARVEST".equals(p.step()) && harvestedCrop(playerId, farmSince)) {
+                completeStep(playerId, 3, "FARM_HARVEST", Map.of("verifiedBy", "farm_harvest"));
+                setStepIf(playerId, 3, "FARM_HARVEST", "SELL_AT_BOOTH");
+                p = progress(playerId);
+            }
+            if ("SELL_AT_BOOTH".equals(p.step()) && completedFarmLoop(playerId, farmSince)) {
+                completeStep(playerId, 3, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
+                setStepIf(playerId, 3, "SELL_AT_BOOTH", "WALKING_CHALLENGE");
+                p = progress(playerId);
+            }
             UUID createdVehicle = "CREATE_FIRST_VEHICLE".equals(p.step()) ? createdVehicle(playerId, since) : null;
             if (createdVehicle != null) {
                 completeStep(playerId, 3, "CREATE_FIRST_VEHICLE", Map.of(
@@ -706,6 +721,14 @@ public class StoryProgressionService {
             SELECT EXISTS(SELECT 1 FROM coin_transactions
              WHERE player_id=? AND amount>0 AND reason_type=? AND created_at>=?)
             """).params(id, reason, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean performedOperation(UUID id, String operationType, Instant since) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM business_operations
+             WHERE actor_player_id=? AND operation_type=? AND status='COMMITTED' AND created_at>=?)
+            """).params(id, operationType, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean harvestedCrop(UUID id, Instant since) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM item_transactions
+             WHERE player_id=? AND reason_type='FARM_HARVEST' AND quantity_delta>0 AND created_at>=?)
+            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedFarmLoop(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(
               SELECT 1 FROM item_transactions harvested
@@ -723,6 +746,8 @@ public class StoryProgressionService {
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private Instant stepCompletedAt(UUID id, String code, Instant fallback) { return db.sql("SELECT completed_at FROM main_story_step_completions WHERE player_id=? AND step_code=?")
             .params(id, code).query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().orElse(fallback); }
+    private String stepEvidence(UUID id, String code) { return db.sql("SELECT evidence_json->>'priorHarvest' FROM main_story_step_completions WHERE player_id=? AND step_code=?")
+            .params(id, code).query(String.class).optional().orElse(null); }
     private Instant phaseStartedAt(UUID id, int previousChapter, Instant fallback) {
         return db.sql("SELECT max(completed_at) FROM main_story_step_completions WHERE player_id=? AND chapter=?")
                 .params(id, previousChapter).query((rs, n) -> {

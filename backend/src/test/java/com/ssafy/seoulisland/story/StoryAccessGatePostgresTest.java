@@ -66,6 +66,12 @@ class StoryAccessGatePostgresTest {
         moveTo(3, "WALKING_CHALLENGE");
         assertThatThrownBy(() -> gate.requireGarage(playerId)).isInstanceOf(ApiV1Exception.class);
         assertThat(story.get(playerId).unlockedContent()).doesNotContain(StoryAccessGate.GARAGE);
+
+        for (String step : new String[] { "FARM_HARVEST", "SELL_AT_BOOTH" }) {
+            moveTo(3, step);
+            assertThatThrownBy(() -> gate.requireGarage(playerId)).isInstanceOf(ApiV1Exception.class);
+            assertThat(story.get(playerId).unlockedContent()).doesNotContain(StoryAccessGate.GARAGE);
+        }
     }
 
     @Test
