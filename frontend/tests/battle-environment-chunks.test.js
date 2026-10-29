@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {applyScatterDensity,scatterChunks,spatialChunks,treeLodChanges} from '../src/review/world.js';
+import {applyScatterDensity,applyTerrainDetail,scatterChunks,spatialChunks,treeLodChanges} from '../src/review/world.js';
 
 test('battle environment placements split deterministically into spatial cells',()=>{
  const placements=[{x:-49,y:0,z:-1},{x:-1,y:0,z:-1},{x:1,y:0,z:1},{x:49,y:0,z:1}],chunks=spatialChunks(placements,48);
@@ -21,4 +21,9 @@ test('tree LOD reports only instances that cross the distance boundary',()=>{
  assert.deepEqual(treeLodChanges(placements,states,camera,38,changed),[0,1]);assert.deepEqual([...states],[0,1]);
  assert.equal(treeLodChanges(placements,states,camera,38,changed).length,0);
  camera.position.x=20;assert.deepEqual(treeLodChanges(placements,states,camera,38,changed),[1]);assert.deepEqual([...states],[0,0]);
+});
+
+test('low battle quality switches the terrain to its reduced texture sampling path',()=>{
+ const uniform={value:1},material={userData:{terrainDetail:uniform}};
+ applyTerrainDetail(material,0);assert.equal(uniform.value,0);applyTerrainDetail(material,1);assert.equal(uniform.value,1);
 });
