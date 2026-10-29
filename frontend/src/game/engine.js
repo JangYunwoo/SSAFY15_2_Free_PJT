@@ -1587,11 +1587,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 섬에 '내 집' 건물이 없어서 폰으로 집에 갈 때는 지금 선 자리가 문 (나오면 여기로)
   const hereDoor = () => ({ kind: 'shop', shop: 'home', ret: [player.position.x, player.position.z], retYaw: yaw });
   // 회원 집 들어가기: 지금 섬 위치를 돌아올 자리로 서버에 남기고 서버 배치로 방을 꾸밈
-  async function enterHome(spaceId, exitLabel = null) { // exitLabel: 주거 세대면 "n층 복도로 나가기"
+  //  outside: 지금 자리 대신 나올 문 ({ ret: [x, z], retYaw } · 폰으로 친구 집에 바로 가면 그 집 문 앞)
+  async function enterHome(spaceId, exitLabel = null, outside = null) { // exitLabel: 주거 세대면 "n층 복도로 나가기"
     if (!save.member || !save.authenticated) return false;
-    const p = player.position;
+    const p = player.position, [bx, bz] = outside?.ret || [p.x, p.z], by = outside ? outside.retYaw || 0 : yaw || 0;
     let r;
-    try { r = await housing.enter(spaceId, { x: +p.x.toFixed(2), z: +p.z.toFixed(2), ry: +(yaw || 0).toFixed(2) }); }
+    try { r = await housing.enter(spaceId, { x: +bx.toFixed(2), z: +bz.toFixed(2), ry: +by.toFixed(2) }); }
     catch (e) { if (e.code !== 'SESSION_CHANGED') toast(e.message || '집에 들어가지 못했어요'); return false; }
     shopDoor ||= hereDoor();
     keys.clear(); closeDialog();
@@ -4194,6 +4195,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const p = r.av.root.position;
       ui.set({ phone: null });
       startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, mainStory.autoMoveUnlocked()); // 자동 이동이 잠겨 있으면 길 안내로
+    },
+    // 🏠 친구의 배치형 단독주택 (집 목록의 주인 이름 = 회원 이름 · 한 사람당 한 채) — 없으면 null
+    friendHome: (nickname) => placedHomes.list().find((h) => h.ownerName === nickname) || null,
+    // 🏠 폰 친구 목록에서 친구 집에 바로 놀러 가기 (문 앞 E 구경과 같음 · 나오면 그 집 문 앞)
+    visitFriendHome(nickname) {
+      const h = api.friendHome(nickname);
+      if (!h) { toast(`${nickname}님은 아직 섬에 지은 집이 없어요`); return; }
+      if (mode === 'interior') { toast(interior?.kind === 'home' ? '집에서 나간 다음 놀러 갈 수 있어요' : '밖으로 나간 다음 놀러 갈 수 있어요'); return; }
+      if (mode !== 'world') return;
+      if (car.driving || ride.riding || taxi.riding) { toast('내린 다음 놀러 갈 수 있어요'); return; }
+      const spaceId = placedHomes.spaceOf(h.propertyId), door = placedHomes.doorOf(h.propertyId);
+      if (!spaceId || !door) { toast('집 정보를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); void refreshHomeSites(); return; }
+      if (homePlacing) cancelHomePlacement();
+      leavePhoneApp(null); ui.set({ phone: null });
+      sfx.open(); shopDoor = door; void enterHome(spaceId, null, door);
     },
     closePhone() { leavePhoneApp(null); ui.set({ phone: null }); canvas.focus({ preventScroll: true }); },
     // 폰에서 다른 창으로: 폰을 닫고 그 창을 엶

@@ -329,6 +329,8 @@ export class PlacedHomes {
     e.post.label = mine ? '📮 내 우체통 · 받은 방명록' : `📮 ${e.data.ownerName}님 우체통 · 방명록 쓰기`;
   }
   spaceOf(id) { return this.mine.get(id) || this.items.get(id)?.data.spaceId || null; }
+  /** 문 앞 E 자리 ({ ret: [x, z], retYaw } · 나오면 여기) */
+  doorOf(id) { return this.items.get(id)?.interaction || null; }
   list() { return [...this.items.values()].map((e) => e.data); }
 
   // ---------- 나무 숨기기 ----------
