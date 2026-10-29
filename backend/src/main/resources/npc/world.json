@@ -111,10 +111,10 @@
   },
   "spots": {
     "_about": "주민 생활 지점 (설계 5-2 at, 이미 있는 장소 안의 자리만 — 새 건물 없음). near: [랜드마크 id, 넓히기 전 x, z] (frontend seoulMap.nearLandmark). 계획표와 같이 화면에 내려간다. 김싸피 · 몽실 사장 광장 지점은 frontend npcLife.js LIFE_SPOTS 에 있고, host.<code> 는 그 주민의 미니 놀이 입구 옆 원래 자리 · 같이 가기 명소 id 는 그 명소 입구",
-    "cheonggye.street_w": { "near": ["cheonggye", 4.2, -3.3] },
+    "cheonggye.street_w": { "near": ["cheonggye", 4.2, -3.8] },
     "cheonggye.street_e": { "near": ["cheonggye", 13.3, -2.8] },
-    "cheonggye.shops": { "near": ["cheonggye", 8.3, -0.6] },
-    "cheonggye.boarding": { "near": ["cheonggye", 10.2, -5.3] },
+    "cheonggye.shops": { "near": ["cheonggye", 8.3, 4.7] },
+    "cheonggye.boarding": { "near": ["cheonggye", 15.2, -6.8] },
     "hongdae.alley": { "near": ["karaoke", -33.0, 9.2] },
     "hongdae.salon": { "near": ["salon", -31.8, 4.9] },
     "karaoke.back": { "near": ["karaoke", -36.8, 5.2] },

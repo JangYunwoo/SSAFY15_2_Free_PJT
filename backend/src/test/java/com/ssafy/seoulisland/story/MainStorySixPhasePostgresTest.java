@@ -457,7 +457,7 @@ class MainStorySixPhasePostgresTest {
         positions.put(playerId, 80, 80);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId))
                 .hasMessageContaining("광화문광장 출발점");
-        positions.put(playerId, 1 + 8, -14.5);
+        positions.put(playerId, 1 + 8, -10.5);
         positions.putDriving(playerId, true);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
         positions.putDriving(playerId, false);
@@ -471,7 +471,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .doesNotContain("WALKING_START", "WALKING_WORLDCUP");
 
-        positions.put(playerId, 1, -14.5);
+        positions.put(playerId, 1, -10.5);
         progression.advanceWalkingChallenge(playerId);
         positions.put(playerId, -47, -33.5 - 8);
         progression.advanceWalkingChallenge(playerId);
@@ -494,7 +494,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .doesNotContain("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG");
 
-        positions.put(playerId, 1, -14.5);
+        positions.put(playerId, 1, -10.5);
         progression.advanceWalkingChallenge(playerId);
         positions.put(playerId, -47, -33.5);
         progression.advanceWalkingChallenge(playerId);

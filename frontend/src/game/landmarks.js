@@ -334,13 +334,14 @@ const B = {
   //  옛 소라스프링 자리: 벽돌 바닥 위 광장 안내소 부스 (plazaInfoBooth.js · 1.5배 · 길 안내 미니게임 · 안내원 별이)
   //  동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 · 팔석담(팔도에서 가져온 돌 여덟) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
   cheonggye({ M, col, colC, sign, add, world, l }) {
-    M.box(8, 0.03, 6, '#e2dbcc', 0, 0.015, 0);
-    for (let x = -3; x <= 3; x++) M.box(0.025, 0.032, 6, '#d1c8b6', x, 0.016, 0);
-    for (let z = -2; z <= 2; z++) M.box(8, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
+    const hd = l.hd; // 큰길 바로 밑부터 청계천 물길까지 (자리는 남쪽 끝 기준)
+    M.box(8, 0.03, hd * 2, '#e2dbcc', 0, 0.015, 0);
+    for (let x = -3; x <= 3; x++) M.box(0.025, 0.032, hd * 2, '#d1c8b6', x, 0.016, 0);
+    for (let z = -hd + 1; z <= hd - 1; z++) M.box(8, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
     // 광장 안내소: 광화문광장과 같은 붉은 벽돌 바닥 + 부스 (부스 모양은 배율 전 단위라 그룹째 1.5배)
-    const bx = -1.4, bz = -1.0, K = 1.5;
+    const bx = -1.4, bz = hd - 4, K = 1.5;
     const tex = brickPaveTexture(); tex.repeat.set(3.6, 3.9);
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.9), toonMat({ map: tex }));
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.9, 4, 4), toonMat({ map: tex }));
     patch.rotation.x = -Math.PI / 2; patch.position.set(bx, 0.035, bz + 0.25); patch.receiveShadow = true; add(patch);
     M.box(3.7, 0.05, 4.0, STONE2, bx, 0.02, bz + 0.25);
     const bg = new THREE.Group(), BM = new Merger(), bl = { x: l.x + bx, z: l.z + bz };
@@ -354,7 +355,7 @@ const B = {
     });
     bg.add(BM.build(vcMat())); add(bg);
     // 2단 폭포 → 못 → 청계천 (동쪽 끝 · 남쪽 가장자리 · 청계천이 칸 밖 바로 동쪽·남쪽에서 이어짐)
-    const fx = 2.95, fz = 1.85;
+    const fx = 2.95, fz = hd - 1.15;
     M.box(2.1, 0.3, 2.3, STONE2, fx, 0.15, fz); M.box(1.8, 0.06, 2.0, '#5fb4e6', fx + 0.1, 0.3, fz);
     M.box(0.55, 0.95, 2.3, STONE, fx - 1.25, 0.47, fz);                   // 위 단 돌벽
     M.box(0.1, 0.62, 1.9, '#a9dcf5', fx - 0.93, 0.62, fz);                // 첫째 물줄기
@@ -366,11 +367,11 @@ const B = {
     ['#9c8f7c', '#b8a68a', '#8f9a9c', '#a89584', '#7f8c7a', '#b0a493', '#968a8e', '#a39a7f'].forEach((c, i) => M.box(0.26, 0.14, 0.26, c, fx - 0.6 + (i % 4) * 0.42, 0.37, fz + (i < 4 ? -1.02 : 1.02)));
     col(fx - 1.55, fx + 1.05, fz - 1.15, fz + 1.15);
     // 남쪽 물길 둑 돌 턱 (보행교 자리 x −1~0 은 비움)
-    for (const [x0, x1] of [[-4, -1.05], [0.05, fx - 1.55]]) M.box(x1 - x0, 0.16, 0.16, STONE, (x0 + x1) / 2, 0.08, 3.06);
+    for (const [x0, x1] of [[-4, -1.05], [0.05, fx - 1.55]]) M.box(x1 - x0, 0.16, 0.16, STONE, (x0 + x1) / 2, 0.08, hd + 0.06);
     // 청계천 표석 + 꽃 화분 + 가로등
-    M.box(0.9, 0.5, 0.32, '#8a8476', -3.1, 0.25, 2.35); M.box(0.7, 0.18, 0.02, '#2f3e46', -3.1, 0.32, 2.52);
-    for (const x of [1.0, 2.3]) { M.box(0.6, 0.3, 0.6, '#9a8b78', x, 0.15, -2.55); for (let i = 0; i < 4; i++) M.sphere(0.09, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c'][i], x - 0.15 + (i % 2) * 0.3, 0.36, -2.55 - 0.15 + Math.floor(i / 2) * 0.3); }
-    for (const [x, z] of [[-3.6, -2.6], [-3.6, 2.6], [3.6, -2.6]]) {
+    M.box(0.9, 0.5, 0.32, '#8a8476', -3.1, 0.25, hd - 0.65); M.box(0.7, 0.18, 0.02, '#2f3e46', -3.1, 0.32, hd - 0.48);
+    for (const x of [-3.2, -1.6, 0, 1.6]) { const z = -hd + 0.45; M.box(0.6, 0.3, 0.6, '#9a8b78', x, 0.15, z); for (let i = 0; i < 4; i++) M.sphere(0.09, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c'][i], x - 0.15 + (i % 2) * 0.3, 0.36, z - 0.15 + Math.floor(i / 2) * 0.3); }
+    for (const [x, z] of [[-3.6, -hd + 0.4], [-3.6, hd - 0.4], [3.6, -hd + 0.4], [3.6, 0], [-3.6, -3]]) {
       M.cyl(0.035, 0.05, 1.5, '#3b3f45', x, 0.75, z, 6); M.sphere(0.1, '#fff2c4', x, 1.55, z);
       world.glowSpots?.push([l.x + x, 1.55, l.z + z, 1.5, '#ffb867', [l.x + x, l.z + z]]);
     }

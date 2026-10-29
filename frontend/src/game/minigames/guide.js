@@ -16,7 +16,7 @@ const DIRS = [
 ];
 const GRID = [7, 0, 1, 6, -1, 2, 5, 4, 3]; // 3×3 버튼 배치 (가운데는 안내소)
 const HELLO = ['Excuse me!', '不好意思!', 'すみません!', 'Excusez-moi!', '¡Perdón!', 'Entschuldigung!', 'Xin lỗi!', 'Com licença!'];
-const ORIGIN = ((c) => [c.x - 1.4, c.z - 1.0])(LANDMARKS.find((l) => l.id === 'cheonggye')); // 광장 안내소 부스 (청계광장 · landmarks.js cheonggye 의 부스 자리) — 섬 지도 위 자리 기준으로 방향을 잼
+const ORIGIN = ((c) => [c.x - 1.4, c.z + c.hd - 4])(LANDMARKS.find((l) => l.id === 'cheonggye')); // 광장 안내소 부스 (청계광장 · landmarks.js cheonggye 의 부스 자리) — 섬 지도 위 자리 기준으로 방향을 잼
 
 // 광장 안내소 길 안내: 여행자가 묻는 곳이 안내소에서 어느 쪽인지 8방향으로 알려 주기
 export class GuideGame extends MiniGame {
