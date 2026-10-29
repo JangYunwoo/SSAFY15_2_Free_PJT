@@ -126,7 +126,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const worldMenu = useRef(null);
   const [tutorial, setTutorial] = useState({ owner: null, open: false, game: 'slot' });
   const [marketTutorial, setMarketTutorial] = useState({ owner: null, open: false });
-  const casinoGame = !casino || casino.loading || casino.kind === 'poker' ? null : casino.kind === 'roulette' ? 'roulette' : 'slot';
+  const casinoGame = !casino || casino.loading || casino.kind === 'poker' || casino.kind === 'blackjack' ? null : casino.kind === 'roulette' ? 'roulette' : 'slot';
   const tutorialOwner = player?.nickname ? casinoTutorialKey(player, tutorial.game) : null;
   const tutorialOpen = tutorial.open && tutorial.owner === tutorialOwner;
   const marketOwner = player?.nickname ? marketTutorialKey(player) : null;

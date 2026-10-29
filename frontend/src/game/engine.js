@@ -823,7 +823,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       localCarFrame.y = car.root.position.y; localCarFrame.body = car.body; localCarFrame.tpl = car.tpl;
       localCar = localCarFrame;
     }
-    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && cam.fpT < 0.5, localCar });
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar });
     placeLabels.update(camera, { show, me: p, others });
     if (mode === 'world') {
       const talking = dialog?.talk?.def.code;
@@ -1779,6 +1779,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (n.kind === 'slot') { if (!tierLocked('CASINO')) { sfx.open(); api.openCasino(); } }
     else if (n.kind === 'roulette') { if (!tierLocked('CASINO')) { sfx.open(); api.openRoulette(); } }
     else if (n.kind === 'poker') { if (!tierLocked('CASINO')) { sfx.open(); api.openPoker(); } }
+    else if (n.kind === 'blackjack') { if (!tierLocked('CASINO')) { sfx.open(); api.openBlackjack(); } }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
     else if (n.kind === 'fish-buyer') {
       sfx.click();
@@ -3261,9 +3262,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ts - fpsT0 >= 1000) { fps = fpsT0 ? fpsN * 1000 / (ts - fpsT0) : 0; fpsN = 0; fpsT0 = ts; }
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
-    // 차에 탄 동안 내 캐릭터는 숨기고 차만 보이게. 매 프레임 car.driving 에 맞추므로 어떤 길로 내려도(내리기·모드 변경·로그아웃) 바로 다시 보임
-    // 차에 탄 동안에도 캐릭터는 운전석 · 조수석에 앉아 보인다 (얼굴이 창 · 지붕 위로). 수상택시는 따로
-    avatar?.setRiderHidden(false);
+    // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
+    avatar?.setRiderHidden(mode === 'world' && ride.riding);
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
@@ -4096,6 +4096,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
       keys.clear(); hideHint(); ui.set({ casino: { kind: 'poker' } });
     },
+    openBlackjack() {
+      if (!save.member || !save.authenticated) { toast('블랙잭은 로그인한 주민만 이용할 수 있어요'); return; }
+      if (mode !== 'interior' || interior?.kind !== 'casino') return;
+      keys.clear(); hideHint(); ui.set({ casino: { kind: 'blackjack' } });
+    },
     async openRoulette() {
       if (!save.member || !save.authenticated) { toast('룰렛은 로그인한 주민만 이용할 수 있어요'); return; }
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
@@ -4557,7 +4562,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
       } catch (e) { sfx.miss(); toast(e.message); }
     },
-    async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
     // 👗 피팅룸: 입어 본 착장을 한 번에 사고 입기
     async checkout(outfit) {
       const r = await save.checkout(outfit);
@@ -4567,7 +4571,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
-      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
+      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast('갈아입었어요!'); }
       else { sfx.miss(); toast(r.message); }
       return r;
     },

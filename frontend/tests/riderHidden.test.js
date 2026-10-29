@@ -98,7 +98,7 @@ function setup({ interactables = [] } = {}) {
 }
 
 const PERSON = 0.8;
-const seatedInCar = (av) => allShown(av) && av.root.scale.x < PERSON; // 차에 탄 동안: 몸이 보이고 차에 맞게 줄어 앉음
+const seatedInCar = (av) => allShown(av) && av.root.scale.x < PERSON; // 운전 중: 몸이 보이고 차에 맞게 줄어 앉음
 
 test('remote: fishing phases move the rod and bobber, then remove them when fishing ends', () => {
   const { others, step, pose, r } = setup();
@@ -136,7 +136,7 @@ test('remote: a resident driving a car sits visibly in the driver seat, shrunk t
   assert.equal(r().car.root.visible, false, 'car removed from the map');
 });
 
-test('remote: my passenger uses my current local car pose instead of trailing server positions', () => {
+test('remote: my passenger follows my current local car pose but stays hidden', () => {
   const { step, pose, r } = setup();
   const localCar = { x: 30, z: 12, h: Math.PI / 2, y: 1.25, body: r().car.body, tpl: r().car.tpl };
   step({ ...pose(null, 'sit'), x: -20, z: -10, on: 'me' }, { localCar });
@@ -144,10 +144,11 @@ test('remote: my passenger uses my current local car pose instead of trailing se
   assert.ok(Math.abs(r().av.root.position.x - x) < 1e-9);
   assert.ok(Math.abs(r().av.root.position.z - z) < 1e-9);
   assert.equal(r().av.root.position.y, localCar.y);
-  assert.ok(seatedInCar(r().av), 'passenger stays seated at the local car pose');
+  assert.equal(bodyShown(r().av), false, 'passenger body hidden');
+  assert.equal(r().tag.el.style.display, 'none', 'passenger name tag hidden');
 });
 
-test('remote: passenger rendered before its remote driver uses the driver car pose from the same frame', () => {
+test('remote: hidden passenger rendered before its remote driver uses the driver car pose from the same frame', () => {
   const { others, step, pose, r } = setup();
   others.add({ id: 'p3', name: '운전자', x: 0, y: 0, z: 0, yaw: 0 });
   const driverCar = { x: 22, z: -7, h: Math.PI, d: true };
@@ -159,6 +160,8 @@ test('remote: passenger rendered before its remote driver uses the driver car po
   assert.ok(Math.abs(r().av.root.position.x - x) < 1e-9);
   assert.ok(Math.abs(r().av.root.position.z - z) < 1e-9);
   assert.equal(r().av.root.position.y, 0.75);
+  assert.equal(bodyShown(r().av), false, 'passenger body hidden while driver stays visible');
+  assert.ok(seatedInCar(others.list.get('p3').av), 'driver remains visible in the car');
 });
 
 test('remote: passenger frame cache reuses its Map and samples each resident only once per frame', () => {
@@ -176,7 +179,7 @@ test('remote: passenger frame cache reuses its Map and samples each resident onl
   assert.equal(samples, others.list.size, 'one pose sample per resident, not one per pass');
 });
 
-test('remote: repeated rides, vehicle change, car removal and forced exit never leave the rider stuck small or hidden', () => {
+test('remote: repeated rides, vehicle change, car removal and forced exit restore driver visibility', () => {
   const { others, step, pose, r } = setup();
   for (let i = 0; i < 10; i++) {
     step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
@@ -190,6 +193,19 @@ test('remote: repeated rides, vehicle change, car removal and forced exit never 
   others.look('p2', undefined);                                 // 모습이 바뀌어 새 캐릭터를 만들어도
   step(pose({ x: 1, z: 1, h: 0, d: true }, 'sit')); assert.ok(seatedInCar(r().av));
   step(pose(null)); assert.ok(allShown(r().av)); assert.equal(r().av.root.scale.x, PERSON);
+});
+
+test('remote: repeated passenger rides hide the rider and restore the body after getting off', () => {
+  const { others, step, pose, r } = setup();
+  others.add({ id: 'p3', name: '운전자', x: 2, y: 0, z: 2, yaw: 0 });
+  const states = (on) => [
+    { ...pose(null, on ? 'sit' : 'idle'), on: on ? 'p3' : null },
+    { id: 'p3', x: 2, y: 0, z: 2, yaw: 0, a: 'sit', pl: 'world', car: { x: 2, z: 2, h: 0, d: true } },
+  ];
+  for (let i = 0; i < 10; i++) {
+    step(states(true)); assert.equal(bodyShown(r().av), false);
+    step(states(false)); assert.ok(allShown(r().av)); assert.equal(r().av.root.scale.x, PERSON);
+  }
 });
 
 test('remote: water taxi / train riders are not affected (no car.d)', () => {

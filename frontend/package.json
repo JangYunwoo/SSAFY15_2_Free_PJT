@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "node scripts/check-battle-assets.mjs && vite build",
     "build:roulette": "node scripts/generate-roulette.mjs",
+    "build:holdem": "node scripts/generate-holdem-table.mjs",
+    "build:blackjack": "node scripts/generate-blackjack-table.mjs",
     "preview": "vite preview",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "check:terrain": "node scripts/check-terrain.mjs",
