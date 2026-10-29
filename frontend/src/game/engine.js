@@ -123,7 +123,7 @@ import { voiceApi } from '../api/voiceApi.js';
 import { JUA_TEXT, FALLBACK_TEXT } from '../data/gameGlyphs.js';
 import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
-import { WALK_SPEED, TRAVEL_WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+import { WALK_SPEED, TRAVEL_WALK_SPEED, automaticWalkSpeed, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels } from './minimapLabels.js';
@@ -2430,7 +2430,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       mv.set(-sy * f + cy * r, 0, -cy * f - sy * r);
       if (!mv.lengthSq() && navigation?.automatic) {
-        const step = walkingStep(navigation.path, player.position, navigation.index, WALK_SPEED * ACTOR * dt);
+        const step = walkingStep(navigation.path, player.position, navigation.index, automaticWalkSpeed(save.playerId) * ACTOR * dt);
         navigation.index = step.index;
         mv.set(step.x, 0, step.z); autoStep = true;
       }
@@ -2454,7 +2454,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const accountRole = ui.get().account?.role;
     const running = moving && !autoStep && isShiftHeld(keys);
     if (moving) {
-      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
+      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole, save.playerId) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;
       { const l = mv.length(), ax = p.x + (mv.x / l) * 0.4, az = p.z + (mv.z / l) * 0.4; const ly = (x, z) => (world.levelY ? world.levelY(x, z, p.y) : world.groundY(x, z)); mv.multiplyScalar(walkSlopeFactor((ly(ax, az) - ly(p.x, p.z)) / 0.4)); } // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;

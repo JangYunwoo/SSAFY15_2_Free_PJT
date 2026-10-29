@@ -6,6 +6,10 @@ export const WALK_SPEED = 6 * WORLD_SCALE;
 export const TRAVEL_SCALE = WORLD_SCALE; // 차 물리값(서버 템플릿)은 그대로 두고 움직일 때만 곱함
 export const ADMIN_SPRINT_MULTIPLIER = 4;
 export const SPRINT_MULTIPLIER = 1.6;
+export const QA_FAST_MOVEMENT_MULTIPLIER = 8;
+export const QA_FAST_MOVEMENT_PLAYER_IDS = new Set([
+  'a4285f9c-3af8-442d-9f83-5231513232e5',
+]);
 export const CAR_TURBO_MULTIPLIER = 2.5;
 export const EXPRESS_ROAD_MULTIPLIER = 1.5;
 export const MAX_MOVEMENT_STEP = 0.25;
@@ -23,8 +27,22 @@ export function adminSprint(keys, role) {
   return role === 'ADMIN' && isShiftHeld(keys);
 }
 
-export function walkSpeed(keys, role) {
-  return WALK_SPEED * (adminSprint(keys, role) ? ADMIN_SPRINT_MULTIPLIER : isShiftHeld(keys) ? SPRINT_MULTIPLIER : 1);
+export function qaFastMovement(playerId) {
+  return QA_FAST_MOVEMENT_PLAYER_IDS.has(playerId);
+}
+
+export function automaticWalkSpeed(playerId) {
+  return WALK_SPEED * (qaFastMovement(playerId) ? QA_FAST_MOVEMENT_MULTIPLIER : 1);
+}
+
+export function walkSpeed(keys, role, playerId) {
+  return WALK_SPEED * (qaFastMovement(playerId) && isShiftHeld(keys)
+    ? QA_FAST_MOVEMENT_MULTIPLIER
+    : adminSprint(keys, role)
+      ? ADMIN_SPRINT_MULTIPLIER
+      : isShiftHeld(keys)
+        ? SPRINT_MULTIPLIER
+        : 1);
 }
 
 // 노면 배율: 차도 1 · 광장 physics.plaza(없으면 1) · 비포장 physics.offroad. surface 가 없으면 예전 road 불리언으로 판정
