@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
+import { nearBottom } from '../game/chatScroll.js';
 import { EMOTES } from '../game/others.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
@@ -16,7 +17,7 @@ export default function ChatBox({ engine }) {
   const member = useUi((s) => !!s.account);
   const [text, setText] = useState('');
   const [now, setNow] = useState(() => Date.now());
-  const inputRef = useRef(null), logRef = useRef(null);
+  const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true);
 
   useEffect(() => {
     if (!open) return;
@@ -24,7 +25,12 @@ export default function ChatBox({ engine }) {
     return () => clearTimeout(timer);
   }, [open]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [chat, open]);
+  // 열 때 · 닫힌 HUD 는 늘 최신(맨 아래). 열린 창에서는 아래 근처일 때만 새 말을 따라감 (위 기록 읽는 중이면 그대로)
+  useLayoutEffect(() => { stick.current = true; }, [open]);
+  useLayoutEffect(() => {
+    const el = logRef.current;
+    if (el && (stick.current || !open)) el.scrollTop = el.scrollHeight;
+  }, [chat, open]);
 
   if ((status !== 'online' || busy) && !open) return null;
   const lines = open ? chat : chat.filter((c) => !c.old && now - c.got < FADE_MS).slice(-5);
@@ -44,7 +50,7 @@ export default function ChatBox({ engine }) {
   return (
     <div id="chatBox" className={open ? 'open' : ''}>
       {lines.length > 0 && (
-        <ul className="chat-log" ref={logRef} aria-live="polite">
+        <ul className="chat-log" ref={logRef} aria-live="polite" onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
           {lines.map((c) => {
             // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고. 열린 창에서는 [신고] 버튼도 (닫힌 HUD 에는 없음)
             const pick = chatLineReport(c, { open, member });
