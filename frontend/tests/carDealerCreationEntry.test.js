@@ -20,6 +20,6 @@ test('매장 출처는 제작 탭 없이 안내와 재보기만 더한다', () =
 });
 
 test('옷과 가구의 기존 작업실 진입점은 유지한다', () => {
-  assert.match(shop, /kind="top" onNew=\{\(\) => openStudio\('top'\)\}/);
-  assert.match(shop, /kind="furniture" onNew=\{\(\) => openStudio\('furniture'\)\}/);
+  assert.match(shop, /const itemKind = kind === 'boutique' \? 'top' : kind === 'furniture' \? 'furniture'/);
+  assert.match(shop, /kind=\{itemKind\} onNew=\{\(\) => openStudio\(itemKind\)\}/);
 });

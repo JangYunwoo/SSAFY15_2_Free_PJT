@@ -20,9 +20,29 @@ export const CASINO_EXIT_INTERACTION = Object.freeze({
   label: '카지노 밖으로 나가기',
 });
 export function casinoSpotDistance(spot, x, z) {
+  if (spot.footprint) return Math.min(...spot.footprint.map((part) => casinoColliderDistance(part, x, z)));
   if (!spot.area) return Math.hypot(spot.x - x, spot.z - z);
   const { x0, x1, z0, z1 } = spot.area;
   return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+}
+export function casinoColliderDistance(collider, x, z) {
+  if (collider.shape === 'circle') return Math.max(0, Math.hypot(x - collider.x, z - collider.z) - collider.radius);
+  if (collider.shape === 'stadium') {
+    const dx = x - collider.x, dz = z - collider.z;
+    const localX = dx * Math.cos(collider.turn) - dz * Math.sin(collider.turn);
+    const localZ = dx * Math.sin(collider.turn) + dz * Math.cos(collider.turn);
+    return Math.max(0, Math.hypot(Math.max(Math.abs(localX) - collider.straight, 0), localZ) - collider.radius);
+  }
+  if (collider.shape === 'd-table') {
+    const dx = x - collider.x, dz = z - collider.z;
+    const localX = dx * Math.cos(collider.turn) - dz * Math.sin(collider.turn);
+    const localZ = dx * Math.sin(collider.turn) + dz * Math.cos(collider.turn);
+    if (localZ < collider.rear) {
+      return Math.hypot(Math.max(Math.abs(localX) - collider.radius, 0), collider.rear - localZ);
+    }
+    return Math.max(0, Math.hypot(localX, localZ - collider.rear) - collider.radius);
+  }
+  return Math.hypot(Math.max(collider.x0 - x, 0, x - collider.x1), Math.max(collider.z0 - z, 0, z - collider.z1));
 }
 // Keep the rear-left slot bank and the left-center roulette in their current bays.
 // The other bays stay open for future games.
@@ -70,9 +90,60 @@ export const CASINO_MACHINES = Object.freeze(CASINO_SLOT_BANKS.flatMap((bank, ba
 // Keep one generous doorway near the entrance, so both zones remain reachable.
 export const CASINO_ZONE_WALL = Object.freeze({ x: -6.5, doorwayZ0: 8, doorwayZ1: 12 });
 export const CASINO_TABLES = Object.freeze([
-  // Keep only the table on the right; the two left-side tables are removed.
-  { x: 7.5, z: -0.5, turn: 0.18, felt: '#185347' },
+  // Move the hold'em table toward the rear counter and enlarge the reference model.
+  { x: 5.4, z: -6.5, turn: 0.18, scale: 1.75, kind: 'poker' },
 ]);
+export const CASINO_POKER_MODEL = 'models/crimson_holdem_table.glb';
+// Bounds include the five chairs after the table's 0.18-radian turn.
+export const CASINO_POKER_COLLIDER = Object.freeze({
+  x0: CASINO_TABLES[0].x - 3.9 * CASINO_TABLES[0].scale,
+  x1: CASINO_TABLES[0].x + 3.9 * CASINO_TABLES[0].scale,
+  z0: CASINO_TABLES[0].z - 1.8 * CASINO_TABLES[0].scale,
+  z1: CASINO_TABLES[0].z + 2.77 * CASINO_TABLES[0].scale,
+});
+const pokerTable = CASINO_TABLES[0];
+const pokerChairPositions = Object.freeze([
+  [-3.34, 0], [3.34, 0], [-1.38, 1.94], [0, 2.03], [1.38, 1.94],
+]);
+export const CASINO_POKER_COLLIDERS = Object.freeze([
+  Object.freeze({ shape: 'stadium', x: pokerTable.x, z: pokerTable.z, turn: pokerTable.turn,
+    straight: 1.64 * pokerTable.scale, radius: 1.22 * pokerTable.scale }),
+  ...pokerChairPositions.map(([localX, localZ]) => Object.freeze({
+    shape: 'circle',
+    x: pokerTable.x + (localX * Math.cos(pokerTable.turn) + localZ * Math.sin(pokerTable.turn)) * pokerTable.scale,
+    z: pokerTable.z + (-localX * Math.sin(pokerTable.turn) + localZ * Math.cos(pokerTable.turn)) * pokerTable.scale,
+    radius: 0.46 * pokerTable.scale,
+  })),
+]);
+export const CASINO_POKER_INTERACTION = Object.freeze({
+  kind: 'poker', x: pokerTable.x, z: pokerTable.z, footprint: CASINO_POKER_COLLIDERS,
+  r: 0.95, label: '포커 테이블 · 혼자 / 2~6명',
+});
+export const CASINO_BLACKJACK_TABLE = Object.freeze({
+  // The previous model's rightmost chair edge was x ≈ 19.04; keep it aligned as the model grows leftward.
+  x: 12.98, z: 6.2, turn: -0.12, scale: 1.5, kind: 'blackjack',
+});
+export const CASINO_BLACKJACK_MODEL = 'models/crimson_blackjack_table.glb';
+const blackjackTable = CASINO_BLACKJACK_TABLE;
+const blackjackChairAngles = Object.freeze([12, 42, 72, 108, 138, 168]);
+export const CASINO_BLACKJACK_COLLIDERS = Object.freeze([
+  Object.freeze({ shape: 'd-table', x: blackjackTable.x, z: blackjackTable.z, turn: blackjackTable.turn,
+    radius: 2.83 * blackjackTable.scale, rear: -0.91 * blackjackTable.scale }),
+  ...blackjackChairAngles.map((degrees) => {
+    const angle = degrees * Math.PI / 180;
+    const localX = 3.39 * Math.cos(angle) * blackjackTable.scale;
+    const localZ = (-0.89 + 3.39 * Math.sin(angle)) * blackjackTable.scale;
+    return Object.freeze({ shape: 'circle',
+      x: blackjackTable.x + localX * Math.cos(blackjackTable.turn) + localZ * Math.sin(blackjackTable.turn),
+      z: blackjackTable.z - localX * Math.sin(blackjackTable.turn) + localZ * Math.cos(blackjackTable.turn),
+      radius: 0.64 * blackjackTable.scale });
+  }),
+]);
+export const CASINO_BLACKJACK_INTERACTION = Object.freeze({
+  kind: 'blackjack', x: blackjackTable.x, z: blackjackTable.z,
+  footprint: CASINO_BLACKJACK_COLLIDERS, r: 0.95 * blackjackTable.scale,
+  label: '블랙잭 테이블 · 혼자 / 최대 6명',
+});
 const _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3(), _oPos = new THREE.Vector3(), _oLook = new THREE.Vector3();
 // C 홀 전체 보기: 입구 쪽 높은 곳에서 홀 전체를 내려다봄
 const OVERVIEW = { position: [0, 30, 31], target: [0, 0, -1.5] };
@@ -244,7 +315,8 @@ export class CasinoInterior {
     }
 
     this.buildZoneWall();
-    for (const table of CASINO_TABLES) this.buildTable(table);
+    for (const table of CASINO_TABLES) this.buildPokerTable(table);
+    this.buildBlackjackTable();
     // The rear bar is scenery for now; it does not claim to offer another game.
     box(6.8, 1.2, 1.2, '#8a4b36', 0, 0.6, -13.9, scene);
     box(7.2, 0.16, 1.3, '#e4b66d', 0, 1.25, -13.9, scene);
@@ -295,48 +367,36 @@ export class CasinoInterior {
       (doorwayZ0 + doorwayZ1) / 2, this.scene);
   }
 
-  buildTable({ x, z, turn = 0, felt = '#185347' }) {
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
-    group.rotation.y = turn;
-    this.scene.add(group);
-    const ellipse = (radius, height, y, color) => {
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 32), toonMat(color));
-      mesh.scale.set(1.36, 1, 0.82);
-      mesh.position.y = y;
-      mesh.castShadow = true;
-      group.add(mesh);
-      return mesh;
-    };
-    ellipse(1.35, 0.7, 0.42, '#74513d');
-    ellipse(2.25, 0.2, 0.85, '#d6ae65');
-    ellipse(2.12, 0.055, 0.98, felt);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.07, 8, 40), toonMat('#e8bc70'));
-    rim.rotation.x = Math.PI / 2;
-    rim.scale.set(1.36, 0.82, 1);
-    rim.position.y = 1.01;
-    group.add(rim);
-    for (const [px, pz, color] of [[-0.75, -0.35, '#f1d076'], [-0.35, -0.35, '#cb5557'], [0.05, -0.35, '#f1d076'], [0.85, 0.35, '#e8e7d8']]) {
-      const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.055, 12), toonMat(color));
-      chip.position.set(px, 1.04, pz);
-      group.add(chip);
-    }
-    for (const [sx, sz, turn] of [[-2.8, 0, -Math.PI / 2], [2.8, 0, Math.PI / 2], [-1.4, -1.75, 0], [1.4, -1.75, 0], [-1.4, 1.75, Math.PI], [1.4, 1.75, Math.PI]]) {
-      const chair = new THREE.Group();
-      chair.position.set(sx, 0, sz);
-      chair.rotation.y = turn;
-      group.add(chair);
-      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.17, 14), toonMat('#e9c484'));
-      seat.position.y = 0.46;
-      chair.add(seat);
-      box(0.78, 0.9, 0.18, '#2b7a75', 0, 0.93, -0.39, chair);
-      box(0.82, 0.14, 0.2, '#e9c484', 0, 1.4, -0.39, chair);
-      box(0.18, 0.44, 0.18, '#8a6647', 0, 0.22, 0, chair);
-    }
-    this.colliders.push({ x0: x - 4, x1: x + 4, z0: z - 2.8, z1: z + 2.8 });
-    this.spots.push({ kind: 'poker', x, z: z + 3.5, r: 1.6, label: '포커 테이블 · 혼자 / 2~6명' });
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .6), toonMat({ map: signTexture('TEXAS HOLD’EM', { w: 256, h: 64, bg: '#185347', fg: '#ffe7a5', size: 25 }) }));
-    label.rotation.x = -Math.PI / 2; label.position.set(0, 1.018, 0); group.add(label);
+  buildPokerTable({ x, z, turn = 0, scale = 1 }) {
+    this.colliders.push(...CASINO_POKER_COLLIDERS);
+    this.spots.push(CASINO_POKER_INTERACTION);
+    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${CASINO_POKER_MODEL}`).then(({ scene }) => {
+      scene.position.set(x, 0, z);
+      scene.rotation.y = turn;
+      scene.scale.setScalar(scale);
+      scene.traverse((part) => {
+        if (!part.isMesh) return;
+        part.castShadow = true;
+        part.receiveShadow = true;
+      });
+      this.scene.add(scene);
+    }).catch((error) => console.error('홀덤 테이블 GLB를 불러오지 못했어요', error));
+  }
+
+  buildBlackjackTable() {
+    this.colliders.push(...CASINO_BLACKJACK_COLLIDERS);
+    this.spots.push(CASINO_BLACKJACK_INTERACTION);
+    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${CASINO_BLACKJACK_MODEL}`).then(({ scene }) => {
+      scene.position.set(blackjackTable.x, 0, blackjackTable.z);
+      scene.rotation.y = blackjackTable.turn;
+      scene.scale.setScalar(blackjackTable.scale);
+      scene.traverse((part) => {
+        if (!part.isMesh) return;
+        part.castShadow = true;
+        part.receiveShadow = true;
+      });
+      this.scene.add(scene);
+    }).catch((error) => console.error('블랙잭 테이블 GLB를 불러오지 못했어요', error));
   }
 
   buildMachine() {
@@ -387,7 +447,7 @@ export class CasinoInterior {
 
   canWalk(x, z) {
     if (Math.abs(x) > CASINO_ROOM.halfX - 0.45 || z < -CASINO_ROOM.halfZ + 0.45 || z > CASINO_ROOM.halfZ - 0.1) return false;
-    return !this.colliders.some((c) => x > c.x0 - 0.35 && x < c.x1 + 0.35 && z > c.z0 - 0.35 && z < c.z1 + 0.35);
+    return !this.colliders.some((c) => casinoColliderDistance(c, x, z) < 0.35);
   }
 
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)

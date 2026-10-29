@@ -22,8 +22,8 @@ import jakarta.persistence.Version;
 /**
  * 게임 안의 플레이어(캐릭터). 계정 1개당 1명이다.
  *
- * <p>테이블 {@code players} (V1__foundation.sql). 레거시 데모 엔티티
- * {@code com.ssafy.seoulisland.player.Player}(테이블 {@code player})와는 다른 클래스다.
+ * <p>테이블 {@code players} (V1__foundation.sql). 옛 손님 데모용 테이블 {@code player} 와는 다르다
+ * (그 엔티티와 API 는 지웠고 테이블만 남아 있다).
  *
  * <p>{@code coinBalance} 는 빠른 조회용 현재값이고, 모든 변경 근거는
  * {@code coin_transactions} 원장에 남는다.

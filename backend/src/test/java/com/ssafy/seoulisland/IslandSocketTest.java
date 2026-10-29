@@ -30,7 +30,6 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
 
 import io.micrometer.core.instrument.MeterRegistry;
-import com.ssafy.seoulisland.player.PlayerService;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -45,9 +44,6 @@ class IslandSocketTest {
 
     @Autowired
     JsonMapper mapper;
-
-    @Autowired
-    PlayerService players;
 
     final List<Client> clients = new ArrayList<>();
 
@@ -279,7 +275,7 @@ class IslandSocketTest {
     @Test
     void 회원은_보낸_playerId와_이름을_무시하고_세션_이름으로_들어오며_다른_창으로_들어오면_예전_창은_나간다() throws Exception {
         // 남의 레거시 주민 번호를 보내도 그 사람 이름·모습으로 바뀌지 않는다
-        long victim = players.login("피해자", Map.of("type", "bear", "shirt", "#7bc8f6")).id();
+        long victim = 1L;
         ApiClient api = new ApiClient(port);
         String cookie = api.newSession();
         String nickname = api.send("GET", "/api/v1/me", null, cookie).child("player").get("nickname").toString();
@@ -301,7 +297,7 @@ class IslandSocketTest {
 
     @Test
     void 손님이_남의_playerId를_보내도_그_주민으로_들어오지_못하고_그_주민을_내보내지도_못한다() throws Exception {
-        long id = players.login("파하", Map.of("type", "bear", "shirt", "#7bc8f6")).id();
+        long id = 1L;
 
         Client first = new Client().open();
         first.send(Map.of("t", "hello", "playerId", id, "name", "첫손님", "look", Map.of("type", "cat")));

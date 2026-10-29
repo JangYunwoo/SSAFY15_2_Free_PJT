@@ -84,7 +84,6 @@ test('member economy never falls back and member data lives on the server', asyn
   assert.equal(await save.spend(10, 'taxi'), false);
   assert.equal(await save.stamp('nightView', 50), 0);
   assert.equal((await save.buy('anything')).ok, false);
-  assert.equal((await save.sell('anything')).ok, false);
   assert.equal((await save.changeLook({ eyes: 'other' }, 'clinic')).ok, false);
   assert.equal(save.data.coins, 100);
   save.savePosition(33, -8, 1);

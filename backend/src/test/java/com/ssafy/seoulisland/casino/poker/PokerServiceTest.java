@@ -24,9 +24,11 @@ class PokerServiceTest {
         var b=player();when(island.atPokerCasino(b.accountId())).thenReturn(true);service.join(b,t.id);service.join(b,t.id);assertThat(t.seats).hasSize(2);
         service.leave(a,t.id);service.create(a,"새 방");UUID current=service.membership.get(a.playerId());service.leave(a,t.id);assertThat(service.membership.get(a.playerId())).isEqualTo(current);
     }
-    @Test void disconnectedPlayersAreFoldedAndEmptyRoomsRemoved(){
+    @Test void disconnectedPlayersKeepTheirSeatUntilTheHandEndsThenEmptyRoomsClose(){
         var a=player();var t=create(a);var b=player();when(island.atPokerCasino(b.accountId())).thenReturn(true);service.join(b,t.id);
-        service.action(a,t.id,t.revision,"start",null);service.seen.put(a.playerId(),0L);service.tick();assertThat(t.host).isEqualTo(b.playerId());assertThat(t.phase).isEqualTo("showdown");
+        service.action(a,t.id,t.revision,"start",null);service.seen.put(a.playerId(),0L);service.tick();
+        assertThat(service.membership.get(a.playerId())).isEqualTo(t.id);
+        t.phase="showdown";service.tick();assertThat(t.host).isEqualTo(b.playerId());
         service.seen.put(b.playerId(),0L);service.tick();assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();
     }
     @Test void soloRoomHasTwoBotsIsPrivateAndCleansUpWhenHumanLeaves(){
@@ -39,8 +41,29 @@ class PokerServiceTest {
         service.create(a,"재시도",true);assertThat(service.rooms).hasSize(1);
         service.leave(a,id);assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();assertThat(service.seen).isEmpty();
     }
-    @Test void abandonedSoloRoomDoesNotSurviveWithOnlyBots(){
+    @Test void abandonedSoloRoomFinishesBeforeTheOnlyHumanLeaves(){
         var a=player();when(island.atPokerCasino(a.accountId())).thenReturn(true);service.create(a,"",true);service.seen.put(a.playerId(),0L);service.tick();
+        assertThat(service.rooms).hasSize(1);
+        service.rooms.values().iterator().next().phase="showdown";service.tick();
         assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();assertThat(service.seen).isEmpty();
+    }
+    @Test void aClosedWindowLeavesAfterTheHandButReopeningKeepsTheSeat(){
+        var host=player();var table=create(host);var guest=player();
+        when(island.atPokerCasino(guest.accountId())).thenReturn(true);service.join(guest,table.id);
+        service.state(host,table.id,"host-window");service.state(guest,table.id,"guest-window");
+        service.action(host,table.id,table.revision,"start",null);
+        service.closeWindow(host,table.id,"host-window");
+        service.tick();
+        assertThat(service.membership.get(host.playerId())).isEqualTo(table.id);
+        assertThat(table.member(host.playerId()).left).isFalse();
+
+        service.state(host,table.id,"reopened-window");
+        service.closeWindow(host,table.id,"host-window"); // stale close must not close the new window
+        table.phase="showdown";service.tick();
+        assertThat(service.membership.get(host.playerId())).isEqualTo(table.id);
+
+        service.closeWindow(host,table.id,"reopened-window");service.tick();
+        assertThat(service.membership).doesNotContainKey(host.playerId());
+        assertThat(service.membership.get(guest.playerId())).isEqualTo(table.id);
     }
 }

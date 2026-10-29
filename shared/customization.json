@@ -28,7 +28,7 @@
       "id": "overalls_denim",
       "kind": "bottom",
       "name": "청멜빵",
-      "price": 520,
+      "price": 800,
       "style": "overalls",
       "colors": [
         "#2f4a72",
@@ -41,7 +41,7 @@
       "id": "jacket_brown",
       "kind": "top",
       "name": "갈색 재킷",
-      "price": 650,
+      "price": 1000,
       "style": "jacket",
       "colors": [
         "#a8743f",
@@ -53,7 +53,7 @@
       "id": "dress_pink",
       "kind": "top",
       "name": "분홍 원피스",
-      "price": 580,
+      "price": 900,
       "style": "dress",
       "colors": [
         "#ff9fb8"
@@ -153,7 +153,7 @@
       "id": "padding_brown",
       "kind": "top",
       "name": "갈색 숏패딩",
-      "price": 850,
+      "price": 1500,
       "style": "puffer",
       "colors": [
         "#5b3626",
@@ -189,7 +189,7 @@
       "id": "jacket_tailored_black",
       "kind": "top",
       "name": "블랙 테일러드 자켓 (여)",
-      "price": 700,
+      "price": 1200,
       "style": "tailored",
       "colors": [
         "#23252e",
@@ -201,7 +201,7 @@
       "id": "suit_jacket_black",
       "kind": "top",
       "name": "블랙 정장 자켓 (남)",
-      "price": 750,
+      "price": 1200,
       "style": "suitjacket",
       "colors": [
         "#23252e",
@@ -249,7 +249,7 @@
       "id": "necklace_gold_chain",
       "kind": "acc",
       "name": "골드 체인 목걸이",
-      "price": 550,
+      "price": 3000,
       "style": "goldchain",
       "colors": [
         "#e6b443",
@@ -272,7 +272,7 @@
       "id": "bow_white_big",
       "kind": "hat",
       "name": "큰 흰 리본",
-      "price": 300,
+      "price": 800,
       "style": "bigbow",
       "colors": [
         "#ffffff",
@@ -284,7 +284,7 @@
       "id": "beanie_cat_beige",
       "kind": "hat",
       "name": "베이지 고양이귀 퍼 비니",
-      "price": 450,
+      "price": 900,
       "style": "catbeanie",
       "colors": [
         "#dcc6a4",
@@ -296,7 +296,7 @@
       "id": "beanie_cat_stripe",
       "kind": "hat",
       "name": "흑백 줄무늬 고양이귀 비니",
-      "price": 450,
+      "price": 900,
       "style": "stripecat",
       "colors": [
         "#fbfbf8",
@@ -308,7 +308,7 @@
       "id": "beanie_bunny_pink",
       "kind": "hat",
       "name": "연분홍 리본 토끼귀 비니",
-      "price": 480,
+      "price": 900,
       "style": "bunnybeanie",
       "colors": [
         "#f8ccd7",
@@ -491,7 +491,7 @@
       "id": "beanie_bear_pink",
       "kind": "hat",
       "name": "연분홍 곰돌이 모자",
-      "price": 480,
+      "price": 900,
       "style": "bearbeanie",
       "colors": [
         "#f6c3cf",
@@ -1282,7 +1282,7 @@
       "id": "bag_apple",
       "kind": "bag",
       "name": "사과 크로스백",
-      "price": 520,
+      "price": 1000,
       "style": "applebag",
       "colors": [
         "#ffffff",
@@ -1296,7 +1296,7 @@
       "id": "costume_shrimp",
       "kind": "top",
       "name": "새우튀김 옷",
-      "price": 900,
+      "price": 3500,
       "style": "shrimp",
       "colors": [
         "#f3b73a",
@@ -1399,7 +1399,7 @@
       "id": "knit_white_over",
       "kind": "top",
       "name": "화이트 오버핏 니트",
-      "price": 480,
+      "price": 800,
       "style": "vknit",
       "colors": [
         "#f6f3ea",
@@ -1413,7 +1413,7 @@
       "id": "jacket_beige_shirt",
       "kind": "top",
       "name": "베이지 자켓",
-      "price": 650,
+      "price": 1000,
       "style": "shirtjacket",
       "colors": [
         "#d8c19c",
@@ -1427,7 +1427,7 @@
       "id": "zipup_black_over",
       "kind": "top",
       "name": "블랙 오버핏 후드집업",
-      "price": 550,
+      "price": 800,
       "style": "zipover",
       "colors": [
         "#23262e",
@@ -1578,7 +1578,7 @@
       "id": "bag_mackerel",
       "kind": "bag",
       "name": "고등어 크로스백",
-      "price": 550,
+      "price": 1000,
       "style": "mackerelbag",
       "colors": [
         "#2f5487",
@@ -1887,7 +1887,7 @@
       "patch": {
         "hairStyle": "long"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
@@ -1897,7 +1897,7 @@
       "patch": {
         "hairStyle": "ponytail"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
@@ -1907,7 +1907,7 @@
       "patch": {
         "hairStyle": "curly"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
@@ -1917,7 +1917,7 @@
       "patch": {
         "hairStyle": "bubble"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
@@ -1927,7 +1927,7 @@
       "patch": {
         "hairStyle": "wavy"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
@@ -1937,7 +1937,7 @@
       "patch": {
         "hairStyle": "wavyFull"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
@@ -1947,7 +1947,7 @@
       "patch": {
         "hairStyle": "longStraight"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
@@ -1957,7 +1957,7 @@
       "patch": {
         "hairStyle": "rollcurl"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {

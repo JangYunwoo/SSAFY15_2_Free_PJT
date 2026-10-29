@@ -223,8 +223,8 @@ export class Others {
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
-      // 차를 탄 주민도 보인다: 운전자는 운전석(보내 온 자리 그대로), 동승자는 운전자 차 조수석 · 운전자와 같은 높이
-      r.av.setRiderHidden(false);
+      // 운전자는 운전석에 보이고, 동승자는 숨긴다. 위치는 이름표·미니맵·거리 계산용으로 계속 차를 따라간다.
+      r.av.setRiderHidden(!!r.on);
       const driver = r.on ? this.list.get(r.on) : null;
       const ownDriverCar = r.on === this.me.id ? localCar : null;
       const driverCar = ownDriverCar || driver?.frameCar;
@@ -264,8 +264,8 @@ export class Others {
       const shownName = (r.away ? '💤 ' : '') + heart + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
-      // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
-      this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!room);
+      // 동승자 이름은 운전자 이름표·동승 HUD에서만 보여 주고 별도 이름표는 숨긴다.
+      this.placeTag(r.tag, root.position, camera, root.visible && !r.on, now, me, !!room);
     }
     if (this.me.tag) {
       const assignedTitle = racingTitleOf(this.me.name);

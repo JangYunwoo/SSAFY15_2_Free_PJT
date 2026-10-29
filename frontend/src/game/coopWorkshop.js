@@ -3,7 +3,7 @@ import { Avatar, defaultLook } from './character.js';
 import { toonMat } from './toon.js';
 import { buildCoopDome } from './coopDome.js';
 import { constructionView, holdProgress } from './coopRules.js';
-import { roomPoint, serverPoint, workshopActions, workshopTarget, workshopWaypoint, workshopStep, WORKSHOP_SPAWN } from './coopWorkshopRules.js';
+import { roomPoint, serverPoint, workshopActions, workshopActivity, workshopTarget, workshopWaypoint, workshopStep, WORKSHOP_SPAWN } from './coopWorkshopRules.js';
 import { buildWorkshopScenery } from './coopWorkshopScenery.js';
 import { completionCamera } from './coopCompletionCamera.js';
 
@@ -94,7 +94,8 @@ export class CoopWorkshop {
   }
   update(dt,t,keys,online=true,stick=null) {
     const p=this.player.position,s=this.session;
-    const active=online&&s.phase!=='CELEBRATE'&&['WAITING','READY','PLAYING'].includes(s.status);
+    const now=Date.now()+this.offset;
+    const activity=workshopActivity(s,now,online),active=activity.canMove;
     let dx=active?Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')):0;
     let dz=active?Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')):0;
     if(active&&stick){dx=stick.x;dz=stick.y;}
@@ -106,8 +107,8 @@ export class CoopWorkshop {
     this.avatar.animate(dt,t,{moving,yaw:work?Math.atan2(-p.x,-2.8-p.z):this.yaw,work});
     if(active&&t-this.sentAt>.1){this.sentAt=t;this.send({t:'coop.move',sessionId:s.sessionId,...serverPoint(s,p),yaw:this.yaw});}
     for(const[id,r]of this.people){const moving=r.av.root.position.distanceTo(r.target)>.06;r.av.root.position.lerp(r.target,1-Math.exp(-dt*14));const work=s.slots?.some(slot=>slot.by===id);r.av.animate(dt,t,{moving,yaw:r.yaw,work});}
-    const now=Date.now()+this.offset,view=constructionView(s,now);
-    const touring=(s.status==='FINISHED'&&s.outcome==='SUCCESS'||s.phase==='CELEBRATE')&&view.complete;
+    const view=constructionView(s,now);
+    const touring=activity.touring&&view.complete;
     // 작업 지점은 섬 좌표 기준으로 전달하고 전체 그룹을 4배 확대한다.
     this.dome.update(view.progress,view.working,t,view.complete,(s.slots||[]).map(slot=>({x:slot.x-s.siteX,z:slot.z-s.siteZ})),view.roofProgress,view.boosted);
     this.pads.forEach((pad,i)=>pad.userData.fill.scale.setScalar(Math.max(.001,s.phase==='ROOF'?s.roofProgress||0:holdProgress(s.slots[i],this.offset))));
@@ -136,7 +137,7 @@ export class CoopWorkshop {
       const direction=this.camera.getWorldDirection(new THREE.Vector3());
       this.tourState={angle:Math.atan2(this.camera.position.x,this.camera.position.z+.65*scale),position:this.camera.position.clone(),target:direction.multiplyScalar(35).add(this.camera.position)};
     }
-    const elapsed=Math.max(0,(now-(this.session.resetAt-6000))/1000),state=this.tourState;
+    const elapsed=Math.max(0,(now-((this.session.tourEndsAt||this.session.resetAt)-6000))/1000),state=this.tourState;
     const pose=completionCamera(elapsed,this.camera.aspect,state.angle,scale);
     const blend=Math.min(1,elapsed/.55),ease=blend*blend*(3-2*blend);
     this.camera.position.copy(state.position).lerp(new THREE.Vector3(pose.x,pose.y,pose.z),ease);

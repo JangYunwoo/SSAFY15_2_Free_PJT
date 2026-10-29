@@ -2234,6 +2234,10 @@ body:has(#garage) #phoneBtn { display: none; }
 .survival-ranking-content .btn-row{margin:0;gap:8px}
 .phone-body .survival-ranking-row{gap:6px;padding:10px 2px;font-size:13px}
 @media(max-width:540px){.survival-ranking-overlay{padding:10px}.survival-ranking-panel{padding:18px;max-height:calc(100dvh - 20px)}.survival-ranking-row{gap:8px;font-size:13px}.survival-ranking-heading h2{font-size:21px}}
+.coop-build-stages{display:flex;flex-wrap:wrap;gap:5px;list-style:none;padding:0;margin:8px 0;font-size:11px;line-height:1.5}
+.coop-build-stages li{padding:3px 7px;border-radius:8px;background:rgba(110,100,75,.1);opacity:.65}
+.coop-build-stages li.current{background:#f5db83;color:#58451b;font-weight:bold;opacity:1}
+.coop-build-stages li.done{background:#d7e9b8;color:#456232;opacity:1}
 
 /* 🧺 농부의마켓 부스 사기 · 팔기 (MarketBooth.jsx) */
 .market-booth { display: flex; flex-direction: column; gap: 10px; }

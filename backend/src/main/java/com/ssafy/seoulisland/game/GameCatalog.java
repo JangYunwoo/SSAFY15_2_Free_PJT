@@ -122,12 +122,4 @@ public final class GameCatalog {
     public static Map<String, Game> all() {
         return GAMES;
     }
-
-    /** 처음 한 번만 받는 도장과 보상 냥 */
-    public static int stampReward(String stampId) {
-        return switch (stampId) {
-            case "nightView" -> 50;
-            default -> throw ApiException.badRequest("없는 도장이에요: " + stampId);
-        };
-    }
 }
