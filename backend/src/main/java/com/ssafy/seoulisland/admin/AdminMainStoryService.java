@@ -31,6 +31,7 @@ public class AdminMainStoryService {
     }
 
     public record RestartRequest(Integer chapter, String reason) {}
+    public record StatusRequest(Boolean active, String reason) {}
 
     @Transactional(readOnly = true)
     public Map<String, Object> state(UUID playerId) {
@@ -159,11 +160,8 @@ public class AdminMainStoryService {
                     rs.getTimestamp("completed_at") == null ? null : rs.getTimestamp("completed_at").toInstant()))
                 .optional().orElseThrow(() -> new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다."));
 
+        // 아직 도달하지 않은 차수도 관리자가 바로 켤 수 있음 (QA · 운영): 도달 최고 차수도 함께 올림 · 건너뛴 차수 보상은 주지 않음
         int chapter = input.chapter();
-        if (chapter > before.maxReachedChapter()) {
-            throw new ApiProblem(409, "STORY_CHAPTER_NOT_REACHED", "아직 도달하지 않은 차수로 재시작할 수 없습니다.",
-                    Map.of("requestedChapter", chapter, "maxReachedChapter", before.maxReachedChapter()));
-        }
 
         int deletedSteps = db.sql("""
                 DELETE FROM main_story_step_completions
@@ -187,9 +185,10 @@ public class AdminMainStoryService {
         Instant restartedAt = db.sql("""
                 UPDATE main_story_progress
                    SET status='ACTIVE',current_chapter=?,current_step=?,consecutive_failures=0,assist_level=0,
+                       max_reached_chapter=GREATEST(max_reached_chapter,?),
                        started_at=now(),completed_at=NULL,updated_at=now()
                  WHERE player_id=? RETURNING started_at
-                """).params(chapter, START_STEPS.get(chapter), playerId)
+                """).params(chapter, START_STEPS.get(chapter), chapter, playerId)
                 .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
 
         Map<String, Object> previousState = previousState(before);
@@ -212,6 +211,38 @@ public class AdminMainStoryService {
         result.put("deletedStepCompletions", deletedSteps);
         result.put("deletedAcknowledgements", deletedAcknowledgements);
         result.put("deletedCompletionRecords", deletedSteps + deletedAcknowledgements);
+        result.put("mainStory", state(playerId));
+        return result;
+    }
+
+    /** 메인 미션 켜기(ACTIVE) · 끄기(PAUSED). 완료한 스토리는 바꾸지 않음 · 진행 기록은 그대로 */
+    @Transactional
+    public Map<String, Object> setActive(UUID adminPlayerId, UUID playerId, StatusRequest input, String ip) {
+        if (input == null || input.active() == null) {
+            throw new ApiProblem(400, "INVALID_STORY_STATUS", "켜기 · 끄기를 선택해 주세요.");
+        }
+        String reason = input.reason() == null ? "" : input.reason().strip();
+        if (reason.isEmpty() || reason.length() > 500) {
+            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
+        }
+        String before = db.sql("SELECT status FROM main_story_progress WHERE player_id=? FOR UPDATE").param(playerId)
+                .query(String.class).optional()
+                .orElseThrow(() -> new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다."));
+        if ("COMPLETED".equals(before)) {
+            throw new ApiProblem(409, "MAIN_STORY_COMPLETED", "이미 끝난 메인 스토리예요. 차수를 골라 다시 시작해 주세요.");
+        }
+        String next = input.active() ? "ACTIVE" : "PAUSED";
+        db.sql("UPDATE main_story_progress SET status=?,updated_at=now() WHERE player_id=?").params(next, playerId).update();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("operation", "MAIN_STORY_STATUS");
+        payload.put("playerId", playerId.toString());
+        payload.put("previousStatus", before);
+        payload.put("status", next);
+        audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_STATUS", "PLAYER", playerId.toString(),
+                reason, payload, null, ip));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("playerId", playerId);
+        result.put("previousStatus", before);
         result.put("mainStory", state(playerId));
         return result;
     }
