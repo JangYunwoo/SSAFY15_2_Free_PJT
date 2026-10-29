@@ -53,7 +53,7 @@ export class BattleMultiplayerView{
       const launch=el('div',null,'battle-multi-launch'),quick=el('section',null,'battle-multi-quick');
       const quickButton=this.requestButton(COPY.quick,'quick',this.callbacks.onQuickMatch);quickButton.classList.add('is-primary');quickButton.setAttribute('aria-label',COPY.quick);
       const mascot=el('img',null,'battle-multi-mascot');mascot.src='/battle-assets/ui/match-mascot-a.png';mascot.alt='';mascot.width=170;mascot.height=180;mascot.decoding='async';
-      const quickCopy=el('span',null,'battle-multi-quick-copy');quickCopy.append(el('strong',COPY.quick),el('span','4~8명 · 빈손 출발'),el('small','총과 탄약은 경기장에서 찾아요'));
+      const quickCopy=el('span',null,'battle-multi-quick-copy');quickCopy.append(el('strong',COPY.quick),el('span','2~8명 · 빈손 출발'),el('small','총과 탄약은 경기장에서 찾아요'));
       quickButton.replaceChildren(mascot,quickCopy);quick.append(quickButton);
       const together=el('section',null,'battle-multi-together');together.append(el('h3','친구들과 함께'),el('p','같은 대기실로 모여 한 판 즐겨요.'));
       const togetherActions=el('div',null,'battle-multi-actions'),create=button(COPY.create,()=>this.openCreate()),join=button(COPY.join,()=>this.openJoin());create.setAttribute('aria-label',COPY.create);join.setAttribute('aria-label',COPY.join);create.dataset.request='open-create';join.dataset.request='open-join';togetherActions.append(create,join);together.append(togetherActions);launch.append(quick,together);this.root.append(launch);
@@ -73,7 +73,7 @@ export class BattleMultiplayerView{
     for(const room of summaries){
       let row=this.roomRows.get(room.id);
       if(!row){const item=el('li'),art=el('img',null,'battle-multi-room-art'),copy=el('div'),name=el('strong'),detail=el('p'),join=this.requestButton('참가','join-'+room.id,this.callbacks.onJoinRoom,room.id);art.src='/battle-assets/ui/category_rifle_128.png';art.alt='';art.width=art.height=56;join.setAttribute('aria-label',room.name+' 참가');copy.append(name,detail);item.append(art,copy,join);row={element:item,name,detail,join};this.roomRows.set(room.id,row);this.roomList.append(item);}
-      text(row.name,room.name);text(row.detail,`${room.count}/${room.capacity}명 · ${room.lobbyMode==='custom'?'방장 시작':'자동 매칭'}`);row.join.dataset.unavailable=String(room.count>=room.capacity||loading);row.join.setAttribute('aria-label',room.name+' 참가');text(row.join,room.count>=room.capacity?'정원 가득':'참가');
+      text(row.name,room.name);text(row.detail,`${room.count}/${room.capacity}명 · 전원 준비 후 방장 시작`);row.join.dataset.unavailable=String(room.count>=room.capacity||loading);row.join.setAttribute('aria-label',room.name+' 참가');text(row.join,room.count>=room.capacity?'정원 가득':'참가');
     }
     text(this.roomCount,loading?'대기실을 확인하고 있어요.':`참가 가능한 공개 대기실 ${summaries.length}개`);
     this.emptyNode.hidden=summaries.length>0;text(this.emptyNode,loading?'연결을 확인하는 중입니다.':'아직 열린 방이 없어요. 빠른 매칭을 시작하거나 첫 방을 만들어 보세요.');
@@ -96,8 +96,8 @@ export class BattleMultiplayerView{
     text(this.roomName,m.name);text(this.roomMeta,`${m.custom?(m.visibility==='private'?'초대 전용 방':'공개 방'):'빠른 매칭'} · ${m.minPlayers}~${m.capacity}명`);
     this.codeRegion.hidden=!m.code;if(this.codeInput.value!==m.code)this.codeInput.value=m.code;
     const status=battleConnectionCopy(connection,m.graceSeconds);this.connectionNode.dataset.connection=status.kind;text(this.connectionLabel,status.label);text(this.connectionDetail,status.detail);this.reconnectButton.hidden=status.kind!=='offline';
-    text(this.rosterCount,`참가자 ${m.players.length}/${m.capacity}`);text(this.readyCount,m.custom?`준비 ${m.ready}/${m.players.length}명`:`연결 ${m.connected}/${m.players.length}명`);
-    this.renderPlayers(m);text(this.startReason,m.startReason);this.readyButton.hidden=!m.custom;this.readyButton.dataset.unavailable=String(!m.canReady);text(this.readyButton,m.me?.ready?COPY.unready:COPY.ready);this.readyButton.setAttribute('aria-pressed',String(!!m.me?.ready));
+    text(this.rosterCount,`참가자 ${m.players.length}/${m.capacity}`);text(this.readyCount,`준비 ${m.ready}/${m.players.length}명`);
+    this.renderPlayers(m);text(this.startReason,m.startReason);this.readyButton.hidden=false;this.readyButton.dataset.unavailable=String(!m.canReady);text(this.readyButton,m.me?.ready?COPY.unready:COPY.ready);this.readyButton.setAttribute('aria-pressed',String(!!m.me?.ready));
     this.readyButton.classList.toggle('is-primary',!m.me?.ready);
     this.startButton.hidden=!m.isHost;this.startButton.dataset.unavailable=String(!m.canStart);text(this.startButton,m.waiting?COPY.start:'경기 준비 중');this.syncBusy();this.syncError();
   }
@@ -105,7 +105,7 @@ export class BattleMultiplayerView{
     const ids=new Set(m.players.map(p=>p.id));for(const [id,row]of this.playerRows)if(!ids.has(id)){row.element.remove();this.playerRows.delete(id);}
     for(const p of m.players){let row=this.playerRows.get(p.id);if(!row){const item=el('li'),avatar=el('canvas',null,'battle-multi-avatar'),copy=el('div'),name=el('strong'),role=el('span',null,'battle-multi-role'),status=el('span',null,'battle-multi-player-status');avatar.width=avatar.height=128;avatar.setAttribute('aria-hidden','true');copy.append(name,role);item.append(avatar,copy,status);row={element:item,avatar,name,role,status};this.playerRows.set(p.id,row);this.roster.append(item);}
       const look=JSON.stringify(p.look||{});if(row.look!==look){drawPortrait(p.look,row.avatar);row.look=look;}text(row.name,p.name);text(row.role,[p.id===m.you?'나':'',p.id===m.host?'방장':''].filter(Boolean).join(' · '));
-      text(row.status,battleLobbyPlayerStatus(p,m.custom));row.element.dataset.ready=String(p.ready);row.element.dataset.connected=String(p.connected);row.element.dataset.self=String(p.id===m.you);
+      text(row.status,battleLobbyPlayerStatus(p));row.element.dataset.ready=String(p.ready);row.element.dataset.connected=String(p.connected);row.element.dataset.self=String(p.id===m.you);
     }
     const open=Math.max(0,m.capacity-m.players.length);
     for(let i=0;i<Math.max(open,this.emptySlots.length);i++){

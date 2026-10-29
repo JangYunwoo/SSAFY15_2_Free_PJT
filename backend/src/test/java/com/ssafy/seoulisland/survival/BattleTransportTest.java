@@ -59,6 +59,8 @@ class BattleTransportTest {
             HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
             for(int i=0;i<4;i++){Inbox box=new Inbox();inboxes.add(box);WebSocket socket=http.newWebSocketBuilder().header("X-Test-Player","p"+i).header("Origin","http://localhost").buildAsync(url,box).get(5,TimeUnit.SECONDS);sockets.add(socket);JsonNode welcome=box.take(mapper);assertThat(welcome.path("room").path("you").asText()).isEqualTo(people.get(i).playerId().toString());}
             var r=service.room(roomId);synchronized(r){r.lastBroadcast=System.currentTimeMillis()+5_000;}
+            for(WebSocket socket:sockets)socket.sendText("{\"t\":\"ready\",\"ready\":true}",true).join();
+            long readyDeadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);while(!r.canStart()&&System.nanoTime()<readyDeadline)Thread.sleep(10);
             sockets.getFirst().sendText("{\"t\":\"start\"}",true).join();
             long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
             while(r.phase.equals("waiting")&&System.nanoTime()<deadline){service.tick();Thread.sleep(10);}

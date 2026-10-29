@@ -10,7 +10,7 @@ export function battleConnectionModel({connection='connecting',lostAt=0,now=Date
 export function battleRoundStatus(room,me){
   if(!room)return '멀티플레이 · 총 제작 · 연습';
   const players=room.players||[];
-  if(room.phase==='waiting')return `${room.roomName||'빠른 매칭'} · 참가 ${players.length}/${room.maxPlayers||8}명${room.lobbyMode==='custom'?` · 준비 ${room.readyCount||0}/${players.length}명`:''}`;
+  if(room.phase==='waiting')return `${room.roomName||'빠른 매칭'} · 참가 ${players.length}/${room.maxPlayers||8}명 · 준비 ${room.readyCount||0}/${players.length}명`;
   if(room.phase==='countdown')return `경기 시작까지 ${Math.max(1,Math.ceil(room.countdown||0))}초`;
   if(room.phase==='finished')return `경기 종료${me?.placement>0?' · '+me.placement+'위':''}`;
   return `${room.practice?'BOT 연습':'멀티플레이'} · 생존 ${players.filter(p=>p.alive).length}명 · ${Math.floor(room.elapsed||0)}초${me&&!me.alive?' · 관전':''}`;

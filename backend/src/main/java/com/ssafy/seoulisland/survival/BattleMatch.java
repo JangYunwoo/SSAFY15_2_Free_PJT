@@ -20,7 +20,7 @@ final class BattleMatch {
     int nextId,rosterVersion;
     final Set<Integer> supplies=new HashSet<>();
     final List<double[]> zoneCenters=new ArrayList<>();
-    boolean practice;
+    boolean practice,manualStart;
     String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode;
     String difficulty="normal";
     BattleBots bots;
@@ -114,7 +114,7 @@ final class BattleMatch {
     }
     synchronized void attach(UUID id,String socket,long now){
         Fighter p=member(id);require(!p.left,"이미 퇴장했어요");require(p.connected()||now-p.detachedAt<30_000,"재접속 시간이 끝났어요");
-        p.socket=socket;p.detachedAt=0;stop(p);p.processedSeq=p.lastSeq;if(lobbyMode.equals("custom")&&phase.equals("waiting"))p.ready=false;rosterVersion++;
+        p.socket=socket;p.detachedAt=0;stop(p);p.processedSeq=p.lastSeq;if(manualStart&&phase.equals("waiting"))p.ready=false;rosterVersion++;
     }
     synchronized void detach(UUID id,String socket,long now){
         Fighter p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){p.socket=null;p.detachedAt=now;p.ready=false;stop(p);if(Objects.equals(host,id)&&(phase.equals("waiting")||phase.equals("countdown")))host=nextHost();rosterVersion++;}
@@ -127,12 +127,12 @@ final class BattleMatch {
     }
     UUID nextHost(){return players.values().stream().filter(p->!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.left).map(p->p.id).findFirst().orElse(null));}
     synchronized void ready(UUID id,boolean ready){Fighter p=member(id);require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 준비를 바꿀 수 있어요");if(p.ready!=ready){p.ready=ready;rosterVersion++;}}
-    boolean canStart(){return phase.equals("waiting")&&players.size()>=4&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!lobbyMode.equals("custom")||p.ready));}
+    boolean canStart(){int minimum=manualStart?2:4;return phase.equals("waiting")&&players.size()>=minimum&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!manualStart||p.ready));}
     String startReason(){
         if(!phase.equals("waiting"))return "이미 시작한 경기예요";
-        if(players.size()<4)return "4명 이상 모이면 시작할 수 있어요";
+        int minimum=manualStart?2:4;if(players.size()<minimum)return minimum+"명 이상 모이면 시작할 수 있어요";
         if(players.values().stream().anyMatch(p->!p.connected()||p.left))return "참가자의 연결을 기다리고 있어요";
-        if(lobbyMode.equals("custom")&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비를 완료하면 방장이 시작할 수 있어요";
+        if(manualStart&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비를 완료하면 방장이 시작할 수 있어요";
         return "방장이 경기를 시작할 수 있어요";
     }
     synchronized void start(long now){
@@ -270,7 +270,8 @@ final class BattleMatch {
     }
     synchronized void tick(long now){
         for(Fighter p:new ArrayList<>(players.values()))if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)leave(p.id,now);
-        if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<4||lobbyMode.equals("custom")&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
+        int minimum=manualStart?2:4;
+        if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<minimum||manualStart&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
             phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
         }
         if(phase.equals("countdown")&&now>=startsAt){phase="playing";lastStep=startsAt;}
@@ -417,7 +418,7 @@ final class BattleMatch {
         if(terminal)result.put("telemetry",me.telemetry.view(me,elapsed));
         result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
     }
-    Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"visibility",visibility,"minPlayers",4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}
+    Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}
     synchronized Object summary(){Map<String,Object> result=map("id",id,"name",roomName,"count",players.size(),"host",host,"created",created);result.putAll(lobbyDetails());return result;}
     static boolean visible(Fighter a,Fighter b){return BattleHitboxes.visiblePoint(a,b)!=null;}
     static boolean visibleProjectile(Fighter eye,Bullet b){return BattleRules.clearSight(new double[]{eye.x,BattleLocomotion.eye(eye),eye.z},new double[]{b.x,b.y,b.z},1-1e-9);}
