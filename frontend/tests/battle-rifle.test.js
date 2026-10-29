@@ -59,6 +59,16 @@ test('cosmetic particles have a hard budget, expire, and restart without leaked 
   feedback.dispose();assert.equal(scene.children.length,0);
 });
 
+test('expired combat particles reuse their mesh and material without growing the pool',()=>{
+  const scene=new THREE.Scene(),feedback=new BattleCombatFeedback(scene),position=new THREE.Vector3(),velocity=new THREE.Vector3(1,2,3);
+  feedback.add('spark',position,velocity,{color:'#ff0000',life:.1});
+  const first=feedback.active[0],mesh=first.mesh,material=mesh.material;
+  feedback.update(.2,performance.now());assert.equal(feedback.active.length,0);assert.equal(feedback.poolSize,1);
+  feedback.add('spark',position,velocity,{color:'#00ff00',life:.1});
+  assert.equal(feedback.active[0],first);assert.equal(feedback.active[0].mesh,mesh);assert.equal(feedback.active[0].mesh.material,material);assert.equal(material.color.getHexString(),'00ff00');assert.equal(feedback.poolSize,0);
+  feedback.clear();assert.equal(feedback.poolSize,1);feedback.dispose();assert.equal(feedback.poolSize,0);assert.equal(scene.children.length,0);
+});
+
 test('reduced motion disables muzzle light, brass ejection and camera roll', () => {
   const feedback=new BattleCombatFeedback(new THREE.Scene());feedback.reduced=true;
   feedback.shot(new THREE.Vector3(),0,{own:true,rifle:true});feedback.hurt();
