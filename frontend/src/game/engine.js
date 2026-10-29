@@ -2988,7 +2988,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
       const dealerExtra = kind === 'car_dealer' ? '매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.'
         : kind === 'furniture_shop' ? '목수 곰돌이에게 가구를 산 뒤 내 집에서 배치하세요.'
-        : kind === 'kimssafy' ? '김싸피에게 말을 걸어 궁금한 걸 직접 물어보세요.' : '';
+        : kind === 'kimssafy' ? '김싸피 앞에서 E → 대화창 입력칸에 질문을 쓰고 [말하기]' : '';
       toast(`${destinationName}까지 길을 안내해요${extra || dealerExtra ? ` · ${extra || dealerExtra}` : ''}`);
       // 선착장에서 배를 타면 섬 선착장까지 배 위 안내 → 내리면 섬 안 목적지(농부 · 카지노)까지 걸어서
       if (kind === 'farming' || kind === 'casino') {
