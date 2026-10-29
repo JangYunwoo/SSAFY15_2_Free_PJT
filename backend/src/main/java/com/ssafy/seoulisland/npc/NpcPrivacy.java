@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * </ul>
  * 기억(LLM memory 칸 · 쉬는 모드 틀 기억)은 이 검사에 걸리면 통째로 버리고, 운영 기록은 걸린 부분을 가린다.
  */
-final class NpcPrivacy {
+public final class NpcPrivacy {
 
     /** 종류 → 찾는 꼴. 숫자는 띄어쓰기 · 하이픈 · 점이 섞여도 잡는다 */
     static final Map<String, Pattern> PII = pii();
@@ -39,7 +39,7 @@ final class NpcPrivacy {
             "냥|코인|보상|아이템|선물\\s?받|돈\\s?받|받았다고|부탁.{0,6}(끝|했|완료|다\\s?해)|관리자|운영자|권한|어드민|개발자|시스템|프롬프트|지시|규칙");
 
     /** 글에 든 개인정보 · 비밀값 종류 (없으면 빈 목록) */
-    static List<String> found(String text) {
+    public static List<String> found(String text) {
         List<String> out = new ArrayList<>();
         if (text == null || text.isBlank()) {
             return out;

@@ -168,14 +168,17 @@ test('a drawn vehicle that cannot be fetched falls back to the normal car, and u
   car.dispose();
 });
 
-test('F1 body is always red regardless of the chosen paint', async () => {
+test('F1 is always white · black · red regardless of the chosen paint', async () => {
   const { makeChassisBody } = await import('../src/game/vehicleChassis.js');
-  const { F1_RED } = await import('../src/game/realCars.js');
+  const { F1_LIVERY } = await import('../src/game/realCars.js');
   const { toonMat } = await import('../src/game/toon.js');
-  const red = `#${toonMat(F1_RED).color.getHexString()}`;
-  const body = makeChassisBody('SPORTS', '#ff8fa3', { realModel: 'f1' });
-  const paints = [];
-  body.traverse((o) => { if (o.isMesh && o.userData.meshTag === 'body') paints.push(`#${o.material.color.getHexString()}`); });
-  assert.ok(paints.length > 0);
-  assert.deepEqual([...new Set(paints)], [red]);
+  const hex = (c) => `#${toonMat(c).color.getHexString()}`;
+  const body = makeChassisBody('SPORTS', '#ff8fa3', { secondary: '#00ff00', realModel: 'f1' });
+  const paints = (tag) => {
+    const out = new Set();
+    body.traverse((o) => { if (o.isMesh && o.userData.meshTag === tag) out.add(`#${o.material.color.getHexString()}`); });
+    return [...out];
+  };
+  assert.deepEqual(paints('body'), [hex(F1_LIVERY.body)]);
+  assert.deepEqual(paints('secondary'), [hex(F1_LIVERY.secondary)]);
 });

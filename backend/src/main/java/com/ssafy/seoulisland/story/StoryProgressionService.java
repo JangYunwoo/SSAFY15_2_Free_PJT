@@ -58,12 +58,31 @@ public class StoryProgressionService {
         switch (p.step()) {
             case "ARRIVE_GWANGHWAMUN" -> {
                 completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
-                setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
+                // 재회 대화(REUNION_TALK, 고정 대사 · 냥 보상 없음)로 이어진다. 이미 재회 대화를 마친 계정은 건너뛴다.
+                if (reunionDone(playerId)) {
+                    completeStep(playerId, 1, "REUNION_TALK", Map.of("via", "earlier"));
+                    setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
+                } else {
+                    setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "REUNION_TALK");
+                }
             }
             // 옛 왕복 단계(RETURN_*)에 머문 계정: 김싸피에게 말을 걸어도 reconcile 과 같은 이전을 한다.
             case "RETURN_AFTER_TOUR", "RETURN_AFTER_MAP", "RETURN_AFTER_LOCAL", "RETURN_WITH_DISCOVERY" -> reconcile(playerId);
             default -> { /* 수행 중인 과제는 대화만 보여 주고 상태를 건너뛰지 않는다. */ }
         }
+    }
+
+    /**
+     * 재회 대화를 마쳤다 (건너뛰기 포함, 프로필은 StoryProfileService 가 먼저 저장한다).
+     * REUNION_TALK 에 있는 활성 계정만 광화문 산책으로 넘긴다. 이미 1장 시작을 지난 계정의 단계는 바꾸지 않는다.
+     */
+    @Transactional
+    public void completedReunion(UUID playerId, boolean skipped) {
+        if (!features.mainStory()) return;
+        Progress p = progress(playerId);
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 1 || !"REUNION_TALK".equals(p.step())) return;
+        completeStep(playerId, 1, "REUNION_TALK", Map.of("skipped", skipped));
+        setStepIf(playerId, "REUNION_TALK", "TOUR_GWANGHWAMUN");
     }
 
     /** 이전 클라이언트 호환용 별칭. */
@@ -284,6 +303,12 @@ public class StoryProgressionService {
         // 초기 베타에서 조작 연습에 머문 계정도 자유 탐험의 첫 단계부터 이어 간다.
         if (p.chapter() == 1 && "LEARN_CONTROLS".equals(p.step())) {
             setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
+            p = progress(playerId);
+        }
+        // 멈춘 동안 재회 대화를 마친 계정(설정 · 옛 모달)도 다음 과제로 넘긴다.
+        if (p != null && p.chapter() == 1 && "REUNION_TALK".equals(p.step()) && reunionDone(playerId)) {
+            completeStep(playerId, 1, "REUNION_TALK", Map.of("via", "profile"));
+            setStepIf(playerId, "REUNION_TALK", "TOUR_GWANGHWAMUN");
             p = progress(playerId);
         }
         // 1장 김싸피 왕복(RETURN_*)은 없어졌다. 그 단계에 머문 계정은 다음 과제로 옮기고, 발견까지 마친 계정은 폰 보고로 1장을 끝낸다.
@@ -588,6 +613,7 @@ public class StoryProgressionService {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "광화문광장을 조금 더 둘러본 뒤 김싸피에게 돌아가 주세요.");
         }
     }
+    private boolean reunionDone(UUID id) { return db.sql("SELECT COALESCE((story->>'reunionDone')::boolean,false) FROM player_profiles WHERE player_id=?").param(id).query(Boolean.class).optional().orElse(false); }
     private boolean hasStep(UUID id, String step) { return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code=?)").params(id, step).query(Boolean.class).single(); }
     private boolean earnedDeliveryBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct

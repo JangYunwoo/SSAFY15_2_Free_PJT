@@ -19,18 +19,22 @@ test('construction and invitation mutations send session CSRF tokens', async () 
   }
 });
 
-test('POST sends session cookies without calling the unavailable CSRF endpoint', async () => {
+test('signup sends only credentials and nickname availability encodes the name', async () => {
   invalidateSession(); const requests = [];
   globalThis.fetch = async (url, options) => {
     requests.push({ url, ...options });
-    return response({ ok: true });
+    return response(url.includes('nickname-availability') ? { available: true } : { ok: true });
   };
-  await call('POST', '/auth/signup', { loginId: 'demo', password: 'password123', nickname: 'demo' });
+  const { authApi } = await import('../src/api/authApi.js');
+  await authApi.signup({ loginId: 'demo', password: 'password123' });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url, '/api/v1/auth/signup');
   assert.equal(requests[0].credentials, 'include');
   assert.equal(requests[0].headers['Content-Type'], 'application/json');
   assert.equal(requests[0].headers['X-CSRF-TOKEN'], undefined);
+  assert.deepEqual(JSON.parse(requests[0].body), { loginId: 'demo', password: 'password123' });
+  assert.deepEqual(await authApi.checkNickname('새 이름'), { available: true });
+  assert.equal(requests[1].url, '/api/v1/me/onboarding/nickname-availability?nickname=%EC%83%88%20%EC%9D%B4%EB%A6%84');
 });
 
 test('late old-session CSRF and 401 responses cannot affect the next account', async () => {
@@ -59,12 +63,11 @@ test('pending write key is reused for the same member and action, isolated other
 });
 
 
-test('signup matches the real server 20-character login, 8-character nickname and password limits', async () => {
+test('signup accepts login and password without a nickname; nickname is chosen in customization', async () => {
   const { checkSignup } = await import('../src/api/authApi.js');
-  const input = { loginId: 'a'.repeat(20), nickname: '주'.repeat(8), password: 'password123', password2: 'password123' };
+  const input = { loginId: 'a'.repeat(20), password: 'password123', password2: 'password123' };
   assert.equal(checkSignup(input), null);
   assert.equal(checkSignup({ ...input, loginId: 'a'.repeat(21) }).field, 'loginId');
-  assert.equal(checkSignup({ ...input, nickname: '주'.repeat(9) }).field, 'nickname');
   assert.equal(checkSignup({ ...input, password: 'p'.repeat(65) }).field, 'password');
   assert.equal(checkSignup({ ...input, password: '한'.repeat(25), password2: '한'.repeat(25) }).field, 'password');
 });
