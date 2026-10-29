@@ -362,7 +362,7 @@ class MvpPostgresTest {
         assertThat(catalog.get(0).path("objectiveConfig").path("targetCount").asInt()).isEqualTo(10);
         assertThat(u.call("GET","/collectibles",null,null,200).size()).isGreaterThanOrEqualTo(10);
         var legacy=anonymous.http.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/games")).GET().build(),HttpResponse.BodyHandlers.ofString());
-        assertThat(legacy.statusCode()).isEqualTo(200);
+        assertThat(legacy.statusCode()).isEqualTo(401); // 옛 손님 API 는 지웠다 — 기본 차단
     }
 
     @Test void fruit_collect_needs_the_server_island_position_next_to_the_fruit() throws Exception {

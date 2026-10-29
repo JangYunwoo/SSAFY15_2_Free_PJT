@@ -8,21 +8,15 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import com.ssafy.seoulisland.property.LegacyPropertyController;
 
 /**
- * 레거시 {@code /api} 데모 경로 전용 오류 처리. 형식은 {@code {status, message}} 그대로 둔다.
+ * {@code /api/v1} 밖에 남은 {@code /api/island}(섬 인원 수) 전용 오류 처리. 형식은 {@code {status, message}} 그대로 둔다.
  *
  * <p>{@code /api/v1} 과 {@code /internal/v1} 은 {@link ApiV1ExceptionHandler} 가
  * {@code {code, message, requestId, details}} 형식으로 처리한다. 두 형식이 섞이지 않도록
- * 이 advice 는 레거시 패키지로만 범위를 제한한다.
+ * 이 advice 는 island 패키지로만 범위를 제한한다. (옛 손님 데모 API 의 player · shop · record 컨트롤러는 지웠다)
  */
-@RestControllerAdvice(basePackages = {
-        "com.ssafy.seoulisland.player",
-        "com.ssafy.seoulisland.shop",
-        "com.ssafy.seoulisland.record",
-        "com.ssafy.seoulisland.island"
-}, assignableTypes = LegacyPropertyController.class)
+@RestControllerAdvice(basePackages = "com.ssafy.seoulisland.island")
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GlobalExceptionHandler {
 

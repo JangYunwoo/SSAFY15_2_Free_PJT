@@ -248,16 +248,6 @@ class AuthFlowTest {
         assertThat(gitLabAccounts.signIn("sameuser" + suffix).playerId()).isEqualTo(first.playerId());
     }
 
-    @Test
-    @DisplayName("레거시 /api 는 예전 오류 형식을 그대로 쓴다")
-    void 레거시_오류형식은_유지된다() {
-        Res rejected = send("POST", "/api/players", Map.of("nickname", " "), null);
-
-        assertThat(rejected.status()).isEqualTo(400);
-        assertThat(rejected.body()).containsKeys("status", "message");
-        assertThat(rejected.body()).doesNotContainKey("code");
-    }
-
     // --- 도우미 -------------------------------------------------------------
 
     private record Res(int status, Map<String, Object> body, String cookie, String setCookie) {

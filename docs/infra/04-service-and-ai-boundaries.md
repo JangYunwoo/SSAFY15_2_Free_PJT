@@ -29,7 +29,7 @@ AI 첫 공개 제외 역시 앞으로 구현·검증해야 할 운영 요구사�
 회원은 브라우저가 계산한 최고 기록을 `store` → `flush` → [프로필 PATCH](../../frontend/src/api/profileApi.js)를 거쳐 서버 DB에 저장한다.
 단, 회원의 싱글 결과에 대한 지갑 보상은 지급하지 않는다(`grantedCoins: 0`).
 게스트의 싱글 기록과 코인은 브라우저 메모리에만 있으며 새로고침하면 사라진다. `localStorage` 보관이 아니다.
-구형 [RecordController](../../backend/src/main/java/com/ssafy/seoulisland/record/RecordController.java) API는 남아 있지만 이 현재 프론트 호출 경로와 다르다.
+구형 손님 기록 API(`/api/players/{id}/records`, RecordController)는 지웠다.
 이를 근거로 일반 싱글까지 이미 서버가 점수·재화를 확정한다고 설명해서는 안 된다.
 
 ### 로그인 세션을 공유해도 맵 상태는 공유되지 않는다
