@@ -14,7 +14,7 @@ export class BattleMultiplayerView{
   }
   mount(screen,title){
     if(this.screen===screen&&this.root?.isConnected)return false;
-    this.closeDialogs();this.screen=screen;this.roomRows.clear();this.playerRows.clear();this.emptySlots=[];
+    this.closeDialogs();this.screen=screen;this.roomRows.clear();this.playerRows.clear();
     this.root=el('section',null,'battle-multiplayer battle-multiplayer-'+screen.split(':')[0]);this.root.dataset.screen=screen;this.root.setAttribute('aria-label',title);this.root.tabIndex=-1;
     this.root.onkeydown=event=>this.navigate(event,this.root);
     this.host.replaceChildren(this.root);this.watchGamepad();return true;
@@ -106,10 +106,6 @@ export class BattleMultiplayerView{
     for(const p of m.players){let row=this.playerRows.get(p.id);if(!row){const item=el('li'),avatar=el('canvas',null,'battle-multi-avatar'),copy=el('div'),name=el('strong'),role=el('span',null,'battle-multi-role'),status=el('span',null,'battle-multi-player-status');avatar.width=avatar.height=128;avatar.setAttribute('aria-hidden','true');copy.append(name,role);item.append(avatar,copy,status);row={element:item,avatar,name,role,status};this.playerRows.set(p.id,row);this.roster.append(item);}
       const look=JSON.stringify(p.look||{});if(row.look!==look){drawPortrait(p.look,row.avatar);row.look=look;}text(row.name,p.name);text(row.role,[p.id===m.you?'나':'',p.id===m.host?'방장':''].filter(Boolean).join(' · '));
       text(row.status,battleLobbyPlayerStatus(p));row.element.dataset.ready=String(p.ready);row.element.dataset.connected=String(p.connected);row.element.dataset.self=String(p.id===m.you);
-    }
-    const open=Math.max(0,m.capacity-m.players.length);
-    for(let i=0;i<Math.max(open,this.emptySlots.length);i++){
-      let slot=this.emptySlots[i];if(!slot){slot=el('li','참가자 대기','battle-multi-open-slot');slot.setAttribute('aria-hidden','true');this.emptySlots.push(slot);}slot.hidden=i>=open;this.roster.append(slot);
     }
   }
   openDialog(title,description){
