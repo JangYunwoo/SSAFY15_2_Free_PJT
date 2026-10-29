@@ -313,12 +313,27 @@ public class StoryProgressionService {
     public void completedValidatedRace(UUID playerId, UUID raceId) {
         if (!features.mainStory()) return;
         Boolean eligible = db.sql("""
-                SELECT EXISTS(SELECT 1 FROM main_story_progress p JOIN player_driving_licenses l USING(player_id)
-                  WHERE p.player_id=? AND p.status='ACTIVE' AND p.current_chapter=3
-                    AND p.current_step='COMPLETE_FIRST_RACE')
-                """).param(playerId).query(Boolean.class).single();
+                SELECT EXISTS(SELECT 1
+                  FROM main_story_progress p
+                  JOIN player_driving_licenses l USING(player_id)
+                  JOIN racing_results r ON r.player_id=p.player_id AND r.race_id=?
+                 WHERE p.player_id=? AND p.status='ACTIVE' AND p.current_chapter=3
+                   AND p.current_step='COMPLETE_FIRST_RACE' AND NOT r.dnf AND r.tier='silver')
+                """).params(raceId, playerId).query(Boolean.class).single();
         if (!eligible) return;
         completeStep(playerId, 3, "COMPLETE_FIRST_RACE", Map.of("raceId", raceId.toString()));
+        setStepIf(playerId, 3, "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE");
+    }
+
+    /** 부릉부릉 자동차 매장에서 첫 레이스 선물을 실제로 확인할 때 지급한다. */
+    @Transactional
+    public void receiveFirstVehicle(UUID playerId) {
+        if (!features.mainStory()) return;
+        Progress p = progress(playerId);
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 3 || !"RECEIVE_FIRST_VEHICLE".equals(p.step())) {
+            if (p != null && p.chapter() > 3 && hasStep(playerId, "RECEIVE_FIRST_VEHICLE")) return;
+            throw new IllegalStateException("첫 자동차 선물을 받을 단계가 아닙니다.");
+        }
         UUID vehicle = features.firstVehicleReward() ? grantStarterVehicle(playerId) : null;
         rewardTreasure(playerId, 3, "SEOUL_TREASURE_3");
         completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", vehicle == null

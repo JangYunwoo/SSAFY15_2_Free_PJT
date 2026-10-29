@@ -125,7 +125,7 @@ const LIVELIHOODS = [
 const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']],
-  3: [['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
+  3: [['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '자동차 매장에서 선물 받기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
   5: [['CREATE_2D_DESIGN', '2D 그림 완성'], ['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['EXPLORE_FINAL_LANDMARK', '서울 명소 6곳·남산 탐험'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
@@ -258,6 +258,7 @@ export class MainStory {
   license(attemptId) { return this.mutate('license', attemptId); }
   combineClues() { return this.mutate('combineClues'); }
   walkingChallenge() { return this.mutate('walkingChallenge'); }
+  receiveFirstVehicle() { return this.mutate('receiveFirstVehicle'); }
   /** 김싸피 '나중에 진행할게' — 스토리 · 동행만 멈추고 자유 탐색 · 대화 · 해금 콘텐츠는 그대로 */
   pause() { return this.mutate('pause'); }
   /** 멈춘 차수 · 단계부터 다시 진행 */
@@ -342,7 +343,7 @@ export class MainStory {
     const legacyHome = s.currentStep === 'BUY_FIRST_HOME' && completed.has('BUY_FIRST_HOME');
     const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], MEET_YUNA: ['gangnam', '강남역으로 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
       TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'],
-      FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'],
+      FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'], RECEIVE_FIRST_VEHICLE: ['car_dealer', '자동차 매장으로 길 안내'],
       CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
       PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'], TALK_WITH_AI_NPC: ['kimssafy', '김싸피에게 길 안내'] };
     const farm = farmingGuide(s);

@@ -66,3 +66,22 @@ test('subway arrival posts its station evidence', async () => {
     invalidateSession();
   }
 });
+
+test('the dealer receipt posts the first vehicle story event', async () => {
+  invalidateSession();
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 't' } : { currentChapter: 4 });
+  };
+  try {
+    const result = await storyApi.receiveFirstVehicle();
+    const request = calls.find((entry) => entry.url.endsWith('/me/main-story/events/first-vehicle-received'));
+    assert.equal(request.options.method, 'POST');
+    assert.equal(result.currentChapter, 4);
+  } finally {
+    globalThis.fetch = oldFetch;
+    invalidateSession();
+  }
+});

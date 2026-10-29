@@ -38,6 +38,25 @@ test('main story exposes six phases, unlocks, and the clue action from server st
   assert.ok(changes >= 3);
 });
 
+test('the first used car stays at the dealer until the player receives it', async () => {
+  const calls = [];
+  const story = new MainStory({
+    receiveFirstVehicle: async () => {
+      calls.push('receive');
+      return { ...snapshot, currentChapter: 4, currentStep: 'CONSULT_REALTOR' };
+    },
+  });
+  story.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE', completedSteps: [] };
+  assert.deepEqual(story.presentation().buttons[0], { action: 'main_story_job_car_dealer', label: '자동차 매장으로 길 안내' });
+  assert.match(story.mission().objective, /자동차 매장/);
+
+  await story.receiveFirstVehicle();
+  assert.deepEqual(calls, ['receive']);
+  assert.equal(story.get().currentStep, 'CONSULT_REALTOR');
+  assert.match(engineSource, /mainStory\.receiveFirstVehicle\(\)/);
+  assert.match(engineSource, /첫 중고차를 받았어요/);
+});
+
 test('main story presents hints only after the configured failure thresholds', () => {
   mainStory.snapshot = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true,
     currentStep: 'COMPLETE_FIRST_RACE', assistLevel: 0 };
@@ -355,7 +374,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
-    3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
+    3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
     6: ['다섯 단서 조합', '서울 명소 6곳·남산 탐험', '비밀 작업실 해금'],

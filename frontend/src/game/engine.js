@@ -2006,11 +2006,26 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     else if (n.kind === 'keeper') {
       sfx.click();
+      const receivesStoryCar = interior.info.panel === 'cardealer'
+        && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'RECEIVE_FIRST_VEHICLE';
       openDialog({
         ...n,
-        after: () => (interior.info.panel === 'cardealer'
-          ? openGarage('draw', 'showroom')
-          : openShopPanel(interior.info.panel)),
+        lines: receivesStoryCar
+          ? ['첫 카트 레이스 완주 축하한다멍! 약속한 첫 중고차를 정비해 뒀다멍.', '거래할 수는 없지만 네가 서울섬에서 마음껏 탈 수 있는 차다멍. 차고에서 확인해 봐!']
+          : n.lines,
+        after: async () => {
+          if (receivesStoryCar) {
+            try {
+              await mainStory.receiveFirstVehicle();
+              await equipMyCar();
+              toast('첫 중고차를 받았어요! 차고에서 바로 확인할 수 있어요.');
+              openGarage('mine', 'dealer');
+            } catch (e) { toast(e?.message || '첫 자동차를 받지 못했어요. 부릉 사장에게 다시 말해 주세요.'); }
+            return;
+          }
+          if (interior.info.panel === 'cardealer') openGarage('draw', 'showroom');
+          else openShopPanel(interior.info.panel);
+        },
       });
     }
     else if (n.kind === 'closet') {
@@ -3086,7 +3101,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
           : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
-      const dealerExtra = kind === 'car_dealer' ? '매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.'
+      const dealerExtra = kind === 'car_dealer' ? (mainStory.snapshot?.currentStep === 'RECEIVE_FIRST_VEHICLE'
+        ? '매장 안 부릉 사장에게 말하면 첫 레이스 선물을 받을 수 있어요.'
+        : '매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.')
         : kind === 'furniture_shop' ? '목수 곰돌이에게 가구를 산 뒤 내 집에서 배치하세요.'
         : kind === 'kimssafy' ? '김싸피 앞에서 E → 대화창 입력칸에 질문을 쓰고 [말하기]' : '';
       toast(`${destinationName}까지 길을 안내해요${extra || dealerExtra ? ` · ${extra || dealerExtra}` : ''}`);

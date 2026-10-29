@@ -106,4 +106,9 @@ public class MainStoryController {
     Snapshot walkingChallenge(@CurrentPlayer PlayerPrincipal me) {
         progression.advanceWalkingChallenge(me.playerId()); return service.get(me.playerId());
     }
+
+    @PostMapping("/events/first-vehicle-received")
+    Snapshot firstVehicleReceived(@CurrentPlayer PlayerPrincipal me) {
+        progression.receiveFirstVehicle(me.playerId()); return service.get(me.playerId());
+    }
 }
