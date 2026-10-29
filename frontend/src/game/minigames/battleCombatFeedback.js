@@ -9,6 +9,7 @@ export class BattleCombatFeedback {
     this.pending = [];
     this.pools = new Map();
     this.poolSize = 0;
+    this.maxActive = 80;
     this.reduced = false;
     this.shellGeometry = new THREE.CylinderGeometry(.009, .009, .034, 6);
     this.sparkGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -39,7 +40,7 @@ export class BattleCombatFeedback {
   }
 
   add(kind, position, velocity, { size = .04, life = .3, color = '#e2c296' } = {}) {
-    if (this.active.length >= 80) this.remove(this.active[0]);
+    if (this.active.length >= this.maxActive) this.remove(this.active[0]);
     const shell = kind === 'shell' || kind === 'hull';
     const item=this.acquire(kind),mesh=item.mesh,material=mesh.material;
     if(!shell){material.color.set(color);material.opacity=kind==='dust'?.25:.9;}
@@ -83,6 +84,7 @@ export class BattleCombatFeedback {
   }
 
   hurt() { this.hurtAt = performance.now(); }
+  setBudget(scale=1){this.maxActive=Math.max(24,Math.round(80*scale));while(this.active.length>this.maxActive)this.remove(this.active[0]);}
   kick(now = performance.now()) {
     return sampleWeaponKick(this.kickCategory,(now-this.kickAt)/1000);
   }

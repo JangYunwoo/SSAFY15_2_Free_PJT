@@ -69,6 +69,11 @@ test('expired combat particles reuse their mesh and material without growing the
   feedback.clear();assert.equal(feedback.poolSize,1);feedback.dispose();assert.equal(feedback.poolSize,0);assert.equal(scene.children.length,0);
 });
 
+test('low battle quality caps combat particles while retaining visible feedback',()=>{
+  const feedback=new BattleCombatFeedback(new THREE.Scene()),position=new THREE.Vector3();feedback.setBudget(.5);
+  for(let i=0;i<20;i++)feedback.impact(position,{ground:true});assert.equal(feedback.maxActive,40);assert.equal(feedback.active.length,40);feedback.dispose();
+});
+
 test('reduced motion disables muzzle light, brass ejection and camera roll', () => {
   const feedback=new BattleCombatFeedback(new THREE.Scene());feedback.reduced=true;
   feedback.shot(new THREE.Vector3(),0,{own:true,rifle:true});feedback.hurt();

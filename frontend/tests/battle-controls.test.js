@@ -56,11 +56,11 @@ test('legacy controls enable frame priority without losing the selected quality 
 test('adaptive rendering starts within the chosen ceiling and fixed mode restores full quality and the shared renderer',()=>{
   const r={ratio:2,shadowMap:{enabled:true},getPixelRatio(){return this.ratio;},setPixelRatio(v){this.ratio=v;},getSize:v=>v.set(1280,720),setSize(){}};
   const shadow={map:null,mapSize:{x:2048,set(x){this.x=x;}},needsUpdate:false};
-  const g={controls:normalizeBattleControls({graphics:'high'}),daylight:{sun:{castShadow:true,shadow}}};
-  graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,1024);
-  g.qualityBudget.tier=0;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,.75);assert.equal(shadow.mapSize.x,512);
-  g.controls.adaptiveGraphics=false;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,2048);
-  graphics.restoreBattleQuality(g);assert.equal(r.ratio,2);assert.equal(r.shadowMap.enabled,true);assert.equal(g.qualityBudget,null);
+  const workloads=[],g={controls:normalizeBattleControls({graphics:'high'}),daylight:{sun:{castShadow:true,shadow}},presentation:{setQuality:p=>workloads.push(p)}};
+  graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,1024);assert.deepEqual(workloads.at(-1),{scatter:.75,effects:.75});
+  g.qualityBudget.tier=0;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,.75);assert.equal(shadow.mapSize.x,512);assert.deepEqual(workloads.at(-1),{scatter:.45,effects:.5});
+  g.controls.adaptiveGraphics=false;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,2048);assert.deepEqual(workloads.at(-1),{scatter:1,effects:1});
+  graphics.restoreBattleQuality(g);assert.equal(r.ratio,2);assert.equal(r.shadowMap.enabled,true);assert.equal(g.qualityBudget,null);assert.deepEqual(workloads.at(-1),{scatter:1,effects:1});
 });
 
 test('sustained slow frames reduce work; a single pause and menu time do not change quality',()=>{
