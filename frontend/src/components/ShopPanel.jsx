@@ -200,11 +200,11 @@ function Bank({ engine, player }) {
   };
   return (
     <>
+      <div className="shop-tabs">{[['lotto', '🎱 로또'], ['result', '지난 추첨'], ['loan', '💰 대출']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
       {unclaimed?.total > 0 && <div className="lotto-claim">
         <span>🎉 로또 당첨금 <i className="coin" /><b>{unclaimed.total.toLocaleString()}</b>냥이 기다려요 <small>({[...new Set(unclaimed.tickets.map((t) => `${t.roundNo}회`))].join(' · ')})</small></span>
         <button type="button" className="btn green" disabled={busy} onClick={claim}>당첨금 받기</button>
       </div>}
-      <div className="shop-tabs">{[['lotto', '🎱 로또'], ['result', '지난 추첨'], ['loan', '💰 대출']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
       {tab === 'lotto' && <div className="lotto">
         <div className="lotto-info">
           <span><b>{cur.roundNo}회</b> · {drawTimeText(cur.drawAt)} 추첨</span>
