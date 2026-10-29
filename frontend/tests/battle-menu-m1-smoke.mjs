@@ -11,7 +11,7 @@ page.on('pageerror',error=>report.errors.push(error.message));
 const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
 const sample=()=>page.evaluate(()=>{
   const root=multiplayerUI.view.root,box=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width,height:b.height};};
-  return {root:box(root),overflow:root.scrollWidth-root.clientWidth,content:root.querySelector('.battle-multi-content')?{...box(root.querySelector('.battle-multi-content')),overflow:root.querySelector('.battle-multi-content').scrollWidth-root.querySelector('.battle-multi-content').clientWidth}:null,footer:root.querySelector('footer')?box(root.querySelector('footer')):null,font:getComputedStyle(root).fontFamily,primary:getComputedStyle(root.querySelector('.is-primary')).backgroundImage};
+  return {root:box(root),overflow:root.scrollWidth-root.clientWidth,content:root.querySelector('.battle-multi-content')?{...box(root.querySelector('.battle-multi-content')),overflow:root.querySelector('.battle-multi-content').scrollWidth-root.querySelector('.battle-multi-content').clientWidth,verticalOverflow:root.querySelector('.battle-multi-content').scrollHeight-root.querySelector('.battle-multi-content').clientHeight}:null,footer:root.querySelector('footer')?box(root.querySelector('footer')):null,font:getComputedStyle(root).fontFamily,primary:getComputedStyle(root.querySelector('.is-primary')).backgroundImage};
 });
 try{
   await page.goto((process.env.BATTLE_PREVIEW_URL||'http://127.0.0.1:5204')+'/tests/fixtures/battle-multiplayer-ui.html');
@@ -35,11 +35,12 @@ try{
   }
   await page.setViewportSize({width:1280,height:720});await page.evaluate(()=>multiplayerUI.view.root.style.setProperty('--battle-multi-scale',1));
   check('four joined residents have real portrait canvases',await page.locator('canvas.battle-multi-avatar').count()===4);
-  check('four empty places are individually visible',await page.locator('.battle-multi-open-slot:visible').count()===4);
+  check('unused capacity does not create placeholder rows',await page.locator('.battle-multi-roster>li').count()===4);
   await page.evaluate(()=>{const r=multiplayerUI.room;for(let i=4;i<8;i++)r.players.push({id:'extra'+i,name:'친구 '+i,connected:true,ready:true});multiplayerUI.update();});
-  check('full room has eight portraits and no stale empty slot',await page.locator('canvas.battle-multi-avatar').count()===8&&await page.locator('.battle-multi-open-slot:visible').count()===0);
+  check('full room has eight compact portraits',await page.locator('canvas.battle-multi-avatar').count()===8);
+  check('full desktop room fits without roster scrolling',(await sample()).content.verticalOverflow<=1);
   await page.evaluate(()=>{multiplayerUI.room.players.length=4;multiplayerUI.update();});
-  check('departures restore four empty places',await page.locator('.battle-multi-open-slot:visible').count()===4);
+  check('departures remove participant rows immediately',await page.locator('.battle-multi-roster>li').count()===4);
   await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copiedCode=value;}}});});
   await page.getByRole('button',{name:'코드 복사',exact:true}).click();check('copy passes the current invite code',await page.evaluate(()=>window.copiedCode==='ABC234'));
   await page.getByRole('button',{name:'경기 시작',exact:true}).click();check('host start is sent once',await page.evaluate(()=>multiplayerUI.events.filter(e=>e[0]==='start').length===1));
