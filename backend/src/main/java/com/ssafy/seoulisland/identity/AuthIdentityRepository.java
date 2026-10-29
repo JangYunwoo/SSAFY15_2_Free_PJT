@@ -12,4 +12,7 @@ public interface AuthIdentityRepository extends JpaRepository<AuthIdentity, UUID
 
     /** 회원가입 시 중복 ID 선검사. */
     boolean existsByProviderAndProviderSubject(AuthProvider provider, String providerSubject);
+
+    /** 마이페이지 비밀번호 재설정: 이 계정의 아이디 · 비밀번호 로그인 수단 */
+    Optional<AuthIdentity> findFirstByAccountIdAndProvider(UUID accountId, AuthProvider provider);
 }
