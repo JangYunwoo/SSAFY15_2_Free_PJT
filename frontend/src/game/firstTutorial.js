@@ -363,6 +363,9 @@ export class TutorialDirector {
     if (c) {
       this.camera.position.copy(c.p0).lerp(c.p1, k);
       this.focus.copy(c.l0).lerp(c.l1, k);
+      // 세로로 좁은 화면(휴대폰): 같은 방향으로 더 뒤에서 (좌우가 잘리지 않게)
+      const back = Math.min(1.7, Math.max(1, 0.95 / (this.camera.aspect || 1)));
+      if (back > 1) this.camera.position.sub(this.focus).multiplyScalar(back).add(this.focus);
       this.camera.lookAt(this.focus);
     }
     this.animate(dt, t);

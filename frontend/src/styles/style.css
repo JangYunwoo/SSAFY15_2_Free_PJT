@@ -2400,7 +2400,7 @@ body:has(#garage) #phoneBtn { display: none; }
 @media (max-width: 560px) {
   .ft-caption span { font-size: 16px; }
   .ft-caption { padding: 10px 16px 12px; }
-  .ft-goal { top: 56px; }
+  .ft-goal { top: 10px; } /* 휴대폰: 시계 카드와 반쯤 겹치지 않게 맨 위 */
   .ft-map { right: 50%; transform: translate(50%, -60%); }
   .ft-map canvas { width: min(220px, 60vw); }
 }
