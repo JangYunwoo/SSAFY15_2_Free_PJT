@@ -54,5 +54,8 @@ public enum CoinReasonType {
     /** 회원이 마이페이지에서 닉네임을 바꿀 때 내는 비용. */
     NICKNAME_CHANGE,
     /** 배치형 단독주택 이사 · 색 바꾸기 (V20261026072949 · 원장 제약 V20261028012415). */
-    PROPERTY_MOVE
+    PROPERTY_MOVE,
+    /** Casino cashier: 100 nyang for one inventory chip, reversible at the same rate. */
+    CASINO_CHIP_BUY,
+    CASINO_CHIP_SELL
 }
