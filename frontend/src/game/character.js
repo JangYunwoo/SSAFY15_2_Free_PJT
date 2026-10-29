@@ -3523,7 +3523,8 @@ export class Avatar {
       this.idleT += dt;
       bob = Math.sin(t * 2.4) * 0.15 * s;
       armZ = 0.12 + this.armOut + Math.sin(t * 2.4) * 0.03;
-      headY = Math.sin(t * 0.6) * 0.25 * (Math.sin(t * 0.23) > 0 ? 1 : 0.2);
+      // 크게 둘러보다 살짝만 보는 쪽으로 천천히 넘어감 (한 번에 바꾸면 13초쯤마다 고개가 툭 꺾여 몸이 흔들려 보임)
+      headY = Math.sin(t * 0.6) * 0.25 * (0.2 + 0.8 * THREE.MathUtils.smoothstep(Math.sin(t * 0.23), -0.4, 0.4));
       headZ = Math.sin(t * 1.4) * 0.05;
     }
     // 사람 손 흔들기: 위팔은 옆으로 들고 팔꿈치를 굽혀 아래팔만 좌우로 (동물은 팔 전체를 머리 위로)
