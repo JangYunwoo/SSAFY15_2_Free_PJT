@@ -247,11 +247,9 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
-            {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('visit')}>🔑 초대 코드로 놀러 가기</button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
               <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
-              {!shop && !propertyEditing && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('make')}>🔑 친구 초대</button>}
               {propertyEditing
                 ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button><button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
                 : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}

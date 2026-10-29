@@ -11,7 +11,7 @@ test('construction and invitation mutations send session CSRF tokens', async () 
     requests.push({ url, ...options });
     return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 'test-property-csrf' } : { ok: true });
   };
-  for (const [method,path] of [['POST','/me/properties/property-id/build'],['POST','/spaces/space-id/invitations'],['DELETE','/spaces/space-id/invitations'],['POST','/property-visits']]) {
+  for (const [method,path] of [['POST','/me/properties/property-id/build'],['POST','/spaces/space-id/invitations'],['DELETE','/spaces/space-id/invitations'],['POST','/property-visits'],['POST','/home-sites/home-id/guestbook']]) {
     await call(method,path);
     const sent=requests.at(-1);
     assert.equal(sent.credentials,'include');
