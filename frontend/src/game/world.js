@@ -255,9 +255,10 @@ export class World {
 
   // 나무 · 꽃 · 덤불 · 가로등 구역(treeMeshes)도 카메라 밖이면 건너뜀
   //  휘는 지평선 때문에 컬링을 꺼 뒀던 것 → bendChunks 가 경계 구를 휜 자리까지 늘려 주므로 켬 (거리로 끄는 건 update 그대로)
+  //  finishTrees 끝에서 한 번 더 부름: 나무 · 덤불 · 꽃 · 가로등은 거기서 생기므로 (이미 켠 구역은 건너뜀)
   cullTreeCells() {
     for (const im of this.treeMeshes || []) {
-      if (!im.isInstancedMesh) continue;
+      if (!im.isInstancedMesh || im.userData.sphere) continue;
       if (!im.boundingSphere) im.computeBoundingSphere();
       im.userData.sphere = im.boundingSphere.clone();
       im.userData.sphere.radius += 0.5; // lod 모양(잎이 조금 큼)으로 바꿔 끼워도 덮게
@@ -640,6 +641,7 @@ export class World {
     this.buildFlowers();
     this.buildGlows();
     this.buildLampMap();
+    this.cullTreeCells(); // 방금 만든 나무 · 덤불 · 꽃 · 가로등 구역도 카메라 · 그림자 상자 밖이면 건너뜀
     this.placing = false; // 이제부터 걷기·운전은 장식·강변도로를 지나감
   }
 
