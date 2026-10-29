@@ -132,6 +132,18 @@ test('main story panel exposes an accessible collapse and reopen control', async
   assert.match(source, /!collapsed && <div id="main-story-card-content">/);
 });
 
+// Value: protects=the five-stop walking route exposes one semantic current step and a prominent next badge; fails_when=the route falls back to the generic checklist or loses its current-step cue; why_new=data tests cover route order but not the HUD markup and styling that make the next stop readable; seam=none; no_claim=exact rendered pixels and live navigation
+test('walking race route gives the active checkpoint a readable HUD cue', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+
+  assert.match(source, /mission\.walking\.length > 0[\s\S]*label="두 발 레이스 경로"/);
+  assert.match(source, /main-story-walking/);
+  assert.match(source, /aria-current=\{active \? 'step' : undefined\}/);
+  assert.match(css, /\.main-story-walking\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
+  assert.match(css, /\.main-story-walking li\.active::after\s*\{[^}]*content:\s*'다음'/);
+});
+
 // Value: protects=the first story CTA starts the local Kimssafy introduction; fails_when=the restored exploration onboarding routes back to Gangnam; why_new=chapter one now begins beside the player; seam=none; no_claim=live pathfinding
 test('first story guide action starts the local Kimssafy introduction', async () => {
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');

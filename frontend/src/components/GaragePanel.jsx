@@ -101,8 +101,8 @@ export default function GaragePanel({ engine }) {
   const [tour, setTour] = useState(false);        // 자동차 매장 안내 (브라우저에서 처음 한 번 · 매장 안내 단추)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
-  const dealer = !!garage?.dealer; // 내부 제작 도구·스모크 테스트용 진입. 실제 매장 동선은 showroom 을 쓴다.
-  const showroom = !!garage?.showroom; // 직원 대화로 연 G 키 차고 — 안내만 추가하고 제작 탭은 열지 않음
+  const dealer = !!garage?.dealer; // 자동차 매장 안에서만 새 차 제작 탭을 연다.
+  const showroom = !!garage?.showroom; // 직원 대화로 연 차고 — 그림판 직행과 매장 안내 다시 보기를 제공한다.
   const customDirty = useRef(false); // 꾸미기 탭에 저장 안 한 편집이 있음
   const resume = useRef(false);  // 이번에 연 뒤 아직 사용자가 탭을 고르지 않음 → 작업이 있으면 그리기 탭으로
   const note = hint || jobNote;
@@ -115,7 +115,7 @@ export default function GaragePanel({ engine }) {
 
   useEffect(() => {
     if (!open) return undefined;
-    const first = entryTab(firstGarageTab(garage.tab, { dealer: !!garage.dealer }), creationOptions.get(), { phone: !garage.dealer });
+    const first = entryTab(firstGarageTab(garage.tab, { dealer: !!garage.dealer }), creationOptions.get(), { phone: !garage.dealer, direct: !!garage.directDraw });
     setTab(first);
     resume.current = true;
     creationOptions.refresh(accountKey(ui.get()));
@@ -125,7 +125,7 @@ export default function GaragePanel({ engine }) {
     loadMine();
     garageJob.attach();
     return () => garageJob.detach();
-  }, [open, garage?.tab, garage?.dealer, garage?.showroom, loadMine]);
+  }, [open, garage?.tab, garage?.dealer, garage?.showroom, garage?.directDraw, loadMine]);
 
   // 미리보기 주소는 짧게 산다. 끝나기 전에 작업을 다시 조회해 새 주소를 받는다
   const previewExpiresAt = job?.artifact?.previewUrlExpiresAt;
@@ -171,9 +171,9 @@ export default function GaragePanel({ engine }) {
 
   // 매장 직원과 대화해 차고를 처음 열면 브라우저에서 안내를 한 번 보여 준다.
   useEffect(() => {
-    if (open && shouldShowTutorial({ showroom })) setTour(true);
+    if (open && !garage?.directDraw && shouldShowTutorial({ showroom })) setTour(true);
     if (!open) setTour(false);
-  }, [open, showroom]);
+  }, [open, showroom, garage?.directDraw]);
 
   if (!open) return null;
 

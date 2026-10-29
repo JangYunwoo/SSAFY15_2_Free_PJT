@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.story;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,6 +30,12 @@ public class StoryProgressionService {
     static final long ACT1_C_EXPERIENCE_BELLS = 100;
     static final long ACT2_B_EXPERIENCE_BELLS = 300;
     static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
+    private static final List<WalkingCheckpoint> WALKING_CHALLENGE = List.of(
+            new WalkingCheckpoint("WALKING_START", 0.5, -3, 8, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
+            new WalkingCheckpoint("WALKING_GYEONGBOK", 1, -23, 10, "경복궁 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("WALKING_GYEONGDONG", 37.5, -10.9, 9, "경동시장 앞 체크포인트까지 직접 달려가 주세요.", "gyeongdong"),
+            new WalkingCheckpoint("WALKING_ROSEPARK", 62.3, -34, 9, "중랑 장미정원 체크포인트까지 직접 달려가 주세요.", "rosepark"),
+            new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 58.385, -63.47, 8, "자동차 매장 입구 결승점까지 직접 달려가 주세요.", "car-dealer"));
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -160,29 +167,23 @@ public class StoryProgressionService {
         if (positions.drivingOf(playerId)) {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "자동차에서 내린 뒤 두 발로 체크인해 주세요.");
         }
-        if (!hasStep(playerId, "WALKING_START")) {
-            requireNear(playerId, 0.5, -3, 8, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.");
-            completeStep(playerId, 3, "WALKING_START", Map.of(
-                    "place", "gwanghwamun", "movementRevision", positions.walkingRevisionOf(playerId)));
-            return;
-        }
-        if (!hasStep(playerId, "WALKING_GYEONGBOK")) {
-            if (!walkingJourneyIsValid(playerId, "WALKING_START")) {
+        for (int index = 0; index < WALKING_CHALLENGE.size(); index++) {
+            WalkingCheckpoint checkpoint = WALKING_CHALLENGE.get(index);
+            if (hasStep(playerId, checkpoint.code())) continue;
+            if (index > 0 && !walkingJourneyIsValid(playerId, WALKING_CHALLENGE.get(index - 1).code())) {
                 resetWalkingChallenge(playerId);
                 return;
             }
-            requireNear(playerId, 1, -23, 10, "경복궁 체크포인트까지 직접 달려가 주세요.");
-            completeStep(playerId, 3, "WALKING_GYEONGBOK", Map.of(
-                    "place", "gyeongbok", "movementRevision", positions.walkingRevisionOf(playerId)));
+            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius(), checkpoint.message());
+            if ("COMPLETE_WALKING_CHALLENGE".equals(checkpoint.code())) {
+                completeStep(playerId, 3, checkpoint.code(), Map.of("finish", checkpoint.place()));
+                setStepIf(playerId, 3, "WALKING_CHALLENGE", "CREATE_FIRST_VEHICLE");
+            } else {
+                completeStep(playerId, 3, checkpoint.code(), Map.of(
+                        "place", checkpoint.place(), "movementRevision", positions.walkingRevisionOf(playerId)));
+            }
             return;
         }
-        if (!walkingJourneyIsValid(playerId, "WALKING_GYEONGBOK")) {
-            resetWalkingChallenge(playerId);
-            return;
-        }
-        requireNear(playerId, 13, -1, 8, "청계광장 결승점까지 직접 달려가 주세요.");
-        completeStep(playerId, 3, "COMPLETE_WALKING_CHALLENGE", Map.of("finish", "cheonggye"));
-        setStepIf(playerId, 3, "WALKING_CHALLENGE", "CREATE_FIRST_VEHICLE");
     }
 
     private boolean walkingJourneyIsValid(UUID playerId, String checkpoint) {
@@ -198,9 +199,11 @@ public class StoryProgressionService {
         db.sql("""
                 DELETE FROM main_story_step_completions
                  WHERE player_id=? AND story_version=1
-                   AND step_code IN ('WALKING_START','WALKING_GYEONGBOK')
+                   AND step_code IN ('WALKING_START','WALKING_GYEONGBOK','WALKING_GYEONGDONG','WALKING_ROSEPARK')
                 """).param(playerId).update();
     }
+
+    private record WalkingCheckpoint(String code, double x, double z, double radius, String message, String place) {}
 
     private void incrementFailure(UUID playerId) {
         db.sql("""

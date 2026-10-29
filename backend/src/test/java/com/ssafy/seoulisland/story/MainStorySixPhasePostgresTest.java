@@ -324,8 +324,9 @@ class MainStorySixPhasePostgresTest {
         return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
     }
 
+    // Value: protects=a vehicle movement after any intermediate stop clears the whole five-stop walking attempt; fails_when=new checkpoint codes are omitted from reset cleanup; why_new=the earlier reset assertion only exercises the original first two stops; seam=none; no_claim=live client navigation after the server reset
     @Test
-    void phaseThreeRequiresAThreePointWalkingRaceBeforeDrawingACar() {
+    void phaseThreeRequiresAFivePointWalkingRaceEndingAtTheCarDealerBeforeDrawingACar() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?", playerId);
 
         positions.put(playerId, 80, 80);
@@ -351,7 +352,32 @@ class MainStorySixPhasePostgresTest {
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_GYEONGBOK");
 
-        positions.put(playerId, 13, -1);
+        positions.put(playerId, 58.385, -63.47);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("경동시장");
+        positions.put(playerId, 37.5, -10.9);
+        progression.advanceWalkingChallenge(playerId);
+        positions.put(playerId, 62.3, -34);
+        progression.advanceWalkingChallenge(playerId);
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("WALKING_GYEONGDONG", "WALKING_ROSEPARK")
+                .doesNotContain("COMPLETE_WALKING_CHALLENGE");
+
+        positions.putDriving(playerId, true);
+        positions.putDriving(playerId, false);
+        positions.put(playerId, 58.385, -63.47);
+        progression.advanceWalkingChallenge(playerId);
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .doesNotContain("WALKING_START", "WALKING_GYEONGBOK", "WALKING_GYEONGDONG", "WALKING_ROSEPARK");
+
+        positions.put(playerId, 0.5, -3);
+        progression.advanceWalkingChallenge(playerId);
+        positions.put(playerId, 1, -23);
+        progression.advanceWalkingChallenge(playerId);
+        positions.put(playerId, 37.5, -10.9);
+        progression.advanceWalkingChallenge(playerId);
+        positions.put(playerId, 62.3, -34);
+        progression.advanceWalkingChallenge(playerId);
+        positions.put(playerId, 58.385, -63.47);
         progression.advanceWalkingChallenge(playerId);
         var readyToDraw = story.get(playerId);
         assertThat(readyToDraw.currentStep()).isEqualTo("CREATE_FIRST_VEHICLE");
