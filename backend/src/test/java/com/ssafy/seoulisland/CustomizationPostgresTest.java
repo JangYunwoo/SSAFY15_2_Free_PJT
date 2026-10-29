@@ -81,8 +81,8 @@ class CustomizationPostgresTest {
         assertThat(equipped.has("browItem")).isFalse();
         assertThat(equipped.path("cheekItem").asText()).isEqualTo("cheek_star");
         assertThat(equipped.path("noseItem").asText()).isEqualTo("nose_tall");
-        look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","ponytail","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
-        assertThat(look.path("hairStyle").asText()).isEqualTo("ponytail");
+        look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","bob","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
+        assertThat(look.path("hairStyle").asText()).isEqualTo("bob");
         assertThat(human.state().path("equipped").has("hairItem")).isFalse();
         assertThat(human.state().path("coins").asLong()).isEqualTo(coins);
         // 같은 키 재전송은 처음 응답 · 없는 모양 · 바꿀 수 없는 항목 · 동물 머리 모양은 거절
@@ -93,6 +93,9 @@ class CustomizationPostgresTest {
         human.call("PUT","/me/customization/base","clinic-nose",Map.of("nose","tall"),400);
         human.call("PUT","/me/customization/base","clinic-brows",Map.of("brows","arch"),400);
         human.call("PUT","/me/customization/base","clinic-cheek",Map.of("cheek","star"),400);
+        // 미용실에서 파는 머리 모양 · 다른 성별 기본 머리도 옷장에서 공짜로 고를 수 없음
+        human.call("PUT","/me/customization/base","salon-hair",Map.of("hairStyle","ponytail"),422);
+        human.call("PUT","/me/customization/base","other-gender-hair",Map.of("hairStyle","short"),422);
         human.call("PUT","/me/customization/base","bad-key",Map.of("top","hoodie_yellow"),400);
         human.call("PUT","/me/customization/base","bad-color",Map.of("shoe","red"),400);
         cat.call("PUT","/me/customization/base","cat-hair",Map.of("hairStyle","bob"),422);

@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import CATALOG, { ITEMS, isFree, FACES, HAIR_STYLES, ITEM_ICON } from '../data/catalog.js';
 import { CUSTOM_ITEMS, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON, clinicItem } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
-import { normalizeLook, SKIN_TONES } from '../game/character.js';
+import { normalizeLook, baseHair, SKIN_TONES } from '../game/character.js';
 import { toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 
 // 👕 옷장 (폰 · 집 안 옷장): 오른쪽 판 + 왼쪽에 내 주민을 크게 (얼굴 · 머리 탭이면 얼굴로 줌)
-//  얼굴 · 피부톤 · 머리는 무료로 바로 바뀜 (engine.changeBase) · 가진 옷 · 헤어 카드는 상점 카드와 같은 모양
+//  얼굴 · 피부톤 · 기본 머리는 무료로 바로 바뀜 (engine.changeBase) · 산 헤어는 기본 머리와 한 칸에 · 가진 옷 카드는 상점 카드와 같은 모양
 //  옷은 가진 것만 입기/해제 (engine.changeLook) · 코디는 지금 입은 옷 조합을 저장해 두고 한 번에 입기
 //  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 니트 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
@@ -18,6 +18,7 @@ const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'knit', 'outer', 'legwear', 'sh
 const catOf = (slot) => ({ stocking: 'legwear', socks: 'legwear', shoes: 'shoe' }[slot] || (CLOTH_CATS.includes(slot) ? slot : 'etc'));
 const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+// 머리 모양 칸 = 처음 주는 자기 성별 기본 머리(무료) + 미용실에서 산 헤어 (나머지는 공짜로 바꾸면 안 됨)
 
 // 내가 가진 옷 목록 → [{ id, slot, cat, name, style, colors }]  (cat: top · bottom · etc)
 function myClothes(player) {
@@ -34,7 +35,7 @@ function myClothes(player) {
 // 벗으면 돌아가는 값 (손님 소품 acc 포함)
 const UNWEAR = { ...BARE, acc: 'none' };
 
-// 가진 옷 · 헤어 카드: 상점 카드(item-card)와 같은 그림 (회원 = 3D 아이콘 · 손님 = 이모지 + 색 동그라미) · 누르면 입기/해제
+// 가진 옷 카드: 상점 카드(item-card)와 같은 그림 (회원 = 3D 아이콘 · 손님 = 이모지 + 색 동그라미) · 누르면 입기/해제
 function ItemCard({ it, on, onClick }) {
   return (
     <button type="button" className={`item-card${on ? ' sel' : ''}`} aria-pressed={on} title={on ? '눌러서 해제' : '눌러서 입기'} onClick={onClick}>
@@ -177,7 +178,8 @@ function SkinTab({ engine, look }) {
 
 function HairTab({ engine, look, player }) {
   if (look.type !== 'human') return <p className="wd-hint">동물 주민은 털색을 '피부톤'에서 바꿀 수 있어요.</p>;
-  const items = player.member ? Object.values(CUSTOM_ITEMS).filter((it) => it.slot === 'hairItem' && (player.inventory || {})[it.id] > 0) : [];
+  const free = HAIR_STYLES.filter((h) => h.id === baseHair(look.gender));
+  const items = player.member ? Object.values(CUSTOM_ITEMS).filter((it) => it.slot === 'hairItem' && it.patch?.hairStyle !== baseHair(look.gender) && (player.inventory || {})[it.id] > 0) : [];
   return (
     <>
       <section className="wd-section">
@@ -187,7 +189,7 @@ function HairTab({ engine, look, player }) {
       <section className="wd-section">
         <h3>머리 모양</h3>
         <div className="wd-grid faces">
-          {HAIR_STYLES.map((h) => {
+          {free.map((h) => {
             const on = look.hairStyle === h.id && (!look.hairItem || look.hairItem === 'none');
             return (
               <button key={h.id} type="button" className={`wd-card${on ? ' on' : ''}`} onClick={() => !on && engine.changeBase({ hairStyle: h.id })}>
@@ -196,19 +198,17 @@ function HairTab({ engine, look, player }) {
               </button>
             );
           })}
+          {items.map((it) => {
+            const on = look.hairItem === it.id;
+            return (
+              <button key={it.id} type="button" className={`wd-card${on ? ' on' : ''}`} onClick={() => !on && engine.changeLook({ hairItem: it.id }, 'wear')}>
+                <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} />
+                <small>{it.name}</small>
+              </button>
+            );
+          })}
         </div>
       </section>
-      {items.length > 0 && (
-        <section className="wd-section">
-          <h3>산 헤어</h3>
-          <div className="wd-grid items">
-            {items.map((it) => {
-              const on = look.hairItem === it.id;
-              return <ItemCard key={it.id} it={{ ...it, custom: true }} on={on} onClick={() => engine.changeLook({ hairItem: on ? 'none' : it.id }, 'wear')} />;
-            })}
-          </div>
-        </section>
-      )}
     </>
   );
 }
