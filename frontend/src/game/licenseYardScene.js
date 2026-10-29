@@ -10,6 +10,7 @@ import { toonMat } from './toon.js';
 import { signTexture, canvasTexture, FONT } from './textures.js';
 import { COURSE, ROAD_W, S_W, SLOPE, SLOPE_STOP_Z, CROSS, PARKING, LINES, SPEED_LIMIT_KMH, onCourse, courseNearest, slopeHeight } from './licenseYard.js';
 import { onPaved } from './licenseHill.js';
+import { buildLicenseExaminer } from './licenseExaminer.js';
 
 const ASPHALT = '#4f5459', ASPHALT_DK = '#43474c', LINE = '#f4f2ea', YEL = '#ffd23f', CURB_DK = '#2a2c31', CONE = '#f28c28', POLE = '#3a3f46';
 const Y0 = 0.035; // 아스팔트 높이 (잔디 위로 살짝)
@@ -17,6 +18,7 @@ const Y0 = 0.035; // 아스팔트 높이 (잔디 위로 살짝)
 export function buildLicenseYard(world) {
   const map = world.map;
   if (!map.licenseYard) return;
+  buildLicenseExaminer(world); // 출발선 옆 시험관 (licenseExaminer.js)
   // 경사로 높이 · 코스 위 차도 속도
   const g0 = world.groundY;
   if (g0) world.groundY = (x, z) => slopeHeight(x, z) ?? g0(x, z);

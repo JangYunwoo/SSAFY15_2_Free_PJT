@@ -7,8 +7,10 @@ import Campaigns from './Campaigns.jsx';
 import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
+import MainStoryFunnel from './MainStoryFunnel.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
+import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
 
 // ============================================================
 //  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -20,6 +22,7 @@ const TABS = [
   ['dashboard', '대시보드'],
   ['players', '유저'],
   ['online', '접속 중'],
+  ['story', '스토리 퍼널'],
   ['reports', '신고함'],
   ['content', '콘텐츠 신고'],
   ['design', '디자인 심사'],
@@ -101,6 +104,7 @@ export default function AdminApp() {
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={setTab} />}
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
+        {tab === 'story' && <MainStoryFunnel api={api} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
         {tab === 'campaigns' && <Campaigns api={api} />}
@@ -214,11 +218,12 @@ function Players({ focus, api }) {
           <div><h2>회원 현황</h2><small>{updatedAt ? `${new Date(updatedAt).toLocaleTimeString('ko-KR')} 기준 · 10초마다 갱신` : '불러오는 중'}</small></div>
           <button type="button" className="ghost refresh" onClick={() => load(0)}>새로고침</button>
         </div>
+        {/* 숫자 칸을 누르면 그 계정만 목록에 (관리자 → 관리자만 · 현재 접속 → 접속 중만) */}
         {summary && <div className="player-summary" aria-live="polite">
-          <div><b>{summary.activeUsers}</b><span>일반 유저</span></div>
-          <div><b>{summary.activeAdmins}</b><span>관리자</span></div>
-          <div><b>{online}</b><span>현재 접속 <small>일반 {summary.onlineUsers} · 관리자 {summary.onlineAdmins}</small></span></div>
-          <div className="excluded"><b>{summary.deletedAccounts}</b><span>삭제·더미 <small>전체 기록 {summary.totalAccounts}</small></span></div>
+          <button type="button" className={filter === '' ? 'on' : ''} aria-pressed={filter === ''} onClick={() => setFilter('')}><b>{summary.activeUsers}</b><span>일반 유저</span></button>
+          <button type="button" className={filter === 'admin' ? 'on' : ''} aria-pressed={filter === 'admin'} onClick={() => setFilter('admin')}><b>{summary.activeAdmins}</b><span>관리자</span></button>
+          <button type="button" className={filter === 'online' ? 'on' : ''} aria-pressed={filter === 'online'} onClick={() => setFilter('online')}><b>{online}</b><span>현재 접속 <small>일반 {summary.onlineUsers} · 관리자 {summary.onlineAdmins}</small></span></button>
+          <button type="button" className={`excluded${deletedView ? ' on' : ''}`} aria-pressed={deletedView} onClick={() => setFilter('deleted')}><b>{summary.deletedAccounts}</b><span>삭제·더미 <small>전체 기록 {summary.totalAccounts}</small></span></button>
         </div>}
         <div className="account-tabs" role="tablist" aria-label="계정 목록 구분">
           <button type="button" role="tab" aria-selected={!deletedView} className={!deletedView ? 'on' : ''} onClick={() => setFilter('')}>사용 계정</button>
@@ -324,6 +329,8 @@ function PlayerDetail({ id, api }) {
   };
   const resetNickname = () => act('닉네임 초기화', `${p.nickname} 님의 닉네임을 기본 이름(주민…)으로 바꿀까요? 유저에게 메일이 가고, 다시 로그인해야 해요.`,
     (reason) => call('POST', `/admin/players/${id}/nickname-reset`, { reason }).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
+  const resetPassword = () => act('비밀번호 초기화', `${p.nickname} 님의 비밀번호를 test1234 로 초기화할까요? 유저에게 메일이 가고, 다시 로그인한 뒤 마이페이지에서 비밀번호를 바꿔야 해요.`,
+    (reason) => call('POST', `/admin/players/${id}/password-reset`, { reason }).then(() => '비밀번호를 test1234 로 초기화했어요.'));
   const toggleBeta = () => act(p.betaTester ? '베타 테스터 끄기' : '베타 테스터 켜기',
     p.betaTester ? `${p.nickname} 님을 베타 테스터에서 뺄까요? 이미 받은 보상은 그대로예요.` : `${p.nickname} 님을 베타 테스터로 할까요? QA 신고가 받아들여지면 보상을 받아요.`,
     (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
@@ -454,6 +461,7 @@ function PlayerDetail({ id, api }) {
       <div className="row">
         <button type="button" onClick={kick} disabled={!live}>지금 섬에서 내보내기</button>
         <button type="button" onClick={resetNickname}>닉네임 초기화</button>
+        <button type="button" onClick={resetPassword}>비밀번호 초기화</button>
         <button type="button" onClick={toggleBeta}>{p.betaTester ? '🧪 베타 테스터 끄기' : '🧪 베타 테스터 켜기'}</button>
         <button type="button" onClick={toggleF1} aria-pressed={!!p.f1}>{p.f1 ? '🏎️ F1 지급 끄기' : '🏎️ F1 지급 켜기'}</button>
         <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
@@ -500,13 +508,14 @@ function PlayerDetail({ id, api }) {
 }
 
 const STORY_CHAPTERS = [
-  [1, '1차부터 다시 · 서울 상경'],
-  [2, '2차부터 다시 · 첫 생업'],
-  [3, '3차부터 다시 · 첫 자동차'],
-  [4, '4차부터 다시 · 첫 집'],
-  [5, '5차부터 다시 · 2D 디자인'],
-  [6, '6차부터 다시 · 단서 결합'],
+  [1, '서울 상경'],
+  [2, '첫 생업'],
+  [3, '첫 자동차'],
+  [4, '첫 집'],
+  [5, '2D 디자인'],
+  [6, '단서 결합'],
 ];
+
 
 function MainStoryManagement({ player, api, onDone }) {
   const story = player.mainStory;
@@ -515,17 +524,33 @@ function MainStoryManagement({ player, api, onDone }) {
   const [msg, setMsg] = useState('');
   if (!story) return <section className="story-admin"><h3>메인 미션 진척도 관리</h3><p className="muted">메인 스토리 진행 기록이 없습니다.</p></section>;
 
-  const restart = (chapter, label) => {
+  const cleared = clearedChapters(story);
+  const toggleChapter = (chapter) => {
     const reasonText = reason.trim();
     if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
-    if (!window.confirm(`${player.nickname} 님의 메인 스토리를 ${chapter}차 처음부터 다시 시작할까요?\n완료 기록은 삭제되지만 보상과 자산은 유지됩니다.`)) return;
+    const on = chapter > cleared;
+    const target = chapterToggleTarget(cleared, chapter);
+    const what = on ? `1~${chapter}차를 깬 상태(ON)로 켤까요?\n${target === 7 ? '메인 스토리 전체 완료' : `${target}차 처음`}으로 이동해요.`
+      : `${chapter}~6차를 안 깬 상태(OFF)로 끌까요?\n${chapter}차 처음으로 돌아가고, ${chapter}차부터의 완료 기록은 지워져요.`;
+    if (!window.confirm(`${player.nickname} 님: ${what}\n건너뛴 차수 보상은 주지 않고, 이미 받은 보상과 자산은 유지됩니다.`)) return;
     setBusy(true); setMsg('');
-    api.restartMainStory(player.id, chapter, reasonText)
-      .then((result) => {
+    api.restartMainStory(player.id, target, reasonText)
+      .then(() => {
         setReason('');
-        setMsg(`${label}로 재시작했습니다. 완료 기록 ${result.deletedCompletionRecords}건을 정리했습니다.`);
+        setMsg(on ? `1~${chapter}차를 켰습니다.` : `${chapter}~6차를 껐습니다.`);
         return onDone?.();
       })
+      .catch((e) => setMsg(why(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const paused = story.status === 'PAUSED';
+  const toggle = () => {
+    const reasonText = reason.trim();
+    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
+    setBusy(true); setMsg('');
+    api.setMainStoryActive(player.id, paused, reasonText)
+      .then(() => { setReason(''); setMsg(paused ? '메인 미션을 켰습니다.' : '메인 미션을 껐습니다.'); return onDone?.(); })
       .catch((e) => setMsg(why(e)))
       .finally(() => setBusy(false));
   };
@@ -539,19 +564,27 @@ function MainStoryManagement({ player, api, onDone }) {
         <dt>진행 상태</dt><dd><b>{story.status}</b></dd>
         <dt>도달한 최고 차수</dt><dd>{story.maxReachedChapter}차</dd>
       </dl>
-      <label>재시작 사유 (감사 로그 기록 필수)
+      {story.status !== 'COMPLETED' && <button type="button" className={paused ? 'primary' : 'ghost'} disabled={busy} onClick={toggle}>
+        {paused ? '메인 미션 켜기 (진행 재개)' : '메인 미션 끄기 (일시 정지)'}
+      </button>}
+      <label>작업 사유 (감사 로그 기록 필수)
         <input value={reason} maxLength={500} disabled={busy} placeholder="예: 3차 자동차 흐름 QA 재검증"
           onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
       </label>
-      <div className="story-restart-actions">
-        {STORY_CHAPTERS.map(([chapter, label]) => (
-          <button key={chapter} type="button" className={chapter === 3 ? 'danger' : 'ghost'}
-            disabled={busy || chapter > story.maxReachedChapter} onClick={() => restart(chapter, label)}>
-            {label}
-          </button>
-        ))}
+      <p className="story-cleared-now">지금: <b>{cleared === 6 ? '1~6차 모두 깸 (완료)' : cleared === 0 ? '깬 차수 없음 · 1차 진행 중' : `1~${cleared}차 깸 · ${cleared + 1}차 진행 중`}</b></p>
+      <div className="story-chapter-switches" role="group" aria-label="메인 스토리 차수 ON/OFF">
+        {STORY_CHAPTERS.map(([chapter, label]) => {
+          const on = chapter <= cleared;
+          return (
+            <button key={chapter} type="button" role="switch" aria-checked={on} className={`story-switch${on ? ' on' : ''}`}
+              disabled={busy} onClick={() => toggleChapter(chapter)}>
+              <span className="story-switch-name"><b>{chapter}차</b> {label}</span>
+              <span className="story-switch-state">{on ? 'ON · 깸' : 'OFF'}</span>
+            </button>
+          );
+        })}
       </div>
-      <small className="muted">아직 도달하지 않은 차수는 선택할 수 없습니다. 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
+      <small className="muted">ON = 깬 차수. 6차를 켜면 1~6차가 모두 켜지고, 2차를 끄면 2~6차가 모두 꺼져요 (2차 처음으로). 건너뛴 차수 보상은 주지 않고, 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
       {msg && <p role="status" className="muted">{msg}</p>}
     </section>
   );

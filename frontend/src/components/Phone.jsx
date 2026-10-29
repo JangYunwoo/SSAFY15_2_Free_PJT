@@ -13,6 +13,7 @@ import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
+import { authApi, checkPasswordChange } from '../api/authApi.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
 import Portrait from './Portrait.jsx';
@@ -180,8 +181,46 @@ function ProfileApp({ engine }) {
       </div> : <p className="phone-hint">변경 비용 10,000냥 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>}
       {player.coins < 10_000 && <p className="phone-hint profile-error">냥이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
       {message && <p className="phone-hint" role="status">{message}</p>}
+      <PasswordSection />
       <GameTitlesSection />
     </div>
+  );
+}
+
+// 비밀번호 재설정 (아이디 · 비밀번호로 로그인하는 계정. 관리자가 test1234 로 초기화한 뒤 여기서 바꾼다)
+function PasswordSection() {
+  const empty = { currentPassword: '', newPassword: '', newPassword2: '' };
+  const [form, setForm] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const edit = (key) => (e) => { setForm({ ...form, [key]: e.target.value }); setMessage(''); };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const problem = checkPasswordChange(form);
+    if (problem) { sfx.miss(); setMessage(problem); return; }
+    setBusy(true); setMessage('');
+    try {
+      await authApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+      sfx.gold(); setForm(empty); setMessage('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 써 주세요.');
+    } catch (error) {
+      sfx.miss(); setMessage(error?.message || '비밀번호를 바꾸지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="phone-password" onSubmit={submit} aria-label="비밀번호 재설정">
+      <b>🔑 비밀번호 재설정</b>
+      <input type="password" autoComplete="current-password" value={form.currentPassword} onChange={edit('currentPassword')}
+        aria-label="지금 비밀번호" placeholder="지금 비밀번호" maxLength={64} disabled={busy} />
+      <input type="password" autoComplete="new-password" value={form.newPassword} onChange={edit('newPassword')}
+        aria-label="새 비밀번호" placeholder="새 비밀번호 (8자 이상)" maxLength={64} disabled={busy} />
+      <input type="password" autoComplete="new-password" value={form.newPassword2} onChange={edit('newPassword2')}
+        aria-label="새 비밀번호 확인" placeholder="새 비밀번호 확인" maxLength={64} disabled={busy} />
+      <button type="submit" className="btn" disabled={busy}>{busy ? '바꾸는 중…' : '비밀번호 변경'}</button>
+      {message && <p className="phone-hint" role="status">{message}</p>}
+    </form>
   );
 }
 

@@ -24,7 +24,10 @@ export const authApi = {
   gitlabConfig: () => call('GET', '/auth/gitlab/config'),
   // PATCH /api/v1/me/nickname → 10,000냥 차감 후 변경된 회원 정보
   renameNickname: (nickname) => call('PATCH', '/me/nickname', { nickname }),
+  // GET /api/v1/me/onboarding/nickname-availability → 주민 만들기에서 닉네임 중복 확인
   checkNickname: (nickname) => call('GET', `/me/onboarding/nickname-availability?nickname=${encodeURIComponent(nickname)}`),
+  // PATCH /api/v1/me/password → 204 (아이디 · 비밀번호 로그인 계정만, 지금 비밀번호 확인)
+  changePassword: ({ currentPassword, newPassword }) => call('PATCH', '/me/password', { currentPassword, newPassword }),
 };
 
 // 입력 확인 (서버도 다시 확인함). 문제가 없으면 null
@@ -34,5 +37,15 @@ export function checkSignup({ loginId, password, password2 }) {
   if (password.length < LIMITS.password[0] || password.length > LIMITS.password[1]) return { field: 'password', message: `비밀번호는 ${LIMITS.password[0]}자 이상으로 써 주세요` };
   if (new TextEncoder().encode(password).length > 72) return { field: 'password', message: '비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요 (한글은 보통 1글자당 3바이트).' };
   if (password !== password2) return { field: 'password2', message: '비밀번호가 서로 달라요' };
+  return null;
+}
+
+// 마이페이지 비밀번호 재설정 입력 확인. 문제가 없으면 null
+export function checkPasswordChange({ currentPassword, newPassword, newPassword2 }) {
+  if (!currentPassword) return '지금 비밀번호를 입력해 주세요';
+  if (newPassword.length < LIMITS.password[0] || newPassword.length > LIMITS.password[1]) return `새 비밀번호는 ${LIMITS.password[0]}~${LIMITS.password[1]}자로 써 주세요`;
+  if (new TextEncoder().encode(newPassword).length > 72) return '비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요 (한글은 보통 1글자당 3바이트).';
+  if (newPassword !== newPassword2) return '새 비밀번호가 서로 달라요';
+  if (newPassword === currentPassword) return '지금과 다른 비밀번호로 써 주세요';
   return null;
 }

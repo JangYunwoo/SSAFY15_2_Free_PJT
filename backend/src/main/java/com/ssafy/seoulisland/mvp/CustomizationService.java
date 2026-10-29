@@ -64,7 +64,22 @@ public class CustomizationService {
         return result;
     }
     private Map<String,Object> view(UUID p) {
-        var base=column(p,"base_look"); var equipped=column(p,"equipped"); var look=json.createObjectNode();
+        var base=column(p,"base_look"); var equipped=column(p,"equipped");
+        return Map.of("look",look(base,equipped,p),"configured",!base.isEmpty(),"equipped",equipped,"inventory",stock(p),"house",column(p,"house"),
+            "revision",db.sql("SELECT revision FROM player_customization WHERE player_id=?").param(p).query(Long.class).single(),
+            "coins",db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single());
+    }
+    /** 남에게 보여 줄 생김새 (폰 친구 목록 프로필) · 아직 캐릭터를 안 만들었으면 null · 읽기만 함 (줄을 만들지 않음) */
+    @Transactional(readOnly=true)
+    public JsonNode lookOf(UUID playerId) {
+        String base=db.sql("SELECT base_look::text FROM player_customization WHERE player_id=?").param(playerId).query(String.class).optional().orElse(null);
+        if(base==null) return null;
+        var baseLook=json.readTree(base);
+        return baseLook.isEmpty() ? null : look(baseLook,column(playerId,"equipped"),playerId);
+    }
+    /** 기본 생김새 + 입은 아이템 + 거래소 작품 → 실제로 보이는 생김새 */
+    private JsonNode look(JsonNode base,JsonNode equipped,UUID p) {
+        var look=json.createObjectNode();
         base.properties().forEach(e->look.set(e.getKey(),e.getValue()));
         equipped.properties().forEach(e->{
             var item=catalog.item(e.getValue().asText());
@@ -96,9 +111,7 @@ public class CustomizationService {
                 if(!look.path("type").asText().equals("human")) return;
                 look.put("hairPrint",hair[0]); look.put("hairPrintStyle",hair[1]); // 그림은 이 머리 모양의 겉면에만 맞음
             });
-        return Map.of("look",look,"configured",!base.isEmpty(),"equipped",equipped,"inventory",stock(p),"house",column(p,"house"),
-            "revision",db.sql("SELECT revision FROM player_customization WHERE player_id=?").param(p).query(Long.class).single(),
-            "coins",db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single());
+        return look;
     }
     public Map<String,Object> viewForPlayer(UUID playerId) {
         db.sql("INSERT INTO player_customization(player_id) VALUES (?) ON CONFLICT DO NOTHING").param(playerId).update();

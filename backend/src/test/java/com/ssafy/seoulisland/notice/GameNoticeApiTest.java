@@ -142,8 +142,9 @@ class GameNoticeApiTest {
 
     @SuppressWarnings("unchecked")
     private static Object readOf(Res res, String title) {
+        // 손님 목록에는 read 가 없다 (null) → 줄을 먼저 찾고 값을 꺼냄 (findFirst 는 null 을 못 담는다)
         return res.list("items").stream().map(o -> (Map<String, Object>) o).filter(m -> title.equals(m.get("title")))
-                .map(m -> m.get("read")).findFirst().orElseThrow();
+                .findFirst().orElseThrow().get("read");
     }
 
     private static int unread(Res res) {
@@ -205,11 +206,28 @@ class GameNoticeApiTest {
         assertThat(newItems.check()).isEmpty();
     }
 
+    /** NewShopItemsNotice 의 부동산 매물 조건 (p = property_parcels) */
+    private static final String PROPERTY_LISTED = """
+            p.sale_status <> 'DISABLED' AND p.property_class NOT IN ('SHOP','FARMLAND') AND p.parcel_code NOT LIKE 'FARMISLAND-F%'
+            AND p.parcel_code NOT LIKE 'FARMTOWER-%' AND p.parcel_code NOT LIKE 'HOMESITE-%'""";
+    /** shop_items_seen s 의 줄이 지금 상점에 보이는 물건인지 (json 상점은 늘 보임) */
+    private static final String VISIBLE = """
+            (s.source NOT IN ('property','vehicle')
+             OR s.source = 'property' AND EXISTS (SELECT 1 FROM property_parcels p WHERE COALESCE(p.building_code, p.parcel_code) = s.code AND\s"""
+            + PROPERTY_LISTED + """
+            )
+             OR s.source = 'vehicle' AND EXISTS (SELECT 1 FROM vehicle_models v WHERE v.model_code = s.code AND v.status = 'ACTIVE' AND NOT v.starter))""";
+
     @Test
     @DisplayName("옷가게 · 미용실 · 성형외과 · 농장 상점 · 부동산 · 자동차에 새로 들어온 것도 가게 이름과 함께 공지된다")
     void 가게마다_새_물건() {
+        newItems.check(); // 다른 테스트가 넣어 둔 물건은 먼저 본 것으로 (이 테스트는 지운 한 개만 본다)
         for (String source : List.of("outfit", "seed", "property", "vehicle")) {
-            String code = jdbc.queryForObject("SELECT code FROM shop_items_seen WHERE source = ? ORDER BY code LIMIT 1", String.class, source);
+            // 지금 상점에 실제로 보이는 물건 중 하나 (숨김 · 은퇴한 차, 막힌 매물은 다시 넣어도 공지 대상이 아니다)
+            String code = jdbc.queryForObject("SELECT code FROM shop_items_seen s WHERE source = ? AND " + VISIBLE + " ORDER BY code LIMIT 1",
+                    String.class, source);
+            // 상점에 물건이 하나뿐이면(차: super-italia) 지우는 순간 그 종류가 '처음'이 되어 조용히 채우기만 한다 → 자리 지킴 줄
+            jdbc.update("INSERT INTO shop_items_seen (source, code) VALUES (?, '__test_keep__') ON CONFLICT DO NOTHING", source);
             jdbc.update("DELETE FROM shop_items_seen WHERE source = ? AND code = ?", source, code);
 
             List<NewShopItemsNotice.Item> added = newItems.check();
@@ -223,7 +241,10 @@ class GameNoticeApiTest {
     @Test
     @DisplayName("송파 아파트 위층이 풀려도 (같은 건물) 새 매물 공지는 다시 뜨지 않는다")
     void 부동산은_건물_단위() {
-        String building = jdbc.queryForObject("SELECT building_code FROM property_parcels WHERE building_code IS NOT NULL ORDER BY building_code LIMIT 1", String.class);
+        newItems.check(); // 다른 테스트가 넣어 둔 매물은 먼저 본 것으로
+        // 이미 매물 목록에 보이는 건물 (막힌 건물에 호실을 더하면 건물이 새로 보이게 되어 이 테스트가 보려는 경우가 아니다)
+        String building = jdbc.queryForObject("SELECT building_code FROM property_parcels p WHERE building_code IS NOT NULL AND " + PROPERTY_LISTED
+                + " ORDER BY building_code LIMIT 1", String.class);
         jdbc.update("""
             INSERT INTO property_parcels (id, parcel_code, name, district, property_type, property_class, base_price, sale_status, furniture_allowance,
                 sort_order, development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description, starter_layout)

@@ -23,6 +23,9 @@ public class StoryProgressionService {
     /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
     static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
+    /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
+    private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
+            "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
     /** 차수 완료 스토리 체험 보상 (메인스토리.MD "냥 보상"). C < B < A 상대 크기를 유지한다. */
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
     static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
@@ -57,19 +60,8 @@ public class StoryProgressionService {
                 completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
                 setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
             }
-            case "RETURN_AFTER_TOUR" -> setStepIf(playerId, "RETURN_AFTER_TOUR", "OPEN_MAP");
-            case "RETURN_AFTER_MAP" -> setStepIf(playerId, "RETURN_AFTER_MAP", "TALK_TO_LOCAL");
-            case "RETURN_AFTER_LOCAL" -> setStepIf(playerId, "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
-            case "RETURN_WITH_DISCOVERY" -> {
-                completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
-                rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
-                rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
-                db.sql("""
-                        UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
-                          consecutive_failures=0,assist_level=0,updated_at=now()
-                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
-                        """).param(playerId).update();
-            }
+            // 옛 왕복 단계(RETURN_*)에 머문 계정: 김싸피에게 말을 걸어도 reconcile 과 같은 이전을 한다.
+            case "RETURN_AFTER_TOUR", "RETURN_AFTER_MAP", "RETURN_AFTER_LOCAL", "RETURN_WITH_DISCOVERY" -> reconcile(playerId);
             default -> { /* 수행 중인 과제는 대화만 보여 주고 상태를 건너뛰지 않는다. */ }
         }
     }
@@ -85,7 +77,7 @@ public class StoryProgressionService {
         if (chapter(playerId) != 1 || !"TOUR_GWANGHWAMUN".equals(step(playerId))) return;
         requirePlazaTour(playerId);
         completeStep(playerId, 1, "TOUR_GWANGHWAMUN", Map.of("verifiedBy", "server_position"));
-        setStepIf(playerId, "TOUR_GWANGHWAMUN", "RETURN_AFTER_TOUR");
+        setStepIf(playerId, "TOUR_GWANGHWAMUN", "OPEN_MAP");
     }
 
     @Transactional
@@ -94,7 +86,7 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"OPEN_MAP".equals(step(playerId))) return;
         completeStep(playerId, 1, "OPEN_MAP", Map.of("source", "CLIENT_UI_EVENT"));
-        setStepIf(playerId, "OPEN_MAP", "RETURN_AFTER_MAP");
+        setStepIf(playerId, "OPEN_MAP", "TALK_TO_LOCAL");
     }
 
     @Transactional
@@ -103,7 +95,7 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL");
+        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
     }
 
     @Transactional
@@ -173,8 +165,9 @@ public class StoryProgressionService {
     private void requireInLicenseYard(UUID id, String message) {
         if (!inLicenseYard(positions.outdoorPositionOf(id))) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, message);
     }
-    private boolean hasDrivingLicense(UUID id) {
-        return db.sql("SELECT EXISTS(SELECT 1 FROM player_driving_licenses WHERE player_id=?)").param(id).query(Boolean.class).single();
+    /** 메인 스토리 면허 단계는 장내기능시험 합격 판이 있어야 인정 (예전 방식으로 받아 둔 면허만으로는 넘어가지 않음) */
+    private boolean passedLicenseTest(UUID id) {
+        return db.sql("SELECT EXISTS(SELECT 1 FROM driving_license_tests WHERE player_id=? AND status='PASSED')").param(id).query(Boolean.class).single();
     }
 
     @Transactional
@@ -293,9 +286,18 @@ public class StoryProgressionService {
             setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
             p = progress(playerId);
         }
+        // 1장 김싸피 왕복(RETURN_*)은 없어졌다. 그 단계에 머문 계정은 다음 과제로 옮기고, 발견까지 마친 계정은 폰 보고로 1장을 끝낸다.
+        if (p != null && p.chapter() == 1 && LEGACY_RETURN_STEPS.containsKey(p.step())) {
+            setStepIf(playerId, p.step(), LEGACY_RETURN_STEPS.get(p.step()));
+            p = progress(playerId);
+        }
+        if (p != null && p.chapter() == 1 && "RETURN_WITH_DISCOVERY".equals(p.step())) {
+            finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
+            p = progress(playerId);
+        }
         if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
             completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
+            finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {
@@ -311,7 +313,7 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
-                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "mediapipe_game_reward"));
+                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "camera_game_reward"));
                 setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
                 p = progress(playerId);
             }
@@ -350,8 +352,8 @@ public class StoryProgressionService {
                 setStepIf(playerId, 3, "EQUIP_FIRST_VEHICLE", "GET_DRIVING_LICENSE");
                 p = progress(playerId);
             }
-            // 장내기능시험에 합격해 면허가 있으면 면허 단계 완료 (단계 전에 미리 딴 면허도 인정)
-            if ("GET_DRIVING_LICENSE".equals(p.step()) && hasDrivingLicense(playerId)) {
+            // 장내기능시험 미니게임에 합격해야 면허 단계 완료 (단계 전에 미리 합격한 판도 인정 · 시험 없이 받은 예전 면허는 불인정)
+            if ("GET_DRIVING_LICENSE".equals(p.step()) && passedLicenseTest(playerId)) {
                 completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC", "verifiedBy", "driving_license_test"));
                 setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
                 p = progress(playerId);
@@ -365,13 +367,11 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "BUY_FIRST_HOME") && hasPlacedFurniture(playerId, since)) {
                 completeStep(playerId, 4, "PLACE_FIRST_FURNITURE", Map.of("verifiedBy", "placed_assets"));
-                setStep(playerId, 4, "INVITE_NPC_HOME");
-            }
-            if (hasStep(playerId, "PLACE_FIRST_FURNITURE") && hasHomeInvitation(playerId, since)) {
-                completeStep(playerId, 4, "INVITE_NPC_HOME", Map.of("verifiedBy", "space_invitations"));
                 setStep(playerId, 4, "TALK_WITH_AI_NPC");
             }
-            if (hasStep(playerId, "INVITE_NPC_HOME") && completedAiConversation(playerId, stepCompletedAt(playerId, "INVITE_NPC_HOME", since))) {
+            // 집 초대 단계는 뺐음: 그 단계에 머물던 계정은 AI 대화 단계로 넘김
+            if (hasStep(playerId, "PLACE_FIRST_FURNITURE")) setStepIf(playerId, 4, "INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
+            if (hasStep(playerId, "PLACE_FIRST_FURNITURE") && completedAiConversation(playerId, stepCompletedAt(playerId, "PLACE_FIRST_FURNITURE", since))) {
                 completeStep(playerId, 4, "TALK_WITH_AI_NPC", Map.of("verifiedBy", "npc_ai_turn"));
                 setStep(playerId, 4, "BUILD_NPC_AFFECTION");
             }
@@ -433,6 +433,18 @@ public class StoryProgressionService {
             // 3차 메인 완료: A급 전체 해금 + 핵심 루프 완료 보상
             rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
         }
+    }
+
+    /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상 · 첫 보물을 주고 2장으로 넘긴다. */
+    private void finishChapterOne(UUID playerId, String fromStep) {
+        completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
+        rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
+        rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
+        db.sql("""
+                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
+                  consecutive_failures=0,assist_level=0,updated_at=now()
+                 WHERE player_id=? AND current_chapter=1 AND current_step=?
+                """).params(playerId, fromStep).update();
     }
 
     @Transactional
@@ -584,12 +596,12 @@ public class StoryProgressionService {
               JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
                AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
-               AND mr.input_mode='MEDIAPIPE' AND mr.game_id IN (%s)
+               AND mr.game_id IN (%s)
                AND NOT EXISTS(SELECT 1 FROM minigame_runs prev
                  WHERE prev.player_id=mr.player_id AND prev.game_id=mr.game_id AND prev.id<>mr.id
                    AND prev.status<>'ABANDONED' AND prev.started_at<mr.started_at))
             """.formatted(CAMERA_GAME_SQL)).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 손 · 몸 인식(MEDIAPIPE)으로 끝낸 판만. 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
+    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 끝내고 보상 냥(GAME_REWARD)을 받은 판. 입력 방식은 묻지 않는다 (키보드 판도 인정 · 손 인식 ×4 는 GameCatalog 가 MEDIAPIPE 판에만 준다). 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
     private static final String CAMERA_GAME_SQL = String.join(",", com.ssafy.seoulisland.game.GameCatalog.CAMERA_GAMES.stream().map(g -> "'" + g + "'").toList());
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions
@@ -634,17 +646,11 @@ public class StoryProgressionService {
               JOIN owned_assets oa ON oa.id=si.property_asset_id
              WHERE oa.owner_player_id=? AND pa.created_at>=?)
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean hasHomeInvitation(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM space_invitations i
-              JOIN space_instances si ON si.id=i.space_id
-              JOIN owned_assets oa ON oa.id=si.property_asset_id
-             WHERE oa.owner_player_id=? AND i.created_at>=?)
-            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean completedAiConversation(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_ai_turns WHERE player_id=? AND npc_code<>'rangi' AND created_at>=?)")
+    private boolean completedAiConversation(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_ai_turns WHERE player_id=? AND created_at>=?)") // 지금 AI 주민은 김싸피뿐이라 김싸피 대화도 인정
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID submittedDesignJob(UUID id, Instant since) { return db.sql("""
             SELECT j.id FROM generation_jobs j
