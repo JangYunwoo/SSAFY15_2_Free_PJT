@@ -1,0 +1,54 @@
+// ============================================================
+//  🎬 첫 튜토리얼 대본 (firstTutorial.js 가 연출): 장면 · 길이 · 김싸피 대사 · 조작 안내
+//  three.js 없이 읽히게 따로 둠 (tests/firstTutorial.test.js)
+// ============================================================
+export const SPEAKER = '김싸피';
+export const STATION_NAME = '서울섬역';
+export const SKIP_NOTE = '메뉴의 ‘튜토리얼 다시 보기’에서 언제든 다시 볼 수 있어요';
+export const TALK_GOAL = {
+  title: '김싸피에게 걸어가서 말 걸기',
+  pc: 'WASD 또는 방향키로 걷기 · 가까이 가서 E',
+  touch: '왼쪽 아래 조이스틱으로 걷기 · 말 걸기 버튼',
+};
+
+// 장면마다 3~6초 · 대사는 자막 한 줄 (badge: 화면 가운데 작은 알림 · cut: 다른 곳으로 넘어가며 짧게 어두워짐)
+export const ARRIVAL_SHOTS = [
+  { id: 'arrive', secs: 5, line: '어서 와! 여기가 서울섬역이야.' },
+  { id: 'greet', secs: 4, line: '시골에서 막 올라왔지? 나는 섬 안내를 맡은 김싸피야.' },
+];
+export const TOUR_SHOTS = [
+  { id: 'hello', secs: 4, line: '반가워! 서울섬에서 지내는 법, 짧게 보여 줄게.' },
+  { id: 'map', secs: 5, line: '지도에 노란 별 보이지? 거기서 미니게임을 하면 냥을 벌 수 있어.' },
+  { id: 'fish', secs: 4, line: '바다에선 낚시를 하고,', cut: true },
+  { id: 'farm', secs: 4, line: '농장섬에선 작물을 키울 수 있어.', cut: true },
+  { id: 'sellFish', secs: 3, line: '잡은 물고기는 노량진 수산시장에,', badge: '🐟 +90냥', cut: true },
+  { id: 'sellCrop', secs: 3, line: '키운 작물은 농장 상점에 팔고,', badge: '🍅 +60냥', cut: true },
+  { id: 'market', secs: 3, line: '농부의마켓에서도 팔 수 있어.', badge: '🥬 +45냥', cut: true },
+  { id: 'salon', secs: 4, line: '번 냥으로 홍대 미용실에서 머리를 바꾸고,', badge: '✂️ 새 머리!', cut: true },
+  { id: 'boutique', secs: 4, line: '성수 옷가게에서 새 옷도 사 봐.', badge: '👕 새 옷!', cut: true },
+  { id: 'lotto', secs: 6, line: '은행에선 로또도 살 수 있어. 한 장 100냥! 매일 오후 5시 추첨에서 1등이 꼭 나오고, 1등은 4,000냥이야. 당첨되면 은행에 와서 받아 가!', badge: '🎱 1등 4,000냥', cut: true },
+  { id: 'realty', secs: 4, line: '냥을 차곡차곡 모았다면 부동산에서 내 집을 골라 봐.', cut: true },
+  { id: 'loan', secs: 4, line: '조금 모자라도 괜찮아. 모자란 만큼은 은행이 빌려줘!', badge: '🏦 대출 → 🏠 내 집', cut: true },
+  { id: 'taxi', secs: 5, line: '멀리 갈 땐 선착장에서 수상택시를 타. 물 위 어디든 직접 몰 수 있어.', cut: true },
+  { id: 'back', secs: 6, line: '자, 이제 네 차례야! 궁금한 게 생기면 언제든 나한테 말 걸어.', cut: true },
+];
+export const STEPS = ['ARRIVAL', 'TALK', 'TOUR', 'DONE'];
+export const shotsSeconds = (shots) => shots.reduce((s, x) => s + x.secs, 0);
+
+// 둘레가 트인 쪽 (가게 문 앞에서 바깥 방향): 16 방향 중 걸을 수 있는 점이 가장 많은 쪽
+//  (가장 많이 트인 방향이 여럿이면 그 가운데 = 평균 방향 → 문 정면)
+export function openSide(canWalk, x, z) {
+  const dirs = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
+    let n = 0;
+    for (const r of [1.2, 2, 2.8, 3.6, 4.4]) if (canWalk(x + dx * r, z + dz * r)) n++;
+    dirs.push({ x: dx, z: dz, n });
+  }
+  const top = Math.max(...dirs.map((d) => d.n));
+  let sx = 0, sz = 0;
+  for (const d of dirs) if (d.n === top) { sx += d.x; sz += d.z; }
+  const len = Math.hypot(sx, sz);
+  if (len < 1e-6) return dirs.find((d) => d.n === top) || { x: 0, z: 1 }; // 사방이 똑같이 트임
+  return { x: sx / len, z: sz / len };
+}

@@ -52,3 +52,15 @@ test('서울아레나 공사장은 변경되는 안내 문구 대신 고정 이�
   const found = searchMapPlaces(entries,'서울아레나')[0];
   assert.equal(found.cat,'미니게임');assert.deepEqual([found.x,found.z],[83,-104.8]);
 });
+
+test('노량진 수산시장 중복 검색은 명소만 표시한다', () => {
+  const marketDoor = { kind: 'shop', shop: 'noryangjin', label: '노량진 수산시장 들어가기', x: -19, z: 40, mapSearch: false };
+  const entries = mapPlaces({
+    landmarkPins: [{ id: 'noryangjin', name: '노량진수산시장', x: -19, z: 40 }],
+    interactables: [marketDoor, { kind: 'shop', label: '미용실 들어가기', x: 2, z: 5 }],
+  });
+  assert.deepEqual(searchMapPlaces(entries, '노량진 수산시장').map(({ cat, name }) => ({ cat, name })), [
+    { cat: '명소', name: '노량진수산시장' },
+  ]);
+  assert.equal(searchMapPlaces(entries, '미용실')[0].cat, '상점');
+});

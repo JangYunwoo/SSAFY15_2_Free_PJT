@@ -137,3 +137,24 @@ test('logout drops the space so a late reply never leaks into the next account',
   await h.save([{ itemId: 'bed_pink', x: 0, z: 0, rot: 0 }]);
   assert.equal(s.calls.filter((c) => c[0] === 'save').length, 0);
 });
+
+test('wallpaper and floor paint retry with one key and map server errors', async () => {
+  const s = fakeApi(), calls = [];
+  const h = new Housing(s.api, { wallet: async () => ({ coinBalance: 700 }) });
+  let n = 0;
+  s.api.paint = async (spaceId, part, color, key) => {
+    calls.push([part, key]);
+    if (++n === 1) throw fail(0, 'NETWORK', '연결 실패');
+    if (color === '#BAD') throw fail(400, part === 'floor' ? 'INVALID_FLOOR' : 'INVALID_WALLPAPER');
+    return { spaceId, [part]: color, price: 300, coinBalance: 700 };
+  };
+  assert.equal((await h.paint('sp1', 'wallpaper', '#3d4f7a')).ok, false);
+  const ok = await h.paint('sp1', 'wallpaper', '#3d4f7a');
+  assert.deepEqual([ok.ok, ok.wallpaper, ok.price, ok.fresh.coinBalance], [true, '#3d4f7a', 300, 700]);
+  assert.equal(calls[0][1], calls[1][1]); // 응답을 못 받은 같은 벽지는 같은 키 → 두 번 빠지지 않음
+  const floor = await h.paint('sp1', 'floor', '#7a5a3c');
+  assert.deepEqual([floor.ok, floor.floor, calls[2][0]], [true, '#7a5a3c', 'floor']);
+  assert.notEqual(calls[2][1], calls[1][1]); // 벽지 · 바닥은 다른 작업
+  assert.equal((await h.paint('sp1', 'wallpaper', '#BAD')).message, '고를 수 없는 벽지 색이에요');
+  assert.equal((await h.paint('sp1', 'floor', '#BAD')).message, '고를 수 없는 바닥 색이에요');
+});

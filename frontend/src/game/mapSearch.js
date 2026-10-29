@@ -12,7 +12,7 @@ export function mapPlaces(world) {
   for (const p of world.interactables || []) {
     if (p.kind === 'minigame') add('미니게임', p.title || p.label, p.x, p.z);
     if (p.kind === 'coop') add('미니게임', p.title || p.label, p.x, p.z);
-    if (p.kind === 'shop') add('상점', p.label.replace(/ 들어가기$/, ''), p.x, p.z);
+    if (p.kind === 'shop' && p.mapSearch !== false) add('상점', p.label.replace(/ 들어가기$/, ''), p.x, p.z);
   }
   for (const p of world.stations || []) add('지하철', `${p.name}역`, p.x, p.z);
   for (const p of world.piers || []) add('선착장', `${p.name} 선착장`, p.x, p.z);
