@@ -69,7 +69,6 @@ export const LANDMARK_SITES = Object.freeze({
   cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 18 }, // 서울식물원 정원 남쪽 끝 (식물원이 북쪽 넓은 땅을 다 씀)
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
   coopsite: { name: '서울아레나 건설 현장', lon: 127.074, lat: 37.654, scale: 1.0, dx: -5.33, dz: -6.53, size: [7, 6], door: [0, 3.2], fixed: true, footOnly: true }, // (83, -111) · 남쪽 입구, 서쪽 도로는 보행로로 연결
-  myhome: { name: '내 집', anchor: 'ddp', scale: 1.0, dx: -4, dz: 7.5 }, // 흥인지문을 지우면서 기준을 DDP 로 (자리는 그대로) // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임
   bank: { name: '동글스울 은행', anchor: 'b63', dx: -9.5, dz: 11 }, // 샛강 남쪽 (63빌딩 3칸 + 3칸 = 샛강과 같이 6칸 남쪽)
   cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },
 });

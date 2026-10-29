@@ -1457,17 +1457,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (seaFishing.active) { endSeaFishing(); return; }
     if (!nearest) return;
     goal = null;
-    // 회원은 집 문 앞에서 바로 집 고르기 메뉴를 연다. 실제 구매·입장은 서버에서 처리한다.
-    if (nearest.kind === 'shop') {
-      if (nearest.shop === 'home' && save.member && save.authenticated) {
-        shopDoor = nearest;
-        openShopPanel('realty', { tab: 'mine', remote: true }); // 내 집 문: 가진 집 고르기 (매물 · 사기는 동글스울 부동산 건물에서만)
-      } else {
-        sfx.open();
-        enterShop(nearest);
-      }
-      return;
-    }
+    if (nearest.kind === 'shop') { sfx.open(); enterShop(nearest); return; }
     if (nearest.kind === 'residence') { sfx.open(); enterResidence(nearest); return; }
     if (nearest.kind === 'placedHome') { enterPlacedHome(nearest); return; }
     if (nearest.kind === 'property') {
@@ -1586,6 +1576,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       onExit?.();
     });
   }
+  // 섬에 '내 집' 건물이 없어서 폰으로 집에 갈 때는 지금 선 자리가 문 (나오면 여기로)
+  const hereDoor = () => ({ kind: 'shop', shop: 'home', ret: [player.position.x, player.position.z], retYaw: yaw });
   // 회원 집 들어가기: 지금 섬 위치를 돌아올 자리로 서버에 남기고 서버 배치로 방을 꾸밈
   async function enterHome(spaceId, exitLabel = null) { // exitLabel: 주거 세대면 "n층 복도로 나가기"
     if (!save.member || !save.authenticated) return false;
@@ -1593,7 +1585,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let r;
     try { r = await housing.enter(spaceId, { x: +p.x.toFixed(2), z: +p.z.toFixed(2), ry: +(yaw || 0).toFixed(2) }); }
     catch (e) { if (e.code !== 'SESSION_CHANGED') toast(e.message || '집에 들어가지 못했어요'); return false; }
-    shopDoor ||= world.interactables.find((it) => it.kind === 'shop' && it.shop === 'home');
+    shopDoor ||= hereDoor();
     keys.clear(); closeDialog();
     transition(async () => {
       const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
@@ -3449,12 +3441,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     raf = requestAnimationFrame(frame);
   }
 
-  // 내 집 문패에 내 이름
-  function updateHomePlate() {
-    const plate = world.homePlate; if (!plate || !S.name) return;
-    plate.material[4] = toonMat({ map: signTexture(`${S.name}의 집`, { w: 72, h: 17, size: 10 }) });
-  }
-  updateHomePlate();
 
   // 김싸피는 늘 땅 위에: 다리 · 물가에서 불러도 강 · 바다 · 다리 한가운데가 아닌 가장 가까운 땅에 선다 (guideLand.js)
   const guideIsLand = landChecker(world, TILE);
@@ -3697,7 +3683,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makeLook = { ...look };
       await save.login(name, look);
       void refreshPropertyBuildings();
-      updateHomePlate();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       transition(() => { setMode('world'); resetView(); snapCamera(); tutorial.begin(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 동글스울에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); setTimeout(() => void startMainStoryIntro(true), 900); });
@@ -4149,13 +4134,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else { sfx.miss(); toast(r.message); }
       return r;
     },
-    // 🏠 내 집: 회원은 집 고르기(내 집 들어가기·사기), 손님은 섬의 우리 집으로 바로
+    // 🏠 내 집: 회원은 집 고르기(내 집 들어가기·사기), 손님은 우리 집으로 바로 (나오면 부른 자리로)
     openHome() {
       if (mode === 'interior') { toast(interior?.kind === 'home' ? '이미 집 안이에요' : '밖으로 나간 다음 집에 갈 수 있어요'); return; }
       if (mode !== 'world') return;
       if (car.driving || ride.riding || taxi.riding) { toast('내린 다음 집에 갈 수 있어요'); return; }
-      const door = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'home');
-      if (!door) return;
+      const door = hereDoor();
       if (save.member && save.authenticated) { shopDoor = door; openShopPanel('realty', { tab: 'mine', remote: true }); } // 폰: 매물은 안 보여 줌
       else { sfx.open(); enterShop(door); }
     },
