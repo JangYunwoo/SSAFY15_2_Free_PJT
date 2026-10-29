@@ -570,6 +570,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-jobs li span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.1); font-weight: 800; }
 .main-story-jobs li.active { color: var(--ink); outline: 2px solid #e4964a; background: #fff1d8; }
 .main-story-jobs li.done { color: var(--greenDk); }
+.main-story-walking { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.main-story-walking li { justify-content: flex-start; min-width: 0; padding-inline: 7px; }
+.main-story-walking li.active::after { content: '다음'; margin-left: auto; padding: 2px 6px; border-radius: 999px; background: #d77b23; color: #fff; font-size: 10px; font-weight: 800; }
 .main-story-card .tutorial-actions { position: sticky; bottom: 0; margin: 0 -2px -2px; padding: 10px 2px 2px; background: linear-gradient(transparent, var(--panel) 9px); }
 .main-story-unlocks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
 .main-story-unlocks span { padding: 5px 8px; border-radius: 999px; background: var(--chip); font-size: 13px; }
@@ -805,6 +808,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .bag-items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; overflow-y: auto; }
 .bag-items li { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--chip); border-radius: 18px; padding: 12px 8px; }
 .bag-icon { font-size: 30px; line-height: 1.1; }
+.bag-icon img { display: block; width: 40px; height: 40px; object-fit: contain; }
 .bag-items b { font-weight: var(--weight); font-size: 16px; }
 .bag-items em { font-style: normal; color: var(--sub); font-variant-numeric: tabular-nums; }
 .bag-balance { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 17px; }
@@ -866,7 +870,31 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .fish-market-list strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fish-market-list button { flex: none; }
 .fish-market-notice { margin: 0; color: #245f58; font-weight: var(--weight); }
+.fish-market-limit { margin: 0; color: #6b5a2e; font-size: 13px; }
 .fish-bag-items em { white-space: nowrap; }
+#shopPanel.shop-casinochips { width: min(720px, calc(100vw - 32px)); }
+.casino-exchange-list { display: grid; gap: 10px; }
+.casino-exchange-row { display: grid; grid-template-columns: minmax(150px, 1.45fr) minmax(105px, 1fr) 92px 88px; align-items: center; gap: 12px; padding: 12px; border: 2px solid #d3ae71; border-radius: 16px; background: #fff4da; color: #4b2524; }
+.casino-exchange-product { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.casino-exchange-product > div, .casino-exchange-price { display: flex; flex-direction: column; min-width: 0; }
+.casino-exchange-product b { font-size: 18px; line-height: 1.2; }
+.casino-exchange-product small, .casino-exchange-price small { color: #826457; font-size: 12px; }
+.casino-exchange-item-icon { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border-radius: 12px; background: #ead6ad; }
+.casino-exchange-item-icon img { display: block; width: 52px; height: 52px; object-fit: contain; }
+.casino-exchange-item-icon .coin { width: 34px; height: 34px; box-shadow: inset 0 0 0 4px #D9A23B; }
+.casino-exchange-price b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.casino-exchange-count { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #826457; }
+.casino-exchange-count input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; border: 1px solid #b99266; border-radius: 8px; background: #fffdf7; color: #4b2524; font: inherit; font-size: 16px; text-align: right; }
+.casino-exchange-button { align-self: center; min-height: 42px; }
+.casino-exchange-message { grid-column: 1 / -1; margin: 0; font-size: 13px; color: #245f58; }
+.casino-exchange-message.error { color: #a33c3c; }
+@media (max-width: 620px) {
+  .casino-exchange-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 78px; gap: 8px; }
+  .casino-exchange-product { grid-column: 1 / -1; }
+  .casino-exchange-button { grid-column: 3; grid-row: 2; }
+  .casino-exchange-count { grid-column: 2; grid-row: 2; }
+  .casino-exchange-price { grid-column: 1; grid-row: 2; }
+}
 .shop-x { padding: 6px 14px; font-size: 14px; }
 .shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .shop-tabs .chip { font-size: 15px; padding: 5px 14px; }
@@ -1014,8 +1042,12 @@ button.lotto-ball:hover { opacity: 0.85; }
 .nname.custom-title { border: 1px solid color-mix(in srgb, var(--title-color, #6f4300) 72%, white); background: color-mix(in srgb, var(--title-color, #6f4300) 12%, rgba(255,250,234,.96)); box-shadow: 0 0 8px color-mix(in srgb, var(--title-color, #6f4300) 32%, transparent); font-weight: 700; }
 .nname.custom-title[data-color-target="TITLE"] .n-title,
 .nname.custom-title[data-color-target="NAME"] .n-player-name { color: var(--title-color, #6f4300); }
+.nname.custom-title.title-effect-shine { position: relative; overflow: hidden; background: linear-gradient(110deg, color-mix(in srgb, var(--title-color) 12%, rgba(255,250,234,.96)) 0 38%, color-mix(in srgb, var(--title-color) 38%, white) 49%, color-mix(in srgb, var(--title-color) 12%, rgba(255,250,234,.96)) 60% 100%); background-size: 240% 100%; box-shadow: 0 0 8px color-mix(in srgb, var(--title-color) 55%, transparent), 0 0 18px color-mix(in srgb, var(--title-color) 30%, transparent); animation: customTitleShine 1.8s linear infinite, customTitleGlow 1.2s ease-in-out infinite alternate; }
+@keyframes customTitleShine { to { background-position: -240% 0; } }
+@keyframes customTitleGlow { to { box-shadow: 0 0 12px color-mix(in srgb, var(--title-color) 80%, white), 0 0 24px color-mix(in srgb, var(--title-color) 52%, transparent); } }
 @keyframes racingTitleShine { to { background-position: -220% 0; } }
 @keyframes racingTitleGlow { to { box-shadow: 0 0 10px rgba(255,190,44,.95), 0 0 22px rgba(255,236,130,.8); } }
+@media (prefers-reduced-motion: reduce) { .nname.racing-title, .nname.custom-title.title-effect-shine { animation: none; } }
 .nbubble { position: relative; max-width: 220px; background: var(--panel); color: var(--fg); border-radius: 16px; padding: 6px 12px; font-size: 15px; line-height: 1.35; box-shadow: var(--shadow-md); text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
 .nbubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--panel); }
 .nbubble.emoji { font-size: 26px; padding: 2px 10px; border-radius: 999px; }
@@ -1908,16 +1940,6 @@ p.mail-attach { margin: 4px auto 0; display: inline-block; font-size: 14px; padd
 .wd-sub { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; flex-shrink: 0; }
 .wd-sub .chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
 .wd-sub .chip em { font-style: normal; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: rgba(107,79,46,.12); display: inline-grid; place-items: center; }
-.wd-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 2px solid transparent; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); }
-.wd-item.on { border-color: var(--greenDk); }
-.wd-item-art { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; background: var(--chip); display: grid; place-items: center; font-size: 46px; }
-.wd-item-art i { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 3px; }
-.wd-item-art i b { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
-.wd-item-art .item-icon { width: 100%; height: 100%; display: grid; place-items: center; font-size: inherit; }
-.wd-item-art .item-icon img { width: 80%; height: 80%; }
-.wd-item > b { font-size: 13px; font-weight: var(--weight); text-align: center; }
-.wd-item .btn { margin: 0; width: 100%; padding: 6px 0; font-size: 14px; }
-.wd-item .btn.off { background: #c8462a; color: #fff; }
 .wd-outfits { display: flex; flex-direction: column; gap: 8px; }
 .wd-outfit { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
 .wd-outfit div { min-width: 0; display: flex; flex-direction: column; }

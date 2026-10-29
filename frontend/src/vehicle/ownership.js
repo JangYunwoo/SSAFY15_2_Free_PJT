@@ -27,7 +27,7 @@ export const canDeleteVehicle = (v) => !!v && v.appearanceKind !== 'PROCEDURAL';
 
 /**
  * 차고 창에서 보일 탭. dealer: 내부 제작 도구 진입 · flow: 새 진입 화면 · busy: 만들던 AI 작업이 있음(결과를 보러 그리기 탭)
- *  실제 매장·G 키 동선에는 제작 탭이 없다. 이미 맡긴 AI 작업만 어디서든 결과를 볼 수 있다
+ *  실제 자동차 매장에서는 제작 탭을 열고, G 키·폰에서는 이미 맡긴 AI 작업 결과만 볼 수 있다
  */
 export function garageTabs({ dealer = false, flow = false, busy = false } = {}) {
   const tabs = [];

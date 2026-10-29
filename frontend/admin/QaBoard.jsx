@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import CHECKLIST from '../../docs/qa/checklist.json' with { type: 'json' };
 import { CATEGORY_LABEL, gitlabIssueText } from './gitlabIssue.js';
+import { ticketDetailNeedsCloseConfirmation } from './qaBoardUx.js';
 
 // ============================================================
 //  🐞 QA 보드 · ✅ QA 체크리스트 (docs/designs/server-scale-and-admin.md F-1, admin-console.md §2)
@@ -46,6 +47,7 @@ export function QaBoard({ focus, onFocused }) {
   const [data, setData] = useState(null);
   const [admins, setAdmins] = useState([]);
   const [selected, setSelected] = useState(null);
+  const selectedCard = useRef(null);
   const [error, setError] = useState('');
   const [todoOpen, setTodoOpen] = useState(false);
   const load = useCallback(() => {
@@ -56,6 +58,14 @@ export function QaBoard({ focus, onFocused }) {
   useEffect(load, [load]);
   useEffect(() => { call('GET', '/admin/tickets/assignees').then((r) => setAdmins(r.admins)).catch(() => {}); }, []);
   useEffect(() => { if (focus) { setSelected(focus); onFocused?.(); } }, [focus, onFocused]);
+  const openTicket = (id, element) => {
+    selectedCard.current = element || selectedCard.current;
+    setSelected(id);
+  };
+  const closeTicket = () => {
+    setSelected(null);
+    requestAnimationFrame(() => selectedCard.current?.focus());
+  };
 
   const move = (id, status) => {
     const body = { status };
@@ -103,7 +113,8 @@ export function QaBoard({ focus, onFocused }) {
               <h3>{label} <small>{data.counts[s] ?? 0}</small></h3>
               {list.map((t) => (
                 <button key={t.id} type="button" draggable className={`ticket-card${selected === t.id ? ' on' : ''}`}
-                  onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} onClick={() => setSelected(t.id)}>
+                  aria-haspopup="dialog" aria-expanded={selected === t.id}
+                  onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} onClick={(e) => openTicket(t.id, e.currentTarget)}>
                   <span className="ticket-meta">{t.priority && <b className={`prio ${t.priority}`}>{t.priority}</b>} {CATEGORY_LABEL[t.category]} <code>{short(t.id)}</code></span>
                   <b>{t.title}</b>
                   <small>{t.good ? '👍 ' : ''}{t.reporterBetaTester ? '🧪' : ''}{t.reporter} · {when(t.createdAt)}{t.hasScreenshot ? ' · 📷' : ''}{t.notes ? ` · 💬${t.notes}` : ''}{t.assignee ? ` · 👤${t.assignee}` : ''}</small>
@@ -113,7 +124,7 @@ export function QaBoard({ focus, onFocused }) {
           ))}
         </div>
       )}
-      {selected && <TicketDetail id={selected} admins={admins} onChanged={load} onClose={() => setSelected(null)} onOpen={setSelected} />}
+      {selected && <TicketDetail id={selected} admins={admins} onChanged={load} onClose={closeTicket} onOpen={(id) => openTicket(id)} />}
     </section>
   );
 }
@@ -123,12 +134,17 @@ const AUTOFIX_TEMPLATE = ['고칠 것: ', '기대 동작: ', '건드리지 말 �
 // 🤖 자동 작업에 맡기기: 관리자가 "어떻게 고칠지" 를 쓰고 확인 → GitLab 이슈에 지시 댓글 + auto-fix 라벨 (큐)
 //  → scripts/qa-autofix.sh 가 가져가 고치고 MR (사람이 보고 머지 → 이슈 닫힘 → 신고자 메일)
 //  신고 본문은 테스터 글이라 일꾼은 설명으로만 읽는다. 따르는 건 여기 쓴 지시뿐
-function AutoFix({ id, t, onDone }) {
+function AutoFix({ id, t, onDone, onDraftChange }) {
   const sent = t.notes.some((n) => n.body.startsWith('🤖 자동 작업 맡김'));
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(AUTOFIX_TEMPLATE);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const dirty = open && text !== AUTOFIX_TEMPLATE;
+  useEffect(() => {
+    onDraftChange(dirty);
+    return () => onDraftChange(false);
+  }, [dirty, onDraftChange]);
   const submit = (e) => {
     e.preventDefault();
     if (!window.confirm('이 지시대로 자동 작업에 맡길까요? 켜 둔 팀원 PC 가 고쳐서 MR 을 만들고, 사람이 보고 머지해요.')) return;
@@ -159,15 +175,31 @@ function AutoFix({ id, t, onDone }) {
 }
 
 function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
+  const panel = useRef(null);
   const [t, setT] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [pub, setPub] = useState(false);
+  const [autoFixDirty, setAutoFixDirty] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    setT(null); setError('');
+    setT(null); setError(''); setNote(''); setPub(false); setAutoFixDirty(false);
     call('GET', `/admin/tickets/${id}`).then(setT).catch((e) => setError(why(e)));
   }, [id]);
+  useEffect(() => {
+    const dialog = panel.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, []);
+  const requestClose = () => {
+    if (ticketDetailNeedsCloseConfirmation(note, autoFixDirty) && !window.confirm('작성 중인 내용이 있어요. 저장하지 않고 닫을까요?')) return;
+    onClose();
+  };
+  const cancel = (e) => { e.preventDefault(); requestClose(); };
+  const openRelatedTicket = (nextId) => {
+    if (ticketDetailNeedsCloseConfirmation(note, autoFixDirty) && !window.confirm('작성 중인 내용이 있어요. 저장하지 않고 다른 티켓을 열까요?')) return;
+    onOpen(nextId);
+  };
   const patch = (body) => {
     setError('');
     call('PATCH', `/admin/tickets/${id}`, body).then((r) => { setT(r); onChanged(); }).catch((e) => setError(why(e)));
@@ -194,15 +226,15 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
     navigator.clipboard?.writeText(gitlabIssueText(t)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })
       .catch(() => window.prompt('복사해서 쓰세요', gitlabIssueText(t)));
   };
-  if (error && !t) return <div className="card"><p className="error">{error}</p></div>;
-  if (!t) return <div className="card"><p className="muted">불러오는 중…</p></div>;
+  if (error && !t) return <dialog ref={panel} className="card ticket-detail" aria-label="티켓 상세" onCancel={cancel}><p className="error">{error}</p><button type="button" className="ghost ticket-detail-close" onClick={requestClose}>닫기</button></dialog>;
+  if (!t) return <dialog ref={panel} className="card ticket-detail" aria-label="티켓 상세 불러오는 중" onCancel={cancel}><div className="row ticket-detail-head"><h2>티켓 상세</h2><button type="button" className="ghost ticket-detail-close" onClick={requestClose} aria-label="티켓 상세 닫기">✕</button></div><p className="muted" role="status">불러오는 중…</p></dialog>;
   const c = t.context || {};
   return (
-    <div className="card ticket-detail">
-      <div className="row">
-        <h2>{CATEGORY_LABEL[t.category]} {t.title}</h2>
+    <dialog ref={panel} className="card ticket-detail" aria-labelledby="ticket-detail-title" onCancel={cancel}>
+      <div className="row ticket-detail-head">
+        <h2 id="ticket-detail-title">{CATEGORY_LABEL[t.category]} {t.title}</h2>
         <button type="button" className="ghost" onClick={copy}>{copied ? '복사했어요' : 'GitLab 이슈 내용 복사'}</button>
-        <button type="button" className="ghost" onClick={onClose}>닫기</button>
+        <button type="button" className="ghost ticket-detail-close" onClick={requestClose} aria-label="티켓 상세 닫기">✕</button>
       </div>
       {error && <p className="error">{error}</p>}
       <p className="muted"><code>{t.id}</code> · {t.reporter}{t.reporterBetaTester ? ' 🧪베타' : ''} (문의 {t.reporterTickets}건) · {when(t.createdAt)}
@@ -234,9 +266,9 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
       {t.gitlabIssue && <p>GitLab: {t.gitlabIssue.url
         ? <a href={t.gitlabIssue.url} target="_blank" rel="noreferrer">#{t.gitlabIssue.iid}</a> : `#${t.gitlabIssue.iid}`} <small className="muted">(이슈가 닫히면 자동으로 해결)</small></p>}
       {t.gitlabError && <p className="error">GitLab 이슈 실패: {t.gitlabError}</p>}
-      {t.gitlabIssue && ['TRIAGED', 'IN_PROGRESS'].includes(t.status) && <AutoFix id={id} t={t} onDone={(r) => { setT(r); onChanged(); }} />}
-      {t.duplicateOf && <p>원본: <button type="button" className="ghost" onClick={() => onOpen(t.duplicateOf)}><code>{short(t.duplicateOf)}</code></button></p>}
-      {t.duplicates.length > 0 && <p>이 티켓의 중복: {t.duplicates.map((d) => <button key={d.id} type="button" className="ghost" onClick={() => onOpen(d.id)}>{d.title}</button>)}</p>}
+      {t.gitlabIssue && ['TRIAGED', 'IN_PROGRESS'].includes(t.status) && <AutoFix key={id} id={id} t={t} onDraftChange={setAutoFixDirty} onDone={(r) => { setT(r); onChanged(); }} />}
+      {t.duplicateOf && <p>원본: <button type="button" className="ghost" onClick={() => openRelatedTicket(t.duplicateOf)}><code>{short(t.duplicateOf)}</code></button></p>}
+      {t.duplicates.length > 0 && <p>이 티켓의 중복: {t.duplicates.map((d) => <button key={d.id} type="button" className="ghost" onClick={() => openRelatedTicket(d.id)}>{d.title}</button>)}</p>}
       <pre className="ticket-body">{t.body}</pre>
       {t.screenshotUrl && <a href={t.screenshotUrl} target="_blank" rel="noreferrer"><img className="ticket-shot" src={t.screenshotUrl} alt="스크린샷" /></a>}
       <h3>자동 첨부</h3>
@@ -264,7 +296,7 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
           <button type="submit" disabled={!note.trim()}>{pub ? '답장 보내기' : '메모 남기기'}</button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }
 

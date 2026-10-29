@@ -9,6 +9,7 @@ import { Merger, vcMat, treeGeometry } from './city.js';
 import { toonMat } from './toon.js';
 import { signTexture, canvasTexture, FONT } from './textures.js';
 import { COURSE, ROAD_W, S_W, SLOPE, SLOPE_STOP_Z, CROSS, PARKING, LINES, onCourse, courseNearest, slopeHeight } from './licenseYard.js';
+import { onPaved } from './licenseHill.js';
 
 const ASPHALT = '#4f5459', ASPHALT_DK = '#43474c', LINE = '#f4f2ea', YEL = '#ffd23f', CURB_DK = '#2a2c31', CONE = '#f28c28', POLE = '#3a3f46';
 const Y0 = 0.035; // 아스팔트 높이 (잔디 위로 살짝)
@@ -193,6 +194,7 @@ export function buildLicenseYard(world) {
     const x = 29.3 + rnd() * 23, z = -127.3 + rnd() * 36;
     if (!clear(x, z, 0.45)) continue;
     const c = PETALS[(rnd() * PETALS.length) | 0];
+    if (onPaved(x, z)) continue; // 시험장 앞마당 보도블록 위는 비움 (licenseHill.js · 색을 뽑은 뒤라 뒤 꽃 배치는 그대로)
     M.cyl(0.015, 0.015, 0.16, '#4c9a3a', x, 0.08, z, 4);
     for (let p = 0; p < 4; p++) { const a = (p / 4) * Math.PI * 2; M.sphere(0.045, c, x + Math.cos(a) * 0.05, 0.17, z + Math.sin(a) * 0.05); }
     M.sphere(0.035, '#ffd23f', x, 0.18, z);

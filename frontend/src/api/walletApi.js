@@ -26,6 +26,7 @@ export const ITEMS = {
   FRUIT: { name: '과일', icon: '🍎' },
   VEHICLE_TEMPLATE_SEOUL_CAR: { name: '동글스울 자동차', icon: '🚗' },
   FLOWER_BOUQUET: { name: '꽃다발', icon: '💐' },
+  CASINO_CHIP: { name: '카지노 칩', image: `${import.meta.env.BASE_URL || '/'}assets/casino-chip-red-45deg.png` },
 };
 const KIND_ICON = { top: '👕', bottom: '👖', hat: '🧢', acc: '👓', furniture: '🛋️', hair: '💇', face: '🙂' };
 const FACE_ICON = { brows: '〰️', eyes: '👀', nose: '👃', mouth: '👄', cheek: '😊' }; // 성형외과 부위: eyes_sparkle → eyes
@@ -38,7 +39,7 @@ function known(code) {
 }
 export const itemInfo = (it) => {
   const k = known(it.itemCode);
-  return { name: it.name || k?.name || it.itemCode, icon: k?.icon || '📦' };
+  return { name: it.name || k?.name || it.itemCode, icon: k?.icon || '📦', image: k?.image };
 };
 
 // 냥이 늘고 준 까닭 (coin_transactions.reason_type, docs/mvp.md)
@@ -68,4 +69,6 @@ export const REASONS = {
   FARM_CROP_SELL: '작물을 팖',
   FARM_EXPAND: '텃밭을 넓힘',
   FISH_SALE: '수산시장 생선 판매',
+  CASINO_CHIP_BUY: '카지노 칩 환전',
+  CASINO_CHIP_SELL: '카지노 칩 환급',
 };

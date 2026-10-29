@@ -29,3 +29,10 @@ test('cast, individual sale and sell-all send session CSRF while inventory only 
     assert.equal(calls.find((entry) => entry.url.endsWith('/fishing/catches')).options.method, 'GET');
   } finally { globalThis.fetch = oldFetch; invalidateSession(); }
 });
+
+test('daily fish sale limit text shows what is left and when it resets', async () => {
+  const { fishSaleLimitText } = await import('../src/api/fishingApi.js');
+  assert.equal(fishSaleLimitText(null), '');
+  assert.match(fishSaleLimitText({ cap: 1500, sold: 300, remaining: 1200 }), /1,200 \/ 1,500냥 남음/);
+  assert.match(fishSaleLimitText({ cap: 1500, sold: 1600, remaining: 0 }), /다 채웠어요/);
+});

@@ -179,10 +179,11 @@ public class AdminPlayerService {
         Island live = island.getIfAvailable();
         p.put("publicId", live == null ? null : live.publicIdOf(playerId));
         p.put("live", live == null ? null : live.liveOf(playerId));
-        p.put("customTitle", db.sql("SELECT title_text, color, color_target, updated_at FROM player_custom_titles WHERE player_id = ?")
+        p.put("customTitle", db.sql("SELECT title_text, color, color_target, effect, updated_at FROM player_custom_titles WHERE player_id = ?")
                 .param(playerId).query((rs, i) -> Map.<String, Object>of(
                         "title", rs.getString("title_text"), "color", rs.getString("color"),
                         "colorTarget", rs.getString("color_target"),
+                        "effect", rs.getString("effect"),
                         "updatedAt", rs.getTimestamp("updated_at").toInstant().toString())).optional().orElse(null));
 
         p.put("ledger", db.sql("""
@@ -242,7 +243,7 @@ public class AdminPlayerService {
         return p;
     }
 
-    public record SetTitle(String title, String color, String colorTarget, String reason) {}
+    public record SetTitle(String title, String color, String colorTarget, String effect, String reason) {}
     public record RemoveTitle(String reason) {}
 
     /** 관리자 지정 칭호는 레이싱·개발 칭호보다 우선한다. */
@@ -252,6 +253,7 @@ public class AdminPlayerService {
         String title = input.title() == null ? "" : input.title().strip();
         String color = input.color() == null ? "" : input.color().strip();
         String colorTarget = input.colorTarget() == null ? "TITLE" : input.colorTarget().strip().toUpperCase(Locale.ROOT);
+        String effect = input.effect() == null ? "NONE" : input.effect().strip().toUpperCase(Locale.ROOT);
         String reason = input.reason() == null ? "" : input.reason().strip();
         if (!colorTarget.equals("TITLE") && !colorTarget.equals("NAME"))
             throw new ApiProblem(400, "INVALID_COLOR_TARGET", "색 적용 대상은 칭호 또는 이름이어야 해요.");
@@ -260,18 +262,21 @@ public class AdminPlayerService {
             throw new ApiProblem(400, "INVALID_TITLE", "칭호는 1~20자로 입력하거나 이름만 꾸미기를 선택해 주세요.");
         if (!TITLE_COLOR.matcher(color).matches())
             throw new ApiProblem(400, "INVALID_TITLE_COLOR", "이름표 색상은 #RRGGBB 형식이어야 해요.");
+        if (!effect.equals("NONE") && !effect.equals("SHINE"))
+            throw new ApiProblem(400, "INVALID_TITLE_EFFECT", "칭호 효과는 없음 또는 반짝임이어야 해요.");
         if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
         requirePlayer(playerId);
         db.sql("""
-                INSERT INTO player_custom_titles(player_id, title_text, color, color_target, granted_by, updated_at)
-                VALUES (?, ?, ?, ?, ?, now())
+                INSERT INTO player_custom_titles(player_id, title_text, color, color_target, effect, granted_by, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, now())
                 ON CONFLICT (player_id) DO UPDATE SET title_text=EXCLUDED.title_text, color=EXCLUDED.color,
                     color_target=EXCLUDED.color_target,
+                    effect=EXCLUDED.effect,
                     granted_by=EXCLUDED.granted_by, updated_at=EXCLUDED.updated_at
-                """).params(playerId, title, color.toUpperCase(Locale.ROOT), colorTarget, adminPlayerId).update();
+                """).params(playerId, title, color.toUpperCase(Locale.ROOT), colorTarget, effect, adminPlayerId).update();
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_SET", "PLAYER", playerId.toString(), reason,
-                Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget), null, ip));
-        return Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget);
+                Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect), null, ip));
+        return Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect);
     }
 
     @Transactional

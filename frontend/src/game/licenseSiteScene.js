@@ -1,6 +1,7 @@
 // 도봉운전면허시험장 부지 모양 (배치는 licenseHill.js · 월드 좌표 그대로 — 랜드마크 그룹 배율을 안 탐)
 //  아래층: 아늑한 오두막 시험장 (붉은 벽돌색 판자 벽 · 크림 기둥 · 층층이 겹친 초록 기와 모임지붕 · 굴뚝 · 퇴창 · 아치 창 문 · 연두 줄무늬 차양 · 벽등 · 반원 돌계단 · 남색 간판)
-//          주차장 (흰 주차선 · 바퀴 멈춤턱 · 색색 기본 차 · 크림 철제 울타리 · 생울타리 화분 · 자전거 거치대 · 스쿠터 · 고깔) · 점자블록 보도
+//          주차장 (흰 주차선 · 바퀴 멈춤턱 · 색색 기본 차 · 크림 철제 울타리 · 생울타리 화분 · 자전거 거치대 · 스쿠터 · 고깔)
+//          앞마당 (바닥 보도블록은 world.js 땅 그림 · 여기는 둘레 낮은 경계석 · 계단 앞 점자블록)
 //  언덕 위 (창포원 고지대 · 높이 HILL_H): 습지 연못 + 갈대 · 붓꽃 + 가로지르는 데크와 난간 다리 · 벤치(앉기) · 가로등 · "창포원" 나무 표지판 · 붓꽃 무리
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
@@ -10,11 +11,12 @@ import { makeBody, makeWheel, DEFAULT_TEMPLATE } from './car.js';
 import { ACTOR } from './seoulMap.js';
 import { bench } from './hanParkScene.js';
 import { flower } from './changpowonScene.js';
-import { HILL_H, HILL, STAIRS, HOUSE, PARK, WALK, MARSH, inMarsh } from './licenseHill.js';
+import { HILL_H, HILL, STAIRS, HOUSE, PARK, WALK, FRONT, FRONT_RECTS, MARSH, inMarsh, onPaved, onPlateau } from './licenseHill.js';
+import { onCourse } from './licenseYard.js';
 
 const BRICK = '#b8553e', BRICK_DK = '#9e4433', CREAM = '#f3e6c8', CREAM_DK = '#e2d2ae', ROOF = ['#4f9a5f', '#6cbf72'], ROOF_DK = '#36744a';
 const ASPHALT = '#5b5f66', LINE = '#f4f2ea', CONCRETE = '#d9d4ca', WOOD = '#c08a4e', WOOD_LT = '#cf9a5c', WOOD_DK = '#8a5a32';
-const GLASS = '#cfe8f4', NAVY = '#24366b', LIME = ['#a8d86a', '#eef7d4'];
+const GLASS = '#cfe8f4', NAVY = '#24366b', LIME = ['#a8d86a', '#eef7d4'], CURB = '#cfc5b0';
 
 // landmarks.js license() 가 부름 (레이싱 센터 입구 · 안내판 · 명예의 전당은 거기서)
 export function buildLicenseSite(world) {
@@ -29,7 +31,7 @@ export function buildLicenseSite(world) {
   buildParking(M, F, extra, col, colC, rnd, world);
   buildHillGarden(MH, FH, extra, col, colC, rnd, world);
 
-  // 주차장 · 들어오는 길은 차도 속도
+  // 주차장 · 울타리 틈에서 코스 입구 도로까지 차로는 차도 속도
   const map = world.map, surf0 = map.surfaceAt.bind(map);
   map.surfaceAt = (x, z) => (onParking(x, z) ? 'road' : surf0(x, z));
 
@@ -135,7 +137,6 @@ function signCanvas() {
 function buildParking(M, F, extra, col, colC, rnd, world) {
   const P = PARK, y = 0.03;
   F.box(P.x1 - P.x0, 0.02, P.z1 - P.z0, ASPHALT, (P.x0 + P.x1) / 2, y, (P.z0 + P.z1) / 2);
-  F.box(P.x1 - P.laneX0, 0.02, P.apronZ - P.z1 + 0.02, ASPHALT, (P.laneX0 + P.x1) / 2, y, (P.z1 + P.apronZ) / 2); // 들어오는 길
   // 주차칸: 흰 선 · 바퀴 멈춤턱 · 세워 둔 차 (앞이 칸 안쪽)
   const rows = [{ ...P.north, z0: P.z0, front: -1 }, { ...P.south, z0: P.z1 - P.depth, front: 1 }];
   const CARS = { 0: [['#f2c94c', 0], ['#5b8fd8', 2], ['#f4f1ea', 3], ['#e8735a', 5]], 1: [['#f4b6c2', 1], ['#8fd3b6', 3]] };
@@ -148,7 +149,7 @@ function buildParking(M, F, extra, col, colC, rnd, world) {
     }
     for (const [c, i] of CARS[ri]) extra.push(parkedCar(c, r.x0 + (i + 0.5) * P.w, r.z0 + P.depth / 2 + (r.front < 0 ? 0.12 : -0.12), r.front < 0 ? Math.PI : 0));
   });
-  // 낮은 크림 철제 울타리: 서쪽 · 남쪽 (들어오는 길은 비움) + 생울타리 화분 · 가로등
+  // 낮은 크림 철제 울타리: 서쪽 · 남쪽 (동쪽 끝 차로 자리는 비움) + 생울타리 화분 · 가로등
   const fence = (ax, az, bx, bz) => {
     const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 0.42)), ry = Math.atan2(bx - ax, bz - az);
     for (let i = 0; i <= n; i++) M.box(0.05, 0.36, 0.05, CREAM, ax + ((bx - ax) * i) / n, 0.18, az + ((bz - az) * i) / n);
@@ -178,16 +179,35 @@ function buildParking(M, F, extra, col, colC, rnd, world) {
   colC(49.0, -115.85, 0.3);
   for (const [x, z] of [[47.6, -115.6], [47.95, -115.55], [53.3, -119.1]]) cone(M, x, z);
 
-  // 보행로: 출입구 → 계단 발치 (크림 보도블록) · 들어오는 쪽과 계단 앞에 노란 점자블록
-  const wz0 = P.apronZ + 0.3, wz1 = STAIRS.z1, wx = (WALK.x0 + WALK.x1) / 2, ww = WALK.x1 - WALK.x0;
-  F.box(ww, 0.02, wz0 - wz1, '#ece2cc', wx, 0.035, (wz0 + wz1) / 2);
-  F.box(1.9, 0.02, 1.1, '#ece2cc', (STAIRS.x0 + STAIRS.x1) / 2, 0.034, STAIRS.z1 + 0.55);            // 계단 앞 마당
-  for (const [z0, z1] of [[wz0 - 0.6, wz0], [STAIRS.z1 + 0.08, STAIRS.z1 + 0.38]]) {
-    const xs = z1 - z0 > 0.4 ? [wx] : [STAIRS.x0 + 0.3, (STAIRS.x0 + STAIRS.x1) / 2, STAIRS.x1 - 0.3];
-    for (const x of xs) {
-      F.box(xs.length > 1 ? 0.5 : ww - 0.1, 0.022, z1 - z0, '#ffd23f', x, 0.04, (z0 + z1) / 2);
-      for (let a = 0; a < 4; a++) for (let b = 0; b < Math.round((z1 - z0) / 0.1); b++) F.sphere(0.018, '#f0b81a', x - 0.15 + a * 0.1, 0.052, z0 + 0.05 + b * 0.1, 1, 0.5, 1);
+  // 계단 발치 노란 점자블록
+  for (const x of [STAIRS.x0 + 0.3, (STAIRS.x0 + STAIRS.x1) / 2, STAIRS.x1 - 0.3]) {
+    const z0 = STAIRS.z1 + 0.08, z1 = STAIRS.z1 + 0.38;
+    F.box(0.5, 0.022, z1 - z0, '#ffd23f', x, 0.04, (z0 + z1) / 2);
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) F.sphere(0.018, '#f0b81a', x - 0.15 + a * 0.1, 0.052, z0 + 0.05 + b * 0.1, 1, 0.5, 1);
+  }
+  // 앞마당 · 차로 둘레 낮은 경계석: 바닥 테두리를 따라가다 바깥이 잔디인 곳만 (절벽 · 오두막 벽 · 주차장 · 코스 도로 · 큰 도로와 맞닿는 곳은 비움)
+  const map = world.map, H = HOUSE;
+  const skip = (x, z) => onPlateau(map, x, z) || (x > H.x0 - 0.1 && x < H.x1 + 0.1 && z > H.z0 - 0.1 && z < H.z1 + 0.1) || onParking(x, z) || onCourse(x, z) || (world.roadEdge?.(x, z) ?? 1) < 0.05;
+  const edges = [];
+  for (const r of [...FRONT_RECTS, { x0: P.laneX0, x1: P.x1, z0: P.z1, z1: P.apronZ }]) {
+    edges.push([r.x0, r.z0, r.x0, r.z1, -1, 0], [r.x1, r.z0, r.x1, r.z1, 1, 0], [r.x0, r.z0, r.x1, r.z0, 0, -1], [r.x0, r.z1, r.x1, r.z1, 0, 1]);
+  }
+  for (const [ax, az, bx, bz, nx, nz] of edges) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 0.05);
+    let run = null;
+    const flush = () => { if (run && run[1] - run[0] > 0.1) { const [p, q] = run; M.box(Math.max(0.14, nz ? q - p : 0), 0.08, Math.max(0.14, nx ? q - p : 0), CURB, nz ? ax + ((p + q) / 2) * Math.sign(bx - ax) : ax, 0.04, nx ? az + (p + q) / 2 : az); } run = null; };
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * L, x = ax + (bx - ax) * (t / L), z = az + (bz - az) * (t / L);
+      const keep = onPaved(x - nx * 0.04, z - nz * 0.04) && !onPaved(x + nx * 0.04, z + nz * 0.04) && !skip(x + nx * 0.25, z + nz * 0.25);
+      if (keep) run = run ? [run[0], t] : [t, t]; else flush();
     }
+    flush();
+  }
+  // 부지 칸 밖 앞마당 · 차로 위는 나무 · 길가 덤불 · 화분 · 꽃을 비움 (칸은 그대로라 난수 순서가 안 바뀜)
+  for (let x = FRONT.x0 + 0.4; x <= FRONT.x1; x += 0.8) for (let z = -116; z <= P.apronZ + 0.6; z += 0.8) {
+    if (!onPaved(x, Math.min(z, P.apronZ - 0.05)) && !onPaved(x, z - 0.6)) continue;
+    const c = { x, z, r: 0.9 };
+    (world.viewClear ||= []).push(c); (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c);
   }
 }
 function parkedCar(color, x, z, ry) {

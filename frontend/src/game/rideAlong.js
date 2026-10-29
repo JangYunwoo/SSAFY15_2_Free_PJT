@@ -7,7 +7,7 @@
 //  받는 것:   ride { driver, riders[] } · ride.req { req, from, name, ttl } · ride.req.gone { req } · ride.denied { reason }
 // ============================================================
 import { ui, toast } from './ui.js';
-import { ACTOR } from './seoulMap.js';
+import { CAR_SCALE } from './car.js';
 
 export const ASK_NEAR = 4;       // m: 이 안에 친구 차가 있으면 "타기" 프롬프트
 const LEAVE_GUARD_MS = 500;      // 타자마자 E 연타로 바로 내리지 않게
@@ -40,17 +40,17 @@ export function friendCarNear(residents, me, friends) {
 }
 
 // 조수석: 차(c = { x, z, h }) 가운데에서 오른쪽으로 (운전석은 가운데) [x, z] · 좌석 높이는 차종 평균
-export const SEAT_Y = 0.3 * ACTOR;
+export const SEAT_Y = 0.3 * CAR_SCALE;
 export function passengerSeat(c, side = 0.5) {
   const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx; // dropSpot 과 같은 방향 (-r 가 오른쪽)
-  return [c.x - rx * side * ACTOR, c.z - rz * side * ACTOR];
+  return [c.x - rx * side * CAR_SCALE, c.z - rz * side * CAR_SCALE];
 }
 
 // 차(c = { x, z, h })에서 내릴 자리 [x, z]: 오른쪽 → 왼쪽 → 뒤 → 앞 (car.js exitSpot 과 같은 순서). 다 막혔으면 차 자리
 export function dropSpot(c, canWalk, size = { width: 1.5, length: 2.6 }) {
   const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx;
   for (const [side, fwd] of [[-(size.width / 2 + 0.7), 0], [size.width / 2 + 0.7, 0], [0, -(size.length / 2 + 0.8)], [0, size.length / 2 + 0.8]]) {
-    const x = c.x + (rx * side + fx * fwd) * ACTOR, z = c.z + (rz * side + fz * fwd) * ACTOR;
+    const x = c.x + (rx * side + fx * fwd) * CAR_SCALE, z = c.z + (rz * side + fz * fwd) * CAR_SCALE;
     if (canWalk(x, z)) return [x, z];
   }
   return [c.x, c.z];

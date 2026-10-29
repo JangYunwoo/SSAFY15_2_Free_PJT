@@ -12,7 +12,7 @@ const look = (patch) => ({ ...defaultLook(), gender: 'f', hairStyle: 'bob', ...p
 const ANGEL = ['halo_angel', 'dress_angel_ruffle', 'socks_white_knee', 'shoes_pearl_mary'];
 
 test('엔젤 아이템 4종: 부위 · 가격 · 모양 (하나씩 따로 파는 아이템)', () => {
-  const want = { halo_angel: ['hat', 350, 'halo'], dress_angel_ruffle: ['onepiece', 680, 'angeldress'], socks_white_knee: ['socks', 200, 'kneesocks'], shoes_pearl_mary: ['shoes', 420, 'maryjane'] };
+  const want = { halo_angel: ['hat', 350, 'halo'], dress_angel_ruffle: ['onepiece', 3500, 'angeldress'], socks_white_knee: ['socks', 200, 'kneesocks'], shoes_pearl_mary: ['shoes', 420, 'maryjane'] };
   for (const [id, v] of Object.entries(want)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price, CUSTOM_ITEMS[id]?.style], v, id);
 });
 

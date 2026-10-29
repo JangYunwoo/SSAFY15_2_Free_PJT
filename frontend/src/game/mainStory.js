@@ -1,6 +1,7 @@
 import { storyApi } from '../api/storyApi.js';
 import { tierLock, tierUnlocked } from './contentTiers.js';
 import { isCameraGame } from './cameraGames.js';
+import { walkingChallengeChecklist } from './walkingChallenge.js';
 
 export const AUTO_MOVE_LOCK_MESSAGE = '서울 상경(1단계)을 마치면 자동 이동이 열려요. 지금은 길 안내를 따라 걸어 보세요.';
 export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 직접 그린 차를 만들면 차고가 열려요.";
@@ -30,8 +31,8 @@ const COPY = {
   TRY_FISHING_LEARN: '3/4 낚시 · 먼저 바닷가 물가로 가 보자. 물가에 서면 「바다 낚시하기」가 떠. E 키로 낚싯대를 꺼내고, Space나 마우스를 꾹 눌러 힘을 모았다가 떼면 던져져. 입질이 오면 바로 눌러서 끌어올리면 돼!',
   TRY_FISHING_SELL: '3/4 낚시 · 잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자.',
   TRY_FARMING: '4/4 농사 · 우편함에 생활 정착 지원금 520냥을 보냈어. 먼저 받아 두자. 그다음 ① 부동산이나 농장섬 농장 상점에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기 순서로 해 보자.',
-  WALKING_CHALLENGE: '차를 타기 전에 두 발로 먼저 달려 보자. 광화문광장 출발 → 경복궁 체크포인트 → 청계광장 결승 순서로 체크인해.',
-  CREATE_FIRST_VEHICLE: '두 발 레이스를 마쳤으니 이제 자동차 매장 캔버스에 직접 그림을 그리고 첫 자동차를 만들어 저장해 보자.',
+  WALKING_CHALLENGE: '광화문에서 출발해 경복궁, 경동시장, 중랑 장미정원을 지나 자동차 매장까지 다섯 지점을 두 발로 달려 보자. 현재 목표는 체크리스트와 길 안내에 표시돼.',
+  CREATE_FIRST_VEHICLE: '자동차 매장에 들어가면 그림판이 바로 열려. 직접 그림을 그리고 첫 자동차를 만들어 저장해 보자.',
   EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 동글스울에서 탈 차로 장착해 보자.',
   GET_DRIVING_LICENSE: '운전면허시험장을 찾아가 면허를 발급받자.',
   COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
@@ -301,6 +302,7 @@ export class MainStory {
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
       checklist,
+      walking: step === 'WALKING_CHALLENGE' ? walkingChallengeChecklist(s?.completedSteps) : [],
       farming: farmingChecklist(s),
       sideMission: s?.sideMissions?.find((item) => item.status !== 'COMPLETED') || s?.sideMissions?.[0] || null,
     };

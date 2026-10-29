@@ -5,7 +5,7 @@
       "id": "stripe_navy",
       "kind": "top",
       "name": "줄무늬 셔츠 (남색)",
-      "price": 280,
+      "price": 1400,
       "style": "stripe",
       "colors": [
         "#4a6fa5",
@@ -17,7 +17,7 @@
       "id": "hoodie_yellow",
       "kind": "top",
       "name": "노란 후드티",
-      "price": 420,
+      "price": 1500,
       "style": "hoodie",
       "colors": [
         "#ffd166"
@@ -28,7 +28,7 @@
       "id": "overalls_denim",
       "kind": "bottom",
       "name": "청멜빵",
-      "price": 800,
+      "price": 1800,
       "style": "overalls",
       "colors": [
         "#2f4a72",
@@ -53,7 +53,7 @@
       "id": "dress_pink",
       "kind": "top",
       "name": "분홍 원피스",
-      "price": 900,
+      "price": 2000,
       "style": "dress",
       "colors": [
         "#ff9fb8"
@@ -97,7 +97,7 @@
       "id": "tank_white",
       "kind": "top",
       "name": "흰색 메리야스",
-      "price": 180,
+      "price": 1300,
       "style": "tank",
       "colors": [
         "#ffffff"
@@ -108,7 +108,7 @@
       "id": "blouse_pintuck",
       "kind": "top",
       "name": "핀턱 블라우스",
-      "price": 380,
+      "price": 1500,
       "style": "blouse",
       "colors": [
         "#f3ecdc"
@@ -119,7 +119,7 @@
       "id": "shirt_white",
       "kind": "top",
       "name": "흰색 셔츠",
-      "price": 350,
+      "price": 1400,
       "style": "shirt",
       "colors": [
         "#ffffff",
@@ -131,7 +131,7 @@
       "id": "skirt_h_black",
       "kind": "bottom",
       "name": "블랙 H라인 스커트",
-      "price": 400,
+      "price": 1500,
       "style": "hskirt",
       "colors": [
         "#24262f"
@@ -142,7 +142,7 @@
       "id": "slacks_black",
       "kind": "bottom",
       "name": "블랙 정장 바지",
-      "price": 450,
+      "price": 1600,
       "style": "slacks",
       "colors": [
         "#24262f"
@@ -346,7 +346,7 @@
       "id": "tee_egennam",
       "kind": "top",
       "name": "에겐남 티셔츠",
-      "price": 300,
+      "price": 1400,
       "style": "texttee",
       "colors": [
         "#ffffff",
@@ -359,7 +359,7 @@
       "id": "tee_404",
       "kind": "top",
       "name": "404 ERROR 티셔츠",
-      "price": 300,
+      "price": 1400,
       "style": "texttee",
       "colors": [
         "#ffffff",
@@ -372,7 +372,7 @@
       "id": "halter_ultramarine",
       "kind": "top",
       "name": "울트라마린 홀터넥 나시",
-      "price": 350,
+      "price": 1500,
       "style": "halterzip",
       "colors": [
         "#2341d6",
@@ -384,7 +384,7 @@
       "id": "cami_ivory_red",
       "kind": "top",
       "name": "아이보리 레드끈 나시",
-      "price": 320,
+      "price": 1400,
       "style": "cami",
       "colors": [
         "#fbf3e2",
@@ -397,7 +397,7 @@
       "id": "halter_pinkstripe",
       "kind": "top",
       "name": "연분홍 줄무늬 나시",
-      "price": 260,
+      "price": 1400,
       "style": "halterstripe",
       "colors": [
         "#f8c3d0",
@@ -409,7 +409,7 @@
       "id": "tee_mint_layered",
       "kind": "top",
       "name": "민트 레이어드 반팔티",
-      "price": 380,
+      "price": 1600,
       "style": "layertee",
       "colors": [
         "#a6e3cc",
@@ -422,7 +422,7 @@
       "id": "jeans_light",
       "kind": "bottom",
       "name": "연청 바지",
-      "price": 400,
+      "price": 1500,
       "style": "pants",
       "colors": [
         "#a3b6c8"
@@ -433,7 +433,7 @@
       "id": "skirt_denim_flare",
       "kind": "bottom",
       "name": "진청 플레어 치마",
-      "price": 420,
+      "price": 1600,
       "style": "flareskirt",
       "colors": [
         "#2d4b7c"
@@ -545,7 +545,7 @@
       "id": "dress_angel_ruffle",
       "kind": "top",
       "name": "엔젤 러플 원피스",
-      "price": 680,
+      "price": 3500,
       "style": "angeldress",
       "colors": [
         "#f4f2ec",
@@ -594,7 +594,7 @@
       "id": "dress_princess_mauve",
       "kind": "top",
       "name": "프린세스 레이스업 원피스",
-      "price": 650,
+      "price": 3500,
       "style": "princessdress",
       "colors": [
         "#c18f8f",
@@ -623,7 +623,7 @@
       "id": "dress_country_dirndl",
       "kind": "top",
       "name": "컨트리 앞치마 원피스",
-      "price": 680,
+      "price": 3200,
       "style": "dirndl",
       "colors": [
         "#c9464e",
@@ -678,7 +678,7 @@
       "id": "dress_blue_pinafore",
       "kind": "top",
       "name": "블루 에이프런 원피스",
-      "price": 680,
+      "price": 2800,
       "style": "pinafore",
       "colors": [
         "#8fb4dc",
@@ -732,7 +732,7 @@
       "id": "dress_red_ribbon",
       "kind": "top",
       "name": "레드 리본 원피스",
-      "price": 700,
+      "price": 3200,
       "style": "snowdress",
       "colors": [
         "#4a76b5",
@@ -764,7 +764,7 @@
       "id": "dress_midnight_dot",
       "kind": "top",
       "name": "미드나잇 도트 원피스",
-      "price": 700,
+      "price": 2800,
       "style": "dotdress",
       "colors": [
         "#3f4a86",
@@ -794,7 +794,7 @@
       "id": "dress_brown_classic",
       "kind": "top",
       "name": "브라운 클래식 원피스",
-      "price": 700,
+      "price": 2400,
       "style": "stripedress",
       "colors": [
         "#5a4232",
@@ -869,7 +869,7 @@
       "id": "blouse_ribbon_brown",
       "kind": "top",
       "name": "리본 타이 블라우스 (브라운 리본)",
-      "price": 380,
+      "price": 1600,
       "style": "ribbonblouse",
       "colors": [
         "#f7f4ee",
@@ -883,7 +883,7 @@
       "id": "skirt_check_beige",
       "kind": "bottom",
       "name": "체크 플리츠 스커트 (베이지)",
-      "price": 440,
+      "price": 1700,
       "style": "checkskirt",
       "colors": [
         "#cdb999",
@@ -938,7 +938,7 @@
       "id": "blouse_ribbon_stripe",
       "kind": "top",
       "name": "리본 타이 블라우스 (줄무늬)",
-      "price": 380,
+      "price": 1600,
       "style": "ribbonblouse",
       "colors": [
         "#f7f4ee",
@@ -952,7 +952,7 @@
       "id": "skirt_check_brown",
       "kind": "bottom",
       "name": "체크 플리츠 스커트 (브라운)",
-      "price": 440,
+      "price": 1700,
       "style": "checkskirt",
       "colors": [
         "#7a5a43",
@@ -1007,7 +1007,7 @@
       "id": "blouse_ribbon_burgundy",
       "kind": "top",
       "name": "리본 타이 블라우스 (버건디 리본)",
-      "price": 380,
+      "price": 1600,
       "style": "ribbonblouse",
       "colors": [
         "#f7f4ee",
@@ -1021,7 +1021,7 @@
       "id": "skirt_check_greygreen",
       "kind": "bottom",
       "name": "체크 플리츠 스커트 (그레이그린)",
-      "price": 440,
+      "price": 1700,
       "style": "checkskirt",
       "colors": [
         "#6f7d72",
@@ -1049,7 +1049,7 @@
       "id": "shirt_suspender_gray",
       "kind": "top",
       "name": "서스펜더 셔츠 (그레이)",
-      "price": 480,
+      "price": 1700,
       "style": "untuckshirt",
       "colors": [
         "#f3efe4",
@@ -1062,7 +1062,7 @@
       "id": "shirt_suspender_navy",
       "kind": "top",
       "name": "서스펜더 셔츠 (네이비)",
-      "price": 480,
+      "price": 1700,
       "style": "untuckshirt",
       "colors": [
         "#f3efe4",
@@ -1075,7 +1075,7 @@
       "id": "skirt_check_gray",
       "kind": "bottom",
       "name": "그레이 체크 스커트",
-      "price": 460,
+      "price": 1700,
       "style": "checkskirt",
       "colors": [
         "#8c8c94",
@@ -1090,7 +1090,7 @@
       "id": "skirt_long_navy",
       "kind": "bottom",
       "name": "네이비 롱스커트",
-      "price": 480,
+      "price": 1700,
       "style": "maxiskirt",
       "colors": [
         "#1f2a5c"
@@ -1168,7 +1168,7 @@
       "id": "knit_cable_red",
       "kind": "top",
       "name": "레드 꽈배기 니트",
-      "price": 420,
+      "price": 1600,
       "style": "cableknit",
       "colors": [
         "#a3283a",
@@ -1181,7 +1181,7 @@
       "id": "shorts_cargo_brown",
       "kind": "bottom",
       "name": "브라운 카고 반바지",
-      "price": 420,
+      "price": 1700,
       "style": "bermuda",
       "colors": [
         "#8a6a4a"
@@ -1193,7 +1193,7 @@
       "id": "jeans_ripped_charcoal",
       "kind": "bottom",
       "name": "디스트로이드 진",
-      "price": 480,
+      "price": 1800,
       "style": "pants",
       "colors": [
         "#3e4048"
@@ -1371,7 +1371,7 @@
       "id": "hoodie_ivory_pocket",
       "kind": "top",
       "name": "아이보리 포켓 후드티",
-      "price": 450,
+      "price": 1600,
       "style": "pockethood",
       "colors": [
         "#f3ead7",
@@ -1383,7 +1383,7 @@
       "id": "shirt_white_over",
       "kind": "top",
       "name": "화이트 오버핏 셔츠",
-      "price": 380,
+      "price": 1500,
       "style": "overshirt",
       "colors": [
         "#fbfbf8",
@@ -1397,7 +1397,7 @@
       "id": "tee_charcoal",
       "kind": "top",
       "name": "차콜 반팔티",
-      "price": 280,
+      "price": 1300,
       "style": "tee",
       "colors": [
         "#45474e"
@@ -1408,7 +1408,7 @@
       "id": "tee_raglan_blue",
       "kind": "top",
       "name": "아이보리 블루 나그랑 반팔티",
-      "price": 320,
+      "price": 1400,
       "style": "raglan",
       "colors": [
         "#f3ead7",
@@ -1420,7 +1420,7 @@
       "id": "tee_stripe_ringer",
       "kind": "top",
       "name": "스트라이프 반팔티",
-      "price": 320,
+      "price": 1400,
       "style": "ringer",
       "colors": [
         "#f3ead7",
@@ -1433,7 +1433,7 @@
       "id": "sweat_henley_ivory",
       "kind": "top",
       "name": "헨리넥 맨투맨",
-      "price": 400,
+      "price": 1500,
       "style": "henley",
       "colors": [
         "#f1e8d3",
@@ -1447,7 +1447,7 @@
       "id": "shirt_gingham_blue",
       "kind": "top",
       "name": "블루 잔체크 셔츠",
-      "price": 380,
+      "price": 1500,
       "style": "gingham",
       "colors": [
         "#8fc4ee",
@@ -1517,7 +1517,7 @@
       "id": "bermuda_cargo_navy",
       "kind": "bottom",
       "name": "네이비 버뮤다 카고 팬츠",
-      "price": 420,
+      "price": 1700,
       "style": "bermuda",
       "colors": [
         "#2f3b5c"
@@ -1528,7 +1528,7 @@
       "id": "bermuda_cargo_khaki",
       "kind": "bottom",
       "name": "카키 카고 버뮤다 팬츠",
-      "price": 420,
+      "price": 1700,
       "style": "bermuda",
       "colors": [
         "#9b966a",
@@ -1541,7 +1541,7 @@
       "id": "wide_jeans_light",
       "kind": "bottom",
       "name": "와이드 연청 워싱 팬츠",
-      "price": 480,
+      "price": 1700,
       "style": "wide",
       "colors": [
         "#9fbad6",
@@ -1554,7 +1554,7 @@
       "id": "wide_jeans_black",
       "kind": "bottom",
       "name": "흑청 와이드 팬츠",
-      "price": 480,
+      "price": 1700,
       "style": "wide",
       "colors": [
         "#2b303b"
@@ -1565,7 +1565,7 @@
       "id": "wide_pants_brown",
       "kind": "bottom",
       "name": "브라운 와이드 팬츠",
-      "price": 450,
+      "price": 1600,
       "style": "wide",
       "colors": [
         "#7a5236"
@@ -1577,7 +1577,7 @@
       "id": "wide_pinstripe_navy",
       "kind": "bottom",
       "name": "네이비 스트라이프 와이드 팬츠",
-      "price": 500,
+      "price": 1800,
       "style": "wide",
       "colors": [
         "#273452",
@@ -1653,7 +1653,7 @@
       "id": "crop_tee_white",
       "kind": "top",
       "name": "7부 흰색 크롭 티",
-      "price": 300,
+      "price": 1300,
       "style": "croptee",
       "colors": [
         "#fbfbf8",
@@ -1665,7 +1665,7 @@
       "id": "blouse_babydoll_white",
       "kind": "top",
       "name": "흰색 브이넥 베이비돌 블라우스",
-      "price": 400,
+      "price": 1600,
       "style": "babydoll",
       "colors": [
         "#fbfbf8",
@@ -1678,7 +1678,7 @@
       "id": "tube_black",
       "kind": "top",
       "name": "블랙 튜브탑",
-      "price": 300,
+      "price": 1300,
       "style": "tubetop",
       "colors": [
         "#1f2026",
@@ -1690,7 +1690,7 @@
       "id": "cami_stripe_lilac",
       "kind": "top",
       "name": "잔스트라이프 나시",
-      "price": 260,
+      "price": 1400,
       "style": "stripecami",
       "colors": [
         "#c6b4ec",
@@ -1702,7 +1702,7 @@
       "id": "shorts_denim_light",
       "kind": "bottom",
       "name": "연청 데님 쇼츠",
-      "price": 380,
+      "price": 1500,
       "style": "denimshorts",
       "colors": [
         "#9cbbe0",
@@ -1717,7 +1717,7 @@
       "id": "shorts_denim_dark",
       "kind": "bottom",
       "name": "진청 데님 쇼츠",
-      "price": 380,
+      "price": 1500,
       "style": "denimshorts",
       "colors": [
         "#2c4877",
@@ -1730,7 +1730,7 @@
       "id": "skirt_pleat_pinkcheck",
       "kind": "bottom",
       "name": "핑크 체크 플리츠 미니스커트",
-      "price": 420,
+      "price": 1700,
       "style": "pleatskirt",
       "colors": [
         "#f6c4d1",
@@ -1745,7 +1745,7 @@
       "id": "skirt_pleat_navy",
       "kind": "bottom",
       "name": "네이비 플리츠 미니스커트",
-      "price": 420,
+      "price": 1600,
       "style": "pleatskirt",
       "colors": [
         "#34497c",
@@ -1758,7 +1758,7 @@
       "id": "dress_collar_puff_white",
       "kind": "top",
       "name": "흰색 카라 퍼프 미니 원피스",
-      "price": 550,
+      "price": 2400,
       "style": "puffdress",
       "colors": [
         "#fbfbf8",

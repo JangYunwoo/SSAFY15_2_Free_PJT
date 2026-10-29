@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, fittingOutfit } from '../data/customization.js';
+import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SLOT_ICON as icons, fittingOutfit } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
 
 // 👗 피팅룸 (성수 옷가게 · 회원): 여러 벌을 겹쳐 입어 보고 없는 것만 한 번에 사서 그대로 입기
@@ -7,7 +7,6 @@ import ItemIcon from './ItemIcon.jsx';
 //  입어 본 순서를 기억해 하나를 벗으면 그 옷 때문에 벗겨졌던 부위도 되돌아옴 · 사지 않고 나가면 원래 착장 (미리보기만 지움)
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
 const TITLES = Object.fromEntries(WEAR_SLOTS);
-const icons = { top: '👕', bottom: '👖', belt: '🎗️', onepiece: '👗', knit: '🧶', outer: '🧥', stocking: '🧦', socks: '🧦', shoes: '👞', bag: '👜', neckAcc: '📿', hat: '🧢', faceAcc: '👓', faceDeco: '🩹', backAcc: '🎒', handAcc: '🧸' };
 
 
 export default function FittingRoom({ engine, player }) {

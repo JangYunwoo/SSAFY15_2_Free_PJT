@@ -16,6 +16,7 @@ test('server options turn the new entry on; G-key opens land on the entry, expli
   assert.equal(entryTab('draw', store.get()), 'home');
   assert.equal(entryTab('shop', store.get()), 'shop', 'race HUD "buy a car" goes straight to the shop');
   assert.equal(entryTab('draw', store.get(), { phone: true }), 'draw', 'the phone garage keeps its own screen');
+  assert.equal(entryTab('draw', store.get(), { direct: true }), 'draw', 'the showroom opens the drawing canvas immediately');
 });
 
 test('feature flag OFF or a failed options call falls back to the old garage (draw tab first)', async () => {

@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SeoulMap, LANDMARKS } from '../src/game/seoulMap.js';
 import { T, NX } from '../src/game/mapConst.js';
-import { HILL_H, HILL, STAIRS, SIDE_STAIRS, HOUSE, PARK, MARSH, onPlateau, plateauY, plateauEdges } from '../src/game/licenseHill.js';
+import { HILL_H, HILL, STAIRS, SIDE_STAIRS, HOUSE, PARK, MARSH, FRONT, FRONT_RECTS, FRONT_OVERRIDE, onPlateau, plateauY, plateauEdges } from '../src/game/licenseHill.js';
 import { POND } from '../src/game/changpowonGarden.js';
-import { onCourse, courseNearest, ROAD_W } from '../src/game/licenseYard.js';
+import { onCourse, courseNearest, ROAD_W, CROSS } from '../src/game/licenseYard.js';
+const CROSS_TOP = CROSS.z - ROAD_W / 2 - 0.1 - 0.09; // 코스 입구 도로 북쪽 연석의 북쪽 끝 (licenseYardScene.js)
 
 const map = new SeoulMap();
 const site = LANDMARKS.find((l) => l.id === 'license');
@@ -96,4 +97,24 @@ test('차만 막는 충돌체(계단 발치): 운전은 막고 걷기는 통과'
   const c = { type: 'r', x0: 0, x1: 1, z0: 0, z1: 0.1, vehicle: true }, cgrid = new Map([[0, [c]]]);
   assert.equal(clearOfColliders(cgrid, 0.5, 0.05, 0.12, false, true), false);
   assert.equal(clearOfColliders(cgrid, 0.5, 0.05, 0.3, false, false), true);
+});
+
+test('앞마당 보도블록: 주차장 앞 인도(코스 연석 바로 위까지) + 계단 · 오두막 문 앞 · 곧은 테두리 · 그 앞 빈 땅은 잔디 · 차로는 큰 도로까지', () => {
+  const [walk, house] = FRONT_RECTS, k = FRONT_OVERRIDE.kind;
+  assert.ok(walk.x0 < PARK.x0 && walk.z1 <= CROSS_TOP && walk.z1 > CROSS_TOP - 0.15, '코스 입구 도로 연석 바로 위에서 끝남 (겹치지도 · 띄우지도 않음)');
+  assert.equal(house.x1, HOUSE.x1);
+  assert.ok(house.z1 > HOUSE.z1 + 2, '명예의 전당 · 문 앞 자리까지');
+  for (const r of FRONT_RECTS) for (const [x, z] of grid(r.x0 + 0.05, r.x1 - 0.05, -115.2, r.z1 - 0.05, 0.3)) {
+    const lane = x >= PARK.laneX0 && x < PARK.x1;
+    assert.equal(k(x, z, 'grass'), lane ? 'plazaDark' : 'plaza', `${x},${z}`);
+  }
+  // 둘레로 번진 부지 보도블록 · 오두막 앞 빈 땅은 잔디로 · 다른 바닥은 그대로
+  assert.equal(k(walk.x0 - 0.1, -118, 'plaza'), 'grass');
+  assert.equal(k(HOUSE.x1 + 0.1, -116, 'plaza'), 'grass');
+  assert.equal(k(58, house.z1 + 0.1, 'plaza'), 'grass');
+  assert.equal(k(57, FRONT.z1 + 0.1, 'path'), 'path');
+  // 차로 끝(앞마당 남쪽 끝 아래)은 큰 도로 칸에 닿음
+  assert.equal(k(54.2, PARK.apronZ - 0.05, 'grass'), 'plazaDark');
+  const [tx, tz] = map.t(54.2, PARK.apronZ + 0.3);
+  assert.ok(map.tile[map.i(tx, tz)] === T.ROAD, '차로 끝 바로 아래가 차도');
 });

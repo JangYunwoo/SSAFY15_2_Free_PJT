@@ -290,7 +290,7 @@ function PlayerDetail({ id, api }) {
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
   const [allLedger, setAllLedger] = useState(false);
-  const [titleForm, setTitleForm] = useState({ mode: 'TITLE', title: '', color: '#8B5CF6', colorTarget: 'TITLE', reason: '' });
+  const [titleForm, setTitleForm] = useState({ mode: 'TITLE', title: '', color: '#8B5CF6', colorTarget: 'TITLE', effect: 'NONE', reason: '' });
   const [nicknameForm, setNicknameForm] = useState({ nickname: '', reason: '', message: '' });
   const [nicknameMsg, setNicknameMsg] = useState('');
   const [nicknameBusy, setNicknameBusy] = useState(false);
@@ -300,9 +300,9 @@ function PlayerDetail({ id, api }) {
   }, [id]);
   useEffect(() => { setIdentity(null); setAllLedger(false); load(); }, [load]);
   useEffect(() => {
-    if (p?.customTitle) setTitleForm((f) => ({ ...f, mode: p.customTitle.title ? 'TITLE' : 'NAME_ONLY', title: p.customTitle.title, color: p.customTitle.color, colorTarget: p.customTitle.colorTarget || 'TITLE' }));
-    else if (p) setTitleForm((f) => ({ ...f, mode: 'TITLE', title: '', colorTarget: 'TITLE' }));
-  }, [p?.id, p?.customTitle?.title, p?.customTitle?.color, p?.customTitle?.colorTarget]);
+    if (p?.customTitle) setTitleForm((f) => ({ ...f, mode: p.customTitle.title ? 'TITLE' : 'NAME_ONLY', title: p.customTitle.title, color: p.customTitle.color, colorTarget: p.customTitle.colorTarget || 'TITLE', effect: p.customTitle.effect || 'NONE' }));
+    else if (p) setTitleForm((f) => ({ ...f, mode: 'TITLE', title: '', colorTarget: 'TITLE', effect: 'NONE' }));
+  }, [p?.id, p?.customTitle?.title, p?.customTitle?.color, p?.customTitle?.colorTarget, p?.customTitle?.effect]);
   useEffect(() => {
     if (p) setNicknameForm({ nickname: p.nickname, reason: '', message: '' });
     setNicknameMsg('');
@@ -330,7 +330,7 @@ function PlayerDetail({ id, api }) {
   const saveTitle = (e) => {
     e.preventDefault(); setError('');
     const nameOnly = titleForm.mode === 'NAME_ONLY';
-    api.setPlayerTitle(id, { title: nameOnly ? '' : titleForm.title.trim(), color: titleForm.color, colorTarget: nameOnly ? 'NAME' : titleForm.colorTarget, reason: titleForm.reason.trim() })
+    api.setPlayerTitle(id, { title: nameOnly ? '' : titleForm.title.trim(), color: titleForm.color, colorTarget: nameOnly ? 'NAME' : titleForm.colorTarget, effect: titleForm.effect, reason: titleForm.reason.trim() })
       .then(() => { setTitleForm((f) => ({ ...f, reason: '' })); load(); })
       .catch((err) => setError(why(err)));
   };
@@ -371,7 +371,7 @@ function PlayerDetail({ id, api }) {
         </div>
         <div className="title-preview-box">
           <small>실제 표시 미리보기</small>
-          <div className="title-preview" style={{ '--preview-color': titleForm.color }}>
+          <div className={`title-preview${titleForm.effect === 'SHINE' ? ' shine' : ''}`} style={{ '--preview-color': titleForm.color }}>
             {titleForm.mode === 'TITLE' && <><span style={{ color: titleForm.colorTarget === 'TITLE' ? titleForm.color : undefined }}>{titleForm.title.trim() || '칭호 미리보기'}</span><span> · </span></>}
             <span style={{ color: titleForm.mode === 'NAME_ONLY' || titleForm.colorTarget === 'NAME' ? titleForm.color : undefined }}>{p.nickname}</span>
           </div>
@@ -392,6 +392,11 @@ function PlayerDetail({ id, api }) {
           <label><input type="radio" name="colorTarget" checked={titleForm.colorTarget === 'TITLE'} onChange={() => setTitleForm({ ...titleForm, colorTarget: 'TITLE' })} /> 칭호</label>
           <label><input type="radio" name="colorTarget" checked={titleForm.colorTarget === 'NAME'} onChange={() => setTitleForm({ ...titleForm, colorTarget: 'NAME' })} /> 이름</label>
         </fieldset>}
+        <fieldset className="title-effect">
+          <legend>반짝임 효과</legend>
+          <label><input type="radio" name="titleEffect" checked={titleForm.effect === 'NONE'} onChange={() => setTitleForm({ ...titleForm, effect: 'NONE' })} /> 없음</label>
+          <label><input type="radio" name="titleEffect" checked={titleForm.effect === 'SHINE'} onChange={() => setTitleForm({ ...titleForm, effect: 'SHINE' })} /> F1 보상처럼 반짝임</label>
+        </fieldset>
         <label>변경 사유
           <input value={titleForm.reason} required onChange={(e) => setTitleForm({ ...titleForm, reason: e.target.value })} placeholder="예: 이벤트 우승" />
         </label>

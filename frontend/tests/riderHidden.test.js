@@ -9,7 +9,7 @@ registerHooks({ resolve: (spec, ctx, next) => (spec === './watertaxi.js' && ctx.
 
 // 이름표 DOM · 캐릭터 얼굴 캔버스 흉내 — 이름표가 계속 보이는지 확인하려고 style.display 를 남긴다
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
-const node = () => { const style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; return { className: '', textContent: '', style, dataset: {}, hidden: false, isConnected: true, width: 0, height: 0, getContext: () => ctx2d, classList: { toggle() {}, add() {}, remove() {} }, append() {}, appendChild() {}, replaceChildren(...xs) { this.textContent = xs.map((x) => x.textContent).join(''); }, remove() {} }; };
+const node = () => { const style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; const classes = new Set(); return { className: '', textContent: '', style, dataset: {}, hidden: false, isConnected: true, width: 0, height: 0, getContext: () => ctx2d, classList: { toggle(k, on) { if (on) classes.add(k); else classes.delete(k); }, add(...xs) { xs.forEach((x) => classes.add(x)); }, remove(...xs) { xs.forEach((x) => classes.delete(x)); }, contains(k) { return classes.has(k); } }, append() {}, appendChild() {}, replaceChildren(...xs) { this.textContent = xs.map((x) => x.textContent).join(''); }, remove() {} }; };
 globalThis.document ??= { createElement: node };
 globalThis.innerWidth ??= 800; globalThis.innerHeight ??= 600;
 const { Avatar } = await import('../src/game/character.js');
@@ -17,9 +17,9 @@ const { Others } = await import('../src/game/others.js');
 const { passengerSeat } = await import('../src/game/rideAlong.js');
 const { invalidateRacingTitles, racingTitleOf } = await import('../src/game/racingTitles.js');
 
-test('own custom title is shown above the local character with its admin-selected color', async () => {
+test('own custom title is shown above the local character with its admin-selected color and effect', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', effect: 'SHINE', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
   invalidateRacingTitles(); racingTitleOf('나');
   await new Promise((resolve) => setTimeout(resolve, 0));
   try {
@@ -29,6 +29,8 @@ test('own custom title is shown above the local character with its admin-selecte
     assert.equal(others.me.tag.label.textContent, '동글스울 개척자 · 나');
     assert.equal(others.me.tag.label.style['--title-color'], '#8B5CF6');
     assert.equal(others.me.tag.label.dataset.colorTarget, 'NAME');
+    assert.equal(others.me.tag.label.dataset.effect, 'SHINE');
+    assert.equal(others.me.tag.label.classList.contains('title-effect-shine'), true);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -88,10 +90,11 @@ function setup({ interactables = [] } = {}) {
   const me = { x: 0, y: 0, z: 0, place: 'world' };
   const pose = (car, a = 'idle', pl = 'world') => ({ id: 'p2', x: 1, y: 0, z: 1, yaw: 0, a, pl, car });
   const step = (p, opts = {}) => {
+    const { advanceMs = 1000, ...view } = opts;
     others.state(Array.isArray(p) ? p : [p]);
     // 보간 지연(DELAY) 뒤의 값을 보도록 시간을 넘김
-    const now = performance.now; performance.now = () => now.call(performance) + 1000;
-    try { others.update(0.016, 0, camera, { show: true, me, ...opts }); } finally { performance.now = now; }
+    const now = performance.now; performance.now = () => now.call(performance) + advanceMs;
+    try { others.update(0.016, 0, camera, { show: true, me, ...view }); } finally { performance.now = now; }
   };
   others.add({ id: 'p2', name: '친구', look: undefined, x: 1, y: 0, z: 1, yaw: 0 });
   return { others, step, pose, r: () => others.list.get('p2') };
@@ -162,6 +165,19 @@ test('remote: hidden passenger rendered before its remote driver uses the driver
   assert.equal(r().av.root.position.y, 0.75);
   assert.equal(bodyShown(r().av), false, 'passenger body hidden while driver stays visible');
   assert.ok(seatedInCar(others.list.get('p3').av), 'driver remains visible in the car');
+});
+
+test('remote: passenger fast car updates keep the original driver seated in that same car', () => {
+  const { others, step, pose, r } = setup();
+  const oldCar = { x: 1, z: 1, h: 0, d: true };
+  step(pose(oldCar, 'sit'));
+
+  others.rideCar({ id: 'p2', x: 18, z: -4, h: Math.PI / 2 });
+  step(pose(oldCar, 'sit'), { advanceMs: 100 });
+
+  assert.ok(Math.abs(r().car.root.position.x - 18) < 1e-9, 'fast path moves the owner car');
+  assert.ok(Math.abs(r().av.root.position.x - 18) < 1e-9, 'owner stays in the driver seat instead of trailing behind');
+  assert.ok(Math.abs(r().av.root.position.z + 4) < 1e-9);
 });
 
 test('remote: passenger frame cache reuses its Map and samples each resident only once per frame', () => {
