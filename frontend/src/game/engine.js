@@ -566,7 +566,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       },
       // 📢 게임 공지 (로또 추첨 · 상점 새 물건): 지금 섬에 있으면 바로 플레이 화면에
       notice: (m) => {
-        if (m.notice) queueNotices([m.notice]);
+        if (!m.notice) return;
+        queueNotices([m.notice]);
+        // 폰 공지 앱 배지: 새 공지 하나 = 안 읽은 공지 하나 (모두에게 한꺼번에 가므로 서버에 다시 묻지 않음)
+        const s = ui.get().social;
+        if (s) ui.set({ social: { ...s, notices: (s.notices || 0) + 1 } });
       },
       casinoJackpot: (m) => {
         if (!Number.isFinite(m.payout) || typeof m.name !== 'string') return;
@@ -761,7 +765,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); friendIds = new Map(); ui.set({ social: null, bouquets: 0 }); return; }
     const owner = save.playerId;
     try {
-      const [r, m] = await Promise.all([socialApi.friends(), mailApi.unread()]);
+      const [r, m, n] = await Promise.all([socialApi.friends(), mailApi.unread(), noticeApi.unread().catch(() => ({ unread: 0 }))]);
       if (owner !== save.playerId) return;
       const friends = r.friends.map((f) => f.nickname);
       ride.setFriends(friends); // 같이 타기 프롬프트는 친구 차에만
@@ -769,7 +773,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       others.setBestFriends(r.friends.filter((f) => f.bestFriend).map((f) => f.nickname)); // 이름표 옆 💗 (서로에게만)
       friendIds = new Map(r.friends.map((f) => [f.nickname, f.playerId]));
       void refreshBouquets();
-      ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0 } });
+      ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0, notices: n.unread || 0 } });
     } catch { /* 배지는 다음에 다시 */ }
   }
   function myPlace() {
