@@ -5,6 +5,7 @@ import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } fr
 import { sfx, SOUND_OFF } from '../game/sfx.js';
 import { FriendsApp } from './PhoneSocial.jsx';
 import { MailApp } from './PhoneMail.jsx';
+import { NoticesApp } from './PhoneNotices.jsx';
 import { CabApp } from './PhoneCab.jsx';
 import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
@@ -16,7 +17,7 @@ import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
-//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
+//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' | 'notices' …, with?: 친구 앱에서 대화 중인 친구 }
 //  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
 const APPS = [
@@ -25,6 +26,7 @@ const APPS = [
   { id: 'npcbook', label: '주민', icon: '🗒️', tone: 'teal', run: (e) => e.fromPhone(() => e.openNpcNotebook()) },
   { id: 'friends', label: '친구', icon: '👥', tone: 'sky', screen: true },
   { id: 'mail', label: '메일', icon: '✉️', tone: 'pink', screen: true },
+  { id: 'notices', label: '공지', icon: '📢', tone: 'sky', screen: true },
   { id: 'cab', label: '택시', icon: '🚕', tone: 'yellow', outside: true, screen: true },
   { id: 'car', label: '내 차', icon: '🚗', tone: 'red', screen: true },
   { id: 'bag', label: '가방', icon: '👜', tone: 'brown', run: (e) => e.fromPhone(() => e.openBag()) },
@@ -113,6 +115,7 @@ function AppScreen({ engine, app }) {
         {app === 'settings' && <SettingsApp engine={engine} />}
         {app === 'friends' && <FriendsApp engine={engine} />}
         {app === 'mail' && <MailApp engine={engine} />}
+        {app === 'notices' && <NoticesApp />}
         {app === 'cab' && <CabApp engine={engine} />}
         {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}

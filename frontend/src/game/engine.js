@@ -118,6 +118,8 @@ import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
 import { mailApi } from '../api/mailApi.js';
+import { noticeApi } from '../api/noticeApi.js';
+import { mergeNotices, noticeText, NOTICE_MS } from './gameNotices.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
 import { voiceApi } from '../api/voiceApi.js';
 import { JUA_TEXT, FALLBACK_TEXT } from '../data/gameGlyphs.js';
@@ -484,6 +486,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         world.railway?.resync(); // 트램을 기다리거나 타고 있었으면 (새) 서버에 다시 알림
         coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
         refreshSocial();
+        void refreshNotices(); // 📢 섬에 없던 동안 온 게임 공지 → 들어오자마자 플레이 화면에
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
           const n = others.list.size;
@@ -552,10 +555,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       },
       lotto: (m) => {
         if (!Array.isArray(m.numbers)) return;
-        sfx.coin(); toast(`🎱 동글스울 로또 ${m.roundNo}회 추첨! 당첨 번호 ${m.numbers.join(' · ')}`);
+        // 당첨 번호는 게임 공지({ t:notice })로 따로 와서 플레이 화면에 뜸 (소리도 거기서)
         ui.set({ lottoDrawn: m.roundNo });
         // 당첨금은 추첨할 때 서버가 바로 넣어 줌 → 냥 잔액을 다시 받아 옴
         if (save.member && save.authenticated) walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+      },
+      // 📢 게임 공지 (로또 추첨 · 상점 새 물건): 지금 섬에 있으면 바로 플레이 화면에
+      notice: (m) => {
+        if (m.notice) queueNotices([m.notice]);
       },
       casinoJackpot: (m) => {
         if (!Number.isFinite(m.payout) || typeof m.name !== 'string') return;
@@ -715,6 +722,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       void refreshSocial();
     } catch (e) { sfx.miss(); toast(e.message || '꽃다발을 주지 못했어요'); }
     finally { flowerBusy = false; }
+  }
+  // 📢 게임 공지 대기열: 맨 앞부터 기존 알림(toast) 모양으로 하나씩 띄움 (입장 · 퇴장 알림과 같은 줄)
+  //  띄운 공지는 본 것 → 회원은 서버에 '여기까지 봄' 이 남아 다음에 들어오면 그 뒤 공지만 뜸 (손님은 지금 화면에서만)
+  const shownNotices = new Set();
+  let noticeT = 0;
+  function queueNotices(items) { ui.set({ notices: mergeNotices(ui.get().notices, items, shownNotices) }); pumpNotices(); }
+  function pumpNotices() {
+    if (noticeT) return;
+    const [n, ...rest] = ui.get().notices;
+    if (!n) return;
+    const { mode, photo } = ui.get();
+    // 플레이 화면이 보일 때만 (미니게임 · 사진 모드 중이면 나올 때까지 기다림)
+    if ((mode !== 'world' && mode !== 'interior') || photo) { noticeT = setTimeout(() => { noticeT = 0; pumpNotices(); }, 1000); return; }
+    shownNotices.add(n.id);
+    ui.set({ notices: rest });
+    sfx.gold(); toast(noticeText(n), NOTICE_MS);
+    if (save.member && save.authenticated) noticeApi.seen(n.id).catch(() => { /* 다음에 들어오면 다시 뜸 */ });
+    noticeT = setTimeout(() => { noticeT = 0; pumpNotices(); }, NOTICE_MS);
+  }
+  async function refreshNotices() {
+    if (!save.member || !save.authenticated) return;
+    const owner = save.playerId;
+    try {
+      const r = await noticeApi.pending();
+      if (owner === save.playerId) queueNotices(r.items);
+    } catch { /* 다음에 들어올 때 다시 */ }
   }
   async function refreshSocial() {
     if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); friendIds = new Map(); ui.set({ social: null, bouquets: 0 }); return; }

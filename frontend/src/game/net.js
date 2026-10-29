@@ -276,6 +276,7 @@ export class IslandNet {
       case 'emote': this.on.emote?.(m.id, m.e); break;
       case 'fishing': this.on.fishing?.(m.id, m.phase); break;
       case 'lotto': this.on.lotto?.(m); break;
+      case 'notice': this.on.notice?.(m); break; // 📢 게임 공지 (로또 추첨 · 상점 새 물건)
       case 'home': this.on.home?.(m); break;   // 배치형 단독주택 짓기 · 옮기기(op put) · 팔림(op del) — 섬 모두에게
       case 'npc': this.on.npc?.(m); break;     // LLM NPC 행동 (손 흔들기 · 걷기 · 따라가기)
       case 'casino-jackpot': this.on.casinoJackpot?.(m); break;
