@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { pokerApi } from '../api/pokerApi.js';
 import { pokerSeatView } from '../game/pokerSeatView.js';
+import { newKey } from '../api/v1.js';
 import '../styles/poker.css';
 
 const STREETS = { preflop: '프리플롭', flop: '플롭', turn: '턴', river: '리버' };
@@ -29,11 +30,12 @@ export default function PokerPanel({ engine }) {
   };
   useEffect(() => {
     active.current = true;
+    const windowId = newKey();
     const refresh = async () => {
       if (flight.current || pollFlight.current) return;
       pollFlight.current = true; const owner = generation.current;
       try {
-        const value = current.current ? await pokerApi.state(current.current.id) : await pokerApi.me();
+        const value = current.current ? await pokerApi.state(current.current.id, windowId) : await pokerApi.me(windowId);
         if (!active.current || owner !== generation.current) return;
         accept(value);
         if (!value) { const list = await pokerApi.rooms(); if (active.current && owner === generation.current) setRooms(list.items); }
@@ -43,7 +45,7 @@ export default function PokerPanel({ engine }) {
       } finally { pollFlight.current = false; if (active.current) setLoading(false); }
     };
     refresh(); const timer = setInterval(refresh, 750);
-    return () => { active.current = false; clearInterval(timer); };
+    return () => { active.current = false; clearInterval(timer); if (current.current) void pokerApi.closeWindow(current.current.id, windowId).catch(() => {}); };
   }, []);
   useEffect(() => { if (room?.actions) setAmount(String(Math.min(room.actions.min, room.actions.max))); }, [room?.revision, room?.id]);
   const perform = async (work, leave = false) => {
@@ -119,7 +121,7 @@ export default function PokerPanel({ engine }) {
         </> : <><p>{soloFinished ? mine?.chips > 0 ? 'AI의 칩을 모두 획득했어요! 새로운 게임에 도전해 보세요.' : '칩을 모두 사용했어요. 새 게임으로 다시 도전해 보세요.' : room.solo ? '준비되면 AI와 다음 판을 시작해 보세요.' : room.host === room.me ? '두 명 이상 참가하면 다음 판을 시작할 수 있어요.' : '방장이 게임을 시작할 때까지 기다려 주세요.'}</p>{soloFinished ? <button className="primary" disabled={busy} onClick={() => perform(async () => { await pokerApi.leave(room.id); return pokerApi.create('', true); })}>새 싱글 게임</button> : room.host === room.me && <button className="primary" disabled={busy || funded < 2} onClick={() => act('start')}>{room.hand ? '다음 판 시작' : '게임 시작'}</button>}</>}
         <button className="poker-leave" disabled={busy} onClick={() => perform(() => pokerApi.leave(room.id), true)}>방 나가기</button>
       </div>
-      <p className="poker-note">창을 닫아도 판은 진행돼요 · 시간 초과 시 체크 또는 폴드 · 접속이 2분 끊기면 자동 퇴장</p>
+      <p className="poker-note">창을 닫아도 판은 진행돼요 · 시간 초과 시 체크 또는 폴드 · 판이 끝날 때까지 다시 열지 않으면 자동 퇴장</p>
     </>}
     {helpOpen && <aside id="pokerHelp" className="poker-help-drawer" aria-label="포커 게임 방법과 족보"><header><h3>게임 방법 · 족보</h3><button ref={helpClose} type="button" onClick={closeHelp} aria-label="도움말 닫기">×</button></header><div className="poker-help-body"><h4>게임 방법</h4><p>내 카드 2장과 공유 카드 5장 중 가장 강한 5장을 사용해요.</p><dl><dt>체크</dt><dd>추가 베팅 없이 넘기기</dd><dt>콜</dt><dd>현재 베팅에 맞추기</dd><dt>레이즈</dt><dd>이번 라운드 총 베팅액 올리기</dd><dt>폴드</dt><dd>이번 판 포기</dd><dt>올인</dt><dd>남은 칩 전부 베팅하기</dd></dl><h4>족보 · 높은 순서</h4><ol><li>스트레이트 플러시</li><li>포카드</li><li>풀 하우스</li><li>플러시</li><li>스트레이트</li><li>트리플</li><li>투 페어</li><li>원 페어</li><li>하이 카드</li></ol><p>같은 족보는 조합의 숫자와 나머지 카드(키커)를 비교해요. 최선의 5장이 같으면 팟을 나눠요.</p><p>올인 금액이 다르면 사이드 팟을 계산해요. 도움말을 열어도 게임과 턴 제한은 계속 진행돼요.</p><p>게임용 칩은 냥과 별도이며 서버 재시작 시 방과 칩은 초기화돼요.</p></div></aside>}
   </section></>;
