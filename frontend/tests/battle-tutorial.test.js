@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {BattleTutorialTraining,BattleTutorialProgress,TUTORIAL_STEPS,TutorialMenuPad,tutorialDirection} from '../src/game/minigames/battleTutorial.js';
 import {BattleTraining} from '../src/game/minigames/battleTraining.js';
 import {normalizeBattleControls} from '../src/game/minigames/battleControls.js';
@@ -7,6 +8,13 @@ import {battleCategory} from '../src/game/minigames/battleModel.js';
 const input={x:0,z:0,yaw:0,pitch:0,fire:false,aim:false,autoAmmo:false};
 function frames(t,n,more={}){for(let i=0;i<n;i++){const v={...input,...more};t.tick(.05,v,()=>.5);t.observe({interactive:true,yaw:v.yaw,pitch:v.pitch,scoped:v.aim,mapOpen:v.mapOpen});}}
 function begin(){const t=new BattleTutorialTraining({},{});t.observe({interactive:true,yaw:0});t.observe({interactive:true,yaw:.2});while(t.step.id==='move')frames(t,1,{z:-1});t.action('pickup',100);t.observe({interactive:true});return t;}
+
+test('quick match never opens onboarding and the entry screen exposes optional practice tools',()=>{
+ const royale=readFileSync(new URL('../src/game/minigames/battleRoyale.js',import.meta.url),'utf8'),view=readFileSync(new URL('../src/game/minigames/battleMultiplayerView.js',import.meta.url),'utf8');
+ assert.match(royale,/onQuickMatch:\(\)=>this\.enterQueue\(\)/);assert.doesNotMatch(royale,/enterQueue[\s\S]{0,180}tutorialProgress\.shouldOffer/);
+ for(const label of ['튜토리얼','감도 · 에임 테스트','BOT 연습 경기'])assert.match(view,new RegExp(label.replace(' · ',' \\· ')));
+ assert.match(royale,/intent==='entry'\?'대전 화면으로'/);
+});
 
 test('ten steps complete only after actual movement, pickup, ADS hit, reload, swap, healing, upgrade and circle check',()=>{
  const art={pistol:{art:{pixels:[1,2,3],scope:{enabled:true}}}},before=JSON.stringify(art),t=new BattleTutorialTraining(art,{}),p=t.room.players[0];

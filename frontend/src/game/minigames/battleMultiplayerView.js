@@ -61,7 +61,7 @@ export class BattleMultiplayerView{
       browserHead.append(el('h3','열린 대기실'),this.requestButton(COPY.refresh,'refresh',this.callbacks.onRefresh));this.roomList=el('ul',null,'battle-multi-rooms');this.emptyNode=el('p',null,'battle-multi-empty');
       browser.append(browserHead,this.roomCount,this.roomList,this.emptyNode);this.root.append(browser);
       this.errorNode=el('p',null,'battle-multi-error');this.errorNode.setAttribute('role','alert');this.root.append(this.errorNode);
-      if(this.callbacks.onPractice){const tools=el('nav',null,'battle-multi-footer battle-multi-entry-footer');tools.setAttribute('aria-label','혼자 연습');tools.append(el('p','처음이라면 혼자 연습부터 시작해도 좋아요.'),this.requestButton('BOT 연습 경기','practice',this.callbacks.onPractice));this.root.append(tools);}
+      if(this.callbacks.onPractice||this.callbacks.onTutorial||this.callbacks.onAimCoach){const tools=el('nav',null,'battle-multi-footer battle-multi-entry-footer');tools.setAttribute('aria-label','연습과 도움말');tools.append(el('p','처음이라면 기본 조작이나 감도를 먼저 확인해 보세요.'));if(this.callbacks.onTutorial)tools.append(this.requestButton('튜토리얼','tutorial',this.callbacks.onTutorial));if(this.callbacks.onAimCoach)tools.append(this.requestButton('감도 · 에임 테스트','aim-coach',this.callbacks.onAimCoach));if(this.callbacks.onPractice)tools.append(this.requestButton('BOT 연습 경기','practice',this.callbacks.onPractice));this.root.append(tools);}
       this.focusFirst();
     }
     this.resumeButton.hidden=!(canResume||resumeRoom);text(this.resumeButton,resumeRoom?.phase==='finished'?'지난 경기 결과 보기':COPY.resume);
