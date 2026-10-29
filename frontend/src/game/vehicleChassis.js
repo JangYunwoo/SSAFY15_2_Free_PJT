@@ -3,7 +3,7 @@ import { rbox, toonMat, basic } from './toon.js';
 import { DEFAULT_TEMPLATE, makeWheel } from './car.js';
 import { GRADES } from './vehicleModels.js';
 import { disposeVehicleAppearance } from './vehicleAppearance.js';
-import { realChassis, realChassisBody, realModelKey } from './realCars.js';
+import { bodyColorOf, realChassis, realChassisBody, realModelKey } from './realCars.js';
 
 // ============================================================
 //  차종 5종의 실제 차체 (docs/designs/vehicle-visual-style-spec.md §4 · §5)
@@ -171,6 +171,7 @@ export const DEFAULT_SECONDARY = '#ffffff'; // makeBody 흰 줄과 같음
  */
 export function makeChassisBody(bodyClass, color, { secondary = DEFAULT_SECONDARY, grade = 'COMMON', realModel = null } = {}) {
   const cls = chassisClass(bodyClass);
+  color = bodyColorOf(realModel, color);
   const def = PARTS[cls], style = GRADE_STYLE[chassisGrade(grade)];
   const mats = { body: toonMat(color), sec: toonMat(secondary), glass: toonMat('#cfeaf6'), trim: toonMat('#34343c'), grade: toonMat(GRADES[chassisGrade(grade)].color) };
   // 실제 차 모델이 있는 차종: 그 모델의 차체 조각에 같은 재질 · 같은 meshTag (등 · 장식 띠는 모델 것 그대로)

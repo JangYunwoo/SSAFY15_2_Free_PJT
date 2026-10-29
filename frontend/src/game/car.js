@@ -21,8 +21,9 @@ export const DEFAULT_TEMPLATE = {
 };
 
 // 지도 오브젝트 배율(ACTOR=0.5)보다 크게 그려 사람이 탔을 때 자동차다운 비율을 유지한다.
+//  1 = 차 길이 2.7m · 사람(키 1.36m)이 앉으면 얼굴이 지붕선에 오도록 조금만 줄어든다 (0.65 일 땐 반 넘게 줄어 장난감 차처럼 보였음)
 // 이동 속도·충돌은 기존 ACTOR 기준을 유지하고, 차체·좌석·하차 위치만 이 배율을 함께 쓴다.
-export const CAR_SCALE = 0.65;
+export const CAR_SCALE = 1;
 export const DEFAULT_CAR_COLOR = '#ff8fa3';
 
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
