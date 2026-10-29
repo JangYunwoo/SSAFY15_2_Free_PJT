@@ -23,7 +23,7 @@ export const VEHICLE_H = 0.65;   // 실제 차 높이 (DEFAULT_LOOK.height × AC
 export const PORTAL_H = Math.max(1.4, VEHICLE_H + 0.75); // 입체교차 철도 높이
 export const CLEARANCE = 0.35;   // 상판 아래와 차 사이 최소 여유
 export const FLAT_XZ = 1.9;      // 이 거리 안의 지상 이동면은 선로와 같은 땅을 쓰는 것으로 봄
-export const WALK_HEAD = 0.85;   // 걸어서 고가 밑을 지나갈 상판 아래 높이 (캐릭터 키 PERSON 0.8 + 여유)
+export const WALK_HEAD = 1.7 * 0.8 + 0.05; // Avatar 기본 키 × PERSON + 머리 위 여유 (배율 0.8 자체가 키는 아님)
 export const PILLAR_R = 0.3;     // 땅 위 고가 기둥 충돌 반지름 (기둥 굵기 0.26 + 여유)
 const ROOM = 3, ROOM_COST = 2;   // 선로가 지상 이동면·랜드마크에서 이만큼 떨어지도록 (비용 배수)
 const CORRIDOR_DIST = 6;         // 철교 양쪽으로 이만큼(칸)은 강변 띠(모래·자전거길·강변도로)를 건너도 됨
@@ -359,10 +359,43 @@ export function flatOverlapTiles(m, samples) {
   return [...hit].sort((a, b) => a - b);
 }
 
+// 보행자의 몸 반경까지 포함한 선로 하단 높이. 도로 위(over)도 검사하며 차량 충돌체와는 별개다.
+// 닫힌 선분을 격자에 미리 담아 매 이동·점프마다 가까운 상판만 검사한다.
+export function railWalkCeiling(samples) {
+  const B = 4, reach = 1.1 + 0.3, grid = new Map(), key = (x, z) => `${x},${z}`;
+  const bottom = (s) => s.h > 0.3 ? s.h - 0.32 : s.h - 0.02; // railway.buildTrackMeshes와 같은 하단
+  for (let i = 0; i < samples.length; i++) {
+    const a = samples[i], b = samples[(i + 1) % samples.length];
+    if (Math.max(a.h, b.h) <= 0.1) continue; // 지상 궤도의 얇은 바닥은 걸어서 건넘
+    const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz;
+    const seg = { a, b, dx, dz, len2, bottomA: bottom(a), bottomB: bottom(b) };
+    for (let x = Math.floor((Math.min(a.x, b.x) - reach) / B); x <= Math.floor((Math.max(a.x, b.x) + reach) / B); x++) {
+      for (let z = Math.floor((Math.min(a.z, b.z) - reach) / B); z <= Math.floor((Math.max(a.z, b.z) + reach) / B); z++) {
+        const k = key(x, z);
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(seg);
+      }
+    }
+  }
+  return (x, z) => {
+    let ceiling = Infinity;
+    for (const s of grid.get(key(Math.floor(x / B), Math.floor(z / B))) || []) {
+      const u = s.len2 ? Math.max(0, Math.min(1, ((x - s.a.x) * s.dx + (z - s.a.z) * s.dz) / s.len2)) : 0;
+      if (Math.hypot(x - s.a.x - s.dx * u, z - s.a.z - s.dz * u) >= reach) continue;
+      if (s.a.h + (s.b.h - s.a.h) * u <= 0.1) continue;
+      // 발 중심뿐 아니라 몸이 닿는 앞뒤 부분 중 낮은 하단을 사용한다.
+      const du = s.len2 ? 0.3 / Math.sqrt(s.len2) : 0;
+      const t = s.bottomB < s.bottomA ? Math.min(1, u + du) : Math.max(0, u - du);
+      ceiling = Math.min(ceiling, s.bottomA + (s.bottomB - s.bottomA) * t);
+    }
+    return ceiling;
+  };
+}
+
 // 고가 기둥·비탈 충돌 자리 (railway.js 가 그대로 씀). 지상 이동면 위(over)에는 기둥·충돌을 두지 않음 → 교각은 길 양옆에만
 // 고가 기둥: 땅·지천 위는 3칸마다 선로 양옆 한 쌍 · 한강 물 위는 한강 다리 교각과 같은 규칙 (bridgePiers.js)
 //  물 위 구간마다 강가에서 PIER_BANK_GAP 칸 넘게 · 기둥끼리 빈 물 PIER_CLEAR 칸 이상, 굵은 기둥 하나 (han: true)
-//  충돌: 상판 밑이 낮은 비탈(상판 아래 < WALK_HEAD)만 막고, 그보다 높은 고가 밑은 걸어서 지나감 (땅 위 기둥만 막음)
+//  지상 충돌체는 기존 차량 통과 여유를 유지 · 보행자 키·점프는 railWalkCeiling에서 따로 검사
 //  pierRows: 예전엔 옆 한강 다리 교각 줄과 같은 z 에 세웠음 · 다리가 강둑에 직각으로 기울어진 뒤로는 철교 길이를 고르게 나눔 (인자는 호환용)
 export function railSupports(samples, pierRows = []) { // eslint-disable-line no-unused-vars
   const pillars = [], colliders = [];
@@ -391,7 +424,7 @@ export function railSupports(samples, pierRows = []) { // eslint-disable-line no
       pillars.push({ x: s.x, z: s.z, h: s.h, i, han: true, r: PIER_R });
     }
   }
-  for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && s.h - DECK < WALK_HEAD && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i }); }
+  for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && s.h - DECK < VEHICLE_H + 0.2 && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i }); }
   for (const p of pillars) if (!p.han) colliders.push({ x: p.x, z: p.z, r: PILLAR_R, i: p.i });
   return { pillars, colliders };
 }
