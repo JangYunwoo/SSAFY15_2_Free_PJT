@@ -2940,7 +2940,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mainStory.setMinigamePick(it ? minigameName(it) : null);
   }
   playedGames.subscribe(() => updateStoryMinigamePick(true));
-  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 키보드 시작을 막는다
+  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 카메라를 먼저 권한다 (키보드도 인정)
   function enterMinigame(it) {
     miniEntry = it; mini = getGame(it.game);
     mini.storyMission = mainStory.minigameMission(it.game, playedGames.ids);
@@ -2980,7 +2980,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피' : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
-      const extra = kind === 'minigame' ? `처음 해 보는 게임을 카메라를 켜고 손(몸) 인식으로 끝내야 인정돼요 · 손 인식 보상 ×${CAMERA_BONUS}`
+      const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'

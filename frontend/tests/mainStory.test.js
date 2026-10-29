@@ -170,11 +170,13 @@ test('livelihood mission names the active job and its four-part progress', () =>
   ]);
 });
 
-test('livelihood minigame names the recommended camera game and requires hand or body tracking', () => {
+test('livelihood minigame names the recommended camera game, recommends the camera and accepts keyboard', () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
   mainStory.setMinigamePick(null);
   assert.doesNotMatch(mainStory.mission().objective, /K-팝/);
-  assert.match(mainStory.mission().objective, /카메라를 켜고 손\(몸\) 인식으로 플레이해야 인정돼/);
+  assert.match(mainStory.mission().objective, /카메라를 켜고 손\(몸\) 인식으로 하는 걸 추천해 — 냥이 4배야/);
+  assert.match(mainStory.mission().objective, /키보드로 해도 인정돼/);
+  assert.doesNotMatch(mainStory.mission().objective, /플레이해야 인정돼/);
   mainStory.setMinigamePick('홍대 인형뽑기');
   assert.match(mainStory.mission().objective, /「홍대 인형뽑기」/);
   assert.match(mainStory.presentation().speech, /홍대 인형뽑기/);
