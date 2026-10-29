@@ -23,6 +23,9 @@ public class StoryProgressionService {
     /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
     static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
+    /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
+    private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
+            "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
     /** 차수 완료 스토리 체험 보상 (메인스토리.MD "냥 보상"). C < B < A 상대 크기를 유지한다. */
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
     static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
@@ -57,19 +60,8 @@ public class StoryProgressionService {
                 completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
                 setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
             }
-            case "RETURN_AFTER_TOUR" -> setStepIf(playerId, "RETURN_AFTER_TOUR", "OPEN_MAP");
-            case "RETURN_AFTER_MAP" -> setStepIf(playerId, "RETURN_AFTER_MAP", "TALK_TO_LOCAL");
-            case "RETURN_AFTER_LOCAL" -> setStepIf(playerId, "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
-            case "RETURN_WITH_DISCOVERY" -> {
-                completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
-                rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
-                rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
-                db.sql("""
-                        UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
-                          consecutive_failures=0,assist_level=0,updated_at=now()
-                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
-                        """).param(playerId).update();
-            }
+            // 옛 왕복 단계(RETURN_*)에 머문 계정: 김싸피에게 말을 걸어도 reconcile 과 같은 이전을 한다.
+            case "RETURN_AFTER_TOUR", "RETURN_AFTER_MAP", "RETURN_AFTER_LOCAL", "RETURN_WITH_DISCOVERY" -> reconcile(playerId);
             default -> { /* 수행 중인 과제는 대화만 보여 주고 상태를 건너뛰지 않는다. */ }
         }
     }
@@ -85,7 +77,7 @@ public class StoryProgressionService {
         if (chapter(playerId) != 1 || !"TOUR_GWANGHWAMUN".equals(step(playerId))) return;
         requirePlazaTour(playerId);
         completeStep(playerId, 1, "TOUR_GWANGHWAMUN", Map.of("verifiedBy", "server_position"));
-        setStepIf(playerId, "TOUR_GWANGHWAMUN", "RETURN_AFTER_TOUR");
+        setStepIf(playerId, "TOUR_GWANGHWAMUN", "OPEN_MAP");
     }
 
     @Transactional
@@ -94,7 +86,7 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"OPEN_MAP".equals(step(playerId))) return;
         completeStep(playerId, 1, "OPEN_MAP", Map.of("source", "CLIENT_UI_EVENT"));
-        setStepIf(playerId, "OPEN_MAP", "RETURN_AFTER_MAP");
+        setStepIf(playerId, "OPEN_MAP", "TALK_TO_LOCAL");
     }
 
     @Transactional
@@ -103,7 +95,7 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL");
+        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
     }
 
     @Transactional
@@ -294,9 +286,18 @@ public class StoryProgressionService {
             setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
             p = progress(playerId);
         }
+        // 1장 김싸피 왕복(RETURN_*)은 없어졌다. 그 단계에 머문 계정은 다음 과제로 옮기고, 발견까지 마친 계정은 폰 보고로 1장을 끝낸다.
+        if (p != null && p.chapter() == 1 && LEGACY_RETURN_STEPS.containsKey(p.step())) {
+            setStepIf(playerId, p.step(), LEGACY_RETURN_STEPS.get(p.step()));
+            p = progress(playerId);
+        }
+        if (p != null && p.chapter() == 1 && "RETURN_WITH_DISCOVERY".equals(p.step())) {
+            finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
+            p = progress(playerId);
+        }
         if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
             completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
+            finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {
@@ -432,6 +433,18 @@ public class StoryProgressionService {
             // 3차 메인 완료: A급 전체 해금 + 핵심 루프 완료 보상
             rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
         }
+    }
+
+    /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상 · 첫 보물을 주고 2장으로 넘긴다. */
+    private void finishChapterOne(UUID playerId, String fromStep) {
+        completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
+        rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
+        rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
+        db.sql("""
+                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
+                  consecutive_failures=0,assist_level=0,updated_at=now()
+                 WHERE player_id=? AND current_chapter=1 AND current_step=?
+                """).params(playerId, fromStep).update();
     }
 
     @Transactional
