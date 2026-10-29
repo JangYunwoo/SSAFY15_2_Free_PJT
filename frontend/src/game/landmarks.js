@@ -11,7 +11,7 @@ import { buildLicenseSite } from './licenseSiteScene.js';
 import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { buildInfoBooth } from './plazaInfoBooth.js';
-import { buildGwanghwamunPlaza } from './gwanghwamunPlaza.js';
+import { buildGwanghwamunPlaza, flowerBed as plazaFlowerBed, bedFence as plazaBedFence } from './gwanghwamunPlaza.js';
 import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
 import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { giraffeGeometry } from './animalModels.js';
@@ -332,7 +332,7 @@ const B = {
   gwanghwamun(ctx) { buildGwanghwamunPlaza(ctx); },
   // ── 청계광장 (청계천이 시작되는 곳 · 광화문광장 동쪽 · 남쪽 가장자리 바로 밑으로 청계천 물길) ──
   //  옛 소라스프링 자리: 벽돌 바닥 위 광장 안내소 부스 (plazaInfoBooth.js · 1.5배 · 길 안내 미니게임 · 안내원 별이)
-  //  동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 · 팔석담(팔도에서 가져온 돌 여덟) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
+  //  남동쪽 꽃밭 (광화문광장과 같은 꽃 · 돌기둥 철 울타리) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
   cheonggye({ M, col, colC, sign, add, world, l }) {
     const hd = l.hd; // 큰길 바로 밑부터 청계천 물길까지 (자리는 남쪽 끝 기준)
     M.box(8, 0.03, hd * 2, '#e2dbcc', 0, 0.015, 0);
@@ -354,20 +354,17 @@ const B = {
       mini: (game, label, x, z, rx, rz, r = 1.8) => world.interactables.push({ x: bl.x + x * K, z: bl.z + z * K, r, label, kind: 'minigame', game, ret: [bl.x + rx * K, bl.z + rz * K] }),
     });
     bg.add(BM.build(vcMat())); add(bg);
-    // 2단 폭포 → 못 → 청계천 (동쪽 끝 · 남쪽 가장자리 · 청계천이 칸 밖 바로 동쪽·남쪽에서 이어짐)
-    const fx = 2.95, fz = hd - 1.15;
-    M.box(2.1, 0.3, 2.3, STONE2, fx, 0.15, fz); M.box(1.8, 0.06, 2.0, '#5fb4e6', fx + 0.1, 0.3, fz);
-    M.box(0.55, 0.95, 2.3, STONE, fx - 1.25, 0.47, fz);                   // 위 단 돌벽
-    M.box(0.1, 0.62, 1.9, '#a9dcf5', fx - 0.93, 0.62, fz);                // 첫째 물줄기
-    M.box(0.42, 0.46, 2.1, STONE, fx - 0.7, 0.23, fz);                    // 아래 단
-    M.box(0.08, 0.3, 1.8, '#a9dcf5', fx - 0.46, 0.34, fz);                // 둘째 물줄기
-    for (let i = 0; i < 7; i++) M.sphere(0.06, '#ffe7a8', fx - 1.45, 0.98, fz - 0.95 + i * 0.32);  // 폭포 위 조명
-    world.glowSpots?.push([l.x + fx - 1.45, 1.0, l.z + fz, 1.8, '#9fd8ff', [l.x + fx, l.z + fz]]);
-    // 팔석담 (못 가장자리 · 팔도 돌 여덟)
-    ['#9c8f7c', '#b8a68a', '#8f9a9c', '#a89584', '#7f8c7a', '#b0a493', '#968a8e', '#a39a7f'].forEach((c, i) => M.box(0.26, 0.14, 0.26, c, fx - 0.6 + (i % 4) * 0.42, 0.37, fz + (i < 4 ? -1.02 : 1.02)));
-    col(fx - 1.55, fx + 1.05, fz - 1.15, fz + 1.15);
+    // 남동쪽 꽃밭 (옛 2단 폭포 자리 · 광화문광장 꽃밭과 같은 꽃 · 돌 경계 + 마당 쪽 돌기둥 철 울타리)
+    {
+      const bx0 = 1.3, bx1 = 3.7, bz0 = hd - 4.2, bz1 = hd - 0.5, F = new Merger();
+      M.box(bx1 - bx0 + 0.3, 0.12, bz1 - bz0 + 0.3, STONE2, (bx0 + bx1) / 2, 0.06, (bz0 + bz1) / 2);
+      plazaFlowerBed(F, bx0, bx1, bz0, bz1, 5);
+      add(F.build(vcMat()));
+      plazaBedFence(M, bx0 - 0.1, bz0, bz1);
+      col(bx0 - 0.25, bx1 + 0.15, bz0 - 0.15, bz1 + 0.15);
+    }
     // 남쪽 물길 둑 돌 턱 (보행교 자리 x −1~0 은 비움)
-    for (const [x0, x1] of [[-4, -1.05], [0.05, fx - 1.55]]) M.box(x1 - x0, 0.16, 0.16, STONE, (x0 + x1) / 2, 0.08, hd + 0.06);
+    for (const [x0, x1] of [[-4, -1.05], [0.05, 4]]) M.box(x1 - x0, 0.16, 0.16, STONE, (x0 + x1) / 2, 0.08, hd + 0.06);
     // 청계천 표석 + 꽃 화분 + 가로등
     M.box(0.9, 0.5, 0.32, '#8a8476', -3.1, 0.25, hd - 0.65); M.box(0.7, 0.18, 0.02, '#2f3e46', -3.1, 0.32, hd - 0.48);
     for (const x of [-3.2, -1.6, 0, 1.6]) { const z = -hd + 0.45; M.box(0.6, 0.3, 0.6, '#9a8b78', x, 0.15, z); for (let i = 0; i < 4; i++) M.sphere(0.09, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c'][i], x - 0.15 + (i % 2) * 0.3, 0.36, z - 0.15 + Math.floor(i / 2) * 0.3); }
@@ -376,7 +373,7 @@ const B = {
       world.glowSpots?.push([l.x + x, 1.55, l.z + z, 1.5, '#ffb867', [l.x + x, l.z + z]]);
     }
     void colC;
-    sign('청계광장', '청계광장 (종로구)', ['청계천이 시작되는 청계광장이에요.\n광화문광장 앞 물길이 이 앞을 지나 동쪽으로 흘러요.', '광장 안내소에서 길을 묻는 여행자들을 도와줄 수 있어요.', '두 단 폭포에서 떨어진 물이 청계천과 만나\n중랑천까지 흘러가요.'], -4.3, 0, -Math.PI / 2);
+    sign('청계광장', '청계광장 (종로구)', ['청계천이 시작되는 청계광장이에요.\n광화문광장 앞 물길이 이 앞을 지나 동쪽으로 흘러요.', '광장 안내소에서 길을 묻는 여행자들을 도와줄 수 있어요.', '청계천은 동쪽으로 흘러\n중랑천까지 이어져요.'], -4.3, 0, -Math.PI / 2);
   },
   ddp({ M, col, sign, add, world, l, s }) {
     ddpGarden({ M, add, world, l, s }); // 양옆 LED 장미 정원 (밤에 빛남) + DDP 글씨 조형 (landmarkDetails.js)
