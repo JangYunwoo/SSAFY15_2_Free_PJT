@@ -101,7 +101,7 @@ function setup({ interactables = [] } = {}) {
 }
 
 const PERSON = 0.8;
-const seatedInCar = (av) => allShown(av) && av.root.scale.x < PERSON; // 운전 중: 몸이 보이고 차에 맞게 줄어 앉음
+const seatedInCar = (av) => allShown(av) && av.root.scale.x <= PERSON; // 운전 중: 몸이 보이고 차에 맞게 앉음 (차가 크면 줄지 않음)
 
 test('remote: fishing phases move the rod and bobber, then remove them when fishing ends', () => {
   const { others, step, pose, r } = setup();

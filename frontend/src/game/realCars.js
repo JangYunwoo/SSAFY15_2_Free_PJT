@@ -17,6 +17,10 @@ export const REAL_CAR_MODELS = {
   // 레이싱 리그 다이아 승급 보상 F1 (서버 racing-f1 · 상점에 없음). 레이싱 F1 GLB 를 섬 차 크기로 (build-real-car f1)
   f1: { file: 'models/vehicles/f1.glb', bodyClass: 'SPORTS' },
 };
+// F1 은 꾸미기 색과 상관없이 언제나 빨간 차체 (차고 · 섬 · 다른 주민 화면 모두)
+export const F1_RED = '#d8141c';
+export const bodyColorOf = (realModel, color) => (realModel === 'f1' ? F1_RED : color);
+
 // 차종 기본 차체 (성능 모델에 realModel 이 없을 때). 차는 기본 카트(OPEN · 절차형 카트) + 슈퍼카 하나뿐:
 //  은퇴한 차종(KEI · SEDAN · SUV · SPORTS)의 남은 차 · 모르는 열쇠도 슈퍼카 차체로 보인다
 export const CLASS_DEFAULT = { KEI: 'italia', SEDAN: 'italia', SUV: 'italia', SPORTS: 'italia' };
