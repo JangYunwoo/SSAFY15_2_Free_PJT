@@ -21,7 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 배치형 단독주택 (규칙 shared/home-sites.json · {@link HomeSiteService}).
  *
  * <pre>
- * GET  /api/v1/home-sites                                  섬에 선 집 전부 [{ propertyId, ownerName, x, z, rot, style, roof, wall, revision }] (손님도)
+ * GET  /api/v1/home-sites                                  섬에 선 집 전부 [{ propertyId, spaceId, ownerName, x, z, rot, style, roof, wall, revision }] (손님도)
+ *                                                          spaceId 로 로그인한 누구나 들어가 구경 (POST /spaces/{spaceId}/enter · 가구는 주인만)
  * POST /api/v1/home-sites/purchase                         Idempotency-Key, { roof, wall } → 201 { propertyId, spaceId, price, coinBalance, look, placement:null }
  *                                                          409 HOME_LIMIT_REACHED | PROPERTY_LIMIT_REACHED · 422 INSUFFICIENT_COIN · 400 INVALID_HOME_LOOK
  * PUT  /api/v1/me/properties/{propertyId}/home-placement   Idempotency-Key, { x, z, rot, style?, roof, wall } → 200 { propertyId, placement, fee, coinBalance }

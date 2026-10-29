@@ -175,7 +175,8 @@ public class HomeSiteService {
                     WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)
                     """).params(d.retX(), d.retZ(), d.retYaw(), propertyId).update();
             }
-            Map<String, Object> home = item(propertyId, x, z, rot, shape, roof, wall, revision, db.sql("SELECT nickname FROM players WHERE id=?").param(p).query(String.class).single());
+            UUID space = db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(propertyId).query(UUID.class).optional().orElse(null);
+            Map<String, Object> home = item(propertyId, space, x, z, rot, shape, roof, wall, revision, db.sql("SELECT nickname FROM players WHERE id=?").param(p).query(String.class).single());
             events.publishEvent(new IslandBroadcast(Map.of("t", "home", "op", "put", "home", home)));
             return view(propertyId, x, z, rot, shape, roof, wall, revision, fee, balance);
         });
@@ -190,9 +191,11 @@ public class HomeSiteService {
         return m;
     }
 
-    private static Map<String, Object> item(UUID propertyId, double x, double z, int rot, String style, String roof, String wall, long revision, String ownerName) {
+    /** spaceId: 집 안 공간 (누구나 들어가 구경 · PropertyVisits) */
+    private static Map<String, Object> item(UUID propertyId, UUID spaceId, double x, double z, int rot, String style, String roof, String wall, long revision, String ownerName) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("propertyId", propertyId.toString());
+        m.put("spaceId", spaceId == null ? null : spaceId.toString());
         m.put("ownerName", ownerName);
         m.put("x", x); m.put("z", z); m.put("rot", rot); m.put("style", style); m.put("roof", roof); m.put("wall", wall); m.put("revision", revision);
         return m;
@@ -203,13 +206,14 @@ public class HomeSiteService {
     @Transactional(readOnly = true)
     public Map<String, Object> list() {
         List<Map<String, Object>> items = new ArrayList<>(db.sql("""
-            SELECT hp.property_asset_id, pl.nickname, hp.x, hp.z, hp.rot, hp.roof_color, hp.wall_color, hp.revision, hp.house_style
+            SELECT hp.property_asset_id, pl.nickname, hp.x, hp.z, hp.rot, hp.roof_color, hp.wall_color, hp.revision, hp.house_style, si.id AS space_id
             FROM home_placements hp
+            LEFT JOIN space_instances si ON si.property_asset_id = hp.property_asset_id
             JOIN property_instances pi ON pi.owned_asset_id = hp.property_asset_id AND pi.released_at IS NULL
             JOIN owned_assets oa ON oa.id = hp.property_asset_id
             JOIN players pl ON pl.id = oa.owner_player_id
             ORDER BY hp.placed_at, hp.property_asset_id
-            """).query((rs, i) -> item(rs.getObject(1, UUID.class), rs.getDouble(3), rs.getDouble(4), rs.getInt(5), rs.getString(9), rs.getString(6), rs.getString(7),
+            """).query((rs, i) -> item(rs.getObject(1, UUID.class), rs.getObject(10, UUID.class), rs.getDouble(3), rs.getDouble(4), rs.getInt(5), rs.getString(9), rs.getString(6), rs.getString(7),
                 rs.getLong(8), rs.getString(2))).list());
         return Map.of("items", items);
     }

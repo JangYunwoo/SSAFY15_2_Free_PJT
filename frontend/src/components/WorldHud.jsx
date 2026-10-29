@@ -31,6 +31,7 @@ import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
 import TutorialCard from './TutorialCard.jsx';
 import HomeInvitePanel from './HomeInvitePanel.jsx';
+import GuestbookPanel from './GuestbookPanel.jsx';
 import OnboardingCard from './OnboardingCard.jsx';
 import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
@@ -299,6 +300,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <CasinoPanel engine={engine} onTutorial={openTutorial} />
       <BagPanel engine={engine} />
       <HomeInvitePanel engine={engine} />
+      <GuestbookPanel engine={engine} />
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />

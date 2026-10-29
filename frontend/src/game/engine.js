@@ -19,7 +19,7 @@ import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
-import { ui, toast } from './ui.js';
+import { ui, toast, mailPopup } from './ui.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
 import { logoutFromWorld } from './logoutFromWorld.js';
@@ -577,11 +577,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (save.member && save.authenticated) walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       },
       // 📱 친구 신청 · 메시지: 열려 있는 폰 화면은 ui.socialEvent 를 보고 새로 불러옴
+      //  오른쪽 위 메일 팝업으로 알림 (같이 오는 메일은 같은 상대에게 한 번만 오므로 팝업은 이 소식이 띄움)
       friend: (m) => {
         const who = m.from?.nickname || '주민';
-        const say = { request: `👥 ${who}님이 친구 신청을 보냈어요! P → 친구에서 확인해요`, accept: `👥 ${who}님과 친구가 됐어요!`,
-          flower: `💐 ${who}님이 꽃다발을 보냈어요!`, bestFriend: `💗 ${who}님과 베스트프렌드가 됐어요!` }[m.kind];
-        if (say) { sfx.gold(); toast(say); }
+        const pop = { request: ['FRIEND_REQUEST', '친구 신청', `${who}님이 친구가 되고 싶어 해요. 친구 앱에서 수락할 수 있어요.`],
+          accept: ['FRIEND_ACCEPTED', '친구가 됐어요', `${who}님이 친구 신청을 받아 줬어요. 이제 메시지를 주고받을 수 있어요.`],
+          flower: ['FLOWER_GIFT', '꽃다발이 왔어요', `${who}님이 꽃다발을 보냈어요. 가방에 넣어 두었어요.`],
+          bestFriend: ['BEST_FRIEND', '베스트프렌드가 됐어요', `${who}님과 베스트프렌드가 됐어요! 💗`] }[m.kind];
+        if (pop) { sfx.gold(); mailPopup({ kind: pop[0], title: pop[1], body: pop[2], app: 'friends' }); }
         if (m.kind === 'flower') void refreshBouquets();
         socialEvent({ ...m, type: 'friend' });
         refreshSocial();
@@ -595,11 +598,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         }
         socialEvent({ ...m, type: 'dm' });
       },
-      // ✉️ 새 메일 (친구 신청 · 판매 · 로또 · 압류 · 부동산 수익 · 검수)
+      // ✉️ 새 메일 (친구 신청 · 판매 · 로또 · 압류 · 부동산 수익 · 검수 · 방명록): 오른쪽 위에 제목 · 내용 짧게 팝업 (MailPopups)
+      //  방명록은 받을 때 섬에 없었으면 다음에 섬에 들어올 때 서버가 보냄 → 그때 팝업
       mail: (m) => {
         if (!m.mail) return;
-        // 친구 신청 · 수락은 friend 소식이 이미 알렸으니 소리·말풍선은 한 번만
-        if (!m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); toast(`✉️ ${m.mail.title} · 폰 메일에서 볼 수 있어요`); }
+        // 친구 신청 · 수락 · 꽃다발 · 베프는 friend 소식이 이미 팝업을 띄웠으니 한 번만
+        if (!m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); mailPopup(m.mail); }
         ui.merge('social', { mail: (ui.get().social?.mail || 0) + 1 });
         socialEvent({ ...m, type: 'mail' });
         // 판매 · 당첨금 · 압류 정산은 냥이 바뀜 → 잔액 다시
@@ -718,9 +722,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ bouquets: r.bouquets });
       const b = r.bond || {};
       sfx.gold();
-      toast(b.becameBest ? `💗 ${nickname}님과 베스트프렌드가 됐어요!`
-        : b.gained ? `💐 ${nickname}님에게 꽃다발을 줬어요 · 친한 친구 ${Math.min(b.points, b.target)}/${b.target}`
-          : `💐 ${nickname}님에게 꽃다발을 줬어요 · 친한 친구 점수는 하루에 한 번만 올라요`);
+      // 오른쪽 위 팝업 (베스트프렌드가 된 건 서버 소식 { t:friend, kind:bestFriend } 이 따로 팝업)
+      mailPopup({ kind: 'FLOWER_GIFT', title: `${nickname}님에게 꽃다발을 줬어요`, app: 'friends',
+        body: b.becameBest ? '친한 친구 점수를 다 모았어요!' : b.gained ? `친한 친구 ${Math.min(b.points, b.target)}/${b.target}` : '친한 친구 점수는 하루에 한 번만 올라요' });
       socialEvent({ type: 'friend', kind: 'flower-sent' });
       void refreshSocial();
     } catch (e) { sfx.miss(); toast(e.message || '꽃다발을 주지 못했어요'); }
@@ -956,7 +960,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
-    ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, ranking: null, bag: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null });
+    ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, ranking: null, bag: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null, guestbook: null });
     const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
@@ -1103,6 +1107,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (ui.get().phone) return; // 폰 창이 Esc·P 를 받음 (섬에서 걷지 않게)
     if (ui.get().homeInvite) return; // 집 초대 창이 Esc 를 받음
+    if (ui.get().guestbook) return; // 방명록 창이 Esc 를 받음
     if (ui.get().npcLook) return; // 주민 꾸미기 창이 Esc 를 받음 (설계 14-3)
     if (ui.get().photo) {
       // 사진 모드: 걷기·시점은 그대로, Space 찰칵 · Esc·P 그만
@@ -1461,6 +1466,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'shop') { sfx.open(); enterShop(nearest); return; }
     if (nearest.kind === 'residence') { sfx.open(); enterResidence(nearest); return; }
     if (nearest.kind === 'placedHome') { enterPlacedHome(nearest); return; }
+    if (nearest.kind === 'homeMailbox') { openMailbox(nearest); return; }
     if (nearest.kind === 'property') {
       if (storyLocked('PROPERTY', '부동산')) return;
       if (!save.member || !save.authenticated) { sfx.miss(); toast('매물 상세는 로그인한 주민만 볼 수 있어요'); return; }
@@ -1604,15 +1610,22 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return true;
   }
   // ---------- 배치형 단독주택 (placedHomes.js · 규칙 homeSites.js) ----------
-  //  문 앞 E: 내 집 → 들어가기 (나오면 이 문 앞) · 남의 집 → 잠김 안내
+  //  문 앞 E: 내 집 → 들어가기 · 남의 집 → 구경하기 (로그인한 누구나 · 가구는 주인만) — 나오면 이 문 앞
   function enterPlacedHome(door) {
-    if (door.mine && save.member && save.authenticated) {
-      const spaceId = placedHomes.spaceOf(door.propertyId);
-      if (spaceId) { sfx.open(); shopDoor = door; void enterHome(spaceId); return; }
-      toast('집 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); return;
+    if (!save.member || !save.authenticated) {
+      sfx.miss();
+      openDialog({ name: `${door.ownerName}님의 집`, tag: '#d98aa0', lines: [`${door.ownerName}님의 집이에요.`, '로그인한 주민은 누구나 놀러 가서 집을 구경할 수 있어요.'] });
+      return;
     }
-    sfx.miss();
-    openDialog({ name: `${door.ownerName}님의 집`, tag: '#d98aa0', lines: [`${door.ownerName}님의 집이에요. 문이 잠겨 있어요.`, '집주인에게 초대 코드를 받으면 놀러 갈 수 있어요.\n☰ 메뉴 → 초대 코드로 놀러 가기에 넣어 주세요.'] });
+    const spaceId = placedHomes.spaceOf(door.propertyId);
+    if (spaceId) { sfx.open(); shopDoor = door; void enterHome(spaceId); return; }
+    toast('집 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); void refreshHomeSites();
+  }
+  //  앞마당 우체통 E: 남의 집 → 방명록 쓰기 · 내 집 → 받은 방명록 (GuestbookPanel)
+  function openMailbox(post) {
+    if (!save.member || !save.authenticated) { sfx.miss(); toast('방명록은 로그인한 주민만 쓸 수 있어요'); return; }
+    sfx.open(); keys.clear();
+    ui.set({ guestbook: { propertyId: post.propertyId, ownerName: post.ownerName, mine: !!post.mine }, bag: null, questLog: null, npcBook: null, phone: null });
   }
   //  자리 정하기: 내 앞에 반투명 집 (문은 나를 봄) · 걸으면서 고르고 R 돌리기 · E 짓기 · Esc 그만
   //  처음 놓기는 무료 · 옮기기는 이사비 (서버가 칸 지도 · 다른 집 · 내 위치로 다시 확인)
@@ -4378,6 +4391,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); ui.set({ homeInvite: { mode: kind }, bag: null, questLog: null, npcBook: null, phone: null });
     },
     closeHomeInvite() { ui.set({ homeInvite: null }); canvas.focus({ preventScroll: true }); },
+    closeGuestbook() { ui.set({ guestbook: null }); canvas.focus({ preventScroll: true }); },
     inviteMyHome() { if (!housing.space) throw new Error('내 집 안에서 친구를 초대할 수 있어요'); return housing.invite(housing.space.spaceId); },
     revokeMyHomeInvites() { if (!housing.space) throw new Error('내 집 안에서 초대를 끊을 수 있어요'); return housing.revokeInvites(housing.space.spaceId); },
     async visitHome(code) {
