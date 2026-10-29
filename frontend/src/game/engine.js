@@ -1694,6 +1694,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
     keys.clear(); closeDialog(); if (cab) closeCab();
     ui.set({ shop: null, phone: null, bag: null, questLog: null, npcBook: null });
+    cancelHomePlacement();
+    if (moving) placedHomes.lift(propertyId); // 옛 자리는 장애물이 아님 (걸어서 지나가며 겹치게도 옮김)
     homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, level: look.level || 1, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
     updateHomePlacement(0);
     toast(coarsePointer() ? '걸어 다니며 빈 땅을 골라요 · 아래 버튼으로 돌리기 · 여기 짓기' : '걸어 다니며 빈 땅을 골라요 · R 돌리기 · E 여기 짓기 · Esc 그만 (택시 · 지도도 쓸 수 있어요)');
@@ -1701,7 +1703,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function cancelHomePlacement(say = false) {
     if (!homePlacing) return;
+    const id = homePlacing.propertyId;
     homePlacing = null; placedHomes.hideGhost(); pushHomePlacing();
+    // 들어 올린 집을 내려놓음: 그 자리에 서 있었으면 갇히지 않게 문 앞으로
+    const c = placedHomes.land(), door = c && placedHomes.doorOf(id), p = player.position;
+    if (door && p.x > c.x0 - 0.4 && p.x < c.x1 + 0.4 && p.z > c.z0 - 0.4 && p.z < c.z1 + 0.4) {
+      const [x, z] = door.ret;
+      p.set(x, world.groundY(x, z), z); yaw = door.retYaw || 0; player.rotation.y = yaw; snapCamera();
+    }
     if (say) toast('집 자리 정하기를 그만뒀어요. 부동산 → 내 부동산에서 다시 정할 수 있어요');
   }
   function rotateHomePlacement() {
