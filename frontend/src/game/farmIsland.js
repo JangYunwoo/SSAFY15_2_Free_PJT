@@ -38,6 +38,10 @@ export const FARM_TOWER_YARD = Object.freeze({
 });
 // 출입구 E 자리(정면 벽 바로 앞)와 나왔을 때 서는 자리
 export const FARM_TOWER_DOOR = Object.freeze({ x: FARM_TOWER.x, z: FARM_TOWER.z - FARM_TOWER.d / 2 - 0.6, retZ: FARM_TOWER.z - FARM_TOWER.d / 2 - 1.6 });
+// 첫 튜토리얼 '농장섬' 장면 (firstTutorial.js shot_farm): 작물을 늘어놓는 밭 가운데 · 카메라가 서는 자리
+//  밭 · 카메라 · 그 사이는 나무를 심지 않음 (farmIslandScene.js → world.viewClear)
+export const FARM_SHOW_FIELD = Object.freeze({ x: FARM_TOWER_DOOR.x + 6.5, z: FARM_TOWER_DOOR.z - 3.5 });
+export const FARM_SHOW_CAMERA = Object.freeze({ x: FARM_SHOW_FIELD.x + 3.2, z: FARM_SHOW_FIELD.z - 3.4 });
 
 // 농장 상점 (분양 · 넓히기 · 씨앗 · 작물 팔기): 광장 서쪽, 정면(출입구)이 광장 쪽(+x)
 export const FARM_SHOP = Object.freeze({ x: FARM_PLAZA.x0 - 6, z: (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2, w: 6, d: 5, h: 3 });

@@ -16,7 +16,7 @@ import { fishingGear } from './worldSeaFishing.js';
 import { plotModel } from './farm.js';
 import { makeSeaFishModel } from './seaFishModel.js';
 import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
-import { FARM_ISLAND, FARM_TOWER_DOOR } from './farmIsland.js';
+import { FARM_ISLAND, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 import { CAR_GAP } from './tramLine.js';
 import { PERSON, T as TILE } from './seoulMap.js';
 import LINE from '../../../shared/tram-line.json' with { type: 'json' };
@@ -102,7 +102,7 @@ export class TutorialDirector {
 
   clearProps() {
     for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
-    this.cars = null; this.boat = null; this.rod = null; this.handProp?.removeFromParent(); this.handProp = null;
+    this.cars = null; this.boat = null; this.rod = null; this.sparkles = null; this.handProp?.removeFromParent(); this.handProp = null;
   }
   holdInHand(obj) { this.handProp?.removeFromParent(); this.handProp = obj; obj.position.set(0, -1.3 * this.actor.s, 0); this.actor.joints.handR.add(obj); }
 
@@ -129,6 +129,8 @@ export class TutorialDirector {
     this.actorAnim = {}; this.guideAnim = {};
     this.clearProps();
     this.bang.visible = false;
+    // 성수 장면에서 잠깐 입혀 본 옷 · 머리는 그 장면이 끝나면 원래 모습으로 (컷신 전용 몸이라 저장 · 보유와 무관)
+    if (this.restyle?.revert && this.restyle.done) { this.setActorLook(this.env.look()); this.restyle = null; }
     if (s.cut) this.guide.root.visible = false;
     const S = this.st, W = this.world;
     const fn = this[`shot_${s.id}`];
@@ -241,9 +243,7 @@ export class TutorialDirector {
 
   shot_farm() {
     this.caught = false; this.fishProp = null;
-    const W = this.world, cw = (x, z) => W.canWalk(x, z, 0.3);
-    let c = { x: FARM_TOWER_DOOR.x + 6.5, z: FARM_TOWER_DOOR.z - 3.5 };
-    if (!cw(c.x, c.z)) c = { x: FARM_TOWER_DOOR.x - 6.5, z: FARM_TOWER_DOOR.z - 3.5 };
+    const c = FARM_SHOW_FIELD, k = FARM_SHOW_CAMERA; // 이 둘레는 맵에서 나무를 비워 둠 (farmIslandScene.js)
     const crops = ['TOMATO', 'LETTUCE', 'TOMATO', 'LETTUCE', 'TOMATO', 'LETTUCE'];
     crops.forEach((code, i) => {
       const cx = c.x + (i % 3) * 1.15 - 1.15, cz = c.z + Math.floor(i / 3) * 1.15;
@@ -255,7 +255,7 @@ export class TutorialDirector {
     this.put(this.actor, ax, az, 0);
     this.actorAnim = { work: true, yaw: 0 };
     const gy = this.ground(c.x, c.z), look = v3(c.x, gy + 0.6, c.z);
-    return { p0: v3(c.x + 3.2, gy + 2.4, c.z - 3.4), l0: look, p1: v3(c.x + 2.4, gy + 2.0, c.z - 2.9), l1: look };
+    return { p0: v3(k.x, gy + 2.4, k.z), l0: look, p1: v3(c.x + (k.x - c.x) * 0.75, gy + 2.0, c.z + (k.z - c.z) * 0.85), l1: look };
   }
 
   shot_sellFish() {
@@ -277,20 +277,56 @@ export class TutorialDirector {
     this.restyle = { at: 0.4, look: { ...this.env.look(), hair: '#f28dbb', hairStyle: this.env.look().hairStyle || 'short' } };
     return cam;
   }
+  // 성수 옷가게 앞: 정면으로 잡고 → 반짝! 하며 새우튀김옷(기존 상점 아이템 costume_shrimp)으로 짜잔
   shot_boutique() {
     const it = this.find((i) => i.kind === 'shop' && i.shop === 'boutique');
     if (!it) return null;
-    const cam = this.doorShot(it, { face: 'camera', side: -1 });
+    const o = openSide((x, z) => this.world.canWalk(x, z, 0.3), it.x, it.z);
+    const ax = it.x + o.x * 1.6, az = it.z + o.z * 1.6, gy = this.ground(ax, az);
+    this.put(this.actor, ax, az, Math.atan2(o.x, o.z)); // 가게를 등지고 카메라를 봄
     const base = this.restyle?.look || this.env.look();
-    this.restyle = { at: 0.4, look: { ...base, shirt: '#ffd166', top: base.top === 'none' ? 'tee' : base.top } };
-    return cam;
+    this.restyle = { at: 0.25, look: { ...base, onepiece: 'costume_shrimp' }, revert: true, sparkle: true };
+    const look = v3(ax, gy + 0.75, az);
+    return {
+      p0: v3(ax + o.x * 4.2, gy + 1.5, az + o.z * 4.2), l0: look,
+      p1: v3(ax + o.x * 3.1, gy + 1.25, az + o.z * 3.1), l1: look.clone().setY(gy + 0.7),
+    };
+  }
+  // 옷이 바뀌는 순간 몸 둘레에서 터져 퍼지는 반짝이 (금 · 흰 별가루)
+  sparkleBurst(at) {
+    const tex = (this.sparkTex ||= (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 32;
+      const g = c.getContext('2d'), grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grd.addColorStop(0, 'rgba(255,255,240,1)'); grd.addColorStop(0.3, 'rgba(255,200,40,1)'); grd.addColorStop(1, 'rgba(255,150,0,0.6)');
+      g.fillStyle = grd; g.beginPath(); g.moveTo(16, 0); g.lineTo(20, 12); g.lineTo(32, 16); g.lineTo(20, 20); g.lineTo(16, 32); g.lineTo(12, 20); g.lineTo(0, 16); g.lineTo(12, 12); g.closePath(); g.fill();
+      return new THREE.CanvasTexture(c);
+    })());
+    const group = new THREE.Group(); group.position.copy(at); this.props.add(group);
+    const parts = [];
+    for (let i = 0; i < 26; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, color: ['#ffd23f', '#ffb000', '#ff7eb6'][i % 3] }));
+      const a = (i / 26) * Math.PI * 2 + Math.random() * 0.3, up = 0.2 + Math.random() * 1.2, sp = 0.9 + Math.random() * 0.9;
+      s.position.set(Math.cos(a) * 0.25, 0.3 + Math.random() * 0.9, Math.sin(a) * 0.25); s.scale.setScalar(0.2 + Math.random() * 0.14);
+      group.add(s); parts.push({ s, v: new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp), base: s.scale.x });
+    }
+    this.sparkles = { group, parts, t: 0 };
+  }
+  tickSparkles(dt) {
+    const k = this.sparkles; if (!k) return;
+    k.t += dt;
+    const life = 1.1, f = Math.min(1, k.t / life);
+    for (const p of k.parts) { p.s.position.addScaledVector(p.v, dt); p.v.y -= dt * 0.6; p.s.material.opacity = 1 - f; p.s.scale.setScalar(p.base * (1 + Math.sin(k.t * 14 + p.base * 40) * 0.25)); }
+    if (f >= 1) { k.group.removeFromParent(); for (const p of k.parts) p.s.material.dispose(); this.sparkles = null; }
   }
   tick_restyle(u) {
-    if (this.restyle && u >= this.restyle.at) { this.setActorLook(this.restyle.look); this.restyle.done = this.restyle.look; this.restyle.at = Infinity; }
+    if (this.restyle && u >= this.restyle.at) {
+      this.setActorLook(this.restyle.look); this.restyle.done = this.restyle.look; this.restyle.at = Infinity;
+      if (this.restyle.sparkle) this.sparkleBurst(this.actor.root.position);
+    }
     this.actorAnim = { yaw: this.actor.root.rotation.y, clap: u > 0.45 && u < 0.8 };
   }
   tick_salon(u) { this.tick_restyle(u); }
-  tick_boutique(u) { this.tick_restyle(u); }
+  tick_boutique(u, t) { this.tick_restyle(u); this.tickSparkles(this.lastDt || 0); }
   shot_lotto() { const it = this.find((i) => i.kind === 'shop' && i.shop === 'bank'); return it ? this.doorShot(it, { dist: 5.2, h: 2.6 }) : null; }
   shot_realty() { const it = this.find((i) => i.kind === 'shop' && i.shop === 'realty'); return it ? this.doorShot(it, { side: -1 }) : null; }
   shot_loan() {
@@ -356,7 +392,7 @@ export class TutorialDirector {
   update(dt, t) {
     const s = this.cur;
     if (!s) return true;
-    this.t += dt;
+    this.t += dt; this.lastDt = dt;
     const u = clamp01(this.t / s.secs);
     this[`tick_${s.id}`]?.(u, t);
     const c = this.cam, k = ease(u);
