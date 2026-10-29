@@ -12,9 +12,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
@@ -219,6 +223,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private IslandChatLog chatLog = new IslandChatLog();
 
     private com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports;
+    private final Set<Resident> pendingProfanityReports = new java.util.HashSet<>();
+    private final ExecutorService profanityReports = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(100), task -> {
+                Thread thread = new Thread(task, "chat-profanity-report");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     @Autowired
     void moderation(com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports) {
@@ -298,6 +309,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     @PreDestroy
     void stopSender() {
+        profanityReports.shutdownNow();
         sender.shutdownNow();
     }
 
@@ -1144,19 +1156,51 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         String place = r.place;
         if (place.startsWith("space:")
                 && !propertyVisits.present(r.member.playerId(), UUID.fromString(place.substring(6)))) return;
+        if (pendingProfanityReports.contains(r)) {
+            send(r, Map.of("t", "muted", "message", "앞선 채팅을 신고 처리 중이에요. 잠시 뒤에 다시 보내 주세요."));
+            return;
+        }
         ChatProfanity.Result result = ChatProfanity.censor(text);
         if (result.abusive()) {
             IslandChatLog.Line original = new IslandChatLog.Line(
                     r.member.playerId(), r.id, r.name, place, text, now);
+            pendingProfanityReports.add(r);
             try {
-                automaticReports.report(UUID.randomUUID(), original, result.censored());
-            } catch (RuntimeException failure) {
-                log.warn("Chat profanity report failed: {}", failure.getClass().getSimpleName());
-                send(r, Map.of("t", "muted", "message", "채팅을 확인하지 못했어요. 잠시 뒤에 다시 보내 주세요."));
-                return;
+                profanityReports.execute(() -> reportAndPublish(r, original, result.censored()));
+            } catch (RejectedExecutionException busy) {
+                pendingProfanityReports.remove(r);
+                send(r, Map.of("t", "muted", "message", "채팅 신고 처리가 밀리고 있어요. 잠시 뒤에 다시 보내 주세요."));
             }
+            return;
         }
         publishChat(r, result.censored(), now);
+    }
+
+    /** DB I/O는 섬 monitor 밖에서 처리하고, 성공한 검열본만 현재 장소에 공개한다. */
+    private void reportAndPublish(Resident r, IslandChatLog.Line original, String censored) {
+        try {
+            automaticReports.report(UUID.randomUUID(), original, censored);
+        } catch (RuntimeException failure) {
+            log.warn("Chat profanity report failed: {}", failure.getClass().getSimpleName());
+            synchronized (this) {
+                pendingProfanityReports.remove(r);
+                if (residents.containsValue(r) && r.joined) {
+                    send(r, Map.of("t", "muted", "message", "채팅을 확인하지 못했어요. 잠시 뒤에 다시 보내 주세요."));
+                }
+            }
+            return;
+        }
+        synchronized (this) {
+            try {
+                if (residents.containsValue(r) && r.joined && original.place().equals(r.place)
+                        && chatRefusal(r) == null && (!r.place.startsWith("space:")
+                        || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6))))) {
+                    publishChat(r, censored, original.at());
+                }
+            } finally {
+                pendingProfanityReports.remove(r);
+            }
+        }
     }
 
     private void publishChat(Resident r, String text, long now) {

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 import java.time.Duration;
 import java.util.HashSet;
@@ -17,7 +18,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -67,8 +70,10 @@ class IslandClockAndAskTest {
         Member reader = new Member(1, 0);
         String original = "너 ㅅ1ㅂ 뭐야";
         island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", original)));
-        assertThat(author.of("chat")).hasSize(1);
-        assertThat(reader.of("chat")).hasSize(1);
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+            assertThat(author.of("chat")).hasSize(1);
+            assertThat(reader.of("chat")).hasSize(1);
+        });
         assertThat(author.of("chat").getFirst().path("text").asString()).isEqualTo("너 ** 뭐야");
         assertThat(reader.of("chat").getFirst().path("text").asString()).isEqualTo("너 ** 뭐야");
         var evidence = org.mockito.ArgumentCaptor.forClass(IslandChatLog.Line.class);
@@ -93,6 +98,34 @@ class IslandClockAndAskTest {
     }
 
     @Test
+    void 욕설_신고_DB가_느려도_다른_정상_채팅은_즉시_전달된다() throws Exception {
+        var reports = moderation();
+        CountDownLatch reportStarted = new CountDownLatch(1);
+        CountDownLatch releaseReport = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            reportStarted.countDown();
+            releaseReport.await(5, TimeUnit.SECONDS);
+            return null;
+        }).when(reports).report(any(), any(), anyString());
+        Member abusive = new Member(0, 0);
+        Member normal = new Member(1, 0);
+
+        island.receive(abusive.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "ㅅ1ㅂ")));
+        assertThat(reportStarted.await(1, TimeUnit.SECONDS)).isTrue();
+        try {
+            assertTimeout(Duration.ofSeconds(1), () -> island.receive(normal.sessionId,
+                    mapper.valueToTree(Map.of("t", "chat", "text", "정상 채팅"))));
+            assertThat(normal.of("chat")).extracting(node -> node.path("text").asString())
+                    .containsExactly("정상 채팅");
+        } finally {
+            releaseReport.countDown();
+        }
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() ->
+                assertThat(normal.of("chat")).extracting(node -> node.path("text").asString())
+                        .containsExactly("정상 채팅", "**"));
+    }
+
+    @Test
     void 집안_욕설은_같은_집_주민에게만_검열되어_전달된다() throws Exception {
         var reports = moderation();
         Member author = new Member(0, 0);
@@ -105,7 +138,7 @@ class IslandClockAndAskTest {
             island.receive(member.sessionId, mapper.valueToTree(Map.of("t", "move", "pl", "space:" + space, "x", 0, "z", 0)));
         }
         island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "집안 병1신")));
-        assertThat(housemate.of("chat")).hasSize(1);
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(housemate.of("chat")).hasSize(1));
         assertThat(housemate.of("chat").getFirst().path("text").asString()).isEqualTo("집안 **");
         assertThat(outside.of("chat")).isEmpty();
         Member later = new Member(3, 0);
@@ -121,7 +154,7 @@ class IslandClockAndAskTest {
         Member author = new Member(0, 0);
         Member reader = new Member(1, 0);
         island.receive(author.sessionId, mapper.valueToTree(Map.of("t", "chat", "text", "ㅅ1ㅂ 원문")));
-        assertThat(author.of("muted")).hasSize(1);
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(author.of("muted")).hasSize(1));
         assertThat(reader.of("chat")).isEmpty();
         assertThat(author.of("chat")).isEmpty();
     }

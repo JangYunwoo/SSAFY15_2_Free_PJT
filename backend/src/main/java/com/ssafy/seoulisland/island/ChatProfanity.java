@@ -155,7 +155,9 @@ final class ChatProfanity {
     }
 
     private static Pattern separatedPattern(Set<String> terms, String boundary) {
-        String alternatives = terms.stream().map(ChatProfanity::separated)
+        String alternatives = terms.stream()
+                .sorted(Comparator.comparingInt((String term) -> term.codePointCount(0, term.length())).reversed())
+                .map(ChatProfanity::separated)
                 .collect(java.util.stream.Collectors.joining("|"));
         String body = "(?:" + alternatives + ")";
         return boundary == null ? Pattern.compile(body)

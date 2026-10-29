@@ -39,6 +39,7 @@ class ChatProfanityTest {
     void detectedRangesAreFullyReplacedAndOrdinaryTextRemains() {
         assertThat(ChatProfanity.censor("너 ㅅ1ㅂ 뭐야").censored()).isEqualTo("너 ** 뭐야");
         assertThat(ChatProfanity.censor("이런 병1신 같은 행동 하지 마").censored()).isEqualTo("이런 ** 같은 행동 하지 마");
+        assertThat(ChatProfanity.censor("이런 병1신새끼 같은 행동 하지 마").censored()).isEqualTo("이런 ** 같은 행동 하지 마");
         assertThat(ChatProfanity.censor("ㅅ.1-ㅂ 그만 f1u2c3k now").censored()).isEqualTo("** 그만 ** now");
         assertThat(ChatProfanity.censor("너 병신 뭐야").censored()).isEqualTo("**");
     }
