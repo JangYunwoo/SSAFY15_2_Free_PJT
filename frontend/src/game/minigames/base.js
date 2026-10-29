@@ -59,6 +59,7 @@ export class MiniGame {
   setPlayer(skin, height = 1.6) {
     if (this.avatar) { this.scene.remove(this.avatar.root); this.avatar.dispose(); }
     this.avatar = new Avatar(skin, { height });
+    if (this.avatar.handProp) this.avatar.handProp.visible = false; // 손 소품 (인형) 대신 미니게임 소품을 쥠
     this.player = this.avatar.root;
     this.scene.add(this.player);
     this.onAvatar?.();
