@@ -1881,6 +1881,26 @@
       "slot": "furniture"
     },
     {
+      "id": "hair_short",
+      "name": "짧은 머리",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "short"
+      },
+      "price": 300,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_bob",
+      "name": "단발",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "bob"
+      },
+      "price": 300,
+      "kind": "hair"
+    },
+    {
       "id": "hair_long",
       "name": "긴 머리",
       "slot": "hairItem",
@@ -1901,11 +1921,31 @@
       "kind": "hair"
     },
     {
+      "id": "hair_buns",
+      "name": "양갈래 똥머리",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "buns"
+      },
+      "price": 300,
+      "kind": "hair"
+    },
+    {
       "id": "hair_curly",
       "name": "곱슬머리",
       "slot": "hairItem",
       "patch": {
         "hairStyle": "curly"
+      },
+      "price": 300,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_buzz",
+      "name": "까까머리",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "buzz"
       },
       "price": 300,
       "kind": "hair"

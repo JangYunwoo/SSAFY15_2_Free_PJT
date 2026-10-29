@@ -105,6 +105,8 @@ public class CustomizationService {
         return view(playerId);
     }
     public boolean validHairStyle(String id) { return shapes.validHairStyle(id); }
+    // 처음 주는 머리 (남자=짧은 머리 · 여자=단발) · 옷장에서 공짜로 고를 수 있는 건 자기 성별 것뿐, 나머지는 미용실에서 사서 헤어 아이템으로
+    private static String baseHair(String gender) { return "f".equals(gender)?"bob":"short"; }
     private void clearGeneratedSlot(UUID p,String slot) {
         db.sql("DELETE FROM design_applications WHERE target_id IN (SELECT id FROM design_targets WHERE player_id=? AND slot=?)")
             .params(p,slot).update();
@@ -157,7 +159,7 @@ public class CustomizationService {
         base.put("top","tee"); base.put("bottom","pants"); base.put("hat","none"); base.put("acc","none");
         base.put("faceAcc","none"); base.put("faceDeco","none"); base.put("backAcc","none"); base.put("hairItem","none");
         base.put("browItem","none"); base.put("eyeItem","none"); base.put("noseItem","none"); base.put("mouthItem","none"); base.put("cheekItem","none");
-        base.put("hairStyle","f".equals(base.get("gender"))?"bob":"short");
+        base.put("hairStyle",baseHair((String)base.get("gender")));
         base.put("eyes","dot");base.put("mouth","small");base.put("brows","none");base.put("cheek","blush");
         update(p,"base_look",base); return view(p);
     }
@@ -183,6 +185,7 @@ public class CustomizationService {
                 } else if(k.equals("hairStyle")) {
                     if(!human) throw new ApiProblem(422,"HUMAN_ONLY","머리 모양은 사람 캐릭터만 바꿀 수 있어요.");
                     if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
+                    if(!v.equals(baseHair(base.path("gender").asText()))) throw new ApiProblem(422,"NOT_OWNED","미용실에서 사야 하는 머리 모양이에요: "+v);
                     if(equipped.remove("hairItem")!=null) equipChanged=true;
                     clearGeneratedSlot(p,"HAIR"); // 머리 모양을 바꾸면 그 모양에 맞춘 거래소 헤어도 벗음
                     base.remove("drawnHair");
