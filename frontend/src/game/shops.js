@@ -42,9 +42,9 @@ function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e'
 
 // Blender 외관에서도 기존 가게 내부와 돌아올 위치를 연결한다.
 //  dx·dz 는 배율 전 값 (l.door 는 이미 배율이 곱해져 있어 넘기면 두 번 커짐) · 모델 현관 바로 앞에 둬야 입구에 서서 잡힘
-function registerDoor(world, l, shop, label, dx, dz) {
+function registerDoor(world, l, shop, label, dx, dz, { mapSearch = true } = {}) {
   const s = l.scale || 1; // 랜드마크 크기 배율 (landmarkSites.js)
-  const it = { x: l.x + dx * s, z: l.z + dz * s, r: 1.5, label, kind: 'shop', shop, ret: [l.x + dx * s, l.z + dz * s + 0.8] };
+  const it = { x: l.x + dx * s, z: l.z + dz * s, r: 1.5, label, kind: 'shop', shop, mapSearch, ret: [l.x + dx * s, l.z + dz * s + 0.8] };
   world.interactables.push(it);
   world.shopDoors ||= {};
   world.shopDoors[shop] = it;
@@ -119,7 +119,7 @@ function stripeTex(a, b) {
 export const SHOP_BUILDERS = {
   noryangjin(ctx) {
     addBuildingAsset(ctx, 'noryangjin');
-    registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67); // 가운데(C) 출입구 앞 광장
+    registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67, { mapSearch: false }); // 명소 핀만 검색에 노출하고, 실제 입구 상호작용은 유지
     ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.'], -3.5, 2);
   },
   // ── 성동구: 성수동 옷가게 (카페거리와 같은 붉은 벽돌 창고 · 검은 철골 · 담쟁이 · 문 앞 뽑기 기계·장바구니·카트) ──
