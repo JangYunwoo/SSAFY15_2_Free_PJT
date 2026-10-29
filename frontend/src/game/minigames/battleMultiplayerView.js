@@ -73,7 +73,7 @@ export class BattleMultiplayerView{
     for(const room of summaries){
       let row=this.roomRows.get(room.id);
       if(!row){const item=el('li'),art=el('img',null,'battle-multi-room-art'),copy=el('div'),name=el('strong'),detail=el('p'),join=this.requestButton('참가','join-'+room.id,this.callbacks.onJoinRoom,room.id);art.src='/battle-assets/ui/category_rifle_128.png';art.alt='';art.width=art.height=56;join.setAttribute('aria-label',room.name+' 참가');copy.append(name,detail);item.append(art,copy,join);row={element:item,name,detail,join};this.roomRows.set(room.id,row);this.roomList.append(item);}
-      text(row.name,room.name);text(row.detail,`${room.count}/${room.capacity}명 · 전원 준비 후 방장 시작`);row.join.dataset.unavailable=String(room.count>=room.capacity||loading);row.join.setAttribute('aria-label',room.name+' 참가');text(row.join,room.count>=room.capacity?'정원 가득':'참가');
+      text(row.name,room.name);text(row.detail,`${room.count}/${room.capacity}명 · ${room.gameMode==='team'?'2팀전':'개인전'} · 전원 준비 후 방장 시작`);row.join.dataset.unavailable=String(room.count>=room.capacity||loading);row.join.setAttribute('aria-label',room.name+' 참가');text(row.join,room.count>=room.capacity?'정원 가득':'참가');
     }
     text(this.roomCount,loading?'대기실을 확인하고 있어요.':`참가 가능한 공개 대기실 ${summaries.length}개`);
     this.emptyNode.hidden=summaries.length>0;text(this.emptyNode,loading?'연결을 확인하는 중입니다.':'아직 열린 방이 없어요. 빠른 매칭을 시작하거나 첫 방을 만들어 보세요.');
@@ -93,7 +93,7 @@ export class BattleMultiplayerView{
       this.startButton=this.requestButton(COPY.start,'start',this.callbacks.onStart);this.startButton.classList.add('is-primary');actions.append(this.leaveButton,this.readyButton,this.startButton);this.root.append(actions);
       const content=el('div',null,'battle-multi-content');for(const child of [...this.root.children])if(!child.matches('header,footer'))content.append(child);this.root.querySelector('header').after(content);this.focusFirst();
     }
-    text(this.roomName,m.name);text(this.roomMeta,`${m.custom?(m.visibility==='private'?'초대 전용 방':'공개 방'):'빠른 매칭'} · ${m.minPlayers}~${m.capacity}명`);
+    text(this.roomName,m.name);text(this.roomMeta,`${m.custom?(m.visibility==='private'?'초대 전용 방':'공개 방'):'빠른 매칭'} · ${m.gameMode==='team'?'2팀전':'개인전'} · ${m.minPlayers}~${m.capacity}명`);
     this.codeRegion.hidden=!m.code;if(this.codeInput.value!==m.code)this.codeInput.value=m.code;
     const status=battleConnectionCopy(connection,m.graceSeconds);this.connectionNode.dataset.connection=status.kind;text(this.connectionLabel,status.label);text(this.connectionDetail,status.detail);this.reconnectButton.hidden=status.kind!=='offline';
     text(this.rosterCount,`참가자 ${m.players.length}/${m.capacity}`);text(this.readyCount,`준비 ${m.ready}/${m.players.length}명`);
@@ -104,8 +104,9 @@ export class BattleMultiplayerView{
   renderPlayers(m){
     const ids=new Set(m.players.map(p=>p.id));for(const [id,row]of this.playerRows)if(!ids.has(id)){row.element.remove();this.playerRows.delete(id);}
     for(const p of m.players){let row=this.playerRows.get(p.id);if(!row){const item=el('li'),avatar=el('canvas',null,'battle-multi-avatar'),copy=el('div'),name=el('strong'),role=el('span',null,'battle-multi-role'),status=el('span',null,'battle-multi-player-status');avatar.width=avatar.height=128;avatar.setAttribute('aria-hidden','true');copy.append(name,role);item.append(avatar,copy,status);row={element:item,avatar,name,role,status};this.playerRows.set(p.id,row);this.roster.append(item);}
-      const look=JSON.stringify(p.look||{});if(row.look!==look){drawPortrait(p.look,row.avatar);row.look=look;}text(row.name,p.name);text(row.role,[p.id===m.you?'나':'',p.id===m.host?'방장':''].filter(Boolean).join(' · '));
-      text(row.status,battleLobbyPlayerStatus(p));row.element.dataset.ready=String(p.ready);row.element.dataset.connected=String(p.connected);row.element.dataset.self=String(p.id===m.you);
+      const look=JSON.stringify(p.look||{});if(row.look!==look){drawPortrait(p.look,row.avatar);row.look=look;}text(row.name,p.name);
+      text(row.role,[p.id===m.you?'나':'',p.id===m.host?'방장':'',m.gameMode==='team'&&p.team?`${p.team}팀`:''].filter(Boolean).join(' · '));
+      text(row.status,battleLobbyPlayerStatus(p));row.element.dataset.ready=String(p.ready);row.element.dataset.connected=String(p.connected);row.element.dataset.self=String(p.id===m.you);row.element.dataset.team=m.gameMode==='team'?String(p.team||''):'';
     }
   }
   openDialog(title,description){
@@ -119,8 +120,9 @@ export class BattleMultiplayerView{
   handleEscape(){if(!this.dialogs.length)return false;this.closeDialog();return true;}
   openCreate(){
     if(this.pending.size||this.externalBusy)return;const d=this.openDialog(COPY.create,'방장이 모두의 준비를 확인하고 시작합니다.'),nameLabel=el('label','방 이름'),name=el('input');name.name='roomName';name.maxLength=32;name.value='동글스울 한 판';name.autocomplete='off';nameLabel.append(name);
-    const privacy=el('label',null,'battle-multi-check'),privateInput=el('input');privateInput.type='checkbox';privacy.append(privateInput,el('span','초대 코드로만 참가'));d.body.append(nameLabel,privacy);
-    const create=this.requestButton(COPY.create,'create',async()=>{const value=name.value.trim();if(!value){text(d.message,'방 이름을 입력해 주세요.');return;}const ok=await this.callbacks.onCreateRoom?.({name:value,visibility:privateInput.checked?'private':'public'});if(ok!==false)this.closeDialog(d,{force:true});});
+    const modeLabel=el('label','경기 방식'),mode=el('select');for(const [value,label]of [['team','2팀전 · 같은 팀 공격 없음'],['solo','개인전 · 마지막 한 명']]){const option=el('option',label);option.value=value;mode.append(option);}modeLabel.append(mode);
+    const privacy=el('label',null,'battle-multi-check'),privateInput=el('input');privateInput.type='checkbox';privacy.append(privateInput,el('span','초대 코드로만 참가'));d.body.append(nameLabel,modeLabel,privacy);
+    const create=this.requestButton(COPY.create,'create',async()=>{const value=name.value.trim();if(!value){text(d.message,'방 이름을 입력해 주세요.');return;}const ok=await this.callbacks.onCreateRoom?.({name:value,visibility:privateInput.checked?'private':'public',gameMode:mode.value});if(ok!==false)this.closeDialog(d,{force:true});});
     d.footer.append(button('취소',()=>this.closeDialog(d)),create);name.focus();name.select();
   }
   openJoin(){

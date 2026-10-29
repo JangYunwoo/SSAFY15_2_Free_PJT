@@ -345,7 +345,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.remoteTimeline.push(room,performance.now());
     if (room.phase === 'countdown') countdown(Math.max(1, Math.ceil(room.countdown))); else countdown(null);
     for (const event of room.events || []) { if (event.type === 'shot') this.battleShot(); if (event.type === 'hurt') this.hitUntil = performance.now() + 350; }
-    if (room.phase === 'finished' || !this.me.alive) { this.firing = false; this.pending = []; const key = room.id + ':' + room.phase + ':' + this.me.alive; if (this.resultKey !== key) { this.resultKey = key; this.showBattleResult(); } }
+    if (room.phase === 'finished' || !this.me.alive&&room.gameMode!=='team') { this.firing = false; this.pending = []; const key = room.id + ':' + room.phase + ':' + this.me.alive; if (this.resultKey !== key) { this.resultKey = key; this.showBattleResult(); } }
     this.paintHud();
   }
   drawHud() {
@@ -390,7 +390,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.hud.querySelector('.battle-inventory').style.setProperty('--battle-gun-icon',`url('/battle-assets/ui/category_${gun?.category||'pistol'}_32.png')`);
     this.hud.querySelector('.battle-inventory').classList.toggle('has-gun',!!gun);
     this.viewButton?.style.setProperty('--battle-view-icon',`url('/battle-assets/ui/camera_${this.cameraMode}_32.png')`);
-    text('battle-top',this.training ? '사격 연습 · 적중 '+this.training.hits+' · 피해 '+Math.round(me.damage) : (r.practice?'BOT '+(PLAYER_RULES.difficulty[r.difficulty]?.name||'보통')+'  /  ':'')+(roundView.finished?'경기 종료 · '+roundView.standing:'생존 '+alive+' / '+r.players.length+'  ·  처치 '+(me.kills||0)+'  ·  '+survivalClock(remaining)+(me.alive?'':'  ·  관전 중')));
+    text('battle-top',this.training ? '사격 연습 · 적중 '+this.training.hits+' · 피해 '+Math.round(me.damage) : (r.practice?'BOT '+(PLAYER_RULES.difficulty[r.difficulty]?.name||'보통')+'  /  ':'')+(r.gameMode==='team'&&me.team?me.team+'팀 · ':'')+(roundView.finished?'경기 종료 · '+roundView.standing:'생존 '+alive+' / '+r.players.length+'  ·  처치 '+(me.kills||0)+'  ·  '+survivalClock(remaining)+(me.alive?'':'  ·  팀 관전 중')));
     text('hp',Math.ceil(eye.hp||0)+' / 100');n['battle-health'].querySelector('span').textContent=me.alive?'체력':'관전 체력';n['battle-health-track'].firstElementChild.style.width=Math.max(0,Math.min(100,eye.hp||0))+'%';n['battle-health'].classList.toggle('is-low',eye.hp<=30);
     text('supplies',me.alive?`[${key('heal')}] 회복 ${me.heals||0}   ·   [${key('upgrade')}] 칩 ${me.chips||0}`:(eye.botIntent?'봇 '+eye.botIntent+' · ':'관전 중 · ')+'[Esc] 결과 보기');
     text('battle-weapon-name',gun?c.name:'빈손 · 총부터 찾아보세요');

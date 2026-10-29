@@ -38,6 +38,12 @@ public class StoryProgressionService {
             new WalkingCheckpoint("WALKING_WORLDCUP", -57, -14.5, 9, "서울월드컵경기장 체크포인트까지 직접 달려가 주세요.", "worldcup"),
             new WalkingCheckpoint("WALKING_EUNPYEONG", -36, -62.5, 10, "은평한옥마을 체크포인트까지 직접 달려가 주세요.", "eunpyeong_hanok"),
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 결승점까지 직접 달려가 주세요.", "car-dealer"));
+    private static final List<WalkingCheckpoint> GYEONGBOK_LAP = List.of(
+            new WalkingCheckpoint("GYEONGBOK_LAP_START", 0.5, -7.2, 2.6, "광화문 앞 출발점부터 시작해 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_WEST", -7.2, -15, 2.8, "화살표를 따라 경복궁 서쪽으로 걸어 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_NORTH", 0.5, -23.2, 2.8, "경복궁 북쪽까지 시계방향으로 걸어 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_EAST", 7.8, -15, 2.8, "경복궁 동쪽까지 시계방향으로 걸어 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_FINISH", 0.5, -7.2, 2.6, "광화문 앞 출발점으로 돌아와 주세요.", "gyeongbok"));
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -91,12 +97,28 @@ public class StoryProgressionService {
 
     @Transactional
     public void completedGwanghwamunTour(UUID playerId) {
+        advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH");
+    }
+
+    @Transactional
+    public void advanceGyeongbokLap(UUID playerId, String checkpointCode) {
         requireActive(playerId);
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"TOUR_GWANGHWAMUN".equals(step(playerId))) return;
-        requirePlazaTour(playerId);
-        completeStep(playerId, 1, "TOUR_GWANGHWAMUN", Map.of("verifiedBy", "server_position"));
-        setStepIf(playerId, "TOUR_GWANGHWAMUN", "OPEN_MAP");
+        if (checkpointCode == null) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "경복궁 산책 지점을 확인할 수 없습니다.");
+        if (hasStep(playerId, checkpointCode)) return;
+        WalkingCheckpoint expected = GYEONGBOK_LAP.stream()
+                .filter(checkpoint -> !hasStep(playerId, checkpoint.code())).findFirst().orElse(null);
+        if (expected == null || !expected.code().equals(checkpointCode)) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION,
+                    expected == null ? "경복궁 한 바퀴를 이미 완료했습니다." : expected.message());
+        }
+        requireCheckpoint(playerId, expected);
+        completeStep(playerId, 1, expected.code(), Map.of("verifiedBy", "server_position", "place", expected.place()));
+        if ("GYEONGBOK_LAP_FINISH".equals(expected.code())) {
+            completeStep(playerId, 1, "TOUR_GWANGHWAMUN", Map.of("verifiedBy", "server_checkpoint_lap", "direction", "clockwise"));
+            setStepIf(playerId, "TOUR_GWANGHWAMUN", "OPEN_MAP");
+        }
     }
 
     @Transactional
@@ -651,11 +673,11 @@ public class StoryProgressionService {
     private void requireKimssafyTutorial() {
         if (!features.kimssafyTutorial()) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "김싸피 튜토리얼이 비활성화되어 있습니다.");
     }
-    private void requirePlazaTour(UUID id) {
+    private void requireCheckpoint(UUID id, WalkingCheckpoint checkpoint) {
         double[] at = positions.outdoorPositionOf(id);
-        double distance = at == null ? -1 : Math.hypot(at[0] - 0.5, at[1] + 3);
-        if (distance < 6 || distance > 35) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "광화문광장을 조금 더 둘러본 뒤 김싸피에게 돌아가 주세요.");
+        double distance = at == null ? Double.MAX_VALUE : Math.hypot(at[0] - checkpoint.x(), at[1] - checkpoint.z());
+        if (distance > checkpoint.radius()) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, checkpoint.message());
         }
     }
     private boolean reunionDone(UUID id) { return db.sql("SELECT COALESCE((story->>'reunionDone')::boolean,false) FROM player_profiles WHERE player_id=?").param(id).query(Boolean.class).optional().orElse(false); }

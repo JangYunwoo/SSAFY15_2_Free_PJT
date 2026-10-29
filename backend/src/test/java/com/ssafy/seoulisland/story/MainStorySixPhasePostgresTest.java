@@ -76,8 +76,16 @@ class MainStorySixPhasePostgresTest {
         profiles.reunion(playerId, new StoryProfileService.ReunionRequest(null, "SECRET_BASE", null, false));
         assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
 
-        positions.put(playerId, 10, -3);
-        progression.completedGwanghwamunTour(playerId);
+        positions.put(playerId, 0.5, -7.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START");
+        positions.put(playerId, -7.2, -15);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_WEST");
+        positions.put(playerId, 0.5, -23.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_NORTH");
+        positions.put(playerId, 7.8, -15);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_EAST");
+        positions.put(playerId, 0.5, -7.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH");
         assertThat(story.get(playerId).currentStep()).isEqualTo("OPEN_MAP");
         progression.openedMap(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
@@ -126,6 +134,26 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("""
                 SELECT evidence_json->>'source' FROM main_story_step_completions WHERE player_id=? AND step_code='SUBWAY_RIDE'
                 """, String.class, playerId)).isEqualTo("CLIENT_UI_EVENT");
+    }
+
+    @Test
+    void gyeongbokLapRejectsSkippedOrRemoteCheckpoints() {
+        progression.talkedToKimssafy(playerId);
+        profiles.reunion(playerId, new StoryProfileService.ReunionRequest(null, "SECRET_BASE", null, false));
+
+        positions.put(playerId, 0.5, -7.2);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH"))
+                .hasMessageContaining("출발점");
+        positions.put(playerId, 20, 20);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START"))
+                .hasMessageContaining("출발점");
+
+        positions.put(playerId, 0.5, -7.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START");
+        positions.put(playerId, 0.5, -23.2);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_NORTH"))
+                .hasMessageContaining("서쪽");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
     }
 
     // Value: protects=players parked on the removed chapter-1 round-trip steps keep progressing; fails_when=a RETURN_* step is left stranded or the arrival reward is paid twice; why_new=S1 removed RETURN_* transitions; seam=none; no_claim=client copy

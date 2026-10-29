@@ -78,6 +78,7 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON,
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
+import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
@@ -2854,10 +2855,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
   const navigationCanWalk = (x, z) => world.canWalk(x, z, 0.3);
+  let navigationDotsOwner = null;
   function clearNavigationDots() {
     if (!navigationDots) return;
     world.scene.remove(navigationDots);
     navigationDots.material.dispose(); navigationDots = null; // 꺾쇠 모양(NAVIGATION_CHEVRON)은 같이 쓰므로 남김
+    navigationDotsOwner = null;
   }
   function stopNavigation() {
     walkGuide.stop(); carNav.stop(); boatRoute.stop(); navigation = null; boatGuide = null; ui.set({ navigation: null });
@@ -2866,7 +2869,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const shape = new THREE.Shape([[-0.28, -0.12], [0, 0.16], [0.28, -0.12], [0.28, 0.04], [0, 0.32], [-0.28, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
     return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
   })();
-  function drawNavigationDots(path, y = null) { // y: 정해진 높이 (배 물길은 물 위)
+  function drawNavigationDots(path, y = null, owner = 'navigation') { // y: 정해진 높이 (배 물길은 물 위)
     clearNavigationDots();
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
@@ -2887,7 +2890,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       matrix.compose(at.set(p.x, y ?? world.groundY(p.x, p.z) + 0.12, p.z), turn, one);
       navigationDots.setMatrixAt(i, matrix);
     });
-    navigationDots.frustumCulled = false; world.scene.add(navigationDots);
+    navigationDots.frustumCulled = false; navigationDotsOwner = owner; world.scene.add(navigationDots);
   }
   const CAR_NAVIGATION_FAIL = {
     start: '여기서는 차로 출발할 길을 찾지 못했어요. 도로 쪽으로 조금 옮긴 다음 다시 해 주세요',
@@ -3669,7 +3672,26 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const guideSnap = (p) => nearestLand(guideIsLand, p.x, p.z);
   let mainStoryApproachOwner = null;
   let mainStoryJourneyAt = 0;
-  let mainStoryTour = { owner: null, last: null, distance: 0, sending: false };
+  let mainStoryTour = { owner: null, checkpoint: -1, sending: false };
+  function showGyeongbokLapGuide() {
+    if (!player || mainStory.snapshot?.currentStep !== 'TOUR_GWANGHWAMUN') return false;
+    const index = gyeongbokLapIndex(mainStory.snapshot.completedSteps);
+    if (index < 0) return false;
+    let from = { x: player.position.x, z: player.position.z };
+    const fullPath = [from];
+    for (const checkpoint of GYEONGBOK_LAP_CHECKPOINTS.slice(index)) {
+      const target = nearestWalkable(navigationCanWalk, checkpoint.x, checkpoint.z, { maxRadius: checkpoint.radius });
+      if (!target) continue;
+      const segment = routeTo(navigationCanWalk, from, target);
+      if (!segment) continue;
+      fullPath.push(...segment.slice(1));
+      from = target;
+    }
+    if (fullPath.length < 2) return false;
+    drawNavigationDots(fullPath, null, 'main-story-gyeongbok-lap');
+    toast('주황색 화살표를 따라 경복궁을 시계방향으로 한 바퀴 돌아오세요.');
+    return true;
+  }
   function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
@@ -3678,7 +3700,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {
       if (rangi?.npc.walker.followId === '__main_story_player__' || rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
-      mainStoryTour = { owner: save.playerId, last: null, distance: 0, sending: false };
+      if (navigationDotsOwner === 'main-story-gyeongbok-lap') clearNavigationDots();
+      mainStoryTour = { owner: save.playerId, checkpoint: -1, sending: false };
       return;
     }
     npcDriving.delete('rangi');
@@ -3695,19 +3718,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       void mainStory.refresh().catch(() => {});
     }
     if (mainStoryTour.owner !== save.playerId || snapshot.currentStep !== 'TOUR_GWANGHWAMUN') {
-      mainStoryTour = { owner: save.playerId, last: snapshot.currentStep === 'TOUR_GWANGHWAMUN' ? player.position.clone() : null, distance: 0, sending: false };
+      if (navigationDotsOwner === 'main-story-gyeongbok-lap') clearNavigationDots();
+      mainStoryTour = { owner: save.playerId, checkpoint: -1, sending: false };
       return;
     }
-    const last = mainStoryTour.last;
-    if (last) {
-      const moved = Math.hypot(player.position.x - last.x, player.position.z - last.z);
-      if (moved <= Math.max(1.5, dt * 20)) mainStoryTour.distance += moved;
+    const checkpointIndex = gyeongbokLapIndex(snapshot.completedSteps);
+    if (checkpointIndex < 0) return;
+    if (mainStoryTour.checkpoint !== checkpointIndex) {
+      mainStoryTour.checkpoint = checkpointIndex;
+      mainStoryTour.sending = false;
+      showGyeongbokLapGuide();
     }
-    mainStoryTour.last = player.position.clone();
-    const fromPlaza = Math.hypot(player.position.x - 0.5, player.position.z + 3);
-    if (!mainStoryTour.sending && mainStoryTour.distance >= 18 && fromPlaza >= 6 && fromPlaza <= 35) {
+    const checkpoint = GYEONGBOK_LAP_CHECKPOINTS[checkpointIndex];
+    if (!mainStoryTour.sending && insideGyeongbokLapCheckpoint(checkpoint, player.position.x, player.position.z)) {
       mainStoryTour.sending = true;
-      mainStory.completeTour().catch(() => { mainStoryTour.sending = false; });
+      mainStory.gyeongbokLap(checkpoint.code)
+        .then(() => toast(checkpointIndex === GYEONGBOK_LAP_CHECKPOINTS.length - 1
+          ? '경복궁 한 바퀴 완료! 다음 미션이 열렸어요.'
+          : `${checkpoint.label} 체크 완료 · 화살표를 계속 따라가세요.`))
+        .catch(() => { mainStoryTour.sending = false; });
     }
   }
 
@@ -3985,6 +4014,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       transition(() => startFirstTutorial('ARRIVAL', { replay: true }));
     },
     guideMainStoryJob,
+    showGyeongbokLapGuide,
     mainStoryWalkingChallenge,
     licenseTest: () => licenseRun.begin(),
     licenseTestRetry: () => licenseRun.retry(),
