@@ -294,7 +294,7 @@
 .game-intro .btn-row { flex-wrap: wrap; }
 .game-intro .btn small { display: block; font-size: 11px; font-weight: 400; margin-top: 3px; }
 .gi-foot { margin: 10px 0 0; font-size: 11px; opacity: .8; }
-/* 손 인식 보상 ×4 · 메인 스토리 미니게임 미션 (카메라 필수) */
+/* 손 인식 보상 ×4 · 메인 스토리 미니게임 미션 (카메라 권장 · 키보드도 인정) */
 .gi-bonus { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #d6336c; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
 .gi-mission { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: #fff3bf; color: #5c3d00; font-size: 13px; line-height: 1.5; word-break: keep-all; }
 .game-intro .btn[disabled] { opacity: .45; cursor: not-allowed; }
@@ -658,6 +658,36 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-unlock-preview li { padding: 10px 12px; border-radius: 12px; background: #f4edda; font-weight: 800; text-align: center; }
 .main-story-celebration-card .btn { min-width: 230px; margin-top: 8px; }
 .main-story-celebration-error { color: #a12635; font-weight: 800; }
+/* 장 끝 폰 보고: 김싸피 폰 메시지 모양 */
+.main-story-phone { padding: 0 22px 22px; border-color: #302746; text-align: left; }
+.main-story-phone-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0 -22px 4px; padding: 14px 22px; border-bottom: 2px solid #eadfc4; background: #302746; color: #fff; }
+.main-story-phone-head > span:last-child { display: grid; line-height: 1.2; }
+.main-story-phone-head small { color: #cfc7ea; font-size: 12px; }
+.main-story-phone-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #f0b83f; font-size: 20px; }
+.main-story-phone h2 { font-size: clamp(20px, 4vw, 26px); text-align: center; }
+.main-story-phone-chat { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.main-story-phone-chat li { justify-self: start; max-width: 88%; padding: 10px 14px; border-radius: 4px 18px 18px 18px; background: #fff; box-shadow: 0 2px 0 #eadfc4; line-height: 1.5; }
+.main-story-phone .btn { display: block; margin: 8px auto 0; }
+/* 김싸피 재회 대화 (StoryReunion.jsx): 폰 메시지 모양을 그대로 쓰고 내 대답은 오른쪽 말풍선 */
+.story-reunion-card { width: min(520px, calc(100vw - 32px)); }
+.story-reunion-x { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #4a3f63; color: #fff; font: inherit; cursor: pointer; }
+.main-story-phone-chat li.story-reunion-me { justify-self: end; border-radius: 18px 4px 18px 18px; background: #ffe7a6; }
+.story-reunion-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.main-story-phone .story-reunion-choices .btn { display: inline-flex; margin: 0; min-width: 0; }
+.story-reunion-input { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; align-items: center; }
+.story-reunion-input input { height: 42px; border: 2px solid #d9cba8; border-radius: 14px; padding: 0 12px; font: inherit; -webkit-user-select: text; user-select: text; }
+.story-reunion-input input:focus-visible { outline: 3px solid #7c65b5; outline-offset: 1px; }
+.story-reunion-input small { color: #6b5f80; }
+.story-reunion-skip { display: block; margin: 14px auto 0; border: 0; background: transparent; color: #6b5f80; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.story-reunion-skip:focus-visible, .story-reunion-x:focus-visible { outline: 3px solid #7c65b5; outline-offset: 2px; }
+/* 폰 설정 · 내 이야기 */
+.phone-story-list { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.phone-story-list li, .phone-story-list form { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding: 10px 12px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.phone-story-list form { padding: 0; box-shadow: none; grid-column: 1 / -1; }
+.phone-story-list b { grid-column: 1 / -1; font-size: 12px; color: var(--sub); }
+.phone-story-list input, .phone-story-list select { height: 36px; border: var(--edge); border-radius: 12px; padding: 0 10px; font: inherit; -webkit-user-select: text; user-select: text; }
+.phone-story-actions { display: flex; gap: 6px; grid-column: 1 / -1; justify-content: flex-end; }
+.phone-story-actions .btn { padding: 4px 12px; font-size: 13px; }
 .main-story-side { display: grid; gap: 6px; margin-top: 10px; padding: 12px; border: 2px dashed #8c6bc0; border-radius: 14px; background: #f2ecff; color: #35294d; }
 .main-story-side > span { color: #6a4b9b; font-size: 11px; font-weight: 900; }
 .main-story-side > strong { font-size: 14px; }
@@ -1085,7 +1115,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 /* ---------- 멀티플레이: 다른 주민 이름표 · 말풍선 · 채팅 · 주민 목록 ---------- */
 #nameTags { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 .ntag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; }
-.nname { background: rgba(255,250,234,.92); color: var(--fg); border-radius: 999px; padding: 1px 10px; font-size: 14px; box-shadow: var(--shadow-sm); white-space: nowrap; }
+.nname { background: rgba(255,250,234,.92); color: var(--fg); border-radius: 999px; padding: 1px 10px; font-size: 14px; box-shadow: var(--shadow-sm); white-space: nowrap; max-width: min(88vw, 420px); overflow: hidden; text-overflow: ellipsis; }
 .nname.racing-title { color: #6f4300; border: 1px solid rgba(255,205,71,.9); background: linear-gradient(110deg, rgba(255,250,221,.96), rgba(255,220,102,.98), rgba(255,250,221,.96)); background-size: 220% 100%; box-shadow: 0 0 7px rgba(255,205,71,.72), 0 0 15px rgba(255,241,170,.5); animation: racingTitleShine 1.8s linear infinite, racingTitleGlow 1.2s ease-in-out infinite alternate; }
 .nname.racing-title::before, .nname.racing-title::after { content: '✦'; color: #fff4a8; text-shadow: 0 0 5px #ffbd29; margin: 0 4px; }
 .nname.custom-title { border: 1px solid color-mix(in srgb, var(--title-color, #6f4300) 72%, white); background: color-mix(in srgb, var(--title-color, #6f4300) 12%, rgba(255,250,234,.96)); box-shadow: 0 0 8px color-mix(in srgb, var(--title-color, #6f4300) 32%, transparent); font-weight: 700; }
@@ -1146,7 +1176,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 #chatBox { position: absolute; left: 20px; bottom: 18px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
 /* Keep the send control above the decorative phone launcher while typing. */
 #chatBox.open { z-index: 14; }
-#chatBox .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+#chatBox .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
 #chatBox .chat-log li { flex: none; align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
 #chatBox .chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
 #chatBox .chat-log li.mine { background: #FFE7A0; }
@@ -1333,6 +1363,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .make-summary span { font-size: 15px; color: var(--sub); }
 .make-summary .make-note { text-align: left; margin-top: 8px; }
 .make-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; }
+.make-foot-actions { display: flex; align-items: center; gap: 10px; }
 .make-drag { position: absolute; right: 24px; bottom: 20px; margin: 0; font-size: 14px; color: #fff; text-shadow: 0 2px 0 var(--fg); }
 .btn:disabled { opacity: .55; cursor: default; transform: none; }
 

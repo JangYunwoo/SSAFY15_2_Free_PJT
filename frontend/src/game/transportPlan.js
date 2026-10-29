@@ -150,6 +150,12 @@ export function planTransport(m, roadsData = null, tramRoads = roadsData) {
   for (const k of filled) if (m.gu[k] < 0) { const g = [1, -1, NX, -NX].map((d) => m.gu[k + d]).find((v) => v >= 0); if (g !== undefined) m.gu[k] = g; }
   // 3) 트램 샘플 그대로 (높이·한강 위는 tramPlan 이 정함) · 다리 밑 길(기둥 안 세움)은 차도를 칠한 뒤 다시 셈
   if (roadsData && tram) tramHeights(m, samples, (k) => isMovingSurface(m, k)); // 연결로까지 칠한 실제 차도·길 위도 고가로
+  // 멀티캠퍼스 앞 도로는 선로 비탈과 겹친다. 도로 폭 전체에 보행자 머리 여유를 두고 양쪽 비탈에 부드럽게 연결한다.
+  for (const s of samples) {
+    const d = Math.hypot(s.x - 64, s.z - 105.7);
+    const u = Math.max(0, Math.min(1, (8 - d) / 5));
+    s.h = Math.max(s.h, 1.85 * u * u * (3 - 2 * u));
+  }
   for (const s of samples) s.over = s.h > 0.5 && surfacesNearSample(m, s, 2.2).length > 0;
   // 고가 기둥: 다리 밑 길 근처라도 기둥 자리(선로 옆 ±0.7)가 길 칸에서 0.8칸 넘게 떨어지면 세움 (도로 옆 고가가 둑처럼 안 보이게)
   for (const s of samples) if (s.over) s.pillarClear = [-0.7, 0.7].map((off) => pillarFree(m, s.x - s.tz * off, s.z + s.tx * off));

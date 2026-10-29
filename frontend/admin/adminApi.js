@@ -151,6 +151,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     removePlayerTitle: (id, reason) => call('DELETE', `/admin/players/${id}/title`, { reason }),
     renamePlayer: (id, body) => call('PATCH', `/admin/players/${id}/nickname`, body),
     restartMainStory: (id, chapter, reason) => call('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }),
+    setMainStoryActive: (id, active, reason) => call('PUT', `/admin/players/${id}/main-story/status`, { active, reason }),
     mainStoryFunnel: (days) => call('GET', `/admin/main-story/funnel${q({ days })}`),
 
     seasons: () => call('GET', '/admin/race-seasons'),

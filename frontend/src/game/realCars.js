@@ -17,6 +17,17 @@ export const REAL_CAR_MODELS = {
   // 레이싱 리그 다이아 승급 보상 F1 (서버 racing-f1 · 상점에 없음). 레이싱 F1 GLB 를 섬 차 크기로 (build-real-car f1)
   f1: { file: 'models/vehicles/f1.glb', bodyClass: 'SPORTS' },
 };
+// F1 은 꾸미기 색과 상관없이 언제나 흰 · 검 · 빨 (차체 빨강 · 보조색 흰색 · 트림 검정 · 차고 · 섬 · 다른 주민 화면 모두)
+export const F1_LIVERY = Object.freeze({ body: '#d8141c', secondary: '#ffffff', trim: '#111111' });
+export const F1_RED = F1_LIVERY.body;
+const isF1 = (realModel) => realModel === 'f1';
+export const bodyColorOf = (realModel, color) => (isF1(realModel) ? F1_LIVERY.body : color);
+export const secondaryColorOf = (realModel, color) => (isF1(realModel) ? F1_LIVERY.secondary : color);
+export const trimColorOf = (realModel, color) => (isF1(realModel) ? F1_LIVERY.trim : color);
+/** 꾸미기 문서의 차체색 · 보조색을 F1 이면 고정 색으로 */
+export const lockLiveryDoc = (realModel, doc) => (isF1(realModel)
+  ? { ...doc, bodyColor: F1_LIVERY.body, secondaryColor: F1_LIVERY.secondary } : doc);
+
 // 차종 기본 차체 (성능 모델에 realModel 이 없을 때). 차는 기본 카트(OPEN · 절차형 카트) + 슈퍼카 하나뿐:
 //  은퇴한 차종(KEI · SEDAN · SUV · SPORTS)의 남은 차 · 모르는 열쇠도 슈퍼카 차체로 보인다
 export const CLASS_DEFAULT = { KEI: 'italia', SEDAN: 'italia', SUV: 'italia', SPORTS: 'italia' };

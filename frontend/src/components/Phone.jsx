@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
@@ -17,6 +17,7 @@ import { authApi, checkPasswordChange } from '../api/authApi.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
 import Portrait from './Portrait.jsx';
+import { storyProfile, profileRows, charCount, tidy } from '../game/storyReunion.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' | 'notices' …, with?: 친구 앱에서 대화 중인 친구 }
@@ -241,6 +242,68 @@ function CarApp({ engine }) {
   );
 }
 
+// 내 이야기: 주민들이 기억하는 고향 친구 프로필 (main-story-v2.md 5-2 · 서버 player_profiles.story). 보고 · 고치고 · 지우기
+function StoryProfileSection() {
+  const account = useUi((s) => s.account);
+  const player = useUi((s) => s.player);
+  return account && player ? <StoryProfileList owner={player.id} /> : null;
+}
+
+export function StoryProfileList({ owner, store = storyProfile }) {
+  const profile = useSyncExternalStore((fn) => store.subscribe(fn), store.get, store.get);
+  const [editing, setEditing] = useState(null); // { field, value }
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => { if (owner) void store.load(owner).catch(() => setMessage('내 이야기를 불러오지 못했어요.')); }, [owner, store]);
+  const rows = profileRows(profile);
+  const run = async (work, done) => {
+    if (busy) return;
+    setBusy(true); setMessage('');
+    try { await work(); setEditing(null); setMessage(done); }
+    catch (error) { sfx.miss(); setMessage(error?.message || '저장하지 못했어요.'); }
+    finally { setBusy(false); }
+  };
+  const save = (event, row) => {
+    event.preventDefault();
+    const value = row.options ? editing.value : tidy(editing.value);
+    if (!value) return;
+    void run(() => store.update(row.field, value), `${row.label}을(를) 고쳤어요.`);
+  };
+  return (
+    <section className="phone-story-profile" aria-label="내 이야기">
+      <h3 className="phone-sub">내 이야기</h3>
+      <p className="phone-hint">주민들이 기억하는 나에 대한 이야기예요. 지운 칸은 다음 대화부터 바로 빠져요.</p>
+      {rows.length === 0 && <p className="phone-hint">아직 주민에게 들려준 이야기가 없어요.</p>}
+      <ul className="phone-story-list">
+        {rows.map((row) => <li key={row.field}>
+          {editing?.field === row.field
+            ? <form onSubmit={(event) => save(event, row)} aria-label={`${row.label} 고치기`}>
+              <b>{row.label}</b>
+              {row.options
+                ? <select value={editing.value} onChange={(e) => setEditing({ ...editing, value: e.target.value })} aria-label={row.label} disabled={busy}>
+                  {row.options.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                </select>
+                : <input value={editing.value} onChange={(e) => setEditing({ ...editing, value: e.target.value })} aria-label={`${row.label} (${row.max}자까지)`} maxLength={row.max * 2} disabled={busy} />}
+              {!row.options && <small>{charCount(tidy(editing.value))}/{row.max}</small>}
+              <span className="phone-story-actions">
+                <button type="submit" className="btn green" disabled={busy || (!row.options && (!tidy(editing.value) || charCount(tidy(editing.value)) > row.max))}>저장</button>
+                <button type="button" className="btn" disabled={busy} onClick={() => setEditing(null)}>취소</button>
+              </span>
+            </form>
+            : <>
+              <b>{row.label}</b><span>{row.text}</span>
+              <span className="phone-story-actions">
+                <button type="button" className="btn" disabled={busy} aria-label={`${row.label} 고치기`} onClick={() => { setMessage(''); setEditing({ field: row.field, value: row.options ? row.value : row.text }); }}>고치기</button>
+                <button type="button" className="btn" disabled={busy} aria-label={`${row.label} 지우기`} onClick={() => void run(() => store.remove(row.field), `${row.label}을(를) 지웠어요.`)}>지우기</button>
+              </span>
+            </>}
+        </li>)}
+      </ul>
+      {message && <p className="phone-hint" role="status">{message}</p>}
+    </section>
+  );
+}
+
 const KEYS = [['WASD', '이동'], ['Shift', '달리기 · 자동차 터보 · 배 가속'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소 (끝까지 당기면 1인칭)'], ['F', '1인칭 · 3인칭'],
   ['P', '폰'], ['Q', '퀘스트'], ['J', '주민 수첩'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['Shift+M', '배경음악 켜기 · 끄기'], ['R', '시점 처음대로'], ['Enter', '채팅'], ['Esc', '나가기']];
 
@@ -282,6 +345,7 @@ function SettingsApp({ engine }) {
       <button type="button" className="phone-row" onClick={() => engine.resetView()}>
         <span>🎥</span><b>시점 처음대로</b><small>R</small>
       </button>
+      <StoryProfileSection />
       <h3 className="phone-sub">단축키</h3>
       <dl className="phone-keys">
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}

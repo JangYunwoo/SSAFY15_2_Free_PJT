@@ -94,7 +94,7 @@ export const LANDMARKS = [
   { id: 'myeongdong', gu: '중구', x: 8, z: 3, hw: 2.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },      // 명동 거리 (길 안내 도우미)
   { id: 'itaewon', gu: '용산구', x: 11.5, z: 21, hw: 2.6, hd: 1.7, zone: 1, ground: 'plaza', door: [0, -2] },     // 이태원 지구촌 축제 (퍼레이드)
   { id: 'karaoke', gu: '마포구', x: -34.5, z: 6.8, hw: 1.7, hd: 1.4, zone: 1, ground: 'plaza', door: [0, 1.6] },      // 홍대 코인노래방 (리듬게임)
-  { id: 'clawshop', gu: '마포구', x: -31.2, z: 6.6, hw: 1.2, hd: 1.2, zone: 1, ground: 'plaza', door: [0, 1.4] },     // 홍대 인형뽑기 가게
+  { id: 'clawshop', gu: '마포구', x: -31.2, z: 6.6, hw: 1.7, hd: 1.4, zone: 1, ground: 'plaza', door: [0, 1.6] },     // 홍대 인형뽑기 가게 (코인노래방과 같은 크기 · 5×4칸)
   { id: 'hongdaePark', gu: '마포구', x: -24.5, z: 13, hw: 3.5, hd: 3, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 홍대 놀이터 (홍대 거리 동쪽 끝 · 그래피티 벽 · 놀이 타워 · hongdaePlayground.js)
   { id: 'license', gu: '노원구', x: 54, z: -77, hw: 4.6, hd: 3.4, zone: 1, ground: 'plaza', door: [0, 3.6] },          // 도봉운전면허시험장 (카트 레이싱)
   { id: 'worldcup', gu: '마포구', x: -46, z: -4, hw: 4.8, hd: 4, zone: 1, ground: 'plaza', door: [0, 4.3] },

@@ -206,6 +206,81 @@ class LoanPostgresTest {
         assertThat(u.balance()).isZero(); // 압류된다고 갚은 돈·냥이 돌아오지 않음
     }
 
+    /** 빌린 지 created 일 · 기한까지 due 일 · 압류까지 foreclose 일 (음수면 지남) 으로 맞춘다. 이자는 빌린 시각부터 다시 센다. */
+    void timeline(String loan, int created, int due, int foreclose) {
+        db.sql("""
+                UPDATE loans SET created_at=now()-make_interval(days => ?), accrued_until=now()-make_interval(days => ?), interest_left=0,
+                       due_at=now()+make_interval(days => ?), foreclose_at=now()+make_interval(days => ?) WHERE id=?::uuid
+                """).params(created, created, due, foreclose, loan).update();
+    }
+
+    long reminders(UUID player, String loan, String stage) {
+        return db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='LOAN_REMINDER' AND dedupe_key=?")
+                .params(player, "loan:" + loan + ":reminder:" + stage).query(Long.class).single();
+    }
+
+    java.util.List<String> sentFor(String loan) {
+        return loans.remindDue().stream().filter(r -> r.loan().toString().equals(loan)).map(LoanService.Reminder::stage).toList();
+    }
+
+    @Test void repayment_reminders_d7_d12_overdue_once_each() throws Exception {
+        User u = new User(); u.coins(500);
+        String loan = u.mortgage(parcel(1500), 1000, "buy", 201).path("loan").path("loanId").asText();
+
+        assertThat(sentFor(loan)).isEmpty(); // 막 빌림 → 아직 안내 없음
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='LOAN_REMINDER'").param(u.player).query(Long.class).single()).isZero();
+
+        // D7: 빌린 지 7일 (기한 7일 남음)
+        timeline(loan, 7, 7, 14);
+        loans.remindDue();
+        assertThat(reminders(u.player, loan, "D7")).isEqualTo(1);
+        assertThat(sentFor(loan)).isEmpty(); // 다음 확인 때 다시 안 보냄
+        assertThat(reminders(u.player, loan, "D7")).isEqualTo(1);
+        var d7 = db.sql("SELECT body, data::text FROM player_mail WHERE player_id=? AND dedupe_key=?")
+                .params(u.player, "loan:" + loan + ":reminder:D7").query((rs, i) -> new String[] {rs.getString(1), rs.getString(2)}).single();
+        assertThat(d7[0]).contains("1070냥").contains("은행 창구"); // 1000 + 1000 × 1% × 7일
+        assertThat(json.readTree(d7[1]).path("owed").asLong()).isEqualTo(1070);
+
+        // D12: 기한 2일 전
+        timeline(loan, 12, 2, 9);
+        loans.remindDue();
+        assertThat(reminders(u.player, loan, "D12")).isEqualTo(1);
+        assertThat(sentFor(loan)).isEmpty();
+        assertThat(reminders(u.player, loan, "D7")).isEqualTo(1);
+
+        // 연체: 기한이 지났고 압류 전
+        timeline(loan, 15, -1, 6);
+        loans.remindDue();
+        assertThat(reminders(u.player, loan, "OVERDUE")).isEqualTo(1);
+        assertThat(sentFor(loan)).isEmpty();
+        String overdue = db.sql("SELECT body FROM player_mail WHERE player_id=? AND dedupe_key=?")
+                .params(u.player, "loan:" + loan + ":reminder:OVERDUE").query(String.class).single();
+        assertThat(overdue).contains("1150냥").contains("압류").contains("은행 창구"); // 1000 + 1000 × 1% × 15일
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='LOAN_REMINDER'").param(u.player).query(Long.class).single()).isEqualTo(3);
+
+        // 압류 시각이 지나면 안내 대신 압류 (안내는 더 안 감)
+        timeline(loan, 22, -8, -1);
+        assertThat(sentFor(loan)).isEmpty();
+    }
+
+    @Test void reminders_skip_repaid_loans_and_do_not_backfill_missed_stages() throws Exception {
+        User u = new User(); u.coins(2000);
+        var bought = u.mortgage(parcel(1000), 300, "buy", 201);
+        UUID house = UUID.fromString(bought.path("propertyId").asText());
+        String paid = bought.path("loan").path("loanId").asText();
+        String late = u.cash(house, 100, "cash", 201).path("loan").path("loanId").asText();
+
+        u.repay(paid, 10_000, "all", 201);
+        timeline(paid, 15, -1, 6); // 다 갚은 대출은 기한이 지나 보여도 안내 없음
+        timeline(late, 15, -1, 6); // 서버가 꺼져 있다 켜진 듯: 지난 D7 · D12 는 몰아 보내지 않고 연체 안내만
+        assertThat(sentFor(paid)).isEmpty();
+        loans.remindDue();
+        for (String stage : java.util.List.of("D7", "D12", "OVERDUE")) assertThat(reminders(u.player, paid, stage)).isZero();
+        assertThat(reminders(u.player, late, "D7")).isZero();
+        assertThat(reminders(u.player, late, "D12")).isZero();
+        assertThat(reminders(u.player, late, "OVERDUE")).isEqualTo(1);
+    }
+
     @Test void parallel_repayments_never_overpay() throws Exception {
         User u = new User(); u.coins(1000);
         var bought = u.mortgage(parcel(1000), 100, "buy", 201);

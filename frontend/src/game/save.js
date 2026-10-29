@@ -27,7 +27,7 @@ export class Save {
     this.online = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom = new Map();
     this.member = false; this.authenticated = false; this.owner = 0;
-    this.role = null;
+    this.role = null; this.nicknamePending = false;
     this.coinRevision = 0;
     this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
     this.dirty = new Set(); this.timer = null;
@@ -74,7 +74,7 @@ export class Save {
     this.reset();
     const owner = ++this.owner;
     this.member = true; this.authenticated = true; this.online = true;
-    this.role = me.account?.role ?? 'USER';
+    this.role = me.account?.role ?? 'USER'; this.nicknamePending = p.nicknamePending === true;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.customRevision = 0;
     this.profileLook = null; this.printLook = null; this.customLook = null;
@@ -97,7 +97,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null; this.nicknamePending = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -117,7 +117,7 @@ export class Save {
     const d = this.data;
     ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house,
       member: this.member, customReady: this.customReady, customBusy: this.customBusy },
-      account: this.member ? { id: d.playerId, nickname: d.name, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
+      account: this.member ? { id: d.playerId, nickname: d.name, nicknamePending: this.nicknamePending, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
   async resume() {
     // 저장된 모습으로 캐릭터를 자동 생성하는 건 login() 에서 이름을 바꾼 뒤로 미룬다 (먼저 만들면 무료 이름 변경이 막힘)
@@ -139,6 +139,7 @@ export class Save {
           const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
           if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
           this.data.name = me.player.nickname;
+          this.nicknamePending = me.player.nicknamePending === true;
           if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
         } catch (e) {
           // 이미 캐릭터가 있는 계정은 무료 변경이 막힌다. 입장은 막지 않고 원래 이름으로 들어간다 (마이페이지에서 변경)
@@ -173,6 +174,7 @@ export class Save {
       const me = await authApi.renameNickname(nickname.trim());
       if (owner !== this.owner || !this.authenticated) return { ok: false, message: '로그인 상태가 바뀌었어요.' };
       this.data.name = me.player.nickname;
+      this.nicknamePending = me.player.nicknamePending === true;
       this.data.coins = me.player.coinBalance;
       this.coinRevision += 1;
       if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };

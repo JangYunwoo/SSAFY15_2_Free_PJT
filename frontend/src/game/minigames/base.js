@@ -5,7 +5,7 @@ import { rng, canvasTexture, drawTile } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { INTRO } from './intro.js';
 import { miniHud, countdown } from '../ui.js';
-import { HAND_BONUS_BADGE, STORY_CAMERA_REQUIRED, STORY_KEYBOARD_LOCKED, cameraSupported } from '../cameraGames.js';
+import { HAND_BONUS_BADGE, STORY_CAMERA_RECOMMENDED, STORY_KEYBOARD_OK, cameraSupported } from '../cameraGames.js';
 
 const $ = (id) => document.getElementById(id);
 const PRACTICE_SEC = 30; // 연습하기: 이만큼만 해 보고 끝 (하트가 줄지 않고 · 판 기록·보상 없음)
@@ -108,10 +108,10 @@ export class MiniGame {
     this.setupHud();
     miniHud({ showTimer: false, maxHearts: 0, score: 0, combo: '', hint: '' });
     const chips = [m.duration && `⏱ ${m.duration}초`, m.hearts && `❤️ 하트 ${m.hearts}개`].filter(Boolean);
-    // 메인 스토리 미니게임 미션 판 (engine 이 정함): 카메라로만 인정 → 키보드 시작은 막음. 카메라를 못 쓰는 브라우저면 키보드는 열되 인정 안 된다고 알림
-    const mission = !!(this.storyMission && ch), lockKey = mission && cameraSupported();
-    const missionLine = mission ? `<p class="gi-mission">📷 메인 스토리 미션 · ${lockKey ? `${STORY_KEYBOARD_LOCKED}. 키보드는 미션이 끝난 뒤 자유롭게 쓸 수 있어요` : `${STORY_CAMERA_REQUIRED}. 키보드로 해도 되지만 미션은 인정되지 않아요`}</p>` : '';
-    const camGreen = lockKey || ch?.on;
+    // 메인 스토리 미니게임 미션 판 (engine 이 정함): 카메라를 먼저 권함(초록 버튼) · 키보드 판도 미션으로 인정 (냥 ×4 는 손 · 몸 인식 판만)
+    const mission = !!(this.storyMission && ch);
+    const missionLine = mission ? `<p class="gi-mission">📷 메인 스토리 미션 · ${cameraSupported() ? STORY_CAMERA_RECOMMENDED : STORY_KEYBOARD_OK}</p>` : '';
+    const camGreen = (mission && cameraSupported()) || ch?.on;
     const el = document.createElement('div');
     el.className = 'panel game-intro';
     el.innerHTML = `<h2>${m.title}</h2>
@@ -119,7 +119,7 @@ export class MiniGame {
       ${info.lines ? `<p class="gi-goal">${info.lines.map((l) => `<span>${l}</span>`).join('')}</p>` : ''}
       ${missionLine}<div class="gi-ctrl"><div><b>⌨️ 키보드</b><span>${m.hint || ''}</span></div>${ch ? `<div><b>${ch.label.replace(' 하기', '')}</b><span>${ch.how || ch.desc}</span></div>` : ''}</div>
       <div class="btn-row">${ch
-        ? `<button class="btn big${camGreen ? '' : ' green'}" data-on="0"${lockKey ? ' disabled title="메인 스토리 미션은 카메라로만 인정돼요"' : ''}>⌨️ 키보드로 시작<small>${lockKey ? '미션은 카메라로만 인정돼요' : '1'}</small></button><button class="btn big${camGreen ? ' green' : ''}" data-on="1">${ch.label.replace('하기', '시작')}<small>2 · ${ch.desc}</small><em class="gi-bonus">${HAND_BONUS_BADGE}</em></button>`
+        ? `<button class="btn big${camGreen ? '' : ' green'}" data-on="0">⌨️ 키보드로 시작<small>1</small></button><button class="btn big${camGreen ? ' green' : ''}" data-on="1">${ch.label.replace('하기', '시작')}<small>2 · ${ch.desc}</small><em class="gi-bonus">${HAND_BONUS_BADGE}</em></button>`
         : '<button class="btn big green" data-on="0">▶ 시작하기<small>Enter</small></button>'}${practice ? `<button class="btn big" data-practice>🎯 연습하기<small>P · ${PRACTICE_SEC}초${m.hearts ? ' · 하트가 줄지 않아요' : ''} · 보상 없음</small></button>` : ''}</div>
       <p class="gi-foot">Enter = ${ch ? '초록 버튼으로 ' : ''}시작${practice ? ' · P = 연습' : ''} · Esc = 나가기${ch ? ' · 게임 중에도 오른쪽 위 버튼으로 조작을 바꿀 수 있어요' : ''}</p>`;
     const pick = (on, practice = false) => { removeEventListener('keydown', onKey); sfx.click(); ch?.set(on); this.chosen = true; this.practice = practice; this.start(); };
@@ -127,7 +127,7 @@ export class MiniGame {
       if (this.state !== 'choose') return removeEventListener('keydown', onKey);
       if (e.code === 'Enter' || e.code === 'NumpadEnter') pick(!!camGreen);
       else if (practice && e.code === 'KeyP') pick(!!ch?.on, true);
-      else if (ch && e.code === 'Digit1' && !lockKey) pick(false);
+      else if (ch && e.code === 'Digit1') pick(false);
       else if (ch && e.code === 'Digit2') pick(true);
     };
     el.onclick = (e) => {

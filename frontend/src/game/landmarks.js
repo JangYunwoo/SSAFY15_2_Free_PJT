@@ -11,6 +11,8 @@ import { buildChangpowonGarden } from './changpowonScene.js';
 import { buildLicenseSite } from './licenseSiteScene.js';
 import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
+import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
+import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
 import { signTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
@@ -41,6 +43,8 @@ function pavilion(M, w, d, h, x, z, y = 0, roofH = 0.8, walls = true) {
   M.box(w + 0.02, 0.06, d + 0.02, '#c8473a', x, y + h - 0.19, z);
   M.hanokRoof(w + 0.8, d + 0.8, roofH, GIWA, x, y + h, z);
 }
+
+const siteName = (id) => { const n = LANDMARK_SITES[id]?.name; return n ? (n.match(/\((.+)\)$/)?.[1] ?? n) : id; };
 
 export function buildLandmarks(world, map) {
   VC = vcMat();
@@ -78,7 +82,8 @@ export function buildLandmarks(world, map) {
     if (!M.empty) g.add(M.build(VC));
     world.scene.add(g);
     tops[l.id] = new THREE.Box3().setFromObject(g).max.y; // 장소 라벨을 건물 꼭대기 위에 띄우려고
-    if (!places.has(l.id)) places.set(l.id, { name: l.id === 'sebitseom' ? '세빛섬' : l.id, x: l.x + (l.door?.[0] || 0), z: l.z + (l.door?.[1] || 0) });
+    // 설명 안내판이 없는 랜드마크(홍대 인형뽑기 등)는 landmarkSites.js 한글 이름 ('동네 (이름)' 이면 괄호 안) · 없으면 id
+    if (!places.has(l.id)) places.set(l.id, { name: siteName(l.id), x: l.x + (l.door?.[0] || 0), z: l.z + (l.door?.[1] || 0) });
   }
   // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기)
   world.landmarkPins = [...places].map(([id, p]) => {
@@ -696,65 +701,9 @@ const B = {
   itaewon(ctx) { buildItaewonFestival(ctx); },
   // ── 마포구: 홍대 놀이터 (홍대 거리 동쪽 끝) ──
   hongdaePark(ctx) { buildHongdaePlayground(ctx); },
-  // ── 마포구: 홍대 코인노래방 (리듬게임) ──
-  karaoke({ M, col, sign, marker, mini, add }) {
-    // 2층 코인노래방: 짙은 보라 몸체 · 1층 유리 가게 앞(네온 테두리) · 2층 방 창문(분홍·하늘 네온 띠) · 옥상 세로 간판 · 마이크 조형 · 입구 계단·차양
-    const BODY = '#3a2f4a', DARK = '#2a2236', PINK = '#ff6ec7', CYAN = '#59e0ff';
-    M.box(3.2, 2.6, 2.4, BODY, 0, 1.3, -0.2);
-    M.box(3.4, 0.12, 2.6, DARK, 0, 2.66, -0.2); M.box(3.3, 0.1, 2.5, DARK, 0, 1.32, -0.2); // 옥상 · 층 사이 띠
-    M.box(2.6, 0.9, 0.04, '#1a1420', 0, 0.55, 1.01); // 1층 유리
-    for (const x of [-1.3, 1.3]) M.box(0.06, 0.95, 0.06, PINK, x, 0.55, 1.03); M.box(2.66, 0.06, 0.06, PINK, 0, 1.03, 1.03); // 네온 테두리
-    for (const x of [-0.9, 0, 0.9]) M.box(0.04, 0.88, 0.05, '#4b3d5e', x, 0.55, 1.03); // 창틀
-    M.box(0.7, 0.85, 0.05, '#120d16', 0.45, 0.45, 1.05); // 문
-    for (let i = 0; i < 4; i++) { const x = -1.2 + i * 0.8; M.box(0.55, 0.42, 0.04, '#2c1f3c', x, 1.85, 1.01); M.box(0.55, 0.05, 0.05, i % 2 ? CYAN : PINK, x, 2.08, 1.03); M.box(0.55, 0.05, 0.05, i % 2 ? CYAN : PINK, x, 1.62, 1.03); } // 2층 방 창 + 네온 띠
-    M.box(3.6, 0.06, 0.6, PINK, 0, 1.16, 1.25); M.box(3.6, 0.04, 0.6, '#ffd1ef', 0, 1.2, 1.25); // 차양
-    for (let i = 0; i < 2; i++) M.box(1.2, 0.08, 0.25, '#4b3d5e', 0.45, 0.04 + i * 0.08, 1.2 - i * 0.12); // 입구 계단
-    // 마이크 조형 (가게 앞)
-    M.cyl(0.05, 0.07, 0.75, '#c9c9d4', -1.3, 0.38, 1.35, 8); M.sphere(0.17, '#d8d8e2', -1.3, 0.85, 1.35); M.cyl(0.18, 0.18, 0.05, PINK, -1.3, 0.72, 1.35, 12);
-    // 옥상 세로 간판 (노래방 글자 네온)
-    M.box(0.12, 1.4, 0.12, '#5a5f66', 1.25, 3.2, 0.6);
-    const vs = new THREE.Mesh(rbox(0.5, 1.3, 0.1), basic({ map: signTexture('노\n래\n방', { w: 24, h: 64, size: 14, bg: '#2a1036', fg: CYAN }) }));
-    vs.position.set(1.25, 3.25, 0.72); add(vs);
-    col(-1.6, 1.6, -1.4, 1.0); col(-1.45, -1.15, 1.2, 1.5);
-    // 네온 간판 (조명 영향을 안 받아서 밤에 더 눈에 띔)
-    const neon = new THREE.Mesh(rbox(2.6, 0.5, 0.08), basic({ map: signTexture('코인노래방', { w: 112, h: 24, size: 15, bg: '#2a1036', fg: '#ff7ad9' }) }));
-    neon.position.set(0, 2.42, 1.06); add(neon);
-    marker(0, 3.2, 1.5);
-    mini('karaoke', '코인노래방 리듬게임', 0, 1.6, 0, 2.3, 1.6);
-    sign('코인노래방', '홍대 코인노래방 (마포구)', ['홍대 앞 골목엔 코인노래방이 가득해요.\n오늘은 리듬게임으로 불러 봐요!'], 2.0, 1.4);
-  },
-  // ── 마포구: 홍대 인형뽑기 가게 (코인노래방 옆) ── 분홍 가게 · 차양 밑 가게 앞에 늘어선 인형뽑기 기계 세 대 · 큰 유리창 · 옥상 곰 인형
-  clawshop({ M, col, marker, mini, add }) {
-    const PINK = '#ff9ec4', HOT = '#ff6ec7', YEL = '#ffe14f';
-    M.box(2.2, 2.0, 1.8, PINK, 0, 1.0, -0.3);
-    M.box(2.3, 0.14, 1.9, HOT, 0, 2.07, -0.3);
-    M.box(1.9, 1.25, 0.04, '#bfe6fa', 0, 0.82, 0.61); // 큰 유리 진열창
-    for (const x of [-0.95, 0.95]) M.box(0.08, 1.3, 0.08, '#ffffff', x, 0.82, 0.63); M.box(1.98, 0.08, 0.08, '#ffffff', 0, 1.47, 0.63); // 창틀
-    // 가게 앞 인형뽑기 기계 세 대 (차양 밑): 아래 몸통 · 유리 상자(인형 공) · 집게 · 위 지붕
-    const prize = ['#ffd23f', '#a0703a', '#7fd6ff', '#ff8fb8', '#9be37a'];
-    for (const [i, x] of [-0.6, 0, 0.6].entries()) {
-      const c = [HOT, '#59c3ff', '#b58cff'][i];
-      M.box(0.48, 0.45, 0.42, c, x, 0.23, 0.95); M.box(0.5, 0.06, 0.44, '#ffffff', x, 0.48, 0.95);
-      M.box(0.46, 0.55, 0.4, '#e6f7ff', x, 0.78, 0.95); // 유리 상자 (밝은 하늘색)
-      for (let k = 0; k < 5; k++) M.sphere(0.07, prize[(k + i) % prize.length], x - 0.14 + (k % 3) * 0.14, 0.58 + (k > 2 ? 0.1 : 0), 0.95 + ((k % 2) - 0.5) * 0.12);
-      M.box(0.02, 0.18, 0.02, '#8a8f96', x, 0.98, 0.95); M.box(0.1, 0.04, 0.1, '#c9cdd2', x, 0.88, 0.95); // 집게
-      M.box(0.5, 0.1, 0.44, YEL, x, 1.1, 0.95);
-    }
-    // 줄무늬 차양
-    for (let i = 0; i < 6; i++) M.box(0.4, 0.06, 0.5, i % 2 ? '#ffffff' : HOT, -1.0 + i * 0.4, 1.66, 0.85, 0, 0.35);
-    // 옥상 곰 인형 (앉은 모양)
-    M.sphere(0.32, '#c98a56', 0, 2.45, -0.4, 1, 0.95, 0.9); M.sphere(0.24, '#c98a56', 0, 2.88, -0.35);
-    for (const sx of [-0.17, 0.17]) M.sphere(0.08, '#a8733f', sx, 3.08, -0.35);
-    M.sphere(0.08, '#f2d4b0', 0, 2.84, -0.14); M.sphere(0.025, '#2a1a10', -0.08, 2.92, -0.14); M.sphere(0.025, '#2a1a10', 0.08, 2.92, -0.14);
-    M.box(0.16, 0.08, 0.04, HOT, 0, 2.62, -0.08); // 리본
-    // 간판 둘레 전구
-    for (let i = 0; i < 9; i++) M.sphere(0.035, i % 2 ? YEL : '#ffffff', -0.92 + i * 0.23, 1.95, 0.66);
-    col(-1.1, 1.1, -1.2, 1.2);
-    const neon = new THREE.Mesh(rbox(1.8, 0.36, 0.06), basic({ map: signTexture('인형뽑기', { w: 80, h: 18, size: 12, bg: '#2a1036', fg: YEL }) }));
-    neon.position.set(0, 1.86, 0.66); add(neon);
-    marker(0, 3.4, 1.0);
-    mini('claw', '홍대 인형뽑기', 0, 1.1, 0, 1.7, 1.4);
-  },
+  // ── 마포구: 홍대 코인노래방 (리듬게임) · 홍대 인형뽑기 가게 (코인노래방 옆) ── 두 가게는 같은 크기 (hongdaeShops.js)
+  karaoke(ctx) { buildKaraoke(ctx); },
+  clawshop(ctx) { buildClawShop(ctx); },
   // ── 노원구: 도봉운전면허시험장 (카트 레이싱) ──
   //  오두막 시험장 · 주차장 · 뒤쪽 창포원 언덕은 licenseSiteScene.js (월드 좌표) · 여기는 레이싱 센터 입구 · 안내판 · 명예의 전당만
   license({ sign, marker, mini, add, l, s, world }) {

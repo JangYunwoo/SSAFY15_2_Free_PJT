@@ -23,6 +23,9 @@ public class StoryProgressionService {
     /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
     static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
+    /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
+    private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
+            "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
     /** 차수 완료 스토리 체험 보상 (메인스토리.MD "냥 보상"). C < B < A 상대 크기를 유지한다. */
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
     static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
@@ -55,23 +58,31 @@ public class StoryProgressionService {
         switch (p.step()) {
             case "ARRIVE_GWANGHWAMUN" -> {
                 completeStep(playerId, 1, "MEET_KIMSSAFY", Map.of("npc", "rangi"));
-                setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
+                // 재회 대화(REUNION_TALK, 고정 대사 · 냥 보상 없음)로 이어진다. 이미 재회 대화를 마친 계정은 건너뛴다.
+                if (reunionDone(playerId)) {
+                    completeStep(playerId, 1, "REUNION_TALK", Map.of("via", "earlier"));
+                    setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "TOUR_GWANGHWAMUN");
+                } else {
+                    setStepIf(playerId, "ARRIVE_GWANGHWAMUN", "REUNION_TALK");
+                }
             }
-            case "RETURN_AFTER_TOUR" -> setStepIf(playerId, "RETURN_AFTER_TOUR", "OPEN_MAP");
-            case "RETURN_AFTER_MAP" -> setStepIf(playerId, "RETURN_AFTER_MAP", "TALK_TO_LOCAL");
-            case "RETURN_AFTER_LOCAL" -> setStepIf(playerId, "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
-            case "RETURN_WITH_DISCOVERY" -> {
-                completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("npc", "rangi"));
-                rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
-                rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
-                db.sql("""
-                        UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
-                          consecutive_failures=0,assist_level=0,updated_at=now()
-                         WHERE player_id=? AND current_chapter=1 AND current_step='RETURN_WITH_DISCOVERY'
-                        """).param(playerId).update();
-            }
+            // 옛 왕복 단계(RETURN_*)에 머문 계정: 김싸피에게 말을 걸어도 reconcile 과 같은 이전을 한다.
+            case "RETURN_AFTER_TOUR", "RETURN_AFTER_MAP", "RETURN_AFTER_LOCAL", "RETURN_WITH_DISCOVERY" -> reconcile(playerId);
             default -> { /* 수행 중인 과제는 대화만 보여 주고 상태를 건너뛰지 않는다. */ }
         }
+    }
+
+    /**
+     * 재회 대화를 마쳤다 (건너뛰기 포함, 프로필은 StoryProfileService 가 먼저 저장한다).
+     * REUNION_TALK 에 있는 활성 계정만 광화문 산책으로 넘긴다. 이미 1장 시작을 지난 계정의 단계는 바꾸지 않는다.
+     */
+    @Transactional
+    public void completedReunion(UUID playerId, boolean skipped) {
+        if (!features.mainStory()) return;
+        Progress p = progress(playerId);
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 1 || !"REUNION_TALK".equals(p.step())) return;
+        completeStep(playerId, 1, "REUNION_TALK", Map.of("skipped", skipped));
+        setStepIf(playerId, "REUNION_TALK", "TOUR_GWANGHWAMUN");
     }
 
     /** 이전 클라이언트 호환용 별칭. */
@@ -85,7 +96,7 @@ public class StoryProgressionService {
         if (chapter(playerId) != 1 || !"TOUR_GWANGHWAMUN".equals(step(playerId))) return;
         requirePlazaTour(playerId);
         completeStep(playerId, 1, "TOUR_GWANGHWAMUN", Map.of("verifiedBy", "server_position"));
-        setStepIf(playerId, "TOUR_GWANGHWAMUN", "RETURN_AFTER_TOUR");
+        setStepIf(playerId, "TOUR_GWANGHWAMUN", "OPEN_MAP");
     }
 
     @Transactional
@@ -94,7 +105,7 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"OPEN_MAP".equals(step(playerId))) return;
         completeStep(playerId, 1, "OPEN_MAP", Map.of("source", "CLIENT_UI_EVENT"));
-        setStepIf(playerId, "OPEN_MAP", "RETURN_AFTER_MAP");
+        setStepIf(playerId, "OPEN_MAP", "TALK_TO_LOCAL");
     }
 
     @Transactional
@@ -103,7 +114,7 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL");
+        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
     }
 
     @Transactional
@@ -294,9 +305,24 @@ public class StoryProgressionService {
             setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
             p = progress(playerId);
         }
+        // 멈춘 동안 재회 대화를 마친 계정(설정 · 옛 모달)도 다음 과제로 넘긴다.
+        if (p != null && p.chapter() == 1 && "REUNION_TALK".equals(p.step()) && reunionDone(playerId)) {
+            completeStep(playerId, 1, "REUNION_TALK", Map.of("via", "profile"));
+            setStepIf(playerId, "REUNION_TALK", "TOUR_GWANGHWAMUN");
+            p = progress(playerId);
+        }
+        // 1장 김싸피 왕복(RETURN_*)은 없어졌다. 그 단계에 머문 계정은 다음 과제로 옮기고, 발견까지 마친 계정은 폰 보고로 1장을 끝낸다.
+        if (p != null && p.chapter() == 1 && LEGACY_RETURN_STEPS.containsKey(p.step())) {
+            setStepIf(playerId, p.step(), LEGACY_RETURN_STEPS.get(p.step()));
+            p = progress(playerId);
+        }
+        if (p != null && p.chapter() == 1 && "RETURN_WITH_DISCOVERY".equals(p.step())) {
+            finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
+            p = progress(playerId);
+        }
         if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
             completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            setStepIf(playerId, "DISCOVER_FIRST_PLACE", "RETURN_WITH_DISCOVERY");
+            finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {
@@ -312,7 +338,7 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
-                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "mediapipe_game_reward"));
+                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "camera_game_reward"));
                 setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
                 p = progress(playerId);
             }
@@ -434,6 +460,18 @@ public class StoryProgressionService {
         }
     }
 
+    /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상 · 첫 보물을 주고 2장으로 넘긴다. */
+    private void finishChapterOne(UUID playerId, String fromStep) {
+        completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
+        rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
+        rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
+        db.sql("""
+                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
+                  consecutive_failures=0,assist_level=0,updated_at=now()
+                 WHERE player_id=? AND current_chapter=1 AND current_step=?
+                """).params(playerId, fromStep).update();
+    }
+
     @Transactional
     public void reconcileSideMissions(UUID playerId, boolean casinoEnabled) {
         if (!casinoEnabled || !features.mainStory()) return;
@@ -508,6 +546,12 @@ public class StoryProgressionService {
         commit(operation, Map.of("coins", amount, "coinBalance", balance));
     }
 
+    /** 관리자가 차수를 건너뛰어 켰을 때: 깬 차수(1..cleared)의 보물만 채움 (냥 보상은 없음 · 이미 있으면 그대로) → 6장 단서 조합이 막히지 않게 */
+    @Transactional
+    public void grantStoryTreasuresThrough(UUID playerId, int cleared) {
+        for (int c = 1; c <= Math.min(cleared, 6); c++) rewardTreasure(playerId, c, "SEOUL_TREASURE_" + c);
+    }
+
     private void rewardTreasure(UUID playerId, int chapter, String code) {
         if (!features.treasureCollection()) return;
         if (db.sql("SELECT EXISTS(SELECT 1 FROM player_treasures WHERE player_id=? AND treasure_code=?)")
@@ -569,6 +613,7 @@ public class StoryProgressionService {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "광화문광장을 조금 더 둘러본 뒤 김싸피에게 돌아가 주세요.");
         }
     }
+    private boolean reunionDone(UUID id) { return db.sql("SELECT COALESCE((story->>'reunionDone')::boolean,false) FROM player_profiles WHERE player_id=?").param(id).query(Boolean.class).optional().orElse(false); }
     private boolean hasStep(UUID id, String step) { return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code=?)").params(id, step).query(Boolean.class).single(); }
     private boolean earnedDeliveryBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
@@ -583,12 +628,12 @@ public class StoryProgressionService {
               JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
                AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
-               AND mr.input_mode='MEDIAPIPE' AND mr.game_id IN (%s)
+               AND mr.game_id IN (%s)
                AND NOT EXISTS(SELECT 1 FROM minigame_runs prev
                  WHERE prev.player_id=mr.player_id AND prev.game_id=mr.game_id AND prev.id<>mr.id
                    AND prev.status<>'ABANDONED' AND prev.started_at<mr.started_at))
             """.formatted(CAMERA_GAME_SQL)).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 손 · 몸 인식(MEDIAPIPE)으로 끝낸 판만. 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
+    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 끝내고 보상 냥(GAME_REWARD)을 받은 판. 입력 방식은 묻지 않는다 (키보드 판도 인정 · 손 인식 ×4 는 GameCatalog 가 MEDIAPIPE 판에만 준다). 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
     private static final String CAMERA_GAME_SQL = String.join(",", com.ssafy.seoulisland.game.GameCatalog.CAMERA_GAMES.stream().map(g -> "'" + g + "'").toList());
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions

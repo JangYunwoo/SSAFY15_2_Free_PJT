@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
  * PUT  /api/v1/admin/players/{id}/title            이름표 칭호 지정 {title, color, colorTarget, effect(NONE|SHINE), reason}
  * DELETE /api/v1/admin/players/{id}/title          관리자 지정 칭호 해제 {reason}
  * GET  /api/v1/admin/main-story/funnel?days=30    메인 스토리 이탈 퍼널 (최근 days 일 시작자, 관리자 제외)
+ * PUT  /api/v1/admin/players/{id}/main-story/status 메인 미션 켜기 · 끄기 {active, reason} (ACTIVE ↔ PAUSED)
  * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
  * </pre>
@@ -93,6 +94,14 @@ public class AdminPlayerController {
                                                 HttpServletRequest request) {
         admins.require(me.accountId());
         return mainStory.restart(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PutMapping("/api/v1/admin/players/{id}/main-story/status")
+    public Map<String, Object> setMainStoryStatus(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                                  @RequestBody(required = false) AdminMainStoryService.StatusRequest body,
+                                                  HttpServletRequest request) {
+        admins.require(me.accountId());
+        return mainStory.setActive(me.playerId(), id, body, request.getRemoteAddr());
     }
 
     public record Reveal(String reason) {}

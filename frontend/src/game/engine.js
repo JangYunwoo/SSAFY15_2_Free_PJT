@@ -78,6 +78,7 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRo
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
+import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
@@ -1341,6 +1342,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     focusGame(canvas);
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
+    if (it.sub) dialog.sub = it.sub; // 이름 옆 작은 설명 (시험관 박문기: 전 무도 심판 · 현 운전면허 시험관)
     const lookCode = it.llm || (it.kind === 'minigame' && it.resident) || null;
     const rangiMember = it.llm === 'rangi' && save.member && save.authenticated;
     if (rangiMember) mainStory.setOwner(save.playerId);
@@ -1358,8 +1360,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
+      mainStory.setPlayerName(S.name);
+      void storyProfile.load(save.playerId).catch(() => {}); // 1장 대사의 {nick}
       mainStory.refresh().then(async (snapshot) => {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1) await mainStory.meet();
+        // 김싸피를 만나면 바로 재회 대화(REUNION_TALK · 고정 대사 창)로 이어진다
+        if (dialog === opened && reunionPending()) { closeDialog(); openReunion('story'); return; }
         if (snapshot?.currentStep === 'TRY_FISHING') await mainStory.syncFishCatch(() => fishingApi.inventory());
         if (dialog === opened) {
           opened.personalStory = personalStoryNpc('rangi');
@@ -1694,6 +1700,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
     keys.clear(); closeDialog(); if (cab) closeCab();
     ui.set({ shop: null, phone: null, bag: null, questLog: null, npcBook: null });
+    cancelHomePlacement();
+    if (moving) placedHomes.lift(propertyId); // 옛 자리는 장애물이 아님 (걸어서 지나가며 겹치게도 옮김)
     homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, level: look.level || 1, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
     updateHomePlacement(0);
     toast(coarsePointer() ? '걸어 다니며 빈 땅을 골라요 · 아래 버튼으로 돌리기 · 여기 짓기' : '걸어 다니며 빈 땅을 골라요 · R 돌리기 · E 여기 짓기 · Esc 그만 (택시 · 지도도 쓸 수 있어요)');
@@ -1701,7 +1709,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function cancelHomePlacement(say = false) {
     if (!homePlacing) return;
+    const id = homePlacing.propertyId;
     homePlacing = null; placedHomes.hideGhost(); pushHomePlacing();
+    // 들어 올린 집을 내려놓음: 그 자리에 서 있었으면 갇히지 않게 문 앞으로
+    const c = placedHomes.land(), door = c && placedHomes.doorOf(id), p = player.position;
+    if (door && p.x > c.x0 - 0.4 && p.x < c.x1 + 0.4 && p.z > c.z0 - 0.4 && p.z < c.z1 + 0.4) {
+      const [x, z] = door.ret;
+      p.set(x, world.groundY(x, z), z); yaw = door.retYaw || 0; player.rotation.y = yaw; snapCamera();
+    }
     if (say) toast('집 자리 정하기를 그만뒀어요. 부동산 → 내 부동산에서 다시 정할 수 있어요');
   }
   function rotateHomePlacement() {
@@ -1932,7 +1947,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           : openShopPanel(interior.info.panel)),
       });
     }
-    else if (n.kind === 'closet') openShopPanel('wardrobe');
+    else if (n.kind === 'closet') {
+      if (!interior.canEdit) { toast('다른 사람 집 옷장은 열 수 없어요'); return; }
+      openShopPanel('wardrobe');
+    }
     else if (n.kind === 'stairs') goHomeFloor(n.to);
     else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
   }
@@ -2928,7 +2946,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mainStory.setMinigamePick(it ? minigameName(it) : null);
   }
   playedGames.subscribe(() => updateStoryMinigamePick(true));
-  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 키보드 시작을 막는다
+  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 카메라를 먼저 권한다 (키보드도 인정)
   function enterMinigame(it) {
     miniEntry = it; mini = getGame(it.game);
     mini.storyMission = mainStory.minigameMission(it.game, playedGames.ids);
@@ -2968,14 +2986,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피' : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
-      const extra = kind === 'minigame' ? `처음 해 보는 게임을 카메라를 켜고 손(몸) 인식으로 끝내야 인정돼요 · 손 인식 보상 ×${CAMERA_BONUS}`
+      const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
           : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
       const dealerExtra = kind === 'car_dealer' ? '매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.'
         : kind === 'furniture_shop' ? '목수 곰돌이에게 가구를 산 뒤 내 집에서 배치하세요.'
-        : kind === 'kimssafy' ? '김싸피에게 말을 걸어 궁금한 걸 직접 물어보세요.' : '';
+        : kind === 'kimssafy' ? '김싸피 앞에서 E → 대화창 입력칸에 질문을 쓰고 [말하기]' : '';
       toast(`${destinationName}까지 길을 안내해요${extra || dealerExtra ? ` · ${extra || dealerExtra}` : ''}`);
       // 선착장에서 배를 타면 섬 선착장까지 배 위 안내 → 내리면 섬 안 목적지(농부 · 카지노)까지 걸어서
       if (kind === 'farming' || kind === 'casino') {
@@ -3597,6 +3615,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
   }
 
+  // 재회 대화 창 (StoryReunion.jsx): story = 1장 REUNION_TALK 단계 · legacy = 1장 시작을 지난 옛 계정의 한 번짜리 모달
+  function reunionPending() { const s = mainStory.snapshot; return s?.status === 'ACTIVE' && s.currentChapter === 1 && s.currentStep === 'REUNION_TALK'; }
+  function openReunion(mode = 'story') {
+    if (!save.member || !save.authenticated) return;
+    mainStory.setPlayerName(S.name);
+    ui.set({ reunion: { mode, name: S.name || '' } });
+  }
+
   async function startMainStoryIntro(auto = false) {
     if (!save.member || !save.authenticated || !save.playerId || mainStoryApproachOwner === save.playerId) return;
     mainStory.setOwner(save.playerId);
@@ -3716,6 +3742,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
+    openReunion,
+    closeReunion: () => ui.set({ reunion: null }),
     guideMainStoryJob,
     mainStoryWalkingChallenge,
     licenseTest: () => licenseRun.begin(),
@@ -3889,6 +3917,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           } else if (b.action === 'main_story_resume') {
             const resumed = await mainStory.resume();
             if (resumed?.status === 'ACTIVE' && resumed.currentChapter === 1) await mainStory.meet();
+            if (dialog === d && reunionPending()) { closeDialog(); openReunion('story'); return; }
             if (dialog === d) {
               d.personalStory = personalStoryNpc('rangi'); // 대화 자리(hold/leave)는 연 때의 personalStorySession 그대로
               d.buttons = null; d.expand = null;
@@ -3899,6 +3928,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_stay') { mainStory.setFollowing(false); closeDialog(); toast('김싸피가 여기서 기다려요. 다시 말을 걸면 같이 갈 수 있어요.'); return; }
           else if (b.action === 'main_story_follow') { mainStory.setFollowing(true); mainStoryJourneyAt = 0; closeDialog(); toast('김싸피가 다시 따라와요.'); return; }
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
+          else if (b.action === 'main_story_reunion') { closeDialog(); openReunion('story'); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
           else if (b.action === 'main_story_create_vehicle') { closeDialog(); await guideMainStoryJob('car_dealer'); return; }

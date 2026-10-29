@@ -1,12 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useUi } from '../game/ui.js';
+import { useUi, toast } from '../game/ui.js';
 import { mainStory, farmingGuide } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 
 const GUIDE_LABEL = {
-  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', TOUR_GWANGHWAMUN: '광화문 한 바퀴', RETURN_AFTER_TOUR: '김싸피에게 보고',
-  OPEN_MAP: '큰 지도 열기', RETURN_AFTER_MAP: '김싸피에게 보고', TALK_TO_LOCAL: '주민에게 말 걸기', RETURN_AFTER_LOCAL: '김싸피에게 보고',
-  LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기', RETURN_WITH_DISCOVERY: '김싸피에게 보고',
+  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '광화문 한 바퀴',
+  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기',
+  LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', TRY_MINIGAME: '미니게임 찾기',
   TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', CREATE_FIRST_VEHICLE: '자동차 매장 길 안내',
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
@@ -35,7 +35,7 @@ export default function MainStoryCard({ engine }) {
   const act = async () => {
     if (farm) return engine?.guideMainStoryJob?.(farm.kind);
     if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
-    if (['RETURN_AFTER_TOUR', 'RETURN_AFTER_MAP', 'RETURN_AFTER_LOCAL', 'RETURN_WITH_DISCOVERY'].includes(snapshot.currentStep)) return engine?.startMainStory?.();
+    if (snapshot.currentStep === 'REUNION_TALK') return engine?.openReunion?.('story');
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();
@@ -46,7 +46,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('car_dealer');
     if (snapshot.currentStep === 'EQUIP_FIRST_VEHICLE') return engine?.openGarage?.('mine');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return engine?.licenseTest?.();
-    if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues();
+    if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues().catch((e) => toast(e?.message || '단서를 조합하지 못했어요. 잠시 뒤 다시 해 주세요.'));
     if (snapshot.currentStep === 'COMPLETE_FIRST_RACE') return engine?.openRacingCenter?.();
     if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
     if (snapshot.currentStep === 'BUY_FIRST_HOME') return engine?.openRealty?.();
@@ -118,11 +118,17 @@ export function PhaseCelebration({ celebration, onClose }) {
     }
   };
   if (dismissed) return null;
+  // 장 끝 폰 보고: 김싸피가 폰으로 보낸 메시지 모양 (보상 · 다음 미션 · 확인 흐름은 그대로)
   return <div className="main-story-celebration" role="dialog" aria-modal="true" aria-labelledby="story-complete-title">
-    <div className="main-story-celebration-card">
-      <span className="main-story-celebration-kicker">MISSION COMPLETE</span>
+    <div className="main-story-celebration-card main-story-phone">
+      <header className="main-story-phone-head">
+        <span className="main-story-phone-avatar" aria-hidden="true">📱</span>
+        <span><strong>김싸피</strong><small>방금 · 새 메시지</small></span>
+      </header>
       <h2 id="story-complete-title">{celebration.title}</h2>
-      <p>{celebration.message}</p>
+      <ul className="main-story-phone-chat" aria-label="김싸피 메시지">
+        {(celebration.phone || []).map((line) => <li key={line}>{line}</li>)}
+      </ul>
       <div className="main-story-reward-list" aria-label="받은 보상">
         {celebration.rewards.length > 0
           ? celebration.rewards.map((reward) => <strong key={reward}>{reward}</strong>)

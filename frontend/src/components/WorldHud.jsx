@@ -37,6 +37,7 @@ import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import MainStoryCard from './MainStoryCard.jsx';
+import StoryReunion from './StoryReunion.jsx';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 
@@ -269,6 +270,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <MusicToggle engine={engine} />
         <TutorialCard engine={engine} />
         {account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
+        <StoryReunion engine={engine} />
         <OnboardingCard engine={engine} />
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
