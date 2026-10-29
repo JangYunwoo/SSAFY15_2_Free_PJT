@@ -562,6 +562,34 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void firstRaceRequiresAKartAndTheUsedCarIsClaimedAtTheDealer() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='COMPLETE_FIRST_RACE' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", playerId);
+
+        UUID goldRace = racingResult("gold");
+        progression.completedValidatedRace(playerId, goldRace);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+
+        UUID kartRace = racingResult("silver");
+        progression.completedValidatedRace(playerId, kartRace);
+        var awaitingDealer = story.get(playerId);
+        assertThat(awaitingDealer.currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+        assertThat(awaitingDealer.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("COMPLETE_FIRST_RACE").doesNotContain("RECEIVE_FIRST_VEHICLE");
+        assertThat(awaitingDealer.claimedRewards()).extracting(MainStoryDtos.Reward::code)
+                .doesNotContain("FIRST_USED_CAR", "SEOUL_TREASURE_3");
+
+        progression.receiveFirstVehicle(playerId);
+        progression.receiveFirstVehicle(playerId); // 응답을 못 받고 매장에서 다시 누른 경우
+        var settled = story.get(playerId);
+        assertThat(settled.currentChapter()).isEqualTo(4);
+        assertThat(settled.currentStep()).isEqualTo("CONSULT_REALTOR");
+        assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("RECEIVE_FIRST_VEHICLE");
+        assertThat(settled.claimedRewards()).extracting(MainStoryDtos.Reward::code).contains("FIRST_USED_CAR", "SEOUL_TREASURE_3");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FIRST_USED_CAR'", Integer.class, playerId)).isOne();
+    }
+
+    @Test
     void phaseFourConsultationStoresReasonAndOnlyAQualifiedMortgagePurchaseCounts() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='CONSULT_REALTOR' WHERE player_id=?", playerId);
         profiles.consultRealtor(playerId, new StoryProfileService.RealtorRequest("FRESH_START", null));
@@ -705,6 +733,17 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,?,?,repeat('0',64),'COMMITTED')",
                 id, playerId, type, key);
         return id;
+    }
+
+    private UUID racingResult(String tier) {
+        UUID raceId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO racing_results(id,player_id,race_id,idempotency_key,request_hash,tier,car_id,car_key,stats,
+                  map_id,laps,ai_count,dnf,finish_rank,finish_time,best_lap_time,lap_times,response_json,created_at,mode)
+                VALUES (?,?,?, ?,repeat('0',64),?, 'story-car','default',CAST('{}' AS jsonb),
+                  'story-map',2,5,false,1,60,30,CAST('[30,30]' AS jsonb),CAST('{}' AS jsonb),now(),'record')
+                """, UUID.randomUUID(), playerId, raceId, "story-race-" + raceId, tier);
+        return raceId;
     }
 
     private UUID ownedHome() {
