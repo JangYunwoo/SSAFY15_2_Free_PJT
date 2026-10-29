@@ -98,11 +98,11 @@ export default function GaragePanel({ engine }) {
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
   const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
-  const [tour, setTour] = useState(false);        // 자동차 매장 안내 (브라우저에서 처음 한 번 · 매장 안내 단추)
+  const [tour, setTour] = useState(false);        // 자동차 매장 안내 (입장 시 그림판 우선 · 매장 안내 단추로 다시 보기)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
   const dealer = !!garage?.dealer; // 자동차 매장 안에서만 새 차 제작 탭을 연다.
-  const showroom = !!garage?.showroom; // 직원 대화로 연 차고 — 그림판 직행과 매장 안내 다시 보기를 제공한다.
+  const showroom = !!garage?.showroom; // 매장 입장·직원 대화로 연 차고 — 그림판 직행과 매장 안내 다시 보기를 제공한다.
   const customDirty = useRef(false); // 꾸미기 탭에 저장 안 한 편집이 있음
   const resume = useRef(false);  // 이번에 연 뒤 아직 사용자가 탭을 고르지 않음 → 작업이 있으면 그리기 탭으로
   const note = hint || jobNote;
@@ -169,7 +169,7 @@ export default function GaragePanel({ engine }) {
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
   useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
 
-  // 매장 직원과 대화해 차고를 처음 열면 브라우저에서 안내를 한 번 보여 준다.
+  // 매장 입장은 그림판을 먼저 보여 주고, 그 밖의 showroom 진입만 최초 안내를 자동으로 보여 준다.
   useEffect(() => {
     if (open && !garage?.directDraw && shouldShowTutorial({ showroom })) setTour(true);
     if (!open) setTour(false);
