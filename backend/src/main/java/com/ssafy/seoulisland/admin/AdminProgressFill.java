@@ -70,9 +70,9 @@ public class AdminProgressFill {
 
     private void mainStory(UUID player) {
         db.sql("""
-                INSERT INTO main_story_progress(player_id,story_version,enrollment_type,status,current_chapter,current_step,completed_at,updated_at)
-                VALUES (?,1,'OPT_IN','COMPLETED',6,'COMPLETED',now(),now())
-                ON CONFLICT(player_id) DO UPDATE SET status='COMPLETED',current_chapter=6,current_step='COMPLETED',
+                INSERT INTO main_story_progress(player_id,story_version,enrollment_type,status,current_chapter,max_reached_chapter,current_step,completed_at,updated_at)
+                VALUES (?,1,'OPT_IN','COMPLETED',6,6,'COMPLETED',now(),now())
+                ON CONFLICT(player_id) DO UPDATE SET status='COMPLETED',current_chapter=6,max_reached_chapter=6,current_step='COMPLETED',
                   consecutive_failures=0,assist_level=0,completed_at=COALESCE(main_story_progress.completed_at,now()),updated_at=now()
                  WHERE main_story_progress.status<>'COMPLETED'
                 """).param(player).update();

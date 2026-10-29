@@ -178,3 +178,7 @@ li.warn, tr.warn { background: var(--warn); }
 button.link { background: none; border: none; color: inherit; text-decoration: underline; padding: 0; cursor: pointer; }
 @media (max-width: 760px) { .operator-head { flex-direction: column; } }
 .player-table tr.clickable { cursor: pointer; }
+.story-admin { margin: 1rem 0; padding: 1rem; border: 1px solid #d7dbe3; border-radius: .75rem; background: #f8fafc; }
+.story-admin dl { margin: .5rem 0 1rem; }
+.story-restart-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .75rem 0; }
+.story-restart-actions button:disabled { opacity: .45; cursor: not-allowed; }

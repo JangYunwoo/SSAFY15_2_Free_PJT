@@ -296,7 +296,9 @@ function PlayerDetail({ id, api }) {
   const [nicknameBusy, setNicknameBusy] = useState(false);
   const load = useCallback(() => {
     setError('');
-    call('GET', `/admin/players/${id}`).then(setP).catch((e) => setError(why(e)));
+    return call('GET', `/admin/players/${id}`).then(setP).catch((e) => {
+      setError(why(e));
+    });
   }, [id]);
   useEffect(() => { setIdentity(null); setAllLedger(false); load(); }, [load]);
   useEffect(() => {
@@ -425,6 +427,8 @@ function PlayerDetail({ id, api }) {
         <dt>가입</dt><dd>{when(p.createdAt)}</dd>
       </dl>
 
+      <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
+
       <form className="nickname-form" onSubmit={renameNickname}>
         <h3>닉네임 변경</h3>
         <label>새 닉네임 (1~8글자)
@@ -488,6 +492,64 @@ function PlayerDetail({ id, api }) {
       {a.drawnCars > 0 && <DrawnVehicles api={api} playerId={id} compact />}
       {a.houses > 0 && <PlacedHomes api={api} playerId={id} compact />}
     </div>
+  );
+}
+
+const STORY_CHAPTERS = [
+  [1, '1차부터 다시 · 서울 상경'],
+  [2, '2차부터 다시 · 첫 생업'],
+  [3, '3차부터 다시 · 첫 자동차'],
+  [4, '4차부터 다시 · 첫 집'],
+  [5, '5차부터 다시 · 2D 디자인'],
+  [6, '6차부터 다시 · 단서 결합'],
+];
+
+function MainStoryManagement({ player, api, onDone }) {
+  const story = player.mainStory;
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  if (!story) return <section className="story-admin"><h3>메인 미션 진척도 관리</h3><p className="muted">메인 스토리 진행 기록이 없습니다.</p></section>;
+
+  const restart = (chapter, label) => {
+    const reasonText = reason.trim();
+    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
+    if (!window.confirm(`${player.nickname} 님의 메인 스토리를 ${chapter}차 처음부터 다시 시작할까요?\n완료 기록은 삭제되지만 보상과 자산은 유지됩니다.`)) return;
+    setBusy(true); setMsg('');
+    api.restartMainStory(player.id, chapter, reasonText)
+      .then((result) => {
+        setReason('');
+        setMsg(`${label}로 재시작했습니다. 완료 기록 ${result.deletedCompletionRecords}건을 정리했습니다.`);
+        return onDone?.();
+      })
+      .catch((e) => setMsg(why(e)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="story-admin">
+      <h3>메인 미션 진척도 관리</h3>
+      <dl>
+        <dt>현재 차수</dt><dd>{story.currentChapter}차</dd>
+        <dt>현재 단계 코드</dt><dd><code>{story.currentStep}</code></dd>
+        <dt>진행 상태</dt><dd><b>{story.status}</b></dd>
+        <dt>도달한 최고 차수</dt><dd>{story.maxReachedChapter}차</dd>
+      </dl>
+      <label>재시작 사유 (감사 로그 기록 필수)
+        <input value={reason} maxLength={500} disabled={busy} placeholder="예: 3차 자동차 흐름 QA 재검증"
+          onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
+      </label>
+      <div className="story-restart-actions">
+        {STORY_CHAPTERS.map(([chapter, label]) => (
+          <button key={chapter} type="button" className={chapter === 3 ? 'danger' : 'ghost'}
+            disabled={busy || chapter > story.maxReachedChapter} onClick={() => restart(chapter, label)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <small className="muted">아직 도달하지 않은 차수는 선택할 수 없습니다. 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
+      {msg && <p role="status" className="muted">{msg}</p>}
+    </section>
   );
 }
 

@@ -1,0 +1,274 @@
+package com.ssafy.seoulisland.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.ssafy.seoulisland.support.AdminFixtures;
+import com.ssafy.seoulisland.support.AdminFixtures.Who;
+import com.ssafy.seoulisland.support.ApiClient;
+import com.ssafy.seoulisland.support.ApiClient.Res;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.S3MockInitializer;
+import com.ssafy.seoulisland.story.StoryProgressionService;
+import com.ssafy.seoulisland.story.PlaceDiscoveryService;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
+class AdminMainStoryApiTest {
+    @Value("${local.server.port}") int port;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired StoryProgressionService storyProgression;
+    @Autowired PlaceDiscoveryService placeDiscovery;
+
+    private ApiClient api() { return new ApiClient(port); }
+    private AdminFixtures fx() { return new AdminFixtures(api(), jdbc); }
+
+    @Test
+    void detailAndRestartFromReachedChapter() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        prepareAtChapterSix(target.playerId());
+        Instant oldStartedAt = jdbc.queryForObject("SELECT started_at FROM main_story_progress WHERE player_id=?",
+                Timestamp.class, target.playerId()).toInstant();
+
+        Res detail = api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie());
+        assertThat(detail.status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> before = (Map<String, Object>) detail.body().get("mainStory");
+        assertThat(before).containsEntry("currentChapter", 6).containsEntry("currentStep", "COMBINE_CLUES")
+                .containsEntry("status", "PAUSED").containsEntry("maxReachedChapter", 6);
+
+        Res restarted = fx().call(admin, "POST", "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
+                Map.of("chapter", 3, "reason", "3차 자동차 흐름 QA 재검증"));
+        assertThat(restarted.status()).isEqualTo(200);
+        assertThat(restarted.body()).containsEntry("selectedChapter", 3)
+                .containsEntry("deletedStepCompletions", 3).containsEntry("deletedAcknowledgements", 3)
+                .containsEntry("deletedCompletionRecords", 6);
+
+        Map<String, Object> progress = jdbc.queryForMap("""
+                SELECT status,current_chapter,current_step,max_reached_chapter,consecutive_failures,assist_level,started_at,completed_at
+                  FROM main_story_progress WHERE player_id=?
+                """, target.playerId());
+        assertThat(progress).containsEntry("status", "ACTIVE").containsEntry("current_chapter", 3)
+                .containsEntry("current_step", "WALKING_CHALLENGE").containsEntry("max_reached_chapter", 6)
+                .containsEntry("consecutive_failures", 0).containsEntry("assist_level", 0)
+                .containsEntry("completed_at", null);
+        assertThat(((Timestamp) progress.get("started_at")).toInstant()).isAfter(oldStartedAt);
+        assertThat(jdbc.queryForList("SELECT chapter FROM main_story_step_completions WHERE player_id=? ORDER BY chapter",
+                Integer.class, target.playerId())).containsExactly(2);
+        assertThat(jdbc.queryForList("SELECT chapter FROM main_story_completion_acknowledgements WHERE player_id=? ORDER BY chapter",
+                Integer.class, target.playerId())).containsExactly(2);
+
+        Map<String, Object> audit = jdbc.queryForMap("SELECT action,target_id,reason,payload::text payload FROM admin_actions WHERE admin_player_id=?",
+                admin.playerId());
+        assertThat(audit).containsEntry("action", "MAIN_STORY_RESTART")
+                .containsEntry("target_id", target.playerId().toString()).containsEntry("reason", "3차 자동차 흐름 QA 재검증");
+        assertThat((String) audit.get("payload")).contains("previousState", "selectedChapter", "deletedCompletionRecords");
+    }
+
+    @Test
+    void rejectsFutureChapterAndRequiresAdmin() {
+        Who admin = fx().admin();
+        Who member = fx().member();
+        Who target = fx().member();
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?",
+                target.playerId());
+        String path = "/api/v1/admin/players/" + target.playerId() + "/main-story/restart";
+
+        Res future = fx().call(admin, "POST", path, Map.of("chapter", 4, "reason", "미래 차수 검사"));
+        assertThat(future.status()).isEqualTo(409);
+        assertThat(future.code()).isEqualTo("STORY_CHAPTER_NOT_REACHED");
+        assertThat(fx().call(member, "POST", path, Map.of("chapter", 2, "reason", "권한 검사")).status()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE target_id=?", Long.class,
+                target.playerId().toString())).isZero();
+    }
+
+    @Test
+    void preservesRewardsAndAssets() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        prepareAtChapterSix(target.playerId());
+        UUID vehicle = insertAsset(target.playerId(), "VEHICLE");
+        UUID home = insertAsset(target.playerId(), "PROPERTY");
+        UUID operation = UUID.randomUUID();
+        jdbc.update("UPDATE players SET coin_balance=7777 WHERE id=?", target.playerId());
+        jdbc.update("INSERT INTO player_treasures(player_id,treasure_code,story_chapter) VALUES (?,'QA_TREASURE',3)", target.playerId());
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", target.playerId());
+        jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,'MAIN_STORY_REWARD','qa-preserve',repeat('0',64),'COMMITTED')",
+                operation, target.playerId());
+        jdbc.update("INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,owned_asset_id,business_operation_id) VALUES (?,'QA_VEHICLE','VEHICLE',?,?)",
+                target.playerId(), vehicle, operation);
+
+        Res restarted = fx().call(admin, "POST", "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
+                Map.of("chapter", 3, "reason", "보상 자산 보존 검사"));
+        assertThat(restarted.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, target.playerId())).isEqualTo(7777);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, target.playerId())).isOne();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_driving_licenses WHERE player_id=?", Integer.class, target.playerId())).isOne();
+        assertThat(jdbc.queryForList("SELECT id FROM owned_assets WHERE id IN (?,?) ORDER BY id", UUID.class, vehicle, home))
+                .containsExactlyInAnyOrder(vehicle, home);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='QA_VEHICLE'",
+                Integer.class, target.playerId())).isOne();
+    }
+
+    @Test
+    void chapterOneRestartResetsExplorationToInitialPlace() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        prepareAtChapterSix(target.playerId());
+        jdbc.update("INSERT INTO player_place_discoveries(player_id,place_code,discovery_source) VALUES (?,'gyeongbok','VISIT') ON CONFLICT DO NOTHING",
+                target.playerId());
+        jdbc.update("INSERT INTO player_map_exploration_cells(player_id,cell_x,cell_z) VALUES (?,3,4) ON CONFLICT DO NOTHING",
+                target.playerId());
+
+        Res restarted = fx().call(admin, "POST", "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
+                Map.of("chapter", 1, "reason", "1차 탐험 재검증"));
+        assertThat(restarted.status()).isEqualTo(200);
+        assertThat(jdbc.queryForList("SELECT place_code FROM player_place_discoveries WHERE player_id=?", String.class,
+                target.playerId())).containsExactly("gwanghwamun");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class,
+                target.playerId())).isZero();
+    }
+
+    // Value: protects=Each chapter restarts at its required first step; fails_when=the chapter-step mapping is missing or changed; why_new=existing tests cover chapters 1 and 3 only; seam=none; no_claim=none beyond protects
+    @Test
+    void everyReachedChapterRestartsAtItsRequiredFirstStep() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        prepareAtChapterSix(target.playerId());
+        Map<Integer, String> expected = Map.of(
+                1, "ARRIVE_GWANGHWAMUN",
+                2, "TRY_DELIVERY",
+                3, "WALKING_CHALLENGE",
+                4, "BUY_FIRST_HOME",
+                5, "CREATE_2D_DESIGN",
+                6, "COMBINE_CLUES");
+
+        expected.forEach((chapter, step) -> {
+            Res restarted = fx().call(admin, "POST",
+                    "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
+                    Map.of("chapter", chapter, "reason", chapter + "차 시작 단계 검증"));
+            assertThat(restarted.status()).isEqualTo(200);
+            assertThat(jdbc.queryForMap("SELECT current_chapter,current_step FROM main_story_progress WHERE player_id=?",
+                    target.playerId())).containsEntry("current_chapter", chapter).containsEntry("current_step", step);
+        });
+    }
+
+    // Value: protects=Restart rejects invalid chapter/reason and missing progress; fails_when=request validation or not-found handling is removed; why_new=existing tests cover only future reached-chapter validation; seam=none; no_claim=none beyond protects
+    @Test
+    void rejectsInvalidRequestsAndMissingProgress() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        String path = "/api/v1/admin/players/" + target.playerId() + "/main-story/restart";
+
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 0, "reason", "잘못된 차수")).code())
+                .isEqualTo("INVALID_STORY_CHAPTER");
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "   ")).code())
+                .isEqualTo("INVALID_REASON");
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "x".repeat(501))).code())
+                .isEqualTo("INVALID_REASON");
+
+        jdbc.update("DELETE FROM main_story_progress WHERE player_id=?", target.playerId());
+        Res missing = fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "진행 기록 없음"));
+        assertThat(missing.status()).isEqualTo(404);
+        assertThat(missing.code()).isEqualTo("MAIN_STORY_NOT_FOUND");
+    }
+
+    // Value: protects=Activities before restart cannot complete the new mission; fails_when=reconcile ignores the new started_at cutoff; why_new=existing test checks timestamp replacement but not its behavioral effect; seam=none; no_claim=only delivery evidence is exercised
+    @Test
+    void evidenceFromBeforeRestartDoesNotCompleteNewMission() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        prepareAtChapterSix(target.playerId());
+        jdbc.update("""
+                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at)
+                VALUES (?,1,1,'QA_PRIOR_CHAPTER',now()-interval '2 minutes')
+                """, target.playerId());
+        UUID run = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,current_count,target_count,reward_coins_snapshot,content_version_id,claimed_at)
+                SELECT ?,?,id,1,'CLAIMED',10,10,reward_coins,content_version_id,now()-interval '1 minute'
+                  FROM quest_definitions WHERE code='FRUIT_DELIVERY_001'
+                """, run, target.playerId());
+        jdbc.update("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,created_at)
+                VALUES (?,?,100,100,'QUEST_REWARD',?,now()-interval '1 minute')
+                """, UUID.randomUUID(), target.playerId(), run);
+
+        Res restarted = fx().call(admin, "POST",
+                "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
+                Map.of("chapter", 2, "reason", "이전 활동 기준 시각 검증"));
+        assertThat(restarted.status()).isEqualTo(200);
+
+        storyProgression.reconcile(target.playerId());
+        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("TRY_DELIVERY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_step_completions WHERE player_id=? AND step_code='TRY_DELIVERY'",
+                Integer.class, target.playerId())).isZero();
+    }
+
+    // Value: protects=Old discoveries cannot complete chapter 6 and revisits can qualify; fails_when=the restart cutoff is ignored or rediscovery stays permanently deduplicated; why_new=chapter 6 uses durable discovery rows unlike economic evidence; seam=none; no_claim=NPC reveal stands in for physical revisit
+    @Test
+    void chapterSixRequiresDiscoveriesAfterRestartAndAllowsRevisits() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        prepareAtChapterSix(target.playerId());
+        List<String> places = List.of("gwanghwamun", "gyeongbok", "cheonggye", "namsan", "license", "cardealer");
+        places.forEach(place -> jdbc.update("""
+                INSERT INTO player_place_discoveries(player_id,place_code,discovery_source,source_ref,discovered_at)
+                VALUES (?,?,'VISIT','OLD_ACTIVITY',now()-interval '1 day')
+                ON CONFLICT(player_id,place_code) DO UPDATE SET discovered_at=EXCLUDED.discovered_at
+                """, target.playerId(), place));
+
+        Res restarted = fx().call(admin, "POST",
+                "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
+                Map.of("chapter", 6, "reason", "6차 탐험 기준 시각 검증"));
+        assertThat(restarted.status()).isEqualTo(200);
+        jdbc.update("""
+                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code)
+                VALUES (?,1,6,'COMBINE_CLUES')
+                """, target.playerId());
+
+        storyProgression.reconcile(target.playerId());
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("ACTIVE");
+
+        places.forEach(place -> placeDiscovery.revealFromNpc(target.playerId(), place, "qa-revisit"));
+        storyProgression.reconcile(target.playerId());
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("COMPLETED");
+    }
+
+    private void prepareAtChapterSix(UUID playerId) {
+        jdbc.update("""
+                UPDATE main_story_progress SET status='PAUSED',current_chapter=6,max_reached_chapter=6,
+                       current_step='COMBINE_CLUES',consecutive_failures=4,assist_level=2,
+                       started_at=now()-interval '1 day',completed_at=NULL WHERE player_id=?
+                """, playerId);
+        for (int chapter : List.of(2, 3, 4, 6)) {
+            jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,?,?) ON CONFLICT DO NOTHING",
+                    playerId, chapter, "QA_STEP_" + chapter);
+            jdbc.update("INSERT INTO main_story_completion_acknowledgements(player_id,story_version,chapter) VALUES (?,1,?) ON CONFLICT DO NOTHING",
+                    playerId, chapter);
+        }
+    }
+
+    private UUID insertAsset(UUID playerId, String type) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,?,?,'ACTIVE')",
+                id, type, playerId);
+        return id;
+    }
+}
