@@ -13,7 +13,7 @@ let titles = new Map(), loadedAt = 0, loading = null;
 function refresh() {
   if (loading || performance.now() - loadedAt < REFRESH_MS && loadedAt) return;
   loading = call('GET', '/racing/public/titles', null, null, 8000)
-    .then((rows) => { titles = new Map((rows || []).map((r) => [r.nickname, { text: r.title, color: r.color, colorTarget: r.colorTarget || 'TITLE', custom: !!r.custom, chosen: !!r.chosen }])); })
+    .then((rows) => { titles = new Map((rows || []).map((r) => [r.nickname, { text: r.title, color: r.color, colorTarget: r.colorTarget || 'TITLE', effect: r.effect || 'NONE', custom: !!r.custom, chosen: !!r.chosen }])); })
     .catch(() => {})
     .finally(() => { loadedAt = performance.now(); loading = null; });
 }
