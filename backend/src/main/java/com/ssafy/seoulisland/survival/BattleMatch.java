@@ -126,7 +126,7 @@ final class BattleMatch {
         else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
     }
     UUID nextHost(){return players.values().stream().filter(p->!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.left).map(p->p.id).findFirst().orElse(null));}
-    synchronized void ready(UUID id,boolean ready){Fighter p=member(id);require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 준비를 바꿀 수 있어요");p.ready=ready;rosterVersion++;}
+    synchronized void ready(UUID id,boolean ready){Fighter p=member(id);require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 준비를 바꿀 수 있어요");if(p.ready!=ready){p.ready=ready;rosterVersion++;}}
     boolean canStart(){return phase.equals("waiting")&&players.size()>=4&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!lobbyMode.equals("custom")||p.ready));}
     String startReason(){
         if(!phase.equals("waiting"))return "이미 시작한 경기예요";

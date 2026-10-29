@@ -96,6 +96,16 @@ class BattlePersistenceLifecycleTest {
             service.tickAt(5_000);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id);
         }finally{release.countDown();service.close();}
     }
+    @Test void repeatedReadyDoesNotCancelPendingStart()throws Exception{
+        BattleStore store=mock(BattleStore.class);BattleService service=new BattleService(store,mapper);BattleMatch r=lobby(service);
+        CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
+        doAnswer(call->{entered.countDown();release.await();return null;}).when(store).startedSnapshot(any());
+        try{
+            var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();
+            r.ready(r.host,true);release.countDown();activate(service,start,5_000);
+            assertThat(r.phase).isEqualTo("countdown");verify(store,never()).aborted(r.id);
+        }finally{release.countDown();service.close();}
+    }
     @Test void readinessChangesAfterCommitAreCheckedAgainAtActivation()throws Exception{
         BattleStore store=mock(BattleStore.class);BattleService service=new BattleService(store,mapper);BattleMatch r=lobby(service),barrier=lobby(service);
         CountDownLatch nextEntered=new CountDownLatch(1),release=new CountDownLatch(1);
