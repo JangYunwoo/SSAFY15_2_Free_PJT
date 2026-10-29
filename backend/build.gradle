@@ -67,6 +67,12 @@ tasks.named('test') {
     maxHeapSize = '768m'
 }
 
+tasks.withType(Test).configureEach {
+    // 멈춘 테스트 하나가 전체 로컬/CI 실행을 붙잡지 않도록 메서드와 작업 모두 상한을 둔다.
+    systemProperty 'junit.jupiter.execution.timeout.test.method.default', '2 m'
+    timeout = java.time.Duration.ofMinutes(20)
+}
+
 tasks.register('postgresTest', Test) {
     description = '실제 PostgreSQL에서 인증·퀘스트·동시성 통합 테스트'
     group = 'verification'
