@@ -270,8 +270,8 @@ function buildTrackMeshes(world, S) {
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
     world.bridgePiers?.push({ x: p.x, z: p.z, r: 0.3 });
   }
-  // 걸어서 고가 비탈을 뚫고 지나가지 않게 (고가 밑 도로는 비워 둠 · 높은 고가 밑은 기둥만 막음)
-  for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r });
+  // 고가 비탈·기둥은 차만 막음 · 사람은 기찻길을 언제나 걸어서 건넘 (비탈과 건물 사이에 끼어 못 나오던 문제)
+  for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r, vehicle: true });
 }
 
 

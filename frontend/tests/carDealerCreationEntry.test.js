@@ -9,11 +9,11 @@ const storyCard = readFileSync(new URL('../src/components/MainStoryCard.jsx', im
 const story = readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8');
 
 // Value: protects=both the phase-three CTA and dealership door lead to the immediate drawing entry; fails_when=either route opens a remote garage or non-drawing tab; why_new=entryTab tests cover tab choice but not the story and world wiring; seam=none; no_claim=live Three.js transition timing
-test('자동차 매장에 들어가면 그림을 그릴 수 있는 차고를 바로 연다', () => {
+test('자동차 매장에 들어가도 그림판은 바로 열지 않고 부릉 사장에게 말을 걸면 연다', () => {
   assert.match(storyCard, /currentStep === 'CREATE_FIRST_VEHICLE'\) return engine\?\.guideMainStoryJob\?\.\('car_dealer'\)/);
   assert.match(engine, /b\.action === 'main_story_create_vehicle'[\s\S]*await guideMainStoryJob\('car_dealer'\)/);
-  assert.match(story, /CREATE_FIRST_VEHICLE: '자동차 매장에 들어가면 그림판이 바로 열려/);
-  assert.match(engine, /door\.shop === 'cardealer'\) openGarage\('draw', 'showroom'\)/);
+  assert.match(story, /CREATE_FIRST_VEHICLE: '자동차 매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려/);
+  assert.doesNotMatch(engine, /door\.shop === 'cardealer'\) openGarage\('draw', 'showroom'\)/);
   assert.match(engine, /interior\.info\.panel === 'cardealer'[\s\S]*openGarage\('draw', 'showroom'\)/);
   assert.match(engine, /const dealer = from === 'dealer' \|\| from === 'showroom'/);
   assert.match(engine, /directDraw: showroom/);
