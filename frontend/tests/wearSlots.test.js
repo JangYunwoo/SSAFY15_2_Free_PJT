@@ -14,7 +14,7 @@ const wearables = CATALOG.items.filter((it) => SLOTS.includes(it.slot));
 const look = (patch) => ({ ...defaultLook(), ...patch });
 
 test('옷 부위: 상의 · 하의 · 한벌옷 · 니트 · 아우터 · 목 소품 · 모자 · 얼굴 · 등 소품 (기존 옷은 새 부위로)', () => {
-  assert.deepEqual(SLOTS, ['top', 'bottom', 'belt', 'onepiece', 'knit', 'outer', 'stocking', 'socks', 'shoes', 'hat', 'faceAcc', 'faceDeco', 'neckAcc', 'bag', 'backAcc']);
+  assert.deepEqual(SLOTS, ['top', 'bottom', 'belt', 'onepiece', 'knit', 'outer', 'stocking', 'socks', 'shoes', 'hat', 'faceAcc', 'faceDeco', 'neckAcc', 'bag', 'backAcc', 'handAcc']);
   const slot = (id) => CUSTOM_ITEMS[id].slot;
   assert.equal(slot('hoodie_yellow'), 'top');
   assert.equal(slot('stripe_navy'), 'top');

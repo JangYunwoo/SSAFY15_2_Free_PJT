@@ -10,13 +10,13 @@ export const slotItems = (slot) => catalog.items.filter((item) => item.slot === 
 //  모자 부위 머리띠는 머리카락을 누르지 않고 위에 얹음 · 신발 부위 롱부츠는 종아리까지 (양말 끝이 부츠 위로 · 긴바지는 부츠를 덮음)
 export const WEAR_SLOTS = [
   ['top', '상의'], ['bottom', '하의'], ['belt', '벨트'], ['onepiece', '한벌옷'], ['knit', '니트/스웨터'], ['outer', '아우터'], ['stocking', '스타킹'], ['socks', '양말'], ['shoes', '신발'],
-  ['hat', '모자'], ['faceAcc', '얼굴 소품'], ['faceDeco', '얼굴 꾸밈'], ['neckAcc', '목 소품'], ['bag', '가방'], ['backAcc', '등 소품'],
+  ['hat', '모자'], ['faceAcc', '얼굴 소품'], ['faceDeco', '얼굴 꾸밈'], ['neckAcc', '목 소품'], ['bag', '가방'], ['backAcc', '등 소품'], ['handAcc', '손 소품'],
 ];
 export const EQUIPMENT = [...WEAR_SLOTS, ['hairItem', '헤어'], ['browItem', '눈썹'], ['eyeItem', '눈'], ['noseItem', '코'], ['mouthItem', '입'], ['cheekItem', '볼']];
 // 벗으면 돌아가는 값 (상의 = 기본 티셔츠 · 하의 = 기본 청바지 · 나머지는 안 입음)
 // 상점 아이콘에서 그 아이템이 다 보이게 같이 입힐 옷: 벨트는 크롭 상의 아래로만 보이고, 롱부츠는 긴바지를 입으면 목이 바지 속
 export const iconBase = (item) => (item.slot === 'belt' ? { top: 'crop_tee_white' } : item.style === 'longboots' ? { bottom: 'shorts_denim_dark' } : {});
-export const BARE = { top: 'tee', bottom: 'pants', belt: 'none', onepiece: 'none', knit: 'none', outer: 'none', stocking: 'none', socks: 'none', shoes: 'none', bag: 'none', neckAcc: 'none', hat: 'none', faceAcc: 'none', faceDeco: 'none', backAcc: 'none', hairItem: 'none', browItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', cheekItem: 'none' };
+export const BARE = { top: 'tee', bottom: 'pants', belt: 'none', onepiece: 'none', knit: 'none', outer: 'none', stocking: 'none', socks: 'none', shoes: 'none', bag: 'none', neckAcc: 'none', hat: 'none', faceAcc: 'none', faceDeco: 'none', backAcc: 'none', handAcc: 'none', hairItem: 'none', browItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none', cheekItem: 'none' };
 // 한 부위를 입을 때 같이 바뀌는 것 (서버 CustomizationService.exclusive 와 같은 규칙)
 //  한벌옷을 입으면 상의 · 하의를 벗고, 상의나 하의를 입으면 한벌옷을 벗음 (기본 옷으로 벗을 때는 그 부위만)
 //  전신 코스튬을 입으면 니트 · 아우터 · 모자 · 양말 · 신발도 벗고, 그중 하나를 입으면 입고 있던 코스튬(look.onepiece)을 벗음

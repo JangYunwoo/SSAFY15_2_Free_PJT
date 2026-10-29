@@ -6,4 +6,6 @@ export const LOOKS = {
   bomberGreen: { hat: 'cap_green', faceDeco: 'bandage_both', outer: 'bomber_green', top: 'knit_cable_red', bottom: 'jeans_ripped_charcoal', shoes: 'shoes_low_gray', hairStyle: 'short', hair: '#8f9196' },
   // 동글 마커 수염: 얼굴을 크게 (앞 · 뒤 · 옆) · 참고 사진처럼 검은 단발
   'preview-acc-marker-mustache': { view: 'face', faceDeco: 'mustache_marker', hairStyle: 'bob', hair: '#1f1d1f' },
+  // 곰돌이 귀 후드 · 라벤더 스트라이프 원피스 · 크리스탈 펜던트 · 테디베어 · 화이트 니삭스 (재사용) · 베이지 앵클부츠
+  teddyHood: { hat: 'hood_bear_gray', onepiece: 'dress_stripe_lavender', neckAcc: 'necklace_crystal_pendant', socks: 'socks_white_knee', shoes: 'shoes_bootie_beige', handAcc: 'doll_teddy_beige', hairStyle: 'bob', hair: '#2e2433' },
 };
