@@ -103,11 +103,40 @@ class PlayerReportApiTest {
         var id = UUID.randomUUID();
         var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(author.playerId(), "m-fallback", "검증주민", "world", "ㅅㅂ", System.currentTimeMillis());
         automaticReports.report(id, line, "**");
+        assertThat(jdbc.queryForObject("SELECT status FROM player_reports WHERE id = ?", String.class, id)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sanctions WHERE report_id = ?", Integer.class, id)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE target_id = ?", Integer.class, id.toString())).isZero();
         var evidence = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?", String.class, id));
         assertThat(evidence.path("moderation").path("provider").asString()).isEqualTo("PROFANITY");
         assertThat(evidence.path("moderation").path("basis").asString()).isEqualTo("PROFANITY_RULE");
+        assertThat(evidence.path("moderation").path("messageId").asString()).isEqualTo(id.toString());
         assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo("ㅅㅂ");
         assertThat(evidence.path("publicChat").get(0).path("text").asString()).isEqualTo("**");
+    }
+
+    @Test
+    void adminCanResolveProfanityReportWithWarning() {
+        var author = fx().member();
+        var admin = fx().admin();
+        var id = UUID.randomUUID();
+        var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(
+                author.playerId(), "m-warning", "경고대상", "world", "ㅅㅂ", System.currentTimeMillis());
+        automaticReports.report(id, line, "**");
+
+        Res done = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id + "/resolve",
+                Map.of("action", "WARNING", "reason", "관리자 확인 후 경고"));
+
+        assertThat(done.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM player_reports WHERE id = ?", String.class, id))
+                .isEqualTo("RESOLVED");
+        assertThat(jdbc.queryForObject("SELECT type FROM sanctions WHERE report_id = ?", String.class, id))
+                .isEqualTo("WARNING");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM admin_actions WHERE action = 'REPORT_RESOLVE' AND target_id = ?",
+                Integer.class, id.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM admin_actions WHERE action = 'SANCTION_ISSUE' AND target_id = ?",
+                Integer.class, author.playerId().toString())).isEqualTo(1);
     }
 
     @Test
