@@ -168,9 +168,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // DDP 북쪽 '내 집' 명소 건물을 지움 (부지가 시가지로): 잔디 칸 1890 → 1891 · 길가 장식 1023 → 1050개
   // 홍대 인형뽑기 부지를 코인노래방과 같은 5×4칸으로 (동쪽으로 1칸 · 잔디 1줄이 부지로): 잔디 칸 1891 그대로 · 길가 장식 1050 → 1073개 (같은 시드 차례가 밀려 남쪽 배치가 다시 섞임)
   // 논현 가구점 서쪽 길 건너 빈 잔디에 논현 홈데코 (6×7칸 · 문 앞은 잔디 그대로): 잔디 칸 1891 → 1889 · 길가 장식 1073 → 1064개
-  assert.equal(seeded, 1889);
-  assert.equal(props.length, 1064);
-  assert.equal((h >>> 0).toString(16), 'fcf4e1a6');
+  // 명동 가게 거리(8×5칸)를 관광안내소 부스 하나(4×3칸)로 줄이고 둘레에 화단 · 벤치 · 가로등: 잔디 칸 1889 → 1891 · 길가 장식 1064 → 1040개
+  assert.equal(seeded, 1891);
+  assert.equal(props.length, 1040);
+  assert.equal((h >>> 0).toString(16), '3f9c4870');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
