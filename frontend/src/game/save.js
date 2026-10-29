@@ -10,11 +10,10 @@ import { call, newKey } from '../api/v1.js';
 import { gameApi } from '../api/gameApi.js';
 import { MinigameTickets } from './minigameTickets.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
-import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
+import { isFree } from '../data/catalog.js';
 import { prefs } from './prefs.js';
 import { ui, toast } from './ui.js';
 import { customizationApi } from '../api/customizationApi.js';
-import { CLINIC_PARTS, clinicItem } from '../data/customization.js';
 
 const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 냥을 모아 주세요.';
 const SUBMIT_FAILED = '이번 판 기록을 서버에 보내지 못했어요. 잠시 뒤 다시 해 주세요.';
@@ -314,32 +313,10 @@ export class Save {
     return this.memberAction(`drawn-top:${creationId}`, (key) => customizationApi.applyDrawnTop(creationId, this.customRevision, key));
   }
   owned(id) { return isFree(id) ? 1 : (this.data.inventory[id] || 0); }
-  inUse(id) {
-    const it = ITEMS[id]; if (!it) return 0;
-    if (it.kind === 'furniture') return this.data.house.filter((h) => h.itemId === id).length;
-    return this.data.look[it.kind] === id ? 1 : 0;
-  }
   // 서버가 거절하면 { ok:false, message }, 성공하면 { ok:true }
-  async trade(local) {
-    if (this.member) return { ok: false, message: LIMITED };
-    const msg = local();
-    this.publish();
-    return msg ? { ok: false, message: msg } : { ok: true };
-  }
   buy(itemId, count = 1) {
-    if (this.member) return this.memberAction(`buy:${itemId}:${count}`, (key) => customizationApi.buy(itemId, count, key));
-    const it = ITEMS[itemId], d = this.data;
-    return this.trade(() => {
-      if (it.price * count > d.coins) return '냥이 모자라요';
-      d.coins -= it.price * count; d.inventory[itemId] = (d.inventory[itemId] || 0) + count; return null;
-    });
-  }
-  sell(itemId, count = 1) {
-    const it = ITEMS[itemId], d = this.data;
-    return this.trade(() => {
-      if ((d.inventory[itemId] || 0) - this.inUse(itemId) < count) return this.inUse(itemId) ? (it.kind === 'furniture' ? '집에 놓인 가구는 팔 수 없어요. 먼저 치워 주세요' : '입고 있는 옷은 팔 수 없어요') : '가진 물건이 모자라요';
-      d.inventory[itemId] -= count; d.coins += sellPrice(it) * count; return null;
-    });
+    if (!this.member) return Promise.resolve({ ok: false, message: '로그인해 주세요.' });
+    return this.memberAction(`buy:${itemId}:${count}`, (key) => customizationApi.buy(itemId, count, key));
   }
   // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 냥이 모자라면 서버가 아무것도 안 바꾸고 부족한 냥을 알려 줌
   checkout(outfit) {
@@ -352,39 +329,18 @@ export class Save {
       return result;
     });
   }
-  // service: wear(무료) · clinic(얼굴) · salon(머리)
+  // 회원 옷 입기 (service = wear) · 서버가 가진 아이템인지 확인
   changeLook(patch, service) {
     const d = this.data;
-    if (this.member) {
-      const entries = Object.entries(patch);
-      if (entries.length !== 1 || service !== 'wear') return { ok: false, message: '상점에서 아이템을 구매한 뒤 장착해 주세요.' };
-      const [slot, itemId] = entries[0];
-      return this.memberAction(`equip:${slot}:${itemId}`, (key) => customizationApi.equip(slot, itemId, key)).then((result) => {
-        if (result.ok && (slot === 'top' || slot === 'onepiece')) { // 그려 입던 앞판(반팔 티)은 다른 윗옷 · 한벌옷을 입으면 벗음
-          this.printLook = null; d.look = { ...this.customLook }; this.store('look'); this.publish();
-        }
-        return result;
-      });
-    }
-    return this.trade(() => {
-      let cost = 0;
-      // 성형외과(손님): 바뀐 눈썹 · 눈 · 코 · 입 · 볼마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서)
-      if (service === 'clinic') {
-        for (const [, k] of CLINIC_PARTS) {
-          if (!(k in patch) || patch[k] === d.look[k] || (k === 'nose' && patch[k] === 'base')) continue;
-          const it = clinicItem(k, patch[k]);
-          if (!it) return '성형외과에서 고를 수 없는 모양이에요';
-          cost += it.price;
-        }
+    if (!this.member) return Promise.resolve({ ok: false, message: '로그인해 주세요.' });
+    const entries = Object.entries(patch);
+    if (entries.length !== 1 || service !== 'wear') return Promise.resolve({ ok: false, message: '상점에서 아이템을 구매한 뒤 장착해 주세요.' });
+    const [slot, itemId] = entries[0];
+    return this.memberAction(`equip:${slot}:${itemId}`, (key) => customizationApi.equip(slot, itemId, key)).then((result) => {
+      if (result.ok && (slot === 'top' || slot === 'onepiece')) { // 그려 입던 앞판(반팔 티)은 다른 윗옷 · 한벌옷을 입으면 벗음
+        this.printLook = null; d.look = { ...this.customLook }; this.store('look'); this.publish();
       }
-      if (service === 'salon') {
-        if ('hairStyle' in patch && patch.hairStyle !== d.look.hairStyle) cost += SERVICES.hair.price;
-        const ck = d.look.type === 'human' ? 'hair' : 'fur';
-        if (ck in patch && patch[ck] !== d.look[ck]) cost += SERVICES.dye.price;
-      }
-      if (service === 'wear' && Object.entries(patch).some(([, id]) => !this.owned(id))) return '가지고 있지 않은 옷이에요';
-      if (cost > d.coins) return '냥이 모자라요';
-      d.coins -= cost; d.look = wearing(d.look, patch); return null;
+      return result;
     });
   }
   // 👕 옷장: 기본 모습 무료로 바꾸기 (얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색)

@@ -4563,7 +4563,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
       } catch (e) { sfx.miss(); toast(e.message); }
     },
-    async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
     // 👗 피팅룸: 입어 본 착장을 한 번에 사고 입기
     async checkout(outfit) {
       const r = await save.checkout(outfit);
@@ -4573,7 +4572,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
-      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
+      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast('갈아입었어요!'); }
       else { sfx.miss(); toast(r.message); }
       return r;
     },
