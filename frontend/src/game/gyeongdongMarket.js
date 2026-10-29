@@ -382,7 +382,8 @@ export function buildGyeongdongMarket(ctx) {
   ctx.M.box(0.06, 0.4, 0.06, WOOD_DARK, -6.3, 0.2, -1.95);
   P.stalls.forEach((stall) => addMerchant(ctx, stall));
   // 과일 받기 (도토리): 입구 안쪽 남쪽 · 돌아오는 자리는 그 앞
-  mini('fruit', '과일 받기 시작', -6.6, 2.2, -6.0, 1.6, 1.55); // 도토리는 이 둘레 빈자리에 섬 (보리 자리와 겹치지 않게 입구 쪽)
+  mini('fruit', '과일 받기 시작', -6.6, 2.2, -6.0, 1.6, 2.0); // 도토리는 이 둘레 빈자리에 섬 (보리 자리와 겹치지 않게 입구 쪽)
+  world.interactables.at(-1).interactionAtHost = true; // 판정 중심은 입구가 아닌 실제 도토리 자리
   sign('농부의마켓', '농부의마켓 (동대문구)', ['청과·채소·건어물·떡·꽃·잡화 노점이 광장을 빙 둘러선 야외 시장이에요.', '가운데 분수는 꽃 화단이 둘러싸고 있어요. 통로를 따라 들어가 분수 가장자리에 걸터앉아 쉬어 가요.', '저녁이면 전구줄과 화단 가로등이 따뜻하게 켜져요.'], P.entrance.x, 0);
   // 청과상 보리는 서버 좌표(청과 노점 앞)에 · 서버를 불러오기 전에도 같은 자리
   world.gyeongdongQuestSpot = { x: l.x + P.fruitSeller[0] * s, z: l.z + P.fruitSeller[1] * s };
