@@ -294,7 +294,7 @@
 .game-intro .btn-row { flex-wrap: wrap; }
 .game-intro .btn small { display: block; font-size: 11px; font-weight: 400; margin-top: 3px; }
 .gi-foot { margin: 10px 0 0; font-size: 11px; opacity: .8; }
-/* 손 인식 보상 ×4 · 메인 스토리 미니게임 미션 (카메라 필수) */
+/* 손 인식 보상 ×4 · 메인 스토리 미니게임 미션 (카메라 권장 · 키보드도 인정) */
 .gi-bonus { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #d6336c; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
 .gi-mission { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: #fff3bf; color: #5c3d00; font-size: 13px; line-height: 1.5; word-break: keep-all; }
 .game-intro .btn[disabled] { opacity: .45; cursor: not-allowed; }
