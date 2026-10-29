@@ -2090,6 +2090,16 @@
       "kind": "hair"
     },
     {
+      "id": "hair_twintail",
+      "name": "일자뱅 양갈래",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "twintail"
+      },
+      "price": 300,
+      "kind": "hair"
+    },
+    {
       "id": "eyes_sparkle",
       "name": "별빛 눈",
       "slot": "eyeItem",
