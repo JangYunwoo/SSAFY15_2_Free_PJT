@@ -38,7 +38,7 @@ const COPY = {
   COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
   RECEIVE_FIRST_VEHICLE: '첫 레이스 보상인 거래 불가 중고차를 확인해 보자.',
   BUY_FIRST_HOME: '이제 서울에 정착할 차례야. 작은 집을 직접 구매해 봐.',
-  PLACE_FIRST_FURNITURE: '내 집에 들어가 가구를 하나 배치해 봐.',
+  PLACE_FIRST_FURNITURE: '논현 가구점에서 가구를 하나 사서 내 집에 배치해 봐. 길 안내를 따라가면 돼.',
   INVITE_NPC_HOME: '집에서 초대 코드를 만들어 친구를 초대할 준비를 해 봐.',
   TALK_WITH_AI_NPC: '김싸피가 아닌 AI 주민에게 궁금한 것을 직접 묻고, 주민의 대답을 끝까지 확인해 봐.',
   BUILD_NPC_AFFECTION: '주민 부탁을 하나 완료해 친밀도를 쌓아 봐.',
