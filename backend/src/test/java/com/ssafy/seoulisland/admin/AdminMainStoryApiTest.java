@@ -100,6 +100,15 @@ class AdminMainStoryApiTest {
                 target.playerId())).containsEntry("current_chapter", 5).containsEntry("current_step", "CREATE_2D_DESIGN")
                 .containsEntry("max_reached_chapter", 5).containsEntry("status", "ACTIVE");
 
+        // 6차까지 모두 켜면(chapter 7) 전체 완료 · 다시 2차를 끄면 2차 처음으로
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 7, "reason", "전부 켜기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,status,max_reached_chapter FROM main_story_progress WHERE player_id=?",
+                target.playerId())).containsEntry("current_chapter", 6).containsEntry("status", "COMPLETED").containsEntry("max_reached_chapter", 6);
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 2, "reason", "2차 끄기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,current_step,status FROM main_story_progress WHERE player_id=?",
+                target.playerId())).containsEntry("current_chapter", 2).containsEntry("current_step", "TRY_DELIVERY").containsEntry("status", "ACTIVE");
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 8, "reason", "범위 밖")).status()).isEqualTo(400);
+
         // 메인 미션 끄기 · 켜기
         assertThat(fx().call(admin, "PUT", statusPath, Map.of("active", false, "reason", "미션 끄기")).status()).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?", String.class, target.playerId())).isEqualTo("PAUSED");

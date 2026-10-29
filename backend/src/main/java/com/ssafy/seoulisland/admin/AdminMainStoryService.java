@@ -30,6 +30,8 @@ public class AdminMainStoryService {
         this.audit = audit;
     }
 
+    static final int ALL_CLEARED = 7;
+
     public record RestartRequest(Integer chapter, String reason) {}
     public record StatusRequest(Boolean active, String reason) {}
 
@@ -140,7 +142,8 @@ public class AdminMainStoryService {
 
     @Transactional
     public Map<String, Object> restart(UUID adminPlayerId, UUID playerId, RestartRequest input, String ip) {
-        if (input == null || input.chapter() == null || !START_STEPS.containsKey(input.chapter())) {
+        // chapter 7 = 1~6차 모두 깬 상태 (관리자 ON/OFF 스위치에서 6차를 켤 때)
+        if (input == null || input.chapter() == null || (!START_STEPS.containsKey(input.chapter()) && input.chapter() != ALL_CLEARED)) {
             throw new ApiProblem(400, "INVALID_STORY_CHAPTER", "재시작 차수는 1~6 중에서 선택해 주세요.");
         }
         String reason = input.reason() == null ? "" : input.reason().strip();
@@ -182,7 +185,13 @@ public class AdminMainStoryService {
                     """).param(playerId).update();
         }
 
-        Instant restartedAt = db.sql("""
+        Instant restartedAt = chapter == ALL_CLEARED ? db.sql("""
+                UPDATE main_story_progress
+                   SET status='COMPLETED',current_chapter=6,current_step='COMPLETED',consecutive_failures=0,assist_level=0,
+                       max_reached_chapter=6,completed_at=now(),updated_at=now()
+                 WHERE player_id=? RETURNING started_at
+                """).param(playerId).query((rs, n) -> rs.getTimestamp(1).toInstant()).single()
+                : db.sql("""
                 UPDATE main_story_progress
                    SET status='ACTIVE',current_chapter=?,current_step=?,consecutive_failures=0,assist_level=0,
                        max_reached_chapter=GREATEST(max_reached_chapter,?),

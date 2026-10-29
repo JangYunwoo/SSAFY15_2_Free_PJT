@@ -10,6 +10,7 @@ import OnlinePlayers from './OnlinePlayers.jsx';
 import MainStoryFunnel from './MainStoryFunnel.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
+import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
 
 // ============================================================
 //  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -507,13 +508,14 @@ function PlayerDetail({ id, api }) {
 }
 
 const STORY_CHAPTERS = [
-  [1, '1차 켜기 · 서울 상경'],
-  [2, '2차 켜기 · 첫 생업'],
-  [3, '3차 켜기 · 첫 자동차'],
-  [4, '4차 켜기 · 첫 집'],
-  [5, '5차 켜기 · 2D 디자인'],
-  [6, '6차 켜기 · 단서 결합'],
+  [1, '서울 상경'],
+  [2, '첫 생업'],
+  [3, '첫 자동차'],
+  [4, '첫 집'],
+  [5, '2D 디자인'],
+  [6, '단서 결합'],
 ];
+
 
 function MainStoryManagement({ player, api, onDone }) {
   const story = player.mainStory;
@@ -522,15 +524,20 @@ function MainStoryManagement({ player, api, onDone }) {
   const [msg, setMsg] = useState('');
   if (!story) return <section className="story-admin"><h3>메인 미션 진척도 관리</h3><p className="muted">메인 스토리 진행 기록이 없습니다.</p></section>;
 
-  const restart = (chapter, label) => {
+  const cleared = clearedChapters(story);
+  const toggleChapter = (chapter) => {
     const reasonText = reason.trim();
     if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
-    if (!window.confirm(`${player.nickname} 님의 메인 스토리를 ${chapter}차 처음으로 켤까요?\n${chapter}차 이후 완료 기록은 지워지고, 건너뛴 차수 보상은 주지 않아요. 이미 받은 보상과 자산은 유지됩니다.`)) return;
+    const on = chapter > cleared;
+    const target = chapterToggleTarget(cleared, chapter);
+    const what = on ? `1~${chapter}차를 깬 상태(ON)로 켤까요?\n${target === 7 ? '메인 스토리 전체 완료' : `${target}차 처음`}으로 이동해요.`
+      : `${chapter}~6차를 안 깬 상태(OFF)로 끌까요?\n${chapter}차 처음으로 돌아가고, ${chapter}차부터의 완료 기록은 지워져요.`;
+    if (!window.confirm(`${player.nickname} 님: ${what}\n건너뛴 차수 보상은 주지 않고, 이미 받은 보상과 자산은 유지됩니다.`)) return;
     setBusy(true); setMsg('');
-    api.restartMainStory(player.id, chapter, reasonText)
-      .then((result) => {
+    api.restartMainStory(player.id, target, reasonText)
+      .then(() => {
         setReason('');
-        setMsg(`${label}: ${chapter}차 처음으로 켰습니다. 완료 기록 ${result.deletedCompletionRecords}건을 정리했습니다.`);
+        setMsg(on ? `1~${chapter}차를 켰습니다.` : `${chapter}~6차를 껐습니다.`);
         return onDone?.();
       })
       .catch((e) => setMsg(why(e)))
@@ -564,15 +571,20 @@ function MainStoryManagement({ player, api, onDone }) {
         <input value={reason} maxLength={500} disabled={busy} placeholder="예: 3차 자동차 흐름 QA 재검증"
           onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
       </label>
-      <div className="story-restart-actions">
-        {STORY_CHAPTERS.map(([chapter, label]) => (
-          <button key={chapter} type="button" className={chapter === 3 ? 'danger' : 'ghost'}
-            disabled={busy} onClick={() => restart(chapter, label)}>
-            {label}
-          </button>
-        ))}
+      <p className="story-cleared-now">지금: <b>{cleared === 6 ? '1~6차 모두 깸 (완료)' : cleared === 0 ? '깬 차수 없음 · 1차 진행 중' : `1~${cleared}차 깸 · ${cleared + 1}차 진행 중`}</b></p>
+      <div className="story-chapter-switches" role="group" aria-label="메인 스토리 차수 ON/OFF">
+        {STORY_CHAPTERS.map(([chapter, label]) => {
+          const on = chapter <= cleared;
+          return (
+            <button key={chapter} type="button" role="switch" aria-checked={on} className={`story-switch${on ? ' on' : ''}`}
+              disabled={busy} onClick={() => toggleChapter(chapter)}>
+              <span className="story-switch-name"><b>{chapter}차</b> {label}</span>
+              <span className="story-switch-state">{on ? 'ON · 깸' : 'OFF'}</span>
+            </button>
+          );
+        })}
       </div>
-      <small className="muted">아직 도달하지 않은 차수도 바로 켤 수 있어요 (건너뛴 차수 보상은 주지 않음). 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
+      <small className="muted">ON = 깬 차수. 6차를 켜면 1~6차가 모두 켜지고, 2차를 끄면 2~6차가 모두 꺼져요 (2차 처음으로). 건너뛴 차수 보상은 주지 않고, 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
       {msg && <p role="status" className="muted">{msg}</p>}
     </section>
   );

@@ -109,7 +109,8 @@ test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 ·
   assert.match(source, /메인 미션 진척도 관리/);
   assert.match(source, /현재 차수/);
   assert.match(source, /현재 단계 코드/);
-  assert.match(source, /3차 켜기 · 첫 자동차/);
+  assert.match(source, /role="switch"/);
+  assert.match(source, /ON · 깸/);
   assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);
   assert.match(source, /메인 미션 끄기/);
   assert.match(source, /window\.confirm/);
@@ -164,4 +165,15 @@ test('운영 요약: 처리할 문제와 이동할 화면을 쉬운 말로 만�
 test('꺾은선: 가장 큰 값이 위, 0 은 아래', () => {
   assert.equal(linePath([], 100, 50), '');
   assert.equal(linePath([0, 10], 100, 50, 0), 'M0.0,50.0 L100.0,0.0');
+});
+
+test('차수 ON/OFF: N을 켜면 1~N 모두 ON, N을 끄면 N~6 모두 OFF', async () => {
+  const { clearedChapters, chapterToggleTarget } = await import('../admin/storyChapters.js');
+  assert.equal(clearedChapters({ status: 'ACTIVE', currentChapter: 1 }), 0);
+  assert.equal(clearedChapters({ status: 'ACTIVE', currentChapter: 3 }), 2);
+  assert.equal(clearedChapters({ status: 'COMPLETED', currentChapter: 6 }), 6);
+  assert.equal(chapterToggleTarget(0, 6), 7, '6을 켜면 전부 깬 상태');
+  assert.equal(chapterToggleTarget(6, 2), 2, '2를 끄면 2차 처음으로 (3~6도 OFF)');
+  assert.equal(chapterToggleTarget(2, 4), 5, '4를 켜면 1~4 ON · 5차 처음');
+  assert.equal(chapterToggleTarget(2, 2), 2);
 });
