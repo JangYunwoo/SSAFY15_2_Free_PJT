@@ -11,7 +11,7 @@
 // ============================================================
 import { geo, NX, NZ, HX, HZ, T, WK, ZN, isMovingSurface } from './mapConst.js';
 import { rasterizeRoad } from './roadData.js';
-import { selfCrossings, surfacesNearSample, PORTAL_H, STREAM_H } from './railPlan.js';
+import { selfCrossings, surfacesNearSample, PORTAL_H, STREAM_H, WALK_HEAD } from './railPlan.js';
 import { BRIDGE_H, PIER_R, PIER_BANK_GAP } from './bridgePiers.js';
 import { RESIDENCES, residenceLotBounds } from '../data/residences.js';
 import { HAN_PARKS } from './hanParks.js';
@@ -316,6 +316,11 @@ export function tramHeights(m, samples, surface) {
     return stream(s.x, s.z) ? STREAM_H : 0;
   });
   for (let i = 0; i < N; i++) if (samples[i].han) for (let d = -BANK; d <= BANK; d++) top[(i + d + N) % N] = Math.max(top[(i + d + N) % N], BRIDGE_H);
+  // 홍대 코인노래방 앞 강변 도로: 다리 하단이 보행자의 머리보다 높아야 한다.
+  for (let i = 0; i < N; i++) {
+    const s = samples[i];
+    if (s.x >= -54 && s.x <= -49 && s.z >= 17 && s.z <= 23) top[i] = Math.max(top[i], WALK_HEAD + 0.32 + 0.07);
+  }
   for (let i = 0; i < N; i++) {
     let h = 0;
     for (let d = -RAMP; d <= RAMP; d++) { const v = top[(i + d + N) % N]; if (v) { const u = 1 - Math.abs(d) / (RAMP + 1); h = Math.max(h, v * u * u * (3 - 2 * u)); } }
