@@ -91,6 +91,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/vehicle-models").permitAll()
                         // 점검 · 공지 배너 (로그인 화면에서도 보여야 함)
                         .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
+                        // 게임 공지 기록 (로또 추첨 · 상점 새 물건): 손님도 폰에서 본다 (읽기 전용)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/notices").permitAll()
                         // 관리자 GitLab 로그인 (로그인 전에 부름)
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/**").permitAll()
                         // 다른 주민이 소환 중인 그린 탈것 몸통: 손님도 섬에서 그 차 모습을 같이 본다 (읽기 전용)

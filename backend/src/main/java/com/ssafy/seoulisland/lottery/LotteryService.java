@@ -56,9 +56,10 @@ public class LotteryService {
     private final int roundMinutes;
 
     private final com.ssafy.seoulisland.mail.MailService mail;
+    private final com.ssafy.seoulisland.notice.GameNoticeService notices;
 
     public LotteryService(JdbcClient db, BusinessOperations operations, JsonMapper json, PlatformTransactionManager txManager,
-            com.ssafy.seoulisland.mail.MailService mail,
+            com.ssafy.seoulisland.mail.MailService mail, com.ssafy.seoulisland.notice.GameNoticeService notices,
             @Value("${app.lottery.draw-time:21:00}") LocalTime drawTime,
             @Value("${app.lottery.zone:Asia/Seoul}") ZoneId zone,
             @Value("${app.lottery.round-minutes:1440}") int roundMinutes) {
@@ -67,6 +68,7 @@ public class LotteryService {
         this.operations = operations;
         this.json = json;
         this.mail = mail;
+        this.notices = notices;
         this.tx = new TransactionTemplate(txManager);
         this.clock = Clock.systemUTC();
         this.drawTime = drawTime;
@@ -296,6 +298,15 @@ public class LotteryService {
                         : "아쉽게도 " + c[0] + "장 모두 당첨되지 않았어요. 당첨 번호 " + numbers,
                     Map.of("roundNo", roundNo, "numbers", winning, "tickets", c[0], "won", c[1], "prize", prize), "lotto:" + id);
         });
+        // 📢 게임 공지 (같은 추첨 트랜잭션 · 회차마다 한 번): 섬에 있으면 바로, 없던 회원은 다음에 들어올 때 뜬다
+        StringBuilder result = new StringBuilder("당첨 번호 " + numbers);
+        for (LotteryRules.Tier t : split.tiers()) {
+            result.append(t.rank() == 1 ? " · " : ", ").append(t.rank()).append("등 ").append(t.winners()).append("명");
+        }
+        if (split.leftover() > 0) result.append(" · 남은 ").append(split.leftover()).append("냥은 다음 회차로 넘어가요");
+        notices.post(com.ssafy.seoulisland.notice.GameNoticeService.Kind.LOTTO, "로또 " + roundNo + "회 추첨 결과", result.toString(),
+                Map.of("roundNo", roundNo, "numbers", winning, "winners", split.tiers().stream().map(LotteryRules.Tier::winners).toList()),
+                "lotto:" + roundNo);
         return Optional.of(new Drawn(roundNo, winning, split));
     }
 
