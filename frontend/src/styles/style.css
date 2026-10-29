@@ -658,6 +658,16 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-unlock-preview li { padding: 10px 12px; border-radius: 12px; background: #f4edda; font-weight: 800; text-align: center; }
 .main-story-celebration-card .btn { min-width: 230px; margin-top: 8px; }
 .main-story-celebration-error { color: #a12635; font-weight: 800; }
+/* 장 끝 폰 보고: 김싸피 폰 메시지 모양 */
+.main-story-phone { padding: 0 22px 22px; border-color: #302746; text-align: left; }
+.main-story-phone-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0 -22px 4px; padding: 14px 22px; border-bottom: 2px solid #eadfc4; background: #302746; color: #fff; }
+.main-story-phone-head > span:last-child { display: grid; line-height: 1.2; }
+.main-story-phone-head small { color: #cfc7ea; font-size: 12px; }
+.main-story-phone-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #f0b83f; font-size: 20px; }
+.main-story-phone h2 { font-size: clamp(20px, 4vw, 26px); text-align: center; }
+.main-story-phone-chat { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.main-story-phone-chat li { justify-self: start; max-width: 88%; padding: 10px 14px; border-radius: 4px 18px 18px 18px; background: #fff; box-shadow: 0 2px 0 #eadfc4; line-height: 1.5; }
+.main-story-phone .btn { display: block; margin: 8px auto 0; }
 .main-story-side { display: grid; gap: 6px; margin-top: 10px; padding: 12px; border: 2px dashed #8c6bc0; border-radius: 14px; background: #f2ecff; color: #35294d; }
 .main-story-side > span { color: #6a4b9b; font-size: 11px; font-weight: 900; }
 .main-story-side > strong { font-size: 14px; }

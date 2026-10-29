@@ -14,15 +14,11 @@ export function minigameCopy(name) {
 
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글스울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
-  TOUR_GWANGHWAMUN: '우선 나랑 광화문광장을 한 바퀴 걸어 보자. 자유롭게 둘러본 뒤 다시 말을 걸어 줘.',
-  RETURN_AFTER_TOUR: '광화문 산책을 마쳤어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
+  TOUR_GWANGHWAMUN: '우선 나랑 광화문광장을 한 바퀴 걸어 보자. 한 바퀴 돌면 바로 다음 할 일을 알려 줄게.',
   OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 아직 가 보지 않은 곳은 회색이고, 직접 방문하면 선명하게 열려.',
-  RETURN_AFTER_MAP: '지도를 확인했어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
-  TALK_TO_LOCAL: '동글스울 주민 한 명에게 먼저 말을 걸어 봐. 대화를 마치고 내게 돌아오면 돼.',
-  RETURN_AFTER_LOCAL: '첫 주민과 인사했어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
+  TALK_TO_LOCAL: '동글스울 주민 한 명에게 먼저 말을 걸어 봐. 대화를 끝까지 마치면 바로 다음 할 일이 이어져.',
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
-  DISCOVER_FIRST_PLACE: '광화문 밖을 직접 걸어 첫 장소를 찾아 봐. 목적지는 넓은 범위로만 알려 줄게.',
-  RETURN_WITH_DISCOVERY: '새 장소를 발견했어! 김싸피에게 돌아가 첫 번째 보물 「광화문 현판 조각」을 받아 보자.',
+  DISCOVER_FIRST_PLACE: '광화문 밖을 직접 걸어 첫 장소를 찾아 봐. 목적지는 넓은 범위로만 알려 줄게. 찾으면 폰으로 연락할게!',
   EARN_FIRST_BELL: '배달·미니게임·낚시·농사를 하나씩 직접 해 보고, 각 일거리로 냥을 버는 법을 익히자.',
   TRY_DELIVERY: '1/4 배달 · 농부의마켓 청과상 보리에게 과일 심부름을 받고, 과일 10개를 전달해 보상 냥을 받아 보자.',
   TRY_MINIGAME: minigameCopy(null),
@@ -77,14 +73,10 @@ export function farmingChecklist(snapshot) {
 const STEP_META = {
   ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어 서울 생활 안내를 시작하자.'],
   TOUR_GWANGHWAMUN: ['광화문광장 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
-  RETURN_AFTER_TOUR: ['산책을 마치고 김싸피에게 보고하기', COPY.RETURN_AFTER_TOUR],
   OPEN_MAP: ['큰 지도 직접 열어 보기', COPY.OPEN_MAP, '지도를 열어볼게'],
-  RETURN_AFTER_MAP: ['지도를 확인하고 김싸피에게 보고하기', COPY.RETURN_AFTER_MAP],
-  TALK_TO_LOCAL: ['동글스울 주민 한 명과 대화하기', '김싸피가 아닌 동글스울 주민 한 명에게 말을 걸어 대화를 끝까지 마친 뒤 김싸피에게 돌아오자.', '주민에게 인사하고 올게'],
-  RETURN_AFTER_LOCAL: ['첫 인사를 마치고 김싸피에게 보고하기', COPY.RETURN_AFTER_LOCAL],
+  TALK_TO_LOCAL: ['동글스울 주민 한 명과 대화하기', '김싸피가 아닌 동글스울 주민 한 명에게 말을 걸어 대화를 끝까지 마쳐 보자.', '주민에게 인사하고 올게'],
   LEARN_CONTROLS: ['걷기·대화·지도 연습 끝내기', COPY.LEARN_CONTROLS],
   DISCOVER_FIRST_PLACE: ['광화문 밖 첫 장소 직접 발견하기', COPY.DISCOVER_FIRST_PLACE, '직접 찾아보고 올게'],
-  RETURN_WITH_DISCOVERY: ['첫 발견을 김싸피에게 보고하기', COPY.RETURN_WITH_DISCOVERY],
   EARN_FIRST_BELL: ['네 가지 일거리로 첫 냥 벌기', COPY.EARN_FIRST_BELL],
   TRY_DELIVERY: ['먹고살기 1/4 · 배달', COPY.TRY_DELIVERY],
   TRY_MINIGAME: ['먹고살기 2/4 · 미니게임', COPY.TRY_MINIGAME],
@@ -117,7 +109,7 @@ const LIVELIHOODS = [
 ];
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '보물 받기']],
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: LIVELIHOODS,
   3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
   4: [['BUY_FIRST_HOME', '집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
@@ -125,19 +117,20 @@ const CHAPTER_TASKS = {
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['EXPLORE_FINAL_LANDMARK', '서울 명소 6곳·남산 탐험'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
 };
 
+// 장 끝 폰 보고: 김싸피가 폰으로 보내는 메시지 (main-story-v2-script.md 각 장 "폰 보고", 지금 있는 기능에 맞춘 고정 문구)
 const PHASE_COMPLETION = {
   1: {
     title: '1단계 · 서울 상경 완료!',
-    message: '첫 장소를 직접 발견하고 동글스울 생활의 첫걸음을 마쳤어. 김싸피는 사라지지 않고 다음 생활도 계속 안내해 줄게.',
+    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 새 동네까지 직접 찾아냈네!', '이거 정착 지원금이야. 내가 섬 관리소에 말해 놨어.', '이제 돈 벌어야지? 농부의마켓 청과상 보리가 일손 구한대!'],
     next: '2단계 · 먹고살기',
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 냥을 벌어 보자.',
     unlocks: ['이동·레이싱', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
   },
-  2: { title: '2단계 · 먹고살기 완료!', message: '네 가지 일거리로 동글스울에서 냥을 버는 법을 익혔어.', next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 먼저 완주하고 직접 그린 자동차를 만든 뒤 면허와 자동차 레이스에 도전하자.', unlocks: [] },
-  3: { title: '3단계 · 첫 자동차 완료!', message: '면허를 따고 첫 레이스까지 완주했어.', next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
-  4: { title: '4단계 · 서울 정착 완료!', message: '동글스울에 나만의 집과 이웃 관계를 만들었어.', next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
-  5: { title: '5단계 · 창작자 성장 완료!', message: '창작물을 직접 쓰고 주민 의뢰까지 완수했어.', next: '6단계 · 마지막 보물', nextDescription: '모은 단서를 조합하고 남산의 마지막 보물을 찾자.', unlocks: [] },
-  6: { title: '메인 스토리 완료!', message: '서울의 보물 여섯 개를 모두 모았어.', next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
+  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고 농사까지?? 너 서울 체질이다 ㅋㅋ', '다음엔 두 발로 자동차 매장까지 달려 봐. 내가 진짜 재밌는 거 준비해 놨다 ㅋㅋ'], next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 먼저 완주하고 직접 그린 자동차를 만든 뒤 면허와 자동차 레이스에 도전하자.', unlocks: [] },
+  3: { title: '3단계 · 첫 자동차 완료!', phone: ['면허 따고 첫 레이스까지 완주했다며? 네가 그린 차 진짜 멋지더라 ㅋㅋ', '이제 차도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
+  4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '다음은 네 작품 차례야. 직접 그린 그림을 진짜 작품으로 만들어 보자!'], next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
+  5: { title: '5단계 · 창작자 성장 완료!', phone: ['네 작품 봤어 ㅋㅋ 이제 진짜 작가네!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 보물', nextDescription: '모은 단서를 조합하고 남산의 마지막 보물을 찾자.', unlocks: [] },
+  6: { title: '메인 스토리 완료!', phone: ['그때 서울 오면 다 보여 준다고 했잖아. 약속 지켰다?', '서울섬에 온 거 환영해, 진짜로. 비밀 작업실도 열렸어!'], next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
   },
 };
 

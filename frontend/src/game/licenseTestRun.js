@@ -20,6 +20,9 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
   const scene = world.scene;
   const kiosk = { kind: 'licenseTest', x: LICENSE_KIOSK.x, z: LICENSE_KIOSK.z, r: 1.4, label: '🚦 운전면허 시험 보기' };
   world.interactables.push(kiosk);
+  // 시험관 박문기 "시험 볼래요?" [예] → 안내판과 같은 시작 (licenseExaminer.js)
+  const examiner = world.interactables.find((it) => it.examiner);
+  if (examiner) examiner.onChoose = (c) => { if (c === 'yes') void begin(); else toast('준비되면 언제든 다시 와요!'); };
   const fx = buildEffects(scene);
   buildKiosk(scene);
   let run = null, busy = false, hudKey = '';
