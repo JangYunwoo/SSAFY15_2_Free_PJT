@@ -25,8 +25,7 @@ import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
-import { racingTitleOf } from './racingTitles.js';
-import { developmentTitleOf } from './developmentTitles.js';
+import { nameTagTitle } from './titleSync.js';
 import { bindReport } from './reportTarget.js';
 import { passengerSeat } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
@@ -263,24 +262,18 @@ export class Others {
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
-      const assignedTitle = racingTitleOf(r.member);
-      const picked = assignedTitle?.custom || assignedTitle?.chosen; // 관리자 칭호 · 직접 고른 대표 칭호는 개발 성장 칭호보다 먼저
-      const developmentTitle = picked ? '' : developmentTitleOf(r.member);
-      const racingTitle = picked || !developmentTitle ? assignedTitle : null;
-      const title = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 대표 칭호 > 개발 성장 > 레이싱
+      const { text: title, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
       const heart = isMapFriend(r.member, this.bestFriends) ? '💗 ' : '';
-      const shownName = (r.away ? '💤 ' : '') + heart + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
+      // 이름: 회원은 서버가 준 전체 닉네임(m) — 공개 이름(name)은 8자로 잘려 와서 내 화면의 내 이름표와 달라 보였다
+      const fullName = r.member || r.name;
+      const shownName = (r.away ? '💤 ' : '') + heart + (riders.has(r.id) ? `🚗 ${fullName} · ${riders.get(r.id)}` : fullName);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
       // 동승자 이름은 운전자 이름표·동승 HUD에서만 보여 주고 별도 이름표는 숨긴다.
       this.placeTag(r.tag, root.position, camera, root.visible && !r.on, now, me, !!room);
     }
     if (this.me.tag) {
-      const assignedTitle = racingTitleOf(this.me.name);
-      const picked = assignedTitle?.custom || assignedTitle?.chosen;
-      const developmentTitle = picked ? '' : developmentTitleOf(this.me.name);
-      const ownTitle = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || '';
-      const ownStyle = developmentTitle ? null : assignedTitle;
+      const { text: ownTitle, style: ownStyle } = nameTagTitle(this.me.name);
       this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
       this.me.tag.label.hidden = !(ownTitle || ownStyle?.custom);
       this.styleTitle(this.me.tag.label, ownStyle);

@@ -33,6 +33,8 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -2022,6 +2024,24 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 서버가 직접 알리는 소식 (예: 로또 추첨 결과 { t:lotto, ... }). 섬에 들어와 있는 모두에게. */
     public synchronized void announce(Map<String, Object> msg) {
         broadcast(msg, null);
+    }
+
+    /**
+     * 이름표 칭호가 바뀌었다 → <b>커밋된 뒤</b> 모두에게 { t:titles, list } 를 보내 그 칭호 목록을 다시 받게 한다.
+     * 내 화면만 바로 바뀌고 남의 화면은 옛 칭호(5분 캐시)가 남던 문제. list: racing(관리자 · 대표 · 레이싱) | development(학습)
+     */
+    public void titlesChanged(String list) {
+        Map<String, Object> msg = Map.of("t", "titles", "list", list);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    announce(msg);
+                }
+            });
+        } else {
+            announce(msg);
+        }
     }
 
     /** 777은 로그인한 주민이 실제 카지노 입구 근처에 있을 때만 허용한다. */
