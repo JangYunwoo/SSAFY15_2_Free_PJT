@@ -362,6 +362,90 @@ public class LoanService {
         return new Foreclosed(player, name, ids, income);
     }
 
+    // --- 상환 안내 메일 --------------------------------------------------------
+
+    public record Reminder(UUID player, UUID loan, String stage, long owed) {}
+
+    private static final java.time.ZoneId KST = java.time.ZoneId.of("Asia/Seoul");
+    private static final java.time.format.DateTimeFormatter WHEN = java.time.format.DateTimeFormatter.ofPattern("M월 d일 HH:mm");
+
+    /**
+     * 갚는 중인 대출마다 상환 안내 메일. 단계는 지금 시각으로 정하고 가장 늦은 단계 하나만 보낸다
+     * (서버가 꺼져 있다 켜져도 지난 안내를 몰아 보내지 않는다):
+     * D7 = 빌린 지 {@link LoanRules#REMIND_AFTER_DAYS}일, D12 = 기한 {@link LoanRules#REMIND_BEFORE_DUE_DAYS}일 전,
+     * OVERDUE = 기한이 지났고 압류 시각 전. 같은 대출 · 같은 단계는 dedupe_key 'loan:&lt;id&gt;:reminder:&lt;단계&gt;' 로 한 번만
+     * (여러 서버 · 재시작에도). 후보는 잠금 없이 고르고, 대출마다 players → loan(SKIP LOCKED) 순으로 잠가 따로 커밋한다
+     * (상환과 같은 잠금 방향). 스케줄러와 테스트가 부른다.
+     */
+    public List<Reminder> remindDue() {
+        int minutes = (int) day.toMinutes();
+        var candidates = db.sql("""
+                SELECT id, player_id, stage FROM (
+                    SELECT l.id, l.player_id,
+                           CASE WHEN l.due_at <= now() THEN 'OVERDUE'
+                                WHEN l.due_at - make_interval(mins => :before) <= now() THEN 'D12'
+                                WHEN l.created_at + make_interval(mins => :after) <= now() THEN 'D7' END AS stage
+                    FROM loans l
+                    WHERE l.status='ACTIVE' AND l.foreclose_at > now()
+                ) c
+                WHERE stage IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM player_mail m WHERE m.player_id=c.player_id AND m.dedupe_key = 'loan:' || c.id || ':reminder:' || c.stage)
+                """).param("before", minutes * LoanRules.REMIND_BEFORE_DUE_DAYS).param("after", minutes * LoanRules.REMIND_AFTER_DAYS)
+                .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)}).list();
+        var sent = new ArrayList<Reminder>();
+        for (Object[] c : candidates) {
+            Reminder r = tx.execute(s -> remind((UUID) c[1], (UUID) c[0], (String) c[2]));
+            if (r != null) sent.add(r);
+        }
+        return sent;
+    }
+
+    private Reminder remind(UUID player, UUID loanId, String stage) {
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+        // 상환 중이면 건너뛰고 다음 확인 때 다시 본다. 잠근 뒤 아직 ACTIVE · 압류 전인지 다시 확인한다.
+        if (db.sql("SELECT id FROM loans WHERE id=? AND status='ACTIVE' AND foreclose_at > now() FOR UPDATE SKIP LOCKED")
+                .param(loanId).query(UUID.class).optional().isEmpty()) return null;
+        accrue(loanId);
+        record Row(String name, long owed, Instant due, Instant foreclose) {}
+        Row row = db.sql("""
+                SELECT pp.name, l.principal_left + l.interest_left AS owed, l.due_at, l.foreclose_at FROM loans l
+                JOIN property_instances pi ON pi.owned_asset_id = l.collateral_asset_id
+                JOIN property_parcels pp ON pp.id = pi.parcel_id
+                WHERE l.id=?
+                """).param(loanId).query((rs, i) -> new Row(rs.getString(1), rs.getLong(2),
+                        rs.getObject(3, OffsetDateTime.class).toInstant(), rs.getObject(4, OffsetDateTime.class).toInstant())).single();
+        String due = WHEN.format(row.due().atZone(KST)), foreclose = WHEN.format(row.foreclose().atZone(KST));
+        String rate = java.math.BigDecimal.valueOf(LoanRules.DAILY_RATE_BPS, 2).stripTrailingZeros().toPlainString();
+        String title, body;
+        switch (stage) {
+            case "D7" -> {
+                title = "대출 상환 안내 (빌린 지 " + LoanRules.REMIND_AFTER_DAYS + "일)";
+                body = "'" + row.name() + "'을(를) 담보로 빌린 대출, 지금 갚을 돈은 " + row.owed() + "냥이에요. 기한은 " + due + "까지예요. "
+                        + "남은 원금에 하루 " + rate + "% 이자가 붙으니 일찍 갚을수록 좋아요. 은행 창구에서 언제든 일부·전부 갚을 수 있어요.";
+            }
+            case "D12" -> {
+                title = "대출 기한이 " + LoanRules.REMIND_BEFORE_DUE_DAYS + "일 남았어요";
+                body = "'" + row.name() + "' 담보 대출 기한(" + due + ")이 다가와요. 지금 갚을 돈은 " + row.owed() + "냥이에요. "
+                        + "기한이 지나면 연체가 되어 새로 빌릴 수 없어요. 은행 창구에서 갚아 주세요.";
+            }
+            default -> {
+                title = "대출 기한이 지났어요 (연체)";
+                body = "'" + row.name() + "' 담보 대출 기한(" + due + ")이 지났어요. 지금 갚을 돈은 " + row.owed() + "냥이에요. "
+                        + foreclose + "까지 다 갚지 못하면 담보 집이 압류되고, 그동안 갚은 돈은 돌려받지 못해요. 은행 창구에서 서둘러 갚아 주세요.";
+            }
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("loanId", loanId);
+        data.put("stage", stage);
+        data.put("propertyName", row.name());
+        data.put("owed", row.owed());
+        data.put("dueAt", row.due().toString());
+        data.put("forecloseAt", row.foreclose().toString());
+        boolean ok = mail.send(player, com.ssafy.seoulisland.mail.MailService.Kind.LOAN_REMINDER, title, body, data,
+                "loan:" + loanId + ":reminder:" + stage);
+        return ok ? new Reminder(player, loanId, stage, row.owed()) : null;
+    }
+
     // --- 도우미 --------------------------------------------------------------
 
     /** 트랜잭션 시작 시각 (DB 기준). 대출 기한도 DB now() 로 저장해서 시계가 한 군데다. */

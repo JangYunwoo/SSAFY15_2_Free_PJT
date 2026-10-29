@@ -17,6 +17,7 @@ export const MAIL_KINDS = {
   VEHICLE_SOLD: { icon: '🚗', tone: 'red' },
   LOTTERY_RESULT: { icon: '🎱', tone: 'purple' },
   LOAN_FORECLOSED: { icon: '🏦', tone: 'gray' },
+  LOAN_REMINDER: { icon: '🏦', tone: 'yellow' },
   PROPERTY_INCOME_FULL: { icon: '🏠', tone: 'green' },
   DESIGN_REVIEWED: { icon: '🎨', tone: 'coral' },
   ADMIN_NOTICE: { icon: '📢', tone: 'sky' },
