@@ -2002,6 +2002,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .exit-confirm p { margin: 0 0 16px; color: var(--sub); font-size: 14px; line-height: 1.5; }
 .exit-confirm-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
 .exit-confirm-actions .btn { min-height: 44px; }
+.exit-confirm > .exit-confirm-actions { display: inline-grid; grid-template-columns: repeat(2, 1fr); max-width: 100%; }
 .exit-confirm kbd { margin-left: 6px; font: inherit; font-size: 14px; }
 .hud-scale-setting { margin-bottom: 20px; padding: 12px 16px 10px; border: 1px solid #d9d9c5; border-radius: 20px; background: var(--chip); }
 .hud-scale-heading { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 44px; }
