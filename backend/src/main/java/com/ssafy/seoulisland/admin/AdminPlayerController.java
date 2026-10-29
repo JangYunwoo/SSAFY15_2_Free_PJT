@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/v1/admin/players/{id}/mail              우편 {title, body, coin?, reason} (Idempotency-Key 필수, 첨부는 코인 조정과 같은 한도)
  * POST /api/v1/admin/players/{id}/kick              지금 섬에서 내보내기 {reason, message?} (섬에 없으면 409 NOT_ONLINE)
  * POST /api/v1/admin/players/{id}/nickname-reset    닉네임 초기화 {reason, message?} (메일 알림 · 다시 로그인)
+ * PATCH /api/v1/admin/players/{id}/nickname         지정 닉네임으로 변경 {nickname, reason, message?}
  * POST /api/v1/admin/players/{id}/npc-nicknames-reset  주민 별명 모두 지우기 {reason}
  * PUT  /api/v1/admin/players/{id}/beta-tester      베타 테스터 켜기 · 끄기 {betaTester, reason} (QA 신고 보상 대상)
  * PUT  /api/v1/admin/players/{id}/title            이름표 칭호 지정 {title, color, colorTarget, reason}
@@ -115,6 +117,14 @@ public class AdminPlayerController {
                                              HttpServletRequest request) {
         admins.require(me.accountId());
         return actions.resetNickname(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PatchMapping("/api/v1/admin/players/{id}/nickname")
+    public Map<String, Object> renameNickname(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                              @RequestBody(required = false) AdminActionService.RenameNickname body,
+                                              HttpServletRequest request) {
+        admins.require(me.accountId());
+        return actions.renameNickname(me.playerId(), id, body, request.getRemoteAddr());
     }
 
     @PostMapping("/api/v1/admin/players/{id}/npc-nicknames-reset")

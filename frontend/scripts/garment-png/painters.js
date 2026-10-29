@@ -353,6 +353,45 @@ const CHEEK_BAND = { c: '#f2c98a', gauze: '#f6dcae', x: 3.0, y: -2.45, w: 1.9, h
 const bandageNose = (g, T) => bandage(g, T, NOSE_BAND), bandageCheek = (g, T) => bandage(g, T, CHEEK_BAND);
 const bandageBoth = (g, T) => { bandage(g, T, NOSE_BAND); bandage(g, T, CHEEK_BAND); };
 
+// ---------- 얼굴 꾸밈: 동글 마커 수염 (턱까지 덮는 얼굴 그림 좌표 frame faceLow · 테두리 선만 · 안쪽 투명): 입 (0, -2.8) 을 크게 감싼 고리 ----------
+//  위 = 코 밑에서 입꼬리 쪽으로 완만하게 내려가는 콧수염 선 · 옆 = 입꼬리 바깥에서 둥글게 꺾임 · 아래 = 턱 위를 지나는 둥근 U (위보다 굵게)
+//  매직 느낌: 굵기가 조금씩 출렁 · 가장자리 거칠고 번짐 · 선 따라 잉크가 덜 묻은 결
+//  모든 입 파츠 바깥 (가장 큰 함박 입 = 입꼬리 (±1.2, -2.52) · 아래 -4.4) · 코 아래 · 턱 앞 (-5.25 까지 그릴 수 있음)
+const MUSTACHE_RING = [[0, -2.3], [0.7, -2.3], [1.16, -2.29], [1.51, -2.42], [1.55, -2.98], [1.5, -3.55], [1.3, -4.15], [0.78, -4.58], [0, -4.7]];
+function markerMustache(g, T, { ink, bleed }) {
+  // 가운데 선 (칸 · 닫힌 곡선): 오른쪽 반을 그대로 왼쪽으로 뒤집어 한 바퀴 · Catmull-Rom 으로 부드럽게
+  const half = MUSTACHE_RING, ring = [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
+  const n = ring.length, pts = [];
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [-1, 0, 1, 2].map((k) => ring[(i + k + n) % n]);
+    for (let s = 0; s < 16; s++) {
+      const t = s / 16, t2 = t * t, t3 = t2 * t, c = (a, b, cc, d) => 0.5 * (2 * b + (cc - a) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (3 * b - a - 3 * cc + d) * t3);
+      pts.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  // 굵기 (칸): 위 0.15 → 아래 0.24 (높이로 섞음) · 매직처럼 천천히 출렁
+  const width = (i, [, y]) => (0.15 + 0.09 * Math.min(1, Math.max(0, (-2.5 - y) / 2.0))) * (1 + 0.14 * Math.sin(i * 0.21) + 0.08 * Math.sin(i * 0.67 + 1.3));
+  // 선 양쪽 가장자리 (칸 · 겉면 수직 방향) → 픽셀 다각형
+  const band = (k, jitter = 0) => {
+    const L = [], R = [];
+    pts.forEach((p, i) => {
+      const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length];
+      let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const len = Math.hypot(nx, ny) || 1; nx /= len; ny /= len;
+      const w = (width(i, p) * k) / 2 + (rnd(i, 7) - 0.5) * jitter;
+      L.push(T.at(p[0] + nx * w, p[1] + ny * w)); R.push(T.at(p[0] - nx * w, p[1] - ny * w));
+    });
+    g.beginPath(); L.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    R.reverse().forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+  };
+  // 번짐: 조금 넓고 흐린 테 (불투명 60%) → 진한 선 (가장자리 거칠게)
+  g.save(); g.filter = 'blur(5px)'; band(1.55, 0.02); g.fillStyle = rgba(bleed, 0.6); g.fill('evenodd'); g.restore();
+  g.save(); g.filter = 'blur(1.2px)'; band(1, 0.025); g.fillStyle = ink; g.fill('evenodd'); g.restore();
+  // 펜 결: 선 따라 살짝 밝은 결 (매직 잉크가 덜 묻은 자리)
+  g.save(); g.globalAlpha = 0.18; g.strokeStyle = bleed; g.lineWidth = 3; g.lineCap = 'round';
+  for (let i = 0; i < pts.length; i += 7) { const [x0, y0] = T.at(...pts[i]), [x1, y1] = T.at(...pts[(i + 3) % pts.length]); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+  g.restore();
+}
+
 export const JOBS = [
   { file: 'top-suspender-shirt-gray', frame: 'shirt', paint: suspenderShirt, opts: { base: '#f3efe4', fold: '#ddd7c8', ribbon: '#2b2b2b', strap: '#8b7f78', clip: '#c9b27a', hemTint: '#6e6a72' } },
   { file: 'top-suspender-shirt-navy', frame: 'shirt', paint: suspenderShirt, opts: { base: '#f3efe4', fold: '#ddd7c8', ribbon: '#2b2b2b', strap: '#8b7f78', clip: '#c9b27a', hemTint: '#1f2a5c' } },
@@ -373,5 +412,6 @@ export const JOBS = [
   { file: 'face-bandage-nose', frame: 'face', paint: bandageNose, opts: {} },
   { file: 'face-bandage-cheek', frame: 'face', paint: bandageCheek, opts: {} },
   { file: 'face-bandage-both', frame: 'face', paint: bandageBoth, opts: {} },
+  { file: 'face-mustache-marker', frame: 'faceLow', paint: markerMustache, opts: { ink: '#2a2a2e', bleed: '#4a4a50' } },
   { file: 'skirt-long-navy', frame: 'maxi', paint: maxiSkirt, opts: { base: '#1f2a5c', light: '#5a6a9a', dark: '#141c40' } },
 ];

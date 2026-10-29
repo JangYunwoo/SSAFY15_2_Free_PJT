@@ -7,7 +7,7 @@ import { pngFrame, pngFaceAt, PNG_SIZE } from '/src/game/character.js';
 import { JOBS } from './painters.js';
 window.renderAll = () => Object.fromEntries(JOBS.map((job) => {
   const c = document.createElement('canvas'); c.width = c.height = PNG_SIZE;
-  const T = job.frame === 'face' ? { W: PNG_SIZE, H: PNG_SIZE, at: (x, y) => pngFaceAt(x, y) } : job.frame ? pngFrame(job.frame) : { W: PNG_SIZE, H: PNG_SIZE };
+  const T = job.frame === 'face' || job.frame === 'faceLow' ? { W: PNG_SIZE, H: PNG_SIZE, at: (x, y) => pngFaceAt(x, y, PNG_SIZE, PNG_SIZE, job.frame === 'faceLow') } : job.frame ? pngFrame(job.frame) : { W: PNG_SIZE, H: PNG_SIZE };
   job.paint(c.getContext('2d'), T, job.opts);
   return [job.file, c.toDataURL('image/png')];
 }));

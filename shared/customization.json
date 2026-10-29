@@ -1256,6 +1256,18 @@
       "slot": "faceDeco"
     },
     {
+      "id": "mustache_marker",
+      "kind": "acc",
+      "name": "동글 마커 수염",
+      "price": 150,
+      "style": "mustache",
+      "colors": [
+        "#2a2a2e"
+      ],
+      "png": "face-mustache-marker",
+      "slot": "faceDeco"
+    },
+    {
       "id": "glasses_red_square",
       "kind": "acc",
       "name": "빨간 뿔테 안경",
@@ -1955,7 +1967,7 @@
       "patch": {
         "hairStyle": "bowlcut"
       },
-      "price": 150,
+      "price": 300,
       "kind": "hair"
     },
     {
