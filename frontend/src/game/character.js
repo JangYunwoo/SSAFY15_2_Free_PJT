@@ -2772,7 +2772,9 @@ export class Avatar {
     add(T, tempuraShell(), c0, 0, 0, 0, 1);
     add(T, tempuraShell(), hairInside(c0), 0, 0, 0, 1);
     add(T, tempuraRim(), c1, 0, 0, 0, 1);
-    TEMPURA_CRUMBS.forEach(([n, r, l], i) => add(T, tempuraCrumbs(i, n, r), shade(c0, l), 0, 0, 0, 1));
+    // 부스러기는 그림자 지도 한 칸보다 작아 서로 드리운 그림자가 움직일 때마다 얼룩으로 번쩍임 → 받기만 하고 드리우지 않음 (껍질 몸통이 드리움)
+    //  shadowSet: world.markShadows 가 다시 켜지 않게 표시 (그림자 설정을 여기서 정함)
+    TEMPURA_CRUMBS.forEach(([n, r, l], i) => { const m = add(T, tempuraCrumbs(i, n, r), shade(c0, l), 0, 0, 0, 1); m.castShadow = false; m.receiveShadow = true; m.userData.shadowSet = true; });
     // 새우 꼬리: 튀김 속 등 아래에서 나와 위 · 뒤로 휘어 뻗음 → 끝에 부채꼴 꼬리지느러미 둘
     const tail = new THREE.Group(); tail.position.set(0, 4.2 * this.s, -4.0 * this.s); T.add(tail);
     add(tail, taperTube('tempuraTail', [[0, 0, 0.5], [0, 0.3, -1.6], [0, 1.6, -3.6], [0, 3.6, -5.0]], [1.45, 1.25, 0.95, 0.6]), c2, 0, 0, 0, 1);
