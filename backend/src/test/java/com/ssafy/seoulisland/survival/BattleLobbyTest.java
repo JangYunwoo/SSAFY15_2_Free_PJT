@@ -62,6 +62,7 @@ class BattleLobbyTest {
     }
     @Test void quickQueueStartsOnlyWhenTwoPlayersAreReadyAndTheHostRequestsIt()throws Exception{
         long now=System.currentTimeMillis();var host=player();var peer=player();service.queue(host,null);var r=service.room(service.membership.get(host.playerId()));service.queue(peer,null);
+        assertThat(r.gameMode).isEqualTo("team");assertThat(r.member(host.playerId()).team).isEqualTo(1);assertThat(r.member(peer.playerId()).team).isEqualTo(2);
         r.attach(host.playerId(),"host",now);r.attach(peer.playerId(),"peer",now);assertThat(r.canStart()).isFalse();
         r.ready(host.playerId(),true);r.ready(peer.playerId(),true);assertThat(r.canStart()).isTrue();
         service.tickAt(now+60_000);assertThat(r.phase).isEqualTo("waiting");verify(store,never()).startedSnapshot(any());
@@ -87,9 +88,16 @@ class BattleLobbyTest {
         var host=player();assertThatThrownBy(()->service.create(host,null," ","public")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->service.create(host,null,"a".repeat(33),"public")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->service.create(host,null,"방","unknown")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->service.create(host,null,"방","public","spectator")).isInstanceOf(IllegalArgumentException.class);
         var r=create(host,"public");for(int i=0;i<7;i++)service.join(player(),r.id,null);
         assertThatThrownBy(()->service.join(player(),r.id,null)).hasMessageContaining("참가할 수 없는");
         var p=r.member(host.playerId());p.detachedAt=System.currentTimeMillis()-30_001;
         assertThatThrownBy(()->r.attach(p.id,"late",System.currentTimeMillis())).hasMessageContaining("재접속 시간");
+    }
+    @Test void customTeamRoomBalancesServerAssignedTeamsAndPublishesTheMode(){
+        var host=player();JsonNode created=mapper.valueToTree(service.create(host,null,"두 팀 한 판","public","team"));var r=service.room(UUID.fromString(created.path("id").asText()));
+        for(int i=0;i<4;i++)service.join(player(),r.id,null);
+        assertThat(r.players.values().stream().filter(p->p.team==1).count()).isEqualTo(3);assertThat(r.players.values().stream().filter(p->p.team==2).count()).isEqualTo(2);
+        assertThat(created.path("gameMode").asText()).isEqualTo("team");assertThat(mapper.valueToTree(service.list().getFirst()).path("gameMode").asText()).isEqualTo("team");
     }
 }
