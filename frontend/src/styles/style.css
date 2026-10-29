@@ -1036,7 +1036,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 /* ---------- 멀티플레이: 다른 주민 이름표 · 말풍선 · 채팅 · 주민 목록 ---------- */
 #nameTags { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 .ntag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; }
-.nname { background: rgba(255,250,234,.92); color: var(--fg); border-radius: 999px; padding: 1px 10px; font-size: 14px; box-shadow: var(--shadow-sm); white-space: nowrap; }
+.nname { background: rgba(255,250,234,.92); color: var(--fg); border-radius: 999px; padding: 1px 10px; font-size: 14px; box-shadow: var(--shadow-sm); white-space: nowrap; max-width: min(88vw, 420px); overflow: hidden; text-overflow: ellipsis; }
 .nname.racing-title { color: #6f4300; border: 1px solid rgba(255,205,71,.9); background: linear-gradient(110deg, rgba(255,250,221,.96), rgba(255,220,102,.98), rgba(255,250,221,.96)); background-size: 220% 100%; box-shadow: 0 0 7px rgba(255,205,71,.72), 0 0 15px rgba(255,241,170,.5); animation: racingTitleShine 1.8s linear infinite, racingTitleGlow 1.2s ease-in-out infinite alternate; }
 .nname.racing-title::before, .nname.racing-title::after { content: '✦'; color: #fff4a8; text-shadow: 0 0 5px #ffbd29; margin: 0 4px; }
 .nname.custom-title { border: 1px solid color-mix(in srgb, var(--title-color, #6f4300) 72%, white); background: color-mix(in srgb, var(--title-color, #6f4300) 12%, rgba(255,250,234,.96)); box-shadow: 0 0 8px color-mix(in srgb, var(--title-color, #6f4300) 32%, transparent); font-weight: 700; }
