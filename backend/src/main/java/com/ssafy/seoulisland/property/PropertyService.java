@@ -146,9 +146,32 @@ public class PropertyService {
      * @return 새로 푼 층 (안 풀었으면 빈 목록)
      */
     List<Integer> releaseFloorsIfSoldOut(UUID parcelId) {
-        String building = db.sql("SELECT building_code FROM property_parcels pp WHERE id=? AND exterior_style IN ('APT_SONGPA','OFFICE_SONGPA') AND " + UNIT_CODE)
+        String building = db.sql("SELECT building_code FROM property_parcels pp WHERE id=? AND " + RESIDENCE_UNIT)
                 .param(parcelId).query(String.class).optional().orElse(null);
         if (building == null) return List.of();
+        return releaseBuildingFloorsIfSoldOut(building);
+    }
+
+    private static final String RESIDENCE_UNIT = "pp.exterior_style IN ('APT_SONGPA','OFFICE_SONGPA') AND " + UNIT_CODE;
+
+    /**
+     * 이미 다 팔린 송파 건물도 윗층을 푼다 ({@link ResidenceFloorSweep} 이 서버 뜰 때 부름).
+     * 구매할 때만 보면 이 기능 전에 다 팔린 건물은 더 살 세대가 없어서 영영 안 풀린다.
+     *
+     * @return 건물 코드 → 새로 푼 층 (푼 건물만)
+     */
+    @Transactional
+    public Map<String, List<Integer>> releaseSoldOutResidenceFloors() {
+        Map<String, List<Integer>> out = new LinkedHashMap<>();
+        for (String building : db.sql("SELECT DISTINCT pp.building_code FROM property_parcels pp WHERE " + RESIDENCE_UNIT + " ORDER BY 1")
+                .query(String.class).list()) {
+            List<Integer> floors = releaseBuildingFloorsIfSoldOut(building);
+            if (!floors.isEmpty()) out.put(building, floors);
+        }
+        return out;
+    }
+
+    private List<Integer> releaseBuildingFloorsIfSoldOut(String building) {
         db.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").param("residence-floors:" + building).query((rs, i) -> 1).single();
         long unsold = db.sql("""
             SELECT count(*) FROM property_parcels pp WHERE pp.building_code=? AND pp.sale_status='AVAILABLE'
