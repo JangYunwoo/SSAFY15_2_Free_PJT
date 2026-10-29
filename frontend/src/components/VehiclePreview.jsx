@@ -5,6 +5,7 @@ import { applyWheelChoice } from '../game/wheelChoice.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 import { applyVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from '../game/vehicleAppearance.js';
 import { VIEW_LABEL, VIEWS } from '../vehicle/viewControls.js';
+import { renderOffWorld } from '../game/toon.js';
 
 // ============================================================
 //  만들어진 차 돌려 보기
@@ -100,7 +101,7 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
       if (ctl.current.want != null) { auto = false; spin = ctl.current.want; }
       else if (auto) spin += 0.006;
       pivot.rotation.y = spin;
-      renderer.render(scene, camera);
+      renderOffWorld(renderer, scene, camera);
     };
     tick();
 
