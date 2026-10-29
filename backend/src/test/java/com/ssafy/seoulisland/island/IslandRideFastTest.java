@@ -142,6 +142,27 @@ class IslandRideFastTest {
     }
 
     @Test
+    @DisplayName("boarding publishes the rider attachment even when rider already matches the car position")
+    void boardingAtSamePositionPublishesAttachment() throws Exception {
+        Member driver = new Member(10, 10, 1);
+        Member rider = new Member(10, 10, 1);
+        Member watcher = new Member(12, 10, 1);
+        driver.driveJson(10, 10, 0, 100);
+        ticks(1);
+        watcher.got.clear();
+
+        board(rider, driver);
+        ticks(1);
+
+        boolean attached = watcher.got.stream()
+                .filter(m -> "state".equals(m.path("t").stringValue()))
+                .flatMap(m -> m.path("ps").valueStream())
+                .anyMatch(p -> rider.id.equals(p.path("id").stringValue())
+                        && driver.id.equals(p.path("on").stringValue()));
+        assertThat(attached).isTrue();
+    }
+
+    @Test
     @DisplayName("운전자 move → 동승자에게 tick 없이 바로 rc (v3 는 바이너리 · v1 은 JSON), 다른 주민은 안 받음, 내리면 끝")
     void 동승자_빠른_길() throws Exception {
         Member driver = new Member(10, 10, 3);
