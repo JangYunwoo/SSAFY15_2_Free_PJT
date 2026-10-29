@@ -69,7 +69,17 @@ npm run dev
 
 같은 와이파이의 다른 컴퓨터·휴대폰으로 들어오려면 `npm run dev -- --host`로 띄우고 `http://내IP:5173`으로 접속하세요 (`APP_CORS_ORIGINS`에 그 주소도 넣어야 해요).
 
-테스트: `cd backend && ./gradlew test`
+### 테스트
+
+```bash
+# 현재 변경과 관련된 백엔드·프론트 테스트를 병렬 실행
+node scripts/test-parallel.mjs related
+
+# 머지 전 전체 백엔드·프론트 테스트를 병렬 실행
+node scripts/test-parallel.mjs full
+```
+
+개별 실행은 백엔드 `cd backend && ./gradlew test`, 프론트 `cd frontend && npm test`, 배틀만 `cd frontend && npm run test:battle`입니다. MR은 변경 영향 테스트만 실행하고, 최종 통합 MR에 `full-tests` 라벨을 붙이면 backend/frontend/battle 전체를 병렬 실행합니다.
 
 ### 로컬 인프라 (Docker PostgreSQL + MinIO)
 
