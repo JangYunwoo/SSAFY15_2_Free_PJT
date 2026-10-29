@@ -1318,6 +1318,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .make-summary span { font-size: 15px; color: var(--sub); }
 .make-summary .make-note { text-align: left; margin-top: 8px; }
 .make-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; }
+.make-foot-actions { display: flex; align-items: center; gap: 10px; }
 .make-drag { position: absolute; right: 24px; bottom: 20px; margin: 0; font-size: 14px; color: #fff; text-shadow: 0 2px 0 var(--fg); }
 .btn:disabled { opacity: .55; cursor: default; transform: none; }
 

@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
 
@@ -44,6 +45,13 @@ public class MeController {
     @GetMapping
     public MeResponse me(@CurrentPlayer PlayerPrincipal me) {
         return authService.me(me);
+    }
+
+    /** 커스터마이징에서 이름을 확정하기 전에 중복 여부를 확인한다. 최종 저장에서도 다시 검사한다. */
+    @GetMapping("/onboarding/nickname-availability")
+    public java.util.Map<String, Boolean> nicknameAvailability(@CurrentPlayer PlayerPrincipal me,
+            @RequestParam String nickname) {
+        return java.util.Map.of("available", authService.nicknameAvailable(me, nickname));
     }
 
     /** 주민 만들기에서 수정한 이름을 계정과 현재 세션에 함께 반영한다. */
