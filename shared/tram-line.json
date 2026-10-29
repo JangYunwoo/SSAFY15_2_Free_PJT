@@ -1,5 +1,5 @@
 {
-  "len": 611,
+  "len": 610.5,
   "speed": 16.5,
   "ramp": 1.5,
   "dwell": 6,
@@ -8,19 +8,19 @@
   "stations": [
     {
       "id": "wangsimni",
-      "d": 131.1
+      "d": 131.6
     },
     {
       "id": "cityhall",
-      "d": 189.6
+      "d": 196.6
     },
     {
       "id": "hongdae",
-      "d": 232.6
+      "d": 232.1
     },
     {
       "id": "sindorim",
-      "d": 335.1
+      "d": 335.6
     },
     {
       "id": "sadang",
