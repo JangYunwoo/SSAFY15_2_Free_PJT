@@ -347,6 +347,23 @@ test('walking challenge and optional casino clue have direct actions', () => {
     sideMissions: [{ code: 'CASINO_NIGHT', title: '숨은 미션', objective: '카지노 찾기', status: 'AVAILABLE', rewardCoins: 250 }] };
   assert.deepEqual(mainStory.presentation().buttons, [{ action: 'main_story_walking', label: '두 발 레이스 위치 확인' }]);
   assert.equal(mainStory.mission().sideMission.code, 'CASINO_NIGHT');
+  assert.deepEqual(mainStory.mission().walking.map(({ label, done, active }) => ({ label, done, active })), [
+    { label: '광화문', done: false, active: true },
+    { label: '경복궁', done: false, active: false },
+    { label: '경동시장', done: false, active: false },
+    { label: '장미정원', done: false, active: false },
+    { label: '자동차 매장', done: false, active: false },
+  ]);
+});
+
+test('walking challenge checklist makes the next of five car-dealer-bound checkpoints obvious', () => {
+  mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [
+    { stepCode: 'WALKING_START' }, { stepCode: 'WALKING_GYEONGBOK' },
+  ] };
+  assert.deepEqual(mainStory.mission().walking.map(({ done, active }) => ({ done, active })), [
+    { done: true, active: false }, { done: true, active: false }, { done: false, active: true },
+    { done: false, active: false }, { done: false, active: false },
+  ]);
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {
