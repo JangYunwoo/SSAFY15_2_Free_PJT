@@ -55,6 +55,11 @@ public class AuthService {
     private final ApplicationEventPublisher events;
 
     public static final long NICKNAME_CHANGE_COST = 10_000L;
+    private static final String PENDING_NICKNAME_PREFIX = "pending_";
+
+    static boolean isPendingNickname(String nickname) {
+        return nickname != null && nickname.length() == 20 && nickname.startsWith(PENDING_NICKNAME_PREFIX);
+    }
 
     /** 회원 닉네임이 바뀜 (커밋 뒤 섬이 이름표 · 채팅 이름을 바꿔 모두에게 알린다: IslandNicknameRelay) */
     public record NicknameChanged(UUID playerId, String nickname) {}
@@ -86,16 +91,18 @@ public class AuthService {
     }
 
     /**
-     * 회원가입. 아이디·닉네임이 겹치면 409 {@code ALREADY_CLAIMED}.
+     * 회원가입. 닉네임을 생략하면 주민 만들기 전까지 사용할 내부 이름을 발급한다.
      *
      * <p>먼저 중복을 조회해서 친절한 메시지를 주고, 동시에 들어온 같은 아이디는
      * 유니크 제약({@code uq_auth_identity_provider_subject}, {@code uq_player_nickname})이 막는다.
      */
     public PlayerSummary signup(String loginId, String rawPassword, String nickname) {
         String subject = loginId.trim();
-        String nick = nickname.trim();
-        if (nick.isEmpty()) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임을 입력해 주세요.");
+        String nick = nickname == null || nickname.isBlank()
+                ? PENDING_NICKNAME_PREFIX + UUID.randomUUID().toString().replace("-", "").substring(0, 12)
+                : nickname.trim();
+        if (nickname != null && !nickname.isBlank() && nick.length() > 8) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
         }
         if (identities.existsByProviderAndProviderSubject(AuthProvider.LOCAL, subject)) {
             throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 아이디입니다.");
@@ -166,6 +173,16 @@ public class AuthService {
     public MeResponse me(PlayerPrincipal principal) {
         GamePlayer player = requirePlayer(principal.playerId());
         return new MeResponse(AccountSummary.of(player.getAccount()), PlayerSummary.of(player));
+    }
+
+    /** 주민 만들기에서 입력한 이름이 이미 사용 중인지 조회한다. */
+    @Transactional(readOnly = true)
+    public boolean nicknameAvailable(PlayerPrincipal principal, String rawNickname) {
+        String nickname = rawNickname == null ? "" : rawNickname.trim();
+        if (nickname.isEmpty() || nickname.length() > 8) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
+        }
+        return nickname.equals(requirePlayer(principal.playerId()).getNickname()) || !players.existsByNickname(nickname);
     }
 
     /** 주민 만들기에서 고른 이름을 회원 닉네임에 반영한다. */
