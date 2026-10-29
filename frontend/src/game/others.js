@@ -225,6 +225,13 @@ export class Others {
       if (s) root.position.set(s.x, s.y, s.z);
       // 운전자는 운전석에 보이고, 동승자는 숨긴다. 위치는 이름표·미니맵·거리 계산용으로 계속 차를 따라간다.
       r.av.setRiderHidden(!!r.on);
+      // 동승자가 받는 빠른 차 자세(rc)는 일반 state보다 먼저 움직인다. 운전자 몸도 같은 자세를 써야
+      // 차와 동승자만 앞서고 원래 운전자가 뒤따라오는 것처럼 보이지 않는다.
+      const drivingCar = !r.on && shownCar?.d ? shownCar : null;
+      if (drivingCar) {
+        const y = this.world.levelY ? this.world.levelY(drivingCar.x, drivingCar.z, root.position.y) : this.world.groundY(drivingCar.x, drivingCar.z);
+        root.position.set(drivingCar.x, y, drivingCar.z);
+      }
       const driver = r.on ? this.list.get(r.on) : null;
       const ownDriverCar = r.on === this.me.id ? localCar : null;
       const driverCar = ownDriverCar || driver?.frameCar;
@@ -244,7 +251,7 @@ export class Others {
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         const study = r.anim === 'study';
-        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: !study });
+        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: now < r.waveUntil && !moving, fidget: !study });
         const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
         // 학습 의자: 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에 · 손은 책상 위
         if (study) { r.av.studyDrop ??= r.av.seatDrop(); root.position.y = (MULTICAMPUS_CHAIR.seatTop - r.av.studyDrop) * sw; r.av.deskPose(t, sw, true); }
