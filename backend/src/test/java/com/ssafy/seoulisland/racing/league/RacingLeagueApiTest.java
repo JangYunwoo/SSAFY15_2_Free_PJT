@@ -54,6 +54,8 @@ class RacingLeagueApiTest {
         return new Res(res.statusCode(), res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body()));
     }
 
+    static final int UNLOCKED_XP = 250;
+
     Who join() throws Exception {
         String uid = "r" + UUID.randomUUID().toString().replace("-", "").substring(0, 7);
         send("POST", "/api/v1/auth/signup", Map.of("loginId", "k" + uid, "password", "testpassword1", "nickname", uid), null, null);
@@ -63,6 +65,8 @@ class RacingLeagueApiTest {
         UUID id = UUID.fromString(json.readTree(res.body()).path("player").path("id").asString());
         var csrf = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/csrf")).header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
         JsonNode c = json.readTree(csrf.body());
+        // 레이싱 레벨 잠금(racing-tiers.json unlockLevel)을 넘게: 레벨 6 = 모든 클래스
+        db.sql("INSERT INTO racing_xp(player_id, xp) VALUES (?, ?)").params(id, UNLOCKED_XP).update();
         return new Who(id, cookie, c.path("headerName").asString(), c.path("token").asString());
     }
 
@@ -124,8 +128,98 @@ class RacingLeagueApiTest {
         int pts = 11 - place;
         assertThat(first.body().path("xp").path("points").asInt()).isEqualTo(pts);
         assertThat(again.body().path("xp").path("points").asInt()).isEqualTo(pts);
-        assertThat(db.sql("SELECT xp FROM racing_xp WHERE player_id=?").param(w.id()).query(Integer.class).single()).isEqualTo(pts);
-        assertThat(send("GET", "/api/v1/racing/profile", null, w, null).body().path("xp").path("xp").asInt()).isEqualTo(pts);
+        assertThat(db.sql("SELECT xp FROM racing_xp WHERE player_id=?").param(w.id()).query(Integer.class).single()).isEqualTo(UNLOCKED_XP + pts);
+        assertThat(send("GET", "/api/v1/racing/profile", null, w, null).body().path("xp").path("xp").asInt()).isEqualTo(UNLOCKED_XP + pts);
+        assertThat(first.body().path("xp").path("dailyLeft").asInt()).isEqualTo(RacingXpService.SOLO_DAILY_CAP - pts);
+    }
+
+    /** 혼자 하기: AI 없는 기본 레이스 · 아케이드도 서버가 검증한 완주면 경험치 (순위 없음 → 완주 점수 · 하루 상한). */
+    @Test
+    void soloRaceWithoutAiAndArcadeEarnFinishXp() throws Exception {
+        Who w = join();
+        // AI 0 기본 레이스
+        UUID solo = UUID.randomUUID();
+        Map<String, Object> t = new HashMap<>(ticket(solo, "gold", "seoul-namsan", 1));
+        t.put("aiCount", 0);
+        assertThat(send("POST", "/api/v1/racing/races/start", t, w, null).status()).isEqualTo(200);
+        db.sql("UPDATE racing_race_tickets SET started_at = started_at - interval '10 minutes' WHERE race_id=?").param(solo).update();
+        Res r = send("POST", "/api/v1/racing/races", result(solo, splits(1, 1.1), 1), w, "k-" + solo);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        assertThat(r.body().has("finishRank")).isFalse(); // 순위는 서버가 정한 것만 (AI 없음 = 없음)
+        assertThat(r.body().path("xp").path("points").asInt()).isEqualTo(RacingXpService.SOLO_FINISH_POINTS);
+        assertThat(r.body().path("xp").path("dailyLeft").asInt()).isEqualTo(RacingXpService.SOLO_DAILY_CAP - RacingXpService.SOLO_FINISH_POINTS);
+        // 재전송은 저장한 응답 (두 번 안 줌)
+        assertThat(send("POST", "/api/v1/racing/races", result(solo, splits(1, 1.1), 1), w, "k-" + solo).body().path("replay").asBoolean()).isTrue();
+
+        // 혼자 아케이드: 서버 AI 기록 없음 · 완주 점수 · 기록 · 맵 랭킹에는 안 들어감
+        UUID arcade = UUID.randomUUID();
+        Map<String, Object> a = new HashMap<>(ticket(arcade, "gold", "seoul-namsan", 1));
+        a.put("mode", "arcade");
+        Res started = send("POST", "/api/v1/racing/races/start", a, w, null);
+        assertThat(started.status()).as(started.body().toString()).isEqualTo(200);
+        assertThat(started.body().path("mode").asString()).isEqualTo("arcade");
+        assertThat(started.body().path("ai").isMissingNode() || started.body().path("ai").isNull()).isTrue();
+        db.sql("UPDATE racing_race_tickets SET started_at = started_at - interval '10 minutes' WHERE race_id=?").param(arcade).update();
+        // 아이템 부스트만큼 느슨하게 (기본 레이스 최소 0.85 배보다 빠른 0.8 배도 받음)
+        Res ar = send("POST", "/api/v1/racing/races", result(arcade, splits(1, 0.8), 1), w, "k-" + arcade);
+        assertThat(ar.status()).as(ar.body().toString()).isEqualTo(200);
+        assertThat(ar.body().path("mode").asString()).isEqualTo("arcade");
+        assertThat(ar.body().path("xp").path("points").asInt()).isEqualTo(RacingXpService.SOLO_FINISH_POINTS);
+        assertThat(ar.body().path("records").path("newBestLap").asBoolean()).isFalse();
+        assertThat(db.sql("SELECT best_lap_time IS NULL FROM racing_results WHERE race_id=?").param(arcade).query(Boolean.class).single()).isTrue();
+        assertThat(db.sql("SELECT xp FROM racing_xp WHERE player_id=?").param(w.id()).query(Integer.class).single())
+                .isEqualTo(UNLOCKED_XP + 2 * RacingXpService.SOLO_FINISH_POINTS);
+
+        // 하루 상한: 오늘 받은 점수를 상한 근처로 → 남은 만큼만
+        db.sql("UPDATE racing_results SET xp_points = 10 WHERE player_id=?").param(w.id()).update();
+        for (int i = 0; i < 4; i++) {
+            UUID filler = UUID.randomUUID();
+            db.sql("""
+                    INSERT INTO racing_results(id, player_id, race_id, idempotency_key, request_hash, tier, car_id, car_key, stats, map_id, laps, ai_count,
+                      dnf, lap_times, response_json, created_at, mode, xp_points)
+                    VALUES (gen_random_uuid(), ?, ?, ?, 'x', 'gold', 'gt4-strada-red', 'default', '{}'::jsonb, 'seoul-namsan', 1, 0, true, '[]'::jsonb, '{}'::jsonb, now(), 'record', 10)
+                    """).params(w.id(), filler, "f-" + filler).update();
+        }
+        // 오늘 10 × 6 = 60 → 상한
+        UUID capped = UUID.randomUUID();
+        Map<String, Object> c = new HashMap<>(ticket(capped, "gold", "seoul-namsan", 1));
+        c.put("aiCount", 0);
+        assertThat(send("POST", "/api/v1/racing/races/start", c, w, null).status()).isEqualTo(200);
+        db.sql("UPDATE racing_race_tickets SET started_at = started_at - interval '10 minutes' WHERE race_id=?").param(capped).update();
+        Res cr = send("POST", "/api/v1/racing/races", result(capped, splits(1, 1.1), 1), w, "k-" + capped);
+        assertThat(cr.status()).as(cr.body().toString()).isEqualTo(200);
+        assertThat(cr.body().path("xp").path("points").asInt()).isZero();
+        assertThat(cr.body().path("xp").path("dailyLeft").asInt()).isZero();
+    }
+
+    /** 차 잠금: 레벨 1 은 카트만 → 경험치로 레벨이 오르면 골드 · 랭크로 오른 티어 · F1 성능 모델(운영자 · 보상)은 레벨과 상관없이. */
+    @Test
+    void classesUnlockByRacingLevel() throws Exception {
+        Who w = join();
+        db.sql("DELETE FROM racing_xp WHERE player_id=?").param(w.id()).update();
+        Res locked = send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3), w, null);
+        assertThat(locked.status()).isEqualTo(403);
+        assertThat(locked.body().path("code").asString()).isEqualTo("RACING_VEHICLE_LOCKED");
+        assertThat(send("GET", "/api/v1/racing/profile", null, w, null).body().path("xp").path("unlocked").toString()).isEqualTo("[\"silver\"]");
+
+        db.sql("INSERT INTO racing_xp(player_id, xp) VALUES (?, 50)").param(w.id()).update(); // 레벨 2
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3), w, null).status()).isEqualTo(200);
+        String platMap = RacingLeagueData.realMapIds("platinum").get(0), f1Map = RacingLeagueData.realMapIds("diamond").get(0);
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "platinum", platMap, 3), w, null).status()).isEqualTo(403);
+
+        // 랭크로 플래티넘까지 오른 적 있음 → 플래티넘 열림 (F1 은 아직)
+        db.sql("INSERT INTO racing_profiles(player_id, tier, rp, peak_tier, updated_at) VALUES (?, 'platinum', 0, 'platinum', now())").param(w.id()).update();
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "platinum", platMap, 3), w, null).status()).isEqualTo(200);
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "diamond", f1Map, 3), w, null).status()).isEqualTo(403);
+
+        // 운영자 · 보상으로 받은 F1 성능 모델 → 레벨과 상관없이 F1
+        UUID op = db.sql("""
+                INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, response_status, response_body_json, completed_at)
+                VALUES (gen_random_uuid(), ?, 'OPERATOR_VEHICLE_GRANT', 'operator-vehicle:racing-f1', repeat('0', 64), 'COMMITTED', 200, '{}'::jsonb, now()) RETURNING id
+                """).param(w.id()).query(UUID.class).single();
+        db.sql("INSERT INTO player_vehicle_models(player_id, model_code, price_paid, business_operation_id) VALUES (?, 'racing-f1', 0, ?)").params(w.id(), op).update();
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "diamond", f1Map, 3), w, null).status()).isEqualTo(200);
+        assertThat(send("GET", "/api/v1/racing/profile", null, w, null).body().path("xp").path("unlocked").size()).isEqualTo(4);
     }
 
     @Test

@@ -179,6 +179,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         Ref ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(RacingLeagueService.KST));
         if (ref == null) throw RacingLeagueException.mapNotRecordable();
         Car car = car(tier, body);
+        if (!ranked && league != null) league.requireUnlocked(me.playerId(), tier); // 아케이드방 클래스도 레벨 잠금 (랭크방 = 내 랭크 티어)
         if (league != null) league.requireOwnDesign(me.playerId(), car.carKey());
         String title = body.get("name") instanceof String s && !s.isBlank() ? s.strip() : me.nickname() + (ranked ? "의 랭크방" : "의 아케이드방");
         if (title.length() > 30) throw RacingLeagueException.invalid(List.of(new FieldError("name", "30자까지예요.")));
@@ -207,6 +208,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (r.ranked() && !r.tier.equals(rank.view(me.playerId()).tier()))
             throw RacingLeagueException.room("랭크방은 같은 티어(" + r.tier + ")만 들어갈 수 있어요.");
         Car car = car(r.tier, body);
+        if (!r.ranked() && league != null) league.requireUnlocked(me.playerId(), r.tier);
         if (league != null) league.requireOwnDesign(me.playerId(), car.carKey());
         long now = System.currentTimeMillis();
         try {

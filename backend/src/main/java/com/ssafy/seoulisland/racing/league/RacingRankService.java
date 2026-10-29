@@ -150,7 +150,7 @@ public class RacingRankService {
         String board = """
                 WITH best AS (
                   SELECT r.player_id, MIN(r.best_lap_time) AS lap, MIN(r.finish_time) AS fin FROM racing_results r
-                  WHERE r.tier = :tier AND r.map_id = :map AND NOT r.dnf %s GROUP BY r.player_id),
+                  WHERE r.tier = :tier AND r.map_id = :map AND NOT r.dnf AND r.best_lap_time IS NOT NULL %s GROUP BY r.player_id),
                 ranked AS (SELECT b.*, RANK() OVER (ORDER BY b.lap) AS rnk, ROW_NUMBER() OVER (ORDER BY b.lap, b.player_id) AS pos FROM best b)
                 SELECT k.rnk, pl.nickname, k.lap, k.fin, k.player_id = :me FROM ranked k JOIN players pl ON pl.id = k.player_id
                 """.formatted(filter);

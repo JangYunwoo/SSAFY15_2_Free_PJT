@@ -74,6 +74,8 @@ public class RacingLeagueService {
     static final int MAX_LAPS = 10;
     static final int MAX_AI = 9;
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    /** 아케이드(아이템 · 부스트) 판은 구간 · 랩 최소 시간을 이만큼 더 느슨하게 (기록 · 랭킹에는 안 씀). */
+    static final BigDecimal ARCADE_FACTOR = new BigDecimal("0.85");
     private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9_.:-]{1,100}$");
     static final Pattern CAR_ID = Pattern.compile("^[a-z0-9-]{1,40}$");
     static final Pattern CAR_KEY = Pattern.compile("^(default|drawn:[A-Za-z0-9-]{1,57})$");
@@ -151,12 +153,22 @@ public class RacingLeagueService {
             errors.add(new FieldError("assistProfile", "이 클래스의 주행 보조가 아닙니다."));
     }
 
-    /** 같은 raceId 재시도는 처음 티켓 그대로. 새로 출발하면 안 쓴 티켓은 지운다 (여러 판을 열어 두고 고르지 못하게). */
+    /** 그 클래스를 탈 레벨이 안 되면 403 (레벨 · 랭크로 오른 티어 · F1 성능 모델 보유는 통과, RacingXpService.unlocked). */
+    public void requireUnlocked(UUID playerId, String tier) {
+        if (xp != null && RacingLeagueData.tier(tier) != null && !xp.isUnlocked(playerId, tier))
+            throw RacingLeagueException.vehicleLocked(tier, RacingLeagueData.unlockLevel(tier));
+    }
+
+    /**
+     * 같은 raceId 재시도는 처음 티켓 그대로. 새로 출발하면 안 쓴 티켓은 지운다 (여러 판을 열어 두고 고르지 못하게).
+     * mode: record(기본 레이스) · arcade(혼자 아케이드: 서버 AI 기록 없음 · 완주 경험치만) · ranked.
+     */
     public StartResponse start(UUID playerId, StartRequest req) {
         List<FieldError> errors = new ArrayList<>();
         if (req == null) throw RacingLeagueException.invalid(List.of(new FieldError("body", "요청 본문이 필요합니다.")));
         if ("ranked".equals(req.mode())) return startRanked(playerId, req);
-        if (req.mode() != null && !"record".equals(req.mode())) errors.add(new FieldError("mode", "record 또는 ranked 입니다."));
+        if (req.mode() != null && !"record".equals(req.mode()) && !"arcade".equals(req.mode())) errors.add(new FieldError("mode", "record · arcade 또는 ranked 입니다."));
+        String mode = "arcade".equals(req.mode()) ? "arcade" : "record";
         if (req.raceId() == null) errors.add(new FieldError("raceId", "필요합니다."));
         TierRule tier = RacingLeagueData.tier(req.tier());
         if (tier == null) errors.add(new FieldError("tier", "없는 티어입니다."));
@@ -171,13 +183,14 @@ public class RacingLeagueService {
         Ref ref = RacingLeagueData.resolve(tier.id(), req.mapId(), LocalDate.now(KST));
         if (ref == null) throw RacingLeagueException.mapNotRecordable();
         requireOwnDesign(playerId, req.carKey());
+        requireUnlocked(playerId, tier.id());
         String stats = json.writeValueAsString(canonicalStats(req.stats()));
         return tx.execute(status -> {
             lockPlayer(playerId);
             Optional<Ticket> mine = ticket(req.raceId(), false);
             if (mine.isPresent()) {
                 Ticket t = mine.get();
-                if (!t.player().equals(playerId) || t.ranked() || !t.tier().equals(tier.id()) || !t.mapId().equals(req.mapId()) || t.laps() != req.laps())
+                if (!t.player().equals(playerId) || !t.mode().equals(mode) || !t.tier().equals(tier.id()) || !t.mapId().equals(req.mapId()) || t.laps() != req.laps())
                     throw RacingLeagueException.conflict();
                 return startResponse(t, req.raceId(), ref);
             }
@@ -185,14 +198,15 @@ public class RacingLeagueService {
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
             // AI 가 있는 판: 서버 AI 기록(랭크전과 같은 표, 클래스마다 실력)을 티켓에 → 순위 · 경험치는 서버가 이 기록과 내 완주 시간으로
             // 화면 속 AI 도 이 기록대로 들어오게 클라이언트에 내려 준다 (눈으로 본 순위 = 서버 순위)
-            List<AiEntry> aiField = req.aiCount() > 0 ? RacingRank.aiField(tier.id(), ref.aiLap(), ref.aiStart(), req.laps(), req.aiCount(), random.nextLong()) : null;
+            // 아케이드: 아이템으로 순위가 흔들려 서버 AI 기록을 두지 않는다 (순위 없음 → 완주 경험치)
+            List<AiEntry> aiField = req.aiCount() > 0 && "record".equals(mode) ? RacingRank.aiField(tier.id(), ref.aiLap(), ref.aiStart(), req.laps(), req.aiCount(), random.nextLong()) : null;
             String field = aiField != null ? json.writeValueAsString(new AiField(random.nextLong(), aiField)) : null;
             db.sql("""
-                    INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, ai_field)
-                    VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, CAST(? AS jsonb))
+                    INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, mode, ai_field)
+                    VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, CAST(? AS jsonb))
                     """).params(req.raceId(), playerId, tier.id(), req.carId(), req.carKey(), stats, req.mapId(),
-                    req.laps(), req.aiCount(), at, field).update();
-            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "record", tier.id(), req.mapId(), req.laps(), req.aiCount(), aiField,
+                    req.laps(), req.aiCount(), at, mode, field).update();
+            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), mode, tier.id(), req.mapId(), req.laps(), req.aiCount(), aiField,
                     ref.aiLap(), ref.aiStart());
         });
     }
@@ -221,6 +235,8 @@ public class RacingLeagueService {
             boolean otherClass = req.tier() != null && !req.tier().equals(p.tier());
             if (otherClass && (!rank.demoUnlock() || RacingLeagueData.tier(req.tier()) == null)) throw RacingLeagueException.rankedTier(p.tier());
             String tier = otherClass ? req.tier() : p.tier();
+            // 내 랭크 티어는 늘 탈 수 있다 (RP 로 오름). 데모로 다른 클래스를 고르면 레벨 잠금을 지킨다
+            if (otherClass) requireUnlocked(playerId, tier);
             List<FieldError> classErrors = new ArrayList<>();
             classErrors(tier, req, classErrors);
             // 랭크전 = 클래스 기본 보조만 (F1 = F1_RAW, 연습 보조로 랭크 순위를 바꾸지 못하게)
@@ -253,7 +269,7 @@ public class RacingLeagueService {
 
     private StartResponse startResponse(Ticket t, UUID raceId, Ref ref) {
         List<AiEntry> ai = t.aiField() != null ? aiField(t).ai() : null;
-        return new StartResponse(raceId, t.startedAt().toInstant().toString(), ref == null ? null : ref.refLap(), t.ranked() ? "ranked" : "record",
+        return new StartResponse(raceId, t.startedAt().toInstant().toString(), ref == null ? null : ref.refLap(), t.mode(),
                 t.tier(), t.mapId(), t.laps(), t.aiCount(), ai, ref == null ? null : ref.aiLap(), ref == null ? null : ref.aiStart());
     }
 
@@ -304,6 +320,10 @@ public class RacingLeagueService {
         boolean ranked() {
             return "ranked".equals(mode);
         }
+
+        boolean arcade() {
+            return "arcade".equals(mode);
+        }
     }
 
     private Optional<Ticket> ticket(UUID raceId, boolean lock) {
@@ -346,6 +366,9 @@ public class RacingLeagueService {
         Ref ref = RacingLeagueData.resolve(t.tier(), t.mapId(), LocalDate.now(KST));
         if (ref == null) throw RacingLeagueException.mapNotRecordable();
         TierRule tier = RacingLeagueData.tier(t.tier());
+        boolean arcade = t.arcade();
+        // 아케이드: 아이템 부스트만큼 최소 시간을 느슨하게 (경험치 확인용, 기록 · 랭킹에는 안 씀)
+        if (arcade) tier = new TierRule(tier.id(), tier.laps(), tier.minLapFactor().multiply(ARCADE_FACTOR), tier.minSectorFactor().multiply(ARCADE_FACTOR), tier.topSpeedKmh());
 
         boolean dnf = Boolean.TRUE.equals(req.dnf());
         List<BigDecimal> laps = checkSplits(req.splits(), ref, tier, t.laps(), dnf);
@@ -372,27 +395,30 @@ public class RacingLeagueService {
         // 이 티어 · 맵 내 최고 기록 (이 판을 넣기 전 기록과 비교)
         var prev = db.sql("""
                 SELECT MIN(finish_time) FILTER (WHERE laps=?), MIN(best_lap_time) FROM racing_results
-                WHERE player_id=? AND tier=? AND map_id=? AND NOT dnf
+                WHERE player_id=? AND tier=? AND map_id=? AND NOT dnf AND mode <> 'arcade'
                 """).params(t.laps(), playerId, t.tier(), t.mapId())
                 .query((rs, i) -> new BigDecimal[] { rs.getBigDecimal(1), rs.getBigDecimal(2) }).single();
-        boolean newFinish = finish != null && (prev[0] == null || finish.compareTo(prev[0]) < 0);
-        boolean newLap = !dnf && bestLap != null && (prev[1] == null || bestLap.compareTo(prev[1]) < 0);
+        boolean newFinish = !arcade && finish != null && (prev[0] == null || finish.compareTo(prev[0]) < 0);
+        boolean newLap = !arcade && !dnf && bestLap != null && (prev[1] == null || bestLap.compareTo(prev[1]) < 0);
         Records records = new Records(newFinish ? finish : prev[0], newLap ? bestLap : prev[1], newFinish, newLap);
 
-        // 경험치: 1위 10점 · 한 순위마다 1점씩 (미완주 0), 결과 행과 같은 트랜잭션
-        // AI 없는 혼자 판은 순위가 없어 0점 (혼자 1등으로 쌓지 못하게)
-        RacingXpService.XpChange gained = xp == null ? null : xp.award(playerId, rank, !dnf && rank != null, req.raceId(),
-                finish == null ? null : finish.doubleValue());
+        // 경험치 (결과 행과 같은 트랜잭션): 랭크전 = 순위 점수 (1위 10점 · 한 순위마다 1점씩, 미완주 0).
+        // 혼자 하기(기본 레이스 · 아케이드) = 서버 AI 기록 순위 점수, 순위가 없는 판(AI 0 · 아케이드)은 검증된 완주 점수 · 하루 상한 (RacingXpService)
+        Double seconds = finish == null ? null : finish.doubleValue();
+        RacingXpService.XpChange gained = xp == null ? null : t.ranked()
+                ? xp.award(playerId, rank, !dnf && rank != null, req.raceId(), seconds)
+                : xp.awardSolo(playerId, rank, !dnf && finish != null, req.raceId(), seconds, now);
         ResultResponse response = new ResultResponse(req.raceId(), false, t.tier(), t.mapId(), t.laps(), dnf, rank, finish,
-                dnf ? null : bestLap, laps, records, now.toString(), t.ranked() ? "ranked" : "record",
+                dnf ? null : bestLap, laps, records, now.toString(), t.mode(),
                 ranked == null ? null : ranked.change(), ranked == null ? null : ranked.standings(), gained);
         db.sql("""
                 INSERT INTO racing_results(id, player_id, race_id, idempotency_key, request_hash, tier, car_id, car_key, stats,
                   map_id, laps, ai_count, dnf, finish_rank, finish_time, best_lap_time, lap_times, response_json, created_at, mode, rank_change, xp_points)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?)
                 """).params(UUID.randomUUID(), playerId, req.raceId(), key, hash, t.tier(), t.carId(), t.carKey(), t.stats(),
-                t.mapId(), t.laps(), t.aiCount(), dnf, rank, finish, dnf ? null : bestLap, json.writeValueAsString(laps),
-                json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), t.ranked() ? "ranked" : "record",
+                // 아케이드 판은 맵 랭킹 · 오늘의 서킷(최고 랩 기준)에 안 들어가게 최고 랩을 비워 둔다 (랩타임 목록 · 응답에는 남음)
+                t.mapId(), t.laps(), t.aiCount(), dnf, rank, finish, dnf || arcade ? null : bestLap, json.writeValueAsString(laps),
+                json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), t.mode(),
                 ranked == null ? null : json.writeValueAsString(ranked.change()), gained == null ? null : gained.points()).update();
         if (onboarding != null && !dnf) onboarding.completeAfterValidatedRace(playerId, req.raceId(), now);
         if (storyProgression != null) {
