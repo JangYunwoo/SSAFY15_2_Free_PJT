@@ -20,6 +20,11 @@ export const DEFAULT_TEMPLATE = {
   attachment: { seat: [0, 0.32, -0.2], wheels: [[-0.72, 0.85], [0.72, 0.85], [-0.72, -0.85], [0.72, -0.85]], wheelRadius: 0.28 },
 };
 
+// 지도 오브젝트 배율(ACTOR=0.5)보다 크게 그려 사람이 탔을 때 자동차다운 비율을 유지한다.
+// 이동 속도·충돌은 기존 ACTOR 기준을 유지하고, 차체·좌석·하차 위치만 이 배율을 함께 쓴다.
+export const CAR_SCALE = 0.65;
+export const DEFAULT_CAR_COLOR = '#ff8fa3';
+
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
 // 내구도(차종 성능 프리셋, OPEN 100): 벽에 대고 미끄러질 때 남는 속도. 100 이면 0.9 (기존 주행 그대로),
@@ -84,10 +89,10 @@ export const DEFAULT_LOOK = (() => {
 })();
 
 export class Car {
-  constructor(world, { template = DEFAULT_TEMPLATE, color = '#ff8fa3' } = {}) {
+  constructor(world, { template = DEFAULT_TEMPLATE, color = DEFAULT_CAR_COLOR } = {}) {
     this.world = world;
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
-    this.root.scale.setScalar(ACTOR); // 사람과 같은 비율로 작게 (맵이 커 보이게) · 크기·속도·좌석도 아래에서 ACTOR 배
+    this.root.scale.setScalar(CAR_SCALE);
     this.body = makeBody(color); this.root.add(this.body);
     this.wheels = [];
     this.shadow = blobShadow(this.root, 1); this.shadow.scale.set(0.95, 1, 1.55);
@@ -145,7 +150,7 @@ export class Car {
     if (this.world.canWalk(this.pos.x, this.pos.z, 0.35)) return [this.pos.x, this.pos.z];
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx, { width, length } = this.tpl.size;
     for (const [side, fwd] of [[-(width / 2 + 0.7), 0], [width / 2 + 0.7, 0], [0, -(length / 2 + 0.8)], [0, length / 2 + 0.8]]) {
-      const x = this.pos.x + (rx * side + fx * fwd) * ACTOR, z = this.pos.z + (rz * side + fz * fwd) * ACTOR;
+      const x = this.pos.x + (rx * side + fx * fwd) * CAR_SCALE, z = this.pos.z + (rz * side + fz * fwd) * CAR_SCALE;
       if (this.world.canWalk(x, z, 0.35)) return [x, z];
     }
     return null;
@@ -197,7 +202,7 @@ export class Car {
     }
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
-    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, surface };
+    return { x: this.pos.x + (rx * sx + hx * sz) * CAR_SCALE, y: this.root.position.y + sy * CAR_SCALE, z: this.pos.z + (rz * sx + hz * sz) * CAR_SCALE, heading: this.heading, speed: this.v, road, surface };
   }
 
   // F1 자동 운전 (일직선): 목적지를 바로 보고 600km/h 까지 · 건물 · 바다 · 섬 무시 (fits 안 봄) · 남은 거리에 맞춰 멈춤
@@ -216,7 +221,7 @@ export class Car {
     this.steer += (0 - this.steer) * Math.min(1, dt * 10);
     this.sync(dt, t);
     const hx = Math.sin(this.heading), hz = Math.cos(this.heading), [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
-    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, done };
+    return { x: this.pos.x + (rx * sx + hx * sz) * CAR_SCALE, y: this.root.position.y + sy * CAR_SCALE, z: this.pos.z + (rz * sx + hz * sz) * CAR_SCALE, heading: this.heading, speed: this.v, done };
   }
 
   // 차가 달리는 높이: 한강공원 고가 진입로 밑·위 중 지금 높이에 가까운 층 (world.levelY · 없으면 땅 높이)
@@ -227,7 +232,7 @@ export class Car {
 
   // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기
   sync(dt) {
-    const w = this.world, L = this.tpl.size.length / 2 * ACTOR, hx = Math.sin(this.heading), hz = Math.cos(this.heading);
+    const w = this.world, L = this.tpl.size.length / 2 * CAR_SCALE, hx = Math.sin(this.heading), hz = Math.cos(this.heading);
     const lv = this.levelAt(), gy = lv(this.pos.x, this.pos.z), gf = lv(this.pos.x + hx * L, this.pos.z + hz * L), gb = lv(this.pos.x - hx * L, this.pos.z - hz * L);
     this.root.position.set(this.pos.x, gy, this.pos.z);
     // 돌 때 기울기: 템플릿 lean (무게중심이 높은 그린 탈것은 더 기욺, 없으면 1 = 기존 차 그대로). 겉모습만, 주행값엔 영향 없음
