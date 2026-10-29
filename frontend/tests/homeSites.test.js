@@ -202,3 +202,28 @@ test('anyone can visit a placed home through its space, and the front-yard mailb
   homes.remove('p1');
   assert.equal(world.interactables.filter((it) => it.propertyId === 'p1').length, 0);
 });
+
+test('moving my home lifts the old one: its body no longer blocks walking or the new spot, and cancelling puts it back', async () => {
+  const THREE = await import('three');
+  const { PlacedHomes } = await import('../src/game/placedHomes.js');
+  const world = { scene: new THREE.Scene(), interactables: [], treeSlots: [], colliders: [], cgrid: new Map(), groundY: () => 0,
+    addCollider(c) { this.colliders.push(c); }, removeCollider(c) { this.colliders = this.colliders.filter((it) => it !== c); } };
+  const homes = new PlacedHomes(world);
+  homes.setAll([{ propertyId: 'p1', ownerName: '나현', x: 10, z: 20, rot: 0, roof: 'pink', wall: 'cream', revision: 1 }]);
+  const body = world.colliders[0], door = homes.doorOf('p1');
+  homes.lift('p1');
+  assert.equal(world.colliders.includes(body), false, '옮기는 동안 옛 집 몸통은 걸어서 지나감');
+  assert.equal(door.hidden, true, '옛 문 앞 E 도 숨김');
+  homes.update(1, 10, 25);
+  assert.equal(door.hidden, true, '가까이 가도 옛 문은 그대로 숨김');
+  assert.equal(homes.land(), body);
+  assert.equal(world.colliders.filter((c) => c === body).length, 1, '그만두면 옛 자리 몸통이 한 번만 돌아옴');
+  assert.equal(homes.land(), null);
+  // 옮기는 중 새 자리로 put 되면 몸통은 내려놓을 때 새 자리에 생김
+  homes.lift('p1');
+  homes.put({ propertyId: 'p1', ownerName: '나현', x: 12, z: 20, rot: 0, roof: 'pink', wall: 'cream', revision: 2 });
+  assert.equal(world.colliders.length, 0);
+  const moved = homes.land();
+  assert.deepEqual(world.colliders, [moved]);
+  assert.ok(moved.x0 > body.x0);
+});

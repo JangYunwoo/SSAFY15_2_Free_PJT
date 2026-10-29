@@ -306,6 +306,7 @@ export class PlacedHomes {
     this.mine = new Map();  // 내 집 propertyId → spaceId (내 부동산 목록)
     this.batches = new Map(); // 모양 · 색 조합 → { mesh: InstancedMesh, cap }
     this.ghost = null; this.updateT = 0; this.px = null; this.pz = null; this.defer = false;
+    this.lifted = null; // 옮기는 중인 내 집 propertyId (lift ~ land)
   }
 
   /** 서버 목록으로 통째로 맞춤 (인스턴스는 한 번만 다시 채움) */
@@ -326,9 +327,10 @@ export class PlacedHomes {
     const matrix = new THREE.Matrix4().compose(new THREE.Vector3(h.x, w.groundY?.(h.x, h.z) || 0, h.z),
       new THREE.Quaternion().setFromAxisAngle(UP, homeYaw(h.rot)), new THREE.Vector3().setScalar(HOME_RULES.scale));
     const near = this.px == null || Math.hypot(h.x - this.px, h.z - this.pz) < SHOW_R;
-    const collider = bodyRect(h); w.addCollider(collider);
+    const lifted = h.propertyId === this.lifted;
+    const collider = bodyRect(h); if (!lifted) w.addCollider(collider);
     const door = homeDoor(h.x, h.z, h.rot);
-    const far = this.px != null && Math.hypot(h.x - this.px, h.z - this.pz) > DOOR_R;
+    const far = lifted || (this.px != null && Math.hypot(h.x - this.px, h.z - this.pz) > DOOR_R);
     const interaction = { x: door.x, z: door.z, r: 1.5, kind: 'placedHome', hidden: far, propertyId: h.propertyId, spaceId: h.spaceId || null, ownerName: h.ownerName, ret: [door.retX, door.retZ], retYaw: door.retYaw, label: '' };
     const box = homePoint(h.x, h.z, h.rot, MAILBOX.x * HOME_RULES.scale, MAILBOX.z * HOME_RULES.scale);
     const post = { x: box.x, z: box.z, r: MAILBOX.r, kind: 'homeMailbox', hidden: far, propertyId: h.propertyId, ownerName: h.ownerName, label: '' };
@@ -353,7 +355,7 @@ export class PlacedHomes {
   /** 가까운 집만 조합별 InstancedMesh 에 다시 채움 · 안 쓰는 조합은 숨김 */
   rebuild() {
     const groups = new Map();
-    for (const e of this.items.values()) if (e.near) (groups.get(e.key) || groups.set(e.key, []).get(e.key)).push(e);
+    for (const e of this.items.values()) if (e.near && e.data.propertyId !== this.lifted) (groups.get(e.key) || groups.set(e.key, []).get(e.key)).push(e);
     for (const [key, b] of this.batches) if (!groups.has(key)) { b.mesh.count = 0; b.mesh.visible = false; }
     for (const [key, list] of groups) {
       const mesh = this.batch(key, list.length);
@@ -421,13 +423,36 @@ export class PlacedHomes {
     this.updateT = 0.5;
     let changed = false;
     for (const e of this.items.values()) {
-      const d = Math.hypot(e.data.x - px, e.data.z - pz), near = d < SHOW_R;
+      const d = Math.hypot(e.data.x - px, e.data.z - pz), near = d < SHOW_R, lifted = e.data.propertyId === this.lifted;
       if (near !== e.near) { e.near = near; changed = true; }
-      e.interaction.hidden = e.post.hidden = d > DOOR_R;
-      if (!e.sign && d < SIGN_IN) { e.sign = signMesh(`${e.data.ownerName}의 집`, e.matrix); this.world.scene.add(e.sign); }
+      e.interaction.hidden = e.post.hidden = lifted || d > DOOR_R;
+      if (lifted) { disposeSign(e.sign); e.sign = null; }
+      else if (!e.sign && d < SIGN_IN) { e.sign = signMesh(`${e.data.ownerName}의 집`, e.matrix); this.world.scene.add(e.sign); }
       else if (e.sign && d > SIGN_OUT) { disposeSign(e.sign); e.sign = null; }
     }
     if (changed) this.rebuild();
+  }
+
+  // ---------- 옮기는 동안 내 집 들어 올리기 ----------
+  //  옛 자리가 걸어 다니며 고르는 길을 막지 않게: 몸통 충돌체 · 겉모습 · 간판 · 문 앞 E 를 뺌 (반투명 새 집만 보임)
+  lift(id) {
+    this.land();
+    const e = this.items.get(id); if (!e) return;
+    this.lifted = id;
+    this.world.removeCollider(e.collider);
+    disposeSign(e.sign); e.sign = null;
+    e.interaction.hidden = e.post.hidden = true;
+    this.rebuild();
+  }
+  /** 내려놓기 (그만두면 옛 자리 · 옮겼으면 put 한 새 자리) → 되살린 집의 몸통 충돌체 (없으면 null) */
+  land() {
+    const e = this.lifted != null && this.items.get(this.lifted);
+    this.lifted = null;
+    if (!e) return null;
+    this.world.addCollider(e.collider);
+    this.updateT = 0; // 다음 update 에서 문 앞 E · 간판 다시
+    this.rebuild();
+    return e.collider;
   }
 
   // ---------- 놓을 자리 ----------
