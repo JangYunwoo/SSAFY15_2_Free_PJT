@@ -237,6 +237,27 @@ public class AuthService {
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
 
+    /**
+     * 마이페이지 비밀번호 재설정. 아이디 · 비밀번호 로그인 계정만, 지금 비밀번호가 맞아야 바꾼다.
+     * 지금 세션은 그대로 둔다.
+     */
+    public void changePassword(PlayerPrincipal principal, String currentPassword, String newPassword) {
+        String next = newPassword == null ? "" : newPassword;
+        if (next.length() < 8 || next.length() > 64) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "새 비밀번호는 8~64자로 써 주세요.");
+        }
+        if (next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요.");
+        }
+        AuthIdentity identity = identities.findFirstByAccountIdAndProvider(principal.accountId(), AuthProvider.LOCAL)
+                .orElseThrow(() -> ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION,
+                        "아이디 · 비밀번호로 로그인하는 계정만 비밀번호를 바꿀 수 있어요."));
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, identity.getPasswordHash())) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "지금 비밀번호가 맞지 않아요.");
+        }
+        identity.changePasswordHash(passwordEncoder.encode(next));
+    }
+
     @Transactional(readOnly = true)
     public GamePlayer requirePlayer(UUID playerId) {
         return players.findById(playerId).orElseThrow(ApiV1Exception::notFound);

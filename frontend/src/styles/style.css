@@ -1839,6 +1839,9 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-add { display: flex; gap: 6px; }
 .phone-add input, .chat-send input { flex: 1; min-width: 0; height: 40px; border: var(--edge); border-radius: 14px; padding: 0 12px; background: #fff; font-size: 15px; -webkit-user-select: text; user-select: text; }
 .phone-add input:focus-visible, .chat-send input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.phone-password { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.phone-password input { height: 40px; border: var(--edge); border-radius: 14px; padding: 0 12px; background: #fff; font-size: 15px; -webkit-user-select: text; user-select: text; }
+.phone-password input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .phone-add .btn, .chat-send .btn { margin: 0; padding: 8px 14px; }
 .phone-hint { margin: 2px 6px; color: var(--sub); font-size: 13px; text-align: center; }
 .phone-profile-confirm { margin: 4px 0; padding: 12px; border: 2px solid #a99be1; border-radius: 16px; background: #fffdf5; color: #6c5a9b; text-align: center; box-shadow: var(--shadow-sm); }

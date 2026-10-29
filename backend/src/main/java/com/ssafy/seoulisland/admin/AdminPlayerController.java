@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/v1/admin/players/{id}/mail              우편 {title, body, coin?, reason} (Idempotency-Key 필수, 첨부는 코인 조정과 같은 한도)
  * POST /api/v1/admin/players/{id}/kick              지금 섬에서 내보내기 {reason, message?} (섬에 없으면 409 NOT_ONLINE)
  * POST /api/v1/admin/players/{id}/nickname-reset    닉네임 초기화 {reason, message?} (메일 알림 · 다시 로그인)
+ * POST /api/v1/admin/players/{id}/password-reset    비밀번호 초기화 {reason, message?} (test1234 · 메일 알림 · 다시 로그인)
  * PATCH /api/v1/admin/players/{id}/nickname         지정 닉네임으로 변경 {nickname, reason, message?}
  * POST /api/v1/admin/players/{id}/npc-nicknames-reset  주민 별명 모두 지우기 {reason}
  * PUT  /api/v1/admin/players/{id}/beta-tester      베타 테스터 켜기 · 끄기 {betaTester, reason} (QA 신고 보상 대상)
@@ -136,6 +137,14 @@ public class AdminPlayerController {
                                              HttpServletRequest request) {
         admins.require(me.accountId());
         return actions.resetNickname(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/players/{id}/password-reset")
+    public Map<String, Object> resetPassword(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                             @RequestBody(required = false) AdminActionService.Reason body,
+                                             HttpServletRequest request) {
+        admins.require(me.accountId());
+        return actions.resetPassword(me.playerId(), id, body, request.getRemoteAddr());
     }
 
     @PatchMapping("/api/v1/admin/players/{id}/nickname")
