@@ -1,7 +1,6 @@
 // Blender 원본은 m 단위, GLB 정면은 +Z. collision은 건물 본체만 막고 마당은 걸을 수 있다.
 export const BUILDING_ASSETS = {
   cafe_curve: { file: 'starbucks_curve_dt', scale: 0.24, siteOffsetX: 1.5, height: 10.52, collision: [-8.5, 8.5, -5.6, 5.6] },
-  cafe_timber: { file: 'starbucks_timber_dt', scale: 0.24, siteOffsetX: 1.5, height: 12.896, collision: [-9.7, 9.8, -6, 6] },
   cafe_garden: { file: 'starbucks_garden_dt', scale: 0.26, siteOffsetX: 1.5, height: 4.716, collision: [-7.3, 7.3, -5, 5.75] },
   salon: { file: 'modern_white_villa', scale: 0.21, height: 7.568, collision: [-7.4, 7.4, -4.9, 4.9] },
   cardealer: { file: 'vovol_car_showroom', scale: 0.15, siteOffsetX: 2.27, height: 18.97, collision: [-12.2, 12.2, -7.2, 7.2] }, // 0.19 는 은행보다 한참 높아서 줄임 · siteOffsetX 로 왼쪽 현관을 접근로 끝(x -1.615)에 그대로 둠
@@ -14,6 +13,5 @@ export const BUILDING_ASSETS = {
 // 좌표는 넓히기 전(1배) 값 — seoulMap.js LANDMARKS 에 섞이면서 W() 로 넓혀짐 (여기서 따로 쓰지 말 것)
 export const CAFE_SITES = [
   { id: 'cafe_curve', gu: '강서구', x: -73.5, z: 36, hw: 3.8, hd: 3.1, zone: 1, ground: 'plaza', door: [0, 3.5] },
-  { id: 'cafe_timber', gu: '은평구', x: -22, z: -52, hw: 3.9, hd: 3.3, zone: 1, ground: 'plaza', door: [0, 3.7] },
   { id: 'cafe_garden', gu: '강서구', x: -82.5, z: 1.5, hw: 3.6, hd: 3, zone: 1, ground: 'plaza', door: [0, 3.4] },
 ];

@@ -170,9 +170,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 논현 가구점 서쪽 길 건너 빈 잔디에 논현 홈데코 (6×7칸 · 문 앞은 잔디 그대로): 잔디 칸 1891 → 1889 · 길가 장식 1073 → 1064개
   // 명동 가게 거리(8×5칸)를 관광안내소 부스 하나(4×3칸)로 줄이고 둘레에 화단 · 벤치 · 가로등: 잔디 칸 1889 → 1891 · 길가 장식 1064 → 1040개
   // 북악 팔각정 뒤 차고 101 · 102호 · 정비소 202호를 지움 (필지 바닥 · 문 앞이 빈 잔디로): 잔디 칸 1891 그대로 · 길가 장식 1040 → 1102개
-  assert.equal(seeded, 1891);
-  assert.equal(props.length, 1102);
-  assert.equal((h >>> 0).toString(16), '7deb15b3');
+  // 2026-10-29 지도 정리 (경복궁 · 팔각정 · 월드컵경기장 이동 · 은평한옥마을 · 서울역 · 스타벅스 팀버 DT · 불광천 삭제 · 북쪽 도로 다시 그림): 잔디 칸 1891 → 1934 · 길가 장식 1102 → 974개
+  assert.equal(seeded, 1934);
+  assert.equal(props.length, 974);
+  assert.equal((h >>> 0).toString(16), 'f2b46345');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

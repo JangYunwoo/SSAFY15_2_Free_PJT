@@ -50,7 +50,6 @@ export function addBuildingAsset({ add, col }, id, { x = 0, z = 0 } = {}) {
 
 const CAFES = {
   cafe_curve: ['스타벅스 커브 DT', '화곡', '목동 서쪽 너른 들판의 곡면 유리 카페예요.'],
-  cafe_timber: ['스타벅스 팀버 DT', '은평', '은평 한옥마을 동쪽의 목재 루버 카페예요.'],
   cafe_garden: ['스타벅스 가든 DT', '마곡', '서울식물원 남쪽의 정원형 카페예요.'],
 };
 
