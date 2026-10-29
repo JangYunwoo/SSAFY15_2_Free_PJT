@@ -260,7 +260,21 @@ public class StoryProgressionService {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "다섯 개의 보물을 먼저 모아야 합니다.");
         }
         completeStep(playerId, 6, "COMBINE_CLUES", Map.of("treasureCount", treasures));
-        setStep(playerId, 6, "EXPLORE_FINAL_LANDMARK");
+        setStep(playerId, 6, "CLUE_JAMSIL");
+    }
+
+    /** 마지막 단서는 복잡한 수집 루프 없이 석촌호수의 러버덕을 직접 보고 끝낸다. */
+    @Transactional
+    public void viewedRubberDuck(UUID playerId) {
+        requireActive(playerId);
+        if (chapter(playerId) != 6 || !List.of("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK").contains(step(playerId))) return;
+        completeStep(playerId, 6, "CLUE_JAMSIL", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION", "place", "seokchon"));
+        completeStep(playerId, 6, "EXPLORE_FINAL_LANDMARK", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION"));
+        rewardTreasure(playerId, 6, "SEOUL_TREASURE_6");
+        completeStep(playerId, 6, "UNLOCK_SECRET_STUDIO", Map.of("unlocks", "SECRET_STUDIO,DEMO_DAY"));
+        db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND current_step IN ('CLUE_JAMSIL','EXPLORE_FINAL_LANDMARK') AND status='ACTIVE'")
+                .param(playerId).update();
+        rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
     }
 
     @Transactional
@@ -556,16 +570,6 @@ public class StoryProgressionService {
                         .param(playerId).update();
                 p = progress(playerId);
             }
-        }
-        if (p != null && p.chapter() == 6 && hasStep(playerId, "COMBINE_CLUES")
-                && exploredFinalLandmarks(playerId, p.startedAt())) {
-            completeStep(playerId, 6, "EXPLORE_FINAL_LANDMARK", Map.of("verifiedBy", "player_place_discoveries"));
-            rewardTreasure(playerId, 6, "SEOUL_TREASURE_6");
-            completeStep(playerId, 6, "UNLOCK_SECRET_STUDIO", Map.of("unlocks", "SECRET_STUDIO,DEMO_DAY"));
-            db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND status='ACTIVE'")
-                    .param(playerId).update();
-            // 3차 메인 완료: A급 전체 해금 + 핵심 루프 완료 보상
-            rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
         }
     }
 
@@ -902,10 +906,6 @@ public class StoryProgressionService {
               FROM main_story_step_completions
              WHERE player_id=? AND story_version=1 AND step_code=?
             """).params(field, id, step).query(UUID.class).optional().orElse(null); }
-    private boolean exploredFinalLandmarks(UUID id, Instant since) { return db.sql("""
-            SELECT count(*) >= 6 AND bool_or(place_code='namsan')
-              FROM player_place_discoveries WHERE player_id=? AND discovered_at>=?
-            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
     private static String safeEvidence(String value) {

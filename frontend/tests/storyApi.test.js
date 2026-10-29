@@ -89,6 +89,26 @@ test('first doodle posts the PNG thumbnail with session CSRF', async () => {
   }
 });
 
+test('rubber duck view posts the final story event with session CSRF', async () => {
+  invalidateSession();
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 'duck-token' } : { status: 'COMPLETED' });
+  };
+  try {
+    const result = await storyApi.rubberDuckViewed();
+    const request = calls.find((entry) => entry.url.endsWith('/me/main-story/events/rubber-duck-viewed'));
+    assert.equal(result.status, 'COMPLETED');
+    assert.equal(request.options.method, 'POST');
+    assert.equal(request.options.headers['X-CSRF-TOKEN'], 'duck-token');
+  } finally {
+    globalThis.fetch = oldFetch;
+    invalidateSession();
+  }
+});
+
 test('the dealer receipt posts the first vehicle story event', async () => {
   invalidateSession();
   const oldFetch = globalThis.fetch;

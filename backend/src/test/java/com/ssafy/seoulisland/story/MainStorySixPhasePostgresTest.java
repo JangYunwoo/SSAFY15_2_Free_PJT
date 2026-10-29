@@ -413,18 +413,47 @@ class MainStorySixPhasePostgresTest {
         assertThat(claims("ACT1_C_EXPERIENCE")).isZero();
         assertThat(balance()).isEqualTo(300);
 
-        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='COMBINE_CLUES' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='CLUE_JAMSIL' WHERE player_id=?", playerId);
         jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,6,'COMBINE_CLUES')", playerId);
         for (String place : new String[] { "gwanghwamun", "namsan", "jamsil", "hongdae", "yeouido", "seongsu" }) {
             jdbc.update("INSERT INTO player_place_discoveries(player_id,place_code,discovery_source) VALUES (?,?,'VISIT') ON CONFLICT DO NOTHING", playerId, place);
         }
+        assertThat(story.get(playerId).status()).isEqualTo("ACTIVE");
+        progression.viewedRubberDuck(playerId);
         assertThat(story.get(playerId).status()).isEqualTo("COMPLETED");
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK", "UNLOCK_SECRET_STUDIO");
         story.get(playerId);
         progression.reconcile(playerId);
         assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
         assertThat(balance()).isEqualTo(300 + 1_000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'",
                 Integer.class, playerId)).isEqualTo(2);
+    }
+
+    @Test
+    void chapterSixEndsOnlyAfterViewingTheRubberDuck() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='COMBINE_CLUES' WHERE player_id=?", playerId);
+        for (int chapter = 1; chapter <= 5; chapter++) {
+            jdbc.update("INSERT INTO player_treasures(player_id,treasure_code,story_chapter) VALUES (?,?,?)",
+                    playerId, "SEOUL_TREASURE_" + chapter, chapter);
+        }
+
+        progression.viewedRubberDuck(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMBINE_CLUES");
+
+        progression.combineClues(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CLUE_JAMSIL");
+        assertThat(story.get(playerId).status()).isEqualTo("ACTIVE");
+
+        progression.viewedRubberDuck(playerId);
+        var completed = story.get(playerId);
+        assertThat(completed.status()).isEqualTo("COMPLETED");
+        assertThat(completed.currentStep()).isEqualTo("COMPLETED");
+        assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("COMBINE_CLUES", "CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK", "UNLOCK_SECRET_STUDIO");
+        assertThat(claims("SEOUL_TREASURE_6")).isOne();
+        assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
     }
 
     @Test

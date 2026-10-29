@@ -1573,7 +1573,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사') && !tierLocked('FARMING')) farm.interact(nearest); return; }
     if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
     if (nearest.kind === 'licenseTest') { void licenseRun.begin(); return; }
-    if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
+    if (nearest.kind === 'dialog') {
+      sfx.click();
+      const completesStory = nearest.storyEvent === 'RUBBER_DUCK_VIEWED'
+        && mainStory.snapshot?.status === 'ACTIVE' && ['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(mainStory.snapshot.currentStep);
+      openDialog(completesStory ? { ...nearest, after: async () => {
+        try {
+          await mainStory.rubberDuckViewed();
+          toast('러버덕을 봤어요. 메인 스토리를 마무리했어요!');
+        } catch (e) { toast(e?.message || '러버덕 구경을 기록하지 못했어요. 다시 바라봐 주세요.'); }
+      } } : nearest);
+    }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
     if (nearest.kind === 'marketBooth') {
       if (!save.member || !save.authenticated) { openDialog({ ...nearest, lines: [...(nearest.lines || []), '사고팔기는 로그인한 회원만 할 수 있어요.'] }); return; }
@@ -3066,6 +3076,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!target) { toggleMap(); toast('아직 안 해 본 카메라 미니게임을 지도의 노란 별 ⭐ 에서 찾아 주세요 (흐린 별은 이미 해 본 게임)'); return; }
     } else if (kind === 'duckboat') {
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'duckboat');
+    } else if (kind === 'rubber_duck') {
+      target = world.interactables.find((it) => it.storyEvent === 'RUBBER_DUCK_VIEWED');
     } else if (kind === 'gangnam') {
       const place = currentMapPlaces().find((p) => p.id === 'gangnamstn');
       target = place ? { ...place, label: '강남역 무대' } : null;
@@ -3103,7 +3115,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
-      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행'
+      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
         : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
       const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
