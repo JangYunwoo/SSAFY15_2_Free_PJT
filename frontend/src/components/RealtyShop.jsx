@@ -4,7 +4,7 @@ import { sfx } from '../game/sfx.js';
 import { blockerText } from '../game/housing.js';
 import { isBrowsableProperty, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORIES } from '../game/propertyDashboard.js';
 import { FARM_RULES } from '../data/catalog.js';
-import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, houseStyle, roofHex, wallHex } from '../game/homeSites.js';
+import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, houseStyle, isCustomColor, roofHex, wallHex } from '../game/homeSites.js';
 
 // 🏘️ 동글스울 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
 //  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기) · 텃밭 분양(농장 빌딩)
@@ -66,10 +66,17 @@ function StyleChips({ look, onPick, disabled }) {
   </div>;
 }
 function ColorChips({ label, colors, value, onPick, disabled }) {
+  const custom = isCustomColor(value);
   return <div className="shop-tabs home-colors" role="radiogroup" aria-label={label}>
     <span className="home-colors-label">{label}</span>
     {colors.map((c) => <button key={c.id} type="button" role="radio" aria-checked={value === c.id} title={c.name} aria-label={c.name}
       className={`chip${value === c.id ? ' on' : ''}`} disabled={disabled} onClick={() => { sfx.click(); onPick(c.id); }}><i style={{ background: c.hex }} /></button>)}
+    {/* 직접 고르기: 아무 색 (#rrggbb) — 고르기 전에는 무지개, 고른 뒤에는 그 색 */}
+    <label className={`chip home-color-custom${custom ? ' on' : ''}${disabled ? ' off' : ''}`} title="직접 고르기">
+      <i style={{ background: custom ? value : 'conic-gradient(#ff6b6b, #ffd166, #8fd694, #6ec6ff, #b39ddb, #ff6b6b)' }} />
+      <input type="color" aria-label={`${label} 색 직접 고르기`} value={custom ? value : (colors.find((c) => c.id === value) || colors[0]).hex} disabled={disabled}
+        onChange={(e) => onPick(e.target.value.toLowerCase())} />
+    </label>
   </div>;
 }
 
@@ -115,7 +122,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
     return null;
   });
 
-  // 매물은 지도에 건물이 있는 것만 (송파 주거 단지 세대 · 종로 하늘아파트 301호 …)
+  // 매물은 지도에 건물이 있는 것만 (송파 주거 단지 세대)
   const listings = state.parcels.filter((p) => isBrowsableProperty(p) && isOnMapProperty(p) && p.propertyClass !== 'FARM' && (filter === 'ALL' || p.propertyClass === filter));
   const mine = state.mine.filter((m) => m.propertyClass !== 'SHOP');
   const myLots = mine.filter(isFarmTowerLot);

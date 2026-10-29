@@ -23,9 +23,9 @@ class PropertyCatalogPostgresTest {
     @Autowired PropertyEconomyService economy;
     @Autowired PropertyService properties;
     @Autowired PropertyDevelopment development;
-    // V68 부터 지도에 건물이 없는 카탈로그 매물(정원 · 북촌 · 한남 주택, 하늘아파트 302 · 501호, 강남 리프 오피스텔)은 새로 팔지 않는다.
+    // V68 부터 지도에 건물이 없는 카탈로그 매물(정원 · 북촌 · 한남 주택, 강남 리프 오피스텔 · 하늘아파트는 V20261029061652 에서 없앰)은 새로 팔지 않는다.
     //  이미 산 주민이 쓰는 그 매물의 가격 · 수익 · 판매 규칙을 그대로 검사하려고 테스트 트랜잭션 안에서만 다시 연다 (끝나면 되돌아감)
-    static final String UNPLACED = "('GARDEN-HOME','BUKCHON-HOME','HANNAM-HOME','JONGNO-302','JONGNO-501','GANGNAM-OFFICE-601','GANGNAM-OFFICE-602')";
+    static final String UNPLACED = "('GARDEN-HOME','BUKCHON-HOME','HANNAM-HOME','GANGNAM-OFFICE-601','GANGNAM-OFFICE-602')";
     @org.junit.jupiter.api.BeforeEach void reopenUnplacedCatalogForThisTest() { db.sql("UPDATE property_parcels SET sale_status='AVAILABLE' WHERE parcel_code IN " + UNPLACED).update(); }
     UUID account() {
         UUID a=UUID.randomUUID(),p=UUID.randomUUID();
@@ -35,19 +35,19 @@ class PropertyCatalogPostgresTest {
     }
     UUID parcel(String code) {return db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(code).query(UUID.class).single();}
     UUID buy(UUID a,String code) {return UUID.fromString(properties.purchase(a,parcel(code),UUID.randomUUID().toString()).body().get("propertyId").asText());}
-    @Test void sixHousingListingsHaveIndependentRatesAndSharedApartmentUnits() {
-        // V50 카탈로그 매물 6개 (V63 송파 주거 세대 SONGPA-* 는 단지 안에서 같은 외관을 함께 쓰므로 뺌 · PropertyPostgresTest 에서 따로 검사)
+    @Test void housingListingsHaveIndependentRatesAndSharedApartmentUnits() {
+        // V50 카탈로그 주택 3개 · 하늘아파트 세대는 V20261029061652 에서 없앰 (V63 송파 주거 세대 SONGPA-* 는 단지 안에서 같은 외관을 함께 쓰므로 뺌 · PropertyPostgresTest 에서 따로 검사)
         var rows=db.sql("SELECT property_class,exterior_style,base_price,income_per_minute-maintenance_per_minute AS net FROM property_parcels WHERE property_class IN ('HOME','APARTMENT') AND parcel_code NOT LIKE 'SONGPA-%'")
             .query((r,n)->java.util.List.of(r.getString(1),r.getString(2),r.getLong(3),r.getLong(4))).list();
-        assertThat(rows).hasSize(6);
-        assertThat(rows.stream().map(r->r.get(1)).distinct()).hasSize(6);
-        assertThat(rows.stream().map(r->r.get(2)).distinct()).hasSize(6);
+        assertThat(rows).hasSize(3);
+        assertThat(rows.stream().map(r->r.get(1)).distinct()).hasSize(3);
+        assertThat(rows.stream().map(r->r.get(2)).distinct()).hasSize(3);
         assertThat(rows.stream().map(r->r.get(3)).distinct()).as("V20261026012038: 보유 수익 없음").containsExactly(0L);
         UUID a=account(),b=account();
-        UUID p1=buy(a,"JONGNO-301"),p2=buy(b,"JONGNO-302");
+        UUID p1=buy(a,"SONGPA-APT1-301"),p2=buy(b,"SONGPA-APT1-401");
         assertThat(p1).isNotEqualTo(p2);
         assertThat(db.sql("SELECT count(DISTINCT si.id) FROM space_instances si WHERE si.property_asset_id IN (?,?)").params(p1,p2).query(Long.class).single()).isEqualTo(2);
-        assertThat(economy.parcel(a,parcel("JONGNO-301"))).containsEntry("buildingCode","JONGNO-SKY").containsEntry("unitLabel","301호").containsEntry("netIncomePerMinute",0L);
+        assertThat(economy.parcel(a,parcel("SONGPA-APT1-301"))).containsEntry("buildingCode","SONGPA-APT1").containsEntry("unitLabel","301호").containsEntry("netIncomePerMinute",0L);
         assertThat(economy.mine(a).get("items").toString()).contains("unitLabel=301호","netIncomePerMinute=0");
     }
     @Test void shopsCannotBeListedInspectedPurchasedOrBuilt() {
@@ -172,8 +172,8 @@ class PropertyCatalogPostgresTest {
         UUID two=buy(b,"GANGNAM-OFFICE-602");
         assertThat(one).isNotEqualTo(two);
         assertThat(db.sql("SELECT count(DISTINCT id) FROM space_instances WHERE property_asset_id IN (?,?)").params(one,two).query(Long.class).single()).isEqualTo(2);
-        assertThat(economy.parcel(a,parcel("GANGNAM-OFFICE-601"))).containsEntry("propertyClass","OFFICETEL").containsEntry("unitLabel","601호").containsEntry("buildingCode","GANGNAM-LEAF").containsEntry("price",5200L).containsEntry("netIncomePerMinute",0L);
-        assertThat(economy.parcel(b,parcel("GANGNAM-OFFICE-602"))).containsEntry("price",6800L).containsEntry("netIncomePerMinute",0L);
+        assertThat(economy.parcel(a,parcel("GANGNAM-OFFICE-601"))).containsEntry("propertyClass","OFFICETEL").containsEntry("unitLabel","601호").containsEntry("buildingCode","GANGNAM-LEAF").containsEntry("price",5000L).containsEntry("netIncomePerMinute",0L);
+        assertThat(economy.parcel(b,parcel("GANGNAM-OFFICE-602"))).containsEntry("price",5000L).containsEntry("netIncomePerMinute",0L);
         UUID space=UUID.fromString(first.body().get("spaceId").asText());
         assertThat(properties.enter(a,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).containsEntry("spaceId",space);
         assertThatThrownBy(()->properties.enter(b,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).isInstanceOf(ApiProblem.class);

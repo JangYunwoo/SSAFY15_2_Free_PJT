@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, HX, HZ, NX, nearLandmark } from '../src/game/seoulMap.js';
-import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES } from '../src/game/homeSites.js';
+import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex } from '../src/game/homeSites.js';
 import { PROPERTY_LOT_BY_CODE } from '../src/data/propertyLots.js';
 import { RETIRED_HOUSE_SITES } from '../src/data/residences.js';
 
@@ -19,7 +19,7 @@ test('shared/home-buildable.json is the buildable map of the current island (re-
 test('buildable land excludes spawn, roads, sold-out lots and keeps the retired Songpa house sites open', () => {
   const [sx, sz] = nearLandmark('gwanghwamun', 1.6, -1.4);
   assert.equal(at(sx, sz), 0, 'spawn');
-  const lot = PROPERTY_LOT_BY_CODE.get('JONGNO-301');
+  const lot = PROPERTY_LOT_BY_CODE.get('JONGNO-202');
   assert.equal(at(lot.x, lot.z), 0, 'property lot');
   let road = -1; for (let k = 0; k < mask.length && road < 0; k++) if (map.roadClass[k]) road = k;
   assert.equal(mask[road], 0, 'road tile');
@@ -120,4 +120,12 @@ test('every house style draws inside its plot, sky walls stay walls, and a style
     const lit = m.geometry.getAttribute('lit').array.filter((v) => v).length, all = m.geometry.getAttribute('position').count;
     assert.ok(lit / all < 0.2, `밤에 불 켜지는 창은 일부만 (${lit}/${all})`);
   }
+});
+
+test('집 색: 정해 둔 색 id 또는 직접 고른 아무 색 (#rrggbb 소문자 — 서버 HomeSiteRules.validLook 과 같음)', () => {
+  assert.equal(roofHex('pink'), '#ff8fa3');
+  assert.equal(roofHex('#3a7bd5'), '#3a7bd5');
+  assert.equal(wallHex('#000000'), '#000000');
+  for (const bad of ['#3A7BD5', '#fff', '3a7bd5', 'gold', null]) assert.equal(isCustomColor(bad), false, String(bad));
+  assert.equal(roofHex('gold'), HOME_RULES.roofColors[0].hex, '모르는 id 는 첫 색');
 });

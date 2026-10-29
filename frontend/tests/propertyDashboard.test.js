@@ -69,6 +69,6 @@ test('farm tower lots are the FARM class shown as 텃밭, the legacy whole islan
 });
 
 test('only listings with a real building on the map are offered', () => {
-  for (const code of ['SONGPA-APT1-101', 'SONGPA-OFT1-602', 'JONGNO-301']) assert.equal(isOnMapProperty({ parcelCode: code }), true, code);
-  for (const code of ['SONGPA-H3-101', 'GARDEN-HOME', 'BUKCHON-HOME', 'HANNAM-HOME', 'JONGNO-302', 'JONGNO-501', 'GANGNAM-OFFICE-601', 'GANGNAM-OFFICE-602']) assert.equal(isOnMapProperty({ parcelCode: code }), false, code);
+  for (const code of ['SONGPA-APT1-101', 'SONGPA-OFT1-602']) assert.equal(isOnMapProperty({ parcelCode: code }), true, code);
+  for (const code of ['SONGPA-H3-101', 'GARDEN-HOME', 'BUKCHON-HOME', 'HANNAM-HOME', 'JONGNO-301', 'JONGNO-302', 'JONGNO-501', 'GANGNAM-OFFICE-601', 'GANGNAM-OFFICE-602']) assert.equal(isOnMapProperty({ parcelCode: code }), false, code);
 });
