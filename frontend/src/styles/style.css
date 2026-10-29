@@ -668,6 +668,26 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-phone-chat { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .main-story-phone-chat li { justify-self: start; max-width: 88%; padding: 10px 14px; border-radius: 4px 18px 18px 18px; background: #fff; box-shadow: 0 2px 0 #eadfc4; line-height: 1.5; }
 .main-story-phone .btn { display: block; margin: 8px auto 0; }
+/* 김싸피 재회 대화 (StoryReunion.jsx): 폰 메시지 모양을 그대로 쓰고 내 대답은 오른쪽 말풍선 */
+.story-reunion-card { width: min(520px, calc(100vw - 32px)); }
+.story-reunion-x { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #4a3f63; color: #fff; font: inherit; cursor: pointer; }
+.main-story-phone-chat li.story-reunion-me { justify-self: end; border-radius: 18px 4px 18px 18px; background: #ffe7a6; }
+.story-reunion-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.main-story-phone .story-reunion-choices .btn { display: inline-flex; margin: 0; min-width: 0; }
+.story-reunion-input { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; align-items: center; }
+.story-reunion-input input { height: 42px; border: 2px solid #d9cba8; border-radius: 14px; padding: 0 12px; font: inherit; -webkit-user-select: text; user-select: text; }
+.story-reunion-input input:focus-visible { outline: 3px solid #7c65b5; outline-offset: 1px; }
+.story-reunion-input small { color: #6b5f80; }
+.story-reunion-skip { display: block; margin: 14px auto 0; border: 0; background: transparent; color: #6b5f80; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.story-reunion-skip:focus-visible, .story-reunion-x:focus-visible { outline: 3px solid #7c65b5; outline-offset: 2px; }
+/* 폰 설정 · 내 이야기 */
+.phone-story-list { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.phone-story-list li, .phone-story-list form { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding: 10px 12px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.phone-story-list form { padding: 0; box-shadow: none; grid-column: 1 / -1; }
+.phone-story-list b { grid-column: 1 / -1; font-size: 12px; color: var(--sub); }
+.phone-story-list input, .phone-story-list select { height: 36px; border: var(--edge); border-radius: 12px; padding: 0 10px; font: inherit; -webkit-user-select: text; user-select: text; }
+.phone-story-actions { display: flex; gap: 6px; grid-column: 1 / -1; justify-content: flex-end; }
+.phone-story-actions .btn { padding: 4px 12px; font-size: 13px; }
 .main-story-side { display: grid; gap: 6px; margin-top: 10px; padding: 12px; border: 2px dashed #8c6bc0; border-radius: 14px; background: #f2ecff; color: #35294d; }
 .main-story-side > span { color: #6a4b9b; font-size: 11px; font-weight: 900; }
 .main-story-side > strong { font-size: 14px; }

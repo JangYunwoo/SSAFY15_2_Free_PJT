@@ -338,7 +338,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '미니게임', '낚시', '농사'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
     4: ['집 구매', '가구 배치', '김싸피와 대화', '주민 부탁 완료'],
