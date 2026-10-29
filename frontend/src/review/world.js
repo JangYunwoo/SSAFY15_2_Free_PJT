@@ -9,7 +9,7 @@ export async function readAsset(path){const response=await fetch(ASSET_BASE+path
 const UP=new THREE.Vector3(0,1,0);
 const matrix=new THREE.Matrix4();
 const quaternion=new THREE.Quaternion();
-const tmpPosition=new THREE.Vector3(),tmpScale=new THREE.Vector3();
+const tmpPosition=new THREE.Vector3(),tmpScale=new THREE.Vector3(),tmpColor=new THREE.Color();
 
 export function createHeightSampler(data){
  const {grid,step_m,origin_xz,heights}=data;
@@ -73,6 +73,19 @@ function instances(group,prototype,placements,name){
  });return parts;
 }
 
+export function spatialChunks(placements,cellSize=48){
+ const cells=new Map();
+ for(const placement of placements){const x=Math.floor(placement.x/cellSize),z=Math.floor(placement.z/cellSize),key=x+':'+z;let cell=cells.get(key);if(!cell){cell={key,center:{x:(x+.5)*cellSize,z:(z+.5)*cellSize},placements:[]};cells.set(key,cell);}cell.placements.push(placement);}
+ return [...cells.values()];
+}
+
+export function scatterChunks(group,geometry,material,placements,name){
+ const meshes=[];
+ for(const cell of spatialChunks(placements)){const mesh=new THREE.InstancedMesh(geometry,material,cell.placements.length);mesh.name=`${name}/cell-${cell.key}`;mesh.userData.spatialChunk=cell.key;
+  cell.placements.forEach((p,i)=>{quaternion.setFromAxisAngle(UP,p.rotationY||0);tmpScale.set(...(Array.isArray(p.scale)?p.scale:[p.scale,p.scale,p.scale]));matrix.compose(tmpPosition.set(p.x,p.y,p.z),quaternion,tmpScale);mesh.setMatrixAt(i,matrix);if(p.color)mesh.setColorAt(i,tmpColor.setHSL(...p.color));});mesh.computeBoundingSphere();group.add(mesh);meshes.push(mesh);
+ }return meshes;
+}
+
 async function stamp(group,texture,x,z,width,depth,heightAt){
  const geometry=new THREE.PlaneGeometry(width,depth,12,12);geometry.rotateX(-Math.PI/2);
  const pos=geometry.attributes.position;for(let i=0;i<pos.count;i++){const px=pos.getX(i)+x,pz=pos.getZ(i)+z;pos.setXYZ(i,px,heightAt(px,pz)+.023,pz);}geometry.computeVertexNormals();
@@ -96,10 +109,10 @@ function makeScatter(group,layout,heights){
   if(battlePositionBlocked(x,z)||(layout.environment?.pois||[]).some(p=>Math.abs(x-p.x)<p.width/2+.5&&Math.abs(z-p.z)<p.depth/2+.5))continue;
   accepted.push({x,z,y:heights.heightAt(x,z),rotationY:rand()*Math.PI,scale:.4+rand()*.8});
  }
- const grass=new THREE.InstancedMesh(grassGeometry,new THREE.MeshStandardMaterial({color:'#72734c',roughness:.97,side:THREE.DoubleSide}),accepted.length);
- accepted.forEach((p,i)=>{matrix.compose(tmpPosition.set(p.x,p.y,p.z),quaternion.setFromAxisAngle(UP,p.rotationY),tmpScale.setScalar(p.scale));grass.setMatrixAt(i,matrix);grass.setColorAt(i,new THREE.Color().setHSL(.17+rand()*.05,.12+rand()*.13,.20+rand()*.12));});grass.name='Display-only shoulder grass';grass.computeBoundingSphere();group.add(grass);
- const rock=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#888373',roughness:.95}),500);
- for(let i=0;i<500;i++){const x=(rand()-.5)*212,z=(rand()-.5)*212,s=(layout.environment?.pois||[]).some(p=>Math.abs(x-p.x)<p.width/2&&Math.abs(z-p.z)<p.depth/2)?0:.025+rand()*.09;matrix.compose(tmpPosition.set(x,heights.heightAt(x,z)+s*.35,z),quaternion.setFromAxisAngle(UP,rand()*6.28),tmpScale.set(s,s*.55,s*.8));rock.setMatrixAt(i,matrix);}rock.name='Display-only loose gravel';rock.computeBoundingSphere();group.add(rock);
+ for(const p of accepted)p.color=[.17+rand()*.05,.12+rand()*.13,.20+rand()*.12];
+ scatterChunks(group,grassGeometry,new THREE.MeshStandardMaterial({color:'#72734c',roughness:.97,side:THREE.DoubleSide}),accepted,'Display-only shoulder grass');
+ const rocks=[];for(let i=0;i<500;i++){const x=(rand()-.5)*212,z=(rand()-.5)*212,s=(layout.environment?.pois||[]).some(p=>Math.abs(x-p.x)<p.width/2&&Math.abs(z-p.z)<p.depth/2)?0:.025+rand()*.09;rocks.push({x,z,y:heights.heightAt(x,z)+s*.35,rotationY:rand()*6.28,scale:[s,s*.55,s*.8]});}
+ scatterChunks(group,new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#888373',roughness:.95}),rocks,'Display-only loose gravel');
 }
 
 export async function createWorld(renderer,onProgress=()=>{},{populateLoot=true}={}){
