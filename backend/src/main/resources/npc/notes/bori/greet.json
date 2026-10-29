@@ -1,0 +1,9 @@
+[
+  {"id": "bori.greet.1", "topic": "greet", "replies": [
+    {"text": "어서 와요! 밥은 먹고 다녀요?", "emotion": "happy"},
+    {"text": "{name} 님, 또 왔네요. 오늘은 뭐 먹고 싶어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "bori.bye.1", "topic": "bye", "replies": [
+    {"text": "조심히 가요. 다음엔 밥 먹고 가요!", "emotion": "happy"}
+  ]}
+]

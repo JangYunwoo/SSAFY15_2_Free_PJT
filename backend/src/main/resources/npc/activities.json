@@ -263,6 +263,12 @@
     {"id": "piyung_stars", "at": "gocheok.front_e", "minutes": 60, "anim": "sit", "about": "돔 앞 계단에 앉아 별 보며 궤적 생각하는 중", "weight": {"base": 1.0, "sn": 0.3}, "mutter": "night", "joy": 0.05},
     {"id": "piyung_rebut", "at": "gocheok.lodge", "minutes": 50, "anim": "sit", "about": "탕탕 이론에 반박할 말 적는 중", "weight": {"base": 0.9, "tf": -0.2}, "mutter": "night"},
 
+    {"id": "bori_sleep", "at": "farmisland.bori_home", "minutes": 300, "anim": "sleep", "about": "농장섬 텃밭 집에서 자는 중", "weight": {"base": 1}},
+    {"id": "bori_field", "at": "farmisland.bori_field", "minutes": 90, "anim": "crouch", "about": "농장섬 텃밭에서 물 주고 채소 거두는 중", "weight": {"base": 1.4, "jp": -0.2}, "joy": 0.05},
+    {"id": "bori_stall", "at": "gyeongdong.bori_stall", "minutes": 90, "anim": "stand", "about": "농부의마켓 청과 부스에서 손님 받는 중", "weight": {"base": 1.5, "ei": 0.2}},
+    {"id": "bori_lunch", "at": "gyeongdong.bori_stall", "minutes": 60, "anim": "sit", "about": "시장 사람들 점심 챙기는 중", "weight": {"base": 1.2, "tf": 0.3}, "once": true, "joy": 0.05},
+    {"id": "bori_supper", "at": "gyeongdong.bori_stall", "minutes": 60, "anim": "sit", "about": "부스 정리하고 야식 꾸러미 싸는 중", "weight": {"base": 1.2}},
+
     {"id": "dusik_meet_cheol", "at": "yeouido.park", "minutes": 90, "anim": "stand", "about": "여의도 한강공원에서 철이 공장장님이랑 달리기 시합하는 중", "weight": {"base": 0}},
     {"id": "chum_meet_piyung", "at": "noryangjin.pier", "minutes": 120, "anim": "sit", "about": "낚시터에서 피융이랑 말없이 나란히 낚시하는 중", "weight": {"base": 0}}
   ]

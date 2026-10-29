@@ -107,6 +107,29 @@ final class NpcPeople {
         }
     }
 
+    /**
+     * 메인 스토리 역할 (main-story-v2.md 14-4 · 14-6 · 14-8, 성격 파일의 {@code story} 칸). 이 칸이 있는 주민만 스토리 주민이고,
+     * 메인 스토리가 진행 중인 플레이어와 말할 때 {@link NpcStory} 가 시스템 · 사용자 줄에 덧붙인다. 주민을 늘리거나 역할을 바꾸는 데 코드를 고치지 않는다.
+     *
+     * @param role      스토리 역할 줄들 (14-4 원문을 시스템 600자 예산에 맞게 줄인 것)
+     * @param topic     이 주민이 묻는 프로필 칸 (예: 레미 hobby). 없으면 null
+     * @param knows     이 주민이 아는 프로필 칸 (자기 주제 + 소개한 주민이 전해 준 칸, 14-8). 호칭(nickname)은 모두가 안다
+     * @param reactions 주제별 선택지 고정 리액션 (14-6): 칸 → 선택지 코드 → 대사 (TEXT = 직접 입력 대체 · NONE = 말 안 할래)
+     */
+    record Story(List<String> role, String topic, List<String> knows, Map<String, Map<String, String>> reactions) {
+        public List<String> role() {
+            return role == null ? List.of() : role;
+        }
+
+        public List<String> knows() {
+            return knows == null ? List.of() : knows;
+        }
+
+        public Map<String, Map<String, String>> reactions() {
+            return reactions == null ? Map.of() : reactions;
+        }
+    }
+
     /** 거절 조건 하나: 조건 · 고를 노트 주제 ({@code refuse.*}) · 싫은 걸 시킨 것인가 (기분 −0.1, 설계 4-3) */
     record Refuse(@JsonProperty("if") Cond cond, String note, Boolean dislike) {
         boolean disliked() {
@@ -133,11 +156,12 @@ final class NpcPeople {
      * @param energy   기운 곡선 [[섬 시각(시), 기운 0~1] …] — 사이는 직선으로 잇고 24시에서 0시로 돈다
      * @param character 성격 · 말투 정의 ({@link Traits}, 없으면 null — 성격 글만 쓴다)
      * @param play     같이 할 수 있는 놀이 id ({@link NpcIntent#GAMES}, 설계 10-3 PLAY 사전조건). 없는 놀이는 {@code refuse.play_no}
+     * @param story    메인 스토리 역할 ({@link Story}, main-story-v2.md 14-4 · 14-6 · 14-8). 없으면 스토리 주민이 아니다 (프롬프트 그대로)
      */
     record Person(String code, String name, List<String> aliases, String style, NpcPersonas.Voice voice, List<String> persona,
             List<NpcPersonas.Example> examples, Map<String, String> ui, String home, String mbti, Axes axes, double timid, double pride,
             List<String> fears, Tic tic, double base, double restless, List<List<Double>> energy, List<Slot> day, List<Refuse> refuse,
-            List<String> play, Traits character) {
+            List<String> play, Traits character, Story story) {
         public List<String> aliases() {
             return aliases == null ? List.of() : aliases;
         }
@@ -169,8 +193,13 @@ final class NpcPeople {
 
     private static final JsonMapper JSON = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build(); // 데이터 칸 오타를 바로 잡는다
     private static final Map<String, Person> PEOPLE = readAll();
-    /** 주민 code (people 폴더의 파일 이름 순) — 노트 · 계획표 · 혼잣말 · 친밀도가 모두 이 목록을 돈다 */
-    static final List<String> CODES = List.copyOf(PEOPLE.keySet());
+    /** 성격 파일 전체. 고정 위치 주민도 LLM 성격 · 스토리 역할을 여기서 읽는다. */
+    static final List<String> PERSONA_CODES = List.copyOf(PEOPLE.keySet());
+    /**
+     * 섬을 걸어 다니며 노트 · 계획표 · 혼잣말 · 친밀도를 쓰는 주민 code. 보리는 기존 시장·농장 고정 NPC 두 몸을
+     * 유지하므로 생활 주민 목록에는 넣지 않고, 두 자리에서 같은 {@code bori} LLM 대화만 연다.
+     */
+    static final List<String> CODES = PERSONA_CODES.stream().filter(code -> !"bori".equals(code)).toList();
     private static final Map<String, Object> WORLD = readWorld();
     /** 명소 · 놀이 id → 꼬리표 */
     static final Map<String, List<String>> PLACE_TAGS = placeTags();

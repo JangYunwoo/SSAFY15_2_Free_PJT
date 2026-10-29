@@ -156,7 +156,10 @@
     "childrenpark.office": { "near": ["childrenpark", 61.0, 11.4] },
     "gocheok.front_w": { "near": ["gocheok", -67.6, 52.0] },
     "gocheok.front_e": { "near": ["gocheok", -62.4, 52.0] },
-    "gocheok.lodge": { "near": ["gocheok", -68.6, 50.0] }
+    "gocheok.lodge": { "near": ["gocheok", -68.6, 50.0] },
+    "farmisland.bori_home": { "near": ["farmisland", 4.0, 4.0] },
+    "farmisland.bori_field": { "near": ["farmisland", 1.0, 1.0] },
+    "gyeongdong.bori_stall": { "near": ["gyeongdong", 39.5, -8.8] }
   },
   "known": {
     "_about": "주민 수첩 '알게 된 것' 사실 표 (설계 14-2 10단계). id = {주민}.{칸} (자기 이야기) · {주민}.with.{상대} (관계표 사이). label 은 수첩 칸 이름(관계는 상대 이름), text 는 주민이 그 사실을 말한 노트 대사 하나. 노트 대답의 reveals 가 이 id 를 가리키고, 고른 노트가 말하면 npc_known_facts 에 남는다",

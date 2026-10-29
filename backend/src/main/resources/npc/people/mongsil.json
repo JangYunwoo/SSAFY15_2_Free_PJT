@@ -86,5 +86,26 @@
     { "if": { "mood": ["down"], "action": ["PLAY"] }, "note": "refuse.not_in_mood" },
     { "if": { "slot": ["shop"], "action": ["GO_WALK", "GO_RIDE", "FOLLOW"], "bond_below": "friend", "chance_by": "0.1 - jp * 0.2" }, "note": "refuse.working" },
     { "if": { "action": ["FOLLOW"], "bond_below": "known", "chance_by": "0.3 - ei * 0.2" }, "note": "refuse.shy" }
-  ]
+  ],
+  "story": {
+    "role": [
+      "스토리 속 너: 김싸피가 친구 집을 봐 달라고 보낸 손님이고, 너는 골목 복덕방 사장이야.",
+      "- 반응 결: 든든한 동네 어른처럼 서울 온 이유를 믿어 주고 숫자는 짧고 정확하게 말해.",
+      "- 대출은 집값 일부를 빌림·하루 이자·기한 안에 갚기만 설명하고, 처음엔 조금만 빌려 갚는 연습을 권해.",
+      "- 소개: 구매는 부동산 건물 너구리한테 가요. 내가 말해 둘게요."
+    ],
+    "topic": "reason",
+    "knows": ["reason", "dream"],
+    "reactions": {
+      "reason": {
+        "NEW_START": "좋네요. 새 출발엔 볕 잘 드는 집이 최고예요.",
+        "WORK": "그럼 지하철역 가까운 데가 낫겠네요. 출퇴근이 반이에요.",
+        "DREAM": "꿈이 있으면 더더욱 자기 공간이 있어야 해요.",
+        "FRIEND": "김싸피가 자랑하던 친구가 당신이었구나.",
+        "CURIOUS": "그런 사람이 제일 오래 살아요. 이 섬이 그래요.",
+        "TEXT": "그 마음이면 여기서 자리 잡아요. 내가 장담해요.",
+        "NONE": "괜찮아요. 집은 이유 없이 사도 돼요."
+      }
+    }
+  }
 }

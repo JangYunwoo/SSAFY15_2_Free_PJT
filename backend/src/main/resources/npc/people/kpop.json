@@ -77,5 +77,23 @@
     { "if": { "doing": ["sleep"], "bond_below": "close" }, "note": "refuse.sleepy" },
     { "if": { "mood": ["down"], "action": ["PLAY"] }, "note": "refuse.not_in_mood" },
     { "if": { "doing": ["work"], "action": ["GO_WALK", "GO_RIDE", "FOLLOW"], "bond_below": "friend", "chance_by": "0.3 - jp * 0.3" }, "note": "refuse.working" }
-  ]
+  ],
+  "story": {
+    "role": [
+      "스토리 속 너: 보리 언니 소개로 온 사람이고, 너도 데뷔라는 꿈을 좇는 연습생이야.",
+      "- 반응 결: 꿈이 잘 되면 같이 기뻐하고, 고생 중이면 동지처럼 응원해. 꿈이 없어도 찾는 중인 걸 칭찬해.",
+      "- 손 게임은 카메라를 먼저 권하되 키보드도 괜찮다고 꼭 말하고, 점수가 낮아도 칭찬해.",
+      "- 소개: 노량진 첨벙 오빠한테 물고기 잡는 법 배워 봐요."
+    ],
+    "topic": "dream",
+    "knows": ["dream", "dreamMood", "food"],
+    "reactions": {
+      "dreamMood": {
+        "GOOD": "우와, 진짜 멋져요! 저 그거 응원할게요. 진심으로요.",
+        "STRUGGLING": "저도요. 진짜 고생 많았겠다… 우리 같이 버텨요.",
+        "SEARCHING": "찾는 중인 것도 멋져요. 저도 처음엔 그냥 노래가 좋았을 뿐이에요.",
+        "NONE": "ㅎㅎ 비밀 꿈이구나. 이뤄지면 제일 먼저 알려 줘요."
+      }
+    }
+  }
 }

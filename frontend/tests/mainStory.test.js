@@ -100,7 +100,7 @@ test('each exploration departure uses a natural reply without a forced route', (
   const expected = {
     TOUR_GWANGHWAMUN: '좋아, 같이 걸어보자',
     OPEN_MAP: '지도를 열어볼게',
-    TALK_TO_LOCAL: '주민에게 인사하고 올게',
+    TALK_TO_LOCAL: '레미에게 인사하고 올게',
     DISCOVER_FIRST_PLACE: '직접 찾아보고 올게',
   };
   for (const [currentStep, label] of Object.entries(expected)) {
@@ -114,15 +114,15 @@ test('each exploration departure uses a natural reply without a forced route', (
   }
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
-  assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 동글스울 주민 한 명/);
+  assert.match(mainStory.presentation().mission.objective, /홍대.*레미|다른 주민.*인정/);
 });
 
 test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
   const expected = {
     TOUR_GWANGHWAMUN: /광화문광장을 한 바퀴/,
     OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
-    TALK_TO_LOCAL: /주민 한 명에게 먼저 말을 걸어/,
-    DISCOVER_FIRST_PLACE: /광화문 밖을 직접 걸어 첫 장소/,
+    TALK_TO_LOCAL: /홍대 코인노래방 레미|다른 주민.*인정/,
+    DISCOVER_FIRST_PLACE: /레미가 추천한 홍대 골목/,
   };
   for (const [currentStep, guidance] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep,
@@ -512,7 +512,7 @@ test('farming onboarding walks the mail fund, land, seeds, planting and selling 
   }
   assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
   mainStory.snapshot = farming;
-  assert.match(mainStory.presentation().speech, /① 부동산이나 농장섬 농장 상점에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기/);
+  assert.match(mainStory.presentation().speech, /성북 동글스울 부동산 너구리.*농장섬.*보리.*① 씨앗 사기 ② 심고 물 주기 ③ 수확해서 팔기/);
   assert.equal(mainStory.missionAllows('PROPERTY'), true);
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
   assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
