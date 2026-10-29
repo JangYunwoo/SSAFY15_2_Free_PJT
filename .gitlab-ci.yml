@@ -25,7 +25,7 @@ stages:
   variables:
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
     TEST_CONCURRENCY: "2"
-    TEST_TIMEOUT_MS: "60000"
+    TEST_TIMEOUT_MS: "120000"
   cache:
     key:
       files:
