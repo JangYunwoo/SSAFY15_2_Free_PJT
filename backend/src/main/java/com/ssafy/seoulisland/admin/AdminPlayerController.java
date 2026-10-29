@@ -154,6 +154,14 @@ public class AdminPlayerController {
         return actions.setBetaTester(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @PutMapping("/api/v1/admin/players/{id}/f1")
+    public Map<String, Object> f1(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                  @RequestBody(required = false) AdminActionService.F1Vehicle body,
+                                  HttpServletRequest request) {
+        admins.require(me.accountId());
+        return actions.setF1(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
     @PutMapping("/api/v1/admin/players/{id}/title")
     public Map<String, Object> setTitle(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                         @RequestBody(required = false) AdminPlayerService.SetTitle body,

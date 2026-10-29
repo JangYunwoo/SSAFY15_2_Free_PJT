@@ -5,6 +5,7 @@ import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
+import com.ssafy.seoulisland.racing.league.RacingRewardService;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -30,6 +31,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   <li>닉네임 초기화: 안전한 기본 이름으로 + 메일 알림. 로그인 세션에 옛 이름이 남아 있어서 세션을 지우고 섬에서 내보낸다</li>
  *   <li>주민 별명 초기화: 이 유저가 주민(NPC)에게 붙인 별명(npc_looks.nickname)을 모두 지운다</li>
  *   <li>베타 테스터 켜기 · 끄기: QA 신고 보상을 받는 계정 (docs/designs/qa-pipeline.md §1)</li>
+ *   <li>F1 지급 켜기 · 끄기: 차고에서 고르는 F1 지급 차량을 주거나 거둔다</li>
  * </ul>
  */
 @Service
@@ -47,10 +49,12 @@ public class AdminActionService {
     private final ObjectProvider<Island> island;
     private final ApplicationEventPublisher events;
     private final ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions;
+    private final RacingRewardService racingRewards;
 
     public AdminActionService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
                               AdminPlayerService players, ObjectProvider<Island> island, ApplicationEventPublisher events,
-                              ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions) {
+                              ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions,
+                              RacingRewardService racingRewards) {
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -59,6 +63,7 @@ public class AdminActionService {
         this.island = island;
         this.events = events;
         this.sessions = sessions;
+        this.racingRewards = racingRewards;
     }
 
     /** coin: 첨부 냥 (없거나 0 이면 첨부 없음, 음수 불가) */
@@ -264,6 +269,24 @@ public class AdminActionService {
         audit.record(new AdminAuditLog.Entry(admin, "BETA_TESTER_SET", "PLAYER", target.toString(), reason,
                 Map.of("before", before, "after", in.betaTester()), null, ip));
         return Map.of("playerId", target, "betaTester", in.betaTester());
+    }
+
+    public record F1Vehicle(Boolean f1, String reason) {}
+
+    /** F1 지급 켜기 · 끄기: 켜면 운영자 F1 한 대를 차고에, 끄면 F1 지급 차량을 모두 거둔다 */
+    @Transactional
+    public Map<String, Object> setF1(UUID admin, UUID target, F1Vehicle in, String ip) {
+        if (in == null || in.f1() == null) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "f1 을 true · false 로 넣어 주세요.");
+        }
+        String reason = reason(in.reason());
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class)
+                .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+        boolean before = racingRewards.hasF1(target);
+        int changed = in.f1() ? (racingRewards.grantOperatorF1(target) ? 1 : 0) : racingRewards.revokeF1(target);
+        audit.record(new AdminAuditLog.Entry(admin, "F1_VEHICLE_SET", "PLAYER", target.toString(), reason,
+                Map.of("before", before, "after", in.f1(), "changed", changed), null, ip));
+        return Map.of("playerId", target, "f1", in.f1(), "changed", changed);
     }
 
     private static String reason(String reason) {
