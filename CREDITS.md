@@ -12,6 +12,7 @@
 | 강원 아일랜드 · 농장섬 · 바다 | Island Meet and Greet | `island-meet-and-greet.mp3` |
 | 카지노 | Deadly Roulette | `casino-deadly-roulette.mp3` |
 | 운전 · 레이싱 센터 | Cool Blast | `driving-cool-blast.mp3` |
+| 첫 튜토리얼 (신규 · 다시 보기) | Plain Loafer | `tutorial-plain-loafer.mp3` |
 
 "Wholesome" Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 4.0 License
@@ -30,5 +31,9 @@ Licensed under Creative Commons: By Attribution 4.0 License
 http://creativecommons.org/licenses/by/4.0/
 
 "Cool Blast" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+"Plain Loafer" Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 4.0 License
 http://creativecommons.org/licenses/by/4.0/
