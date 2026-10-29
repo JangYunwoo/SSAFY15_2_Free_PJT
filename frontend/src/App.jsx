@@ -12,6 +12,7 @@ import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
 import ConstructionHud from './components/ConstructionHud.jsx';
 import ServerStatus from './components/ServerStatus.jsx';
+import MailPopups from './components/MailPopups.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -51,6 +52,7 @@ export default function App() {
       {engine && <SurvivalRankingPanel />}
       {engine && <SessionExpired engine={engine} />}
       <Overlays />
+      {engine && <MailPopups engine={engine} />}
       <ServerStatus />
       <div id="floaters" ref={floatRef} />
     </>

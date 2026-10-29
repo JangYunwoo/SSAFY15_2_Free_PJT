@@ -50,8 +50,8 @@ export function itemIcon(id) {
     const av = wearing(item);
     if (av) {
       const { renderer, scene, camera } = s;
-      // 귀걸이는 옆에서 (양쪽이 겹쳐 크게) · 숄더백은 멘 쪽(입은 사람 왼쪽) 옆에서 (가방 앞면 · 어깨끈이 보이게)
-      av.root.rotation.y = item.style === 'hoops' ? 1.25 : SHOULDER_BAGS.has(item.style) ? -1.25 : item.slot === 'faceAcc' ? 0.5 : item.slot === 'hairItem' ? 0.45 : item.slot === 'faceDeco' ? 0.2 : 0.35;
+      // 귀걸이는 옆에서 (양쪽이 겹쳐 크게) · 숄더백은 멘 쪽(입은 사람 왼쪽) 옆에서 (가방 앞면 · 어깨끈이 보이게) · 백팩은 뒤에서 비스듬히
+      av.root.rotation.y = item.style === 'hoops' ? 1.25 : SHOULDER_BAGS.has(item.style) ? -1.25 : item.style === 'backpack' && item.slot === 'bag' ? Math.PI - 0.45 : item.slot === 'faceAcc' ? 0.5 : item.slot === 'hairItem' ? 0.45 : item.slot === 'faceDeco' ? 0.2 : 0.35;
       scene.add(av.root); av.root.updateMatrixWorld(true);
       const box = new THREE.Box3();
       for (const m of av.meshes) if (m.visible) box.expandByObject(m);

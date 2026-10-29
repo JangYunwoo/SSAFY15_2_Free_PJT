@@ -69,7 +69,9 @@ public class HomeSiteRules {
         }
     }
 
-    public boolean validLook(String roof, String wall) { return roof != null && wall != null && roofs.contains(roof) && walls.contains(wall); }
+    /** 지붕 · 벽 색: 정해 둔 색 id 이거나, 주인이 직접 고른 아무 색 ('#' + 소문자 16진수 6자리, 예: #3a7bd5) */
+    public boolean validLook(String roof, String wall) { return roof != null && wall != null && (roofs.contains(roof) || customColor(roof)) && (walls.contains(wall) || customColor(wall)); }
+    static boolean customColor(String c) { return c.matches("#[0-9a-f]{6}"); }
     public String defaultRoof() { return roofs.contains("pink") ? "pink" : roofs.iterator().next(); }
     public String defaultWall() { return walls.contains("cream") ? "cream" : walls.iterator().next(); }
     public boolean validStyle(String style) { return style != null && styles.contains(style); }

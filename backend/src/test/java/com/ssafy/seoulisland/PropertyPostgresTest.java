@@ -24,6 +24,7 @@ class PropertyPostgresTest {
     @LocalServerPort int port;
     @Autowired JsonMapper json;
     @Autowired JdbcClient db;
+    @Autowired com.ssafy.seoulisland.property.ResidenceFloorSweep sweep;
     static final String PASSWORD="TestPassword123!";
     static final String ALLOWANCE="{\"bed_pink\":1,\"chair_wood\":2,\"plant_pot\":1}";
 
@@ -511,7 +512,7 @@ class PropertyPostgresTest {
     @Test void seeded_parcels_are_listed_with_server_prices() throws Exception {
         var items=new User().call("GET","/properties",null,null,200).path("items");
         var codes=new ArrayList<String>(); items.forEach(i->codes.add(i.path("parcelCode").asText()));
-        assertThat(codes).contains("JONGNO-301");
+        assertThat(codes).contains("SONGPA-APT1-101").doesNotContain("JONGNO-301","JONGNO-302","JONGNO-501"); // 하늘아파트는 없앰 (V20261029061652)
         // V20261026041813: 차고 · 정비소와 지도에 없는 빈 토지 · 차고는 판매 중지 → 목록에 없음
         assertThat(codes).doesNotContain("JONGNO-101","JONGNO-102","JONGNO-201","JONGNO-202","SEONGSU-GARAGE","BUKCHON-LAND","SEONGSU-LAND");
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
@@ -582,6 +583,17 @@ class PropertyPostgresTest {
         assertThat(mine.has("releasedFloors")).isFalse();
         a.call("POST","/spaces/"+mine.path("spaceId").asText()+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
         b.call("POST","/spaces/"+mine.path("spaceId").asText()+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),200);
+    }
+
+    // 기능 전에 이미 다 팔린 건물: 더 살 세대가 없으니 서버가 뜰 때 풀어 줌 · 한 번만
+    @Test void startup_sweep_releases_floors_of_already_sold_out_buildings() {
+        String building="TS"+UUID.randomUUID().toString().substring(0,6).toUpperCase();
+        songpaUnit(building,"101","SONGPA-APT1-101"); songpaUnit(building,"201","SONGPA-APT1-201");
+        db.sql("UPDATE property_parcels SET sale_status='RESERVED' WHERE building_code=?").param(building).update();
+        assertThat(sweep.sweep().get(building)).containsExactly(3,4,5);
+        assertThat(db.sql("SELECT unit_label FROM property_parcels WHERE building_code=? AND sale_status='AVAILABLE' ORDER BY parcel_code")
+                .param(building).query(String.class).list()).containsExactly("301호","401호","501호");
+        assertThat(sweep.sweep()).doesNotContainKey(building);
     }
 
     // 구매하면 빈 집 (starter_layout 은 모델하우스용) · 판매 뒤 다른 주민이 다시 사도 새 공간 · 기본 가구 개수 안에서는 직접 놓을 수 있음

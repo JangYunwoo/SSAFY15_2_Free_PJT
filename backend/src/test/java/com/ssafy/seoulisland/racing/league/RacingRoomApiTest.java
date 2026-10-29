@@ -59,6 +59,8 @@ class RacingRoomApiTest {
         return new Res(res.statusCode(), res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body()));
     }
 
+    static final int UNLOCKED_XP = 250;
+
     Who join() throws Exception {
         String uid = "r" + UUID.randomUUID().toString().replace("-", "").substring(0, 7);
         send("POST", "/api/v1/auth/signup", Map.of("loginId", "k" + uid, "password", "testpassword1", "nickname", uid), null);
@@ -68,6 +70,8 @@ class RacingRoomApiTest {
         UUID id = UUID.fromString(json.readTree(res.body()).path("player").path("id").asString());
         var csrf = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/csrf")).header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
         JsonNode c = json.readTree(csrf.body());
+        // 레이싱 레벨 잠금(racing-tiers.json unlockLevel)을 넘게: 레벨 6 = 모든 클래스
+        db.sql("INSERT INTO racing_xp(player_id, xp) VALUES (?, ?)").params(id, UNLOCKED_XP).update();
         return new Who(id, cookie, c.path("headerName").asString(), c.path("token").asString(), uid);
     }
 

@@ -31,11 +31,10 @@ public class StoryProgressionService {
     static final long ACT2_B_EXPERIENCE_BELLS = 300;
     static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
     private static final List<WalkingCheckpoint> WALKING_CHALLENGE = List.of(
-            new WalkingCheckpoint("WALKING_START", 0.5, -3, 8, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
-            new WalkingCheckpoint("WALKING_GYEONGBOK", 1, -23, 10, "경복궁 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
-            new WalkingCheckpoint("WALKING_GYEONGDONG", 37.5, -10.9, 9, "경동시장 앞 체크포인트까지 직접 달려가 주세요.", "gyeongdong"),
-            new WalkingCheckpoint("WALKING_ROSEPARK", 62.3, -34, 9, "중랑 장미정원 체크포인트까지 직접 달려가 주세요.", "rosepark"),
-            new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 58.385, -63.47, 8, "자동차 매장 입구 결승점까지 직접 달려가 주세요.", "car-dealer"));
+            new WalkingCheckpoint("WALKING_START", 0.5, -3, 9, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
+            new WalkingCheckpoint("WALKING_WORLDCUP", -57, -14.5, 9, "서울월드컵경기장 체크포인트까지 직접 달려가 주세요.", "worldcup"),
+            new WalkingCheckpoint("WALKING_EUNPYEONG", -36, -62.5, 10, "은평한옥마을 체크포인트까지 직접 달려가 주세요.", "eunpyeong_hanok"),
+            new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 결승점까지 직접 달려가 주세요.", "car-dealer"));
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -115,18 +114,67 @@ public class StoryProgressionService {
         if ("LEARN_CONTROLS".equals(step(playerId))) setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
     }
 
+    /** 운전면허 장내기능시험 마당 (frontend licenseYard.js YARD 에 출발 안내판 · 입구까지 여유를 둠) */
+    static final double LICENSE_YARD_X0 = 27, LICENSE_YARD_X1 = 55.5, LICENSE_YARD_Z0 = -129.5, LICENSE_YARD_Z1 = -89;
+    /** 정지 · 신호 · 주차를 지키며 한 바퀴 도는 데 걸리는 최소 시간 (터보로 달려도 이보다 빠를 수 없음) · 판 유효 시간 */
+    static final int LICENSE_TEST_MIN_SECONDS = 15, LICENSE_TEST_TTL_SECONDS = 600;
+
+    public record LicenseTest(UUID attemptId, String startedAt) {}
+
+    /** 장내기능시험 시작: 시험장 마당 안에서만 · 아직 안 끝낸 판은 ABANDONED 로 닫고 새 판(서버 시각)을 연다. 메인 스토리가 없어도 볼 수 있다. */
     @Transactional
-    public void issueLicense(UUID playerId) {
-        requireActive(playerId);
-        reconcile(playerId);
-        int chapter = chapter(playerId);
-        if (chapter != 3 || !"GET_DRIVING_LICENSE".equals(step(playerId)))
-            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "자동차를 만들고 장착한 뒤 면허를 발급받아 주세요.");
-        requireNear(playerId, 54, -120, 12, "운전면허시험장을 방문해야 합니다.");
+    public LicenseTest startLicenseTest(UUID playerId) {
+        requireInLicenseYard(playerId, "운전면허시험장 출발선 앞에서 시험을 시작해 주세요.");
+        db.sql("UPDATE driving_license_tests SET status='ABANDONED',finished_at=now() WHERE player_id=? AND status='OPEN'").param(playerId).update();
+        UUID id = UUID.randomUUID();
+        Timestamp at = db.sql("INSERT INTO driving_license_tests(id,player_id,started_at) VALUES (?,?,clock_timestamp()) RETURNING started_at")
+                .params(id, playerId).query(Timestamp.class).single();
+        return new LicenseTest(id, at.toInstant().toString());
+    }
+
+    /**
+     * 장내기능시험 합격 신고 → 면허 발급 (메인 스토리 GET_DRIVING_LICENSE 단계면 그 단계도 완료).
+     * 서버 확인: 내 판 · OPEN · 최소 시간 · 유효 시간 · 지금 시험장 마당 안 · 직접 운전 중. 걸린 판은 REJECTED 로 남기고 오류로 답한다.
+     */
+    @Transactional(noRollbackFor = ApiV1Exception.class)
+    public void passLicenseTest(UUID playerId, UUID attemptId) {
+        if (attemptId == null) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "운전면허시험장 코스를 완주해야 면허를 받을 수 있어요.");
+        record Attempt(UUID player, String status, double elapsed) {}
+        Attempt a = db.sql("SELECT player_id,status,EXTRACT(EPOCH FROM clock_timestamp()-started_at) FROM driving_license_tests WHERE id=? FOR UPDATE")
+                .param(attemptId).query((rs, n) -> new Attempt(rs.getObject(1, UUID.class), rs.getString(2), rs.getDouble(3))).optional().orElse(null);
+        if (a == null || !a.player().equals(playerId))
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "시험 기록을 찾지 못했어요. 출발선에서 다시 시작해 주세요.");
+        if ("PASSED".equals(a.status())) return; // 응답을 못 받고 다시 보낸 합격 신고
+        if (!"OPEN".equals(a.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 끝난 시험이에요. 출발선에서 다시 시작해 주세요.");
+        double[] at = positions.outdoorPositionOf(playerId);
+        String reason = a.elapsed() > LICENSE_TEST_TTL_SECONDS ? "expired"
+                : a.elapsed() < LICENSE_TEST_MIN_SECONDS ? "too_fast"
+                : !inLicenseYard(at) ? "away"
+                : !positions.drivingOf(playerId) ? "not_driving"
+                : null;
+        if (reason != null) {
+            db.sql("UPDATE driving_license_tests SET status='REJECTED',finished_at=now(),reject_reason=? WHERE id=?").params(reason, attemptId).update();
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, switch (reason) {
+                case "expired" -> "시험을 시작한 지 너무 오래됐어요. 출발선에서 다시 시작해 주세요.";
+                case "too_fast" -> "코스를 확인하지 못했어요. 처음부터 다시 달려 주세요.";
+                case "away" -> "운전면허시험장 코스 안에서 시험을 마쳐야 해요.";
+                default -> "차를 직접 운전해서 코스를 완주해야 해요.";
+            });
+        }
+        db.sql("UPDATE driving_license_tests SET status='PASSED',finished_at=now() WHERE id=?").param(attemptId).update();
         db.sql("INSERT INTO player_driving_licenses(player_id) VALUES (?) ON CONFLICT(player_id) DO NOTHING")
                 .param(playerId).update();
-        completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC"));
-        setStep(playerId, 3, "COMPLETE_FIRST_RACE");
+        reconcile(playerId); // 면허 단계면 완료 → 첫 레이스
+    }
+
+    private static boolean inLicenseYard(double[] at) {
+        return at != null && at[0] >= LICENSE_YARD_X0 && at[0] <= LICENSE_YARD_X1 && at[1] >= LICENSE_YARD_Z0 && at[1] <= LICENSE_YARD_Z1;
+    }
+    private void requireInLicenseYard(UUID id, String message) {
+        if (!inLicenseYard(positions.outdoorPositionOf(id))) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, message);
+    }
+    private boolean hasDrivingLicense(UUID id) {
+        return db.sql("SELECT EXISTS(SELECT 1 FROM player_driving_licenses WHERE player_id=?)").param(id).query(Boolean.class).single();
     }
 
     @Transactional
@@ -199,7 +247,8 @@ public class StoryProgressionService {
         db.sql("""
                 DELETE FROM main_story_step_completions
                  WHERE player_id=? AND story_version=1
-                   AND step_code IN ('WALKING_START','WALKING_GYEONGBOK','WALKING_GYEONGDONG','WALKING_ROSEPARK')
+                   AND step_code IN ('WALKING_START','WALKING_WORLDCUP','WALKING_EUNPYEONG',
+                                     'WALKING_GYEONGBOK','WALKING_GYEONGDONG','WALKING_ROSEPARK')
                 """).param(playerId).update();
     }
 
@@ -299,6 +348,12 @@ public class StoryProgressionService {
                 completeStep(playerId, 3, "EQUIP_FIRST_VEHICLE", Map.of(
                         "verifiedBy", "vehicle_selection", "assetId", requiredVehicle));
                 setStepIf(playerId, 3, "EQUIP_FIRST_VEHICLE", "GET_DRIVING_LICENSE");
+                p = progress(playerId);
+            }
+            // 장내기능시험에 합격해 면허가 있으면 면허 단계 완료 (단계 전에 미리 딴 면허도 인정)
+            if ("GET_DRIVING_LICENSE".equals(p.step()) && hasDrivingLicense(playerId)) {
+                completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC", "verifiedBy", "driving_license_test"));
+                setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
                 p = progress(playerId);
             }
         }

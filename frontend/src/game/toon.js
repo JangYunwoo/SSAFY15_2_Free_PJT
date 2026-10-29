@@ -109,6 +109,15 @@ export function stylize(m) {
   m.customProgramCacheKey = () => 'seoulisland-toon';
   return m;
 }
+// 패널 미리보기(차고 · 꾸미기 같은 작은 따로 그리는 장면): 툰 재질은 섬 · 건물 안과 셰이더 값(U)을 같이 쓴다.
+//  그대로 그리면 건물 안 "가림 뚫기"(stOn: 카메라 ~ 주인공 사이, 높이 0.35 위를 버림)가 원점 근처 미리보기 몸을 잘라
+//  아래 테두리만 남은 그릇 모양이 되고, 휘는 지평선 · 노을 · 가로등 빛도 섞인다 → 그리는 동안만 끄고 되돌린다
+export const WORLD_ONLY = ['uCurve', 'stOn', 'uDusk', 'uNight', 'uLampOn'];
+export function renderOffWorld(renderer, scene, camera) {
+  const saved = WORLD_ONLY.map((k) => U[k].value);
+  for (const k of WORLD_ONLY) U[k].value = 0;
+  try { renderer.render(scene, camera); } finally { WORLD_ONLY.forEach((k, i) => { U[k].value = saved[i]; }); }
+}
 // 빛을 받지 않는 재질(유리창 불빛·전광판)도 지평선은 같이 휘어야 해서
 export function basic(params) { return stylize(new THREE.MeshBasicMaterial(params)); }
 

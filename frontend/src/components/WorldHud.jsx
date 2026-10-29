@@ -31,11 +31,13 @@ import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
 import TutorialCard from './TutorialCard.jsx';
 import HomeInvitePanel from './HomeInvitePanel.jsx';
+import GuestbookPanel from './GuestbookPanel.jsx';
 import OnboardingCard from './OnboardingCard.jsx';
 import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import MainStoryCard from './MainStoryCard.jsx';
+import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 터보/배 가속
@@ -79,8 +81,8 @@ function NavigationHud({ engine }) {
   const boat = navigation.mode === 'boat'; // 수상택시 위 안내 (도착 선착장 방향 · 남은 거리)
   return (
     <div className="navigation-hud" aria-label={car ? '차 길 안내' : boat ? '수상택시 길 안내' : '도보 길 안내'}>
-      <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
-      <div><b>{navigation.automatic ? (car ? '자동 운전 · ' : '자동 이동 · ') : boat ? '⛴ 뱃길 안내 · ' : '길 안내 · '}{navigation.name}</b><span>{boat ? (navigation.arrived ? '선착장 앞이에요 · E로 내려요' : `남은 거리 ${navigation.steps}m · 배로 약 ${navigation.secs}초 · 화살표 쪽으로 운전하세요`) : `${car ? '차로' : '걸어서'} 약 ${navigation.secs}초 · ${navigation.automatic ? (car ? '운전 키를 누르면 직접 운전 · Esc로 정지' : '이동 키 또는 Esc로 정지') : '하늘색 점선을 따라 이동하세요'}`}</span></div>
+      <span className="navigation-arrow" data-mode={car ? 'car' : boat ? 'boat' : 'walk'} aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
+      <div><b>{navigation.automatic ? (car ? '자동 운전 · ' : '자동 이동 · ') : boat ? '⛴ 뱃길 안내 · ' : '길 안내 · '}{navigation.name}</b><span>{boat ? (navigation.arrived ? '선착장 앞이에요 · E로 내려요' : `남은 거리 ${navigation.steps}m · 배로 약 ${navigation.secs}초 · 화살표 쪽으로 운전하세요`) : `${car ? '차로' : '걸어서'} 약 ${navigation.secs}초 · ${navigation.automatic ? (car ? '운전 키를 누르면 직접 운전 · Esc로 정지' : '이동 키 또는 Esc로 정지') : '바닥의 주황 화살표를 따라 가세요'}`}</span></div>
       <button type="button" className="btn" onClick={() => engine.stopNavigation()}>{navigation.automatic ? '자동 이동 정지' : '안내 종료'}</button>
     </div>
   );
@@ -246,11 +248,9 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
             {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
-            {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('visit')}>🔑 초대 코드로 놀러 가기</button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
               <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
-              {!shop && !propertyEditing && <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeInvite('make')}>🔑 친구 초대</button>}
               {propertyEditing
                 ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button><button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
                 : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
@@ -290,6 +290,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </div>}
       </div>
       {!inside && <Speedo />}
+      {!inside && <LicenseTestHud engine={engine} />}
       {!inside && <CarRidePanel engine={engine} />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.wait !== undefined ? `${ride.to}역 가는 열차 기다리는 중 · ${ride.wait ? `약 ${ride.wait}초 뒤 도착` : '곧 탑승'} · Esc 그만두기` : `${ride.to}역 가는 중`}</span></div>}
       <PromptOrDialog engine={engine} />
@@ -299,6 +300,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <CasinoPanel engine={engine} onTutorial={openTutorial} />
       <BagPanel engine={engine} />
       <HomeInvitePanel engine={engine} />
+      <GuestbookPanel engine={engine} />
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />

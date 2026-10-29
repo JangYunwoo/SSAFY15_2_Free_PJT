@@ -54,12 +54,13 @@ public class PropertyEconomyService {
     private static final String PARCEL_SELECT = """
         SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.property_class, pp.base_price, pp.sale_status, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description, pp.area_m2, pp.soil_type, pp.water_supply,
                pp.furniture_allowance::text AS allowance, pp.starter_layout::text AS starter, c.display_name, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute,
-               c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes, oa.owner_player_id AS owner, owner_player.nickname AS owner_name
+               c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes, oa.owner_player_id AS owner, owner_player.nickname AS owner_name, si.id AS space_id
         FROM property_parcels pp
         JOIN property_class_configs c ON c.property_class = pp.property_class
         LEFT JOIN property_instances pi ON pi.parcel_id = pp.id AND pi.released_at IS NULL
         LEFT JOIN owned_assets oa ON oa.id = pi.owned_asset_id
         LEFT JOIN players owner_player ON owner_player.id = oa.owner_player_id
+        LEFT JOIN space_instances si ON si.property_asset_id = oa.id
         """;
 
     /** 매물 목록. 필지·등급·보유자를 한 쿼리로, 내 잔액·보유 수를 한 쿼리로 읽는다. */
@@ -144,6 +145,8 @@ public class PropertyEconomyService {
         m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
         m.put("status", status);
         m.put("ownerName", owner == null ? "동글스울 분양소" : rs.getString("owner_name"));
+        // 남의 집(단독주택 · 주거 단지 세대)은 누구나 들어가 구경 (PropertyVisits.VISITABLE)
+        if (owner != null && PropertyVisits.VISITABLE.contains(rs.getString("property_class"))) m.put("spaceId", rs.getObject("space_id"));
         List<String> blockers = new ArrayList<>();
         if ("AVAILABLE".equals(status)) {
             if (!"FARM".equals(rs.getString("property_class")) && buyer.held >= PropertyService.MAX_HELD) blockers.add("PROPERTY_LIMIT_REACHED");

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SEA_FISH } from './seaFishCatalog.js';
-import { isSeaFishingWater } from './seaFishingShore.js';
+import { isSeaFishingWater, nearPier, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 
 // 기존 낚시의 힘 모으기 → 던지기 → 입질 → 끌어올리기를 월드 장면에서 진행한다.
 // 서버 미니게임 입장이나 냥 보상은 사용하지 않는다.
@@ -47,8 +47,10 @@ export function fishingGear() {
 }
 
 export class WorldSeaFishing {
-  constructor(scene, hudParent, onCatch, onCast, map) {
+  // piers: () => 선착장 목록 (찌가 선착장 둘레에 떨어지면 낚시하지 않음)
+  constructor(scene, hudParent, onCatch, onCast, map, piers = () => []) {
     this.scene = scene;
+    this.piers = piers;
     this.onCatch = onCatch;
     this.onCast = onCast;
     this.map = map;
@@ -189,7 +191,10 @@ export class WorldSeaFishing {
       b.position.y += Math.sin(k * Math.PI) * 1.2;
       if (k >= 1) {
         if (!isSeaFishingWater(this.map, this.to.x, this.to.z)) {
-          this.pendingResult = { caught: false, text: '찌가 바다에 닿지 않았어요. 다시 던져 보세요.' };
+          this.pendingResult = { caught: false, text: '찌가 물에 닿지 않았어요. 다시 던져 보세요.' };
+          this.retrieve();
+        } else if (nearPier(this.piers?.(), this.to.x, this.to.z)) {
+          this.pendingResult = { caught: false, text: `${PIER_NO_FISHING_MESSAGE}. 다른 쪽으로 던져 보세요.` };
           this.retrieve();
         } else {
           this.phase = 'wait'; this.waitT = 1.3 + Math.random() * 3;
