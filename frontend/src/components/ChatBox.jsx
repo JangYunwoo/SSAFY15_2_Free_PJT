@@ -5,7 +5,8 @@ import { EMOTES } from '../game/others.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
 
-const FADE_MS = 15000;
+const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
+const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
 const EMOTE_LABEL = { wave: '인사', heart: '하트', laugh: '웃음', wow: '놀람' };
 
 // 섬 채팅: Enter로 열고 보내기 · 최근 말은 잠깐 보였다가 사라짐 · 감정 표현 버튼
@@ -33,7 +34,7 @@ export default function ChatBox({ engine }) {
   }, [chat, open]);
 
   if ((status !== 'online' || busy) && !open) return null;
-  const lines = open ? chat : chat.filter((c) => !c.old && now - c.got < FADE_MS).slice(-5);
+  const lines = open ? chat : chat.filter((c) => !c.old && now - c.got < FADE_MS).slice(-SHOWN_LINES);
 
   const send = () => { if (text.trim()) engine.say(text); setText(''); engine.closeChat(); };
   // 빈 입력창에서 포커스가 나가면 닫는다. 채팅창 안 버튼(신고 · 보내기)으로 옮기거나 신고 창이 열릴 때는 그대로 둔다
