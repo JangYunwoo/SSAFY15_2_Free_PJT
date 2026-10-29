@@ -149,6 +149,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     unhideDrawn: (id, reason) => call('POST', `/admin/drawn-vehicles/${id}/unhide`, { reason }),
     setPlayerTitle: (id, body) => call('PUT', `/admin/players/${id}/title`, body),
     removePlayerTitle: (id, reason) => call('DELETE', `/admin/players/${id}/title`, { reason }),
+    renamePlayer: (id, body) => call('PATCH', `/admin/players/${id}/nickname`, body),
 
     seasons: () => call('GET', '/admin/race-seasons'),
     createSeason: (body) => call('POST', '/admin/race-seasons', body),

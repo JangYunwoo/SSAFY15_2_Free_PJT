@@ -5,7 +5,7 @@ import { ui, useUi, toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 import AuthScreen from './AuthScreen.jsx';
 import Credits from './Credits.jsx';
-import { authEntryTarget, authenticatedAccount } from '../game/authShortcut.js';
+import { authEntryTarget, authenticatedAccount, refreshAuthenticatedAccount } from '../game/authShortcut.js';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 동글스울 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
@@ -27,6 +27,26 @@ export default function TitleScreen({ engine }) {
   const online = null;
   const rawAccount = useUi((s) => s.account);
   const account = authenticatedAccount(rawAccount); // 만료된 세션도 로그인 화면을 다시 보여 준다
+  useEffect(() => {
+    if (!account) return undefined;
+    let alive = true, busy = false;
+    const refresh = async () => {
+      if (!alive || busy) return;
+      busy = true;
+      await refreshAuthenticatedAccount({
+        api: authApi,
+        current: ui.get().account,
+        onChanged: (me) => (alive ? engine.adoptAccount(me) : undefined),
+        onExpired: () => { if (alive) engine.endSession(); },
+      });
+      busy = false;
+    };
+    const visible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    void refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', visible);
+    return () => { alive = false; window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', visible); };
+  }, [account?.id, engine]);
   // 다른 곳에서 "이 화면을 열어 줘" (로그인 풀림 → 다시 로그인)
   const want = useUi((s) => s.titleView);
   useEffect(() => {
