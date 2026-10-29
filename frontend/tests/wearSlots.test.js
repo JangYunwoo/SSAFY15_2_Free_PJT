@@ -105,13 +105,27 @@ test('머리를 덮는 모자를 쓰면 양쪽 번 머리는 모자 속으로', 
   assert.ok(buns(bare) > buns(hat));
 });
 
-test('기존 헤어 12종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
-  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl']) {
+test('기존 헤어 13종은 3D 표면 그리기에 사용할 연속 UV를 가진다', () => {
+  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl', 'bowlcut']) {
     const avatar = new Avatar(look({ hairStyle }));
     const surface = avatar.meshes.find((mesh) => mesh.userData.hairPaint);
     assert.ok(surface, `${hairStyle}: paint surface`);
     assert.equal(surface.geometry.attributes.uv?.count, surface.geometry.attributes.position.count, `${hairStyle}: uv`);
   }
+});
+
+test('바가지 단발: 미용실 150벨 헤어 · 서버 머리 모양 목록에 있음 · 광택 결 그림이 머리색을 따라감', async () => {
+  const { default: SHARED } = await import('../../shared/items.json', { with: { type: 'json' } });
+  const item = CUSTOM_ITEMS.hair_bowlcut;
+  assert.deepEqual([item?.slot, item?.price, item?.patch], ['hairItem', 150, { hairStyle: 'bowlcut' }]);
+  assert.equal(wearPatch('hairItem', 'hair_bowlcut').hairStyle, 'bowlcut');
+  assert.ok(SHARED.hairStyles.some((s) => s.id === 'bowlcut'), '서버 validHairStyle 목록');
+  assert.ok(SHARED.hairColors.includes('#1c1c21'), '블랙 머리색');
+  const shell = (patch) => new Avatar(look({ hair: '#1c1c21', ...patch })).meshes.find((m) => m.userData.hairPaint).material;
+  const black = shell({ hairStyle: 'bowlcut' });
+  assert.ok(black.map, '결 그림');
+  assert.notEqual(black, shell({ hairStyle: 'bowlcut', hair: '#e3b456' }), '머리색마다 다시 그림');
+  assert.notEqual(black, shell({ hairStyle: 'bubble' }), '곧은 결과 다른 광택 결');
 });
 
 test('피팅룸: 다른 부위는 겹쳐 입고 같은 부위는 바꿔 입음 · 한벌옷을 벗으면 벗겨졌던 상의가 돌아옴', async () => {
@@ -144,7 +158,7 @@ test('모자를 쓰면 모자 아랫선 위 머리카락은 모자 안쪽에 들
   const hats = [...new Set([...Object.values(CUSTOM_ITEMS), ...Object.values(ITEMS)].filter((it) => HAT_FIT[it.style]).map((it) => it.id))];
   assert.ok(hats.length >= 7);
   const v = new THREE.Vector3();
-  for (const hat of hats) for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl']) {
+  for (const hat of hats) for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'wavy', 'wavyFull', 'longStraight', 'rollcurl', 'bowlcut']) {
     const av = new Avatar(look({ hat, hairStyle }));
     av.root.updateMatrixWorld(true);
     const fit = HAT_FIT[(CUSTOM_ITEMS[hat] || ITEMS[hat]).style], inv = av.hatRoot.matrixWorld.clone().invert();
@@ -322,14 +336,14 @@ test('롱부츠: 무릎 아래까지 · 양말 끝이 부츠 위로 · 스타킹
   }
 });
 
-test('머리띠: 모자 부위 (모자와 같이 못 씀) · 머리카락을 누르지 않고 겉면 바로 위에 얹힘 (헤어 12종 모두)', async () => {
+test('머리띠: 모자 부위 (모자와 같이 못 씀) · 머리카락을 누르지 않고 겉면 바로 위에 얹힘 (헤어 13종 모두)', async () => {
   const THREE = await import('three');
   const { HAT_FIT } = await import('../src/game/character.js');
   assert.equal(HAT_FIT.headband, undefined, '머리카락을 모자 속으로 누르지 않음');
   assert.equal(wearPatch('hat', 'headband_black').hat, 'headband_black');
   const v = new THREE.Vector3(), c = new THREE.Vector3();
   const hairOf = (av) => av.joints.head.children.filter((m) => m.isMesh && m.userData.part === 'body' && m.geometry.attributes.position.count > 500);
-  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'rollcurl', 'wavy', 'wavyFull', 'longStraight']) {
+  for (const hairStyle of ['short', 'bob', 'long', 'ponytail', 'buns', 'curly', 'buzz', 'bubble', 'rollcurl', 'wavy', 'wavyFull', 'longStraight', 'bowlcut']) {
     const plain = new Avatar(look({ hairStyle })), band = new Avatar(look({ hairStyle, hat: 'headband_black' }));
     assert.deepEqual(hairOf(band).map((m) => m.geometry.uuid), hairOf(plain).map((m) => m.geometry.uuid), `${hairStyle}: 머리카락 모양 그대로`);
     // 띠 안쪽 면 꼭짓점이 그 방향 머리카락 가장 바깥보다 크게 낮지도(묻힘) 높지도(뜸) 않음 · 머리 관절 기준 머리 가운데에서
