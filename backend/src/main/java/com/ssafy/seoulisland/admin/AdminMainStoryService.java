@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin;
 
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.story.StoryProgressionService;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -24,10 +25,12 @@ public class AdminMainStoryService {
 
     private final JdbcClient db;
     private final AdminAuditLog audit;
+    private final StoryProgressionService story;
 
-    public AdminMainStoryService(JdbcClient db, AdminAuditLog audit) {
+    public AdminMainStoryService(JdbcClient db, AdminAuditLog audit, StoryProgressionService story) {
         this.db = db;
         this.audit = audit;
+        this.story = story;
     }
 
     static final int ALL_CLEARED = 7;
@@ -199,6 +202,8 @@ public class AdminMainStoryService {
                  WHERE player_id=? RETURNING started_at
                 """).params(chapter, START_STEPS.get(chapter), chapter, playerId)
                 .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
+
+        story.grantStoryTreasuresThrough(playerId, chapter - 1); // 깬 차수 보물 (건너뛰어 켠 경우) · 냥은 주지 않음
 
         Map<String, Object> previousState = previousState(before);
         Map<String, Object> payload = new LinkedHashMap<>();

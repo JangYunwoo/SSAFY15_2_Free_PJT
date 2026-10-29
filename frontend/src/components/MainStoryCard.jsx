@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useUi } from '../game/ui.js';
+import { useUi, toast } from '../game/ui.js';
 import { mainStory, farmingGuide } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 
@@ -45,7 +45,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('car_dealer');
     if (snapshot.currentStep === 'EQUIP_FIRST_VEHICLE') return engine?.openGarage?.('mine');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return engine?.licenseTest?.();
-    if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues();
+    if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues().catch((e) => toast(e?.message || '단서를 조합하지 못했어요. 잠시 뒤 다시 해 주세요.'));
     if (snapshot.currentStep === 'COMPLETE_FIRST_RACE') return engine?.openRacingCenter?.();
     if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
     if (snapshot.currentStep === 'BUY_FIRST_HOME') return engine?.openRealty?.();

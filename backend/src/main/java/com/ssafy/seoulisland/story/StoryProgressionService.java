@@ -521,6 +521,12 @@ public class StoryProgressionService {
         commit(operation, Map.of("coins", amount, "coinBalance", balance));
     }
 
+    /** 관리자가 차수를 건너뛰어 켰을 때: 깬 차수(1..cleared)의 보물만 채움 (냥 보상은 없음 · 이미 있으면 그대로) → 6장 단서 조합이 막히지 않게 */
+    @Transactional
+    public void grantStoryTreasuresThrough(UUID playerId, int cleared) {
+        for (int c = 1; c <= Math.min(cleared, 6); c++) rewardTreasure(playerId, c, "SEOUL_TREASURE_" + c);
+    }
+
     private void rewardTreasure(UUID playerId, int chapter, String code) {
         if (!features.treasureCollection()) return;
         if (db.sql("SELECT EXISTS(SELECT 1 FROM player_treasures WHERE player_id=? AND treasure_code=?)")

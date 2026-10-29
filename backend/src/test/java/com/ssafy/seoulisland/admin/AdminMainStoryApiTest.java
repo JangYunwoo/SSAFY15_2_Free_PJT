@@ -102,6 +102,8 @@ class AdminMainStoryApiTest {
 
         // 6차까지 모두 켜면(chapter 7) 전체 완료 · 다시 2차를 끄면 2차 처음으로
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 7, "reason", "전부 켜기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Long.class, target.playerId()))
+                .as("깬 차수 보물이 채워져야 6장 단서 조합이 막히지 않음").isEqualTo(6L);
         assertThat(jdbc.queryForMap("SELECT current_chapter,status,max_reached_chapter FROM main_story_progress WHERE player_id=?",
                 target.playerId())).containsEntry("current_chapter", 6).containsEntry("status", "COMPLETED").containsEntry("max_reached_chapter", 6);
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 2, "reason", "2차 끄기")).status()).isEqualTo(200);
@@ -137,7 +139,9 @@ class AdminMainStoryApiTest {
                 Map.of("chapter", 3, "reason", "보상 자산 보존 검사"));
         assertThat(restarted.status()).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, target.playerId())).isEqualTo(7777);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, target.playerId())).isOne();
+        // 이미 받은 보물은 그대로 · 3차 처음으로 켜면 깬 1~2차 보물이 채워짐 (단서 조합이 막히지 않게)
+        assertThat(jdbc.queryForList("SELECT treasure_code FROM player_treasures WHERE player_id=?", String.class, target.playerId()))
+                .containsExactlyInAnyOrder("QA_TREASURE", "SEOUL_TREASURE_1", "SEOUL_TREASURE_2");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_driving_licenses WHERE player_id=?", Integer.class, target.playerId())).isOne();
         assertThat(jdbc.queryForList("SELECT id FROM owned_assets WHERE id IN (?,?) ORDER BY id", UUID.class, vehicle, home))
                 .containsExactlyInAnyOrder(vehicle, home);
