@@ -14,6 +14,7 @@ import { GameTitlesSection } from './PhoneTitles.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
+import Portrait from './Portrait.jsx';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
@@ -145,7 +146,7 @@ function ProfileApp({ engine }) {
   };
   return (
     <div className="phone-list phone-profile">
-      <div className="phone-row profile-summary"><span>👤</span><b>{player.nickname}</b><small><i className="coin" /> {player.coins.toLocaleString()}냥</small></div>
+      <div className="phone-row profile-summary"><span>{player.look ? <Portrait look={player.look} size={34} /> : '👤'}</span><b>{player.nickname}</b><small><i className="coin" /> {player.coins.toLocaleString()}냥</small></div>
       <form className="phone-add" onSubmit={submit}>
         <input value={nickname} onChange={(e) => { setNickname(e.target.value); setMessage(''); }} maxLength={8}
           aria-label="새 닉네임" placeholder="닉네임 1~8글자" disabled={busy} />
