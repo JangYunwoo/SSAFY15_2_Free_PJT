@@ -489,8 +489,19 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "TALK_WITH_AI_NPC") && completedNpcRequest(playerId, stepCompletedAt(playerId, "TALK_WITH_AI_NPC", since))) {
                 completeStep(playerId, 4, "BUILD_NPC_AFFECTION", Map.of("verifiedBy", "npc_requests"));
+                setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
+                p = progress(playerId);
             }
+            // S9 이전에 주민 부탁까지 끝낸 4장 진행자도 이미 끝낸 일을 반복하지 않고 오리배부터 이어 간다.
             if (hasStep(playerId, "BUILD_NPC_AFFECTION")) {
+                setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
+                p = progress(playerId);
+            }
+            if ("TRY_TEAM_SPORT".equals(p.step())
+                    && completedDuckboat(playerId, stepCompletedAt(playerId, "BUILD_NPC_AFFECTION", since))) {
+                completeStep(playerId, 4, "TRY_TEAM_SPORT", Map.of("verifiedBy", "duckboat_result"));
+            }
+            if (hasStep(playerId, "TRY_TEAM_SPORT")) {
                 rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
                 db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='CREATE_2D_DESIGN',updated_at=now() WHERE player_id=? AND current_chapter=4")
                         .param(playerId).update();
@@ -822,6 +833,16 @@ public class StoryProgressionService {
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedAiConversation(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_ai_turns WHERE player_id=? AND created_at>=?)") // 지금 AI 주민은 김싸피뿐이라 김싸피 대화도 인정
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean completedDuckboat(UUID id, Instant since) { return db.sql("""
+            SELECT EXISTS(
+                SELECT 1 FROM minigame_runs
+                 WHERE player_id=? AND game_id='duckboat'
+                   AND status NOT IN ('OPEN','ABANDONED') AND started_at>=?
+                UNION ALL
+                SELECT 1 FROM duckboat_room_results
+                 WHERE player_id=? AND created_at>=?
+            )
+            """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID submittedDesignJob(UUID id, Instant since) { return db.sql("""
             SELECT j.id FROM generation_jobs j
              WHERE j.requester_player_id=? AND j.created_at>=?

@@ -233,6 +233,22 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
   }
 });
 
+test('phase four ends with a guided duckboat run that allows solo or bot play', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 4, currentStep: 'TRY_TEAM_SPORT',
+    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'PLACE_FIRST_FURNITURE', 'REPAY_STORY_LOAN', 'TALK_WITH_AI_NPC', 'BUILD_NPC_AFFECTION'].map((stepCode) => ({ stepCode })),
+    phases: [{ chapter: 4, title: '서울 정착', status: 'ACTIVE' }] };
+
+  const mission = mainStory.mission();
+  assert.equal(mission.title, '한강에서 오리배 한 판 완주하기');
+  assert.match(mission.objective, /혼자 타거나 방에 참가.*봇/);
+  assert.deepEqual(mission.checklist.map(({ label, done, active }) => ({ label, done, active })).at(-1),
+    { label: '오리배 한 판', done: false, active: true });
+  assert.deepEqual(mainStory.presentation().buttons[0],
+    { action: 'main_story_job_duckboat', label: '오리배 선착장으로 길 안내' });
+  assert.match(engineSource, /kind === 'duckboat'[\s\S]*it\.game === 'duckboat'/);
+  assert.match(engineSource, /kind === 'duckboat' \? '한강 오리배 선착장'/);
+});
+
 test('actual train arrival reports the idempotent subway story event', () => {
   assert.match(engineSource, /r\.event === 'arrived'[\s\S]*mainStory\.snapshot\?\.currentStep === 'SUBWAY_RIDE'[\s\S]*mainStory\.subwayRide\(from\.id, to\.id\)/);
   assert.match(engineSource, /kind === 'subway'[\s\S]*s\.id === 'cityhall'/);
@@ -375,7 +391,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
     3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
-    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료'],
+    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료', '오리배 한 판'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
     6: ['다섯 단서 조합', '서울 명소 6곳·남산 탐험', '비밀 작업실 해금'],
   };
@@ -420,7 +436,7 @@ test('chapter checklist marks only the first unfinished task active', () => {
     completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'REPAY_STORY_LOAN' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
     { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
-    { done: false, active: true }, { done: false, active: false },
+    { done: false, active: true }, { done: false, active: false }, { done: false, active: false },
   ]);
 });
 
