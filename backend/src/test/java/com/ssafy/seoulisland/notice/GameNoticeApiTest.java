@@ -142,8 +142,9 @@ class GameNoticeApiTest {
 
     @SuppressWarnings("unchecked")
     private static Object readOf(Res res, String title) {
+        // 손님 목록에는 read 가 없다 (null) → 줄을 먼저 찾고 값을 꺼냄 (findFirst 는 null 을 못 담는다)
         return res.list("items").stream().map(o -> (Map<String, Object>) o).filter(m -> title.equals(m.get("title")))
-                .map(m -> m.get("read")).findFirst().orElseThrow();
+                .findFirst().orElseThrow().get("read");
     }
 
     private static int unread(Res res) {
