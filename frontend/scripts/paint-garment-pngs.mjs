@@ -3,7 +3,7 @@
 //  실행: node scripts/paint-garment-pngs.mjs [--preview ../docs/boutique/previews] [--looks gray,navy]  (Playwright 가 없으면 PLAYWRIGHT_MODULE 로 경로 지정)
 import { writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -29,7 +29,7 @@ try {
   }
   if (previewDir) {
     await mkdir(previewDir, { recursive: true });
-    const { LOOKS } = await import(path.join(root, 'scripts/garment-png/looks.js'));
+    const { LOOKS } = await import(pathToFileURL(path.join(root, 'scripts/garment-png/looks.js')).href);
     for (const name of Object.keys(LOOKS).filter((n) => !onlyLooks || onlyLooks.includes(n))) {
       await page.setViewportSize({ width: 900, height: 460 });
       await page.goto(`${base}scripts/garment-png/preview.html?look=${name}`);

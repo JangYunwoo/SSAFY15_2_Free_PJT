@@ -4,4 +4,6 @@ export const LOOKS = {
   navy: { hat: 'boater_brown', faceAcc: 'glasses_round', top: 'shirt_suspender_navy', bottom: 'skirt_long_navy', shoes: 'shoes_black_mary', hairStyle: 'bob', hair: '#8a4b3a' },
   bomberKhaki: { hat: 'beanie_black', faceAcc: 'glasses_round', outer: 'bomber_khaki', top: 'knit_cable_red', bottom: 'shorts_cargo_brown', socks: 'socks_line_color', shoes: 'shoes_hightop_khaki', hairStyle: 'short', hair: '#8f9196' },
   bomberGreen: { hat: 'cap_green', faceDeco: 'bandage_both', outer: 'bomber_green', top: 'knit_cable_red', bottom: 'jeans_ripped_charcoal', shoes: 'shoes_low_gray', hairStyle: 'short', hair: '#8f9196' },
+  // 동글 마커 수염: 얼굴을 크게 (앞 · 뒤 · 옆) · 참고 사진처럼 검은 단발
+  'preview-acc-marker-mustache': { view: 'face', faceDeco: 'mustache_marker', hairStyle: 'bob', hair: '#1f1d1f' },
 };
