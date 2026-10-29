@@ -77,6 +77,8 @@
 .battle-multi-roster { gap:8px 12px; margin:8px 0; }
 .battle-multi-roster>li { min-height:58px; padding:7px 10px; border-radius:15px; background:#fffdf5; gap:9px; }
 .battle-multi-roster>li[data-self=true] { background:#fff5d5; border-color:#b98923; }
+.battle-multi-roster>li[data-team="1"] { box-shadow:inset 4px 0 #4d83c4; }
+.battle-multi-roster>li[data-team="2"] { box-shadow:inset 4px 0 #d05f55; }
 .battle-multi-roster>li[data-connected=false] { background:#fff3e8; }
 .battle-multi-avatar { flex:0 0 44px; width:44px; height:44px; background:#eef4e4; border:1px solid var(--line); }
 .battle-multi-role { color:var(--sub); font-size:.85em; }

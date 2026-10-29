@@ -8,8 +8,8 @@ test('room codes normalize common pasted separators but reject malformed input',
   assert.equal(normalizeBattleJoinCode(' ａｂｃ２３４ '),'ABC234');assert.equal(validBattleJoinCode('ａｂｃ２３４'),true);
   for(const code of ['','ABC23','ABC2345','가나2345','AB<>23','ABC123','IAB234','OAB234','0AB234'])assert.equal(validBattleJoinCode(code),false);
 });
-test('public summaries use existing server list fields without exposing an invite code',()=>{
-  assert.deepEqual(battleRoomSummary({id:15,name:'테스트',count:3,capacity:8,minPlayers:2,lobbyMode:'custom',joinCode:'SECRET'}),{id:'15',name:'테스트',count:3,capacity:8,minPlayers:2,lobbyMode:'custom',visibility:'public'});
+test('public summaries expose the server game mode without exposing an invite code',()=>{
+  assert.deepEqual(battleRoomSummary({id:15,name:'테스트',count:3,capacity:8,minPlayers:2,lobbyMode:'custom',gameMode:'team',joinCode:'SECRET'}),{id:'15',name:'테스트',count:3,capacity:8,minPlayers:2,lobbyMode:'custom',visibility:'public',gameMode:'team'});
 });
 test('custom waiting room requires minimum players, connections, and readiness',()=>{
   const r=room();assert.equal(battleLobbyModel(r).canStart,true);assert.equal(battleLobbyModel(r).canReady,true);
@@ -22,9 +22,9 @@ test('server start permissions are authoritative while disconnected or countdown
   assert.equal(battleLobbyModel({...r,canStart:true},'offline').canStart,false);assert.equal(battleLobbyModel({...r,phase:'countdown',canStart:true}).canReady,false);assert.equal(battleLobbyModel({...r,phase:'countdown',canStart:true}).canStart,false);
 });
 test('quick queue also requires readiness and a manual host start',()=>{
-  const r={...room(),lobbyMode:'queue',queueIn:14.1};r.players.forEach(p=>p.ready=false);
+  const r={...room(),lobbyMode:'queue',gameMode:'team',queueIn:14.1};r.players.forEach((p,index)=>{p.ready=false;p.team=index+1;});
   let m=battleLobbyModel(r);assert.equal(m.canStart,false);assert.equal(m.canReady,true);assert.match(m.startReason,/준비/);
-  r.players.forEach(p=>p.ready=true);m=battleLobbyModel(r);assert.equal(m.canStart,true);assert.match(m.startReason,/방장이 시작/);
+  r.players.forEach(p=>p.ready=true);m=battleLobbyModel(r);assert.equal(m.canStart,true);assert.equal(m.gameMode,'team');assert.deepEqual(m.players.map(p=>p.team),[1,2]);assert.match(m.startReason,/방장이 시작/);
 });
 test('host handoff, local readiness and long participant names come from each snapshot',()=>{
   const r=room();r.host='b';r.players[0].name='이름이아주긴참가자'.repeat(8);r.players[0].ready=false;

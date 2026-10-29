@@ -5,7 +5,7 @@ export const MULTIPLAYER_COPY=Object.freeze({
 export function normalizeBattleJoinCode(value){return String(value??'').normalize('NFKC').trim().toUpperCase().replace(/[\s-]/g,'');}
 export function validBattleJoinCode(value){return /^[A-HJ-NP-Z2-9]{6}$/.test(normalizeBattleJoinCode(value));}
 export function battleRoomSummary(room={}){
-  return {id:String(room.id??''),name:String(room.name||room.roomName||'동글스울 대기실'),count:Math.max(0,Number(room.count??room.players?.length)||0),capacity:Math.max(1,Number(room.capacity??room.maxPlayers)||8),minPlayers:Math.max(1,Number(room.minPlayers)||2),visibility:room.visibility||'public',lobbyMode:room.lobbyMode||'queue'};
+  return {id:String(room.id??''),name:String(room.name||room.roomName||'동글스울 대기실'),count:Math.max(0,Number(room.count??room.players?.length)||0),capacity:Math.max(1,Number(room.capacity??room.maxPlayers)||8),minPlayers:Math.max(1,Number(room.minPlayers)||2),visibility:room.visibility||'public',lobbyMode:room.lobbyMode||'queue',gameMode:room.gameMode==='team'?'team':'solo'};
 }
 export function battleLobbyModel(room={},connection='online'){
   const players=(room.players||[]).map(p=>({...p,id:String(p.id),name:String(p.name||'참가자'),ready:p.ready===true,connected:p.connected===true}));
@@ -22,7 +22,7 @@ export function battleLobbyModel(room={},connection='online'){
     else if(ready<players.length)startReason='모두 준비를 완료하면 방장이 시작할 수 있어요.';
     else startReason='모두 준비됐어요. 방장이 시작할 수 있어요.';
   }
-  return {id:String(room.id??''),name:String(room.roomName||room.name||(custom?'동글스울 대기실':'빠른 매칭 대기실')),code:String(room.joinCode||room.code||''),visibility:room.visibility||'public',custom,players,you,host,me,isHost:host===you,capacity,minPlayers,connected,ready,isOnline,waiting,canReady:isOnline&&waiting&&!!me?.connected,canStart:isOnline&&waiting&&(room.canStart??(players.length>=minPlayers&&connected===players.length&&ready===players.length)),startReason,queueSeconds:Math.max(0,Math.ceil(room.queueIn||0)),graceSeconds:Math.max(0,Number(room.reconnectGraceSeconds)||30)};
+  return {id:String(room.id??''),name:String(room.roomName||room.name||(custom?'동글스울 대기실':'빠른 매칭 대기실')),code:String(room.joinCode||room.code||''),visibility:room.visibility||'public',custom,gameMode:room.gameMode==='team'?'team':'solo',players,you,host,me,isHost:host===you,capacity,minPlayers,connected,ready,isOnline,waiting,canReady:isOnline&&waiting&&!!me?.connected,canStart:isOnline&&waiting&&(room.canStart??(players.length>=minPlayers&&connected===players.length&&ready===players.length)),startReason,queueSeconds:Math.max(0,Math.ceil(room.queueIn||0)),graceSeconds:Math.max(0,Number(room.reconnectGraceSeconds)||30)};
 }
 export function battleConnectionCopy(connection='online',graceSeconds=30){
   if(connection==='online')return {kind:'online',label:'연결됨',detail:'친구들과 같은 경기장에 있어요.'};

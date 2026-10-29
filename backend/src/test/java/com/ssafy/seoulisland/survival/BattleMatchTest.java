@@ -100,6 +100,16 @@ class BattleMatchTest {
         r.hurt(ps.get(2),100,null);r.hurt(ps.get(3),100,null);r.resolveDeaths(r.lastStep);
         assertThat(r.phase).isEqualTo("finished");assertThat(ps.get(2).placement).isEqualTo(1);assertThat(ps.get(3).placement).isEqualTo(1);
     }
+    @Test void teamModeBlocksFriendlyDamageAndFinishesForTheLastServerAssignedTeam(){
+        var r=new BattleMatch(1_000,new Random(7));r.gameMode="team";
+        for(int i=0;i<4;i++){UUID id=UUID.randomUUID();r.join(id,"팀원"+i,new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"team-socket"+i,1_000);}r.start(1_000);r.tick(4_050);
+        var one=r.players.values().stream().filter(p->p.team==1).toList();var two=r.players.values().stream().filter(p->p.team==2).toList();
+        r.hurt(one.get(1),40,one.getFirst());assertThat(one.get(1).hp).isEqualTo(100);
+        r.hurt(one.get(1),100,two.getFirst());r.resolveDeaths(r.lastStep);var spectator=new JsonMapper().valueToTree(r.view(one.get(1).id,r.lastStep,false));assertThat(spectator.path("observer").asText()).isEqualTo(one.getFirst().id.toString());
+        for(var target:two)r.hurt(target,100,one.getFirst());r.resolveDeaths(r.lastStep);
+        assertThat(r.phase).isEqualTo("finished");assertThat(one).allMatch(p->p.placement==1);assertThat(two).allMatch(p->p.placement==2);
+        var view=new JsonMapper().valueToTree(r.view(one.getFirst().id,r.lastStep,true));assertThat(view.path("gameMode").asText()).isEqualTo("team");assertThat(view.path("players").get(1).has("team")).isTrue();
+    }
     @Test void disconnectLeavesVulnerableBodyAndExpiresWithoutReset(){
         var r=room();var p=first(r);p.hp=37;r.detach(p.id,p.socket,r.lastStep);
         assertThat(p.alive).isTrue();r.attach(p.id,"new",r.lastStep+100);assertThat(p.hp).isEqualTo(37);
