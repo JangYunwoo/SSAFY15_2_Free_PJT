@@ -9,7 +9,7 @@ registerHooks({ resolve: (spec, ctx, next) => (spec === './watertaxi.js' && ctx.
 
 // 이름표 DOM · 캐릭터 얼굴 캔버스 흉내 — 이름표가 계속 보이는지 확인하려고 style.display 를 남긴다
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
-const node = () => { const style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; return { className: '', textContent: '', style, dataset: {}, hidden: false, isConnected: true, width: 0, height: 0, getContext: () => ctx2d, classList: { toggle() {}, add() {}, remove() {} }, append() {}, appendChild() {}, replaceChildren(...xs) { this.textContent = xs.map((x) => x.textContent).join(''); }, remove() {} }; };
+const node = () => { const style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; const classes = new Set(); return { className: '', textContent: '', style, dataset: {}, hidden: false, isConnected: true, width: 0, height: 0, getContext: () => ctx2d, classList: { toggle(k, on) { if (on) classes.add(k); else classes.delete(k); }, add(...xs) { xs.forEach((x) => classes.add(x)); }, remove(...xs) { xs.forEach((x) => classes.delete(x)); }, contains(k) { return classes.has(k); } }, append() {}, appendChild() {}, replaceChildren(...xs) { this.textContent = xs.map((x) => x.textContent).join(''); }, remove() {} }; };
 globalThis.document ??= { createElement: node };
 globalThis.innerWidth ??= 800; globalThis.innerHeight ??= 600;
 const { Avatar } = await import('../src/game/character.js');
@@ -17,9 +17,9 @@ const { Others } = await import('../src/game/others.js');
 const { passengerSeat } = await import('../src/game/rideAlong.js');
 const { invalidateRacingTitles, racingTitleOf } = await import('../src/game/racingTitles.js');
 
-test('own custom title is shown above the local character with its admin-selected color', async () => {
+test('own custom title is shown above the local character with its admin-selected color and effect', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', effect: 'SHINE', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
   invalidateRacingTitles(); racingTitleOf('나');
   await new Promise((resolve) => setTimeout(resolve, 0));
   try {
@@ -29,6 +29,8 @@ test('own custom title is shown above the local character with its admin-selecte
     assert.equal(others.me.tag.label.textContent, '동글스울 개척자 · 나');
     assert.equal(others.me.tag.label.style['--title-color'], '#8B5CF6');
     assert.equal(others.me.tag.label.dataset.colorTarget, 'NAME');
+    assert.equal(others.me.tag.label.dataset.effect, 'SHINE');
+    assert.equal(others.me.tag.label.classList.contains('title-effect-shine'), true);
   } finally { globalThis.fetch = originalFetch; }
 });
 

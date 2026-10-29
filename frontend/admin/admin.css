@@ -70,8 +70,14 @@ textarea { font: inherit; resize: vertical; }
 .title-mode button.on { background: var(--accent); color: #fff; }
 .title-preview-box { display: grid; gap: 8px; place-items: center; min-height: 84px; padding: 12px; border: 1px dashed #9bb5e8; border-radius: 10px; background: var(--card); }
 .title-preview { color: var(--preview-color); border: 1px solid color-mix(in srgb, var(--preview-color) 72%, white); background: color-mix(in srgb, var(--preview-color) 12%, white); border-radius: 999px; padding: 7px 16px; font-size: 16px; font-weight: 700; box-shadow: 0 2px 8px color-mix(in srgb, var(--preview-color) 20%, transparent); }
+.title-preview.shine { background: linear-gradient(110deg, color-mix(in srgb, var(--preview-color) 12%, white) 0 38%, color-mix(in srgb, var(--preview-color) 40%, white) 49%, color-mix(in srgb, var(--preview-color) 12%, white) 60% 100%); background-size: 240% 100%; animation: adminTitleShine 1.8s linear infinite, adminTitleGlow 1.2s ease-in-out infinite alternate; }
+@keyframes adminTitleShine { to { background-position: -240% 0; } }
+@keyframes adminTitleGlow { to { box-shadow: 0 0 12px color-mix(in srgb, var(--preview-color) 72%, white), 0 0 24px color-mix(in srgb, var(--preview-color) 42%, transparent); } }
 .title-form fieldset { margin: 0; border: 0; padding: 0; }
 .title-form legend { margin-bottom: 7px; font-weight: 600; }
+.title-effect { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.title-effect legend { width: 100%; }
+.title-effect label { display: inline-flex; align-items: center; gap: 6px; }
 .color-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .color-swatches button, .custom-color { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); cursor: pointer; font: inherit; }
 .color-swatches button span { width: 16px; height: 16px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
@@ -87,6 +93,7 @@ textarea { font: inherit; resize: vertical; }
 .nickname-form h3, .nickname-form p { margin: 0; }
 .nickname-form button { justify-self: start; }
 @media (max-width: 520px) { .title-form-head { flex-direction: column; } .title-mode { width: 100%; } .title-mode button { flex: 1; } .color-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .title-preview.shine { animation: none; } }
 /* 🐞 QA 보드 · 체크리스트 */
 .board { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; margin: 10px 0 16px; }
 .board-col { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 160px; display: flex; flex-direction: column; gap: 6px; }

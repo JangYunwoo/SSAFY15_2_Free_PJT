@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
  * PATCH /api/v1/admin/players/{id}/nickname         지정 닉네임으로 변경 {nickname, reason, message?}
  * POST /api/v1/admin/players/{id}/npc-nicknames-reset  주민 별명 모두 지우기 {reason}
  * PUT  /api/v1/admin/players/{id}/beta-tester      베타 테스터 켜기 · 끄기 {betaTester, reason} (QA 신고 보상 대상)
- * PUT  /api/v1/admin/players/{id}/title            이름표 칭호 지정 {title, color, colorTarget, reason}
+ * PUT  /api/v1/admin/players/{id}/title            이름표 칭호 지정 {title, color, colorTarget, effect(NONE|SHINE), reason}
  * DELETE /api/v1/admin/players/{id}/title          관리자 지정 칭호 해제 {reason}
  * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록

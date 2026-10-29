@@ -295,9 +295,11 @@ export class Others {
     const tinted = !!(title?.custom || title?.chosen); // 대표 칭호(게임 숙련 · 시즌)도 관리자 칭호처럼 서버가 준 색으로
     label.classList.toggle('racing-title', !!title && !tinted);
     label.classList.toggle('custom-title', tinted);
+    label.classList.toggle('title-effect-shine', tinted && title.effect === 'SHINE');
     if (tinted && title.color) label.style.setProperty?.('--title-color', title.color);
     else label.style.removeProperty?.('--title-color');
     label.dataset.colorTarget = tinted ? title.colorTarget || 'TITLE' : '';
+    label.dataset.effect = tinted ? title.effect || 'NONE' : '';
   }
 
   renderNameTag(label, title, name, custom = false) {
