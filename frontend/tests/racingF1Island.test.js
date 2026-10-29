@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { REAL_CAR_MODELS, realChassis, registerRealCar, resetRealCars } from '../src/game/realCars.js';
 import { makeChassisBody } from '../src/game/vehicleChassis.js';
 import { currentVehicleAppearance } from '../src/game/vehicleAppearance.js';
-import { GOLD_LIVERY_HEX, goldLiveryOwned, resetGoldLivery, withGoldLivery } from '../src/game/racingF1.js';
+import { GOLD_LIVERY_HEX, goldLiveryOwned, resetGoldLivery, withGoldLivery, withRewardF1Livery } from '../src/game/racingF1.js';
 import { artRect } from '../src/racing/vehicle/cars/Livery.ts';
 
 // 레이싱 리그 6b: 다이아 보상 F1 을 섬 차체(realModel f1)로 · 황금 리버리 · 그린 차 옆면 그림 자리
@@ -38,6 +38,17 @@ test('황금 리버리: F1 차체 + 보유일 때만 금색 인스턴스 (원본
   assert.equal(currentVehicleAppearance(gold).paint.primary, GOLD_LIVERY_HEX);
   assert.equal(await withGoldLivery(body, f1, async () => false), body, '없으면 그대로');
   assert.equal(await withGoldLivery(body, { ...f1, realModel: 'italia' }, async () => true), body, 'F1 이 아니면 그대로');
+  resetRealCars();
+});
+
+test('섬 F1은 차고 색을 유지해 운전자와 동승자에게 같은 색으로 보인다', async () => {
+  resetRealCars();
+  registerRealCar('f1', await parse(REAL_CAR_MODELS.f1.file));
+  const body = makeChassisBody('SPORTS', '#ff8fa3', { grade: 'ELITE', realModel: 'f1' });
+  const f1 = { bodyClass: 'SPORTS', grade: 'ELITE', realModel: 'f1' };
+
+  assert.equal(await withRewardF1Livery(body, f1, async () => false), body);
+  assert.equal(await withRewardF1Livery(body, f1, async () => true), body);
   resetRealCars();
 });
 
