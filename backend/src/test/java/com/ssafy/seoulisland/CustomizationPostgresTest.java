@@ -183,7 +183,7 @@ class CustomizationPostgresTest {
     @Test void wear_slots_layer_and_onepiece_replaces_top_and_bottom() throws Exception {
         Browser b=new Browser();
         b.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
-        db.sql("UPDATE players SET coin_balance=10000 WHERE id=?").param(b.player).update();
+        db.sql("UPDATE players SET coin_balance=13000 WHERE id=?").param(b.player).update();
         for(var item:List.of("tank_white","skirt_h_black","padding_brown","necklace_gold_chain","dress_pink","zipup_pink","beanie_cat_beige","earring_silver_ring")) b.buy(item,item,200);
         // 다른 부위끼리는 같이 입음 (상의 · 하의 · 아우터 · 목 소품 · 모자 · 얼굴 소품)
         b.equip("top","tank_white",200); b.equip("bottom","skirt_h_black",200); b.equip("outer","padding_brown",200); b.equip("neckAcc","necklace_gold_chain",200);
@@ -250,7 +250,7 @@ class CustomizationPostgresTest {
         int debits=db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE' AND amount=-5850").param(b.player).query(Integer.class).single();
         assertThat(debits).isEqualTo(1);
         // 이미 가진 것만 입으면 냥이 안 듦 · 한벌옷은 상의 · 하의를 벗김 · 벗은 부위는 기본 옷
-        db.sql("UPDATE players SET coin_balance=coin_balance+1000 WHERE id=?").param(b.player).update();
+        db.sql("UPDATE players SET coin_balance=coin_balance+3600 WHERE id=?").param(b.player).update();
         b.buy("dress_pink","dress",200);
         var dress=b.call("POST","/me/customization/checkout","fit-2",Map.of("outfit",Map.of("onepiece","dress_pink","outer","none")),200);
         assertThat(dress.path("spent").asLong()).isZero();

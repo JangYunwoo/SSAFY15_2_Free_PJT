@@ -88,10 +88,11 @@ function setup({ interactables = [] } = {}) {
   const me = { x: 0, y: 0, z: 0, place: 'world' };
   const pose = (car, a = 'idle', pl = 'world') => ({ id: 'p2', x: 1, y: 0, z: 1, yaw: 0, a, pl, car });
   const step = (p, opts = {}) => {
+    const { advanceMs = 1000, ...view } = opts;
     others.state(Array.isArray(p) ? p : [p]);
     // 보간 지연(DELAY) 뒤의 값을 보도록 시간을 넘김
-    const now = performance.now; performance.now = () => now.call(performance) + 1000;
-    try { others.update(0.016, 0, camera, { show: true, me, ...opts }); } finally { performance.now = now; }
+    const now = performance.now; performance.now = () => now.call(performance) + advanceMs;
+    try { others.update(0.016, 0, camera, { show: true, me, ...view }); } finally { performance.now = now; }
   };
   others.add({ id: 'p2', name: '친구', look: undefined, x: 1, y: 0, z: 1, yaw: 0 });
   return { others, step, pose, r: () => others.list.get('p2') };
@@ -162,6 +163,19 @@ test('remote: hidden passenger rendered before its remote driver uses the driver
   assert.equal(r().av.root.position.y, 0.75);
   assert.equal(bodyShown(r().av), false, 'passenger body hidden while driver stays visible');
   assert.ok(seatedInCar(others.list.get('p3').av), 'driver remains visible in the car');
+});
+
+test('remote: passenger fast car updates keep the original driver seated in that same car', () => {
+  const { others, step, pose, r } = setup();
+  const oldCar = { x: 1, z: 1, h: 0, d: true };
+  step(pose(oldCar, 'sit'));
+
+  others.rideCar({ id: 'p2', x: 18, z: -4, h: Math.PI / 2 });
+  step(pose(oldCar, 'sit'), { advanceMs: 100 });
+
+  assert.ok(Math.abs(r().car.root.position.x - 18) < 1e-9, 'fast path moves the owner car');
+  assert.ok(Math.abs(r().av.root.position.x - 18) < 1e-9, 'owner stays in the driver seat instead of trailing behind');
+  assert.ok(Math.abs(r().av.root.position.z + 4) < 1e-9);
 });
 
 test('remote: passenger frame cache reuses its Map and samples each resident only once per frame', () => {

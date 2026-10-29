@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { Car } from '../src/game/car.js';
 import { ACTOR, EX, T } from '../src/game/seoulMap.js';
 import {
   ADMIN_SPRINT_MULTIPLIER,
+  QA_FAST_MOVEMENT_MULTIPLIER,
+  QA_FAST_MOVEMENT_PLAYER_IDS,
   SPRINT_MULTIPLIER,
   CAR_TURBO_MULTIPLIER,
   EXPRESS_ROAD_MULTIPLIER,
@@ -16,9 +19,11 @@ import {
   TRAVEL_WALK_SPEED,
   SPEEDOMETER_KMH_PER_UNIT,
   adminSprint,
+  automaticWalkSpeed,
   carSpeedLimit,
   isShiftHeld,
   movementSteps,
+  qaFastMovement,
   walkSpeed,
 } from '../src/game/movementSpeed.js';
 
@@ -57,6 +62,28 @@ test('either Shift sprints for residents and guests while admins retain their bo
   assert.equal(walkSpeed(new Set(['KeyW']), 'USER'), WALK_SPEED);
   const held = new Set(['KeyW', 'ShiftRight']); held.delete('ShiftRight');
   assert.equal(walkSpeed(held, 'USER'), WALK_SPEED, 'releasing Shift restores walking speed');
+});
+
+test('the QA account gets fast sprinting and automatic walking without affecting other accounts', () => {
+  const [qaPlayerId] = QA_FAST_MOVEMENT_PLAYER_IDS;
+  const residentId = '11111111-1111-4111-8111-111111111111';
+
+  assert.equal(qaPlayerId, 'a4285f9c-3af8-442d-9f83-5231513232e5');
+  assert.equal(QA_FAST_MOVEMENT_MULTIPLIER, 8);
+  assert.equal(qaFastMovement(qaPlayerId), true);
+  assert.equal(qaFastMovement(residentId), false);
+  assert.equal(walkSpeed(new Set(['KeyW']), 'USER', qaPlayerId), WALK_SPEED);
+  assert.equal(walkSpeed(new Set(['KeyW', 'ShiftLeft']), 'USER', qaPlayerId), WALK_SPEED * QA_FAST_MOVEMENT_MULTIPLIER);
+  assert.equal(automaticWalkSpeed(qaPlayerId), WALK_SPEED * QA_FAST_MOVEMENT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['KeyW', 'ShiftLeft']), 'USER', residentId), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(automaticWalkSpeed(residentId), WALK_SPEED);
+});
+
+test('the world engine applies the account boost to manual and automatic movement', () => {
+  const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+
+  assert.match(source, /walkingStep\([^\n]+automaticWalkSpeed\(save\.playerId\)/);
+  assert.match(source, /walkSpeed\(keys, accountRole, save\.playerId\)/);
 });
 
 test('walking is moderately faster without changing taxi and NPC travel units', () => {

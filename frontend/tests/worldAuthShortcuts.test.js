@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { authEntryTarget, authenticatedAccount, openAuthShortcut } from '../src/game/authShortcut.js';
+import { authEntryTarget, authenticatedAccount, openAuthShortcut, refreshAuthenticatedAccount } from '../src/game/authShortcut.js';
 
 test('게스트는 게임 메뉴에서 로그인·회원가입 진입점을 바로 연다', async () => {
   const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
@@ -36,6 +36,28 @@ test('만료된 계정 객체는 로그인된 계정으로 취급하지 않는�
   assert.equal(authenticatedAccount(null), null);
   assert.equal(authenticatedAccount({ ...active, authenticated: false }), null);
   assert.equal(authenticatedAccount(active), active);
+});
+
+test('시작 화면 계정 새로고침은 관리자 닉네임 변경을 반영하고 만료 세션을 지운다', async () => {
+  const current = { id: 'p1', nickname: 'Han', authenticated: true };
+  let changed = null, expired = 0;
+  assert.equal(await refreshAuthenticatedAccount({
+    api: { me: async () => ({ player: { id: 'p1', nickname: '한주민' } }) }, current,
+    onChanged: async (me) => { changed = me; }, onExpired: () => { expired += 1; },
+  }), 'changed');
+  assert.equal(changed.player.nickname, '한주민');
+  assert.equal(expired, 0);
+
+  assert.equal(await refreshAuthenticatedAccount({
+    api: { me: async () => { throw Object.assign(new Error('끝난 세션'), { status: 401 }); } }, current,
+    onChanged: () => {}, onExpired: () => { expired += 1; },
+  }), 'expired');
+  assert.equal(expired, 1);
+  assert.equal(await refreshAuthenticatedAccount({
+    api: { me: async () => { throw new Error('offline'); } }, current,
+    onChanged: () => {}, onExpired: () => { expired += 1; },
+  }), 'unavailable');
+  assert.equal(expired, 1, '네트워크 오류는 로그인 상태를 지우지 않는다');
 });
 
 test('시작 화면은 아이디 로그인·회원가입을 항상 보이고 GitLab도 함께 제공한다', async () => {

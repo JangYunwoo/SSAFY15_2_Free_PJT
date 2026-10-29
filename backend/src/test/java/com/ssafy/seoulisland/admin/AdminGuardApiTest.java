@@ -45,6 +45,7 @@ class AdminGuardApiTest {
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/mail"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/kick"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/nickname-reset"},
+            new String[] {"PATCH", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/nickname"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/npc-nicknames-reset"},
             new String[] {"GET", "/api/v1/admin/audit"},
             new String[] {"GET", "/api/v1/admin/audit?action=MAIL_SEND&from=2026-01-01&to=2026-12-31&admin=a&target=b"},

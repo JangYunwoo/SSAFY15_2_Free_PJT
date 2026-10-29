@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
@@ -115,6 +116,8 @@ public class AdminActionService {
 
     public record Reason(String reason, String message) {}
 
+    public record RenameNickname(String nickname, String reason, String message) {}
+
     /** 지금 섬에서 내보내기. 섬에 없으면 409 NOT_ONLINE (감사 로그도 남기지 않음) */
     @Transactional
     public Map<String, Object> kick(UUID admin, UUID target, Reason in, String ip) {
@@ -136,6 +139,46 @@ public class AdminActionService {
 
     /** 닉네임을 바꾼 뒤(커밋 후) 세션 정리 · 섬에서 내보내기 */
     public record Renamed(UUID playerId, String message) {}
+
+    /** 관리자가 지정한 닉네임으로 변경한다. 세션의 옛 이름이 남지 않게 다시 로그인시킨다. */
+    @Transactional
+    public Map<String, Object> renameNickname(UUID admin, UUID target, RenameNickname in, String ip) {
+        if (in == null) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "새 닉네임과 사유를 넣어 주세요.");
+        }
+        String after = in.nickname() == null ? "" : in.nickname().strip();
+        String reason = reason(in.reason());
+        String shown = in.message() == null || in.message().isBlank() ? null : in.message().strip();
+        if (after.isEmpty() || after.length() > 8) {
+            throw new ApiProblem(400, "INVALID_NICKNAME", "닉네임은 1~8글자로 써 주세요.");
+        }
+        if (shown != null && shown.length() > 100) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "유저에게 보일 말은 100자까지예요.");
+        }
+        String before = db.sql("SELECT nickname FROM players WHERE id = ? FOR UPDATE").param(target).query(String.class)
+                .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+        if (after.equals(before)) {
+            return Map.of("playerId", target, "nickname", before, "changed", false);
+        }
+        boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ? AND id <> ?)")
+                .params(after, target).query(Boolean.class).single();
+        if (taken) {
+            throw new ApiProblem(409, "NICKNAME_TAKEN", "이미 쓰고 있는 닉네임이에요.");
+        }
+        try {
+            db.sql("UPDATE players SET nickname = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
+                    .params(after, target).update();
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiProblem(409, "NICKNAME_TAKEN", "이미 쓰고 있는 닉네임이에요.");
+        }
+        mail.send(target, MailService.Kind.ADMIN_NOTICE, "닉네임이 바뀌었어요",
+                "운영팀에서 닉네임을 '" + after + "' 으로 바꿨어요" + (shown == null ? "." : " · " + shown),
+                Map.of("type", "ADMIN_NICKNAME_CHANGE", "nickname", after), null);
+        audit.record(new AdminAuditLog.Entry(admin, "ADMIN_NICKNAME_CHANGE", "PLAYER", target.toString(), reason,
+                Map.of("before", before, "after", after), null, ip));
+        events.publishEvent(new Renamed(target, "닉네임이 '" + after + "' 으로 바뀌었어요. 다시 로그인해 주세요."));
+        return Map.of("playerId", target, "nickname", after, "before", before, "changed", true);
+    }
 
     /** 닉네임 초기화: "주민" + 플레이어 id 앞자리. 겹치면 자리를 늘린다 */
     @Transactional

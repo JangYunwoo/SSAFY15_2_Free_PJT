@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { boothApi } from '../api/boothApi.js';
+import { fishSaleLimitText } from '../api/fishingApi.js';
 import { newKey } from '../api/v1.js';
 import { FARM_ITEMS } from '../game/farmView.js';
 import { sfx } from '../game/sfx.js';
@@ -89,7 +90,11 @@ export default function MarketBooth({ engine, player, booth, merchant }) {
     const label = all ? 'sell-all' : `sell:${JSON.stringify(body)}`;
     const r = await send(label, (key) => boothApi.sell(booth, body, key));
     setConfirmAll(false);
-    if (r) { toast(`💰 ${r.soldCount}개를 팔아서 +${r.total.toLocaleString()}냥`); await load(); }
+    if (r) {
+      toast(r.fishKept > 0 ? `💰 ${r.soldCount}개를 팔아서 +${r.total.toLocaleString()}냥 · 오늘 생선 한도가 차서 ${r.fishKept}마리는 남겼어요`
+        : `💰 ${r.soldCount}개를 팔아서 +${r.total.toLocaleString()}냥`);
+      await load();
+    }
   };
 
   const buy = async (item) => {
@@ -120,6 +125,7 @@ export default function MarketBooth({ engine, player, booth, merchant }) {
               </div>
             ))}
           </div>
+          {data.fishSale && <p className="fish-market-limit">{fishSaleLimitText(data.fishSale)}</p>}
           <div className="booth-total">
             <span>합계 <b>{total.toLocaleString()}냥</b></span>
             <button type="button" className="btn green" disabled={busy || total <= 0} onClick={() => sell(false)}>{busy ? '파는 중…' : '팔기'}</button>
