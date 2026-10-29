@@ -98,12 +98,11 @@ export const LANDMARKS = [
   { id: 'hongdaePark', gu: '마포구', x: -24.5, z: 13, hw: 3.5, hd: 3, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 홍대 놀이터 (홍대 거리 동쪽 끝 · 그래피티 벽 · 놀이 타워 · hongdaePlayground.js)
   { id: 'license', gu: '노원구', x: 54, z: -77, hw: 4.6, hd: 3.4, zone: 1, ground: 'plaza', door: [0, 3.6] },          // 도봉운전면허시험장 (카트 레이싱)
   { id: 'worldcup', gu: '마포구', x: -46, z: -4, hw: 4.8, hd: 4, zone: 1, ground: 'plaza', door: [0, 4.3] },
-  // 상점·내 집 (가게 안으로 들어갈 수 있음 — interior.js)
+  // 상점 (가게 안으로 들어갈 수 있음 — interior.js)
   // 옷가게는 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
   { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 옷가게
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
   { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
-  { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (DDP 북쪽 · 팔각정에 자리를 내줌)
   { id: 'bank', gu: '영등포구', x: -29.2, z: 27.5, hw: 3.3, hd: 2.5, zone: 1, ground: 'plaza', door: [0, 3.0] },   // 동글스울 은행 (한국은행 구 본관 모델 · 여의도 국회의사당과 63빌딩 사이 · 로또 · 대출)
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)

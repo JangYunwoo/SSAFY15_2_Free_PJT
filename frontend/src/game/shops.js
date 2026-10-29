@@ -1,5 +1,5 @@
 // ============================================================
-//  상점·내 집 건물 겉모습 (landmarks.js 에 붙어서 지도 위에 세워짐)
+//  상점 건물 겉모습 (landmarks.js 에 붙어서 지도 위에 세워짐)
 //  문 앞에서 E → 가게 안 (interior.js)
 //  문은 모두 남쪽(+z)을 봄
 // ============================================================
@@ -219,20 +219,6 @@ export const SHOP_BUILDERS = {
     addBuildingAsset(ctx, 'cardealer');
     registerDoor(world, l, 'cardealer', '자동차 매장 들어가기', -1.615, 1.53); // 모델 왼쪽 로비 계단 앞
     sign('자동차 매장', '부릉부릉 자동차 매장 (노원구)', ['운전면허시험장 옆 VOVOL 전시장이에요.\n주민들이 직접 그린 자동차 디자인을 사고팔 수 있어요.'], -3.6, D / 2 + 0.9);
-  },
-  // ── 종로구: DDP 북쪽 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
-  myhome(ctx) {
-    const { M, add, sign, world } = ctx;
-    building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: FRONTS.home.door, glass: FRONTS.home.glass, porch: '#ff8fa3' });
-    M.box(0.4, 1.0, 0.4, '#c99468', 1.2, 3.8, -0.6); // 굴뚝
-    // 우체통 + 이름표 (이름은 들어올 때 바꿈)
-    M.cyl(0.05, 0.05, 0.9, '#c99468', -2.6, 0.45, D / 2 + 0.7, 6);
-    M.box(0.45, 0.32, 0.3, '#ff8fa3', -2.6, 1.0, D / 2 + 0.7);
-    const plate = signboard(add, '우리 집', { w: 1.8, h: 0.42, y: 2.72 });
-    world.homePlate = plate;
-    // 꽃밭
-    for (let i = 0; i < 6; i++) M.sphere(0.13, ['#ff8fa3', '#ffd166', '#ffffff'][i % 3], -2.1 + i * 0.25 + (i > 2 ? 3.0 : 0), 0.3, D / 2 + 0.35);
-    sign('내 집', '내 집 (종로구)', ['DDP 북쪽, 동글스울에서 내 집이에요.\n가구점에서 산 가구를 놓고 옷장에서 옷을 갈아입을 수 있어요.'], 2.9, D / 2 + 0.9);
   },
   // ── 영등포구 여의도: 동글스울 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
   bank(ctx) {
