@@ -2337,8 +2337,9 @@ body:has(#garage) #phoneBtn { display: none; }
 .bond-gauge i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffb3c6, #ff7aa2); border-radius: 999px; }
 .bond-gauge em { position: relative; display: block; text-align: center; font-size: 10px; line-height: 14px; font-style: normal; color: #6b2a3d; }
 .bond-gauge.best i { background: linear-gradient(90deg, #ff7aa2, #ff4f87); }
-.friend-row.bonded { grid-template-columns: 26px 1fr; row-gap: 6px; }
+/* minmax(0, 1fr): 버튼 줄이 길어도 칸이 카드 밖으로 늘지 않게 · 좁은 폰에선 버튼이 다음 줄로 */
+.friend-row.bonded { grid-template-columns: 26px minmax(0, 1fr); row-gap: 6px; }
 .friend-row.bonded > span.friend-dot { grid-row: span 3; }
-.friend-row.bonded .friend-acts { grid-column: 2; grid-row: auto; justify-content: flex-end; }
+.friend-row.bonded .friend-acts { grid-column: 2; grid-row: auto; justify-content: flex-end; flex-wrap: wrap; }
 /* 부스 창은 섬 위에서 열려 왼쪽 HUD 와 겹치지 않게 화면 가운데 */
 #shopPanel.shop-booth { left: 50%; transform: translate(-50%, -50%); }
