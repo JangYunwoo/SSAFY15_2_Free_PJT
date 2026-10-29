@@ -50,6 +50,28 @@ test('reported Gwanghwamun position cannot be entered through the raised track b
   assert.ok(z < 3.9, 'walking from the plaza stops before the reported position');
 });
 
+test('the road in front of Multicampus can be crossed beneath the track', () => {
+  const map = new SeoulMap(), world = worldFor(map.transport.railSamples);
+  const start = [63.1, 104.6], end = [64.9, 109.1];
+  for (const [from, to] of [[start, end], [end, start]]) {
+    for (let i = 0; i < 100; i++) {
+      const at = (t) => from.map((v, axis) => v + (to[axis] - v) * t / 100);
+      const [x, z] = at(i), [nx, nz] = at(i + 1);
+      assert.equal(world.step(x, z, nx, nz), true, `road blocked at ${nx}, ${nz}`);
+    }
+  }
+});
+
+test('홍대 코인노래방 앞 강변 도로는 철도 아래로 양방향 통과할 수 있다', () => {
+  const map = new SeoulMap(), world = worldFor(map.transport.railSamples);
+  for (const [start, end] of [[-53.2, -49.5], [-49.5, -53.2]]) {
+    for (let i = 0; i < 100; i++) {
+      const x = start + (end - start) * i / 100, nx = start + (end - start) * (i + 1) / 100;
+      assert.equal(world.step(x, 20.7, nx, 20.7), true, `blocked at ${nx}, 20.7`);
+    }
+  }
+});
+
 test('road overpasses block a walking body from either side, while cars still pass underneath', () => {
   const world = worldFor(track(1.4));
   for (const sign of [-1, 1]) {
