@@ -16,7 +16,7 @@ const STONE = '#cfc6b6', STONE_DK = '#a9a091', HEDGE = '#3f8a3a', HEDGE_LT = '#5
 const FOUNTAIN_K = 0.85; // 장미정원 분수 (수반 바깥 반지름 1.9) 를 마당 폭에 맞게 줄임 → 1.6
 // 자리 (부지 가운데 기준 · hd = 부지 반깊이 · 남쪽 끝 hd 바로 밖이 청계천 물길 3칸)
 export const plazaLayout = (hd) => {
-  const N = -hd, fz = -1;
+  const N = -hd, fz = (N + 3.1 + hd - 0.55) / 2; // 분수: 북쪽 담장과 남쪽 담장 사이 마당 정가운데
   return {
     wallH: 0.8, frontH: 0.5,                              // 덤불 담장 높이 (북쪽 · 양옆 / 카메라 쪽 남쪽)
     northWall: { z0: N + 2.6, z1: N + 3.1 },              // 북쪽 담장 (가운데 북쪽 입구 틈 · 그 북쪽은 나무 줄)
@@ -26,9 +26,10 @@ export const plazaLayout = (hd) => {
     yard: { hx: 3.7, z0: N + 3.1, z1: hd },               // 벽돌 마당 (반폭 · 북쪽 담장 밑 ~ 남쪽 끝)
     bed: { x0: 3.95, x1: 6.35, z0: N + 3.35, z1: hd - 0.8 }, // 꽃밭 (양옆 대칭 · x 는 가운데에서 거리 · x0 쪽에 울타리)
     fountain: [0, fz], fountainR: (1.62 + 0.28) * FOUNTAIN_K,
-    bench: { x: 3.25, z: fz },
-    lamps: [[-2.0, fz - 2.4], [2.0, fz - 2.4], [-2.6, fz + 2.6], [2.6, fz + 2.6]], // 분수 뒤 둘 · 앞 둘
-    bushes: [[-1.8, N + 3.75], [1.8, N + 3.75], [-2.6, hd - 1.0], [2.6, hd - 1.0]], // 꽃 핀 둥근 덤불 (입구 양옆 · 길 밖)
+    benches: { x: 3.25, z: [fz - 2.0, fz + 2.4] },        // 흰 벤치 (양옆 꽃밭 울타리 앞 둘씩 · 가운데를 봄)
+    // 가로등: 입구 양옆 꽃 덤불 바로 안쪽 (입구 길은 안 좁힘 · 북쪽 입구 반폭 1.2 · 남쪽 1.8 바깥)
+    lamps: [[-1.55, N + 3.6], [1.55, N + 3.6], [-2.05, hd - 1.0], [2.05, hd - 1.0]],
+    bushes: [[-2.3, N + 3.75], [2.3, N + 3.75], [-2.75, hd - 1.0], [2.75, hd - 1.0]], // 꽃 핀 둥근 덤불 (입구 양옆 · 가로등 바깥)
     // 섬 나무 (world.treeList · 길가 나무와 같은 모델 · 크기 0.9 = 길가 나무 0.8~1.25 가운데쯤) · 큰길 차도에서 TREE_ROAD_CLEAR 넘게
     trees: [[-5.6, N + 1.3, 'pine'], [-2.75, N + 1.3, 'round'], [2.75, N + 1.3, 'round'], [5.6, N + 1.3, 'pine']],
     treeSize: 0.9,
@@ -199,10 +200,10 @@ export function buildGwanghwamunPlaza(ctx) {
     im.castShadow = true; im.receiveShadow = true; add(im);
   }
 
-  // 벤치 둘 (분수를 사이에 두고 마주 봄 · 비어 있음 → E로 앉기)
-  const bg = benchGeo();
-  for (const s of [-1, 1]) {
-    const x = s * P.bench.x, z = P.bench.z, ry = -s * Math.PI / 2; // 앞(+z)이 분수 쪽
+  // 흰 벤치 넷 (양옆 둘씩 마주 봄 · 비어 있음 → E로 앉기)
+  const bg = benchGeo({ wood: '#fbf8f1', woodDk: '#ece6da', iron: '#ffffff' });
+  for (const s of [-1, 1]) for (const z of P.benches.z) {
+    const x = s * P.benches.x, ry = -s * Math.PI / 2; // 앞(+z)이 가운데 쪽
     const bm = new THREE.Mesh(bg, vcMat()); bm.position.set(x, 0, z); bm.rotation.y = ry; add(bm);
     world.interactables.push(benchSpot(l.x + x, l.z + z, ry));
     col(x - 0.25, x + 0.25, z - 0.85, z + 0.85);
