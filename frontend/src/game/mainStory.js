@@ -1,5 +1,5 @@
 import { storyApi } from '../api/storyApi.js';
-import { tierLock, tierUnlocked } from './contentTiers.js';
+import { tasteAccess, tierLock, tierUnlocked } from './contentTiers.js';
 import { isCameraGame } from './cameraGames.js';
 import { walkingChallengeChecklist } from './walkingChallenge.js';
 
@@ -283,6 +283,8 @@ export class MainStory {
   unlockedTier(tier) { return tierUnlocked(this.snapshot, tier); }
   /** 등급 잠금 문구 ("1차 메인 완료 후 C급 해금") 또는 null (열림 · 임무 예외 · 게이트 꺼짐) */
   tierLock(code) { return tierLock(this.snapshot, code); }
+  /** 잠긴 콘텐츠의 맛보기·길 안내 상태. 잠기지 않았으면 null. */
+  tasteAccess(code) { return tasteAccess(this.snapshot, code); }
   mission() {
     const s = this.snapshot;
     const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';

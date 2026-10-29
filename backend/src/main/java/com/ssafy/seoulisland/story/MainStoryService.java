@@ -100,7 +100,8 @@ public class MainStoryService {
                 phases(row), unlockedContent(playerId, row, everything), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
-                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null);
+                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null,
+                ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()));
     }
 
     /**

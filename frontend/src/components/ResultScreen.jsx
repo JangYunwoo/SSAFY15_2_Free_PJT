@@ -15,12 +15,12 @@ export default function ResultScreen({ engine }) {
           <div>점수 <b>{r.score}</b> <span id="rBest">{r.settlement ? null : r.isBest ? '최고 기록!' : `(최고 ${r.best})`}</span></div>
           <div className="earn"><i className="coin" /> +<b>{r.coins}</b>냥</div>
         </div>
-        <div className="result-rank">
+        {r.taste ? <p className="notice">{r.tasteMessage}</p> : <div className="result-rank">
           <h3>🏆 랭킹 {r.myRank ? <small>내 순위 {r.myRank}위</small> : null}</h3>
           {['survival', 'survivalcoop'].includes(r.id) ? <button className="btn green" onClick={() => ui.set({ survivalRanking: { mode: r.id === 'survival' ? 'solo' : 'coop', participants: r.settlement?.participants || 2 } })}>랭킹 · 내 최고 기록 보기</button> : <RankingList list={r.ranking} me={me} online={r.online} />}
-        </div>
+        </div>}
         <div className="btn-row">
-          <button type="button" className="btn" onClick={() => engine.retry()}>다시 하기</button>
+          {!r.taste && <button type="button" className="btn" onClick={() => engine.retry()}>다시 하기</button>}
           <button type="button" className="btn big green" onClick={() => engine.exitMini()}>동글스울로 돌아가기</button>
         </div>
       </div>

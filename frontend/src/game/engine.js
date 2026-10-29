@@ -1071,11 +1071,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return true;
   }
   // 콘텐츠 등급(C/B/A) 잠금: 입구는 보이되 화면은 열지 않고 정확한 해금 조건만 알린다 (게이트 꺼짐 · 임무가 요구하는 판은 통과)
-  function tierLocked(code) {
-    const message = mainStory.tierLock(code);
-    if (!message) return false;
+  function tierLocked(code, entry = null) {
+    const access = mainStory.tasteAccess(code);
+    if (!access) return false;
     sfx.miss();
-    toast(message);
+    const canTaste = !!entry && access.supported && !access.tasted;
+    openDialog({
+      name: '콘텐츠 안내',
+      lines: [access.message],
+      choices: canTaste ? ['맛보기', '길 안내', '다음에'] : ['길 안내', '다음에'],
+      keys: canTaste ? ['taste', 'guide', 'no'] : ['guide', 'no'],
+      onChoose: (choice) => {
+        if (choice === 'taste') {
+          save.startTaste(code);
+          sfx.open();
+          enterMinigame(entry);
+        } else if (choice === 'guide') void guideMainStoryJob(access.guideKind);
+        else toast('다음에 다시 와 주세요.');
+      },
+    });
     return true;
   }
   //  companion: 섬 주민과 같이 달리기 (NPC 7단계) — 메뉴 없이 바로 그 주민과 한 판, 끝나면 섬으로
@@ -1507,7 +1521,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (it?.onChoose) { sfx.click(); it.onChoose(c); return; }
     if (c === 'yes' && it?.game === 'racing') { sfx.open(); enterRacing(it); } // 레이싱 센터는 전체 화면 (주인 부릉이 입구 창을 받음)
-    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game)) return; sfx.open(); enterMinigame(it); }
+    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game, it)) return; sfx.open(); enterMinigame(it); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
 
@@ -1586,7 +1600,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
       if (nearest.game === 'racing') { sfx.open(); enterRacing(nearest); return; }
-      if (storyLocked('MINIGAMES', '미니게임') || tierLocked(nearest.game)) return;
+      if (storyLocked('MINIGAMES', '미니게임') || tierLocked(nearest.game, nearest)) return;
       sfx.open(); enterMinigame(nearest);
     }
   }
@@ -2308,16 +2322,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   async function showResult({ id, title, score, coins, rows, settlement }) {
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
+    const tasteCopy = mainStory.tasteAccess(id)?.resultMessage;
     const r = settlement ? { ...settlement, best: score, isBest: false } : await save.submit(id, score, coins);
-    if (!settlement && save.member && save.authenticated && owner === save.owner) { playedGames.mark(id); void mainStory.refresh().catch(() => {}); }
+    if (!settlement && save.member && save.authenticated && owner === save.owner) { if (!r.taste) playedGames.mark(id); void mainStory.refresh().catch(() => {}); }
     if (settlement && owner === save.owner) { save.setCoins(settlement.coinBalance); void save.refreshCoins(); }
     if (owner !== save.owner) return;
     coins = r.grantedCoins ?? coins;
-    if (r.message) toast(r.message);
-    const ranking = settlement ? null : await save.ranking(id);
+    if (r.taste && tasteCopy) toast(tasteCopy);
+    else if (r.message) toast(r.message);
+    const ranking = settlement || r.taste ? null : await save.ranking(id);
     setTimeout(() => {
       if (owner !== save.owner || mode !== 'mini') return;
-      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement } });
+      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement, taste: !!r.taste, tasteMessage: r.taste ? tasteCopy : null } });
       if (coins > 0) sfx.coin();
     }, 700);
   }
