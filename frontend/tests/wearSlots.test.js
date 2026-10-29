@@ -114,10 +114,11 @@ test('기존 헤어 13종은 3D 표면 그리기에 사용할 연속 UV를 가�
   }
 });
 
-test('바가지 단발: 미용실 150벨 헤어 · 서버 머리 모양 목록에 있음 · 광택 결 그림이 머리색을 따라감', async () => {
+test('바가지 단발: 미용실 300벨 헤어 (다른 헤어와 같은 가격) · 서버 머리 모양 목록에 있음 · 광택 결 그림이 머리색을 따라감', async () => {
   const { default: SHARED } = await import('../../shared/items.json', { with: { type: 'json' } });
   const item = CUSTOM_ITEMS.hair_bowlcut;
-  assert.deepEqual([item?.slot, item?.price, item?.patch], ['hairItem', 150, { hairStyle: 'bowlcut' }]);
+  assert.deepEqual([item?.slot, item?.price, item?.patch], ['hairItem', 300, { hairStyle: 'bowlcut' }]);
+  assert.deepEqual([...new Set(CATALOG.items.filter((it) => it.kind === 'hair').map((it) => it.price))], [300], '헤어살롱 헤어는 모두 같은 가격');
   assert.equal(wearPatch('hairItem', 'hair_bowlcut').hairStyle, 'bowlcut');
   assert.ok(SHARED.hairStyles.some((s) => s.id === 'bowlcut'), '서버 validHairStyle 목록');
   assert.ok(SHARED.hairColors.includes('#1c1c21'), '블랙 머리색');
