@@ -217,11 +217,12 @@ function Players({ focus, api }) {
           <div><h2>회원 현황</h2><small>{updatedAt ? `${new Date(updatedAt).toLocaleTimeString('ko-KR')} 기준 · 10초마다 갱신` : '불러오는 중'}</small></div>
           <button type="button" className="ghost refresh" onClick={() => load(0)}>새로고침</button>
         </div>
+        {/* 숫자 칸을 누르면 그 계정만 목록에 (관리자 → 관리자만 · 현재 접속 → 접속 중만) */}
         {summary && <div className="player-summary" aria-live="polite">
-          <div><b>{summary.activeUsers}</b><span>일반 유저</span></div>
-          <div><b>{summary.activeAdmins}</b><span>관리자</span></div>
-          <div><b>{online}</b><span>현재 접속 <small>일반 {summary.onlineUsers} · 관리자 {summary.onlineAdmins}</small></span></div>
-          <div className="excluded"><b>{summary.deletedAccounts}</b><span>삭제·더미 <small>전체 기록 {summary.totalAccounts}</small></span></div>
+          <button type="button" className={filter === '' ? 'on' : ''} aria-pressed={filter === ''} onClick={() => setFilter('')}><b>{summary.activeUsers}</b><span>일반 유저</span></button>
+          <button type="button" className={filter === 'admin' ? 'on' : ''} aria-pressed={filter === 'admin'} onClick={() => setFilter('admin')}><b>{summary.activeAdmins}</b><span>관리자</span></button>
+          <button type="button" className={filter === 'online' ? 'on' : ''} aria-pressed={filter === 'online'} onClick={() => setFilter('online')}><b>{online}</b><span>현재 접속 <small>일반 {summary.onlineUsers} · 관리자 {summary.onlineAdmins}</small></span></button>
+          <button type="button" className={`excluded${deletedView ? ' on' : ''}`} aria-pressed={deletedView} onClick={() => setFilter('deleted')}><b>{summary.deletedAccounts}</b><span>삭제·더미 <small>전체 기록 {summary.totalAccounts}</small></span></button>
         </div>}
         <div className="account-tabs" role="tablist" aria-label="계정 목록 구분">
           <button type="button" role="tab" aria-selected={!deletedView} className={!deletedView ? 'on' : ''} onClick={() => setFilter('')}>사용 계정</button>
