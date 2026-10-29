@@ -69,6 +69,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.removePlayerTitle('p1', '기간 종료');
   await api.renamePlayer('p1', { nickname: '한주민', reason: 'CS 요청', message: null });
   await api.restartMainStory('p1', 3, '3차 자동차 QA');
+  await api.setMainStoryActive('p1', false, '미션 끄기');
   await api.mainStoryFunnel(7);
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
     'POST /admin/reward-campaigns/c1/preview',
@@ -86,6 +87,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
     'DELETE /admin/players/p1/title',
     'PATCH /admin/players/p1/nickname',
     'POST /admin/players/p1/main-story/restart',
+    'PUT /admin/players/p1/main-story/status',
     'GET /admin/main-story/funnel?days=7',
   ]);
   assert.deepEqual(calls[1].body, { expectedCount: null });
@@ -95,21 +97,23 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
-  assert.deepEqual(calls.at(-5).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
-  assert.deepEqual(calls.at(-4).body, { reason: '기간 종료' });
-  assert.deepEqual(calls.at(-3).body, { nickname: '한주민', reason: 'CS 요청', message: null });
-  assert.deepEqual(calls.at(-2).body, { chapter: 3, reason: '3차 자동차 QA' });
+  assert.deepEqual(calls.at(-6).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  assert.deepEqual(calls.at(-5).body, { reason: '기간 종료' });
+  assert.deepEqual(calls.at(-4).body, { nickname: '한주민', reason: 'CS 요청', message: null });
+  assert.deepEqual(calls.at(-3).body, { chapter: 3, reason: '3차 자동차 QA' });
+  assert.deepEqual(calls.at(-2).body, { active: false, reason: '미션 끄기' });
 });
 
-test('유저 상세 메인 미션 관리 UI는 상태와 3차 재시작, 미래 차수 잠금을 제공한다', () => {
+test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 · 아무 차수나 켜기를 제공한다', () => {
   const source = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
   assert.match(source, /메인 미션 진척도 관리/);
   assert.match(source, /현재 차수/);
   assert.match(source, /현재 단계 코드/);
-  assert.match(source, /3차부터 다시 · 첫 자동차/);
-  assert.match(source, /chapter > story\.maxReachedChapter/);
+  assert.match(source, /3차 켜기 · 첫 자동차/);
+  assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);
+  assert.match(source, /메인 미션 끄기/);
   assert.match(source, /window\.confirm/);
-  assert.match(source, /재시작 사유 \(감사 로그 기록 필수\)/);
+  assert.match(source, /작업 사유 \(감사 로그 기록 필수\)/);
   assert.match(source, /<MainStoryManagement key=\{p\.id\}/, '플레이어 변경 시 입력·결과 상태를 초기화한다');
   assert.match(source, /return onDone\?\.\(\)/, '상세 새로고침이 끝날 때까지 재실행을 막는다');
 });

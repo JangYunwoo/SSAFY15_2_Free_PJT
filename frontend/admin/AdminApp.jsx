@@ -506,12 +506,12 @@ function PlayerDetail({ id, api }) {
 }
 
 const STORY_CHAPTERS = [
-  [1, '1차부터 다시 · 서울 상경'],
-  [2, '2차부터 다시 · 첫 생업'],
-  [3, '3차부터 다시 · 첫 자동차'],
-  [4, '4차부터 다시 · 첫 집'],
-  [5, '5차부터 다시 · 2D 디자인'],
-  [6, '6차부터 다시 · 단서 결합'],
+  [1, '1차 켜기 · 서울 상경'],
+  [2, '2차 켜기 · 첫 생업'],
+  [3, '3차 켜기 · 첫 자동차'],
+  [4, '4차 켜기 · 첫 집'],
+  [5, '5차 켜기 · 2D 디자인'],
+  [6, '6차 켜기 · 단서 결합'],
 ];
 
 function MainStoryManagement({ player, api, onDone }) {
@@ -524,14 +524,25 @@ function MainStoryManagement({ player, api, onDone }) {
   const restart = (chapter, label) => {
     const reasonText = reason.trim();
     if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
-    if (!window.confirm(`${player.nickname} 님의 메인 스토리를 ${chapter}차 처음부터 다시 시작할까요?\n완료 기록은 삭제되지만 보상과 자산은 유지됩니다.`)) return;
+    if (!window.confirm(`${player.nickname} 님의 메인 스토리를 ${chapter}차 처음으로 켤까요?\n${chapter}차 이후 완료 기록은 지워지고, 건너뛴 차수 보상은 주지 않아요. 이미 받은 보상과 자산은 유지됩니다.`)) return;
     setBusy(true); setMsg('');
     api.restartMainStory(player.id, chapter, reasonText)
       .then((result) => {
         setReason('');
-        setMsg(`${label}로 재시작했습니다. 완료 기록 ${result.deletedCompletionRecords}건을 정리했습니다.`);
+        setMsg(`${label}: ${chapter}차 처음으로 켰습니다. 완료 기록 ${result.deletedCompletionRecords}건을 정리했습니다.`);
         return onDone?.();
       })
+      .catch((e) => setMsg(why(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const paused = story.status === 'PAUSED';
+  const toggle = () => {
+    const reasonText = reason.trim();
+    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
+    setBusy(true); setMsg('');
+    api.setMainStoryActive(player.id, paused, reasonText)
+      .then(() => { setReason(''); setMsg(paused ? '메인 미션을 켰습니다.' : '메인 미션을 껐습니다.'); return onDone?.(); })
       .catch((e) => setMsg(why(e)))
       .finally(() => setBusy(false));
   };
@@ -545,19 +556,22 @@ function MainStoryManagement({ player, api, onDone }) {
         <dt>진행 상태</dt><dd><b>{story.status}</b></dd>
         <dt>도달한 최고 차수</dt><dd>{story.maxReachedChapter}차</dd>
       </dl>
-      <label>재시작 사유 (감사 로그 기록 필수)
+      {story.status !== 'COMPLETED' && <button type="button" className={paused ? 'primary' : 'ghost'} disabled={busy} onClick={toggle}>
+        {paused ? '메인 미션 켜기 (진행 재개)' : '메인 미션 끄기 (일시 정지)'}
+      </button>}
+      <label>작업 사유 (감사 로그 기록 필수)
         <input value={reason} maxLength={500} disabled={busy} placeholder="예: 3차 자동차 흐름 QA 재검증"
           onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
       </label>
       <div className="story-restart-actions">
         {STORY_CHAPTERS.map(([chapter, label]) => (
           <button key={chapter} type="button" className={chapter === 3 ? 'danger' : 'ghost'}
-            disabled={busy || chapter > story.maxReachedChapter} onClick={() => restart(chapter, label)}>
+            disabled={busy} onClick={() => restart(chapter, label)}>
             {label}
           </button>
         ))}
       </div>
-      <small className="muted">아직 도달하지 않은 차수는 선택할 수 없습니다. 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
+      <small className="muted">아직 도달하지 않은 차수도 바로 켤 수 있어요 (건너뛴 차수 보상은 주지 않음). 냥·보물·차량·면허·집과 보상 지급 기록은 유지됩니다.</small>
       {msg && <p role="status" className="muted">{msg}</p>}
     </section>
   );
