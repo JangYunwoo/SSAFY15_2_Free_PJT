@@ -25,7 +25,7 @@ export const TOUR_SHOTS = [
   { id: 'sellCrop', secs: 3, line: '키운 작물은 농장 상점에 팔고,', badge: '🍅 +60냥', cut: true },
   { id: 'market', secs: 3, line: '농부의마켓에서도 팔 수 있어.', badge: '🥬 +45냥', cut: true },
   { id: 'salon', secs: 4, line: '번 냥으로 홍대 미용실에서 머리를 바꾸고,', badge: '✂️ 새 머리!', cut: true },
-  { id: 'boutique', secs: 4, line: '성수 옷가게에서 새 옷도 사 봐.', badge: '👕 새 옷!', cut: true },
+  { id: 'boutique', secs: 4, line: '성수동에선 옷을 살 수 있어. 짜잔, 새우튀김옷!', badge: '🍤 짜잔!', cut: true },
   { id: 'lotto', secs: 6, line: '은행에선 로또도 살 수 있어. 한 장 100냥! 매일 오후 5시 추첨에서 1등이 꼭 나오고, 1등은 4,000냥이야. 당첨되면 은행에 와서 받아 가!', badge: '🎱 1등 4,000냥', cut: true },
   { id: 'realty', secs: 4, line: '냥을 차곡차곡 모았다면 부동산에서 내 집을 골라 봐.', cut: true },
   { id: 'loan', secs: 4, line: '조금 모자라도 괜찮아. 모자란 만큼은 은행이 빌려줘!', badge: '🏦 대출 → 🏠 내 집', cut: true },

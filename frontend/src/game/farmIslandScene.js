@@ -4,7 +4,7 @@ import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { Merger, vcMat } from './city.js';
 import { shopFront, FRONTS } from './shopFront.js';
-import { FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR } from './farmIsland.js';
+import { FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 
 const WALL = '#f4efe2', TRIM = '#6E9E3A', GLASS = '#bfe6f7', FRAME = '#8a5a32';
 export const FARM_TOWER_MIN_FLOORS = 1; // 서버 층 수를 받기 전(손님 · 로그인 전)에 보이는 높이 (한 층 16칸)
@@ -21,6 +21,10 @@ export function buildFarmIsland(world) {
   box(0.1, 1.5, 0.1, '#8a9096', sx, 0.75, sz, s);
   world.addCollider({ type: 'c', x: sx, z: sz, r: 0.12 });
   world.signSpots.push({ x: sx, z: sz });
+
+  // 첫 튜토리얼 농장 장면: 밭 · 카메라 자리 · 그 사이 나무를 비움 (흩뿌린 나무가 카메라 앞을 가렸음)
+  const F = FARM_SHOW_FIELD, C = FARM_SHOW_CAMERA;
+  (world.viewClear ||= []).push({ x: F.x, z: F.z, r: 5 }, { x: C.x, z: C.z, r: 5 }, { x: (F.x + C.x) / 2, z: (F.z + C.z) / 2, r: 4 });
 
   const tower = new FarmTower(world);
   world.farmTower = tower;
