@@ -124,7 +124,8 @@ export class BattleMultiplayerView{
     text(this.roomName,m.name);text(this.roomMeta,`동글스울 레인저 · ${m.custom?(m.visibility==='private'?'초대 전용 대기실':'공개 대기실'):'빠른 매칭 대기실'} · ${m.gameMode==='team'?'2팀전':'개인전'} · ${m.minPlayers}~${m.capacity}명`);this.syncAimMode();
     this.codeRegion.hidden=!m.code;if(this.codeInput.value!==m.code)this.codeInput.value=m.code;
     const status=battleConnectionCopy(connection,m.graceSeconds);this.connectionNode.dataset.connection=status.kind;this.connectionLabel.dataset.connection=status.kind;this.connectionNode.hidden=status.kind==='online';text(this.connectionLabel,`${status.label} · ${m.connected}/${m.capacity}명`);text(this.connectionDetail,status.detail);this.reconnectButton.hidden=status.kind!=='offline';
-    text(this.rosterCount,`함께할 레인저 ${m.players.length}/${m.capacity}`);text(this.readyCount,`준비 ${m.ready}/${m.players.length}명`);
+    this.roster.dataset.mode=m.gameMode;this.roster.setAttribute('aria-label',m.gameMode==='team'?'레드팀과 블루팀 참가자':'함께할 레인저');
+    text(this.rosterCount,m.gameMode==='team'?`레드팀 vs 블루팀 · ${m.players.length}/${m.capacity}명`:`함께할 레인저 ${m.players.length}/${m.capacity}`);text(this.readyCount,`준비 ${m.ready}/${m.players.length}명`);
     text(this.startHelp,`최소 ${m.minPlayers}명이 모이고 모두 준비하면 방장이 시작할 수 있어요.`);
     this.renderPlayers(m);text(this.startReason,m.startReason);this.readyButton.hidden=false;this.readyButton.dataset.unavailable=String(!m.canReady);text(this.readyButton,m.me?.ready?COPY.unready:COPY.ready);this.readyButton.setAttribute('aria-pressed',String(!!m.me?.ready));
     this.readyButton.classList.toggle('is-primary',!m.me?.ready);
@@ -132,15 +133,17 @@ export class BattleMultiplayerView{
   }
   renderPlayers(m){
     const ids=new Set(m.players.map(p=>p.id));for(const [id,row]of this.playerRows)if(!ids.has(id)){row.element.remove();this.playerRows.delete(id);}
-    for(const p of m.players){let row=this.playerRows.get(p.id);if(!row){const item=el('li'),avatar=el('canvas',null,'battle-multi-avatar'),copy=el('div'),name=el('strong'),role=el('span',null,'battle-multi-role'),status=el('span',null,'battle-multi-player-status'),team=el('select',null,'battle-multi-team');team.setAttribute('aria-label','내 팀 선택');for(const [value,label]of [[1,'1팀'],[2,'2팀']]){const option=el('option',label);option.value=String(value);team.append(option);}team.onchange=()=>this.callbacks.onTeam?.(Number(team.value));avatar.width=avatar.height=128;avatar.setAttribute('aria-hidden','true');copy.append(name,role);item.append(avatar,copy,status,team);row={element:item,avatar,name,role,status,team};this.playerRows.set(p.id,row);this.roster.append(item);}
+    for(const p of m.players){let row=this.playerRows.get(p.id);if(!row){const item=el('li'),avatar=el('canvas',null,'battle-multi-avatar'),copy=el('div'),name=el('strong'),role=el('span',null,'battle-multi-role'),status=el('span',null,'battle-multi-player-status'),team=el('select',null,'battle-multi-team');team.setAttribute('aria-label','내 팀 선택');for(const [value,label]of [[1,'블루팀'],[2,'레드팀']]){const option=el('option',label);option.value=String(value);team.append(option);}team.onchange=()=>this.callbacks.onTeam?.(Number(team.value));avatar.width=avatar.height=128;avatar.setAttribute('aria-hidden','true');copy.append(name,role);item.append(avatar,copy,status,team);row={element:item,avatar,name,role,status,team};this.playerRows.set(p.id,row);this.roster.append(item);}
       const look=JSON.stringify(p.look||{});if(row.look!==look){drawPortrait(p.look,row.avatar);row.look=look;}text(row.name,p.name);
-      text(row.role,[p.id===m.you?'나':'',p.id===m.host?'방장':'',m.gameMode==='team'&&p.team?`${p.team}팀`:''].filter(Boolean).join(' · '));
+      text(row.role,[p.id===m.you?'나':'',p.id===m.host?'방장':'',m.gameMode==='team'&&p.team?(Number(p.team)===1?'블루팀':Number(p.team)===2?'레드팀':`${p.team}팀`):''].filter(Boolean).join(' · '));
       text(row.status,battleLobbyPlayerStatus(p));row.element.dataset.ready=String(p.ready);row.element.dataset.connected=String(p.connected);row.element.dataset.self=String(p.id===m.you);row.element.dataset.team=m.gameMode==='team'?String(p.team||''):'';
       row.team.hidden=!(m.gameMode==='team'&&p.id===m.you);row.team.disabled=!m.canReady||this.pending.size>0;row.team.value=String(p.team||1);
     }
-    const open=Math.max(0,m.capacity-m.players.length);
+    const open=Math.max(0,m.capacity-m.players.length),teamCounts=[0,1,2].map(team=>team?m.players.filter(p=>Number(p.team)===team).length:0);
     for(let i=0;i<Math.max(open,this.emptySlots.length);i++){
-      let slot=this.emptySlots[i];if(!slot){slot=el('li','친구 기다리는 중','battle-multi-open-slot');slot.setAttribute('aria-hidden','true');this.emptySlots.push(slot);}slot.hidden=i>=open;this.roster.append(slot);
+      let slot=this.emptySlots[i];if(!slot){slot=el('li','친구 기다리는 중','battle-multi-open-slot');slot.setAttribute('aria-hidden','true');this.emptySlots.push(slot);}slot.hidden=i>=open;
+      if(m.gameMode==='team'&&i<open){const team=teamCounts[1]<=teamCounts[2]?1:2;teamCounts[team]++;slot.dataset.team=String(team);text(slot,team===1?'블루팀 자리 비었어요':'레드팀 자리 비었어요');}else{slot.dataset.team='';text(slot,'친구 기다리는 중');}
+      this.roster.append(slot);
     }
   }
   openDialog(title,description){
