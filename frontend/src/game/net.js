@@ -243,7 +243,7 @@ export class IslandNet {
         this.v2 = m.v === PROTO_V2 || m.v === PROTO_V3; this.v3 = m.v === PROTO_V3; this.sentPl = null;
         this.table.reset();
         for (const p of m.players || []) this.table.learn(p);
-        this.chat = (m.chat || []).map((c) => this.chatLine(c, true));
+        this.chat = (m.chat || []).slice(-CHAT_KEEP).map((c) => this.chatLine(c, true));
         ui.set({ chat: this.chat });
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
