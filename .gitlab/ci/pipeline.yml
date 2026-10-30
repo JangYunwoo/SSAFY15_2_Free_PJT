@@ -8,6 +8,9 @@ workflow:
   auto_cancel:
     on_new_commit: interruptible
   rules:
+    # Draft MR 은 러너를 잡지 않는다. Ready 로 바꾼 뒤 scripts/Enable-MrAutoMerge.ps1 이 파이프라인을 만든다.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_DRAFT == "true"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
 
