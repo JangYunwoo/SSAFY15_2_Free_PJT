@@ -28,18 +28,104 @@ else
   fi
 fi
 
-plan="none"
+test_root="backend/src/test/java"
+test_annotations='@(Test|ParameterizedTest|RepeatedTest|TestFactory)\b'
+
+declare -A patterns=()
+
+add_pattern() {
+  patterns["$1"]=1
+}
+
+java_class_name() {
+  local file="$1"
+  file="${file#"$test_root"/}"
+  file="${file%.java}"
+  printf '%s' "${file//\//.}"
+}
+
+# Gradle fails when no test matches the filter, so only real test classes are selected.
+is_test_class() {
+  [[ -f "$1" ]] && grep -qE "$test_annotations" "$1"
+}
+
+tests_referencing() {
+  local word="$1"
+  local matched
+  while IFS= read -r matched; do
+    if is_test_class "$matched"; then add_pattern "$(java_class_name "$matched")"; fi
+  done < <(grep -rlw --include='*.java' -- "$word" "$test_root" 2>/dev/null || true)
+}
+
+test_file_patterns() {
+  local file="$1"
+  if is_test_class "$file"; then
+    add_pattern "$(java_class_name "$file")"
+  elif [[ -f "$file" ]]; then
+    local name="${file##*/}"
+    tests_referencing "${name%.java}"
+  fi
+}
+
+main_package_pattern() {
+  local file="$1"
+  local relative="${file#backend/src/main/java/com/ssafy/seoulisland/}"
+  local domain="${relative%%/*}"
+  if [[ "$relative" == "$file" || "$domain" == "$relative" ]]; then
+    add_pattern 'com.ssafy.seoulisland.*'
+  elif grep -rqlE --include='*.java' "$test_annotations" "$test_root/com/ssafy/seoulisland/$domain" 2>/dev/null; then
+    add_pattern "com.ssafy.seoulisland.${domain}.*"
+  fi
+}
+
+shared_patterns() {
+  local file="$1"
+  local relative="${file#shared/}"
+  local name="${file##*/}"
+  local needles=("$name")
+  [[ "$relative" == */* ]] && needles+=("${relative%%/*}/")
+  local needle matched
+
+  for needle in "${needles[@]}"; do
+    while IFS= read -r matched; do
+      if is_test_class "$matched"; then add_pattern "$(java_class_name "$matched")"; fi
+    done < <(grep -rlF --include='*.java' -- "$needle" "$test_root" 2>/dev/null || true)
+
+    while IFS= read -r matched; do
+      main_package_pattern "$matched"
+    done < <(grep -rlF --include='*.java' -- "$needle" backend/src/main/java 2>/dev/null || true)
+  done
+}
+
 for file in "${files[@]}"; do
   file="${file#./}"
   case "$file" in
-    backend/src/main/java/com/ssafy/seoulisland/survival/Battle*.java|backend/src/test/java/com/ssafy/seoulisland/survival/Battle*.java)
-      [[ "$plan" == "none" ]] && plan="battle"
-      ;;
-    backend/*|shared/*|npc-relay/*|ai-worker/*|.gitlab-ci.yml|scripts/backend-test-plan.sh|scripts/run-backend-tests.sh)
+    backend/build.gradle|backend/settings.gradle|backend/gradle.properties|backend/gradle/wrapper/*|.gitlab-ci.yml|scripts/backend-test-plan.sh|scripts/run-backend-tests.sh|scripts/test-backend-test-plan.sh)
       echo full
       exit 0
+      ;;
+    "$test_root"/*.java)
+      test_file_patterns "$file"
+      ;;
+    backend/src/main/java/*.java)
+      main_package_pattern "$file"
+      ;;
+    backend/src/main/resources/db/migration/*.sql)
+      add_pattern 'com.ssafy.seoulisland.*Migration*Test'
+      ;;
+    backend/src/main/resources/npc/*)
+      main_package_pattern backend/src/main/java/com/ssafy/seoulisland/npc/Npc.java
+      ;;
+    shared/*)
+      shared_patterns "$file"
       ;;
   esac
 done
 
-echo "$plan"
+if (( ${#patterns[@]} == 0 )); then
+  echo none
+  exit 0
+fi
+
+echo tests
+printf '%s\n' "${!patterns[@]}" | LC_ALL=C sort

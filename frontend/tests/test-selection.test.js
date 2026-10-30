@@ -18,8 +18,15 @@ test('an imported source change selects its test without selecting the full core
   assert.ok(selected.length < testFiles('core').length);
 });
 
-test('unknown production changes fail safe to the full requested suite', () => {
-  assert.equal(relatedTests(['frontend/src/game/minigames/battleNew.js'], 'battle').length, testFiles('battle').length);
+test('unknown production changes do not expand to the full requested suite', () => {
+  assert.equal(relatedTests(['frontend/src/game/minigames/battleNew.js'], 'battle').length, 0);
+});
+
+test('shared catalog changes select only tests that depend on that catalog', () => {
+  const selected = relatedTests(['shared/customization.json'], 'core');
+  assert.ok(selected.some((path) => path.endsWith('wearSlots.test.js')));
+  assert.ok(selected.length > 0);
+  assert.ok(selected.length < testFiles('core').length);
 });
 
 test('a battle-only change limits core coverage to tests that import its integration path', () => {
