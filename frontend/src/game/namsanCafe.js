@@ -1,7 +1,7 @@
 // ============================================================
 //  남산 숲속 카페 (용산구 · 옛 국립중앙박물관 자리) — landmarks.js namsan_cafe
 //  좌표: 부지 가운데 기준 칸 (배율 1.0) · 남쪽(+z)이 입구 · 부지 12×7칸 (x −6..6, z −3.5..3.5)
-//  뒤쪽(북, 남산 쪽)·양옆은 키 큰 소나무 숲 (부지 밖 빈 잔디까지) · 앞(남, 카메라 쪽)은 비워 입구 · 디딤돌 길이 보이게
+//  뒤쪽(북, 남산 쪽)·양옆은 은행나무 · 단풍나무 한 겹 · 앞(남, 카메라 쪽)은 비워 입구 · 디딤돌 길이 보이게
 // ============================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -29,35 +29,27 @@ const WOOD = '#d9b98c', WOOD_DK = '#b98d5e', IRON = '#3b3632', STONE = ['#f4f1ea
 const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 // ---------- 숲 ----------
-//  띠마다 엇갈린 격자(간격 step) + 자리 흔들기 · 크기 섞기 (뒤쪽 줄일수록 크게) · 일부는 비움 (빈터 느낌)
-//  나무는 world.treeList (city.js buildTrees 가 'pine' 을 24칸 구역마다 인스턴싱) · 차도 · 다리 옆 나무는 world.finishTrees 가 치움
-const FOREST = [
-  { x0: -10.5, x1: 10.5, z0: -7.6, z1: -4.0, step: 1.9, s0: 0.95, s1: 1.4, gap: 0.15 }, // 뒤 (남산 비탈 쪽) · 두세 겹만 (빽빽하면 답답해 보임 · 사이로 남산 비탈이 보이게)
-  { x0: -10.2, x1: -6.6, z0: -3.6, z1: 2.4, step: 2.1, s0: 0.85, s1: 1.2, gap: 0.15 },    // 서쪽
-  { x0: 6.6, x1: 9.8, z0: -3.6, z1: 2.4, step: 2.1, s0: 0.85, s1: 1.2, gap: 0.15 },       // 동쪽
+//  카페를 감싸는 나무 한 겹: 뒤쪽(남산 쪽) 한 줄 + 양옆 한 줄 · 앞(남, 카메라 쪽)은 비워 입구 · 디딤돌 길이 보이게
+//  은행나무가 대부분 + 주황 단풍나무 셋 (city.js 'autumn') · 자리 · 크기를 조금씩 흔들어 늘어선 줄처럼 보이지 않게
+//  나무는 world.treeList (city.js buildTrees 가 종류마다 24칸 구역으로 인스턴싱) · 차도 · 다리 옆 나무는 world.finishTrees 가 치움
+const RING = [
+  [-6.7, -4.5], [-4.45, -4.75], [-2.2, -4.55], [0, -4.8], [2.2, -4.6], [4.45, -4.75], [6.7, -4.5], // 뒤
+  [-7.0, -2.3], [-7.1, -0.1], [-6.9, 2.0], // 서쪽
+  [7.0, -2.3], [7.1, -0.1], [6.9, 2.0], // 동쪽
 ];
-// 부지 안 울타리 밖 띠 (x ±4.9..6 · 건물 옆 뒤쪽만): 작은 소나무가 울타리 너머로 숲을 이어 줌
-const INNER_PINES = [[-5.45, -3.0, 0.72], [-5.55, -1.45, 0.62], [5.5, -3.05, 0.7], [5.45, -1.5, 0.64]];
+const MAPLES = [1, 4, 11]; // RING 중 주황 단풍나무 (뒤 왼쪽 · 뒤 오른쪽 · 동쪽 가운데)
 
 function plantForest({ l, tree }) {
   // 다른 랜드마크 부지(남산 등) 안은 비움 (그 부지가 옮겨 와도 겹치지 않게)
   const others = LANDMARKS.filter((o) => o.id !== l.id);
   const free = (x, z) => others.every((o) => Math.abs(l.x + x - o.x) > o.hw + 0.6 || Math.abs(l.z + z - o.z) > o.hd + 0.6);
   let n = 0;
-  for (const [bi, b] of FOREST.entries()) {
-    for (let row = 0, z = b.z0; z <= b.z1; row++, z += b.step * 0.87) {
-      for (let x = b.x0 + (row % 2 ? b.step / 2 : 0); x <= b.x1; x += b.step) {
-        const r1 = hash(x + bi * 31, z), r2 = hash(z - bi * 17, x);
-        if (r1 < b.gap) continue;
-        const px = x + (r1 - 0.5) * b.step * 0.55, pz = z + (r2 - 0.5) * b.step * 0.5;
-        if (!free(px, pz)) continue;
-        const back = (b.z1 - pz) / Math.max(1, b.z1 - b.z0); // 0 = 빈터 쪽 · 1 = 숲 안쪽
-        tree(px, pz, 'pine', b.s0 + (b.s1 - b.s0) * (0.45 * back + 0.55 * hash(px, pz + 3)));
-        n++;
-      }
-    }
-  }
-  for (const [x, z, ts] of INNER_PINES) { tree(x, z, 'pine', ts); n++; }
+  RING.forEach(([x, z], i) => {
+    const r1 = hash(x, z), r2 = hash(z, x), px = x + (r1 - 0.5) * 0.5, pz = z + (r2 - 0.5) * 0.4;
+    if (!free(px, pz)) return;
+    tree(px, pz, MAPLES.includes(i) ? 'autumn' : 'ginkgo', 1.0 + hash(px, pz + 3) * 0.3);
+    n++;
+  });
   return n;
 }
 
