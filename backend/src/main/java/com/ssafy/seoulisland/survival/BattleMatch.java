@@ -127,10 +127,17 @@ final class BattleMatch {
     }
     UUID nextHost(){return players.values().stream().filter(p->!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.left).map(p->p.id).findFirst().orElse(null));}
     synchronized void ready(UUID id,boolean ready){Fighter p=member(id);require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 준비를 바꿀 수 있어요");if(p.ready!=ready){p.ready=ready;rosterVersion++;}}
-    boolean canStart(){int minimum=manualStart?2:4;return phase.equals("waiting")&&players.size()>=minimum&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!manualStart||p.ready));}
+    synchronized void team(UUID id,int team){
+        Fighter p=member(id);require(gameMode.equals("team"),"팀전에서만 팀을 바꿀 수 있어요");
+        require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 팀을 바꿀 수 있어요");require(team==1||team==2,"1팀 또는 2팀을 골라 주세요");
+        if(p.team!=team){p.team=team;p.ready=false;rosterVersion++;}
+    }
+    boolean teamsReady(){return !gameMode.equals("team")||players.values().stream().filter(p->!p.left).map(p->p.team).collect(java.util.stream.Collectors.toSet()).containsAll(Set.of(1,2));}
+    boolean canStart(){int minimum=manualStart?2:4;return phase.equals("waiting")&&players.size()>=minimum&&teamsReady()&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!manualStart||p.ready));}
     String startReason(){
         if(!phase.equals("waiting"))return "이미 시작한 경기예요";
         int minimum=manualStart?2:4;if(players.size()<minimum)return minimum+"명 이상 모이면 시작할 수 있어요";
+        if(!teamsReady())return "1팀과 2팀에 최소 1명씩 있어야 시작할 수 있어요";
         if(players.values().stream().anyMatch(p->!p.connected()||p.left))return "참가자의 연결을 기다리고 있어요";
         if(manualStart&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비를 완료하면 방장이 시작할 수 있어요";
         return "방장이 경기를 시작할 수 있어요";
