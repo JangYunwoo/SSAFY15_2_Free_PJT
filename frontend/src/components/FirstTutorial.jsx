@@ -15,8 +15,12 @@ export default function FirstTutorial({ engine }) {
       {cutscene && shot?.id === 'map' && <MapCard />}
       {cutscene && shot?.badge && <div key={`badge-${shot.n}`} className="ft-badge">{shot.badge}</div>}
       {cutscene && shot && (
-        <div key={`cap-${shot.n}`} className="ft-caption" role="status" aria-live="polite">
-          <b>{SPEAKER}</b><span>{shot.line}</span>
+        <div key={`cap-${shot.n}`} className="ft-caption" role="status" aria-live="polite" aria-label={`${SPEAKER}: ${shot.fullLine}`}>
+          <b>{SPEAKER}</b>
+          <div className="ft-line">
+            <span className="ft-line-space" aria-hidden="true">{shot.fullLine}</span>
+            <span className="ft-line-typed" aria-hidden="true">{shot.line}</span>
+          </div>
           <small className="ft-continue">{ft.touch ? '화면을 눌러 계속' : '클릭 또는 E로 계속'}</small>
         </div>
       )}
