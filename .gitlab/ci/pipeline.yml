@@ -140,6 +140,23 @@ frontend-test:
     - node scripts/run-tests.mjs "$TEST_MODE" all
     - if [ -f ../scripts/ci-pass-cache.sh ]; then bash ../scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
 
+# docs 만 바꾼 MR 은 테스트 잡이 없어 파이프라인이 비고, "파이프라인 성공 필수" 때문에 머지가 막힌다.
+# 소스 없이 몇 초 만에 끝나는 잡 하나로 모든 MR 에 파이프라인을 만든다.
+mr-gate:
+  stage: test
+  tags:
+    - ec2-test
+  interruptible: true
+  # The test image is already on the runner, so no pull.
+  image: node:22-bookworm
+  variables:
+    GIT_STRATEGY: none
+  cache: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - echo "MR pipeline gate"
+
 # main push는 테스트를 반복하지 않고 검증된 MR을 바로 배포한다.
 deploy-ec2:
   stage: deploy
