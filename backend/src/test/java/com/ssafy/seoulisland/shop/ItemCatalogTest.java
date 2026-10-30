@@ -31,7 +31,7 @@ class ItemCatalogTest {
         for (String id : List.of("sofa_mint", "table_round", "chair_wood", "bed_pink", "lamp_floor", "shelf_book", "plant_pot", "rug_round",
                 "tv_retro", "piano", "fridge", "cushion"))
             assertThat(CATALOG.all()).as(id).noneMatch(i -> i.id().equals(id));
-        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(25);
+        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(65); // 1차 25 · 2차 40
     }
 
     @Test

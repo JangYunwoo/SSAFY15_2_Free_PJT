@@ -64,19 +64,39 @@ test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', (
   near(r1[0].x, 1.06); near(r1[0].z, 2.42); near(r1[1].x, 1.06); near(r1[1].z, 1.58);
   near(r1[0].yaw, Math.PI / 2);
   assert.deepEqual(seatsOf(ITEMS.white_toilet, 0, 0, 0), []);
-  for (const id of ['birch_stump_stool', 'cream_sofa', 'log_armchair', 'iron_wood_bench', 'white_button_bench']) {
-    assert.ok(seatsOf(ITEMS[id], 0, 0, 0).length > 0, id);
-  }
+  // 1차 5종 + 2차 원목 철제 사이드 스툴 · 원목 동그라미 스툴 · 화이트 코너 · 1인 소파
+  const sittable = shopItemsOf('furniture').filter((f) => seatsOf(f, 0, 0, 0).length).map((f) => f.id).sort();
+  assert.deepEqual(sittable, ['birch_stump_stool', 'cream_sofa', 'iron_wood_bench', 'log_armchair', 'white_button_bench',
+    'white_corner_sofa', 'white_single_sofa', 'wood_iron_side_stool', 'wood_round_stool']);
+  for (const id of sittable) assert.equal(ITEMS[id].seatH, 0.4, id);
 });
 
-test('가구 목록: 가구점 25종 그대로 · 예전 가구 없음 · 바닥에 깔리는(flat) 가구 없음', () => {
+test('가구 목록: 가구점 65종 (1차 25 · 2차 40) · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이뿐', () => {
   const ids = DEMO_FURNITURE.map((f) => f.id);
-  assert.equal(ids.length, 25);
+  assert.equal(ids.length, 65);
   assert.deepEqual(ids, shopItemsOf('furniture').map((f) => f.id));
   for (const id of OLD) { assert.ok(!ids.includes(id), id); assert.equal(ITEMS[id], undefined, id); }
-  for (const f of shopItemsOf('furniture')) assert.ok(!f.flat, f.id);
+  assert.deepEqual(shopItemsOf('furniture').filter((f) => f.flat).map((f) => f.id), ['scattered_papers']);
   const twoByOne = shopItemsOf('furniture').filter((f) => f.size[0] === 2 && f.size[1] === 1).map((f) => f.id).sort();
-  assert.deepEqual(twoByOne, ['cream_sofa', 'darkwood_wardrobe', 'iron_wood_bench', 'white_office_desk', 'white_system_kitchen']);
+  assert.deepEqual(twoByOne, ['bonsai_display_table', 'cream_sofa', 'darkwood_wardrobe', 'iron_wood_bench', 'log_wall_shelf', 'side_by_side_fridge',
+    'star_garland', 'white_office_desk', 'white_system_kitchen', 'wood_iron_low_table', 'wood_iron_tv_stand', 'wood_oval_low_table', 'wood_sunbed']);
+  const mounted = (m) => shopItemsOf('furniture').filter((f) => f.mount === m).map((f) => f.id).sort();
+  assert.deepEqual(mounted('ceiling'), ['hanging_macrame_planter', 'white_crescent_lamp', 'yellow_crescent_lamp']);
+  assert.deepEqual(mounted('wall'), ['dried_flower_swag', 'hanging_terrarium', 'kitchen_wall_rail', 'star_garland', 'towel_rack', 'wall_shower', 'white_wire_wall_shelf']);
+});
+
+// 2차 사진에도 있던 1차 가구 6종은 다시 등록하지 않음: 두 목록에 한 번씩만 · 이름도 겹치지 않음
+test('재사용 가구 6종은 중복 등록되지 않음', () => {
+  const custom = JSON.parse(readFileSync(new URL('../../shared/customization.json', import.meta.url), 'utf8')).items.filter((it) => it.slot === 'furniture');
+  const shop = shopItemsOf('furniture');
+  for (const list of [shop, custom]) {
+    assert.equal(new Set(list.map((f) => f.id)).size, list.length);
+    assert.equal(new Set(list.map((f) => f.name)).size, list.length);
+  }
+  for (const id of ['lily_flower_stand', 'hanging_terrarium', 'cherry_blossom_vase', 'iron_wood_bench', 'wood_iron_wagon', 'wood_iron_drawers']) {
+    assert.equal(shop.filter((f) => f.id === id).length, 1, id);
+    assert.equal(custom.filter((f) => f.id === id).length, 1, id);
+  }
 });
 
 test('png 가 있는 가구는 public/textures/furniture/<png>.png 그림이 있음', () => {
