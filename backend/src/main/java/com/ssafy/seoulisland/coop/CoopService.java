@@ -72,6 +72,14 @@ public class CoopService implements IslandListener {
     }
 
     public Map<String,Object> join(UUID playerId,String nickname,String siteId,int minutes){
+        return join(playerId,nickname,siteId,minutes,false);
+    }
+
+    public Map<String,Object> joinTeam(UUID playerId,String nickname,String siteId){
+        return join(playerId,nickname,siteId,0,true);
+    }
+
+    private Map<String,Object> join(UUID playerId,String nickname,String siteId,int minutes,boolean team){
         if(minutes!=0)CoopShifts.validate(minutes);
         Site site = settings.site(siteId);
         if (site == null) {
@@ -92,10 +100,11 @@ public class CoopService implements IslandListener {
             }
             session = active(siteId);
             if (session == null) {
-                session = new CoopSession(site, settings, now);
+                session = new CoopSession(site, settings, now,team);
                 sessions.add(session);
                 created = true;
             }
+            if(session.team()!=team)throw new ApiProblem(409,"SESSION_MODE_MISMATCH","다른 방식의 공사가 대기 중이에요. 해당 공사가 끝난 뒤 참여해 주세요.");
             session.join(playerId, nickname, true, at[0], at[1], now);
             if(created&&minutes!=0)session.selectShift(playerId,minutes,now);
         }
