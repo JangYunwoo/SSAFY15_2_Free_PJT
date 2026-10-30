@@ -32,6 +32,30 @@ public final class BattleRealtimeCapacityProbe {
 
     record Samples(long[] lag, long[] tick, long[] frame, long calls, long wallNanos) {}
 
+    record GateInput(double tickP95Ms, double tickP99Ms, double tickOver50Ratio,
+                     double scheduledLagP95Ms, double simulationRatio, double stateHz,
+                     double maxStateDeliveryGapMs, long connectionTerminations, long serverErrors) {}
+
+    record GateResult(boolean tickP95Below50Ms, boolean tickP99Below75Ms,
+                      boolean tickOver50RatioBelow0_01, boolean scheduledLagP95Below50Ms,
+                      boolean simulationRatioAtLeast0_98, boolean stateHzAtLeast9_5,
+                      boolean maxStateDeliveryGapBelow200Ms, boolean noConnectionTerminations,
+                      boolean noServerErrors) {
+        boolean passed() {
+            return tickP95Below50Ms && tickP99Below75Ms && tickOver50RatioBelow0_01
+                && scheduledLagP95Below50Ms && simulationRatioAtLeast0_98 && stateHzAtLeast9_5
+                && maxStateDeliveryGapBelow200Ms && noConnectionTerminations && noServerErrors;
+        }
+
+        Map<String, Object> asMap() {
+            return BattleMatch.map("tickP95Below50Ms", tickP95Below50Ms, "tickP99Below75Ms", tickP99Below75Ms,
+                "tickOver50RatioBelow0_01", tickOver50RatioBelow0_01, "scheduledLagP95Below50Ms", scheduledLagP95Below50Ms,
+                "simulationRatioAtLeast0_98", simulationRatioAtLeast0_98, "stateHzAtLeast9_5", stateHzAtLeast9_5,
+                "maxStateDeliveryGapBelow200Ms", maxStateDeliveryGapBelow200Ms,
+                "noConnectionTerminations", noConnectionTerminations, "noServerErrors", noServerErrors);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length == 1 && args[0].equals("--help")) {
             System.out.println("BattleRealtimeCapacityProbe [rooms=8] [warmupSeconds=5] [measureSeconds=20] [bots=false] [seed=910] [layout=mixed]\n"
@@ -137,8 +161,14 @@ public final class BattleRealtimeCapacityProbe {
                         "maxStateDeliveryGapMs", gap, "stateBytes", sink.bytes, "lastDeliveredAck", ack));
                 }
             }
-            double tickP95 = percentile(samples.tick, .95), lagP95 = percentile(samples.lag, .95);
-            boolean cadence = minHz >= 9.5, simulation = minRatio >= .98, tickGate = tickP95 < 50, lagGate = lagP95 < 50;
+            double tickP50 = percentile(samples.tick, .50), tickP95 = percentile(samples.tick, .95);
+            double tickP99 = percentile(samples.tick, .99), lagP95 = percentile(samples.lag, .95);
+            long ticksOver50 = Arrays.stream(samples.tick).filter(v -> v > PERIOD).count();
+            double ticksOver50Ratio = (double) ticksOver50 / samples.tick.length;
+            long connectionTerminations = sockets.stream().filter(s -> !s.open).count();
+            long serverErrors = sockets.stream().mapToLong(s -> s.errors).sum();
+            GateResult gates = evaluateGates(new GateInput(tickP95, tickP99, ticksOver50Ratio, lagP95,
+                minRatio, minHz, maxGapMs, connectionTerminations, serverErrors));
             return BattleMatch.map("scope", "Real-clock fixed-rate 50ms loop through receive and tickAt with asynchronous memory sockets; no database or physical network",
                 "comparison", "Separate real-time test; wall-clock inputs vary; no fixed-step outcome hash comparison",
                 "workloadAdjustment", "Harness raises HP and replenishes ammo reserves; production reloads, firing, movement and bots remain active",
@@ -149,18 +179,19 @@ public final class BattleRealtimeCapacityProbe {
                 "expectedCallsForActualWall", (long) (seconds * 20), "actualScheduledCalls", samples.calls,
                 "callsMissingFromTarget", Math.max(0, c.measureSeconds * 20L - samples.calls),
                 "scheduledLagP95Ms", lagP95, "scheduledLagP99Ms", percentile(samples.lag, .99), "scheduledLagMaxMs", percentile(samples.lag, 1),
-                "tickP95Ms", tickP95, "tickP99Ms", percentile(samples.tick, .99), "tickMaxMs", percentile(samples.tick, 1),
+                "tickP50Ms", tickP50, "tickP95Ms", tickP95, "tickP99Ms", tickP99, "tickMaxMs", percentile(samples.tick, 1),
                 "inputAndTickP95Ms", percentile(samples.frame, .95),
-                "tickCallsOver50Ms", Arrays.stream(samples.tick).filter(v -> v > PERIOD).count(),
+                "tickCallsOver50Ms", ticksOver50, "tickCallsOver50MsRatio", ticksOver50Ratio,
                 "scheduledDeadlinesMissedBy50Ms", Arrays.stream(samples.lag).filter(v -> v >= PERIOD).count(),
                 "processCpuMs", cpuNanos / 1e6, "processCpuIncludes", "inputs, simulation, serialization and asynchronous memory sink UTF8 conversion",
                 "minimumSimulationToWallRatio", minRatio, "minimumStateHzPerConnection", minHz,
                 "maxStateDeliveryGapMs", maxGapMs, "deliveredStatePackets", packets, "deliveredBytes", bytes,
+                "deliveredBytesPerSecond", bytes / seconds, "deliveredBytesPerRoom", (double) bytes / c.rooms,
+                "deliveredBytesPerConnection", (double) bytes / sockets.size(),
+                "averageStateMessageBytes", packets == 0 ? 0 : (double) bytes / packets,
                 "inputCommands", samples.calls * sockets.size(), "deliveredAckAdvances", commandsAcked, "measuredShots", measuredShots,
-                "errors", 0, "phaseConsistent", true, "reconnectsExercised", 0,
-                "capacityGatePassed", cadence && simulation && tickGate && lagGate,
-                "gates", BattleMatch.map("stateHzAtLeast9_5", cadence, "simulationRatioAtLeast0_98", simulation,
-                    "tickP95Below50Ms", tickGate, "scheduledLagP95Below50Ms", lagGate),
+                "connectionTerminations", connectionTerminations, "errors", serverErrors, "phaseConsistent", true, "reconnectsExercised", 0,
+                "capacityGatePassed", gates.passed(), "gates", gates.asMap(),
                 "jvm", System.getProperty("java.version"), "availableProcessors", Runtime.getRuntime().availableProcessors(),
                 "heapMaxBytes", Runtime.getRuntime().maxMemory(), "roomResults", perRoom, "connections", wire);
         } finally { service.close(); }
@@ -204,6 +235,11 @@ public final class BattleRealtimeCapacityProbe {
     }
 
     static long shots(List<BattleMatch> rooms) { return rooms.stream().flatMap(r -> r.players.values().stream()).mapToLong(p -> p.telemetry.shotsFired).sum(); }
+    static GateResult evaluateGates(GateInput value) {
+        return new GateResult(value.tickP95Ms < 50, value.tickP99Ms < 75, value.tickOver50Ratio < .01,
+            value.scheduledLagP95Ms < 50, value.simulationRatio >= .98, value.stateHz >= 9.5,
+            value.maxStateDeliveryGapMs < 200, value.connectionTerminations == 0, value.serverErrors == 0);
+    }
     static double percentile(long[] values, double p) { require(values.length > 0, "No scheduled calls"); long[] copy = values.clone(); Arrays.sort(copy); return copy[(int) Math.ceil(copy.length * p) - 1] / 1e6; }
     static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
     static void awaitWelcome(List<Sink> sockets) {
