@@ -8,6 +8,6 @@ walking-inspect:
   variables:
     GIT_STRATEGY: none
   script:
-    - whoami
-    - command -v docker
-    - docker ps --format '{{.Names}} {{.Image}}'
+    - "command -v psql || true"
+    - "sudo -n docker ps --format '{{.Names}} {{.Image}}'"
+    - "systemctl list-units --type=service --all --no-legend --no-pager | grep -E 'seoulisland|postgres' || true"
