@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { soft } from './toon.js';
+import { soft, toonMat } from './toon.js';
 
 // ============================================================
 //  꽃 모양 (월드 꽃밭 · 인스턴싱용, 높이 단위는 월드 칸)
@@ -71,6 +71,26 @@ export function flowerGeometries(lod = false) {
 //  body 는 정점색 한 덩어리, glass 는 유리 부분만 (밤에 불빛 색으로 바뀜), lights 는 [x, y] 불빛 자리
 // ============================================================
 let LAMPS = null;
+// 큰 깃발 가로등 (hallBig) 깃발 크기 · 팔 길이 (hall: 깃발 0.24 × 0.5 · 팔 0.42)
+export const BIG_BANNER = Object.freeze({ w: 0.42, h: 0.85, tail: 0.16, depth: 0.04, arm: 0.55 });
+// 큰 깃발 천 재질 (임시 단색 · 기존 깃발 붉은 톤): 무늬를 넣을 땐 map 에 텍스처만 넣으면 됨 (깃발마다 UV 0~1 · 위 왼쪽이 (0, 1))
+export const LAMP_BANNER = { color: '#b8343a', map: null };
+let BANNER_MAT = null;
+export function lampBannerMaterial() {
+  BANNER_MAT ||= toonMat({ color: LAMP_BANNER.color, map: LAMP_BANNER.map, side: THREE.DoubleSide });
+  return BANNER_MAT;
+}
+// 깃발 천 두 장 (팔 양쪽 · 매단 높이 y): 두께 있는 천 · UV 는 깃발마다 0~1 로 다시 맞춤 (무늬 텍스처가 깃발 하나에 꽉 차게)
+function bigBannerCloth(shape, y, arm) {
+  const { w, h, depth } = BIG_BANNER, out = [];
+  for (const sx of [-1, 1]) {
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + h) / h);
+    out.push(g.translate(sx * arm * 0.62, y - 0.03, 0));
+  }
+  return mergeGeometries(out);
+}
 export function lampGeometries() {
   if (LAMPS) return LAMPS;
   const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -109,8 +129,8 @@ export function lampGeometries() {
   };
   const COPPER = '#a0603e', COPPER_DK = '#7a4630', IRON = '#3b3a40', IRON_DK = '#2a292e';
   // 등 셋짜리: 가운데 기둥 위 + 팔 양 끝 + 아래 가로대(장식 끝) — 장식은 kind 별
-  const triple = (col, colDk, hang) => {
-    const H = 2.3, arm = 0.42;
+  const triple = (col, colDk, hang, arm = 0.42) => {
+    const H = 2.3;
     const extra = [
       solid(new THREE.CylinderGeometry(0.022, 0.022, arm * 2, 6).rotateZ(Math.PI / 2).translate(0, H - 0.22, 0), col),          // 위 팔
       solid(new THREE.CylinderGeometry(0.016, 0.016, arm * 2 + 0.24, 6).rotateZ(Math.PI / 2).translate(0, H - 0.5, 0), colDk),  // 아래 가로대
@@ -156,6 +176,27 @@ export function lampGeometries() {
     }
     return out;
   };
+  // 큰 깃발 (hallBig · 광화문광장 다리 앞): 깃발 천은 몸통과 따로 (bigBannerCloth → world 가 lampBannerMaterial 로 그림) · 여기선 금색 테두리 · 매단 막대만
+  //  깃발 하나 BIG_BANNER.w × h · 두께 depth (hall 깃발 0.24 × 0.5 의 약 1.75배 · 두께 있는 천)
+  const bigBannerShape = (inset = 0) => {
+    const { w, h, tail } = BIG_BANNER, sh = new THREE.Shape(), a = w / 2 - inset;
+    sh.moveTo(-a, -inset); sh.lineTo(a, -inset); sh.lineTo(a, -h + inset); sh.lineTo(0, -h + tail + inset * 1.6); sh.lineTo(-a, -h + inset); sh.closePath();
+    return sh;
+  };
+  const bigBannerFrame = (y, arm) => {
+    const out = [], { w, depth } = BIG_BANNER;
+    for (const sx of [-1, 1]) {
+      const cx = sx * arm * 0.62;
+      for (const z of [-depth / 2 + 0.008, depth / 2 - 0.008]) { // 금색 테두리 (천보다 조금 크게 · 천 두께 안쪽 판 → 천 둘레로 테두리만 보임)
+        const g = new THREE.ShapeGeometry(bigBannerShape()); if (z < 0) g.rotateY(Math.PI);
+        out.push(solid(g.translate(cx, y - 0.03, z), '#e1b24a'));
+      }
+      out.push(solid(new THREE.BoxGeometry(w, 0.05, depth + 0.01).translate(cx, y - 0.045, 0), '#e1b24a')); // 위 테두리 두께
+      out.push(solid(new THREE.CylinderGeometry(0.014, 0.014, w + 0.08, 6).rotateZ(Math.PI / 2).translate(cx, y - 0.03, 0), COPPER_DK));               // 매단 막대
+      for (const ex of [-1, 1]) out.push(solid(new THREE.SphereGeometry(0.022, 6, 4).translate(cx + ex * (w / 2 + 0.04), y - 0.03, 0), '#e1b24a'));  // 막대 끝 금 장식
+    }
+    return out;
+  };
   // 하얀 정원 가로등: 기둥을 따로 만들고 등은 같은 육각 등을 하얗게 조금 크게
   const garden = () => {
     const WH = '#f4f0e7', WH_DK = '#d8d1c3', H = 2.0, body = [];
@@ -175,6 +216,8 @@ export function lampGeometries() {
     garden: garden(),
     rose: triple(IRON, IRON_DK, roses),
     hall: triple(COPPER, COPPER_DK, banners),
+    // 시청 가로등(hall)과 같은 모양 · 깃발만 크고 두꺼운 변형 (광화문광장 다리 앞 · hall 은 그대로) · banner: 깃발 천 (따로 그림)
+    hallBig: { ...triple(COPPER, COPPER_DK, bigBannerFrame, BIG_BANNER.arm), banner: bigBannerCloth(bigBannerShape(0.035), 2.3 - 0.5, BIG_BANNER.arm) },
   };
   return LAMPS;
 }

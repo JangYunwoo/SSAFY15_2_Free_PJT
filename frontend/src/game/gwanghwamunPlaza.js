@@ -2,13 +2,13 @@
 //  북 → 남: 섬 나무 줄 (둥근 나무 · 침엽수 · 길가 나무와 같은 모델 · 같은 크기) → 잎이 촘촘한 덤불 담장 (북쪽 · 양옆)
 //   → 담장 안 양옆 잔디 꽃밭 (아네모네 · 장미 · 히아신스 · 튤립 · 백합 · 코스모스 · 마당 쪽 돌기둥 + 검은 철 울타리)
 //   → 가운데 붉은 벽돌 마당: 장미정원과 같은 정원 분수 (roseGarden.gardenFountain) · 마주 보는 벤치 (E로 앉기) · 가로등 넷 · 입구마다 꽃 핀 둥근 덤불
-//   → 남쪽 낮은 덤불 담장 (가운데 3.6칸 길) → 부지 밖 남쪽 청계천 물길 (seoulMap STREAMS · 3칸 · 동쪽으로 곧게) 위 넓은 돌다리
-//   → 남쪽 둑 벽돌 산책 띠 (청계광장 동쪽 끝까지) · 가로등 넷 · 배너 둘 · 철길 쪽 낮은 생울타리 줄 (다리 · 보행교 앞은 틈)
+//   → 남쪽 낮은 덤불 담장 (가운데 3.6칸 길) → 부지 밖 남쪽 청계천 물길 (seoulMap STREAMS · 3칸 · 동쪽으로 곧게) 위 아치형 붉은 벽돌 다리
+//   → 물길 앞 벽돌 바닥 (청계광장 동쪽 끝까지) · 큰 깃발 가로등 넷 (hallBig) · 철길 쪽 덤불 담장 (다리 · 보행교 앞은 틈)
 //  크기 기준: 사람 키 1.35 · 폭 0.79 · 눈높이 0.92 (EYE_HEIGHT 1.155 × PERSON 0.8) — 덤불 담장은 눈높이 아래 0.8 (넘어다 보임) · 카메라 쪽 남쪽 담장은 0.5
 import * as THREE from 'three';
-import { toonMat, rbox } from './toon.js';
+import { toonMat } from './toon.js';
 import { Merger, vcMat } from './city.js';
-import { brickPaveTexture, signTexture } from './textures.js';
+import { brickPaveTexture } from './textures.js';
 import { benchGeo, benchSpot } from './props.js';
 import { gardenFountain, gardenShapes } from './roseGarden.js';
 
@@ -33,10 +33,13 @@ export const plazaLayout = (hd) => {
     // 섬 나무 (world.treeList · 길가 나무와 같은 모델 · 크기 0.9 = 길가 나무 0.8~1.25 가운데쯤) · 큰길 차도에서 TREE_ROAD_CLEAR 넘게
     trees: [[-5.6, N + 1.3, 'pine'], [-2.75, N + 1.3, 'round'], [2.75, N + 1.3, 'round'], [5.6, N + 1.3, 'pine']],
     treeSize: 0.9,
-    bridge: { hw: 1.8, z0: hd - 0.2, z1: hd + 3.2 },
-    bank: { z0: hd + 3, z1: hd + 4, east: 16 },
-    bankHedge: { z0: hd + 4, z1: hd + 4.4, gaps: [[-1.8, 1.8], [10.6, 12.4]] },
-    bankLamps: [[-5.4, hd + 3.5], [-3.6, hd + 3.5], [3.6, hd + 3.5], [5.4, hd + 3.5]],
+    // 아치 돌다리: 가운데가 rise 만큼 높은 완만한 아치 (사람 키 1.35 의 22%) · 양 끝은 땅 높이
+    bridge: { hw: 1.8, z0: hd - 0.2, z1: hd + 3.2, rise: 0.3, seg: 8 },
+    // 물길 앞(철길 쪽) 벽돌 보도 (덤불 담장 안쪽 전부 · 2.2칸: 가로등 뒤로 두 사람이 나란히 지나감) · 철길 쪽 덤불 담장 (광장 담장과 같은 잎 · 같은 높이 · 다리 · 청계 보행교 앞은 틈)
+    //  남쪽 2호선 선로는 이 담장과 나란히 곧게 (data/tramStops.js north 우회 경유점)
+    bank: { z0: hd + 3, z1: hd + 5.2, east: 16 },
+    bankHedge: { z0: hd + 5.2, z1: hd + 5.65, gaps: [[-1.8, 1.8], [10.6, 12.4]] },
+    bankLamps: [[-4.4, hd + 3.45], [4.4, hd + 3.45]],                               // 큰 깃발 가로등 (hallBig) · 다리 양쪽 하나씩 · 물가 쪽
   };
 };
 
@@ -61,14 +64,6 @@ function flowerBush(M, colC, out, x, z) {
   out.push([x, z, 0.45, 0.5, 0.45, x * 3 + z]);
   for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.34 + (i % 3) * 0.05, y = 0.38 + (i % 4) * 0.12; M.sphere(0.065, i % 3 ? '#ff9ec4' : '#ffd1e3', x + Math.cos(a) * r, y + 0.2, z + Math.sin(a) * r); }
   colC(x, z, 0.45);
-}
-// 낮은 생울타리 (폭 0.4 · 높이 0.5): 둑 띠 · 철길 쪽
-function lowHedge(M, col, x0, x1, z0, z1) {
-  const w = x1 - x0, d = z1 - z0;
-  M.box(w, 0.42, d, HEDGE, (x0 + x1) / 2, 0.21, (z0 + z1) / 2);
-  const along = w > d, n = Math.max(1, Math.round((along ? w : d) / 0.4));
-  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; M.sphere(0.22, i % 2 ? HEDGE_LT : HEDGE, along ? x0 + w * t : (x0 + x1) / 2, 0.42, along ? (z0 + z1) / 2 : z0 + d * t, along ? 1.1 : 0.9, 0.5, along ? 0.9 : 1.1); }
-  col(x0, x1, z0, z1);
 }
 // 벽돌 바닥 판 (x0~x1 · z0~z1 · 한 장 = 1칸)
 //  칸마다 꼭짓점 (먼 곳이 가라앉는 휘는 지평선 셰이더를 땅과 같이 따라가게 · 큰 판 하나면 가운데가 땅 밑으로 묻힘)
@@ -168,6 +163,11 @@ export function buildGwanghwamunPlaza(ctx) {
     hedgeWall(M, col, leaves, Math.min(s * sx0, s * sx1), Math.max(s * sx0, s * sx1), NW.z1, hd - 0.1, P.wallH);
     hedgeWall(M, col, leaves, Math.min(s * P.path, s * sx0), Math.max(s * P.path, s * sx0), hd - 0.55, hd - 0.1, P.frontH);
   }
+  // 물길 앞(철길 쪽) 덤불 담장: 광장 담장과 같은 잎 · 같은 높이 · 다리 앞 · 청계 보행교 앞은 틈
+  {
+    const H = P.bankHedge, cuts = [[-hw, -hw], ...H.gaps, [bank.east, bank.east]];
+    for (let i = 0; i < cuts.length - 1; i++) { const x0 = cuts[i][1], x1 = cuts[i + 1][0]; if (x1 - x0 > 0.4) hedgeWall(M, col, leaves, x0, x1, H.z0, H.z1, P.wallH); }
+  }
 
   // 꽃밭 (담장 안 양옆 · 걸어 들어갈 수 없음) · 마당 쪽 돌기둥 + 철 울타리 · 꽃은 따로 한 덩어리 (멀면 안 그림)
   const B = P.bed, F = new Merger();
@@ -215,34 +215,44 @@ export function buildGwanghwamunPlaza(ctx) {
   for (const [x0, x1] of [[W0, -BR.hw], [BR.hw, bank.east]]) M.box(x1 - x0, 0.16, 0.16, STONE, (x0 + x1) / 2, 0.08, bank.z0 - 0.06);
   M.box(0.16, 0.16, bank.z0 - hd, STONE, W0, 0.08, (hd + bank.z0) / 2);
 
-  // 넓은 돌다리 (가운데 길 그대로 물길 위 · 걷는 판 walkRects · 평평한 판 + 돌 난간 + 기둥 넷)
-  const bz = (BR.z0 + BR.z1) / 2, blen = BR.z1 - BR.z0;
-  M.box(BR.hw * 2, 0.16, blen, '#e3c9a4', 0, 0.08, bz);
-  for (let z = BR.z0 + 0.25; z < BR.z1; z += 0.5) M.box(BR.hw * 2 - 0.3, 0.005, 0.03, '#c9ad86', 0, 0.165, z);
-  for (const s of [-1, 1]) {
-    const x = s * (BR.hw - 0.08);
-    M.box(0.16, 0.32, blen, STONE, x, 0.32, bz); M.box(0.2, 0.06, blen + 0.04, STONE_DK, x, 0.5, bz);
-    for (const z of [BR.z0 + 0.1, BR.z1 - 0.1]) { M.box(0.28, 0.6, 0.28, STONE_DK, x, 0.3, z); M.box(0.34, 0.08, 0.34, STONE, x, 0.64, z); }
-    col(x - 0.08, x + 0.08, BR.z0, BR.z1);
+  // 아치형 붉은 벽돌 다리 (가운데 길 그대로 물길 위): 상판 · 난간 덮개 · 기둥 머리는 밝은 베이지 돌 · 양옆 벽 · 기둥 몸통은 붉은 벽돌
+  //  상판은 seg 칸 비스듬한 판 (완만한 아치 · 로우폴리) · 걷는 판 walkRects + 땅 높이 bridgeY (사람 발이 아치를 따라 오르내림)
+  const archAt = (z) => { const t = (z - BR.z0) / (BR.z1 - BR.z0); return BR.rise * (1 - (2 * t - 1) ** 2); };
+  const BRICK = '#b04e38', BRICK_DK = '#9a4230', CAP = '#eadbb8', DECK = '#e6d3ac', DECK_DK = '#d8c296';
+  for (let i = 0; i < BR.seg; i++) {
+    const za = BR.z0 + ((BR.z1 - BR.z0) * i) / BR.seg, zb = BR.z0 + ((BR.z1 - BR.z0) * (i + 1)) / BR.seg, zm = (za + zb) / 2;
+    const ya = archAt(za), yb = archAt(zb), ym = (ya + yb) / 2, len = Math.hypot(zb - za, yb - ya) + 0.01, rx = -Math.atan2(yb - ya, zb - za);
+    M.box(BR.hw * 2 - 0.36, 0.14, len, i % 2 ? DECK : DECK_DK, 0, ym - 0.07, zm, 0, rx);                       // 상판 (밝은 돌)
+    for (const sd of [-1, 1]) {
+      const x = sd * (BR.hw - 0.1);
+      M.box(0.2, 0.42, len, i % 2 ? BRICK : BRICK_DK, x, ym + 0.13, zm, 0, rx);                                // 난간 벽 (붉은 벽돌)
+      M.box(0.23, 0.06, len, CAP, x, ym + 0.37, zm, 0, rx);                                                    // 난간 덮개 (밝은 돌)
+      M.box(0.2, Math.min(ya, yb) + 0.3, zb - za, BRICK_DK, x, (Math.min(ya, yb) - 0.3) / 2, zm);              // 물 위 벽 몸통
+      M.box(0.21, 0.025, len, '#d9c9a6', x, ym + 0.02, zm, 0, rx);                                              // 벽돌 줄눈 한 줄
+    }
   }
-  world.walkRects.push({ x0: l.x - BR.hw + 0.16, x1: l.x + BR.hw - 0.16, z0: l.z + BR.z0 - 0.3, z1: l.z + BR.z1 + 0.3 });
+  for (const sd of [-1, 1]) for (const z of [BR.z0 + 0.1, BR.z1 - 0.1]) {
+    const x = sd * (BR.hw - 0.1);
+    M.box(0.32, 0.7, 0.32, BRICK, x, 0.35, z); M.box(0.38, 0.08, 0.38, CAP, x, 0.74, z); M.box(0.26, 0.05, 0.26, CAP, x, 0.8, z); // 끝 기둥 (벽돌 몸통 + 돌 머리)
+  }
+  for (const sd of [-1, 1]) col(sd * (BR.hw - 0.1) - 0.13, sd * (BR.hw - 0.1) + 0.13, BR.z0 - 0.06, BR.z1 + 0.06); // 난간 · 끝 기둥 (물로 못 떨어지게)
+  world.walkRects.push({ x0: l.x - BR.hw + 0.25, x1: l.x + BR.hw - 0.25, z0: l.z + BR.z0 - 0.3, z1: l.z + BR.z1 + 0.3 });
+  // 다리 위 땅 높이 = 아치 (사람 · 주민 · 카메라 · 그림자) — 창포원 아치 다리와 같은 방식
+  const bridgeY = (x, z) => (Math.abs(x - l.x) <= BR.hw - 0.2 && z >= l.z + BR.z0 && z <= l.z + BR.z1 ? archAt(z - l.z) : null);
+  const g0 = world.groundY;
+  if (g0) world.groundY = (x, z) => { const a = bridgeY(x, z); return a === null ? g0(x, z) : a; };
+  const lv0 = world.levelY;
+  if (lv0) world.levelY = (x, z, y) => { const a = bridgeY(x, z); return a === null ? lv0(x, z, y) : a; };
 
-  // 철길 쪽 낮은 생울타리 줄 (둑 띠 남쪽 끝 · 돌다리 · 청계 보행교 앞은 틈)
-  const H = P.bankHedge, cuts = [[-hw, -hw], ...H.gaps, [bank.east, bank.east]];
-  for (let i = 0; i < cuts.length - 1; i++) { const x0 = cuts[i][1], x1 = cuts[i + 1][0]; if (x1 - x0 > 0.4) lowHedge(M, col, x0, x1, H.z0, H.z1); }
-
-  // 가로등 (분수 둘레 넷 · 남쪽 둑 넷): 섬 가로등 (world.buildLamps 가 그림 · 밤에 켜짐 · 기둥 부딪힘)
+  // 가로등: 광장 안 넷은 하얀 정원 가로등 · 물길 앞 넷은 시청 가로등(등 셋)과 같은 모양에 깃발만 큰 변형 (nature.js hallBig · 깃발 천은 lampBannerMaterial)
+  //  섬 가로등 (world.buildLamps 가 그림 · 밤에 켜짐 · 기둥 부딪힘) · 팔이 동서로 → 깃발이 남쪽(카메라)을 봄
   world.gardenLamps ||= [];
-  for (const [x, z] of [...P.lamps, ...P.bankLamps]) world.gardenLamps.push({ x: l.x + x, z: l.z + z, ry: 0, kind: 'garden' });
-  // 둑 가로등 사이 배너 (남쪽 = 카메라 쪽을 봄)
-  for (const [i, s] of [-1, 1].entries()) {
-    const a = P.bankLamps[i * 2], b = P.bankLamps[i * 2 + 1], cx = (a[0] + b[0]) / 2, len = Math.abs(b[0] - a[0]) - 0.36;
-    M.box(len + 0.1, 0.04, 0.04, '#3b3f45', cx, 1.95, a[1]);
-    const ban = new THREE.Mesh(rbox(len - 0.3, 0.7, 0.04), toonMat({ map: signTexture(s < 0 ? '광화문광장' : '청계천', { w: 96, h: 48, size: 15, bg: '#2f5a8a', fg: '#fff6dc' }) }));
-    ban.position.set(cx, 1.55, a[1]); add(ban);
-  }
+  for (const [x, z] of P.lamps) world.gardenLamps.push({ x: l.x + x, z: l.z + z, ry: 0, kind: 'garden' });
+  for (const [x, z] of P.bankLamps) world.gardenLamps.push({ x: l.x + x, z: l.z + z, ry: 0, kind: 'hallBig' });
   // 둑 띠에 섬 나무·덤불·꽃이 흩뿌려지지 않게
-  for (let x = -hw; x <= bank.east + 1e-6; x += 1.4) (world.propClear ||= []).push({ x: l.x + x, z: l.z + (bank.z0 + H.z1) / 2, r: 1.0 });
+  for (let x = -hw; x <= bank.east + 1e-6; x += 1.4) (world.propClear ||= []).push({ x: l.x + x, z: l.z + (bank.z0 + P.bankHedge.z1) / 2, r: 1.2 });
+  // 벽돌 보도 위에 섬 꽃이 피지 않게 (보도 전체 · 꽃 세 송이가 ±0.35 퍼짐)
+  for (let x = -hw - 0.5; x <= bank.east + 0.5; x += 0.9) (world.flowerClear ||= []).push({ x: l.x + x, z: l.z + (bank.z0 + bank.z1) / 2, r: (bank.z1 - bank.z0) / 2 + 0.5 });
 
   sign('광화문광장', '광화문광장', ['경복궁 정문 광화문 앞, 분수와 꽃밭이 있는 정원 광장이에요.\n벤치에 앉아 쉬어 가도 좋아요.', '광장 남쪽 물길은 청계천이 시작되는 곳이에요.\n돌다리를 건너면 시청 정류장이에요.', '동쪽 청계광장엔 길을 알려 주는 광장 안내소가 있어요.'], 0, hd - 0.5);
 }
