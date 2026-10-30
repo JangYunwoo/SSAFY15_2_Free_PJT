@@ -31,6 +31,7 @@ class AdminGuardApiTest {
 
     /** 새 관리자 API 를 만들면 여기에 한 줄 더한다. */
     private static final List<String[]> ADMIN_ENDPOINTS = List.of(
+            new String[] {"GET", "/api/v1/admin/chat-history?from=2026-10-01T00:00:00Z&to=2026-11-01T00:00:00Z"},
             new String[] {"GET", "/api/v1/admin/analytics/funnel"},
             new String[] {"GET", "/api/v1/admin/ops/status"},
             new String[] {"GET", "/api/v1/admin/content-reports"},

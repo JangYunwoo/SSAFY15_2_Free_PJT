@@ -139,6 +139,16 @@ button.danger { background: var(--bad); border-color: var(--bad); }
 .report-group table { margin: 4px 0 0; }
 .report-chat td { font-size: 13px; }
 .report-chat tr.target td { background: rgba(198, 40, 40, .08); }
+.chat-history-filter { align-items: end; }
+.chat-history-error { display: flex; align-items: center; gap: 8px; }
+.chat-history-table { table-layout: fixed; min-width: 640px; }
+.chat-history-table caption { text-align: left; font-size: 13px; color: var(--muted); padding: 6px 8px; }
+.chat-history-table th:nth-child(1) { width: 180px; }
+.chat-history-table th:nth-child(2) { width: 150px; }
+.chat-history-table th:nth-child(3) { width: 120px; }
+.chat-history-table td { overflow-wrap: anywhere; }
+.chat-history-table small { display: block; }
+.chat-history-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 📊 대시보드 (S11) */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 14px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }

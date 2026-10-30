@@ -49,9 +49,20 @@ export default function ChatBox({ engine }) {
   };
 
   return (
-    <div id="chatBox" className={open ? 'open' : ''}>
+    <div id="chatBox" className={open ? 'open' : ''} onKeyDown={(e) => {
+      if (!open) return;
+      e.stopPropagation();
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+        e.preventDefault(); setText(''); engine.closeChat();
+      }
+    }}>
+      {open && <div className="chat-history-heading">
+        <span>최근 채팅 · {chat.length}/30</span>
+        <button type="button" onClick={() => { setText(''); engine.closeChat(); }}>닫기 <small>Esc</small></button>
+      </div>}
+      {open && lines.length === 0 && <p className="chat-history-empty">아직 채팅이 없어요. 섬 주민에게 인사를 건네 보세요.</p>}
       {lines.length > 0 && (
-        <ul className="chat-log" ref={logRef} aria-live="polite" onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
+        <ul className="chat-log" ref={logRef} aria-live="polite" aria-label="최근 채팅 기록" tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
           {lines.map((c) => {
             // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고. 열린 창에서는 [신고] 버튼도 (닫힌 HUD 에는 없음)
             const pick = chatLineReport(c, { open, member });
