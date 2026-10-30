@@ -177,8 +177,9 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 2차 지도: 율곡로 직선화 · 옛 사선 도로 · 아차산로 삭제 · 농부의마켓 16×16 · 2호선 곡선: 잔디 칸 1935 → 1946 · 길가 장식 957 → 960개
   // 광화문광장 앞 2호선을 광장과 나란히 곧게 · 물길 앞 보도 넓힘 · 시청 정류장을 서쪽으로: 잔디 칸 1946 → 1943 · 길가 장식 960 → 948개
   assert.equal(seeded, 1943);
-  assert.equal(props.length, 948);
-  assert.equal((h >>> 0).toString(16), '246808f3');
+  // 시청 정류장을 광장 다리 앞 예전 자리로 · N서울타워를 남쪽으로 5칸: 길가 장식 948 → 936개
+  assert.equal(props.length, 936);
+  assert.equal((h >>> 0).toString(16), '9956305a');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
