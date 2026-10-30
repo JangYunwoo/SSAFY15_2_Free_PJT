@@ -155,6 +155,8 @@ const vertical = engine.slice(verticalStart, engine.indexOf('    const dressing 
 assert.ok(verticalStart >= 0 && vertical.includes('if (airborne)'), 'found the actual vertical movement code');
 const updateVertical = new Function('world', 'player', 'vy', 'airborne', 'dt', 'PERSON', `
   const taxi = { riding: false }, car = { driving: false }, sfx = { step() {} };
+  const onGrassBlock = () => false;
+  let jumpSafe = null;
   ${vertical}
   return { vy, airborne };
 `);
