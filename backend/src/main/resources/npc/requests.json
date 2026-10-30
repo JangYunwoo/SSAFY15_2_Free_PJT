@@ -113,9 +113,9 @@
         {"id": "deliver_tomato", "kind": "deliver", "item": "CROP_TOMATO", "bells": 160, "emotion": "neutral",
          "ask": "토마토 하나 가져다주겠어요? 공연 전에는 가벼운 게 좋아서요.",
          "thanks": "고마워요. 오늘 연주는 이 토마토만큼 단단하게 해 볼게요."},
-        {"id": "go_museum", "kind": "go", "place": "museum", "bells": 100, "emotion": "neutral",
-         "ask": "국립중앙박물관 옛 악기 전시를 보고 싶은데, 같이 가 주겠어요? 조용히 보는 사람이 곁에 있으면 좋아서요.",
-         "thanks": "좋은 걸음이었어요. 옛 악기 소리가 아직 귀에 남아 있네요. 음매."}
+        {"id": "go_museum", "kind": "go", "place": "namsan_cafe", "bells": 100, "emotion": "neutral",
+         "ask": "남산 아래 숲속 카페에 가 보고 싶은데, 같이 가 주겠어요? 소나무 바람 소리를 들으며 차 한 잔 하고 싶어서요.",
+         "thanks": "좋은 걸음이었어요. 숲 바람 소리가 꼭 현악기 같았네요. 음매."}
       ],
       "later": "서두르지 않아도 돼요. 쉼표도 음악이니까요.",
       "none": "오늘은 부탁할 게 없어요. 대신 오늘 하루 박자를 들려주겠어요?",
