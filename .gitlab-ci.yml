@@ -94,6 +94,8 @@ frontend-test:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - frontend/**/*
+        # scripts-only MRs still need one job so they can satisfy "pipeline must succeed".
+        - scripts/**/*
         - shared/**/*
         - assets/**/*
         - .gitlab-ci.yml
