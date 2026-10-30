@@ -55,6 +55,7 @@ final class BattleMatch {
     }
     record FireAim(double yaw,double pitch) {}
     static final class Fighter {
+        long lastChat;
         final UUID id;final String name;final JsonNode art,look;
         final Gun[] guns=new Gun[2];
         final Map<String,Integer> ammo=new LinkedHashMap<>(Map.of("pistol",0,"rifle",0,"shotgun",0));

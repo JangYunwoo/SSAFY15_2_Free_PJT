@@ -31,6 +31,7 @@ try{
   check('lobby chat starts empty and explains its room scope',await page.locator('.battle-multi-chat').getByText('같은 방 친구에게만 보여요',{exact:true}).isVisible()&&await page.locator('.battle-multi-chat-empty').isVisible());
   await page.evaluate(()=>multiplayerUI.view.renderChat([{id:'b',name:'지우',text:'같이 레드팀 할래? <b>안전</b>',at:1}]));
   check('incoming lobby chat renders as text without HTML',await page.locator('.battle-multi-chat-message').textContent()==='지우같이 레드팀 할래? <b>안전</b>'&&await page.locator('.battle-multi-chat-message b').count()===0);
+  check('new chat appends without remounting live history',await page.evaluate(()=>{const first=multiplayerUI.view.chatLog.firstElementChild;multiplayerUI.view.renderChat([{id:'b',name:'지우',text:'같이 레드팀 할래? <b>안전</b>',at:1},{id:'c',name:'서연',text:'좋아!',at:2}]);return multiplayerUI.view.chatLog.children.length===2&&multiplayerUI.view.chatLog.firstElementChild===first;}));
   check('host receives usable ready focus while start is unavailable',await page.locator('[data-request=ready]').evaluate(node=>node===document.activeElement));
   await page.getByLabel('대기실 메시지').fill('출발 준비됐어!');await page.getByRole('button',{name:'보내기',exact:true}).click();
   check('chat submit sends one trimmed room message',await events('chat').then(rows=>rows.length===1&&rows[0][1]==='출발 준비됐어!')&&await page.getByLabel('대기실 메시지').inputValue()==='');

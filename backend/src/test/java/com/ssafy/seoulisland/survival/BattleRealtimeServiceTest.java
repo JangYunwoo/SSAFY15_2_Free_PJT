@@ -68,6 +68,7 @@ class BattleRealtimeServiceTest {
             service.attach(room.id,new PlayerPrincipal(a,a,"노비"),sa);service.attach(room.id,new PlayerPrincipal(b,b,"지우"),sb);assertThat(qa.poll(3,TimeUnit.SECONDS)).isNotNull();assertThat(qb.poll(3,TimeUnit.SECONDS)).isNotNull();
             service.receive("chat-a",mapper.readTree("{\"t\":\"chat\",\"text\":\"  출발   준비!  \"}"));
             for(var queue:List.of(qa,qb)){var chat=mapper.readTree(queue.poll(3,TimeUnit.SECONDS));assertThat(chat.path("t").asText()).isEqualTo("chat");assertThat(chat.path("id").asText()).isEqualTo(a.toString());assertThat(chat.path("name").asText()).isEqualTo("노비");assertThat(chat.path("text").asText()).isEqualTo("출발 준비!");}
+            service.receive("chat-a",mapper.readTree("{\"t\":\"chat\",\"text\":\"도배\"}"));assertThat(qa.poll(150,TimeUnit.MILLISECONDS)).isNull();assertThat(qb.poll(150,TimeUnit.MILLISECONDS)).isNull();
             service.receive("chat-a",mapper.valueToTree(BattleMatch.map("t","chat","text","가".repeat(81))));var denied=mapper.readTree(qa.poll(3,TimeUnit.SECONDS));assertThat(denied.path("t").asText()).isEqualTo("denied");assertThat(qb.poll(150,TimeUnit.MILLISECONDS)).isNull();
         }finally{service.close();}
     }

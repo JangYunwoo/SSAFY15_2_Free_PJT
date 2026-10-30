@@ -150,9 +150,11 @@ export class BattleMultiplayerView{
   }
   renderChat(messages=[]){
     if(!this.chatLog)return;const rows=messages.slice(-50),signature=rows.map(message=>`${message.id}:${message.at}:${message.text}`).join('\n');if(signature===this.chatSignature)return;this.chatSignature=signature;
-    const follow=this.chatLog.scrollHeight-this.chatLog.scrollTop-this.chatLog.clientHeight<24;this.chatLog.replaceChildren();
-    if(!rows.length)this.chatLog.append(el('p','아직 메시지가 없어요. 먼저 인사해 보세요!','battle-multi-chat-empty'));
-    else for(const message of rows){const row=el('p',null,'battle-multi-chat-message');row.dataset.self=String(message.id===this.model?.you);row.append(el('strong',message.name||'레인저'),el('span',message.text||''));this.chatLog.append(row);}
+    const follow=this.chatLog.scrollHeight-this.chatLog.scrollTop-this.chatLog.clientHeight<24,current=[...this.chatLog.querySelectorAll('.battle-multi-chat-message')];
+    if(!rows.length){this.chatLog.replaceChildren(el('p','아직 메시지가 없어요. 먼저 인사해 보세요!','battle-multi-chat-empty'));}
+    else if(current.length<=rows.length&&current.every((node,index)=>node.dataset.key===`${rows[index].id}:${rows[index].at}:${rows[index].text}`)){
+      this.chatLog.querySelector('.battle-multi-chat-empty')?.remove();for(const message of rows.slice(current.length)){const row=el('p',null,'battle-multi-chat-message');row.dataset.key=`${message.id}:${message.at}:${message.text}`;row.dataset.self=String(message.id===this.model?.you);row.append(el('strong',message.name||'레인저'),el('span',message.text||''));this.chatLog.append(row);}while(this.chatLog.children.length>50)this.chatLog.firstElementChild.remove();
+    }else{this.chatLog.replaceChildren(...rows.map(message=>{const row=el('p',null,'battle-multi-chat-message');row.dataset.key=`${message.id}:${message.at}:${message.text}`;row.dataset.self=String(message.id===this.model?.you);row.append(el('strong',message.name||'레인저'),el('span',message.text||''));return row;}));}
     if(follow)queueMicrotask(()=>{if(this.chatLog?.isConnected)this.chatLog.scrollTop=this.chatLog.scrollHeight;});
   }
   openDialog(title,description){

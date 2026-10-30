@@ -41,12 +41,16 @@ public class BattleService {
     private final ThreadPoolExecutor persistence;
     private final long drainMillis;
     private volatile boolean closing;
-    private final BattleStore store;private final JsonMapper mapper;
+    private final BattleStore store;private final JsonMapper mapper;private final BattleChatModeration chatModeration;
     private final java.security.SecureRandom codeRandom=new java.security.SecureRandom();
     private final BattleOutbound outbound;
-    @Autowired public BattleService(BattleStore store,JsonMapper mapper){this(store,mapper,16,2_000);}
+    @Autowired public BattleService(BattleStore store,JsonMapper mapper,BattleChatModeration chatModeration){this(store,mapper,chatModeration,16,2_000);}
+    BattleService(BattleStore store,JsonMapper mapper){this(store,mapper,new BattleChatModeration(),16,2_000);}
     BattleService(BattleStore store,JsonMapper mapper,int queueCapacity,long drainMillis){
-        this.store=store;this.mapper=mapper;
+        this(store,mapper,new BattleChatModeration(),queueCapacity,drainMillis);
+    }
+    BattleService(BattleStore store,JsonMapper mapper,BattleChatModeration chatModeration,int queueCapacity,long drainMillis){
+        this.store=store;this.mapper=mapper;this.chatModeration=chatModeration;
         this.drainMillis=drainMillis;
         persistence=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(queueCapacity),task->{Thread thread=new Thread(task,"battle-persistence");thread.setDaemon(true);return thread;},new ThreadPoolExecutor.AbortPolicy());
         outbound=new BattleOutbound((socket,error)->{detach(socket.getId());com.ssafy.seoulisland.game.room.RoomHub.close(socket,1011,"연결이 끊겼어요");});
@@ -170,7 +174,10 @@ public class BattleService {
     private void chat(Connection sender,String value,long now){
         BattleMatch.Fighter player=sender.room.member(sender.player);BattleMatch.require(sender.room.phase.equals("waiting")&&!player.left&&player.connected(),"대기실에서만 채팅할 수 있어요");
         String text=value==null?"":value.strip().replaceAll("\\s+"," ");BattleMatch.require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
-        Object packet=BattleMatch.map("t","chat","id",player.id,"name",player.name,"text",text,"at",now);
+        if(now-player.lastChat<500)return;player.lastChat=now;
+        var moderated=chatModeration.moderate(player.id,player.id.toString(),player.name,"battle:"+sender.room.id,text,now);
+        if(moderated.refusal()!=null){send(sender.socket,BattleMatch.map("t","muted","message",moderated.refusal()));return;}
+        Object packet=BattleMatch.map("t","chat","id",player.id,"name",player.name,"text",moderated.text(),"at",now);
         for(Connection connection:connections.values())if(connection.room==sender.room)send(connection.socket,packet);
     }
     CompletableFuture<Void> start(BattleMatch r,long now){
