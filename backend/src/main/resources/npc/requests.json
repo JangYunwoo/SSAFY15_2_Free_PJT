@@ -215,8 +215,8 @@
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "neutral",
          "ask": "딸기 하나 가져다주실 수 있습니까. 긴 비행 전에 단 것을 하나 챙기는 습관이 있습니다.",
          "thanks": "고맙습니다. 오늘 비행은 이 딸기 덕분에 순조로울 겁니다."},
-        {"id": "go_bugak", "kind": "go", "place": "bugak", "bells": 100, "emotion": "neutral",
-         "ask": "북악 팔각정에서 바람을 읽어 보려 합니다. 같이 가 주시겠습니까.",
+        {"id": "go_namsan", "kind": "go", "place": "namsan", "bells": 100, "emotion": "neutral",
+         "ask": "남산타워 전망대에서 바람을 읽어 보려 합니다. 같이 가 주시겠습니까.",
          "thanks": "좋은 바람이었습니다. 같이 읽으니 더 정확했습니다. 이상입니다."}
       ],
       "later": "서두르지 않으셔도 됩니다. 이륙은 준비가 끝났을 때 합니다.",

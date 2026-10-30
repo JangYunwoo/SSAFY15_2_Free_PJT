@@ -33,7 +33,7 @@ const initial = {
   mapSelection: null,
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
-  touring: false,           // 팔각정 망원경 · 첫 튜토리얼 컷신 보는 중 (HUD 숨김)
+  touring: false,           // 남산타워 전망대 · 첫 튜토리얼 컷신 보는 중 (HUD 숨김)
   firstTutorial: null,      // 🎬 신규 가입자 첫 튜토리얼 { phase: cutscene|talk, step, replay, confirm, touch, shot: { id, n, line, badge, cut }, goal }
   mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
   miniTime: '',

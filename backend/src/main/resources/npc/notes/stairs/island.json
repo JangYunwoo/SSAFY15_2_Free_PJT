@@ -32,10 +32,6 @@
     {"text": "남산은 제 고향이에요! 꼭대기까지 칠 분, 내일은 한 칸 더!", "emotion": "happy"},
     {"text": "남산은 저녁에 올라가요. 섬 불빛이 다 보여서 목표가 새로 생겨요.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "stairs.bugak.1", "kind": "reply", "topic": "bugak", "says": ["북악 가 봤어?", "팔각정 어때?"], "keys": ["북악", "팔각정"], "replies": [
-    {"text": "북악 팔각정은 올해 목표 목록에 있어요! 아직 기록이 없거든요.", "emotion": "happy"},
-    {"text": "높은 데는 다 좋아요. 북악도 같이 가 주면 시간 재 줄게요, 한 칸 더!", "emotion": "happy"}
-  ], "polish": "allow"},
   {"id": "stairs.yeouido.1", "kind": "reply", "topic": "yeouido", "says": ["여의도 어때?", "한강공원 좋아?"], "keys": ["여의도", "한강공원", "강변"], "replies": [
     {"text": "여의도 강변은 제 저녁 달리기 길이에요. 여섯 시에 오면 저 만날 수 있어요!", "emotion": "happy"},
     {"text": "한강공원 바람이 좋아요. 달리다 노량진 낚시터까지 갈 때도 있어요.", "emotion": "happy"}

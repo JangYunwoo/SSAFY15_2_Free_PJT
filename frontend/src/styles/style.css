@@ -192,7 +192,7 @@
 .ctrl-pick .btn small, .ctrl-row .btn small { display: block; font-size: 11px; font-weight: 400; margin-top: 4px; }
 .ctrl-pick .btn-row, .ctrl-row { flex-wrap: wrap; justify-content: center; }
 
-/* ---------- 팔각정 망원경 ---------- */
+/* ---------- 남산타워 전망대 (tour.js) ---------- */
 .tour-cap { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 20; text-align: center; min-width: min(420px, calc(100vw - 32px)); max-width: calc(100vw - 32px); animation: pop .3s ease-out; }
 .tour-cap b { display: block; font-size: 20px; margin-bottom: 4px; }
 .tour-cap span { font-size: 13px; }

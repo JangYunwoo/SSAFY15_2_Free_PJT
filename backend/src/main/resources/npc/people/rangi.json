@@ -85,7 +85,7 @@
     { "slot": "night",          "from": "00:00", "to": "05:00", "doing": "sleep",        "mood": 0.0,  "about": "광화문 근처 작은 방에서 자는 중",       "pick": ["sleep_wall"] },
     { "slot": "morning_patrol", "from": "05:00", "to": "09:00", "doing": "patrol",       "mood": -0.1, "about": "아침 배달 길을 익히는 중",              "pick": ["patrol_route", "feed_cat", "pick_trash", "wave_passerby"] },
     { "slot": "work",           "from": "09:00", "to": "17:00", "doing": "work",         "mood": 0.0,  "about": "광장에서 길 안내 · 몽실 사장 심부름 하는 중", "pick": ["guide_plaza", "errand_mongsil", "nap_stairs", "watch_arcade"] },
-    { "slot": "evening",        "from": "17:00", "to": "24:00", "doing": "watch_lights", "mood": 0.15, "about": "광장 불빛 구경 · 저녁 산책 하는 중",       "pick": ["lights_center", "walk_gyeongbok", "walk_bugak"] }
+    { "slot": "evening",        "from": "17:00", "to": "24:00", "doing": "watch_lights", "mood": 0.15, "about": "광장 불빛 구경 · 저녁 산책 하는 중",       "pick": ["lights_center", "walk_gyeongbok", "walk_namsan"] }
   ],
   "play": ["kart", "catchball", "karaoke"],
   "refuse": [

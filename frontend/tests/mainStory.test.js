@@ -425,7 +425,7 @@ test('walking challenge and optional casino clue have direct actions', () => {
   assert.deepEqual(mainStory.mission().walking.map(({ label, done, active }) => ({ label, done, active })), [
     { label: '광화문광장', done: false, active: true },
     { label: '월드컵경기장', done: false, active: false },
-    { label: '북악 팔각정', done: false, active: false },
+    { label: '경복궁', done: false, active: false },
     { label: '자동차 매장', done: false, active: false },
   ]);
 });

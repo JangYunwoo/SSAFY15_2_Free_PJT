@@ -37,7 +37,7 @@ public class StoryProgressionService {
     private static final List<WalkingCheckpoint> WALKING_CHALLENGE = List.of(
             new WalkingCheckpoint("WALKING_START", 1, -10.5, 9, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
             new WalkingCheckpoint("WALKING_WORLDCUP", -47, -33.5, 9, "서울월드컵경기장 체크포인트까지 직접 달려가 주세요.", "worldcup"),
-            new WalkingCheckpoint("WALKING_EUNPYEONG", 4.5, -55.5, 10, "북악 팔각정 체크포인트까지 직접 달려가 주세요.", "bugak"), // 은평한옥마을을 지우며 북악 팔각정으로 (단계 코드는 그대로)
+            new WalkingCheckpoint("WALKING_EUNPYEONG", 1, -24, 8, "경복궁 광화문 체크포인트까지 직접 달려가 주세요.", "gyeongbok"), // 은평한옥마을 → 북악 팔각정 → 2026-10-30 팔각정을 지우며 경복궁 광화문 앞으로 (단계 코드는 그대로)
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 결승점까지 직접 달려가 주세요.", "car-dealer"));
     private static final List<WalkingCheckpoint> GYEONGBOK_LAP = List.of(
             new WalkingCheckpoint("GYEONGBOK_LAP_START", 0.5, -7.2, 2.6, "광화문 앞 출발점부터 시작해 주세요.", "gyeongbok"),

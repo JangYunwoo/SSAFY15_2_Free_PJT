@@ -18,7 +18,7 @@ import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
-import { Tour } from './tour.js';
+import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup } from './ui.js';
@@ -912,7 +912,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (place?.startsWith('space:')) return '🏡 주민 부동산 방문 중';
     if (place === 'train') return '🚃 순환열차 타는 중';
     if (place === 'boat') return '🚤 수상택시 타는 중';
-    if (place === 'tour') return '🔭 팔각정 망원경 보는 중';
+    if (place === 'tour') return '🔭 남산타워 전망대 구경 중';
     if (place?.startsWith('shop:')) {
       const [k, sub] = place.slice(5).split(':');
       if (k === 'home') return '🏠 집에서 쉬는 중';
@@ -2952,26 +2952,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return zone;
   }
 
-  // ---------- 팔각정 망원경 ----------
+  // ---------- 남산서울타워 전망대 (tour.js) ----------
+  //  보는 동안만 안개를 멀리 · 지평선 휨을 줄이고 · 나무/가로등 숨김 반경을 넓힘 (한강 · 강남 · 롯데까지 보이게)
   function startTour() {
+    const n = LANDMARKS.find((l) => l.id === 'namsan');
+    if (!n) return;
     sfx.open(); keys.clear();
     ui.set({ touring: true, prompt: null });
-    const home = world.interactables.find((i) => i.kind === 'tour');
-    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z) });
-    U.uCurve.value = WORLD_CURVE * 0.35;
+    tour = new Tour(camera, { x: n.x, z: n.z, y: world.groundY?.(n.x, n.z) || 0 }, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z) });
+    U.uCurve.value = WORLD_CURVE * TOUR_VIEW.curve;
+    world.viewFog = TOUR_VIEW.fog; world.viewRange = TOUR_VIEW.range;
   }
   async function endTour() {
     tour.dispose(); tour = null;
     U.uCurve.value = WORLD_CURVE;
+    world.viewFog = 1; world.viewRange = 1;
     ui.set({ touring: false });
     snapCamera();
-    // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '팔각정 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
-    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글스울 야경이에요 🌃' : '해가 진 뒤에 다시 보면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'팔각정 야경\' 퀘스트)');
+    // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '남산타워 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
+    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글스울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'남산타워 야경\' 퀘스트)');
     else if (dayNight.sample(gameMinutes / 60).night > 0.5) {
       const got = await save.stamp('nightView', 50);
       if (got) { sfx.gold(); toast(`🌃 동글스울 야경 도장을 받았어요! +${got}냥`); }
       else toast('반짝반짝 동글스울 야경이에요 🌃');
-    } else toast('해가 진 뒤에 다시 보면 반짝이는 야경을 볼 수 있어요! (야경 도장 +50냥)');
+    } else toast('해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (야경 도장 +50냥)');
   }
 
   // ---------- 시계: 실제 7초 = 게임 10분 ----------
