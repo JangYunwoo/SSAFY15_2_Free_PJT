@@ -760,6 +760,58 @@ function backpack(g, T, { base, shade, zip }) {
   g.fillStyle = rgba(shade, 0.6); g.fillRect(0, py(-hh + 0.35), W, H - py(-hh + 0.35));
 }
 
+// ---------- 침착 패치 캡 (볼캡 반구 uv · 높은 크라운 crown 1.3: 가로 = 둘레 · 가운데 = 정면 · 양 끝 = 뒤 · 세로 = 챙 쪽 테 0 → 꼭대기 1) ----------
+//  6쪽 패널 봉제선 (정면 패널 가운데 · 위에서 내려옴) · 앞 위 하이라이트 · 옆 부드러운 주름 그늘 · 앞 가운데 모서리 둥근 흰 패치 + 붓글씨 느낌 손글씨 (opts.text)
+//  뒤 가운데 아래 사이즈 조절 구멍 + 밴드 (스냅 구멍) · 글자는 가로를 눌러 그림 (반구 둘레가 넓어 입었을 때 비율이 맞게)
+function patchCap(g, T, { base, shade, light, seam, patch, patchShade, ink, text }) {
+  const { W, H } = T, n = 6, pw = W / n;
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 6000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? light : shade, 0.12); g.fillRect(rnd(i, 2) * W, rnd(i, 3) * H, 2, 2); } // 면 결
+  // 앞 위 하이라이트 · 옆 주름 그늘 (아래쪽으로 갈수록) · 뒤쪽 살짝 어둡게
+  let gr = g.createRadialGradient(W / 2, H * 0.3, 10, W / 2, H * 0.3, W * 0.22); gr.addColorStop(0, rgba(light, 0.85)); gr.addColorStop(1, rgba(light, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (const [x, w] of [[W * 0.3, 70], [W * 0.7, 70], [W * 0.36, 34], [W * 0.64, 34]]) {
+    gr = g.createLinearGradient(x - w, 0, x + w, 0); gr.addColorStop(0, rgba(shade, 0)); gr.addColorStop(0.5, rgba(shade, 0.55)); gr.addColorStop(1, rgba(shade, 0));
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x - w * 0.4, H * 0.35); g.quadraticCurveTo(x + w * 0.6, H * 0.7, x - w, H); g.lineTo(x + w, H); g.quadraticCurveTo(x + w * 0.9, H * 0.65, x + w * 0.4, H * 0.35); g.fill();
+  }
+  for (const x0 of [0, W]) { gr = g.createLinearGradient(x0, 0, x0 ? x0 - W * 0.22 : W * 0.22, 0); gr.addColorStop(0, rgba(shade, 0.6)); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(x0 ? x0 - W * 0.22 : 0, 0, W * 0.22, H); }
+  // 봉제선: 패널 경계 (정면 패널은 가운데) · 양옆 박음질 점선 · 아래 테 박음질
+  for (let i = 0; i < n; i++) {
+    const x = (((W / 2 - pw / 2 + i * pw) % W) + W) % W;
+    g.fillStyle = seam; g.fillRect(x - 2.5, 0, 5, H);
+    g.setLineDash([7, 6]); g.strokeStyle = rgba(light, 0.9); g.lineWidth = 2; for (const o of [-9, 9]) { g.beginPath(); g.moveTo(x + o, H * 0.04); g.lineTo(x + o, H); g.stroke(); } g.setLineDash([]);
+  }
+  g.fillStyle = seam; g.fillRect(0, H - 34, W, 4);
+  // 앞 패치: 모서리 둥근 흰 직사각형 (아래 · 오른쪽 그늘 · 둘레 박음질) · 가로는 눌러서 (입으면 가로로 넓게 펴짐)
+  const cx = W / 2, cy = H * 0.62, ph = H * 0.4, kx = 0.36, pW = ph * 1.62 * kx;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  rr(cx - pW / 2 + 4, cy - ph / 2 + 8, pW, ph, 22); g.fillStyle = rgba(shade, 0.6); g.fill();
+  rr(cx - pW / 2, cy - ph / 2, pW, ph, 22); gr = g.createLinearGradient(0, cy - ph / 2, 0, cy + ph / 2); gr.addColorStop(0, patch); gr.addColorStop(0.75, patch); gr.addColorStop(1, patchShade); g.fillStyle = gr; g.fill();
+  g.setLineDash([8, 6]); g.strokeStyle = patchShade; g.lineWidth = 3; rr(cx - pW / 2 + 9, cy - ph / 2 + 12, pW - 18, ph - 24, 16); g.stroke(); g.setLineDash([]);
+  // 붓글씨 느낌 손글씨: 글자마다 살짝 기울고 높이가 다름 · 여러 번 겹쳐 찍어 가장자리가 거칠게 (붓 자국)
+  const chars = [...text], fs = ph * 0.6;
+  g.save(); g.translate(cx, cy); g.scale(kx, 1);
+  g.font = `900 ${fs}px "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const span = (pW / kx) * 0.86, step = span / chars.length;
+  chars.forEach((ch, i) => {
+    const x = -span / 2 + step * (i + 0.5), y = (i % 2 ? 1 : -1) * fs * 0.06, rot = (i % 2 ? 1 : -1) * 0.07 + (rnd(i, 7) - 0.5) * 0.06;
+    for (let k = 0; k < 9; k++) {
+      g.save(); g.translate(x + (rnd(i * 9 + k, 3) - 0.5) * fs * 0.05, y + (rnd(i * 9 + k, 4) - 0.5) * fs * 0.04); g.rotate(rot + (rnd(i * 9 + k, 5) - 0.5) * 0.03);
+      g.scale(step / fs * 1.02, 1.05);
+      g.fillStyle = rgba(ink, k ? 0.35 : 1); g.fillText(ch, 0, 0); g.restore();
+    }
+  });
+  g.restore();
+  // 뒤 (그림 양 끝 = 뒤 가운데): 사이즈 조절 구멍 (아래가 열린 반원 · 어두운 속) + 가로 밴드 (스냅 구멍)
+  for (const o of [0, W]) {
+    g.fillStyle = hex(shade, -30); g.beginPath(); g.ellipse(o, H, W * 0.055, H * 0.22, 0, Math.PI, 0); g.fill();
+    g.strokeStyle = seam; g.lineWidth = 6; g.beginPath(); g.ellipse(o, H, W * 0.058, H * 0.225, 0, Math.PI, 0); g.stroke();
+    g.fillStyle = shade; g.fillRect(o - W * 0.07, H * 0.86, W * 0.14, H * 0.07);
+    g.fillStyle = hex(shade, 12); g.fillRect(o - W * 0.07, H * 0.86, W * 0.14, 4);
+    for (let i = -3; i <= 3; i++) { g.fillStyle = hex(shade, -40); g.beginPath(); g.arc(o + i * W * 0.017, H * 0.895, 5, 0, TAU); g.fill(); }
+  }
+}
+
 export const JOBS = [
   { file: 'top-suspender-shirt-gray', frame: 'shirt', paint: suspenderShirt, opts: { base: '#f3efe4', fold: '#ddd7c8', ribbon: '#2b2b2b', strap: '#8b7f78', clip: '#c9b27a', hemTint: '#6e6a72' } },
   { file: 'top-suspender-shirt-navy', frame: 'shirt', paint: suspenderShirt, opts: { base: '#f3efe4', fold: '#ddd7c8', ribbon: '#2b2b2b', strap: '#8b7f78', clip: '#c9b27a', hemTint: '#1f2a5c' } },
@@ -774,6 +826,8 @@ export const JOBS = [
   { file: 'hat-beanie-black', paint: knitBeanie, opts: { base: '#2b2b2e' } },
   // 볼캡 앞면 문구: text 를 바꾸고 이 스크립트를 다시 돌리면 그림만 새로 그려짐
   { file: 'hat-cap-green', paint: ballCap, opts: { base: '#3f6b3b', letter: '#ede6d2', text: 'SEOUL' } },
+  // 침착 패치 캡 패치 문구: text 를 바꾸고 이 스크립트를 다시 돌리면 그림만 새로 그려짐
+  { file: 'hat-cap-chimchak-burgundy', paint: patchCap, opts: { base: '#8e2018', shade: '#6a160f', light: '#a83428', seam: '#5a100a', patch: '#ffffff', patchShade: '#e6e6e6', ink: '#1a1a1a', text: '침착' } },
   { file: 'socks-line-color', paint: lineSocks, opts: { base: '#a8a8ac', lines: [['#8a6fc4', -0.75, 0.12], ['#6fd1bd', -0.95, 0.1], ['#8a6fc4', -1.12, 0.08]] } },
   { file: 'shoes-hightop-khaki', paint: sneaker, opts: { base: '#8c8676', stitch: '#d8d2c2', eyelet: '#5a554a' } },
   { file: 'shoes-low-gray', paint: sneaker, opts: { base: '#bdbdbd', stitch: '#f2f2f2', eyelet: '#7a7a7a' } },
