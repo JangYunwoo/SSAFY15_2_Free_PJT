@@ -436,16 +436,16 @@ class CustomizationPostgresTest {
             b.equip("hat","cap_red",200); b.equip("faceAcc","glasses_round",200); b.equip("backAcc","backpack_yellow",200); b.equip("eyeItem","eyes_heart",200);
             b.equip("noseItem","eyes_heart",422);
             b.buy("hair_curly","hair",200); b.equip("hairItem","hair_curly",i%2==0?200:422);
-            b.buy("chair_wood","chair-a",200); b.buy("chair_wood","chair-b",200);
-            assertThat(b.state().path("inventory").path("chair_wood").asInt()).isEqualTo(2);
+            b.buy("birch_stump_stool","chair-a",200); b.buy("birch_stump_stool","chair-b",200);
+            assertThat(b.state().path("inventory").path("birch_stump_stool").asInt()).isEqualTo(2);
             var inventory=b.call("GET","/me/inventory",null,null,200).path("items");
-            assertThat(inventory.toString()).contains("chair_wood", "hoodie_yellow");
+            assertThat(inventory.toString()).contains("birch_stump_stool", "hoodie_yellow");
             long rev=b.state().path("revision").asLong();
-            var chairs=List.of(Map.of("itemId","chair_wood","x",0,"z",0,"rot",0),Map.of("itemId","chair_wood","x",1,"z",0,"rot",1));
-            b.call("PUT","/me/customization/house","unowned",Map.of("revision",rev,"items",List.of(Map.of("itemId","bed_pink","x",0,"z",0,"rot",0))),422);
+            var chairs=List.of(Map.of("itemId","birch_stump_stool","x",0,"z",0,"rot",0),Map.of("itemId","birch_stump_stool","x",1,"z",0,"rot",1));
+            b.call("PUT","/me/customization/house","unowned",Map.of("revision",rev,"items",List.of(Map.of("itemId","darkwood_wardrobe","x",0,"z",0,"rot",0))),422);
             b.call("PUT","/me/customization/house","overlap",Map.of("revision",rev,"items",List.of(chairs.get(0),chairs.get(0))),422);
-            b.call("PUT","/me/customization/house","quantity",Map.of("revision",rev,"items",List.of(chairs.get(0),chairs.get(1),Map.of("itemId","chair_wood","x",2,"z",0,"rot",0))),422);
-            b.call("PUT","/me/customization/house","wall",Map.of("revision",rev,"items",List.of(Map.of("itemId","chair_wood","x",4.5,"z",0,"rot",0))),422);
+            b.call("PUT","/me/customization/house","quantity",Map.of("revision",rev,"items",List.of(chairs.get(0),chairs.get(1),Map.of("itemId","birch_stump_stool","x",2,"z",0,"rot",0))),422);
+            b.call("PUT","/me/customization/house","wall",Map.of("revision",rev,"items",List.of(Map.of("itemId","birch_stump_stool","x",4.5,"z",0,"rot",0))),422);
             var saved=b.call("PUT","/me/customization/house","layout",Map.of("revision",rev,"items",chairs),200);
             assertThat(b.call("PUT","/me/customization/house","layout",Map.of("revision",rev,"items",chairs),200)).isEqualTo(saved);
             b.call("PUT","/me/customization/house","stale",Map.of("revision",rev,"items",chairs),409);
@@ -455,10 +455,10 @@ class CustomizationPostgresTest {
         }
         assertThat(users.get(0).state().path("house").size()).isEqualTo(2);
         var b=users.get(0); var tasks=new ArrayList<Callable<JsonNode>>();
-        for(int i=0;i<4;i++) tasks.add(()->b.buy("chair_wood","concurrent",200));
+        for(int i=0;i<4;i++) tasks.add(()->b.buy("birch_stump_stool","concurrent",200));
         try(var pool=Executors.newFixedThreadPool(4)) { for(var result:pool.invokeAll(tasks)) result.get(); }
-        assertThat(b.state().path("inventory").path("chair_wood").asInt()).isEqualTo(3);
-        assertThat(users.get(1).state().path("inventory").path("chair_wood").asInt()).isEqualTo(2);
+        assertThat(b.state().path("inventory").path("birch_stump_stool").asInt()).isEqualTo(3);
+        assertThat(users.get(1).state().path("inventory").path("birch_stump_stool").asInt()).isEqualTo(2);
         int debits=db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE'").param(b.player).query(Integer.class).single();
         assertThat(debits).isEqualTo(10);
     }

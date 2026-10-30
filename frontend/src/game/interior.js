@@ -303,14 +303,16 @@ export class Interior {
       this.rect(x - 0.55, x + 0.55, -0.6, 0.95);
     }
     // 화분 (입구 앞 통로는 비워 둠: 들어오자마자 막히지 않게)
-    const p = makeFurniture(ITEMS.plant_pot); p.position.set(3.9, 0, 2.7); S.add(p);
+    const p = makeFurniture(ITEMS.cherry_blossom_vase); p.position.set(3.9, 0, 2.7); S.add(p);
   }
   build_salon() {
     const S = this.scene;
     for (const sx of [-1, 1]) {
       const x = sx * 3.0;
       // 미용 의자 + 큰 거울 + 드라이어
-      const ch = makeFurniture({ style: 'chair', colors: ['#c3a6ff'], size: [0.7, 0.7] }); ch.position.set(x, 0, -0.6); ch.rotation.y = Math.PI; S.add(ch);
+      const ch = new THREE.Group(); ch.position.set(x, 0, -0.6); ch.rotation.y = Math.PI; S.add(ch);
+      box(0.62, 0.1, 0.62, '#c3a6ff', 0, 0.48, 0, ch); box(0.62, 0.62, 0.1, '#c3a6ff', 0, 0.82, -0.26, ch);
+      for (const [dx, dz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) box(0.08, 0.46, 0.08, '#a8743f', dx, 0.23, dz, ch);
       box(1.2, 1.6, 0.08, '#ffffff', x, 1.5, -HALF_Z - 0.12, S); box(1.05, 1.45, 0.06, '#e6f6ff', x, 1.5, -HALF_Z - 0.06, S);
       box(0.6, 0.06, 0.4, '#e9b98f', x, 1.0, -HALF_Z + 0.15, S);
       this.rect(x - 0.4, x + 0.4, -1.0, -0.2);
@@ -377,17 +379,19 @@ export class Interior {
     this.rect(3.35, 4.2, 1.95, 2.85);
   }
   build_furniture() {
-    const S = this.scene, list = Object.values(ITEMS).filter((it) => it.kind === 'furniture' && !it.flat);
-    // 진열: 양옆에 가구들
+    const S = this.scene;
+    // 진열: 양옆 벽에 논현 가구 (바닥 가구만 · 0.8배) · 가운데 앞 둘
+    const shown = ['darkwood_wardrobe', 'cream_sofa', 'lily_flower_stand', 'white_system_kitchen', 'iron_wood_bench', 'shell_fountain', 'log_armchair', 'oak_barrel'];
     const slots = [[-3.4, -1.2], [-3.4, 0.6], [-3.4, 2.2], [3.4, -1.2], [3.4, 0.6], [3.4, 2.2], [-1.6, 1.2], [1.6, 1.2]];
     slots.forEach(([x, z], i) => {
-      const it = list[i % list.length], g = makeFurniture(it);
+      const it = ITEMS[shown[i]], g = makeFurniture(it);
       g.position.set(x, 0, z); g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; if (Math.abs(x) < 2) g.rotation.y = 0;
       g.scale.setScalar(0.8); S.add(g);
       const [w, d] = it.size || [1, 1], hw = Math.max(w, d) * 0.4;
       this.rect(x - hw, x + hw, z - hw, z + hw);
     });
-    const rug = makeFurniture(ITEMS.rug_round); rug.position.set(0, 0, 0.3); S.add(rug);
+    // 천장에 행잉 화분 둘 (걷기는 막지 않음)
+    for (const x of [-1.6, 1.6]) { const g = makeFurniture(ITEMS.hanging_macrame_planter); g.position.set(x, 0, -0.4); S.add(g); }
   }
   build_home(owner) {
     const S = this.scene;

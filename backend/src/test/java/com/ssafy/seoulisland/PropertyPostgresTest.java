@@ -26,7 +26,7 @@ class PropertyPostgresTest {
     @Autowired JdbcClient db;
     @Autowired com.ssafy.seoulisland.property.ResidenceFloorSweep sweep;
     static final String PASSWORD="TestPassword123!";
-    static final String ALLOWANCE="{\"bed_pink\":1,\"chair_wood\":2,\"plant_pot\":1}";
+    static final String ALLOWANCE="{\"darkwood_wardrobe\":1,\"birch_stump_stool\":2,\"glass_terrarium\":1,\"hanging_terrarium\":1}";
 
     class User {
         final CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ALL);
@@ -435,16 +435,16 @@ class PropertyPostgresTest {
         UUID space=UUID.fromString(u.buy(parcel(1000),"home",201).path("spaceId").asText());
         var empty=u.call("GET","/spaces/"+space+"/placements",null,null,200);
         assertThat(empty.path("layoutVersion").asLong()).isZero();
-        assertThat(empty.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(2);
+        assertThat(empty.path("furnitureAllowance").path("birch_stump_stool").asInt()).isEqualTo(2);
 
-        var items=List.of(Map.of("itemId","bed_pink","x",-3.5,"z",-1.5,"rot",1),Map.of("itemId","chair_wood","x",1.25,"z",0.5,"rot",3),Map.of("itemId","chair_wood","x",2,"z",0.5,"rot",0));
+        var items=List.of(Map.of("itemId","darkwood_wardrobe","x",-3.5,"z",-1.5,"rot",1),Map.of("itemId","birch_stump_stool","x",1.25,"z",0.5,"rot",3),Map.of("itemId","birch_stump_stool","x",2.25,"z",0.5,"rot",0));
         var saved=u.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",0,"items",items),200);
         assertThat(saved.path("layoutVersion").asLong()).isEqualTo(1);
         assertThat(saved.path("items").size()).isEqualTo(3);
 
         u.reconnect();
         var restored=u.call("GET","/spaces/"+space+"/placements",null,null,200);
-        assertThat(restored.path("items").get(0).path("itemId").asText()).isEqualTo("bed_pink");
+        assertThat(restored.path("items").get(0).path("itemId").asText()).isEqualTo("darkwood_wardrobe");
         assertThat(restored.path("items").get(0).path("x").asDouble()).isEqualTo(-3.5);
         assertThat(restored.path("items").get(0).path("rot").asInt()).isEqualTo(1);
         assertThat(restored.path("items").get(1).path("x").asDouble()).isEqualTo(1.25);
@@ -454,14 +454,14 @@ class PropertyPostgresTest {
         String path="/spaces/"+space+"/placements";
         assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","tee","x",0,"z",0,"rot",0))),400).path("code").asText()).isEqualTo("INVALID_PLACEMENT");
         u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","nope","x",0,"z",0,"rot",0))),400);
-        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",9,"z",0,"rot",0))),400);
-        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",0,"z",3.5,"rot",0))),400);
-        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",0,"z",0,"rot",4))),400);
-        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",0,"z",0,"rot",0,"ownerId","x"))),400);
-        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","piano","x",0,"z",0,"rot",0))),422).path("code").asText()).isEqualTo("FURNITURE_NOT_OWNED");
-        var twoBeds=List.of(Map.of("itemId","bed_pink","x",-2,"z",0,"rot",0),Map.of("itemId","bed_pink","x",2,"z",0,"rot",0));
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","darkwood_wardrobe","x",9,"z",0,"rot",0))),400);
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","darkwood_wardrobe","x",0,"z",3.5,"rot",0))),400);
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","darkwood_wardrobe","x",0,"z",0,"rot",4))),400);
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","darkwood_wardrobe","x",0,"z",0,"rot",0,"ownerId","x"))),400);
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","white_toilet","x",0,"z",0,"rot",0))),422).path("code").asText()).isEqualTo("FURNITURE_NOT_OWNED");
+        var twoBeds=List.of(Map.of("itemId","darkwood_wardrobe","x",-2,"z",0,"rot",0),Map.of("itemId","darkwood_wardrobe","x",2,"z",0,"rot",0));
         u.call("PUT",path,null,Map.of("layoutVersion",1,"items",twoBeds),422);
-        var overlapping=List.of(Map.of("itemId","chair_wood","x",0,"z",0,"rot",0),Map.of("itemId","chair_wood","x",0,"z",0,"rot",0));
+        var overlapping=List.of(Map.of("itemId","birch_stump_stool","x",0,"z",0,"rot",0),Map.of("itemId","birch_stump_stool","x",0,"z",0,"rot",0));
         u.call("PUT",path,null,Map.of("layoutVersion",1,"items",overlapping),400);
         assertThat(u.call("GET",path,null,null,200)).isEqualTo(restored); // 거절된 저장은 아무것도 바꾸지 않음
 
@@ -472,33 +472,33 @@ class PropertyPostgresTest {
         User u=new User(); u.coins(5000);
         UUID first=UUID.fromString(u.buy(parcel(1000),"first-home",201).path("spaceId").asText());
         UUID second=UUID.fromString(u.buy(parcel(1000),"second-home",201).path("spaceId").asText());
-        String path="/furniture/sofa_mint/purchase";
+        String path="/furniture/cream_sofa/purchase";
         assertThat(u.call("POST",path,"no-price",Map.of("price",1),400).path("code").asText()).isEqualTo("INVALID_REQUEST");
         var bought=u.call("POST",path,"sofa-1",null,201);
-        assertThat(bought.path("price").asLong()).isEqualTo(980);
-        assertThat(bought.path("coinBalance").asLong()).isEqualTo(2020);
+        assertThat(bought.path("price").asLong()).isEqualTo(1300);
+        assertThat(bought.path("coinBalance").asLong()).isEqualTo(1700);
         assertThat(u.call("POST",path,"sofa-1",null,201)).isEqualTo(bought);
-        assertThat(u.balance()).isEqualTo(2020);
+        assertThat(u.balance()).isEqualTo(1700);
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE'",u.player)).isEqualTo(1);
 
         String firstPath="/spaces/"+first+"/placements", secondPath="/spaces/"+second+"/placements";
-        assertThat(u.call("GET",firstPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isEqualTo(1);
-        var sofa=List.of(Map.of("itemId","sofa_mint","x",0,"z",0,"rot",0));
+        assertThat(u.call("GET",firstPath,null,null,200).path("furnitureAllowance").path("cream_sofa").asInt()).isEqualTo(1);
+        var sofa=List.of(Map.of("itemId","cream_sofa","x",0,"z",0,"rot",0));
         u.call("PUT",firstPath,null,Map.of("layoutVersion",0,"items",sofa),200);
-        assertThat(u.call("GET",secondPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isZero();
+        assertThat(u.call("GET",secondPath,null,null,200).path("furnitureAllowance").path("cream_sofa").asInt()).isZero();
         assertThat(u.call("PUT",secondPath,null,Map.of("layoutVersion",0,"items",sofa),422).path("code").asText()).isEqualTo("FURNITURE_NOT_OWNED");
         u.call("PUT",firstPath,null,Map.of("layoutVersion",1,"items",List.of()),200);
-        assertThat(u.call("GET",secondPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isEqualTo(1);
+        assertThat(u.call("GET",secondPath,null,null,200).path("furnitureAllowance").path("cream_sofa").asInt()).isEqualTo(1);
         u.call("PUT",secondPath,null,Map.of("layoutVersion",0,"items",sofa),200);
         u.reconnect();
-        assertThat(u.call("GET",secondPath,null,null,200).path("items").get(0).path("itemId").asText()).isEqualTo("sofa_mint");
-        assertThat(u.call("GET",firstPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isZero();
+        assertThat(u.call("GET",secondPath,null,null,200).path("items").get(0).path("itemId").asText()).isEqualTo("cream_sofa");
+        assertThat(u.call("GET",firstPath,null,null,200).path("furnitureAllowance").path("cream_sofa").asInt()).isZero();
     }
 
     @Test void others_cannot_read_enter_or_modify_my_space() throws Exception {
         User owner=new User(), other=new User(); owner.coins(1000); other.coins(1000);
         UUID space=UUID.fromString(owner.buy(parcel(1000),"home",201).path("spaceId").asText());
-        owner.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",0,"items",List.of(Map.of("itemId","plant_pot","x",0,"z",0,"rot",0))),200);
+        owner.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",0,"items",List.of(Map.of("itemId","glass_terrarium","x",0,"z",0,"rot",0))),200);
         assertThat(other.call("GET","/spaces/"+space+"/placements",null,null,404).path("code").asText()).isEqualTo("SPACE_NOT_FOUND");
         other.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",1,"items",List.of()),404);
         other.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
@@ -624,13 +624,13 @@ class PropertyPostgresTest {
         User user=new User(); user.coins(10000);
         String first=user.buy(parcel(1500),"stock-home-1",201).path("spaceId").asText();
         String second=user.buy(parcel(1500),"stock-home-2",201).path("spaceId").asText();
-        user.call("POST","/me/customization/purchases","extra-chair",Map.of("itemId","chair_wood","count",1),200);
+        user.call("POST","/me/customization/purchases","extra-chair",Map.of("itemId","birch_stump_stool","count",1),200);
         var a=user.call("GET","/spaces/"+first+"/placements",null,null,200);
-        assertThat(a.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(3);
-        var chairs=List.of(Map.of("itemId","chair_wood","x",-1,"z",0,"rot",0),Map.of("itemId","chair_wood","x",0,"z",0,"rot",0),Map.of("itemId","chair_wood","x",1,"z",0,"rot",0));
+        assertThat(a.path("furnitureAllowance").path("birch_stump_stool").asInt()).isEqualTo(3);
+        var chairs=List.of(Map.of("itemId","birch_stump_stool","x",-1,"z",0,"rot",0),Map.of("itemId","birch_stump_stool","x",0,"z",0,"rot",0),Map.of("itemId","birch_stump_stool","x",1,"z",0,"rot",0));
         user.call("PUT","/spaces/"+first+"/placements",null,Map.of("layoutVersion",0,"items",chairs),200);
         var b=user.call("GET","/spaces/"+second+"/placements",null,null,200);
-        assertThat(b.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(2);
+        assertThat(b.path("furnitureAllowance").path("birch_stump_stool").asInt()).isEqualTo(2);
         user.call("PUT","/spaces/"+second+"/placements",null,Map.of("layoutVersion",0,"items",chairs),422);
         user.call("PUT","/spaces/"+first+"/placements",null,Map.of("layoutVersion",1,"items",List.of()),200);
         user.call("PUT","/spaces/"+second+"/placements",null,Map.of("layoutVersion",0,"items",chairs),200);

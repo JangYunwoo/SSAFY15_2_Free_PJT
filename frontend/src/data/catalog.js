@@ -17,8 +17,9 @@ export const ITEM_ICON = {
   pants: '👖', shorts: '🩳', skirt: '👗', straw: '👒', cap: '🧢', beanie: '🧶', bow: '🎀', crown: '🌼',
   racesuit: '🏁', helmet: '⛑️', trophy: '🏆',
   glasses: '👓', sunglasses: '🕶️', backpack: '🎒', scarf: '🧣',
-  sofa: '🛋️', table: '🟤', chair: '🪑', bed: '🛏️', lamp: '💡', shelf: '📚', plant: '🪴', rug: '⭕', tv: '📺', piano: '🎹', fridge: '🧊', cushion: '🟡',
 };
+// 가구 그림 (논현 가구점 · 가구 카드 썸네일): public/textures/furniture/<png>.png · scripts/paint-furniture-pngs.mjs 로 그림
+export const furnitureImage = (item) => (item?.png ? `${import.meta.env?.BASE_URL || '/'}textures/furniture/${item.png}.png` : null);
 
 // 텃밭 작물 · 규칙: 저장소 맨 위 shared/crops.json (백엔드 CropCatalog 와 같은 파일, 가격 기준은 서버)
 export const FARM_RULES = CROP_CATALOG.farm;

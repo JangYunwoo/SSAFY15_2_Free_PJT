@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
+import { furnitureImage } from '../data/catalog.js';
 import Portrait from './Portrait.jsx';
 import { normalizeLook, baseHair } from '../game/character.js';
 import FittingRoom from './FittingRoom.jsx';
@@ -84,7 +85,7 @@ function ItemShop({ engine, player, kind }) {
           setSelected(item.id);
           if (face) tryOn({ ...trial, [slot]: item.id });
           else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
-        }}>{WEAR.includes(slot) || slot === 'hairItem' ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{icons[slot]}</span>}<b>{item.name}</b><span>{item.price}냥</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
+        }}>{WEAR.includes(slot) || slot === 'hairItem' ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{furnitureImage(item) ? <img src={furnitureImage(item)} alt="" draggable={false} /> : icons[slot]}</span>}<b>{item.name}</b><span>{item.price}냥</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
       })}</div>
       {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>가진 아이템이 없어요. 상점에서 먼저 구매해 주세요.</p>}
       {slot === 'furniture' && selected && <FurniturePreview itemId={selected} />}

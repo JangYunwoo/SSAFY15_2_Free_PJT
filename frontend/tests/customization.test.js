@@ -16,34 +16,34 @@ const member = (id = 'A') => {
 test('server appearance, simultaneous accessories, inventory and layout survive a fresh session without local cosmetics', async () => {
   storage.clear();
   const server = { ...state(), look: { ...defaultLook(), top: 'hoodie_yellow', hat: 'cap_red', faceAcc: 'glasses_round', backAcc: 'backpack_yellow' },
-    inventory: { hoodie_yellow: 1, chair_wood: 2 }, house: [{ itemId: 'chair_wood', x: 0, z: 0, rot: 1 }] };
+    inventory: { hoodie_yellow: 1, birch_stump_stool: 2 }, house: [{ itemId: 'birch_stump_stool', x: 0, z: 0, rot: 1 }] };
   api.state = async () => structuredClone(server);
   const first = member(); await first.loadCustomization(); first.guest(); storage.clear();
   const second = member(); await second.loadCustomization();
   assert.deepEqual(second.data.look, server.look); assert.deepEqual(second.data.house, server.house);
-  assert.equal(second.data.inventory.chair_wood, 2);
+  assert.equal(second.data.inventory.birch_stump_stool, 2);
   assert.equal(storage.size, 0);
 });
 test('an uncertain purchase retries with the same key and uses fresh state instead of an old replay snapshot', async () => {
   api.state = async () => state(); const save = member(); await save.loadCustomization();
   const keys = [];
   api.buy = async (id, count, key) => { keys.push(key); if (keys.length === 1) throw Object.assign(new Error('network'), { status: 0 }); return { coins: 1 }; };
-  assert.equal((await save.buy('chair_wood')).ok, false);
-  api.state = async () => ({ ...state(), coins: 700, inventory: { chair_wood: 1 } });
-  assert.equal((await save.buy('chair_wood')).ok, true);
-  assert.equal(keys[0], keys[1]); assert.equal(save.data.coins, 700); assert.equal(save.data.inventory.chair_wood, 1);
+  assert.equal((await save.buy('birch_stump_stool')).ok, false);
+  api.state = async () => ({ ...state(), coins: 700, inventory: { birch_stump_stool: 1 } });
+  assert.equal((await save.buy('birch_stump_stool')).ok, true);
+  assert.equal(keys[0], keys[1]); assert.equal(save.data.coins, 700); assert.equal(save.data.inventory.birch_stump_stool, 1);
 });
 test('a late response cannot overwrite a different account', async () => {
   api.state = async () => state(); const save = member(); await save.loadCustomization();
   let resolve; api.buy = () => new Promise((r) => { resolve = r; });
-  const request = save.buy('chair_wood');
+  const request = save.buy('birch_stump_stool');
   save.adoptMember({ player: { id: 'B', nickname: 'B', coinBalance: 9 } }); resolve(state());
   assert.equal((await request).ok, false); assert.equal(save.playerId, 'B'); assert.equal(save.data.coins, 9);
 });
 test('failed house save keeps the last confirmed layout', async () => {
   api.state = async () => state(); const save = member(); await save.loadCustomization();
   api.house = async () => { throw Object.assign(new Error('overlap'), { status: 422 }); };
-  assert.equal((await save.saveHouse([{ itemId: 'chair_wood', x: 0, z: 0, rot: 0 }])).ok, false);
+  assert.equal((await save.saveHouse([{ itemId: 'birch_stump_stool', x: 0, z: 0, rot: 0 }])).ok, false);
   assert.deepEqual(save.data.house, []);
 });
 test('placement checks rotated footprints, overlaps, walls and entrance', () => {
