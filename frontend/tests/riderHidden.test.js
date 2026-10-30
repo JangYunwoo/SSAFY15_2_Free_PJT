@@ -14,6 +14,7 @@ globalThis.document ??= { createElement: node };
 globalThis.innerWidth ??= 800; globalThis.innerHeight ??= 600;
 const { Avatar } = await import('../src/game/character.js');
 const { Others } = await import('../src/game/others.js');
+const { ui } = await import('../src/game/ui.js');
 const { passengerSeat } = await import('../src/game/rideAlong.js');
 const { invalidateRacingTitles, racingTitleOf } = await import('../src/game/racingTitles.js');
 
@@ -245,6 +246,16 @@ test('remote: inside the casino, residents in the same casino are drawn in the r
   assert.equal(r().av.root.visible, false, 'another shop');
   step(pose(null, 'idle', 'shop:casino'));
   assert.equal(r().av.root.visible, false, 'on the island I do not see people inside the casino');
+});
+
+test('resident list identifies my shared interior instead of interpreting room coordinates as outdoor coordinates', () => {
+  const { others, step, pose } = setup();
+  others.where = (place, x, z) => place === 'shop:multicampus' ? '멀티캠퍼스 안' : `실외 ${x},${z}`;
+  step(pose(null, 'idle', 'shop:multicampus'), { room: 'shop:multicampus', scene: new THREE.Scene(), me: { x: 0, y: 0, z: 0 } });
+  assert.equal(ui.get().residents.find((r) => r.me).where, '멀티캠퍼스 안');
+  others.listT = 0;
+  step(pose(null), { me: { x: 2, y: 0, z: 3, place: 'world' } });
+  assert.equal(ui.get().residents.find((r) => r.me).where, '실외 2,3');
 });
 
 test('remote: in a building with floors (farm tower), only residents on the same floor are drawn', () => {

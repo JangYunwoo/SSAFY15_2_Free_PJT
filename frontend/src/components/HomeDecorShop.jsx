@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, houseStyle } from '../game/homeSites.js';
-import { HouseSwatch, StyleChips, ColorChips } from './RealtyShop.jsx';
+import { HouseSwatch, StyleChips, ColorChips, customSwatch } from './RealtyShop.jsx';
 import DECOR from '../../../shared/home-decor.json' with { type: 'json' };
 
 // 🎨 논현 홈데코 (논현 가구점 서쪽 길 건너 · 페인트공 코코에게 말 걸면 열림, ui.shop.kind 'homedecor')
-//  외관: 내 단독주택 모양 · 지붕 · 벽 색 (색칠비 shared/home-sites.json recolorFee · engine.recolorHome)
+//  외관: 내 단독주택 모양 · 지붕 · 벽 색 (색칠비 shared/home-sites.json recolorFee · engine.recolorHome) — 지은 뒤 외관 바꾸기는 여기서만 (부동산은 처음 지을 때 고르기 · 옮기기)
 //  벽지 · 바닥: 내 집을 고르고 → 추천 색 · 직접 고른 색 → 냥을 내고 칠하기 (shared/home-decor.json · engine.paintHome) — 기본으로 되돌리기는 무료
 //  값 · 소유는 서버가 정함. 결과 안내(토스트) · 냥 잔액은 engine(homeResult) 이 맞춤
 const num = (n) => (Number(n) || 0).toLocaleString();
@@ -70,7 +70,7 @@ function LookTab({ engine, player, house, reload }) {
     finally { setBusy(false); }
   };
   return <>
-    <p className="shop-desc">섬에 지은 내 단독주택의 모양 · 지붕 · 벽 색을 바꿔요. 한 번 바꿀 때 {num(fee)}냥이고, 섬의 모두가 새 모습을 봐요.</p>
+    <p className="shop-desc">섬에 지은 내 단독주택의 모양 · 지붕 · 벽 색을 바꿔요. [아무 색]을 누르면 원하는 색을 마음대로 고를 수 있어요. 한 번 바꿀 때 {num(fee)}냥이고, 섬의 모두가 새 모습을 봐요.</p>
     <div className="realty-row home-build">
       <HouseSwatch style={look.style} roof={look.roof} wall={look.wall} />
       <span className="realty-info">
@@ -127,9 +127,9 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
     <div className="shop-tabs decor-colors" role="radiogroup" aria-label={`${P.name} 색`}>
       {P.colors.map((c) => <button key={c.id} type="button" role="radio" aria-checked={pick === c.hex} title={c.name} aria-label={c.name}
         className={`chip${pick === c.hex ? ' on' : ''}`} disabled={busy} onClick={() => { sfx.click(); setColor(c.hex); }}><i style={{ background: c.hex }} /></button>)}
-      {/* 직접 고르기: 아무 색 (#rrggbb) — 추천 색이 아니면 그 색, 아니면 무지개 */}
-      <label className={`chip decor-custom${custom ? ' on' : ''}${busy ? ' off' : ''}`} title="직접 고르기">
-        <i style={{ background: custom ? pick : 'conic-gradient(#ff6b6b, #ffd166, #8fd694, #6ec6ff, #b39ddb, #ff6b6b)' }} />
+      {/* 직접 고르기: 아무 색 (#rrggbb) — 무지개 테 · 추천 색이 아니면 가운데가 그 색 */}
+      <label className={`chip decor-custom${custom ? ' on' : ''}${busy ? ' off' : ''}`} title="원하는 색 직접 고르기">
+        <i style={{ background: customSwatch(custom && pick) }} />아무 색
         <input type="color" aria-label={`${P.name} 색 직접 고르기`} value={hexOk(pick) ? pick : P.colors[0].hex} disabled={busy}
           onChange={(e) => setColor(e.target.value.toLowerCase())} />
       </label>
