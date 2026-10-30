@@ -1324,6 +1324,21 @@
       "slot": "hat"
     },
     {
+      "id": "cap_chimchak_patch",
+      "kind": "hat",
+      "name": "침착 패치 캡",
+      "price": 320,
+      "style": "cap",
+      "colors": [
+        "#8e2018",
+        "#ffffff",
+        "#ffffff"
+      ],
+      "crown": 1.3,
+      "png": "hat-cap-chimchak-burgundy",
+      "slot": "hat"
+    },
+    {
       "id": "socks_line_color",
       "kind": "legwear",
       "name": "컬러 라인 삭스",

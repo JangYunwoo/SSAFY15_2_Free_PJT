@@ -26,7 +26,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  *       욕설은 섬 채팅과 같은 사전으로 가린다.</li>
  *   <li>알리기: 받은 사람이 섬에 있으면 커밋 뒤 바로 메일 ({@link HomeGuestbookMail}), 없으면 다음에 섬에 들어올 때 {@link #deliver} 로 메일.
  *       mailed_at 으로 한 통에 메일 한 번만 (dedupeKey 도 같이).</li>
- *   <li>읽기: 집주인은 우체통에서 받은 방명록 전부, 손님은 그 집에 내가 넣은 방명록만.</li>
+ *   <li>읽기: 집주인이든 손님이든 지금 집주인이 이 집에서 받은 방명록 전부 (여러 사람이 남긴 것 모두 · 30통씩).</li>
  * </ul>
  */
 @Service
@@ -62,7 +62,7 @@ public class HomeGuestbookService {
                 .optional().orElseThrow(() -> new ApiProblem(404, "HOME_NOT_FOUND", "집을 찾을 수 없어요."));
     }
 
-    /** 우체통 열기: 집주인이면 받은 방명록, 손님이면 이 집에 내가 넣은 방명록 + 오늘 더 쓸 수 있는 수 */
+    /** 우체통 열기: 이 집이 받은 방명록 (누가 열든 같음) + 손님이면 오늘 더 쓸 수 있는 수 */
     @Transactional(readOnly = true)
     public Map<String, Object> view(UUID me, UUID propertyId, Long before) {
         Home h = home(propertyId);
@@ -71,24 +71,16 @@ public class HomeGuestbookService {
         r.put("propertyId", propertyId);
         r.put("ownerName", h.ownerName);
         r.put("mine", mine);
-        if (mine) {
-            List<Map<String, Object>> items = new ArrayList<>(db.sql("""
-                SELECT id, author_name, body, created_at FROM home_guestbook
-                WHERE owner_player_id = :me AND property_asset_id = :home AND (CAST(:before AS BIGINT) IS NULL OR id < :before)
-                ORDER BY id DESC LIMIT :limit
-                """).param("me", me).param("home", propertyId).param("before", before).param("limit", PAGE + 1)
-                    .query((rs, i) -> item(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant())).list());
-            boolean more = items.size() > PAGE;
-            r.put("items", more ? items.subList(0, PAGE) : items);
-            r.put("more", more);
-        } else {
-            r.put("items", db.sql("""
-                SELECT id, author_name, body, created_at FROM home_guestbook
-                WHERE author_player_id = ? AND property_asset_id = ? ORDER BY id DESC LIMIT 10
-                """).params(me, propertyId).query((rs, i) -> item(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant())).list());
-            r.put("more", false);
-            r.put("remaining", Math.max(0, PER_HOME_DAY - sentToday(me, propertyId)));
-        }
+        List<Map<String, Object>> items = new ArrayList<>(db.sql("""
+            SELECT id, author_name, body, created_at FROM home_guestbook
+            WHERE owner_player_id = :owner AND property_asset_id = :home AND (CAST(:before AS BIGINT) IS NULL OR id < :before)
+            ORDER BY id DESC LIMIT :limit
+            """).param("owner", h.owner).param("home", propertyId).param("before", before).param("limit", PAGE + 1)
+                .query((rs, i) -> item(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant())).list());
+        boolean more = items.size() > PAGE;
+        r.put("items", more ? items.subList(0, PAGE) : items);
+        r.put("more", more);
+        if (!mine) r.put("remaining", Math.max(0, PER_HOME_DAY - sentToday(me, propertyId)));
         r.put("maxLength", MAX_LENGTH);
         return r;
     }

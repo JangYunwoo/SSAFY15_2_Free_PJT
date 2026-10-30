@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { ui, toast } from './ui.js';
 import { sfx } from './sfx.js';
 import { coopApi } from '../api/coopApi.js';
-import { holdMoved, acceptSession, constructionView, panelView, promptBlocked, sitePrompt } from './coopRules.js';
+import { holdMoved, acceptSession, constructionView, panelView, promptBlocked } from './coopRules.js';
 import { ARENA_SITE, ARENA_ENTRY, buildCoopSiteExterior } from './coopSiteExterior.js';
 
 const SITE_POLL_MS = 8000;
@@ -160,7 +160,7 @@ export class CoopSites {
       if (who.mine) { sfx.click(); toast('공사 창은 화면 위쪽에 있어요'); return; }
       if (promptBlocked(site, who)) { sfx.miss(); return; }
       sfx.open();
-      try { this.setSession(await coopApi.join(it.siteId)); toast('참여했어요! 혼자 시작하거나 친구들과 함께 준비해 주세요'); }
+      try { this.setSession(await coopApi.join(it.siteId,!!it.team)); toast(it.team?'협동 공사에 참여했어요! 2~4명이 모여 모두 준비해 주세요':'참여했어요! 혼자 시작하거나 친구들과 함께 준비해 주세요'); }
       catch (e) { sfx.miss(); toast(e.message); this.refresh(); }
       return;
     }
@@ -200,7 +200,7 @@ export class CoopSites {
     // E 알약 문구 (현장 판 요약은 가끔 새로)
     for (const it of this.statics) {
       const site = this.sites.find((s) => s.siteId === it.siteId);
-      it.label = sitePrompt(site, { online: this.online, member: this.member, mine: this.mine(it.siteId) }, now + this.offset);
+      it.label = this.member ? `${site?.name||'서울아레나'} · 건설 게임 시작` : '건설 게임 · 로그인 필요';
     }
     if (performance.now() - this.lastPoll > SITE_POLL_MS && this.statics.some((it) => Math.hypot(it.x - pos.x, it.z - pos.z) < 15)) this.refresh();
     for (const site of this.sites) {

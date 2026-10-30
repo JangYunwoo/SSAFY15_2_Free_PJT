@@ -3399,10 +3399,13 @@ export class Avatar {
       add(h, cyl(1, 1, 28), c[1] || '#d0353a', 0, 0.33 * K + lift, 0, 0.416 * K, 0.1 * K, 0.416 * K);
     } else if (it.style === 'cap') {
       // 볼캡: 반구 몸통 + 앞 챙 · 그림 PNG 면 6쪽 패널 · 앞면 레터링 · 아이렛 (가운데 = 정면) · 챙은 조금 어둡게 앞으로 살짝 숙임
-      add(h, it.png ? uvShiftGeo('capCrown', halfSph(), 0.25) : halfSph(), it.png ? pngMat(it.png, c[0]) : c[0], 0, 2.6 + lift, -0.2, 5.6, 4.2, 5.6);
+      //  crown: 크라운 높이 배율 (트러커 캡 · 머리 맞춤은 볼캡 그대로) · colors[2]: 챙 아랫면 · 가장자리 (흰 테처럼 보임)
+      const ch = 4.2 * (it.crown || 1);
+      add(h, it.png ? uvShiftGeo('capCrown', halfSph(), 0.25) : halfSph(), it.png ? pngMat(it.png, c[0]) : c[0], 0, 2.6 + lift, -0.2, 5.6, ch, 5.6);
       const visor = add(h, cyl(1, 1, 20), it.png ? shade(c[0], -0.06) : c[0], 0, 2.7 + lift, 4.4, 3.4, 0.3, 2.6);
       if (it.png) visor.rotation.x = 0.12;
-      add(h, sph(6, 6), it.png ? shade(c[0], -0.08) : '#ffffff', 0, 6.8 + lift, -0.2, 0.6);
+      if (c[2]) { const under = add(h, cyl(1, 1, 20), c[2], 0, 2.6 + lift, 4.45, 3.5, 0.22, 2.7); under.rotation.x = visor.rotation.x; }
+      add(h, sph(6, 6), it.png ? shade(c[0], -0.08) : '#ffffff', 0, 2.6 + ch + lift, -0.2, 0.6);
     } else if (it.style === 'beanie') {
       add(h, halfSph(), c[0], 0, 2.2 + lift, -0.2, 5.7, 5.2, 5.7);
       add(h, cyl(1, 1, 22), c[0], 0, 2.4 + lift, -0.2, 5.8, 1.2, 5.8);

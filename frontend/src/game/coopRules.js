@@ -12,6 +12,11 @@ export function constructionView(state, now = Date.now()) {
     progress=state.phase==='ROOF'?.82+.18*Math.max(0,Math.min(1,state.roofProgress||0)):
       .82*Math.max(0,Math.min(1,state.assembled/Math.max(1,state.goal-1)));
   }
+  if(visible&&state.team&&state.buildStage&&progress<1){
+    const stops=[0,.1,.27,.45,.78,.82,1],stage=state.buildStage;
+    const i=Math.max(0,Math.min(5,stage.index));
+    progress=stops[i]+(stops[i+1]-stops[i])*Math.max(0,Math.min(1,stage.progress||0));
+  }
   return { progress, stage: Math.min(4, Math.floor(progress * 4)), complete: progress >= 1,
     ...(state?.skillGame&&state.phase==='ROOF'&&visible&&progress<1?{roofProgress:state.roofProgress||0}:{}),
     ...(state?.skillGame?{boosted:!!(visible&&state.phase==='ROOF'&&now<state.boostUntil&&progress<1)}:{}),
@@ -76,6 +81,7 @@ export function panelView(session, myId, offset, now = Date.now()) {
     sessionId: session.sessionId,
     siteId: session.siteId,
     status: session.status,
+    team:!!session.team,
     players,
     me,
     minPlayers: session.minPlayers,
