@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import { useUi } from '../game/ui.js';
+import { CUSTOM_ITEMS, slotItems } from '../data/customization.js';
+import { furnitureImage } from '../data/catalog.js';
+
+// 🏠 가구점 '내 집에 놓아 보기' (옷가게 피팅룸처럼): 게임 화면이 내 집을 본뜬 방으로 바뀌고, 여기서 고른 가구를 놓아 봄
+//  저장하지 않음 · 모자란 가구만 한 번에 사기 · 이대로 내 집에 놓기 (회원 집) · 탭을 닫거나 가게를 나가면 가게 화면으로
+const icon = (it) => <span className="item-icon">{furnitureImage(it) ? <img src={furnitureImage(it)} alt="" draggable={false} /> : '🪑'}</span>;
+
+export default function FurnitureTryRoom({ engine, player }) {
+  const st = useUi((s) => s.tryRoom);
+  const [message, setMessage] = useState('');
+  const [working, setWorking] = useState(false);
+  useEffect(() => { void engine.tryRoomOpen(); return () => engine.tryRoomClose(); }, [engine]);
+  const busy = working || player.customBusy;
+  const run = async (fn) => {
+    setMessage(''); setWorking(true);
+    try { const r = await fn(); if (r?.ok === false && r.message) setMessage(r.message); } finally { setWorking(false); }
+  };
+  if (!st || st.loading) return <p className="shop-desc">내 집을 불러오는 중…</p>;
+  if (st.error) return <div><p role="alert">{st.error}</p><button type="button" className="btn" onClick={() => engine.tryRoomOpen()}>다시 불러오기</button></div>;
+  const short = Math.max(0, st.cost - player.coins);
+  const placed = Object.fromEntries(st.rows.map((r) => [r.id, r]));
+
+  return <div className="fitting">
+    <p className="shop-desc">내 집에 가구를 놓아 보고, 모자란 가구만 한 번에 살 수 있어요. 놓아 본 배치는 저장되지 않아요.</p>
+    {st.homes.length > 1 && <label className="try-home">놓아 볼 집{' '}
+      <select value={st.spaceId || ''} disabled={busy} onChange={(e) => void engine.tryRoomOpen(e.target.value)}>
+        {st.homes.map((h) => <option key={h.spaceId} value={h.spaceId}>{h.name}</option>)}
+      </select></label>}
+    <p className="shop-hint">{st.placing
+      ? `${st.placing} 놓는 중 · WASD 또는 바닥 클릭으로 옮기기 · R 돌리기 · E 놓기 · Esc 그만 · Delete 빼기`
+      : '아래에서 가구를 누르면 방에 나타나요. 놓인 가구를 클릭하면 다시 옮길 수 있어요. WASD 로 방을 둘러봐요.'}</p>
+    <section className="fit-tried" aria-label="방에 놓인 가구">
+      <div className="fit-tried-head"><b>{st.name} · 놓인 가구 {st.rows.reduce((s, r) => s + r.count, 0)}개</b>
+        <button type="button" className="btn" disabled={!st.changed || busy} onClick={() => { setMessage(''); engine.tryRoomReset(); }}>처음으로</button></div>
+      {st.rows.length ? <ul>{st.rows.map((r) => <li key={r.id} className={r.need ? '' : 'own'}>
+        {icon(CUSTOM_ITEMS[r.id])}<span><b>{r.name} × {r.count}</b><small>{r.need ? `${r.need}개 모자람 · 개당 ${r.price.toLocaleString()}냥` : `가진 것으로 충분 (${r.have}개)`}</small></span>
+      </li>)}</ul> : <p className="shop-hint">아직 놓인 가구가 없어요.</p>}
+      <div className="fit-total">
+        <span>모자란 가구 {st.missing}개 · 합계 <i className="coin" /><b>{st.cost.toLocaleString()}</b>냥{short ? <em> · {short.toLocaleString()}냥 모자람</em> : null}</span>
+        <button type="button" className="btn green" disabled={!st.missing || !!short || busy} onClick={() => run(() => engine.tryRoomBuy())}>
+          모자란 가구 사기{st.cost ? ` · ${st.cost.toLocaleString()}냥` : ''}</button>
+        {st.spaceId && <button type="button" className="btn big green" disabled={!st.changed || !!st.placing || !!short || busy} onClick={() => run(() => engine.tryRoomApply())}>
+          {st.missing ? `사서 내 집에 그대로 놓기 · ${st.cost.toLocaleString()}냥` : '내 집에 그대로 놓기'}</button>}
+      </div>
+      {message && <p role="alert">{message}</p>}
+    </section>
+    <div className="item-grid">{slotItems('furniture').filter((it) => !it.reward || player.inventory[it.id]).map((it) => {
+      const r = placed[it.id];
+      return <button key={it.id} type="button" className={`item-card${st.placing === it.name ? ' sel' : ''}`} disabled={busy} onClick={() => { setMessage(''); engine.tryRoomPlace(it.id); }}>
+        {icon(it)}<b>{it.name}</b><span>{it.price}냥</span><em>{r ? `놓인 ${r.count}개` : ''}</em>
+      </button>;
+    })}</div>
+    <p aria-live="polite">{busy ? '서버에 저장하고 있어요…' : '구매 · 내 집에 놓기는 계정에 저장됩니다.'}</p>
+  </div>;
+}

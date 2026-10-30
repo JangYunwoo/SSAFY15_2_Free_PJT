@@ -19,13 +19,13 @@ test('uncertain construction retries reuse the same key and refresh server state
 
 test('visiting loads furniture but cannot save, purchase or queue changes to a friend home',async() => {
   let writes=0;
-  const h=new Housing({...base,enter:async() => ({canEdit:false,items:[{itemId:'chair_wood'}],layoutVersion:2}),
+  const h=new Housing({...base,enter:async() => ({canEdit:false,items:[{itemId:'birch_stump_stool'}],layoutVersion:2}),
     saveLayout:async() => { writes++; },purchaseFurniture:async() => { writes++; }},sources);
   const r=await h.enter('friend',{x:0,z:0,ry:0});
   assert.equal(r.items.length,1); assert.equal(h.canEdit,false);
   assert.equal((await h.saveChecked([])).ok,false);
   assert.equal((await h.save([])).ok,false);
-  assert.equal((await h.buyFurniture('chair_wood')).ok,false);
+  assert.equal((await h.buyFurniture('birch_stump_stool')).ok,false);
   assert.equal(writes,0); assert.equal(h.queued,null);
 });
 

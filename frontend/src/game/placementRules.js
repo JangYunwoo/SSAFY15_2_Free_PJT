@@ -1,16 +1,23 @@
 import { ITEMS } from '../data/catalog.js';
+import { layerOf, wallError } from './furnitureMount.js';
+
+// 예전 내 집 방 (서버 CustomizationService.validateLayout 과 같은 숫자)
+const ROOM = { minX: -4.6, maxX: 4.6, minZ: -3.6, maxZ: 3.6 };
 
 export function layoutError(layout) {
-  const boxes = [[-4.25, -2.75, -3.6, -2.7], [-0.9, 0.9, 2.5, 3.6]];
+  // 옷장 · 출입구는 모든 층을 막음 · 가구끼리는 같은 층(바닥 · 벽걸이 · 천장걸이)만 겹침을 봄
+  const fixed = [[-4.25, -2.75, -3.6, -2.7], [-0.9, 0.9, 2.5, 3.6]], boxes = [];
   for (const h of layout) {
     const item = ITEMS[h.itemId];
     if (!item || item.kind !== 'furniture') return '배치할 수 없는 가구예요.';
     if (![h.x, h.z].every(Number.isFinite) || !Number.isInteger(h.rot) || h.rot < 0 || h.rot > 3) return '가구 위치와 방향이 올바르지 않아요.';
     const [w, d] = h.rot % 2 ? [...item.size].reverse() : item.size;
     const b = [h.x - w / 2, h.x + w / 2, h.z - d / 2, h.z + d / 2];
-    if (b[0] < -4.6 || b[1] > 4.6 || b[2] < -3.6 || b[3] > 3.6) return '가구가 방 밖으로 나가요.';
-    if (boxes.some((o) => b[0] < o[1] - 0.001 && b[1] > o[0] + 0.001 && b[2] < o[3] - 0.001 && b[3] > o[2] + 0.001)) return '다른 가구나 옷장·출입구와 겹쳐요.';
-    boxes.push(b);
+    if (b[0] < ROOM.minX || b[1] > ROOM.maxX || b[2] < ROOM.minZ || b[3] > ROOM.maxZ) return '가구가 방 밖으로 나가요.';
+    const wall = wallError(item, h.x, h.z, h.rot, ROOM); if (wall) return wall;
+    const hit = (o) => b[0] < o[1] - 0.001 && b[1] > o[0] + 0.001 && b[2] < o[3] - 0.001 && b[3] > o[2] + 0.001;
+    if (fixed.some(hit) || boxes.some((o) => o.layer === layerOf(item) && hit(o))) return '다른 가구나 옷장·출입구와 겹쳐요.';
+    boxes.push(Object.assign(b, { layer: layerOf(item) }));
   }
   return null;
 }
