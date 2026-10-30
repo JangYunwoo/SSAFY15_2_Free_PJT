@@ -21,7 +21,7 @@ final class BattleBots {
         List<Point> out=new ArrayList<>();for(var p:BattleRules.DATA.path("map").path("environment").path(field))out.add(new Point(p.path("x").asDouble(),p.path("z").asDouble()));return List.copyOf(out);
     }
     static final class Brain {
-        long thinkAt,pathAt,seenAt,acquiredAt,upgradeAt,roamAt,coverUntil,holdUntil,peekUntil,peekAt,coverAt;
+        long thinkAt,pathAt,seenAt,acquiredAt,roamAt,coverUntil,holdUntil,peekUntil,peekAt,coverAt;
         long heardAt,heardUntil,hurtAt,retreatUntil,progressAt;
         UUID enemy,target;
         double lastX,lastZ,heardX,heardZ,hurtX,hurtZ,pressure,pressureAt;
@@ -83,7 +83,6 @@ final class BattleBots {
             case "gun" -> p.gun()==null||p.guns[1]==null||p.gun().magazine==0&&p.ammo.get(p.gun().category)==0;
             case "ammo" -> Arrays.stream(p.guns).anyMatch(g->g!=null&&item.category.equals(g.category))&&p.ammo.get(item.category)<BattleRules.stat(item.category,"maxAmmo");
             case "heal" -> p.heals<2;
-            case "chip" -> p.chips<2&&p.gun()!=null&&p.gun().mods.values().stream().mapToInt(Integer::intValue).sum()<4;
             default -> false;
         };
     }
@@ -145,14 +144,12 @@ final class BattleBots {
         var gun=p.gun();
         if(gun!=null&&gun.magazine==0&&p.ammo.get(gun.category)==0){int other=1-p.slot;var spare=p.guns[other];if(spare!=null&&(spare.magazine>0||p.ammo.get(spare.category)>0)){act(p,"slot",other,now);gun=p.gun();}}
         if(gun!=null&&gun.magazine==0&&p.ammo.get(gun.category)>0)act(p,"reload",-1,now);
-        if(rotate){if(p.upgradeUntil>0)match.cancelUpgrade(p);p.healUntil=0;b.cover=null;Point point=rotationGoal(p);goal(b,Mode.ROTATE,point.x,point.z);return;}
+        if(rotate){p.healUntil=0;b.cover=null;Point point=rotationGoal(p);goal(b,Mode.ROTATE,point.x,point.z);return;}
         if(gun!=null&&(BattleTelemetry.dry(p)||gun.magazine<BattleRules.stat(gun.category,"magazine")*.5&&p.ammo.get(gun.category)<BattleRules.stat(gun.category,"magazine")*.25)){
             var ammo=match.loot.stream().filter(i->i.type.equals("ammo")&&useful(p,i)&&Math.hypot(i.x-p.x,i.z-p.z)<18&&safeGoal(i.x,i.z,8)&&BattleMatch.visible(p.x,p.z,i.x,i.z)).min(Comparator.comparingDouble(i->Math.hypot(i.x-p.x,i.z-p.z))).orElse(null);
             if(ammo!=null){b.cover=null;goal(b,Mode.REARM,ammo.x,ammo.z);return;}
         }
         boolean recentHit=b.hurtAt>0&&now-b.hurtAt<2600;
-        if(p.upgradeUntil>0){if(threat!=null||recentHit)match.cancelUpgrade(p);else if(now>=b.upgradeAt)match.choose(p,p.upgradeToken,p.choices.getFirst(),now);}
-        else if(threat==null&&gun!=null&&p.chips>0&&gun.mods.values().stream().mapToInt(Integer::intValue).sum()<4){match.openUpgrade(p,now);b.upgradeAt=now+600;}
         if(p.healUntil>now){goal(b,Mode.HEAL,p.x,p.z);return;}
         boolean retreat=threat!=null&&(now<b.retreatUntil||p.hp<38||gun!=null&&gun.magazine==0||gun==null&&(recentHit||b.enemy!=null&&Math.hypot(threat.x-p.x,threat.z-p.z)<14));
         boolean combat=b.enemy!=null||recentHit||b.cover!=null&&b.target!=null&&now-b.seenAt<6000;
@@ -222,7 +219,7 @@ final class BattleBots {
         double yaw=sees?Math.atan2(aim[0]-p.x,p.z-aim[2])+b.aimError:memory!=null?Math.atan2(memory.x-p.x,p.z-memory.z):length>.1?Math.atan2(dx,-dz):p.yaw;
         long reacting=now-b.acquiredAt-profile().path("reactionMs").asLong();
         boolean exposed=b.mode==Mode.PEEK||b.mode==Mode.ENGAGE||b.mode==Mode.ROTATE,burst=b.mode==Mode.PEEK?now-b.peekAt<profile().path("burstMs").asLong():reacting>=0&&reacting%profile().path("burstPeriodMs").asLong()<profile().path("burstMs").asLong();
-        boolean fire=exposed&&burst&&sees&&gun!=null&&!healing&&p.upgradeUntil==0&&reacting>=0&&Math.hypot(enemy.x-p.x,enemy.z-p.z)<BattleRules.stat(gun.category,"range")*.9;
+        boolean fire=exposed&&burst&&sees&&gun!=null&&!healing&&reacting>=0&&Math.hypot(enemy.x-p.x,enemy.z-p.z)<BattleRules.stat(gun.category,"range")*.9;
         double pitch=sees?Math.atan2(aim[1]-BattleLocomotion.eye(p),Math.max(.1,Math.hypot(aim[0]-p.x,aim[2]-p.z))):0;
         match.input(p.id,p.lastSeq+1,dx*Math.cos(yaw)+dz*Math.sin(yaw),-dx*Math.sin(yaw)+dz*Math.cos(yaw),yaw,pitch-(gun!=null?BattleRules.stat(gun.category,"recoilPitch"):0),fire,now);
     }

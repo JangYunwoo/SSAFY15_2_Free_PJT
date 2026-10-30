@@ -64,10 +64,9 @@ final class BattleMatch {
         FireAim fireIntent;
         double lift,vaultReady;
         BattleLocomotion.Vault vault;
-        int slot,heals,chips,kills,placement,team;
-        long detachedAt,inputAt,lastSeq=-1,processedSeq=-1,reloadUntil,healUntil,upgradeUntil;
-        String socket,reloadGun,upgradeGun,upgradeToken;
-        List<String> choices=List.of();
+        int slot,heals,kills,placement,team;
+        long detachedAt,inputAt,lastSeq=-1,processedSeq=-1,reloadUntil,healUntil;
+        String socket,reloadGun;
         final ArrayDeque<Map<String,Object>> events=new ArrayDeque<>();
         final ArrayDeque<BattleDamageRecap.Entry> damageLog=new ArrayDeque<>();
         final BattleTelemetry telemetry=new BattleTelemetry();
@@ -152,7 +151,7 @@ final class BattleMatch {
                 placed=BattleRules.walkable(x,z);
             }
             if(!placed)continue;
-            String type=j%5==0?"gun":j%5==1?"heal":j%5==2?"chip":"ammo";
+            String type=j%4==0?"gun":j%4==1?"heal":"ammo";
             String category=new String[]{"pistol","rifle","shotgun"}[j%3];add(type,x,z,category,type.equals("ammo")?ammoPack(category):1);
         }
         phase="countdown";startsAt=now+3_000;lastStep=startsAt;rosterVersion++;
@@ -191,8 +190,6 @@ final class BattleMatch {
             case "drop" -> {if(p.gun()!=null){drop(p,p.slot);cancelGunAction(p);} }
             case "reload" -> {Gun g=p.gun();if(g!=null&&p.reloadUntil==0&&g.magazine<BattleRules.stat(g.category,"magazine")&&p.ammo.get(g.category)>0){p.fireIntent=null;p.healUntil=0;p.reloadGun=g.id;p.reloadUntil=now+Math.round(g.reload()*1000);} }
             case "heal" -> {if(p.hp<100&&p.heals>0&&p.healUntil==0){p.fireIntent=null;p.reloadUntil=0;p.healUntil=now+3_000;p.fire=false;} }
-            case "upgradeOpen" -> openUpgrade(p,now);
-            case "upgrade" -> choose(p,token,choice,now);
             default -> throw new IllegalArgumentException("알 수 없는 조작이에요");
         }
     }
@@ -206,7 +203,6 @@ final class BattleMatch {
                 int cap=(int)BattleRules.stat(it.gun.category,"maxAmmo");p.ammo.compute(it.gun.category,(k,v)->Math.min(cap,v+it.amount));rosterVersion++;}
             case "ammo" -> {int cap=(int)BattleRules.stat(it.category,"maxAmmo"),old=p.ammo.get(it.category);require(old<cap,"이 탄약은 가득 찼어요");int taken=Math.min(cap-old,it.amount);p.ammo.put(it.category,old+taken);it.amount-=taken;consumed=it.amount<=0;}
             case "heal" -> {require(p.heals<2,"회복 슬롯이 가득 찼어요");p.heals++;}
-            case "chip" -> {require(p.chips<6,"강화 칩이 가득 찼어요");p.chips++;}
             default -> throw new IllegalArgumentException("알 수 없는 아이템이에요");
         }
         if(consumed)loot.remove(it);p.event("pickup",it.type);
@@ -219,7 +215,7 @@ final class BattleMatch {
     }
     double[] dropPoint(Fighter p){if(BattleRules.walkable(p.x,p.z))return new double[]{p.x,p.z};for(double radius:new double[]{.8,1.6,2.4,3.2,4})for(int i=0;i<16;i++){double a=i*Math.PI/8,x=p.x+Math.cos(a)*radius,z=p.z+Math.sin(a)*radius;if(BattleRules.walkable(x,z))return new double[]{x,z};}return new double[]{p.x,p.z};}
     void dropReserve(Fighter p){double[] point=dropPoint(p);for(String category:List.of("pistol","rifle","shotgun")){int count=p.ammo.get(category);if(count>0){add("ammo",point[0],point[1],category,count);p.ammo.put(category,0);}}}
-    void cancelGunAction(Fighter p){p.fireIntent=null;p.reloadUntil=0;p.reloadGun=null;p.healUntil=0;p.fire=false;cancelUpgrade(p);}
+    void cancelGunAction(Fighter p){p.fireIntent=null;p.reloadUntil=0;p.reloadGun=null;p.healUntil=0;p.fire=false;}
     void planZones(){
         zoneCenters.clear();double x=0,z=0;
         for(JsonNode row:BattleRules.DATA.path("zone")){
@@ -248,25 +244,6 @@ final class BattleMatch {
             if(row.path("end").asDouble()*scale>=elapsed&&row.path("to").asDouble()<row.path("from").asDouble())return map("x",center[0],"z",center[1],"radius",row.path("to").asDouble()*scale,"in",Math.max(0,row.path("start").asDouble()*scale-elapsed));
         }
         return null;
-    }
-    void cancelUpgrade(Fighter p){p.upgradeUntil=0;p.upgradeToken=null;p.upgradeGun=null;p.choices=List.of();}
-    void openUpgrade(Fighter p,long now){
-        Gun g=p.gun();require(g!=null&&p.chips>0,"총과 강화 칩이 필요해요");
-        if(p.upgradeUntil>0)return;
-        p.choices=List.of("power","reload","stable").stream().filter(k->g.mods.getOrDefault(k,0)<2&&(g.mods.containsKey(k)||g.mods.size()<2)).toList();
-        require(!p.choices.isEmpty(),"이 총은 강화를 마쳤어요");
-        p.upgradeGun=g.id;p.upgradeToken=UUID.randomUUID().toString();p.upgradeUntil=now+8_000;p.fire=false;p.fireIntent=null;
-    }
-    void choose(Fighter p,String token,String choice,long now){
-        require(Objects.equals(token,p.upgradeToken)&&p.upgradeUntil>0,"이전 강화 선택은 만료됐어요");
-        if(now>=p.upgradeUntil){applyUpgrade(p,p.choices.getFirst());return;}
-        require(p.choices.contains(choice),"선택할 수 없는 강화예요");applyUpgrade(p,choice);
-    }
-    void applyUpgrade(Fighter p,String choice){
-        Gun g=p.gun();if(p.alive&&p.chips>0&&g!=null&&g.id.equals(p.upgradeGun)&&p.choices.contains(choice)){
-            g.mods.merge(choice,1,Integer::sum);p.telemetry.upgraded(elapsed,g,choice);p.chips--;p.event("upgrade","강화를 적용했어요");
-        }
-        cancelUpgrade(p);
     }
     synchronized void tick(long now){
         for(Fighter p:new ArrayList<>(players.values()))if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)leave(p.id,now);
@@ -306,9 +283,7 @@ final class BattleMatch {
         double[] center=zoneCenter();
         for(Fighter p:players.values())if(p.alive&&Math.hypot(p.x-center[0],p.z-center[1])>zone[0])hurt(p,zone[1]*dt,null);
         resolveDeaths(now);
-        // Death/ownership updates above invalidate an upgrade before automatic application.
-        for(Fighter p:players.values())if(p.alive&&p.upgradeUntil>0&&now>=p.upgradeUntil)applyUpgrade(p,p.choices.getFirst());
-        for(int at:new int[]{150,270})if(elapsed>=at*scale&&supplies.add(at)){for(int i=0;i<4;i++)add(i<2?"chip":"heal",(i-2)*2,8,"rifle",1);for(int i=0;i<3;i++){String category=new String[]{"pistol","rifle","shotgun"}[i];add("ammo",(i-1)*2,10,category,ammoPack(category));}visual("supply","x",0,"y",BattleTerrain.height(0,8),"z",8);}
+        for(int at:new int[]{150,270})if(elapsed>=at*scale&&supplies.add(at)){for(int i=0;i<4;i++)add("heal",(i-2)*2,8,"rifle",1);for(int i=0;i<3;i++){String category=new String[]{"pistol","rifle","shotgun"}[i];add("ammo",(i-1)*2,10,category,ammoPack(category));}visual("supply","x",0,"y",BattleTerrain.height(0,8),"z",8);}
         if(elapsed>=480*scale&&!phase.equals("finished"))finishAtLimit(now);
     }
     void shoot(Fighter p){
@@ -406,10 +381,9 @@ final class BattleMatch {
             Map<String,Object> row=map("id",p.id,"name",p.name,"team",p.team,"alive",p.alive,"bot",p.bot,"connected",p.connected(),"ready",p.ready,"reconnectMs",!p.connected()&&!p.left?Math.max(0,30_000-(now-p.detachedAt)):0,"visible",seen&&!p.left,"placement",p.placement);
             if(seen){row.putAll(map("x",p.x,"y",BattleTerrain.height(p.x,p.z),"z",p.z,"yaw",p.yaw,"pitch",p.pitch,"weapon",p.gun()==null?null:p.gun().view(),"reloadMs",Math.max(0,p.reloadUntil-now),"healMs",Math.max(0,p.healUntil-now)));}
             if(seen)row.putAll(map("crouched",p.crouched,"prone",p.prone,"sprinting",BattleLocomotion.sprint(p),"lift",p.lift,"vault",p.vault==null?null:p.vault.view()));
-            if(own||p.id.equals(eye.id))row.putAll(map("hp",p.hp,"guns",Arrays.stream(p.guns).map(g->g==null?null:g.view()).toList(),"slot",p.slot,"ammo",new LinkedHashMap<>(p.ammo),"heals",p.heals,"chips",p.chips,"kills",p.kills,"damage",Math.round(p.damage),"ack",p.processedSeq,"reloadMs",Math.max(0,p.reloadUntil-now),"healMs",Math.max(0,p.healUntil-now),"difficulty",difficulty));
+            if(own||p.id.equals(eye.id))row.putAll(map("hp",p.hp,"guns",Arrays.stream(p.guns).map(g->g==null?null:g.view()).toList(),"slot",p.slot,"ammo",new LinkedHashMap<>(p.ammo),"heals",p.heals,"kills",p.kills,"damage",Math.round(p.damage),"ack",p.processedSeq,"reloadMs",Math.max(0,p.reloadUntil-now),"healMs",Math.max(0,p.healUntil-now),"difficulty",difficulty));
             else if(teammate)row.put("hp",p.hp);
             if(practice&&!me.alive&&p==eye&&p.bot&&bots!=null)row.put("botIntent",bots.intent(p));
-            if(own)row.putAll(map("choices",p.choices,"upgradeToken",p.upgradeToken,"upgradeMs",Math.max(0,p.upgradeUntil-now)));
             if(roster)row.putAll(map("art",p.art,"look",p.look));rows.add(row);
         }
         List<Map<String,Object>> events=new ArrayList<>(me.events);me.events.clear();
