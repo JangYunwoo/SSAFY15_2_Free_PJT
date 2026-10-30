@@ -31,7 +31,7 @@ final class NpcPersonas {
         m.put("seoulstation", "서울역");
         m.put("ddp", "동대문디자인플라자");
         m.put("namsan", "남산");
-        m.put("museum", "국립중앙박물관");
+        m.put("namsan_cafe", "남산 카페");
         m.put("itaewon", "이태원");
         m.put("seoulforest", "서울숲");
         return m;
@@ -44,7 +44,7 @@ final class NpcPersonas {
             Map.entry("seoulstation", List.of("서울역")),
             Map.entry("ddp", List.of("동대문디자인플라자", "동대문", "디디피", "DDP", "ddp")),
             Map.entry("namsan", List.of("남산", "서울타워", "전망대")),
-            Map.entry("museum", List.of("박물관")),
+            Map.entry("namsan_cafe", List.of("남산 카페", "남산카페", "숲속 카페")),
             Map.entry("itaewon", List.of("이태원")),
             Map.entry("seoulforest", List.of("서울숲")));
 

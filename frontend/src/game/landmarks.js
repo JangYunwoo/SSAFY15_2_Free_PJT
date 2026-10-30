@@ -31,6 +31,7 @@ import { FOUNTAIN_RAINBOW } from './glowSpots.js';
 import { flowerGeometries } from './nature.js';
 import { buildGyeongdongMarket } from './gyeongdongMarket.js';
 import { buildItaewonFestival } from './itaewonFestival.js';
+import { buildNamsanCafe } from './namsanCafe.js';
 
 const RED = '#a8322d', RED_DOOR = '#8e2a26', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -439,15 +440,8 @@ const B = {
     mini('locks', '사랑의 자물쇠 찾기', -1.2, 2.7, -1.2, 3.3, 1.7);
     sign('N서울타워', '남산서울타워 (중구)', ['남산 꼭대기의 N서울타워예요.\n언덕길을 따라 걸어 올라왔죠?', '타워 서쪽 엘리베이터로 전망대에 오르면 서울이 한눈에!\n밤에 오르면 반짝이는 서울 야경이 펼쳐져요.', '울타리엔 사랑의 자물쇠가 주렁주렁.'], -2.8, 1.6);
   },
-  museum({ M, col, sign }) {
-    M.box(2.6, 1.5, 2.2, '#dcd3c3', -2.4, 0.75, 0); M.box(2.6, 1.5, 2.2, '#dcd3c3', 2.4, 0.75, 0);
-    M.box(7.6, 0.25, 2.4, '#cfc6b5', 0, 1.62, 0); // 열린 마당 위 지붕
-    for (let i = 0; i < 6; i++) M.box(0.04, 1.2, 0.04, '#b8ae9c', -3.6 + i * 0.4 + (i > 2 ? 5.2 : 0) - (i > 2 ? 1.2 : 0), 0.7, 1.11);
-    M.box(1.2, 0.8, 0.5, '#efe9dd', 0, 0.4, -0.8); // 계단
-    M.box(5.4, 0.05, 0.9, '#4fa8e0', 0, 0.03, 1.8); // 거울못
-    col(-3.75, -1.05, -1.15, 1.15); col(1.05, 3.75, -1.15, 1.15); col(-0.7, 0.7, -1.1, -0.5); col(-2.7, 2.7, 1.35, 2.25);
-    sign('국립중앙박물관', '국립중앙박물관 (용산구)', ['우리나라 최대의 박물관, 국립중앙박물관이에요.\n용산가족공원 바로 옆이에요.'], 0.9, -2.0, Math.PI);
-  },
+  // ── 용산구: 남산 숲속 카페 (옛 국립중앙박물관 자리) ── namsanCafe.js
+  namsan_cafe(ctx) { buildNamsanCafe(ctx); },
   //  서울숲 (14×19칸 · 배율 1.0 = 칸): 둘레는 빽빽한 나무 띠 (네 방향 숲 문) · 안쪽은 줄무늬 튤립 꽃밭 (가운데 십자 흙길 · 둘레 흙길)
   seoulforest({ sign, tree, l, M, add, world }) {
     const W = l.hw, H = l.hd, S = l.scale || 1, BELT = 2.4, RING = { x: W - BELT - 0.35, z: H - BELT - 0.35 }, PW = 0.45; // 나무 띠 두께 · 꽃밭 둘레 흙길 (가운데 선 · 반폭)
