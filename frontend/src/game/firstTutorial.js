@@ -26,7 +26,6 @@ export { SPEAKER, STATION_NAME, SKIP_NOTE, TALK_GOAL, ARRIVAL_SHOTS, TOUR_SHOTS,
 
 const ease = (k) => k * k * (3 - 2 * k);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const DIALOG_CHARS_PER_SECOND = 40;
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -53,7 +52,7 @@ export class TutorialDirector {
     this.actor = this.makeAvatar(env.look());
     this.guide = this.makeAvatar(RANGI.look);
     this.bang = bangSprite(); this.bang.visible = false; this.props.add(this.bang);
-    this.shots = []; this.i = 0; this.t = 0; this.lineShown = 0; this.cur = null;
+    this.shots = []; this.i = 0; this.t = 0; this.cur = null;
     this.st = this.stationInfo();
     this.actorAnim = {}; this.guideAnim = {};
   }
@@ -100,14 +99,9 @@ export class TutorialDirector {
   get shot() { return this.shots[this.i] || null; }
   get progress() { return this.cur ? clamp01(this.t / this.cur.secs) : 0; }
   get ready() { return !!this.cur && this.t >= this.cur.secs; }
-  get textReady() { return !!this.cur && this.lineShown >= this.cur.line.length; }
-  skipShot() {
-    if (!this.cur) return;
-    this.t = Math.max(0, this.cur.secs - 1e-6);
-    this.lineShown = this.cur.line.length;
-  }
+  skipShot() { this.t = this.cur ? Math.max(0, this.cur.secs - 1e-6) : 0; }
   advance() {
-    if (!this.ready || !this.textReady) return false;
+    if (!this.ready) return false;
     this.i++;
     if (this.i >= this.shots.length) { this.cur = null; return true; }
     this.setup();
@@ -138,7 +132,7 @@ export class TutorialDirector {
 
   setup() {
     const s = this.shot;
-    this.cur = s; this.t = 0; this.lineShown = 0;
+    this.cur = s; this.t = 0;
     if (!s) return;
     this.actorAnim = {}; this.guideAnim = {};
     this.clearProps();
@@ -408,7 +402,6 @@ export class TutorialDirector {
     if (!s) return true;
     const moving = !this.ready;
     this.t = Math.min(s.secs, this.t + dt); this.lastDt = dt;
-    this.lineShown = Math.min(s.line.length, this.lineShown + dt * DIALOG_CHARS_PER_SECOND);
     const u = clamp01(this.t / s.secs);
     if (moving) this[`tick_${s.id}`]?.(u, t);
     else if (this.sparkles) this.tickSparkles(dt);
