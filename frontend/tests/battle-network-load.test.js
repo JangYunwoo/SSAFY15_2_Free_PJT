@@ -7,8 +7,8 @@ import {
   validateBattleNetworkOptions,
 } from '../../tools/perf/battle-network.mjs';
 
-function users(visibility = 'private') {
-  return Array.from({ length: 8 }, (_, i) => ({ cookie: `cookie-${i}`, visibility }));
+function users(visibility = 'private', count = 8) {
+  return Array.from({ length: count }, (_, i) => ({ cookie: `cookie-${i}`, visibility }));
 }
 
 function apiWith({ failJoin = -1 } = {}) {
@@ -80,14 +80,18 @@ function socketServer({ failConnect = -1, failSendCookie = '', denyAfterStart = 
 }
 
 async function run(options = {}) {
-  const stats = createBattleNetworkStats(1);
+  const count = options.players ?? 8;
+  const gameMode = options.gameMode ?? 'solo';
+  const teamOnePlayers = options.teamOnePlayers ?? 0;
+  const stats = createBattleNetworkStats(1, count, gameMode, teamOnePlayers);
   const invalid = [];
   const apiState = apiWith(options);
   const server = socketServer(options);
   const intervals = immediateIntervals();
   await runBattleNetworkRoom({
-    index: 0, users: users(options.visibility), api: apiState.api, wsBase: 'ws://example.test', running: () => true,
+    index: 0, users: users(options.visibility, count), api: apiState.api, wsBase: 'ws://example.test', running: () => true,
     invalidate: (reason) => invalid.push(reason), stats, socketFactory: server.factory,
+    gameMode, teamOnePlayers,
     setEvery: intervals.setEvery, clearEvery: intervals.clearEvery,
   });
   return { stats, invalid, apiState, server };
@@ -116,6 +120,18 @@ test('public battle network room joins by room id', async () => {
   const joins = apiState.calls.filter((call) => call.path.endsWith('/join'));
   assert.equal(joins.length, 7);
   assert.ok(joins.every((call) => call.path === '/api/v1/survival/battle/rooms/room-1/join' && call.body.code === undefined));
+});
+
+test('team room supports 1v1, 2v2, and asymmetric 1v3 assignments', async () => {
+  for (const [players, teamOnePlayers] of [[2, 1], [4, 2], [4, 1]]) {
+    const { stats, invalid, apiState, server } = await run({ players, gameMode: 'team', teamOnePlayers });
+    assert.deepEqual(invalid, []);
+    assert.equal(stats.accounts, players);
+    assert.equal(stats.connectionsOpened, players);
+    assert.equal(apiState.calls[0].body.gameMode, 'team');
+    assert.deepEqual(server.sockets.map((socket) => socket.sent.find((message) => message.t === 'team')?.team),
+      Array.from({ length: players }, (_, index) => index < teamOnePlayers ? 1 : 2));
+  }
 });
 
 test('active-room denial recycles all clients without invalidating the run', async () => {
@@ -156,9 +172,12 @@ test('send failure invalidates run and closes all connections', async () => {
 });
 
 test('battle network options and input cover invalid and active paths', () => {
-  assert.doesNotThrow(() => validateBattleNetworkOptions(16, 'public'));
+  assert.doesNotThrow(() => validateBattleNetworkOptions(16, 'public', 2, 'team', 1));
   assert.throws(() => validateBattleNetworkOptions(17, 'public'), /0 to 16/);
   assert.throws(() => validateBattleNetworkOptions(1, 'friends'), /public or private/);
+  assert.throws(() => validateBattleNetworkOptions(1, 'public', 1), /2 to 8/);
+  assert.throws(() => validateBattleNetworkOptions(1, 'public', 4, 'squad'), /solo or team/);
+  assert.throws(() => validateBattleNetworkOptions(1, 'public', 4, 'team', 4), /at least one player/);
   const input = battleNetworkInput(120, 1_000);
   assert.equal(input.t, 'input');
   assert.equal(input.aim, true);
