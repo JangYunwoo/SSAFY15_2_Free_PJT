@@ -41,6 +41,7 @@ import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
 import ROADS from '../data/roads.json';
 import { snapShadowCenter } from './shadowSnap.js';
+import { insideArenaFlowerClearance } from './coopSiteLayout.js';
 
 // ============================================================
 //  동글스울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -920,12 +921,14 @@ export class World {
     //  30%: 하얀·연분홍 코스모스 · 70%: 빨강·노랑·분홍·크림 튤립
     const TULIP = ['#ff5b4c', '#ffcf3a', '#ff9db6', '#fff1cf'].map((c) => soft(c));
     const COSMOS = ['#ffffff', '#ffe0ea'].map((c) => soft(c));
-    this.flowerSpots = fpos; // 꽃 자리 (점검용 · tests/residences.test.js 와 같은 규칙을 화면에서 확인)
+    this.flowerSpots = fpos.filter(([x,z])=>!insideArenaFlowerClearance(x,z));
     const geo = flowerGeometries(), lo = flowerGeometries(true), pick = fpos.map(() => r());
     // 섬 전체 꽃(수만 송이 · 수백만 삼각형)을 매 프레임 다 그리지 않게 FLOWER_CELL 구역으로 나눠 가까운 구역만 그림
     //  (나무처럼 휘는 지평선 때문에 자동 컬링 대신 거리로 · update 의 treeMeshes 에서 켜고 끔)
     const cells = new Map();
     fpos.forEach((p, i) => {
+      // 이미 뽑은 난수와 원래 인덱스는 유지해 현장 밖 꽃·다른 소품의 배치를 바꾸지 않는다.
+      if(insideArenaFlowerClearance(p[0],p[1]))return;
       const key = `${Math.floor(p[0] / FLOWER_CELL)},${Math.floor(p[1] / FLOWER_CELL)}`;
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(i);
