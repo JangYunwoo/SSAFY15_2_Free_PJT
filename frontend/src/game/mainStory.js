@@ -130,8 +130,8 @@ const LIVELIHOODS = [
 
 const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['FIRST_DOODLE', '레미 벽 낙서'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
-  2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사']],
-  3: [['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '자동차 매장에서 선물 받기']],
+  2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사'], ['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매']],
+  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '자동차 매장에서 선물 받기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
   5: [['CREATE_2D_DESIGN', '2D 그림 완성'], ['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['CLUE_JAMSIL', '석촌호수 러버덕 보기'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
@@ -141,12 +141,12 @@ const CHAPTER_TASKS = {
 const PHASE_COMPLETION = {
   1: {
     title: '1단계 · 서울 상경 완료!',
-    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 새 동네까지 직접 찾아냈네!', '이거 정착 지원금이야. 내가 섬 관리소에 말해 놨어.', '이제 돈 벌어야지? 농부의마켓 청과상 보리가 일손 구한대!'],
+    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 새 동네까지 직접 찾아냈네!', '자동이동이 해금됐어! 지도에서 목적지를 고르면 바로 이동할 수 있어.', '이거 정착 지원금이야. 내가 섬 관리소에 말해 놨어.', '이제 돈 벌어야지? 농부의마켓 청과상 보리가 일손 구한대!'],
     next: '2단계 · 먹고살기',
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 냥을 벌어 보자.',
-    unlocks: ['이동·레이싱', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
+    unlocks: ['자동이동 · 지도 목적지로 바로 이동', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
   },
-  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고 씨앗까지 심었다고?? 너 서울 체질이다 ㅋㅋ', '오늘은 푹 자고, 다음엔 보리 누나랑 수확해! 그 뒤에 내가 진짜 재밌는 걸 준비해 놨어 ㅋㅋ'], next: '3단계 · 첫 자동차', nextDescription: '보리와 첫 작물을 수확해 농부의마켓에 판 뒤, 두 발 레이스와 직접 그린 자동차에 도전하자.', unlocks: [] },
+  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고, 직접 키운 작물까지 팔았다고?? 너 서울 체질이다 ㅋㅋ', '이제 내가 준비한 두 발 레이스부터 시작해 보자!'], next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 완주하고 직접 그린 자동차를 만들어 운전하자.', unlocks: [] },
   3: { title: '3단계 · 첫 자동차 완료!', phone: ['면허 따고 첫 레이스까지 완주했다며? 네가 그린 차 진짜 멋지더라 ㅋㅋ', '이제 차도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
   4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '다음은 네 작품 차례야. 직접 그린 그림을 진짜 작품으로 만들어 보자!'], next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
   5: { title: '5단계 · 창작자 성장 완료!', phone: ['네 작품 봤어 ㅋㅋ 이제 진짜 작가네!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 구경', nextDescription: '모은 단서를 조합하고 석촌호수의 러버덕을 한 번 보자.', unlocks: [] },

@@ -249,9 +249,10 @@ public class MainStoryService {
 
     private List<String> unlockedContent(UUID playerId, Row row, boolean everything) {
         if (!admins.isActiveAdminPlayer(playerId)) {
-            List<String> result = unlockedContent(row);
+            List<String> result = new ArrayList<>(unlockedContent(row));
+            if (!result.contains(StoryAccessGate.GARAGE) && ownsF1(playerId)) result.add(StoryAccessGate.GARAGE);
             // 메인 스토리 전 계정: 원래 쓰던 자동 이동 · 차고는 그대로 (콘텐츠 등급 잠금과 같은 예외)
-            if (!everything) return result;
+            if (!everything) return List.copyOf(result);
             List<String> legacy = new ArrayList<>(result);
             for (String code : List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE)) if (!legacy.contains(code)) legacy.add(code);
             return List.copyOf(legacy);
@@ -259,6 +260,14 @@ public class MainStoryService {
         return List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE, "MAIN_STORY", "KIMSSAFY", "MAP", "FISHING", "FARMING", "DELIVERY", "MINIGAMES",
                 "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE", "NPC_INVITES",
                 "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
+    }
+
+    private boolean ownsF1(UUID playerId) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id=a.id
+                               WHERE a.owner_player_id=? AND a.asset_type='VEHICLE'
+                                 AND a.lifecycle_status='ACTIVE' AND vi.model_code='racing-f1')
+                """).param(playerId).query(Boolean.class).single();
     }
 
     /** 지금 임무가 요구하는 잠긴 콘텐츠 + 진행 중인 숨은 미션(강원 아일랜드 777 슬롯 → 카지노). */

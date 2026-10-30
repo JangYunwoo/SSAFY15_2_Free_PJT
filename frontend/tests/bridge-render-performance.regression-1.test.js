@@ -22,7 +22,11 @@ test('large bridges are separate cullable meshes and thin details skip the shado
   assert.ok(world.bridgeMeshes?.length >= names.size * 2, 'deck and detail meshes are registered per bridge');
   for (const name of names) {
     const meshes = world.bridgeMeshes.filter((mesh) => mesh.userData.bridgeName === name);
-    assert.ok(meshes.some((mesh) => mesh.userData.bridgePart === 'deck'), `${name}: separate deck mesh`);
+    const deck = meshes.find((mesh) => mesh.userData.bridgePart === 'deck');
+    assert.ok(deck, `${name}: separate deck mesh`);
+    assert.equal(deck.userData.shadowSet, true, `${name}: deck shadow scan is disabled`);
+    assert.equal(deck.castShadow, false, `${name}: large deck skips the shadow-map draw`);
+    assert.equal(deck.receiveShadow, true, `${name}: deck still receives scene shadows`);
     const detail = meshes.find((mesh) => mesh.userData.bridgePart === 'detail');
     assert.ok(detail, `${name}: separate detail mesh`);
     assert.equal(detail.userData.shadowSet, true, `${name}: detail shadow scan is disabled`);

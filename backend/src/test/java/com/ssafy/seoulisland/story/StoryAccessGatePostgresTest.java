@@ -16,6 +16,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.racing.league.RacingRewardService;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /** 메인 스토리 이동 · 차고 잠금: 자동 이동은 1단계 뒤, 기본 차(차고)는 3단계 CREATE_FIRST_VEHICLE 부터. */
@@ -26,6 +27,7 @@ class StoryAccessGatePostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MainStoryService story;
     @Autowired StoryAccessGate gate;
+    @Autowired RacingRewardService racingRewards;
     private UUID playerId;
 
     @BeforeEach
@@ -79,6 +81,14 @@ class StoryAccessGatePostgresTest {
         moveTo(3, "CREATE_FIRST_VEHICLE");
         assertThatCode(() -> gate.requireGarage(playerId)).doesNotThrowAnyException();
         assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.GARAGE, StoryAccessGate.AUTO_MOVE);
+    }
+
+    @Test
+    void anAdminGrantedF1OpensTheGarageImmediately() {
+        assertThatThrownBy(() -> gate.requireGarage(playerId)).isInstanceOf(ApiV1Exception.class);
+        assertThat(racingRewards.grantOperatorF1(playerId)).isTrue();
+        assertThatCode(() -> gate.requireGarage(playerId)).doesNotThrowAnyException();
+        assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.GARAGE);
     }
 
     @Test
