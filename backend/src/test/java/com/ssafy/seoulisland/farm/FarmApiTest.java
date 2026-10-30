@@ -361,25 +361,25 @@ class FarmApiTest {
     }
 
     @Test
-    void expanding_costs_400_800_1200_1600_and_stops_at_twelve_plots() throws Exception {
+    void expanding_costs_400_to_2400_and_stops_at_sixteen_plots() throws Exception {
         var u = new User();
         u.coins(10_000);
         UUID farm = u.buyFarm();
-        long[] prices = {400, 800, 1200, 1600};
+        long[] prices = {400, 800, 1200, 1600, 2000, 2400};
         for (int i = 0; i < prices.length; i++) {
             var r = u.call("POST", "/me/farms/" + farm + "/expand", key(), null, 200);
             assertThat(r.path("price").asLong()).isEqualTo(prices[i]);
             assertThat(r.path("farm").path("plotCount").asInt()).isEqualTo(6 + 2 * i);
         }
-        assertThat(u.balance()).isEqualTo(10_000 - 500 - 4000);
+        assertThat(u.balance()).isEqualTo(10_000 - 500 - 8400);
         var full = u.farm(farm);
-        assertThat(full.path("plots")).hasSize(12);
+        assertThat(full.path("plots")).hasSize(16);
         assertThat(full.path("expandPrice").isNull()).isTrue();
         u.fails("POST", "/me/farms/" + farm + "/expand", null, 409, "FARM_MAX_PLOTS");
-        assertThat(db.sql("SELECT count(*) FROM farm_plots WHERE property_asset_id=?").param(farm).query(Long.class).single()).isEqualTo(12);
+        assertThat(db.sql("SELECT count(*) FROM farm_plots WHERE property_asset_id=?").param(farm).query(Long.class).single()).isEqualTo(16);
         // 넓힌 칸에도 심을 수 있다
         u.seeds("LETTUCE", 1, 200);
-        u.plant(farm, 11, "LETTUCE", 200);
+        u.plant(farm, 15, "LETTUCE", 200);
     }
 
     @Test

@@ -87,16 +87,18 @@ class CropCatalogTest {
         assertThat(real().itemDefinition("CROP_GOLDEN_STRAWBERRY").cropCode()).isEqualTo("STRAWBERRY");
     }
 
-    @Test void expansion_costs_400_800_1200_1600_and_stops_at_twelve_plots() throws Exception {
+    @Test void expansion_costs_400_to_2400_and_stops_at_sixteen_plots() throws Exception {
         var r = real().rules();
         assertThat(r.basePlots()).isEqualTo(4);
         assertThat(r.expandPrice(4)).isEqualTo(400);
         assertThat(r.expandPrice(6)).isEqualTo(800);
         assertThat(r.expandPrice(8)).isEqualTo(1200);
         assertThat(r.expandPrice(10)).isEqualTo(1600);
-        assertThat(r.canExpand(10)).isTrue();
-        assertThat(r.canExpand(12)).isFalse();
-        assertThatThrownBy(() -> r.expandPrice(12)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(r.expandPrice(12)).isEqualTo(2000);
+        assertThat(r.expandPrice(14)).isEqualTo(2400);
+        assertThat(r.canExpand(14)).isTrue();
+        assertThat(r.canExpand(16)).isFalse();
+        assertThatThrownBy(() -> r.expandPrice(16)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test void farm_tower_lots_fill_sixteen_per_floor_from_the_bottom() throws Exception {
@@ -145,9 +147,9 @@ class CropCatalogTest {
         assertInvalid(root, "아이템 코드 형식");
         root = copy(); lettuce(root).remove("name");
         assertInvalid(root, "name");
-        root = copy(); ((ObjectNode) root.path("farm")).put("maxPlots", 14);
+        root = copy(); ((ObjectNode) root.path("farm")).put("maxPlots", 18);
         assertInvalid(root, "maxPlots");
-        root = copy(); ((ObjectNode) root.path("farm")).put("expandStep", 3);
+        root = copy(); ((ObjectNode) root.path("farm")).put("expandStep", 5);
         assertInvalid(root, "expandStep");
         root = copy(); ((ObjectNode) root.path("farm")).put("expandPriceUnit", 0);
         assertInvalid(root, "expandPriceUnit");
