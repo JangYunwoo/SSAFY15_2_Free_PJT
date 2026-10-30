@@ -245,9 +245,9 @@ class AdminMainStoryApiTest {
                 Integer.class, target.playerId())).isZero();
     }
 
-    // Value: protects=Old discoveries cannot complete chapter 6 and revisits can qualify; fails_when=the restart cutoff is ignored or rediscovery stays permanently deduplicated; why_new=chapter 6 uses durable discovery rows unlike economic evidence; seam=none; no_claim=NPC reveal stands in for physical revisit
+    // Value: protects=Chapter 6 restart ignores old discoveries and still requires viewing the rubber duck; fails_when=the restart cutoff is ignored or revisits bypass the final landmark; why_new=chapter 6 completion moved from discovery count to the rubber-duck interaction; seam=none; no_claim=NPC reveal stands in for physical revisit
     @Test
-    void chapterSixRequiresDiscoveriesAfterRestartAndAllowsRevisits() {
+    void chapterSixRestartRequiresViewingTheRubberDuck() {
         Who admin = fx().admin();
         Who target = fx().member();
         prepareAtChapterSix(target.playerId());
@@ -262,17 +262,20 @@ class AdminMainStoryApiTest {
                 "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
                 Map.of("chapter", 6, "reason", "6차 탐험 기준 시각 검증"));
         assertThat(restarted.status()).isEqualTo(200);
-        jdbc.update("""
-                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code)
-                VALUES (?,1,6,'COMBINE_CLUES')
-                """, target.playerId());
+        storyProgression.combineClues(target.playerId());
 
         storyProgression.reconcile(target.playerId());
         assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
                 String.class, target.playerId())).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("CLUE_JAMSIL");
 
         places.forEach(place -> placeDiscovery.revealFromNpc(target.playerId(), place, "qa-revisit"));
         storyProgression.reconcile(target.playerId());
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("ACTIVE");
+
+        storyProgression.viewedRubberDuck(target.playerId());
         assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
                 String.class, target.playerId())).isEqualTo("COMPLETED");
     }
