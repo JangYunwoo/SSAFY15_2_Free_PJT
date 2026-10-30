@@ -44,6 +44,9 @@ body:has(.battle-history-r1) #miniHud>:is(.mini-top,.hud-hint),body:has(.battle-
 .battle-round-art-empty p { margin:6px 0; color:var(--sub); font:.9em/1.65 'Gowun Dodum',sans-serif; }
 .battle-result-summary { min-width:0; padding:22px; border:1px solid var(--line); border-radius:22px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:var(--chip); }
 .battle-round-standing { display:grid; place-items:center; min-width:2.8em; min-height:2.8em; padding:.2em; border:3px double #a7783c; border-radius:50%; background:#ffe2a1; color:#785028; font-size:1.75em; }
+.battle-round-outcome { display:grid; justify-items:center; }
+.battle-round-winner { margin:14px 0 0; padding:7px 12px; border-radius:999px; background:#dff0d8; color:#315f35; font-size:1.25em; text-align:center; }
+.battle-round-winner-names { margin:6px 0 0; color:var(--sub); font:.82em/1.5 'Gowun Dodum',sans-serif; text-align:center; }
 .battle-result-summary h3 { margin:16px 0; font-size:1.6em; line-height:1.35; text-align:center; }
 .battle-round-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:12px; margin:0; }
 .battle-round-stats>div { min-width:0; text-align:center; }

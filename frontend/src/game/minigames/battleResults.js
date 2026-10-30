@@ -1,4 +1,15 @@
 import {battleCategory} from './battleModel.js';
+const teamName=team=>Number(team)===1?'블루팀':Number(team)===2?'레드팀':`${team}팀`;
+export function battleWinnerPresentation(room){
+ const winners=(room?.players||[]).filter(player=>player.placement===1);
+ if(room?.phase!=='finished'||!winners.length)return null;
+ if(room.gameMode==='team'){
+  const teams=[...new Set(winners.map(player=>player.team).filter(Boolean))],names=winners.map(player=>player.name).filter(Boolean);
+  return {title:teams.length===1?`${teamName(teams[0])} 우승`:`공동 우승 · ${teams.map(teamName).join(', ')}`,names};
+ }
+ const names=winners.map(player=>player.name).filter(Boolean);
+ return {title:names.length===1?`${names[0]} 우승`:`공동 우승 · ${names.join(', ')}`,names};
+}
 export function battleRoundPresentation(room,me){
  const finished=room.phase==='finished',survivors=room.players.filter(p=>p.alive).length;
  return {finished,canSpectate:!finished&&room.phase==='playing'&&!me.alive&&survivors>0,

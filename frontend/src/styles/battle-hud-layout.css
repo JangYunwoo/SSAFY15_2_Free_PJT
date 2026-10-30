@@ -44,7 +44,7 @@ body:has(.battle-hud) .battle-launcher,
 body:has(.battle-hud) #miniHud > .mini-top,
 body:has(.battle-hud) #miniHud > .hud-hint,
 body:has(.battle-hud) #quitMini { display: none; }
-.battle-hud[data-hud-layout] :is(.battle-top,.battle-spectator,.battle-health,.battle-inventory,.battle-pickup,.battle-zone-label,.battle-compass,.battle-feedback,.battle-first-guide,.battle-controls-hint,.battle-audio-caption,.battle-motion-status,.battle-connection) {
+.battle-hud[data-hud-layout] :is(.battle-top,.battle-spectator,.battle-kill-feed>li,.battle-health,.battle-inventory,.battle-pickup,.battle-zone-label,.battle-compass,.battle-feedback,.battle-first-guide,.battle-controls-hint,.battle-audio-caption,.battle-motion-status,.battle-connection) {
   background: var(--panel); color: var(--fg); border: 1px solid var(--line);
   border-radius: 20px; box-shadow: 0 3px 10px #6b4f2e20; text-shadow: none;
 }
@@ -54,6 +54,9 @@ body:has(.battle-hud) #quitMini { display: none; }
 }
 .battle-hud[data-hud-layout] .battle-spectator { position:absolute; z-index:6; left:50%; top:calc(var(--hud-top) + 52px); transform:translateX(-50%); width:max-content; max-width:min(70%,560px); padding:8px 16px; border:3px solid var(--battle-spectator-color); text-align:center; }
 .battle-hud[data-hud-layout] .battle-spectator:empty { display:none; }
+.battle-hud[data-hud-layout] .battle-kill-feed { position:absolute; z-index:5; left:50%; top:calc(var(--hud-top) + 52px); transform:translateX(-50%); display:grid; gap:6px; width:min(380px,52%); margin:0; padding:0; list-style:none; }
+.battle-hud[data-hud-layout] .battle-kill-feed>li { padding:7px 12px; border-left:4px solid #d05f55; border-radius:12px; font:.8em/1.45 'Gowun Dodum',sans-serif; text-align:center; }
+.battle-hud[data-spectator-team]:not([data-spectator-team='']) .battle-kill-feed { top:calc(var(--hud-top) + 104px); }
 .battle-hud[data-hud-layout] .battle-minimap {
   left: var(--hud-map-left); right: var(--hud-map-right); top: var(--hud-top);
   width: var(--hud-map-size); height: var(--hud-map-size);

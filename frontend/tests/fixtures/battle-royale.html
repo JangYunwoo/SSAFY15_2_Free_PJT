@@ -20,7 +20,8 @@ async function select(state){
  game.editor?.dispose();game.editor=null;game.client=client();game.connection='online';game.firstPerson=false;game.localMenu=false;game.resultKey=null;
  const room=frame();
  if(state!=='empty'){const me=room.players[0];me.hp=65;me.weapon={id:'g1',category:'rifle',magazine:18};me.guns=[me.weapon,null];me.ammo.rifle=72;me.heals=1;room.elapsed=180;room.zone=[33.75,7,45];room.zoneCenter=[4,-6];room.nextZone={x:12,z:4,radius:16.5,in:45};room.supplyIn=22.5}
- if(state==='result'){room.phase='finished';room.players[0].alive=false;room.players[0].placement=3;room.players[0].damage=180}
+ if(state==='combat')room.events=[{type:'elimination',id:1,killer:'참가자 b',victim:'참가자 c',weapon:'rifle',cause:'combat'}];
+ if(state==='result'){room.phase='finished';room.players[0].alive=false;room.players[0].placement=3;room.players[0].damage=180;room.players[1].placement=1;room.players[2].placement=2;room.players[3].placement=4}
  if(state==='spectator'){room.gameMode='team';room.players.forEach((player,index)=>player.team=index<2?1:2);room.players[0].alive=false;room.players[0].hp=0;room.players[1].name='블루 지우';room.observer=room.players[1].id}
  game.receiveBattle(room);
 }

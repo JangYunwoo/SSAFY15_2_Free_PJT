@@ -25,7 +25,7 @@ final class BattleMatch {
     String difficulty="normal";
     BattleBots bots;
     final ArrayDeque<Map<String,Object>> worldEvents=new ArrayDeque<>();
-    long visualSequence;
+    long visualSequence,eliminationSequence;
     final ArrayDeque<Map<String,Object>> soundEvents=new ArrayDeque<>();
     long soundSequence;
     void sound(String kind,Fighter p){
@@ -355,7 +355,11 @@ final class BattleMatch {
             if(source!=null){double bearing=Math.atan2(source.x-target.x,-(source.z-target.z));event.put("bearing",Math.round(bearing/(Math.PI/4))*(Math.PI/4));}
             target.events.add(event);
         }
-        if(target.hp==0){target.eliminationCause=source==null?"zone":"combat";if(source!=null)source.kills++;eliminate(target);}
+        if(target.hp==0){target.eliminationCause=source==null?"zone":"combat";if(source!=null)source.kills++;broadcastElimination(target,source,weapon);eliminate(target);}
+    }
+    void broadcastElimination(Fighter victim,Fighter killer,String weapon){
+        var event=map("type","elimination","id",++eliminationSequence,"victim",victim.name,"victimTeam",victim.team,"killer",killer==null?"":killer.name,"killerTeam",killer==null?0:killer.team,"cause",killer==null?"zone":"melee".equals(weapon)?"melee":"combat","weapon",weapon);
+        for(Fighter p:players.values())if(!p.left){while(p.events.size()>=20)p.events.removeFirst();p.events.addLast(event);}
     }
     void eliminate(Fighter p){if(!p.alive)return;p.alive=false;p.hp=0;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);cancelGunAction(p);drop(p,0);drop(p,1);dropReserve(p);visual("eliminate","actor",p.id,"x",p.x,"y",BattleTerrain.height(p.x,p.z),"z",p.z);}
     void resolveDeaths(long now){
