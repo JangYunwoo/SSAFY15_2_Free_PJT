@@ -35,7 +35,7 @@ function immediateIntervals() {
   };
 }
 
-function socketServer({ failConnect = -1, failSendCookie = '' } = {}) {
+function socketServer({ failConnect = -1, failSendCookie = '', denyAfterStart = false, deadAfterStart = false } = {}) {
   const sockets = [];
   const factory = (_url, options) => {
     const cookie = options.headers.Cookie;
@@ -48,6 +48,14 @@ function socketServer({ failConnect = -1, failSendCookie = '' } = {}) {
         if (cookie === failSendCookie && message.t === 'input') throw new Error('send failed');
         this.sent.push(message);
         if (message.t === 'start') queueMicrotask(() => {
+          if (denyAfterStart || deadAfterStart) {
+            for (let i = 0; i < sockets.length; i++) {
+              const room = { you: `player-${i}`, players: [{ id: `player-${i}`, ack: 1, alive: !deadAfterStart }], phase: deadAfterStart ? 'playing' : 'countdown' };
+              sockets[i].onmessage?.({ data: JSON.stringify({ t: 'state', room }) });
+            }
+            if (denyAfterStart) sockets[0].onmessage?.({ data: JSON.stringify({ t: 'denied', message: 'not actionable' }) });
+            return;
+          }
           for (let i = 0; i < sockets.length; i++) {
             const room = { you: `player-${i}`, players: [{ id: `player-${i}`, ack: 1 }], phase: 'countdown' };
             sockets[i].onmessage?.({ data: JSON.stringify({ t: 'state', room }) });
@@ -108,6 +116,22 @@ test('public battle network room joins by room id', async () => {
   const joins = apiState.calls.filter((call) => call.path.endsWith('/join'));
   assert.equal(joins.length, 7);
   assert.ok(joins.every((call) => call.path === '/api/v1/survival/battle/rooms/room-1/join' && call.body.code === undefined));
+});
+
+test('active-room denial recycles all clients without invalidating the run', async () => {
+  const { stats, invalid, server } = await run({ denyAfterStart: true });
+  assert.deepEqual(invalid, []);
+  assert.equal(stats.recycled, 1);
+  assert.equal(stats.failed, 0);
+  assert.ok(server.sockets.every((socket) => socket.__closed));
+});
+
+test('player death recycles room so combat load can be restored', async () => {
+  const { stats, invalid, server } = await run({ deadAfterStart: true });
+  assert.deepEqual(invalid, []);
+  assert.equal(stats.recycled, 1);
+  assert.equal(stats.failed, 0);
+  assert.ok(server.sockets.every((socket) => socket.__closed));
 });
 
 test('participant failure invalidates run before opening sockets', async () => {

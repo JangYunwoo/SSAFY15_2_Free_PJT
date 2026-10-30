@@ -646,10 +646,10 @@ export async function runRealtime(args) {
       visibility: BATTLE_VISIBILITY,
       ...c.battleNetwork,
       connections: c.battleNetwork.accounts,
-      stateHzPerConnection: c.battleNetwork.connectionsOpened && elapsed
-        ? +(c.battleNetwork.stateMessages / c.battleNetwork.connectionsOpened / elapsed).toFixed(2) : 0,
-      receivedKBPerConnectionPerSec: c.battleNetwork.connectionsOpened && elapsed
-        ? +(c.battleNetwork.bytes / 1024 / c.battleNetwork.connectionsOpened / elapsed).toFixed(2) : 0,
+      stateHzPerConnection: c.battleNetwork.accounts && elapsed
+        ? +(c.battleNetwork.stateMessages / c.battleNetwork.accounts / elapsed).toFixed(2) : 0,
+      receivedKBPerConnectionPerSec: c.battleNetwork.accounts && elapsed
+        ? +(c.battleNetwork.bytes / 1024 / c.battleNetwork.accounts / elapsed).toFixed(2) : 0,
     } : undefined,
     rooms: ROOMS, slow: SLOW, silentS: SCEN === 'F' ? SILENT_S : 0, durationS: DURATION_S, elapsedS: +elapsed.toFixed(1),
     steadyWindowS: +span.toFixed(1),
