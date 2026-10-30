@@ -182,6 +182,8 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
   assert.match(engineSource, /dialog\.personalStorySession = dialog\.personalStory/);
   assert.match(engineSource, /personalGuide = !!dialog\?\.personalStorySession/);
   assert.match(engineSource, /!mainStory\.snapshot \|\| \(mainStory\.snapshot\.enabled/);
+  assert.match(engineSource, /mainStory\.snapshot\.currentStep !== 'TALK_WITH_AI_NPC'/);
+  assert.match(engineSource, /d\.talk\?\.def\.code === 'rangi'[\s\S]*mainStory\.refresh\(\)/);
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });
 
@@ -406,7 +408,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료', '오리배 한 판'],
-    5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
+    5: ['AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {

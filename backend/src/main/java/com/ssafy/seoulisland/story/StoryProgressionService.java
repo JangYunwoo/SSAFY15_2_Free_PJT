@@ -538,7 +538,7 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "TRY_TEAM_SPORT")) {
                 rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
-                db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='CREATE_2D_DESIGN',updated_at=now() WHERE player_id=? AND current_chapter=4")
+                db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='AI_3D_TRANSFORM',updated_at=now() WHERE player_id=? AND current_chapter=4")
                         .param(playerId).update();
                 // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
                 rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
@@ -547,14 +547,15 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 5) {
             Instant since = phaseStartedAt(playerId, 4, p.startedAt());
-            UUID submittedJob = "CREATE_2D_DESIGN".equals(p.step()) ? submittedDesignJob(playerId, since) : null;
-            if (submittedJob != null) {
-                completeStep(playerId, 5, "CREATE_2D_DESIGN", Map.of(
-                        "verifiedBy", "generation_job_input", "jobId", submittedJob));
-                setStep(playerId, 5, "AI_3D_TRANSFORM");
+            // 첫 2D 그림은 별도 메인 목표가 아니다. 예전 진행자도 AI 변환 단계부터 이어 간다.
+            if ("CREATE_2D_DESIGN".equals(p.step())) {
+                setStepIf(playerId, 5, "CREATE_2D_DESIGN", "AI_3D_TRANSFORM");
                 p = progress(playerId);
             }
             UUID requiredJob = evidenceUuid(playerId, "CREATE_2D_DESIGN", "jobId");
+            if (requiredJob == null && "AI_3D_TRANSFORM".equals(p.step())) {
+                requiredJob = submittedDesignJob(playerId, since);
+            }
             UUID createdAsset = "AI_3D_TRANSFORM".equals(p.step()) && requiredJob != null
                     ? createdAssetForJob(playerId, requiredJob) : null;
             if (createdAsset != null) {

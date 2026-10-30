@@ -97,7 +97,7 @@ class AdminMainStoryApiTest {
         Res future = fx().call(admin, "POST", path, Map.of("chapter", 5, "reason", "5차 QA"));
         assertThat(future.status()).isEqualTo(200);
         assertThat(jdbc.queryForMap("SELECT current_chapter,current_step,max_reached_chapter,status FROM main_story_progress WHERE player_id=?",
-                target.playerId())).containsEntry("current_chapter", 5).containsEntry("current_step", "CREATE_2D_DESIGN")
+                target.playerId())).containsEntry("current_chapter", 5).containsEntry("current_step", "AI_3D_TRANSFORM")
                 .containsEntry("max_reached_chapter", 5).containsEntry("status", "ACTIVE");
 
         // 6차까지 모두 켜면(chapter 7) 전체 완료 · 다시 2차를 끄면 2차 처음으로
@@ -179,7 +179,7 @@ class AdminMainStoryApiTest {
                 2, "TRY_DELIVERY",
                 3, "FARM_HARVEST",
                 4, "CONSULT_REALTOR",
-                5, "CREATE_2D_DESIGN",
+                5, "AI_3D_TRANSFORM",
                 6, "COMBINE_CLUES");
 
         expected.forEach((chapter, step) -> {
