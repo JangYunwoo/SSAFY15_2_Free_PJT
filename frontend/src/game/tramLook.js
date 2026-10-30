@@ -6,7 +6,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { box } from './world.js';
-import { toonMat, basic } from './toon.js';
+import { toonMat, basic, solidMat } from './toon.js';
 import { canvasTexture, signTexture, FONT } from './textures.js';
 import { STOP_TOP, STAIR_Z } from './tramPlan.js';
 
@@ -109,6 +109,10 @@ export function makeTramCar(front, win) {
     for (const sx of [-0.4, 0.4]) box(0.05, 0.22, 0.05, '#55504a', sx, 1.99, 0.3, g);
     box(0.86, 0.05, 0.07, '#55504a', 0, 2.1, 0.3, g);
   }
+  // 캐릭터 앞을 지나가도 뚫어 보이지 않게 (toon.js 투과 때문에 차체가 듬성듬성 비어 보였음)
+  //  창 유리(win)는 모든 칸이 같이 밤 색으로 바뀌어야 해서 복사하지 않고 그 재질에 바로 표시
+  win.defines = { ...win.defines, NO_SEETHROUGH: '' };
+  g.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(solidMat) : solidMat(o.material); });
   return g;
 }
 
