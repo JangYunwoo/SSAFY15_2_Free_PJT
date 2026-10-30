@@ -23,7 +23,7 @@ import {createBattleDaylight} from './battleLighting.js';
 import {loadBattleControls,saveBattleControls,battleLook,battleRadiansPerCount,battleAction,battleMoveInput,battleKeyLabel,battleAimState} from './battleControls.js';
 import {openBattleSettings} from './battleSettings.js';
 import {BattlePointerLock,lockedBattleMotion} from './battlePointerLock.js';
-import {battleObserverSubject} from './battleObserver.js';
+import {battleObserverPresentation,battleObserverSubject} from './battleObserver.js';
 import {audioCaption} from './battleSpatialAudio.js';
 import {BattleViewmodel} from './battleViewmodel.js';
 import {dampViewmodel} from './battleViewmodelMotion.js';
@@ -361,7 +361,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   drawHud() {
     this.guidanceLayout?.dispose();
     this.damageOverlay?.dispose();
-    const host = document.getElementById('miniOverlay'); host.innerHTML = '<div class="battle-hud"><div class="battle-top"></div><canvas class="battle-minimap" width="220" height="220" aria-label="안전지대와 내 위치"></canvas><div class="battle-compass" role="group" aria-label="바라보는 방향"></div><div class="survival-crosshair" role="img" aria-label="중앙 조준점"><i></i><i></i><i></i><i></i></div><div class="battle-health"><div><span>체력</span> <strong data-hp></strong></div><div class="battle-health-track"><div></div></div><small data-supplies></small></div><div class="battle-inventory"><div class="battle-weapon-name"></div><div class="battle-ammo"><strong></strong><span></span></div><div class="battle-action-state" role="status"></div><div class="battle-slots"></div></div><div class="battle-pickup" role="status"></div><div class="battle-connection" role="status"></div><div class="battle-feedback" role="status"></div><div class="battle-controls-hint"></div><div class="battle-tools"></div></div>';
+    const host = document.getElementById('miniOverlay'); host.innerHTML = '<div class="battle-hud"><div class="battle-top"></div><div class="battle-spectator" role="status"></div><canvas class="battle-minimap" width="220" height="220" aria-label="안전지대와 내 위치"></canvas><div class="battle-compass" role="group" aria-label="바라보는 방향"></div><div class="survival-crosshair" role="img" aria-label="중앙 조준점"><i></i><i></i><i></i><i></i></div><div class="battle-health"><div><span>체력</span> <strong data-hp></strong></div><div class="battle-health-track"><div></div></div><small data-supplies></small></div><div class="battle-inventory"><div class="battle-weapon-name"></div><div class="battle-ammo"><strong></strong><span></span></div><div class="battle-action-state" role="status"></div><div class="battle-slots"></div></div><div class="battle-pickup" role="status"></div><div class="battle-connection" role="status"></div><div class="battle-feedback" role="status"></div><div class="battle-controls-hint"></div><div class="battle-tools"></div></div>';
     this.hud = host.firstElementChild; this.resultPanel = null;
     this.hud.dataset.hudLayout=this.controls.hudLayout;
     this.sessionPanel=node('section','','battle-session-status');this.sessionPanel.hidden=true;this.sessionPanel.setAttribute('aria-label','경기 연결 상태');
@@ -388,7 +388,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     if (!this.hud?.isConnected || !this.me || !this.snapshot) return;
     const now=performance.now();if(now<(this.hudPaintAt||0))return;this.hudPaintAt=now+80;
     const cue=this.presentation.heardCue;this.audioCaption.textContent=this.controls.audioCaptions&&cue&&now<cue.until?audioCaption(cue,this.yaw):'';
-    const r = this.snapshot, me = this.me, eye = r.players.find((p) => p.id === r.observer) || me, gun = eye.weapon, c = battleCategory(gun?.category);
+    const r = this.snapshot, me = this.me, eye = r.players.find((p) => p.id === r.observer) || me, gun = eye.weapon, c = battleCategory(gun?.category),observerView=battleObserverPresentation(r,me);
     this.onboarding.observe(r,me,{scoped:this.scoped,mapOpen:this.hud.classList.contains('battle-map-large'),interactive:this.lookControl.locked&&!this.localMenu});this.guide.textContent=this.localMenu?'':this.onboarding.hint(this.controls.bindings,r,me);
     const n=this.hudNodes,text=(id,value)=>{if(n[id]&&n[id].textContent!==String(value))n[id].textContent=value;},key=id=>battleKeyLabel(this.controls.bindings[id]);
     if(this.helpButton)this.helpButton.textContent='조작 · '+key('help');
@@ -397,10 +397,14 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.hud.style.setProperty('--battle-crosshair-scale',this.controls.crosshair);
     const alive = r.players.filter((p) => p.alive).length, remaining = r.duration - r.elapsed,roundView=battleRoundPresentation(r,me);
     this.hud.classList.toggle('battle-finished',roundView.finished);
+    this.hud.dataset.spectatorTeam=observerView.active?observerView.teamKey:'';
+    text('battle-spectator',observerView.text);
+    if(observerView.active&&this.observerHudKey&&this.observerHudKey!==observerView.key){this.feedbackText=`${observerView.name} 관전으로 전환`;this.feedbackUntil=now+2200;}
+    this.observerHudKey=observerView.key;
     this.hud.querySelector('.battle-inventory').style.setProperty('--battle-gun-icon',`url('/battle-assets/ui/category_${gun?.category||'pistol'}_32.png')`);
     this.hud.querySelector('.battle-inventory').classList.toggle('has-gun',!!gun);
     this.viewButton?.style.setProperty('--battle-view-icon',`url('/battle-assets/ui/camera_${this.cameraMode}_32.png')`);
-    text('battle-top',this.training ? '사격 연습 · 적중 '+this.training.hits+' · 피해 '+Math.round(me.damage) : (r.practice?'BOT '+(PLAYER_RULES.difficulty[r.difficulty]?.name||'보통')+'  /  ':'')+(r.gameMode==='team'&&me.team?me.team+'팀 · ':'')+(roundView.finished?'경기 종료 · '+roundView.standing:'생존 '+alive+' / '+r.players.length+'  ·  처치 '+(me.kills||0)+'  ·  '+survivalClock(remaining)+(me.alive?'':'  ·  팀 관전 중')));
+    text('battle-top',this.training ? '사격 연습 · 적중 '+this.training.hits+' · 피해 '+Math.round(me.damage) : (r.practice?'BOT '+(PLAYER_RULES.difficulty[r.difficulty]?.name||'보통')+'  /  ':'')+(me.alive&&r.gameMode==='team'&&me.team?me.team+'팀 · ':'')+(roundView.finished?'경기 종료 · '+roundView.standing:'생존 '+alive+' / '+r.players.length+'  ·  처치 '+(me.kills||0)+'  ·  '+survivalClock(remaining)+(observerView.active?'  ·  '+observerView.text:'')));
     text('hp',Math.ceil(eye.hp||0)+' / 100');n['battle-health'].querySelector('span').textContent=me.alive?'체력':'관전 체력';n['battle-health-track'].firstElementChild.style.width=Math.max(0,Math.min(100,eye.hp||0))+'%';n['battle-health'].classList.toggle('is-low',eye.hp<=30);
     text('supplies',me.alive?`[${key('heal')}] 회복 ${me.heals||0}`:(eye.botIntent?'봇 '+eye.botIntent+' · ':'관전 중 · ')+'[Esc] 결과 보기');
     text('battle-weapon-name',gun?c.name:'빈손 · 총부터 찾아보세요');

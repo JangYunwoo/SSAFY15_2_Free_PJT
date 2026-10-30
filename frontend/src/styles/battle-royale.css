@@ -103,5 +103,5 @@
 @media(max-width:620px){.battle-upgrade{top:220px;width:min(285px,75vw);max-height:38dvh;padding:12px}.battle-upgrade h3{font-size:17px}.battle-upgrade .btn{min-height:40px;margin:5px 0}.battle-recap{padding:9px}.battle-recap ol{font-size:14px}}
 @media(max-width:620px){.battle-damage-status{bottom:190px;max-width:190px;font-size:14px}.battle-cover-hint{top:calc(50% - 45px);font-size:14px}}
 .battle-settings-fields>[hidden]{display:none}
-.battle-hud.battle-finished>:not(.battle-top,.battle-minimap,.battle-zone-label){display:none!important}
+.battle-hud.battle-finished>:not(.battle-top,.battle-spectator,.battle-minimap,.battle-zone-label){display:none!important}
 .battle-setting-row>select,.battle-setting-row>input[type=number]{grid-column:1/-1;box-sizing:border-box;width:100%;padding:8px 10px;font:inherit;color:inherit;background:var(--panel,#203a42);border:1px solid #789191;border-radius:5px;min-height:38px}
