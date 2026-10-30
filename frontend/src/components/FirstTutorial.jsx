@@ -9,7 +9,7 @@ export default function FirstTutorial({ engine }) {
   if (!ft) return null;
   const cutscene = ft.phase === 'cutscene', shot = ft.shot;
   return (
-    <div className={`first-tut${cutscene ? ' cutscene' : ''}`} onClick={cutscene ? () => engine?.firstTutorialNext() : undefined}>
+    <div className={`first-tut${cutscene ? ' cutscene' : ''}`}>
       {cutscene && <><div className="ft-bar top" /><div className="ft-bar bottom" /></>}
       {cutscene && shot?.cut && <div key={`fade-${shot.n}`} className="ft-fade" />}
       {cutscene && shot?.id === 'map' && <MapCard />}
@@ -21,7 +21,6 @@ export default function FirstTutorial({ engine }) {
             <span className="ft-line-space" aria-hidden="true">{shot.fullLine}</span>
             <span className="ft-line-typed" aria-hidden="true">{shot.line}</span>
           </div>
-          <small className="ft-continue">{ft.touch ? '화면을 눌러 계속' : '클릭 또는 E로 계속'}</small>
         </div>
       )}
       {!cutscene && ft.goal && (
@@ -32,9 +31,9 @@ export default function FirstTutorial({ engine }) {
           <button type="button" className="ft-skip inline" onClick={() => engine?.firstTutorialSkip()}>건너뛰기{!ft.touch && <small> Esc</small>}</button>
         </div>
       )}
-      {cutscene && <button type="button" className="ft-skip" onClick={(e) => { e.stopPropagation(); engine?.firstTutorialSkip(); }}>건너뛰기{!ft.touch && <small> Esc</small>}</button>}
+      {cutscene && <button type="button" className="ft-skip" onClick={() => engine?.firstTutorialSkip()}>건너뛰기{!ft.touch && <small> Esc</small>}</button>}
       {ft.confirm && (
-        <div className="ft-confirm-back" onClick={(e) => e.stopPropagation()}>
+        <div className="ft-confirm-back">
           <div className="panel ft-confirm" role="dialog" aria-modal="true" aria-labelledby="ft-confirm-title">
             <b id="ft-confirm-title">튜토리얼을 건너뛸까요?</b>
             <p>{SKIP_NOTE}</p>
