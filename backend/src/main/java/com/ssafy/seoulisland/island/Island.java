@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.island;
 
 import java.security.Principal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -69,6 +70,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private static final Pattern PLACE = Pattern.compile("^(world|boat|train|tour|shop:[a-z]{1,16}(:[A-Za-z0-9_-]{1,32})?|mini:[a-zA-Z0-9_-]{1,24})$");
     private static final int CHAT_MAX = 80;
     private static final int CHAT_KEEP = 30;
+    private static final String CHAT_SEND_FAILURE = "채팅을 보내지 못했어요. 잠시 뒤에 다시 보내 주세요.";
     private static final long CHAT_GAP_MS = 500;
     private static final long EMOTE_GAP_MS = 800;
     private static final long VEHICLE_GAP_MS = 500;
@@ -223,6 +225,23 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     /** 신고 증거용 채팅 메모리 (S4). 테스트에서 직접 만들면 혼자 쓰는 것 */
     private IslandChatLog chatLog = new IslandChatLog();
+    private IslandChatHistory chatHistory;
+    private final ExecutorService chatWrites = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(100), task -> {
+                Thread thread = new Thread(task, "island-chat-history");
+                thread.setDaemon(true);
+                return thread;
+            });
+
+    @Autowired(required = false)
+    void chatHistory(IslandChatHistory history) {
+        List<IslandChatHistory.Message> saved = history.latestPublic(CHAT_KEEP);
+        synchronized (this) {
+            this.chatHistory = history;
+            recentChat.clear();
+            saved.forEach(message -> recentChat.addLast(chatMessage(message)));
+        }
+    }
 
     private com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports;
     private final Set<Resident> pendingProfanityReports = new java.util.HashSet<>();
@@ -311,6 +330,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     @PreDestroy
     void stopSender() {
+        chatWrites.shutdownNow();
         profanityReports.shutdownNow();
         sender.shutdownNow();
     }
@@ -1150,38 +1170,50 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         r.lastChat = now;
         // 손님은 신고할 수 없으니 채팅도 못 한다 (docs/designs/admin-console.md §4) · 채팅 금지 제재
-        String refusal = chatRefusal(r);
+        String refusal = chatHistory == null || r.member == null ? chatRefusal(r) : null;
         if (refusal != null) {
             send(r, Map.of("t", "muted", "message", refusal));
             return;
         }
         String place = r.place;
-        if (place.startsWith("space:")
+        if (chatHistory == null && place.startsWith("space:")
                 && !propertyVisits.present(r.member.playerId(), UUID.fromString(place.substring(6)))) return;
         if (pendingProfanityReports.contains(r)) {
             send(r, Map.of("t", "muted", "message", "앞선 채팅을 신고 처리 중이에요. 잠시 뒤에 다시 보내 주세요."));
             return;
         }
         ChatProfanity.Result result = ChatProfanity.censor(text);
+        IslandChatHistory.Message draft = new IslandChatHistory.Message(UUID.randomUUID(), r.member.playerId(),
+                r.id, r.name, place, result.censored(), Instant.ofEpochMilli(now));
         if (result.abusive()) {
             IslandChatLog.Line original = new IslandChatLog.Line(
                     r.member.playerId(), r.id, r.name, place, text, now);
             pendingProfanityReports.add(r);
             try {
-                profanityReports.execute(() -> reportAndPublish(r, original, result.censored()));
+                profanityReports.execute(() -> reportAndPublish(r, original, draft));
             } catch (RejectedExecutionException busy) {
                 pendingProfanityReports.remove(r);
                 send(r, Map.of("t", "muted", "message", "채팅 신고 처리가 밀리고 있어요. 잠시 뒤에 다시 보내 주세요."));
             }
             return;
         }
-        publishChat(r, result.censored(), now);
+        persistChat(r, draft);
     }
 
-    /** DB I/O는 섬 monitor 밖에서 처리하고, 성공한 검열본만 현재 장소에 공개한다. */
-    private void reportAndPublish(Resident r, IslandChatLog.Line original, String censored) {
+    /** DB I/O는 섬 monitor 밖에서 처리하고, 성공한 검열본만 전달한다. */
+    private void reportAndPublish(Resident r, IslandChatLog.Line original, IslandChatHistory.Message draft) {
         try {
-            automaticReports.report(UUID.randomUUID(), original, censored);
+            if (chatHistory != null) {
+                String refusal = chatRefusal(r);
+                if (refusal != null) {
+                    synchronized (this) {
+                        pendingProfanityReports.remove(r);
+                        sendMuted(r, refusal);
+                    }
+                    return;
+                }
+            }
+            automaticReports.report(UUID.randomUUID(), original, draft.text());
         } catch (RuntimeException failure) {
             log.warn("Chat profanity report failed: {}", failure.getClass().getSimpleName());
             synchronized (this) {
@@ -1194,15 +1226,84 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         synchronized (this) {
             try {
-                if (residents.containsValue(r) && r.joined && original.place().equals(r.place)
+                if (chatHistory != null) {
+                    persistChat(r, draft);
+                } else if (residents.containsValue(r) && r.joined && original.place().equals(r.place)
                         && chatRefusal(r) == null && (!r.place.startsWith("space:")
                         || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6))))) {
-                    publishChat(r, censored, original.at());
+                    publishChat(r, draft.text(), original.at());
                 }
             } finally {
                 pendingProfanityReports.remove(r);
             }
         }
+    }
+
+    private void persistChat(Resident sender, IslandChatHistory.Message draft) {
+        if (chatHistory == null) {
+            publishChat(sender, draft.text(), draft.at().toEpochMilli());
+            return;
+        }
+        try {
+            chatWrites.execute(() -> saveAndPublish(sender, draft));
+        } catch (RejectedExecutionException busy) {
+            sendMuted(sender, CHAT_SEND_FAILURE);
+        }
+    }
+
+    private void saveAndPublish(Resident sender, IslandChatHistory.Message draft) {
+        try {
+            String refusal = chatRefusal(sender);
+            if (refusal != null) {
+                synchronized (this) { sendMuted(sender, refusal); }
+                return;
+            }
+            UUID space = draft.place().startsWith("space:") ? UUID.fromString(draft.place().substring(6)) : null;
+            if (space != null && !propertyVisits.present(draft.playerId(), space)) {
+                synchronized (this) { sendMuted(sender, CHAT_SEND_FAILURE); }
+                return;
+            }
+            chatHistory.append(draft);
+            List<Resident> authorized = List.of();
+            if (space != null) {
+                List<Resident> occupants;
+                synchronized (this) {
+                    occupants = residents.values().stream()
+                            .filter(to -> to.joined && draft.place().equals(to.place) && to.member != null).toList();
+                }
+                authorized = occupants.stream()
+                        .filter(to -> propertyVisits.present(to.member.playerId(), space)).toList();
+            }
+            synchronized (this) {
+                Map<String, Object> message = chatMessage(draft);
+                chatLog.record(new IslandChatLog.Line(draft.playerId(), draft.publicId(), draft.name(),
+                        draft.place(), draft.text(), draft.at().toEpochMilli()));
+                if (space != null) {
+                    TextMessage wire = new TextMessage(mapper.writeValueAsString(message));
+                    for (Resident to : authorized) {
+                        if (residents.containsValue(to) && to.joined && draft.place().equals(to.place)) send(to, wire);
+                    }
+                } else {
+                    recentChat.addLast(message);
+                    while (recentChat.size() > CHAT_KEEP) recentChat.removeFirst();
+                    broadcast(message, null);
+                }
+            }
+        } catch (RuntimeException failure) {
+            log.warn("Chat history write failed: {}", failure.getClass().getSimpleName());
+            synchronized (this) { sendMuted(sender, CHAT_SEND_FAILURE); }
+        }
+    }
+
+    private void sendMuted(Resident sender, String message) {
+        if (residents.containsValue(sender) && sender.joined) {
+            send(sender, Map.of("t", "muted", "message", message));
+        }
+    }
+
+    private static Map<String, Object> chatMessage(IslandChatHistory.Message message) {
+        return Map.of("t", "chat", "id", message.publicId(), "messageId", message.id().toString(),
+                "name", message.name(), "text", message.text(), "at", message.at().toEpochMilli());
     }
 
     private void publishChat(Resident r, String text, long now) {

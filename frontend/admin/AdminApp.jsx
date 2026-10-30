@@ -8,6 +8,7 @@ import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import MainStoryFunnel from './MainStoryFunnel.jsx';
+import ChatHistory from './ChatHistory.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
@@ -24,6 +25,7 @@ const TABS = [
   ['online', '접속 중'],
   ['story', '스토리 퍼널'],
   ['reports', '신고함'],
+  ['chat-history', '채팅 내역'],
   ['content', '콘텐츠 신고'],
   ['design', '디자인 심사'],
   ['qa', '버그 · 의견'],
@@ -105,6 +107,7 @@ export default function AdminApp() {
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'story' && <MainStoryFunnel api={api} />}
+        {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
         {tab === 'campaigns' && <Campaigns api={api} />}
