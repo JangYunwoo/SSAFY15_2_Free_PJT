@@ -7,6 +7,7 @@ export function createBattleNetworkStats(rooms) {
     created: 0,
     started: 0,
     finished: 0,
+    recycled: 0,
     failed: 0,
     failures: {},
     apiFailures: 0,
@@ -102,6 +103,7 @@ export async function runBattleNetworkRoom({
   const clients = members.map((member) => ({ member, socket: null, timer: null, seq: 0, ack: -1, lastStateAt: 0, open: false }));
   let started = false;
   let finished = false;
+  let recycling = false;
   let closing = false;
   let startTimer = null;
   let watchTimer = null;
@@ -120,6 +122,12 @@ export async function runBattleNetworkRoom({
     if (!settled && sockets.length === 0) { settled = true; resolveDone(); }
   };
   const abort = (reason) => { stop(reason); closeAll(); };
+  const recycle = () => {
+    if (recycling || closing) return;
+    recycling = true;
+    stats.recycled++;
+    closeAll();
+  };
   const send = (client, value) => {
     try { client.socket.send(JSON.stringify(value)); return true; }
     catch {
@@ -179,6 +187,7 @@ export async function runBattleNetworkRoom({
       stats.bytes += typeof event.data === 'string' ? Buffer.byteLength(event.data) : event.data?.byteLength ?? 0;
       let message; try { message = JSON.parse(text); } catch { return; }
       if (message.t === 'denied') {
+        if (started && !finished) { recycle(); return; }
         recordFailure(stats, `denied:${message.message ?? ''}`.slice(0, 100));
         abort(`room ${index + 1} server denied command`);
         return;
@@ -193,6 +202,7 @@ export async function runBattleNetworkRoom({
         client.lastStateAt = at;
         const ownId = room.you ?? client.member.playerId;
         const own = room.players?.find((player) => player.id === ownId);
+        if (room.phase === 'playing' && own?.alive === false) { recycle(); return; }
         if (Number.isInteger(own?.ack) && own.ack > client.ack) {
           stats.ackedInputs += own.ack - client.ack;
           client.ack = own.ack;
