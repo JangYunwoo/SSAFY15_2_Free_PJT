@@ -41,3 +41,9 @@ export function shine(g, x0, y0, x1, y1, w, a = 0.55) {
 }
 // 타원 (채우기만)
 export function ellipse(g, x, y, rx, ry, fill, rot = 0) { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } }
+// 조명 가장자리 빛 번짐: (x, y) 가운데 반지름 r 까지 color 가 옅어짐 · 물체보다 먼저 그려 뒤에 깔거나 위에 살짝 덮음
+export function glow(g, x, y, r, color, alpha = 0.55) {
+  const gr = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+  gr.addColorStop(0, rgba(color, alpha)); gr.addColorStop(0.55, rgba(color, alpha * 0.35)); gr.addColorStop(1, rgba(color, 0));
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+}

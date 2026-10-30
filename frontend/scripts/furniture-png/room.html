@@ -2,9 +2,10 @@
 <html><head><meta charset="utf-8"><title>furniture room preview</title></head>
 <body style="margin:0">
 <script type="module">
-// 논현 가구 25종을 진짜 내 집 실내(Interior · 3단계 큰 집)에 놓고 찍음 (paint-furniture-pngs.mjs --room 이 부름)
-//  배치는 서버와 같은 판정(placementError)을 통과해야 함 · 크림 소파에 주인이 앉고 옆에 주민 하나가 서 있음 (크기 비교)
-//  sheet(photo): 원본 사진 | 그림 PNG 25장 (사진과 같은 줄 · 순서 · 번호)
+// 논현 가구를 진짜 내 집 실내(Interior · 3단계 큰 집)에 놓고 찍음 (paint-furniture-pngs.mjs --room [--set 2] 가 부름)
+//  set 1 = 1차 25종 · set 2 = 2차 40종 + 사진에 같이 있던 1차 6종
+//  배치는 서버와 같은 판정(placementError)을 통과해야 함 · 소파에 주인이 앉고 옆에 주민 하나가 서 있음 (크기 비교)
+//  sheet(photo): 원본 사진 | 그림 PNG (사진 번호 순서)
 import * as THREE from 'three';
 import CATALOG from '../../../shared/items.json' with { type: 'json' };
 import { Interior } from '/src/game/interior.js';
@@ -13,47 +14,83 @@ import { placementError } from '/src/game/propertyDemo.js';
 import { homeRoom } from '/src/game/homeSites.js';
 import { furnitureImage } from '/src/data/catalog.js';
 
-// 사진 순서 (왼쪽 위 → 오른쪽 · 윗줄 → 아랫줄): 1~25
-const ORDER = ['darkwood_wardrobe', 'darkwood_bureau', 'birch_stump_stool', 'cream_sofa', 'lily_flower_stand', 'tourist_binoculars',
-  'wood_iron_wagon', 'log_armchair', 'oak_barrel', 'wood_full_mirror', 'wood_iron_drawers', 'iron_wood_bench', 'cherry_blossom_vase',
-  'white_button_bench', 'white_system_kitchen', 'shell_fountain', 'mushroom_stump', 'hanging_macrame_planter', 'white_toilet',
-  'white_office_desk', 'birdcage_stand', 'rattan_basket', 'fruit_drink_jar', 'glass_terrarium', 'hanging_terrarium'];
-const ROWS = [4, 4, 4, 4, 4, 5];
+const at = (rows) => rows.map(([itemId, x, z, rot]) => ({ itemId, x, z, rot }));
+const SETS = {
+  1: {
+    // 사진 순서 (왼쪽 위 → 오른쪽 · 윗줄 → 아랫줄): 1~25 · 시트는 사진처럼 줄마다 4 · 4 · 4 · 4 · 4 · 5
+    order: ['darkwood_wardrobe', 'darkwood_bureau', 'birch_stump_stool', 'cream_sofa', 'lily_flower_stand', 'tourist_binoculars',
+      'wood_iron_wagon', 'log_armchair', 'oak_barrel', 'wood_full_mirror', 'wood_iron_drawers', 'iron_wood_bench', 'cherry_blossom_vase',
+      'white_button_bench', 'white_system_kitchen', 'shell_fountain', 'mushroom_stump', 'hanging_macrame_planter', 'white_toilet',
+      'white_office_desk', 'birdcage_stand', 'rattan_basket', 'fruit_drink_jar', 'glass_terrarium', 'hanging_terrarium'],
+    rows: [4, 4, 4, 4, 4, 5],
+    // 큰 집(3단계 · 반폭 6.2 × 4.8): 뒷벽에 큰 가구 · 왼벽에 거울 · 벽걸이 · 가운데 줄마다 작은 가구 · 천장에 행잉 화분
+    layout: at([
+      ['darkwood_wardrobe', -2.8, -4.3, 0], ['darkwood_bureau', -1.0, -4.3, 0], ['white_system_kitchen', 1.0, -4.3, 0],
+      ['white_office_desk', 3.5, -4.3, 0], ['white_toilet', 5.5, -4.3, 0],
+      ['wood_full_mirror', -5.7, -2.6, 1], ['hanging_terrarium', -5.7, -0.2, 1],
+      ['lily_flower_stand', -4.2, -2.4, 0], ['wood_iron_drawers', -2.8, -2.4, 0], ['wood_iron_wagon', -1.4, -2.4, 0],
+      ['log_armchair', 0.2, -2.4, 0], ['cream_sofa', 2.1, -2.4, 0], ['iron_wood_bench', 4.6, -2.4, 0],
+      ['oak_barrel', -4.2, -0.6, 0], ['birch_stump_stool', -2.8, -0.6, 0], ['white_button_bench', -1.4, -0.6, 0],
+      ['shell_fountain', 1.4, -0.6, 0], ['tourist_binoculars', 3.0, -0.6, 0], ['birdcage_stand', 4.6, -0.6, 0],
+      ['mushroom_stump', -4.2, 1.4, 0], ['rattan_basket', -2.8, 1.4, 0], ['glass_terrarium', -1.4, 1.4, 0],
+      ['cherry_blossom_vase', 3.0, 1.4, 0], ['fruit_drink_jar', 4.6, 1.4, 0],
+      ['hanging_macrame_planter', 1.4, 1.4, 0],
+    ]),
+    seatOn: 'cream_sofa', friend: [0.0, 2.6],
+  },
+  2: {
+    // 요청서 번호 ①~㊵ · 끝에 사진에 같이 있던 1차 6종 (재사용 · 다시 그리지 않음) · 시트는 8칸씩
+    order: ['yellow_crescent_lamp', 'white_crescent_lamp', 'full_moon_lamp', 'star_garland', 'dried_flower_swag',
+      'bonsai_display_table', 'pine_bonsai', 'cherry_blossom_bonsai', 'wheatgrass_pot',
+      'drum_washer', 'shower_booth', 'wall_shower', 'towel_rack',
+      'kitchen_wall_rail', 'dish_rack', 'knife_block', 'spice_carousel', 'espresso_machine', 'side_by_side_fridge', 'gas_oven_range', 'microwave', 'kitchen_scale',
+      'wood_iron_side_stool', 'wood_iron_low_table', 'wood_iron_tv_stand', 'wood_oval_low_table', 'wood_round_stool', 'log_wall_shelf', 'white_wire_wall_shelf',
+      'black_iron_mini_stand', 'flat_tv', 'wood_sunbed', 'white_corner_sofa', 'white_single_sofa', 'white_partition',
+      'wood_music_stand', 'scattered_papers', 'book_pile', 'pet_basket_bed', 'cat_litter_box',
+      'lily_flower_stand', 'hanging_terrarium', 'cherry_blossom_vase', 'iron_wood_bench', 'wood_iron_wagon', 'wood_iron_drawers'],
+    reused: 6,
+    cols: 8,
+    // 큰 집(3단계): 뒷벽 주방 · 세탁 · 벽걸이는 뒷벽 · 오른벽 · 왼벽 · 가운데 줄마다 식물 · 거실 · 소품 · 앞줄 재사용 6종 · 천장 초승달 둘
+    layout: at([
+      ['side_by_side_fridge', -3.2, -4.3, 0], ['gas_oven_range', -1.7, -4.3, 0], ['microwave', -0.7, -4.3, 0], ['espresso_machine', 0.3, -4.3, 0],
+      ['dish_rack', 1.3, -4.3, 0], ['knife_block', 2.3, -4.3, 0], ['spice_carousel', 3.3, -4.3, 0], ['kitchen_scale', 4.3, -4.3, 0], ['drum_washer', 5.6, -4.3, 0],
+      ['shower_booth', 5.6, -3.2, 3],
+      ['kitchen_wall_rail', -0.7, -4.3, 0], ['star_garland', 2.8, -4.3, 0], ['white_wire_wall_shelf', 4.8, -4.3, 0],
+      ['wall_shower', 5.7, -1.9, 3], ['towel_rack', 5.7, -0.8, 3], ['dried_flower_swag', -5.7, -1.4, 1], ['hanging_terrarium', -5.7, 0.4, 1],
+      ['bonsai_display_table', -4.4, -2.6, 0], ['pine_bonsai', -2.8, -2.6, 0], ['cherry_blossom_bonsai', -1.8, -2.6, 0], ['wheatgrass_pot', -0.8, -2.6, 0],
+      ['full_moon_lamp', 0.4, -2.6, 0], ['log_wall_shelf', 2.0, -2.6, 0], ['wood_iron_tv_stand', 4.0, -2.6, 0],
+      ['wood_iron_low_table', -4.4, -0.8, 0], ['wood_iron_side_stool', -2.8, -0.8, 0], ['wood_round_stool', -1.8, -0.8, 0], ['wood_oval_low_table', -0.3, -0.8, 0],
+      ['black_iron_mini_stand', 1.3, -0.8, 0], ['flat_tv', 2.5, -0.8, 0], ['white_partition', 3.6, -0.8, 0],
+      ['wood_sunbed', -4.4, 1.0, 0], ['white_corner_sofa', -2.6, 1.0, 0], ['white_single_sofa', -1.6, 1.0, 0], ['wood_music_stand', 0.3, 1.0, 0],
+      ['book_pile', 1.4, 1.0, 0], ['pet_basket_bed', 2.5, 1.0, 0], ['cat_litter_box', 3.6, 1.0, 0], ['scattered_papers', 4.7, 1.0, 0],
+      ['lily_flower_stand', -5.6, 2.6, 0], ['cherry_blossom_vase', -4.6, 2.6, 0], ['iron_wood_bench', 2.0, 2.6, 0], ['wood_iron_wagon', 3.6, 2.6, 0], ['wood_iron_drawers', 4.6, 2.6, 0],
+      ['yellow_crescent_lamp', -1.0, 0.0, 0], ['white_crescent_lamp', 1.5, 0.0, 0],
+    ]),
+    seatOn: 'white_single_sofa', friend: [-0.6, 2.6],
+  },
+};
 
-// 큰 집(3단계 · 반폭 6.2 × 4.8): 뒷벽에 큰 가구 · 왼벽에 거울 · 벽걸이 · 가운데 줄마다 작은 가구 · 천장에 행잉 화분
-const LAYOUT = [
-  ['darkwood_wardrobe', -2.8, -4.3, 0], ['darkwood_bureau', -1.0, -4.3, 0], ['white_system_kitchen', 1.0, -4.3, 0],
-  ['white_office_desk', 3.5, -4.3, 0], ['white_toilet', 5.5, -4.3, 0],
-  ['wood_full_mirror', -5.7, -2.6, 1], ['hanging_terrarium', -5.7, -0.2, 1],
-  ['lily_flower_stand', -4.2, -2.4, 0], ['wood_iron_drawers', -2.8, -2.4, 0], ['wood_iron_wagon', -1.4, -2.4, 0],
-  ['log_armchair', 0.2, -2.4, 0], ['cream_sofa', 2.1, -2.4, 0], ['iron_wood_bench', 4.6, -2.4, 0],
-  ['oak_barrel', -4.2, -0.6, 0], ['birch_stump_stool', -2.8, -0.6, 0], ['white_button_bench', -1.4, -0.6, 0],
-  ['shell_fountain', 1.4, -0.6, 0], ['tourist_binoculars', 3.0, -0.6, 0], ['birdcage_stand', 4.6, -0.6, 0],
-  ['mushroom_stump', -4.2, 1.4, 0], ['rattan_basket', -2.8, 1.4, 0], ['glass_terrarium', -1.4, 1.4, 0],
-  ['cherry_blossom_vase', 3.0, 1.4, 0], ['fruit_drink_jar', 4.6, 1.4, 0],
-  ['hanging_macrame_planter', 1.4, 1.4, 0],
-].map(([itemId, x, z, rot]) => ({ itemId, x, z, rot }));
-
-window.checkLayout = () => {
-  const room = homeRoom(3, 0), errs = [];
-  LAYOUT.forEach((h, i) => { const e = placementError(h.itemId, h.x, h.z, h.rot, LAYOUT.slice(0, i), room); if (e) errs.push(`${h.itemId}: ${e}`); });
-  const missing = ORDER.filter((id) => !LAYOUT.some((h) => h.itemId === id));
+window.checkLayout = (set = 1) => {
+  const { layout, order } = SETS[set], room = homeRoom(3, 0), errs = [];
+  layout.forEach((h, i) => { const e = placementError(h.itemId, h.x, h.z, h.rot, layout.slice(0, i), room); if (e) errs.push(`${h.itemId}: ${e}`); });
+  const missing = order.filter((id) => !layout.some((h) => h.itemId === id));
   return { errs, missing };
 };
 
-window.shootRoom = (W, H, view) => {
+window.shootRoom = (W, H, view, set = 1) => {
+  const { layout, seatOn, friend: [fx, fz] } = SETS[set];
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
-  const I = new Interior('home', { look: normalizeLook({}), owner: '미리보기', house: LAYOUT, propertyId: 'preview', canEdit: false, homeLevel: 3, propertyName: '논현 가구 미리보기', front: null }); // 입구 벽 없이 (앞에서 방 안이 다 보이게)
-  // 주인: 크림 소파 왼쪽 자리에 앉음 (집 안 앉기 그대로) · 주민 하나는 앞줄 빈자리에 섬
-  const seat = I.seatSpots().find((s) => s.f.it.id === 'cream_sofa');
+  const I = new Interior('home', { look: normalizeLook({}), owner: '미리보기', house: layout, propertyId: 'preview', canEdit: false, homeLevel: 3, propertyName: '논현 가구 미리보기', front: null }); // 입구 벽 없이 (앞에서 방 안이 다 보이게)
+  // 주인: 소파에 앉음 (집 안 앉기 그대로) · 주민 하나는 앞줄 빈자리에 섬
+  const seat = I.seatSpots().find((s) => s.f.it.id === seatOn);
   I.player.position.set(seat.x, 0, seat.z + 0.8);
   I.sitSeat(seat);
   // 앉은 자세만 섞음 (update 는 게임 카메라의 벽 잘라 내기까지 돌려 뒷벽 가구가 반투명해짐) · 엉덩이 높이는 Interior.update 와 같은 식
   for (let i = 0; i < 40; i++) I.animatePlayer(1 / 30, i / 30, false);
   I.player.position.set(seat.x, (seat.seatH - I.seatDrop) * I.avatar.seatW, seat.z);
   const friend = new Avatar(normalizeLook({ hairStyle: 'bob' }), { height: 1.7 });
-  friend.root.position.set(0.0, 0, 2.6); friend.animate(0.016, 0, { yaw: 0 }); I.scene.add(friend.root);
+  friend.root.position.set(fx, 0, fz); friend.animate(0.016, 0, { yaw: 0 }); I.scene.add(friend.root);
   const cam = new THREE.PerspectiveCamera(36, W / H, 0.1, 100);
   if (view === 'top') { cam.position.set(0, 15.5, 7.5); cam.lookAt(0, 0, -0.6); }
   else { cam.position.set(0, 9.6, 10.4); cam.lookAt(0, 0.4, -1.0); }
@@ -64,22 +101,25 @@ window.shootRoom = (W, H, view) => {
 };
 
 const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
-window.sheet = async (photo) => {
-  const ph = await load(photo), H = 1400, pw = Math.round(ph.width * H / ph.height), cell = 230, W = pw + 5 * cell + 100;
+window.sheet = async (photo, set = 1) => {
+  const { order, rows, cols = 5, reused = 0 } = SETS[set];
+  const lines = rows || Array.from({ length: Math.ceil(order.length / cols) }, (_, r) => Math.min(cols, order.length - r * cols));
+  const span = Math.max(...lines), ph = await load(photo), H = 1400, pw = Math.round(ph.width * H / ph.height);
+  const cell = Math.min(230, Math.floor(H / lines.length)), W = pw + span * cell + 100;
   const c = document.createElement('canvas'); c.width = W; c.height = H + 100;
   const g = c.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, c.height);
   g.fillStyle = '#3a2e26'; g.font = 'bold 34px sans-serif';
-  g.fillText('원본 사진', 20, 55); g.fillText('논현 가구 PNG (같은 번호 · 같은 순서)', pw + 60, 55);
+  g.fillText('원본 사진', 20, 55); g.fillText(reused ? '논현 가구 PNG (요청서 번호 순서 · 회색 칸은 1차 재사용)' : '논현 가구 PNG (같은 번호 · 같은 순서)', pw + 60, 55);
   g.drawImage(ph, 20, 80, pw, H);
   let k = 0;
-  for (const [r, n] of ROWS.entries()) for (let i = 0; i < n; i++, k++) {
-    const item = CATALOG.items.find((it) => it.id === ORDER[k]), im = await load(furnitureImage(item));
-    const x = pw + 60 + i * cell + (5 - n) * cell / 2, y = 80 + r * cell;
-    g.fillStyle = '#fbf8f0'; g.fillRect(x + 4, y + 4, cell - 8, cell - 8);
+  for (const [r, n] of lines.entries()) for (let i = 0; i < n; i++, k++) {
+    const item = CATALOG.items.find((it) => it.id === order[k]), im = await load(furnitureImage(item)), old = k >= order.length - reused;
+    const x = pw + 60 + i * cell + (span - n) * cell / 2, y = 80 + r * cell;
+    g.fillStyle = old ? '#ececec' : '#fbf8f0'; g.fillRect(x + 4, y + 4, cell - 8, cell - 8);
     g.drawImage(im, x + 10, y + 10, cell - 20, cell - 20);
-    g.fillStyle = '#a9473a'; g.font = 'bold 24px sans-serif'; g.fillText(String(k + 1), x + 12, y + 34);
-    g.fillStyle = '#3a2e26'; g.font = '17px sans-serif'; g.fillText(item.name, x + 12, y + cell - 12);
+    g.fillStyle = '#a9473a'; g.font = `bold ${Math.round(cell / 9.5)}px sans-serif`; g.fillText(old ? '재사용' : String(k + 1), x + 12, y + cell / 6.5);
+    g.fillStyle = '#3a2e26'; g.font = `${Math.round(cell / 13.5)}px sans-serif`; g.fillText(item.name, x + 12, y + cell - 12);
   }
   return c.toDataURL('image/png');
 };
