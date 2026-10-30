@@ -14,4 +14,9 @@ export const LOOKS = {
   cherrySkirt: { bottom: 'skirt_denim_mini', hairStyle: 'bob', hair: '#1f1d1f' },
   cherryShoes: { view: 'feet', shoes: 'shoes_canvas_black', bottom: 'skirt_denim_mini', hairStyle: 'bob', hair: '#1f1d1f' },
   cherryBag: { bag: 'backpack_charcoal', top: 'tee_cherry_yellow', hairStyle: 'long', hair: '#1f1d1f' },
+  // 흘려도 티 안나는 티 코디: 전체 · 아이템마다 (두건 · 선글라스는 얼굴 크게) · 어깨 기장 머리 (참고 사진처럼 옆 · 뒷머리가 두건 아래로)
+  sauce: { hat: 'bandana_charcoal', faceAcc: 'sunglasses_orange_mirror', top: 'tee_heullyeodo_white', bottom: 'pants', hairStyle: 'long', hair: '#1f1d1f' },
+  sauceTee: { top: 'tee_heullyeodo_white', hairStyle: 'short', hair: '#1f1d1f' },
+  sauceBandana: { view: 'face', hat: 'bandana_charcoal', hairStyle: 'long', hair: '#1f1d1f' },
+  sauceShades: { view: 'face', faceAcc: 'sunglasses_orange_mirror', hat: 'bandana_charcoal', hairStyle: 'short', hair: '#1f1d1f' },
 };
