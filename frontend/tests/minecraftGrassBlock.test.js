@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { ACTOR, PERSON, SeoulMap } from '../src/game/seoulMap.js';
 import { groundMasks, visibleTerrain, surfacePassable } from '../src/game/terrainSurface.js';
 import { WALK_SPEED } from '../src/game/movementSpeed.js';
-import { GRASS_BLOCK, onGrassBlock, grassBlockStep, grassBlockLanding, buildGrassBlock } from '../src/game/minecraftGrassBlock.js';
+import { acrossOf, bridgeDeckSpans } from '../src/game/bridgePiers.js';
+import { U } from '../src/game/toon.js';
+import { GRASS_BLOCK, onGrassBlock, grassBlockStep, grassBlockLanding, grassBlockResume, buildGrassBlock } from '../src/game/minecraftGrassBlock.js';
 
 test('isolated island becomes a pixel block while the shore remains', () => {
   const map = new SeoulMap(), masks = groundMasks(map);
@@ -15,6 +17,27 @@ test('isolated island becomes a pixel block while the shore remains', () => {
   assert.equal(scene.children.includes(mesh), true);
   assert.ok(Math.abs(mesh.position.y + (GRASS_BLOCK.top - GRASS_BLOCK.bottom) / 2 - GRASS_BLOCK.top) < 1e-9);
   assert.equal(mesh.material[2].map.magFilter, THREE.NearestFilter);
+  assert.equal(mesh.frustumCulled, false);
+  for (const material of [mesh.material[0], mesh.material[2]]) {
+    const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <fog_fragment>\n#include <clipping_planes_fragment>' };
+    material.onBeforeCompile(shader);
+    assert.equal(shader.uniforms.uCurve, U.uCurve);
+    assert.match(shader.vertexShader, /mvPosition\.y -= mvPosition\.z \* mvPosition\.z \* uCurve/);
+  }
+});
+
+test('the entire block footprint is in water and clear of the bridge', () => {
+  const map = new SeoulMap(), masks = groundMasks(map);
+  const bridge = bridgeDeckSpans(map).decks.find((b) => b.name === '가양대교');
+  assert.ok(bridge);
+  const half = GRASS_BLOCK.size / 2;
+  for (const dx of [-half, 0, half]) for (const dz of [-half, 0, half]) {
+    const x = GRASS_BLOCK.x + dx, z = GRASS_BLOCK.z + dz;
+    assert.equal(visibleTerrain(map, masks.land, masks.stream, x, z), false);
+    assert.equal(!!map.hanDeckAt(x, z), false);
+    assert.ok(acrossOf(bridge, x, z) > bridge.hw + 0.25, 'block clears the bridge railing');
+  }
+  assert.ok(GRASS_BLOCK.bottom < -0.55, 'block extends below the water surface');
 });
 
 test('normal jump can cross the water to the block and back', () => {
@@ -77,7 +100,7 @@ test('resume restores a saved block position and rejects open water or blocked p
   const start = engine.indexOf('  function placeAtLastPos() {');
   const end = engine.indexOf('\n  // 거울', start);
   assert.ok(start >= 0 && end > start);
-  const place = new Function('world', 'save', 'player', 'onGrassBlock', 'GRASS_BLOCK', `
+  const place = new Function('world', 'save', 'player', 'grassBlockResume', 'GRASS_BLOCK', `
     let yaw = 0;
     ${engine.slice(start, end)}
     placeAtLastPos();
@@ -85,11 +108,14 @@ test('resume restores a saved block position and rejects open water or blocked p
   `);
   const resume = (position) => {
     const player = { position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: {} };
-    const yaw = place(world, { lastPosition: () => position }, player, onGrassBlock, GRASS_BLOCK);
+    const yaw = place(world, { lastPosition: () => position }, player, grassBlockResume, GRASS_BLOCK);
     return { x: player.position.x, y: player.position.y, z: player.position.z, yaw };
   };
-  assert.deepEqual(resume({ x: -101.75, z: 28.25, ry: 1 }), { x: -101.75, y: 0.3, z: 28.25, yaw: 1 });
+  assert.deepEqual(resume({ x: GRASS_BLOCK.x, z: GRASS_BLOCK.z, ry: 1 }), { x: GRASS_BLOCK.x, y: GRASS_BLOCK.top, z: GRASS_BLOCK.z, yaw: 1 });
+  assert.deepEqual(resume({ x: -101.75, z: 28.25, ry: 1 }), { x: GRASS_BLOCK.x, y: GRASS_BLOCK.top, z: GRASS_BLOCK.z, yaw: 1 });
+  assert.deepEqual(resume({ x: -102.4, z: 28.25, ry: 1 }), { x: 0, y: 0, z: 0, yaw: 0 });
   assert.deepEqual(resume({ x: -99, z: 27, ry: 1 }), { x: 0, y: 0, z: 0, yaw: 0 });
   world.clearOfColliders = () => false;
   assert.deepEqual(resume({ x: -101.75, z: 28.25, ry: 1 }), { x: 0, y: 0, z: 0, yaw: 0 });
+  assert.deepEqual(resume({ x: GRASS_BLOCK.x, z: GRASS_BLOCK.z, ry: 1 }), { x: 0, y: 0, z: 0, yaw: 0 });
 });

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { toonMat } from './toon.js';
 
-export const GRASS_BLOCK = Object.freeze({ x: -101.75, z: 28.25, size: 1.15, top: 0.3, bottom: -0.85 });
+export const GRASS_BLOCK = Object.freeze({ x: -100.85, z: 28.25, size: 1.15, top: 0.3, bottom: -0.85 });
+const PREVIOUS_BLOCK = Object.freeze({ x: -101.75, z: 28.25, size: 1.15 });
 
 export function replacesGrassIsland(x, z) {
   return x > -102.6 && x < -101.0 && z > 27.4 && z < 29.1;
@@ -9,6 +11,15 @@ export function replacesGrassIsland(x, z) {
 export function onGrassBlock(x, z) {
   const b = GRASS_BLOCK, half = b.size / 2;
   return Math.abs(x - b.x) <= half && Math.abs(z - b.z) <= half;
+}
+
+export function grassBlockResume(world, x, z) {
+  let destination;
+  if (onGrassBlock(x, z)) destination = { x, z };
+  else if (Math.abs(x - PREVIOUS_BLOCK.x) <= PREVIOUS_BLOCK.size / 2 && Math.abs(z - PREVIOUS_BLOCK.z) <= PREVIOUS_BLOCK.size / 2) {
+    destination = { x: GRASS_BLOCK.x, z: GRASS_BLOCK.z };
+  } else return null;
+  return world.clearOfColliders(destination.x, destination.z, 0.4) ? destination : null;
 }
 
 export function grassBlockStep(world, x, z, y, airborne, jumpSafe) {
@@ -47,11 +58,11 @@ function pixelTexture(side) {
 
 export function buildGrassBlock(scene) {
   const b = GRASS_BLOCK, height = b.top - b.bottom;
-  const side = new THREE.MeshLambertMaterial({ map: pixelTexture(true) });
-  const top = new THREE.MeshLambertMaterial({ map: pixelTexture(false) });
+  const side = toonMat({ map: pixelTexture(true) });
+  const top = toonMat({ map: pixelTexture(false) });
   const block = new THREE.Mesh(new THREE.BoxGeometry(b.size, height, b.size), [side, side, top, side, side, side]);
   block.position.set(b.x, (b.top + b.bottom) / 2, b.z);
-  block.castShadow = true; block.receiveShadow = true;
+  block.castShadow = true; block.receiveShadow = true; block.frustumCulled = false;
   scene.add(block);
   return block;
 }

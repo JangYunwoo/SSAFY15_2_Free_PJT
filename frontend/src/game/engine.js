@@ -8,7 +8,7 @@ import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constru
 import * as THREE from 'three';
 import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
-import { GRASS_BLOCK, onGrassBlock, grassBlockStep, grassBlockLanding } from './minecraftGrassBlock.js';
+import { GRASS_BLOCK, onGrassBlock, grassBlockStep, grassBlockLanding, grassBlockResume } from './minecraftGrassBlock.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi } from './watertaxi.js';
@@ -2603,10 +2603,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
   function placeAtLastPos() {
     const p = save.lastPosition();
-    const onBlock = !!p && onGrassBlock(p.x, p.z) && world.clearOfColliders(p.x, p.z, 0.4);
-    const ok = !!p && (onBlock || world.canWalk(p.x, p.z, 0.4));
-    const x = ok ? p.x : world.spawn.x, z = ok ? p.z : world.spawn.z;
-    player.position.set(x, onBlock ? GRASS_BLOCK.top : world.groundY(x, z), z);
+    const block = p && grassBlockResume(world, p.x, p.z);
+    const ok = !!p && (block || world.canWalk(p.x, p.z, 0.4));
+    const x = block ? block.x : ok ? p.x : world.spawn.x, z = block ? block.z : ok ? p.z : world.spawn.z;
+    player.position.set(x, block ? GRASS_BLOCK.top : world.groundY(x, z), z);
     yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
   }
 
