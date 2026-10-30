@@ -70,9 +70,9 @@ export function buildHongdaePlayground({ M, col, colC, sign, mini, add, world, l
   }
   sign('홍대 놀이터', '홍대 놀이터 (마포구)', ['홍대 골목 안쪽 작은 놀이터예요.\n벽마다 알록달록한 그래피티가 그려져 있어요.', '미끄럼틀이랑 휘어진 나무 계단도 있어요!'], 0, 3);
   if (mini) {
-    // Keep the existing place/map label, and make E at the entrance launch the mode selector.
+    // Keep the existing place/map label, and make E at the entrance launch battle royale.
     for (const it of world.interactables || []) if (it.at === l.id && it.kind === 'dialog') it.hidden = true;
-    mini('survival', '그림 총 서바이벌 · 싱글 / 멀티', 0, 3.1, 0, 3.8, 1.5);
+    mini('battleroyale', '그림 총 배틀로얄 · 4~8인', 0, 3.1, 0, 3.8, 1.5);
     M.box(1.5,.025,.55,'#a8cdda',0,.065,2.5);
     if (typeof document !== 'undefined') {
       const badge = new THREE.Mesh(new THREE.PlaneGeometry(1.4,.4),toonMat({map:graffitiTexture(21,{w:256,h:80,words:['DRAW','PLAY']})}));
