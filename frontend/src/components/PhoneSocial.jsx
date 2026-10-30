@@ -108,7 +108,7 @@ function Friends({ engine }) {
           <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '동글스울에 있어요' : '접속 안 함'}</small>
           <div className="friend-acts">
             {f.online && <button type="button" className="btn" title="친구 옆으로 자동으로 걸어가요" onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
-            {engine.friendHome(f.nickname) && <button type="button" className="btn" title="친구 집에 바로 놀러 가요 · 나오면 그 집 앞" aria-label={`${f.nickname}님 집에 놀러 가기`} onClick={() => engine.visitFriendHome(f.nickname)}>🏠</button>}
+            {engine.friendHome(f.nickname) && <button type="button" className="btn" title="친구 집 앞으로 바로 놀러 가요" aria-label={`${f.nickname}님 집에 놀러 가기`} onClick={() => engine.visitFriendHome(f.nickname)}>🏠</button>}
             <button type="button" className="btn" title={bouquets > 0 ? `꽃다발 보내기 (가진 것 ${bouquets}개)` : '꽃다발이 없어요 · 농부의마켓 꽃 부스에서 살 수 있어요'} aria-label={`${f.nickname}님에게 꽃 보내기`}
               disabled={busy} onClick={async () => { setBusy(true); try { await engine.giveFlower(f.playerId, f.nickname); } finally { setBusy(false); reload(); } }}>💐</button>
             <button type="button" className="btn" title="메시지" onClick={() => engine.openDm(f)}>💬{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</button>
