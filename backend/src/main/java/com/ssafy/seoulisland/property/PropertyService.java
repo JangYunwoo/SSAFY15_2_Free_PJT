@@ -56,7 +56,7 @@ public class PropertyService {
 
     /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것). */
     public static final int MAX_HELD = 5;
-    /** 농장 빌딩 텃밭(FARM)은 5개 한도와 따로 한 사람당 하나 — 더 키우려면 칸 넓히기 (4 → 12칸). 이미 더 가진 주민은 그대로 */
+    /** 농장 빌딩 텃밭(FARM)은 5개 한도와 따로 한 사람당 하나 — 더 키우려면 칸 넓히기 (4 → 16칸). 이미 더 가진 주민은 그대로 */
     public static final int MAX_FARMS = 1;
 
     public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock, PropertyVisits visits,

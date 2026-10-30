@@ -11,6 +11,6 @@ test('the frontend reads the same three crops as the server catalog', () => {
 
 test('expansion price display matches the server formula and stops at the max', () => {
   assert.equal(FARM_RULES.basePlots, 4);
-  assert.deepEqual([4, 6, 8, 10].map(farmExpandPrice), [400, 800, 1200, 1600]);
-  assert.equal(farmExpandPrice(12), null);
+  assert.deepEqual([4, 6, 8, 10, 12, 14].map(farmExpandPrice), [400, 800, 1200, 1600, 2000, 2400]);
+  assert.equal(farmExpandPrice(16), null);
 });
