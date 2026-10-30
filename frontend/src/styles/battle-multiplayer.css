@@ -82,8 +82,8 @@
 .battle-multi-roster { gap:8px 12px; margin:8px 0; }
 .battle-multi-roster>li { min-height:58px; padding:7px 10px; border-radius:15px; background:#fffdf5; gap:9px; }
 .battle-multi-roster>li[data-self=true] { background:#fff5d5; border-color:#b98923; }
-.battle-multi-roster>li[data-team="1"] { box-shadow:inset 4px 0 #4d83c4; }
-.battle-multi-roster>li[data-team="2"] { box-shadow:inset 4px 0 #d05f55; }
+.battle-multi-roster>li[data-team="1"] { box-shadow:inset 4px 0 #447fc1; }
+.battle-multi-roster>li[data-team="2"] { box-shadow:inset 4px 0 #d9534f; }
 .battle-multi-roster>li[data-connected=false] { background:#fff3e8; }
 .battle-multi-avatar { flex:0 0 44px; width:44px; height:44px; background:#eef4e4; border:1px solid var(--line); }
 .battle-multi-role { color:var(--sub); font-size:.85em; }
@@ -208,6 +208,12 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-multiplayer-lobby .battle-multi-section-head h3 { font-size:1.35em; }
 .battle-multiplayer-lobby .battle-multi-section-head p { font:.9em/1.6 'Gowun Dodum',sans-serif; }
 .battle-multiplayer-lobby .battle-multi-roster { grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr)); gap:10px; margin:0; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row dense; padding:10px; border-radius:20px; background:linear-gradient(90deg,#fff0ed 0 calc(50% - 1px),#e9f3ff calc(50% + 1px) 100%); box-shadow:inset 0 0 0 1px #6b4f2e20; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::before,.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::after { grid-row:1; min-width:0; padding:5px 10px; border-radius:10px; color:#fff; font-size:.9em; text-align:center; letter-spacing:.04em; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::before { content:'레드팀'; grid-column:1; background:#c94b49; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::after { content:'블루팀'; grid-column:2; background:#3f73ad; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li[data-team="2"] { grid-column:1; background:#fff9f7; border-color:#d9534f66; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li[data-team="1"] { grid-column:2; background:#f7fbff; border-color:#447fc166; }
 .battle-multiplayer-lobby .battle-multi-roster>li { min-height:64px; gap:10px; padding:8px 12px; border-radius:16px; flex-wrap:nowrap; }
 .battle-multiplayer-lobby .battle-multi-avatar { width:48px; height:48px; flex:0 0 48px; }
 .battle-multiplayer-lobby .battle-multi-roster>li>div { flex:1; min-width:0; }
@@ -251,6 +257,11 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
   .battle-multiplayer-lobby .battle-multi-content { padding:16px; }
   .battle-multi-lobby-split { grid-template-columns:1fr; gap:16px; }
   .battle-multiplayer-lobby .battle-multi-roster { grid-template-columns:1fr; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li:not(.battle-multi-open-slot) { flex-direction:column; align-items:center; gap:6px; padding:8px 5px; text-align:center; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li>div { flex:none; width:100%; text-align:center; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-avatar { width:42px; height:42px; flex-basis:42px; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-player-status,.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-team { width:100%; text-align:center; }
   .battle-multiplayer-lobby>.battle-multi-footer { padding:12px 16px; gap:10px; }
   .battle-multi-wait-copy { flex-basis:100%; }
   .battle-multiplayer-lobby .battle-multi-start-help { display:none; }
