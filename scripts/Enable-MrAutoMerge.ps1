@@ -23,7 +23,7 @@ if (-not $mr.head_pipeline -and -not $mr.draft) {
     $pipelineStatus = $created.status
 }
 
-if ($pipelineStatus -notin @("pending", "running", "success")) {
+if ($pipelineStatus -notin @("created", "pending", "running", "success")) {
     throw "Refusing auto-merge: MR !$($mr.iid) pipeline status is '$pipelineStatus'."
 }
 
