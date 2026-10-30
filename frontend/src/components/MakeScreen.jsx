@@ -4,6 +4,7 @@ import { sfx } from '../game/sfx.js';
 import { ui } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 import { authApi } from '../api/authApi.js';
+import { canContinueFromName } from './makeNameValidation.js';
 
 // 주민 만들기: 이름 → 기본(성별·피부) → 옷 색 → 완성 (한 단계씩) · 주민은 사람만
 // 처음 고를 수 있는 건 성별·피부색·윗옷 색·바지 색뿐. 얼굴은 콩알 눈, 머리는 남자 짧은 머리 · 여자 단발
@@ -53,12 +54,13 @@ export default function MakeScreen({ engine }) {
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
   const [nameError, setNameError] = useState('');
-  const [checkedName, setCheckedName] = useState(() => account && !account.nicknamePending ? account.nickname : '');
+  const [checkedName, setCheckedName] = useState('');
   const [checking, setChecking] = useState(false);
   const checkId = useRef(0);
   const [busy, setBusy] = useState(false);
   const nameRef = useRef(null);
   const cur = STEPS[step];
+  const nameCanContinue = canContinueFromName({ name, account, nicknameLocked, checkedName, checking });
 
   useEffect(() => { engine.setLook(look); }, [look, engine]);
   useEffect(() => { engine.setMakeView({ zoom: cur.zoom || 'body' }); }, [cur, engine]);
@@ -84,7 +86,7 @@ export default function MakeScreen({ engine }) {
     if (n > step && cur.id === 'name') {
       const nm = name.trim();
       if (!nm) { setNameError('이름을 입력해 주세요'); sfx.miss(); nameRef.current?.focus(); return; }
-      if (account && !nicknameLocked && checkedName !== nm) { setNameError('닉네임 중복 확인을 해 주세요.'); sfx.miss(); return; }
+      if (!nameCanContinue) { if (!checking) setNameError('닉네임 중복 확인을 해 주세요.'); sfx.miss(); return; }
       setName(nm);
     }
     sfx.click();
@@ -187,7 +189,7 @@ export default function MakeScreen({ engine }) {
             ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '동글스울로 출발!'}</button>
             : <div className="make-foot-actions">
               {cur.id === 'name' && account && !nicknameLocked && <button type="button" className="btn" disabled={checking || !name.trim()} onClick={checkNickname}>{checking ? '확인 중…' : '중복 확인'}</button>}
-              <button type="button" className="btn green" onClick={() => go(step + 1)}>다음 ▶</button>
+              <button type="button" className="btn green" disabled={busy || (cur.id === 'name' && !nameCanContinue)} onClick={() => go(step + 1)}>다음 ▶</button>
             </div>}
         </div>
       </div>
