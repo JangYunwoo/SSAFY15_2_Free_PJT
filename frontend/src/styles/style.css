@@ -2434,6 +2434,7 @@ body:has(#garage) #phoneBtn { display: none; }
 /* 🎬 신규 가입자 첫 튜토리얼 (components/FirstTutorial.jsx): 위아래 검은 띠 · 아래 자막 · 오른쪽 위 건너뛰기 · 조작 단계 목표 띠
    크림색 둥근 패널 + 진한 남보라 글씨 · 토스트(40) · 화면 전환(50) 아래 */
 .first-tut { position: fixed; inset: 0; z-index: 30; pointer-events: none; --ft-ink: #3A3150; --ft-bar: max(44px, 9vh); }
+.first-tut.cutscene { pointer-events: auto; cursor: pointer; }
 .first-tut button { pointer-events: auto; }
 .ft-bar { position: absolute; left: 0; right: 0; height: var(--ft-bar); background: #0d0b14; animation: ftBar .5s ease-out; }
 .ft-bar.top { top: 0; transform-origin: top; }
@@ -2445,6 +2446,9 @@ body:has(#garage) #phoneBtn { display: none; }
   background: var(--panel); color: var(--ft-ink); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: 12px 22px 14px; text-align: center; animation: pop .3s ease-out; }
 .ft-caption b { display: inline-block; font-size: 13px; color: #fff; background: #3F6FD8; border-radius: 999px; padding: 2px 12px; margin-bottom: 6px; font-weight: var(--weight); }
 .ft-caption span { display: block; font-size: 19px; line-height: 1.45; word-break: keep-all; }
+.ft-line { display: grid; }
+.ft-line span { grid-area: 1 / 1; }
+.ft-line-space { visibility: hidden; }
 .ft-skip { position: absolute; top: calc(var(--ft-bar) * 0.5); right: 16px; transform: translateY(-50%); font: inherit; font-size: 15px; color: var(--ft-ink);
   background: var(--panel); border: none; border-radius: 999px; padding: 7px 16px; cursor: pointer; box-shadow: var(--shadow-md); }
 .ft-skip small { opacity: .6; font-size: 12px; }
@@ -2461,7 +2465,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .ft-map { position: absolute; right: max(24px, 8vw); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; animation: ftIn .45s ease-out both; }
 .ft-map canvas { width: min(260px, 42vw); height: auto; aspect-ratio: 1; border-radius: 50%; background: var(--panel); padding: 8px; box-shadow: 0 0 0 4px #ffd166, var(--shadow-lg); }
 .ft-map span { background: var(--panel); color: var(--ft-ink); border-radius: 999px; padding: 4px 14px; font-size: 15px; box-shadow: var(--shadow-md); }
-.ft-confirm-back { position: absolute; inset: 0; background: rgba(13, 11, 20, .35); display: grid; place-items: center; pointer-events: auto; }
+.ft-confirm-back { position: absolute; inset: 0; background: rgba(13, 11, 20, .35); display: grid; place-items: center; pointer-events: auto; cursor: default; }
 .ft-confirm { width: min(380px, calc(100vw - 32px)); color: var(--ft-ink); text-align: center; animation: ftIn .3s ease-out both; }
 .ft-confirm b { display: block; font-size: 20px; margin-bottom: 8px; font-weight: var(--weight); }
 .ft-confirm p { font-size: 15px; line-height: 1.5; margin: 0 0 16px; word-break: keep-all; }

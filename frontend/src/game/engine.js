@@ -129,6 +129,7 @@ import { mailApi } from '../api/mailApi.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
 import { TutorialDirector, ARRIVAL_SHOTS, TOUR_SHOTS, TALK_GOAL } from './firstTutorial.js';
+import { advanceDialogChars, shouldPlayDialogTick } from './dialogTyping.js';
 import { mergeNotices, noticeText, NOTICE_MS } from './gameNotices.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
 import { voiceApi } from '../api/voiceApi.js';
@@ -1161,12 +1162,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
     // 🎵 Shift+M 배경음악 켜기 · 끄기 (M 은 지도 · 음악 버튼에 포커스가 있어도 됨)
     if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) toggleMusic(); return; }
+    if (mode === 'world' && firstTut?.phase === 'cutscene' && !firstTut.confirm
+      && ['KeyE', 'Enter', 'Space'].includes(e.code) && !/^(BUTTON|SUMMARY)$/.test(e.target.tagName)) {
+      e.preventDefault();
+      if (!e.repeat) advanceFirstTutorial();
+      return;
+    }
     // The on-screen E prompt is a button too; keep its keyboard shortcut usable
     // after it has received focus from a mouse or touch interaction.
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape' && !hudInput
       && !(e.target.id === 'prompt' && e.code === 'KeyE')
       && !(mode==='construction' && (MOVE_KEYS.includes(e.code)||e.code==='KeyE'))) return;
-    // 🎬 첫 튜토리얼: Esc = 건너뛰기 확인 (확인창이 떠 있으면 계속 보기) · 컷신 중엔 다른 키를 받지 않음
+    // 🎬 첫 튜토리얼: Esc = 건너뛰기 확인, E/Enter/Space = 컷신 대화 진행
     if (mode === 'world' && firstTut && !dialog) {
       const s = ui.get(), panel = s.mapBig || s.phone || s.bag || s.questLog || s.shop;
       if (e.code === 'Escape' && !e.repeat && (firstTut.phase === 'cutscene' || firstTut.confirm || !panel)) { e.preventDefault(); if (firstTut.confirm) api.firstTutorialCancelSkip(); else api.firstTutorialSkip(); return; }
@@ -1356,9 +1363,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const line = dialog.lines[dialog.i];
     const limit = Math.min(line.length, dialog.revealTo ?? line.length);
     if (dialog.shown >= limit) return;
-    const before = Math.floor(dialog.shown);
-    dialog.shown = Math.min(limit, dialog.shown + dt * (dialog.rate || 40));
-    if (Math.floor(dialog.shown) !== before) { if (!dialog.quiet && before % 3 === 0) sfx.talk(); pushDialog(); }
+    const before = dialog.shown;
+    dialog.shown = advanceDialogChars(before, dt, limit, dialog.rate || undefined);
+    if (Math.floor(dialog.shown) !== Math.floor(before)) { if (!dialog.quiet && shouldPlayDialogTick(before, dialog.shown)) sfx.talk(); pushDialog(); }
   }
 
   function pushDialog() {
@@ -3880,7 +3887,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const r = llmNpcs.get('rangi');
     firstTut = {
       dir: new TutorialDirector({ world, camera, look: () => S.look, playerPos: () => player.position }),
-      step, replay, phase: null, confirm: false, it: null, shown: -1,
+      step, replay, phase: null, confirm: false, it: null, shown: -1, shownChars: -1,
       back: replay ? { x: player.position.x, z: player.position.z, ry: player.rotation.y } : null,
       clock: clockLocked, guideShown: r ? r.npc.av.root.visible : null,
     };
@@ -3895,7 +3902,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function playFirstTutorialShots(shots) {
     const ft = firstTut;
-    ft.phase = 'cutscene'; ft.shown = -1;
+    ft.phase = 'cutscene'; ft.shown = -1; ft.shownChars = -1;
     if (ft.it) { world.interactables.splice(world.interactables.indexOf(ft.it) >>> 0, 1); ft.it = null; }
     player.visible = false;
     keys.clear(); goal = null; drag.on = false; canvas.classList.remove('grabbing'); marker.visible = false;
@@ -3923,13 +3930,35 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     saveFirstTutorialStep('TOUR');
     playFirstTutorialShots(TOUR_SHOTS);
   }
+  function advanceFirstTutorial() {
+    const ft = firstTut;
+    if (ft?.phase !== 'cutscene' || ft.confirm) return;
+    if (!ft.dir.ready || !ft.dir.textReady) {
+      ft.dir.skipShot();
+      ft.shownChars = ft.dir.shot.line.length;
+      publishFirstTutorial();
+      return;
+    }
+    sfx.click();
+    if (ft.dir.advance()) {
+      if (ft.step === 'ARRIVAL') enterFirstTutorialTalk();
+      else finishFirstTutorial(false);
+      return;
+    }
+    ft.shown = ft.dir.i; ft.shownChars = 0;
+    publishFirstTutorial();
+  }
   function frameFirstTutorial(dt, t) {
     const ft = firstTut;
     if (ft.confirm) ft.dir.animate(dt, t); // 건너뛰기 확인창: 장면은 멈춤
     else {
-      const done = ft.dir.update(dt, t);
-      if (ft.dir.i !== ft.shown) { ft.shown = ft.dir.i; publishFirstTutorial(); }
-      if (done) { if (ft.step === 'ARRIVAL') enterFirstTutorialTalk(); else finishFirstTutorial(false); }
+      const before = ft.dir.lineShown;
+      ft.dir.update(dt, t);
+      if (shouldPlayDialogTick(before, ft.dir.lineShown)) sfx.talk();
+      const chars = Math.floor(ft.dir.lineShown);
+      if (ft.dir.i !== ft.shown || chars !== ft.shownChars) {
+        ft.shown = ft.dir.i; ft.shownChars = chars; publishFirstTutorial();
+      }
     }
     const map = firstTut?.phase === 'cutscene' && firstTut.dir.shot?.id === 'map';
     mapStarPulse = map ? t : 0;
@@ -3950,7 +3979,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const s = ft.phase === 'cutscene' ? ft.dir.shot : null;
     ui.set({ firstTutorial: {
       phase: ft.phase, step: ft.step, replay: ft.replay, confirm: ft.confirm, touch: coarsePointer(),
-      shot: s ? { id: s.id, n: ft.dir.i, line: s.line, badge: s.badge || null, cut: !!s.cut } : null,
+      shot: s ? { id: s.id, n: ft.dir.i, line: s.line.slice(0, Math.floor(ft.dir.lineShown)), fullLine: s.line, badge: s.badge || null, cut: !!s.cut } : null,
       goal: ft.phase === 'talk' ? TALK_GOAL : null,
     } });
   }
@@ -4108,6 +4137,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeReunion: () => ui.set({ reunion: null }),
     closeRealtorConsultation: () => { ui.set({ realtorConsultation: null, tutorialDialogOpen: false }); canvas.focus({ preventScroll: true }); },
     // 🎬 첫 튜토리얼: 건너뛰기(확인창) · 메뉴의 '튜토리얼 다시 보기'
+    firstTutorialNext: advanceFirstTutorial,
     firstTutorialSkip() { if (!firstTut || firstTut.confirm) return; firstTut.confirm = true; keys.clear(); goal = null; publishFirstTutorial(); },
     firstTutorialCancelSkip() { if (!firstTut) return; firstTut.confirm = false; publishFirstTutorial(); canvas.focus({ preventScroll: true }); },
     firstTutorialConfirmSkip() { if (!firstTut?.confirm) return; sfx.click(); transition(() => finishFirstTutorial(true)); },

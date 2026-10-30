@@ -21,6 +21,7 @@ import { CAR_GAP } from './tramLine.js';
 import { PERSON, T as TILE } from './seoulMap.js';
 import LINE from '../../../shared/tram-line.json' with { type: 'json' };
 import { openSide } from './firstTutorialScript.js';
+import { advanceDialogChars } from './dialogTyping.js';
 
 export { SPEAKER, STATION_NAME, SKIP_NOTE, TALK_GOAL, ARRIVAL_SHOTS, TOUR_SHOTS, STEPS, shotsSeconds } from './firstTutorialScript.js';
 
@@ -52,7 +53,7 @@ export class TutorialDirector {
     this.actor = this.makeAvatar(env.look());
     this.guide = this.makeAvatar(RANGI.look);
     this.bang = bangSprite(); this.bang.visible = false; this.props.add(this.bang);
-    this.shots = []; this.i = 0; this.t = 0; this.cur = null;
+    this.shots = []; this.i = 0; this.t = 0; this.lineShown = 0; this.cur = null;
     this.st = this.stationInfo();
     this.actorAnim = {}; this.guideAnim = {};
   }
@@ -98,7 +99,20 @@ export class TutorialDirector {
   begin(shots) { this.shots = shots; this.i = 0; this.t = 0; this.setup(); }
   get shot() { return this.shots[this.i] || null; }
   get progress() { return this.cur ? clamp01(this.t / this.cur.secs) : 0; }
-  skipShot() { this.t = this.cur ? this.cur.secs : 0; }
+  get ready() { return !!this.cur && this.t >= this.cur.secs; }
+  get textReady() { return !!this.cur && this.lineShown >= this.cur.line.length; }
+  skipShot() {
+    if (!this.cur) return;
+    this.t = Math.max(0, this.cur.secs - 1e-6);
+    this.lineShown = this.cur.line.length;
+  }
+  advance() {
+    if (!this.ready || !this.textReady) return false;
+    this.i++;
+    if (this.i >= this.shots.length) { this.cur = null; return true; }
+    this.setup();
+    return false;
+  }
 
   clearProps() {
     for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
@@ -124,7 +138,7 @@ export class TutorialDirector {
 
   setup() {
     const s = this.shot;
-    this.cur = s; this.t = 0;
+    this.cur = s; this.t = 0; this.lineShown = 0;
     if (!s) return;
     this.actorAnim = {}; this.guideAnim = {};
     this.clearProps();
@@ -388,13 +402,16 @@ export class TutorialDirector {
   tick_back(u) { this.guideAnim = { wave: u < 0.35 }; this.actorAnim = {}; }
 
   // ---------- 매 프레임 ----------
-  // 컷신: 끝나면 true
+  // 카메라 이동이 끝나면 마지막 구도를 유지하고, 대화 입력으로만 다음 장면으로 넘어간다.
   update(dt, t) {
     const s = this.cur;
     if (!s) return true;
-    this.t += dt; this.lastDt = dt;
+    const moving = !this.ready;
+    this.t = Math.min(s.secs, this.t + dt); this.lastDt = dt;
+    this.lineShown = advanceDialogChars(this.lineShown, dt, s.line.length);
     const u = clamp01(this.t / s.secs);
-    this[`tick_${s.id}`]?.(u, t);
+    if (moving) this[`tick_${s.id}`]?.(u, t);
+    else if (this.sparkles) this.tickSparkles(dt);
     const c = this.cam, k = ease(u);
     if (c) {
       this.camera.position.copy(c.p0).lerp(c.p1, k);
@@ -405,11 +422,6 @@ export class TutorialDirector {
       this.camera.lookAt(this.focus);
     }
     this.animate(dt, t);
-    if (this.t >= s.secs) {
-      this.i++;
-      if (this.i >= this.shots.length) { this.cur = null; return true; }
-      this.setup();
-    }
     return false;
   }
   animate(dt, t) {
