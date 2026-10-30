@@ -1154,6 +1154,48 @@
       "slot": "bag"
     },
     {
+      "id": "tee_heullyeodo_white",
+      "kind": "top",
+      "name": "흘려도 티 안나는 티",
+      "price": 1400,
+      "style": "tee",
+      "colors": [
+        "#f7f7f5",
+        "#f7f7f5"
+      ],
+      "fit": "over",
+      "len": -0.85,
+      "sleeve": "elbow",
+      "png": "top-tee-heullyeodo-white",
+      "slot": "top"
+    },
+    {
+      "id": "bandana_charcoal",
+      "kind": "hat",
+      "name": "차콜 두건",
+      "price": 300,
+      "style": "bandana",
+      "colors": [
+        "#5e5e62",
+        "#45454a"
+      ],
+      "png": "hat-bandana-charcoal",
+      "slot": "hat"
+    },
+    {
+      "id": "sunglasses_orange_mirror",
+      "kind": "acc",
+      "name": "오렌지 미러 스포츠 선글라스",
+      "price": 320,
+      "style": "sportshades",
+      "colors": [
+        "#e8452a",
+        "#ff8a2a"
+      ],
+      "png": "glasses-sport-orange-mirror",
+      "slot": "faceAcc"
+    },
+    {
       "id": "cap_newsboy_mustard",
       "kind": "hat",
       "name": "머스타드 뉴스보이 캡",

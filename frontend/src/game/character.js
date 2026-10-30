@@ -152,7 +152,7 @@ const OVER_K = 1.08, KNIT_K = 1.13;
 const topHem = (it) => it?.len ?? -0.12;
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood']);
-const COVER_HATS = new Set(['knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
+const COVER_HATS = new Set(['bandana', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -453,7 +453,54 @@ export const HAT_FIT = {
   catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE, knitbeanie: FUR_BEANIE,
   bearhood: { cut: -6.0, r: (y) => hoodR(y), cz: -0.3 }, // 껍질 안쪽 (HOOD.c · 얼굴 앞은 열려 있어 앞머리는 그대로)
   boater: { cut: 0.26 * 11.3, r: (y) => (y > 0.53 * 11.3 ? 0 : 0.4 * 11.3), cz: 0 }, // 곧은 원통 몸통 · 평평한 윗면 아래
+  // 두건: 아랫선 (둘레 각도마다) 위는 몸통 속 · 그 아래 이마 쪽 (정면 ±0.7 ~ 1.3) 은 머리 속으로 (앞머리를 숨김) · 옆 · 뒤는 그대로 두건 아래로
+  bandana: { cut: -0.9, r: (y, a = 0) => (y >= BANDANA.edge(a) + 0.15 ? bandanaR(y) - 0.08 : 3.5 + 4 * sstep(0.7, 1.3, Math.abs(a))), cz: -0.2 }, // 정면 → 옆으로 갈수록 덜 넣음
 };
+// 두건 (모자 묶음 기준): 비니 돔 몸통 · 아랫선은 앞 (이마 위) 이 높고 뒤 (뒤통수 아래) 로 갈수록 낮음 · uv 가로 = 둘레 (가운데 = 정면) · 세로 = 높이 / top
+export const BANDANA = { top: 7.6, edge: (phi) => 0.5 + 0.85 * Math.cos(phi) };
+function bandanaR(y) { return y >= 2.3 ? 5.42 * Math.sqrt(Math.max(0, 1 - ((y - 2.3) / 5.25) ** 2)) : 5.42 - 0.22 * ((2.3 - y) / 2.65) ** 1.5; }
+function bandanaGeo() {
+  return (GC.bandana ||= (() => {
+    const nu = 56, nv = 26, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const phi = -Math.PI + (i / nu) * TAU, e = BANDANA.edge(phi), t = j / nv, y = e + (BANDANA.top - 0.05 - e) * (1 - (1 - t) ** 1.4), r = bandanaR(y);
+      pos.push(r * Math.sin(phi), y, r * Math.cos(phi)); uv.push(i / nu, y / BANDANA.top);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })());
+}
+// 두건 앞 테두리 (살짝 접힌 단): 아랫선을 따라 한 바퀴 도는 굵은 관
+const bandanaRimGeo = () => (GC.bandanaRim ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => { const phi = (i / 48) * TAU, y = BANDANA.edge(phi) + 0.1, r = bandanaR(y) + 0.06; return new THREE.Vector3(r * Math.sin(phi), y, r * Math.cos(phi)); }), true), 96, 0.12, 6, true));
+// 스포츠 선글라스 (얼굴 감싸는 랩어라운드): 앞에서 본 평면 윤곽 (칸 · 오른쪽 절반: 위 가운데 → 바깥 끝 → 아래 가운데) · 렌즈 안쪽 윤곽
+//  평면을 타원 기둥 (옆 반지름 RX · 앞뒤 RZ · 가운데 ZC: 앞은 납작하게 얼굴 앞 · 옆은 관자놀이로 감김) 에 감아 붙임 · uv = 평면 좌표 / (w, h) → 그림 PNG 한 장 (가운데 = 코다리)
+//  얼굴 위 크기는 윤곽을 kx · ky 배 (큰 눈을 다 덮게 · 그림 좌표는 그대로)
+export const SPORT_SHADES = {
+  w: 9.8, h: 2.6, kx: 1.3, ky: 2.0, RX: 6.2, RZ: 1.9, ZC: 3.85,
+  rim: [[0, 0.9], [0.9, 0.98], [2.2, 1.05], [3.4, 1.0], [4.3, 0.75], [4.8, 0.42], [4.25, 0.08], [3.5, -0.48], [2.5, -0.9], [1.4, -0.88], [0.8, -0.52], [0.55, -0.08], [0.3, 0.28], [0, 0.4]],
+  lens: [[0.72, 0.6], [2.2, 0.68], [3.4, 0.62], [4.25, 0.4], [3.45, -0.32], [2.45, -0.74], [1.45, -0.72], [0.9, -0.42], [0.66, 0.0]],
+};
+// 윤곽 점 → 부드러운 닫힌 곡선 점 (모양 · 그림이 같은 곡선) · mirror: 오른쪽 절반을 왼쪽으로 뒤집어 한 바퀴
+export function sportShadesPath(pts, mirror = false) {
+  const all = mirror ? [...pts, ...pts.slice(1, -1).reverse().map(([x, y]) => [-x, y])] : pts;
+  return new THREE.CatmullRomCurve3(all.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal').getSpacedPoints(mirror ? 120 : 60).slice(0, -1).map((v) => [v.x, v.y]);
+}
+function sportShadesGeo() {
+  return (GC.sportShades ||= (() => {
+    const { w, h, rim, kx, ky, RX, RZ, ZC } = SPORT_SHADES, pts = sportShadesPath(rim, true);
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.14, bevelEnabled: false, curveSegments: 4 });
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), t = p.getZ(i), a = (x * kx) / RX;
+      uv.setXY(i, 0.5 + x / w, 0.5 + y / h);
+      p.setXYZ(i, (RX + t) * Math.sin(a), y * ky, (RZ + t) * Math.cos(a) + ZC);
+    }
+    g.computeVertexNormals();
+    return g;
+  })());
+}
 const HAT_COS = Math.cos(HAT_TILT), HAT_SIN = Math.sin(HAT_TILT), _hl = new THREE.Vector3();
 // 머리 중심 기준 점 → 모자 묶음 기준 (기울임 · 배율을 되돌림)
 function hatLocal(x, y, z, out = _hl) {
@@ -468,7 +515,8 @@ function hatHair(key, src, fit) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       hatLocal(x, y, z, v);
       if (v.y < fit.cut - HAT_BLEND) continue;
-      const lim = (v.y >= fit.cut ? fit.r(v.y) : fit.r(fit.cut) + (fit.cut - v.y) * 1.4) - HAT_MARGIN, dz = v.z - fit.cz, d = Math.hypot(v.x, dz);
+      const dz = v.z - fit.cz, d = Math.hypot(v.x, dz), a = Math.atan2(v.x, dz); // a: 둘레 각도 (0 = 정면 · 두건처럼 아랫선이 비스듬한 모자)
+      const lim = (v.y >= fit.cut ? fit.r(v.y, a) : fit.r(fit.cut, a) + (fit.cut - v.y) * 1.4) - HAT_MARGIN;
       if (d <= lim) continue;
       const f = Math.max(0, lim) / d;
       v.x *= f; v.z = fit.cz + dz * f;
@@ -2047,8 +2095,9 @@ export class Avatar {
           for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; add(j, box(), shade(topCol, -0.07), Math.sin(a) * 1.0, -1.34, Math.cos(a) * 1.0, 0.05, 0.28, 0.05).rotation.y = a; } // 오므린 주름
         } else if (sleeve === 'short') {
           // 그림 PNG 반팔 (체리 티): 그림 아래 띠 (왼팔 왼쪽 절반 · 오른팔 오른쪽 절반 · 아래 = 소맷단)
-          const u0 = name === 'armL' ? 0 : 0.5;
-          add(j, inner.png ? stripGeo(`teeSleeve${u0}`, hlathe('sleeve', SLEEVE), u0, u0 + 0.5, 0, 0.14) : hlathe('sleeve', SLEEVE), inner.png ? pngMat(inner.png, topCol) : sleeveMat, 0, 0, 0, 1);
+          //  sleeve: 'elbow' (드롭숄더 오버핏 티): 넉넉하게 굵고 팔꿈치까지 내려오는 소매
+          const u0 = name === 'armL' ? 0 : 0.5, elbowLen = inner.sleeve === 'elbow', sg = elbowLen ? sleeveGeo('teeElbow', SLEEVE, 1.16, 0, 1.28) : hlathe('sleeve', SLEEVE);
+          add(j, inner.png ? stripGeo(`teeSleeve${elbowLen}${u0}`, sg, u0, u0 + 0.5, 0, 0.14) : sg, inner.png ? pngMat(inner.png, topCol) : sleeveMat, 0, 0, 0, 1);
           if (inner.style === 'ringer') add(j, cyl(1, 1, 16), inner.colors[2], 0, SLEEVE[1][1] + 0.08, 0, 1.13, 0.2, 1.13); // 링거 소매 테두리
           if (printSurface) {
             const printedSleeve = add(j, printSleeveGeoHuman(), sleeveMat, 0, 0, 0, 1);
@@ -3464,6 +3513,20 @@ export class Avatar {
     } else if (it.style === 'crown') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(h, sph(8, 6), c[i % c.length], Math.cos(a) * 4.6, 3.4 + lift, Math.sin(a) * 4.6 - 0.2, 0.75); }
       add(h, torus(Math.PI * 2, 0.08), '#7fcb98', 0, 3.3 + lift, -0.2, 4.6, 4.6, 4.6).rotation.x = Math.PI / 2;
+    } else if (it.style === 'bandana') {
+      // 차콜 두건: 이마 위부터 정수리 · 뒤통수를 덮는 천 (그림 PNG: 면 결 · 정수리 주름 · 하이라이트 · 가운데 = 정면) · 살짝 접힌 앞 테두리
+      //  뒤통수 아래 매듭 하나 + 짧게 늘어진 끈 두 갈래 (매듭 아래 그늘 c[1])
+      const m = it.png ? pngMat(it.png, c[0]) : c[0], shadeC = c[1] || shade(c[0], -0.1);
+      add(h, bandanaGeo(), m, 0, lift, -0.2, 1);
+      add(h, bandanaGeo(), hairInside(c[0]), 0, lift, -0.2, 0.985);
+      add(h, bandanaRimGeo(), shade(c[0], -0.03), 0, lift, -0.2, 1);
+      const ky = BANDANA.edge(Math.PI) + 0.5, kz = -0.2 - bandanaR(ky) - 0.32;
+      add(h, sph(12, 10), shadeC, 0, ky - 0.18 + lift, kz + 0.08, 0.95, 0.6, 0.5); // 매듭 아래 그늘
+      add(h, sph(12, 10), c[0], 0, ky + lift, kz, 0.85, 0.68, 0.55); // 매듭
+      for (const sx of [-1, 1]) {
+        const tail = add(h, cone(8), sx < 0 ? c[0] : shade(c[0], -0.04), sx * 0.45, ky - 1.2 + lift, kz + 0.05, 0.5, 1.9, 0.14);
+        tail.rotation.set(-0.12, 0, sx * 0.3); // 원뿔 끝 = 매듭 · 아래로 갈수록 넓게 (양쪽으로 살짝 벌어짐)
+      }
     } else if (it.style === 'knitbeanie') {
       // 니트 비니 (곰돌이 비니 몸통 · 접힌 밴드를 그대로 · 귀 없음): 그림 PNG 위 = 몸통 (세로 골지가 정수리로 모임) · 아래 = 접어 올린 밴드
       const top = hlathe('beanieTop', BEANIE_TOP, 32, 22), band = hlathe('beanieBand', BEANIE_BAND, 32, 10), m = it.png ? pngMat(it.png, c[0]) : c[0];
@@ -3529,6 +3592,17 @@ export class Avatar {
         add(head, box(), c, ex + sx * (human ? 1.85 : 1.25), ey + 0.4, ez - 1.9, 0.12, 0.12, 3.6).rotation.y = sx * 0.25; // 다리
       }
       add(head, cyl(1, 1, 6), c, 0, human ? hc - 0.2 + EYE.drop : hc + 0.55, human ? 5.75 : 5.15, 0.1, human ? 0.9 : 0.8, 0.1).rotation.z = Math.PI / 2;
+    } else if (it.style === 'sportshades') {
+      // 오렌지 미러 스포츠 선글라스: 얼굴을 감싸는 한 덩어리 렌즈 · 테 (그림 PNG: 위가 두꺼운 테 · 미러 렌즈 그라데이션 · 반사광 · 불투명이라 눈이 안 비침)
+      //  두 눈 높이 가운데 · 바깥 끝에서 귀 쪽으로 곧은 다리 (머리카락 속으로)
+      //  사람: 넓적한 얼굴 (정면 5.5 · 옆 x 5 에서 4.4) 보다 0.2 ~ 0.5 앞 · 동물: 작게 줄여 둥근 머리 앞으로 (z0)
+      const human = look.type === 'human', k = human ? 1 : 0.75, z0 = human ? 0 : 0.99, ey = human ? hc - 0.8 + EYE.drop : hc + 0.35, { kx, ky, RX, RZ, ZC } = SPORT_SHADES;
+      add(head, sportShadesGeo(), it.png ? pngMat(it.png, it.colors[1]) : it.colors[1], 0, ey, z0, k);
+      const a = (4.5 * kx) / RX, tx = Math.sin(a) * RX * k, tz = (Math.cos(a) * RZ + ZC) * k + z0;
+      for (const sx of [-1, 1]) {
+        const len = tz + 1.2, arm = add(head, box(), c, sx * (tx + 0.1), ey + 0.62 * ky * k, tz - len / 2, 0.14, 0.3, len);
+        arm.rotation.y = sx * 0.04;
+      }
     } else if (it.style === 'ovalshades') {
       // 브라운 선글라스: 위는 검정 · 아래로 갈색 그라데이션인 큰 타원 렌즈 (볼록하지 않고 평평한 판) · 얇은 검정 테 · 바깥쪽이 조금만 뒤로 돌아가 얼굴을 살짝 감쌈 · 코다리 · 다리
       const human = look.type === 'human', [lens, dark = '#141418', frame = '#1b1b20'] = it.colors;
