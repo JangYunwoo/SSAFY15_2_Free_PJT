@@ -18,7 +18,7 @@
     { "id": "watch_arcade",    "at": "gwanghwamun.east",        "minutes": 40,  "anim": "stand",  "about": "광장 동쪽 가게들 구경하는 중",           "weight": { "base": 0.5, "sn": 0.3, "ei": 0.2 } },
     { "id": "lights_center",   "at": "gwanghwamun.center",      "minutes": 60,  "anim": "sit",    "about": "광장 가운데 앉아서 불빛 구경하는 중",      "weight": { "base": 1.2, "tf": 0.2 }, "mutter": "lights" },
     { "id": "walk_gyeongbok",  "at": "gyeongbok",               "minutes": 50,  "anim": "stand",  "about": "경복궁 앞까지 저녁 산책 하는 중",         "weight": { "base": 0.8, "sn": 0.2 }, "mutter": "lights" },
-    { "id": "walk_bugak",      "at": "bugak",                   "minutes": 60,  "anim": "stand",  "about": "북악 팔각정까지 밤 산책 하는 중",         "weight": { "base": 0.4, "sn": 0.5 }, "needs": { "energy": ">0.5" } },
+    { "id": "walk_namsan",     "at": "namsan",                  "minutes": 60,  "anim": "stand",  "about": "남산타워까지 밤 산책 하는 중",           "weight": { "base": 0.4, "sn": 0.5 }, "needs": { "energy": ">0.5" } },
 
     { "id": "sleep_backroom",  "at": "realty.back",             "minutes": 300, "anim": "sleep",  "about": "가게 뒷방에서 자는 중",                 "weight": { "base": 1 }, "mutter": "sleep" },
     { "id": "open_shop",       "at": "realty.front",            "minutes": 40,  "anim": "stand",  "about": "복덕방 문 여는 중",                    "weight": { "base": 2.0, "jp": -0.3 }, "once": true, "mutter": "shop" },

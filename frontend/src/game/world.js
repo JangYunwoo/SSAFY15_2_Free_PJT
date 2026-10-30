@@ -1080,7 +1080,7 @@ export class World {
     //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
     if (viewPos) for (const im of this.treeMeshes || []) {
       const c = im.userData.c, d = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
-      im.visible = d < (im.userData.far || 125);
+      im.visible = d < (im.userData.far || 125) * (this.viewRange || 1); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
       if (im.userData.lod) im.geometry = im.userData.lod[d < (im.userData.lodR || TREE_LOD_R) ? 0 : 1];
       if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
     }

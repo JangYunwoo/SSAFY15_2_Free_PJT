@@ -1,7 +1,7 @@
 // ============================================================
 //  땅 높이 (언덕) — 순수 데이터 (three 없이, node --test 로 검사)
 //  - 동글스울은 평지(칸·부지·도로·길찾기는 전부 2D)이고, 높이는 이 층만 따로 얹음 → 칸 데이터·도로망·골든은 그대로
-//  - 언덕: 남산(N서울타워 대지) · 북악산(팔각정 대지) — 꼭대기 대지는 평평, 둘레는 코사인 비탈로 0까지
+//  - 언덕: 남산(N서울타워 대지) · 북악산(옛 팔각정 자리 · 북악스카이웨이가 지나는 고개) — 꼭대기 대지는 평평, 둘레는 코사인 비탈로 0까지
 //  - 산: 숲(seoulMap FORESTS · 산이 있던 자리) 칸 모양 그대로 · 숲 가장자리에서 안쪽으로 들어갈수록 높아짐 (북한산이 가장 높음)
 //    섬 가장자리 바닷가에 걸친 산도 땅에 남은 숲 모양대로 솟음 (둥근 봉우리로 하면 바다 쪽이 잘려 낮아짐)
 //  - 평지로 지킬 곳(물·다리·2호선 선로·역·트램·다른 랜드마크 부지·부동산 필지·주거 건물): 높이 ≤ MAX_SLOPE × (거리 − FLAT_PAD)
@@ -14,11 +14,11 @@ import { PROPERTY_LOTS, propertyLotBounds } from '../data/propertyLots.js';
 import { RESIDENCES, residenceLotBounds } from '../data/residences.js';
 
 export const MAX_SLOPE = 0.55, FLAT_PAD = 0.25; // 지킬 곳에서 FLAT_PAD 칸까지 높이 0 · 그 뒤로 칸당 MAX_SLOPE 까지
-// 언덕: 랜드마크 가운데에 꼭대기 대지(반폭 px·pz, 평평) · 대지 밖 ramp 칸 동안 코사인으로 0까지 · 높이 h (칸)
+// 언덕: 랜드마크 가운데(랜드마크가 없으면 at 섬 좌표)에 꼭대기 대지(반폭 px·pz, 평평) · 대지 밖 ramp 칸 동안 코사인으로 0까지 · 높이 h (칸)
 //  비탈 가장 가파른 곳 = π/2 · h / ramp (남산 0.56 · 북악산 0.58 — 걸어서·차로 오르내림) · 남산은 북서쪽 숭례문(평지) 때문에 3.4 가 기단이 평평한 한도 · 평지 지킴 쪽은 MAX_SLOPE
 export const HILLS = [
   { id: 'namsan', h: 3.4, px: 2.8, pz: 2.8, ramp: 9.5 }, // N서울타워 · 자물쇠 울타리 · 자물쇠 찾기 입구가 대지 위
-  { id: 'bugak', h: 2.4, px: null, pz: null, ramp: 6.5 }, // 팔각정 부지 전체가 대지 (px·pz = 부지 반폭 + 0.4) · 남쪽 경복궁·북쪽 종로 102·202호 필지(평지) 사이
+  { id: 'bugak', h: 2.4, at: [4.5, -58.5], px: 3.9, pz: 2.9, ramp: 6.5 }, // 2026-10-30 팔각정을 지우고 언덕만 그 자리에 (옛 부지 3.5 × 2.5 + 0.4 대지 · 야경 전망은 남산타워 전망대로) · 남쪽 경복궁과 사이
 ];
 
 // 산(숲 자리): 봉우리 높이 = 숲 반지름(칸) × PEAK_K (PEAK_MAX 까지) · 숲 가장자리에서 거리 d 칸이면 h·(1 − cos(π·min(1, d/D)))/2
@@ -35,7 +35,7 @@ const bell = (H, d, ramp) => (d <= 0 ? H : d >= ramp ? 0 : H * 0.5 * (1 + Math.c
 export function hillSites(landmarks) {
   const hills = HILLS.map((H) => {
     const l = landmarks.find((x) => x.id === H.id);
-    if (!l) return null;
+    if (!l) return H.at ? { ...H, cx: H.at[0], cz: H.at[1] } : null;
     return { ...H, cx: l.x, cz: l.z, px: H.px ?? l.hw + 0.4, pz: H.pz ?? l.hd + 0.4 };
   }).filter(Boolean);
   const peaks = FORESTS.map(([name, lo, la, rad0]) => {

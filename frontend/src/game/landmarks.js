@@ -59,7 +59,7 @@ export function buildLandmarks(world, map) {
     if (!fn) continue;
     // 크기 배율 s (landmarkSites.js): 모델은 그룹째로 키우고, 부지 기준 오프셋(충돌체·출입구·입구·나무·별 표시)도 같은 배율로
     const s = l.scale || 1;
-    const g = new THREE.Group(); g.position.set(l.x, world.groundY?.(l.x, l.z) || 0, l.z); g.scale.setScalar(s); // 언덕 위 랜드마크(남산·북악산 팔각정)는 꼭대기 대지 높이에
+    const g = new THREE.Group(); g.position.set(l.x, world.groundY?.(l.x, l.z) || 0, l.z); g.scale.setScalar(s); // 언덕 위 랜드마크(남산 N서울타워)는 꼭대기 대지 높이에
     const M = new Merger();
     const firstIt = world.interactables.length; // 이 랜드마크가 만든 상호작용만 보려고
     const ctx = {
@@ -97,40 +97,6 @@ export function buildLandmarks(world, map) {
 
 // 각 랜드마크 (좌표는 랜드마크 중심 기준)
 const B = {
-  // ── 종로구: 북악스카이웨이 팔각정 (야경 전망대) ── 남쪽(+z)이 서울 시내 쪽
-  bugak({ M, col, colC, sign, marker, world, l }) {
-    // 팔각정: 돌 기단 + 붉은 기둥 8개 + 2층 팔각 지붕
-    const px = -0.7, pz = -0.4;
-    M.cyl(1.35, 1.45, 0.35, STONE, px, 0.175, pz, 8);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; M.box(0.13, 1.1, 0.13, RED, px + Math.cos(a) * 1.1, 0.9, pz + Math.sin(a) * 1.1); }
-    M.cyl(1.22, 1.22, 0.14, DAN, px, 1.5, pz, 8);
-    M.cyl(0.75, 1.75, 0.45, GIWA, px, 1.8, pz, 8);            // 1층 지붕
-    M.cyl(0.62, 0.62, 0.5, '#d9c39a', px, 2.25, pz, 8);       // 2층
-    M.cyl(0.66, 0.66, 0.1, DAN, px, 2.5, pz, 8);
-    M.cyl(0.08, 1.15, 0.6, GIWA, px, 2.85, pz, 8);            // 2층 지붕
-    M.box(0.1, 0.25, 0.1, '#c9a24a', px, 3.25, pz);
-    colC(px, pz, 1.35);
-    // 전망 난간 (가운데는 스카이웨이로 나가는 입구)
-    for (const [x0, x1] of [[-2.3, -0.6], [0.6, 2.3]]) {
-      M.box(x1 - x0, 0.08, 0.08, '#7a4a26', (x0 + x1) / 2, 0.6, 1.5);
-      for (let x = x0; x <= x1 + 0.01; x += 0.425) M.box(0.08, 0.6, 0.08, '#7a4a26', x, 0.3, 1.5);
-      col(x0, x1, 1.42, 1.58);
-    }
-    // 한양도성 성곽 조각 (뒤쪽)
-    for (let i = 0; i < 6; i++) M.box(0.9, 0.7 + (i % 2) * 0.12, 0.4, STONE2, -2.2 + i * 0.9, 0.38, -1.4);
-    col(-2.4, 2.4, -1.6, -1.2);
-    // 벤치
-    M.box(0.9, 0.08, 0.32, '#a0703a', 1.6, 0.38, -0.6); for (const x of [1.25, 1.95]) M.box(0.08, 0.34, 0.28, '#6b4a2a', x, 0.17, -0.6);
-    col(1.15, 2.05, -0.78, -0.42);
-    // 망원경 (서울 시내 쪽을 보는 동전 쌍안경) → E: 서울 하늘 둘러보기 (main.js tour)
-    const tx = 1.4, tz = 0.85;
-    M.box(0.12, 0.85, 0.12, '#5b6470', tx, 0.43, tz); M.box(0.5, 0.28, 0.32, '#2f6fd8', tx, 0.98, tz); M.box(0.3, 0.06, 0.2, '#5b6470', tx, 0.82, tz);
-    for (const s of [-0.12, 0.12]) M.box(0.11, 0.11, 0.18, '#1a1a1a', tx + s, 1.0, tz + 0.24);
-    colC(tx, tz, 0.25);
-    marker(tx, 2.0, tz);
-    world.interactables.push({ x: l.x + tx * (l.scale || 1), z: l.z + (tz - 0.5) * (l.scale || 1), r: 1.3, label: '망원경으로 서울 내려다보기', kind: 'tour' });
-    sign('북악스카이웨이', '북악스카이웨이 팔각정 (종로구)', ['북악산 고갯길을 따라 달리는 북악스카이웨이, 그 꼭대기의 팔각정이에요.', '망원경으로 서울을 내려다볼 수 있어요.\n해가 진 뒤에 오면 반짝이는 야경이 정말 멋져요!'], -2.0, 1.0);
-  },
   // ── 송파구: 잠실야구장 (홈런 더비) ── 문은 남쪽(+z)
   ballpark({ M, col, sign, marker, mini }) {
     buildJamsilBallpark({ M, col });
@@ -434,7 +400,7 @@ const B = {
     sign('DDP', '동대문디자인플라자 (중구)', ['은빛 곡선의 동대문디자인플라자(DDP)예요.\n밤새 불 켜진 동대문 패션타운이 바로 옆!'], -2.6, -2.1);
   },
   // ── 중구: 남산서울타워 ──
-  namsan({ M, col, sign, tree, l, marker, mini }) {
+  namsan({ M, col, sign, tree, l, marker, mini, world }) {
     // 타워만 T 배 (부지는 1.0 그대로) · 1.4 에서 30% 낮춤 (높이 약 22 → 15.6 · 굵기도 같은 배율이라 모양 비율 그대로 · 가까이서 꼭대기가 덜 잘리게)
     const T = 1.4 * 0.7;
     M.box(2.6 * T, 0.9 * T, 2.2 * T, '#e8e2d6', 0, 0.45 * T, 0); M.box(2.8 * T, 0.12 * T, 2.4 * T, '#b9b3a6', 0, 0.96 * T, 0);
@@ -445,6 +411,15 @@ const B = {
     M.cyl(0.55 * T, 0.7 * T, 0.4 * T, '#f0ede6', 0, 11.5 * T, 0, 8);
     for (let i = 0; i < 6; i++) M.cyl(0.1 * T, 0.12 * T, 0.7 * T, i % 2 ? '#ffffff' : '#e8413a', 0, (12.05 + i * 0.7) * T, 0, 6);
     col(-1.4 * T, 1.4 * T, -1.2 * T, 1.2 * T);
+    // 전망대 엘리베이터 (서쪽 면 · 언덕길 입구 쪽): 유리문 + 위 간판 → E 로 전망대에 올라 서울 한 바퀴 (tour.js · 야경은 밤에)
+    const ex = -1.3 * T - 0.03;
+    M.box(0.06, 0.62, 0.7, '#8fc3e6', ex, 0.36, 0, 0, 0, 0, true); M.box(0.07, 0.04, 0.72, '#5b6670', ex, 0.36, 0, 0, 0, 0, true);
+    M.box(0.07, 0.16, 0.9, '#2f3a4a', ex, 0.8, 0, 0, 0, 0, true);
+    world.interactables.push({ x: l.x + ex - 0.7, z: l.z, r: 1.4, label: '🔭 전망대 올라가기', kind: 'tour', name: '남산서울타워 전망대' });
+    (world.viewClear ||= []).push({ x: l.x + ex - 1.6, z: l.z, r: 2.0 }); // 엘리베이터 앞은 나무 없이 (입구에서 문이 보이게)
+    // 전망대 창 띠 밤 불빛 (멀리서도 타워가 반짝이게 · 빛 번짐 점은 거리로 숨기지 않음)
+    const gy = world.groundY?.(l.x, l.z) || 0;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = l.x + Math.cos(a) * 1.12 * T, z = l.z + Math.sin(a) * 1.12 * T; world.glowSpots?.push([x, gy + 10.5 * T, z, 2.2, '#ffe2a0', [l.x, l.z]]); }
     // 사랑의 자물쇠 울타리
     for (let i = 0; i < 9; i++) { M.box(0.5, 0.5, 0.06, '#8a8f96', -2 + i * 0.5, 0.35, 2.0); M.box(0.08, 0.08, 0.03, ['#e8413a', '#ffd23f', '#9b5de5', '#3fb8e8'][i % 4], -2 + i * 0.5, 0.4, 2.04); }
     col(-2.3, 2.3, 1.9, 2.1);
@@ -456,12 +431,13 @@ const B = {
       if (Math.sin(a) < -0.2) continue;
       if (Math.abs(x + l.hw) < 2.2 && Math.abs(z) < 1.4) continue;
       if (Math.abs(x + 1.2) < 2.2 && z > 2 && z < 4.6) continue; // 자물쇠 찾기 입구 자리
+      if (x > -4.4 && x < -1.2 && Math.abs(z) < 2.2) continue; // 전망대 엘리베이터 앞 (입구에서 문이 보이게)
       tree(x, z, i % 3 ? 'round' : (i % 2 ? 'pine' : 'maple'));
     }
     // 미니게임: 사랑의 자물쇠 찾기
     marker(-1.2, 2.3, 2.6);
     mini('locks', '사랑의 자물쇠 찾기', -1.2, 2.7, -1.2, 3.3, 1.7);
-    sign('N서울타워', '남산서울타워 (중구)', ['남산 꼭대기의 N서울타워예요.\n언덕길을 따라 걸어 올라왔죠?', '전망대에 오르면 서울이 한눈에 보인대요.\n울타리엔 사랑의 자물쇠가 주렁주렁.'], -2.8, 1.6);
+    sign('N서울타워', '남산서울타워 (중구)', ['남산 꼭대기의 N서울타워예요.\n언덕길을 따라 걸어 올라왔죠?', '타워 서쪽 엘리베이터로 전망대에 오르면 서울이 한눈에!\n밤에 오르면 반짝이는 서울 야경이 펼쳐져요.', '울타리엔 사랑의 자물쇠가 주렁주렁.'], -2.8, 1.6);
   },
   museum({ M, col, sign }) {
     M.box(2.6, 1.5, 2.2, '#dcd3c3', -2.4, 0.75, 0); M.box(2.6, 1.5, 2.2, '#dcd3c3', 2.4, 0.75, 0);

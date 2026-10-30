@@ -13,9 +13,10 @@ const maxIn = (x0, x1, z0, z1) => { let m = 0; for (let z = z0; z <= z1; z += 0.
 
 test('남산 and 북악산 rise; their summit sites are flat terraces', () => {
   assert.deepEqual(ter.hills.filter((h) => !h.peak).map((h) => h.id), HILLS.map((h) => h.id));
-  const n = L('namsan'), b = L('bugak');
+  // 북악산: 2026-10-30 팔각정 랜드마크를 지우고 언덕만 옛 부지 자리에 (HILLS at · 대지 반폭 px · pz)
+  const n = L('namsan'), bh = ter.hills.find((h) => h.id === 'bugak'), b = { id: 'bugak', x: bh.cx, z: bh.cz, hw: bh.px - 0.4, hd: bh.pz - 0.4 };
   assert.ok(ter.heightAt(n.x, n.z) >= 3.35, 'N서울타워 stands on the hilltop');
-  // N서울타워 기단(가운데 2칸) · 팔각정 부지 전체가 평평
+  // N서울타워 기단(가운데 2칸) · 북악산 옛 팔각정 부지 전체가 평평
   for (const [l, r] of [[n, 1.2], [b, null]]) {
     const hx = r ?? l.hw, hz = r ?? l.hd, top = ter.heightAt(l.x, l.z);
     for (let z = -hz; z <= hz; z += 0.25) for (let x = -hx; x <= hx; x += 0.25) assert.ok(Math.abs(ter.heightAt(l.x + x, l.z + z) - top) < 0.05, `${l.id} not flat at ${x}, ${z}`);

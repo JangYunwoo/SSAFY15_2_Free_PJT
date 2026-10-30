@@ -29,7 +29,6 @@ final class NpcPersonas {
         m.put("gyeongbok", "경복궁");
         m.put("cheonggye", "청계광장");
         m.put("seoulstation", "서울역");
-        m.put("bugak", "북악 팔각정");
         m.put("ddp", "동대문디자인플라자");
         m.put("namsan", "남산");
         m.put("museum", "국립중앙박물관");
@@ -43,9 +42,8 @@ final class NpcPersonas {
             Map.entry("gyeongbok", List.of("경복궁")),
             Map.entry("cheonggye", List.of("청계광장", "청계", "안내소")),
             Map.entry("seoulstation", List.of("서울역")),
-            Map.entry("bugak", List.of("북악", "팔각정")),
             Map.entry("ddp", List.of("동대문디자인플라자", "동대문", "디디피", "DDP", "ddp")),
-            Map.entry("namsan", List.of("남산", "서울타워")),
+            Map.entry("namsan", List.of("남산", "서울타워", "전망대")),
             Map.entry("museum", List.of("박물관")),
             Map.entry("itaewon", List.of("이태원")),
             Map.entry("seoulforest", List.of("서울숲")));
