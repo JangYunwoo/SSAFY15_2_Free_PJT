@@ -235,7 +235,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     && save.member && save.authenticated
     && (!mainStory.snapshot || (mainStory.snapshot.enabled
       && mainStory.snapshot.enrolled
-      && mainStory.snapshot.status === 'ACTIVE'));
+      && mainStory.snapshot.status === 'ACTIVE'
+      // 이 단계는 실제 AI 대화 한 번이 완료 조건이다. 입력칸을 숨기는 개인 안내 모드에서 제외한다.
+      && mainStory.snapshot.currentStep !== 'TALK_WITH_AI_NPC'));
   const npcMutter = new NpcMutter({
     load: () => npcApi.lines(), say: (code, text) => { const n = llmNpcs.get(code)?.npc; if (n) others.npcSay(code, text, () => ({ x: n.x, y: 0, z: n.z })); },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
@@ -1537,6 +1539,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       pushDialog();
       // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
       if (r?.end) setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, ((r.speech || '').length / 40) * 1000 + END_LINGER_MS + 1000);
+    }
+    // 4단계 김싸피 대화는 이 AI 응답 자체가 완료 증거다. 즉시 다음 목표를 반영한다.
+    if (d.talk?.def.code === 'rangi' && mainStory.snapshot?.currentStep === 'TALK_WITH_AI_NPC') {
+      void mainStory.refresh().then(() => {
+        if (dialog !== d) return;
+        d.personalStory = personalStoryNpc('rangi');
+        d.onboarding = mainStory.presentation();
+        pushDialog();
+      }).catch(() => {});
     }
   }
   function loadGameProgress(d, game) {

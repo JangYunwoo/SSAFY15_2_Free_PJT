@@ -12,7 +12,7 @@ const GUIDE_LABEL = {
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
   EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터', RECEIVE_FIRST_VEHICLE: '자동차 매장 길 안내',
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
-  TALK_WITH_AI_NPC: '김싸피에게 길 안내', BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내', CREATE_2D_DESIGN: '창작 시작', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
+  TALK_WITH_AI_NPC: '김싸피에게 길 안내', BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
   FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
 };
 
