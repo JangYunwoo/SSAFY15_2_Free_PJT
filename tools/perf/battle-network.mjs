@@ -74,10 +74,20 @@ export async function runBattleNetworkRoom({
     return;
   }
   stats.created++;
+  if (users[0].visibility === 'private' && !made.json?.joinCode) {
+    stats.apiFailures++;
+    recordFailure(stats, 'create:missing-join-code');
+    stop(`room ${index + 1} private join code missing`);
+    await api('POST', `/api/v1/survival/battle/rooms/${roomId}/leave`, users[0].cookie, {});
+    return;
+  }
 
   const members = [{ ...users[0], playerId: made.json?.you }];
   for (let i = 1; i < users.length; i++) {
-    const joined = await api('POST', `/api/v1/survival/battle/rooms/${roomId}/join`, users[i].cookie, { look: {} });
+    const privateRoom = users[0].visibility === 'private';
+    const joinPath = privateRoom ? '/api/v1/survival/battle/join' : `/api/v1/survival/battle/rooms/${roomId}/join`;
+    const joinBody = privateRoom ? { code: made.json.joinCode, look: {} } : { look: {} };
+    const joined = await api('POST', joinPath, users[i].cookie, joinBody);
     if (joined.status !== 200 || !joined.json?.id) {
       stats.apiFailures++;
       recordFailure(stats, `join:${joined.status}:${joined.json?.code ?? ''}`.slice(0, 100));

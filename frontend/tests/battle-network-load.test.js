@@ -7,15 +7,15 @@ import {
   validateBattleNetworkOptions,
 } from '../../tools/perf/battle-network.mjs';
 
-function users() {
-  return Array.from({ length: 8 }, (_, i) => ({ cookie: `cookie-${i}`, visibility: 'private' }));
+function users(visibility = 'private') {
+  return Array.from({ length: 8 }, (_, i) => ({ cookie: `cookie-${i}`, visibility }));
 }
 
 function apiWith({ failJoin = -1 } = {}) {
   const calls = [];
-  const api = async (method, path, cookie) => {
-    calls.push({ method, path, cookie });
-    if (path.endsWith('/rooms')) return { status: 200, json: { id: 'room-1', you: 'player-0' } };
+  const api = async (method, path, cookie, body) => {
+    calls.push({ method, path, cookie, body });
+    if (path.endsWith('/rooms')) return { status: 200, json: { id: 'room-1', you: 'player-0', joinCode: 'ABC234' } };
     if (path.endsWith('/join')) {
       const index = Number(cookie.split('-')[1]);
       if (index === failJoin) return { status: 409, json: { code: 'ROOM_FULL' } };
@@ -78,7 +78,7 @@ async function run(options = {}) {
   const server = socketServer(options);
   const intervals = immediateIntervals();
   await runBattleNetworkRoom({
-    index: 0, users: users(), api: apiState.api, wsBase: 'ws://example.test', running: () => true,
+    index: 0, users: users(options.visibility), api: apiState.api, wsBase: 'ws://example.test', running: () => true,
     invalidate: (reason) => invalid.push(reason), stats, socketFactory: server.factory,
     setEvery: intervals.setEvery, clearEvery: intervals.clearEvery,
   });
@@ -96,9 +96,18 @@ test('battle network room uses eight accounts, starts, exchanges state, and clea
   assert.ok(stats.bytes > 0);
   assert.ok(stats.ackedInputs > 0);
   assert.equal(apiState.calls.filter((call) => call.path.endsWith('/join')).length, 7);
+  assert.ok(apiState.calls.filter((call) => call.path.endsWith('/join')).every((call) => call.path === '/api/v1/survival/battle/join' && call.body.code === 'ABC234'));
   assert.equal(apiState.calls.filter((call) => call.path.endsWith('/leave')).length, 8);
   assert.ok(server.sockets.every((socket) => socket.sent.some((message) => message.t === 'ready')));
   assert.ok(server.sockets.every((socket) => socket.sent.some((message) => message.t === 'input')));
+});
+
+test('public battle network room joins by room id', async () => {
+  const { invalid, apiState } = await run({ visibility: 'public' });
+  assert.deepEqual(invalid, []);
+  const joins = apiState.calls.filter((call) => call.path.endsWith('/join'));
+  assert.equal(joins.length, 7);
+  assert.ok(joins.every((call) => call.path === '/api/v1/survival/battle/rooms/room-1/join' && call.body.code === undefined));
 });
 
 test('participant failure invalidates run before opening sockets', async () => {
