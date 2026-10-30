@@ -1,0 +1,24 @@
+gradle.projectsEvaluated {
+    def target = gradle.rootProject
+    target.tasks.register('battleCapacityRamp', JavaExec) {
+        group = 'verification'
+        description = 'Runs the local in-process battle capacity ramp; it never connects to a deployed server.'
+        dependsOn target.tasks.named('testClasses')
+        classpath = target.sourceSets.test.runtimeClasspath
+        mainClass = 'com.ssafy.seoulisland.survival.BattleCapacityRampRunner'
+
+        if (target.findProperty('battleHelp') == 'true') {
+            args '--help'
+        } else {
+            args target.findProperty('battleWarmup') ?: '10',
+                target.findProperty('battleMeasure') ?: '60',
+                target.findProperty('battleLayout') ?: 'mixed',
+                target.findProperty('battleOutput') ?: '../docs/perf/results/battle/battle-capacity-profile-local'
+        }
+
+        def recording = target.findProperty('battleJfr')
+        if (recording) {
+            jvmArgs "-XX:StartFlightRecording=filename=${recording},settings=profile,dumponexit=true,maxsize=1g"
+        }
+    }
+}
