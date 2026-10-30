@@ -20,7 +20,7 @@ import {BattlePresentation} from './battlePresentation.js';
 import {battleHeight} from './battleTerrain.js';
 import {BATTLE_OBSTACLES} from './battleObstacles.js';
 import {createBattleDaylight} from './battleLighting.js';
-import {loadBattleControls,saveBattleControls,battleLook,battleRadiansPerCount,battleAction,battleMoveInput,battleKeyLabel} from './battleControls.js';
+import {loadBattleControls,saveBattleControls,battleLook,battleRadiansPerCount,battleAction,battleMoveInput,battleKeyLabel,battleAimState} from './battleControls.js';
 import {openBattleSettings} from './battleSettings.js';
 import {BattlePointerLock,lockedBattleMotion} from './battlePointerLock.js';
 import {audioCaption} from './battleSpatialAudio.js';
@@ -557,7 +557,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(action==='upgrade'){this.closedUpgrade=null;if(this.me.choices?.length)this.showUpgrade();else if(!this.me.weapon||this.me.chips<1)this.feedback('총과 강화 칩이 필요해요.');else this.openUpgrade();}
     if(action==='sound'){if(this.presentation.audio.enabled){this.presentation.audio.mute();this.feedback('경기 소리 꺼짐');}else{void this.presentation.enableSound();this.feedback('경기 소리 켜짐');}}
     if(action==='map')this.hud?.classList.toggle('battle-map-large');
-    if(action==='scope')this.toggleScope();
+    if(action==='scope')this.setScoped(battleAimState(this.controls.aimMode,this.scoped,true));
     if(action==='view')this.toggleBattleView();
     if(action==='shoulder'){this.shoulder=-(this.shoulder||1);this.hudPaintAt=0;this.paintHud();}
   }
@@ -578,8 +578,9 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(!this.lookControl.locked){this.requestLook();return;}
     if(!this.firing){this.fireIntent.capture(this.yaw,this.pitch,this.scoped);this.firing=true;this.presentation.weaponAudio?.trigger(true,performance.now(),this.me.weapon?.id);this.sendFireEdge(true);}
   }
-  secondaryDown(){if(this.localMenu||this.upgradeVisible||!this.me?.alive||this.settingsDialog?.open)return;if(!this.lookControl.locked){this.requestLook();return;}this.toggleScope();}
-  pointerUp(e){if(e?.button===2){this.lookDragging=false;this.lastPointer=null;}else{const wasFiring=this.firing;super.pointerUp(e);if(wasFiring&&!this.firing){this.presentation.weaponAudio?.stop();this.sendFireEdge(false);}}}
+  secondaryDown(){if(this.localMenu||this.upgradeVisible||!this.me?.alive||this.settingsDialog?.open)return;if(!this.lookControl.locked){this.requestLook();return;}this.setScoped(battleAimState(this.controls.aimMode,this.scoped,true));}
+  pointerUp(e){if(e?.button===2){this.lookDragging=false;this.lastPointer=null;this.setScoped(battleAimState(this.controls.aimMode,this.scoped,false));}else{const wasFiring=this.firing;super.pointerUp(e);if(wasFiring&&!this.firing){this.presentation.weaponAudio?.stop();this.sendFireEdge(false);}}}
+  keyUp(code){if(battleAction(code,this.controls)==='scope')this.setScoped(battleAimState(this.controls.aimMode,this.scoped,false));}
   sendFireEdge(fire,cancelFire=false){
     if(this.training||this.connection!=='online'||!this.lookControl.locked||this.localMenu)return;
     // An edge updates the held state immediately; it never adds a movement prediction step.

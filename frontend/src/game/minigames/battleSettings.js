@@ -66,6 +66,10 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   mode.value=game.controls.sensitivityMode;
   const updateMode=()=>{for(const [row,physical]of sensitivityRows)row.hidden=(mode.value==='cm360')!==physical;};
   mode.onchange=()=>{game.controls.sensitivityMode=mode.value;updateMode();commit();};modeRow.append(mode);controls.append(modeRow);
+  const aimModeRow=document.createElement('label');aimModeRow.className='battle-setting-row';aimModeRow.textContent='확대 조준 방식';
+  const aimMode=document.createElement('select');aimMode.setAttribute('aria-label','확대 조준 방식');
+  for(const [value,title]of [['toggle','한 번 눌러 켜기·끄기'],['hold','누르는 동안만 확대']]){const option=document.createElement('option');option.value=value;option.textContent=title;aimMode.append(option);}
+  aimMode.value=game.controls.aimMode;aimMode.onchange=()=>{game.controls.aimMode=aimMode.value;game.setScoped?.(false);commit();};aimModeRow.append(aimMode);controls.append(aimModeRow);
   for(const [key,title,min,max,step]of [['dpiDeclared','마우스 DPI · 직접 입력',100,32000,1],['targetCm360','한 바퀴 회전 거리 · cm',5,200,'any'],['calibrationScale','실측 보정 배율',.1,10,'any']]){
     const label=document.createElement('label');label.className='battle-setting-row';label.textContent=title;
     const input=document.createElement('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=game.controls[key];input.setAttribute('aria-label',title);
@@ -99,7 +103,7 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   }
   const note=document.createElement('small');note.textContent='가속 없는 입력을 지원하지 않으면 일반 마우스 입력으로 연결합니다.';controls.append(note);
   const keyGrid=document.createElement('div');keyGrid.className='battle-key-grid';keys.append(keyGrid);
-  const keyHelp=document.createElement('p');keyHelp.textContent='1 / 2 무기 교체 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준 전환';keys.append(keyHelp);
+  const keyHelp=document.createElement('p');keyHelp.textContent='1 / 2 무기 교체 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준은 선택한 확대 조준 방식 적용';keys.append(keyHelp);
   for(const [id,[title]] of Object.entries(BATTLE_ACTIONS)) {
     const label=document.createElement('label');label.textContent=title;const select=document.createElement('select');select.setAttribute('aria-label',title+' 키');
     for(const key of BINDABLE_KEYS.filter(k=>!['Digit1','Digit2'].includes(k))){const option=document.createElement('option');option.value=key;option.textContent=battleKeyLabel(key);select.append(option);}
