@@ -20,9 +20,10 @@ import {BattlePresentation} from './battlePresentation.js';
 import {battleHeight} from './battleTerrain.js';
 import {BATTLE_OBSTACLES} from './battleObstacles.js';
 import {createBattleDaylight} from './battleLighting.js';
-import {loadBattleControls,saveBattleControls,battleLook,battleRadiansPerCount,battleAction,battleMoveInput,battleKeyLabel} from './battleControls.js';
+import {loadBattleControls,saveBattleControls,battleLook,battleRadiansPerCount,battleAction,battleMoveInput,battleKeyLabel,battleAimState} from './battleControls.js';
 import {openBattleSettings} from './battleSettings.js';
 import {BattlePointerLock,lockedBattleMotion} from './battlePointerLock.js';
+import {battleObserverSubject} from './battleObserver.js';
 import {audioCaption} from './battleSpatialAudio.js';
 import {BattleViewmodel} from './battleViewmodel.js';
 import {dampViewmodel} from './battleViewmodelMotion.js';
@@ -105,7 +106,13 @@ export class BattleRoyaleGame extends SurvivalGame {
   }
   start() { void this.openMain(); }
   openMain() { return this.openWorkshop({main:true}); }
-  onAvatar(){ super.onAvatar();this.viewmodel?.setLook(this.ctx.save.look); }
+  onAvatar(){ super.onAvatar();this.viewmodel?.setLook(this.observerAvatarLook||this.ctx.save.look); }
+  syncObserverAvatar(room=this.snapshot,me=this.me){
+    const observed=battleObserverSubject(room,me,this.ctx.save.look);if(!observed.subject||observed.key===this.observerAvatarKey)return observed.subject;
+    const position=this.player?.position.clone(),rotation=this.player?.rotation.clone();this.localActor?.pack?.removeFromParent();this.localActor=null;
+    this.observerAvatarLook=observed.look;this.setPlayer(observed.look);this.observerAvatarKey=observed.key;
+    if(position)this.player.position.copy(position);if(rotation)this.player.rotation.copy(rotation);return observed.subject;
+  }
   applyArt(art) {
     this.viewmodel?.bind(null);this.scopeModel?.dispose();this.weapon?.dispose();this.art=art;
     this.weapon=this.presentation?this.presentation.createWeapon(art,this.firstPerson?this.mountedCategory:null):buildDrawnBlaster(art);
@@ -131,7 +138,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     const previous = this.client; this.client = this.makeClient(epoch); const leaving=previous?.leave().catch(() => {});
     this.snapshot = null; this.bank = {}; this.error = ''; this.resultKey = null; this.editor?.dispose(); this.editor = null;
     this.ctx.onBattleRoom?.(null,null);
-    this.player.visible = true; this.player.position.set(0,battleHeight(0,0),0); this.camera.fov = 46; this.camera.position.set(2.8, 2.5, 4.8); this.camera.lookAt(-1.1, .9, 0); this.camera.updateProjectionMatrix();
+    this.syncObserverAvatar({players:[{id:'local',look:this.ctx.save.look}],observer:'local'},{id:'local',look:this.ctx.save.look});this.player.visible = true; this.player.position.set(0,battleHeight(0,0),0); this.camera.fov = 46; this.camera.position.set(2.8, 2.5, 4.8); this.camera.lookAt(-1.1,.9,0); this.camera.updateProjectionMatrix();
     miniHud({ title: this.meta.title, maxHearts: 0, score: 0, combo: '', showTimer: false, hint: '그림은 외형만 변경 · 카테고리가 성능 결정 · 경기 시작은 빈손' });
     this.workshopLoading = true;this.workshopTab=tab;
     const loading=main&&!this.entryPrepared?new BattleEntryLoading({onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else this.leave();},onRetry:()=>{if(this.presentation.ready)void this.openMain();else location.reload();},reload:!this.presentation.ready}):null;
@@ -558,7 +565,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(action==='upgrade'){this.closedUpgrade=null;if(this.me.choices?.length)this.showUpgrade();else if(!this.me.weapon||this.me.chips<1)this.feedback('총과 강화 칩이 필요해요.');else this.openUpgrade();}
     if(action==='sound'){if(this.presentation.audio.enabled){this.presentation.audio.mute();this.feedback('경기 소리 꺼짐');}else{void this.presentation.enableSound();this.feedback('경기 소리 켜짐');}}
     if(action==='map')this.hud?.classList.toggle('battle-map-large');
-    if(action==='scope')this.toggleScope();
+    if(action==='scope')this.setScoped(battleAimState(this.controls.aimMode,this.scoped,true));
     if(action==='view')this.toggleBattleView();
     if(action==='shoulder'){this.shoulder=-(this.shoulder||1);this.hudPaintAt=0;this.paintHud();}
   }
@@ -579,8 +586,9 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(!this.lookControl.locked){this.requestLook();return;}
     if(!this.firing){this.fireIntent.capture(this.yaw,this.pitch,this.scoped);this.firing=true;this.presentation.weaponAudio?.trigger(true,performance.now(),this.me.weapon?.id);this.sendFireEdge(true);}
   }
-  secondaryDown(){if(this.localMenu||this.upgradeVisible||!this.me?.alive||this.settingsDialog?.open)return;if(!this.lookControl.locked){this.requestLook();return;}this.toggleScope();}
-  pointerUp(e){if(e?.button===2){this.lookDragging=false;this.lastPointer=null;}else{const wasFiring=this.firing;super.pointerUp(e);if(wasFiring&&!this.firing){this.presentation.weaponAudio?.stop();this.sendFireEdge(false);}}}
+  secondaryDown(){if(this.localMenu||this.upgradeVisible||!this.me?.alive||this.settingsDialog?.open)return;if(!this.lookControl.locked){this.requestLook();return;}this.setScoped(battleAimState(this.controls.aimMode,this.scoped,true));}
+  pointerUp(e){if(e?.button===2){this.lookDragging=false;this.lastPointer=null;this.setScoped(battleAimState(this.controls.aimMode,this.scoped,false));}else{const wasFiring=this.firing;super.pointerUp(e);if(wasFiring&&!this.firing){this.presentation.weaponAudio?.stop();this.sendFireEdge(false);}}}
+  keyUp(code){if(battleAction(code,this.controls)==='scope')this.setScoped(battleAimState(this.controls.aimMode,this.scoped,false));}
   sendFireEdge(fire,cancelFire=false){
     if(this.training||this.connection!=='online'||!this.lookControl.locked||this.localMenu)return;
     // An edge updates the held state immediately; it never adds a movement prediction step.
@@ -730,7 +738,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       const seq = this.client.input(input); if (canMove) { this.pending.push({ seq, input, dt: .05 }); this.pending = this.pending.slice(-40); this.predicted = moveBattle(this.predicted, input); }
     }
     this.presentation.weaponAudio?.update(performance.now(),{active:fireAllowed&&this.firing&&me.alive&&me.weapon?.category==='rifle'&&me.weapon.magazine>0&&!me.reloadMs&&!me.healMs,weaponId:me.weapon?.id,interval:battleCategory('rifle').interval});
-    const eye = room.players.find((p) => p.id === room.observer) || me;
+    const eye = this.syncObserverAvatar(room,me)||me;
     const base=me.alive?(this.training?this.predicted:battleLocalPresentation(this.predicted,frameInput,this.inputClock,canMove)):eye;
     const target=me.alive&&!this.training?this.localCorrection.sample(base,dt):base;
     this.player.position.x=target.x;this.player.position.z=target.z;this.player.position.y=battleHeight(target.x,target.z)+(target.lift||0);
