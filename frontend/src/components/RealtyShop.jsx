@@ -8,7 +8,8 @@ import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, MAX_HOME_LEVEL, hom
 import { mainStory } from '../game/mainStory.js';
 
 // 🏘️ 동글스울 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
-//  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기 · 넓히기) · 텃밭 분양(농장 빌딩)
+//  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 넓히기) · 텃밭 분양(농장 빌딩)
+//  단독주택 모양 · 색은 처음 지을 때(사기 · 자리 정하기) 여기서 고르고, 지은 뒤 바꾸기는 논현 홈데코(HomeDecorShop) 에서만
 //  부동산은 사고팔기만 해요 — 가지고 있어도 수익은 쌓이지 않음 (V20261026012038). 서버가 순수익을 주면(옛 응답) 수익 받기를 보여 줌
 //  가격 · 소유 · 수익 · 판매 조건은 모두 서버가 정함. 매물 건물 앞 · 주거 세대 문 앞에서는 parcelId 로 그 매물 구매 확인을 바로 연다
 //  결과 안내(토스트) · 냥 잔액은 engine(homeResult) 이 맞춤
@@ -66,15 +67,18 @@ export function StyleChips({ look, onPick, disabled }) {
       <HouseSwatch style={s.id} roof={look.roof} wall={look.wall} small />{s.name}</button>)}
   </div>;
 }
+// 직접 고르기 칩 동그라미: 무지개 테, 고른 색이 있으면 가운데에 그 색
+const RAINBOW = 'conic-gradient(#ff6b6b, #ffd166, #8fd694, #6ec6ff, #b39ddb, #ff6b6b)';
+export const customSwatch = (hex) => (hex ? `radial-gradient(circle, ${hex} 0 52%, #fff 53% 60%, transparent 61%), ${RAINBOW}` : RAINBOW);
 export function ColorChips({ label, colors, value, onPick, disabled }) {
   const custom = isCustomColor(value);
   return <div className="shop-tabs home-colors" role="radiogroup" aria-label={label}>
     <span className="home-colors-label">{label}</span>
     {colors.map((c) => <button key={c.id} type="button" role="radio" aria-checked={value === c.id} title={c.name} aria-label={c.name}
       className={`chip${value === c.id ? ' on' : ''}`} disabled={disabled} onClick={() => { sfx.click(); onPick(c.id); }}><i style={{ background: c.hex }} /></button>)}
-    {/* 직접 고르기: 아무 색 (#rrggbb) — 고르기 전에는 무지개, 고른 뒤에는 그 색 */}
-    <label className={`chip home-color-custom${custom ? ' on' : ''}${disabled ? ' off' : ''}`} title="직접 고르기">
-      <i style={{ background: custom ? value : 'conic-gradient(#ff6b6b, #ffd166, #8fd694, #6ec6ff, #b39ddb, #ff6b6b)' }} />
+    {/* 직접 고르기: 아무 색 (#rrggbb) — 무지개 테 · 고른 뒤에는 가운데가 그 색 */}
+    <label className={`chip home-color-custom${custom ? ' on' : ''}${disabled ? ' off' : ''}`} title="원하는 색 직접 고르기">
+      <i style={{ background: customSwatch(custom && value) }} />아무 색
       <input type="color" aria-label={`${label} 색 직접 고르기`} value={custom ? value : (colors.find((c) => c.id === value) || colors[0]).hex} disabled={disabled}
         onChange={(e) => onPick(e.target.value.toLowerCase())} />
     </label>
@@ -138,28 +142,35 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   const housePlacement = house?.placement || null;
   useEffect(() => { if (housePlacement) setLook({ style: houseStyle(housePlacement.style), roof: housePlacement.roof, wall: housePlacement.wall }); }, [house?.propertyId, housePlacement?.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const atLimit = (owned.heldProperties ?? mine.length) >= (owned.maxProperties ?? 5);
-  const recolored = housePlacement && (look.style !== houseStyle(housePlacement.style) || look.roof !== housePlacement.roof || look.wall !== housePlacement.wall);
   const houseShort = HOME_RULES.price - player.coins;
   const houseLoanAmount = Math.floor(Number(loanAmounts.house) || Math.max(storyBuy ? 100 : 1, houseShort));
   const houseLoan = !house && !atLimit && (storyBuy || houseShort > 0) && houseLoanAmount >= (storyBuy ? 100 : 1)
     && player.coins + houseLoanAmount >= HOME_RULES.price && houseLoanAmount <= Math.floor(HOME_RULES.price * LOAN_RATE);
   const houseLevel = house?.homeLevel || 1, nextLevel = houseLevel < MAX_HOME_LEVEL ? homeLevel(houseLevel + 1) : null;
-  const placeHouse = (moving) => { sfx.click(); onClose(); engine.startHomePlacement(house.propertyId, { ...look, level: houseLevel }, moving); };
+  // 옮기기는 지금 모양 · 색 그대로 (외관 바꾸기는 논현 홈데코)
+  const placeHouse = (moving) => {
+    sfx.click(); onClose();
+    const shape = moving && housePlacement ? { style: houseStyle(housePlacement.style), roof: housePlacement.roof, wall: housePlacement.wall } : look;
+    engine.startHomePlacement(house.propertyId, { ...shape, level: houseLevel }, moving);
+  };
   const roomText = (l) => `방 ${num(l.halfX * 2)} × ${num(l.halfZ * 2)}m${l.floors > 1 ? ' · 2층' : ''} · 가구 ${l.maxFurniture}개`;
-  // 폰 · 내 집 문(remote)에서는 가진 것만: 매물 · 단독주택 사기 · 텃밭 분양은 동글스울 부동산 건물에서만 (가진 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기는 내 부동산 탭에서)
+  // 폰 · 내 집 문(remote)에서는 가진 것만: 매물 · 단독주택 사기 · 텃밭 분양은 동글스울 부동산 건물에서만 (가진 단독주택 자리 정하기 · 옮기기는 내 부동산 탭에서)
   const tabs = [['list', '매물'], ['mine', `내 부동산${mine.length ? ` (${mine.length})` : ''}`], ['farm', '🌱 텃밭 분양']]
     .filter(([k]) => !remote || k === 'mine');
 
-  // 단독주택 칸: 매물(전체 · 단독주택)에서는 사기, 내 부동산에서는 자리 정하기 · 옮기기 · 모양 · 색 바꾸기
+  // 단독주택 칸: 매물(전체 · 단독주택)에서는 사기, 내 부동산에서는 자리 정하기 · 옮기기 — 모양 · 색은 처음 지을 때만 고름 (지은 뒤엔 논현 홈데코)
   const houseCard = (
     <div className="realty-row realty-confirm home-build">
       <HouseSwatch style={look.style} roof={look.roof} wall={look.wall} />
       <span className="realty-info">
         <b>{house ? house.name : '🏡 단독주택 짓기'}{house && !housePlacement ? ' · 아직 자리를 안 정했어요' : ''}</b>
-        <StyleChips look={look} disabled={busy} onPick={(style) => setLook((l) => ({ ...l, style }))} />
-        <ColorChips label="지붕" colors={ROOF_COLORS} value={look.roof} disabled={busy} onPick={(roof) => setLook((l) => ({ ...l, roof }))} />
-        <ColorChips label="벽" colors={WALL_COLORS} value={look.wall} disabled={busy} onPick={(wall) => setLook((l) => ({ ...l, wall }))} />
-        {!house && <small>섬의 빈 땅 아무 데나 지어요 · 한 사람당 한 채 · 처음 짓기 무료, 옮기기 {num(HOME_RULES.moveFee)}냥 · 모양 · 색 바꾸기 {num(HOME_RULES.recolorFee)}냥</small>}
+        {!housePlacement && <>
+          <StyleChips look={look} disabled={busy} onPick={(style) => setLook((l) => ({ ...l, style }))} />
+          <ColorChips label="지붕" colors={ROOF_COLORS} value={look.roof} disabled={busy} onPick={(roof) => setLook((l) => ({ ...l, roof }))} />
+          <ColorChips label="벽" colors={WALL_COLORS} value={look.wall} disabled={busy} onPick={(wall) => setLook((l) => ({ ...l, wall }))} />
+        </>}
+        {!house && <small>섬의 빈 땅 아무 데나 지어요 · 한 사람당 한 채 · 처음 짓기 무료, 옮기기 {num(HOME_RULES.moveFee)}냥 · 지은 뒤 모양 · 색 바꾸기는 논현 홈데코에서 {num(HOME_RULES.recolorFee)}냥</small>}
+        {housePlacement && <small>🎨 모양 · 지붕 · 벽 색 바꾸기는 논현 홈데코(논현 가구점 서쪽 길 건너)에서 해요</small>}
         {!house && <small>가격 <i className="coin" />{num(HOME_RULES.price)} · 내 냥 {num(player.coins)} · 사면 섬으로 나가 자리를 골라요</small>}
         {!house && atLimit && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
         {storyBuy && !house && <small><b>첫 집은 대출을 100냥 이상 끼고 사요. 몽실 사장님 권유예요.</b></small>}
@@ -185,8 +196,6 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
           <i className="coin" />{num(HOME_RULES.price)}{player.coins < HOME_RULES.price ? ' · 냥 부족' : atLimit ? ' · 한도' : ' · 사기'}</button>}
         {house && !housePlacement && <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE'} onClick={() => placeHouse(false)}>자리 정하기</button>}
         {house && housePlacement && <>
-          <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || !recolored || player.coins < HOME_RULES.recolorFee}
-            onClick={() => act(() => engine.recolorHome(house.propertyId, housePlacement, look))}>외관 바꾸기 · {num(HOME_RULES.recolorFee)}냥</button>
           <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || player.coins < HOME_RULES.moveFee} onClick={() => placeHouse(true)}>옮기기 · {num(HOME_RULES.moveFee)}냥</button>
           {house.spaceId && <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE'} onClick={() => act(() => engine.enterHome(house.spaceId))}>들어가기</button>}
         </>}
