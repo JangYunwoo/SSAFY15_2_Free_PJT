@@ -97,14 +97,14 @@ export default function MainStoryCard({ engine }) {
       <span>✨ 선택 미션</span><strong>{mission.sideMission.title}</strong><p>{mission.sideMission.objective}</p>
       {mission.sideMission.status === 'COMPLETED'
         ? <small>완료 · 보너스 {mission.sideMission.rewardCoins.toLocaleString()}냥</small>
-        : <button type="button" className="btn" onClick={() => engine?.guideMainStoryJob?.('casino')}>단서 따라가기</button>}
+        : <button type="button" className="btn" onClick={() => { setCollapsed(true); void engine?.guideMainStoryJob?.('casino'); }}>단서 따라가기</button>}
     </section>}
     {snapshot.status === 'COMPLETED' && <div className="main-story-unlocks">
       <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
       <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
     </div>}
     {actionable && <div className="tutorial-actions">
-      {actionable && <button type="button" className="btn green" onClick={() => void act()}>{farm?.label || label}</button>}
+      {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
     </div>}
     </div>}
     </aside>}
