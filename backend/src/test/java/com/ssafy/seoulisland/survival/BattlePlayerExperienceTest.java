@@ -45,11 +45,6 @@ class BattlePlayerExperienceTest {
         var r=room();var l=listener(r);r.hurt(l,10,source(r));r.elapsed=23;r.hurt(l,200,null);var recap=mapper.valueToTree(r.view(l.id,5000,false)).path("recap");
         assertThat(recap.path("cause").asText()).isEqualTo("zone");assertThat(recap.path("entries").size()).isEqualTo(1);assertThat(recap.path("entries").get(0).path("distance").isNull()).isTrue();
     }
-    @Test void foldedUpgradeCanKeepMovingAndFiringAndStillConsumesOnlyOneChip(){
-        var r=room();var p=listener(r);p.x=70;p.z=70;source(r).x=-70;source(r).z=-70;p.guns[0]=new BattleMatch.Gun("pistol");p.chips=2;r.action(p.id,"upgradeOpen",-1,"","",4050);String token=p.upgradeToken;
-        r.input(p.id,1,1,0,0,0,true,4050);r.step(.05,4100);assertThat(p.x).isGreaterThan(70);assertThat(p.gun().magazine).isEqualTo(7);assertThat(p.upgradeToken).isEqualTo(token);
-        r.choose(p,token,"power",4100);assertThat(p.chips).isEqualTo(1);assertThatThrownBy(()->r.choose(p,token,"power",4100)).isInstanceOf(IllegalArgumentException.class);assertThat(p.chips).isEqualTo(1);
-    }
     @Test void soundAndDamageHistoryStayBoundedDuringLongSessions(){
         var r=room();var p=listener(r);for(int i=0;i<1000;i++){r.elapsed=i*.51;r.sound("step",p);BattleDamageRecap.record(p,r.elapsed,.1,null,"zone",0);}
         assertThat(r.soundEvents.size()).isEqualTo(96);assertThat(p.damageLog.size()).isLessThanOrEqualTo(40);assertThat(p.damageLog.peekFirst().at).isGreaterThanOrEqualTo(r.elapsed-12);

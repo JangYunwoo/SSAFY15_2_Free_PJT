@@ -8,7 +8,7 @@ export const TUTORIAL_STEPS=Object.freeze([
  {id:'loot',title:'총을 주워 보세요'}, {id:'aim',title:'조준해서 표적을 맞히세요'},
  {id:'reload',title:'장전을 끝까지 마치세요'}, {id:'swap',title:'두 총을 바꿔 들어 보세요'},
  {id:'mobility',title:'달리고, 몸을 낮춰 보세요'}, {id:'heal',title:'회복 아이템을 사용하세요'},
- {id:'upgrade',title:'현재 총을 강화하세요'}, {id:'zone',title:'다음 안전지대로 이동하세요'},
+ {id:'zone',title:'다음 안전지대로 이동하세요'},
 ]);
 export function tutorialDirection(player,objective,yaw=0){
  if(!objective)return null;
@@ -151,7 +151,6 @@ export class BattleTutorialTraining extends BattleTraining {
    swap:p.guns.filter(Boolean).length===2?`두 총을 주웠어요. 숫자 [${p.slot===0?2:1}]을 눌러 다른 슬롯의 총을 드세요.`:`남은 총 가까이에서 ${k('pickup')}로 두 번째 총을 주우세요. 주우면 새 총을 바로 들어요.`,
    mobility:this.didSprint?`달리기 완료! 이제 ${k('crouch')}를 한 번 눌러 웅크리세요.`:`${k('forward')}로 앞으로 이동하며 ${k('sprint')}를 ${controls.sprintToggle?'한 번 누르세요':'함께 누르고 계세요'}. 먼저 달린 뒤 웅크립니다.`,
    heal:`연습용으로 체력이 줄었습니다. ${k('heal')}로 회복하고 3초 동안 이동·사격을 멈추세요.`,
-   upgrade:p.choices.length?`강화 설명을 읽고 숫자 [1]~[${p.choices.length}] 중 하나를 누르세요. 훈련에서는 자동으로 선택하지 않아요.`:`${k('upgrade')}로 강화 목록을 여세요. 강화는 칩을 써서 현재 총의 성능을 높이는 기능이에요.`,
    zone:this.mapSeen?`지도 확인 완료! ${k('map')}로 큰 지도를 닫고, 방향 안내를 따라 금색 원 안으로 가세요.`:`${k('map')}를 한 번 눌러 큰 지도를 여세요. 흰 점이 내 위치, 흰 점선 원이 다음 안전지대예요.`,
   })[this.step?.id]||'기본 훈련을 모두 마쳤어요.';
  }
@@ -173,7 +172,6 @@ export class BattleTutorialTraining extends BattleTraining {
   }
   if(id==='heal')return p.healMs>0?`회복 중 · ${Math.ceil(p.healMs/1000)}초 남음. 손을 떼고 기다리세요.`:this.healCancelled?`이동·사격으로 회복이 취소됐어요. 아이템은 그대로예요. 멈춘 뒤 ${k('heal')}를 다시 누르세요.`:'체력 65는 훈련용 상황이에요. 공격받는 중이 아니에요.';
   if(id==='swap')return p.guns.filter(Boolean).length===2?'총 2정 ✓ · 다른 슬롯 선택 대기':'총 1정 ✓ · 두 번째 총 줍기 대기';
-  if(id==='upgrade')return p.choices.length?'선택 대기 · 마우스 대신 숫자키를 누르세요.':`강화 칩 ${p.chips}개 · 시간 제한 없음`;
   if(id==='zone')return `지도 확인 ${this.mapSeen?'✓':'대기'} · 안전지대 진입 ${Math.hypot(p.x,p.z-92.5)<=2?'✓':'대기'} · 원 밖 피해 없음`;
   return '';
  }

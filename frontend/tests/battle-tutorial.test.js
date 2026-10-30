@@ -16,7 +16,7 @@ test('quick match never opens onboarding and the entry screen exposes optional p
  assert.match(royale,/intent==='entry'\?'대전 화면으로'/);
 });
 
-test('ten steps complete only after actual movement, pickup, ADS hit, reload, swap, healing, upgrade and circle check',()=>{
+test('nine steps complete only after actual movement, pickup, ADS hit, reload, swap, healing and circle check',()=>{
  const art={pistol:{art:{pixels:[1,2,3],scope:{enabled:true}}}},before=JSON.stringify(art),t=new BattleTutorialTraining(art,{}),p=t.room.players[0];
  t.observe({interactive:true,yaw:0});t.observe({interactive:true,yaw:.2});assert.equal(t.step.id,'move');
  let safety=100;while(t.step.id==='move'&&safety--)frames(t,1,{z:-1});assert.ok(safety>0);assert.equal(t.step.id,'loot');
@@ -25,8 +25,7 @@ test('ten steps complete only after actual movement, pickup, ADS hit, reload, sw
  t.action('reload');frames(t,35);assert.equal(t.reloads,1);assert.equal(t.step.id,'swap');
  t.action('pickup',101);t.observe({interactive:true});assert.equal(t.step.id,'swap');t.action('slot',0);t.observe({interactive:true});assert.equal(t.step.id,'mobility');
  frames(t,3,{z:-1,sprint:true});frames(t,1,{crouch:true});assert.equal(t.step.id,'heal');assert.equal(p.hp,65);
- t.action('heal');frames(t,65);assert.equal(p.hp,100);assert.equal(p.heals,0);assert.equal(t.step.id,'upgrade');
- t.action('upgradeOpen');assert.ok(p.choices.length);t.action('upgrade',-1,{token:p.upgradeToken,choice:p.choices[0]});t.observe({interactive:true});assert.equal(t.step.id,'zone');
+ t.action('heal');frames(t,65);assert.equal(p.hp,100);assert.equal(p.heals,0);assert.equal(t.step.id,'zone');
  t.observe({interactive:true,mapOpen:true});safety=100;while(!t.complete&&safety--)frames(t,1,{z:-1,crouch:false,mapOpen:true});assert.ok(safety>0);assert.equal(t.index,TUTORIAL_STEPS.length);assert.equal(t.complete,true);assert.equal(JSON.stringify(art),before);
  const ended=t.elapsed;frames(t,10,{fire:true,x:1});assert.equal(t.elapsed,ended);
 });
@@ -38,9 +37,8 @@ test('cancelled reload and selecting the same slot cannot pass reload or swap ch
  const t=begin(),p=t.room.players[0];frames(t,5,{aim:true,fire:true});t.action('reload');frames(t,3);t.action('pickup',101);frames(t,40);assert.equal(t.reloads,0);assert.equal(t.step.id,'reload');
  t.retry();t.action('reload');frames(t,50);assert.equal(t.step.id,'swap');const swaps=t.swaps;t.action('slot',p.slot);assert.equal(t.swaps,swaps);t.observe({interactive:true});assert.equal(t.step.id,'swap');
 });
-test('walking cancels healing without consuming it; retry repairs a fully upgraded training gun',()=>{
+test('walking cancels healing without consuming it',()=>{
  const t=begin(),p=t.room.players[0];p.hp=65;p.heals=1;t.action('heal');frames(t,10);frames(t,1,{x:1});assert.equal(p.healMs,0);assert.equal(p.heals,1);assert.equal(p.hp,65);
- t.index=TUTORIAL_STEPS.findIndex(s=>s.id==='upgrade');p.weapon.mods={power:2,reload:2};t.retry();t.action('upgradeOpen');assert.ok(p.choices.length);assert.equal(p.chips,1);
 });
 test('tutorial progress is versioned and account scoped; interrupted runs do not count and storage failure remains usable',()=>{
  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},a=new BattleTutorialProgress(storage,'a');assert.ok(a.shouldOffer);a.save('done');assert.equal(new BattleTutorialProgress(storage,'a').shouldOffer,false);assert.equal(new BattleTutorialProgress(storage,'b').shouldOffer,true);
@@ -93,11 +91,5 @@ test('mobility explains ADS and crouch blockers, and respects hold versus toggle
 test('healing cancellation explains that the item is retained and status updates follow actual countdown changes',()=>{
  const t=begin(),p=t.room.players[0],bindings=normalizeBattleControls().bindings;t.index=TUTORIAL_STEPS.findIndex(s=>s.id==='heal');t.enterStep();
  let changes=0;t.subscribe(()=>changes++);t.action('heal');frames(t,1);assert.match(t.status(bindings),/회복 중.*3초/);frames(t,1,{x:1});assert.match(t.status(bindings),/취소.*아이템은 그대로.*\[3\]/);assert.equal(p.heals,1);assert.ok(changes>=3);
- t.action('heal');frames(t,65);assert.equal(t.step.id,'upgrade');assert.equal(p.hp,100);
-});
-test('tutorial upgrade waits for explicit selection without changing the ordinary range auto-selection rule',()=>{
- const t=begin(),p=t.room.players[0];t.index=TUTORIAL_STEPS.findIndex(s=>s.id==='upgrade');t.enterStep();t.action('upgradeOpen');const choices=[...p.choices],chips=p.chips;
- frames(t,450);assert.deepEqual(p.choices,choices);assert.equal(p.chips,chips);assert.equal(t.step.id,'upgrade');assert.equal(p.upgradeMs,0);
- t.action('upgrade',-1,{token:p.upgradeToken,choice:choices[0]});t.observe({interactive:true});assert.equal(t.step.id,'zone');
- const range=new BattleTraining('pistol',{},{});range.action('upgradeOpen');for(let i=0;i<180;i++)range.tick(.05,input);assert.equal(range.room.players[0].chips,2);
+ t.action('heal');frames(t,65);assert.equal(t.step.id,'zone');assert.equal(p.hp,100);
 });

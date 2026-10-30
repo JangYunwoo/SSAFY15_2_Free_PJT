@@ -100,4 +100,13 @@ class BattleLobbyTest {
         assertThat(r.players.values().stream().filter(p->p.team==1).count()).isEqualTo(3);assertThat(r.players.values().stream().filter(p->p.team==2).count()).isEqualTo(2);
         assertThat(created.path("gameMode").asText()).isEqualTo("team");assertThat(mapper.valueToTree(service.list().getFirst()).path("gameMode").asText()).isEqualTo("team");
     }
+    @Test void playersCanChooseUnevenTeamsButBothTeamsNeedOnePlayerToStart(){
+        var host=player();var r=service.room(UUID.fromString(mapper.valueToTree(service.create(host,null,"팀 선택","public","team")).path("id").asText()));long now=System.currentTimeMillis();
+        var players=new ArrayList<BattleMatch.Fighter>();players.add(r.member(host.playerId()));for(int i=0;i<3;i++){var peer=player();service.join(peer,r.id,null);players.add(r.member(peer.playerId()));}
+        for(var p:players){r.attach(p.id,"team-"+p.id,now);r.team(p.id,1);r.ready(p.id,true);}
+        assertThat(r.canStart()).isFalse();assertThat(r.startReason()).contains("최소 1명씩");
+        r.team(players.getLast().id,2);for(var p:players)r.ready(p.id,true);
+        assertThat(r.canStart()).isTrue();assertThat(players.stream().filter(p->p.team==1)).hasSize(3);assertThat(players.stream().filter(p->p.team==2)).hasSize(1);
+        assertThatThrownBy(()->r.team(host.playerId(),3)).hasMessageContaining("1팀 또는 2팀");
+    }
 }

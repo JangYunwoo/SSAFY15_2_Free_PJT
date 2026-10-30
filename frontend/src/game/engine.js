@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
+import { GRASS_BLOCK, onGrassBlock, grassBlockStep, grassBlockLanding } from './minecraftGrassBlock.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi } from './watertaxi.js';
@@ -411,7 +412,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let avatar = null, player = null;
   let seated = null, hipH = 0; // 벤치에 앉은 자리 { x, z, yaw, seatH, front, away, saved } · 서 있을 때 엉덩이 높이 (앉을 때 몸을 내릴 만큼)
   let standSlide = null; // 일어서며 자리 → 선 곳으로 미끄러지는 중 { x0, z0, x1, z1, t, px, pz } (seatStand.slideStep)
-  let vy = 0, airborne = false, yaw = 0;
+  let vy = 0, airborne = false, yaw = 0, jumpSafe = null;
   const keys = new Set();
   let gameMinutes = 7 * 60;
   let dialog = null, subway = null, cab = null, tour = null;
@@ -2567,9 +2568,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   addEventListener('pagehide', () => { rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
   // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
   function placeAtLastPos() {
-    const p = save.lastPosition(), ok = !!p && world.canWalk(p.x, p.z, 0.4);
+    const p = save.lastPosition();
+    const onBlock = !!p && onGrassBlock(p.x, p.z) && world.clearOfColliders(p.x, p.z, 0.4);
+    const ok = !!p && (onBlock || world.canWalk(p.x, p.z, 0.4));
     const x = ok ? p.x : world.spawn.x, z = ok ? p.z : world.spawn.z;
-    player.position.set(x, world.groundY(x, z), z);
+    player.position.set(x, onBlock ? GRASS_BLOCK.top : world.groundY(x, z), z);
     yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
   }
 
@@ -2579,8 +2582,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
   };
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0 };
+  const firstTutorialBlocksPointer = () => firstTut?.phase === 'cutscene' || !!firstTut?.confirm;
   const onDown = (e) => {
-    if (ui.get().exitConfirm) return;
+    if (ui.get().exitConfirm || firstTutorialBlocksPointer()) return;
     canvas.focus({ preventScroll: true });
     if (mode === 'interior' && tryRoom) { // 놓아 보기: 바닥 클릭 = 놓는 중인 가구를 그리로 · 놓인 가구 클릭 = 집어 듦
       if (e.button !== 0) return;
@@ -2608,7 +2612,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     hideHint();
   };
   const onMove = (e) => {
-    if (!drag.on) return;
+    if (!drag.on || firstTutorialBlocksPointer()) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
     if (drag.spin) {
       const now = performance.now();
@@ -2625,6 +2629,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     drag.x = e.clientX; drag.y = e.clientY;
   };
   const onUp = (e) => {
+    if (firstTutorialBlocksPointer()) { drag.on = false; canvas.classList.remove('grabbing'); return; }
     if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.release(); return; }
     if (!drag.on) return;
     drag.on = false; canvas.classList.remove('grabbing'); makeView.dragging = false;
@@ -2641,6 +2646,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // 땅 클릭 → 그곳으로 걷기 (휘는 지평선을 따라 광선을 조금씩 내려 보냄)
   function clickMove(cx, cy) {
+    if (firstTutorialBlocksPointer()) return;
     if (car.driving || ride.riding || dialog || subway || cab || tour) { if (dialog) interact(); return; }
     const rc = canvas.getBoundingClientRect();
     camera.updateMatrixWorld();
@@ -2666,7 +2672,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: 0.9, depthWrite: false }));
   marker.visible = false; marker.renderOrder = 2; world.scene.add(marker);
 
-  function jump() { if (airborne) return; airborne = true; vy = 8.2 * PERSON; sfx.jump(); }
+  function jump() { if (airborne) return; jumpSafe = Math.hypot(player.position.x - GRASS_BLOCK.x, player.position.z - GRASS_BLOCK.z) <= 2.1 ? { x: player.position.x, z: player.position.z } : null; airborne = true; vy = 8.2 * PERSON; sfx.jump(); }
 
   let zoneT = 0;
   function updateTrain(dt, t) {
@@ -2779,7 +2785,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const p = player.position, ox = p.x, oz = p.z;
       { const l = mv.length(), ax = p.x + (mv.x / l) * 0.4, az = p.z + (mv.z / l) * 0.4; const ly = (x, z) => (world.levelY ? world.levelY(x, z, p.y) : world.groundY(x, z)); mv.multiplyScalar(walkSlopeFactor((ly(ax, az) - ly(p.x, p.z)) / 0.4)); } // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
-      const stepOk = (nx, nz) => world.canWalk(nx, nz) && (!world.walkStepOk || world.walkStepOk(p.x, p.z, nx, nz, p.y)); // 고가 승강장: 가장자리·계단 옆면
+      const stepOk = (nx, nz) => (world.canWalk(nx, nz) && (!world.walkStepOk || world.walkStepOk(p.x, p.z, nx, nz, p.y))) || grassBlockStep(world, nx, nz, p.y, airborne, jumpSafe);
       for (let i = 0; i < steps; i++) {
         if (stepOk(p.x + dx, p.z)) p.x += dx;
         if (stepOk(p.x, p.z + dz)) p.z += dz;
@@ -2795,13 +2801,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (!goal && !taxi.goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
-      const gy = world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z); // 고가 승강장·계단 위면 그 높이
+      let gy = world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z);
+      if (onGrassBlock(player.position.x, player.position.z)) gy = GRASS_BLOCK.top;
       if (airborne) {
         const previousY = player.position.y;
         vy -= 26 * PERSON * dt; player.position.y += vy * dt;
         const ceiling = world.walkCeiling?.(player.position.x, player.position.z) ?? Infinity;
         if (vy > 0 && player.position.y > ceiling) { player.position.y = Math.max(previousY, ceiling); vy = 0; }
-        if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }
+        if (player.position.y <= gy) {
+          if (jumpSafe && !onGrassBlock(player.position.x, player.position.z) && !world.canWalk(player.position.x, player.position.z)) {
+            const landing = grassBlockLanding(world, player.position.x, player.position.z, jumpSafe);
+            player.position.x = landing.x; player.position.z = landing.z; gy = landing.y;
+          }
+          player.position.y = gy; vy = 0; airborne = false; jumpSafe = null; sfx.step();
+        }
       } else player.position.y = gy;
       player.visible = true;
     }
@@ -3905,7 +3918,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ft.phase = 'cutscene'; ft.shown = -1;
     if (ft.it) { world.interactables.splice(world.interactables.indexOf(ft.it) >>> 0, 1); ft.it = null; }
     player.visible = false;
-    keys.clear(); goal = null;
+    keys.clear(); goal = null; drag.on = false; canvas.classList.remove('grabbing'); marker.visible = false;
     ui.set({ touring: true, prompt: null });
     ft.dir.begin(shots);
     publishFirstTutorial();

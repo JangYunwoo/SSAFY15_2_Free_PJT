@@ -2,6 +2,7 @@ import { NX, NZ, HX, HZ, T, WK, ZN, W, seokchonWaterAt, inLandFill } from './seo
 import { footBridges } from './footBridges.js';
 import { changpowonWaterAt } from './changpowonGarden.js';
 import { botanicWaterAt } from './botanicPark.js';
+import { replacesGrassIsland } from './minecraftGrassBlock.js';
 
 // The ground texture, movement and minimap must all sample the same masks.
 export function field(pred, rad = 1) {
@@ -117,6 +118,7 @@ export function nearSmallBridge(map, x, z, reach) {
 }
 
 export function visibleTerrain(map, land, stream, x, z) {
+  if (replacesGrassIsland(x, z)) return false;
   if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
   if (wangsimniStreamWater(x, z)) return false;
   if (inLandFill(x, z) && map.wk[map.i(...map.t(x, z))] !== WK.STREAM) return true; // 파인 물가 메움 (seoulMap LAND_FILLS)

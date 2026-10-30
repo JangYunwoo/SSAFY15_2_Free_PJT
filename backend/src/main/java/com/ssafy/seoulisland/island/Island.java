@@ -814,11 +814,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             r.yaw = mv.yaw();
             r.anim = mv.anim();
             r.carOn = mv.carOn();
+            r.carDriving = mv.carOn() && mv.driving();
             if (mv.carOn()) {
                 r.carX = mv.carX();
                 r.carZ = mv.carZ();
                 r.carHeading = mv.carHeading();
-                r.carDriving = mv.driving();
             }
         });
     }
@@ -833,7 +833,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             r.x = r.seatOf.carX;
             r.z = r.seatOf.carZ;
         }
-        if (r.carOn || r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
+        if (r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
             r.walkingRevision++;
         }
         if (!beforePlace.equals(r.place)) {
@@ -881,11 +881,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (m.has("car")) {
             JsonNode c = m.path("car");
             r.carOn = c.isObject();
+            r.carDriving = r.carOn && c.path("d").asBoolean(false);
             if (r.carOn) {
                 r.carX = num(c, "x", r.carX, 1000);
                 r.carZ = num(c, "z", r.carZ, 1000);
                 r.carHeading = num(c, "h", r.carHeading, 100);
-                r.carDriving = c.path("d").asBoolean(false);
             }
         }
     }
@@ -1930,7 +1930,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     public synchronized boolean drivingOf(UUID playerId) {
         for (Resident r : residents.values()) {
             if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
-                return r.carOn || r.carDriving || r.seatOf != null;
+                return r.carDriving || r.seatOf != null;
             }
         }
         return false;
