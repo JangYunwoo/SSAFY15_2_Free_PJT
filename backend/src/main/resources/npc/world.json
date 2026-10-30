@@ -25,7 +25,7 @@
   "place_tags": {
     "_about": "같이 가기 명소 · 놀이 id → 꼬리표 (거절 조건 place_tag, 설계 10-3). far: 광화문광장에서 멀어 오래 걸어야 함 · high: 높은 곳 · water: 물가",
     "namsan": ["far", "high"],
-    "museum": ["far"],
+    "namsan_cafe": ["far"],
     "itaewon": ["far"],
     "seoulforest": ["far"],
     "ddp": ["far"],
