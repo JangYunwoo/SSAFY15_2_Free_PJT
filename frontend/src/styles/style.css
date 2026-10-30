@@ -609,7 +609,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #prompt .k { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accentFg); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 #dialog { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); pointer-events: auto; }
 #dialogName { position: absolute; top: -14px; left: 50px; z-index: 1; color: #FFFFFF; font-size: 20px; font-weight: var(--weight); padding: 6px 20px; border-radius: 999px; transform: rotate(-4deg); box-shadow: var(--shadow-md); }
-#dialogText { display: block; width: 100%; text-align: left; font-size: 21px; font-weight: var(--weight); line-height: 1.55; background: var(--panel); border: none; border-radius: var(--bubble); padding: 32px 60px 28px; min-height: 120px; box-shadow: var(--shadow-lg); cursor: pointer; white-space: pre-line; }
+#dialogText { position: relative; display: block; width: 100%; text-align: left; font-size: 21px; font-weight: var(--weight); line-height: 1.55; background: var(--panel); border: none; border-radius: var(--bubble); padding: 32px 60px 28px; min-height: 120px; box-shadow: var(--shadow-lg); cursor: pointer; white-space: pre-line; }
+#dialogText .dialog-advance-hint { position: absolute; right: 22px; bottom: 8px; color: #756a5e; font-size: 12px; font-weight: 600; line-height: 1.4; pointer-events: none; }
 #dialogChoice { position: absolute; right: 30px; top: -58px; display: flex; flex-direction: column; gap: 6px; }
 .choice { border: none; background: var(--panel); border-radius: 999px; padding: 8px 22px 8px 30px; font-size: 18px; font-weight: var(--weight); cursor: pointer; box-shadow: var(--shadow-md); position: relative; text-align: left; }
 .choice.on::before { content: ''; position: absolute; left: 12px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 8px solid var(--accent); }
@@ -2468,6 +2469,7 @@ body:has(#garage) #phoneBtn { display: none; }
   background: var(--panel); color: var(--ft-ink); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: 12px 22px 14px; text-align: center; animation: pop .3s ease-out; }
 .ft-caption b { display: inline-block; font-size: 13px; color: #fff; background: #3F6FD8; border-radius: 999px; padding: 2px 12px; margin-bottom: 6px; font-weight: var(--weight); }
 .ft-caption span { display: block; font-size: 19px; line-height: 1.45; word-break: keep-all; }
+.ft-caption .ft-advance-hint { display: block; margin-top: 6px; text-align: right; font-size: 12px; line-height: 1.4; opacity: .7; }
 .ft-line { display: grid; }
 .ft-line span { grid-area: 1 / 1; }
 .ft-line-space { visibility: hidden; }
