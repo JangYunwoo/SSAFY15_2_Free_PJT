@@ -1078,7 +1078,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 :is(.shop-realty, .shop-homedecor) .home-colors { align-items: center; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
 :is(.shop-realty, .shop-homedecor) .home-colors .chip:has(i) { min-height: 28px; padding: 4px; }
 :is(.shop-realty, .shop-homedecor) .home-colors-label { font-size: 13px; color: var(--sub); min-width: 2.4em; }
-:is(.shop-realty, .shop-homedecor) .home-color-custom { position: relative; display: inline-flex; cursor: pointer; }
+:is(.shop-realty, .shop-homedecor) .home-color-custom { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+:is(.shop-realty, .shop-homedecor) .home-colors .home-color-custom:has(i) { padding: 4px 10px 4px 4px; font-size: 13px; }
 :is(.shop-realty, .shop-homedecor) .home-color-custom.off { cursor: default; opacity: .6; }
 :is(.shop-realty, .shop-homedecor) .home-color-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; border: 0; padding: 0; }
 /* 논현 홈데코 (HomeDecorShop.jsx): 외관 탭은 부동산 단독주택 칸과 같은 모양 · 벽지 · 바닥 탭은 집 고르기 · 미리보기 방 · 색 고르기 */
@@ -1093,7 +1094,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 .decor-room em { position: absolute; right: 8px; bottom: 6px; font-style: normal; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.85); color: var(--ink); }
 .homedecor .decor-colors { align-items: center; gap: 4px; flex-wrap: wrap; }
 .homedecor .decor-colors .chip:has(i) { min-height: 28px; padding: 4px; }
-.homedecor .decor-custom { position: relative; display: inline-flex; cursor: pointer; }
+.homedecor .decor-custom { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.homedecor .decor-colors .decor-custom:has(i) { padding: 4px 10px 4px 4px; font-size: 13px; }
 .homedecor .decor-custom.off { cursor: default; opacity: .6; }
 .homedecor .decor-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; border: 0; padding: 0; }
 #placingBar.home-placing { max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; }
