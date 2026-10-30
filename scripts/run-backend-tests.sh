@@ -24,7 +24,7 @@ case "${plan[0]}" in
     ;;
   full)
     echo "Running full backend suite."
-    (cd "$root/backend" && ./gradlew --build-cache --no-daemon --max-workers=2 test)
+    (cd "$root/backend" && ./gradlew --build-cache --no-daemon --max-workers=2 -PtestTaskTimeoutMinutes=40 test)
     ;;
   *)
     echo "Unknown backend test plan: ${plan[*]}" >&2

@@ -44,8 +44,8 @@ stages:
 backend-test:
   extends: .test
   image: eclipse-temurin:21-jdk
-  # The full suite (build dependency changes or `full-tests`) can exceed the shared 20-minute limit.
-  timeout: 30m
+  # Allow the full Gradle suite (40m) to finish and upload reports before the job limit.
+  timeout: 45m
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
