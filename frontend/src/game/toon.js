@@ -94,6 +94,7 @@ function patch(sh) {
       #endif
       #include <fog_fragment>`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      #ifndef NO_SEETHROUGH
       if (stOn > 0.5 && vStW.y > 0.35) {
         vec3 dd = stP - stC; float L = length(dd); vec3 n = dd / L;
         vec3 w = vStW - stC; float t = dot(w, n);
@@ -102,7 +103,8 @@ function patch(sh) {
           vec2 g = floor(gl_FragCoord.xy * 0.5);
           if (rr < 1.4 * stR || (rr < 2.3 * stR && mod(g.x + g.y, 2.0) < 1.0)) discard;
         }
-      }`);
+      }
+      #endif`);
 }
 export function stylize(m) {
   m.onBeforeCompile = patch;
@@ -120,6 +122,18 @@ export function renderOffWorld(renderer, scene, camera) {
 }
 // 빛을 받지 않는 재질(유리창 불빛·전광판)도 지평선은 같이 휘어야 해서
 export function basic(params) { return stylize(new THREE.MeshBasicMaterial(params)); }
+
+// 캐릭터를 가려도 뚫어 보이지 않는 재질 (움직이는 열차처럼 지나가며 가리는 것) · 공유 재질은 그대로 두고 복사본에만 표시
+const solidCache = new Map();
+export function solidMat(m) {
+  if (m.defines?.NO_SEETHROUGH !== undefined) return m;
+  let s = solidCache.get(m);
+  if (!s) {
+    s = stylize(m.clone()); s.defines = { ...m.defines, NO_SEETHROUGH: '' };
+    solidCache.set(m, s);
+  }
+  return s;
+}
 
 // ---------- 재질 ----------
 const cache = new Map();
