@@ -235,7 +235,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     && save.member && save.authenticated
     && (!mainStory.snapshot || (mainStory.snapshot.enabled
       && mainStory.snapshot.enrolled
-      && mainStory.snapshot.status === 'ACTIVE'));
+      && mainStory.snapshot.status === 'ACTIVE'
+      // 이 단계는 실제 AI 대화 한 번이 완료 조건이다. 입력칸을 숨기는 개인 안내 모드에서 제외한다.
+      && mainStory.snapshot.currentStep !== 'TALK_WITH_AI_NPC'));
   const npcMutter = new NpcMutter({
     load: () => npcApi.lines(), say: (code, text) => { const n = llmNpcs.get(code)?.npc; if (n) others.npcSay(code, text, () => ({ x: n.x, y: 0, z: n.z })); },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
@@ -751,8 +753,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
-  // 🌸 꽃 주기: 친구 닉네임 → playerId (친구 목록에서) · 내 꽃다발 수 (가방 /me/inventory)
-  let friendIds = new Map(), bouquetSeq = 0;
+  // 🌸 꽃 주기 (폰 친구 목록에서만) · 내 꽃다발 수 (가방 /me/inventory)
+  let bouquetSeq = 0;
   async function refreshBouquets() {
     if (!save.member || !save.authenticated) { ui.set({ bouquets: 0 }); return; }
     const seq = ++bouquetSeq, owner = save.playerId;
@@ -824,7 +826,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } catch { /* 다음에 들어올 때 다시 */ }
   }
   async function refreshSocial() {
-    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); friendIds = new Map(); ui.set({ social: null, bouquets: 0 }); return; }
+    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); ui.set({ social: null, bouquets: 0 }); return; }
     const owner = save.playerId;
     try {
       const [r, m, n] = await Promise.all([socialApi.friends(), mailApi.unread(), noticeApi.unread().catch(() => ({ unread: 0 }))]);
@@ -833,7 +835,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ride.setFriends(friends); // 같이 타기 프롬프트는 친구 차에만
       others.setFriends(friends); // 지도에서는 같은 섬에 있는 친구를 별도 표식으로 강조
       others.setBestFriends(r.friends.filter((f) => f.bestFriend).map((f) => f.nickname)); // 이름표 옆 💗 (서로에게만)
-      friendIds = new Map(r.friends.map((f) => [f.nickname, f.playerId]));
       void refreshBouquets();
       ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0, notices: n.unread || 0 } });
     } catch { /* 배지는 다음에 다시 */ }
@@ -1391,7 +1392,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
-    ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
+    const advanceHint = dialog.shown < line.length || dialog.i < dialog.lines.length - 1
+      ? (coarsePointer() ? '화면을 눌러 계속' : '클릭 또는 E·Space로 계속') : null;
+    ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), advanceHint, ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && !dialog.personalStory && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && !dialog.personalStory && micSupported() && save.member && save.authenticated, voice: voiceOn(),
       npcMode: dialog.personalStory ? null : dialog.talk?.mode || null, ai: !!dialog.talk && !dialog.personalStory,
@@ -1536,6 +1539,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
       if (r?.end) setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, ((r.speech || '').length / 40) * 1000 + END_LINGER_MS + 1000);
     }
+    // 4단계 김싸피 대화는 이 AI 응답 자체가 완료 증거다. 즉시 다음 목표를 반영한다.
+    if (d.talk?.def.code === 'rangi' && mainStory.snapshot?.currentStep === 'TALK_WITH_AI_NPC') {
+      void mainStory.refresh().then(() => {
+        if (dialog !== d) return;
+        d.personalStory = personalStoryNpc('rangi');
+        d.onboarding = mainStory.presentation();
+        pushDialog();
+      }).catch(() => {});
+    }
   }
   function loadGameProgress(d, game) {
     const id = xpGameId(game);
@@ -1636,7 +1648,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind === 'askRide') { sfx.click(); ride.ask(nearest); return; }
-    if (nearest.kind === 'giveFlower') { void giveFlower(friendIds.get(nearest.member), nearest.member); return; }
     if (nearest.kind === 'leaveRide') { canvas.focus({ preventScroll: true }); ride.leave(); return; }
     if (nearest.kind === 'bench') { sitOnBench(nearest); return; }
     if (nearest.kind === 'leaveBench') { standUp(); return; }
@@ -2914,11 +2925,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const fc = friendCarNear(others.rideCandidates(), player.position, ride.friends);
       if (fc) nearest = { x: fc.x, z: fc.z, label: `🚗 ${fc.name}님 차에 타기`, kind: 'askRide', id: fc.id, name: fc.name };
     }
-    // 🌸 걷는 친구 옆(2m) · 꽃다발이 있으면: 꽃 주기 (친구가 아니면 뜨지 않음)
-    if (nearest?.kind !== 'askRide' && mode === 'world' && ui.get().bouquets > 0 && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding) {
-      const fr = others.friendNear(player.position, 2.2);
-      if (fr) nearest = { x: fr.x, z: fr.z, label: `💐 ${fr.name}님에게 꽃 주기`, kind: 'giveFlower', member: fr.member, name: fr.name };
-    }
     ui.set({ prompt: nearest && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
     if ((nearest?.kind ?? null) !== nearKind) { nearKind = nearest?.kind ?? null; tutorial.near(nearKind); } // 농장 · 내 차 · 바다낚시 앞에 처음 서면 사용법
     if (tutorial.active) tutorial.tick(player.position);
@@ -4014,8 +4020,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function advanceFirstTutorial() {
     const ft = firstTut;
     if (ft?.phase !== 'cutscene' || ft.confirm) return;
-    if (!ft.dir.ready || !ft.dir.textReady) {
-      ft.dir.skipShot();
+    if (!ft.dir.textReady) {
+      ft.dir.revealLine();
       ft.shownChars = ft.dir.shot.line.length;
       publishFirstTutorial();
       return;

@@ -27,7 +27,7 @@ export function createBattleResultPanel(game){
   const guns=resultLoadout(t);let selected=0;
   if(guns.length){
     const paper=node('figure',null,'battle-round-art-paper'),art=node('div'),caption=node('figcaption');paper.append(art,caption);
-    const renderArt=()=>{const gun=guns[selected];art.replaceChildren(gunArtCanvas(game.artFor(me,gun.category),gun.category));caption.textContent=battleCategory(gun.category).name+' · 위력 '+(gun.mods?.power||0)+' / 장전 '+(gun.mods?.reload||0)+' / 안정 '+(gun.mods?.stable||0);};
+    const renderArt=()=>{const gun=guns[selected];art.replaceChildren(gunArtCanvas(game.artFor(me,gun.category),gun.category));caption.textContent=battleCategory(gun.category).name;};
     if(guns.length>1){
       const tabs=node('div',null,'battle-round-gun-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','이번 판 총 선택');
       art.id='battle-round-gun-preview';art.setAttribute('role','tabpanel');

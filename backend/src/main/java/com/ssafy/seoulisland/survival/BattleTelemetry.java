@@ -20,7 +20,7 @@ final class BattleTelemetry {
     Object view(BattleMatch.Fighter p,double elapsed){
         if(ended!=null)return ended;
         return BattleMatch.map("firstWeaponAt",firstWeaponAt,"firstCategory",firstCategory,"firstCombatAt",firstCombatAt,"combatDamageTaken",Math.round(combatDamage*10)/10.0,"zoneDamageTaken",Math.round(zoneDamage*10)/10.0,"drySeconds",Math.round(drySeconds*10)/10.0,"shotsFired",shotsFired,"shotsHit",shotsHit,"cause",p.alive?"survived":p.eliminationCause,"at",p.alive?elapsed:p.survived,
-            "loadout",Arrays.stream(p.guns).filter(Objects::nonNull).map(g->BattleMatch.map("category",g.category,"mods",new LinkedHashMap<>(g.mods))).toList(),
+            "loadout",Arrays.stream(p.guns).filter(Objects::nonNull).map(g->BattleMatch.map("category",g.category)).toList(),
             "categories",categoryStats.entrySet().stream().map(e->BattleMatch.map("category",e.getKey(),"shots",(int)e.getValue()[0],"damage",Math.round(e.getValue()[1]*10)/10.0,"kills",(int)e.getValue()[2])).toList());
     }
     @SuppressWarnings("unchecked") void finish(BattleMatch.Fighter p,double elapsed){if(ended==null)ended=new LinkedHashMap<>((Map<String,Object>)view(p,elapsed));}

@@ -6,7 +6,9 @@ import { buildCoopSiteExterior,ARENA_SITE,ARENA_ENTRY } from '../src/game/coopSi
 import { buildCoopDome,DOME_BOUNDS } from '../src/game/coopDome.js';
 import { loadCompletedDome } from '../src/game/coopDomeModel.js';
 import { buildCoopCrane } from '../src/game/coopCrane.js';
-import { clearOfColliders } from '../src/game/collision.js';
+import { clearOfColliders,passableAt } from '../src/game/collision.js';
+import {SeoulMap} from '../src/game/seoulMap.js';
+import {groundMasks} from '../src/game/terrainSurface.js';
 
 test('서울아레나는 파일 다운로드 없이 푸른 유리 원형 건물로 완공되고 다시 초기화된다',async()=>{
   const dome=buildCoopDome({loadModel:loadCompletedDome}),model=await dome.ready;
@@ -42,10 +44,27 @@ test('사방 칸막이는 걷기를 막고 중앙 입구와 도로 쪽 우회 �
     assert.equal(clear(x,-5.85),false);
     if(Math.abs(x)>1.3)assert.equal(clear(x,5.85),false);
   }
-  for(let z=7;z>=3;z-=.1)assert.equal(clear(0,z),true,'중앙 입구 진입');
+  for(let z=7;z>=-5.3;z-=.1)assert.equal(clear(0,z),true,'남쪽 입구에서 중앙 부지와 뒤편까지 진입');
+  for(let x=-4.7;x<=4.7;x+=.1)assert.equal(clear(x,0),true,'중앙 부지를 좌우로 이동');
+  assert.equal(clear(-3.95,4.15),false,'실제 사무실은 통과하지 않음');
   for(let z=0;z<=6.35;z+=.1)assert.equal(clear(-7.55,z),true,'서쪽 도로 옆 보행로');
   for(let x=-7.55;x<=0;x+=.1)assert.equal(clear(x,6.35),true,'남쪽 보행로에서 입구까지');
   site.dispose();
+});
+
+test('실제 서울섬 지형과 공사장 충돌을 합쳐도 입구에서 중앙까지 걸어갈 수 있다',()=>{
+  const site=buildCoopSiteExterior(),map=new SeoulMap(),{land,stream}=groundMasks(map),cgrid=new Map();
+  try{
+    for(const local of site.colliders){
+      const c={...local,x0:local.x0+ARENA_SITE.x,x1:local.x1+ARENA_SITE.x,z0:local.z0+ARENA_SITE.z,z1:local.z1+ARENA_SITE.z};
+      for(let z=Math.floor(c.z0/4);z<=Math.floor(c.z1/4);z++)for(let x=Math.floor(c.x0/4);x<=Math.floor(c.x1/4);x++){
+        const key=x*1000+z;if(!cgrid.has(key))cgrid.set(key,[]);cgrid.get(key).push(c);
+      }
+    }
+    const world={map,landField:land,streamField:stream,cgrid,placing:false,walkRects:[]};
+    for(let z=ARENA_ENTRY.z;z>=-5;z-=.15)assert.equal(passableAt(world,ARENA_SITE.x,ARENA_SITE.z+z,.3,false),true,`중앙 진입 z=${z}`);
+    assert.equal(passableAt(world,ARENA_SITE.x+6.85,ARENA_SITE.z,.3,false),false,'옆 칸막이는 유지');
+  }finally{site.dispose();}
 });
 
 test('크레인은 작업 중 후크와 와이어가 연결되고 완공 후 숨었다가 복원된다',()=>{

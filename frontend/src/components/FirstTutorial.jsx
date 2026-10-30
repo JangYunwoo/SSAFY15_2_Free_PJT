@@ -21,6 +21,7 @@ export default function FirstTutorial({ engine }) {
             <span className="ft-line-space" aria-hidden="true">{shot.fullLine}</span>
             <span className="ft-line-typed" aria-hidden="true">{shot.line}</span>
           </div>
+          <small className="ft-advance-hint">{ft.touch ? '화면을 눌러 계속' : '클릭 또는 E·Space로 계속'}</small>
         </div>
       )}
       {!cutscene && ft.goal && (

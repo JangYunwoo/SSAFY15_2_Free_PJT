@@ -25,8 +25,3 @@ export function nearbyBattleLoot(room,me) {
   return (room?.loot||[]).filter(item=>Math.hypot(item.x-me.x,item.z-me.z)<=2.6&&battleSight(me,item))
     .sort((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(b.x-me.x,b.z-me.z)||a.id-b.id);
 }
-export function battleUpgradeLabel(kind, gun) {
-  const level = gun?.mods?.[kind] || 0;
-  const name = { power: '위력', reload: '장전', stable: '안정' }[kind] || kind;
-  return name + ' ' + level + ' → ' + (level + 1) + ' · ' + ({ power: '피해 +', reload: '장전 시간 -', stable: '최대 퍼짐 -' }[kind] || '') + ((level + 1) * 10) + '%';
-}

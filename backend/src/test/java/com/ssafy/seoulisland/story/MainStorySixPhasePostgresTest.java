@@ -477,7 +477,7 @@ class MainStorySixPhasePostgresTest {
 
         var completed = story.get(playerId);
         assertThat(completed.currentChapter()).isEqualTo(5);
-        assertThat(completed.currentStep()).isEqualTo("CREATE_2D_DESIGN");
+        assertThat(completed.currentStep()).isEqualTo("AI_3D_TRANSFORM");
         assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
     }
@@ -696,7 +696,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).currentStep()).isEqualTo("PLACE_FIRST_FURNITURE");
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_2D_DESIGN");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("AI_3D_TRANSFORM");
     }
 
     @Test
@@ -720,7 +720,7 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
-    void phaseFiveSeparatesDesignSubmissionFromSuccessfulAiTransformation() {
+    void phaseFiveStartsAtAiTransformationAndWaitsForSuccessfulGeneration() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
         UUID job = UUID.randomUUID();
         UUID template = jdbc.queryForObject("SELECT id FROM vehicle_templates WHERE code='seoul-car' ORDER BY version LIMIT 1", UUID.class);
@@ -729,7 +729,7 @@ class MainStorySixPhasePostgresTest {
                 INSERT INTO generation_jobs(id,requester_player_id,job_type,vehicle_template_id,style_profile_id,model_name,model_version,status,finished_at)
                 VALUES (?,?, 'IMAGE_TO_VEHICLE',?,?,'story-failed','1','FAILED',now())
                 """, UUID.randomUUID(), playerId, template, style);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_2D_DESIGN");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("AI_3D_TRANSFORM");
         jdbc.update("""
                 INSERT INTO generation_jobs(id,requester_player_id,job_type,vehicle_template_id,style_profile_id,model_name,model_version,status)
                 VALUES (?,?,'IMAGE_TO_VEHICLE',?,?,'story-test','1','QUEUED')
@@ -743,7 +743,7 @@ class MainStorySixPhasePostgresTest {
         var submitted = story.get(playerId);
         assertThat(submitted.currentStep()).isEqualTo("AI_3D_TRANSFORM");
         assertThat(submitted.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("CREATE_2D_DESIGN").doesNotContain("AI_3D_TRANSFORM");
+                .doesNotContain("CREATE_2D_DESIGN", "AI_3D_TRANSFORM");
 
         jdbc.update("UPDATE generation_jobs SET status='SUCCEEDED',progress_percent=100,finished_at=now() WHERE id=?", job);
         UUID file = UUID.randomUUID();

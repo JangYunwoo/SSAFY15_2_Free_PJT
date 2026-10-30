@@ -153,7 +153,7 @@ export default function MarketBooth({ engine, player, booth, merchant }) {
             </button>
           </div>
         ))}
-        <p className="phone-hint">💐 친구 옆에서 E 를 누르거나, 폰 → 친구에서 꽃을 보낼 수 있어요. 하루에 한 번 친한 친구 점수가 올라요.</p>
+        <p className="phone-hint">💐 폰 → 친구에서 꽃을 보낼 수 있어요. 하루에 한 번 친한 친구 점수가 올라요.</p>
       </div>}
     </div>
   );

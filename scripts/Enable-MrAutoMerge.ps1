@@ -4,6 +4,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# glab prints UTF-8; without this, Windows PowerShell decodes Korean MR text with the ANSI code page and ConvertFrom-Json fails.
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 
 $mrArgs = @("mr", "view")
 if ($MergeRequest) {

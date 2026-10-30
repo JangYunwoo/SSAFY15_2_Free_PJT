@@ -15,7 +15,7 @@ function template(category){
   return root;
 }
 for(const category of ['pistol','shotgun']){
-  test(category+': defaults upgrade while saved artwork and scopes stay exact',()=>{
+  test(category+': default models load while saved artwork and scopes stay exact',()=>{
     const p=Object.create(BattlePresentation.prototype);p.world={arts};p.defaultWeapons={[category]:template(category)};
     const saved=structuredClone(arts[category]);saved.scope={enabled:true,pixels:[...saved.pixels]};const before=JSON.stringify(saved);
     const stock=p.createWeapon(arts[category],category),custom=p.createWeapon(saved,category);
