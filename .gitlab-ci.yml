@@ -43,7 +43,8 @@ stages:
 
 backend-test:
   extends: .test
-  image: eclipse-temurin:21-jdk
+  # Same Temurin 21 JDK plus git, so the affected-test selector never waits on apt mirrors.
+  image: gradle:9.1.0-jdk21-noble
   # The full suite (build dependency changes or `full-tests`) can exceed the shared 20-minute limit.
   timeout: 30m
   variables:
@@ -72,8 +73,6 @@ backend-test:
         - scripts/test-backend-test-plan.sh
         - .gitlab-ci.yml
   script:
-    # The affected-test selector diffs against the MR base; without git it falls back to the full suite.
-    - command -v git >/dev/null || (apt-get update -qq && apt-get install -y --no-install-recommends git >/dev/null)
     - chmod +x backend/gradlew scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/test-backend-test-plan.sh
     - bash scripts/test-backend-test-plan.sh
     - bash scripts/run-backend-tests.sh related
