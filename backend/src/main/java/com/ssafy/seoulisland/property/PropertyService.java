@@ -83,7 +83,7 @@ public class PropertyService {
      * {@link BusinessOperations} 작업(op) 안에서 부른다. 주택담보대출은 대출금을 먼저 넣고 이걸 부른다.
      * 보유 한도({@link #MAX_HELD})는 현금·담보 구매가 함께 쓰는 여기서만 검사한다.
      * 매 구매는 새 property_instances 행이고, 수익 커서는 지금(DB 시각)에서 시작한다.
-     * 새 공간은 빈 집으로 시작한다 (starter_layout 은 모델하우스 둘러보기에만 쓴다).
+     * 새 공간은 빈 집으로 시작한다.
      */
     public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
         var parcel = db.sql("SELECT base_price, sale_status, property_type, property_class FROM property_parcels WHERE id=? AND property_class NOT IN ('SHOP','FARMLAND') AND parcel_code NOT LIKE 'FARMISLAND-F%' FOR UPDATE")
@@ -188,11 +188,11 @@ public class PropertyService {
         if (top == null) return List.of();
         db.sql("""
             INSERT INTO property_parcels(id, parcel_code, name, district, property_type, property_class, base_price, sale_status, furniture_allowance, sort_order,
-                development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description, starter_layout)
+                development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description)
             SELECT gen_random_uuid(), pp.building_code || '-' || (f * 100 + u.slot), regexp_replace(pp.name, '[0-9]+호$', (f * 100 + u.slot) || '호'), pp.district,
                 pp.property_type, pp.property_class, pp.base_price, 'AVAILABLE', pp.furniture_allowance, pp.sort_order,
                 pp.development_stage, pp.exterior_style, pp.income_per_minute, pp.maintenance_per_minute, pp.building_code, (f * 100 + u.slot) || '호',
-                regexp_replace(pp.description, '[0-9]+층', f || '층'), pp.starter_layout
+                regexp_replace(pp.description, '[0-9]+층', f || '층')
             FROM property_parcels pp
             CROSS JOIN LATERAL (SELECT {no} % 100 AS slot) u
             CROSS JOIN generate_series(?::int + 1, ?::int + ?::int) f

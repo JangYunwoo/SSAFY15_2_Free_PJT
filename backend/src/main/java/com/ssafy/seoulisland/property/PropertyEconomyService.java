@@ -53,7 +53,7 @@ public class PropertyEconomyService {
 
     private static final String PARCEL_SELECT = """
         SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.property_class, pp.base_price, pp.sale_status, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description, pp.area_m2, pp.soil_type, pp.water_supply,
-               pp.furniture_allowance::text AS allowance, pp.starter_layout::text AS starter, c.display_name, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute,
+               pp.furniture_allowance::text AS allowance, c.display_name, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute,
                c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes, oa.owner_player_id AS owner, owner_player.nickname AS owner_name, si.id AS space_id
         FROM property_parcels pp
         JOIN property_class_configs c ON c.property_class = pp.property_class
@@ -159,8 +159,6 @@ public class PropertyEconomyService {
         req.put("blockers", blockers);
         m.put("requirements", req);
         m.put("furnitureAllowance", json.readTree(rs.getString("allowance")));
-        String starter = rs.getString("starter"); // 기본 가구 (모델하우스 둘러보기 · 처음 구매하면 놓임)
-        m.put("starterLayout", starter == null ? null : json.readTree(starter));
         return m;
     }
 

@@ -534,8 +534,8 @@ class PropertyPostgresTest {
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
     }
 
-    // V63 송파 주거 세대: 18개 필지 (주택 3 · 아파트 5 · 오피스텔 10) · 건물·호수 · 기본 가구 배치
-    @Test void songpa_residence_units_are_seeded_with_buildings_and_starter_layouts() throws Exception {
+    // V63 송파 주거 세대: 18개 필지 (주택 3 · 아파트 5 · 오피스텔 10) · 건물·호수 (모델하우스 둘러보기 배치는 remove_old_furniture 에서 없앰)
+    @Test void songpa_residence_units_are_seeded_with_buildings() throws Exception {
         var items=new User().call("GET","/properties",null,null,200).path("items");
         var songpa=new ArrayList<JsonNode>(); items.forEach(i->{ if(i.path("parcelCode").asText().startsWith("SONGPA-")) songpa.add(i); });
         // 송파 단독주택 3채는 배치형 단독주택으로 바뀌며 판매 중지 (V20261026072951) → 아파트 5 + 오피스텔 10
@@ -544,8 +544,7 @@ class PropertyPostgresTest {
         assertThat(songpa.stream().filter(i->i.path("buildingCode").asText().equals("SONGPA-APT1")).count()).isEqualTo(5);
         assertThat(songpa.stream().filter(i->i.path("buildingCode").asText().equals("SONGPA-OFT1")).count()).isEqualTo(10);
         for(var i:songpa){
-            assertThat(i.path("starterLayout").isArray()).as(i.path("parcelCode").asText()).isTrue();
-            assertThat(i.path("starterLayout").size()).isGreaterThanOrEqualTo(5);
+            assertThat(i.has("starterLayout")).as(i.path("parcelCode").asText()).isFalse();
             assertThat(i.path("netIncomePerMinute").asLong()).as("보유 수익 없음").isZero();
         }
         assertThat(songpa.stream().filter(i->i.path("parcelCode").asText().equals("SONGPA-OFT1-302")).findFirst().orElseThrow().path("unitLabel").asText()).isEqualTo("302호");
@@ -556,9 +555,9 @@ class PropertyPostgresTest {
         UUID id=UUID.randomUUID();
         db.sql("""
             INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,
-              income_per_minute,maintenance_per_minute,building_code,unit_label,furniture_allowance,starter_layout)
+              income_per_minute,maintenance_per_minute,building_code,unit_label,furniture_allowance)
             SELECT ?,?,name,district,property_type,property_class,base_price,1000,development_stage,exterior_style,income_per_minute,maintenance_per_minute,
-              'T-'||substr(?,1,8),unit_label,furniture_allowance,starter_layout FROM property_parcels WHERE parcel_code=?
+              'T-'||substr(?,1,8),unit_label,furniture_allowance FROM property_parcels WHERE parcel_code=?
             """).params(id,"T-"+id.toString().substring(0,8),id.toString(),code).update();
         return id;
     }
@@ -568,9 +567,9 @@ class PropertyPostgresTest {
         UUID id=UUID.randomUUID();
         db.sql("""
             INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,
-              income_per_minute,maintenance_per_minute,building_code,unit_label,description,furniture_allowance,starter_layout)
+              income_per_minute,maintenance_per_minute,building_code,unit_label,description,furniture_allowance)
             SELECT ?,?,regexp_replace(name,'[0-9]+호$',?),district,property_type,property_class,base_price,1000,development_stage,exterior_style,income_per_minute,maintenance_per_minute,
-              ?,?,description,furniture_allowance,starter_layout FROM property_parcels WHERE parcel_code=?
+              ?,?,description,furniture_allowance FROM property_parcels WHERE parcel_code=?
             """).params(id,building+"-"+no,no+"호",building,no+"호",from).update();
         return id;
     }
@@ -612,7 +611,7 @@ class PropertyPostgresTest {
         assertThat(sweep.sweep()).doesNotContainKey(building);
     }
 
-    // 구매하면 빈 집 (starter_layout 은 모델하우스용) · 판매 뒤 다른 주민이 다시 사도 새 공간 · 기본 가구 개수 안에서는 직접 놓을 수 있음
+    // 구매하면 빈 집 · 판매 뒤 다른 주민이 다시 사도 새 공간
     @Test void buying_a_residence_unit_starts_empty_and_resale_starts_fresh() throws Exception {
         UUID unit=songpaCopy("SONGPA-OFT1-301");
         User a=new User(); a.coins(20000);
@@ -620,12 +619,6 @@ class PropertyPostgresTest {
         String space=bought.path("spaceId").asText();
         var layout=a.call("GET","/spaces/"+space+"/placements",null,null,200);
         assertThat(layout.path("items").size()).isZero();
-        // 모델하우스의 기본 가구 배치를 그대로 직접 놓아도 배치 규칙·개수를 통과
-        var starter=new ArrayList<Map<String,Object>>();
-        json.readTree(db.sql("SELECT starter_layout::text FROM property_parcels WHERE id=?").param(unit).query(String.class).single())
-                .forEach(i->starter.add(Map.of("itemId",i.path("itemId").asText(),"x",i.path("x").asDouble(),"z",i.path("z").asDouble(),"rot",i.path("rot").asInt())));
-        assertThat(starter).isNotEmpty();
-        a.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",layout.path("layoutVersion").asLong(),"items",starter),200);
         User b=new User();
         b.call("GET","/spaces/"+space+"/placements",null,null,404);
         b.coins(20000);

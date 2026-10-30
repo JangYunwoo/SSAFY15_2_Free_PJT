@@ -1,5 +1,6 @@
 -- remove_old_furniture
 -- 2026-10-30 기획: 논현 가구점 가구를 새 25종으로 바꾸면서 예전 가구 12종을 완전히 없앤다 (환불 없음).
+--  예전 가구로만 채워져 있던 송파 아파트 · 오피스텔 모델하우스 둘러보기도 같이 없앤다.
 --  민트 소파 sofa_mint · 동그란 탁자 table_round · 나무 의자 chair_wood · 분홍 침대 bed_pink · 스탠드 조명 lamp_floor · 책장 shelf_book
 --  화분 plant_pot · 동그란 러그 rug_round · 레트로 TV tv_retro · 피아노 piano · 냉장고 fridge · 방석 cushion
 -- shared/items.json · customization.json 에서 빠져 서버가 모르는 id 가 됐다 — 남아 있으면 집 배치 · 보관함을 읽다 실패한다.
@@ -28,13 +29,10 @@ DELETE FROM inventory_stacks
  WHERE item_definition_id IN (SELECT id FROM item_definitions WHERE item_type = 'FURNITURE'
                                 AND code IN (SELECT 'MVP5_FURNITURE_' || code FROM old_furniture));
 
--- 4) 매물 기본 가구 (furniture_allowance) · 모델하우스 둘러보기 배치 (starter_layout): 예전 가구만 뺀다 (새 가구로 채우지 않음)
+-- 4) 매물 기본 가구 (furniture_allowance): 예전 가구만 뺀다 (새 가구로 채우지 않음)
 UPDATE property_parcels
    SET furniture_allowance = furniture_allowance - ARRAY(SELECT code FROM old_furniture)
  WHERE furniture_allowance ?| ARRAY(SELECT code FROM old_furniture);
-UPDATE property_parcels pp
-   SET starter_layout = (SELECT COALESCE(jsonb_agg(e ORDER BY n), '[]'::jsonb)
-                           FROM jsonb_array_elements(pp.starter_layout) WITH ORDINALITY AS a(e, n)
-                          WHERE e->>'itemId' NOT IN (SELECT code FROM old_furniture))
- WHERE starter_layout IS NOT NULL
-   AND EXISTS (SELECT 1 FROM jsonb_array_elements(pp.starter_layout) e WHERE e->>'itemId' IN (SELECT code FROM old_furniture));
+
+-- 5) 모델하우스 둘러보기 기능을 없앤다: 빈 세대 문 앞은 분양 안내만 · 둘러보기 배치(starter_layout, V63)는 칸째 지운다
+ALTER TABLE property_parcels DROP COLUMN starter_layout;

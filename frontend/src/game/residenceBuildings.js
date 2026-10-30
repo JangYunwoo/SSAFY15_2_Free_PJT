@@ -172,15 +172,15 @@ export function residenceModel(b, houseIndex = 0) {
   return { group, lamp: lamp.map((v) => v * RESIDENCE_SCALE) };
 }
 
-// 세대 상태 (서버 매물 목록 + 내 부동산): parcelCode → { parcelId, status: AVAILABLE|SOLD|MINE|UNAVAILABLE, ownerName, price, spaceId, starterLayout }
+// 세대 상태 (서버 매물 목록 + 내 부동산): parcelCode → { parcelId, status: AVAILABLE|SOLD|MINE|UNAVAILABLE, ownerName, price, spaceId }
 //  spaceId: 내 세대는 내 부동산에서, 남의 세대(SOLD)는 매물 목록에서 (누구나 들어가 구경)
-//  로그인 전이거나 아직 못 받았으면 비어 있음 (문 앞에서 모델하우스 둘러보기만)
+//  로그인 전이거나 아직 못 받았으면 비어 있음 (문 앞에서 분양 안내 글만)
 export function residenceStates(parcels = [], mine = []) {
   const spaceOf = new Map(mine.map((m) => [m.parcelId, m.spaceId]));
   const out = new Map();
   for (const p of parcels) {
     if (!RESIDENCE_UNIT_BY_CODE.has(p.parcelCode)) continue;
-    out.set(p.parcelCode, { parcelId: p.parcelId, status: p.status, ownerName: p.ownerName, price: p.price, spaceId: spaceOf.get(p.parcelId) || p.spaceId || null, starterLayout: p.starterLayout || [] });
+    out.set(p.parcelCode, { parcelId: p.parcelId, status: p.status, ownerName: p.ownerName, price: p.price, spaceId: spaceOf.get(p.parcelId) || p.spaceId || null });
   }
   return out;
 }
@@ -189,7 +189,7 @@ export function unitDoorLabel(unit, st) {
   if (st?.status === 'MINE') return `${unit.no}호 · 내 집 들어가기`;
   if (st?.status === 'SOLD') return `${unit.no}호 · ${st.ownerName}님의 집 구경하기`;
   if (st?.status === 'AVAILABLE') return `${unit.no}호 · 분양 중 ${st.price.toLocaleString()}냥`;
-  return `${unit.no}호 · 모델하우스 둘러보기`;
+  return `${unit.no}호 · 분양 안내`;
 }
 
 const buildingHeight = (t) => (BASE + t.floors * t.floorHeight) * RESIDENCE_SCALE;

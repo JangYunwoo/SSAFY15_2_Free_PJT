@@ -839,7 +839,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return `shop:${kind}`;
   }
   // 같이 들어가는 방: 방 안 자리를 보내고 같은 방(같은 장소 문자열) 주민을 방 안에 그림
-  //  손님 집 · 모델하우스(home)는 사람마다 다른 방이라 혼자 (회원 집 방문은 space: 로 같이)
+  //  손님 집(home)은 사람마다 다른 방이라 혼자 (회원 집 방문은 space: 로 같이)
   function sharedRoom() {
     if (mode !== 'interior' || !interior?.player) return null;
     if (!housing.active && interior.kind === 'home') return null;
@@ -1235,7 +1235,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         return;
       }
       if (ui.get().propertyEditing) { if (e.code === 'Escape') api.finishHomeEdit(); return; }
-      // 대화 선택지 (주거 세대 문 앞 [분양 안내 보기 / 모델하우스 둘러보기] 등): 섬에서와 같은 키
+      // 대화 선택지 (주거 세대 문 앞 [분양 안내 보기 / 그만 볼게요] 등): 섬에서와 같은 키
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
         if (choiceKeyDown(e)) return;
       }
@@ -1870,7 +1870,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (floor > 1 || interior?.residence) { const el = room.spots.find((s) => s.kind === 'elevator'); room.player.position.set(el.x - 0.6, 0, el.z); room.yaw = -Math.PI / 2; }
     enterRoom(room, `${b.name} ${room.floorLabel}`, floor === 1 ? `${b.name} 로비예요. 엘리베이터에서 층을 골라요` : `${floor}층이에요. 세대 문 앞에서 E로 들어가요`);
   }
-  //  세대 문: 내 집 → 서버 입장(enterHome, 가구 저장) · 남의 집 → 구경하기 (로그인한 누구나 · 가구는 주인만) · 빈 세대 → 분양 안내 / 모델하우스 둘러보기
+  //  세대 문: 내 집 → 서버 입장(enterHome, 가구 저장) · 남의 집 → 구경하기 (로그인한 누구나 · 가구는 주인만) · 빈 세대 → 분양 안내
   function enterResidenceUnit(unit) {
     const st = residences.state(unit.parcelCode), member = save.member && save.authenticated;
     if (member && (st?.status === 'MINE' || st?.status === 'SOLD') && st.spaceId) {
@@ -1886,20 +1886,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (member && !st) { sfx.miss(); toast('세대 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); return; }
     const price = st?.status === 'AVAILABLE' ? `분양 중 · ${st.price.toLocaleString()}냥` : '분양 준비 중';
-    openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${price}\n가구를 들인 모델하우스를 둘러볼 수 있어요. 사면 빈 집으로 입주해요.`],
-      choices: member && st?.status === 'AVAILABLE' ? ['분양 안내 보기', '모델하우스 둘러보기'] : ['모델하우스 둘러보기', '그만 볼게요'],
-      onChoose: (c) => {
-        if (member && st?.status === 'AVAILABLE') { if (c === 'yes') openShopPanel('realty', { parcelId: st.parcelId, details: true }); else showModelHouse(unit, st); }
-        else if (c === 'yes') showModelHouse(unit, st);
-      } });
-  }
-  // 모델하우스: 기본 가구(서버 starter_layout) 그대로, 편집·저장 없음
-  function showModelHouse(unit, st) {
-    residence.unit = unit; residence.floor = unit.floor;
-    const room = new Interior('home', { look: S.look, owner: S.name, house: st?.starterLayout || [], propertyId: unit.parcelCode, canEdit: false,
-      exteriorStyle: residenceType(residence.b).style, propertyName: `${unit.name} (모델하우스)` });
-    if (residenceType(residence.b).floors > 1) for (const s of room.spots) if (s.kind === 'exit') s.label = `${unit.floor}층 복도로 나가기`;
-    enterRoom(room, `${unit.name} 모델하우스`, '모델하우스예요. 둘러보기만 할 수 있어요');
+    const forSale = member && st?.status === 'AVAILABLE';
+    openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${price}\n사면 빈 집으로 입주해요.`],
+      ...(forSale ? { choices: ['분양 안내 보기', '그만 볼게요'], onChoose: (c) => { if (c === 'yes') openShopPanel('realty', { parcelId: st.parcelId, details: true }); } } : {}) });
   }
   // 세대에서 그 층 복도로: 내 집이면 서버에 나가기를 남긴 뒤
   async function leaveUnitToCorridor() {
