@@ -44,6 +44,9 @@ stages:
 backend-test:
   extends: .test
   image: eclipse-temurin:21-jdk
+  # The fail-safe full suite can exceed the shared 20-minute limit.
+  # Related battle tests still finish in about one minute.
+  timeout: 30m
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
