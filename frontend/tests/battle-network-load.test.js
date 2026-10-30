@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  battleNetworkInput,
+  createBattleNetworkStats,
+  runBattleNetworkRoom,
+  validateBattleNetworkOptions,
+} from '../../tools/perf/battle-network.mjs';
+
+function users() {
+  return Array.from({ length: 8 }, (_, i) => ({ cookie: `cookie-${i}`, visibility: 'private' }));
+}
+
+function apiWith({ failJoin = -1 } = {}) {
+  const calls = [];
+  const api = async (method, path, cookie) => {
+    calls.push({ method, path, cookie });
+    if (path.endsWith('/rooms')) return { status: 200, json: { id: 'room-1', you: 'player-0' } };
+    if (path.endsWith('/join')) {
+      const index = Number(cookie.split('-')[1]);
+      if (index === failJoin) return { status: 409, json: { code: 'ROOM_FULL' } };
+      return { status: 200, json: { id: 'room-1', you: `player-${index}` } };
+    }
+    return { status: 200, json: { ok: true } };
+  };
+  return { api, calls };
+}
+
+function immediateIntervals() {
+  let serial = 0;
+  const cancelled = new Set();
+  return {
+    setEvery(fn) { const id = ++serial; queueMicrotask(() => { if (!cancelled.has(id)) fn(); }); return id; },
+    clearEvery(id) { cancelled.add(id); },
+  };
+}
+
+function socketServer({ failConnect = -1, failSendCookie = '' } = {}) {
+  const sockets = [];
+  const factory = (_url, options) => {
+    const cookie = options.headers.Cookie;
+    const index = Number(cookie.split('-')[1]);
+    if (index === failConnect) throw new Error('connect failed');
+    const socket = {
+      cookie, sent: [], __closed: false,
+      send(text) {
+        const message = JSON.parse(text);
+        if (cookie === failSendCookie && message.t === 'input') throw new Error('send failed');
+        this.sent.push(message);
+        if (message.t === 'start') queueMicrotask(() => {
+          for (let i = 0; i < sockets.length; i++) {
+            const room = { you: `player-${i}`, players: [{ id: `player-${i}`, ack: 1 }], phase: 'countdown' };
+            sockets[i].onmessage?.({ data: JSON.stringify({ t: 'state', room }) });
+          }
+          for (let i = 0; i < sockets.length; i++) {
+            const room = { you: `player-${i}`, players: [{ id: `player-${i}`, ack: 1 }], phase: 'finished' };
+            sockets[i].onmessage?.({ data: JSON.stringify({ t: 'state', room }) });
+          }
+        });
+      },
+      close(code = 1000) {
+        if (this.__closed) return;
+        this.__closed = true;
+        this.onclose?.({ code });
+      },
+    };
+    sockets.push(socket);
+    queueMicrotask(() => socket.onopen?.());
+    return socket;
+  };
+  return { factory, sockets };
+}
+
+async function run(options = {}) {
+  const stats = createBattleNetworkStats(1);
+  const invalid = [];
+  const apiState = apiWith(options);
+  const server = socketServer(options);
+  const intervals = immediateIntervals();
+  await runBattleNetworkRoom({
+    index: 0, users: users(), api: apiState.api, wsBase: 'ws://example.test', running: () => true,
+    invalidate: (reason) => invalid.push(reason), stats, socketFactory: server.factory,
+    setEvery: intervals.setEvery, clearEvery: intervals.clearEvery,
+  });
+  return { stats, invalid, apiState, server };
+}
+
+test('battle network room uses eight accounts, starts, exchanges state, and cleans up', async () => {
+  const { stats, invalid, apiState, server } = await run();
+  assert.deepEqual(invalid, []);
+  assert.equal(stats.created, 1);
+  assert.equal(stats.connectionsOpened, 8);
+  assert.equal(stats.started, 1);
+  assert.equal(stats.finished, 1);
+  assert.equal(stats.stateMessages, 16);
+  assert.ok(stats.bytes > 0);
+  assert.ok(stats.ackedInputs > 0);
+  assert.equal(apiState.calls.filter((call) => call.path.endsWith('/join')).length, 7);
+  assert.equal(apiState.calls.filter((call) => call.path.endsWith('/leave')).length, 8);
+  assert.ok(server.sockets.every((socket) => socket.sent.some((message) => message.t === 'ready')));
+  assert.ok(server.sockets.every((socket) => socket.sent.some((message) => message.t === 'input')));
+});
+
+test('participant failure invalidates run before opening sockets', async () => {
+  const { stats, invalid, server } = await run({ failJoin: 4 });
+  assert.equal(stats.apiFailures, 1);
+  assert.match(invalid[0], /participant 5 join failed/);
+  assert.equal(server.sockets.length, 0);
+});
+
+test('connection failure invalidates run and closes partial room', async () => {
+  const { stats, invalid, server } = await run({ failConnect: 4 });
+  assert.equal(stats.connectionsFailed, 1);
+  assert.match(invalid[0], /participant 5 connect failed/);
+  assert.ok(server.sockets.every((socket) => socket.__closed));
+});
+
+test('send failure invalidates run and closes all connections', async () => {
+  const { stats, invalid, server } = await run({ failSendCookie: 'cookie-0' });
+  assert.equal(stats.sendFailures, 1);
+  assert.match(invalid[0], /send failed/);
+  assert.ok(server.sockets.every((socket) => socket.__closed));
+});
+
+test('battle network options and input cover invalid and active paths', () => {
+  assert.doesNotThrow(() => validateBattleNetworkOptions(16, 'public'));
+  assert.throws(() => validateBattleNetworkOptions(17, 'public'), /0 to 16/);
+  assert.throws(() => validateBattleNetworkOptions(1, 'friends'), /public or private/);
+  const input = battleNetworkInput(120, 1_000);
+  assert.equal(input.t, 'input');
+  assert.equal(input.aim, true);
+  assert.equal(input.autoAmmo, true);
+});

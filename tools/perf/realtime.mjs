@@ -35,7 +35,8 @@
 //    --no-metrics    서버 지표를 안 읽음 (지표는 묶음 하나만 읽으면 됨)
 //    --event         이벤트 장면 (docs/perf/EC2-이벤트부하-실험설계.md): 봇 --crowd(0.7) 은 광장(0,0 반지름 30m)에 모임 ·
 //                    채팅 15~30초마다 ([부하테스트] 문구, --swear 0.15 는 욕설) · 이모트 10~20초마다 · 봇 10% 는 1~2분마다 가게에 20초 들어갔다 나옴
-//    --battle n      배틀로얄 연습방 n 개 (봇 한 명이 방을 열면 서버 AI 봇 7명이 채움 = 8명 판). 끝나면 다시 엶
+//    --battle n      배틀로얄 연습방 n 개 (실제 사용자 1명 + 서버 AI 7명인 A 시나리오). 끝나면 다시 엶
+//    --battle-network n  방마다 고유 계정과 실제 WebSocket 8개를 쓰는 B 시나리오. --battle-visibility public|private
 // ============================================================
 import { connect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -43,6 +44,7 @@ import { randomBytes } from 'node:crypto';
 import { writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { encodeMove } from '../../frontend/src/game/netWire.js';
+import { BATTLE_NETWORK_CLIENTS_PER_ROOM, createBattleNetworkStats, runBattleNetworkRoom, validateBattleNetworkOptions } from './battle-network.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
@@ -79,6 +81,9 @@ export async function runRealtime(args) {
   const SWEAR = Number(args.swear ?? 0.15);
   const CHAT = args['no-chat'] !== 'true'; // --no-chat: 이벤트에서 채팅만 끔 (AI 필터 몫을 따로 보려고)
   const BATTLE = Number(args.battle ?? 0);
+  const BATTLE_NETWORK = Number(args['battle-network'] ?? 0);
+  const BATTLE_VISIBILITY = String(args['battle-visibility'] ?? 'private');
+  validateBattleNetworkOptions(BATTLE_NETWORK, BATTLE_VISIBILITY);
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
   // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
@@ -104,6 +109,7 @@ export async function runRealtime(args) {
     // 이벤트: 채팅 보낸 수 · 내 채팅이 돌아온 수 · 걸린 ms · 서버가 거절한 이유 · 이모트 · 장소 바꿈
     chat: { sent: 0, swear: 0, echoed: 0, censored: 0, ms: [], muted: {}, emotes: 0, places: 0 },
     battle: { created: 0, failed: 0, failures: {}, started: 0, finished: 0, msgs: 0, bytes: 0 },
+    battleNetwork: createBattleNetworkStats(BATTLE_NETWORK),
     slow: { opened: 0, closed: 0, failed: 0 },
     // E: 입장(로그인 시작 → welcome) · 다시 붙기(reconnect 받음 → 새 서버 welcome) ms, 알림 있는 join(q 없음) · 조용한 join(q:true)
     e: { enterMs: [], reconnectMsgs: 0, reconnectMs: [], movedWithoutMsg: 0, joinLoud: 0, joinQuiet: 0, leaveDuringSwitch: 0 },
@@ -517,7 +523,9 @@ export async function runRealtime(args) {
   const roomUsers = ROOMS.length ? await loginAll(ROOMS.reduce((n, r) => n + r.count * 2, 0), 'g') : [];
   const slowUsers = SLOW ? await loginAll(SLOW, 's') : [];
   const battleUsers = BATTLE ? await loginAll(BATTLE, 'b') : [];
-  adminCookie = islandUsers[0]?.cookie ?? '';
+  const battleNetworkUsers = BATTLE_NETWORK ? await loginAll(BATTLE_NETWORK * BATTLE_NETWORK_CLIENTS_PER_ROOM, 'n') : [];
+  for (const user of battleNetworkUsers) user.visibility = BATTLE_VISIBILITY;
+  adminCookie = islandUsers[0]?.cookie ?? battleNetworkUsers[0]?.cookie ?? battleUsers[0]?.cookie ?? '';
   if (!adminCookie) throw new Error('로그인한 봇이 없습니다 (가입 · 로그인 실패)');
   if (SCEN === 'E' && BASE2) switched = true; // 둘째 서버는 아직 놀고 있음 → 그쪽 누적값을 '전' 으로
   const before = await snapshotCounts();
@@ -525,6 +533,10 @@ export async function runRealtime(args) {
 
   const begin = Date.now();
   stopAt = begin + DURATION_S * 1000;
+  if (battleNetworkUsers.length !== BATTLE_NETWORK * BATTLE_NETWORK_CLIENTS_PER_ROOM) {
+    c.battleNetwork.invalidReason = `expected ${BATTLE_NETWORK * BATTLE_NETWORK_CLIENTS_PER_ROOM} accounts, logged in ${battleNetworkUsers.length}`;
+    stopAt = Date.now();
+  }
   const walkers = Math.round((SCEN === 'E' ? USERS : islandUsers.length) * MOVING);
   const metricsUser = SCEN === 'E' ? islandUsers.pop() : null;
   const bots = SCEN === 'E' ? Array.from({ length: USERS }, (_, k) => sleep(k * BURST_S * 1000 / USERS).then(async () => {
@@ -569,7 +581,7 @@ export async function runRealtime(args) {
       await sleep(5000);
       if (!sampling) break;
       const now = Date.now();
-      windows.push({ at: now, statePerBotPerSec: +(windowState / normalBots / ((now - lastWindowAt) / 1000)).toFixed(2) });
+      windows.push({ at: now, statePerBotPerSec: normalBots ? +(windowState / normalBots / ((now - lastWindowAt) / 1000)).toFixed(2) : null });
       windowState = 0; lastWindowAt = now;
       if (LIVE) {
         const ms = c.chat.ms.slice(chatSeen).sort((a, b) => a - b); chatSeen = c.chat.ms.length;
@@ -585,7 +597,18 @@ export async function runRealtime(args) {
   })();
 
   const battles = battleUsers.map((u, k) => sleep(k * 300).then(() => battleBot(u)));
-  await Promise.all([...bots, ...slow, ...pairs, ...battles, switcher]);
+  const networkBattles = Array.from({ length: BATTLE_NETWORK }, (_, roomIndex) => (async () => {
+    const users = battleNetworkUsers.slice(roomIndex * BATTLE_NETWORK_CLIENTS_PER_ROOM, (roomIndex + 1) * BATTLE_NETWORK_CLIENTS_PER_ROOM);
+    while (running()) {
+      await runBattleNetworkRoom({
+        index: roomIndex, users, api, wsBase: WS_BASE, running,
+        invalidate: (reason) => { c.battleNetwork.invalidReason ??= reason; stopAt = Date.now(); },
+        stats: c.battleNetwork,
+      });
+      if (running()) await sleep(500);
+    }
+  })());
+  await Promise.all([...bots, ...slow, ...pairs, ...battles, ...networkBattles, switcher]);
   sampling = false;
   await sampler;
   const after = await snapshotCounts();
@@ -619,6 +642,15 @@ export async function runRealtime(args) {
     label: LABEL, scenario: SCEN, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING, spread: SPREAD, proto: PROTO,
     event: EVENT ? { crowd: CROWD, swearRatio: SWEAR, ...c.chat, ms: undefined, msP50: pct(c.chat.ms, 0.5), msP95: pct(c.chat.ms, 0.95), msMax: c.chat.ms.length ? Math.max(...c.chat.ms) : null } : undefined,
     battle: BATTLE ? { rooms: BATTLE, ...c.battle } : undefined,
+    battleNetwork: BATTLE_NETWORK ? {
+      visibility: BATTLE_VISIBILITY,
+      ...c.battleNetwork,
+      connections: c.battleNetwork.accounts,
+      stateHzPerConnection: c.battleNetwork.connectionsOpened && elapsed
+        ? +(c.battleNetwork.stateMessages / c.battleNetwork.connectionsOpened / elapsed).toFixed(2) : 0,
+      receivedKBPerConnectionPerSec: c.battleNetwork.connectionsOpened && elapsed
+        ? +(c.battleNetwork.bytes / 1024 / c.battleNetwork.connectionsOpened / elapsed).toFixed(2) : 0,
+    } : undefined,
     rooms: ROOMS, slow: SLOW, silentS: SCEN === 'F' ? SILENT_S : 0, durationS: DURATION_S, elapsedS: +elapsed.toFixed(1),
     steadyWindowS: +span.toFixed(1),
     tick, allTicks,
