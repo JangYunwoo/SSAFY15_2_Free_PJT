@@ -217,7 +217,9 @@ export const SHOP_BUILDERS = {
   },
   // ── 강남구: 논현 홈데코 (가구점 서쪽 길 건너 · 민트 벽 · 테라코타 지붕 · 창 안에 벽지 견본 · 문 앞 페인트 통) ──
   homedecor(ctx) {
-    const { M, add, sign, colC } = ctx;
+    const { M, add, sign, colC, world, l } = ctx;
+    // 부지 앞 (남쪽 3칸 · 양옆 1칸 더): 흩뿌린 나무가 문 · 간판을 가리지 않게 비움 (미용실과 같은 장식 충돌체 → 다 지은 뒤엔 사람이 지나감)
+    world.addCollider({ type: 'r', x0: l.x - l.hw - 1, x1: l.x + l.hw + 1, z0: l.z + l.hd, z1: l.z + l.hd + 3, decor: true });
     acShop(ctx, {
       shop: 'homedecor', label: '홈데코 들어가기', wall: '#cfeee2', wainscot: '#a9d9c6', roof: '#c8664f', seam: '#9e4c3a', ...FRONTS.homedecor,
       sign: { text: '논현 홈데코', bg: '#ffffff', fg: '#3f7d6e', rim: '#3f7d6e', deco: '◆ 🎨 ◆', w: 2.6, h: 1.05 },
