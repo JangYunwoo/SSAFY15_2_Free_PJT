@@ -284,7 +284,7 @@ export class Others {
     }
     for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !room, now, me);
     this.listT -= dt;
-    if (this.listT <= 0) { this.listT = 0.5; this.publish(false, me); }
+    if (this.listT <= 0) { this.listT = 0.5; this.publish(false, room && me ? { ...me, place: room } : me); }
   }
 
   styleTitle(label, title) {
