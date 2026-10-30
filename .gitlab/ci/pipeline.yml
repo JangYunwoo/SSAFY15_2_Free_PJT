@@ -87,7 +87,11 @@ backend-test:
         - .ci-passed
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
+      variables:
+        TEST_MODE: full
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      variables:
+        TEST_MODE: related
       changes:
         - backend/**/*
         - shared/**/*
@@ -108,7 +112,7 @@ backend-test:
     - bash scripts/test-backend-test-plan.sh
     - if [ -f scripts/test-ci-diff-base.sh ]; then bash scripts/test-ci-diff-base.sh; fi
     - if [ -f scripts/test-ci-pass-cache.sh ]; then bash scripts/test-ci-pass-cache.sh; fi
-    - bash scripts/run-backend-tests.sh related
+    - bash scripts/run-backend-tests.sh "$TEST_MODE"
     - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
   artifacts:
     when: always
