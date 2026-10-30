@@ -16,10 +16,14 @@ else
     base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
   fi
   if [[ -z "$base" ]]; then
+    echo "backend-test-plan: no diff base, running full suite" >&2
     echo full
     exit 0
   fi
-  if ! changed="$(git diff --name-only --diff-filter=ACMRT "$base...HEAD" 2>/dev/null)"; then
+  # Shallow CI clones may miss the base; it is already the merge base, so a two-dot diff is enough.
+  git cat-file -e "$base^{commit}" 2>/dev/null || git fetch -q --no-tags --depth=1 origin "$base" 2>/dev/null || true
+  if ! changed="$(git diff --name-only --diff-filter=ACMRT "$base" HEAD 2>/dev/null)"; then
+    echo "backend-test-plan: cannot diff $base..HEAD, running full suite" >&2
     echo full
     exit 0
   fi
