@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATTLE_RULES, battleCategory, moveBattle, reconcileBattle, nearestBattleLoot, battleUpgradeLabel } from '../src/game/minigames/battleModel.js';
+import { BATTLE_RULES, battleCategory, moveBattle, reconcileBattle, nearestBattleLoot } from '../src/game/minigames/battleModel.js';
 import { BattleClient, unpackBattleArt } from '../src/game/minigames/battleClient.js';
 import { BattleTraining } from '../src/game/minigames/battleTraining.js';
 import { battleCameraFrame } from '../src/game/minigames/battleCamera.js';
@@ -34,9 +34,6 @@ test('compact appearance reconstructs cosmetic pixels without granting scope per
   const art = unpackBattleArt({ pixels64: Buffer.from(bytes).toString('base64'), grip: { x: .2,y:.5 }, muzzle:{x:.8,y:.5} });
   assert.equal(art.pixels.length, bytes.length); assert.equal(art.pixels[3], 255); assert.equal(art.scope.enabled, false);
   assert.equal(unpackBattleArt({ pixels64: 'AA==' }), null);
-});
-test('upgrade labels show current to next level and capped percentage units', () => {
-  assert.match(battleUpgradeLabel('reload', { mods:{reload:1} }), /1 → 2.*-20%/);
 });
 
 test('compact cosmetic scopes preserve both canvas sizes, old scope bodies and anchors without affecting zoom rules',()=>{

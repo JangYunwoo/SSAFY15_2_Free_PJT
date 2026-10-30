@@ -12,7 +12,7 @@ export function gunArtCanvas(art,category){const canvas=document.createElement('
 export function appendBattleResultArt(panel,telemetry,artFor){
  const guns=resultLoadout(telemetry);if(!guns.length)return;
  const section=document.createElement('section');section.className='battle-result-guns';const title=document.createElement('h3');title.textContent='이번 판, 내 총';section.append(title);
- for(const gun of guns){const card=document.createElement('figure'),caption=document.createElement('figcaption');caption.textContent=battleCategory(gun.category).name+' · '+['power','reload','stable'].map((kind,i)=>['위력','장전','안정'][i]+' '+(gun.mods?.[kind]||0)).join(' / ');card.append(gunArtCanvas(artFor(gun.category),gun.category),caption);section.append(card);}
+ for(const gun of guns){const card=document.createElement('figure'),caption=document.createElement('figcaption');caption.textContent=battleCategory(gun.category).name;card.append(gunArtCanvas(artFor(gun.category),gun.category),caption);section.append(card);}
  const stats=document.createElement('p');stats.textContent=(telemetry.categories||[]).map(c=>`${battleCategory(c.category).name} · 발사 ${c.shots} / 피해 ${Math.round(c.damage)} / 처치 ${c.kills}`).join('  ·  ');section.append(stats);
  panel.append(section);
 }

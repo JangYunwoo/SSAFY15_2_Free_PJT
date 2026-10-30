@@ -397,18 +397,6 @@ export class Others {
   setFriends(names = []) { this.friends = friendNicknameSet(names); }
   setBestFriends(names = []) { this.bestFriends = friendNicknameSet(names); }
 
-  // 🌸 꽃 주기: 섬에서 보이는(걷는) 친구 중 maxD 안의 가장 가까운 사람 → { id, member, name, x, z }
-  friendNear(pos, maxD = 2.2) {
-    let best = null, bd = maxD;
-    for (const r of this.list.values()) {
-      const root = r.av?.root;
-      if (!root?.visible || r.on || r.carNow || r.place !== 'world' || !isMapFriend(r.member, this.friends)) continue;
-      const d = Math.hypot(root.position.x - pos.x, root.position.z - pos.z);
-      if (d < bd) { bd = d; best = r; }
-    }
-    return best && { id: best.id, member: best.member, name: best.name, x: best.av.root.position.x, z: best.av.root.position.z };
-  }
-
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
   countNear(x, z, hw, hd) {
     let n = 0;

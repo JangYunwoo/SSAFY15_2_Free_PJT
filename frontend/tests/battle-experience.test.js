@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {relativeAudioPosition,positionAudioVoice,audibleEvents,audioCaption} from '../src/game/minigames/battleSpatialAudio.js';
 import {battleCameraFrame,easeBattleCamera,cameraBodyOpacity} from '../src/game/minigames/battleCamera.js';
-import {localBodyFade,upgradeKeyChoice,damageRecapText} from '../src/game/minigames/battleExperience.js';
+import {localBodyFade,damageRecapText} from '../src/game/minigames/battleExperience.js';
 import {BattleTraining} from '../src/game/minigames/battleTraining.js';
 import {normalizeBattleControls,DEFAULT_CONTROLS} from '../src/game/minigames/battleControls.js';
 import {ReviewAudio} from '../src/review/effects.js';
@@ -41,11 +41,11 @@ test('local body fading never mutates a material shared with another avatar and 
 test('new shoulder binding preserves older custom T layouts and captions remain opt-in',()=>{
   const old={...DEFAULT_CONTROLS.bindings,forward:'KeyT'};delete old.shoulder;const controls=normalizeBattleControls({bindings:old});assert.equal(controls.bindings.forward,'KeyT');assert.notEqual(controls.bindings.shoulder,'KeyT');assert.equal(new Set(Object.values(controls.bindings)).size,Object.keys(controls.bindings).length);assert.equal(controls.audioCaptions,false);assert.equal(normalizeBattleControls({audioCaptions:true}).audioCaptions,true);
 });
-test('range upgrades keep moving, apply the chosen option once, and support folded firing',()=>{
-  const range=new BattleTraining('pistol',{},{}),p=range.room.players[0];range.action('upgradeOpen');const token=p.upgradeToken;
-  range.tick(.05,{x:1,z:0,yaw:0,pitch:0,fire:false});assert.ok(p.x>0);assert.equal(p.weapon.magazine,8);assert.equal(p.chips,3);
-  const choice=upgradeKeyChoice('Digit2',p.choices);assert.equal(choice,'reload');assert.equal(upgradeKeyChoice('KeyW',p.choices),null);range.action('upgrade',-1,{token,choice});assert.equal(p.weapon.mods.reload,1);assert.equal(p.chips,2);range.action('upgrade',-1,{token,choice});assert.equal(p.chips,2);
-  range.action('upgradeOpen');range.tick(.05,{x:0,z:0,yaw:0,pitch:0,fire:true});assert.equal(p.weapon.magazine,7);assert.ok(p.choices.length>0);
+test('range uses fixed weapon stats and removed upgrade actions create no state',()=>{
+  const range=new BattleTraining('pistol',{},{}),p=range.room.players[0];range.action('upgradeOpen');range.action('upgrade',-1,{token:'old',choice:'power'});
+  range.tick(.05,{x:1,z:0,yaw:0,pitch:0,fire:false});assert.ok(p.x>0);assert.equal(p.weapon.magazine,8);
+  for(const key of ['chips','choices','upgradeToken','upgradeMs'])assert.equal(key in p,false);
+  assert.equal('mods' in p.weapon,false);range.tick(.05,{x:0,z:0,yaw:0,pitch:0,fire:true});assert.equal(p.weapon.magazine,7);
 });
 test('recap explains lethal cause, weapon and approximate range without exposing hidden identifiers',()=>{
   const recap=damageRecapText({cause:'combat',at:14,entries:[{at:13,cause:'combat',weapon:'rifle',distance:20,damage:30,source:'secret',x:99},{at:14,cause:'zone',weapon:'zone',distance:null,damage:2}]});
