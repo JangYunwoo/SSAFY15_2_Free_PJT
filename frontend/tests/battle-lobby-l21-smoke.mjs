@@ -28,6 +28,11 @@ try{
   check('header uses the actual room name and private metadata',await page.getByRole('heading',{name:'친구와 가볍게 한 판',exact:true}).isVisible()&&await page.locator('.battle-multi-lobby-meta').innerText()==='동글스울 레인저 · 초대 전용 대기실 · 개인전 · 4~8명');
   check('header shows actual connection count',await page.locator('.battle-multi-connection-chip').innerText()==='연결됨 · 4/8명');
   check('approved invitation illustration loads',await page.locator('.battle-multi-invite-head img').evaluate(img=>img.complete&&img.naturalWidth>0&&img.getAttribute('src')==='/battle-assets/ui/ranger-invite-icon-v1.png'));
+  check('lobby chat starts empty and explains its room scope',await page.locator('.battle-multi-chat').getByText('같은 방 친구에게만 보여요',{exact:true}).isVisible()&&await page.locator('.battle-multi-chat-empty').isVisible());
+  await page.evaluate(()=>multiplayerUI.view.renderChat([{id:'b',name:'지우',text:'같이 레드팀 할래? <b>안전</b>',at:1}]));
+  check('incoming lobby chat renders as text without HTML',await page.locator('.battle-multi-chat-message').textContent()==='지우같이 레드팀 할래? <b>안전</b>'&&await page.locator('.battle-multi-chat-message b').count()===0);
+  await page.getByLabel('대기실 메시지').fill('출발 준비됐어!');await page.getByRole('button',{name:'보내기',exact:true}).click();
+  check('chat submit sends one trimmed room message',await events('chat').then(rows=>rows.length===1&&rows[0][1]==='출발 준비됐어!')&&await page.getByLabel('대기실 메시지').inputValue()==='');
   check('desktop keeps two roster columns beside invitation',await page.evaluate(()=>{const v=multiplayerUI.view;return getComputedStyle(v.roster).gridTemplateColumns.split(' ').length===2&&v.codeRegion.getBoundingClientRect().left>v.roster.getBoundingClientRect().right;}));
   check('four residents and four separate empty slots fill eight places',await page.locator('.battle-multi-roster>li:visible').count()===8&&await page.locator('canvas.battle-multi-avatar').count()===4&&await page.locator('.battle-multi-open-slot:visible').count()===4);
   check('server wait reason sits with footer actions',await page.locator('footer .battle-multi-start-reason').innerText()==='모두 준비를 완료하면 방장이 시작할 수 있어요.'&&await page.locator('[data-request=start]').isDisabled());
@@ -60,7 +65,7 @@ try{
   await page.evaluate(()=>{multiplayerUI.room.host='a';multiplayerUI.room.canStart=false;multiplayerUI.room.players[1].connected=false;multiplayerUI.room.players[1].reconnectMs=12500;multiplayerUI.update();});
   check('disconnected participant retains remaining grace status',await page.getByText('다시 연결 중 · 13초',{exact:true}).isVisible()&&await page.locator('.battle-multi-connection-chip').innerText()==='연결됨 · 3/8명');
   await page.evaluate(()=>multiplayerUI.room.reconnectGraceSeconds=17);await update({connection:'offline'});
-  check('offline keeps grace information and retry visible',await page.locator('.battle-multi-connection').getByText('연결이 돌아오면 자동으로 복귀해요. 최대 17초 동안 자리를 보관합니다.',{exact:true}).isVisible()&&await page.locator('[data-request=reconnect]').isVisible()&&await page.locator('[data-request=ready]').isDisabled()&&await page.locator('[data-request=start]').isDisabled());
+  check('offline keeps grace information and disables room actions',await page.locator('.battle-multi-connection').getByText('연결이 돌아오면 자동으로 복귀해요. 최대 17초 동안 자리를 보관합니다.',{exact:true}).isVisible()&&await page.locator('[data-request=reconnect]').isVisible()&&await page.locator('[data-request=ready]').isDisabled()&&await page.locator('[data-request=start]').isDisabled()&&await page.getByLabel('대기실 메시지').isDisabled()&&await page.getByRole('button',{name:'보내기',exact:true}).isDisabled());
   for(const fail of [false,true]){
     await page.evaluate(fail=>{l21fail=fail?'reconnect':'';},fail);await page.locator('[data-request=reconnect]').click();
     check('retry '+(fail?'failure reports and releases':'success uses callback once'),(await events('reconnect')).length===(fail?2:1)&&await page.locator('[data-request=reconnect]').isEnabled()&&(!fail||await page.getByRole('alert').getByText('reconnect 요청 실패',{exact:true}).isVisible()));

@@ -160,11 +160,18 @@ public class BattleService {
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
                 case "team" -> c.room.team(c.player,m.path("team").asInt());
+                case "chat" -> chat(c,m.path("text").asText(""),now);
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
                 default -> {}
             }
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
+    }
+    private void chat(Connection sender,String value,long now){
+        BattleMatch.Fighter player=sender.room.member(sender.player);BattleMatch.require(sender.room.phase.equals("waiting")&&!player.left&&player.connected(),"대기실에서만 채팅할 수 있어요");
+        String text=value==null?"":value.strip().replaceAll("\\s+"," ");BattleMatch.require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
+        Object packet=BattleMatch.map("t","chat","id",player.id,"name",player.name,"text",text,"at",now);
+        for(Connection connection:connections.values())if(connection.room==sender.room)send(connection.socket,packet);
     }
     CompletableFuture<Void> start(BattleMatch r,long now){
         synchronized(r){

@@ -225,6 +225,19 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-multiplayer-lobby .battle-multi-roster>li[data-self=true] { border-width:1px; background:#fff1cc; border-color:#b78a36; }
 .battle-multiplayer-lobby .battle-multi-roster>.battle-multi-open-slot { min-height:58px; grid-column:auto; font-size:.9em; }
 .battle-multi-lobby-aside { display:flex; flex-direction:column; gap:14px; }
+.battle-multi-chat { padding:14px; border:1px solid var(--line); border-radius:18px; background:#fffdf5; }
+.battle-multi-chat-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.battle-multiplayer-lobby .battle-multi-chat-head h3 { font-size:1.1em; }
+.battle-multi-chat-head small { color:var(--sub); font:.72em/1.4 'Gowun Dodum',sans-serif; text-align:right; }
+.battle-multi-chat-log { height:108px; margin:10px 0; padding:8px; overflow:auto; overscroll-behavior:contain; border-radius:12px; background:#f6efdf; scrollbar-width:thin; }
+.battle-multiplayer-lobby .battle-multi-chat-log p { margin:0 0 6px; font:.82em/1.45 'Gowun Dodum',sans-serif; overflow-wrap:anywhere; word-break:break-word; }
+.battle-multi-chat-empty { color:var(--sub); text-align:center; }
+.battle-multi-chat-message { display:flex; gap:6px; align-items:flex-start; }
+.battle-multi-chat-message strong { flex:0 0 auto; color:#80531e; }
+.battle-multi-chat-message[data-self="true"] strong { color:#39794e; }
+.battle-multi-chat-form { display:flex; gap:8px; }
+.battle-multi-chat-form input { min-width:0; width:100%; min-height:40px; padding:7px 10px; border:1px solid var(--line); border-radius:11px; background:#fff; color:var(--fg); font:1em/1.4 'Gowun Dodum',sans-serif; }
+.battle-multi-chat-form .battle-multi-button { flex:0 0 auto; min-height:40px; min-width:0; padding:7px 11px; font-size:.82em; }
 .battle-multi-lobby-aside .battle-multi-aim-mode { margin:0; padding:10px 12px; }
 .battle-multi-lobby-aside .battle-multi-aim-mode>p,.battle-multi-lobby-aside .battle-multi-aim-choices small { display:none; }
 .battle-multi-lobby-aside .battle-multi-aim-choices label { align-items:center; padding:7px 9px; }

@@ -58,6 +58,20 @@ class BattleRealtimeServiceTest {
         }
     }
 
+    @Test void lobbyChatIsValidatedAndBroadcastOnlyInsideTheRoom()throws Exception{
+        var mapper=new JsonMapper();var service=new BattleService(mock(BattleStore.class),mapper);var room=new BattleMatch(System.currentTimeMillis(),new Random(4));service.rooms.put(room.id,room);
+        var a=UUID.randomUUID();var b=UUID.randomUUID();room.join(a,"노비",mapper.readTree("{}"),null,System.currentTimeMillis());room.join(b,"지우",mapper.readTree("{}"),null,System.currentTimeMillis());service.membership.put(a,room.id);service.membership.put(b,room.id);
+        var qa=new LinkedBlockingQueue<String>();var qb=new LinkedBlockingQueue<String>();
+        WebSocketSession sa=mock(WebSocketSession.class),sb=mock(WebSocketSession.class);when(sa.getId()).thenReturn("chat-a");when(sb.getId()).thenReturn("chat-b");when(sa.isOpen()).thenReturn(true);when(sb.isOpen()).thenReturn(true);
+        doAnswer(call->{qa.add(((TextMessage)call.getArgument(0)).getPayload());return null;}).when(sa).sendMessage(any());doAnswer(call->{qb.add(((TextMessage)call.getArgument(0)).getPayload());return null;}).when(sb).sendMessage(any());
+        try{
+            service.attach(room.id,new PlayerPrincipal(a,a,"노비"),sa);service.attach(room.id,new PlayerPrincipal(b,b,"지우"),sb);assertThat(qa.poll(3,TimeUnit.SECONDS)).isNotNull();assertThat(qb.poll(3,TimeUnit.SECONDS)).isNotNull();
+            service.receive("chat-a",mapper.readTree("{\"t\":\"chat\",\"text\":\"  출발   준비!  \"}"));
+            for(var queue:List.of(qa,qb)){var chat=mapper.readTree(queue.poll(3,TimeUnit.SECONDS));assertThat(chat.path("t").asText()).isEqualTo("chat");assertThat(chat.path("id").asText()).isEqualTo(a.toString());assertThat(chat.path("name").asText()).isEqualTo("노비");assertThat(chat.path("text").asText()).isEqualTo("출발 준비!");}
+            service.receive("chat-a",mapper.valueToTree(BattleMatch.map("t","chat","text","가".repeat(81))));var denied=mapper.readTree(qa.poll(3,TimeUnit.SECONDS));assertThat(denied.path("t").asText()).isEqualTo("denied");assertThat(qb.poll(150,TimeUnit.MILLISECONDS)).isNull();
+        }finally{service.close();}
+    }
+
     @Test void aSlowWelcomeCannotHoldTheRoomLockOrPreventTicksAndOtherPlayersStates() throws Exception {
         var mapper = new JsonMapper(); var service = new BattleService(mock(BattleStore.class), mapper);
         var room = new BattleMatch(System.currentTimeMillis(), new Random(9)); service.rooms.put(room.id, room);
