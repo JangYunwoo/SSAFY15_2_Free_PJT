@@ -699,9 +699,15 @@ export class Interior {
     if (this.editMode && this.kind === 'home') {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const height = Math.max(9, (this.halfZ * 2 + 0.5) / (2 * Math.tan(halfFov)),
-        (this.halfX * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5;
-      wantPos = _camPos.set(this.editFocus.x + this.ox, height, this.editFocus.z);
-      wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z);
+        (this.halfX * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5 * (this.editZoom || 1); // editZoom: 가구점 놓아 보기는 더 가까이
+      if (this.editAngle) { // editAngle: 위가 아니라 앞 위에서 비스듬히 (가구점 놓아 보기 · 내려다보는 각도 rad) · 뒷벽 가구가 보이게 조금 안쪽을 봄
+        const a = this.editAngle, aim = -this.halfZ * 0.15;
+        wantPos = _camPos.set(this.editFocus.x + this.ox, height * Math.sin(a), this.editFocus.z + aim + height * Math.cos(a));
+        wantLook = _camLook.set(this.editFocus.x + this.ox, 0.4, this.editFocus.z + aim);
+      } else {
+        wantPos = _camPos.set(this.editFocus.x + this.ox, height, this.editFocus.z);
+        wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z);
+      }
     } else if (mirror) {
       const a = freeArea(), face = mirror === 'face', asp = this.camera.aspect;
       const size = face ? 1.2 : 2.1, focusY = face ? 1.45 : 0.95, fill = 0.65; // 머리+모자 / 온몸 (m)
@@ -746,10 +752,10 @@ export class Interior {
       this.camPos.lerp(wantPos, k);
       this.camLook.lerp(wantLook, k);
     }
-    this.editBlend = THREE.MathUtils.clamp(this.editBlend + (topDown ? 1 : -1) * dt * 2.5, 0, 1);
+    this.editBlend = THREE.MathUtils.clamp(this.editBlend + (topDown && !this.editAngle ? 1 : -1) * dt * 2.5, 0, 1); // 비스듬한 시점은 화면 위 = 하늘 그대로
     const blend = this.editBlend * this.editBlend * (3 - 2 * this.editBlend);
     this.camera.up.set(0, 1 - blend, -blend).normalize();
-    if (topDown && this.editBlend === 1 && this.editBasePos.distanceToSquared(wantPos) < 0.0001) {
+    if (topDown && (this.editBlend === 1 || this.editAngle) && this.editBasePos.distanceToSquared(wantPos) < 0.0001) {
       this.editBasePos.copy(wantPos);
       this.editBaseLook.copy(wantLook);
       this.camPos.copy(wantPos);

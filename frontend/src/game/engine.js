@@ -37,7 +37,7 @@ import { CasinoInterior } from './casinoInterior.js';
 import { MakeStage } from './stage.js';
 import { signTexture, FONT } from './textures.js';
 import { toonMat } from './toon.js';
-import { ITEMS } from '../data/catalog.js';
+import { ITEMS, itemsOf } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { wrapTs } from './netWire.js';
@@ -120,6 +120,7 @@ import { boatLegFor, boardMessage, boatGuideHud, boatGuideTarget } from './boatG
 import { buildBoatRoute, createBoatRouteGuide, BOAT_ROUTE_Y } from './boatRoute.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
+import { FurnitureTryRoom } from './furnitureTryRoom.js';
 import { Lottery, unclaimedText } from './lottery.js';
 import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
@@ -1222,7 +1223,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 폰 [내 차고]는 건물 안에서도 열림: 섬과 같이 Esc 로 닫고, 열린 동안 E·Space 가 뒤의 방으로 새지 않게
       if (ui.get().garage) { if (e.code === 'Escape' && !e.repeat) api.closeGarage(); return; }
       if (ui.get().bag || ui.get().questLog || ui.get().npcBook) return; // 가방·퀘스트 수첩·주민 수첩 창이 Esc·I·Q·J 를 받음
-      if (ui.get().shop) { if (e.code === 'Escape') closeShop(); return; }
+      if (ui.get().shop) { if (!tryRoomKey(e) && e.code === 'Escape') closeShop(); return; }
       if (interior?.placementSaving) return;
       if (e.code === 'KeyI' && !e.repeat && !dialog && !interior?.placing) { api.openBag(); return; }
       if (e.code === 'KeyQ' && !e.repeat && !dialog && !interior?.placing) { api.openQuestLog(); return; }
@@ -1671,6 +1672,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (interior?.saving) { toast('가구를 저장하는 중이에요. 잠시 기다려 주세요.'); return; }
     if (leaving) return;
     leaving = true;
+    closeTryRoom();
     interior?.cancelPlacing();
     // 회원 집: 서버가 기억한 들어가기 전 섬 위치로 (못 받으면 문 앞)
     let back = null;
@@ -1975,7 +1977,63 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear(); ui.set({ shop: { kind, ...options } });
     if (marketKind && save.authenticated) market.refresh(api.me(), (key) => canTradeHere(mode, interior?.kind, key));
   }
-  function closeShop() { ui.set({ shop: null }); showLook(); marketAppearance.render(); }
+  function closeShop() { closeTryRoom(); ui.set({ shop: null }); showLook(); marketAppearance.render(); }
+
+  // 🏠 가구점 '내 집에 놓아 보기' (옷가게 피팅룸처럼): 가게 대신 내 집을 본뜬 방을 위에서 보여 줌 — 저장하지 않음 (furnitureTryRoom.js)
+  //  회원 집(부동산 공간)이 있으면 고른 집의 배치 · 크기 · 벽지 · 바닥을 서버에서 받고, 없으면 예전 내 집 배치
+  let tryRoom = null, tryRoomHomes = [], tryRoomLoading = 0;
+  const syncTryRoom = (extra = {}) => ui.set({ tryRoom: tryRoom ? { ...tryRoom.summary(), homes: tryRoomHomes, ...extra } : null });
+  async function openTryRoom(spaceId = null) {
+    if (mode !== 'interior' || interior?.kind !== 'furniture') return { ok: false, message: '가구점 안에서만 놓아 볼 수 있어요' };
+    const ticket = ++tryRoomLoading;
+    ui.set({ tryRoom: { loading: true, homes: tryRoomHomes } });
+    let home;
+    try {
+      const mine = save.member && save.authenticated ? await housing.api.mine() : { items: [] };
+      tryRoomHomes = (mine.items || []).filter((m) => m.spaceId).map((m) => ({ spaceId: m.spaceId, name: m.name }));
+      const pick = tryRoomHomes.find((h) => h.spaceId === spaceId) || tryRoomHomes[0];
+      if (pick) {
+        const r = await housing.api.placements(pick.spaceId);
+        home = { spaceId: pick.spaceId, name: r.name || pick.name, layoutVersion: r.layoutVersion, items: r.items || [], allowance: r.furnitureAllowance || {},
+          homeLevel: r.homeLevel, wallpaper: r.wallpaper, floor: r.floor, exteriorStyle: r.exteriorStyle };
+      } else {
+        home = { spaceId: null, name: '내 집', items: S.house || [], homeLevel: 1,
+          allowance: Object.fromEntries(itemsOf('furniture').map((it) => [it.id, save.owned(it.id)])) };
+      }
+    } catch (error) {
+      if (ticket === tryRoomLoading) ui.set({ tryRoom: { error: error?.message || '내 집 정보를 불러오지 못했어요', homes: tryRoomHomes } });
+      return { ok: false };
+    }
+    if (ticket !== tryRoomLoading || mode !== 'interior' || !ui.get().shop) return { ok: false };
+    tryRoom?.dispose();
+    tryRoom = new FurnitureTryRoom(S.look, home);
+    tryRoom.resize(innerWidth / innerHeight);
+    const panel = document.getElementById('shopPanel')?.getBoundingClientRect();
+    tryRoom.aim(panel && panel.width < innerWidth * 0.8 ? panel.right / innerWidth : 0); // 왼쪽 판에 가리지 않게 (판이 화면을 거의 덮는 폰은 그대로)
+    keys.clear();
+    syncTryRoom();
+    return { ok: true };
+  }
+  function closeTryRoom() {
+    tryRoomLoading++;
+    if (!tryRoom && !ui.get().tryRoom) return;
+    tryRoom?.dispose(); tryRoom = null;
+    ui.set({ tryRoom: null });
+  }
+  // 놓아 보기 키: R 돌리기 · E/Enter/Space 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
+  function tryRoomKey(e) {
+    if (!tryRoom?.placing || e.repeat) return false;
+    if (e.code === 'KeyR') { tryRoom.rotate(); sfx.click(); }
+    else if (['KeyE', 'Enter', 'Space'].includes(e.code)) {
+      e.preventDefault();
+      void tryRoom.confirm().then((err) => { if (err) { sfx.miss(); toast(err); } else sfx.step(); syncTryRoom(); });
+      return true;
+    } else if (e.code === 'Escape') tryRoom.cancel();
+    else if (e.code === 'Delete' || e.code === 'Backspace') tryRoom.discard();
+    else return false;
+    syncTryRoom();
+    return true;
+  }
   let insideNearest = null;
   function interactInside() {
     if (dialog) return;
@@ -2524,6 +2582,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onDown = (e) => {
     if (ui.get().exitConfirm) return;
     canvas.focus({ preventScroll: true });
+    if (mode === 'interior' && tryRoom) { // 놓아 보기: 바닥 클릭 = 놓는 중인 가구를 그리로 · 놓인 가구 클릭 = 집어 듦
+      if (e.button !== 0) return;
+      const rect = canvas.getBoundingClientRect();
+      if (tryRoom.click((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2)) { sfx.click(); syncTryRoom(); }
+      return;
+    }
     if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.press(); return; }
     if (mode === 'mini' && e.button === 2 && mini.secondaryDown) { mini.secondaryDown(e); return; }
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
@@ -3575,6 +3639,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     camera.aspect = w / h; camera.fov = camera.aspect < 0.9 ? 62 : 46; camera.updateProjectionMatrix();
     for (const g of Object.values(games)) g.resize(w / h);
     interior?.resize(w / h);
+    tryRoom?.resize(w / h);
     workshop?.resize(w / h);
     stage.resize(w / h);
     sizeMinimap();
@@ -3692,7 +3757,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         others.update(dt,t,interior.camera,{show:!interior.fitting,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
         if (housing.active) pollHome();
       }
-      renderer.render(interior.scene, interior.camera);
+      if (tryRoom) { tryRoom.update(dt, t, keys); renderer.render(tryRoom.room.scene, tryRoom.room.camera); } // 가구점 놓아 보기: 가게 대신 내 집
+      else renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
       mini.update(dt, t, keys);
       tickClock(dt);
@@ -5053,6 +5119,50 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     faceFront() { interior?.faceFront?.(); },
     // 👗 피팅룸 탭: 천막 친 탈의실 배경으로 (가게 · 다른 주민 안 보임) · 탭을 닫거나 가게를 나가면 되돌림
     fittingRoom(on) { interior?.setFitting?.(on); },
+    // 🏠 가구점 놓아 보기 탭: 켜기(집 고르기) · 끄기 · 가구 띄우기 · 처음으로
+    tryRoomOpen(spaceId) { return openTryRoom(spaceId); },
+    tryRoomClose() { closeTryRoom(); },
+    tryRoomPlace(itemId) {
+      if (!tryRoom) return;
+      const err = tryRoom.place(itemId);
+      if (err) { sfx.miss(); toast(err); } else sfx.click();
+      canvas.focus({ preventScroll: true }); // 카드 단추에 포커스가 남으면 WASD · R · E 가 방으로 오지 않음
+      syncTryRoom();
+    },
+    tryRoomReset() { if (tryRoom) { tryRoom.reset(); syncTryRoom(); } },
+    // 놓아 본 가구 중 모자란 것만 한 번에 사기 (가구점 구매 그대로 · 산 만큼 이 집에 놓을 수 있는 개수가 늚)
+    async tryRoomBuy() {
+      if (!tryRoom) return { ok: false };
+      const rows = tryRoom.summary().rows.filter((r) => r.need > 0);
+      const room = tryRoom;
+      for (const r of rows) {
+        const res = await save.buy(r.id, r.need);
+        if (!res.ok) { sfx.miss(); syncTryRoom(); return res; }
+        room.bought(r.id, r.need);
+      }
+      if (rows.length) { sfx.coin(); toast(`놓아 본 가구 ${rows.reduce((s, r) => s + r.need, 0)}개를 샀어요!`); }
+      if (tryRoom === room) syncTryRoom();
+      return { ok: true };
+    },
+    // 이대로 내 집에 놓기: 모자란 가구를 사고 그 집 배치를 서버에 저장 (회원 집만)
+    async tryRoomApply() {
+      const room = tryRoom;
+      if (!room?.home.spaceId) return { ok: false, message: '회원 집에만 바로 놓을 수 있어요' };
+      if (room.placing) return { ok: false, message: '놓는 중인 가구를 먼저 놓거나 빼 주세요' };
+      const bought = await api.tryRoomBuy();
+      if (!bought.ok) return bought;
+      try {
+        const r = await housing.api.saveLayout(room.home.spaceId, room.home.layoutVersion, room.layout());
+        room.applySaved(r.items || room.layout(), r.layoutVersion, r.furnitureAllowance);
+        sfx.coin(); toast(`${room.home.name}에 그대로 놓았어요!`);
+        if (tryRoom === room) syncTryRoom();
+        return { ok: true };
+      } catch (error) {
+        sfx.miss(); toast(error?.message || '내 집에 놓지 못했어요');
+        if (tryRoom === room) syncTryRoom();
+        return { ok: false, message: error?.message };
+      }
+    },
     drawingPlayer: () => ({ id: S.playerId, nickname: S.name }),
     applyDrawingState(state) {
       if (!save.member || !save.authenticated || state?.playerId !== save.playerId || !state.look || !Array.isArray(state.house) || !state.inventory || !Number.isFinite(state.coins) || !Number.isFinite(state.revision)) {

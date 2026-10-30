@@ -6,6 +6,7 @@ import { furnitureImage } from '../data/catalog.js';
 import Portrait from './Portrait.jsx';
 import { normalizeLook, baseHair } from '../game/character.js';
 import FittingRoom from './FittingRoom.jsx';
+import FurnitureTryRoom from './FurnitureTryRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
@@ -27,6 +28,14 @@ export default function CustomizationShop({ engine, player, kind }) {
     </div>
     <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷모습도 볼 수 있어요.</p>
     {room ? <FittingRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
+  </>;
+  // 논현 가구점: 상점 · 내 집에 놓아 보기 (피팅룸처럼 게임 화면이 내 집으로 바뀜)
+  if (kind === 'furniture' && player.customReady) return <>
+    <div className="shop-tabs fit-mode">
+      <button type="button" className={`chip${room ? '' : ' on'}`} onClick={() => setRoom(false)}>상점</button>
+      <button type="button" className={`chip${room ? ' on' : ''}`} onClick={() => setRoom(true)}>🏠 내 집에 놓아 보기</button>
+    </div>
+    {room ? <FurnitureTryRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
   </>;
   // 미용실: 옷가게처럼 거울 앞에서 돌려 보기 (피팅룸은 옷 전용)
   if (kind === 'salon' && player.customReady) return <>
