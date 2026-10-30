@@ -158,13 +158,13 @@ public class BattleService {
     public void receive(String socket,JsonNode m){
         Connection c=connections.get(socket);if(c==null)return;long now=System.currentTimeMillis();
         if(m.path("t").asText().equals("leave")){leave(c.player,c.room.id);return;}
+        if(m.path("t").asText().equals("chat")){chat(c,m.path("text").asText(""),now);return;}
         synchronized(c.room){try{
             switch(m.path("t").asText()){
                 case "input" -> c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
                 case "team" -> c.room.team(c.player,m.path("team").asInt());
-                case "chat" -> chat(c,m.path("text").asText(""),now);
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
                 default -> {}
@@ -172,12 +172,17 @@ public class BattleService {
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
     }
     private void chat(Connection sender,String value,long now){
-        BattleMatch.Fighter player=sender.room.member(sender.player);BattleMatch.require(sender.room.phase.equals("waiting")&&!player.left&&player.connected(),"대기실에서만 채팅할 수 있어요");
-        String text=value==null?"":value.strip().replaceAll("\\s+"," ");BattleMatch.require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
-        if(now-player.lastChat<500)return;player.lastChat=now;
-        var moderated=chatModeration.moderate(player.id,player.id.toString(),player.name,"battle:"+sender.room.id,text,now);
+        String text=value==null?"":value.strip().replaceAll("\\s+"," ");
+        String name;
+        synchronized(sender.room){try{
+            BattleMatch.Fighter player=sender.room.member(sender.player);BattleMatch.require(sender.room.phase.equals("waiting")&&!player.left&&player.connected(),"대기실에서만 채팅할 수 있어요");
+            BattleMatch.require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
+            if(now-player.lastChat<500)return;player.lastChat=now;name=player.name;
+        }catch(IllegalArgumentException ex){send(sender.socket,BattleMatch.map("t","denied","message",ex.getMessage()));return;}}
+        var moderated=chatModeration.moderate(sender.player,sender.player.toString(),name,"battle:"+sender.room.id,text,now);
         if(moderated.refusal()!=null){send(sender.socket,BattleMatch.map("t","muted","message",moderated.refusal()));return;}
-        Object packet=BattleMatch.map("t","chat","id",player.id,"name",player.name,"text",moderated.text(),"at",now);
+        synchronized(sender.room){BattleMatch.Fighter current=sender.room.member(sender.player);if(!sender.room.phase.equals("waiting")||current.left||!current.connected())return;}
+        Object packet=BattleMatch.map("t","chat","id",sender.player,"name",name,"text",moderated.text(),"at",now);
         for(Connection connection:connections.values())if(connection.room==sender.room)send(connection.socket,packet);
     }
     CompletableFuture<Void> start(BattleMatch r,long now){

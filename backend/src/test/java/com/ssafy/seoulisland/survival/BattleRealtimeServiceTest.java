@@ -73,6 +73,15 @@ class BattleRealtimeServiceTest {
         }finally{service.close();}
     }
 
+    @Test void slowChatModerationDoesNotHoldTheRoomLock()throws Exception{
+        var mapper=new JsonMapper();var moderation=mock(BattleChatModeration.class);var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+        when(moderation.moderate(any(),anyString(),anyString(),anyString(),anyString(),anyLong())).thenAnswer(call->{entered.countDown();release.await(3,TimeUnit.SECONDS);return new BattleChatModeration.Result(call.getArgument(4),null);});
+        var service=new BattleService(mock(BattleStore.class),mapper,moderation,16,2_000);var room=new BattleMatch(System.currentTimeMillis(),new Random(7));service.rooms.put(room.id,room);var player=UUID.randomUUID();room.join(player,"노비",mapper.readTree("{}"),null,System.currentTimeMillis());service.membership.put(player,room.id);
+        var socket=mock(WebSocketSession.class);when(socket.getId()).thenReturn("moderated");when(socket.isOpen()).thenReturn(true);
+        try(var callers=Executors.newFixedThreadPool(2)){service.attach(room.id,new PlayerPrincipal(player,player,"노비"),socket);callers.submit(()->service.receive("moderated",mapper.readTree("{\"t\":\"chat\",\"text\":\"안녕\"}")));assertThat(entered.await(3,TimeUnit.SECONDS)).isTrue();assertThat(callers.submit(()->{synchronized(room){return room.phase;}}).get(1,TimeUnit.SECONDS)).isEqualTo("waiting");release.countDown();}
+        finally{release.countDown();service.close();}
+    }
+
     @Test void aSlowWelcomeCannotHoldTheRoomLockOrPreventTicksAndOtherPlayersStates() throws Exception {
         var mapper = new JsonMapper(); var service = new BattleService(mock(BattleStore.class), mapper);
         var room = new BattleMatch(System.currentTimeMillis(), new Random(9)); service.rooms.put(room.id, room);
