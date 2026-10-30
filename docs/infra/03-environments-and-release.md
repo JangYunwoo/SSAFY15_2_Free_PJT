@@ -111,11 +111,7 @@ DB에서 만료 대상을 찾아 실제 저장소 파일을 지웁니다. 파일
 | Runner | GitLab에 정의한 검사·배포 작업을 실제로 실행하는 프로그램 |
 | 파일 해시 | 어떤 파일인지, 이전 파일과 같은지 비교하는 지문 같은 값 |
 
-**현행:** [`.gitlab-ci.yml`](../../.gitlab-ci.yml)은 `CI_ENABLED=true`일 때 파이프라인을 만듭니다.
-정의된 작업은 백엔드 `classes testClasses`와 `test`입니다. 프런트·worker 검사와 자동 배포 단계는 없습니다.
-[`build.gradle`](../../backend/build.gradle)의 `test`는 `postgres` 태그를 제외하고,
-별도 `postgresTest`가 해당 PostgreSQL 통합 검사를 실행합니다. 현재 CI 호출은 그 별도 작업을 포함하지 않습니다.
-CI 주석에 적힌 통합 테스트 설명만으로 실제 검사 범위나 runner 가동 상태를 판단하지 않습니다.
+**현행:** CI 러너 구성, 테스트 규칙, 팀 머지 규칙은 [CI 테스트 러너와 빠르게 머지하기](05-ci-test-runner.md)에 정리합니다.
 
 **설계 기준:** 다음 단계가 모두 끝나야 운영으로 옮길 후보가 됩니다.
 

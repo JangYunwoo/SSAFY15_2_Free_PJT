@@ -1,0 +1,58 @@
+# CI 테스트 러너와 빠르게 머지하기
+
+작성일: 2026-10-31 · 근거: 2026-10-30 GitLab 파이프라인 기록, EC2 `sar` 기록, 러너 설정
+
+## 한 줄 요약
+
+**테스트는 운영 EC2 의 3코어를 나눠 쓴다. 피크에 줄이 길어지므로, 같은 테스트를 다시 돌리지 않고 실패는 빨리 끝내는 쪽으로 맞춰 두었다.**
+
+## 러너 구성
+
+| 항목 | 값 |
+| --- | --- |
+| 장비 | 운영 EC2 1대, t3.xlarge (4 vCPU · 16GB · 버스트형) — 백엔드 · Postgres · LiveKit · 채팅 모델과 같은 장비 |
+| `ec2-test` | docker 실행기, 동시 3잡, `cpuset_cpus = "1-3"`, 잡마다 메모리 4g |
+| `ec2-deploy` | shell 실행기, 동시 1잡, `/usr/local/bin/seoulisland-deploy.sh` (저장소에 없음) |
+| 0번 코어 | 테스트 · 빌드가 쓰지 않는다 (운영 몫) |
+
+## 2026-10-30 에 느렸던 이유
+
+- 15~18시 MR 테스트에 든 러너 시간 **423분** > 3시간 동안 쓸 수 있는 시간 360분. 잡은 **실행 1~4분, 대기 10~17분**.
+- 피크 CPU 63~76% = 테스트 cpuset(3/4 코어) 상한. 메모리 · 디스크는 여유. **슬롯을 늘려도 빨라지지 않는다.**
+- 줄을 가장 많이 먹은 건 **오래된 브랜치**: 자기 브랜치의 옛 CI 설정으로 백엔드 전체 테스트(26~58분)를 돌리고 실패 · 재시도를 반복했다.
+- 같은 MR 에 push 할 때마다, 바뀌지 않은 쪽(backend / frontend) 테스트도 다시 돌았다.
+
+## 지금 CI 가 하는 일
+
+| 규칙 | 효과 |
+| --- | --- |
+| MR 은 **main 의** [`.gitlab/ci/pipeline.yml`](../../.gitlab/ci/pipeline.yml) 로 돈다 (CI 설정을 바꾸는 MR 만 자기 사본) | 오래된 브랜치도 최신 테스트 방식 |
+| 같은 입력으로 이미 통과한 잡은 건너뜀 ([`scripts/ci-pass-cache.sh`](../../scripts/ci-pass-cache.sh)) | 프론트만 고친 push 는 백엔드를, docs 만 고친 push 는 둘 다 15초 만에 통과 |
+| Draft MR 은 파이프라인 없음 | Ready 로 바꾼 뒤 `scripts/Enable-MrAutoMerge.ps1 <MR>` 이 파이프라인을 시작하고 자동 머지를 건다 |
+| CI 의 백엔드 테스트는 첫 실패에서 멈춤 (`--fail-fast`) | 실패하는 MR 이 슬롯을 빨리 비운다. 전체 실패 목록은 로컬에서 본다 |
+| main push 는 테스트 없이 배포만 | MR 에서 검증한 것을 반복하지 않는다 |
+
+## 팀 규칙
+
+1. **2026-10-31 이전에 만든 브랜치는 main 을 한 번 병합한다.** 그래야 위 규칙이 적용된다. 병합 전에는 그 브랜치의 옛 설정으로 돈다.
+2. **push 전에 영향받는 테스트를 로컬에서 돌린다.** CI 에서 실패를 발견하면 줄을 한 번 더 선다.
+   - 둘 다: `node scripts/test-parallel.mjs related`
+   - 백엔드: `bash scripts/run-backend-tests.sh related`
+   - 프론트: `cd frontend && npm run test:related`
+3. **작업 중인 MR 은 Draft 로 연다.** 다 되면 Ready → `powershell -ExecutionPolicy Bypass -File scripts/Enable-MrAutoMerge.ps1 <MR>`.
+4. 실패한 파이프라인은 그대로 Retry 하지 말고 로컬에서 고친 뒤 push 한다.
+
+## 배포 빌드 (확인 결과)
+
+`seoulisland-deploy.sh` 는 EC2 안에서 프론트 · 백엔드를 빌드한다. 다만:
+
+- 빌드 컨테이너는 코어 1~3, `--cpu-shares 512` 로 테스트 · 서비스(1024)보다 우선순위가 낮다.
+- 이전 배포 뒤 `frontend` · `shared` · `backend`(테스트 제외) 가 안 바뀌었으면 빌드 없이 끝난다.
+- 기다리던 배포는 최신 main 을 받으므로, 머지가 몰려도 뒤 배포는 대부분 "변경 없음" 으로 끝난다.
+
+그래서 배포 쪽은 바꾸지 않았다.
+
+## 더 빨라지려면 (비용 듦)
+
+테스트 전용 러너를 따로 두면 운영과 CPU 를 나눠 쓰지 않는다. 운영 EC2 는 0번 코어만 서비스 몫이라, 피크 때 테스트 한계가 3코어다.
+추가 EC2 또는 인스턴스 증설은 SSAFY 승인과 비용이 필요하므로 팀에서 결정한다.
