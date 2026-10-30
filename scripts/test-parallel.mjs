@@ -9,7 +9,7 @@ if (!['related', 'full'].includes(mode)) throw new Error('Usage: node scripts/te
 
 const changed = mode === 'full' ? null : changedFiles();
 const touches = (prefixes) => changed === null || changed.some((path) => prefixes.some((prefix) => path === prefix || path.startsWith(prefix)));
-const ciChanged = changed?.includes('.gitlab-ci.yml');
+const ciChanged = changed?.some((path) => path === '.gitlab-ci.yml' || path.startsWith('.gitlab/ci/'));
 const runBackend = mode === 'full' || ciChanged || touches(['backend/', 'shared/', 'npc-relay/', 'ai-worker/']);
 const runFrontend = mode === 'full' || ciChanged || touches(['frontend/', 'shared/', 'assets/']);
 

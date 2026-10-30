@@ -26,7 +26,7 @@ check $'tests\ncom.ssafy.seoulisland.racing.*' shared/racing-tracks/example.json
 check $'tests\ncom.ssafy.seoulisland.*Migration*Test' backend/src/main/resources/db/migration/V20261030000000__example.sql
 check none shared/frontend-only.json backend/src/main/resources/application.yml
 check full backend/build.gradle
-check none .gitlab-ci.yml scripts/backend-test-plan.sh scripts/run-backend-tests.sh
+check none .gitlab-ci.yml .gitlab/ci/pipeline.yml scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-pass-cache.sh
 
 fallback="$(TEST_BASE_SHA=not-a-commit "$planner")"
 if [[ "$fallback" != "full" ]]; then

@@ -1,127 +1,18 @@
-# MR은 변경 영향 테스트를 backend / frontend(core+battle) 두 갈래로 병렬 실행한다.
-# 최종 통합 MR에 `full-tests` 라벨을 붙이면 변경 파일과 무관하게 두 전체 묶음을 한 번 실행한다.
-# 새 push가 오면 이전 MR 테스트는 취소되므로 완료되는 전체 실행은 최신 커밋 기준 한 번뿐이다.
-workflow:
-  auto_cancel:
-    on_new_commit: interruptible
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
-
-stages:
-  - test
-  - deploy
-
-.test:
-  stage: test
-  tags:
-    - ec2-test
-  interruptible: true
-  timeout: 20m
-  before_script:
-    - TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)"
-    - export TEST_BASE_SHA
-
-.frontend-test:
-  extends: .test
-  # Full bookworm image already ships git, so jobs skip apt-get (mirror stalls held the runner for minutes).
-  image: node:22-bookworm
-  variables:
-    npm_config_cache: "$CI_PROJECT_DIR/.npm"
-    TEST_CONCURRENCY: "2"
-    TEST_TIMEOUT_MS: "120000"
-  cache:
-    key:
-      files:
-        - frontend/package-lock.json
-      prefix: npm-v1
-    when: always
-    policy: pull-push
-    paths:
-      - .npm
-  before_script:
-    - !reference [.test, before_script]
-    # clean-checkout asset tests and the affected-test selector both inspect Git.
-    - cd frontend
-    - npm ci --prefer-offline --no-audit --no-fund
-
-backend-test:
-  extends: .test
-  # Same Temurin 21 JDK plus git, so the affected-test selector never waits on apt mirrors.
-  image: gradle:9.1.0-jdk21-noble
-  # The full suite (build dependency changes or `full-tests`) can exceed the shared 20-minute limit.
-  timeout: 30m
-  variables:
-    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  cache:
-    key:
-      files:
-        - backend/gradle/wrapper/gradle-wrapper.properties
-        - backend/build.gradle
-      prefix: gradle-v1
-    when: always
-    policy: pull-push
-    paths:
-      - .gradle/wrapper
-      - .gradle/caches
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - backend/**/*
-        - shared/**/*
-        - npc-relay/**/*
-        - ai-worker/**/*
-        - scripts/backend-test-plan.sh
-        - scripts/run-backend-tests.sh
-        - scripts/test-backend-test-plan.sh
-        - scripts/ci-diff-base.sh
-        - scripts/test-ci-diff-base.sh
-        - .gitlab-ci.yml
-  script:
-    - chmod +x backend/gradlew scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/test-backend-test-plan.sh
-    - bash scripts/test-backend-test-plan.sh
-    - bash scripts/test-ci-diff-base.sh
-    - bash scripts/run-backend-tests.sh related
-  artifacts:
-    when: always
-    expire_in: 1 week
-    reports:
-      junit: backend/build/test-results/test/TEST-*.xml
-    paths:
-      - backend/build/reports/tests/test
-
-frontend-test:
-  extends: .frontend-test
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
-      variables:
-        TEST_MODE: all
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - frontend/**/*
-        # scripts-only MRs still need one job so they can satisfy "pipeline must succeed".
-        - scripts/**/*
-        - shared/**/*
-        - assets/**/*
-        - .gitlab-ci.yml
-      variables:
-        TEST_MODE: related
-  script:
-    # core and battle suites share one job: one runner slot and one npm ci per pipeline.
-    - node scripts/run-tests.mjs "$TEST_MODE" all
-
-# main push는 테스트를 반복하지 않고 검증된 MR을 바로 배포한다.
-deploy-ec2:
-  stage: deploy
-  interruptible: false
-  tags:
-    - ec2-deploy
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
-  resource_group: production
-  variables:
-    GIT_STRATEGY: none
-  cache: []
-  script:
-    - /usr/local/bin/seoulisland-deploy.sh
+# 실제 파이프라인은 .gitlab/ci/pipeline.yml 이다.
+# 오래된 브랜치도 최신 테스트 방식으로 돌도록 MR 은 main 의 파이프라인을 쓴다.
+# CI 설정 자체를 바꾸는 MR 만 자기 브랜치의 파이프라인으로 돌아 변경을 검증한다.
+include:
+  - local: .gitlab/ci/pipeline.yml
+    rules:
+      - changes:
+          - .gitlab-ci.yml
+          - .gitlab/ci/**/*
+  - project: $CI_PROJECT_PATH
+    ref: main
+    file: .gitlab/ci/pipeline.yml
+    rules:
+      - changes:
+          - .gitlab-ci.yml
+          - .gitlab/ci/**/*
+        when: never
+      - when: always
