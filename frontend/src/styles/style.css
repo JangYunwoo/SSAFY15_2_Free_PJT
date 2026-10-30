@@ -2034,21 +2034,13 @@ p.mail-attach { margin: 4px auto 0; display: inline-block; font-size: 14px; padd
 .mail-reader .mail-reader-body { margin: 0 0 18px; padding: 14px 16px; max-height: calc(var(--hud-height) - 300px); overflow-y: auto; border-radius: 14px; background: var(--chip); color: var(--fg); font-size: 16px; line-height: 1.65; text-align: left; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .friend-row small.friend-last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* 🚕 폰 택시 · 🏆 폰 랭킹 */
-.phone-page-body:has(.cab-app), .phone-page-body:has(.ranking-app) { overflow: hidden; display: flex; flex-direction: column; }
-.cab-app, .ranking-app { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* 🚕 폰 택시 */
+.phone-page-body:has(.cab-app) { overflow: hidden; display: flex; flex-direction: column; }
+.cab-app { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .cab-app .phone-hint { margin: 0 0 8px; text-align: left; }
 .cab-app #cabSearch { border-radius: 14px; background: #fff; }
 .cab-app .cab-list { flex: 1; max-height: none; margin: 0; padding-bottom: 6px; }
 .cab-app .cab-row { background: #fff; box-shadow: var(--shadow-sm); padding: 9px 10px; }
-.ranking-app .rank-select { margin-bottom: 8px; background: #fff; box-shadow: var(--shadow-sm); }
-.ranking-app .rank-list { flex: 1; max-height: none; margin: 0; padding-bottom: 6px; }
-.ranking-app .rank-list li { background: #fff; box-shadow: var(--shadow-sm); }
-.ranking-app .rank-list li.me { background: #FFE7A0; }
-.ranking-app .rank-period { gap: 8px; margin-bottom: 8px; }
-.ranking-app .rank-period .btn { flex: 1; padding: 6px 10px; font-size: 14px; }
-.rank-season { margin: 0 0 8px; font-size: 14px; text-align: center; }
-.rank-season small { display: block; font-size: 12px; color: var(--sub); line-height: 1.5; }
 
 /* 👕 옷장: 오른쪽 판 (왼쪽에 내 주민이 크게) */
 #hud > #shopPanel.wardrobe { left: auto; right: 20px; top: 20px; bottom: 20px; transform: none; width: min(420px, calc(var(--hud-width, 100vw) * 0.42)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 18px; z-index: 14; }

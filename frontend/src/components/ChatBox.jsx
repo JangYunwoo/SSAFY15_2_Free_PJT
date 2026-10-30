@@ -14,7 +14,7 @@ export default function ChatBox({ engine }) {
   const chat = useUi((s) => s.chat);
   const open = useUi((s) => s.chatOpen);
   const status = useUi((s) => s.net.status);
-  const busy = useUi((s) => !!(s.dialog || s.shop || s.placing || s.cab || s.subway || s.ranking || s.touring));
+  const busy = useUi((s) => !!(s.dialog || s.shop || s.placing || s.cab || s.subway || s.touring));
   const member = useUi((s) => !!s.account);
   const [text, setText] = useState('');
   const [now, setNow] = useState(() => Date.now());
