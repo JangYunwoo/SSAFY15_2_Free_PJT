@@ -122,6 +122,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   }
   makeClient(epoch) {
     return new BattleClient({ onRoom: (room) => { if (epoch === this.epoch) this.receiveBattle(room); },
+      onMessage:message=>{if(epoch===this.epoch&&message.t==='chat'){this.lobbyChat=[...(this.lobbyChat||[]),message].slice(-50);if(this.state==='lobby')this.multiplayerView?.renderChat(this.lobbyChat);}},
       onStatus: (status) => { if (epoch !== this.epoch) return;this.presentation?.connectionChanged(status);this.connection = this.snapshot?.phase==='finished'&&status!=='online'?'finished':status;if(status==='online')this.connectionLostAt=0;else{this.connectionLostAt||=Date.now();this.firing=false;this.fireIntent.clear();this.pending=[];if(this.firstPerson&&!this.localMenu&&this.snapshot?.phase==='playing')this.pauseFirstPerson();}if(this.state==='lobby')this.paintLobby();this.paintConnection(); },
       onError: (message) => { if (epoch !== this.epoch||this.snapshot?.phase==='finished') return; toast(message); this.error = message; if (this.state === 'lobby') this.paintLobby(true);this.paintConnection(); } });
   }
@@ -220,6 +221,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       onRefresh:()=>this.refreshMultiplayer(),onResume:()=>this.enterMultiplayer('resume'),
       onReady:ready=>{if(this.connection==='online')this.client?.setReady(ready);},
       onTeam:team=>{if(this.connection==='online')this.client?.setTeam(team);},
+      onChat:text=>{if(this.connection==='online')this.client?.chat(text);},
       onStart:()=>{if(this.connection==='online')this.client?.startRound();},
       onLeave:()=>this.leaveMultiplayer(),onReconnect:()=>this.reconnectBattle(),onBack:()=>this.openWorkshop({tab:'craft'}),onEntryEscape:()=>this.multiplayerView?.root?.focus({preventScroll:true})});
   }
@@ -247,7 +249,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.busy=true;clearTimeout(this.multiplayerRefreshTimer);this.multiplayerEntrySerial++;
     this.clearTutorial();this.editor?.dispose();this.editor=null;this.training=null;this.practiceRequested=false;
     const epoch=++this.epoch,previous=this.client;this.client=this.makeClient(epoch);
-    this.state='lobby';this.firstPerson=false;this.localMenu=false;this.firing=false;this.fireIntent.clear();this.releaseLook();this.viewRig.visible=false;this.clearBattleMeshes();this.snapshot=null;this.error='';this.resultKey=null;this.connectionLostAt=0;
+    this.state='lobby';this.lobbyChat=[];this.firstPerson=false;this.localMenu=false;this.firing=false;this.fireIntent.clear();this.releaseLook();this.viewRig.visible=false;this.clearBattleMeshes();this.snapshot=null;this.error='';this.resultKey=null;this.connectionLostAt=0;
     if(this.multiplayerView){this.multiplayerView.externalBusy=true;this.multiplayerView.syncBusy();}
     void this.presentation.enableSound();
     try{
@@ -305,7 +307,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(!this.presentation.ready)return;void this.presentation.enableSound();
     if (this.busy) return; this.busy = true; this.editor?.dispose(); this.editor = null;
     this.practiceRequested=practice;
-    const epoch = ++this.epoch, previous = this.client; this.client = this.makeClient(epoch); this.state = 'lobby'; this.firstPerson = false; this.firing = false; this.localMenu = false; this.resultKey = null; this.releaseLook(); this.viewRig.visible = false; this.clearBattleMeshes(); this.snapshot = null; this.error = ''; this.paintLobby(true);
+    const epoch = ++this.epoch, previous = this.client; this.client = this.makeClient(epoch); this.state = 'lobby'; this.lobbyChat=[]; this.firstPerson = false; this.firing = false; this.localMenu = false; this.resultKey = null; this.releaseLook(); this.viewRig.visible = false; this.clearBattleMeshes(); this.snapshot = null; this.error = ''; this.paintLobby(true);
     try {
       await previous?.leave().catch(() => {}); if (epoch !== this.epoch) return;
       const current = await this.client.mine(); if (epoch !== this.epoch) return;
@@ -317,7 +319,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   }
   paintLobby(force = false) {
     if(!(this.snapshot?.practice||this.practiceRequested)){
-      this.multiplayerScreen='lobby';this.ensureMultiplayerView().showLobby(this.snapshot||{},{connection:this.connection||'connecting',error:this.error||'',busy:!!this.busy});return;
+      this.multiplayerScreen='lobby';this.ensureMultiplayerView().showLobby(this.snapshot||{},{connection:this.connection||'connecting',error:this.error||'',busy:!!this.busy,messages:this.lobbyChat||[]});return;
     }
     const r = this.snapshot, signature = [r?.players.length, Math.ceil(r?.queueIn || 0), this.error, this.connection].join(':'); if (!force && signature === this.lobbySignature) return; this.lobbySignature = signature;
     const isPractice=r?.practice || this.practiceRequested;
