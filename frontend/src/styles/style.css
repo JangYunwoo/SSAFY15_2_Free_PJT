@@ -2116,6 +2116,12 @@ body:has(#garage) #phoneBtn { display: none; }
 .residents-anchor > .pill { min-height: 44px; }
 .residents-anchor > #residents { position: absolute; top: calc(100% + 8px); left: 0; z-index: 5; width: min(260px, calc(var(--hud-width, 100vw) - 40px)); }
 .hud-menu { pointer-events: auto; max-width: 100%; }
+/* 왼쪽 패널을 조작할 때 재화·주민·메뉴·보이스·음악·채팅·이동 버튼이 위에 겹치지 않게 한다. */
+#hud:has(> #shopPanel:not(.wardrobe), > #propertyPanel) > :is(.hud-tl, #chatBox, #pad) { display: none; }
+@media (max-width: 760px) {
+  /* 좁은 화면에서는 패널이 가로 대부분을 차지하므로 지도·신고 버튼도 함께 숨긴다. */
+  #hud:has(> #shopPanel, > #propertyPanel) > :is(.hud-tl, #chatBox, #pad, .hud-map-column, .beta-feedback-button) { display: none; }
+}
 .hud-menu-toggle { min-height: 36px; list-style: none; width: fit-content; }
 .hud-menu-toggle::-webkit-details-marker { display: none; }
 .hud-ico { display: inline-grid; place-items: center; width: 22px; flex: none; } /* 메뉴·보이스 아이콘 칸: 폭을 같게 → 글자 시작이 맞음 */
@@ -2491,3 +2497,10 @@ body:has(#garage) #phoneBtn { display: none; }
   .ft-map { right: 50%; transform: translate(50%, -60%); }
   .ft-map canvas { width: min(220px, 60vw); }
 }
+.construction-entry-shade{position:fixed;inset:0;z-index:240;display:grid;place-items:center;background:rgb(33 41 33 / 45%);padding:20px}
+.construction-entry{width:min(420px,100%);max-height:90dvh;overflow:auto;padding:28px;border:3px solid #dfd3b3;border-radius:26px;background:#fbf6e8;color:#514b3a;box-shadow:0 16px 50px #0004;text-align:center}
+.construction-entry h2{margin:8px 0 22px}
+.construction-entry>button{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;width:100%;padding:18px;margin:12px 0;border:2px solid #d2c7aa;border-radius:16px;background:#fffdf4;color:inherit;font:inherit;cursor:pointer}
+.construction-entry>button:nth-of-type(2){background:#e3f0d9;border-color:#94ae79}
+.construction-entry>button:focus-visible{outline:3px solid #527b4c;outline-offset:3px}
+.construction-entry span{font-size:14px}

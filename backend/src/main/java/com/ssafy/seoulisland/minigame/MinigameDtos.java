@@ -24,7 +24,8 @@ public final class MinigameDtos {
     }
 
     /** {@code POST /api/v1/games/{id}/results} 본문. ticketId 가 없으면 옛 클라이언트 (유예 기간에만 점수만 기록). 화면이 보낸 coins 는 무시. */
-    public record SubmitRequest(UUID ticketId, Integer score, Integer coins) {
+    public record SubmitRequest(UUID ticketId, Integer score, Integer coins, ConstructionResults.Details construction) {
+        public SubmitRequest(UUID ticketId,Integer score,Integer coins){this(ticketId,score,coins,null);}
     }
 
     /**

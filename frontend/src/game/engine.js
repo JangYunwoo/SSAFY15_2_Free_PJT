@@ -1,3 +1,4 @@
+import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
 // ============================================================
 //  동글스울 게임 엔진 (three.js)
 //  React(<GameView>)가 캔버스를 만들고 createEngine()을 부름.
@@ -489,6 +490,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let makeLook = { ...S.look };
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
   let workshop = null;
+  let constructionSolo=null;
   refreshResidenceLabels = () => interior?.refreshLabels?.();
   let residence = null; // 들어와 있는 주거 건물 { b, floor, unit } (로비·복도·세대 안 · 나오면 null)
   let farmTower = null; // 들어와 있는 농장 빌딩 { floor, floors } (나오면 null)
@@ -671,9 +673,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     rideCar = null;
   }
   const coop = new CoopSites({ world, net, save, onSession:syncWorkshop });
+  constructionSolo=new ConstructionSoloSession({api:gameApi,progressApi:gameProgressApi,save,getLobby:()=>coop.session,
+    leaveLobby:()=>coop.leave(),onEnter:run=>{keys.clear();stopNavigation();setMode('constructionSolo');ui.set({constructionSolo:{ticketId:run.ticketId,profile:run.profile,look:structuredClone(S.look)}});},
+    onExit:()=>{keys.clear();setMode('world');snapCamera();canvas.focus({preventScroll:true});save.refreshCoins().catch(()=>{});}});
   coop.onPose=(m)=>workshop?.pose(m);
+  async function enterConstructionSolo(){
+    try{return await constructionSolo.startFromSite();}catch(e){toast(e.message);return false;}
+  }
+  let constructionEntrySite=null;
+  function chooseConstruction(){
+    if(coop.session){syncWorkshop(coop.session);return;}
+    constructionEntrySite=nearest?.siteId;
+    keys.clear();stopNavigation();setMode('constructionEntry');
+  }
   function syncWorkshop(session) {
-    if(session && ['world','construction'].includes(mode)) {
+    if(needsLegacyConstructionWorkshop(session) && ['world','construction'].includes(mode)) {
       const me=session.players?.find(p=>p.playerId===save.playerId);
       if(!me || me.left!=='NONE')return;
       if(workshop?.session.sessionId===session.sessionId){workshop.sync(session);return;}
@@ -681,7 +695,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       workshop=new CoopWorkshop({session,myId:save.playerId,look:S.look,
         peerLook:id=>[...others.list.values()].find(p=>p.vk===`player:${id}`)?.look,send:m=>net.send(m)});
       coop.inside=true;setMode('construction');canvas.focus({preventScroll:true});
-    } else if(!session && workshop) {
+    } else if(!needsLegacyConstructionWorkshop(session) && workshop) {
       workshop.dispose();workshop=null;coop.inside=false;keys.clear();
       if(mode==='construction'){setMode('world');snapCamera();}
     }
@@ -825,7 +839,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } catch { /* 배지는 다음에 다시 */ }
   }
   function myPlace() {
-    if (mode === 'construction') return 'mini:construction';
+    if (mode === 'construction' || mode === 'constructionSolo') return 'mini:construction';
     if (mode === 'interior') return interiorPlace();
     if (mode === 'mini') return `mini:${miniEntry?.game || 'game'}`;
     if (trainRide && world.railway?.boarded !== false) return 'train'; // 승강장에서 기다리는 동안은 섬에 보임
@@ -1015,8 +1029,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
+    if(m!=='constructionSolo'){constructionSolo?.invalidate();ui.set({constructionSolo:null});}
     ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, bag: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null, guestbook: null, storyMapTutorial: null });
-    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction'; // 섬 밖 장면은 지평선이 안 휨
+    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
@@ -1139,6 +1154,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
+    if (mode === 'constructionSolo') return;
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
@@ -1582,6 +1598,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사') && !tierLocked('FARMING')) farm.interact(nearest); return; }
+    if (nearest.kind === 'coop') { if (!storyLocked('MINIGAMES', '건설 게임') && !tierLocked('COOP_BUILD')) chooseConstruction(); return; }
     if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
     if (nearest.kind === 'licenseTest') { void licenseRun.begin(); return; }
     if (nearest.kind === 'dialog') {
@@ -4189,6 +4206,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- React가 부르는 함수들 ----------
   const api = {
     // 🏗️ 협동 건설 퀘스트 창 버튼
+    constructionSoloStart:enterConstructionSolo,
+    constructionChoose:async choice=>{
+      if(mode!=='constructionEntry')return;
+      const siteId=constructionEntrySite;constructionEntrySite=null;setMode('world');keys.clear();
+      if(choice==='solo')return enterConstructionSolo();
+      if(choice==='team'&&siteId)return coop.interact({kind:'coop',siteId,team:true});
+      canvas.focus({preventScroll:true});
+    },
+    constructionSoloFinish:state=>constructionSolo.finish(state),
+    constructionSoloReplay:async()=>{try{return await constructionSolo.start(true);}catch(e){toast(e.message);return false;}},
+    constructionSoloClose:()=>constructionSolo.close(),
     coopReady: (on) => coop.ready(on),
     farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장 빌딩 밭 모형에도
     farmSeed: () => farm.seed, // 빈 칸 E 로 계속 심을 씨앗 (고르기 창 · 폰 농장 앱에서 바꿈)
@@ -5466,7 +5494,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
       offBgmDuck(); bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
-      workshop?.dispose();
+      workshop?.dispose();constructionSolo?.invalidate();
       seaFishing.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
