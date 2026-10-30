@@ -14,5 +14,5 @@ export function appendBattleResultArt(panel,telemetry,artFor){
  const section=document.createElement('section');section.className='battle-result-guns';const title=document.createElement('h3');title.textContent='이번 판, 내 총';section.append(title);
  for(const gun of guns){const card=document.createElement('figure'),caption=document.createElement('figcaption');caption.textContent=battleCategory(gun.category).name+' · '+['power','reload','stable'].map((kind,i)=>['위력','장전','안정'][i]+' '+(gun.mods?.[kind]||0)).join(' / ');card.append(gunArtCanvas(artFor(gun.category),gun.category),caption);section.append(card);}
  const stats=document.createElement('p');stats.textContent=(telemetry.categories||[]).map(c=>`${battleCategory(c.category).name} · 발사 ${c.shots} / 피해 ${Math.round(c.damage)} / 처치 ${c.kills}`).join('  ·  ');section.append(stats);
- const upgrades=document.createElement('p');upgrades.textContent=telemetry.upgrades?.length?'강화 기록 · '+telemetry.upgrades.map(u=>`${u.at.toFixed(0)}초 ${battleCategory(u.category).name} ${ {power:'위력',reload:'장전',stable:'안정'}[u.kind]} ${u.level}`).join(' → '):'이번 판에는 총을 강화하지 않았어요.';section.append(upgrades);panel.append(section);
+ panel.append(section);
 }

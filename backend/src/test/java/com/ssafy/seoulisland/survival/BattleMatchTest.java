@@ -27,7 +27,7 @@ class BattleMatchTest {
     @Test void emptyStartHasNoWeaponAmmoHealingOrChipAndIndependentFirstLoot(){
         var r=room();assertThat(r.phase).isEqualTo("playing");assertThat(r.scale).isEqualTo(.75);
         for(var p:r.players.values()){
-            assertThat(p.gun()).isNull();assertThat(p.ammo.values()).allMatch(v->v==0);assertThat(p.heals).isZero();assertThat(p.chips).isZero();
+            assertThat(p.gun()).isNull();assertThat(p.ammo.values()).allMatch(v->v==0);assertThat(p.heals).isZero();
             assertThat(r.loot).anyMatch(i->i.type.equals("gun")&&Math.hypot(i.x-p.x,i.z-p.z)<=12);
         }
         assertThat(r.players.values().stream().map(p->List.of(p.x,p.z)).distinct().count()).isEqualTo(4);
@@ -62,20 +62,11 @@ class BattleMatchTest {
         p.hp=50;p.heals=1;r.action(p.id,"heal",-1,"","",r.lastStep);r.input(p.id,1,1,0,0,0,false,r.lastStep);advance(r,3_100);
         assertThat(p.hp).isEqualTo(50);assertThat(p.heals).isEqualTo(1);
     }
-    @Test void switchingInvalidatesUpgradeTokenAndAutomaticApplyConsumesOneChip(){
-        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.guns[1]=new BattleMatch.Gun("rifle");p.chips=2;
-        r.action(p.id,"upgradeOpen",-1,"","",r.lastStep);String old=p.upgradeToken;
-        r.action(p.id,"slot",1,"","",r.lastStep);
-        assertThatThrownBy(()->r.action(p.id,"upgrade",-1,old,"power",r.lastStep)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(p.chips).isEqualTo(2);assertThat(p.guns[0].mods).isEmpty();
-        r.action(p.id,"upgradeOpen",-1,"","",r.lastStep);advance(r,8_050);
-        assertThat(p.chips).isEqualTo(1);assertThat(p.guns[1].mods).containsEntry("power",1);assertThat(p.upgradeToken).isNull();
-    }
-    @Test void twoModSlotsAndLevelCapDoNotOfferIllegalThirdMod(){
-        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.gun().mods.put("power",2);p.gun().mods.put("stable",1);p.chips=1;
-        r.openUpgrade(p,r.lastStep);assertThat(p.choices).containsExactly("stable");
-        r.choose(p,p.upgradeToken,"stable",r.lastStep);assertThat(p.gun().mods).containsEntry("stable",2);
-        p.chips=1;assertThatThrownBy(()->r.openUpgrade(p,r.lastStep)).isInstanceOf(IllegalArgumentException.class);assertThat(p.chips).isEqualTo(1);
+    @Test void upgradeActionsAndChipLootAreRemoved(){
+        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");
+        assertThatThrownBy(()->r.action(p.id,"upgradeOpen",-1,"","",r.lastStep)).hasMessageContaining("알 수 없는 조작");
+        assertThatThrownBy(()->r.action(p.id,"upgrade",-1,"old","power",r.lastStep)).hasMessageContaining("알 수 없는 조작");
+        assertThat(r.loot).noneMatch(item->item.type.equals("chip"));assertThat(p.gun().mods).isEmpty();
     }
     @Test void sequenceRejectsReplayAndLateInputExpires(){
         var r=room();var p=first(r);double x=p.x;r.input(p.id,4,1,0,0,0,false,r.lastStep);r.input(p.id,3,-1,0,0,0,false,r.lastStep);
