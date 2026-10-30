@@ -21,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
@@ -186,35 +187,39 @@ class SessionRecorderTest {
     @Test
     @DisplayName("누적 플레이 시간: 1분 안에 다시 더하지 않음 · 접속 전 시간은 세지 않음 · 새 창으로 바꿔도 겹치지 않음 · 나가면 남은 시간까지 · /me 에 보임")
     void 누적_플레이_시간() throws Exception {
-        AdminFixtures.Who me = new AdminFixtures(new ApiClient(port), jdbc).member();
-        String sql = "SELECT play_seconds FROM players WHERE id = ?";
-        assertThat(jdbc.queryForObject(sql, Long.class, me.playerId())).isZero();
-        open(me.cookie(), Map.of("t", "hello", "look", Map.of(), "x", 0, "z", 0, "pl", "world"));
-        flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ?", me.playerId(), 1);
-        Thread.sleep(2_200);
+        // 전체 테스트 도중 minute()가 먼저 집계하면 60초 중복 방지로 수동 집계가 생략된다.
+        // 운영 스케줄러는 그대로 두고 이 테스트의 수동 집계 시나리오만 같은 잠금으로 보호한다.
+        synchronized (java.util.Objects.requireNonNull(ReflectionTestUtils.getField(recorder, "writing"))) {
+            AdminFixtures.Who me = new AdminFixtures(new ApiClient(port), jdbc).member();
+            String sql = "SELECT play_seconds FROM players WHERE id = ?";
+            assertThat(jdbc.queryForObject(sql, Long.class, me.playerId())).isZero();
+            open(me.cookie(), Map.of("t", "hello", "look", Map.of(), "x", 0, "z", 0, "pl", "world"));
+            flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ?", me.playerId(), 1);
+            Thread.sleep(2_200);
 
-        recorder.creditPlaying();
-        long first = jdbc.queryForObject(sql, Long.class, me.playerId());
-        assertThat(first).as("접속한 지 2초쯤").isBetween(2L, 5L);
-        recorder.creditPlaying();
-        assertThat(jdbc.queryForObject(sql, Long.class, me.playerId())).as("1분 안에 다시 더하지 않음").isEqualTo(first);
+            recorder.creditPlaying();
+            long first = jdbc.queryForObject(sql, Long.class, me.playerId());
+            assertThat(first).as("접속한 지 2초쯤").isBetween(2L, 5L);
+            recorder.creditPlaying();
+            assertThat(jdbc.queryForObject(sql, Long.class, me.playerId())).as("1분 안에 다시 더하지 않음").isEqualTo(first);
 
-        // 마지막으로 더한 지 오래됐어도 이번 접속 전 시간은 세지 않음 (재접속 · 서버 재시작 때 부풀지 않게)
-        jdbc.update("UPDATE players SET play_credited_at = now() - interval '10 minutes' WHERE id = ?", me.playerId());
-        recorder.creditPlaying();
-        long second = jdbc.queryForObject(sql, Long.class, me.playerId());
-        assertThat(second - first).isBetween(2L, 6L);
+            // 마지막으로 더한 지 오래됐어도 이번 접속 전 시간은 세지 않음 (재접속 · 서버 재시작 때 부풀지 않게)
+            jdbc.update("UPDATE players SET play_credited_at = now() - interval '10 minutes' WHERE id = ?", me.playerId());
+            recorder.creditPlaying();
+            long second = jdbc.queryForObject(sql, Long.class, me.playerId());
+            assertThat(second - first).isBetween(2L, 6L);
 
-        // 같은 회원이 새 창을 열면 예전 창은 끊김 (새로고침 · 다른 탭) → 이어서 새 창이 셈, 겹쳐 더하지 않음
-        WebSocketSession b = open(me.cookie(), Map.of("t", "hello", "look", Map.of(), "x", 0, "z", 0, "pl", "world"));
-        flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ?", me.playerId(), 2);
-        Thread.sleep(1_200);
-        b.close();
-        flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ? AND ended_at IS NOT NULL", me.playerId(), 2);
-        long last = jdbc.queryForObject(sql, Long.class, me.playerId());
-        assertThat(last - second).as("새 창에서 논 1초 남짓만 더해짐").isBetween(1L, 4L);
+            // 같은 회원이 새 창을 열면 예전 창은 끊김 (새로고침 · 다른 탭) → 이어서 새 창이 셈, 겹쳐 더하지 않음
+            WebSocketSession b = open(me.cookie(), Map.of("t", "hello", "look", Map.of(), "x", 0, "z", 0, "pl", "world"));
+            flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ?", me.playerId(), 2);
+            Thread.sleep(1_200);
+            b.close();
+            flushUntil("SELECT count(*) FROM play_sessions WHERE player_id = ? AND ended_at IS NOT NULL", me.playerId(), 2);
+            long last = jdbc.queryForObject(sql, Long.class, me.playerId());
+            assertThat(last - second).as("새 창에서 논 1초 남짓만 더해짐").isBetween(1L, 4L);
 
-        Object playSeconds = ((Map<?, ?>) new ApiClient(port).send("GET", "/api/v1/me", null, me.cookie()).body().get("player")).get("playSeconds");
-        assertThat(((Number) playSeconds).longValue()).isEqualTo(last);
+            Object playSeconds = ((Map<?, ?>) new ApiClient(port).send("GET", "/api/v1/me", null, me.cookie()).body().get("player")).get("playSeconds");
+            assertThat(((Number) playSeconds).longValue()).isEqualTo(last);
+        }
     }
 }

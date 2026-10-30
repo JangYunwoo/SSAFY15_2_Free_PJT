@@ -19,11 +19,14 @@ try{
   await page.evaluate(()=>multiplayerUI.entry({canResume:false,rooms:[{id:'one',name:'친구와 한 판',count:4,capacity:8,lobbyMode:'custom'},{id:'two',name:'가볍게 한 판',count:3,capacity:8,lobbyMode:'queue'}]}));
   check('original whole-card quick match contains the loaded mascot',await page.locator('button[data-request=quick] .battle-multi-mascot').evaluate(img=>img.complete&&img.naturalWidth>0));
   check('quick match card has no nested controls',await page.locator('button[data-request=quick] button').count()===0);
+  check('quick match gets initial focus',await page.locator('[data-request=quick]').evaluate(node=>document.activeElement===node));
+  check('pregame aim mode defaults to click toggle',await page.getByRole('radio',{name:/한 번 클릭/}).isChecked());
+  await page.getByRole('radio',{name:/누르는 동안/}).check();
+  check('pregame aim mode changes before matchmaking',await page.evaluate(()=>multiplayerUI.events.some(e=>e[0]==='aimMode'&&e[1]==='hold')));
   check('quick card copy has readable brown text',await page.locator('.battle-multi-quick-copy strong').evaluate(node=>getComputedStyle(node).color==='rgb(93, 61, 28)'));
   await page.locator('[data-request=quick]').hover();
   check('hover preserves readable brown quick card copy',await page.locator('.battle-multi-quick-copy strong').evaluate(node=>getComputedStyle(node).color==='rgb(93, 61, 28)'));
   await page.mouse.move(0,0);
-  check('quick match gets initial focus',await page.locator('[data-request=quick]').evaluate(node=>document.activeElement===node));
   await page.evaluate(()=>{multiplayerUI.view.callbacks.onTutorial=()=>multiplayerUI.events.push(['tutorial']);multiplayerUI.view.callbacks.onAimCoach=()=>multiplayerUI.events.push(['aim-coach']);multiplayerUI.view.mount('refresh','refresh');multiplayerUI.entry();});
   for(const key of ['tutorial','aim-coach']){await page.locator(`[data-request="${key}"]`).click();check(key+' entry invokes current callback',await page.evaluate(key=>multiplayerUI.events.filter(e=>e[0]===key).length===1,key));}
   for(const [name,event,scope] of [['총 제작','back','게임 화면'],['연습','training','게임 화면'],['경기 기록','history','게임 화면'],['설정','settings','게임 설정과 나가기'],['동글스울으로','exit','게임 설정과 나가기']]){
@@ -111,6 +114,7 @@ try{
   check('many long room names remain within a short viewport',await page.locator('.battle-multiplayer-entry').evaluate(root=>root.scrollWidth<=root.clientWidth+1&&root.scrollHeight>root.clientHeight));
   await page.locator('[data-request=open-join]').focus();check('invite below many rooms remains reachable by focus',await page.locator('[data-request=open-join]').evaluate(node=>{const b=node.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight;}));
   await page.evaluate(()=>multiplayerUI.lobby());
+  check('lobby keeps the selected aim mode visible',await page.getByRole('radio',{name:/누르는 동안/}).isChecked());
   await page.setViewportSize({width:1280,height:720});await page.evaluate(()=>multiplayerUI.view.root.style.setProperty('--battle-multi-scale',1));
   check('four joined residents have real portrait canvases',await page.locator('canvas.battle-multi-avatar').count()===4);
   check('resident face updates reuse its canvas and preserve other faces',await page.evaluate(()=>{const rows=[...multiplayerUI.view.playerRows.values()],canvases=rows.map(row=>row.avatar),before=canvases.map(canvas=>canvas.toDataURL());multiplayerUI.room.players[0].look={...multiplayerUI.room.players[0].look,hair:'#2467c4',hairStyle:'long'};multiplayerUI.update();return rows.every((row,i)=>row.avatar===canvases[i])&&canvases[0].toDataURL()!==before[0]&&canvases.slice(1).every((canvas,i)=>canvas.toDataURL()===before[i+1]);}));

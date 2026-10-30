@@ -18,8 +18,15 @@ test('an imported source change selects its test without selecting the full core
   assert.ok(selected.length < testFiles('core').length);
 });
 
-test('unknown production changes fail safe to the full requested suite', () => {
-  assert.equal(relatedTests(['frontend/src/game/minigames/battleNew.js'], 'battle').length, testFiles('battle').length);
+test('unknown production changes do not expand to the full requested suite', () => {
+  assert.equal(relatedTests(['frontend/src/game/minigames/battleNew.js'], 'battle').length, 0);
+});
+
+test('shared catalog changes select only tests that depend on that catalog', () => {
+  const selected = relatedTests(['shared/customization.json'], 'core');
+  assert.ok(selected.some((path) => path.endsWith('wearSlots.test.js')));
+  assert.ok(selected.length > 0);
+  assert.ok(selected.length < testFiles('core').length);
 });
 
 test('a battle-only change limits core coverage to tests that import its integration path', () => {
@@ -31,4 +38,9 @@ test('a battle-only change limits core coverage to tests that import its integra
 test('dependency scanning includes source files referenced through relative URLs', () => {
   const testPath = testFiles('core').find((path) => path.endsWith('vehicle-soft-obstacles.regression-1.test.js'));
   assert.ok([...localDependencies(testPath)].some((path) => path.endsWith('src\\game\\railway.js') || path.endsWith('src/game/railway.js')));
+});
+
+test('selector or CI changes run only the selector tests instead of the full suite', () => {
+  const selected = relatedTests(['frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'], 'all');
+  assert.deepEqual(selected.map((path) => basename(path)), ['test-selection.test.js']);
 });

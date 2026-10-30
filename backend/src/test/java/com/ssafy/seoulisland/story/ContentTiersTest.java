@@ -75,7 +75,7 @@ class ContentTiersTest {
         assertThat(ContentTiers.TASTE_CONTENT).containsExactlyInAnyOrder("soccer", "duckboat");
         assertThat(ContentTiers.tasteable("soccer")).isTrue();
         // C급은 처음부터 열림 · 멀티 방 · 카트 방 · 레이싱 · 농사 · 카지노 · 협동 공사 · 서바이벌은 맛보기 없음 (잠기면 잠김)
-        for (String code : new String[] {"fruit", "kart", "soccermulti", "duckboatmulti", "RACING", "FARMING", "CASINO", "COOP_BUILD", "battleroyale", "survival", "survivalcoop", null})
+        for (String code : new String[] {"fruit", "kart", "soccermulti", "duckboatmulti", "RACING", "FARMING", "CASINO", "COOP_BUILD", "construction", "battleroyale", "survival", "survivalcoop", null})
             assertThat(ContentTiers.tasteable(code)).as(String.valueOf(code)).isFalse();
     }
 

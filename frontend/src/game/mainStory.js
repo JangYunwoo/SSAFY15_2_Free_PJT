@@ -46,8 +46,7 @@ const COPY = {
   TALK_WITH_AI_NPC: '김싸피에게 말을 걸고(E), 대화창 아래 입력칸에 아무 질문이나 써서 [말하기]를 눌러 봐. 김싸피가 직접 대답해 주면 완료야!',
   BUILD_NPC_AFFECTION: '주민 부탁을 하나 완료해 친밀도를 쌓아 봐.',
   TRY_TEAM_SPORT: '집들이 전에 한강 오리배 선착장에서 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없어도 봇과 달린 결과를 인정해 줄게.',
-  CREATE_2D_DESIGN: '홍대 코인노래방 레미가 이번엔 진짜 작품을 보고 싶대. 창작 캔버스에 자동차나 가구를 그려 첫 디자인을 제출해 보자.',
-  AI_3D_TRANSFORM: '레미가 섬 공방에서 만드는 동안 기다려 달래. 제출한 그림의 AI 3D 작품 생성 진행 상태를 확인해 보자.',
+  AI_3D_TRANSFORM: '창작 캔버스에 자동차나 가구를 그리고 제출해 AI 3D 작품으로 완성해 보자. 이미 제출했다면 생성 진행 상태를 확인하면 돼.',
   USE_CREATION: '부릉도 완성작이 궁금하대. AI가 3D로 만든 작품을 저장한 뒤 직접 장착하거나 집에 배치해 보자.',
   FULFILL_NPC_COMMISSION: '레미가 노래방 간판 옆에 둘 작품을 부탁했어. 새 주민 부탁을 하나 완료해 창작 경험을 증명해 보자.',
   COMBINE_CLUES: '다섯 보물의 단서를 조합하면 마지막 명소가 드러나.',
@@ -111,7 +110,6 @@ const STEP_META = {
   TALK_WITH_AI_NPC: ['김싸피에게 직접 질문하기', COPY.TALK_WITH_AI_NPC],
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   TRY_TEAM_SPORT: ['한강에서 오리배 한 판 완주하기', COPY.TRY_TEAM_SPORT],
-  CREATE_2D_DESIGN: ['첫 2D 창작 그림 완성하기', COPY.CREATE_2D_DESIGN],
   AI_3D_TRANSFORM: ['내 그림을 AI 3D 작품으로 완성하기', COPY.AI_3D_TRANSFORM],
   USE_CREATION: ['AI가 만든 3D 작품 직접 사용하기', COPY.USE_CREATION],
   FULFILL_NPC_COMMISSION: ['창작자 주민 의뢰 완료하기', COPY.FULFILL_NPC_COMMISSION],
@@ -133,7 +131,7 @@ const CHAPTER_TASKS = {
   2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사'], ['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매']],
   3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '자동차 매장에서 선물 받기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
-  5: [['CREATE_2D_DESIGN', '2D 그림 완성'], ['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
+  5: [['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['CLUE_JAMSIL', '석촌호수 러버덕 보기'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
 };
 

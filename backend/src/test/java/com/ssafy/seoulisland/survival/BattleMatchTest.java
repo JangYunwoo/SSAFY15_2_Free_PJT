@@ -42,9 +42,9 @@ class BattleMatchTest {
     }
     @Test void dropPickupPreservesGunStateWithoutManufacturingAmmo(){
         var r=room();var p=first(r);var item=r.loot.stream().filter(i->i.type.equals("gun")&&i.category.equals("pistol")).findFirst().orElseThrow();
-        pick(r,p,item);var gun=p.gun();gun.magazine=3;gun.mods.put("power",1);int before=p.ammo.get("pistol");
+        pick(r,p,item);var gun=p.gun();gun.magazine=3;int before=p.ammo.get("pistol");
         r.action(p.id,"drop",-1,"","",r.lastStep);var dropped=r.loot.stream().filter(i->i.gun==gun).findFirst().orElseThrow();
-        pick(r,p,dropped);assertThat(p.gun()).isSameAs(gun);assertThat(gun.magazine).isEqualTo(3);assertThat(gun.mods).containsEntry("power",1);assertThat(p.ammo.get("pistol")).isEqualTo(before);
+        pick(r,p,dropped);assertThat(p.gun()).isSameAs(gun);assertThat(gun.magazine).isEqualTo(3);assertThat(p.ammo.get("pistol")).isEqualTo(before);
     }
     @Test void twoConcurrentPickupsHaveExactlyOneOwner() throws Exception {
         var r=room();var ps=new ArrayList<>(r.players.values());var item=r.loot.stream().filter(i->i.type.equals("gun")).findFirst().orElseThrow();
@@ -66,7 +66,8 @@ class BattleMatchTest {
         var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");
         assertThatThrownBy(()->r.action(p.id,"upgradeOpen",-1,"","",r.lastStep)).hasMessageContaining("알 수 없는 조작");
         assertThatThrownBy(()->r.action(p.id,"upgrade",-1,"old","power",r.lastStep)).hasMessageContaining("알 수 없는 조작");
-        assertThat(r.loot).noneMatch(item->item.type.equals("chip"));assertThat(p.gun().mods).isEmpty();
+        assertThat(r.loot).noneMatch(item->item.type.equals("chip"));
+        assertThat(new JsonMapper().valueToTree(p.gun().view()).has("mods")).isFalse();
     }
     @Test void sequenceRejectsReplayAndLateInputExpires(){
         var r=room();var p=first(r);double x=p.x;r.input(p.id,4,1,0,0,0,false,r.lastStep);r.input(p.id,3,-1,0,0,0,false,r.lastStep);

@@ -153,7 +153,8 @@ public class GameXpService {
             OffsetDateTime dayStart = LocalDate.ofInstant(now, KST).atStartOfDay(KST).toOffsetDateTime();
             int today = db.sql("SELECT COALESCE(SUM(xp), 0) FROM game_xp_grants WHERE player_id=? AND game_id=? AND created_at >= ?")
                     .params(a.playerId(), gameId, dayStart).query(Integer.class).single();
-            if (today >= DAILY_SOFT_CAP) {
+            // 건설은 완공 5~7판 성장에 맞춰 조정했으므로 같은 날 플레이해도 감산하지 않는다.
+            if (today >= DAILY_SOFT_CAP && !"construction".equals(gameId)) {
                 xp = Math.max(1, xp / 2);
                 reason = "daily_soft_cap";
             }

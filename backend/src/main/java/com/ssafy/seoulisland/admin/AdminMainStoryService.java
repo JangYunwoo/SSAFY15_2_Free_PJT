@@ -20,7 +20,7 @@ public class AdminMainStoryService {
             2, "TRY_DELIVERY",
             3, "FARM_HARVEST",
             4, "CONSULT_REALTOR",
-            5, "CREATE_2D_DESIGN",
+            5, "AI_3D_TRANSFORM",
             6, "COMBINE_CLUES");
 
     private final JdbcClient db;

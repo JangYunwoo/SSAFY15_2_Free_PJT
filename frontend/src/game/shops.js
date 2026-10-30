@@ -255,6 +255,11 @@ export const SHOP_BUILDERS = {
     const s = l.scale || 1;
     const it = { x: l.x, z: l.z + (porch + 0.7) * s, r: 1.5, label: '동글스울 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + (porch + 0.7) * s + 0.8] };
     world.interactables.push(it);
+    // 첫 튜토리얼 로또 장면: 현관을 비스듬히 바라보는 카메라 앞의 벚나무를 비움.
+    (world.viewClear ||= []).push(
+      { x: it.x - 2.2, z: it.z + 5.2, r: 3 },
+      { x: it.x - 1.2, z: it.z + 3.6, r: 2.5 },
+    );
     world.shopDoors = world.shopDoors || {};
     world.shopDoors.bank = it;
     // 모델을 받기 전(또는 못 받았을 때) 보이는 자리 건물: 같은 크기의 돌 상자 + 지붕

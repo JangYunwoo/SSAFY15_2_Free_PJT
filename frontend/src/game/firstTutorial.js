@@ -101,13 +101,9 @@ export class TutorialDirector {
   get progress() { return this.cur ? clamp01(this.t / this.cur.secs) : 0; }
   get ready() { return !!this.cur && this.t >= this.cur.secs; }
   get textReady() { return !!this.cur && this.lineShown >= this.cur.line.length; }
-  skipShot() {
-    if (!this.cur) return;
-    this.t = Math.max(0, this.cur.secs - 1e-6);
-    this.lineShown = this.cur.line.length;
-  }
+  revealLine() { if (this.cur) this.lineShown = this.cur.line.length; }
   advance() {
-    if (!this.ready || !this.textReady) return false;
+    if (!this.textReady) return false;
     this.i++;
     if (this.i >= this.shots.length) { this.cur = null; return true; }
     this.setup();

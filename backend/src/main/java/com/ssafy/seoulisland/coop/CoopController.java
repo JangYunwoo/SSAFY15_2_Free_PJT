@@ -42,6 +42,7 @@ public class CoopController {
     record Ready(Boolean ready) {
     }
     record Shift(Integer minutes) {}
+    record Join(Boolean team) {}
 
     @GetMapping("/sites")
     Map<String, List<Map<String, Object>>> sites() {
@@ -55,8 +56,11 @@ public class CoopController {
     }
 
     @PostMapping("/sites/{siteId}/join")
-    Map<String, Object> join(@CurrentPlayer PlayerPrincipal me, @PathVariable String siteId) {
-        return coop.join(me.playerId(), me.nickname(), siteId,1);
+    Map<String, Object> join(@CurrentPlayer PlayerPrincipal me, @PathVariable String siteId,
+            @RequestBody(required = false) Join body) {
+        return body != null && Boolean.TRUE.equals(body.team())
+                ? coop.joinTeam(me.playerId(), me.nickname(), siteId)
+                : coop.join(me.playerId(), me.nickname(), siteId,1);
     }
 
     @PostMapping("/shift")

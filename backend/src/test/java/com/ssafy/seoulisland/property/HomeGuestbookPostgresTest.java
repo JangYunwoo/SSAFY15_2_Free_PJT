@@ -115,6 +115,15 @@ class HomeGuestbookPostgresTest {
         var theirs = guestbook.view(guest.player, home, null);
         assertThat(theirs.get("mine")).isEqualTo(false);
         assertThat(theirs.get("remaining")).isEqualTo(0);
+
+        Who other = member(0);
+        positions.put(other.player, h[0], h[1] + 3);
+        guestbook.post(other.player, home, "저도 놀러 왔어요");
+        var others = guestbook.view(other.player, home, null);
+        assertThat(others.get("items").toString()).as("손님도 다른 사람이 남긴 방명록까지 봄")
+                .contains("저도 놀러 왔어요", "집이 정말 예뻐요", "또 올게요", "세 번째");
+        assertThat(others.get("remaining")).isEqualTo(2);
+        assertThat(guestbook.view(guest.player, home, null).get("items").toString()).contains("저도 놀러 왔어요");
         assertThat(code(() -> guestbook.view(guest.player, UUID.randomUUID(), null))).isEqualTo("HOME_NOT_FOUND");
     }
 

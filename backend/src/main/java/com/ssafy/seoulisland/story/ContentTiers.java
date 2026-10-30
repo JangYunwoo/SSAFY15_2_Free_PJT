@@ -130,7 +130,8 @@ public final class ContentTiers {
     private static List<String> tasteableSoloGames() {
         List<String> ids = new ArrayList<>();
         GameCatalog.all().values().forEach(game -> {
-            if (game.solo() && game.tier() != null && game.tier() != ContentTier.C) ids.add(game.id());
+            // 싱글 건설은 공사장 대기실에서 시작하며 맛보기 진입·결과 화면을 지원하지 않는다.
+            if (game.solo() && !"construction".equals(game.id()) && game.tier() != null && game.tier() != ContentTier.C) ids.add(game.id());
         });
         return List.copyOf(ids);
     }

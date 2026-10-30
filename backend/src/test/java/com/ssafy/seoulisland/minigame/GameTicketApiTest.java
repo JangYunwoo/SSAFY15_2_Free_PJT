@@ -155,6 +155,65 @@ class GameTicketApiTest {
         return db.sql("SELECT coin_balance FROM players WHERE id=?").param(me.id()).query(Long.class).single();
     }
 
+    @Test
+    void constructionCompletesAwardsAndReplaysOnce() throws Exception {
+        UUID ticket=start("construction", "KEYBOARD");
+        age(ticket,100);
+        var body=Map.of("ticketId",ticket,"score",415,"construction",Map.of("perfect",10,"good",3,"misses",0,"jobs",3));
+        Res result=send("POST","/api/v1/games/construction/results",body,me);
+        assertThat(result.status()).as(result.body().toString()).isEqualTo(200);
+        assertThat(result.body().path("accepted").asBoolean()).isTrue();
+        assertThat(result.body().path("coins").asInt()).isEqualTo(415);
+        assertThat(balance()).isEqualTo(515);
+        Res replay=send("POST","/api/v1/games/construction/results",body,me);
+        assertThat(replay.body().path("reason").asString()).isEqualTo("replay");
+        assertThat(balance()).isEqualTo(515);
+        Res progress=send("GET","/api/v1/me/games/construction/progress",null,me);
+        assertThat(progress.body().path("xp").asInt()).isEqualTo(150);
+        assertThat(progress.body().path("plays").asInt()).isEqualTo(1);
+    }
+
+    @Test void constructionGoodClearsReachMaximumInSevenRunsWithoutDailyReduction() throws Exception {
+        verifyConstructionPace(false,7,700);
+    }
+
+    @Test void constructionPerfectClearsReachMaximumInFiveRuns() throws Exception {
+        verifyConstructionPace(true,5,705);
+    }
+
+    private void verifyConstructionPace(boolean perfect,int clears,int expectedXp) throws Exception {
+        int xp=0;
+        for(int run=1;run<=clears;run++) {
+            int jobs=ConstructionResults.jobs(xp),p=perfect?jobs*3+1:0,g=jobs*4+1-p;
+            var details=new ConstructionResults.Details(p,g,0,jobs);
+            UUID ticket=start("construction","KEYBOARD");age(ticket,100);
+            Res result=send("POST","/api/v1/games/construction/results",Map.of("ticketId",ticket,"score",ConstructionResults.coins(details),"construction",details),me);
+            assertThat(result.body().path("accepted").asBoolean()).as(result.body().toString()).isTrue();
+            xp+=100+p*5;
+            Res progress=send("GET","/api/v1/me/games/construction/progress",null,me);
+            assertThat(progress.body().path("xp").asInt()).isEqualTo(xp);
+            assertThat(progress.body().path("plays").asInt()).isEqualTo(run);
+            if(run==1)assertThat(ConstructionResults.jobs(xp)).isEqualTo(3);
+            if(run==2)assertThat(ConstructionResults.jobs(xp)).isEqualTo(2);
+            if(run<clears)assertThat(ConstructionResults.jobs(xp)).isGreaterThan(1);
+        }
+        assertThat(xp).isEqualTo(expectedXp);
+        assertThat(ConstructionResults.jobs(xp)).isEqualTo(1);
+    }
+
+    @Test
+    void constructionRejectsIncorrectSummaryWithoutCoinsOrMastery() throws Exception {
+        assertThat(send("POST","/api/v1/games/construction/results",Map.of("score",415),me).status()).isEqualTo(400);
+        for(var details:java.util.List.of(Map.of("perfect",10,"good",3,"misses",0,"jobs",3),Map.of("perfect",7,"good",2,"misses",0,"jobs",2))) {
+            UUID ticket=start("construction");age(ticket,100);
+            Res result=send("POST","/api/v1/games/construction/results",Map.of("ticketId",ticket,"score",450,"construction",details),me);
+            assertThat(result.body().path("accepted").asBoolean()).isFalse();
+            assertThat(result.body().path("reason").asString()).isEqualTo("invalid_construction");
+        }
+        assertThat(balance()).isEqualTo(100);
+        assertThat(send("GET","/api/v1/me/games/construction/progress",null,me).body().path("xp").asInt()).isZero();
+    }
+
     double rejected(String game, String reason) {
         var c = meters.find(MinigameService.REJECTED_METRIC).tags("game", game, "reason", reason).counter();
         return c == null ? 0 : c.count();

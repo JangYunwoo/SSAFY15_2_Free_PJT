@@ -1154,6 +1154,48 @@
       "slot": "bag"
     },
     {
+      "id": "tee_heullyeodo_white",
+      "kind": "top",
+      "name": "흘려도 티 안나는 티",
+      "price": 1400,
+      "style": "tee",
+      "colors": [
+        "#f7f7f5",
+        "#f7f7f5"
+      ],
+      "fit": "over",
+      "len": -0.85,
+      "sleeve": "elbow",
+      "png": "top-tee-heullyeodo-white",
+      "slot": "top"
+    },
+    {
+      "id": "bandana_charcoal",
+      "kind": "hat",
+      "name": "차콜 두건",
+      "price": 300,
+      "style": "bandana",
+      "colors": [
+        "#5e5e62",
+        "#45454a"
+      ],
+      "png": "hat-bandana-charcoal",
+      "slot": "hat"
+    },
+    {
+      "id": "sunglasses_orange_mirror",
+      "kind": "acc",
+      "name": "오렌지 미러 스포츠 선글라스",
+      "price": 320,
+      "style": "sportshades",
+      "colors": [
+        "#e8452a",
+        "#ff8a2a"
+      ],
+      "png": "glasses-sport-orange-mirror",
+      "slot": "faceAcc"
+    },
+    {
       "id": "cap_newsboy_mustard",
       "kind": "hat",
       "name": "머스타드 뉴스보이 캡",
@@ -1279,6 +1321,21 @@
         "#ede6d2"
       ],
       "png": "hat-cap-green",
+      "slot": "hat"
+    },
+    {
+      "id": "cap_chimchak_patch",
+      "kind": "hat",
+      "name": "침착 패치 캡",
+      "price": 320,
+      "style": "cap",
+      "colors": [
+        "#8e2018",
+        "#ffffff",
+        "#ffffff"
+      ],
+      "crown": 1.3,
+      "png": "hat-cap-chimchak-burgundy",
       "slot": "hat"
     },
     {
@@ -2250,6 +2307,16 @@
       "kind": "face"
     },
     {
+      "id": "eyes_sleepy_blue",
+      "name": "나른 블루 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "sleepyBlue"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -2445,6 +2512,16 @@
       "slot": "cheekItem",
       "patch": {
         "cheek": "peach"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_soft_pink",
+      "name": "말랑 핑크 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "softPink"
       },
       "price": 250,
       "kind": "face"
