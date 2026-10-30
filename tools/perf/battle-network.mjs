@@ -1,9 +1,12 @@
-const CLIENTS_PER_ROOM = 8;
+const DEFAULT_CLIENTS_PER_ROOM = 8;
 
-export function createBattleNetworkStats(rooms) {
+export function createBattleNetworkStats(rooms, clientsPerRoom = DEFAULT_CLIENTS_PER_ROOM, gameMode = 'solo', teamOnePlayers = 0) {
   return {
     rooms,
-    accounts: rooms * CLIENTS_PER_ROOM,
+    clientsPerRoom,
+    gameMode,
+    teamOnePlayers: gameMode === 'team' ? teamOnePlayers : 0,
+    accounts: rooms * clientsPerRoom,
     created: 0,
     started: 0,
     finished: 0,
@@ -26,9 +29,14 @@ export function createBattleNetworkStats(rooms) {
   };
 }
 
-export function validateBattleNetworkOptions(rooms, visibility) {
+export function validateBattleNetworkOptions(rooms, visibility, clientsPerRoom = DEFAULT_CLIENTS_PER_ROOM, gameMode = 'solo', teamOnePlayers = 0) {
   if (!Number.isInteger(rooms) || rooms < 0 || rooms > 16) throw new Error('--battle-network must be an integer from 0 to 16');
   if (!['public', 'private'].includes(visibility)) throw new Error('--battle-visibility must be public or private');
+  if (!Number.isInteger(clientsPerRoom) || clientsPerRoom < 2 || clientsPerRoom > 8) throw new Error('--battle-players-per-room must be an integer from 2 to 8');
+  if (!['solo', 'team'].includes(gameMode)) throw new Error('--battle-game-mode must be solo or team');
+  if (gameMode === 'team' && (!Number.isInteger(teamOnePlayers) || teamOnePlayers < 1 || teamOnePlayers >= clientsPerRoom)) {
+    throw new Error('--battle-team-one must leave at least one player on each team');
+  }
 }
 
 export function battleNetworkInput(seq, now) {
@@ -53,11 +61,15 @@ function recordFailure(stats, key) {
  */
 export async function runBattleNetworkRoom({
   index, users, api, wsBase, running, invalidate, stats,
+  gameMode = 'solo', teamOnePlayers = 0,
   socketFactory = (url, options) => new WebSocket(url, options),
   now = () => Date.now(), setEvery = setInterval, clearEvery = clearInterval,
 }) {
-  if (users.length !== CLIENTS_PER_ROOM || new Set(users.map((u) => u.cookie)).size !== CLIENTS_PER_ROOM) {
-    throw new Error('battle network room requires eight unique authenticated users');
+  if (users.length < 2 || users.length > 8 || new Set(users.map((u) => u.cookie)).size !== users.length) {
+    throw new Error('battle network room requires 2 to 8 unique authenticated users');
+  }
+  if (gameMode === 'team' && (teamOnePlayers < 1 || teamOnePlayers >= users.length)) {
+    throw new Error('team battle network room must leave at least one player on each team');
   }
 
   const stop = (reason) => {
@@ -65,7 +77,7 @@ export async function runBattleNetworkRoom({
     invalidate(reason);
   };
   const made = await api('POST', '/api/v1/survival/battle/rooms', users[0].cookie, {
-    mode: 'create', name: `perf-network-${index + 1}`, visibility: users[0].visibility, gameMode: 'solo', look: {},
+    mode: 'create', name: `perf-network-${index + 1}`, visibility: users[0].visibility, gameMode, look: {},
   });
   const roomId = made.json?.id;
   if (!roomId) {
@@ -167,6 +179,7 @@ export async function runBattleNetworkRoom({
       if (closing) { socket.close(); return; }
       client.open = true;
       stats.connectionsOpened++;
+      if (gameMode === 'team' && !send(client, { t: 'team', team: i < teamOnePlayers ? 1 : 2 })) return;
       if (!send(client, { t: 'ready', ready: true })) return;
       client.timer = setEvery(() => {
         if (!running()) { closeAll(); return; }
@@ -232,4 +245,4 @@ export async function runBattleNetworkRoom({
   await Promise.allSettled(members.map((member) => api('POST', `/api/v1/survival/battle/rooms/${roomId}/leave`, member.cookie, {})));
 }
 
-export const BATTLE_NETWORK_CLIENTS_PER_ROOM = CLIENTS_PER_ROOM;
+export const BATTLE_NETWORK_DEFAULT_CLIENTS_PER_ROOM = DEFAULT_CLIENTS_PER_ROOM;
