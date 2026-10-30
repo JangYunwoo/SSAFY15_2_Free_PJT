@@ -1,29 +1,7 @@
-/* Approved U-2 choice tray + tutorial entry and U-1 in-training card. */
+/* Tutorial entry and in-training guidance card. */
 .battle-guidance-safe { position:absolute; inset:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); visibility:hidden; pointer-events:none; }
-.battle-upgrade-u2,.battle-intro-u2,.battle-training-u1 { --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38; --font:'Jua', 'Gothic A1',sans-serif; color:var(--fg); background:var(--panel); font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--font); }
-#miniOverlay>.battle-upgrade-u2 {
-  position:absolute; inset:auto; transform:none; width:min(680px,calc(100% - 28px)); max-height:44dvh;
-  left:50%; top:60%; margin:0; padding:16px; box-sizing:border-box; overflow:auto; overscroll-behavior:contain;
-  border:1px solid var(--line); border-radius:22px; box-shadow:0 5px 18px #6b4f2e24; pointer-events:auto; z-index:10;
-}
-.battle-upgrade-u2 header { margin-bottom:12px; }
-.battle-upgrade-u2 h3 { font:1.1em/1.4 var(--font); color:inherit; margin:0 0 6px; }
-.battle-upgrade-u2 p { font:.8em/1.6 'Gowun Dodum',sans-serif; color:var(--sub); margin:0; }
-.battle-upgrade-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.battle-upgrade-u2[data-guidance-flow=stack] .battle-upgrade-choices { grid-template-columns:1fr; }
-.battle-upgrade-u2[data-guidance-flow=stack] .battle-upgrade-choices>.btn { flex-wrap:wrap; }
-.battle-upgrade-u2[data-guidance-flow=stack] .battle-upgrade-key { flex:0 1 auto; width:1.8em; max-width:100%; min-width:0; box-sizing:border-box; }
-.battle-upgrade-u2[data-guidance-flow=stack] .btn>span:last-child { flex:1 1 6em; max-width:100%; }
-.battle-upgrade-u2 .btn { display:flex; align-items:center; gap:10px; min-width:0; min-height:48px; width:100%; margin:0; padding:12px; border:1px solid var(--line); border-radius:14px; background:#fffdf5; color:var(--fg); font:1em/1.4 var(--font); white-space:normal; text-align:left; }
-.battle-upgrade-u2 .btn:first-child { background:var(--chip); border-color:#bd863c; }
-.battle-upgrade-u2 .btn:hover { background:#ffe5ac; border-color:#a36315; }
-.battle-upgrade-u2 .btn>span:last-child { min-width:0; }
-.battle-upgrade-u2 strong { display:block; font:1em/1.4 var(--font); }
-.battle-upgrade-u2 small { display:block; font:.75em/1.5 'Gowun Dodum',sans-serif; color:var(--sub); margin-top:4px; }
-.battle-upgrade-key { flex:0 0 1.5em; padding:.2em; border:1px solid var(--line); border-radius:9px; background:#fff0cc; text-align:center; font-size:1.1em; }
-.battle-upgrade-u2 .btn.battle-upgrade-fold { justify-content:center; min-height:44px; font-size:.8em; margin-top:12px; padding:10px; background:var(--panel); }
-.battle-upgrade-u2 :is(strong,small,p,button) { overflow-wrap:anywhere; word-break:keep-all; }
-.battle-upgrade-u2 :focus-visible,.battle-training-u1:focus-visible,.battle-intro-u2 :focus-visible { outline:3px solid #9a5d22; outline-offset:3px; }
+.battle-intro-u2,.battle-training-u1 { --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38; --font:'Jua', 'Gothic A1',sans-serif; color:var(--fg); background:var(--panel); font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--font); }
+.battle-training-u1:focus-visible,.battle-intro-u2 :focus-visible { outline:3px solid #9a5d22; outline-offset:3px; }
 /* Override legacy guide anchors; the observer fits the card around the chosen HUD layout. */
 .battle-hud[data-hud-layout] .battle-tutorial-card.battle-training-u1 {
   position:absolute; right:auto; bottom:auto; width:320px; max-height:38dvh; padding:16px;
@@ -40,8 +18,6 @@
 .battle-training-u1 .battle-tutorial-track span { min-width:0; height:12px; border:1px solid #98b293; border-radius:6px; background:#fffdf5; }
 .battle-training-u1 .battle-tutorial-track .is-done { background:#7fcb98; }
 .battle-training-u1 .battle-tutorial-track .is-current { border:2px solid #ad6a19; background:#ffd780; }
-/* Both panels fit around the HUD; the minimap stays visible during tutorial upgrades. */
-#miniOverlay:has(.battle-upgrade-u2) .is-tutorial :is(.battle-minimap,.battle-zone-label) { visibility:visible; }
 .battle-tutorial-menu.battle-intro-u2 {
   width:min(760px,calc(100% - max(32px,env(safe-area-inset-left),env(safe-area-inset-right)))); max-width:none;
   height:min(850px,calc(100dvh - max(32px,env(safe-area-inset-top),env(safe-area-inset-bottom)))); max-height:none;
@@ -70,8 +46,7 @@
   .battle-intro-u2 h2 { margin:0; font-size:1.4em; }
   .battle-intro-content { padding:16px; }
   .battle-intro-u2>footer { padding:12px 16px; }
-  #miniOverlay>.battle-upgrade-u2 { font-size:calc(16px * var(--battle-guidance-scale,1)); padding:12px; }
   .battle-hud[data-hud-layout] .battle-tutorial-card.battle-training-u1 { font-size:calc(16px * var(--battle-guidance-scale,1)); padding:12px; }
 }
 @media(max-height:600px) { .battle-intro-u2>header { padding:12px 20px; } .battle-intro-u2 .battle-tutorial-eyebrow { display:none; } .battle-intro-u2 h2 { font-size:1.3em; margin:0; } }
-@media(prefers-reduced-motion:reduce) { .battle-intro-u2 *,.battle-upgrade-u2 *,.battle-training-u1 { scroll-behavior:auto; transition:none; } }
+@media(prefers-reduced-motion:reduce) { .battle-intro-u2 *,.battle-training-u1 { scroll-behavior:auto; transition:none; } }

@@ -15,7 +15,7 @@ async function showResult(options={}){
     const r=battleFixture.frame(options.ongoing?'playing':'finished'),me=r.players[0];me.alive=!!options.winner;me.hp=options.winner?100:0;me.placement=options.winner?1:3;me.kills=2;me.damage=180;me.survived=162;
     if(options.winner)for(const p of r.players.slice(1))p.alive=!!options.tie;
     r.elapsed=230;r.practice=!!options.practice;r.resultSaved=options.saved!==false;r.lobbyMode=options.custom?'custom':'quick';
-    if(!options.noTelemetry)r.telemetry={at:162,cause:'combat',firstWeaponAt:12.4,firstCombatAt:28.6,shotsFired:24,shotsHit:10,combatDamageTaken:100,zoneDamageTaken:0,drySeconds:0,loadout:options.empty?[]:[{category:'rifle',mods:{power:1,reload:0,stable:1}},{category:'pistol',mods:{power:0,reload:1,stable:0}}],categories:[{category:'rifle',shots:20,damage:150,kills:2}],upgrades:[{at:42,category:'rifle',kind:'power',level:1}]};
+    if(!options.noTelemetry)r.telemetry={at:162,cause:'combat',firstWeaponAt:12.4,firstCombatAt:28.6,shotsFired:24,shotsHit:10,combatDamageTaken:100,zoneDamageTaken:0,drySeconds:0,loadout:options.empty?[]:[{category:'rifle'},{category:'pistol'}],categories:[{category:'rifle',shots:20,damage:150,kills:2}]};
     if(options.noTelemetry)delete me.survived;
     r.recap={at:162,cause:'combat',entries:[{at:160,cause:'combat',weapon:'rifle',distance:12,damage:15},{at:162,cause:'combat',weapon:'shotgun',distance:3,damage:30}]};
     g.receiveBattle(r);window.roundRoom=r;
@@ -37,7 +37,7 @@ try{
   await result.getByRole('tab',{name:'1. 라이플',exact:true}).press('ArrowRight');
   check('keyboard switches displayed gun',await result.getByRole('tab',{name:'2. 권총',exact:true}).getAttribute('aria-selected')==='true'&&await result.getByRole('img',{name:'이번 판 권총 그림',exact:true}).count()===1);
   await result.getByText('이번 판 플레이 지표',{exact:true}).click();
-  check('optional telemetry retains upgrades and per-category details',/발사 20.*피해 150.*처치 2/s.test(await result.locator('details').last().innerText())&&/강화 기록.*라이플.*위력 1/s.test(await result.locator('details').last().innerText()));
+  check('optional telemetry retains per-category details without upgrade copy',/발사 20.*피해 150.*처치 2/s.test(await result.locator('details').last().innerText())&&!/강화|위력 \d|안정 \d/.test(await result.innerText()));
   await result.getByRole('button',{name:'바로 다음 판',exact:true}).focus();
   await page.evaluate(()=>{window.savedRoundPanel=battleFixture.game.resultPanel;roundRoom.resultSaved=true;for(let i=0;i<20;i++)battleFixture.game.receiveBattle(roundRoom);});
   await page.waitForFunction(()=>document.querySelector('[data-result-state]').textContent==='경기 기록 저장 완료');

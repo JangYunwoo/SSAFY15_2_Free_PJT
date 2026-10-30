@@ -73,12 +73,12 @@
 .battle-damage-status { background: #fff0df; color: #873a24; border-radius: 16px; text-shadow: none; }
 .battle-damage-status.is-zone { background: #e9e5ff; color: #4b4076; }
 .battle-hit-label { color: var(--fg); background: var(--panel); border-radius: 999px; text-shadow: none; }
-.battle-menu,.battle-settings,.battle-tutorial-menu,.battle-upgrade {
+.battle-menu,.battle-settings,.battle-tutorial-menu {
   background: var(--panel); color: var(--fg); font-family: var(--font);
   border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
 }
 .battle-menu-help,.battle-settings p,.battle-settings small,.battle-settings header > span,.battle-setting-row output,.battle-settings-message { color: var(--sub) !important; }
-.battle-menu > .btn,.battle-settings .btn,.battle-tutorial-menu .btn,.battle-upgrade .btn { background: var(--chip); color: var(--fg); border: none; border-radius: 999px; box-shadow: var(--shadow-sm); }
+.battle-menu > .btn,.battle-settings .btn,.battle-tutorial-menu .btn { background: var(--chip); color: var(--fg); border: none; border-radius: 999px; box-shadow: var(--shadow-sm); }
 .battle-menu > .btn:first-of-type,.battle-settings .battle-primary,.battle-tutorial-menu .battle-primary { background: var(--green) !important; color: var(--fg) !important; }
 .battle-key-grid select { background: var(--chip); color: var(--fg); border-color: var(--line); border-radius: 10px; min-height: 44px; }
 .battle-settings details { border-color: var(--line); }

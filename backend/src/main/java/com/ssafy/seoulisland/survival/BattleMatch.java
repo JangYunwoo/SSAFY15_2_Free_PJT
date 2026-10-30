@@ -42,17 +42,16 @@ final class BattleMatch {
         final String id=UUID.randomUUID().toString(),category;
         int magazine;
         int burst;double lastFired=-10;
-        final Map<String,Integer> mods=new LinkedHashMap<>();
         Gun(String category){BattleRules.category(category);this.category=category;magazine=(int)BattleRules.stat(category,"magazine");}
-        double damage(){return BattleRules.stat(category,"damage")*(1+.1*mods.getOrDefault("power",0));}
-        double reload(){return BattleRules.stat(category,"reload")*(1-.1*mods.getOrDefault("reload",0));}
-        double spread(){return BattleRules.stat(category,"spread")*(1-.1*mods.getOrDefault("stable",0));}
+        double damage(){return BattleRules.stat(category,"damage");}
+        double reload(){return BattleRules.stat(category,"reload");}
+        double spread(){return BattleRules.stat(category,"spread");}
         double shotSpread(double now){
             if(!category.equals("rifle"))return spread();
             burst=now-lastFired>BattleRules.stat(category,"burstReset")?1:burst+1;lastFired=now;
             return spread()*Math.min(BattleRules.stat(category,"burstSpreadMax"),1+(burst-1)*BattleRules.stat(category,"burstSpreadGrowth"));
         }
-        Object view(){return map("id",id,"category",category,"magazine",magazine,"mods",new LinkedHashMap<>(mods));}
+        Object view(){return map("id",id,"category",category,"magazine",magazine);}
     }
     record FireAim(double yaw,double pitch) {}
     static final class Fighter {
