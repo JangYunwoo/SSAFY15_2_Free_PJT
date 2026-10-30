@@ -188,11 +188,13 @@ export class Interior {
   buildRoom() {
     const S = this.scene, info = this.info;
     this.buildShell(0, info.floor, info.wall, info.accent);
-    // 간판 (뒷벽 가운데)
-    const t = signTexture(info.title, { w: 160, h: 40, size: 22 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), toonMat({ map: t }));
-    m.position.set(0, 2.85, -this.halfZ - 0.18); S.add(m);
-    this.signMesh = m;
+    // 간판 (뒷벽 가운데) · 집 안에는 걸지 않음
+    if (this.kind !== 'home') {
+      const t = signTexture(info.title, { w: 160, h: 40, size: 22 });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), toonMat({ map: t }));
+      m.position.set(0, 2.85, -this.halfZ - 0.18); S.add(m);
+      this.signMesh = m;
+    }
     // 입구 벽: 겉모습 문·창을 안에서 본 모습 (interiorEntrance.js) · 창턱 꽃 상자는 걷기 막음
     if (this.front) this.colliders.push(...entranceWall(S, { halfX: this.halfX, halfZ: this.halfZ, wall: info.wall, accent: info.accent, front: this.front }));
     if (this.floors > 1) this.buildUpstairs();
@@ -396,12 +398,8 @@ export class Interior {
     // 천장에 행잉 화분 둘 (걷기는 막지 않음)
     for (const x of [-1.6, 1.6]) { const g = makeFurniture(ITEMS.hanging_macrame_planter); g.position.set(x, 0, -0.4); S.add(g); }
   }
-  build_home(owner) {
+  build_home() {
     const S = this.scene;
-    if (owner) {
-      const t = signTexture(this.propertyId ? this.info.title : `${owner}의 집`, { w: 160, h: 40, size: 22 });
-      this.signMesh.material = toonMat({ map: t });
-    }
     // 옷장 (뒷벽 왼쪽) — E: 옷 갈아입기
     // 넓힌 방도 뒷벽 왼쪽 구석 그대로 (1단계: x -3.5 · z -3.1)
     const cx = -this.halfX + 1.1, cz = -this.halfZ + 0.5;
