@@ -10,9 +10,9 @@ test('첫 튜토리얼 컷신: 장면마다 카메라 이동 3~6초 · 전체 �
   assert.ok(shotsSeconds(ARRIVAL_SHOTS) + shotsSeconds(TOUR_SHOTS) <= 90);
 });
 
-test('첫 튜토리얼 장면 순서: 도착 → 인사 → (말 걸기) → 지도 별 · 낚시 · 농사 · 팔기 · 꾸미기 · 로또 · 집 · 수상택시 → 다시 역', () => {
+test('첫 튜토리얼 장면 순서: 도착 → 인사 → (말 걸기) → 지도 별 · 낚시 · 농사 · 팔기 · 꾸미기 · 로또 · 집 · 수상택시 · 폰 택시 · 친구와 사진 → 다시 역', () => {
   assert.deepEqual(ARRIVAL_SHOTS.map((s) => s.id), ['arrive', 'greet']);
-  assert.deepEqual(TOUR_SHOTS.map((s) => s.id), ['hello', 'map', 'fish', 'farm', 'sellFish', 'sellCrop', 'market', 'salon', 'boutique', 'lotto', 'realty', 'loan', 'taxi', 'back']);
+  assert.deepEqual(TOUR_SHOTS.map((s) => s.id), ['hello', 'map', 'fish', 'farm', 'sellFish', 'sellCrop', 'market', 'salon', 'boutique', 'lotto', 'realty', 'loan', 'taxi', 'cab', 'photo', 'back']);
   assert.deepEqual(STEPS, ['ARRIVAL', 'TALK', 'TOUR', 'DONE']); // 서버 TutorialService.STEPS 와 같음
   // 로또 대사는 실제 규칙(매일 오후 5시 · 1등 4,000냥 · 은행에서 받기)과 같게
   const lotto = TOUR_SHOTS.find((s) => s.id === 'lotto').line;
@@ -26,4 +26,19 @@ test('가게 문 앞 바깥 방향: 걸을 수 있는 쪽', () => {
   assert.ok(south.z > 0.9, JSON.stringify(south));
   const west = openSide((x) => x < 0, 0, 0);
   assert.ok(west.x < -0.9, JSON.stringify(west));
+});
+
+test('폰 택시 · 사진 장면: 실제 기능(폰 🚕 택시 앱 · 📷 카메라 앱)을 가리키고, 사진은 화면에만 보여 줌', async () => {
+  const { readFileSync } = await import('node:fs');
+  const cab = TOUR_SHOTS.find((s) => s.id === 'cab'), photo = TOUR_SHOTS.find((s) => s.id === 'photo');
+  assert.match(cab.line, /폰/); assert.match(cab.line, /택시/);
+  assert.match(photo.line, /사진/); assert.match(photo.line, /추억/);
+  const phone = readFileSync(new URL('../src/components/Phone.jsx', import.meta.url), 'utf8');
+  assert.match(phone, /id: 'cab', label: '택시', icon: '🚕'/, '폰에 택시 앱');
+  assert.match(phone, /id: 'camera', label: '카메라', icon: '📷'/, '폰에 카메라 앱');
+  const card = readFileSync(new URL('../src/components/FirstTutorial.jsx', import.meta.url), 'utf8');
+  assert.match(card, /\['🚕', '택시'\]/, '카드 속 택시 앱 아이콘이 폰과 같음');
+  const dir = readFileSync(new URL('../src/game/firstTutorial.js', import.meta.url), 'utf8');
+  assert.match(dir, /this\.snap = this\.env\.capture\?\.\(\)/, '찰칵한 순간 화면');
+  assert.doesNotMatch(dir, /upload|fetch\(|localStorage/, '사진은 저장 · 업로드하지 않음');
 });

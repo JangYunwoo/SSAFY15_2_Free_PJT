@@ -31,6 +31,10 @@ export const TOUR_SHOTS = [
   { id: 'realty', secs: 4, line: '냥을 차곡차곡 모았다면 부동산에서 내 집을 골라 봐.', cut: true },
   { id: 'loan', secs: 4, line: '조금 모자라도 괜찮아. 모자란 만큼은 은행이 빌려줘!', badge: '🏦 대출 → 🏠 내 집', cut: true },
   { id: 'taxi', secs: 5, line: '멀리 갈 땐 선착장에서 수상택시를 타. 물 위 어디든 직접 몰 수 있어.', cut: true },
+  // 폰 택시: 화면에 폰 카드 (택시 앱을 눌러 갈 곳 고르기 · FirstTutorial.jsx PhoneCabCard) · 실제로는 P → 🚕 택시 (또는 T)
+  { id: 'cab', secs: 5, line: '땅 위에선 폰으로 🚕 택시를 불러! 갈 곳만 고르면 바로 데려다줘.', badge: '📱 → 🚕 택시', cut: true },
+  // 추억: 광화문광장 분수 앞에서 친구들과 단체 사진 → 찰칵 → 그 순간 화면이 폴라로이드로 (실제로는 폰 📷 카메라)
+  { id: 'photo', secs: 5, line: '친구들이랑 📷 사진도 찍어 봐. 서울섬에서의 추억이 하나씩 쌓일 거야!', cut: true },
   { id: 'back', secs: 6, line: '자, 이제 네 차례야! 궁금한 게 생기면 언제든 나한테 말 걸어.', cut: true },
 ];
 export const STEPS = ['ARRIVAL', 'TALK', 'TOUR', 'DONE'];
