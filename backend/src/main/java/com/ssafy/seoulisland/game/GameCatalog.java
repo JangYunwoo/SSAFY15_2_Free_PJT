@@ -77,7 +77,7 @@ public final class GameCatalog {
         solo("feed", "동물 먹이 주기", ContentTier.C, 3, 40, 40);
         add("kart", "면허시험장 카트", ContentTier.B);
         solo("karaoke", "코인노래방", ContentTier.C, 3, 25, 20);
-        solo("guide", "명동 길 안내", ContentTier.C, 3, 30, 40);
+        solo("guide", "광장 안내소 길 안내", ContentTier.C, 3, 30, 40);
         solo("parade", "지구촌 축제 퍼레이드", ContentTier.C, 3, 20, 40);
         solo("flight", "DS1017 비행기 조종", ContentTier.C, 3, 10, 160);
         solo("fashion", "성수동 스트리트 스냅", ContentTier.C, 3, 25, 50);
@@ -88,6 +88,7 @@ public final class GameCatalog {
         solo("factory", "가산 로봇 공장", ContentTier.C, 3, 30, 40);
         solo("garden", "서울식물원 물 주기", ContentTier.C, 3, 30, 40);
         solo("stairs", "63빌딩 무한의 계단", ContentTier.C, 3, 10, 240);
+        GAMES.put("construction", new Game("construction", "서울아레나 싱글 건설", ContentTier.A, 450, true, 20, 0, 450));
         GAMES.put("survival", new Game("survival", "그림 총 서바이벌", ContentTier.A, 0, false, 0, 0, 0));
         GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", ContentTier.A, 0, false, 0, 0, 0));
     }

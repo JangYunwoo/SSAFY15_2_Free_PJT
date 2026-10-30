@@ -9,7 +9,7 @@ export default function TutorialCard({ engine }) {
   const howto = useUi((s) => s.howto);
   const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const requiredByStory = story?.enrolled && story.currentStep === 'LEARN_CONTROLS';
-  const covered = useUi((s) => s.mapBig || !!s.bag || !!s.questLog || !!s.npcBook || !!s.phone || !!s.shop || !!s.garage || !!s.casino || !!s.photo || s.touring || !!s.propertyPanel);
+  const covered = useUi((s) => s.mapBig || !!s.bag || !!s.questLog || !!s.npcBook || !!s.phone || !!s.shop || !!s.garage || !!s.storyDoodle || !!s.casino || !!s.photo || s.touring || !!s.propertyPanel);
   if (covered) return null;
 
   if (howto) return <aside className="tutorial-card howto" aria-live="polite" aria-label={`${howto.title} 사용법`}>

@@ -6,7 +6,7 @@ import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
 import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
-import { flowerGeometries, lampGeometries } from './nature.js';
+import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
@@ -26,6 +26,7 @@ import { buildVillagers } from './npcs.js';
 import { buildProps, PROP_ROAD_EDGE } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
+import { buildGrassBlock } from './minecraftGrassBlock.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { BanpoFountain } from './banpoFountain.js';
@@ -39,6 +40,8 @@ import { roadBridges } from './roadBridges.js';
 import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
 import ROADS from '../data/roads.json';
+import { snapShadowCenter } from './shadowSnap.js';
+import { insideArenaFlowerClearance } from './coopSiteLayout.js';
 
 // ============================================================
 //  동글스울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -142,13 +145,12 @@ const SIGN_CLEAR = 3.5;
 const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
-const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
 const TREE_SHADOW_R = SHADOW_R * 1.5 + 17; // 나무 구역(24칸) 가운데까지 거리: 그림자 상자 대각선 + 구역 반 대각선
 const TREE_LOD_R = 60;   // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
 const LAMP_CELL = 24;    // 가로등을 묶어 그리는 구역 크기 (나무 구역과 같게 → TREE_SHADOW_R 그대로)
 const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
 const CHUNK_MIN_TRIS = 50000;
-const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3();
+const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3();
 const FLOWER_CELL = 32;  // 꽃을 묶어 그리는 구역 크기
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
 const FLOWER_LOD_R = 40; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
@@ -228,11 +230,12 @@ export class World {
     this.map = new SeoulMap();
     this.terrain = terrain(this.map, LANDMARKS); // 언덕 높이 (terrainHeight.js) — 땅·차도 판 · 걷는 높이(groundY) · 나무·가로등 자리가 같이 씀
     this.occ = new Uint8Array(NX * NZ); // 건물 칸 (동글스울엔 없음)
-    this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 1.6, -1.4))); // 광화문광장
+    this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 0.5, 1))); // 광화문광장 (섬 좌표 (1, −5.5) · 남쪽 벽돌 광장 · 랜드마크 기준이라 광장을 옮기면 같이 옮겨짐)
 
     this.buildLights();
     this.buildGround();
     this.buildWater();
+    buildGrassBlock(this.scene);
     buildBridges(this, this.map);
     buildPlateau(this); // 창포원 · 시험장 뒤 고지대 (licenseHill.js · 랜드마크 · 나무보다 먼저 걷는 높이를 감쌈)
     buildLandmarks(this, this.map);
@@ -383,10 +386,10 @@ export class World {
     this._shadowN = -1; this._shadowI = 0;
   }
   followSun(p) {
-    // 그림자 칸에 맞춰 조금씩 끊어 따라감 (걸을 때 가장자리가 떨리지 않게)
-    const s = SHADOW_STEP, x = Math.round(p.x / s) * s, z = Math.round(p.z / s) * s;
-    this.sun.position.set(x, 0, z).add(this.sunOffset);
-    this.sun.target.position.set(x, 0, z);
+    // 그림자 지도 한 칸 단위로 맞춰 따라감 (해에서 본 좌표 · shadowSnap.js) → 걷거나 타고 갈 때 그림자 모서리가 깜빡이지 않게
+    const sc = this.sun.shadow.camera, c = snapShadowCenter(_sunAt.set(p.x, 0, p.z), this.sunOffset, (sc.right - sc.left) / this.sun.shadow.mapSize.x, _sunAt);
+    this.sun.position.copy(c).add(this.sunOffset);
+    this.sun.target.position.copy(c);
     // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게
     //  씬 전체를 한 번에 훑으면 그 프레임이 끊기므로: 새로 붙은 것만 바로, 나머지는 프레임마다 몇 개씩 돌아가며
     const kids = this.scene.children, n = kids.length;
@@ -768,7 +771,7 @@ export class World {
     const dummy = new THREE.Object3D();
     this.lampMeshes = [];
     this.treeMeshes ||= [];
-    for (const kind of ['basic', 'rose', 'hall', 'garden']) {
+    for (const kind of ['basic', 'rose', 'hall', 'garden', 'hallBig']) {
       const list = spots.filter((p) => kindOf(p) === kind);
       if (!list.length) continue;
       // LAMP_CELL 구역별로 묶음: 먼 구역은 안 그리고 해 그림자는 주변만 (나무와 같은 update 의 treeMeshes)
@@ -776,7 +779,8 @@ export class World {
       for (const p of list) { const key = `${Math.floor(p.x / LAMP_CELL)},${Math.floor(p.z / LAMP_CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
       for (const [key, cell] of cells) {
         const [ix, iz] = key.split(',').map(Number);
-        for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb]]) {
+        // 큰 깃발 가로등(hallBig)은 깃발 천을 따로 (lampBannerMaterial · 무늬 텍스처를 나중에 갈아 끼움)
+        for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb], ...(L[kind].banner ? [[L[kind].banner, lampBannerMaterial()]] : [])]) {
           const im = new THREE.InstancedMesh(g, mt, cell.length);
           // 등이 길 쪽을 보게 (팔이 길과 나란히)
           cell.forEach((p, i) => { dummy.position.set(p.x, this.groundY(p.x, p.z), p.z); dummy.rotation.set(0, p.ry || 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); // 언덕 위면 땅 높이에
@@ -917,12 +921,14 @@ export class World {
     //  30%: 하얀·연분홍 코스모스 · 70%: 빨강·노랑·분홍·크림 튤립
     const TULIP = ['#ff5b4c', '#ffcf3a', '#ff9db6', '#fff1cf'].map((c) => soft(c));
     const COSMOS = ['#ffffff', '#ffe0ea'].map((c) => soft(c));
-    this.flowerSpots = fpos; // 꽃 자리 (점검용 · tests/residences.test.js 와 같은 규칙을 화면에서 확인)
+    this.flowerSpots = fpos.filter(([x,z])=>!insideArenaFlowerClearance(x,z));
     const geo = flowerGeometries(), lo = flowerGeometries(true), pick = fpos.map(() => r());
     // 섬 전체 꽃(수만 송이 · 수백만 삼각형)을 매 프레임 다 그리지 않게 FLOWER_CELL 구역으로 나눠 가까운 구역만 그림
     //  (나무처럼 휘는 지평선 때문에 자동 컬링 대신 거리로 · update 의 treeMeshes 에서 켜고 끔)
     const cells = new Map();
     fpos.forEach((p, i) => {
+      // 이미 뽑은 난수와 원래 인덱스는 유지해 현장 밖 꽃·다른 소품의 배치를 바꾸지 않는다.
+      if(insideArenaFlowerClearance(p[0],p[1]))return;
       const key = `${Math.floor(p[0] / FLOWER_CELL)},${Math.floor(p[1] / FLOWER_CELL)}`;
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(i);
@@ -968,7 +974,7 @@ export class World {
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
-    for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', -0.6, -3.2), 6], [...WXZ([1.2, 9]), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
+    for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', 2.5, -9.5), 6], [...nearLandmark('gwanghwamun', -1, 0), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
       for (let i = 0; i < n; i++) {
         const p = makePigeon(); p.scale.setScalar(PERSON);
         p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2); p.position.y = this.groundY(p.position.x, p.position.z);
@@ -982,7 +988,7 @@ export class World {
     const cat = catAv.root;
     cat.scale.setScalar(PERSON); // 주민들과 같은 비율
     cat.userData.avatar = catAv;
-    cat.position.set(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', -1.1, -3.4)));
+    cat.position.set(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', -2.1, -9.5))); // 분수 북서쪽 통로
     cat.userData.home = cat.position.clone(); cat.userData.target = cat.position.clone(); cat.userData.wait = 1;
     this.scene.add(cat);
     this.cat = cat;
@@ -1054,6 +1060,8 @@ export class World {
 
   // 사람·차 모두 강변도로(자동차 전용)와 장식물(나무·덤불·꽃 화분·벤치)을 지나감
   canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
+  // 길찾기 · 주민 걸음: 걷기 판정 + 2호선 상판 높이 (머리가 닿는 낮은 비탈 밑은 못 지나감 · 높은 고가 밑은 지나감 · 플레이어 한 걸음은 walkStepOk 가 같은 기준)
+  canWalkUnder(x, z, rad = 0.3) { return this.canWalk(x, z, rad) && (!this.walkCeiling || this.walkCeiling(x, z) >= this.groundY(x, z) - 0.01); }
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
   passable(x, z, rad, vehicle) { return passableAt(this, x, z, rad, vehicle); }
 

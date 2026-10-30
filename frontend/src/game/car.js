@@ -21,8 +21,9 @@ export const DEFAULT_TEMPLATE = {
 };
 
 // 지도 오브젝트 배율(ACTOR=0.5)보다 크게 그려 사람이 탔을 때 자동차다운 비율을 유지한다.
+//  1 = 차 길이 2.7m · 사람(키 1.36m)이 앉으면 얼굴이 지붕선에 오도록 조금만 줄어든다 (0.65 일 땐 반 넘게 줄어 장난감 차처럼 보였음)
 // 이동 속도·충돌은 기존 ACTOR 기준을 유지하고, 차체·좌석·하차 위치만 이 배율을 함께 쓴다.
-export const CAR_SCALE = 0.65;
+export const CAR_SCALE = 1;
 export const DEFAULT_CAR_COLOR = '#ff8fa3';
 
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
@@ -205,7 +206,7 @@ export class Car {
     return { x: this.pos.x + (rx * sx + hx * sz) * CAR_SCALE, y: this.root.position.y + sy * CAR_SCALE, z: this.pos.z + (rz * sx + hz * sz) * CAR_SCALE, heading: this.heading, speed: this.v, road, surface };
   }
 
-  // F1 자동 운전 (일직선): 목적지를 바로 보고 600km/h 까지 · 건물 · 바다 · 섬 무시 (fits 안 봄) · 남은 거리에 맞춰 멈춤
+  // F1 자동 운전 (일직선): 목적지를 바로 보고 3000km/h 까지 · 건물 · 바다 · 섬 무시 (fits 안 봄) · 남은 거리에 맞춰 멈춤
   flyTo(dt, t, goal) {
     const P = this.tpl.physics, stride = ACTOR * TRAVEL_SCALE;
     const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, remain = Math.hypot(dx, dz);

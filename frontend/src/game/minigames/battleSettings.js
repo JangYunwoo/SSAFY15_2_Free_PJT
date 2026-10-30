@@ -66,6 +66,10 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   mode.value=game.controls.sensitivityMode;
   const updateMode=()=>{for(const [row,physical]of sensitivityRows)row.hidden=(mode.value==='cm360')!==physical;};
   mode.onchange=()=>{game.controls.sensitivityMode=mode.value;updateMode();commit();};modeRow.append(mode);controls.append(modeRow);
+  const aimModeRow=document.createElement('label');aimModeRow.className='battle-setting-row';aimModeRow.textContent='확대 조준 방식';
+  const aimMode=document.createElement('select');aimMode.setAttribute('aria-label','확대 조준 방식');
+  for(const [value,title]of [['toggle','한 번 눌러 켜기·끄기'],['hold','누르는 동안만 확대']]){const option=document.createElement('option');option.value=value;option.textContent=title;aimMode.append(option);}
+  aimMode.value=game.controls.aimMode;aimMode.onchange=()=>{game.controls.aimMode=aimMode.value;game.setScoped?.(false);commit();};aimModeRow.append(aimMode);controls.append(aimModeRow);
   for(const [key,title,min,max,step]of [['dpiDeclared','마우스 DPI · 직접 입력',100,32000,1],['targetCm360','한 바퀴 회전 거리 · cm',5,200,'any'],['calibrationScale','실측 보정 배율',.1,10,'any']]){
     const label=document.createElement('label');label.className='battle-setting-row';label.textContent=title;
     const input=document.createElement('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=game.controls[key];input.setAttribute('aria-label',title);
@@ -76,7 +80,7 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   const qualityLabel=document.createElement('label');qualityLabel.className='battle-setting-row';qualityLabel.textContent='그래픽 최대 품질';const quality=document.createElement('select');quality.setAttribute('aria-label','그래픽 품질');for(const [id,p]of Object.entries(BATTLE_QUALITY)){const option=document.createElement('option');option.value=id;option.textContent=p.name+(id==='low'?' · 그림자 끄기':id==='balanced'?' · 낮은 해상도 그림자':' · 상세 그림자');quality.append(option);}quality.value=game.controls.graphics;quality.onchange=()=>{game.controls.graphics=quality.value;commit();const perf=fields.querySelector('.battle-perf-note');if(perf)perf.textContent='품질 변경 후 측정을 새로 시작합니다. 메뉴를 닫고 플레이해 주세요.';};qualityLabel.append(quality);screen.append(qualityLabel);
   const adaptiveLabel=document.createElement('label');adaptiveLabel.className='battle-setting-check';const adaptiveInput=document.createElement('input');adaptiveInput.type='checkbox';adaptiveInput.checked=game.controls.adaptiveGraphics===true;
   adaptiveInput.onchange=()=>{game.controls.adaptiveGraphics=adaptiveInput.checked;commit();};adaptiveLabel.append(adaptiveInput,document.createTextNode('화질 자동 조절 · 프레임 우선'));screen.append(adaptiveLabel);
-  const adaptiveHelp=document.createElement('small');adaptiveHelp.textContent='자동 조절을 켜면 선택한 품질을 상한으로 해상도와 그림자를 조절해요. 끄면 선택한 품질로 고정해요.';screen.append(adaptiveHelp);if(game.frameStats){const perf=document.createElement('p');perf.className='battle-perf-note';perf.textContent=battlePerformanceText(game.frameStats);screen.append(perf);}
+  const adaptiveHelp=document.createElement('small');adaptiveHelp.textContent='자동 조절을 켜면 선택한 품질을 상한으로 해상도·그림자·환경 밀도·효과 수를 조절해요. 끄면 선택한 품질로 고정해요.';screen.append(adaptiveHelp);if(game.frameStats){const perf=document.createElement('p');perf.className='battle-perf-note';perf.textContent=battlePerformanceText(game.frameStats);screen.append(perf);}
   for(const [key,title,min,max,step,help] of [
     ['sensitivity','마우스 감도',.2,2,.001,'낮출수록 같은 마우스 이동으로 천천히 회전해요. 에임 테스트의 세밀한 추천값도 그대로 표시해요.'],
     ['ads','확대 조준 감도 배율',.2,1.2,.05,'일반 감도에 곱해집니다. Q / 우클릭 확대 조준에 적용돼요.'],
@@ -99,7 +103,7 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   }
   const note=document.createElement('small');note.textContent='가속 없는 입력을 지원하지 않으면 일반 마우스 입력으로 연결합니다.';controls.append(note);
   const keyGrid=document.createElement('div');keyGrid.className='battle-key-grid';keys.append(keyGrid);
-  const keyHelp=document.createElement('p');keyHelp.textContent='1 / 2 무기 교체 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준 전환';keys.append(keyHelp);
+  const keyHelp=document.createElement('p');keyHelp.textContent='1 / 2 무기 교체 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준은 선택한 확대 조준 방식 적용';keys.append(keyHelp);
   for(const [id,[title]] of Object.entries(BATTLE_ACTIONS)) {
     const label=document.createElement('label');label.textContent=title;const select=document.createElement('select');select.setAttribute('aria-label',title+' 키');
     for(const key of BINDABLE_KEYS.filter(k=>!['Digit1','Digit2'].includes(k))){const option=document.createElement('option');option.value=key;option.textContent=battleKeyLabel(key);select.append(option);}

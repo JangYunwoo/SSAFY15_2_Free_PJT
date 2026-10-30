@@ -62,7 +62,7 @@ class CropCatalogTest {
         var c = real();
         assertThat(c.sellPrice("CROP_LETTUCE")).isEqualTo(45);
         assertThat(c.sellPrice("CROP_GOLDEN_STRAWBERRY")).isEqualTo(400);
-        for (String code : new String[] {"SEED_LETTUCE", "FRUIT", "", null}) {
+        for (String code : new String[] {"SEED_LETTUCE", "FERTILIZER", "FRUIT", "", null}) {
             assertThatThrownBy(() -> c.sellPrice(code)).isInstanceOf(ApiProblem.class)
                 .satisfies(e -> {
                     assertThat(((ApiProblem) e).status()).isEqualTo(400);
@@ -71,11 +71,14 @@ class CropCatalogTest {
         }
     }
 
-    @Test void item_definitions_cover_every_seed_crop_and_rare_item_once() throws Exception {
+    @Test void item_definitions_cover_every_seed_crop_rare_item_and_the_fertilizer_once() throws Exception {
         var defs = real().itemDefinitions();
-        assertThat(defs).hasSize(7);
+        assertThat(defs).hasSize(8);
         assertThat(defs).extracting(CropCatalog.ItemDef::code).doesNotHaveDuplicates()
-            .contains("SEED_LETTUCE", "CROP_LETTUCE", "SEED_TOMATO", "CROP_TOMATO", "SEED_STRAWBERRY", "CROP_STRAWBERRY", "CROP_GOLDEN_STRAWBERRY");
+            .contains("SEED_LETTUCE", "CROP_LETTUCE", "SEED_TOMATO", "CROP_TOMATO", "SEED_STRAWBERRY", "CROP_STRAWBERRY", "CROP_GOLDEN_STRAWBERRY", "FERTILIZER");
+        var fertilizer = real().itemDefinition("FERTILIZER");
+        assertThat(fertilizer.role()).isEqualTo(ItemRole.FERTILIZER);
+        assertThat(fertilizer.basePrice()).isEqualTo(real().fertilizer().price()).isEqualTo(50);
         var seed = real().itemDefinition("SEED_LETTUCE");
         assertThat(seed.name()).isEqualTo("상추 씨앗");
         assertThat(seed.role()).isEqualTo(ItemRole.SEED);
@@ -154,6 +157,12 @@ class CropCatalogTest {
         assertInvalid(root, "lotsPerFloor");
         root = copy(); ((ObjectNode) root.path("farm")).remove("lotsPerFloor");
         assertInvalid(root, "lotsPerFloor");
+        root = copy(); ((ObjectNode) root.path("fertilizer")).put("price", 0);
+        assertInvalid(root, "fertilizer.price");
+        root = copy(); ((ObjectNode) root.path("fertilizer")).put("item", "CROP_LETTUCE");
+        assertInvalid(root, "아이템 코드가 겹쳐요: CROP_LETTUCE");
+        root = copy(); ((ObjectNode) root).remove("fertilizer");
+        assertInvalid(root, "fertilizer 가 없어요");
         root = copy(); root.set("crops", JSON.createArrayNode());
         assertInvalid(root, "crops 가 비어 있어요");
     }

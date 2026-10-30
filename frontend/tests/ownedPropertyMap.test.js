@@ -1,18 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ownedPropertyMapPlaces,mapPlacesWithOwnedHomes,drawOwnedPropertyMapMarkers} from '../src/game/ownedPropertyMap.js';
-import {PROPERTY_LOT_BY_CODE,propertyLotDoor} from '../src/data/propertyLots.js';
 import {searchMapPlaces} from '../src/game/mapSearch.js';
 import {RESIDENCE_BY_CODE,residenceDoor} from '../src/data/residences.js';
 
-const apartment={parcelCode:'JONGNO-301',propertyClass:'APARTMENT',status:'MINE',name:'하늘아파트 301호'};
+const apartment={parcelCode:'SONGPA-APT1-301',propertyClass:'APARTMENT',status:'MINE',name:'송파 햇살아파트 301호'};
 const unplaced={parcelCode:'BUKCHON-HOME',propertyClass:'HOME',status:'MINE',name:'북촌 기와 주택'};
 test('only server-confirmed owned homes receive map badges at existing doors',()=>{
   const homes=ownedPropertyMapPlaces([apartment,unplaced,{...apartment,status:'SOLD'},{...apartment,status:'AVAILABLE'},
     {parcelCode:'FARMISLAND',propertyClass:'FARM',status:'MINE',name:'농장섬'},
     {parcelCode:'FARMISLAND-F01',propertyClass:'FARM',status:'MINE',name:'이전 밭'}]);
   assert.equal(homes.length,3);
-  assert.deepEqual({x:homes[0].x,z:homes[0].z},propertyLotDoor(PROPERTY_LOT_BY_CODE.get('JONGNO-301')));
+  assert.deepEqual({x:homes[0].x,z:homes[0].z},residenceDoor(RESIDENCE_BY_CODE.get('SONGPA-APT1')));
   assert.equal(homes[1].placed,false);
   assert.equal(homes[1].x,null);
   assert.equal(homes[1].z,null);
@@ -23,9 +22,9 @@ test('only server-confirmed owned homes receive map badges at existing doors',()
 });
 test('owned house replaces its generic pin and is searchable by ownership and unit number',()=>{
   const homes=ownedPropertyMapPlaces([apartment,unplaced]);
-  const places=mapPlacesWithOwnedHomes([{id:'old',parcelCode:'JONGNO-301',name:'일반 명소'},{id:'park',name:'공원'}],homes);
-  assert.deepEqual(places.map(p=>p.id),['owned-property:JONGNO-301','park']);
-  assert.equal(searchMapPlaces(places,'내 집 301')[0].parcelCode,'JONGNO-301');
+  const places=mapPlacesWithOwnedHomes([{id:'old',parcelCode:'SONGPA-APT1-301',name:'일반 명소'},{id:'park',name:'공원'}],homes);
+  assert.deepEqual(places.map(p=>p.id),['owned-property:SONGPA-APT1-301','park']);
+  assert.equal(searchMapPlaces(places,'내 집 301')[0].parcelCode,'SONGPA-APT1-301');
   assert.deepEqual(mapPlacesWithOwnedHomes([],ownedPropertyMapPlaces([unplaced])),[]);
 });
 test('Songpa units share the actual building door and render one badge with the owned unit count',()=>{

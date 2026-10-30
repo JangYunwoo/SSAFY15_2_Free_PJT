@@ -1,5 +1,5 @@
-export const BATTLE_QUALITY={low:{name:'가벼움',ratio:.75,shadow:0},balanced:{name:'균형',ratio:1,shadow:1024},high:{name:'선명함',ratio:1.5,shadow:2048}};
-const FRAME_PRIORITY=[{ratio:.75,shadow:512},{ratio:1,shadow:1024}];
+export const BATTLE_QUALITY={low:{name:'가벼움',ratio:.75,shadow:0,shadowRate:0,scatter:.45,effects:.5,terrain:0},balanced:{name:'균형',ratio:1,shadow:1024,shadowRate:20,scatter:.75,effects:.75,terrain:1},high:{name:'선명함',ratio:1.5,shadow:2048,shadowRate:30,scatter:1,effects:1,terrain:1}};
+const FRAME_PRIORITY=[{ratio:.75,shadow:512,shadowRate:15,scatter:.45,effects:.5,terrain:0},{ratio:1,shadow:1024,shadowRate:20,scatter:.75,effects:.75,terrain:1},{ratio:1.5,shadow:2048,shadowRate:30,scatter:1,effects:1,terrain:1}];
 
 /** React to sustained frame pressure, not one slow frame or menu/background time. */
 export class BattleGraphicsBudget {
@@ -31,12 +31,14 @@ export function applyBattleQuality(game,renderer){
  }
  const active=game.firstPerson&&!game.localMenu&&!globalThis.document?.hidden&&game.snapshot?.phase==='playing';
  const tier=game.qualityBudget?.update(performance.now(),active),p=adaptive?(FRAME_PRIORITY[tier]||maximum):maximum;
- const ratio=Math.min(globalThis.devicePixelRatio||1,maximum.ratio,p.ratio),shadow=Math.min(maximum.shadow,p.shadow),profileKey=settingsKey+':'+ratio+':'+shadow;
+ const ratio=Math.min(globalThis.devicePixelRatio||1,maximum.ratio,p.ratio),shadow=Math.min(maximum.shadow,p.shadow),shadowRate=shadow?Math.min(maximum.shadowRate,p.shadowRate):0,workload={scatter:Math.min(maximum.scatter,p.scatter),effects:Math.min(maximum.effects,p.effects),terrain:Math.min(maximum.terrain,p.terrain)},profileKey=settingsKey+':'+ratio+':'+shadow+':'+shadowRate+':'+workload.scatter+':'+workload.effects+':'+workload.terrain;
+ game.presentation?.setQuality?.(workload);
  if(game.qualityRenderer===renderer&&game.qualityProfileKey===profileKey)return;
  if(!game.qualityRenderer){game.qualityOriginal={ratio:renderer.getPixelRatio(),shadow:renderer.shadowMap.enabled};game.qualityRenderer=renderer;}
  renderer.setPixelRatio(ratio);renderer.shadowMap.enabled=!!shadow;
  const sun=game.daylight.sun;sun.castShadow=!!shadow;
+ game.daylight.setShadowRate?.(shadowRate);
  if(shadow&&sun.shadow.mapSize.x!==shadow){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(shadow,shadow);sun.shadow.needsUpdate=true;}
  renderer.getSize(game.qualitySize??={set(x,y){this.x=x;this.y=y;return this;}});renderer.setSize(game.qualitySize.x,game.qualitySize.y,false);game.qualityApplied=id;game.qualityProfileKey=profileKey;
 }
-export function restoreBattleQuality(game){const r=game.qualityRenderer,o=game.qualityOriginal;if(r&&o){r.setPixelRatio(o.ratio);r.shadowMap.enabled=o.shadow;r.getSize(game.qualitySize);r.setSize(game.qualitySize.x,game.qualitySize.y,false);}game.qualityRenderer=null;game.qualityApplied=null;game.qualityProfileKey=null;game.qualitySettingsKey=null;game.qualityBudget=null;}
+export function restoreBattleQuality(game){const r=game.qualityRenderer,o=game.qualityOriginal;if(r&&o){r.setPixelRatio(o.ratio);r.shadowMap.enabled=o.shadow;r.getSize(game.qualitySize);r.setSize(game.qualitySize.x,game.qualitySize.y,false);}game.daylight?.setShadowRate?.(null);game.presentation?.setQuality?.({scatter:1,effects:1,terrain:1});game.qualityRenderer=null;game.qualityApplied=null;game.qualityProfileKey=null;game.qualitySettingsKey=null;game.qualityBudget=null;}

@@ -188,6 +188,11 @@ public class AdminPlayerService {
                         "effect", rs.getString("effect"),
                         "updatedAt", rs.getTimestamp("updated_at").toInstant().toString())).optional().orElse(null));
         p.put("mainStory", mainStory.state(playerId));
+        p.put("f1", db.sql("""
+                SELECT EXISTS (SELECT 1 FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                                WHERE a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status = 'ACTIVE'
+                                  AND vi.model_code = 'racing-f1')
+                """).param(playerId).query(Boolean.class).single());
 
         p.put("ledger", db.sql("""
                 SELECT id, amount, balance_after, reason_type, created_at FROM coin_transactions
@@ -279,6 +284,7 @@ public class AdminPlayerService {
                 """).params(playerId, title, color.toUpperCase(Locale.ROOT), colorTarget, effect, adminPlayerId).update();
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_SET", "PLAYER", playerId.toString(), reason,
                 Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect), null, ip));
+        island.ifAvailable(i -> i.titlesChanged("racing")); // 접속한 모두의 이름표가 다시 받게 (커밋 뒤)
         return Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect);
     }
 
@@ -290,6 +296,7 @@ public class AdminPlayerService {
         boolean removed = db.sql("DELETE FROM player_custom_titles WHERE player_id = ?").param(playerId).update() == 1;
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_REMOVE", "PLAYER", playerId.toString(), reason,
                 Map.of("removed", removed), null, ip));
+        if (removed) island.ifAvailable(i -> i.titlesChanged("racing"));
         return Map.of("removed", removed);
     }
 

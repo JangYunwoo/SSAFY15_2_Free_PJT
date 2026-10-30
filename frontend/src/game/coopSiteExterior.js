@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
-import { buildCoopDome, DOME_BOUNDS } from './coopDome.js';
+import { buildCoopDome } from './coopDome.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-
-export const ARENA_SITE={siteId:'gwanghwa-site',name:'서울아레나 건설 현장',x:83,z:-111,zoneRadius:10,reach:1.2};
-export const ARENA_ENTRY={x:0,z:6.2};
-export const ARENA_MAP_SCALE=1.65;
+import {ARENA_SITE,ARENA_MAP_SCALE} from './coopSiteLayout.js';
+export {ARENA_SITE,ARENA_ENTRY,ARENA_MAP_SCALE} from './coopSiteLayout.js';
 
 // 14×12칸 부지. 남쪽 중앙 게이트와 서쪽 도로를 앞마당 보행로로 잇는다.
 export function buildCoopSiteExterior() {
@@ -71,10 +69,8 @@ export function buildCoopSiteExterior() {
   for(const o of originals){o.removeFromParent();o.geometry.dispose();}
   for(const [mat,geometries]of batches){const m=new THREE.Mesh(mergeGeometries(geometries),mat);m.castShadow=true;m.receiveShadow=true;yard.add(m);geometries.forEach(g=>g.dispose());}
   const dome=buildCoopDome();dome.root.scale.setScalar(ARENA_MAP_SCALE);yard.add(dome.root);
-  // 남쪽 중앙의 입구와 앞마당은 항상 비워 둔다.
-  const k=ARENA_MAP_SCALE,b=DOME_BOUNDS;
-  const colliders=[{type:'b',x0:b.x0*k,x1:b.x1*k,z0:b.z0*k,z1:b.z1*k},
-    {type:'b',x0:-5.28,x1:-2.62,z0:3.2,z1:5.1},
+  // 빈 중앙 부지는 입구에서 걸어 들어갈 수 있다. 실제 사무실과 외곽 가림막만 막는다.
+  const colliders=[{type:'b',x0:-5.28,x1:-2.62,z0:3.2,z1:5.1},
     {type:'b',x0:-6.95,x1:6.95,z0:-5.95,z1:-5.75},
     {type:'b',x0:-6.95,x1:-6.75,z0:-5.95,z1:5.95},
     {type:'b',x0:6.75,x1:6.95,z0:-5.95,z1:5.95},

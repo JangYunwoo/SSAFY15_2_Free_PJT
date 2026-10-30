@@ -16,6 +16,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * 물 필요    = 심었고 · 수확 가능 아님 · (타이머 없음 또는 타이머 끝남)
  * 물주기     = 유효 단계를 저장하고 stageReadyAt = now + duration(stageSeconds[유효 단계])
  * 심기       = 빈 칸만. stage 0 · 타이머 없음 (첫 물을 줘야 자라기 시작)
+ * 비료       = 타이머가 돌고 있는 칸만. stageReadyAt = now (지금 단계가 바로 끝남 → 다음 물 · 수확)
  * 수확       = 수확 가능한 칸만. 빈 칸으로
  * </pre>
  *
@@ -74,6 +75,13 @@ public final class FarmGrowth {
         if (!v.needsWater()) throw new ApiProblem(409, "FARM_WATER_NOT_NEEDED", "지금은 물을 줄 필요가 없어요.");
         if (seconds <= 0) throw new IllegalArgumentException("quick start seconds must be positive");
         return new Plot(plot.cropCode(), v.stages() - 1, now.plusSeconds(seconds));
+    }
+
+    /** 비료: 자라는 중(타이머가 돌고 있음)인 칸의 지금 단계를 바로 끝낸다. 물을 기다리거나 다 자란 칸이면 409. */
+    public static Plot fertilize(Plot plot, int[] stageSeconds, Instant now) {
+        if (view(plot, stageSeconds, now).readyAt() == null)
+            throw new ApiProblem(409, "FARM_FERTILIZER_NOT_NEEDED", "자라는 중인 칸에만 비료를 줄 수 있어요.");
+        return new Plot(plot.cropCode(), plot.stage(), now);
     }
 
     public static Plot harvest(Plot plot, int[] stageSeconds, Instant now) {

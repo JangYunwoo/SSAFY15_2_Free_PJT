@@ -76,5 +76,27 @@
     { "if": { "mood": ["down"], "action": ["PLAY"] }, "note": "refuse.not_in_mood" },
     { "if": { "slot": ["lazy"], "action": ["GO_WALK", "GO_RIDE", "FOLLOW"], "bond_below": "friend", "chance_by": "0.4 + jp * 0.2" }, "note": "refuse.lazy" },
     { "if": { "action": ["FOLLOW"], "bond_below": "known", "chance_by": "0.3 - ei * 0.2" }, "note": "refuse.shy" }
-  ]
+  ],
+  "story": {
+    "role": [
+      "스토리 속 너: 김싸피 소개로 온 새 친구에게 홍대 밤 분위기를 자랑하고 싶어 해.",
+      "- 반응 결: 크게 웃고 장난으로 받아. 취미가 같으면 통했다고 신나 해.",
+      "- 취미·쉴 때 이야기에 같이 해 보자고 하되 약속 장소는 정하지 마.",
+      "- 소개: 농부의마켓 보리가 일손 구한대. 걔 밥 진짜 맛있어."
+    ],
+    "topic": "hobby",
+    "knows": ["hobby", "rest"],
+    "reactions": {
+      "hobby": {
+        "GAME": "게임? 야 나도 끼워 줘 ㅋㅋ 우리 통했다!",
+        "SPORT": "운동한다고? 체력 좋겠다, 완전 부럽다냥!",
+        "MUSIC": "야 우리 통했다! 무슨 노래 좋아해?",
+        "SCREEN": "좋지, 몰아보기가 제일 행복해 ㅋㅋ",
+        "DRAWING": "그림? 잘 그릴 필요 없어. 낙서가 제일 힙해!",
+        "REST": "ㅋㅋㅋ 그게 제일 고급 취미지, 인정.",
+        "TEXT": "오 그거 재밌겠다! 네 얘기 들으니 나도 해 보고 싶다냥.",
+        "NONE": "그래그래, 나중에 생각나면 말해 줘냥."
+      }
+    }
+  }
 }

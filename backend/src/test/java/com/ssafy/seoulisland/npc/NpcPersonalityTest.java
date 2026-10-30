@@ -108,7 +108,7 @@ class NpcPersonalityTest {
         List<Turn> plain = List.of(new Turn("player", "안녕"), new Turn("npc", "왔어."));
         assertThat(NpcChatService.untic("fish", said, plain).speech()).isEqualTo("오늘은 물이 맑다첨벙.");
         // 말 앞 말버릇(at: start)은 건드리지 않는다
-        Said guide = new Said("있잖아요, 명동은 밤이 더 예뻐요.", "happy", "");
+        Said guide = new Said("있잖아요, 청계천은 밤이 더 예뻐요.", "happy", "");
         List<Turn> g = List.of(new Turn("npc", "있잖아요, 오늘 바빠요."));
         assertThat(NpcChatService.untic("guide", guide, g).speech()).isEqualTo(guide.speech());
     }

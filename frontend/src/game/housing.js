@@ -23,9 +23,14 @@ export const PROPERTY_MESSAGES = {
   HOME_SPOT_TAKEN: '다른 집과 너무 가까워요',
   HOME_TOO_FAR: '집을 놓을 자리 가까이 가 주세요',
   HOME_PLACEMENT_BANNED: '운영 정책으로 지금은 집을 새로 놓을 수 없어요',
+  HOME_LEVEL_CHANGED: '집 단계가 바뀌었어요. 다시 확인해 주세요',
+  HOME_MAX_LEVEL: '이미 가장 큰 집이에요',
   NOT_ON_ISLAND: '섬 바깥에 나와 있을 때 할 수 있어요',
   INVALID_HOME_SPOT: '집 자리를 다시 골라 주세요',
   INVALID_HOME_LOOK: '고를 수 없는 색이에요',
+  INVALID_WALLPAPER: '고를 수 없는 벽지 색이에요',
+  INVALID_FLOOR: '고를 수 없는 바닥 색이에요',
+  SPACE_NOT_FOUND: '내 집을 찾을 수 없어요',
   PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 동글스울 은행에서 먼저 갚아 주세요',
   PROPERTY_ALREADY_SOLD: '이미 팔렸거나 압류된 부동산이에요',
   PROPERTY_NOT_OWNED: '내 부동산을 찾을 수 없어요',
@@ -46,7 +51,8 @@ const failure = (e, fallback) => ({ ok: false, code: e.code, status: e.status, d
 
 const DEFAULT_SOURCES = { wallet: () => walletApi.wallet() };
 
-const plain = (items) => items.map(({ itemId, x, z, rot }) => ({ itemId, x, z, rot: rot || 0 }));
+// floor: 2층집의 2층 가구만 보냄 (1층은 생략 — 옛 서버도 받게)
+const plain = (items) => items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
 
 export class Housing {
   constructor(api = propertyApi, sources = DEFAULT_SOURCES) {
@@ -81,7 +87,6 @@ export class Housing {
   }
   invite(spaceId) { return this.api.invite(spaceId); }
   revokeInvites(spaceId) { return this.api.revokeInvites(spaceId); }
-  visit(code) { return this.api.visit(code.trim()); }
   get canEdit() { return this.active && this.space.canEdit !== false; }
 
   // 성공한 변경 뒤: 지갑 · 매물 · 내 부동산을 함께 다시 받음. 실패해도 변경 자체는 성공이므로 null
@@ -121,6 +126,13 @@ export class Housing {
   // 배치형 단독주택 (homeSiteApi): 사기 · 놓기 · 옮기기 · 모양 · 색 바꾸기 — 응답을 못 받은 재시도만 같은 키
   homeSites() { return homeSiteApi.list(); }
   buyHomeSite(look) { return this.idempotent(`home-buy:${look.roof}:${look.wall}`, (key) => homeSiteApi.purchase(look, key), '단독주택을 사지 못했어요'); }
+  expandHome(propertyId, level) {
+    return this.idempotent(`home-expand:${propertyId}:${level}`, (key) => homeSiteApi.expand(propertyId, level, key), '집을 넓히지 못했어요');
+  }
+  // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 (part: 'wallpaper' | 'floor' · null = 기본)
+  paint(spaceId, part, color) {
+    return this.idempotent(`${part}:${spaceId}:${color}`, (key) => this.api.paint(spaceId, part, color, key), part === 'floor' ? '바닥을 바꾸지 못했어요' : '벽지를 바꾸지 못했어요');
+  }
   placeHome(propertyId, spot) {
     return this.idempotent(`home-place:${propertyId}:${spot.x}:${spot.z}:${spot.rot}:${spot.style}:${spot.roof}:${spot.wall}`, (key) => homeSiteApi.place(propertyId, spot, key), '집을 놓지 못했어요');
   }

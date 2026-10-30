@@ -7,6 +7,9 @@ export class BattleCombatFeedback {
     this.scene = scene;
     this.active = [];
     this.pending = [];
+    this.pools = new Map();
+    this.poolSize = 0;
+    this.maxActive = 80;
     this.reduced = false;
     this.shellGeometry = new THREE.CylinderGeometry(.009, .009, .034, 6);
     this.sparkGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -23,18 +26,28 @@ export class BattleCombatFeedback {
     this.hurtAt = -Infinity;
   }
 
-  add(kind, position, velocity, { size = .04, life = .3, color = '#e2c296' } = {}) {
-    if (this.active.length >= 80) this.remove(this.active[0]);
-    const shell = kind === 'shell' || kind === 'hull';
-    const material = kind==='hull'?this.hullMaterial:shell ? this.shellMaterial : new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: kind === 'dust' ? .25 : .9, depthWrite: false
-    });
-    const mesh = new THREE.Mesh(kind==='hull'?this.hullGeometry:shell ? this.shellGeometry : kind === 'dust' ? this.dustGeometry : this.sparkGeometry, material);
+  create(kind) {
+    const shell=kind==='shell'||kind==='hull',material=kind==='hull'?this.hullMaterial:shell?this.shellMaterial:new THREE.MeshBasicMaterial({transparent:true,depthWrite:false});
+    const mesh=new THREE.Mesh(kind==='hull'?this.hullGeometry:shell?this.shellGeometry:kind==='dust'?this.dustGeometry:this.sparkGeometry,material);
     if(kind==='hull'){const cap=new THREE.Mesh(this.hullCapGeometry,this.shellMaterial);cap.position.y=-.02;mesh.add(cap);}
+    return {mesh,velocity:new THREE.Vector3(),kind,ownedMaterial:!shell};
+  }
+
+  acquire(kind) {
+    const item=this.pools.get(kind)?.pop();
+    if(item){this.poolSize--;return item;}
+    return this.create(kind);
+  }
+
+  add(kind, position, velocity, { size = .04, life = .3, color = '#e2c296' } = {}) {
+    if (this.active.length >= this.maxActive) this.remove(this.active[0]);
+    const shell = kind === 'shell' || kind === 'hull';
+    const item=this.acquire(kind),mesh=item.mesh,material=mesh.material;
+    if(!shell){material.color.set(color);material.opacity=kind==='dust'?.25:.9;}
     mesh.position.copy(position);
-    if (!shell) mesh.scale.setScalar(size);
+    mesh.rotation.set(0,0,0);mesh.scale.setScalar(shell?1:size);
     this.scene.add(mesh);
-    this.active.push({ mesh, velocity, kind, age: 0, life, size, opacity: material.opacity });
+    item.velocity.copy(velocity);Object.assign(item,{age:0,life,size,opacity:material.opacity});this.active.push(item);
   }
 
   shot(position, yaw = 0, { own = false, rifle = false, category=rifle?'rifle':'pistol', ejection } = {}) {
@@ -71,6 +84,7 @@ export class BattleCombatFeedback {
   }
 
   hurt() { this.hurtAt = performance.now(); }
+  setBudget(scale=1){this.maxActive=Math.max(24,Math.round(80*scale));while(this.active.length>this.maxActive)this.remove(this.active[0]);}
   kick(now = performance.now()) {
     return sampleWeaponKick(this.kickCategory,(now-this.kickAt)/1000);
   }
@@ -80,10 +94,10 @@ export class BattleCombatFeedback {
   }
   update(dt, now) {
     if (now > this.flashUntil) this.light.intensity = 0;
-    for(const item of [...this.pending]){item.delay-=dt;if(item.delay<=0){if(!this.reduced)this.add('hull',item.position,item.velocity,{life:.8});this.pending.splice(this.pending.indexOf(item),1);}}
-    for (const item of [...this.active]) {
+    for(let i=this.pending.length-1;i>=0;i--){const item=this.pending[i];item.delay-=dt;if(item.delay<=0){if(!this.reduced)this.add('hull',item.position,item.velocity,{life:.8});this.pending.splice(i,1);}}
+    for (let i=this.active.length-1;i>=0;i--) {const item=this.active[i];
       item.age += dt;
-      if (item.age >= item.life) { this.remove(item); continue; }
+      if (item.age >= item.life) { this.remove(item,i); continue; }
       item.mesh.position.addScaledVector(item.velocity, dt);
       item.velocity.y -= (item.kind === 'dust' ? .4 : 4.5) * dt;
       if (item.kind === 'shell' || item.kind === 'hull') {
@@ -96,19 +110,22 @@ export class BattleCombatFeedback {
       }
     }
   }
-  remove(item) {
+  remove(item,index=this.active.indexOf(item)) {
     item.mesh.removeFromParent();
-    if (item.mesh.material !== this.shellMaterial && item.mesh.material !== this.hullMaterial) item.mesh.material.dispose();
-    this.active.splice(this.active.indexOf(item), 1);
+    if(index>=0)this.active.splice(index,1);
+    if(this.poolSize<80){const pool=this.pools.get(item.kind)||[];pool.push(item);this.pools.set(item.kind,pool);this.poolSize++;}
+    else if(item.ownedMaterial)item.mesh.material.dispose();
   }
   clear() {
-    for (const item of [...this.active]) this.remove(item);
-    this.pending=[];
+    while(this.active.length)this.remove(this.active[this.active.length-1],this.active.length-1);
+    this.pending.length=0;
     this.light.intensity = 0;
     this.kickAt = this.hurtAt = -Infinity;
   }
   dispose() {
     this.clear();
+    for(const pool of this.pools.values())for(const item of pool)if(item.ownedMaterial)item.mesh.material.dispose();
+    this.pools.clear();this.poolSize=0;
     this.light.removeFromParent();
     for (const resource of [this.shellGeometry, this.sparkGeometry, this.dustGeometry, this.shellMaterial,this.hullGeometry,this.hullCapGeometry,this.hullMaterial]) resource.dispose();
   }

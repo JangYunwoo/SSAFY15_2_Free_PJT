@@ -27,7 +27,7 @@ export class Save {
     this.online = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom = new Map();
     this.member = false; this.authenticated = false; this.owner = 0;
-    this.role = null;
+    this.role = null; this.nicknamePending = false;
     this.coinRevision = 0;
     this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
     this.dirty = new Set(); this.timer = null;
@@ -74,12 +74,13 @@ export class Save {
     this.reset();
     const owner = ++this.owner;
     this.member = true; this.authenticated = true; this.online = true;
-    this.role = me.account?.role ?? 'USER';
+    this.role = me.account?.role ?? 'USER'; this.nicknamePending = p.nicknamePending === true;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.customRevision = 0;
     this.profileLook = null; this.printLook = null; this.customLook = null;
     this.coinRevision += 1;
     Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
+    this.playSeconds = Number(p.playSeconds) || 0; // 누적 플레이 시간 (서버가 섬 접속 중 1분마다 더함 · 시작 화면 이어하기 카드)
     prefs.replace({});
     try {
       const pr = await profileApi.get();
@@ -97,7 +98,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null; this.nicknamePending = false; this.playSeconds = 0;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -115,9 +116,9 @@ export class Save {
   }
   publish() {
     const d = this.data;
-    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house,
+    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, playSeconds: this.playSeconds || 0, look: d.look, inventory: d.inventory, house: d.house,
       member: this.member, customReady: this.customReady, customBusy: this.customBusy },
-      account: this.member ? { id: d.playerId, nickname: d.name, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
+      account: this.member ? { id: d.playerId, nickname: d.name, nicknamePending: this.nicknamePending, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
   async resume() {
     // 저장된 모습으로 캐릭터를 자동 생성하는 건 login() 에서 이름을 바꾼 뒤로 미룬다 (먼저 만들면 무료 이름 변경이 막힘)
@@ -139,6 +140,7 @@ export class Save {
           const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
           if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
           this.data.name = me.player.nickname;
+          this.nicknamePending = me.player.nicknamePending === true;
           if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
         } catch (e) {
           // 이미 캐릭터가 있는 계정은 무료 변경이 막힌다. 입장은 막지 않고 원래 이름으로 들어간다 (마이페이지에서 변경)
@@ -158,6 +160,15 @@ export class Save {
 
   // 서버가 알려 준 냥 잔액 반영 (퀘스트 보상 등)
   setCoins(balance) { if (!Number.isFinite(balance)) return; this.coinRevision += 1; this.data.coins = balance; this.publish(); }
+  // 시작 화면으로 돌아올 때 누적 플레이 시간 다시 받기
+  async refreshPlayTime() {
+    if (!this.member || !this.authenticated) return;
+    const owner = this.owner;
+    const me = await authApi.me();
+    if (owner !== this.owner || !Number.isFinite(me?.player?.playSeconds)) return;
+    this.playSeconds = me.player.playSeconds;
+    this.publish();
+  }
   async refreshCoins() {
     if (!this.member || !this.authenticated) return;
     const owner = this.owner, revision = this.coinRevision;
@@ -173,6 +184,7 @@ export class Save {
       const me = await authApi.renameNickname(nickname.trim());
       if (owner !== this.owner || !this.authenticated) return { ok: false, message: '로그인 상태가 바뀌었어요.' };
       this.data.name = me.player.nickname;
+      this.nicknamePending = me.player.nicknamePending === true;
       this.data.coins = me.player.coinBalance;
       this.coinRevision += 1;
       if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
@@ -202,9 +214,13 @@ export class Save {
 
   // 미니게임 한 판 시작 (base.js start → engine onStart): 회원이면 서버 판 티켓을 받아 둠
   startGame(gameId, inputMode = null) {
-    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode);
+    const taste = this.tasteGameId === gameId;
+    this.tasteGameId = null;
+    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode, taste);
     else this.tickets.clear();
   }
+
+  startTaste(gameId) { this.tasteGameId = gameId; }
 
   // 미니게임 결과. 회원: 티켓 + 점수를 서버로 → 서버가 냥 계산(하루 한도) · 검증. 손님: 이번 접속 메모리에만 (coins = 화면 공식)
   async submit(gameId, score, coins) {
@@ -217,8 +233,9 @@ export class Save {
         const r = await this.tickets.submit(gameId, score);
         if (owner !== this.owner) return { best: d.best[gameId], isBest: false, myRank: null, grantedCoins: 0 };
         this.setCoins(r.coinBalance);
-        if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
-        return { best: Math.max(d.best[gameId], r.best || 0), isBest: score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null };
+        if (r.taste) { d.best[gameId] = Math.max(prev, r.best || 0); this.store('best'); }
+        else if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
+        return { best: Math.max(d.best[gameId], r.best || 0), isBest: !r.taste && score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null, taste: !!r.taste || r.reason === 'taste' };
       } catch {
         return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: SUBMIT_FAILED };
       }

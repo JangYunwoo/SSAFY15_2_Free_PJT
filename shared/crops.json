@@ -7,6 +7,12 @@
     "lotPrice": 500,
     "lotsPerFloor": 16
   },
+  "fertilizer": {
+    "item": "FERTILIZER",
+    "name": "비료",
+    "price": 50,
+    "icon": "🧪"
+  },
   "crops": [
     {
       "code": "LETTUCE",

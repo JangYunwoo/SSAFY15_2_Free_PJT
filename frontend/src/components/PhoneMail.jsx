@@ -10,13 +10,14 @@ import { mainStory } from '../game/mainStory.js';
 //  누르면 읽음 처리 + 화면 가운데 읽기 창 (전체 내용) → 관련 화면 버튼 (친구 · 냥 내역)
 //  냥이 첨부된 메일(생활 정착 지원금 …)은 읽기 창의 [받기] 로 지갑에 넣는다 (서버 POST /me/mail/{id}/claim)
 
-const KINDS = {
+export const MAIL_KINDS = {
   FRIEND_REQUEST: { icon: '👥', tone: 'sky' },
   FRIEND_ACCEPTED: { icon: '🤝', tone: 'sky' },
   MARKET_SOLD: { icon: '🛍️', tone: 'yellow' },
   VEHICLE_SOLD: { icon: '🚗', tone: 'red' },
   LOTTERY_RESULT: { icon: '🎱', tone: 'purple' },
   LOAN_FORECLOSED: { icon: '🏦', tone: 'gray' },
+  LOAN_REMINDER: { icon: '🏦', tone: 'yellow' },
   PROPERTY_INCOME_FULL: { icon: '🏠', tone: 'green' },
   DESIGN_REVIEWED: { icon: '🎨', tone: 'coral' },
   ADMIN_NOTICE: { icon: '📢', tone: 'sky' },
@@ -24,7 +25,9 @@ const KINDS = {
   STORY_REWARD: { icon: '🎁', tone: 'green' },
   FLOWER_GIFT: { icon: '💐', tone: 'pink' },
   BEST_FRIEND: { icon: '💗', tone: 'pink' },
+  GUESTBOOK: { icon: '📮', tone: 'coral' },
 };
+const KINDS = MAIL_KINDS;
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
 // 읽기 창 아래 '바로 가기' 버튼 (없으면 닫기만)
 const GO = {

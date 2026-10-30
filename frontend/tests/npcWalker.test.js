@@ -5,7 +5,7 @@ import { NpcWalker, STAY_SECONDS, STAY_MAX_SECONDS, RIDE_MAX_SECONDS, FOLLOW_SEC
 // 열린 평지 (x 가 5~6 사이는 벽, z 가 3 이상이면 벽 사이로 지나갈 수 있음) · 길찾기는 벽 옆으로 돌아가는 꺾인 길
 const canWalk = (x, z) => !(x > 5 && x < 6 && z < 3);
 const route = (cw, from, to) => [{ x: 5.5, z: 4 }, { x: to.x, z: to.z }];
-const spots = { gyeongbok: { x: 0, z: -8 }, myeongdong: { x: 10, z: 0 } };
+const spots = { gyeongbok: { x: 0, z: -8 }, cheonggye: { x: 13, z: -3 } };
 
 function walker({ whereIs = () => null } = {}) {
   return new NpcWalker({ home: { x: 0, z: 0 }, speed: 2, canWalk, route, placeSpot: (id) => spots[id] || null, whereIs });
@@ -45,7 +45,7 @@ test('go_to: walks a straight line to the landmark door, stays, then walks home'
 
 test('go_to around a wall uses the route; unknown places do nothing', () => {
   const w = walker();
-  assert.equal(w.command({ act: 'go_to', place: 'myeongdong', seq: 1 }), true);
+  assert.equal(w.command({ act: 'go_to', place: 'cheonggye', seq: 1 }), true);
   assert.deepEqual(w.path[0], { x: 5.5, z: 4 }, 'wall in the way → route');
   assert.equal(w.command({ act: 'go_to', place: 'jeju', seq: 2 }), false);
   assert.equal(w.mode, 'goto', 'keeps the previous walk');
@@ -257,7 +257,7 @@ test('remote: stale (no pose for long) returns to the schedule; owner puppetPose
   at(REMOTE_STALE_MS + 1); w.update(0.016);
   assert.notEqual(w.mode, 'remote');
   const o = walker({ whereIs: () => ({ x: 1, z: 1 }) });
-  o.command({ act: 'ride', place: 'myeongdong', seq: 1, from: 'r-me' });
+  o.command({ act: 'ride', place: 'cheonggye', seq: 1, from: 'r-me' });
   o.update(0.1);
   assert.deepEqual(o.puppetPose('rangi', 0.5, 42), { t: 'npc.pose', code: 'rangi', ts: 42, x: 1, z: 1, yaw: 0.5, a: null, on: 'r-me' });
 });

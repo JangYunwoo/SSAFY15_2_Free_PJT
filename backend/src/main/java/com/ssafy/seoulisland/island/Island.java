@@ -12,13 +12,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
@@ -33,6 +33,8 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -222,20 +224,17 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 신고 증거용 채팅 메모리 (S4). 테스트에서 직접 만들면 혼자 쓰는 것 */
     private IslandChatLog chatLog = new IslandChatLog();
 
-    private LayaChatModerator moderator;
     private com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports;
-    private final Set<Resident> pendingChats = new java.util.HashSet<>();
-    private final ExecutorService chatChecks = new ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS,
+    private final Set<Resident> pendingProfanityReports = new java.util.HashSet<>();
+    private final ExecutorService profanityReports = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(100), task -> {
-                Thread thread = new Thread(task, "chat-moderation");
+                Thread thread = new Thread(task, "chat-profanity-report");
                 thread.setDaemon(true);
                 return thread;
             });
 
     @Autowired
-    void moderation(LayaChatModerator moderator,
-            com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports) {
-        this.moderator = moderator;
+    void moderation(com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports) {
         this.automaticReports = automaticReports;
     }
 
@@ -312,7 +311,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     @PreDestroy
     void stopSender() {
-        chatChecks.shutdownNow();
+        profanityReports.shutdownNow();
         sender.shutdownNow();
     }
 
@@ -815,11 +814,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             r.yaw = mv.yaw();
             r.anim = mv.anim();
             r.carOn = mv.carOn();
+            r.carDriving = mv.carOn() && mv.driving();
             if (mv.carOn()) {
                 r.carX = mv.carX();
                 r.carZ = mv.carZ();
                 r.carHeading = mv.carHeading();
-                r.carDriving = mv.driving();
             }
         });
     }
@@ -834,7 +833,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             r.x = r.seatOf.carX;
             r.z = r.seatOf.carZ;
         }
-        if (r.carOn || r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
+        if (r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
             r.walkingRevision++;
         }
         if (!beforePlace.equals(r.place)) {
@@ -882,11 +881,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (m.has("car")) {
             JsonNode c = m.path("car");
             r.carOn = c.isObject();
+            r.carDriving = r.carOn && c.path("d").asBoolean(false);
             if (r.carOn) {
                 r.carX = num(c, "x", r.carX, 1000);
                 r.carZ = num(c, "z", r.carZ, 1000);
                 r.carHeading = num(c, "h", r.carHeading, 100);
-                r.carDriving = c.path("d").asBoolean(false);
             }
         }
     }
@@ -1159,47 +1158,50 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         String place = r.place;
         if (place.startsWith("space:")
                 && !propertyVisits.present(r.member.playerId(), UUID.fromString(place.substring(6)))) return;
-        if (moderator != null && moderator.enabled()) {
-            if (!pendingChats.add(r)) {
-                send(r, Map.of("t", "muted", "message", "앞선 채팅을 확인 중이에요. 잠시 뒤에 다시 보내 주세요."));
-                return;
-            }
-            IslandChatLog.Line line = new IslandChatLog.Line(r.member.playerId(), r.id, r.name, place, text, now);
+        if (pendingProfanityReports.contains(r)) {
+            send(r, Map.of("t", "muted", "message", "앞선 채팅을 신고 처리 중이에요. 잠시 뒤에 다시 보내 주세요."));
+            return;
+        }
+        ChatProfanity.Result result = ChatProfanity.censor(text);
+        if (result.abusive()) {
+            IslandChatLog.Line original = new IslandChatLog.Line(
+                    r.member.playerId(), r.id, r.name, place, text, now);
+            pendingProfanityReports.add(r);
             try {
-                chatChecks.execute(() -> moderateChat(r, line));
+                profanityReports.execute(() -> reportAndPublish(r, original, result.censored()));
             } catch (RejectedExecutionException busy) {
-                pendingChats.remove(r);
-                send(r, Map.of("t", "muted", "message", "채팅 확인이 밀리고 있어요. 잠시 뒤에 다시 보내 주세요."));
+                pendingProfanityReports.remove(r);
+                send(r, Map.of("t", "muted", "message", "채팅 신고 처리가 밀리고 있어요. 잠시 뒤에 다시 보내 주세요."));
             }
             return;
         }
-        publishChat(r, text, now);
+        publishChat(r, result.censored(), now);
     }
 
-    /** 네트워크와 DB 작업은 섬 잠금 밖에서, 전달은 장소·제재를 다시 확인한 뒤 실행한다. */
-    private void moderateChat(Resident r, IslandChatLog.Line line) {
+    /** DB I/O는 섬 monitor 밖에서 처리하고, 성공한 검열본만 현재 장소에 공개한다. */
+    private void reportAndPublish(Resident r, IslandChatLog.Line original, String censored) {
         try {
-            LayaChatModerator.Decision decision = moderator.classify(line.text());
-            if (decision.abusive()) automaticReports.report(UUID.randomUUID(), line, decision);
+            automaticReports.report(UUID.randomUUID(), original, censored);
+        } catch (RuntimeException failure) {
+            log.warn("Chat profanity report failed: {}", failure.getClass().getSimpleName());
             synchronized (this) {
-                if (residents.containsValue(r) && r.joined && line.place().equals(r.place) && chatRefusal(r) == null) {
-                    if (!r.place.startsWith("space:")
-                            || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6)))) {
-                        // 원문은 신고 증거 메모리에만 보관한다. 공개 기록에는 검열된 문구만 들어간다.
-                        chatLog.record(line);
-                        publishChat(r, decision.abusive() ? LayaChatModerator.CENSORED : line.text(), line.at(), false);
-                    }
-                }
-            }
-        } catch (Exception failure) {
-            log.warn("Chat moderation failed: {}", failure.getClass().getSimpleName());
-            synchronized (this) {
+                pendingProfanityReports.remove(r);
                 if (residents.containsValue(r) && r.joined) {
                     send(r, Map.of("t", "muted", "message", "채팅을 확인하지 못했어요. 잠시 뒤에 다시 보내 주세요."));
                 }
             }
-        } finally {
-            synchronized (this) { pendingChats.remove(r); }
+            return;
+        }
+        synchronized (this) {
+            try {
+                if (residents.containsValue(r) && r.joined && original.place().equals(r.place)
+                        && chatRefusal(r) == null && (!r.place.startsWith("space:")
+                        || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6))))) {
+                    publishChat(r, censored, original.at());
+                }
+            } finally {
+                pendingProfanityReports.remove(r);
+            }
         }
     }
 
@@ -1928,7 +1930,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     public synchronized boolean drivingOf(UUID playerId) {
         for (Resident r : residents.values()) {
             if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
-                return r.carOn || r.carDriving || r.seatOf != null;
+                return r.carDriving || r.seatOf != null;
             }
         }
         return false;
@@ -2024,6 +2026,24 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         broadcast(msg, null);
     }
 
+    /**
+     * 이름표 칭호가 바뀌었다 → <b>커밋된 뒤</b> 모두에게 { t:titles, list } 를 보내 그 칭호 목록을 다시 받게 한다.
+     * 내 화면만 바로 바뀌고 남의 화면은 옛 칭호(5분 캐시)가 남던 문제. list: racing(관리자 · 대표 · 레이싱) | development(학습)
+     */
+    public void titlesChanged(String list) {
+        Map<String, Object> msg = Map.of("t", "titles", "list", list);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    announce(msg);
+                }
+            });
+        } else {
+            announce(msg);
+        }
+    }
+
     /** 777은 로그인한 주민이 실제 카지노 입구 근처에 있을 때만 허용한다. */
     public synchronized boolean atGangwonCasino(UUID account) {
         return residents.values().stream().anyMatch(r -> r.joined && r.member != null
@@ -2049,11 +2069,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 && account.equals(r.member.accountId()) && "shop:noryangjin".equals(r.place));
     }
 
-    /** 농부의마켓 부스 사기 · 팔기는 광장 안(가운데 62.5,-26.5 · 23×23 부지 + 여유 1.5)에 서 있을 때만 (frontend landmarkSites gyeongdong) */
+    /** 농부의마켓 부스 사기 · 팔기는 광장 안(가운데 59,-30 · 16×16 부지 + 여유 1.5)에 서 있을 때만 (frontend landmarkSites gyeongdong) */
     public synchronized boolean atGyeongdongMarket(UUID account) {
         return residents.values().stream().anyMatch(r -> r.joined && r.member != null
                 && account.equals(r.member.accountId()) && "world".equals(r.place)
-                && Math.abs(r.x - 62.5) <= 13 && Math.abs(r.z + 26.5) <= 13);
+                && Math.abs(r.x - 59) <= 9.5 && Math.abs(r.z + 30) <= 9.5); // 16×16 광장 (가운데 (59, -30)) + 둘레 1.5 (2026-10-30 2차 지도)
     }
 
     /** 잭팟 알림은 강원 섬에 머무는 주민에게만 보낸다. */

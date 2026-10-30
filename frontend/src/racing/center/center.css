@@ -448,3 +448,15 @@
 @media (pointer: coarse) {
   .racing-center .rc-note .rc-chip, .racing-center .rc-stat .rc-chip { min-height: 40px; min-width: 40px; padding: 8px 14px; }
 }
+
+/* 레이싱 레벨 잠금 (unlocks.ts): 잠긴 클래스 카드 · 해금 알림 */
+.racing-center .rc-card.locked { filter: grayscale(0.9); }
+.racing-center .rc-card .rc-lock { color: var(--rc-orange); font-weight: 700; }
+.racing-center .rc-unlock { color: var(--rc-orange); font-weight: 700; }
+.racing-center .rc-toast {
+  position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 50;
+  max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 999px;
+  background: var(--rc-ink, #222); color: #fff; font-weight: 700; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  animation: rc-toast-in 0.25s ease-out;
+}
+@keyframes rc-toast-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }

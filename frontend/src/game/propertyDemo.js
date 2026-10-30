@@ -1,16 +1,12 @@
 // MVP 5 집 목록과 가구 배치 판정. 거래·소유권은 서버를 기준으로 한다.
-import { ITEMS } from '../data/catalog.js';
+import { ITEMS, shopItemsOf } from '../data/catalog.js';
+import { layerOf, wallError } from './furnitureMount.js';
 export const DEMO_PROPERTIES = [
   { id: 'sunny', name: '북촌 햇살집', price: 1200, description: '따뜻한 목재 바닥의 작은 집', icon: '🏡', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3' },
   { id: 'garden', name: '북촌 정원집', price: 1900, description: '민트색 벽과 밝은 바닥의 집', icon: '🏠', floor: '#d9d4b3', wall: '#eaffed', accent: '#7fcb98' },
 ];
-export const DEMO_FURNITURE = [
-  { id: 'sofa_mint', name: '민트 소파', price: 980, size: [2.2, 1.0], icon: '🛋️' },
-  { id: 'table_round', name: '동그란 탁자', price: 450, size: [1.2, 1.2], icon: '🪑' },
-  { id: 'chair_wood', name: '나무 의자', price: 300, size: [0.7, 0.7], icon: '🪑' },
-  { id: 'bed_pink', name: '분홍 침대', price: 1200, size: [1.6, 2.4], icon: '🛏️' },
-  { id: 'lamp_floor', name: '스탠드 조명', price: 380, size: [0.6, 0.6], icon: '💡' },
-];
+// 집 꾸미기 가구 목록: 가구점에서 파는 가구 (shared/items.json · 보상 가구 제외) — 카드 그림은 furnitureImage
+export const DEMO_FURNITURE = shopItemsOf('furniture').map(({ id, name, price, size, png }) => ({ id, name, price, size, png, icon: '🪑' }));
 export const DEMO_STARTER_PROPERTY = 'sunny';
 // 출입 발판(폭 1.6, 깊이 0.8)과 폭은 같고 깊이는 2배인 문 앞 정사각형만 비워 둔다.
 export const DOOR_CLEARANCE = { x0: -0.8, x1: 0.8, z0: 2.3, z1: 3.9 };
@@ -18,6 +14,10 @@ export const DOOR_CLEARANCE = { x0: -0.8, x1: 0.8, z0: 2.3, z1: 3.9 };
 export const FLOOR_LIMITS = { minX: -4.8, maxX: 4.8, minZ: -3.8, maxZ: 3.8 };
 // 서버 V15 배치 좌표 제약도 만족하도록 중심점의 범위를 더 좁힌다.
 export const SERVER_CENTER_LIMITS = { minX: -4.1, maxX: 4.1, minZ: -3.1, maxZ: 3.0 };
+// centerLimits 는 넓힌 집이면 homeSites.homeRoom(단계, 층) — 가운데 범위에 더해 바닥 끝(floor) · 못 놓는 칸(blocks)까지 준다.
+//  floor · blocks 가 없으면 1단계 방 (FLOOR_LIMITS · 옷장 · 문 앞)
+const CLOSET = { x0: -4.25, x1: -2.75, z0: -3.6, z1: -2.7, why: '옷장과 겹쳐요' };
+const BASE_BLOCKS = [CLOSET, { ...DOOR_CLEARANCE, why: '출입 통로를 막을 수 없어요' }];
 
 const furniture = (id) => ITEMS[id]?.kind === 'furniture' ? ITEMS[id] : null;
 
@@ -28,10 +28,11 @@ export function placementBounds(itemId, rot, centerLimits = null) {
   const hw = (rot % 2 ? d : w) / 2;
   const hd = (rot % 2 ? w : d) / 2;
   const round = (value) => Math.round(value * 100) / 100;
-  return { minX: Math.max(round(FLOOR_LIMITS.minX + hw), centerLimits?.minX ?? -Infinity),
-    maxX: Math.min(round(FLOOR_LIMITS.maxX - hw), centerLimits?.maxX ?? Infinity),
-    minZ: Math.max(round(FLOOR_LIMITS.minZ + hd), centerLimits?.minZ ?? -Infinity),
-    maxZ: Math.min(round(FLOOR_LIMITS.maxZ - hd), centerLimits?.maxZ ?? Infinity) };
+  const floor = centerLimits?.floor || FLOOR_LIMITS;
+  return { minX: Math.max(round(floor.minX + hw), centerLimits?.minX ?? -Infinity),
+    maxX: Math.min(round(floor.maxX - hw), centerLimits?.maxX ?? Infinity),
+    minZ: Math.max(round(floor.minZ + hd), centerLimits?.minZ ?? -Infinity),
+    maxZ: Math.min(round(floor.maxZ - hd), centerLimits?.maxZ ?? Infinity) };
 }
 
 export function clampPlacementCenter(itemId, x, z, rot, centerLimits = null) {
@@ -57,12 +58,11 @@ export function placementError(itemId, x, z, rot, layout = [], centerLimits = nu
     z < bounds.minZ - epsilon || z > bounds.maxZ + epsilon) return '집 밖에는 놓을 수 없어요';
   const overlaps = (ax0, ax1, az0, az1, bx0, bx1, bz0, bz1) =>
     ax0 < bx1 - 0.05 && ax1 > bx0 + 0.05 && az0 < bz1 - 0.05 && az1 > bz0 + 0.05;
-  if (overlaps(x - hw, x + hw, z - hd, z + hd, -4.25, -2.75, -3.6, -2.7)) return '옷장과 겹쳐요';
-  if (overlaps(x - hw, x + hw, z - hd, z + hd,
-    DOOR_CLEARANCE.x0, DOOR_CLEARANCE.x1, DOOR_CLEARANCE.z0, DOOR_CLEARANCE.z1)) return '출입 통로를 막을 수 없어요';
+  const wall = wallError(item, x, z, rot, centerLimits?.floor || FLOOR_LIMITS); if (wall) return wall;
+  for (const b of centerLimits?.blocks || BASE_BLOCKS) if (overlaps(x - hw, x + hw, z - hd, z + hd, b.x0, b.x1, b.z0, b.z1)) return b.why;
   for (const placed of layout) {
     const other = furniture(placed.itemId);
-    if (!other) continue;
+    if (!other || layerOf(other) !== layerOf(item)) continue; // 바닥 · 벽걸이 · 천장걸이는 서로 겹쳐도 됨
     const [ow, od] = other.size;
     const ohw = (placed.rot % 2 ? od : ow) / 2;
     const ohd = (placed.rot % 2 ? ow : od) / 2;

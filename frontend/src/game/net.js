@@ -26,6 +26,7 @@
 // ============================================================
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
+import { titlesChanged } from './titleSync.js';
 import { ClockSync, CLOCK_SAMPLES, CLOCK_GAP_MS, CLOCK_EVERY_MS } from './clockSync.js';
 import { PROTO_V2, PROTO_V3, KIND_RIDE_CAR, StateTable, decodeRideCar, encodeMove, wrapTs } from './netWire.js';
 
@@ -58,7 +59,8 @@ function keepResumeToken(rt) { try { if (rt) sessionStorage.setItem(RT_KEY, rt);
 const SEND_EVERY = 100, KEEPALIVE = 2000;
 // 프레임 경계에 맞춰 보내므로 조금 일찍(1프레임 안)도 허용 → 60fps 에서 6프레임마다 = 평균 0.1초
 const SEND_SLACK = 8;
-const CHAT_KEEP = 40;
+// 열린 채팅창 기록: 서버 welcome 의 최근 공개 채팅(Island.CHAT_KEEP)과 같은 30줄. 31번째가 오면 가장 오래된 줄을 뺀다
+export const CHAT_KEEP = 30;
 // 내 연결이 끊겼다는 알림 · 주민 목록 비우기는 이만큼 넘게 못 붙을 때만 (설계 A-4)
 const LOST_NOTICE_MS = 3000;
 
@@ -243,6 +245,7 @@ export class IslandNet {
         for (const p of m.players || []) this.table.learn(p);
         this.chat = (m.chat || []).map((c) => this.chatLine(c, true));
         ui.set({ chat: this.chat });
+        titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
         this.on.welcome?.(m);
         gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
@@ -269,6 +272,7 @@ export class IslandNet {
         this.on.name?.(m.id, m.name, m.m ?? null);
         break;
       }
+      case 'titles': titlesChanged(m.list); break; // 누군가의 칭호가 바뀜 (서버가 커밋 뒤 모두에게) → 이름표 칭호 목록 다시
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
@@ -298,7 +302,7 @@ export class IslandNet {
         break;
       // 📢 운영 공지 · 배너 · 점검 (관리자 콘솔)
       case 'muted': toast(m.message); break; // 채팅 금지 · 손님 채팅
-      case 'announce': toast(`📢 ${m.title}${m.body ? ` · ${m.body}` : ''}`); break;
+      case 'announce': toast(`📢 ${m.title}${m.body ? ` · ${m.body}` : ''}`, 5000); break;
       case 'banner': ui.set({ banner: m.banner?.cancelled ? null : m.banner }); break;
       case 'maintenance': ui.set({ maintenance: m.maintenance?.active ? m.maintenance : null }); break;
       default:
@@ -321,7 +325,7 @@ export class IslandNet {
     this.clkSendT = []; clearTimeout(this.clkWaitT); this.clkWaitT = 0;
   }
 
-  chatLine(c, old) { return { key: `${c.id}-${c.at}`, id: c.id, name: c.name, text: c.text, got: Date.now(), mine: c.id === this.me, old }; }
+  chatLine(c, old) { return { key: `${c.id}-${c.at}`, id: c.id, name: c.name, text: c.text, at: c.at, got: Date.now(), mine: c.id === this.me, old }; }
 
   say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
   emote(e) { this.send({ t: 'emote', e }); }

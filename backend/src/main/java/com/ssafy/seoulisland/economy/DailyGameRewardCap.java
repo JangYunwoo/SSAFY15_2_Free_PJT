@@ -2,6 +2,8 @@ package com.ssafy.seoulisland.economy;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +31,11 @@ public class DailyGameRewardCap {
     public DailyGameRewardCap(JdbcClient db, @Value("${app.game-reward.daily-cap:3000}") long cap) {
         this.db = db;
         this.cap = cap;
+    }
+
+    /** 이 시각이 속한 게임 하루 (한국시간 오전 5시에 바뀜). 맛보기 하루 1판도 이 날짜로 센다. */
+    public static LocalDate dayOf(Instant now) {
+        return QuestService.periodStart(now).atZone(ZoneId.of("Asia/Seoul")).toLocalDate();
     }
 
     public long cap() {

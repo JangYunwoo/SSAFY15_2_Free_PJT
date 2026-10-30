@@ -115,6 +115,17 @@ export function plankTexture(base = '#e9b98f', dark = '#c99468', light = '#f3cfa
   return canvasTexture(c, true);
 }
 
+// 붉은 벽돌 바닥 (광장): 한 장 = 1칸 · 벽돌 0.5 × 0.25 칸 어긋나게 쌓기 · 벽돌마다 색을 조금씩 달리
+export function brickPaveTexture(base = '#c97a58', joint = '#a9604a') {
+  const [c, ctx] = makeCanvas(64, 64), r = rng(11), SH = ['#c27050', '#d08563', '#bd6c4f'];
+  ctx.fillStyle = softHex(joint); ctx.fillRect(0, 0, 64, 64);
+  for (let row = 0; row < 4; row++) for (let i = -1; i < 2; i++) {
+    ctx.fillStyle = softHex(r() < 0.55 ? base : SH[(r() * SH.length) | 0]);
+    ctx.fillRect(i * 32 + (row % 2) * 16 + 1, row * 16 + 1, 30, 14);
+  }
+  return canvasTexture(c, true);
+}
+
 // 분홍 기와 (원래 동글스울 단독주택 지붕 색)
 export function roofTexture() {
   const [c, ctx] = makeCanvas(64, 64);
@@ -247,6 +258,19 @@ export function groundDetail() {
     }, true),
   };
   return DETAIL;
+}
+
+// 간판 글씨만 (바탕 투명): 굵고 둥근 Jua 글씨 + 두꺼운 테두리 · 간판 판 위에 겹쳐 붙임 (홍대 인형뽑기 · 코인노래방)
+export function letterTexture(text, { w = 160, h = 40, size = 28, fg = '#ffe14f', stroke = '#5a2a86', line = 6 } = {}) {
+  const S = 4, [c, ctx] = makeCanvas(w * S, h * S);
+  ctx.scale(S, S);
+  ctx.font = `${size}px ${FONT}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const sx = Math.min(1, (w - line * 2) / ctx.measureText(text).width);
+  ctx.translate(w / 2, h / 2 + 1); ctx.scale(sx, 1);
+  ctx.lineJoin = 'round'; ctx.lineWidth = line; ctx.strokeStyle = stroke; ctx.strokeText(text, 0, 0);
+  ctx.fillStyle = fg; ctx.fillText(text, 0, 0);
+  return canvasTexture(c);
 }
 
 // 홍대 놀이터 그래피티 벽: 파스텔 바탕에 동글동글한 글자·별·하트·물방울 낙서 (씨앗마다 같은 그림)

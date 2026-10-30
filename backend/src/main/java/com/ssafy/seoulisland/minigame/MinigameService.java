@@ -112,9 +112,16 @@ public class MinigameService {
     }
 
     public Ticket start(UUID playerId, String gameId, String inputMode) {
+        return start(playerId, gameId, inputMode, false);
+    }
+
+    /** taste: 잠긴 등급이면 오늘 맛보기 한 판으로 연다 (게이트 꺼짐 · 열린 게임이면 보통 판). */
+    public Ticket start(UUID playerId, String gameId, String inputMode, boolean taste) {
         soloGame(gameId);
         // 콘텐츠 등급 잠금 (app.story.features.content-tier-gates, 기본 꺼짐): 잠긴 등급은 티켓을 주지 않는다. 지금 임무가 요구하는 판은 예외.
-        tierGate.requirePlayable(playerId, gameId);
+        // 잠긴 B · A급은 맛보기를 원하면 하루 한 판 (content_taste_uses 에 이 티켓으로 기록 · 결과는 TASTE)
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        ContentTierGate.Access access = tierGate.requirePlayable(playerId, gameId, taste, now);
         String mode = switch (inputMode == null ? "" : inputMode) {
             case "MEDIAPIPE", "KEYBOARD" -> inputMode;
             default -> null;
@@ -124,10 +131,14 @@ public class MinigameService {
             db.sql("UPDATE minigame_runs SET status='ABANDONED' WHERE player_id=? AND status='OPEN'").param(playerId).update();
             UUID id = UUID.randomUUID();
             long seed = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
-            OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
+            OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
             db.sql("INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at, input_mode) VALUES (?, ?, ?, ?, ?, ?)")
                     .params(id, playerId, gameId, seed, at, mode).update();
-            return new Ticket(id, gameId, seed, at.toInstant().toString());
+            boolean tasting = access == ContentTierGate.Access.TASTE;
+            // 같은 날 두 번째 맛보기(동시 요청 포함)는 PK 에 걸려 거절 → 트랜잭션째 되돌린다
+            if (tasting && !tierGate.claimTaste(playerId, gameId, id, now))
+                throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, ContentTierGate.TASTE_USED_MESSAGE);
+            return new Ticket(id, gameId, seed, at.toInstant().toString(), tasting);
         });
     }
 
@@ -140,7 +151,9 @@ public class MinigameService {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "점수가 올바르지 않아요.");
         int score = req.score();
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        SubmitResult result = tx.execute(status -> submitInTx(playerId, game, req.ticketId(), score, now));
+        if("construction".equals(gameId)&&req.ticketId()==null)
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,"공사 시작 티켓이 필요해요.");
+        SubmitResult result = tx.execute(status -> submitInTx(playerId, game, req.ticketId(), score, now,req.construction()));
         if (!result.accepted()) {
             meters.counter(REJECTED_METRIC, "game", game.id(), "reason", result.reason()).increment();
             log.info("minigame submit rejected player={} game={} ticket={} score={} reason={}", playerId, game.id(), req.ticketId(), score, result.reason());
@@ -148,10 +161,12 @@ public class MinigameService {
         return result;
     }
 
-    private SubmitResult submitInTx(UUID playerId, GameCatalog.Game game, UUID ticketId, int score, Instant now) {
+    private SubmitResult submitInTx(UUID playerId, GameCatalog.Game game, UUID ticketId, int score, Instant now,ConstructionResults.Details construction) {
         long balance = lockPlayer(playerId);
         OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
         if (ticketId == null) {
+            // 등급 게이트가 켜졌을 때 잠긴 게임(맛보기 거절 · 티켓 거절)은 티켓 없는 점수도 남기지 않는다 (랭킹에 들어가지 않게)
+            if (!tierGate.freelyPlayable(playerId, game.id())) return rejected("locked", score, playerId, game, balance);
             boolean grace = legacyOpen(now);
             db.sql("""
                     INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at, status, submitted_at, score, reject_reason)
@@ -174,6 +189,8 @@ public class MinigameService {
                 int best = best(playerId, game.id());
                 return new SubmitResult(true, "replay", null, score, best, false, run.coins(), false, balance);
             }
+            if ("TASTE".equals(run.status()) && run.score() != null && run.score() == score)
+                return new SubmitResult(true, "taste", null, score, best(playerId, game.id()), false, 0, false, balance);
             return rejected("ABANDONED".equals(run.status()) ? "abandoned" : "used", score, playerId, game, balance);
         }
         double elapsed = Duration.between(run.startedAt().toInstant(), now).toMillis() / 1000.0;
@@ -181,10 +198,19 @@ public class MinigameService {
                 : elapsed < game.minSeconds() ? "too_fast"
                 : score > game.maxScore(elapsed) ? "score_rate"
                 : null;
+        if(reason==null&&"construction".equals(game.id())&&!ConstructionResults.valid(construction,score,
+                gameXp==null?0:gameXp.progress(playerId,"construction").xp()))reason="invalid_construction";
         if (reason != null) {
             db.sql("UPDATE minigame_runs SET status='REJECTED', submitted_at=?, score=?, reject_reason=? WHERE id=?")
                     .params(at, score, reason, ticketId).update();
             return rejected(reason, score, playerId, game, balance);
+        }
+
+        // 맛보기 판: 검증은 같게 하되 냥 · 경험치 · 랭킹(ACCEPTED · LEGACY) · 시즌(ACCEPTED) · 스토리 판정 모두 없음
+        if (tierGate.tasteRun(ticketId)) {
+            db.sql("UPDATE minigame_runs SET status='TASTE', submitted_at=?, score=?, awarded_coins=0 WHERE id=?")
+                    .params(at, score, ticketId).update();
+            return new SubmitResult(true, "taste", null, score, best(playerId, game.id()), false, 0, false, balance);
         }
 
         // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 냥 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
@@ -210,7 +236,9 @@ public class MinigameService {
                     CoinLegType.PRIMARY.name(), at).update();
         }
         // 게임 경험치: 인정한 판만 (거절 · 옛 클라이언트 · 재전송은 여기까지 오지 않음)
-        if (gameXp != null) gameXp.grant(GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
+        if (gameXp != null) gameXp.grant("construction".equals(game.id())
+                ? ConstructionResults.award(ticketId,playerId,score,elapsed,construction)
+                : GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
         boolean capped = coins < formula;
         return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : handBonus ? "🖐️ 손 인식 보상 ×" + GameCatalog.CAMERA_BONUS + "!" : null,
                 score, Math.max(previousBest, score), score > previousBest, coins, capped, total);
@@ -221,6 +249,7 @@ public class MinigameService {
             case "no_ticket" -> "화면을 새로 고친 뒤 다시 해 주세요. 이번 판은 기록하지 못했어요.";
             case "expired" -> "판을 시작한 지 너무 오래돼서 이번 판은 기록하지 못했어요.";
             case "used", "abandoned" -> "이미 끝난 판이에요. 새 판을 시작해 주세요.";
+            case "locked" -> "아직 잠긴 게임이라 이번 판은 기록하지 않았어요.";
             default -> "이번 판 기록을 확인하지 못해 보상을 드리지 못했어요.";
         };
         return new SubmitResult(false, reason, message, score, best(playerId, game.id()), false, 0, false, balance);

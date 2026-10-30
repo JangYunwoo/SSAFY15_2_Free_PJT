@@ -16,7 +16,7 @@ public class BattleController {
     @GetMapping("/rules") public Object rules(){return BattleRules.DATA;}
     @GetMapping("/rooms") public Object rooms(){return Map.of("items",service.list());}
     @GetMapping("/me") public Object me(@CurrentPlayer PlayerPrincipal me){Object value=service.mine(me.playerId());return value==null?ResponseEntity.noContent().build():value;}
-    @PostMapping("/rooms") public Object queue(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return body.path("mode").asText().equals("create")?service.create(me,body.path("look"),body.path("name").asText("친구와 배틀로얄"),body.path("visibility").asText("public")):service.queue(me,body.path("look"));}
+    @PostMapping("/rooms") public Object queue(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return body.path("mode").asText().equals("create")?service.create(me,body.path("look"),body.path("name").asText("친구와 배틀로얄"),body.path("visibility").asText("public"),body.path("gameMode").asText("solo")):service.queue(me,body.path("look"));}
     @PostMapping("/rooms/{id}/join") public Object join(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestBody JsonNode body){return service.join(me,id,body.path("look"));}
     @PostMapping("/join") public Object joinCode(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return service.joinCode(me,body.path("code").asText(),body.path("look"));}
     @PostMapping("/practice") public Object practice(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return service.practice(me,body.path("look"),body.path("difficulty").asText("normal"));}

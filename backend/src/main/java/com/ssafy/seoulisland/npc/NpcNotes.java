@@ -126,7 +126,7 @@ final class NpcNotes {
         }
     }
 
-    /** 주민 code (people 폴더에서 찾음, {@link NpcPeople#CODES}) */
+    /** 주민 code (people 폴더에서 찾은 생활 주민, {@link NpcPeople#CODES}) */
     static final List<String> NPCS = NpcPeople.CODES;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /** 공통 뼈대 파일 (세계관 · 대답 · 버튼) */
@@ -135,7 +135,7 @@ final class NpcNotes {
     private static final Map<String, List<Note>> NOTES = new LinkedHashMap<>();
 
     static {
-        for (String code : NPCS) {
+        for (String code : NpcPeople.PERSONA_CODES) {
             NOTES.put(code, List.copyOf(load(code)));
         }
     }

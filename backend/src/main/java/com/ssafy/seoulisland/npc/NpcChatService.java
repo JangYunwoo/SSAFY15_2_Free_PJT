@@ -65,6 +65,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final JsonMapper json;
     private final Clock clock;
     private final NpcAiTurnStore aiTurns;
+    /** 활성 메인 스토리에서만 역할 · 프로필 · 장면을 프롬프트에 덧붙인다. */
+    private final NpcStory story;
     private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
 
     /** 지난 대화 한 줄. who 는 {@code player} 또는 {@code npc} */
@@ -247,8 +249,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     @Autowired
     public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories,
             NpcBondStore bonds, NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports,
-            NpcAiTurnStore aiTurns) {
-        this(props, llm, json, stage, memories, bonds, facts, requests, reports, aiTurns, Clock.systemUTC());
+            NpcAiTurnStore aiTurns, NpcStory story) {
+        this(props, llm, json, stage, memories, bonds, facts, requests, reports, aiTurns, story, Clock.systemUTC());
     }
 
     /** 테스트용: 친밀도는 메모리에 */
@@ -279,6 +281,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
             NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports, NpcAiTurnStore aiTurns, Clock clock) {
+        this(props, llm, json, stage, memories, bonds, facts, requests, reports, aiTurns, new NpcStory(), clock);
+    }
+
+    NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
+            NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports, NpcAiTurnStore aiTurns, NpcStory story, Clock clock) {
         this.facts = facts;
         this.requests = requests;
         this.reports = reports;
@@ -292,6 +299,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         this.bonds = bonds;
         this.clock = clock;
         this.aiTurns = aiTurns;
+        this.story = story;
         this.seats = new NpcSeats(clock);
         this.state = new NpcState(clock);
     }
@@ -522,8 +530,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     .withBond(bond).withNote(secret.variant()).withRequest(told);
         }
 
+        NpcStory.Augment storyPrompt = story.forChat(me.playerId(), npcCode);
         List<Message> messages = new ArrayList<>();
-        messages.add(new Message("system", persona.systemPrompt()));
+        messages.add(new Message("system", persona.systemPrompt()
+                + (storyPrompt.system().isBlank() ? "" : "\n\n" + storyPrompt.system())));
         // 고정 예시 뒤에 이번 말과 비슷한 모범 대답 (고정 앞부분은 모든 플레이어가 같아서 Ollama 캐시가 그대로 산다)
         List<NpcPersonas.Example> examples = new ArrayList<>(persona.examples());
         examples.addAll(NpcExamples.similar(npcCode, NpcExamples.ready(npcCode) ? llm.embed(message) : java.util.Optional.empty()));
@@ -557,6 +567,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         String ctx = context(memory, message, bond);
         if (now.tag("request") != null) {
             ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + requestContext(now.tag("request"), request);
+        }
+        if (!storyPrompt.user().isBlank()) {
+            ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + storyPrompt.user();
         }
         messages.add(new Message("user", world + " " + NpcPersonas.userLine(player, ctx, message)));
 
@@ -1422,14 +1435,25 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
     }
 
-    /** 단짝 선물 이름 (shared/customization.json 가구) */
+    /** 단짝 선물 이름 (shared/customization.json 가구 · npc/requests.json gift) */
     static String giftName(String item) {
         return switch (item) {
-            case "chair_wood" -> "나무 의자";
-            case "table_round" -> "동그란 탁자";
-            case "lamp_floor" -> "스탠드 조명";
-            case "sofa_mint" -> "민트 소파";
-            case "bed_pink" -> "분홍 침대";
+            case "iron_wood_bench" -> "철제 원목 벤치";
+            case "darkwood_bureau" -> "다크우드 뷰로 책상";
+            case "wood_iron_wagon" -> "원목 철제 왜건";
+            case "birch_stump_stool" -> "자작나무 그루터기 스툴";
+            case "cream_sofa" -> "크림 2인 소파";
+            case "mushroom_stump" -> "버섯 그루터기";
+            case "lily_flower_stand" -> "백합 플라워 스탠드";
+            case "wood_iron_drawers" -> "원목 철제 서랍장";
+            case "white_button_bench" -> "화이트 버튼 벤치";
+            case "oak_barrel" -> "오크통";
+            case "fruit_drink_jar" -> "과일 음료 유리병";
+            case "tourist_binoculars" -> "관광 쌍안경";
+            case "white_office_desk" -> "화이트 사무용 책상";
+            case "wood_full_mirror" -> "원목 전신거울";
+            case "glass_terrarium" -> "유리 테라리움";
+            case "log_armchair" -> "통나무 암체어";
             default -> item;
         };
     }

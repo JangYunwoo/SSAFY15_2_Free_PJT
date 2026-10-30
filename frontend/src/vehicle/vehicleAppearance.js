@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { makeBody } from '../game/car.js';
 import { makeChassisBody } from '../game/vehicleChassis.js';
-import { realModelKey } from '../game/realCars.js';
+import { lockLiveryDoc, realModelKey } from '../game/realCars.js';
 import { gradientMap, stylize, toonMat } from '../game/toon.js';
 import { applyFinish, withRim } from './drawing3d/finish.js';
 
@@ -135,6 +135,7 @@ function paintTagged(g, bodyMat, secMat) {
  * doc: { bodyColor, secondaryColor, finish } — Customization v1 이나 섬 카드 look 어느 쪽이든
  */
 export function buildChassisColoredBody(bodyClass, grade, doc, realModel = null) {
+  doc = lockLiveryDoc(realModel, doc);
   const g = makeChassisBody(bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade, realModel });
   paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
   g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor,
@@ -147,6 +148,7 @@ export function buildChassisColoredBody(bodyClass, grade, doc, realModel = null)
  * template: loadTemplate() 결과 · doc: Customization v1 · sides: { left, right } 합성 RGBA (compositeBoth)
  */
 export function buildCustomizedBody(template, doc, sides, { grade = 'COMMON', realModel = null } = {}) {
+  doc = lockLiveryDoc(realModel, doc);
   const { manifest } = template;
   // 차종 템플릿이면 그 차종 차체 (스티커 면은 그 차체에 raycast 해 둔 캐시) · 아니면 seoul-car 기준 차 makeBody
   //  OPEN(seoul-car)은 모든 차종 옆면 캔버스의 기준이라 makeBody 그대로 둔다. 섬의 기본 카트는 스티커 없이 색만 (lookBody)

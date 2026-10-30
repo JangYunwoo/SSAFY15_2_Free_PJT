@@ -133,11 +133,22 @@ final class CoopSession {
     private List<Result> results = List.of();
     private SiteApply siteApply = SiteApply.NONE;
 
+    private final boolean team;
+    private static final List<String> TEAM_STAGES=List.of("기초 공사","하부 철골","상부 철골","유리 외벽","지붕 조립","지붕 설치");
+
     CoopSession(Site site, CoopSettings settings, long now) {
+        this(site,settings,now,false);
+    }
+
+    CoopSession(Site site, CoopSettings settings, long now,boolean team) {
         this.site = site;
         this.settings = settings;
         this.touchedAt = now;
+        this.team=team;
     }
+    synchronized boolean team(){return team;}
+    private int minimumPlayers(){return team?Math.max(2,settings.minPlayers()):settings.minPlayers();}
+    private List<String> stageNames(){return team?TEAM_STAGES:CoopShifts.stages(shiftMinutes);}
 
     // ---------- 조회 ----------
 
@@ -170,6 +181,7 @@ final class CoopSession {
         v.put("skillGame",settings.skillGame());v.put("phase",phase());
         v.put("roofProgress",Math.min(1,roofWorkMs/roofTarget()));
         v.put("boostUntil",boostUntil);
+        if(team){v.put("team",true);v.put("buildStage",stageView());v.put("buildStages",stageNames());}
         return v;
     }
 
@@ -262,6 +274,7 @@ final class CoopSession {
     }
 
     synchronized void selectShift(UUID playerId,int minutes,long now){
+        if(team)throw new ApiProblem(409,"TEAM_FIXED_STAGES","협동 공사는 6단계 완공 방식으로 진행해요.");
         CoopShifts.validate(minutes);
         if(!status.open())throw new ApiProblem(409,"SHIFT_ALREADY_STARTED","근무가 시작된 뒤에는 시간을 바꿀 수 없어요.");
         if(members.isEmpty()||!members.keySet().iterator().next().equals(playerId))throw new ApiProblem(403,"HOST_ONLY","방장만 근무 시간을 선택할 수 있어요.");
@@ -271,7 +284,7 @@ final class CoopSession {
 
     /** 시작은 서버만 정한다: 최소 인원 이상 · 전원 준비(끊긴 사람도 준비 상태면 포함) → 카운트다운 */
     private void checkAllReady(long now) {
-        if (status == Status.WAITING && members.size() >= settings.minPlayers()
+        if (status == Status.WAITING && members.size() >= minimumPlayers()
                 && members.values().stream().allMatch(x -> x.ready)) {
             status = Status.READY;
             startAt = now + settings.countdownMs();
@@ -537,7 +550,7 @@ final class CoopSession {
                 s.deliveries.clear();
                 dirty = true;
                 if(settings.skillGame()&&assembled>=goal-1){beginRoof(now);break;}
-                if(shiftMinutes>0&&stageIndex()!=previousStage){advanceStage();break;}
+                if((team||shiftMinutes>0)&&stageIndex()!=previousStage){advanceStage();break;}
             }
         }
         if (assembled >= goal) {
@@ -637,12 +650,13 @@ final class CoopSession {
         v.put("shiftMinutes",shiftMinutes);v.put("shiftPlans",CoopShifts.plans());v.put("completedRounds",completedRounds);
         if(!members.isEmpty())v.put("hostId",members.keySet().iterator().next());
         if(completedAt>0){v.put("resetAt",completedAt+6000);v.put("tourEndsAt",completedAt+6000);}
-        if(shiftMinutes>0){v.put("buildStages",CoopShifts.stages(shiftMinutes));v.put("buildStage",stageView());}
+        v.put("team",team);
+        if(team||shiftMinutes>0){v.put("buildStages",stageNames());v.put("buildStage",stageView());}
         v.put("roofProgress",Math.min(1,roofWorkMs/roofTarget()));
         v.put("roofTargetMs",roofTarget());
         v.put("boostCharges",boostCharges);v.put("boostUntil",boostUntil);
         v.put("serverNow", now);
-        v.put("minPlayers", settings.minPlayers());
+        v.put("minPlayers", minimumPlayers());
         v.put("maxPlayers", settings.maxPlayers());
         if (status == Status.READY) {
             v.put("startAt", startAt);
@@ -737,7 +751,9 @@ final class CoopSession {
         goal = settings.perPlayerGoal() * startPlayers;
         if(settings.skillGame())goal=Math.max(3,Math.min(6,goal));
         if(shiftMinutes>0)goal=CoopShifts.workGoal(shiftMinutes,startPlayers,site.slots().size())+(settings.skillGame()?1:0);
+        if(team)goal=5*Math.max(2,startPlayers)+(settings.skillGame()?1:0);
         endsAt = now + (shiftMinutes>0?shiftMinutes*60_000L:settings.durationMs());
+        if(team)endsAt=now+Math.max(600_000L,settings.durationMs());
         startAt=now;
         initializeWork(now);
         dirty=true;
@@ -826,18 +842,18 @@ final class CoopSession {
     private long roofTarget(){return ROOF_LIFT_MS*Math.max(1,shiftMinutes);}
     private int normalGoal(){return Math.max(1,goal-(settings.skillGame()?1:0));}
     private int stageIndex(){
-        if(shiftMinutes<=0)return 0;
-        int count=CoopShifts.stages(shiftMinutes).size();
+        if(!team&&shiftMinutes<=0)return 0;
+        int count=stageNames().size();
         if(roofPhase||completedAt>0)return count-1;
         int building=count-(settings.skillGame()?1:0);
         return Math.min(building-1,assembled*building/normalGoal());
     }
     private Map<String,Object> stageView(){
-        List<String> names=CoopShifts.stages(shiftMinutes);int index=stageIndex();
+        List<String> names=stageNames();int index=stageIndex();
         int building=names.size()-(settings.skillGame()?1:0);
         int start=(int)Math.ceil(index*(double)normalGoal()/building),end=(int)Math.ceil((index+1.0)*normalGoal()/building);
         boolean roof=roofPhase||completedAt>0;
-        return Map.of("index",index,"count",names.size(),"name",names.get(index),"completed",roof?completedRounds:Math.max(0,assembled-start),"total",roof?1:end-start,
+        return Map.of("index",index,"count",names.size(),"name",names.get(index),"completed",roof?(completedAt>0?1:0):Math.max(0,assembled-start),"total",roof?1:end-start,
                 "progress",completedAt>0?1.0:roofPhase?Math.min(1,roofWorkMs/roofTarget()):(double)Math.max(0,assembled-start)/Math.max(1,end-start));
     }
     private void advanceStage(){

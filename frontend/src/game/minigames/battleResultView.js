@@ -49,7 +49,7 @@ export function createBattleResultPanel(game){
   if(t){
     const details=node('details',null,'battle-recap');details.append(node('summary','이번 판 플레이 지표'));for(const line of battleMetricLines(t))details.append(node('p',line));
     for(const c of t.categories||[])details.append(node('p',battleCategory(c.category).name+' · 발사 '+amount(c.shots)+' / 피해 '+amount(c.damage)+' / 처치 '+amount(c.kills)));
-    const upgrades=(t.upgrades||[]).map(u=>clock(u.at)+' '+battleCategory(u.category).name+' '+({power:'위력',reload:'장전',stable:'안정'}[u.kind]||'강화')+' '+amount(u.level));details.append(node('p',upgrades.length?'강화 기록 · '+upgrades.join(' → '):'이번 판에는 총을 강화하지 않았어요.'));body.append(details);
+    body.append(details);
   }
   body.append(node('p',nextBattleTip(t),'battle-next-tip'));panel.append(body);
   const footer=node('footer',null,'battle-round-footer');

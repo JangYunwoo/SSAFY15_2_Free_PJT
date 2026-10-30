@@ -252,6 +252,40 @@ class FarmApiTest {
     }
 
     @Test
+    void fertilizer_is_bought_in_the_shop_and_ends_a_growing_stage_at_once() throws Exception {
+        var u = new User();
+        u.veteran();
+        u.coins(1000);
+        UUID farm = u.buyFarm();
+        u.seeds("LETTUCE", 1, 200);
+        var bought = u.call("POST", "/me/farm-shop/fertilizer", key(), Map.of("quantity", 2), 200);
+        assertThat(bought.path("itemCode").asString()).isEqualTo("FERTILIZER");
+        assertThat(bought.path("price").asLong()).isEqualTo(100);
+        assertThat(bought.path("coinBalance").asLong()).isEqualTo(380);
+        assertThat(u.held("FERTILIZER")).isEqualTo(2);
+
+        clock.fixed = Instant.parse("2026-10-22T09:00:00Z");
+        u.plant(farm, 0, "LETTUCE", 200);
+        u.fails("POST", "/me/farms/" + farm + "/plots/0/fertilize", null, 409, "FARM_FERTILIZER_NOT_NEEDED");
+        assertThat(u.held("FERTILIZER")).as("거절되면 비료는 그대로").isEqualTo(2);
+
+        u.water(farm, 0, 200);
+        var used = u.call("POST", "/me/farms/" + farm + "/plots/0/fertilize", key(), null, 200);
+        assertThat(used.path("inventory").path("FERTILIZER").asInt()).isEqualTo(1);
+        var plot = u.plot(farm, 0);
+        assertThat(plot.path("stage").asInt()).as("타이머를 기다리지 않고 다음 단계").isEqualTo(1);
+        assertThat(plot.path("needsWater").asBoolean()).isTrue();
+        assertThat(plot.path("readyAt").isNull()).isTrue();
+
+        u.fails("POST", "/me/farm-shop/crops/sell", Map.of("itemCode", "FERTILIZER", "quantity", 1), 400, "FARM_ITEM_NOT_SELLABLE");
+        u.fails("POST", "/me/farm-shop/fertilizer", Map.of("quantity", 0), 400, "INVALID_QUANTITY");
+        u.coins(10);
+        u.fails("POST", "/me/farm-shop/fertilizer", Map.of("quantity", 1), 422, "INSUFFICIENT_COIN");
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FARM_FERTILIZER_BUY'")
+            .param(u.player).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
     void a_retried_request_moves_seeds_and_crops_only_once_and_a_reused_key_is_refused() throws Exception {
         var u = new User();
         u.coins(1000);

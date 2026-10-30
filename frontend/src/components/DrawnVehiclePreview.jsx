@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 import { templateWheels } from '../game/myVehicle.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
+import { renderOffWorld } from '../game/toon.js';
 
 // ============================================================
 //  그린 탈것 3D 미리보기: 드래그로 돌리고 휠·두 손가락으로 확대
@@ -87,7 +88,7 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
     ro?.observe(host);
 
     let raf = 0;
-    const tick = () => { raf = requestAnimationFrame(tick); controls.update(); renderer.render(scene, camera); };
+    const tick = () => { raf = requestAnimationFrame(tick); controls.update(); renderOffWorld(renderer, scene, camera); };
     tick();
 
     return () => {

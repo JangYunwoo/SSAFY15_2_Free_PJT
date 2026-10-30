@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>furniture png painter</title></head>
+<body>
+<script type="module">
+// 논현 가구 그림 PNG 를 그려 data URL 로 돌려줌 (paint-furniture-pngs.mjs 가 부름)
+import CATALOG from '../../../shared/items.json' with { type: 'json' };
+import { PAINTERS } from './index.js';
+import { S } from './kit.js';
+window.renderAll = (only) => Object.fromEntries(CATALOG.items.filter((it) => it.png && PAINTERS[it.id] && (!only || only.includes(it.id))).map((it) => {
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  PAINTERS[it.id](c.getContext('2d'), S, it);
+  return [it.png, c.toDataURL('image/png')];
+}));
+window.paintReady = true;
+</script></body></html>

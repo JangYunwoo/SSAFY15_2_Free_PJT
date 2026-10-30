@@ -11,7 +11,7 @@
   ], "polish": "allow"},
   {"id": "mongsil.famous.1", "kind": "reply", "topic": "famous", "says": ["여기 뭐가 유명해요?", "어디 가 볼 만해요?"], "keys": ["유명", "명소", "볼거리", "가볼만", "추천", "갈만한"], "replies": [
     {"text": "경복궁 쪽이 제일 유명하지요. 골목마다 오래된 집도 많고요.", "emotion": "neutral"},
-    {"text": "명동 골목 구경이 재밌어요. 무릎만 괜찮으면 저도 자주 가는데.", "emotion": "happy"},
+    {"text": "청계천 골목 구경이 재밌어요. 무릎만 괜찮으면 저도 자주 가는데.", "emotion": "happy"},
     {"text": "삼청동 골목이요. 언덕 집들이 볕이 아주 잘 들어요.", "emotion": "happy"},
     {"text": "덕수궁 돌담길 좋아요. 길이 평평해서 제 무릎에도 괜찮거든요.", "emotion": "happy"},
     {"text": "인사동 골목 가 보세요. 찻집이 많아서 쉬엄쉬엄 구경하기 좋아요.", "emotion": "neutral"}
@@ -25,7 +25,7 @@
     {"text": "강남은 세고 골목 안쪽은 순해요. 정확한 값은 부동산 창에서 보세요.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "mongsil.house_where.1", "kind": "reply", "topic": "house_where", "says": ["어느 동네가 좋아요?"], "keys": ["어느동네", "동네추천", "살기좋", "어디가좋"], "replies": [
-    {"text": "조용한 게 좋으면 골목 안쪽, 북적이는 게 좋으면 명동 쪽이에요.", "emotion": "neutral"},
+    {"text": "조용한 게 좋으면 골목 안쪽, 북적이는 게 좋으면 청계광장 쪽이에요.", "emotion": "neutral"},
     {"text": "출근길이 짧은 동네가 제일이에요. 어디서 일하세요?", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "mongsil.bell.1", "kind": "reply", "topic": "bell", "says": ["돈 어떻게 벌어요?", "냥 어떻게 모아요?"], "keys": ["돈", "냥", "벌어", "모으"], "replies": [

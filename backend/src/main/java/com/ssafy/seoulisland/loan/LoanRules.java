@@ -23,6 +23,10 @@ public final class LoanRules {
     public static final long MIN_CASH = 10;
     public static final long MAX_CASH = 500;
     public static final int MAX_ACTIVE = 3;
+    /** 상환 안내 메일: 빌린 지 이만큼 지나면 첫 안내 (D7 · 14일 기한의 절반). */
+    public static final int REMIND_AFTER_DAYS = 7;
+    /** 상환 안내 메일: 기한 이만큼 전에 두 번째 안내 (D12). 기한이 지나면 연체 안내 한 번 (압류 전). */
+    public static final int REMIND_BEFORE_DUE_DAYS = 2;
 
     private LoanRules() {}
 

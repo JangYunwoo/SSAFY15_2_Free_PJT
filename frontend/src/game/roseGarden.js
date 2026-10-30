@@ -245,26 +245,17 @@ function pathTexture() {
 // ---------- 그리기 ----------
 const _o = new THREE.Object3D(), _c = new THREE.Color(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
-// ctx: landmarks.js 의 랜드마크 ctx (M · g · col · colC · world · l)
-export function buildRoseGarden(ctx) {
-  const { M, g, colC, world, l } = ctx;
-  const L = gardenLayout(), S = gardenShapes();
-
-  // 돌길: 평평한 판석 그림 한 장 (부지 전체 · 브라우저에서만)
-  if (typeof document !== 'undefined') {
-    // 땅처럼 잘게 나눔 (휘는 지평선이 꼭짓점마다 걸려서, 큰 판 한 장이면 가운데가 땅 밑으로 처짐)
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(2 * G.half, 2 * G.half, 4 * G.half, 4 * G.half).rotateX(-Math.PI / 2), toonMat({ map: pathTexture(), alphaTest: 0.5 }));
-    path.position.y = 0.03; path.receiveShadow = true; g.add(path);
-  }
-
+// 정원 분수 (장미정원 · 광화문광장이 같이 씀): 받침돌 → 둥근 수반(물) → 가운데 기둥과 위 접시 두 단 → 꼭지 · 물은 위로 솟고 접시에서 넘쳐 떨어짐
+//  M · g: 분수 가운데가 원점인 Merger · 그룹 · colC: 같은 원점 기준 충돌 원 · (x, z): 섬 좌표 분수 가운데 (멀면 안 움직임 · 밤 물빛) · basin: 수반 바깥 반지름
+export function gardenFountain({ M, g, colC, world, x, z, basin }) {
   // 분수: 받침돌 → 둥근 수반(물) → 가운데 기둥과 위 접시 두 단 → 꼭지 · 물은 위로 솟고 접시에서 넘쳐 떨어짐
   const FST = '#efe9dc', FST2 = '#ddd5c4';
-  M.cyl(G.basin + 0.24, G.basin + 0.28, 0.08, FST2, 0, 0.04, 0, 40);
+  M.cyl(basin + 0.24, basin + 0.28, 0.08, FST2, 0, 0.04, 0, 40);
   M.geom(new THREE.LatheGeometry([[1.36, 0.06], [1.36, 0.4], [1.42, 0.47], [1.58, 0.47], [1.64, 0.4], [1.64, 0.06]].map(([x, y]) => new THREE.Vector2(x, y)), 40), FST);
   M.geom(new THREE.LatheGeometry([[0.01, 0.3], [0.3, 0.3], [0.22, 0.45], [0.17, 0.8], [0.2, 0.95], [0.3, 1.02], [0.76, 1.12], [0.8, 1.2], [0.7, 1.22], [0.2, 1.2], [0.13, 1.35], [0.12, 1.5], [0.36, 1.56], [0.38, 1.62], [0.3, 1.63], [0.08, 1.62], [0.07, 1.78], [0.01, 1.8]].map(([x, y]) => new THREE.Vector2(x, y)), 32), FST);
   const water = toonMat({ color: '#86d4f2', transparent: true, opacity: 0.88 });
   for (const [r, y] of [[1.37, 0.34], [0.72, 1.19], [0.33, 1.6]]) { const w = new THREE.Mesh(new THREE.CircleGeometry(r, 36).rotateX(-Math.PI / 2), water); w.position.y = y; g.add(w); }
-  colC(0, 0, G.basin + 0.2);
+  colC(0, 0, basin + 0.2);
   // 물 (흰 반투명): 가운데 물기둥 · 위 접시에서 떨어지는 물막 · 물방울 · 수면 물결
   const spray = basic({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false }); spray.defines = { NO_GRADE: '' };
   const sheet = basic({ color: '#ffffff', transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }); sheet.defines = { NO_GRADE: '' };
@@ -280,7 +271,7 @@ export function buildRoseGarden(ctx) {
   };
   world.landmarkTicks ||= [];
   world.landmarkTicks.push((dt, t, player) => {
-    if (player && Math.hypot(player.x - l.x, player.z - l.z) > 70) return; // 멀면 안 움직임
+    if (player && Math.hypot(player.x - x, player.z - z) > 70) return; // 멀면 안 움직임
     jet.scale.set(1, 0.55 + 0.12 * Math.sin(t * 5.3) + 0.06 * Math.sin(t * 13.1), 1);
     curtains.forEach((m, i) => { m.material.opacity = 0.26 + 0.08 * Math.sin(t * 4 + i); });
     for (let i = 0; i < DROPS; i++) { const [x, y, z] = dropAt(i, t); _o.position.set(x, y, z); _o.scale.setScalar(1); _o.rotation.set(0, 0, 0); _o.updateMatrix(); drops.setMatrixAt(i, _o.matrix); }
@@ -288,7 +279,22 @@ export function buildRoseGarden(ctx) {
     const u = (t * 0.45) % 1; ripple.scale.setScalar(0.45 + u * 0.85); ripple.material.opacity = 0.42 * (1 - u);
   });
   // 밤: 분수 물빛 (실물 = 분수 자리)
-  world.glowSpots?.push([l.x, 1.0, l.z, 2.8, '#bfe6ff', [l.x, l.z]]);
+  world.glowSpots?.push([x, 1.0, z, 2.8, '#bfe6ff', [x, z]]);
+}
+
+// ctx: landmarks.js 의 랜드마크 ctx (M · g · col · colC · world · l)
+export function buildRoseGarden(ctx) {
+  const { M, g, colC, world, l } = ctx;
+  const L = gardenLayout(), S = gardenShapes();
+
+  // 돌길: 평평한 판석 그림 한 장 (부지 전체 · 브라우저에서만)
+  if (typeof document !== 'undefined') {
+    // 땅처럼 잘게 나눔 (휘는 지평선이 꼭짓점마다 걸려서, 큰 판 한 장이면 가운데가 땅 밑으로 처짐)
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(2 * G.half, 2 * G.half, 4 * G.half, 4 * G.half).rotateX(-Math.PI / 2), toonMat({ map: pathTexture(), alphaTest: 0.5 }));
+    path.position.y = 0.03; path.receiveShadow = true; g.add(path);
+  }
+
+  gardenFountain({ M, g, colC, world, x: l.x, z: l.z, basin: G.basin });
 
   // 벤치 (흰 철 + 나무 판): 분수를 바라봄 · 길가 벤치(props.js)와 같은 규격 — 폭 BENCH_W · 판 높이 BENCH_SEAT_H · 두 사람 (BENCH_SEATS)
   const IRONW = '#f4f0e6', WOOD = '#c98f5a', W = BENCH_W, H = BENCH_SEAT_H;

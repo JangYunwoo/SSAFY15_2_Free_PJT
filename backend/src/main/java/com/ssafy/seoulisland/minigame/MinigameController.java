@@ -24,7 +24,8 @@ import com.ssafy.seoulisland.minigame.MinigameDtos.Ticket;
  * 섬 미니게임 판 티켓 · 결과 (회원, CSRF). 손님은 지금처럼 화면 메모리에만.
  *
  * <pre>
- * POST /api/v1/games/{id}/start                       → 200 { ticketId, gameId, seed, startedAt }
+ * POST /api/v1/games/{id}/start { inputMode?, taste? } → 200 { ticketId, gameId, seed, startedAt, taste }
+ *                                                       (taste: 잠긴 B · A급 하루 1판 맛보기 · 결과는 reason=taste · 냥 0 · 랭킹 없음)
  * POST /api/v1/games/{id}/results { ticketId, score } → 200 { accepted, reason, message, score, best, newBest, coins, capped, coinBalance }
  * GET  /api/v1/games/played                          → 200 { games: ["kpop", ...] } (끝까지 해 본 게임 · 메인 스토리 추천용)
  * GET  /api/v1/games/{id}/rankings?size=10&period=all → 200 { gameId, items: [{ rank, nickname, score }], me, period, season, seasonEndsAt }
@@ -43,7 +44,7 @@ public class MinigameController {
 
     @PostMapping("/{id}/start")
     Ticket start(@CurrentPlayer PlayerPrincipal me, @PathVariable String id, @RequestBody(required = false) StartRequest body) {
-        return service.start(me.playerId(), id, body == null ? null : body.inputMode());
+        return service.start(me.playerId(), id, body == null ? null : body.inputMode(), body != null && Boolean.TRUE.equals(body.taste()));
     }
 
     @GetMapping("/played")

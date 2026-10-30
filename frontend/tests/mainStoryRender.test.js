@@ -79,7 +79,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
     const html = renderToStaticMarkup(React.createElement(PhaseCelebration, {
       onClose() {},
       celebration: {
-        title: '1단계 · 서울 상경 완료!', message: '김싸피가 계속 안내해 줄게.',
+        title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '이거 정착 지원금이야.'],
         rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000냥'],
         next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
         unlocks: ['이동·레이싱', '주거·꾸미기'],
@@ -88,6 +88,10 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
 
     assert.match(html, /role="dialog"/);
     assert.match(html, /서울 상경 완료/);
+    assert.match(html, /📱/);
+    assert.match(html, /<strong>김싸피<\/strong>/);
+    assert.match(html, /aria-label="김싸피 메시지"/);
+    assert.match(html, /서울섬 첫날 완전 잘했다/);
     assert.match(html, /첫 번째 서울 보물/);
     assert.match(html, /1,000냥/);
     assert.match(html, /2단계 · 먹고살기/);
@@ -110,8 +114,7 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.main-story-card\s*\{[^}]*overflow:\s*hidden;/);
   assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/);
-  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-card\s*\{[^}]*max-height:\s*min\(calc\(var\(--hud-height, 100dvh\) - 300px\), var\(--main-story-room/);
-  assert.match(css, /\.main-story-card\s*\{[^}]*max-height:\s*min\(520px, var\(--main-story-room/);
+  assert.match(css, /\.main-story-card\s*\{[^}]*max-height:\s*min\(520px, calc\(var\(--hud-height, 100dvh\) - 28px\)\)/);
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
 });
 
@@ -126,10 +129,14 @@ test('expanded story panel does not clip the independent chat controls', async (
 // Value: protects=players can collapse the large story panel and reopen it without losing progress; fails_when=the toggle or controlled content relationship is removed; why_new=the panel previously had no dismiss affordance; seam=MainStoryCard.jsx; no_claim=browser animation
 test('main story panel exposes an accessible collapse and reopen control', async () => {
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(source, /useState\(true\)/);
   assert.match(source, /aria-expanded=\{!collapsed\}/);
   assert.match(source, /aria-controls="main-story-card-content"/);
-  assert.match(source, /collapsed \? '메인 스토리 열기' : '접기'/);
+  assert.match(source, /collapsed \? '자세히' : '접기'/);
+  assert.match(source, /main-story-card-summary[\s\S]*mission\.title/);
   assert.match(source, /!collapsed && <div id="main-story-card-content">/);
+  assert.match(css, /\.main-story-card\s*\{[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\)/);
 });
 
 // Value: protects=the five-stop walking route exposes one semantic current step and a prominent next badge; fails_when=the route falls back to the generic checklist or loses its current-step cue; why_new=data tests cover route order but not the HUD markup and styling that make the next stop readable; seam=none; no_claim=exact rendered pixels and live navigation
@@ -155,4 +162,19 @@ test('first story guide action starts the local Kimssafy introduction', async ()
 test('admin HUD omits the main story progression card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(source, /account\?\.role !== 'ADMIN' && <MainStoryCard/);
+});
+
+// Value: protects=hidden missions keep clues secret until explicitly opened; fails_when=the objective and route CTA render immediately; why_new=hidden mission details previously occupied the story card by default; seam=MainStoryCard.jsx; no_claim=browser animation
+test('hidden side mission reveals its clue only after the player expands it', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /aria-expanded=\{sideExpanded\}/);
+  assert.match(source, /sideExpanded && <div className="main-story-side-detail">/);
+  assert.match(source, /클릭해서 단서 확인/);
+});
+
+test('realtor consultation offers a button and objective double-click route', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /CONSULT_REALTOR: '몽실 사장에게 가기'/);
+  assert.match(source, /currentStep === 'CONSULT_REALTOR'\) return engine\?\.guideMainStoryJob\?\.\('realtor'\)/);
+  assert.match(source, /onDoubleClick=\{snapshot\.currentStep === 'CONSULT_REALTOR'/);
 });

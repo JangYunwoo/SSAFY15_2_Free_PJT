@@ -14,6 +14,7 @@ export default function CoopPanel({ engine }) {
   useEffect(()=>{if(!timing)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),33);return()=>clearInterval(timer);},[timing,c?.timingSlot?.since]);
   if (!c) return null;
   const others = c.players.filter((p) => !p.me);
+  const soloWaiting=!c.team&&c.status==='WAITING'&&c.players.length===1&&!!engine?.constructionSoloStart;
   const leaveButton = (playing) => (confirmLeave
     ? <span className="coop-confirm">{playing ? c.shiftMinutes?'완료한 작업분만 정산해요. 장기 근무 추가금은 제외돼요.':'지금 나가면 내 보상이 없어요.' : '대기에서 나갈까요?'}
       <button type="button" className="btn" onClick={() => { setConfirmLeave(false); engine?.coopLeave(); }}>나가기</button>
@@ -24,7 +25,9 @@ export default function CoopPanel({ engine }) {
     return (
       <div className="coop-panel" aria-label="공사 대기">
         <b>🏗️ {c.siteName} · 일꾼 {c.players.length}/{c.maxPlayers}</b>
-        {c.shiftMinutes>0&&<fieldset className="coop-shifts"><legend>{c.host?'근무 시간을 골라 주세요':'방장이 선택한 근무 시간'}</legend>
+        {c.team&&<p>2~4인 협동 건설 · 6단계<br/>기초 → 하부 철골 → 상부 철골 → 유리 → 지붕 조립 → 지붕 설치<br/><small>운반과 조립을 나눠 맡아 보세요. 공정마다 인원 수만큼 작업하고, 마지막에는 함께 지붕을 올려요. 제한 시간 10분.</small></p>}
+        {import.meta.env.DEV&&<a href="/construction-lab.html" target="_blank" rel="noreferrer">🧪 크레인·협동·설비 로컬 테스트 열기</a>}
+        {!soloWaiting&&c.shiftMinutes>0&&<fieldset className="coop-shifts"><legend>{c.host?'근무 시간을 골라 주세요':'방장이 선택한 근무 시간'}</legend>
           <div>{c.shiftPlans.map(plan=><button type="button" key={plan.minutes} aria-pressed={c.shiftMinutes===plan.minutes} disabled={!c.host||shiftBusy} onClick={async()=>{if(shiftBusy)return;setShiftBusy(true);try{await engine?.coopShift(plan.minutes);}finally{setShiftBusy(false);}}}><b>{plan.minutes}분 · {plan.stages||(plan.minutes+3)}단계</b><span>최대 {plan.pay}냥</span></button>)}</div>
           <small>한 근무에 한 건물만 지어요. 긴 시간을 고르면 공정과 작업량이 늘어나요. 완료한 작업만큼 급여가 쌓이고 퍼펙트 성과급도 받아요. 시간 변경 시 모두 다시 준비해요.</small>
         </fieldset>}
@@ -33,7 +36,8 @@ export default function CoopPanel({ engine }) {
         </ul>
         <small>{c.status === 'READY' ? `준비 완료! ${c.countdown}초 뒤 시작해요` : c.players.length < c.minPlayers ? `${c.minPlayers}명 이상 모이면 시작할 수 있어요` : c.players.length === 1 ? '혼자 시작하거나 친구들과 함께 지을 수 있어요' : '모두 준비하면 시작해요'}</small>
         <div className="coop-actions">
-          <button type="button" disabled={shiftBusy} className={`btn${c.me?.ready ? '' : ' green'}`} onClick={() => engine?.coopReady(!c.me?.ready)}>{c.me?.ready ? '준비 취소' : c.players.length === 1 && c.minPlayers === 1 ? '혼자 시작' : '준비'}</button>
+          {soloWaiting&&<button type="button" className="btn green" disabled={shiftBusy} onClick={async()=>{setShiftBusy(true);try{await engine.constructionSoloStart();}finally{setShiftBusy(false);}}}>건설 게임 · 혼자 시작</button>}
+          {!soloWaiting&&<button type="button" disabled={shiftBusy} className="btn" onClick={() => engine?.coopReady(!c.me?.ready)}>{c.me?.ready ? '준비 취소' : c.players.length === 1 && c.minPlayers === 1 ? '기존 근무 시작' : '협동 준비'}</button>}
           {leaveButton(false)}
         </div>
       </div>

@@ -4,8 +4,23 @@ export const LOOKS = {
   navy: { hat: 'boater_brown', faceAcc: 'glasses_round', top: 'shirt_suspender_navy', bottom: 'skirt_long_navy', shoes: 'shoes_black_mary', hairStyle: 'bob', hair: '#8a4b3a' },
   bomberKhaki: { hat: 'beanie_black', faceAcc: 'glasses_round', outer: 'bomber_khaki', top: 'knit_cable_red', bottom: 'shorts_cargo_brown', socks: 'socks_line_color', shoes: 'shoes_hightop_khaki', hairStyle: 'short', hair: '#8f9196' },
   bomberGreen: { hat: 'cap_green', faceDeco: 'bandage_both', outer: 'bomber_green', top: 'knit_cable_red', bottom: 'jeans_ripped_charcoal', shoes: 'shoes_low_gray', hairStyle: 'short', hair: '#8f9196' },
+  // 침착 패치 캡: 머리 · 모자 크게 (짧은 머리 · 긴 머리 + 선글라스 · 양갈래)
+  chimchak: { view: 'hat', hat: 'cap_chimchak_patch', hairStyle: 'short', hair: '#1f1d1f' },
+  chimchakLong: { view: 'hat', hat: 'cap_chimchak_patch', faceAcc: 'sunglasses_brown', hairStyle: 'long', hair: '#1f1d1f' },
+  chimchakTwin: { view: 'hat', hat: 'cap_chimchak_patch', hairStyle: 'twintail', hair: '#1f1d1f' },
   // 동글 마커 수염: 얼굴을 크게 (앞 · 뒤 · 옆) · 참고 사진처럼 검은 단발
   'preview-acc-marker-mustache': { view: 'face', faceDeco: 'mustache_marker', hairStyle: 'bob', hair: '#1f1d1f' },
   // 곰돌이 귀 후드 · 라벤더 스트라이프 원피스 · 크리스탈 펜던트 · 테디베어 · 화이트 니삭스 (재사용) · 베이지 앵클부츠
   teddyHood: { hat: 'hood_bear_gray', onepiece: 'dress_stripe_lavender', neckAcc: 'necklace_crystal_pendant', socks: 'socks_white_knee', shoes: 'shoes_bootie_beige', handAcc: 'doll_teddy_beige', hairStyle: 'bob', hair: '#2e2433' },
+  // 체리 티 코디: 전체 · 아이템마다 (검은 단발 · 백팩은 긴 머리로 헤어 겹침도)
+  cherry: { top: 'tee_cherry_yellow', bottom: 'skirt_denim_mini', shoes: 'shoes_canvas_black', bag: 'backpack_charcoal', hairStyle: 'bob', hair: '#1f1d1f' },
+  cherryTee: { top: 'tee_cherry_yellow', hairStyle: 'bob', hair: '#1f1d1f' },
+  cherrySkirt: { bottom: 'skirt_denim_mini', hairStyle: 'bob', hair: '#1f1d1f' },
+  cherryShoes: { view: 'feet', shoes: 'shoes_canvas_black', bottom: 'skirt_denim_mini', hairStyle: 'bob', hair: '#1f1d1f' },
+  cherryBag: { bag: 'backpack_charcoal', top: 'tee_cherry_yellow', hairStyle: 'long', hair: '#1f1d1f' },
+  // 흘려도 티 안나는 티 코디: 전체 · 아이템마다 (두건 · 선글라스는 얼굴 크게) · 어깨 기장 머리 (참고 사진처럼 옆 · 뒷머리가 두건 아래로)
+  sauce: { hat: 'bandana_charcoal', faceAcc: 'sunglasses_orange_mirror', top: 'tee_heullyeodo_white', bottom: 'pants', hairStyle: 'long', hair: '#1f1d1f' },
+  sauceTee: { top: 'tee_heullyeodo_white', hairStyle: 'short', hair: '#1f1d1f' },
+  sauceBandana: { view: 'face', hat: 'bandana_charcoal', hairStyle: 'long', hair: '#1f1d1f' },
+  sauceShades: { view: 'face', faceAcc: 'sunglasses_orange_mirror', hat: 'bandana_charcoal', hairStyle: 'short', hair: '#1f1d1f' },
 };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from '../src/game/navigationControls.js';
 import {createNavigator,walkingStep,reachedDestination} from '../src/game/navigation.js';
 
-const menus=['bag','questLog','npcBook','ranking','phone','garage','mapBig','propertyPanel','homeInvite','npcLook','chatOpen','photo'];
+const menus=['bag','questLog','npcBook','phone','garage','mapBig','propertyPanel','homeInvite','npcLook','chatOpen','photo'];
 test('browsing any island menu keeps automatic travel enabled and blocks direct movement',()=>{
  for(const key of menus)assert.deepEqual(navigationControls({[key]:{}}),{manual:false,automatic:true},key);
  assert.deepEqual(navigationControls({bag:{},questLog:{},phone:{}}),{manual:false,automatic:true});

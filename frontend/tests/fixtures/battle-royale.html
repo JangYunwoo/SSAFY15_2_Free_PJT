@@ -5,7 +5,7 @@ import {BattleRoyaleGame,demoBattleArt} from '/src/game/minigames/battleRoyale.j
 import {BATTLE_RULES} from '/src/game/minigames/battleModel.js';
 import {npcLook} from '/src/game/character.js';
 const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);
-const game=new BattleRoyaleGame({ctx:{save:{look:npcLook({})}},onEnd:()=>{},onFloat:()=>{}});game.setPlayer(npcLook({}));game.resize(innerWidth/innerHeight);
+const game=new BattleRoyaleGame({ctx:{renderer,save:{look:npcLook({})}},onEnd:()=>{},onFloat:()=>{}});game.setPlayer(npcLook({}));game.resize(innerWidth/innerHeight);
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);game.resize(innerWidth/innerHeight);});
 const sent=[],art=demoBattleArt();let storage={pistol:{revision:1,art},rifle:{revision:1,art}};
 function client(){return{want:true,artworks:async()=>({items:storage}),history:async()=>({items:[]}),saveArtwork:async(category,value,revision)=>{storage={...storage,[category]:{revision:revision+1,art:value}};return{items:storage}},mine:async()=>null,create:async()=>{game.connection='online';game.receiveBattle(frame('waiting'));},practice:async()=>{const r=frame('countdown');r.id='bot-fixture';r.practice=true;r.duration=480;r.countdown=3;r.players=[r.players[0],...Array.from({length:7},(_,i)=>({...r.players[1],id:'bot'+i,name:'[BOT] 연습봇 '+(i+1),bot:true,x:15+i*4,z:55,weapon:null}))];game.connection='online';game.receiveBattle(r);},leave:async()=>{},input:i=>{sent.push(i);return sent.length},send:i=>sent.push(i),action:(...a)=>sent.push(a)}}
@@ -27,6 +27,6 @@ async function select(state){
 document.querySelector('nav').onclick=e=>{const state=e.target.dataset.state;if(state)select(state)};
 const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Escape')game.handleEscape();else game.keyDown(e.code)});addEventListener('keyup',e=>keys.delete(e.code));
 const canvas=document.querySelector('#view');canvas.addEventListener('pointermove',e=>game.pointer(e,innerWidth,innerHeight));canvas.addEventListener('pointerdown',e=>{if(e.button===2)game.secondaryDown();else game.pointerDown(e,innerWidth,innerHeight)});addEventListener('pointerup',e=>game.pointerUp(e));canvas.addEventListener('contextmenu',e=>e.preventDefault());
-let previous=performance.now();function draw(now){const dt=Math.min(.05,(now-previous)/1000);previous=now;game.update(dt,now/1000,keys);renderer.render(game.scene,game.camera);requestAnimationFrame(draw)}requestAnimationFrame(draw);
-window.battleFixture={game,select,frame,sent,get storage(){return storage}};await select('workshop');window.fixtureReady=true;
+let previous=performance.now();function draw(now){const dt=Math.min(.05,(now-previous)/1000);previous=now;game.update(dt,now/1000,keys);game.renderScene(renderer);requestAnimationFrame(draw)}requestAnimationFrame(draw);
+window.renderer=renderer;window.battleFixture={game,select,frame,sent,get storage(){return storage}};await select('workshop');window.fixtureReady=true;
 </script></body></html>

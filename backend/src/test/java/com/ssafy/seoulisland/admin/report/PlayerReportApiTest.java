@@ -1,8 +1,6 @@
 package com.ssafy.seoulisland.admin.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
-import static org.mockito.ArgumentMatchers.anyString;
 
 import com.ssafy.seoulisland.support.AdminFixtures;
 import com.ssafy.seoulisland.support.AdminFixtures.Who;
@@ -53,49 +51,43 @@ class PlayerReportApiTest {
     @Autowired
     AutomaticChatReportService automaticReports;
 
-    @org.springframework.test.context.bean.override.mockito.MockitoBean
-    com.ssafy.seoulisland.island.LayaChatModerator moderator;
-
     @Test
     void 웹소켓_욕설은_자동신고되고_수신자와_재접속자에게는_검열문구만_보인다() throws Exception {
-        when(moderator.enabled()).thenReturn(true);
-        when(moderator.classify(anyString())).thenReturn(new com.ssafy.seoulisland.island.LayaChatModerator.Decision(true, 0.99));
         Who author = fx().member();
         Who reader = fx().member();
         Listener a = new Listener().open(author.cookie());
         a.await("welcome");
         Listener r = new Listener().open(reader.cookie());
         r.await("welcome");
-        String original = "욕설-" + UUID.randomUUID();
+        String original = "너 ㅅ1ㅂ 뭐야";
         a.chat(original);
-        String censored = com.ssafy.seoulisland.island.LayaChatModerator.CENSORED;
+        String censored = "너 ** 뭐야";
         a.awaitChat(censored);
         r.awaitChat(censored);
         Map<String, Object> report = jdbc.queryForMap("SELECT type, source, evidence::text AS evidence FROM player_reports WHERE target_player_id = ?", author.playerId());
         assertThat(report.get("type")).isEqualTo("ABUSE");
-        assertThat(report.get("source")).isEqualTo("LAYA");
+        assertThat(report.get("source")).isEqualTo("PROFANITY");
         assertThat(report.get("evidence").toString()).contains(original);
         Listener later = new Listener().open(fx().member().cookie());
         assertThat(later.await("welcome").path("chat").toString()).contains(censored).doesNotContain(original);
     }
 
     @Test
-    void 자동신고는_관리자_신고함에서_원문과_점수를_보여주고_기각시_감사로그를_남긴다() {
+    void 자동신고는_관리자_신고함에서_원문과_검열본을_보여주고_기각시_감사로그를_남긴다() {
         Who author = fx().member();
         Who admin = fx().admin();
         UUID id = UUID.randomUUID();
         var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(author.playerId(), "m-auto", "작성자", "world", "욕설 증거", System.currentTimeMillis());
-        var decision = new com.ssafy.seoulisland.island.LayaChatModerator.Decision(true, 0.99);
-        automaticReports.report(id, line, decision);
-        automaticReports.report(id, line, decision);
+        automaticReports.report(id, line, "** 증거");
+        automaticReports.report(id, line, "** 증거");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_reports WHERE id = ?", Integer.class, id)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT reporter_player_id FROM player_reports WHERE id = ?", UUID.class, id)).isNull();
         Res list = fx().call(admin, "GET", "/api/v1/admin/player-reports?reason=ABUSE", null);
-        assertThat(list.list("groups").toString()).contains(id.toString(), "Laya 자동 신고");
+        assertThat(list.list("groups").toString()).contains(id.toString(), "욕설 필터 자동 신고");
         Res detail = fx().call(admin, "GET", "/api/v1/admin/player-reports/" + id, null);
         assertThat(detail.status()).isEqualTo(200);
-        assertThat(detail.body().get("source")).isEqualTo("LAYA");
-        assertThat(detail.body().get("evidence").toString()).contains("욕설 증거", "0.99");
+        assertThat(detail.body().get("source")).isEqualTo("PROFANITY");
+        assertThat(detail.body().get("evidence").toString()).contains("욕설 증거", "** 증거", "PROFANITY_RULE");
         Res done = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id + "/resolve",
                 Map.of("action", "DISMISS", "reason", "자동 신고 확인"));
         assertThat(done.status()).isEqualTo(200);
@@ -106,42 +98,78 @@ class PlayerReportApiTest {
     }
 
     @Test
-    void fallbackReportKeepsOriginalWithoutClaimingAModelProbability() {
+    void profanityReportKeepsOriginalAndPublicCensoredText() {
         var author = fx().member();
         var id = UUID.randomUUID();
         var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(author.playerId(), "m-fallback", "검증주민", "world", "ㅅㅂ", System.currentTimeMillis());
-        automaticReports.report(id, line, new com.ssafy.seoulisland.island.LayaChatModerator.Decision(true, null, "EXPLICIT_PROFANITY_FALLBACK"));
+        automaticReports.report(id, line, "**");
+        assertThat(jdbc.queryForObject("SELECT status FROM player_reports WHERE id = ?", String.class, id)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sanctions WHERE report_id = ?", Integer.class, id)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE target_id = ?", Integer.class, id.toString())).isZero();
         var evidence = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?", String.class, id));
-        assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isFalse();
-        assertThat(evidence.path("moderation").has("probability")).isFalse();
-        assertThat(evidence.path("moderation").path("basis").asString()).isEqualTo("EXPLICIT_PROFANITY_FALLBACK");
+        assertThat(evidence.path("moderation").path("provider").asString()).isEqualTo("PROFANITY");
+        assertThat(evidence.path("moderation").path("basis").asString()).isEqualTo("PROFANITY_RULE");
+        assertThat(evidence.path("moderation").path("messageId").asString()).isEqualTo(id.toString());
         assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo("ㅅㅂ");
+        assertThat(evidence.path("publicChat").get(0).path("text").asString()).isEqualTo("**");
     }
 
     @Test
-    void 실제모델이_연결되지_않아도_정상채팅은_전달하고_욕설은_검열신고한다() throws Exception {
-        var offline = new com.ssafy.seoulisland.island.LayaChatModerator(JSON, true,
-                "http://127.0.0.1:1", "", java.time.Duration.ofMillis(100));
-        when(moderator.enabled()).thenReturn(true);
-        when(moderator.classify(anyString())).thenAnswer(call -> offline.classify(call.getArgument(0)));
+    void adminCanResolveProfanityReportWithWarning() {
+        var author = fx().member();
+        var admin = fx().admin();
+        var id = UUID.randomUUID();
+        var line = new com.ssafy.seoulisland.island.IslandChatLog.Line(
+                author.playerId(), "m-warning", "경고대상", "world", "ㅅㅂ", System.currentTimeMillis());
+        automaticReports.report(id, line, "**");
+
+        Res done = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id + "/resolve",
+                Map.of("action", "WARNING", "reason", "관리자 확인 후 경고"));
+
+        assertThat(done.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM player_reports WHERE id = ?", String.class, id))
+                .isEqualTo("RESOLVED");
+        assertThat(jdbc.queryForObject("SELECT type FROM sanctions WHERE report_id = ?", String.class, id))
+                .isEqualTo("WARNING");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM admin_actions WHERE action = 'REPORT_RESOLVE' AND target_id = ?",
+                Integer.class, id.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM admin_actions WHERE action = 'SANCTION_ISSUE' AND target_id = ?",
+                Integer.class, author.playerId().toString())).isEqualTo(1);
+    }
+
+    @Test
+    void 외부모델없이_정상채팅은_전달하고_욕설은_검열신고한다() throws Exception {
         Who author = fx().member();
         Listener sender = new Listener().open(author.cookie());
         sender.await("welcome");
         Listener reader = new Listener().open(fx().member().cookie());
         reader.await("welcome");
-        sender.chat("모델 장애 중 정상 채팅");
-        sender.awaitChat("모델 장애 중 정상 채팅");
-        reader.awaitChat("모델 장애 중 정상 채팅");
+        sender.chat("로컬 규칙 정상 채팅");
+        sender.awaitChat("로컬 규칙 정상 채팅");
+        reader.awaitChat("로컬 규칙 정상 채팅");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_reports WHERE target_player_id = ?", Integer.class, author.playerId())).isZero();
         Thread.sleep(550);
         sender.chat("ㅅㅂ");
-        String censored = com.ssafy.seoulisland.island.LayaChatModerator.CENSORED;
+        String censored = "**";
         sender.awaitChat(censored);
         reader.awaitChat(censored);
         var evidence = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE target_player_id = ?", String.class, author.playerId()));
-        assertThat(evidence.path("moderation").path("modelAvailable").asBoolean()).isFalse();
-        assertThat(evidence.path("moderation").has("probability")).isFalse();
+        assertThat(evidence.path("moderation").path("provider").asString()).isEqualTo("PROFANITY");
         assertThat(evidence.path("chat").get(0).path("text").asString()).isEqualTo("ㅅㅂ");
+    }
+
+    @Test
+    void 기존_Laya_신고도_관리자_조회에서_유효하다() {
+        Who author = fx().member();
+        Who admin = fx().admin();
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO player_reports (id, reporter_player_id, target_player_id, type, source, evidence) VALUES (?, NULL, ?, 'ABUSE', 'LAYA', '{}'::jsonb)", id, author.playerId());
+        Res detail = fx().call(admin, "GET", "/api/v1/admin/player-reports/" + id, null);
+        assertThat(detail.status()).isEqualTo(200);
+        assertThat(detail.body().get("source")).isEqualTo("LAYA");
+        assertThat(detail.body().get("reporterName")).isEqualTo("Laya 자동 신고");
     }
 
     private final List<WebSocketSession> sockets = new ArrayList<>();
@@ -190,12 +218,12 @@ class PlayerReportApiTest {
         }
 
         /** 내가 보낸 채팅이 돌아올 때까지 (서버가 받았다는 뜻) */
-        void awaitChat(String text) throws Exception {
+        JsonNode awaitChat(String text) throws Exception {
             long until = System.currentTimeMillis() + 8_000;
             while (System.currentTimeMillis() < until) {
                 JsonNode m = inbox.poll(100, TimeUnit.MILLISECONDS);
                 if (m != null && "chat".equals(m.path("t").asString()) && text.equals(m.path("text").asString())) {
-                    return;
+                    return m;
                 }
             }
             throw new AssertionError("채팅 " + text + " 가 오지 않았어요");
@@ -260,6 +288,40 @@ class PlayerReportApiTest {
         assertThat(context).anyMatch(l -> l.matches("OTHER:주민[A-Z]+:그만해요")); // 제3자는 별명으로만
         assertThat(context.toString()).doesNotContain(other.loginId());
         assertThat(jdbc.queryForObject("SELECT place FROM player_reports WHERE id = ?::uuid", String.class, id)).isEqualTo("world");
+    }
+
+    @Test
+    @DisplayName("채팅 줄 신고: messageAt 이 서버 버퍼의 대상 줄과 맞으면 그 서버 기록을, 안 맞으면 아무 글도 증거로 쓰지 않는다")
+    void 고른_채팅_증거() throws Exception {
+        Who target = fx().member();
+        Who reporter = fx().member();
+        Listener t = new Listener().open(target.cookie());
+        String targetPublicId = t.await("welcome").path("you").asString();
+        Listener r = new Listener().open(reporter.cookie());
+        r.await("welcome");
+        t.chat("고른 줄");
+        long at = r.awaitChat("고른 줄").path("at").asLong();
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("targetPublicId", targetPublicId);
+        body.put("reason", "ABUSE");
+        body.put("messageAt", at);
+        body.put("messageText", "클라이언트가 지어낸 말"); // 받지 않는 필드
+        Res ok = report(reporter, body);
+        assertThat(ok.status()).isEqualTo(201);
+        JsonNode ev = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?::uuid", String.class, ok.body().get("id")));
+        assertThat(ev.path("selected").path("text").asString()).isEqualTo("고른 줄");
+        assertThat(ev.path("selected").path("who").asString()).isEqualTo("TARGET");
+        assertThat(ev.toString()).doesNotContain("클라이언트가 지어낸 말");
+
+        // 다른 시각 → 서버 버퍼에 없으니 고른 줄 없음 (합쳐진 신고의 증거도 새로 복사)
+        body.put("messageAt", at + 1);
+        Res miss = report(reporter, body);
+        assertThat(miss.body().get("merged")).isEqualTo(true);
+        JsonNode ev2 = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?::uuid", String.class, ok.body().get("id")));
+        assertThat(ev2.has("selected")).isFalse();
+        assertThat(ev2.path("selectedNote").asString()).isEqualTo("SELECTED_NOT_IN_BUFFER");
+        assertThat(ev2.toString()).doesNotContain("클라이언트가 지어낸 말");
     }
 
     @Test

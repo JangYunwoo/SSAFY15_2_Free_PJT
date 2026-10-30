@@ -8,7 +8,7 @@ const page=await browser.newPage({viewport:{width:1280,height:720}});
 const report={passed:false,kind:'local WebGL fixture; real editor/save callback, training, dialogs and keyboard; no backend writes',checks:[],sizes:[],errors:[]};
 page.on('pageerror',error=>report.errors.push(error.message));
 const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
-const nav=name=>page.getByRole('navigation',{name:'작업실 화면 이동'}).getByRole('button',{name,exact:true});
+const nav=name=>page.locator('.battle-workbench').getByRole('navigation').getByRole('button',{name,exact:true});
 async function workshop(tab='craft'){await page.evaluate(tab=>battleFixture.game.openWorkshop({tab}),tab);await page.waitForSelector('.battle-workbench');}
 try{
   await page.goto((process.env.BATTLE_PREVIEW_URL||'http://127.0.0.1:5204')+'/tests/fixtures/battle-royale.html');

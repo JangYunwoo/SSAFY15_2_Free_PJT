@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { sfx } from '../game/sfx.js';
 import { authApi } from '../api/authApi.js';
 import { ui, useUi, toast } from '../game/ui.js';
@@ -6,6 +6,7 @@ import Portrait from './Portrait.jsx';
 import AuthScreen from './AuthScreen.jsx';
 import Credits from './Credits.jsx';
 import { authEntryTarget, authenticatedAccount, refreshAuthenticatedAccount } from '../game/authShortcut.js';
+import { formatPlayTime } from '../game/playTime.js';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 동글스울 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
@@ -79,6 +80,14 @@ export default function TitleScreen({ engine }) {
     onNew={saved ? () => engine.startNew() : startIntro} />;
 }
 
+// 누적 플레이 시간 앞 작은 시계 (글자색을 따라감)
+const ClockIcon = () => (
+  <svg className="title-card-clock" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="6.3" />
+    <path d="M8 4.6V8l2.4 1.6" />
+  </svg>
+);
+
 function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew, onCredits }) {
   // Enter: 이어하기(저장이 있으면) 또는 시작하기
   useEffect(() => {
@@ -92,6 +101,20 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
     return () => removeEventListener('keydown', onKey);
   }, [engine, saved, account, onNew]);
 
+  // 이어하기 카드의 누적 플레이 시간: 닉네임 · 냥이 잘릴 만큼 좁으면 시간부터 숨김 (화면 너비 · 글자가 바뀌면 다시 재봄)
+  const playTime = formatPlayTime(saved?.playSeconds);
+  const cardText = useRef(null);
+  const [width, setWidth] = useState(() => innerWidth);
+  const [timeFits, setTimeFits] = useState(true);
+  useEffect(() => { const onResize = () => setWidth(innerWidth); addEventListener('resize', onResize); return () => removeEventListener('resize', onResize); }, []);
+  useLayoutEffect(() => { setTimeFits(true); }, [saved?.name, saved?.coins, playTime, width]);
+  useLayoutEffect(() => {
+    const box = cardText.current;
+    if (!timeFits || !playTime || !box) return;
+    const name = box.querySelector('b'), coins = box.querySelector('em');
+    if ((name && name.scrollWidth > name.clientWidth + 1) || (coins && coins.scrollWidth > box.clientWidth + 1)) setTimeFits(false);
+  });
+
   return (
     <section id="titleScreen" className="screen">
       <div className="title-logo">
@@ -103,11 +126,12 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
         {account && saved && (
           <button type="button" className="title-card" onClick={() => engine.continueGame()}>
             <Portrait look={saved.look} size={58} />
-            <span className="title-card-text">
+            <span className="title-card-text" ref={cardText}>
               <small>이어하기</small>
               <b>{saved.name}</b>
               <em><i className="coin" /> {saved.coins.toLocaleString()} 냥</em>
             </span>
+            {playTime && timeFits && <span className="title-card-time" title="누적 플레이 시간"><ClockIcon />{playTime}</span>}
             <span className="title-card-go" aria-hidden="true">▶</span>
           </button>
         )}
@@ -117,7 +141,7 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
           : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}
         <div className="title-account">
           {account ? (
-            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nickname}</b> 님 <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
+            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nicknamePending ? '닉네임 미설정' : account.nickname}</b>{account.nicknamePending ? '' : ' 님'} <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
           ) : (
             <><button type="button" className="btn" onClick={() => onAuth('login')}>아이디 로그인</button>
               <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button>

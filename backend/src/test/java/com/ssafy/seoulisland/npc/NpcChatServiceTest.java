@@ -291,7 +291,7 @@ class NpcChatServiceTest {
                 .containsEntry("from", "r-" + ME.playerId().toString().substring(0, 4));
 
         // 같이 다니는 중엔 다른 곳을 못 고름 → [헤어지자] → 다시 고를 수 있음
-        NpcChatService.ActReply busy = s.act(ME, "rangi", press("go_ride", "myeongdong"));
+        NpcChatService.ActReply busy = s.act(ME, "rangi", press("go_ride", "cheonggye"));
         assertThat(busy.ok()).isFalse();
         assertThat(busy.walk()).isEqualTo("none");
         assertThat(busy.buttons()).extracting(NpcIntent.Button::action).containsExactly("go_back");
@@ -300,7 +300,7 @@ class NpcChatServiceTest {
         assertThat(back.walk()).isEqualTo("go_home");
         assertThat(s.act(ME, "rangi", press("go_back", null)).ok()).as("같이 다니지 않으면 돌아갈 것도 없음").isFalse();
 
-        NpcChatService.ActReply ride = s.act(ME, "rangi", press("go_ride", "myeongdong"));
+        NpcChatService.ActReply ride = s.act(ME, "rangi", press("go_ride", "cheonggye"));
         assertThat(ride.ok()).isTrue();
         assertThat(ride.walk()).isEqualTo("ride");
         assertThat(ride.followId()).isEqualTo("r-" + ME.playerId().toString().substring(0, 4));
@@ -591,7 +591,7 @@ class NpcChatServiceTest {
     @DisplayName("지금 세상: 섬 시계(서버 계산) · 날짜 · 주민 수 · 지금 하는 일(주민 상태) · 있는 곳 · 오늘 한 일(누구와인지는 빼고)을 말 앞에 붙인다")
     void sceneAwareness() {
         FakeMemory memory = new FakeMemory(); // 섬 저녁 7시 = 서울 2026-10-22 낮 12시쯤, 목요일
-        FakeLlm llm = new FakeLlm(m -> m.getLast().content().endsWith("명동 가자") ? reply("happy", "go_to", "myeongdong", "가자")
+        FakeLlm llm = new FakeLlm(m -> m.getLast().content().endsWith("청계광장 가자") ? reply("happy", "go_to", "cheonggye", "가자")
                 : reply("happy", "none", "", "응"));
         NpcChatService s = service(llm, true, 20, new FakeStage(), memory);
 
@@ -599,11 +599,11 @@ class NpcChatServiceTest {
         assertThat(llm.calls.getLast().getLast().content())
                 .startsWith("(지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 3명 · 너는 지금 " + eveningAbout() + ")");
 
-        s.chat(ME, "rangi", say("명동 가자"));
-        assertThat(s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "myeongdong", null, "아무거나")).ok()).isTrue();
+        s.chat(ME, "rangi", say("청계광장 가자"));
+        assertThat(s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "cheonggye", null, "아무거나")).ok()).isTrue();
         s.chat(ME, "rangi", new ChatRequest("여기 어디야?", List.of(), null));
         String now = llm.calls.getLast().getLast().content();
-        assertThat(now).contains("저녁 7시 무렵", "너는 지금 명동 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 명동에 다녀왔음")
+        assertThat(now).contains("저녁 7시 무렵", "너는 지금 청계광장 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 청계광장에 다녀왔음")
                 .doesNotContain("주민하나와");
         // 같이 가는 중에 다른 사람이 말을 걸면 (S6): LLM 없이 고정 대사 한 줄 (모든 화면에서 같이 가는 중으로 보임)
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
@@ -612,12 +612,12 @@ class NpcChatServiceTest {
         assertThat(llm.calls).hasSize(calls);
 
         s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳 · 하는 일만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
-        assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 명동 앞에 있음)").doesNotContain("7시", "섬에 주민");
+        assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 청계광장 앞에 있음)").doesNotContain("7시", "섬에 주민");
 
         memory.now = memory.now.plus(Duration.ofMinutes(5)); // 실제 5분 = 섬 7시간 남짓 → 새벽 2시, 자는 칸
         s.chat(ME, "rangi", say("안녕"));
         assertThat(llm.calls.getLast().getLast().content()).contains("깊은 밤 2시 무렵", "너는 지금 경복궁 담장 밑에서 자는 중",
-                "조금 전 누군가와 명동에 다녀왔음");
+                "조금 전 누군가와 청계광장에 다녀왔음");
     }
 
     @Test

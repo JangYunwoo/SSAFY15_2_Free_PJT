@@ -98,9 +98,15 @@ public class AdminQueryService {
                     """),
             new Preset("stale-player-reports", "오래 처리 안 된 주민 신고", "N시간 넘게 열린 신고 (오래된 순)",
                     List.of(new Param("hours", "몇 시간 넘게", 24, 1, 24 * 90), limit(200)), """
-                    SELECT r.id, r.created_at, r.type, t.nickname AS target, rp.nickname AS reporter, r.description,
+                    SELECT r.id, r.created_at, r.type, t.nickname AS target,
+                           COALESCE(rp.nickname, CASE r.source
+                               WHEN 'PROFANITY' THEN '욕설 필터 자동 신고'
+                               WHEN 'LAYA' THEN 'Laya 자동 신고'
+                               ELSE '알 수 없는 신고자' END) AS reporter,
+                           r.description,
                            round(EXTRACT(EPOCH FROM now() - r.created_at) / 3600) AS hours_open
-                      FROM player_reports r JOIN players t ON t.id = r.target_player_id JOIN players rp ON rp.id = r.reporter_player_id
+                      FROM player_reports r JOIN players t ON t.id = r.target_player_id
+                      LEFT JOIN players rp ON rp.id = r.reporter_player_id
                      WHERE r.status = 'OPEN' AND r.created_at < now() - make_interval(hours => :hours)
                      ORDER BY r.created_at LIMIT :limit
                     """),

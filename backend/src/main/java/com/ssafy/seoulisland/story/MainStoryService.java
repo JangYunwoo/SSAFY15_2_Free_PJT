@@ -100,7 +100,8 @@ public class MainStoryService {
                 phases(row), unlockedContent(playerId, row, everything), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
-                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null);
+                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null,
+                ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()));
     }
 
     /**
@@ -110,7 +111,7 @@ public class MainStoryService {
      *   <li>LAND: 부동산에서 농장 빌딩 텃밭(FARM 부동산)을 아직 안 삼</li>
      *   <li>SEEDS: 씨앗 · 심은 작물 · 거둔 작물이 하나도 없음 → 농장 상점에서 씨앗 사기</li>
      *   <li>PLANT: 씨앗이 있거나 심었지만 아직 물을 안 줌 → 심고 물 주기</li>
-     *   <li>HARVEST: 물을 줘서 자라는 중 · 다 자람 · 거둔 작물이 있음 → 수확해서 팔기</li>
+     *   <li>HARVEST: 물을 줌 → 2장을 마치고 3장에서 수확하기</li>
      * </ol>
      */
     private String farmingStep(UUID playerId) {
@@ -248,9 +249,10 @@ public class MainStoryService {
 
     private List<String> unlockedContent(UUID playerId, Row row, boolean everything) {
         if (!admins.isActiveAdminPlayer(playerId)) {
-            List<String> result = unlockedContent(row);
+            List<String> result = new ArrayList<>(unlockedContent(row));
+            if (!result.contains(StoryAccessGate.GARAGE) && ownsF1(playerId)) result.add(StoryAccessGate.GARAGE);
             // 메인 스토리 전 계정: 원래 쓰던 자동 이동 · 차고는 그대로 (콘텐츠 등급 잠금과 같은 예외)
-            if (!everything) return result;
+            if (!everything) return List.copyOf(result);
             List<String> legacy = new ArrayList<>(result);
             for (String code : List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE)) if (!legacy.contains(code)) legacy.add(code);
             return List.copyOf(legacy);
@@ -258,6 +260,14 @@ public class MainStoryService {
         return List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE, "MAIN_STORY", "KIMSSAFY", "MAP", "FISHING", "FARMING", "DELIVERY", "MINIGAMES",
                 "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE", "NPC_INVITES",
                 "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
+    }
+
+    private boolean ownsF1(UUID playerId) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id=a.id
+                               WHERE a.owner_player_id=? AND a.asset_type='VEHICLE'
+                                 AND a.lifecycle_status='ACTIVE' AND vi.model_code='racing-f1')
+                """).param(playerId).query(Boolean.class).single();
     }
 
     /** 지금 임무가 요구하는 잠긴 콘텐츠 + 진행 중인 숨은 미션(강원 아일랜드 777 슬롯 → 카지노). */

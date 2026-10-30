@@ -53,6 +53,18 @@ class CoopServiceTest {
         return id;
     }
 
+    @Test void 협동_입장은_같은_방에_모이고_기존_근무와_섞이지_않는다(){
+        UUID a=at(0,0),b=at(0,0),c=at(0,0);
+        var first=coop.joinTeam(a,"a","s");var second=coop.joinTeam(b,"b","s");
+        assertThat(first).containsEntry("team",true).containsEntry("minPlayers",2);
+        assertThat(first.get("sessionId")).isEqualTo(second.get("sessionId"));
+        assertThatThrownBy(()->coop.join(c,"c","s",1)).extracting("code").isEqualTo("SESSION_MODE_MISMATCH");
+        assertThatThrownBy(()->coop.joinTeam(at(50,0),"멀리","s")).extracting("code").isEqualTo("NOT_AT_SITE");
+        coop.leave(a);coop.leave(b);var legacy=coop.join(c,"c","s",1);
+        assertThat(legacy).containsEntry("team",false).containsEntry("shiftMinutes",1);
+        assertThatThrownBy(()->coop.joinTeam(a,"a","s")).extracting("code").isEqualTo("SESSION_MODE_MISMATCH");
+    }
+
     @Test
     void 모르는_현장과_현장_밖_참가는_거부한다() {
         UUID a = at(0, 0);

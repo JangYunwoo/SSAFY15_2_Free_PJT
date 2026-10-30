@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>furniture room preview</title></head>
+<body style="margin:0">
+<script type="module">
+// 논현 가구 25종을 진짜 내 집 실내(Interior · 3단계 큰 집)에 놓고 찍음 (paint-furniture-pngs.mjs --room 이 부름)
+//  배치는 서버와 같은 판정(placementError)을 통과해야 함 · 크림 소파에 주인이 앉고 옆에 주민 하나가 서 있음 (크기 비교)
+//  sheet(photo): 원본 사진 | 그림 PNG 25장 (사진과 같은 줄 · 순서 · 번호)
+import * as THREE from 'three';
+import CATALOG from '../../../shared/items.json' with { type: 'json' };
+import { Interior } from '/src/game/interior.js';
+import { Avatar, normalizeLook } from '/src/game/character.js';
+import { placementError } from '/src/game/propertyDemo.js';
+import { homeRoom } from '/src/game/homeSites.js';
+import { furnitureImage } from '/src/data/catalog.js';
+
+// 사진 순서 (왼쪽 위 → 오른쪽 · 윗줄 → 아랫줄): 1~25
+const ORDER = ['darkwood_wardrobe', 'darkwood_bureau', 'birch_stump_stool', 'cream_sofa', 'lily_flower_stand', 'tourist_binoculars',
+  'wood_iron_wagon', 'log_armchair', 'oak_barrel', 'wood_full_mirror', 'wood_iron_drawers', 'iron_wood_bench', 'cherry_blossom_vase',
+  'white_button_bench', 'white_system_kitchen', 'shell_fountain', 'mushroom_stump', 'hanging_macrame_planter', 'white_toilet',
+  'white_office_desk', 'birdcage_stand', 'rattan_basket', 'fruit_drink_jar', 'glass_terrarium', 'hanging_terrarium'];
+const ROWS = [4, 4, 4, 4, 4, 5];
+
+// 큰 집(3단계 · 반폭 6.2 × 4.8): 뒷벽에 큰 가구 · 왼벽에 거울 · 벽걸이 · 가운데 줄마다 작은 가구 · 천장에 행잉 화분
+const LAYOUT = [
+  ['darkwood_wardrobe', -2.8, -4.3, 0], ['darkwood_bureau', -1.0, -4.3, 0], ['white_system_kitchen', 1.0, -4.3, 0],
+  ['white_office_desk', 3.5, -4.3, 0], ['white_toilet', 5.5, -4.3, 0],
+  ['wood_full_mirror', -5.7, -2.6, 1], ['hanging_terrarium', -5.7, -0.2, 1],
+  ['lily_flower_stand', -4.2, -2.4, 0], ['wood_iron_drawers', -2.8, -2.4, 0], ['wood_iron_wagon', -1.4, -2.4, 0],
+  ['log_armchair', 0.2, -2.4, 0], ['cream_sofa', 2.1, -2.4, 0], ['iron_wood_bench', 4.6, -2.4, 0],
+  ['oak_barrel', -4.2, -0.6, 0], ['birch_stump_stool', -2.8, -0.6, 0], ['white_button_bench', -1.4, -0.6, 0],
+  ['shell_fountain', 1.4, -0.6, 0], ['tourist_binoculars', 3.0, -0.6, 0], ['birdcage_stand', 4.6, -0.6, 0],
+  ['mushroom_stump', -4.2, 1.4, 0], ['rattan_basket', -2.8, 1.4, 0], ['glass_terrarium', -1.4, 1.4, 0],
+  ['cherry_blossom_vase', 3.0, 1.4, 0], ['fruit_drink_jar', 4.6, 1.4, 0],
+  ['hanging_macrame_planter', 1.4, 1.4, 0],
+].map(([itemId, x, z, rot]) => ({ itemId, x, z, rot }));
+
+window.checkLayout = () => {
+  const room = homeRoom(3, 0), errs = [];
+  LAYOUT.forEach((h, i) => { const e = placementError(h.itemId, h.x, h.z, h.rot, LAYOUT.slice(0, i), room); if (e) errs.push(`${h.itemId}: ${e}`); });
+  const missing = ORDER.filter((id) => !LAYOUT.some((h) => h.itemId === id));
+  return { errs, missing };
+};
+
+window.shootRoom = (W, H, view) => {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(W, H); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
+  const I = new Interior('home', { look: normalizeLook({}), owner: '미리보기', house: LAYOUT, propertyId: 'preview', canEdit: false, homeLevel: 3, propertyName: '논현 가구 미리보기', front: null }); // 입구 벽 없이 (앞에서 방 안이 다 보이게)
+  // 주인: 크림 소파 왼쪽 자리에 앉음 (집 안 앉기 그대로) · 주민 하나는 앞줄 빈자리에 섬
+  const seat = I.seatSpots().find((s) => s.f.it.id === 'cream_sofa');
+  I.player.position.set(seat.x, 0, seat.z + 0.8);
+  I.sitSeat(seat);
+  // 앉은 자세만 섞음 (update 는 게임 카메라의 벽 잘라 내기까지 돌려 뒷벽 가구가 반투명해짐) · 엉덩이 높이는 Interior.update 와 같은 식
+  for (let i = 0; i < 40; i++) I.animatePlayer(1 / 30, i / 30, false);
+  I.player.position.set(seat.x, (seat.seatH - I.seatDrop) * I.avatar.seatW, seat.z);
+  const friend = new Avatar(normalizeLook({ hairStyle: 'bob' }), { height: 1.7 });
+  friend.root.position.set(0.0, 0, 2.6); friend.animate(0.016, 0, { yaw: 0 }); I.scene.add(friend.root);
+  const cam = new THREE.PerspectiveCamera(36, W / H, 0.1, 100);
+  if (view === 'top') { cam.position.set(0, 15.5, 7.5); cam.lookAt(0, 0, -0.6); }
+  else { cam.position.set(0, 9.6, 10.4); cam.lookAt(0, 0.4, -1.0); }
+  renderer.render(I.scene, cam);
+  const url = renderer.domElement.toDataURL('image/png');
+  renderer.domElement.remove(); renderer.dispose();
+  return url;
+};
+
+const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+window.sheet = async (photo) => {
+  const ph = await load(photo), H = 1400, pw = Math.round(ph.width * H / ph.height), cell = 230, W = pw + 5 * cell + 100;
+  const c = document.createElement('canvas'); c.width = W; c.height = H + 100;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, c.height);
+  g.fillStyle = '#3a2e26'; g.font = 'bold 34px sans-serif';
+  g.fillText('원본 사진', 20, 55); g.fillText('논현 가구 PNG (같은 번호 · 같은 순서)', pw + 60, 55);
+  g.drawImage(ph, 20, 80, pw, H);
+  let k = 0;
+  for (const [r, n] of ROWS.entries()) for (let i = 0; i < n; i++, k++) {
+    const item = CATALOG.items.find((it) => it.id === ORDER[k]), im = await load(furnitureImage(item));
+    const x = pw + 60 + i * cell + (5 - n) * cell / 2, y = 80 + r * cell;
+    g.fillStyle = '#fbf8f0'; g.fillRect(x + 4, y + 4, cell - 8, cell - 8);
+    g.drawImage(im, x + 10, y + 10, cell - 20, cell - 20);
+    g.fillStyle = '#a9473a'; g.font = 'bold 24px sans-serif'; g.fillText(String(k + 1), x + 12, y + 34);
+    g.fillStyle = '#3a2e26'; g.font = '17px sans-serif'; g.fillText(item.name, x + 12, y + cell - 12);
+  }
+  return c.toDataURL('image/png');
+};
+window.roomReady = true;
+</script></body></html>

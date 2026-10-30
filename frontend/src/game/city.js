@@ -394,7 +394,18 @@ const BRIDGE_STYLES = {
 };
 export const bridgeStyle = (name) => BRIDGE_STYLES[name] || BRIDGE_STYLES.default;
 export function buildBridges(world, map) {
-  const deco = new Merger(), small = new Merger({ round: false });
+  const bridgeDecos = new Map(), small = new Merger({ round: false });
+  const decoFor = (name) => {
+    if (!bridgeDecos.has(name)) bridgeDecos.set(name, new Merger());
+    return bridgeDecos.get(name);
+  };
+  world.bridgeMeshes = [];
+  const addBridgeMesh = (mesh, name, part) => {
+    mesh.userData.bridgeName = name;
+    mesh.userData.bridgePart = part;
+    world.bridgeMeshes.push(mesh);
+    world.scene.add(mesh);
+  };
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
   // 상판 구간·높이는 bridgePiers.js (모든 줄이 같은 곡률·단차 · 더 길게 뻗은 줄의 끝 칸은 땅 높이 진입로)
   const { decks, heightAt } = bridgeDeckSpans(map);
@@ -429,6 +440,7 @@ export function buildBridges(world, map) {
   const pierRows = new Map(); // 다리 이름 → 교각 줄 자리 s (위 구조물이 교각 사이마다)
   for (const row of bridgePierRows(map, decks)) {
     pierRows.set(row.name, row.rows);
+    const deco = decoFor(row.name);
     const st = bridgeStyle(row.name);
     for (const s of row.rows) {
       const top = deckHeight(row.s0, row.s1, s) - 0.34 - (st.extra === 'truss' ? 1.0 : 0), bot = -1.2, [cx, cz] = deckPoint(row, s), ry = Math.atan2(row.ux, row.uz);
@@ -443,6 +455,7 @@ export function buildBridges(world, map) {
   }
   // 한강공원 고가 진입로 기둥: 강둑 너머 땅 위 상판 밑에 4.5칸마다 (비탈 낮은 곳은 빼고) · 걷는 사람은 지나가는 장식 충돌체 (나무·소품만 비킴)
   for (const d of elevated) {
+    const deco = decoFor(d.name);
     const st = bridgeStyle(d.name), ry = Math.atan2(d.ux, d.uz);
     for (const [from, to, dir] of [[d.s0 - 2, d.h0 + 3.5, -1], [d.s1 + 2, d.h1 - 3.5, 1]]) {
       for (let s = from; dir < 0 ? s > to : s < to; s += dir * 4.5) {
@@ -577,10 +590,11 @@ export function buildBridges(world, map) {
   }
   // 한강 다리 곡면: 다리마다 단면(상판 돌판 · 옆면 벽돌 · 바닥 · 양쪽 벽돌 난간 + 갓돌)을 z 를 따라 쓸어 한 덩어리로
   //  높이는 걷는 높이(groundY)와 같은 식 → 모든 줄이 같은 곡률·단차
-  const pos = [], col = [], c0 = new THREE.Color(), c1 = new THREE.Color();
-  const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
-  const quad = (a, b, cc, d, color) => { tri(a, b, cc, color); tri(a, cc, d, color); tri(a, cc, b, color); tri(a, d, cc, color); }; // 양면
+  const c0 = new THREE.Color(), c1 = new THREE.Color();
   for (const d of decks) {
+    const deco = decoFor(d.name), pos = [], col = [];
+    const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
+    const quad = (a, b, cc, e, color) => { tri(a, b, cc, color); tri(a, cc, e, color); tri(a, cc, b, color); tri(a, e, cc, color); }; // 양면
     const st = bridgeStyle(d.name);
     // 다리 틀 (bridgePiers.js): a = 옆(−hw 서쪽 ~ +hw) · s = 길이 방향(북 → 남) · W(a, 높이, s) → 세계 좌표 · ry = 상자를 다리 방향으로 돌리는 각
     const W = (a, h, s) => [d.cx + d.vx * a + d.ux * s, h, d.cz + d.vz * a + d.uz * s], ry = Math.atan2(d.ux, d.uz);
@@ -692,15 +706,27 @@ export function buildBridges(world, map) {
       quad(Wp(ring[0], top), Wp(ring[1], top), Wp(ring[2], top), Wp(ring[3], top), c1);
       for (let i = 0; i < 4; i++) { const u = ring[i], v = ring[(i + 1) % 4]; quad(Wp(u, top), Wp(v, top), Wp(v, bot), Wp(u, bot), c1); }
     }
+    if (pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      const deck = new THREE.Mesh(g, vcMat());
+      // 한강대교처럼 큰 상판은 그림자 맵에서 수만 삼각형을 매 프레임 다시 그리게 된다.
+      // 상판은 얇고 수면 위라 자체 그림자 이득이 작다. 그림자는 받되 투영 패스에서는 뺀다.
+      deck.userData.shadowSet = true;
+      deck.receiveShadow = true;
+      addBridgeMesh(deck, d.name, 'deck');
+    }
   }
-  if (pos.length) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    world.scene.add(new THREE.Mesh(g, vcMat()));
+  for (const [name, M] of bridgeDecos) if (!M.empty) {
+    const mesh = M.build();
+    // 난간·가로등·트러스는 정점 수가 많아 그림자 맵 재렌더 비용이 크다. 본 화면에서는 그림자를 받되 자체 그림자는 생략한다.
+    mesh.userData.shadowSet = true;
+    mesh.receiveShadow = true;
+    addBridgeMesh(mesh, name, 'detail');
   }
-  for (const M of [deco, small]) if (!M.empty) world.scene.add(M.build());
+  if (!small.empty) world.scene.add(small.build());
   void rng;
 }
 

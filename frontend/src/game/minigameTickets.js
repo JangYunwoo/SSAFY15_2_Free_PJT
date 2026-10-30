@@ -8,10 +8,10 @@ export class MinigameTickets {
   constructor(api) { this.api = api; this.pending = null; }
 
   // 미니게임 start() 때마다 (다시 하기 포함). 새 판을 열면 이전 티켓은 서버에서도 닫힘
-  start(gameId, inputMode = null) {
-    const ticket = this.api.start(gameId, inputMode).then((t) => t?.ticketId || null, () => null);
+  start(gameId, inputMode = null, taste = false) {
+    const ticket = this.api.start(gameId, inputMode, taste).then((t) => t || null, () => null);
     this.pending = { gameId, ticket };
-    return ticket;
+    return ticket.then((t) => t?.ticketId || null);
   }
 
   clear() { this.pending = null; }
@@ -19,7 +19,9 @@ export class MinigameTickets {
   async submit(gameId, score) {
     const p = this.pending?.gameId === gameId ? this.pending : null;
     this.pending = null;
-    const ticketId = p ? await p.ticket : null;
-    return this.api.submit(gameId, ticketId, score);
+    const started = p ? await p.ticket : null;
+    const ticketId = started?.ticketId || null;
+    const result = await this.api.submit(gameId, ticketId, score);
+    return started?.taste ? { ...result, taste: true } : result;
   }
 }

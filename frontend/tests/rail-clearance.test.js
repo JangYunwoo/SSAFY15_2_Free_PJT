@@ -43,19 +43,53 @@ function track(h, over = true) {
   return Array.from({ length: 25 }, (_, i) => ({ x: 0, z: i * 0.5 - 6, tx: 0, tz: 1, h, over }));
 }
 
+// 신고된 자리(옛 광화문광장 서쪽 모서리 앞 오르막 선로)는 광장을 경복궁 앞 큰길 밑으로 올리며 선로가 땅 높이로 내려옴
+//  → 시청 서쪽에서 고가로 오르는 낮은 오르막에서 같은 검사 (높은 고가 밑은 걸어서 지나감: 아래 viaduct 검사)
 test('reported Gwanghwamun position cannot be entered through the raised track bed', () => {
-  const map = new SeoulMap(), world = worldFor(map.transport.railSamples);
-  let z = 1.8;
-  while (z < 3.9 && world.step(-3.2, z, -3.2, z + 0.05)) z += 0.05;
-  assert.ok(z < 3.9, 'walking from the plaza stops before the reported position');
+  const map = new SeoulMap(), S = map.transport.railSamples, world = worldFor(S);
+  const at = S.find((s) => s.x < -15 && s.x > -32 && Math.abs(s.z - 3) < 3 && s.h > 0.45 && s.h < 1.0);
+  assert.ok(at, 'low ramp west of the 시청 stop');
+  let z = at.z - 2.2;
+  while (z < at.z && world.step(at.x, z, at.x, z + 0.05)) z += 0.05;
+  assert.ok(z < at.z, 'walking from the north stops before the raised track bed');
 });
 
-test('road overpasses block a walking body from either side, while cars still pass underneath', () => {
-  const world = worldFor(track(1.4));
+// 고가 기둥은 막고 기둥 사이는 지나감 (2026-10-30): 같은 횡단을 나란한 몇 줄로 해서 한 줄 이상은 양방향 끝까지
+test('the road in front of Multicampus can be crossed beneath the track (between the pillars)', () => {
+  const map = new SeoulMap(), world = worldFor(map.transport.railSamples);
+  const crosses = (off) => {
+    const start = [63.1 + off, 104.6], end = [64.9 + off, 109.1];
+    for (const [from, to] of [[start, end], [end, start]]) {
+      for (let i = 0; i < 100; i++) {
+        const at = (t) => from.map((v, axis) => v + (to[axis] - v) * t / 100);
+        const [x, z] = at(i), [nx, nz] = at(i + 1);
+        if (!world.step(x, z, nx, nz)) return `${nx.toFixed(2)}, ${nz.toFixed(2)}`;
+      }
+    }
+    return null;
+  };
+  const tries = [0, -0.6, 0.6, -1.2, 1.2].map((off) => [off, crosses(off)]);
+  assert.ok(tries.some(([, blocked]) => !blocked), `every line blocked: ${JSON.stringify(tries)}`);
+});
+
+test('홍대 코인노래방 앞 강변 도로는 철도 아래로 양방향 통과할 수 있다', () => {
+  const map = new SeoulMap(), world = worldFor(map.transport.railSamples);
+  for (const [start, end] of [[-53.2, -49.5], [-49.5, -53.2]]) {
+    for (let i = 0; i < 100; i++) {
+      const x = start + (end - start) * i / 100, nx = start + (end - start) * (i + 1) / 100;
+      assert.equal(world.step(x, 20.7, nx, 20.7), true, `blocked at ${nx}, 20.7`);
+    }
+  }
+});
+
+test('road overpasses (TRAM_OVER_H) can be walked under from either side, a lower deck still blocks the head, cars pass underneath', () => {
+  const world = worldFor(track(railPlan.TRAM_OVER_H));
   for (const sign of [-1, 1]) {
-    assert.equal(world.step(sign * 1.5, 0, sign * 1.39, 0), false, 'head cannot enter the deck edge');
+    for (let x = sign * 1.6; Math.abs(x) > 0.05; x -= sign * 0.05) assert.equal(world.step(x, 0, x - sign * 0.05, 0), true, `walk under the deck at ${x.toFixed(2)}`);
+    assert.equal(worldFor(track(1.4)).step(sign * 1.5, 0, sign * 1.39, 0), false, 'head cannot enter a 1.4 deck edge');
     assert.equal(world.step(sign * 1.6, 0, sign * 1.5, 0), true, 'space beside the track remains open');
   }
+  assert.ok(railPlan.TRAM_OVER_H - 0.32 - railPlan.WALK_HEAD >= 0.1, 'deck bottom clears the head');
   assert.equal(world.canDrive(0, 0), true, 'existing vehicle clearance is preserved');
   assert.equal(worldFor(track(1.7, false)).canDrive(0, 0), true, 'vehicle clearance off the road stays unchanged too');
 });
@@ -121,6 +155,8 @@ const vertical = engine.slice(verticalStart, engine.indexOf('    const dressing 
 assert.ok(verticalStart >= 0 && vertical.includes('if (airborne)'), 'found the actual vertical movement code');
 const updateVertical = new Function('world', 'player', 'vy', 'airborne', 'dt', 'PERSON', `
   const taxi = { riding: false }, car = { driving: false }, sfx = { step() {} };
+  const onGrassBlock = () => false;
+  let jumpSafe = null;
   ${vertical}
   return { vy, airborne };
 `);

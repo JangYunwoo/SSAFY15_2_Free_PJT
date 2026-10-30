@@ -70,7 +70,7 @@
     {"text": "광화문 지킴이 말이지요? 이름은 들어 봤어요, 성실한 청년이라더군요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.about_guide.1", "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
-    {"text": "명동 별이요? 하늘 기장의 사촌 동생인데, 늘 바쁘게 걷는다더군요.", "emotion": "neutral"}
+    {"text": "청계광장 별이요? 하늘 기장의 사촌 동생인데, 늘 바쁘게 걷는다더군요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "polish": "allow", "replies": [
     {"text": "홍대 레미요? 이름만 들어 봤는데, 큰 무대를 무서워한다니, 그 마음 알 것 같아요.", "emotion": "neutral"}

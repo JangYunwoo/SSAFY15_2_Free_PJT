@@ -1,8 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sitePrompt, promptBlocked, secondsLeft, clock, panelView, holdProgress } from '../src/game/coopRules.js';
+import { sitePrompt, promptBlocked, secondsLeft, clock, panelView, holdProgress, constructionView } from '../src/game/coopRules.js';
 
 // docs/designs/coop-build-quest.md "현장 상태별 E 동작" 표 7행
+test('협동 공정은 기초·두 철골·외벽·조립·지붕 순서로 건물 외형과 일치한다',()=>{
+  const limits=[0,.1,.27,.45,.78,.82,1];
+  for(let index=0;index<6;index++){
+    const state={team:true,status:'PLAYING',skillGame:true,goal:11,assembled:Math.min(10,index*2),buildStage:{index,progress:.5}};
+    assert.equal(constructionView(state).progress,(limits[index]+limits[index+1])/2);
+    assert.equal(panelView({...state,players:[]},'a',0).team,true);
+  }
+  const complete={team:true,status:'FINISHED',goal:11,assembled:11,resetAt:2000,buildStage:{index:5,progress:1}};
+  assert.equal(constructionView(complete,1000).complete,true);
+  assert.equal(constructionView(complete,3000).progress,0);
+  assert.equal(constructionView({...complete,status:'WAITING'},1000).progress,0);
+});
+
 const site = (session) => ({ siteId: 's', name: '광화문 공사 현장', session });
 const member = { online: true, member: true, mine: false };
 

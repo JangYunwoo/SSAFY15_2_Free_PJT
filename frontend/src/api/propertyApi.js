@@ -9,7 +9,6 @@ export const propertyApi = {
   build: (propertyId, templateCode, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/build`, { templateCode }, key),
   invite: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
   revokeInvites: (spaceId) => call('DELETE', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
-  visit: (code) => call('POST', '/property-visits', { code }),
   // GET /properties → { maxProperties, heldProperties, items: [{ parcelId, name, district, propertyType, propertyClass, classDisplayName,
   //   price, incomePerMinute, maintenancePerMinute, netIncomePerMinute, paybackMinutes, status: AVAILABLE|SOLD|MINE|UNAVAILABLE,
   //   requirements: { maxProperties, heldProperties, coinBalance, blockers: [PROPERTY_LIMIT_REACHED|INSUFFICIENT_COIN] }, furnitureAllowance }] }
@@ -36,7 +35,7 @@ export const propertyApi = {
   transfers: () => call('GET', '/me/property-transfers'),
   // GET /me/space-presence → { spaceId, returnPosition } | null (204)
   presence: () => call('GET', '/me/space-presence'),
-  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, returnPosition }
+  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, wallpaper, floor, returnPosition }
   enter: (spaceId, returnPosition) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/enter`, { returnPosition }),
   // POST /spaces/{id}/exit → { returnPosition }
   exit: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/exit`),
@@ -44,4 +43,7 @@ export const propertyApi = {
   placements: (spaceId) => call('GET', `/spaces/${encodeURIComponent(spaceId)}/placements`),
   // PUT /spaces/{id}/placements { layoutVersion, items } → 새 배치 · 409 STALE_VERSION
   saveLayout: (spaceId, layoutVersion, items) => call('PUT', `/spaces/${encodeURIComponent(spaceId)}/placements`, { layoutVersion, items }),
+  // PUT /me/spaces/{id}/{wallpaper|floor} + Idempotency-Key { color: '#rrggbb' | null } → 200 { spaceId, wallpaper | floor, price, coinBalance }
+  //  논현 홈데코 벽지 · 바닥 (값은 shared/home-decor.json) · 같은 색 · null(기본) 은 무료 · 400 INVALID_WALLPAPER | INVALID_FLOOR · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
+  paint: (spaceId, part, color, key) => call('PUT', `/me/spaces/${encodeURIComponent(spaceId)}/${part}`, { color }, key),
 };

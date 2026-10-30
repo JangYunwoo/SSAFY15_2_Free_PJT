@@ -7,10 +7,10 @@ import { NX, HX, HZ } from '../src/game/mapConst.js';
 import { F1_AUTO_SPEED, F1_AUTO_TOP_SPEED_KMH } from '../src/game/movementSpeed.js';
 
 const { map, world } = seoul();
-// 시청 앞 큰길을 따라 찍은 자리 (u = 길을 따라 간 비율) · 홍대 골목 두 곳
-const CITY = { 0: { x: 51.5, z: -48.5 }, 0.1: { x: 56.72, z: -41.98 }, 0.2: { x: 55.3, z: -32.13 }, 0.3: { x: 52.42, z: -22.97 },
-  0.5: { x: 36.21, z: -11.85 }, 0.6: { x: 27.25, z: -11.5 }, 0.9: { x: -2.68, z: -10.5 } };
-const HONGDAE = [{ x: -19.5, z: 6.5 }, { x: -57.36, z: 2.64 }];
+// 성북 남북 길(도봉로) → 경복궁 앞 동서 큰길(율곡로)을 따라 찍은 자리 (u = 길을 따라 간 비율) · 홍대 둘레 두 곳 (새 마포대로 · 강변북로) — 2026-10-29 지도 정리
+const CITY = { 0: { x: 45.6, z: -46 }, 0.1: { x: 45.6, z: -38 }, 0.2: { x: 45.6, z: -29 }, 0.3: { x: 46.5, z: -21 },
+  0.5: { x: 36, z: -17.9 }, 0.6: { x: 27, z: -19.2 }, 0.9: { x: -2, z: -20.9 } };
+const HONGDAE = [{ x: -24.4, z: 2 }, { x: -61, z: 4 }];
 const at = (u) => ({ ...CITY[u] });
 
 // 실제 Car.update 로 자동 운전 (손 운전과 같은 벽 · 충돌 규칙)
@@ -83,10 +83,10 @@ test('auto-drive uses turbo for an F1 car while accelerating to its maximum spee
   assert.ok(keys.has('KeyW'));
   assert.ok(keys.has('ShiftLeft'));
   assert.ok(keys.has(F1_AUTO_SPEED));
-  assert.equal(F1_AUTO_TOP_SPEED_KMH, 600);
+  assert.equal(F1_AUTO_TOP_SPEED_KMH, 3000);
 });
 
-test('F1 auto-drive reaches 600 km/h on a long straight while staying on route and stopping', () => {
+test('F1 auto-drive reaches 3000 km/h on a long straight while staying on route and stopping', () => {
   const from = at(0.3), to = HONGDAE[1];
   const route = buildDriveRoute(map, from, to);
   assert.ok(route.ok);

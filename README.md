@@ -69,7 +69,17 @@ npm run dev
 
 같은 와이파이의 다른 컴퓨터·휴대폰으로 들어오려면 `npm run dev -- --host`로 띄우고 `http://내IP:5173`으로 접속하세요 (`APP_CORS_ORIGINS`에 그 주소도 넣어야 해요).
 
-테스트: `cd backend && ./gradlew test`
+### 테스트
+
+```bash
+# 현재 변경과 관련된 백엔드·프론트 테스트를 병렬 실행
+node scripts/test-parallel.mjs related
+
+# 머지 전 전체 백엔드·프론트 테스트를 병렬 실행
+node scripts/test-parallel.mjs full
+```
+
+개별 실행은 백엔드 `cd backend && ./gradlew test`, 프론트 `cd frontend && npm test`, 배틀만 `cd frontend && npm run test:battle`입니다. MR은 변경 영향 테스트만 실행하고, 최종 통합 MR에 `full-tests` 라벨을 붙이면 backend/frontend/battle 전체를 병렬 실행합니다.
 
 ### 로컬 인프라 (Docker PostgreSQL + MinIO)
 
@@ -171,7 +181,7 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
     로컬(local 프로필)에서는 관리자 화면 대신 4초 뒤 자동 승인해요 (`MARKET_AUTO_APPROVE_AFTER_MS`, 끄려면 -1).
     수수료는 서버 `MARKET_FEE_BPS`(기본 5%)이고 만든 주민 몫은 팔릴 때 바로 벨로 들어와요. 산 작품을 입기·집에 놓기·내 차에 쓰기는 3D 변환이 연결되면 열려요.
   - 예전 '반값에 팔기' 탭은 뺐어요 (서버 API `/items/sell` 은 그대로 있음)
-  - 종로 **내 집** — 옷장에서 갈아입기, 🛋 가구 배치로 산 가구 놓기 · 옮기기(E) · 돌리기(R)
+  - 폰 → **내 집** — 옷장에서 갈아입기, 🛋 가구 배치로 산 가구 놓기 · 옮기기(E) · 돌리기(R)
 - **하루의 흐름:** 실제 7초 = 게임 10분. 해가 지면 노을 테마로 바뀌고 가로등이 켜져요. 팔각정 망원경 야경 도장 +50벨.
 - **웹캠(선택):** 손 인식 10종 · 몸 인식 2종 게임 (MediaPipe, 영상은 브라우저 밖으로 나가지 않음).
 
@@ -193,7 +203,7 @@ frontend/
       world.js, seoulMap.js  서울 모양 섬 · 타일맵
       toon.js                그림체 (툰 셰이딩 · 색 보정 · 둥근 상자 · 휘는 지평선 · 노을 색)
       character.js, npcs.js  주민 캐릭터(옷·얼굴·머리 모양) · 미니게임 주민
-      shops.js, interior.js  상점·내 집 건물과 가게 안 장면
+      shops.js, interior.js  상점 건물과 가게 · 집 안 장면
       railway.js             초록 순환열차: 역을 잇는 선로 길찾기 · 고가 · 승강장 · 열차 타기
       furniture.js           가구 모형
       minigames/             미니게임 23종 (base.js 공통 뼈대)

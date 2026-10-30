@@ -64,7 +64,22 @@ public class CustomizationService {
         return result;
     }
     private Map<String,Object> view(UUID p) {
-        var base=column(p,"base_look"); var equipped=column(p,"equipped"); var look=json.createObjectNode();
+        var base=column(p,"base_look"); var equipped=column(p,"equipped");
+        return Map.of("look",look(base,equipped,p),"configured",!base.isEmpty(),"equipped",equipped,"inventory",stock(p),"house",column(p,"house"),
+            "revision",db.sql("SELECT revision FROM player_customization WHERE player_id=?").param(p).query(Long.class).single(),
+            "coins",db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single());
+    }
+    /** 남에게 보여 줄 생김새 (폰 친구 목록 프로필) · 아직 캐릭터를 안 만들었으면 null · 읽기만 함 (줄을 만들지 않음) */
+    @Transactional(readOnly=true)
+    public JsonNode lookOf(UUID playerId) {
+        String base=db.sql("SELECT base_look::text FROM player_customization WHERE player_id=?").param(playerId).query(String.class).optional().orElse(null);
+        if(base==null) return null;
+        var baseLook=json.readTree(base);
+        return baseLook.isEmpty() ? null : look(baseLook,column(playerId,"equipped"),playerId);
+    }
+    /** 기본 생김새 + 입은 아이템 + 거래소 작품 → 실제로 보이는 생김새 */
+    private JsonNode look(JsonNode base,JsonNode equipped,UUID p) {
+        var look=json.createObjectNode();
         base.properties().forEach(e->look.set(e.getKey(),e.getValue()));
         equipped.properties().forEach(e->{
             var item=catalog.item(e.getValue().asText());
@@ -96,9 +111,7 @@ public class CustomizationService {
                 if(!look.path("type").asText().equals("human")) return;
                 look.put("hairPrint",hair[0]); look.put("hairPrintStyle",hair[1]); // 그림은 이 머리 모양의 겉면에만 맞음
             });
-        return Map.of("look",look,"configured",!base.isEmpty(),"equipped",equipped,"inventory",stock(p),"house",column(p,"house"),
-            "revision",db.sql("SELECT revision FROM player_customization WHERE player_id=?").param(p).query(Long.class).single(),
-            "coins",db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single());
+        return look;
     }
     public Map<String,Object> viewForPlayer(UUID playerId) {
         db.sql("INSERT INTO player_customization(player_id) VALUES (?) ON CONFLICT DO NOTHING").param(playerId).update();
@@ -430,9 +443,9 @@ public class CustomizationService {
     }
     public void validateLayout(JsonNode items,Map<String,Integer> stock) {
         if(!items.isArray() || items.size()>100) throw new ApiProblem(400,"INVALID_LAYOUT","가구는 최대 100개까지 배치할 수 있습니다.");
-        Map<String,Integer> used=new HashMap<>(); List<double[]> boxes=new ArrayList<>();
-        // Built-in wardrobe and entrance must remain accessible.
-        boxes.add(new double[]{-4.25,-2.75,-3.6,-2.7}); boxes.add(new double[]{-0.9,0.9,2.5,3.6});
+        Map<String,Integer> used=new HashMap<>(); List<double[]> boxes=new ArrayList<>(); List<String> layers=new ArrayList<>();
+        // Built-in wardrobe and entrance must remain accessible (모든 층). 가구끼리는 같은 층(floor · wall · ceiling)만 겹침을 본다.
+        boxes.add(new double[]{-4.25,-2.75,-3.6,-2.7}); boxes.add(new double[]{-0.9,0.9,2.5,3.6}); layers.add("*"); layers.add("*");
         for(var h:items) {
             String id=h.path("itemId").asText(); var item=catalog.item(id);
             if(!item.path("kind").asText().equals("furniture") || used.merge(id,1,Integer::sum)>stock.getOrDefault(id,0)) throw new ApiProblem(422,"NOT_OWNED","보유 수량보다 많이 배치할 수 없습니다.");
@@ -442,8 +455,10 @@ public class CustomizationService {
             double w=item.path("size").path(rot%2==0?0:1).asDouble()/2,d=item.path("size").path(rot%2==0?1:0).asDouble()/2;
             double[] b={x-w,x+w,z-d,z+d};
             if(b[0]<-4.6||b[1]>4.6||b[2]<-3.6||b[3]>3.6) throw new ApiProblem(422,"OUTSIDE_ROOM","가구가 방 밖으로 나갑니다.");
-            for(var other:boxes) if(b[0]<other[1]-0.001&&b[1]>other[0]+0.001&&b[2]<other[3]-0.001&&b[3]>other[2]+0.001) throw new ApiProblem(422,"FURNITURE_OVERLAP","가구가 겹치거나 출입구를 막습니다.");
-            boxes.add(b);
+            String layer=item.path("mount").asText("floor");
+            if(shapes.item(id).wallGap(x,z,rot,4.6,3.6)>com.ssafy.seoulisland.shop.ItemCatalog.Item.WALL_REACH+1e-6) throw new ApiProblem(422,"NOT_ON_WALL","벽걸이 가구는 벽에 붙여 걸어 주세요.");
+            for(int i=0;i<boxes.size();i++) { var other=boxes.get(i); if((layers.get(i).equals("*")||layers.get(i).equals(layer))&&b[0]<other[1]-0.001&&b[1]>other[0]+0.001&&b[2]<other[3]-0.001&&b[3]>other[2]+0.001) throw new ApiProblem(422,"FURNITURE_OVERLAP","가구가 겹치거나 출입구를 막습니다."); }
+            boxes.add(b); layers.add(layer);
         }
     }
 }

@@ -8,11 +8,11 @@ export const BATTLE_ACTIONS = {
   forward:['앞으로','KeyW'], back:['뒤로','KeyS'], left:['왼쪽','KeyA'], right:['오른쪽','KeyD'],
   sprint:['달리기','ShiftLeft'],crouch:['웅크리기 전환','KeyC'],prone:['엎드리기 전환','KeyX'],vault:['낮은 장애물 넘기','Space'],help:['조작 도움말','KeyH'],
   pickup:['줍기','KeyE'], reload:['장전','KeyR'], scope:['조준 전환','KeyQ'], view:['시점 전환','KeyV'],
-  heal:['회복','Digit3'], upgrade:['강화','KeyF'], drop:['버리기','KeyG'], map:['지도','KeyM'], sound:['소리','KeyB'], cycleLoot:['주울 아이템 변경','KeyZ'], shoulder:['어깨 전환','KeyT'],
+  heal:['회복','Digit3'], drop:['버리기','KeyG'], map:['지도','KeyM'], sound:['소리','KeyB'], cycleLoot:['주울 아이템 변경','KeyZ'], shoulder:['어깨 전환','KeyT'],
 };
 export const BINDABLE_KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(k=>'Key'+k).concat(['Digit1','Digit2','Digit3','Digit4','Digit5','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Space']);
 // 1 / 2 and Escape are reserved so a remap cannot strand weapon selection or menus.
-export const DEFAULT_CONTROLS = Object.freeze({hudLayout:'explore',sensitivity:.7, sensitivityMode:'relative',dpiDeclared:800,targetCm360:40,calibrationScale:1,ads:.55, invertY:false, rawInput:true, crosshair:1.2,audioCaptions:false,autoAmmo:true,sprintToggle:false,weaponSway:1,cameraShake:1,damageMask:1,adaptiveGraphics:true,graphics:'high',
+export const DEFAULT_CONTROLS = Object.freeze({hudLayout:'explore',sensitivity:.7, sensitivityMode:'relative',dpiDeclared:800,targetCm360:40,calibrationScale:1,ads:.55,aimMode:'toggle', invertY:false, rawInput:true, crosshair:1.2,audioCaptions:false,autoAmmo:true,sprintToggle:false,weaponSway:1,cameraShake:1,damageMask:1,adaptiveGraphics:true,graphics:'high',
   bindings:Object.freeze(Object.fromEntries(Object.entries(BATTLE_ACTIONS).map(([id,[,key]])=>[id,key])))});
 const bounded = (v,min,max,fallback) => typeof v==='number'&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
 export function normalizeBattleControls(value={}) {
@@ -29,7 +29,7 @@ export function normalizeBattleControls(value={}) {
   }
   return {hudLayout:BATTLE_HUD_LAYOUTS.some(layout=>layout.id===value.hudLayout)?value.hudLayout:DEFAULT_CONTROLS.hudLayout,
     sensitivity:bounded(value.sensitivity,.2,2,.7),sensitivityMode:value.sensitivityMode==='cm360'?'cm360':'relative',
-    dpiDeclared:bounded(value.dpiDeclared,100,32000,800),targetCm360:bounded(value.targetCm360,5,200,40),calibrationScale:bounded(value.calibrationScale,.1,10,1),ads:bounded(value.ads,.2,1.2,.55),
+    dpiDeclared:bounded(value.dpiDeclared,100,32000,800),targetCm360:bounded(value.targetCm360,5,200,40),calibrationScale:bounded(value.calibrationScale,.1,10,1),ads:bounded(value.ads,.2,1.2,.55),aimMode:value.aimMode==='hold'?'hold':'toggle',
     invertY:value.invertY===true,rawInput:value.rawInput!==false,crosshair:bounded(value.crosshair,1,2,1.2),audioCaptions:value.audioCaptions===true,autoAmmo:value.autoAmmo!==false,sprintToggle:value.sprintToggle===true,
     weaponSway:bounded(value.weaponSway,0,1,1),cameraShake:bounded(value.cameraShake,0,1,1),damageMask:bounded(value.damageMask,0,1,1),adaptiveGraphics:value.adaptiveGraphics!==false,graphics:['low','balanced','high'].includes(value.graphics)?value.graphics:'high',bindings};
 }
@@ -59,3 +59,4 @@ export function battleMoveInput(keys,settings,enabled) {
   return {x:Number(keys.has(b.right)||keys.has('ArrowRight'))-Number(keys.has(b.left)||keys.has('ArrowLeft')),
     z:Number(keys.has(b.back)||keys.has('ArrowDown'))-Number(keys.has(b.forward)||keys.has('ArrowUp'))};
 }
+export function battleAimState(mode,current,pressed){return mode==='hold'?!!pressed:(pressed?!current:!!current);}

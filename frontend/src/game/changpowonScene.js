@@ -72,6 +72,8 @@ export function buildChangpowonGarden(ctx) {
   world.walkRects.push({ x0: ARCH.x - ARCH.hw + 0.08, x1: ARCH.x + ARCH.hw - 0.08, z0: ARCH.z0 - 0.3, z1: ARCH.z1 + 0.3 });
   const g0 = world.groundY;
   if (g0) world.groundY = (x, z) => { const a = archY(x, z); return a === null ? g0(x, z) : a + HILL_H; }; // 다리 위는 아치 높이 (사람·카메라 · 대지 위)
+  const l0 = world.levelY;
+  if (l0) world.levelY = (x, z, y) => { const a = archY(x, z); return a === null ? l0(x, z, y) : a + HILL_H; };
   clear.push({ x: ARCH.x, z: ARCH.z0 - 0.4, r: 1.1 }, { x: ARCH.x, z: ARCH.z1 + 0.4, r: 1.1 });
 
   // ── 징검돌 길: 출입구 → 다리 북쪽 끝 · 다리 남쪽 끝 → 연못 서쪽을 돌아 정원 서남쪽 ──

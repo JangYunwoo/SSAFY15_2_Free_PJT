@@ -12,6 +12,15 @@ const launch=(game,label,run,key,primary=false)=>{const node=button(label,run,ke
 
 function header(game,panel){
   const node=el('header',null,'battle-workbench-header'),copy=el('div');
+  if(game.workshopTab!=='practice'){
+    copy.append(el('span','동글스울 레인저 · 그림 총 배틀로얄','battle-multi-eyebrow'),el('h2','내 그림 총 작업실'));
+    const utilities=el('nav',null,'battle-craft-utilities');utilities.setAttribute('aria-label','작업실 설정과 나가기');
+    utilities.append(button('설정',()=>openBattleSettings(game),'nav-settings'),button('동글스울으로',exitIsland,'nav-exit'));node.append(copy,utilities);
+    const nav=el('nav',null,'battle-craft-navigation');nav.setAttribute('aria-label','게임 화면');
+    nav.append(launch(game,'플레이',()=>game.openMultiplayer(),'nav-match'));
+    for(const [tab,label]of [['craft','총 제작'],['practice','연습']]){const entry=button(label,()=>game.paintWorkshop(tab),'nav-'+tab);if(game.workshopTab===tab)entry.setAttribute('aria-current','page');nav.append(entry);}
+    nav.append(button('경기 기록',()=>game.showHistory(),'nav-history'));panel.append(node,nav);return;
+  }
   copy.append(el('span','동글스울 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',game.workshopTab==='practice'?'연습하기':'그림 총 작업실'));
   const nav=el('nav');nav.setAttribute('aria-label','작업실 화면 이동');
   nav.append(launch(game,'대전으로',()=>game.openMultiplayer(),'nav-match'));
@@ -23,7 +32,8 @@ function header(game,panel){
 }
 
 function craft(game,panel){
-  const tabs=el('div',null,'battle-craft-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','총 카테고리');
+  const layout=el('div',null,'battle-craft-comparison'),types=el('section',null,'battle-craft-types');types.append(el('h3','나에게 맞는 총 고르기'));
+  const tabs=el('div',null,'battle-craft-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','총 카테고리');tabs.setAttribute('aria-orientation','vertical');
   const content=el('div',null,'battle-craft-panels'),entries=[];
   const select=(id,focus=false)=>{
     game.workshopCategory=id;
@@ -31,29 +41,33 @@ function craft(game,panel){
     if(focus)entries.find(entry=>entry.id===id).tab.focus();
   };
   for(const [id,c]of Object.entries(RULES.categories)){
-    const tab=button(c.name,()=>select(id),'category-'+id);tab.id='battle-craft-tab-'+id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','battle-craft-panel-'+id);
-    const icon=el('img');icon.src='/battle-assets/ui/category_'+id+'_32.png';icon.alt='';icon.width=icon.height=24;tab.prepend(icon);tabs.append(tab);
+    const tab=button(null,()=>select(id),'category-'+id);tab.id='battle-craft-tab-'+id;tab.setAttribute('role','tab');tab.setAttribute('aria-label',c.name);tab.setAttribute('aria-controls','battle-craft-panel-'+id);
+    const pellets=c.pellets>1?' × '+c.pellets:'',copy=el('span',null,'battle-craft-type-copy'),numbers=el('span',null,'battle-craft-type-numbers');
+    copy.append(el('strong',c.name),el('small',`헤드 ${c.damage}${pellets} · 바디 ${c.damage*.5}${pellets}`));numbers.append(el('span',c.magazine+'발'),el('small','장전 '+c.reload+'초'));tab.append(copy,numbers);tabs.append(tab);
     const card=el('article',null,'battle-class-card battle-craft-card');card.id='battle-craft-panel-'+id;card.setAttribute('role','tabpanel');card.setAttribute('aria-labelledby',tab.id);
-    const paper=el('figure',null,'battle-art-preview'),art=game.bank[id]?.art||game.presentation.world?.arts?.[id];
-    if(Array.isArray(art?.pixels)&&art.pixels.length===64*40*4){const canvas=gunArtCanvas(art,id);canvas.className='battle-art-preview-canvas';canvas.setAttribute('aria-label',c.name+' '+(game.bank[id]?'저장한':'예시')+' 그림 미리보기');paper.append(canvas);}
+    const validArt=art=>Array.isArray(art?.pixels)&&art.pixels.length===64*40*4,saved=validArt(game.bank[id]?.art),art=saved?game.bank[id].art:game.presentation.world?.arts?.[id];
+    const heading=el('header',null,'battle-craft-preview-heading');heading.append(el('h3',c.name+' 미리보기'),el('p',saved?'저장한 내 그림':'저장 전 예시 그림'));
+    const paper=el('figure',null,'battle-art-preview');
+    if(validArt(art)){const canvas=gunArtCanvas(art,id);canvas.className='battle-art-preview-canvas';canvas.setAttribute('aria-label',c.name+' '+(saved?'저장한':'예시')+' 그림 미리보기');paper.append(canvas);}
     else{const image=el('img');image.src='/battle-assets/ui/category_'+id+'_128.png';image.alt=c.name+' 예시 외형';image.width=256;image.height=160;paper.append(image);}
-    const status=el('figcaption',game.bank[id]?'✓ 내 그림 저장됨':'예시 그림','battle-art-status');status.dataset.saved=String(!!game.bank[id]);paper.append(status);
-    const details=el('div',null,'battle-craft-details'),stats=el('dl',null,'battle-craft-stats');details.append(el('h3',c.name));
-    const pellets=c.pellets>1?' × '+c.pellets:'';
-    for(const [label,value]of [['헤드 / 바디',`${c.damage}${pellets} / ${c.damage*.5}${pellets}`],['탄창',c.magazine+'발'],['장전',c.reload+'초']])stats.append(el('dt',label),el('dd',value));
-    details.append(stats,launch(game,'그림 편집',()=>{game.workshopCategory=id;game.editCategory(id);},'edit-'+id,true),launch(game,game.bank[id]?'내 그림으로 사격 연습':'예시 그림으로 사격 연습',()=>game.startTraining(id),'range-'+id),launch(game,'기본 '+c.name+' 체험',()=>game.startTraining(id,{defaultArt:true}),'default-'+id));
-    if(game.bank[id]){
+    const status=el('figcaption',saved?'✓ 내 그림 저장됨':'예시 그림','battle-art-status');status.dataset.saved=String(saved);paper.append(status);
+    const details=el('div',null,'battle-craft-details'),actions=el('div',null,'battle-craft-actions');
+    actions.append(launch(game,'그림 편집',()=>{game.workshopCategory=id;game.editCategory(id);},'edit-'+id,true),launch(game,'사격 연습',()=>game.startTraining(id),'range-'+id));
+    details.append(actions,launch(game,'기본 '+c.name+' 체험',()=>game.startTraining(id,{defaultArt:true}),'default-'+id));
+    if(saved){
       const more=el('details',null,'battle-craft-legacy');more.append(el('summary','이전 생존 모드에도 사용'));
       more.append(button('이 그림을 기존 생존 모드에 사용',()=>game.useLegacyBattleArt(id),'legacy-'+id));details.append(more);
     }
-    card.append(paper,details);content.append(card);entries.push({id,tab,card});
+    card.append(heading,paper,details);content.append(card);entries.push({id,tab,card});
   }
   tabs.onkeydown=event=>{
     const at=entries.findIndex(entry=>entry.tab===event.target);if(at<0)return;
-    const next=event.key==='Home'?0:event.key==='End'?entries.length-1:event.key==='ArrowRight'?(at+1)%entries.length:event.key==='ArrowLeft'?(at+entries.length-1)%entries.length:-1;
+    const next=event.key==='Home'?0:event.key==='End'?entries.length-1:['ArrowRight','ArrowDown'].includes(event.key)?(at+1)%entries.length:['ArrowLeft','ArrowUp'].includes(event.key)?(at+entries.length-1)%entries.length:-1;
     if(next<0)return;event.preventDefault();event.stopPropagation();select(entries[next].id,true);
   };
-  select(category(game));panel.append(el('p','그림은 외형만 바뀌어요 · 경기는 빈손으로 시작해요.','battle-workbench-note battle-workbench-intro'),tabs,content);
+  select(category(game));types.append(tabs);layout.append(types,content);
+  const footer=el('footer',null,'battle-craft-footer');footer.append(el('p','그림은 외형만 바뀌어요. 성능은 총 종류별로 같고, 경기는 빈손으로 시작해요.'),launch(game,'대전으로 돌아가기',()=>game.openMultiplayer(),'craft-back'));
+  panel.append(layout,footer);
 }
 
 function activity(title,description,iconName,className=''){

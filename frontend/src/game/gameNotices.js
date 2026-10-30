@@ -12,7 +12,7 @@ export const NOTICE_MS = 4000;
 export function mergeNotices(queue, items, shown = new Set()) {
   const byId = new Map(queue.map((n) => [n.id, n]));
   for (const n of items || []) if (Number.isFinite(n?.id) && typeof n.title === 'string' && !shown.has(n.id) && !byId.has(n.id)) byId.set(n.id, n);
-  return [...byId.values()].sort((a, b) => a.id - b.id);
+  return [...byId.values()].sort((a, b) => (b.local ? 1 : 0) - (a.local ? 1 : 0) || a.id - b.id); // 화면이 만든 알림(local · 로또 당첨 축하)은 맨 앞
 }
 
 // 알림 한 줄: "🎱 로또 12회 추첨 결과 · 당첨 번호 …"

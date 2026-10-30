@@ -148,13 +148,19 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         <dt>까닭</dt><dd>{REASON_LABEL[r.reason] || r.reason}{r.repeat > 1 ? ` (같은 신고자 ${r.repeat}번)` : ''}</dd>
         <dt>설명</dt><dd>{r.note || '-'}</dd>
         <dt>신고자</dt><dd>{r.reporterName}</dd>
-        {ev.moderation && <><dt>자동 판정</dt><dd>Laya · {ev.moderation.model} · {Number.isFinite(ev.moderation.probability) ? `모델 욕설 점수 ${Math.round(ev.moderation.probability * 100)}%` : '모델 응답 없음 · 규칙 판정'}{ev.moderation.basis?.startsWith('EXPLICIT_PROFANITY') ? ' · 명시적 욕설 보정 적용' : ''}</dd></>}
+        {ev.moderation && <><dt>자동 판정</dt><dd>{ev.moderation.provider === 'PROFANITY' ? '욕설 필터 · 로컬 사전 규칙' : `Laya · ${ev.moderation.model || '-'} · ${Number.isFinite(ev.moderation.probability) ? `모델 욕설 점수 ${Math.round(ev.moderation.probability * 100)}%` : '모델 응답 없음 · 규칙 판정'}`}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
         <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>
       </dl>
       <h3>대상의 최근 채팅 <small className="muted">(신고 순간 서버가 복사{ev.note === 'NO_CHAT_IN_BUFFER' ? ' · 버퍼에 채팅 없음' : ''})</small></h3>
       <ChatLines lines={ev.chat} />
+      {(ev.selected || ev.selectedNote) && (
+        <>
+          <h3>신고자가 고른 줄 <small className="muted">(서버 기록과 맞춘 것만{ev.selectedNote ? ' · 버퍼에 없어 비움' : ''})</small></h3>
+          {ev.selected && <ChatLines lines={[ev.selected]} />}
+        </>
+      )}
       <h3>주변 대화 <small className="muted">({ev.contextPlace || '-'} · 최근 2분, 다른 사람은 주민A · B)</small></h3>
       <ChatLines lines={ev.context} />
       {r.status === 'OPEN' && (

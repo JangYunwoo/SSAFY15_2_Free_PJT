@@ -25,12 +25,12 @@ import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
-import { racingTitleOf } from './racingTitles.js';
-import { developmentTitleOf } from './developmentTitles.js';
+import { nameTagTitle } from './titleSync.js';
 import { bindReport } from './reportTarget.js';
 import { passengerSeat } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
+import { HOME_SEAT_H } from './furnitureMount.js';
 import { friendNicknameSet, isMapFriend } from './friendMap.js';
 import { CAR_SCALE } from './car.js';
 
@@ -159,10 +159,13 @@ export class Others {
     el.className = `ntag${mine ? ' mine' : ''}`;
     const bubble = document.createElement('div'); bubble.className = 'nbubble';
     const label = document.createElement('div'); label.className = 'nname'; label.textContent = name;
-    el.append(bubble, label);
+    // 자리 비움: 머리 위로 z 가 하나씩 둥실 떠오름 (CSS .nzzz)
+    const zzz = document.createElement('div'); zzz.className = 'nzzz'; zzz.hidden = true; zzz.ariaHidden = 'true';
+    for (const z of ['z', 'z', 'Z']) { const i = document.createElement('i'); i.textContent = z; zzz.append(i); }
+    el.append(zzz, bubble, label);
     if (mine) label.hidden = true;
     this.layer?.appendChild(el);
-    return { el, bubble, label, until: 0 };
+    return { el, bubble, label, zzz, until: 0 };
   }
   // LLM NPC 대사를 그 NPC 머리 위 말풍선으로 (다른 주민이 말을 걸었을 때 근처에서 보임). pos() → 지금 NPC 자리
   npcSay(code, text, pos) {
@@ -250,45 +253,47 @@ export class Others {
         root.scale.setScalar(k);
       } else if (r.anim !== 'sit') hipOf(r.av, true); // 서 있을 때 엉덩이 높이를 재 둠
       if (root.visible) {
-        const moving = r.anim === 'walk' || r.anim === 'run';
+        // 자리 비움: 탭이 숨기 직전 동작이 걷기 · 점프여도 제자리 걷기 대신 그 자리에 앉아 졺
+        const moving = !r.away && (r.anim === 'walk' || r.anim === 'run');
         const study = r.anim === 'study';
-        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: now < r.waveUntil && !moving, fidget: !study });
+        r.av.animate(dt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: now < r.waveUntil && !moving && !r.away, fidget: !study && !r.away });
         const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
         // 학습 의자: 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에 · 손은 책상 위
         if (study) { r.av.studyDrop ??= r.av.seatDrop(); root.position.y = (MULTICAMPUS_CHAIR.seatTop - r.av.studyDrop) * sw; r.av.deskPose(t, sw, true); }
         // 벤치: 받은 y 는 0.25칸 단위로 뭉개져 와서(서버 state) 판보다 낮게 · 높게 앉음 → 그 자리 판 높이로 주인 화면과 같은 계산 (engine 벤치 앉기)
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
         if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
+        // 내 집 소파 · 의자 · 벤치 (방 안): 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에
+        else if (r.anim === 'bench' && room) { r.av.homeDrop ??= r.av.seatDrop(); root.position.y = (HOME_SEAT_H - r.av.homeDrop) * sw; }
+        // 자리 비움 졸기: 서 있었으면 털썩 주저앉고, 이미 앉아 있으면(벤치 · 소파 · 의자 · 차 · 배 · 낚시) 고개와 눈만
+        const seated = r.anim === 'bench' || r.anim === 'sit' || study || r.anim === 'fish' || r.place === 'boat';
+        root.position.y -= r.av.dozePose(dt, t, r.away, seated ? 'seat' : 'ground') * root.scale.x;
       }
+      r.tag.zzz.hidden = !r.away;
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
-      const assignedTitle = racingTitleOf(r.member);
-      const picked = assignedTitle?.custom || assignedTitle?.chosen; // 관리자 칭호 · 직접 고른 대표 칭호는 개발 성장 칭호보다 먼저
-      const developmentTitle = picked ? '' : developmentTitleOf(r.member);
-      const racingTitle = picked || !developmentTitle ? assignedTitle : null;
-      const title = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || ''; // 관리자 > 대표 칭호 > 개발 성장 > 레이싱
+      const { text: title, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
       const heart = isMapFriend(r.member, this.bestFriends) ? '💗 ' : '';
-      const shownName = (r.away ? '💤 ' : '') + heart + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
+      // 이름: 회원은 서버가 준 전체 닉네임(m) — 공개 이름(name)은 8자로 잘려 와서 내 화면의 내 이름표와 달라 보였다
+      const fullName = r.member || r.name;
+      const shownName = heart + (riders.has(r.id) ? `🚗 ${fullName} · ${riders.get(r.id)}` : fullName);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
       // 동승자 이름은 운전자 이름표·동승 HUD에서만 보여 주고 별도 이름표는 숨긴다.
       this.placeTag(r.tag, root.position, camera, root.visible && !r.on, now, me, !!room);
     }
     if (this.me.tag) {
-      const assignedTitle = racingTitleOf(this.me.name);
-      const picked = assignedTitle?.custom || assignedTitle?.chosen;
-      const developmentTitle = picked ? '' : developmentTitleOf(this.me.name);
-      const ownTitle = picked ? assignedTitle.text : developmentTitle || assignedTitle?.text || '';
-      const ownStyle = developmentTitle ? null : assignedTitle;
+      const { text: ownTitle, style: ownStyle } = nameTagTitle(this.me.name);
       this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
       this.me.tag.label.hidden = !(ownTitle || ownStyle?.custom);
       this.styleTitle(this.me.tag.label, ownStyle);
+      this.me.tag.zzz.hidden = !this.me.away; // 개발 서버 F8 졸기 미리 보기 (engine)
       this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!room);
     }
     for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !room, now, me);
     this.listT -= dt;
-    if (this.listT <= 0) { this.listT = 0.5; this.publish(false, me); }
+    if (this.listT <= 0) { this.listT = 0.5; this.publish(false, room && me ? { ...me, place: room } : me); }
   }
 
   styleTitle(label, title) {

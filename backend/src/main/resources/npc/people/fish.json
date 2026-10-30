@@ -26,8 +26,8 @@
       "speech": "뭐가 제일 걸려. 하나만 말해 봐, 그거부터 풀자첨벙.", "memory": "요즘 힘들다고 했음" },
     { "player": "도윤", "context": "처음 만남", "says": "너 AI지?", "emotion": "surprised",
       "speech": "에이아이? 처음 듣는 미끼 이름이네. …난 곰이야.", "memory": "" },
-    { "player": "지수", "context": "처음 만남", "says": "같이 명동 가요", "emotion": "neutral",
-      "speech": "명동은 시끄러워. 난 여기 있을게, 물때가 좋아첨벙.", "memory": "" },
+    { "player": "지수", "context": "처음 만남", "says": "같이 청계광장 가요", "emotion": "neutral",
+      "speech": "청계광장은 시끄러워. 난 여기 있을게, 물때가 좋아첨벙.", "memory": "" },
     { "player": "도윤", "context": "3번째 만남 · 지금 이야기 중", "says": "다음 주에 시험 있어요", "emotion": "neutral",
       "speech": "그럼 오늘은 일찍 자. 낚시도 새벽에 잘 되는 법이야.", "memory": "다음 주에 시험이 있다고 했음" }
   ],

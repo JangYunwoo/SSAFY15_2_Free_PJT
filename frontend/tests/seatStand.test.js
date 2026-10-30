@@ -5,7 +5,7 @@ import { benchSpot } from '../src/game/props.js';
 import { GYEONGDONG_MARKET_PLAN as P } from '../src/game/gyeongdongMarketPlan.js';
 import { PERSON_CLEAR, STAND_SLIDE, STAND_STEP, pickStandSpot, seatAway, slideStep, standCandidates } from '../src/game/seatStand.js';
 
-const SCALE = 1.5, CENTER = [62.5, -26.5]; // 농부의마켓 부지 가운데 · 배율 (gyeongdongMarket.test.js 와 같음)
+const SCALE = 1.5, CENTER = [59, -30]; // 농부의마켓 부지 가운데 · 배율 (gyeongdongMarket.test.js 와 같음)
 const STOOLS = [[-0.72, 0, Math.PI / 2], [0.72, 0, -Math.PI / 2], [0, -0.72, 0]]; // gyeongdongMarket.addFoodZone 의자 자리
 const TABLE_R = 0.5 * SCALE; // 테이블 충돌 반지름 (colC 0.5 · 섬 좌표)
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -22,7 +22,7 @@ function marketStools() {
 
 test('농부의마켓 테이블 의자: 테이블을 보고 앉고 · 일어서는 곳 · 부르는 곳은 테이블 반대쪽 바깥', () => {
   const stools = marketStools();
-  assert.equal(stools.length, 9);
+  assert.equal(stools.length, P.features.tableSeats);
   for (const { table, spot } of stools) {
     const seat = spot.seats[0];
     assert.equal(spot.label, '의자에 앉기');

@@ -32,7 +32,7 @@ export default function ReportDialog() {
     if (!reason || busy) return;
     setBusy(true);
     try {
-      const r = await playerReportApi.send({ id: target.id, reason, note });
+      const r = await playerReportApi.send({ id: target.id, reason, note, messageAt: target.messageAt });
       sfx.gold();
       toast(r.merged ? '앞서 보낸 신고에 더했어요. 운영자가 확인할게요' : '신고를 보냈어요. 처리되면 폰 메일로 알려 드릴게요');
       close();
@@ -54,7 +54,7 @@ export default function ReportDialog() {
         </>
       ) : (
         <form onSubmit={send}>
-          <p>무슨 일이 있었나요? 최근 채팅은 서버가 함께 보내요. 운영자만 보고, 상대에게는 알리지 않아요.</p>
+          <p>무슨 일이 있었나요? 최근 채팅은 서버가 함께 보내요{target.messageAt ? ' (고른 채팅 줄 포함)' : ''}. 운영자만 보고, 상대에게는 알리지 않아요.</p>
           <div className="report-reasons" role="radiogroup" aria-label="신고 까닭">
             {REASONS.map(([v, label]) => (
               <button key={v} type="button" role="radio" aria-checked={reason === v} className={`btn${reason === v ? ' green' : ''}`} onClick={() => setReason(v)}>{label}</button>

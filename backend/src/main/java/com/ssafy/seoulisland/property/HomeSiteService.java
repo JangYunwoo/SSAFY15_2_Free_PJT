@@ -24,6 +24,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
  *       (FarmService 텃밭과 같은 방식). 그래서 판매 · 압류 · 무료 택시 · 입장 · 가구 배치는 기존 부동산 흐름 그대로다.</li>
  *   <li>놓기 · 옮기기 · 모양 · 색 바꾸기: 처음 놓기는 무료, 옮기면 이사비, 모양(박공집 · 둥근 오두막 · 비늘 지붕집) · 색만 바꾸면 색칠비 (shared/home-sites.json).
  *       서버가 다시 확인: 격자 · 칸 지도(빈 땅) · 지금 내 섬 위치 근처 · 다른 집과의 간격(advisory lock + 겹침 금지 제약).</li>
+ *   <li>넓히기: 1~5단계 (4단계부터 2층집) — 한 단계씩, 낸 돈은 집값(필지 base_price · 담보 purchase_price)에 더해 판매 · 대출에 반영 (shared/home-sites.json levels).</li>
  *   <li>섬의 모두가 본다: 공개 목록 + 바뀌면 커밋 뒤 섬 알림 {t:home}. 판매 · 압류로 집이 끝나면 {@link PropertyService#terminate} 가 내린다.</li>
  * </ul>
  * 잠금 순서: players → 부동산 owned_assets → home_placements(advisory lock) — 판매(players → 부동산)와 같은 방향.
@@ -175,7 +176,9 @@ public class HomeSiteService {
                     WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)
                     """).params(d.retX(), d.retZ(), d.retYaw(), propertyId).update();
             }
-            Map<String, Object> home = item(propertyId, x, z, rot, shape, roof, wall, revision, db.sql("SELECT nickname FROM players WHERE id=?").param(p).query(String.class).single());
+            var si = db.sql("SELECT id, home_level FROM space_instances WHERE property_asset_id=?").param(propertyId)
+                    .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getInt(2)}).optional().orElse(new Object[] {null, 1});
+            Map<String, Object> home = item(propertyId, (UUID) si[0], x, z, rot, shape, roof, wall, revision, db.sql("SELECT nickname FROM players WHERE id=?").param(p).query(String.class).single(), (int) si[1]);
             events.publishEvent(new IslandBroadcast(Map.of("t", "home", "op", "put", "home", home)));
             return view(propertyId, x, z, rot, shape, roof, wall, revision, fee, balance);
         });
@@ -190,12 +193,73 @@ public class HomeSiteService {
         return m;
     }
 
-    private static Map<String, Object> item(UUID propertyId, double x, double z, int rot, String style, String roof, String wall, long revision, String ownerName) {
+    /** spaceId: 집 안 공간 (누구나 들어가 구경 · PropertyVisits) · level: 집 넓히기 단계 (4단계부터 2층집으로 보임) */
+    private static Map<String, Object> item(UUID propertyId, UUID spaceId, double x, double z, int rot, String style, String roof, String wall, long revision, String ownerName, int level) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("propertyId", propertyId.toString());
+        m.put("spaceId", spaceId == null ? null : spaceId.toString());
         m.put("ownerName", ownerName);
         m.put("x", x); m.put("z", z); m.put("rot", rot); m.put("style", style); m.put("roof", roof); m.put("wall", wall); m.put("revision", revision);
+        m.put("level", level);
         return m;
+    }
+
+    // --- 넓히기 ----------------------------------------------------------------
+
+    /**
+     * 한 단계 넓히기. level: 넓힐 단계 (지금 + 1) — 화면이 본 단계와 다르면(두 번 누름 · 다른 기기) 409 로 막아 두 단계를 한 번에 사지 않게.
+     * 집 안에 있어도 된다 (다시 들어오면 넓어진 방). 놓인 집이면 섬 알림으로 겉모습(2층)도 바뀐다.
+     */
+    @Transactional
+    public BusinessOperations.Result expand(UUID account, UUID propertyId, int level, String key) {
+        UUID p = player(account);
+        return operations.execute(p, "HOME_EXPAND", key, "home-expand:" + propertyId + ":" + level, 200, op -> {
+            var owned = db.sql("""
+                SELECT oa.owner_player_id, oa.lifecycle_status, pi.released_at IS NOT NULL AS released, pp.parcel_code, pp.id AS parcel, si.home_level
+                FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id JOIN property_parcels pp ON pp.id = pi.parcel_id
+                JOIN space_instances si ON si.property_asset_id = oa.id
+                WHERE oa.id=? AND oa.asset_type='PROPERTY' FOR UPDATE OF oa, pi, si
+                """).param(propertyId).query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3), rs.getString(4), rs.getObject(5, UUID.class), rs.getInt(6)})
+                    .optional().orElse(null);
+            if (owned == null || !p.equals(owned[0]) || !((String) owned[3]).startsWith(PREFIX))
+                throw new ApiProblem(404, "PROPERTY_NOT_OWNED", "내 단독주택을 찾을 수 없어요.");
+            if ((boolean) owned[2]) throw new ApiProblem(409, "PROPERTY_ALREADY_SOLD", "이미 팔렸거나 압류된 집이에요.");
+            if (!"ACTIVE".equals(owned[1])) throw new ApiProblem(409, "PROPERTY_SUSPENDED", "지금은 쓸 수 없는 집이에요.");
+            int now = (int) owned[5];
+            if (now >= rules.maxLevel()) throw new ApiProblem(409, "HOME_MAX_LEVEL", "이미 가장 큰 집이에요.", Map.of("homeLevel", now, "maxLevel", rules.maxLevel()));
+            if (level != now + 1) throw new ApiProblem(409, "HOME_LEVEL_CHANGED", "집 단계가 바뀌었어요. 다시 확인해 주세요.", Map.of("homeLevel", now));
+            var next = rules.level(level);
+            long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+            if (balance < next.price()) throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자라요.", Map.of("price", next.price(), "coinBalance", balance));
+            balance = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                    .params(next.price(), p).query(Long.class).single();
+            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_BUILD',?,?)")
+                    .params(UUID.randomUUID(), p, -next.price(), balance, propertyId, op).update();
+            // layout_version 은 그대로 (가구는 안 바뀜 — 올리면 집 안 주인의 다음 배치 저장이 STALE_VERSION 으로 막힘)
+            db.sql("UPDATE space_instances SET home_level=?, updated_at=now() WHERE property_asset_id=?").params(level, propertyId).update();
+            // 집값: 판매 견적(이 집만의 필지 base_price)과 담보 한도(purchase_price)에 넓힌 값을 더함
+            db.sql("UPDATE property_parcels SET base_price=base_price+? WHERE id=?").params(next.price(), owned[4]).update();
+            db.sql("UPDATE property_instances SET purchase_price=purchase_price+? WHERE owned_asset_id=?").params(next.price(), propertyId).update();
+            // 놓인 집이면 겉모습(4단계부터 2층)을 섬 모두에게 — revision 을 올려 화면이 새 모습으로 바꾸게
+            var placed = db.sql("""
+                UPDATE home_placements SET revision=revision+1, updated_at=now() WHERE property_asset_id=?
+                RETURNING x, z, rot, house_style, roof_color, wall_color, revision
+                """).param(propertyId).query((rs, i) -> new Current(rs.getDouble(1), rs.getDouble(2), rs.getInt(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(7)))
+                    .optional().orElse(null);
+            if (placed != null) {
+                UUID space = db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(propertyId).query(UUID.class).single();
+                String owner = db.sql("SELECT nickname FROM players WHERE id=?").param(p).query(String.class).single();
+                events.publishEvent(new IslandBroadcast(Map.of("t", "home", "op", "put",
+                        "home", item(propertyId, space, placed.x, placed.z, placed.rot, placed.style, placed.roof, placed.wall, placed.revision, owner, level))));
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("propertyId", propertyId);
+            m.put("homeLevel", level);
+            m.put("price", next.price());
+            m.put("coinBalance", balance);
+            m.put("revision", placed == null ? null : placed.revision);
+            return m;
+        });
     }
 
     // --- 공개 목록 (손님도) ----------------------------------------------------
@@ -203,14 +267,15 @@ public class HomeSiteService {
     @Transactional(readOnly = true)
     public Map<String, Object> list() {
         List<Map<String, Object>> items = new ArrayList<>(db.sql("""
-            SELECT hp.property_asset_id, pl.nickname, hp.x, hp.z, hp.rot, hp.roof_color, hp.wall_color, hp.revision, hp.house_style
+            SELECT hp.property_asset_id, pl.nickname, hp.x, hp.z, hp.rot, hp.roof_color, hp.wall_color, hp.revision, hp.house_style, si.id AS space_id, COALESCE(si.home_level, 1)
             FROM home_placements hp
+            LEFT JOIN space_instances si ON si.property_asset_id = hp.property_asset_id
             JOIN property_instances pi ON pi.owned_asset_id = hp.property_asset_id AND pi.released_at IS NULL
             JOIN owned_assets oa ON oa.id = hp.property_asset_id
             JOIN players pl ON pl.id = oa.owner_player_id
             ORDER BY hp.placed_at, hp.property_asset_id
-            """).query((rs, i) -> item(rs.getObject(1, UUID.class), rs.getDouble(3), rs.getDouble(4), rs.getInt(5), rs.getString(9), rs.getString(6), rs.getString(7),
-                rs.getLong(8), rs.getString(2))).list());
+            """).query((rs, i) -> item(rs.getObject(1, UUID.class), rs.getObject(10, UUID.class), rs.getDouble(3), rs.getDouble(4), rs.getInt(5), rs.getString(9), rs.getString(6), rs.getString(7),
+                rs.getLong(8), rs.getString(2), rs.getInt(11))).list());
         return Map.of("items", items);
     }
 

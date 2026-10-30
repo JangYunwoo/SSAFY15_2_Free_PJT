@@ -2,16 +2,16 @@
 <html><head><meta charset="utf-8"><title>garment png preview</title><style>body{margin:0;background:#e9e8ee}</style></head>
 <body><canvas id="c"></canvas>
 <script type="module">
-// 그림 PNG 를 입힌 미리보기: ?look=<이름> · 앞 · 뒤 · 옆 (paint-garment-pngs.mjs 가 찍어 저장) · 코디에 view: 'face' 면 얼굴을 크게 (얼굴 꾸밈)
+// 그림 PNG 를 입힌 미리보기: ?look=<이름> · 앞 · 뒤 · 옆 (paint-garment-pngs.mjs 가 찍어 저장) · 코디에 view: 'face' 면 얼굴을 크게 (얼굴 꾸밈) · 'feet' 면 발을 크게 (신발) · 'hat' 이면 머리 · 모자를 크게
 import * as THREE from 'three';
 import { Avatar, defaultLook, garmentPngReady } from '/src/game/character.js';
 import { CUSTOM_ITEMS } from '/src/data/customization.js';
 import { LOOKS } from './looks.js';
 const q = new URLSearchParams(location.search), outfit = LOOKS[q.get('look')] || Object.values(LOOKS)[0];
 await Promise.all(Object.values(outfit).map((id) => CUSTOM_ITEMS[id]?.png && garmentPngReady(CUSTOM_ITEMS[id].png)));
-const { view, ...wear } = outfit, face = view === 'face';
+const { view, ...wear } = outfit, face = view === 'face', feet = view === 'feet', hat = view === 'hat';
 const look = { ...defaultLook(), gender: 'f', hairStyle: outfit.hairStyle || 'bubble', hair: outfit.hair || '#5f5a58', ...wear };
-const W = 300, H = face ? 300 : 460, renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+const W = 300, H = face || feet || hat ? 300 : 460, renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(2); renderer.setSize(W * 3, H); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor('#e9e8ee'); renderer.setScissorTest(true);
 [0.15, Math.PI, Math.PI / 2].forEach((yaw, i) => {
   const scene = new THREE.Scene();
@@ -19,7 +19,7 @@ renderer.setPixelRatio(2); renderer.setSize(W * 3, H); renderer.outputColorSpace
   const sun = new THREE.DirectionalLight('#fff1d6', 2.2); sun.position.set(3, 6, 5); scene.add(sun);
   const av = new Avatar(look, { height: 1.7 }); av.root.rotation.y = yaw; av.animate(0.016, 0, {}); scene.add(av.root);
   const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 50);
-  if (face) { cam.position.set(0, 1.25, 2.3); cam.lookAt(0, 1.12, 0); } else { cam.position.set(0, 1.0, 4.4); cam.lookAt(0, 0.88, 0); }
+  if (face) { cam.position.set(0, 1.25, 2.3); cam.lookAt(0, 1.12, 0); } else if (hat) { cam.position.set(0, 1.55, 3.0); cam.lookAt(0, 1.32, 0); } else if (feet) { cam.position.set(0, 0.55, 1.5); cam.lookAt(0, 0.08, 0); } else { cam.position.set(0, 1.0, 4.4); cam.lookAt(0, 0.88, 0); }
   renderer.setViewport(i * W, 0, W, H); renderer.setScissor(i * W, 0, W, H); renderer.render(scene, cam);
 });
 window.previewReady = true;

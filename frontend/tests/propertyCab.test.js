@@ -5,7 +5,7 @@ import { ownedPropertyMapPlaces } from '../src/game/ownedPropertyMap.js';
 
 test('only active owned homes and apartment units get free property destinations',()=>{
   const result=propertyCabPlaces([
-    {parcelId:'mine',parcelCode:'JONGNO-301',name:'301호',status:'ACTIVE',propertyClass:'APARTMENT'},
+    {parcelId:'mine',parcelCode:'SONGPA-APT1-301',name:'301호',status:'ACTIVE',propertyClass:'APARTMENT'},
     {parcelId:'pending',parcelCode:'NEW-HOME',name:'새 주택',status:'ACTIVE',propertyClass:'HOME'},
     {parcelId:'shop',status:'ACTIVE',propertyClass:'SHOP'},
     {parcelId:'farm',parcelCode:'FARMISLAND',name:'농장섬',status:'ACTIVE',propertyClass:'FARM'},

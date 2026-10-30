@@ -84,7 +84,7 @@ public class BattleService {
             BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8;}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
             if(r==null){
                 if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
-                r=new BattleMatch(now,new Random());
+                r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";
                 synchronized(r){r.join(me.playerId(),me.nickname(),bank,cleanLook,now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);}
             }
             synchronized(r){
@@ -93,12 +93,14 @@ public class BattleService {
             }
         }
     }
-    public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility){
+    public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility){return create(me,look,name,visibility,"solo");}
+    public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility,String gameMode){
         requireAvailable(me.playerId(),null);String cleaned=name==null?"":name.strip().replaceAll("\\s+"," ");
         BattleMatch.require(!cleaned.isEmpty()&&cleaned.codePointCount(0,cleaned.length())<=32&&cleaned.codePoints().noneMatch(Character::isISOControl),"방 이름은 1~32자로 입력해 주세요");
         BattleMatch.require(Set.of("public","private").contains(visibility),"공개 또는 비공개 방을 골라 주세요");
+        BattleMatch.require(Set.of("solo","team").contains(gameMode),"개인전 또는 2팀전을 골라 주세요");
         if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
-        long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());r.lobbyMode="custom";r.roomName=cleaned;r.visibility=visibility;
+        long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());r.manualStart=true;r.lobbyMode="custom";r.roomName=cleaned;r.visibility=visibility;r.gameMode=gameMode;
         String code;do{String alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";StringBuilder value=new StringBuilder(6);for(int i=0;i<6;i++)value.append(alphabet.charAt(codeRandom.nextInt(alphabet.length())));code=value.toString();}while(hasCode(code));r.joinCode=code;
         r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
     }
@@ -157,6 +159,7 @@ public class BattleService {
                 case "input" -> c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
+                case "team" -> c.room.team(c.player,m.path("team").asInt());
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
                 default -> {}
@@ -258,7 +261,7 @@ public class BattleService {
                 Lifecycle state=lifecycles.computeIfAbsent(r.id,id->new Lifecycle());
                 if(state.abortRequired)submitAbort(r,state);
                 else activateStart(r,state,now);
-                if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.canStart()&&(r.practice||r.lobbyMode.equals("queue")&&now-r.created>=45_000))start(r,now);
+                if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.practice&&r.canStart())start(r,now);
                 String previous=r.phase;r.tick(now);
                 if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting")){state.abortRequired=true;submitAbort(r,state);}
                 if(r.phase.equals("finished")&&!recorded.contains(r.id)){if(r.practice)recorded.add(r.id);else saveResult(r,state);}

@@ -43,9 +43,10 @@ export class BattleClient extends SurvivalClient {
   saveArtwork(category, art, revision) { return this.request('PUT', '/survival/artworks/' + category, { art, revision }); }
   history() { return this.request('GET', '/survival/history'); }
   practice(payload) { return this.enter('/survival/practice', payload); }
-  createRoom({name,visibility='public',look}={}) { return this.enter('/survival/rooms',{mode:'create',name,visibility,look}); }
+  createRoom({name,visibility='public',gameMode='solo',look}={}) { return this.enter('/survival/rooms',{mode:'create',name,visibility,gameMode,look}); }
   joinRoom(id,{look}={}) { return this.enter(`/survival/rooms/${encodeURIComponent(id)}/join`,{look}); }
   joinCode(code,{look}={}) { return this.enter('/survival/join',{code:String(code||'').normalize('NFKC').trim().toUpperCase(),look}); }
   setReady(ready) { this.send({t:'ready',ready:!!ready}); }
+  setTeam(team) { this.send({t:'team',team:Number(team)}); }
   startRound() { this.send({t:'start'}); }
 }

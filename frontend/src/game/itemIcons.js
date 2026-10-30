@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { Avatar, defaultLook, teePrintMat, garmentPngReady } from './character.js';
 import { CUSTOM_ITEMS, iconBase, wearPatch } from '../data/customization.js';
+import { ITEMS } from '../data/catalog.js';
+import { makeFurniture } from './furniture.js';
 
 // 꾸미기 상점 · 옷장 아이템 아이콘: 실제 3D 모델에서 그 아이템 부위 메시만 찍은 그림 (data URL)
 //  기본 주민(사람 · 짧은 머리)에게 입혀 Avatar 가 그 부위로 표시한 메시(userData.part)만 남기고 정면에서 살짝 돌려 찍음
+//  가구는 가구 모형(makeFurniture)을 비스듬히 위에서 찍음
 //  WebGL 하나를 모든 아이콘이 같이 쓰고, 한 번 찍은 그림은 다시 쓰고, 못 찍으면 null (부르는 쪽이 이모지로)
 const SIZE = 160;
 const FLAT_HATS = new Set(['boater', 'straw']);
@@ -41,17 +44,34 @@ function wearing(item) {
   return shown ? av : null;
 }
 
+// 가구: 집에 놓은 모습처럼 앞쪽 비스듬히 위에서 (러그 · 방석처럼 납작한 것도 보이게)
+function furnitureShot(s, item) {
+  const { renderer, scene, camera } = s;
+  const model = makeFurniture(item);
+  model.rotation.y = 0.5;
+  scene.add(model); model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.y, size.z) * 0.6, dist = r / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  camera.position.set(c.x, c.y + dist * Math.sin(0.5), c.z + dist * Math.cos(0.5)); camera.lookAt(c);
+  camera.near = dist / 20; camera.far = dist * 4; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  scene.remove(model);
+  return renderer.domElement.toDataURL('image/png');
+}
+
 export function itemIcon(id) {
   if (cache.has(id)) return cache.get(id);
   const item = CUSTOM_ITEMS[id];
   let url = null;
   const s = item && setup();
-  if (s) {
+  if (s && item.slot === 'furniture') url = ITEMS[id] ? furnitureShot(s, ITEMS[id]) : null;
+  else if (s) {
     const av = wearing(item);
     if (av) {
       const { renderer, scene, camera } = s;
-      // 귀걸이는 옆에서 (양쪽이 겹쳐 크게) · 숄더백은 멘 쪽(입은 사람 왼쪽) 옆에서 (가방 앞면 · 어깨끈이 보이게)
-      av.root.rotation.y = item.style === 'hoops' ? 1.25 : SHOULDER_BAGS.has(item.style) ? -1.25 : item.slot === 'faceAcc' ? 0.5 : item.slot === 'hairItem' ? 0.45 : item.slot === 'faceDeco' ? 0.2 : 0.35;
+      // 귀걸이는 옆에서 (양쪽이 겹쳐 크게) · 숄더백은 멘 쪽(입은 사람 왼쪽) 옆에서 (가방 앞면 · 어깨끈이 보이게) · 백팩은 뒤에서 비스듬히
+      av.root.rotation.y = item.style === 'hoops' ? 1.25 : SHOULDER_BAGS.has(item.style) ? -1.25 : item.style === 'backpack' && item.slot === 'bag' ? Math.PI - 0.45 : item.slot === 'faceAcc' ? 0.5 : item.slot === 'hairItem' ? 0.45 : item.slot === 'faceDeco' ? 0.2 : 0.35;
       scene.add(av.root); av.root.updateMatrixWorld(true);
       const box = new THREE.Box3();
       for (const m of av.meshes) if (m.visible) box.expandByObject(m);

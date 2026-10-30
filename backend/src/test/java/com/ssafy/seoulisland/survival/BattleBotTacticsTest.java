@@ -63,10 +63,10 @@ class BattleBotTacticsTest {
         var d=duel();var pair=coverPair(d.room.bots);place(d.bot,pair.peek.x(),pair.peek.z());place(d.human,pair.threat.x(),pair.threat.z());var b=d.room.bots.brain(d.bot);d.bot.yaw=Math.atan2(d.human.x-d.bot.x,d.bot.z-d.human.z);d.room.bots.perceive(d.bot,b,4050);assertThat(b.enemy).isEqualTo(d.human.id);double seenX=d.human.x,seenZ=d.human.z;
         place(d.human,-90,90);d.room.bots.perceive(d.bot,b,4350);assertThat(b.enemy).isNull();assertThat(b.lastX).isEqualTo(seenX);assertThat(b.lastZ).isEqualTo(seenZ);d.room.bots.drive(d.bot,b,4350);assertThat(d.bot.fire).isFalse();assertThat(d.room.bots.threat(b,11000)).isNull();
     }
-    @Test void rotationPreemptsHealingAndUpgradesAndActuallyEscapesTheZone(){
+    @Test void rotationPreemptsHealingAndActuallyEscapesTheZone(){
         var d=duel();for(int i=0;i<d.room.zoneCenters.size();i++)d.room.zoneCenters.set(i,new double[]{0,0});d.room.elapsed=100;place(d.bot,70,70);place(d.human,-70,-70);
-        d.bot.hp=60;d.bot.heals=1;d.bot.healUntil=7050;d.bot.chips=1;d.room.openUpgrade(d.bot,4050);var b=d.room.bots.brain(d.bot);d.room.bots.decide(d.bot,b,4050);
-        assertThat(b.mode).isEqualTo(BattleBots.Mode.ROTATE);assertThat(d.bot.healUntil).isZero();assertThat(d.bot.upgradeUntil).isZero();assertThat(Math.hypot(b.goalX,b.goalZ)).isLessThan(75);
+        d.bot.hp=60;d.bot.heals=1;d.bot.healUntil=7050;var b=d.room.bots.brain(d.bot);d.room.bots.decide(d.bot,b,4050);
+        assertThat(b.mode).isEqualTo(BattleBots.Mode.ROTATE);assertThat(d.bot.healUntil).isZero();assertThat(Math.hypot(b.goalX,b.goalZ)).isLessThan(75);
         advance(d.room,12000);assertThat(Math.hypot(d.bot.x,d.bot.z)).isLessThan(75);assertThat(b.zoneDamage).isLessThan(30);assertThat(d.bot.alive).isTrue();
     }
     @Test void announcedMovingCircleTriggersRotationBeforeCurrentZoneDamage(){

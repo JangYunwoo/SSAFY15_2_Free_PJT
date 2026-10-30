@@ -72,7 +72,7 @@
   ]},
   {"id": "flight.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일 말입니까. 오늘 제 할 일은 비행 여섯 번입니다.", "emotion": "neutral"},
-    {"text": "심부름 같은 것이라면 명동 별이한테 물어보십시오.", "emotion": "neutral"}
+    {"text": "심부름 같은 것이라면 청계광장 별이한테 물어보십시오.", "emotion": "neutral"}
   ]},
   {"id": "flight.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호 말입니까? 관제 무전에도 약속된 말이 있습니다.", "emotion": "neutral"},
