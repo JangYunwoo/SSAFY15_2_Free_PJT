@@ -1,7 +1,7 @@
 const box=el=>{const r=el.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};};
 const visible=el=>el?.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
 const intersects=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
-const hudObstacles='.battle-top,.battle-health,.battle-loadout,.battle-tools,.battle-minimap,.battle-zone-label,.battle-connection,.battle-compass,.battle-pickup,.battle-first-guide,.battle-controls-hint';
+const hudObstacles='.battle-top,.battle-kill-feed,.battle-health,.battle-loadout,.battle-tools,.battle-minimap,.battle-zone-label,.battle-connection,.battle-compass,.battle-pickup,.battle-first-guide,.battle-controls-hint';
 
 // Keep maximal free rectangles so the tutorial card can use the available HUD gaps.
 function freeAreas(bounds,obstacles){

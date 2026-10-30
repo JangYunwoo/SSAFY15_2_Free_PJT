@@ -1,5 +1,5 @@
 import {battleCategory} from './battleModel.js';
-import {battleRoundPresentation,resultLoadout,gunArtCanvas,nextBattleTip} from './battleResults.js';
+import {battleRoundPresentation,battleWinnerPresentation,resultLoadout,gunArtCanvas,nextBattleTip} from './battleResults.js';
 import {damageRecapText} from './battleExperience.js';
 import {battleMetricLines} from './battlePlayLog.js';
 import {survivalClock} from './survivalView.js';
@@ -42,8 +42,8 @@ export function createBattleResultPanel(game){
   }else{
     const empty=node('div',null,'battle-round-art-empty');empty.append(node('h3','이번 판, 내 총'),node('p','이번 판에 사용한 총 그림 정보가 없어요.'),node('p','작업실에서 그림을 만들고 다음 판에 도전해 보세요.'));gallery.append(empty);
   }
-  const summary=node('section',null,'battle-result-summary'),badge=node('span',round.standing,'battle-round-standing');badge.setAttribute('aria-hidden','true');
-  summary.append(badge,node('h3',round.outcome),stats([['처치',amount(me.kills)],['피해',amount(me.damage)],['생존 시간',clock(t?.at??me.survived)]]),node('p','다음 판은 다시 빈손으로 시작해요.','battle-round-start-rule'));
+  const summary=node('section',null,'battle-result-summary'),badge=node('span',round.standing,'battle-round-standing'),winner=battleWinnerPresentation(room),outcome=node('div',null,'battle-round-outcome');badge.setAttribute('aria-hidden','true');
+  if(winner)outcome.append(node('p',winner.title,'battle-round-winner'),node('p',winner.names.join(' · '),'battle-round-winner-names'));outcome.append(node('h3',round.outcome));summary.append(badge,outcome,stats([['처치',amount(me.kills)],['피해',amount(me.damage)],['생존 시간',clock(t?.at??me.survived)]]),node('p','다음 판은 다시 빈손으로 시작해요.','battle-round-start-rule'));
   hero.append(gallery,summary);body.append(hero);
   if(room.recap){const recap=damageRecapText(room.recap),details=node('details',null,'battle-recap');details.append(node('summary',recap.reason+' · 최근 피격'));const list=node('ol');for(const row of recap.rows)list.append(node('li',row));details.append(recap.rows.length?list:node('p','기록된 최근 피해가 없어요.'));body.append(details);}
   if(t){

@@ -69,6 +69,13 @@ class BattleMatchTest {
         assertThat(r.loot).noneMatch(item->item.type.equals("chip"));
         assertThat(new JsonMapper().valueToTree(p.gun().view()).has("mods")).isFalse();
     }
+    @Test void eliminationFeedNamesKillerVictimAndWeaponForEveryParticipant(){
+        var r=room();var fighters=new ArrayList<>(r.players.values());var killer=fighters.get(0);var victim=fighters.get(1);var viewer=fighters.get(2);killer.guns[0]=new BattleMatch.Gun("rifle");
+        r.hurt(victim,100,killer,"rifle",12);
+        var own=new JsonMapper().valueToTree(r.view(killer.id,6_000,false)).path("events");
+        var seen=new JsonMapper().valueToTree(r.view(viewer.id,6_000,false)).path("events");
+        for(var events:List.of(own,seen)){var event=events.valueStream().filter(row->row.path("type").asText().equals("elimination")).findFirst().orElseThrow();assertThat(event.path("killer").asText()).isEqualTo(killer.name);assertThat(event.path("victim").asText()).isEqualTo(victim.name);assertThat(event.path("weapon").asText()).isEqualTo("rifle");assertThat(event.path("cause").asText()).isEqualTo("combat");}
+    }
     @Test void sequenceRejectsReplayAndLateInputExpires(){
         var r=room();var p=first(r);double x=p.x;r.input(p.id,4,1,0,0,0,false,r.lastStep);r.input(p.id,3,-1,0,0,0,false,r.lastStep);
         advance(r,50);assertThat(p.x).isGreaterThan(x);assertThat(p.processedSeq).isEqualTo(4);
