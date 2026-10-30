@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import { ACTOR, PERSON, SeoulMap } from '../src/game/seoulMap.js';
 import { groundMasks, visibleTerrain, surfacePassable } from '../src/game/terrainSurface.js';
 import { WALK_SPEED } from '../src/game/movementSpeed.js';
@@ -61,4 +62,34 @@ test('jump reaches the top without allowing walking over water or through the bl
   assert.deepEqual(grassBlockLanding(world, shore.x, shore.z, block), { ...shore, y: 0 });
   assert.deepEqual(grassBlockLanding(world, x + 1, z, shore), { ...shore, y: 0 });
   assert.deepEqual(grassBlockLanding(world, x + 1, z, block), { ...block, y: top });
+});
+
+
+test('resume restores a saved block position and rejects open water or blocked positions', () => {
+  const map = new SeoulMap(), masks = groundMasks(map);
+  const world = {
+    spawn: { x: 0, z: 0 },
+    canWalk: (x, z, rad) => surfacePassable(map, masks.land, masks.stream, x, z, rad, true),
+    clearOfColliders: () => true,
+    groundY: () => 0,
+  };
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const start = engine.indexOf('  function placeAtLastPos() {');
+  const end = engine.indexOf('\n  // 거울', start);
+  assert.ok(start >= 0 && end > start);
+  const place = new Function('world', 'save', 'player', 'onGrassBlock', 'GRASS_BLOCK', `
+    let yaw = 0;
+    ${engine.slice(start, end)}
+    placeAtLastPos();
+    return yaw;
+  `);
+  const resume = (position) => {
+    const player = { position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: {} };
+    const yaw = place(world, { lastPosition: () => position }, player, onGrassBlock, GRASS_BLOCK);
+    return { x: player.position.x, y: player.position.y, z: player.position.z, yaw };
+  };
+  assert.deepEqual(resume({ x: -101.75, z: 28.25, ry: 1 }), { x: -101.75, y: 0.3, z: 28.25, yaw: 1 });
+  assert.deepEqual(resume({ x: -99, z: 27, ry: 1 }), { x: 0, y: 0, z: 0, yaw: 0 });
+  world.clearOfColliders = () => false;
+  assert.deepEqual(resume({ x: -101.75, z: 28.25, ry: 1 }), { x: 0, y: 0, z: 0, yaw: 0 });
 });
