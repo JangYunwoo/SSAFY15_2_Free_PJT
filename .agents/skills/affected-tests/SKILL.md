@@ -22,6 +22,6 @@ When changing selection rules, run `bash scripts/test-backend-test-plan.sh` and 
 
 ## Merge requests
 
-After creating or updating an MR, enable verified auto-merge with `bash scripts/enable-mr-auto-merge.sh <MR_IID>`. This helper refuses MRs without a pending, running, or successful pipeline and pins the expected source SHA.
+After creating or updating an MR, enable verified auto-merge with `powershell -ExecutionPolicy Bypass -File scripts/Enable-MrAutoMerge.ps1 <MR_IID>`. This helper refuses MRs without a pending, running, or successful pipeline and pins the expected source SHA.
 
 Never use `glab mr merge --auto-merge` in this repository. The installed CLI can miss merge-request pipelines and merge immediately. Project settings must keep `only_allow_merge_if_pipeline_succeeds` enabled.
