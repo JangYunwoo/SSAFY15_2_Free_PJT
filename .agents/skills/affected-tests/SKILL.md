@@ -19,3 +19,9 @@ The backend selector currently recognizes battle-only Java changes. It returns t
 Add regression tests for new behavior and both sides of new branches. A passing narrow suite does not authorize ignoring a known failure. Use the `full-tests` MR label when broad integration risk warrants every suite.
 
 When changing selection rules, run `bash scripts/test-backend-test-plan.sh` and the selected real test command.
+
+## Merge requests
+
+After creating or updating an MR, enable verified auto-merge with `bash scripts/enable-mr-auto-merge.sh <MR_IID>`. This helper refuses MRs without a pending, running, or successful pipeline and pins the expected source SHA.
+
+Never use `glab mr merge --auto-merge` in this repository. The installed CLI can miss merge-request pipelines and merge immediately. Project settings must keep `only_allow_merge_if_pipeline_succeeds` enabled.
