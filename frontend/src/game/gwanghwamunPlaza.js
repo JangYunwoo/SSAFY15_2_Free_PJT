@@ -67,7 +67,7 @@ function flowerBush(M, colC, out, x, z) {
 }
 // 벽돌 바닥 판 (x0~x1 · z0~z1 · 한 장 = 1칸)
 //  칸마다 꼭짓점 (먼 곳이 가라앉는 휘는 지평선 셰이더를 땅과 같이 따라가게 · 큰 판 하나면 가운데가 땅 밑으로 묻힘)
-function brickFloor(add, x0, x1, z0, z1) {
+export function brickFloor(add, x0, x1, z0, z1) {
   const tex = brickPaveTexture(); tex.repeat.set(x1 - x0, z1 - z0);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil(x1 - x0), Math.ceil(z1 - z0)), toonMat({ map: tex }));
   m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.receiveShadow = true; add(m);

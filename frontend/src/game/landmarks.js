@@ -12,6 +12,7 @@ import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { buildInfoBooth } from './plazaInfoBooth.js';
 import { buildGwanghwamunPlaza, flowerBed as plazaFlowerBed, bedFence as plazaBedFence } from './gwanghwamunPlaza.js';
+import { buildCityHall } from './cityHall.js';
 import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
 import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { giraffeGeometry } from './animalModels.js';
@@ -330,6 +331,8 @@ const B = {
   },
   // ── 광화문광장 (경복궁 정문 앞 분수 광장 · gwanghwamunPlaza.js) ──
   gwanghwamun(ctx) { buildGwanghwamunPlaza(ctx); },
+  // ── 서울시청 (광화문광장 서쪽 · 시계탑 건물 + 벽돌 앞마당 + 길가 가로수 · cityHall.js) ──
+  cityhall(ctx) { buildCityHall(ctx); },
   // ── 청계광장 (청계천이 시작되는 곳 · 광화문광장 동쪽 · 남쪽 가장자리 바로 밑으로 청계천 물길) ──
   //  옛 소라스프링 자리: 벽돌 바닥 위 광장 안내소 부스 (plazaInfoBooth.js · 1.5배 · 길 안내 미니게임 · 안내원 별이)
   //  남동쪽 꽃밭 (광화문광장과 같은 꽃 · 돌기둥 철 울타리) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)

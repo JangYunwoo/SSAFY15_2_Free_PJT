@@ -115,9 +115,11 @@ export function plankTexture(base = '#e9b98f', dark = '#c99468', light = '#f3cfa
   return canvasTexture(c, true);
 }
 
-// 붉은 벽돌 바닥 (광장): 한 장 = 1칸 · 벽돌 0.5 × 0.25 칸 어긋나게 쌓기 · 벽돌마다 색을 조금씩 달리
-export function brickPaveTexture(base = '#c97a58', joint = '#a9604a') {
-  const [c, ctx] = makeCanvas(64, 64), r = rng(11), SH = ['#c27050', '#d08563', '#bd6c4f'];
+// 붉은 갈색 벽돌 바닥 (광화문광장 · 시청 앞마당 · 청계광장 안내소): 한 장 = 1칸 · 벽돌 0.5 × 0.25 칸 어긋나게 쌓기 · 벽돌마다 색을 조금씩 달리
+//  2026-10-30: 너무 붉어서 채도를 0.82 배로 낮추고 색상을 4° 갈색 쪽으로 (예전 #c97a58 · #a9604a · #c27050 · #d08563 · #bd6c4f)
+export const BRICK_PAVE = Object.freeze({ base: '#bf8462', joint: '#a06a53', shades: Object.freeze(['#b87b5a', '#c68f6d', '#b37759']) });
+export function brickPaveTexture(base = BRICK_PAVE.base, joint = BRICK_PAVE.joint) {
+  const [c, ctx] = makeCanvas(64, 64), r = rng(11), SH = BRICK_PAVE.shades;
   ctx.fillStyle = softHex(joint); ctx.fillRect(0, 0, 64, 64);
   for (let row = 0; row < 4; row++) for (let i = -1; i < 2; i++) {
     ctx.fillStyle = softHex(r() < 0.55 ? base : SH[(r() * SH.length) | 0]);
@@ -139,6 +141,20 @@ export function stripeTexture(a = '#ff8fa3', b = '#ffffff') {
   const [c, ctx] = makeCanvas(64, 16);
   for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? softHex(b) : softHex(a); ctx.fillRect(i * 16, 0, 16, 16); }
   return canvasTexture(c, true);
+}
+
+// 시계판 (시청 시계탑): 크림색 판 · 짙은 테두리 · 12시간 눈금 (3 · 6 · 9 · 12 는 굵게) · 바늘은 모델이 따로
+export function clockFaceTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = '#fbf3df'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#5b4a3a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#5b4a3a';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2, big = i % 3 === 0, r0 = big ? 38 : 42;
+    ctx.save(); ctx.translate(64 + Math.sin(a) * r0, 64 - Math.cos(a) * r0); ctx.rotate(a);
+    ctx.fillRect(big ? -3 : -1.5, 0, big ? 6 : 3, big ? 10 : 6); ctx.restore();
+  }
+  return canvasTexture(c);
 }
 
 // 표지판: 둥근 크림색 판 + 나무 테두리 + Jua 글씨 (작은 크기로 불러도 4배로 크게 그림)
