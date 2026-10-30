@@ -214,6 +214,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   ensureMultiplayerView() {
     if(this.multiplayerView)return this.multiplayerView;
     return this.multiplayerView=new BattleMultiplayerView({host:document.getElementById('miniOverlay'),
+      getAimMode:()=>this.controls.aimMode,onAimMode:mode=>{this.controls.aimMode=mode==='hold'?'hold':'toggle';this.setScoped(false);this.persistControls();},
       onQuickMatch:()=>this.enterQueue(),onPractice:()=>this.enterQueue(true),onTutorial:()=>{this.closeMultiplayerView();this.showTutorialIntro('entry');},onAimCoach:()=>{this.closeMultiplayerView();this.showAimCoachIntro('entry');},onTraining:()=>this.openWorkshop({tab:'practice'}),onHistory:()=>{this.closeMultiplayerView();return this.showHistory();},onSettings:()=>openBattleSettings(this),onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else location.href='/';},onCreateRoom:payload=>this.enterMultiplayer('create',payload),
       onJoinCode:code=>this.enterMultiplayer('code',{code}),onJoinRoom:id=>this.enterMultiplayer('join',{id}),
       onRefresh:()=>this.refreshMultiplayer(),onResume:()=>this.enterMultiplayer('resume'),
