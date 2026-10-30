@@ -3846,7 +3846,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const r = llmNpcs.get('rangi');
     firstTut = {
       dir: new TutorialDirector({ world, camera, look: () => S.look, playerPos: () => player.position }),
-      step, replay, phase: null, confirm: false, it: null, shown: -1,
+      step, replay, phase: null, confirm: false, it: null, shown: -1, shownChars: -1,
       back: replay ? { x: player.position.x, z: player.position.z, ry: player.rotation.y } : null,
       clock: clockLocked, guideShown: r ? r.npc.av.root.visible : null,
     };
@@ -3861,7 +3861,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function playFirstTutorialShots(shots) {
     const ft = firstTut;
-    ft.phase = 'cutscene'; ft.shown = -1;
+    ft.phase = 'cutscene'; ft.shown = -1; ft.shownChars = -1;
     if (ft.it) { world.interactables.splice(world.interactables.indexOf(ft.it) >>> 0, 1); ft.it = null; }
     player.visible = false;
     keys.clear(); goal = null; drag.on = false; canvas.classList.remove('grabbing'); marker.visible = false;
@@ -3892,14 +3892,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function advanceFirstTutorial() {
     const ft = firstTut;
     if (ft?.phase !== 'cutscene' || ft.confirm) return;
-    if (!ft.dir.ready) { ft.dir.skipShot(); return; }
+    if (!ft.dir.ready || !ft.dir.textReady) {
+      ft.dir.skipShot();
+      ft.shownChars = ft.dir.shot.line.length;
+      publishFirstTutorial();
+      return;
+    }
     sfx.click();
     if (ft.dir.advance()) {
       if (ft.step === 'ARRIVAL') enterFirstTutorialTalk();
       else finishFirstTutorial(false);
       return;
     }
-    ft.shown = ft.dir.i;
+    ft.shown = ft.dir.i; ft.shownChars = 0;
     publishFirstTutorial();
   }
   function frameFirstTutorial(dt, t) {
@@ -3907,7 +3912,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ft.confirm) ft.dir.animate(dt, t); // 건너뛰기 확인창: 장면은 멈춤
     else {
       ft.dir.update(dt, t);
-      if (ft.dir.i !== ft.shown) { ft.shown = ft.dir.i; publishFirstTutorial(); }
+      const chars = Math.floor(ft.dir.lineShown);
+      if (ft.dir.i !== ft.shown || chars !== ft.shownChars) {
+        ft.shown = ft.dir.i; ft.shownChars = chars; publishFirstTutorial();
+      }
     }
     const map = firstTut?.phase === 'cutscene' && firstTut.dir.shot?.id === 'map';
     mapStarPulse = map ? t : 0;
@@ -3928,7 +3936,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const s = ft.phase === 'cutscene' ? ft.dir.shot : null;
     ui.set({ firstTutorial: {
       phase: ft.phase, step: ft.step, replay: ft.replay, confirm: ft.confirm, touch: coarsePointer(),
-      shot: s ? { id: s.id, n: ft.dir.i, line: s.line, badge: s.badge || null, cut: !!s.cut } : null,
+      shot: s ? { id: s.id, n: ft.dir.i, line: s.line.slice(0, Math.floor(ft.dir.lineShown)), fullLine: s.line, badge: s.badge || null, cut: !!s.cut } : null,
       goal: ft.phase === 'talk' ? TALK_GOAL : null,
     } });
   }
