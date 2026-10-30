@@ -36,6 +36,7 @@ export class BattleClient extends SurvivalClient {
     const me = players.find((p) => p.id === message.room.you);
     this.inputSequence = Math.max(this.inputSequence, (me?.ack ?? -1) + 1);
     super.accept({ ...message, room: { ...message.room, players, resultSaved: message.resultSaved ?? message.room.resultSaved } });
+    if(message.chatMessages)this.onMessage?.({t:'chat-history',messages:message.chatMessages});
   }
   input(input) { const seq = this.inputSequence++; this.send({ t: 'input', ...input, seq }); return seq; }
   action(kind, target = -1, extra = {}) { this.send({ t: 'action', kind, target, ...extra }); }

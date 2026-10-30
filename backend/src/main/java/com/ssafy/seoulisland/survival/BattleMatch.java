@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.survival;
 
+import java.text.Normalizer;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
 
@@ -27,6 +28,8 @@ final class BattleMatch {
     final ArrayDeque<Map<String,Object>> worldEvents=new ArrayDeque<>();
     long visualSequence,eliminationSequence;
     final ArrayDeque<Map<String,Object>> soundEvents=new ArrayDeque<>();
+    final ArrayDeque<Map<String,Object>> chatMessages=new ArrayDeque<>();
+    long chatSequence;
     long soundSequence;
     void sound(String kind,Fighter p){
         soundEvents.addLast(map("id",++soundSequence,"at",elapsed,"kind",kind,"actor",p.id,"x",p.x,"z",p.z,"category",kind.equals("shot")?p.gun().category:"","stepMode",p.prone||p.crouched?"crouch":BattleLocomotion.sprint(p)?"sprint":"walk"));
@@ -54,6 +57,8 @@ final class BattleMatch {
         Object view(){return map("id",id,"category",category,"magazine",magazine);}
     }
     record FireAim(double yaw,double pitch) {}
+    record ChatPolicy(String scope,int team) {}
+    record ChatDraft(UUID id,String name,String text,ChatPolicy policy) {}
     static final class Fighter {
         long lastChat;
         final UUID id;final String name;final JsonNode art,look;
@@ -131,6 +136,28 @@ final class BattleMatch {
         require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 팀을 바꿀 수 있어요");require(team==1||team==2,"1팀 또는 2팀을 골라 주세요");
         if(p.team!=team){p.team=team;p.ready=false;rosterVersion++;}
     }
+    synchronized ChatDraft beginChat(UUID id,String raw,long now){
+        Fighter sender=member(id);require(!sender.left&&sender.connected(),"연결된 경기방에서만 채팅할 수 있어요");ChatPolicy policy=chatPolicy(sender);
+        String text=cleanChat(raw);require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
+        if(now-sender.lastChat<500)return null;sender.lastChat=now;return new ChatDraft(id,sender.name,text,policy);
+    }
+    synchronized Map<String,Object> finishChat(ChatDraft draft,String text,long now){
+        Fighter sender=players.get(draft.id());if(sender==null||sender.left||!sender.connected())return null;
+        ChatPolicy current;try{current=chatPolicy(sender);}catch(IllegalArgumentException ignored){return null;}if(!current.equals(draft.policy()))return null;
+        Map<String,Object> message=map("id",sender.id,"seq",++chatSequence,"name",draft.name(),"sender",draft.name(),"senderTeam",sender.team,"text",text,"at",now,"scope",current.scope(),"team",current.team());
+        chatMessages.addLast(message);while(chatMessages.size()>30)chatMessages.removeFirst();return message;
+    }
+    ChatPolicy chatPolicy(Fighter sender){
+        require(!practice,"연습 경기에서는 채팅을 사용할 수 없어요");
+        if(phase.equals("waiting")||phase.equals("finished"))return new ChatPolicy("all",0);
+        if(gameMode.equals("team")&&(phase.equals("countdown")||phase.equals("playing")))return new ChatPolicy("team",sender.team);
+        throw new IllegalArgumentException("개인전 경기 중에는 채팅을 사용할 수 없어요");
+    }
+    synchronized List<Map<String,Object>> chatHistory(UUID viewer){
+        Fighter recipient=member(viewer);return chatMessages.stream().filter(message->chatVisible(message,recipient)).toList();
+    }
+    boolean chatVisible(Map<String,Object> message,Fighter recipient){return ((Number)message.get("team")).intValue()==0||((Number)message.get("team")).intValue()==recipient.team;}
+    static String cleanChat(String value){return value==null?"":Normalizer.normalize(value,Normalizer.Form.NFKC).strip().replaceAll("\\s+"," ");}
     boolean teamsReady(){return !gameMode.equals("team")||players.values().stream().filter(p->!p.left).map(p->p.team).collect(java.util.stream.Collectors.toSet()).containsAll(Set.of(1,2));}
     boolean canStart(){int minimum=manualStart?2:4;return phase.equals("waiting")&&players.size()>=minimum&&teamsReady()&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!manualStart||p.ready));}
     String startReason(){

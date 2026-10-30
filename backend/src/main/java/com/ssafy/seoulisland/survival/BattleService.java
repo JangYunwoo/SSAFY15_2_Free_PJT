@@ -151,7 +151,7 @@ public class BattleService {
             if(!outbound.register(socket))throw new IllegalStateException("Battle sender is unavailable");
             r.attach(me.playerId(),raw.getId(),System.currentTimeMillis());
             if(old!=null){Connection previous=connections.remove(old);if(previous!=null)outbound.closeConnection(previous.socket,4009,"다른 창에서 접속했어요");}
-            connections.put(raw.getId(),new Connection(me.playerId(),r,socket));send(socket,BattleMatch.map("t","welcome","room",r.view(me.playerId(),System.currentTimeMillis(),true)));
+            connections.put(raw.getId(),new Connection(me.playerId(),r,socket));send(socket,BattleMatch.map("t","welcome","room",r.view(me.playerId(),System.currentTimeMillis(),true),"chatMessages",r.chatHistory(me.playerId())));
         }
     }
     public void detach(String socket){outbound.forget(socket);Connection c=connections.remove(socket);if(c!=null)c.room.detach(c.player,socket,System.currentTimeMillis());}
@@ -172,18 +172,15 @@ public class BattleService {
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
     }
     private void chat(Connection sender,String value,long now){
-        String text=value==null?"":value.strip().replaceAll("\\s+"," ");
-        String name;
+        BattleMatch.ChatDraft draft;
         synchronized(sender.room){try{
-            BattleMatch.Fighter player=sender.room.member(sender.player);BattleMatch.require(sender.room.phase.equals("waiting")&&!player.left&&player.connected(),"대기실에서만 채팅할 수 있어요");
-            BattleMatch.require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
-            if(now-player.lastChat<500)return;player.lastChat=now;name=player.name;
+            draft=sender.room.beginChat(sender.player,value,now);if(draft==null)return;
         }catch(IllegalArgumentException ex){send(sender.socket,BattleMatch.map("t","denied","message",ex.getMessage()));return;}}
-        var moderated=chatModeration.moderate(sender.player,sender.player.toString(),name,"battle:"+sender.room.id,text,now);
+        var moderated=chatModeration.moderate(sender.player,sender.player.toString(),draft.name(),"battle:"+sender.room.id,draft.text(),now);
         if(moderated.refusal()!=null){send(sender.socket,BattleMatch.map("t","muted","message",moderated.refusal()));return;}
-        synchronized(sender.room){BattleMatch.Fighter current=sender.room.member(sender.player);if(!sender.room.phase.equals("waiting")||current.left||!current.connected())return;}
-        Object packet=BattleMatch.map("t","chat","id",sender.player,"name",name,"text",moderated.text(),"at",now);
-        for(Connection connection:connections.values())if(connection.room==sender.room)send(connection.socket,packet);
+        Map<String,Object> message;List<Connection> recipients;
+        synchronized(sender.room){message=sender.room.finishChat(draft,moderated.text(),now);if(message==null)return;recipients=connections.values().stream().filter(connection->connection.room==sender.room&&sender.room.chatVisible(message,sender.room.member(connection.player))).toList();}
+        Map<String,Object> packet=new LinkedHashMap<>();packet.put("t","chat");packet.putAll(message);for(Connection recipient:recipients)send(recipient.socket,packet);
     }
     CompletableFuture<Void> start(BattleMatch r,long now){
         synchronized(r){
