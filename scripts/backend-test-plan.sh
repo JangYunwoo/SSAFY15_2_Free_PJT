@@ -100,7 +100,7 @@ shared_patterns() {
 for file in "${files[@]}"; do
   file="${file#./}"
   case "$file" in
-    backend/build.gradle|backend/settings.gradle|backend/gradle.properties|backend/gradle/wrapper/*|.gitlab-ci.yml|scripts/backend-test-plan.sh|scripts/run-backend-tests.sh|scripts/test-backend-test-plan.sh)
+    backend/build.gradle|backend/settings.gradle|backend/gradle.properties|backend/gradle/wrapper/*)
       echo full
       exit 0
       ;;

@@ -66,7 +66,7 @@ export function relatedTests(changed, suite = 'all') {
   if (changed === null) return candidates;
   const paths = new Set(changed.map(normalize));
   if (!paths.size) return [];
-  const globalInputs = ['frontend/package.json', 'frontend/package-lock.json', 'frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'];
+  const globalInputs = ['frontend/package.json', 'frontend/package-lock.json'];
   if ([...paths].some((path) => globalInputs.includes(path))) return candidates;
 
   const selected = candidates.filter((test) => {

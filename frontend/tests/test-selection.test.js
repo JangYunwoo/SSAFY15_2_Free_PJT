@@ -39,3 +39,8 @@ test('dependency scanning includes source files referenced through relative URLs
   const testPath = testFiles('core').find((path) => path.endsWith('vehicle-soft-obstacles.regression-1.test.js'));
   assert.ok([...localDependencies(testPath)].some((path) => path.endsWith('src\\game\\railway.js') || path.endsWith('src/game/railway.js')));
 });
+
+test('selector or CI changes run only the selector tests instead of the full suite', () => {
+  const selected = relatedTests(['frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'], 'all');
+  assert.deepEqual(selected.map((path) => basename(path)), ['test-selection.test.js']);
+});
