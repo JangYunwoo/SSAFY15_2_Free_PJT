@@ -180,8 +180,9 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 북악 팔각정을 지움 (야경 전망은 남산타워 전망대로 · 언덕과 북악스카이웨이는 그대로 · 옛 부지가 잔디로): 잔디 칸 1943 → 1944 · 길가 장식 940 → 937개
   assert.equal(seeded, 1944);
   // 시청 정류장을 광장 다리 앞 예전 자리로 · N서울타워를 남쪽으로 5칸 (main 기준 948 → 936개) + 서울시청: 길가 장식 940개
-  assert.equal(props.length, 937); // 팔각정을 지우며 940 → 937개
-  assert.equal((h >>> 0).toString(16), 'a9c728e4');
+  // 서울시청을 90° 돌려 광화문광장을 보게 · 광장과 사이 한 칸 잔디 띠까지 부지를 넓혀 벽돌로 이음 (부지 10 → 11칸 · 같은 시드 차례가 밀려 다시 섞임): 길가 장식 937 → 972개
+  assert.equal(props.length, 972); // 팔각정을 지우며 940 → 937개
+  assert.equal((h >>> 0).toString(16), 'd0893869');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
