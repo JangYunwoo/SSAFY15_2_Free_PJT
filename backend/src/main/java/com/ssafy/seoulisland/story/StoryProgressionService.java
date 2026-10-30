@@ -431,11 +431,21 @@ public class StoryProgressionService {
             if ("TRY_FARMING".equals(p.step()) && performedOperation(playerId, "FARM_WATER", stepCompletedAt(playerId, "TRY_FISHING", since))) {
                 boolean priorHarvest = harvestedCrop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since));
                 completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "planted_and_watered", "priorHarvest", priorHarvest));
+                setStepIf(playerId, 2, "TRY_FARMING", "FARM_HARVEST");
+                p = progress(playerId);
+            }
+            Instant farmSince = stepCompletedAt(playerId, "TRY_FISHING", since);
+            if ("FARM_HARVEST".equals(p.step()) && harvestedCrop(playerId, farmSince)) {
+                completeStep(playerId, 2, "FARM_HARVEST", Map.of("verifiedBy", "farm_harvest"));
+                setStepIf(playerId, 2, "FARM_HARVEST", "SELL_AT_BOOTH");
+                p = progress(playerId);
+            }
+            if ("SELL_AT_BOOTH".equals(p.step()) && completedFarmLoop(playerId, farmSince)) {
+                completeStep(playerId, 2, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
                 completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
                 rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-                db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='FARM_HARVEST',updated_at=now() WHERE player_id=? AND current_chapter=2")
+                db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
                         .param(playerId).update();
-                // 1차 메인 완료: C급 전체 해금 + 스토리 체험 보상 (같은 트랜잭션, reward_code 로 한 번만)
                 rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
                 p = progress(playerId);
             }

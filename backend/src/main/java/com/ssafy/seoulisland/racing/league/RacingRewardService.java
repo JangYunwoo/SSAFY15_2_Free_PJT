@@ -114,7 +114,7 @@ public class RacingRewardService {
     }
 
     /** Vehicle rewards are real, non-tradable garage assets, not reusable model skins. */
-    private void grantRewardVehicle(UUID player, Grant reward, UUID operationId) {
+    private UUID grantRewardVehicle(UUID player, Grant reward, UUID operationId) {
         UUID[] template = db.sql("""
                 SELECT id, template_item_id FROM vehicle_templates
                  WHERE code = 'seoul-car' AND status = 'ACTIVE'
@@ -141,6 +141,7 @@ public class RacingRewardService {
                 INSERT INTO racing_reward_vehicles(player_id, reward_code, owned_asset_id)
                 VALUES (?, ?, ?)
                 """).params(player, reward.code(), assetId).update();
+        return assetId;
     }
 
     private UUID operation(UUID player, String code, Instant now) {
@@ -204,7 +205,13 @@ public class RacingRewardService {
                 INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
                 VALUES (?, ?, ?, ?, ?, 'COMMITTED', ?)
                 """).params(op, player, OPERATION_TYPE, "admin-f1:" + op, "0".repeat(64), utc(now)).update();
-        grantRewardVehicle(player, new Grant(OPERATOR_F1, "vehicle", VehicleModelService.REWARD_F1, "운영자 F1 (섬 차고)", null, 0, null), op);
+        UUID assetId = grantRewardVehicle(player, new Grant(OPERATOR_F1, "vehicle", VehicleModelService.REWARD_F1, "운영자 F1 (섬 차고)", null, 0, null), op);
+        db.sql("""
+                INSERT INTO player_vehicle_selections(player_id, world_id, vehicle_asset_id, updated_at)
+                SELECT ?, id, ?, ? FROM worlds WHERE code='seoul-island'
+                ON CONFLICT (player_id, world_id)
+                DO UPDATE SET vehicle_asset_id=EXCLUDED.vehicle_asset_id, updated_at=EXCLUDED.updated_at
+                """).params(player, assetId, utc(now)).update();
         return true;
     }
 

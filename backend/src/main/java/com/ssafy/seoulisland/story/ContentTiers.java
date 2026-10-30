@@ -53,9 +53,9 @@ public final class ContentTiers {
             Map.entry("TRY_FISHING", Mission.of(2, "FISHING", "fish")),
             // 2장: 정착 지원금(메일) → 부동산에서 텃밭 분양 → 씨앗 · 심기 · 물 · 수확 → 작물 판매
             Map.entry("TRY_FARMING", Mission.of(2, "FARMING", "PROPERTY")),
-            // 3장 첫 수확과 농부의마켓 판매까지 농사 기능을 이어서 연다.
-            Map.entry("FARM_HARVEST", Mission.of(3, "FARMING")),
-            Map.entry("SELL_AT_BOOTH", Mission.of(3, "FARMING")),
+            // 2장 먹고살기는 첫 수확과 농부의마켓 판매까지 농사 기능을 이어서 연다.
+            Map.entry("FARM_HARVEST", Mission.of(2, "FARMING")),
+            Map.entry("SELL_AT_BOOTH", Mission.of(2, "FARMING")),
             // 3장: 면허 → 서버 판정 첫 레이스
             Map.entry("GET_DRIVING_LICENSE", Mission.of(3, "RACING")),
             Map.entry("COMPLETE_FIRST_RACE", Mission.of(3, "RACING")),
@@ -111,7 +111,8 @@ public final class ContentTiers {
     public static List<String> missionContent(int chapter, String step, String status) {
         if (!"ACTIVE".equals(status) || step == null) return List.of();
         Mission mission = MISSIONS.get(step);
-        return mission == null || mission.chapter() != chapter ? List.of() : mission.content();
+        boolean legacyFarmChapter = chapter == 3 && List.of("FARM_HARVEST", "SELL_AT_BOOTH").contains(step);
+        return mission == null || mission.chapter() != chapter && !legacyFarmChapter ? List.of() : mission.content();
     }
 
     /** 맛보기를 지원하는 콘텐츠인가 ({@link #TASTE_CONTENT}). 열려 있는지는 따로 본다. */

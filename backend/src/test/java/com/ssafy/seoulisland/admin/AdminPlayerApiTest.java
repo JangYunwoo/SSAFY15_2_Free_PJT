@@ -313,6 +313,11 @@ class AdminPlayerApiTest {
         assertThat(on.status()).isEqualTo(200);
         assertThat(on.body().get("changed")).isEqualTo(1);
         assertThat(jdbc.queryForObject(active, Long.class, target.playerId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT vi.model_code FROM player_vehicle_selections s
+                JOIN vehicle_instances vi ON vi.owned_asset_id=s.vehicle_asset_id
+                WHERE s.player_id=?
+                """, String.class, target.playerId())).isEqualTo("racing-f1");
         assertThat(api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie()).body().get("f1")).isEqualTo(true);
         // 이미 있으면 한 대 더 주지 않는다
         assertThat(api().sendWithHeaders("PUT", path, Map.of("f1", true, "reason", "테스트"), fx().headers(admin)).body().get("changed")).isEqualTo(0);
