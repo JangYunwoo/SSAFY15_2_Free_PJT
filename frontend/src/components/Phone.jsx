@@ -7,7 +7,6 @@ import { FriendsApp } from './PhoneSocial.jsx';
 import { MailApp } from './PhoneMail.jsx';
 import { NoticesApp } from './PhoneNotices.jsx';
 import { CabApp } from './PhoneCab.jsx';
-import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
@@ -35,7 +34,6 @@ const APPS = [
   { id: 'bag', label: '가방', icon: '👜', tone: 'brown', run: (e) => e.fromPhone(() => e.openBag()) },
   { id: 'wardrobe', label: '옷장', icon: '👕', tone: 'coral', run: (e) => e.fromPhone(() => e.openWardrobe()) },
   { id: 'camera', label: '카메라', icon: '📷', tone: 'teal', run: (e) => e.openPhoto() },
-  { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', screen: true },
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'farm', label: '농장', icon: '🌱', tone: 'green', screen: true },
   { id: 'learning', label: '학습', icon: '💻', tone: 'blue', screen: true },
@@ -120,7 +118,6 @@ function AppScreen({ engine, app }) {
         {app === 'mail' && <MailApp engine={engine} />}
         {app === 'notices' && <NoticesApp engine={engine} />}
         {app === 'cab' && <CabApp engine={engine} />}
-        {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
         {app === 'feedback' && <FeedbackApp engine={engine} />}
         {app === 'learning' && <LearningApp engine={engine} />}
