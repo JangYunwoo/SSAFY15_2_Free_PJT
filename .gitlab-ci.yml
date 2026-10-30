@@ -65,11 +65,14 @@ backend-test:
         - shared/**/*
         - npc-relay/**/*
         - ai-worker/**/*
+        - scripts/backend-test-plan.sh
+        - scripts/run-backend-tests.sh
+        - scripts/test-backend-test-plan.sh
         - .gitlab-ci.yml
   script:
-    - cd backend
-    - chmod +x gradlew
-    - ./gradlew --build-cache --no-daemon --max-workers=2 test
+    - chmod +x backend/gradlew scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/test-backend-test-plan.sh
+    - bash scripts/test-backend-test-plan.sh
+    - bash scripts/run-backend-tests.sh related
   artifacts:
     when: always
     expire_in: 1 week
