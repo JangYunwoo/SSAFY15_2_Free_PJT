@@ -163,3 +163,18 @@ test('admin HUD omits the main story progression card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(source, /account\?\.role !== 'ADMIN' && <MainStoryCard/);
 });
+
+// Value: protects=hidden missions keep clues secret until explicitly opened; fails_when=the objective and route CTA render immediately; why_new=hidden mission details previously occupied the story card by default; seam=MainStoryCard.jsx; no_claim=browser animation
+test('hidden side mission reveals its clue only after the player expands it', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /aria-expanded=\{sideExpanded\}/);
+  assert.match(source, /sideExpanded && <div className="main-story-side-detail">/);
+  assert.match(source, /클릭해서 단서 확인/);
+});
+
+test('realtor consultation offers a button and objective double-click route', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /CONSULT_REALTOR: '몽실 사장에게 가기'/);
+  assert.match(source, /currentStep === 'CONSULT_REALTOR'\) return engine\?\.guideMainStoryJob\?\.\('realtor'\)/);
+  assert.match(source, /onDoubleClick=\{snapshot\.currentStep === 'CONSULT_REALTOR'/);
+});

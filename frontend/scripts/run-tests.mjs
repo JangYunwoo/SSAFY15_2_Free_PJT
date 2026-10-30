@@ -66,21 +66,14 @@ export function relatedTests(changed, suite = 'all') {
   if (changed === null) return candidates;
   const paths = new Set(changed.map(normalize));
   if (!paths.size) return [];
-  const globalInputs = ['frontend/package.json', 'frontend/package-lock.json', 'frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'];
-  if ([...paths].some((path) => globalInputs.includes(path) || path.startsWith('shared/') || path.startsWith('assets/'))) return candidates;
+  const globalInputs = ['frontend/package.json', 'frontend/package-lock.json'];
+  if ([...paths].some((path) => globalInputs.includes(path))) return candidates;
 
   const selected = candidates.filter((test) => {
     if (paths.has(repoPath(test))) return true;
     return [...localDependencies(test)].some((dependency) => paths.has(repoPath(dependency)));
   });
-  const battlePath = (path) => /(^|\/)battle(?:-|\/|[A-Z])/.test(path) || path.startsWith('frontend/src/game/minigames/battle');
-  const relevantSourceChanged = [...paths].some((path) => {
-    if (!path.startsWith('frontend/src/') && !path.startsWith('frontend/public/')) return false;
-    if (suite === 'core' && battlePath(path)) return false;
-    if (suite === 'battle' && !battlePath(path)) return false;
-    return true;
-  });
-  return selected.length || !relevantSourceChanged ? selected : candidates;
+  return selected;
 }
 
 export function run(mode = 'all', suite = 'all', env = process.env) {

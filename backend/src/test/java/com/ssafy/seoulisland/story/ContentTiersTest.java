@@ -48,6 +48,8 @@ class ContentTiersTest {
         assertThat(ContentTiers.playable("duckboat", 2, "TRY_FISHING", "ACTIVE", false)).isFalse();
         assertThat(ContentTiers.playable("FISHING", 2, "TRY_FISHING", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("FARMING", 2, "TRY_FARMING", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("FARMING", 2, "FARM_HARVEST", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("FARMING", 2, "SELL_AT_BOOTH", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("FARMING", 3, "FARM_HARVEST", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("FARMING", 3, "SELL_AT_BOOTH", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("RACING", 3, "COMPLETE_FIRST_RACE", "ACTIVE", false)).isTrue();
@@ -73,7 +75,7 @@ class ContentTiersTest {
         assertThat(ContentTiers.TASTE_CONTENT).containsExactlyInAnyOrder("soccer", "duckboat");
         assertThat(ContentTiers.tasteable("soccer")).isTrue();
         // C급은 처음부터 열림 · 멀티 방 · 카트 방 · 레이싱 · 농사 · 카지노 · 협동 공사 · 서바이벌은 맛보기 없음 (잠기면 잠김)
-        for (String code : new String[] {"fruit", "kart", "soccermulti", "duckboatmulti", "RACING", "FARMING", "CASINO", "COOP_BUILD", "battleroyale", "survival", "survivalcoop", null})
+        for (String code : new String[] {"fruit", "kart", "soccermulti", "duckboatmulti", "RACING", "FARMING", "CASINO", "COOP_BUILD", "construction", "battleroyale", "survival", "survivalcoop", null})
             assertThat(ContentTiers.tasteable(code)).as(String.valueOf(code)).isFalse();
     }
 

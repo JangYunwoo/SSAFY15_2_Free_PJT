@@ -14,7 +14,7 @@ export const gameApi = {
     const body = { ...(inputMode ? { inputMode } : {}), ...(taste ? { taste: true } : {}) };
     return call('POST', `/games/${encodeURIComponent(gameId)}/start`, Object.keys(body).length ? body : null, null, 5000);
   },
-  submit: (gameId, ticketId, score) => call('POST', `/games/${encodeURIComponent(gameId)}/results`, { ticketId, score }, null, 8000),
+  submit: (gameId, ticketId, score, construction = null) => call('POST', `/games/${encodeURIComponent(gameId)}/results`, { ticketId, score, ...(construction?{construction}:{}) }, null, 8000),
   played: () => call('GET', '/games/played', null, null, 5000),
   ranking: (gameId, size = 10, period = 'all') =>
     call('GET', `/games/${encodeURIComponent(gameId)}/rankings?size=${size}${period === 'season' ? '&period=season' : ''}`, null, null, 5000),

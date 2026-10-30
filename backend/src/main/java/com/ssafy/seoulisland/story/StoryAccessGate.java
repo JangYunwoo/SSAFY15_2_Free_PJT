@@ -54,7 +54,16 @@ public class StoryAccessGate {
                 .optional().orElse(null);
         if (p == null || garageOpen(p.chapter(), p.step(), p.status())) return; // 참가하지 않은 계정은 예전처럼
         if (tiers.everythingUnlocked(playerId)) return;
+        if (ownsF1(playerId)) return;
         throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, GARAGE_LOCK_MESSAGE, "reason", "STORY_GARAGE_LOCKED");
+    }
+
+    private boolean ownsF1(UUID playerId) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id=a.id
+                               WHERE a.owner_player_id=? AND a.asset_type='VEHICLE'
+                                 AND a.lifecycle_status='ACTIVE' AND vi.model_code='racing-f1')
+                """).param(playerId).query(Boolean.class).single();
     }
 
     private record Progress(int chapter, String step, String status) {}

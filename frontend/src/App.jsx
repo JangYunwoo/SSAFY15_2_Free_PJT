@@ -11,6 +11,8 @@ import Overlays from './components/Overlays.jsx';
 import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
 import ConstructionHud from './components/ConstructionHud.jsx';
+import ConstructionSoloPanel from './components/ConstructionSoloPanel.jsx';
+import ConstructionEntry from './components/ConstructionEntry.jsx';
 import ServerStatus from './components/ServerStatus.jsx';
 import MailPopups from './components/MailPopups.jsx';
 import FirstTutorial from './components/FirstTutorial.jsx';
@@ -50,6 +52,8 @@ export default function App() {
       {engine && (mode === 'world' || mode === 'interior') && <PhotoMode engine={engine} />}
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && mode === 'construction' && <ConstructionHud engine={engine}/>}
+      {engine && mode === 'constructionSolo' && <ConstructionSoloPanel engine={engine}/>}
+      {engine && mode === 'constructionEntry' && <ConstructionEntry engine={engine}/>}
       {engine && <ResultScreen engine={engine} />}
       {engine && <SurvivalRankingPanel />}
       {engine && <SessionExpired engine={engine} />}

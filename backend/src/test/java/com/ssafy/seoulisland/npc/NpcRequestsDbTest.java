@@ -112,12 +112,12 @@ class NpcRequestsDbTest {
 
         jdbc.update("INSERT INTO npc_bonds (player_id, npc_code, score, met_count, last_met_at, talk_day) VALUES (?, 'kart', 100, 5, now(), -1)", me.playerId());
         Res gift = api.send("POST", "/api/v1/npcs/kart/request", null, me.cookie());
-        assertThat(gift.body()).containsEntry("state", "gift").containsEntry("gift", "chair_wood");
-        assertThat(jdbc.queryForObject("SELECT quantity FROM customization_stock WHERE player_id = ? AND item_code = 'chair_wood'", Integer.class,
+        assertThat(gift.body()).containsEntry("state", "gift").containsEntry("gift", "oak_barrel");
+        assertThat(jdbc.queryForObject("SELECT quantity FROM customization_stock WHERE player_id = ? AND item_code = 'oak_barrel'", Integer.class,
                 me.playerId())).isEqualTo(1);
         assertThat(api.send("POST", "/api/v1/npcs/kart/request", null, me.cookie()).body().get("state")).isNotEqualTo("gift");
-        assertThat(rows.gift(me.playerId(), "kart", "chair_wood")).isFalse();
-        assertThat(jdbc.queryForObject("SELECT quantity FROM customization_stock WHERE player_id = ? AND item_code = 'chair_wood'", Integer.class,
+        assertThat(rows.gift(me.playerId(), "kart", "oak_barrel")).isFalse();
+        assertThat(jdbc.queryForObject("SELECT quantity FROM customization_stock WHERE player_id = ? AND item_code = 'oak_barrel'", Integer.class,
                 me.playerId())).as("선물은 한 번").isEqualTo(1);
     }
 

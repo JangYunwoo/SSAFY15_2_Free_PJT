@@ -18,7 +18,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * <pre>
  * GET  /api/v1/home-sites/{propertyId}/guestbook?before=id
  *        집주인 → { propertyId, ownerName, mine: true, items: [{ id, authorName, body, at }], more, maxLength }   받은 방명록 30통씩
- *        손님   → { propertyId, ownerName, mine: false, items: 이 집에 내가 넣은 최근 10통, more: false, remaining, maxLength }
+ *        손님   → { propertyId, ownerName, mine: false, items: 이 집이 받은 방명록 30통씩 (다른 사람 것도), more, remaining, maxLength }
  *        404 HOME_NOT_FOUND
  * POST /api/v1/home-sites/{propertyId}/guestbook   { text } → 201 { item, remaining }
  *        400 GUESTBOOK_EMPTY | GUESTBOOK_TOO_LONG{maxLength} · 404 HOME_NOT_FOUND · 409 GUESTBOOK_OWN_HOME | NOT_ON_ISLAND | GUESTBOOK_TOO_FAR

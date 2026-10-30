@@ -9,14 +9,18 @@ export default function FirstTutorial({ engine }) {
   if (!ft) return null;
   const cutscene = ft.phase === 'cutscene', shot = ft.shot;
   return (
-    <div className={`first-tut${cutscene ? ' cutscene' : ''}`}>
+    <div className={`first-tut${cutscene ? ' cutscene' : ''}`} onClick={cutscene ? () => engine?.firstTutorialNext() : undefined}>
       {cutscene && <><div className="ft-bar top" /><div className="ft-bar bottom" /></>}
       {cutscene && shot?.cut && <div key={`fade-${shot.n}`} className="ft-fade" />}
       {cutscene && shot?.id === 'map' && <MapCard />}
       {cutscene && shot?.badge && <div key={`badge-${shot.n}`} className="ft-badge">{shot.badge}</div>}
       {cutscene && shot && (
-        <div key={`cap-${shot.n}`} className="ft-caption" role="status" aria-live="polite">
-          <b>{SPEAKER}</b><span>{shot.line}</span>
+        <div key={`cap-${shot.n}`} className="ft-caption" role="status" aria-live="polite" aria-label={`${SPEAKER}: ${shot.fullLine}`}>
+          <b>{SPEAKER}</b>
+          <div className="ft-line">
+            <span className="ft-line-space" aria-hidden="true">{shot.fullLine}</span>
+            <span className="ft-line-typed" aria-hidden="true">{shot.line}</span>
+          </div>
         </div>
       )}
       {!cutscene && ft.goal && (
@@ -27,9 +31,9 @@ export default function FirstTutorial({ engine }) {
           <button type="button" className="ft-skip inline" onClick={() => engine?.firstTutorialSkip()}>건너뛰기{!ft.touch && <small> Esc</small>}</button>
         </div>
       )}
-      {cutscene && <button type="button" className="ft-skip" onClick={() => engine?.firstTutorialSkip()}>건너뛰기{!ft.touch && <small> Esc</small>}</button>}
+      {cutscene && <button type="button" className="ft-skip" onClick={(e) => { e.stopPropagation(); engine?.firstTutorialSkip(); }}>건너뛰기{!ft.touch && <small> Esc</small>}</button>}
       {ft.confirm && (
-        <div className="ft-confirm-back">
+        <div className="ft-confirm-back" onClick={(e) => e.stopPropagation()}>
           <div className="panel ft-confirm" role="dialog" aria-modal="true" aria-labelledby="ft-confirm-title">
             <b id="ft-confirm-title">튜토리얼을 건너뛸까요?</b>
             <p>{SKIP_NOTE}</p>

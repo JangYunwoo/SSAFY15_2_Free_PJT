@@ -302,7 +302,7 @@ export class IslandNet {
         break;
       // 📢 운영 공지 · 배너 · 점검 (관리자 콘솔)
       case 'muted': toast(m.message); break; // 채팅 금지 · 손님 채팅
-      case 'announce': toast(`📢 ${m.title}${m.body ? ` · ${m.body}` : ''}`); break;
+      case 'announce': toast(`📢 ${m.title}${m.body ? ` · ${m.body}` : ''}`, 5000); break;
       case 'banner': ui.set({ banner: m.banner?.cancelled ? null : m.banner }); break;
       case 'maintenance': ui.set({ maintenance: m.maintenance?.active ? m.maintenance : null }); break;
       default:

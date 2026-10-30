@@ -711,7 +711,12 @@ export function buildBridges(world, map) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.computeVertexNormals();
-      addBridgeMesh(new THREE.Mesh(g, vcMat()), d.name, 'deck');
+      const deck = new THREE.Mesh(g, vcMat());
+      // 한강대교처럼 큰 상판은 그림자 맵에서 수만 삼각형을 매 프레임 다시 그리게 된다.
+      // 상판은 얇고 수면 위라 자체 그림자 이득이 작다. 그림자는 받되 투영 패스에서는 뺀다.
+      deck.userData.shadowSet = true;
+      deck.receiveShadow = true;
+      addBridgeMesh(deck, d.name, 'deck');
     }
   }
   for (const [name, M] of bridgeDecos) if (!M.empty) {

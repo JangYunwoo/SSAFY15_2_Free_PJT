@@ -5,8 +5,9 @@ import { homeSiteApi } from '../api/homeSiteApi.js';
 
 // 📮 집 앞 우체통 · 방명록 (서버 /home-sites/{id}/guestbook)
 //  ui.guestbook = { propertyId, ownerName, mine }
-//  - 남의 집: 방명록 쓰기 (한 집에 하루 3통) + 내가 넣은 방명록. 집주인이 섬에 있으면 바로, 없으면 다음 접속 때 메일로 알림
-//  - 내 집: 받은 방명록 (30통씩 · 이전 방명록)
+//  - 남의 집: 방명록 쓰기 (한 집에 하루 3통) + 이 집에 쌓인 방명록 (다른 사람 것도). 집주인이 섬에 있으면 바로, 없으면 다음 접속 때 메일로 알림
+//  - 내 집: 받은 방명록
+//  - 둘 다 30통씩 · 이전 방명록
 export default function GuestbookPanel({ engine }) {
   const box = useUi((s) => s.guestbook);
   if (!box || !engine) return null;
@@ -88,9 +89,9 @@ function Guestbook({ engine, box }) {
               {error && <p className="guestbook-sub" role="alert">{error}</p>}
             </form>
           )}
-          <h4 className="guestbook-title">{mine ? `받은 방명록` : '내가 넣은 방명록'}</h4>
+          <h4 className="guestbook-title">{mine ? '받은 방명록' : `${owner}님이 받은 방명록`}</h4>
           {!state.items?.length
-            ? <p className="guestbook-sub">{mine ? '아직 받은 방명록이 없어요. 이웃이 놀러 오면 여기에 쌓여요.' : '아직 넣은 방명록이 없어요.'}</p>
+            ? <p className="guestbook-sub">{mine ? '아직 받은 방명록이 없어요. 이웃이 놀러 오면 여기에 쌓여요.' : '아직 아무도 방명록을 남기지 않았어요. 첫 방명록을 남겨 보세요!'}</p>
             : <ul className="guestbook-list">
               {state.items.map((g) => (
                 <li key={g.id}>
@@ -99,7 +100,7 @@ function Guestbook({ engine, box }) {
                 </li>
               ))}
             </ul>}
-          {mine && state.more && <button type="button" className="btn" disabled={busy} onClick={more}>이전 방명록</button>}
+          {state.more && <button type="button" className="btn" disabled={busy} onClick={more}>이전 방명록</button>}
           {mine && error && <p className="guestbook-sub" role="alert">{error}</p>}
         </>}
     </div>

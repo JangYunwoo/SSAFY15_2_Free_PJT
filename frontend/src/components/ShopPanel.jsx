@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
-import { ITEMS, itemsOf, shopItemsOf, ITEM_ICON as ICON } from '../data/catalog.js';
+import { ITEMS, itemsOf, shopItemsOf, ITEM_ICON as ICON, furnitureImage } from '../data/catalog.js';
 import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
 import CreatorStudio from './CreatorStudio.jsx';
 import CustomizationShop from './CustomizationShop.jsx';
@@ -22,7 +22,7 @@ import { mainStory } from '../game/mainStory.js';
 function Card({ it, sel, onClick, badge, price, colors }) {
   return (
     <button type="button" className={`item-card${sel ? ' sel' : ''}`} onClick={onClick}>
-      <span className="item-icon">{ICON[it.style] || '✨'}</span>
+      <span className="item-icon">{furnitureImage(it) ? <img src={furnitureImage(it)} alt="" draggable={false} /> : ICON[it.style] || '✨'}</span>
       <span className="item-swatches">{(colors || it.colors || []).slice(0, 3).map((c) => <i key={c} style={{ background: c }} />)}</span>
       <b>{it.name}</b>
       {price !== undefined && <span className="item-price"><i className="coin" />{price}</span>}

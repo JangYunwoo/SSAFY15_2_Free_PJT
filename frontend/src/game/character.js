@@ -123,6 +123,9 @@ export function outfitOf(look) {
 // 어깨가 드러나는 윗옷 (맨살 몸통 위에 따로 입힘 · 팔은 맨살): 민소매 · 홀터넥 · 캐미솔 · 전신 코스튬
 // 책상 위에 손 얹기 (deskPose): 위팔을 앞으로 · 안으로 모으기 · 팔꿈치 굽힘 · 아래팔 안으로
 const DESK_ARM = -1.0, DESK_ARM_IN = 0.1, DESK_ELBOW = 0.5, DESK_ELBOW_IN = 0.15;
+// 자리 비움 졸기 (dozePose): 바닥에 앉은 다리 [관절, 축, 각도] · 몸통 앞으로 숙임 (dozeDrop 이 이 자세로 앉을 높이를 잼)
+const DOZE_LEGS = (J) => [[J.legL, 'x', -1.6], [J.legR, 'x', -1.6], [J.legL, 'z', -0.12], [J.legR, 'z', 0.12], ...(J.kneeL ? [[J.kneeL, 'x', 0.06], [J.kneeR, 'x', 0.02]] : [])];
+const DOZE_LEAN = 0.16;
 const BARE_TOPS = new Set(['tank', 'halterzip', 'halterstripe', 'cami', 'shrimp', 'tubetop', 'stripecami']);
 // 치마 원피스 (다리는 맨다리 · 그 밖의 한벌옷은 바지 다리): 기본 원피스 · 엔젤 러플 원피스
 // 동화풍 원피스는 STORY_DRESS 의 모양 이름 전부 (치마 · 퍼프 소매)
@@ -149,7 +152,7 @@ const OVER_K = 1.08, KNIT_K = 1.13;
 const topHem = (it) => it?.len ?? -0.12;
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood']);
-const COVER_HATS = new Set(['knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
+const COVER_HATS = new Set(['bandana', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -450,7 +453,54 @@ export const HAT_FIT = {
   catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE, knitbeanie: FUR_BEANIE,
   bearhood: { cut: -6.0, r: (y) => hoodR(y), cz: -0.3 }, // 껍질 안쪽 (HOOD.c · 얼굴 앞은 열려 있어 앞머리는 그대로)
   boater: { cut: 0.26 * 11.3, r: (y) => (y > 0.53 * 11.3 ? 0 : 0.4 * 11.3), cz: 0 }, // 곧은 원통 몸통 · 평평한 윗면 아래
+  // 두건: 아랫선 (둘레 각도마다) 위는 몸통 속 · 그 아래 이마 쪽 (정면 ±0.7 ~ 1.3) 은 머리 속으로 (앞머리를 숨김) · 옆 · 뒤는 그대로 두건 아래로
+  bandana: { cut: -0.9, r: (y, a = 0) => (y >= BANDANA.edge(a) + 0.15 ? bandanaR(y) - 0.08 : 3.5 + 4 * sstep(0.7, 1.3, Math.abs(a))), cz: -0.2 }, // 정면 → 옆으로 갈수록 덜 넣음
 };
+// 두건 (모자 묶음 기준): 비니 돔 몸통 · 아랫선은 앞 (이마 위) 이 높고 뒤 (뒤통수 아래) 로 갈수록 낮음 · uv 가로 = 둘레 (가운데 = 정면) · 세로 = 높이 / top
+export const BANDANA = { top: 7.6, edge: (phi) => 0.5 + 0.85 * Math.cos(phi) };
+function bandanaR(y) { return y >= 2.3 ? 5.42 * Math.sqrt(Math.max(0, 1 - ((y - 2.3) / 5.25) ** 2)) : 5.42 - 0.22 * ((2.3 - y) / 2.65) ** 1.5; }
+function bandanaGeo() {
+  return (GC.bandana ||= (() => {
+    const nu = 56, nv = 26, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const phi = -Math.PI + (i / nu) * TAU, e = BANDANA.edge(phi), t = j / nv, y = e + (BANDANA.top - 0.05 - e) * (1 - (1 - t) ** 1.4), r = bandanaR(y);
+      pos.push(r * Math.sin(phi), y, r * Math.cos(phi)); uv.push(i / nu, y / BANDANA.top);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })());
+}
+// 두건 앞 테두리 (살짝 접힌 단): 아랫선을 따라 한 바퀴 도는 굵은 관
+const bandanaRimGeo = () => (GC.bandanaRim ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => { const phi = (i / 48) * TAU, y = BANDANA.edge(phi) + 0.1, r = bandanaR(y) + 0.06; return new THREE.Vector3(r * Math.sin(phi), y, r * Math.cos(phi)); }), true), 96, 0.12, 6, true));
+// 스포츠 선글라스 (얼굴 감싸는 랩어라운드): 앞에서 본 평면 윤곽 (칸 · 오른쪽 절반: 위 가운데 → 바깥 끝 → 아래 가운데) · 렌즈 안쪽 윤곽
+//  평면을 타원 기둥 (옆 반지름 RX · 앞뒤 RZ · 가운데 ZC: 앞은 납작하게 얼굴 앞 · 옆은 관자놀이로 감김) 에 감아 붙임 · uv = 평면 좌표 / (w, h) → 그림 PNG 한 장 (가운데 = 코다리)
+//  얼굴 위 크기는 윤곽을 kx · ky 배 (큰 눈을 다 덮게 · 그림 좌표는 그대로)
+export const SPORT_SHADES = {
+  w: 9.8, h: 2.6, kx: 1.3, ky: 2.0, RX: 6.2, RZ: 1.9, ZC: 3.85,
+  rim: [[0, 0.9], [0.9, 0.98], [2.2, 1.05], [3.4, 1.0], [4.3, 0.75], [4.8, 0.42], [4.25, 0.08], [3.5, -0.48], [2.5, -0.9], [1.4, -0.88], [0.8, -0.52], [0.55, -0.08], [0.3, 0.28], [0, 0.4]],
+  lens: [[0.72, 0.6], [2.2, 0.68], [3.4, 0.62], [4.25, 0.4], [3.45, -0.32], [2.45, -0.74], [1.45, -0.72], [0.9, -0.42], [0.66, 0.0]],
+};
+// 윤곽 점 → 부드러운 닫힌 곡선 점 (모양 · 그림이 같은 곡선) · mirror: 오른쪽 절반을 왼쪽으로 뒤집어 한 바퀴
+export function sportShadesPath(pts, mirror = false) {
+  const all = mirror ? [...pts, ...pts.slice(1, -1).reverse().map(([x, y]) => [-x, y])] : pts;
+  return new THREE.CatmullRomCurve3(all.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal').getSpacedPoints(mirror ? 120 : 60).slice(0, -1).map((v) => [v.x, v.y]);
+}
+function sportShadesGeo() {
+  return (GC.sportShades ||= (() => {
+    const { w, h, rim, kx, ky, RX, RZ, ZC } = SPORT_SHADES, pts = sportShadesPath(rim, true);
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.14, bevelEnabled: false, curveSegments: 4 });
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), t = p.getZ(i), a = (x * kx) / RX;
+      uv.setXY(i, 0.5 + x / w, 0.5 + y / h);
+      p.setXYZ(i, (RX + t) * Math.sin(a), y * ky, (RZ + t) * Math.cos(a) + ZC);
+    }
+    g.computeVertexNormals();
+    return g;
+  })());
+}
 const HAT_COS = Math.cos(HAT_TILT), HAT_SIN = Math.sin(HAT_TILT), _hl = new THREE.Vector3();
 // 머리 중심 기준 점 → 모자 묶음 기준 (기울임 · 배율을 되돌림)
 function hatLocal(x, y, z, out = _hl) {
@@ -465,7 +515,8 @@ function hatHair(key, src, fit) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       hatLocal(x, y, z, v);
       if (v.y < fit.cut - HAT_BLEND) continue;
-      const lim = (v.y >= fit.cut ? fit.r(v.y) : fit.r(fit.cut) + (fit.cut - v.y) * 1.4) - HAT_MARGIN, dz = v.z - fit.cz, d = Math.hypot(v.x, dz);
+      const dz = v.z - fit.cz, d = Math.hypot(v.x, dz), a = Math.atan2(v.x, dz); // a: 둘레 각도 (0 = 정면 · 두건처럼 아랫선이 비스듬한 모자)
+      const lim = (v.y >= fit.cut ? fit.r(v.y, a) : fit.r(fit.cut, a) + (fit.cut - v.y) * 1.4) - HAT_MARGIN;
       if (d <= lim) continue;
       const f = Math.max(0, lim) / d;
       v.x *= f; v.z = fit.cz + dz * f;
@@ -1396,7 +1447,72 @@ function drawFace(g, look, closed) {
     g.restore();
   });
   const mongleShut = (sx) => eyeAt(sx * 1.95, -0.5, () => { g.lineCap = 'round'; arc(0, -0.25, 0.7, 0.45, PI * 0.12, PI * 0.88, 0.17, '#141010'); });
+  // 나른 블루 눈 (여섯 번째 참고 그림): 반짝 동글눈 자리 · 크기 그대로 · 크고 살짝 각진 둥근 눈 + 홍채 위쪽을 덮는 윗눈꺼풀 (나른한 표정)
+  //  홍채는 위 남색 → 아래 하늘색 · 진한 동공 · 왼쪽 위 큰 반사광 + 오른쪽 아래 작은 반사광 (두 눈 같은 방향) · 홍채 양옆으로 흰자
+  //  굵은 윗속눈썹 선 (바깥 끝이 아래로 처짐 + 짧은 속눈썹 둘) · 가는 아랫속눈썹 (바깥쪽만)
+  const SLEEPY_W = 0.86, SLEEPY_LASH = '#2A2A3A';
+  const sleepyLid = (sx) => { g.moveTo(-sx * SLEEPY_W, -0.08); g.bezierCurveTo(-sx * 0.55, -0.66, sx * 0.5, -0.7, sx * SLEEPY_W, -0.04); };
+  const sleepyBlue = (sx) => eyeAt(sx * 1.95, -0.5, () => {
+    const W = SLEEPY_W;
+    const shape = () => { g.beginPath(); sleepyLid(sx); g.bezierCurveTo(sx * W * 0.98, 0.58, sx * 0.48, 0.93, 0, 0.93); g.bezierCurveTo(-sx * 0.52, 0.93, -sx * W, 0.52, -sx * W, -0.08); g.closePath(); };
+    g.save(); shape(); g.fillStyle = '#FFFFFF'; g.fill(); g.clip();
+    soft(() => ell(0, -0.62, W * 1.1, 0.3, '#E2E6EE')); // 윗눈꺼풀 바로 아래 흰자 그늘
+    const gr = g.createLinearGradient(0, -0.6, 0, 0.76);
+    gr.addColorStop(0, '#3E5A8A'); gr.addColorStop(0.5, '#6E8FBF'); gr.addColorStop(1, '#A9C4E4');
+    soft(() => { ell(0, -0.02, 0.6, 0.78, gr); ell(0, 0.04, 0.25, 0.33, '#1E2A44'); });
+    soft(() => ell(0, -0.6, W * 1.1, 0.24, 'rgba(30,42,68,0.28)')); // 눈꺼풀이 홍채 위에 드리운 그늘
+    g.save(); g.filter = 'blur(0.3px)';
+    g.save(); g.translate(-0.24, -0.2); g.rotate(-0.3); ell(0, 0, 0.17, 0.2, '#FFFFFF'); g.restore();
+    ell(0.25, 0.42, 0.08, 0.08, '#FFFFFF');
+    g.restore();
+    g.restore();
+    g.save(); g.filter = 'blur(0.35px)'; g.lineCap = 'round'; g.strokeStyle = SLEEPY_LASH;
+    g.beginPath(); sleepyLid(sx); g.quadraticCurveTo(sx * (W + 0.12), 0.0, sx * (W + 0.2), 0.16); g.lineWidth = 0.22; g.stroke(); // 바깥 끝이 아래로 처짐
+    for (const [x0, y0, x1, y1] of [[0.8, -0.22, 1.12, -0.36], [0.6, -0.44, 0.9, -0.64]]) { g.beginPath(); g.moveTo(sx * x0, y0); g.quadraticCurveTo(sx * (x1 - 0.06), y0 - 0.04, sx * x1, y1); g.lineWidth = 0.09; g.stroke(); }
+    g.beginPath(); g.moveTo(sx * W * 0.97, 0.3); g.bezierCurveTo(sx * W * 0.9, 0.62, sx * 0.62, 0.84, sx * 0.36, 0.9); g.lineWidth = 0.06; g.strokeStyle = '#6A6A7A'; g.stroke(); // 아랫속눈썹 (바깥쪽만)
+    g.restore();
+  });
+  // 감으면 굵은 ︶ (바깥 끝이 처지는 윗속눈썹 선 그대로) + 바깥 속눈썹 한 가닥
+  const sleepyBlueShut = (sx) => eyeAt(sx * 1.95, -0.5, () => {
+    g.save(); g.lineCap = 'round'; g.strokeStyle = SLEEPY_LASH;
+    g.beginPath(); g.moveTo(-sx * SLEEPY_W, 0.0); g.quadraticCurveTo(0, 0.42, sx * SLEEPY_W, 0.06); g.quadraticCurveTo(sx * (SLEEPY_W + 0.12), 0.1, sx * (SLEEPY_W + 0.2), 0.22); g.lineWidth = 0.2; g.stroke();
+    g.beginPath(); g.moveTo(sx * 0.62, 0.2); g.quadraticCurveTo(sx * 0.74, 0.34, sx * 0.86, 0.46); g.lineWidth = 0.09; g.stroke();
+    g.restore();
+  });
 
+  // 볼 (성형외과 cheekItem: 하트 · 별 · 수염 · 복숭아 · 말랑 핑크) · 눈보다 먼저 그려 눈과 겹치는 자리는 눈 아래로 (피부 → 볼 → 눈 → 눈썹 → 입)
+  if (look.cheek === 'freckles') {
+    for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.45, -0.22], [0.4, 0.28]]) faceAt(g, sx * (3.05 + dx), -1.75 + dy, () => ell(0, 0, 0.11, 0.11, '#c98a5a'));
+  } else if (look.cheek === 'heart') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -1.9, () => heart(0, 0, 0.55, 'rgba(255,110,140,0.85)'));
+  } else if (look.cheek === 'star') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -1.9, () => {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = (i * PI) / 5 - PI / 2, r = i % 2 ? 0.22 : 0.52; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); g.fillStyle = '#ffc94a'; g.fill();
+    });
+  } else if (look.cheek === 'whisker') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.25, -2.0, () => { g.lineCap = 'round'; for (const i of [-1, 0, 1]) line(-sx * 0.7, i * 0.22, sx * 0.75, i * 0.42, 0.09, '#5a3a2a'); });
+  } else if (look.cheek === 'peach') { // 복숭아 볼 (세 번째 참고 사진): 기본 볼보다 크고 둥근 살구빛 홍조 + 바깥 위쪽 작은 윤기 점
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -2.0, () => {
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1.2);
+      rg.addColorStop(0, 'rgba(238,140,128,0.6)'); rg.addColorStop(0.6, 'rgba(240,150,138,0.35)'); rg.addColorStop(1, 'rgba(240,150,138,0)');
+      g.save(); g.scale(1, 0.8); ell(0, 0, 1.2, 1.2, rg); g.restore();
+      soft(() => ell(sx * 0.42, -0.32, 0.13, 0.11, 'rgba(255,255,255,0.85)'));
+    });
+  } else if (look.cheek === 'softPink') { // 말랑 핑크 볼 (여섯 번째 참고 그림): 눈 바로 아래 가로로 긴 타원 · 가운데 #F4A6B4 → 가장자리 #F8C6CE → 투명 (테두리 선 없음)
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.0, -2.3, () => {
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      rg.addColorStop(0, 'rgba(244,166,180,0.85)'); rg.addColorStop(0.45, 'rgba(244,166,180,0.6)'); rg.addColorStop(0.75, 'rgba(248,198,206,0.35)'); rg.addColorStop(1, 'rgba(248,198,206,0)');
+      g.save(); g.scale(1.2, 0.62); ell(0, 0, 1, 1, rg); g.restore();
+    });
+  } else if (look.cheek !== 'none') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.35, -1.95, () => {
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      rg.addColorStop(0, 'rgba(255,128,150,0.6)'); rg.addColorStop(1, 'rgba(255,128,150,0)');
+      g.scale(1.05, 0.6); ell(0, 0, 1, 1, rg);
+    });
+  }
   for (const sx of [-1, 1]) {
     switch (look.eyes) {
       case 'round': (closed ? bigShut : big)(sx); break;
@@ -1419,6 +1535,7 @@ function drawFace(g, look, closed) {
       case 'sassy': (closed ? lidShut : sassy)(sx); break;
       case 'glance': (closed ? lashShut : glance)(sx); break;
       case 'mongle': (closed ? mongleShut : mongle)(sx); break;
+      case 'sleepyBlue': (closed ? sleepyBlueShut : sleepyBlue)(sx); break;
       case 'smug': (closed ? lidShut : (s) => halfLid(s, '#cd9f7a', '#b08262', '#e2bc98', [0.26, 0.1], null, 0.52))(sx); break;
       default: (closed ? dotShut : dot)(sx);
     }
@@ -1458,33 +1575,6 @@ function drawFace(g, look, closed) {
     }
     else ell(0, 0, 0.11, 0.07, 'rgba(205,120,95,0.7)');
   });
-  // 볼 (성형외과 cheekItem: 하트 · 별 · 수염)
-  if (look.cheek === 'freckles') {
-    for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.45, -0.22], [0.4, 0.28]]) faceAt(g, sx * (3.05 + dx), -1.75 + dy, () => ell(0, 0, 0.11, 0.11, '#c98a5a'));
-  } else if (look.cheek === 'heart') {
-    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -1.9, () => heart(0, 0, 0.55, 'rgba(255,110,140,0.85)'));
-  } else if (look.cheek === 'star') {
-    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -1.9, () => {
-      g.beginPath();
-      for (let i = 0; i < 10; i++) { const a = (i * PI) / 5 - PI / 2, r = i % 2 ? 0.22 : 0.52; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-      g.closePath(); g.fillStyle = '#ffc94a'; g.fill();
-    });
-  } else if (look.cheek === 'whisker') {
-    for (const sx of [-1, 1]) faceAt(g, sx * 3.25, -2.0, () => { g.lineCap = 'round'; for (const i of [-1, 0, 1]) line(-sx * 0.7, i * 0.22, sx * 0.75, i * 0.42, 0.09, '#5a3a2a'); });
-  } else if (look.cheek === 'peach') { // 복숭아 볼 (세 번째 참고 사진): 기본 볼보다 크고 둥근 살구빛 홍조 + 바깥 위쪽 작은 윤기 점
-    for (const sx of [-1, 1]) faceAt(g, sx * 3.3, -2.0, () => {
-      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1.2);
-      rg.addColorStop(0, 'rgba(238,140,128,0.6)'); rg.addColorStop(0.6, 'rgba(240,150,138,0.35)'); rg.addColorStop(1, 'rgba(240,150,138,0)');
-      g.save(); g.scale(1, 0.8); ell(0, 0, 1.2, 1.2, rg); g.restore();
-      soft(() => ell(sx * 0.42, -0.32, 0.13, 0.11, 'rgba(255,255,255,0.85)'));
-    });
-  } else if (look.cheek !== 'none') {
-    for (const sx of [-1, 1]) faceAt(g, sx * 3.35, -1.95, () => {
-      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-      rg.addColorStop(0, 'rgba(255,128,150,0.6)'); rg.addColorStop(1, 'rgba(255,128,150,0)');
-      g.scale(1.05, 0.6); ell(0, 0, 1, 1, rg);
-    });
-  }
   // 입 (코와 입 사이: 두 눈 사이 대비 약 0.22)
   faceAt(g, 0, -2.8, () => {
     const red = '#8a3b2b';
@@ -2044,8 +2134,9 @@ export class Avatar {
           for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; add(j, box(), shade(topCol, -0.07), Math.sin(a) * 1.0, -1.34, Math.cos(a) * 1.0, 0.05, 0.28, 0.05).rotation.y = a; } // 오므린 주름
         } else if (sleeve === 'short') {
           // 그림 PNG 반팔 (체리 티): 그림 아래 띠 (왼팔 왼쪽 절반 · 오른팔 오른쪽 절반 · 아래 = 소맷단)
-          const u0 = name === 'armL' ? 0 : 0.5;
-          add(j, inner.png ? stripGeo(`teeSleeve${u0}`, hlathe('sleeve', SLEEVE), u0, u0 + 0.5, 0, 0.14) : hlathe('sleeve', SLEEVE), inner.png ? pngMat(inner.png, topCol) : sleeveMat, 0, 0, 0, 1);
+          //  sleeve: 'elbow' (드롭숄더 오버핏 티): 넉넉하게 굵고 팔꿈치까지 내려오는 소매
+          const u0 = name === 'armL' ? 0 : 0.5, elbowLen = inner.sleeve === 'elbow', sg = elbowLen ? sleeveGeo('teeElbow', SLEEVE, 1.16, 0, 1.28) : hlathe('sleeve', SLEEVE);
+          add(j, inner.png ? stripGeo(`teeSleeve${elbowLen}${u0}`, sg, u0, u0 + 0.5, 0, 0.14) : sg, inner.png ? pngMat(inner.png, topCol) : sleeveMat, 0, 0, 0, 1);
           if (inner.style === 'ringer') add(j, cyl(1, 1, 16), inner.colors[2], 0, SLEEVE[1][1] + 0.08, 0, 1.13, 0.2, 1.13); // 링거 소매 테두리
           if (printSurface) {
             const printedSleeve = add(j, printSleeveGeoHuman(), sleeveMat, 0, 0, 0, 1);
@@ -3087,7 +3178,7 @@ export class Avatar {
     };
     const arc = (sx) => add(head, torus(Math.PI, 0.28), eyeM, sx * 1.7, hc + 0.2, 4.6, 0.75, 0.75, 0.75);
     switch (look.eyes) {
-      case 'round': case 'sparkle': case 'lash': case 'heart': case 'acorn': case 'acornGreen': case 'doe': case 'sage': case 'glance': case 'mongle': dot(-1, true); dot(1, true); break;
+      case 'round': case 'sparkle': case 'lash': case 'heart': case 'acorn': case 'acornGreen': case 'doe': case 'sage': case 'glance': case 'mongle': case 'sleepyBlue': dot(-1, true); dot(1, true); break;
       case 'smile': case 'beam': case 'grin': arc(-1); arc(1); break;
       case 'calm': case 'dreamy': for (const sx of [-1, 1]) arc(sx).rotation.z = Math.PI; break; // 감은 눈 ︶
       case 'sleepy': case 'cool': case 'drowsy': case 'smug': case 'sassy': for (const sx of [-1, 1]) add(head, sph(16, 12), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
@@ -3347,10 +3438,13 @@ export class Avatar {
       add(h, cyl(1, 1, 28), c[1] || '#d0353a', 0, 0.33 * K + lift, 0, 0.416 * K, 0.1 * K, 0.416 * K);
     } else if (it.style === 'cap') {
       // 볼캡: 반구 몸통 + 앞 챙 · 그림 PNG 면 6쪽 패널 · 앞면 레터링 · 아이렛 (가운데 = 정면) · 챙은 조금 어둡게 앞으로 살짝 숙임
-      add(h, it.png ? uvShiftGeo('capCrown', halfSph(), 0.25) : halfSph(), it.png ? pngMat(it.png, c[0]) : c[0], 0, 2.6 + lift, -0.2, 5.6, 4.2, 5.6);
+      //  crown: 크라운 높이 배율 (트러커 캡 · 머리 맞춤은 볼캡 그대로) · colors[2]: 챙 아랫면 · 가장자리 (흰 테처럼 보임)
+      const ch = 4.2 * (it.crown || 1);
+      add(h, it.png ? uvShiftGeo('capCrown', halfSph(), 0.25) : halfSph(), it.png ? pngMat(it.png, c[0]) : c[0], 0, 2.6 + lift, -0.2, 5.6, ch, 5.6);
       const visor = add(h, cyl(1, 1, 20), it.png ? shade(c[0], -0.06) : c[0], 0, 2.7 + lift, 4.4, 3.4, 0.3, 2.6);
       if (it.png) visor.rotation.x = 0.12;
-      add(h, sph(6, 6), it.png ? shade(c[0], -0.08) : '#ffffff', 0, 6.8 + lift, -0.2, 0.6);
+      if (c[2]) { const under = add(h, cyl(1, 1, 20), c[2], 0, 2.6 + lift, 4.45, 3.5, 0.22, 2.7); under.rotation.x = visor.rotation.x; }
+      add(h, sph(6, 6), it.png ? shade(c[0], -0.08) : '#ffffff', 0, 2.6 + ch + lift, -0.2, 0.6);
     } else if (it.style === 'beanie') {
       add(h, halfSph(), c[0], 0, 2.2 + lift, -0.2, 5.7, 5.2, 5.7);
       add(h, cyl(1, 1, 22), c[0], 0, 2.4 + lift, -0.2, 5.8, 1.2, 5.8);
@@ -3458,6 +3552,20 @@ export class Avatar {
     } else if (it.style === 'crown') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(h, sph(8, 6), c[i % c.length], Math.cos(a) * 4.6, 3.4 + lift, Math.sin(a) * 4.6 - 0.2, 0.75); }
       add(h, torus(Math.PI * 2, 0.08), '#7fcb98', 0, 3.3 + lift, -0.2, 4.6, 4.6, 4.6).rotation.x = Math.PI / 2;
+    } else if (it.style === 'bandana') {
+      // 차콜 두건: 이마 위부터 정수리 · 뒤통수를 덮는 천 (그림 PNG: 면 결 · 정수리 주름 · 하이라이트 · 가운데 = 정면) · 살짝 접힌 앞 테두리
+      //  뒤통수 아래 매듭 하나 + 짧게 늘어진 끈 두 갈래 (매듭 아래 그늘 c[1])
+      const m = it.png ? pngMat(it.png, c[0]) : c[0], shadeC = c[1] || shade(c[0], -0.1);
+      add(h, bandanaGeo(), m, 0, lift, -0.2, 1);
+      add(h, bandanaGeo(), hairInside(c[0]), 0, lift, -0.2, 0.985);
+      add(h, bandanaRimGeo(), shade(c[0], -0.03), 0, lift, -0.2, 1);
+      const ky = BANDANA.edge(Math.PI) + 0.5, kz = -0.2 - bandanaR(ky) - 0.32;
+      add(h, sph(12, 10), shadeC, 0, ky - 0.18 + lift, kz + 0.08, 0.95, 0.6, 0.5); // 매듭 아래 그늘
+      add(h, sph(12, 10), c[0], 0, ky + lift, kz, 0.85, 0.68, 0.55); // 매듭
+      for (const sx of [-1, 1]) {
+        const tail = add(h, cone(8), sx < 0 ? c[0] : shade(c[0], -0.04), sx * 0.45, ky - 1.2 + lift, kz + 0.05, 0.5, 1.9, 0.14);
+        tail.rotation.set(-0.12, 0, sx * 0.3); // 원뿔 끝 = 매듭 · 아래로 갈수록 넓게 (양쪽으로 살짝 벌어짐)
+      }
     } else if (it.style === 'knitbeanie') {
       // 니트 비니 (곰돌이 비니 몸통 · 접힌 밴드를 그대로 · 귀 없음): 그림 PNG 위 = 몸통 (세로 골지가 정수리로 모임) · 아래 = 접어 올린 밴드
       const top = hlathe('beanieTop', BEANIE_TOP, 32, 22), band = hlathe('beanieBand', BEANIE_BAND, 32, 10), m = it.png ? pngMat(it.png, c[0]) : c[0];
@@ -3523,6 +3631,17 @@ export class Avatar {
         add(head, box(), c, ex + sx * (human ? 1.85 : 1.25), ey + 0.4, ez - 1.9, 0.12, 0.12, 3.6).rotation.y = sx * 0.25; // 다리
       }
       add(head, cyl(1, 1, 6), c, 0, human ? hc - 0.2 + EYE.drop : hc + 0.55, human ? 5.75 : 5.15, 0.1, human ? 0.9 : 0.8, 0.1).rotation.z = Math.PI / 2;
+    } else if (it.style === 'sportshades') {
+      // 오렌지 미러 스포츠 선글라스: 얼굴을 감싸는 한 덩어리 렌즈 · 테 (그림 PNG: 위가 두꺼운 테 · 미러 렌즈 그라데이션 · 반사광 · 불투명이라 눈이 안 비침)
+      //  두 눈 높이 가운데 · 바깥 끝에서 귀 쪽으로 곧은 다리 (머리카락 속으로)
+      //  사람: 넓적한 얼굴 (정면 5.5 · 옆 x 5 에서 4.4) 보다 0.2 ~ 0.5 앞 · 동물: 작게 줄여 둥근 머리 앞으로 (z0)
+      const human = look.type === 'human', k = human ? 1 : 0.75, z0 = human ? 0 : 0.99, ey = human ? hc - 0.8 + EYE.drop : hc + 0.35, { kx, ky, RX, RZ, ZC } = SPORT_SHADES;
+      add(head, sportShadesGeo(), it.png ? pngMat(it.png, it.colors[1]) : it.colors[1], 0, ey, z0, k);
+      const a = (4.5 * kx) / RX, tx = Math.sin(a) * RX * k, tz = (Math.cos(a) * RZ + ZC) * k + z0;
+      for (const sx of [-1, 1]) {
+        const len = tz + 1.2, arm = add(head, box(), c, sx * (tx + 0.1), ey + 0.62 * ky * k, tz - len / 2, 0.14, 0.3, len);
+        arm.rotation.y = sx * 0.04;
+      }
     } else if (it.style === 'ovalshades') {
       // 브라운 선글라스: 위는 검정 · 아래로 갈색 그라데이션인 큰 타원 렌즈 (볼록하지 않고 평평한 판) · 얇은 검정 테 · 바깥쪽이 조금만 뒤로 돌아가 얼굴을 살짝 감쌈 · 코다리 · 다리
       const human = look.type === 'human', [lens, dark = '#141418', frame = '#1b1b20'] = it.colors;
@@ -3631,6 +3750,57 @@ export class Avatar {
     mixTo(J.head, 'y', 0);
     mixTo(this.torso, 'x', 0.06);
   }
+  // 자리 비움 졸기: animate · seatPose 뒤에 — 고개를 숙이고 아주 천천히 꾸벅꾸벅 · 눈을 감음 (깜빡임의 감은 눈 그대로)
+  //  mode: 'ground' 그 자리에 털썩 주저앉음 (llmNpc POSES.doze) · 'seat' 벤치 · 의자 · 차에 앉은 그대로 고개와 눈만
+  //  앉을 땐 힘이 빠지듯 빨라지며 내려앉고 바닥에서 한 번 튕김, 일어날 땐 천천히 폄
+  //  → 몸을 내릴 높이 (root 크기 곱하기 전) · 'seat' 은 0
+  dozePose(dt, t, on, mode = 'ground') {
+    const J = this.joints, d = (this.doze ||= { p: 0, land: 0, mode, hip: null });
+    if (!J?.legL) return 0;
+    if (on && d.p === 0) d.mode = mode; // 일어설 때는 앉을 때 모양 그대로 되돌림
+    const was = d.p;
+    d.p = THREE.MathUtils.clamp(d.p + (on ? dt / 0.5 : -dt / 0.9), 0, 1);
+    if (d.p === 1 && was < 1) d.land = 0; else d.land += dt;
+    this.eyesShut = on && d.p > 0.35;
+    if (d.p === 0) return 0;
+    const w = on ? d.p * d.p : d.p * d.p * (3 - 2 * d.p);
+    const mixTo = (o, ax, v) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
+    const sway = Math.sin(t * 0.45 + this.s * 30); // 사람마다 조금씩 다르게
+    mixTo(J.head, 'x', 0.42 + (0.5 + 0.5 * Math.sin(t * 0.9)) * 0.14 + Math.max(0, Math.sin(t * 0.31)) ** 8 * 0.12); // 가끔 고개가 툭 더 떨어짐
+    mixTo(J.head, 'y', 0);
+    mixTo(J.head, 'z', sway * 0.07);
+    mixTo(this.torso, 'x', DOZE_LEAN - 0.02 + Math.sin(t * 0.9) * 0.02);
+    if (d.mode !== 'ground') return 0;
+    // 다리는 앞으로 털썩 뻗음 (살짝 벌어짐 · 무릎을 굽히면 종아리가 땅을 파고들어 거의 폄) · 팔은 힘 빠져 무릎 쪽으로 늘어짐
+    for (const [j, ax, v] of DOZE_LEGS(J)) mixTo(j, ax, v);
+    mixTo(J.armL, 'x', -0.35); mixTo(J.armR, 'x', -0.35);
+    mixTo(J.armL, 'z', -0.22); mixTo(J.armR, 'z', 0.22);
+    if (J.elbowL) {
+      mixTo(J.elbowL, 'x', -0.45); mixTo(J.elbowR, 'x', -0.45);
+      mixTo(J.elbowL, 'z', -0.1); mixTo(J.elbowR, 'z', 0.1);
+    }
+    if (d.hip === null) d.hip = this.dozeDrop();
+    const bounce = on && d.p === 1 ? Math.sin(d.land * Math.PI * 3) * Math.exp(-d.land * 7) * 0.06 : 0;
+    return d.hip * (w - bounce);
+  }
+  // 바닥에 주저앉을 때 내릴 높이 (root 크기 곱하기 전): 다리 · 몸통을 앉은 자세로 잠깐 돌려서
+  //  몸통(바지 · 치마 · 코스튬 껍질 포함) · 다리 · 신발 중 가장 낮은 점이 바닥에 막 닿는 만큼 (팔 · 머리 · 그림자는 뺌)
+  dozeDrop() {
+    const J = this.joints, k = this.root.scale.y || 1, legs = DOZE_LEGS(J);
+    const keep = [...legs.map(([j, ax]) => [j, ax, j.rotation[ax]]), [this.torso, 'x', this.torso.rotation.x]];
+    for (const [j, ax, v] of legs) j.rotation[ax] = v;
+    this.torso.rotation.x = DOZE_LEAN;
+    this.root.updateMatrixWorld(true);
+    const skip = new Set([J.armL, J.armR, J.head]), box = new THREE.Box3(), part = new THREE.Box3();
+    this.root.traverse((o) => {
+      if (!o.isMesh || !o.visible || o.parent === this.root) return; // root 바로 아래 = 발밑 그림자
+      for (let p = o.parent; p && p !== this.root; p = p.parent) if (skip.has(p)) return;
+      box.union(part.setFromObject(o));
+    });
+    for (const [j, ax, v] of keep) j.rotation[ax] = v;
+    this.root.updateMatrixWorld(true);
+    return box.isEmpty() ? 0 : Math.max(0, (box.min.y - this.root.position.y) / k);
+  }
   // 서 있을 때 엉덩이(다리 관절) 높이 (발바닥 기준 · 앉을 때 몸을 내릴 만큼)
   hipHeight() {
     const J = this.joints;
@@ -3702,7 +3872,7 @@ export class Avatar {
     lerp(this.torso.rotation, 'x', lean);
     this.torso.position.y += (bob - this.torso.position.y) * k;
     this.blinkT -= dt;
-    const blink = this.blinkT < 0.12 ? 0.15 : 1;
+    const blink = this.eyesShut || this.blinkT < 0.12 ? 0.15 : 1; // eyesShut: 자리 비움 졸기 (dozePose)
     if (this.blinkT < 0) this.blinkT = 2.5 + Math.random() * 3;
     for (const e of this.eyes) e.scale.y = blink;
     if (this.face) this.face.material = blink < 1 ? this.faceClosed : this.faceOpen;
@@ -3925,6 +4095,17 @@ export function drawPortrait(lookIn, canvas, only = null) {
         ell(x, y, r * 0.15, r * 0.15, '#0d0b0b'); ell(x - r * 0.075, y - r * 0.03, r * 0.03, r * 0.034, '#ffffff');
         stroke(0.03, '#a89f9f', () => ctx.arc(x, y, r * 0.1, Math.PI * 0.04, Math.PI * 0.42));
       }
+      else if (kind === 'sleepyBlue') { // 흰자 + 남색 → 하늘색 홍채 · 동공 + 반사광 둘 (두 눈 같은 방향) + 굵은 윗속눈썹 선 (홍채 위를 덮고 바깥 끝이 처짐)
+        const lid = () => { ctx.moveTo(x - sx * r * 0.16, y - r * 0.015); ctx.bezierCurveTo(x - sx * r * 0.1, y - r * 0.125, x + sx * r * 0.095, y - r * 0.13, x + sx * r * 0.16, y - r * 0.008); };
+        ctx.save(); ctx.beginPath(); lid(); ctx.bezierCurveTo(x + sx * r * 0.16, y + r * 0.11, x + sx * r * 0.09, y + r * 0.17, x, y + r * 0.17); ctx.bezierCurveTo(x - sx * r * 0.1, y + r * 0.17, x - sx * r * 0.16, y + r * 0.1, x - sx * r * 0.16, y - r * 0.015); ctx.closePath();
+        ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
+        const gr = ctx.createLinearGradient(0, y - r * 0.13, 0, y + r * 0.155); gr.addColorStop(0, '#3E5A8A'); gr.addColorStop(0.5, '#6E8FBF'); gr.addColorStop(1, '#A9C4E4');
+        ell(x, y + r * 0.012, r * 0.11, r * 0.145, gr); ell(x, y + r * 0.02, r * 0.046, r * 0.06, '#1E2A44');
+        ell(x - r * 0.045, y - r * 0.035, r * 0.032, r * 0.036, '#FFFFFF'); ell(x + r * 0.046, y + r * 0.078, r * 0.015, r * 0.015, '#FFFFFF');
+        ctx.restore();
+        stroke(0.04, '#2A2A3A', () => { lid(); ctx.quadraticCurveTo(x + sx * r * 0.18, y, x + sx * r * 0.197, y + r * 0.03); });
+        stroke(0.018, '#2A2A3A', () => { ctx.moveTo(x + sx * r * 0.148, y - r * 0.04); ctx.quadraticCurveTo(x + sx * r * 0.18, y - r * 0.05, x + sx * r * 0.205, y - r * 0.068); });
+      }
       else {
         const big = ['round', 'sparkle', 'lash'].includes(kind);
         ell(x, y, r * (big ? 0.15 : 0.12), r * (big ? 0.19 : 0.17), ink);
@@ -3987,6 +4168,11 @@ export function drawPortrait(lookIn, canvas, only = null) {
         ctx.closePath(); ctx.fillStyle = '#ffc94a'; ctx.fill();
       } else if (look.cheek === 'whisker') for (const i of [-1, 0, 1]) stroke(0.02, '#5a3a2a', () => { ctx.moveTo(x - sx * r * 0.12, y + i * r * 0.04); ctx.lineTo(x + sx * r * 0.14, y + i * r * 0.08); });
       else if (look.cheek === 'peach') { ell(x, y, r * 0.16, r * 0.12, 'rgba(238,140,128,0.55)'); ell(x + sx * r * 0.06, y - r * 0.04, r * 0.025, r * 0.022, 'rgba(255,255,255,0.9)'); }
+      else if (look.cheek === 'softPink') { // 가운데 진하고 가장자리로 투명해지는 가로 타원
+        const rg = ctx.createRadialGradient(x, y, 0, x, y, r * 0.17);
+        rg.addColorStop(0, 'rgba(244,166,180,0.85)'); rg.addColorStop(0.6, 'rgba(248,198,206,0.45)'); rg.addColorStop(1, 'rgba(248,198,206,0)');
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.6); ctx.translate(-x, -y); ell(x, y, r * 0.17, r * 0.17, rg); ctx.restore();
+      }
       else if (look.cheek !== 'none') { ctx.fillStyle = 'rgba(255,143,163,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, r * 0.15, r * 0.09, 0, 0, 7); ctx.fill(); }
     });
   }

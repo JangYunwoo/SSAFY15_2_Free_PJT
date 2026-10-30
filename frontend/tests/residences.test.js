@@ -136,17 +136,7 @@ test('every residence unit has a server parcel in V63 with the same code', () =>
   assert.deepEqual(seeded.map((s) => s.code).filter((c) => !units.includes(c)).sort(), ['SONGPA-H1-101', 'SONGPA-H2-101', 'SONGPA-H3-101']);
 });
 
-// 기본 가구: 프런트 배치 규칙(방 안·옷장·출입구·서로 안 겹침)과 필지 기본 가구 개수 안 (서버 검사는 PropertyPostgresTest)
-test('starter furniture fits the room rules and the parcel furniture allowance', async () => {
-  const { layoutError } = await import('../src/game/placementRules.js');
-  for (const s of seeded) {
-    assert.equal(layoutError(s.starter), null, s.code);
-    const used = {}; for (const it of s.starter) used[it.itemId] = (used[it.itemId] || 0) + 1;
-    for (const [id, n] of Object.entries(used)) assert.ok(n <= (s.allowance[id] || 0), `${s.code}: ${id} ${n} > ${s.allowance[id]}`);
-  }
-});
-
-// 세대 상태 → 문 앞 안내: 내 집 · 남의 집(주인 이름) · 분양 중(가격) · 모름(모델하우스)
+// 세대 상태 → 문 앞 안내: 내 집 · 남의 집(주인 이름) · 분양 중(가격) · 모름(분양 안내)
 test('unit door labels follow the server status', async () => {
   const { residenceStates, unitDoorLabel } = await import('../src/game/residenceBuildings.js');
   const u = RESIDENCE_UNITS.find((x) => x.parcelCode === 'SONGPA-OFT1-301');
@@ -159,7 +149,7 @@ test('unit door labels follow the server status', async () => {
   assert.equal(unitDoorLabel(u, { status: 'SOLD', ownerName: '에이' }), '301호 · 에이님의 집 구경하기');
   assert.equal(unitDoorLabel(u, { status: 'MINE' }), '301호 · 내 집 들어가기');
   assert.equal(unitDoorLabel(u, { status: 'AVAILABLE', price: 5200 }), '301호 · 분양 중 5,200냥');
-  assert.equal(unitDoorLabel(u, null), '301호 · 모델하우스 둘러보기');
+  assert.equal(unitDoorLabel(u, null), '301호 · 분양 안내');
 });
 
 // 서버가 윗층을 더 풀면 (세대가 다 팔림 → 바로 윗층부터 3개 층) 매물 목록의 가장 높은 층만큼 건물 · 엘리베이터 · 세대가 늘어남

@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>furniture model shots</title></head>
+<body style="margin:0">
+<script type="module">
+// 논현 가구 3D 모형 사진 (paint-furniture-pngs.mjs --models 가 부름): 정면에서 살짝 위로 · 옆에 실내 주민(키 1.7)을 세워 크기 비교
+//  앉는 가구는 앉은 주민도 하나 (seats · seatH 확인)
+import * as THREE from 'three';
+import CATALOG from '../../../shared/items.json' with { type: 'json' };
+import { makeFurniture } from '/src/game/furniture.js';
+import { seatsOf } from '/src/game/furnitureMount.js';
+import { Avatar, normalizeLook } from '/src/game/character.js';
+import { CEILING_Y } from '/src/game/furnitureModels/kit.js';
+
+const W = 640, H = 640;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
+const person = (x, z, yaw = 0) => { const a = new Avatar(normalizeLook({}), { height: 1.7 }); a.root.position.set(x, 0, z); a.root.rotation.y = yaw; a.animate(0.016, 0, { yaw }); return a; };
+
+window.shoot = (id) => {
+  const item = CATALOG.items.find((it) => it.id === id);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#f6eedd');
+  scene.add(new THREE.HemisphereLight('#ffffff', '#c9a77a', 2.2));
+  const sun = new THREE.DirectionalLight('#fff1d6', 1.6); sun.position.set(3, 8, 6); scene.add(sun);
+  scene.add(new THREE.AmbientLight('#ffffff', 0.25));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshLambertMaterial({ color: '#e2c49a' }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const [w, d] = item.size;
+  // 칸 테두리 (바닥에 놓이는 넓이)
+  const cell = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, d)), new THREE.LineBasicMaterial({ color: '#b07a50' }));
+  cell.rotation.x = -Math.PI / 2; cell.position.y = 0.005; scene.add(cell);
+  if (item.mount === 'wall') { const wall = new THREE.Mesh(new THREE.PlaneGeometry(6, CEILING_Y), new THREE.MeshLambertMaterial({ color: '#fff3d6' })); wall.position.set(0, CEILING_Y / 2, -d / 2); scene.add(wall); }
+  const g = makeFurniture(item); scene.add(g);
+  const px = w / 2 + 0.55;
+  const stand = person(px, 0.1); scene.add(stand.root);
+  for (const s of seatsOf(item, 0, 0, 0).slice(0, 1)) {
+    const a = person(s.x, s.z, s.yaw); scene.add(a.root);
+    a.animate(0.016, 0, { yaw: s.yaw }); a.seatW = 1; a.seatPose(1, true);
+    a.root.position.y = s.seatH - a.seatDrop();
+  }
+  const top = Math.max(item.mount === 'ceiling' ? CEILING_Y : 0, new THREE.Box3().setFromObject(g).max.y, 1.75);
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
+  const x0 = -w / 2 - 0.15, x1 = px + 0.55, cx = (x0 + x1) / 2;
+  const span = Math.max(x1 - x0, top + 0.3) * 1.12, dist = span / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
+  const look = new THREE.Vector3(cx, top / 2, 0);
+  cam.position.set(cx, top / 2 + dist * Math.sin(0.35), dist * Math.cos(0.35)); cam.lookAt(look);
+  renderer.render(scene, cam);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.modelReady = true;
+</script></body></html>

@@ -1,0 +1,153 @@
+/* 프로젝트의 크림색 말풍선 · 주아 글씨 · 파스텔 알약 버튼을 체험판 안에서만 사용한다. */
+.construction-game{--paper:#FFFAEA;--fg:#6B4F2E;--sub:#8A6B45;--line:rgba(107,79,46,.2);--green:#7FCB98;--gold:#F2A73B;--chip:#FFF3D6;--soft:0 5px 18px rgba(107,79,46,.12);position:relative;isolation:isolate;min-height:100dvh;margin:0;outline:none;background:#CFEAF6;color:var(--fg);font-family:'Jua','Gothic A1','Gowun Dodum',sans-serif;font-weight:400;font-synthesis:none}
+.construction-game *{box-sizing:border-box}
+.construction-game [hidden]{display:none!important}
+.construction-game button.lab-exit-complete{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));z-index:20;transform:translateX(-50%);background:var(--green);padding:14px 28px;min-height:48px;max-width:calc(100vw - 32px);white-space:nowrap;box-shadow:0 7px 24px rgba(50,80,53,.25)}
+.construction-game button.lab-exit-complete:hover:not(:disabled){transform:translate(-50%,-2px);background:#A5DEB6}
+.construction-game button.lab-exit-complete:active:not(:disabled){transform:translate(-50%,1px)}
+.construction-game.is-complete .lab-legend{display:none}
+.construction-game button{font:inherit;color:var(--fg);cursor:pointer;border:0;border-radius:999px;background:var(--chip);padding:10px 15px;box-shadow:var(--soft);transition:transform .12s,background .12s;line-height:1.4}
+.construction-game button:hover:not(:disabled){transform:translateY(-1px);background:#FFE8B0}
+.construction-game button:active:not(:disabled){transform:translateY(1px)}
+.construction-game button:disabled{opacity:.4;cursor:default;box-shadow:none}
+.construction-game button:focus-visible,.construction-game summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.construction-game b,.construction-game strong,.construction-game h1,.construction-game h2{font-weight:400}
+.construction-game main{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100dvh;overflow:hidden}
+.construction-game .lab-view{position:relative;min-width:0;overflow:hidden;background:#CFEAF6}
+.construction-game #site{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.construction-game aside{padding:22px 20px;background:var(--paper);overflow-y:auto;overscroll-behavior:contain;border-left:2px solid #F3DDB7;scrollbar-width:thin;scrollbar-color:#D9BC8C transparent}
+.construction-game .lab-heading{padding:0 2px 15px;border-bottom:1px dashed #D8C39F}
+.construction-game .lab-badge{font-size:12px;color:var(--sub);letter-spacing:.5px}
+.construction-game h1{font-size:25px;line-height:1.4;margin:8px 0;letter-spacing:-.5px}
+.construction-game h2{font-size:18px;margin:0 0 13px}
+.construction-game p,.construction-game li{font-size:14px;line-height:1.7}
+.construction-game .lab-heading p{font-size:14px;margin:0;color:var(--sub)}
+.construction-game .lab-scene-header{position:absolute;top:16px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none}
+.construction-game .lab-scene-header span,.construction-game .lab-scene-header b{padding:10px 15px;background:#FFFAEAF5;border:1px solid #FFFFFFBB;border-radius:999px;box-shadow:var(--soft);font-size:14px}
+.construction-game .lab-scene-header b{font-variant-numeric:tabular-nums;letter-spacing:1px}
+.construction-game .lab-scene-header>div{display:flex;gap:8px;align-items:center}
+.construction-game #pause{pointer-events:auto;width:36px;height:36px;padding:4px;background:var(--gold);color:white;font-size:18px}
+.construction-game .lab-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.construction-game .lab-modes button{font-size:13px;min-height:40px}
+.construction-game .lab-modes button[aria-pressed=true]{background:var(--green);color:#305A3A}
+.construction-game details{padding:12px 14px;margin:12px 0;background:#FFF3D6;border:1px solid var(--line);border-radius:20px;font-size:13px}
+.construction-game summary{font-size:14px;cursor:pointer;color:var(--fg)}
+.construction-game details ol{padding-left:20px;color:var(--sub)}
+.construction-game .lab-practice{margin:0 0 14px;padding:10px 14px}
+.construction-game .lab-practice summary{font-size:13px}
+.construction-game .lab-practice .lab-modes{margin:10px 0 0}
+.construction-game #finish-preview{grid-column:1/-1}
+.construction-game #stages{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0;list-style:none;margin:14px 0}
+.construction-game #stages li{font-size:12px;text-align:center;line-height:1.5;border-radius:14px;padding:9px 3px;background:#F3EDDC;color:#A48A64}
+.construction-game #stages .active{background:#FFE2A0;color:#7C572C;box-shadow:inset 0 -3px #F2C05E}
+.construction-game #stages .done{background:#DDF1DF;color:#518663}
+.construction-game .lab-task-card{padding:17px;background:#FFFDF4;border:1px solid var(--line);border-radius:24px;box-shadow:var(--soft)}
+.construction-game #stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.construction-game #stats>span{padding:4px 8px;border-left:2px solid #F0DAB6}
+.construction-game #stats small{display:block;color:var(--sub);font-size:12px;margin-bottom:4px}
+.construction-game #stats b{font-size:25px;line-height:1.3}
+.construction-game #stats em{font-size:12px;font-style:normal;color:var(--sub)}
+.construction-game .lab-meter{height:9px;background:#EEE4CD;border-radius:999px;margin:14px 0 0;overflow:hidden}
+.construction-game .lab-meter i{display:block;height:100%;background:var(--green);transition:width .3s}
+.construction-game #objective{font-size:14px;color:var(--sub);margin:14px 0;padding:15px;border:1px solid #EDCEA0;border-radius:20px;background:#FFF3D6}
+.construction-game #objective b,.construction-game #objective span{display:block}
+.construction-game #objective b{font-size:16px;color:var(--fg);margin-bottom:5px}
+.construction-game #lab-checklist{display:flex;justify-content:space-between;gap:6px;list-style:none;margin:12px 0 0;padding:0}
+.construction-game #lab-checklist li{display:flex;align-items:center;gap:4px;font-size:11px;color:#AE9977}
+.construction-game #lab-checklist li>span{display:grid;place-items:center;flex-shrink:0;width:21px;height:21px;border-radius:50%;background:#F0E8D5}
+.construction-game #lab-checklist .current{color:var(--fg)}
+.construction-game #lab-checklist .current>span{background:var(--gold);color:white}
+.construction-game #lab-checklist .done>span{background:#DDF1DF;color:#518663}
+.construction-game #message{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);width:max-content;max-width:86%;padding:12px 20px;border-radius:26px;background:#FFFAEAF5;border:1px solid #E4CFAD;box-shadow:var(--soft);font-size:15px;text-align:center;pointer-events:none}
+.construction-game .lab-legend{position:absolute;bottom:18px;left:18px;right:18px;font-size:12px;text-align:center;background:#FFFAEAEF;border:1px solid #FFFFFFBB;padding:10px;border-radius:999px;pointer-events:none}
+.construction-game #actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:sticky;bottom:0;z-index:4;background:#FFFAEAF5;padding:12px 0;border-top:1px dashed #D8C39F;margin:12px 0}
+.construction-game #actions button{min-height:46px;padding:10px 12px;font-size:14px;background:var(--green);color:#305A3A}
+.construction-game #actions #drop{background:#FFD884;color:#79562E}
+.construction-game .lab-touch{margin:18px 0}
+.construction-game .lab-touch>b{font-size:14px}
+.construction-game .lab-control{display:flex;align-items:center;gap:6px;margin-top:8px}
+.construction-game .lab-control span{width:50px;font-size:12px;color:var(--sub)}
+.construction-game .lab-control button{touch-action:none;padding:8px 12px;font-size:12px;box-shadow:none;border:1px solid var(--line)}
+.construction-game .lab-foot{font-size:11px;color:#A18B6A;line-height:1.7;margin-top:22px}
+.construction-game #manual{position:sticky;top:0;z-index:3;background:#FFF3D6;padding:15px;border:1px solid #E3BD78;border-radius:20px;margin:12px 0;box-shadow:var(--soft)}
+.construction-game #manual-label{font-size:14px}
+.construction-game #manual .lab-meter{height:14px;margin-top:12px}
+.construction-game #manual-progress{transition:none}
+.construction-game #result{margin:14px 0;padding:18px;border:1px solid #E3BD78;border-radius:24px;background:#FFF3D6}
+.construction-game #lab-medal{display:block;color:var(--gold);font-size:32px;letter-spacing:7px;margin-bottom:8px}
+.construction-game #lab-replay{background:var(--green);font-size:14px}
+.construction-game #lab-feedback{position:absolute;top:25%;left:50%;transform:translateX(-50%);display:grid;gap:6px;text-align:center;pointer-events:none;color:#FFF3D6;text-shadow:0 2px 8px #6B4F2E99}
+.construction-game #lab-feedback b{font-size:clamp(30px,4vw,50px);letter-spacing:3px;color:#FFD884}
+.construction-game #lab-feedback small{font-size:14px;letter-spacing:2px}
+.construction-game #lab-feedback span{font-size:15px}
+.construction-game #crane-hud{border:1px solid #A7CCB2;background:#E2F2E5;color:#426C4C;border-radius:24px;padding:16px;margin:12px 0;font-variant-numeric:tabular-nums}
+.construction-game #crane-hud>b{font-size:17px}
+.construction-game #crane-hud p{font-size:13px;margin:9px 0;line-height:1.8}
+.construction-game #crane-hud button{background:#B9DFBF;color:#426C4C;font-size:13px}
+.construction-game #crane-monitor{display:block;width:100%;max-width:360px;height:auto;border:2px solid #AECBB1;border-radius:15px;margin:10px 0}
+.construction-game.crane-driving .lab-view::after{content:'';position:absolute;inset:0;border:5px solid #63896E;border-bottom-width:16px;border-radius:20px 20px 0 0;pointer-events:none}
+.construction-game.crane-driving .lab-scene-header{top:55px;justify-content:flex-end}
+.construction-game.crane-driving .lab-scene-header>span{display:none}
+.construction-game.crane-driving .lab-legend{top:12px;bottom:auto;font-size:12px;padding:8px;background:#E2F2E5F0}
+.construction-game.crane-driving #message{bottom:28px;font-size:13px}
+.construction-game .lab-dialog-backdrop{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(107,79,46,.35);backdrop-filter:blur(4px);padding:24px}
+.construction-game .lab-dialog-backdrop>section{background:var(--paper);border:2px solid #F3DDB7;border-radius:30px;max-width:660px;width:100%;padding:30px;box-shadow:0 16px 50px rgba(107,79,46,.2);max-height:90dvh;overflow:auto}
+.construction-game #lab-dialog-title{font-size:29px;line-height:1.4;margin:12px 0;letter-spacing:-.5px}
+.construction-game #lab-dialog-content>p{font-size:15px;color:var(--sub);line-height:1.8}
+.construction-game .lab-brief-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}
+.construction-game .lab-brief-steps article{padding:16px 13px;border:1px solid #EAD3AC;background:#FFF3D6;border-radius:20px}
+.construction-game .lab-brief-steps article>span{display:block;font-size:12px;color:var(--gold);letter-spacing:1px;margin-bottom:10px}
+.construction-game .lab-brief-steps b{font-size:17px}
+.construction-game .lab-brief-steps p{font-size:13px;line-height:1.8;color:var(--sub);margin-bottom:0}
+.construction-game kbd{display:inline-block;padding:0 5px;background:#FFFDF4;border:1px solid #DBC7A2;border-bottom-width:2px;border-radius:6px;font:inherit;color:var(--fg)}
+.construction-game #lab-dialog-content .lab-dialog-note{font-size:12px;color:var(--sub)}
+.construction-game #lab-dialog-actions{display:flex;gap:10px;margin-top:22px}
+.construction-game #lab-dialog-actions button{flex:1;padding:13px 15px;font-size:16px}
+.construction-game #lab-dialog-actions .lab-primary{background:var(--green);color:#305A3A}
+.construction-game .lab-mastery{margin:14px 0;padding:13px 16px;border:1px solid #EAD3AC;background:#FFF3D6;border-radius:20px}
+.construction-game .lab-mastery b{font-size:16px;color:#8B632E}
+.construction-game .lab-mastery p{font-size:12px;color:var(--sub);margin:5px 0 0}
+@media(max-width:750px){.construction-game main{grid-template-columns:1fr;grid-template-rows:55dvh 45dvh}.construction-game aside{border-left:0;border-top:2px solid #F3DDB7;padding:16px}.construction-game .lab-scene-header{top:12px;left:12px;right:12px}.construction-game .lab-scene-header span,.construction-game .lab-scene-header b{font-size:12px;padding:8px 11px}.construction-game h1{font-size:23px}.construction-game .lab-legend{font-size:11px;left:12px;right:12px;bottom:12px;border-radius:18px}.construction-game #message{font-size:13px;bottom:64px;padding:10px 15px}.construction-game #actions{position:relative;bottom:auto}.construction-game .lab-task-card{padding:14px}.construction-game.crane-driving .lab-legend{font-size:11px}}
+@media(max-width:600px){.construction-game .lab-dialog-backdrop{padding:14px}.construction-game .lab-dialog-backdrop>section{padding:22px}.construction-game #lab-dialog-title{font-size:25px}.construction-game .lab-brief-steps{gap:6px}.construction-game .lab-brief-steps article{padding:12px 9px}.construction-game .lab-brief-steps b{font-size:15px}.construction-game .lab-brief-steps p{font-size:12px}.construction-game #lab-dialog-actions{flex-direction:column}.construction-game #lab-checklist li{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.construction-game *,.construction-game *::before,.construction-game *::after{transition:none!important;scroll-behavior:auto!important}}
+/* 시공 게이지는 패널 스크롤과 관계없이 3D 작업 화면에 고정한다. */
+.construction-game #manual{position:absolute;left:50%;transform:translateX(-50%);top:auto;bottom:18px;width:min(430px,calc(100% - 32px));margin:0;padding:13px 16px;z-index:15;box-shadow:0 6px 24px rgba(107,79,46,.22)}
+.construction-game #manual-label{display:block;font-size:15px;text-align:center}
+.construction-game #manual .lab-meter{height:18px;margin-top:10px;border:2px solid #FFFAEA}
+.construction-game .lab-gauge-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
+.construction-game #manual-hint{font-size:12px;color:var(--sub)}
+.construction-game #lab-strike{padding:8px 15px;font-size:14px;background:var(--green);flex-shrink:0}
+.construction-game #lab-bolts{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.construction-game #lab-bolts span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#EEE4CD;font-size:13px}
+.construction-game #lab-bolts .hit{background:#B9DFBF;color:#305A3A}
+.construction-game #lab-bolts .miss{background:#F3B3A5;color:#8A3E31}
+.construction-game.manual-working .lab-legend{display:none}
+.construction-game.manual-working #message{top:67px;bottom:auto;padding:8px 13px;font-size:12px;max-width:90%}
+@media(max-width:750px){.construction-game #manual{bottom:10px;padding:10px 12px;width:min(410px,calc(100% - 20px))}.construction-game #manual-label{font-size:13px}.construction-game #manual-hint{font-size:11px}.construction-game #lab-strike{font-size:12px;padding:7px 11px}.construction-game #lab-bolts{margin-top:5px}.construction-game.manual-working #message{top:58px;font-size:11px}}
+@media(max-width:750px){.construction-game #manual{padding:8px 12px}.construction-game #manual .lab-meter{height:14px;margin-top:6px}.construction-game #lab-bolts{display:none}.construction-game .lab-gauge-bottom{margin-top:6px}.construction-game.manual-working #message{display:none}}
+.construction-game .lab-work-location{position:absolute;z-index:16;transform:translate(-50%,-100%);padding:8px 13px;background:#FFF3CF;color:#6B4F2E;border:2px solid #E8B44B;border-radius:999px;font-size:13px;line-height:1.35;max-width:calc(100% - 20px);text-align:center;pointer-events:none;box-shadow:0 3px 12px #6b4f2e33}
+.construction-game .lab-work-location::after{content:'';position:absolute;left:calc(50% - 6px);bottom:-8px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #E8B44B}
+.construction-game .lab-work-location.fresh{border-color:#F2A73B;background:#FFE8A0;box-shadow:0 0 0 4px #FFE8A060,0 4px 16px #6b4f2e33}
+.construction-game .lab-material-card{margin:12px 0;padding:12px 15px;border:2px solid #A8D8DF;border-radius:20px;background:#E8F6F6}
+.construction-game .lab-material-card b{font-size:16px;color:#376F7B}
+.construction-game .lab-material-card p{font-size:13px;color:#597F83;margin:4px 0 0}
+.construction-game .lab-supply-label{position:absolute;z-index:17;transform:translate(-50%,-100%);padding:8px 13px;border:2px solid #72CBD8;border-radius:999px;background:#E6F8F9;color:#376F7B;font-size:13px;line-height:1.35;pointer-events:none;white-space:nowrap;box-shadow:0 0 0 3px #A5E8ED60,0 3px 12px #386c7a22}
+.construction-game .lab-supply-label::after{content:'';position:absolute;left:calc(50% - 6px);bottom:-8px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #72CBD8}
+.construction-game .lab-roof-assembly{position:absolute;z-index:22;inset:68px 18px 12px;background:#FFFAEAF5;border:2px solid #D9C9A4;border-radius:24px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 8px 28px #6b4f2e33;overflow:auto}
+.construction-game .lab-roof-assembly header{display:grid;text-align:center;gap:3px}
+.construction-game .lab-roof-assembly header span{font-size:12px;color:#8B784E}
+.construction-game .lab-roof-assembly header b{font-size:22px;color:#6B4F2E}
+.construction-game .lab-roof-assembly p{font-size:12px;margin:0;text-align:center;line-height:1.5}
+.construction-game .lab-roof-assembly svg{display:block;min-height:120px;flex:1;width:100%;touch-action:none;user-select:none}
+.construction-game .lab-roof-assembly [data-panel]{cursor:grab;outline:none}
+.construction-game .lab-roof-assembly [data-panel].selected>path:first-child{stroke:#CD953D;stroke-width:5}
+.construction-game .lab-roof-assembly [data-panel]:focus>path:first-child{stroke:#6B4F2E;stroke-width:5}
+.construction-game .lab-roof-assembly [data-panel].locked{cursor:default;opacity:.8}
+.construction-game .lab-roof-assembly [data-panel].locked{pointer-events:none}
+.construction-game .lab-roof-assembly [data-panel].can-snap>path:first-child{stroke:#4DAD72;stroke-width:6;filter:drop-shadow(0 0 5px #7FCB98)}
+.construction-game .roof-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.construction-game .roof-controls button{padding:7px 11px;font-size:12px;background:#EEE3C6}
+.construction-game .roof-controls button[data-roof=lock]{background:#9BCDAB}
+.construction-game .lab-roof-assembly small{font-size:11px;text-align:center;color:#8B784E}
+@media(max-width:750px){.construction-game .lab-roof-assembly{inset:46px 8px 5px;padding:8px;gap:3px;border-radius:16px}.construction-game .lab-roof-assembly header b{font-size:16px}.construction-game .lab-roof-assembly header span,.construction-game .lab-roof-assembly small{display:none}.construction-game .roof-controls button{font-size:11px;padding:5px 8px}.construction-game .lab-roof-assembly p{font-size:11px}.construction-game .lab-roof-assembly svg{min-height:90px}}
+@media(max-width:750px){.construction-game.roof-assembling main{grid-template-rows:80dvh 20dvh}}

@@ -3,7 +3,7 @@ export const TIER_ACT = { C: 0, B: 5, A: 6 };
 
 const C_GAMES = ['fruit', 'fish', 'chicken', 'bug', 'locks', 'catchball', 'feed', 'karaoke', 'guide', 'parade', 'flight', 'fashion', 'claw', 'homerun', 'conductor', 'kpop', 'factory', 'garden', 'stairs'];
 const B_GAMES = ['soccer', 'soccermulti', 'duckboat', 'duckboatmulti', 'kart'];
-const A_GAMES = ['survival', 'survivalcoop', 'battleroyale'];
+const A_GAMES = ['survival', 'survivalcoop', 'battleroyale', 'construction'];
 
 export const CONTENT_TIERS = Object.freeze({
   ...Object.fromEntries(C_GAMES.map((id) => [id, 'C'])),
