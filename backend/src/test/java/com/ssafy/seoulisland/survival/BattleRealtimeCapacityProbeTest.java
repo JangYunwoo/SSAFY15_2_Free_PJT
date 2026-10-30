@@ -2,13 +2,48 @@ package com.ssafy.seoulisland.survival;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.TextMessage;
 
 class BattleRealtimeCapacityProbeTest {
+    @Test void scenarioBCreatesEightIndependentConnectionsPerRoom() {
+        var service = new BattleService(new BattleStore(null, BattleRealtimeCapacityProbe.JSON), BattleRealtimeCapacityProbe.JSON);
+        var rooms = new ArrayList<BattleMatch>();
+        var sockets = new ArrayList<BattleRealtimeCapacityProbe.Sink>();
+        try {
+            for (int roomIndex = 0; roomIndex < 2; roomIndex++) {
+                var room = new BattleMatch(System.currentTimeMillis(), new Random(910 + roomIndex));
+                service.rooms.put(room.id, room);
+                rooms.add(room);
+                for (int playerIndex = 0; playerIndex < 8; playerIndex++) {
+                    UUID player = UUID.nameUUIDFromBytes(("layout:" + roomIndex + ":" + playerIndex).getBytes(StandardCharsets.UTF_8));
+                    room.join(player, "load-" + playerIndex, BattleCapacityBenchmark.artwork(), null, System.currentTimeMillis());
+                    service.membership.put(player, room.id);
+                    var sink = new BattleRealtimeCapacityProbe.Sink("layout-" + roomIndex + "-" + playerIndex, player);
+                    sockets.add(sink);
+                    service.attach(room.id, new PlayerPrincipal(player, player, "load-" + playerIndex), sink);
+                }
+            }
+
+            var layout = BattleRealtimeCapacityProbe.verifyConnectionLayout(service, rooms, sockets, false);
+
+            assertEquals(2, layout.rooms());
+            assertEquals(8, layout.participantsPerRoom());
+            assertEquals(16, layout.totalConnections());
+            assertTrue(layout.uniqueSessions());
+            assertTrue(layout.uniquePlayers());
+            assertTrue(layout.completeRoomCoverage());
+        } finally {
+            service.close();
+        }
+    }
+
     @Test void acceptsSupportedWorkloadAndRejectsInvalidBounds() {
         assertDoesNotThrow(() -> new BattleRealtimeCapacityProbe.Config(6, 5, 20, false, 910, "mixed"));
         assertThrows(IllegalArgumentException.class, () -> new BattleRealtimeCapacityProbe.Config(0, 5, 20, false, 910, "mixed"));

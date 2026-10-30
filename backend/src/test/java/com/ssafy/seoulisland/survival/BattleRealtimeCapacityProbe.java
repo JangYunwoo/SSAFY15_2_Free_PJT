@@ -32,6 +32,9 @@ public final class BattleRealtimeCapacityProbe {
 
     record Samples(long[] lag, long[] tick, long[] frame, long calls, long wallNanos) {}
 
+    record ConnectionLayout(int rooms, int participantsPerRoom, int totalConnections,
+                            boolean uniqueSessions, boolean uniquePlayers, boolean completeRoomCoverage) {}
+
     record GateInput(double tickP95Ms, double tickP99Ms, double tickOver50Ratio,
                      double scheduledLagP95Ms, double simulationRatio, double stateHz,
                      double maxStateDeliveryGapMs, long connectionTerminations, long serverErrors) {}
@@ -110,6 +113,7 @@ public final class BattleRealtimeCapacityProbe {
                 }
                 rooms.add(room);
             }
+            ConnectionLayout connectionLayout = verifyConnectionLayout(service, rooms, sockets, c.bots);
             awaitWelcome(sockets);
             long seq = loop(service, rooms, c.warmupSeconds, 0, null).calls;
             double[] beforeElapsed = rooms.stream().mapToDouble(r -> r.elapsed).toArray();
@@ -172,7 +176,12 @@ public final class BattleRealtimeCapacityProbe {
             return BattleMatch.map("scope", "Real-clock fixed-rate 50ms loop through receive and tickAt with asynchronous memory sockets; no database or physical network",
                 "comparison", "Separate real-time test; wall-clock inputs vary; no fixed-step outcome hash comparison",
                 "workloadAdjustment", "Harness raises HP and replenishes ammo reserves; production reloads, firing, movement and bots remain active",
+                "scenario", c.bots ? "A_AI_COMBAT" : "B_EIGHT_INDEPENDENT_CONNECTIONS",
                 "rooms", c.rooms, "humansPerRoom", c.bots ? 1 : 8, "botsPerRoom", c.bots ? 7 : 0,
+                "connectionsPerRoom", connectionLayout.participantsPerRoom,
+                "independentConnections", connectionLayout.totalConnections,
+                "uniqueSessionIds", connectionLayout.uniqueSessions, "uniquePlayerIds", connectionLayout.uniquePlayers,
+                "completeRoomConnectionCoverage", connectionLayout.completeRoomCoverage,
                 "warmupSeconds", c.warmupSeconds, "measureSeconds", c.measureSeconds, "seed", c.seed, "layout", c.layout,
                 "wallMs", samples.wallNanos / 1e6, "deliveryWindowMs", c.measureSeconds * 1000L,
                 "scheduledPeriodMs", 50, "expectedScheduledCalls", c.measureSeconds * 20L,
@@ -235,6 +244,27 @@ public final class BattleRealtimeCapacityProbe {
     }
 
     static long shots(List<BattleMatch> rooms) { return rooms.stream().flatMap(r -> r.players.values().stream()).mapToLong(p -> p.telemetry.shotsFired).sum(); }
+    static ConnectionLayout verifyConnectionLayout(BattleService service, List<BattleMatch> rooms, List<Sink> sockets, boolean bots) {
+        int participantsPerRoom = bots ? 1 : 8;
+        int expected = rooms.size() * participantsPerRoom;
+        Set<String> sessionIds = new HashSet<>();
+        Set<UUID> playerIds = new HashSet<>();
+        for (var sink : sockets) {
+            sessionIds.add(sink.id);
+            playerIds.add(sink.player);
+            BattleService.Connection connection = service.connections.get(sink.id);
+            require(connection != null && connection.player().equals(sink.player)
+                && connection.room().players.containsKey(sink.player), "Connection is not attached to its player and room");
+        }
+        boolean uniqueSessions = sessionIds.size() == expected;
+        boolean uniquePlayers = playerIds.size() == expected;
+        boolean completeRoomCoverage = rooms.stream().allMatch(room -> service.connections.values().stream()
+            .filter(connection -> connection.room() == room).count() == participantsPerRoom);
+        require(sockets.size() == expected && service.connections.size() == expected
+            && uniqueSessions && uniquePlayers && completeRoomCoverage, "Independent connection layout is incomplete");
+        return new ConnectionLayout(rooms.size(), participantsPerRoom, expected,
+            uniqueSessions, uniquePlayers, completeRoomCoverage);
+    }
     static GateResult evaluateGates(GateInput value) {
         return new GateResult(value.tickP95Ms < 50, value.tickP99Ms < 75, value.tickOver50Ratio < .01,
             value.scheduledLagP95Ms < 50, value.simulationRatio >= .98, value.stateHz >= 9.5,
