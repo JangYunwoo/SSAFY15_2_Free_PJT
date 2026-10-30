@@ -918,6 +918,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .property-card small { color: var(--sub); font-size: 12px; }
 .property-card .btn { flex: none; }
 .property-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #e9d6c0; font-size: 26px; flex: none; }
+.property-icon img { width: 42px; height: 42px; object-fit: contain; } /* 가구 그림 (논현 가구점 PNG) */
 .shop-head { display: flex; align-items: center; gap: 8px; }
 .shop-head h2 { margin: 0; font-size: 22px; font-weight: var(--weight); flex: 1; }
 .shop-coins { padding: 4px 12px; font-size: 15px; box-shadow: var(--shadow-sm); background: var(--chip); }
@@ -993,6 +994,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .fit-tried li.own small { color: var(--green, #3b9e5a); opacity: 1; }
 .fit-total { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .fit-total em { color: #e8413a; font-style: normal; font-weight: 700; }
+.try-home { display: flex; align-items: center; gap: 6px; } /* 가구점 놓아 보기: 집 고르기 */
+.try-home select { flex: 1; min-width: 0; }
 /* 동글스울 부동산: 분양 목록 */
 .realty-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .realty-row { display: flex; align-items: center; gap: 10px; border-radius: 18px; background: var(--chip); padding: 10px 12px; box-shadow: var(--shadow-md); }

@@ -12,6 +12,7 @@ import { box } from './world.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
+import { wallGap, seatsOf, WALL_REACH } from './furnitureMount.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
@@ -22,6 +23,7 @@ import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
 import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
+import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -163,6 +165,7 @@ export class Interior {
 
   setEditMode(enabled) {
     if (enabled && !this.canEdit) return;
+    if (enabled && this.homeSeat) this.standSeat(); // 꾸미기를 켜면 앉은 자리에서 일어남
     if (enabled && !this.editMode) {
       this.editFocus = { x: 0, z: 0 };
       this.editBasePos = this.camPos?.clone();
@@ -303,14 +306,16 @@ export class Interior {
       this.rect(x - 0.55, x + 0.55, -0.6, 0.95);
     }
     // 화분 (입구 앞 통로는 비워 둠: 들어오자마자 막히지 않게)
-    const p = makeFurniture(ITEMS.plant_pot); p.position.set(3.9, 0, 2.7); S.add(p);
+    const p = makeFurniture(ITEMS.cherry_blossom_vase); p.position.set(3.9, 0, 2.7); S.add(p);
   }
   build_salon() {
     const S = this.scene;
     for (const sx of [-1, 1]) {
       const x = sx * 3.0;
       // 미용 의자 + 큰 거울 + 드라이어
-      const ch = makeFurniture({ style: 'chair', colors: ['#c3a6ff'], size: [0.7, 0.7] }); ch.position.set(x, 0, -0.6); ch.rotation.y = Math.PI; S.add(ch);
+      const ch = new THREE.Group(); ch.position.set(x, 0, -0.6); ch.rotation.y = Math.PI; S.add(ch);
+      box(0.62, 0.1, 0.62, '#c3a6ff', 0, 0.48, 0, ch); box(0.62, 0.62, 0.1, '#c3a6ff', 0, 0.82, -0.26, ch);
+      for (const [dx, dz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) box(0.08, 0.46, 0.08, '#a8743f', dx, 0.23, dz, ch);
       box(1.2, 1.6, 0.08, '#ffffff', x, 1.5, -HALF_Z - 0.12, S); box(1.05, 1.45, 0.06, '#e6f6ff', x, 1.5, -HALF_Z - 0.06, S);
       box(0.6, 0.06, 0.4, '#e9b98f', x, 1.0, -HALF_Z + 0.15, S);
       this.rect(x - 0.4, x + 0.4, -1.0, -0.2);
@@ -377,17 +382,19 @@ export class Interior {
     this.rect(3.35, 4.2, 1.95, 2.85);
   }
   build_furniture() {
-    const S = this.scene, list = Object.values(ITEMS).filter((it) => it.kind === 'furniture' && !it.flat);
-    // 진열: 양옆에 가구들
+    const S = this.scene;
+    // 진열: 양옆 벽에 논현 가구 (바닥 가구만 · 0.8배) · 가운데 앞 둘
+    const shown = ['darkwood_wardrobe', 'cream_sofa', 'lily_flower_stand', 'white_system_kitchen', 'iron_wood_bench', 'shell_fountain', 'log_armchair', 'oak_barrel'];
     const slots = [[-3.4, -1.2], [-3.4, 0.6], [-3.4, 2.2], [3.4, -1.2], [3.4, 0.6], [3.4, 2.2], [-1.6, 1.2], [1.6, 1.2]];
     slots.forEach(([x, z], i) => {
-      const it = list[i % list.length], g = makeFurniture(it);
+      const it = ITEMS[shown[i]], g = makeFurniture(it);
       g.position.set(x, 0, z); g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; if (Math.abs(x) < 2) g.rotation.y = 0;
       g.scale.setScalar(0.8); S.add(g);
       const [w, d] = it.size || [1, 1], hw = Math.max(w, d) * 0.4;
       this.rect(x - hw, x + hw, z - hw, z + hw);
     });
-    const rug = makeFurniture(ITEMS.rug_round); rug.position.set(0, 0, 0.3); S.add(rug);
+    // 천장에 행잉 화분 둘 (걷기는 막지 않음)
+    for (const x of [-1.6, 1.6]) { const g = makeFurniture(ITEMS.hanging_macrame_planter); g.position.set(x, 0, -0.4); S.add(g); }
   }
   build_home(owner) {
     const S = this.scene;
@@ -402,7 +409,7 @@ export class Interior {
     box(0.02, 1.9, 0.02, '#a8743f', cx, 1.05, cz + 0.36, S);
     for (const sx of [-0.12, 0.12]) box(0.05, 0.3, 0.05, '#ffd166', cx + sx, 1.1, cz + 0.38, S);
     this.rect(cx - 0.75, cx + 0.75, -this.halfZ, cz + 0.4);
-    // 남의 집(친구 집 · 모델하우스)은 옷장을 열 수 없음 — 내 집에서만 E 지점
+    // 남의 집(친구 집)은 옷장을 열 수 없음 — 내 집에서만 E 지점
     if (this.canEdit) this.spots.push({ kind: 'closet', x: cx, z: cz + 0.9, r: 1.2, label: '옷장 열기 (옷 갈아입기)' });
     this.furnRoot = new THREE.Group(); S.add(this.furnRoot);
   }
@@ -412,14 +419,28 @@ export class Interior {
     this.furnRoot.clear();
     this.furn = this.layout.map((h) => {
       const it = ITEMS[h.itemId]; if (!it) return null;
-      const g = makeFurniture(it); g.position.set(h.x + this.floorX(h.floor), 0, h.z); g.rotation.y = (h.rot || 0) * Math.PI / 2;
+      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor);
       this.furnRoot.add(g);
       return { h, g, it };
     }).filter(Boolean);
   }
+  // 가구 모형 놓기: 칸 가운데 · 방향 · 벽걸이는 등 뒤 벽까지 밀어 붙임 (반 칸 격자라 저장 자리는 벽에서 조금 떨어짐)
+  placeModel(g, it, x, z, rot, floor = 0, y = 0) {
+    // 벽에 닿을 만큼 가까울 때만 밀어 붙임 (먼 곳이면 방 가운데 떠 있어 벽에 대야 한다는 걸 보임)
+    const a = rot * Math.PI / 2, g0 = wallGap(it, x, z, rot, this.wallEdges()), gap = g0 <= WALL_REACH + 0.2 + 1e-6 ? g0 : 0;
+    g.position.set(x + this.floorX(floor) - Math.sin(a) * gap, y, z - Math.cos(a) * gap);
+    g.rotation.y = a;
+  }
+  // 벽 안쪽 면 (층 가운데 기준 · 바닥 끝과 같음: 벽 두께 0.3 이 바닥 끝 0.2 밖에서 시작)
+  wallEdges() { return { minX: -this.halfX - 0.2, maxX: this.halfX + 0.2, minZ: -this.halfZ - 0.2, maxZ: this.halfZ + 0.2 }; }
+  // 앉을 수 있는 자리 (방 좌표 · 지금 층): 소파 · 의자 · 벤치 (items.json seats)
+  seatSpots() {
+    return this.furn.filter((f) => f.it.seats && (f.h.floor || 0) === this.floor)
+      .flatMap((f) => seatsOf(f.it, f.h.x + this.floorX(f.h.floor), f.h.z, f.h.rot || 0).map((seat) => ({ ...seat, f })));
+  }
   furnColliders() {
     if (this.kind !== 'home') return [];
-    return this.furn.filter((f) => !f.it.flat).map(({ h, it }) => {
+    return this.furn.filter((f) => !f.it.flat && !f.it.mount).map(({ h, it }) => {
       const [w, d] = it.size || [1, 1], rot = (h.rot || 0) % 2, hw = (rot ? d : w) / 2 * 0.9, hd = (rot ? w : d) / 2 * 0.9, x = h.x + this.floorX(h.floor);
       return { x0: x - hw, x1: x + hw, z0: h.z - hd, z1: h.z + hd };
     });
@@ -430,7 +451,7 @@ export class Interior {
     if (this.placing) this.cancelPlacing();
     const rot = from?.rot || 0;
     const center = this.propertyId
-      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? 0, rot, this.floorLayout(), this.placementLimits)
+      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? (it.mount === 'wall' ? -this.halfZ : 0), rot, this.floorLayout(), this.placementLimits) // 벽걸이는 뒷벽에서 시작
       : { x: 0, z: 0 };
     if (!center) return false;
     const real = makeFurniture(it), ghost = ghostOf(real);
@@ -477,7 +498,8 @@ export class Interior {
   }
   async confirmPlacing() {
     const p = this.placing; if (!p || this.placementSaving) return false;
-    const x = p.ghost.position.x - this.ox, z = p.ghost.position.z;
+    // 칸 가운데 (placing.x · z): 그린 자리(ghost)는 벽걸이면 벽까지 밀려 있어 저장할 자리가 아님
+    const x = p.x, z = p.z;
     const grid = this.propertyId ? 100 : 2;
     const next = { itemId: p.it.id, x: Math.round(x * grid) / grid, z: Math.round(z * grid) / grid, rot: p.rot, ...(this.floor ? { floor: this.floor } : {}) };
     {
@@ -577,8 +599,36 @@ export class Interior {
     if (this.canWalk(p.x, p.z + dz)) p.z += dz;
   }
 
-  // 매 프레임 몸 움직임 (앉는 자리가 있는 실내는 바꿔 씀)
-  animatePlayer(dt, t, moving) { this.avatar.animate(dt, t, { moving, yaw: this.yaw, fidget: true }); }
+  // 매 프레임 몸 움직임 (앉는 자리가 있는 실내는 바꿔 씀) · 내 집 소파 · 의자 · 벤치에 앉았으면 다리를 접음
+  animatePlayer(dt, t, moving) {
+    this.avatar.animate(dt, t, { moving, yaw: this.yaw, fidget: !this.homeSeat });
+    if (this.kind === 'home') this.avatar.seatPose(dt, !!this.homeSeat);
+  }
+
+  // 내 집 가구에 앉기 (가까이 가서 E): 서 있을 때 엉덩이 높이를 재 두고 좌석 윗면(seatH)에 엉덩이가 닿게 · 가구 정면을 봄
+  sitSeat(seat) {
+    if (!this.homeSeat) {
+      const p = this.player.position;
+      this.seatFrom = this.seatSlide ? [this.seatSlide.x1, this.seatSlide.z1] : [p.x, p.z]; // 앉기 전 서 있던 자리 (일어서면 먼저 그리로)
+      this.seatSlide = null;
+      this.seatDrop = this.avatar.seatDrop();
+    }
+    this.homeSeat = { x: seat.x, z: seat.z, yaw: seat.yaw, seatH: seat.seatH };
+    this.yaw = this.player.rotation.y = seat.yaw;
+  }
+  // 일어나기: 앉기 전 자리 → 가구 앞 → 왼쪽 → 오른쪽 중 처음으로 빈 곳으로 짧게 미끄러져 섬 (seatStand.js) · people: 같은 방 다른 주민 [[x, z]]
+  standSeat(people = []) {
+    const s = this.homeSeat;
+    if (!s) return;
+    const seat = [s.x, s.z];
+    const [x1, z1] = pickStandSpot({ seat, away: seatAway(seat, s.yaw), saved: this.seatFrom },
+      (x, z) => this.canWalk(x, z) && !people.some(([px, pz]) => Math.hypot(px - x, pz - z) < PERSON_CLEAR));
+    this.seatSlide = { x0: s.x, z0: s.z, x1, z1, t: 0 };
+    if (Math.hypot(x1 - s.x, z1 - s.z) > 0.05) this.yaw = this.player.rotation.y = Math.atan2(x1 - s.x, z1 - s.z);
+    this.player.position.y = 0;
+    this.homeSeat = null;
+    this.seatFrom = null;
+  }
 
   // 거울 보며 캐릭터 돌리기 (mirrorSpin.js): 끄는 동안 손을 따라 돌고 놓으면 부드럽게 멈춤 · 정면 버튼
   spinMirror(dx, dt) { spinMirror(this.mirror, dx, dt); }
@@ -590,6 +640,14 @@ export class Interior {
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
   update(dt, t, keys, busy, mirror = null, stick = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
+    const seat = this.homeSeat, slide = !seat && this.seatSlide;
+    if (seat) this.player.position.set(seat.x, (seat.seatH - this.seatDrop) * (this.avatar.seatW || 0), seat.z); // 엉덩이가 좌석 윗면에
+    if (slide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이엔 걷지 않음)
+      const step = slideStep(slide, dt);
+      this.player.position.set(step.x, 0, step.z);
+      if (step.done) this.seatSlide = null;
+    }
+    busy = busy || !!seat || !!slide;
     let f = 0, r = 0, push = 1;
     if (!busy && !this.saving) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -631,8 +689,8 @@ export class Interior {
       const g = this.placing.ghost;
       const gx = this.editMode && this.propertyId ? this.placing.x + this.ox : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, this.ox - this.halfX + 0.5, this.ox + this.halfX - 0.5);
       const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -this.halfZ + 0.5, this.halfZ - 0.6);
-      g.position.set(gx, 0.02 + Math.sin(t * 5) * 0.03, gz);
-      g.rotation.y = this.placing.rot * Math.PI / 2;
+      if (!(this.editMode && this.propertyId)) { this.placing.x = gx - this.ox; this.placing.z = gz; } // 기존 내 집: 캐릭터 앞 칸
+      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, 0.02 + Math.sin(t * 5) * 0.03);
     }
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게
@@ -641,9 +699,15 @@ export class Interior {
     if (this.editMode && this.kind === 'home') {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const height = Math.max(9, (this.halfZ * 2 + 0.5) / (2 * Math.tan(halfFov)),
-        (this.halfX * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5;
-      wantPos = _camPos.set(this.editFocus.x + this.ox, height, this.editFocus.z);
-      wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z);
+        (this.halfX * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5 * (this.editZoom || 1); // editZoom: 가구점 놓아 보기는 더 가까이
+      if (this.editAngle) { // editAngle: 위가 아니라 앞 위에서 비스듬히 (가구점 놓아 보기 · 내려다보는 각도 rad) · 뒷벽 가구가 보이게 조금 안쪽을 봄
+        const a = this.editAngle, aim = -this.halfZ * 0.15;
+        wantPos = _camPos.set(this.editFocus.x + this.ox, height * Math.sin(a), this.editFocus.z + aim + height * Math.cos(a));
+        wantLook = _camLook.set(this.editFocus.x + this.ox, 0.4, this.editFocus.z + aim);
+      } else {
+        wantPos = _camPos.set(this.editFocus.x + this.ox, height, this.editFocus.z);
+        wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z);
+      }
     } else if (mirror) {
       const a = freeArea(), face = mirror === 'face', asp = this.camera.aspect;
       const size = face ? 1.2 : 2.1, focusY = face ? 1.45 : 0.95, fill = 0.65; // 머리+모자 / 온몸 (m)
@@ -688,10 +752,10 @@ export class Interior {
       this.camPos.lerp(wantPos, k);
       this.camLook.lerp(wantLook, k);
     }
-    this.editBlend = THREE.MathUtils.clamp(this.editBlend + (topDown ? 1 : -1) * dt * 2.5, 0, 1);
+    this.editBlend = THREE.MathUtils.clamp(this.editBlend + (topDown && !this.editAngle ? 1 : -1) * dt * 2.5, 0, 1); // 비스듬한 시점은 화면 위 = 하늘 그대로
     const blend = this.editBlend * this.editBlend * (3 - 2 * this.editBlend);
     this.camera.up.set(0, 1 - blend, -blend).normalize();
-    if (topDown && this.editBlend === 1 && this.editBasePos.distanceToSquared(wantPos) < 0.0001) {
+    if (topDown && (this.editBlend === 1 || this.editAngle) && this.editBasePos.distanceToSquared(wantPos) < 0.0001) {
       this.editBasePos.copy(wantPos);
       this.editBaseLook.copy(wantLook);
       this.camPos.copy(wantPos);
@@ -709,9 +773,17 @@ export class Interior {
     if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.view?.see(dt, this.camPos, p, camMode !== 'edit' && camMode !== 'mirror', camMode !== 'edit');
 
+    if (seat && !this.editMode) return { kind: 'leaveSeat', x: seat.x, z: seat.z, r: 1, label: '일어나기' };
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
     for (const s of this.spots) { const d = Math.hypot(s.x - p.x, (s.y || 0) - p.y, s.z - p.z); if (d < s.r && d < bd) { bd = d; best = s; } }
+    // 내 집 소파 · 의자 · 벤치: 가까운 빈 자리에 앉기 (놓는 중이 아닐 때)
+    if (this.kind === 'home' && !this.placing) {
+      for (const st of this.seatSpots()) {
+        const d = Math.hypot(st.x - p.x, st.z - p.z);
+        if (d < 0.95 && d < bd) { bd = d; best = { kind: 'seat', seat: st, x: st.x, z: st.z, label: `${st.f.it.name}에 앉기` }; }
+      }
+    }
     if (!best && this.kind === 'home' && !this.placing && !this.propertyId) {
       for (const fu of this.furn) {
         const d = Math.hypot(fu.h.x - p.x, fu.h.z - p.z);

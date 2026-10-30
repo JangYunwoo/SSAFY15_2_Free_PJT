@@ -1435,14 +1435,25 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
     }
 
-    /** 단짝 선물 이름 (shared/customization.json 가구) */
+    /** 단짝 선물 이름 (shared/customization.json 가구 · npc/requests.json gift) */
     static String giftName(String item) {
         return switch (item) {
-            case "chair_wood" -> "나무 의자";
-            case "table_round" -> "동그란 탁자";
-            case "lamp_floor" -> "스탠드 조명";
-            case "sofa_mint" -> "민트 소파";
-            case "bed_pink" -> "분홍 침대";
+            case "iron_wood_bench" -> "철제 원목 벤치";
+            case "darkwood_bureau" -> "다크우드 뷰로 책상";
+            case "wood_iron_wagon" -> "원목 철제 왜건";
+            case "birch_stump_stool" -> "자작나무 그루터기 스툴";
+            case "cream_sofa" -> "크림 2인 소파";
+            case "mushroom_stump" -> "버섯 그루터기";
+            case "lily_flower_stand" -> "백합 플라워 스탠드";
+            case "wood_iron_drawers" -> "원목 철제 서랍장";
+            case "white_button_bench" -> "화이트 버튼 벤치";
+            case "oak_barrel" -> "오크통";
+            case "fruit_drink_jar" -> "과일 음료 유리병";
+            case "tourist_binoculars" -> "관광 쌍안경";
+            case "white_office_desk" -> "화이트 사무용 책상";
+            case "wood_full_mirror" -> "원목 전신거울";
+            case "glass_terrarium" -> "유리 테라리움";
+            case "log_armchair" -> "통나무 암체어";
             default -> item;
         };
     }

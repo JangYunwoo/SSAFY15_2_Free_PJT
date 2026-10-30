@@ -349,17 +349,17 @@ class PropertyEconomyPostgresTest {
     @Test void sale_keeps_bought_furniture_and_drops_presence_and_layout() throws Exception {
         User u = new User(); u.coins(10_000);
         UUID p = parcel("SMALL_GARAGE", 1000);
-        db.sql("UPDATE property_parcels SET furniture_allowance='{\"chair_wood\":1}'::jsonb WHERE id=?").param(p).update();
+        db.sql("UPDATE property_parcels SET furniture_allowance='{\"birch_stump_stool\":1}'::jsonb WHERE id=?").param(p).update();
         var bought = u.buy(p, 201);
         UUID house = UUID.fromString(bought.path("propertyId").asText());
         String space = bought.path("spaceId").asText();
-        u.call("POST", "/furniture/plant_pot/purchase", key(), null, 201);
+        u.call("POST", "/furniture/glass_terrarium/purchase", key(), null, 201);
         u.call("POST", "/spaces/" + space + "/enter", null, Map.of("returnPosition", Map.of("x", 1, "z", 2, "ry", 0)), 200);
-        u.call("PUT", "/spaces/" + space + "/placements", null, Map.of("layoutVersion", 0, "items", List.of(Map.of("itemId", "chair_wood", "x", 0, "z", 0, "rot", 0))), 200);
+        u.call("PUT", "/spaces/" + space + "/placements", null, Map.of("layoutVersion", 0, "items", List.of(Map.of("itemId", "birch_stump_stool", "x", 0, "z", 0, "rot", 0))), 200);
         u.sell(house, key(), 200);
         assertThat(count("SELECT count(*) FROM placed_assets WHERE space_id=?::uuid", space)).isZero();
         assertThat(count("SELECT count(*) FROM player_space_presence WHERE player_id=?", u.player)).isZero();
-        assertThat(count("SELECT count(*) FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id WHERE s.player_id=? AND d.code='MVP5_FURNITURE_plant_pot' AND s.quantity=1", u.player)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id WHERE s.player_id=? AND d.code='MVP5_FURNITURE_glass_terrarium' AND s.quantity=1", u.player)).isEqualTo(1);
     }
 
     @Test void sale_races_with_claiming() throws Exception {

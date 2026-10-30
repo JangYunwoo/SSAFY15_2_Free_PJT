@@ -168,7 +168,7 @@ class HomeSitePostgresTest {
     UUID space(UUID home) { return db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(home).query(UUID.class).single(); }
     String layout(Who w, UUID home, double x, double z, int floor) {
         long version = db.sql("SELECT layout_version FROM space_instances WHERE property_asset_id=?").param(home).query(Long.class).single();
-        return code(() -> properties.saveLayout(w.account, space(home), version, List.of(new PropertyService.Placement("chair_wood", x, z, 0, floor))));
+        return code(() -> properties.saveLayout(w.account, space(home), version, List.of(new PropertyService.Placement("birch_stump_stool", x, z, 0, floor))));
     }
     String expand(Who w, UUID home, int level) { return code(() -> homes.expand(w.account, home, level, UUID.randomUUID().toString())); }
 
@@ -267,7 +267,7 @@ class HomeSitePostgresTest {
         db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'PROPERTY',?,'ACTIVE')").params(asset, w.player).update();
         db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES(?,?,'STUDIO',3400,now())").params(asset, parcel).update();
         db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space, asset).update();
-        db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z) VALUES(?,?,'chair_wood',0,0)").params(UUID.randomUUID(), space).update();
+        db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z) VALUES(?,?,'birch_stump_stool',0,0)").params(UUID.randomUUID(), space).update();
         db.sql("INSERT INTO player_space_presence(player_id,space_id,return_position) VALUES(?,?,'{\"x\":7,\"z\":8,\"ry\":0}'::jsonb)").params(guest.player, space).update();
         String migration;
         try (var in = getClass().getResourceAsStream("/db/migration/V20261026072951__retire_songpa_houses.sql")) {
