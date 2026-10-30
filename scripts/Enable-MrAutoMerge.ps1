@@ -16,7 +16,14 @@ $mr = (& glab @mrArgs | ConvertFrom-Json)
 $project = (& glab repo view --output json | ConvertFrom-Json)
 $pipelineStatus = $mr.head_pipeline.status
 
-if ($pipelineStatus -notin @("pending", "running", "success")) {
+# Draft MRs get no pipeline, and marking one ready does not start one, so start it here.
+if (-not $mr.head_pipeline -and -not $mr.draft) {
+    $created = (& glab api -X POST "projects/$($project.id)/merge_requests/$($mr.iid)/pipelines" | ConvertFrom-Json)
+    Write-Output "Started pipeline $($created.id) for MR !$($mr.iid)."
+    $pipelineStatus = $created.status
+}
+
+if ($pipelineStatus -notin @("created", "pending", "running", "success")) {
     throw "Refusing auto-merge: MR !$($mr.iid) pipeline status is '$pipelineStatus'."
 }
 

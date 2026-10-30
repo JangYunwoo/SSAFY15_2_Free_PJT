@@ -20,7 +20,7 @@ Selection rules (do not widen unknown changes to the full suite):
 - Frontend: tests whose relative import graph reaches a changed file, including `shared/` and `assets/`. Unknown or unreferenced changes select nothing.
 - Selector scripts and CI config (`.gitlab-ci.yml`, `.gitlab/ci/`) run only the selector self-tests (`scripts/test-backend-test-plan.sh`, `frontend/tests/test-selection.test.js`).
 
-CI notes: MR pipelines run main's `.gitlab/ci/pipeline.yml` unless the MR edits CI config, so new CI scripts must be guarded with `[ -f ... ]` for older branches. A job that already passed on identical inputs (Git tree of its paths, diff base, test mode) is skipped by `scripts/ci-pass-cache.sh`; bump `PASS_CACHE_VERSION` when test commands or criteria change.
+CI notes: Draft MRs get no pipeline; after marking ready, the auto-merge helper starts one. MR pipelines run main's `.gitlab/ci/pipeline.yml` unless the MR edits CI config, so new CI scripts must be guarded with `[ -f ... ]` for older branches. A job that already passed on identical inputs (Git tree of its paths, diff base, test mode) is skipped by `scripts/ci-pass-cache.sh`; bump `PASS_CACHE_VERSION` when test commands or criteria change.
 - Full suite only for build dependencies (`backend/build.gradle`, `settings.gradle`, `gradle.properties`, Gradle wrapper, `frontend/package.json`, `package-lock.json`) or a missing diff base.
 
 Add regression tests for new behavior and both sides of new branches. A passing narrow suite does not authorize ignoring a known failure. Use the `full-tests` MR label when broad integration risk warrants every suite.
