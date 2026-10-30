@@ -5,7 +5,6 @@ stages: [verify]
 walking-inspect:
   stage: verify
   tags: [ec2-deploy]
-  resource_group: production
   variables:
     GIT_STRATEGY: none
   script:
