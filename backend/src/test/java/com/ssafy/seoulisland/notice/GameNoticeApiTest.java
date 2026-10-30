@@ -247,9 +247,9 @@ class GameNoticeApiTest {
                 + " ORDER BY building_code LIMIT 1", String.class);
         jdbc.update("""
             INSERT INTO property_parcels (id, parcel_code, name, district, property_type, property_class, base_price, sale_status, furniture_allowance,
-                sort_order, development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description, starter_layout)
+                sort_order, development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description)
             SELECT gen_random_uuid(), building_code || '-9901', name, district, property_type, property_class, base_price, 'AVAILABLE', furniture_allowance,
-                sort_order, development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, '9901호', description, starter_layout
+                sort_order, development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, '9901호', description
               FROM property_parcels WHERE building_code = ? LIMIT 1
             """, building);
         assertThat(newItems.check()).extracting(NewShopItemsNotice.Item::source).doesNotContain("property");

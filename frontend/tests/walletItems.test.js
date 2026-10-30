@@ -13,7 +13,8 @@ test('farm seeds and crops in the bag show their names and pictures, not the raw
 
 test('clothes, furniture and clinic face parts get a picture by their style or part', () => {
   assert.deepEqual(itemInfo({ itemCode: 'overalls_denim', quantity: 1 }), { name: '청멜빵', icon: '👖' });
-  assert.equal(itemInfo({ itemCode: 'sofa_mint', quantity: 1 }).icon, '🛋️');
+  assert.deepEqual(itemInfo({ itemCode: 'cream_sofa', quantity: 1 }), { name: '크림 2인 소파', icon: '🛋️' }); // 가구는 style 그림이 없으면 종류 그림
+  assert.equal(itemInfo({ itemCode: 'racing_trophy', quantity: 1 }).icon, '🏆');
   assert.equal(itemInfo({ itemCode: 'nose_heart', quantity: 1 }).icon, '👃');
   assert.equal(itemInfo({ itemCode: 'hair_long', quantity: 1 }).icon, '💇');
 });

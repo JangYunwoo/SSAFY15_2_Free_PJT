@@ -1,0 +1,8 @@
+// 논현 가구점 가구 모형 모음: style → (g, item) 로 g 에 모형을 붙임 (shared/items.json style)
+import { STORAGE_MODELS } from './storage.js';
+import { SEATING_MODELS } from './seating.js';
+import { LIVING_MODELS } from './living.js';
+import { PLANT_MODELS } from './plants.js';
+import { PROP_MODELS } from './props.js';
+
+export const FURNITURE_MODELS = { ...STORAGE_MODELS, ...SEATING_MODELS, ...LIVING_MODELS, ...PLANT_MODELS, ...PROP_MODELS };

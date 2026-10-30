@@ -86,7 +86,7 @@ class LoanPostgresTest {
     UUID parcel(long price) {
         UUID id = UUID.randomUUID();
         db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,furniture_allowance,sort_order) VALUES(?,?,?,?,'STUDIO','SMALL_GARAGE',?,CAST(? AS jsonb),1000)")
-                .params(id, "L-" + id.toString().substring(0, 8), "대출 테스트 " + id.toString().substring(0, 4), "종로구", price, "{\"chair_wood\":1}").update();
+                .params(id, "L-" + id.toString().substring(0, 8), "대출 테스트 " + id.toString().substring(0, 4), "종로구", price, "{\"birch_stump_stool\":1}").update();
         return id;
     }
 
@@ -171,7 +171,7 @@ class LoanPostgresTest {
         UUID house = UUID.fromString(bought.path("propertyId").asText());
         UUID space = UUID.fromString(bought.path("spaceId").asText());
         u.call("PUT", "/spaces/" + space + "/placements", "layout", Map.of("layoutVersion", 0, "items",
-                java.util.List.of(Map.of("itemId", "chair_wood", "x", 0, "z", 0, "rot", 0))), 200);
+                java.util.List.of(Map.of("itemId", "birch_stump_stool", "x", 0, "z", 0, "rot", 0))), 200);
 
         // 기한이 지남 (유예 기간 안)
         db.sql("UPDATE loans SET created_at=now()-interval '15 days', accrued_until=now()-interval '15 days', due_at=now()-interval '1 day', foreclose_at=now()+interval '6 days' WHERE id=?::uuid")

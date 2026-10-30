@@ -128,7 +128,7 @@ export default function MarketBooth({ engine, player, booth, merchant }) {
           {data.fishSale && <p className="fish-market-limit">{fishSaleLimitText(data.fishSale)}</p>}
           <div className="booth-total">
             <span>합계 <b>{total.toLocaleString()}냥</b></span>
-            <button type="button" className="btn green" disabled={busy || total <= 0} onClick={() => sell(false)}>{busy ? '파는 중…' : '팔기'}</button>
+            <button type="button" className="btn green" disabled={busy || total <= 0} onClick={() => sell(false)}>{busy ? '판매 중…' : '판매'}</button>
           </div>
           {!confirmAll
             ? <button type="button" className="btn booth-all" disabled={busy} onClick={() => setConfirmAll(true)}>전부 팔기 · {allTotal.toLocaleString()}냥</button>

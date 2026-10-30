@@ -5,6 +5,7 @@ import { MainStory, mainStory, farmingGuide } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+const storyCardSource = readFileSync(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
 
 const snapshot = {
   enabled: true,
@@ -402,8 +403,8 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '레미 벽 낙서', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
-    2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
-    3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
+    2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매'],
+    3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료', '오리배 한 판'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
@@ -538,6 +539,25 @@ test('fishing step teaches casting first, then routes to Noryangjin once a fish 
   assert.match(story.presentation().speech, /서울 상경은 끝났어! 첫 번째 보물 「광화문 현판 조각」/);
   assert.match(engineSource, /mainStory\.noteFishCaught\(\)/);
   assert.match(engineSource, /kind === 'fishing_spot'/);
+  assert.match(storyCardSource, /TRY_FISHING: mainStory\.fishCaught \? 'fishing' : 'fishing_spot'/);
+  assert.match(storyCardSource, /mainStory\.fishCaught \? '노량진으로 길 안내'/);
+});
+
+test('harvest and crop sale finish livelihood before the first-car chapter begins', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'FARM_HARVEST', completedSteps: [] };
+  assert.deepEqual(mainStory.mission().checklist.slice(-2).map(({ code, label }) => ({ code, label })), [
+    { code: 'FARM_HARVEST', label: '보리와 첫 수확' },
+    { code: 'SELL_AT_BOOTH', label: '농부의마켓 판매' },
+  ]);
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
+  assert.equal(mainStory.mission().checklist[0].code, 'COMPLETE_WALKING_CHALLENGE');
+});
+
+test('Seoul-arrival completion explicitly announces auto-move unlock', () => {
+  mainStory.adopt({ ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', pendingCompletionChapters: [1], completedSteps: [] });
+  const celebration = mainStory.get().celebration;
+  assert.match(celebration.phone.join(' '), /자동이동이 해금됐어/);
+  assert.ok(celebration.unlocks.some((item) => item.startsWith('자동이동')));
 });
 
 test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the celebration and dialogue', async () => {

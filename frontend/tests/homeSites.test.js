@@ -159,12 +159,12 @@ test('넓히기 단계: 1단계 방은 예전 서버 좌표 제한 그대로 · 
     assert.equal(b.floors, b.level >= 4 ? 2 : 1);
   }
   assert.equal(homeLevel(0).level, 1); assert.equal(homeLevel(9).level, 5);
-  assert.equal(placementError('chair_wood', 4.5, 0, 0, [], homeRoom(1, 0)), '집 밖에는 놓을 수 없어요');
-  assert.equal(placementError('chair_wood', 4.5, 0, 0, [], homeRoom(2, 0)), null, '넓힌 방');
-  assert.equal(placementError('chair_wood', 5.4, -4.0, 0, [], homeRoom(4, 0)), '계단을 막을 수 없어요');
-  assert.equal(placementError('chair_wood', 5.4, -4.0, 0, [], homeRoom(4, 1)), '계단 구멍 위에는 놓을 수 없어요');
-  assert.equal(placementError('chair_wood', 0, 4.0, 0, [], homeRoom(4, 1)), null, '2층은 문 앞 통로가 없음');
-  assert.equal(placementError('chair_wood', 0, 4.0, 0, [], homeRoom(4, 0)), '출입 통로를 막을 수 없어요');
+  assert.equal(placementError('birch_stump_stool', 4.5, 0, 0, [], homeRoom(1, 0)), '집 밖에는 놓을 수 없어요');
+  assert.equal(placementError('birch_stump_stool', 4.5, 0, 0, [], homeRoom(2, 0)), null, '넓힌 방');
+  assert.equal(placementError('birch_stump_stool', 5.4, -4.0, 0, [], homeRoom(4, 0)), '계단을 막을 수 없어요');
+  assert.equal(placementError('birch_stump_stool', 5.4, -4.0, 0, [], homeRoom(4, 1)), '계단 구멍 위에는 놓을 수 없어요');
+  assert.equal(placementError('birch_stump_stool', 0, 4.0, 0, [], homeRoom(4, 1)), null, '2층은 문 앞 통로가 없음');
+  assert.equal(placementError('birch_stump_stool', 0, 4.0, 0, [], homeRoom(4, 0)), '출입 통로를 막을 수 없어요');
 });
 
 test('집 색: 정해 둔 색 id 또는 직접 고른 아무 색 (#rrggbb 소문자 — 서버 HomeSiteRules.validLook 과 같음)', () => {

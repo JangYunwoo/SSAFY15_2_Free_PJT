@@ -44,4 +44,28 @@ class BattleRealtimeCapacityProbeTest {
         sink.close();
         assertThrows(IllegalStateException.class, () -> sink.sendMessage(new TextMessage("{\"t\":\"state\"}")));
     }
+
+    @Test void passesOnlyWhenEveryCapacityGatePasses() {
+        var passing = BattleRealtimeCapacityProbe.evaluateGates(new BattleRealtimeCapacityProbe.GateInput(
+            49.9, 74.9, .009, 49.9, .98, 9.5, 199.9, 0, 0));
+
+        assertTrue(passing.passed());
+        assertTrue(passing.asMap().values().stream().allMatch(Boolean.TRUE::equals));
+    }
+
+    @Test void rejectsEachCapacityGateAtItsFailureBoundary() {
+        var failures = new BattleRealtimeCapacityProbe.GateInput[] {
+            new BattleRealtimeCapacityProbe.GateInput(50, 74.9, .009, 49.9, .98, 9.5, 199.9, 0, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 75, .009, 49.9, .98, 9.5, 199.9, 0, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 74.9, .01, 49.9, .98, 9.5, 199.9, 0, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 74.9, .009, 50, .98, 9.5, 199.9, 0, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 74.9, .009, 49.9, .979, 9.5, 199.9, 0, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 74.9, .009, 49.9, .98, 9.49, 199.9, 0, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 74.9, .009, 49.9, .98, 9.5, 200, 0, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 74.9, .009, 49.9, .98, 9.5, 199.9, 1, 0),
+            new BattleRealtimeCapacityProbe.GateInput(49.9, 74.9, .009, 49.9, .98, 9.5, 199.9, 0, 1)
+        };
+
+        for (var failure : failures) assertFalse(BattleRealtimeCapacityProbe.evaluateGates(failure).passed());
+    }
 }

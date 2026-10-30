@@ -68,7 +68,7 @@ class PropertyCatalogPostgresTest {
         db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'PROPERTY',?,?)").params(asset,p,lifecycle).update();
         db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES(?,?,'STUDIO',6500,now()-make_interval(secs=>?))").params(asset,parcel("SEONGSU-SHOP"),elapsed).update();
         db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space,asset).update();
-        db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z) VALUES(?,?,'chair_wood',0,0)").params(UUID.randomUUID(),space).update();
+        db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z) VALUES(?,?,'birch_stump_stool',0,0)").params(UUID.randomUUID(),space).update();
         String migration;
         try(var resource=getClass().getResourceAsStream("/db/migration/V51__retire_property_shops.sql")) {
             migration=new String(resource.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);

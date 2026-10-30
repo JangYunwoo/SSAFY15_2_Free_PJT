@@ -16,12 +16,17 @@ check() {
 }
 
 check none frontend/src/game/main.js docs/testing.md
-check battle backend/src/main/java/com/ssafy/seoulisland/survival/BattleMatch.java
-check battle backend/src/test/java/com/ssafy/seoulisland/survival/BattleMatchTest.java backend/src/main/java/com/ssafy/seoulisland/survival/BattleBots.java
-check full backend/src/main/java/com/ssafy/seoulisland/auth/AuthService.java
-check full backend/src/main/java/com/ssafy/seoulisland/survival/BattleMatch.java backend/src/main/java/com/ssafy/seoulisland/auth/AuthService.java
-check full shared/battle-royale.json
-check full .gitlab-ci.yml
+check $'tests\ncom.ssafy.seoulisland.survival.*' backend/src/main/java/com/ssafy/seoulisland/survival/BattleMatch.java
+check $'tests\ncom.ssafy.seoulisland.survival.BattleMatchTest' backend/src/test/java/com/ssafy/seoulisland/survival/BattleMatchTest.java
+check $'tests\ncom.ssafy.seoulisland.kart.*\ncom.ssafy.seoulisland.survival.*' backend/src/main/java/com/ssafy/seoulisland/survival/BattleMatch.java backend/src/main/java/com/ssafy/seoulisland/kart/KartGhostService.java
+check none backend/src/main/java/com/ssafy/seoulisland/world/NoTestsYet.java
+check $'tests\ncom.ssafy.seoulisland.kart.KartRaceApiTest\ncom.ssafy.seoulisland.kart.KartRacePostgresTest\ncom.ssafy.seoulisland.racing.RaceBoardApiTest\ncom.ssafy.seoulisland.racing.events.RaceEventApiTest' backend/src/test/java/com/ssafy/seoulisland/support/KartTickets.java
+check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.notice.NewShopItemsTextTest\ncom.ssafy.seoulisland.npc.*\ncom.ssafy.seoulisland.npc.NpcRequestsTest' shared/customization.json
+check $'tests\ncom.ssafy.seoulisland.racing.*' shared/racing-tracks/example.json
+check $'tests\ncom.ssafy.seoulisland.*Migration*Test' backend/src/main/resources/db/migration/V20261030000000__example.sql
+check none shared/frontend-only.json backend/src/main/resources/application.yml
+check full backend/build.gradle
+check none .gitlab-ci.yml scripts/backend-test-plan.sh scripts/run-backend-tests.sh
 
 fallback="$(TEST_BASE_SHA=not-a-commit "$planner")"
 if [[ "$fallback" != "full" ]]; then

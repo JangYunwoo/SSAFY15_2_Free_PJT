@@ -6,7 +6,7 @@ const fail = (status, code, message = code, details) => Object.assign(new Error(
 
 // 서버처럼 행동하는 가짜 API: 배치 버전을 검사하고 마지막 저장만 남김
 function fakeApi() {
-  const s = { calls: [], version: 0, items: [], presence: null, keys: [], furnitureKeys: [], allowance: { bed_pink: 1, chair_wood: 2 } };
+  const s = { calls: [], version: 0, items: [], presence: null, keys: [], furnitureKeys: [], allowance: { darkwood_wardrobe: 1, birch_stump_stool: 2 } };
   s.api = {
     parcels: async () => ({ items: [{ parcelId: 'p1', price: 1500, status: 'AVAILABLE' }] }),
     mine: async () => ({ items: [] }),
@@ -41,14 +41,14 @@ test('furniture purchase retries with one key and updates the active home allowa
     s.allowance = { ...s.allowance, [itemId]: 1 };
     return { itemId, quantity: 1, price: 120, coinBalance: 880 };
   };
-  assert.equal((await h.buyFurniture('sofa_mint')).ok, false);
-  const bought = await h.buyFurniture('sofa_mint');
+  assert.equal((await h.buyFurniture('cream_sofa')).ok, false);
+  const bought = await h.buyFurniture('cream_sofa');
   assert.equal(bought.ok, true);
-  assert.equal(h.allowance('sofa_mint'), 1);
+  assert.equal(h.allowance('cream_sofa'), 1);
   assert.equal(bought.coinBalance, 880);
   assert.equal(s.furnitureKeys[0], s.furnitureKeys[1]);
   s.furniturePurchaseResult = () => { throw fail(422, 'INSUFFICIENT_COIN', '냥이 모자랍니다.', { coinBalance: 5 }); };
-  assert.equal((await h.buyFurniture('sofa_mint')).coinBalance, 5);
+  assert.equal((await h.buyFurniture('cream_sofa')).coinBalance, 5);
   assert.notEqual(s.furnitureKeys[1], s.furnitureKeys[2]);
 });
 
@@ -73,15 +73,15 @@ test('enter, save in order, exit back to the world position', async () => {
   const back = { x: 12.5, z: -30, ry: 1.2 };
   await h.enter('sp1', back);
   assert.equal(h.active, true);
-  assert.equal(h.allowance('chair_wood'), 2);
-  assert.equal(h.allowance('piano'), 0);
+  assert.equal(h.allowance('birch_stump_stool'), 2);
+  assert.equal(h.allowance('white_toilet'), 0);
 
   // 빠르게 여러 번 바뀌어도 한 번에 하나씩, 마지막 배치가 남음
-  h.save([{ itemId: 'bed_pink', x: 0, z: 0, rot: 1, extra: 'drop' }]);
-  h.save([{ itemId: 'bed_pink', x: 1, z: 0, rot: 1 }]);
-  await h.save([{ itemId: 'bed_pink', x: 2, z: 0, rot: 1 }, { itemId: 'chair_wood', x: 0, z: 1 }]);
+  h.save([{ itemId: 'darkwood_wardrobe', x: 0, z: 0, rot: 1, extra: 'drop' }]);
+  h.save([{ itemId: 'darkwood_wardrobe', x: 1, z: 0, rot: 1 }]);
+  await h.save([{ itemId: 'darkwood_wardrobe', x: 2, z: 0, rot: 1 }, { itemId: 'birch_stump_stool', x: 0, z: 1 }]);
   await h.flush();
-  assert.deepEqual(s.items, [{ itemId: 'bed_pink', x: 2, z: 0, rot: 1 }, { itemId: 'chair_wood', x: 0, z: 1, rot: 0 }]);
+  assert.deepEqual(s.items, [{ itemId: 'darkwood_wardrobe', x: 2, z: 0, rot: 1 }, { itemId: 'birch_stump_stool', x: 0, z: 1, rot: 0 }]);
   assert.ok(s.calls.filter((c) => c[0] === 'save').length <= 2);
 
   // 재접속: 서버가 공간을 기억
@@ -97,7 +97,7 @@ test('enter, save in order, exit back to the world position', async () => {
 
 test('rejected saves restore the server layout', async () => {
   const s = fakeApi(), h = new Housing(s.api);
-  s.items = [{ itemId: 'bed_pink', x: 0, z: 0, rot: 0 }]; s.version = 3;
+  s.items = [{ itemId: 'darkwood_wardrobe', x: 0, z: 0, rot: 0 }]; s.version = 3;
   await h.enter('sp1', { x: 0, z: 0, ry: 0 });
   s.version = 4; // 다른 탭이 먼저 저장
   let restored = null;
@@ -111,14 +111,14 @@ test('rejected saves restore the server layout', async () => {
 
   s.reject = fail(422, 'FURNITURE_NOT_OWNED');
   restored = null;
-  await h.save([{ itemId: 'piano', x: 0, z: 0, rot: 0 }], (items) => { restored = items; });
+  await h.save([{ itemId: 'white_toilet', x: 0, z: 0, rot: 0 }], (items) => { restored = items; });
   assert.deepEqual(restored, []);
 });
 
 test('checked placement commits only after the server accepts it', async () => {
   const s = fakeApi(), h = new Housing(s.api);
   await h.enter('sp1', { x: 0, z: 0, ry: 0 });
-  const item = { itemId: 'chair_wood', x: 0, z: 0, rot: 0 };
+  const item = { itemId: 'birch_stump_stool', x: 0, z: 0, rot: 0 };
   assert.equal((await h.saveChecked([item])).ok, true);
   assert.deepEqual(s.items, [item]);
   s.reject = fail(422, 'FURNITURE_NOT_OWNED', '배치 불가');
@@ -134,7 +134,7 @@ test('logout drops the space so a late reply never leaks into the next account',
   h.reset();
   await assert.rejects(pending, (e) => e.code === 'SESSION_CHANGED');
   assert.equal(h.active, false);
-  await h.save([{ itemId: 'bed_pink', x: 0, z: 0, rot: 0 }]);
+  await h.save([{ itemId: 'darkwood_wardrobe', x: 0, z: 0, rot: 0 }]);
   assert.equal(s.calls.filter((c) => c[0] === 'save').length, 0);
 });
 

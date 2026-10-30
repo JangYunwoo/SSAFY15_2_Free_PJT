@@ -178,8 +178,9 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 광화문광장 앞 2호선을 광장과 나란히 곧게 · 물길 앞 보도 넓힘 · 시청 정류장을 서쪽으로: 잔디 칸 1946 → 1943 · 길가 장식 960 → 948개
   // 광화문광장 서쪽 빈 잔디에 서울시청 (10×17칸 · 바닥은 잔디 칸에 벽돌 앞마당 · 부지 안 통일로 토막이 빠짐): 잔디 칸 1943 그대로 · 길가 장식 948 → 940개
   assert.equal(seeded, 1943);
+  // 시청 정류장을 광장 다리 앞 예전 자리로 · N서울타워를 남쪽으로 5칸 (main 기준 948 → 936개) + 서울시청: 길가 장식 940개
   assert.equal(props.length, 940);
-  assert.equal((h >>> 0).toString(16), '84498d5b');
+  assert.equal((h >>> 0).toString(16), '64899f3b');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
