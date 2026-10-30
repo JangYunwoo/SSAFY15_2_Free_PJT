@@ -103,10 +103,11 @@ export class BattleMultiplayerView{
   }
   renderPlayers(m){
     const ids=new Set(m.players.map(p=>p.id));for(const [id,row]of this.playerRows)if(!ids.has(id)){row.element.remove();this.playerRows.delete(id);}
-    for(const p of m.players){let row=this.playerRows.get(p.id);if(!row){const item=el('li'),avatar=el('canvas',null,'battle-multi-avatar'),copy=el('div'),name=el('strong'),role=el('span',null,'battle-multi-role'),status=el('span',null,'battle-multi-player-status');avatar.width=avatar.height=128;avatar.setAttribute('aria-hidden','true');copy.append(name,role);item.append(avatar,copy,status);row={element:item,avatar,name,role,status};this.playerRows.set(p.id,row);this.roster.append(item);}
+    for(const p of m.players){let row=this.playerRows.get(p.id);if(!row){const item=el('li'),avatar=el('canvas',null,'battle-multi-avatar'),copy=el('div'),name=el('strong'),role=el('span',null,'battle-multi-role'),status=el('span',null,'battle-multi-player-status'),team=el('select',null,'battle-multi-team');team.setAttribute('aria-label','내 팀 선택');for(const [value,label]of [[1,'1팀'],[2,'2팀']]){const option=el('option',label);option.value=String(value);team.append(option);}team.onchange=()=>this.callbacks.onTeam?.(Number(team.value));avatar.width=avatar.height=128;avatar.setAttribute('aria-hidden','true');copy.append(name,role);item.append(avatar,copy,status,team);row={element:item,avatar,name,role,status,team};this.playerRows.set(p.id,row);this.roster.append(item);}
       const look=JSON.stringify(p.look||{});if(row.look!==look){drawPortrait(p.look,row.avatar);row.look=look;}text(row.name,p.name);
       text(row.role,[p.id===m.you?'나':'',p.id===m.host?'방장':'',m.gameMode==='team'&&p.team?`${p.team}팀`:''].filter(Boolean).join(' · '));
       text(row.status,battleLobbyPlayerStatus(p));row.element.dataset.ready=String(p.ready);row.element.dataset.connected=String(p.connected);row.element.dataset.self=String(p.id===m.you);row.element.dataset.team=m.gameMode==='team'?String(p.team||''):'';
+      row.team.hidden=!(m.gameMode==='team'&&p.id===m.you);row.team.disabled=!m.canReady||this.pending.size>0;row.team.value=String(p.team||1);
     }
   }
   openDialog(title,description){
