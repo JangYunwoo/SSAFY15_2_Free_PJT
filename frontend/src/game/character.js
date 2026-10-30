@@ -123,6 +123,9 @@ export function outfitOf(look) {
 // 어깨가 드러나는 윗옷 (맨살 몸통 위에 따로 입힘 · 팔은 맨살): 민소매 · 홀터넥 · 캐미솔 · 전신 코스튬
 // 책상 위에 손 얹기 (deskPose): 위팔을 앞으로 · 안으로 모으기 · 팔꿈치 굽힘 · 아래팔 안으로
 const DESK_ARM = -1.0, DESK_ARM_IN = 0.1, DESK_ELBOW = 0.5, DESK_ELBOW_IN = 0.15;
+// 자리 비움 졸기 (dozePose): 바닥에 앉은 다리 [관절, 축, 각도] · 몸통 앞으로 숙임 (dozeDrop 이 이 자세로 앉을 높이를 잼)
+const DOZE_LEGS = (J) => [[J.legL, 'x', -1.6], [J.legR, 'x', -1.6], [J.legL, 'z', -0.12], [J.legR, 'z', 0.12], ...(J.kneeL ? [[J.kneeL, 'x', 0.06], [J.kneeR, 'x', 0.02]] : [])];
+const DOZE_LEAN = 0.16;
 const BARE_TOPS = new Set(['tank', 'halterzip', 'halterstripe', 'cami', 'shrimp', 'tubetop', 'stripecami']);
 // 치마 원피스 (다리는 맨다리 · 그 밖의 한벌옷은 바지 다리): 기본 원피스 · 엔젤 러플 원피스
 // 동화풍 원피스는 STORY_DRESS 의 모양 이름 전부 (치마 · 퍼프 소매)
@@ -3631,6 +3634,57 @@ export class Avatar {
     mixTo(J.head, 'y', 0);
     mixTo(this.torso, 'x', 0.06);
   }
+  // 자리 비움 졸기: animate · seatPose 뒤에 — 고개를 숙이고 아주 천천히 꾸벅꾸벅 · 눈을 감음 (깜빡임의 감은 눈 그대로)
+  //  mode: 'ground' 그 자리에 털썩 주저앉음 (llmNpc POSES.doze) · 'seat' 벤치 · 의자 · 차에 앉은 그대로 고개와 눈만
+  //  앉을 땐 힘이 빠지듯 빨라지며 내려앉고 바닥에서 한 번 튕김, 일어날 땐 천천히 폄
+  //  → 몸을 내릴 높이 (root 크기 곱하기 전) · 'seat' 은 0
+  dozePose(dt, t, on, mode = 'ground') {
+    const J = this.joints, d = (this.doze ||= { p: 0, land: 0, mode, hip: null });
+    if (!J?.legL) return 0;
+    if (on && d.p === 0) d.mode = mode; // 일어설 때는 앉을 때 모양 그대로 되돌림
+    const was = d.p;
+    d.p = THREE.MathUtils.clamp(d.p + (on ? dt / 0.5 : -dt / 0.9), 0, 1);
+    if (d.p === 1 && was < 1) d.land = 0; else d.land += dt;
+    this.eyesShut = on && d.p > 0.35;
+    if (d.p === 0) return 0;
+    const w = on ? d.p * d.p : d.p * d.p * (3 - 2 * d.p);
+    const mixTo = (o, ax, v) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
+    const sway = Math.sin(t * 0.45 + this.s * 30); // 사람마다 조금씩 다르게
+    mixTo(J.head, 'x', 0.42 + (0.5 + 0.5 * Math.sin(t * 0.9)) * 0.14 + Math.max(0, Math.sin(t * 0.31)) ** 8 * 0.12); // 가끔 고개가 툭 더 떨어짐
+    mixTo(J.head, 'y', 0);
+    mixTo(J.head, 'z', sway * 0.07);
+    mixTo(this.torso, 'x', DOZE_LEAN - 0.02 + Math.sin(t * 0.9) * 0.02);
+    if (d.mode !== 'ground') return 0;
+    // 다리는 앞으로 털썩 뻗음 (살짝 벌어짐 · 무릎을 굽히면 종아리가 땅을 파고들어 거의 폄) · 팔은 힘 빠져 무릎 쪽으로 늘어짐
+    for (const [j, ax, v] of DOZE_LEGS(J)) mixTo(j, ax, v);
+    mixTo(J.armL, 'x', -0.35); mixTo(J.armR, 'x', -0.35);
+    mixTo(J.armL, 'z', -0.22); mixTo(J.armR, 'z', 0.22);
+    if (J.elbowL) {
+      mixTo(J.elbowL, 'x', -0.45); mixTo(J.elbowR, 'x', -0.45);
+      mixTo(J.elbowL, 'z', -0.1); mixTo(J.elbowR, 'z', 0.1);
+    }
+    if (d.hip === null) d.hip = this.dozeDrop();
+    const bounce = on && d.p === 1 ? Math.sin(d.land * Math.PI * 3) * Math.exp(-d.land * 7) * 0.06 : 0;
+    return d.hip * (w - bounce);
+  }
+  // 바닥에 주저앉을 때 내릴 높이 (root 크기 곱하기 전): 다리 · 몸통을 앉은 자세로 잠깐 돌려서
+  //  몸통(바지 · 치마 · 코스튬 껍질 포함) · 다리 · 신발 중 가장 낮은 점이 바닥에 막 닿는 만큼 (팔 · 머리 · 그림자는 뺌)
+  dozeDrop() {
+    const J = this.joints, k = this.root.scale.y || 1, legs = DOZE_LEGS(J);
+    const keep = [...legs.map(([j, ax]) => [j, ax, j.rotation[ax]]), [this.torso, 'x', this.torso.rotation.x]];
+    for (const [j, ax, v] of legs) j.rotation[ax] = v;
+    this.torso.rotation.x = DOZE_LEAN;
+    this.root.updateMatrixWorld(true);
+    const skip = new Set([J.armL, J.armR, J.head]), box = new THREE.Box3(), part = new THREE.Box3();
+    this.root.traverse((o) => {
+      if (!o.isMesh || !o.visible || o.parent === this.root) return; // root 바로 아래 = 발밑 그림자
+      for (let p = o.parent; p && p !== this.root; p = p.parent) if (skip.has(p)) return;
+      box.union(part.setFromObject(o));
+    });
+    for (const [j, ax, v] of keep) j.rotation[ax] = v;
+    this.root.updateMatrixWorld(true);
+    return box.isEmpty() ? 0 : Math.max(0, (box.min.y - this.root.position.y) / k);
+  }
   // 서 있을 때 엉덩이(다리 관절) 높이 (발바닥 기준 · 앉을 때 몸을 내릴 만큼)
   hipHeight() {
     const J = this.joints;
@@ -3702,7 +3756,7 @@ export class Avatar {
     lerp(this.torso.rotation, 'x', lean);
     this.torso.position.y += (bob - this.torso.position.y) * k;
     this.blinkT -= dt;
-    const blink = this.blinkT < 0.12 ? 0.15 : 1;
+    const blink = this.eyesShut || this.blinkT < 0.12 ? 0.15 : 1; // eyesShut: 자리 비움 졸기 (dozePose)
     if (this.blinkT < 0) this.blinkT = 2.5 + Math.random() * 3;
     for (const e of this.eyes) e.scale.y = blink;
     if (this.face) this.face.material = blink < 1 ? this.faceClosed : this.faceOpen;

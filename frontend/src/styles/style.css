@@ -1146,6 +1146,19 @@ button.lotto-ball:hover { opacity: 0.85; }
 .ntag.mine .nbubble { background: #FFE7A0; }
 .ntag.mine .nbubble::after { border-top-color: #FFE7A0; }
 @keyframes bubblePop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* 자리 비움: z 가 하나씩 오른쪽 위로 둥실 떠오르며 사라짐 */
+.nzzz { position: relative; width: 48px; height: 34px; margin-bottom: -6px; }
+.nzzz[hidden] { display: none; }
+.nzzz i { position: absolute; left: 14px; bottom: 0; font-style: normal; font-weight: 800; font-size: 14px; line-height: 1; color: #6f7fd8; text-shadow: 0 0 3px #fff, 0 1px 0 #fff; opacity: 0; animation: zzzFloat 3.6s ease-out infinite; }
+.nzzz i:nth-child(2) { font-size: 17px; animation-delay: 1.2s; }
+.nzzz i:nth-child(3) { font-size: 21px; animation-delay: 2.4s; }
+@keyframes zzzFloat {
+  0% { transform: translate(0, 0) rotate(-10deg); opacity: 0; }
+  15% { opacity: 1; }
+  50% { transform: translate(14px, -14px) rotate(6deg); }
+  100% { transform: translate(22px, -30px) rotate(14deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nzzz i { animation: none; opacity: .9; } .nzzz i:nth-child(2) { left: 24px; bottom: 8px; } .nzzz i:nth-child(3) { left: 34px; bottom: 16px; } }
 
 /* ---------- 지도 위 장소 라벨 (랜드마크 꼭대기 말풍선) ---------- */
 .place-labels { position: absolute; inset: 0; }

@@ -494,6 +494,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
   let waveUntil = 0, clockLocked = false;
+  let devDoze = false; // 개발 서버 전용: F8 로 내 캐릭터를 자리 비움 졸기로 (내 화면에서만 · 서버에 안 보냄)
   // 시작 화면: 섬 위를 천천히 도는 카메라 (소개 장면마다 다른 곳으로 날아감)
   //  a: 카메라가 서는 방향 (0 = 남쪽에서 북쪽을 봄, π = 북쪽에서 남쪽을 봄) · 그 둘레로 살짝 흔들림
   const shot = { x: 0, z: 0, r: 22, h: 13, ly: 1, a: 0 };
@@ -1141,6 +1142,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
+    if (import.meta.env.DEV && e.code === 'F8') { e.preventDefault(); if (!e.repeat) devDoze = !devDoze; return; }
+    devDoze = false; // 아무 키나 누르면 깸
     if (ui.get().storyDoodle) {
       e.preventDefault();
       if (e.code === 'Escape' && !e.repeat) api.closeStoryDoodle();
@@ -2777,7 +2780,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     motion = { moving, run: running, air: airborne && !taxi.riding };
     if (seated) yaw = seated.yaw;
     const work = !moving && !car.driving && coop.session?.status === 'PLAYING' && coop.session.slots?.some(s => s.by === save.playerId);
-    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: !work && !moving && performance.now() < waveUntil, fidget: true });
+    if (moving || airborne) devDoze = false;
+    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: !work && !moving && !devDoze && performance.now() < waveUntil, fidget: !devDoze });
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
     const sw = avatar.seatPose(dt, !!seated || inCar);
@@ -2791,6 +2795,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const scale = PERSON + (k - PERSON) * sw;
       player.scale.setScalar(scale);
       player.position.y -= hip * scale * sw;
+    }
+    if (import.meta.env.DEV) { // F8 졸기 미리 보기: 다른 사람 화면의 자리 비움과 같은 계산 (others.js)
+      player.position.y -= avatar.dozePose(dt, t, devDoze, seated || inCar || seaFishing.active ? 'seat' : 'ground') * player.scale.x;
+      others.me.away = devDoze;
     }
     world.update(dt, t, player.position, camera);
     pollDuckDock();
