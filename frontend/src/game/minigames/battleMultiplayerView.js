@@ -49,6 +49,15 @@ export class BattleMultiplayerView{
   requestButton(label,key,callback,...args){const b=button(label,()=>void this.run(key,callback,...args));b.dataset.request=key;return b;}
   syncError(){if(this.errorNode){text(this.errorNode,this.error||'');this.errorNode.hidden=!this.error;}}
   focusFirst(root=this.root){queueMicrotask(()=>{if(!this.disposed&&root?.isConnected&&!root.contains(document.activeElement)){const items=controls(root);(items.find(node=>node.matches('.is-primary'))||items.find(node=>node.dataset.request==='ready')||items[0])?.focus({preventScroll:true});}});}
+  aimModePicker(){
+    const fieldset=el('fieldset',null,'battle-multi-aim-mode'),legend=el('legend','경기 전 조준 방식'),help=el('p','경기 중에도 설정에서 바꿀 수 있어요.'),choices=el('div',null,'battle-multi-aim-choices');
+    const name='battle-aim-mode-'+Math.random().toString(36).slice(2);this.aimModeInputs=[];
+    for(const [value,title,description]of [['toggle','한 번 클릭','우클릭 한 번으로 확대를 유지하고, 다시 클릭하면 해제'],['hold','누르는 동안','우클릭을 누르고 있는 동안만 확대']]){
+      const label=el('label'),input=el('input'),copy=el('span');input.type='radio';input.name=name;input.value=value;input.onchange=()=>{if(input.checked)this.callbacks.onAimMode?.(value);};copy.append(el('strong',title),el('small',description));label.append(input,copy);choices.append(label);this.aimModeInputs.push(input);
+    }
+    fieldset.append(legend,help,choices);this.syncAimMode();return fieldset;
+  }
+  syncAimMode(){const current=this.callbacks.getAimMode?.()==='hold'?'hold':'toggle';for(const input of this.aimModeInputs||[])input.checked=input.value===current;}
   showEntry({rooms=[],loading=false,error='',busy=false,canResume=false,resumeRoom}={}){
     this.externalBusy=busy;this.error=error;
     if(this.mount('entry',COPY.title)){
@@ -61,6 +70,7 @@ export class BattleMultiplayerView{
       for(const destination of entryDestinations){const control=button(destination.label,()=>this.callbacks[destination.callback]?.());if(!destination.callback)control.setAttribute('aria-current','page');navigation.append(control);}this.root.append(navigation);
       const content=el('div',null,'battle-multi-entry-content');this.root.append(content);
       this.resumeButton=this.requestButton(COPY.resume,'resume',this.callbacks.onResume);this.resumeButton.classList.add('battle-multi-resume');content.append(this.resumeButton);
+      content.append(this.aimModePicker());
       const launch=el('div',null,'battle-multi-launch'),quick=el('section',null,'battle-multi-quick');
       const quickButton=this.requestButton(COPY.quick,'quick',this.callbacks.onQuickMatch);quickButton.classList.add('is-primary');quickButton.setAttribute('aria-label',COPY.quick);
       const mascot=el('img',null,'battle-multi-mascot');mascot.src='/battle-assets/ui/match-mascot-a.png';mascot.alt='';mascot.width=170;mascot.height=180;mascot.decoding='async';
@@ -78,7 +88,7 @@ export class BattleMultiplayerView{
       if(this.callbacks.onPractice)tools.append(this.requestButton('BOT 연습 경기','practice',this.callbacks.onPractice));this.root.append(tools);
       this.focusFirst();
     }
-    this.resumeButton.hidden=!(canResume||resumeRoom);text(this.resumeButton,resumeRoom?.phase==='finished'?'지난 경기 결과 보기':COPY.resume);
+    this.resumeButton.hidden=!(canResume||resumeRoom);text(this.resumeButton,resumeRoom?.phase==='finished'?'지난 경기 결과 보기':COPY.resume);this.syncAimMode();
     const focused=document.activeElement,wasRoomFocused=this.roomList.contains(focused);
     this.renderRooms(rooms,loading);this.syncBusy();this.syncError();
     if(wasRoomFocused&&(!focused.isConnected||focused.disabled)){const fallback=controls(this.root).find(node=>node===this.refreshButton)||controls(this.root).find(node=>node.matches('.is-primary'))||this.root;fallback.focus();}
@@ -105,13 +115,13 @@ export class BattleMultiplayerView{
       const rosterHead=el('div',null,'battle-multi-section-head');this.rosterCount=el('h3');this.readyCount=el('p');rosterHead.append(this.rosterCount,this.readyCount);this.roster=el('ol',null,'battle-multi-roster');participants.append(rosterHead,this.roster);
       this.codeRegion=el('section',null,'battle-multi-invite-card');const inviteHead=el('div',null,'battle-multi-invite-head'),inviteIcon=el('img'),inviteCopy=el('div');inviteIcon.src='/battle-assets/ui/ranger-invite-icon-v1.png';inviteIcon.alt='';inviteIcon.width=inviteIcon.height=52;inviteCopy.append(el('h3','친구 초대하기'),el('p','친구에게 아래 코드를 알려주세요.'));inviteHead.append(inviteIcon,inviteCopy);
       const code=el('div',null,'battle-multi-code');this.codeInput=el('input');this.codeInput.readOnly=true;this.codeInput.setAttribute('aria-label','초대 코드');this.copyButton=button(COPY.copy,()=>void this.copyCode());code.append(this.codeInput,this.copyButton);this.codeRegion.append(inviteHead,code);
-      const note=el('div',null,'battle-multi-lobby-note');note.append(el('h3','빈손으로, 같은 출발선에서'),el('p','총과 탄약은 경기장에서 찾아요.\n여기서는 친구들과 준비만 하면 돼요.'));aside.append(this.codeRegion,note);split.append(participants,aside);content.append(split);
+      aside.append(this.codeRegion,this.aimModePicker());split.append(participants,aside);content.append(split);
       this.errorNode=el('p',null,'battle-multi-error');this.errorNode.setAttribute('role','alert');content.append(this.errorNode);
       const actions=el('footer',null,'battle-multi-footer'),waitCopy=el('div',null,'battle-multi-wait-copy'),actionNav=el('nav',null,'battle-multi-lobby-actions');actionNav.setAttribute('aria-label','대기실 준비와 나가기');this.startReason=el('p',null,'battle-multi-start-reason');this.startReason.setAttribute('role','status');this.startHelp=el('p',null,'battle-multi-start-help');waitCopy.append(this.startReason,this.startHelp);this.leaveButton=button(COPY.leave,()=>this.askLeave(),'is-quiet');
       this.readyButton=this.requestButton(COPY.ready,'ready',()=>this.callbacks.onReady?.(!this.model.me?.ready));
       this.startButton=this.requestButton(COPY.start,'start',this.callbacks.onStart);this.startButton.classList.add('is-primary');actionNav.append(this.leaveButton,this.readyButton,this.startButton);actions.append(waitCopy,actionNav);this.root.append(actions);this.focusFirst();
     }
-    text(this.roomName,m.name);text(this.roomMeta,`동글스울 레인저 · ${m.custom?(m.visibility==='private'?'초대 전용 대기실':'공개 대기실'):'빠른 매칭 대기실'} · ${m.gameMode==='team'?'2팀전':'개인전'} · ${m.minPlayers}~${m.capacity}명`);
+    text(this.roomName,m.name);text(this.roomMeta,`동글스울 레인저 · ${m.custom?(m.visibility==='private'?'초대 전용 대기실':'공개 대기실'):'빠른 매칭 대기실'} · ${m.gameMode==='team'?'2팀전':'개인전'} · ${m.minPlayers}~${m.capacity}명`);this.syncAimMode();
     this.codeRegion.hidden=!m.code;if(this.codeInput.value!==m.code)this.codeInput.value=m.code;
     const status=battleConnectionCopy(connection,m.graceSeconds);this.connectionNode.dataset.connection=status.kind;this.connectionLabel.dataset.connection=status.kind;this.connectionNode.hidden=status.kind==='online';text(this.connectionLabel,`${status.label} · ${m.connected}/${m.capacity}명`);text(this.connectionDetail,status.detail);this.reconnectButton.hidden=status.kind!=='offline';
     text(this.rosterCount,`함께할 레인저 ${m.players.length}/${m.capacity}`);text(this.readyCount,`준비 ${m.ready}/${m.players.length}명`);
