@@ -13,6 +13,8 @@ export default function FirstTutorial({ engine }) {
       {cutscene && <><div className="ft-bar top" /><div className="ft-bar bottom" /></>}
       {cutscene && shot?.cut && <div key={`fade-${shot.n}`} className="ft-fade" />}
       {cutscene && shot?.id === 'map' && <MapCard />}
+      {cutscene && shot?.id === 'cab' && <PhoneCabCard key={`cab-${shot.n}`} />}
+      {cutscene && shot?.id === 'photo' && ft.snap && <><div key={`flash-${shot.n}`} className="ft-flash" /><Polaroid key={`photo-${shot.n}`} src={ft.snap} /></>}
       {cutscene && shot?.badge && <div key={`badge-${shot.n}`} className="ft-badge">{shot.badge}</div>}
       {cutscene && shot && (
         <div key={`cap-${shot.n}`} className="ft-caption" role="status" aria-live="polite" aria-label={`${SPEAKER}: ${shot.fullLine}`}>
@@ -46,6 +48,37 @@ export default function FirstTutorial({ engine }) {
         </div>
       )}
     </div>
+  );
+}
+
+// 폰 택시 장면: 폰 홈 화면에서 🚕 택시 앱을 콕 → 갈 곳 목록 (첫 줄을 고름) → 택시가 달려감 (CSS 시간차 애니메이션 · 5초 장면)
+//  아이콘 · 이름은 Phone.jsx 앱과 같게 · 목록은 보여 주기용 (요금은 거리마다 달라짐)
+const CAB_APPS = [['👥', '친구'], ['✉️', '메일'], ['🚕', '택시'], ['🚗', '내 차'], ['📷', '카메라'], ['🏠', '내 집']];
+const CAB_PLACES = [['광화문광장', '8냥'], ['홍대입구역', '15냥'], ['노량진수산시장', '18냥']];
+function PhoneCabCard() {
+  return (
+    <div className="ft-phone" aria-label="폰 택시 앱: 택시를 눌러 갈 곳 고르기">
+      <div className="ft-phone-screen">
+        <div className="ft-phone-home">
+          {CAB_APPS.map(([icon, label]) => <span key={label} className={`ft-app${label === '택시' ? ' on' : ''}`}><i>{icon}</i><small>{label}</small></span>)}
+        </div>
+        <div className="ft-phone-cab">
+          <b>🚕 어디로 갈까요?</b>
+          <ul>{CAB_PLACES.map(([name, fare], i) => <li key={name} className={i ? '' : 'on'}>{name}<em>{fare}</em></li>)}</ul>
+          <div className="ft-phone-road"><span>🚕</span></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 사진 장면: 찰칵한 그 순간 화면이 폴라로이드로 툭 (저장 · 업로드 없음)
+function Polaroid({ src }) {
+  return (
+    <figure className="ft-polaroid">
+      <img src={src} alt="친구들과 찍은 첫 단체 사진" />
+      <figcaption>서울섬 첫 추억 📸</figcaption>
+    </figure>
   );
 }
 

@@ -2500,6 +2500,35 @@ body:has(#garage) #phoneBtn { display: none; }
 .ft-map { position: absolute; right: max(24px, 8vw); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; animation: ftIn .45s ease-out both; }
 .ft-map canvas { width: min(260px, 42vw); height: auto; aspect-ratio: 1; border-radius: 50%; background: var(--panel); padding: 8px; box-shadow: 0 0 0 4px #ffd166, var(--shadow-lg); }
 .ft-map span { background: var(--panel); color: var(--ft-ink); border-radius: 999px; padding: 4px 14px; font-size: 15px; box-shadow: var(--shadow-md); }
+/* 폰 택시 장면 카드: 0.6s 택시 앱 콕콕 → 2.4s 갈 곳 목록 → 3.2s 택시가 달려감 */
+.ft-phone { position: absolute; right: max(24px, 8vw); top: 50%; transform: translateY(-50%); width: min(220px, 40vw); aspect-ratio: 9 / 16; background: #2c2740; border-radius: 30px; padding: 11px;
+  box-shadow: 0 0 0 4px #ffd166, var(--shadow-lg); animation: ftIn .45s ease-out both; }
+.ft-phone-screen { position: relative; height: 100%; border-radius: 20px; background: var(--panel); overflow: hidden; color: var(--ft-ink); }
+.ft-phone-home { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); align-content: center; gap: 14px 4px; padding: 12px; animation: ftHide .3s ease-in 2.4s forwards; }
+.ft-app { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
+.ft-app i { font-style: normal; font-size: 24px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; background: var(--chip); }
+.ft-app.on i { background: #ffe28a; box-shadow: 0 0 0 4px #ffd166; animation: ftTap .8s ease-in-out .6s 2; }
+.ft-phone-cab { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px 10px 12px; opacity: 0; animation: ftShow .3s ease-out 2.5s forwards; }
+.ft-phone-cab b { font-size: 15px; text-align: center; font-weight: var(--weight); }
+.ft-phone-cab ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ft-phone-cab li { display: flex; justify-content: space-between; gap: 6px; background: var(--chip); border-radius: 12px; padding: 8px 10px; font-size: 13px; }
+.ft-phone-cab li.on { background: #ffe28a; box-shadow: 0 0 0 3px #ffd166; }
+.ft-phone-cab li em { font-style: normal; opacity: .75; }
+.ft-phone-road { margin-top: auto; height: 34px; border-radius: 10px; background: #8a8f9a; overflow: hidden; position: relative; }
+.ft-phone-road::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed #fff8; }
+.ft-phone-road span { position: absolute; top: 1px; left: 0; font-size: 26px; transform: translateX(-120%) scaleX(-1); animation: ftDrive 1.6s ease-in 3.2s forwards; }
+@keyframes ftTap { 50% { transform: scale(.84); } }
+@keyframes ftHide { to { opacity: 0; visibility: hidden; } }
+@keyframes ftShow { to { opacity: 1; } }
+@keyframes ftDrive { to { transform: translateX(min(220px, 40vw)) scaleX(-1); } }
+/* 사진 장면: 하얗게 번쩍 → 폴라로이드가 툭 */
+.ft-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: ftFlash .6s ease-out forwards; }
+@keyframes ftFlash { from { opacity: .95; } to { opacity: 0; } }
+.ft-polaroid { position: absolute; right: max(24px, 8vw); top: 50%; margin: 0; width: min(240px, 40vw); background: #fffdf7; padding: 10px 10px 36px; border-radius: 6px;
+  box-shadow: var(--shadow-lg); transform: translateY(-50%) rotate(4deg); animation: ftPolaroid .6s cubic-bezier(.3, 1.5, .5, 1) .35s both; }
+.ft-polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 38% 50%; border-radius: 2px; } /* 넷은 화면 왼쪽에 서 있음 */
+.ft-polaroid figcaption { position: absolute; left: 0; right: 0; bottom: 9px; text-align: center; font-size: 15px; color: var(--ft-ink); }
+@keyframes ftPolaroid { from { opacity: 0; transform: translateY(-40%) rotate(-8deg) scale(.6); } }
 .ft-confirm-back { position: absolute; inset: 0; background: rgba(13, 11, 20, .35); display: grid; place-items: center; pointer-events: auto; cursor: default; }
 .ft-confirm { width: min(380px, calc(100vw - 32px)); color: var(--ft-ink); text-align: center; animation: ftIn .3s ease-out both; }
 .ft-confirm b { display: block; font-size: 20px; margin-bottom: 8px; font-weight: var(--weight); }
@@ -2511,6 +2540,9 @@ body:has(#garage) #phoneBtn { display: none; }
   .ft-goal { top: 10px; } /* 휴대폰: 시계 카드와 반쯤 겹치지 않게 맨 위 */
   .ft-map { right: 50%; transform: translate(50%, -60%); }
   .ft-map canvas { width: min(220px, 60vw); }
+  .ft-phone, .ft-polaroid { right: 50%; top: calc(var(--ft-bar) + 16px); transform: translateX(50%); width: min(180px, 48vw); }
+  .ft-polaroid { transform: translateX(50%) rotate(4deg); }
+  @keyframes ftDrive { to { transform: translateX(min(180px, 48vw)) scaleX(-1); } }
 }
 .construction-entry-shade{position:fixed;inset:0;z-index:240;display:grid;place-items:center;background:rgb(33 41 33 / 45%);padding:20px}
 .construction-entry{width:min(420px,100%);max-height:90dvh;overflow:auto;padding:28px;border:3px solid #dfd3b3;border-radius:26px;background:#fbf6e8;color:#514b3a;box-shadow:0 16px 50px #0004;text-align:center}

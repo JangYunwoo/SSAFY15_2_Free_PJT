@@ -3973,7 +3973,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     tutorial.stop(); // 첫 산책 안내 카드는 튜토리얼 동안 내림 (저장 단계는 그대로)
     const r = llmNpcs.get('rangi');
     firstTut = {
-      dir: new TutorialDirector({ world, camera, look: () => S.look, playerPos: () => player.position }),
+      dir: new TutorialDirector({ world, camera, look: () => S.look, playerPos: () => player.position, capture: captureTutorialPhoto }),
       step, replay, phase: null, confirm: false, it: null, shown: -1, shownChars: -1,
       back: replay ? { x: player.position.x, z: player.position.z, ry: player.rotation.y } : null,
       clock: clockLocked, guideShown: r ? r.npc.av.root.visible : null,
@@ -4043,8 +4043,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ft.dir.update(dt, t);
       if (shouldPlayDialogTick(before, ft.dir.lineShown)) sfx.talk();
       const chars = Math.floor(ft.dir.lineShown);
-      if (ft.dir.i !== ft.shown || chars !== ft.shownChars) {
-        ft.shown = ft.dir.i; ft.shownChars = chars; publishFirstTutorial();
+      if (ft.dir.i !== ft.shown || chars !== ft.shownChars || ft.dir.snap !== ft.snapShown) {
+        ft.shown = ft.dir.i; ft.shownChars = chars; ft.snapShown = ft.dir.snap; publishFirstTutorial();
       }
     }
     const map = firstTut?.phase === 'cutscene' && firstTut.dir.shot?.id === 'map';
@@ -4068,7 +4068,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       phase: ft.phase, step: ft.step, replay: ft.replay, confirm: ft.confirm, touch: coarsePointer(),
       shot: s ? { id: s.id, n: ft.dir.i, line: s.line.slice(0, Math.floor(ft.dir.lineShown)), fullLine: s.line, badge: s.badge || null, cut: !!s.cut } : null,
       goal: ft.phase === 'talk' ? TALK_GOAL : null,
+      snap: s ? ft.dir.snap || null : null, // 사진 장면에서 찰칵한 화면 (폴라로이드 카드)
     } });
+  }
+  // 튜토리얼 사진 장면: 지금 컷신 화면을 한 장 (카메라 앱 찰칵과 같은 방식 · 저장 · 업로드 없이 화면에만)
+  function captureTutorialPhoto() {
+    renderer.render(world.scene, camera);
+    return renderer.domElement.toDataURL('image/jpeg', 0.85);
   }
   function finishFirstTutorial(skipped) {
     const ft = firstTut;
