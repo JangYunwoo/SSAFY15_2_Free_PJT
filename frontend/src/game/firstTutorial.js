@@ -21,12 +21,12 @@ import { CAR_GAP } from './tramLine.js';
 import { PERSON, T as TILE } from './seoulMap.js';
 import LINE from '../../../shared/tram-line.json' with { type: 'json' };
 import { openSide } from './firstTutorialScript.js';
+import { advanceDialogChars } from './dialogTyping.js';
 
 export { SPEAKER, STATION_NAME, SKIP_NOTE, TALK_GOAL, ARRIVAL_SHOTS, TOUR_SHOTS, STEPS, shotsSeconds } from './firstTutorialScript.js';
 
 const ease = (k) => k * k * (3 - 2 * k);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const DIALOG_CHARS_PER_SECOND = 40;
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -408,7 +408,7 @@ export class TutorialDirector {
     if (!s) return true;
     const moving = !this.ready;
     this.t = Math.min(s.secs, this.t + dt); this.lastDt = dt;
-    this.lineShown = Math.min(s.line.length, this.lineShown + dt * DIALOG_CHARS_PER_SECOND);
+    this.lineShown = advanceDialogChars(this.lineShown, dt, s.line.length);
     const u = clamp01(this.t / s.secs);
     if (moving) this[`tick_${s.id}`]?.(u, t);
     else if (this.sparkles) this.tickSparkles(dt);

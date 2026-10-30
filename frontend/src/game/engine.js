@@ -129,6 +129,7 @@ import { mailApi } from '../api/mailApi.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
 import { TutorialDirector, ARRIVAL_SHOTS, TOUR_SHOTS, TALK_GOAL } from './firstTutorial.js';
+import { advanceDialogChars, shouldPlayDialogTick } from './dialogTyping.js';
 import { mergeNotices, noticeText, NOTICE_MS } from './gameNotices.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
 import { voiceApi } from '../api/voiceApi.js';
@@ -1362,9 +1363,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const line = dialog.lines[dialog.i];
     const limit = Math.min(line.length, dialog.revealTo ?? line.length);
     if (dialog.shown >= limit) return;
-    const before = Math.floor(dialog.shown);
-    dialog.shown = Math.min(limit, dialog.shown + dt * (dialog.rate || 40));
-    if (Math.floor(dialog.shown) !== before) { if (!dialog.quiet && before % 3 === 0) sfx.talk(); pushDialog(); }
+    const before = dialog.shown;
+    dialog.shown = advanceDialogChars(before, dt, limit, dialog.rate || undefined);
+    if (Math.floor(dialog.shown) !== Math.floor(before)) { if (!dialog.quiet && shouldPlayDialogTick(before, dialog.shown)) sfx.talk(); pushDialog(); }
   }
 
   function pushDialog() {
@@ -3911,7 +3912,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const ft = firstTut;
     if (ft.confirm) ft.dir.animate(dt, t); // 건너뛰기 확인창: 장면은 멈춤
     else {
+      const before = ft.dir.lineShown;
       ft.dir.update(dt, t);
+      if (shouldPlayDialogTick(before, ft.dir.lineShown)) sfx.talk();
       const chars = Math.floor(ft.dir.lineShown);
       if (ft.dir.i !== ft.shown || chars !== ft.shownChars) {
         ft.shown = ft.dir.i; ft.shownChars = chars; publishFirstTutorial();
