@@ -1,0 +1,223 @@
+{
+  "label": "screen-1v1-r12",
+  "scenario": "A",
+  "local": true,
+  "cpuCores": 22,
+  "users": 0,
+  "loggedIn": 0,
+  "moving": 1,
+  "spread": "grid",
+  "proto": "v1",
+  "battleNetwork": {
+    "visibility": "private",
+    "rooms": 12,
+    "clientsPerRoom": 2,
+    "gameMode": "team",
+    "teamOnePlayers": 1,
+    "accounts": 24,
+    "created": 8,
+    "started": 0,
+    "finished": 0,
+    "recycled": 0,
+    "failed": 4,
+    "failures": {
+      "create:503:BATTLE_BUSY": 4
+    },
+    "apiFailures": 4,
+    "connectionsOpened": 16,
+    "connectionsFailed": 0,
+    "sendFailures": 0,
+    "unexpectedCloses": 0,
+    "closeCodes": {
+      "1000": 16
+    },
+    "messages": 28,
+    "stateMessages": 12,
+    "bytes": 50195,
+    "maxStateGapMs": 0,
+    "ackedInputs": 0,
+    "maxAckLag": 0,
+    "invalidReason": "room 1 create failed",
+    "connections": 24,
+    "stateHzPerConnection": 0.1,
+    "receivedKBPerConnectionPerSec": 0.4
+  },
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 70,
+  "elapsedS": 5.1,
+  "steadyWindowS": 0,
+  "tick": {
+    "island": {
+      "lagP99EndMs": null,
+      "lagP99MaxMs": null,
+      "timeP99EndMs": null,
+      "timeP99MaxMs": null
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 143876,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.04,
+      "timeMaxMs": 0.1
+    },
+    "soccer": {
+      "count": 286662,
+      "lagMaxMs": 3,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "survival": {
+      "count": 286662,
+      "lagMaxMs": 3,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "kart": {
+      "count": 143605,
+      "lagMaxMs": 11.2,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "duckboat": {
+      "count": 286664,
+      "lagMaxMs": 3,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "racing": {
+      "count": 286665,
+      "lagMaxMs": 3,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "coop": {
+      "count": 143878,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "poker": {
+      "count": 14385,
+      "lagMaxMs": 1.1,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.1
+    },
+    "roulette": {
+      "count": 14377,
+      "lagMaxMs": 3.7,
+      "timeMeanMs": 0.53,
+      "timeMaxMs": 6.5
+    }
+  },
+  "server": {
+    "islandSentKBps": null,
+    "islandSentMsgsPerSec": null,
+    "cpuAvgPct": null,
+    "cpuMaxPct": null,
+    "systemCpuAvgPct": null,
+    "heapMaxMB": null,
+    "liveDataAfterGcMB": null,
+    "gcPauseCount": 0,
+    "gcPauseMaxMs": 8,
+    "wsOpenIslandMax": null,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 0,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 0,
+    "byProto": {},
+    "statePerBotPerSecAvg": null,
+    "statePerBotPerSecMin": null,
+    "rosterPerBotPerMin": 0,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/login": {
+      "n": 32,
+      "fail": 0,
+      "p50": 255,
+      "p95": 347.6,
+      "p99": 353.9,
+      "max": 353.9
+    },
+    "POST /auth/signup": {
+      "n": 8,
+      "fail": 0,
+      "p50": 138,
+      "p95": 169.6,
+      "p99": 169.6,
+      "max": 169.6
+    },
+    "GET /auth/csrf": {
+      "n": 20,
+      "fail": 0,
+      "p50": 19.5,
+      "p95": 38.8,
+      "p99": 38.8,
+      "max": 38.8
+    },
+    "POST /survival/battle/rooms": {
+      "n": 12,
+      "fail": 4,
+      "p50": 20.6,
+      "p95": 41.3,
+      "p99": 41.3,
+      "max": 41.3
+    },
+    "POST /survival/battle/join": {
+      "n": 8,
+      "fail": 0,
+      "p50": 21.4,
+      "p95": 24.3,
+      "p99": 24.3,
+      "max": 24.3
+    },
+    "POST /survival/battle/rooms/{id}/leave": {
+      "n": 16,
+      "fail": 0,
+      "p50": 33.6,
+      "p95": 42.5,
+      "p99": 42.5,
+      "max": 42.5
+    },
+    "(전체)": {
+      "n": 96,
+      "fail": 4,
+      "p50": 38,
+      "p95": 337.5,
+      "p99": 353.9,
+      "max": 353.9
+    }
+  },
+  "windows": [],
+  "samples": []
+}
