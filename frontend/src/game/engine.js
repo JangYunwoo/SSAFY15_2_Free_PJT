@@ -1160,12 +1160,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
     // 🎵 Shift+M 배경음악 켜기 · 끄기 (M 은 지도 · 음악 버튼에 포커스가 있어도 됨)
     if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) toggleMusic(); return; }
+    if (mode === 'world' && firstTut?.phase === 'cutscene' && !firstTut.confirm
+      && ['KeyE', 'Enter', 'Space'].includes(e.code) && !/^(BUTTON|SUMMARY)$/.test(e.target.tagName)) {
+      e.preventDefault();
+      if (!e.repeat) advanceFirstTutorial();
+      return;
+    }
     // The on-screen E prompt is a button too; keep its keyboard shortcut usable
     // after it has received focus from a mouse or touch interaction.
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape' && !hudInput
       && !(e.target.id === 'prompt' && e.code === 'KeyE')
       && !(mode==='construction' && (MOVE_KEYS.includes(e.code)||e.code==='KeyE'))) return;
-    // 🎬 첫 튜토리얼: Esc = 건너뛰기 확인 (확인창이 떠 있으면 계속 보기) · 컷신 중엔 다른 키를 받지 않음
+    // 🎬 첫 튜토리얼: Esc = 건너뛰기 확인, E/Enter/Space = 컷신 대화 진행
     if (mode === 'world' && firstTut && !dialog) {
       const s = ui.get(), panel = s.mapBig || s.phone || s.bag || s.questLog || s.shop;
       if (e.code === 'Escape' && !e.repeat && (firstTut.phase === 'cutscene' || firstTut.confirm || !panel)) { e.preventDefault(); if (firstTut.confirm) api.firstTutorialCancelSkip(); else api.firstTutorialSkip(); return; }
@@ -3873,13 +3879,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     saveFirstTutorialStep('TOUR');
     playFirstTutorialShots(TOUR_SHOTS);
   }
+  function advanceFirstTutorial() {
+    const ft = firstTut;
+    if (ft?.phase !== 'cutscene' || ft.confirm) return;
+    if (!ft.dir.ready) { ft.dir.skipShot(); return; }
+    sfx.click();
+    if (ft.dir.advance()) {
+      if (ft.step === 'ARRIVAL') enterFirstTutorialTalk();
+      else finishFirstTutorial(false);
+      return;
+    }
+    ft.shown = ft.dir.i;
+    publishFirstTutorial();
+  }
   function frameFirstTutorial(dt, t) {
     const ft = firstTut;
     if (ft.confirm) ft.dir.animate(dt, t); // 건너뛰기 확인창: 장면은 멈춤
     else {
-      const done = ft.dir.update(dt, t);
+      ft.dir.update(dt, t);
       if (ft.dir.i !== ft.shown) { ft.shown = ft.dir.i; publishFirstTutorial(); }
-      if (done) { if (ft.step === 'ARRIVAL') enterFirstTutorialTalk(); else finishFirstTutorial(false); }
     }
     const map = firstTut?.phase === 'cutscene' && firstTut.dir.shot?.id === 'map';
     mapStarPulse = map ? t : 0;
@@ -4058,6 +4076,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeReunion: () => ui.set({ reunion: null }),
     closeRealtorConsultation: () => { ui.set({ realtorConsultation: null, tutorialDialogOpen: false }); canvas.focus({ preventScroll: true }); },
     // 🎬 첫 튜토리얼: 건너뛰기(확인창) · 메뉴의 '튜토리얼 다시 보기'
+    firstTutorialNext: advanceFirstTutorial,
     firstTutorialSkip() { if (!firstTut || firstTut.confirm) return; firstTut.confirm = true; keys.clear(); goal = null; publishFirstTutorial(); },
     firstTutorialCancelSkip() { if (!firstTut) return; firstTut.confirm = false; publishFirstTutorial(); canvas.focus({ preventScroll: true }); },
     firstTutorialConfirmSkip() { if (!firstTut?.confirm) return; sfx.click(); transition(() => finishFirstTutorial(true)); },
