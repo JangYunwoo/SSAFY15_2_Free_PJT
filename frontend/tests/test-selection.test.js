@@ -1,7 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { basename } from 'node:path';
-import { localDependencies, relatedTests, testFiles } from '../scripts/run-tests.mjs';
+import { changedFiles, localDependencies, relatedTests, testFiles } from '../scripts/run-tests.mjs';
+
+test('a fetched shallow MR base compares trees without requiring ancestor history',()=>{
+  const calls=[];
+  const selected=changedFiles({CI:'true',TEST_BASE_SHA:'base'},args=>{
+    calls.push(args);assert.equal(args.at(-1),'base..HEAD');
+    return ['frontend/src/game/coopRules.js'];
+  });
+  assert.deepEqual(selected,['frontend/src/game/coopRules.js']);assert.equal(calls.length,1);
+});
+
+test('an already merged MR selects no tests; unreadable history still fails safe',()=>{
+  assert.deepEqual(changedFiles({CI:'true',TEST_BASE_SHA:'base'},()=>[]),[]);
+  assert.equal(changedFiles({CI:'true',TEST_BASE_SHA:'missing'},()=>{throw Error('missing object');}),null);
+  assert.equal(changedFiles({CI:'true'},()=>[]),null);
+});
+
+test('local selection keeps unstaged and untracked work and resolves the default merge base',()=>{
+  const responses=[['base'],['frontend/src/a.js'],['frontend/src/b.js'],['frontend/tests/c.test.js']];
+  assert.deepEqual(changedFiles({},()=>responses.shift()),['frontend/src/a.js','frontend/src/b.js','frontend/tests/c.test.js']);
+});
 
 test('battle and core suites are disjoint and together form the full suite', () => {
   const all = testFiles('all');

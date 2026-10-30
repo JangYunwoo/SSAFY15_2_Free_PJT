@@ -18,6 +18,9 @@ stages:
     - ec2-test
   interruptible: true
   timeout: 20m
+  before_script:
+    - TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)"
+    - export TEST_BASE_SHA
 
 .frontend-test:
   extends: .test
@@ -37,6 +40,7 @@ stages:
     paths:
       - .npm
   before_script:
+    - !reference [.test, before_script]
     # clean-checkout asset tests and the affected-test selector both inspect Git.
     - cd frontend
     - npm ci --prefer-offline --no-audit --no-fund
@@ -71,10 +75,13 @@ backend-test:
         - scripts/backend-test-plan.sh
         - scripts/run-backend-tests.sh
         - scripts/test-backend-test-plan.sh
+        - scripts/ci-diff-base.sh
+        - scripts/test-ci-diff-base.sh
         - .gitlab-ci.yml
   script:
     - chmod +x backend/gradlew scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/test-backend-test-plan.sh
     - bash scripts/test-backend-test-plan.sh
+    - bash scripts/test-ci-diff-base.sh
     - bash scripts/run-backend-tests.sh related
   artifacts:
     when: always
