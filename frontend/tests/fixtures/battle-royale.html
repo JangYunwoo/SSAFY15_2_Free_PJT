@@ -8,7 +8,7 @@ const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#view'),a
 const game=new BattleRoyaleGame({ctx:{renderer,save:{look:npcLook({})}},onEnd:()=>{},onFloat:()=>{}});game.setPlayer(npcLook({}));game.resize(innerWidth/innerHeight);
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);game.resize(innerWidth/innerHeight);});
 const sent=[],art=demoBattleArt();let storage={pistol:{revision:1,art},rifle:{revision:1,art}};
-function client(){return{want:true,artworks:async()=>({items:storage}),history:async()=>({items:[]}),saveArtwork:async(category,value,revision)=>{storage={...storage,[category]:{revision:revision+1,art:value}};return{items:storage}},mine:async()=>null,create:async()=>{game.connection='online';game.receiveBattle(frame('waiting'));},practice:async()=>{const r=frame('countdown');r.id='bot-fixture';r.practice=true;r.duration=480;r.countdown=3;r.players=[r.players[0],...Array.from({length:7},(_,i)=>({...r.players[1],id:'bot'+i,name:'[BOT] 연습봇 '+(i+1),bot:true,x:15+i*4,z:55,weapon:null}))];game.connection='online';game.receiveBattle(r);},leave:async()=>{},input:i=>{sent.push(i);return sent.length},send:i=>sent.push(i),action:(...a)=>sent.push(a)}}
+function client(){return{want:true,artworks:async()=>({items:storage}),history:async()=>({items:[]}),saveArtwork:async(category,value,revision)=>{storage={...storage,[category]:{revision:revision+1,art:value}};return{items:storage}},mine:async()=>null,create:async()=>{game.connection='online';game.receiveBattle(frame('waiting'));},practice:async()=>{const r=frame('countdown');r.id='bot-fixture';r.practice=true;r.duration=480;r.countdown=3;r.players=[r.players[0],...Array.from({length:7},(_,i)=>({...r.players[1],id:'bot'+i,name:'[BOT] 연습봇 '+(i+1),bot:true,x:15+i*4,z:55,weapon:null}))];game.connection='online';game.receiveBattle(r);},leave:async()=>{},input:i=>{sent.push(i);return sent.length},send:i=>sent.push(i),chat:text=>sent.push({t:'chat',text}),action:(...a)=>sent.push(a)}}
 game.makeClient=()=>client();
 function frame(state='playing'){
  const gun={id:'g1',category:'rifle',magazine:18};
@@ -21,9 +21,11 @@ async function select(state){
  const room=frame();
  if(state!=='empty'){const me=room.players[0];me.hp=65;me.weapon={id:'g1',category:'rifle',magazine:18};me.guns=[me.weapon,null];me.ammo.rifle=72;me.heals=1;room.elapsed=180;room.zone=[33.75,7,45];room.zoneCenter=[4,-6];room.nextZone={x:12,z:4,radius:16.5,in:45};room.supplyIn=22.5}
  if(state==='combat')room.events=[{type:'elimination',id:1,killer:'참가자 b',victim:'참가자 c',weapon:'rifle',cause:'combat'}];
+ if(state==='team-chat'){room.gameMode='team';room.players.forEach((player,index)=>player.team=index<2?1:2);}
  if(state==='result'){room.phase='finished';room.players[0].alive=false;room.players[0].placement=3;room.players[0].damage=180;room.players[1].placement=1;room.players[2].placement=2;room.players[3].placement=4}
  if(state==='spectator'){room.gameMode='team';room.players.forEach((player,index)=>player.team=index<2?1:2);room.players[0].alive=false;room.players[0].hp=0;room.players[1].name='블루 지우';room.observer=room.players[1].id}
  game.receiveBattle(room);
+ if(state==='team-chat')game.battleChat.accept({t:'chat',message:{id:1,sender:'참가자 b',senderTeam:1,text:'같이 안전지대로 가요',scope:'team',team:1}});
 }
 document.querySelector('nav').onclick=e=>{const state=e.target.dataset.state;if(state)select(state)};
 const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Escape')game.handleEscape();else game.keyDown(e.code)});addEventListener('keyup',e=>keys.delete(e.code));

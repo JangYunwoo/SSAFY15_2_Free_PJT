@@ -1,0 +1,22 @@
+.battle-chat { display:grid; gap:8px; min-width:0; padding:12px; border:1px solid var(--line,#d8ceb8); border-radius:16px; background:rgb(255 253 245 / 94%); color:var(--fg,#233b36); box-shadow:0 4px 16px #233b3626; pointer-events:auto; }
+.battle-chat header { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.battle-chat header small { color:var(--sub,#6f756d); font-size:12px; text-align:right; }
+.battle-chat-messages { display:grid; align-content:end; gap:5px; min-height:76px; max-height:150px; margin:0; padding:0; overflow:auto; list-style:none; }
+.battle-chat-messages li { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:7px; font:14px/1.45 'Gowun Dodum',sans-serif; }
+.battle-chat-messages li strong { color:#486a57; }
+.battle-chat-messages li[data-scope='team'] strong::after { content:' · 팀'; font-size:11px; opacity:.7; }
+.battle-chat-messages li span { overflow-wrap:anywhere; }
+.battle-chat-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+.battle-chat-form input,.battle-chat-form button { min-height:38px; box-sizing:border-box; border:1px solid var(--line,#d8ceb8); border-radius:10px; font:14px var(--font); }
+.battle-chat-form input { min-width:0; padding:7px 9px; background:#fff; color:inherit; }
+.battle-chat-form button { padding:7px 11px; background:var(--green,#b4ce9f); color:inherit; cursor:pointer; }
+.battle-chat-form :disabled { cursor:not-allowed; opacity:.58; }
+.battle-hud>.battle-chat { position:absolute; z-index:8; left:50%; bottom:calc(var(--hud-bottom) + 148px); transform:translateX(-50%); width:min(390px,36vw); box-sizing:border-box; }
+.battle-hud>.battle-chat[data-scope='off'] .battle-chat-messages { min-height:0; max-height:72px; }
+.battle-multi-lobby-aside>.battle-chat { margin:0; }
+@media (max-width:700px) {
+  .battle-hud>.battle-chat { left:var(--battle-safe); right:var(--battle-safe); bottom:calc(var(--hud-bottom) + 152px); transform:none; width:auto; }
+  .battle-chat header { align-items:flex-start; flex-direction:column; gap:2px; }
+  .battle-chat header small { text-align:left; }
+  .battle-chat-messages { max-height:92px; }
+}
