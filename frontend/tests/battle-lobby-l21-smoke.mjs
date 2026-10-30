@@ -16,7 +16,7 @@ try{
   await page.waitForFunction(()=>window.fixtureReady);await page.evaluate(()=>document.fonts.ready);
   await page.evaluate(()=>{
     window.l21events=[];window.l21fail='';window.l21hold='';
-    for(const [callback,key]of [['onReady','ready'],['onStart','start'],['onReconnect','reconnect'],['onLeave','leave']])multiplayerUI.view.callbacks[callback]=(...args)=>{
+    for(const [callback,key]of [['onReady','ready'],['onChat','chat'],['onStart','start'],['onReconnect','reconnect'],['onLeave','leave']])multiplayerUI.view.callbacks[callback]=(...args)=>{
       l21events.push([key,...args]);if(l21fail===key)throw new Error(key+' 요청 실패');
       if(l21hold===key)return new Promise((resolve,reject)=>{window.l21release=error=>error?reject(new Error(error)):resolve();});
     };
@@ -31,12 +31,12 @@ try{
   check('lobby chat starts empty and explains its room scope',await page.locator('.battle-multi-chat').getByText('같은 방 친구에게만 보여요',{exact:true}).isVisible()&&await page.locator('.battle-multi-chat-empty').isVisible());
   await page.evaluate(()=>multiplayerUI.view.renderChat([{id:'b',name:'지우',text:'같이 레드팀 할래? <b>안전</b>',at:1}]));
   check('incoming lobby chat renders as text without HTML',await page.locator('.battle-multi-chat-message').textContent()==='지우같이 레드팀 할래? <b>안전</b>'&&await page.locator('.battle-multi-chat-message b').count()===0);
+  check('host receives usable ready focus while start is unavailable',await page.locator('[data-request=ready]').evaluate(node=>node===document.activeElement));
   await page.getByLabel('대기실 메시지').fill('출발 준비됐어!');await page.getByRole('button',{name:'보내기',exact:true}).click();
   check('chat submit sends one trimmed room message',await events('chat').then(rows=>rows.length===1&&rows[0][1]==='출발 준비됐어!')&&await page.getByLabel('대기실 메시지').inputValue()==='');
   check('desktop keeps two roster columns beside invitation',await page.evaluate(()=>{const v=multiplayerUI.view;return getComputedStyle(v.roster).gridTemplateColumns.split(' ').length===2&&v.codeRegion.getBoundingClientRect().left>v.roster.getBoundingClientRect().right;}));
   check('four residents and four separate empty slots fill eight places',await page.locator('.battle-multi-roster>li:visible').count()===8&&await page.locator('canvas.battle-multi-avatar').count()===4&&await page.locator('.battle-multi-open-slot:visible').count()===4);
   check('server wait reason sits with footer actions',await page.locator('footer .battle-multi-start-reason').innerText()==='모두 준비를 완료하면 방장이 시작할 수 있어요.'&&await page.locator('[data-request=start]').isDisabled());
-  check('host receives usable ready focus while start is unavailable',await page.locator('[data-request=ready]').evaluate(node=>node===document.activeElement));
   await page.evaluate(()=>{const v=multiplayerUI.view;window.l21root=v.root;window.l21rows=[...v.playerRows.values()];window.l21canvases=l21rows.map(row=>row.avatar);window.l21faces=l21canvases.map(canvas=>canvas.toDataURL());window.l21ready=v.readyButton;v.readyButton.focus();multiplayerUI.room.players[0].look={...multiplayerUI.room.players[0].look,hair:'#2467c4',hairStyle:'long'};multiplayerUI.update();});
   check('snapshots preserve root, focused control and every player canvas',await page.evaluate(()=>{const v=multiplayerUI.view;return v.root===l21root&&document.activeElement===l21ready&&l21rows.every((row,i)=>v.playerRows.get(multiplayerUI.room.players[i].id)===row&&row.avatar===l21canvases[i]);}));
   check('changed look redraws only that real portrait',await page.evaluate(()=>l21canvases[0].toDataURL()!==l21faces[0]&&l21canvases.slice(1).every((canvas,i)=>canvas.toDataURL()===l21faces[i+1])));
