@@ -25,6 +25,7 @@ const initial = {
   subway: null,             // { here, stops }
   travel: null,             // { kind: 'subway'|'cab', title, sub }
   mapBig: false,
+  storyMapTutorial: null,   // 1장 레미 찾기: { placeId, ready } · 목적지와 길 안내 버튼 외 조작 잠금
   storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
   exitConfirm: false,       // 탐색 화면에서 시작 화면으로 돌아가기 전 확인
   hudScale: loadHudScale(), // 이 브라우저의 탐색 UI 크기 (기본 110%)

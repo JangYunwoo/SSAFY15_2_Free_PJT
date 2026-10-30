@@ -158,6 +158,16 @@ test('personal Kimssafy gives distinct actionable guidance for each first-day on
   }
 });
 
+test('Remi greeting starts with a forced highlighted map route', () => {
+  assert.match(engineSource, /focusStoryRemiOnMap/);
+  assert.match(engineSource, /storyMapTutorial:\s*\{ placeId: place\.id, ready \}/);
+  assert.match(engineSource, /openStoryRemiGuide/);
+  assert.match(engineSource, /lookCode === 'karaoke'/);
+  const map = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
+  assert.match(map, /story-map-guide-button/);
+  assert.match(map, /!storyTutorial && <button[\s\S]*?여기로 자동 이동/);
+});
+
 test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
   assert.match(engineSource, /!personalStoryNpc\(m\.code\) && m\.say/);
   assert.match(engineSource, /if \(code && !personalGuide\) npcApi\.leave\(code\)/);
