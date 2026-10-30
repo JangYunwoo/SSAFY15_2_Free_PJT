@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARRIVAL_SHOTS, TOUR_SHOTS, shotsSeconds, openSide, STEPS, SKIP_NOTE, TALK_GOAL } from '../src/game/firstTutorialScript.js';
 
-test('첫 튜토리얼 컷신: 장면마다 카메라 이동 3~6초 · 전체 이동 시간 1분 30초 이내', () => {
+test('첫 튜토리얼 컷신: 장면마다 3~6초 · 조작 구간을 빼고 1분 30초 이내', () => {
   for (const s of [...ARRIVAL_SHOTS, ...TOUR_SHOTS]) {
     assert.ok(s.secs >= 3 && s.secs <= 6, `${s.id} ${s.secs}초`);
     assert.ok(s.line && s.line.length <= 90, `${s.id} 자막`);
