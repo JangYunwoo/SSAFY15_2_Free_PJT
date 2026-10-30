@@ -879,7 +879,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (sharedRoom()) {
       const p = interior.player.position;
       const parked=car.root.visible && car.parked ? {x:car.pos.x,z:car.pos.z,h:car.heading,d:false} : null;
-      const a = interior.studySeat ? 'study' : keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle';
+      const a = interior.studySeat ? 'study' : interior.homeSeat ? 'bench' : keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle';
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
@@ -2051,6 +2051,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('wardrobe');
     }
     else if (n.kind === 'stairs') goHomeFloor(n.to);
+    else if (n.kind === 'seat') { sfx.click(); keys.clear(); interior.sitSeat(n.seat); } // 내 집 소파 · 의자 · 벤치
+    else if (n.kind === 'leaveSeat') { // 같은 방 다른 주민이 선 자리는 피해서 일어섬
+      sfx.click();
+      interior.standSeat([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
+    }
     else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
   }
   async function placeHere() {

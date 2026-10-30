@@ -23,6 +23,7 @@ import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
 import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
+import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -164,6 +165,7 @@ export class Interior {
 
   setEditMode(enabled) {
     if (enabled && !this.canEdit) return;
+    if (enabled && this.homeSeat) this.standSeat(); // 꾸미기를 켜면 앉은 자리에서 일어남
     if (enabled && !this.editMode) {
       this.editFocus = { x: 0, z: 0 };
       this.editBasePos = this.camPos?.clone();
@@ -597,8 +599,36 @@ export class Interior {
     if (this.canWalk(p.x, p.z + dz)) p.z += dz;
   }
 
-  // 매 프레임 몸 움직임 (앉는 자리가 있는 실내는 바꿔 씀)
-  animatePlayer(dt, t, moving) { this.avatar.animate(dt, t, { moving, yaw: this.yaw, fidget: true }); }
+  // 매 프레임 몸 움직임 (앉는 자리가 있는 실내는 바꿔 씀) · 내 집 소파 · 의자 · 벤치에 앉았으면 다리를 접음
+  animatePlayer(dt, t, moving) {
+    this.avatar.animate(dt, t, { moving, yaw: this.yaw, fidget: !this.homeSeat });
+    if (this.kind === 'home') this.avatar.seatPose(dt, !!this.homeSeat);
+  }
+
+  // 내 집 가구에 앉기 (가까이 가서 E): 서 있을 때 엉덩이 높이를 재 두고 좌석 윗면(seatH)에 엉덩이가 닿게 · 가구 정면을 봄
+  sitSeat(seat) {
+    if (!this.homeSeat) {
+      const p = this.player.position;
+      this.seatFrom = this.seatSlide ? [this.seatSlide.x1, this.seatSlide.z1] : [p.x, p.z]; // 앉기 전 서 있던 자리 (일어서면 먼저 그리로)
+      this.seatSlide = null;
+      this.seatDrop = this.avatar.seatDrop();
+    }
+    this.homeSeat = { x: seat.x, z: seat.z, yaw: seat.yaw, seatH: seat.seatH };
+    this.yaw = this.player.rotation.y = seat.yaw;
+  }
+  // 일어나기: 앉기 전 자리 → 가구 앞 → 왼쪽 → 오른쪽 중 처음으로 빈 곳으로 짧게 미끄러져 섬 (seatStand.js) · people: 같은 방 다른 주민 [[x, z]]
+  standSeat(people = []) {
+    const s = this.homeSeat;
+    if (!s) return;
+    const seat = [s.x, s.z];
+    const [x1, z1] = pickStandSpot({ seat, away: seatAway(seat, s.yaw), saved: this.seatFrom },
+      (x, z) => this.canWalk(x, z) && !people.some(([px, pz]) => Math.hypot(px - x, pz - z) < PERSON_CLEAR));
+    this.seatSlide = { x0: s.x, z0: s.z, x1, z1, t: 0 };
+    if (Math.hypot(x1 - s.x, z1 - s.z) > 0.05) this.yaw = this.player.rotation.y = Math.atan2(x1 - s.x, z1 - s.z);
+    this.player.position.y = 0;
+    this.homeSeat = null;
+    this.seatFrom = null;
+  }
 
   // 거울 보며 캐릭터 돌리기 (mirrorSpin.js): 끄는 동안 손을 따라 돌고 놓으면 부드럽게 멈춤 · 정면 버튼
   spinMirror(dx, dt) { spinMirror(this.mirror, dx, dt); }
@@ -610,6 +640,14 @@ export class Interior {
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
   update(dt, t, keys, busy, mirror = null, stick = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
+    const seat = this.homeSeat, slide = !seat && this.seatSlide;
+    if (seat) this.player.position.set(seat.x, (seat.seatH - this.seatDrop) * (this.avatar.seatW || 0), seat.z); // 엉덩이가 좌석 윗면에
+    if (slide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이엔 걷지 않음)
+      const step = slideStep(slide, dt);
+      this.player.position.set(step.x, 0, step.z);
+      if (step.done) this.seatSlide = null;
+    }
+    busy = busy || !!seat || !!slide;
     let f = 0, r = 0, push = 1;
     if (!busy && !this.saving) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -729,9 +767,17 @@ export class Interior {
     if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.view?.see(dt, this.camPos, p, camMode !== 'edit' && camMode !== 'mirror', camMode !== 'edit');
 
+    if (seat && !this.editMode) return { kind: 'leaveSeat', x: seat.x, z: seat.z, r: 1, label: '일어나기' };
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
     for (const s of this.spots) { const d = Math.hypot(s.x - p.x, (s.y || 0) - p.y, s.z - p.z); if (d < s.r && d < bd) { bd = d; best = s; } }
+    // 내 집 소파 · 의자 · 벤치: 가까운 빈 자리에 앉기 (놓는 중이 아닐 때)
+    if (this.kind === 'home' && !this.placing) {
+      for (const st of this.seatSpots()) {
+        const d = Math.hypot(st.x - p.x, st.z - p.z);
+        if (d < 0.95 && d < bd) { bd = d; best = { kind: 'seat', seat: st, x: st.x, z: st.z, label: `${st.f.it.name}에 앉기` }; }
+      }
+    }
     if (!best && this.kind === 'home' && !this.placing && !this.propertyId) {
       for (const fu of this.furn) {
         const d = Math.hypot(fu.h.x - p.x, fu.h.z - p.z);
