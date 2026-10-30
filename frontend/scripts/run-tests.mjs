@@ -22,18 +22,19 @@ function git(args) {
     .split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 }
 
-export function changedFiles(env = process.env) {
+export function changedFiles(env = process.env, runGit = git) {
   const changed = new Set();
   const base = env.TEST_BASE_SHA || env.CI_MERGE_REQUEST_DIFF_BASE_SHA;
   try {
-    const diffBase = base || git(['merge-base', 'HEAD', 'origin/main'])[0];
-    for (const path of git(['diff', '--name-only', '--diff-filter=ACMRT', `${diffBase}...HEAD`])) changed.add(normalize(path));
+    const diffBase = base || runGit(['merge-base', 'HEAD', 'origin/main'])[0];
+    if (!diffBase) return null;
+    for (const path of runGit(['diff', '--name-only', '--diff-filter=ACMRT', `${diffBase}..HEAD`])) changed.add(normalize(path));
   } catch {
     return null; // shallow checkout or missing base: fail safe by running the whole requested suite
   }
   if (!env.CI) {
-    for (const path of git(['diff', '--name-only', '--diff-filter=ACMRT'])) changed.add(normalize(path));
-    for (const path of git(['ls-files', '--others', '--exclude-standard'])) changed.add(normalize(path));
+    for (const path of runGit(['diff', '--name-only', '--diff-filter=ACMRT'])) changed.add(normalize(path));
+    for (const path of runGit(['ls-files', '--others', '--exclude-standard'])) changed.add(normalize(path));
   }
   return [...changed];
 }
