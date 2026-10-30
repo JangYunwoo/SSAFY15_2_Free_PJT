@@ -58,10 +58,11 @@ export function placementError(itemId, x, z, rot, layout = [], centerLimits = nu
     z < bounds.minZ - epsilon || z > bounds.maxZ + epsilon) return '집 밖에는 놓을 수 없어요';
   const overlaps = (ax0, ax1, az0, az1, bx0, bx1, bz0, bz1) =>
     ax0 < bx1 - 0.05 && ax1 > bx0 + 0.05 && az0 < bz1 - 0.05 && az1 > bz0 + 0.05;
+  const wall = wallError(item, x, z, rot, centerLimits?.floor || FLOOR_LIMITS); if (wall) return wall;
   for (const b of centerLimits?.blocks || BASE_BLOCKS) if (overlaps(x - hw, x + hw, z - hd, z + hd, b.x0, b.x1, b.z0, b.z1)) return b.why;
   for (const placed of layout) {
     const other = furniture(placed.itemId);
-    if (!other) continue;
+    if (!other || layerOf(other) !== layerOf(item)) continue; // 바닥 · 벽걸이 · 천장걸이는 서로 겹쳐도 됨
     const [ow, od] = other.size;
     const ohw = (placed.rot % 2 ? od : ow) / 2;
     const ohd = (placed.rot % 2 ? ow : od) / 2;

@@ -422,12 +422,15 @@ public class PropertyService {
             double hd = (it.rot() % 2 == 0 ? furniture.depth() : furniture.width()) / 2;
             if (it.x() - hw < -room.edgeX() || it.x() + hw > room.edgeX() || it.z() - hd < -room.edgeZ() || it.z() + hd > room.edgeZ())
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "집 밖에는 놓을 수 없습니다.");
+            if (furniture.wallGap(it.x(), it.z(), it.rot(), room.edgeX(), room.edgeZ()) > ItemCatalog.Item.WALL_REACH + 1e-6)
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "벽걸이 가구는 벽에 붙여 걸어 주세요.", Map.of("itemId", it.itemId()));
             for (var b : room.blocks())
                 if (overlaps(it.x(), it.z(), hw, hd, b.x0(), b.x1(), b.z0(), b.z1()))
                     throw new ApiProblem(400, "INVALID_PLACEMENT", "출입구 · 계단이나 고정 가구와 겹칩니다.");
             for (Placement other : accepted) {
                 if (other.floor() != it.floor()) continue;
                 var otherFurniture = catalog.item(other.itemId());
+                if (!otherFurniture.mount().equals(furniture.mount())) continue; // 바닥 · 벽걸이 · 천장걸이는 서로 겹쳐도 됨
                 double ow = (other.rot() % 2 == 0 ? otherFurniture.width() : otherFurniture.depth()) / 2;
                 double od = (other.rot() % 2 == 0 ? otherFurniture.depth() : otherFurniture.width()) / 2;
                 if (overlaps(it.x(), it.z(), hw, hd, other.x() - ow, other.x() + ow, other.z() - od, other.z() + od))

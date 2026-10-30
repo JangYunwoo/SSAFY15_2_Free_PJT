@@ -12,6 +12,7 @@ import { box } from './world.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
+import { wallGap, seatsOf, WALL_REACH } from './furnitureMount.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
@@ -416,14 +417,28 @@ export class Interior {
     this.furnRoot.clear();
     this.furn = this.layout.map((h) => {
       const it = ITEMS[h.itemId]; if (!it) return null;
-      const g = makeFurniture(it); g.position.set(h.x + this.floorX(h.floor), 0, h.z); g.rotation.y = (h.rot || 0) * Math.PI / 2;
+      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor);
       this.furnRoot.add(g);
       return { h, g, it };
     }).filter(Boolean);
   }
+  // 가구 모형 놓기: 칸 가운데 · 방향 · 벽걸이는 등 뒤 벽까지 밀어 붙임 (반 칸 격자라 저장 자리는 벽에서 조금 떨어짐)
+  placeModel(g, it, x, z, rot, floor = 0, y = 0) {
+    // 벽에 닿을 만큼 가까울 때만 밀어 붙임 (먼 곳이면 방 가운데 떠 있어 벽에 대야 한다는 걸 보임)
+    const a = rot * Math.PI / 2, g0 = wallGap(it, x, z, rot, this.wallEdges()), gap = g0 <= WALL_REACH + 0.2 + 1e-6 ? g0 : 0;
+    g.position.set(x + this.floorX(floor) - Math.sin(a) * gap, y, z - Math.cos(a) * gap);
+    g.rotation.y = a;
+  }
+  // 벽 안쪽 면 (층 가운데 기준 · 바닥 끝과 같음: 벽 두께 0.3 이 바닥 끝 0.2 밖에서 시작)
+  wallEdges() { return { minX: -this.halfX - 0.2, maxX: this.halfX + 0.2, minZ: -this.halfZ - 0.2, maxZ: this.halfZ + 0.2 }; }
+  // 앉을 수 있는 자리 (방 좌표 · 지금 층): 소파 · 의자 · 벤치 (items.json seats)
+  seatSpots() {
+    return this.furn.filter((f) => f.it.seats && (f.h.floor || 0) === this.floor)
+      .flatMap((f) => seatsOf(f.it, f.h.x + this.floorX(f.h.floor), f.h.z, f.h.rot || 0).map((seat) => ({ ...seat, f })));
+  }
   furnColliders() {
     if (this.kind !== 'home') return [];
-    return this.furn.filter((f) => !f.it.flat).map(({ h, it }) => {
+    return this.furn.filter((f) => !f.it.flat && !f.it.mount).map(({ h, it }) => {
       const [w, d] = it.size || [1, 1], rot = (h.rot || 0) % 2, hw = (rot ? d : w) / 2 * 0.9, hd = (rot ? w : d) / 2 * 0.9, x = h.x + this.floorX(h.floor);
       return { x0: x - hw, x1: x + hw, z0: h.z - hd, z1: h.z + hd };
     });
@@ -434,7 +449,7 @@ export class Interior {
     if (this.placing) this.cancelPlacing();
     const rot = from?.rot || 0;
     const center = this.propertyId
-      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? 0, rot, this.floorLayout(), this.placementLimits)
+      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? (it.mount === 'wall' ? -this.halfZ : 0), rot, this.floorLayout(), this.placementLimits) // 벽걸이는 뒷벽에서 시작
       : { x: 0, z: 0 };
     if (!center) return false;
     const real = makeFurniture(it), ghost = ghostOf(real);
@@ -481,7 +496,8 @@ export class Interior {
   }
   async confirmPlacing() {
     const p = this.placing; if (!p || this.placementSaving) return false;
-    const x = p.ghost.position.x - this.ox, z = p.ghost.position.z;
+    // 칸 가운데 (placing.x · z): 그린 자리(ghost)는 벽걸이면 벽까지 밀려 있어 저장할 자리가 아님
+    const x = p.x, z = p.z;
     const grid = this.propertyId ? 100 : 2;
     const next = { itemId: p.it.id, x: Math.round(x * grid) / grid, z: Math.round(z * grid) / grid, rot: p.rot, ...(this.floor ? { floor: this.floor } : {}) };
     {
@@ -635,8 +651,8 @@ export class Interior {
       const g = this.placing.ghost;
       const gx = this.editMode && this.propertyId ? this.placing.x + this.ox : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, this.ox - this.halfX + 0.5, this.ox + this.halfX - 0.5);
       const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -this.halfZ + 0.5, this.halfZ - 0.6);
-      g.position.set(gx, 0.02 + Math.sin(t * 5) * 0.03, gz);
-      g.rotation.y = this.placing.rot * Math.PI / 2;
+      if (!(this.editMode && this.propertyId)) { this.placing.x = gx - this.ox; this.placing.z = gz; } // 기존 내 집: 캐릭터 앞 칸
+      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, 0.02 + Math.sin(t * 5) * 0.03);
     }
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게

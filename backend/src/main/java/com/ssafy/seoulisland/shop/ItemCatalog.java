@@ -24,10 +24,36 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class ItemCatalog {
 
-    /** reward = 레이싱 리그 보상 같은 받기 전용 물건 (상점에서 팔지 않음) */
-    public record Item(String id, String kind, String name, int price, double width, double depth, boolean reward) {
+    /**
+     * reward = 레이싱 리그 보상 같은 받기 전용 물건 (상점에서 팔지 않음)
+     * mount = 가구가 놓이는 층: floor(바닥) · wall(벽걸이) · ceiling(천장걸이). 같은 층 가구끼리만 겹침을 본다 (frontend furnitureMount.js)
+     */
+    public record Item(String id, String kind, String name, int price, double width, double depth, boolean reward, String mount) {
+        /** 벽걸이는 등이 벽에서 이만큼 안이어야 한다 (반 칸 격자라 딱 붙여 저장할 수 없음) */
+        public static final double WALL_REACH = 0.6;
+
         public boolean furnitureKind() {
             return "furniture".equals(kind);
+        }
+
+        public boolean wallMount() {
+            return "wall".equals(mount);
+        }
+
+        /**
+         * 벽걸이의 등 뒤 벽까지 남는 틈 (벽걸이가 아니면 0). 가운데 (x, z) · 회전 rot · 벽 안쪽 면 ±edgeX · ±edgeZ.
+         * 등 쪽 두께는 돌려도 가구 깊이 — rot 0 등이 -z · 1 이 -x · 2 가 +z · 3 이 +x
+         */
+        public double wallGap(double x, double z, int rot, double edgeX, double edgeZ) {
+            if (!wallMount()) return 0;
+            double hd = depth / 2;
+            double gap = switch (Math.floorMod(rot, 4)) {
+                case 0 -> (z - hd) + edgeZ;
+                case 1 -> (x - hd) + edgeX;
+                case 2 -> edgeZ - (z + hd);
+                default -> edgeX - (x + hd);
+            };
+            return Math.max(0, gap);
         }
     }
 
@@ -44,7 +70,8 @@ public class ItemCatalog {
             JsonNode size = n.path("size");
             Item item = new Item(n.path("id").asString(), n.path("kind").asString(), n.path("name").asString(), n.path("price").asInt(),
                     size.isArray() && size.size() == 2 ? size.get(0).asDouble() : 0,
-                    size.isArray() && size.size() == 2 ? size.get(1).asDouble() : 0, n.path("reward").asBoolean(false));
+                    size.isArray() && size.size() == 2 ? size.get(1).asDouble() : 0, n.path("reward").asBoolean(false),
+                    n.has("mount") ? n.get("mount").asString() : "floor");
             items.put(item.id(), item);
         }
         root.path("faces").properties().forEach(e -> {

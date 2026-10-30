@@ -468,6 +468,22 @@ class PropertyPostgresTest {
         assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of()),200).path("items").size()).isZero();
     }
 
+    // 벽걸이(hanging_terrarium)는 등이 벽(바닥 끝 ±4.8 · ±3.8)에서 0.6 안 · 바닥 가구와는 겹쳐도 됨 · 벽걸이끼리는 안 됨
+    @Test void wall_items_hang_on_a_wall_and_only_collide_with_their_own_layer() throws Exception {
+        User u=new User(); u.coins(1000);
+        UUID space=UUID.fromString(u.buy(parcel(1000),"wall-home",201).path("spaceId").asText());
+        String path="/spaces/"+space+"/placements";
+        var wardrobe=Map.of("itemId","darkwood_wardrobe","x",1.5,"z",-3.1,"rot",0);
+        var hang=Map.of("itemId","hanging_terrarium","x",1.5,"z",-3.1,"rot",0); // 등 -3.6 → 벽 -3.8 까지 0.2
+        var middle=Map.of("itemId","hanging_terrarium","x",1.5,"z",-2.6,"rot",0); // 틈 0.7
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",0,"items",List.of(middle)),400).path("code").asText()).isEqualTo("INVALID_PLACEMENT");
+        u.call("PUT",path,null,Map.of("layoutVersion",0,"items",List.of(Map.of("itemId","hanging_terrarium","x",4.1,"z",0,"rot",1))),400); // rot 1 은 등이 -x
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",0,"items",List.of(wardrobe,hang)),200).path("items").size()).isEqualTo(2);
+        var twoOnWall=List.of(hang,Map.of("itemId","hanging_terrarium","x",2,"z",-3.1,"rot",0));
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",twoOnWall),400).path("code").asText()).isEqualTo("INVALID_PLACEMENT");
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","hanging_terrarium","x",-4.1,"z",0,"rot",1))),200);
+    }
+
     @Test void purchased_furniture_is_paid_once_and_shared_between_owned_homes() throws Exception {
         User u=new User(); u.coins(5000);
         UUID first=UUID.fromString(u.buy(parcel(1000),"first-home",201).path("spaceId").asText());

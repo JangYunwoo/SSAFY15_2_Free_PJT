@@ -47,10 +47,31 @@ test('failed house save keeps the last confirmed layout', async () => {
   assert.deepEqual(save.data.house, []);
 });
 test('placement checks rotated footprints, overlaps, walls and entrance', () => {
-  const chair = { itemId: 'chair_wood', x: 0, z: 0, rot: 0 };
-  assert.equal(layoutError([chair, { ...chair, x: 1, rot: 1 }]), null);
-  assert(layoutError([chair, chair])); assert(layoutError([{ ...chair, x: 4.5 }]));
-  assert(layoutError([{ ...chair, z: 3 }])); assert(layoutError([{ itemId: 'bed_pink', x: 3.5, z: 0, rot: 1 }]));
+  const stool = { itemId: 'birch_stump_stool', x: 0, z: 0, rot: 0 };
+  const wardrobe = { itemId: 'darkwood_wardrobe', x: 0, z: 0, rot: 0 }; // 2×1
+  assert.equal(layoutError([wardrobe, { ...wardrobe, x: 1.5, rot: 1 }]), null); // 돌리면 폭 1 → 맞닿기만
+  assert(layoutError([wardrobe, { ...wardrobe, x: 1.5 }]));
+  assert(layoutError([stool, stool])); assert(layoutError([{ ...stool, x: 4.5 }]));
+  assert(layoutError([{ ...stool, z: 3 }]));
+  assert(layoutError([{ ...wardrobe, x: 4 }])); assert.equal(layoutError([{ ...wardrobe, x: 4, rot: 1 }]), null);
+});
+
+test('wall items hang on a wall and only collide with their own layer', () => {
+  const hang = { itemId: 'hanging_terrarium', x: 0, z: -3, rot: 0 }; // 반 칸 격자 · 등(-z) -3.5 → 벽 -3.6 까지 0.1
+  assert.equal(layoutError([hang]), null);
+  assert.equal(layoutError([{ ...hang, z: 0 }]), '벽걸이 가구는 벽에 붙여 걸어 주세요');
+  assert.equal(layoutError([{ ...hang, z: -2.5 }]), null); // 틈 0.6 까지
+  assert.equal(layoutError([{ ...hang, z: -2 }]), '벽걸이 가구는 벽에 붙여 걸어 주세요');
+  assert.equal(layoutError([{ ...hang, x: -4, z: 0, rot: 1 }]), null);
+  assert.equal(layoutError([{ ...hang, x: 4, z: 0, rot: 3 }]), null);
+  assert.equal(layoutError([{ ...hang, x: 0, z: 3, rot: 2 }]), '다른 가구나 옷장·출입구와 겹쳐요.', '+z 벽은 출입구 자리');
+  assert.equal(layoutError([{ ...hang, x: 2, z: 3, rot: 2 }]), null);
+  assert(layoutError([{ ...hang, x: 4, z: 0, rot: 1 }]));
+  const sofa = { itemId: 'cream_sofa', x: 0, z: -3, rot: 0 };
+  const planter = { itemId: 'hanging_macrame_planter', x: 0, z: -3, rot: 0 };
+  assert.equal(layoutError([sofa, hang, planter]), null);
+  assert(layoutError([hang, hang])); assert(layoutError([planter, planter]));
+  assert(layoutError([{ ...planter, z: 3 }]), '천장걸이도 출입구는 막음');
 });
 
 test('legacy profile print cannot override server-backed generated clothing', async () => {
