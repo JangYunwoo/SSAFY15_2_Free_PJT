@@ -98,7 +98,7 @@
 - `raw/final.csv`: 네 구성의 16방 반복 결과
 - `raw/boundary.csv`: 4대4 4/6/7/8/12방 경계 결과
 - `raw/*.json`: 실행 원본
-- `logs/*.log`: 실행 로그
+- `logs/*.log`: 로컬 실행 로그. 저장소의 `*.log` ignore 규칙 때문에 MR에는 포함하지 않고 원본 JSON/CSV를 근거로 보존
 - `screen.csv`, `screen-*.json`: 종료 방 유예와 가입 제한을 발견한 무효 스크리닝 증거
 - 실험 계정 검증: `^bmx(11|22|13|44|f)n[0-9]+$` 158개
 - 정리: 158개 모두 `DELETED`, 관련 LAYA 신고 0개
