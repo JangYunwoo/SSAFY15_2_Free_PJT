@@ -38,6 +38,8 @@ import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import MainStoryCard from './MainStoryCard.jsx';
 import StoryReunion from './StoryReunion.jsx';
+import StoryRealtorConsultation from './StoryRealtorConsultation.jsx';
+import StoryDoodle from './StoryDoodle.jsx';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 
@@ -108,6 +110,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const account = useUi((s) => s.account);
   const mapBig = useUi((s) => s.mapBig);
   const touring = useUi((s) => s.touring);
+  const firstTutorial = useUi((s) => !!s.firstTutorial);
   const photo = useUi((s) => s.photo);
   const phone = useUi((s) => s.phone);
   const news = useUi((s) => (s.social?.unread || 0) + (s.social?.requests || 0) + (s.social?.mail || 0));
@@ -246,8 +249,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <nav className="hud-menu-items" aria-label="섬 메뉴" onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>🔑 로그인·회원가입</button>}
-            <button type="button" className="pill btn-pill" onClick={() => engine?.tutorialRestart()}>🧭 첫 산책 안내 다시 보기</button>
-            {account && <button type="button" className="pill btn-pill" onClick={() => void npcOnboarding.restart()}>🚗 김싸피 자동차 안내 다시 보기</button>}
+            {!inside && !firstTutorial && <button type="button" className="pill btn-pill" onClick={() => engine?.replayFirstTutorial()}>🎬 튜토리얼 다시 보기</button>}
             {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openBattleRoyale()}>🔫 그림 총 배틀로얄 <small>{account ? '4~8인' : '로그인 필요'}</small></button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
@@ -268,10 +270,11 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </HudMenu>
         <VoiceControls engine={engine} />
         <MusicToggle engine={engine} />
-        <TutorialCard engine={engine} />
-        {account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
-        <StoryReunion engine={engine} />
-        <OnboardingCard engine={engine} />
+        {!firstTutorial && <TutorialCard engine={engine} />}
+        {!firstTutorial && account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
+        {!firstTutorial && <StoryReunion engine={engine} />}
+        {!firstTutorial && <StoryRealtorConsultation engine={engine} />}
+        {!firstTutorial && <OnboardingCard engine={engine} />}
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
@@ -279,7 +282,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />
         {mapBig && <a className="map-attrib" href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">도로 {OSM_ATTRIBUTION} · {OSM_LICENSE}</a>}
       </div>
-      {!inside && !mapBig && <QuestTracker engine={engine} />}
+      {!inside && !mapBig && !firstTutorial && <QuestTracker engine={engine} />}
       </div>
       <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
         title="현재 화면과 오류 정보를 함께 보내요">🐞 버그 신고</button>
@@ -311,6 +314,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <ShopPanel engine={engine} onMarketTutorial={openMarketTutorial} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
+      <StoryDoodle />
       <Phone engine={engine} inside={inside} />
       {/* 📱 오른쪽 아래 휴대폰 버튼 (P) — 열려 있으면 닫기 */}
       <button type="button" id="phoneBtn" className={phone ? 'on' : ''} title={phone ? '폰 닫기 (P)' : '휴대폰 열기 (P)'} aria-label={phone ? '폰 닫기' : `휴대폰 열기${news ? ` · 새 소식 ${news}개` : ''}`}

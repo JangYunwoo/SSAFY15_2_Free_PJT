@@ -65,6 +65,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final JsonMapper json;
     private final Clock clock;
     private final NpcAiTurnStore aiTurns;
+    /** 활성 메인 스토리에서만 역할 · 프로필 · 장면을 프롬프트에 덧붙인다. */
+    private final NpcStory story;
     private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
 
     /** 지난 대화 한 줄. who 는 {@code player} 또는 {@code npc} */
@@ -247,8 +249,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     @Autowired
     public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories,
             NpcBondStore bonds, NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports,
-            NpcAiTurnStore aiTurns) {
-        this(props, llm, json, stage, memories, bonds, facts, requests, reports, aiTurns, Clock.systemUTC());
+            NpcAiTurnStore aiTurns, NpcStory story) {
+        this(props, llm, json, stage, memories, bonds, facts, requests, reports, aiTurns, story, Clock.systemUTC());
     }
 
     /** 테스트용: 친밀도는 메모리에 */
@@ -279,6 +281,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
             NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports, NpcAiTurnStore aiTurns, Clock clock) {
+        this(props, llm, json, stage, memories, bonds, facts, requests, reports, aiTurns, new NpcStory(), clock);
+    }
+
+    NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
+            NpcFactStore facts, NpcRequestStore requests, NpcReportStore reports, NpcAiTurnStore aiTurns, NpcStory story, Clock clock) {
         this.facts = facts;
         this.requests = requests;
         this.reports = reports;
@@ -292,6 +299,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         this.bonds = bonds;
         this.clock = clock;
         this.aiTurns = aiTurns;
+        this.story = story;
         this.seats = new NpcSeats(clock);
         this.state = new NpcState(clock);
     }
@@ -522,8 +530,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     .withBond(bond).withNote(secret.variant()).withRequest(told);
         }
 
+        NpcStory.Augment storyPrompt = story.forChat(me.playerId(), npcCode);
         List<Message> messages = new ArrayList<>();
-        messages.add(new Message("system", persona.systemPrompt()));
+        messages.add(new Message("system", persona.systemPrompt()
+                + (storyPrompt.system().isBlank() ? "" : "\n\n" + storyPrompt.system())));
         // 고정 예시 뒤에 이번 말과 비슷한 모범 대답 (고정 앞부분은 모든 플레이어가 같아서 Ollama 캐시가 그대로 산다)
         List<NpcPersonas.Example> examples = new ArrayList<>(persona.examples());
         examples.addAll(NpcExamples.similar(npcCode, NpcExamples.ready(npcCode) ? llm.embed(message) : java.util.Optional.empty()));
@@ -557,6 +567,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         String ctx = context(memory, message, bond);
         if (now.tag("request") != null) {
             ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + requestContext(now.tag("request"), request);
+        }
+        if (!storyPrompt.user().isBlank()) {
+            ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + storyPrompt.user();
         }
         messages.add(new Message("user", world + " " + NpcPersonas.userLine(player, ctx, message)));
 

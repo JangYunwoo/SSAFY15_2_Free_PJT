@@ -14,6 +14,7 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 import com.ssafy.seoulisland.story.StoryProfileService.ReunionRequest;
+import com.ssafy.seoulisland.story.StoryProfileService.RealtorRequest;
 
 import tools.jackson.databind.JsonNode;
 
@@ -24,6 +25,7 @@ import tools.jackson.databind.JsonNode;
  * PUT    /api/v1/me/story-profile           부분 수정 {nickname?, memory?, hobby?, …} (null · "" = 지우기)
  * DELETE /api/v1/me/story-profile/{field}   칸 하나 지우기 (설정 화면)
  * POST   /api/v1/story/reunion              {nickname?, memoryChoice?, memoryText?, skip?} → {profile, mainStory}
+ * POST   /api/v1/story/realtor-consultation {reasonChoice? | reasonText?} → {profile, mainStory}
  * </pre>
  */
 @RestController
@@ -53,6 +55,12 @@ public class StoryProfileController {
     @PostMapping("/api/v1/story/reunion")
     ReunionResponse reunion(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) ReunionRequest body) {
         Map<String, Object> profile = profiles.reunion(me.playerId(), body);
+        return new ReunionResponse(profile, story.get(me.playerId()));
+    }
+
+    @PostMapping("/api/v1/story/realtor-consultation")
+    ReunionResponse consultRealtor(@CurrentPlayer PlayerPrincipal me, @RequestBody RealtorRequest body) {
+        Map<String, Object> profile = profiles.consultRealtor(me.playerId(), body);
         return new ReunionResponse(profile, story.get(me.playerId()));
     }
 }

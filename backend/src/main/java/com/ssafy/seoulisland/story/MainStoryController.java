@@ -43,6 +43,13 @@ public class MainStoryController {
         progression.completedGwanghwamunTour(me.playerId()); return service.get(me.playerId());
     }
 
+    @PostMapping("/events/gyeongbok-lap")
+    Snapshot gyeongbokLap(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) GyeongbokLapRequest body) {
+        progression.advanceGyeongbokLap(me.playerId(), body == null ? null : body.checkpoint()); return service.get(me.playerId());
+    }
+
+    record GyeongbokLapRequest(String checkpoint) {}
+
     @PostMapping("/events/map-opened")
     Snapshot mapOpened(@CurrentPlayer PlayerPrincipal me) {
         progression.openedMap(me.playerId()); return service.get(me.playerId());
@@ -52,6 +59,22 @@ public class MainStoryController {
     Snapshot localNpcTalked(@CurrentPlayer PlayerPrincipal me) {
         progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
     }
+
+    @PostMapping("/events/first-doodle")
+    Snapshot firstDoodle(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) FirstDoodleRequest body) {
+        progression.completedFirstDoodle(me.playerId(), body == null ? null : body.thumbnail());
+        return service.get(me.playerId());
+    }
+
+    record FirstDoodleRequest(String thumbnail) {}
+
+    @PostMapping("/events/subway-ride")
+    Snapshot subwayRide(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) SubwayRideRequest body) {
+        progression.completedSubwayRide(me.playerId(), body == null ? null : body.from(), body == null ? null : body.to());
+        return service.get(me.playerId());
+    }
+
+    record SubwayRideRequest(String from, String to) {}
 
     @PostMapping("/events/tutorial-complete")
     Snapshot tutorialComplete(@CurrentPlayer PlayerPrincipal me) {
@@ -82,6 +105,11 @@ public class MainStoryController {
         progression.combineClues(me.playerId()); return service.get(me.playerId());
     }
 
+    @PostMapping("/events/rubber-duck-viewed")
+    Snapshot rubberDuckViewed(@CurrentPlayer PlayerPrincipal me) {
+        progression.viewedRubberDuck(me.playerId()); return service.get(me.playerId());
+    }
+
     @PostMapping("/completions/{chapter}/ack")
     Snapshot acknowledgeCompletion(@CurrentPlayer PlayerPrincipal me, @PathVariable int chapter) {
         return service.acknowledgeCompletion(me.playerId(), chapter);
@@ -90,5 +118,10 @@ public class MainStoryController {
     @PostMapping("/events/walking-challenge")
     Snapshot walkingChallenge(@CurrentPlayer PlayerPrincipal me) {
         progression.advanceWalkingChallenge(me.playerId()); return service.get(me.playerId());
+    }
+
+    @PostMapping("/events/first-vehicle-received")
+    Snapshot firstVehicleReceived(@CurrentPlayer PlayerPrincipal me) {
+        progression.receiveFirstVehicle(me.playerId()); return service.get(me.playerId());
     }
 }

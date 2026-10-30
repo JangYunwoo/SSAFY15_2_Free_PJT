@@ -4,25 +4,25 @@ import { mainStory, farmingGuide } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 
 const GUIDE_LABEL = {
-  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '광화문 한 바퀴',
-  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기',
+  ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
+  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기', FIRST_DOODLE: '낙서판 열기', SUBWAY_RIDE: '시청역에서 2호선 타기',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
-  EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', TRY_MINIGAME: '미니게임 찾기',
-  TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', CREATE_FIRST_VEHICLE: '자동차 매장 길 안내',
+  EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', MEET_YUNA: '강남역으로 길 안내', TRY_MINIGAME: '미니게임 찾기',
+  TRY_FISHING: '노량진으로 길 안내', TRY_FARMING: '농장섬 가는 길', FARM_HARVEST: '농장 빌딩 길 안내', SELL_AT_BOOTH: '농부의마켓 길 안내', CREATE_FIRST_VEHICLE: '자동차 매장 길 안내',
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
-  EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터',
+  EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터', RECEIVE_FIRST_VEHICLE: '자동차 매장 길 안내',
   BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
-  TALK_WITH_AI_NPC: '김싸피에게 길 안내', BUILD_NPC_AFFECTION: '주민 부탁 확인', CREATE_2D_DESIGN: '창작 시작', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
-  FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', EXPLORE_FINAL_LANDMARK: '명소 지도 열기',
+  TALK_WITH_AI_NPC: '김싸피에게 길 안내', BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내', CREATE_2D_DESIGN: '창작 시작', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
+  FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
 };
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
 
 export default function MainStoryCard({ engine }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
-  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
+  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.storyDoodle || !!s.phone || !!s.shop || !!s.mapBig);
   const atHome = useUi((s) => !!s.home);
   const hasFurniture = useUi((s) => FURNITURE_IDS.some((id) => (s.player?.inventory?.[id] || 0) > 0)); // 가구점에서 산 가구가 있으면 집으로 안내
   useEffect(() => {
@@ -36,19 +36,23 @@ export default function MainStoryCard({ engine }) {
     if (farm) return engine?.guideMainStoryJob?.(farm.kind);
     if (snapshot.currentStep === 'ARRIVE_GWANGHWAMUN') return engine?.startMainStory?.();
     if (snapshot.currentStep === 'REUNION_TALK') return engine?.openReunion?.('story');
-    if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.toggleMap?.();
+    if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.showGyeongbokLapGuide?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openNpcNotebook?.();
+    if (snapshot.currentStep === 'FIRST_DOODLE') return engine?.openStoryDoodle?.();
+    if (snapshot.currentStep === 'SUBWAY_RIDE') return engine?.guideMainStoryJob?.('subway');
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
-    const jobs = { TRY_DELIVERY: 'delivery', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming' };
+    const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: 'fishing', TRY_FARMING: 'farming', FARM_HARVEST: 'farm_harvest', SELL_AT_BOOTH: 'market_booth', TRY_TEAM_SPORT: 'duckboat' };
     if (jobs[snapshot.currentStep]) return engine?.guideMainStoryJob?.(jobs[snapshot.currentStep]);
     if (snapshot.currentStep === 'WALKING_CHALLENGE') return engine?.mainStoryWalkingChallenge?.();
     if (snapshot.currentStep === 'CREATE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('car_dealer');
+    if (snapshot.currentStep === 'RECEIVE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('car_dealer');
     if (snapshot.currentStep === 'EQUIP_FIRST_VEHICLE') return engine?.openGarage?.('mine');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return engine?.licenseTest?.();
     if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues().catch((e) => toast(e?.message || '단서를 조합하지 못했어요. 잠시 뒤 다시 해 주세요.'));
+    if (['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.guideMainStoryJob?.('rubber_duck');
     if (snapshot.currentStep === 'COMPLETE_FIRST_RACE') return engine?.openRacingCenter?.();
-    if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
+    if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
     if (snapshot.currentStep === 'BUY_FIRST_HOME') return engine?.openRealty?.();
     if (snapshot.currentStep === 'PLACE_FIRST_FURNITURE') return atHome ? engine?.homeEdit?.() : hasFurniture ? engine?.openHome?.() : engine?.guideMainStoryJob?.('furniture_shop');
     if (snapshot.currentStep === 'TALK_WITH_AI_NPC') return engine?.guideMainStoryJob?.('kimssafy');
@@ -63,9 +67,12 @@ export default function MainStoryCard({ engine }) {
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => mainStory.acknowledgeCompletion()} />}
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
-      <p className="tutorial-progress">서울쥐 메인 스토리 · 보물 {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</p>
+      <div className="main-story-card-summary">
+        <span>메인 미션 · {snapshot.status === 'COMPLETED' ? 6 : Math.min(snapshot.currentChapter - 1, 5)}/6</span>
+        <strong>{mission.title}</strong>
+      </div>
       <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
-        {collapsed ? '메인 스토리 열기' : '접기'}
+        {collapsed ? '자세히' : '접기'}
       </button>
     </div>
     {!collapsed && <div id="main-story-card-content">

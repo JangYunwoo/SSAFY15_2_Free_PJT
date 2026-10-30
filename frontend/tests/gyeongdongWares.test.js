@@ -83,8 +83,8 @@ test('모델은 검사 몸통 안에 들어감 (그린 것과 검사한 것이 �
 
 test('약재 노점은 없고 북쪽 세 노점은 고른 간격 · 전구줄 기둥이 노점 사이', () => {
   assert.ok(!P.stalls.some((s) => s.id === 'herb'));
-  const north = P.stalls.filter((s) => s.z < -6).map((s) => s.x).sort((a, b) => a - b);
-  assert.deepEqual(north, [-4.6, 0, 4.6]);
+  const north = P.stalls.filter((s) => s.z < -P.half + 1.5).map((s) => s.x).sort((a, b) => a - b);
+  assert.deepEqual(north, [-3.05, 0, 3.05]);
   for (const [x, z] of P.poles) for (const s of P.stalls) {
     const along = Math.abs(Math.cos(s.rot)) > 0.5, hw = along ? 1.2 : 0.46, hd = along ? 0.46 : 1.2;
     assert.ok(Math.abs(x - s.x) > hw || Math.abs(z - s.z) > hd, `기둥 ${x},${z} 이 ${s.id} 노점과 겹침`);

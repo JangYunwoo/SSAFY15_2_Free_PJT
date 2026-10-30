@@ -13,11 +13,12 @@ import com.ssafy.seoulisland.game.GameCatalog;
  * 콘텐츠 등급 ↔ 메인 차수 규칙 (메인스토리.MD "콘텐츠 등급과 메인 스토리 해금 설계"). DB 를 읽지 않는 순수 규칙.
  *
  * <ul>
- *   <li>1차 메인 = 1~2단계 → 끝내면(3단계 진입) C급 전체</li>
+ *   <li>C급: 처음부터 열림 (메인 스토리 v2 0-7 R7). 예전에는 1차 메인(1~2장)을 끝내야 열렸다</li>
  *   <li>2차 메인 = 3~4단계 → 끝내면(5단계 진입) B급 전체</li>
  *   <li>3차 메인 = 5~6단계 → 메인 스토리 완료(COMPLETED) 시 A급 전체</li>
  * </ul>
- * 임무 예외: 지금 진행 중인(ACTIVE) 단계가 요구하는 체험은 그 등급이 잠겨 있어도 들어갈 수 있다.
+ * 임무 예외: 지금 진행 중인(ACTIVE) 단계가 요구하는 체험은 그 등급이 잠겨 있어도 들어갈 수 있다 ({@link #MISSIONS}).
+ * 맛보기: 아직 안 열린 B · A급 중 {@link #TASTE_CONTENT} 는 하루 한 판, 보상 · 랭킹 없이 들어갈 수 있다 ({@link ContentTierGate}).
  * 프런트 {@code src/game/contentTiers.js} 의 표와 같아야 한다.
  */
 public final class ContentTiers {
@@ -31,6 +32,43 @@ public final class ContentTiers {
             Map.entry("RACING", ContentTier.A),
             Map.entry("COOP_BUILD", ContentTier.A),
             Map.entry("battleroyale", ContentTier.A));
+
+    /** 임무 예외 한 줄: 그 장(chapter)의 그 단계에서만 연다. 단계 코드 → 장 · 콘텐츠 */
+    private record Mission(int chapter, List<String> content) {
+        static Mission of(int chapter, String... content) {
+            return new Mission(chapter, List.of(content));
+        }
+    }
+
+    /**
+     * 진행 중인 단계가 요구해서 잠겨 있어도 여는 콘텐츠 (임무 예외).
+     * 새 단계가 잠긴 콘텐츠를 요구하면 여기에 한 줄 {@code Map.entry("STEP_CODE", Mission.of(장, "콘텐츠 코드" ...))} 만 더한다.
+     * 아직 없는 단계 코드의 줄은 그 단계가 생길 때까지 아무 것도 열지 않는다.
+     * (C급은 처음부터 열려 있어 C급 콘텐츠는 여기에 둘 필요가 없다. 예전 줄은 게이트 규칙이 바뀌어도 그대로 둔다.)
+     */
+    private static final Map<String, Mission> MISSIONS = Map.ofEntries(
+            // 2장: C급 미니게임 아무거나 한 판 (C급이 처음부터 열려 지금은 확인용)
+            Map.entry("TRY_MINIGAME", new Mission(2, soloGamesOf(ContentTier.C))),
+            // 2장: 물가 낚시 (낚시 미니게임 포함) → 수산시장 판매
+            Map.entry("TRY_FISHING", Mission.of(2, "FISHING", "fish")),
+            // 2장: 정착 지원금(메일) → 부동산에서 텃밭 분양 → 씨앗 · 심기 · 물 · 수확 → 작물 판매
+            Map.entry("TRY_FARMING", Mission.of(2, "FARMING", "PROPERTY")),
+            // 3장 첫 수확과 농부의마켓 판매까지 농사 기능을 이어서 연다.
+            Map.entry("FARM_HARVEST", Mission.of(3, "FARMING")),
+            Map.entry("SELL_AT_BOOTH", Mission.of(3, "FARMING")),
+            // 3장: 면허 → 서버 판정 첫 레이스
+            Map.entry("GET_DRIVING_LICENSE", Mission.of(3, "RACING")),
+            Map.entry("COMPLETE_FIRST_RACE", Mission.of(3, "RACING")),
+            // 3장 (v2 S8): 도봉 레이싱 센터 카트 한 판
+            // 4장 (v2 S9): 오리배 한 판 (방 또는 미니게임 · 봇 인정). 축구는 선택 의뢰라 넣지 않는다
+            Map.entry("TRY_TEAM_SPORT", Mission.of(4, "duckboat", "duckboatmulti")));
+
+    /**
+     * 맛보기(하루 한 판, 보상 · 랭킹 · 시즌 없음)를 지원하는 콘텐츠. 서버가 "이번 판은 맛보기"를 확실히 표시하고
+     * 보상 · 랭킹 코드가 건너뛸 수 있는 것만 둔다 — 지금은 섬 미니게임 티켓(minigame_runs → TASTE)으로 도는 혼자 게임뿐이다.
+     * 나머지(농사 · 카지노 · 레이싱 · 협동 공사 · 배틀로얄 · 서바이벌 · 멀티 방 · 카트 방)는 잠기면 그대로 잠김.
+     */
+    public static final List<String> TASTE_CONTENT = tasteableSoloGames();
 
     private ContentTiers() {
     }
@@ -54,7 +92,7 @@ public final class ContentTiers {
     public static boolean actCompleted(ContentTier tier, int chapter, String status) {
         if ("COMPLETED".equals(status)) return true;
         return switch (tier) {
-            case C -> chapter >= 3;
+            case C -> true; // R7: 처음부터 열림
             case B -> chapter >= 5;
             case A -> false;
         };
@@ -72,17 +110,13 @@ public final class ContentTiers {
      */
     public static List<String> missionContent(int chapter, String step, String status) {
         if (!"ACTIVE".equals(status) || step == null) return List.of();
-        return switch (step) {
-            // 1차 메인 2/4: C급 미니게임 아무거나 한 판
-            case "TRY_MINIGAME" -> chapter == 2 ? soloGamesOf(ContentTier.C) : List.of();
-            // 3/4: 물가 낚시 (낚시 미니게임 포함) → 수산시장 판매
-            case "TRY_FISHING" -> chapter == 2 ? List.of("FISHING", "fish") : List.of();
-            // 4/4: 정착 지원금(메일) → 부동산에서 텃밭 분양 → 씨앗 · 심기 · 물 · 수확 → 작물 판매
-            case "TRY_FARMING" -> chapter == 2 ? List.of("FARMING", "PROPERTY") : List.of();
-            // 2차 메인: 면허 → 서버 판정 첫 레이스
-            case "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE" -> chapter == 3 ? List.of("RACING") : List.of();
-            default -> List.of();
-        };
+        Mission mission = MISSIONS.get(step);
+        return mission == null || mission.chapter() != chapter ? List.of() : mission.content();
+    }
+
+    /** 맛보기를 지원하는 콘텐츠인가 ({@link #TASTE_CONTENT}). 열려 있는지는 따로 본다. */
+    public static boolean tasteable(String code) {
+        return code != null && TASTE_CONTENT.contains(code);
     }
 
     /** 등급이 열렸거나 지금 임무가 요구하면 true. 등급 없는 코드는 항상 true. */
@@ -90,6 +124,14 @@ public final class ContentTiers {
         Optional<ContentTier> tier = tierOf(code);
         if (tier.isEmpty() || everything || actCompleted(tier.get(), chapter, status)) return true;
         return missionContent(chapter, step, status).contains(code);
+    }
+
+    private static List<String> tasteableSoloGames() {
+        List<String> ids = new ArrayList<>();
+        GameCatalog.all().values().forEach(game -> {
+            if (game.solo() && game.tier() != null && game.tier() != ContentTier.C) ids.add(game.id());
+        });
+        return List.copyOf(ids);
     }
 
     private static List<String> soloGamesOf(ContentTier tier) {

@@ -56,7 +56,8 @@ test('the guide is an overlay outside the canvas pixels, and the warning is an a
   const repaint = canvas.slice(canvas.indexOf('const repaint'), canvas.indexOf('useEffect(() => { repaint'));
   assert.doesNotMatch(repaint, /guide|setLineDash|CAR_/i, 'repaint draws only white background and strokes');
   assert.match(canvas, /<svg[\s\S]*className=\{`draw-guide/);
-  assert.match(canvas, /viewBox=\{`0 0 \$\{W\} \$\{H\}`\}/);
+  assert.match(canvas, /viewBox=\{`0 0 \$\{w\} \$\{h\}`\}/);
+  assert.match(canvas, /const w = square \? H : W, h = H/);
 
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.draw-guide \{[^}]*pointer-events: none/);
@@ -75,7 +76,7 @@ test('the board says the front is on the left, always visible, and the silhouett
   const canvas = readFileSync(new URL('../src/components/DrawCanvas.jsx', import.meta.url), 'utf8');
   const heading = canvas.slice(canvas.indexOf('className="draw-heading"'));
   assert.match(heading, /x=\{G\.x \/ 2\}[^>]*>\{FRONT_LABEL\}/, 'front label sits in the left margin');
-  assert.match(heading, /x=\{W - G\.x \/ 2\}[^>]*>\{BACK_LABEL\}/, 'back label sits in the right margin');
+  assert.match(heading, /x=\{w - G\.x \/ 2\}[^>]*>\{BACK_LABEL\}/, 'back label sits in the right margin');
   assert.doesNotMatch(canvas, /draw-heading\$\{|draw-heading[^"]*faded/, 'heading never fades');
   const light = canvas.match(/HEADLIGHT = \{ cx: (\d+)/);
   assert.ok(light && Number(light[1]) < W / 2, 'headlight is on the left end of the silhouette');

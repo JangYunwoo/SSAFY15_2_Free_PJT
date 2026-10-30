@@ -11,7 +11,7 @@ page.on('pageerror',error=>report.errors.push(error.message));
 const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
 const sample=()=>page.evaluate(()=>{
   const root=multiplayerUI.view.root,box=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width,height:b.height};};
-  return {root:box(root),overflow:root.scrollWidth-root.clientWidth,content:root.querySelector('.battle-multi-content')?{...box(root.querySelector('.battle-multi-content')),overflow:root.querySelector('.battle-multi-content').scrollWidth-root.querySelector('.battle-multi-content').clientWidth}:null,footer:root.querySelector('footer')?box(root.querySelector('footer')):null,font:getComputedStyle(root).fontFamily,primary:getComputedStyle(root.querySelector('.is-primary')).backgroundImage};
+  return {root:box(root),overflow:root.scrollWidth-root.clientWidth,content:root.querySelector('.battle-multi-content')?{...box(root.querySelector('.battle-multi-content')),overflow:root.querySelector('.battle-multi-content').scrollWidth-root.querySelector('.battle-multi-content').clientWidth,verticalOverflow:root.querySelector('.battle-multi-content').scrollHeight-root.querySelector('.battle-multi-content').clientHeight}:null,footer:root.querySelector('footer')?box(root.querySelector('footer')):null,font:getComputedStyle(root).fontFamily,primary:getComputedStyle(root.querySelector('.is-primary')).backgroundImage};
 });
 try{
   await page.goto((process.env.BATTLE_PREVIEW_URL||'http://127.0.0.1:5242')+'/tests/fixtures/battle-multiplayer-ui.html');
@@ -24,6 +24,8 @@ try{
   check('hover preserves readable brown quick card copy',await page.locator('.battle-multi-quick-copy strong').evaluate(node=>getComputedStyle(node).color==='rgb(93, 61, 28)'));
   await page.mouse.move(0,0);
   check('quick match gets initial focus',await page.locator('[data-request=quick]').evaluate(node=>document.activeElement===node));
+  await page.evaluate(()=>{multiplayerUI.view.callbacks.onTutorial=()=>multiplayerUI.events.push(['tutorial']);multiplayerUI.view.callbacks.onAimCoach=()=>multiplayerUI.events.push(['aim-coach']);multiplayerUI.view.mount('refresh','refresh');multiplayerUI.entry();});
+  for(const key of ['tutorial','aim-coach']){await page.locator(`[data-request="${key}"]`).click();check(key+' entry invokes current callback',await page.evaluate(key=>multiplayerUI.events.filter(e=>e[0]===key).length===1,key));}
   for(const [name,event,scope] of [['총 제작','back','게임 화면'],['연습','training','게임 화면'],['경기 기록','history','게임 화면'],['설정','settings','게임 설정과 나가기'],['동글스울으로','exit','게임 설정과 나가기']]){
     await page.getByRole('navigation',{name:scope,exact:true}).getByRole('button',{name,exact:true}).click();
     check(name+' invokes existing action once',await page.evaluate(event=>multiplayerUI.events.filter(e=>e[0]===event).length===1,event));
@@ -114,9 +116,10 @@ try{
   check('resident face updates reuse its canvas and preserve other faces',await page.evaluate(()=>{const rows=[...multiplayerUI.view.playerRows.values()],canvases=rows.map(row=>row.avatar),before=canvases.map(canvas=>canvas.toDataURL());multiplayerUI.room.players[0].look={...multiplayerUI.room.players[0].look,hair:'#2467c4',hairStyle:'long'};multiplayerUI.update();return rows.every((row,i)=>row.avatar===canvases[i])&&canvases[0].toDataURL()!==before[0]&&canvases.slice(1).every((canvas,i)=>canvas.toDataURL()===before[i+1]);}));
   check('four empty places are individually visible',await page.locator('.battle-multi-open-slot:visible').count()===4);
   await page.evaluate(()=>{const r=multiplayerUI.room;for(let i=4;i<8;i++)r.players.push({id:'extra'+i,name:'친구 '+i,connected:true,ready:true});multiplayerUI.update();});
-  check('full room has eight portraits and no stale empty slot',await page.locator('canvas.battle-multi-avatar').count()===8&&await page.locator('.battle-multi-open-slot:visible').count()===0);
+  check('full room has eight compact portraits',await page.locator('canvas.battle-multi-avatar').count()===8);
+  check('full desktop room fits without roster scrolling',(await sample()).content.verticalOverflow<=1);
   await page.evaluate(()=>{multiplayerUI.room.players.length=4;multiplayerUI.update();});
-  check('departures restore four empty places',await page.locator('.battle-multi-open-slot:visible').count()===4);
+  check('departures remove participant rows immediately',await page.locator('canvas.battle-multi-avatar').count()===4&&await page.locator('.battle-multi-open-slot:visible').count()===4);
   await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copiedCode=value;}}});});
   await page.getByRole('button',{name:'코드 복사',exact:true}).click();check('copy passes the current invite code',await page.evaluate(()=>window.copiedCode==='ABC234'));
   await page.getByRole('button',{name:'경기 시작',exact:true}).click();check('host start is sent once',await page.evaluate(()=>multiplayerUI.events.filter(e=>e[0]==='start').length===1));

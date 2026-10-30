@@ -25,7 +25,7 @@ try{
     multiplayerUI.lobby();
   });
   await page.waitForFunction(()=>multiplayerUI.view.root.contains(document.activeElement));
-  check('header uses the actual room name and private metadata',await page.getByRole('heading',{name:'친구와 가볍게 한 판',exact:true}).isVisible()&&await page.locator('.battle-multi-lobby-meta').innerText()==='동글스울 레인저 · 초대 전용 대기실 · 4~8명');
+  check('header uses the actual room name and private metadata',await page.getByRole('heading',{name:'친구와 가볍게 한 판',exact:true}).isVisible()&&await page.locator('.battle-multi-lobby-meta').innerText()==='동글스울 레인저 · 초대 전용 대기실 · 개인전 · 4~8명');
   check('header shows actual connection count',await page.locator('.battle-multi-connection-chip').innerText()==='연결됨 · 4/8명');
   check('approved invitation illustration loads',await page.locator('.battle-multi-invite-head img').evaluate(img=>img.complete&&img.naturalWidth>0&&img.getAttribute('src')==='/battle-assets/ui/ranger-invite-icon-v1.png'));
   check('desktop keeps two roster columns beside invitation',await page.evaluate(()=>{const v=multiplayerUI.view;return getComputedStyle(v.roster).gridTemplateColumns.split(' ').length===2&&v.codeRegion.getBoundingClientRect().left>v.roster.getBoundingClientRect().right;}));
@@ -72,8 +72,10 @@ try{
   await page.evaluate(()=>{multiplayerUI.room.phase='finished';multiplayerUI.lobby({connection:'finished'});});
   check('finished phase retains final connection and blocked actions',await page.locator('.battle-multi-connection-chip').innerText()==='경기 종료 · 4/8명'&&await page.locator('[data-request=start]').isDisabled());
   await page.evaluate(()=>{const room=multiplayerUI.room;room.phase='waiting';room.lobbyMode='queue';room.joinCode='';room.queueIn=14.1;room.players.forEach(p=>p.ready=false);delete room.canStart;multiplayerUI.update();});
-  check('queue hides invitation without a server code and manual ready',await page.locator('.battle-multi-invite-card').isHidden()&&await page.locator('[data-request=ready]').isHidden());
-  check('queue labels connection rather than invented readiness',await page.locator('.battle-multi-section-head p').innerText()==='연결 4/4명'&&(await page.locator('.battle-multi-player-status').allInnerTexts()).every(status=>status==='연결됨')&&await page.locator('.battle-multi-start-reason').innerText()==='15초 후 자동으로 시작해요.');
+  check('queue hides invitation without a server code and offers ready',await page.locator('.battle-multi-invite-card').isHidden()&&await page.locator('[data-request=ready]').isVisible());
+  check('queue requires every player to ready before host start',await page.locator('.battle-multi-section-head p').innerText()==='준비 0/4명'&&await page.locator('.battle-multi-start-reason').innerText()==='모두 준비를 완료하면 방장이 시작할 수 있어요.'&&await page.locator('[data-request=start]').isDisabled());
+  await page.evaluate(()=>{multiplayerUI.room.gameMode='team';multiplayerUI.room.players[0].team='A';multiplayerUI.update();});
+  check('team mode and player team survive lobby redesign',await page.locator('.battle-multi-lobby-meta').innerText().then(t=>t.includes('2팀전'))&&await page.locator('.battle-multi-roster [data-self=true] .battle-multi-role').innerText().then(t=>t.includes('A팀')));
   await page.evaluate(()=>{multiplayerUI.room.players.pop();multiplayerUI.update();});check('queue still waits for required minimum',await page.locator('.battle-multi-start-reason').innerText()==='1명이 더 모이면 시작할 수 있어요.'&&await page.locator('[data-request=start]').isDisabled());
   await page.evaluate(()=>{const room=multiplayerUI.room;room.lobbyMode='custom';room.joinCode='ZXV987';room.players.push({id:'d',name:'서연',connected:true,ready:true});room.players.forEach(p=>p.ready=true);multiplayerUI.update();Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async code=>{window.l21copied=code;}}});});
   await page.getByRole('button',{name:'코드 복사',exact:true}).click();check('copy uses current server invite code',await page.evaluate(()=>l21copied==='ZXV987'));

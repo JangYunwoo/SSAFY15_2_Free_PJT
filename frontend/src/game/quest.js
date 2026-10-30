@@ -162,16 +162,20 @@ export class FruitQuest {
 
   // 보리에게 말 걸었을 때 대화 (engine 의 openDialog 모양)
   talk() {
-    const base = { name: this.giverIt.giver, tag: GIVER.tag };
+    const base = { name: this.giverIt.giver, tag: GIVER.tag, resident: 'bori' };
     if (!this.owner) return { ...base, lines: ['과일 심부름은 회원에게 맡기고 있어요.', '시작 화면에서 로그인한 뒤 다시 와 주세요!'] };
-    if (!this.ready) return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', '미안해요, 지금은 심부름 장부를 못 찾겠어요.\n조금 있다 다시 와 줄래요?'] };
+    if (!this.ready) return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', '미안해요, 지금은 심부름 장부를 못 찾겠어요.\n조금 있다 다시 와 줄래요?'],
+      choices: ['이야기하기', '다음에'], keys: ['talk', 'no'] };
     const r = this.run, reward = this.quest.rewardCoins, target = this.quest.objectiveConfig.targetCount;
     if (!r) {
       return { ...base, lines: ['어서 와요! 농부의마켓 청과상 보리예요.', `광장 분수 둘레에 과일이 떨어져 있어요.\n${target}개만 주워다 줄래요? ${reward}냥 줄게요!`],
-        choices: ['할게요!', '다음에'], onChoose: (c) => (c === 'yes' ? this.accept() : toast('언제든 다시 와요!')) };
+        choices: ['할게요!', '다음에', '이야기하기'], keys: ['yes', 'no', 'talk'],
+        onChoose: (c) => (c === 'yes' ? this.accept() : toast('언제든 다시 와요!')) };
     }
-    if (r.status === 'READY_TO_CLAIM') return { ...base, lines: [`와, ${r.targetCount}개 다 모았네요!`, `과일을 전달하면 ${r.rewardCoins}냥을 드릴게요!`], after: () => this.claim() };
-    return { ...base, lines: [`지금 ${r.currentCount}/${r.targetCount}개 모았네요.`, '시장 둘레 풀밭을 둘러봐요.\n주운 자리에는 조금 있으면 과일이 다시 생겨요.'] };
+    if (r.status === 'READY_TO_CLAIM') return { ...base, lines: [`와, ${r.targetCount}개 다 모았네요!`, `과일을 전달하면 ${r.rewardCoins}냥을 드릴게요!`],
+      choices: ['과일 전달하기', '이야기하기'], keys: ['yes', 'talk'], onChoose: (c) => { if (c === 'yes') this.claim(); } };
+    return { ...base, lines: [`지금 ${r.currentCount}/${r.targetCount}개 모았네요.`, '시장 둘레 풀밭을 둘러봐요.\n주운 자리에는 조금 있으면 과일이 다시 생겨요.'],
+      choices: ['계속 모을게요', '이야기하기'], keys: ['no', 'talk'] };
   }
 
   async action(action, send, success) {

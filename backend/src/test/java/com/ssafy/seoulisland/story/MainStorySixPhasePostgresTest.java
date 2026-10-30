@@ -15,6 +15,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.FakeIslandPositions;
 
@@ -76,12 +77,30 @@ class MainStorySixPhasePostgresTest {
         profiles.reunion(playerId, new StoryProfileService.ReunionRequest(null, "SECRET_BASE", null, false));
         assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
 
-        positions.put(playerId, 10, -3);
-        progression.completedGwanghwamunTour(playerId);
+        positions.put(playerId, 0.5, -7.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START");
+        positions.put(playerId, -7.2, -15);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_WEST");
+        positions.put(playerId, 0.5, -23.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_NORTH");
+        positions.put(playerId, 7.8, -15);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_EAST");
+        positions.put(playerId, 0.5, -7.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH");
         assertThat(story.get(playerId).currentStep()).isEqualTo("OPEN_MAP");
         progression.openedMap(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
         progression.talkedToLocalNpc(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("FIRST_DOODLE");
+        assertThatThrownBy(() -> progression.completedFirstDoodle(playerId, "not-a-png"))
+                .isInstanceOf(ApiV1Exception.class).hasMessageContaining("PNG");
+        String doodle = "data:image/png;base64,iVBORw0KGgo=";
+        progression.completedFirstDoodle(playerId, doodle);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("SUBWAY_RIDE");
+        progression.completedSubwayRide(playerId, "cityhall", "gangnam");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("SUBWAY_RIDE");
+        progression.completedSubwayRide(playerId, "cityhall", "hongdae");
+        progression.completedSubwayRide(playerId, "cityhall", "hongdae");
         assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
         // 진행 중인 과제에서 김싸피에게 말을 걸어도 단계를 건너뛰지 않는다.
         progression.talkedToKimssafy(playerId);
@@ -117,7 +136,33 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
-                        "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+                        "FIRST_DOODLE", "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY");
+        assertThat(jdbc.queryForObject("""
+                SELECT evidence_json->>'thumbnail' FROM main_story_step_completions WHERE player_id=? AND step_code='FIRST_DOODLE'
+                """, String.class, playerId)).isEqualTo(doodle);
+        assertThat(jdbc.queryForObject("""
+                SELECT evidence_json->>'source' FROM main_story_step_completions WHERE player_id=? AND step_code='SUBWAY_RIDE'
+                """, String.class, playerId)).isEqualTo("CLIENT_UI_EVENT");
+    }
+
+    @Test
+    void gyeongbokLapRejectsSkippedOrRemoteCheckpoints() {
+        progression.talkedToKimssafy(playerId);
+        profiles.reunion(playerId, new StoryProfileService.ReunionRequest(null, "SECRET_BASE", null, false));
+
+        positions.put(playerId, 0.5, -7.2);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH"))
+                .hasMessageContaining("출발점");
+        positions.put(playerId, 20, 20);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START"))
+                .hasMessageContaining("출발점");
+
+        positions.put(playerId, 0.5, -7.2);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START");
+        positions.put(playerId, 0.5, -23.2);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_NORTH"))
+                .hasMessageContaining("서쪽");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
     }
 
     // Value: protects=players parked on the removed chapter-1 round-trip steps keep progressing; fails_when=a RETURN_* step is left stranded or the arrival reward is paid twice; why_new=S1 removed RETURN_* transitions; seam=none; no_claim=client copy
@@ -150,6 +195,17 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void insertedRelayStepsNeverMoveExistingPlayersBackward() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=1,current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
+        progression.reconcile(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+    }
+
+    @Test
     void existingAccountIsEnrolledWithoutChangingItsWallet() {
         UUID accountId = UUID.randomUUID();
         UUID existingPlayer = UUID.randomUUID();
@@ -168,7 +224,10 @@ class MainStorySixPhasePostgresTest {
     @Test
     void everyMainMapLandmarkCanBeDiscovered() {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM story_discoverable_places", Integer.class);
-        assertThat(count).isGreaterThanOrEqualTo(50);
+        // 2026-10-29 지도 정리로 은평한옥마을 · 서울역 · 스타벅스 팀버 DT 를 섬에서 빼 52 → 49
+        // 올림픽공원을 섬에서 빼 49 → 48
+        // 명동 부지를 지우고 관광안내소를 청계광장 '광장 안내소'로 옮겨 48 → 47
+        assertThat(count).isGreaterThanOrEqualTo(47);
     }
 
     // Value: protects=ADMIN QA accounts can replay onboarding while retaining the unrestricted QA map; fails_when=admin story is force-completed or map QA access becomes restricted; why_new=QA progress must start at chapter one; seam=none; no_claim=admin console authorization
@@ -234,6 +293,11 @@ class MainStorySixPhasePostgresTest {
                   FROM quest_definitions WHERE code='FRUIT_DELIVERY_001'
                 """, run, playerId);
         reward("QUEST_REWARD", run, null, 100);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("MEET_YUNA");
+        jdbc.update("""
+                INSERT INTO player_place_discoveries(player_id,place_code,discovery_source)
+                VALUES (?,'gangnamstn','VISIT') ON CONFLICT DO NOTHING
+                """, playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
         // 카메라가 없는 게임은 MEDIAPIPE 로 적혀 있어도 인정하지 않는다
@@ -292,13 +356,21 @@ class MainStorySixPhasePostgresTest {
         });
 
         UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
+        operation("FARM_WATER", "story-farm-water");
+        var harvestMission = story.get(playerId);
+        assertThat(harvestMission.currentChapter()).isEqualTo(3);
+        assertThat(harvestMission.currentStep()).isEqualTo("FARM_HARVEST");
+        assertThat(harvestMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_FARMING", "EARN_FIRST_BELL");
+
         UUID saleWithoutHarvest = operation("FARM_CROP_SELL", "story-farm-sale-without-harvest");
         itemTransaction(crop, -1, "FARM_CROP_SELL", saleWithoutHarvest, "-2 seconds");
         reward("FARM_CROP_SELL", saleWithoutHarvest, saleWithoutHarvest, 45);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FARMING");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("FARM_HARVEST");
 
         UUID harvest = operation("FARM_HARVEST", "story-farm-harvest");
         itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("SELL_AT_BOOTH");
         UUID earnedSale = operation("FARM_CROP_SELL", "story-farm-earned-sale");
         itemTransaction(crop, -1, "FARM_CROP_SELL", earnedSale, "2 seconds");
         reward("FARM_CROP_SELL", earnedSale, earnedSale, 45);
@@ -307,7 +379,8 @@ class MainStorySixPhasePostgresTest {
         assertThat(vehicle.currentStep()).isEqualTo("WALKING_CHALLENGE");
         assertThat(vehicle.farmingStep()).isNull();
         assertThat(vehicle.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("TRY_DELIVERY", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL");
+                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL",
+                        "FARM_HARVEST", "SELL_AT_BOOTH");
         story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
         // 1차 메인 완료 보상 100냥은 차수 전환과 함께 한 번만
@@ -324,7 +397,14 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUILD_NPC_AFFECTION' WHERE player_id=?", playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(4);
         assertThat(claims("ACT2_B_EXPERIENCE")).isZero();
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUILD_NPC_AFFECTION')", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'BUILD_NPC_AFFECTION',now()-interval '1 second')", playerId);
+
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_TEAM_SPORT");
+        assertThat(claims("ACT2_B_EXPERIENCE")).isZero();
+        jdbc.update("""
+                INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins,input_mode)
+                VALUES (?,?, 'duckboat',1,now(),'ACCEPTED',now(),100,0,'KEYBOARD')
+                """, UUID.randomUUID(), playerId);
 
         assertThat(story.get(playerId).currentChapter()).isEqualTo(5);
         story.get(playerId);
@@ -333,18 +413,95 @@ class MainStorySixPhasePostgresTest {
         assertThat(claims("ACT1_C_EXPERIENCE")).isZero();
         assertThat(balance()).isEqualTo(300);
 
-        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='COMBINE_CLUES' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='CLUE_JAMSIL' WHERE player_id=?", playerId);
         jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,6,'COMBINE_CLUES')", playerId);
         for (String place : new String[] { "gwanghwamun", "namsan", "jamsil", "hongdae", "yeouido", "seongsu" }) {
             jdbc.update("INSERT INTO player_place_discoveries(player_id,place_code,discovery_source) VALUES (?,?,'VISIT') ON CONFLICT DO NOTHING", playerId, place);
         }
+        assertThat(story.get(playerId).status()).isEqualTo("ACTIVE");
+        progression.viewedRubberDuck(playerId);
         assertThat(story.get(playerId).status()).isEqualTo("COMPLETED");
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK", "UNLOCK_SECRET_STUDIO");
         story.get(playerId);
         progression.reconcile(playerId);
         assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
         assertThat(balance()).isEqualTo(300 + 1_000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'",
                 Integer.class, playerId)).isEqualTo(2);
+    }
+
+    @Test
+    void chapterSixEndsOnlyAfterViewingTheRubberDuck() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='COMBINE_CLUES' WHERE player_id=?", playerId);
+        for (int chapter = 1; chapter <= 5; chapter++) {
+            jdbc.update("INSERT INTO player_treasures(player_id,treasure_code,story_chapter) VALUES (?,?,?)",
+                    playerId, "SEOUL_TREASURE_" + chapter, chapter);
+        }
+
+        progression.viewedRubberDuck(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMBINE_CLUES");
+
+        progression.combineClues(playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CLUE_JAMSIL");
+        assertThat(story.get(playerId).status()).isEqualTo("ACTIVE");
+
+        progression.viewedRubberDuck(playerId);
+        var completed = story.get(playerId);
+        assertThat(completed.status()).isEqualTo("COMPLETED");
+        assertThat(completed.currentStep()).isEqualTo("COMPLETED");
+        assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("COMBINE_CLUES", "CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK", "UNLOCK_SECRET_STUDIO");
+        assertThat(claims("SEOUL_TREASURE_6")).isOne();
+        assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
+    }
+
+    @Test
+    void teamSportRequiresANewDuckboatRunAndAcceptsABotRoomResult() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUILD_NPC_AFFECTION' WHERE player_id=?", playerId);
+        jdbc.update("""
+                INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins,input_mode)
+                VALUES (?,?, 'duckboat',1,now()-interval '10 minutes','ACCEPTED',now()-interval '10 minutes',100,0,'KEYBOARD')
+                """, UUID.randomUUID(), playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'BUILD_NPC_AFFECTION',now()-interval '1 minute')", playerId);
+
+        var mission = story.get(playerId);
+        assertThat(mission.currentChapter()).isEqualTo(4);
+        assertThat(mission.currentStep()).isEqualTo("TRY_TEAM_SPORT");
+
+        UUID operation = operation("DUCKBOAT_ROOM", "story-duckboat-room");
+        jdbc.update("""
+                INSERT INTO duckboat_room_results(room_id,player_id,business_operation_id,rank,humans,finish_time,dnf,bot_finished,awarded_coins)
+                VALUES (?,?,?,6,1,NULL,true,true,0)
+                """, UUID.randomUUID(), playerId, operation);
+
+        var completed = story.get(playerId);
+        assertThat(completed.currentChapter()).isEqualTo(5);
+        assertThat(completed.currentStep()).isEqualTo("CREATE_2D_DESIGN");
+        assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
+    }
+
+    @Test
+    void farmingPlayerWhoHarvestedBeforeTheSplitContinuesAtTheSaleStep() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_FARMING',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,2,'TRY_FISHING',now()-interval '10 minutes')",
+                playerId);
+        operation("FARM_WATER", "legacy-farm-water");
+        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
+        UUID harvest = operation("FARM_HARVEST", "legacy-farm-harvest");
+        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
+
+        var saleMission = story.get(playerId);
+        assertThat(saleMission.currentChapter()).isEqualTo(3);
+        assertThat(saleMission.currentStep()).isEqualTo("SELL_AT_BOOTH");
+        assertThat(saleMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_FARMING", "FARM_HARVEST");
+
+        UUID sale = operation("FARM_CROP_SELL", "legacy-farm-sale");
+        itemTransaction(crop, -1, "FARM_CROP_SELL", sale, "2 seconds");
+        reward("FARM_CROP_SELL", sale, sale, 45);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
     }
 
     @Test
@@ -372,31 +529,31 @@ class MainStorySixPhasePostgresTest {
         positions.put(playerId, 80, 80);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId))
                 .hasMessageContaining("광화문광장 출발점");
-        positions.put(playerId, 0.5 + 8, -3);
+        positions.put(playerId, 1 + 8, -10.5);
         positions.putDriving(playerId, true);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
         positions.putDriving(playerId, false);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_START");
 
-        positions.put(playerId, -57, -14.5);
+        positions.put(playerId, -47, -33.5);
         positions.putDriving(playerId, true);
         positions.putDriving(playerId, false);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .doesNotContain("WALKING_START", "WALKING_WORLDCUP");
 
-        positions.put(playerId, 0.5, -3);
+        positions.put(playerId, 1, -10.5);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -57, -14.5 - 8);
+        positions.put(playerId, -47, -33.5 - 8);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_WORLDCUP");
 
         positions.put(playerId, 57.6, -86.3);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("은평한옥마을");
-        positions.put(playerId, -36, -62.5 - 15);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("은평한옥마을");
-        positions.put(playerId, -36, -62.5);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("북악 팔각정");
+        positions.put(playerId, 4.5, -55.5 - 15);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("북악 팔각정");
+        positions.put(playerId, 4.5, -55.5);
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("WALKING_EUNPYEONG")
@@ -409,11 +566,11 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .doesNotContain("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG");
 
-        positions.put(playerId, 0.5, -3);
+        positions.put(playerId, 1, -10.5);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -57, -14.5);
+        positions.put(playerId, -47, -33.5);
         progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -36, -62.5);
+        positions.put(playerId, 4.5, -55.5);
         progression.advanceWalkingChallenge(playerId);
         positions.put(playerId, 57.6 + 5, -86.3);
         progression.advanceWalkingChallenge(playerId);
@@ -479,10 +636,76 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void firstRaceRequiresAKartAndTheUsedCarIsClaimedAtTheDealer() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='COMPLETE_FIRST_RACE' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", playerId);
+
+        UUID goldRace = racingResult("gold");
+        progression.completedValidatedRace(playerId, goldRace);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+
+        UUID kartRace = racingResult("silver");
+        progression.completedValidatedRace(playerId, kartRace);
+        var awaitingDealer = story.get(playerId);
+        assertThat(awaitingDealer.currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+        assertThat(awaitingDealer.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("COMPLETE_FIRST_RACE").doesNotContain("RECEIVE_FIRST_VEHICLE");
+        assertThat(awaitingDealer.claimedRewards()).extracting(MainStoryDtos.Reward::code)
+                .doesNotContain("FIRST_USED_CAR", "SEOUL_TREASURE_3");
+
+        progression.receiveFirstVehicle(playerId);
+        progression.receiveFirstVehicle(playerId); // 응답을 못 받고 매장에서 다시 누른 경우
+        var settled = story.get(playerId);
+        assertThat(settled.currentChapter()).isEqualTo(4);
+        assertThat(settled.currentStep()).isEqualTo("CONSULT_REALTOR");
+        assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("RECEIVE_FIRST_VEHICLE");
+        assertThat(settled.claimedRewards()).extracting(MainStoryDtos.Reward::code).contains("FIRST_USED_CAR", "SEOUL_TREASURE_3");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FIRST_USED_CAR'", Integer.class, playerId)).isOne();
+    }
+
+    @Test
+    void phaseFourConsultationStoresReasonAndOnlyAQualifiedMortgagePurchaseCounts() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='CONSULT_REALTOR' WHERE player_id=?", playerId);
+        profiles.consultRealtor(playerId, new StoryProfileService.RealtorRequest("FRESH_START", null));
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+        assertThat(profiles.get(playerId)).containsEntry("reason", "새 출발");
+
+        UUID home = ownedHome();
+        // 현금으로 산 집과 100냥 미만 대출은 신규 스토리 구매로 인정하지 않는다.
+        mortgage(home, 99, true);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+
+        UUID storyLoan = mortgage(home, 100, true);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("PLACE_FIRST_FURNITURE");
+        jdbc.update("UPDATE main_story_progress SET current_step='REPAY_STORY_LOAN' WHERE player_id=?", playerId);
+        UUID repay = operation("LOAN_REPAY", "story-repay-" + storyLoan);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?, -1,0,'LOAN_REPAY',?,?)",
+                UUID.randomUUID(), playerId, storyLoan, repay);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
+    }
+
+    @Test
+    void phaseFourLegacyHomeUsesCashMortgageAndDoesNotMoveLaterChaptersBack() {
+        UUID home = ownedHome();
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TALK_WITH_AI_NPC' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUY_FIRST_HOME')", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+        mortgage(home, 100, true);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+        mortgage(home, 100, false);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("PLACE_FIRST_FURNITURE");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_2D_DESIGN");
+    }
+
+    @Test
     void phaseFourRequiresASuccessfulAiResidentConversationBeforeARequest() {
         // 집 초대 단계는 빠졌음: 그 단계에 머물던 계정도 가구 배치 뒤 AI 대화 단계로 넘어감
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='INVITE_NPC_HOME' WHERE player_id=?", playerId);
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUY_FIRST_HOME'),(?,1,4,'PLACE_FIRST_FURNITURE')", playerId, playerId);
+        UUID home = ownedHome();
+        mortgage(home, 100, true);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'CONSULT_REALTOR'),(?,1,4,'BUY_FIRST_HOME'),(?,1,4,'PLACE_FIRST_FURNITURE'),(?,1,4,'REPAY_STORY_LOAN')", playerId, playerId, playerId, playerId);
         jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'rangi','오래된 김싸피 대화',1,now()-interval '1 day')", playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_WITH_AI_NPC");
         jdbc.update("INSERT INTO npc_memories(player_id,npc_code,facts,talks,last_talked_at) VALUES (?,'haechi','서울 생활이 궁금해요',1,now())", playerId);
@@ -584,6 +807,46 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,?,?,repeat('0',64),'COMMITTED')",
                 id, playerId, type, key);
         return id;
+    }
+
+    private UUID racingResult(String tier) {
+        UUID raceId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO racing_results(id,player_id,race_id,idempotency_key,request_hash,tier,car_id,car_key,stats,
+                  map_id,laps,ai_count,dnf,finish_rank,finish_time,best_lap_time,lap_times,response_json,created_at,mode)
+                VALUES (?,?,?, ?,repeat('0',64),?, 'story-car','default',CAST('{}' AS jsonb),
+                  'story-map',2,5,false,1,60,30,CAST('[30,30]' AS jsonb),CAST('{}' AS jsonb),now(),'record')
+                """, UUID.randomUUID(), playerId, raceId, "story-race-" + raceId, tier);
+        return raceId;
+    }
+
+    private UUID ownedHome() {
+        UUID asset = UUID.randomUUID();
+        UUID parcel = jdbc.queryForObject("""
+                SELECT pp.id FROM property_parcels pp
+                 WHERE pp.property_class IN ('HOME','APARTMENT','OFFICETEL')
+                   AND NOT EXISTS(SELECT 1 FROM property_instances pi WHERE pi.parcel_id=pp.id AND pi.released_at IS NULL)
+                 ORDER BY pp.id LIMIT 1
+                """, UUID.class);
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status,tradable) VALUES (?,'PROPERTY',?,'ACTIVE',FALSE)", asset, playerId);
+        jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES (?,?, 'HOME',1000)", asset, parcel);
+        return asset;
+    }
+
+    private UUID mortgage(UUID home, long amount, boolean purchaseInSameOperation) {
+        UUID loan = UUID.randomUUID();
+        UUID op = operation(purchaseInSameOperation ? "LOAN_MORTGAGE" : "LOAN_CASH", "story-loan-" + loan);
+        jdbc.update("""
+                INSERT INTO loans(id,player_id,kind,collateral_asset_id,principal,principal_left,daily_rate_bps,accrued_until,due_at,foreclose_at,business_operation_id)
+                VALUES (?,?,?,?,?,?,100,now(),now()+interval '14 days',now()+interval '21 days',?)
+                """, loan, playerId, purchaseInSameOperation ? "MORTGAGE" : "CASH", home, amount, amount, op);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES (?,?,?,?, 'LOAN_DISBURSE',?,?,?)",
+                UUID.randomUUID(), playerId, amount, amount, loan, op, purchaseInSameOperation ? "LOAN_CREDIT" : "PRIMARY");
+        if (purchaseInSameOperation) {
+            jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?, -1000,0,'PROPERTY_BUY',?,?)",
+                    UUID.randomUUID(), playerId, home, op);
+        }
+        return loan;
     }
 
     private UUID acceptedMinigame(String gameId, String inputMode) {

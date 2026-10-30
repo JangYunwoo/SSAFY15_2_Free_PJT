@@ -42,9 +42,9 @@ function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e'
 
 // Blender 외관에서도 기존 가게 내부와 돌아올 위치를 연결한다.
 //  dx·dz 는 배율 전 값 (l.door 는 이미 배율이 곱해져 있어 넘기면 두 번 커짐) · 모델 현관 바로 앞에 둬야 입구에 서서 잡힘
-function registerDoor(world, l, shop, label, dx, dz) {
+function registerDoor(world, l, shop, label, dx, dz, { mapSearch = true } = {}) {
   const s = l.scale || 1; // 랜드마크 크기 배율 (landmarkSites.js)
-  const it = { x: l.x + dx * s, z: l.z + dz * s, r: 1.5, label, kind: 'shop', shop, ret: [l.x + dx * s, l.z + dz * s + 0.8] };
+  const it = { x: l.x + dx * s, z: l.z + dz * s, r: 1.5, label, kind: 'shop', shop, mapSearch, ret: [l.x + dx * s, l.z + dz * s + 0.8] };
   world.interactables.push(it);
   world.shopDoors ||= {};
   world.shopDoors[shop] = it;
@@ -119,7 +119,7 @@ function stripeTex(a, b) {
 export const SHOP_BUILDERS = {
   noryangjin(ctx) {
     addBuildingAsset(ctx, 'noryangjin');
-    registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67); // 가운데(C) 출입구 앞 광장
+    registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67, { mapSearch: false }); // 명소 핀만 검색에 노출하고, 실제 입구 상호작용은 유지
     ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.'], -3.5, 2);
   },
   // ── 성동구: 성수동 옷가게 (카페거리와 같은 붉은 벽돌 창고 · 검은 철골 · 담쟁이 · 문 앞 뽑기 기계·장바구니·카트) ──
@@ -192,6 +192,8 @@ export const SHOP_BUILDERS = {
     world.spinners = world.spinners || []; world.spinners.push(t);
     const plate = signboard(add, '홍대 미용실', { w: 2.6, h: 0.5, bg: '#ffffff', fg: '#8a6bc7', y: 1.45, z: 1.8 });
     plate.position.x = -0.7;
+    // 입구 앞 (부지 앞 끝에서 남쪽 철길 쪽으로 3칸): 섬을 짓는 동안 나무·길가 소품이 문과 간판을 가리지 않게 비움 (장식 충돌체 → 다 지은 뒤엔 사람이 지나감)
+    world.addCollider({ type: 'r', x0: l.x - l.hw, x1: l.x + l.hw, z0: l.z + l.hd, z1: l.z + l.hd + 3, decor: true });
     sign('홍대 미용실', '홍대 미용실 (마포구)', ['홍대 거리의 미용실이에요.\n머리 모양과 색을 바꿀 수 있어요. 동물 주민은 털색도!'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 논현동 가구점 (노란 벽 · 파란 금속 지붕 · 아치 간판 · 깃발 줄 · 나무 데크 · 창 안에 소파) ──
@@ -264,6 +266,6 @@ export const SHOP_BUILDERS = {
       .catch((e) => console.warn('은행 모델을 불러오지 못해 자리 건물로 둡니다', e));
     // 현관 위 간판 (모델의 실제 은행 이름 글자는 빼고 섬 이름으로)
     signboard(add, '동글스울 은행', { w: 1.5, h: 0.34, bg: '#3b4a6b', fg: '#ffe9a8', y: 4.4 * k, z: porch + 0.04 });
-    sign('동글스울 은행', '동글스울 은행 (영등포구)', ['여의도 한가운데, 한국은행 구 본관을 닮은 동글스울 은행이에요.\n매일 밤 9시에 모두 같이 로또를 추첨해요. 대출 창구도 곧 열려요.'], -1.7, porch + 0.9);
+    sign('동글스울 은행', '동글스울 은행 (영등포구)', ['여의도 한가운데, 한국은행 구 본관을 닮은 동글스울 은행이에요.\n매일 오후 5시에 로또를 추첨하고, 당첨금은 은행 창구에서 받아요. 집을 살 때 모자란 냥은 대출도 돼요.'], -1.7, porch + 0.9);
   },
 };

@@ -62,7 +62,7 @@ class AdminMainStoryApiTest {
                   FROM main_story_progress WHERE player_id=?
                 """, target.playerId());
         assertThat(progress).containsEntry("status", "ACTIVE").containsEntry("current_chapter", 3)
-                .containsEntry("current_step", "WALKING_CHALLENGE").containsEntry("max_reached_chapter", 6)
+                .containsEntry("current_step", "FARM_HARVEST").containsEntry("max_reached_chapter", 6)
                 .containsEntry("consecutive_failures", 0).containsEntry("assist_level", 0)
                 .containsEntry("completed_at", null);
         assertThat(((Timestamp) progress.get("started_at")).toInstant()).isAfter(oldStartedAt);
@@ -177,8 +177,8 @@ class AdminMainStoryApiTest {
         Map<Integer, String> expected = Map.of(
                 1, "ARRIVE_GWANGHWAMUN",
                 2, "TRY_DELIVERY",
-                3, "WALKING_CHALLENGE",
-                4, "BUY_FIRST_HOME",
+                3, "FARM_HARVEST",
+                4, "CONSULT_REALTOR",
                 5, "CREATE_2D_DESIGN",
                 6, "COMBINE_CLUES");
 

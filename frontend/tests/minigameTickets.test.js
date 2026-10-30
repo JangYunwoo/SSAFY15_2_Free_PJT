@@ -7,7 +7,7 @@ function fakeApi({ failStart = false } = {}) {
   let n = 0;
   return {
     calls,
-    start: async (gameId, inputMode) => { calls.push(['start', gameId, inputMode]); if (failStart) throw new Error('net'); return { ticketId: `t${++n}`, gameId }; },
+    start: async (gameId, inputMode, taste) => { calls.push(['start', gameId, inputMode, taste]); if (failStart) throw new Error('net'); return { ticketId: `t${++n}`, gameId, taste }; },
     submit: async (gameId, ticketId, score) => { calls.push(['submit', gameId, ticketId, score]); return { accepted: true, coins: score }; },
   };
 }
@@ -16,14 +16,22 @@ test('판마다 받은 티켓으로 점수만 보낸다 (냥은 보내지 않음
   const api = fakeApi(), t = new MinigameTickets(api);
   t.start('fruit');
   await t.submit('fruit', 120);
-  assert.deepEqual(api.calls, [['start', 'fruit', null], ['submit', 'fruit', 't1', 120]]);
+  assert.deepEqual(api.calls, [['start', 'fruit', null, false], ['submit', 'fruit', 't1', 120]]);
 });
 
 test('camera-capable runs preserve the selected input mode on the ticket', async () => {
   const api = fakeApi(), t = new MinigameTickets(api);
   t.start('kpop', 'MEDIAPIPE');
   await t.submit('kpop', 120);
-  assert.deepEqual(api.calls[0], ['start', 'kpop', 'MEDIAPIPE']);
+  assert.deepEqual(api.calls[0], ['start', 'kpop', 'MEDIAPIPE', false]);
+});
+
+test('taste intent is sent only on start and is retained for the result UI', async () => {
+  const api = fakeApi(), t = new MinigameTickets(api);
+  t.start('soccer', null, true);
+  const result = await t.submit('soccer', 42);
+  assert.deepEqual(api.calls[0], ['start', 'soccer', null, true]);
+  assert.equal(result.taste, true);
 });
 
 test('한 티켓은 한 번만: 다시 하기는 새 티켓, 두 번째 제출엔 티켓 없음', async () => {

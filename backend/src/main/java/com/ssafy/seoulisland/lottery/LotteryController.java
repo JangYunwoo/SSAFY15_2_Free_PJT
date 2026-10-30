@@ -39,4 +39,11 @@ public class LotteryController {
         var r = lottery.buy(account(auth), body.roundNo(), body.numbers(), key);
         return ResponseEntity.status(r.status()).body(r.body());
     }
+
+    /** 은행 창구에서 아직 안 받은 당첨금 받기. 같은 Idempotency-Key 로 다시 보내면 한 번만 들어간다. */
+    @PostMapping("/lottery/claims")
+    ResponseEntity<?> claim(Authentication auth, @RequestHeader("Idempotency-Key") String key) {
+        var r = lottery.claim(account(auth), key);
+        return ResponseEntity.status(r.status()).body(r.body());
+    }
 }

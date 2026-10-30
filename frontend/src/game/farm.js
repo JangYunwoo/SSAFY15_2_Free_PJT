@@ -247,11 +247,12 @@ export class FarmField {
 
   talk() {
     const { line, action } = farmerLine({ member: this.member, loaded: !!this.data, farms: this.data?.farms, inventory: this.data?.inventory, now: this.now });
-    const base = { name: FARMER.name, tag: FARMER.tag, lines: [line] };
-    if (!action) { this.hooks.talk(base); return; }
+    const base = { name: FARMER.name, tag: FARMER.tag, lines: [line], resident: 'bori' };
+    if (!action) { this.hooks.talk({ ...base, choices: ['이야기하기', '다음에'], keys: ['talk', 'no'] }); return; }
     this.hooks.talk({
       ...base,
-      choices: [action === 'claim' ? '텃밭 분양받기' : '폰으로 내 텃밭 보기', '괜찮아요'],
+      choices: [action === 'claim' ? '텃밭 분양받기' : '폰으로 내 텃밭 보기', '괜찮아요', '이야기하기'],
+      keys: ['yes', 'no', 'talk'],
       onChoose: (c) => {
         if (c !== 'yes') { toast('또 놀러 오라구먼!'); return; }
         if (action === 'claim') this.hooks.openFarmShop(); else this.hooks.openFarmApp();

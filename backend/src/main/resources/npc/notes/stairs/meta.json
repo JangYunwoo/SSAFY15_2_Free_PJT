@@ -72,7 +72,7 @@
   ]},
   {"id": "stairs.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일 말하는 거예요? 제 할 일은 10분 안에 63층이에요!", "emotion": "happy"},
-    {"text": "심부름 같은 거면 명동 별이한테 물어봐요. 섬 소식은 다 알아요.", "emotion": "neutral"}
+    {"text": "심부름 같은 거면 청계광장 별이한테 물어봐요. 섬 소식은 다 알아요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호 같은 거예요? 제 수첩 숫자들도 딱 그래 보여요.", "emotion": "happy"},

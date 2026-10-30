@@ -94,7 +94,7 @@ const HOST_CODES = [...readFileSync(new URL('../src/game/npcs.js', import.meta.u
 
 test('every activity spot in the server data is a known life spot, a data spot (world.json), a minigame host spot or a landmark place', () => {
   const data = backend('activities.json'), world = backend('world.json');
-  const places = ['gyeongbok', 'myeongdong', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+  const places = ['gyeongbok', 'cheonggye', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
   for (const a of data.activities) {
     const host = a.at.startsWith(HOST_SPOT) && HOST_CODES.includes(a.at.slice(HOST_SPOT.length));
     assert.ok(LIFE_SPOTS[a.at] || world.spots[a.at] || host || places.includes(a.at), `${a.id} → ${a.at}`);
@@ -130,13 +130,13 @@ test('hostCode: 레이싱 센터 입구의 주인은 부릉(kart) — host.kart 
 test('NpcLife: people · spots that come with the plan are handed over (residents are adopted from server data)', async () => {
   let people = null;
   const l = new NpcLife({
-    load: async (day) => ({ day, days: { [day]: { guide: PLAN } }, holds: {}, linesVersion: 'v1', spots: { 'myeongdong.shops': { near: ['myeongdong', 8, 5.6] } }, people: { guide: { name: '안내원 별이', ui: { open: '어서 오세요!' } } } }),
+    load: async (day) => ({ day, days: { [day]: { guide: PLAN } }, holds: {}, linesVersion: 'v1', spots: { 'cheonggye.shops': { near: ['cheonggye', 8.3, -0.6] } }, people: { guide: { name: '안내원 별이', ui: { open: '어서 오세요!' } } } }),
     spot: (id) => SPOTS[id] || null, canWalk: open, route: (cw, a, b) => [b], speed: 2, now: () => msAt(10, 600), onPeople: (p) => { people = p; },
   });
   l.ensure(10);
   await flush();
   assert.deepEqual(Object.keys(people), ['guide']);
-  assert.ok(l.spots['myeongdong.shops']);
+  assert.ok(l.spots['cheonggye.shops']);
 });
 
 test('residentDef: look · name tag from the minigame host, words from server data (defaults when missing) · [할래 · 이야기하기 · 다음에]', () => {

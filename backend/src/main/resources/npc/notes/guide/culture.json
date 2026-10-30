@@ -1,7 +1,7 @@
 [
   {"id": "guide.animal.1", "topic": "animal", "replies": [
-    {"text": "동물 좋아요! 명동 골목에 사는 길고양이들 이름도 다 지어 줬어요.", "emotion": "happy"},
-    {"text": "있잖아요, 명동 길고양이들 이름은 제가 다 지어 줬어요. 벌레만 빼고 다 좋아요!", "emotion": "happy"},
+    {"text": "동물 좋아요! 청계천 골목에 사는 길고양이들 이름도 다 지어 줬어요.", "emotion": "happy"},
+    {"text": "있잖아요, 청계천 길고양이들 이름은 제가 다 지어 줬어요. 벌레만 빼고 다 좋아요!", "emotion": "happy"},
     {"text": "강아지 좋아요! 산책하는 강아지 만나면 저도 모르게 따라가요.", "emotion": "happy"},
     {"text": "바닷가 마을에선 갈매기랑 친구였어요. 지금도 그 소리가 그리워요.", "emotion": "sad"},
     {"text": "날개 달린 것도 새는 괜찮아요! 벌레만 아니면요.", "emotion": "neutral"}
@@ -39,10 +39,10 @@
   ]},
   {"id": "guide.joke.1", "topic": "joke", "replies": [
     {"text": "길치가 안내원 되면 다 같이 여행하는 거래요! 아, 제 얘기 아니에요.", "emotion": "happy"},
-    {"text": "있잖아요, 명동에서 제일 바쁜 동물이 뭔지 알아요? 길고양이요, 다들 길 묻거든요!", "emotion": "happy"}
+    {"text": "있잖아요, 청계광장에서 제일 바쁜 동물이 뭔지 알아요? 길고양이요, 다들 길 묻거든요!", "emotion": "happy"}
   ]},
   {"id": "guide.game_play.1", "topic": "game_play", "replies": [
-    {"text": "명동 길 안내 놀이 해 봐요! 제가 직접 문제 내요.", "emotion": "happy"},
+    {"text": "광장 안내소 길 안내 놀이 해 봐요! 제가 직접 문제 내요.", "emotion": "happy"},
     {"text": "탕탕네 인형뽑기도 재밌어요. 저는 한 번도 못 뽑았지만요!", "emotion": "happy"}
   ]}
 ]

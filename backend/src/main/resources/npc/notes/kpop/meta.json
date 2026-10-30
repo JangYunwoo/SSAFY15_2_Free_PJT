@@ -72,7 +72,7 @@
   ]},
   {"id": "kpop.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일이요? 제 할 일은 다섯이 같이 데뷔하는 거예요!", "emotion": "happy"},
-    {"text": "심부름 같은 거면 명동 안내원 별이한테 물어봐요.", "emotion": "neutral"}
+    {"text": "심부름 같은 거면 광장 안내소 별이한테 물어봐요.", "emotion": "neutral"}
   ]},
   {"id": "kpop.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호 같은 거예요? 저는 동작 기호만 읽을 줄 알아요.", "emotion": "neutral"},

@@ -66,12 +66,12 @@ public final class AuthDtos {
         }
     }
 
-    /** 프론트가 읽는 {@code me.player} 모양: {@code { id, nickname, coinBalance }}. */
-    public record PlayerSummary(UUID id, String nickname, long coinBalance, boolean nicknamePending) {
+    /** 프론트가 읽는 {@code me.player} 모양: {@code { id, nickname, coinBalance, nicknamePending, playSeconds }}. playSeconds = 누적 플레이 시간(초) */
+    public record PlayerSummary(UUID id, String nickname, long coinBalance, boolean nicknamePending, long playSeconds) {
 
         public static PlayerSummary of(GamePlayer player) {
             return new PlayerSummary(player.getId(), player.getNickname(), player.getCoinBalance(),
-                    AuthService.isPendingNickname(player.getNickname()));
+                    AuthService.isPendingNickname(player.getNickname()), player.getPlaySeconds());
         }
     }
 

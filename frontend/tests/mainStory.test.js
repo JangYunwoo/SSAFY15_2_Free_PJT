@@ -20,7 +20,7 @@ const snapshot = {
 test('main story exposes six phases, unlocks, and the clue action from server state', async () => {
   const api = {
     progress: async () => snapshot,
-    combineClues: async () => ({ ...snapshot, currentStep: 'EXPLORE_FINAL_LANDMARK' }),
+    combineClues: async () => ({ ...snapshot, currentStep: 'CLUE_JAMSIL' }),
   };
   const story = new MainStory(api);
   let changes = 0;
@@ -34,8 +34,27 @@ test('main story exposes six phases, unlocks, and the clue action from server st
   assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_combine_clues', label: '보물 단서 조합하기' }]);
 
   await story.combineClues();
-  assert.equal(story.get().currentStep, 'EXPLORE_FINAL_LANDMARK');
+  assert.equal(story.get().currentStep, 'CLUE_JAMSIL');
   assert.ok(changes >= 3);
+});
+
+test('the first used car stays at the dealer until the player receives it', async () => {
+  const calls = [];
+  const story = new MainStory({
+    receiveFirstVehicle: async () => {
+      calls.push('receive');
+      return { ...snapshot, currentChapter: 4, currentStep: 'CONSULT_REALTOR' };
+    },
+  });
+  story.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE', completedSteps: [] };
+  assert.deepEqual(story.presentation().buttons[0], { action: 'main_story_job_car_dealer', label: '자동차 매장으로 길 안내' });
+  assert.match(story.mission().objective, /자동차 매장/);
+
+  await story.receiveFirstVehicle();
+  assert.deepEqual(calls, ['receive']);
+  assert.equal(story.get().currentStep, 'CONSULT_REALTOR');
+  assert.match(engineSource, /mainStory\.receiveFirstVehicle\(\)/);
+  assert.match(engineSource, /첫 중고차를 받았어요/);
 });
 
 test('main story presents hints only after the configured failure thresholds', () => {
@@ -80,7 +99,9 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   const story = new MainStory({
     completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'OPEN_MAP' }),
     mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL' }),
-    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'FIRST_DOODLE' }),
+    firstDoodle: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'SUBWAY_RIDE' }),
+    subwayRide: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE' }),
   });
   story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
   assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_accept', label: '좋아, 같이 걸어보자' }]);
@@ -89,10 +110,14 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   await story.mapOpened();
   assert.equal(story.get().currentStep, 'TALK_TO_LOCAL');
   await story.localNpcTalked();
+  assert.equal(story.get().currentStep, 'FIRST_DOODLE');
+  await story.firstDoodle('data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(story.get().currentStep, 'SUBWAY_RIDE');
+  await story.subwayRide('cityhall', 'hongdae');
   assert.equal(story.get().currentStep, 'DISCOVER_FIRST_PLACE');
-  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE']) {
+  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'FIRST_DOODLE', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']) {
     story.snapshot = { ...snapshot, currentChapter: 1, currentStep };
-    assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /돌아가|돌아오|다시 말을 걸어/);
+    assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /김싸피에게 돌아|다시 말을 걸어/);
   }
 });
 
@@ -100,7 +125,8 @@ test('each exploration departure uses a natural reply without a forced route', (
   const expected = {
     TOUR_GWANGHWAMUN: '좋아, 같이 걸어보자',
     OPEN_MAP: '지도를 열어볼게',
-    TALK_TO_LOCAL: '주민에게 인사하고 올게',
+    TALK_TO_LOCAL: '레미에게 인사하고 올게',
+    SUBWAY_RIDE: '시청역으로 갈게',
     DISCOVER_FIRST_PLACE: '직접 찾아보고 올게',
   };
   for (const [currentStep, label] of Object.entries(expected)) {
@@ -114,15 +140,16 @@ test('each exploration departure uses a natural reply without a forced route', (
   }
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
-  assert.match(mainStory.presentation().mission.objective, /김싸피가 아닌 동글스울 주민 한 명/);
+  assert.match(mainStory.presentation().mission.objective, /홍대.*레미|다른 주민.*인정/);
 });
 
 test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
   const expected = {
-    TOUR_GWANGHWAMUN: /광화문광장을 한 바퀴/,
+    TOUR_GWANGHWAMUN: /경복궁을 시계방향으로 한 바퀴/,
     OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
-    TALK_TO_LOCAL: /주민 한 명에게 먼저 말을 걸어/,
-    DISCOVER_FIRST_PLACE: /광화문 밖을 직접 걸어 첫 장소/,
+    TALK_TO_LOCAL: /홍대 코인노래방 레미|다른 주민.*인정/,
+    SUBWAY_RIDE: /시청역에서 2호선.*홍대입구역/,
+    DISCOVER_FIRST_PLACE: /레미가 추천한 홍대 골목/,
   };
   for (const [currentStep, guidance] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep,
@@ -147,11 +174,12 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });
 
-test('personal Kimssafy follows locally while free-roam distance advances the tour', () => {
+test('personal Kimssafy follows locally while the verified clockwise Gyeongbok lap advances the tour', () => {
   assert.match(engineSource, /mainStoryJourneyAt = now \+ 2500/);
   assert.match(engineSource, /keepFollowing\('__main_story_player__', \{ snap: guideSnap \}\)/);
-  assert.match(engineSource, /mainStoryTour\.distance >= 18/);
-  assert.match(engineSource, /mainStory\.completeTour\(\)/);
+  assert.match(engineSource, /GYEONGBOK_LAP_CHECKPOINTS/);
+  assert.match(engineSource, /insideGyeongbokLapCheckpoint/);
+  assert.match(engineSource, /mainStory\.gyeongbokLap\(checkpoint\.code\)/);
 });
 
 test('livelihood mission names the active job and its four-part progress', () => {
@@ -191,9 +219,12 @@ test('livelihood minigame names the recommended camera game, recommends the came
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {
   const expected = {
     TRY_DELIVERY: 'main_story_job_delivery',
+    MEET_YUNA: 'main_story_job_gangnam',
     TRY_MINIGAME: 'main_story_job_minigame',
     TRY_FISHING: 'main_story_job_fishing_spot',
     TRY_FARMING: 'main_story_job_farming',
+    FARM_HARVEST: 'main_story_job_farm_harvest',
+    SELL_AT_BOOTH: 'main_story_job_market_booth',
     CREATE_FIRST_VEHICLE: 'main_story_create_vehicle',
     EQUIP_FIRST_VEHICLE: 'main_story_equip_vehicle',
   };
@@ -201,8 +232,30 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     mainStory.snapshot = { ...snapshot, currentChapter: currentStep.startsWith('TRY_') ? 2 : 3, currentStep };
     const view = mainStory.presentation();
     assert.equal(view.buttons[0].action, action);
-    assert.match(view.speech, /배달|미니게임|낚시|농사|자동차/);
+    assert.match(view.speech, /배달|유나|미니게임|낚시|농사|수확|농부의마켓|자동차/);
   }
+});
+
+test('phase four ends with a guided duckboat run that allows solo or bot play', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 4, currentStep: 'TRY_TEAM_SPORT',
+    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'PLACE_FIRST_FURNITURE', 'REPAY_STORY_LOAN', 'TALK_WITH_AI_NPC', 'BUILD_NPC_AFFECTION'].map((stepCode) => ({ stepCode })),
+    phases: [{ chapter: 4, title: '서울 정착', status: 'ACTIVE' }] };
+
+  const mission = mainStory.mission();
+  assert.equal(mission.title, '한강에서 오리배 한 판 완주하기');
+  assert.match(mission.objective, /혼자 타거나 방에 참가.*봇/);
+  assert.deepEqual(mission.checklist.map(({ label, done, active }) => ({ label, done, active })).at(-1),
+    { label: '오리배 한 판', done: false, active: true });
+  assert.deepEqual(mainStory.presentation().buttons[0],
+    { action: 'main_story_job_duckboat', label: '오리배 선착장으로 길 안내' });
+  assert.match(engineSource, /kind === 'duckboat'[\s\S]*it\.game === 'duckboat'/);
+  assert.match(engineSource, /kind === 'duckboat' \? '한강 오리배 선착장'/);
+});
+
+test('actual train arrival reports the idempotent subway story event', () => {
+  assert.match(engineSource, /r\.event === 'arrived'[\s\S]*mainStory\.snapshot\?\.currentStep === 'SUBWAY_RIDE'[\s\S]*mainStory\.subwayRide\(from\.id, to\.id\)/);
+  assert.match(engineSource, /kind === 'subway'[\s\S]*s\.id === 'cityhall'/);
+  assert.match(engineSource, /kind === 'gangnam'[\s\S]*p\.id === 'gangnamstn'/);
 });
 
 test('late refresh and mutation responses from a previous owner never leak story progress', async () => {
@@ -338,12 +391,12 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '광화문 산책', '지도 열기', '주민과 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
-    2: ['배달', '미니게임', '낚시', '농사'],
-    3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '첫 레이스 완주'],
-    4: ['집 구매', '가구 배치', '김싸피와 대화', '주민 부탁 완료'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '레미 벽 낙서', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사'],
+    3: ['보리와 첫 수확', '농부의마켓 판매', '두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
+    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료', '오리배 한 판'],
     5: ['2D 그림 완성', 'AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
-    6: ['다섯 단서 조합', '서울 명소 6곳·남산 탐험', '비밀 작업실 해금'],
+    6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: Number(chapter), currentStep: 'ANY', completedSteps: [] };
@@ -359,7 +412,7 @@ test('walking challenge and optional casino clue have direct actions', () => {
   assert.deepEqual(mainStory.mission().walking.map(({ label, done, active }) => ({ label, done, active })), [
     { label: '광화문광장', done: false, active: true },
     { label: '월드컵경기장', done: false, active: false },
-    { label: '은평한옥마을', done: false, active: false },
+    { label: '북악 팔각정', done: false, active: false },
     { label: '자동차 매장', done: false, active: false },
   ]);
 });
@@ -383,10 +436,10 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 
 test('chapter checklist marks only the first unfinished task active', () => {
   mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'TALK_WITH_AI_NPC',
-    completedSteps: [{ stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }] };
+    completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'REPAY_STORY_LOAN' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false },
-    { done: false, active: true }, { done: false, active: false },
+    { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
+    { done: false, active: true }, { done: false, active: false }, { done: false, active: false },
   ]);
 });
 
@@ -489,14 +542,14 @@ test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the c
   assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
 });
 
-test('farming onboarding walks the mail fund, land, seeds, planting and selling in order', () => {
+test('chapter two farming stops after planting and watering', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
-    FUND: ['main_story_job_farm_fund', '우편함 열기', /우편함에 생활 정착 지원금 520냥을 보냈어\. 먼저 받아 두자\./],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 먼저 성북구 「동글스울 부동산」 복덕방 너구리나 농장섬 농장 상점/],
-    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 이제 수상택시로 농장섬/],
-    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*30초/],
-    HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /④ 다 자라면 수확해서/],
+    FUND: ['main_story_job_farm_fund', '우편함 열기', /생활 정착 지원금 520냥/],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 성북구 「동글스울 부동산」/],
+    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 수상택시로 농장섬/],
+    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*심고 물을 주자/],
+    HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /오늘은 여기까지.*다 자라면 다음 장/],
   };
   for (const [farmingStep, [action, label, speech]] of Object.entries(expected)) {
     mainStory.snapshot = { ...farming, farmingStep };
@@ -505,15 +558,19 @@ test('farming onboarding walks the mail fund, land, seeds, planting and selling 
     assert.match(view.speech, speech);
     assert.match(view.mission.objective, speech);
     const list = view.mission.farming;
-    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520냥 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '수확해서 팔기']);
+    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520냥 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '심고 물 주기 완료']);
     const at = list.findIndex((item) => item.active);
     assert.equal(list[at].code, `FARM_${farmingStep}`);
     assert.ok(list.slice(0, at).every((item) => item.done) && list.slice(at + 1).every((item) => !item.done));
   }
   assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
   mainStory.snapshot = farming;
-  assert.match(mainStory.presentation().speech, /① 부동산이나 농장섬 농장 상점에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기/);
+  assert.match(mainStory.presentation().speech, /성북 동글스울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
+  assert.doesNotMatch(mainStory.line('TRY_FARMING'), /수확해서 팔기 순서/);
+  assert.match(mainStory.line('FARM_HARVEST'), /다 자란 작물을 하나 수확/);
+  assert.match(mainStory.line('SELL_AT_BOOTH'), /농부의마켓 채소 부스/);
   assert.equal(mainStory.missionAllows('PROPERTY'), true);
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
   assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
+  assert.match(engineSource, /kind === 'market_booth'[\s\S]*it\.kind === 'marketBooth'/);
 });

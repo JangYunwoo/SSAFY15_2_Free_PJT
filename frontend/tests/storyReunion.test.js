@@ -56,13 +56,20 @@ test('story profile API paths match the server controller', async () => {
     await storyApi.updateStoryProfile({ hobby: 'LOUNGING' });
     await storyApi.deleteStoryProfileField('memory');
     await storyApi.reunion({ skip: true });
+    await storyApi.consultRealtor({ reasonChoice: 'FRESH_START' });
   } finally { globalThis.fetch = original; }
   assert.deepEqual(calls, [
     'GET /me/story-profile',
     'PUT /me/story-profile {"hobby":"LOUNGING"}',
     'DELETE /me/story-profile/memory',
     'POST /story/reunion {"skip":true}',
+    'POST /story/realtor-consultation {"reasonChoice":"FRESH_START"}',
   ]);
+});
+
+test('Mongsil opens the fixed chapter-four consultation before ordinary AI chat', () => {
+  assert.match(engineSource, /it\.llm === 'mongsil'.*currentStep === 'CONSULT_REALTOR'/s);
+  assert.match(engineSource, /realtorConsultation: \{ name: S\.name \|\| '' \}/);
 });
 
 // Value: protects=finishing the reunion advances the story snapshot and Kimssafy calls the player by the chosen nickname in chapter one; fails_when=the store drops the returned snapshot or the {nick} fallback breaks; why_new=S3 personalization; seam=fake api; no_claim=server transition
@@ -87,7 +94,7 @@ test('reunion store adopts the next story step and Kimssafy uses {nick} in chapt
 
   assert.deepEqual(sent, [{ nickname: '쭈니', memoryChoice: 'SECRET_BASE' }]);
   assert.equal(story.get().currentStep, 'TOUR_GWANGHWAMUN');
-  assert.match(story.presentation().speech, /^쭈니! 우선 나랑 광화문광장을 한 바퀴/);
+  assert.match(story.presentation().speech, /^쭈니! 우선 나랑 경복궁을 시계방향으로 한 바퀴/);
   assert.deepEqual(story.mission().checklist.slice(0, 2).map(({ label, done }) => [label, done]), [['김싸피 만나기', false], ['김싸피와 옛날 이야기', false]]);
 
   await store.remove('nickname');
@@ -140,6 +147,11 @@ test('reunion dialog renders the greeting, nickname choices and skip; settings l
     assert.doesNotMatch(html, /story-reunion-x/);
     const legacy = renderToStaticMarkup(React.createElement(ReunionDialog, { mode: 'legacy', name: '민수' }));
     assert.match(legacy, /aria-label="닫기 \(다시 묻지 않아요\)"/);
+
+    const { ConsultationDialog, REASONS } = await vite.ssrLoadModule('/src/components/StoryRealtorConsultation.jsx');
+    const consultation = renderToStaticMarkup(React.createElement(ConsultationDialog));
+    for (const [, label] of REASONS) assert.match(consultation, new RegExp(`>${label}<`));
+    assert.match(consultation, /✍ 직접 입력/);
 
     const { StoryProfileList } = await vite.ssrLoadModule('/src/components/Phone.jsx');
     const profile = { nickname: '쭈니', memory: 'SECRET_BASE', mbti: 'ENFP', reunionDone: true };

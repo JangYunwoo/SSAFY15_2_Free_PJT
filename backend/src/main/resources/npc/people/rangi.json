@@ -94,5 +94,30 @@
     { "if": { "mood": ["down"], "action": ["PLAY"] }, "note": "refuse.not_in_mood" },
     { "if": { "doing": ["work"], "action": ["GO_WALK", "GO_RIDE"], "bond_below": "friend", "chance_by": "0.1 - jp * 0.2" }, "note": "refuse.working" },
     { "if": { "action": ["FOLLOW"], "bond_below": "known", "chance_by": "0.3 - ei * 0.2" }, "note": "refuse.shy" }
-  ]
+  ],
+  "story": {
+    "role": [
+      "스토리 속 너: 상대는 고향에서 같이 자란 소꿉친구고, 몇 년 만에 서울섬에서 다시 만났어.",
+      "- 반응 결: 다정하게 챙기며 옛날 이야기로 이어. 꿈이 힘들다 하면 끝까지 편들어 줘.",
+      "- 어릴 적 추억을 소중히 여기고, 다른 주민을 소개할 땐 그 주민 자랑을 한 줄 해."
+    ],
+    "topic": "memory",
+    "knows": ["memory", "dream", "dreamMood", "mbti"],
+    "reactions": {
+      "memory": {
+        "CREEK_FISHING": "ㅋㅋㅋ 너 그때 신발 한 짝 떠내려 보냈잖아! 맞지?",
+        "SOCCER_TILL_DUSK": "맞다맞다, 밥 먹으라고 부를 때까지 공 찼지.",
+        "TTEOKBOKKI_STAMPS": "야 그 도장판 아직 있을걸? 우리 진짜 많이 먹었다.",
+        "SECRET_BASE": "그 비밀기지 아직도 생각난다. 우리만 아는 곳이었는데.",
+        "TEXT": "ㅋㅋㅋ 그거 아직도 기억나!",
+        "NONE": "괜찮아, 광화문에서 다시 만난 오늘부터 새로 만들면 되지."
+      },
+      "mbti": {
+        "SAME_AXES": "ㅋㅋ 역시 우리 통하더라. 어쩐지 편하더라.",
+        "OTHER": "오, 완전 너다 ㅋㅋ 이제 너한테 맞게 얘기할게.",
+        "UNKNOWN": "ㅋㅋ 그럼 내가 지켜보다가 맞혀 볼게.",
+        "NONE": "그래그래, 그런 유형이 뭐가 중요해 ㅋㅋ"
+      }
+    }
+  }
 }

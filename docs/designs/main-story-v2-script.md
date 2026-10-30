@@ -1,5 +1,7 @@
 # 메인 스토리 v2.1 대본 — 처음부터 끝까지 (주민 릴레이)
 
+> 2026-10-30 결말 범위 변경: 현재 구현은 `단서 조합 → 석촌호수 러버덕 한 번 보기 → 완료`다. 아래 6장의 잠실·남산·추억 엔딩 대본은 보류된 탐색안이며 구현 정본이 아니다. 재설계 조건은 [메인 스토리 결말 후속 설계 원칙](main-story-finale-next.md)을 따른다.
+
 > 상태: 설계 초안 (2026-10-29). `main-story-v2.md` 0-7 절의 최종 흐름(6장 · 46단계)과 14절 프롬프트 규칙을 단계별 대사로 풀어 쓴 것이다. 장소 · 판정은 0-8 절(코드 대조)에 맞췄다.
 > 구현 전이다. 단계 코드 · 판정은 `main-story-v2.md` 를 따르고, 여기서는 **누가 · 어디서 · 무슨 말을 · 어떤 선택지로** 하는지만 정한다.
 
@@ -384,23 +386,15 @@
 
 - ✅ 완료: `driving_license_tests` 합격 판 · 해금 `DRIVING`, `TAXI`
 
-### 3-7 `TRY_KART` · 도봉 레이싱 센터 · 부릉
+### 3-7~8 `COMPLETE_FIRST_RACE` · 도봉 레이싱 센터 · 부릉
 
 🗨 고정
-> 부릉: "면허 땄으니 몸풀기 하자. 카트 한 판! 혼자 달려도 완주만 하면 돼."
+> 부릉: "면허 땄으니 첫 레이스 가자. 카트 한 판! 혼자 달려도 완주만 하면 돼."
 > (결과) 1등: "뭐야 너 원래 탔지? ㅋㅋㅋ" · 그 외: "첫 판에 완주면 된 거야. 다음엔 코너에서 브레이크 살짝!"
-
-- ✅ 완료: `kart_room_results` 1건 · 해금 `KART`
-- ⚠ 구현 전 확인: 혼자 연 카트 방이 결과를 남기는지 (카트 방에는 봇이 없다). 안 남기면 이 단계는 선택 의뢰로 내린다 (`main-story-v2.md` 0-8 F13).
-
-### 3-8 `COMPLETE_FIRST_RACE` · 레이스 출발점 · 부릉
-
-🗨 고정
-> 부릉: "이제 진짜 레이스. 길거리 코스야. 완주만 해도 선물 있다?"
 > (완주) 부릉: "완주!! 약속한 선물 있지? 매장으로 와. 내가 하나 빼 놨어."
 > (실패) 부릉: "잃는 거 없어. 한 번 더!"
 
-- ✅ 완료: 서버 레이스 결과 (v1) · 해금 `RACING_LEAGUE`, `F1`
+- ✅ 완료: 레이싱 센터 `silver` 카트 서버 레이스 결과 · 별도 `TRY_KART` 없음 · 해금 `RACING_LEAGUE`, `F1`
 
 ### 3-9 `RECEIVE_FIRST_VEHICLE` · 부릉부릉 자동차 매장 · 부릉 사장
 
@@ -723,8 +717,7 @@
 | 3 | `CREATE_FIRST_VEHICLE` | 부릉 매장에서 첫 차 그리기 |
 | 3 | `EQUIP_FIRST_VEHICLE` | 그린 차 장착 |
 | 3 | `GET_DRIVING_LICENSE` | 도봉 면허시험장 합격 |
-| 3 | `TRY_KART` | 카트 한 판 |
-| 3 | `COMPLETE_FIRST_RACE` | 첫 레이스 완주 |
+| 3 | `COMPLETE_FIRST_RACE` | 카트 첫 레이스 완주 |
 | 3 | `RECEIVE_FIRST_VEHICLE` | 매장에서 부릉 사장 선물 받기 |
 | 3 | (보고) | 김싸피에게 폰으로 보고 |
 | 4 | `CONSULT_REALTOR` | 광화문 복덕방 몽실 사장과 상담 |
@@ -745,4 +738,4 @@
 | 6 | `EXPLORE_FINAL_LANDMARK` | 남산에서 김싸피 만나기 |
 | 6 | `UNLOCK_SECRET_STUDIO` | 비밀 작업실 열기 |
 
-필수 46단계 (보고 포함, 2장은 씨앗 사기 · 심기를 나눠 10단계, 4장 초대 코드는 빠짐). 신규 단계 코드: `REUNION_TALK` · `SUBWAY_RIDE` · `FIRST_DOODLE` · `MEET_YUNA` · `SELL_AT_BOOTH` · `TRY_KART` · `CONSULT_REALTOR` · `REPAY_STORY_LOAN` · `TRY_TEAM_SPORT` · `CLUE_JAMSIL`.
+필수 45단계 (보고 포함, 2장은 씨앗 사기 · 심기를 나눠 10단계, 4장 초대 코드는 빠짐). 신규 단계 코드: `REUNION_TALK` · `SUBWAY_RIDE` · `FIRST_DOODLE` · `MEET_YUNA` · `SELL_AT_BOOTH` · `CONSULT_REALTOR` · `REPAY_STORY_LOAN` · `TRY_TEAM_SPORT` · `CLUE_JAMSIL`. `TRY_KART`는 만들지 않고 첫 레이스를 카트로 진행한다.

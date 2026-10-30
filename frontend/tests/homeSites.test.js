@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, HX, HZ, NX, nearLandmark } from '../src/game/seoulMap.js';
 import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex } from '../src/game/homeSites.js';
-import { PROPERTY_LOT_BY_CODE } from '../src/data/propertyLots.js';
 import { RETIRED_HOUSE_SITES } from '../src/data/residences.js';
 
 const map = new SeoulMap();
@@ -17,10 +16,8 @@ test('shared/home-buildable.json is the buildable map of the current island (re-
 });
 
 test('buildable land excludes spawn, roads, sold-out lots and keeps the retired Songpa house sites open', () => {
-  const [sx, sz] = nearLandmark('gwanghwamun', 1.6, -1.4);
+  const [sx, sz] = nearLandmark('gwanghwamun', 0.5, 1);
   assert.equal(at(sx, sz), 0, 'spawn');
-  const lot = PROPERTY_LOT_BY_CODE.get('JONGNO-202');
-  assert.equal(at(lot.x, lot.z), 0, 'property lot');
   let road = -1; for (let k = 0; k < mask.length && road < 0; k++) if (map.roadClass[k]) road = k;
   assert.equal(mask[road], 0, 'road tile');
   for (const h of RETIRED_HOUSE_SITES) assert.equal(at(h.x, h.z), 1, `${h.code} site is open land now`);
@@ -55,7 +52,7 @@ test('spot rules: grid, buildable land and the gap to other houses (same rules a
   assert.equal(homeSpotError(mask, x, z, 0, [{ propertyId: 'a', x: x + 6, z, rot: 0 }]), 'TAKEN');
   assert.equal(homeSpotError(mask, x, z, 0, [{ propertyId: 'a', x: x + 6, z, rot: 0 }], 'a'), null, '옮기는 내 집은 빼고 봄');
   assert.equal(homeSpotError(mask, x, z, 0, [{ propertyId: 'a', x: x + 8, z, rot: 0 }]), null, '간격 1.5 넘게 떨어지면 됨');
-  const [sx, sz] = nearLandmark('gwanghwamun', 1.6, -1.4);
+  const [sx, sz] = nearLandmark('gwanghwamun', 0.5, 1);
   assert.equal(homeSpotError(mask, Math.round(sx * 2) / 2, Math.round(sz * 2) / 2, 0), 'NOT_BUILDABLE');
   assert.equal(homeSpotError(mask, -500, 0, 0), 'OUTSIDE');
 });

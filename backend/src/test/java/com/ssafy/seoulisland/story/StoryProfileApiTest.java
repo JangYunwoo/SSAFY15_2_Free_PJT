@@ -44,6 +44,11 @@ class StoryProfileApiTest {
         assertThat(reunion.child("profile")).containsEntry("nickname", "콩이").containsEntry("memory", "CREEK_FISHING").containsEntry("reunionDone", true);
         assertThat(reunion.child("mainStory")).containsKey("currentStep");
 
+        Res consultation = api.send("POST", "/api/v1/story/realtor-consultation", Map.of("reasonChoice", "FRESH_START"), session);
+        assertThat(consultation.status()).isEqualTo(200);
+        assertThat(consultation.child("profile")).containsEntry("reason", "새 출발");
+        assertThat(consultation.child("mainStory")).containsKey("currentStep");
+
         Res put = api.send("PUT", "/api/v1/me/story-profile", Map.of("food", "엄마 집밥", "nickname", "콩콩"), session);
         assertThat(put.status()).isEqualTo(200);
         assertThat(put.body()).containsEntry("food", "엄마 집밥").containsEntry("nickname", "콩콩").containsEntry("memory", "CREEK_FISHING");

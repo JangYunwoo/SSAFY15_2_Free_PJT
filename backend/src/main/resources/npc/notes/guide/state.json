@@ -2,9 +2,9 @@
   {"id": "guide.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
     {"text": "지금 {about}이에요! 같이 걸어도 좋아요.", "emotion": "happy"},
     {"text": "여기요? {about}이에요, 궁금한 동네 있으면 물어봐요!", "emotion": "happy"},
-    {"text": "명동이에요! 안내소 바로 앞이라 길 잃을 걱정은 없어요.", "emotion": "happy"},
-    {"text": "명동 관광안내소 근처예요. 남산 가는 지름길도 여기서 시작해요!", "emotion": "neutral"},
-    {"text": "명동 골목이에요. 제 수첩에 맛집이 열 군데도 넘게 적힌 동네예요!", "emotion": "happy"}
+    {"text": "청계광장이에요! 안내소 바로 앞이라 길 잃을 걱정은 없어요.", "emotion": "happy"},
+    {"text": "광장 안내소 근처예요. 남산 가는 지름길도 여기서 시작해요!", "emotion": "neutral"},
+    {"text": "청계천 골목이에요. 제 수첩에 맛집이 열 군데도 넘게 적힌 동네예요!", "emotion": "happy"}
   ]},
   {"id": "guide.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
     {"text": "이제 막 만났잖아요! 그래도 손 흔든 순간부터 아는 사이예요.", "emotion": "happy", "when": {"bond": ["new"]}},

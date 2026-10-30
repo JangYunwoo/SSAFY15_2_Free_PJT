@@ -80,6 +80,7 @@ export class Save {
     this.profileLook = null; this.printLook = null; this.customLook = null;
     this.coinRevision += 1;
     Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
+    this.playSeconds = Number(p.playSeconds) || 0; // 누적 플레이 시간 (서버가 섬 접속 중 1분마다 더함 · 시작 화면 이어하기 카드)
     prefs.replace({});
     try {
       const pr = await profileApi.get();
@@ -97,7 +98,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null; this.nicknamePending = false;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null; this.nicknamePending = false; this.playSeconds = 0;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -115,7 +116,7 @@ export class Save {
   }
   publish() {
     const d = this.data;
-    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house,
+    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, playSeconds: this.playSeconds || 0, look: d.look, inventory: d.inventory, house: d.house,
       member: this.member, customReady: this.customReady, customBusy: this.customBusy },
       account: this.member ? { id: d.playerId, nickname: d.name, nicknamePending: this.nicknamePending, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
@@ -159,6 +160,15 @@ export class Save {
 
   // 서버가 알려 준 냥 잔액 반영 (퀘스트 보상 등)
   setCoins(balance) { if (!Number.isFinite(balance)) return; this.coinRevision += 1; this.data.coins = balance; this.publish(); }
+  // 시작 화면으로 돌아올 때 누적 플레이 시간 다시 받기
+  async refreshPlayTime() {
+    if (!this.member || !this.authenticated) return;
+    const owner = this.owner;
+    const me = await authApi.me();
+    if (owner !== this.owner || !Number.isFinite(me?.player?.playSeconds)) return;
+    this.playSeconds = me.player.playSeconds;
+    this.publish();
+  }
   async refreshCoins() {
     if (!this.member || !this.authenticated) return;
     const owner = this.owner, revision = this.coinRevision;
@@ -204,9 +214,13 @@ export class Save {
 
   // 미니게임 한 판 시작 (base.js start → engine onStart): 회원이면 서버 판 티켓을 받아 둠
   startGame(gameId, inputMode = null) {
-    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode);
+    const taste = this.tasteGameId === gameId;
+    this.tasteGameId = null;
+    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode, taste);
     else this.tickets.clear();
   }
+
+  startTaste(gameId) { this.tasteGameId = gameId; }
 
   // 미니게임 결과. 회원: 티켓 + 점수를 서버로 → 서버가 냥 계산(하루 한도) · 검증. 손님: 이번 접속 메모리에만 (coins = 화면 공식)
   async submit(gameId, score, coins) {
@@ -219,8 +233,9 @@ export class Save {
         const r = await this.tickets.submit(gameId, score);
         if (owner !== this.owner) return { best: d.best[gameId], isBest: false, myRank: null, grantedCoins: 0 };
         this.setCoins(r.coinBalance);
-        if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
-        return { best: Math.max(d.best[gameId], r.best || 0), isBest: score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null };
+        if (r.taste) { d.best[gameId] = Math.max(prev, r.best || 0); this.store('best'); }
+        else if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
+        return { best: Math.max(d.best[gameId], r.best || 0), isBest: !r.taste && score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null, taste: !!r.taste || r.reason === 'taste' };
       } catch {
         return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: SUBMIT_FAILED };
       }

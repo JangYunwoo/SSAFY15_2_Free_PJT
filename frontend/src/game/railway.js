@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
 import { makeTramCar, makeStop, TRAM } from './tramLook.js';
-import { railSupports, railWalkCeiling, WALK_HEAD } from './railPlan.js';
+import { railSupports, railWalkCeiling, WALK_HEAD, PILLAR_R } from './railPlan.js';
 import { TRAM_STEP as STEP, STAIR_RUN, STOP_TOP, stopWalkY, stopStepOk } from './tramPlan.js';
 import { TramSim } from './tramSim.js';
 import { CAR_GAP } from './tramLine.js';
@@ -72,6 +72,11 @@ export class Railway {
     return a && b ? Math.round(this.wrap(b.d - a.d) / LINE.speed + LINE.ramp) : 0;
   }
 
+  // 차량 하나라도 p 에서 r 안에 있나 (해 그림자를 매 프레임 갱신할지 · engine renderIsland)
+  near(p, r) {
+    const r2 = r * r;
+    return this.trains.some((tr) => tr.cars.some((c) => (c.position.x - p.x) ** 2 + (c.position.z - p.z) ** 2 < r2));
+  }
   placeCars(cars, head) {
     for (let i = 0; i < 3; i++) {
       const d = head - i * CAR_GAP, p = this.at(d), q = this.at(d + 0.6);
@@ -270,8 +275,8 @@ function buildTrackMeshes(world, S) {
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
     world.bridgePiers?.push({ x: p.x, z: p.z, r: 0.3 });
   }
-  // 고가 비탈·기둥은 차만 막음 · 사람은 기찻길을 언제나 걸어서 건넘 (비탈과 건물 사이에 끼어 못 나오던 문제)
-  for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r, vehicle: true });
+  // 땅 위 고가 기둥은 막고 기둥 사이는 지나감 (2026-10-30 2차 지도) · 낮은 비탈 밑은 railWalkCeiling 이 사람을 막음 (차는 그대로 지나감)
+  for (const c of colliders) if (c.r === PILLAR_R) world.addCollider?.({ type: 'c', x: c.x, z: c.z, r: c.r });
 }
 
 

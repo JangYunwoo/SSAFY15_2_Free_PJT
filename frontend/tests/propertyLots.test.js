@@ -18,9 +18,8 @@ function footprint(lot) {
 }
 
 test('all seeded parcels have one class-specific Jongno lot beside a road (or a walk-in lot on open ground)', () => {
-  assert.deepEqual(PROPERTY_LOTS.map((lot) => lot.parcelCode).sort(), [
-    'JONGNO-101', 'JONGNO-102', 'JONGNO-201', 'JONGNO-202',
-  ]);
+  // 북악 팔각정 뒤 차고 101 · 102호 · 정비소 202호 · 잠실~천호 강동 정비소 201호를 지도에서 지움 → 섬 위 매물 건물 없음
+  assert.deepEqual(PROPERTY_LOTS.map((lot) => lot.parcelCode).sort(), []);
   assert.equal(new Set(PROPERTY_LOTS.map((lot) => lot.parcelCode)).size, PROPERTY_LOTS.length);
 
   for (const lot of PROPERTY_LOTS) {
@@ -104,7 +103,12 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 흥인지문 · 숭례문을 지움 (두 출입구 연결로가 빠짐 · 옛 숭례문 자리는 roadCuts 로 차도 없이)
   //  · 농부의마켓 23×23 광장 · 내부순환로 시작 구간을 광장 서쪽으로 옮김 (율곡로에서 갈라지는 하위 도로로 이음)
   // 멀티캠퍼스 앞 철도 상판을 높여 보행 통과 공간 확보.
-  assert.equal(planHash(map.transport), 'd24907aa');
+  //  · 2026-10-29 지도 정리: 경복궁 · 북악 팔각정 · 월드컵경기장 이동 · 은평한옥마을 · 서울역 삭제 · 외곽 순환도로 · 율곡로 · 성북 남북 길을 목표 지도대로
+  //  · 올림픽공원 · 강동 정비소 201호를 지움 (올림픽공원 출입구 연결로가 빠짐)
+  //  · 광화문광장을 큰길 바로 밑으로 올리고 앞에 청계천 물길 (옛 광장 자리 잔디 · 2호선이 그 옆을 땅 높이로 · 시청 정류장 자리를 직접)
+  //  · 홍대 거리 재배치 (서쪽부터 놀이터 · 코인노래방 · 인형뽑기 · 미용실은 철길 북쪽): 옛 놀이터 자리가 비며 마포대로가 하나로 이어짐 · 트램 궤도 칸 몇 곳 1칸씩
+  //  · 2차 지도 (2026-10-30): 율곡로 직선화 · 왕십리로 · 아차산로 삭제 · 2호선 왕십리 서쪽 곡선 · 고가를 사람 머리 위(1.85)로
+  assert.equal(planHash(map.transport), '9ae2d0d1');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
@@ -117,12 +121,13 @@ test('status maps only available and mine parcels to visible markers', () => {
 test('a parcel without a coordinate is warned and not rendered', () => {
   const warnings = [];
   const mapped = mapParcelsToLots([
-    { parcelCode: 'JONGNO-101', parcelId: 'known' },
+    { parcelCode: 'JONGNO-201', parcelId: 'removed' },
     { parcelCode: 'UNKNOWN-999', parcelId: 'missing' },
   ], (message) => warnings.push(message));
-  assert.deepEqual(mapped.map(({ parcel }) => parcel.parcelId), ['known']);
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /UNKNOWN-999/);
+  assert.deepEqual(mapped.map(({ parcel }) => parcel.parcelId), []);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /JONGNO-201/);
+  assert.match(warnings[1], /UNKNOWN-999/);
 });
 
 test('lot transforms keep the building footprint and road-facing entrance aligned after rotation', () => {
@@ -147,9 +152,9 @@ test('seed lots expose two visually distinct classes and preserve parcel respons
   assert.equal(new Set(Object.values(PROPERTY_CLASS_LAYOUTS).map(({ width, depth, height }) => `${width}:${depth}:${height}`)).size, 2);
   assert.deepEqual(
     PROPERTY_LOTS.reduce((counts, lot) => ({ ...counts, [lot.propertyClass]: (counts[lot.propertyClass] || 0) + 1 }), {}),
-    { SMALL_GARAGE: 2, WORKSHOP: 2 },
+    {},
   );
   const reversed = PROPERTY_LOTS.toReversed().map((lot, index) => ({ parcelCode: lot.parcelCode, parcelId: `p${index}` }));
-  assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), ['p0', 'p1', 'p2', 'p3']);
+  assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), []);
   assert.deepEqual(mapParcelsToLots(null), []);
 });

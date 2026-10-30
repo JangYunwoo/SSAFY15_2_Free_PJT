@@ -18,6 +18,8 @@ const initial = {
   marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
   dialog: null,             // { name, tag, text, ask, pick }
   reunion: null,            // 김싸피 재회 대화 창 { mode: 'story' | 'legacy', name } (StoryReunion.jsx)
+  storyDoodle: null,        // 1장 레미 첫 낙서 모달
+  realtorConsultation: null,// 4장 몽실 복덕방 상담 고정 대화
   toast: null,              // { msg, id }
   cab: null,                // { query, list, sel }
   subway: null,             // { here, stops }
@@ -29,7 +31,8 @@ const initial = {
   mapSelection: null,
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
-  touring: false,           // 팔각정 망원경 보는 중 (HUD 숨김)
+  touring: false,           // 팔각정 망원경 · 첫 튜토리얼 컷신 보는 중 (HUD 숨김)
+  firstTutorial: null,      // 🎬 신규 가입자 첫 튜토리얼 { phase: cutscene|talk, step, replay, confirm, touch, shot: { id, n, line, badge, cut }, goal }
   mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
   miniTime: '',
   countdown: null,          // 카운트다운 글자

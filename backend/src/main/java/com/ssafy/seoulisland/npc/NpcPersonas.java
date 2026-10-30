@@ -27,7 +27,7 @@ final class NpcPersonas {
     private static Map<String, String> places() {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("gyeongbok", "경복궁");
-        m.put("myeongdong", "명동");
+        m.put("cheonggye", "청계광장");
         m.put("seoulstation", "서울역");
         m.put("bugak", "북악 팔각정");
         m.put("ddp", "동대문디자인플라자");
@@ -41,7 +41,7 @@ final class NpcPersonas {
     /** 사람들이 그 명소를 부르는 말 (플레이어 말에 이게 있으면 그곳으로 같이 가기 버튼을 띄운다, {@link NpcIntent#placeIn}) */
     static final Map<String, List<String>> PLACE_WORDS = Map.ofEntries(
             Map.entry("gyeongbok", List.of("경복궁")),
-            Map.entry("myeongdong", List.of("명동")),
+            Map.entry("cheonggye", List.of("청계광장", "청계", "안내소")),
             Map.entry("seoulstation", List.of("서울역")),
             Map.entry("bugak", List.of("북악", "팔각정")),
             Map.entry("ddp", List.of("동대문디자인플라자", "동대문", "디디피", "DDP", "ddp")),
@@ -102,7 +102,7 @@ final class NpcPersonas {
 
     private static Map<String, Persona> all() {
         Map<String, Persona> out = new LinkedHashMap<>();
-        for (String code : NpcPeople.CODES) {
+        for (String code : NpcPeople.PERSONA_CODES) {
             NpcPeople.Person p = NpcPeople.of(code);
             if (p.name() == null || p.style() == null || p.voice() == null || p.persona().isEmpty()) {
                 throw new IllegalStateException("주민 성격 데이터가 모자람 (name · style · voice · persona): " + code);

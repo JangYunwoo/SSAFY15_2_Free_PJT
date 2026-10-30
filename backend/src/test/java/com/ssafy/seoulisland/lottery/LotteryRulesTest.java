@@ -48,19 +48,29 @@ class LotteryRulesTest {
             for (long carry : new long[] {0, 1, 999}) {
                 for (int[] w : cases) {
                     var s = LotteryRules.split(sales, carry, w);
-                    assertThat(s.bankCut() + s.paid() + s.leftover()).isEqualTo(sales + carry);
-                    assertThat(s.leftover()).isNotNegative();
+                    // 1등 당첨금은 은행이 따로 낸다
+                    assertThat(s.bankCut() + s.paid()).isEqualTo(sales + carry + LotteryRules.FIRST_PRIZE * w[0]);
+                    assertThat(s.bankCut()).isNotNegative();
+                    assertThat(s.leftover()).isZero();
                 }
             }
         }
         var s = LotteryRules.split(1000, 50, new int[] {1, 2, 3});
-        assertThat(s.bankCut()).isEqualTo(200);
-        assertThat(s.tiers()).extracting(LotteryRules.Tier::each).containsExactly(450L, 125L, 50L);
-        assertThat(s.leftover()).isZero();
-        // 당첨자가 없으면 그 등수 몫은 다음 회차 이월
+        assertThat(s.tiers()).extracting(LotteryRules.Tier::each).containsExactly(4000L, 125L, 50L);
+        assertThat(s.paid()).isEqualTo(4000 + 250 + 150);
+        assertThat(s.bankCut()).isEqualTo(1050 - 400);
+        // 1등이 둘이면 표마다 4,000냥
+        assertThat(LotteryRules.split(200, 0, new int[] {2, 0, 0}).paid()).isEqualTo(8000);
+        // 당첨자가 없는 등수 몫은 은행 몫 (이월 없음)
         var none = LotteryRules.split(1000, 50, new int[] {0, 0, 0});
         assertThat(none.paid()).isZero();
-        assertThat(none.leftover()).isEqualTo(850);
+        assertThat(none.bankCut()).isEqualTo(1050);
+    }
+
+    @Test void pick_index_is_reproducible_and_in_range() {
+        String seed = "c".repeat(64);
+        for (int n = 1; n <= 30; n++) assertThat(LotteryRules.pickIndex(seed, n)).isBetween(0, n - 1).isEqualTo(LotteryRules.pickIndex(seed, n));
+        assertThat(LotteryRules.pickIndex(seed, 1)).isZero();
     }
 
     @Test void next_draw_is_the_next_slot_after_now() {
