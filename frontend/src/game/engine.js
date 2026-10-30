@@ -753,8 +753,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
-  // 🌸 꽃 주기: 친구 닉네임 → playerId (친구 목록에서) · 내 꽃다발 수 (가방 /me/inventory)
-  let friendIds = new Map(), bouquetSeq = 0;
+  // 🌸 꽃 주기 (폰 친구 목록에서만) · 내 꽃다발 수 (가방 /me/inventory)
+  let bouquetSeq = 0;
   async function refreshBouquets() {
     if (!save.member || !save.authenticated) { ui.set({ bouquets: 0 }); return; }
     const seq = ++bouquetSeq, owner = save.playerId;
@@ -826,7 +826,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } catch { /* 다음에 들어올 때 다시 */ }
   }
   async function refreshSocial() {
-    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); friendIds = new Map(); ui.set({ social: null, bouquets: 0 }); return; }
+    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); ui.set({ social: null, bouquets: 0 }); return; }
     const owner = save.playerId;
     try {
       const [r, m, n] = await Promise.all([socialApi.friends(), mailApi.unread(), noticeApi.unread().catch(() => ({ unread: 0 }))]);
@@ -835,7 +835,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ride.setFriends(friends); // 같이 타기 프롬프트는 친구 차에만
       others.setFriends(friends); // 지도에서는 같은 섬에 있는 친구를 별도 표식으로 강조
       others.setBestFriends(r.friends.filter((f) => f.bestFriend).map((f) => f.nickname)); // 이름표 옆 💗 (서로에게만)
-      friendIds = new Map(r.friends.map((f) => [f.nickname, f.playerId]));
       void refreshBouquets();
       ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0, notices: n.unread || 0 } });
     } catch { /* 배지는 다음에 다시 */ }
@@ -1649,7 +1648,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind === 'askRide') { sfx.click(); ride.ask(nearest); return; }
-    if (nearest.kind === 'giveFlower') { void giveFlower(friendIds.get(nearest.member), nearest.member); return; }
     if (nearest.kind === 'leaveRide') { canvas.focus({ preventScroll: true }); ride.leave(); return; }
     if (nearest.kind === 'bench') { sitOnBench(nearest); return; }
     if (nearest.kind === 'leaveBench') { standUp(); return; }
@@ -2926,11 +2924,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!firstTut && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding && !ride.asking && mode === 'world') {
       const fc = friendCarNear(others.rideCandidates(), player.position, ride.friends);
       if (fc) nearest = { x: fc.x, z: fc.z, label: `🚗 ${fc.name}님 차에 타기`, kind: 'askRide', id: fc.id, name: fc.name };
-    }
-    // 🌸 걷는 친구 옆(2m) · 꽃다발이 있으면: 꽃 주기 (친구가 아니면 뜨지 않음)
-    if (nearest?.kind !== 'askRide' && mode === 'world' && ui.get().bouquets > 0 && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding) {
-      const fr = others.friendNear(player.position, 2.2);
-      if (fr) nearest = { x: fr.x, z: fr.z, label: `💐 ${fr.name}님에게 꽃 주기`, kind: 'giveFlower', member: fr.member, name: fr.name };
     }
     ui.set({ prompt: nearest && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
     if ((nearest?.kind ?? null) !== nearKind) { nearKind = nearest?.kind ?? null; tutorial.near(nearKind); } // 농장 · 내 차 · 바다낚시 앞에 처음 서면 사용법
