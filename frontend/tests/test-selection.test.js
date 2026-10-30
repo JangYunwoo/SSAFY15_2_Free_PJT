@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { basename } from 'node:path';
 import { localDependencies, relatedTests, testFiles } from '../scripts/run-tests.mjs';
 
 test('battle and core suites are disjoint and together form the full suite', () => {
@@ -7,8 +8,8 @@ test('battle and core suites are disjoint and together form the full suite', () 
   const battle = testFiles('battle');
   const core = testFiles('core');
   assert.equal(new Set([...battle, ...core]).size, all.length);
-  assert.equal(battle.every((path) => path.includes('battle-')), true);
-  assert.equal(core.every((path) => !path.includes('battle-')), true);
+  assert.equal(battle.every((path) => basename(path).includes('battle-')), true);
+  assert.equal(core.every((path) => !basename(path).includes('battle-')), true);
 });
 
 test('an imported source change selects its test without selecting the full core suite', () => {
