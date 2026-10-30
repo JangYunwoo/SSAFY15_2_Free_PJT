@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {battleLook,normalizeBattleControls,loadBattleControls,saveBattleControls,rebindBattleAction,battleAction,battleMoveInput,CONTROL_KEY} from '../src/game/minigames/battleControls.js';
+import {battleLook,normalizeBattleControls,loadBattleControls,saveBattleControls,rebindBattleAction,battleAction,battleMoveInput,battleAimState,CONTROL_KEY} from '../src/game/minigames/battleControls.js';
 import * as graphics from '../src/game/minigames/battlePerformance.js';
 
 test('mouse rotation is independent of event frequency and uses separate ADS gain',()=>{
@@ -16,6 +16,13 @@ test('invalid settings cannot create NaN rotation, extreme speed or ambiguous bi
   assert.equal(settings.sensitivity,.7);assert.equal(settings.ads,1.2);assert.equal(settings.crosshair,1);assert.equal(settings.bindings.pickup,'KeyE');
   const result=battleLook(0,0,Infinity,NaN,settings);assert.deepEqual(result,{yaw:0,pitch:0});
   const extreme=battleLook(0,0,50000,50000,settings);assert.ok(Math.abs(extreme.yaw)<=Math.PI);assert.equal(extreme.pitch,-1.1);
+});
+test('aim mode supports hold or toggle and rejects unknown saved values',()=>{
+  assert.equal(normalizeBattleControls().aimMode,'toggle');
+  assert.equal(normalizeBattleControls({aimMode:'hold'}).aimMode,'hold');
+  assert.equal(normalizeBattleControls({aimMode:'once'}).aimMode,'toggle');
+  assert.equal(battleAimState('hold',false,true),true);assert.equal(battleAimState('hold',true,false),false);
+  assert.equal(battleAimState('toggle',false,true),true);assert.equal(battleAimState('toggle',true,false),true);assert.equal(battleAimState('toggle',true,true),false);
 });
 test('remaps apply to movement and actions while conflicts and menu escape remain protected',()=>{
   const settings=normalizeBattleControls();assert.match(rebindBattleAction(settings,'pickup','KeyW'),/사용 중/);
