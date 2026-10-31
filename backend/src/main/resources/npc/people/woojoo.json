@@ -264,6 +264,7 @@
       "note": "refuse.working"
     }
   ],
+  "llm": true,
   "likes": ["fish"],
   "levels": [
     "처음 본 사이. 나긋한 반말로 짧고 느리게 대답해",

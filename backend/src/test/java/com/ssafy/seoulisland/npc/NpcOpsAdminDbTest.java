@@ -23,6 +23,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 /** 6단계 관리자 운영: 권한 · CSRF · 사유 · 감사 기록 · kill switch · 신고 처리 · 운영 숫자 · 경고 (실제 PostgreSQL · 서블릿) */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.npc.enabled=true",
+        "app.npc.llm-everyone=true", // 김싸피 · 몽실 등으로 LLM 흐름을 시험 (7단계 되돌리기 스위치)
         "app.npc.ollama-url=http://127.0.0.1:9",
         "app.npc.timeout=2s",
         "app.npc.chat-limit=1000",

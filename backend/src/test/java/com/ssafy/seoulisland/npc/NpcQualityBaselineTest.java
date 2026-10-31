@@ -62,6 +62,7 @@ class NpcQualityBaselineTest {
     @Nested
     @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
             "app.npc.enabled=true",
+            "app.npc.llm-everyone=true", // 김싸피 · 몽실 등으로 LLM 흐름을 시험 (7단계 되돌리기 스위치)
             "app.npc.mode=relay", // 붙은 GPU 릴레이가 없음 → 자리 0 → 쉬는 모드(노트)
             "app.npc.chat-limit=1000",
             "app.npc-voice.url=http://127.0.0.1:9"})
@@ -91,6 +92,7 @@ class NpcQualityBaselineTest {
     @Nested
     @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
             "app.npc.enabled=true",
+            "app.npc.llm-everyone=true", // 김싸피 · 몽실 등으로 LLM 흐름을 시험 (7단계 되돌리기 스위치)
             "app.npc.ollama-url=http://127.0.0.1:9", // 아무도 듣지 않는 주소 = Ollama 꺼짐
             "app.npc.timeout=2s",
             "app.npc.chat-limit=1000",
@@ -128,6 +130,7 @@ class NpcQualityBaselineTest {
     @EnabledIfEnvironmentVariable(named = "NPC_EVAL", matches = "true")
     @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
             "app.npc.enabled=true",
+            "app.npc.llm-everyone=true", // 김싸피 · 몽실 등으로 LLM 흐름을 시험 (7단계 되돌리기 스위치)
             "app.npc.mode=direct",
             "app.npc.timeout=60s",
             "app.npc.chat-limit=1000",

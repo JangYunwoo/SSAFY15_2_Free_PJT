@@ -45,6 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>두 모드</b> (설계 6-3, D2): 말마다 정한다. GPU 대화 자리가 있으면 <b>대화 모드</b>(LLM), 붙은 GPU 가 없거나({@code llm.capacity() == 0})
  * 자리가 꽉 차 줄을 서야 하면 <b>쉬는 모드</b> — 대화를 맺지 않고 미리 써 둔 노트({@link NpcNotes})로 바로 대답한다 (자리 · LLM · 벡터를 안 씀).
  * 줄에 선 사람도 다음 말에 자리가 나면 대화 모드로 돌아간다. 대답의 {@code mode} 로 화면이 같이 하기 버튼을 숨긴다 (D9).
+ * AI 대화 주민은 6인방({@code people/{code}.json} {@code "llm": true})뿐이다. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (4번 작업 7단계).
  */
 @Service
 @EnableConfigurationProperties(NpcProperties.class)
@@ -55,6 +56,20 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
+    /**
+     * 되돌리기 스위치 (4번 작업 7단계): true 면 예전처럼 모든 주민이 AI 대화. 기본 false — AI 대화는 6인방({@code "llm": true})만.
+     * LLM 대화 흐름 시험(김싸피 · 몽실 사장 대사로 쓴 기존 시험)도 이 스위치를 켜고 돈다
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.npc.llm-everyone:false}")
+    private boolean llmEveryone;
+
+    void llmEveryone(boolean on) { this.llmEveryone = on; }
+
+    /** 이 주민이 AI(LLM) 대화를 하나 */
+    boolean ai(String npcCode) {
+        return llmEveryone || NpcPeople.llm(npcCode);
+    }
 
     private static final Logger log = LoggerFactory.getLogger(NpcChatService.class);
 
@@ -606,7 +621,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 request = rs.get("label") == null ? null : plainLabel(String.valueOf(rs.get("label")));
             }
         }
-        if (!talkMode(me)) {
+        // 7단계: AI 대화는 6인방만. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (자리 · GPU 를 안 잡는다)
+        if (!ai(npcCode) || !talkMode(me)) {
             return rest(me, npcCode, player, message, intent, now, request).withBond(bond).withRequest(told);
         }
         // 비밀 이야기 (11단계 단계 보상): 친구가 되면 들려주는 노트 — LLM 이 지어내지 않게 대화 모드에서도 노트 그대로
@@ -771,6 +787,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * 자리가 꽉 차 줄을 서야 하면 줄에 세워 두고 이번 말은 쉬는 모드 (예전엔 NPC_RESTING 으로 대화를 맺거나 NPC_BUSY 로 기다리게 했다).
      * 이미 앉은 사람은 끝까지 대화 모드다 (갑자기 끊지 않게)
      */
+    /** 이 주민이 쓸 수 있는 GPU 대화 자리 수: AI 주민(6인방)이 아니면 늘 0 — GPU 가 쉴 때와 똑같이 동작한다 (4번 작업 7단계) */
+    private int capacity(String npcCode) {
+        return ai(npcCode) ? llm.capacity() : 0;
+    }
+
     private boolean talkMode(PlayerPrincipal me) {
         int capacity = llm.capacity();
         return capacity > 0 && AUTO.equals(control) && breaker.allow() && seats.admit(me.playerId(), capacity).isEmpty();
@@ -1310,7 +1331,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         NpcPeople.Refuse refused = null;
         if (action.together) {
             java.util.Optional<NpcPeople.Refuse> rule;
-            if (llm.capacity() <= 0) {
+            if (capacity(npcCode) <= 0) {
                 refuse = "refuse.resting";
             } else if (action == NpcAction.PLAY ? !NpcIntent.GAMES.containsKey(game)
                     : action != NpcAction.FOLLOW && !NpcPersonas.PLACES.containsKey(place)) {
@@ -1516,7 +1537,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                         stage, null);
             }
             if (cur == null) {
-                NpcRequests.Request fresh = NpcRequests.pick(npcCode, player, day, llm.capacity() > 0);
+                NpcRequests.Request fresh = NpcRequests.pick(npcCode, player, day, capacity(npcCode) > 0);
                 if (fresh != null && requests.open(player, npcCode, day, fresh, now)) {
                     log.info("npc.request npc={} state=asked kind={}", npcCode, fresh.kind());
                     return new RequestReply(npcCode, ASKED, fresh.ask(), emotion(fresh.emotion()), NpcRequests.label(fresh),
@@ -1700,7 +1721,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             buttons.put(a.wire(), preview(me.playerId(), npcCode, a, st, now, lines));
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("mode", mode(me));
+        out.put("mode", ai(npcCode) ? mode(me) : REST); // 17명은 늘 쉬는 모드 (7단계)
         out.put("now", now.toEpochMilli());
         out.put("buttons", buttons);
         NpcPromises.Promise p = promises.of(npcCode, me.playerId(), now);
@@ -1712,7 +1733,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 버튼 하나 미리 보기: GPU 쉼 → 이미 같이 다님 → 상한 → 확률 아닌 거절 조건 (시간 칸이면 soon, 아니면 no) */
     private ButtonState preview(UUID me, String npcCode, NpcAction a, NpcState.Snapshot st, Instant now, Map<String, String> lines) {
-        if (llm.capacity() <= 0) {
+        if (capacity(npcCode) <= 0) {
             return no(npcCode, "button.resting", st, lines);
         }
         if (companions.joined(npcCode, me, now) != null) {
@@ -1823,7 +1844,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         Instant now = clock.instant();
         for (NpcPromises.Promise p : promises.due(now)) {
             String resident = stage.residentIdOf(p.player());
-            if (resident == null || llm.capacity() <= 0 || companions.joined(p.npc(), p.player(), now) != null
+            if (resident == null || capacity(p.npc()) <= 0 || companions.joined(p.npc(), p.player(), now) != null
                     || companions.walking(p.npc(), now) != null) {
                 continue; // 섬에 없음 · GPU 쉼 · 이미 같이 다님 · 다른 사람과 같이 가는 중 → 기다림
             }
@@ -1996,6 +2017,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         String key = "play." + game + "." + event;
         if (NpcNotes.line(npcCode, key, List.of(), st.tags()) != null) {
             return line(me, npcCode, key, "", game, player, st);
+        }
+        if (!ai(npcCode)) {
+            return new Said("", "neutral", ""); // AI 주민이 아니면 LLM 한 줄을 만들지 않는다 (7단계)
         }
         String gameName = NpcIntent.GAME_NAMES.getOrDefault(game, game);
         String what = switch (event) {

@@ -159,14 +159,18 @@ class NpcChatServiceTest {
                 return memory.now;
             }
         };
-        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
+        NpcChatService s = new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
                 stage, memory, clock);
+        s.llmEveryone(true); // 기존 LLM 흐름 시험은 김싸피 · 몽실 사장 대사로 쓴다 (7단계 되돌리기 스위치). 실제 전환은 NpcSixOnlyLlmTest
+        return s;
     }
 
     /** 계획표 · 대화 멈춤 시험용 (NpcPlanTest): 시계를 손으로 돌림 */
     static NpcChatService service(NpcStage stage, Clock clock) {
-        return new NpcChatService(new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
+        NpcChatService s = new NpcChatService(new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
                 new FakeLlm(m -> reply("neutral", "none", "", "응")), JSON, stage, new FakeMemory(), clock);
+        s.llmEveryone(true);
+        return s;
     }
 
     static String reply(String emotion, String action, String place, String speech) {
@@ -735,6 +739,7 @@ class NpcChatServiceTest {
                 new FakeStage(), memory,
                 (playerId, npcCode, response) -> recorded.add(playerId + ":" + npcCode + ":" + response), clock);
 
+        service.llmEveryone(true);
         ChatReply reply = service.chat(ME, "mongsil", say("서울 생활은 어때?"));
 
         assertThat(recorded).containsExactly(ME.playerId() + ":mongsil:" + reply.speech());
@@ -745,6 +750,7 @@ class NpcChatServiceTest {
                 new FakeLlm(m -> reply("happy", "none", "", "invalid english response")), JSON,
                 new FakeStage(), new FakeMemory(),
                 (playerId, npcCode, response) -> recorded.add(response), clock);
+        fallback.llmEveryone(true);
         fallback.chat(ME, "mongsil", say("집을 추천해 줘"));
         assertThat(recorded).isEmpty();
     }

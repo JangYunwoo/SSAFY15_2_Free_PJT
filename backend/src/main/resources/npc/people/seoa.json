@@ -291,6 +291,7 @@
       "note": "refuse.working"
     }
   ],
+  "llm": true,
   "likes": ["request"],
   "levels": [
     "처음 본 사이. 다나까 존댓말로 짧고 정확하게 대답해",
