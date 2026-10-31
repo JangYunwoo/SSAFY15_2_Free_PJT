@@ -385,6 +385,15 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         return out;
     }
 
+    /** 6인방 경험치 · 레벨 · 최근 미션 (4번 작업 4단계, GET /npcs/{code}/career). 6인방이 아니면 404 */
+    public Map<String, Object> career(String npcCode) {
+        NpcCareer.Progress p = NpcCareer.progress(npcCode, NpcState.day(clock.instant()));
+        if (p == null) {
+            throw new ApiProblem(404, "NPC_NOT_FOUND", "경력이 없는 주민이에요.");
+        }
+        return p.toMap();
+    }
+
     /**
      * 주민 수첩 (설계 14-2 10단계 R4): 16명마다 지금 하는 일 · 있는 곳(계획표 {@link NpcPlan#at} — 계획표 API 와 같은 칸) · 친밀도 단계와 다음 단계까지 ·
      * 알게 된 것 (사실 표 {@link NpcKnown} 전부, 아직 모르는 칸은 text 없이 known=false — 몇 칸 남았는지 보이게).
@@ -439,6 +448,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 known.add(k);
             }
             r.put("facts", known);
+            // 6인방 경험치 · 레벨 · 최근 미션 (4번 작업 4단계), 나머지는 null
+            NpcCareer.Progress career = NpcCareer.progress(code, day);
+            r.put("career", career == null ? null : career.toMap());
             residents.add(r);
         }
         Map<String, Object> out = new LinkedHashMap<>();

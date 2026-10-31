@@ -88,6 +88,7 @@ function Card({ card, engine }) {
         <span>{card.bond.stage}{card.bond.next ? <small> · {card.bond.next}</small> : null}</span>
         <div className="quest-progress" aria-hidden="true"><i style={{ width: `${card.bond.pct}%` }} /></div>
       </div>
+      {card.career && <small className="npc-card-ask">{card.career}</small>}
       {card.request && <small className="npc-card-ask">{card.request}</small>}
       {card.secret && <small className="npc-card-ask">🤫 비밀 이야기를 들려줄 사이예요 — “비밀 있어?” 하고 물어봐요</small>}
       <button type="button" className="link-btn npc-card-facts" aria-expanded={open} onClick={() => { sfx.click(); setOpen((o) => !o); }}>
