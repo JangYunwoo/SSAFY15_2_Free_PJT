@@ -325,6 +325,13 @@ export function gasanTowers({ M, add }, towers) {
     for (let y = 1.0; y < h; y += 1.0) M.box(w + 0.03, 0.05, w + 0.03, '#3f6f98', x, y, z);
     for (const t of [-0.3, 0, 0.3]) for (const s of [-1, 1]) { M.box(0.05, h - 0.4, 0.05, '#e3edf5', x + t * w, (h - 0.4) / 2 + 0.2, z + s * (w / 2 + 0.02)); M.box(0.05, h - 0.4, 0.05, '#e3edf5', x + s * (w / 2 + 0.02), (h - 0.4) / 2 + 0.2, z + t * w); }
     M.box(w * 0.55, 0.45, w * 0.55, '#8d9299', x, h + 0.22, z); M.box(w * 0.3, 0.12, w * 0.3, '#ffd23f', x, h + 0.5, z);
+    // 밤 야경: 층마다 세로 창살 사이 유리 칸 (네 면 · city.js Merger.glow) · 첫 탑 앞면 G VALLEY 글씨 뒤는 비움
+    for (let y = 1.5; y < h - 0.3; y += 1.0) for (const [u, k] of [[-0.4, 0.2], [-0.15, 0.3], [0.15, 0.3], [0.4, 0.2]]) {
+      const cw = k * w - 0.07, o = w / 2 + 0.025;
+      if (!(x === towers[0][0] && Math.abs(y - 3.0) < 0.6)) M.glow(cw, 0.6, 0.03, c, x + u * w, y, z + o);
+      M.glow(cw, 0.6, 0.03, c, x + u * w, y, z - o);
+      for (const s of [-1, 1]) M.glow(0.03, 0.6, cw, c, x + s * o, y, z + u * w);
+    }
   }
   board(add, 'G VALLEY', 1.0, 0.24, -1.1, 3.0, -0.28, { bg: '#ffffff', fg: '#2a6fb2' });
 }

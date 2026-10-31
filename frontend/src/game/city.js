@@ -143,7 +143,7 @@ function isWindowPane(w, h, d, color) {
 }
 
 // 정점색 재질 (건물 · 나무 · 소품): 정점 lit=1 인 창문은 밤에 따뜻하게 불이 켜짐
-//  창마다 켜짐/꺼짐은 Merger.glow 가 창 하나에 정한 정점 lit 난수로 (창이 중간에 잘리지 않게 · 모든 창이 한꺼번에 켜지지 않게)
+//  밤엔 모든 창이 켜짐 · 창마다 전등 색(따뜻한 전등 / 흰 형광등)은 Merger.glow 가 창 하나에 정한 정점 lit 난수로 (창이 중간에 잘리지 않게)
 let VC = null;
 export function vcMat() {
   if (VC) return VC;
@@ -158,10 +158,9 @@ export function vcMat() {
       .replace('#include <common>', '#include <common>\nvarying float vLit;')
       .replace(/#include <fog_fragment>(?![\s\S]*#include <fog_fragment>)/, `
         if (vLit > 0.5 && uLampOn > 0.001) {
-          float h = fract(vLit); // 창마다 정한 난수 (Merger.glow) — 창 하나가 통째로 켜지거나 꺼짐
-          float on = step(0.28, h);
-          vec3 lampC = mix(vec3(1.0, 0.83, 0.52), vec3(0.93, 0.96, 1.0), step(0.78, fract(h * 7.31))); // 대부분 따뜻한 전등 · 가끔 흰 형광등
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, lampC, on * uLampOn);
+          float h = fract(vLit); // 창마다 정한 난수 (Merger.glow) — 창 하나가 통째로 같은 색
+          vec3 lampC = mix(vec3(1.0, 0.83, 0.52), vec3(0.93, 0.96, 1.0), step(0.78, h)); // 밤엔 모든 창이 켜짐 · 대부분 따뜻한 전등 · 가끔 흰 형광등
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, lampC, uLampOn);
         }
         #include <fog_fragment>`);
   };

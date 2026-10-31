@@ -55,6 +55,8 @@ public class GameXpService {
     static final int DAILY_SOFT_CAP = 600;
     /** 실제 플레이 1분당 최대 경험치 (시간당 540 → Lv 50 까지 12~18시간). 건설은 완공 판수에 맞춘 고정 성장이라 뺀다. */
     static final int XP_PER_MINUTE_CAP = 9;
+    /** 순위 없는 혼자 레이스 완주 = 8명 경기 꼴찌와 같은 3점. */
+    static final int UNRANKED_FINISH_POINTS = 3;
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     public enum Outcome { WIN, COMPLETE, LOSS }
@@ -156,24 +158,24 @@ public class GameXpService {
         return new Award(SURVIVAL, runId.toString(), playerId, game, Outcome.COMPLETE, xp, null, score, (double) activeSeconds);
     }
 
-    /** 오리배 방: 대신 몰아 준(봇) 참가자 0, 미완주 패배 2, 1위 20, 그 밑은 한 순위마다 2 씩 (최소 8). */
+    /** 오리배 방: 대신 몰아 준(봇) 참가자 0, 미완주 0 ({@code dnf}), 완주는 순위 경험치 ({@link GameMastery#placementXp}). */
     public static Award duckboatRoom(UUID roomId, UUID playerId, Integer rank, boolean finished, boolean bot, Double seconds) {
         if (bot) return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.LOSS, 0, "inactive", null, seconds);
-        if (!finished || rank == null) return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.LOSS, 2, null, null, seconds);
-        if (rank == 1) return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.WIN, 20, null, null, seconds);
-        return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.COMPLETE, Math.max(8, 20 - 2 * (rank - 1)), null, null, seconds);
+        if (!finished || rank == null || rank < 1) return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.LOSS, 0, "dnf", null, seconds);
+        return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", rank == 1 ? Outcome.WIN : Outcome.COMPLETE,
+                GameMastery.placementXp(rank), null, null, seconds);
     }
 
     /**
-     * 레이싱 (레이싱 경험치 점수 0~10 을 씀): 미완주 = 0 ({@code dnf}, 정상 완주만 숙련), 완주 14 + 점수×2, 1위 +4.
-     * 2번작업 5단계 레이싱 영구 숙련(kart Lv 50 = 6,860): 한 판 3분이면 분당 상한 9 로 판당 최대 27 이라 중위권 이상은 상한에 닿는다.
-     * 대기 · 로비 25% 를 빼면 시간당 약 390~405 → Lv 50 까지 정상 플레이 약 17~18시간, 대기가 짧은 숙련자는 약 14시간.
+     * 레이싱: 미완주 = 0 ({@code dnf}, 정상 완주만 숙련), 완주는 순위 경험치 (1위 10 · 한 순위마다 -1 · 최소 1, × 배율 4).
+     * 순위가 없는 혼자 완주(AI 0 · 아케이드)는 {@value #UNRANKED_FINISH_POINTS}점짜리. points(레이싱 리그 점수)는 쓰지 않는다.
+     * 3분 판이면 분당 상한 9 로 판당 27 이라 4위까지는 상한에 닿는다 — 시간당 15판이면 Lv 50 까지 상위권 약 17시간 · 8위만 하면 약 38시간.
      */
     public static Award racing(UUID raceId, UUID playerId, int points, Integer place, boolean finished, Double seconds) {
         if (!finished) return new Award(RACING, raceId.toString(), playerId, RACING_GAME, Outcome.LOSS, 0, "dnf", null, seconds);
         boolean win = place != null && place == 1;
-        return new Award(RACING, raceId.toString(), playerId, RACING_GAME, win ? Outcome.WIN : Outcome.COMPLETE,
-                14 + 2 * Math.max(0, points) + (win ? 4 : 0), null, null, seconds);
+        int xp = place != null && place >= 1 ? GameMastery.placementXp(place) : UNRANKED_FINISH_POINTS * GameMastery.placementMultiplier();
+        return new Award(RACING, raceId.toString(), playerId, RACING_GAME, win ? Outcome.WIN : Outcome.COMPLETE, xp, null, null, seconds);
     }
 
     // ------------------------------------------------------------------ 쌓기

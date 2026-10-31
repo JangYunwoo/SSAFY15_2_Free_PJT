@@ -76,18 +76,39 @@ class GameMasteryTest {
         assertThat(GameXpService.survival(id, me, false, true, 300, 3, 900).xp()).isEqualTo(40);
 
         assertThat(GameXpService.duckboatRoom(id, me, 1, true, false, 60.0).outcome()).isEqualTo(GameXpService.Outcome.WIN);
-        assertThat(GameXpService.duckboatRoom(id, me, 1, true, false, 60.0).xp()).isEqualTo(20);
-        assertThat(GameXpService.duckboatRoom(id, me, 3, true, false, 60.0).xp()).isEqualTo(16);
+        assertThat(GameXpService.duckboatRoom(id, me, 1, true, false, 60.0).xp()).isEqualTo(40);
+        assertThat(GameXpService.duckboatRoom(id, me, 3, true, false, 60.0).xp()).isEqualTo(32);
         assertThat(GameXpService.duckboatRoom(id, me, 1, true, true, 60.0).xp()).isZero();
-        assertThat(GameXpService.duckboatRoom(id, me, 5, false, false, null).xp()).isEqualTo(2);
+        assertThat(GameXpService.duckboatRoom(id, me, 5, false, false, null).xp()).isZero();
+        assertThat(GameXpService.duckboatRoom(id, me, 5, false, false, null).reason()).isEqualTo("dnf");
 
-        assertThat(GameXpService.racing(id, me, 10, 1, true, 90.0).xp()).isEqualTo(38);
-        assertThat(GameXpService.racing(id, me, 0, null, true, 90.0).xp()).isEqualTo(14);
+        assertThat(GameXpService.racing(id, me, 10, 1, true, 90.0).xp()).isEqualTo(40);
+        assertThat(GameXpService.racing(id, me, 3, 8, true, 90.0).xp()).isEqualTo(12);
+        assertThat(GameXpService.racing(id, me, 0, null, true, 90.0).xp()).isEqualTo(12);
         assertThat(GameXpService.racing(id, me, 0, null, false, null).outcome()).isEqualTo(GameXpService.Outcome.LOSS);
         // 미완주는 숙련 0 (정상 완주만 레이싱 영구 숙련에 쌓인다)
         assertThat(GameXpService.racing(id, me, 0, null, false, null).xp()).isZero();
         assertThat(GameXpService.racing(id, me, 0, null, false, null).reason()).isEqualTo("dnf");
         assertThat(GameXpService.racing(id, me, 0, null, false, null).gameId()).isEqualTo("kart");
+    }
+
+    @Test
+    void 순위_점수는_1위_10점에서_한_순위마다_1점씩_최소_1() {
+        assertThat(GameMastery.placementPoints(1)).isEqualTo(10);
+        assertThat(GameMastery.placementPoints(2)).isEqualTo(9);
+        assertThat(GameMastery.placementPoints(8)).isEqualTo(3);
+        assertThat(GameMastery.placementPoints(10)).isEqualTo(1);
+        assertThat(GameMastery.placementPoints(15)).isEqualTo(1);
+        assertThat(GameMastery.placementPoints(0)).isZero();
+        assertThat(GameMastery.placementXp(1)).isEqualTo(10 * GameMastery.DEFAULT_PLACEMENT_MULTIPLIER);
+        try {
+            GameMastery.placementMultiplier(2);
+            assertThat(GameMastery.placementXp(1)).isEqualTo(20);
+            GameMastery.placementMultiplier(0);
+            assertThat(GameMastery.placementMultiplier()).isEqualTo(1);
+        } finally {
+            GameMastery.placementMultiplier(GameMastery.DEFAULT_PLACEMENT_MULTIPLIER);
+        }
     }
 
     /** 2번작업 5단계: 레이싱 영구 숙련(kart Lv 50)은 정상 플레이 12~18시간. 3분 판 · 대기 25% (시간당 15판) 기준. */

@@ -204,7 +204,8 @@
       "pick": [
         "woojoo_ride",
         "woojoo_ride_nodeul",
-        "woojoo_ride_noryangjin"
+        "woojoo_ride_noryangjin",
+        "woojoo_yujin_walk"
       ]
     },
     {
@@ -217,7 +218,8 @@
       "pick": [
         "woojoo_zoneout",
         "woojoo_stars",
-        "woojoo_ramen"
+        "woojoo_ramen",
+        "woojoo_seohyun_river"
       ]
     }
   ],
@@ -261,5 +263,18 @@
       },
       "note": "refuse.working"
     }
+  ],
+  "likes": ["fish"],
+  "levels": [
+    "처음 본 사이. 나긋한 반말로 짧고 느리게 대답해",
+    "얼굴 아는 사이. 손 살짝 들며 느긋하게 인사해",
+    "아는 사이. 상대 이름을 부드럽게 부르며 이야기해",
+    "말 트는 사이. 편하게 말하며 한강 바람 이야기를 하나 건네",
+    "친구. 상대가 전에 했던 이야기를 먼저 기억해 '그건 좀 괜찮아졌어?' 하고 물어",
+    "단짝. 앞날이 막막한 고민을 털어놓고 작은 부탁도 해",
+    "절친. 먼저 다가와 오늘 강에서 본 노을 이야기를 해",
+    "찐친. 아무에게도 말 안 한 속마음을 조용히 꺼내",
+    "소울메이트. 같이 한강에서 낚시하며 멍때리자고 먼저 제안해",
+    "인생 친구. '너랑 있으면 강물 소리처럼 마음이 편해' 같은 진심 어린 특별한 말을 해"
   ]
 }

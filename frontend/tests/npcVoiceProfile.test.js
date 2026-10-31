@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pickVoice, profileAt, inRange, minuteOf } from '../src/game/npcVoiceProfile.js';
+import { pickVoice, profileAt, inRange, minuteOf, adoptVoices, speakingVoice } from '../src/game/npcVoiceProfile.js';
 import { NpcSpeaker } from '../src/game/npcVoice.js';
 
 // 서버 데이터 그대로 (backend npc/voices.json)
@@ -73,4 +73,24 @@ test('browserSay: number keeps old behaviour, profile object sets voice, pitch a
   assert.equal(spoken[1].voice, EDGE[2]);
   assert.equal(spoken[1].pitch, 1);
   assert.equal(spoken[1].rate, 1.15);
+});
+
+test('stage 6: plan people voice attaches to six defs only and drives the speaking voice', () => {
+  const defs = [{ code: 'seohyun', pitch: 1.35 }, { code: 'rangi', pitch: 0.7 }];
+  assert.equal(adoptVoices(defs, { seohyun: { name: '민서현', voice: VOICES.seohyun }, rangi: { name: '김싸피' } }), 1);
+  assert.equal(defs[0].voice, VOICES.seohyun);
+  assert.equal(defs[1].voice, undefined);
+  // 기존 주민: 숫자 pitch 그대로 (17명 목소리 변화 없음)
+  assert.equal(speakingVoice(defs[1], at('12:00'), EDGE), 0.7);
+  assert.equal(speakingVoice({ code: 'x' }, 0), 1);
+  // 서현 낮(나른) · 밤(폭발) — 목소리를 고르고 시간대 값
+  const day = speakingVoice(defs[0], at('10:00'), EDGE), night = speakingVoice(defs[0], at('22:00'), EDGE);
+  assert.match(day.voice.name, /SunHi/);
+  assert.equal(day.rate, 0.92);
+  assert.equal(night.rate, 1.2);
+  assert.ok(night.pitch > day.pitch);
+  // 목소리 목록이 아직 비었으면(브라우저가 늦게 줌) 목소리 없이 값만
+  const early = speakingVoice(defs[0], at('22:00'), []);
+  assert.equal(early.voice, undefined);
+  assert.equal(early.rate, 1.2);
 });

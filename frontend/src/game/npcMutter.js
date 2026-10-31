@@ -42,8 +42,9 @@ export function fillName(lines, name) {
 export class NpcMutter {
   // load() → Promise<{ version, npcs }> · say(code, text) 이 화면에서만 말풍선 · rnd 난수
   // bonds() → Promise<{ bonds: { code: stage } }> | null (회원만) · name() → 내 이름 (손님이면 '')
-  constructor({ load, say, rnd = Math.random, bonds = null, name = () => '' }) {
-    Object.assign(this, { load, say, rnd, loadBonds: bonds, name });
+  // speak(code, text): 주민끼리 대화 줄을 소리로도 (4번 작업 6단계 — 화면이 6인방 목소리로 읽음, 없으면 말풍선만)
+  constructor({ load, say, speak = null, rnd = Math.random, bonds = null, name = () => '' }) {
+    Object.assign(this, { load, say, speak, rnd, loadBonds: bonds, name });
     this.bonds = {};            // code → new · known · friend · close
     this.version = null; this.npcs = null; this.loading = false;
     this.clock = 0;
@@ -77,7 +78,11 @@ export class NpcMutter {
   // me: { x, z } 내 캐릭터 · npcs: [{ code, x, z, pose, busy }] (pose: npcLife 자리 { entry, day, minute, moving }) · busy: 대화 중 · 멈춤
   update(dt, me, npcs) {
     this.clock += dt;
-    while (this.queue.length && this.queue[0].at <= this.clock) { const q = this.queue.shift(); this.say(q.code, q.text); }
+    while (this.queue.length && this.queue[0].at <= this.clock) {
+      const q = this.queue.shift();
+      this.say(q.code, q.text);
+      if (q.meet) this.speak?.(q.code, q.text);
+    }
     if (!me || !this.npcs) return;
     for (const n of npcs) {
       const d = Math.hypot(me.x - n.x, me.z - n.z);
@@ -91,7 +96,7 @@ export class NpcMutter {
         const key = `${n.pose.day}:${e.start}`;
         if (!this.meets.has(key)) {
           this.meets.add(key);
-          e.talk.forEach(([code, text], i) => this.queue.push({ at: this.clock + i * MEET_LINE_SECONDS, code, text }));
+          e.talk.forEach(([code, text], i) => this.queue.push({ at: this.clock + i * MEET_LINE_SECONDS, code, text, meet: true }));
           this.nextMutter.set(n.code, this.clock + 30);
           continue;
         }

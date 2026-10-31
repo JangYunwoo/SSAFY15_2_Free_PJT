@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOND_NAMES, NOTEBOOK_KEY, bondLine, notebookCards, sortCards } from '../src/game/npcNotebook.js';
+import { BOND_NAMES, NOTEBOOK_KEY, bondLine, careerLine, notebookCards, sortCards } from '../src/game/npcNotebook.js';
 
 const book = {
   day: 5, minute: 600, residents: [
@@ -59,4 +59,16 @@ test('stage rewards on cards: photo from known, secret from friend, open request
   assert.equal(fish.secret, true);
   assert.equal(fish.request, '');
   assert.equal(notebookCards(book)[0].photo, false, '예전 서버 대답(칸 없음)은 사진 없음');
+});
+
+test('crew cards show level and yesterday mission, others show nothing (4번 작업 4단계)', () => {
+  assert.equal(careerLine({ level: 12, recent: [{ line: '카트 레이싱 3등' }] }), '🏅 Lv 12 · 어제 카트 레이싱 3등');
+  assert.equal(careerLine({ level: 1, recent: [] }), '🏅 Lv 1');
+  assert.equal(careerLine(null), '');
+  const [crew, other] = notebookCards({ residents: [
+    { code: 'dohyun', name: '강도현', career: { level: 3, recent: [{ line: '카트 레이싱 1등' }] } },
+    { code: 'rangi', name: '랑이', career: null },
+  ] });
+  assert.equal(crew.career, '🏅 Lv 3 · 어제 카트 레이싱 1등');
+  assert.equal(other.career, '');
 });
