@@ -176,13 +176,15 @@ export class NpcSpeaker {
   }
 
   // 브라우저(운영체제) 기본 한국어 목소리 (김싸피는 덩치 큰 청년이라 낮게)
-  browserSay(text, pitch = 1) {
+  // pitchOrProfile: 숫자면 높낮이만 (rate 1.05) · 객체 { voice?, pitch, rate } 면 그 목소리 · 값 (6인방, npcVoiceProfile.profileAt)
+  browserSay(text, pitchOrProfile = 1) {
     const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
     if (!synth || !text) return;
+    const p = typeof pitchOrProfile === 'object' && pitchOrProfile ? pitchOrProfile : { pitch: pitchOrProfile };
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.pitch = pitch; u.rate = 1.05;
-    const ko = synth.getVoices().find((v) => v.lang?.startsWith('ko'));
-    if (ko) u.voice = ko;
+    u.lang = 'ko-KR'; u.pitch = p.pitch ?? 1; u.rate = p.rate ?? 1.05;
+    const voice = p.voice || synth.getVoices().find((v) => v.lang?.startsWith('ko'));
+    if (voice) u.voice = voice;
     synth.speak(u);
   }
 

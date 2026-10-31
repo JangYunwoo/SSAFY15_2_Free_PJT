@@ -63,6 +63,21 @@ class NpcOpsAdminDbTest {
     }
 
     @Test
+    @DisplayName("목소리 시험 (4번 작업 2단계): 회원 403 · 모르는 주민 404 · 80자 넘음 400 · 목소리 서비스가 꺼져 있으면 503")
+    void 목소리_시험() {
+        ApiClient api = new ApiClient(port);
+        AdminFixtures fx = new AdminFixtures(api, jdbc);
+        AdminFixtures.Who member = fx.member(), admin = fx.admin();
+        String path = "/api/v1/admin/npc/voice-preview";
+        assertThat(fx.call(member, "POST", path, Map.of("code", "seohyun")).status()).isEqualTo(403);
+        assertThat(fx.call(admin, "POST", path, Map.of("code", "rangi")).code()).isEqualTo("NPC_NOT_FOUND");
+        assertThat(fx.call(admin, "POST", path, Map.of("code", "seoa", "text", "가".repeat(81))).code()).isEqualTo("INVALID_MESSAGE");
+        Res down = fx.call(admin, "POST", path, Map.of("code", "seohyun"));
+        assertThat(down.status()).isEqualTo(503);
+        assertThat(down.code()).isEqualTo("NPC_VOICE_UNAVAILABLE");
+    }
+
+    @Test
     @DisplayName("kill switch: off → 대화 503 NPC_DISABLED (부탁 · 계획표는 그대로) · notes → 노트 · auto 복귀 · 사유 없으면 400 · 감사 기록")
     void 운영_모드() {
         ApiClient api = new ApiClient(port);

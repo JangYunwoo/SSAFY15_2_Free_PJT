@@ -107,7 +107,7 @@ public class SecurityConfig {
                         // 미니게임 랭킹: 손님도 봄 (로그인했으면 내 순위도)
                         .requestMatchers(HttpMethod.GET, "/api/v1/games/*/rankings").permitAll()
                         // 주민(NPC) 하루 계획표 · 혼잣말 묶음: 손님도 같은 자리의 주민을 본다 (읽기 전용, 설계 npc-life-companion 5-4)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/npcs/plan", "/api/v1/npcs/lines").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/npcs/plan", "/api/v1/npcs/lines", "/api/v1/npcs/voices").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
                         //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
                         //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).

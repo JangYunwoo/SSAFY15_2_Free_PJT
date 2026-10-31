@@ -13,6 +13,8 @@ import ChatHistory from './ChatHistory.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
+import { NpcSpeaker } from '../src/game/npcVoice.js';
+import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
 
 // ============================================================
 //  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -1142,6 +1144,76 @@ function Npc() {
           </tbody>
         </table>
       )}
+
+      <NpcVoiceLab />
     </section>
+  );
+}
+
+// 6인방 목소리 시험 (4번 작업 2단계): 프로필은 GET /npcs/voices, 서버 목소리는 POST /admin/npc/voice-preview (wav)
+const VOICE_SPEAKER = new NpcSpeaker();
+function NpcVoiceLab() {
+  const [profiles, setProfiles] = useState(null);
+  const [text, setText] = useState('');
+  const [clock, setClock] = useState('12:00');
+  const [voices, setVoices] = useState([]);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    call('GET', '/npcs/voices').then((x) => setProfiles(x.voices)).catch((e) => setMsg(why(e)));
+    const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
+    if (!synth) return undefined;
+    const update = () => setVoices(synth.getVoices());
+    update();
+    synth.addEventListener?.('voiceschanged', update);
+    return () => synth.removeEventListener?.('voiceschanged', update);
+  }, []);
+  const minute = minuteOf(clock || '12:00');
+  const browser = (code) => {
+    VOICE_SPEAKER.stop();
+    VOICE_SPEAKER.browserSay(text.trim() || profiles[code].sample, profileAt(profiles[code], minute, voices));
+  };
+  const server = (code) => {
+    setMsg('');
+    call('POST', '/admin/npc/voice-preview', { code, text: text.trim() || null }, undefined, 20000, { responseType: 'blob' })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = audio.onerror = () => URL.revokeObjectURL(url);
+        return audio.play();
+      })
+      .catch((e) => setMsg(e?.status === 503 ? '서버 목소리(TTS)가 꺼져 있어요 — 브라우저로 듣기만 돼요.' : why(e)));
+  };
+  return (
+    <>
+      <h3>6인방 목소리 시험</h3>
+      <p className="muted">값은 backend/src/main/resources/npc/voices.json — 듣고 거기서 고쳐요. 섬 시각을 바꾸면 서현 · 서아 브라우저 목소리가 바뀌어요.</p>
+      {msg && <p className="error">{msg}</p>}
+      <div className="row">
+        <input value={text} maxLength={80} placeholder="읽을 문장 (비우면 주민 기본 문장)" onChange={(e) => setText(e.target.value)} style={{ minWidth: 320 }} />
+        <label>섬 시각 <input type="time" value={clock} onChange={(e) => setClock(e.target.value)} /></label>
+      </div>
+      {!profiles ? <p className="muted">불러오는 중…</p> : (
+        <table>
+          <thead><tr><th>주민</th><th>서버 speed / pitch</th><th>브라우저 목소리 (지금 고른 것)</th><th>pitch / rate</th><th>듣기</th></tr></thead>
+          <tbody>
+            {Object.entries(profiles).map(([code, p]) => {
+              const now = profileAt(p, minute, voices);
+              return (
+                <tr key={code}>
+                  <td><code>{code}</code></td>
+                  <td>{p.server.speed} / {p.server.pitch}</td>
+                  <td>{now.voice ? now.voice.name : <span className="muted">못 찾음 → 첫 한국어 목소리 (원하는 것: {p.browser.prefer.join(' · ')})</span>}</td>
+                  <td>{now.pitch} / {now.rate}</td>
+                  <td className="row">
+                    <button type="button" className="ghost" onClick={() => browser(code)}>브라우저로 듣기</button>
+                    <button type="button" className="ghost" onClick={() => server(code)}>서버로 듣기</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
   );
 }
