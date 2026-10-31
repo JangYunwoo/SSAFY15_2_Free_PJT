@@ -8,6 +8,7 @@ import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import MainStoryFunnel from './MainStoryFunnel.jsx';
+import IncomeBalance from './IncomeBalance.jsx';
 import ChatHistory from './ChatHistory.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
@@ -106,7 +107,7 @@ export default function AdminApp() {
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={setTab} />}
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
-        {tab === 'story' && <MainStoryFunnel api={api} />}
+        {tab === 'story' && <><MainStoryFunnel api={api} /><IncomeBalance api={api} /></>}
         {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}

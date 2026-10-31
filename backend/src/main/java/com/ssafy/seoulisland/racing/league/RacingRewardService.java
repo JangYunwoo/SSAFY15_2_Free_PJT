@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 
@@ -83,7 +84,7 @@ public class RacingRewardService {
         long coins = 0;
         if ("coins".equals(g.kind()) || g.coins() > 0) {
             db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
-            coins = cap.clamp(player, g.coins(), now);
+            coins = cap.clamp(player, IncomeSource.RACING, g.coins(), now);
         }
         int inserted = db.sql("""
                 INSERT INTO racing_rewards(player_id, code, kind, ref, label, season, coins, expires_at, granted_at)

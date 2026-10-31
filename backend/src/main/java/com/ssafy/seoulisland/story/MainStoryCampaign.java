@@ -30,7 +30,8 @@ public final class MainStoryCampaign {
                     new Step("TRY_FISHING", "물고기 판매", "coin_transactions:FISH_SALE"),
                     new Step("TRY_FARMING", "심고 물 주기", "business_operations:FARM_WATER"),
                     new Step("FARM_HARVEST", "첫 수확", "item_transactions:FARM_HARVEST"),
-                    new Step("SELL_AT_BOOTH", "수확한 작물 판매", "item_transactions+coin_transactions:FARM_CROP_SELL"))),
+                    new Step("SELL_AT_BOOTH", "수확한 작물 판매", "item_transactions+coin_transactions:FARM_CROP_SELL"),
+                    new Step("EARN_ACT1_INCOME", "수입 원장 3종 + 1막 순수입 목표", "coin_transactions:IncomeSource"))),
             new Act("ACT2", "2막 · 내 집과 내 차를 마련하다", "면허 · 첫 레이스 · 첫 차 · 첫 집과 대출", List.of(3, 4), "ACT1", false, List.of(
                     new Step("COMPLETE_WALKING_CHALLENGE", "자동차 매장까지 두 발 레이스", "server_position_checkpoints"),
                     new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),

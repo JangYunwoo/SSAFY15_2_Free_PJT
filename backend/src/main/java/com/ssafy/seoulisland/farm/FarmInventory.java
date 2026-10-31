@@ -24,6 +24,12 @@ public class FarmInventory {
 
     public FarmInventory(JdbcClient db, CropCatalog catalog) { this.db = db; this.catalog = catalog; }
 
+    /** 콘텐츠별 수입 원장 (없으면 건너뜀). 작물 판매는 피로도 대상이 아니고 기록만 남겨 다른 콘텐츠 연속을 끊는다. */
+    private com.ssafy.seoulisland.economy.IncomeFatigue income;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) { this.income = income; }
+
     /** 아이템을 준다. @return 지급 뒤 수량 */
     public int grant(UUID p, String itemCode, int quantity, String reason, UUID reasonId, UUID op) {
         UUID definition = definition(itemCode);
@@ -62,6 +68,9 @@ public class FarmInventory {
     /** 냥을 준다. 0 이면 원장을 남기지 않는다. @return 받은 뒤 잔액 */
     public long credit(UUID p, long amount, String reason, UUID reasonId, UUID op) {
         if (amount == 0) return db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+        if (income != null && amount > 0 && "FARM_CROP_SELL".equals(reason))
+            income.record(p, com.ssafy.seoulisland.economy.IncomeSource.FARMING, amount, amount,
+                    com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, java.time.Instant.now());
         return coins(p, amount, reason, reasonId, op);
     }
 

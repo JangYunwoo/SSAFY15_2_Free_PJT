@@ -31,7 +31,8 @@ const COPY = {
   TRY_FISHING_SELL: '3/4 낚시 · 잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자.',
   TRY_FARMING: '4/4 농사 · 우편함의 생활 정착 지원금 520냥을 받고, 성북 동글스울 부동산 너구리에게 텃밭을 분양받자. 농장섬에서 보리와 씨앗을 사서 심고 물을 주면 오늘 할 일은 끝이야. 다 자란 작물은 다음 장에서 같이 거두자.',
   FARM_HARVEST: '보리와 약속한 수확 날이야. 농장섬 텃밭으로 가서 다 자란 작물을 하나 수확해 보자.',
-  SELL_AT_BOOTH: '첫 수확 축하해! 수확한 작물을 농부의마켓 채소 부스에 팔면 김싸피의 두 발 레이스로 이어져.',
+  SELL_AT_BOOTH: '첫 수확 축하해! 수확한 작물을 농부의마켓 채소 부스에 팔면 1막 마무리로 이어져.',
+  EARN_ACT1_INCOME: '네 가지 일거리를 다 해 봤구나! 이제 서울살이 첫 생활비를 모아 보자. 배달 · 미니게임 · 낚시 · 농사 중 세 가지 이상으로 순수입 1,500냥을 벌면 김싸피의 두 발 레이스로 이어져. 한 가지만 계속하면 보상이 조금씩 줄어드니 번갈아 해 봐.',
   WALKING_CHALLENGE: '김싸피와 두 발 레이스! 광화문광장에서 서울월드컵경기장·경복궁을 지나 부릉부릉 자동차 매장까지 달려 보자.',
   GET_DRIVING_LICENSE: '부릉이 기다리는 도봉 운전면허시험장에서 장내기능시험을 보자. 경사로·신호 정지·직각주차·속도 제한을 지키면 합격!',
   COMPLETE_FIRST_RACE: '면허를 땄으니 도봉 레이싱 센터에서 카트 한 판! 혼자 달려도 완주만 하면 돼.',
@@ -90,6 +91,7 @@ const STEP_META = {
   TRY_FARMING: ['먹고살기 4/4 · 농사', COPY.TRY_FARMING],
   FARM_HARVEST: ['보리와 첫 작물 수확하기', COPY.FARM_HARVEST],
   SELL_AT_BOOTH: ['첫 작물을 농부의마켓에 팔기', COPY.SELL_AT_BOOTH],
+  EARN_ACT1_INCOME: ['첫 생활비 1,500냥 모으기', COPY.EARN_ACT1_INCOME],
   WALKING_CHALLENGE: ['자동차보다 먼저, 두 발 레이스', COPY.WALKING_CHALLENGE],
   GET_DRIVING_LICENSE: ['운전면허 발급받기', COPY.GET_DRIVING_LICENSE],
   COMPLETE_FIRST_RACE: ['첫 레이스 완주하기', COPY.COMPLETE_FIRST_RACE],
@@ -116,7 +118,7 @@ const LIVELIHOODS = [
 
 const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
-  2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사'], ['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매']],
+  2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사'], ['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['EARN_ACT1_INCOME', '첫 생활비 모으기']],
   3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '첫 차 마련 (매장 · 구매)']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
   5: [['FULFILL_NPC_COMMISSION', '레미 전달 부탁 완료']],

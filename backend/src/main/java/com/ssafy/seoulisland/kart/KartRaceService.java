@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceRequest;
@@ -195,7 +196,7 @@ public class KartRaceService {
                         .params(playerId, track, mode).query(BigDecimal.class).optional().orElse(null);
 
         // 하루 게임 보상 한도 안에서만 (players 행은 위에서 잠금). 응답 · 기록 · 원장 모두 실제로 준 금액
-        long reward = rewardCap.clamp(playerId, KartRaceRules.reward(req.mode(), req.dnf(), req.finishRank(), req.finishTime()), now);
+        long reward = rewardCap.clamp(playerId, IncomeSource.KART, KartRaceRules.reward(req.mode(), req.dnf(), req.finishRank(), req.finishTime()), now);
         long total = balance;
         if (reward > 0) {
             total = db.sql("""

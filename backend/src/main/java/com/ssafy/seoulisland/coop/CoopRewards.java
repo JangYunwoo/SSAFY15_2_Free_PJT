@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
 /**
@@ -45,7 +46,7 @@ public class CoopRewards {
         db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).single();
         String request = "coop:" + sessionId + ":" + amount;
         var result = operations.execute(playerId, OPERATION, "coop:" + sessionId, request, 201, op -> {
-            int granted = (int) rewardCap.clamp(playerId, amount, Instant.now());
+            int granted = (int) rewardCap.clamp(playerId, IncomeSource.COOP_BUILD, amount, Instant.now());
             long balance = granted > 0
                     ? db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                             .params(granted, playerId).query(Long.class).single()

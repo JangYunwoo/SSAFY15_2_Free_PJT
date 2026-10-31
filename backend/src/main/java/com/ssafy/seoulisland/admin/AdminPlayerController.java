@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
  * PUT  /api/v1/admin/players/{id}/title            이름표 칭호 지정 {title, color, colorTarget, effect(NONE|SHINE), reason}
  * DELETE /api/v1/admin/players/{id}/title          관리자 지정 칭호 해제 {reason}
  * GET  /api/v1/admin/main-story/funnel?days=30&segment=all  메인 스토리 이탈 퍼널 (최근 days 일 시작자, 관리자 제외 · new/existing 구분)
+ * GET  /api/v1/admin/economy/income?days=14       콘텐츠별 수입원 표 + 실제 시간당 순수입 p50 · p90 (중앙값 2배 초과 표시)
  * PUT  /api/v1/admin/players/{id}/main-story/status 메인 미션 켜기 · 끄기 {active, reason} (ACTIVE ↔ PAUSED)
  * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
@@ -52,13 +53,15 @@ public class AdminPlayerController {
     private final AdminPlayerService players;
     private final AdminActionService actions;
     private final AdminMainStoryService mainStory;
+    private final AdminIncomeService income;
 
     public AdminPlayerController(AdminGuard admins, AdminPlayerService players, AdminActionService actions,
-                                 AdminMainStoryService mainStory) {
+                                 AdminMainStoryService mainStory, AdminIncomeService income) {
         this.admins = admins;
         this.players = players;
         this.actions = actions;
         this.mainStory = mainStory;
+        this.income = income;
     }
 
     @GetMapping("/api/v1/admin/players")
@@ -87,6 +90,12 @@ public class AdminPlayerController {
                                                @RequestParam(defaultValue = "all") String segment) {
         admins.require(me.accountId());
         return mainStory.funnel(days, segment);
+    }
+
+    @GetMapping("/api/v1/admin/economy/income")
+    public Map<String, Object> economyIncome(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "14") int days) {
+        admins.require(me.accountId());
+        return income.income(days);
     }
 
     @PostMapping("/api/v1/admin/players/{id}/main-story/restart")

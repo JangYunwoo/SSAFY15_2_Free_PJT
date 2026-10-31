@@ -23,6 +23,7 @@ import org.springframework.web.socket.WebSocketSession;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.game.room.RoomGame;
 import com.ssafy.seoulisland.game.room.RoomHub;
 import com.ssafy.seoulisland.game.room.RoomRuntime;
@@ -259,7 +260,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         long coins = 0;
         if (rankCoins > 0) {
             db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(p.id).query(UUID.class).single();
-            coins = rewardCap.clamp(p.id, rankCoins, now);
+            coins = rewardCap.clamp(p.id, IncomeSource.KART, rankCoins, now);
         }
         db.sql("""
                 INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
