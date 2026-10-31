@@ -93,6 +93,7 @@ export async function runBattleNetworkRoom({
   gameMode = 'solo', teamOnePlayers = 0,
   socketFactory = (url, options) => new WebSocket(url, options),
   now = () => Date.now(), setEvery = setInterval, clearEvery = clearInterval,
+  setAfter = setTimeout, clearAfter = clearTimeout,
 }) {
   if (users.length < 2 || users.length > 8 || new Set(users.map((u) => u.cookie)).size !== users.length) {
     throw new Error('battle network room requires 2 to 8 unique authenticated users');
@@ -148,6 +149,7 @@ export async function runBattleNetworkRoom({
   let closing = false;
   let startTimer = null;
   let watchTimer = null;
+  let forceCloseTimer = null;
   let settled = false;
   let resolveDone;
   const done = new Promise((resolve) => { resolveDone = resolve; });
@@ -161,6 +163,12 @@ export async function runBattleNetworkRoom({
       try { client.socket?.close(1000, 'load room complete'); } catch { /* already closed */ }
     }
     if (!settled && sockets.length === 0) { settled = true; resolveDone(); }
+    else if (!settled && !forceCloseTimer) {
+      forceCloseTimer = setAfter(() => {
+        forceCloseTimer = null;
+        if (!settled) { settled = true; resolveDone(); }
+      }, 1000);
+    }
   };
   const abort = (reason) => { stop(reason); closeAll(); };
   const recycle = () => {
@@ -179,9 +187,17 @@ export async function runBattleNetworkRoom({
     }
   };
   const maybeResolve = () => {
-    if (!settled && closing && sockets.every((socket) => socket.__closed)) { settled = true; resolveDone(); }
+    if (!settled && closing && sockets.every((socket) => socket.__closed)) {
+      if (forceCloseTimer) clearAfter(forceCloseTimer);
+      forceCloseTimer = null;
+      settled = true;
+      resolveDone();
+    }
   };
   const connectBy = now() + 15_000;
+  const socketUrl = made.json?.ws
+    ? new URL(made.json.ws, `${wsBase}/`).toString()
+    : `${wsBase}/ws/battle/${roomId}`;
   watchTimer = setEvery(() => {
     if (!running()) return closeAll();
     if (!closing && now() >= connectBy && !clients.every((client) => client.open)) {
@@ -194,7 +210,7 @@ export async function runBattleNetworkRoom({
   for (let i = 0; i < clients.length; i++) {
     const client = clients[i];
     let socket;
-    try { socket = socketFactory(`${wsBase}/ws/battle/${roomId}`, { headers: { Cookie: client.member.cookie } }); }
+    try { socket = socketFactory(socketUrl, { headers: { Cookie: client.member.cookie } }); }
     catch {
       stats.connectionsFailed++;
       recordFailure(stats, 'connect:constructor');
