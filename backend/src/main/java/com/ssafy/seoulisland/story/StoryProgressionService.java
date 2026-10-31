@@ -28,6 +28,10 @@ public class StoryProgressionService {
     /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
     static final String ACT1_INCOME_STEP = "EARN_ACT1_INCOME";
     static final int ACT1_INCOME_SOURCES = 3;
+    /** 2막 첫 차 저축: 첫 레이스 뒤 직접 번 순수입 목표 (2번작업 5단계). 차값 일부를 직접 벌어야 첫 차로 넘어간다. */
+    static final String SAVE_FOR_FIRST_CAR = "SAVE_FOR_FIRST_CAR";
+    /** 2막 마무리: 집 · 차 주간 유지비를 내고도 잔액을 남긴다 (2번작업 5단계, UpkeepService). */
+    static final String SETTLE_UPKEEP = "SETTLE_UPKEEP";
     /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
     private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
             "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE",
@@ -62,12 +66,18 @@ public class StoryProgressionService {
     private final CustomizationStore customization;
     private final MailService mail;
     private final long act1NetIncomeTarget;
+    private final long firstCarSavingsTarget;
+    private final long upkeepKeepBalance;
 
     public StoryProgressionService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features,
             CustomizationStore customization, MailService mail,
-            @Value("${app.story.act1-net-income:1500}") long act1NetIncomeTarget) {
+            @Value("${app.story.act1-net-income:1500}") long act1NetIncomeTarget,
+            @Value("${app.story.first-car-savings:2000}") long firstCarSavingsTarget,
+            @Value("${app.story.upkeep-keep-balance:300}") long upkeepKeepBalance) {
         this.db = db; this.positions = positions; this.features = features; this.customization = customization; this.mail = mail;
         this.act1NetIncomeTarget = act1NetIncomeTarget;
+        this.firstCarSavingsTarget = firstCarSavingsTarget;
+        this.upkeepKeepBalance = upkeepKeepBalance;
     }
 
     @Transactional
@@ -351,7 +361,7 @@ public class StoryProgressionService {
                 """).params(raceId, playerId).query(Boolean.class).single();
         if (!eligible) return;
         completeStep(playerId, 3, "COMPLETE_FIRST_RACE", Map.of("raceId", raceId.toString()));
-        setStepIf(playerId, 3, "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE");
+        setStepIf(playerId, 3, "COMPLETE_FIRST_RACE", firstCarSavingsTarget > 0 ? SAVE_FOR_FIRST_CAR : "RECEIVE_FIRST_VEHICLE");
     }
 
     /** 부릉부릉 자동차 매장에서 첫 레이스 선물을 실제로 확인할 때 지급한다. */
@@ -497,6 +507,15 @@ public class StoryProgressionService {
                 setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
                 p = progress(playerId);
             }
+            // 첫 차 저축 (2번작업 5단계): 첫 레이스 뒤 직접 번 순수입이 목표에 닿아야 첫 차로 넘어간다. 0 이면 관문을 끈다(롤백).
+            if (SAVE_FOR_FIRST_CAR.equals(p.step())) {
+                Act1Income saved = act1Income(playerId, stepCompletedAt(playerId, "COMPLETE_FIRST_RACE", since));
+                if (firstCarSavingsTarget <= 0 || saved.net() >= firstCarSavingsTarget) {
+                    completeStep(playerId, 3, SAVE_FOR_FIRST_CAR, Map.of("verifiedBy", "income_ledgers", "netIncome", saved.net()));
+                    setStepIf(playerId, 3, SAVE_FOR_FIRST_CAR, "RECEIVE_FIRST_VEHICLE");
+                    p = progress(playerId);
+                }
+            }
             // 첫 차: 첫 레이스 뒤 차종을 직접 사면 그 구매를 인정한다 (공짜 초급 차는 받지 않음 · 매장 확인 경로는 그대로).
             UUID purchase = "RECEIVE_FIRST_VEHICLE".equals(p.step())
                     ? vehiclePurchase(playerId, stepCompletedAt(playerId, "COMPLETE_FIRST_RACE", since)) : null;
@@ -520,23 +539,33 @@ public class StoryProgressionService {
                 setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "BUILD_NPC_AFFECTION" : "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
+            // 가구 배치도 필수에서 뺐음 (집 꾸미기는 완료 조건이 아니다, 2번작업 5단계): 상환 전이면 상환, 끝났으면 유지비 정산으로.
+            if ("PLACE_FIRST_FURNITURE".equals(p.step())) {
+                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? afterRepay() : "REPAY_STORY_LOAN");
+                p = progress(playerId);
+            }
             StoryLoan storyLoan = storyLoan(playerId, since);
             if ("BUY_FIRST_HOME".equals(p.step()) && storyLoan != null) {
                 completeStep(playerId, 4, "BUY_FIRST_HOME", Map.of(
                         "verifiedBy", storyLoan.path(), "loanId", storyLoan.loanId(), "propertyId", storyLoan.propertyId()));
-                setStepIf(playerId, 4, "BUY_FIRST_HOME", "PLACE_FIRST_FURNITURE");
-                p = progress(playerId);
-            }
-            if ("PLACE_FIRST_FURNITURE".equals(p.step()) && hasPlacedFurniture(playerId, since)) {
-                completeStep(playerId, 4, "PLACE_FIRST_FURNITURE", Map.of("verifiedBy", "placed_assets"));
-                setStepIf(playerId, 4, "PLACE_FIRST_FURNITURE", "REPAY_STORY_LOAN");
+                setStepIf(playerId, 4, "BUY_FIRST_HOME", "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
             if ("REPAY_STORY_LOAN".equals(p.step()) && storyLoan != null && repaidStoryLoan(playerId, storyLoan.loanId())) {
                 completeStep(playerId, 4, "REPAY_STORY_LOAN", Map.of(
                         "verifiedBy", "LOAN_REPAY", "loanId", storyLoan.loanId()));
-                setStepIf(playerId, 4, "REPAY_STORY_LOAN", "BUILD_NPC_AFFECTION");
+                setStepIf(playerId, 4, "REPAY_STORY_LOAN", afterRepay());
                 p = progress(playerId);
+            }
+            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 낸 뒤 잔액이 목표 이상이어야 한다. 음수면 관문을 끈다(롤백).
+            if (SETTLE_UPKEEP.equals(p.step())) {
+                UpkeepPaid paid = upkeepPaid(playerId, since);
+                if (upkeepKeepBalance < 0 || paid != null) {
+                    completeStep(playerId, 4, SETTLE_UPKEEP, paid == null ? Map.of("gateDisabled", true)
+                            : Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter()));
+                    setStepIf(playerId, 4, SETTLE_UPKEEP, "BUILD_NPC_AFFECTION");
+                    p = progress(playerId);
+                }
             }
             if ("BUILD_NPC_AFFECTION".equals(p.step()) && completedNpcRequest(playerId, stepCompletedAt(playerId, "REPAY_STORY_LOAN", since))) {
                 completeStep(playerId, 4, "BUILD_NPC_AFFECTION", Map.of("verifiedBy", "npc_requests"));
@@ -771,6 +800,38 @@ public class StoryProgressionService {
         return new Act1Income(((Number) row.get("sources")).intValue(), ((Number) row.get("net")).longValue());
     }
 
+    /** 상환 다음 단계: 유지비 관문이 켜져 있으면 유지비 정산, 아니면 주민 부탁. */
+    private String afterRepay() {
+        return upkeepKeepBalance < 0 ? "BUILD_NPC_AFFECTION" : SETTLE_UPKEEP;
+    }
+
+    public record UpkeepPaid(UUID id, long balanceAfter) {}
+
+    /** since 뒤 유지비 정산 중 낸 뒤 잔액이 목표 이상인 첫 건 (없으면 null). */
+    public UpkeepPaid upkeepPaid(UUID playerId, Instant since) {
+        return db.sql("""
+                SELECT id,balance_after FROM upkeep_settlements WHERE player_id=? AND created_at>=? AND balance_after>=?
+                 ORDER BY created_at LIMIT 1
+                """).params(playerId, Timestamp.from(since), Math.max(0, upkeepKeepBalance))
+                .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
+    }
+
+    /** 첫 차 저축 목표 (0 이면 이 관문을 끈다). */
+    public long firstCarSavingsTarget() {
+        return firstCarSavingsTarget;
+    }
+
+    /** 유지비 정산 뒤 남길 잔액 (음수면 이 관문을 끈다). */
+    public long upkeepKeepBalance() {
+        return upkeepKeepBalance;
+    }
+
+    /** 진행률 기준 시각 (임무 카드): 지금 장 시작, 첫 차 저축은 첫 레이스 완료 시각. */
+    public Instant progressSince(UUID playerId, int chapter, String step, Instant startedAt) {
+        Instant since = phaseStartedAt(playerId, chapter - 1, startedAt);
+        return SAVE_FOR_FIRST_CAR.equals(step) ? stepCompletedAt(playerId, "COMPLETE_FIRST_RACE", since) : since;
+    }
+
     /** 1막 순수입 목표 (0 이면 이 관문을 끈다). */
     public long act1NetIncomeTarget() {
         return act1NetIncomeTarget;
@@ -874,12 +935,6 @@ public class StoryProgressionService {
             SELECT EXISTS(SELECT 1 FROM coin_transactions
              WHERE player_id=? AND reason_type='LOAN_REPAY' AND reason_id=? AND amount<0)
             """).params(id, loanId).query(Boolean.class).single(); }
-    private boolean hasPlacedFurniture(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM placed_assets pa
-              JOIN space_instances si ON si.id=pa.space_id
-              JOIN owned_assets oa ON oa.id=si.property_asset_id
-             WHERE oa.owner_player_id=? AND pa.created_at>=?)
-            """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")

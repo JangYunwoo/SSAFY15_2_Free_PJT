@@ -49,6 +49,12 @@ public class PropertyEconomyService {
         this.db = db; this.operations = operations; this.properties = properties; this.clock = clock; this.json = json;
     }
 
+    /** 콘텐츠별 수입 원장 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.economy.IncomeFatigue income;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) { this.income = income; }
+
     // --- 조회 ----------------------------------------------------------------
 
     private static final String PARCEL_SELECT = """
@@ -383,6 +389,10 @@ public class PropertyEconomyService {
                 INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type)
                 VALUES(?,?,?,?,'PROPERTY_INCOME',?,?,'INCOME_CREDIT')
                 """).params(UUID.randomUUID(), p, s.amount(), after, row.asset, op).update();
+            // 부동산 수입도 수입 원장에 남긴다 (2번작업 5단계 · IncomeSource.PROPERTY)
+            if (income != null)
+                income.record(p, com.ssafy.seoulisland.economy.IncomeSource.PROPERTY, s.amount(), s.amount(),
+                        com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
         }
         db.sql("UPDATE property_instances SET income_calculated_at=? WHERE owned_asset_id=?").params(Timestamp.from(s.cursor()), row.asset).update();
         return s;

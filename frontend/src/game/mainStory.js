@@ -36,11 +36,13 @@ const COPY = {
   WALKING_CHALLENGE: '김싸피와 두 발 레이스! 광화문광장에서 서울월드컵경기장·경복궁을 지나 부릉부릉 자동차 매장까지 달려 보자.',
   GET_DRIVING_LICENSE: '부릉이 기다리는 도봉 운전면허시험장에서 장내기능시험을 보자. 경사로·신호 정지·직각주차·속도 제한을 지키면 합격!',
   COMPLETE_FIRST_RACE: '면허를 땄으니 도봉 레이싱 센터에서 카트 한 판! 혼자 달려도 완주만 하면 돼.',
+  SAVE_FOR_FIRST_CAR: '첫 레이스 완주 축하해! 이제 첫 차값을 직접 모아 보자. 첫 레이스 뒤 배달 · 미니게임 · 낚시 · 농사 · 레이싱 같은 일거리로 순수입 2,000냥을 벌면 부릉이 매장에서 첫 차를 마련할 수 있어. 한 가지만 반복하면 보상이 줄어드니 번갈아 해 봐.',
   RECEIVE_FIRST_VEHICLE: '첫 레이스를 축하하며 부릉이 자동차 매장에 초급 차 한 대를 빼 놨어. 매장에서 받아도 되고, 모은 냥으로 마음에 드는 차종을 직접 사도 인정돼. 그림 자동차는 하고 싶을 때 차고에서 만들어 봐.',
   CONSULT_REALTOR: '광화문 골목 복덕방 몽실 사장과 먼저 상담해 봐. 서울에 온 이유를 말하면 맞는 동네와 첫 대출을 설명해 줄 거야.',
   BUY_FIRST_HOME: '몽실 사장이 말한 대로 성북 동글스울 부동산 너구리에게 대출을 100냥 이상 끼고 첫 집을 사 보자.',
   PLACE_FIRST_FURNITURE: '김싸피가 빈집이면 썰렁하다네 ㅋㅋ 논현 가구점에서 가구를 하나 사서 [우리 집 가기]로 들어가 배치해 보자.',
   REPAY_STORY_LOAN: '동글스울 은행 창구에서 방금 받은 집 대출을 원하는 만큼 한 번 갚아 보자. 전부 갚지 않아도 돼.',
+  SETTLE_UPKEEP: '집이랑 차가 생기면 유지비도 들어. 이번 주 집 · 차 유지비를 내고도 지갑에 300냥 이상 남겨 보자. 유지비는 일주일(월요일 기준)에 한 번이고, 모자라면 일거리로 조금 더 벌고 오면 돼.',
   BUILD_NPC_AFFECTION: '대출까지 갚았구나, 이제 진짜 동네 사람이네! 주민 수첩에서 부탁 하나를 골라 완료해 이웃과 친해져 보자.',
   TRY_TEAM_SPORT: '집들이 전에 한강 오리배 선착장에서 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없어도 봇과 달린 결과를 인정해 줄게.',
   FULFILL_NPC_COMMISSION: '레미가 가게에 쓸 물건을 구한대. 주민 수첩에서 전달 부탁 하나를 완료해 보자. 그림 자동차나 AI 창작은 하고 싶을 때 차고에서 자유롭게 해 봐도 돼.',
@@ -95,11 +97,13 @@ const STEP_META = {
   WALKING_CHALLENGE: ['자동차보다 먼저, 두 발 레이스', COPY.WALKING_CHALLENGE],
   GET_DRIVING_LICENSE: ['운전면허 발급받기', COPY.GET_DRIVING_LICENSE],
   COMPLETE_FIRST_RACE: ['첫 레이스 완주하기', COPY.COMPLETE_FIRST_RACE],
+  SAVE_FOR_FIRST_CAR: ['첫 차값 2,000냥 직접 벌기', COPY.SAVE_FOR_FIRST_CAR],
   RECEIVE_FIRST_VEHICLE: ['첫 차 마련하기', COPY.RECEIVE_FIRST_VEHICLE],
   CONSULT_REALTOR: ['몽실 사장과 집 상담하기', COPY.CONSULT_REALTOR],
   BUY_FIRST_HOME: ['동글스울에 첫 집 구매하기', COPY.BUY_FIRST_HOME],
   PLACE_FIRST_FURNITURE: ['내 집에 가구 배치하기', COPY.PLACE_FIRST_FURNITURE],
   REPAY_STORY_LOAN: ['집 대출 한 번 상환하기', COPY.REPAY_STORY_LOAN],
+  SETTLE_UPKEEP: ['집 · 차 유지비 내고 300냥 남기기', COPY.SETTLE_UPKEEP],
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   TRY_TEAM_SPORT: ['한강에서 오리배 한 판 완주하기', COPY.TRY_TEAM_SPORT],
   FULFILL_NPC_COMMISSION: ['레미의 전달 부탁 완료하기', COPY.FULFILL_NPC_COMMISSION],
@@ -108,6 +112,26 @@ const STEP_META = {
   EXPLORE_FINAL_LANDMARK: ['석촌호수 러버덕 바라보기', COPY.EXPLORE_FINAL_LANDMARK],
   COMPLETED: ['서울쥐 메인 스토리 완료', COPY.COMPLETED],
 };
+
+/**
+ * 숫자로 보여 줄 단계 진행률 (서버 snapshot.stepProgress) → { label, current, target, ratio, note } 또는 null.
+ * 1막 순수입 · 첫 차 저축: 순수입 / 목표 (1막은 수입 원장 종류도), 유지비: 지금 잔액 / (이번 주 유지비 + 남길 잔액).
+ */
+export function stepProgressView(snapshot) {
+  const p = snapshot?.stepProgress;
+  if (!p || !(p.target > 0) || p.step !== snapshot.currentStep) return null;
+  const n = (v) => Math.max(0, Number(v) || 0).toLocaleString();
+  const ratio = Math.min(1, Math.max(0, p.current / p.target));
+  if (p.step === 'SETTLE_UPKEEP') {
+    return { label: '지갑 / 유지비 + 남길 잔액', current: n(p.current), target: n(p.target), ratio,
+      note: p.settled ? '이번 주 유지비는 이미 냈어요. 300냥 이상 남기고 다음 주에 다시 내도 돼요.' : `이번 주 유지비 ${n(p.bill)}냥` };
+  }
+  const note = p.sourcesTarget ? `수입 종류 ${Math.min(p.sources || 0, p.sourcesTarget)}/${p.sourcesTarget}` : null;
+  return { label: p.step === 'SAVE_FOR_FIRST_CAR' ? '첫 레이스 뒤 순수입' : '1막 순수입', current: n(p.current), target: n(p.target), ratio, note };
+}
+
+/** 2번작업 5단계에서 2막에 끼운 단계 (그 전에 지나간 계정은 완료 기록이 없다) */
+const LATER_STEPS = new Set(['SAVE_FOR_FIRST_CAR', 'SETTLE_UPKEEP']);
 
 const LIVELIHOODS = [
   ['TRY_DELIVERY', '배달'],
@@ -119,8 +143,8 @@ const LIVELIHOODS = [
 const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사'], ['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['EARN_ACT1_INCOME', '첫 생활비 모으기']],
-  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '첫 차 마련 (매장 · 구매)']],
-  4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
+  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['SAVE_FOR_FIRST_CAR', '첫 차값 직접 벌기'], ['RECEIVE_FIRST_VEHICLE', '첫 차 마련 (매장 · 구매)']],
+  4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['SETTLE_UPKEEP', '유지비 내고 잔액 남기기'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
   5: [['FULFILL_NPC_COMMISSION', '레미 전달 부탁 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['CLUE_JAMSIL', '석촌호수 러버덕 보기'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
 };
@@ -254,6 +278,8 @@ export class MainStory {
   rubberDuckViewed() { return this.mutate('rubberDuckViewed'); }
   walkingChallenge() { return this.mutate('walkingChallenge'); }
   receiveFirstVehicle() { return this.mutate('receiveFirstVehicle'); }
+  /** 이번 주 집 · 차 유지비 내기 (금액은 서버가 정함) → 진행 다시 받기 */
+  async settleUpkeep() { const result = await this.api.settleUpkeep(); await this.refresh(); return result; }
   /** 김싸피 '나중에 진행할게' — 스토리 · 동행만 멈추고 자유 탐색 · 대화 · 해금 콘텐츠는 그대로 */
   pause() { return this.mutate('pause'); }
   /** 멈춘 차수 · 단계부터 다시 진행 */
@@ -303,9 +329,13 @@ export class MainStory {
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
     const done = (code) => completed.has(code) || (code === 'REUNION_TALK' && completed.has('MEET_KIMSSAFY') && !BEFORE_REUNION.has(step));
-    const checklist = (CHAPTER_TASKS[s?.currentChapter] || []).map(([code, label], index, all) => ({
-      code, label, number: index + 1, done: done(code),
-      active: !done(code) && all.slice(0, index).every(([previous]) => done(previous)),
+    // 나중에 끼운 단계(첫 차 저축 · 유지비)는 지금 단계가 그 뒤면 끝난 것으로 본다: 이미 지나 온 예전 계정이 되돌아간 것처럼 보이지 않게
+    const tasks = CHAPTER_TASKS[s?.currentChapter] || [];
+    const at = tasks.findIndex(([code]) => code === step);
+    const passed = (code, index) => done(code) || (LATER_STEPS.has(code) && at >= 0 && index < at);
+    const checklist = tasks.map(([code, label], index, all) => ({
+      code, label, number: index + 1, done: passed(code, index),
+      active: !passed(code, index) && all.slice(0, index).every(([previous], i) => passed(previous, i)),
     }));
     return {
       eyebrow: s?.status === 'COMPLETED' ? '메인 스토리 완료' : `${s?.currentChapter || 1}단계${phase?.title ? ` · ${phase.title}` : ''}`,
@@ -341,6 +371,7 @@ export class MainStory {
       FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'], RECEIVE_FIRST_VEHICLE: ['car_dealer', '자동차 매장으로 길 안내'],
       CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
       PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'],
+      SAVE_FOR_FIRST_CAR: ['delivery', '일거리 찾으러 가기'],
       TRY_TEAM_SPORT: ['duckboat', '오리배 선착장으로 길 안내'] };
     const farm = farmingGuide(s);
     if (farm) jobs.TRY_FARMING = [farm.kind, farm.label];

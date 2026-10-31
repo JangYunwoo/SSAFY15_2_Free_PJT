@@ -22,6 +22,8 @@ import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
 import com.ssafy.seoulisland.story.MainStoryDtos.SideMission;
 import com.ssafy.seoulisland.story.MainStoryDtos.TierStatus;
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.economy.UpkeepService;
+import com.ssafy.seoulisland.story.MainStoryDtos.StepProgress;
 
 @Service
 public class MainStoryService {
@@ -32,10 +34,12 @@ public class MainStoryService {
     private final boolean casinoEnabled;
     private final AdminGuard admins;
     private final ContentTierGate tierGate;
+    private final UpkeepService upkeep;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
-            StoryProgressionService progression, AdminGuard admins, ContentTierGate tierGate,
+            StoryProgressionService progression, AdminGuard admins, ContentTierGate tierGate, UpkeepService upkeep,
             @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
+        this.upkeep = upkeep;
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
@@ -101,7 +105,29 @@ public class MainStoryService {
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
                 row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null,
-                ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()));
+                ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()),
+                "ACTIVE".equals(row.status()) ? stepProgress(playerId, row, coinBalance) : null);
+    }
+
+    /** 숫자로 보여 줄 단계의 진행률 (2번작업 4 · 5단계). 판정은 StoryProgressionService 와 같은 원장으로 센다. */
+    private StepProgress stepProgress(UUID playerId, Row row, long coinBalance) {
+        String step = row.step();
+        if (StoryProgressionService.ACT1_INCOME_STEP.equals(step) || StoryProgressionService.SAVE_FOR_FIRST_CAR.equals(step)) {
+            boolean act1 = StoryProgressionService.ACT1_INCOME_STEP.equals(step);
+            long target = act1 ? progression.act1NetIncomeTarget() : progression.firstCarSavingsTarget();
+            if (target <= 0) return null;
+            var income = progression.act1Income(playerId, progression.progressSince(playerId, row.chapter(), step, row.startedAt()));
+            return new StepProgress(step, Math.max(0, income.net()), target, act1 ? income.sources() : null,
+                    act1 ? StoryProgressionService.ACT1_INCOME_SOURCES : null, null, false);
+        }
+        if (StoryProgressionService.SETTLE_UPKEEP.equals(step) && progression.upkeepKeepBalance() >= 0) {
+            Instant now = Instant.now();
+            var bill = upkeep.bill(playerId, now);
+            boolean settled = db.sql("SELECT EXISTS(SELECT 1 FROM upkeep_settlements WHERE player_id=? AND week_start=?)")
+                    .params(playerId, java.sql.Date.valueOf(bill.weekStart())).query(Boolean.class).single();
+            return new StepProgress(step, coinBalance, bill.total() + progression.upkeepKeepBalance(), null, null, bill.total(), settled);
+        }
+        return null;
     }
 
     /**
