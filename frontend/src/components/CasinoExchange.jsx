@@ -1,7 +1,9 @@
+import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { casinoChipApi } from '../api/casinoChipApi.js';
 import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
+import { ui } from '../game/ui.js';
 import { casinoExchangeQuantity } from './casinoExchangeQuantity.js';
 
 const RATE = 100;
@@ -45,6 +47,7 @@ export default function CasinoExchange({ engine, player }) {
       const result = await casinoChipApi.exchange(direction, count, key);
       pending.current.delete(request);
       setState((old) => ({ ...old, coinBalance: result.coinBalance, chipBalance: result.chipBalance, error: '' }));
+      ui.set({ casinoChips: result.chipBalance });
       engine.marketWallet(result.coinBalance, player.id);
       setNotice({ direction, text: direction === 'BUY'
         ? `${count.toLocaleString()}칩을 받았어요.` : `${cost.toLocaleString()}냥을 받았어요.` });
@@ -64,7 +67,7 @@ export default function CasinoExchange({ engine, player }) {
     { direction: 'SELL', name: '냥', unit: '100냥', owned: state.chipBalance, ownedUnit: '칩', image: false },
   ];
 
-  return <section className="casino-exchange" aria-label="카지노 칩 환전">
+  return <section className="casino-exchange casino-enamel-ui" aria-label="카지노 칩 환전">
     {state.loading ? <p className="bag-empty">환전 정보를 불러오는 중…</p>
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
         : <div className="casino-exchange-list">

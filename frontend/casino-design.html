@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crimson Casino · 실내 디자인 비교</title>
+    <link rel="stylesheet" href="/fonts/game-fonts.css" />
+    <link rel="stylesheet" href="/src/design/casinoPreview.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span>CRIMSON CASINO</span><h1>실내 디자인 스튜디오</h1></div>
+      <nav id="designs" aria-label="디자인 후보"></nav>
+      <a id="game-link" href="/">게임에서 보기 ↗</a>
+    </header>
+    <main>
+      <canvas aria-label="실제 카지노 장면. 직접 걷기에서는 WASD로 이동합니다."></canvas>
+      <div class="caption"><p id="edition"></p><h2 id="title"></h2><p id="description"></p>
+        <label class="asset-picker">에셋 검토 <select id="asset-study"><option value="">카지노 배치</option><option value="roulette">룰렛</option><option value="slots">슬롯머신</option><option value="holdem">홀덤</option><option value="blackjack">블랙잭</option></select></label>
+        <button id="roulette-motion" hidden disabled>3D 회전 시연</button>
+      </div>
+      <div class="views" role="group" aria-label="카메라 선택">
+        <button data-view="overview" aria-pressed="true">전체 보기</button>
+        <button data-view="entrance" aria-pressed="false">입구 시점</button>
+        <button data-view="cashier" aria-pressed="false">환전 데스크</button>
+        <button data-view="lounge" aria-pressed="false">소파·테이블</button>
+        <button data-view="roulette" aria-pressed="false" hidden>룰렛·9석</button>
+        <button data-view="station" aria-pressed="false" hidden>단말기 상세</button>
+        <button data-view="floor" aria-pressed="false" hidden>게임 구역</button>
+        <button data-view="asset" aria-pressed="false" hidden>에셋 상세</button>
+        <button data-view="walk" aria-pressed="false">직접 걷기</button>
+      </div>
+      <div id="loading" role="status">기존 게임 에셋을 불러오는 중…</div>
+      <div id="prompt" role="status" hidden></div>
+    </main>
+    <footer><span id="status">실제 게임 장면을 준비하고 있습니다.</span><span>WASD 이동 · 드래그 회전 · F 1인칭 · C 전체 보기</span><small>디자인 검토 화면 · 금액 거래 없음</small></footer>
+    <script type="module" src="/src/design/casinoPreview.js"></script>
+  </body>
+</html>

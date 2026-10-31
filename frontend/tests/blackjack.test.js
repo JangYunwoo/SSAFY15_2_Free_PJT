@@ -23,8 +23,8 @@ test('blackjack interaction opens its own panel and cannot trigger slot tutorial
   assert.match(engine, /n\.kind === 'blackjack'.*api\.openBlackjack\(\)/);
   assert.match(casino, /state\.kind === 'blackjack'.*<BlackjackPanel/);
   assert.match(hud, /casino\.kind === 'blackjack' \? null/);
-  assert.match(blackjack, /engine\?\.coinsChanged\(Number\(value\.coinBalance\)\)/,
-    'server wagers and payouts also refresh the global bell balance');
+  assert.doesNotMatch(blackjack, /engine\?\.coinsChanged/,
+    'casino chip wagers and payouts do not alter the global bell balance');
 });
 
 test('blackjack offers solo AI and keeps the blue card room readable', () => {
@@ -68,13 +68,13 @@ test('blackjack table uses the holdem-style help drawer, scrolling game area and
   assert.match(style, /\.blackjack-panel > \.blackjack-actions \{ flex-shrink: 0;/);
 });
 
-test('blackjack round copy uses net bell winnings and distinguishes refunds', () => {
+test('blackjack round copy uses net casino chip winnings and distinguishes refunds', () => {
   const me = 'me';
   const room = { phase: 'COMPLETE', me, members: [{ playerId: me, playing: true, wager: 100, payout: 250 }] };
-  assert.equal(blackjackRoundMessage(room), '승리 · 150벨 획득');
-  assert.deepEqual(blackjackSeatResult(room.members[0]), { kind: 'won', label: '승리 · +150벨' });
+  assert.equal(blackjackRoundMessage(room), '승리 · 150칩 획득');
+  assert.deepEqual(blackjackSeatResult(room.members[0]), { kind: 'won', label: '승리 · +150칩' });
   room.members[0].payout = 100;
-  assert.equal(blackjackRoundMessage(room), '무승부 · 100벨 반환');
+  assert.equal(blackjackRoundMessage(room), '무승부 · 100칩 반환');
   room.members[0].payout = 0;
   assert.equal(blackjackRoundMessage(room), '이번 판은 아쉽게 졌어요.');
   assert.deepEqual(blackjackSeatResult({ bot: true, wager: 100, payout: 200 }),
@@ -95,4 +95,18 @@ test('casino card windows send a unique presence token and close it when the pan
   assert.match(blackjack, /blackjackApi\.closeWindow\(windowId\)/);
   assert.match(poker, /pokerApi\.state\(current\.current\.id, windowId\)/);
   assert.match(poker, /pokerApi\.closeWindow\(current\.current\.id, windowId\)/);
+});
+
+
+test('legacy blackjack results retain their coin denomination until the next chip round', () => {
+  const me = 'me';
+  const seat = { playerId: me, playing: true, wager: 100, payout: 250 };
+  const room = { phase: 'COMPLETE', currency: 'COIN', me, members: [seat] };
+  assert.equal(blackjackRoundMessage(room), '승리 · 150벨 획득');
+  assert.deepEqual(blackjackSeatResult(seat, '벨'), { kind: 'won', label: '승리 · +150벨' });
+  seat.payout = 100;
+  assert.equal(blackjackRoundMessage(room), '무승부 · 100벨 반환');
+  assert.deepEqual(blackjackSeatResult(seat, '벨'), { kind: 'push', label: '무승부 · 100벨 반환' });
+  room.currency = 'LOUNGE_CHIP';
+  assert.equal(blackjackRoundMessage(room), '무승부 · 100칩 반환');
 });

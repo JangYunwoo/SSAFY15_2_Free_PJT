@@ -62,6 +62,7 @@ const initial = {
   bouquets: 0,              // 🌸 내 꽃다발 수 (폰 친구 목록에서 꽃 주기)
   lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)
   casino: null,             // 강원 아일랜드 777 { wager, jackpot, reels?, payout?, busy?, error? }
+  casinoChips: null,        // 카지노 안 HUD에 표시할 사용 가능한 칩 수
   casinoAnnouncement: null, // 같은 섬 주민의 잭팟 알림
   notices: [],              // 📢 플레이 화면에 띄울 게임 공지 (로또 추첨 · 상점 새 물건). id 오름차순, 맨 앞부터 알림(toast)으로 하나씩
   // 📱 폰

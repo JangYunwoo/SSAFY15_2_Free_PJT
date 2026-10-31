@@ -943,6 +943,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 
 /* ---------- 가게 안 · 상점 창 ---------- */
 #hud.inside .mapWrap { display: none; }
+.casino-chip-hud { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 13px 6px 8px; border: 2px solid #c69b54; border-radius: 999px; background: #311d2be8; color: #ffe6ae; box-shadow: 0 5px 18px #1b0b1699; font: 20px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.casino-chip-hud img { width: 32px; height: 32px; object-fit: contain; }
+.casino-chip-hud small { font-size: 15px; }
 #shopPanel { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); width: min(470px, calc(100vw - 32px)); max-height: calc(100vh - 150px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; padding: 18px 20px; }
 #propertyPanel { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 140px); display: flex; flex-direction: column; gap: 12px; pointer-events: auto; padding: 18px 20px; overflow-y: auto; }
 .property-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }

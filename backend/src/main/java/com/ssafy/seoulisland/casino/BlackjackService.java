@@ -22,6 +22,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.casino.lounge.LoungeService;
 
 /** DB-backed six-seat blackjack. A room lock serializes card draws and turns. */
 @Service
@@ -30,16 +31,17 @@ public class BlackjackService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcClient db;
     private final BusinessOperations operations;
+    private final LoungeService lounge;
     private final Island island;
     private final PasswordEncoder encoder;
     private final TransactionTemplate transactions;
     private final boolean enabled;
     private RoomDrain drain;
 
-    public BlackjackService(JdbcClient db, BusinessOperations operations, Island island,
+    public BlackjackService(JdbcClient db, BusinessOperations operations, LoungeService lounge, Island island,
             PasswordEncoder encoder, PlatformTransactionManager transactionManager,
             @Value("${app.casino.enabled:false}") boolean enabled) {
-        this.db = db; this.operations = operations; this.island = island; this.encoder = encoder;
+        this.db = db; this.operations = operations; this.lounge = lounge; this.island = island; this.encoder = encoder;
         this.transactions = new TransactionTemplate(transactionManager); this.enabled = enabled;
     }
 
@@ -56,6 +58,68 @@ public class BlackjackService {
     private static UUID id(Map<String, Object> row, String key) { return (UUID) row.get(key); }
     private static long number(Object value) { return ((Number) value).longValue(); }
     private static ApiProblem conflict(String message) { return new ApiProblem(409, "BLACKJACK_INVALID_ACTION", message); }
+    private enum Currency {
+        COIN("coinBalance"), LOUNGE_CHIP("chipBalance");
+        final String balanceKey;
+        Currency(String balanceKey) { this.balanceKey = balanceKey; }
+    }
+    private static Currency currency(Map<String, Object> round) {
+        return round == null ? Currency.LOUNGE_CHIP : Currency.valueOf((String) round.get("currency"));
+    }
+    private long balance(UUID player, Currency currency) {
+        return currency == Currency.COIN
+                ? db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single()
+                : chipBalance(player);
+    }
+    private void lockFunds(UUID player, Currency currency) {
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+        if (currency == Currency.LOUNGE_CHIP) lockWallet(player);
+    }
+    private void lockRoundFunds(UUID roundId, Currency currency) {
+        List<UUID> owners = db.sql("SELECT player_id FROM casino_blackjack_round_players WHERE round_id=? AND wager IS NOT NULL ORDER BY player_id")
+                .param(roundId).query(UUID.class).list();
+        for (UUID player : owners) lockFunds(player, currency);
+    }
+    private long changeFunds(UUID player, UUID round, UUID operation, Currency currency, String reason, long delta) {
+        if (currency == Currency.LOUNGE_CHIP) return changeChips(player, operation, reason, delta);
+        long after = Math.addExact(balance(player, currency), delta);
+        if (after < 0) throw new ApiProblem(422, "INSUFFICIENT_COIN", "기존 판에 사용할 벨이 모자랍니다.");
+        db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?")
+                .params(after, player).update();
+        if (delta > 0) db.sql("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type)
+                VALUES(?,?,?,?,'CASINO_PRIZE',?,?,'PRIZE_CREDIT')
+                """).params(UUID.randomUUID(), player, delta, after, round, operation).update();
+        else db.sql("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
+                VALUES(?,?,?,?,'CASINO_BET',?,?)
+                """).params(UUID.randomUUID(), player, delta, after, round, operation).update();
+        return after;
+    }
+    private static ApiProblem insufficient(Currency currency, boolean doubling) {
+        return new ApiProblem(422, currency == Currency.COIN ? "INSUFFICIENT_COIN" : "INSUFFICIENT_CHIPS",
+                (doubling ? "더블할 " : "") + (currency == Currency.COIN ? "벨이 모자랍니다." : "카지노 칩이 모자랍니다."));
+    }
+    private long chipBalance(UUID player) {
+        return db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?")
+                .param(player).query(Long.class).optional()
+                .orElseThrow(() -> new ApiProblem(409, "LOUNGE_NOT_ENTERED", "먼저 카지노 로비에 입장해 주세요."));
+    }
+    private void lockWallet(UUID player) {
+        db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=? FOR UPDATE")
+                .param(player).query(Long.class).optional()
+                .orElseThrow(() -> new ApiProblem(409, "LOUNGE_NOT_ENTERED", "먼저 카지노 로비에 입장해 주세요."));
+    }
+    private long changeChips(UUID player, UUID operation, String reason, long delta) {
+        long after = Math.addExact(chipBalance(player), delta);
+        if (after < 0) throw new ApiProblem(422, "INSUFFICIENT_CHIPS", "카지노 칩이 모자랍니다.");
+        db.sql("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?").params(after, player).update();
+        db.sql("""
+                INSERT INTO casino_lounge_ledger(id,player_id,round_id,operation_id,reason,amount,balance_after)
+                VALUES(?,?,NULL,?,?,?,?)
+                """).params(UUID.randomUUID(), player, operation, reason, delta, after).update();
+        return after;
+    }
     private static List<Integer> cards(Object value) {
         String encoded = value == null ? "" : value.toString();
         if (encoded.isBlank()) return new ArrayList<>();
@@ -160,8 +224,10 @@ public class BlackjackService {
         result.put("dealerCards", complete ? dealer : dealer.isEmpty() ? List.of() : List.of(dealer.getFirst()));
         result.put("dealerCardCount", dealer.size());
         result.put("dealerTotal", complete && !dealer.isEmpty() ? BlackjackRules.value(dealer) : null);
-        result.put("coinBalance", db.sql("SELECT coin_balance FROM players WHERE id=?")
-                .param(viewer).query(Long.class).single());
+        result.put("currency", currency(round).name());
+        result.put("coinBalance", balance(viewer, Currency.COIN));
+        result.put("chipBalance", db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?")
+                .param(viewer).query(Long.class).optional().orElse(0L));
         return result;
     }
 
@@ -224,6 +290,7 @@ public class BlackjackService {
     @Transactional
     public Map<String, Object> create(PlayerPrincipal me, String name, String password, boolean solo) {
         requireInside(me);
+        lounge.enter(me, "blackjack-table-entry");
         db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(me.playerId()).query(UUID.class).single();
         UUID current = myRoom(me.playerId());
         if (current != null) return view(me.playerId(), room(current, false));
@@ -247,6 +314,7 @@ public class BlackjackService {
     @Transactional
     public Map<String, Object> join(PlayerPrincipal me, UUID roomId, String password) {
         requireInside(me);
+        lounge.enter(me, "blackjack-table-entry");
         db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(me.playerId()).query(UUID.class).single();
         UUID current = myRoom(me.playerId());
         if (current != null) {
@@ -353,24 +421,19 @@ public class BlackjackService {
         Map<String, Object> entry = rows("SELECT * FROM casino_blackjack_round_players WHERE round_id=? AND player_id=?", roundId, player)
                 .stream().findFirst().orElseThrow(() -> conflict("이번 판은 이미 시작했어요. 다음 판부터 참여할 수 있어요."));
         if (entry.get("wager") != null) throw conflict("이번 판에는 이미 베팅했어요.");
-        db.sql("SELECT coin_balance FROM players WHERE id=? FOR UPDATE").param(player).query(Long.class).single();
+        Currency currency = currency(round);
+        lockFunds(player, currency);
         operations.execute(player, "BLACKJACK_BET", key, roundId + ":" + amount, 200, operation -> {
             if (!rows("SELECT wager FROM casino_blackjack_round_players WHERE round_id=? AND player_id=? AND wager IS NOT NULL", roundId, player).isEmpty())
                 throw conflict("이번 판에는 이미 베팅했어요.");
-            long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
-            if (balance < amount) throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.");
+            long balance = balance(player, currency);
+            if (balance < amount) throw insufficient(currency, false);
             if (balance > Long.MAX_VALUE - 3 * amount)
                 throw new ApiProblem(400, "BLACKJACK_INVALID_WAGER", "당첨금이 잔액 저장 범위를 넘지 않게 베팅해 주세요.");
-            long after = balance - amount;
-            db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?")
-                    .params(after, player).update();
-            db.sql("""
-                    INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
-                    VALUES(?,?,?,?,'CASINO_BET',?,?)
-                    """).params(UUID.randomUUID(), player, -amount, after, roundId, operation).update();
+            long after = changeFunds(player, roundId, operation, currency, "BLACKJACK_BET", -amount);
             db.sql("UPDATE casino_blackjack_round_players SET wager=?,bet_operation_id=? WHERE round_id=? AND player_id=?")
                     .params(amount, operation, roundId, player).update();
-            return Map.of("coinBalance", after);
+            return Map.of(currency.balanceKey, after);
         });
         Map<String, Object> room = room(roomId, false);
         if (Boolean.TRUE.equals(room.get("solo"))) deal(room, latest(roomId));
@@ -424,20 +487,15 @@ public class BlackjackService {
             if (hand.size() != 2 || BlackjackRules.natural(hand)) throw conflict("처음 두 장에서만 더블할 수 있어요.");
             if (key == null || key.isBlank()) throw new ApiProblem(400, "INVALID_IDEMPOTENCY_KEY", "더블 요청 키가 필요해요.");
             long wager = number(p.get("wager"));
-            db.sql("SELECT coin_balance FROM players WHERE id=? FOR UPDATE").param(player).query(Long.class).single();
+            Currency currency = currency(round);
+            lockRoundFunds(id(round, "id"), currency);
             operations.execute(player, "BLACKJACK_DOUBLE", key, id(round, "id") + ":" + wager, 200, operation -> {
-                long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
-                if (balance < wager) throw new ApiProblem(422, "INSUFFICIENT_COIN", "더블할 벨이 모자랍니다.");
-                long after = balance - wager;
-                db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?")
-                        .params(after, player).update();
-                db.sql("""
-                        INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
-                        VALUES(?,?,?,?,'CASINO_BET',?,?)
-                        """).params(UUID.randomUUID(), player, -wager, after, id(round, "id"), operation).update();
+                long balance = balance(player, currency);
+                if (balance < wager) throw insufficient(currency, true);
+                long after = changeFunds(player, id(round, "id"), operation, currency, "BLACKJACK_DOUBLE", -wager);
                 db.sql("UPDATE casino_blackjack_round_players SET wager=wager*2 WHERE round_id=? AND player_id=?")
                         .params(id(round, "id"), player).update();
-                return Map.of("coinBalance", after);
+                return Map.of(currency.balanceKey, after);
             });
         }
         if (!"stand".equals(kind)) {
@@ -474,6 +532,8 @@ public class BlackjackService {
         List<Integer> dealer = cards(round.get("dealer_cards"));
         List<Integer> deck = cards(round.get("deck_cards"));
         List<Map<String, Object>> participants = players(roundId).stream().filter(p -> p.get("wager") != null).toList();
+        Currency roundCurrency = currency(round);
+        lockRoundFunds(roundId, roundCurrency);
         boolean needsDealer = participants.stream().anyMatch(p -> !"FORFEIT".equals(p.get("status")) && BlackjackRules.value(cards(p.get("cards"))) <= 21
                 && !BlackjackRules.natural(cards(p.get("cards"))))
                 || bots(roundId).stream().anyMatch(bot -> BlackjackRules.value(cards(bot.get("cards"))) <= 21
@@ -486,23 +546,18 @@ public class BlackjackService {
             UUID player = id(p, "player_id");
             long wager = number(p.get("wager"));
             long payout = "FORFEIT".equals(p.get("status")) ? 0 : BlackjackRules.payout(cards(p.get("cards")), dealer, wager);
-            db.sql("SELECT coin_balance FROM players WHERE id=? FOR UPDATE").param(player).query(Long.class).single();
+            Currency currency = roundCurrency;
             operations.execute(player, "BLACKJACK_SETTLEMENT", "round:" + roundId, roundId.toString(), 200, operation -> {
-                long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
+                long balance = balance(player, currency);
                 long after = Math.addExact(balance, payout);
                 if (payout > 0) {
-                    db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?")
-                            .params(after, player).update();
-                    db.sql("""
-                            INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type)
-                            VALUES(?,?,?,?,'CASINO_PRIZE',?,?,'PRIZE_CREDIT')
-                            """).params(UUID.randomUUID(), player, payout, after, roundId, operation).update();
+                    changeFunds(player, roundId, operation, currency, "BLACKJACK_PAYOUT", payout);
                 }
                 db.sql("""
                         UPDATE casino_blackjack_round_players SET payout=?,settlement_operation_id=?,settled_at=now()
                         WHERE round_id=? AND player_id=?
                         """).params(payout, operation, roundId, player).update();
-                return Map.of("payout", payout, "coinBalance", after);
+                return Map.of("payout", payout, currency.balanceKey, after);
             });
         }
         for (Map<String, Object> bot : bots(roundId)) {
@@ -525,7 +580,7 @@ public class BlackjackService {
     void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
 
     // DB 를 읽고 쓰는 판 진행이라 게임 tick 풀이 아니라 일반 작업 풀(taskScheduler)에서 돈다 (TickDbGuard 경고 원인, 1번 추가할 일 3)
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelayString = "${app.casino.blackjack-tick-ms:1000}")
     public void tick() {
         if (!enabled || (mainJobGate != null && !mainJobGate.enabled())) return; // DB 판 진행은 main 노드만 (1번 작업)
         List<UUID> due = db.sql("""

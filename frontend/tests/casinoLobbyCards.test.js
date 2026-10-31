@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import React from 'react';
+import { transform } from 'esbuild';
+
+const source = await readFile(new URL('../src/components/casinoLounge/CasinoLounge.jsx', import.meta.url), 'utf8');
+const { code } = await transform(source.replace(/^import .*;\r?\n/gm, '').replace(/^export (?:default )?/gm, ''), { loader: 'jsx', jsx: 'transform' });
+const CasinoLobby = new Function('React', 'ObsidianCard', `${code}; return CasinoLobby;`)(React, null);
+
+function descendants(element) {
+  if (!React.isValidElement(element)) return [];
+  return [element, ...React.Children.toArray(element.props.children).flatMap(descendants)];
+}
+
+test('each lobby card is the only game control and selects its game by click or keyboard', () => {
+  const chosen = [];
+  const elements = descendants(CasinoLobby({ snapshot: {}, onChoose: game => chosen.push(game), onChooseExternal: game => chosen.push(game) }));
+  const cards = elements.filter(element => element.props.role === 'button');
+  assert.equal(cards.length, 6);
+  assert.equal(elements.filter(element => element.type === 'button').length, 0);
+  for (const [index, game] of ['sicbo', 'roulette', 'baccarat', 'blackjack', 'poker', 'blackjack-table'].entries()) {
+    const card = cards[index];
+    assert.equal(card.props['data-testid'], `game-${game}`);
+    assert.equal(card.props.tabIndex, 0);
+    assert.match(card.props['aria-label'], /플레이$/);
+    card.props.onClick();
+    for (const key of ['Enter', ' ']) {
+      let prevented = false;
+      card.props.onKeyDown({ key, repeat: false, preventDefault() { prevented = true; } });
+      assert.equal(prevented, true);
+    }
+    const beforeIgnoredKeys = chosen.length;
+    for (const event of [{ key: 'Escape' }, { key: 'Enter', repeat: true }, { key: ' ', repeat: true }]) {
+      card.props.onKeyDown({ ...event, preventDefault() {} });
+    }
+    assert.equal(chosen.length, beforeIgnoredKeys);
+    assert.deepEqual(chosen.slice(-3), [game, game, game]);
+  }
+});
+
+
+ test('disabled cards prevent click and keyboard navigation while a round or request is active', () => {
+  const chosen=[];
+  for (const disabled of [true, false]) {
+    const cards=descendants(CasinoLobby({snapshot:{},disabled,onChoose:id=>chosen.push(id),onChooseExternal:id=>chosen.push(id)})).filter(e=>e.props.role==='button');
+    const before=chosen.length;
+    for(const card of cards){card.props.onClick();card.props.onKeyDown({key:'Enter',preventDefault(){}});}
+    assert.equal(chosen.length-before,disabled?0:12);
+    assert.ok(cards.every(card=>card.props.tabIndex===(disabled?-1:0)));
+  }
+ });
+ test('disconnected lounge blocks solo bets but keeps separate table destinations available',()=>{
+  const solo=[],tables=[];
+  const cards=descendants(CasinoLobby({snapshot:null,onChoose:id=>solo.push(id),onChooseExternal:id=>tables.push(id)})).filter(e=>e.props.role==='button');
+  cards.forEach(card=>card.props.onClick());
+  assert.deepEqual(solo,[]);
+  assert.deepEqual(tables,['poker','blackjack-table']);
+ });
+
+ test('standalone lobby explains that table destinations require the casino building',()=>{
+  const chosen=[];
+  const cards=descendants(CasinoLobby({snapshot:{},onChoose:id=>chosen.push(id)})).filter(e=>e.props.role==='button');
+  const tables=cards.slice(4);
+  for(const card of tables){
+    assert.equal(card.props['aria-disabled'],true);
+    assert.equal(card.props.tabIndex,-1);
+    assert.ok(descendants(card).some(e=>e.props.children==='카지노 건물 안에서 이용'));
+    card.props.onClick();
+  }
+  assert.deepEqual(chosen,[]);
+ });
+ test('lobby routes four solo choices and two table choices to their separate destinations',()=>{
+  const solo=[],tables=[];
+  const cards=descendants(CasinoLobby({snapshot:{},onChoose:id=>solo.push(id),onChooseExternal:id=>tables.push(id)})).filter(e=>e.props.role==='button');
+  cards.forEach(card=>card.props.onClick());
+  assert.deepEqual(solo,['sicbo','roulette','baccarat','blackjack']);
+  assert.deepEqual(tables,['poker','blackjack-table']);
+ });
+
+function textOf(element) {
+  if (typeof element === 'string' || typeof element === 'number') return String(element);
+  if (!React.isValidElement(element)) return '';
+  return React.Children.toArray(element.props.children).map(textOf).join(' ');
+}
+test('image-first lobby omits history and wallet footer while describing table capacity and real action limits', () => {
+  const lobby = CasinoLobby({snapshot:{history:{sicbo:[{visible:{dice:[6,6,6]},game:'sicbo'}]}},onChoose(){},onChooseExternal(){}});
+  const text = textOf(lobby);
+  assert.doesNotMatch(text, /6 · 6 · 6|아직 기록|참가 시|공통 지갑|현금 구매|돌려받아요/);
+  assert.equal(descendants(lobby).filter(e=>e.props.className==='cl-game-art').length,6);
+  assert.equal((text.match(/최대 6명/g)||[]).length,2);
+  assert.match(text,/약 60~180초 · 제한 시간 30초/);
+  assert.match(text,/약 30~90초 · 제한 시간 25초/);
+});
+const ResultPanel = new Function('React', 'ObsidianCard', `${code}; return ResultPanel;`)(React, null);
+test('settlement actions share a footer with the optional per-area breakdown', () => {
+  const calls=[];
+  const panel=ResultPanel({round:{id:'r1',game:'sicbo',visible:{dice:[1,2,4]},wagerTotal:100,payoutTotal:0,net:-100,balanceAfter:900,settlement:[]},onRepeat:()=>calls.push('repeat'),onNew:()=>calls.push('new'),onOther:()=>calls.push('other'),onExit:()=>calls.push('exit')});
+  const footer=descendants(panel).find(e=>e.props.className==='cl-result-footer');
+  assert.ok(footer);
+  assert.ok(descendants(footer).some(e=>e.type==='summary'&&e.props.children==='영역별 정산 보기'));
+  const actions=descendants(footer).filter(e=>e.type==='button');
+  actions.forEach(button=>button.props.onClick());
+  assert.deepEqual(calls,['repeat','new','other','exit']);
+  assert.match(textOf(panel),/순손실/);
+});

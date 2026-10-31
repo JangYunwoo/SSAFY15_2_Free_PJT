@@ -1,3 +1,4 @@
+import '../styles/casino-controls.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { ROULETTE_MULTIPLIERS } from '../game/rouletteRules.js';
@@ -125,13 +126,13 @@ export default function RoulettePanel({ engine, onTutorial }) {
   }, [state?.roundId]);
   if (state?.kind !== 'roulette') return null;
   if (state.loading) return <><div id="casinoScrim" aria-hidden="true" />
-    <div className="roulette-loading" role="status">룰렛 정보를 불러오는 중...</div>
+    <div className="roulette-loading casino-enamel-ui" role="status">룰렛 정보를 불러오는 중...</div>
   </>;
   if (state.lobby) {
     const rooms = visibleRouletteRooms(state.rooms, roomSearch);
-    return <><div id="casinoScrim" aria-hidden="true" /><div className="roulette-panel-frame roulette-lobby-frame">
+    return <><div id="casinoScrim" aria-hidden="true" /><div className="casino-enamel-ui roulette-panel-frame roulette-lobby-frame">
       <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
-      <section className="roulette-panel roulette-lobby-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛 방 목록">
+      <section className="casino-enamel-ui roulette-panel roulette-lobby-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛 방 목록">
         <header className="roulette-header">
           <div><small>CRIMSON CASINO · MULTIPLAYER</small><h2>크림슨 룰렛</h2></div>
           <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label="룰렛 창 닫기">×</button>
@@ -186,9 +187,9 @@ export default function RoulettePanel({ engine, onTutorial }) {
       </section></div>
     </>;
   }
-  if (!state.phase) return <><div id="casinoScrim" aria-hidden="true" /><div className="roulette-panel-frame">
+  if (!state.phase) return <><div id="casinoScrim" aria-hidden="true" /><div className="casino-enamel-ui roulette-panel-frame">
     <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
-    <section className="roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
+    <section className="casino-enamel-ui roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
       <header className="roulette-header">
         <div><small>CRIMSON CASINO · {state.roomName || 'MULTIPLAYER'}</small><h2>크림슨 룰렛</h2></div>
         <div className="roulette-header-actions"><button type="button" className="roulette-leave-room" disabled={state.busy}
@@ -210,9 +211,9 @@ export default function RoulettePanel({ engine, onTutorial }) {
     && betAmount >= Number(state.minBet ?? 1)
     && betAmount <= Number(state.coinBalance ?? 0);
   const visibleRecentResults = visibleRouletteResults(state.recentResults, state.roundNo, spinPending);
-  return <><div id="casinoScrim" aria-hidden="true" /><div className="roulette-panel-frame">
+  return <><div id="casinoScrim" aria-hidden="true" /><div className="casino-enamel-ui roulette-panel-frame">
     <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
-    <section className="roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
+    <section className="casino-enamel-ui roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
       <header className="roulette-header">
         <div><small>CRIMSON CASINO</small><h2>크림슨 룰렛</h2></div>
         <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label="룰렛 나가기">×</button>

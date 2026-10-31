@@ -16,12 +16,12 @@ import { visibleRouletteResults } from '../src/game/roulettePresentation.js';
 import { InteriorView } from '../src/game/interiorCamera.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 
-test('slot starts at 777 and replaces each reel with the server spin result', () => {
+test('the slot entry uses the chip session while the shared roulette path stays separate', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const panel = readFileSync(new URL('../src/components/CasinoPanel.jsx', import.meta.url), 'utf8');
-  assert.match(engine, /reels:\s*\['7', '7', '7'\]/);
-  assert.match(panel, /const reels = state\.reels \|\| \['7', '7', '7'\]/);
-  assert.match(engine, /reels\[index\] = result\.reels\[index\]/);
+  assert.match(engine, /createCasinoSlotSession/);
+  assert.match(panel, /<SlotMachinePanel engine={engine} onTutorial={onTutorial}/);
+  assert.match(panel, /state\.floor \? <RouletteFloorPanel/);
 });
 
 const m = new SeoulMap();
@@ -367,7 +367,7 @@ test('roulette waits for the initial room state instead of flashing an empty whe
   const failureGuard = panel.indexOf('if (!state.phase) return');
   assert.ok(loadingGuard > 0 && failureGuard > loadingGuard && failureGuard < panel.indexOf('const { phase, members'), 'initial response is required before the game view');
   const loadingMarkup = panel.slice(loadingGuard, panel.indexOf('if (state.lobby)', loadingGuard));
-  assert.match(loadingMarkup, /className="roulette-loading" role="status">룰렛 정보를 불러오는 중/);
+  assert.match(loadingMarkup, /className="roulette-loading(?: [^"]+)?" role="status">룰렛 정보를 불러오는 중/);
   assert.doesNotMatch(loadingMarkup, /roulette-panel|RouletteWheel/, 'loading only shows a compact message');
   const css = readFileSync(new URL('../src/styles/roulette.css', import.meta.url), 'utf8');
   assert.match(css, /\.roulette-loading\s*\{[^}]*left:\s*50%;\s*top:\s*50%/);

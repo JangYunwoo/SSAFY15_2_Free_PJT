@@ -1,3 +1,4 @@
+import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { blackjackApi } from '../api/blackjackApi.js';
 import { visibleRouletteRooms } from '../game/rouletteLobby.js';
@@ -5,26 +6,15 @@ import { requireBlackjackSoloRoom } from '../game/blackjackSoloRoom.js';
 import { blackjackRoundMessage, blackjackSeatResult } from '../game/blackjackView.js';
 import { newKey } from '../api/v1.js';
 import '../styles/blackjack.css';
+import { CardroomHand, ChipTransfer, VacantSeat, CardroomShowcase, CardroomChip } from './cardroom/LiveCards.jsx';
+import { cardroomSeats, leaveCardroom } from './cardroom/motion.js';
+import '../styles/casino-obsidian.css';
+import '../styles/cardroom.css';
+import '../styles/cardroom-premium.css';
 
-const SUITS = ['♣', '♦', '♥', '♠'];
-const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 const STATUS = { WAITING: '베팅 대기', PLAYING: '선택 중', STAND: '스탠드', BUST: '버스트', BLACKJACK: '블랙잭', FORFEIT: '시간 초과 · 포기', NEXT: '다음 판' };
 
-function Card({ value, back = false }) {
-  const suit = value == null ? '' : SUITS[Math.floor(value / 13)];
-  const rank = value == null ? '' : RANKS[value % 13];
-  return <span className={`blackjack-card${back ? ' back' : ''}${suit === '♦' || suit === '♥' ? ' red' : ''}`}
-    aria-label={back ? '비공개 카드' : `${suit} ${rank}`}>
-    {back ? '✦' : <><b>{rank}</b><span>{suit}</span></>}
-  </span>;
-}
-
-function Hand({ cards = [], count = cards.length }) {
-  return <div className="blackjack-hand">{cards.map((card, index) => <Card key={index} value={card} />)}
-    {Array.from({ length: Math.max(0, count - cards.length) }, (_, index) => <Card key={`back-${index}`} back />)}</div>;
-}
-
-export default function BlackjackPanel({ engine }) {
+export default function BlackjackPanel({ engine, onBackToGames }) {
   const [room, setRoom] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +44,6 @@ export default function BlackjackPanel({ engine }) {
     if (!active.current) return;
     current.current = value;
     setRoom(value);
-    if (value?.coinBalance != null && Number.isFinite(Number(value.coinBalance))) engine?.coinsChanged(Number(value.coinBalance));
   };
   useEffect(() => {
     active.current = true;
@@ -103,28 +92,33 @@ export default function BlackjackPanel({ engine }) {
       throw cause;
     }
   };
+  const backToGames = () => room ? perform(() => leaveCardroom(async () => { await blackjackApi.leave(); accept(null); }, onBackToGames), true) : onBackToGames?.();
+  const roundId = `${room?.roomId}:${room?.roundNo}`;
   const act = (kind, amount) => perform(() => blackjackApi.action(kind, amount));
   const remaining = Math.max(0, Math.ceil((Date.parse(room?.deadlineAt || 0) - now) / 1000));
+  const legacyRound = room?.currency === 'COIN';
+  const unit = legacyRound ? '벨' : '칩';
+  const availableBalance = Number(legacyRound ? room?.coinBalance : room?.chipBalance) || 0;
   const betAmount = Number(bet);
   const validBet = bet.trim() !== '' && Number.isSafeInteger(betAmount)
-    && betAmount > 0 && betAmount <= Number(room?.coinBalance ?? 0);
+    && betAmount > 0 && betAmount <= availableBalance;
   const canDeal = room?.members.filter((member) => member.playing).every((member) => member.wager != null);
   const mine = room?.members.find((member) => member.playerId === room.turnPlayerId);
   const own = room?.members.find((member) => member.playerId === room?.me);
   const canDouble = room?.myStatus === 'PLAYING' && room.myWager != null
-    && Number(room.coinBalance) >= Number(room.myWager) && own?.cardCount === 2 && own?.total < 21;
+    && availableBalance >= Number(room.myWager) && own?.cardCount === 2 && own?.total < 21;
 
-  if (loading && !room) return <><div id="casinoScrim" aria-hidden="true" /><div className="blackjack-loading" role="status">블랙잭 정보를 불러오는 중...</div></>;
+  if (loading && !room) return <><div id="casinoScrim" aria-hidden="true" /><div className="blackjack-loading casino-enamel-ui" role="status">블랙잭 정보를 불러오는 중...</div></>;
   const visibleRooms = visibleRouletteRooms(rooms, search);
-  return <><div id="casinoScrim" aria-hidden="true" /><section className="blackjack-panel" role="dialog" aria-modal="true" aria-label="크림슨 블랙잭" onKeyDown={(event) => { if (helpOpen && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeHelp(); } }}>
+  return <><div id="casinoScrim" aria-hidden="true" /><section className="blackjack-panel casino-enamel-ui cardroom-panel" role="dialog" aria-modal="true" aria-label="크림슨 블랙잭" onKeyDown={(event) => { if (helpOpen && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeHelp(); } }}>
     <header className="blackjack-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>크림슨 블랙잭 <span>{room?.solo ? 'SINGLE · AI' : 'SINGLE / 2–6 PLAYERS'}</span></h2></div>
       <div className="blackjack-header-actions"><button ref={helpButton} type="button" className="blackjack-help-toggle" aria-expanded={helpOpen} aria-controls="blackjackHelp" onClick={() => setHelpOpen((open) => !open)}>？ 도움말</button>
-        <button type="button" className="blackjack-close" onClick={() => engine?.closeCasino()} aria-label="블랙잭 창 닫기">×</button></div></header>
-    <p className="blackjack-note">벨을 직접 베팅해요 · AI는 가상 칩으로 플레이해요</p>
+        {onBackToGames && <button type="button" className="cardroom-back" disabled={busy} onClick={backToGames}>‹ 게임 목록</button>}<button type="button" className="blackjack-close" onClick={() => engine?.closeCasino()} aria-label="블랙잭 창 닫기">×</button></div></header>
+    <p className="blackjack-note">{legacyRound ? '이전 버전에서 시작한 판은 벨로 정산해요 · 다음 판부터 카지노 칩을 사용해요' : '카지노 칩 지갑으로 베팅해요 · AI는 가상 칩으로 플레이해요'}</p>
     {error && <p className="blackjack-error" role="alert">{error}</p>}
     {!room ? <div className="blackjack-lobby">
       <div className="blackjack-intro">
-        <div className="blackjack-emblem" aria-hidden="true">♠</div><h3>혼자서도, 친구와도</h3>
+        <CardroomShowcase game="blackjack" /><h3>혼자서도, 친구와도</h3>
         <p>딜러보다 21에 가까운 패를 만들어 보세요.</p>
         <button type="button" className="primary" disabled={busy || loading}
           onClick={() => perform(createSoloRoom)}>AI와 혼자 플레이</button>
@@ -159,35 +153,38 @@ export default function BlackjackPanel({ engine }) {
     </div> : <>
       <div className="blackjack-game-content">
         <div className="blackjack-table-heading"><strong>{room.roomName}</strong><span>HAND {room.roundNo || '—'} · {room.phase === 'START' ? '대기실' : room.phase === 'BETTING' ? '베팅 중' : room.phase === 'PLAYING' ? '진행 중' : '판 종료'}</span></div>
-        <div className="blackjack-felt">
-          <div className="blackjack-dealer"><small>DEALER</small><Hand cards={room.dealerCards} count={room.dealerCardCount} />
-            {room.dealerTotal != null && <strong>{room.dealerTotal}</strong>}</div>
-          <div className="blackjack-felt-mark">BLACKJACK <span>♠</span> PAYS 3 TO 2</div>
           <div className="blackjack-round-status" role="status" aria-live="polite">
             <strong>{blackjackRoundMessage(room)}</strong>
             {(room.phase === 'BETTING' || room.phase === 'PLAYING') && <span>{room.phase === 'BETTING' ? '베팅 마감' : mine ? `${mine.nickname} 선택` : '딜러 진행'} · {remaining}초</span>}
           </div>
+        <div className="cardroom-arena"><div className="blackjack-felt">
+          <span className="cardroom-table-brand" aria-hidden="true">CRIMSON CASINO <span>BLACKJACK</span></span>
+          <div className="blackjack-dealer"><small>DEALER</small><CardroomHand className="blackjack-hand" cards={room.dealerCards} count={room.dealerCardCount} roundId={roundId} label="딜러 카드" />
+            {room.dealerTotal != null && <strong>{room.dealerTotal}</strong>}</div>
+          <div className="blackjack-felt-mark">BLACKJACK <span>♠</span> PAYS 3 TO 2</div>
         </div>
-        <div className="blackjack-seats">{room.members.map((seat) => {
-          const result = room.phase === 'COMPLETE' ? blackjackSeatResult(seat) : null;
-          return <div className={`blackjack-seat${seat.playerId === room.turnPlayerId ? ' acting' : ''}${seat.playerId === room.me ? ' me' : ''}${result?.kind === 'won' ? ' winner' : ''}`} key={seat.playerId}>
+        <div className="blackjack-seats">{cardroomSeats(room.members, room.me, 'playerId').map(({ player: seat, position }) => {
+          if (!seat) return <VacantSeat key={`empty-${position}`} position={position} />;
+          const result = room.phase === 'COMPLETE' ? blackjackSeatResult(seat, unit) : null;
+          return <div data-seat={position} className={`blackjack-seat${seat.playerId === room.turnPlayerId ? ' acting' : ''}${seat.playerId === room.me ? ' me' : ''}${result?.kind === 'won' ? ' winner' : ''}`} key={seat.playerId}>
             {result?.kind === 'won' && <div className="blackjack-winner-badge">♛ 승리</div>}
             <div className="blackjack-seat-name"><strong>{seat.nickname}{seat.playerId === room.me ? ' (나)' : ''}</strong>{seat.host && <em>방장</em>}{seat.bot && <em>AI</em>}</div>
-            {seat.cardCount > 0 ? <Hand cards={seat.cards} count={seat.cardCount} />
+            {seat.cardCount > 0 ? <CardroomHand className="blackjack-hand" cards={seat.cards} count={seat.cardCount} roundId={roundId} label={seat.playerId === room.me ? '내 카드' : `${seat.nickname} 카드`} />
               : <div className="blackjack-hidden-hand"><span aria-hidden="true">♠</span><small>{seat.playing ? '카드 대기' : '다음 판부터 참여'}</small></div>}
+            <ChipTransfer amount={seat.wager} roundId={roundId} unit={unit} />
             <div className="blackjack-seat-result">{result ? <strong className={result.kind}>{result.label}</strong>
               : <strong>{seat.total != null ? `${seat.total} · ` : ''}{STATUS[seat.status] || seat.status}</strong>}</div>
-            <small className="blackjack-seat-bet">{seat.wager != null ? `이번 판 베팅 ${Number(seat.wager).toLocaleString()}${seat.bot ? '칩' : '벨'}` : '베팅 대기'}</small>
+            <small className="blackjack-seat-bet">{seat.wager != null ? `이번 판 베팅 ${Number(seat.wager).toLocaleString()}${unit}` : '베팅 대기'}</small>
           </div>;
         })}</div>
-      </div>
+      </div></div>
       <div className="blackjack-actions">
-        <div className="blackjack-balance">보유 {Number(room.coinBalance).toLocaleString()}벨</div>
-        {(room.phase === 'START' || room.phase === 'COMPLETE') && room.host && <button className="primary" disabled={busy} onClick={() => act('start')}>{room.phase === 'COMPLETE' ? '다음 판 시작' : '게임 시작'}</button>}
+        <div className="blackjack-balance"><CardroomChip amount={availableBalance} unit={unit} label={legacyRound ? '이전 판 · 벨' : '카지노 칩'} /></div>
+        {(room.phase === 'START' || room.phase === 'COMPLETE') && room.host && <button className="primary" disabled={busy} onClick={() => legacyRound ? backToGames() : act('start')}>{legacyRound ? '카지노 칩으로 계속' : room.phase === 'COMPLETE' ? '다음 판 시작' : '게임 시작'}</button>}
         {room.phase === 'BETTING' && room.playing && <div className="blackjack-bet"><label htmlFor="blackjack-bet">베팅 금액</label>
           <input id="blackjack-bet" type="number" min="1" step="1" inputMode="numeric" value={room.myWager == null ? bet : String(room.myWager)}
             disabled={busy || room.myWager != null} onChange={(e) => setBet(e.target.value)} />
-          <span>벨</span><button className="primary" disabled={busy || room.myWager != null || !validBet} onClick={() => act('bet', betAmount)}>{room.myWager == null ? '베팅' : '베팅 완료'}</button></div>}
+          <span>{unit}</span><button className="primary" disabled={busy || room.myWager != null || !validBet} onClick={() => act('bet', betAmount)}>{room.myWager == null ? '베팅' : '베팅 완료'}</button></div>}
         {room.phase === 'BETTING' && room.host && !room.solo && <button disabled={busy || !canDeal} onClick={() => act('deal')}>카드 나누기</button>}
         {room.phase === 'PLAYING' && room.turnPlayerId === room.me && <><button disabled={busy} onClick={() => act('hit')}>히트</button>
           <button className="primary" disabled={busy} onClick={() => act('stand')}>스탠드</button>
@@ -201,6 +198,6 @@ export default function BlackjackPanel({ engine }) {
         <dl><dt>히트</dt><dd>카드 한 장 더 받기</dd><dt>스탠드</dt><dd>현재 패로 승부하기</dd><dt>더블</dt><dd>처음 두 장에서 베팅액을 한 번 더 걸고 한 장만 받기</dd></dl>
         <p>딜러는 17 이상에서 멈춰요. 첫 두 장으로 블랙잭이면 3:2, 일반 승리는 1:1을 지급해요. 무승부는 베팅액을 돌려받아요.</p>
         <p>선택 시간 초과 시 창이 열려 있으면 스탠드, 닫혀 있으면 베팅금을 포기해요. 판이 끝날 때까지 창을 다시 열지 않으면 방에서도 나가요.</p>
-        <p>실제 플레이어는 벨을 베팅하고, AI는 가상 칩으로만 플레이해요. 도움말을 열어도 판과 제한 시간은 계속 진행돼요.</p></div></aside>}
+        <p>실제 플레이어는 카지노 칩을 베팅하고, AI는 가상 칩으로만 플레이해요. 도움말을 열어도 판과 제한 시간은 계속 진행돼요.</p></div></aside>}
   </section></>;
 }
