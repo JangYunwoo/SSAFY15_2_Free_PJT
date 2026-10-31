@@ -2,6 +2,7 @@
 //  office: 유리 띠창 오피스 · center: 지식산업센터 (넓은 몸체 + 격자 창 + 옥상 간판 띠) · factory: 공장 (톱니 지붕 · 굴뚝 · 셔터 문)
 import { Merger, vcMat } from './city.js';
 import { industrialLots } from './gasanIndustrial.js';
+import { mullions } from './gangnamCityScene.js';
 
 const GLASS = ['#7fb0d6', '#8fc4cf', '#6f9cc4', '#a2c6dc'], FRAME = ['#e8e5df', '#d3d9df', '#b8c2cc', '#e2d8c8'];
 const CENTER = ['#dfe3e8', '#e9e1d2', '#cfd8e2', '#e4e8e0'], SIGN = ['#3f7fd8', '#e0703f', '#2fa88a', '#8a63d2'];
@@ -19,7 +20,8 @@ export function buildIndustrial(world) {
     if (b.kind === 'office') {
       const glass = pick(GLASS), frame = pick(FRAME, 7);
       B(b.w, b.h, b.d, frame, 0, b.h / 2, 0);
-      for (let y = 0.45; y < b.h - 0.25; y += 0.4) B(b.w + 0.03, 0.22, b.d + 0.03, glass, 0, y, 0);
+      for (let y = 0.45; y < b.h - 0.25; y += 0.4) M.glow(b.w + 0.03, 0.22, b.d + 0.03, glass, b.x, y, b.z, b.ry); // 밤엔 불 켜지는 띠창 (city.js Merger.glow)
+      mullions(M, b.x, b.z, b.w, b.d, b.h, frame, b.ry);
       B(b.w * 0.9, 0.08, b.d * 0.9, '#7c868f', 0, b.h + 0.04, 0);
       B(b.w * 0.3, 0.32, b.d * 0.3, '#b9c0c6', b.w * 0.18, b.h + 0.2, -b.d * 0.15);
       B(0.55, 0.45, 0.04, '#3d4a57', 0, 0.22, b.d / 2 + 0.02);
@@ -27,7 +29,7 @@ export function buildIndustrial(world) {
       const body = pick(CENTER), glass = pick(GLASS, 3), sign = pick(SIGN, 5);
       B(b.w, b.h, b.d, body, 0, b.h / 2, 0);
       // 격자 창: 층마다 띠 + 앞뒤로 세로 창살
-      for (let y = 0.5; y < b.h - 0.2; y += 0.45) B(b.w + 0.03, 0.24, b.d + 0.03, glass, 0, y, 0);
+      for (let y = 0.5; y < b.h - 0.2; y += 0.45) M.glow(b.w + 0.03, 0.24, b.d + 0.03, glass, b.x, y, b.z, b.ry); // 밤엔 불 켜지는 띠창
       for (let x = -b.w / 2 + 0.3; x < b.w / 2 - 0.1; x += 0.35) for (const s of [-1, 1]) B(0.05, b.h - 0.5, 0.05, body, x, b.h / 2 + 0.1, s * (b.d / 2 + 0.03));
       B(b.w * 0.7, 0.22, 0.06, sign, 0, b.h - 0.12, b.d / 2 + 0.05); // 옥상 아래 간판 띠
       B(b.w, 0.1, b.d, '#8a949d', 0, b.h + 0.05, 0);
