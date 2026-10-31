@@ -36,10 +36,12 @@ public final class MainStoryCampaign {
                     new Step("COMPLETE_WALKING_CHALLENGE", "자동차 매장까지 두 발 레이스", "server_position_checkpoints"),
                     new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),
                     new Step("COMPLETE_FIRST_RACE", "첫 레이스 정상 완주", "racing_results:NOT_DNF"),
+                    new Step("SAVE_FOR_FIRST_CAR", "첫 차값 일부 직접 벌기", "coin_transactions:IncomeSource (첫 레이스 이후)"),
                     new Step("RECEIVE_FIRST_VEHICLE", "첫 차 구매 또는 서버 인정 초급 차량", "coin_transactions:VEHICLE_MODEL_PURCHASE|main_story_reward_claims:FIRST_USED_CAR"),
                     new Step("CONSULT_REALTOR", "부동산 상담", "player_profiles.story"),
                     new Step("BUY_FIRST_HOME", "대출 끼고 첫 집 구매", "loans+coin_transactions:PROPERTY_BUY"),
                     new Step("REPAY_STORY_LOAN", "대출 한 번 상환", "coin_transactions:LOAN_REPAY"),
+                    new Step("SETTLE_UPKEEP", "집 · 차 유지비 내고 잔액 남기기", "upkeep_settlements:balance_after"),
                     new Step("BUILD_NPC_AFFECTION", "주민 부탁 완료", "npc_requests:done"),
                     new Step("TRY_TEAM_SPORT", "오리배 한 판", "duckboat_room_results|minigame_runs"))),
             new Act("ACT3", "3막 · 서울섬의 모든 삶을 경험하다", "콘텐츠 여권의 필수 칸을 모두 채운다", List.of(5, 6), "ACT2", false, List.of(
@@ -51,9 +53,9 @@ public final class MainStoryCampaign {
                     new Step("REGISTER_BUSINESS", "업종 선택과 사업자 등록", "business_profiles (예정)"),
                     new Step("WEEKLY_SETTLEMENTS", "주간 정산 3회", "business_settlements (예정)"))),
             new Act("ACT5", "5막 · 서울의 부자가 되다", "프리미엄 아파트 · 레이싱 최고 숙련 · 순자산 · 14개 활동일", List.of(), "ACT4", true, List.of(
-                    new Step("PREMIUM_APARTMENT", "프리미엄 아파트 보유", "owned_assets+property (예정)"),
-                    new Step("RACING_MASTERY", "레이싱 최고 숙련", "racing_xp (예정)"),
-                    new Step("NET_WORTH", "순자산 목표", "net_worth_snapshot (예정)"),
+                    new Step("PREMIUM_APARTMENT", "프리미엄 아파트 보유 · 연체 없음 · 유지비 정산", "property_parcels:APARTMENT+PENTHOUSE+upkeep_settlements"),
+                    new Step("RACING_MASTERY", "레이싱 최고 숙련 (kart Lv 50)", "player_game_xp:kart"),
+                    new Step("NET_WORTH", "순자산 목표", "NetWorthService (대출 차감)"),
                     new Step("ACTIVE_DAYS", "14개 활동일", "activity_days (예정)"))),
             new Act("FINALE", "피날레 · 서울에서 살아낸 나의 이야기", "개인 기록 기반 엔딩 애니메이션", List.of(), "ACT5", true, List.of(
                     new Step("ENDING_VIDEO", "엔딩 재생 또는 건너뛰기", "ending_snapshot (예정)"))));

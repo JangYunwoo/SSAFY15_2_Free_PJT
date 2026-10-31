@@ -164,11 +164,16 @@ public class GameXpService {
         return new Award(DUCKBOAT_ROOM, roomId.toString(), playerId, "duckboat", Outcome.COMPLETE, Math.max(8, 20 - 2 * (rank - 1)), null, null, seconds);
     }
 
-    /** 레이싱 (레이싱 경험치 점수 0~10 을 그대로 씀): 미완주 패배 1, 완주 6 + 점수, 1위 +4. */
+    /**
+     * 레이싱 (레이싱 경험치 점수 0~10 을 씀): 미완주 = 0 ({@code dnf}, 정상 완주만 숙련), 완주 14 + 점수×2, 1위 +4.
+     * 2번작업 5단계 레이싱 영구 숙련(kart Lv 50 = 6,860): 한 판 3분이면 분당 상한 9 로 판당 최대 27 이라 중위권 이상은 상한에 닿는다.
+     * 대기 · 로비 25% 를 빼면 시간당 약 390~405 → Lv 50 까지 정상 플레이 약 17~18시간, 대기가 짧은 숙련자는 약 14시간.
+     */
     public static Award racing(UUID raceId, UUID playerId, int points, Integer place, boolean finished, Double seconds) {
-        if (!finished) return new Award(RACING, raceId.toString(), playerId, RACING_GAME, Outcome.LOSS, 1, null, null, seconds);
+        if (!finished) return new Award(RACING, raceId.toString(), playerId, RACING_GAME, Outcome.LOSS, 0, "dnf", null, seconds);
         boolean win = place != null && place == 1;
-        return new Award(RACING, raceId.toString(), playerId, RACING_GAME, win ? Outcome.WIN : Outcome.COMPLETE, 6 + points + (win ? 4 : 0), null, null, seconds);
+        return new Award(RACING, raceId.toString(), playerId, RACING_GAME, win ? Outcome.WIN : Outcome.COMPLETE,
+                14 + 2 * Math.max(0, points) + (win ? 4 : 0), null, null, seconds);
     }
 
     // ------------------------------------------------------------------ 쌓기

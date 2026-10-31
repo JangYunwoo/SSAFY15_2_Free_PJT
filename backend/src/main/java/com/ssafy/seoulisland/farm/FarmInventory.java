@@ -68,9 +68,11 @@ public class FarmInventory {
     /** 냥을 준다. 0 이면 원장을 남기지 않는다. @return 받은 뒤 잔액 */
     public long credit(UUID p, long amount, String reason, UUID reasonId, UUID op) {
         if (amount == 0) return db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-        if (income != null && amount > 0 && "FARM_CROP_SELL".equals(reason))
-            income.record(p, com.ssafy.seoulisland.economy.IncomeSource.FARMING, amount, amount,
-                    com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, java.time.Instant.now());
+        // 시장 부스 판매도 수입 원장에 남긴다: 작물 = 농사, 생선 = 낚시 (2번작업 5단계)
+        com.ssafy.seoulisland.economy.IncomeSource source = "FARM_CROP_SELL".equals(reason) ? com.ssafy.seoulisland.economy.IncomeSource.FARMING
+                : "FISH_SALE".equals(reason) ? com.ssafy.seoulisland.economy.IncomeSource.FISHING : null;
+        if (income != null && amount > 0 && source != null)
+            income.record(p, source, amount, amount, com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, java.time.Instant.now());
         return coins(p, amount, reason, reasonId, op);
     }
 

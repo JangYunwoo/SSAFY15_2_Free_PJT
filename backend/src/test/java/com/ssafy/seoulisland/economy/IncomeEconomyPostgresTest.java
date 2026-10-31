@@ -28,6 +28,7 @@ class IncomeEconomyPostgresTest {
     @Autowired IncomeFatigue fatigue;
     @Autowired NetWorthService netWorth;
     @Autowired AdminIncomeService adminIncome;
+    @Autowired com.ssafy.seoulisland.farm.FarmInventory inventory;
 
     private UUID player(long coins) {
         UUID account = UUID.randomUUID(), id = UUID.randomUUID();
@@ -144,6 +145,17 @@ class IncomeEconomyPostgresTest {
 
     private static Map<String, Object> row(List<Map<String, Object>> rows, String key) {
         return rows.stream().filter(r -> r.get("key").equals(key)).findFirst().orElseThrow();
+    }
+
+    /** 2번작업 5단계: 시장 부스에서 판 작물 · 생선도 수입 원장에 남는다 (카지노 칩 환급은 수입이 아니다). */
+    @Test
+    void boothCropAndFishSalesAreRecordedAsIncome() {
+        UUID p = player(0);
+        inventory.credit(p, 300, "FISH_SALE", null, null);
+        inventory.credit(p, 200, "FARM_CROP_SELL", null, null);
+        inventory.credit(p, 900, "CASINO_CHIP_SELL", null, null);
+        assertThat(jdbc.queryForList("SELECT content_key FROM income_events WHERE player_id=? ORDER BY created_at, content_key", String.class, p))
+                .containsExactlyInAnyOrder("FISHING", "FARMING");
     }
 
     private UUID operation(UUID p, String type) {

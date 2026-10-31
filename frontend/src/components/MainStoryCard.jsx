@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useUi, toast } from '../game/ui.js';
-import { mainStory, farmingGuide } from '../game/mainStory.js';
+import { mainStory, farmingGuide, stepProgressView } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 import ContentPassport from './ContentPassport.jsx';
 
@@ -11,7 +11,8 @@ const GUIDE_LABEL = {
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', MEET_YUNA: '강남역으로 길 안내', TRY_MINIGAME: '미니게임 찾기',
   TRY_FISHING: '가까운 낚시터로 길 안내', TRY_FARMING: '농장섬 가는 길', FARM_HARVEST: '농장 빌딩 길 안내', SELL_AT_BOOTH: '농부의마켓 길 안내',
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
-  GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터', RECEIVE_FIRST_VEHICLE: '자동차 매장 길 안내',
+  GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터', SAVE_FOR_FIRST_CAR: '일거리 찾아보기', RECEIVE_FIRST_VEHICLE: '자동차 매장 길 안내',
+  SETTLE_UPKEEP: '이번 주 유지비 내기',
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
   FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
@@ -52,14 +53,24 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues().catch((e) => toast(e?.message || '단서를 조합하지 못했어요. 잠시 뒤 다시 해 주세요.'));
     if (['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.guideMainStoryJob?.('rubber_duck');
     if (snapshot.currentStep === 'COMPLETE_FIRST_RACE') return engine?.openRacingCenter?.();
-    if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
+    if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'SAVE_FOR_FIRST_CAR'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
+    if (snapshot.currentStep === 'SETTLE_UPKEEP') return payUpkeep();
     if (snapshot.currentStep === 'BUY_FIRST_HOME') return engine?.openRealty?.();
     if (snapshot.currentStep === 'CONSULT_REALTOR') return engine?.guideMainStoryJob?.('realtor');
     if (snapshot.currentStep === 'PLACE_FIRST_FURNITURE') return atHome ? engine?.homeEdit?.() : hasFurniture ? engine?.openHome?.() : engine?.guideMainStoryJob?.('furniture_shop');
     if (['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'].includes(snapshot.currentStep)) return engine?.openNpcNotebook?.();
   };
+  // 유지비는 이번 주에 한 번: 이미 냈으면 버튼 대신 진행률 안내만 (잔액이 모자라면 일거리로 더 벌고 다음 주에)
+  const payUpkeep = async () => {
+    try {
+      const paid = await mainStory.settleUpkeep();
+      void engine?.refreshWallet?.().catch(() => {});
+      toast(`이번 주 유지비 ${Number(paid?.total || 0).toLocaleString()}냥을 냈어요.`);
+    } catch (e) { toast(e?.message || '유지비를 내지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+  };
+  const progress = stepProgressView(snapshot);
   const paused = snapshot.status === 'PAUSED';
-  const actionable = !paused && !!GUIDE_LABEL[snapshot.currentStep];
+  const actionable = !paused && !!GUIDE_LABEL[snapshot.currentStep] && !(snapshot.currentStep === 'SETTLE_UPKEEP' && snapshot.stepProgress?.settled);
   const label = snapshot.currentStep === 'TRY_FISHING' && mainStory.fishCaught ? '노량진으로 길 안내'
     : snapshot.currentStep === 'PLACE_FIRST_FURNITURE' ? (atHome ? '가구 배치하기' : hasFurniture ? '우리 집 가기' : GUIDE_LABEL.PLACE_FIRST_FURNITURE) : GUIDE_LABEL[snapshot.currentStep];
   return <>
@@ -87,6 +98,11 @@ export default function MainStoryCard({ engine }) {
       <strong>{mission.title}</strong>
       <p>{mission.objective}</p>
       <small>{mission.reminder}</small>
+      {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
+        <span>{progress.label} <b>{progress.current} / {progress.target}냥</b></span>
+        <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}냥`} />
+        {progress.note && <small>{progress.note}</small>}
+      </div>}
     </section>
     {paused && <div className="tutorial-actions">
       <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>

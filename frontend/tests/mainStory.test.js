@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory, farmingGuide } from '../src/game/mainStory.js';
+import { MainStory, mainStory, farmingGuide, stepProgressView } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
@@ -402,8 +402,8 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
-    3: ['두 발 레이스', '면허 취득', '카트 첫 레이스 완주', '첫 차 마련 (매장 · 구매)'],
-    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '주민 부탁 완료', '오리배 한 판'],
+    3: ['두 발 레이스', '면허 취득', '카트 첫 레이스 완주', '첫 차값 직접 벌기', '첫 차 마련 (매장 · 구매)'],
+    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '주민 부탁 완료', '오리배 한 판'],
     5: ['레미 전달 부탁 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
@@ -620,4 +620,27 @@ test('required story runs on fixed Kimssafy lines without AI chat, AI 3D or the 
   }
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 5, currentStep: 'FULFILL_NPC_COMMISSION', completedSteps: [] };
   assert.match(mainStory.presentation().speech, /자유롭게/);
+});
+
+test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대로 보여 준다 (2번작업 5단계)', () => {
+  const saving = { ...snapshot, currentChapter: 3, currentStep: 'SAVE_FOR_FIRST_CAR', completedSteps: [{ stepCode: 'COMPLETE_FIRST_RACE' }],
+    stepProgress: { step: 'SAVE_FOR_FIRST_CAR', current: 1200, target: 2000, sources: null, sourcesTarget: null, bill: null, settled: false } };
+  assert.deepEqual(stepProgressView(saving), { label: '첫 레이스 뒤 순수입', current: '1,200', target: '2,000', ratio: 0.6, note: null });
+  mainStory.snapshot = saving;
+  assert.equal(mainStory.mission().title, '첫 차값 2,000냥 직접 벌기');
+  const upkeep = { ...snapshot, currentChapter: 4, currentStep: 'SETTLE_UPKEEP',
+    stepProgress: { step: 'SETTLE_UPKEEP', current: 500, target: 440, sources: null, sourcesTarget: null, bill: 140, settled: false } };
+  assert.equal(stepProgressView(upkeep).ratio, 1);
+  assert.equal(stepProgressView(upkeep).note, '이번 주 유지비 140냥');
+  // 다른 단계의 진행률 · 진행률 없는 단계는 그리지 않는다
+  assert.equal(stepProgressView({ ...upkeep, currentStep: 'BUILD_NPC_AFFECTION' }), null);
+  assert.equal(stepProgressView({ ...snapshot, currentStep: 'TRY_DELIVERY' }), null);
+});
+
+test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가지 않는다', () => {
+  mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE',
+    completedSteps: ['COMPLETE_WALKING_CHALLENGE', 'GET_DRIVING_LICENSE', 'COMPLETE_FIRST_RACE'].map((stepCode) => ({ stepCode })) };
+  assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
+    { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: false, active: true },
+  ]);
 });
