@@ -5,6 +5,9 @@ export const fishingApi = {
   cast: (spot = null) => call('POST', '/fishing/casts', spot, newKey()),
   claim: (castId) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/claim`, null, newKey()),
   inventory: () => call('GET', '/fishing/catches'),
+  collection: () => call('GET', '/fishing/collection'),
+  collectionDetail: (code) => call('GET', `/fishing/collection/${encodeURIComponent(code)}`),
+  flags: () => call('GET', '/fishing/flags'),
   sell: (fishId, key = newKey()) => call('POST', `/fishing/catches/${encodeURIComponent(fishId)}/sell`, null, key),
   sellAll: (key = newKey()) => call('POST', '/fishing/catches/sell-all', null, key),
 };
