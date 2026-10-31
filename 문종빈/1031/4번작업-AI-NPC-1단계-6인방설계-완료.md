@@ -1,6 +1,6 @@
 # AI NPC 6인방 — 서울 라이프스타일 에이전트 설계
 
-작성: 2026-10-31 · 담당: 문종빈 · 관련: `문종빈/1031/4번작업.md` (이 문서는 4번 작업 1단계 산출물), `docs/designs/npc-life-companion.md`, `docs/designs/local-llm-npc-architecture.md`
+작성: 2026-10-31 · 담당: 문종빈 · 관련: `문종빈/1031/4번작업-AI-NPC-진행중.md` (이 문서는 4번 작업 1단계 산출물), `docs/designs/npc-life-companion.md`, `docs/designs/local-llm-npc-architecture.md`
 
 ## 0. 한 줄 요약
 

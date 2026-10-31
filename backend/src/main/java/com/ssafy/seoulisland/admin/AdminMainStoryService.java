@@ -64,7 +64,7 @@ public class AdminMainStoryService {
      * 단계마다 몇 명 완료했고 직전 단계에서 몇 분 걸렸는지, 지금 어느 단계에 몇 명이 머물러 있는지.
      * 완료 기록과 현재 단계 코드는 이름이 다를 수 있어(ARRIVE_GWANGHWAMUN ↔ MEET_KIMSSAFY) 두 표로 따로 준다.
      * {@code segment}: all · new(가입 하루 안에 스토리 시작) · existing(그 밖).
-     * 장별 요약과 기준선 지표는 운영 목표({@link #TARGETS})와 함께 준다 (문종빈/1031/2번작업.md 1단계).
+     * 장별 요약과 기준선 지표는 운영 목표({@link #TARGETS})와 함께 준다 (문종빈/1031 2번 작업 1단계).
      */
     @Transactional(readOnly = true)
     public Map<String, Object> funnel(int days) {
