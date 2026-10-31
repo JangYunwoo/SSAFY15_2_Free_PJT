@@ -11,6 +11,7 @@ import { moderationLabel } from './moderationLabel.js';
 
 export const REASON_LABEL = { ABUSE: '🤬 욕설', SPAM: '🔁 도배', SCAM: '💸 사기', INAPPROPRIATE: '🖼️ 부적절한 그림/이름', OTHER: '❔ 기타',
   CHAT: '채팅', NAME: '이름', BEHAVIOR: '행동', CHEAT: '부정' };
+const CHANNEL_LABEL = { ISLAND: '섬 공개 채팅', HOME: '집 안 채팅', BATTLE: '배틀 채팅', UNKNOWN: '모름' };
 const STATUS_LABEL = { OPEN: '열림', RESOLVED: '조치함', DISMISSED: '기각', ALL: '전체' };
 const WHO_LABEL = { TARGET: '대상', REPORTER: '신고자', OTHER: '' };
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-');
@@ -151,6 +152,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         <dt>신고자</dt><dd>{r.reporterName}</dd>
         {ev.moderation && <><dt>자동 판정</dt><dd>{moderationLabel(ev.moderation)}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
+        {ev.channel && <><dt>채널</dt><dd>{CHANNEL_LABEL[ev.channel] || ev.channel}{ev.matchId ? <> · 경기 <code>{short(ev.matchId)}</code></> : null}</dd></>}
         <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>
       </dl>
