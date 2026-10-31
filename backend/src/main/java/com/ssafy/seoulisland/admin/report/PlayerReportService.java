@@ -168,6 +168,10 @@ public class PlayerReportService {
                 e.put("selectedNote", "SELECTED_NOT_IN_BUFFER");
             }
         }
+        // 채널 · 경기 번호: 클라이언트 값이 아니라 서버가 기록한 장소에서 (고른 줄 > 대상의 마지막 장소)
+        String channelPlace = e.get("selected") instanceof Map<?, ?> sel ? (String) sel.get("place") : targetPlace;
+        e.put("channel", channel(channelPlace));
+        e.put("matchId", channelPlace != null && channelPlace.startsWith("battle:") ? channelPlace.substring(7) : null);
         // 맥락은 남기고 제3자 신원은 안 남김: 대상 · 신고자 말고는 주민A, 주민B …
         Map<UUID, String> aliases = new HashMap<>();
         List<Map<String, Object>> ctx = new ArrayList<>();
@@ -202,6 +206,14 @@ public class PlayerReportService {
         m.put("place", l.place());
         m.put("text", l.text());
         return m;
+    }
+
+    /** 섬 공개 채팅(ISLAND) · 집 안(HOME) · 배틀(BATTLE) · 모름(UNKNOWN) */
+    static String channel(String place) {
+        if (place == null || place.isBlank()) return "UNKNOWN";
+        if (place.startsWith("battle:")) return "BATTLE";
+        if (place.startsWith("space:")) return "HOME";
+        return "ISLAND";
     }
 
     /** 0 → A, 25 → Z, 26 → AA */
