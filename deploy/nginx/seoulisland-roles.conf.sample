@@ -19,11 +19,24 @@
 # upstream seoulisland_arena   { server 127.0.0.1:8083; }   # arena (seoulisland-activate-role.sh arena 가 바꿈)
 # upstream seoulisland_racing  { server 127.0.0.1:8085; }   # racing (seoulisland-activate-role.sh racing 이 바꿈)
 
+# ---- 방 소유 색 고정 (http 컨텍스트, 1번 작업 "새로고침해도 원래 방으로") ----
+# 백엔드가 게임방 REST 응답마다 si_arena=<색> · si_racing=<색> 쿠키를 준다 (NodeAffinityFilter).
+# 쿠키 색 컨테이너로 먼저, 꺼졌거나(error) drain 중이라 새 방을 503 으로 거절하면 다른 색(backup)으로.
+# upstream arena_blue_first   { server 127.0.0.1:8083; server 127.0.0.1:8084 backup; }
+# upstream arena_green_first  { server 127.0.0.1:8084; server 127.0.0.1:8083 backup; }
+# upstream racing_blue_first  { server 127.0.0.1:8085; server 127.0.0.1:8086 backup; }
+# upstream racing_green_first { server 127.0.0.1:8086; server 127.0.0.1:8085 backup; }
+# map $cookie_si_arena  $seoulisland_arena_pinned  { blue arena_blue_first;  green arena_green_first;  default seoulisland_arena; }
+# map $cookie_si_racing $seoulisland_racing_pinned { blue racing_blue_first; green racing_green_first; default seoulisland_racing; }
+
 # ---- server { } 안 ----
 
 # arena REST: 축구 · 서바이벌(배틀로얄 포함) · 오리배
 location ~ ^/api/v1/(soccer|survival|duckboat)(/|$) {
-    proxy_pass http://seoulisland_arena;
+    proxy_pass http://$seoulisland_arena_pinned;
+    # 503 ROOMS_DRAINING 은 상태를 바꾸기 전에 거절하므로 POST 도 다른 색으로 넘겨도 안전
+    proxy_next_upstream error timeout http_502 http_503 non_idempotent;
+    proxy_next_upstream_tries 2;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -32,7 +45,10 @@ location ~ ^/api/v1/(soccer|survival|duckboat)(/|$) {
 
 # racing REST: 카트 방 · 레이싱 방 (리그 · F1 · 개인 기록 /api/v1/racing/* 나머지는 main)
 location ~ ^/api/v1/(kart-rooms|racing/rooms)(/|$) {
-    proxy_pass http://seoulisland_racing;
+    proxy_pass http://$seoulisland_racing_pinned;
+    # 503 ROOMS_DRAINING 은 상태를 바꾸기 전에 거절하므로 POST 도 다른 색으로 넘겨도 안전
+    proxy_next_upstream error timeout http_502 http_503 non_idempotent;
+    proxy_next_upstream_tries 2;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
