@@ -149,6 +149,8 @@ app:
   instance-color: ${APP_INSTANCE_COLOR:}
   # 서버 역할 (1번 작업). main | arena | racing, 쉼표로 여럿. 비우면 통합 모드(예전 그대로 · 즉시 롤백)
   roles: ${APP_ROLES:}
+  # 운영 화면 노드 목록 (1번 작업): main 이 물어볼 다른 노드 주소, 쉼표로 (예: http://127.0.0.1:8083,http://127.0.0.1:8084)
+  roles-peers: ${APP_ROLES_PEERS:}
   rooms:
     # drain(POST /api/internal/v1/drain 또는 종료 신호) 뒤 돌던 방을 기다리는 최대 시간. 지나면 "점검으로 판이 끝났어요" + 참가 보상
     drain-max: ${APP_ROOMS_DRAIN_MAX:10m}
