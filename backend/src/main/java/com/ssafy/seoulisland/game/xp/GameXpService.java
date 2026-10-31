@@ -95,6 +95,36 @@ public class GameXpService {
         this.events = events;
     }
 
+    /** 기능 플래그 (배포 · 롤백): 전체 끄기 · 게임별 끄기. 끄면 새 지급만 멈추고 쌓인 경험치 · 칭호 · 기록은 그대로다. */
+    private volatile boolean enabled = true;
+    private volatile java.util.Set<String> disabledGames = java.util.Set.of();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void flags(@org.springframework.beans.factory.annotation.Value("${app.game.xp.enabled:true}") boolean enabled,
+            @org.springframework.beans.factory.annotation.Value("${app.game.xp.disabled-games:}") String disabledGames) {
+        flags(enabled, java.util.Arrays.stream(disabledGames.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet()));
+    }
+
+    /** 운영 중 바꾸기 (관리자 · 테스트) */
+    public void flags(boolean enabled, java.util.Set<String> disabledGames) {
+        this.enabled = enabled;
+        this.disabledGames = java.util.Set.copyOf(disabledGames);
+    }
+
+    /** 이 게임에 지금 새 경험치를 주는가 */
+    public boolean granting(String gameId) {
+        return enabled && !disabledGames.contains(gameId);
+    }
+
+    public boolean enabled() {
+        return enabled;
+    }
+
+    public java.util.Set<String> disabledGames() {
+        return disabledGames;
+    }
+
     // ------------------------------------------------------------------ 게임별 기본 경험치
 
     /** 미니게임 ACCEPTED 판: 0점 = 패배 2, 아니면 8 + 점수 크기(최대 7) + 개인 최고 5. */
@@ -136,6 +166,10 @@ public class GameXpService {
         boolean seen = db.sql("SELECT EXISTS(SELECT 1 FROM game_xp_grants WHERE source_type=? AND source_id=? AND player_id=?)")
                 .params(a.sourceType(), a.sourceId(), a.playerId()).query(Boolean.class).single();
         if (seen) return unchanged(a.playerId(), gameId);
+        if (!granting(gameId)) {
+            XpChange now0 = unchanged(a.playerId(), gameId);
+            return new XpChange(gameId, 0, now0.xp(), now0.level(), now0.level(), now0.tier(), "disabled", false);
+        }
 
         int xp = Math.max(0, a.xp());
         String reason = a.reason();
