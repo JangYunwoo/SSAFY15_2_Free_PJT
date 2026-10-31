@@ -100,8 +100,7 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   const story = new MainStory({
     completeGwanghwamunTour: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'OPEN_MAP' }),
     mapOpened: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL' }),
-    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'FIRST_DOODLE' }),
-    firstDoodle: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'SUBWAY_RIDE' }),
+    localNpcTalked: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'SUBWAY_RIDE' }),
     subwayRide: async () => ({ ...snapshot, currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE' }),
   });
   story.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN' };
@@ -111,12 +110,10 @@ test('phase one moves straight from task to task without returning to Kimssafy',
   await story.mapOpened();
   assert.equal(story.get().currentStep, 'TALK_TO_LOCAL');
   await story.localNpcTalked();
-  assert.equal(story.get().currentStep, 'FIRST_DOODLE');
-  await story.firstDoodle('data:image/png;base64,iVBORw0KGgo=');
   assert.equal(story.get().currentStep, 'SUBWAY_RIDE');
   await story.subwayRide('cityhall', 'hongdae');
   assert.equal(story.get().currentStep, 'DISCOVER_FIRST_PLACE');
-  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'FIRST_DOODLE', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']) {
+  for (const currentStep of ['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']) {
     story.snapshot = { ...snapshot, currentChapter: 1, currentStep };
     assert.doesNotMatch(`${story.presentation().speech} ${story.mission().objective}`, /김싸피에게 돌아|다시 말을 걸어/);
   }
@@ -182,8 +179,8 @@ test('personal Kimssafy ignores shared speech and leave events and has no follow
   assert.match(engineSource, /dialog\.personalStorySession = dialog\.personalStory/);
   assert.match(engineSource, /personalGuide = !!dialog\?\.personalStorySession/);
   assert.match(engineSource, /!mainStory\.snapshot \|\| \(mainStory\.snapshot\.enabled/);
-  assert.match(engineSource, /mainStory\.snapshot\.currentStep !== 'TALK_WITH_AI_NPC'/);
-  assert.match(engineSource, /d\.talk\?\.def\.code === 'rangi'[\s\S]*mainStory\.refresh\(\)/);
+  // 김싸피 AI 대화는 필수 단계가 아니다: 어떤 단계도 AI 응답을 기다리지 않는다.
+  assert.doesNotMatch(engineSource, /TALK_WITH_AI_NPC/);
   assert.doesNotMatch(engineSource, /setKimssafyFollow|mainStoryFollowing|mainStory\.kimssafyFollow/);
 });
 
@@ -251,7 +248,7 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
 
 test('phase four ends with a guided duckboat run that allows solo or bot play', () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 4, currentStep: 'TRY_TEAM_SPORT',
-    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'PLACE_FIRST_FURNITURE', 'REPAY_STORY_LOAN', 'TALK_WITH_AI_NPC', 'BUILD_NPC_AFFECTION'].map((stepCode) => ({ stepCode })),
+    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'PLACE_FIRST_FURNITURE', 'REPAY_STORY_LOAN', 'BUILD_NPC_AFFECTION'].map((stepCode) => ({ stepCode })),
     phases: [{ chapter: 4, title: '서울 정착', status: 'ACTIVE' }] };
 
   const mission = mainStory.mission();
@@ -404,11 +401,11 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '레미 벽 낙서', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매'],
     3: ['두 발 레이스', '자동차 직접 그리기', '자동차 장착', '면허 취득', '카트 첫 레이스 완주', '자동차 매장에서 선물 받기'],
-    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '김싸피와 대화', '주민 부탁 완료', '오리배 한 판'],
-    5: ['AI 3D 변환', '작품 직접 사용', '창작 의뢰 완료'],
+    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '주민 부탁 완료', '오리배 한 판'],
+    5: ['레미 전달 부탁 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
@@ -448,11 +445,11 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'TALK_WITH_AI_NPC',
+  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'BUILD_NPC_AFFECTION',
     completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'REPAY_STORY_LOAN' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
     { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
-    { done: false, active: true }, { done: false, active: false }, { done: false, active: false },
+    { done: false, active: true }, { done: false, active: false },
   ]);
 });
 
@@ -605,4 +602,19 @@ test('chapter two farming stops after planting and watering', () => {
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
   assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
   assert.match(engineSource, /kind === 'market_booth'[\s\S]*it\.kind === 'marketBooth'/);
+});
+
+// Value: protects=AI-free required story (2번작업 2단계); fails_when=a removed AI/doodle step returns to the checklist or the copy asks for AI chat/3D; why_new=TALK_WITH_AI_NPC, AI_3D_TRANSFORM, USE_CREATION, FIRST_DOODLE were removed; seam=none; no_claim=server transitions (MainStorySixPhasePostgresTest)
+test('required story runs on fixed Kimssafy lines without AI chat, AI 3D or the wall doodle', () => {
+  const removed = ['FIRST_DOODLE', 'TALK_WITH_AI_NPC', 'AI_3D_TRANSFORM', 'USE_CREATION'];
+  for (const [chapter, currentStep] of [[1, 'TALK_TO_LOCAL'], [4, 'BUILD_NPC_AFFECTION'], [5, 'FULFILL_NPC_COMMISSION']]) {
+    mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: chapter, currentStep, completedSteps: [] };
+    const mission = mainStory.mission();
+    const view = mainStory.presentation();
+    assert.ok(view.speech, currentStep);
+    assert.doesNotMatch(`${view.speech} ${mission.objective}`, /입력칸|직접 질문|AI 3D|낙서/);
+    for (const code of removed) assert.ok(!mission.checklist.some((task) => task.code === code), `${currentStep} lists ${code}`);
+  }
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 5, currentStep: 'FULFILL_NPC_COMMISSION', completedSteps: [] };
+  assert.match(mainStory.presentation().speech, /자유롭게/);
 });
