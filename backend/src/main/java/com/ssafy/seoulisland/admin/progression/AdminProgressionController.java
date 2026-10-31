@@ -35,13 +35,25 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 public class AdminProgressionController {
     private final AdminGuard admins;
     private final AdminProgressionService service;
+    private final ProgressionBackfill backfill;
 
-    public AdminProgressionController(AdminGuard admins, AdminProgressionService service) {
+    public AdminProgressionController(AdminGuard admins, AdminProgressionService service, ProgressionBackfill backfill) {
         this.admins = admins;
         this.service = service;
+        this.backfill = backfill;
     }
 
     public record Reason(String reason) {
+    }
+
+    public record Backfill(String source, Boolean dryRun, String reason) {
+    }
+
+    /** 기존 사용자 이전 (8단계): POST /backfill {source: BATTLE|KART_ROOM, dryRun(기본 true), reason} */
+    @PostMapping("/backfill")
+    Map<String, Object> backfill(@CurrentPlayer PlayerPrincipal me, @RequestBody Backfill body) {
+        admins.require(me.accountId());
+        return backfill.run(me.playerId(), body.source(), body.dryRun() == null || body.dryRun(), body.reason());
     }
 
     public record Adjust(String gameId, int delta, String reason) {
