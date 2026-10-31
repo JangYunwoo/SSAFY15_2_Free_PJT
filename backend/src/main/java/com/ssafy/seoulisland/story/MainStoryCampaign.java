@@ -54,8 +54,8 @@ public final class MainStoryCampaign {
                     new Step("WEEKLY_SETTLEMENTS", "한 업종에서 주간 정산 3회 · 흑자 2회", "business_settlements"))),
             new Act("ACT5", "5막 · 서울의 부자가 되다", "자산 · 숙련 · 사업 · 콘텐츠 경험을 한 번에 확인한다 (FinaleService)", List.of(), "ACT4", false, List.of(
                     new Step("PREMIUM_APARTMENT", "프리미엄 아파트 보유 · 연체 없음 · 유지비 정산", "property_parcels:APARTMENT+PENTHOUSE+upkeep_settlements"),
-                    new Step("RACING_MASTERY", "레이싱 최고 숙련 (kart Lv 50)", "player_game_xp:kart"),
-                    new Step("GAME_MASTERY", "모든 게임 최고 숙련 (Lv 50)", "player_game_xp"),
+                    new Step("RACING_MASTERY", "레이싱 숙련 (kart Lv 15)", "player_game_xp:kart"),
+                    new Step("GAME_MASTERY", "모든 게임 숙련 (Lv 15)", "player_game_xp"),
                     new Step("BUSINESS", "사업 정산 3회 · 흑자 2회", "business_settlements"),
                     new Step("PASSPORT", "콘텐츠 여권 필수 칸 전부", "player_passport_entries"),
                     new Step("BATTLE_ROYALE", "배틀로얄 정상 경기 5회 · 상위권 1회", "battle_results|battle_practice_results"),

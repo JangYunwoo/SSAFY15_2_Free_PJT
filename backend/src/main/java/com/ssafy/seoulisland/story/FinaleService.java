@@ -85,11 +85,11 @@ public class FinaleService {
                         : !apt.noOverdueLoan() ? "만기가 지난 대출을 먼저 갚아 주세요."
                         : !apt.upkeepSettled() ? "아파트를 가진 채로 이번 주 유지비를 한 번 내 주세요." : null));
         var racing = goals.racingMastery();
-        c.add(new Condition("RACING_MASTERY", "레이싱 최고 숙련", racing.met(), racing.level(), racing.maxLevel(), "Lv",
+        c.add(new Condition("RACING_MASTERY", "레이싱 숙련", racing.met(), racing.level(), racing.maxLevel(), "Lv",
                 racing.met() ? null : "레이스를 정상 완주해 레이싱 숙련을 Lv " + racing.maxLevel() + "까지 올려 주세요."));
         var games = goals.gameMasteries();
         String nextGame = games.games().stream().filter(g -> !g.met()).map(LongGoalService.GameLevel::title).findFirst().orElse(null);
-        c.add(new Condition("GAME_MASTERY", "모든 게임 최고 숙련", games.met(), games.maxed(), games.total(), "개",
+        c.add(new Condition("GAME_MASTERY", "모든 게임 숙련", games.met(), games.maxed(), games.total(), "개",
                 games.met() ? null : "게임마다 숙련을 Lv " + games.targetLevel() + "까지 올려 주세요. 다음: " + nextGame
                         + " (" + games.maxed() + "/" + games.total() + ")"));
         var biz = goals.business();
