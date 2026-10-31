@@ -517,9 +517,16 @@ public class BlackjackService {
     }
 
     /** Timeouts continue on the server even when all game windows are closed. */
+
+    /** 카지노 판 진행(DB)은 main 노드에서만. arena · racing 노드는 건너뜀. new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     @Scheduled(fixedDelay = 1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick() {
-        if (!enabled) return;
+        if (!enabled || (mainJobGate != null && !mainJobGate.enabled())) return; // DB 판 진행은 main 노드만 (1번 작업)
         List<UUID> due = db.sql("""
                 SELECT room_id FROM casino_blackjack_rounds
                 WHERE phase IN ('BETTING','PLAYING') AND deadline_at<=now()
