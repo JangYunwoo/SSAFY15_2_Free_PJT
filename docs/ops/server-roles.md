@@ -51,6 +51,15 @@
 
 운영 확인: `SELECT objid, pid FROM pg_locks WHERE locktype = 'advisory';` 작업이 도는 동안만 보인다.
 
+## 2-1. tick hot path 격리 (4단계)
+
+- 끝난 판 결과 저장 · 보상(DB)은 tick 스레드가 아니라 `RoomRuntime` 의 `room-results` 실행기(2 스레드)에서 돈다.
+  `RoomGame.resultPending` 이 true 인 판만 걸고, 걸려 있는 동안 같은 판을 다시 걸지 않는다. 실패하면 다음 tick 에 다시 (멱등 키 그대로).
+  종료 때 남은 결과 저장을 30초까지 기다린다 (배포 · 재시작 중 확정 결과 유실 방지). 배틀로얄은 원래 `battle-persistence` 실행기.
+- `TickDbGuard`: `game-tick-*` 스레드에서 DB 연결을 빌리면 `APP_REALTIME_TICK_DB_GUARD` 에 따라
+  `warn`(운영 기본: 로그 1분 1회 + 지표 `realtime.tick.db_access`) · `fail`(테스트 기본: 예외) · `off`.
+  운영 확인: `/actuator/metrics/realtime.tick.db_access` 가 0 이어야 한다.
+
 ## 3. 운영 이벤트 전달 (6단계)
 
 강퇴 · 게임 금지 · 채팅 금지 · 점검 · 공지는 **DB 가 정본**이고 노드마다 주기적으로 다시 읽는다 — 알림을 놓쳐도 최종 상태가 맞는다.
@@ -65,6 +74,9 @@
 - nginx 견본: [`deploy/nginx/seoulisland-roles.conf.sample`](../../deploy/nginx/seoulisland-roles.conf.sample)
 - 포트 (127.0.0.1 만): main 8081/8082 · arena 8083/8084 · racing 8085/8086 (blue/green)
 - 색 고정 소켓 `/ws/<색>/<게임>/` 은 게임 이름으로 역할을, 색으로 포트를 고른다. WebSocket upgrade · 3600초 timeout 은 공통 snippet.
+- 운영 화면: 관리자 → 운영 상태 → "서버 노드 · 방 소유" (`GET /api/v1/admin/ops/nodes`). main 이 `APP_ROLES_PEERS`
+  (예: `http://127.0.0.1:8083,http://127.0.0.1:8084,http://127.0.0.1:8085,http://127.0.0.1:8086`) 의 drain 상태를 1초 안에 모아
+  노드마다 역할 · 색 · drain · 게임별 방 수 · 소유한 방 번호를 보여 준다. 꺼진 색은 "응답 없음".
 - 노드별 확인: `curl -s 127.0.0.1:<포트>/actuator/health/readiness` · `/actuator/health/role` (상세는 관리자) ·
   기동 로그 `event=app_roles roles=<역할>` · 모든 지표에 `role` 태그 (`management.metrics.tags.role`).
 
@@ -118,4 +130,4 @@ EC2 4 vCPU · 16GB. PostgreSQL · nginx · LiveKit · 배포 작업(이미지 �
 - [ ] arena · racing 각각 컨테이너 종료 · CPU 100% · 긴 GC 장애 주입과 다른 노드 tick p99 변화 측정 (기준 20ms 미만)
 - [ ] 노드별 배포 · drain · 직전 이미지 롤백 · 통합 모드 롤백 리허설
 - [ ] 분리 전후 같은 조건 부하 비교와 합격 기준 (섬 tick p99 < 150ms, 게임 tick p99 < 75ms, API p95 < 1s …)
-- [ ] 운영 대시보드에 노드별 지표 · 방 소유 상태 패널
+- [x] 운영 대시보드에 노드별 역할 · 방 소유 상태 패널 (EC2 에서 `APP_ROLES_PEERS` 설정 후 확인 필요)

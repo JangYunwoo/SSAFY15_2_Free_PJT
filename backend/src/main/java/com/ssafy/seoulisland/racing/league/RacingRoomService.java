@@ -333,6 +333,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         }
 
         @Override public void tick(RacingRoomMatch r, long now) { r.tick(now); }
+        @Override public boolean resultPending(RacingRoomMatch r) { return "finished".equals(r.phase) && !r.settled; }
         @Override public void result(RacingRoomMatch r) { if ("finished".equals(r.phase) && !r.settled) settle(r); }
         @Override public Object snapshot(RacingRoomMatch r, UUID player, long now) { return Map.of("t", "room", "room", r.view(player, now)); }
 

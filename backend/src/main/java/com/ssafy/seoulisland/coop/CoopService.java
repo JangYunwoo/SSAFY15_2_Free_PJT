@@ -53,6 +53,13 @@ public class CoopService implements IslandListener {
     private final Island island;
     private final CoopRewards rewards;
     private final CoopSites sites;
+    /** 공통 숙련 경험치 (없으면 건너뜀) */
+    private CoopXp xp;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void coopXp(CoopXp xp) {
+        this.xp = xp;
+    }
 
     public CoopService(CoopSettings settings, Island island, CoopRewards rewards, CoopSites sites) {
         this.settings = settings;
@@ -278,6 +285,16 @@ public class CoopService implements IslandListener {
 
     /** 판 잠금 밖에서 DB 지급 · 완공도 반영. 실패하면 PENDING 으로 남아 다음 정리 때 같은 키로 다시 시도 */
     void settle(CoopSession s) {
+        if (xp != null) {
+            for (CoopSession.Result r : s.xpPending()) {
+                try {
+                    xp.grant(CoopXp.award(s.id, r.playerId(), s.outcome(), r.left(), r.score(), s.playedSeconds(r.playerId())));
+                    s.xpDone(r.playerId());
+                } catch (RuntimeException e) {
+                    log.warn("협동 경험치 실패 (다시 시도함): session={} player={} {}", s.id, r.playerId(), e.getMessage());
+                }
+            }
+        }
         for (CoopSession.Result r : s.unpaid()) {
             try {
                 CoopRewards.Paid paid = rewards.pay(s.id, r.playerId(), r.amount());

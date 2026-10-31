@@ -97,6 +97,10 @@ public final class RoomHub<R> implements RoomDrain.Part {
     private final long reconnectMs;
     /** 기본: 부른 스레드에서 바로 보냄 (서비스를 직접 만드는 테스트). 스프링에서는 {@link RoomRuntime} 의 보내기 풀 */
     private Executor sender = Runnable::run;
+    /** 결과 저장 실행기. 기본(직접 만든 테스트)은 tick 안에서 바로. 스프링에서는 {@link RoomRuntime} 의 결과 풀 */
+    private Executor results;
+    /** 결과 저장이 실행기에 걸려 있는 방 (같은 판을 두 번 걸지 않게) */
+    private final java.util.Set<R> settling = ConcurrentHashMap.newKeySet();
     private RealtimeMeters.Tick tickMeter = RealtimeMeters.Tick.NOOP;
     private RealtimeMeters.Channel net = RealtimeMeters.Channel.NOOP;
     private Counter errors;
@@ -115,6 +119,7 @@ public final class RoomHub<R> implements RoomDrain.Part {
     /** 스프링: 보내기 실행기 + 지표 */
     public void bind(RoomRuntime runtime) {
         this.sender = runtime.sender();
+        this.results = runtime.results();
         RealtimeMeters meters = runtime.meters();
         if (meters != null) {
             this.tickMeter = meters.tick(spec.game(), spec.periodMs(), false);
@@ -137,6 +142,11 @@ public final class RoomHub<R> implements RoomDrain.Part {
     /** 테스트: 보내기 실행기 바꾸기 */
     void sendWith(Executor executor) {
         this.sender = executor;
+    }
+
+    /** 테스트: 결과 저장 실행기 바꾸기 */
+    void resultsWith(Executor executor) {
+        this.results = executor;
     }
 
     /** 테스트: 시계 바꾸기 (다시 붙기 시간) */
@@ -331,9 +341,34 @@ public final class RoomHub<R> implements RoomDrain.Part {
         }
     }
 
+    /** 끝난 판 결과: 결과 실행기가 있으면 tick 밖에서, 없으면 예전처럼 여기서 */
+    private void settle(R r) {
+        if (results == null) {
+            game.result(r);
+            return;
+        }
+        if (!game.resultPending(r) || !settling.add(r)) {
+            return;
+        }
+        try {
+            results.execute(() -> {
+                try {
+                    game.result(r);
+                } catch (RuntimeException e) {
+                    failed(r, e, clock.getAsLong());
+                } finally {
+                    settling.remove(r);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            settling.remove(r); // 종료 중: 다음 tick 에 다시 (실행기가 닫혔으면 아래에서 바로)
+            game.result(r);
+        }
+    }
+
     private void tickRoom(R r, long now) {
         game.tick(r, now);
-        game.result(r);
+        settle(r);
         if (spec.leftReason() != null) {
             for (Conn<R> c : conns(r)) {
                 boolean member;
@@ -427,6 +462,11 @@ public final class RoomHub<R> implements RoomDrain.Part {
     @Override
     public int activeRooms() {
         return rooms.size();
+    }
+
+    @Override
+    public List<UUID> roomIds() {
+        return List.copyOf(rooms.keySet());
     }
 
     /** 남은 방을 모두 이유와 함께 닫고, 아직 참가 중인 사람마다 보상 (멱등은 rewarder 가) */
