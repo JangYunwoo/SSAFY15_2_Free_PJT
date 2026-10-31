@@ -704,30 +704,32 @@ const B = {
   // ── 성동구: 성수동 카페거리 (스트리트 스냅) ──
   seongsu({ M, col, colC, sign, marker, mini, add, l }, L) {
     // 빨간 벽돌 공장을 고친 카페·팝업 가게 — 옷가게(shops.js)과 같은 벽돌·검은 철골·크림 간판 (shopFront.js SEONGSU)
-    //  세 건물은 틈 없이 붙여서 동쪽 끝을 옷가게 서쪽 벽(아래 벽판 반폭 2.35)에 맞붙임 → 서쪽 · 옷가게 동쪽 빈 자리엔 동백 덤불
-    const S = SEONGSU, s = l.scale || 1, B = L.boutique;
-    const E = (B.x - 2.35 - l.x) / s, BW = 1.8, cx = E - BW * 1.5; // 동쪽 끝 · 건물 폭 · 가운데 건물(POP-UP) x
+    //  세 건물은 틈 없이 붙이고, 옷가게 서쪽 벽(아래 벽판 반폭 2.35)과는 GAP 만큼 띄움 · 뒷벽은 옷가게 뒷벽(깊이 3.4)과 한 줄
+    const S = SEONGSU, s = l.scale || 1, B = L.boutique, GAP = 0.7; // 옷가게와 사이 (섬 칸)
+    const E = (B.x - 2.35 - GAP - l.x) / s, BW = 1.8, cx = E - BW * 1.5; // 동쪽 끝 · 건물 폭 · 가운데 건물(POP-UP) x
+    const zc = (B.z - 1.7 - l.z) / s + 0.7, zf = zc + 0.7; // 건물 가운데 · 앞면 z (깊이 1.4)
     for (const [x, w, h, name] of [[cx - BW, BW, 2.1, '카페'], [cx, BW, 2.1, 'POP-UP'], [cx + BW, BW, 2.1, '편집숍']]) { // 세 건물 같은 크기
-      M.box(w, h, 1.4, S.brick, x, h / 2, -1.0);
-      M.box(w + 0.04, 0.4, 1.44, S.brickDk, x, 0.2, -1.0); // 아래 벽판
-      brickCourses(M, { x, z: -1.0, w, d: 1.4, y0: 0.4, y1: h });
-      M.box(w + 0.1, 0.1, 1.5, S.steel, x, h + 0.05, -1.0); // 옥상 철골 테
-      M.box(w * 0.7 + 0.1, 0.9, 0.05, S.steel, x, 0.7, -0.3); // 철골 창틀
-      M.pane(w * 0.7, 0.8, 0.04, S.glass, x, 0.7, -0.27);
-      M.box(w * 0.7 + 0.1, 0.05, 0.3, S.steel, x, 1.2, -0.17); // 창 위 철판 차양
+      M.box(w, h, 1.4, S.brick, x, h / 2, zc);
+      M.box(w + 0.04, 0.4, 1.44, S.brickDk, x, 0.2, zc); // 아래 벽판
+      brickCourses(M, { x, z: zc, w, d: 1.4, y0: 0.4, y1: h });
+      M.box(w + 0.1, 0.1, 1.5, S.steel, x, h + 0.05, zc); // 옥상 철골 테
+      M.box(w * 0.7 + 0.1, 0.9, 0.05, S.steel, x, 0.7, zf); // 철골 창틀
+      M.pane(w * 0.7, 0.8, 0.04, S.glass, x, 0.7, zf + 0.03);
+      M.box(w * 0.7 + 0.1, 0.05, 0.3, S.steel, x, 1.2, zf + 0.13); // 창 위 철판 차양
       const sw = Math.min(1.4, w - 0.1);
-      M.box(sw + 0.08, 0.38, 0.04, S.steel, x, h - 0.35, -0.29);
+      M.box(sw + 0.08, 0.38, 0.04, S.steel, x, h - 0.35, zf + 0.01);
       const sg = new THREE.Mesh(rbox(sw, 0.3, 0.05), toonMat({ map: signTexture(name, { w: 64, h: 14, size: 10, bg: S.cream, fg: S.brick }) }));
-      sg.position.set(x, h - 0.35, -0.25); add(sg);
+      sg.position.set(x, h - 0.35, zf + 0.05); add(sg);
     }
-    col(cx - BW * 1.5 - 0.05, E, -1.75, -0.3);
-    // 앞마당: 풀과 보도블럭 경계(부지 남쪽 끝)에 풀숲 · 가운데는 비워서 도로 쪽으로 돌 징검다리 · 양옆 빈 자리에 동백 덤불 둘씩
+    col(cx - BW * 1.5 - 0.05, E, zc - 0.75, zf);
+    // 앞마당: 풀과 보도블럭 경계(부지 남쪽 끝)에 풀숲 · 가운데는 비워서 도로 쪽으로 돌 징검다리
+    //  양옆(카페 서쪽 · 옷가게 동쪽) 풀과 보도블럭 경계는 큰 동백 덤불 셋씩으로 가림
     const front = l.hd / s, west = -l.hw / s, bush = [], shrub = [];
     borderShrubs(col, shrub, west + 0.1, cx - 0.55, front, 0.34);
     borderShrubs(col, shrub, cx + 0.55, E, front, 0.34);
     steppingStones(M, [[cx - 0.1, front + 0.3, 0.25], [cx + 0.12, front + 0.85, 0.27], [cx - 0.08, front + 1.4, 0.24], [cx + 0.1, front + 1.95, 0.26]]);
-    const bx = (cx - BW * 1.5 + west) / 2, ex = (B.x + 2.35 + 1.25 - l.x) / s, ez = (B.z - l.z) / s; // 서쪽 빈 자리 가운데 · 옷가게 동쪽 (문 앞 카트 옆)
-    [[bx, -0.35], [bx, 0.6], [ex, ez - 0.1], [ex, ez + 0.75]].forEach(([x, z], i) => camelliaBush(M, colC, bush, x, z, 0.3, i + 1));
+    const ex = (B.x + B.hw - l.x) / s; // 옷가게 부지 동쪽 끝 (보도블럭 경계)
+    for (const [x, sd] of [[west + 0.05, 1], [ex + 0.2, 4]]) [[-1.05, 0.42], [-0.05, 0.44], [0.95, 0.42]].forEach(([z, k], i) => camelliaBush(M, colC, bush, x, z, k, sd + i));
     leafMesh(add, bush, 'bush', 0.86); leafMesh(add, shrub, 'hedge');
     marker(cx, 2.1, 0.9);
     mini('fashion', '성수동 스트리트 스냅', cx, 1.1, cx, 1.7, 1.5);
