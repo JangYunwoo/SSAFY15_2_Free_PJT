@@ -89,6 +89,8 @@ public final class GameCatalog {
         solo("garden", "서울식물원 물 주기", ContentTier.C, 3, 30, 40);
         solo("stairs", "63빌딩 무한의 계단", ContentTier.C, 3, 10, 240);
         GAMES.put("construction", new Game("construction", "서울아레나 싱글 건설", ContentTier.A, 450, true, 20, 0, 450));
+        // 협동 건설(멀티): 숙련 · 시즌 표에만 (티켓 없음, CoopXp 가 서버 판 결과로 쌓음)
+        GAMES.put("coopbuild", new Game("coopbuild", "서울아레나 협동 건설", ContentTier.A, 0, false, 0, 0, 0));
         GAMES.put("survival", new Game("survival", "그림 총 서바이벌", ContentTier.A, 0, false, 0, 0, 0));
         GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", ContentTier.A, 0, false, 0, 0, 0));
     }

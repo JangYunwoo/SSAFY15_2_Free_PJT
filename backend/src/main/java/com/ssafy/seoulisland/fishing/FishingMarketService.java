@@ -27,6 +27,13 @@ public class FishingMarketService {
     private final BusinessOperations operations;
     private final Island island;
     private final DailyFishSaleCap saleCap;
+    /** 공통 숙련 경험치 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp) {
+        this.gameXp = gameXp;
+    }
 
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap) {
         this.db = db;
@@ -92,6 +99,7 @@ public class FishingMarketService {
                     """).params(castId, player).update();
             if (changed != 1) throw new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요.");
             Catch fish = owned(player, castId);
+            if (gameXp != null) gameXp.grant(FishingXp.caught(castId, player, fish.lengthCm(), fish.basePrice()));
             return Map.of("id", fish.id(), "speciesCode", fish.code(), "name", fish.name(),
                     "lengthCm", fish.lengthCm(), "color", fish.color(),
                     "salePrice", FishPricing.price(fish.basePrice(), fish.lengthCm(), fish.divisor()));
