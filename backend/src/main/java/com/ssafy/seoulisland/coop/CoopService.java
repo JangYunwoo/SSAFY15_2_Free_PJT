@@ -285,6 +285,15 @@ public class CoopService implements IslandListener {
 
     /** 판 잠금 밖에서 DB 지급 · 완공도 반영. 실패하면 PENDING 으로 남아 다음 정리 때 같은 키로 다시 시도 */
     void settle(CoopSession s) {
+        List<CoopSession.Result> ledger = s.ledgerPending();
+        if (!ledger.isEmpty()) {
+            try {
+                rewards.record(s.id, s.site.id(), s.outcome().name(), ledger, s::playedSeconds);
+                s.ledgerDone();
+            } catch (RuntimeException e) {
+                log.warn("협동 기여 원장 실패 (다시 시도함): session={} {}", s.id, e.getMessage());
+            }
+        }
         if (xp != null) {
             for (CoopSession.Result r : s.xpPending()) {
                 try {

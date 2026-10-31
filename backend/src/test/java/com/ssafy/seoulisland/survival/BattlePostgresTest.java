@@ -43,6 +43,26 @@ class BattlePostgresTest {
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("finished");
         assertThatThrownBy(()->store.startedSnapshot(BattleStore.startOf(r))).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void resultsKeepLeftAndIdleSignalsForStoryCredit(){
+        BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));var fighters=new ArrayList<>(r.players.values());
+        for(var p:fighters)p.placement=2;fighters.get(0).placement=1;fighters.get(0).damage=40;fighters.get(1).left=true;fighters.get(2).telemetry.armed(3,"rifle");
+        r.phase="finished";store.finishedSnapshot(BattleStore.resultOf(r));
+        assertThat(sql.queryForObject("SELECT engaged FROM battle_results WHERE match_id=? AND player_id=?",Boolean.class,r.id,fighters.get(0).id)).isTrue();
+        assertThat(sql.queryForObject("SELECT left_match FROM battle_results WHERE match_id=? AND player_id=?",Boolean.class,r.id,fighters.get(1).id)).isTrue();
+        assertThat(sql.queryForObject("SELECT engaged FROM battle_results WHERE match_id=? AND player_id=?",Boolean.class,r.id,fighters.get(2).id)).isTrue();
+        assertThat(sql.queryForObject("SELECT engaged FROM battle_results WHERE match_id=? AND player_id=?",Boolean.class,r.id,fighters.get(3).id)).isFalse();
+    }
+    @Test void practiceMatchesStoreOnlyTheHumanOnceWithoutXp(){
+        UUID me=player();BattleMatch r=new BattleMatch(0,new Random(2));r.difficulty="hard";r.join(me,"p",mapper.readTree("{}"),null,0);r.addPracticeBots(0);
+        assertThatThrownBy(()->BattleStore.resultOf(r)).isInstanceOf(IllegalArgumentException.class);
+        r.players.get(me).placement=3;r.players.get(me).kills=1;r.players.get(me).damage=55;
+        BattleStore.PracticeResult result=BattleStore.practiceResultOf(r);
+        assertThat(result.rows()).singleElement().extracting(BattleStore.Row::playerId).isEqualTo(me);
+        store.practiceFinished(result);store.practiceFinished(result);
+        assertThat(sql.queryForObject("SELECT count(*) FROM battle_practice_results WHERE player_id=?",Integer.class,me)).isOne();
+        assertThat(sql.queryForObject("SELECT difficulty||':'||participants||':'||placement||':'||engaged FROM battle_practice_results WHERE player_id=?",String.class,me)).isEqualTo("hard:8:3:true");
+        assertThat(sql.queryForObject("SELECT count(*) FROM battle_results WHERE player_id=?",Integer.class,me)).isZero();
+    }
     @Test void failedResultTransactionRollsBackEveryParticipant(){
         BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));var last=new ArrayList<>(r.players.values()).getLast();sql.update("DELETE FROM players WHERE id=?",last.id);
         for(var p:r.players.values())p.placement=1;

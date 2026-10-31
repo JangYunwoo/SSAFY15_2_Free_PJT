@@ -3187,6 +3187,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (playedGames.owner !== save.playerId) await loadPlayedGames();
       target = storyMinigamePick();
       if (!target) { toggleMap(); toast('아직 안 해 본 카메라 미니게임을 지도의 노란 별 ⭐ 에서 찾아 주세요 (흐린 별은 이미 해 본 게임)'); return; }
+    } else if (kind?.startsWith('game:')) {
+      // 콘텐츠 여권 다음 목표: 그 게임 입구 (입구가 지도에만 있으면 아래에서 지도를 연다)
+      target = world.interactables.find((it) => it.kind === 'minigame' && it.game === kind.slice(5));
     } else if (kind === 'duckboat') {
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'duckboat');
     } else if (kind === 'rubber_duck') {
@@ -3225,7 +3228,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'bank');
     }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
-    const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' ? minigameName(target)
+    const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' || kind?.startsWith('game:') ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'

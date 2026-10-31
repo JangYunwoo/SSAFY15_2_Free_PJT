@@ -12,10 +12,17 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class BattleStore {
     public record Start(UUID id,String ruleVersion) {}
-    /** left = 경기 중에 나간 참가자 (공통 경험치 0) */
-    public record Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left) {
+    /** left = 경기 중에 나간 참가자 (공통 경험치 0), engaged = 총을 줍거나 쏘거나 피해를 줌 (잠수 아님 · 스토리 여권 판정) */
+    public record Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left,boolean engaged) {
+        public Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left){this(playerId,placement,kills,damage,survived,left,true);}
         public Row(UUID playerId,int placement,int kills,long damage,double survived){this(playerId,placement,kills,damage,survived,false);}
     }
+    /** 봇 연습 경기의 사람 결과 (경험치 · 냥 없음, 스토리 판정용). participants = 봇 포함 */
+    public record PracticeResult(UUID id,String difficulty,int participants,List<Row> rows) {
+        public PracticeResult { rows=List.copyOf(rows); }
+    }
+    static boolean engaged(BattleMatch.Fighter p){return p.telemetry.firstWeaponAt!=null||p.telemetry.shotsFired>0||p.damage>0||p.kills>0;}
+    static Row rowOf(BattleMatch.Fighter p){return new Row(p.id,Math.max(1,p.placement),p.kills,Math.round(p.damage),p.survived,p.left,engaged(p));}
     public record Result(UUID id,List<Row> rows) {
         public Result { rows=List.copyOf(rows); }
     }
@@ -29,8 +36,16 @@ public class BattleStore {
         synchronized(match){
             BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
             List<Row> rows=new ArrayList<>(match.players.size());
-            for(BattleMatch.Fighter p:match.players.values())rows.add(new Row(p.id,Math.max(1,p.placement),p.kills,Math.round(p.damage),p.survived,p.left));
+            for(BattleMatch.Fighter p:match.players.values())rows.add(rowOf(p));
             return new Result(match.id,rows);
+        }
+    }
+    static PracticeResult practiceResultOf(BattleMatch match){
+        synchronized(match){
+            BattleMatch.require(match.practice,"봇 연습 경기만 연습 기록으로 저장해요");
+            List<Row> rows=new ArrayList<>();
+            for(BattleMatch.Fighter p:match.players.values())if(!p.bot)rows.add(rowOf(p));
+            return new PracticeResult(match.id,match.difficulty,match.players.size(),rows);
         }
     }
     private final JdbcClient db;
@@ -109,11 +124,19 @@ public class BattleStore {
         if(status.equals("finished"))return;
         BattleMatch.require(status.equals("playing"),"종료된 경기를 다시 확정할 수 없어요");
         for(Row p:match.rows()){
-            db.sql("INSERT INTO battle_results(match_id,player_id,placement,kills,damage,survived) VALUES(:m,:p,:rank,:kills,:damage,:time) ON CONFLICT DO NOTHING")
-              .param("m",match.id()).param("p",p.playerId()).param("rank",p.placement()).param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).update();
+            db.sql("INSERT INTO battle_results(match_id,player_id,placement,kills,damage,survived,left_match,engaged) VALUES(:m,:p,:rank,:kills,:damage,:time,:left,:engaged) ON CONFLICT DO NOTHING")
+              .param("m",match.id()).param("p",p.playerId()).param("rank",p.placement()).param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).param("left",p.left()).param("engaged",p.engaged()).update();
             if(gameXp!=null)gameXp.grant(BattleXp.award(match.id(),p,match.rows().size()));
         }
         db.sql("UPDATE battle_matches SET status='finished',finished_at=now() WHERE id=:id").param("id",match.id()).update();
+    }
+    /** 봇 연습 경기 결과: 사람 줄만, 같은 경기는 한 번만. 경험치 · 시즌 점수 · 냥은 없다 */
+    @Transactional
+    public void practiceFinished(PracticeResult match){
+        for(Row p:match.rows())
+            db.sql("INSERT INTO battle_practice_results(match_id,player_id,difficulty,placement,participants,kills,damage,survived,engaged,left_match) VALUES(:m,:p,:d,:rank,:n,:kills,:damage,:time,:engaged,:left) ON CONFLICT DO NOTHING")
+              .param("m",match.id()).param("p",p.playerId()).param("d",match.difficulty()).param("rank",p.placement()).param("n",match.participants())
+              .param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).param("engaged",p.engaged()).param("left",p.left()).update();
     }
     public Object history(UUID player){
         return db.sql("SELECT r.match_id,r.placement,r.kills,r.damage,r.survived,m.finished_at FROM battle_results r JOIN battle_matches m ON m.id=r.match_id WHERE r.player_id=:p AND m.status='finished' ORDER BY m.finished_at DESC LIMIT 20").param("p",player).query().listOfRows();

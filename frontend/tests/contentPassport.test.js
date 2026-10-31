@@ -46,3 +46,23 @@ test('메인 미션 카드는 진행이 바뀌면 여권을 다시 불러오도�
   assert.match(source, /\[open, refreshKey, api\]/);
   assert.match(source, /api\.passport\(\)/);
 });
+
+// Value: protects=3막 current goal shows the next required stamp with a solo path and guide button, and hides once complete; fails_when=nextGoal is ignored or solo hint/guide disappear; why_new=6단계 combat/coop/casino story link; seam=pure component; no_claim=engine navigation
+test('여권은 다음 필수 칸과 혼자 할 때의 경로 · 길 안내를 보여 준다', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const mod = await vite.ssrLoadModule('/src/components/ContentPassport.jsx');
+    const nextGoal = { code: 'COMBAT_BATTLE', areaTitle: '전투', title: '배틀로얄 한 판', objective: '잠수 없이 끝까지',
+      guide: 'game:battleroyale', soloHint: '봇 연습(보통 이상)도 인정돼요.' };
+    const html = renderToStaticMarkup(React.createElement(mod.ContentPassportView, { passport: { ...passport, nextGoal }, onGuide: () => {} }));
+    assert.match(html, /다음 목표 · 전투/);
+    assert.match(html, /혼자라면: 봇 연습/);
+    assert.match(html, />길 안내</);
+    const done = renderToStaticMarkup(React.createElement(mod.ContentPassportView, { passport: { ...passport, complete: true, nextGoal } }));
+    assert.doesNotMatch(done, /다음 목표/);
+    const noGuide = renderToStaticMarkup(React.createElement(mod.PassportNextGoal, { goal: { ...nextGoal, guide: null } }));
+    assert.doesNotMatch(noGuide, /길 안내/);
+  } finally {
+    await vite.close();
+  }
+});

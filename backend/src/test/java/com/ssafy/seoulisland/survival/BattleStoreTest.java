@@ -33,6 +33,9 @@ class BattleStoreTest {
             String ddl=new String(Objects.requireNonNull(in).readAllBytes(),StandardCharsets.UTF_8).replace("TIMESTAMPTZ","TIMESTAMP WITH TIME ZONE").replaceAll("(?m)^--.*$","");
             for(String statement:ddl.split(";"))if(!statement.isBlank())sql.execute(statement);
         }
+        // 스토리 여권 판정 열 (V20261031045954__story_combat_coop_casino_ledgers)
+        sql.execute("ALTER TABLE battle_results ADD COLUMN left_match BOOLEAN NOT NULL DEFAULT false");
+        sql.execute("ALTER TABLE battle_results ADD COLUMN engaged BOOLEAN");
     }
     @AfterEach void close(){context.close();}
     UUID player(){UUID id=UUID.randomUUID();sql.update("INSERT INTO players(id) VALUES(?)",id);return id;}
