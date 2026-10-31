@@ -78,12 +78,14 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
      * {@code ix_generation_jobs_queued} 부분 인덱스를 탄다.
      *
      * <p>시스템 재시도로 돌아온 작업은 {@code next_attempt_at} 이 지나야 집는다 (V13 backoff).
+     *
+     * <p>운영자 미리 만들기(물고기)는 사용자 작업 뒤에 집는다. 35종을 한꺼번에 줄 세워도 사용자가 기다리지 않게.
      */
     @Query(value = """
             SELECT * FROM generation_jobs
              WHERE status = 'QUEUED'
                AND (next_attempt_at IS NULL OR next_attempt_at <= :now)
-             ORDER BY created_at, id
+             ORDER BY (job_type = 'IMAGE_TO_FISH'), created_at, id
              LIMIT 1
              FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)

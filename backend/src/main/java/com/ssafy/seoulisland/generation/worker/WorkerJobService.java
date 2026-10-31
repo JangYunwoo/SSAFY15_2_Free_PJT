@@ -33,6 +33,7 @@ import com.ssafy.seoulisland.generation.UploadedFileRepository;
 import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.VehicleTemplate;
 import com.ssafy.seoulisland.generation.charge.GenerationChargeService;
+import com.ssafy.seoulisland.generation.content.ContentAssetService;
 import com.ssafy.seoulisland.generation.validation.GlbValidator;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimResponse;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedInput;
@@ -86,6 +87,7 @@ public class WorkerJobService {
     private final GenerationChargeService billing;
     private final GenerationProfiles profileLimits;
     private final GenerationProfileRepository profiles;
+    private final ContentAssetService contentAssets;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -95,7 +97,8 @@ public class WorkerJobService {
             ObjectStorage storage, GlbValidator validator,
             WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json,
             ApplicationEventPublisher events, AnalyticsRecorder analytics, GenerationChargeService billing,
-            GenerationProfiles profileLimits, GenerationProfileRepository profiles) {
+            GenerationProfiles profileLimits, GenerationProfileRepository profiles,
+            ContentAssetService contentAssets) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.artifacts = artifacts;
@@ -110,6 +113,7 @@ public class WorkerJobService {
         this.billing = billing;
         this.profileLimits = profileLimits;
         this.profiles = profiles;
+        this.contentAssets = contentAssets;
     }
 
     // --- claim -------------------------------------------------------------
@@ -145,7 +149,8 @@ public class WorkerJobService {
                 style(job.getStyleProfile()),
                 inputs(job),
                 uploadTickets(job),
-                profile(job)));
+                profile(job),
+                contentAssets.claimContext(job.getId()).orElse(null)));
     }
 
     // --- heartbeat ---------------------------------------------------------
@@ -201,11 +206,38 @@ public class WorkerJobService {
                 : requireResultFile(job, request.thumbnailFileId(), FilePurpose.THUMBNAIL);
 
         byte[] glb = storage.read(model.getStorageKey(), GLB_READ_LIMIT_BYTES);
+        // 프로필 기준이 있으면 그것, 없으면(차량) 작업에 고정된 템플릿 기준 — 차량은 예전과 같다
+        String limitConfig = profileLimits.limitConfigFor(job);
         GlbValidator.Report report = validator.validate(glb,
                 new GlbValidator.Reported(request.polygonCount(), request.fileSizeBytes(),
                         request.widthM(), request.heightM(), request.lengthM()),
-                // 프로필 기준이 있으면 그것, 없으면(차량) 작업에 고정된 템플릿 기준 — 차량은 예전과 같다
-                profileLimits.limitConfigFor(job));
+                limitConfig);
+
+        // 프로필이 LOD 2개를 요구하면(물고기) 월드 LOD 도 같은 검사기로 월드 상한에 맞춰 본다.
+        Lod lodSpec = lodSpec(limitConfig);
+        UploadedFile lod = null;
+        byte[] lodGlb = null;
+        if (lodSpec != null) {
+            List<String> lodFailures = new ArrayList<>();
+            if (request.lodFileId() == null) {
+                lodFailures.add("월드 LOD 결과가 없습니다.");
+            } else {
+                lod = requireResultFile(job, request.lodFileId(), FilePurpose.GENERATION_RESULT);
+                lodGlb = storage.read(lod.getStorageKey(), GLB_READ_LIMIT_BYTES);
+                GlbValidator.Report lodReport = validator.validate(lodGlb,
+                        new GlbValidator.Reported(request.lodPolygonCount() == null ? 0 : request.lodPolygonCount(),
+                                request.lodFileSizeBytes() == null ? lodGlb.length : request.lodFileSizeBytes(),
+                                request.widthM(), request.heightM(), request.lengthM()),
+                        lodSpec.limitConfig());
+                lodReport.failures().forEach(failure -> lodFailures.add("월드 LOD: " + failure));
+            }
+            if (!lodFailures.isEmpty()) {
+                List<String> merged = new ArrayList<>(report.failures());
+                merged.addAll(lodFailures);
+                report = new GlbValidator.Report(false, List.copyOf(merged), report.checked(), report.measured(),
+                        report.primaryPaint());
+            }
+        }
 
         // 검사하는 사이 lease 가 끝나 회수·재claim 됐으면 이 결과는 버린다 (같은 작업 이중 완료 방지).
         entityManager.refresh(job, LockModeType.PESSIMISTIC_WRITE);
@@ -213,6 +245,9 @@ public class WorkerJobService {
         Instant now = Instant.now();
 
         markResultFiles(model, thumbnail, glb, now);
+        if (lod != null && !lod.isFinalized()) {
+            lod.markClean(MODEL_CONTENT_TYPE, lodGlb.length, sha256(lodGlb), null, null, now);
+        }
 
         // 작업당 artifact 는 하나다. 재생성으로 다시 온 결과면 행을 재사용하되 파일을 새 것으로 바꾼다.
         Instant artifactExpiresAt = now.plus(generation.retention());
@@ -234,6 +269,9 @@ public class WorkerJobService {
             job.fail("GLB_VALIDATION_FAILED", String.join(" / ", report.failures()), now);
         }
         billing.settle(job);
+        if (job.getJobType() == com.ssafy.seoulisland.generation.JobType.IMAGE_TO_FISH) {
+            contentAssets.onCompleted(job, report.passed(), model, lod, thumbnail);
+        }
         publishFinished(job, workerId, report.passed() ? null : "GLB_VALIDATION_FAILED", now);
         return new CompleteResponse(job.getId(), job.getStatus(), artifact.getValidationStatus(), report.failures());
     }
@@ -404,6 +442,13 @@ public class WorkerJobService {
         Map<String, UploadTicket> tickets = new LinkedHashMap<>();
         tickets.put("model", ticket(model.getId(), storage.presignUpload(modelKey, MODEL_CONTENT_TYPE)));
         tickets.put("thumbnail", ticket(thumbnail.getId(), storage.presignUpload(thumbnailKey, THUMBNAIL_CONTENT_TYPE)));
+        // 프로필이 월드 LOD 를 요구하면 자리를 하나 더 준다 (물고기). 차량 템플릿 기준에는 lod 가 없다.
+        if (job.getVehicleTemplate() == null && lodSpec(profileLimits.limitConfigFor(job)) != null) {
+            String lodKey = storage.resultKey(job.getId(), UUID.randomUUID(), "glb");
+            UploadedFile lod = files.save(new UploadedFile(job.getRequesterPlayer(),
+                    FilePurpose.GENERATION_RESULT, lodKey, expiresAt));
+            tickets.put("lod", ticket(lod.getId(), storage.presignUpload(lodKey, MODEL_CONTENT_TYPE)));
+        }
         return tickets;
     }
 
@@ -417,6 +462,31 @@ public class WorkerJobService {
         }
         return new ClaimedTemplate(template.getCode(), template.getVersion(),
                 tree(template.getLimitConfigJson()));
+    }
+
+    /** 월드 LOD 요구 (프로필 {@code lod.count >= 2}). {@code limitConfig} 는 월드 상한으로 바꾼 검사 기준. */
+    private record Lod(String limitConfig) {
+    }
+
+    private Lod lodSpec(String limitConfigJson) {
+        if (limitConfigJson == null || limitConfigJson.isBlank()) {
+            return null;
+        }
+        tools.jackson.databind.JsonNode limits = json.readTree(limitConfigJson);
+        tools.jackson.databind.JsonNode lod = limits.path("lod");
+        if (lod.path("count").asInt(1) < 2) {
+            return null;
+        }
+        tools.jackson.databind.node.ObjectNode world = (tools.jackson.databind.node.ObjectNode) limits.deepCopy();
+        tools.jackson.databind.node.ObjectNode budget = world.get("budget") instanceof tools.jackson.databind.node.ObjectNode existing
+                ? existing : world.putObject("budget");
+        if (lod.has("worldMaxFileSizeBytes")) {
+            budget.put("maxFileSizeBytes", lod.path("worldMaxFileSizeBytes").asLong());
+        }
+        if (lod.has("worldMaxPolygonCount")) {
+            budget.put("maxPolygonCount", lod.path("worldMaxPolygonCount").asLong());
+        }
+        return new Lod(json.writeValueAsString(world));
     }
 
     /** 작업의 프로필. worker 가 종류별 후처리를 고르고 같은 기준으로 미리 검사한다. */
