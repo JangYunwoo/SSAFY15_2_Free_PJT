@@ -621,7 +621,7 @@ class PropertyPostgresTest {
         assertThat(layout.path("items").size()).isZero();
         User b=new User();
         assertThat(b.call("GET","/spaces/"+space+"/placements",null,null,200).path("canEdit").asBoolean()).isFalse();
-        b.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",layout.path("layoutVersion").asLong()+1,"items",starter),404);
+        b.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",layout.path("layoutVersion").asLong()+1,"items",java.util.List.of()),404);
         b.coins(20000);
         b.buy(unit,"songpa-b",409);
         a.call("POST","/me/properties/"+bought.path("propertyId").asText()+"/sell","songpa-sell",null,200);
