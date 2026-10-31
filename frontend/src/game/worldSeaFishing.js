@@ -20,6 +20,9 @@ export const reelBarAfterTick = (position, dt, held) => held ? position : Math.m
 export const reelFishAfterTick = (position, target, dt) => position + THREE.MathUtils.clamp(target - position, -REEL_FISH_SPEED * dt, REEL_FISH_SPEED * dt);
 export const reelProgressAfterTick = (progress, fishInBar, dt) => progress + (fishInBar ? REEL_PROGRESS_GAIN : -REEL_PROGRESS_LOSS) * dt;
 // The fishing camera faces the player from behind: screen-right is decreasing world yaw.
+// 낚은 결과 한 줄: 이름 · 길이 · 등급 · 판매가 · 도감 새 등록
+export const catchText = (caught, total) => `${caught.grade ? `[${caught.grade}] ` : ''}${caught.name} ${caught.lengthCm}cm 낚았다! · 지금까지 ${total}마리`
+  + `${caught.salePrice ? ` · 판매가 ${caught.salePrice}냥` : ''}${caught.collection?.newSpecies ? ' · 📖 도감 새 등록!' : ''}`;
 // 서버가 정한 입질까지 남은 시간 (초). 응답을 기다린 시간만큼 뺀다
 export const waitAfterServerBite = (biteInMs, elapsed) => Math.max(0, biteInMs / 1000 - (elapsed || 0));
 export const fishingTurnInput = (keys) => Number(keys.has('KeyA')) - Number(keys.has('KeyD'));
@@ -247,7 +250,7 @@ export class WorldSeaFishing {
         Promise.resolve().then(() => this.onCatch?.(this.fish)).then((caught) => {
           if (token !== this.castToken || !this.active) return;
           if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error('어획 기록을 확인하지 못했어요');
-          this.pendingResult = { caught: true, text: `${caught.name} ${caught.lengthCm}cm 낚았다! · 지금까지 ${this.caught + 1}마리${caught.salePrice ? ` · 판매가 ${caught.salePrice}냥` : ''}` };
+          this.pendingResult = { caught: true, text: catchText(caught, this.caught + 1) };
           this.retrieve();
         }).catch((error) => {
           if (token !== this.castToken || !this.active) return;

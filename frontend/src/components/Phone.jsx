@@ -8,6 +8,7 @@ import { MailApp } from './PhoneMail.jsx';
 import { NoticesApp } from './PhoneNotices.jsx';
 import { CabApp } from './PhoneCab.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
+import { FishDexApp } from './PhoneFishDex.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
@@ -39,6 +40,7 @@ const APPS = [
   { id: 'camera', label: '카메라', icon: '📷', tone: 'teal', run: (e) => e.openPhoto() },
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'farm', label: '농장', icon: '🌱', tone: 'green', screen: true },
+  { id: 'fishdex', label: '물고기 도감', icon: '🐟', tone: 'sky', screen: true },
   { id: 'learning', label: '학습', icon: '💻', tone: 'blue', screen: true },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
@@ -132,6 +134,7 @@ function AppScreen({ engine, app }) {
         {app === 'notices' && <NoticesApp engine={engine} />}
         {app === 'cab' && <CabApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
+        {app === 'fishdex' && <FishDexApp engine={engine} />}
         {app === 'feedback' && <FeedbackApp engine={engine} />}
         {app === 'learning' && <LearningApp engine={engine} />}
         {app === 'profile' && <ProfileApp engine={engine} />}
