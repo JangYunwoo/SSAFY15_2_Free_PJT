@@ -203,3 +203,30 @@ test('preflight retains only operation/control-flow names and hashes, never raw 
   assert.match(source, /hashlib.sha256/);
   assert.doesNotMatch(source, /subprocess|os\.system|\.env\.runtime/);
 });
+
+
+test('preflight proves explicit dump failure exit and same completed stdout path without exposing values', () => {
+  const sanitizer = fileURLToPath(new URL('../../scripts/casino-deploy-preflight.py', import.meta.url));
+  const valid = '#!/bin/bash\nDIR=private-directory\nOUT="$DIR/private-dump-name"\nif ! docker exec database pg_dump -Fc -U private-user > "$OUT"; then\n rm -f "$OUT"\n echo "failed" >&2\n exit 1\nfi\necho "$OUT"\n';
+  const samples = [
+    [valid, true, true],
+    [valid.replace('exit 1', 'exit 0'), false, false],
+    [valid.replace('exit 1', 'exit 256'), false, false],
+    [valid.replace('if ! ', 'if '), false, false],
+    [valid.replace('fi\necho "$OUT"', 'fi\necho "$OTHER"'), true, false],
+    [valid.replace('fi\necho "$OUT"', 'fi\nOUT=changed-private-path\necho "$OUT"'), true, false],
+    [valid.replace('exit 1', 'if condition; then\nexit 1\nfi'), false, false],
+  ];
+  const code = 'import importlib.util,sys,json; sys.dont_write_bytecode=True; s=importlib.util.spec_from_file_location("sanitizer",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(json.dumps([m.structural_facts(t) for t in json.load(sys.stdin)]))';
+  const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code, sanitizer], { input: JSON.stringify(samples.map(([text]) => text)), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const facts = JSON.parse(result.stdout);
+  samples.forEach(([, failure, samePath], index) => {
+    assert.equal(facts[index].negatedPgDumpGuardExitsNonzeroObserved, failure, String(index));
+    assert.equal(facts[index].successfulPrintedPathMatchesDumpRedirectObserved, samePath, String(index));
+  });
+  for (const value of ['private-directory', 'private-dump-name', 'private-user', 'changed-private-path', 'OUT', 'OTHER']) assert.ok(!result.stdout.includes(value));
+  const source = readFileSync(sanitizer, 'utf8');
+  assert.match(source, /Path\("\/usr\/local\/bin\/seoulisland-activate-role\.sh"\)/);
+  assert.match(source, /86ba3db9e66716cf3ffc8cab7498d494275cc28a3b7d8fe7d4bc1d2baf1f94b9/);
+});
