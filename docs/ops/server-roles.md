@@ -63,6 +63,9 @@
 - `TickDbGuard`: `game-tick-*` 스레드에서 DB 연결을 빌리면 `APP_REALTIME_TICK_DB_GUARD` 에 따라
   `warn`(운영 기본: 로그 1분 1회 + 지표 `realtime.tick.db_access`) · `fail`(테스트 기본: 예외) · `off`.
   운영 확인: `/actuator/metrics/realtime.tick.db_access` 가 0 이어야 한다.
+- 10-31 경고(`event=tick_db_access thread=game-tick-*`) 원인: 블랙잭 · 룰렛 판 진행(1초마다 DB 조회 · 갱신)이 게임 tick 풀에 올라가 있었다.
+  일반 작업 풀(`taskScheduler`)로 옮겼고, 협동 공사 정산 · 포커 칩 원장처럼 tick 이 끝낸 판의 DB 쓰기는 `OffTickWriter`
+  (`game-db-writes` 한 줄 스레드, 넣은 순서대로)로 넘긴다. 회귀 테스트 `GameTickDbFieldsTest` · `OffTickWriterTest`.
 
 ## 3. 운영 이벤트 전달 (6단계)
 
