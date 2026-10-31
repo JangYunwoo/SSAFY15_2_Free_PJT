@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useUi } from '../game/ui.js';
 import { coffeeClock } from '../game/coffeeBuff.js';
 import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../game/casinoTutorial.js';
@@ -38,6 +38,8 @@ import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import MainStoryCard from './MainStoryCard.jsx';
+import StoryReviewBar from './StoryReviewBar.jsx';
+import { storyReview, reviewBarVisible } from '../game/storyReview.js';
 import StoryReunion from './StoryReunion.jsx';
 import StoryRealtorConsultation from './StoryRealtorConsultation.jsx';
 import LicenseTestHud from './LicenseTestHud.jsx';
@@ -133,6 +135,13 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
   const casino = useUi((s) => s.casino);
+  // 스토리 검토 모드: 관리자도 메인 미션 카드를 보고, 검토 줄이 보이면 버그 신고 버튼을 지도 열 안(검토 줄 아래)으로 옮긴다
+  const review = useSyncExternalStore((fn) => storyReview.subscribe(fn), storyReview.get);
+  const storySnapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
+  const reviewOn = !!review?.enabled;
+  const reviewBar = reviewBarVisible(review, storySnapshot, { inside, mapBig, firstTutorial });
+  const bugButton = <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
+    title="현재 화면과 오류 정보를 함께 보내요">🐞 버그 신고</button>;
   const promptedTutorials = useRef(new Set());
   const worldMenu = useRef(null);
   const [tutorial, setTutorial] = useState({ owner: null, open: false, game: 'slot' });
@@ -147,11 +156,13 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     npcOnboarding.setOwner(account?.id || null);
     placeDiscovery.setOwner(account?.id || null);
     mainStory.setOwner(account?.id || null);
+    storyReview.setOwner(account?.id || null);
     if (!visible || !account?.id) return;
     // Optional island data must neither poll during a game nor reject outside an error handler.
     void npcOnboarding.refresh().catch(() => {});
     void placeDiscovery.refresh().catch(() => {});
     void mainStory.refresh().catch(() => {});
+    void storyReview.refresh().catch(() => {});
     const storyTimer = setInterval(() => void mainStory.refresh().catch(() => {}), 8000);
     return () => clearInterval(storyTimer);
   }, [account?.id, visible]);
@@ -278,7 +289,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <VoiceControls engine={engine} />
         <MusicToggle engine={engine} />
         {!firstTutorial && <TutorialCard engine={engine} />}
-        {!firstTutorial && account?.role !== 'ADMIN' && <MainStoryCard engine={engine} />}
+        {!firstTutorial && (account?.role !== 'ADMIN' || reviewOn) && <MainStoryCard engine={engine} />}
         {!firstTutorial && <StoryReunion engine={engine} />}
         {!firstTutorial && <StoryRealtorConsultation engine={engine} />}
         {!firstTutorial && <OnboardingCard engine={engine} />}
@@ -290,9 +301,10 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {mapBig && <a className="map-attrib" href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">도로 {OSM_ATTRIBUTION} · {OSM_LICENSE}</a>}
       </div>
       {!inside && !mapBig && !firstTutorial && <QuestTracker engine={engine} />}
+      <StoryReviewBar inside={inside} mapBig={mapBig} firstTutorial={firstTutorial} />
+      {reviewBar && bugButton}
       </div>
-      <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
-        title="현재 화면과 오류 정보를 함께 보내요">🐞 버그 신고</button>
+      {!reviewBar && bugButton}
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />

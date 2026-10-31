@@ -96,6 +96,7 @@ public class AdminMainStoryService {
                       JOIN players p ON p.id=m.player_id
                       JOIN accounts a ON a.id=p.account_id
                      WHERE a.role<>'ADMIN' AND m.started_at>=now()-make_interval(days=>:days)
+                       AND NOT EXISTS(SELECT 1 FROM main_story_review_modes r WHERE r.player_id=m.player_id)
                        AND (:seg='all' OR (:seg='new')=(p.created_at>=m.started_at-interval '1 day'))
                 )
                 """;

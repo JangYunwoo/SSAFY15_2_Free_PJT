@@ -10,6 +10,7 @@ import OnlinePlayers from './OnlinePlayers.jsx';
 import MainStoryFunnel from './MainStoryFunnel.jsx';
 import IncomeBalance from './IncomeBalance.jsx';
 import StoryOps from './StoryOps.jsx';
+import StoryReviewMode from './StoryReviewMode.jsx';
 import ChatHistory from './ChatHistory.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
@@ -446,6 +447,7 @@ function PlayerDetail({ id, api }) {
 
       <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
       {p.mainStory && <StoryOps key={`ops-${p.id}`} player={p} api={api} onDone={load} />}
+      <StoryReviewMode key={`review-${p.id}`} player={p} api={api} />
 
       <form className="nickname-form" onSubmit={renameNickname}>
         <h3>닉네임 변경</h3>
@@ -877,6 +879,7 @@ const ACTION_LABEL = {
   TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', QA_TODO_RUN: 'qatodo 다시 만들기', TICKET_REPLY: '문의 공개 답장', TICKET_AUTOFIX: 'QA 자동 작업 맡김', QA_FAIL_TICKET: 'QA 실패 → 티켓',
   RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
   CAMPAIGN_CREATE: '보상 캠페인 만들기', CAMPAIGN_RUN: '보상 캠페인 실행', CAMPAIGN_DONE: '보상 캠페인 끝', CAMPAIGN_CANCEL: '보상 캠페인 취소',
+  MAIN_STORY_MOVE: '메인 스토리 단계 이동', MAIN_STORY_REVIEW_MODE: '스토리 검토 모드 켜기 · 끄기', MAIN_STORY_REVIEW_STEP: '스토리 검토 이전 · 다음',
   SQL_CONSOLE: '읽기 전용 SQL', METRICS_REBUILD: '하루 숫자 다시 계산', DRAWN_VEHICLE_HIDE: '그린 차 숨기기', DRAWN_VEHICLE_UNHIDE: '그린 차 되돌리기',
 };
 const actionLabel = (a) => ACTION_LABEL[a] || a;

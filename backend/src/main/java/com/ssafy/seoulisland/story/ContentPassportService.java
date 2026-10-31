@@ -173,6 +173,7 @@ public class ContentPassportService {
         return switch (code) {
             case "MOVE_SUBWAY" -> first("SUBWAY_RIDE", """
                     SELECT step_code FROM main_story_step_completions WHERE player_id=? AND step_code='SUBWAY_RIDE'
+                       AND evidence_json->>'reviewSkip' IS NULL
                     """, id);
             case "MOVE_TAXI" -> first("TAXI_FARE", """
                     SELECT id::text FROM coin_transactions WHERE player_id=? AND reason_type='TAXI_FARE' AND amount<0
