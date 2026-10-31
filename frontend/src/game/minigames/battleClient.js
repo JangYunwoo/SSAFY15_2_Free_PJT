@@ -30,8 +30,10 @@ export class BattleClient extends SurvivalClient {
     super({ ...options, request: (method, path, ...args) => request(method, path.replace(/^\/survival(?=\/)/, '/survival/battle'), ...args),
       url: options.url || ((id) => survivalSocketUrl(id).replace('/ws/survival/', '/ws/battle/')) });
     this.inputSequence = 0;
+    this.shotInputSequences = false;
   }
   accept(message) {
+    if (message.t === 'welcome') this.shotInputSequences = message.shotInputSequences === true;
     const players = message.room.players.map((p) => p.art ? { ...p, art: Object.fromEntries(Object.entries(p.art).map(([key, entry]) => [key, { ...entry, art: unpackBattleArt(entry.art) }])) } : p);
     const me = players.find((p) => p.id === message.room.you);
     this.inputSequence = Math.max(this.inputSequence, (me?.ack ?? -1) + 1);

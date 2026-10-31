@@ -177,7 +177,12 @@ class GameNoticeApiTest {
         assertThat(unread(read)).isEqualTo(1);
         assertThat(unread(fx().call(member, "POST", "/api/v1/me/notices/" + idOf(list, a) + "/read", null))).as("두 번 읽어도").isEqualTo(1);
         assertThat(readOf(fx().call(member, "GET", "/api/v1/notices", null), a)).isEqualTo(true);
-        assertThat(fx().call(member, "POST", "/api/v1/me/notices/999999999/read", null).status()).isEqualTo(404);
+        Res missing = fx().call(member, "POST", "/api/v1/me/notices/999999999/read", null);
+        assertThat(missing.status()).isEqualTo(404);
+        assertThat(missing.body().get("code")).isEqualTo("NOTICE_NOT_FOUND");
+        Res invalidSeen = fx().call(member, "POST", "/api/v1/me/notices/seen", Map.of());
+        assertThat(invalidSeen.status()).isEqualTo(400);
+        assertThat(invalidSeen.body().get("code")).isEqualTo("INVALID_REQUEST");
 
         assertThat(unread(fx().call(member, "POST", "/api/v1/me/notices/read-all", null))).isZero();
         Res after = fx().call(member, "GET", "/api/v1/notices", null);
