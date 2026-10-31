@@ -34,6 +34,10 @@ export const storyApi = {
   business: () => call('GET', '/me/business'),
   registerBusiness: (sector, key = newKey()) => call('POST', '/me/business/register', { sector }, key),
   settleBusiness: (key = newKey()) => call('POST', '/me/business/settle', null, key),
+  // 5막 최종 자격 · 본편 완료(보상 한 번) · 엔딩 확인 상태 (2번작업 8단계)
+  finale: () => call('GET', '/me/main-story/finale'),
+  completeFinale: (key = newKey()) => call('POST', '/me/main-story/finale/complete', null, key),
+  finaleEnding: (status) => call('POST', '/me/main-story/finale/ending', { status }),
   // 고향 친구 개인화 프로필 (player_profiles.story) · 재회 대화 (REUNION_TALK)
   storyProfile: () => call('GET', '/me/story-profile'),
   updateStoryProfile: (fields) => call('PUT', '/me/story-profile', fields),

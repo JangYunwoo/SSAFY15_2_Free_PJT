@@ -4,6 +4,7 @@ import { mainStory, farmingGuide, stepProgressView } from '../game/mainStory.js'
 import { itemsOf } from '../data/catalog.js';
 import ContentPassport from './ContentPassport.jsx';
 import BusinessPanel from './BusinessPanel.jsx';
+import FinalePanel from './FinalePanel.jsx';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -128,6 +129,7 @@ export default function MainStoryCard({ engine }) {
     <ContentPassport refreshKey={`${snapshot.status}:${snapshot.currentStep}:${snapshot.completedSteps?.length || 0}:${snapshot.coinBalance}`}
       onGuide={(kind) => { setCollapsed(true); void engine?.guideMainStoryJob?.(kind); }} />
     {snapshot.status === 'COMPLETED' && <BusinessPanel refreshKey={`${snapshot.status}:${snapshot.coinBalance}`} />}
+    {snapshot.status === 'COMPLETED' && <FinalePanel refreshKey={`${snapshot.status}:${snapshot.coinBalance}`} />}
     {actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
     </div>}

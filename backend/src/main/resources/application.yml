@@ -131,6 +131,16 @@ app:
     first-car-savings: ${STORY_FIRST_CAR_SAVINGS:2000}
     # 2막 유지비: 주간 집 · 차 유지비를 낸 뒤 남길 잔액(냥). 음수면 관문을 끄고 상환 뒤 바로 주민 부탁으로 (롤백용)
     upkeep-keep-balance: ${STORY_UPKEEP_KEEP_BALANCE:300}
+    # 5막 최종 자격 · 피날레 (FinaleProperties). 목표 숫자는 운영 데이터 p50 을 보고 여기서만 조정한다.
+    finale:
+      # 4막 → 5막 신규 진입. false 면 4막 목표를 채워도 4막에 머문다 (이미 5막인 계정은 그대로 · 롤백용)
+      act5-enabled: ${STORY_ACT5_ENABLED:true}
+      # 본편 완료 확정 · 엔딩. false 면 자격 판정만 보이고 완료 · 보상은 막힌다 (롤백용)
+      enabled: ${STORY_FINALE_ENABLED:true}
+      net-worth-target: ${STORY_FINALE_NET_WORTH:30000}
+      business-net-profit-target: ${STORY_FINALE_BUSINESS_PROFIT:3000}
+      active-days: ${STORY_FINALE_ACTIVE_DAYS:14}
+      reward-coins: ${STORY_FINALE_REWARD:5000}
     features:
       # 신규 계정에는 기본 ON. 각 환경 변수로 즉시 독립 롤백할 수 있고 기존 계정은 자동 등록하지 않는다.
       main-story: ${MAIN_STORY_ENABLED:true}
