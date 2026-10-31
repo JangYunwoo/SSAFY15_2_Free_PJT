@@ -637,3 +637,18 @@ worker 쪽:
 - 서버 검사기는 X 폭을 `widthM`, Z 를 `lengthM` 으로 잰다. 물고기는 몸길이가 `widthM` 이고 `lengthM` 은 몸 두께다.
 - 대기열 순서: 사용자 작업이 먼저, 운영자 미리 만들기는 뒤 (35종을 한꺼번에 줄 세워도 사용자가 기다리지 않게). 물고기 작업은 1인 1건 진행 중 제한에서 빠진다.
 - 3D 모델은 프로필 데이터가 아니라 worker 설정이다 (모델 무관). Hunyuan3D 라이선스 지역 문제(`docs/fishing/fishing-collection-design.md` §4)는 아직 확인 전이다.
+
+## 8. 관리자 — 모든 종류의 생성 작업 (8번 공통 플랫폼 3단계)
+
+관리자 콘솔 `/admin/` → **AI 생성** 탭. 모두 `AdminGuard`, 바꾸는 요청은 사유 필수 + `admin_actions` 감사 (같은 트랜잭션).
+
+| 메서드 · 경로 | 설명 |
+|---|---|
+| `GET /api/v1/admin/generation/jobs?player&profile&status&from&to&limit` | 검색. `player` = 플레이어 id 또는 닉네임 일부, `status` = 상태 또는 `ACTIVE`(진행 중 전부), `from`/`to` = ISO 시각(만든 때). 실패 이유 `errorCode`/`errorMessage`, 걸린 시간 `totalSeconds`, 저장 자산 `assetId`/`assetDisabled`, 운영자 콘텐츠 `contentKey`/`contentStatus` |
+| `GET /api/v1/admin/generation/jobs/{id}` | 상세 + 입력 파일 · 검사 보고서(`artifact.report`) · 이 작업의 감사 기록 |
+| `POST .../jobs/{id}/retry` `{reason}` | FAILED · TIMEOUT · CANCELLED → QUEUED. 시스템 재시도 예산 새로, 오류 · 취소 요청 지움. **냥을 다시 받지 않고 사용자 재생성 횟수도 쓰지 않는다.** 같은 사람의 다른 작업이 진행 중이면 429 |
+| `POST .../jobs/{id}/cancel` `{reason}` | 대기 중이면 바로 CANCELLED + 비용 환불, 실행 중이면 취소 요청 (worker 가 heartbeat 에서 보고 멈춤) |
+| `POST /api/v1/admin/generation/assets/{assetId}/disable` · `/enable` `{reason}` | 저장된 생성 자산 끄기 · 켜기. 꺼지면 내 자산 · 활성 차 · 섬 공유 응답에서 GLB · 썸네일이 빠져 **게임은 기본 모양**을 쓴다. 소유권 · 계보는 그대로 |
+| `POST /api/v1/admin/generation/content-assets/{id}/disable` · `/enable` | 운영자 미리 만들기 승인본 끄기 · 다시 켜기 (도감은 기본 모양) |
+
+섬에서 이미 보이고 있는 차는 다음 차 정보 갱신(입장 · 차 바꾸기) 때 기본 모양으로 바뀐다.

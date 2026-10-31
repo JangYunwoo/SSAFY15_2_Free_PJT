@@ -26,6 +26,8 @@ import jakarta.servlet.http.HttpServletRequest;
  * GET  /api/v1/admin/generation/content-assets/{id}          2D · 3D 비교 (미리보기 주소 10분)
  * POST /api/v1/admin/generation/content-assets/{id}/approve  {reason}
  * POST /api/v1/admin/generation/content-assets/{id}/reject   {reason}
+ * POST /api/v1/admin/generation/content-assets/{id}/disable  {reason}  승인본 끄기 (도감은 기본 모양)
+ * POST /api/v1/admin/generation/content-assets/{id}/enable   {reason}
  * </pre>
  */
 @RestController
@@ -65,6 +67,20 @@ public class AdminContentAssetController {
             @RequestBody(required = false) ContentAssetService.Review body, HttpServletRequest request) {
         admins.require(me.accountId());
         return assets.approve(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/generation/content-assets/{id}/disable")
+    public Map<String, Object> disable(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+            @RequestBody(required = false) ContentAssetService.Review body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return assets.setDisabled(me.playerId(), id, true, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/generation/content-assets/{id}/enable")
+    public Map<String, Object> enable(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+            @RequestBody(required = false) ContentAssetService.Review body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return assets.setDisabled(me.playerId(), id, false, body, request.getRemoteAddr());
     }
 
     @PostMapping("/api/v1/admin/generation/content-assets/{id}/reject")

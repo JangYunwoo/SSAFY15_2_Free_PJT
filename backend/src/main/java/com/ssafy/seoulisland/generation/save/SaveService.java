@@ -357,6 +357,14 @@ public class SaveService {
             }
         }
         Map<UUID, String> sourceKeys = sourceKeys(ids);
+        // 관리자가 끈 생성 자산(8번 3단계)은 GLB · 썸네일을 빼서 게임이 기본 모양을 쓰게 한다
+        for (UUID disabled : disabledGenerated(ids)) {
+            Map<AssetFileRole, AssetFile> files = filesByAsset.get(disabled);
+            if (files != null) {
+                files.remove(AssetFileRole.GLB);
+                files.remove(AssetFileRole.THUMBNAIL);
+            }
+        }
         List<AssetItem> items = page.stream().map(asset -> {
             Map<AssetFileRole, AssetFile> files = filesByAsset.getOrDefault(asset.getId(), Map.of());
             VehicleInstance instance = instanceByAsset.get(asset.getId());
@@ -434,6 +442,11 @@ public class SaveService {
         // 월드 입장마다 부르는 경로라 파일·템플릿을 fetch join 으로 한 번씩만 읽는다.
         Map<AssetFileRole, AssetFile> files = assetFiles.findWithFilesByAssetIds(List.of(asset.getId())).stream()
                 .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
+        if (!disabledGenerated(List.of(asset.getId())).isEmpty()) {
+            // 관리자가 끈 생성 자산: 차는 그대로 타되 모양은 기본 차 (8번 3단계)
+            files.remove(AssetFileRole.GLB);
+            files.remove(AssetFileRole.THUMBNAIL);
+        }
         VehicleInstance instance = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
                 .stream().findFirst().orElse(null);
         VehicleTemplateDetail template = null;
@@ -504,6 +517,17 @@ public class SaveService {
     private String signed(AssetFile file, ObjectStorage storage, Duration previewTtl) {
         return file == null ? null
                 : storage.presignDownload(file.getUploadedFile().getStorageKey(), previewTtl).toString();
+    }
+
+    /** 관리자가 끈 생성 자산 id (generated_assets.disabled_at) */
+    private java.util.Set<UUID> disabledGenerated(List<UUID> assetIds) {
+        if (assetIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return new java.util.HashSet<>(db.sql("""
+                SELECT owned_asset_id FROM generated_assets
+                 WHERE disabled_at IS NOT NULL AND owned_asset_id = ANY (?)
+                """).param(assetIds.toArray(new UUID[0])).query(UUID.class).list());
     }
 
     /** AI 차의 원본 그림 (앞모습 입력) 저장 키 — 아직 지우지 않은 것만. 기본 차 · 오래전에 정리된 그림은 없음 */
