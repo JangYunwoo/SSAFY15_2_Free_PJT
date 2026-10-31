@@ -524,7 +524,8 @@ public class BlackjackService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
 
-    @Scheduled(fixedDelay = 1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
+    // DB 를 읽고 쓰는 판 진행이라 게임 tick 풀이 아니라 일반 작업 풀(taskScheduler)에서 돈다 (TickDbGuard 경고 원인, 1번 추가할 일 3)
+    @Scheduled(fixedDelay = 1000)
     public void tick() {
         if (!enabled || (mainJobGate != null && !mainJobGate.enabled())) return; // DB 판 진행은 main 노드만 (1번 작업)
         List<UUID> due = db.sql("""

@@ -61,6 +61,16 @@ public class CoopService implements IslandListener {
         this.xp = xp;
     }
 
+    /** 끝난 판 정산(DB)을 tick 밖으로 (없으면 = 테스트에서 직접 만듦: 바로 실행) */
+    private com.ssafy.seoulisland.ops.OffTickWriter settleWrites = com.ssafy.seoulisland.ops.OffTickWriter.inline();
+    /** tick 이 넘긴 정산과 5초 정리의 정산이 겹치지 않게 */
+    private final Object settleLock = new Object();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void offTickWrites(com.ssafy.seoulisland.ops.OffTickWriter writes) {
+        this.settleWrites = writes;
+    }
+
     public CoopService(CoopSettings settings, Island island, CoopRewards rewards, CoopSites sites) {
         this.settings = settings;
         this.island = island;
@@ -261,7 +271,7 @@ public class CoopService implements IslandListener {
             boolean finished = s.tick(now);
             flush(s, now);
             if (finished) {
-                settle(s);
+                settleWrites.run(() -> settle(s)); // tick 스레드에서 DB 를 빌리지 않는다 (TickDbGuard)
             }
         }
     }
@@ -285,6 +295,12 @@ public class CoopService implements IslandListener {
 
     /** 판 잠금 밖에서 DB 지급 · 완공도 반영. 실패하면 PENDING 으로 남아 다음 정리 때 같은 키로 다시 시도 */
     void settle(CoopSession s) {
+        synchronized (settleLock) {
+            settleNow(s);
+        }
+    }
+
+    private void settleNow(CoopSession s) {
         List<CoopSession.Result> ledger = s.ledgerPending();
         if (!ledger.isEmpty()) {
             try {
