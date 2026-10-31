@@ -14,6 +14,7 @@ import StoryReviewMode from './StoryReviewMode.jsx';
 import ChatHistory from './ChatHistory.jsx';
 import Generation from './Generation.jsx';
 import GenerationMetrics from './GenerationMetrics.jsx';
+import FishingAdmin from './FishingAdmin.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, capacityLines, coinAdjustment, gateFromError } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
@@ -36,6 +37,7 @@ const TABS = [
   ['content', '콘텐츠 신고'],
   ['design', '디자인 심사'],
   ['generation', 'AI 생성'],
+  ['fishing', '낚시 · 도감'],
   ['qa', '버그 · 의견'],
   ['checklist', 'QA 체크리스트'],
   ['campaigns', '보상 캠페인'],
@@ -119,6 +121,7 @@ export default function AdminApp() {
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
         {tab === 'generation' && <Generation />}
+        {tab === 'fishing' && <FishingAdmin />}
         {tab === 'campaigns' && <Campaigns api={api} />}
         {tab === 'queries' && <Queries api={api} />}
         {tab === 'seasons' && <Seasons api={api} />}
