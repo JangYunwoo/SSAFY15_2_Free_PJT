@@ -13,6 +13,7 @@ import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
 import ChatHistory from './ChatHistory.jsx';
 import Generation from './Generation.jsx';
+import GenerationMetrics from './GenerationMetrics.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, capacityLines, coinAdjustment, gateFromError } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
@@ -977,6 +978,7 @@ function Ops() {
       )}
       <h3>AI Worker · 생성 대기열</h3>
       <pre>{ops ? JSON.stringify(ops, null, 2) : '불러오는 중…'}</pre>
+      <GenerationMetrics />
       <h3>차량 생성 퍼널 (최근 7일)</h3>
       <pre>{funnel ? JSON.stringify(funnel.funnel, null, 2) : '불러오는 중…'}</pre>
     </section>

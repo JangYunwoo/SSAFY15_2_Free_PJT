@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
+import GenerationMetrics from './GenerationMetrics.jsx';
 import {
   PROFILES, STATUSES, contentLabel, failureText, generationAdminApi, jobActions, seconds, statusLabel,
 } from './generationAdmin.js';
@@ -28,6 +29,7 @@ export default function Generation() {
   const api = useMemo(() => generationAdminApi(call), []);
   return (
     <>
+      <GenerationMetrics />
       <Jobs api={api} />
       <ContentReview api={api} />
     </>

@@ -98,6 +98,27 @@ export function seconds(value) {
   return `${m}분 ${String(s).padStart(2, '0')}초`;
 }
 
+const pct = (v) => (v == null ? '-' : `${Math.round(v * 1000) / 10}%`);
+const pair = (avg, p95) => (avg == null && p95 == null ? '-' : `${seconds(avg)} · ${seconds(p95)}`);
+
+/** 지표 응답 → 표 한 줄씩 (작업이 하나도 없던 꺼진 프로필은 뺀다) */
+export function metricRows(metrics) {
+  const label = Object.fromEntries(PROFILES);
+  return (metrics?.profiles || [])
+    .filter((p) => (p.total || 0) > 0 || (p.queued || 0) > 0 || (p.running || 0) > 0 || ['VEHICLE', 'PHOTO_STYLE_ANALYSIS', 'FISH'].includes(p.profile))
+    .map((p) => ({
+      profile: p.profile,
+      label: label[p.profile] || p.name || p.profile,
+      total: p.total || 0,
+      succeeded: p.succeeded || 0,
+      failureRate: pct(p.failureRate),
+      retryRate: pct(p.retryRate),
+      total_: pair(p.avgTotalSeconds, p.p95TotalSeconds),
+      run: pair(p.avgRunSeconds, p.p95RunSeconds),
+      queue: `${p.queued || 0} · ${p.running || 0}${p.oldestQueuedSeconds != null ? ` (최장 ${seconds(p.oldestQueuedSeconds)})` : ''}`,
+    }));
+}
+
 export function generationAdminApi(call) {
   return {
     jobs: (filters) => call('GET', `/admin/generation/jobs${jobQuery(filters)}`),
