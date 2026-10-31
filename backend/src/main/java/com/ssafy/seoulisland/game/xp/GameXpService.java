@@ -49,6 +49,8 @@ public class GameXpService {
     /** 레이싱 리그 · 방 결과가 쌓이는 게임 id (GameCatalog "kart") */
     public static final String RACING_GAME = "kart";
 
+    /** 판이 아닌 보너스 경험치 (물고기 도감 최초 등록 등) — 판 수(plays)를 늘리지 않는다 */
+    static final java.util.Set<String> BONUS_SOURCES = java.util.Set.of("FISH_DEX");
     static final int MIN_SECONDS = 8;
     static final int LOSS_WINDOW_MINUTES = 10;
     static final int LOSS_STREAK = 3;
@@ -239,14 +241,15 @@ public class GameXpService {
         }
 
         int total = db.sql("""
-                INSERT INTO player_game_xp(player_id, game_id, xp, plays, wins, best_score, updated_at) VALUES (?, ?, ?, 1, ?, ?, now())
-                ON CONFLICT (player_id, game_id) DO UPDATE SET xp = player_game_xp.xp + EXCLUDED.xp, plays = player_game_xp.plays + 1,
+                INSERT INTO player_game_xp(player_id, game_id, xp, plays, wins, best_score, updated_at) VALUES (?, ?, ?, ?, ?, ?, now())
+                ON CONFLICT (player_id, game_id) DO UPDATE SET xp = player_game_xp.xp + EXCLUDED.xp, plays = player_game_xp.plays + EXCLUDED.plays,
                   wins = player_game_xp.wins + EXCLUDED.wins,
                   best_score = CASE WHEN EXCLUDED.best_score IS NULL THEN player_game_xp.best_score
                                     ELSE GREATEST(COALESCE(player_game_xp.best_score, EXCLUDED.best_score), EXCLUDED.best_score) END,
                   updated_at = now()
                 RETURNING xp
-                """).params(a.playerId(), gameId, xp, a.outcome() == Outcome.WIN ? 1 : 0, a.score()).query(Integer.class).single();
+                """).params(a.playerId(), gameId, xp, BONUS_SOURCES.contains(a.sourceType()) ? 0 : 1, a.outcome() == Outcome.WIN ? 1 : 0, a.score())
+                .query(Integer.class).single();
         int before = total - xp;
         int levelBefore = GameMastery.level(before), level = GameMastery.level(total);
         if (level > levelBefore)

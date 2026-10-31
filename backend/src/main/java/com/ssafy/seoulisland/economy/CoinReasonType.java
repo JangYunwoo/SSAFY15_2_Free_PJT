@@ -67,5 +67,7 @@ public enum CoinReasonType {
     /** 4막 주간 사업 정산의 계약 보너스 · 운영비 · 위약금 · 세금 합계 (BusinessService). */
     BUSINESS_SETTLEMENT,
     /** 남산 숲속 카페 커피 (CafeService · V20261031052502). 사서 바로 마셔 가방에 남지 않음. */
-    CAFE_PURCHASE
+    CAFE_PURCHASE,
+    /** 물고기 도감 최초 등록 · 수집 단계 보상 (FishCollectionService · V20261031151537). 하루 생선 판매 한도 밖. */
+    FISH_COLLECTION_REWARD
 }
