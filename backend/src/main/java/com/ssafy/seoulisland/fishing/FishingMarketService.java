@@ -32,6 +32,14 @@ public class FishingMarketService {
     private final FishingFlags flags;
     private final FishingRuleStore rules;
     private final FishingZones zones;
+    /** 물고기 도감 (없으면 건너뜀) */
+    private FishCollectionService collection;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void fishCollection(FishCollectionService collection) {
+        this.collection = collection;
+    }
+
     /** 공통 숙련 경험치 (없으면 건너뜀) */
     private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
 
@@ -340,8 +348,18 @@ public class FishingMarketService {
     void afterCast(UUID castId, Spot spot) {
     }
 
-    /** 낚아 올린 뒤 (같은 트랜잭션) — 도감 등록 등이 붙는 자리. out 은 claim 응답 (덧붙일 수 있음). */
+    /** 낚아 올린 뒤 (같은 트랜잭션): 도감 등록 (직접 낚은 것만). out 은 claim 응답 — "collection" 을 덧붙인다. */
     void afterCatch(UUID player, UUID castId, Catch fish, Map<String, Object> out) {
+        if (collection == null || !flags.on(FishingFlags.FISH_COLLECTION)) return;
+        Map<String, Object> where = db.sql("SELECT zone_code,access FROM sea_fish_catches WHERE id=?").param(castId)
+                .query((rs, i) -> {
+                    Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("zone", rs.getString(1));
+                    m.put("access", rs.getString(2));
+                    return m;
+                }).single();
+        out.put("collection", collection.register(player, castId, fish.code(), fish.lengthCm(), fish.sizeClass(),
+                (String) where.get("zone"), (String) where.get("access")));
     }
 
 }
