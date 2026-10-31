@@ -1,0 +1,54 @@
+[
+  {"id": "dohyun.family.1", "topic": "family", "replies": [
+    {"text": "부모님은 성수 골목에서 구두 공방 하셔. 여동생도 하나 있고.", "emotion": "happy"},
+    {"text": "아버지 손재주를 내가 물려받았지. 바이크 손보는 것도 그 덕이야.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.dislike.1", "topic": "dislike", "replies": [
+    {"text": "지루한 반복! 매일 똑같으면 숨 막혀.", "emotion": "neutral"},
+    {"text": "지는 거. 특히 트랙에서 지는 건 진짜 싫어.", "emotion": "angry"}
+  ]},
+  {"id": "dohyun.worry.1", "topic": "worry", "replies": [
+    {"text": "가게도 레이싱도 둘 다 잡고 싶은데, 둘 다 놓칠까 봐 가끔 걱정돼.", "emotion": "sad"},
+    {"text": "걱정? 음, 근데 그거 생각할 시간에 하나라도 더 해 보는 편이야.", "emotion": "neutral"}
+  ]},
+  {"id": "dohyun.origin.1", "topic": "origin", "replies": [
+    {"text": "성수 토박이야! 구두 공방 집 아들이지.", "emotion": "happy"},
+    {"text": "어릴 때부터 이 골목에서 자랐어. 공방 망치 소리가 자장가였다니까.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.friend.1", "topic": "friend", "replies": [
+    {"text": "진욱이는 라이벌이고, 서현이는 놀 때 제일 죽이 잘 맞아.", "emotion": "happy"},
+    {"text": "골목 사람들 다 친구지. 근데 진짜 찐은 서현이랑 진욱이야.", "emotion": "happy"},
+    {"text": "{name} 너도 이제 내 친구 목록에 있지!", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "dohyun.love.1", "topic": "love", "replies": [
+    {"text": "연애? 지금은 트랙이 애인이야, 하하.", "emotion": "happy"},
+    {"text": "좋은 사람 생기면 바이크 뒤에 태워 주고 싶긴 해.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀? 그건 좀 더 친해지면 알려 줄게.", "emotion": "happy"},
+    {"text": "우리 가게 벽에 붙은 포스터 중에 하나는 내가 직접 그린 거야. 이건 비밀!", "emotion": "happy"},
+    {"text": "{name}니까 말하는데, 사실 서킷 시험 신청서 써 놓고 아직 못 냈어.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "dohyun.strong.1", "topic": "strong", "replies": [
+    {"text": "힘? 바이크 혼자 들어 올리는 정도는 되지.", "emotion": "happy"},
+    {"text": "근력은 진욱이가 좀 앞서, 근데 깡은 내가 이겨.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.racing.1", "kind": "reply", "topic": "racing", "says": ["레이싱 좋아해?", "트랙 기록 어때?", "레이서 될 거야?"], "keys": ["레이싱", "레이서", "포뮬러", "서킷", "트랙", "랩타임", "기록"], "replies": [
+    {"text": "레이싱은 그냥 내 심장이야. 코너 들어갈 때 숨 멈추는 그 순간이 좋아.", "emotion": "happy"},
+    {"text": "도봉 트랙에서 기록 재는데, 요즘 랩 타임이 계속 줄고 있어. 각 나온다!", "emotion": "happy"},
+    {"text": "언젠가 진짜 서킷에서 출발 신호 받는 게 꿈이야.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "dohyun.vintage.1", "kind": "reply", "topic": "vintage", "says": ["옷 추천해 줘", "빈티지 옷 좋아해?", "가게 뭐 팔아?"], "keys": ["빈티지", "옷추천", "코디", "재킷", "패션", "편집숍", "옷가게"], "replies": [
+    {"text": "빈티지는 이야기가 있잖아. 옷마다 누가 입었을지 상상하는 게 재밌어.", "emotion": "happy"},
+    {"text": "너한텐 오버핏 재킷 각이야. 가게 오면 하나 골라 줄게.", "emotion": "happy"},
+    {"text": "요즘은 옛날 레이싱 재킷이 제일 잘 나가. 내 취향이 통한 거지.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "dohyun.bike.1", "kind": "reply", "topic": "bike", "says": ["바이크 타?", "오토바이 있어?"], "keys": ["바이크", "오토바이", "체인", "엔진"], "replies": [
+    {"text": "내 바이크? 오래된 모델인데 내가 하나하나 다 손봤어.", "emotion": "happy"},
+    {"text": "아침마다 체인에 기름 칠하는 게 하루 시작이야. 소리가 다르다니까.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "dohyun.call_me.1", "kind": "reply", "topic": "call_me", "says": ["도현아", "도현 형", "사장님"], "keys": ["도현아", "도현형", "도현오빠", "도현씨", "사장님"], "replies": [
+    {"text": "응, 불렀어? 무슨 일이야.", "emotion": "happy"},
+    {"text": "나 여기! 왜, 재밌는 거 생겼어?", "emotion": "happy"}
+  ], "polish": "allow"}
+]

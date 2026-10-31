@@ -1,0 +1,9 @@
+[
+  {"id": "dohyun.fallback.1", "topic": "fallback", "replies": [
+    {"text": "응? 잠깐 딴생각했어, 다시 말해 줘.", "emotion": "neutral"},
+    {"text": "음, 그건 잘 모르겠어. 쉽게 한 번만 더 말해 줄래?", "emotion": "neutral"},
+    {"text": "가게 음악에 묻혔다. 다시 말해 줘!", "emotion": "neutral", "when": {"slot": ["shop"]}},
+    {"text": "엔진 소리 때문에 못 들었어. 뭐라고?", "emotion": "neutral", "when": {"slot": ["night"]}},
+    {"text": "으음, 자다 깨서 못 들었어. 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

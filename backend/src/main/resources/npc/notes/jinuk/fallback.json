@@ -1,0 +1,9 @@
+[
+  {"id": "jinuk.fallback.1", "topic": "fallback", "replies": [
+    {"text": "음, 제가 놓쳤어요. 한 번만 더 말해 줘요.", "emotion": "neutral"},
+    {"text": "잘 못 들었어요. 조금 쉽게 말해 줄래요?", "emotion": "neutral"},
+    {"text": "숨이 차서 못 들었어요. 다시 말해 줘요.", "emotion": "neutral", "when": {"slot": ["workout", "gym"]}},
+    {"text": "코드 보다가 놓쳤어요. 다시 말해 줄래요?", "emotion": "neutral", "when": {"slot": ["dev", "dev_pm"]}},
+    {"text": "으음, 자다 깨서 못 들었어요. 뭐라고요?", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

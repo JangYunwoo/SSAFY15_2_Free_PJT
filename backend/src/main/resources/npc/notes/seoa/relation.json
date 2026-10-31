@@ -1,0 +1,9 @@
+[
+  {"id": "seoa.praise.1", "topic": "praise", "replies": [{"text": "감사합니다. 그 말 듣고 오늘 오후는 버틸 수 있겠습니다.", "emotion": "happy"}, {"text": "좋습니다. 근데 칭찬받을 일은 아니었습니다.", "emotion": "happy"}, {"text": "{name} 씨가 그렇게 말해 주니까 진짜 힘나요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}]},
+  {"id": "seoa.thanks.1", "topic": "thanks", "replies": [{"text": "확인했습니다. 별말씀을요, 당연한 일입니다.", "emotion": "happy"}, {"text": "도움이 됐다니 다행입니다.", "emotion": "happy"}]},
+  {"id": "seoa.sorry.1", "topic": "sorry", "replies": [{"text": "확인했습니다. 괜찮습니다, 이미 다 처리됐습니다.", "emotion": "neutral"}, {"text": "사과는 확인했습니다. 마음 쓰지 마십시오.", "emotion": "happy"}]},
+  {"id": "seoa.insult.1", "topic": "insult", "replies": [{"text": "그런 말씀은 좀 아픕니다. 오늘 무슨 일 있으셨습니까?", "emotion": "sad"}, {"text": "그 말은 못 들은 걸로 하겠습니다.", "emotion": "angry"}]},
+  {"id": "seoa.confess.1", "topic": "confess", "replies": [{"text": "네, 갑자기요? 그 마음은 감사히 받겠습니다.", "emotion": "surprised"}, {"text": "저도 좋습니다. 섬 이웃으로서요.", "emotion": "happy"}]},
+  {"id": "seoa.friend_ask.1", "topic": "friend_ask", "replies": [{"text": "좋습니다. 오늘부터 친구로 등록하겠습니다.", "emotion": "happy"}, {"text": "이미 친구인 줄 알았어요. 당연하죠.", "emotion": "happy", "when": {"slot": ["after", "home"]}}, {"text": "확인했습니다. 친구 신청 승인입니다.", "emotion": "happy"}]},
+  {"id": "seoa.lie.1", "topic": "lie", "replies": [{"text": "거짓말 아닙니다. 저는 숫자랑 사실만 말합니다.", "emotion": "neutral"}, {"text": "진짜입니다. 증빙 자료가 필요하십니까?", "emotion": "neutral"}]}
+]

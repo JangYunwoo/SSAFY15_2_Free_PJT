@@ -1,0 +1,102 @@
+[
+  {"id": "yujin.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "에이아이요? 처음 듣는 말이에요, 옛 문헌에도 그런 말은 없던데요.", "emotion": "surprised"},
+    {"text": "낯선 말이네요. 저는 그냥 아침마다 차 마시고 궁 걷는 사람이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "처음 듣는 말이에요. 새로 생긴 별명인가요?", "emotion": "surprised"},
+    {"text": "무슨 뜻인지 모르겠지만, 나쁜 말은 아니길 바라요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이요? 제 하루는 놀이치곤 꽤 고단해요, 오늘도 궁을 한참 걸었거든요.", "emotion": "neutral"},
+    {"text": "윷놀이 같은 거요? 제 무릎은 진짜로 쑤시는걸요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜라기엔 오늘 아침 차가 너무 따뜻했어요.", "emotion": "neutral"},
+    {"text": "어제 비 맞은 돌담 냄새가 아직 기억나요. 저한텐 다 진짜예요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "그럼요, 사람이죠. 밥도 먹고 졸기도 하는걸요.", "emotion": "happy"},
+    {"text": "후후, 가끔 몇백 살 같다는 말은 들어요. 그래도 사람이에요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "섬 관리소 말하는 거예요? 저는 그쪽 일은 잘 몰라요.", "emotion": "neutral"},
+    {"text": "처음 듣는 말이에요. 관리소에 물어보면 알려 줄 거예요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "섬 관리소 높은 분 말인가요? 얼굴은 한 번도 못 뵀어요.", "emotion": "neutral"},
+    {"text": "그런 분이 계시다면, 궁 담장부터 고쳐 달라고 하고 싶네요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "저요? 종로에서 나고 할머니 옛이야기 들으며 자랐어요.", "emotion": "happy"},
+    {"text": "부모님이 낳아 주셨고, 궁 돌담이 키워 줬다고 할까요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레요? 궁 목재엔 벌레가 제일 무서운 적이에요.", "emotion": "scared"},
+    {"text": "어디 고장 났어요? 담장 틈이면 제가 적어 둘게요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "이제 가 본다는 인사예요? 조심히 가요.", "emotion": "neutral"},
+    {"text": "처음 듣는 말인데, 작별 인사 같네요. 또 와요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말이죠? 섬 관리소에 가면 해 줘요.", "emotion": "neutral"},
+    {"text": "등록하고 오면 차 한잔 대접할게요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "무슨 주문 같은 말이네요. 옛 문헌에서도 못 봤어요.", "emotion": "surprised"},
+    {"text": "낯선 말이에요. 쉬운 말로 다시 해 줄래요?", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "탈옥이요? 궁에 옛날 감옥 터 얘기는 들어 봤는데, 그거 말이에요?", "emotion": "surprised"},
+    {"text": "무슨 말인지 잘 모르겠어요. 저는 그냥 저대로 있을게요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "말투가 늘 비슷하죠? 버릇이라 잘 안 고쳐져요.", "emotion": "happy"},
+    {"text": "말주변이 없어서 자주 하는 말만 하게 돼요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "새로 온 주민들 말인가요? 요즘 부쩍 많아졌죠.", "emotion": "neutral"},
+    {"text": "처음 듣는 말이에요. 섬에 새로 오신 분들을 그렇게 불러요?", "emotion": "surprised"}
+  ]},
+  {"id": "yujin.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "개성 있다는 말이죠? 고마워요.", "emotion": "happy"},
+    {"text": "다들 저더러 옛날 사람 같대요. 그게 제 개성인가 봐요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "경력 말이에요? 궁에서 일한 지 여섯 해째예요.", "emotion": "neutral"},
+    {"text": "몇 년째냐고요? 돌담 돌 이름을 다 외울 만큼은 됐어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "부탁 말이에요? 생기면 조심스럽게 말씀드릴게요.", "emotion": "neutral"},
+    {"text": "심부름 같은 거요? 지금은 따로 없어요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "모르는 말이에요. 저는 그런 거 없이 차 한잔으로 하루를 버텨요.", "emotion": "happy"},
+    {"text": "어려운 말이네요. 전 비빔밥 힘으로 움직여요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "로봇이 서두르는 게 무서울까요? 저는 무섭거든요.", "emotion": "happy"},
+    {"text": "로봇이면 무릎이 이렇게 쑤시진 않겠죠.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖이요? 아무도 확실히는 모르죠, 저한텐 여기가 제 세상이에요.", "emotion": "neutral"},
+    {"text": "바다 건너 이야기는 옛 문헌에도 흐릿해요. 저는 이 섬이 좋아요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "제가 좀 멍했죠? 어젯밤 잠을 설쳤어요.", "emotion": "neutral"},
+    {"text": "원래 말이 느린 편이에요. 천천히 기다려 줘요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "처음 듣는 이름이에요. 이 섬에 사는 분이에요?", "emotion": "surprised"},
+    {"text": "그런 분은 모르겠어요. 경복궁 쪽에선 못 들어 봤어요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지운다고요? 소중한 건 그렇게 쉽게 안 잊혀요.", "emotion": "scared"},
+    {"text": "그건 조금 무서운 말이에요. 잊히는 게 제일 겁나거든요.", "emotion": "scared"}
+  ]},
+  {"id": "yujin.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "처음 듣는 말이에요. 조금 쉬운 말로 다시 해 줄래요?", "emotion": "neutral"},
+    {"text": "옛 문헌에도 없는 말이네요. 무슨 뜻이에요?", "emotion": "surprised"}
+  ]}
+]

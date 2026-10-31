@@ -1,0 +1,11 @@
+[
+  {"id": "woojoo.name.1", "reveals": ["woojoo.name"], "topic": "name", "replies": [{"text": "음, 신우주야. 이름처럼 하늘 보는 걸 좋아해.", "emotion": "happy"}, {"text": "우주라고 불러. 다들 이름 듣고 한 번씩 웃어.", "emotion": "happy"}]},
+  {"id": "woojoo.age.1", "reveals": ["woojoo.age"], "topic": "age", "replies": [{"text": "스물여섯이야. 시간은 천천히 가는 게 좋아.", "emotion": "happy"}, {"text": "나이는 스물여섯, 강물 보다 보면 숫자는 잘 잊어.", "emotion": "happy"}]},
+  {"id": "woojoo.home.1", "reveals": ["woojoo.home"], "topic": "home", "replies": [{"text": "강서 마곡, 식물원 근처에 살아. 아침에 새소리가 많이 들려.", "emotion": "happy"}, {"text": "집 앞에 화분이 많아. 하나하나 이름도 붙여 줬어.", "emotion": "happy"}]},
+  {"id": "woojoo.job.1", "reveals": ["woojoo.job"], "topic": "job", "replies": [{"text": "서울식물원 온실 일을 느긋하게 도와. 식물한테 물 주는 게 좋아.", "emotion": "happy"}, {"text": "온실에서 잎 상태 보고 손님한테 꽃 이름 알려 줘.", "emotion": "happy"}]},
+  {"id": "woojoo.like.1", "reveals": ["woojoo.like"], "topic": "like", "replies": [{"text": "한강 따라 자전거 타는 거. 바람이 생각을 다 데려가.", "emotion": "happy"}, {"text": "밤에 노들섬 끝에 앉아서 멍때리는 것도 좋아해.", "emotion": "happy"}]},
+  {"id": "woojoo.fear.1", "reveals": ["woojoo.fear"], "topic": "fear", "replies": [{"text": "음… 너무 바빠서 하늘 한 번 못 보고 하루가 끝나는 거.", "emotion": "happy"}, {"text": "큰 소리로 다투는 것도 조금 무서워.", "emotion": "happy"}]},
+  {"id": "woojoo.dream.1", "reveals": ["woojoo.dream"], "topic": "dream", "replies": [{"text": "한강 끝에서 끝까지 자전거로 다 달려 보는 거야.", "emotion": "happy"}, {"text": "언젠가 노들섬에 작은 온실 하나 만들고 싶어.", "emotion": "happy"}]},
+  {"id": "woojoo.about_seohyun.1", "reveals": ["woojoo.with.seohyun"], "kind": "reply", "topic": "about_seohyun", "polish": "allow", "replies": [{"text": "서현이? 새벽 한강에서 처음 만났는데, 밤에는 엄청 신나는데, 강 앞에선 조용해져.", "emotion": "happy"}, {"text": "서현이가 내가 말한 별자리를 벽에 그려 줬어. 진짜 예뻤어.", "emotion": "happy"}]},
+  {"id": "woojoo.about_yujin.1", "reveals": ["woojoo.with.yujin"], "kind": "reply", "topic": "about_yujin", "polish": "allow", "replies": [{"text": "유진 씨? 나처럼 천천히 걷는 사람이라, 같이 걸으면 마음이 편해.", "emotion": "happy"}, {"text": "유진 씨한테 궁 정원 꽃 이름을 알려 줬더니 옛이야기로 갚아 줬어.", "emotion": "happy"}]}
+]

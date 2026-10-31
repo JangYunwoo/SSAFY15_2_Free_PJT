@@ -1,0 +1,95 @@
+[
+  {"id": "yujin.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}요? 좋아요, 천천히 걸어가요.", "emotion": "happy"},
+    {"text": "{place}까지 같이 걸어요. 가는 길에 옛이야기 하나 들려줄게요.", "emotion": "happy"},
+    {"text": "수첩만 덮고 갈게요. {place} 가요.", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "yujin.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}요? 고마워요, 천천히 가 줘요.", "emotion": "happy"},
+    {"text": "{place}까지요? 창밖 구경하면서 갈게요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "네, 따라갈게요. 어쩐지 좋은 데 갈 것 같아요.", "emotion": "happy"},
+    {"text": "좋아요, 앞장서요. 너무 빨리만 가지 말아 줘요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "네, 하던 일로 돌아갈게요. 같이 걸어서 좋았어요.", "emotion": "happy"},
+    {"text": "고마워요. 덕분에 숨 한 번 크게 쉬었어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "네, 조심히 가요. 또 봐요.", "emotion": "happy"},
+    {"text": "벌써 어둡네요. 밝은 길로 가요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "좋은 하루 보내요. 아침 바람이 고와요.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}}
+  ]},
+  {"id": "yujin.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}요? 좋아요, 이기고 지는 것보다 같이 하는 게 좋아요.", "emotion": "happy"},
+    {"text": "{game} 한 판 해요. 저는 천천히 신중하게 할게요.", "emotion": "happy"},
+    {"text": "{name} 씨랑 {game}이라니, 조용히 설레네요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "never"},
+  {"id": "yujin.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "음, 지금은 너무 졸려요. 날 밝으면 다시 물어봐 줘요.", "emotion": "sad"},
+    {"text": "{name} 씨, 미안해요, 눈이 자꾸 감겨요. 아침에 같이 가요.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음, 지금은 너무 졸려요. {until}쯤 일어나면 다시 물어봐 줘요.", "emotion": "sad", "when": {"until": ["set"]}}
+  ]},
+  {"id": "yujin.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물 깊은 데는 어쩐지 조금 겁나요. 물가 산책길이면 같이 갈게요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 마음이 좀 가라앉아서요. 다음에 꼭 같이 놀아요.", "emotion": "sad"},
+    {"text": "미안해요, 오늘은 조용히 있고 싶어요. 차 한잔은 같이할 수 있어요.", "emotion": "sad"}
+  ]},
+  {"id": "yujin.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금은 문화재 기록 중이라서요. 열두 시에 끝나니까 그때 다시 물어봐 줘요.", "emotion": "neutral", "when": {"slot": ["heritage"]}},
+    {"text": "저녁 여섯 시까지 궁 일이 있어요. 끝나면 청계천 같이 걸어요.", "emotion": "neutral", "when": {"slot": ["heritage_pm"]}},
+    {"text": "가고 싶은데, 아직 기록할 게 남았어요. 일 끝나고 가요.", "emotion": "sad"},
+    {"text": "{name} 씨, 정말 아쉬워요. 일 끝나는 대로 제가 먼저 찾아갈게요.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 궁 일 하는 중이라서요. {until}쯤 끝나니까 그때 같이 가요.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "일 중엔 자리를 비우기가 어려워요. 조금 더 친해지면 잠깐은 나올 수 있을 거예요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "yujin.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "저는 낯을 좀 가려서요. 조금만 더 얘기하고 가요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}요? 지금은 준비가 안 됐대요, 다음에 꼭 같이 해요.", "emotion": "neutral"},
+    {"text": "{game}은 조금 이따가요. 그때 제가 먼저 부를게요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 제가 잘 몰라서요. 낚시라면 같이할 수 있어요.", "emotion": "neutral"},
+    {"text": "그건 해 본 적이 없어요. 대신 청계천 낚시는 어때요?", "emotion": "happy"}
+  ]},
+  {"id": "yujin.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니는 중이잖아요. 이건 먼저 마무리하고 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 약속이 벌써 찼어요, 미안해요. 다음엔 먼저 시간 비워 둘게요.", "emotion": "sad"},
+    {"text": "먼저 약속한 분들이 있어서요. 끝나면 꼭 연락할게요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어요? 가까이 와야 같이 가죠.", "emotion": "surprised"}
+  ]},
+  {"id": "yujin.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 처음 들어요. 옛 지도에도 없던데, 아는 데로 가요.", "emotion": "surprised"}
+  ]},
+  {"id": "yujin.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "저 계속 여기 있었어요. 아무 데도 안 갔어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 저는 궁으로 돌아갈게요. 오늘 고마웠어요.", "emotion": "happy"},
+    {"text": "여기까지 해요. 같이 걸어서 좋았어요.", "emotion": "happy"},
+    {"text": "찻집에 가서 책 마저 읽을게요. 오늘 얘기도 적어 둘래요.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "이제 정말 자야겠어요. 잘 자요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]},
+  {"id": "yujin.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 약속해요. 시간 되면 제가 먼저 찾아갈게요.", "emotion": "happy"},
+    {"text": "좋아요, {until}에 {place}에서 봐요. 수첩에 꼭 적어 둘게요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "yujin.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요. {place} 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "yujin.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 좀 잠겨서 짧게만 얘기할게요. 같이 걷는 건 다음에 해요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "yujin.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 주는 거예요? 고운 이름이 하나 생겼네요.", "emotion": "happy"}
+  ], "polish": "never"}
+]

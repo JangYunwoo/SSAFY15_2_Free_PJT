@@ -1,0 +1,31 @@
+[
+  {"id": "dohyun.famous.1", "topic": "famous", "replies": [
+    {"text": "성수 골목이지! 숨은 가게 하나씩 찾는 재미가 있어.", "emotion": "happy"},
+    {"text": "서울숲 산책도 좋고, 저녁엔 도봉 레이싱 트랙 강추.", "emotion": "happy"},
+    {"text": "홍대도 가 봐. 서현이 그림이 골목마다 있어.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.bell.1", "topic": "bell", "replies": [
+    {"text": "나는 가게에서 옷 팔아서 모아. 냥 버는 맛이 쏠쏠하지.", "emotion": "happy"},
+    {"text": "미니 놀이로 모아 봐. 큰돈 얘기는 섬 관리소가 더 잘 알 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "dohyun.train.1", "topic": "train", "replies": [
+    {"text": "순환열차는 바이크 정비 맡겼을 때 타. 창밖 보는 것도 나름 재밌어.", "emotion": "happy"},
+    {"text": "열차도 좋은데 난 역시 내가 운전하는 게 좋더라.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배? 페달 레이스 하자, 내가 무조건 이겨.", "emotion": "happy"},
+    {"text": "오리배도 속도 내면 재밌어. 진욱이랑 시합한 적 있다니까.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.lights.1", "topic": "lights", "replies": [
+    {"text": "밤에 성수 골목 간판 불빛이 진짜 예뻐.", "emotion": "happy"},
+    {"text": "트랙 조명 켜지는 순간이 제일 멋있어. 심장이 막 뛰어.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.animal.1", "topic": "animal", "replies": [
+    {"text": "골목 고양이 한 마리가 맨날 가게 앞에서 자. 이름은 피트라고 지어 줬어.", "emotion": "happy"},
+    {"text": "동물 좋아해. 근데 바이크 소리에 다 도망가더라.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? 좋지, 가게 앞 포스터 배경이면 각 나온다!", "emotion": "happy"},
+    {"text": "포즈는 내가 정할게. 바이크 옆에 기대는 거, 각이지?", "emotion": "happy"}
+  ]}
+]

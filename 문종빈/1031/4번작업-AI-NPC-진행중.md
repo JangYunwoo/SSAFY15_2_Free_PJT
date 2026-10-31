@@ -24,7 +24,7 @@ AI 주민을 **새 캐릭터 6인방**으로 줄이고 깊게 만든다. 설계:
 
 1. 설정 문서 — 작업완료 (`문종빈/1031/4번작업-1단계-6인방설계.md`)
 2. 목소리 설정 (6명) — 성격에 맞게 Claude가 무료 TTS 설정(목소리 · pitch · rate), 사용자는 나중에 듣고 수정 — 작업완료 (`backend/src/main/resources/npc/voices.json`, 관리자 → 주민 (NPC) → 6인방 목소리 시험)
-3. 6인방 데이터 + 생활 알고리즘 — 작업할일
+3. 6인방 데이터 + 생활 알고리즘 — 작업완료 (`backend/src/main/resources/npc/people/{seohyun,yujin,dohyun,woojoo,seoa,jinuk}.json` · `notes/{code}/` · `activities.json` · `world.json` spots · relations, 화면 `frontend/src/game/sixNpcs.js`. 시간표 잠 칸은 기존 규칙대로 섬 5시간으로 줄임)
 4. 경험치 · 레벨 · 미션 — 작업할일
 5. 공감형 대화 + 기억 + 호감도 10단계 — 작업할일
 6. 6명끼리 어울리기 + 목소리 적용 — 작업할일
