@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useUi } from '../game/ui.js';
+import { ui, useUi } from '../game/ui.js';
 import { coffeeClock } from '../game/coffeeBuff.js';
+import { onCasinoWalletChanged } from '../api/casinoWalletEvents.js';
+import { casinoChipApi } from '../api/casinoChipApi.js';
 import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../game/casinoTutorial.js';
 import { MARKET_TUTORIAL, marketTutorialKey, hasSeenMarketTutorial, markMarketTutorialSeen } from '../game/marketTutorial.js';
 import CasinoTutorial from './CasinoTutorial.jsx';
@@ -142,15 +144,45 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const reviewBar = reviewBarVisible(review, storySnapshot, { inside, mapBig, firstTutorial });
   const bugButton = <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
     title="현재 화면과 오류 정보를 함께 보내요">🐞 버그 신고</button>;
+  const casinoChips = useUi((s) => s.casinoChips);
+  const gameChipBalance = useUi((s) => s.casino?.chipBalance);
+  const inCasino = inside && place === '크림슨 카지노';
+  const walletRequest = useRef(0);
   const promptedTutorials = useRef(new Set());
   const worldMenu = useRef(null);
   const [tutorial, setTutorial] = useState({ owner: null, open: false, game: 'slot' });
   const [marketTutorial, setMarketTutorial] = useState({ owner: null, open: false });
-  const casinoGame = !casino || casino.loading || casino.kind === 'poker' || casino.kind === 'blackjack' ? null : casino.kind === 'roulette' ? 'roulette' : 'slot';
+  const casinoGame = !casino || casino.loading || casino.kind === 'lounge' || casino.kind === 'poker' || casino.kind === 'blackjack' ? null : casino.floor ? 'roulette-floor' : casino.kind === 'roulette' ? 'roulette' : 'slot';
   const tutorialOwner = player?.nickname ? casinoTutorialKey(player, tutorial.game) : null;
   const tutorialOpen = tutorial.open && tutorial.owner === tutorialOwner;
   const marketOwner = player?.nickname ? marketTutorialKey(player) : null;
   const marketTutorialOpen = !!marketCamera && marketTutorial.open && marketTutorial.owner === marketOwner;
+
+  useEffect(() => {
+    walletRequest.current++;
+    ui.set({ casinoChips: null });
+    if (!inCasino || !account?.authenticated) return undefined;
+    let active = true, timer, attempts = 0;
+    const refresh = () => {
+      const request = ++walletRequest.current;
+      casinoChipApi.balance().then(({ chipBalance }) => {
+        if (active && request === walletRequest.current) ui.set({ casinoChips: chipBalance });
+      }).catch(() => {
+        // 입장 직후에는 서버의 카지노 재실 등록이 잔액 요청보다 늦을 수 있다.
+        if (active && ui.get().casinoChips == null && ++attempts < 12) timer = setTimeout(refresh, 750);
+      });
+    };
+    const unsubscribe = onCasinoWalletChanged(refresh);
+    refresh();
+    return () => { active = false; walletRequest.current++; clearTimeout(timer); unsubscribe(); };
+  }, [inCasino, account?.id, account?.authenticated]);
+
+  useEffect(() => {
+    if (inCasino && Number.isInteger(gameChipBalance)) {
+      walletRequest.current++;
+      ui.set({ casinoChips: gameChipBalance });
+    }
+  }, [inCasino, gameChipBalance]);
 
   useEffect(() => {
     npcOnboarding.setOwner(account?.id || null);
@@ -295,6 +327,10 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {!firstTutorial && <OnboardingCard engine={engine} />}
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
+      {inCasino && <div className="casino-chip-hud" role="status" aria-label={`보유 카지노 칩 ${casinoChips == null ? '확인 중' : casinoChips.toLocaleString() + '개'}`}>
+        <img src={`${import.meta.env.BASE_URL || '/'}assets/casino-chip-red-45deg.png`} alt="" />
+        <span>{casinoChips == null ? '—' : casinoChips.toLocaleString()} <small>칩</small></span>
+      </div>}
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
         {mapBig && <MapSearch engine={engine} />}
         <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />

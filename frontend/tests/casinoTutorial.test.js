@@ -4,10 +4,24 @@ import { test } from 'node:test';
 import { CASINO_TUTORIAL_STEPS, casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../src/game/casinoTutorial.js';
 
 test('slot and roulette have their own dialogue lines', () => {
-  assert.deepEqual(CASINO_TUTORIAL_STEPS.map((step) => step.id), ['slot', 'roulette']);
-  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /E.*빨간 버튼/);
+  assert.deepEqual(CASINO_TUTORIAL_STEPS.map((step) => step.id), ['slot', 'roulette', 'roulette-floor']);
+  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /E.*칩 1개/);
+  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /100칩.*99칩/);
+  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /결과 확인.*중복 차감하지/);
   assert.match(CASINO_TUTORIAL_STEPS[1].lines.join(' '), /8명/);
   assert.match(CASINO_TUTORIAL_STEPS[1].lines.join(' '), /베팅.*1분/);
+});
+
+test('the shared floor guide explains nine seats, automatic rounds and chip settlement', () => {
+  const guide = CASINO_TUTORIAL_STEPS.find((step) => step.id === 'roulette-floor').lines.join(' ');
+  assert.match(guide, /9개 의자.*E/);
+  assert.match(guide, /15초마다.*자동/);
+  assert.match(guide, /베팅하지 않고 구경/);
+  assert.match(guide, /자리에서 일어나도.*칩이 지급/);
+  assert.match(guide, /×1은 베팅한 칩만/);
+  assert.doesNotMatch(guide, /방장|준비완료|경고|1분/);
+  const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
+  assert.match(hud, /casino\.floor \? 'roulette-floor'/);
 });
 
 test('first-run completion is remembered separately for each member and guest', () => {
@@ -34,7 +48,7 @@ test('tutorial stays usable when browser storage is unavailable', () => {
 
 test('casino windows offer replay at their top-left and suspend movement while tutorial is open', () => {
   const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  const slot = readFileSync(new URL('../src/components/CasinoPanel.jsx', import.meta.url), 'utf8');
+  const slot = readFileSync(new URL('../src/components/SlotMachinePanel.jsx', import.meta.url), 'utf8');
   const roulette = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
   const tutorial = readFileSync(new URL('../src/components/CasinoTutorial.jsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
@@ -44,8 +58,8 @@ test('casino windows offer replay at their top-left and suspend movement while t
   assert.match(hud, /!casino \|\| casino\.loading/);
   assert.match(hud, /<CasinoPanel engine={engine} onTutorial={openTutorial}/);
   assert.match(hud, /<CasinoTutorial initialGame={tutorial\.game} onClose={closeTutorial}/);
-  assert.match(slot, /className="casino-slot-frame"/);
-  assert.match(slot, /onTutorial\?\.\('slot'\)/);
+  assert.match(slot, /className="slot-overlay"/);
+  assert.match(slot, /onTutorial\('slot'\)/);
   assert.match(roulette, /onTutorial\?\.\('roulette'\)/);
   assert.match(tutorial, /CASINO_TUTORIAL_STEPS\.find\(\(item\) => item\.id === initialGame\)/);
   assert.doesNotMatch(tutorial, /casino-tutorial-tabs/);

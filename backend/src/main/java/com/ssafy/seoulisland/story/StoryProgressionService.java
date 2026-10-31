@@ -640,10 +640,12 @@ public class StoryProgressionService {
         Progress p = progress(playerId);
         if (p == null || p.chapter() < 3 || hasStep(playerId, "SIDE_CASINO_FIRST_SPIN")) return;
         Instant unlockedAt = phaseStartedAt(playerId, 2, p.startedAt());
-        Boolean played = db.sql("SELECT EXISTS(SELECT 1 FROM casino_spins WHERE player_id=? AND created_at>=?)")
-                .params(playerId, Timestamp.from(unlockedAt)).query(Boolean.class).single();
+        Boolean played = db.sql("""
+                SELECT EXISTS(SELECT 1 FROM casino_spins WHERE player_id=? AND created_at>=?)
+                    OR EXISTS(SELECT 1 FROM casino_chip_spins WHERE player_id=? AND created_at>=?)
+                """).params(playerId, Timestamp.from(unlockedAt),playerId,Timestamp.from(unlockedAt)).query(Boolean.class).single();
         if (!played) return;
-        completeStep(playerId, p.chapter(), "SIDE_CASINO_FIRST_SPIN", Map.of("verifiedBy", "casino_spins"));
+        completeStep(playerId, p.chapter(), "SIDE_CASINO_FIRST_SPIN", Map.of("verifiedBy", "casino_spins_or_chip_spins"));
         rewardCoins(playerId, "SIDE_CASINO_BONUS", 250);
     }
 

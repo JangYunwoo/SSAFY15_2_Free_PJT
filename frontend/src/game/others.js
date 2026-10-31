@@ -33,6 +33,7 @@ import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
 import { HOME_SEAT_H } from './furnitureMount.js';
 import { friendNicknameSet, isMapFriend } from './friendMap.js';
 import { CAR_SCALE } from './car.js';
+import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
@@ -257,7 +258,10 @@ export class Others {
         const moving = !r.away && (r.anim === 'walk' || r.anim === 'run');
         const study = r.anim === 'study';
         r.av.animate(dt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: now < r.waveUntil && !moving && !r.away, fidget: !study && !r.away });
-        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        const casinoSeat = r.anim === 'bench' && room === 'shop:casino'
+          && BETTING_STATIONS.find((seat) => Math.hypot(seat.x - s.x, seat.z + 1.45 - s.z) < .5);
+        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : casinoSeat ? 1.4 : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        if (casinoSeat) { r.av.casinoSeatDrop ??= r.av.seatDrop(); root.position.y = (.89 - r.av.casinoSeatDrop) * sw; }
         // 학습 의자: 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에 · 손은 책상 위
         if (study) { r.av.studyDrop ??= r.av.seatDrop(); root.position.y = (MULTICAMPUS_CHAIR.seatTop - r.av.studyDrop) * sw; r.av.deskPose(t, sw, true); }
         // 벤치: 받은 y 는 0.25칸 단위로 뭉개져 와서(서버 state) 판보다 낮게 · 높게 앉음 → 그 자리 판 높이로 주인 화면과 같은 계산 (engine 벤치 앉기)

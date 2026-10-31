@@ -1,3 +1,4 @@
+import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CASINO_TUTORIAL_STEPS } from '../game/casinoTutorial.js';
@@ -33,7 +34,7 @@ export default function CasinoTutorial({ initialGame = 'slot', content, onClose 
   };
 
   return createPortal(
-    <dialog ref={dialogRef} className={`casino-tutorial${content ? ' market-tutorial' : ''}`} aria-label={`${tutorial.title} 이용 안내`}
+    <dialog ref={dialogRef} className={`casino-tutorial${content ? ' market-tutorial' : ' casino-enamel-ui'}`} aria-label={`${tutorial.title} 이용 안내`}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onKeyDown={(event) => {
         event.stopPropagation();

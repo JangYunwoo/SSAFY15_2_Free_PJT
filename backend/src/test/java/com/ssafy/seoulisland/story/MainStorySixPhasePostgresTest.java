@@ -798,6 +798,19 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void chipSlotAlsoCompletesTheOptionalCasinoMissionExactlyOnce() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?",playerId);
+        assertThat(story.get(playerId).sideMissions()).singleElement().satisfies(mission->assertThat(mission.status()).isEqualTo("AVAILABLE"));
+        UUID op=operation("CASINO_CHIP_SPIN","chip-casino-mission");
+        jdbc.update("INSERT INTO casino_chip_spins(id,player_id,business_operation_id,reel_a,reel_b,reel_c,wager,payout,chip_balance_after) VALUES (?,?,?,1,2,3,1,0,0)",
+                UUID.randomUUID(),playerId,op);
+        assertThat(story.get(playerId).sideMissions()).singleElement().satisfies(mission->assertThat(mission.status()).isEqualTo("COMPLETED"));
+        story.get(playerId);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,playerId)).isEqualTo(250);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='SIDE_CASINO_BONUS'",Long.class,playerId)).isEqualTo(1);
+    }
+
+    @Test
     void reconciliationQueriesForLaterPhasesRunAgainstPostgres() {
         for (int chapter : new int[] { 3, 4, 5, 6 }) {
             jdbc.update("UPDATE main_story_progress SET current_chapter=?,current_step=? WHERE player_id=?",

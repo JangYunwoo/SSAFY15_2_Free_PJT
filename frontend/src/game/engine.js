@@ -65,9 +65,12 @@ import { createNavigator, nearestWalkable, routeProgress, reachedDestination, wa
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from './carNavigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { call, onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
-import { casinoApi } from '../api/casinoApi.js';
+import { casinoSlotApi } from '../api/casinoSlotApi.js';
+import { createCasinoSlotSession, slotPendingStorage } from './casinoSlotSession.js';
 import { gaEvent } from '../lib/ga.js';
 import { rouletteApi } from '../api/rouletteApi.js';
+import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
+import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 import { BOAT_LABEL, boatFishingSpot } from './boatFishing.js';
@@ -433,7 +436,35 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let firstTut = null, mapStarPulse = 0;
   let nearest = null, goal = null, stepT = 0, hint = true, nearKind = null;
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
-  let casinoPending = null;
+  let casinoSlot = null, casinoSlotOwner = null, casinoSlotSound = null;
+  function closeSlotSession() {
+    casinoSlot?.close();
+    casinoSlotSound?.stop();
+    casinoSlotSound = null;
+  }
+  function currentSlotSession() {
+    const identity = `${save.playerId}:${sessionVersion()}`;
+    if (casinoSlot && casinoSlotOwner === identity) return casinoSlot;
+    closeSlotSession();
+    casinoSlotOwner = identity;
+    const session = createCasinoSlotSession({ client: casinoSlotApi, newKey,
+      owner: () => `${save.playerId}:${sessionVersion()}`, pending: slotPendingStorage(save.playerId),
+      onState(state) {
+        if (casinoSlot !== session || ui.get().casino?.kind !== 'slot') return;
+        ui.set({ casino: state });
+        if (state.phase === 'ERROR') { casinoSlotSound?.stop(); casinoSlotSound = null; }
+      },
+      onReveal(result) {
+        if (casinoSlot !== session || ui.get().casino?.kind !== 'slot') return;
+        casinoSlotSound?.stop(); casinoSlotSound = null;
+        result.payout > 0 ? sfx.gold() : sfx.miss();
+        toast(`${result.payout.toLocaleString()}칩 지급 · 순이익 ${result.payout - result.wager > 0 ? '+' : ''}${(result.payout - result.wager).toLocaleString()}칩`);
+        void mainStory.refresh().catch(() => {});
+      },
+    });
+    casinoSlot = session;
+    return session;
+  }
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish) => {
     const caught = save.member ? await fishingApi.claim(fish.castId) : fish;
     const dex = (S.dex ||= {});
@@ -453,6 +484,35 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
+  let floorRoulette = null, floorRouletteRoom = null, floorRouletteStop = Promise.resolve();
+  function stopFloorRoulette() {
+    if (floorRoulette) floorRouletteStop = floorRoulette.stop();
+    floorRoulette = null;
+    floorRouletteRoom?.standRoulette();
+    floorRouletteRoom = null;
+  }
+  async function startFloorRoulette(room) {
+    stopFloorRoulette();
+    await floorRouletteStop;
+    if (mode !== 'interior' || interior !== room) return;
+    if (!save.member || !save.authenticated) return;
+    floorRouletteRoom = room;
+    floorRoulette = createRouletteWheelSession({ client: rouletteWheelApi,
+      onState(snapshot) {
+        if (floorRouletteRoom !== room) return;
+        room.setRouletteState(snapshot);
+        const panel = ui.get().casino;
+        if (panel?.floor || !panel && snapshot.mySeatNo != null) ui.set({ casino: { ...snapshot, kind: 'roulette', floor: true,
+          busy: panel?.busy ?? false, error: null } });
+      },
+      onError(error) {
+        const panel = ui.get().casino;
+        if (floorRouletteRoom === room && panel?.floor)
+          ui.set({ casino: { ...panel, error: error.message || '룰렛 연결을 다시 확인하고 있어요.' } });
+      },
+    });
+    floorRoulette.start();
+  }
   function stopRoulette() {
     const current = ui.get().casino;
     if (current?.kind === 'roulette' && Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
@@ -913,7 +973,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (sharedRoom()) {
       const p = interior.player.position;
       const parked=car.root.visible && car.parked ? {x:car.pos.x,z:car.pos.z,h:car.heading,d:false} : null;
-      const a = interior.studySeat ? 'study' : interior.homeSeat ? 'bench' : keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle';
+      const a = interior.rouletteSeat || interior.sofaSeat || interior.homeSeat ? 'bench' : interior.studySeat ? 'study' : keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle';
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
@@ -1037,6 +1097,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   function setMode(m) {
+    if (ui.get().casino?.kind === 'slot') closeSlotSession();
+    if (m !== 'interior' || interior !== floorRouletteRoom) stopFloorRoulette();
     if (m !== 'world' && seaFishing.active) endSeaFishing();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     if (m !== 'world') { stopNavigation(); cancelMapPick(); cancelHomePlacement(); }
@@ -1351,7 +1413,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
   }
   const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
-  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; goal=null; voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
+  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; goal=null; cancelCanvasDrag(); voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
     if (e.target !== canvas) return;
@@ -1730,11 +1792,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
         return r;
       } };
-      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : door.shop === 'multicampus' ? new MulticampusInterior(options) : new Interior(door.shop, options);
+      const room = door.shop === 'casino' ? new CasinoInterior({ ...options, rouletteFloor: true }) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : door.shop === 'multicampus' ? new MulticampusInterior(options) : new Interior(door.shop, options);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
       setMode('interior');
+      if (room.kind === 'casino') startFloorRoulette(room);
       marketAppearance.render();
       ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.marketMode?.() ?? null });
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
@@ -1768,6 +1831,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ home: null });
     }
     transition(() => {
+      if (interior?.kind === 'casino') stopFloorRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       interior = null;
       const ok = back && Number.isFinite(back.x) && world.canWalk(back.x, back.z, 0.4);
@@ -2136,11 +2200,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.click();
       interior.standStudy?.([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
     }
+    else if (n.kind === 'casino-sofa') {
+      sfx.click(); keys.clear();
+      interior.sitSofa?.(n, [...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
+    }
+    else if (n.kind === 'leaveCasinoSofa') {
+      sfx.click(); keys.clear();
+      interior.standSofa?.([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
+    }
     else if (n.kind === 'farmPlot') { if (!tierLocked('FARMING')) farm.interact(n); }
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
     else if (n.kind === 'slot') { if (!tierLocked('CASINO')) { sfx.open(); api.openCasino(); } }
+    else if (n.kind === 'casino-lounge') { if (!tierLocked('CASINO')) { sfx.open(); api.openCasinoLounge(); } }
     else if (n.kind === 'roulette') { if (!tierLocked('CASINO')) { sfx.open(); api.openRoulette(); } }
+    else if (n.kind === 'roulette-seat') { if (!tierLocked('CASINO')) { sfx.open(); void api.sitRoulette(n.seatNo); } }
     else if (n.kind === 'poker') { if (!tierLocked('CASINO')) { sfx.open(); api.openPoker(); } }
     else if (n.kind === 'blackjack') { if (!tierLocked('CASINO')) { sfx.open(); api.openBlackjack(); } }
     else if (n.kind === 'casino-cashier') {
@@ -2647,7 +2721,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (last && Math.abs(last.x - p.x) < 0.05 && Math.abs(last.z - p.z) < 0.05) return;
     save.savePosition(p.x, p.z, yaw);
   }
-  addEventListener('pagehide', () => { rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
+  addEventListener('pagehide', () => { closeSlotSession(); stopFloorRoulette(); rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
   // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
   function placeAtLastPos() {
     const p = save.lastPosition();
@@ -2663,10 +2737,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const shop = ui.get().shop?.kind;
     return shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
   };
-  const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0 };
+  const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0, pointerId: null };
+  function cancelCanvasDrag(stopMirror = true) {
+    const pointerId = drag.pointerId, wasSpin = drag.spin;
+    drag.on = false; drag.spin = false; drag.pointerId = null;
+    canvas.classList.remove('grabbing'); makeView.dragging = false;
+    if (pointerId != null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+    if (stopMirror && wasSpin) interior?.releaseMirror(true);
+  }
+  const offCasinoPointer = ui.subscribe(() => {
+    if (ui.get().casino && (drag.on || drag.pointerId != null)) cancelCanvasDrag();
+  });
   const firstTutorialBlocksPointer = () => firstTut?.phase === 'cutscene' || !!firstTut?.confirm;
   const onDown = (e) => {
-    if (ui.get().exitConfirm || firstTutorialBlocksPointer()) return;
+    if (ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
     canvas.focus({ preventScroll: true });
     if (mode === 'interior' && tryRoom) { // 놓아 보기: 바닥 클릭 = 놓는 중인 가구를 그리로 · 놓인 가구 클릭 = 집어 듦
       if (e.button !== 0) return;
@@ -2688,12 +2772,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 거울 보는 중: 상점 판 밖(게임 화면)을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 좌우로 돌림 (판 안 목록 스크롤 · 버튼은 판이 받음)
     const spin = mode === 'interior' && !!interior && !!mirrorView() && e.isPrimary !== false;
     if (!spin && mode !== 'world' && !(mode === 'interior' && interior?.view)) return;
-    Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), spin, mt: performance.now() });
+    Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), spin, mt: performance.now(), pointerId: e.pointerId });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     canvas.classList.add('grabbing');
     hideHint();
   };
   const onMove = (e) => {
+    if (ui.get().casino) { cancelCanvasDrag(); return; }
     if (!drag.on || firstTutorialBlocksPointer()) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
     if (drag.spin) {
@@ -2711,12 +2796,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     drag.x = e.clientX; drag.y = e.clientY;
   };
   const onUp = (e) => {
-    if (firstTutorialBlocksPointer()) { drag.on = false; canvas.classList.remove('grabbing'); return; }
+    if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
     if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.release(); return; }
     if (!drag.on) return;
-    drag.on = false; canvas.classList.remove('grabbing'); makeView.dragging = false;
+    const wasSpin = drag.spin;
+    cancelCanvasDrag(false);
     // 멈췄다 뗐으면(마지막으로 움직인 지 0.1초 넘게) 그 자리에서 멈춤 · 휙 밀고 뗐으면 조금 더 돌다 멈춤
-    if (drag.spin) { drag.spin = false; interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
+    if (wasSpin) { interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) clickMove(e.clientX, e.clientY);
   };
   const onCtx = (e) => e.preventDefault();
@@ -2724,6 +2810,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('lostpointercapture', cancelCanvasDrag);
   canvas.addEventListener('contextmenu', onCtx);
 
   // 땅 클릭 → 그곳으로 걷기 (휘는 지평선을 따라 광선을 조금씩 내려 보냄)
@@ -4373,6 +4460,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       void refreshPropertyBuildings();
     },
     endSession() {
+      closeSlotSession();
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
@@ -4972,6 +5060,53 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
       keys.clear(); hideHint(); ui.set({ casino: { kind: 'blackjack' } });
     },
+    async sitRoulette(seatNo) {
+      if (!save.member || !save.authenticated) { toast('룰렛은 로그인한 주민만 이용할 수 있어요'); return; }
+      if (mode !== 'interior' || interior !== floorRouletteRoom || !floorRoulette || floorRoulette.busy) return;
+      keys.clear(); hideHint();
+      const session = floorRoulette, room = interior;
+      ui.set({ casino: { ...session.state, kind: 'roulette', floor: true, loading: true, busy: true } });
+      try {
+        const snapshot = await session.command('seat', seatNo);
+        if (!snapshot || floorRoulette !== session) return;
+        room.sitRoulette(snapshot.mySeatNo);
+        ui.set({ casino: { ...snapshot, kind: 'roulette', floor: true, busy: false } });
+      } catch (error) {
+        if (floorRoulette !== session) return;
+        ui.set({ casino: null });
+        toast(error.message || '의자에 앉지 못했어요. 다른 빈자리를 이용해 주세요.');
+        canvas.focus({ preventScroll: true });
+      }
+    },
+    async betRouletteChips(amount) {
+      const session = floorRoulette;
+      if (!session || session.busy || !ui.get().casino?.floor) return;
+      ui.set({ casino: { ...ui.get().casino, busy: true, error: null } });
+      try {
+        const snapshot = await session.command('bet', amount);
+        if (snapshot && floorRoulette === session && ui.get().casino?.floor)
+          ui.set({ casino: { ...snapshot, kind: 'roulette', floor: true, busy: false } });
+      } catch (error) {
+        if (floorRoulette === session && ui.get().casino?.floor)
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message || '베팅을 확인하지 못했어요. 같은 금액으로 다시 시도해 주세요.' } });
+      }
+    },
+    async standRoulette() {
+      const session = floorRoulette;
+      if (!session || session.busy || !ui.get().casino?.floor) return;
+      ui.set({ casino: { ...ui.get().casino, busy: true } });
+      try {
+        const snapshot = await session.command('seat', null);
+        if (!snapshot || floorRoulette !== session) return;
+        floorRouletteRoom?.standRoulette();
+        ui.set({ casino: null });
+        keys.clear();
+        canvas.focus({ preventScroll: true });
+      } catch (error) {
+        if (floorRoulette === session && ui.get().casino?.floor)
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message || '자리에서 일어나지 못했어요. 다시 시도해 주세요.' } });
+      }
+    },
     async openRoulette() {
       if (!save.member || !save.authenticated) { toast('룰렛은 로그인한 주민만 이용할 수 있어요'); return; }
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
@@ -5060,55 +5195,44 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           toast(`${Number(current.payout) === 0 ? '꽝! ' : ''}${Number(current.payout).toLocaleString()}냥 획득!`);
       }
     },
+    openCasinoLounge() {
+      if (mode !== 'interior' || interior?.kind !== 'casino') return;
+      keys.clear(); hideHint();
+      ui.set({ casino: { kind: 'lounge' } });
+    },
     async openCasino() {
       if (!save.member || !save.authenticated) { toast('777은 로그인한 주민만 이용할 수 있어요'); return; }
-      keys.clear();
-      ui.set({ casino: { loading: true } });
-      try {
-        const rules = await casinoApi.status();
-        if (ui.get().casino) ui.set({ casino: { ...rules, reels: ['7', '7', '7'], spinning: [false, false, false], payout: null, busy: false } });
-      } catch (e) {
-        if (ui.get().casino) ui.set({ casino: { error: e.message || '카지노에 연결하지 못했어요' } });
-      }
+      if (mode !== 'interior' || interior?.kind !== 'casino') { toast('카지노 안의 슬롯머신 앞에서 이용해 주세요'); return; }
+      keys.clear(); hideHint();
+      ui.set({ casino: { kind: 'slot', phase: 'READY', loading: true, busy: false } });
+      await currentSlotSession().open();
     },
     closeCasino() {
+      if (ui.get().casino?.kind === 'lounge') { window.dispatchEvent(new Event('casino-lounge-close')); return; }
+      if (ui.get().casino?.floor) { void api.standRoulette(); return; }
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       else if (ui.get().casino?.busy) return;
-      casinoPending = null; ui.set({ casino: null });
+      if (ui.get().casino?.kind === 'slot') closeSlotSession();
+      ui.set({ casino: null });
+      canvas.focus({ preventScroll: true });
     },
     async spinCasino() {
       const state = ui.get().casino;
-      if (!state || state.busy || !Number.isFinite(state.wager)) return;
-      if (!casinoPending) casinoPending = newKey();
-      const startedAt = performance.now();
-      ui.set({ casino: { ...state, busy: true, spinning: [true, true, true], payout: null, error: null } });
-      const slotSound = sfx.slotSpin();
-      try {
-        const result = await casinoApi.spin(casinoPending);
-        casinoPending = null;
-        // Keep the reels turning even when the server responds immediately.
-        await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1200 - (performance.now() - startedAt))));
-        for (let index = 0; index < 3; index++) {
-          const current = ui.get().casino;
-          if (!current) return;
-          const reels = [...current.reels], spinning = [...current.spinning];
-          reels[index] = result.reels[index];
-          spinning[index] = false;
-          ui.set({ casino: { ...current, reels, spinning } });
-          await new Promise((resolve) => setTimeout(resolve, index === 2 ? 850 : 700));
-          slotSound.stopReel(index);
-        }
-        if (!ui.get().casino) return;
-        save.setCoins(result.coinBalance);
-        ui.set({ casino: { ...ui.get().casino, busy: false, payout: result.payout } });
-        void mainStory.refresh().catch(() => {});
-        result.payout > 0 ? sfx.gold() : sfx.miss();
-      } catch (e) {
-        if (e.status) casinoPending = null; // 네트워크 불명확 실패면 같은 키로 재시도한다.
-        if (ui.get().casino) ui.set({ casino: { ...ui.get().casino, busy: false, spinning: [false, false, false], error: e.message || '다시 눌러 결과를 확인해 주세요' } });
-      } finally {
-        slotSound.stop();
+      if (state?.kind !== 'slot' || state.phase === 'SPINNING' || state.loading) return;
+      const session = currentSlotSession();
+      const request = session.spin();
+      if (session.state.phase === 'SPINNING') {
+        casinoSlotSound?.stop();
+        casinoSlotSound = sfx.slotSpin();
       }
+      await request;
+    },
+    settleCasinoReel(index) { casinoSlotSound?.stopReel(index); },
+    revealCasinoSpin(spinId) { if (ui.get().casino?.kind === 'slot') casinoSlot?.reveal(spinId); },
+    async refreshCasinoSlot() {
+      if (ui.get().casino?.kind !== 'slot') return;
+      if (casinoSlot?.state.wager == null) await casinoSlot?.open();
+      else await casinoSlot?.refresh();
     },
     async loadHomes() {
       const request = ++propertyRefresh, session = propertySession();
@@ -5565,6 +5689,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
+      closeSlotSession();
+      stopFloorRoulette();
       offBgmDuck(); bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
       workshop?.dispose();constructionSolo?.invalidate();
       seaFishing.dispose();
@@ -5579,7 +5705,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
-      canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('contextmenu', onCtx);
+      offCasinoPointer(); cancelCanvasDrag();
+      canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);
       mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp); mm.removeEventListener('pointercancel', mmCancel);
       renderer.dispose();
       for (const game of Object.values(games)) game.dispose?.();
@@ -5587,6 +5714,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
+    closeSlotSession();
+    stopFloorRoulette();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
     clearPropertyBuildings(); clearNpcLooks();

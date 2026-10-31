@@ -32,6 +32,8 @@ app:
   # 게임 tick 스레드에서 DB 연결을 빌리면 예외 (1번 작업 4단계 TickDbGuard). 운영 기본은 warn
   realtime:
     tick-db-guard: fail
+  casino:
+    wheel-tick-ms: 3600000
   # 메인 스토리 차고 잠금(3단계 전 기본 차 거절): 새 계정으로 바로 기본 차를 받는 기존 차량 테스트를 위해 끈다.
   # 잠금 자체는 StoryAccessGatePostgresTest 가 켜서 확인한다.
   story:

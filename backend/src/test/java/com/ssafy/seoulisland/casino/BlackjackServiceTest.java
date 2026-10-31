@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-@SpringBootTest(properties = "app.casino.enabled=true")
+@SpringBootTest(properties = {"app.casino.enabled=true", "app.casino.lounge.initial-grant=1000"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class BlackjackServiceTest {
@@ -57,7 +57,7 @@ class BlackjackServiceTest {
         blackjack.create(me, "테스트 테이블", null);
         blackjack.action(me, "start", null, null);
         blackjack.action(me, "bet", 100L, "bet-" + UUID.randomUUID());
-        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId()))
+        assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId()))
                 .isEqualTo(900L);
         Map<String, Object> dealt = blackjack.action(me, "deal", null, null);
         if ("PLAYING".equals(dealt.get("phase"))) blackjack.action(me, "stand", null, null);
@@ -66,10 +66,31 @@ class BlackjackServiceTest {
         Map<?, ?> seat = ((List<Map<?, ?>>) result.get("members")).getFirst();
         long payout = ((Number) seat.get("payout")).longValue();
         assertThat(payout).isIn(0L, 100L, 200L, 250L);
-        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId()))
+        assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId()))
                 .isEqualTo(900L + payout);
         assertThat(db.queryForObject("SELECT count(*) FROM casino_blackjack_round_players WHERE player_id=? AND settled_at IS NOT NULL", Long.class, me.playerId()))
                 .isEqualTo(1L);
+        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(1000L);
+        assertThat(result.get("chipBalance")).isEqualTo(900L + payout);
+        assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='BLACKJACK_BET'", Long.class, me.playerId())).isEqualTo(1L);
+        long credited = db.queryForObject("SELECT coalesce(sum(amount),0) FROM casino_lounge_ledger WHERE player_id=? AND reason='BLACKJACK_PAYOUT'", Long.class, me.playerId());
+        assertThat(credited).isEqualTo(payout);
+        blackjack.state(me);
+        assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId())).isEqualTo(900L + payout);
+    }
+
+    @Test void insufficient_chips_and_duplicate_bet_do_not_change_the_shared_wallet() {
+        PlayerPrincipal me = player();
+        blackjack.create(me, "칩 테스트", null);
+        blackjack.action(me, "start", null, null);
+        assertThatThrownBy(() -> blackjack.action(me, "bet", 1001L, "too-much"))
+                .isInstanceOf(ApiProblem.class).hasMessageContaining("칩이 모자랍니다");
+        assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId())).isEqualTo(1000L);
+        String key = "bet-" + UUID.randomUUID();
+        blackjack.action(me, "bet", 100L, key);
+        assertThatThrownBy(() -> blackjack.action(me, "bet", 100L, key)).isInstanceOf(ApiProblem.class);
+        assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId())).isEqualTo(900L);
+        assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='BLACKJACK_BET'", Long.class, me.playerId())).isEqualTo(1L);
     }
 
     @Test void late_joiner_waits_for_next_round_and_opponent_cards_stay_hidden() {
@@ -104,7 +125,7 @@ class BlackjackServiceTest {
                 room.get("roomId"));
         blackjack.tick();
         assertThat(blackjack.state(me).get("phase")).isEqualTo("COMPLETE");
-        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId()))
+        assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId()))
                 .isEqualTo(1000L);
     }
 
@@ -124,8 +145,8 @@ class BlackjackServiceTest {
         assertThat(dealt.get("phase")).isIn("PLAYING", "COMPLETE");
         assertThat(db.queryForObject("SELECT count(*) FROM casino_blackjack_round_bots WHERE round_id=?", Long.class,
                 dealt.get("roundId"))).isEqualTo(2L);
-        assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE reason_id=? AND reason_type='CASINO_BET'", Long.class,
-                dealt.get("roundId"))).isEqualTo(1L);
+        assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='BLACKJACK_BET'", Long.class,
+                me.playerId())).isEqualTo(1L);
         if ("PLAYING".equals(dealt.get("phase"))) {
             List<Map<String, Object>> seats = (List<Map<String, Object>>) dealt.get("members");
             assertThat(seats.stream().filter(seat -> Boolean.TRUE.equals(seat.get("bot"))))

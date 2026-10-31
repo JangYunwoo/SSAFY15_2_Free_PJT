@@ -67,7 +67,10 @@ test('slot spin ticks while reels turn, stops each reel, and respects mute', () 
 test('slot sound follows the spin lifecycle and is cleaned up on failure', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const spin = engine.slice(engine.indexOf('async spinCasino()'), engine.indexOf('async loadHomes()'));
-  assert.match(spin, /const slotSound = sfx\.slotSpin\(\)/);
-  assert.match(spin, /await new Promise[^;]+;\s*slotSound\.stopReel\(index\)/);
-  assert.match(spin, /finally\s*\{\s*slotSound\.stop\(\)/);
+  assert.match(spin, /casinoSlotSound = sfx\.slotSpin\(\)/);
+  assert.match(spin, /settleCasinoReel\(index\) \{ casinoSlotSound\?\.stopReel\(index\)/);
+  assert.match(engine, /function closeSlotSession\(\)[\s\S]*?casinoSlotSound\?\.stop\(\)/);
+  assert.match(engine, /dispose\(\) \{\s*closeSlotSession\(\)/);
+  assert.match(engine, /onSessionExpired\(\(\) => \{\s*if \(!save\.member\) return;\s*closeSlotSession\(\)/);
+  assert.match(engine, /addEventListener\('pagehide', \(\) => \{ closeSlotSession\(\)/);
 });
