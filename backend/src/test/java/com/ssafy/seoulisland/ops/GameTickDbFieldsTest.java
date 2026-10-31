@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.ssafy.seoulisland.game.room.RoomHub;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
@@ -27,6 +28,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 1번 추가할 일 3 회귀: 게임 tick 풀({@link TickSchedulers#GAME_TICKS})에 올린 {@code @Scheduled} 가
  * DB 를 직접 읽는 서비스이면 안 된다. 블랙잭 · 룰렛 판 진행이 1초마다 DB 를 조회하면서 game-tick-* 에서 돌아
  * {@code event=tick_db_access} 경고가 났다 — 이런 일은 일반 작업 풀(taskScheduler)에서 돌린다.
+ *
+ * <p>예외: tick 을 {@link RoomHub} 에 맡기는 서비스(카트 · 레이싱)는 결과 저장(DB)을 허브가 {@code room-results} 실행기로
+ * 넘기므로 DB 필드가 있어도 된다 (REST 와 결과 저장에서만 씀).
  */
 class GameTickDbFieldsTest {
 
@@ -44,6 +48,7 @@ class GameTickDbFieldsTest {
             Class<?> type = Class.forName(bd.getBeanClassName());
             if (!hasGameTick(type)) continue;
             tickClasses.add(type.getSimpleName());
+            if (java.util.Arrays.stream(type.getDeclaredFields()).anyMatch(f -> f.getType() == RoomHub.class)) continue;
             for (Field f : type.getDeclaredFields()) {
                 if (DB_TYPES.stream().anyMatch(db -> db.isAssignableFrom(f.getType()))) {
                     offenders.add(type.getSimpleName() + "." + f.getName());
