@@ -196,6 +196,8 @@ public class IslandVehicles {
     /** 검사를 통과한 그 결과 파일이 자산의 GLB 로 붙어 있고 지금도 받을 수 있을 때만 */
     private String verifiedModelKey(OwnedAsset asset) {
         GenerationArtifact artifact = generatedAssets.findById(asset.getId())
+                // 관리자가 끈 자산(8번 3단계)은 모델을 내보내지 않는다 → 보는 쪽이 기본 차로 그림
+                .filter(generated -> !generated.isDisabled())
                 .map(generated -> generated.getGenerationArtifact())
                 .orElse(null);
         if (artifact == null || artifact.getValidationStatus() != ValidationStatus.PASSED) {

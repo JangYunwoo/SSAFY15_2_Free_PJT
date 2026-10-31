@@ -363,6 +363,35 @@ public class ContentAssetService {
         return Map.of("assetId", assetId, "status", "REJECTED");
     }
 
+    /**
+     * 승인본 끄기 (8번 3단계): 게임에서 바로 빠지고 도감은 기본 모양을 쓴다. 다시 켜면 APPROVED 로 돌아간다
+     * (그 사이 같은 키에 다른 승인본이 생겼으면 켤 수 없다).
+     */
+    @Transactional
+    public Map<String, Object> setDisabled(UUID adminPlayerId, UUID assetId, boolean disable, Review review,
+            String requestIp) {
+        String why = reason(review);
+        Map<String, Object> row = lockAsset(assetId);
+        String from = String.valueOf(row.get("status"));
+        String to = disable ? "DISABLED" : "APPROVED";
+        if (disable ? !"APPROVED".equals(from) : !"DISABLED".equals(from)) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION,
+                    disable ? "승인된 결과만 끌 수 있습니다." : "꺼 둔 결과만 다시 켤 수 있습니다.", "status", from);
+        }
+        try {
+            db.sql("UPDATE generated_content_assets SET status = ?, updated_at = now() WHERE id = ?")
+                    .params(to, assetId).update();
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION,
+                    "같은 콘텐츠에 다른 승인본이 있습니다.", "contentKey", row.get("content_key"));
+        }
+        audit.record(new AdminAuditLog.Entry(adminPlayerId,
+                disable ? "GENERATION_CONTENT_DISABLE" : "GENERATION_CONTENT_ENABLE", "GENERATED_CONTENT_ASSET",
+                assetId.toString(), why, Map.of("profile", row.get("profile_code"), "contentKey", row.get("content_key")),
+                null, requestIp));
+        return Map.of("assetId", assetId, "status", to);
+    }
+
     // --- 게임 (승인본만) ------------------------------------------------------
 
     /** 승인된 결과만 게임(7번 도감)에 준다. 승인 전 · 반려 · 끈 결과는 여기 나오지 않는다. */

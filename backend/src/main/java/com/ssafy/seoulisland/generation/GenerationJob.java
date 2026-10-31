@@ -387,6 +387,20 @@ public class GenerationJob {
         incrementUserRetry();
     }
 
+    /**
+     * 운영자가 다시 돌린다 (관리자 화면, 8번 3단계).
+     *
+     * <p>시스템 재시도 예산을 새로 주고 지난 오류 · 취소 요청을 지운다. 사용자 재생성 횟수는 건드리지 않는다
+     * (운영자 판단이지 사용자가 쓴 기회가 아니다).
+     */
+    public void requeueByOperator(Instant now) {
+        requeue(now);
+        this.attemptCount = 0;
+        this.errorCode = null;
+        this.errorMessage = null;
+        this.cancelRequestedAt = null;
+    }
+
     /** 취소 요청 접수. 이미 접수했으면 처음 시각을 유지한다. */
     public void requestCancel(Instant now) {
         if (now == null) {

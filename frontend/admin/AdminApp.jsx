@@ -12,6 +12,7 @@ import IncomeBalance from './IncomeBalance.jsx';
 import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
 import ChatHistory from './ChatHistory.jsx';
+import Generation from './Generation.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, capacityLines, coinAdjustment, gateFromError } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
@@ -33,6 +34,7 @@ const TABS = [
   ['chat-history', '채팅 내역'],
   ['content', '콘텐츠 신고'],
   ['design', '디자인 심사'],
+  ['generation', 'AI 생성'],
   ['qa', '버그 · 의견'],
   ['checklist', 'QA 체크리스트'],
   ['campaigns', '보상 캠페인'],
@@ -115,6 +117,7 @@ export default function AdminApp() {
         {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
+        {tab === 'generation' && <Generation />}
         {tab === 'campaigns' && <Campaigns api={api} />}
         {tab === 'queries' && <Queries api={api} />}
         {tab === 'seasons' && <Seasons api={api} />}
