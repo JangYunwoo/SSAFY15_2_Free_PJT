@@ -101,7 +101,7 @@ public class AdminQueryService {
                     SELECT r.id, r.created_at, r.type, t.nickname AS target,
                            COALESCE(rp.nickname, CASE r.source
                                WHEN 'PROFANITY' THEN '욕설 필터 자동 신고'
-                               WHEN 'LAYA' THEN 'Laya 자동 신고'
+                               WHEN 'LAYA' THEN '자동 신고'
                                ELSE '알 수 없는 신고자' END) AS reporter,
                            r.description,
                            round(EXTRACT(EPOCH FROM now() - r.created_at) / 3600) AS hours_open

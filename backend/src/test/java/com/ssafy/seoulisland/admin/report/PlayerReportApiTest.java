@@ -161,7 +161,7 @@ class PlayerReportApiTest {
     }
 
     @Test
-    void 기존_Laya_신고도_관리자_조회에서_유효하다() {
+    void 기존_LAYA_신고는_관리자_화면에서_자동_신고로_보인다() {
         Who author = fx().member();
         Who admin = fx().admin();
         UUID id = UUID.randomUUID();
@@ -169,7 +169,10 @@ class PlayerReportApiTest {
         Res detail = fx().call(admin, "GET", "/api/v1/admin/player-reports/" + id, null);
         assertThat(detail.status()).isEqualTo(200);
         assertThat(detail.body().get("source")).isEqualTo("LAYA");
-        assertThat(detail.body().get("reporterName")).isEqualTo("Laya 자동 신고");
+        assertThat(detail.body().get("reporterName")).isEqualTo("자동 신고");
+        Res list = fx().call(admin, "GET", "/api/v1/admin/player-reports?status=ALL", null);
+        assertThat(list.status()).isEqualTo(200);
+        assertThat(String.valueOf(list.body())).contains("자동 신고").doesNotContain("Laya");
     }
 
     private final List<WebSocketSession> sockets = new ArrayList<>();

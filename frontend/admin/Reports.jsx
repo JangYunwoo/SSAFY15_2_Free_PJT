@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
+import { moderationLabel } from './moderationLabel.js';
 
 // ============================================================
 //  🚨 신고함 (docs/designs/server-scale-and-admin.md F-2, admin-console.md §4)
@@ -148,7 +149,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         <dt>까닭</dt><dd>{REASON_LABEL[r.reason] || r.reason}{r.repeat > 1 ? ` (같은 신고자 ${r.repeat}번)` : ''}</dd>
         <dt>설명</dt><dd>{r.note || '-'}</dd>
         <dt>신고자</dt><dd>{r.reporterName}</dd>
-        {ev.moderation && <><dt>자동 판정</dt><dd>{ev.moderation.provider === 'PROFANITY' ? '욕설 필터 · 로컬 사전 규칙' : `Laya · ${ev.moderation.model || '-'} · ${Number.isFinite(ev.moderation.probability) ? `모델 욕설 점수 ${Math.round(ev.moderation.probability * 100)}%` : '모델 응답 없음 · 규칙 판정'}`}</dd></>}
+        {ev.moderation && <><dt>자동 판정</dt><dd>{moderationLabel(ev.moderation)}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
         <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>
