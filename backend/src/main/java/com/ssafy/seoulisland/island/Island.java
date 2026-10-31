@@ -72,6 +72,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private static final int CHAT_KEEP = 30;
     private static final String CHAT_SEND_FAILURE = "채팅을 보내지 못했어요. 잠시 뒤에 다시 보내 주세요.";
     private static final long CHAT_GAP_MS = 500;
+    /** 도배 막기 (같은 말 반복 · 빠른 연속). 단위 테스트로 직접 만든 섬도 기본값을 쓴다 */
+    private ChatSpamGuard spamGuard = ChatSpamGuard.islandDefaults();
     private static final long EMOTE_GAP_MS = 800;
     private static final long VEHICLE_GAP_MS = 500;
     /** 손님 hello 위치를 믿을 섬 지도 범위 (설계 B-2 좌표 조사: x −198 ~ 306, z −165 ~ 189). 밖이면 무시 */
@@ -299,6 +301,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         } else {
             this.ids = new IslandIds(secret);
         }
+    }
+
+    /** 도배 막기 기준 (12번 작업). 메모리 전용이라 tick 안에서도 DB 를 쓰지 않는다 */
+    @Autowired
+    void chatSpam(@Value("${app.chat.spam.island.repeat:3}") int repeat, @Value("${app.chat.spam.island.burst:6}") int burst,
+            @Value("${app.chat.spam.island.window:10s}") Duration window, @Value("${app.chat.spam.island.block:10s}") Duration block,
+            @Value("${app.chat.spam.island.repeat-reset:30s}") Duration repeatReset) {
+        this.spamGuard = new ChatSpamGuard(repeat, burst, window, block, repeatReset);
     }
 
     /** 거리로 거르기 (S5): 끄면 예전처럼 움직인 주민을 모두에게 보낸다 */
@@ -1173,6 +1183,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         String refusal = chatHistory == null || r.member == null ? chatRefusal(r) : null;
         if (refusal != null) {
             send(r, Map.of("t", "muted", "message", refusal));
+            return;
+        }
+        String spam = spamGuard.check(r.chatSpam, text, now);
+        if (spam != null) {
+            send(r, Map.of("t", "muted", "message", spam));
             return;
         }
         String place = r.place;

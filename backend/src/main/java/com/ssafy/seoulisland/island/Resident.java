@@ -110,6 +110,8 @@ final class Resident {
     java.util.Map<Resident, IslandWire.Known> wireKnown = new java.util.IdentityHashMap<>();
     volatile long lastSeen = System.currentTimeMillis();
     long lastChat;
+    /** 도배 막기용 최근 채팅 (정규화 해시 · 시각만, 원문 없음) */
+    final ChatSpamGuard.State chatSpam = new ChatSpamGuard.State();
     long lastEmote;
     /** 손님 브라우저가 처음 만든 무작위 키 (통계용 · IP 와 무관). 회원이면 null */
     java.util.UUID guestKey;
