@@ -37,6 +37,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class SessionRecorder implements IslandActivity {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(SessionRecorder.class);
     static final int QUEUE_LIMIT = 10_000;
     static final Duration RETENTION = Duration.ofDays(90);
@@ -191,6 +197,10 @@ public class SessionRecorder implements IslandActivity {
     /** 원본은 90일만 둔다. 스냅샷은 숫자뿐이라 1년. */
     @Scheduled(cron = "0 30 4 * * *", zone = "Asia/Seoul")
     public void purge() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "session-purge", this::purgeNow);
+    }
+
+    void purgeNow() {
         Timestamp cut = Timestamp.from(Instant.now().minus(RETENTION));
         int sessions = db.sql("DELETE FROM play_sessions WHERE started_at < ? AND ended_at IS NOT NULL").param(cut).update();
         db.sql("DELETE FROM presence_snapshots WHERE at < ?").param(Timestamp.from(Instant.now().minus(Duration.ofDays(365)))).update();

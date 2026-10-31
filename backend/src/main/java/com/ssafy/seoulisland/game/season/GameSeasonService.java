@@ -36,6 +36,12 @@ import com.ssafy.seoulisland.game.title.PlayerTitleService;
  */
 @Service
 public class GameSeasonService {
+
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
     private static final Logger log = LoggerFactory.getLogger(GameSeasonService.class);
     /** 시즌 길이 */
     public static final Duration LENGTH = Duration.ofDays(28);
@@ -69,6 +75,10 @@ public class GameSeasonService {
 
     @Scheduled(fixedDelay = 300_000, initialDelay = 90_000)
     void tick() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "game-season", this::tickNow);
+    }
+
+    void tickNow() {
         if (!jobEnabled) return;
         try {
             rollover(Instant.now());

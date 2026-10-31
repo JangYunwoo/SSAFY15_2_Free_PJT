@@ -15,6 +15,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 오리배 멀티 방 목록·참가·실시간 연결 (S7: 방 · 소켓 · 보내기 · tick 은 공통 RoomHub, 여기는 규칙만). 방은 메모리에만 — 서버가 다시 뜨면 사라짐. */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class DuckboatService implements RoomSocketHandler.Endpoint {
     static final int CAPACITY=DuckboatRace.MAX_BOATS, MAX_ROOMS=DuckboatMatch.ROOM.path("maxRooms").asInt();

@@ -24,6 +24,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class VehicleImageJobRecovery {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(VehicleImageJobRecovery.class);
 
     static final int BATCH = 100;
@@ -41,6 +47,10 @@ public class VehicleImageJobRecovery {
     @Scheduled(fixedDelayString = "${app.vehicle-customization.recovery-interval-ms:15000}")
     @Transactional
     public void recoverTimedOut() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "vehicle-image-recovery", this::recoverTimedOutNow);
+    }
+
+    void recoverTimedOutNow() {
         reclaim(Instant.now());
     }
 

@@ -39,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>랭킹전(RANKED): 모든 카트 같은 성능 · 끝나면 완주 순위 보상(한 방 한 사람 한 번 = kart_room_results 유일).
  * 친선전(FRIENDLY): 내가 가진 차 성능 모델의 최고 속도 배율(0.9~1.15) · 보상 없음(기록만).
  */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @Service
 public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 방 · 소켓 · 보내기 · tick 은 공통 RoomHub (S7). 다시 붙기 20초 = KartRoomMatch.RECONNECT_MS (완주 못 함 처리는 방 tick 이) */

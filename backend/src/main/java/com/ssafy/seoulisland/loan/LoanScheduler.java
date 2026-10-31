@@ -9,6 +9,12 @@ import org.springframework.stereotype.Component;
  * 같은 확인에서 갚는 중인 대출에 상환 안내 메일(D7 · D12 · 연체)도 보낸다 ({@link LoanService#remindDue}). */
 @Component
 public class LoanScheduler {
+
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
     private static final Logger log = LoggerFactory.getLogger(LoanScheduler.class);
 
     private final LoanService loans;
@@ -17,6 +23,10 @@ public class LoanScheduler {
 
     @Scheduled(fixedDelayString = "${app.loan.check-ms:30000}", initialDelayString = "${app.loan.check-ms:30000}")
     public void run() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "loan", this::runNow);
+    }
+
+    void runNow() {
         try {
             for (var f : loans.forecloseDue())
                 log.info("대출 압류: 플레이어 {} 의 {} (대출 {}건)", f.player(), f.propertyName(), f.loans().size());

@@ -15,6 +15,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class BattleService {
     record Connection(UUID player,BattleMatch room,WebSocketSession socket) {}

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @RestController
 @RequestMapping("/api/v1/duckboat")
 public class DuckboatController {

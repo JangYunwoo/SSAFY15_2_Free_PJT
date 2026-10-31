@@ -50,6 +50,12 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableConfigurationProperties(NpcProperties.class)
 public class NpcChatService implements com.ssafy.seoulisland.island.IslandListener {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(NpcChatService.class);
 
     static final List<String> EMOTIONS = List.of("happy", "surprised", "scared", "angry", "sad", "neutral");
@@ -1719,6 +1725,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     @Scheduled(fixedDelay = 2_000)
     void promiseTick() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.runLocal(mainJobGate, this::promiseTickNow);
+    }
+
+    void promiseTickNow() {
         Instant now = clock.instant();
         for (NpcPromises.Promise p : promises.due(now)) {
             String resident = stage.residentIdOf(p.player());
@@ -2033,6 +2043,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     @Scheduled(fixedDelay = 2_000)
     void companionTick() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.runLocal(mainJobGate, this::companionTickNow);
+    }
+
+    void companionTickNow() {
         Instant now = clock.instant();
         for (NpcCompanions.Session s : companions.live(now)) {
             if (s.action() == NpcAction.PLAY) {
@@ -2200,6 +2214,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     @Scheduled(fixedDelay = 60_000)
     void sweep() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.runLocal(mainJobGate, this::sweepNow);
+    }
+
+    void sweepNow() {
         Instant now = clock.instant();
         Instant cutoff = now.minus(props.chatWindow());
         windows.entrySet().removeIf(e -> e.getValue().startedAt.isBefore(cutoff));

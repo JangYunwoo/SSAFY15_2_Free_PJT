@@ -74,6 +74,10 @@ server:
 
 # 운영 관측 (7단계). 노출 범위를 좁게 둬서 내부 사정이 새지 않게 한다.
 management:
+  # 지표마다 역할 태그 (노드별로 따로 보기). 통합 모드는 all
+  metrics:
+    tags:
+      role: ${APP_ROLES:all}
   endpoints:
     web:
       exposure:
@@ -96,6 +100,9 @@ management:
           include: readinessState,db,objectStorage
         generation:
           include: aiWorker,generationQueue
+        # 1번 작업: 이 컨테이너의 역할 · 색 (/actuator/health/role)
+        role:
+          include: appRole
       status:
         order: DOWN,OUT_OF_SERVICE,DEGRADED,UNKNOWN,UP
         # 매핑을 하나라도 적으면 기본 매핑(DOWN->503)이 사라지므로 전부 적는다
@@ -140,6 +147,8 @@ app:
   # 배포해도 판이 안 끊기게 (서버 다듬기 S8, 설계 D-2). 운영 blue/green 컨테이너마다 APP_INSTANCE_COLOR=blue|green.
   # 비어 있으면 예전 그대로 (게임방 소켓 주소에 색 없음). 색이 있으면 방 입장 응답의 ws 가 /ws/<색>/<게임>/{방}
   instance-color: ${APP_INSTANCE_COLOR:}
+  # 서버 역할 (1번 작업). main | arena | racing, 쉼표로 여럿. 비우면 통합 모드(예전 그대로 · 즉시 롤백)
+  roles: ${APP_ROLES:}
   rooms:
     # drain(POST /api/internal/v1/drain 또는 종료 신호) 뒤 돌던 방을 기다리는 최대 시간. 지나면 "점검으로 판이 끝났어요" + 참가 보상
     drain-max: ${APP_ROOMS_DRAIN_MAX:10m}
