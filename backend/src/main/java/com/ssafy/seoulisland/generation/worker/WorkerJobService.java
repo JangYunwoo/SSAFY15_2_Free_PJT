@@ -25,6 +25,8 @@ import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobInputRepository;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
+import com.ssafy.seoulisland.generation.GenerationProfileRepository;
+import com.ssafy.seoulisland.generation.GenerationProfiles;
 import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.UploadedFileRepository;
@@ -34,6 +36,7 @@ import com.ssafy.seoulisland.generation.charge.GenerationChargeService;
 import com.ssafy.seoulisland.generation.validation.GlbValidator;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimResponse;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedInput;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedProfile;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedStyle;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedTemplate;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.CompleteRequest;
@@ -81,6 +84,8 @@ public class WorkerJobService {
     private final ApplicationEventPublisher events;
     private final AnalyticsRecorder analytics;
     private final GenerationChargeService billing;
+    private final GenerationProfiles profileLimits;
+    private final GenerationProfileRepository profiles;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -89,7 +94,8 @@ public class WorkerJobService {
             GenerationArtifactRepository artifacts, UploadedFileRepository files,
             ObjectStorage storage, GlbValidator validator,
             WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json,
-            ApplicationEventPublisher events, AnalyticsRecorder analytics, GenerationChargeService billing) {
+            ApplicationEventPublisher events, AnalyticsRecorder analytics, GenerationChargeService billing,
+            GenerationProfiles profileLimits, GenerationProfileRepository profiles) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.artifacts = artifacts;
@@ -102,6 +108,8 @@ public class WorkerJobService {
         this.events = events;
         this.analytics = analytics;
         this.billing = billing;
+        this.profileLimits = profileLimits;
+        this.profiles = profiles;
     }
 
     // --- claim -------------------------------------------------------------
@@ -136,7 +144,8 @@ public class WorkerJobService {
                 template(job.getVehicleTemplate()),
                 style(job.getStyleProfile()),
                 inputs(job),
-                uploadTickets(job)));
+                uploadTickets(job),
+                profile(job)));
     }
 
     // --- heartbeat ---------------------------------------------------------
@@ -195,7 +204,8 @@ public class WorkerJobService {
         GlbValidator.Report report = validator.validate(glb,
                 new GlbValidator.Reported(request.polygonCount(), request.fileSizeBytes(),
                         request.widthM(), request.heightM(), request.lengthM()),
-                job.getVehicleTemplate().getLimitConfigJson());
+                // 프로필 기준이 있으면 그것, 없으면(차량) 작업에 고정된 템플릿 기준 — 차량은 예전과 같다
+                profileLimits.limitConfigFor(job));
 
         // 검사하는 사이 lease 가 끝나 회수·재claim 됐으면 이 결과는 버린다 (같은 작업 이중 완료 방지).
         entityManager.refresh(job, LockModeType.PESSIMISTIC_WRITE);
@@ -402,8 +412,23 @@ public class WorkerJobService {
     }
 
     private ClaimedTemplate template(VehicleTemplate template) {
+        if (template == null) {
+            return null;
+        }
         return new ClaimedTemplate(template.getCode(), template.getVersion(),
                 tree(template.getLimitConfigJson()));
+    }
+
+    /** 작업의 프로필. worker 가 종류별 후처리를 고르고 같은 기준으로 미리 검사한다. */
+    private ClaimedProfile profile(GenerationJob job) {
+        if (job.getProfileCode() == null) {
+            return null;
+        }
+        return profiles.findById(job.getProfileCode())
+                .map(found -> new ClaimedProfile(found.getCode(), found.getKind().name(),
+                        found.getOutputKind().name(), tree(profileLimits.limitConfigFor(job)),
+                        tree(found.getInputRulesJson())))
+                .orElse(null);
     }
 
     private ClaimedStyle style(AssetStyleProfile style) {

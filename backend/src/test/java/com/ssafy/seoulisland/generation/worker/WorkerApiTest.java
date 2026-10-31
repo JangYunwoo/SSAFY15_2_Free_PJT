@@ -129,6 +129,13 @@ class WorkerApiTest {
         assertThat(claimed.list("inputs")).hasSize(1);
         assertThat(claimed.child("upload")).containsKeys("model", "thumbnail");
         assertThat(statusOf(jobId)).isEqualTo("PREPROCESSING");
+        // 8번 공통 프로필: 차량 작업은 VEHICLE 프로필이고 검사 기준은 템플릿 기준과 같다
+        assertThat(claimed.child("profile").get("code")).isEqualTo("VEHICLE");
+        assertThat(claimed.child("profile").get("outputKind")).isEqualTo("GLB");
+        assertThat(claimed.child("profile").get("limitConfig").toString())
+                .isEqualTo(claimed.child("vehicleTemplate").get("limitConfig").toString());
+        assertThat(jdbc.queryForObject("SELECT profile_code FROM generation_jobs WHERE id = ?::uuid",
+                String.class, jobId)).isEqualTo("VEHICLE");
     }
 
     @Test
