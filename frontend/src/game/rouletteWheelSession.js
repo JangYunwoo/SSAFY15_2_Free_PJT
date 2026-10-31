@@ -6,9 +6,13 @@ export function createRouletteWheelSession({ client, onState, onError, now = Dat
   let presenceFlight = null, commandFlight = null;
   let stopFlight = Promise.resolve();
   const publish = (snapshot, request, owner) => {
-    if (!active || generation !== owner || request < appliedNo) return;
-    if (received && (snapshot.roundNo < received.roundNo || Date.parse(snapshot.serverNow) < Date.parse(received.serverNow))) return;
-    appliedNo = request;
+    if (!active || generation !== owner) return;
+    if (received) {
+      const time = Date.parse(snapshot.serverNow), previousTime = Date.parse(received.serverNow);
+      if (snapshot.roundNo < received.roundNo || time < previousTime) return;
+      if (snapshot.roundNo === received.roundNo && time === previousTime && request < appliedNo) return;
+    }
+    appliedNo = Math.max(appliedNo, request);
     received = { ...snapshot, receivedAt: now() };
     onState(received);
   };

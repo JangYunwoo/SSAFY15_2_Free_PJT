@@ -155,3 +155,17 @@ test('polling during seat renewal cannot suppress the subsequent successful seat
   assert.equal(f.seen.at(-1).mySeatNo, 3);
   await f.session.stop();
 });
+
+
+test('server-newer seating wins over a later-issued poll that reached the server first', async () => {
+  const seat = deferred();
+  const f = fixture({ seat: () => seat.promise,
+    state: async () => snapshot({ mySeatNo: null, serverNow: stamp(1000) }) });
+  f.session.start(); await flush();
+  const seated = f.session.command('seat', 3); await flush();
+  f.setTime(750); await f.poll(); assert.equal(f.seen.at(-1).mySeatNo, null);
+  seat.resolve(snapshot({ mySeatNo: 3, serverNow: stamp(2000) }));
+  assert.equal((await seated).mySeatNo, 3);
+  await f.poll(); assert.equal(f.seen.at(-1).mySeatNo, 3);
+  await f.session.stop();
+});
