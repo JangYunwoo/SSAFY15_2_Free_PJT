@@ -30,6 +30,10 @@ export const storyApi = {
   // 집 · 차 주간 유지비 (금액은 서버가 정함, 한국시간 주마다 한 번)
   upkeep: () => call('GET', '/me/upkeep'),
   settleUpkeep: (key = newKey()) => call('POST', '/me/upkeep/settle', null, key),
+  // 4막 사업 운영 (업종 · 등록비 · 정산 금액은 서버가 정함, 사업당 한국시간 주마다 한 번)
+  business: () => call('GET', '/me/business'),
+  registerBusiness: (sector, key = newKey()) => call('POST', '/me/business/register', { sector }, key),
+  settleBusiness: (key = newKey()) => call('POST', '/me/business/settle', null, key),
   // 고향 친구 개인화 프로필 (player_profiles.story) · 재회 대화 (REUNION_TALK)
   storyProfile: () => call('GET', '/me/story-profile'),
   updateStoryProfile: (fields) => call('PUT', '/me/story-profile', fields),

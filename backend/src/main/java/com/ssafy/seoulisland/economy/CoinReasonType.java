@@ -61,5 +61,9 @@ public enum CoinReasonType {
     CASINO_CHIP_BUY,
     CASINO_CHIP_SELL,
     /** 집 · 차 주간 유지비 (2번작업 5단계, UpkeepService). 한국시간 주마다 한 번. */
-    UPKEEP_PAYMENT
+    UPKEEP_PAYMENT,
+    /** 4막 사업자 등록비 (2번작업 7단계, BusinessService). */
+    BUSINESS_REGISTRATION,
+    /** 4막 주간 사업 정산의 계약 보너스 · 운영비 · 위약금 · 세금 합계 (BusinessService). */
+    BUSINESS_SETTLEMENT
 }

@@ -8,7 +8,7 @@ import java.util.List;
  * <p>1~6장 진행(main_story_progress · StoryProgressionService)은 그대로 두고 막으로 묶는다.
  * 6장을 끝낸 뒤의 장기 본편은 {@code main_story_campaign.act} 가 정한다 (ACT3 → ACT4 → ACT5 → FINALE → FREE_PLAY).
  * 각 단계의 {@code evidence} 는 그 단계를 증명하는 서버 원장이다 — 버튼 · 방문만으로는 넘어가지 않는다.
- * 아직 구현하지 않은 막(4막 사업 · 5막 부자 · 피날레)은 {@code planned=true} 로 두고 이후 단계에서 채운다.
+ * 아직 구현하지 않은 막(5막 부자 · 피날레)은 {@code planned=true} 로 두고 이후 단계에서 채운다.
  */
 public final class MainStoryCampaign {
     public record Step(String code, String title, String evidence) {}
@@ -49,9 +49,9 @@ public final class MainStoryCampaign {
                     new Step("COMBINE_CLUES", "다섯 보물 단서 조합", "player_treasures"),
                     new Step("CLUE_JAMSIL", "석촌호수 러버덕", "rubber_duck_interaction"),
                     new Step("CONTENT_PASSPORT", "콘텐츠 여권 완성", "player_passport_entries"))),
-            new Act("ACT4", "4막 · 나만의 사업을 운영하다", "한 업종에서 주간 정산 3회 (2회 이상 흑자)", List.of(), "ACT3", true, List.of(
-                    new Step("REGISTER_BUSINESS", "업종 선택과 사업자 등록", "business_profiles (예정)"),
-                    new Step("WEEKLY_SETTLEMENTS", "주간 정산 3회", "business_settlements (예정)"))),
+            new Act("ACT4", "4막 · 나만의 사업을 운영하다", "한 업종에서 주간 정산 3회 (2회 이상 흑자)", List.of(), "ACT3", false, List.of(
+                    new Step("REGISTER_BUSINESS", "업종 선택과 사업자 등록", "business_profiles+coin_transactions:BUSINESS_REGISTRATION"),
+                    new Step("WEEKLY_SETTLEMENTS", "한 업종에서 주간 정산 3회 · 흑자 2회", "business_settlements"))),
             new Act("ACT5", "5막 · 서울의 부자가 되다", "프리미엄 아파트 · 레이싱 최고 숙련 · 순자산 · 14개 활동일", List.of(), "ACT4", true, List.of(
                     new Step("PREMIUM_APARTMENT", "프리미엄 아파트 보유 · 연체 없음 · 유지비 정산", "property_parcels:APARTMENT+PENTHOUSE+upkeep_settlements"),
                     new Step("RACING_MASTERY", "레이싱 최고 숙련 (kart Lv 50)", "player_game_xp:kart"),
