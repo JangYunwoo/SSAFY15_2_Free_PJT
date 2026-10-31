@@ -1,0 +1,11 @@
+[
+  {"id": "yujin.name.1", "reveals": ["yujin.name"], "topic": "name", "replies": [{"text": "한유진이에요. 경복궁 문화재를 돌보는 일을 해요.", "emotion": "happy"}, {"text": "유진이라고 불러 주세요. 다들 궁에 사는 사람 같대요.", "emotion": "happy"}]},
+  {"id": "yujin.age.1", "reveals": ["yujin.age"], "topic": "age", "replies": [{"text": "스물아홉이에요. 마음은 가끔 몇백 살 같지만요.", "emotion": "happy"}, {"text": "스물아홉이요. 오래된 것들 사이에 있으니 나이를 자꾸 잊어요.", "emotion": "happy"}]},
+  {"id": "yujin.home.1", "reveals": ["yujin.home"], "topic": "home", "replies": [{"text": "북촌 한옥에 살아요. 아침마다 마루에서 차를 마셔요.", "emotion": "happy"}, {"text": "경복궁 동쪽 북촌이요. 기와 위로 해 뜨는 게 보여요.", "emotion": "happy"}]},
+  {"id": "yujin.job.1", "reveals": ["yujin.job"], "topic": "job", "replies": [{"text": "경복궁 문화재를 기록하고 손님들께 옛이야기를 들려드려요.", "emotion": "happy"}, {"text": "돌담 틈 하나, 기와 한 장도 수첩에 적어 둬요.", "emotion": "happy"}]},
+  {"id": "yujin.like.1", "reveals": ["yujin.like"], "topic": "like", "replies": [{"text": "아침 경복궁 산책이요. 사람 없는 근정전 앞은 정말 고요해요.", "emotion": "happy"}, {"text": "따뜻한 작설차랑 오래된 책도 좋아해요.", "emotion": "happy"}]},
+  {"id": "yujin.fear.1", "reveals": ["yujin.fear"], "topic": "fear", "replies": [{"text": "옛이야기가 아무도 모르게 사라지는 거요. 그게 제일 무서워요.", "emotion": "happy"}, {"text": "너무 서두르는 것도 조금 무서워요. 중요한 걸 놓치게 되니까요.", "emotion": "happy"}]},
+  {"id": "yujin.dream.1", "reveals": ["yujin.dream"], "topic": "dream", "replies": [{"text": "사라져 가는 옛이야기를 다음 사람에게 잘 건네주는 거예요.", "emotion": "happy"}, {"text": "언젠가 궁 이야기를 모아 작은 책을 내고 싶어요.", "emotion": "happy"}]},
+  {"id": "yujin.about_seoa.1", "reveals": ["yujin.with.seoa"], "kind": "reply", "topic": "about_seoa", "polish": "allow", "replies": [{"text": "서아 씨요? 찻집에서 말없이 앉아 있어도 편한 사람인데, 요즘 많이 지쳐 보여서 걱정이에요.", "emotion": "happy"}, {"text": "서아 씨는 차 마실 때만 어깨에 힘이 풀려요. 그 모습이 좋아요.", "emotion": "happy"}, {"text": "밤에 찻집에서 서아 씨랑 차를 마셔요. 말은 별로 안 해도 그 시간이 좋아요.", "emotion": "happy"}]},
+  {"id": "yujin.about_woojoo.1", "reveals": ["yujin.with.woojoo"], "kind": "reply", "topic": "about_woojoo", "polish": "allow", "replies": [{"text": "우주 씨요? 저처럼 천천히 걷는 걸 좋아해서, 같이 걸으면 시간이 느리게 가요.", "emotion": "happy"}, {"text": "우주 씨는 꽃 이름을 잘 알아요. 궁 정원 꽃도 다 알더라고요.", "emotion": "happy"}, {"text": "저녁에 우주 씨가 자전거 세워 두고 청계천에 와요. 꽃 이름을 하나씩 알려 줘요.", "emotion": "happy"}]}
+]

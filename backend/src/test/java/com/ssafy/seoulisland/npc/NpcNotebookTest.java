@@ -67,7 +67,7 @@ class NpcNotebookTest {
             Map<String, Object> plan = s.plan(null);
             int minute = (int) book.get("minute");
             Map<String, Object> today = (Map<String, Object>) ((Map<String, Object>) plan.get("days")).get(String.valueOf(book.get("day")));
-            assertThat(residents(book)).hasSize(NpcNotes.NPCS.size()).hasSize(16);
+            assertThat(residents(book)).hasSize(NpcNotes.NPCS.size()).hasSize(22); // 기존 16명 + 6인방 (4번 작업 3단계)
             for (Map<String, Object> r : residents(book)) {
                 String code = (String) r.get("code");
                 Map<String, Object> entry = ((List<Map<String, Object>>) today.get(code)).stream()

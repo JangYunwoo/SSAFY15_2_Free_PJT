@@ -1,0 +1,30 @@
+[
+  {"id": "woojoo.praise.1", "topic": "praise", "replies": [
+    {"text": "헤헤, 고마워. 그런 말 들으니까 하늘 보는 것처럼 좋다.", "emotion": "happy"},
+    {"text": "그렇게 말해 주니 쑥스럽네. 너도 멋져.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.thanks.1", "topic": "thanks", "replies": [
+    {"text": "고맙긴. 나도 즐거웠어.", "emotion": "happy"},
+    {"text": "음… 별거 아니야, 또 필요하면 말해.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아, 나 하나도 안 서운해.", "emotion": "happy"},
+    {"text": "괜찮아, 천천히 털어 버리자.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.insult.1", "topic": "insult", "replies": [
+    {"text": "음, 오늘 마음이 좀 거칠구나. 나중에 다시 얘기하자.", "emotion": "sad"},
+    {"text": "그 말은 조금 아프다. 그래도 화난 이유가 있겠지.", "emotion": "sad"}
+  ]},
+  {"id": "woojoo.confess.1", "topic": "confess", "replies": [
+    {"text": "어, 진짜? 고마워, 나 지금 얼굴 빨개졌어.", "emotion": "surprised"},
+    {"text": "그 마음 고마워. 우리 천천히 알아 가자.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "친구? 좋아, 같이 강 보는 친구 하자.", "emotion": "happy"},
+    {"text": "응, 우리 벌써 친구 아니었어?", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.lie.1", "topic": "lie", "replies": [
+    {"text": "나 거짓말 못 해, 다 얼굴에 써 있어.", "emotion": "neutral"},
+    {"text": "진짜야. 강물한테 맹세할게.", "emotion": "happy"}
+  ]}
+]

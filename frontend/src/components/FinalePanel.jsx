@@ -3,7 +3,24 @@ import { storyApi } from '../api/storyApi.js';
 import { finaleEnding } from '../game/finaleEnding.js';
 
 // 5막 '서울의 부자가 되다' 최종 자격 (2번작업 8단계): 조건 7개의 지금 값 · 목표 · 막힌 이유. 판정과 보상은 서버가 한다.
+// 모든 게임 최고 숙련은 게임별 레벨 목록(qualification.masteries)을 접어서 보여 준다.
 const amount = (c) => `${Number(c.current || 0).toLocaleString()}/${Number(c.target || 0).toLocaleString()}${c.unit === 'Lv' ? '' : c.unit}`;
+
+/** 게임별 숙련: 덜 오른 게임부터. 다 채운 게임은 ✅. */
+export function MasteryList({ games }) {
+  const sorted = [...games].sort((a, b) => Number(a.met) - Number(b.met) || a.level - b.level);
+  return <details className="finale-mastery">
+    <summary>게임별 숙련 보기</summary>
+    <ul aria-label="게임별 숙련">
+      {sorted.map((g) => <li key={g.gameId} className={g.met ? 'met' : 'todo'}>
+        <span aria-hidden="true">{g.met ? '✅' : '🎮'}</span>
+        <span>{g.title}</span>
+        <small>Lv {g.level}</small>
+        <progress max={g.targetXp || 1} value={Math.min(g.xp, g.targetXp || 1)} aria-label={`${g.title} 숙련`} />
+      </li>)}
+    </ul>
+  </details>;
+}
 
 export function FinalePanelView({ data, busy = false, onComplete = () => {}, onReplay = () => {} }) {
   if (!data) return null;
@@ -23,6 +40,7 @@ export function FinalePanelView({ data, busy = false, onComplete = () => {}, onR
         <strong>{c.title}</strong>
         <small>{c.unit === 'Lv' ? `Lv ${c.current}/${c.target}` : amount(c)}</small>
         {!c.met && c.blocker && <em>{c.blocker}</em>}
+        {c.code === 'GAME_MASTERY' && q.masteries?.length > 0 && <MasteryList games={q.masteries} />}
       </li>)}
     </ul>
     {q.qualified && (data.enabled

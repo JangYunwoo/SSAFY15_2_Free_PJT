@@ -25,15 +25,16 @@ class KartXpTest {
 
     @Test
     void 멀티방은_순위_차등_이탈_0_혼자는_절반() {
-        assertThat(KartXp.room(id, me, true, false, 1, 4, 80.0).xp()).isEqualTo(18);
+        assertThat(KartXp.room(id, me, true, false, 1, 4, 80.0).xp()).isEqualTo(40);
         assertThat(KartXp.room(id, me, true, false, 1, 4, 80.0).outcome()).isEqualTo(Outcome.WIN);
-        assertThat(KartXp.room(id, me, true, false, 3, 4, 80.0).xp()).isEqualTo(14);
-        assertThat(KartXp.room(id, me, true, false, 8, 8, 80.0).xp()).isEqualTo(8);
-        assertThat(KartXp.room(id, me, false, false, 0, 4, null).xp()).isEqualTo(2);
+        assertThat(KartXp.room(id, me, true, false, 2, 4, 80.0).xp()).isEqualTo(36);
+        assertThat(KartXp.room(id, me, true, false, 8, 8, 80.0).xp()).isEqualTo(12);
+        assertThat(KartXp.room(id, me, false, false, 0, 4, null).xp()).isZero();
+        assertThat(KartXp.room(id, me, false, false, 0, 4, null).reason()).isEqualTo("dnf");
         assertThat(KartXp.room(id, me, false, false, 0, 4, null).outcome()).isEqualTo(Outcome.LOSS);
         assertThat(KartXp.room(id, me, false, true, 0, 4, null).xp()).isZero();
         assertThat(KartXp.room(id, me, false, true, 0, 4, null).reason()).isEqualTo("left");
-        assertThat(KartXp.room(id, me, true, false, 1, 1, 80.0).xp()).isEqualTo(9);
+        assertThat(KartXp.room(id, me, true, false, 1, 1, 80.0).xp()).isEqualTo(20);
         assertThat(KartXp.room(id, me, true, false, 1, 1, 80.0).outcome()).isEqualTo(Outcome.COMPLETE);
         // 사람 멀티 1위가 AI 상대 타임트라이얼 최고 기록보다 더 받는다
         assertThat(KartXp.room(id, me, true, false, 1, 4, 80.0).xp()).isGreaterThan(KartXp.timeTrial(id, me, false, true, 80.0).xp());

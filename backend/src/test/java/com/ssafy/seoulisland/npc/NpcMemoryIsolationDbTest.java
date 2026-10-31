@@ -52,6 +52,28 @@ class NpcMemoryIsolationDbTest {
         assertThat(memories.load(b, "kpop").facts()).isEmpty();
     }
 
+    @Autowired
+    NpcBonds bonds;
+    @Autowired
+    NpcKnownFacts facts;
+
+    @Test
+    @DisplayName("6인방 (4번 작업 5단계): 두 유저의 기억 · 호감도 · 수첩이 같은 주민(seoa)에서도 안 섞임")
+    void 여섯_분리() {
+        ApiClient api = new ApiClient(port);
+        UUID a = playerOf(api, api.newSession()), b = playerOf(api, api.newSession());
+        memories.remember(a, "seoa", "야근이 많다고 했음");
+        bonds.record(a, "seoa", java.util.List.of("talk", "liked", "recall"), 1);
+        facts.learn(a, "seoa", java.util.List.of("seoa.home"));
+
+        assertThat(memories.load(b, "seoa").facts()).isEmpty();
+        assertThat(bonds.load(b, "seoa")).isEqualTo(NpcBondStore.Bond.NONE);
+        assertThat(bonds.stages(b)).doesNotContainKey("seoa");
+        assertThat(facts.known(b)).doesNotContainKey("seoa");
+        assertThat(memories.load(a, "seoa").facts()).containsExactly("야근이 많다고 했음");
+        assertThat(bonds.load(a, "seoa").score()).isEqualTo(11);
+    }
+
     @Test
     @DisplayName("재로그인 · 서버 재시작(새 저장소 객체) 뒤에도 같은 기억 · 같은 사실은 한 번 · 최근 5개만")
     void 재로그인_재시작() {

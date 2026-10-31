@@ -51,7 +51,13 @@
     "kpop": { "age": "스물두 살", "home": "강남역 뒤 연습생 숙소", "origin": "강동 골목 떡집", "family": "부모님은 강동 골목 떡집 · 고등학생 남동생 하나", "work": "강남역 무대 연습생 (열여섯에 시작, 여섯 해째) · 다섯 명 팀 '다섯별'의 센터", "dream": "데뷔 — 그래도 다섯 명이 다 같이", "junior": "홍대 레미는 무대 후배 (무대 공포를 다독여 줌)" },
     "kart": { "age": "스물두 살", "home": "도봉 레이싱 센터 차고 옆 쪽방", "origin": "노원 골목 배달 오토바이 가게 집", "family": "아빠는 노원 배달 오토바이 가게 · 누나 하나", "work": "도봉 레이싱 센터 안내 · 카트 코스 관리 (열여덟부터)", "kart": "빨간 카트 '번개' — 자주 망가져서 가산 철이 공장장에게 고치러 감 (맨날 혼남)", "bet": "63빌딩 두식과 누가 더 빠른지 내기 (카트는 부릉, 계단은 두식이 이김)" },
     "feed": { "age": "스물여덟 살", "home": "어린이대공원 옆 사육사 숙소", "origin": "광진 골목 동물병원 집", "family": "엄마는 광진 골목 동물병원 수의사 · 고양이 콩이 · 팥이", "work": "어린이대공원 사육사 (스무 살부터 여덟 해) · 코끼리 · 펭귄 · 기린 · 사자 · 원숭이", "birthdays": "동물 생일을 다 외움 (코끼리 점보는 봄에 열두 살) · 노들섬 솜이 텃밭 채소를 먹이로 받음" },
-    "catchball": { "age": "스물다섯 살", "home": "고척스카이돔 옆 관리인 숙소", "origin": "섬 서쪽 개화산 숲 사슴 마을", "family": "부모님은 개화산 숲 · 쌍둥이 누나", "work": "고척스카이돔 수비 연습 · 캐치볼 손님 받기 (스무 살부터)", "notebooks": "공 궤적을 적은 공책 열한 권 · 아직 '왜 튀는지' 답을 못 찾음" }
+    "catchball": { "age": "스물다섯 살", "home": "고척스카이돔 옆 관리인 숙소", "origin": "섬 서쪽 개화산 숲 사슴 마을", "family": "부모님은 개화산 숲 · 쌍둥이 누나", "work": "고척스카이돔 수비 연습 · 캐치볼 손님 받기 (스무 살부터)", "notebooks": "공 궤적을 적은 공책 열한 권 · 아직 '왜 튀는지' 답을 못 찾음" },
+    "seohyun": {"age": "스물다섯 살", "home": "홍대 놀이터 옆 작업실", "work": "스트리트 아티스트 (그래피티 · 스티커 아트)", "dream": "섬에서 제일 큰 벽에 내 그림 남기기"},
+    "yujin": {"age": "스물아홉 살", "home": "북촌 한옥", "work": "경복궁 문화재 기관 연구원 (기록 · 안내)", "dream": "사라져 가는 옛이야기를 다음 사람에게 건네주기"},
+    "dohyun": {"age": "스물일곱 살", "home": "성수동 옥탑방", "work": "성수동 빈티지 편집숍 사장", "dream": "포뮬러 레이서 (진짜 서킷)"},
+    "woojoo": {"age": "스물여섯 살", "home": "강서 마곡 식물원 근처", "work": "서울식물원 온실 일 돕기", "dream": "한강 끝에서 끝까지 자전거로 달리기"},
+    "seoa": {"age": "스물여덟 살", "home": "여의도 원룸", "work": "여의도 증권사 대리", "dream": "한 달 동안 아무것도 안 하고 쉬기"},
+    "jinuk": {"age": "스물아홉 살", "home": "강남 오피스텔", "work": "강남 테헤란로 회사에서 앱 만들기", "dream": "섬 사람 모두가 쓰는 걸 만들기"}
   },
   "relations": {
     "_about": "관계표 (설계 8-3): 주민마다 가까운 사이 2~4명. how 는 사이의 결 (축 차이). 다른 주민 이야기 노트 about_<code> 는 이 표를 따른다. 표에 없는 주민은 '이름은 들어 봤어' 정도로만",
@@ -106,7 +112,13 @@
     ],
     "catchball": [
       { "with": "fish", "how": "말없이 낚시" }, { "with": "feed", "how": "동물 행동 질문" }, { "with": "claw", "how": "이론 말싸움" }
-    ]
+    ],
+    "seohyun": [{"with": "woojoo", "how": "새벽 한강에서 만나 친해진 사이 (둘 다 NFP)"}, {"with": "dohyun", "how": "홍대 · 성수를 같이 쏘다니는 놀이 친구 (둘 다 ENP)"}],
+    "yujin": [{"with": "seoa", "how": "찻집에서 말없이 앉아 있어도 편한 사이 (둘 다 I, J)"}, {"with": "woojoo", "how": "느리게 걷는 걸 좋아하는 산책 친구 (둘 다 INF)"}],
+    "dohyun": [{"with": "jinuk", "how": "운동 · 레이싱 기록 라이벌 (둘 다 ENT, P ↔ J)"}, {"with": "seohyun", "how": "죽이 잘 맞는 놀이 친구"}],
+    "woojoo": [{"with": "seohyun", "how": "밤 한강 친구"}, {"with": "yujin", "how": "느린 산책 친구"}],
+    "seoa": [{"with": "jinuk", "how": "회사 동기 같은 사이, 야근 얘기로 서로 위로 (둘 다 TJ)"}, {"with": "yujin", "how": "말없이 차 마시는 사이"}],
+    "jinuk": [{"with": "dohyun", "how": "운동 · 레이싱 라이벌"}, {"with": "seoa", "how": "회사 동기 같은 사이"}]
   },
   "spots": {
     "_about": "주민 생활 지점 (설계 5-2 at, 이미 있는 장소 안의 자리만 — 새 건물 없음). near: [랜드마크 id, 넓히기 전 x, z] (frontend seoulMap.nearLandmark). 계획표와 같이 화면에 내려간다. 김싸피 · 몽실 사장 광장 지점은 frontend npcLife.js LIFE_SPOTS 에 있고, host.<code> 는 그 주민의 미니 놀이 입구 옆 원래 자리 · 같이 가기 명소 id 는 그 명소 입구",
@@ -158,7 +170,25 @@
     "gocheok.lodge": { "near": ["gocheok", -68.6, 50.0] },
     "farmisland.bori_home": { "near": ["farmisland", 4.0, 4.0] },
     "farmisland.bori_field": { "near": ["farmisland", 1.0, 1.0] },
-    "gyeongdong.bori_stall": { "near": ["gyeongdong", 33.9, -10.1] }
+    "gyeongdong.bori_stall": { "near": ["gyeongdong", 33.9, -10.1] },
+    "hongdae.studio": {"near": ["hongdaePark", -21.0, 16.5]},
+    "hongdae.graffiti": {"near": ["hongdaePark", -27.0, 11.5]},
+    "hongdae.club": {"near": ["karaoke", -37.0, 9.0]},
+    "hongdae.store": {"near": ["hongdaePark", -27.5, 16.5]},
+    "bukchon.hanok": {"near": ["gyeongbok", 7.8, -9.5]},
+    "gyeongbok.garden": {"near": ["gyeongbok", 3.5, -12.5]},
+    "gyeongbok.office": {"near": ["gyeongbok", -3.5, -10.5]},
+    "seongsu.vintage": {"near": ["seongsu", 49.6, 10.4]},
+    "seongsu.loft": {"near": ["seongsu", 52.8, 11.8]},
+    "botanic.greenhouse": {"near": ["botanic", -86.0, -5.6]},
+    "botanic.lake": {"near": ["botanic", -82.0, -8.6]},
+    "gangseo.home": {"near": ["botanic", -80.6, -2.4]},
+    "yeouido.office": {"near": ["assembly", -32.4, 25.6]},
+    "yeouido.cafe": {"near": ["bank", -26.8, 31.0]},
+    "yeouido.home": {"near": ["b63", -21.0, 27.2]},
+    "gangnam.office": {"near": ["gangnamstn", 34.6, 47.0]},
+    "gangnam.gym": {"near": ["gangnamstn", 27.2, 52.6]},
+    "gangnam.home": {"near": ["gangnamstn", 33.6, 44.6]}
   },
   "known": {
     "_about": "주민 수첩 '알게 된 것' 사실 표 (설계 14-2 10단계). id = {주민}.{칸} (자기 이야기) · {주민}.with.{상대} (관계표 사이). label 은 수첩 칸 이름(관계는 상대 이름), text 는 주민이 그 사실을 말한 노트 대사 하나. 노트 대답의 reveals 가 이 id 를 가리키고, 고른 노트가 말하면 npc_known_facts 에 남는다",
@@ -388,6 +418,72 @@
       {"id": "catchball.with.fish", "label": "첨벙", "text": "첨벙 아저씨? 가끔 옆에 앉아서 말없이 낚시해, 그게 좋아."},
       {"id": "catchball.with.feed", "label": "사육사 누리", "text": "누리? 펭귄이 왜 줄 서서 걷는지 물어보러 가, 다 알려 줘사슴."},
       {"id": "catchball.with.claw", "label": "탕탕", "text": "탕탕? 집게 이론으로 한 시간씩 말싸움해, 걔 이론엔 구멍이 있어사슴."}
+    ],
+    "seohyun": [
+      {"id": "seohyun.name", "label": "이름", "text": "민서현이야! 홍대 벽에 그림 그리는 사람."},
+      {"id": "seohyun.age", "label": "나이", "text": "스물다섯! 근데 밤에는 열아홉 같다는 소리 들어."},
+      {"id": "seohyun.home", "label": "사는 곳", "text": "홍대 놀이터 옆 작업실에서 살아. 소파가 침대야."},
+      {"id": "seohyun.job", "label": "하는 일", "text": "그래피티랑 스티커 아트 해. 홍대 놀이터 벽이 내 캔버스야."},
+      {"id": "seohyun.like", "label": "좋아하는 것", "text": "밤 홍대 거리! 불빛이랑 음악이 섞이면 영감이 막 터져."},
+      {"id": "seohyun.fear", "label": "무서운 것", "text": "내 그림이 아무한테도 안 닿는 거… 그게 제일 무서워."},
+      {"id": "seohyun.dream", "label": "꿈", "text": "섬에서 제일 큰 벽에 내 그림 남기는 거! 지나가는 사람 다 멈추게."},
+      {"id": "seohyun.with.woojoo", "label": "신우주", "text": "우주? 새벽 한강에서 만났는데, 걔 옆에 앉아 있으면 시끄러운 머리가 조용해져."},
+      {"id": "seohyun.with.dohyun", "label": "강도현", "text": "도현이? 성수 옷 가게 사장인데 놀 때 죽이 완전 잘 맞아!"}
+    ],
+    "yujin": [
+      {"id": "yujin.name", "label": "이름", "text": "한유진이에요. 경복궁 문화재를 돌보는 일을 해요."},
+      {"id": "yujin.age", "label": "나이", "text": "스물아홉이에요. 마음은 가끔 몇백 살 같지만요."},
+      {"id": "yujin.home", "label": "사는 곳", "text": "북촌 한옥에 살아요. 아침마다 마루에서 차를 마셔요."},
+      {"id": "yujin.job", "label": "하는 일", "text": "경복궁 문화재를 기록하고 손님들께 옛이야기를 들려드려요."},
+      {"id": "yujin.like", "label": "좋아하는 것", "text": "아침 경복궁 산책이요. 사람 없는 근정전 앞은 정말 고요해요."},
+      {"id": "yujin.fear", "label": "무서운 것", "text": "옛이야기가 아무도 모르게 사라지는 거요. 그게 제일 무서워요."},
+      {"id": "yujin.dream", "label": "꿈", "text": "사라져 가는 옛이야기를 다음 사람에게 잘 건네주는 거예요."},
+      {"id": "yujin.with.seoa", "label": "윤서아", "text": "서아 씨요? 찻집에서 말없이 앉아 있어도 편한 사람인데, 요즘 많이 지쳐 보여서 걱정이에요."},
+      {"id": "yujin.with.woojoo", "label": "신우주", "text": "우주 씨요? 저처럼 천천히 걷는 걸 좋아해서, 같이 걸으면 시간이 느리게 가요."}
+    ],
+    "dohyun": [
+      {"id": "dohyun.name", "label": "이름", "text": "강도현! 성수에서 빈티지 편집숍 하는 사장님이지."},
+      {"id": "dohyun.age", "label": "나이", "text": "스물일곱. 레이서 하기엔 아직 안 늦은 나이지."},
+      {"id": "dohyun.home", "label": "사는 곳", "text": "성수동 옥탑방! 아침마다 골목이 다 내려다보여."},
+      {"id": "dohyun.job", "label": "하는 일", "text": "성수 골목에서 빈티지 옷 가게 해. 레이싱 재킷이 제일 잘 나가."},
+      {"id": "dohyun.like", "label": "좋아하는 것", "text": "레이싱이지! 트랙 코너에서 풀악셀 밟을 때 그 기분 알아?"},
+      {"id": "dohyun.fear", "label": "무서운 것", "text": "제자리에 멈춰 있는 거. 가만히 있으면 녹슬 것 같아."},
+      {"id": "dohyun.dream", "label": "꿈", "text": "진짜 서킷을 달리는 레이서! 가게 벽 포스터에 내 얼굴 붙이는 게 꿈이야."},
+      {"id": "dohyun.with.jinuk", "label": "하진욱", "text": "진욱이? 운동이든 트랙 기록이든 맨날 나랑 겨루는 라이벌인데, 실력은 인정해."},
+      {"id": "dohyun.with.seohyun", "label": "민서현", "text": "서현이? 홍대 아티스트인데 놀 때 텐션이 나랑 똑같아."}
+    ],
+    "woojoo": [
+      {"id": "woojoo.name", "label": "이름", "text": "음, 신우주야. 이름처럼 하늘 보는 걸 좋아해."},
+      {"id": "woojoo.age", "label": "나이", "text": "스물여섯이야. 시간은 천천히 가는 게 좋아."},
+      {"id": "woojoo.home", "label": "사는 곳", "text": "강서 마곡, 식물원 근처에 살아. 아침에 새소리가 많이 들려."},
+      {"id": "woojoo.job", "label": "하는 일", "text": "서울식물원 온실 일을 느긋하게 도와. 식물한테 물 주는 게 좋아."},
+      {"id": "woojoo.like", "label": "좋아하는 것", "text": "한강 따라 자전거 타는 거. 바람이 생각을 다 데려가."},
+      {"id": "woojoo.fear", "label": "무서운 것", "text": "음… 너무 바빠서 하늘 한 번 못 보고 하루가 끝나는 거."},
+      {"id": "woojoo.dream", "label": "꿈", "text": "한강 끝에서 끝까지 자전거로 다 달려 보는 거야."},
+      {"id": "woojoo.with.seohyun", "label": "민서현", "text": "서현이? 새벽 한강에서 처음 만났는데, 밤에는 엄청 신나는데, 강 앞에선 조용해져."},
+      {"id": "woojoo.with.yujin", "label": "한유진", "text": "유진 씨? 나처럼 천천히 걷는 사람이라, 같이 걸으면 마음이 편해."}
+    ],
+    "seoa": [
+      {"id": "seoa.name", "label": "이름", "text": "윤서아입니다. 여의도에서 일하는 대리입니다."},
+      {"id": "seoa.age", "label": "나이", "text": "스물여덟입니다. 체력은 쉰 살입니다."},
+      {"id": "seoa.home", "label": "사는 곳", "text": "여의도 원룸입니다. 회사까지 걸어서 십 분입니다."},
+      {"id": "seoa.job", "label": "하는 일", "text": "여의도 증권사 대리입니다. 숫자 맞추고 보고서 씁니다."},
+      {"id": "seoa.like", "label": "좋아하는 것", "text": "대용량 아메리카노입니다. 이거 없으면 저는 작동하지 않습니다."},
+      {"id": "seoa.fear", "label": "무서운 것", "text": "실수하는 겁니다. 숫자 하나 틀리면 밤새 생각납니다."},
+      {"id": "seoa.dream", "label": "꿈", "text": "한 달 동안 아무것도 안 하고 쉬는 겁니다. 진심입니다."},
+      {"id": "seoa.with.jinuk", "label": "하진욱", "text": "진욱 씨요? 회사 동기 같은 사이라서 야근 얘기하면 서로 말이 잘 통합니다."},
+      {"id": "seoa.with.yujin", "label": "한유진", "text": "유진 씨요? 찻집에서 말없이 같이 있어도 편한 사람입니다."}
+    ],
+    "jinuk": [
+      {"id": "jinuk.name", "label": "이름", "text": "하진욱입니다. 강남 테헤란로에서 개발하고 있어요."},
+      {"id": "jinuk.age", "label": "나이", "text": "스물아홉이에요. 서른 전에 해 보고 싶은 게 많습니다."},
+      {"id": "jinuk.home", "label": "사는 곳", "text": "강남 오피스텔이에요. 회사랑 헬스장 사이라 동선이 완벽합니다."},
+      {"id": "jinuk.job", "label": "하는 일", "text": "테헤란로 회사에서 앱을 만들어요. 섬 사람들이 매일 쓰는 거요."},
+      {"id": "jinuk.like", "label": "좋아하는 것", "text": "새벽 운동이요. 해 뜨기 전에 달리면 하루가 내 편이 돼요."},
+      {"id": "jinuk.fear", "label": "무서운 것", "text": "언젠가 지쳐서 다 놓아 버리는 거요. 그래서 쉬는 것도 일정에 넣어요."},
+      {"id": "jinuk.dream", "label": "꿈", "text": "섬 사람 모두가 쓰는 걸 만드는 거예요. 매일 쓰는 작은 거라도요."},
+      {"id": "jinuk.with.dohyun", "label": "강도현", "text": "도현이요? 운동이든 트랙 기록이든 늘 겨루는 라이벌이라, 덕분에 저도 계속 달려요."},
+      {"id": "jinuk.with.seoa", "label": "윤서아", "text": "서아 씨요? 회사 동기 같은 사이라서 서로 야근 얘기로 위로해요."}
     ]
   }
 }

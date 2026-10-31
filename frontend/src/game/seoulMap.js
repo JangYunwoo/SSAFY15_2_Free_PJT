@@ -117,7 +117,7 @@ export const LANDMARKS = [
   { id: 'clinic', gu: '강남구', x: 44, z: 53.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 성형외과 (강남역 동쪽)
   { id: 'furniture', gu: '강남구', x: 55, z: 62, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },    // 가구거리 (코엑스 남쪽)
   { id: 'homedecor', gu: '강남구', x: 55, z: 62, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },    // 논현 홈데코 (가구점 서쪽 길 건너 · 자리는 landmarkSites anchor)
-  { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 2.5, hd: 2.9, zone: 1, ground: 'plaza', door: [0, 3.1] },  // 잠실야구장 (홈런 더비) — 실제보다 조금 동쪽 (탄천 자리를 피함)
+  { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 2.5, hd: 2.9, zone: 1, ground: 'plaza', door: [0, 3.1] },  // 잠실야구장 (홈런 더비) — 자리는 landmarkSites.js (롯데월드 동쪽 잔디)
   { id: 'lotte', gu: '송파구', x: 74.5, z: 37.5, hw: 2.2, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.4] },
   { id: 'seokchon', gu: '송파구', x: 75, z: 42.5, hw: 3.6, hd: 2.3, zone: 1, door: [0, -2.4] },
   { id: 'amsa', gu: '강동구', x: 93, z: 3, hw: 3.2, hd: 2.4, zone: 1, ground: 'path', door: [0, 2.6] },
@@ -223,7 +223,7 @@ export function seokchonWaterAt(x, z) {
 }
 export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => seokchonLakeD(e, lx, lz)));
 // 중랑천 보행 다리 자리 (섬 좌표 · 물길 가운데): 동대문구 · 중랑구 사이 건널 곳이 없던 구간 (seoulMap.streamFootbridges)
-export const STREAM_FOOTBRIDGES = [[86, -36], [77, -17], [61, 8], [12.5, -0.5]]; // 동대문구·중랑구 사이 둘 · 서울숲 서쪽 하나 (강변북로 바로 북쪽 [58, 15.5] 는 뺌) (예전 동부간선도로·잇는 길이 건너던 자리 · 차도는 roadCuts.js 로 뺌) · 청계광장 남쪽 (광장 안내소 ↔ 시청) · DDP 앞 청계천 다리 [37, 0.2] 는 2026-10-30 2차 지도에서 뺌 (동쪽은 왕십리로 다리로 건넘)
+export const STREAM_FOOTBRIDGES = [[86, -36], [61, 8], [12.5, -0.5]]; // 동대문구·중랑구 사이 하나 (2026-10-31: [77, -17] 은 바로 북쪽 차도 다리와 겹쳐 보여 뺌) · 서울숲 서쪽 하나 (강변북로 바로 북쪽 [58, 15.5] 는 뺌) (예전 동부간선도로·잇는 길이 건너던 자리 · 차도는 roadCuts.js 로 뺌) · 청계광장 남쪽 (광장 안내소 ↔ 시청) · DDP 앞 청계천 다리 [37, 0.2] 는 2026-10-30 2차 지도에서 뺌 (동쪽은 왕십리로 다리로 건넘)
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 

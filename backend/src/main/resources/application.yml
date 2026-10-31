@@ -118,6 +118,9 @@ app:
       enabled: ${GAME_XP_ENABLED:true}
       # 쉼표로 게임 id (예: battleroyale,soccer) — 그 콘텐츠만 새 지급 중단
       disabled-games: ${GAME_XP_DISABLED_GAMES:}
+  mastery:
+    # 순위 경기 숙련 경험치 = 순위 점수(1위 10, 한 순위마다 -1, 최소 1) × 배율. 판당 시간 상한(분당 9)은 그대로 적용
+    placement-xp-multiplier: ${MASTERY_PLACEMENT_XP_MULTIPLIER:4}
   auth:
     gitlab:
       base-url: ${GITLAB_OAUTH_BASE_URL:https://lab.ssafy.com}
@@ -134,14 +137,16 @@ app:
     # 4막 사업 신규 등록. false 면 새 등록만 막는다 (기존 사업 · 정산은 그대로 · 롤백용)
     business:
       enabled: ${STORY_BUSINESS_ENABLED:true}
-    # 5막 최종 자격 · 피날레 (FinaleProperties). 목표 숫자는 운영 데이터 p50 을 보고 여기서만 조정한다.
+    # 5막 최종 자격 · 피날레 (FinaleProperties). 목표 값은 운영 데이터를 보고 여기서만 조정한다.
     finale:
       # 4막 → 5막 신규 진입. false 면 4막 목표를 채워도 4막에 머문다 (이미 5막인 계정은 그대로 · 롤백용)
       act5-enabled: ${STORY_ACT5_ENABLED:true}
       # 본편 완료 확정 · 엔딩. false 면 자격 판정만 보이고 완료 · 보상은 막힌다 (롤백용)
       enabled: ${STORY_FINALE_ENABLED:true}
-      net-worth-target: ${STORY_FINALE_NET_WORTH:30000}
-      business-net-profit-target: ${STORY_FINALE_BUSINESS_PROFIT:3000}
+      # 최고 숙련을 요구하는 게임 id (쉼표). 비우면 레이싱(kart)을 뺀 모든 게임. 순자산 · 사업 순이익은 금액 조건 없이 기록만 남긴다
+      mastery-games: ${STORY_FINALE_MASTERY_GAMES:}
+      # 게임마다 요구하는 숙련 레벨 (최고 50)
+      mastery-level: ${STORY_FINALE_MASTERY_LEVEL:50}
       active-days: ${STORY_FINALE_ACTIVE_DAYS:14}
       reward-coins: ${STORY_FINALE_REWARD:5000}
     # 막별 신규 진입 스위치 (StoryActFlags · 2번작업 9단계). false 면 그 막으로 새로 넘어가는 것만 막고 기존 진행 · 기록은 그대로 (롤백용)

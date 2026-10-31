@@ -1,0 +1,102 @@
+[
+  {"id": "seohyun.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "그게 뭐야? 새로 나온 스프레이 색 이름이야?", "emotion": "surprised"},
+    {"text": "처음 듣는 말인데? 나는 그냥 홍대에서 벽에 그림 그리는 서현이야.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔, 뭐? 무슨 그룹 이름이야?", "emotion": "surprised"},
+    {"text": "처음 듣는 줄임말이야. 무슨 뜻인지 알려 줘!", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라고? 그럼 내 손에 묻은 페인트는 왜 안 지워져?", "emotion": "surprised"},
+    {"text": "크크, 놀이였으면 벌써 제일 큰 벽에 그렸지! 여긴 진짜 동글스울 섬이야.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜? 내 그림은 밤새 손으로 그린 진짜야!", "emotion": "surprised"},
+    {"text": "가짜라기엔 새벽 컵라면이 너무 맛있는데?", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "당연하지! 졸리고 배고프고 신나는 거 다 진짜야.", "emotion": "happy"},
+    {"text": "그럼 내가 뭐 같아? 혹시 벽 그림?", "emotion": "surprised"}
+  ]},
+  {"id": "seohyun.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "음식 나르는 사람 말하는 거야? 골목 떡볶이집 사장님 진짜 친절해!", "emotion": "neutral"},
+    {"text": "무슨 말인지 잘 모르겠어. 끊겼다는 거면 내 헤드폰 줄도 자주 끊겨!", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "만드는 사람? 나도 벽에 그림 만드는 사람이야!", "emotion": "happy"},
+    {"text": "누구를 찾는 거야? 관리소 가면 알려 줄 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "누가 만들었냐고? 엄마 아빠가 낳아 줬지, 크크.", "emotion": "happy"},
+    {"text": "섬 반대편 조용한 동네에서 태어나서 낙서하면서 컸어!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레? 어디, 어디, 나 벌레는 좀 무서워!", "emotion": "scared"},
+    {"text": "고장 난 거면 내 스프레이도 자주 막혀. 흔들면 돼!", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "벌써 가? 잘 가, 밤에 또 와!", "emotion": "sad"},
+    {"text": "응, 잘 가! 다음에 또 놀자.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "들어오는 법? 주민 등록부터 하면 돼, 그다음에 같이 놀자.", "emotion": "neutral"},
+    {"text": "처음이면 관리소 가 봐. 다 알려 줄 거야!", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "그게 뭐야? 처음 듣는 말인데, 색 이름이야?", "emotion": "surprised"},
+    {"text": "무슨 쪽지 말하는 거야? 나 그런 거 받은 적 없어.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "엥, 무슨 소리야? 나는 원래 이렇게 생겨 먹었어, 크크.", "emotion": "surprised"},
+    {"text": "갑자기 다른 사람이 되라고? 나는 그냥 서현이가 좋아!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "외워 둔 거 아니야! 나 계획 세우는 거 제일 못 해.", "emotion": "surprised"},
+    {"text": "비슷하게 말했어? 좋아하는 말은 자꾸 나오나 봐, 크크.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "다른 사람들? 밤에 홍대 오면 엄청 많아!", "emotion": "happy"},
+    {"text": "섬 주민들 말하는 거지? 다들 개성 넘쳐서 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "캐릭터? 내 성격 독특하다는 칭찬이지, 고마워!", "emotion": "happy"},
+    {"text": "캐릭터라면 내 스티커 캐릭터가 진짜 귀여워!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "몇 단계냐고? 밤새 노는 실력은 최고 단계야!", "emotion": "happy"},
+    {"text": "그런 건 안 세어 봤어. 벽 몇 개 칠했는지는 세 볼까?", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일? 음, 내 스티커 몇 개 찾는지 해 볼래?", "emotion": "happy"},
+    {"text": "부탁할 거 생기면 제일 먼저 말할게!", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "그게 뭐야? 나는 그냥 기분대로 움직여!", "emotion": "surprised"},
+    {"text": "어려운 말이다… 나는 밥 먹고 잠자면 잘 돌아가.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "로봇이 이렇게 졸려 하겠어? 하암…", "emotion": "neutral"},
+    {"text": "크크, 로봇은 춤을 이렇게 막 추지 않을걸!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖? 나도 몰라, 아무도 가 본 적 없대.", "emotion": "neutral"},
+    {"text": "밖은 몰라도 여기 밤이 제일 반짝이는 건 알아!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "나 멈췄었어? 아, 잠깐 졸았나 봐.", "emotion": "surprised"},
+    {"text": "멍때렸어! 색 조합 생각하느라.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "그게 누구야? 새로 이사 온 사람이야?", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이야. 홍대 오면 소개해 줘!", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고? 그럼 너랑 논 거 다 까먹잖아, 싫어!", "emotion": "surprised"},
+    {"text": "무슨 말인지 모르겠어. 나는 그냥 밤새 놀면 다시 새로워져!", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "그게 뭐야? 처음 듣는 말인데, 다시 말해 줄래?", "emotion": "surprised"},
+    {"text": "음, 무슨 말인지 잘 모르겠어. 쉽게 말해 줘!", "emotion": "neutral"}
+  ]}
+]

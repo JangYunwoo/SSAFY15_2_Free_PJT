@@ -1,0 +1,13 @@
+[
+  {"id": "seoa.music.1", "topic": "music", "replies": [{"text": "출근길엔 빠른 노래 듣습니다. 걸음이 빨라집니다.", "emotion": "neutral"}, {"text": "퇴근길엔 잔잔한 노래요. 아무 생각 안 나게요.", "emotion": "neutral"}]},
+  {"id": "seoa.sing.1", "topic": "sing", "replies": [{"text": "노래요? 회식 노래방에서 딱 한 곡만 부릅니다.", "emotion": "neutral"}, {"text": "확인했습니다. 짧게 한 소절만입니다, 라라라.", "emotion": "happy"}]},
+  {"id": "seoa.food.1", "topic": "food", "replies": [{"text": "떡볶이 좋아합니다. 야근하고 먹으면 눈물 납니다.", "emotion": "happy"}, {"text": "국밥이요. 빨리 나오고 든든합니다.", "emotion": "happy"}]},
+  {"id": "seoa.movie.1", "topic": "movie", "replies": [{"text": "영화는 두 시간이라 길어서 잘 못 봅니다. 드라마가 편합니다.", "emotion": "neutral"}, {"text": "가끔 회사 얘기 나오는 영화 보면 괜히 울컥합니다.", "emotion": "sad"}]},
+  {"id": "seoa.drama.1", "topic": "drama", "replies": [{"text": "요즘 직장 드라마 보는 중입니다. 주인공 상사가 저희 팀장님이랑 똑같습니다.", "emotion": "angry"}, {"text": "드라마 다음 화가 제 삶의 이유예요. 진심이에요.", "emotion": "happy"}]},
+  {"id": "seoa.sport.1", "topic": "sport", "replies": [{"text": "운동은 출퇴근 걷기가 전부입니다. 진욱 씨가 매번 혼냅니다.", "emotion": "neutral"}, {"text": "계단 오르기 정도는 합니다. 엘리베이터가 꽉 찼을 때만요.", "emotion": "neutral"}]},
+  {"id": "seoa.book.1", "topic": "book", "replies": [{"text": "책은 업무 보고서만 읽습니다. 하루에 서른 장쯤 됩니다.", "emotion": "neutral"}, {"text": "잠들기 전에 몇 장 읽어요. 세 줄 읽으면 잠들지만요.", "emotion": "neutral"}]},
+  {"id": "seoa.season.1", "topic": "season", "replies": [{"text": "가을이 좋습니다. 여의도 길이 노랗게 물듭니다.", "emotion": "happy"}, {"text": "봄이요. 벚꽃 보면서 출근하면 조금 덜 억울합니다.", "emotion": "happy"}]},
+  {"id": "seoa.joke.1", "topic": "joke", "replies": [{"text": "회사에서 제일 무서운 말이 뭔지 아십니까? 잠깐 얘기 좀 할까요, 입니다.", "emotion": "neutral"}, {"text": "커피가 회사에 왜 가는지 아세요? 저를 깨우러요.", "emotion": "happy"}]},
+  {"id": "seoa.game_play.1", "topic": "game_play", "replies": [{"text": "놀이요? 숫자 맞추는 거라면 자신 있습니다.", "emotion": "happy"}, {"text": "확인했습니다. 짧게 한 판이면 하겠습니다.", "emotion": "happy"}]},
+  {"id": "seoa.gift.1", "topic": "gift", "replies": [{"text": "확인했습니다. 커피 쿠폰이면 평생 기억하겠습니다.", "emotion": "happy"}, {"text": "마음만으로 충분합니다. 정말입니다.", "emotion": "happy"}]}
+]

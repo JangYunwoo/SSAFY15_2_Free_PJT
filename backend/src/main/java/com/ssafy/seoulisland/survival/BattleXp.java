@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.survival;
 
 import java.util.UUID;
 
+import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.game.xp.GameXpService.Award;
 import com.ssafy.seoulisland.game.xp.GameXpService.Outcome;
 
@@ -10,8 +11,8 @@ import com.ssafy.seoulisland.game.xp.GameXpService.Outcome;
  *
  * <ul>
  *   <li>경기 중에 나감 = 0 ({@code left}), {@value #MIN_ACTIVE_SECONDS}초 안에 피해도 못 주고 탈락 = 0 ({@code inactive})</li>
- *   <li>정상 참여 기본 6 + 생존 30초마다 1 (최대 8) + 처치 2 씩 (최대 8)</li>
- *   <li>1위 +12 (WIN), 상위 절반 +5. 참가자가 {@value #FULL_LOBBY}명보다 적으면 순위 보너스를 비율로 줄인다</li>
+ *   <li>정상 참여는 순위 경험치 ({@link GameMastery#placementXp}, 1위 10 · 한 순위마다 -1 × 배율)</li>
+ *   <li>참가자가 {@value #FULL_LOBBY}명보다 적으면 빈자리만큼 순위를 내려 센다 (2명 방 1위 = 8명 방 7위) — 친구끼리 작은 방 파밍 막기</li>
  *   <li>시즌 점수({@link #seasonScore}) = 순위 · 처치 · 생존 · 참가자 수</li>
  * </ul>
  * 봇 연습 경기는 저장하지 않으므로 여기 오지 않는다.
@@ -32,12 +33,9 @@ public final class BattleXp {
         if (p.left()) return new Award(SOURCE, id, p.playerId(), GAME, Outcome.LOSS, 0, "left", null, seconds);
         if (p.survived() < MIN_ACTIVE_SECONDS && p.damage() <= 0 && p.kills() == 0)
             return new Award(SOURCE, id, p.playerId(), GAME, Outcome.LOSS, 0, "inactive", null, seconds);
-        int xp = 6 + Math.min(8, (int) (p.survived() / 30)) + Math.min(8, p.kills() * 2);
-        double lobby = Math.min(1.0, Math.max(0, participants) / (double) FULL_LOBBY);
+        int xp = GameMastery.placementXp(p.placement() + Math.max(0, FULL_LOBBY - participants));
         boolean win = p.placement() == 1 && participants >= 2;
         boolean topHalf = p.placement() <= Math.max(1, participants / 2);
-        if (win) xp += (int) Math.round(12 * lobby);
-        else if (topHalf) xp += (int) Math.round(5 * lobby);
         Outcome outcome = win ? Outcome.WIN : topHalf ? Outcome.COMPLETE : Outcome.LOSS;
         return new Award(SOURCE, id, p.playerId(), GAME, outcome, xp, null, seasonScore(p, participants), seconds);
     }

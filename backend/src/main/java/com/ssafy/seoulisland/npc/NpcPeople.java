@@ -157,11 +157,13 @@ final class NpcPeople {
      * @param character 성격 · 말투 정의 ({@link Traits}, 없으면 null — 성격 글만 쓴다)
      * @param play     같이 할 수 있는 놀이 id ({@link NpcIntent#GAMES}, 설계 10-3 PLAY 사전조건). 없는 놀이는 {@code refuse.play_no}
      * @param story    메인 스토리 역할 ({@link Story}, main-story-v2.md 14-4 · 14-6 · 14-8). 없으면 스토리 주민이 아니다 (프롬프트 그대로)
+     * @param levels   숨겨진 호감도 10단계마다 말투 · 행동 규칙 한 줄 (6인방만, 4번 작업 5단계). 상황 줄 앞 context 에 지금 단계 한 줄만 붙인다
+     * @param likes    취향 행동: 동행 장소 · 놀이 id, 또는 의도 {@code praise} (칭찬) · {@code request} (부탁 들어줌) — 맞으면 +5 대신 +6 (6인방만)
      */
     record Person(String code, String name, List<String> aliases, String style, NpcPersonas.Voice voice, List<String> persona,
             List<NpcPersonas.Example> examples, Map<String, String> ui, String home, String mbti, Axes axes, double timid, double pride,
             List<String> fears, Tic tic, double base, double restless, List<List<Double>> energy, List<Slot> day, List<Refuse> refuse,
-            List<String> play, Traits character, Story story) {
+            List<String> play, Traits character, Story story, List<String> levels, List<String> likes) {
         public List<String> aliases() {
             return aliases == null ? List.of() : aliases;
         }
@@ -188,6 +190,19 @@ final class NpcPeople {
 
         public List<String> fears() {
             return fears == null ? List.of() : fears;
+        }
+
+        public List<String> levels() {
+            return levels == null ? List.of() : levels;
+        }
+
+        public List<String> likes() {
+            return likes == null ? List.of() : likes;
+        }
+
+        /** 숨겨진 호감도 단계(0부터)의 말투 규칙 한 줄 (6인방만, 없으면 null) */
+        String levelRule(int level) {
+            return levels().isEmpty() ? null : levels().get(Math.max(0, Math.min(level, levels().size() - 1)));
         }
     }
 

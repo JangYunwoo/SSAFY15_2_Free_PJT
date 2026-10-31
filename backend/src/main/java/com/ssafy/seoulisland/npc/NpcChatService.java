@@ -360,14 +360,72 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
     }
 
-    /** 친밀도에 일을 반영하고 지금 단계를 돌려준다 (설계 9장). kinds 가 비면 읽기만. DB 가 안 되면 new — 대답은 그대로 준다 */
+    /**
+     * 친밀도에 일을 반영하고 지금 단계를 돌려준다 (설계 9장). kinds 가 비면 읽기만. DB 가 안 되면 new — 대답은 그대로 준다.
+     * 6인방은 숨겨진 10단계를 4단계 이름으로 매핑해 돌려준다 (4번 작업 5단계)
+     */
     private String bond(UUID player, String npcCode, List<String> kinds, long day) {
+        NpcBondStore.Bond b = bondRow(player, npcCode, kinds, day);
+        return b == null ? NpcBondStore.STAGES.getFirst() : b.stage(NpcBondStore.rule(npcCode), clock.instant());
+    }
+
+    /** 친밀도 한 줄 (반영 뒤). DB 가 안 되면 null */
+    private NpcBondStore.Bond bondRow(UUID player, String npcCode, List<String> kinds, long day) {
         try {
-            return (kinds.isEmpty() ? bonds.load(player, npcCode) : bonds.record(player, npcCode, kinds, day)).stage(clock.instant());
+            return kinds.isEmpty() ? bonds.load(player, npcCode) : bonds.record(player, npcCode, kinds, day);
         } catch (RuntimeException e) {
             log.warn("NPC 친밀도 읽기/저장 실패 npc={}: {}", npcCode, e.getMessage());
-            return NpcBondStore.STAGES.getFirst();
+            return null;
         }
+    }
+
+    /** 6인방의 취향 행동인가 (동행 장소 · 놀이 id · 의도 praise · request, people/{code}.json likes) */
+    static boolean liked(String npcCode, String what) {
+        return what != null && NpcBondStore.SIX.contains(npcCode) && NpcPeople.of(npcCode).likes().contains(what);
+    }
+
+    /** 기억 낱말을 고를 때 빼는 흔한 말 */
+    private static final Set<String> RECALL_SKIP = Set.of("그래서", "그런데", "아무한테도", "있으면", "하는데");
+
+    /**
+     * 기억 맞추기 (6인방, 4번 작업 5단계): 이 주민의 최근 사실이 유저 말에 들어 있나 — 4단계 경력 결과(놀이 이름 · 한 일)와
+     * 이 유저가 수첩에 알게 된 그 주민 자기 이야기의 낱말(조사 뗀 3글자 이상). 다른 유저가 알게 된 것은 보지 않는다
+     */
+    boolean recalls(UUID player, String npcCode, String message, long day) {
+        if (!NpcBondStore.SIX.contains(npcCode) || message == null || message.isBlank()) {
+            return false;
+        }
+        Set<String> words = new java.util.LinkedHashSet<>();
+        NpcCareer.Progress career = NpcCareer.progress(npcCode, day);
+        if (career != null) {
+            for (NpcCareer.Result r : career.recent()) {
+                words.add(r.verb());
+                words.add(r.title());
+                words.addAll(recallWords(r.verb()));
+            }
+        }
+        try {
+            Set<String> mine = facts.known(player).getOrDefault(npcCode, Set.of());
+            for (NpcKnown.Fact f : NpcKnown.of(npcCode)) {
+                if (mine.contains(f.id())) {
+                    words.addAll(recallWords(f.text()));
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("NPC 수첩 읽기 실패 npc={}: {}", npcCode, e.getMessage());
+        }
+        return words.stream().anyMatch(w -> w != null && w.length() >= 2 && message.contains(w));
+    }
+
+    /** 글 → 조사 뗀 3글자 이상 낱말 */
+    static List<String> recallWords(String text) {
+        if (text == null) {
+            return List.of();
+        }
+        return Arrays.stream(text.split("[^가-힣A-Za-z0-9]+"))
+                .map(w -> ENDING.matcher(w).replaceFirst(""))
+                .filter(w -> w.length() >= 3 && !RECALL_SKIP.contains(w))
+                .toList();
     }
 
     /** 이 회원과 주민들의 친밀도 단계 (화면의 지나가며 인사 · 이름 부르기, 설계 5-6). 만난 적 없는 주민은 new */
@@ -383,6 +441,15 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             out.put(code, known.getOrDefault(code, NpcBondStore.STAGES.getFirst()));
         }
         return out;
+    }
+
+    /** 6인방 경험치 · 레벨 · 최근 미션 (4번 작업 4단계, GET /npcs/{code}/career). 6인방이 아니면 404 */
+    public Map<String, Object> career(String npcCode) {
+        NpcCareer.Progress p = NpcCareer.progress(npcCode, NpcState.day(clock.instant()));
+        if (p == null) {
+            throw new ApiProblem(404, "NPC_NOT_FOUND", "경력이 없는 주민이에요.");
+        }
+        return p.toMap();
     }
 
     /**
@@ -439,6 +506,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 known.add(k);
             }
             r.put("facts", known);
+            // 6인방 경험치 · 레벨 · 최근 미션 (4번 작업 4단계), 나머지는 null
+            NpcCareer.Progress career = NpcCareer.progress(code, day);
+            r.put("career", career == null ? null : career.toMap());
             residents.add(r);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -458,17 +528,21 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             log.warn("NPC 친밀도 읽기 실패 npc={}: {}", code, e.getMessage());
             b = NpcBondStore.Bond.NONE;
         }
-        int level = b.level(now);
-        int score = Math.min(b.score(), level + 1 < NpcBondStore.FLOORS.length ? NpcBondStore.FLOORS[level + 1] : b.score());
-        if (level < NpcBondStore.levelOf(b.score())) {
-            score = NpcBondStore.FLOORS[level]; // 오래 안 만나 내려간 단계
+        // 6인방은 숨겨진 10단계 → 바깥 4단계로 매핑해 보인다 (진행도도 4단계 바닥 사이로)
+        NpcBondStore.Rule rule = NpcBondStore.rule(code);
+        int level = b.level(rule, now);
+        int score = b.score();
+        if (level < rule.levelOf(score)) {
+            score = rule.floors()[level]; // 오래 안 만나 내려간 단계
         }
+        int stageNo = rule.stageAt()[level];
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("stage", NpcBondStore.STAGES.get(level));
-        boolean top = level + 1 >= NpcBondStore.STAGES.size();
-        m.put("next", top ? null : NpcBondStore.STAGES.get(level + 1));
-        m.put("progress", top ? 1.0 : Math.round(100.0 * (score - NpcBondStore.FLOORS[level])
-                / (NpcBondStore.FLOORS[level + 1] - NpcBondStore.FLOORS[level])) / 100.0);
+        m.put("stage", NpcBondStore.STAGES.get(stageNo));
+        boolean top = stageNo + 1 >= NpcBondStore.STAGES.size();
+        m.put("next", top ? null : NpcBondStore.STAGES.get(stageNo + 1));
+        int lo = rule.stageFloor(stageNo);
+        int hi = top ? lo : rule.stageFloor(stageNo + 1);
+        m.put("progress", top ? 1.0 : Math.round(100.0 * (Math.min(score, hi) - lo) / (hi - lo)) / 100.0);
         m.put("met", b.metCount());
         return m;
     }
@@ -502,11 +576,19 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         state.event(npcCode, me.playerId(), intent.intent()); // 칭찬 · 고마워 · 놀림만 기분을 민다
         // 친밀도 (설계 9장): 대화 +2 (섬 하루 1번) · 칭찬 +1 · 무례 −3 — 두 모드 똑같이 (GPU 상태가 관계를 바꾸지 않게)
+        // 6인방 (4번 작업 5단계): 취향 칭찬 +6 · 기억 맞추기 +3 · 연속 방문 +3 (규칙은 NpcBondStore 10단계, 점수는 서버 규칙만)
+        boolean six = NpcBondStore.SIX.contains(npcCode);
         List<String> kinds = new ArrayList<>(List.of(NpcBondStore.TALK));
         if (NpcIntent.PRAISE.equals(intent.intent()) || NpcIntent.INSULT.equals(intent.intent())) {
-            kinds.add(intent.intent());
+            kinds.add(NpcIntent.PRAISE.equals(intent.intent()) && liked(npcCode, "praise") ? NpcBondStore.LIKED : intent.intent());
         }
-        String bond = bond(me.playerId(), npcCode, kinds, now.day());
+        if (six && recalls(me.playerId(), npcCode, message, now.day())) {
+            kinds.add(NpcBondStore.RECALL);
+        }
+        NpcBondStore.Bond row = bondRow(me.playerId(), npcCode, kinds, now.day());
+        String bond = row == null ? NpcBondStore.STAGES.getFirst() : row.stage(NpcBondStore.rule(npcCode), clock.instant());
+        // 숨겨진 단계의 말투 규칙 한 줄 (LLM context 에만, 유저 응답에는 4단계 이름만)
+        String levelRule = six ? NpcPeople.of(npcCode).levelRule(row == null ? 0 : row.level(NpcBondStore.Rule.TEN, clock.instant())) : null;
         now = now.with("bond", bond);
         String played = scene.playedToday(npcCode, clock.instant());
         if (played != null) {
@@ -571,6 +653,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         // 명소에 같이 가 있는 건 owner + 일행 화면에서만 (D10) — 일행도 owner 처럼 "남산 앞에 있음"
         String world = scene.describe(now, stage.population(), clock.instant(), full, together != null ? together.owner() : me.playerId());
         String ctx = context(memory, message, bond);
+        if (levelRule != null) {
+            ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + "호감 단계: " + levelRule;
+        }
         if (now.tag("request") != null) {
             ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + requestContext(now.tag("request"), request);
         }
@@ -1038,14 +1123,19 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 계획표를 줄 수 있는 날짜 폭 (오늘 ± 이만큼) */
     static final int PLAN_DAYS = 2;
-    /** 화면에 알리는 주민 목록: code → { name, ui } (화면 문구, people/{code}.json). 화면은 이 목록에 있는 미니 놀이 주인에게 [이야기하기] 를 단다 */
+    /**
+     * 화면에 알리는 주민 목록: code → { name, ui, voice? } (화면 문구, people/{code}.json). 화면은 이 목록에 있는 미니 놀이 주인에게 [이야기하기] 를 단다.
+     * voice: 6인방 목소리 프로필 (voices.json 의 그 주민 칸 그대로, 4번 작업 6단계) — 화면이 브라우저 목소리 · 시간대 변화에 쓴다. 나머지 주민은 없음
+     */
     static final Map<String, Object> PEOPLE_WIRE = peopleWire();
 
     private static Map<String, Object> peopleWire() {
         Map<String, Object> out = new LinkedHashMap<>();
+        Object voices = NpcVoices.RAW.get("voices");
         for (String code : NpcNotes.NPCS) {
             NpcPeople.Person p = NpcPeople.of(code);
-            out.put(code, Map.of("name", p.name(), "ui", p.ui()));
+            Object voice = voices instanceof Map<?, ?> m ? m.get(code) : null;
+            out.put(code, voice == null ? Map.of("name", p.name(), "ui", p.ui()) : Map.of("name", p.name(), "ui", p.ui(), "voice", voice));
         }
         return java.util.Collections.unmodifiableMap(out);
     }
@@ -1410,7 +1500,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     try {
                         NpcRequestStore.Paid paid = requests.finish(player, cur, NpcRequests.reward(r, stage), NpcRequests.DATA.dayCap(), since, now);
                         if (paid != null) {
-                            String after = bond(player, npcCode, List.of(NpcBondStore.REQUEST), day);
+                            String after = bond(player, npcCode,
+                                    List.of(liked(npcCode, "request") ? NpcBondStore.LIKED : NpcBondStore.REQUEST), day);
                             log.info("npc.request npc={} state=done kind={} bells={}", npcCode, r.kind(), paid.bells());
                             return new RequestReply(npcCode, DONE, r.thanks(), emotion(r.emotion()), NpcRequests.label(r), paid.bells(),
                                     paid.balance(), null, after, null);
@@ -1795,7 +1886,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         if (play ? FINISH.equals(why) : !LEFT.equals(why)) {
             long day = NpcState.day(clock.instant());
             for (UUID p : s.audience()) {
-                bond(p, s.npc(), List.of(play ? NpcBondStore.PLAY : NpcBondStore.COMPANION), day);
+                // 6인방 취향 장소 · 놀이면 +5 대신 +6 (4번 작업 5단계)
+                bond(p, s.npc(), List.of(liked(s.npc(), s.place()) ? NpcBondStore.LIKED : play ? NpcBondStore.PLAY : NpcBondStore.COMPANION), day);
             }
             state.event(s.npc(), s.owner(), "together");
             // 부탁 (11단계): 이 주민이 owner 에게 부탁한 같이 가기 · 같이 놀기를 했음 — 같이 가기는 실제 1분은 같이 다녀야 (눌렀다 바로 [그래, 가 봐] 는 안 셈)

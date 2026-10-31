@@ -1,0 +1,31 @@
+[
+  {"id": "dohyun.praise.1", "topic": "praise", "replies": [
+    {"text": "오, 고마워! 근데 나 원래 좀 멋있긴 하지.", "emotion": "happy"},
+    {"text": "칭찬 들으니까 엔진 풀가동이다. 고마워!", "emotion": "happy"},
+    {"text": "{name}이 그렇게 말해 주니까 오늘 트랙 기록 나올 것 같아.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "dohyun.thanks.1", "topic": "thanks", "replies": [
+    {"text": "에이, 별거 아니야. 언제든 말해.", "emotion": "happy"},
+    {"text": "고맙긴, 우리 사이에. 다음엔 네가 커피 쏴.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아, 벌써 다 잊었어.", "emotion": "happy"},
+    {"text": "에이, 그런 걸로 뭘. 다시 풀악셀 가자.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.insult.1", "topic": "insult", "replies": [
+    {"text": "오, 그건 좀 아프다. 오늘 무슨 일 있었어?", "emotion": "sad"},
+    {"text": "그 말은 못 들은 걸로 할게. 다음엔 예쁘게 말해 줘.", "emotion": "angry"}
+  ]},
+  {"id": "dohyun.confess.1", "topic": "confess", "replies": [
+    {"text": "오, 갑자기? 고맙다, 그 마음은 소중하게 받을게.", "emotion": "surprised"},
+    {"text": "하하, 나도 너 좋아. 섬 친구로는 최고 각이지!", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "당연하지! 오늘부터 친구, 이건 완전 각이다.", "emotion": "happy"},
+    {"text": "벌써 친구인 줄 알았는데? 좋아, 공식으로 하자.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니야! 나 거짓말하면 귀가 빨개져.", "emotion": "surprised"},
+    {"text": "진짜라니까. 못 믿겠으면 트랙에서 증명해 줄게.", "emotion": "happy"}
+  ]}
+]

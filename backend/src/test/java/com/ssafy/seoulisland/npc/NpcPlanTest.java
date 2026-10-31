@@ -212,6 +212,10 @@ class NpcPlanTest {
         // 8단계: 주민 목록(이름 · 화면 문구) · 데이터 생활 지점이 같이 감 → 화면은 코드 없이 새 주민을 세운다
         assertThat(p).containsKeys("spots", "people");
         assertThat(((Map<?, ?>) p.get("people")).keySet().stream().map(String::valueOf).toList()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS);
+        // 4번 작업 6단계: 6인방만 목소리 프로필(voices.json 칸 그대로)이 같이 감 · 나머지는 없음 (하위 호환)
+        Map<?, ?> people = (Map<?, ?>) p.get("people");
+        assertThat(((Map<?, ?>) ((Map<?, ?>) people.get("seoa")).get("voice")).keySet()).map(String::valueOf).contains("browser", "moods", "server");
+        assertThat(((Map<?, ?>) people.get("rangi")).keySet()).map(String::valueOf).doesNotContain("voice");
         assertThat(((Map<?, ?>) ((Map<?, ?>) p.get("days")).get(String.valueOf(DAY))).keySet().stream().map(String::valueOf).toList()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS);
     }
 
@@ -236,7 +240,14 @@ class NpcPlanTest {
                 Map.entry("kpop", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
                 Map.entry("kart", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
                 Map.entry("feed", List.of("sleep", "rest", "work", "rest")),
-                Map.entry("catchball", List.of("rest", "sleep", "walk", "rest", "work", "rest")));
+                Map.entry("catchball", List.of("rest", "sleep", "walk", "rest", "work", "rest")),
+                // 4번 작업 3단계 6인방: 서현 낮잠 · 밤 클럽 / 유진 궁 아침 산책 · 문화재 일 / 도현 가게 · 밤 골목 / 우주 온실 · 한강 / 서아 9-6 · 퇴근 / 진욱 새벽 운동 · 개발 · 헬스
+                Map.entry("seohyun", List.of("rest", "walk", "sleep", "rest", "work", "walk", "rest")),
+                Map.entry("yujin", List.of("sleep", "rest", "walk", "work", "rest", "work", "walk", "rest")),
+                Map.entry("dohyun", List.of("walk", "sleep", "rest", "work", "walk")),
+                Map.entry("woojoo", List.of("rest", "sleep", "rest", "work", "walk", "rest")),
+                Map.entry("seoa", List.of("rest", "sleep", "rest", "work", "rest", "work", "rest")),
+                Map.entry("jinuk", List.of("sleep", "walk", "rest", "work", "rest", "work", "walk", "rest")));
         doing.forEach((code, expected) -> {
             NpcPlanTest.clear();
             List<NpcPlan.Entry> a = NpcPlan.of(code, DAY);
@@ -281,6 +292,93 @@ class NpcPlanTest {
         }
         System.out.println("30일 만남: " + met);
         assertThat(met).containsKeys("errand_mongsil", "tang_visit_remi", "dusik_pass_pier", "cheol_match_dusik", "piyung_fish_with_chum");
+    }
+
+    @Test
+    @DisplayName("4번 작업 3단계: 6인방은 자기 동네 지점에서만 생활 · 도현 저녁 레이싱 트랙 · 서아 야근은 가끔 (4주에 몇 번)")
+    void sixLiveInTheirTown() {
+        Map<String, List<String>> town = Map.of(
+                "seohyun", List.of("hongdae.", "karaoke.", "nodeul."),
+                "yujin", List.of("bukchon.", "gyeongbok", "cheonggye."),
+                "dohyun", List.of("seongsu.", "license."),
+                "woojoo", List.of("gangseo.", "botanic.", "nodeul.", "noryangjin.", "yeouido."),
+                "seoa", List.of("yeouido.", "b63."),
+                "jinuk", List.of("gangnam."));
+        Map<String, Integer> days = new java.util.HashMap<>();
+        for (long d = DAY; d < DAY + 28; d++) {
+            for (var t : town.entrySet()) {
+                for (NpcPlan.Entry e : NpcPlan.of(t.getKey(), d)) {
+                    if (e.meet() != null) {
+                        continue; // 6단계: 만남 칸은 상대 동네일 수 있음
+                    }
+                    assertThat(t.getValue()).as(t.getKey() + " " + e.id() + " → " + e.at()).anyMatch(e.at()::startsWith);
+                }
+            }
+            for (String id : List.of("dohyun_track", "seoa_overtime")) {
+                String code = id.substring(0, id.indexOf('_'));
+                if (NpcPlan.of(code, d).stream().anyMatch(e -> e.id().equals(id))) {
+                    days.merge(id, 1, Integer::sum);
+                }
+            }
+        }
+        System.out.println("28일 중 트랙 · 야근 날: " + days);
+        assertThat(days.getOrDefault("dohyun_track", 0)).as("도현 트랙 (주 1~5회)").isBetween(4, 20);
+        assertThat(days.getOrDefault("seoa_overtime", 0)).as("서아 야근 (가끔)").isBetween(3, 18);
+    }
+
+    static final Map<String, String> SIX_MEETS = Map.of(
+            "jinuk_dohyun_gym", "dohyun", "seoa_jinuk_coffee", "jinuk", "woojoo_seohyun_river", "seohyun",
+            "seohyun_dohyun_shop", "dohyun", "woojoo_yujin_walk", "yujin", "yujin_seoa_tea", "seoa");
+
+    @Test
+    @DisplayName("4번 작업 6단계: 6인방 관계표 쌍이 만남 — 상대도 같은 시각 · 자리 · 대화, 자는 상대와는 안 잡힘 · 30일에 쌍마다 몇 번 · 하루 평균 1~4번")
+    void sixMeetFriends() {
+        Map<String, Integer> met = new java.util.HashMap<>();
+        int total = 0;
+        for (long d = DAY; d < DAY + 30; d++) {
+            for (String code : List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk")) {
+                for (NpcPlan.Entry e : NpcPlan.of(code, d)) {
+                    String with = SIX_MEETS.get(e.id());
+                    if (with == null) {
+                        continue;
+                    }
+                    assertThat(NpcPeople.relations(code)).as(code + " 관계표에 " + with).contains(with);
+                    NpcPlan.Entry other = NpcPlan.at(with, d, e.start());
+                    assertThat(other.doing()).as(e.id() + " 상대가 자는 중").isNotEqualTo("sleep");
+                    assertThat(other.id()).isEqualTo(NpcPlan.activity(e.id()).meet().as());
+                    assertThat(other.at()).isEqualTo(e.at());
+                    assertThat(other.start()).isEqualTo(e.start());
+                    assertThat(other.end()).isEqualTo(e.end());
+                    assertThat(other.meet()).isEqualTo(code);
+                    assertThat(other.talk()).isEqualTo(e.talk());
+                    met.merge(e.id(), 1, Integer::sum);
+                    total++;
+                }
+            }
+        }
+        System.out.println("6인방 30일 만남: " + met);
+        assertThat(met).as("쌍마다 30일에 3번 이상").containsOnlyKeys(SIX_MEETS.keySet()).allSatisfy((k, v) -> assertThat(v).as(k).isGreaterThanOrEqualTo(3));
+        assertThat(total).as("하루 평균 1~4번").isBetween(30, 120);
+    }
+
+    @Test
+    @DisplayName("4번 작업 6단계: 6인방 상황 줄에 오늘 만남 (계획표에서 · 지남/지금/이따) · 기존 주민은 없음")
+    void sixMeetSceneLine() {
+        long day = -1;
+        NpcPlan.Entry meet = null;
+        for (long d = DAY; d < DAY + 30 && meet == null; d++) {
+            for (NpcPlan.Entry e : NpcPlan.of("jinuk", d)) {
+                if ("jinuk_dohyun_gym".equals(e.id())) {
+                    meet = e;
+                    day = d;
+                }
+            }
+        }
+        assertThat(meet).isNotNull();
+        assertThat(NpcScene.meetLine("jinuk", day, meet.start() - 60)).contains("오늘 만남:", "강도현", "이따 만날 예정");
+        assertThat(NpcScene.meetLine("jinuk", day, meet.start())).contains("지금 만나는 중");
+        assertThat(NpcScene.meetLine("dohyun", day, meet.end())).contains("하진욱", "끝남", "턱걸이");
+        assertThat(NpcScene.meetLine("rangi", day, 600)).isNull();
     }
 
     static void clear() {

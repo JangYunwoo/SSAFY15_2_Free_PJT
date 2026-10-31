@@ -1,0 +1,58 @@
+[
+  {"id": "yujin.family.1", "topic": "family", "replies": [
+    {"text": "부모님은 시골 고택에 계세요. 할머니께 옛이야기를 제일 많이 들었어요.", "emotion": "happy"},
+    {"text": "외동이에요. 그래서인지 어릴 때부터 책이랑 제일 친했어요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.dislike.1", "topic": "dislike", "replies": [
+    {"text": "서두르는 거요. 빨리 가다 보면 꼭 소중한 걸 흘리게 돼요.", "emotion": "neutral"},
+    {"text": "오래된 걸 함부로 대하는 모습을 보면 마음이 아파요.", "emotion": "sad"}
+  ]},
+  {"id": "yujin.worry.1", "topic": "worry", "replies": [
+    {"text": "다들 너무 바쁘게 살아서 숨 쉴 틈을 잃을까 봐 걱정이에요.", "emotion": "sad"},
+    {"text": "제가 기록한 이야기를 다음 사람이 읽어 줄까, 가끔 그런 생각을 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.origin.1", "topic": "origin", "replies": [
+    {"text": "종로에서 나고 자랐어요. 어릴 때부터 궁 담장 따라 걸어 다녔어요.", "emotion": "happy"},
+    {"text": "쭉 종로예요. 어쩐지 그 전에도 여기 살았던 것 같은 기분이 들어요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.friend.1", "topic": "friend", "replies": [
+    {"text": "영등포 서아 씨랑은 찻집에서 말없이 앉아 있어도 편해요.", "emotion": "happy"},
+    {"text": "강서 우주 씨랑은 느리게 걷는 산책 친구예요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.love.1", "topic": "love", "replies": [
+    {"text": "연애요? 지금은 궁 기와랑 사랑에 빠진 것 같아요.", "emotion": "happy"},
+    {"text": "천천히 걸어 줄 사람이면 좋겠어요. 아직은 그런 인연을 기다리는 중이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀이요? 음, 조금 더 친해지면 들려줄게요.", "emotion": "neutral"},
+    {"text": "비밀은 차가 다 식기 전에는 말 안 하는 거래요.", "emotion": "happy"},
+    {"text": "{name} 씨니까 말할게요. 가끔 궁 꿈을 꾸는데, 깨면 그 길을 진짜로 걸어 본 것 같아요.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "yujin.strong.1", "topic": "strong", "replies": [
+    {"text": "힘은 세지 않아요. 대신 하루 종일 걸어도 지치지 않아요.", "emotion": "happy"},
+    {"text": "무거운 건 잘 못 들어요. 마음 무거운 얘기는 잘 들어 줄 수 있어요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아요?", "혼자예요?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "혼자 있는 시간을 좋아하는 편이에요. 그래도 가끔은 쓸쓸할 때가 있어요.", "emotion": "neutral"},
+    {"text": "외로운 날엔 서아 씨랑 찻집에 가요. 말없이 있어도 든든해요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.past_life.1", "kind": "reply", "topic": "past_life", "says": ["전생 기억나요?", "전생에 뭐였어요?", "옛날 사람 같아요"], "keys": ["전생", "환생", "옛날사람", "조선시대", "궁녀"], "polish": "allow", "replies": [
+    {"text": "다들 그렇게 놀려요. 근데 처음 본 돌담이 어쩐지 그리울 때가 있어요.", "emotion": "happy"},
+    {"text": "전생은 모르겠어요. 다만 옛 문헌을 읽으면 오래전 편지를 다시 읽는 기분이에요.", "emotion": "neutral"},
+    {"text": "궁에서 일하던 사람이었을지도 몰라요. 그렇게 생각하면 조금 재밌죠.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.tea.1", "kind": "reply", "topic": "tea", "says": ["차 좋아해요?", "무슨 차 마셔요?"], "keys": ["차좋아", "무슨차", "녹차", "작설차", "찻집", "차마시"], "polish": "allow", "replies": [
+    {"text": "작설차를 제일 좋아해요. 첫 모금에 마음이 가라앉아요.", "emotion": "happy"},
+    {"text": "차는 천천히 우려야 맛이 나요. 사람 마음도 그런 것 같아요.", "emotion": "happy"},
+    {"text": "청계천 찻집 구석 자리가 제 단골이에요. 언제 같이 가요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.palace.1", "kind": "reply", "topic": "palace", "says": ["경복궁 좋아해요?", "경복궁 어때요?", "궁 이야기 해 줘요"], "keys": ["경복궁", "근정전", "궁궐", "광화문", "궁이야기", "옛이야기"], "polish": "allow", "replies": [
+    {"text": "아침에 근정전 앞을 걸으면 오래전에 와 본 것처럼 마음이 편해져요.", "emotion": "happy"},
+    {"text": "연못에 비친 누각이 참 고와요. 옛날 임금님도 그걸 보며 쉬셨대요.", "emotion": "happy"},
+    {"text": "궁 기와 한 장마다 이야기가 있어요. 천천히 하나씩 들려줄게요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.norigae.1", "kind": "reply", "topic": "norigae", "says": ["가방에 단 거 뭐예요?", "노리개 예뻐요"], "keys": ["노리개", "매듭", "가방에단", "한복"], "polish": "allow", "replies": [
+    {"text": "전통 매듭 노리개예요. 할머니가 손수 엮어 주셨어요.", "emotion": "happy"},
+    {"text": "예쁘다니 고마워요. 옛날엔 복을 비는 마음으로 달고 다녔대요.", "emotion": "happy"}
+  ]}
+]

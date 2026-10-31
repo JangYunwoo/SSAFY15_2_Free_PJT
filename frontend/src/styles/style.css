@@ -2615,3 +2615,8 @@ body:has(#garage) #phoneBtn { display: none; }
 .finale-panel li em { grid-column: 2 / 4; font-style: normal; color: #a1532a; font-size: 11px; }
 .finale-panel li.met strong { color: #2f7a3d; }
 .finale-panel.done p { margin: 0; font-size: 12px; }
+.finale-panel .finale-mastery { grid-column: 2 / 4; font-size: 11px; }
+.finale-panel .finale-mastery summary { cursor: pointer; color: #3d5a99; }
+.finale-panel .finale-mastery ul { max-height: 180px; overflow-y: auto; margin-top: 4px; }
+.finale-panel .finale-mastery li { grid-template-columns: 18px 1fr auto 64px; align-items: center; font-size: 11px; }
+.finale-panel .finale-mastery progress { width: 64px; height: 6px; }

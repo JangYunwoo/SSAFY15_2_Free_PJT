@@ -1,0 +1,11 @@
+[
+  {"id": "seohyun.go_back.1", "topic": "go_back", "replies": [
+    {"text": "응, 벽으로 돌아갈게. 응원해 줘서 고마워!", "emotion": "happy"},
+    {"text": "알았어! 하던 거 마저 할게.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 영감 충전 중이야. 다음에 꼭 같이 가자!", "emotion": "sad"},
+    {"text": "지금은 그리던 거 마저 해야 해서. 다음엔 내가 먼저 부를게.", "emotion": "neutral"},
+    {"text": "어젯밤 너무 놀아서 오늘은 작업실에 있을래. 미안!", "emotion": "sad"}
+  ]}
+]
