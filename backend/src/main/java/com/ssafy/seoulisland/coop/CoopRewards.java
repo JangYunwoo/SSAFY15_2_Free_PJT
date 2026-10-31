@@ -36,6 +36,22 @@ public class CoopRewards {
         this.rewardCap = rewardCap;
     }
 
+    /**
+     * 판 하나의 개인 기여 원장 (스토리 콘텐츠 여권 · 관리자 조회). 한 판 · 한 사람 한 줄, 다시 불러도 그대로.
+     * 금액은 판 결과로 계산한 값(하루 한도 적용 전)이다 — 실제 지급은 coin_transactions 가 정본.
+     */
+    @Transactional
+    public void record(UUID sessionId, String siteId, String outcome, java.util.List<CoopSession.Result> results,
+            java.util.function.Function<UUID, Double> playedSeconds) {
+        for (CoopSession.Result r : results) {
+            db.sql("""
+                    INSERT INTO coop_session_results(session_id,player_id,site_id,outcome,score,left_reason,amount,played_seconds)
+                    VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (session_id,player_id) DO NOTHING
+                    """).params(sessionId, r.playerId(), siteId, outcome, Math.max(0, r.score()), r.left().name(),
+                    Math.max(0, r.amount()), playedSeconds.apply(r.playerId())).update();
+        }
+    }
+
     /** 지급 결과: 실제로 준 코인(한도로 줄었을 수 있음) · 지급 뒤 잔액 */
     public record Paid(int granted, long coinBalance) {
     }

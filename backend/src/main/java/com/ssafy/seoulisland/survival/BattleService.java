@@ -276,6 +276,13 @@ public class BattleService {
             }
         }catch(Exception ex){synchronized(r){if(state.inFlight==attempt)state.inFlight=null;}persistenceFailure(r,ex);}
     }
+    /** 봇 연습 경기 사람 결과 (스토리 여권 · 5막 판정용). 실패해도 경기 흐름은 막지 않는다 */
+    private void savePractice(BattleMatch r){
+        BattleStore.PracticeResult snapshot=BattleStore.practiceResultOf(r);
+        if(snapshot.rows().isEmpty()||closing)return;
+        try{persistence.execute(()->{try{store.practiceFinished(snapshot);}catch(Exception ex){persistenceFailure(r,ex);}});}
+        catch(java.util.concurrent.RejectedExecutionException ex){persistenceFailure(r,ex);}
+    }
     private void saveResult(BattleMatch r,Lifecycle state){
         if(state.result==null)state.result=BattleStore.resultOf(r);
         if(state.inFlight!=null||state.start!=null||state.abortRequired||closing||recorded.contains(r.id))return;
@@ -313,7 +320,9 @@ public class BattleService {
                 if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.practice&&r.canStart())start(r,now);
                 String previous=r.phase;r.tick(now);
                 if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting")){state.abortRequired=true;submitAbort(r,state);}
-                if(r.phase.equals("finished")&&!recorded.contains(r.id)){if(r.practice)recorded.add(r.id);else saveResult(r,state);}
+                // 연습 경기는 사람 순위가 정해지면(모두 탈락 · 나감 또는 경기 끝) 바로 남긴다 — 탈락 뒤 나가도 기록이 남게
+                if(r.practice&&!recorded.contains(r.id)&&(r.phase.equals("finished")||r.phase.equals("playing")&&r.players.values().stream().noneMatch(p->!p.bot&&p.alive&&!p.left))){recorded.add(r.id);savePractice(r);}
+                if(r.phase.equals("finished")&&!recorded.contains(r.id))saveResult(r,state);
                 if(now-r.lastBroadcast>=100){
                     // Keep the 100ms phase: 50ms scheduler jitter must not turn every 99ms gap
                     // into a 150ms send. After a stall send one current state, never a burst.

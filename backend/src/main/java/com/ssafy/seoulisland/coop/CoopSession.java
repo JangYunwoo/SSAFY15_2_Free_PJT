@@ -199,6 +199,17 @@ final class CoopSession {
         xpDone.add(playerId);
     }
 
+    private boolean ledgerDone;
+
+    /** 개인 기여 원장(coop_session_results)에 아직 안 남긴 판 결과. 판이 끝나기 전에는 비어 있다 */
+    synchronized List<Result> ledgerPending() {
+        return ledgerDone || outcome == null ? List.of() : results;
+    }
+
+    synchronized void ledgerDone() {
+        ledgerDone = true;
+    }
+
     /** 판 결과 (아직 안 끝났으면 null — 교대 중 먼저 나간 사람은 TIMEOUT 처럼 패배로 본다) */
     synchronized Outcome outcome() {
         return outcome;

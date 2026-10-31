@@ -2549,6 +2549,11 @@ body:has(#garage) #phoneBtn { display: none; }
 .content-passport-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .content-passport-filters button { padding: 3px 8px; border: 1px solid #9db3e8; border-radius: 999px; background: #fff; color: #1f2c4d; font-size: 11px; cursor: pointer; }
 .content-passport-filters button.active { background: #3f6fd8; border-color: #3f6fd8; color: #fff; }
+.content-passport-next { display: grid; gap: 3px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px dashed #3f6fd8; }
+.content-passport-next > span { color: #3f6fd8; font-size: 11px; font-weight: 900; }
+.content-passport-next p { margin: 0; font-size: 12px; }
+.content-passport-next small { color: #56607a; font-size: 11px; }
+.content-passport-next .btn { justify-self: start; margin-top: 2px; }
 .content-passport-items { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .content-passport-items li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; background: #fff; }
 .content-passport-items li.done { background: #e3f6e8; }

@@ -25,7 +25,19 @@ export function passportAreas(items = []) {
   return [...areas.values()];
 }
 
-export function ContentPassportView({ passport, filter = 'ALL', onFilter = () => {} }) {
+/** 3막 현재 목표: 다음 필수 칸 · 혼자 할 때의 경로 · 길 안내 */
+export function PassportNextGoal({ goal, onGuide }) {
+  if (!goal) return null;
+  return <section className="content-passport-next" aria-label="다음 여권 목표">
+    <span>다음 목표 · {goal.areaTitle}</span>
+    <strong>{goal.title}</strong>
+    <p>{goal.objective}</p>
+    {goal.soloHint && <small>혼자라면: {goal.soloHint}</small>}
+    {goal.guide && onGuide && <button type="button" className="btn green" onClick={() => onGuide(goal.guide)}>길 안내</button>}
+  </section>;
+}
+
+export function ContentPassportView({ passport, filter = 'ALL', onFilter = () => {}, onGuide }) {
   const items = passport?.items || [];
   const percent = passport?.requiredTotal ? Math.round((passport.requiredDone / passport.requiredTotal) * 100) : 0;
   const shown = filterPassportItems(items, filter);
@@ -38,6 +50,7 @@ export function ContentPassportView({ passport, filter = 'ALL', onFilter = () =>
       </div>
       {passport?.complete && <small>여권 완성! 서울섬의 모든 삶을 경험했어.</small>}
     </header>
+    {!passport?.complete && <PassportNextGoal goal={passport?.nextGoal} onGuide={onGuide} />}
     <div className="content-passport-filters" role="group" aria-label="여권 필터">
       {[...PASSPORT_FILTERS, ...passportAreas(items).map((a) => [a.code, `${a.title} ${a.done}/${a.total}`])].map(([code, label]) =>
         <button key={code} type="button" aria-pressed={filter === code} className={filter === code ? 'active' : ''} onClick={() => onFilter(code)}>{label}</button>)}
@@ -53,7 +66,7 @@ export function ContentPassportView({ passport, filter = 'ALL', onFilter = () =>
 }
 
 /** 여권 열기 버튼 + 패널. refreshKey 가 바뀌면(스토리 진행 · 지갑 변화) 열려 있을 때 다시 불러온다. */
-export default function ContentPassport({ refreshKey, api = storyApi }) {
+export default function ContentPassport({ refreshKey, api = storyApi, onGuide }) {
   const [open, setOpen] = useState(false);
   const [passport, setPassport] = useState(null);
   const [filter, setFilter] = useState('ALL');
@@ -73,6 +86,6 @@ export default function ContentPassport({ refreshKey, api = storyApi }) {
       📘 콘텐츠 여권{passport ? ` ${passport.requiredDone}/${passport.requiredTotal}` : ''}
     </button>
     {open && (error ? <p role="alert">{error}</p>
-      : passport ? <ContentPassportView passport={passport} filter={filter} onFilter={setFilter} /> : <p>불러오는 중…</p>)}
+      : passport ? <ContentPassportView passport={passport} filter={filter} onFilter={setFilter} onGuide={onGuide} /> : <p>불러오는 중…</p>)}
   </div>;
 }

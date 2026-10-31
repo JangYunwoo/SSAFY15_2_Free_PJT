@@ -124,7 +124,8 @@ export default function MainStoryCard({ engine }) {
       <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
       <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
     </div>}
-    <ContentPassport refreshKey={`${snapshot.status}:${snapshot.currentStep}:${snapshot.completedSteps?.length || 0}:${snapshot.coinBalance}`} />
+    <ContentPassport refreshKey={`${snapshot.status}:${snapshot.currentStep}:${snapshot.completedSteps?.length || 0}:${snapshot.coinBalance}`}
+      onGuide={(kind) => { setCollapsed(true); void engine?.guideMainStoryJob?.(kind); }} />
     {actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
     </div>}
