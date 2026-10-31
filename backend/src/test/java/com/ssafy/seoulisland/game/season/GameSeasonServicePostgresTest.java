@@ -166,6 +166,35 @@ class GameSeasonServicePostgresTest {
         assertThat(standings.mine(standings.current(), me).get("garden").rank()).isEqualTo(ranking.me().rank());
     }
 
+    void grant(UUID player, String game, int xp, String source, Instant at) {
+        db.sql("""
+                INSERT INTO game_xp_grants(id, source_type, source_id, player_id, game_id, xp, outcome, created_at)
+                VALUES (?, 'TEST', ?, ?, ?, ?, 'COMPLETE', ?)
+                """).params(UUID.randomUUID(), source, player, game, xp, utc(at)).update();
+    }
+
+    @Test
+    void 누적형_게임은_시즌_인정_경험치_합_동점은_먼저_달성한_순() {
+        UUID a = player(), b = player(), c = player();
+        Instant t = start.plus(1, ChronoUnit.DAYS);
+        grant(a, "battleroyale", 20, "m1", t);
+        grant(a, "battleroyale", 10, "m2", t.plusSeconds(60));
+        grant(b, "battleroyale", 30, "m3", t.plusSeconds(30)); // 같은 30점, 먼저 달성
+        grant(c, "battleroyale", 0, "m4", t); // 이탈 · 잠수 0 은 시즌에 안 들어감
+        grant(c, "battleroyale", 99, "old", start.minus(1, ChronoUnit.DAYS)); // 지난 시즌
+        var top = standings.top(standings.current(), "battleroyale", 10);
+        assertThat(top).extracting(GameSeasonStandings.Standing::playerId).containsExactly(b, a);
+        assertThat(top).extracting(GameSeasonStandings.Standing::score).containsExactly(30, 30);
+        assertThat(top.get(1).plays()).isEqualTo(2);
+        assertThat(top.getFirst().total()).isEqualTo(2);
+        // 기록형은 그대로 최고 점수, 판 수는 인정 판 전부
+        run(a, "garden", 50, "ACCEPTED", t);
+        run(a, "garden", 80, "ACCEPTED", t.plusSeconds(10));
+        var garden = standings.mine(standings.current(), a).get("garden");
+        assertThat(garden.score()).isEqualTo(80);
+        assertThat(garden.plays()).isEqualTo(2);
+    }
+
     static OffsetDateTime utc(Instant t) {
         return t.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
