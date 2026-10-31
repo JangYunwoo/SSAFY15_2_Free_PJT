@@ -88,8 +88,25 @@ public class BattleService {
     }
     private void refuseIfDraining(){if(drain!=null)drain.refuseIfDraining();}
     private ApiProblem busy(){return new ApiProblem(503,"BATTLE_BUSY","현재 안정 경기 슬롯을 모두 사용 중이에요. 경기가 끝난 뒤 다시 확인해 주세요");}
-    private void requireRoomCapacity(int players){if(rooms.size()>=16||!BattleCapacityPolicy.canCreate(rooms.values(),players))throw busy();}
-    private void requireJoinCapacity(BattleMatch room){if(!BattleCapacityPolicy.canJoin(rooms.values(),room))throw busy();}
+    /** arena 합계 한도 (1번 추가할 일 1). 직접 만든 테스트에서는 null = 배틀로얄 혼자 */
+    private com.ssafy.seoulisland.game.room.ServerCapacity capacity;
+    @Autowired(required=false) void capacity(com.ssafy.seoulisland.game.room.ServerCapacity capacity){
+        this.capacity=capacity;capacity.register("battle",()->BattleCapacityPolicy.score(rooms.values()));
+    }
+    private BattleCapacityPolicy.Envelope envelope(){
+        if(capacity==null)return BattleCapacityPolicy.Envelope.ALONE;
+        return new BattleCapacityPolicy.Envelope(capacity.usedByOthers("battle"),capacity.budget(com.ssafy.seoulisland.game.room.ServerCapacity.ARENA));
+    }
+    /** 배틀로얄 혼자로도 안 되면 BATTLE_BUSY (예전 그대로), 다른 arena 게임과 합쳐서 넘치면 SERVER_ROOMS_FULL "지금 방이 꽉 찼어요" */
+    private ApiProblem full(boolean aloneOk){return aloneOk?com.ssafy.seoulisland.game.room.ServerCapacity.full():busy();}
+    private void requireRoomCapacity(int players){
+        if(rooms.size()>=16||!BattleCapacityPolicy.canCreate(rooms.values(),players))throw busy();
+        if(!BattleCapacityPolicy.canCreate(rooms.values(),players,envelope()))throw full(true);
+    }
+    private void requireJoinCapacity(BattleMatch room){
+        if(!BattleCapacityPolicy.canJoin(rooms.values(),room))throw busy();
+        if(!BattleCapacityPolicy.canJoin(rooms.values(),room,envelope()))throw full(true);
+    }
     /** 입장 응답에 이 판이 도는 프로세스의 소켓 주소 (색 고정). 재접속이 같은 노드 · 같은 색으로 간다 */
     Object addressed(BattleMatch r,Object view){
         if(drain==null||!(view instanceof Map<?,?> m))return view;
@@ -108,7 +125,7 @@ public class BattleService {
         JsonNode bank=store.bank(me.playerId()),cleanLook=SurvivalService.cleanLook(look);
         while(true){
             long now=System.currentTimeMillis();
-            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8&&BattleCapacityPolicy.canJoin(rooms.values(),v);}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
+            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8&&BattleCapacityPolicy.canJoin(rooms.values(),v,envelope());}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
             if(r==null){
                 requireRoomCapacity(1);
                 r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";
@@ -200,7 +217,10 @@ public class BattleService {
     private synchronized void changeTeam(Connection connection,int team){
         synchronized(connection.room){try{
             BattleMatch.require(team==1||team==2,"1팀 또는 2팀을 골라 주세요");
-            if(connection.room.member(connection.player).team!=team&&!BattleCapacityPolicy.canChangeTeam(rooms.values(),connection.room,connection.player,team))throw busy();
+            if(connection.room.member(connection.player).team!=team){
+                if(!BattleCapacityPolicy.canChangeTeam(rooms.values(),connection.room,connection.player,team))throw busy();
+                if(!BattleCapacityPolicy.canChangeTeam(rooms.values(),connection.room,connection.player,team,envelope()))throw full(true);
+            }
             connection.room.team(connection.player,team);
         }catch(IllegalArgumentException|ApiProblem ex){send(connection.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
     }

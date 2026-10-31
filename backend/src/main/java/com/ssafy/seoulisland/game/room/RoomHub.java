@@ -108,6 +108,8 @@ public final class RoomHub<R> implements RoomDrain.Part {
     private long lastErrorLog;
     /** 배포 drain · 인스턴스 색 (S8). 없으면(직접 만든 테스트) 늘 받고 주소에 색 없음 */
     private RoomDrain drain;
+    /** 서버(arena · racing) 합계 한도. 없으면(직접 만든 테스트) 게임별 방 수 한도만 */
+    private ServerCapacity capacity;
 
     public RoomHub(Spec spec, RoomGame<R> game, JsonMapper mapper) {
         this.spec = spec;
@@ -131,6 +133,16 @@ public final class RoomHub<R> implements RoomDrain.Part {
         if (d != null) {
             drain(d);
         }
+        ServerCapacity c = runtime.capacity();
+        if (c != null) {
+            capacity(c);
+        }
+    }
+
+    /** 서버 합계 한도에 참여: 이 게임 사용량 = 방 수 × 방 1개 무게 (1번 추가할 일 1) */
+    public void capacity(ServerCapacity capacity) {
+        this.capacity = capacity;
+        capacity.register(spec.game(), () -> rooms.size() * capacity.roomCost(spec.game()));
     }
 
     /** drain 에 참여 (S8): 새 방 거절 · 시간이 다 되면 남은 방 닫기 · 소켓 주소에 인스턴스 색 */
@@ -164,13 +176,19 @@ public final class RoomHub<R> implements RoomDrain.Part {
         return id == null ? null : rooms.get(id);
     }
 
-    /** 방 수 상한. 넘으면 게임이 준 예외 (503 BUSY …). drain 중이면 503 ROOMS_DRAINING (S8) */
+    /**
+     * 방 수 상한. 넘으면 게임이 준 예외 (503 BUSY …). drain 중이면 503 ROOMS_DRAINING (S8).
+     * 서버 합계 한도를 넘으면 503 SERVER_ROOMS_FULL "지금 방이 꽉 찼어요" ({@link ServerCapacity}). 돌던 방은 그대로
+     */
     public void requireSlot(Supplier<? extends RuntimeException> busy) {
         if (drain != null) {
             drain.refuseIfDraining();
         }
         if (rooms.size() >= spec.maxRooms()) {
             throw busy.get();
+        }
+        if (capacity != null) {
+            capacity.requireRoom(spec.game());
         }
     }
 
