@@ -767,7 +767,7 @@ export class SeoulMap {
       const f = p.fill, xs = [f.x - f.rx, f.x + f.rx, ...(f.rects || []).flatMap((r) => [r[0], r[1]])], zs = [f.z - f.rz, f.z + f.rz, ...(f.rects || []).flatMap((r) => [r[2], r[3]])];
       this.each(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), (k, x, z, tx, tz) => {
         if (!inParkFill(p, x, z)) return;
-        if (this.tile[k] === T.WATER && this.wk[k] === WK.HAN) {
+        if (this.tile[k] === T.WATER && (this.wk[k] === WK.HAN || this.wk[k] === WK.STREAM)) { // 메운 땅 안에 남은 지천 끝 물 칸도 (뚝섬: 강변북로 밑에서 끝나는 세모 웅덩이)
           let n = tz; while (n > 0 && this.gu[this.i(tx, n)] < 0) n--; // 북쪽 강둑 구
           this.tile[k] = T.GRASS; this.wk[k] = WK.NONE; this.gu[k] = this.gu[this.i(tx, n)]; this.reclaimed[k] = 1;
         } else if (this.tile[k] === T.SAND && !this.express[k] && this.zone[k] === ZN.NONE) { this.tile[k] = T.GRASS; this.reclaimed[k] = 1; }
@@ -823,6 +823,13 @@ export class SeoulMap {
       const nIn = Math.min(...ks.map((k) => (P(k)[0] - cx) * nx + (P(k)[1] - cz) * nz)); // 가장 안쪽 (강변도로 쪽)
       return { id: p.id, name: p.name, style: p.style, cx, cz, ux, uz, nx, nz, D, nIn, u0: Math.min(...us), u1: Math.max(...us), tiles: ks };
     });
+    // 뚝섬: 공원 둘레 5칸 안 옛 강둑 모래(공원 밖 · 강변북로 옆)도 잔디로 (정리 안 된 흙 띠가 정원 옆에 남지 않게)
+    for (const f of this.hanParkFrames) {
+      if (f?.style !== 'ttukseom') continue;
+      const near = new Set();
+      for (const k of f.tiles) { const tx = k % NX, tz = (k / NX) | 0; for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) if (this.inb(tx + dx, tz + dz)) near.add(this.i(tx + dx, tz + dz)); }
+      for (const k of near) if (this.tile[k] === T.SAND && !this.express[k]) this.tile[k] = T.GRASS;
+    }
     for (const f of this.hanParkFrames) {
       if (!f) continue;
       for (const k of f.tiles) {
@@ -830,7 +837,7 @@ export class SeoulMap {
         if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) continue;
         if (f.style === 'terrace') { if (d <= 3) this.tile[k] = T.PLAZA; continue; }           // 물가 곡선 계단 · 산책 광장
         if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
-        if (f.style === 'ttukseom') continue; // 잔디 띠 정원 (뚝섬 · 바닥 칸 그대로 · 모양은 hanParkScene)
+        if (f.style === 'ttukseom') { if (this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 잔디 띠 정원 (뚝섬 · 옛 강둑 모래도 잔디 · 모양은 hanParkScene)
         if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
         if (f.style === 'nanji' || f.style === 'meadow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 난지(물놀이장·풀밭·흙길) · 강서(긴 풀밭) 바닥은 다 잔디 (보도블록·모래 없음 · 모양은 hanParkScene)
         if (f.style === 'willow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 바닥은 다 잔디 (물가 돌 강둑 · 연회색 산책로는 hanParkScene 이 그림)
