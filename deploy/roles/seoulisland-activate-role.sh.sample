@@ -44,6 +44,7 @@ docker rm -f "$(name_of "$NEW")" >/dev/null 2>&1 || true
 docker run -d --name "$(name_of "$NEW")" \
   --env-file /etc/seoulisland/backend.env \
   -e APP_ROLES="$ROLE" \
+  -e APP_ROLES_PEERS="$([ "$ROLE" = main ] && echo http://172.17.0.1:8083,http://172.17.0.1:8084,http://172.17.0.1:8085,http://172.17.0.1:8086 || true)" \
   -e APP_INSTANCE_COLOR="$NEW" \
   -e SERVER_PORT=8080 \
   -e DB_POOL_MAX="$POOL" -e DB_POOL_MIN_IDLE="$(( POOL / 2 ))" \

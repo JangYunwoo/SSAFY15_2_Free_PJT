@@ -464,6 +464,11 @@ public final class RoomHub<R> implements RoomDrain.Part {
         return rooms.size();
     }
 
+    @Override
+    public List<UUID> roomIds() {
+        return List.copyOf(rooms.keySet());
+    }
+
     /** 남은 방을 모두 이유와 함께 닫고, 아직 참가 중인 사람마다 보상 (멱등은 rewarder 가) */
     @Override
     public void endAll(String reason, RoomDrain.Rewarder rewarder) {

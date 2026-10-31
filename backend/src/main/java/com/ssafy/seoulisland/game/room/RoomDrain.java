@@ -48,6 +48,11 @@ public class RoomDrain {
 
         /** 남은 방을 모두 닫는다. 참가자마다 rewarder 를 한 번 부른다 (보상이 없는 게임은 부르지 않음) */
         void endAll(String reason, Rewarder rewarder);
+
+        /** 이 프로세스가 소유한 방 번호 (운영 화면 "방 소유 상태"). 모르면 빈 목록 */
+        default List<UUID> roomIds() {
+            return List.of();
+        }
     }
 
     /** 점검으로 끝난 판의 참가 보상 (멱등) */
@@ -63,6 +68,7 @@ public class RoomDrain {
     private final Duration shutdownWait;
     private final List<Part> parts = new CopyOnWriteArrayList<>();
     private Rewarder rewarder = Rewarder.NONE;
+    private com.ssafy.seoulisland.ops.role.AppRoles roles;
     private LongSupplier clock = System::currentTimeMillis;
     private volatile long since;
     private volatile boolean ended;
@@ -84,6 +90,11 @@ public class RoomDrain {
             return "";
         }
         return c;
+    }
+
+    @Autowired(required = false)
+    void roles(com.ssafy.seoulisland.ops.role.AppRoles roles) {
+        this.roles = roles;
     }
 
     @Autowired(required = false)
@@ -147,11 +158,18 @@ public class RoomDrain {
 
     public Map<String, Object> status() {
         Map<String, Object> games = new LinkedHashMap<>();
+        Map<String, List<UUID>> owned = new LinkedHashMap<>();
         for (Part p : parts) {
             games.merge(p.game(), p.activeRooms(), (a, b) -> (Integer) a + (Integer) b);
+            List<UUID> ids = p.roomIds();
+            if (!ids.isEmpty()) {
+                owned.computeIfAbsent(p.game(), k -> new java.util.ArrayList<>()).addAll(ids);
+            }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("color", instance());
+        out.put("roles", roles == null ? "all" : roles.label());
+        out.put("owned", owned);
         out.put("draining", draining());
         out.put("rooms", rooms());
         out.put("games", games);
