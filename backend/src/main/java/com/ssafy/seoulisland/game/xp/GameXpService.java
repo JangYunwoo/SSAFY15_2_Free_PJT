@@ -33,6 +33,7 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
  *   <li>{@value #MIN_SECONDS}초보다 짧은 판 = 0 ({@code too_short})</li>
  *   <li>같은 게임 {@value #LOSS_WINDOW_MINUTES}분 안 패배 {@value #LOSS_STREAK}번 뒤 패배 = 0 ({@code repeat_loss})</li>
  *   <li>잠수 · 대신 몰아 준(봇) 참가자 = 부르는 쪽이 0 ({@code inactive})</li>
+ *   <li>실제 플레이 시간 분당 {@value #XP_PER_MINUTE_CAP} 넘게는 못 받음 ({@code time_cap}) — 짧은 판이 긴 판보다 시간당 더 받지 않게</li>
  *   <li>한 게임 하루(한국 시간) {@value #DAILY_SOFT_CAP} 넘으면 절반 ({@code daily_soft_cap})</li>
  * </ul>
  * 거절된 판(점수 상한 · 너무 빠름 · 만료)은 부르지 않으므로 경험치가 없다.
@@ -52,6 +53,8 @@ public class GameXpService {
     static final int LOSS_WINDOW_MINUTES = 10;
     static final int LOSS_STREAK = 3;
     static final int DAILY_SOFT_CAP = 600;
+    /** 실제 플레이 1분당 최대 경험치 (시간당 540 → Lv 50 까지 12~18시간). 건설은 완공 판수에 맞춘 고정 성장이라 뺀다. */
+    static final int XP_PER_MINUTE_CAP = 9;
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     public enum Outcome { WIN, COMPLETE, LOSS }
@@ -140,6 +143,13 @@ public class GameXpService {
             xp = 0;
             reason = "too_short";
         }
+        if (xp > 0 && a.seconds() != null && !"construction".equals(gameId)) {
+            int cap = timeCap(a.seconds());
+            if (xp > cap) {
+                xp = cap;
+                reason = "time_cap";
+            }
+        }
         if (xp > 0 && a.outcome() == Outcome.LOSS) {
             int losses = db.sql("""
                     SELECT count(*) FROM game_xp_grants WHERE player_id=? AND game_id=? AND outcome='LOSS' AND created_at >= ?
@@ -181,6 +191,11 @@ public class GameXpService {
             events.publishEvent(new GameLevelUpEvent(a.playerId(), gameId, levelBefore, level, GameMastery.milestonesCrossed(levelBefore, level),
                     a.sourceType(), a.sourceId()));
         return new XpChange(gameId, xp, total, levelBefore, level, GameMastery.tier(level).name(), reason, false);
+    }
+
+    /** 실제 플레이 시간으로 받을 수 있는 최대 경험치 (최소 1). */
+    static int timeCap(double seconds) {
+        return Math.max(1, (int) Math.ceil(seconds * XP_PER_MINUTE_CAP / 60.0));
     }
 
     private XpChange unchanged(UUID playerId, String gameId) {

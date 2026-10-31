@@ -236,7 +236,7 @@ class GameTicketApiTest {
     @Test
     void 인정한_판만_게임_경험치가_쌓이고_내_진행에_보인다() throws Exception {
         UUID t = start("fruit");
-        age(t, 50);
+        age(t, 120); // 분당 상한(9) 아래로 16 을 다 받을 만큼
         submit("fruit", t, 120, null);
         submit("fruit", t, 120, null); // 재전송: 다시 안 쌓임
         UUID fast = start("fruit");
