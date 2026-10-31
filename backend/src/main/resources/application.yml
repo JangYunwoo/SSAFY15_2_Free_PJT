@@ -131,6 +131,9 @@ app:
     first-car-savings: ${STORY_FIRST_CAR_SAVINGS:2000}
     # 2막 유지비: 주간 집 · 차 유지비를 낸 뒤 남길 잔액(냥). 음수면 관문을 끄고 상환 뒤 바로 주민 부탁으로 (롤백용)
     upkeep-keep-balance: ${STORY_UPKEEP_KEEP_BALANCE:300}
+    # 4막 사업 신규 등록. false 면 새 등록만 막는다 (기존 사업 · 정산은 그대로 · 롤백용)
+    business:
+      enabled: ${STORY_BUSINESS_ENABLED:true}
     # 5막 최종 자격 · 피날레 (FinaleProperties). 목표 숫자는 운영 데이터 p50 을 보고 여기서만 조정한다.
     finale:
       # 4막 → 5막 신규 진입. false 면 4막 목표를 채워도 4막에 머문다 (이미 5막인 계정은 그대로 · 롤백용)
@@ -141,6 +144,15 @@ app:
       business-net-profit-target: ${STORY_FINALE_BUSINESS_PROFIT:3000}
       active-days: ${STORY_FINALE_ACTIVE_DAYS:14}
       reward-coins: ${STORY_FINALE_REWARD:5000}
+    # 막별 신규 진입 스위치 (StoryActFlags · 2번작업 9단계). false 면 그 막으로 새로 넘어가는 것만 막고 기존 진행 · 기록은 그대로 (롤백용)
+    acts:
+      prologue: ${STORY_ACT_PROLOGUE_ENABLED:true}
+      act1: ${STORY_ACT1_ENABLED:true}
+      act2: ${STORY_ACT2_ENABLED:true}
+      act3: ${STORY_ACT3_ENABLED:true}
+      act4: ${STORY_ACT4_ENABLED:true}
+      act5: ${STORY_ACT5_ENTRY_ENABLED:true}
+      finale: ${STORY_ACT_FINALE_ENABLED:true}
     features:
       # 신규 계정에는 기본 ON. 각 환경 변수로 즉시 독립 롤백할 수 있고 기존 계정은 자동 등록하지 않는다.
       main-story: ${MAIN_STORY_ENABLED:true}

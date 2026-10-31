@@ -50,9 +50,11 @@ public class FinaleService {
     private final BusinessOperations operations;
     private final FinaleProperties props;
     private final JsonMapper json;
+    private final StoryActGates gates;
 
     public FinaleService(JdbcClient db, LongGoalService longGoals, ContentPassportService passport, BusinessOperations operations,
-            FinaleProperties props, JsonMapper json) {
+            FinaleProperties props, JsonMapper json, StoryActGates gates) {
+        this.gates = gates;
         this.db = db;
         this.longGoals = longGoals;
         this.passport = passport;
@@ -65,7 +67,7 @@ public class FinaleService {
     public View view(UUID playerId) {
         Qualification q = evaluate(playerId);
         Ending ending = ending(playerId);
-        return new View(props.enabled(), q, ending != null, ending);
+        return new View(gates.finaleCompletionEnabled(), q, ending != null, ending);
     }
 
     /** 7개 조건을 한 번에 판정한다. 5막에서 모두 채우면 FINALE 로 넘긴다 (되돌리지 않음). */
@@ -103,7 +105,7 @@ public class FinaleService {
         String act = act(playerId);
         boolean eligibleAct = "ACT5".equals(act) || "FINALE".equals(act) || "FREE_PLAY".equals(act);
         boolean qualified = eligibleAct && c.stream().allMatch(Condition::met);
-        if (qualified && "ACT5".equals(act)) {
+        if (qualified && "ACT5".equals(act) && gates.allowsEntry("FINALE")) {
             db.sql("UPDATE main_story_campaign SET act='FINALE',act_started_at=now(),updated_at=now() WHERE player_id=? AND act='ACT5'")
                     .param(playerId).update();
             act = "FINALE";
@@ -118,7 +120,7 @@ public class FinaleService {
         return operations.execute(playerId, "MAIN_STORY_FINALE", key, "story:finale:v1", 200, operation -> {
             Ending done = ending(playerId);
             if (done != null) return body(playerId, done, false);
-            if (!props.enabled())
+            if (!gates.finaleCompletionEnabled())
                 throw new ApiProblem(409, "FINALE_DISABLED", "지금은 본편 완료를 잠시 멈췄어요. 진행 기록은 그대로 남아 있어요.");
             Qualification q = evaluate(playerId);
             if (!q.qualified())

@@ -68,12 +68,14 @@ public class StoryProgressionService {
     private final long act1NetIncomeTarget;
     private final long firstCarSavingsTarget;
     private final long upkeepKeepBalance;
+    private final StoryActGates gates;
 
     public StoryProgressionService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features,
             CustomizationStore customization, MailService mail,
             @Value("${app.story.act1-net-income:1500}") long act1NetIncomeTarget,
             @Value("${app.story.first-car-savings:2000}") long firstCarSavingsTarget,
-            @Value("${app.story.upkeep-keep-balance:300}") long upkeepKeepBalance) {
+            @Value("${app.story.upkeep-keep-balance:300}") long upkeepKeepBalance, StoryActGates gates) {
+        this.gates = gates;
         this.db = db; this.positions = positions; this.features = features; this.customization = customization; this.mail = mail;
         this.act1NetIncomeTarget = act1NetIncomeTarget;
         this.firstCarSavingsTarget = firstCarSavingsTarget;
@@ -581,7 +583,7 @@ public class StoryProgressionService {
                     && completedDuckboat(playerId, stepCompletedAt(playerId, "BUILD_NPC_AFFECTION", since))) {
                 completeStep(playerId, 4, "TRY_TEAM_SPORT", Map.of("verifiedBy", "duckboat_result"));
             }
-            if (hasStep(playerId, "TRY_TEAM_SPORT")) {
+            if (hasStep(playerId, "TRY_TEAM_SPORT") && gates.allowsEntry("ACT3")) {
                 rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
                 db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='FULFILL_NPC_COMMISSION',updated_at=now() WHERE player_id=? AND current_chapter=4")
                         .param(playerId).update();
@@ -621,6 +623,7 @@ public class StoryProgressionService {
 
     /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상 · 첫 보물을 주고 2장으로 넘긴다. */
     private void finishChapterOne(UUID playerId, String fromStep) {
+        if (!gates.allowsEntry("ACT1")) return; // 1막 신규 진입을 껐으면 지금 단계에 머문다 (켜면 다음 정리에서 이어 감)
         completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
         rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
         rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
@@ -781,6 +784,7 @@ public class StoryProgressionService {
 
     /** 1막 완료: 보물 · 3장 이동 · 1차 체험 보상을 한 번에. */
     private void finishChapterTwo(UUID playerId) {
+        if (!gates.allowsEntry("ACT2")) return;
         rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
         db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
                 .param(playerId).update();

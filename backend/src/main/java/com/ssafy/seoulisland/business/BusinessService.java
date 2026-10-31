@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +20,7 @@ import com.ssafy.seoulisland.economy.UpkeepService;
 import com.ssafy.seoulisland.farm.CropCatalog;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.story.StoryActGates;
 
 /**
  * 4막 '나만의 사업을 운영하다' (2번작업 7단계). 기존 수입 원장을 업종별로 묶는 운영 계층이다.
@@ -54,17 +54,14 @@ public class BusinessService implements NetWorthContributor {
 
     private final JdbcClient db;
     private final BusinessOperations operations;
-    private final boolean enabled;
-    private final boolean act5Enabled;
+    private final StoryActGates gates;
     private CropCatalog crops;
 
     public BusinessService(JdbcClient db, BusinessOperations operations,
-            @Value("${app.story.business.enabled:true}") boolean enabled,
-            @Value("${app.story.finale.act5-enabled:true}") boolean act5Enabled) {
+            StoryActGates gates) {
         this.db = db;
         this.operations = operations;
-        this.enabled = enabled;
-        this.act5Enabled = act5Enabled;
+        this.gates = gates;
     }
 
     @Autowired(required = false)
@@ -88,7 +85,7 @@ public class BusinessService implements NetWorthContributor {
         advanceStory(playerId);
         String act = act(playerId);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("enabled", enabled);
+        out.put("enabled", gates.businessRegistrationEnabled());
         out.put("available", act != null && OPEN_ACTS.contains(act));
         out.put("act", act);
         out.put("sectors", Arrays.stream(BusinessSector.values()).map(s -> {
@@ -116,7 +113,7 @@ public class BusinessService implements NetWorthContributor {
                 .orElseThrow(() -> new ApiProblem(400, "UNKNOWN_SECTOR", "없는 업종이에요."));
         lock(playerId);
         return operations.execute(playerId, "BUSINESS_REGISTER", key, "business:register:v1:" + sector, 200, operation -> {
-            if (!enabled)
+            if (!gates.businessRegistrationEnabled())
                 throw new ApiProblem(409, "BUSINESS_DISABLED", "지금은 새 사업 등록을 잠시 멈췄어요.");
             String act = act(playerId);
             if (act == null || !OPEN_ACTS.contains(act))
@@ -207,7 +204,7 @@ public class BusinessService implements NetWorthContributor {
     /** 4막에서 사업 목표를 채웠으면 5막으로 (한 번만 · 되돌리지 않음). 5막 신규 진입이 꺼져 있으면 4막에 머문다. @return 이번에 넘어갔는가 */
     @Transactional
     public boolean advanceStory(UUID playerId) {
-        if (!act5Enabled || !summary(playerId).storyGoalMet()) return false;
+        if (!gates.allowsEntry("ACT5") || !summary(playerId).storyGoalMet()) return false;
         return db.sql("UPDATE main_story_campaign SET act='ACT5',act_started_at=now(),updated_at=now() WHERE player_id=? AND act='ACT4'")
                 .param(playerId).update() > 0;
     }
