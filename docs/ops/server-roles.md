@@ -27,6 +27,9 @@
   → **방 소유 노드 = 소켓 경로 자체**. 별도 소유자 테이블이 없어 노드 간 동기화가 필요 없다.
 - 재접속: 프론트 `RoomSocket` 이 입장 때 받은 경로로 다시 붙는다 (최대 20초, 서버가 자리를 들고 있음). 새로고침하면 그 게임의
   `/api/v1/<게임>/...` 이 그 역할 노드로 가서 "내 방" 을 다시 받는다.
+- 배포 drain 중 새로고침: 게임방 REST 응답마다 `si_arena` · `si_racing` (통합 모드 `si_rooms`) 쿠키에 응답한 색을 싣는다
+  (`NodeAffinityFilter`). nginx 가 쿠키 색으로 먼저 보내고, 꺼졌거나 drain 으로 새 방을 503 거절하면 다른 색(backup)으로
+  넘긴다 → 돌던 방의 `me` 는 옛 색이, 새 방은 새 색이 받는다. 견본 `deploy/nginx/seoulisland-roles.conf.sample`.
 - 로그인 세션은 Spring Session JDBC (모든 노드 공유). 게임방 메모리는 노드 안에만 있다.
 
 ### 노드 장애 정책
