@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-// 경제 밸런스 (문종빈/1031/2번작업.md 4단계): 콘텐츠별 수입원 표(설계 목표)와 실제 시간당 순수입 p50 · p90.
+// 경제 밸런스 (문종빈/1031 2번 작업 4단계): 콘텐츠별 수입원 표(설계 목표)와 실제 시간당 순수입 p50 · p90.
 // 한 콘텐츠의 p50 이 전체 p50 중앙값의 2배를 넘으면 조정 대상으로 표시한다. 카지노는 수입원이 아니다.
 const num = (v) => (v == null ? '-' : Number(v).toLocaleString());
 

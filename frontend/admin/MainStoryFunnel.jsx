@@ -6,7 +6,7 @@ const minutes = (m) => (m == null ? '-' : m >= 120 ? `${(m / 60).toFixed(1)}시�
 const pct = (r) => (r == null ? '-' : `${Math.round(r * 1000) / 10}%`);
 const SEGMENTS = [['all', '전체'], ['new', '신규 계정'], ['existing', '기존 계정']];
 
-// 기준선 지표 ↔ 운영 목표 (문종빈/1031/2번작업.md 1단계). ok: 목표 충족 여부, 값이 없으면 판단 보류
+// 기준선 지표 ↔ 운영 목표 (문종빈/1031 2번 작업 1단계). ok: 목표 충족 여부, 값이 없으면 판단 보류
 function baselineRows(b, t) {
   if (!b || !t) return [];
   const within = (v, ok) => (v == null ? null : ok(v));
