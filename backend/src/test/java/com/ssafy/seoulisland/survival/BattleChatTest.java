@@ -40,4 +40,9 @@ class BattleChatTest {
         assertThatThrownBy(()->room.beginChat(sender.id,"아직",15_000)).hasMessageContaining("초 뒤에");
         assertThat(send(room,sender,"이제 됨",19_300)).isNotNull();
     }
+    @Test void phoneAndAccountNumbersAreMaskedBeforeAnyoneSeesThem(){
+        var room=room("team");var sender=room.players.values().iterator().next();
+        assertThat(send(room,sender,"연락 010-1234-5678",2_000)).containsEntry("text","연락 [가림]");
+        assertThat(room.chatMessages.toString()).doesNotContain("5678");
+    }
 }

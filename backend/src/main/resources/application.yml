@@ -245,6 +245,10 @@ app:
     proto-v2: ${ISLAND_PROTO_V2:true}
   # 채팅 도배 막기 (12번 작업, 메모리 전용). 같은 말 repeat 번째 연속 거절 · window 안에 burst 개 넘으면 block 동안 막기
   chat:
+    # 보존 기간 (docs/chat-history.md "보존 · 개인정보"): 일반 채팅 기록 · 처리된 신고 증거. 매일 04:40(서울) main 에서 한 번
+    retention-days: ${CHAT_RETENTION_DAYS:30}
+    report-retention-days: ${CHAT_REPORT_RETENTION_DAYS:90}
+    retention-cron: ${CHAT_RETENTION_CRON:0 40 4 * * *}
     spam:
       island:
         repeat: ${CHAT_SPAM_ISLAND_REPEAT:3}

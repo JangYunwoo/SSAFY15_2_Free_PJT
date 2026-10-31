@@ -141,7 +141,7 @@ final class BattleMatch {
     /** 도배(같은 말 반복 · 빠른 연속)는 IllegalArgumentException 으로 보낸 사람에게만 안내 */
     synchronized ChatDraft beginChat(UUID id,String raw,long now,com.ssafy.seoulisland.island.ChatSpamGuard spam){
         Fighter sender=member(id);require(!sender.left&&sender.connected(),"연결된 경기방에서만 채팅할 수 있어요");ChatPolicy policy=chatPolicy(sender);
-        String text=cleanChat(raw);require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
+        String text=com.ssafy.seoulisland.island.ChatSensitive.mask(cleanChat(raw));require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
         if(now-sender.lastChat<500)return null;sender.lastChat=now;
         String spamRefusal=(spam==null?DEFAULT_CHAT_SPAM:spam).check(sender.chatSpam,text,now);require(spamRefusal==null,spamRefusal);
         return new ChatDraft(id,sender.name,text,policy);
