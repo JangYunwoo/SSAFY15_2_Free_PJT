@@ -37,6 +37,7 @@ public final class GameTitles {
             Map.entry("factory", List.of("공장 견습생", "라인 반장", "로봇 공장장")),
             Map.entry("garden", List.of("물뿌리개 견습", "정원사", "식물원의 손")),
             Map.entry("stairs", List.of("계단 오르미", "계단 등반가", "63층 정복자")),
+            Map.entry("coopbuild", List.of("현장 막내", "든든한 반장", "서울아레나 현장소장")),
             Map.entry("survival", List.of("생존자", "베테랑 생존자", "최후의 1인")),
             Map.entry("survivalcoop", List.of("협동 신입", "든든한 동료", "최강 수비대")),
             Map.entry("battleroyale", List.of("배틀 신병", "전장의 사냥꾼", "최후의 승자")));
@@ -45,6 +46,7 @@ public final class GameTitles {
     private static final Map<String, String> SEASON_LABELS = Map.ofEntries(
             Map.entry("fish", "이번 시즌 월척왕"),
             Map.entry("homerun", "시즌 홈런왕"),
+            Map.entry("coopbuild", "시즌 최고 일꾼"),
             Map.entry("soccer", "시즌 득점왕"),
             Map.entry("duckboat", "시즌 레이스 챔피언"),
             Map.entry("kart", "시즌 카트 챔피언"),
