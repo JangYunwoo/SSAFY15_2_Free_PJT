@@ -37,6 +37,8 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *   <li>{@code GET /api/v1/npcs/plan?day=N} → {@code 200 { day, now, holds, linesVersion, days: { N: { rangi: [...] }, N+1: {...} }, spots, people }}: 하루 계획표 (설계 5-4, 손님도 — 모든 화면이 같은 주민을 봄) · 데이터 생활 지점 · 주민 목록(이름 · 화면 문구, 8단계).
  *       오늘에서 2일 넘게 떨어진 날 {@code 400 INVALID_DAY}</li>
  *   <li>{@code GET /api/v1/npcs/voices} → {@code 200 { voices: { seohyun: { sample, server, browser, moods } } }}: 6인방 목소리 프로필 (4번 작업 2단계, 손님도)</li>
+ *   <li>{@code GET /api/v1/npcs/{code}/career} → {@code 200 { code, job, level, xp, next, recent: [{ day, game, title, verb, rank, xp, line }] }}:
+ *       6인방 경험치 · 레벨 · 최근 미션 (4번 작业 4단계, DB 없이 섬 날짜로 계산 · 랭킹 · 지갑과 무관). 6인방이 아니면 {@code 404 NPC_NOT_FOUND}</li>
  *   <li>{@code GET /api/v1/npcs/lines} →{@code 200 { version, npcs }}: 혼잣말 · 지나가며 인사 묶음 (설계 5-6, 손님도)</li>
  *   <li>{@code GET /api/v1/npcs/bonds} → {@code 200 { bonds: { rangi: "friend", mongsil: "new" } }}: 내 친밀도 단계 (설계 9장, 지나가며 인사 이름 부르기).
  *       대화 대답의 {@code bond} 칸에도 그 주민 단계가 온다</li>
@@ -125,6 +127,12 @@ public class NpcController {
     @GetMapping("/voices")
     public ResponseEntity<Map<String, Object>> voices() {
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(10))).body(NpcVoices.RAW);
+    }
+
+    /** 6인방 경험치 · 레벨 · 최근 미션 (4번 작업 4단계): 섬 날짜로만 계산 — 플레이어 랭킹 · 지갑에 쓰지 않는다 */
+    @GetMapping("/{code}/career")
+    public ResponseEntity<Map<String, Object>> career(@PathVariable String code) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.career(code));
     }
 
     /** 혼잣말 · 지나가며 인사 묶음 (손님도). 내용이 바뀌면 version 이 바뀌고, 화면은 계획표의 linesVersion 으로 알아챈다 */

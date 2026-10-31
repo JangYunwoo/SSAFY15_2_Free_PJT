@@ -139,6 +139,11 @@ final class NpcScene {
         if (full && !done.isEmpty()) {
             parts.add("오늘 있었던 일: " + String.join(" / ", done));
         }
+        // 6인방 어제 미션 결과 (4번 작업 4단계): 서버가 정한 사실 — LLM 이 바꾸지 않게 상황 줄에 그대로
+        NpcCareer.Result career = full ? NpcCareer.yesterday(npcCode, state.day()) : null;
+        if (career != null) {
+            parts.add("어제 한 일: " + career.line());
+        }
         return "(지금 세상: " + String.join(" · ", parts) + ")";
     }
 
