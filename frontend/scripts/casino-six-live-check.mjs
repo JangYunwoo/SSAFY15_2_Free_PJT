@@ -166,11 +166,12 @@ async function openFromFloor(x, z, name) {
   report.entry.push({ name, x, z, key: 'E', count: await evaluate(`document.querySelectorAll('.cl-game-card').length`) });
 }
 async function geometry(root) {
-  return evaluate(`(()=>{const p=document.querySelector(${JSON.stringify(root)}),r=p.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight,font:getComputedStyle(p).fontFamily,seats:p.querySelectorAll('[data-seat]').length,buttons:[...p.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>({text:b.textContent.trim(),font:getComputedStyle(b).fontFamily}))}})()`);
+  return evaluate(`(()=>{const p=document.querySelector(${JSON.stringify(root)}),r=p.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight,font:getComputedStyle(p).fontFamily,seats:p.querySelectorAll('[data-seat]').length,headerControls:[...p.querySelectorAll(':scope > header button')].filter(b=>b.getClientRects().length).map(b=>{const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {text:b.textContent.trim(),clickable:hit===b||b.contains(hit)}}),buttons:[...p.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>({text:b.textContent.trim(),font:getComputedStyle(b).fontFamily}))}})()`);
 }
 function assertFits(value) {
   assert.ok(value.left>=-1&&value.right<=value.w+1&&value.top>=-1&&value.bottom<=value.h+1,JSON.stringify(value));
   assert.ok(value.font.includes('Jua'),value.font);
+  assert.ok(value.headerControls.every(button=>button.clickable),JSON.stringify(value.headerControls));
   assert.ok(value.buttons.every(b=>b.font.includes('Jua')),JSON.stringify(value.buttons));
 }
 async function hiddenCards(root) {
@@ -303,6 +304,7 @@ try {
   await openFromFloor(20,12,'right');
   await key('Escape','Escape'); await waitFor(`!document.querySelector('[data-testid="lounge-shell"]')`);
   await evaluate(`__game.leaveShop()`); await waitFor(`__game.state.mode==='world'`);
+  await evaluate(`__game.warp(__game.player.position.x+12,__game.player.position.z+12)`); await sleep(500);
   await key('KeyE','e'); await sleep(300);
   report.outsideNoLounge=await evaluate(`!document.querySelector('[data-testid="lounge-shell"]')`); assert.ok(report.outsideNoLounge);
   await evaluate(`__game.shop('casino')`); await waitFor(`__game.state.mode==='interior'&&__game.interior?.kind==='casino'`); await dismissGuides(); await openFromFloor(20,12,'reentry');

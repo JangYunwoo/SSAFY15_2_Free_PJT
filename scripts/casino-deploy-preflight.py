@@ -3,6 +3,7 @@
 import datetime
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -93,19 +94,31 @@ def structural_facts(text):
     }
 
 
+def restore_runner_ownership(output):
+    uid, gid = os.environ.get("SUDO_UID"), os.environ.get("SUDO_GID")
+    if os.name != "posix" or uid is None or gid is None:
+        return
+    for file in output.iterdir():
+        os.chown(file, int(uid), int(gid), follow_symlinks=False)
+    os.chown(output, int(uid), int(gid), follow_symlinks=False)
+
+
 def capture(output):
     output.mkdir(parents=True, exist_ok=True)
-    manifest = {"capturedUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "scripts": []}
-    for script in SCRIPTS:
-        data = script.read_bytes()
-        manifest["scripts"].append({"path": str(script), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "lines": len(data.splitlines()), "structuralObservations": structural_facts(data.decode("utf-8", errors="replace"))})
-        if script.name == "seoulisland-activate-role.sh":
-            manifest["scripts"][-1]["matchesExpectedRepositoryRoleSha256"] = hashlib.sha256(data).hexdigest() == EXPECTED_ROLE_SHA256
-        (output / (script.name + ".controlflow.txt")).write_text(sanitize(data.decode("utf-8", errors="replace")), encoding="utf-8")
-    (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    for file in output.iterdir():
-        file.chmod(0o644)
-    output.chmod(0o755)
+    try:
+        manifest = {"capturedUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "scripts": []}
+        for script in SCRIPTS:
+            data = script.read_bytes()
+            manifest["scripts"].append({"path": str(script), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "lines": len(data.splitlines()), "structuralObservations": structural_facts(data.decode("utf-8", errors="replace"))})
+            if script.name == "seoulisland-activate-role.sh":
+                manifest["scripts"][-1]["matchesExpectedRepositoryRoleSha256"] = hashlib.sha256(data).hexdigest() == EXPECTED_ROLE_SHA256
+            (output / (script.name + ".controlflow.txt")).write_text(sanitize(data.decode("utf-8", errors="replace")), encoding="utf-8")
+        (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        for file in output.iterdir():
+            file.chmod(0o644)
+        output.chmod(0o755)
+    finally:
+        restore_runner_ownership(output)
 
 
 if __name__ == "__main__":

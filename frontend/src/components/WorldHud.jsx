@@ -321,7 +321,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <VoiceControls engine={engine} />
         <MusicToggle engine={engine} />
         {!firstTutorial && <TutorialCard engine={engine} />}
-        {!firstTutorial && (account?.role !== 'ADMIN' || reviewOn) && <MainStoryCard engine={engine} />}
+        {!casino && !firstTutorial && (account?.role !== 'ADMIN' || reviewOn) && <MainStoryCard engine={engine} />}
         {!firstTutorial && <StoryReunion engine={engine} />}
         {!firstTutorial && <StoryRealtorConsultation engine={engine} />}
         {!firstTutorial && <OnboardingCard engine={engine} />}

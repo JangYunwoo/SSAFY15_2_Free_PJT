@@ -177,6 +177,7 @@ deploy-ec2:
   resource_group: production
   variables:
     GIT_STRATEGY: fetch
+    GIT_CLEAN_FLAGS: "-ffdx -e casino-preflight/"
   cache: []
   script:
     - sudo bash "$CI_PROJECT_DIR/deploy/roles/ec2/casino-cutover.sh" "$CI_COMMIT_SHA"
@@ -190,6 +191,7 @@ casino-deploy-preflight:
   interruptible: false
   variables:
     GIT_STRATEGY: fetch
+    GIT_CLEAN_FLAGS: "-ffdx -e casino-preflight/"
   cache: []
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)casino-cutover-preflight(,|$)/'

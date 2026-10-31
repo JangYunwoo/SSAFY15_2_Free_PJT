@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../deploy/roles/ec2/casino-cutover.sh', import.meta.url));
@@ -113,7 +113,14 @@ function fixture(flags = []) {
     CASINO_DEPLOYER: join(bin, 'deployer'), CASINO_DB_BACKUP: join(bin, 'backup'),
     CASINO_ACTIVATE_MAIN: join(bin, 'activate-main'), CASINO_ACTIVATE_ROLE: join(bin, 'activate-role'),
     CASINO_CUTOVER_WAIT_SECONDS: '1', CI_COMMIT_SHA: 'abcdef0123456789abcdef0123456789abcdef01', SUDO_USER: 'runner' };
-  const run = () => spawnSync(bash, ['-c', 'if command -v cygpath >/dev/null; then export PATH="$(cygpath -u "$MOCK_BIN"):$PATH"; else export PATH="$MOCK_BIN:$PATH"; fi; exec bash "$CUTOVER_SCRIPT" "$CI_COMMIT_SHA"'], { env, encoding: 'utf8', timeout: 120000 });
+  const run = () => new Promise((resolve, reject) => {
+    const child = spawn(bash, ['-c', 'if command -v cygpath >/dev/null; then export PATH="$(cygpath -u "$MOCK_BIN"):$PATH"; else export PATH="$MOCK_BIN:$PATH"; fi; exec bash "$CUTOVER_SCRIPT" "$CI_COMMIT_SHA"'], { env, timeout: 120000 });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', (status, signal) => resolve({ status, signal, stdout, stderr }));
+  });
   return { root, releases, run, state: () => JSON.parse(readFileSync(join(root, 'state.json'), 'utf8')),
     events: () => readFileSync(join(root, 'events'), 'utf8').trim().split('\n'),
     close: () => rmSync(root, { recursive: true, force: true }) };
@@ -128,10 +135,11 @@ function stopped(f) {
   for (const status of Object.values(state.units)) assert.equal(status, 'inactive');
 }
 
-test('cutover stops all app writers before backup and deployment, preserving unrelated apps and prior artifacts', () => {
+describe('casino cutover safety', { concurrency: 4 }, () => {
+test('cutover stops all app writers before backup and deployment, preserving unrelated apps and prior artifacts', async () => {
   const f = fixture();
   try {
-    const result = f.run(); assert.equal(result.status, 0, result.stderr + result.stdout);
+    const result = await f.run(); assert.equal(result.status, 0, result.stderr + result.stdout);
     const events = f.events();
     for (const id of ['oldmain', 'oldarena', 'oldracing', 'legacy']) {
       assert.ok(events.indexOf('stop:' + id) < events.indexOf('backup'));
@@ -150,10 +158,10 @@ test('cutover stops all app writers before backup and deployment, preserving unr
 });
 
 for (const flag of ['FAIL_BACKUP', 'FAIL_DEPLOY', 'RESURRECT_OLD', 'ROLE_PENDING', 'ROLE_FAILED', 'WRONG_JAR', 'OLD_COMMIT', 'MISSING_MIGRATION']) {
-  test('cutover fails closed: ' + flag, () => {
+  test('cutover fails closed: ' + flag, async () => {
     const f = fixture([flag]);
     try {
-      const result = f.run(); assert.notEqual(result.status, 0, result.stdout);
+      const result = await f.run(); assert.notEqual(result.status, 0, result.stdout);
       assert.ok(existsSync(join(f.releases, 'casino-chip-cutover', 'pending')));
       assert.ok(!existsSync(join(f.releases, 'casino-chip-cutover', 'complete')));
       stopped(f);
@@ -162,18 +170,18 @@ for (const flag of ['FAIL_BACKUP', 'FAIL_DEPLOY', 'RESURRECT_OLD', 'ROLE_PENDING
   });
 }
 
-test('pending retries cannot bypass quiescence and retain the first backup; completed attempts use normal deployment', () => {
+test('pending retries cannot bypass quiescence and retain the first backup; completed attempts use normal deployment', async () => {
   const f = fixture(['FAIL_DEPLOY']);
   try {
-    assert.notEqual(f.run().status, 0);
+    assert.notEqual((await f.run()).status, 0);
     rmSync(join(f.root, 'FAIL_DEPLOY'));
     writeFileSync(join(f.root, 'REUSE_SKIP'), '');
-    const second = f.run(); assert.equal(second.status, 0, second.stderr + second.stdout);
+    const second = await f.run(); assert.equal(second.status, 0, second.stderr + second.stdout);
     assert.ok(f.events().includes('deploy:reuse-skip'));
     for (const role of ['main', 'arena', 'racing']) assert.ok(f.events().includes('activate:' + role));
     assert.equal(f.events().filter(x => x === 'backup').length, 1);
     const stops = f.events().filter(x => x.startsWith('stop:')).length;
-    const third = f.run(); assert.equal(third.status, 0, third.stderr + third.stdout);
+    const third = await f.run(); assert.equal(third.status, 0, third.stderr + third.stdout);
     assert.equal(f.events().filter(x => x.startsWith('stop:')).length, stops);
   } finally { f.close(); }
 });
@@ -229,4 +237,38 @@ test('preflight proves explicit dump failure exit and same completed stdout path
   const source = readFileSync(sanitizer, 'utf8');
   assert.match(source, /Path\("\/usr\/local\/bin\/seoulisland-activate-role\.sh"\)/);
   assert.match(source, /86ba3db9e66716cf3ffc8cab7498d494275cc28a3b7d8fe7d4bc1d2baf1f94b9/);
+});
+
+
+test('preflight and deploy checkout preserve legacy root-owned artifacts until the capture returns ownership', () => {
+  const ci = readFileSync(new URL('../../.gitlab/ci/pipeline.yml', import.meta.url), 'utf8');
+  for (const name of ['deploy-ec2:', 'casino-deploy-preflight:']) {
+    const job = ci.split(name)[1].split('\n\n')[0];
+    assert.match(job, /GIT_CLEAN_FLAGS: "-ffdx -e casino-preflight\/"/);
+  }
+  const sanitizer = fileURLToPath(new URL('../../scripts/casino-deploy-preflight.py', import.meta.url));
+  const code = `import importlib.util,sys,tempfile,json,os
+from pathlib import Path
+from unittest.mock import patch
+sys.dont_write_bytecode=True
+s=importlib.util.spec_from_file_location("sanitizer",sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as directory:
+ root=Path(directory);sample=root/"installed.sh";sample.write_text("exit 1\\n");output=root/"capture"
+ m.SCRIPTS=(sample,)
+ with patch.object(m.os,"name","posix"),patch.dict(m.os.environ,{"SUDO_UID":"1001","SUDO_GID":"1002"}),patch.object(m.os,"chown",create=True) as ownership:
+  m.capture(output)
+  success=len(ownership.call_args_list)==3 and all(c.args[1:]==(1001,1002) and c.kwargs=={"follow_symlinks":False} for c in ownership.call_args_list)
+  ownership.reset_mock();m.SCRIPTS=(sample,root/"missing.sh")
+  try:m.capture(output)
+  except FileNotFoundError:pass
+  else:raise AssertionError("missing script must fail")
+  partial=len(ownership.call_args_list)==3
+ with patch.object(m.os,"name","posix"),patch.dict(m.os.environ,{},clear=True),patch.object(m.os,"chown",create=True) as ownership:
+  m.restore_runner_ownership(output);absent=not ownership.called
+ print(json.dumps({"success":success,"partial":partial,"absent":absent}))`;
+  const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code, sanitizer], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), { success: true, partial: true, absent: true });
+});
+
 });
