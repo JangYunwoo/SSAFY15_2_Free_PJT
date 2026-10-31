@@ -320,7 +320,7 @@ const STYLES = {
       hedge(at(u0, n0), at(u1, n0)); hedge(at(u0, n0), at(u0, n1)); hedge(at(u1, n0), at(u1, n1));
       hedge(at(u0, n1), at(c - 0.35, n1)); hedge(at(c + 0.35, n1), at(u1, n1));
       const [tx, tz] = at(c, (n0 + n1) / 2);
-      world.treeList.push({ x: tx, z: tz, kind: 'ginkgo', s: 1.0, ry: r() * 3 }); deco(tx, tz, 0.4);
+      world.treeList.push({ x: tx, z: tz, kind: 'ginkgo', s: 1.0, ry: r() * 3, garden: true }); deco(tx, tz, 0.4); // garden: 차도 판정 칸 · 표지판 둘레 비움 대신 그린 차도 경계로만 비킴 (world.finishTrees)
       // 가로등: 울타리 앞 바깥 모서리 (공원 끝 쪽)
       const [lx, lz] = at(c + s * 1.25, n1 + 0.35);
       if (land(lx, lz)) (world.gardenLamps ||= []).push({ x: lx, z: lz, ry: 0, kind: 'basic' });

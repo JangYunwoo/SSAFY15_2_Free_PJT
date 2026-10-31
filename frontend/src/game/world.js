@@ -631,7 +631,8 @@ export class World {
     this.treeList = this.treeList.filter((t) => {
       if (byHanDeck(t.x, t.z)) { gone.add(`${t.x},${t.z}`); return false; }
       // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
-      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR && !onCourse(t.x, t.z, TREE_ROAD_CLEAR)) return true;
+      //  garden: 정원에 자리를 정해 심은 나무 (뚝섬 생울타리 안) — 판정 칸이 아니라 그린 차도 경계로만 봄 (곡선 차도 판정 칸이 울타리 뒤까지 들어옴) · 표지판 둘레 비움도 건너뜀 (뚝섬 선착장 표지판이 옆 정원 칸에 걸림)
+      if ((t.garden || !clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r)) && (t.garden || !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR)) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR && !onCourse(t.x, t.z, TREE_ROAD_CLEAR)) return true;
       gone.add(`${t.x},${t.z}`); return false;
     });
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));
