@@ -18,6 +18,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /** 실시간 멀티 카트 레이스 방 (18단계, 회원). 진행은 WebSocket /ws/kart-race/{roomId}. */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @RestController
 @RequestMapping("/api/v1/kart-rooms")
 public class KartRoomController {

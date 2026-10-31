@@ -18,6 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class NpcMemories implements NpcMemoryStore {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(NpcMemories.class);
 
     /** 이만큼 말을 안 걸면 기억을 지운다 */
@@ -59,6 +65,10 @@ class NpcMemories implements NpcMemoryStore {
     /** 오래 말이 없는 기억 지우기 (하루 한 번) */
     @Scheduled(fixedDelay = 24 * 60 * 60 * 1000L, initialDelay = 60 * 60 * 1000L)
     void forgetOld() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "npc-memories-forget", this::forgetOldNow);
+    }
+
+    void forgetOldNow() {
         int n = db.sql("DELETE FROM npc_memories WHERE last_talked_at < ?")
                 .param(java.sql.Timestamp.from(Instant.now().minus(KEEP_DAYS, ChronoUnit.DAYS))).update();
         if (n > 0) {

@@ -14,6 +14,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 서바이벌 방 (S7: 방 · 소켓 · 보내기 · tick 은 공통 RoomHub, 여기는 규칙 · 그림 검사만). */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 다시 붙기 30초 = SurvivalMatch 의 재접속 시간과 같게 (예전 그대로) */

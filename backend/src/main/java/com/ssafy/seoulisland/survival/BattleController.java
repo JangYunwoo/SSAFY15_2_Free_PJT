@@ -8,6 +8,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import tools.jackson.databind.JsonNode;
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @RestController
 @RequestMapping("/api/v1/survival/battle")
 public class BattleController {

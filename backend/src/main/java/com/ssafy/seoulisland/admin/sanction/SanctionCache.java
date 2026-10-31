@@ -49,7 +49,7 @@ public class SanctionCache implements IslandChatGate, IslandEntryGate, LoginRest
         this.db = db;
     }
 
-    @Scheduled(fixedDelay = 60_000)
+    @Scheduled(fixedDelayString = "${app.sanctions.reload-ms:60000}")
     public void reloadAll() {
         try {
             Map<UUID, Active> m = new HashMap<>();

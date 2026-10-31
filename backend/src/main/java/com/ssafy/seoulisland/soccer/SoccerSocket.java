@@ -8,11 +8,13 @@ import com.ssafy.seoulisland.game.room.RoomSocketHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /** /ws/soccer/{roomId} — 로그인한 방 참가자만 (공통 RoomSocketHandler, S7). */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Component
 public class SoccerSocket extends RoomSocketHandler {
     public SoccerSocket(SoccerService service,JsonMapper mapper){super(service,mapper,2048,"게임방에 다시 참가해 주세요");}
 }
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Configuration @EnableWebSocket
 class SoccerSocketConfig implements WebSocketConfigurer {
     private final org.springframework.web.socket.WebSocketHandler socket;private final String[] origins;

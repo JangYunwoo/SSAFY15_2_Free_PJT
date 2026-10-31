@@ -44,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 판정 규칙은 {@link RacingRoomMatch}. 끝난 방은 사람마다 racing_results 한 줄(race_id = 방 × 사람)로 저장하고,
  * 랭크방은 같은 트랜잭션에서 RP 반영 (RacingRank.apply, 인원 = 출발한 사람 수). 같은 줄이 이미 있으면 다시 반영하지 않는다.
  */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @Service
 public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 방 · 소켓 · 보내기 · tick 은 공통 RoomHub (S7). 다시 붙기 20초 = RacingRoomMatch.RECONNECT_MS (완주 못 함 처리는 방 tick 이) */

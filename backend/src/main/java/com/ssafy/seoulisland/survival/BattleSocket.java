@@ -11,6 +11,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import tools.jackson.databind.json.JsonMapper;
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Component
 public class BattleSocket extends TextWebSocketHandler {
     private final BattleService service;private final JsonMapper mapper;
@@ -25,6 +26,7 @@ public class BattleSocket extends TextWebSocketHandler {
     @Override public void afterConnectionClosed(WebSocketSession socket,CloseStatus status){service.detach(socket.getId());}
     @Override public void handleTransportError(WebSocketSession socket,Throwable ex){service.detach(socket.getId());}
 }
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Configuration
 @EnableWebSocket
 class BattleSocketConfig implements WebSocketConfigurer {

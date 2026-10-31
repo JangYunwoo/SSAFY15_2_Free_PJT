@@ -19,6 +19,12 @@ import org.springframework.stereotype.Component;
 @Component
 class NpcSpeeches {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     static final int KEEP = 5;
     static final Duration TTL = Duration.ofMinutes(10);
 
@@ -62,6 +68,10 @@ class NpcSpeeches {
 
     @Scheduled(fixedDelay = 60_000)
     void sweep() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.runLocal(mainJobGate, this::sweepNow);
+    }
+
+    void sweepNow() {
         Instant cutoff = clock.instant().minus(TTL);
         byPlayer.values().forEach(q -> {
             synchronized (q) {
