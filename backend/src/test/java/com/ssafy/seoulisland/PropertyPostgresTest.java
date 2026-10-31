@@ -237,10 +237,10 @@ class PropertyPostgresTest {
         friend.call("POST","/spaces/"+space+"/enter",null,position,200);
         try(var a=new HomeSocket(owner);var b=new HomeSocket(friend);var c=new HomeSocket(outsider);var d=new HomeSocket(new User())) {
             var move=Map.of("t","move","pl","space:"+space,"x",1,"z",1,"y",0,"a","idle","yaw",0);
-            b.send(move);
-            // ACK 대신 실제 서버 state에서 승인된 공간을 확인한다.
-            a.awaitSees(b.id,"space:"+space);
             a.send(move);
+            b.send(move);
+            // 같은 실내로 이동한 뒤 실제 서버 state에서 서로의 입장을 확인한다.
+            a.awaitSees(b.id,"space:"+space);
             b.awaitSees(a.id,"space:"+space);
             // 실내 주민은 같은 장소의 주민만 받는다 (거리 · 장소로 거르기, IslandAoi). 그래서 위조 결과는 다른 외부인 d 가 있는
             // 공용 "shop:home" 에서 확인한다: 입장/초대 없는 c 가 남의 공간 이름을 보내도 서버는 c 를 shop:home 에 둔다.
@@ -591,12 +591,12 @@ class PropertyPostgresTest {
             building+"-301|301호|송파 별빛오피스텔 301호|"+priceA+"|AVAILABLE", building+"-302|302호|송파 별빛오피스텔 302호|"+priceB+"|AVAILABLE",
             building+"-401|401호|송파 별빛오피스텔 401호|"+priceA+"|AVAILABLE", building+"-402|402호|송파 별빛오피스텔 402호|"+priceB+"|AVAILABLE",
             building+"-501|501호|송파 별빛오피스텔 501호|"+priceA+"|AVAILABLE", building+"-502|502호|송파 별빛오피스텔 502호|"+priceB+"|AVAILABLE");
-        // 새 층이 남아 있는 동안은 더 풀지 않음 · 새 세대도 산 사람만 들어감
+        // 새 층이 남아 있는 동안은 더 풀지 않음 · 다른 주민은 읽기 전용으로 방문
         UUID five=db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(building+"-501").query(UUID.class).single();
         User b=new User(); b.coins(100000);
         var mine=b.buy(five,"tb-4",201);
         assertThat(mine.has("releasedFloors")).isFalse();
-        a.call("POST","/spaces/"+mine.path("spaceId").asText()+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
+        assertThat(a.call("POST","/spaces/"+mine.path("spaceId").asText()+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),200).path("canEdit").asBoolean()).isFalse();
         b.call("POST","/spaces/"+mine.path("spaceId").asText()+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),200);
     }
 
@@ -620,7 +620,8 @@ class PropertyPostgresTest {
         var layout=a.call("GET","/spaces/"+space+"/placements",null,null,200);
         assertThat(layout.path("items").size()).isZero();
         User b=new User();
-        b.call("GET","/spaces/"+space+"/placements",null,null,404);
+        assertThat(b.call("GET","/spaces/"+space+"/placements",null,null,200).path("canEdit").asBoolean()).isFalse();
+        b.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",layout.path("layoutVersion").asLong()+1,"items",java.util.List.of()),404);
         b.coins(20000);
         b.buy(unit,"songpa-b",409);
         a.call("POST","/me/properties/"+bought.path("propertyId").asText()+"/sell","songpa-sell",null,200);

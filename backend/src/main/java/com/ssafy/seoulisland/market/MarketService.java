@@ -64,7 +64,7 @@ public class MarketService {
     private boolean exists(String sql,Object... args) { return db.sql(sql).params(args).query(Boolean.class).single(); }
     private void update(String sql,Object... args) { db.sql(sql).params(args).update(); }
     private UUID player(UUID account,boolean lock) {
-        return db.sql("SELECT id FROM players WHERE account_id=?"+(lock?" FOR UPDATE":""))
+        return db.sql("SELECT id FROM players WHERE account_id=?"+(lock?" FOR NO KEY UPDATE":""))
             .param(account).query(UUID.class).optional().orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
     }
     private void admin(UUID account) {
@@ -262,8 +262,8 @@ public class MarketService {
         long expected=match(ifMatch); UUID actor=player(account,false);
         var original=row("SELECT seller_player_id,design_version_id FROM market_listings WHERE id=?",id);
         UUID seller=(UUID)original.get("seller_player_id");
-        // 모든 참여자를 UUID 순으로 잠가 구매·상호 구매·기존 퀘스트 간 교착을 방지한다.
-        rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
+        // 잔액 변경은 직렬화하되 검수 메일의 외래 키 확인은 막지 않는다.
+        rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE",actor,seller);
         return operations.execute(actor,"MARKET_BUY",key,id+":"+expected,201,op->{
             var v=version((UUID)original.get("design_version_id"),true);
             var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected); approved(v);
@@ -481,10 +481,10 @@ public class MarketService {
         admin(account); UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
             row("SELECT id FROM players WHERE id=?",owner);
-            var template=row("SELECT id,category FROM design_templates WHERE id=? AND enabled=true",templateId);
+            var template=row("SELECT id,category,slot FROM design_templates WHERE id=? AND enabled=true",templateId);
             if("CHARACTER".equals(template.get("category")))
                 throw new ApiProblem(409,"SLOT_API_REQUIRED","주민 외형 대상은 최초 착용 시 자동으로 만들어집니다.");
-            UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id) VALUES(?,?,?)",id,owner,templateId);
+            UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id,slot,character_type) VALUES(?,?,?,?,'any')",id,owner,templateId,template.get("slot"));
             audit.record(actor,"DESIGN_TARGET_PROVISION","PLAYER",owner,"디자인 대상 지급: "+templateId,Map.of("templateId",templateId,"targetId",id));
             return Map.of("id",id,"playerId",owner,"templateId",templateId);
         });
