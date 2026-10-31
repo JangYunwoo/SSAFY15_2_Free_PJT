@@ -97,6 +97,14 @@ public class RoomDrain {
         this.roles = roles;
     }
 
+    /** 운영 화면에 서버 합계 사용량 / 한도를 함께 싣는다 (없으면 생략) */
+    private ServerCapacity capacity;
+
+    @Autowired(required = false)
+    void capacity(ServerCapacity capacity) {
+        this.capacity = capacity;
+    }
+
     @Autowired(required = false)
     void rewarder(Rewarder rewarder) {
         this.rewarder = rewarder;
@@ -176,6 +184,9 @@ public class RoomDrain {
         out.put("since", since == 0 ? null : since);
         out.put("deadline", since == 0 ? null : since + drainMax.toMillis());
         out.put("ended", ended);
+        if (capacity != null) {
+            out.put("capacity", capacity.status());
+        }
         return out;
     }
 

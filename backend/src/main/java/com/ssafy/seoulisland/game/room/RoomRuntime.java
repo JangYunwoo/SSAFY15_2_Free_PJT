@@ -37,10 +37,21 @@ public class RoomRuntime {
     });
     private final ObjectProvider<RealtimeMeters> meters;
     private final ObjectProvider<RoomDrain> drain;
+    /** 서버(arena · racing) 합계 방 한도. 없으면(작은 테스트 컨텍스트) 게임별 한도만 */
+    private ObjectProvider<ServerCapacity> capacity;
 
     public RoomRuntime(ObjectProvider<RealtimeMeters> meters, ObjectProvider<RoomDrain> drain) {
         this.meters = meters;
         this.drain = drain;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void capacity(ObjectProvider<ServerCapacity> capacity) {
+        this.capacity = capacity;
+    }
+
+    ServerCapacity capacity() {
+        return capacity == null ? null : capacity.getIfAvailable();
     }
 
     RoomDrain drain() {

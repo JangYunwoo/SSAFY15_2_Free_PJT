@@ -192,6 +192,18 @@ app:
   roles: ${APP_ROLES:}
   # 운영 화면 노드 목록 (1번 작업): main 이 물어볼 다른 노드 주소, 쉼표로 (예: http://127.0.0.1:8083,http://127.0.0.1:8084)
   roles-peers: ${APP_ROLES_PEERS:}
+  # 서버(arena · racing) 합계 방 한도 (1번 추가할 일 1, ServerCapacity). 단위 KB/s (내보내는 데이터 양).
+  # arena = 배틀로얄 + 축구 + 서바이벌 + 오리배, racing = 카트 + 레이싱. 0 이하 = 서버 한도 끔 (게임별 한도만).
+  # 배틀로얄은 측정한 무게, 나머지는 측정 전이라 방 1개 = 54 (= 2190 / 40 → 혼자면 예전 40개 그대로). 측정 뒤 값만 바꾼다
+  capacity:
+    arena-budget: ${APP_CAPACITY_ARENA_BUDGET:2190}
+    racing-budget: ${APP_CAPACITY_RACING_BUDGET:2190}
+    cost:
+      soccer: ${APP_CAPACITY_COST_SOCCER:54}
+      survival: ${APP_CAPACITY_COST_SURVIVAL:54}
+      duckboat: ${APP_CAPACITY_COST_DUCKBOAT:54}
+      kart: ${APP_CAPACITY_COST_KART:54}
+      racing: ${APP_CAPACITY_COST_RACING:54}
   rooms:
     # drain(POST /api/internal/v1/drain 또는 종료 신호) 뒤 돌던 방을 기다리는 최대 시간. 지나면 "점검으로 판이 끝났어요" + 참가 보상
     drain-max: ${APP_ROOMS_DRAIN_MAX:10m}

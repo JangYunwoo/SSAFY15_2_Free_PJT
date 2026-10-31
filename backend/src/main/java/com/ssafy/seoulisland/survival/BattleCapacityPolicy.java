@@ -12,22 +12,36 @@ final class BattleCapacityPolicy {
 
     private BattleCapacityPolicy() {}
 
-    static boolean canCreate(Collection<BattleMatch> rooms,int players){return score(rooms)+weight(players,0,0,"solo")<=SAFE_BUDGET;}
+    /** 서버 합계 한도 (1번 추가할 일 1): 같은 arena 의 다른 게임이 쓰는 양 + 예산. 배틀로얄 혼자면 (0, SAFE_BUDGET) */
+    record Envelope(int others,int budget){
+        static final Envelope ALONE=new Envelope(0,SAFE_BUDGET);
+        boolean fits(int battleScore){return budget<=0||others+battleScore<=budget;}
+    }
 
-    static boolean canJoin(Collection<BattleMatch> rooms,BattleMatch target){
+    static boolean canCreate(Collection<BattleMatch> rooms,int players){return canCreate(rooms,players,Envelope.ALONE);}
+    static boolean canCreate(Collection<BattleMatch> rooms,int players,Envelope env){
+        int battle=score(rooms)+weight(players,0,0,"solo");
+        return battle<=SAFE_BUDGET&&env.fits(battle);
+    }
+
+    static boolean canJoin(Collection<BattleMatch> rooms,BattleMatch target){return canJoin(rooms,target,Envelope.ALONE);}
+    static boolean canJoin(Collection<BattleMatch> rooms,BattleMatch target,Envelope env){
         synchronized(target){
             int one=humansOn(target,1),two=humansOn(target,2),players=activePlayers(target)+1;
             if(target.gameMode.equals("team")){if(one<=two)one++;else two++;}
-            return projectedScore(rooms,target,weight(players,one,two,target.gameMode))<=SAFE_BUDGET;
+            int battle=projectedScore(rooms,target,weight(players,one,two,target.gameMode));
+            return battle<=SAFE_BUDGET&&env.fits(battle);
         }
     }
 
-    static boolean canChangeTeam(Collection<BattleMatch> rooms,BattleMatch target,UUID player,int team){
+    static boolean canChangeTeam(Collection<BattleMatch> rooms,BattleMatch target,UUID player,int team){return canChangeTeam(rooms,target,player,team,Envelope.ALONE);}
+    static boolean canChangeTeam(Collection<BattleMatch> rooms,BattleMatch target,UUID player,int team,Envelope env){
         synchronized(target){
             BattleMatch.Fighter fighter=target.member(player);int one=humansOn(target,1),two=humansOn(target,2);
             if(fighter.team==1)one--;else if(fighter.team==2)two--;
             if(team==1)one++;else if(team==2)two++;
-            return projectedScore(rooms,target,weight(activePlayers(target),one,two,target.gameMode))<=SAFE_BUDGET;
+            int battle=projectedScore(rooms,target,weight(activePlayers(target),one,two,target.gameMode));
+            return battle<=SAFE_BUDGET&&env.fits(battle);
         }
     }
 

@@ -29,6 +29,24 @@ class BattleCapacityPolicyTest {
         when(store.bank(player.playerId())).thenReturn(mapper.readTree("{}"));return player;
     }
 
+    @Test void arenaTotalWithOtherGamesBlocksNewBattleRoomsWithRoomsFull(){
+        // 1번 추가할 일 1: arena 합계 = 배틀로얄 + 축구 + 서바이벌 + 오리배
+        var cap=new com.ssafy.seoulisland.game.room.ServerCapacity();
+        java.util.concurrent.atomic.AtomicInteger soccer=new java.util.concurrent.atomic.AtomicInteger();
+        cap.register("soccer",soccer::get);service.capacity(cap);
+        for(int i=0;i<4;i++){BattleMatch room=room(4,4);service.rooms.put(room.id,room);}
+        assertThat(cap.used(com.ssafy.seoulisland.game.room.ServerCapacity.ARENA)).isEqualTo(1_444);
+        soccer.set(30*54); // 축구 방 30개
+        assertThatThrownBy(()->service.create(player(),null,"full","public","team"))
+            .isInstanceOfSatisfying(ApiProblem.class,error->{assertThat(error.code()).isEqualTo("SERVER_ROOMS_FULL");assertThat(error.getMessage()).contains("지금 방이 꽉 찼어요");});
+        BattleMatch target=room(3,4);service.rooms.put(target.id,target);
+        assertThatThrownBy(()->service.join(player(),target.id,null))
+            .isInstanceOfSatisfying(ApiProblem.class,error->assertThat(error.code()).isEqualTo("SERVER_ROOMS_FULL"));
+        service.rooms.remove(target.id);
+        soccer.set(0); // 축구 방이 끝나면 다시 열 수 있다
+        assertThat(service.create(player(),null,"ok","public","team")).isNotNull();
+    }
+
     @Test void exactTeamShapesUseMeasuredProductionWeights(){
         assertThat(BattleCapacityPolicy.roomWeight(room(1,1))).isEqualTo(54);
         assertThat(BattleCapacityPolicy.roomWeight(room(1,7))).isEqualTo(406);

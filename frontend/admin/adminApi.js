@@ -118,6 +118,19 @@ const q = (params) => {
 };
 
 /** 버튼 → API 한 곳 */
+const SERVER_LABEL = { arena: 'arena', racing: 'racing' };
+const GAME_LABEL = { battle: '배틀로얄', soccer: '축구', survival: '서바이벌', duckboat: '오리배', kart: '카트', racing: '레이싱' };
+
+/** 노드 상태의 서버 합계 방 한도 (1번 추가할 일 1) → 줄마다 "arena 514/2190 KB/s (23%) — 배틀로얄 406 · 축구 108" */
+export function capacityLines(capacity) {
+  return Object.entries(capacity || {}).map(([server, c]) => {
+    const pct = c.budget > 0 ? ` (${Math.round((c.used / c.budget) * 100)}%)` : ' (한도 끔)';
+    const games = Object.entries(c.games || {}).map(([g, v]) => `${GAME_LABEL[g] || g} ${v}`).join(' · ');
+    const limit = c.budget > 0 ? c.budget : '∞';
+    return { server, full: c.budget > 0 && c.used >= c.budget, text: `${SERVER_LABEL[server] || server} ${c.used}/${limit}${c.unit ? ` ${c.unit}` : ''}${pct}${games ? ` — ${games}` : ''}` };
+  });
+}
+
 export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
   return {
     check: () => call('GET', '/admin/audit?limit=1'),
