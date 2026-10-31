@@ -25,7 +25,7 @@ import socket
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .config import WorkerConfig, mask_secret
@@ -131,6 +131,12 @@ class ClaimedJob:
     inputs: tuple[JobInput, ...]
     model_upload: UploadTicket
     thumbnail_upload: UploadTicket
+    #: 8번 공통 프로필 (`profile` in the claim). Old backends send none.
+    profile: dict[str, Any] = field(default_factory=dict)
+    #: Extra destination for the world LOD (profiles with `lod.count >= 2`).
+    lod_upload: UploadTicket | None = None
+    #: Operator content metadata (species code, prompt, display length…).
+    content: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_json(cls, raw: dict[str, Any]) -> "ClaimedJob":
@@ -148,7 +154,14 @@ class ClaimedJob:
             inputs=tuple(JobInput.from_json(item) for item in (raw.get("inputs") or [])),
             model_upload=UploadTicket.from_json(upload["model"]),
             thumbnail_upload=UploadTicket.from_json(upload["thumbnail"]),
+            profile=dict(raw.get("profile") or {}),
+            lod_upload=UploadTicket.from_json(upload["lod"]) if upload.get("lod") else None,
+            content=dict(raw.get("content") or {}),
         )
+
+    @property
+    def profile_code(self) -> str:
+        return str(self.profile.get("code") or ("FISH" if self.job_type == "IMAGE_TO_FISH" else "VEHICLE"))
 
 
 class BackendClient:

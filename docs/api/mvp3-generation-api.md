@@ -611,3 +611,29 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 - 미리보기 주소(`previewUrlExpiresAt`)가 끝나기 30초 전에 3.2 를 다시 불러 새 주소를 받는다.
 - 8번이 실패하면(로그인 안 함·네트워크·GLB 깨짐) **조용히 기본 차로 탄다.** 차를 못
   불러온다고 게임이 멈추면 안 된다.
+
+## 7. 운영자 미리 만들기 — 물고기 프로필 (8번 공통 플랫폼 2단계)
+
+차량과 **같은 대기열 · worker · lease · 재시도 · 검사기**를 쓴다. 다른 것은 `generation_profiles` 의 `FISH` 행뿐이다.
+냥을 쓰지 않고, 관리자가 승인하기 전에는 게임에 나오지 않는다. 모든 관리자 API 는 `AdminGuard` + 감사 로그(`admin_actions`).
+
+| 메서드 · 경로 | 설명 |
+|---|---|
+| `POST /api/v1/admin/generation/fish-jobs` | `{speciesCode, sourceFileId, extraInputs?[{fileId, viewRole}], sourceKind: AI_IMAGE\|HAND_DRAWN, prompt?, promptVersion?, imageModel?, imageModelLicense?, imageSeed?, displayLengthM?, reason?}` → 202 `{assetId, jobId, status: GENERATING}`. 실제 사진(`PHOTO`)은 400. AI 그림은 프롬프트 · 모델 · 라이선스 필수. `displayLengthM` 을 비우면 `fish_species` 평균 길이 |
+| `GET /api/v1/admin/generation/content-assets?profile&status&contentKey` | 목록 (작업이 실패로 끝났으면 `FAILED` 로 보임, 실패 이유 `errorCode`/`errorMessage`) |
+| `GET /api/v1/admin/generation/content-assets/{id}` | 2D · 3D 나란히 비교: `sourceUrl`(2D) · `modelUrl`(상세) · `lodUrl`(월드) · `thumbnailUrl` (10분), 체크섬 · 프롬프트 · 모델 버전 |
+| `POST .../content-assets/{id}/approve` · `/reject` | `{reason}` 필수. 승인하면 같은 어종의 이전 승인본은 `SUPERSEDED`. 반려하면 결과 파일은 보존 기간 뒤 정리 |
+| `GET /api/v1/fish-models` | 게임(7번 도감)용 **승인본만** `{models: [{contentKey, modelUrl, lodUrl, thumbnailUrl, modelSha256, lodSha256, displayLengthM, approvedAt}]}` |
+
+worker 쪽:
+
+- claim 응답 `jobType: IMAGE_TO_FISH`, `vehicleTemplate: null`, `profile.limitConfig`(물고기 기준), `content: {contentKey, displayLengthM, headHint: "+X", promptVersion}`,
+  `upload.lod` (월드 LOD 자리 — 프로필 `lod.count >= 2` 일 때).
+- worker 후처리(`ai-worker/seoulisland_worker/fish.py`): 긴 축 → X, 머리 → +X, 바닥 y=0 · X/Z 중심 · 표시 길이로 축척, 좌우 대칭 검사
+  (90분위 거울 거리 / 몸길이 ≤ `checks.symmetry.maxAsymmetryRatio`), LOD 2개(상세 ≤ 1.5MB · 30k 폴리곤, 월드 ≤ 500KB · 3k 폴리곤).
+  차량 전용 단계(바퀴 마스크 · 섀시 · 도색 마스크 · 차량 품질 검사)는 없다.
+- complete 에 `lodFileId` · `lodPolygonCount` · `lodFileSizeBytes` 를 더한다. 서버는 상세 GLB 를 프로필 기준으로, 월드 LOD 를 월드 상한으로 같은 `GlbValidator` 로 검사한다.
+  LOD 가 빠지거나 넘치면 `GLB_VALIDATION_FAILED`.
+- 서버 검사기는 X 폭을 `widthM`, Z 를 `lengthM` 으로 잰다. 물고기는 몸길이가 `widthM` 이고 `lengthM` 은 몸 두께다.
+- 대기열 순서: 사용자 작업이 먼저, 운영자 미리 만들기는 뒤 (35종을 한꺼번에 줄 세워도 사용자가 기다리지 않게). 물고기 작업은 1인 1건 진행 중 제한에서 빠진다.
+- 3D 모델은 프로필 데이터가 아니라 worker 설정이다 (모델 무관). Hunyuan3D 라이선스 지역 문제(`docs/fishing/fishing-collection-design.md` §4)는 아직 확인 전이다.
