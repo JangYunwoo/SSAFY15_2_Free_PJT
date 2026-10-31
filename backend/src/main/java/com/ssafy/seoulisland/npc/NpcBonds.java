@@ -45,15 +45,18 @@ class NpcBonds implements NpcBondStore {
         Bond old = db.sql("SELECT * FROM npc_bonds WHERE player_id = ? AND npc_code = ? FOR UPDATE")
                 .params(playerId, npcCode).query(NpcBonds::row).optional().orElse(Bond.NONE);
         Instant now = clock.instant();
-        Bond b = NpcBondStore.apply(old, kinds, day, now);
+        Bond b = NpcBondStore.apply(NpcBondStore.rule(npcCode), old, kinds, day, now);
         db.sql("""
-                INSERT INTO npc_bonds (player_id, npc_code, score, met_count, last_met_at, talk_day, gain_date, gain_today, together_count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO npc_bonds (player_id, npc_code, score, met_count, last_met_at, talk_day, gain_date, gain_today, together_count,
+                    streak_days, streak_date, recall_date)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (player_id, npc_code) DO UPDATE SET score = EXCLUDED.score, met_count = EXCLUDED.met_count,
                     last_met_at = EXCLUDED.last_met_at, talk_day = EXCLUDED.talk_day, gain_date = EXCLUDED.gain_date,
-                    gain_today = EXCLUDED.gain_today, together_count = EXCLUDED.together_count""")
+                    gain_today = EXCLUDED.gain_today, together_count = EXCLUDED.together_count,
+                    streak_days = EXCLUDED.streak_days, streak_date = EXCLUDED.streak_date, recall_date = EXCLUDED.recall_date""")
                 .params(playerId, npcCode, b.score(), b.metCount(), Timestamp.from(b.lastMetAt()), b.talkDay(),
-                        Date.valueOf(b.gainDate()), b.gainToday(), b.together())
+                        Date.valueOf(b.gainDate()), b.gainToday(), b.together(), b.streakDays(),
+                        b.streakDate() == null ? null : Date.valueOf(b.streakDate()), b.recallDate() == null ? null : Date.valueOf(b.recallDate()))
                 .update();
         return b;
     }
@@ -64,14 +67,17 @@ class NpcBonds implements NpcBondStore {
         Map<String, String> out = new LinkedHashMap<>();
         db.sql("SELECT * FROM npc_bonds WHERE player_id = ? ORDER BY npc_code").param(playerId)
                 .query((rs, i) -> Map.entry(rs.getString("npc_code"), row(rs, i)))
-                .list().forEach(e -> out.put(e.getKey(), e.getValue().stage(now)));
+                .list().forEach(e -> out.put(e.getKey(), e.getValue().stage(NpcBondStore.rule(e.getKey()), now)));
         return out;
     }
 
     private static Bond row(ResultSet rs, int i) throws SQLException {
         Date gain = rs.getDate("gain_date");
+        Date streak = rs.getDate("streak_date");
+        Date recall = rs.getDate("recall_date");
         return new Bond(rs.getInt("score"), rs.getInt("met_count"), rs.getTimestamp("last_met_at").toInstant(), rs.getLong("talk_day"),
                 gain == null ? null : gain.toLocalDate(), rs.getInt("gain_today"),
-                rs.getInt("together_count"));
+                rs.getInt("together_count"), rs.getInt("streak_days"), streak == null ? null : streak.toLocalDate(),
+                recall == null ? null : recall.toLocalDate());
     }
 }

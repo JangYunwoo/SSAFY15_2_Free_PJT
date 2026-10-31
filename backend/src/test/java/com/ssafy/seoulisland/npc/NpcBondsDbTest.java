@@ -71,6 +71,35 @@ class NpcBondsDbTest {
     }
 
     @Test
+    @DisplayName("6인방 10단계 (4번 작업 5단계): 하루 +30 · 연속 방문 · 기억 맞추기 칸 저장 · streak_days 음수 금지 · /bonds 는 4단계 이름")
+    void tenRuleInDb() {
+        UUID a = newMember().id();
+        bonds.record(a, "seoa", List.of("talk", "companion", "companion", "companion", "companion", "companion", "companion", "recall"), 1);
+        NpcBondStore.Bond b = bonds.load(a, "seoa");
+        java.time.LocalDate today = java.time.LocalDate.now(NpcBondStore.SEOUL);
+        assertThat(b.score()).as("하루 상한 30").isEqualTo(30);
+        assertThat(b.streakDays()).isEqualTo(1);
+        assertThat(b.streakDate()).isEqualTo(today);
+        assertThat(b.recallDate()).isEqualTo(today);
+        assertThat(bonds.stages(a)).containsEntry("seoa", "known"); // Lv3 → known
+
+        // 어제까지 이틀 연속 → 오늘 3일째 +3 (대화 +2 와 함께)
+        db.sql("UPDATE npc_bonds SET streak_days = 2, streak_date = ?, gain_today = 0, gain_date = ? WHERE player_id = ? AND npc_code = 'seoa'")
+                .params(java.sql.Date.valueOf(today.minusDays(1)), java.sql.Date.valueOf(today.minusDays(1)), a).update();
+        bonds.record(a, "seoa", List.of("talk", "recall"), 2);
+        b = bonds.load(a, "seoa");
+        assertThat(b.streakDays()).isEqualTo(3);
+        assertThat(b.score()).as("대화 2 + 연속 3, 기억 맞추기는 오늘 이미 받음").isEqualTo(35);
+
+        db.sql("UPDATE npc_bonds SET score = 200 WHERE player_id = ? AND npc_code = 'seoa'").param(a).update();
+        assertThat(bonds.stages(a)).containsEntry("seoa", "close"); // Lv7 → close
+        assertThat(bonds.load(newMember().id(), "seoa")).isEqualTo(NpcBondStore.Bond.NONE);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                db.sql("UPDATE npc_bonds SET streak_days = -1 WHERE player_id = ?").param(a).update())
+                .as("ck_npc_bonds_streak").isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
     @DisplayName("GET /api/v1/npcs/bonds: 손님 401 · 회원은 주민마다 단계 (처음엔 new) · 말을 걸면 대답에도 bond")
     void bondsApi() {
         ApiClient api = new ApiClient(port);
