@@ -237,10 +237,10 @@ class PropertyPostgresTest {
         friend.call("POST","/spaces/"+space+"/enter",null,position,200);
         try(var a=new HomeSocket(owner);var b=new HomeSocket(friend);var c=new HomeSocket(outsider);var d=new HomeSocket(new User())) {
             var move=Map.of("t","move","pl","space:"+space,"x",1,"z",1,"y",0,"a","idle","yaw",0);
-            b.send(move);
-            // ACK 대신 실제 서버 state에서 승인된 공간을 확인한다.
-            a.awaitSees(b.id,"space:"+space);
             a.send(move);
+            b.send(move);
+            // 같은 실내로 이동한 뒤 실제 서버 state에서 서로의 입장을 확인한다.
+            a.awaitSees(b.id,"space:"+space);
             b.awaitSees(a.id,"space:"+space);
             // 실내 주민은 같은 장소의 주민만 받는다 (거리 · 장소로 거르기, IslandAoi). 그래서 위조 결과는 다른 외부인 d 가 있는
             // 공용 "shop:home" 에서 확인한다: 입장/초대 없는 c 가 남의 공간 이름을 보내도 서버는 c 를 shop:home 에 둔다.
