@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,21 +66,37 @@ public class F1LapCheckService {
             Map.entry("yasmarina", 5.3));
     private static final Pattern PEER = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
+    /** 한 판 참가 피어 상한 (F1 그리드 22대). */
+    static final int MAX_ENTRIES = 22;
+
     private final JdbcClient db;
     private final TransactionTemplate tx;
+    private final F1RaceResultService results;
 
-    public F1LapCheckService(JdbcClient db, PlatformTransactionManager txManager) {
+    public F1LapCheckService(JdbcClient db, PlatformTransactionManager txManager, F1RaceResultService results) {
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
+        this.results = results;
     }
 
-    public record NewRace(String trackId) {
+    /**
+     * 판 만들기. laps 가 있으면 끝날 때 서버 결과를 낸다. hostPeerId · peers 를 주면 참가 피어 목록을 고정한다
+     * (방장 피어는 방장에게 묶이고, 다른 피어는 처음 SELF 보고한 회원에게 묶인다. 목록 밖 피어 보고는 거절).
+     */
+    public record NewRace(String trackId, Integer laps, String hostPeerId, List<String> peers) {
+        public NewRace(String trackId) {
+            this(trackId, null, null, null);
+        }
     }
 
     public record Race(UUID raceId, String trackId) {
     }
 
-    public record LapReport(String source, String peerId, String lapKey, BigDecimal lap) {
+    /** valid=false: 트랙 리밋 · 리셋으로 지워진 랩 (완주 판정에만 세고 최고 랩에는 안 씀). 없으면 true. */
+    public record LapReport(String source, String peerId, String lapKey, BigDecimal lap, Boolean valid) {
+        public LapReport(String source, String peerId, String lapKey, BigDecimal lap) {
+            this(source, peerId, lapKey, lap, null);
+        }
     }
 
     public record LapResult(boolean verified) {
@@ -110,13 +127,82 @@ public class F1LapCheckService {
     public Race createRace(UUID host, NewRace body) {
         String track = body == null ? null : body.trackId();
         if (minLap(track) == null) throw invalid("trackId", "없는 서킷입니다.");
+        Integer laps = body.laps();
+        if (laps != null && (laps < 1 || laps > 80)) throw invalid("laps", "1~80 입니다.");
+        List<String> peers = new ArrayList<>();
+        if (body.hostPeerId() != null) peers.add(body.hostPeerId());
+        if (body.peers() != null) for (String p : body.peers()) if (!peers.contains(p)) peers.add(p);
+        if (!peers.isEmpty() && body.hostPeerId() == null) throw invalid("hostPeerId", "참가 피어를 보내면 방장 피어도 필요합니다.");
+        if (peers.size() > MAX_ENTRIES) throw invalid("peers", MAX_ENTRIES + "명까지입니다.");
+        for (String p : peers) if (p == null || !PEER.matcher(p).matches()) throw invalid("peers", "올바르지 않은 피어입니다.");
         UUID id = UUID.randomUUID();
-        db.sql("INSERT INTO f1_races(id, host_player_id, track_id, created_at) VALUES (?, ?, ?, ?)")
-                .params(id, host, track, Instant.now().atOffset(ZoneOffset.UTC)).update();
-        return new Race(id, track);
+        return tx.execute(status -> {
+            db.sql("INSERT INTO f1_races(id, host_player_id, track_id, created_at, laps, fixed_entries) VALUES (?, ?, ?, ?, ?, ?)")
+                    .params(id, host, track, Instant.now().atOffset(ZoneOffset.UTC), laps, !peers.isEmpty()).update();
+            for (String p : peers)
+                db.sql("INSERT INTO f1_race_entries(race_id, peer_id, player_id) VALUES (?, ?, ?)")
+                        .params(id, p, p.equals(body.hostPeerId()) ? host : null).update();
+            return new Race(id, track);
+        });
     }
 
-    private record RaceRow(UUID host, String track, OffsetDateTime createdAt) {
+    private record RaceRow(UUID host, String track, OffsetDateTime createdAt, OffsetDateTime endedAt, boolean fixed) {
+    }
+
+    private RaceRow lockRace(UUID raceId) {
+        return db.sql("SELECT host_player_id, track_id, created_at, ended_at, fixed_entries FROM f1_races WHERE id=? FOR UPDATE").param(raceId)
+                .query((rs, i) -> new RaceRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class),
+                        rs.getObject(4, OffsetDateTime.class), rs.getBoolean(5)))
+                .optional().orElseThrow(() -> invalid("raceId", "없는 판입니다."));
+    }
+
+    /** 끝난 판은 끝난 뒤 CLOCK_SLACK 까지만 늦은 보고를 받는다 (그 뒤 결과가 굳음). */
+    private static boolean closed(RaceRow race, Instant now) {
+        if (Duration.between(race.createdAt().toInstant(), now).compareTo(RACE_TTL) > 0) return true;
+        return race.endedAt() != null
+                && now.isAfter(race.endedAt().toInstant().plusMillis(CLOCK_SLACK.movePointRight(3).longValue()));
+    }
+
+    /**
+     * 방장(혼자 판이면 본인)이 경기가 끝났다고 알림: 끝난 시각을 서버 시계로 한 번만 적고 결과를 정산한다.
+     * 다시 보내도 끝난 시각은 그대로, 결과도 같은 판 + 회원 한 줄씩 (멱등).
+     */
+    public List<F1RaceResultService.Result> finish(UUID me, UUID raceId) {
+        return tx.execute(status -> {
+            RaceRow race = lockRace(raceId);
+            if (!race.host().equals(me)) throw invalid("raceId", "방장만 판을 끝냅니다.");
+            if (race.endedAt() == null) {
+                if (Duration.between(race.createdAt().toInstant(), Instant.now()).compareTo(RACE_TTL) > 0) throw invalid("raceId", "끝난 판입니다.");
+                db.sql("UPDATE f1_races SET ended_at=? WHERE id=?")
+                        .params(Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC), raceId).update();
+            }
+            results.settle(raceId);
+            return results.results(raceId);
+        });
+    }
+
+    public List<F1RaceResultService.Result> results(UUID raceId) {
+        return results.results(raceId);
+    }
+
+    /**
+     * SELF 보고한 피어가 나(me)의 것인지. 처음 보고면 나에게 묶는다. 고정 목록 밖 피어 · 남의 피어 · 이미 다른 피어를 가진 회원은 거절.
+     */
+    private void claimPeer(UUID me, UUID raceId, RaceRow race, String peer) {
+        Optional<Optional<UUID>> entry = db.sql("SELECT player_id FROM f1_race_entries WHERE race_id=? AND peer_id=? FOR UPDATE")
+                .params(raceId, peer).query((rs, i) -> Optional.ofNullable(rs.getObject(1, UUID.class))).optional();
+        if (entry.isEmpty() && race.fixed()) throw invalid("peerId", "이 판 참가 피어가 아닙니다.");
+        Optional<UUID> owner = entry.flatMap(o -> o);
+        if (owner.isPresent()) {
+            if (!owner.get().equals(me)) throw invalid("peerId", "다른 사람의 피어입니다.");
+            return;
+        }
+        Optional<String> mine = db.sql("SELECT peer_id FROM f1_race_entries WHERE race_id=? AND player_id=?").params(raceId, me).query(String.class).optional();
+        if (mine.isPresent()) throw invalid("peerId", "이 판에서 이미 다른 피어로 달리고 있습니다.");
+        if (entry.isEmpty())
+            db.sql("INSERT INTO f1_race_entries(race_id, peer_id, player_id) VALUES (?, ?, ?)").params(raceId, peer, me).update();
+        else
+            db.sql("UPDATE f1_race_entries SET player_id=? WHERE race_id=? AND peer_id=?").params(me, raceId, peer).update();
     }
 
     private record LapRow(UUID id, UUID reporter, String lapKey, BigDecimal lap) {
@@ -129,31 +215,33 @@ public class F1LapCheckService {
         if (body.peerId() == null || !PEER.matcher(body.peerId()).matches()) throw invalid("peerId", "올바르지 않습니다.");
         if (body.lap() == null || body.lap().compareTo(F1GrandPrixService.MAX_LAP) > 0) throw invalid("lap", "올바르지 않습니다.");
         BigDecimal lap = body.lap().setScale(3, RoundingMode.HALF_UP);
+        boolean valid = body.valid() == null || body.valid();
         return tx.execute(status -> {
-            RaceRow race = db.sql("SELECT host_player_id, track_id, created_at FROM f1_races WHERE id=? FOR UPDATE").param(raceId)
-                    .query((rs, i) -> new RaceRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class)))
-                    .optional().orElseThrow(() -> invalid("raceId", "없는 판입니다."));
-            if (Duration.between(race.createdAt().toInstant(), Instant.now()).compareTo(RACE_TTL) > 0) throw invalid("raceId", "끝난 판입니다.");
+            RaceRow race = lockRace(raceId);
+            if (closed(race, Instant.now())) throw invalid("raceId", "끝난 판입니다.");
             checkMinLap(race.track(), lap);
             String lapKey = null;
             if ("HOST".equals(source)) {
                 if (!race.host().equals(me)) throw invalid("source", "방장만 HOST 로 보고합니다.");
+                if (race.fixed() && db.sql("SELECT count(*) FROM f1_race_entries WHERE race_id=? AND peer_id=?").params(raceId, body.peerId())
+                        .query(Integer.class).single() == 0) throw invalid("peerId", "이 판 참가 피어가 아닙니다.");
             } else {
                 lapKey = body.lapKey();
                 if (lapKey == null || !F1GrandPrixService.LAP_KEY.matcher(lapKey).matches() || !race.track().equals(trackOf(lapKey)))
                     throw invalid("lapKey", "이 판 서킷의 best:<차>:<서킷> 입니다.");
-                Optional<UUID> owner = db.sql("SELECT reporter_id FROM f1_race_laps WHERE race_id=? AND peer_id=? AND source='SELF' LIMIT 1")
-                        .params(raceId, body.peerId()).query(UUID.class).optional();
-                if (owner.isPresent() && !owner.get().equals(me)) throw invalid("peerId", "다른 사람의 피어입니다.");
+                claimPeer(me, raceId, race, body.peerId());
             }
             UUID id = UUID.randomUUID();
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
-            db.sql("INSERT INTO f1_race_laps(id, race_id, peer_id, source, reporter_id, lap_key, lap_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                    .params(id, raceId, body.peerId(), source, me, lapKey, lap, at).update();
+            db.sql("INSERT INTO f1_race_laps(id, race_id, peer_id, source, reporter_id, lap_key, lap_time, created_at, valid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                    .params(id, raceId, body.peerId(), source, me, lapKey, lap, at, "HOST".equals(source) || valid).update();
 
             // 방장 자기 랩 (혼자 달린 판 포함): 증인이 없으니 서버 시간으로 (카트 혼자 티켓과 같은 방식)
-            if ("SELF".equals(source) && race.host().equals(me))
-                return ownLap(me, raceId, race, id, lapKey, lap, Instant.now(), at);
+            if ("SELF".equals(source) && race.host().equals(me)) {
+                LapResult own = ownLap(me, raceId, race, id, valid ? lapKey : null, lap, Instant.now(), at);
+                if (own.verified() && race.endedAt() != null) results.settle(raceId);
+                return own;
+            }
 
             // 반대쪽 보고 중 아직 짝이 없고 오차 안에서 가장 가까운 것. 방장 자기 랩(SELF 보고자 = 방장)은 짝짓지 않는다.
             String other = "HOST".equals(source) ? "SELF" : "HOST";
@@ -167,7 +255,9 @@ public class F1LapCheckService {
             LapRow self = match.map(m -> "SELF".equals(other) ? m : new LapRow(id, me, body.lapKey(), lap)).orElse(null);
             if (self == null || self.reporter().equals(race.host())) return new LapResult(false);
             db.sql("UPDATE f1_race_laps SET verified=true WHERE id IN (?, ?)").params(id, match.get().id()).update();
-            saveVerifiedBest(self.reporter(), self.lapKey(), self.lap(), at);
+            boolean selfValid = db.sql("SELECT valid FROM f1_race_laps WHERE id=?").param(self.id()).query(Boolean.class).single();
+            if (selfValid) saveVerifiedBest(self.reporter(), self.lapKey(), self.lap(), at);
+            if (race.endedAt() != null) results.settle(raceId);
             log.info("f1 lap verified race={} peer={} player={} lap={}", raceId, body.peerId(), self.reporter(), self.lap());
             return new LapResult(true);
         });
@@ -188,7 +278,7 @@ public class F1LapCheckService {
             return new LapResult(false);
         }
         db.sql("UPDATE f1_race_laps SET verified=true WHERE id=?").param(id).update();
-        saveVerifiedBest(me, lapKey, lap, at);
+        if (lapKey != null) saveVerifiedBest(me, lapKey, lap, at); // 지워진 랩(valid=false)은 완주 판정에만
         log.info("f1 own lap verified race={} player={} lap={}", raceId, me, lap);
         return new LapResult(true);
     }
