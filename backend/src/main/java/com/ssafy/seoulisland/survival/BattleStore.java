@@ -12,7 +12,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class BattleStore {
     public record Start(UUID id,String ruleVersion) {}
-    public record Row(UUID playerId,int placement,int kills,long damage,double survived) {}
+    /** left = 경기 중에 나간 참가자 (공통 경험치 0) */
+    public record Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left) {
+        public Row(UUID playerId,int placement,int kills,long damage,double survived){this(playerId,placement,kills,damage,survived,false);}
+    }
     public record Result(UUID id,List<Row> rows) {
         public Result { rows=List.copyOf(rows); }
     }
@@ -26,7 +29,7 @@ public class BattleStore {
         synchronized(match){
             BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
             List<Row> rows=new ArrayList<>(match.players.size());
-            for(BattleMatch.Fighter p:match.players.values())rows.add(new Row(p.id,Math.max(1,p.placement),p.kills,Math.round(p.damage),p.survived));
+            for(BattleMatch.Fighter p:match.players.values())rows.add(new Row(p.id,Math.max(1,p.placement),p.kills,Math.round(p.damage),p.survived,p.left));
             return new Result(match.id,rows);
         }
     }
@@ -34,6 +37,9 @@ public class BattleStore {
     private final JsonMapper mapper;
     final UUID runId=UUID.randomUUID();
     public BattleStore(JdbcClient db,JsonMapper mapper){this.db=db;this.mapper=mapper;}
+    /** 공통 숙련 경험치 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp){this.gameXp=gameXp;}
     @Transactional
     public void abortPreviousRun(){
         db.sql("UPDATE battle_matches SET status='aborted',finished_at=now() WHERE status='playing' AND server_run_id<>:run").param("run",runId).update();
@@ -105,6 +111,7 @@ public class BattleStore {
         for(Row p:match.rows()){
             db.sql("INSERT INTO battle_results(match_id,player_id,placement,kills,damage,survived) VALUES(:m,:p,:rank,:kills,:damage,:time) ON CONFLICT DO NOTHING")
               .param("m",match.id()).param("p",p.playerId()).param("rank",p.placement()).param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).update();
+            if(gameXp!=null)gameXp.grant(BattleXp.award(match.id(),p,match.rows().size()));
         }
         db.sql("UPDATE battle_matches SET status='finished',finished_at=now() WHERE id=:id").param("id",match.id()).update();
     }
