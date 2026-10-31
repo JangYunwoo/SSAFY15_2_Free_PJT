@@ -43,14 +43,15 @@ class FinalePostgresTest {
     @MockitoBean LongGoalService longGoals;
     @MockitoBean ContentPassportService passport;
 
-    private boolean apartment, racing, businessGoal, passportDone, battle;
+    private boolean apartment, racing, games, businessGoal, passportDone, battle;
     private long businessProfit, worth;
 
     @BeforeEach
     void allMet() {
-        apartment = racing = businessGoal = passportDone = battle = true;
-        businessProfit = 5_000;
-        worth = 50_000;
+        apartment = racing = games = businessGoal = passportDone = battle = true;
+        // 순자산 · 사업 순이익은 금액 조건이 아니다 — 적자 · 마이너스여도 다른 조건을 채우면 자격이 된다
+        businessProfit = -500;
+        worth = -1_000;
         when(longGoals.of(any())).thenAnswer(inv -> goals());
         when(passport.get(any())).thenAnswer(inv -> new ContentPassportService.Passport("ACT5", "5막", false,
                 passportDone ? 17 : 16, 17, passportDone, List.of(), List.of(), null));
@@ -67,15 +68,16 @@ class FinalePostgresTest {
         assertThat(q.conditions()).hasSize(7);
 
         days(p, 14);
-        for (String code : List.of("PREMIUM_APARTMENT", "RACING_MASTERY", "BUSINESS", "PASSPORT", "BATTLE_ROYALE", "NET_WORTH")) {
+        assertThat(q.conditions()).extracting(FinaleService.Condition::code).doesNotContain("NET_WORTH");
+        for (String code : List.of("PREMIUM_APARTMENT", "RACING_MASTERY", "GAME_MASTERY", "BUSINESS", "PASSPORT", "BATTLE_ROYALE")) {
             allMet();
             switch (code) {
                 case "PREMIUM_APARTMENT" -> apartment = false;
                 case "RACING_MASTERY" -> racing = false;
-                case "BUSINESS" -> businessProfit = 2_999; // 정산 3회는 채웠지만 누적 순이익이 목표 미만
+                case "GAME_MASTERY" -> games = false;
+                case "BUSINESS" -> businessGoal = false; // 정산 3회 · 흑자 2회 미달
                 case "PASSPORT" -> passportDone = false;
                 case "BATTLE_ROYALE" -> battle = false;
-                case "NET_WORTH" -> worth = 29_999;
                 default -> { }
             }
             var failed = tx.execute(s -> finale.evaluate(p));
@@ -185,7 +187,10 @@ class FinalePostgresTest {
                 new LongGoalService.RacingMastery(racing ? 50 : 30, 50, 0, null, 0, racing),
                 new NetWorthService.NetWorth(worth, 0, 0, Map.of(), 0, worth),
                 new LongGoalService.BattleRoyale(battle ? 5 : 3, 5, battle ? 2 : 6, battle, battle),
-                new BusinessService.Summary("FISHERY", 3, 2, businessProfit, businessGoal));
+                new BusinessService.Summary("FISHERY", businessGoal ? 3 : 2, 2, businessProfit, businessGoal),
+                new LongGoalService.GameMasteries(games ? 2 : 1, 2, 50, List.of(
+                        new LongGoalService.GameLevel("fruit", "과일 받기", 50, 6_860, 6_860, true),
+                        new LongGoalService.GameLevel("stairs", "63빌딩 무한의 계단", games ? 50 : 49, 0, 6_860, games)), games));
     }
 
     private static List<String> blockers(FinaleService.Qualification q) {
