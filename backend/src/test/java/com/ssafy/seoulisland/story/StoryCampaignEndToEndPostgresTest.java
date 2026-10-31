@@ -68,16 +68,7 @@ class StoryCampaignEndToEndPostgresTest {
         assertThat(partial.qualified()).isFalse();
         assertThat(blockers(partial)).containsExactlyInAnyOrder("PREMIUM_APARTMENT", "RACING_MASTERY", "BATTLE_ROYALE");
 
-        UUID apartment = ownPremiumApartment(p);
-        try {
-            reachFreePlay(p);
-        } finally {
-            // 펜트하우스 매물은 몇 채뿐이라 같은 DB 를 쓰는 다른 테스트를 위해 돌려놓는다
-            jdbc.update("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?", apartment);
-        }
-    }
-
-    private void reachFreePlay(UUID p) {
+        ownPremiumApartment(p);
         tx.executeWithoutResult(s -> upkeep.settle(p, "upkeep-" + p, Instant.now()));
         jdbc.update("INSERT INTO player_game_xp(player_id,game_id,xp,plays) VALUES (?,'kart',?,600)",
                 p, GameMastery.xpForLevel(GameMastery.MAX_LEVEL));
@@ -134,18 +125,20 @@ class StoryCampaignEndToEndPostgresTest {
                 p, "FISHING", amount, amount, Timestamp.from(at));
     }
 
-    private UUID ownPremiumApartment(UUID p) {
-        UUID parcel = jdbc.queryForObject("""
-                SELECT pp.id FROM property_parcels pp
-                 WHERE pp.property_class='APARTMENT' AND pp.property_type='PENTHOUSE'
-                   AND NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id=pp.id AND pi.released_at IS NULL)
-                 ORDER BY random() LIMIT 1
-                """, UUID.class);
+    private void ownPremiumApartment(UUID p) {
+        // 펜트하우스 매물은 몇 채뿐이고 같은 DB 를 쓰는 다른 테스트가 차지할 수 있어, 이 테스트 전용 매물을 하나 복제해 쓴다
+        UUID parcel = UUID.randomUUID();
+        tx.executeWithoutResult(s -> {
+            jdbc.execute("CREATE TEMP TABLE e2e_parcel ON COMMIT DROP AS SELECT * FROM property_parcels "
+                    + "WHERE property_class='APARTMENT' AND property_type='PENTHOUSE' LIMIT 1");
+            jdbc.update("UPDATE e2e_parcel SET id=?,parcel_code=?,unit_label=?", parcel, "E2E-" + parcel.toString().substring(0, 8),
+                    "E2E-" + parcel.toString().substring(0, 8));
+            jdbc.update("INSERT INTO property_parcels SELECT * FROM e2e_parcel");
+        });
         UUID asset = UUID.randomUUID();
         jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'PROPERTY',?,'ACTIVE')", asset, p);
         jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES (?,?,?,1000,now())",
                 asset, parcel, "PENTHOUSE");
-        return asset;
     }
 
     private void practiceBattle(UUID p, int placement) {
