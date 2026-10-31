@@ -26,7 +26,7 @@ export function createRouletteWheelSession({ client, onState, onError, now = Dat
       if (heartbeat) heartbeatAt = now() + 5000;
       await refresh(owner, heartbeat);
     } catch (error) {
-      if (active && generation === owner) onError(error);
+      if (active && generation === owner) { heartbeatAt = 0; onError(error); }
     } finally {
       if (active && generation === owner) timer = schedule(() => void poll(owner), 750);
     }
@@ -55,11 +55,15 @@ export function createRouletteWheelSession({ client, onState, onError, now = Dat
       if (!active || pending) return null;
       const owner = generation, request = ++requestNo;
       pending = true;
-      const flight = kind === 'seat' ? client.seat(value)
-        : client.bet(received?.roundId, value, wheelBetKey(received?.roundId));
+      const flight = kind === 'seat' ? (async () => {
+        await client.presence();
+        if (!active || generation !== owner) return null;
+        return client.seat(value);
+      })() : client.bet(received?.roundId, value, wheelBetKey(received?.roundId));
       commandFlight = flight;
       try {
         const snapshot = await flight;
+        if (!snapshot) return null;
         publish(snapshot, request, owner);
         return active && generation === owner ? received : null;
       } finally { if (commandFlight === flight) commandFlight = null; pending = false; }

@@ -209,6 +209,92 @@ class RouletteWheelServiceTest {
         assertThat(wheel.state(me).get("chipBalance")).isEqualTo(10L);
     }
 
+    @Test void higher_uuid_newcomer_waits_for_lower_uuid_bettor_before_its_own_lock() throws Exception {
+        PlayerPrincipal first=player(20), second=player(20);
+        List<UUID> order=db.queryForList("SELECT id FROM players WHERE id IN (?,?) ORDER BY id",UUID.class,
+                first.playerId(),second.playerId());
+        PlayerPrincipal low=first.playerId().equals(order.getFirst())?first:second;
+        PlayerPrincipal high=low==first?second:first;
+        UUID round=sit(low,1);
+        wheel.bet(low,round,5L,"low-bet-"+UUID.randomUUID());
+        ageRound(round,22);
+        CountDownLatch lowLocked=new CountDownLatch(1), releaseLow=new CountDownLatch(1), actorReady=new CountDownLatch(1);
+        var actorPid=new java.util.concurrent.atomic.AtomicInteger();
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var hold=pool.submit(()->new org.springframework.transaction.support.TransactionTemplate(manager).execute(status->{
+                db.queryForObject("SELECT id FROM players WHERE id=? FOR UPDATE",UUID.class,low.playerId());
+                lowLocked.countDown();
+                try { releaseLow.await(10,TimeUnit.SECONDS); }
+                catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+                return null;
+            }));
+            assertThat(lowLocked.await(5,TimeUnit.SECONDS)).isTrue();
+            var presence=pool.submit(()->new org.springframework.transaction.support.TransactionTemplate(manager).execute(status->{
+                actorPid.set(db.queryForObject("SELECT pg_backend_pid()",Integer.class));
+                actorReady.countDown();
+                return wheel.presence(high);
+            }));
+            assertThat(actorReady.await(5,TimeUnit.SECONDS)).isTrue();
+            boolean waiting=false;
+            for(int attempt=0;attempt<100;attempt++) {
+                waiting=Boolean.TRUE.equals(db.queryForObject("SELECT wait_event_type='Lock' AND query LIKE '%players%FOR UPDATE%' FROM pg_stat_activity WHERE pid=?",Boolean.class,actorPid.get()));
+                if(waiting)break;
+                Thread.sleep(25);
+            }
+            assertThat(waiting).as("due settlement waits for lower UUID player").isTrue();
+            try {
+                new org.springframework.transaction.support.TransactionTemplate(manager).execute(status->
+                        db.queryForObject("SELECT id FROM players WHERE id=? FOR UPDATE NOWAIT",UUID.class,high.playerId()));
+            } finally { releaseLow.countDown(); }
+            presence.get(10,TimeUnit.SECONDS);
+            hold.get(10,TimeUnit.SECONDS);
+        }
+        assertThat(db.queryForObject("SELECT settled_at IS NOT NULL FROM casino_roulette_wheel_rounds WHERE id=?",Boolean.class,round)).isTrue();
+    }
+
+    @Test void lower_uuid_newcomer_locks_before_higher_uuid_bettor_settlement() throws Exception {
+        PlayerPrincipal first=player(20), second=player(20);
+        List<UUID> order=db.queryForList("SELECT id FROM players WHERE id IN (?,?) ORDER BY id",UUID.class,
+                first.playerId(),second.playerId());
+        PlayerPrincipal low=first.playerId().equals(order.getFirst())?first:second;
+        PlayerPrincipal high=low==first?second:first;
+        UUID round=sit(high,1);
+        wheel.bet(high,round,5L,"high-bet-"+UUID.randomUUID());
+        ageRound(round,22);
+        CountDownLatch lowLocked=new CountDownLatch(1), releaseLow=new CountDownLatch(1), actorReady=new CountDownLatch(1);
+        var actorPid=new java.util.concurrent.atomic.AtomicInteger();
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var hold=pool.submit(()->new org.springframework.transaction.support.TransactionTemplate(manager).execute(status->{
+                db.queryForObject("SELECT id FROM players WHERE id=? FOR UPDATE",UUID.class,low.playerId());
+                lowLocked.countDown();
+                try { releaseLow.await(10,TimeUnit.SECONDS); }
+                catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+                return null;
+            }));
+            assertThat(lowLocked.await(5,TimeUnit.SECONDS)).isTrue();
+            var presence=pool.submit(()->new org.springframework.transaction.support.TransactionTemplate(manager).execute(status->{
+                actorPid.set(db.queryForObject("SELECT pg_backend_pid()",Integer.class));
+                actorReady.countDown();
+                return wheel.presence(low);
+            }));
+            assertThat(actorReady.await(5,TimeUnit.SECONDS)).isTrue();
+            boolean waiting=false;
+            for(int attempt=0;attempt<100;attempt++) {
+                waiting=Boolean.TRUE.equals(db.queryForObject("SELECT wait_event_type='Lock' AND query LIKE '%players%FOR UPDATE%' FROM pg_stat_activity WHERE pid=?",Boolean.class,actorPid.get()));
+                if(waiting)break;
+                Thread.sleep(25);
+            }
+            assertThat(waiting).as("presence waits for lower newcomer before locking bettor").isTrue();
+            try {
+                new org.springframework.transaction.support.TransactionTemplate(manager).execute(status->
+                        db.queryForObject("SELECT id FROM players WHERE id=? FOR UPDATE NOWAIT",UUID.class,high.playerId()));
+            } finally { releaseLow.countDown(); }
+            presence.get(10,TimeUnit.SECONDS);
+            hold.get(10,TimeUnit.SECONDS);
+        }
+        assertThat(db.queryForObject("SELECT settled_at IS NOT NULL FROM casino_roulette_wheel_rounds WHERE id=?",Boolean.class,round)).isTrue();
+    }
+
     @Test void new_service_instance_recovers_persisted_spin_and_settles_departed_bettor_once() {
         PlayerPrincipal me=player(20);
         UUID round=sit(me,1);

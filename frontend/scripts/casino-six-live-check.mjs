@@ -111,7 +111,7 @@ async function key(code,keyName=code) { await send('Input.dispatchKeyEvent',{typ
 async function fill(selector,value) { await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`); await send('Input.insertText',{text:value}); }
 async function dismissGuides() {
   for(let pass=0;pass<8;pass++) {
-    const clicked=await evaluate(`(() => {const guide=document.querySelector('dialog.casino-tutorial[open] button[aria-label="튜토리얼 닫기"]');if(guide){guide.click();return true;}const story=document.querySelector('.main-story-celebration .btn.green');if(story&&!story.disabled){story.click();return true;}return false;})()`);
+    const clicked=await evaluate(`(() => {const guide=document.querySelector('dialog.casino-tutorial[open] button[aria-label="튜토리얼 닫기"]');if(guide){guide.click();return true;}const reunion=document.querySelector('.story-reunion-skip');if(reunion&&!reunion.disabled){reunion.click();return true;}const story=document.querySelector('.main-story-celebration .btn.green');if(story&&!story.disabled){story.click();return true;}return false;})()`);
     if(!clicked)break;
     await sleep(200);
   }

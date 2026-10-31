@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-@SpringBootTest(properties = {"app.casino.enabled=true", "app.casino.lounge.initial-grant=1000"})
+@SpringBootTest(properties = {"app.casino.enabled=true", "app.casino.lounge.initial-grant=1000", "app.casino.blackjack-tick-ms=3600000"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class BlackjackServiceTest {
@@ -367,6 +367,60 @@ class BlackjackServiceTest {
                 assertThat(blackjack.state(me).get("myWager")).isEqualTo(100L);
             } finally { releaseExchange.countDown(); }
         }
+    }
+
+    @Test void final_double_waits_for_lower_uuid_before_locking_higher_uuid_wallet() throws Exception {
+        PlayerPrincipal first = player(), second = player();
+        List<UUID> sorted = db.queryForList("SELECT id FROM players WHERE id IN (?,?) ORDER BY id", UUID.class,
+                first.playerId(), second.playerId());
+        PlayerPrincipal low = first.playerId().equals(sorted.getFirst()) ? first : second;
+        PlayerPrincipal high = low == first ? second : first;
+        UUID roomId = (UUID) blackjack.create(low, "잠금 순서 검증", null).get("roomId");
+        blackjack.join(high, roomId, null);
+        blackjack.action(low, "start", null, null);
+        blackjack.action(low, "bet", 100L, "low-bet-" + UUID.randomUUID());
+        blackjack.action(high, "bet", 100L, "high-bet-" + UUID.randomUUID());
+        blackjack.action(low, "deal", null, null);
+        UUID roundId = db.queryForObject("SELECT id FROM casino_blackjack_rounds WHERE room_id=? ORDER BY round_no DESC LIMIT 1", UUID.class, roomId);
+        db.update("UPDATE casino_blackjack_round_players SET cards='2,3',status='STAND' WHERE round_id=? AND player_id=?", roundId, low.playerId());
+        db.update("UPDATE casino_blackjack_round_players SET cards='4,5',status='PLAYING' WHERE round_id=? AND player_id=?", roundId, high.playerId());
+        db.update("UPDATE casino_blackjack_rounds SET phase='PLAYING',turn_player_id=?,dealer_cards='0,1',deck_cards='6,7,8,9',deadline_at=now()+interval '5 minutes' WHERE id=?", high.playerId(), roundId);
+        db.update("UPDATE casino_blackjack_rooms SET phase='PLAYING' WHERE id=?", roomId);
+
+        var lowLocked = new java.util.concurrent.CountDownLatch(1);
+        var releaseLow = new java.util.concurrent.CountDownLatch(1);
+        var actorReady = new java.util.concurrent.CountDownLatch(1);
+        var actorPid = new java.util.concurrent.atomic.AtomicInteger();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var hold = pool.submit(() -> new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status -> {
+                db.queryForObject("SELECT id FROM players WHERE id=? FOR UPDATE", UUID.class, low.playerId());
+                lowLocked.countDown();
+                try { releaseLow.await(10, java.util.concurrent.TimeUnit.SECONDS); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+                return null;
+            }));
+            assertThat(lowLocked.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var actor = pool.submit(() -> new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status -> {
+                actorPid.set(db.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                actorReady.countDown();
+                return blackjack.action(high, "double", null, "high-double-" + UUID.randomUUID());
+            }));
+            assertThat(actorReady.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            boolean waitingOnPlayer = false;
+            for (int attempt = 0; attempt < 100; attempt++) {
+                waitingOnPlayer = Boolean.TRUE.equals(db.queryForObject("SELECT wait_event_type='Lock' AND query LIKE '%players%FOR UPDATE%' FROM pg_stat_activity WHERE pid=?", Boolean.class, actorPid.get()));
+                if (waitingOnPlayer) break;
+                Thread.sleep(25);
+            }
+            assertThat(waitingOnPlayer).as("double waits for the lower UUID player lock").isTrue();
+            try {
+                new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status ->
+                        db.queryForObject("SELECT id FROM players WHERE id=? FOR UPDATE NOWAIT", UUID.class, high.playerId()));
+            } finally { releaseLow.countDown(); }
+            actor.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            hold.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='BLACKJACK_DOUBLE'", Long.class, high.playerId())).isEqualTo(1L);
     }
 
 }

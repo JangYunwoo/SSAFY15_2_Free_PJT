@@ -75,6 +75,11 @@ public class BlackjackService {
         db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
         if (currency == Currency.LOUNGE_CHIP) lockWallet(player);
     }
+    private void lockRoundFunds(UUID roundId, Currency currency) {
+        List<UUID> owners = db.sql("SELECT player_id FROM casino_blackjack_round_players WHERE round_id=? AND wager IS NOT NULL ORDER BY player_id")
+                .param(roundId).query(UUID.class).list();
+        for (UUID player : owners) lockFunds(player, currency);
+    }
     private long changeFunds(UUID player, UUID round, UUID operation, Currency currency, String reason, long delta) {
         if (currency == Currency.LOUNGE_CHIP) return changeChips(player, operation, reason, delta);
         long after = Math.addExact(balance(player, currency), delta);
@@ -483,7 +488,7 @@ public class BlackjackService {
             if (key == null || key.isBlank()) throw new ApiProblem(400, "INVALID_IDEMPOTENCY_KEY", "더블 요청 키가 필요해요.");
             long wager = number(p.get("wager"));
             Currency currency = currency(round);
-            lockFunds(player, currency);
+            lockRoundFunds(id(round, "id"), currency);
             operations.execute(player, "BLACKJACK_DOUBLE", key, id(round, "id") + ":" + wager, 200, operation -> {
                 long balance = balance(player, currency);
                 if (balance < wager) throw insufficient(currency, true);
@@ -527,6 +532,8 @@ public class BlackjackService {
         List<Integer> dealer = cards(round.get("dealer_cards"));
         List<Integer> deck = cards(round.get("deck_cards"));
         List<Map<String, Object>> participants = players(roundId).stream().filter(p -> p.get("wager") != null).toList();
+        Currency roundCurrency = currency(round);
+        lockRoundFunds(roundId, roundCurrency);
         boolean needsDealer = participants.stream().anyMatch(p -> !"FORFEIT".equals(p.get("status")) && BlackjackRules.value(cards(p.get("cards"))) <= 21
                 && !BlackjackRules.natural(cards(p.get("cards"))))
                 || bots(roundId).stream().anyMatch(bot -> BlackjackRules.value(cards(bot.get("cards"))) <= 21
@@ -539,8 +546,7 @@ public class BlackjackService {
             UUID player = id(p, "player_id");
             long wager = number(p.get("wager"));
             long payout = "FORFEIT".equals(p.get("status")) ? 0 : BlackjackRules.payout(cards(p.get("cards")), dealer, wager);
-            Currency currency = currency(round);
-            lockFunds(player, currency);
+            Currency currency = roundCurrency;
             operations.execute(player, "BLACKJACK_SETTLEMENT", "round:" + roundId, roundId.toString(), 200, operation -> {
                 long balance = balance(player, currency);
                 long after = Math.addExact(balance, payout);
@@ -574,7 +580,7 @@ public class BlackjackService {
     void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
 
     // DB 를 읽고 쓰는 판 진행이라 게임 tick 풀이 아니라 일반 작업 풀(taskScheduler)에서 돈다 (TickDbGuard 경고 원인, 1번 추가할 일 3)
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelayString = "${app.casino.blackjack-tick-ms:1000}")
     public void tick() {
         if (!enabled || (mainJobGate != null && !mainJobGate.enabled())) return; // DB 판 진행은 main 노드만 (1번 작업)
         List<UUID> due = db.sql("""

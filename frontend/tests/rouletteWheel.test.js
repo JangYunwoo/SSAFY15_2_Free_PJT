@@ -67,14 +67,14 @@ test('exit waits for a pending presence and reentry waits until its old leave co
 });
 test('a failed heartbeat reports the error and later polling recovers', async () => {
   let first = true; const f = fixture({ presence: async () => { if (first) { first = false; throw new Error('offline'); } return snapshot(); } });
-  f.session.start(); await flush(); assert.equal(f.errors[0].message, 'offline'); assert.equal(f.timers.size, 1); f.setTime(5000); await f.poll(); assert.equal(f.seen.length, 1); await f.session.stop();
+  f.session.start(); await flush(); assert.equal(f.errors[0].message, 'offline'); assert.equal(f.timers.size, 1); f.setTime(750); await f.poll(); assert.equal(f.seen.length, 1); await f.session.stop();
 });
 
 
 test('leaving waits for a pending seat mutation before removing casino presence', async () => {
   const seat = deferred(); const f = fixture({ seat: () => seat.promise });
   f.session.start(); await flush();
-  const command = f.session.command('seat', 2), stopped = f.session.stop();
+  const command = f.session.command('seat', 2); await flush(); const stopped = f.session.stop();
   await flush(); assert.equal(f.calls.includes('leave'), false);
   seat.resolve(snapshot({ mySeatNo: 2 }));
   assert.equal(await command, null); await stopped;
@@ -93,4 +93,39 @@ test('chip additions accumulate and reject totals beyond the wallet or server bo
   assert.equal(wheelWagerAfterAdding('400', 100, 1000, 500), 500);
   assert.equal(wheelWagerAfterAdding('401', 100, 1000, 500), null);
   assert.equal(wheelWagerAfterAdding(String(Number.MAX_SAFE_INTEGER), 10, Number.MAX_SAFE_INTEGER), null);
+});
+
+
+test('immediate seating renews presence after the first casino arrival request failed', async () => {
+  let attempts = 0, present = false;
+  const f = fixture({ presence: async () => {
+    if (++attempts === 1) throw new Error('arrival still pending');
+    present = true; return snapshot();
+  }, seat: async (seatNo) => { assert.ok(present); return snapshot({ mySeatNo: seatNo }); } });
+  f.session.start(); await flush();
+  assert.equal(f.errors.length, 1);
+  assert.equal((await f.session.command('seat', 3)).mySeatNo, 3);
+  assert.equal(attempts, 2);
+  await f.session.stop();
+});
+
+test('a failed presence renewal never sends a seat mutation', async () => {
+  let renew = false;
+  const f = fixture({ presence: async () => { if (renew) throw new Error('offline'); return snapshot(); } });
+  f.session.start(); await flush(); renew = true;
+  await assert.rejects(f.session.command('seat', 3), /offline/);
+  assert.equal(f.calls.some(call => Array.isArray(call) && call[0] === 'seat'), false);
+  assert.equal(f.session.busy, false);
+  await f.session.stop();
+});
+
+test('exit during a seat presence renewal prevents late seating and waits before leaving', async () => {
+  const renewal = deferred(); let renew = false;
+  const f = fixture({ presence: async () => renew ? renewal.promise : snapshot() });
+  f.session.start(); await flush(); renew = true;
+  const command = f.session.command('seat', 3), stopped = f.session.stop();
+  await flush(); assert.equal(f.calls.includes('leave'), false);
+  renewal.resolve(snapshot()); assert.equal(await command, null); await stopped;
+  assert.equal(f.calls.some(call => Array.isArray(call) && call[0] === 'seat'), false);
+  assert.equal(f.calls.at(-1), 'leave');
 });

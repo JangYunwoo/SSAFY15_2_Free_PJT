@@ -64,11 +64,21 @@ public class RouletteWheelService {
         Instant now = lock();
         db.sql("DELETE FROM casino_roulette_presence WHERE expires_at<=?").param(Timestamp.from(now)).update();
         boolean wasEmpty = occupants() == 0;
+        Round pending = latest();
+        if (pending != null && !now.isBefore(pending.result()) && pending.settled() == null) {
+            var owners = db.sql("""
+                    SELECT player_id FROM casino_roulette_wheel_bets WHERE round_id=?
+                    UNION SELECT CAST(? AS uuid) AS player_id
+                    ORDER BY player_id
+                    """).params(pending.id(), me.playerId()).query(UUID.class).list();
+            for (UUID player : owners) lockPlayer(player);
+        } else lockPlayer(me.playerId());
+        advance(now, wasEmpty);
         db.sql("""
                 INSERT INTO casino_roulette_presence(player_id,expires_at) VALUES(?,?)
                 ON CONFLICT(player_id) DO UPDATE SET expires_at=EXCLUDED.expires_at
                 """).params(me.playerId(), Timestamp.from(now.plusSeconds(15))).update();
-        advance(now, wasEmpty);
+        if (wasEmpty) advance(now, true);
         return view(me.playerId(), now);
     }
 
