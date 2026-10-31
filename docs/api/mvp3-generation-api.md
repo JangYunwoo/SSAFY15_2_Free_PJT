@@ -370,10 +370,14 @@ AI 실행은 요청 안에서 하지 않는다. 작업을 접수해 `202 Accepte
   "upload": {
     "model":     { "fileId": "...", "url": "presigned PUT", "method": "PUT", "requiredHeaders": {...} },
     "thumbnail": { "fileId": "...", "url": "presigned PUT", "method": "PUT", "requiredHeaders": {...} }
-  }
+  },
+  "profile": { "code": "VEHICLE", "kind": "VEHICLE", "outputKind": "GLB", "limitConfig": { ... }, "inputRules": { ... } }
 }
 ```
 
+- `profile` (8번 공통 프로필, `generation_profiles`): 종류별 규격. `limitConfig` 는 서버가 결과를 검사할 기준이다 —
+  프로필에 자기 `limit_config_json` 이 있으면 그것(물고기 등), 없으면 작업에 고정된 차량 템플릿 기준(차량, 예전과 같음).
+  차량이 아닌 작업(`IMAGE_TO_FISH` 등)은 `vehicleTemplate` 이 `null` 이다. 예전 worker 는 `profile` 을 무시해도 된다.
 - 대기열에서 가장 오래된 `QUEUED` 를 `FOR UPDATE SKIP LOCKED` 로 집는다. worker 를 여러 대로
   늘려도 **같은 작업이 두 곳에 가지 않는다**. 잠긴 행은 기다리지 않고 건너뛴다.
 - 집은 작업은 `PREPROCESSING` 이 되고 lease 세 컬럼이 한꺼번에 채워진다.

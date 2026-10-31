@@ -65,7 +65,16 @@ public final class WorkerDtos {
             ClaimedTemplate vehicleTemplate,
             ClaimedStyle styleProfile,
             List<ClaimedInput> inputs,
-            Map<String, UploadTicket> upload) {
+            Map<String, UploadTicket> upload,
+            ClaimedProfile profile) {
+    }
+
+    /**
+     * 작업의 생성 프로필 (8번 공통 플랫폼). 차량 작업도 들어 있지만 예전 worker 는 무시해도 된다.
+     *
+     * @param limitConfig 서버가 결과 GLB 를 검사할 기준 (프로필 기준, 없으면 차량 템플릿 기준)
+     */
+    public record ClaimedProfile(String code, String kind, String outputKind, Object limitConfig, Object inputRules) {
     }
 
     public record HeartbeatRequest(

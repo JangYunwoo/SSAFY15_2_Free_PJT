@@ -146,6 +146,8 @@ public class SaveService {
         // 1) 작업 잠금. 여기서부터 같은 작업에 대한 다른 저장 요청은 줄을 선다.
         GenerationJob job = jobs.findByIdForUpdate(jobId)
                 .filter(found -> found.getRequesterPlayer().getId().equals(playerId))
+                // 차량 작업만 차고에 저장한다. 운영자 미리 만들기(물고기 등)는 승인 흐름으로 간다.
+                .filter(found -> found.getJobType() == com.ssafy.seoulisland.generation.JobType.IMAGE_TO_VEHICLE)
                 .orElseThrow(ApiV1Exception::notFound);
         if (job.getStatus() != JobStatus.SUCCEEDED) {
             throw ApiV1Exception.detailed(ErrorCode.ARTIFACT_NOT_READY,

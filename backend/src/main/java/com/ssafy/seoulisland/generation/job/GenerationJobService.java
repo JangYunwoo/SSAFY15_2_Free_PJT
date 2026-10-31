@@ -240,12 +240,14 @@ public class GenerationJobService {
     @Transactional(readOnly = true)
     public Optional<JobDetailResponse> recoverable(UUID playerId) {
         Optional<GenerationJob> active = jobs
-                .findFirstByRequesterPlayerIdAndStatusInOrderByCreatedAtDesc(playerId, activeStatuses());
+                .findFirstByRequesterPlayerIdAndJobTypeAndStatusInOrderByCreatedAtDesc(
+                        playerId, MVP3_JOB_TYPE, activeStatuses());
         if (active.isPresent()) {
             return active.map(this::detail);
         }
         Instant now = Instant.now();
-        return jobs.findFirstByRequesterPlayerIdAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(playerId)
+        return jobs.findFirstByRequesterPlayerIdAndJobTypeAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(
+                        playerId, MVP3_JOB_TYPE)
                 .filter(job -> isRecoverableResult(job, now))
                 .map(this::detail);
     }
@@ -479,7 +481,7 @@ public class GenerationJobService {
      * 그 위반을 {@link #saveJob}·{@link #flushJob} 이 같은 429 로 바꿔 준다.
      */
     private void enforceActiveJobLimit(UUID playerId) {
-        long active = jobs.countByRequesterPlayerIdAndStatusIn(playerId, activeStatuses());
+        long active = jobs.countByRequesterPlayerIdAndJobTypeAndStatusIn(playerId, MVP3_JOB_TYPE, activeStatuses());
         if (active >= generation.maxActiveJobsPerPlayer()) {
             throw ApiV1Exception.detailed(ErrorCode.GENERATION_LIMIT_EXCEEDED,
                     "진행 중인 생성 작업이 끝난 뒤에 다시 요청해 주세요.",
@@ -490,7 +492,7 @@ public class GenerationJobService {
 
     private void enforceDailyLimit(UUID playerId) {
         Instant since = Instant.now().minus(1, ChronoUnit.DAYS);
-        long today = jobs.countByRequesterPlayerIdAndCreatedAtAfter(playerId, since);
+        long today = jobs.countByRequesterPlayerIdAndJobTypeAndCreatedAtAfter(playerId, MVP3_JOB_TYPE, since);
         if (today >= generation.dailyJobLimit()) {
             throw ApiV1Exception.detailed(ErrorCode.GENERATION_LIMIT_EXCEEDED,
                     "하루에 만들 수 있는 횟수를 모두 썼습니다.",
@@ -566,6 +568,8 @@ public class GenerationJobService {
     private GenerationJob requireOwnJobForUpdate(UUID playerId, UUID jobId) {
         return jobs.findByIdForUpdate(jobId)
                 .filter(found -> found.getRequesterPlayer().getId().equals(playerId))
+                // 운영자 미리 만들기(물고기 등)는 사용자 차고 API 로 건드리지 않는다
+                .filter(found -> found.getJobType() == MVP3_JOB_TYPE)
                 .orElseThrow(ApiV1Exception::notFound);
     }
 
