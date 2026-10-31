@@ -64,6 +64,13 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
     private final JdbcClient db;
     private final TransactionTemplate tx;
     private final DailyGameRewardCap rewardCap;
+    /** 공통 숙련 경험치 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp) {
+        this.gameXp = gameXp;
+    }
 
     public KartRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap) {
         this.json = json;
@@ -230,10 +237,11 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         }
         // 실제로 완주한 사람이 둘 이상일 때만 (상대가 나가거나 미완주면 혼자 달린 판 = 1등 보상 파밍 막기)
         boolean paid = "RANKED".equals(r.kind) && racers.stream().filter(p -> p.finished).count() >= 2;
+        long finishers = racers.stream().filter(p -> p.finished).count();
         for (KartRoomMatch.Racer p : racers) {
             long coins = paid && p.finished && p.rank >= 1 && p.rank <= 4 ? RANK_COINS[p.rank - 1] : 0;
             try {
-                tx.execute(status -> { record(r, p, coins); return null; });
+                tx.execute(status -> { record(r, p, coins, finishers); return null; });
             } catch (DuplicateKeyException e) {
                 log.info("kart room result already saved room={} player={}", r.id, p.id);
             } catch (RuntimeException e) {
@@ -242,7 +250,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         }
     }
 
-    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long rankCoins) {
+    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long rankCoins, long finishers) {
         Instant now = Instant.now();
         var at = now.atOffset(ZoneOffset.UTC);
         UUID op = UUID.randomUUID(), row = UUID.randomUUID();
@@ -260,6 +268,8 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
                 INSERT INTO kart_room_results(id, room_id, player_id, business_operation_id, kind, track_id, rank, finish_time, dnf, awarded_coins, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """).params(row, r.id, p.id, op, r.kind, r.trackId, p.rank, p.finished ? BigDecimal.valueOf(p.finishTime) : null, !p.finished, coins, at).update();
+        if (gameXp != null)
+            gameXp.grant(com.ssafy.seoulisland.kart.KartXp.room(r.id, p.id, p.finished, p.left, p.rank, finishers, p.finished ? p.finishTime : null));
         if (coins > 0) {
             long total = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
                     .params(coins, p.id).query(Long.class).single();

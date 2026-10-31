@@ -72,6 +72,13 @@ public class KartRaceService {
     private final JsonMapper json;
     private final TransactionTemplate tx;
     private final DailyGameRewardCap rewardCap;
+    /** 공통 숙련 경험치 (없으면 건너뜀 — new 로 만든 테스트) */
+    private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp) {
+        this.gameXp = gameXp;
+    }
 
     public KartRaceService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap) {
         this.db = db;
@@ -223,6 +230,8 @@ public class KartRaceService {
                     """).params(UUID.randomUUID(), playerId, reward, total, CoinReasonType.GAME_REWARD.name(), rowId,
                     operationId, CoinLegType.PRIMARY.name(), at).update();
         }
+        if (gameXp != null)
+            gameXp.grant(KartXp.timeTrial(req.raceId(), playerId, req.dnf(), newBestFinish, req.finishTime() == null ? null : req.finishTime().doubleValue()));
         db.sql("""
                 UPDATE business_operations SET status='COMMITTED', response_status=200,
                   response_body_json=CAST(? AS jsonb), completed_at=clock_timestamp() WHERE id=?
