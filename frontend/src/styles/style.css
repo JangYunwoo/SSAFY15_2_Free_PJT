@@ -619,6 +619,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .game-progress { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 8px; padding: 8px 14px; border-radius: 14px; background: rgba(255,250,240,.96); color: #2d251d; font-size: 14px; box-shadow: var(--shadow-md); }
 .game-progress b { font-size: 15px; }
 .game-progress-next { color: #8a5a12; font-weight: 700; }
+.game-progress-season { flex-basis: 100%; color: #5b4a2c; font-size: 13px; }
 .npc-onboarding { margin-top: 10px; padding: 12px 16px; border-radius: 16px; background: rgba(255,250,240,.98); color: #2d251d; box-shadow: var(--shadow-md); }
 .npc-onboarding-speech { margin: 0; color: #2d251d; font-size: 15px; font-weight: 700; line-height: 1.5; white-space: pre-line; }
 .npc-onboarding #dialogChoice { right: 12px; }

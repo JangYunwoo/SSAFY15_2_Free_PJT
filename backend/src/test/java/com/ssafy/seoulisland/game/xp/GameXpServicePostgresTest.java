@@ -84,6 +84,8 @@ class GameXpServicePostgresTest {
         assertThat(p.xp()).isEqualTo(15);
         assertThat(p.plays()).isEqualTo(1);
         assertThat(p.best()).isEqualTo(120);
+        assertThat(p.lastGrant().xp()).isEqualTo(15); // 결과 화면 "이번에 얻은 경험치" 근거
+        assertThat(p.lastGrant().outcome()).isEqualTo("COMPLETE");
     }
 
     @Test

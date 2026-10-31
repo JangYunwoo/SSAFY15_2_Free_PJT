@@ -95,7 +95,9 @@ import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
-import { progressLines, xpGameId } from './gameProgress.js';
+import { gameSeasonApi } from '../api/gameSeasonApi.js';
+import { progressLines, seasonLine, xpGameId } from './gameProgress.js';
+import { createProgressWatch } from './progressWatch.js';
 import { NpcPlay, PLAYABLE } from './npcPlay.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
@@ -1027,6 +1029,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'world') { stopNavigation(); cancelMapPick(); cancelHomePlacement(); }
     const prev = mode;
     mode = m;
+    if (m === 'world' && prev !== 'world') void progressWatch?.settle(); // 판 뒤 경험치 · 레벨 · 칭호 · 시즌 순위 변화 (3번 작업 6단계)
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
@@ -1549,10 +1552,27 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }).catch(() => {});
     }
   }
+  // 이번 시즌 (입구마다 다시 받지 않게 1분 보관)
+  let seasonCache = null;
+  function currentSeason() {
+    if (seasonCache && Date.now() - seasonCache.at < 60_000) return seasonCache.value;
+    const value = gameSeasonApi.current().catch((e) => { seasonCache = null; throw e; });
+    seasonCache = { at: Date.now(), value };
+    return value;
+  }
+  // var: setMode(함수 선언)가 초기화 중 먼저 불려도 TDZ 오류 없이 건너뛰게
+  var progressWatch = createProgressWatch({
+    progress: (id) => gameProgressApi.one(id),
+    season: () => { seasonCache = null; return currentSeason(); },
+    notify: (s) => { if (s.levelUp || s.newTitle) sfx.coin(); toast(s.lines.join(' · ')); },
+  });
   function loadGameProgress(d, game) {
     const id = xpGameId(game);
     if (!id) return;
-    gameProgressApi.one(id).then((p) => { if (dialog === d) { d.progress = progressLines(p); pushDialog(); } }).catch(() => {});
+    Promise.all([gameProgressApi.one(id), currentSeason().catch(() => null)]).then(([p, s]) => {
+      progressWatch.arm(id, p, s?.mine?.[id] || null);
+      if (dialog === d) { d.progress = { ...progressLines(p), season: seasonLine(s, id) }; pushDialog(); }
+    }).catch(() => { if (dialog === d) { d.progress = { head: '기록을 불러오지 못했어요', xp: '', next: '' }; pushDialog(); } });
   }
   // 대화 선택지 키: ← → 로 고르기 · 숫자로 바로 · Esc = 다음에. 미니 놀이 주인이 주민이면 [할래! · 이야기하기 · 다음에] (8단계)
   function choiceKeyDown(e) {

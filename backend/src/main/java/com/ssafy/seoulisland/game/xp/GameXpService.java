@@ -81,10 +81,18 @@ public class GameXpService {
     /**
      * {@code GET /api/v1/me/games/progress} 한 줄.
      *
-     * @param best 가장 높은 인정 점수 (점수가 없는 게임 · 기록 전이면 null)
+     * @param best      가장 높은 인정 점수 (점수가 없는 게임 · 기록 전이면 null)
+     * @param lastGrant 이 게임 마지막 경험치 지급 근거 (한 게임 조회에서만, 전체 목록 · 기록 전이면 null) — 결과 화면 "왜 이만큼"
      */
     public record GameProgress(String gameId, String title, int xp, int level, String tier, String tierLabel, int levelXp, Integer nextLevelXp,
-            int plays, int wins, Integer best, Milestone nextMilestone) {
+            int plays, int wins, Integer best, Milestone nextMilestone, LastGrant lastGrant) {
+        GameProgress with(LastGrant last) {
+            return new GameProgress(gameId, title, xp, level, tier, tierLabel, levelXp, nextLevelXp, plays, wins, best, nextMilestone, last);
+        }
+    }
+
+    /** 마지막 지급 한 줄: 받은 경험치 · 결과(WIN/COMPLETE/LOSS) · 줄어든 이유(time_cap · left 등, 없으면 null) · 시각 */
+    public record LastGrant(String id, int xp, String outcome, String reason, String at) {
     }
 
     private final JdbcClient db;
@@ -262,7 +270,11 @@ public class GameXpService {
         if (game == null) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "없는 게임이에요: " + gameId);
         Row row = db.sql("SELECT xp, plays, wins, best_score FROM player_game_xp WHERE player_id=? AND game_id=?").params(playerId, gameId)
                 .query((rs, i) -> new Row(rs.getInt(1), rs.getInt(2), rs.getInt(3), (Integer) rs.getObject(4))).optional().orElse(new Row(0, 0, 0, null));
-        return view(game, row, historicBests(playerId).get(gameId));
+        LastGrant last = db.sql("""
+                SELECT id, xp, outcome, reason, created_at FROM game_xp_grants WHERE player_id=? AND game_id=? ORDER BY created_at DESC, id LIMIT 1
+                """).params(playerId, gameId).query((rs, i) -> new LastGrant(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getString(4),
+                        rs.getObject(5, OffsetDateTime.class).toInstant().toString())).optional().orElse(null);
+        return view(game, row, historicBests(playerId).get(gameId)).with(last);
     }
 
     /** 경험치가 생기기 전 기록도 "내 기록"에 보이게: 미니게임 인정 점수 · 서바이벌 점수 최고. */
@@ -291,6 +303,6 @@ public class GameXpService {
         Milestone milestone = next == null ? null : new Milestone(next, GameMastery.xpForLevel(next), Math.max(0, GameMastery.xpForLevel(next) - row.xp()),
                 GameTitles.label(game.id(), next));
         return new GameProgress(game.id(), game.title(), row.xp(), level, tier.name(), tier.label(), GameMastery.xpForLevel(level),
-                level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1), row.plays(), row.wins(), best, milestone);
+                level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1), row.plays(), row.wins(), best, milestone, null);
     }
 }
