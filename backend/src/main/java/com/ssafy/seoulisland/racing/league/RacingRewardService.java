@@ -98,7 +98,16 @@ public class RacingRewardService {
                     ? "INSERT INTO customization_stock(player_id, item_code, quantity) VALUES (?, ?, 1) ON CONFLICT (player_id, item_code) DO UPDATE SET quantity = customization_stock.quantity + 1"
                     : "INSERT INTO customization_stock(player_id, item_code, quantity) VALUES (?, ?, 1) ON CONFLICT DO NOTHING").params(player, g.ref()).update();
             case "vehicle" -> {
-                grantRewardVehicle(player, g, operationId);
+                // F1 은 한 사람에 한 대: 운영자 F1 을 이미 받았으면 새 차를 만들지 않고 그 차를 이 보상(승급)에 잇는다
+                // (6번 작업 4장 — 관리자 지급과 다이아 승급이 겹쳐도 차고 F1 은 한 대)
+                UUID existing = VehicleModelService.REWARD_F1.equals(g.ref()) ? activeF1(player) : null;
+                if (existing == null) {
+                    grantRewardVehicle(player, g, operationId);
+                } else {
+                    db.sql("DELETE FROM racing_reward_vehicles WHERE owned_asset_id = ?").param(existing).update();
+                    db.sql("INSERT INTO racing_reward_vehicles(player_id, reward_code, owned_asset_id) VALUES (?, ?, ?)")
+                            .params(player, g.code(), existing).update();
+                }
             }
             default -> {
             }
@@ -189,6 +198,15 @@ public class RacingRewardService {
                                 WHERE a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status = 'ACTIVE'
                                   AND vi.model_code = ?)
                 """).params(player, VehicleModelService.REWARD_F1).query(Boolean.class).single();
+    }
+
+    /** 지금 쓸 수 있는 F1 지급 차량 하나 (먼저 받은 것), 없으면 null. */
+    private UUID activeF1(UUID player) {
+        return db.sql("""
+                SELECT a.id FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id = a.id
+                 WHERE a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status = 'ACTIVE' AND vi.model_code = ?
+                 ORDER BY a.created_at, a.id LIMIT 1 FOR UPDATE OF a
+                """).params(player, VehicleModelService.REWARD_F1).query(UUID.class).optional().orElse(null);
     }
 
     /** 관리자 콘솔 F1 켜기: 없으면 운영자 F1 한 대를 차고에 준다. 이미 있으면 false. 같은 트랜잭션에서 부른다. */
