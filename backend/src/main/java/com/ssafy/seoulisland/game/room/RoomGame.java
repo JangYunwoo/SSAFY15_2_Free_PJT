@@ -52,6 +52,14 @@ public interface RoomGame<R> {
     default void result(R room) {
     }
 
+    /**
+     * {@link #result} 를 불러야 하는 판인가 (끝났고 아직 저장 전). tick 스레드에서 잠금 없이 싸게 본다.
+     * true 일 때만 허브가 결과 실행기(DB 를 쓰는 별도 스레드)에서 {@link #result} 를 부른다 — tick 은 DB 를 기다리지 않는다 (1번 작업 4단계).
+     */
+    default boolean resultPending(R room) {
+        return false;
+    }
+
     /** 이 사람에게 보낼 최신 상태 (보내기 줄에서 덮어쓰기). null 이면 안 보냄 */
     Object snapshot(R room, UUID player, long now);
 

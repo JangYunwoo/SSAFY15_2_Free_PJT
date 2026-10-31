@@ -51,6 +51,15 @@
 
 운영 확인: `SELECT objid, pid FROM pg_locks WHERE locktype = 'advisory';` 작업이 도는 동안만 보인다.
 
+## 2-1. tick hot path 격리 (4단계)
+
+- 끝난 판 결과 저장 · 보상(DB)은 tick 스레드가 아니라 `RoomRuntime` 의 `room-results` 실행기(2 스레드)에서 돈다.
+  `RoomGame.resultPending` 이 true 인 판만 걸고, 걸려 있는 동안 같은 판을 다시 걸지 않는다. 실패하면 다음 tick 에 다시 (멱등 키 그대로).
+  종료 때 남은 결과 저장을 30초까지 기다린다 (배포 · 재시작 중 확정 결과 유실 방지). 배틀로얄은 원래 `battle-persistence` 실행기.
+- `TickDbGuard`: `game-tick-*` 스레드에서 DB 연결을 빌리면 `APP_REALTIME_TICK_DB_GUARD` 에 따라
+  `warn`(운영 기본: 로그 1분 1회 + 지표 `realtime.tick.db_access`) · `fail`(테스트 기본: 예외) · `off`.
+  운영 확인: `/actuator/metrics/realtime.tick.db_access` 가 0 이어야 한다.
+
 ## 3. 운영 이벤트 전달 (6단계)
 
 강퇴 · 게임 금지 · 채팅 금지 · 점검 · 공지는 **DB 가 정본**이고 노드마다 주기적으로 다시 읽는다 — 알림을 놓쳐도 최종 상태가 맞는다.

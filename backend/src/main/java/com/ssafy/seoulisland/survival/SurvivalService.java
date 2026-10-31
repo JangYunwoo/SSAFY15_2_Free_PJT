@@ -110,6 +110,7 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
         }
         @Override public void tick(SurvivalMatch r,long now){r.tick(now);}
         @Override public void result(SurvivalMatch r){settle(r);}
+        @Override public boolean resultPending(SurvivalMatch r){return results!=null&&!r.settled&&"finished".equals(r.phase)&&System.currentTimeMillis()>=r.resultRetryAt;}
         @Override public Object snapshot(SurvivalMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
         @Override public String closeReason(SurvivalMatch r,long now){return (r.phase.equals("finished")&&r.settled&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)||r.players.isEmpty()?"게임방이 종료됐어요":null;}
     }

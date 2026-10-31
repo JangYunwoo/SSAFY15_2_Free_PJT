@@ -212,6 +212,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
             }
         }
         @Override public void tick(KartRoomMatch r, long now) { r.tick(now); }
+        @Override public boolean resultPending(KartRoomMatch r) { return "finished".equals(r.phase) && !r.settled; }
         @Override public void result(KartRoomMatch r) { if ("finished".equals(r.phase) && !r.settled) settle(r); }
         @Override public Object snapshot(KartRoomMatch r, UUID player, long now) { return Map.of("t", "state", "room", r.view(player, now)); }
         @Override public String closeReason(KartRoomMatch r, long now) {
