@@ -17,6 +17,9 @@ export const walletApi = {
   // POST /api/v1/taxi-rides { destination, fare, x, z } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
   //  x, z: 내릴 자리 — 서버가 섬 위치(WebSocket)에서 거리로 요금을 다시 계산해 적게 내면 FARE_TOO_LOW. 내 부동산(parcelId)은 무료라 안 보냄
   //  냥이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
+  // POST /api/v1/cafe-orders { menu } + Idempotency-Key → 201 { operationId, menu, price, coinBalance } · 값은 서버가 정함 (남산 카페 커피 45냥)
+  //  냥이 모자라면 422 INSUFFICIENT_COIN { details: { price, coinBalance } }
+  orderCafe: (menu, key) => call('POST', '/cafe-orders', { menu }, key),
   rideTaxi: (destination, fare, key, parcelId, at, placeCode) => call('POST', '/taxi-rides', { destination, fare, ...(placeCode ? { placeCode } : {}), ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
 };
 
@@ -53,6 +56,7 @@ export const REASONS = {
   SHOP_PURCHASE: '상점에서 삼',
   VEHICLE_SAVE: '자동차 저장',
   TAXI_FARE: '택시비',
+  CAFE_PURCHASE: '카페 커피',
   PROPERTY_BUY: '집을 삼',
   PROPERTY_SELL: '집을 팖',
   MARKET_BUY: '거래소에서 삼',

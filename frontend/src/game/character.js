@@ -3835,7 +3835,7 @@ export class Avatar {
       armZ = 0.6;
       lean = -0.08;
     } else if (st.moving) {
-      this.phase += dt * (st.run ? 15 : 10);
+      this.phase += dt * (st.run ? 15 : 10) * (st.fast || 1); // fast: 커피 각성 (걷는 속도 배율만큼 발도 빠르게)
       const amp = st.run ? 0.95 : 0.7;
       legA = Math.sin(this.phase) * amp;
       armA = -Math.sin(this.phase) * amp * 0.85;

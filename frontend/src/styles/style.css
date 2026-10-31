@@ -1130,6 +1130,10 @@ button.lotto-ball:hover { opacity: 0.85; }
 #speedo { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 6px 16px; font-size: 16px; font-variant-numeric: tabular-nums; }
 #speedo b { font-size: 22px; font-weight: var(--weight); color: var(--accent); min-width: 2.2em; text-align: right; display: inline-block; }
 #speedo small { font-size: 12px; color: var(--sub); }
+/* ☕ 남산 카페 커피 각성 (CoffeeBadge) · 화면 위 가운데 (아래는 E 상호작용 알약 · 속도계 자리) */
+#coffeeBuff { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 5px 14px; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#coffeeBuff b { color: var(--accent); }
+#coffeeBuff small { font-size: 12px; color: var(--sub); }
 /* 🚗 친구 차 같이 타기 (CarRidePanel) */
 .car-ride { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
 .car-ride > * { pointer-events: auto; }

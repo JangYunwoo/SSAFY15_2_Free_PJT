@@ -207,6 +207,29 @@ class MvpPostgresTest {
         new Browser().call("POST","/taxi-rides","anon",ride,401);
     }
 
+    @Test void cafe_coffee_debits_the_server_price_once() throws Exception {
+        User u=new User();
+        db.sql("UPDATE players SET coin_balance=40 WHERE id=?").param(u.player).update();
+        var coffee=Map.of("menu","americano");
+        assertThat(u.write("/cafe-orders","poor",coffee,422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
+        db.sql("UPDATE players SET coin_balance=100 WHERE id=?").param(u.player).update();
+        var first=u.write("/cafe-orders","cup-1",coffee,201);
+        assertThat(first.path("price").asLong()).isEqualTo(45);
+        assertThat(first.path("coinBalance").asLong()).isEqualTo(55);
+        assertThat(u.write("/cafe-orders","cup-1",coffee,201)).isEqualTo(first);
+        assertThat(u.write("/cafe-orders","latte",Map.of("menu","latte"),400).path("code").asText()).isEqualTo("UNKNOWN_MENU");
+        u.write("/cafe-orders","extra",Map.of("menu","americano","price",1),400);
+        u.write("/cafe-orders",null,coffee,400);
+        u.write("/cafe-orders","cup-2",coffee,201);
+        assertThat(u.write("/cafe-orders","cup-3",coffee,422).path("details").path("coinBalance").asLong()).isEqualTo(10);
+        assertThat(u.balance()).isEqualTo(10);
+        var history=u.call("GET","/me/coin-transactions",null,null,200).path("items");
+        assertThat(history.size()).isEqualTo(2);
+        assertThat(history.get(0).path("reasonType").asText()).isEqualTo("CAFE_PURCHASE");
+        assertThat(history.get(0).path("amount").asLong()).isEqualTo(-45);
+        new Browser().call("POST","/cafe-orders","anon",coffee,401);
+    }
+
     @Test void collection_replay_duplicate_throttle_and_owner_isolation() throws Exception {
         User u=new User(); User other=new User(); UUID run=u.accept();
         var body=Map.of("questRunId",run);

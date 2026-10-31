@@ -6,6 +6,7 @@
 import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
 import { walletApi } from '../api/walletApi.js';
+import { COFFEE_MENU, COFFEE_PRICE } from './coffeeBuff.js';
 import { call, newKey } from '../api/v1.js';
 import { gameApi } from '../api/gameApi.js';
 import { MinigameTickets } from './minigameTickets.js';
@@ -275,6 +276,29 @@ export class Save {
         return { ok: false, message: '냥이 모자라요' };
       }
       return { ok: false, message: e.message || '택시를 부르지 못했어요' };
+    }
+  }
+
+  // 남산 카페 커피 (coffeeBuff.js) → { ok } 또는 { ok:false, message }
+  //  회원은 서버 원장에서 값(서버가 정함)이 빠지고 남은 냥을 받아 옴. 응답을 못 받은 주문은 다음 주문 때 같은 키로 다시 보내 두 번 빠지지 않게
+  async buyCoffee() {
+    if (!this.member) return (await this.spend(COFFEE_PRICE)) ? { ok: true } : { ok: false, message: '냥이 모자라요' };
+    if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
+    const owner = this.owner;
+    if (this.cafePending?.owner !== owner) this.cafePending = { owner, key: newKey() };
+    try {
+      const r = await walletApi.orderCafe(COFFEE_MENU, this.cafePending.key);
+      this.cafePending = null;
+      if (owner !== this.owner) return { ok: false };
+      this.setCoins(r.coinBalance);
+      return { ok: true };
+    } catch (e) {
+      if (e.status) this.cafePending = null; // 서버가 답한 거절은 다시 보내도 같음
+      if (e.code === 'INSUFFICIENT_COIN') {
+        if (owner === this.owner) this.setCoins(e.details?.coinBalance);
+        return { ok: false, message: '냥이 모자라요' };
+      }
+      return { ok: false, message: e.message || '커피를 사지 못했어요' };
     }
   }
 
