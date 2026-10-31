@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  *   <li>기록형 (시즌 최고 점수 하나): 섬 미니게임 minigame_runs ACCEPTED (옛 LEGACY · 거절 제외),
  *       서바이벌 survival_runs ranked 판의 eligible 참가자 (혼자 = survival, 협동 = survivalcoop).</li>
  *   <li>누적형 (시즌 동안 인정 경험치 합): {@link #CUMULATIVE} — 카트(서버 판정 레이스 · 방), 오리배(완주 · 순위),
- *       배틀로얄(순위 · 처치 · 생존 · 참가자 수), 협동 건설(개인 기여). 각 게임의 경험치 규칙이 이미 그 게임 특성을 담고,
+ *       배틀로얄(순위 · 처치 · 생존 · 참가자 수), 협동 건설(개인 기여), F1(서버 인정 완주 순위, 레이싱 리그 · 카트와 따로). 각 게임의 경험치 규칙이 이미 그 게임 특성을 담고,
  *       이탈 · 잠수 · 재전송은 0 이라 시즌 점수에도 안 들어간다. 레이싱 RP · 승급 · 강등(6주 리그)은 따로 그대로다.</li>
  *   <li>3:3 축구 방 경기({@link #SOCCER_MATCH}): soccer_match_results.season_score 합 — 서버가 끝낸 경기의 정상 참가(승 · 무 · 패)만,
  *       이탈(LEFT) · 잠수(INACTIVE) 는 0 이라 빠진다. 축구 미니게임(soccer, 기록형)과 다른 시즌 id.</li>
@@ -39,7 +39,7 @@ public class GameSeasonStandings {
     }
 
     /** 시즌 점수 = 시즌 동안 인정 경험치 합 (기록 점수가 없는 게임) */
-    public static final List<String> CUMULATIVE = List.of("kart", "duckboat", "battleroyale", "coopbuild", "soccer_match");
+    public static final List<String> CUMULATIVE = List.of("kart", "duckboat", "battleroyale", "coopbuild", "f1", "soccer_match");
 
     /** 3:3 축구 방 경기 시즌 id — 같은 {@code soccer} 미니게임(기록형)과 섞지 않으려고 따로 센다 (3번 작업 추가할일 3장) */
     public static final String SOCCER_MATCH = "soccer_match";
@@ -65,7 +65,7 @@ public class GameSeasonStandings {
             ), grants AS (
                 SELECT g.game_id, g.player_id, g.xp AS score, g.created_at AS at, g.source_id AS ref
                   FROM game_xp_grants g
-                 WHERE g.game_id IN ('kart', 'duckboat', 'battleroyale', 'coopbuild') AND g.xp > 0 AND g.source_type <> 'ADMIN'
+                 WHERE g.game_id IN ('kart', 'duckboat', 'battleroyale', 'coopbuild', 'f1') AND g.xp > 0 AND g.source_type <> 'ADMIN'
                    AND g.created_at >= :start AND g.created_at < :end
                 UNION ALL
                 SELECT 'soccer_match', m.player_id, m.season_score, m.created_at, m.match_id::text

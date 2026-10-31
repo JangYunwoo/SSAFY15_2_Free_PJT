@@ -41,7 +41,8 @@ public final class GameTitles {
             Map.entry("coopbuild", List.of("현장 막내", "든든한 반장", "서울아레나 현장소장")),
             Map.entry("survival", List.of("생존자", "베테랑 생존자", "최후의 1인")),
             Map.entry("survivalcoop", List.of("협동 신입", "든든한 동료", "최강 수비대")),
-            Map.entry("battleroyale", List.of("배틀 신병", "전장의 사냥꾼", "최후의 승자")));
+            Map.entry("battleroyale", List.of("배틀 신병", "전장의 사냥꾼", "최후의 승자")),
+            Map.entry("f1", List.of("F1 루키", "포디움 단골", "그랑프리 챔피언")));
 
     /** 게임 id → 시즌 칭호 문구 (메인스토리.MD "시즌 칭호 예시"). 없으면 "시즌 {게임 이름} 챔피언". */
     private static final Map<String, String> SEASON_LABELS = Map.ofEntries(
@@ -54,7 +55,8 @@ public final class GameTitles {
             Map.entry("kart", "시즌 카트 챔피언"),
             Map.entry("survival", "시즌 최후의 생존자"),
             Map.entry("survivalcoop", "시즌 최고 기여자"),
-            Map.entry("battleroyale", "시즌 배틀로얄 챔피언"));
+            Map.entry("battleroyale", "시즌 배틀로얄 챔피언"),
+            Map.entry("f1", "시즌 F1 월드 챔피언"));
 
     private GameTitles() {
     }

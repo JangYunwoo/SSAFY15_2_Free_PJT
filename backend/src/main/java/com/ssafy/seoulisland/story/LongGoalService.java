@@ -69,11 +69,11 @@ public class LongGoalService {
                 business.summary(playerId), gameMasteries(playerId));
     }
 
-    /** 최고 숙련을 요구하는 게임 (설정 순서 · 비우면 GameCatalog 순서에서 kart 제외). 모르는 id 는 건너뛴다. */
+    /** 최고 숙련을 요구하는 게임 (설정 순서 · 비우면 GameCatalog 순서에서 kart · f1 제외 — 레이싱은 따로). 모르는 id 는 건너뛴다. */
     List<String> masteryGames() {
         List<String> configured = finale.masteryGames() == null ? List.of() : finale.masteryGames();
         if (configured.isEmpty())
-            return GameCatalog.all().keySet().stream().filter(id -> !GameXpService.RACING_GAME.equals(id)).toList();
+            return GameCatalog.all().keySet().stream().filter(id -> !GameXpService.RACING_GAME.equals(id) && !"f1".equals(id)).toList();
         return configured.stream().filter(GameCatalog.all()::containsKey).distinct().toList();
     }
 

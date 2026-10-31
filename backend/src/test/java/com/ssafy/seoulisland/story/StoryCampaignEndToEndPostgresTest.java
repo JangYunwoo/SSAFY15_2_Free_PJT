@@ -68,7 +68,7 @@ class StoryCampaignEndToEndPostgresTest {
         var partial = tx.execute(s -> finale.evaluate(p));
         assertThat(partial.qualified()).isFalse();
         assertThat(blockers(partial)).containsExactlyInAnyOrder("PREMIUM_APARTMENT", "RACING_MASTERY", "GAME_MASTERY", "BATTLE_ROYALE");
-        assertThat(partial.masteries()).hasSize(GameCatalog.all().size() - 1).noneMatch(g -> g.gameId().equals("kart"));
+        assertThat(partial.masteries()).hasSize(GameCatalog.all().size() - 2).noneMatch(g -> g.gameId().equals("kart") || g.gameId().equals("f1"));
 
         ownPremiumApartment(p);
         tx.executeWithoutResult(s -> upkeep.settle(p, "upkeep-" + p, Instant.now()));

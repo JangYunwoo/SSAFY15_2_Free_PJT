@@ -14,7 +14,7 @@
 | 일반 레이싱 (리그·방) | kart | `RacingLeagueService` / `RacingRoomService` → `RacingXpService.award` | raceId | 완주/DNF | 순위 | 서버 기록 | RP | — | 봇 자리 | ✅ | UNIQUE | ✅ |
 | 카트 타임트라이얼 | kart | `KartRaceService.submitInTx` | 티켓 race id | dnf | 순위(클라이언트 AI) | 서버 시계로 제한 | 기록·랩 | — | 클라이언트 AI | ✅ | UNIQUE(player, race) + BO | ✅ `KartXp.timeTrial` (AI 순위 미신뢰) |
 | 카트 멀티 방 | kart | `KartRoomService.settle` → `record` | room id + player | finished/dnf/left | 순위 | 서버 측정 | 기록 | — | 없음 | RANKED 만 | 메모리 settled + UNIQUE(room, player) | ✅ `KartXp.room` 순위 · 이탈 0 · 혼자 절반 |
-| F1 | (없음) | 브라우저 전용 (`F1GrandPrixService.saveSeason`) | 없음 | 없음 | 클라이언트 | 없음 | 랩(검증 랩만 신뢰) | — | — | — | — | 🎯 서버 판정 전까지 공통 경험치 미연동 (원칙 4·5) |
+| F1 | f1 | `F1LapCheckService.finish` → `F1RaceResultService.settle` → 정기 작업 `F1RaceXp.grantSettled` (끝난 뒤 10초 굳은 판만) | raceId (`f1_races.id`) | finished (미완주 · 이탈 = 0 `dnf`) | 서버 재순위 (검증 랩 합) | 서버 시계 (출발 → 끝) | 랩 합 · 검증 랩 | — | AI 상대 순위 미신뢰 (완주자 1명이면 절반) | F1 포인트 · 보상은 6번 쪽 | UNIQUE(source_type, source_id, player) + f1_race_results UNIQUE(race, player) | ✅ `F1RaceXp` 순위 경험치 · 시즌 `f1` |
 | 오리배 | duckboat | `DuckboatResults.record` | room id | 완주/미완주 | 순위 | 서버 | 기록 | — | bot 열 | ✅ | UNIQUE(room, player) | ✅ |
 | 축구 3:3 | soccer | `SoccerMatch.tick` (종료) | match id (메모리) | left | 팀 점수 | 서버 | 골·태클 | 골·태클 | AI 빈자리 | 없음 | soccer_match_results PK | ✅ `SoccerResults` 승무패 · 골 · 태클, 이탈/잠수 0 · 시즌 `soccer_match` |
 | 서바이벌 | survival | `SurvivalResults.settle` | run id | eligible | — | active 초 | 점수 | 피해·부활 | — | ✅ | ON CONFLICT | ✅ |
@@ -33,10 +33,10 @@
 | 방식 | 게임 | 시즌 점수 |
 |---|---|---|
 | 기록형 | 섬 미니게임 전체 (낚시 · 축구 미니게임 포함), 서바이벌, 협동 생존 | 시즌 최고 점수 |
-| 누적형 (`GameSeasonStandings.CUMULATIVE`) | kart, duckboat, battleroyale, coopbuild | 시즌 인정 경험치 합 (이탈 · 잠수 · 재전송 0 제외, 관리자 조정 제외) |
+| 누적형 (`GameSeasonStandings.CUMULATIVE`) | kart, duckboat, battleroyale, coopbuild, f1 | 시즌 인정 경험치 합 (이탈 · 잠수 · 재전송 0 제외, 관리자 조정 제외) |
 | 누적형 · 축구 방 경기 (`soccer_match`) | 3:3 축구 방 (미니게임 `soccer` 와 다른 시즌 id) | `soccer_match_results.season_score` 합 — 정상 참가(승 30 · 무 10 · 패 5 + 골 10 + 태클 2)만, 이탈(LEFT) · 잠수(INACTIVE) 0 |
 
 - 동점: 점수 → 먼저 달성 → 서버 결과 ID. 레이싱 RP · 6주 리그는 따로.
 - 3:3 축구 방 경기는 시즌 id `soccer_match` 로 따로 센다 (2026-10-31). 같은 게임 id 의 축구 미니게임(기록형 `soccer`)과 섞지 않는다. 시즌 칭호: 1위 "S{n} 시즌 3:3 축구 챔피언", 상위 10% "S{n} 3:3 축구 경기 상위 10%". 시즌 랭킹 `GET /api/v1/games/seasons/current/soccer_match/rankings`.
 - 소급: 필요 없음 — 시즌 순위는 `soccer_match_results` 를 바로 읽으므로 이번 시즌 기존 경기는 자동으로 들어가고, 이미 정산이 끝난 지난 시즌은 다시 열지 않는다 (기본안).
-- F1 은 서버 판정 결과가 없어 경험치 · 시즌 모두 미연동 (원칙 4 · 5).
+- F1 은 서버 인정 결과(`f1_race_results`)로만 경험치 · 시즌이 쌓인다 (2026-10-31). 시즌 id `f1` 은 레이싱 리그(RP · 6주) · 카트 시즌과 섞지 않는 따로 시즌 (기본안). 배포 전 판 · 6시간 넘게 지난 판은 자동 소급하지 않는다.

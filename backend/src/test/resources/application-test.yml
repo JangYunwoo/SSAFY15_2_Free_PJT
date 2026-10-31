@@ -55,6 +55,9 @@ app:
   game:
     season-job:
       enabled: false
+    # F1 경험치 정기 작업도 테스트가 직접 부른다
+    f1-xp-job:
+      enabled: false
   # 옛 카트 기록 쓰기(운영은 꺼짐 · 410)를 기존 카트 · 랭킹 · 시즌 테스트가 그대로 쓰도록 켠다
   kart:
     legacy-writes: true
