@@ -12,6 +12,8 @@ export const fishingApi = {
   boat: () => call('GET', '/fishing/boat'),
   startBoatTrip: (boatType, zone, key = newKey()) => call('POST', '/fishing/boat/trips', { boatType, zone }, key),
   endBoatTrip: () => call('POST', '/fishing/boat/trips/current/end', null, newKey()),
+  // 관리자가 승인한 물고기 3D (8번 생성 플랫폼). 승인본이 없는 어종은 목록에 없음
+  fishModels: () => call('GET', '/fish-models'),
   sell: (fishId, key = newKey()) => call('POST', `/fishing/catches/${encodeURIComponent(fishId)}/sell`, null, key),
   sellAll: (key = newKey()) => call('POST', '/fishing/catches/sell-all', null, key),
 };

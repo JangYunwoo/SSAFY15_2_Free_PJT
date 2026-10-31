@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { fishSilhouette } from '../fishdex/fishSilhouette.js';
+import { fishModelFor, fishModelUrl, isMobileView, loadFishModels } from '../fishdex/fishModels.js';
 import {
   ACCESS_LABEL, GRADES, GRADE_COLOR, GRADE_LABEL, SIZE_LABEL, SORTS, WATER_LABEL,
   cardTitle, filterSpecies, hintText, rate, sortSpecies,
@@ -11,6 +12,9 @@ import {
 // 🐟 폰 물고기 도감 앱 (회원만, 서버 /api/v1/fishing/collection)
 //  직접 낚아 올린 물고기만 등록된다. 미획득은 실루엣 + 힌트 (이름 · 3D 비노출).
 //  2D 는 저장소 안에서 코드로 그린 단순 실루엣 (fishSilhouette.js) — 최종 그림은 아직 없음.
+
+// 3D 는 상세를 열 때만 불러온다 (three · GLTFLoader 묶음을 목록에서 받지 않게)
+const FishModelView = lazy(() => import('./FishModelView.jsx'));
 
 const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요'
   : e?.code === 'FISH_COLLECTION_OFF' ? '물고기 도감이 잠시 꺼져 있어요' : e?.message || '잠시 뒤에 다시 해 주세요');
@@ -153,6 +157,7 @@ export function FishDetail({ code, zones, onBack }) {
     <div className="fishdex-detail">
       {back}
       <FishPicture species={d} size="big" />
+      <Fish3D code={d.code} name={d.name} />
       <h3>{d.name} <span className="fishdex-grade" style={{ background: GRADE_COLOR[d.grade] }}>{d.grade} {GRADE_LABEL[d.grade]}</span></h3>
       {d.sci && <p className="fishdex-sci"><i>{d.sci}</i></p>}
       {d.traits && <p>{d.traits}</p>}
@@ -172,5 +177,26 @@ export function FishDetail({ code, zones, onBack }) {
       </dl>
       {d.sources?.length > 0 && <p className="phone-hint">사실 자료 출처: {d.sources.join(' · ')} (확인 필요)</p>}
     </div>
+  );
+}
+
+/** 승인된 3D 가 있으면 지연 로드해 보여 주고, 없거나 못 불러오면 2D 그대로 (미획득 상세에서는 부르지 않음) */
+export function Fish3D({ code, name, models = loadFishModels, mobile = isMobileView() }) {
+  const [model, setModel] = useState(undefined);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setFailed(false);
+    models().then((list) => { if (alive) setModel(fishModelFor(list, code)); }).catch(() => { if (alive) setModel(null); });
+    return () => { alive = false; };
+  }, [code, models]);
+  const onFail = useCallback(() => setFailed(true), []);
+  if (model === undefined) return null;
+  const url = fishModelUrl(model, { mobile });
+  if (!url || failed) return <p className="phone-hint">🧊 3D 모델은 아직 준비 중이에요 · 2D 그림으로 보여 줘요</p>;
+  return (
+    <Suspense fallback={<p className="phone-hint">3D 불러오는 중…</p>}>
+      <FishModelView url={url} name={name} mobile={mobile} onFail={onFail} />
+    </Suspense>
   );
 }
