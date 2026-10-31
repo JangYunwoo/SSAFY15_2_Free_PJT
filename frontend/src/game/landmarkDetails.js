@@ -237,6 +237,12 @@ export function gangnamTower({ M, add }) {
   for (let y = 1.0; y < 8; y += 1.0) M.box(2.24, 0.05, 2.24, '#5c86ad', 0, y, -0.2);
   for (const t of [-0.75, -0.25, 0.25, 0.75]) for (const [ax, az] of [[0, 0.91], [0, -1.31]]) M.box(0.05, 7.6, 0.05, '#e3edf5', t + ax, 3.8, az);
   for (const t of [-0.75, -0.25, 0.25, 0.75]) for (const ax of [1.11, -1.11]) M.box(0.05, 7.6, 0.05, '#e3edf5', ax, 3.8, -0.2 + t);
+  // 밤 야경: 층마다 세로 창살 사이 유리 칸 (네 면 · 1층 상가와 앞 전광판 자리는 비움) → 노을이 지면 창마다 켜짐 (city.js Merger.glow)
+  for (let y = 1.5; y < 8; y += 1.0) for (const [u, w] of [[-0.95, 0.24], [-0.5, 0.42], [0, 0.42], [0.5, 0.42], [0.95, 0.24]]) {
+    if (!(y > 4.7 && y < 6.3)) M.glow(w, 0.62, 0.03, '#8db6da', u, y, 0.92); // 앞 (전광판 뒤는 비움)
+    M.glow(w, 0.62, 0.03, '#8db6da', u, y, -1.32);
+    for (const sx of [-1, 1]) M.glow(0.03, 0.62, w, '#8db6da', sx * 1.12, y, -0.2 + u);
+  }
   M.box(1.8, 0.5, 1.8, '#9dbcd9', 0, 8.25, -0.2); M.box(1.4, 0.08, 1.4, '#6b7a86', 0, 8.54, -0.2);
   board(add, 'H', 0.5, 0.5, 0, 8.59, -0.2, { bg: '#6b7a86', fg: '#ffd23f' }).rotation.x = -Math.PI / 2;
   // 1층 상가 차양 (지하철 입구 반대편)
@@ -254,6 +260,14 @@ export function b63Building({ M }) {
     for (let k = 0.5; k < h; k += 0.5) M.geom(prism(back + 0.04, front + 0.04, d + 0.04, 0.04), '#b98f2a', 0, y + k, 0, 0, 1, 1, 1, -Math.PI / 2);
     for (const sg of [-1, 1]) M.box(0.1, h, 0.1, '#fbe7a6', sg * front * 0.48, y + h / 2, d / 2 + 0.05); // 앞 모서리 반짝임
     M.geom(prism(back + 0.08, front + 0.08, d + 0.08, 0.1), '#c99f3a', 0, y + h, 0, 0, 1, 1, 1, -Math.PI / 2); // 단 띠
+    // 밤 야경: 층 띠 사이 창 줄 (앞 · 뒤 면 · 볼록한 면을 따라) → 노을이 지면 창마다 켜짐 (city.js Merger.glow)
+    for (let k = 0.25; k < h - 0.1; k += 0.5) for (const [wd, bulge, sz] of [[front, 0.09, 1], [back, 0.06, -1]]) {
+      const n = Math.max(2, Math.floor((wd - 0.25) / 0.3));
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * 0.3, zf = sz * (d / 2 + bulge * (1 - (2 * x / wd) ** 2) + 0.015);
+        M.glow(0.2, 0.28, 0.03, '#d6a947', x, y + k, zf, -sz * Math.atan(bulge * 8 * x / (wd * wd)));
+      }
+    }
     y += h;
   }
   M.geom(prism(1.2, 0.95, 0.75, 0.55), '#c99f3a', 0, y, 0, 0, 1, 1, 1, -Math.PI / 2);
@@ -290,7 +304,8 @@ export function mokdongApts({ M, add }) {
       const y = 0.6 + f * 0.5;
       M.box(1.24, 0.06, 0.16, '#e6e0d2', x, y, 0.16); // 베란다 바닥
       M.box(1.22, 0.12, 0.02, '#cfd9e2', x, y + 0.1, 0.24); // 난간
-      if (f % 2 === 0) for (const dx of [-0.3, 0.3]) M.box(0.36, 0.3, 0.04, WIN, x + dx, y + 0.24, 0.1);
+      for (const dx of [-0.3, 0.3]) M.glow(0.36, 0.3, 0.03, WIN, x + dx, y + 0.24, 0.1); // 층마다 베란다 창 (밤 야경 · city.js Merger.glow)
+      if (f % 2 === 0) for (const sx of [-1, 1]) M.glow(0.03, 0.26, 0.3, WIN, x + sx * 0.615, y + 0.24, -0.4); // 옆면 창 (한 층 걸러)
     }
     M.box(0.5, 0.45, 0.4, '#d8d2c4', x, h + 0.22, -0.5); // 옥상 기계실
     board(add, `${10 + i}${i + 1}`, 0.5, 0.3, x, h - 0.45, 0.11, { bg: '#f4f1e8', fg: '#3f6f98' });

@@ -46,9 +46,7 @@ export class Merger {
   }
   // 창문 유리: 밤에 불이 켜지고(정점 lit=1) 십자 창살 · 창턱이 붙음
   pane(w, h, d, color, x = 0, y = 0, z = 0, ry = 0) {
-    this.litNow = 1;
-    this.box(w, h, d, color, x, y, z, ry, 0, 0, true);
-    this.litNow = 0;
+    this.glow(w, h, d, color, x, y, z, ry);
     const thinZ = d <= w, frame = '#fffaf0';
     if (thinZ) {
       this.box(0.045, h, d + 0.03, frame, x, y, z, ry, 0, 0, true);
@@ -59,6 +57,14 @@ export class Merger {
       this.box(w + 0.03, 0.045, d, frame, x, y, z, ry, 0, 0, true);
       this.box(w + 0.16, 0.06, d + 0.14, '#efe6d6', x, y - h / 2 - 0.03, z, ry, 0, 0, true);
     }
+    return this;
+  }
+  // 밤에 불 켜지는 창 판 (창틀 없음 · 빌딩 유리 커튼월 창 줄): 정점 lit = 1 + 창마다 정한 난수 → 셰이더가 창 하나를 통째로 켜고 끔
+  //  (예전엔 셰이더가 월드 좌표 격자 칸마다 켜짐을 정해서 칸 경계에 걸친 창이 중간에 잘려 보였음)
+  glow(w, h, d, color, x = 0, y = 0, z = 0, ry = 0) {
+    this.litNow = 1 + litSeed(x, y, z, this.pos.length);
+    this.box(w, h, d, color, x, y, z, ry, 0, 0, true);
+    this.litNow = 0;
     return this;
   }
   box(w, h, d, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, plain = false) {
@@ -124,6 +130,8 @@ export class Merger {
   build(material) { return new THREE.Mesh(this.geometry(), material || vcMat()); }
   get empty() { return this.pos.length === 0; }
 }
+// 창 하나의 켜짐 난수 0 ~ 0.999 (자리 + 지금까지 쌓인 정점 수 → 같은 모양 건물이 여러 채여도 다르게 · 매번 같은 결과)
+const litSeed = (x, y, z, n) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + n * 0.1731) * 43758.5453; return Math.min(0.999, v - Math.floor(v)); };
 // 창문 판 판별: 하늘색(색상 0.5~0.62 · 밝고 · 채도 있음) + 한 변이 아주 얇고 + 창문만 한 크기
 const _wc = new THREE.Color(), _hsl = {};
 function isWindowPane(w, h, d, color) {
@@ -135,7 +143,7 @@ function isWindowPane(w, h, d, color) {
 }
 
 // 정점색 재질 (건물 · 나무 · 소품): 정점 lit=1 인 창문은 밤에 따뜻하게 불이 켜짐
-//  창마다 켜짐/꺼짐을 자리로 정해서 모든 창이 한꺼번에 켜지지 않게
+//  창마다 켜짐/꺼짐은 Merger.glow 가 창 하나에 정한 정점 lit 난수로 (창이 중간에 잘리지 않게 · 모든 창이 한꺼번에 켜지지 않게)
 let VC = null;
 export function vcMat() {
   if (VC) return VC;
@@ -150,9 +158,10 @@ export function vcMat() {
       .replace('#include <common>', '#include <common>\nvarying float vLit;')
       .replace(/#include <fog_fragment>(?![\s\S]*#include <fog_fragment>)/, `
         if (vLit > 0.5 && uLampOn > 0.001) {
-          vec3 cell = floor(vStW * vec3(1.1, 1.4, 1.1));
-          float on = step(0.28, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.83, 0.52), on * uLampOn);
+          float h = fract(vLit); // 창마다 정한 난수 (Merger.glow) — 창 하나가 통째로 켜지거나 꺼짐
+          float on = step(0.28, h);
+          vec3 lampC = mix(vec3(1.0, 0.83, 0.52), vec3(0.93, 0.96, 1.0), step(0.78, fract(h * 7.31))); // 대부분 따뜻한 전등 · 가끔 흰 형광등
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, lampC, on * uLampOn);
         }
         #include <fog_fragment>`);
   };
