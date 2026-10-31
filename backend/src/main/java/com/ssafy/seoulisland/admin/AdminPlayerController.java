@@ -42,6 +42,9 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /api/v1/admin/main-story/funnel?days=30&segment=all  메인 스토리 이탈 퍼널 (최근 days 일 시작자, 관리자 제외 · new/existing 구분)
  * GET  /api/v1/admin/economy/income?days=14       콘텐츠별 수입원 표 + 실제 시간당 순수입 p50 · p90 (중앙값 2배 초과 표시)
  * PUT  /api/v1/admin/players/{id}/main-story/status 메인 미션 켜기 · 끄기 {active, reason} (ACTIVE ↔ PAUSED)
+ * GET  /api/v1/admin/players/{id}/main-story/inspect 지금 막 · 단계 · 막힌 이유 · 증빙 원장 · 예상 다음 행동
+ * POST /api/v1/admin/players/{id}/main-story/move   단계 재시작 · 이동 {chapter+step | act, reason} (보상 없음 · 감사 로그 · 같은 자리면 그대로)
+ * GET  /api/v1/admin/main-story/flags              막별 신규 진입 스위치 상태
  * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
  * </pre>
@@ -54,10 +57,12 @@ public class AdminPlayerController {
     private final AdminActionService actions;
     private final AdminMainStoryService mainStory;
     private final AdminIncomeService income;
+    private final AdminStoryOpsService storyOps;
 
     public AdminPlayerController(AdminGuard admins, AdminPlayerService players, AdminActionService actions,
-                                 AdminMainStoryService mainStory, AdminIncomeService income) {
+                                 AdminMainStoryService mainStory, AdminIncomeService income, AdminStoryOpsService storyOps) {
         this.admins = admins;
+        this.storyOps = storyOps;
         this.players = players;
         this.actions = actions;
         this.mainStory = mainStory;
@@ -104,6 +109,26 @@ public class AdminPlayerController {
                                                 HttpServletRequest request) {
         admins.require(me.accountId());
         return mainStory.restart(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @GetMapping("/api/v1/admin/players/{id}/main-story/inspect")
+    public Map<String, Object> inspectMainStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        admins.require(me.accountId());
+        return storyOps.inspect(id);
+    }
+
+    @PostMapping("/api/v1/admin/players/{id}/main-story/move")
+    public Map<String, Object> moveMainStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                             @RequestBody(required = false) AdminStoryOpsService.MoveRequest body,
+                                             HttpServletRequest request) {
+        admins.require(me.accountId());
+        return storyOps.move(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @GetMapping("/api/v1/admin/main-story/flags")
+    public Map<String, Object> mainStoryFlags(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return storyOps.flags();
     }
 
     @PutMapping("/api/v1/admin/players/{id}/main-story/status")

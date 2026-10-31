@@ -77,8 +77,15 @@ public class ContentPassportService {
 
     private final JdbcClient db;
 
+    private StoryActGates gates;
+
     public ContentPassportService(JdbcClient db) {
         this.db = db;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gates(StoryActGates gates) {
+        this.gates = gates;
     }
 
     public record Item(String code, String area, String areaTitle, String title, String objective, boolean required,
@@ -149,7 +156,7 @@ public class ContentPassportService {
                   FROM main_story_progress WHERE player_id=?
                 ON CONFLICT (player_id) DO NOTHING
                 """).param(playerId).update();
-        if (requiredComplete(playerId)) {
+        if ((gates == null || gates.allowsEntry("ACT4")) && requiredComplete(playerId)) {
             db.sql("UPDATE main_story_campaign SET act='ACT4',act_started_at=now(),updated_at=now() WHERE player_id=? AND act='ACT3'")
                     .param(playerId).update();
         }

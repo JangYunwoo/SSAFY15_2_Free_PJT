@@ -9,6 +9,7 @@ import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import MainStoryFunnel from './MainStoryFunnel.jsx';
 import IncomeBalance from './IncomeBalance.jsx';
+import StoryOps from './StoryOps.jsx';
 import ChatHistory from './ChatHistory.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
@@ -442,6 +443,7 @@ function PlayerDetail({ id, api }) {
       </dl>
 
       <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
+      {p.mainStory && <StoryOps key={`ops-${p.id}`} player={p} api={api} onDone={load} />}
 
       <form className="nickname-form" onSubmit={renameNickname}>
         <h3>닉네임 변경</h3>
@@ -516,7 +518,7 @@ const STORY_CHAPTERS = [
   [2, '첫 생업'],
   [3, '첫 자동차'],
   [4, '첫 집'],
-  [5, '2D 디자인'],
+  [5, '이웃의 부탁'],
   [6, '단서 결합'],
 ];
 

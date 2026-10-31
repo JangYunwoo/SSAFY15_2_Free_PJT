@@ -35,10 +35,12 @@ public class MainStoryService {
     private final AdminGuard admins;
     private final ContentTierGate tierGate;
     private final UpkeepService upkeep;
+    private final StoryActGates gates;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
             StoryProgressionService progression, AdminGuard admins, ContentTierGate tierGate, UpkeepService upkeep,
-            @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
+            @Value("${app.casino.enabled:false}") boolean casinoEnabled, StoryActGates gates) {
+        this.gates = gates;
         this.upkeep = upkeep;
         this.db = db;
         this.features = features;
@@ -321,6 +323,7 @@ public class MainStoryService {
     }
 
     private void insertEnrollment(UUID playerId, String type) {
+        if (!gates.allowsEntry("PROLOGUE")) return; // 프롤로그 신규 진입을 껐으면 새로 등록하지 않는다 (기존 진행은 그대로)
         db.sql("""
                 INSERT INTO main_story_progress(player_id,enrollment_type)
                 VALUES (?,?) ON CONFLICT(player_id) DO NOTHING
