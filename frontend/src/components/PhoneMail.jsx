@@ -34,7 +34,7 @@ const GO = {
   FRIEND_REQUEST: { label: '👥 친구 신청 보기', run: (e) => e.phoneApp('friends') },
   FLOWER_GIFT: { label: '👥 친구 보기', run: (e) => e.phoneApp('friends') },
   BEST_FRIEND: { label: '👥 친구 보기', run: (e) => e.phoneApp('friends') },
-  FRIEND_ACCEPTED: { label: '💬 메시지 보내기', run: (e, m) => e.openDm({ playerId: m.data.playerId, nickname: m.data.nickname }) },
+  FRIEND_ACCEPTED: { label: <><span style={{ whiteSpace: 'nowrap' }}>💬 메시지</span><br />보내기</>, run: (e, m) => e.openDm({ playerId: m.data.playerId, nickname: m.data.nickname }) },
   TICKET_REPLY: { label: '🐞 답변 보기', run: (e) => e.phoneApp('feedback') },
   ...Object.fromEntries(COINS.map((k) => [k, { label: '👜 냥 내역 보기', run: (e) => e.fromPhone(() => e.openBag('coins')) }])),
 };
