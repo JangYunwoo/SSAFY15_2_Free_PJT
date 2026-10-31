@@ -93,6 +93,7 @@ import { NOTEBOOK_KEY } from './npcNotebook.js';
 import { NpcMutter } from './npcMutter.js';
 import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
+import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
@@ -241,6 +242,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       && mainStory.snapshot.status === 'ACTIVE'));
   const npcMutter = new NpcMutter({
     load: () => npcApi.lines(), say: (code, text) => { const n = llmNpcs.get(code)?.npc; if (n) others.npcSay(code, text, () => ({ x: n.x, y: 0, z: n.z })); },
+    // 주민끼리 대화 (4번 작업 6단계): 6인방(목소리 프로필이 있는 주민)만 브라우저 목소리로 읽음 · 목소리 끔 · 대화창 열림이면 말풍선만
+    speak: (code, text) => {
+      const def = llmNpcs.get(code)?.def;
+      if (!def?.voice || !voiceOn() || dialog) return;
+      meetSpeaker.browserSay(text, npcVoiceOf(def));
+    },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
   });
   const spotCache = new Map();
@@ -258,7 +265,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     },
     onLines: (v) => npcMutter.setVersion(v),
-    onPeople: (people) => adoptResidents(people), // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민
+    onPeople: (people) => { adoptVoices(LLM_NPCS, people); adoptResidents(people); }, // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민 · 6단계: 6인방 목소리 프로필
   });
   const llmNpcs = buildLlmNpcs(world, { whereIs: npcWhereIs, life: (code) => npcLife.pose(code) });
   const npcTalks = Object.fromEntries(LLM_NPCS.map((def) => [def.code, new NpcTalk(def, { member: npcMember, onBond: (code, stage) => npcMutter.setBond(code, stage) })]));
@@ -315,7 +322,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function clearNpcLooks() { for (const code of npcLookBook.clear()) applyNpcLook(code); }
   // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
-  const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker();
+  const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker(), meetSpeaker = new NpcSpeaker();
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 냥 잔액
   await realCars;
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
@@ -1517,6 +1524,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (wasOpen) { keys.clear(); focusGame(canvas); }
     if (code && !personalGuide) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
   }
+  function npcVoiceOf(def) {
+    const list = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : null;
+    return speakingVoice(def, gameMinutes, list);
+  }
   function islandClock() {
     return `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`;
   }
@@ -1550,8 +1561,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         d.revealTo = to;
       };
       // 쉬는 모드 노트 대답은 미리 만든 목소리 파일 (없으면 브라우저 목소리), 대화 모드는 서버 목소리를 문장마다
-      const spoken = r.voice ? npcSpeaker.sayFile(r.voice, r.speech, d.talk.def.pitch, { reveal })
-        : npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, { reveal });
+      // 서버 목소리가 없을 때 읽는 브라우저 목소리: 6인방은 프로필(섬 시각별 변화), 나머지는 숫자 pitch 그대로
+      const fallbackVoice = npcVoiceOf(d.talk.def);
+      const spoken = r.voice ? npcSpeaker.sayFile(r.voice, r.speech, fallbackVoice, { reveal })
+        : npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, fallbackVoice, { reveal });
       if (r.end) spoken.then(() => setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, END_LINGER_MS));
     } else {
       pushDialog();

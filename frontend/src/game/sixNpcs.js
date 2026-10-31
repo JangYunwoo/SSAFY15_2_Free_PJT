@@ -5,7 +5,8 @@ import { npcLook } from './character.js';
 //  - 생활 · 말 · 목소리 값은 서버 데이터 (backend/src/main/resources/npc/people/{code}.json · notes/{code}/ · voices.json)
 //  - 여기는 화면 정의만: 생김새(기존 캐릭터 파츠 조합 — 나중에 관리자 생김새 편집으로 고침) · 이름표 색 · 고정 문구 · 시작 자리
 //  - 시작 자리 home = 그 주민 집 지점 (world.json spots 와 같은 near). 계획표가 오면 npcWalker 가 계획표 자리로 바로 옮김
-//  - pitch = voices.json browser.pitch (남자는 브라우저에 남자 목소리가 없을 때 쓰는 pitchIfNoMatch) — 게임 안 목소리 적용은 6단계
+//  - pitch = voices.json browser.pitch (남자는 브라우저에 남자 목소리가 없을 때 쓰는 pitchIfNoMatch) — 계획표가 오면 people.{code}.voice
+//    (voices.json 프로필)가 def.voice 로 붙고(6단계, npcVoiceProfile.adoptVoices) 그때부터 브라우저 목소리는 프로필 · 섬 시각별 변화로 읽는다
 // ============================================================
 
 const human = (look, extra) => ({ ...npcLook({ ...look }), ...extra });
