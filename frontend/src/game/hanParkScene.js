@@ -4,18 +4,20 @@
 //  - 공통: 자전거길 벤치(앉을 만한 크기)·가로등 · 지도·검색 핀 (이름 팻말은 세우지 않음)
 //  - style: terrace 물가 곡선 계단(여의도) · amphi 반원 계단 광장(반포) · pool 야외 수영장(잠실)
 //           willow 버드나무·돌 강둑(양화) · meadow 억새 들판·나무 데크(강서) · poplar 탁 트인 잔디밭·미루나무 줄(광나루)
-//           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 물가 광장·음악분수·앉는 계단 턱(뚝섬)
+//           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 생울타리 은행나무·벤치·가로등·꽃밭·말뚝 펜스 정원(뚝섬 · 좌우 대칭)
 //  - 계단·데크는 발목 높이(0.25 아래)라 걷는 높이는 땅 그대로 · 파라솔 기둥 등은 장식 충돌체(나무·소품이 비킴)
 // ============================================================
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { NX, HX, HZ, T } from './mapConst.js';
-import { benchSpot, BENCH_W } from './props.js';
+import { benchSpot, benchGeo, BENCH_W } from './props.js';
+import { gardenShapes } from './roseGarden.js';
+import { HAN_PARKS } from './hanParks.js';
+import { flower } from './changpowonScene.js';
 import { visibleTerrain } from './terrainSurface.js';
-import { musicFountain } from './musicFountain.js';
-import { ttukseomPlazaN, ttukseomFountainN } from './hanParks.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
+const BED = [['#f39a4c', '#d4572a'], ['#f6ad62', '#e06a30'], ['#a8232c', '#6e1018'], ['#b8312f', '#7a1a1c']]; // 뚝섬 꽃밭 아네모네 [꽃잎, 안쪽 고리] (주황 · 짙은 빨강)
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
 export function buildHanParks(world) {
@@ -291,60 +293,76 @@ const STYLES = {
       deco(x, z, 0.3);
     }
   },
-  // 뚝섬: 물가 쪽 보도블록 광장 (바닥 칸은 seoulMap · ttukseomPlazaN) + 음악분수 (musicFountain.js) + 둥근 물가를 따라 앉는 계단 턱
-  //  안쪽(강변도로 쪽)은 나무 심는 잔디밭
-  ttukseom({ world, m, f, M, at, r, deco, tiles }) {
-    const N = (x, z) => (x - f.cx) * f.nx + (z - f.cz) * f.nz;
-    const nP = ttukseomPlazaN(f.nIn), nF = ttukseomFountainN(f.nIn), [fx, fz] = at(0, nF);
-    M.cyl(2.2, 2.2, 0.16, '#e9e4d8', fx, 0.08, fz, 32); M.cyl(1.95, 1.95, 0.17, '#5fc8e8', fx, 0.09, fz, 32);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; M.cyl(0.09, 0.11, 0.06, '#9aa6ae', fx + Math.cos(a) * 1.3, 0.19, fz + Math.sin(a) * 1.3, 8); } // 노즐
-    M.cyl(0.2, 0.24, 0.1, '#9aa6ae', fx, 0.2, fz, 12);
-    (world.landmarkTicks ||= []).push(musicFountain(world, fx, fz));
-    world.glowSpots?.push([fx, 1.2, fz, 3.0, '#7fd8ff', [fx, fz]]);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; deco(fx + Math.cos(a) * 1.6, fz + Math.sin(a) * 1.6, 0.5); }
-
-    // 물가 선: 광장 뒤 한 점에서 부채꼴로 바깥을 훑어 마지막 땅 칸 끝 (둥근 물가를 그대로 따라감) · 이웃끼리 고르게
-    const land = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] !== T.WATER && m.tile[m.i(tx, tz)] !== T.BRIDGE; };
-    const [cx, cz] = at(0, nP - 6), base = Math.atan2(f.nx, f.nz), raw = [];
-    for (let a = -1.45; a <= 1.45; a += 0.025) {
-      const dx = Math.sin(base + a), dz = Math.cos(base + a);
-      let d = 0; while (d < 30 && land(cx + dx * (d + 0.05), cz + dz * (d + 0.05))) d += 0.05;
-      const x = cx + dx * d, z = cz + dz * d, u = (x - f.cx) * f.ux + (z - f.cz) * f.uz;
-      raw.push(d > 1 && N(x, z) >= nP + 0.6 && u > f.u0 + 1.2 && u < f.u1 - 1.2 ? { a, d } : null);
-    }
-    const runs = []; let cur = [];
-    raw.forEach((p) => { if (p) cur.push(p); else if (cur.length) { runs.push(cur); cur = []; } });
-    if (cur.length) runs.push(cur);
-    const smooth = (run) => run.map((p, i) => { const w = run.slice(Math.max(0, i - 6), i + 7); return { a: p.a, d: w.reduce((s, q) => s + q.d, 0) / w.length }; }); // 물가 칸 모서리로 들쭉날쭉한 선 → 매끈하게
-    // 물가 계단 세 단: 광장과 같은 높이의 돌 테두리(강둑 비탈의 잔디 끝까지 덮음) + 두 단 내려가 물에 잠김 (땅 위로는 턱이 없음 · 진짜 한강공원처럼)
-    //  [물가 선에서 강 쪽으로 o0~o1, 윗면 높이, 색] · 물은 y -0.55 · 단마다 물가 선을 따라 이어진 띠 하나 (마디로 끊기거나 벌어지지 않음)
-    const TIERS = [[-0.6, 0.55, 0.02, '#e9e4d8'], [0.55, 1.2, -0.25, CONC], [1.2, 1.85, -0.5, STONE_DK]];
-    for (const run of runs.filter((q) => q.length > 3).map((q) => smooth(smooth(q)))) {
-      const pts = run.map(({ a, d }) => new THREE.Vector3(cx + Math.sin(base + a) * d, 0, cz + Math.cos(base + a) * d));
-      const nrm = pts.map((p, i) => { // 꼭짓점마다 물 쪽 수직 (앞뒤 점으로 · 이웃 띠 조각이 같은 선을 공유)
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], v = new THREE.Vector3(b.z - a.z, 0, a.x - b.x).normalize();
-        return v.x * (p.x - cx) + v.z * (p.z - cz) < 0 ? v.negate() : v;
-      });
-      for (const [o0, o1, top, col] of TIERS) M.add(tierStrip(pts, nrm, o0, o1, top, -0.9), col, new THREE.Matrix4());
-      // 앉는 자리: 물가 돌 테두리에 두 사람씩 (발은 계단 위로 · 가까이 가서 E · 강을 바라봄 · 일어서면 광장 쪽으로)
-      for (let i = 2; i < pts.length - 2; i += 7) {
-        const { x: px, z: pz } = pts[i], { x: nx, z: nz } = nrm[i], ry = Math.atan2(nx, nz), spot = benchSpot(px + nx * 0.3, pz + nz * 0.3, ry, 0.02, undefined, { label: '물가에 앉기' });
-        spot.x = px - nx * 0.8; spot.z = pz - nz * 0.8;
-        spot.fronts = spot.seats.map(([x, z]) => [x - nx * 0.8, z - nz * 0.8]); spot.front = spot.fronts[0];
-        world.interactables?.push(spot);
+  // 뚝섬: 강변북로와 강 사이 잔디 띠에 꾸민 작은 정원 · 가운데 산책길(u 0)을 두고 좌우 대칭
+  //  정원 칸마다 생울타리로 네모나게 둘러싼 은행나무 + 앞 바깥 모서리 구리 가로등 + 강을 보는 나무·철 벤치(양옆 둥근 덤불) + 그 앞 주황·빨강 아네모네 꽃밭
+  //  강 쪽 가장자리는 나무 말뚝 펜스 (가운데 길 자리만 비움) · 흩어 심는 나무·꽃·벤치는 없음 (hanParks bare)
+  ttukseom({ world, m, f, M, at, r, deco, face }) {
+    const me = HAN_PARKS.findIndex((p) => p.id === f.id), land = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.hanParkOf[m.i(tx, tz)] === me; }; // 공원 잔디 칸만 (차도 · 강변도로 옆 물 웅덩이 빼고)
+    const N0 = f.nIn + 2.1, F = new Merger({ round: false }), leaves = [];
+    const yaw = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
+    // 생울타리 한 줄 (두 점 사이 · 짙은 속 + 잎 덩어리 · 걸어서 못 지나감)
+    const hedge = ([ax, az], [bx, bz], h = 0.6, thick = 0.38) => {
+      const len = Math.hypot(bx - ax, bz - az), ry = yaw(ax, az, bx, bz), n = Math.max(2, Math.round(len / 0.24));
+      M.box(thick - 0.06, h * 0.86, len - 0.06, '#2f6e2c', (ax + bx) / 2, h * 0.43, (az + bz) / 2, ry);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n, j = r() - 0.5;
+        leaves.push([ax + (bx - ax) * t, az + (bz - az) * t, thick * 0.5 * (0.9 + j * 0.2), h / 1.75 * (0.94 + j * 0.12), thick * 0.5 * (0.9 - j * 0.2), ry + i * 1.7]);
+      }
+      for (let s = 0; s <= len; s += 0.4) world.addCollider({ type: 'c', x: ax + ((bx - ax) * s) / len, z: az + ((bz - az) * s) / len, r: thick / 2 });
+    };
+    const benchMesh = benchGeo({ wood: '#c58c58', woodDk: '#a8733f', iron: '#2c332e' });
+    const POST = '#a8743f', RAIL = '#c08a56';
+    const NOOKS = [2.4, 7.5]; // 정원 칸 가운데 u (가운데 길 양쪽 · 공원 끝 쪽) · n 은 강변도로가 굽어 들어오는 안쪽 줄을 비우고 N0 부터
+    for (const s of [-1, 1]) for (const c of NOOKS.map((u) => u * s)) {
+      // 생울타리로 둘러싼 은행나무 (1.8×2 네모 · 강 쪽 면 가운데만 열어 둠 · 동쪽 안 칸 뒤 모서리가 강변도로 밑 지천 하구 웅덩이에 닿지 않는 폭)
+      const [u0, u1, n0, n1] = [c - 0.9, c + 0.9, N0, N0 + 2];
+      if (![[u0, n0], [u1, n0], [u0, n1], [u1, n1]].every(([u, n]) => land(...at(u + (u < c ? 0.2 : -0.2), n + 0.2)))) continue;
+      hedge(at(u0, n0), at(u1, n0)); hedge(at(u0, n0), at(u0, n1)); hedge(at(u1, n0), at(u1, n1));
+      hedge(at(u0, n1), at(c - 0.35, n1)); hedge(at(c + 0.35, n1), at(u1, n1));
+      const [tx, tz] = at(c, (n0 + n1) / 2);
+      world.treeList.push({ x: tx, z: tz, kind: 'ginkgo', s: 1.0, ry: r() * 3 }); deco(tx, tz, 0.4);
+      // 가로등: 울타리 앞 바깥 모서리 (공원 끝 쪽)
+      const [lx, lz] = at(c + s * 1.25, n1 + 0.35);
+      if (land(lx, lz)) (world.gardenLamps ||= []).push({ x: lx, z: lz, ry: 0, kind: 'basic' });
+      // 벤치: 울타리 앞에서 강을 바라봄 (E 로 앉기) · 양옆 둥근 덤불
+      const [bx, bz] = at(c, n1 + 0.7);
+      if (land(bx, bz)) {
+        const bm = new THREE.Mesh(benchMesh, vcMat()); bm.position.set(bx, 0, bz); bm.rotation.y = face; bm.castShadow = true; world.scene.add(bm);
+        world.interactables?.push(benchSpot(bx, bz, face));
+        for (const e of [-0.7, 0.7]) { const [ex, ez] = at(c + e, n1 + 0.7); deco(ex, ez, 0.35); }
+      }
+      for (const e of [-1.3, 1.3]) {
+        if (e * s > 0) continue; // 바깥 모서리는 가로등 자리
+        const [hx, hz] = at(c + e, n1 + 0.7);
+        if (land(hx, hz)) { M.sphere(0.42, '#4f9a48', hx, 0.32, hz, 1.1, 0.85, 1.1); M.sphere(0.3, '#5aa853', hx + 0.12, 0.55, hz - 0.05); deco(hx, hz, 0.42); }
+      }
+      // 꽃밭: 벤치 앞 (주황 · 짙은 빨강 아네모네)
+      for (let i = 0; i < 26; i++) {
+        const [x, z] = at(c + (r() - 0.5) * 2.4, n1 + 1.5 + r() * 1.1);
+        if (land(x, z)) flower(F, 'anemone', x, z, r, BED);
       }
     }
-
-    // 뒤쪽 잔디밭 양옆: 나무 무리 (광장은 비워 둠)
-    const grass = (x, z) => tiles.some((t) => t.t === T.GRASS && Math.abs(t.x - x) < 0.5 && Math.abs(t.z - z) < 0.5);
-    const planted = [];
-    for (let k = 0; k < 60 && planted.length < 10; k++) {
-      const u = (r() < 0.5 ? -1 : 1) * (3.5 + r() * 5), n = f.nIn + 1.5 + r() * (nP - f.nIn - 3), [x, z] = at(u, n);
-      if (!grass(x, z) || planted.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.4)) continue;
-      planted.push([x, z]);
-      world.treeList.push({ x, z, kind: r() < 0.5 ? 'round' : 'poplar', s: 0.95 + r() * 0.3, ry: r() * 3 });
-      deco(x, z, 0.3);
+    // 강 쪽 나무 말뚝 펜스: 공원 끝에서 끝까지 (가운데 길 u -1..1 은 비움 · 물 위로는 안 나감)
+    const NF = N0 + 5.1;
+    for (const s of [-1, 1]) {
+      let prev = null;
+      for (let u = 1.1; u <= 9; u += 1.1) { // 양쪽 같은 수 (동쪽 끝은 땅이 짧음)
+        const p = at(u * s, NF);
+        if (!land(...p)) { prev = null; continue; }
+        M.box(0.13, 0.62, 0.13, POST, p[0], 0.31, p[1], face); M.box(0.17, 0.05, 0.17, RAIL, p[0], 0.64, p[1], face);
+        deco(p[0], p[1], 0.12);
+        if (prev) for (const y of [0.22, 0.46]) M.box(0.06, 0.07, 1.1, RAIL, (prev[0] + p[0]) / 2, y, (prev[1] + p[1]) / 2, yaw(...prev, ...p));
+        prev = p;
+      }
     }
+    if (!F.empty) world.scene.add(F.build(vcMat()));
+    // 잎 덩어리 인스턴싱 (장미정원 생울타리와 같은 모양)
+    const { hedge: leafGeo } = gardenShapes(), im = new THREE.InstancedMesh(leafGeo, vcMat(), leaves.length), o = new THREE.Object3D(), col = new THREE.Color();
+    leaves.forEach(([x, z, sx, sy, sz, ry], i) => {
+      o.position.set(x, 0, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+      im.setColorAt(i, col.setScalar(0.9 + r() * 0.16));
+    });
+    im.castShadow = true; im.receiveShadow = true; world.scene.add(im);
   },
   // 광나루: 보도블록 없이 탁 트인 잔디밭 + 강변도로 쪽 가장자리를 따라 키 큰 미루나무 한 줄 (끝 쪽엔 둥근 덤불 무더기) · 돗자리 몇 장
   poplar({ world, f, M, tiles, at, r, deco, face }) {
@@ -377,25 +395,4 @@ function willowTree(M, x, z, s, r) {
     const a = (i / 14) * Math.PI * 2 + r() * 0.3, R = 0.55 * s + r() * 0.15, L = (0.9 + r() * 0.5) * s;
     M.geom(twig, i % 2 ? '#9ccc65' : '#b5d97a', x + Math.cos(a) * R, 1.75 * s - L / 2, z + Math.sin(a) * R, 0, 1, L, 1, Math.PI, 0); // 아래로 늘어진 가지
   }
-}
-
-// 물가 계단 한 단: 물가 선 pts 를 따라 물 쪽(nrm)으로 o0~o1 만큼 띄운 띠 · 윗면(top) + 물 쪽 앞면(top → bottom) + 양 끝 막음
-//  꼭짓점을 이웃 조각과 같이 써서 곡선에서도 틈이 벌어지지 않음 (섬 좌표 · Merger.add 로 붙임)
-function tierStrip(pts, nrm, o0, o1, top, bottom) {
-  const pos = [], at = (i, o, y) => [pts[i].x + nrm[i].x * o, y, pts[i].z + nrm[i].z * o];
-  const tri = (p, q, s, want) => { // 면이 want 쪽을 보게 (아니면 두 점을 바꿈)
-    const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [s[0] - p[0], s[1] - p[1], s[2] - p[2]];
-    const ok = (e1[1] * e2[2] - e1[2] * e2[1]) * want[0] + (e1[2] * e2[0] - e1[0] * e2[2]) * want[1] + (e1[0] * e2[1] - e1[1] * e2[0]) * want[2] >= 0;
-    pos.push(...p, ...(ok ? q : s), ...(ok ? s : q));
-  };
-  const quad = (a, b, c, d, want) => { tri(a, b, c, want); tri(a, c, d, want); };
-  for (let i = 0; i < pts.length - 1; i++) {
-    quad(at(i, o0, top), at(i, o1, top), at(i + 1, o1, top), at(i + 1, o0, top), [0, 1, 0]);
-    quad(at(i, o1, top), at(i, o1, bottom), at(i + 1, o1, bottom), at(i + 1, o1, top), [nrm[i].x + nrm[i + 1].x, 0, nrm[i].z + nrm[i + 1].z]);
-  }
-  for (const [i, j] of [[0, 1], [pts.length - 1, pts.length - 2]]) quad(at(i, o0, top), at(i, o1, top), at(i, o1, bottom), at(i, o0, bottom), [pts[i].x - pts[j].x, 0, pts[i].z - pts[j].z]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
-  return g;
 }

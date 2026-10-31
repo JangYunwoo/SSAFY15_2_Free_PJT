@@ -20,7 +20,7 @@ import { buildLicenseYard } from './licenseYardScene.js';
 import { onCourse } from './licenseYard.js';
 import { buildPlateau } from './licenseHillScene.js';
 import { buildBotanicPark } from './botanicParkScene.js';
-import { HAN_PARKS, hanParkAt } from './hanParks.js';
+import { HAN_PARKS, hanParkAt, bareHanPark } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps, PROP_ROAD_EDGE } from './props.js';
@@ -740,7 +740,7 @@ export class World {
     const taken = new Set();
     for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
       const k = m.i(tx, tz), t = m.tile[k];
-      if ((t !== T.GRASS && t !== T.PLAZA) || m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.FOREST) continue;
+      if ((t !== T.GRASS && t !== T.PLAZA) || m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.FOREST || bareHanPark(m, k)) continue; // 빈 한강공원(뚝섬)엔 없음
       let dir = null;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (wideAt(tx + dx, tz + dz)) { dir = [dx, dz]; break; }
       if (!dir) continue;
@@ -885,7 +885,7 @@ export class World {
     const GINKGO = new Set(['종로구', '중구', '성북구', '강남구', '서초구']);
     for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
       const k = m.i(tx, tz);
-      if (m.tile[k] !== T.GRASS || m.viaduct[k]) continue; // 한강공원 고가 밑엔 나무 없음 (상판을 뚫음)
+      if (m.tile[k] !== T.GRASS || m.viaduct[k] || bareHanPark(m, k)) continue; // 한강공원 고가 밑엔 나무 없음 (상판을 뚫음) · 빈 한강공원(뚝섬)도
       const zone = m.zone[k];
       if (zone === ZN.LANDMARK) continue;
       const x = tx + 0.5 - HX + (r() - 0.5) * 0.6, z = tz + 0.5 - HZ + (r() - 0.5) * 0.6;
@@ -911,7 +911,7 @@ export class World {
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
-      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k]) continue;
+      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k] || bareHanPark(m, k)) continue;
       if (this.flowerClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // 랜드마크가 비워 두는 자리 (농부의마켓 문 앞 포장 띠)
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)

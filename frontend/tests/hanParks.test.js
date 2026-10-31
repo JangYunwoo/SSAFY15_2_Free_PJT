@@ -40,7 +40,8 @@ test('the Ttukseom park is river filled south of the unmoved riverside road', ()
   const i = HAN_PARKS.findIndex((p) => p.id === 'ttukseom'), p = HAN_PARKS[i], ks = [];
   for (let k = 0; k < map.hanParkOf.length; k++) if (map.hanParkOf[k] === i) ks.push(k);
   assert.ok(ks.length >= 120, `${ks.length} tiles`);
-  assert.ok(ks.filter((k) => map.hanOrig[k] || map.tile[k] === T.SAND).length >= ks.length * 0.8, 'mostly former river'); // 메운 칸 (옛 강둑 모래 몇 칸 빼고)
+  assert.ok(ks.every((k) => map.reclaimed[k]), 'all filled ground'); // 메운 칸 + 옛 강둑 모래
+  assert.ok(ks.filter((k) => map.hanOrig[k]).length >= ks.length * 0.6, 'mostly former river'); // 물가 광장을 잘라 강변도로 쪽 잔디 띠만 남아 옛 강둑 칸 비율이 늘어남
   assert.ok(ks.some((k) => [1, -1, NX, -NX].some((o) => map.tile[k + o] === T.WATER)), 'new shore on the river');
   for (let k = 0; k < map.express.length; k++) if (map.express[k] && map.reclaimed[k]) assert.fail(`riverside road on the filled land at ${P(k)}`);
 });
