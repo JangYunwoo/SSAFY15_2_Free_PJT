@@ -13,7 +13,7 @@ SCRIPTS = (
     Path("/usr/local/bin/seoulisland-db-backup.sh"),
 )
 SENSITIVE = re.compile(r"secret|password|passwd|token|credential|authorization|api.?key|private.?key|jdbc|postgres(?:ql)?://|(?:^|[^a-z])(?:auth|cred|pass|pwd)(?:[^a-z]|$)", re.I)
-OPERATIONS = re.compile(r"\bdocker\s+(?:run|start|stop|restart|rm|update|inspect|ps|exec)|\bsystemctl\s+(?:start|stop|restart|reload)|\b(?:pg_dump|pg_restore|psql|nginx|rsync|sleep|curl|cp|mv|rm|ln|flock|source|eval)\b|\b[a-zA-Z0-9_-]+\.sh\b")
+OPERATIONS = re.compile(r"\bdocker\s+(?:run|start|stop|restart|rm|update|inspect|ps|exec)|\bsystemctl\s+(?:start|stop|restart|reload)|\b(?:pg_dump|pg_restore|psql|nginx|rsync|sleep|curl|cp|mv|rm|ln|flock|source|eval)\b|\bseoulisland-(?:deploy|activate|activate-role|db-backup|db-restore)\.sh\b")
 CONTROL = re.compile(r"^(if|elif|else|fi|case|esac|for|while|until|do|done|then|return|exit|trap)\b")
 ASSIGNMENT = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z_0-9]*)=")
 

@@ -189,7 +189,7 @@ test('CI executes the checked-out privileged wrapper instead of relying on an un
 test('preflight retains only operation/control-flow names and hashes, never raw script values', () => {
   const sanitizer = fileURLToPath(new URL('../../scripts/casino-deploy-preflight.py', import.meta.url));
   const sample = [
-    'PASSWORD=never-print-this', 'P=unlabelled-sensitive-value',
+    'PASSWORD=never-print-this', 'P=unlabelled-sensitive-value.sh',
     'if ! /usr/local/bin/seoulisland-activate.sh "$TAG"; then',
     '  docker start "$OLD"', 'else', '  pg_dump --dbname="$DATABASE" > "$DUMP"', 'fi',
     'TOKEN=another-private-value', 'echo "do not print arbitrary output"',
@@ -197,7 +197,7 @@ test('preflight retains only operation/control-flow names and hashes, never raw 
   const code = 'import importlib.util,sys; sys.dont_write_bytecode=True; s=importlib.util.spec_from_file_location("sanitizer",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.sanitize(sys.stdin.read()))';
   const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code, sanitizer], { input: sample, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  for (const value of ['never-print-this', 'unlabelled-sensitive-value', 'another-private-value', '$DATABASE', '$OLD', '$TAG', 'do not print arbitrary output']) assert.ok(!result.stdout.includes(value));
+  for (const value of ['never-print-this', 'unlabelled-sensitive-value.sh', 'another-private-value', '$DATABASE', '$OLD', '$TAG', 'do not print arbitrary output']) assert.ok(!result.stdout.includes(value));
   assert.match(result.stdout, /IF/); assert.match(result.stdout, /docker start/); assert.match(result.stdout, /pg_dump/);
   const source = readFileSync(sanitizer, 'utf8');
   assert.match(source, /hashlib.sha256/);
