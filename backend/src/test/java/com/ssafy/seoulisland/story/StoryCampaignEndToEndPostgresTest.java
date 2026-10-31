@@ -68,7 +68,16 @@ class StoryCampaignEndToEndPostgresTest {
         assertThat(partial.qualified()).isFalse();
         assertThat(blockers(partial)).containsExactlyInAnyOrder("PREMIUM_APARTMENT", "RACING_MASTERY", "BATTLE_ROYALE");
 
-        ownPremiumApartment(p);
+        UUID apartment = ownPremiumApartment(p);
+        try {
+            reachFreePlay(p);
+        } finally {
+            // 펜트하우스 매물은 몇 채뿐이라 같은 DB 를 쓰는 다른 테스트를 위해 돌려놓는다
+            jdbc.update("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?", apartment);
+        }
+    }
+
+    private void reachFreePlay(UUID p) {
         tx.executeWithoutResult(s -> upkeep.settle(p, "upkeep-" + p, Instant.now()));
         jdbc.update("INSERT INTO player_game_xp(player_id,game_id,xp,plays) VALUES (?,'kart',?,600)",
                 p, GameMastery.xpForLevel(GameMastery.MAX_LEVEL));
@@ -125,7 +134,7 @@ class StoryCampaignEndToEndPostgresTest {
                 p, "FISHING", amount, amount, Timestamp.from(at));
     }
 
-    private void ownPremiumApartment(UUID p) {
+    private UUID ownPremiumApartment(UUID p) {
         UUID parcel = jdbc.queryForObject("""
                 SELECT pp.id FROM property_parcels pp
                  WHERE pp.property_class='APARTMENT' AND pp.property_type='PENTHOUSE'
@@ -136,6 +145,7 @@ class StoryCampaignEndToEndPostgresTest {
         jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'PROPERTY',?,'ACTIVE')", asset, p);
         jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES (?,?,?,1000,now())",
                 asset, parcel, "PENTHOUSE");
+        return asset;
     }
 
     private void practiceBattle(UUID p, int placement) {
