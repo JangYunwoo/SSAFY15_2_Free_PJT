@@ -96,3 +96,17 @@ test('casino card windows send a unique presence token and close it when the pan
   assert.match(poker, /pokerApi\.state\(current\.current\.id, windowId\)/);
   assert.match(poker, /pokerApi\.closeWindow\(current\.current\.id, windowId\)/);
 });
+
+
+test('legacy blackjack results retain their coin denomination until the next chip round', () => {
+  const me = 'me';
+  const seat = { playerId: me, playing: true, wager: 100, payout: 250 };
+  const room = { phase: 'COMPLETE', currency: 'COIN', me, members: [seat] };
+  assert.equal(blackjackRoundMessage(room), '승리 · 150벨 획득');
+  assert.deepEqual(blackjackSeatResult(seat, '벨'), { kind: 'won', label: '승리 · +150벨' });
+  seat.payout = 100;
+  assert.equal(blackjackRoundMessage(room), '무승부 · 100벨 반환');
+  assert.deepEqual(blackjackSeatResult(seat, '벨'), { kind: 'push', label: '무승부 · 100벨 반환' });
+  room.currency = 'LOUNGE_CHIP';
+  assert.equal(blackjackRoundMessage(room), '무승부 · 100칩 반환');
+});

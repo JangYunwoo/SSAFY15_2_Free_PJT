@@ -59,4 +59,25 @@ class CasinoWalletMigrationTest {
             } finally { c.rollback(); }
         }
     }
+    @Test void blackjack_migration_preserves_existing_liabilities_but_converts_unfunded_rounds_and_new_inserts_to_chips() throws Exception {
+        try (var c=source.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                var s=c.createStatement();
+                String schema="blackjack_currency_"+UUID.randomUUID().toString().replace("-", "");
+                s.execute("CREATE SCHEMA "+schema);
+                s.execute("SET LOCAL search_path TO "+schema);
+                s.execute("CREATE TABLE casino_blackjack_rounds(id int PRIMARY KEY,phase text); CREATE TABLE casino_blackjack_round_players(round_id int,wager bigint)");
+                s.execute("INSERT INTO casino_blackjack_rounds VALUES(1,'PLAYING'),(2,'BETTING'),(3,'BETTING'),(4,'COMPLETE'); INSERT INTO casino_blackjack_round_players VALUES(1,100),(2,100),(3,NULL)");
+                s.execute(new ClassPathResource("db/migration/V20261031145650__blackjack_round_currency.sql").getContentAsString(StandardCharsets.UTF_8));
+                s.execute("INSERT INTO casino_blackjack_rounds(id,phase) VALUES(5,'BETTING')");
+                var r=s.executeQuery("SELECT id,currency FROM casino_blackjack_rounds ORDER BY id");
+                for (String expected : new String[]{"COIN","COIN","LOUNGE_CHIP","COIN","LOUNGE_CHIP"}) {
+                    assertThat(r.next()).isTrue(); assertThat(r.getString("currency")).isEqualTo(expected);
+                }
+                assertThat(r.next()).isFalse();
+            } finally { c.rollback(); }
+        }
+    }
+
 }

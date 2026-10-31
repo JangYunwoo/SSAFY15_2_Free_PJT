@@ -15,8 +15,8 @@ export function CardroomShowcase({ game }) {
   </div>;
 }
 
-export function CardroomChip({ amount, label = '카지노 칩' }) {
-  return <span className="cardroom-chip-amount"><img src={chipArt} alt="" /><span><small>{label}</small><strong>{Number(amount ?? 0).toLocaleString()}<small> 칩</small></strong></span></span>;
+export function CardroomChip({ amount, label = '카지노 칩', unit = '칩' }) {
+  return <span className="cardroom-chip-amount"><img src={chipArt} alt="" /><span><small>{label}</small><strong>{Number(amount ?? 0).toLocaleString()}<small> {unit}</small></strong></span></span>;
 }
 
 function LiveCard({ value, index, best }) {

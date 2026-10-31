@@ -238,4 +238,14 @@ class RouletteWheelServiceTest {
         assertThatThrownBy(()->db.update(insert,UUID.randomUUID(),10,10,10,10))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
+    @Test void non_main_node_skips_the_wheel_tick_without_opening_a_transaction() {
+        var gate=org.mockito.Mockito.mock(com.ssafy.seoulisland.ops.role.MainJobGate.class);
+        when(gate.enabled()).thenReturn(false);
+        var transactionManager=org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        var isolated=new RouletteWheelService(jdbc,island,inventory,operations,transactionManager,true);
+        isolated.mainJobGate(gate);
+        isolated.tick();
+        org.mockito.Mockito.verifyNoInteractions(transactionManager);
+    }
+
 }

@@ -33,6 +33,10 @@ public class RouletteWheelService {
     private final BusinessOperations operations;
     private final TransactionTemplate transactions;
     private final boolean enabled;
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
 
     record Round(UUID id, long number, Instant closes, Instant result, Instant next,
             Integer segment, Integer multiplier, Instant settled) {
@@ -130,7 +134,9 @@ public class RouletteWheelService {
 
     @Scheduled(fixedDelayString="${app.casino.wheel-tick-ms:250}")
     public void tick() {
-        if (enabled) transactions.executeWithoutResult(status -> advance(lock()));
+        if (!enabled || (mainJobGate != null && !mainJobGate.enabled())) return;
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "casino-roulette-wheel",
+                () -> transactions.executeWithoutResult(status -> advance(lock())));
     }
 
     private Instant lock() {
