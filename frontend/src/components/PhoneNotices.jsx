@@ -73,7 +73,7 @@ export function NoticesApp({ engine }) {
         const seen = n.read === undefined ? '' : n.read ? ' read' : ' unread';
         return (
           <button key={n.id} type="button" className={`phone-row mail-row notice-row tone-${k.tone}${seen}`}
-            onClick={() => open(n)}>
+            aria-haspopup="dialog" onClick={() => open(n)}>
             <span aria-hidden="true">{k.icon}</span>
             <b>{n.title}</b>
             <time dateTime={n.at} title={new Date(n.at).toLocaleString('ko-KR')}>{ago(n.at)}</time>
