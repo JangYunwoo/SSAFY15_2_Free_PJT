@@ -95,7 +95,9 @@ import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
-import { progressLines, xpGameId } from './gameProgress.js';
+import { gameSeasonApi } from '../api/gameSeasonApi.js';
+import { progressLines, seasonLine, xpGameId } from './gameProgress.js';
+import { createProgressWatch } from './progressWatch.js';
 import { NpcPlay, PLAYABLE } from './npcPlay.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
@@ -235,9 +237,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     && save.member && save.authenticated
     && (!mainStory.snapshot || (mainStory.snapshot.enabled
       && mainStory.snapshot.enrolled
-      && mainStory.snapshot.status === 'ACTIVE'
-      // 이 단계는 실제 AI 대화 한 번이 완료 조건이다. 입력칸을 숨기는 개인 안내 모드에서 제외한다.
-      && mainStory.snapshot.currentStep !== 'TALK_WITH_AI_NPC'));
+      && mainStory.snapshot.status === 'ACTIVE'));
   const npcMutter = new NpcMutter({
     load: () => npcApi.lines(), say: (code, text) => { const n = llmNpcs.get(code)?.npc; if (n) others.npcSay(code, text, () => ({ x: n.x, y: 0, z: n.z })); },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
@@ -1027,6 +1027,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'world') { stopNavigation(); cancelMapPick(); cancelHomePlacement(); }
     const prev = mode;
     mode = m;
+    if (m === 'world' && prev !== 'world') void progressWatch?.settle(); // 판 뒤 경험치 · 레벨 · 칭호 · 시즌 순위 변화 (3번 작업 6단계)
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
@@ -1078,7 +1079,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
-  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터)
+  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' 두 발 레이스 뒤)
   //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다. 길 안내(점선)는 언제나 쓸 수 있다.
   function autoMoveLocked() {
     if (mainStory.autoMoveUnlocked()) return false;
@@ -1160,11 +1161,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
-    if (ui.get().storyDoodle) {
-      e.preventDefault();
-      if (e.code === 'Escape' && !e.repeat) api.closeStoryDoodle();
-      return;
-    }
     const islandMenu = e.code==='Escape' && e.target.closest?.('details.hud-menu[open]');
     if(islandMenu){e.preventDefault();islandMenu.open=false;canvas.focus({preventScroll:true});return;}
     if (mode === 'mini' && mini?.meta.id === 'battleroyale') { handleBattleKeyDown(mini, e, keys); return; }
@@ -1477,7 +1473,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
         .then((snapshot) => {
-          if (snapshot?.currentStep === 'FIRST_DOODLE') { closeDialog(); api.openStoryDoodle(); return; }
           if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); }
         })
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
@@ -1539,20 +1534,28 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
       if (r?.end) setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, ((r.speech || '').length / 40) * 1000 + END_LINGER_MS + 1000);
     }
-    // 4단계 김싸피 대화는 이 AI 응답 자체가 완료 증거다. 즉시 다음 목표를 반영한다.
-    if (d.talk?.def.code === 'rangi' && mainStory.snapshot?.currentStep === 'TALK_WITH_AI_NPC') {
-      void mainStory.refresh().then(() => {
-        if (dialog !== d) return;
-        d.personalStory = personalStoryNpc('rangi');
-        d.onboarding = mainStory.presentation();
-        pushDialog();
-      }).catch(() => {});
-    }
   }
+  // 이번 시즌 (입구마다 다시 받지 않게 1분 보관)
+  let seasonCache = null;
+  function currentSeason() {
+    if (seasonCache && Date.now() - seasonCache.at < 60_000) return seasonCache.value;
+    const value = gameSeasonApi.current().catch((e) => { seasonCache = null; throw e; });
+    seasonCache = { at: Date.now(), value };
+    return value;
+  }
+  // var: setMode(함수 선언)가 초기화 중 먼저 불려도 TDZ 오류 없이 건너뛰게
+  var progressWatch = createProgressWatch({
+    progress: (id) => gameProgressApi.one(id),
+    season: () => { seasonCache = null; return currentSeason(); },
+    notify: (s) => { if (s.levelUp || s.newTitle) sfx.coin(); toast(s.lines.join(' · ')); },
+  });
   function loadGameProgress(d, game) {
     const id = xpGameId(game);
     if (!id) return;
-    gameProgressApi.one(id).then((p) => { if (dialog === d) { d.progress = progressLines(p); pushDialog(); } }).catch(() => {});
+    Promise.all([gameProgressApi.one(id), currentSeason().catch(() => null)]).then(([p, s]) => {
+      progressWatch.arm(id, p, s?.mine?.[id] || null);
+      if (dialog === d) { d.progress = { ...progressLines(p), season: seasonLine(s, id) }; pushDialog(); }
+    }).catch(() => { if (dialog === d) { d.progress = { head: '기록을 불러오지 못했어요', xp: '', next: '' }; pushDialog(); } });
   }
   // 대화 선택지 키: ← → 로 고르기 · 숫자로 바로 · Esc = 다음에. 미니 놀이 주인이 주민이면 [할래! · 이야기하기 · 다음에] (8단계)
   function choiceKeyDown(e) {
@@ -4195,8 +4198,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const next = walkingChallengeTarget(afterSteps);
       if (next) { walkingZoneCode = next.code; walkingZone.group.visible = false; startNavigationTo(next); walkingZoneCode = null; }
       else stopNavigation();
-      toast(result?.currentStep === 'CREATE_FIRST_VEHICLE'
-        ? '두 발 레이스 완주! 자동차 매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.'
+      toast(result?.currentStep === 'GET_DRIVING_LICENSE'
+        ? '두 발 레이스 완주! 이제 도봉 운전면허시험장에서 장내기능시험을 봐요.'
         : `체크 완료! 다음은 ${next?.name || '자동차 매장'}이에요. 길 안내를 이어갈게요.`);
     } catch (error) {
       walkingCheckRetry = 4;
@@ -4451,8 +4454,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_reunion') { closeDialog(); openReunion('story'); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
-          else if (b.action === 'main_story_create_vehicle') { closeDialog(); await guideMainStoryJob('car_dealer'); return; }
-          else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }
           else if (b.action === 'main_story_license') { closeDialog(); void licenseRun.begin(); return; }
           else if (b.action === 'main_story_combine_clues') await mainStory.combineClues();
           else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }
@@ -4544,8 +4545,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
     closeNpcNotebook() { ui.set({ npcBook: null }); canvas.focus({ preventScroll: true }); },
-    openStoryDoodle() { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ storyDoodle: true }); },
-    closeStoryDoodle() { ui.set({ storyDoodle: null }); canvas.focus({ preventScroll: true }); },
     // 🧭 첫 산책 안내: 단계 건너뛰기 · 그만 보기 · 메뉴에서 다시 보기 · 처음 보는 기능 사용법 닫기
     tutorialSkip() { tutorial.skip(); canvas.focus({ preventScroll: true }); },
     tutorialQuit() { tutorial.quit(); canvas.focus({ preventScroll: true }); },
@@ -4716,7 +4715,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world') return;
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survival');
       transition(() => setMode('mini'));
     },
@@ -4740,7 +4739,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 협동 생존에 참가해 주세요'); return; }
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, phone: null, photo: null });
       if (fromSelector) mini.leave();
       else miniEntry = { ret: [player.position.x, player.position.z] };
       mini = getGame('survivalcoop');
@@ -4751,7 +4750,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 배틀로얄에 참가해 주세요'); return; }
       if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, garage: null, storyDoodle: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, garage: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('battleroyale');
       transition(() => setMode('mini'));
     },
@@ -4762,7 +4761,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); closeDialog();
       if (cab) closeCab();
       if (ui.get().shop) closeShop();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null });
       if (app && !enterPhoneApp(app)) { if (!ui.get().phone) return; app = null; } // 못 여는 앱이면 홈 화면 (이미 열려 있으면 그대로)
       sfx.open();
       ui.set({ phone: { app, ...extra } });

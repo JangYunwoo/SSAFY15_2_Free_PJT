@@ -1,0 +1,196 @@
+{
+  "label": "mixed-large6",
+  "scenario": "A",
+  "local": true,
+  "cpuCores": 22,
+  "users": 0,
+  "loggedIn": 0,
+  "moving": 1,
+  "spread": "grid",
+  "proto": "v1",
+  "battleNetwork": {
+    "visibility": "private",
+    "rooms": 6,
+    "clientsPerRoom": 0,
+    "gameMode": "mixed",
+    "teamOnePlayers": 0,
+    "accounts": 48,
+    "created": 0,
+    "started": 0,
+    "finished": 0,
+    "recycled": 0,
+    "failed": 0,
+    "failures": {},
+    "apiFailures": 0,
+    "connectionsOpened": 0,
+    "connectionsFailed": 0,
+    "sendFailures": 0,
+    "unexpectedCloses": 0,
+    "closeCodes": {},
+    "messages": 0,
+    "stateMessages": 0,
+    "bytes": 0,
+    "maxStateGapMs": 0,
+    "ackedInputs": 0,
+    "maxAckLag": 0,
+    "invalidReason": "expected 48 accounts, logged in 44",
+    "shapes": [
+      {
+        "label": "1v7",
+        "players": 8,
+        "teamOnePlayers": 1,
+        "teamTwoPlayers": 7,
+        "rooms": 6
+      }
+    ],
+    "connections": 48,
+    "stateHzPerConnection": 0,
+    "receivedKBPerConnectionPerSec": 0
+  },
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 70,
+  "elapsedS": 5.1,
+  "steadyWindowS": 0,
+  "tick": {
+    "island": {
+      "lagP99EndMs": null,
+      "lagP99MaxMs": null,
+      "timeP99EndMs": null,
+      "timeP99MaxMs": null
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 7331,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.06,
+      "timeMaxMs": 0.3
+    },
+    "soccer": {
+      "count": 14588,
+      "lagMaxMs": 18.2,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.2
+    },
+    "survival": {
+      "count": 14589,
+      "lagMaxMs": 18.3,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.3
+    },
+    "kart": {
+      "count": 7312,
+      "lagMaxMs": 8.5,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.2
+    },
+    "duckboat": {
+      "count": 14590,
+      "lagMaxMs": 18.4,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.5
+    },
+    "racing": {
+      "count": 14591,
+      "lagMaxMs": 18.4,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.3
+    },
+    "coop": {
+      "count": 7333,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0
+    },
+    "poker": {
+      "count": 733,
+      "lagMaxMs": 4,
+      "timeMeanMs": 0.02,
+      "timeMaxMs": 0.1
+    },
+    "roulette": {
+      "count": 732,
+      "lagMaxMs": 5.4,
+      "timeMeanMs": 0.9,
+      "timeMaxMs": 9.2
+    }
+  },
+  "server": {
+    "islandSentKBps": null,
+    "islandSentMsgsPerSec": null,
+    "cpuAvgPct": null,
+    "cpuMaxPct": null,
+    "systemCpuAvgPct": null,
+    "heapMaxMB": null,
+    "liveDataAfterGcMB": null,
+    "gcPauseCount": 0,
+    "gcPauseMaxMs": 16,
+    "wsOpenIslandMax": null,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 0,
+    "wsFailed": 0,
+    "signupFail": 4,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 0,
+    "byProto": {},
+    "statePerBotPerSecAvg": null,
+    "statePerBotPerSecMin": null,
+    "rosterPerBotPerMin": 0,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/login": {
+      "n": 56,
+      "fail": 0,
+      "p50": 338.9,
+      "p95": 482.4,
+      "p99": 496,
+      "max": 496
+    },
+    "POST /auth/signup": {
+      "n": 8,
+      "fail": 0,
+      "p50": 234.9,
+      "p95": 318.6,
+      "p99": 318.6,
+      "max": 318.6
+    },
+    "(전체)": {
+      "n": 64,
+      "fail": 0,
+      "p50": 325.8,
+      "p95": 475,
+      "p99": 496,
+      "max": 496
+    }
+  },
+  "windows": [],
+  "samples": []
+}

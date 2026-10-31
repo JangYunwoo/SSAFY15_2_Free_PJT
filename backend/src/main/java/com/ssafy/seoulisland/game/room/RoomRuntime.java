@@ -26,6 +26,15 @@ public class RoomRuntime {
         t.setDaemon(true);
         return t;
     });
+    /**
+     * 끝난 판 결과 저장 · 보상 (DB). tick 스레드에서 떼어 낸다 (1번 작업 4단계). 데몬이 아니고 종료 때 남은 일을 끝까지 기다린다
+     * — 배포 · 재시작 중에도 확정된 결과가 유실되지 않게. 보상은 결과 행의 멱등 키로 한 번만.
+     */
+    private final ExecutorService results = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "room-results");
+        t.setDaemon(false);
+        return t;
+    });
     private final ObjectProvider<RealtimeMeters> meters;
     private final ObjectProvider<RoomDrain> drain;
 
@@ -42,12 +51,20 @@ public class RoomRuntime {
         return sender;
     }
 
+    Executor results() {
+        return results;
+    }
+
     RealtimeMeters meters() {
         return meters.getIfAvailable();
     }
 
     @PreDestroy
-    void stop() {
+    void stop() throws InterruptedException {
         sender.shutdownNow();
+        results.shutdown();
+        if (!results.awaitTermination(30, java.util.concurrent.TimeUnit.SECONDS)) {
+            results.shutdownNow();
+        }
     }
 }

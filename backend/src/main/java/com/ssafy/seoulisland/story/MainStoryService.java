@@ -219,7 +219,7 @@ public class MainStoryService {
                 { "MAKE_A_LIVING", "먹고살기" },
                 { "FIRST_CAR", "첫 자동차" },
                 { "SETTLE_IN_SEOUL", "서울 정착" },
-                { "CREATOR_GROWTH", "창작자 성장" },
+                { "NEIGHBOR_REQUEST", "이웃의 부탁" },
                 { "FINAL_TREASURE", "마지막 보물" }
         };
         List<Phase> result = new ArrayList<>();

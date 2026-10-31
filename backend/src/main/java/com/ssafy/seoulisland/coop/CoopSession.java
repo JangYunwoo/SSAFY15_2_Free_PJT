@@ -187,6 +187,31 @@ final class CoopSession {
 
     synchronized SiteApply siteApply() { return siteApply; }
 
+    /** 공통 숙련 경험치를 이미 넘긴 참가자 (재시도 때 다시 부르지 않게. DB UNIQUE 가 최종 방어) */
+    private final java.util.Set<UUID> xpDone = new java.util.HashSet<>();
+
+    /** 결과가 나왔지만 아직 경험치를 넘기지 않은 참가자 */
+    synchronized List<Result> xpPending() {
+        return results.stream().filter(r -> !xpDone.contains(r.playerId())).toList();
+    }
+
+    synchronized void xpDone(UUID playerId) {
+        xpDone.add(playerId);
+    }
+
+    /** 판 결과 (아직 안 끝났으면 null — 교대 중 먼저 나간 사람은 TIMEOUT 처럼 패배로 본다) */
+    synchronized Outcome outcome() {
+        return outcome;
+    }
+
+    /** 실제로 일한 시간(초): 시작 ~ 나간 때 또는 끝난 때 */
+    synchronized Double playedSeconds(UUID playerId) {
+        Member m = members.get(playerId);
+        if (m == null || startAt <= 0) return null;
+        long end = m.leftAt > 0 ? m.leftAt : closedAt > 0 ? closedAt : 0;
+        return end > startAt ? (end - startAt) / 1000.0 : null;
+    }
+
     /** 아직 못 준 보상 */
     synchronized List<Result> unpaid() {
         return results.stream().filter(r -> pay.get(r.playerId()) == Pay.PENDING).toList();

@@ -934,14 +934,35 @@ function Audit() {
 function Ops() {
   const [ops, setOps] = useState(null);
   const [funnel, setFunnel] = useState(null);
+  const [nodes, setNodes] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     call('GET', '/admin/ops/status').then(setOps).catch((e) => setError(why(e)));
     call('GET', '/admin/analytics/funnel').then(setFunnel).catch((e) => setError(why(e)));
+    call('GET', '/admin/ops/nodes').then((r) => setNodes(r.nodes)).catch(() => setNodes([]));
   }, []);
   return (
     <section>
       {error && <p className="error">{error}</p>}
+      <h3>서버 노드 · 방 소유</h3>
+      {!nodes ? <p>불러오는 중…</p> : (
+        <table>
+          <thead><tr><th>노드</th><th>상태</th><th>역할</th><th>색</th><th>drain</th><th>방</th><th>게임별 방 (소유)</th></tr></thead>
+          <tbody>
+            {nodes.map((n) => (
+              <tr key={n.url}>
+                <td>{n.url}</td>
+                <td>{n.ok ? '정상' : `응답 없음${n.error ? ` (${n.error})` : ''}`}</td>
+                <td>{n.roles ?? '-'}</td>
+                <td>{n.color ?? '-'}</td>
+                <td>{n.draining ? '중' : '-'}</td>
+                <td>{n.rooms ?? '-'}</td>
+                <td>{Object.entries(n.games || {}).map(([g, c]) => `${g} ${c}${n.owned?.[g] ? ` [${n.owned[g].map((id) => String(id).slice(0, 8)).join(', ')}]` : ''}`).join(' · ') || '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <h3>AI Worker · 생성 대기열</h3>
       <pre>{ops ? JSON.stringify(ops, null, 2) : '불러오는 중…'}</pre>
       <h3>차량 생성 퍼널 (최근 7일)</h3>

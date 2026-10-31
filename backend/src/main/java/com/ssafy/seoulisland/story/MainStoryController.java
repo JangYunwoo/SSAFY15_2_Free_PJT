@@ -16,13 +16,18 @@ import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 public class MainStoryController {
     private final MainStoryService service;
     private final StoryProgressionService progression;
+    private final ContentPassportService passport;
 
-    public MainStoryController(MainStoryService service, StoryProgressionService progression) {
-        this.service = service; this.progression = progression;
+    public MainStoryController(MainStoryService service, StoryProgressionService progression, ContentPassportService passport) {
+        this.service = service; this.progression = progression; this.passport = passport;
     }
 
     @GetMapping
     Snapshot get(@CurrentPlayer PlayerPrincipal me) { return service.get(me.playerId()); }
+
+    /** 막 구조와 콘텐츠 여권 (서버 원장으로 소급 채움) */
+    @GetMapping("/passport")
+    ContentPassportService.Passport passport(@CurrentPlayer PlayerPrincipal me) { return passport.get(me.playerId()); }
 
     @PostMapping("/opt-in")
     Snapshot optIn(@CurrentPlayer PlayerPrincipal me) { return service.optIn(me.playerId()); }
@@ -59,14 +64,6 @@ public class MainStoryController {
     Snapshot localNpcTalked(@CurrentPlayer PlayerPrincipal me) {
         progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
     }
-
-    @PostMapping("/events/first-doodle")
-    Snapshot firstDoodle(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) FirstDoodleRequest body) {
-        progression.completedFirstDoodle(me.playerId(), body == null ? null : body.thumbnail());
-        return service.get(me.playerId());
-    }
-
-    record FirstDoodleRequest(String thumbnail) {}
 
     @PostMapping("/events/subway-ride")
     Snapshot subwayRide(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) SubwayRideRequest body) {

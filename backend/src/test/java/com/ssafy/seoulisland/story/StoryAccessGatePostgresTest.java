@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.racing.league.RacingRewardService;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-/** 메인 스토리 이동 · 차고 잠금: 자동 이동은 1단계 뒤, 기본 차(차고)는 3단계 CREATE_FIRST_VEHICLE 부터. */
+/** 메인 스토리 이동 · 차고 잠금: 자동 이동은 1단계 뒤, 기본 차(차고)는 3단계 두 발 레이스 뒤. */
 @SpringBootTest(properties = "app.story.garage-gate=true")
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
@@ -78,7 +78,7 @@ class StoryAccessGatePostgresTest {
 
     @Test
     void theFirstCarStepOpensTheGarage() {
-        moveTo(3, "CREATE_FIRST_VEHICLE");
+        moveTo(3, "GET_DRIVING_LICENSE");
         assertThatCode(() -> gate.requireGarage(playerId)).doesNotThrowAnyException();
         assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.GARAGE, StoryAccessGate.AUTO_MOVE);
     }

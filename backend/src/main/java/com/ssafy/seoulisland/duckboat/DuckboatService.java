@@ -87,6 +87,7 @@ public class DuckboatService implements RoomSocketHandler.Endpoint {
         }
         @Override public void tick(DuckboatMatch r,long now){r.tick(now);}
         /** 끝나면 상태를 내려 주기 전에 결과 저장·보상 (한도로 줄어든 실제 코인이 결과에 들어가도록) */
+        @Override public boolean resultPending(DuckboatMatch r){return results!=null&&!r.settled&&"finished".equals(r.summary().get("phase"));}
         @Override public void result(DuckboatMatch r){if(results!=null&&!r.settled&&"finished".equals(r.summary().get("phase")))results.settle(r);}
         @Override public Object snapshot(DuckboatMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
         @Override public String closeReason(DuckboatMatch r,long now){return r.host==null||r.phase.equals("finished")&&now-r.finishedAt>60_000||r.phase.equals("waiting")&&now-r.created>600_000?"오리배 방이 끝났어요":null;}
