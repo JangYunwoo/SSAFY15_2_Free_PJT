@@ -1,5 +1,34 @@
 const DEFAULT_CLIENTS_PER_ROOM = 8;
 
+export function parseBattleNetworkMix(value) {
+  const text = String(value ?? '').trim();
+  if (!text || text === 'true') return [];
+  const grouped = new Map();
+  for (const raw of text.split(',')) {
+    const match = raw.trim().match(/^(\d+)v(\d+)=(\d+)$/);
+    if (!match) throw new Error('--battle-network-mix must use 1v1=rooms,1v3=rooms syntax');
+    const teamOnePlayers = Number(match[1]);
+    const teamTwoPlayers = Number(match[2]);
+    const rooms = Number(match[3]);
+    const players = teamOnePlayers + teamTwoPlayers;
+    if (teamOnePlayers < 1 || teamTwoPlayers < 1 || teamOnePlayers > teamTwoPlayers || players > 8) {
+      throw new Error('battle mix teams must be canonical 1v1 through 4v4 with 2 to 8 total players');
+    }
+    if (!Number.isInteger(rooms) || rooms < 1 || rooms > 16) throw new Error('battle mix room count must be an integer from 1 to 16');
+    const label = `${teamOnePlayers}v${teamTwoPlayers}`;
+    grouped.set(label, { label, players, teamOnePlayers, teamTwoPlayers, rooms: (grouped.get(label)?.rooms ?? 0) + rooms });
+  }
+  const shapes = [...grouped.values()];
+  if (shapes.reduce((sum, shape) => sum + shape.rooms, 0) > 16) throw new Error('battle mix total room count must not exceed 16');
+  return shapes;
+}
+
+export function expandBattleNetworkMix(shapes) {
+  return shapes.flatMap((shape) => Array.from({ length: shape.rooms }, () => ({
+    label: shape.label, players: shape.players, gameMode: 'team', teamOnePlayers: shape.teamOnePlayers,
+  })));
+}
+
 export function createBattleNetworkStats(rooms, clientsPerRoom = DEFAULT_CLIENTS_PER_ROOM, gameMode = 'solo', teamOnePlayers = 0) {
   return {
     rooms,
