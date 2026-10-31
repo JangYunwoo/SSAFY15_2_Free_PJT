@@ -18,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.economy.UpkeepService;
+import com.ssafy.seoulisland.game.GameCatalog;
 import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
@@ -66,12 +67,21 @@ class StoryCampaignEndToEndPostgresTest {
         // 5막: 아직 아파트 · 숙련 · 배틀이 없다
         var partial = tx.execute(s -> finale.evaluate(p));
         assertThat(partial.qualified()).isFalse();
-        assertThat(blockers(partial)).containsExactlyInAnyOrder("PREMIUM_APARTMENT", "RACING_MASTERY", "BATTLE_ROYALE");
+        assertThat(blockers(partial)).containsExactlyInAnyOrder("PREMIUM_APARTMENT", "RACING_MASTERY", "GAME_MASTERY", "BATTLE_ROYALE");
+        assertThat(partial.masteries()).hasSize(GameCatalog.all().size() - 1).noneMatch(g -> g.gameId().equals("kart"));
 
         ownPremiumApartment(p);
         tx.executeWithoutResult(s -> upkeep.settle(p, "upkeep-" + p, Instant.now()));
         jdbc.update("INSERT INTO player_game_xp(player_id,game_id,xp,plays) VALUES (?,'kart',?,600)",
                 p, GameMastery.xpForLevel(GameMastery.MAX_LEVEL));
+        // 모든 게임 최고 숙련: 한 게임만 Lv 49 면 막힌다
+        for (String game : GameCatalog.all().keySet())
+            if (!game.equals("kart"))
+                jdbc.update("INSERT INTO player_game_xp(player_id,game_id,xp,plays) VALUES (?,?,?,450)", p, game,
+                        GameMastery.xpForLevel(game.equals("stairs") ? GameMastery.MAX_LEVEL - 1 : GameMastery.MAX_LEVEL));
+        assertThat(tx.execute(s -> finale.evaluate(p)).conditions().stream().filter(c -> c.code().equals("GAME_MASTERY")).findFirst()
+                .orElseThrow().blocker()).contains("63빌딩");
+        jdbc.update("UPDATE player_game_xp SET xp=? WHERE player_id=? AND game_id='stairs'", GameMastery.xpForLevel(GameMastery.MAX_LEVEL), p);
         for (int i = 0; i < 4; i++) practiceBattle(p, 6);
         var almost = tx.execute(s -> finale.evaluate(p));
         assertThat(blockers(almost)).containsExactly("BATTLE_ROYALE"); // 5판 중 4판, 상위권 없음

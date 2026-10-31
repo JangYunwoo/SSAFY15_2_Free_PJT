@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 /** 막별 신규 진입 스위치와 예전 스위치(5막 · 피날레 · 사업)를 한 곳에서 합쳐 판정한다. */
 class StoryActGatesTest {
     private static FinaleProperties finale(boolean act5, boolean enabled) {
-        return new FinaleProperties(act5, enabled, 30_000, 3_000, 14, 5_000);
+        return new FinaleProperties(act5, enabled, java.util.List.of(), 50, 14, 5_000);
     }
 
     @Test

@@ -90,13 +90,22 @@ test('5막 패널은 서버 조건별 진행과 막힌 이유를 보여 주고 �
     const conditions = [
       { code: 'PREMIUM_APARTMENT', title: '프리미엄 아파트', met: true, current: 1, target: 1, unit: '채', blocker: null },
       { code: 'RACING_MASTERY', title: '레이싱 최고 숙련', met: false, current: 31, target: 50, unit: 'Lv', blocker: '레이스를 정상 완주해 주세요.' },
-      { code: 'NET_WORTH', title: '순자산 (대출 차감)', met: false, current: 12000, target: 30000, unit: '냥', blocker: '순자산을 모아 주세요.' },
+      { code: 'GAME_MASTERY', title: '모든 게임 최고 숙련', met: false, current: 1, target: 2, unit: '개', blocker: '게임마다 숙련을 Lv 50까지 올려 주세요.' },
+    ];
+    const masteries = [
+      { gameId: 'fruit', title: '과일 받기', level: 50, xp: 6860, targetXp: 6860, met: true },
+      { gameId: 'stairs', title: '63빌딩 무한의 계단', level: 12, xp: 500, targetXp: 6860, met: false },
     ];
     const pending = renderToStaticMarkup(React.createElement(mod.FinalePanelView, {
-      data: { enabled: true, completed: false, qualification: { eligibleAct: true, qualified: false, conditions } } }));
+      data: { enabled: true, completed: false, qualification: { eligibleAct: true, qualified: false, conditions, masteries } } }));
     assert.match(pending, /최종 조건 1\/3/);
     assert.match(pending, /Lv 31\/50/);
-    assert.match(pending, /12,000\/30,000냥/);
+    assert.match(pending, /1\/2개/);
+    assert.doesNotMatch(pending, /순자산/);
+    // 게임별 숙련 목록: 덜 오른 게임이 먼저
+    assert.match(pending, /게임별 숙련 보기/);
+    assert.ok(pending.indexOf('63빌딩 무한의 계단') < pending.indexOf('과일 받기'));
+    assert.match(pending, /Lv 12/);
     assert.match(pending, /레이스를 정상 완주해 주세요/);
     assert.doesNotMatch(pending, /본편 완료하고 엔딩 보기/);
 

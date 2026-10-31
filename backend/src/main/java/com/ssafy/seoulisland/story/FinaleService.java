@@ -22,8 +22,9 @@ import tools.jackson.databind.json.JsonMapper;
  * 5막 '서울의 부자가 되다' 최종 자격과 피날레 (2번작업 8단계).
  *
  * <ul>
- *   <li>자격: 서버 한 번의 판정으로 7개 조건을 모두 본다 — 프리미엄 아파트 · 레이싱 최고 숙련 · 사업(정산 3회 · 흑자 2회 + 누적 순이익)
- *       · 콘텐츠 여권 · 배틀로얄 · 순자산(대출 차감) · 활동일. 목표 숫자는 {@link FinaleProperties} 한 곳.</li>
+ *   <li>자격: 서버 한 번의 판정으로 7개 조건을 모두 본다 — 프리미엄 아파트 · 레이싱 최고 숙련 · 모든 게임 최고 숙련
+ *       · 사업(정산 3회 · 흑자 2회) · 콘텐츠 여권 · 배틀로얄 · 활동일. 목표 값은 {@link FinaleProperties} 한 곳.
+ *       순자산 · 사업 누적 순이익은 금액 조건이 아니라 엔딩 기록(스냅샷)으로만 남는다.</li>
  *   <li>5막에서 모두 채우면 캠페인이 FINALE 로 바로 바뀐다 (최종 자격 즉시 갱신). 완료 확정은 FINALE → FREE_PLAY 한 번뿐이고,
  *       보상(main_story_reward_claims 'FINALE_ENDING') · 개인 기록 스냅샷 · 완료 행을 같은 거래에서 만든다.</li>
  *   <li>엔딩은 완료 뒤에 재생한다. 재생 · 건너뛰기 · 로딩 실패는 확인 상태만 남기고 완료 · 보상에 영향이 없다. 언제든 다시 볼 수 있다.</li>
@@ -38,7 +39,9 @@ public class FinaleService {
     /** 조건 하나: 지금 값 · 목표 · 못 채웠을 때 할 일 (채웠으면 blocker=null). */
     public record Condition(String code, String title, boolean met, long current, long target, String unit, String blocker) {}
 
-    public record Qualification(String act, boolean eligibleAct, boolean qualified, List<Condition> conditions) {}
+    /** masteries = 모든 게임 최고 숙련 조건의 게임별 레벨 (5막 패널 목록). */
+    public record Qualification(String act, boolean eligibleAct, boolean qualified, List<Condition> conditions,
+            List<LongGoalService.GameLevel> masteries) {}
 
     public record Ending(Instant completedAt, long rewardCoins, Map<String, Object> snapshot, String endingStatus, int viewCount) {}
 
@@ -84,11 +87,15 @@ public class FinaleService {
         var racing = goals.racingMastery();
         c.add(new Condition("RACING_MASTERY", "레이싱 최고 숙련", racing.met(), racing.level(), racing.maxLevel(), "Lv",
                 racing.met() ? null : "레이스를 정상 완주해 레이싱 숙련을 Lv " + racing.maxLevel() + "까지 올려 주세요."));
+        var games = goals.gameMasteries();
+        String nextGame = games.games().stream().filter(g -> !g.met()).map(LongGoalService.GameLevel::title).findFirst().orElse(null);
+        c.add(new Condition("GAME_MASTERY", "모든 게임 최고 숙련", games.met(), games.maxed(), games.total(), "개",
+                games.met() ? null : "게임마다 숙련을 Lv " + games.targetLevel() + "까지 올려 주세요. 다음: " + nextGame
+                        + " (" + games.maxed() + "/" + games.total() + ")"));
         var biz = goals.business();
-        boolean bizMet = biz.storyGoalMet() && biz.cumulativeNetProfit() >= props.businessNetProfitTarget();
-        c.add(new Condition("BUSINESS", "사업 정산 3회 · 누적 순이익", bizMet, biz.cumulativeNetProfit(), props.businessNetProfitTarget(), "냥",
-                bizMet ? null : !biz.storyGoalMet() ? "한 업종에서 주간 정산 3회(흑자 2회 이상)를 마쳐 주세요. 지금 " + biz.settlements() + "회."
-                        : "지금 사업의 누적 순이익을 " + props.businessNetProfitTarget() + "냥까지 올려 주세요."));
+        c.add(new Condition("BUSINESS", "사업 정산 3회 · 흑자 2회", biz.storyGoalMet(), biz.settlements(), 3, "회",
+                biz.storyGoalMet() ? null : "한 업종에서 주간 정산 3회(흑자 2회 이상)를 마쳐 주세요. 지금 " + biz.settlements()
+                        + "회 · 흑자 " + biz.profitable() + "회."));
         var pp = passport.get(playerId);
         c.add(new Condition("PASSPORT", "콘텐츠 여권", pp.complete(), pp.requiredDone(), pp.requiredTotal(), "칸",
                 pp.complete() ? null : "콘텐츠 여권의 빈 칸을 채워 주세요."));
@@ -96,9 +103,6 @@ public class FinaleService {
         c.add(new Condition("BATTLE_ROYALE", "배틀로얄 정상 경기 · 상위권", br.met(), br.matches(), br.requiredMatches(), "판",
                 br.met() ? null : br.matches() < br.requiredMatches() ? "배틀로얄을 잠수 없이 " + br.requiredMatches() + "판 끝까지 해 주세요."
                         : "배틀로얄에서 참가자 상위 절반 안에 한 번 들어 주세요."));
-        long worth = goals.netWorth().total();
-        c.add(new Condition("NET_WORTH", "순자산 (대출 차감)", worth >= props.netWorthTarget(), worth, props.netWorthTarget(), "냥",
-                worth >= props.netWorthTarget() ? null : "현금 · 집 · 차 · 사업 자산에서 대출을 뺀 값을 " + props.netWorthTarget() + "냥까지 모아 주세요."));
         int days = activeDays(playerId);
         c.add(new Condition("ACTIVE_DAYS", "활동일", days >= props.activeDays(), days, props.activeDays(), "일",
                 days >= props.activeDays() ? null : "서로 다른 날에 돈을 벌거나 경기를 해 주세요. 하루 한 번이면 충분해요."));
@@ -110,7 +114,7 @@ public class FinaleService {
                     .param(playerId).update();
             act = "FINALE";
         }
-        return new Qualification(act, eligibleAct, qualified, c);
+        return new Qualification(act, eligibleAct, qualified, c, games.games());
     }
 
     /** 본편 완료 확정: 자격을 서버가 다시 판정하고 보상 · 스냅샷을 한 번만 만든다. 이미 끝냈으면 그대로 돌려준다. */
@@ -232,6 +236,7 @@ public class FinaleService {
         var goals = longGoals.of(playerId);
         if (goals.premiumApartment().owned()) s.put("premiumApartment", true);
         put(s, "racingLevel", goals.racingMastery().level());
+        put(s, "gamesMastered", goals.gameMasteries().maxed());
         db.sql("SELECT count(*), min(finish_rank), min(best_lap_time) FROM racing_results WHERE player_id=? AND NOT dnf")
                 .param(playerId).query((java.sql.ResultSet rs) -> {
                     put(s, "racesFinished", rs.getLong(1));
