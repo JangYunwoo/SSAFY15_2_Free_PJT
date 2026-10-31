@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   battleNetworkInput,
   createBattleNetworkStats,
+  expandBattleNetworkMix,
+  parseBattleNetworkMix,
   runBattleNetworkRoom,
   validateBattleNetworkOptions,
 } from '../../tools/perf/battle-network.mjs';
@@ -182,4 +184,24 @@ test('battle network options and input cover invalid and active paths', () => {
   assert.equal(input.t, 'input');
   assert.equal(input.aim, true);
   assert.equal(input.autoAmmo, true);
+});
+
+test('battle network mix parses every team split into concrete room shapes', () => {
+  const parsed = parseBattleNetworkMix('1v1=2,1v3=1,4v4=3,1v1=1');
+  assert.deepEqual(parsed, [
+    { label: '1v1', players: 2, teamOnePlayers: 1, teamTwoPlayers: 1, rooms: 3 },
+    { label: '1v3', players: 4, teamOnePlayers: 1, teamTwoPlayers: 3, rooms: 1 },
+    { label: '4v4', players: 8, teamOnePlayers: 4, teamTwoPlayers: 4, rooms: 3 },
+  ]);
+  const rooms = expandBattleNetworkMix(parsed);
+  assert.equal(rooms.length, 7);
+  assert.deepEqual(rooms.at(-1), { label: '4v4', players: 8, gameMode: 'team', teamOnePlayers: 4 });
+});
+
+test('battle network mix rejects malformed, noncanonical, oversized, and over-room inputs', () => {
+  assert.throws(() => parseBattleNetworkMix('1v1x2'), /must use/);
+  assert.throws(() => parseBattleNetworkMix('3v1=1'), /canonical/);
+  assert.throws(() => parseBattleNetworkMix('1v8=1'), /2 to 8/);
+  assert.throws(() => parseBattleNetworkMix('1v1=17'), /1 to 16/);
+  assert.throws(() => parseBattleNetworkMix('1v1=9,1v2=8'), /must not exceed 16/);
 });

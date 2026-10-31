@@ -44,7 +44,7 @@ import { randomBytes } from 'node:crypto';
 import { writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { encodeMove } from '../../frontend/src/game/netWire.js';
-import { BATTLE_NETWORK_DEFAULT_CLIENTS_PER_ROOM, createBattleNetworkStats, runBattleNetworkRoom, validateBattleNetworkOptions } from './battle-network.mjs';
+import { BATTLE_NETWORK_DEFAULT_CLIENTS_PER_ROOM, createBattleNetworkStats, expandBattleNetworkMix, parseBattleNetworkMix, runBattleNetworkRoom, validateBattleNetworkOptions } from './battle-network.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
@@ -81,12 +81,18 @@ export async function runRealtime(args) {
   const SWEAR = Number(args.swear ?? 0.15);
   const CHAT = args['no-chat'] !== 'true'; // --no-chat: 이벤트에서 채팅만 끔 (AI 필터 몫을 따로 보려고)
   const BATTLE = Number(args.battle ?? 0);
-  const BATTLE_NETWORK = Number(args['battle-network'] ?? 0);
+  const BATTLE_NETWORK_REQUESTED = Number(args['battle-network'] ?? 0);
   const BATTLE_VISIBILITY = String(args['battle-visibility'] ?? 'private');
   // Network battle shape: 2..8 real clients, solo or two teams, optional asymmetric team one.
   const BATTLE_PLAYERS_PER_ROOM = Number(args['battle-players-per-room'] ?? BATTLE_NETWORK_DEFAULT_CLIENTS_PER_ROOM);
   const BATTLE_GAME_MODE = String(args['battle-game-mode'] ?? 'solo');
   const BATTLE_TEAM_ONE = Number(args['battle-team-one'] ?? (BATTLE_GAME_MODE === 'team' ? Math.floor(BATTLE_PLAYERS_PER_ROOM / 2) : 0));
+  const BATTLE_MIX = parseBattleNetworkMix(args['battle-network-mix']);
+  if (BATTLE_MIX.length && BATTLE_NETWORK_REQUESTED) throw new Error('--battle-network and --battle-network-mix are mutually exclusive');
+  const BATTLE_ROOM_SPECS = BATTLE_MIX.length ? expandBattleNetworkMix(BATTLE_MIX)
+    : Array.from({ length: BATTLE_NETWORK_REQUESTED }, () => ({ players: BATTLE_PLAYERS_PER_ROOM, gameMode: BATTLE_GAME_MODE, teamOnePlayers: BATTLE_TEAM_ONE }));
+  const BATTLE_NETWORK = BATTLE_ROOM_SPECS.length;
+  const BATTLE_NETWORK_ACCOUNTS = BATTLE_ROOM_SPECS.reduce((sum, shape) => sum + shape.players, 0);
   validateBattleNetworkOptions(BATTLE_NETWORK, BATTLE_VISIBILITY, BATTLE_PLAYERS_PER_ROOM, BATTLE_GAME_MODE, BATTLE_TEAM_ONE);
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
@@ -113,7 +119,10 @@ export async function runRealtime(args) {
     // 이벤트: 채팅 보낸 수 · 내 채팅이 돌아온 수 · 걸린 ms · 서버가 거절한 이유 · 이모트 · 장소 바꿈
     chat: { sent: 0, swear: 0, echoed: 0, censored: 0, ms: [], muted: {}, emotes: 0, places: 0 },
     battle: { created: 0, failed: 0, failures: {}, started: 0, finished: 0, msgs: 0, bytes: 0 },
-    battleNetwork: createBattleNetworkStats(BATTLE_NETWORK, BATTLE_PLAYERS_PER_ROOM, BATTLE_GAME_MODE, BATTLE_TEAM_ONE),
+    battleNetwork: Object.assign(createBattleNetworkStats(BATTLE_NETWORK, BATTLE_MIX.length ? 0 : BATTLE_PLAYERS_PER_ROOM, BATTLE_MIX.length ? 'mixed' : BATTLE_GAME_MODE, BATTLE_MIX.length ? 0 : BATTLE_TEAM_ONE), {
+      accounts: BATTLE_NETWORK_ACCOUNTS,
+      shapes: BATTLE_MIX.length ? BATTLE_MIX : undefined,
+    }),
     slow: { opened: 0, closed: 0, failed: 0 },
     // E: 입장(로그인 시작 → welcome) · 다시 붙기(reconnect 받음 → 새 서버 welcome) ms, 알림 있는 join(q 없음) · 조용한 join(q:true)
     e: { enterMs: [], reconnectMsgs: 0, reconnectMs: [], movedWithoutMsg: 0, joinLoud: 0, joinQuiet: 0, leaveDuringSwitch: 0 },
@@ -527,7 +536,7 @@ export async function runRealtime(args) {
   const roomUsers = ROOMS.length ? await loginAll(ROOMS.reduce((n, r) => n + r.count * 2, 0), 'g') : [];
   const slowUsers = SLOW ? await loginAll(SLOW, 's') : [];
   const battleUsers = BATTLE ? await loginAll(BATTLE, 'b') : [];
-  const battleNetworkUsers = BATTLE_NETWORK ? await loginAll(BATTLE_NETWORK * BATTLE_PLAYERS_PER_ROOM, 'n') : [];
+  const battleNetworkUsers = BATTLE_NETWORK ? await loginAll(BATTLE_NETWORK_ACCOUNTS, 'n') : [];
   for (const user of battleNetworkUsers) user.visibility = BATTLE_VISIBILITY;
   adminCookie = islandUsers[0]?.cookie ?? battleNetworkUsers[0]?.cookie ?? battleUsers[0]?.cookie ?? '';
   if (!adminCookie) throw new Error('로그인한 봇이 없습니다 (가입 · 로그인 실패)');
@@ -537,8 +546,8 @@ export async function runRealtime(args) {
 
   const begin = Date.now();
   stopAt = begin + DURATION_S * 1000;
-  if (battleNetworkUsers.length !== BATTLE_NETWORK * BATTLE_PLAYERS_PER_ROOM) {
-    c.battleNetwork.invalidReason = `expected ${BATTLE_NETWORK * BATTLE_PLAYERS_PER_ROOM} accounts, logged in ${battleNetworkUsers.length}`;
+  if (battleNetworkUsers.length !== BATTLE_NETWORK_ACCOUNTS) {
+    c.battleNetwork.invalidReason = `expected ${BATTLE_NETWORK_ACCOUNTS} accounts, logged in ${battleNetworkUsers.length}`;
     stopAt = Date.now();
   }
   const walkers = Math.round((SCEN === 'E' ? USERS : islandUsers.length) * MOVING);
@@ -601,19 +610,23 @@ export async function runRealtime(args) {
   })();
 
   const battles = battleUsers.map((u, k) => sleep(k * 300).then(() => battleBot(u)));
-  const networkBattles = Array.from({ length: BATTLE_NETWORK }, (_, roomIndex) => (async () => {
-    const users = battleNetworkUsers.slice(roomIndex * BATTLE_PLAYERS_PER_ROOM, (roomIndex + 1) * BATTLE_PLAYERS_PER_ROOM);
+  let battleNetworkUserOffset = 0;
+  const networkBattles = BATTLE_ROOM_SPECS.map((shape, roomIndex) => {
+    const users = battleNetworkUsers.slice(battleNetworkUserOffset, battleNetworkUserOffset + shape.players);
+    battleNetworkUserOffset += shape.players;
+    return (async () => {
     while (running()) {
       await runBattleNetworkRoom({
         index: roomIndex, users, api, wsBase: WS_BASE, running,
         invalidate: (reason) => { c.battleNetwork.invalidReason ??= reason; stopAt = Date.now(); },
         stats: c.battleNetwork,
-        gameMode: BATTLE_GAME_MODE,
-        teamOnePlayers: BATTLE_TEAM_ONE,
+        gameMode: shape.gameMode,
+        teamOnePlayers: shape.teamOnePlayers,
       });
       if (running()) await sleep(500);
     }
-  })());
+    })();
+  });
   await Promise.all([...bots, ...slow, ...pairs, ...battles, ...networkBattles, switcher]);
   sampling = false;
   await sampler;
