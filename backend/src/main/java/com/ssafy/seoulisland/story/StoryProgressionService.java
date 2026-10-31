@@ -879,7 +879,7 @@ public class StoryProgressionService {
               JOIN item_transactions sold
                 ON sold.player_id=harvested.player_id
                AND sold.item_definition_id=harvested.item_definition_id
-               AND sold.reason_type='FARM_CROP_SELL' AND sold.quantity_delta<0
+               AND sold.reason_type IN ('FARM_CROP_SELL','MARKET_BOOTH_SELL') AND sold.quantity_delta<0
                AND sold.created_at>=harvested.created_at
               JOIN coin_transactions paid
                 ON paid.player_id=sold.player_id
