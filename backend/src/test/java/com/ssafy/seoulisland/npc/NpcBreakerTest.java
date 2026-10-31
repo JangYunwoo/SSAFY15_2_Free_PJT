@@ -154,6 +154,7 @@ class NpcBreakerTest {
                 NpcProperties props = new NpcProperties(true, url, null, Duration.ofSeconds(1), 1000, Duration.ofMinutes(1), null, false);
                 OllamaNpcLlm llm = new OllamaNpcLlm(props, NpcChatServiceTest.JSON);
                 NpcChatService svc = new NpcChatService(props, llm, NpcChatServiceTest.JSON, new FakeStage(), new FakeMemory(), Clock.systemUTC());
+                svc.llmEveryone(true);
                 PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민하나");
                 for (int i = 0; i < NpcBreaker.THRESHOLD; i++) {
                     long t0 = System.nanoTime();

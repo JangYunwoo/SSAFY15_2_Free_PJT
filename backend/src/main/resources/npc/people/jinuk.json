@@ -297,6 +297,7 @@
       "note": "refuse.working"
     }
   ],
+  "llm": true,
   "likes": ["catchball"],
   "levels": [
     "처음 본 사이. 또박또박한 해요체로 짧고 예의 바르게 대답해",

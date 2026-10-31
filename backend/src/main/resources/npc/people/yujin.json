@@ -297,6 +297,7 @@
       "note": "refuse.working"
     }
   ],
+  "llm": true,
   "likes": ["gyeongbok"],
   "levels": [
     "처음 본 사이. 정중한 해요체로 짧고 조용하게 대답해",

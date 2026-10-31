@@ -251,6 +251,7 @@
       "note": "refuse.working"
     }
   ],
+  "llm": true,
   "likes": ["kart"],
   "levels": [
     "처음 본 사이. 반말이지만 능글맞게 짧게만 받아쳐",

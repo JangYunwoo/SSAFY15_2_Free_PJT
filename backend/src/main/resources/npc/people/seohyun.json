@@ -275,6 +275,7 @@
       "note": "refuse.working"
     }
   ],
+  "llm": true,
   "likes": ["praise"],
   "levels": [
     "처음 본 사이. 반말이지만 짧게 리액션만 하고 아직 선을 지켜",
