@@ -43,6 +43,14 @@ public class PokerService implements RoomDrain.Part {
         this.buyIn = Math.max(0, buyIn);
     }
 
+    /** 칩 확정 · 정산(DB)은 tick 밖 한 줄 스레드로 (TickDbGuard). 없으면 = 테스트에서 직접 만듦: 바로 실행 */
+    private com.ssafy.seoulisland.ops.OffTickWriter escrowWrites = com.ssafy.seoulisland.ops.OffTickWriter.inline();
+
+    @Autowired(required = false)
+    void offTickWrites(com.ssafy.seoulisland.ops.OffTickWriter writes) {
+        this.escrowWrites = writes;
+    }
+
     @Autowired(required = false)
     void drain(RoomDrain drain) {
         this.drain = drain;
@@ -160,9 +168,9 @@ public class PokerService implements RoomDrain.Part {
         boolean playing=r.phase.equals("playing");
         if(!playing&&r.hand>r.confirmedHand){
             r.confirmedHand=r.hand;
-            for(PokerTable.Seat p:r.seats)if(p.escrow!=null&&!p.left){p.confirmed=p.chips;escrow.confirm(p.escrow,p.chips);}
+            for(PokerTable.Seat p:r.seats)if(p.escrow!=null&&!p.left){p.confirmed=p.chips;confirmLater(p.escrow,p.chips);}
         }
-        for(PokerTable.Seat p:r.seats)if(p.escrow!=null&&p.left&&!(playing&&p.inHand)){escrow.settle(p.escrow,p.chips);p.escrow=null;}
+        for(PokerTable.Seat p:r.seats)if(p.escrow!=null&&p.left&&!(playing&&p.inHand)){settleLater(p.escrow,p.chips);p.escrow=null;}
     }
 
     /** 테이블 닫기: 남은 자리 정산. 판 도중이면 그 판은 없던 일 — 마지막 확정 칩으로 (모두 같은 기준이라 칩 합이 맞음) */
@@ -171,14 +179,18 @@ public class PokerService implements RoomDrain.Part {
         boolean playing=r.phase.equals("playing");
         for(PokerTable.Seat p:r.seats){
             membership.remove(p.id,r.id);seen.remove(p.id);windows.remove(p.id);
-            if(escrow!=null&&p.escrow!=null){escrow.settle(p.escrow,playing&&p.inHand?p.confirmed:p.chips);p.escrow=null;}
+            if(escrow!=null&&p.escrow!=null){settleLater(p.escrow,playing&&p.inHand?p.confirmed:p.chips);p.escrow=null;}
         }
     }
+
+    // 원장 쓰기는 넣은 순서대로 (확정 → 정산). 실패해도 OPEN 으로 남아 refundOpen 이 마지막 확정 칩으로 돌려준다
+    private void confirmLater(String key,int chips){CasinoEscrow e=escrow;escrowWrites.run(()->e.confirm(key,chips));}
+    private void settleLater(String key,int chips){CasinoEscrow e=escrow;escrowWrites.run(()->e.settle(key,chips));}
 
     // ---------- drain (S8) ----------
 
     @Override public String game(){return "poker";}
     @Override public synchronized int activeRooms(){return rooms.size();}
     /** 시간이 다 됨: 남은 테이블을 닫고 정산 (보상 없음 — 칩이 돌아감) */
-    @Override public synchronized void endAll(String reason,RoomDrain.Rewarder rewarder){for(PokerTable r:List.copyOf(rooms.values()))close(r);}
+    @Override public synchronized void endAll(String reason,RoomDrain.Rewarder rewarder){for(PokerTable r:List.copyOf(rooms.values()))close(r);escrowWrites.flush(java.time.Duration.ofSeconds(30));}
 }

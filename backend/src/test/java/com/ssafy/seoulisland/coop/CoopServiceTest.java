@@ -156,6 +156,42 @@ class CoopServiceTest {
     }
 
     @Test
+    void 게임_tick_스레드에서_끝난_판의_정산은_tick_밖_스레드에서_DB를_쓴다() throws Exception {
+        // 1번 추가할 일 3: TickDbGuard event=tick_db_access 회귀 — 정산(DB)이 game-tick-* 에서 돌면 안 된다
+        try (var writes = com.ssafy.seoulisland.ops.OffTickWriter.single("coop-test")) {
+            coop.offTickWrites(writes);
+            UUID a = at(0, 0), b = at(0, 0);
+            coop.join(a, "a", "s");
+            coop.join(b, "b", "s");
+            coop.ready(a, true);
+            coop.ready(b, true);
+            long t = CoopService.now();
+            coop.tick(t + 3_100);
+            CoopSession s = session();
+            for (int i = 0; i < 2; i++) {
+                Map<String, Object> m = CoopSessionTest.materials(s, t).get(0);
+                s.move(b, ((Number) m.get("x")).doubleValue(), ((Number) m.get("z")).doubleValue());
+                s.pick(b, (Integer) m.get("id"), t + 3_100);
+                CoopSessionTest.deliverAt(s, b, 0, t);
+            }
+            s.move(a, -2, 0);
+            s.assembleStart(a, 0, t + 3_200);
+            coop.tick(t + 7_300);
+            List<String> threads = new java.util.concurrent.CopyOnWriteArrayList<>();
+            when(sites.apply(any(), eq("s"), eq(1))).thenAnswer(inv -> {
+                threads.add(Thread.currentThread().getName());
+                return new CoopSites.Applied(true, "s", 1, 300, 0, 0);
+            });
+            Thread tick = new Thread(() -> coop.tick(t + 303_200), com.ssafy.seoulisland.ops.TickDbGuard.TICK_THREAD_PREFIX + "9");
+            tick.start();
+            tick.join(5_000);
+            assertThat(writes.flush(java.time.Duration.ofSeconds(5))).isTrue();
+            assertThat(threads).containsExactly("coop-test-writes");
+            assertThat(s.siteApply()).isEqualTo(CoopSession.SiteApply.APPLIED);
+        }
+    }
+
+    @Test
     void 섬_접속이_끊기면_판에서_오프라인으로_표시한다() {
         UUID a = at(0, 0);
         coop.join(a, "a", "s");
