@@ -2683,3 +2683,5 @@ body:has(#garage) #phoneBtn { display: none; }
 .fish-boat-name small, .fish-boat-trip small { color: var(--sub); font-size: 12px; }
 .fish-boat-trip { display: flex; flex-direction: column; gap: 4px; }
 @media (max-width: 420px) { .fish-boat-list li { grid-template-columns: 1fr 1fr; } .fish-boat-name { grid-column: 1 / -1; } }
+.fishdex-3d-wrap { display: flex; flex-direction: column; gap: 2px; }
+.fishdex-3d-wrap small { color: var(--sub); font-size: 11px; }
