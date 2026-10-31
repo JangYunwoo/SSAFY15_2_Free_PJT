@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { LANDMARKS } from './seoulMap.js';
 
 const L = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));
-export const DECK_Y = 10.5 * 0.98 + 0.3; // 전망대 창 띠 높이 (남산 언덕 위 · landmarks.js namsan 타워 배율 T 0.98)
+export const DECK_LEVEL = 6.8;           // 전망대 창 띠 높이 (배율 전 · landmarks.js namsan 이 이 높이로 기둥을 줄임)
+export const DECK_Y = DECK_LEVEL * 0.98 + 0.3; // 전망대 창 띠 높이 (남산 언덕 위 · landmarks.js namsan 타워 배율 T 0.98)
 export const DECK_R = 1.7;               // 타워 가운데에서 카메라까지 (창 띠 반지름 약 1.06 바깥)
 export const VIEW = { fog: 1.9, curve: 0.15, range: 1.8 }; // 전망 중 안개 거리 배율 · 지평선 휨 배율 · 숨김 반경 배율
 // 북쪽부터 시계 방향: 광화문 · 경복궁 → 롯데월드타워 → 강남역 빌딩숲 → 세빛섬 → 노들섬 · 한강 → 63빌딩

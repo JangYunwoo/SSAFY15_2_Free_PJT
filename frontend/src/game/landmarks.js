@@ -1,6 +1,6 @@
 // 서울 25개 구 랜드마크 (도트 섬과 같은 상자 그래픽)
 import * as THREE from 'three';
-import { basic, rbox, toonMat } from './toon.js';
+import { basic, rbox, toonMat, U } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake, seokchonLakePoint } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
@@ -21,6 +21,7 @@ import { signTexture, plankTexture, roofTexture, waterTexture, brickPaveTexture 
 import { SHOP_BUILDERS } from './shops.js';
 import { SEONGSU, brickCourses } from './shopFront.js';
 import { camelliaBush, borderShrubs, steppingStones, leafMesh } from './seongsuYard.js';
+import { DECK_LEVEL } from './tour.js';
 import { CAFE_BUILDERS } from './seoulBuildingModels.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
@@ -402,16 +403,17 @@ const B = {
     sign('DDP', '동대문디자인플라자 (중구)', ['은빛 곡선의 동대문디자인플라자(DDP)예요.\n밤새 불 켜진 동대문 패션타운이 바로 옆!'], -2.6, -2.1);
   },
   // ── 중구: 남산서울타워 ──
-  namsan({ M, col, sign, tree, l, marker, mini, world }) {
+  namsan({ M, col, sign, tree, l, marker, mini, world, add }) {
     // 타워만 T 배 (부지는 1.0 그대로) · 1.4 에서 30% 낮춤 (높이 약 22 → 15.6 · 굵기도 같은 배율이라 모양 비율 그대로 · 가까이서 꼭대기가 덜 잘리게)
-    const T = 1.4 * 0.7;
+    //  2026-10-31: 기둥을 DROP 만큼 짧게 (전망대 창 띠 10.5 → DECK_LEVEL · 전망대 · 안테나는 같이 내림 · tour.js 카메라 높이도 DECK_LEVEL)
+    const T = 1.4 * 0.7, DROP = 10.5 - DECK_LEVEL;
     M.box(2.6 * T, 0.9 * T, 2.2 * T, '#e8e2d6', 0, 0.45 * T, 0); M.box(2.8 * T, 0.12 * T, 2.4 * T, '#b9b3a6', 0, 0.96 * T, 0);
-    M.cyl(0.36 * T, 0.5 * T, 9.2 * T, '#f4f4f2', 0, 5.5 * T, 0, 8);
-    M.cyl(0.38 * T, 0.38 * T, 0.25 * T, '#e8413a', 0, 3.2 * T, 0, 8);
-    M.cyl(1.05 * T, 0.85 * T, 0.75 * T, '#e9e6df', 0, 10.4 * T, 0, 10); M.cyl(1.08 * T, 1.08 * T, 0.18 * T, '#6fa8d6', 0, 10.5 * T, 0, 10);
-    M.cyl(0.8 * T, 1.0 * T, 0.55 * T, '#dcd8cf', 0, 11.05 * T, 0, 10);
-    M.cyl(0.55 * T, 0.7 * T, 0.4 * T, '#f0ede6', 0, 11.5 * T, 0, 8);
-    for (let i = 0; i < 6; i++) M.cyl(0.1 * T, 0.12 * T, 0.7 * T, i % 2 ? '#ffffff' : '#e8413a', 0, (12.05 + i * 0.7) * T, 0, 6);
+    M.cyl(0.36 * T, 0.5 * T, (9.2 - DROP) * T, '#f4f4f2', 0, (5.5 - DROP / 2) * T, 0, 8);
+    M.cyl(0.38 * T, 0.38 * T, 0.25 * T, '#e8413a', 0, 2.6 * T, 0, 8);
+    M.cyl(1.05 * T, 0.85 * T, 0.75 * T, '#e9e6df', 0, (10.4 - DROP) * T, 0, 10); M.cyl(1.08 * T, 1.08 * T, 0.18 * T, '#6fa8d6', 0, (10.5 - DROP) * T, 0, 10);
+    M.cyl(0.8 * T, 1.0 * T, 0.55 * T, '#dcd8cf', 0, (11.05 - DROP) * T, 0, 10);
+    M.cyl(0.55 * T, 0.7 * T, 0.4 * T, '#f0ede6', 0, (11.5 - DROP) * T, 0, 8);
+    for (let i = 0; i < 6; i++) M.cyl(0.1 * T, 0.12 * T, 0.7 * T, i % 2 ? '#ffffff' : '#e8413a', 0, (12.05 - DROP + i * 0.7) * T, 0, 6);
     col(-1.4 * T, 1.4 * T, -1.2 * T, 1.2 * T);
     // 전망대 엘리베이터 (서쪽 면 · 언덕길 입구 쪽): 유리문 + 위 간판 → E 로 전망대에 올라 서울 한 바퀴 (tour.js · 야경은 밤에)
     const ex = -1.3 * T - 0.03;
@@ -419,9 +421,36 @@ const B = {
     M.box(0.07, 0.16, 0.9, '#2f3a4a', ex, 0.8, 0, 0, 0, 0, true);
     world.interactables.push({ x: l.x + ex - 0.7, z: l.z, r: 1.4, label: '🔭 전망대 올라가기', kind: 'tour', name: '남산서울타워 전망대' });
     (world.viewClear ||= []).push({ x: l.x + ex - 1.6, z: l.z, r: 2.0 }); // 엘리베이터 앞은 나무 없이 (입구에서 문이 보이게)
+    // 전망대 입구 부스: 문 앞 빨간 지붕 차양 + 기둥 위 "전망대" 간판 (서쪽을 봄) · 바닥 돌판 · 양옆 동전 망원경 (노랑 · 하늘색)
+    const bx0 = ex - 1.1; // 차양 바깥 끝 (기둥 줄)
+    M.box(1.1, 0.03, 1.5, '#e9dcc4', ex - 0.55, 0.015, 0);
+    for (const z of [-0.66, 0.66]) M.box(0.08, 1.75, 0.08, '#4a5560', bx0, 0.875, z);
+    M.box(1.2, 0.08, 1.56, '#e8413a', ex - 0.55, 1.22, 0, 0, 0, 0.14); M.box(1.24, 0.04, 1.6, '#ffffff', ex - 0.55, 1.17, 0, 0, 0, 0.14);
+    {
+      const frame = toonMat('#4a5560'), board = new THREE.Mesh(rbox(1.4, 0.4, 0.06), [frame, frame, frame, frame, toonMat({ map: signTexture('🔭 전망대', { w: 112, h: 32, size: 17, bg: '#fffaf0', fg: '#d9342c' }) }), frame]);
+      board.position.set(bx0 - 0.02, 1.62, 0); board.rotation.y = -Math.PI / 2; add(board); // 앞면(+z)이 서쪽
+    }
+    for (const [z, c] of [[-1.05, '#ffd23f'], [1.05, '#5cc8e8']]) {
+      const x = bx0 + 0.05;
+      M.cyl(0.13, 0.16, 0.06, '#4a5560', x, 0.03, z, 10); M.cyl(0.04, 0.05, 0.72, '#4a5560', x, 0.38, z, 8);
+      M.box(0.26, 0.2, 0.34, c, x, 0.82, z, 0, 0, 0.18); // 망원경 머리 (서쪽으로 살짝 들림)
+      for (const dz of [-0.08, 0.08]) M.cyl(0.055, 0.055, 0.1, '#2f3a4a', x - 0.15, 0.85, z + dz, 10); // 렌즈 두 개 (서쪽)
+      col(x - 0.2, x + 0.15, z - 0.2, z + 0.2);
+    }
+    // 밤 조명: 전망대 띠를 감싸는 빛 띠가 노을이 지면 켜지고 파랑 → 보라 → 분홍으로 천천히 바뀜 (실제 N서울타워 조명처럼)
+    {
+      const m = basic({ color: '#7fb4ff', transparent: true, opacity: 0, depthWrite: false }); m.defines = { NO_GRADE: '' };
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.13 * T, 1.13 * T, 0.26 * T, 28, 1, true), m);
+      band.position.y = (10.5 - DROP) * T; band.visible = false; add(band);
+      (world.landmarkTicks ||= []).push((dt, t) => {
+        const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
+        band.visible = k > 0.01; if (!band.visible) return;
+        m.color.setHSL(0.6 + 0.32 * (0.5 - 0.5 * Math.cos(t * 0.3)), 0.85, 0.68); m.opacity = k * 0.85;
+      });
+    }
     // 전망대 창 띠 밤 불빛 (멀리서도 타워가 반짝이게 · 빛 번짐 점은 거리로 숨기지 않음)
     const gy = world.groundY?.(l.x, l.z) || 0;
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = l.x + Math.cos(a) * 1.12 * T, z = l.z + Math.sin(a) * 1.12 * T; world.glowSpots?.push([x, gy + 10.5 * T, z, 2.2, '#ffe2a0', [l.x, l.z]]); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = l.x + Math.cos(a) * 1.12 * T, z = l.z + Math.sin(a) * 1.12 * T; world.glowSpots?.push([x, gy + DECK_LEVEL * T, z, 2.2, '#ffe2a0', [l.x, l.z]]); }
     // 사랑의 자물쇠 울타리
     for (let i = 0; i < 9; i++) { M.box(0.5, 0.5, 0.06, '#8a8f96', -2 + i * 0.5, 0.35, 2.0); M.box(0.08, 0.08, 0.03, ['#e8413a', '#ffd23f', '#9b5de5', '#3fb8e8'][i % 4], -2 + i * 0.5, 0.4, 2.04); }
     col(-2.3, 2.3, 1.9, 2.1);
