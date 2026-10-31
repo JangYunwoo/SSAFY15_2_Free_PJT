@@ -5,14 +5,14 @@ import { itemsOf } from '../data/catalog.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
-  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기', FIRST_DOODLE: '낙서판 열기', SUBWAY_RIDE: '시청역에서 2호선 타기',
+  OPEN_MAP: '큰 지도 열기', TALK_TO_LOCAL: '주민에게 말 걸기', SUBWAY_RIDE: '시청역에서 2호선 타기',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', MEET_YUNA: '강남역으로 길 안내', TRY_MINIGAME: '미니게임 찾기',
   TRY_FISHING: '가까운 낚시터로 길 안내', TRY_FARMING: '농장섬 가는 길', FARM_HARVEST: '농장 빌딩 길 안내', SELL_AT_BOOTH: '농부의마켓 길 안내', CREATE_FIRST_VEHICLE: '자동차 매장 길 안내',
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
   EQUIP_FIRST_VEHICLE: '내 차 장착하기', GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터', RECEIVE_FIRST_VEHICLE: '자동차 매장 길 안내',
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
-  TALK_WITH_AI_NPC: '김싸피에게 길 안내', BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내', AI_3D_TRANSFORM: '생성 진행 보기', USE_CREATION: '내 창작품 보기',
+  BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
   FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
 };
 
@@ -23,7 +23,7 @@ export default function MainStoryCard({ engine }) {
   const [sideExpanded, setSideExpanded] = useState(false);
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const tutorial = useUi((s) => s.tutorial);
-  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.storyDoodle || !!s.phone || !!s.shop || !!s.mapBig);
+  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
   const atHome = useUi((s) => !!s.home);
   const hasFurniture = useUi((s) => FURNITURE_IDS.some((id) => (s.player?.inventory?.[id] || 0) > 0)); // 가구점에서 산 가구가 있으면 집으로 안내
   useEffect(() => {
@@ -41,7 +41,6 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.showGyeongbokLapGuide?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
     if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openStoryRemiGuide?.();
-    if (snapshot.currentStep === 'FIRST_DOODLE') return engine?.openStoryDoodle?.();
     if (snapshot.currentStep === 'SUBWAY_RIDE') return engine?.guideMainStoryJob?.('subway');
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
     const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: mainStory.fishCaught ? 'fishing' : 'fishing_spot', TRY_FARMING: 'farming', FARM_HARVEST: 'farm_harvest', SELL_AT_BOOTH: 'market_booth', TRY_TEAM_SPORT: 'duckboat' };
@@ -58,10 +57,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'BUY_FIRST_HOME') return engine?.openRealty?.();
     if (snapshot.currentStep === 'CONSULT_REALTOR') return engine?.guideMainStoryJob?.('realtor');
     if (snapshot.currentStep === 'PLACE_FIRST_FURNITURE') return atHome ? engine?.homeEdit?.() : hasFurniture ? engine?.openHome?.() : engine?.guideMainStoryJob?.('furniture_shop');
-    if (snapshot.currentStep === 'TALK_WITH_AI_NPC') return engine?.guideMainStoryJob?.('kimssafy');
     if (['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'].includes(snapshot.currentStep)) return engine?.openNpcNotebook?.();
-    if (snapshot.currentStep === 'AI_3D_TRANSFORM') return engine?.openGarage?.('create');
-    if (snapshot.currentStep === 'USE_CREATION') return engine?.openGarage?.('mine');
   };
   const paused = snapshot.status === 'PAUSED';
   const actionable = !paused && !!GUIDE_LABEL[snapshot.currentStep];

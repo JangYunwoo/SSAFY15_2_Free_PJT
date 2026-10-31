@@ -210,7 +210,6 @@ final class NpcStory {
         put(m, 1, "TOUR_GWANGHWAMUN", "경복궁 한 바퀴", null, "화살표를 따라 경복궁을 시계방향으로 한 바퀴 걷기");
         put(m, 1, "OPEN_MAP", "지도 배우기", null, "큰 지도 열기");
         put(m, 1, "TALK_TO_LOCAL", "레미 만나기", "취미 · 쉴 때", "홍대 코인노래방 레미와 이야기하기");
-        put(m, 1, "FIRST_DOODLE", "레미의 벽 낙서", null, "레미 가게 앞에서 첫 낙서 남기기");
         put(m, 1, "SUBWAY_RIDE", "2호선 타기", null, "시청역에서 2호선을 타고 홍대입구역에서 내리기");
         put(m, 1, "DISCOVER_FIRST_PLACE", "첫 장소 발견", null, "홍대에서 새 장소 찾아보기");
         put(m, 1, "REPORT_FIRST_DISCOVERY", "첫 발견 보고", null, "김싸피에게 폰으로 보고하기");
@@ -233,11 +232,8 @@ final class NpcStory {
         put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글스울 부동산에서 대출 100냥 이상 끼고 집 사기");
         put(m, 4, "REPAY_STORY_LOAN", "첫 대출 상환", "서울 온 이유", "은행에서 집 대출을 한 번 갚기");
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
-        put(m, 4, "TALK_WITH_AI_NPC", "김싸피와 수다", null, "김싸피에게 직접 질문하기");
         put(m, 4, "BUILD_NPC_AFFECTION", "주민 부탁", null, "주민 부탁 하나 완료하기");
         put(m, 4, "TRY_TEAM_SPORT", "한강 오리배", null, "한강 오리배 선착장에서 오리배 한 판 완주하기");
-        put(m, 5, "AI_3D_TRANSFORM", "그림을 작품으로", null, "그림의 입체 작품 생성 확인하기");
-        put(m, 5, "USE_CREATION", "내 작품 사용", null, "완성한 작품 장착하거나 배치하기");
         put(m, 5, "FULFILL_NPC_COMMISSION", "창작 의뢰", null, "주민 창작 의뢰 하나 완료하기");
         put(m, 6, "COMBINE_CLUES", "보물 단서 조합", null, "다섯 보물의 단서 조합하기");
         put(m, 6, "CLUE_JAMSIL", "마지막 구경", null, "석촌호수 러버덕 한 번 보고 오기");

@@ -237,9 +237,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     && save.member && save.authenticated
     && (!mainStory.snapshot || (mainStory.snapshot.enabled
       && mainStory.snapshot.enrolled
-      && mainStory.snapshot.status === 'ACTIVE'
-      // 이 단계는 실제 AI 대화 한 번이 완료 조건이다. 입력칸을 숨기는 개인 안내 모드에서 제외한다.
-      && mainStory.snapshot.currentStep !== 'TALK_WITH_AI_NPC'));
+      && mainStory.snapshot.status === 'ACTIVE'));
   const npcMutter = new NpcMutter({
     load: () => npcApi.lines(), say: (code, text) => { const n = llmNpcs.get(code)?.npc; if (n) others.npcSay(code, text, () => ({ x: n.x, y: 0, z: n.z })); },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
@@ -1163,11 +1161,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
-    if (ui.get().storyDoodle) {
-      e.preventDefault();
-      if (e.code === 'Escape' && !e.repeat) api.closeStoryDoodle();
-      return;
-    }
     const islandMenu = e.code==='Escape' && e.target.closest?.('details.hud-menu[open]');
     if(islandMenu){e.preventDefault();islandMenu.open=false;canvas.focus({preventScroll:true});return;}
     if (mode === 'mini' && mini?.meta.id === 'battleroyale') { handleBattleKeyDown(mini, e, keys); return; }
@@ -1480,7 +1473,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       void mainStory.localNpcTalked()
         .then((snapshot) => {
-          if (snapshot?.currentStep === 'FIRST_DOODLE') { closeDialog(); api.openStoryDoodle(); return; }
           if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); }
         })
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
@@ -1541,15 +1533,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       pushDialog();
       // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
       if (r?.end) setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, ((r.speech || '').length / 40) * 1000 + END_LINGER_MS + 1000);
-    }
-    // 4단계 김싸피 대화는 이 AI 응답 자체가 완료 증거다. 즉시 다음 목표를 반영한다.
-    if (d.talk?.def.code === 'rangi' && mainStory.snapshot?.currentStep === 'TALK_WITH_AI_NPC') {
-      void mainStory.refresh().then(() => {
-        if (dialog !== d) return;
-        d.personalStory = personalStoryNpc('rangi');
-        d.onboarding = mainStory.presentation();
-        pushDialog();
-      }).catch(() => {});
     }
   }
   // 이번 시즌 (입구마다 다시 받지 않게 1분 보관)
@@ -4564,8 +4547,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
     closeNpcNotebook() { ui.set({ npcBook: null }); canvas.focus({ preventScroll: true }); },
-    openStoryDoodle() { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ storyDoodle: true }); },
-    closeStoryDoodle() { ui.set({ storyDoodle: null }); canvas.focus({ preventScroll: true }); },
     // 🧭 첫 산책 안내: 단계 건너뛰기 · 그만 보기 · 메뉴에서 다시 보기 · 처음 보는 기능 사용법 닫기
     tutorialSkip() { tutorial.skip(); canvas.focus({ preventScroll: true }); },
     tutorialQuit() { tutorial.quit(); canvas.focus({ preventScroll: true }); },
@@ -4736,7 +4717,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world') return;
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survival');
       transition(() => setMode('mini'));
     },
@@ -4760,7 +4741,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 협동 생존에 참가해 주세요'); return; }
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, phone: null, photo: null });
       if (fromSelector) mini.leave();
       else miniEntry = { ret: [player.position.x, player.position.z] };
       mini = getGame('survivalcoop');
@@ -4771,7 +4752,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 배틀로얄에 참가해 주세요'); return; }
       if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, garage: null, storyDoodle: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, garage: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('battleroyale');
       transition(() => setMode('mini'));
     },
@@ -4782,7 +4763,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); closeDialog();
       if (cab) closeCab();
       if (ui.get().shop) closeShop();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, storyDoodle: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null });
       if (app && !enterPhoneApp(app)) { if (!ui.get().phone) return; app = null; } // 못 여는 앱이면 홈 화면 (이미 열려 있으면 그대로)
       sfx.open();
       ui.set({ phone: { app, ...extra } });

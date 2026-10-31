@@ -13,7 +13,6 @@ export const storyApi = {
   gyeongbokLap: (checkpoint) => call('POST', '/me/main-story/events/gyeongbok-lap', { checkpoint }),
   mapOpened: () => call('POST', '/me/main-story/events/map-opened'),
   localNpcTalked: () => call('POST', '/me/main-story/events/local-npc-talked'),
-  firstDoodle: (thumbnail) => call('POST', '/me/main-story/events/first-doodle', { thumbnail }),
   subwayRide: (from, to) => call('POST', '/me/main-story/events/subway-ride', { from, to }),
   tutorialComplete: () => call('POST', '/me/main-story/events/tutorial-complete'),
   failure: () => call('POST', '/me/main-story/events/failure'),
