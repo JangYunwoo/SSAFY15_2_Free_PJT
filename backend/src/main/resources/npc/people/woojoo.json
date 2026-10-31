@@ -204,7 +204,8 @@
       "pick": [
         "woojoo_ride",
         "woojoo_ride_nodeul",
-        "woojoo_ride_noryangjin"
+        "woojoo_ride_noryangjin",
+        "woojoo_yujin_walk"
       ]
     },
     {
@@ -217,7 +218,8 @@
       "pick": [
         "woojoo_zoneout",
         "woojoo_stars",
-        "woojoo_ramen"
+        "woojoo_ramen",
+        "woojoo_seohyun_river"
       ]
     }
   ],

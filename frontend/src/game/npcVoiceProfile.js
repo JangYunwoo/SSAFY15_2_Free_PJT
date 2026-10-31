@@ -50,3 +50,24 @@ export function profileAt(profile, islandMinutes, voices = null) {
   if (voice) out.voice = voice;
   return out;
 }
+
+// ── 게임 안 적용 (4번 작업 6단계) ──────────────────────────────
+
+/** 계획표 people.{code}.voice (6인방만) → 화면 정의 def.voice 에 붙임. 붙인 수 */
+export function adoptVoices(defs, people) {
+  let n = 0;
+  for (const def of defs || []) {
+    const voice = people?.[def.code]?.voice;
+    if (voice) { def.voice = voice; n++; }
+  }
+  return n;
+}
+
+/**
+ * 주민이 말할 브라우저 목소리 값: 6인방(def.voice)은 섬 시각에 맞춘 { voice?, pitch, rate },
+ * 나머지는 지금처럼 숫자 pitch (NpcSpeaker.browserSay 가 둘 다 받음). voices 가 비었으면 목소리 고르기 없이 값만
+ */
+export function speakingVoice(def, islandMinutes, voices = null) {
+  if (!def?.voice) return def?.pitch ?? 1;
+  return profileAt(def.voice, islandMinutes, voices?.length ? voices : null);
+}

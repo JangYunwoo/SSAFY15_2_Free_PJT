@@ -296,3 +296,20 @@ test('mutter once per action nearby · meet talk plays the pre-written lines onc
   for (let i = 0; i < 20; i++) m.update(0.5, { x: 8, z: 0 }, both);
   assert.deepEqual(said, talk);
 });
+
+test('stage 6: meet talk lines are also handed to speak (voice) in order · mutter lines are not', () => {
+  const said = [], spoken = [];
+  const m = new NpcMutter({ load: async () => ({}), say: (code, text) => said.push([code, text]), speak: (code, text) => spoken.push([code, text]), rnd: () => 0.99 });
+  m.npcs = { jinuk: { ei: 0.3, passby: [], mutter: { gym: [{ text: '하나 더' }] } }, dohyun: { ei: 0.5, passby: [], mutter: {} } };
+  const talk = [['jinuk', '도현, 오늘 기록 갱신했다.'], ['dohyun', '오~ 또 숫자 들고 왔네?']];
+  const e = { id: 'jinuk_dohyun_gym', at: 'gangnam.gym', start: 1140, end: 1200, doing: 'walk', mutter: 'gym', meet: 'dohyun', talk };
+  const meet = { entry: e, day: 7, minute: 1150, moving: false };
+  const both = [{ code: 'jinuk', x: 0, z: 0, pose: meet }, { code: 'dohyun', x: 1, z: 0, pose: { ...meet, entry: { ...e, id: 'dohyun_meet_jinuk_gym', mutter: undefined, meet: 'jinuk' } } }];
+  for (let i = 0; i < 20; i++) m.update(0.5, { x: 8, z: 0 }, both);
+  assert.deepEqual(spoken, talk);
+  assert.ok(said.length >= talk.length);
+  // speak 가 없으면(기존 화면) 말풍선만
+  const quiet = new NpcMutter({ load: async () => ({}), say: () => {}, rnd: () => 0.99 });
+  quiet.npcs = m.npcs;
+  for (let i = 0; i < 20; i++) quiet.update(0.5, { x: 8, z: 0 }, both);
+});

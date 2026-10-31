@@ -1123,14 +1123,19 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 계획표를 줄 수 있는 날짜 폭 (오늘 ± 이만큼) */
     static final int PLAN_DAYS = 2;
-    /** 화면에 알리는 주민 목록: code → { name, ui } (화면 문구, people/{code}.json). 화면은 이 목록에 있는 미니 놀이 주인에게 [이야기하기] 를 단다 */
+    /**
+     * 화면에 알리는 주민 목록: code → { name, ui, voice? } (화면 문구, people/{code}.json). 화면은 이 목록에 있는 미니 놀이 주인에게 [이야기하기] 를 단다.
+     * voice: 6인방 목소리 프로필 (voices.json 의 그 주민 칸 그대로, 4번 작업 6단계) — 화면이 브라우저 목소리 · 시간대 변화에 쓴다. 나머지 주민은 없음
+     */
     static final Map<String, Object> PEOPLE_WIRE = peopleWire();
 
     private static Map<String, Object> peopleWire() {
         Map<String, Object> out = new LinkedHashMap<>();
+        Object voices = NpcVoices.RAW.get("voices");
         for (String code : NpcNotes.NPCS) {
             NpcPeople.Person p = NpcPeople.of(code);
-            out.put(code, Map.of("name", p.name(), "ui", p.ui()));
+            Object voice = voices instanceof Map<?, ?> m ? m.get(code) : null;
+            out.put(code, voice == null ? Map.of("name", p.name(), "ui", p.ui()) : Map.of("name", p.name(), "ui", p.ui(), "voice", voice));
         }
         return java.util.Collections.unmodifiableMap(out);
     }
