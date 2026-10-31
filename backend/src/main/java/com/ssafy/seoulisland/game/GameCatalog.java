@@ -91,6 +91,8 @@ public final class GameCatalog {
         GAMES.put("construction", new Game("construction", "서울아레나 싱글 건설", ContentTier.A, 450, true, 20, 0, 450));
         GAMES.put("survival", new Game("survival", "그림 총 서바이벌", ContentTier.A, 0, false, 0, 0, 0));
         GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", ContentTier.A, 0, false, 0, 0, 0));
+        // 공통 숙련 · 시즌 표에만 쓰는 멀티 게임 (티켓 없음, 서버 경기 결과로 쌓임)
+        GAMES.put("battleroyale", new Game("battleroyale", "그림 총 배틀로얄", ContentTier.A, 0, false, 0, 0, 0));
     }
 
     /** 섬 혼자 미니게임: (id, 이름, 등급, 최소 초, 초당 점수, 덤). 근거는 클래스 설명 · 설계 문서 S9 표. */
