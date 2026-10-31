@@ -443,6 +443,13 @@ public class RouletteService {
     }
 
     /** A scheduled transaction keeps the 60-second deadline running even if every window closes. */
+
+    /** 카지노 판 진행(DB)은 main 노드에서만. arena · racing 노드는 건너뜀. new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     @Scheduled(fixedDelay = 1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick() {
         long started = tickMeter.begin();
@@ -454,7 +461,7 @@ public class RouletteService {
     }
 
     private void tickNow() {
-        if (!enabled) return;
+        if (!enabled || (mainJobGate != null && !mainJobGate.enabled())) return; // DB 판 진행은 main 노드만 (1번 작업)
         List<UUID> due = db.sql("""
                 SELECT room_id FROM casino_roulette_rounds
                 WHERE phase='BETTING' AND betting_deadline_at<=now()
