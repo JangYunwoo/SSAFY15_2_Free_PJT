@@ -32,5 +32,5 @@ public class BattleSocket extends TextWebSocketHandler {
 class BattleSocketConfig implements WebSocketConfigurer {
     private final BattleSocket handler;private final String[] origins;
     BattleSocketConfig(BattleSocket handler,@Value("${app.cors.allowed-origins}")String[] origins){this.handler=handler;this.origins=origins;}
-    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(handler,"/ws/battle/*").setAllowedOrigins(origins);}
+    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(handler,com.ssafy.seoulisland.game.room.RoomSocketHandler.paths("battle")).setAllowedOrigins(origins);}
 }

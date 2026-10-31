@@ -99,6 +99,7 @@ EC2 4 vCPU · 16GB. PostgreSQL · nginx · LiveKit · 배포 작업(이미지 �
 2. 각 역할: 새 색 기동(`APP_ROLES=<역할>`) → readiness + 기동 로그로 역할 확인 → 그 역할 upstream 만 새 색 → 옛 색 drain(새 방 거절,
    돌던 방은 `/ws/<옛 색>/...` 로 끝까지) → 방 0 또는 11분 → 옛 색 종료.
 3. main 재배포 중 arena · racing 컨테이너는 건드리지 않는다 → 돌던 판 유지.
+   배틀로얄도 drain 에 참여한다: 새 방 · 매칭 · 연습 · 새 참가는 503 `ROOMS_DRAINING`, 입장 응답 `ws` 가 `/ws/<색>/battle/{방}` (색 고정 재접속).
 4. 실패: readiness 실패면 전환 전에 멈춘다(옛 색 그대로). 전환 뒤 문제면 같은 스크립트를 직전 태그로 다시 실행.
 
 ### 통합 모드로 되돌리기 (한 번에)
