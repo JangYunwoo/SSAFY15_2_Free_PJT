@@ -1,7 +1,8 @@
 import { call, newKey } from './v1.js';
 
 export const fishingApi = {
-  cast: () => call('POST', '/fishing/casts', null, newKey()),
+  // spot = { x, z, water: 'sea' | 'han', bait } — 찌 위치 · 물 종류 힌트 (어종 · 등급 · 가격은 서버가 정함)
+  cast: (spot = null) => call('POST', '/fishing/casts', spot, newKey()),
   claim: (castId) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/claim`, null, newKey()),
   inventory: () => call('GET', '/fishing/catches'),
   sell: (fishId, key = newKey()) => call('POST', `/fishing/catches/${encodeURIComponent(fishId)}/sell`, null, key),

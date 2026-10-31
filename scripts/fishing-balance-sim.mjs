@@ -4,7 +4,7 @@
 //   node scripts/fishing-balance-sim.mjs            # 표를 마크다운으로 출력
 //   node scripts/fishing-balance-sim.mjs --check    # 기준을 벗어나면 exit 1 (CI · 구현 단계용)
 //
-// 입력: docs/fishing/fish-catalog.draft.json (어종 · 등급 · 구역 · 기준가 · 크기 배율)
+// 입력: backend/src/main/resources/fishing/fish-catalog.v2.json (서버 시드와 같은 원본, 초안은 docs/fishing/fish-catalog.draft.json) (어종 · 등급 · 구역 · 기준가 · 크기 배율)
 // 같은 시드라 몇 번을 돌려도 같은 결과가 나온다 (mulberry32).
 // 판매가 = max(1, round(기준가 × 크기 배율)) — 잡을 때 서버가 정해 저장한다 (설계안 v2).
 // 시간 모델은 frontend/src/game/worldSeaFishing.js 의 실제 단계 시간 + 설계안의 서버 입질 대기를 쓴다.
@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const catalog = JSON.parse(readFileSync(join(ROOT, 'docs/fishing/fish-catalog.draft.json'), 'utf8'));
+const catalog = JSON.parse(readFileSync(join(ROOT, 'backend/src/main/resources/fishing/fish-catalog.v2.json'), 'utf8'));
 const SEED = 20261031;
 const DRAWS = 10_000;
 const DAILY_CAP = 1_500; // DailyFishSaleCap 기본값

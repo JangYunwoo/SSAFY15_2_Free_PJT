@@ -440,9 +440,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     save.persist();
     mainStory.noteFishCaught(); // 메인 스토리 낚시 단계: 잡은 뒤에는 노량진 판매 안내로
     return caught;
-  }, () => {
+  }, (spot) => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
-    return save.member ? fishingApi.cast() : pickGuestSeaFish();
+    return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
   let seaFishingView = null;
   let sentFishingPhase = 'off', sentFishingAt = 0;

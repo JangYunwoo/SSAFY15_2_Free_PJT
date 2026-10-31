@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
-import { WorldSeaFishing, fishingTurnInput, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
+import { WorldSeaFishing, fishingTurnInput, waitAfterServerBite, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
 const map = new SeoulMap();
@@ -143,6 +143,28 @@ test('a cast starts only after the bobber lands in open sea, never on land', asy
   assert.equal(fishing.phase, 'wait');
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(casts, 1);
+});
+
+test('the server-decided bite time replaces the client wait and sends the bobber spot', async () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  const tiles = new Uint8Array(100).fill(T.WATER), waterKinds = new Uint8Array(100).fill(WK.HAN);
+  fishing.map = { tile: tiles, wk: waterKinds, t: (x, z) => [Math.floor(x), Math.floor(z)], inb: (x, z) => x >= 0 && z >= 0 && x < 10 && z < 10, i: (x, z) => z * 10 + x };
+  fishing.phase = 'fly'; fishing.flyT = 0;
+  fishing.castToken = 1;
+  fishing.from = new THREE.Vector3(); fishing.to = new THREE.Vector3(2.5, 0, 3.5);
+  fishing.bobber = { position: new THREE.Vector3() }; fishing.tip = new THREE.Object3D(); fishing.tmp = new THREE.Vector3();
+  fishing.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]));
+  fishing.avatar = { joints: { armR: { rotation: { x: 0, z: 0 } } } };
+  fishing.arm = fishing.armX = 0; fishing.message = () => {}; fishing.meter = () => {};
+  let sent = null;
+  fishing.onCast = (spot) => { sent = spot; return { castId: 'c1', difficulty: 0.2, biteInMs: 6000 }; };
+  fishing.update(0.6, 0);
+  assert.equal(fishing.phase, 'wait');
+  fishing.update(0.5, 0);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(sent, { x: 2.5, z: 3.5, water: 'han' });
+  assert.ok(Math.abs(fishing.waitT - 5.5) < 1e-9, `wait follows the server bite (${fishing.waitT})`);
+  assert.equal(waitAfterServerBite(4000, 10), 0);
 });
 
 test('waiting for a cast response never punishes an early press', () => {
