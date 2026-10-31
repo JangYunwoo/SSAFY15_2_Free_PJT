@@ -22,22 +22,43 @@ class GameMasteryTest {
         assertThat(GameMastery.level(20)).isEqualTo(2);
         assertThat(GameMastery.level(359)).isEqualTo(9);
         assertThat(GameMastery.level(360)).isEqualTo(10);
-        assertThat(GameMastery.level(Integer.MAX_VALUE)).isEqualTo(GameMastery.MAX_LEVEL);
+        assertThat(GameMastery.level(6859)).isEqualTo(49);
+        assertThat(GameMastery.level(6860)).isEqualTo(50);
+        assertThat(GameMastery.level(Integer.MAX_VALUE)).isEqualTo(50);
+        assertThat(GameMastery.MAX_LEVEL).isEqualTo(50);
     }
 
     @Test
     void 등급과_다음_칭호_단계() {
         assertThat(GameMastery.tier(1)).isEqualTo(GameMastery.Tier.BRONZE);
         assertThat(GameMastery.tier(10)).isEqualTo(GameMastery.Tier.SILVER);
-        assertThat(GameMastery.tier(25)).isEqualTo(GameMastery.Tier.GOLD);
-        assertThat(GameMastery.tier(50)).isEqualTo(GameMastery.Tier.PLATINUM);
-        assertThat(GameMastery.tier(80)).isEqualTo(GameMastery.Tier.DIAMOND);
+        assertThat(GameMastery.tier(9)).isEqualTo(GameMastery.Tier.BRONZE);
+        assertThat(GameMastery.tier(19)).isEqualTo(GameMastery.Tier.SILVER);
+        assertThat(GameMastery.tier(20)).isEqualTo(GameMastery.Tier.GOLD);
+        assertThat(GameMastery.tier(29)).isEqualTo(GameMastery.Tier.GOLD);
+        assertThat(GameMastery.tier(30)).isEqualTo(GameMastery.Tier.PLATINUM);
+        assertThat(GameMastery.tier(39)).isEqualTo(GameMastery.Tier.PLATINUM);
+        assertThat(GameMastery.tier(40)).isEqualTo(GameMastery.Tier.DIAMOND);
+        assertThat(GameMastery.tier(50)).isEqualTo(GameMastery.Tier.DIAMOND);
         assertThat(GameMastery.Tier.GOLD.label()).isEqualTo("골드");
         assertThat(GameMastery.nextMilestone(1)).isEqualTo(10);
         assertThat(GameMastery.nextMilestone(10)).isEqualTo(25);
         assertThat(GameMastery.nextMilestone(50)).isNull();
         assertThat(GameMastery.milestonesCrossed(9, 26)).isEqualTo(List.of(10, 25));
         assertThat(GameMastery.milestonesCrossed(10, 11)).isEmpty();
+    }
+
+    @Test
+    void 시간당_상한은_Lv50까지_12에서_18시간() {
+        assertThat(GameXpService.timeCap(60)).isEqualTo(9);
+        assertThat(GameXpService.timeCap(30)).isEqualTo(5);
+        assertThat(GameXpService.timeCap(1)).isEqualTo(1);
+        // 상한으로 받아도 12시간은 넘고, 상한의 70% 만 받아도 18시간 안
+        double hoursAtCap = GameMastery.xpForLevel(50) / (GameXpService.XP_PER_MINUTE_CAP * 60.0);
+        assertThat(hoursAtCap).isGreaterThanOrEqualTo(12.0);
+        assertThat(hoursAtCap / 0.7).isLessThanOrEqualTo(18.5);
+        // 5분 판과 20분 판의 시간당 상한이 같다
+        assertThat(GameXpService.timeCap(300) * 4).isEqualTo(GameXpService.timeCap(1200));
     }
 
     @Test
