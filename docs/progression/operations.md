@@ -7,6 +7,7 @@
 | `app.game.xp.enabled` | `GAME_XP_ENABLED` | true | 모든 게임 새 경험치 지급 중단 (`reason=disabled`) |
 | `app.game.xp.disabled-games` | `GAME_XP_DISABLED_GAMES` | (빈 값) | 쉼표로 적은 게임 id 만 새 지급 중단 (예: `battleroyale,soccer`) |
 | `app.game.season-job.enabled` | — | true | 시즌 전환 · 보상 지급 정기 작업 중단 |
+| `app.game.f1-xp-job.enabled` | — | true | F1 서버 인정 결과 → 경험치 정기 작업(30초) 중단 |
 
 끄더라도 이미 쌓인 경험치 · 칭호 · 경기 결과는 지우지 않는다. 점진 적용은 새 콘텐츠를 `GAME_XP_DISABLED_GAMES` 에 넣고 배포 →
 테스트 계정으로 확인 → 값에서 빼고 재시작 순서로 한다.
