@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.economy.NetWorthService;
 import com.ssafy.seoulisland.economy.UpkeepService;
 import com.ssafy.seoulisland.game.xp.GameMastery;
@@ -21,6 +22,7 @@ import com.ssafy.seoulisland.game.xp.GameXpService;
  *   <li>배틀로얄 (6단계): 정상 경기 {@value #BATTLE_MATCHES_REQUIRED}회 + 상위권 1회. 정상 경기 기준은 콘텐츠 여권과 같다
  *       ({@link ContentPassportService#NORMAL_BATTLES_SQL}: 잠수 · 이탈 제외, 혼자면 봇 연습 경기 보통 이상).
  *       방이 최대 8명이라 문서의 '상위 10위'는 그대로 두면 모든 판이 되므로, 참가자의 상위 절반(최대 10위)으로 본다. 1위는 요구하지 않는다</li>
+ *   <li>사업 (7단계): 지금 사업의 정산 수 · 흑자 수 · 누적 순이익 ({@link BusinessService#summary}). 누적 순이익 목표는 5막에서 정한다</li>
  * </ul>
  */
 @Service
@@ -32,7 +34,7 @@ public class LongGoalService {
     public record BattleRoyale(int matches, int requiredMatches, Integer bestPlacement, boolean topPlacement, boolean met) {}
 
     public record LongGoals(PremiumApartment premiumApartment, RacingMastery racingMastery, NetWorthService.NetWorth netWorth,
-            BattleRoyale battleRoyale) {}
+            BattleRoyale battleRoyale, BusinessService.Summary business) {}
 
     static final int BATTLE_MATCHES_REQUIRED = 5;
 
@@ -40,17 +42,20 @@ public class LongGoalService {
     private final UpkeepService upkeep;
     private final GameXpService gameXp;
     private final NetWorthService netWorth;
+    private final BusinessService business;
 
-    public LongGoalService(JdbcClient db, UpkeepService upkeep, GameXpService gameXp, NetWorthService netWorth) {
+    public LongGoalService(JdbcClient db, UpkeepService upkeep, GameXpService gameXp, NetWorthService netWorth, BusinessService business) {
         this.db = db;
         this.upkeep = upkeep;
         this.gameXp = gameXp;
         this.netWorth = netWorth;
+        this.business = business;
     }
 
     @Transactional(readOnly = true)
     public LongGoals of(UUID playerId) {
-        return new LongGoals(premiumApartment(playerId), racingMastery(playerId), netWorth.of(playerId), battleRoyale(playerId));
+        return new LongGoals(premiumApartment(playerId), racingMastery(playerId), netWorth.of(playerId), battleRoyale(playerId),
+                business.summary(playerId));
     }
 
     public PremiumApartment premiumApartment(UUID playerId) {

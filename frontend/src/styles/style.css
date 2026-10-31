@@ -2554,6 +2554,21 @@ body:has(#garage) #phoneBtn { display: none; }
 .content-passport-next p { margin: 0; font-size: 12px; }
 .content-passport-next small { color: #56607a; font-size: 11px; }
 .content-passport-next .btn { justify-self: start; margin-top: 2px; }
+.business-panel { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #d9dfeb; }
+.business-panel.locked { color: #56607a; }
+.business-panel.locked p { margin: 0; font-size: 12px; }
+.business-panel header { display: grid; gap: 2px; }
+.business-panel header small { color: #3f6fd8; font-size: 11px; font-weight: 900; }
+.business-week p { margin: 0; font-size: 12px; }
+.business-week dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
+.business-week dd { margin: 0; text-align: right; }
+.business-panel .profit { color: #1f8a4c; }
+.business-panel .loss { color: #c0392b; }
+.business-sectors { display: grid; gap: 4px; }
+.business-sectors .btn { font-size: 11px; text-align: left; }
+.business-sectors small, .business-week small { color: #56607a; font-size: 11px; }
+.business-history { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
+.business-history li { display: flex; justify-content: space-between; gap: 6px; }
 .content-passport-items { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .content-passport-items li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; background: #fff; }
 .content-passport-items li.done { background: #e3f6e8; }
