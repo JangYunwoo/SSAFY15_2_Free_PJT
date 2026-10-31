@@ -89,6 +89,12 @@ public class GameXpService {
 
     private final JdbcClient db;
     private final ApplicationEventPublisher events;
+    /** 이 서버가 뜬 뒤 같은 판 재전송 · 재정산으로 막은 횟수 (관리자 지표) */
+    private final java.util.concurrent.atomic.AtomicLong duplicateBlocks = new java.util.concurrent.atomic.AtomicLong();
+
+    public long duplicateBlocks() {
+        return duplicateBlocks.get();
+    }
 
     public GameXpService(JdbcClient db, ApplicationEventPublisher events) {
         this.db = db;
@@ -135,7 +141,10 @@ public class GameXpService {
         String gameId = a.gameId();
         boolean seen = db.sql("SELECT EXISTS(SELECT 1 FROM game_xp_grants WHERE source_type=? AND source_id=? AND player_id=?)")
                 .params(a.sourceType(), a.sourceId(), a.playerId()).query(Boolean.class).single();
-        if (seen) return unchanged(a.playerId(), gameId);
+        if (seen) {
+            duplicateBlocks.incrementAndGet();
+            return unchanged(a.playerId(), gameId);
+        }
 
         int xp = Math.max(0, a.xp());
         String reason = a.reason();
@@ -170,11 +179,15 @@ public class GameXpService {
             }
         }
         int inserted = db.sql("""
-                INSERT INTO game_xp_grants(id, source_type, source_id, player_id, game_id, xp, outcome, reason, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source_type, source_id, player_id) DO NOTHING
+                INSERT INTO game_xp_grants(id, source_type, source_id, player_id, game_id, xp, outcome, reason, created_at, seconds)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source_type, source_id, player_id) DO NOTHING
                 """).params(UUID.randomUUID(), a.sourceType(), a.sourceId(), a.playerId(), gameId, xp, a.outcome().name(), reason,
-                now.atOffset(ZoneOffset.UTC)).update();
-        if (inserted == 0) return unchanged(a.playerId(), gameId);
+                now.atOffset(ZoneOffset.UTC), a.seconds() == null ? null : java.math.BigDecimal.valueOf(Math.min(9_999_999.0, a.seconds()))
+                        .setScale(2, java.math.RoundingMode.HALF_UP)).update();
+        if (inserted == 0) {
+            duplicateBlocks.incrementAndGet();
+            return unchanged(a.playerId(), gameId);
+        }
 
         int total = db.sql("""
                 INSERT INTO player_game_xp(player_id, game_id, xp, plays, wins, best_score, updated_at) VALUES (?, ?, ?, 1, ?, ?, now())

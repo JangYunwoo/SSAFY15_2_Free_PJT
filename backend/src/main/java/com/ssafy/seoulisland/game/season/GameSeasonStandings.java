@@ -52,7 +52,7 @@ public class GameSeasonStandings {
             ), grants AS (
                 SELECT g.game_id, g.player_id, g.xp AS score, g.created_at AS at, g.source_id AS ref
                   FROM game_xp_grants g
-                 WHERE g.game_id IN ('kart', 'duckboat', 'battleroyale', 'coopbuild') AND g.xp > 0
+                 WHERE g.game_id IN ('kart', 'duckboat', 'battleroyale', 'coopbuild') AND g.xp > 0 AND g.source_type <> 'ADMIN'
                    AND g.created_at >= :start AND g.created_at < :end
             ), best AS (
                 SELECT DISTINCT ON (game_id, player_id) game_id, player_id, score, at, ref
