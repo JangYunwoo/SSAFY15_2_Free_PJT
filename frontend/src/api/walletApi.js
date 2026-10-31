@@ -75,4 +75,5 @@ export const REASONS = {
   FISH_SALE: '수산시장 생선 판매',
   CASINO_CHIP_BUY: '카지노 칩 환전',
   CASINO_CHIP_SELL: '카지노 칩 환급',
+  UPKEEP_PAYMENT: '집 · 차 주간 유지비',
 };

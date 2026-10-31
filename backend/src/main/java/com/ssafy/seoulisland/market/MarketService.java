@@ -311,7 +311,16 @@ public class MarketService {
         update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);
         update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
             UUID.randomUUID(),player,delta,balance,reason,trade,op,delta<0?"BUYER_DEBIT":"CREATOR_CREDIT");
+        // 시장 판매 대금은 수입 원장에도 남긴다 (2번작업 5단계 · IncomeSource.MARKET)
+        if(income!=null&&delta>0&&"MARKET_SELL".equals(reason))
+            income.record(player,com.ssafy.seoulisland.economy.IncomeSource.MARKET,delta,delta,com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS,java.time.Instant.now());
     }
+
+    /** 콘텐츠별 수입 원장 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.economy.IncomeFatigue income;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) { this.income = income; }
 
     public Object trades(UUID account,boolean sales,String after,int size) {
         UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);

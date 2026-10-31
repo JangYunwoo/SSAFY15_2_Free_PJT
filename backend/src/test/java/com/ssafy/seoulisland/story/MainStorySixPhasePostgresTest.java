@@ -689,8 +689,8 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
 
         UUID storyLoan = mortgage(home, 100, true);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("PLACE_FIRST_FURNITURE");
-        jdbc.update("UPDATE main_story_progress SET current_step='REPAY_STORY_LOAN' WHERE player_id=?", playerId);
+        // 가구 배치는 필수가 아니다 (2번작업 5단계): 대출 구매 뒤 바로 상환
+        assertThat(story.get(playerId).currentStep()).isEqualTo("REPAY_STORY_LOAN");
         UUID repay = operation("LOAN_REPAY", "story-repay-" + storyLoan);
         jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?, -1,0,'LOAN_REPAY',?,?)",
                 UUID.randomUUID(), playerId, storyLoan, repay);
@@ -706,7 +706,7 @@ class MainStorySixPhasePostgresTest {
         mortgage(home, 100, true);
         assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
         mortgage(home, 100, false);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("PLACE_FIRST_FURNITURE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("REPAY_STORY_LOAN");
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("FULFILL_NPC_COMMISSION");

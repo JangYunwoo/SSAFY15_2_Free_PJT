@@ -81,9 +81,29 @@ class GameMasteryTest {
         assertThat(GameXpService.duckboatRoom(id, me, 1, true, true, 60.0).xp()).isZero();
         assertThat(GameXpService.duckboatRoom(id, me, 5, false, false, null).xp()).isEqualTo(2);
 
-        assertThat(GameXpService.racing(id, me, 10, 1, true, 90.0).xp()).isEqualTo(20);
-        assertThat(GameXpService.racing(id, me, 0, null, true, 90.0).xp()).isEqualTo(6);
+        assertThat(GameXpService.racing(id, me, 10, 1, true, 90.0).xp()).isEqualTo(38);
+        assertThat(GameXpService.racing(id, me, 0, null, true, 90.0).xp()).isEqualTo(14);
         assertThat(GameXpService.racing(id, me, 0, null, false, null).outcome()).isEqualTo(GameXpService.Outcome.LOSS);
+        // 미완주는 숙련 0 (정상 완주만 레이싱 영구 숙련에 쌓인다)
+        assertThat(GameXpService.racing(id, me, 0, null, false, null).xp()).isZero();
+        assertThat(GameXpService.racing(id, me, 0, null, false, null).reason()).isEqualTo("dnf");
         assertThat(GameXpService.racing(id, me, 0, null, false, null).gameId()).isEqualTo("kart");
+    }
+
+    /** 2번작업 5단계: 레이싱 영구 숙련(kart Lv 50)은 정상 플레이 12~18시간. 3분 판 · 대기 25% (시간당 15판) 기준. */
+    @Test
+    void racingMasteryTakesTwelveToEighteenHoursOfNormalPlay() {
+        UUID id = UUID.randomUUID(), me = UUID.randomUUID();
+        int need = GameMastery.xpForLevel(GameMastery.MAX_LEVEL);
+        int cap = GameXpService.timeCap(180);
+        // 중위권(4위 · 점수 7) 평범한 판과 상위권(1위) 판 모두 판당 시간 상한에 닿는다
+        int midXp = Math.min(cap, GameXpService.racing(id, me, 7, 4, true, 180.0).xp());
+        int lowXp = Math.min(cap, GameXpService.racing(id, me, 3, 8, true, 180.0).xp());
+        double midHours = need / (midXp * 15.0);
+        double lowHours = need / (lowXp * 15.0);
+        double fastHours = need / (cap * 18.0); // 대기가 짧은 숙련자 (시간당 18판)
+        assertThat(midHours).isBetween(12.0, 18.0);
+        assertThat(fastHours).isBetween(12.0, 18.0);
+        assertThat(lowHours).isGreaterThan(midHours);
     }
 }

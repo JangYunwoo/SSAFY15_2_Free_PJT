@@ -1,4 +1,4 @@
-import { call } from './v1.js';
+import { call, newKey } from './v1.js';
 
 export const storyApi = {
   discoveries: () => call('GET', '/me/place-discoveries'),
@@ -25,6 +25,11 @@ export const storyApi = {
   receiveFirstVehicle: () => call('POST', '/me/main-story/events/first-vehicle-received'),
   // 막 구조 + 콘텐츠 여권 (서버 원장으로 소급 채움)
   passport: () => call('GET', '/me/main-story/passport'),
+  // 장기 목표: 프리미엄 아파트 · 레이싱 영구 숙련 · 순자산 (2번작업 5단계)
+  longGoals: () => call('GET', '/me/main-story/long-goals'),
+  // 집 · 차 주간 유지비 (금액은 서버가 정함, 한국시간 주마다 한 번)
+  upkeep: () => call('GET', '/me/upkeep'),
+  settleUpkeep: (key = newKey()) => call('POST', '/me/upkeep/settle', null, key),
   // 고향 친구 개인화 프로필 (player_profiles.story) · 재회 대화 (REUNION_TALK)
   storyProfile: () => call('GET', '/me/story-profile'),
   updateStoryProfile: (fields) => call('PUT', '/me/story-profile', fields),

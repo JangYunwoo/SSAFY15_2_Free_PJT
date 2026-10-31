@@ -87,6 +87,9 @@ public class BattleService {
         };
     }
     private void refuseIfDraining(){if(drain!=null)drain.refuseIfDraining();}
+    private ApiProblem busy(){return new ApiProblem(503,"BATTLE_BUSY","현재 안정 경기 슬롯을 모두 사용 중이에요. 경기가 끝난 뒤 다시 확인해 주세요");}
+    private void requireRoomCapacity(int players){if(rooms.size()>=16||!BattleCapacityPolicy.canCreate(rooms.values(),players))throw busy();}
+    private void requireJoinCapacity(BattleMatch room){if(!BattleCapacityPolicy.canJoin(rooms.values(),room))throw busy();}
     /** 입장 응답에 이 판이 도는 프로세스의 소켓 주소 (색 고정). 재접속이 같은 노드 · 같은 색으로 간다 */
     Object addressed(BattleMatch r,Object view){
         if(drain==null||!(view instanceof Map<?,?> m))return view;
@@ -105,9 +108,9 @@ public class BattleService {
         JsonNode bank=store.bank(me.playerId()),cleanLook=SurvivalService.cleanLook(look);
         while(true){
             long now=System.currentTimeMillis();
-            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8;}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
+            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8&&BattleCapacityPolicy.canJoin(rooms.values(),v);}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
             if(r==null){
-                if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
+                requireRoomCapacity(1);
                 r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";
                 synchronized(r){r.join(me.playerId(),me.nickname(),bank,cleanLook,now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));}
             }
@@ -123,7 +126,7 @@ public class BattleService {
         BattleMatch.require(!cleaned.isEmpty()&&cleaned.codePointCount(0,cleaned.length())<=32&&cleaned.codePoints().noneMatch(Character::isISOControl),"방 이름은 1~32자로 입력해 주세요");
         BattleMatch.require(Set.of("public","private").contains(visibility),"공개 또는 비공개 방을 골라 주세요");
         BattleMatch.require(Set.of("solo","team").contains(gameMode),"개인전 또는 2팀전을 골라 주세요");
-        if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
+        requireRoomCapacity(1);
         long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());r.manualStart=true;r.lobbyMode="custom";r.roomName=cleaned;r.visibility=visibility;r.gameMode=gameMode;
         String code;do{String alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";StringBuilder value=new StringBuilder(6);for(int i=0;i<6;i++)value.append(alphabet.charAt(codeRandom.nextInt(alphabet.length())));code=value.toString();}while(hasCode(code));r.joinCode=code;
         r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
@@ -141,6 +144,7 @@ public class BattleService {
             if(r.players.containsKey(me.playerId())&&!r.member(me.playerId()).left)return addressed(r,r.view(me.playerId(),now,true));
             BattleMatch.require(!r.practice&&r.phase.equals("waiting"),"이미 시작했거나 종료된 방에는 새로 참가할 수 없어요");
             refuseIfDraining();
+            requireJoinCapacity(r);
             r.join(me.playerId(),me.nickname(),bank,SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
         }
     }
@@ -156,7 +160,7 @@ public class BattleService {
         BattleMatch.require(BattleLocomotion.RULES.path("difficulty").has(difficulty),"쉬움·보통·어려움 중 골라 주세요");
         refuseIfDraining();
         UUID existing=membership.get(me.playerId());if(existing!=null)leave(me.playerId(),existing);
-        if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
+        requireRoomCapacity(8);
         long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());
         r.difficulty=difficulty;r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);r.addPracticeBots(now);
         rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
@@ -181,17 +185,24 @@ public class BattleService {
         Connection c=connections.get(socket);if(c==null)return;long now=System.currentTimeMillis();
         if(m.path("t").asText().equals("leave")){leave(c.player,c.room.id);return;}
         if(m.path("t").asText().equals("chat")){chat(c,m.path("text").asText(""),now);return;}
+        if(m.path("t").asText().equals("team")){changeTeam(c,m.path("team").asInt());return;}
         synchronized(c.room){try{
             switch(m.path("t").asText()){
                 case "input" -> c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
-                case "team" -> c.room.team(c.player,m.path("team").asInt());
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
                 default -> {}
             }
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
+    }
+    private synchronized void changeTeam(Connection connection,int team){
+        synchronized(connection.room){try{
+            BattleMatch.require(team==1||team==2,"1팀 또는 2팀을 골라 주세요");
+            if(connection.room.member(connection.player).team!=team&&!BattleCapacityPolicy.canChangeTeam(rooms.values(),connection.room,connection.player,team))throw busy();
+            connection.room.team(connection.player,team);
+        }catch(IllegalArgumentException|ApiProblem ex){send(connection.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
     }
     private void chat(Connection sender,String value,long now){
         BattleMatch.ChatDraft draft;

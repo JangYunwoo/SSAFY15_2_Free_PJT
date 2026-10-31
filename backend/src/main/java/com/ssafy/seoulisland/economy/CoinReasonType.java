@@ -59,5 +59,7 @@ public enum CoinReasonType {
     PROPERTY_MOVE,
     /** Casino cashier: 100 nyang for one inventory chip, reversible at the same rate. */
     CASINO_CHIP_BUY,
-    CASINO_CHIP_SELL
+    CASINO_CHIP_SELL,
+    /** 집 · 차 주간 유지비 (2번작업 5단계, UpkeepService). 한국시간 주마다 한 번. */
+    UPKEEP_PAYMENT
 }

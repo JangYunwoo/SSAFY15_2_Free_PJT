@@ -17,9 +17,11 @@ public class MainStoryController {
     private final MainStoryService service;
     private final StoryProgressionService progression;
     private final ContentPassportService passport;
+    private final LongGoalService longGoals;
 
-    public MainStoryController(MainStoryService service, StoryProgressionService progression, ContentPassportService passport) {
-        this.service = service; this.progression = progression; this.passport = passport;
+    public MainStoryController(MainStoryService service, StoryProgressionService progression, ContentPassportService passport,
+            LongGoalService longGoals) {
+        this.service = service; this.progression = progression; this.passport = passport; this.longGoals = longGoals;
     }
 
     @GetMapping
@@ -28,6 +30,10 @@ public class MainStoryController {
     /** 막 구조와 콘텐츠 여권 (서버 원장으로 소급 채움) */
     @GetMapping("/passport")
     ContentPassportService.Passport passport(@CurrentPlayer PlayerPrincipal me) { return passport.get(me.playerId()); }
+
+    /** 장기 목표 현황: 프리미엄 아파트 · 레이싱 영구 숙련 · 순자산 (2번작업 5단계). */
+    @GetMapping("/long-goals")
+    LongGoalService.LongGoals longGoals(@CurrentPlayer PlayerPrincipal me) { return longGoals.of(me.playerId()); }
 
     @PostMapping("/opt-in")
     Snapshot optIn(@CurrentPlayer PlayerPrincipal me) { return service.optIn(me.playerId()); }

@@ -86,8 +86,15 @@ public class RacingXpService {
     public record XpChange(int points, int xpBefore, int xp, int levelBefore, int level, int nextLevelAt, List<String> unlocked, Integer dailyLeft) {
     }
 
-    /** unlocked = 지금 탈 수 있는 클래스 (서버 판정). */
-    public record XpView(int xp, int level, int races, int wins, int levelAt, int nextLevelAt, List<String> unlocked) {
+    /**
+     * unlocked = 지금 탈 수 있는 클래스 (서버 판정). mastery = 레이싱 영구 숙련 (게임 숙련 kart, 최고 Lv 50 · 2번작업 5단계 장기 목표).
+     * 레이싱 레벨(차 잠금용)과 따로 센다.
+     */
+    public record XpView(int xp, int level, int races, int wins, int levelAt, int nextLevelAt, List<String> unlocked, Mastery mastery) {
+    }
+
+    /** 레이싱 영구 숙련: 정상 완주만 쌓이는 kart 숙련 레벨 · 경험치 (nextLevelXp = 최고 레벨이면 null). */
+    public record Mastery(int level, int maxLevel, int xp, int levelXp, Integer nextLevelXp) {
     }
 
     /**
@@ -146,7 +153,14 @@ public class RacingXpService {
         int[] row = db.sql("SELECT xp, races, wins FROM racing_xp WHERE player_id = ?").param(playerId)
                 .query((rs, i) -> new int[] { rs.getInt(1), rs.getInt(2), rs.getInt(3) }).optional().orElse(new int[3]);
         int lv = level(row[0]);
-        return new XpView(row[0], lv, row[1], row[2], (lv - 1) * PER_LEVEL, lv * PER_LEVEL, unlockedTiers(playerId, row[0]));
+        return new XpView(row[0], lv, row[1], row[2], (lv - 1) * PER_LEVEL, lv * PER_LEVEL, unlockedTiers(playerId, row[0]), mastery(playerId));
+    }
+
+    /** 레이싱 영구 숙련 (게임 숙련 kart). 게임 경험치 서비스가 없으면(단위 테스트) null. */
+    public Mastery mastery(UUID playerId) {
+        if (gameXp == null) return null;
+        GameXpService.GameProgress kart = gameXp.progress(playerId, GameXpService.RACING_GAME);
+        return new Mastery(kart.level(), com.ssafy.seoulisland.game.xp.GameMastery.MAX_LEVEL, kart.xp(), kart.levelXp(), kart.nextLevelXp());
     }
 
     // --- 차 잠금 --------------------------------------------------------------

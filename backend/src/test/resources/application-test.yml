@@ -38,6 +38,9 @@ app:
     garage-gate: false
     # 1막 순수입 관문(2번작업 4단계): 기존 장 전환 테스트를 위해 끈다. 관문 자체는 StoryAct1IncomePostgresTest 가 켜서 확인한다.
     act1-net-income: 0
+    # 2막 첫 차 저축 · 유지비 관문(2번작업 5단계): 같은 이유로 끈다. 관문 자체는 StoryHomeCarGrowthPostgresTest 가 켜서 확인한다.
+    first-car-savings: 0
+    upkeep-keep-balance: -1
   # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
   qa:
     gitlab:
