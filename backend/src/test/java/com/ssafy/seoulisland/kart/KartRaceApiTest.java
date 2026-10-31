@@ -173,6 +173,8 @@ class KartRaceApiTest {
                 """).param(player).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getString(5), rs.getBoolean(6)}).single();
         assertThat(tx).containsExactly(112L, "PRIMARY", "GAME_REWARD", "KART_RACE", "COMMITTED", true);
+        // 공통 숙련 경험치: 완주 6 + 개인 최고 4, 클라이언트 AI 순위는 쓰지 않음
+        assertThat(xpGrants()).containsExactly("COMPLETE:10");
 
         // 같은 키 + 같은 본문 (숫자 표기만 다름) → 저장된 응답 그대로, replay 만 true
         Res again = post(key, race(raceId, 2, "118.420", "37.810"));
@@ -211,6 +213,13 @@ class KartRaceApiTest {
         // 처음 저장한 정본은 그대로
         assertThat(json.readTree(db.sql("SELECT response_json::text FROM kart_races WHERE player_id=?").param(player)
                 .query(String.class).single())).isEqualTo(b);
+        // 재전송 · 다른 키 재전송에도 경험치는 한 번
+        assertThat(xpGrants()).containsExactly("COMPLETE:10");
+    }
+
+    java.util.List<String> xpGrants() {
+        return db.sql("SELECT outcome || ':' || xp FROM game_xp_grants WHERE player_id=? AND source_type='KART_RACE' AND game_id='kart'")
+                .param(player).query(String.class).list();
     }
 
     @Test
@@ -230,6 +239,7 @@ class KartRaceApiTest {
         assertThat(ledger()).isZero();
         assertThat(count("SELECT count(*) FROM business_operations WHERE actor_player_id=? AND operation_type='KART_RACE' AND status='COMMITTED'"))
                 .isEqualTo(1);
+        assertThat(xpGrants()).containsExactly("LOSS:1"); // 미완주(패배)도 정상 참여 소량
     }
 
     @Test
