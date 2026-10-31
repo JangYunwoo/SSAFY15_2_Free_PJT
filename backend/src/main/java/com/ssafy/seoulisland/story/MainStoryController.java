@@ -1,8 +1,10 @@
 package com.ssafy.seoulisland.story;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,10 +20,12 @@ public class MainStoryController {
     private final StoryProgressionService progression;
     private final ContentPassportService passport;
     private final LongGoalService longGoals;
+    private final FinaleService finale;
 
     public MainStoryController(MainStoryService service, StoryProgressionService progression, ContentPassportService passport,
-            LongGoalService longGoals) {
+            LongGoalService longGoals, FinaleService finale) {
         this.service = service; this.progression = progression; this.passport = passport; this.longGoals = longGoals;
+        this.finale = finale;
     }
 
     @GetMapping
@@ -34,6 +38,25 @@ public class MainStoryController {
     /** 장기 목표 현황: 프리미엄 아파트 · 레이싱 영구 숙련 · 순자산 (2번작업 5단계). */
     @GetMapping("/long-goals")
     LongGoalService.LongGoals longGoals(@CurrentPlayer PlayerPrincipal me) { return longGoals.of(me.playerId()); }
+
+    /** 5막 최종 자격(조건별 막힌 이유) · 본편 완료 여부 · 엔딩 기록 (2번작업 8단계). */
+    @GetMapping("/finale")
+    FinaleService.View finale(@CurrentPlayer PlayerPrincipal me) { return finale.view(me.playerId()); }
+
+    /** 본편 완료 확정 (Idempotency-Key 필수). 서버가 자격을 다시 판정하고 보상 · 기록 스냅샷을 한 번만 만든다. */
+    @PostMapping("/finale/complete")
+    ResponseEntity<?> completeFinale(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key) {
+        var result = finale.complete(me.playerId(), key);
+        return ResponseEntity.status(result.status()).body(result.body());
+    }
+
+    /** 엔딩 확인 상태 {status: WATCHED|SKIPPED|FALLBACK} — 완료 · 보상과 무관, 다시 보기마다 호출 */
+    @PostMapping("/finale/ending")
+    FinaleService.Ending endingViewed(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) EndingRequest body) {
+        return finale.recordView(me.playerId(), body == null ? null : body.status());
+    }
+
+    record EndingRequest(String status) {}
 
     @PostMapping("/opt-in")
     Snapshot optIn(@CurrentPlayer PlayerPrincipal me) { return service.optIn(me.playerId()); }

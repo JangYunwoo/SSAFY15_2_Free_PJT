@@ -1,0 +1,61 @@
+import { useCallback, useEffect, useState } from 'react';
+import { storyApi } from '../api/storyApi.js';
+import { finaleEnding } from '../game/finaleEnding.js';
+
+// 5막 '서울의 부자가 되다' 최종 자격 (2번작업 8단계): 조건 7개의 지금 값 · 목표 · 막힌 이유. 판정과 보상은 서버가 한다.
+const amount = (c) => `${Number(c.current || 0).toLocaleString()}/${Number(c.target || 0).toLocaleString()}${c.unit === 'Lv' ? '' : c.unit}`;
+
+export function FinalePanelView({ data, busy = false, onComplete = () => {}, onReplay = () => {} }) {
+  if (!data) return null;
+  const q = data.qualification;
+  if (data.completed) return <section className="finale-panel done" aria-label="본편 완료">
+    <strong>🎬 본편 완료 · 서울에서 살아낸 나의 이야기</strong>
+    <p>이제 자유 플레이예요. 엔딩은 언제든 다시 볼 수 있어요.</p>
+    <button type="button" className="btn" onClick={onReplay}>엔딩 다시 보기</button>
+  </section>;
+  if (!q?.eligibleAct) return null;
+  const done = q.conditions.filter((c) => c.met).length;
+  return <section className="finale-panel" aria-label="5막 최종 조건">
+    <header><strong>🌃 5막 · 서울의 부자가 되다</strong><small>최종 조건 {done}/{q.conditions.length}</small></header>
+    <ul>
+      {q.conditions.map((c) => <li key={c.code} className={c.met ? 'met' : 'todo'}>
+        <span aria-hidden="true">{c.met ? '✅' : '⬜'}</span>
+        <strong>{c.title}</strong>
+        <small>{c.unit === 'Lv' ? `Lv ${c.current}/${c.target}` : amount(c)}</small>
+        {!c.met && c.blocker && <em>{c.blocker}</em>}
+      </li>)}
+    </ul>
+    {q.qualified && (data.enabled
+      ? <button type="button" className="btn green" disabled={busy} onClick={onComplete}>본편 완료하고 엔딩 보기</button>
+      : <small>지금은 본편 완료를 잠시 멈췄어요. 진행 기록은 그대로 남아 있어요.</small>)}
+  </section>;
+}
+
+/** 5막 패널. refreshKey 가 바뀌면 다시 판정한다 (서버가 조건을 채우면 FINALE 로 즉시 갱신). */
+export default function FinalePanel({ refreshKey, api = storyApi }) {
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const load = useCallback(() => api.finale().then((view) => { setData(view); finaleEnding.sync(view); })
+    .catch(() => setMessage('최종 조건을 불러오지 못했어요.')), [api]);
+  useEffect(() => { void load(); }, [load, refreshKey]);
+  const complete = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await api.completeFinale();
+      await load();
+      // 서버가 완료 · 보상을 확정한 뒤에만 엔딩을 튼다
+      finaleEnding.play(result.ending);
+      if (result.newlyCompleted && result.ending?.rewardCoins) setMessage(`본편 완료 보상 +${Number(result.ending.rewardCoins).toLocaleString()}냥`);
+    } catch (error) {
+      setMessage(error?.message || '본편 완료를 처리하지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="finale-panel-wrap">
+    <FinalePanelView data={data} busy={busy} onComplete={complete} onReplay={() => finaleEnding.play(data?.ending)} />
+    {message && <p role="status">{message}</p>}
+  </div>;
+}

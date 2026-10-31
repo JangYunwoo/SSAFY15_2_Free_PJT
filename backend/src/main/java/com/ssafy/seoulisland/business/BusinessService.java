@@ -55,13 +55,16 @@ public class BusinessService implements NetWorthContributor {
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final boolean enabled;
+    private final boolean act5Enabled;
     private CropCatalog crops;
 
     public BusinessService(JdbcClient db, BusinessOperations operations,
-            @Value("${app.story.business.enabled:true}") boolean enabled) {
+            @Value("${app.story.business.enabled:true}") boolean enabled,
+            @Value("${app.story.finale.act5-enabled:true}") boolean act5Enabled) {
         this.db = db;
         this.operations = operations;
         this.enabled = enabled;
+        this.act5Enabled = act5Enabled;
     }
 
     @Autowired(required = false)
@@ -201,10 +204,10 @@ public class BusinessService implements NetWorthContributor {
                 }).single()).orElse(new Summary(null, 0, 0, 0, false));
     }
 
-    /** 4막에서 사업 목표를 채웠으면 5막으로 (한 번만 · 되돌리지 않음). @return 이번에 넘어갔는가 */
+    /** 4막에서 사업 목표를 채웠으면 5막으로 (한 번만 · 되돌리지 않음). 5막 신규 진입이 꺼져 있으면 4막에 머문다. @return 이번에 넘어갔는가 */
     @Transactional
     public boolean advanceStory(UUID playerId) {
-        if (!summary(playerId).storyGoalMet()) return false;
+        if (!act5Enabled || !summary(playerId).storyGoalMet()) return false;
         return db.sql("UPDATE main_story_campaign SET act='ACT5',act_started_at=now(),updated_at=now() WHERE player_id=? AND act='ACT4'")
                 .param(playerId).update() > 0;
     }

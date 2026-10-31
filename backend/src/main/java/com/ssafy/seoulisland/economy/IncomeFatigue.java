@@ -80,6 +80,11 @@ public class IncomeFatigue {
                 VALUES(?,?,?,?,?,?,?)
                 """).params(UUID.randomUUID(), playerId, source.name(), base, Math.max(0, Math.min(base, paid)), bps, Timestamp.from(now))
                 .update();
+        // 5막 활동일: 서버가 검증한 수입 한 건 = 그날 플레이한 것 (한국시간 날짜)
+        db.sql("""
+                INSERT INTO player_activity_days(player_id,activity_day,first_source)
+                VALUES(?,(CAST(? AS timestamptz) AT TIME ZONE 'Asia/Seoul')::date,'INCOME') ON CONFLICT DO NOTHING
+                """).params(playerId, Timestamp.from(now)).update();
     }
 
     /** 하루 한도가 따로 없는 수입원: 피로도만 적용하고 기록한 뒤 줄 금액을 돌려준다. */

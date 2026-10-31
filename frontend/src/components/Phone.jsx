@@ -15,6 +15,9 @@ import { AI_NOTICE } from '../game/npcButtons.js';
 import { authApi, checkPasswordChange } from '../api/authApi.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
+import { finaleEnding } from '../game/finaleEnding.js';
+import { storyApi } from '../api/storyApi.js';
+import { mainStory } from '../game/mainStory.js';
 import Portrait from './Portrait.jsx';
 import { storyProfile, profileRows, charCount, tidy } from '../game/storyReunion.js';
 
@@ -40,6 +43,9 @@ const APPS = [
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
   { id: 'credits', label: '크레딧', icon: '🎵', tone: 'sky', screen: true },
+  // 본편을 끝낸 주민만: 피날레 엔딩 다시 보기 (2번작업 8단계)
+  { id: 'ending', label: '엔딩', icon: '🎬', tone: 'purple', finale: true,
+    run: (e) => e.fromPhone(() => { void finaleEnding.replay().then((ok) => { if (!ok) toast('본편을 완료하면 엔딩을 볼 수 있어요.'); }).catch(() => toast('엔딩을 불러오지 못했어요.')); }) },
 ];
 const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));
 
@@ -77,6 +83,13 @@ function Home({ engine, inside }) {
   const ready = [quest, story].some((q) => q?.status === 'READY_TO_CLAIM');
   const social = useUi((s) => s.social);
   const badge = { quest: ready ? '!' : null, friends: (social?.requests || 0) + (social?.unread || 0) || null, mail: social?.mail || null, notices: social?.notices || null };
+  const finale = useSyncExternalStore(finaleEnding.subscribe, finaleEnding.get, finaleEnding.get);
+  const storyDone = useSyncExternalStore((fn) => mainStory.subscribe(fn), () => mainStory.get()?.status === 'COMPLETED', () => false);
+  // 6장을 끝낸 주민만 한 번 물어본다 (본편 완료 여부 → 엔딩 앱 표시)
+  useEffect(() => {
+    if (storyDone && !finale.loaded) void storyApi.finale().then((v) => finaleEnding.sync(v)).catch(() => {});
+  }, [storyDone, finale.loaded]);
+  const apps = APPS.filter((app) => !app.finale || finale.completed);
   const open = (app) => {
     if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
     if (app.screen) engine.phoneApp(app.id);
@@ -92,7 +105,7 @@ function Home({ engine, inside }) {
         </div>
       </header>
       <nav className="phone-apps" aria-label="앱">
-        {APPS.map((app) => (
+        {apps.map((app) => (
           <button key={app.id} type="button" className={`phone-app tone-${app.tone}${inside && app.outside ? ' off' : ''}`} onClick={() => open(app)}>
             <span className="phone-icon" aria-hidden="true">{app.icon}{badge[app.id] && <em className="phone-badge">{badge[app.id] > 99 ? '99+' : badge[app.id]}</em>}</span>
             <b>{app.label}</b>
