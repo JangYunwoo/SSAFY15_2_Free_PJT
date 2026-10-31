@@ -207,7 +207,7 @@ public class BattleService {
     private void chat(Connection sender,String value,long now){
         BattleMatch.ChatDraft draft;
         synchronized(sender.room){try{
-            draft=sender.room.beginChat(sender.player,value,now);if(draft==null)return;
+            draft=sender.room.beginChat(sender.player,value,now,chatModeration.spamGuard());if(draft==null)return;
         }catch(IllegalArgumentException ex){send(sender.socket,BattleMatch.map("t","denied","message",ex.getMessage()));return;}}
         var moderated=chatModeration.moderate(sender.player,sender.player.toString(),draft.name(),"battle:"+sender.room.id,draft.text(),now);
         if(moderated.refusal()!=null){send(sender.socket,BattleMatch.map("t","muted","message",moderated.refusal()));return;}

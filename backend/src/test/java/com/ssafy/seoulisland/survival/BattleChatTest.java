@@ -25,7 +25,19 @@ class BattleChatTest {
         assertThatThrownBy(()->room.beginChat(sender.id,"안녕",2_000)).hasMessageContaining("개인전");room.phase="waiting";
         assertThat(send(room,sender,"첫 메시지",2_000)).isNotNull();assertThat(room.beginChat(sender.id,"도배",2_100)).isNull();
         assertThatThrownBy(()->room.beginChat(sender.id,"가".repeat(81),2_600)).hasMessageContaining("1~80자");
-        for(int i=0;i<35;i++)send(room,sender,"메시지 "+i,3_000+i*501L);
+        for(int i=0;i<35;i++)send(room,sender,"메시지 "+i,3_000+i*1_100L);
         assertThat(room.chatMessages).hasSize(30);assertThat(room.chatMessages.getLast()).containsEntry("text","메시지 34");
+    }
+    @Test void teamChatAllowsUrgentBurstsButStopsRepeatsAndFloods(){
+        var room=room("team");var sender=room.players.values().iterator().next();room.phase="playing";
+        // 같은 말 4번까지는 급한 연락으로 통과, 5번째 연속은 보낸 사람에게만 거절 안내
+        for(int i=0;i<4;i++)assertThat(send(room,sender,"뒤에 적!",2_000+i*600L)).isNotNull();
+        assertThatThrownBy(()->room.beginChat(sender.id,"뒤에  적",5_000)).hasMessageContaining("같은 말");
+        assertThat(send(room,sender,"오른쪽",5_600)).isNotNull();
+        // 10초에 10개 (위에서 5개) → 11번째에서 막힘
+        for(int i=0;i<5;i++)assertThat(send(room,sender,"위치 "+i,6_200+i*600L)).isNotNull();
+        assertThatThrownBy(()->room.beginChat(sender.id,"하나 더",9_200)).hasMessageContaining("초 뒤에");
+        assertThatThrownBy(()->room.beginChat(sender.id,"아직",15_000)).hasMessageContaining("초 뒤에");
+        assertThat(send(room,sender,"이제 됨",19_300)).isNotNull();
     }
 }

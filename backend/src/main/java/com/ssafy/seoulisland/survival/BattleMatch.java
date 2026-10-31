@@ -60,7 +60,7 @@ final class BattleMatch {
     record ChatPolicy(String scope,int team) {}
     record ChatDraft(UUID id,String name,String text,ChatPolicy policy) {}
     static final class Fighter {
-        long lastChat;
+        long lastChat;final com.ssafy.seoulisland.island.ChatSpamGuard.State chatSpam=new com.ssafy.seoulisland.island.ChatSpamGuard.State();
         final UUID id;final String name;final JsonNode art,look;
         final Gun[] guns=new Gun[2];
         final Map<String,Integer> ammo=new LinkedHashMap<>(Map.of("pistol",0,"rifle",0,"shotgun",0));
@@ -136,10 +136,15 @@ final class BattleMatch {
         require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 팀을 바꿀 수 있어요");require(team==1||team==2,"1팀 또는 2팀을 골라 주세요");
         if(p.team!=team){p.team=team;p.ready=false;rosterVersion++;}
     }
-    synchronized ChatDraft beginChat(UUID id,String raw,long now){
+    private static final com.ssafy.seoulisland.island.ChatSpamGuard DEFAULT_CHAT_SPAM=com.ssafy.seoulisland.island.ChatSpamGuard.battleDefaults();
+    synchronized ChatDraft beginChat(UUID id,String raw,long now){return beginChat(id,raw,now,DEFAULT_CHAT_SPAM);}
+    /** 도배(같은 말 반복 · 빠른 연속)는 IllegalArgumentException 으로 보낸 사람에게만 안내 */
+    synchronized ChatDraft beginChat(UUID id,String raw,long now,com.ssafy.seoulisland.island.ChatSpamGuard spam){
         Fighter sender=member(id);require(!sender.left&&sender.connected(),"연결된 경기방에서만 채팅할 수 있어요");ChatPolicy policy=chatPolicy(sender);
         String text=cleanChat(raw);require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
-        if(now-sender.lastChat<500)return null;sender.lastChat=now;return new ChatDraft(id,sender.name,text,policy);
+        if(now-sender.lastChat<500)return null;sender.lastChat=now;
+        String spamRefusal=(spam==null?DEFAULT_CHAT_SPAM:spam).check(sender.chatSpam,text,now);require(spamRefusal==null,spamRefusal);
+        return new ChatDraft(id,sender.name,text,policy);
     }
     synchronized Map<String,Object> finishChat(ChatDraft draft,String text,long now){
         Fighter sender=players.get(draft.id());if(sender==null||sender.left||!sender.connected())return null;
