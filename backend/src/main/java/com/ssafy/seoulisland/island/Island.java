@@ -1174,7 +1174,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 채팅: { t:chat, text } → 모두에게 (보낸 사람 포함) */
     private void chat(Resident r, JsonNode m) {
         long now = System.currentTimeMillis();
-        String text = clean(text(m, "text"), CHAT_MAX);
+        // 전화번호 · 계좌번호는 기록 · 전달 전에 가린다 (docs/chat-history.md)
+        String text = ChatSensitive.mask(clean(text(m, "text"), CHAT_MAX));
         if (text.isEmpty() || now - r.lastChat < CHAT_GAP_MS) {
             return;
         }

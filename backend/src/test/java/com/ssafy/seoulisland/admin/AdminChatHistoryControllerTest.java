@@ -31,6 +31,7 @@ class AdminChatHistoryControllerTest {
     final Instant from = Instant.parse("2026-10-01T00:00:00Z");
     final Instant to = Instant.parse("2026-10-02T00:00:00Z");
     IslandChatHistory history;
+    AdminAuditLog audit;
     JdbcTemplate sql;
     MockMvc mvc;
 
@@ -42,8 +43,9 @@ class AdminChatHistoryControllerTest {
         sql.update("INSERT INTO accounts VALUES (?, 'ADMIN', 'ACTIVE')", admin.accountId());
         sql.update("INSERT INTO accounts VALUES (?, 'PLAYER', 'ACTIVE')", member.accountId());
         history = mock(IslandChatHistory.class);
+        audit = mock(AdminAuditLog.class);
         var guard = new AdminGuard(JdbcClient.create(source), new GitLabProperties(null, null, null, null, List.of()));
-        mvc = MockMvcBuilders.standaloneSetup(new AdminChatHistoryController(guard, history))
+        mvc = MockMvcBuilders.standaloneSetup(new AdminChatHistoryController(guard, history, audit))
                 .setCustomArgumentResolvers(new CurrentPlayerArgumentResolver())
                 .setControllerAdvice(new AdminExceptionHandler(), new ApiV1ExceptionHandler()).build();
     }
@@ -67,6 +69,7 @@ class AdminChatHistoryControllerTest {
         sql.update("UPDATE accounts SET status='ACTIVE', role='PLAYER' WHERE id=?", admin.accountId());
         request(admin, query()).andExpect(status().isForbidden());
         verifyNoInteractions(history);
+        verifyNoInteractions(audit);
     }
 
     @Test void activeAdminGetsStableMessageIdPrivatePlaceIsoTimestampAndCursor() throws Exception {
@@ -84,6 +87,9 @@ class AdminChatHistoryControllerTest {
                 .andExpect(jsonPath("$.items[0].at").value(from.toString()))
                 .andExpect(jsonPath("$.nextCursor").value("121"));
         verify(history).search(from, to, 123L, 2);
+        // 열람은 감사 로그에 남는다 (조회 범위만, 채팅 글은 남기지 않음)
+        verify(audit).recordForAccount(eq(admin.accountId()), eq("CHAT_HISTORY_VIEW"), eq("CHAT_HISTORY"), isNull(),
+                eq("채팅 기록 조회"), eq(Map.of("from", from.toString(), "to", to.toString(), "size", 2, "before", "123")));
     }
 
     @Test void defaultPageSizeIsFiftyAndEmptyPageHasNullCursor() throws Exception {
