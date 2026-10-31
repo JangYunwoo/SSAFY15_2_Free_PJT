@@ -15,7 +15,7 @@ test('auto move and the garage follow the server unlock codes; guests and non-en
   assert.equal(walking.autoMoveUnlocked(), true);
   assert.equal(walking.garageUnlocked(), false);
 
-  const firstCar = story({ enrolled: true, currentChapter: 3, currentStep: 'CREATE_FIRST_VEHICLE', unlockedContent: ['AUTO_MOVE', 'GARAGE'] });
+  const firstCar = story({ enrolled: true, currentChapter: 3, currentStep: 'GET_DRIVING_LICENSE', unlockedContent: ['AUTO_MOVE', 'GARAGE'] });
   assert.equal(firstCar.garageUnlocked(), true);
 
   for (const open of [story(null), story({ enabled: false, enrolled: false })]) {

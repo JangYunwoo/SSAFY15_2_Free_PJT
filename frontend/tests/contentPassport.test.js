@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+
+const passport = {
+  act: 'ACT3', actTitle: '3막 · 서울섬의 모든 삶을 경험하다', epilogueChallenge: true, requiredDone: 2, requiredTotal: 4, complete: false,
+  items: [
+    { code: 'MOVE_SUBWAY', area: 'MOVE', areaTitle: '이동', title: '지하철 타기', objective: '2호선 타기', required: true, done: true },
+    { code: 'MOVE_TAXI', area: 'MOVE', areaTitle: '이동', title: '택시 타기', objective: '택시 부르기', required: true, done: false },
+    { code: 'CASINO_TRY', area: 'CASINO', areaTitle: '카지노', title: '카지노 체험', objective: '한 판 (승패 무관)', required: true, done: true },
+    { code: 'COMBAT_BATTLE', area: 'COMBAT', areaTitle: '전투', title: '배틀로얄 한 판', objective: '끝까지 마치기', required: true, done: false },
+  ],
+  acts: [],
+};
+
+// Value: protects=the passport shows server-filled progress with filters by status and area; fails_when=filters leak other items or progress ignores the server count; why_new=new 3막 passport UI; seam=pure component; no_claim=visual layout
+test('콘텐츠 여권은 서버 진행률과 상태 · 영역 필터를 보여 준다', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const mod = await vite.ssrLoadModule('/src/components/ContentPassport.jsx');
+    assert.deepEqual(mod.filterPassportItems(passport.items, 'TODO').map((i) => i.code), ['MOVE_TAXI', 'COMBAT_BATTLE']);
+    assert.deepEqual(mod.filterPassportItems(passport.items, 'DONE').map((i) => i.code), ['MOVE_SUBWAY', 'CASINO_TRY']);
+    assert.deepEqual(mod.filterPassportItems(passport.items, 'MOVE').map((i) => i.code), ['MOVE_SUBWAY', 'MOVE_TAXI']);
+    assert.deepEqual(mod.passportAreas(passport.items).map((a) => `${a.code}:${a.done}/${a.total}`), ['MOVE:1/2', 'CASINO:1/1', 'COMBAT:0/1']);
+
+    const html = renderToStaticMarkup(React.createElement(mod.ContentPassportView, { passport, filter: 'TODO' }));
+    assert.match(html, /에필로그 도전 · 3막/);
+    assert.match(html, /콘텐츠 여권 2\/4/);
+    assert.match(html, /aria-valuenow="50"/);
+    assert.match(html, /택시 타기/);
+    assert.doesNotMatch(html, /지하철 타기<\/strong>/);
+    assert.match(html, /이동 1\/2/);
+  } finally {
+    await vite.close();
+  }
+});
+
+// Value: protects=the passport refetches while open when story progress changes (live update); fails_when=MainStoryCard stops passing a progress key; why_new=new wiring; seam=source contract; no_claim=network timing
+test('메인 미션 카드는 진행이 바뀌면 여권을 다시 불러오도록 키를 넘긴다', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const card = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../src/components/ContentPassport.jsx', import.meta.url), 'utf8');
+  assert.match(card, /<ContentPassport refreshKey=\{`\$\{snapshot\.status\}:\$\{snapshot\.currentStep\}/);
+  assert.match(source, /\[open, refreshKey, api\]/);
+  assert.match(source, /api\.passport\(\)/);
+});

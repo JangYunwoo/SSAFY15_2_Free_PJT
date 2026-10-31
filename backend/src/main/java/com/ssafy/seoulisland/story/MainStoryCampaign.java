@@ -1,0 +1,89 @@
+package com.ssafy.seoulisland.story;
+
+import java.util.List;
+
+/**
+ * 2번작업 메인 스토리 막 구조 (프롤로그 · 1막~5막 · 피날레). DB 를 읽지 않는 순수 규칙.
+ *
+ * <p>1~6장 진행(main_story_progress · StoryProgressionService)은 그대로 두고 막으로 묶는다.
+ * 6장을 끝낸 뒤의 장기 본편은 {@code main_story_campaign.act} 가 정한다 (ACT3 → ACT4 → ACT5 → FINALE → FREE_PLAY).
+ * 각 단계의 {@code evidence} 는 그 단계를 증명하는 서버 원장이다 — 버튼 · 방문만으로는 넘어가지 않는다.
+ * 아직 구현하지 않은 막(4막 사업 · 5막 부자 · 피날레)은 {@code planned=true} 로 두고 이후 단계에서 채운다.
+ */
+public final class MainStoryCampaign {
+    public record Step(String code, String title, String evidence) {}
+
+    public record Act(String code, String title, String goal, List<Integer> chapters, String prerequisite,
+            boolean planned, List<Step> steps) {}
+
+    public static final List<Act> ACTS = List.of(
+            new Act("PROLOGUE", "프롤로그 · 서울에 도착하다", "이동 · 지도 · 상호작용 · 교통을 익힌다", List.of(1), null, false, List.of(
+                    new Step("MEET_KIMSSAFY", "김싸피와 고정 대사로 재회", "main_story_step_completions"),
+                    new Step("TOUR_GWANGHWAMUN", "경복궁 한 바퀴 걷기", "server_position_checkpoints"),
+                    new Step("OPEN_MAP", "큰 지도 열기", "client_ui_event"),
+                    new Step("TALK_TO_LOCAL", "첫 주민과 고정 대화", "npc_dialog"),
+                    new Step("SUBWAY_RIDE", "2호선 타기", "subway_arrival"),
+                    new Step("DISCOVER_FIRST_PLACE", "시작 지점 밖 장소 발견", "player_place_discoveries"))),
+            new Act("ACT1", "1막 · 내 힘으로 첫 돈을 벌다", "배달 · 미니게임 · 낚시 · 농사로 실제 수입을 만든다", List.of(2), "PROLOGUE", false, List.of(
+                    new Step("TRY_DELIVERY", "과일 배달 급여", "coin_transactions:QUEST_REWARD"),
+                    new Step("TRY_MINIGAME", "미니게임 보상", "coin_transactions:GAME_REWARD+minigame_runs"),
+                    new Step("TRY_FISHING", "물고기 판매", "coin_transactions:FISH_SALE"),
+                    new Step("TRY_FARMING", "심고 물 주기", "business_operations:FARM_WATER"),
+                    new Step("FARM_HARVEST", "첫 수확", "item_transactions:FARM_HARVEST"),
+                    new Step("SELL_AT_BOOTH", "수확한 작물 판매", "item_transactions+coin_transactions:FARM_CROP_SELL"))),
+            new Act("ACT2", "2막 · 내 집과 내 차를 마련하다", "면허 · 첫 레이스 · 첫 차 · 첫 집과 대출", List.of(3, 4), "ACT1", false, List.of(
+                    new Step("COMPLETE_WALKING_CHALLENGE", "자동차 매장까지 두 발 레이스", "server_position_checkpoints"),
+                    new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),
+                    new Step("COMPLETE_FIRST_RACE", "첫 레이스 정상 완주", "racing_results:NOT_DNF"),
+                    new Step("RECEIVE_FIRST_VEHICLE", "첫 차 구매 또는 서버 인정 초급 차량", "coin_transactions:VEHICLE_MODEL_PURCHASE|main_story_reward_claims:FIRST_USED_CAR"),
+                    new Step("CONSULT_REALTOR", "부동산 상담", "player_profiles.story"),
+                    new Step("BUY_FIRST_HOME", "대출 끼고 첫 집 구매", "loans+coin_transactions:PROPERTY_BUY"),
+                    new Step("REPAY_STORY_LOAN", "대출 한 번 상환", "coin_transactions:LOAN_REPAY"),
+                    new Step("BUILD_NPC_AFFECTION", "주민 부탁 완료", "npc_requests:done"),
+                    new Step("TRY_TEAM_SPORT", "오리배 한 판", "duckboat_room_results|minigame_runs"))),
+            new Act("ACT3", "3막 · 서울섬의 모든 삶을 경험하다", "콘텐츠 여권의 필수 칸을 모두 채운다", List.of(5, 6), "ACT2", false, List.of(
+                    new Step("FULFILL_NPC_COMMISSION", "레미의 전달 부탁", "npc_requests:deliver"),
+                    new Step("COMBINE_CLUES", "다섯 보물 단서 조합", "player_treasures"),
+                    new Step("CLUE_JAMSIL", "석촌호수 러버덕", "rubber_duck_interaction"),
+                    new Step("CONTENT_PASSPORT", "콘텐츠 여권 완성", "player_passport_entries"))),
+            new Act("ACT4", "4막 · 나만의 사업을 운영하다", "한 업종에서 주간 정산 3회 (2회 이상 흑자)", List.of(), "ACT3", true, List.of(
+                    new Step("REGISTER_BUSINESS", "업종 선택과 사업자 등록", "business_profiles (예정)"),
+                    new Step("WEEKLY_SETTLEMENTS", "주간 정산 3회", "business_settlements (예정)"))),
+            new Act("ACT5", "5막 · 서울의 부자가 되다", "프리미엄 아파트 · 레이싱 최고 숙련 · 순자산 · 14개 활동일", List.of(), "ACT4", true, List.of(
+                    new Step("PREMIUM_APARTMENT", "프리미엄 아파트 보유", "owned_assets+property (예정)"),
+                    new Step("RACING_MASTERY", "레이싱 최고 숙련", "racing_xp (예정)"),
+                    new Step("NET_WORTH", "순자산 목표", "net_worth_snapshot (예정)"),
+                    new Step("ACTIVE_DAYS", "14개 활동일", "activity_days (예정)"))),
+            new Act("FINALE", "피날레 · 서울에서 살아낸 나의 이야기", "개인 기록 기반 엔딩 애니메이션", List.of(), "ACT5", true, List.of(
+                    new Step("ENDING_VIDEO", "엔딩 재생 또는 건너뛰기", "ending_snapshot (예정)"))));
+
+    private MainStoryCampaign() {
+    }
+
+    /**
+     * 지금 막. 6장 진행 중이면 장으로, 6장을 끝냈으면 캠페인 행(없으면 ACT3)으로 정한다.
+     * PAUSED 도 진행 위치 기준이다.
+     */
+    public static String actOf(int chapter, String status, String campaignAct) {
+        if ("COMPLETED".equals(status)) return campaignAct == null ? "ACT3" : campaignAct;
+        for (Act act : ACTS) if (act.chapters().contains(chapter)) return act.code();
+        return "PROLOGUE";
+    }
+
+    public static Act act(String code) {
+        return ACTS.stream().filter(a -> a.code().equals(code)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("unknown act " + code));
+    }
+
+    /** 막 진행 상태: COMPLETED · ACTIVE · LOCKED (FREE_PLAY 면 모두 완료). */
+    public static String statusOf(String act, String current) {
+        if ("FREE_PLAY".equals(current)) return "COMPLETED";
+        int index = indexOf(act), at = indexOf(current);
+        return index < at ? "COMPLETED" : index == at ? "ACTIVE" : "LOCKED";
+    }
+
+    private static int indexOf(String code) {
+        for (int i = 0; i < ACTS.size(); i++) if (ACTS.get(i).code().equals(code)) return i;
+        return ACTS.size();
+    }
+}

@@ -223,11 +223,9 @@ final class NpcStory {
         put(m, 2, "FARM_HARVEST", "보리와 첫 수확", null, "농장섬 텃밭에서 다 자란 작물 수확하기");
         put(m, 2, "SELL_AT_BOOTH", "농부의마켓 판매", null, "수확한 작물을 농부의마켓 부스에 팔기");
         put(m, 3, "WALKING_CHALLENGE", "두 발 레이스", null, "부릉부릉 자동차 매장까지 두 발로 달리기");
-        put(m, 3, "CREATE_FIRST_VEHICLE", "첫 차 그리기", null, "부릉 매장에서 자동차 그리기");
-        put(m, 3, "EQUIP_FIRST_VEHICLE", "첫 차 장착", null, "차고에서 그린 차 장착하기");
         put(m, 3, "GET_DRIVING_LICENSE", "장내기능시험", null, "도봉 운전면허시험장에서 합격하기");
         put(m, 3, "COMPLETE_FIRST_RACE", "첫 레이스", null, "도봉 레이싱 센터에서 카트 한 판 완주하기");
-        put(m, 3, "RECEIVE_FIRST_VEHICLE", "첫 레이스 선물", null, "부릉부릉 자동차 매장에서 선물 받기");
+        put(m, 3, "RECEIVE_FIRST_VEHICLE", "첫 차 마련", null, "부릉부릉 자동차 매장에서 첫 차를 받거나 차종을 직접 사기");
         put(m, 4, "CONSULT_REALTOR", "몽실 집 상담", "서울 온 이유", "광화문 복덕방 몽실 사장과 상담하기");
         put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글스울 부동산에서 대출 100냥 이상 끼고 집 사기");
         put(m, 4, "REPAY_STORY_LOAN", "첫 대출 상환", "서울 온 이유", "은행에서 집 대출을 한 번 갚기");

@@ -235,8 +235,7 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     TRY_FARMING: 'main_story_job_farming',
     FARM_HARVEST: 'main_story_job_farm_harvest',
     SELL_AT_BOOTH: 'main_story_job_market_booth',
-    CREATE_FIRST_VEHICLE: 'main_story_create_vehicle',
-    EQUIP_FIRST_VEHICLE: 'main_story_equip_vehicle',
+    RECEIVE_FIRST_VEHICLE: 'main_story_job_car_dealer',
   };
   for (const [currentStep, action] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: currentStep.startsWith('TRY_') ? 2 : 3, currentStep };
