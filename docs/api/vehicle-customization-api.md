@@ -314,6 +314,21 @@ FAILED(retryable) | TIMEOUT --retry--> QUEUED (attempt+1)
 
 ---
 
+### 6.x 저장 위치 — 공통 생성 대기열 (8번 4단계, 2026-10-31)
+
+API 모양 · 상태 이름 · worker 계약은 그대로다. 저장만 바뀌었다.
+
+- 작업 행은 `generation_jobs` (job_type · profile = `PHOTO_STYLE_ANALYSIS`, output_kind = JSON). 대기열 · lease · heartbeat ·
+  취소 · 시간 초과 · 관리자 검색(`/api/v1/admin/generation/jobs?profile=PHOTO_STYLE_ANALYSIS`) · 지표가 차량 생성과 같은 표다.
+- 분석에만 있는 값은 `photo_analysis_jobs`, 결과 후보는 `photo_analysis_results`, 예전 모양 읽기는 `photo_analysis_jobs_view`.
+- 상태 대응 (순서 같음): QUEUED=QUEUED · ANALYZING=PREPROCESSING · REMOVING_BACKGROUND=GENERATING · EXTRACTING_STYLE=STYLING ·
+  GENERATING=OPTIMIZING · COMPLETED=SUCCEEDED · FAILED · TIMEOUT · CANCELLED. `attempt` = `user_retry_count + 1` (1~3).
+- 예전 `vehicle_image_jobs` · `vehicle_image_job_results` 는 읽기 전용(트리거)으로 남는다. 마이그레이션이 모든 행을 같은 id 로 옮겼다 —
+  진행 중이던 작업도 lease token 해시 · worker id · attempt 가 그대로라 worker 가 다음 heartbeat 부터 이어서 끝낸다.
+- GPU worker(`/internal/v1/generation-jobs/claim`) 와 GPU 대기열 상한 · 회수(`GenerationJobRecovery`)는 사진 분석을 건드리지 않는다.
+  사진 분석 회수는 지금처럼 `VehicleImageJobRecovery` (lease 만료 · 15분 대기 → TIMEOUT).
+- 1인 1건 진행 중 제한은 종류마다다 (차량 생성과 사진 분석은 동시에 가능, 예전과 같음).
+
 ## 7. Worker 내부 API (`/internal/v1/vehicle-image-jobs`, `X-Worker-Id`·`X-Worker-Secret`)
 
 GLB 생성(`/internal/v1/generation-jobs`)과 경로·테이블이 분리된다.

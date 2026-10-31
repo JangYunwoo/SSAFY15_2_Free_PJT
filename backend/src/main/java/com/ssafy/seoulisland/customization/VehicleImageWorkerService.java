@@ -64,10 +64,12 @@ public class VehicleImageWorkerService {
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
     private final JsonMapper json;
+    private final PhotoAnalysisQueue queue;
 
     public VehicleImageWorkerService(JdbcClient db, CustomizationContract contract, CustomizationValidator validator,
-            ObjectStorage storage, StorageProperties storageProperties, JsonMapper json) {
+            ObjectStorage storage, StorageProperties storageProperties, JsonMapper json, PhotoAnalysisQueue queue) {
         this.db = db;
+        this.queue = queue;
         this.contract = contract;
         this.validator = validator;
         this.storage = storage;
@@ -83,13 +85,7 @@ public class VehicleImageWorkerService {
 
     @Transactional
     public Optional<ClaimResponse> claim(String workerId) {
-        Optional<UUID> picked = db.sql("""
-                SELECT id FROM vehicle_image_jobs
-                 WHERE status = 'QUEUED'
-                 ORDER BY queued_at, id
-                 LIMIT 1
-                 FOR UPDATE SKIP LOCKED
-                """).query(UUID.class).optional();
+        Optional<UUID> picked = queue.pickQueued();
         if (picked.isEmpty()) {
             return Optional.empty();
         }
@@ -97,13 +93,7 @@ public class VehicleImageWorkerService {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(leaseDuration());
         String token = LeaseTokens.issue();
-        db.sql("""
-                UPDATE vehicle_image_jobs
-                   SET status = 'ANALYZING', progress_percent = ?, leased_by = ?, lease_token_hash = ?,
-                       lease_expires_at = ?, heartbeat_at = ?, started_at = COALESCE(started_at, ?), updated_at = ?
-                 WHERE id = ?
-                """).params(contract.progressFor("ANALYZING"), workerId, LeaseTokens.hash(token),
-                        utc(expiresAt), utc(now), utc(now), utc(now), jobId).update();
+        queue.claim(jobId, contract.progressFor("ANALYZING"), workerId, LeaseTokens.hash(token), expiresAt, now);
 
         Job job = load(jobId, false);
         var source = db.sql("SELECT storage_key, mime_type, size_bytes, checksum FROM uploaded_files WHERE id = ?")
@@ -146,11 +136,7 @@ public class VehicleImageWorkerService {
         int progress = Math.max(job.progressPercent(), requested != null ? requested : (fallback == null ? 0 : fallback));
         Instant now = Instant.now();
         Instant expiresAt = now.plus(leaseDuration());
-        db.sql("""
-                UPDATE vehicle_image_jobs
-                   SET status = ?, progress_percent = ?, lease_expires_at = ?, heartbeat_at = ?, updated_at = ?
-                 WHERE id = ?
-                """).params(next, progress, utc(expiresAt), utc(now), utc(now), jobId).update();
+        queue.heartbeat(jobId, next, progress, expiresAt, now);
         return new HeartbeatResponse(jobId, next, job.cancelRequestedAt() != null, expiresAt);
     }
 
@@ -178,21 +164,8 @@ public class VehicleImageWorkerService {
         }
 
         Instant now = Instant.now();
-        db.sql("""
-                INSERT INTO vehicle_image_job_results (job_id, candidates_json, analysis_json, created_at)
-                VALUES (?, CAST(? AS jsonb), CAST(? AS jsonb), ?)
-                ON CONFLICT (job_id) DO UPDATE SET candidates_json = EXCLUDED.candidates_json,
-                    analysis_json = EXCLUDED.analysis_json, created_at = EXCLUDED.created_at
-                """).params(jobId, json.writeValueAsString(candidates), json.writeValueAsString(analysis), utc(now))
-                .update();
-        db.sql("""
-                UPDATE vehicle_image_jobs
-                   SET status = 'COMPLETED', progress_percent = ?, retryable = FALSE,
-                       error_code = NULL, error_message = NULL, error_reason = NULL,
-                       leased_by = NULL, lease_token_hash = NULL, lease_expires_at = NULL,
-                       finished_at = ?, updated_at = ?
-                 WHERE id = ?
-                """).params(contract.progressFor("COMPLETED"), utc(now), utc(now), jobId).update();
+        queue.saveResult(jobId, json.writeValueAsString(candidates), json.writeValueAsString(analysis), now);
+        queue.complete(jobId, contract.progressFor("COMPLETED"), now);
         return new CompleteResponse(jobId, "COMPLETED");
     }
 
@@ -287,13 +260,7 @@ public class VehicleImageWorkerService {
         // worker 가 자기 deadline 을 넘겼다고 알리면 실패가 아니라 시간 초과다 (lease 만료 복구와 같은 TIMEOUT 상태)
         String status = "JOB_TIMEOUT".equals(code) ? "TIMEOUT" : "FAILED";
         Instant now = Instant.now();
-        db.sql("""
-                UPDATE vehicle_image_jobs
-                   SET status = ?, retryable = ?, error_code = ?, error_message = ?, error_reason = ?,
-                       leased_by = NULL, lease_token_hash = NULL, lease_expires_at = NULL,
-                       finished_at = ?, updated_at = ?
-                 WHERE id = ?
-                """).params(status, retryable, code, message, reason, utc(now), utc(now), jobId).update();
+        queue.fail(jobId, status, retryable, code, message, reason, now);
         return new FailResponse(jobId, status, retryable);
     }
 

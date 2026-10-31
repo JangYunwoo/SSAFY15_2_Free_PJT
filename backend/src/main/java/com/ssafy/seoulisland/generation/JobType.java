@@ -17,7 +17,10 @@ public enum JobType {
     IMAGE_TO_COSMETIC,
 
     /** 2D 기준 그림 -> 물고기 (운영자 전용 미리 만들기, 7번 도감) */
-    IMAGE_TO_FISH;
+    IMAGE_TO_FISH,
+
+    /** 사진 -> 차량 색 · 스타일 분석 JSON (예전 vehicle_image_jobs, 8번 4단계). GLB 를 만들지 않는다. */
+    PHOTO_STYLE_ANALYSIS;
 
     /** 이 종류의 기본 프로필 코드 (generation_profiles.code). */
     public String defaultProfileCode() {
@@ -26,6 +29,7 @@ public enum JobType {
             case IMAGE_TO_FURNITURE -> "FURNITURE";
             case IMAGE_TO_COSMETIC -> "COSMETIC";
             case IMAGE_TO_FISH -> GenerationProfile.FISH;
+            case PHOTO_STYLE_ANALYSIS -> GenerationProfile.PHOTO_STYLE_ANALYSIS;
         };
     }
 }
