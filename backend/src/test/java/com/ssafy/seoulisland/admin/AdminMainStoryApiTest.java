@@ -318,6 +318,25 @@ class AdminMainStoryApiTest {
                     assertThat(((Number) s.get("medianIdleMinutes")).doubleValue()).isBetween(59.0, 61.0);
                 });
 
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> chapters = (List<Map<String, Object>>) res.body().get("chapters");
+        assertThat(chapters).hasSizeGreaterThanOrEqualTo(6).first()
+                .satisfies(c -> {
+                    assertThat(c).containsEntry("chapter", 1);
+                    assertThat(((Number) c.get("waiting")).intValue()).isGreaterThanOrEqualTo(2);
+                });
+        assertThat(res.body()).containsKeys("baseline", "targets").containsEntry("segment", "all");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> targets = (Map<String, Object>) res.body().get("targets");
+        assertThat(targets).containsEntry("prologueMaxMinutes", 45);
+
+        // 픽스처 계정은 방금 가입했으니 '신규' — existing 으로 거르면 아무도 없다
+        Res existing = api().send("GET", "/api/v1/admin/main-story/funnel?days=30&segment=existing", null, admin.cookie());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> existingSteps = (List<Map<String, Object>>) existing.body().get("steps");
+        assertThat(existingSteps).noneMatch(s -> "QA_FUNNEL_DONE".equals(s.get("stepCode")));
+        assertThat(api().send("GET", "/api/v1/admin/main-story/funnel?days=30&segment=x", null, admin.cookie()).code())
+                .isEqualTo("INVALID_SEGMENT");
         assertThat(api().send("GET", "/api/v1/admin/main-story/funnel?days=0", null, admin.cookie()).code())
                 .isEqualTo("INVALID_DAYS");
         assertThat(api().send("GET", "/api/v1/admin/main-story/funnel", null, a.cookie()).status()).isEqualTo(403);

@@ -70,7 +70,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.renamePlayer('p1', { nickname: '한주민', reason: 'CS 요청', message: null });
   await api.restartMainStory('p1', 3, '3차 자동차 QA');
   await api.setMainStoryActive('p1', false, '미션 끄기');
-  await api.mainStoryFunnel(7);
+  await api.mainStoryFunnel(7, 'new');
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
     'POST /admin/reward-campaigns/c1/preview',
     'POST /admin/reward-campaigns/c1/run',
@@ -88,7 +88,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
     'PATCH /admin/players/p1/nickname',
     'POST /admin/players/p1/main-story/restart',
     'PUT /admin/players/p1/main-story/status',
-    'GET /admin/main-story/funnel?days=7',
+    'GET /admin/main-story/funnel?days=7&segment=new',
   ]);
   assert.deepEqual(calls[1].body, { expectedCount: null });
   assert.ok(calls[1].timeout >= 60000, '지급은 오래 걸릴 수 있어 긴 시간 제한');

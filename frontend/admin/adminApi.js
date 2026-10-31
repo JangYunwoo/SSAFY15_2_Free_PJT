@@ -153,7 +153,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     renamePlayer: (id, body) => call('PATCH', `/admin/players/${id}/nickname`, body),
     restartMainStory: (id, chapter, reason) => call('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }),
     setMainStoryActive: (id, active, reason) => call('PUT', `/admin/players/${id}/main-story/status`, { active, reason }),
-    mainStoryFunnel: (days) => call('GET', `/admin/main-story/funnel${q({ days })}`),
+    mainStoryFunnel: (days, segment) => call('GET', `/admin/main-story/funnel${q({ days, segment })}`),
 
     seasons: () => call('GET', '/admin/race-seasons'),
     createSeason: (body) => call('POST', '/admin/race-seasons', body),
