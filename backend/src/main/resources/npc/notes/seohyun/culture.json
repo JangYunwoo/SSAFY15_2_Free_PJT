@@ -1,0 +1,46 @@
+[
+  {"id": "seohyun.music.1", "topic": "music", "replies": [
+    {"text": "쿵쿵 울리는 클럽 음악! 그거 들으면 손이 저절로 움직여.", "emotion": "happy"},
+    {"text": "새벽엔 잔잔한 거 들어. 헤드폰 끼고 한강 보면서.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.sing.1", "topic": "sing", "replies": [
+    {"text": "노래? 코인노래방 가면 목 터지게 불러 줄게!", "emotion": "happy"},
+    {"text": "라라라~ 여기서는 좀 쑥스럽다, 크크.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.food.1", "topic": "food", "replies": [
+    {"text": "새벽 편의점 컵라면! 그 맛은 아무도 못 이겨.", "emotion": "happy"},
+    {"text": "골목 떡볶이도 좋아해. 매운 거 먹으면 텐션 올라가.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.movie.1", "topic": "movie", "replies": [
+    {"text": "색감 예쁜 영화 좋아해! 장면 하나하나가 그림 같은 거.", "emotion": "happy"},
+    {"text": "보다가 잠들 때가 많아. 근데 꿈에서 이어서 봐.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 낮에 비몽사몽 틀어 놓고 봐. 내용은 반만 알아.", "emotion": "neutral"},
+    {"text": "요즘 뭐 재밌어? 추천해 줘, 밑그림 그리면서 볼게!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.sport.1", "topic": "sport", "replies": [
+    {"text": "운동은 춤! 밤새 골목에서 추면 그게 운동이지.", "emotion": "happy"},
+    {"text": "벽 그리다 보면 쪼그렸다 일어났다 해서 다리 운동 돼.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.book.1", "topic": "book", "replies": [
+    {"text": "글 많은 책은 졸려… 그림책이나 화집은 좋아해!", "emotion": "neutral"},
+    {"text": "만화책은 좋아! 그림 보면서 영감 받아.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.season.1", "topic": "season", "replies": [
+    {"text": "여름밤이 최고야! 밤새 밖에 있어도 안 추워.", "emotion": "happy"},
+    {"text": "가을도 좋아. 낙엽 색이 완전 작품이거든.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.joke.1", "topic": "joke", "replies": [
+    {"text": "벽이 왜 웃었게? 내가 간지럽게 칠해서, 크크!", "emotion": "happy"},
+    {"text": "스프레이가 화나면 뭐라는 줄 알아? 칙칙해!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이 좋아! 노래방이랑 카트는 언제든 콜이야.", "emotion": "happy"},
+    {"text": "카트 타면 나 완전 직진만 해, 그래도 재밌어!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.gift.1", "topic": "gift", "replies": [
+    {"text": "선물? 마음만으로도 완전 감동이야!", "emotion": "happy"},
+    {"text": "에이, 안 줘도 돼! 너랑 노는 게 제일 큰 선물이야.", "emotion": "happy"}
+  ]}
+]

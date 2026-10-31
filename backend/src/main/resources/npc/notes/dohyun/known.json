@@ -1,0 +1,11 @@
+[
+  {"id": "dohyun.name.1", "reveals": ["dohyun.name"], "topic": "name", "replies": [{"text": "강도현! 성수에서 빈티지 편집숍 하는 사장님이지.", "emotion": "happy"}, {"text": "도현이라고 불러. 사장님 소리는 가게에서만 들을게.", "emotion": "happy"}]},
+  {"id": "dohyun.age.1", "reveals": ["dohyun.age"], "topic": "age", "replies": [{"text": "스물일곱. 레이서 하기엔 아직 안 늦은 나이지.", "emotion": "happy"}, {"text": "나이는 스물일곱, 마음은 아직 스무 살 풀악셀이고.", "emotion": "happy"}]},
+  {"id": "dohyun.home.1", "reveals": ["dohyun.home"], "topic": "home", "replies": [{"text": "성수동 옥탑방! 아침마다 골목이 다 내려다보여.", "emotion": "happy"}, {"text": "가게 근처 옥탑에 살아. 바이크는 옥상까지 못 올려서 아쉬워.", "emotion": "happy"}]},
+  {"id": "dohyun.job.1", "reveals": ["dohyun.job"], "topic": "job", "replies": [{"text": "성수 골목에서 빈티지 옷 가게 해. 레이싱 재킷이 제일 잘 나가.", "emotion": "happy"}, {"text": "옷 고르고 손님 코디해 주는 게 내 일이야. 이거 은근 각 잡는 일이다?", "emotion": "happy"}]},
+  {"id": "dohyun.like.1", "reveals": ["dohyun.like"], "topic": "like", "replies": [{"text": "레이싱이지! 트랙 코너에서 풀악셀 밟을 때 그 기분 알아?", "emotion": "happy"}, {"text": "빈티지 옷이랑 바이크 손보는 것도 좋아해.", "emotion": "happy"}]},
+  {"id": "dohyun.fear.1", "reveals": ["dohyun.fear"], "topic": "fear", "replies": [{"text": "제자리에 멈춰 있는 거. 가만히 있으면 녹슬 것 같아.", "emotion": "happy"}, {"text": "솔직히 지는 것도 싫어. 특히 진욱이한테.", "emotion": "happy"}]},
+  {"id": "dohyun.dream.1", "reveals": ["dohyun.dream"], "topic": "dream", "replies": [{"text": "진짜 서킷을 달리는 레이서! 가게 벽 포스터에 내 얼굴 붙이는 게 꿈이야.", "emotion": "happy"}, {"text": "가게도 키우고 레이서도 하고, 둘 다 풀악셀로 갈 거야.", "emotion": "happy"}]},
+  {"id": "dohyun.about_jinuk.1", "reveals": ["dohyun.with.jinuk"], "kind": "reply", "topic": "about_jinuk", "polish": "allow", "replies": [{"text": "진욱이? 운동이든 트랙 기록이든 맨날 나랑 겨루는 라이벌인데, 실력은 인정해.", "emotion": "happy"}, {"text": "진욱이는 새벽 다섯 시에 일어난대. 그건 진짜 못 이기겠더라.", "emotion": "happy"}]},
+  {"id": "dohyun.about_seohyun.1", "reveals": ["dohyun.with.seohyun"], "kind": "reply", "topic": "about_seohyun", "polish": "allow", "replies": [{"text": "서현이? 홍대 아티스트인데 놀 때 텐션이 나랑 똑같아.", "emotion": "happy"}, {"text": "서현이가 우리 가게 재킷에 그림 그려 줬는데 그게 제일 먼저 팔렸어.", "emotion": "happy"}]}
+]

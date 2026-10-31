@@ -236,7 +236,14 @@ class NpcPlanTest {
                 Map.entry("kpop", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
                 Map.entry("kart", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
                 Map.entry("feed", List.of("sleep", "rest", "work", "rest")),
-                Map.entry("catchball", List.of("rest", "sleep", "walk", "rest", "work", "rest")));
+                Map.entry("catchball", List.of("rest", "sleep", "walk", "rest", "work", "rest")),
+                // 4번 작업 3단계 6인방: 서현 낮잠 · 밤 클럽 / 유진 궁 아침 산책 · 문화재 일 / 도현 가게 · 밤 골목 / 우주 온실 · 한강 / 서아 9-6 · 퇴근 / 진욱 새벽 운동 · 개발 · 헬스
+                Map.entry("seohyun", List.of("rest", "walk", "sleep", "rest", "work", "walk", "rest")),
+                Map.entry("yujin", List.of("sleep", "rest", "walk", "work", "rest", "work", "walk", "rest")),
+                Map.entry("dohyun", List.of("walk", "sleep", "rest", "work", "walk")),
+                Map.entry("woojoo", List.of("rest", "sleep", "rest", "work", "walk", "rest")),
+                Map.entry("seoa", List.of("rest", "sleep", "rest", "work", "rest", "work", "rest")),
+                Map.entry("jinuk", List.of("sleep", "walk", "rest", "work", "rest", "work", "walk", "rest")));
         doing.forEach((code, expected) -> {
             NpcPlanTest.clear();
             List<NpcPlan.Entry> a = NpcPlan.of(code, DAY);
@@ -281,6 +288,35 @@ class NpcPlanTest {
         }
         System.out.println("30일 만남: " + met);
         assertThat(met).containsKeys("errand_mongsil", "tang_visit_remi", "dusik_pass_pier", "cheol_match_dusik", "piyung_fish_with_chum");
+    }
+
+    @Test
+    @DisplayName("4번 작업 3단계: 6인방은 자기 동네 지점에서만 생활 · 도현 저녁 레이싱 트랙 · 서아 야근은 가끔 (4주에 몇 번)")
+    void sixLiveInTheirTown() {
+        Map<String, List<String>> town = Map.of(
+                "seohyun", List.of("hongdae.", "karaoke.", "nodeul."),
+                "yujin", List.of("bukchon.", "gyeongbok", "cheonggye."),
+                "dohyun", List.of("seongsu.", "license."),
+                "woojoo", List.of("gangseo.", "botanic.", "nodeul.", "noryangjin.", "yeouido."),
+                "seoa", List.of("yeouido.", "b63."),
+                "jinuk", List.of("gangnam."));
+        Map<String, Integer> days = new java.util.HashMap<>();
+        for (long d = DAY; d < DAY + 28; d++) {
+            for (var t : town.entrySet()) {
+                for (NpcPlan.Entry e : NpcPlan.of(t.getKey(), d)) {
+                    assertThat(t.getValue()).as(t.getKey() + " " + e.id() + " → " + e.at()).anyMatch(e.at()::startsWith);
+                }
+            }
+            for (String id : List.of("dohyun_track", "seoa_overtime")) {
+                String code = id.substring(0, id.indexOf('_'));
+                if (NpcPlan.of(code, d).stream().anyMatch(e -> e.id().equals(id))) {
+                    days.merge(id, 1, Integer::sum);
+                }
+            }
+        }
+        System.out.println("28일 중 트랙 · 야근 날: " + days);
+        assertThat(days.getOrDefault("dohyun_track", 0)).as("도현 트랙 (주 1~5회)").isBetween(4, 20);
+        assertThat(days.getOrDefault("seoa_overtime", 0)).as("서아 야근 (가끔)").isBetween(3, 18);
     }
 
     static void clear() {

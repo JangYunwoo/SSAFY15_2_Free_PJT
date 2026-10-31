@@ -1,0 +1,9 @@
+[
+  {"id": "seohyun.fallback.1", "topic": "fallback", "replies": [
+    {"text": "응? 딴생각했어, 한 번만 더 말해 줘!", "emotion": "neutral"},
+    {"text": "음, 그건 잘 모르겠어. 조금 쉽게 말해 줄래?", "emotion": "neutral"},
+    {"text": "음악 소리 때문에 못 들었어! 다시 말해 줘.", "emotion": "neutral", "when": {"slot": ["street", "club"]}},
+    {"text": "으음, 자다 깨서 못 들었어. 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "스프레이 소리에 묻혔어. 다시 말해 줄래?", "emotion": "neutral", "when": {"slot": ["graffiti"]}}
+  ]}
+]

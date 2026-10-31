@@ -1,0 +1,10 @@
+[
+  {"id": "woojoo.fallback.1", "topic": "fallback", "replies": [
+    {"text": "음… 잠깐 구름 봤어, 다시 말해 줄래?", "emotion": "neutral"},
+    {"text": "그건 잘 모르겠어. 조금 쉽게 말해 줄래?", "emotion": "neutral"},
+    {"text": "물소리에 묻혔어. 한 번만 더 말해 줘.", "emotion": "neutral", "when": {"slot": ["greenhouse"]}},
+    {"text": "바람 소리에 놓쳤어. 다시 말해 줄래?", "emotion": "neutral", "when": {"slot": ["ride"]}},
+    {"text": "으음, 자다 깨서 못 들었어. 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "강물 보다가 놓쳤어. 다시 말해 줄래?", "emotion": "neutral", "when": {"slot": ["zoneout"]}}
+  ]}
+]

@@ -1,0 +1,82 @@
+[
+  {"id": "dohyun.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "그냥 이것저것 구경하고 있었어. 너는?", "emotion": "neutral"},
+    {"text": "딴생각 좀 하고 있었어, 다음에 뭐 할지.", "emotion": "neutral"},
+    {"text": "아침 커피 마시면서 바이크 체인 손보는 중! 오늘 소리 좋다.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "가게 지키는 중이야. 재킷 다시 걸고 손님 코디해 주고, 바빠!", "emotion": "happy", "when": {"slot": ["shop"]}},
+    {"text": "저녁 골목 도는 중! 오늘은 트랙 갈까 말까 고민 중이야.", "emotion": "happy", "when": {"slot": ["night"]}},
+    {"text": "으음, 자고 있었어. 아직 깜깜하잖아.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "레이싱 경기 다시 보기 틀어 놨어. 저 코너 진짜 예술이다.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "가게는 열었는데 오늘은 손님도 없고 기운도 좀 빠지네.", "emotion": "sad", "when": {"slot": ["shop"], "mood": ["down"]}},
+    {"text": "커피는 마시는데 오늘은 바이크도 손에 안 잡혀.", "emotion": "sad", "when": {"slot": ["morning"], "mood": ["down"]}},
+    {"text": "그냥 골목 걷는 중이야. 생각이 좀 많아서.", "emotion": "sad", "when": {"slot": ["night"], "mood": ["down"]}}
+  ]},
+  {"id": "dohyun.busy.1", "topic": "busy", "replies": [
+    {"text": "바빠도 너랑 얘기할 시간은 있지. 말해 봐.", "emotion": "happy"},
+    {"text": "가게 보는 중이라 조금 바쁜데, 짧게는 괜찮아!", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "전혀! 지금 커피 타임이야, 천천히 말해.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "골목 도는 중이라 한가해. 같이 걸을래?", "emotion": "happy", "when": {"doing": ["walk"]}}
+  ]},
+  {"id": "dohyun.where_going.1", "topic": "where_going", "replies": [
+    {"text": "가게로 가지! 오늘 들어온 물건 정리해야 돼.", "emotion": "happy"},
+    {"text": "골목 카페 가서 커피 한 잔 때리려고.", "emotion": "happy", "when": {"time": ["morning"]}},
+    {"text": "물건 찾으러 골목 한 바퀴 돌 거야, 보물 있을지도 모르잖아.", "emotion": "happy", "when": {"time": ["noon", "afternoon"]}},
+    {"text": "도봉 트랙 가 볼까 해. 오늘 기록 각 나올 것 같거든.", "emotion": "happy", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "dohyun.today.1", "topic": "today", "replies": [
+    {"text": "오늘은 아침에 바이크 손보고 가게 지켰지. 레이싱 재킷 하나 팔았다!", "emotion": "happy"},
+    {"text": "손님한테 코디 해 줬는데 거울 보고 엄청 좋아하더라, 그게 오늘 하이라이트.", "emotion": "happy"},
+    {"text": "너랑 놀아서 오늘 재밌었다. 다음 판도 기대할게.", "emotion": "happy", "when": {"played": ["won", "lost"]}}
+  ]},
+  {"id": "dohyun.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일? 그건 내일 생각하자, 일단 오늘 달리고!", "emotion": "happy"},
+    {"text": "내일은 새 물건 들어와. 뭐가 올지 나도 몰라서 설레.", "emotion": "happy"},
+    {"text": "아마 트랙 갈 거야. 진욱이 기록 깨러!", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.meal.1", "topic": "meal", "replies": [
+    {"text": "응, 먹었어! 골목 국밥 한 그릇 뚝딱.", "emotion": "happy"},
+    {"text": "아직 커피만 마셨어. 이따 제대로 먹어야지.", "emotion": "neutral"},
+    {"text": "가게 보다가 김밥으로 대충 때웠어. 너는 잘 챙겨 먹었어?", "emotion": "neutral"}
+  ]},
+  {"id": "dohyun.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파? 그럼 바로 먹으러 가야지, 성수 골목에 맛집 많아.", "emotion": "happy"},
+    {"text": "배고플 땐 일단 먹고 보는 거야. 국밥 각인데?", "emotion": "happy"},
+    {"text": "헐, 빨리 뭐라도 먹어. 배고프면 아무것도 안 돼.", "emotion": "surprised"}
+  ]},
+  {"id": "dohyun.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 피트인 해야지. 잠깐 눈 붙여도 괜찮아.", "emotion": "neutral"},
+    {"text": "나도 아침엔 커피 없으면 시동이 안 걸려. 한잔할래?", "emotion": "happy"},
+    {"text": "오늘 많이 달렸나 보다. 푹 자고 내일 다시 풀악셀 가자.", "emotion": "neutral"}
+  ]},
+  {"id": "dohyun.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "나? 조금 지쳤는데 너 보니까 기운 난다.", "emotion": "happy"},
+    {"text": "괜찮아, 아직 연료 남았어!", "emotion": "happy"},
+    {"text": "솔직히 오늘은 좀 피곤하다. 그래도 너랑 얘기하는 건 좋아.", "emotion": "neutral", "when": {"energy": ["tired"]}},
+    {"text": "피곤? 나 지금 완전 쌩쌩해, 한 바퀴 더 돌 수 있어!", "emotion": "happy", "when": {"energy": ["lively"]}}
+  ]},
+  {"id": "dohyun.bored.1", "topic": "bored", "replies": [
+    {"text": "심심해? 그럼 새로운 거 하나 해 보자, 안 해 본 거면 뭐든!", "emotion": "happy"},
+    {"text": "오 그럼 성수 골목 탐험 가자. 숨은 가게 찾기 각이다.", "emotion": "happy"},
+    {"text": "나랑 카트 한 판 어때? 지루할 틈 없을걸.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.weather.1", "topic": "weather", "replies": [
+    {"text": "오늘 날씨 딱 바이크 타기 좋다!", "emotion": "happy"},
+    {"text": "하늘 보니까 오늘 트랙 컨디션 좋겠는데?", "emotion": "happy"},
+    {"text": "바람이 좀 부네. 재킷 하나 걸치고 다녀.", "emotion": "neutral"}
+  ]},
+  {"id": "dohyun.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 바이크를 못 타서 아쉽지. 대신 가게 음악 크게 틀어 놔.", "emotion": "neutral"},
+    {"text": "빗길은 브레이크 조심! 사람도 천천히 가는 게 맞아.", "emotion": "neutral"},
+    {"text": "비 오는 날 빈티지 가게는 분위기 최고야. 놀러 와.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.cold.1", "topic": "cold", "replies": [
+    {"text": "춥지? 따뜻하게 입어, 우리 가게 패딩 하나 보여 줄까?", "emotion": "neutral"},
+    {"text": "추울 땐 따뜻한 커피가 답이야. 한잔 쏠게.", "emotion": "happy"},
+    {"text": "나도 아침에 바이크 타면 손 얼어. 장갑 꼭 껴.", "emotion": "neutral"}
+  ]},
+  {"id": "dohyun.hot.1", "topic": "hot", "replies": [
+    {"text": "덥다, 그치? 아이스 아메리카노 각이다.", "emotion": "happy"},
+    {"text": "이럴 땐 그늘에서 쉬어. 무리하면 퍼져.", "emotion": "neutral"},
+    {"text": "트랙 바닥이 녹을 것 같은 날이야. 시원한 데로 가자.", "emotion": "happy"}
+  ]}
+]

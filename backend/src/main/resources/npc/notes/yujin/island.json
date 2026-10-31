@@ -1,0 +1,35 @@
+[
+  {"id": "yujin.famous.1", "topic": "famous", "replies": [
+    {"text": "경복궁이요. 아침 일찍 가면 근정전 앞이 정말 고요해요.", "emotion": "happy"},
+    {"text": "북촌 한옥 골목도 좋아요. 기와 너머로 해 뜨는 게 보여요.", "emotion": "happy"},
+    {"text": "밤엔 청계천이요. 물소리 따라 걸으면 마음이 차분해져요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.bell.1", "topic": "bell", "replies": [
+    {"text": "종소리가 울리면 하루가 한 번 정돈되는 느낌이에요. 옛날에도 종으로 시간을 알렸대요.", "emotion": "happy"},
+    {"text": "종소리는 멀리까지 마음을 실어 보내요. 들을 때마다 어쩐지 그리워져요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.lights.1", "topic": "lights", "replies": [
+    {"text": "청계천 물 위에 비친 불빛이 제일 예뻐요.", "emotion": "happy"},
+    {"text": "밤 궁궐 처마에 불이 들어오면 꼭 옛 그림 같아요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.train.1", "topic": "train", "replies": [
+    {"text": "순환열차는 창밖 보기 좋아서 일부러 천천히 타요.", "emotion": "happy"},
+    {"text": "열차 타고 섬을 한 바퀴 돌면 동네마다 표정이 달라요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배요? 한 번 타 봤는데 물 위가 생각보다 고요했어요.", "emotion": "happy"},
+    {"text": "우주 씨랑 언젠가 같이 타 보자고 했어요. 느릿느릿 가는 게 좋대요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.animal.1", "topic": "animal", "replies": [
+    {"text": "궁 연못 잉어를 좋아해요. 오래 보고 있으면 시간이 느려져요.", "emotion": "happy"},
+    {"text": "한옥 마당에 오는 고양이가 있어요. 이름은 아직 못 지어 줬어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.photo.1", "topic": "photo", "replies": [
+    {"text": "사진보다 수첩에 그려 두는 편이에요. 그래도 같이 찍는 건 좋아요.", "emotion": "happy"},
+    {"text": "돌담 앞에서 찍으면 예쁘게 나와요. 제가 찍어 줄까요?", "emotion": "happy"}
+  ]},
+  {"id": "yujin.cheonggye.1", "kind": "reply", "topic": "cheonggye", "says": ["청계천 좋아해요?", "청계천 어때요?"], "keys": ["청계천", "물길", "개울", "밤길"], "polish": "allow", "replies": [
+    {"text": "청계천 밤길을 정말 좋아해요. 물소리가 하루를 씻어 주는 것 같아요.", "emotion": "happy"},
+    {"text": "저녁마다 걸어요. 불빛 아래 잠깐 멈춰 서면 어쩐지 옛 장터 소리가 들리는 것 같아요.", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,47 @@
+[
+  {"id": "jinuk.music.1", "topic": "music", "replies": [
+    {"text": "달릴 때 듣는 빠른 노래요. 박자가 발이랑 맞으면 기록이 잘 나와요.", "emotion": "happy"},
+    {"text": "일할 땐 가사 없는 음악이요. 집중이 잘 됩니다.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는 자신 없는데요. 한 소절만 할게요, 라라라.", "emotion": "happy"},
+    {"text": "노래 대신 박수 쳐 드릴게요. 그건 자신 있습니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.food.1", "topic": "food", "replies": [
+    {"text": "닭가슴살 샐러드요. 매일 먹어도 안 질려요.", "emotion": "happy"},
+    {"text": "운동 끝나고 먹는 소고기 국밥이요. 그건 하루의 상이에요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.movie.1", "topic": "movie", "replies": [
+    {"text": "끝까지 버텨서 해내는 이야기요. 보고 나면 바로 뛰고 싶어져요.", "emotion": "happy"},
+    {"text": "주인공이 매일 조금씩 나아지는 영화가 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 잘 못 봐요. 대신 서아 씨가 줄거리를 알려 줘요.", "emotion": "neutral"},
+    {"text": "보기 시작하면 밤새 볼까 봐 일부러 아껴 둬요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.sport.1", "topic": "sport", "replies": [
+    {"text": "새벽 달리기랑 퇴근 후 헬스요. 매일 합니다.", "emotion": "happy"},
+    {"text": "같이 해 볼래요? 처음엔 하루 십 분 걷기면 돼요.", "emotion": "happy"},
+    {"text": "운동은 의지보다 루틴이에요. 정해진 시간에 그냥 나가면 됩니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.book.1", "topic": "book", "replies": [
+    {"text": "자기계발 책이요. 자기 전에 서른 쪽씩 읽어요.", "emotion": "happy"},
+    {"text": "요즘은 루틴 만드는 책 읽어요. 밑줄이 너무 많아졌어요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.season.1", "topic": "season", "replies": [
+    {"text": "가을이요. 달리기 제일 좋은 날씨예요.", "emotion": "happy"},
+    {"text": "겨울 새벽은 좀 힘들어요. 그래도 나가면 개운합니다.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.joke.1", "topic": "joke", "replies": [
+    {"text": "운동하는 사람이 제일 무서워하는 날은요? 하체 날이요, 아 이건 진담이네요.", "emotion": "happy"},
+    {"text": "농담은 도현이가 저보다 잘해요. 그건 인정합니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.game_play.1", "topic": "game_play", "replies": [
+    {"text": "레이싱 놀이 좋아해요. 도현이 기록 깨는 게 목표입니다.", "emotion": "happy"},
+    {"text": "공 받기 놀이도 좋아요. 반응 속도 훈련이 되거든요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮아요, 그 마음만으로 충분합니다.", "emotion": "happy"},
+    {"text": "굳이라면 응원 한마디요. 그게 제일 힘이 돼요.", "emotion": "happy"}
+  ]}
+]

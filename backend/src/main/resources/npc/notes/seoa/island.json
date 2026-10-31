@@ -1,0 +1,9 @@
+[
+  {"id": "seoa.famous.1", "topic": "famous", "replies": [{"text": "여의도는 63빌딩 야경입니다. 퇴근길에 보면 하루가 좀 용서됩니다.", "emotion": "happy"}, {"text": "여의도공원 벤치를 추천합니다. 점심에 눈 감고 있기 좋습니다.", "emotion": "happy"}]},
+  {"id": "seoa.bell.1", "topic": "bell", "replies": [{"text": "종소리요? 점심시간 알리는 소리처럼 들려서 좋습니다.", "emotion": "happy"}, {"text": "종 울리면 저도 모르게 시계를 봅니다. 직업병입니다.", "emotion": "neutral"}]},
+  {"id": "seoa.train.1", "topic": "train", "replies": [{"text": "순환열차는 출근 시간만 피하면 탈 만합니다.", "emotion": "neutral"}, {"text": "열차 창가에 앉아 졸면 한 바퀴 더 돕니다. 경험담입니다.", "emotion": "neutral"}]},
+  {"id": "seoa.duckboat.1", "topic": "duckboat", "replies": [{"text": "오리배요? 발 구르면 운동도 되니 언젠가 타 보겠습니다.", "emotion": "happy"}, {"text": "오리배 위에선 메일이 안 올 것 같습니다. 그게 제일 좋습니다.", "emotion": "happy"}]},
+  {"id": "seoa.lights.1", "topic": "lights", "replies": [{"text": "밤에 63빌딩 불빛 보면 그래도 오늘 잘 버텼다 싶어요.", "emotion": "happy"}, {"text": "섬 불빛은 야근하고 나와서 볼 때 제일 예쁩니다.", "emotion": "happy"}]},
+  {"id": "seoa.animal.1", "topic": "animal", "replies": [{"text": "여의도공원 비둘기는 저보다 바쁩니다.", "emotion": "neutral"}, {"text": "고양이 좋아합니다. 근데 키울 시간이 없습니다.", "emotion": "sad"}]},
+  {"id": "seoa.photo.1", "topic": "photo", "replies": [{"text": "사진이요? 사원증 사진 말고는 찍은 지 오래됐습니다.", "emotion": "neutral"}, {"text": "63빌딩 배경으로 찍으시면 잘 나옵니다. 제가 찍어 드리겠습니다.", "emotion": "happy"}]}
+]

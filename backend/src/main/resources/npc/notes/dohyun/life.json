@@ -1,0 +1,36 @@
+[
+  {"id": "dohyun.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐, 마지막 코너… 풀악셀…", "emotion": "neutral"},
+    {"text": "진욱아… 이번엔 내가…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "dohyun.mutter.morning.1", "kind": "mutter", "topic": "mutter.morning", "replies": [
+    {"text": "아, 커피 들어가니까 시동 걸린다.", "emotion": "happy"},
+    {"text": "체인 소리 좋고… 오늘 바이크 상태 각 나온다.", "emotion": "happy"},
+    {"text": "저 코너 브레이크 타이밍, 다시 봐도 예술이야.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "dohyun.mutter.shop.1", "kind": "mutter", "topic": "mutter.shop", "replies": [
+    {"text": "이 재킷은 앞쪽에 걸어야 눈에 띄지.", "emotion": "happy"},
+    {"text": "오늘 음악은 뭘로 틀까… 록이다.", "emotion": "happy"},
+    {"text": "이 손님한텐 오버핏이 딱인데.", "emotion": "happy"},
+    {"text": "오늘 매출은… 음, 내일 더 팔면 되지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "dohyun.mutter.track.1", "kind": "mutter", "topic": "mutter.track", "replies": [
+    {"text": "좋아, 이번 바퀴는 기록 줄이는 각이다.", "emotion": "happy"},
+    {"text": "타이어 마모가 좀 있네… 다음 주엔 갈아야겠다.", "emotion": "neutral"},
+    {"text": "진욱이 기록까지 영 점 삼 초… 할 수 있어.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "dohyun.mutter.night.1", "kind": "mutter", "topic": "mutter.night", "replies": [
+    {"text": "골목 불빛 좋다. 오늘도 잘 달렸어.", "emotion": "happy"},
+    {"text": "장부는… 대충 맞겠지, 하하.", "emotion": "neutral"},
+    {"text": "가게도 트랙도, 둘 다 잡아야지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "dohyun.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "오, 안녕!", "emotion": "happy"},
+    {"text": "어이, 좋은 하루!", "emotion": "happy"},
+    {"text": "늦었다, 조심히 가!", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "가게 보는 중! 이따 놀러 와.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}! 반갑다!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 오늘도 풀악셀!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 이따 커피 한잔하자!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

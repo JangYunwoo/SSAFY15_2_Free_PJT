@@ -1,0 +1,50 @@
+[
+  {"id": "jinuk.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "polish": "allow", "replies": [
+    {"text": "음냐, 오 킬로미터… 조금만 더…", "emotion": "neutral"},
+    {"text": "다섯 시… 알람…", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.mutter.workout.1", "kind": "mutter", "topic": "mutter.workout", "polish": "allow", "replies": [
+    {"text": "호흡 맞추고… 좋아, 페이스 유지.", "emotion": "happy"},
+    {"text": "오늘 기록, 어제보다 십 초 빠르다.", "emotion": "happy"},
+    {"text": "한 세트만 더. 도현이는 지금 자고 있겠지.", "emotion": "neutral"},
+    {"text": "새벽 공기 좋다. 오늘도 루틴 완료.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.mutter.commute.1", "kind": "mutter", "topic": "mutter.commute", "polish": "allow", "replies": [
+    {"text": "셰이크 다 마시고, 오늘 할 일 세 개.", "emotion": "neutral"},
+    {"text": "뉴스 훑어보고… 아, 이거 써먹을 수 있겠다.", "emotion": "happy"},
+    {"text": "여덟 시 전에 자리 앉기. 출근 루틴 끝.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.mutter.dev.1", "kind": "mutter", "topic": "mutter.dev", "polish": "allow", "replies": [
+    {"text": "여기 한 줄만 고치면… 됐다.", "emotion": "happy"},
+    {"text": "이 부분은 다시 짜는 게 빠르겠다.", "emotion": "neutral"},
+    {"text": "후배가 물어본 거, 그림으로 그려서 설명해 줘야지.", "emotion": "neutral"},
+    {"text": "회의는 십오 분 안에 끝낸다.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.mutter.lunch.1", "kind": "mutter", "topic": "mutter.lunch", "polish": "allow", "replies": [
+    {"text": "샐러드 다 먹었고, 코엑스까지 십 분.", "emotion": "neutral"},
+    {"text": "점심 걷기는 빠르게. 오후가 가벼워진다.", "emotion": "happy"},
+    {"text": "서아 씨도 밥은 먹었으려나.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.mutter.gym.1", "kind": "mutter", "topic": "mutter.gym", "polish": "allow", "replies": [
+    {"text": "하체 날이다. 도망치지 말자.", "emotion": "neutral"},
+    {"text": "도현이 기록까지 오 킬로그램 남았다.", "emotion": "happy"},
+    {"text": "마지막 한 개. 이게 제일 중요해.", "emotion": "neutral"},
+    {"text": "코엑스 한 바퀴로 마무리하자.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.mutter.night.1", "kind": "mutter", "topic": "mutter.night", "polish": "allow", "replies": [
+    {"text": "오늘 할 일 다 했다. 내일 할 일 적고 자자.", "emotion": "happy"},
+    {"text": "개인 작업은 딱 한 시간만.", "emotion": "neutral"},
+    {"text": "서른 쪽 읽기 완료. 밑줄 두 개.", "emotion": "happy"},
+    {"text": "쉬는 것도 루틴이야. 열두 시 전엔 눕자.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.passby.1", "kind": "passby", "topic": "passby", "polish": "allow", "replies": [
+    {"text": "안녕하세요.", "emotion": "happy"},
+    {"text": "오늘도 좋은 하루 보내요.", "emotion": "happy"},
+    {"text": "늦었어요, 조심히 가요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "일하는 중이에요. 이따 봐요.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "달리는 중이라서요. 좋은 하루요.", "emotion": "happy", "when": {"doing": ["walk"]}},
+    {"text": "{name} 씨, 반가워요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 오늘도 힘냅시다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 이따 꼭 얘기해요.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]}
+]
