@@ -1,0 +1,293 @@
+package com.ssafy.seoulisland.fishing;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.DoubleSupplier;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 낚시 v2 확률표 (7번 작업, docs/fishing/fishing-collection-design.md 2장).
+ *
+ * <p>순수 계산만 한다 (DB · 스프링 없음). 서버는 {@link FishingRuleStore} 가 DB(fish_species · fishing_grade_mix)에서,
+ * 테스트 · CI 는 {@code fishing/fish-catalog.v2.json} 에서 같은 모양으로 만든다.
+ *
+ * <ol>
+ *   <li>풀: 구역에 살고 · 접근 방식으로 닿고 · 공개된 어종. 어종이 없는 등급은 빼고 나머지 등급 확률을 100% 로 다시 나눈다.</li>
+ *   <li>등급 안에서는 어종 가중치 × 시간대 · 계절 · 미끼 배율. 배율은 등급 안 비율만 바꾼다 — 등급 확률(= 기대 수익)은 그대로, 전설 확정 없음.</li>
+ *   <li>크기 구간(소형 25% … 기록급 0.5%) → 길이 → 판매가 = max(1, round(기준가 × 크기 배율)).</li>
+ * </ol>
+ */
+public final class FishingRules {
+    public static final String RULE_VERSION = "fishing-rules:v2";
+    public static final List<String> GRADES = List.of("S+", "S", "A", "B", "C");
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
+    public enum Access {
+        SHORE, COASTAL_BOAT, OFFSHORE_BOAT;
+
+        public boolean reaches(Access needed) {
+            return ordinal() >= needed.ordinal();
+        }
+    }
+
+    public record SizeClass(String code, String label, double share, double mult, double bandLo, double bandHi) {}
+
+    /** 3장 크기 배율 표 (평균 ×1.1065) */
+    public static final List<SizeClass> SIZES = List.of(
+            new SizeClass("SMALL", "소형", 25, 0.75, 0.00, 0.25),
+            new SizeClass("NORMAL", "보통", 50, 1.00, 0.25, 0.75),
+            new SizeClass("LARGE", "대형", 20, 1.50, 0.75, 0.95),
+            new SizeClass("HUGE", "특대", 4.5, 2.20, 0.95, 1.00),
+            new SizeClass("RECORD", "기록급", 0.5, 4.00, 1.00, 1.20));
+
+    public record Grade(String code, String label, int dexXp, double firstRewardRate) {}
+
+    /** 3장 등급 표: 도감 등록 경험치 · 최초 등록 보상 비율 */
+    public static final Map<String, Grade> GRADE_INFO = Map.of(
+            "C", new Grade("C", "일반", 10, 0.20),
+            "B", new Grade("B", "고급", 25, 0.25),
+            "A", new Grade("A", "희귀", 60, 0.30),
+            "S", new Grade("S", "특급", 150, 0.40),
+            "S+", new Grade("S+", "전설", 400, 0.50));
+
+    /** 미끼 코드 (기본 미끼는 배율 없음). 미끼 값은 배 이용료에 들어 있다 (설계 결정 7). */
+    public static final Map<String, String> BAITS = mapOf("BASIC", "기본 미끼", "SHRIMP", "새우", "LUGWORM", "갯지렁이",
+            "SQUID", "오징어 살", "DOUGH", "떡밥");
+    public static final double BAIT_BOOST = 1.5;
+    public static final List<String> SEASONS = List.of("SPRING", "SUMMER", "AUTUMN", "WINTER");
+
+    /** 서버가 정하는 입질 대기 (초): 물가 4~10 · 배 3.5~9 (설계 결정 6) */
+    public static double[] biteDelaySeconds(Access access) {
+        return access == Access.SHORE ? new double[] {4, 10} : new double[] {3.5, 9};
+    }
+
+    public record Species(String code, String name, String grade, int rank, String water, Set<String> zones, Access minAccess,
+            int minCm, int maxCm, int weight, double difficulty, long price, boolean visible, String color,
+            double night, Map<String, Double> seasons, Set<String> baits) {
+        public double modifier(Conditions c) {
+            double m = 1;
+            if (c.night()) m *= night;
+            m *= seasons.getOrDefault(c.season(), 1.0);
+            if (c.bait() != null && baits.contains(c.bait())) m *= BAIT_BOOST;
+            return m;
+        }
+    }
+
+    /** 한 번 던질 때의 조건 (모두 서버가 정한다) */
+    public record Conditions(String zone, Access access, boolean night, String season, String bait) {
+        public static Conditions at(String zone, Access access, ZonedDateTime now, String bait) {
+            ZonedDateTime kst = now.withZoneSameInstant(KST);
+            return new Conditions(zone, access, isNight(kst.getHour()), FishingRules.season(kst.getMonthValue()), bait);
+        }
+    }
+
+    public record Entry(Species species, double p) {}
+
+    public record Draw(Species species, SizeClass size, int lengthCm, long salePrice) {}
+
+    private final List<Species> species;
+    private final Map<Access, Map<String, Double>> mix;
+    private final String tableVersion;
+
+    public FishingRules(List<Species> species, Map<Access, Map<String, Double>> mix) {
+        this.species = List.copyOf(species);
+        Map<Access, Map<String, Double>> copy = new LinkedHashMap<>();
+        mix.forEach((a, m) -> copy.put(a, Collections.unmodifiableMap(new TreeMap<>(m))));
+        this.mix = Collections.unmodifiableMap(copy);
+        this.tableVersion = hash();
+    }
+
+    public List<Species> species() {
+        return species;
+    }
+
+    public Map<Access, Map<String, Double>> mix() {
+        return mix;
+    }
+
+    /** 확률표 내용의 해시 앞 12자리 — 관리자가 표를 바꾸면 바뀐다 (결과 행 table_version, 재현용) */
+    public String tableVersion() {
+        return tableVersion;
+    }
+
+    public Species byCode(String code) {
+        return species.stream().filter(s -> s.code().equals(code)).findFirst().orElse(null);
+    }
+
+    public static boolean isNight(int hour) {
+        return hour >= 19 || hour < 6;
+    }
+
+    public static String season(int month) {
+        return switch (month) {
+            case 3, 4, 5 -> "SPRING";
+            case 6, 7, 8 -> "SUMMER";
+            case 9, 10, 11 -> "AUTUMN";
+            default -> "WINTER";
+        };
+    }
+
+    public static long salePrice(long price, SizeClass size) {
+        return Math.max(1, Math.round(price * size.mult()));
+    }
+
+    /** 구역 · 접근 방식 · 조건의 추첨 풀. 확률 합은 1 (풀이 비면 빈 목록). */
+    public List<Entry> pool(Conditions c) {
+        List<Species> here = species.stream().filter(s -> s.visible() && s.weight() > 0 && s.zones().contains(c.zone())
+                && c.access().reaches(s.minAccess())).toList();
+        Map<String, Double> gradeMix = mix.getOrDefault(c.access(), Map.of());
+        List<String> grades = GRADES.stream().filter(g -> gradeMix.getOrDefault(g, 0.0) > 0
+                && here.stream().anyMatch(s -> s.grade().equals(g))).toList();
+        double total = grades.stream().mapToDouble(gradeMix::get).sum();
+        List<Entry> out = new ArrayList<>();
+        for (String g : grades) {
+            List<Species> inGrade = here.stream().filter(s -> s.grade().equals(g)).toList();
+            double w = inGrade.stream().mapToDouble(s -> s.weight() * s.modifier(c)).sum();
+            for (Species s : inGrade) out.add(new Entry(s, gradeMix.get(g) / total * (s.weight() * s.modifier(c) / w)));
+        }
+        return out;
+    }
+
+    /** 어종 · 크기 · 길이 · 판매가 추첨. rnd 는 [0,1) 균등 난수 (서버 SecureRandom, 테스트는 시드 고정). */
+    public Draw draw(Conditions c, DoubleSupplier rnd) {
+        List<Entry> pool = pool(c);
+        if (pool.isEmpty()) return null;
+        double roll = rnd.getAsDouble();
+        Species picked = pool.getLast().species();
+        for (Entry e : pool) {
+            roll -= e.p();
+            if (roll < 0) {
+                picked = e.species();
+                break;
+            }
+        }
+        double sizeRoll = rnd.getAsDouble() * 100;
+        SizeClass size = SIZES.getLast();
+        for (SizeClass s : SIZES) {
+            sizeRoll -= s.share();
+            if (sizeRoll < 0) {
+                size = s;
+                break;
+            }
+        }
+        double band = size.bandLo() + (size.bandHi() - size.bandLo()) * rnd.getAsDouble();
+        int length = Math.max(1, (int) Math.round(picked.minCm() + (picked.maxCm() - picked.minCm()) * band));
+        return new Draw(picked, size, length, salePrice(picked.price(), size));
+    }
+
+    /** 관리자 저장 · CI 검사: 접근 방식마다 등급 확률 합 100, 공개 어종이 있는 등급, 이름 · code 중복 없음. 빈 목록 = 정상. */
+    public List<String> validate() {
+        List<String> errors = new ArrayList<>();
+        for (Access a : Access.values()) {
+            Map<String, Double> m = mix.get(a);
+            if (m == null) {
+                errors.add(a + " 등급 확률 없음");
+                continue;
+            }
+            double sum = m.values().stream().mapToDouble(Double::doubleValue).sum();
+            if (Math.abs(sum - 100) > 1e-6) errors.add(a + " 등급 확률 합 " + sum + " ≠ 100");
+            for (var e : m.entrySet()) {
+                if (!GRADES.contains(e.getKey())) errors.add(a + " 모르는 등급 " + e.getKey());
+                if (e.getValue() < 0) errors.add(a + " " + e.getKey() + " 음수 확률");
+            }
+        }
+        Set<String> codes = new LinkedHashSet<>(), names = new LinkedHashSet<>();
+        for (Species s : species) {
+            if (!codes.add(s.code())) errors.add("code 중복 " + s.code());
+            if (!names.add(s.name())) errors.add("이름 중복 " + s.name());
+            if (!GRADES.contains(s.grade())) errors.add(s.code() + " 등급 " + s.grade());
+            if (s.price() < 1) errors.add(s.code() + " 기준가 1 미만");
+            if (s.minCm() <= 0 || s.maxCm() < s.minCm()) errors.add(s.code() + " 크기 범위");
+            if (s.difficulty() < 0 || s.difficulty() > 1) errors.add(s.code() + " 난이도");
+            if (s.zones().isEmpty()) errors.add(s.code() + " 구역 없음");
+        }
+        return errors;
+    }
+
+    // ---------------------------------------------------------------- 원본 JSON (테스트 · CI)
+
+    /** {@code fishing/fish-catalog.v2.json} → 확률표 (DB 시드와 같은 값) */
+    public static FishingRules fromCatalog(InputStream in) throws IOException {
+        JsonNode root = JsonMapper.builder().build().readTree(in);
+        List<Species> list = new ArrayList<>();
+        for (JsonNode s : root.path("species")) list.add(speciesFromJson(s, true));
+        Map<Access, Map<String, Double>> mix = new LinkedHashMap<>();
+        for (Access a : Access.values()) {
+            Map<String, Double> m = new LinkedHashMap<>();
+            root.path("accessGradeMix").path(a.name()).properties().forEach(e -> m.put(e.getKey(), e.getValue().asDouble()));
+            mix.put(a, m);
+        }
+        return new FishingRules(list, mix);
+    }
+
+    public static FishingRules fromCatalogResource() {
+        try (InputStream in = FishingRules.class.getResourceAsStream("/fishing/fish-catalog.v2.json")) {
+            return fromCatalog(in);
+        } catch (IOException e) {
+            throw new IllegalStateException("fish-catalog.v2.json 을 읽지 못했어요", e);
+        }
+    }
+
+    static Species speciesFromJson(JsonNode s, boolean visible) {
+        Set<String> zones = new LinkedHashSet<>();
+        s.path("zones").forEach(z -> zones.add(z.asString()));
+        JsonNode m = s.path("modifiers");
+        return new Species(s.path("code").asString(), s.path("name").asString(), s.path("grade").asString(), s.path("rank").asInt(),
+                s.path("water").asString(), zones, Access.valueOf(s.path("minAccess").asString()),
+                s.path("cm").path(0).asInt(), s.path("cm").path(1).asInt(), s.path("weight").asInt(), s.path("difficulty").asDouble(),
+                s.path("basePrice").asLong(), visible, s.path("color").asString(), night(m), seasons(m), baits(m));
+    }
+
+    static double night(JsonNode modifiers) {
+        return modifiers.path("night").isNumber() ? modifiers.path("night").asDouble() : 1.0;
+    }
+
+    static Map<String, Double> seasons(JsonNode modifiers) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        modifiers.path("seasons").properties().forEach(e -> out.put(e.getKey(), e.getValue().asDouble()));
+        return out;
+    }
+
+    static Set<String> baits(JsonNode modifiers) {
+        Set<String> out = new LinkedHashSet<>();
+        modifiers.path("baits").forEach(b -> out.add(b.asString()));
+        return out;
+    }
+
+    private String hash() {
+        StringBuilder sb = new StringBuilder();
+        for (Species s : species)
+            sb.append(s.code()).append('|').append(s.grade()).append('|').append(s.zones()).append('|').append(s.minAccess()).append('|')
+                    .append(s.minCm()).append('-').append(s.maxCm()).append('|').append(s.weight()).append('|').append(s.price()).append('|')
+                    .append(s.visible()).append('|').append(s.night()).append(new TreeMap<>(s.seasons())).append(s.baits()).append('\n');
+        mix.forEach((a, m) -> sb.append(a).append(m).append('\n'));
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(d).substring(0, 12);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Map<String, String> mapOf(String... kv) {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) m.put(kv[i], kv[i + 1]);
+        return Collections.unmodifiableMap(m);
+    }
+}

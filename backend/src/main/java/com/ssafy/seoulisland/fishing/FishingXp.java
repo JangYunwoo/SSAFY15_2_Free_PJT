@@ -24,7 +24,12 @@ public final class FishingXp {
     }
 
     public static Award caught(UUID castId, UUID playerId, int lengthCm, long basePrice) {
-        int xp = 2 + (lengthCm >= WOLCHEOK_CM ? 2 : 0) + (basePrice >= RARE_PRICE ? 2 : 0);
+        return caught(castId, playerId, lengthCm, basePrice >= RARE_PRICE);
+    }
+
+    /** v2: 희귀 = S · S+ 등급 (낚시 v2 확률표) */
+    public static Award caught(UUID castId, UUID playerId, int lengthCm, boolean rare) {
+        int xp = 2 + (lengthCm >= WOLCHEOK_CM ? 2 : 0) + (rare ? 2 : 0);
         return new Award(SOURCE, castId.toString(), playerId, GAME, Outcome.COMPLETE, xp, null, null, null);
     }
 }

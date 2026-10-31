@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,6 +29,9 @@ public class FishingMarketService {
     private final BusinessOperations operations;
     private final Island island;
     private final DailyFishSaleCap saleCap;
+    private final FishingFlags flags;
+    private final FishingRuleStore rules;
+    private final FishingZones zones;
     /** 공통 숙련 경험치 (없으면 건너뜀) */
     private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
 
@@ -49,17 +54,31 @@ public class FishingMarketService {
                     com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
     }
 
-    public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap) {
+    public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap,
+            FishingFlags flags, FishingRuleStore rules, FishingZones zones) {
         this.db = db;
         this.operations = operations;
         this.island = island;
         this.saleCap = saleCap;
+        this.flags = flags;
+        this.rules = rules;
+        this.zones = zones;
+    }
+
+    /** 던지기 요청 (모두 선택): 찌 위치 · 물 종류(han · sea) · 미끼 코드. 어종 · 길이 · 등급 · 가격은 받지 않는다. */
+    public record CastRequest(Double x, Double z, String water, String bait) {
+        static final CastRequest NONE = new CastRequest(null, null, null, null);
     }
 
     private record Species(String code, String name, int minCm, int maxCm, long basePrice,
                            BigDecimal divisor, int weight, double difficulty, String color) {}
     private record Catch(UUID id, String code, String name, int lengthCm, long basePrice,
-                         BigDecimal divisor, String color, Instant caughtAt) {}
+                         BigDecimal divisor, String color, Instant caughtAt, Long storedPrice, String grade, String sizeClass) {
+        /** v2 는 잡을 때 정해 둔 판매가, v1(예전 행)은 기준가 + 길이/n */
+        long price() {
+            return storedPrice != null ? storedPrice : FishPricing.price(basePrice, lengthCm, divisor);
+        }
+    }
 
     private UUID lockPlayer(PlayerPrincipal me) {
         return db.sql("SELECT id FROM players WHERE id=? AND account_id=? FOR UPDATE")
@@ -68,7 +87,7 @@ public class FishingMarketService {
     }
 
     private List<Species> species() {
-        return db.sql("SELECT code,name,min_cm,max_cm,base_price,cm_divisor,catch_weight,difficulty,color FROM fish_species ORDER BY code")
+        return db.sql("SELECT code,name,min_cm,max_cm,base_price,cm_divisor,catch_weight,difficulty,color FROM fish_species WHERE legacy ORDER BY code")
                 .query((rs, row) -> new Species(rs.getString("code"), rs.getString("name"), rs.getInt("min_cm"),
                         rs.getInt("max_cm"), rs.getLong("base_price"), rs.getBigDecimal("cm_divisor"),
                         rs.getInt("catch_weight"), rs.getDouble("difficulty"), rs.getString("color"))).list();
@@ -76,8 +95,14 @@ public class FishingMarketService {
 
     @Transactional
     public BusinessOperations.Result cast(PlayerPrincipal me, String key) {
+        return cast(me, key, null);
+    }
+
+    @Transactional
+    public BusinessOperations.Result cast(PlayerPrincipal me, String key, CastRequest request) {
         if (!island.atFishingWorld(me.accountId()))
             throw new ApiProblem(403, "FISH_NOT_OUTDOORS", "섬 야외에서 낚시해 주세요.");
+        if (flags.on(FishingFlags.FISHING_V2)) return castV2(me, key, request == null ? CastRequest.NONE : request);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CAST", key, "cast:v1", 201, operation -> {
             boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
@@ -105,32 +130,57 @@ public class FishingMarketService {
             // 일회성·최소 소요 시간 검사. 현재는 클라이언트의 릴 조작 실력까지 서버가 재현하지는 않는다.
             // 4초: 화면에서 가장 빨리 낚아도 던진 뒤 입질(1.3초~) · 릴 감기(3.5초~)가 걸린다.
             // 가장 최근에 던진 것만 낚을 수 있다 — 여러 번 던져 두고 한꺼번에 끌어올리지 못하게.
+            // v2: 서버가 정한 입질 시각(bite_at) + 가장 빠른 릴 감기(MIN_REEL_SECONDS)보다 빨리 오면 거절 (너무 빠른 성공)
             int changed = db.sql("""
                     UPDATE sea_fish_catches c SET status='OWNED',caught_at=now()
                     WHERE c.id=? AND c.player_id=? AND c.status='CASTING'
-                      AND c.cast_at <= now() - interval '4 seconds' AND c.cast_at >= now() - interval '5 minutes'
+                      AND ((c.bite_at IS NULL AND c.cast_at <= now() - interval '4 seconds')
+                        OR (c.bite_at IS NOT NULL AND c.bite_at <= now() - make_interval(secs => ?)))
+                      AND c.cast_at >= now() - interval '5 minutes'
                       AND NOT EXISTS (SELECT 1 FROM sea_fish_catches n WHERE n.player_id=c.player_id AND n.cast_at > c.cast_at)
-                    """).params(castId, player).update();
+                    """).params(castId, player, MIN_REEL_SECONDS).update();
             if (changed != 1) throw new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요.");
             Catch fish = owned(player, castId);
-            if (gameXp != null) gameXp.grant(FishingXp.caught(castId, player, fish.lengthCm(), fish.basePrice()));
-            return Map.of("id", fish.id(), "speciesCode", fish.code(), "name", fish.name(),
-                    "lengthCm", fish.lengthCm(), "color", fish.color(),
-                    "salePrice", FishPricing.price(fish.basePrice(), fish.lengthCm(), fish.divisor()));
+            boolean rare = fish.grade() != null ? (fish.grade().equals("S") || fish.grade().equals("S+"))
+                    : fish.basePrice() >= FishingXp.RARE_PRICE;
+            if (gameXp != null) gameXp.grant(FishingXp.caught(castId, player, fish.lengthCm(), rare));
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("id", fish.id());
+            out.put("speciesCode", fish.code());
+            out.put("name", fish.name());
+            out.put("lengthCm", fish.lengthCm());
+            out.put("color", fish.color());
+            out.put("salePrice", fish.price());
+            if (fish.grade() != null) {
+                out.put("grade", fish.grade());
+                out.put("sizeClass", fish.sizeClass());
+            }
+            afterCatch(player, castId, fish, out);
+            return out;
         });
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> inventory(PlayerPrincipal me) {
         List<Map<String, Object>> items = db.sql("""
-                SELECT f.id,f.species_code,s.name,f.length_cm,s.base_price,s.cm_divisor,s.color,f.caught_at
+                SELECT %s
                 FROM sea_fish_catches f JOIN fish_species s ON s.code=f.species_code
                 WHERE f.player_id=? AND f.status='OWNED' ORDER BY f.caught_at DESC,f.id DESC
-                """).param(me.playerId()).query((rs, row) -> {
+                """.formatted(CATCH_COLUMNS)).param(me.playerId()).query((rs, row) -> {
                     Catch fish = readCatch(rs, row);
-                    return Map.<String, Object>of("id", fish.id(), "speciesCode", fish.code(), "name", fish.name(),
-                            "lengthCm", fish.lengthCm(), "color", fish.color(), "caughtAt", fish.caughtAt(),
-                            "salePrice", FishPricing.price(fish.basePrice(), fish.lengthCm(), fish.divisor()));
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", fish.id());
+                    m.put("speciesCode", fish.code());
+                    m.put("name", fish.name());
+                    m.put("lengthCm", fish.lengthCm());
+                    m.put("color", fish.color());
+                    m.put("caughtAt", fish.caughtAt());
+                    m.put("salePrice", fish.price());
+                    if (fish.grade() != null) {
+                        m.put("grade", fish.grade());
+                        m.put("sizeClass", fish.sizeClass());
+                    }
+                    return m;
                 }).list();
         Instant now = Instant.now();
         return Map.of("items", items, "dailySale", saleCap.view(saleCap.soldToday(me.playerId(), now), now));
@@ -143,7 +193,7 @@ public class FishingMarketService {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_SELL", key, "sell:v1:" + fishId, 200, operation -> {
             Catch fish = owned(player, fishId);
-            long price = FishPricing.price(fish.basePrice(), fish.lengthCm(), fish.divisor());
+            long price = fish.price();
             Instant now = Instant.now();
             long sold = saleCap.soldToday(player, now);
             if (saleCap.take(List.of(fish), f -> price, sold).isEmpty()) throw saleCap.limitReached(sold, now);
@@ -171,19 +221,19 @@ public class FishingMarketService {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_SELL_ALL", key, "sell-all:v1", 200, operation -> {
             List<Catch> owned = db.sql("""
-                    SELECT f.id,f.species_code,s.name,f.length_cm,s.base_price,s.cm_divisor,s.color,f.caught_at
+                    SELECT %s
                     FROM sea_fish_catches f JOIN fish_species s ON s.code=f.species_code
                     WHERE f.player_id=? AND f.status='OWNED' ORDER BY f.caught_at,f.id
-                    """).param(player).query(FishingMarketService::readCatch).list();
+                    """.formatted(CATCH_COLUMNS)).param(player).query(FishingMarketService::readCatch).list();
             if (owned.isEmpty()) throw new ApiProblem(409, "FISH_EMPTY", "판매할 생선이 없어요.");
             Instant now = Instant.now();
             long sold = saleCap.soldToday(player, now);
-            List<Catch> fish = saleCap.take(owned, c -> FishPricing.price(c.basePrice(), c.lengthCm(), c.divisor()), sold);
+            List<Catch> fish = saleCap.take(owned, Catch::price, sold);
             if (fish.isEmpty()) throw saleCap.limitReached(sold, now);
 
             long total = 0;
             for (Catch item : fish) {
-                long price = FishPricing.price(item.basePrice(), item.lengthCm(), item.divisor());
+                long price = item.price();
                 int changed = db.sql("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=? WHERE id=? AND player_id=? AND status='OWNED'")
                         .params(price, item.id(), player).update();
                 if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "판매할 수 없는 생선이 있어요. 다시 확인해 주세요.");
@@ -208,16 +258,90 @@ public class FishingMarketService {
 
     private Catch owned(UUID player, UUID id) {
         return db.sql("""
-                SELECT f.id,f.species_code,s.name,f.length_cm,s.base_price,s.cm_divisor,s.color,f.caught_at
+                SELECT %s
                 FROM sea_fish_catches f JOIN fish_species s ON s.code=f.species_code
                 WHERE f.id=? AND f.player_id=? AND f.status='OWNED'
-                """).params(id, player).query(FishingMarketService::readCatch).optional()
+                """.formatted(CATCH_COLUMNS)).params(id, player).query(FishingMarketService::readCatch).optional()
                 .orElseThrow(() -> new ApiProblem(404, "FISH_NOT_OWNED", "보유한 생선을 찾을 수 없어요."));
     }
 
     private static Catch readCatch(ResultSet rs, int row) throws SQLException {
         return new Catch(rs.getObject("id", UUID.class), rs.getString("species_code"), rs.getString("name"),
                 rs.getInt("length_cm"), rs.getLong("base_price"), rs.getBigDecimal("cm_divisor"),
-                rs.getString("color"), rs.getObject("caught_at", OffsetDateTime.class).toInstant());
+                rs.getString("color"), rs.getObject("caught_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("sale_price") == null ? null : rs.getLong("sale_price"), rs.getString("grade"), rs.getString("size_class"));
     }
+
+    private static final String CATCH_COLUMNS =
+            "f.id,f.species_code,s.name,f.length_cm,s.base_price,s.cm_divisor,s.color,f.caught_at,f.sale_price,f.grade,f.size_class";
+    /** 입질 뒤 가장 빨리 낚아도 걸리는 릴 감기 시간 (진행도 0.3 → 1, 초당 0.2 = 3.5초, 지연 여유 0.5초) */
+    static final double MIN_REEL_SECONDS = 3.0;
+
+    // ------------------------------------------------------------------ v2 (FISHING_V2)
+
+    private BusinessOperations.Result castV2(PlayerPrincipal me, String key, CastRequest req) {
+        String bait = req.bait() == null || req.bait().isBlank() ? "BASIC" : req.bait();
+        if (!FishingRules.BAITS.containsKey(bait)) throw new ApiProblem(400, "FISH_BAIT_UNKNOWN", "모르는 미끼예요.");
+        String water = "han".equalsIgnoreCase(req.water()) ? "han" : "sea";
+        UUID player = lockPlayer(me);
+        Spot spot = spot(me, player, req, water);
+        String fingerprint = "cast:v2:" + water + ":" + bait + ":" + spot.zone().code() + ":" + spot.access()
+                + (req.x() == null ? "" : ":" + Math.round(req.x()) + "," + Math.round(req.z()));
+        return operations.execute(player, "SEA_FISH_CAST", key, fingerprint, 201, operation -> {
+            boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
+                    .param(player).query(Boolean.class).single();
+            if (tooSoon) throw new ApiProblem(429, "FISH_CAST_COOLDOWN", "낚싯대를 다시 던지기 전에 잠깐 기다려 주세요.");
+            FishingRules table = rules.current();
+            var conditions = FishingRules.Conditions.at(spot.zone().code(), spot.access(), ZonedDateTime.now(), bait);
+            FishingRules.Draw draw = table.draw(conditions, RANDOM::nextDouble);
+            if (draw == null) throw new ApiProblem(409, "FISH_ZONE_EMPTY", "이 물에는 아직 물고기가 없어요.");
+            double[] delay = FishingRules.biteDelaySeconds(spot.access());
+            double bite = delay[0] + (delay[1] - delay[0]) * RANDOM.nextDouble();
+            UUID id = UUID.randomUUID();
+            db.sql("""
+                    INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,grade,size_class,sale_price,zone_code,access,bait,
+                                                 rule_version,table_version,bite_at)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,now() + make_interval(secs => ?))
+                    """).params(id, player, draw.species().code(), draw.lengthCm(), draw.species().grade(), draw.size().code(),
+                    draw.salePrice(), spot.zone().code(), spot.access().name(), bait, FishingRules.RULE_VERSION, table.tableVersion(), bite)
+                    .update();
+            afterCast(id, spot);
+            // 낚아 올리기 전에는 어종 · 길이 · 등급을 공개하지 않는다. 입질까지 남은 시간만 알려 준다.
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("castId", id);
+            out.put("difficulty", draw.species().difficulty());
+            out.put("biteInMs", Math.round(bite * 1000));
+            out.put("zone", spot.zone().code());
+            out.put("access", spot.access().name());
+            out.put("ruleVersion", FishingRules.RULE_VERSION);
+            return out;
+        });
+    }
+
+    /** 서버가 정한 낚시 자리: 구역 · 접근 방식 · (배낚시면) 출항 기록 */
+    record Spot(FishingZones.Zone zone, FishingRules.Access access, UUID tripId) {}
+
+    /** 찌 위치 검증 + 구역 판정 (설계 3장 판정 순서). 서버가 아는 플레이어 위치에서 던질 수 있는 거리 안이어야 한다. */
+    Spot spot(PlayerPrincipal me, UUID player, CastRequest req, String water) {
+        if ((req.x() == null) != (req.z() == null) || (req.x() != null && (!Double.isFinite(req.x()) || !Double.isFinite(req.z()))))
+            throw new ApiProblem(400, "FISH_SPOT_INVALID", "찌 위치를 확인할 수 없어요.");
+        var pose = island.fishingPose(me.accountId());
+        if (req.x() != null && pose.isPresent()
+                && Math.hypot(req.x() - pose.get().x(), req.z() - pose.get().z()) > zones.maxCastDistance())
+            throw new ApiProblem(400, "FISH_CAST_TOO_FAR", "찌가 너무 멀리 떨어졌어요. 다시 던져 주세요.");
+        if (req.x() != null) {
+            FishingZones.Blocked blocked = zones.blocked(req.x(), req.z());
+            if (blocked != null) throw new ApiProblem(403, "FISH_ZONE_BLOCKED", "여기서는 낚시할 수 없어요.");
+        }
+        return new Spot(zones.shoreZone(water, req.x(), req.z()), FishingRules.Access.SHORE, null);
+    }
+
+    /** 던진 뒤 (같은 트랜잭션) — 배낚시 출항 기록 연결 등이 붙는 자리 */
+    void afterCast(UUID castId, Spot spot) {
+    }
+
+    /** 낚아 올린 뒤 (같은 트랜잭션) — 도감 등록 등이 붙는 자리. out 은 claim 응답 (덧붙일 수 있음). */
+    void afterCatch(UUID player, UUID castId, Catch fish, Map<String, Object> out) {
+    }
+
 }

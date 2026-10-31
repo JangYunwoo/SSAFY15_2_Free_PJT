@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SEA_FISH } from './seaFishCatalog.js';
-import { isSeaFishingWater, nearPier, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
+import { fishingWaterAt, isSeaFishingWater, nearPier, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 
 // 기존 낚시의 힘 모으기 → 던지기 → 입질 → 끌어올리기를 월드 장면에서 진행한다.
 // 서버 미니게임 입장이나 냥 보상은 사용하지 않는다.
@@ -20,6 +20,8 @@ export const reelBarAfterTick = (position, dt, held) => held ? position : Math.m
 export const reelFishAfterTick = (position, target, dt) => position + THREE.MathUtils.clamp(target - position, -REEL_FISH_SPEED * dt, REEL_FISH_SPEED * dt);
 export const reelProgressAfterTick = (progress, fishInBar, dt) => progress + (fishInBar ? REEL_PROGRESS_GAIN : -REEL_PROGRESS_LOSS) * dt;
 // The fishing camera faces the player from behind: screen-right is decreasing world yaw.
+// 서버가 정한 입질까지 남은 시간 (초). 응답을 기다린 시간만큼 뺀다
+export const waitAfterServerBite = (biteInMs, elapsed) => Math.max(0, biteInMs / 1000 - (elapsed || 0));
 export const fishingTurnInput = (keys) => Number(keys.has('KeyA')) - Number(keys.has('KeyD'));
 
 function part(w, h, d, color, x, y, z, parent) {
@@ -197,12 +199,15 @@ export class WorldSeaFishing {
           this.pendingResult = { caught: false, text: `${PIER_NO_FISHING_MESSAGE}. 다른 쪽으로 던져 보세요.` };
           this.retrieve();
         } else {
-          this.phase = 'wait'; this.waitT = 1.3 + Math.random() * 3;
+          this.phase = 'wait'; this.waitT = 1.3 + Math.random() * 3; this.waitElapsed = 0;
           this.armX = -1; this.message('입질을 기다리는 중…');
           const token = this.castToken;
-          Promise.resolve().then(() => this.onCast?.() || MINNOW).then((fish) => {
+          const spot = { x: this.to.x, z: this.to.z, water: fishingWaterAt(this.map, this.to.x, this.to.z) };
+          Promise.resolve().then(() => this.onCast?.(spot) || MINNOW).then((fish) => {
             if (token !== this.castToken || !this.active) return;
             this.fish = fish;
+            // 낚시 v2: 입질 시각은 서버가 정한다 (그보다 빨리 낚으면 서버가 거절)
+            if (Number.isFinite(fish?.biteInMs)) this.waitT = waitAfterServerBite(fish.biteInMs, this.waitElapsed);
           }).catch((error) => {
             if (token !== this.castToken || !this.active) return;
             this.message(error?.message || '낚시 기록을 시작하지 못했어요');
@@ -212,6 +217,7 @@ export class WorldSeaFishing {
       }
     } else if (this.phase === 'wait') {
       this.waitT -= dt;
+      this.waitElapsed += dt;
       b.position.y = WATER_Y + Math.sin(t * 3) * 0.03;
       if (this.waitT <= 0 && this.fish) {
         this.phase = 'bite'; this.biteT = 0.85 - this.fish.difficulty * 0.3;

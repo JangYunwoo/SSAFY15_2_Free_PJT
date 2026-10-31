@@ -2180,6 +2180,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 && account.equals(r.member.accountId()) && "world".equals(r.place));
     }
 
+    /** 낚시 서버 검증용 위치 (7번 작업): 섬 지도 좌표를 쓰는 바깥(world · boat)에 있는 회원만. */
+    public record FishingPose(String place, double x, double z) {
+    }
+
+    public synchronized java.util.Optional<FishingPose> fishingPose(UUID account) {
+        return residents.values().stream().filter(r -> r.joined && r.member != null && account.equals(r.member.accountId())
+                && ("world".equals(r.place) || "boat".equals(r.place))).findFirst().map(r -> new FishingPose(r.place, r.x, r.z));
+    }
+
     /** 수산시장 판매는 매입상과 같은 실내에 있을 때만 허용한다. */
     public synchronized boolean atNoryangjinMarket(UUID account) {
         return residents.values().stream().anyMatch(r -> r.joined && r.member != null
