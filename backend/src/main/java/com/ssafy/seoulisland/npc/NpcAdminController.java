@@ -9,6 +9,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +38,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * POST /api/v1/admin/npc/control { mode: auto|notes|off, reason } → status   (6단계, 감사 기록 NPC_CONTROL)
  * GET /api/v1/admin/npc/reports?limit=100&amp;npc=&amp;handled= → { reports: [{ id, nickname, npc, mode, noteId, speech, reason, at, handledAt, resolution }] }
  * POST /api/v1/admin/npc/reports/{id}/resolve { resolution: fixed|ignored|watch, reason } → { ok }   (6단계, 감사 기록 NPC_REPORT_RESOLVE)
+ * POST /api/v1/admin/npc/voice-preview { code, text? } → audio/wav   (4번 작업 2단계 6인방 목소리 시험, TTS 없으면 503)
  * </pre>
  * capacity 가 null 이면 제한 없음 (이 서버가 로컬 Ollama 를 직접 부름). 숫자는 서버 메모리 집계 ({@code npc.turn} 로그와 같은 값,
  * 다시 켜면 0 부터). 화면에는 시스템 프롬프트 · 비밀값 · 플레이어 대화 원문을 보내지 않는다 (신고 대사 · 사유는 저장할 때 가림, 3단계).
@@ -54,12 +58,46 @@ public class NpcAdminController {
     private final NpcChatService chat;
     private final ObjectProvider<NpcRelay> relay;
     private final AdminAuditLog audit;
+    private final NpcVoice voice;
 
-    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit) {
+    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit, NpcVoice voice) {
         this.admins = admins;
         this.chat = chat;
         this.relay = relay;
         this.audit = audit;
+        this.voice = voice;
+    }
+
+    /** 목소리 시험 글 최대 길이 (4번 작업 2단계) */
+    static final int PREVIEW_MAX = 80;
+
+    /** 목소리 시험 요청: code 6인방 · text 읽을 글 (없으면 프로필 sample) */
+    public record VoicePreviewRequest(String code, String text) {
+    }
+
+    /**
+     * 6인방 서버 목소리 시험 (4번 작업 2단계): 프로필 speed · pitch 로 MeloTTS wav. 관리자만 · CSRF.
+     * 모르는 주민 404 · 80자 넘음 400 · 목소리 서비스가 없거나 실패하면 503 (화면은 브라우저로 듣기만 됨)
+     */
+    @PostMapping("/api/v1/admin/npc/voice-preview")
+    public ResponseEntity<byte[]> voicePreview(@CurrentPlayer PlayerPrincipal me, @RequestBody VoicePreviewRequest req) {
+        requireAdmin(me);
+        NpcVoices.Profile p = NpcVoices.find(req == null ? null : req.code())
+                .orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "목소리 프로필이 없는 주민이에요."));
+        String text = req.text() == null || req.text().isBlank() ? p.sample() : req.text().strip();
+        if (text.length() > PREVIEW_MAX) {
+            throw new ApiProblem(400, "INVALID_MESSAGE", "시험 글은 " + PREVIEW_MAX + "자까지예요.");
+        }
+        byte[] wav;
+        try {
+            wav = voice.speak(text, p.server().speed(), p.server().pitch());
+        } catch (NpcVoice.NpcVoiceException e) {
+            wav = null;
+        }
+        if (wav == null) {
+            throw new ApiProblem(503, "NPC_VOICE_UNAVAILABLE", "목소리 서비스가 꺼져 있어요.");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav")).body(wav);
     }
 
     /**
