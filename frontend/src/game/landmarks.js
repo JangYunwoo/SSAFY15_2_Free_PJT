@@ -20,6 +20,7 @@ import { hallOfFame } from './racingTitles.js';
 import { signTexture, plankTexture, roofTexture, waterTexture, brickPaveTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { SEONGSU, brickCourses } from './shopFront.js';
+import { camelliaBush, borderShrubs, steppingStones, leafMesh } from './seongsuYard.js';
 import { CAFE_BUILDERS } from './seoulBuildingModels.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
@@ -701,10 +702,12 @@ const B = {
     sign('김포공항', '김포국제공항 (강서구)', ['서울의 하늘길, 김포공항이에요.\n하늘을 올려다보면 비행기가 서울 위를 돌고 있어요!', '강서구엔 마곡의 서울식물원도 있어요.', '세워진 비행기 앞에서 직접 조종해 제주까지 날아가 볼 수 있어요!'], l.hw - 0.2, 1.6);
   },
   // ── 성동구: 성수동 카페거리 (스트리트 스냅) ──
-  seongsu({ M, col, sign, marker, mini, add }) {
+  seongsu({ M, col, colC, sign, marker, mini, add, l }, L) {
     // 빨간 벽돌 공장을 고친 카페·팝업 가게 — 옷가게(shops.js)과 같은 벽돌·검은 철골·크림 간판 (shopFront.js SEONGSU)
-    const S = SEONGSU;
-    for (const [x, w, h, name] of [[-1.8, 1.65, 2.1, '카페'], [0, 1.65, 2.1, 'POP-UP'], [1.8, 1.65, 2.1, '편집숍']]) { // 세 건물 같은 크기
+    //  세 건물은 틈 없이 붙여서 동쪽 끝을 옷가게 서쪽 벽(아래 벽판 반폭 2.35)에 맞붙임 → 서쪽 · 옷가게 동쪽 빈 자리엔 동백 덤불
+    const S = SEONGSU, s = l.scale || 1, B = L.boutique;
+    const E = (B.x - 2.35 - l.x) / s, BW = 1.8, cx = E - BW * 1.5; // 동쪽 끝 · 건물 폭 · 가운데 건물(POP-UP) x
+    for (const [x, w, h, name] of [[cx - BW, BW, 2.1, '카페'], [cx, BW, 2.1, 'POP-UP'], [cx + BW, BW, 2.1, '편집숍']]) { // 세 건물 같은 크기
       M.box(w, h, 1.4, S.brick, x, h / 2, -1.0);
       M.box(w + 0.04, 0.4, 1.44, S.brickDk, x, 0.2, -1.0); // 아래 벽판
       brickCourses(M, { x, z: -1.0, w, d: 1.4, y0: 0.4, y1: h });
@@ -717,11 +720,17 @@ const B = {
       const sg = new THREE.Mesh(rbox(sw, 0.3, 0.05), toonMat({ map: signTexture(name, { w: 64, h: 14, size: 10, bg: S.cream, fg: S.brick }) }));
       sg.position.set(x, h - 0.35, -0.25); add(sg);
     }
-    col(-2.9, 2.9, -1.75, -0.3);
-    // 길가 포토존 액자
-    M.box(0.1, 1.3, 0.1, S.steel, -0.55, 0.65, 0.7); M.box(0.1, 1.3, 0.1, S.steel, 0.55, 0.65, 0.7); M.box(1.2, 0.1, 0.1, S.steel, 0, 1.3, 0.7);
-    marker(0, 2.1, 0.9);
-    mini('fashion', '성수동 스트리트 스냅', 0, 1.1, 0, 1.7, 1.5);
+    col(cx - BW * 1.5 - 0.05, E, -1.75, -0.3);
+    // 앞마당: 풀과 보도블럭 경계(부지 남쪽 끝)에 풀숲 · 가운데는 비워서 도로 쪽으로 돌 징검다리 · 양옆 빈 자리에 동백 덤불 둘씩
+    const front = l.hd / s, west = -l.hw / s, bush = [], shrub = [];
+    borderShrubs(col, shrub, west + 0.1, cx - 0.55, front, 0.34);
+    borderShrubs(col, shrub, cx + 0.55, E, front, 0.34);
+    steppingStones(M, [[cx - 0.1, front + 0.3, 0.25], [cx + 0.12, front + 0.85, 0.27], [cx - 0.08, front + 1.4, 0.24], [cx + 0.1, front + 1.95, 0.26]]);
+    const bx = (cx - BW * 1.5 + west) / 2, ex = (B.x + 2.35 + 1.25 - l.x) / s, ez = (B.z - l.z) / s; // 서쪽 빈 자리 가운데 · 옷가게 동쪽 (문 앞 카트 옆)
+    [[bx, -0.35], [bx, 0.6], [ex, ez - 0.1], [ex, ez + 0.75]].forEach(([x, z], i) => camelliaBush(M, colC, bush, x, z, 0.3, i + 1));
+    leafMesh(add, bush, 'bush', 0.86); leafMesh(add, shrub, 'hedge');
+    marker(cx, 2.1, 0.9);
+    mini('fashion', '성수동 스트리트 스냅', cx, 1.1, cx, 1.7, 1.5);
     sign('성수동', '성수동 (성동구)', ['낡은 공장과 창고가 카페·팝업스토어로 바뀐 성수동이에요.\n멋쟁이들이 가득해요!', '오늘의 옷차림을 한 사람을 찾아 사진을 찍어 볼까요?'], 2.5, 1.2);
   },
   mokdong({ M, col, sign, add }) {
