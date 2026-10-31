@@ -97,7 +97,7 @@ import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
-import { progressLines, seasonLine, xpGameId } from './gameProgress.js';
+import { progressLines, seasonLine, soccerMatchSeasonLine, xpGameId } from './gameProgress.js';
 import { createProgressWatch } from './progressWatch.js';
 import { NpcPlay, PLAYABLE } from './npcPlay.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
@@ -1591,7 +1591,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!id) return;
     Promise.all([gameProgressApi.one(id), currentSeason().catch(() => null)]).then(([p, s]) => {
       progressWatch.arm(id, p, s?.mine?.[id] || null);
-      if (dialog === d) { d.progress = { ...progressLines(p), season: seasonLine(s, id) }; pushDialog(); }
+      if (dialog === d) { d.progress = { ...progressLines(p), season: [seasonLine(s, id), id === 'soccer' ? soccerMatchSeasonLine(s) : null].filter(Boolean).join(' · ') || null }; pushDialog(); }
     }).catch(() => { if (dialog === d) { d.progress = { head: '기록을 불러오지 못했어요', xp: '', next: '' }; pushDialog(); } });
   }
   // 대화 선택지 키: ← → 로 고르기 · 숫자로 바로 · Esc = 다음에. 미니 놀이 주인이 주민이면 [할래! · 이야기하기 · 다음에] (8단계)

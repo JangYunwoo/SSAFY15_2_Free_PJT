@@ -49,7 +49,7 @@ public class GameSeasonController {
     @GetMapping("/current/{gameId}/rankings")
     Map<String, Object> rankings(@CurrentPlayer PlayerPrincipal me, @org.springframework.web.bind.annotation.PathVariable String gameId,
             @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int limit) {
-        if (com.ssafy.seoulisland.game.GameCatalog.all().get(gameId) == null)
+        if (!GameSeasonStandings.known(gameId))
             throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST, "없는 게임이에요: " + gameId);
         GameSeasonStandings.Season s = standings.current();
         var items = standings.top(s, gameId, Math.clamp(limit, 1, 100)).stream()

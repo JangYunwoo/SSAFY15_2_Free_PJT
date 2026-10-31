@@ -22,6 +22,8 @@ import org.springframework.stereotype.Component;
  *   <li>누적형 (시즌 동안 인정 경험치 합): {@link #CUMULATIVE} — 카트(서버 판정 레이스 · 방), 오리배(완주 · 순위),
  *       배틀로얄(순위 · 처치 · 생존 · 참가자 수), 협동 건설(개인 기여). 각 게임의 경험치 규칙이 이미 그 게임 특성을 담고,
  *       이탈 · 잠수 · 재전송은 0 이라 시즌 점수에도 안 들어간다. 레이싱 RP · 승급 · 강등(6주 리그)은 따로 그대로다.</li>
+ *   <li>3:3 축구 방 경기({@link #SOCCER_MATCH}): soccer_match_results.season_score 합 — 서버가 끝낸 경기의 정상 참가(승 · 무 · 패)만,
+ *       이탈(LEFT) · 잠수(INACTIVE) 는 0 이라 빠진다. 축구 미니게임(soccer, 기록형)과 다른 시즌 id.</li>
  *   <li>동점: 높은 점수 → 먼저 달성한 시각 → 서버 결과 ID (누적형은 마지막으로 더한 결과).</li>
  *   <li>plays = 그 시즌 그 게임 인정 판 수 (최소 참가 조건 {@code GameSeasonService.MIN_PLAYS}). 정지 · 탈퇴 계정 제외.</li>
  * </ul>
@@ -37,7 +39,18 @@ public class GameSeasonStandings {
     }
 
     /** 시즌 점수 = 시즌 동안 인정 경험치 합 (기록 점수가 없는 게임) */
-    public static final List<String> CUMULATIVE = List.of("kart", "duckboat", "battleroyale", "coopbuild");
+    public static final List<String> CUMULATIVE = List.of("kart", "duckboat", "battleroyale", "coopbuild", "soccer_match");
+
+    /** 3:3 축구 방 경기 시즌 id — 같은 {@code soccer} 미니게임(기록형)과 섞지 않으려고 따로 센다 (3번 작업 추가할일 3장) */
+    public static final String SOCCER_MATCH = "soccer_match";
+
+    /** GameCatalog 에 없는 시즌 전용 게임 id → 이름 (시즌 랭킹 API · 시즌 칭호 문구) */
+    public static final Map<String, String> SEASON_ONLY = Map.of(SOCCER_MATCH, "3:3 축구 경기");
+
+    /** 시즌 순위가 있는 게임 id 인지 (GameCatalog 또는 시즌 전용) */
+    public static boolean known(String gameId) {
+        return gameId != null && (com.ssafy.seoulisland.game.GameCatalog.all().containsKey(gameId) || SEASON_ONLY.containsKey(gameId));
+    }
 
     /** 게임 · 주민 · 점수 · 순위 (:start, :end 창). 뒤에 SELECT ... FROM ranked 를 붙여 쓴다. */
     static final String RANKED = """
@@ -54,6 +67,11 @@ public class GameSeasonStandings {
                   FROM game_xp_grants g
                  WHERE g.game_id IN ('kart', 'duckboat', 'battleroyale', 'coopbuild') AND g.xp > 0 AND g.source_type <> 'ADMIN'
                    AND g.created_at >= :start AND g.created_at < :end
+                UNION ALL
+                SELECT 'soccer_match', m.player_id, m.season_score, m.created_at, m.match_id::text
+                  FROM soccer_match_results m
+                 WHERE m.result IN ('WIN', 'DRAW', 'LOSS') AND m.season_score > 0
+                   AND m.created_at >= :start AND m.created_at < :end
             ), best AS (
                 SELECT DISTINCT ON (game_id, player_id) game_id, player_id, score, at, ref
                   FROM runs ORDER BY game_id, player_id, score DESC, at, ref

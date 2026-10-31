@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.game.season.GameSeasonStandings;
 import com.ssafy.seoulisland.game.xp.GameMastery;
 
 /**
@@ -48,6 +49,7 @@ public final class GameTitles {
             Map.entry("homerun", "시즌 홈런왕"),
             Map.entry("coopbuild", "시즌 최고 일꾼"),
             Map.entry("soccer", "시즌 득점왕"),
+            Map.entry("soccer_match", "시즌 3:3 축구 챔피언"),
             Map.entry("duckboat", "시즌 레이스 챔피언"),
             Map.entry("kart", "시즌 카트 챔피언"),
             Map.entry("survival", "시즌 최후의 생존자"),
@@ -81,7 +83,7 @@ public final class GameTitles {
     /** 시즌 칭호 문구: 1위 "S3 이번 시즌 월척왕", 상위 10% "S3 낚시 상위 10%". */
     public static String seasonLabel(String gameId, int season, boolean champion) {
         GameCatalog.Game game = GameCatalog.all().get(gameId);
-        String name = game == null ? gameId : game.title();
+        String name = game != null ? game.title() : GameSeasonStandings.SEASON_ONLY.getOrDefault(gameId, gameId);
         String body = champion ? SEASON_LABELS.getOrDefault(gameId, "시즌 " + name + " 챔피언") : name + " 상위 10%";
         return "S" + season + " " + body;
     }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { progressLines, xpGameId, seasonLine, remaining, resultSummary } from '../src/game/gameProgress.js';
+import { progressLines, xpGameId, seasonLine, soccerMatchSeasonLine, remaining, resultSummary } from '../src/game/gameProgress.js';
 import { createProgressWatch } from '../src/game/progressWatch.js';
 
 test('entrance game ids map to the server XP game', () => {
@@ -83,4 +83,10 @@ test('progress watch compares once after returning and ignores stale or failed l
   const broken = createProgressWatch({ progress: async () => { throw new Error('offline'); }, notify: () => assert.fail('no notify') });
   broken.arm('fruit', before);
   assert.equal(await broken.settle(), null);
+});
+
+test('축구 방 경기 시즌 줄은 기록이 있을 때만', () => {
+  assert.equal(soccerMatchSeasonLine({ season: 3, mine: { soccer_match: { rank: 4, total: 52 } } }), '⚽ 3:3 경기 시즌 4위 / 52명');
+  assert.equal(soccerMatchSeasonLine({ season: 3, mine: { soccer: { rank: 1, total: 2 } } }), null);
+  assert.equal(soccerMatchSeasonLine(null), null);
 });

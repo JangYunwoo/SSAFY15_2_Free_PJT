@@ -44,6 +44,12 @@ export function seasonLine(season, gameId, now = Date.now()) {
   return `🏆 S${season.season} 시즌 ${rank} · ${left}`;
 }
 
+/** 축구 입구 둘째 시즌 줄 (3:3 방 경기 시즌 id soccer_match, 기록이 있을 때만): '⚽ 3:3 경기 시즌 4위 / 52명' */
+export function soccerMatchSeasonLine(season) {
+  const mine = season?.mine?.soccer_match;
+  return mine ? `⚽ 3:3 경기 시즌 ${fmt(mine.rank)}위 / ${fmt(mine.total)}명` : null;
+}
+
 /** 서버 경험치 근거 코드 → 쉬운 말 */
 export const REASON_TEXT = {
   too_short: '너무 짧은 판이라 경험치가 없어요',
