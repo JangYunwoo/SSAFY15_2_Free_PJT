@@ -23,6 +23,9 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     final Map<UUID,SoccerMatch> rooms;
     final Map<UUID,UUID> membership;
     final Map<String,RoomHub.Conn<SoccerMatch>> connections;
+    /** 경기 결과 · 공통 경험치 (없으면 건너뜀) */
+    private SoccerResults results;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void soccerResults(SoccerResults results){this.results=results;}
     public SoccerService(JsonMapper mapper){hub=new RoomHub<>(SPEC,new Rules(),mapper);rooms=hub.rooms;membership=hub.membership;connections=hub.connections;}
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void roomRuntime(RoomRuntime runtime){hub.bind(runtime);}
@@ -78,6 +81,11 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
             }
         }
         @Override public void tick(SoccerMatch r,long now){r.tick(now);}
+        @Override public void result(SoccerMatch r){
+            List<SoccerResults.Row> rows=r.takeResults();
+            if(rows.isEmpty()||results==null)return;
+            try{results.record(r.id,rows);}catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(SoccerService.class).warn("soccer result failed room={}",r.id,e);}
+        }
         @Override public Object snapshot(SoccerMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
         @Override public String closeReason(SoccerMatch r,long now){return r.host==null||r.phase.equals("finished")&&now-r.finishedAt>60_000||r.phase.equals("waiting")&&now-r.created>600_000?"축구 게임방이 종료됐어요":null;}
     }
